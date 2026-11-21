@@ -427,6 +427,48 @@ Bestandskorpus und bleibt davon unberuehrt; ein Entity-Netz aus Stufe 1 kennt al
 keine Investitions-Tilings. T0 ist darum eine eigene, spaetere Stufe nach Stufe 2 (oder parallel
 als Datenfrage, falls T-V positiv ist); die Reihenfolge entscheidet der Nutzer.
 
+**Netzform fuer Seitenarm T (eingetragen 2026-11-22, PLAN):** Nutzer-Frage *"wie wuerde das netz
+fuer den seitenarm t aussehen? mehr features? mehr inputs? generell andere form?"*. Kurzantwort:
+der Engpass ist zuerst der Datensatz (T0), nicht die Form; je nach Stufe braucht es aber eine
+bestimmte Darstellung und fuer T2 einen anderen Policy-Ausgang.
+
+Bestand (geprueft 2026-11-22):
+
+- Tiling-Zuege stehen schon im Aktionsraum: `tiling` = 274 + Musterreihe x 9 + Feld (IDs 274-327),
+  `use_chips` 395-400, `end_tiling` 1 (`engine/src/features.rs:2142-2174`). Der Policy-Kopf kann
+  sie ausgeben; er bekommt nur nie ein Lernsignal (Policy-Gewicht 0, oben).
+- Die Netzeingabe traegt seit Variante C die Tiling-Projektion des Loesers (INPUT_SIZE 884), also
+  die Sicht des kurzfristig besten Abschlusses. Fuer Investitionen ist das eher ein Anker in die
+  falsche Richtung (Herleitung).
+- Value-Kopf (Partieausgang) und Punkte-Kopf (Endpunkte) passen zur Frage "was bringt das in Runde
+  4-5"; T braucht keinen neuen Kopf (Nutzer-Regel "keine neuen Koepfe").
+
+| Stufe | wer entscheidet das Tiling | was das Netz braucht |
+| --- | --- | --- |
+| T0 | Loeser, mit Erkundung | nichts Neues am Netz, nur die Daten |
+| T1 | Loeser liefert Kandidaten, Netz bewertet die Endbretter | dieselben Koepfe; eine Darstellung, die Endbretter fein unterscheidet |
+| T2 | Netz waehlt die Tiling-Zuege selbst | faktorierter (zeigender) Policy-Ausgang ueber Paare Musterreihe x Zelle |
+
+1. **Eingaben: eher anders zuschneiden als viele neue.** Ob ein Investitions-Brett gut ist,
+   haengt an Groessen ueber Runde 4-5: noch vollendbare Spalten, erreichbare Spezialfelder,
+   Reststeine je Farbe. Manches steht schon im Zustand (`cell_reachable_mask`, `col_f_max` je
+   Spieler, Beutel und Turm); was davon im 888er-Vektor landet, ist NICHT nachgesehen. Vor jedem
+   neuen Merkmal kommt der Abgleich mit dem Bestand (CLAUDE.md "erst pruefen, dann bauen").
+2. **Darstellung: fuer T die Zell-Token-Variante.** Tiling ist eine Entscheidung je Zelle, Spalten
+   und Spezialfelder sind Muster ueber Zellen; ein Netz mit je einem Token pro Zelle kann solche
+   Beziehungen direkt abbilden (Herleitung). Fuer T1 und T2 ist die Zell-Variante (98 Tokens,
+   par.3.1) darum Pflicht, nicht optionaler dritter Arm (par.8 Frage 6 entsprechend angepasst).
+   Stufe 1 der Architektur bleibt davon unberuehrt.
+3. **Ausgang: erst fuer T2 eine andere Form.** Heute ist die Policy ein fester 414er-Vektor auf
+   einem gepoolten Zustand. Fuer Tiling-Zuege passt ein zeigender Ausgang: jeder Tiling-Zug ist ein
+   Paar (Musterreihen-Token, Zell-Token), der Logit kommt aus beiden Token-Ausgaben. Die ID-Liste
+   und damit die Ausgabeform bleiben gleich, nur die Herkunft der Logits aendert sich. Das ist
+   par.8 Frage 2 (faktorierte Policy) und wuerde Drafting und Tiling zugleich bedienen; es lohnt
+   sich erst, wenn T1 zeigt, dass der Value Investitionen richtig einschaetzt.
+
+Reihenfolge: T0 ohne Netzaenderung; T1 mit Zell-Tokens; zeigender Ausgang erst fuer T2; neue
+Eingaben nur nach dem Abgleich mit dem 888er-Vektor und gezielt fuer Information ueber Runde 4-5.
+
 **Was schon gemessen ist (Stufe 0 von T):** die Mehrdeutigkeits- und Rangsonde aus par.14.3
 dort ist als par.16 gelaufen. Mehrdeutig (mehr als ein rundenscore-naher Kandidat) waren 20 / 48
 / 71 / 73 von je 400 Stellungen in R1-R4 (par.16.8 dort), im R4-Volllauf 72,33 Prozent von
@@ -524,7 +566,8 @@ Wanduhr-Zusatz aus par.6.3.
    E1 an `[GEPRUEFT am Kopf]`; ob die Zahl der Netz-Aufrufe je Blatt damit 1 ist und die
    Kostenrechnung par.7 darauf beruht, ist im Code nicht nachgesehen `[UNGEPRUEFT]`.
 6. **Token-Variante:** Slot-Tokens (44) oder Zell-Tokens (98)? Stufe 1 faehrt die Slot-Variante;
-   die Zell-Variante nur auf Nutzer-Entscheid als dritter Arm.
+   die Zell-Variante dort nur auf Nutzer-Entscheid als dritter Arm. Fuer Seitenarm T (T1, T2) ist
+   die Zell-Variante Pflicht (par.5b, Netzform, 2026-11-22).
 7. **Ist ein grosser Elo-Sprung realistisch?** Die Literatur (par.1) spricht eher fuer kleine
    Gewinne einer Trunk-Aenderung bei fester, kleiner Objektmenge. Diese Prereg verspricht
    keinen Sprung; sie misst, ob der neue Trunk ueberhaupt einen Vorsprung hat.
