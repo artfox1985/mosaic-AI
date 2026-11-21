@@ -732,3 +732,25 @@ Der Hook (`tools/hooks/pre-push`) ist seitdem gehaertet: findet `python` kein Ve
 `py`, und er setzt `PYO3_PYTHON` auf die Exe, damit pyo3 nicht ueber den Alias stolpert. Fuer
 Sitzungen in diesem Harness gilt bis zur Einstellung: den Interpreter mit vollem Pfad oder mit
 vorangestelltem Verzeichnis im PATH aufrufen.
+
+## h5py 3.16 / HDF5 2.0: lzf-Datei schliessen = Stack-Overflow, Prozess stirbt mit Exit 127 (2026-11-21)
+
+**Symptom:** der pre-commit-Hook meldet "Python-Tests (tools/tests) rot", ohne einen
+fehlgeschlagenen Test zu nennen. `unittest -v` endet mitten in
+`test_cache_overwrite_guard.test_no_window_key_means_no_guard`, Exit 127, kein Traceback.
+Mit `python -X faulthandler`: `Windows fatal exception: stack overflow` in
+`h5py/_hl/files.py` `close`.
+
+**Ursache (geprueft):** die Umgebung, nicht der Code. h5py 3.16.0 mit HDF5 2.0.0 auf Python
+3.14.5 (Windows) stuerzt beim Schliessen jeder Datei ab, die einen lzf-komprimierten
+Datensatz traegt. Minimal-Nachbau ohne Repo-Code: unkomprimiert und gzip laufen, lzf stirbt.
+Damit waere auch jeder Cache-Bau fuers Training abgestuerzt, nicht nur der Test.
+
+**Behoben:** alle Cache-Schreibstellen nehmen `corpus_dataset.CACHE_COMPRESSION` (gzip,
+Stufe 1) statt `compression='lzf'`, auch `tools/build_cache_parallel.merge`. Der Filter
+aendert nur die Ablage, nicht den gelesenen Inhalt. Ob h5py 3.16 alte lzf-Caches noch
+LESEN kann, ist nicht geprueft (kein lzf-Cache im Baum). Wer einen findet und er stuerzt
+beim Lesen ab: neu bauen, nicht h5py raten.
+
+**Handgriff:** ein Testlauf, der ohne Traceback mit Exit 127 endet, ist ein nativer
+Absturz. Erst `-X faulthandler`, dann raten.

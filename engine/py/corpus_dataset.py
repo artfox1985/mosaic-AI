@@ -305,6 +305,14 @@ def _resolve_planes_h5_path(cache_path_h5: str) -> str:
 # Dataset-Attribute): `build_cache_parallel.merge` kopiert nur Dataset-Attribute
 # der Teilbloecke, ein Block-Schluessel kann also nicht versehentlich als
 # Fenster-Schluessel im zusammengefuegten Cache landen.
+# Kompressionsfilter aller Trainings-Caches. Bis 2026-11-21 lzf; unter h5py 3.16.0 mit
+# HDF5 2.0.0 (Windows) endet das Schliessen einer Datei mit lzf-Datensatz im Stack-Overflow
+# (Prozess stirbt mit Exit 127, docs/pitfalls.md). gzip ist in jedem HDF5 eingebaut. Der
+# Filter aendert nur die Ablage auf Platte, nicht den gelesenen Inhalt (Bit-Tor aus
+# PREREG_cache_build_time.md par.4 unberuehrt); lzf-Caches von frueher werden gelesen,
+# soweit h5py sie lesen kann (unter 3.16 nicht geprueft, kein lzf-Cache im Baum).
+CACHE_COMPRESSION = {"compression": "gzip", "compression_opts": 1}
+
 CACHE_KEY_ATTR = "mosaic_cache_key"            # md5[:12], identisch zum Dateinamen-Key
 CACHE_KEY_FULL_ATTR = "mosaic_cache_key_full"  # voller md5-Hexdigest (Waechter-Vergleich)
 CACHE_KEY_ATTRS_VERSION = 1
@@ -1401,26 +1409,26 @@ class MosaicDataset(Dataset):
             self.ranking_mask       = torch.zeros(len(self.states), dtype=torch.float32)
             # Als HDF5 speichern
             with h5py.File(cache_path_h5, 'w') as hf:
-                hf.create_dataset('states',              data=self.states.numpy(),              compression='lzf')
-                hf.create_dataset('policies',            data=self.policies.numpy(),            compression='lzf')
-                hf.create_dataset('values',               data=self.values.numpy(),              compression='lzf')
-                hf.create_dataset('masks',               data=self.masks.numpy(),               compression='lzf')
-                hf.create_dataset('moon_order_targets',  data=self.moon_order_targets.numpy(),  compression='lzf')
-                hf.create_dataset('policy_weights',      data=self.policy_weights.numpy(),      compression='lzf')
-                hf.create_dataset('points_forecast',     data=self.points_forecast.numpy(),     compression='lzf')
-                hf.create_dataset('rounds',              data=self.rounds.numpy(),              compression='lzf')
-                hf.create_dataset('ownership',           data=self.ownership.numpy(),           compression='lzf')
-                hf.create_dataset('root_q',              data=self.root_q.numpy(),              compression='lzf')
-                hf.create_dataset('root_q_mask',         data=self.root_q_mask.numpy(),         compression='lzf')
-                hf.create_dataset('opp_points_forecast', data=self.opp_points_forecast.numpy(), compression='lzf')
-                hf.create_dataset('opp_points_mask',     data=self.opp_points_mask.numpy(),     compression='lzf')
-                hf.create_dataset('values_wdl',          data=self.values_wdl.numpy(),          compression='lzf')
-                hf.create_dataset('wdl_outcome',         data=self.wdl_outcome.numpy(),         compression='lzf')
-                hf.create_dataset('endgame_margin',      data=self.endgame_margin.numpy(),      compression='lzf')
-                hf.create_dataset('endgame_mask',        data=self.endgame_mask.numpy(),        compression='lzf')
-                hf.create_dataset('ranking_action_ids',  data=self.ranking_action_ids.numpy(),  compression='lzf')
-                hf.create_dataset('ranking_child_q',     data=self.ranking_child_q.numpy(),     compression='lzf')
-                hf.create_dataset('ranking_mask',        data=self.ranking_mask.numpy(),        compression='lzf')
+                hf.create_dataset('states',              data=self.states.numpy(),              **CACHE_COMPRESSION)
+                hf.create_dataset('policies',            data=self.policies.numpy(),            **CACHE_COMPRESSION)
+                hf.create_dataset('values',               data=self.values.numpy(),              **CACHE_COMPRESSION)
+                hf.create_dataset('masks',               data=self.masks.numpy(),               **CACHE_COMPRESSION)
+                hf.create_dataset('moon_order_targets',  data=self.moon_order_targets.numpy(),  **CACHE_COMPRESSION)
+                hf.create_dataset('policy_weights',      data=self.policy_weights.numpy(),      **CACHE_COMPRESSION)
+                hf.create_dataset('points_forecast',     data=self.points_forecast.numpy(),     **CACHE_COMPRESSION)
+                hf.create_dataset('rounds',              data=self.rounds.numpy(),              **CACHE_COMPRESSION)
+                hf.create_dataset('ownership',           data=self.ownership.numpy(),           **CACHE_COMPRESSION)
+                hf.create_dataset('root_q',              data=self.root_q.numpy(),              **CACHE_COMPRESSION)
+                hf.create_dataset('root_q_mask',         data=self.root_q_mask.numpy(),         **CACHE_COMPRESSION)
+                hf.create_dataset('opp_points_forecast', data=self.opp_points_forecast.numpy(), **CACHE_COMPRESSION)
+                hf.create_dataset('opp_points_mask',     data=self.opp_points_mask.numpy(),     **CACHE_COMPRESSION)
+                hf.create_dataset('values_wdl',          data=self.values_wdl.numpy(),          **CACHE_COMPRESSION)
+                hf.create_dataset('wdl_outcome',         data=self.wdl_outcome.numpy(),         **CACHE_COMPRESSION)
+                hf.create_dataset('endgame_margin',      data=self.endgame_margin.numpy(),      **CACHE_COMPRESSION)
+                hf.create_dataset('endgame_mask',        data=self.endgame_mask.numpy(),        **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_action_ids',  data=self.ranking_action_ids.numpy(),  **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_child_q',     data=self.ranking_child_q.numpy(),     **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_mask',        data=self.ranking_mask.numpy(),        **CACHE_COMPRESSION)
                 # Gleiche Selbstauskunft wie im regulaeren Schreibweg unten:
                 # die migrierte Datei liegt ohnehin unter `.cache_<key>.h5`,
                 # das Attribut sagt denselben Schluessel nur pruefbar.
@@ -2228,34 +2236,34 @@ class MosaicDataset(Dataset):
             _masks_key = 'masks_packed' if self.bitpacked else 'masks'
             _planes_key = 'planes_packed' if self.bitpacked else 'planes'
             with h5py.File(cache_path_h5, 'w') as hf:
-                hf.create_dataset('states',               data=states_np,    compression='lzf')
-                hf.create_dataset('policies',             data=policies_np,  compression='lzf')
-                hf.create_dataset('values',               data=values_np,    compression='lzf')
-                hf.create_dataset(_masks_key,             data=masks_np,     compression='lzf')
+                hf.create_dataset('states',               data=states_np,    **CACHE_COMPRESSION)
+                hf.create_dataset('policies',             data=policies_np,  **CACHE_COMPRESSION)
+                hf.create_dataset('values',               data=values_np,    **CACHE_COMPRESSION)
+                hf.create_dataset(_masks_key,             data=masks_np,     **CACHE_COMPRESSION)
                 if self.bitpacked:
                     hf[_masks_key].attrs['orig_count'] = NUM_ACTIONS
-                hf.create_dataset('moon_order_targets',   data=moon_np,      compression='lzf')
-                hf.create_dataset('policy_weights',       data=polw_np,      compression='lzf')
-                hf.create_dataset('points_forecast',      data=points_np,    compression='lzf')
-                hf.create_dataset('rounds',               data=rounds_np,    compression='lzf')
-                hf.create_dataset('ownership',            data=own_np,       compression='lzf')
-                hf.create_dataset('root_q',               data=root_q_np,      compression='lzf')
-                hf.create_dataset('root_q_mask',          data=root_q_mask_np, compression='lzf')
-                hf.create_dataset('opp_points_forecast',  data=opp_points_np,      compression='lzf')
-                hf.create_dataset('opp_points_mask',      data=opp_points_mask_np, compression='lzf')
-                hf.create_dataset('values_wdl',           data=value_wdl_np,     compression='lzf')
-                hf.create_dataset('wdl_outcome',          data=wdl_outcome_np,   compression='lzf')
-                hf.create_dataset('endgame_margin',       data=endgame_np,       compression='lzf')
-                hf.create_dataset('endgame_mask',         data=endgame_mask_np,  compression='lzf')
-                hf.create_dataset('ranking_action_ids',   data=ranking_ids_np,   compression='lzf')
-                hf.create_dataset('ranking_child_q',      data=ranking_q_np,     compression='lzf')
-                hf.create_dataset('ranking_mask',         data=ranking_mask_np,  compression='lzf')
+                hf.create_dataset('moon_order_targets',   data=moon_np,      **CACHE_COMPRESSION)
+                hf.create_dataset('policy_weights',       data=polw_np,      **CACHE_COMPRESSION)
+                hf.create_dataset('points_forecast',      data=points_np,    **CACHE_COMPRESSION)
+                hf.create_dataset('rounds',               data=rounds_np,    **CACHE_COMPRESSION)
+                hf.create_dataset('ownership',            data=own_np,       **CACHE_COMPRESSION)
+                hf.create_dataset('root_q',               data=root_q_np,      **CACHE_COMPRESSION)
+                hf.create_dataset('root_q_mask',          data=root_q_mask_np, **CACHE_COMPRESSION)
+                hf.create_dataset('opp_points_forecast',  data=opp_points_np,      **CACHE_COMPRESSION)
+                hf.create_dataset('opp_points_mask',      data=opp_points_mask_np, **CACHE_COMPRESSION)
+                hf.create_dataset('values_wdl',           data=value_wdl_np,     **CACHE_COMPRESSION)
+                hf.create_dataset('wdl_outcome',          data=wdl_outcome_np,   **CACHE_COMPRESSION)
+                hf.create_dataset('endgame_margin',       data=endgame_np,       **CACHE_COMPRESSION)
+                hf.create_dataset('endgame_mask',         data=endgame_mask_np,  **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_action_ids',   data=ranking_ids_np,   **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_child_q',      data=ranking_q_np,     **CACHE_COMPRESSION)
+                hf.create_dataset('ranking_mask',         data=ranking_mask_np,  **CACHE_COMPRESSION)
                 if final_margin_np is not None:
-                    hf.create_dataset('final_margin',     data=final_margin_np,  compression='lzf')
+                    hf.create_dataset('final_margin',     data=final_margin_np,  **CACHE_COMPRESSION)
                 if value_weights_np is not None:
-                    hf.create_dataset('value_weights',    data=value_weights_np, compression='lzf')
+                    hf.create_dataset('value_weights',    data=value_weights_np, **CACHE_COMPRESSION)
                 if planes_np is not None:
-                    hf.create_dataset(_planes_key,        data=planes_np,    compression='lzf')
+                    hf.create_dataset(_planes_key,        data=planes_np,    **CACHE_COMPRESSION)
                     if self.bitpacked:
                         hf[_planes_key].attrs['orig_shape'] = planes_orig_shape
                 # Selbstauskunft der Datei (2026-08-28): fuer welches Fenster

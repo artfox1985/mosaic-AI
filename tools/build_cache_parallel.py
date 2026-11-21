@@ -183,12 +183,13 @@ def merge(parts, target, window_key=None, mask_parts=None):
                     "      NUTZER-Entscheid mit pfadgenauer Freigabe, kein Nebeneffekt eines Baus.",
                 ]
                 raise SystemExit(chr(10).join(meldung))
+    from corpus_dataset import CACHE_COMPRESSION  # lzf stuerzt unter h5py 3.16 ab (dort)
     with h5py.File(target, "w") as out:
         for k in felder:
             n_ges = sum(f[0][0] for f in formen[k])
             rest = formen[k][0][0][1:]
             dt = formen[k][0][1]
-            d = out.create_dataset(k, shape=(n_ges,) + rest, dtype=dt, compression="lzf")
+            d = out.create_dataset(k, shape=(n_ges,) + rest, dtype=dt, **CACHE_COMPRESSION)
             off = 0
             for t in parts:
                 with h5py.File(t, "r") as hf:
