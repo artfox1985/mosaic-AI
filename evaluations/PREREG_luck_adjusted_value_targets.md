@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Wie viel der Ergebnisvarianz einer Partie erklaert das Glueck an den vier Rundenuebergaengen, und reicht das fuer glueckbereinigte Value-Ziele? | Beleg: STOP nach par.6: R2_z = -0,017 (95 % -0,026..-0,008, n = 5.000 Partien), alle drei Gegenproben gruen; das vom Netz gesehene Uebergangsglueck ist mit dem Ausgang kaum korreliert (OLS-beta 0,17). Hebel A in dieser Form erledigt (par.8). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie viel der Ergebnisvarianz einer Partie erklaert das Glueck an den vier Rundenuebergaengen, und reicht das fuer glueckbereinigte Value-Ziele? | Beleg: STOP nach par.6: R2_z = -0,017 (95 % -0,026..-0,008, n = 5.000 Partien), alle drei Gegenproben gruen; das vom Netz gesehene Uebergangsglueck ist klein und ueberwiegend Schaetzrauschen (OLS-beta 0,17, par.8). Hebel A in dieser Form erledigt (par.8). -->
 
 # Vorregistrierung: glueckbereinigte Value-Ziele (Luck Adjustment, Stufe 1: Varianz-Sonde)
 
@@ -187,14 +187,23 @@ sd je Runde folgt Var L etwa 0,026 (unter Unabhaengigkeit der Runden), Var z etw
 +0,026; gemessen ist Cov(z, L) etwa 0,004. Dazu passt die OLS-Diagnose: beta = 0,17 statt 1,
 R2 mit freiem beta 0,0008. Zwei Folgerungen:
 
-1. Selbst mit perfekt kalibriertem V laege die Obergrenze bei der gemessenen Glueck-Streuung um
-   +0,03, weit unter der STOP-Schwelle 0,10. Das Uebergangsglueck ist, so wie das Netz es sieht,
-   ein kleiner Teil der Ergebnisvarianz; der Grossteil kommt aus dem Spiel selbst (und aus dem
-   Glueck innerhalb der Runde, das hier nicht gemessen ist, par.2).
-2. Die Bewertungsunterschiede des Netzes zwischen Befuellungen sind gegen den Ausgang fast
-   unkorreliert. Das ist eine Aussage ueber V an genau diesen Knoten, nicht ueber V allgemein
-   (die Korrelation V_p0 mit z steigt je Runde von -0,05 auf 0,65, Smoke-Pruefung n = 80 je
-   Runde, Scratch-Pruefung am Smoke-Artefakt, nicht im Baum); sie wird hier nicht weiterverfolgt.
+1. Selbst wenn alle gemessene Glueck-Streuung echt waere, laege die Obergrenze bei rund +0,03,
+   weit unter der STOP-Schwelle 0,10. Nach Folgerung 2 ist das echte Uebergangsglueck eher noch
+   kleiner; der Grossteil der Ergebnisvarianz kommt aus dem Spiel selbst (und aus dem Glueck
+   innerhalb der Runde, das hier nicht gemessen ist, par.2).
+2. beta = 0,17 heisst NICHT, dass V Rundenstarts schlecht bewertet, in dem Sinn, dass dort etwas
+   zu holen waere. Rundenstarts sind von Natur aus kaum vorherzusagen, weil das Spiel noch offen
+   ist; das zeigt die Korrelation V_p0 mit z, die je Runde von -0,05 auf 0,65 steigt
+   (Smoke-Pruefung n = 80 je Runde, Scratch-Pruefung am Smoke-Artefakt, nicht im Baum). Geringe
+   Vorhersagekraft allein senkt beta aber nicht, denn beta fragt nach der Kalibrierung der
+   Unterschiede, nicht nach der Treffsicherheit. Die naheliegende Lesart (Nutzer-Einwand
+   2026-11-21: *"die sind auch nicht sauber zu bewerten. da ist das ganze spiel noch offen"*):
+   die Befuellungen unterscheiden sich in Wahrheit kaum, die rund +-0,08 je Uebergang, die V
+   ausgibt, sind ueberwiegend Schaetzrauschen des Netzes, und Rauschen in der erklaerenden
+   Groesse drueckt einen Regressionsfaktor gegen null (Fehler in den Variablen). Folge fuer
+   Hebel B (gezielte tiefe Suche bei Netz-Such-Dissens): Rundenstarts sind KEIN bevorzugtes Ziel,
+   denn wo sich die Optionen kaum unterscheiden, bringt eine genauere Bewertung kaum Staerke.
+   Nicht gesondert gemessen; wird hier nicht weiterverfolgt.
 
 **Standard-Kennzahlen:** eigene Punkte im Mittel 50,98 (Spieler 0) und 51,18 (Spieler 1),
 Margin Sicht Spieler 0 im Mittel -0,20 (sd 20,3), Siegquote Spieler 0 0,4996 (n = 5.000).
