@@ -77,7 +77,7 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 139 Dateien = 2 OFFEN + 123 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 140 Dateien = 2 OFFEN + 124 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
@@ -87,9 +87,9 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_entity_attention_architecture.md` | Schlaegt ein Attention-Netz ueber Spielobjekte (Fabriken, Musterreihen, Kuppelslots, Auslage, Wertungsplatten) als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5 (Bau + Altpfad-Paritaet, Offline gegen 2D-fs bei 6 Seeds, Arena Blockgroesse 5), Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. |
+| `PREREG_entity_attention_architecture.md` | Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird heute nie gelernt; Stufen T-V, T0, T1, Tessa bleibt unveraendert. |
 
-## ENTSCHIEDEN (123)
+## ENTSCHIEDEN (124)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -111,6 +111,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_conjunction_terms.md` | Hebt der Verbraucher die Zielkriterien k1/k2, wenn E_k aus den GELERNTEN Konjunktions-Ausgaengen kommt statt aus dem Produkt der 36 Feldwahrscheinlichkeiten? | ENTSCHIEDEN 2026-08-18, NICHT-ERFOLG: k1 +0,14 und k2 +0,07 bleiben weit unter der vorregistrierten Block-t-Schwelle 2,571 (par.9). Kein Nullbefund aus Wirkungslosigkeit -- der Regler kippt 178 von 407 Partien; die Produktkollaps-Erklaerung ist als URSACHE widerlegt. Nachfolger ist PREREG_ownership_coupling.md (par.10). |
 | `PREREG_corpus_behaviour_audit.md` | Zeigen die drei Verhaltensmuster, die beim Spielen gegen den Champion auffielen, sich auch im Korpus, und in welcher Groessenordnung? | Korpuslauf ueber 12.007 Partien (par.10). **Arm C: das Netz KONDITIONIERT auf die Platten** -- drei von vier Zielstrukturen ueber dem Rauschen. Arm B erledigt (Sturz auf 0 in Runde 1 kostet nichts, KI enthaelt die Null). Arm A1: Richtung bestaetigt, Betrag verfehlt (1,68 statt zweistellig). Arm A2: Runden-Erwartung trifft, Reihen-Erwartung WIDERLEGT -- geraeumt werden die KURZEN Reihen 1 und 2. |
 | `PREREG_corpus_dose.md` | Hilft mehr Self-Play-Korpus (900 vs 450 Dateien) bei unveraenderter Suchtiefe der Netzqualitaet (Vorstudie Task #14)? | Orakel 6/6 UND Arena bestaetigt (479:321, p<0,0001); `archive/history.md` Z. ~6746-6821 |
+| `PREREG_deep_search_disagreement_precheck.md` | Waehlt Tessa mit 5.000 Sims oft genug und mit genug Abstand einen anderen Zug als mit 400, dass gezielte tiefe Reanalyse (Hebel B) Lernstoff haette? | beide Arme STOP nach par.6: Regret-Ueberschuss -0,003 (Hauptarm) und -0,002 (Lehrer ueber die Rundengrenze, par.4b), je n = 299, beide Intervalle unter 0,005; die tiefe Suche ist ueber Determinisierungen selbst instabil. Hebel B erledigt (par.8). |
 | `PREREG_denial_tiebreak.md` | Verbessert ein Denial-Tie-Break an der Wurzel (ε-Fenster, niedrigste Gegner-Punktprognose) das Spiel ohne Schaden? | Eigener Ergebnis-Abschnitt in der Datei ("ERGEBNIS ... E3 GESCHEITERT") |
 | `PREREG_deterministic_labels.md` | Werden die Trainingsziel-Felder (bootstrap/round_transition) maschinenlast-unabhängig, wenn die Task-#71-Not-Deckel bei Feuern auf deterministischen Fallback degradieren statt still zu kappen? | ENTSCHIEDEN 2026-08-14 (Details Datei-§4): Stufe 1 gemessen, Stufe 2 gebaut, Stress-Abnahme byte-identisch bestanden, 0 Not-Deckel-Feuerungen; der Gate-B-Retest ist seit 2026-08-21 gegenstandslos (Async-Strang geschlossen, §4.3). |
 | `PREREG_dome_return_order.md` | Die Rueckgabe-Reihenfolge nicht gewaehlter Kuppelplatten ist ein legaler Zug -- wird die Wahl gebaut, und traegt sie? | GEBAUT ja (Knoten 411-413 in Aktionsraum, Encoder, Suche, Korpus). TRAEGT nein: 74:76 und 74:76, p=1,0 (par.9); der Deckel stand vorab in par.8a, 93 bzw. 85 Prozent der Paare spielen dasselbe. Knopf bleibt, Default 0 (par.13). Dosis 0,81 belegt (par.13). par.14: die GUI setzte das Knoten-Tor nie und spielte an drei Stellen eine andere Entitaet als die Messung -- seit 2026-09-25 gebaut, Anker gruen, Rauchtest gruen (par.14b). |

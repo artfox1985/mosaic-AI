@@ -64,6 +64,8 @@ Heuristik bzw. Netz gegen Heuristik, gleiche Sims), nicht das Werkzeug.
 | Training Warm-Start 12 Epochen, b01-Rezept, `--fast-loader`, Monolith-Treffer (v24-b03, 2026-09-06, aus den Zwischenstaenden `alphazero_v24-b03_resume.pth`) | Fenster `window_v24_b03` (Samples im End-Manifest) | CUDA, daneben Arena mit 10 Threads | **5.344 s gesamt** (1,48 h; `manifest_train_v24-b03_20260906_002718.json`: 12 Epochen, 5.331.923 Samples, Datenaufbau 67,7 s, cpu_s 28.628) = **rund 440 s je Epoche** (Zwischenstaende 438-460 s) gegen 16 min (b04, Standard-Lader neben Arena, 13.305 s gesamt) und 13,9 min (b01, Standard-Lader ohne Nachbar); Faktor rund 2,2 bei gleicher Nebenlast |
 | Gepaarte Arena b05@400 gegen Heuristik@150 | 2 x 100 Partien | 10 | **3,33 s je Partie** (666 s), rund 34 s je Block von 10 |
 | Glueck-Varianz-Sonde (`luck_variance_probe.py`, K = 32, 2D-Netz, 4 Uebergaenge je Partie, 2026-11-21) | 5.000 Partien / 20.000 Uebergaenge | 6 = `torch.get_num_threads()` (cpu_s/wanduhr_s 5,2) | **67,9 min** = 0,815 s je Partie |
+| Tiefe-Suche-Vorpruefung (`deep_search_disagreement_probe.py`, Tessa @400 gegen @5000, 2D-Netz, 2026-11-22) | 915 Zustaende (@5000 voll, dazu 299 gesalzen), je zweimal @400 | 6 Worker-Prozesse (cpu_s/wanduhr_s 5,4) | **44,0 min** gesamt; @5000 1,59 s je Zustand, @400 0,35 s je Zustand (Wanduhr, 6 Worker) |
+| dito, Zusatzarm Lehrer mit `round_transition_leaf=1` (2026-11-22) | 915 Zustaende @5000, dazu 299 gesalzen | 6 Worker-Prozesse (cpu_s/wanduhr_s 5,6) | **33,1 min** gesamt; @5000 mit Knopf 1,71 s je Zustand (gegen 1,59 ohne) |
 
 **Parallelisierung ist ergebnisneutral, gemessen statt angenommen** (20 Seeds
 beidseitig): Siegquote 0,450, volle Spalten 1,200 und Punkte 55,0 in BEIDEN

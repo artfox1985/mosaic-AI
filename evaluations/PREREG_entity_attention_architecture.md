@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte (Fabriken, Musterreihen, Kuppelslots, Auslage, Wertungsplatten) als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5 (Bau + Altpfad-Paritaet, Offline gegen 2D-fs bei 6 Seeds, Arena Blockgroesse 5), Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird heute nie gelernt; Stufen T-V, T0, T1, Tessa bleibt unveraendert. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -289,6 +289,153 @@ und gegen beide Arme gediffed.
 dort kaeme ein Warm-Start-Pfad (Entity-Netz auf dem Champion-Korpus nachtrainiert) gegen Tessa
 in Frage; das waere eine eigene Prereg.
 
+## par.5b Seitenarm T: Tiling enger an das Netz koppeln (registriert 2026-11-22, PLAN, nichts gebaut)
+
+**Nutzer 2026-11-22:** *"vielleicht ist ein dfs solver gar nicht das richtige fuer das tiling. das
+haengt dann nicht sauber mit dem netz zusammen. koennen wir als seiten arm in die neue
+architektur mitaufnehmen"*.
+
+**Bestand (geprueft 2026-11-22):** das Tiling entscheidet heute ein exakter DFS-Loeser
+(`engine/src/tiling_solver.rs:1`, "Exakter Brute-Force-Solver (DFS) fuer die Tiling-Phase"), der
+den Rundenscore maximiert, mit Huellen-Bewertung und Netz-Stichentscheid
+(`best_first_step_exact_or_valued_envelope`, `tiling_solver.rs:1880`). Die Suche legt im Drafting
+keinen Stein; das Tiling erreicht sie nur ueber die Netzeingabe (Variante C, INPUT_SIZE 884)
+und die Huelle (`docs/architecture_reference.md`, Leitsatz-Absatz). Das Netz bewertet also nie
+das Brett NACH dem Tiling, das der Loeser waehlt; es sieht nur, was der Loeser fuer moeglich
+haelt.
+
+**Vorgeschichte, alle in `PREREG_round_transition_search_sampling.md` (geprueft an den
+Ueberschriften und Tabellen):**
+
+- Netz-Stichentscheid im Loeser: TRAEGT, Block-z +3,43, 224:176 (par.16.12). Er ist mehr als ein
+  Gleichstands-Brecher: `select_best_tiling_candidate` waehlt unter bis zu 12 Kandidaten nach
+  Punkte mal Siegchance, kann also einen Punkt kippen, aktiv in den Runden 2-4 (par.16.1 dort,
+  mit Zeilenangaben in `tiling_solver.rs`; Stand 2026-09-17, hier nicht erneut nachgelesen).
+- Netz ueberstimmt die exakte Reihenfolge: SCHADET in Runde 4, Runde 3 ohne Verdikt (par.16.9).
+- Rundenscore frei mit dem Value gemischt (`envelope_tiling_value_w`): Nullbefund
+  (`PREREG_geometric_envelope.md` par.8.6a/8.6c, laut par.14.2 dort, nicht selbst nachgelesen).
+- Top-K-Tiling (Loeser liefert eine kleine Menge fast gleichwertiger Endbretter, das Netz waehlt
+  darunter nach dem Wert NACH Tiling und Neubefuellung): registriert, nie gebaut, weil an ein
+  positives Variante-B-Ergebnis gekoppelt (par.14, par.16.10).
+
+Die Linie ist also: das Netz hilft dort, wo der Loeser indifferent ist, und schadet, wo es ihn
+ueberstimmt. Der Nutzer-Einwand zielt auf den Raum dazwischen: Endbretter mit KNAPP
+verschiedenem Rundenscore, aber verschiedenem Zukunftswert.
+
+**Warum in diese Prereg:** ein Netz mit Objekt-Tokens (Reihen, Zellen, Platten als eigene
+Tokens, par.3.1) koennte genau diese Endbretter feiner unterscheiden als der 2D-Trunk. Der Arm
+ist von der Architektur aber nicht abhaengig; er laeuft mit jedem Netz, das einen Wert fuer das
+Brett nach dem Tiling liefert.
+
+**Varianten, von klein nach gross:**
+
+- **T1, Top-K mit Schranke** (Bauform par.14 dort): der Loeser liefert alle Endbretter mit
+  Rundenscore >= Optimum - delta (delta in Punkten, vor dem Lauf fest), das Netz bewertet jedes
+  Brett nach dem Tiling (mit Variante B: nach einer gezogenen Neubefuellung) und waehlt das
+  beste. Kein neuer Kopf, kein neuer Aktionsraum.
+- **T2, Netz-Tiling ohne Schranke:** Suche ueber die Tiling-Aktionen mit Netzbewertung, Loeser nur
+  noch als Kandidatengenerator. Nach par.16.9 dort mit Vorsicht: genau das Ueberstimmen hat
+  geschadet.
+
+**Was der heutige Stichentscheid bewertet (am Code geprueft 2026-11-22):**
+
+- **Kandidaten:** `top_k_tilings(state, pi, 12)` (`tiling_solver.rs:1703`, `NET_TILING_TOPK = 12`
+  `:1191`): bis zu 12 vollstaendige Tiling-Abschluesse DES SPIELERS AM ZUG, aus dem DFS, nach
+  Brett-Signatur dedupliziert (`:1079`).
+- **Bewerteter Zustand:** `TilingOutcome::final_state` = das Brett, wenn dieser Spieler keinen
+  Tiling-Schritt mehr hat (`:962-966`, Blatt in `collect_tilings`: `final_state: state.clone()`
+  bei leerer Schrittliste). Das ist ein Zustand MITTEN in der Tiling-Phase: das Tiling des
+  Gegners ist nicht ausgefuehrt, die Rundenabrechnung nicht gelaufen, keine Neubefuellung
+  gezogen.
+- **Bewertung:** `net_tiling_tiebreak_value` (`self_play.rs:2489`): ein Netzaufruf auf diesem
+  Zustand, Value-Kopf als `(v+1)/2` aus Sicht des Spielers am Zug; der Punkte-Kopf nur mit
+  `MOSAIC_TILING_PUNKTE_W` != 0 (Default 0).
+- **Auswahl:** `select_best_tiling_candidate` (`tiling_solver.rs:1272`), Default-Modus 0:
+  `Rundenpunkte x P(Sieg)`; Modus 1 (`MOSAIC_TILING_SELECT=1`) waere reines `P(Sieg)`. Der
+  Doc-Kommentar dort nennt selbst das Risiko, dass das Produkt die Punkte doppelt zaehlt
+  (einmal im Netzwert, einmal als Faktor). Modus 1 ist gemessen und verworfen:
+  `PREREG_t37_tiling_criterion.md`, 284 gegen 292, p = 0,33, H0, Bestand bestaetigt (laut
+  `archive/history.md:10353`; Stand 2026-08-08, aelteres Netz, Prereg-Koerper nicht nachgelesen).
+- **Wann:** nur Runden 2-4 (`net_tiling_tiebreak_applies`, `:1184`). Runde 1 entscheidet die reine
+  Punktemaximierung, Runde 5 die exakte Endwertung (`best_first_step_exact`, Zweig 3).
+- **Reihenfolge der Zweige** in `best_first_step_exact_or_valued_envelope` (`:1880-1950`):
+  Spaltenbau- und Vorzugs-Routing, Plattenterm, Huellen-Zweig, erst dann der Stichentscheid.
+  Fuer Tessa stehen `envelope_tiling_w` und `envelope_tiling_value_w` auf 0 (Spec); dass der
+  Huellen-Zweig damit tatsaechlich aus ist (`envelope.is_off()`), ist aus den Spec-Werten
+  geschlossen, nicht am Aufrufer nachverfolgt.
+
+**Folge fuer T1:** T1 ist NICHT der Bestand unter neuem Namen. Es unterscheidet sich in vier
+Punkten, die einzeln messbar sind:
+
+1. bewerteter Zustand NACH Gegner-Tiling, Rundenabrechnung und (Variante B) einer Neubefuellung,
+   statt mitten im Tiling;
+2. Auswahl nach reinem Wert unter einer Punkte-Schranke (Optimum - delta), statt Produkt
+   Punkte x P(Sieg) ueber die Top-12;
+3. auch in Runde 1;
+4. optional mit Mittel ueber mehrere Neubefuellungen. Nach dem Befund in
+   `PREREG_deep_search_disagreement_precheck.md` par.8 (eine einzelne gezogene Welt ist
+   instabil) waere das eher Pflicht als Option; ungemessen.
+
+Punkt 2 ist teilweise schon beantwortet: reines P(Sieg) statt des Produkts war flach (t37). Neu
+an T1 bleibt vor allem Punkt 1, der Zeitpunkt der Bewertung.
+
+**Der tiefere Befund: das Tiling wird nie gelernt (am Code geprueft 2026-11-22).** Nutzer
+2026-11-22: *"in den runden 1-3 bereit ich mir alles vor um in den runden 4-5 die meisten punkte
+zu holen. dementsprechend bau ich das tiling nicht immer auf das kurzfristige punktmaximum aus"*.
+
+- Tiling-Records tragen Policy-Gewicht 0; sie sind One-Hot-Zuege des Loesers, "Tiling macht der
+  DFS-Solver" (`engine/py/corpus_dataset.py:1955-1959`).
+- Runde 1 waehlt nach reinen Rundenpunkten (`tiling_solver.rs:1184`, Netz erst ab Runde 2); in den
+  Runden 2-4 sieht das Netz nur die 12 punktbesten Abschluesse (Sortierung nach Punkten laut
+  Doku-Kommentar `tiling_solver.rs:970`, nicht im Code nachverfolgt).
+
+Folge (Herleitung): Self-Play spielt in jeder Partie auf BEIDEN Seiten kurzfristig maximierte
+Tilings. Eine Investition in Runde 1-3 fuer Runde 4-5 kommt im Korpus praktisch nicht vor, der
+Value-Kopf kann ihren Wert nie gelernt haben, und die Arena kuerzt den Defekt weg (symmetrischer
+Defekt, CLAUDE.md "Symmetrische Defekte sieht keine Arena"). Erkundung (Temperatur, Ausfluege)
+wirkt nur im Drafting. Das passt zu par.16.9 dort (Netz-Ueberstimmung in Runde 4 schadete): ein
+Value-Kopf ohne Investitions-Bretter im Training kann sie nicht verlaesslich bewerten. Ein
+Value-gestuetzter Waehler (T1) allein wuerde darum ausserhalb seiner Trainingsverteilung
+bewerten.
+
+**Rahmen (Nutzer 2026-11-22):** *"ich wuerd das im prereg fuer die neue architektur
+beruecksichtigen. tessa bleibt in der form wie sie ist."* Seitenarm T gehoert damit zur
+Linie der neuen Architektur; Tessa (Modell, Spec, Tiling-Pfad) wird nicht veraendert, auch nicht
+ueber einen Knopf in ihrer Spec.
+
+**Stufen von T:**
+
+- **T-V, Vorpruefung im vorhandenen Korpus (billig, kein Training):** wie oft verbaut der
+  Loeser-Zug in Runde 1-3 Moeglichkeiten fuer Runde 4-5? Kandidaten-Masse, je vor dem Bau am
+  Code und an `docs/engine_manual.md` festzulegen: (a) Anteil der Tiling-Entscheide, bei denen ein
+  Kandidat unterhalb des Punktemaximums eine Spalte, ein Spezialfeld oder ein Plattenkriterium
+  offenhaelt, das der gewaehlte Zug schliesst; (b) Punkteabstand dieser Kandidaten zum Maximum.
+  Ist (a) selten, endet T ohne Bau.
+- **T0, Tiling-Erkundung im Self-Play der neuen Linie:** in Runde 1-3 waehlt die Seite mit kleiner
+  Wahrscheinlichkeit einen anderen Kandidaten aus einem breiteren Fenster unterhalb des
+  Punktemaximums statt des Loeser-Zugs; die Partie laeuft normal weiter, der Value-Kopf lernt aus
+  dem Ausgang. Das Tiling-Gegenstueck zu den Drafting-Ausfluegen. Erfordert eine eigene
+  Self-Play-Erzeugung; mit welchem Generator (eingefroren Tessa als reiner Erzeuger mit
+  Erkundungsknopf im Self-Play-Code, ohne Aenderung ihrer Spiel-Identitaet, oder das neue Netz),
+  ist Nutzer-Entscheid vor dem Bau.
+- **T1, Value-gestuetzte Tiling-Wahl,** erst auf einem Netz, das mit T0-Korpus trainiert ist; wie
+  oben, Bewertung nach Gegner-Tiling und Rundenabrechnung, Mittel ueber Neubefuellungen.
+- **T2** nur nach positivem T1, mit eigener Registrierung.
+
+**Einordnung in den Stufenplan par.5:** Stufe 1 vergleicht die Architekturen auf DEMSELBEN
+Bestandskorpus und bleibt davon unberuehrt; ein Entity-Netz aus Stufe 1 kennt also ebenfalls
+keine Investitions-Tilings. T0 ist darum eine eigene, spaetere Stufe nach Stufe 2 (oder parallel
+als Datenfrage, falls T-V positiv ist); die Reihenfolge entscheidet der Nutzer.
+
+**Was schon gemessen ist (Stufe 0 von T):** die Mehrdeutigkeits- und Rangsonde aus par.14.3
+dort ist als par.16 gelaufen. Mehrdeutig (mehr als ein rundenscore-naher Kandidat) waren 20 / 48
+/ 71 / 73 von je 400 Stellungen in R1-R4 (par.16.8 dort), im R4-Volllauf 72,33 Prozent von
+1.106 Stellungen mit mindestens zwei Kandidaten, andere Grundmenge (par.16.9 dort, Tabelle M1);
+die Definitionen beider Zaehlungen sind hier nicht abgeglichen. Vor einem Bau von T1 ist zu
+klaeren, was T1 ueber den heutigen Top-12-Stichentscheid hinaus taete: der wichtigste Unterschied
+waere die Bewertung NACH dem Tiling statt der Siegchance davor. Das ist der erste Punkt, den ein
+Bau-Auftrag am Code nachweisen muss.
+
 ## par.6 Leseregeln (vor jeder Messung festgelegt)
 
 ### par.6.1 Stufe 0
@@ -381,3 +528,5 @@ Wanduhr-Zusatz aus par.6.3.
 7. **Ist ein grosser Elo-Sprung realistisch?** Die Literatur (par.1) spricht eher fuer kleine
    Gewinne einer Trunk-Aenderung bei fester, kleiner Objektmenge. Diese Prereg verspricht
    keinen Sprung; sie misst, ob der neue Trunk ueberhaupt einen Vorsprung hat.
+8. **Seitenarm T (par.5b):** beantwortet 2026-11-22, siehe par.5b "Was der heutige
+   Stichentscheid bewertet".
