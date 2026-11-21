@@ -104,6 +104,10 @@ schliessen."* `asymmetric_selfplay` (par.9), `subtree_value_bias` (par.5) und `v
 | Prereg | Was noch aussteht |
 | --- | --- |
 | `difficulty_levels` | ganze Leiter der GUI-Stufen auf den letzten Champion vertagt, jetzt also auf Tessa = v35-b16 |
+| `luck_adjusted_value_targets` | NACH dem Abschluss angelegt (2026-11-21): Stufe 1 = Varianz-Sonde, wie viel Ergebnisvarianz das Glueck an den vier Rundenuebergaengen erklaert; **ENTSCHIEDEN 2026-11-21: STOP.** R2_z = -0,017 (95 % -0,026..-0,008, n = 5.000 Partien), alle Gegenproben gruen; Uebergangsglueck erklaert nichts Nennenswertes, Hebel A erledigt (Prereg par.8) |
+| `entity_attention_architecture` | NACH dem Abschluss angelegt (2026-11-21): neue Netzarchitektur (Attention ueber Spielobjekte), additiv neben dem Bestand; nur Prereg, nichts gebaut |
+
+**Nachtrag 2026-11-21:** Index jetzt 139 Dateien = 2 OFFEN + 123 ENTSCHIEDEN + 14 UEBERHOLT (zwei neue Zeilen oben; luck_adjusted_value_targets noch am selben Tag entschieden).
 
 `difficulty_levels` bleibt auf Nutzer-Entscheid offen (einziger Nutzen fuer die GUI: Leiter der Stufen auf Tessa).
 

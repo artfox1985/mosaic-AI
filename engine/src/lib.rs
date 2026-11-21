@@ -2442,6 +2442,42 @@ fn autoplay_to_round5_and_resample_json(
     Ok(out.to_string())
 }
 
+/// Verallgemeinerung von [`autoplay_to_round5_and_resample_json`] auf jeden
+/// Rundenuebergang 1->2 bis 4->5 (PREREG_luck_adjusted_value_targets.md par.4).
+/// Eingabe: ein Record-Zustand (`state_to_json`-Maske) in Phase Tiling der
+/// Runde 1..4; das Verdeckte wird wie im Bestand mit `seed` rekonstruiert.
+/// Rueckgabe: `{"end_state": <Zustand vor dem letzten EndTiling>,
+/// "samples": [<Zustand zu Beginn der Folgerunde>, ...]}`.
+#[pyfunction]
+#[pyo3(signature = (state_json, n_samples, seed))]
+fn autoplay_to_next_round_and_resample_json(
+    state_json: &str,
+    n_samples: u32,
+    seed: u64,
+) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    let mut recon_rng = StdRng::seed_from_u64(seed);
+    let parsed: serde_json::Value = serde_json::from_str(state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    let state = crate::serialize::json_to_state(&parsed, &mut recon_rng).map_err(PyValueError::new_err)?;
+
+    let (end_state, samples) =
+        crate::round_transition_resample::autoplay_to_next_round_and_resample(&state, n_samples, seed)
+            .map_err(PyValueError::new_err)?;
+
+    let out = json!({
+        "end_state": crate::serialize::state_to_json(&end_state, true),
+        "samples": samples
+            .iter()
+            .map(|s| crate::serialize::state_to_json(s, true))
+            .collect::<Vec<_>>(),
+    });
+    Ok(out.to_string())
+}
+
 /// `PREREG_bootstrap_horizon.md`, "Stufe 0" (2026-08-23, Nutzer-Freigabe
 /// "im kleinen testen/debuggen"): reine Label-Diagnose ohne Training, ohne
 /// Aenderung an Records/Cache/Selbstspiel-Pfad. Berechnet fuer EINEN
@@ -2594,6 +2630,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(advance_after_tiling_json, m)?)?;
     m.add_function(wrap_pyfunction!(round_transition_leaf_fill_diag_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_round5_and_resample_json, m)?)?;
+    m.add_function(wrap_pyfunction!(autoplay_to_next_round_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(bootstrap_horizon_stage0_probe_json, m)?)?;
     m.add_function(wrap_pyfunction!(end_scoring_from_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(stone_move_outcomes_from_json, m)?)?;

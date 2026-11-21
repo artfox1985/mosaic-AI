@@ -77,18 +77,19 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 137 Dateien = 1 OFFEN + 122 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 139 Dateien = 2 OFFEN + 123 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (1)
+## OFFEN (2)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
+| `PREREG_entity_attention_architecture.md` | Schlaegt ein Attention-Netz ueber Spielobjekte (Fabriken, Musterreihen, Kuppelslots, Auslage, Wertungsplatten) als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5 (Bau + Altpfad-Paritaet, Offline gegen 2D-fs bei 6 Seeds, Arena Blockgroesse 5), Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. |
 
-## ENTSCHIEDEN (122)
+## ENTSCHIEDEN (123)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -138,6 +139,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_lambda_wdl_arm.md` | Traegt λ=0,7-Mix in der WDL-Aera (Zielfeld `values_wdl`) Arena-Staerke gegen den Champion? | **H0** -- Ein-Faktor-Gating 63:77 (p=0,21) gegen `v20_2d_opp_brierbest`; Brier 0,18937 vs 0,18749 (schlechter). Befund aera-gebunden; `evaluations/STATUS.md` + Statusfussnote in der Prereg-Datei |
 | `PREREG_long_row_payoff.md` | Verschwinden lange Musterreihen (5/6) schon im rohen Policy-Prior, oder erst in der Suche -- und laesst sich ihre verzoegerte Auszahlung als zusaetzliches Signal sichtbar machen, ohne den Kredit-Horizont-Weg zu wiederholen? | B1 NEGATIV -- falscher HEBEL, nicht falsches ZIEL (Nutzer-Korrektur). Diagnose par.2/par.2a (Initiierung 11,5 gegen 25,2 Prozent). Arena, 814 gepaarte Partien: Mechanismus greift, Falsifikator nicht ausgeloest, Siegquote aber 42,9 Prozent. Vollendungsquote beidseits nur ~0,53; B2 muss die VOLLENDUNG heben (Trainingsfrage). |
 | `PREREG_lr_schedule.md` | Welche Einstellung fuer den adaptiven Plateau-Scheduler taugt als kuenftiges Warm-Start-Rezept -- greift factor 0.5 / patience 2 ueberhaupt, bevor das Early Stopping feuert? | ENTSCHIEDEN 2026-08-18: reaktive Verfahren greifen hier strukturell zu spaet, plateau ist KEIN Warm-Start-Standard (par.7). Optimum Epoche 4, erste LR-Senkung erst Epoche 8; bei v21-b22 loeste der Scheduler ueber 15 Epochen gar nicht aus. Alternative: proaktiver Cosine, T_max 8-10. Traegt zugleich den v21-b22-Abschluss (siehe PREREG_frozen_trunk_head.md). |
+| `PREREG_luck_adjusted_value_targets.md` | Wie viel der Ergebnisvarianz einer Partie erklaert das Glueck an den vier Rundenuebergaengen, und reicht das fuer glueckbereinigte Value-Ziele? | STOP nach par.6: R2_z = -0,017 (95 % -0,026..-0,008, n = 5.000 Partien), alle drei Gegenproben gruen; das vom Netz gesehene Uebergangsglueck ist mit dem Ausgang kaum korreliert (OLS-beta 0,17). Hebel A in dieser Form erledigt (par.8). |
 | `PREREG_minimal_strength_core.md` | Kann ein kleinerer Standardkern aus Netz, Suche und Konfiguration mindestens gleich stark werden wie das heutige v29-Rezept, und welche Teile duerfen deshalb entfallen? | JA: v29-b09 (moon 0, ownership 0, ohne endgame, opp_points bleibt) haelt gegen b03 (10.10: 416:384), besteht die drei Champion-Kanten (10.13) und ist seit 2026-09-18 Champion (10.18); Generator v29-b11 = b09 mit 414er-Kopf (10.17: 212:138 gegen b09). Straenge A/B/C erledigt, v30-Rezept in STATUS Abschnitt 4. Offen nur Ausfuehrung (v30-Kaltstart in PREREG_v30_window). |
 | `PREREG_moon_stack_order.md` | Die Reihenfolge der Mondsteine nach einem Sonnenzug ist im Netzpfad ein Suchentscheid -- traegt das, und ist das Trainingsziel des Kopfs das richtige? | Stufe 1-3 NULL, Hebel flach (12.3b); Kopf-Ziel No-Op, b04 traegt nicht, b05 (Gewicht 0) besser -> moon_loss_weight 0 im v30-Rezept (12.9). Weg A (ChooseMoonTop, NUM_ACTIONS 414 mit R3) GEBAUT, kompiliert, abgenommen (12.6/12.10/12.11); der v30-Korpus traegt den Knoten mit Policy-Ziel (12.12). Wirkung im Training misst die v31-Fenster-Prereg. |
 | `PREREG_opponent_disruption.md` | Stoert ein Plattenbauer-Baustein nach Runde 4 den Gegner wirksam ueber die oeffentliche Farbzaehlung (verbleibende_farben) -- bei ~gleichwertigen eigenen Zuegen die Fliese nehmen, die dem Gegner ausgeht? | ENTSCHIEDEN 2026-08-15, ABLEHNUNG (§7, Verdikt §7.5): MOSAIC_OPPONENT_DISRUPTION bleibt Default AUS und wird in keinem Training-, Gating- oder Korpus-Lauf aktiviert; der Code bleibt stehen (LOESCHVERBOT). Bei Wiederaufnahme sind zwei Konstruktionsfehler zu beheben, nicht bloss zu messen (§7.5). Nachfolger: PREREG_opponent_disruption_v2.md. |

@@ -1,0 +1,383 @@
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte (Fabriken, Musterreihen, Kuppelslots, Auslage, Wertungsplatten) als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5 (Bau + Altpfad-Paritaet, Offline gegen 2D-fs bei 6 Seeds, Arena Blockgroesse 5), Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. -->
+
+# Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
+
+**Angelegt 2026-11-21, VOR jedem Bau und jeder Messung.** Nach dem Projektabschluss (Tessa =
+v35-b16, `evaluations/STATUS.md` Z. 31) als Frage nach einem qualitativ neuen Weg. Nichts in
+dieser Datei ist gebaut; alles in par.3 und par.5 ist PLAN ("wuerde"), nicht Zustand.
+
+**Belegkonvention (REGEL 0).** `[GEPRUEFT]` = in dieser Sitzung an der genannten Stelle gelesen.
+`[UEBERNOMMEN]` = aus einem Prereg-Kopf, Recherche-Dokument oder `archive/history.md`
+uebernommen, nicht am Primaerartefakt nachgeprueft. `[HERLEITUNG]` = eigene Rechnung, nicht
+gemessen. `[UNGEPRUEFT]` = Annahme. `[UNGEMESSEN]` = Kostenwert, den es noch nicht gibt.
+
+## par.1 WARUM
+
+Nutzer 2026-11-21: v34/v35 gelten als Decke der heutigen Netzarchitektur; die Verbreiterung des
+Value-Kopfs hat nichts gebracht. Gesucht ist eine qualitativ neue Architektur als Weg zu einem
+grossen Elo-Sprung, etwa Attention ueber Spielobjekte statt eines festen Merkmalsvektors.
+Vorgabe woertlich: *"sie soll die alte nicht überschreiben, sondern parallel verwendet werden
+können."*
+
+Daraus folgen zwei harte Randbedingungen, die dieser Prereg ihre Form geben:
+
+1. **Additiv.** Alte Modelle (ONNX, pth, Encoder, `INPUT_SIZE`, `NUM_ACTIONS`) bleiben spielbar
+   und trainierbar. Der neue Pfad ist ein eigener, waehlbarer Zweig daneben (par.4).
+2. **Arena alt gegen neu muss moeglich sein.** Der Feature-Dispatch laeuft je Netz, nicht global
+   (`engine/src/features.rs:1972-1976`, Doku zu `features_for_net`) `[GEPRUEFT]`; ein
+   Entity-Netz gegen ein 2D-Netz im selben Lauf ist damit dieselbe Bauform wie heute 2D gegen
+   flach.
+
+**Was die Hypothese traegt, und was gegen sie spricht** (beides vor jeder Messung festgehalten):
+
+* Fuer: die Beziehung "welche Quelle fuellt welche Reihe" steht nicht als Merkmal im Vektor, das
+  Netz muss sie aus Zaehlungen lernen (`RESEARCH_evaluator_architecture_external_2026-09-25.md`
+  Abschnitt 1, mit Pruefstellen `features.rs:804-879`) `[UEBERNOMMEN]`. Self-Attention zwischen
+  Fabrik- und Reihen-Tokens waere genau die Struktur, die diese Beziehung direkt ausdrueckt
+  `[HERLEITUNG]`.
+* Gegen: dieselbe Recherche (Abschnitt 3.1) berichtet aus Schach rund +30 Elo fuer Transformer-
+  Bausteine gegen rund +97 Elo fuer erweiterte Eingabemerkmale bei gleicher Rechenklasse, und
+  stuft relationale Encoder als belegt nur fuer grosse, variable Entitaetsmengen ein; unsere
+  Auslage ist klein und fest `[UEBERNOMMEN]`. Der einzige bisher gefahrene Trunk-Umbau (2D) war
+  im Arena-Gating ein Wash: 416:384, p=0,30, obwohl die Orakel-Metriken 6/6 fuer 2D standen
+  (`PREREG_2d_encoder.md` Zeile 1) `[GEPRUEFT am Kopf]`. **Die Prereg rechnet deshalb ausdruecklich
+  mit einem Nullbefund** und ist so gebaut, dass er billig erkennbar ist (par.5, Stufe 1 als
+  Stopp-Tor).
+
+## par.2 Bestand und Andockstellen (geprueft)
+
+### par.2.1 Wie heute ein Netz geladen und ausgewaehlt wird
+
+Die Auswahl der Architektur faellt **an der Eingabeform der ONNX-Datei**, nicht an einem Knopf
+oder an der Spec-Datei `[GEPRUEFT]`:
+
+| Stelle | Was sie tut |
+|---|---|
+| `engine/src/net.rs:120-129` | `enum InputLayout { Flat(n), Planes{c,h,w}, PlanesPlusFlat{c,h,w,flat} }` |
+| `engine/src/net.rs:365-369` | `Net::load_auto`: liest die Inputs aus dem Modell (`detect_layout`) |
+| `engine/src/net.rs:812-824` | `detect_single_outlet`: Rang 2 -> `Flat`, Rang 4 -> `Planes`, **jeder andere Rang ist ein harter Fehler** |
+| `engine/src/net.rs:832-851` | `combine_layouts`: genau zwei Inputs nur in der Reihenfolge Planes, Flat -> `PlanesPlusFlat` |
+| `engine/src/features.rs:1983-2021` | `features_for_net`/`features_for_layout`: baut je Layout den Eingabepuffer; unbekanntes Layout -> `panic!` (Zweig `other =>`) |
+| `engine/src/net_ort.rs:254-283` | ORT-CUDA-Pfad: dasselbe Layout-Match, Eingabenamen `"state"` bzw. `"planes"`,`"state"` |
+| `engine/src/lib.rs:659, 1180, 1242, ...` | alle Python-Einstiege laden ueber `Net::load_auto` |
+
+Folge fuer den Bau `[HERLEITUNG]`: ein Modell mit einem Rang-3-Input (`[batch, T, D]`, Tokens)
+wird von jedem heutigen Wheel **laut abgelehnt** (net.rs:820-822), nicht still falsch
+gefuettert. Ein neuer Layout-Zweig ist damit von Natur aus additiv: die bestehenden Match-Arme
+bleiben byte-gleich, neu kommen ein Rang-3-Arm, ein `combine_layouts`-Arm und je ein Arm in
+`features_for_layout` und `net_ort.rs`.
+
+**Spec-Datei.** `models/v35-b16_brierbest.spec.json` traegt nur Such- und Heuristik-Knoepfe
+(Huelle, Profil, `heuristik_variante`, `r5_net_solver` u.a.), **kein** Architektur- oder
+Encoder-Feld `[GEPRUEFT]`. Die Spec ist also NICHT die Weiche; sie bleibt es auch im Plan.
+
+### par.2.2 Wo INPUT_SIZE und NUM_ACTIONS stehen
+
+* Engine: `pub const INPUT_SIZE: usize = 888` (`engine/src/features.rs:18`),
+  `pub(crate) const NUM_ACTIONS: usize = 414` (`engine/src/net_mcts.rs:66`),
+  `NUM_PLANES_CHANNELS = 79` auf 6x6 (`features.rs:1673-1675`) `[GEPRUEFT]`.
+* Python: `INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA` (`config.py:60`, E4-Knopf haengt 48 Werte an,
+  `config.py:59`), `NUM_ACTIONS = 414` (`config.py:68`), `HIDDEN_SIZE = 512` (`config.py:104`)
+  `[GEPRUEFT]`.
+* Vertragsschutz des Flach-Vektors: Vertragshash `6ef829e564c58bd5` (Kommentar `config.py:53`),
+  Fixture `engine/tests/fixtures/feature_contract_v1.txt` (gelesen in `features.rs:3843-3849`),
+  Netz-Paritaets-Fixture `engine/tests/fixtures/net_parity_champion.txt` `[GEPRUEFT: Dateien
+  vorhanden, Inhalt nicht gelesen]`.
+* Die Policy-Breite wird beim Laden aus dem ONNX gelesen (`detect_policy_width`, net.rs:864-868;
+  Feld `policy_width`, net.rs:250-264) `[GEPRUEFT]`. Ein neues Netz mit Policy-Breite 414 braucht
+  dort nichts.
+
+### par.2.3 Die Champion-Architektur (Vergleichsgroesse)
+
+`models/manifest_train_v35-b16_20261009_041044.json`: `cli_args.encoder = 2d`,
+`cli_args.value_head = wdl`, `cli_args.hidden = None` (also `HIDDEN_SIZE` 512),
+`engine_config.input_size = 888`, `num_planes_channels = 79`, `laufzeit.samples = 2832807`
+`[GEPRUEFT]`. Aus dem Checkpoint `alphazero_v35-b16_brierbest.pth` gelesen: `conv.0.weight`
+(48, 79, 3, 3), `conv.3.weight` (48, 48, 3, 3), also 2 Conv-Lagen a 48 Kanaele; Koepfe
+`policy_head`, `moon_order_head`, `value_head`, `points_head`, `ownership_head`,
+`opp_points_head`; **2.875.769 Gleitkomma-Parameter** (Grundmenge: alle Gleitkomma-Tensoren des
+`model_state` ohne BatchNorm-Laufstatistiken; Einheit: Skalare) `[GEPRUEFT]`.
+
+Rechenaufwand je Vorwaertspass rund 4,2 Mio MAC (RESEARCH Abschnitt 1) `[UEBERNOMMEN, dort
+HERLEITUNG]`.
+
+### par.2.4 Python-Seite
+
+* Modellklassen: `MosaicNet` (`engine/py/neural_net.py:1784`), `Mosaic2DNet` (`:2114`, Doku
+  "ADDITIV: ersetzt MosaicNet nicht, ist ein separates, paralleles Modul") `[GEPRUEFT]`.
+* Encoder-Erkennung aus dem Checkpoint: `encoder_from_state_dict` (`neural_net.py:1773-1781`)
+  liefert `"2d"`, wenn `conv.0.weight` im State steht, **sonst `"flat"`** `[GEPRUEFT]`.
+* `train.py`: Whitelist `encoder not in ("flat", "2d")` (`train.py:1349-1350`); Dispatch in den
+  Schleifen als `if encoder == "2d": ... else: <flat>` (`train.py:490, 542, 847, 899, 933`);
+  Warm-Start ueber Encoder-Grenzen verboten (`train.py:1382-1386`) `[GEPRUEFT]`.
+* `export_onnx.py`: `_export_flat` (`:120`, `input_names=["state"]` `:199`), `_export_2d`
+  (`:226`, `input_names=["planes", "state"]` `:286`), Auswahl ueber `encoder_from_state_dict`
+  (`:323-324`); Ausgabereihenfolge `policy, value, moon, points, ownership` plus optionale,
+  per NAME erkannte Koepfe (`:173-191`, `:263-275`) `[GEPRUEFT]`.
+* Merkmale fuer das Training kommen wahlweise aus Rust (`MOSAIC_FEATURES_FROM_RUST`, Weiche
+  `state_to_planes`, `neural_net.py:850-858`; Rust-Pfad `state_to_planes_rust` `:171-180`);
+  Paritaet Python gegen Rust fuer die Planes: `engine/examples/planes_parity.rs` `[GEPRUEFT:
+  Datei vorhanden]`.
+* Cache-Schluessel tragen `encoder` (`tools/build_cache_incremental.py:400`,
+  `tools/build_cache_parallel.py:328`, `tools/build_cache_serial.py:64`) `[GEPRUEFT]`.
+
+**Zwei Stolperstellen fuer den Bau** `[HERLEITUNG aus den Zeilen oben]`:
+
+1. `encoder_from_state_dict` faellt fuer jeden Checkpoint ohne `conv.0.weight` auf `"flat"`.
+   Ein Entity-Checkpoint wuerde STILL als flach erkannt, solange die Funktion nicht vorher auf
+   einen eigenen Schluessel prueft.
+2. Die `else`-Zweige in `train.py` behandeln alles, was nicht `"2d"` ist, als flach. Ein dritter
+   Encoder-Wert muss dort ausdruecklich verzweigt werden, sonst trainiert er still den
+   Flach-Pfad.
+
+### par.2.5 Was zu Architektur und Kapazitaet schon entschieden ist (nicht als offen ausgeben)
+
+| Befund | Quelle |
+|---|---|
+| 2D-Encoder from scratch gegen flach: Orakel 6/6 fuer 2D, Arena 416:384 Wash; seitdem trotzdem Champion-Encoder | `PREREG_2d_encoder.md` Zeile 1 `[GEPRUEFT am Kopf]` |
+| Value-Kopf-Verbreiterung UND Rumpf-Widmung ausgeschlossen (0,272 und 0,19 gegen Baseline 0,27-0,34) | `PREREG_capacity_sim_frontier.md` par.4 `[UEBERNOMMEN]`; bestaetigt in `PREREG_special_tile_yield.md` Z. 941-942 |
+| Netzgroesse-gegen-Sims-Frontier (Breiten-Arm) vom Nutzer geparkt: "das Problem sitzt im Value-Kopf" | `PREREG_capacity_sim_frontier.md` Zeile 1 `[GEPRUEFT am Kopf]` |
+| Eingefrorener Trunk mit nur trainiertem Kopf: negativ, Decke real | `PREREG_frozen_trunk_head.md` Zeile 1 `[GEPRUEFT am Kopf]` |
+| Value-Auslese-Diagnose zurueckgezogen, alle Zweige schon gefahren | `PREREG_value_readout.md` Zeile 1 `[GEPRUEFT am Kopf]` |
+| Bewerter-Vortests E1-E4: E1 (Einpass-Konsum) an, 39,4 % billiger; E3 tot; E2/E4 tragen als Arme nicht | `PREREG_evaluator_pretests.md` Zeile 1 `[GEPRUEFT am Kopf]` |
+| Attention/Transformer: im Bestand nur die ungebaute faktorierte Policy-/Action-Attention | `EXTERNAL_REVIEW_2026-08-08.md:361` `[GEPRUEFT]`; Abgleich RESEARCH Abschnitt 3.3 |
+| Kosten eines Attention-Trunks (2 Schichten, Breite 64, 24 Tokens): rund +2,5 Mio MAC, +60 % | RESEARCH Abschnitt 3.2 `[UEBERNOMMEN, dort HERLEITUNG]` |
+
+**Neu an dieser Prereg** ist also weder "mehr Kapazitaet" (geschlossen) noch "eine zweite
+Sicht neben dem Flachvektor" (2D, Wash), sondern ein Trunk, dessen Grundoperation die Beziehung
+zwischen Objekten ist. Ob das einen anderen Ausgang hat als 2D, ist genau die offene Frage.
+
+## par.3 Architekturvorschlag (PLAN, nichts gebaut)
+
+### par.3.1 Tokens
+
+Objektzaehlung aus `docs/engine_manual.md:35-50, 185-189` `[GEPRUEFT]`: 4 kleine Fabriken und
+1 grosse; je Spieler 6 Musterreihen, 1 Strafleiste (4 Plaetze), eine Kuppel aus 3x3 Slots fuer
+Kuppelplatten zu je 2x2 Zellen; 3 offen ausliegende Kuppelplatten; 3 von 8 Wertungsplatten im
+Spiel; Bonuschips auf den kleinen Fabriken.
+
+Token-Satz (Vorschlag, Zahl `[HERLEITUNG]`):
+
+| Typ | Anzahl | Inhalt (Beispiel) |
+|---|---|---|
+| Fabrik | 5 | Farbzaehlung Sonnenseite, Chip-Bits, Typ klein/gross |
+| Musterreihe | 2 x 6 | Kapazitaet, Fuellgrad, Farbe, Besitzer (ich/Gegner) |
+| Strafleiste | 2 x 1 | Belegung, Farben |
+| Kuppelslot | 2 x 9 | belegt/frei, Plattenfarben je Zelle, Spezial-/Wildfeld, Zellbelegung |
+| Auslage-Kuppelplatte | 3 | Farbzellen, Spezial/Wild |
+| Wertungsplatte | 3 | Plattentyp (One-hot ueber 8) |
+| Global | 1 | Runde, Phase, Beutel/Turm, Kuppelstapel-Wissen |
+
+Zusammen 44 Tokens `[HERLEITUNG]`. Eine feinere Variante mit 36 Zell-Tokens je Kuppel statt 9
+Slot-Tokens kaeme auf 98 Tokens; sie ist teurer (Attention quadratisch in T) und nur Stufe-1-Arm,
+wenn die Slot-Variante nicht stoppt (par.6.2).
+
+**Informationsmengen.** Kein Token darf mehr tragen als der ziehende Spieler rechtmaessig weiss.
+Fuer den Kuppelstapel heisst das: nur, was `dome_pool_view` heute dem Flachvektor liefert
+(`config.py` Kommentar zur +11-Erweiterung, Z. 61-63) `[GEPRUEFT am Kommentar]`. Jede neue
+Mischstelle oder Kuerzung kaeme nach CLAUDE.md in `docs/architecture_reference.md`, Abschnitt
+"Wo der Code Information ABSICHTLICH vernichtet" (`:103`) `[GEPRUEFT: Abschnitt vorhanden]`.
+
+### par.3.2 Einbettung und Trunk
+
+* Je Token-Typ eine eigene lineare Einbettung auf Breite d (Vorschlag d = 64), plus eine
+  gelernte Typ-Einbettung; die Tokens bekommen ein festes Feature-Format [T, D_max] mit
+  Null-Auffuellung, damit der ONNX-Input statisch bleibt (Rang 3 `[batch, T, D_max]`).
+* 2 bis 3 Transformer-Encoder-Schichten (Pre-LN, 2-4 Koepfe, FFN 2d bis 4d).
+* **Der 888er-Flachvektor bleibt zweiter Input** (Muster `PlanesPlusFlat`), also
+  `TokensPlusFlat`: ONNX-Inputs `"tokens"` `[batch,T,D]` und `"state"` `[batch,888]`. Begruendung:
+  die Recherche belegt abgeleitete Merkmale als staerker als einen Architekturwechsel
+  (par.1); ein Entity-Netz ohne diese Merkmale wuerde zwei Fragen zugleich stellen. Fusion wie in
+  `Mosaic2DNet`: gepoolte Token-Ausgabe (Mittel plus Max, oder ein CLS-Token) konkateniert mit
+  dem Flach-Zweig, dann Linear auf 512.
+* **Fabrik-Permutation.** Das Regelwerk kennt keine Positionsregel zwischen den kleinen
+  Fabriken (RESEARCH Abschnitt 3.3, mit Pruefstelle `engine_manual.md:35-36, 97-110`)
+  `[UEBERNOMMEN]`. Attention ohne Positionskodierung innerhalb des Typs "kleine Fabrik" waere
+  damit per Konstruktion permutationsinvariant `[HERLEITUNG]`. Die Policy-Indizes sind aber an
+  Fabrik-Positionen gebunden; das ist eine offene Frage (par.8).
+
+### par.3.3 Koepfe: dieselben wie heute
+
+Die Koepfe uebernimmt der Plan unveraendert in Bauform und Ausgabereihenfolge von
+`Mosaic2DNet`: `policy` (414), `value` (WDL), `moon`, `points`, `ownership`, dazu je nach
+Rezept `points_dist`, `value_wdl_logits`, `opp_points`, `endgame_margin`, alle per NAME vom
+Lader erkannt (`export_onnx.py:173-191`; net.rs `opp_head_index`/`own_head_index`)
+`[GEPRUEFT]`. Kein neuer Kopf (Nutzer-Regel "keine neuen Koepfe", RESEARCH Randbedingungen)
+`[UEBERNOMMEN]`. Damit bleibt die Suche (`net_mcts.rs`) unberuehrt: sie sieht dieselben
+Ausgaenge wie heute.
+
+### par.3.4 Groessenabgleich
+
+Das Entity-Netz wuerde auf **2,88 Mio Parameter +/- 10 %** dimensioniert (Grundmenge und
+Einheit wie par.2.3), damit Stufe 1 Architektur gegen Architektur vergleicht und nicht Groesse
+gegen Groesse. MAC je Vorwaertspass wird im Bau-Artefakt mitberichtet; ein Netz mit gleichen
+Parametern, aber deutlich hoeheren MAC wird in par.7 bepreist, nicht verschwiegen.
+
+## par.4 Parallelitaets-Vertrag
+
+### par.4.1 Was unveraendert bleiben MUSS
+
+1. `InputLayout::Flat` und `InputLayout::PlanesPlusFlat`: Match-Arme in `net.rs`,
+   `features.rs`, `net_ort.rs` byte-gleich.
+2. `features::INPUT_SIZE` (888), `NUM_PLANES_CHANNELS` (79), `NUM_ACTIONS` (414) in Engine und
+   `config.py`; der Vertragshash `6ef829e564c58bd5` und `feature_contract_v1.txt`.
+3. `state_to_features_direct`, `state_to_planes_direct`, `state_to_features_2d_direct`: kein
+   Wert aendert sich. Der Token-Bauer ist eine NEUE Funktion daneben, die diese nicht aufruft und
+   nicht veraendert.
+4. `MosaicNet`, `Mosaic2DNet`, `_export_flat`, `_export_2d`, `encoder_from_state_dict` fuer
+   bestehende Checkpoints (Ergebnis fuer jeden vorhandenen `.pth` unveraendert).
+5. Die Suche (`net_mcts.rs`) und jede Spec-Datei.
+
+### par.4.2 Wie ausgewaehlt wird
+
+Wie beim 2D-Encoder **am Modell selbst** (par.2.1): Engine ueber die ONNX-Eingabeform
+(Rang 3 + Rang 2 -> neuer Layout-Zweig `TokensPlusFlat`), Python ueber einen eigenen
+Checkpoint-Schluessel (Vorschlag Praefix `entity.`), der in `encoder_from_state_dict` VOR der
+`conv.0.weight`-Pruefung abgefragt wird, und ueber `--encoder entity` in `train.py`. Kein
+globaler Knopf, kein Env-Schalter: zwei Netze verschiedener Architektur muessen im selben
+Prozess nebeneinander laufen koennen (Arena).
+
+### par.4.3 Paritaets- und Regressionstests fuer den Altpfad (Stufe 0, Pflicht vor jedem Training)
+
+* Netz-Paritaet des Champions gegen `engine/tests/fixtures/net_parity_champion.txt` gruen,
+  frischer Prozess.
+* Feature-Vertrag (`feature_contract_v1.txt`) gruen; Planes-Paritaet (`planes_parity.rs`) gruen.
+* `cargo test --release --no-run` und `cargo test --release` gruen, inklusive
+  `engine/examples/` und `engine/benches/` (CLAUDE.md, Abschnitt pre-push-Hook).
+* `export_onnx.py` auf `v35-b16_brierbest.pth`: erzeugt ein ONNX, das Wert fuer Wert mit dem
+  vorhandenen `alphazero_v35-b16_brierbest.onnx` uebereinstimmt (Ausgaben auf festen Zustaenden).
+* `encoder_from_state_dict` liefert fuer alle vorhandenen `.pth` in `models/` dasselbe wie vorher.
+* Neue Unit-Tests: `combine_layouts` mit [Tokens, Flat] -> neuer Arm, [Flat, Tokens] -> harter
+  Fehler (Muster `net.rs:1176-1210`); Token-Bauer Python gegen Rust Wert fuer Wert (Muster
+  `planes_parity.rs`).
+
+### par.4.4 Anker-Invarianz
+
+Der Bau aendert Engine-Code und erzwingt einen Wheel-Neubau. Nach CLAUDE.md, Abschnitt
+"Nach jeder Engine-Aenderung: Anker-Invarianz pruefen", wuerde danach der eingefrorene Anker
+`models/frozen_heuristics/hv4_anchor` Zug fuer Zug gegen das Artefakt-Wheel verglichen
+(`/mosaic-anchor-invariance`). ROT heisst Nutzer-Entscheid, nicht Reparatur. Erwartung GRUEN,
+weil der Anker eine Heuristik ist und kein Netz laedt `[UNGEPRUEFT]`.
+
+## par.5 Stufenplan
+
+**Stufe 0: Bau und Altpfad-Paritaet.** Token-Bauer (Rust plus Python-Zwilling), neuer
+Layout-Zweig, `MosaicEntityNet`, Export-Zweig, Trainings-Dispatch. Davor ein **Lade-Smoke-Test**:
+ein untrainiertes Entity-Netz exportieren und mit tract (`Net::load_auto`) sowie ORT laden und
+auswerten. Ob tract alle noetigen Operatoren (batched MatMul, Softmax, LayerNorm) im
+verwendeten Opset unterstuetzt, ist `[UNGEPRUEFT]`; scheitert es, ist das ein Stopp vor jedem
+Training (par.8). Abnahme: alle Punkte aus par.4.3 und par.4.4 gruen, dazu die Inferenz-
+Latenzmessung aus par.7.
+
+**Stufe 1: Offline-Training, Architektur gegen Architektur.** Zwei Arme, beide **from
+scratch** (Praezedenz `PREREG_2d_encoder.md`: Warm-Start konfundiert die Architekturfrage),
+identischer Korpus, identisches Rezept bis auf `--encoder` und `--seed`:
+
+| Arm | Netz |
+|---|---|
+| `fs_2d` | `Mosaic2DNet`, Champion-Bauform (par.2.3) |
+| `fs_entity` | `MosaicEntityNet`, groessenabgeglichen (par.3.4) |
+
+Korpus: das Trainingsfenster des Champions laut seinem Manifest (2.832.807 Samples, par.2.3),
+oder, falls nicht mehr vollstaendig vorhanden, ein festgeschriebenes Teilfenster; beides
+`[UNGEPRUEFT: Bestand der Self-Play-Dateien nach den Loeschungen zum Projektabschluss nicht
+nachgesehen]`. Das Fenster wird vor dem ersten Lauf als Dateiliste ins Lauf-Manifest geschrieben
+und gegen beide Arme gediffed.
+
+**Stufe 2: Arena.** Nur wenn Stufe 1 nicht stoppt (par.6.2). Bester `fs_entity` gegen besten
+`fs_2d`, gleiche Spec (`v35-b16_brierbest.spec.json`), gleiche Sims (400). Erst bei einem GO
+dort kaeme ein Warm-Start-Pfad (Entity-Netz auf dem Champion-Korpus nachtrainiert) gegen Tessa
+in Frage; das waere eine eigene Prereg.
+
+## par.6 Leseregeln (vor jeder Messung festgelegt)
+
+### par.6.1 Stufe 0
+
+Binaer: jeder Punkt aus par.4.3 gruen, Anker GRUEN oder Nutzer-Entscheid. Kein Training, solange
+ein Punkt rot ist.
+
+### par.6.2 Stufe 1 (Stopp-Tor, kein Staerkebeleg)
+
+* **n = 6 gepaarte Trainings-Seeds je Arm** (Seeds 1-6; Grundmenge: Trainingslaeufe; Einheit:
+  ein Lauf = ein bester Checkpoint nach `brierbest`). Begruendung: der Seed bewegt die Metrik
+  4- bis 6-mal staerker als jeder Knopf (CLAUDE.md, Abschnitt Infrastruktur) `[UEBERNOMMEN]`;
+  n = 6 ist das kleinste n, bei dem der exakte Vorzeichentest p < 0,05 erreichen kann
+  (2 x 0,5^6 = 0,031) `[HERLEITUNG]`.
+* **Metriken** (Grundmenge: Val-Split des festgeschriebenen Fensters, Val-Split-Seed fest;
+  Einheit: mittlerer Verlust je Sample): Value-Brier (WDL), Policy-Kreuzentropie, Punkte-MSE.
+  Je Seed gepaarte Differenz `fs_entity - fs_2d`.
+* **STOP**, wenn `fs_entity` in Value-Brier UND Policy-Kreuzentropie im gepaarten Mittel
+  schlechter ist (Richtung, unabhaengig von Signifikanz). Das ist die 2D-Abbruchregel in
+  derselben Form.
+* **GO zur Arena** in jedem anderen Fall. Ein Offline-Vorsprung ist ausdruecklich KEIN
+  Staerkebeleg: beim 2D-Encoder standen die Orakel 6/6 und die Arena war ein Wash (par.1). Die
+  Orakel-Metriken (`prior_mass_on_oracle_top3`, `kendall_tau_policy_vs_oracle_q`) werden
+  mitberichtet, aber nicht entschieden: ihre Validierung (7/7) stammt aus der v16-Aera
+  `[UEBERNOMMEN, Memory project_oracle_metrics_validated]`, die Uebertragbarkeit auf einen neuen
+  Trunk ist `[UNGEPRUEFT]`.
+
+### par.6.3 Stufe 2
+
+* **Gepaarte Arena, 2 Arena-Seeds x 200 Paare = 800 Partien** (Grundmenge: Partien
+  `fs_entity` gegen `fs_2d`, Seitentausch je Paar; Einheit: Partie, Sieg = 1, Remis = 0,5).
+* **Blockgroesse 5 in jeder Arena**, ausdruecklich gesetzt, nie dem Werkzeug-Default getraut
+  (Memory `feedback_block_size_5_all_arena_tools`); Auswertung auf Block-Ebene
+  (`tools/gating_block_z.py`).
+* **Entscheid** auf dem gepoolten Block-z beider Seeds: z >= +1,96 POSITIV; |z| < 1,96 WASH;
+  z <= -1,96 NEGATIV. Beide Seeds muessen dasselbe Vorzeichen haben, sonst WASH unabhaengig vom
+  gepoolten z.
+* **Wanduhr-Zusatz:** liegt die gemessene Inferenzzeit je Aufruf (par.7) ueber dem 1,5-fachen
+  des `fs_2d`-Netzes, wird POSITIV nur dann zur Empfehlung, wenn eine zweite Arena bei
+  gleicher Wanduhr je Zug (Entity mit entsprechend weniger Sims) nicht NEGATIV ist. Die
+  Sims-Umrechnung wird aus der gemessenen Latenz VOR dieser Arena festgeschrieben.
+* **Die sechs Standard-Kennzahlen** (CLAUDE.md, Abschnitt Standard-Kennzahlen) je Seite und als
+  Differenz: Reihen-, Spalten-, Strafleistenauslastung, Punkte je Wertungsplatte, eigene Punkte,
+  Margin. Partien laufen mit `--log-games`.
+* Jedes Artefakt traegt den `laufzeit`-Block (`wanduhr_s`, `cpu_s`, `threads`, `s_je_partie`).
+
+## par.7 Kosten
+
+| Posten | Wert | Status |
+|---|---|---|
+| Netz-Inferenz am Self-Play-Gesamtaufwand (v19_2d, 600 Sims, 11 Threads, 30 Partien) | 62,0 % (3.002 s von 4.845 s Thread-Zeit, 1.314.962 Aufrufe) | `[UEBERNOMMEN]` `archive/history.md:7418-7436` |
+| daraus Thread-Zeit je Netz-Aufruf (v19_2d) | rund 2,3 ms | `[HERLEITUNG]` 3.002 s / 1.314.962; v19-Aera, heute ungemessen |
+| 2D-Aufschlag Inferenz gegen flach | 1,46x (Mikrobenchmark) bzw. 1,8x (nachgemessen) | `[UEBERNOMMEN]` `archive/history.md:7253-7270`; das Benchmark-Beispiel `latency_2d_vs_flat.rs` liegt nicht mehr in `engine/examples/` `[GEPRUEFT]` |
+| 2D-Mehrpreis an der Self-Play-Zeit | rund 27,5 % | `[UEBERNOMMEN]` `archive/history.md:7456-7460` |
+| Champion je Vorwaertspass | rund 4,2 Mio MAC | `[UEBERNOMMEN]` RESEARCH Abschnitt 1 |
+| Attention-Trunk (2 Schichten, d = 64, 24 Tokens) | rund +2,5 Mio MAC (+60 %) | `[UEBERNOMMEN]` RESEARCH 3.2; bei 44 Tokens hoeher `[HERLEITUNG]` |
+| Inferenzzeit Entity-Netz (tract, CPU) je Aufruf | | `[UNGEMESSEN]`, Stufe 0 |
+| Ein from-scratch-Training auf dem Champion-Fenster | | `[UNGEMESSEN]`; Warm-Start-Trainings lagen bei 63-72 min (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, from scratch mit 40 Epochen ist nicht vergleichbar |
+| Stufe 1 gesamt (12 Laeufe) | | `[UNGEMESSEN]`; Kostentor: erst eine Epoche je Arm messen, dann hochrechnen und dem Nutzer vorlegen |
+| Stufe 2 (800 Partien @400 Sims) | | `[UNGEMESSEN]`; Tor-1-Seed mit 200 Paaren kostete 4.794-5.090 s (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, mit anderem Netz nicht uebertragbar |
+
+**Kostenbudget je Inferenz (Vorschlag, Nutzer-Entscheid):** das Entity-Netz soll je
+Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf
+demselben Wheel, gleiche Batchgroessen, exklusiv. Das liegt unter dem 1,8x-Aufschlag, den 2D
+gegen flach hatte und der als Champion-Encoder getragen wurde. Darueber greift der
+Wanduhr-Zusatz aus par.6.3.
+
+## par.8 Offene Fragen
+
+1. **tract-Operatoren** (par.5 Stufe 0): Laeuft ein exportierter Transformer-Encoder unter
+   tract mit festen Batch-Plaenen (`EVAL_BATCH_MAX_N`, net.rs:201) performant? `[UNGEPRUEFT]`.
+   Ausweg waere ein selbstgeschriebenes Attention aus MatMul/Softmax-Grundoperationen im Export.
+2. **Policy und Permutation:** die 414 Aktionen sind an Fabrik- und Reihen-Positionen gebunden.
+   Reicht der feste Policy-Kopf auf dem gepoolten Vektor, oder braucht es eine Policy, die aus
+   den Token-Ausgaben liest (Aktion = Paar Fabrik x Reihe)? Letzteres waere die
+   ungebaute "faktorierte Policy-/Action-Attention" aus `EXTERNAL_REVIEW_2026-08-08.md:361` und
+   wuerde die Ausgabeform nicht aendern, nur ihre Herkunft. Fuer Stufe 1 bleibt der feste Kopf.
+3. **Korpus:** ist das v35-Trainingsfenster nach den Loeschungen zum Projektabschluss noch
+   vollstaendig vorhanden (par.5)? `[UNGEPRUEFT]`.
+4. **From scratch gegen Warm-Start:** ein from-scratch-Netz liegt erfahrungsgemaess weit unter
+   der Warm-Start-Linie (v14: rund 220 Elo, `PREREG_2d_encoder.md` Abschnitt Arme)
+   `[UEBERNOMMEN]`. Ein POSITIV in Stufe 2 sagt also nichts ueber den Abstand zu Tessa; dafuer
+   braucht es den Warm-Start-Weg in einer Folge-Prereg, und fuer den gibt es keinen
+   Entity-Checkpoint zum Warmstarten.
+5. **E1-Einpass-Konsum:** der Champion bewertet laut `PREREG_evaluator_pretests.md` Zeile 1 mit
+   E1 an `[GEPRUEFT am Kopf]`; ob die Zahl der Netz-Aufrufe je Blatt damit 1 ist und die
+   Kostenrechnung par.7 darauf beruht, ist im Code nicht nachgesehen `[UNGEPRUEFT]`.
+6. **Token-Variante:** Slot-Tokens (44) oder Zell-Tokens (98)? Stufe 1 faehrt die Slot-Variante;
+   die Zell-Variante nur auf Nutzer-Entscheid als dritter Arm.
+7. **Ist ein grosser Elo-Sprung realistisch?** Die Literatur (par.1) spricht eher fuer kleine
+   Gewinne einer Trunk-Aenderung bei fester, kleiner Objektmenge. Diese Prereg verspricht
+   keinen Sprung; sie misst, ob der neue Trunk ueberhaupt einen Vorsprung hat.

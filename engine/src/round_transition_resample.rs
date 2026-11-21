@@ -89,15 +89,36 @@ pub fn autoplay_to_round5_and_resample(
             r4_state.round_number
         ));
     }
-    if r4_state.phase != Phase::Tiling {
+    autoplay_to_next_round_and_resample(r4_state, n_samples, seed)
+}
+
+/// Verallgemeinerung von [`autoplay_to_round5_and_resample`] auf JEDEN
+/// Rundenuebergang 1->2 bis 4->5 (PREREG_luck_adjusted_value_targets.md par.4).
+/// Gleicher Ablauf, gleiche Seeds: deterministischer Vorlauf per
+/// `resolve_to_pre_chance` (prueft nur `Phase::Tiling`, nicht die Runde), dann
+/// `n_samples` Neubefuellungen per `advance_one_chance` mit Seed `seed + i`.
+/// Fuer Runde 4 ist das Ergebnis damit byte-gleich zum Bestand (Test
+/// `next_round_variant_matches_round5_variant_at_round4`).
+pub fn autoplay_to_next_round_and_resample(
+    state: &GameState,
+    n_samples: u32,
+    seed: u64,
+) -> Result<(GameState, Vec<GameState>), String> {
+    if !(1..=4).contains(&state.round_number) {
         return Err(format!(
-            "autoplay_to_round5_and_resample: erwartet Phase::Tiling, war {:?}",
-            r4_state.phase
+            "autoplay_to_next_round_and_resample: erwartet round in 1..=4, war {}",
+            state.round_number
+        ));
+    }
+    if state.phase != Phase::Tiling {
+        return Err(format!(
+            "autoplay_to_next_round_and_resample: erwartet Phase::Tiling, war {:?}",
+            state.phase
         ));
     }
 
-    let pre = crate::round_transition::resolve_to_pre_chance(r4_state).ok_or_else(|| {
-        "autoplay_to_round5_and_resample: resolve_to_pre_chance konnte den Tiling-Rest nicht \
+    let pre = crate::round_transition::resolve_to_pre_chance(state).ok_or_else(|| {
+        "autoplay_to_next_round_and_resample: resolve_to_pre_chance konnte den Tiling-Rest nicht \
          auflösen (Solver-/Anwendungsfehler oder Sicherheitsnetz-Guard erreicht -- siehe dortige \
          Doku)"
             .to_string()
@@ -107,7 +128,7 @@ pub fn autoplay_to_round5_and_resample(
     for i in 0..n_samples {
         let mut rng = StdRng::seed_from_u64(seed.wrapping_add(i as u64));
         let sample = crate::round_transition::advance_one_chance(&pre, &mut rng).ok_or_else(|| {
-            format!("autoplay_to_round5_and_resample: advance_one_chance fehlgeschlagen (Sample-Index {i})")
+            format!("autoplay_to_next_round_and_resample: advance_one_chance fehlgeschlagen (Sample-Index {i})")
         })?;
         samples.push(sample);
     }
@@ -233,5 +254,44 @@ mod tests {
         let s = drive_to_round_start(26, 4);
         assert_eq!(s.phase, Phase::Drafting);
         assert!(autoplay_to_round5_and_resample(&s, 2, 1).is_err());
+    }
+
+    #[test]
+    fn next_round_variant_matches_round5_variant_at_round4() {
+        let leaf = r4_tiling_leaf(27);
+        let (end_a, a) = autoplay_to_round5_and_resample(&leaf, 3, 42).expect("bestand");
+        let (end_b, b) = autoplay_to_next_round_and_resample(&leaf, 3, 42).expect("neu");
+        let sig = |s: &GameState| crate::serialize::state_to_json(s, true);
+        assert_eq!(sig(&end_a), sig(&end_b));
+        assert_eq!(a.iter().map(sig).collect::<Vec<_>>(), b.iter().map(sig).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn next_round_variant_covers_rounds_1_to_4() {
+        for round in 1..=4u32 {
+            // `drive_to_round_start` verlangt target_round >= 2; Runde 1 hat ihren eigenen Treiber.
+            let leaf = if round == 1 {
+                crate::round_transition::drive_to_first_round_end(31)
+            } else {
+                drive_to_round_tiling_leaf(30 + round as u64, round)
+            };
+            assert_full_tile_balance(&leaf, "Eingabe");
+            let (end, samples) =
+                autoplay_to_next_round_and_resample(&leaf, 3, 7).expect("autoplay je Runde");
+            assert_eq!(end.round_number, round);
+            assert_eq!(samples.len(), 3);
+            for s in &samples {
+                assert_eq!(s.round_number, round + 1, "Sample muss in der Folgerunde stehen");
+                assert_eq!(s.phase, Phase::Drafting);
+                assert_full_tile_balance(s, "Sample");
+            }
+        }
+    }
+
+    #[test]
+    fn next_round_variant_rejects_round5() {
+        let mut s = r4_tiling_leaf(28);
+        s.round_number = 5;
+        assert!(autoplay_to_next_round_and_resample(&s, 2, 1).is_err());
     }
 }
