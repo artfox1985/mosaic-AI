@@ -53,7 +53,8 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "engine" / "py"))
 from neural_net import (MosaicNet, Mosaic2DNet, points_dist_bins_from_state,  # noqa: E402
-                        encoder_from_state_dict, opp_points_head_present,
+                        encoder_from_state_dict, opp_points_head_present, is_entity_state_dict,
+                        entity_hparams_from_state, MosaicEntityNet,
                         endgame_head_present, conjunction_head_present,
                         ownership_head_2d_present,
                         value_head_variant_from_state)
@@ -234,6 +235,25 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     if in_size != INPUT_SIZE:
         print(f"⚠️  Modell-Input {in_size} ≠ config.INPUT_SIZE {INPUT_SIZE} — nutze Modellwert.")
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
+    if is_entity_state_dict(state):
+        # Entity-Netz (PREREG_entity_attention_architecture.md, Arm `fs_entity`): gleiche
+        # Eingaenge und Ausgaenge wie das 2D-Netz, nur der Raum-Zweig ist ein Token-Trunk.
+        # Bauform aus den Gewichten (`entity_hparams_from_state`), Export unten unveraendert.
+        hp = entity_hparams_from_state(state)
+        planes_channels = hp["planes_channels"]
+        conv_channels = hp["d_model"]
+        conv_layers = hp["entity_layers"]
+        model = MosaicEntityNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+                                policy_hidden=ph, points_dist_bins=points_dist_bins_from_state(state),
+                                opp_points_head=opp_points_head_present(state),
+                                endgame_head=endgame_head_present(state),
+                                conjunction_head=conjunction_head_present(state),
+                                ownership_head_2d=ownership_head_2d_present(state),
+                                value_head_variant=value_head_variant_from_state(state), **hp)
+        load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
+        model.eval()
+        return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
+                                in_size, hs, opset)
     planes_channels = state["conv.0.weight"].shape[1]
     conv_channels = state["conv.0.weight"].shape[0]
     # Anzahl Conv-Lagen aus den vorhandenen "conv.<3k>.weight"-Keys ableiten
@@ -259,6 +279,14 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.
     load_state_checked(model, state, allow_partial_load, f"{version} (2d)")
     model.eval()
+    return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
+                            in_size, hs, opset)
+
+
+def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers, in_size, hs,
+                     opset) -> Path:
+    """Gemeinsamer Export-Teil fuer 2D- und Entity-Netze: Ausgangsnamen, ONNX-Graph mit den
+    Eingaengen `planes` und `state`, Referenz-Ein/Ausgabe fuer die Rust-Paritaet."""
 
     out_names = ["policy", "value", "moon", "points", "ownership"]
     if getattr(model, "points_dist_bins", 0) > 0:

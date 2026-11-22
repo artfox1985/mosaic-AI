@@ -1778,7 +1778,10 @@ def encoder_from_state_dict(state: dict) -> str:
     Checkpoint, kein zusätzliches Manifest-Feld nötig -- das optionale
     `encoder`-Feld im `.pth`-Dict (siehe `train.py`) ist nur ein
     Bequemlichkeits-/Dokumentationswert, keine Voraussetzung."""
-    return "2d" if "conv.0.weight" in state else "flat"
+    # Entity-Netze (`MosaicEntityNet`, Token-Trunk statt Conv) haben dieselben Eingaenge wie
+    # das 2D-Netz und gelten fuer alle Daten- und Werkzeugpfade als "2d"; welche Klasse gebaut
+    # wird, entscheidet `is_entity_state_dict`.
+    return "2d" if ("conv.0.weight" in state or "conv.embed.weight" in state) else "flat"
 
 
 class MosaicNet(nn.Module):
@@ -2409,6 +2412,141 @@ class Mosaic2DNet(nn.Module):
         return out
 
 
+class _EntityAttention(nn.Module):
+    """Mehrkopf-Attention aus Grundoperationen (Linear, MatMul, Softmax), damit der ONNX-Export
+    keine fusionierten Torch-Operatoren enthaelt (PREREG_entity_attention_architecture.md
+    par.7a/7b: diese Form laedt unter tract 0.21 und 0.23)."""
+
+    def __init__(self, d_model: int, heads: int):
+        super().__init__()
+        if d_model % heads != 0:
+            raise ValueError(f"d_model={d_model} nicht durch heads={heads} teilbar")
+        self.heads, self.dk = heads, d_model // heads
+        self.qkv = nn.Linear(d_model, 3 * d_model)
+        self.out = nn.Linear(d_model, d_model)
+
+    def forward(self, x):
+        b, t, d = x.shape
+        q, k, v = self.qkv(x).chunk(3, dim=-1)
+        q = q.reshape(b, t, self.heads, self.dk).transpose(1, 2)
+        k = k.reshape(b, t, self.heads, self.dk).transpose(1, 2)
+        v = v.reshape(b, t, self.heads, self.dk).transpose(1, 2)
+        att = torch.softmax(torch.matmul(q, k.transpose(-2, -1)) * (self.dk ** -0.5), dim=-1)
+        y = torch.matmul(att, v).transpose(1, 2).reshape(b, t, d)
+        return self.out(y)
+
+
+class _EntityBlock(nn.Module):
+    """Pre-LN-Encoder-Block: x + Attn(LN(x)), dann x + FFN(LN(x))."""
+
+    def __init__(self, d_model: int, heads: int, ffn_mult: int = 2):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(d_model)
+        self.attn = _EntityAttention(d_model, heads)
+        self.norm2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(nn.Linear(d_model, ffn_mult * d_model), nn.ReLU(),
+                                 nn.Linear(ffn_mult * d_model, d_model))
+
+    def forward(self, x):
+        x = x + self.attn(self.norm1(x))
+        return x + self.ffn(self.norm2(x))
+
+
+class EntityCellTrunk(nn.Module):
+    """Token-Trunk ueber die 36 Zellen des 6x6-Rasters (PREREG_entity_attention_architecture.md,
+    Arm `fs_entity`, Zell-Variante aus den Planes).
+
+    Eingang: `x_planes` [B, C, 6, 6], dieselben Ebenen wie beim 2D-Netz (je Zelle beide Bretter,
+    Geometrie-Masken, Erreichbarkeit, Spezialfeld). Jede Zelle wird ein Token mit C Merkmalen,
+    linear auf `d_model` eingebettet, plus eine gelernte Positions-Einbettung je Zelle (die
+    Wertungsgeometrie haengt an der Position). Danach `layers` Pre-LN-Bloecke und eine LayerNorm.
+    Ausgang: [B, 36, d_model]; `Mosaic2DNet.forward` flacht ihn ab wie den Conv-Ausgang.
+
+    `heads` liegt als Puffer im state_dict, damit ein Checkpoint seine Bauform vollstaendig
+    traegt (`build_model_from_checkpoint` leitet d_model, Schichten und Koepfe daraus ab)."""
+
+    def __init__(self, planes_channels: int, d_model: int = 64, layers: int = 2, heads: int = 4):
+        super().__init__()
+        self.in_channels = planes_channels
+        self.d_model = d_model
+        self.embed = nn.Linear(planes_channels, d_model)
+        self.pos = nn.Parameter(torch.zeros(1, 36, d_model))
+        nn.init.normal_(self.pos, std=0.02)
+        self.blocks = nn.ModuleList([_EntityBlock(d_model, heads) for _ in range(layers)])
+        self.norm = nn.LayerNorm(d_model)
+        self.register_buffer("heads", torch.tensor(heads, dtype=torch.long))
+
+    def forward(self, x_planes):
+        b = x_planes.shape[0]
+        x = x_planes.reshape(b, self.in_channels, 36).transpose(1, 2)
+        x = self.embed(x) + self.pos
+        for blk in self.blocks:
+            x = blk(x)
+        return self.norm(x)
+
+
+class MosaicEntityNet(Mosaic2DNet):
+    """Entity-Netz (PREREG_entity_attention_architecture.md, Arm `fs_entity`): identisch zu
+    `Mosaic2DNet` bis auf den Raum-Zweig, statt Conv ein Attention-Trunk ueber die 36 Zellen.
+
+    Gleiche Eingaenge (`x_planes`, `x_flat`), gleiche Koepfe und Ausgabereihenfolge, gleiche
+    ONNX-Eingangsnamen beim Export. Damit laedt `net.rs` das Netz ueber das bestehende Layout
+    `PlanesPlusFlat`, und Datensatz, Cache und Rust-Merkmale bleiben unveraendert.
+    ADDITIV: ersetzt `Mosaic2DNet` nicht."""
+
+    def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
+                 d_model=48, entity_layers=2, entity_heads=4,
+                 planes_channels=NUM_PLANES_CHANNELS, **kwargs):
+        # Der Fusions-Eingang des Elternteils ist conv_channels * 36; mit
+        # conv_channels = d_model passt er genau auf den abgeflachten Token-Ausgang.
+        super().__init__(input_size, num_actions=num_actions, hidden_size=hidden_size,
+                         planes_channels=planes_channels, conv_channels=d_model, conv_layers=1,
+                         **kwargs)
+        self.conv = EntityCellTrunk(planes_channels, d_model, entity_layers, entity_heads)
+
+    def analyze_capacity(self, x_planes, x_flat):
+        """Auslastung wie beim Elternteil, ohne Conv-Ebenen: Flach-Zweig und Fusion."""
+        self.eval()
+        acts = []
+        with torch.no_grad():
+            c = self.conv(x_planes).flatten(1)
+            f = x_flat
+            for layer in self.flat_branch:
+                f = layer(f)
+                if isinstance(layer, nn.ReLU):
+                    acts.append(("flat", f))
+            z = torch.cat([c, f], dim=1)
+            k = 0
+            for layer in self.fusion:
+                z = layer(z)
+                if isinstance(layer, nn.ReLU):
+                    k += 1
+                    acts.append((f"fusion{k}", z))
+        results = {}
+        for name, a in acts:
+            per_unit_active = (a > 1e-6).any(dim=0)
+            n_units = a.shape[1]
+            dead = int((~per_unit_active).sum().item())
+            results[name] = {"n_neurons": n_units, "dead": dead,
+                             "dead_ratio": dead / n_units if n_units else 0.0,
+                             "active_rate": (a > 1e-6).float().mean().item()}
+        return results
+
+
+def is_entity_state_dict(state: dict) -> bool:
+    """True fuer Checkpoints von `MosaicEntityNet` (Token-Trunk statt Conv)."""
+    return "conv.embed.weight" in state
+
+
+def entity_hparams_from_state(state: dict) -> dict:
+    """Bauform eines Entity-Checkpoints aus seinen Gewichten: d_model, Schichten, Koepfe,
+    Planes-Kanaele."""
+    w = state["conv.embed.weight"]
+    layers = len({k.split(".")[2] for k in state if k.startswith("conv.blocks.")})
+    return {"d_model": int(w.shape[0]), "planes_channels": int(w.shape[1]),
+            "entity_layers": layers, "entity_heads": int(state["conv.heads"])}
+
+
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
                                 hidden_override: int | None = None):
     """Baut ein `MosaicNet` ODER `Mosaic2DNet` passend zu `ckpt` (ein bereits
@@ -2462,6 +2600,15 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
         # 77-Kanal-Checkpoint waere in Python schlagartig unladbar gewesen,
         # obwohl die Engine ihn ueber `split_planes_flat_batch_src` weiter
         # bitgleich bedient. Gefunden 2026-08-27 beim Schritt 77 -> 79.
+        if is_entity_state_dict(state):
+            model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
+                                    policy_hidden=ph, points_dist_bins=bins, opp_points_head=opp_head,
+                                    endgame_head=eg_head, conjunction_head=cj_head,
+                                    ownership_head_2d=ownership_head_2d_present(state),
+                                    value_head_variant=value_head_variant,
+                                    **entity_hparams_from_state(state))
+            model.load_state_dict(state, strict=False)
+            return model, encoder
         pc = state["conv.0.weight"].shape[1]
         model = Mosaic2DNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                             planes_channels=pc,
@@ -2490,7 +2637,8 @@ def model_input_widths(model, encoder: str) -> tuple[int, int | None]:
     kleinere Breite und bleibt trotzdem benutzbar. Gegenstueck zu
     `crop_features_to_model`."""
     if encoder == "2d":
-        return int(model.flat_branch[0].in_features), int(model.conv[0].in_channels)
+        pc = model.conv.in_channels if isinstance(model.conv, EntityCellTrunk) else model.conv[0].in_channels
+        return int(model.flat_branch[0].in_features), int(pc)
     return int(model.body[0].in_features), None
 
 

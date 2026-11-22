@@ -201,7 +201,7 @@ from train_manifest import (policy_carrier_report, corpus_composition,
                             _SELFPLAY_FILENAME_RE)
 from corpus_dataset import MosaicDataset, _bootstrap_coherence_mode
 from neural_net import (
-    MosaicNet, Mosaic2DNet, TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
+    MosaicNet, Mosaic2DNet, MosaicEntityNet, TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
 )
@@ -1243,7 +1243,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           overwrite_model=False, recipe_info=None,
           margin_thresholds=False, margin_threshold_weight=1.0,
           weight_average="none", weight_average_decay=0.75,
-          weight_average_from_epoch=2, weight_average_select="final"):
+          weight_average_from_epoch=2, weight_average_select="final",
+          entity_d_model=48, entity_layers=2, entity_heads=4):
+    # Entity-Netz (PREREG_entity_attention_architecture.md, Arm `fs_entity`): gleiche Eingaenge
+    # wie das 2D-Netz (planes + flat), darum laeuft ab hier jeder Daten-, Cache- und
+    # Batch-Pfad als "2d". `model_encoder` haelt fest, welche Klasse gebaut und im Checkpoint
+    # vermerkt wird.
+    model_encoder = encoder
+    if encoder == "entity":
+        encoder = "2d"
     # Zwischenstand je Epoche / Wiederaufnahme (siehe resume_path()). Der
     # Zwischenstand wird VOR dem teuren Daten-Laden gelesen: fehlt er, soll
     # der Abbruch sofort kommen, nicht nach 100 s Datenaufbau.
@@ -1347,7 +1355,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # From-Scratch-Fallback hat im v13-Zyklus 6 Epochen gekostet, weil er nur
     # am zu niedrigen Epoche-1-Val-R² erkennbar war.
     if encoder not in ("flat", "2d"):
-        sys.exit(f"❌ Unbekannter --encoder '{encoder}' -- erlaubt: 'flat', '2d'.")
+        sys.exit(f"❌ Unbekannter --encoder '{encoder}' -- erlaubt: 'flat', '2d', 'entity'.")
     # Diagnose-Instrumentierung (2026-07-31, Arm A/B): einmalig physisches
     # Gesamt-RAM + Commit-Limit der Maschine loggen -- Nenner fuer die
     # RSS/Commit-Log-Interpretation waehrend des Laufs (siehe _mem_info_gb).
@@ -1520,7 +1528,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "ownership_head_2d": ownership_head_2d,
         "seed": seed, "snapshot": snapshot,
         "value_weight": value_weight, "points_weight": points_weight,
-        "value_target_variant": value_target_variant, "encoder": encoder,
+        "value_target_variant": value_target_variant, "encoder": model_encoder,
+        "entity_d_model": entity_d_model, "entity_layers": entity_layers, "entity_heads": entity_heads,
         "value_target_lambda": value_target_lambda, "opp_points_head": opp_points_head,
         "endgame_head": endgame_head,
         "value_head": value_head,
@@ -1875,7 +1884,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     else:
         print(f"   Value-Kopf    : tanh (Bestandsverhalten) -- Skalar-Regression, MSE auf "
               f"`values`.")
-    if encoder == "2d":
+    if model_encoder == "entity":
+        model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+                                points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
+                                endgame_head=endgame_head, conjunction_head=conjunction_head,
+                                ownership_head_2d=ownership_head_2d,
+                                value_head_variant=value_head,
+                                d_model=entity_d_model, entity_layers=entity_layers,
+                                entity_heads=entity_heads)
+        print(f"🧩 Encoder: 'entity' (MosaicEntityNet -- Attention ueber die 36 Zellen, "
+              f"d_model={entity_d_model}, Schichten={entity_layers}, Koepfe={entity_heads}; "
+              f"Daten wie '2d')")
+    elif encoder == "2d":
         model = Mosaic2DNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                             points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
                             endgame_head=endgame_head, conjunction_head=conjunction_head,
@@ -2225,7 +2245,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _resume_fingerprint = {
         "version_name": version_name, "load_version": load_version, "epochs": epochs,
         "lr": effective_lr, "lr_schedule": lr_schedule, "lr_t_max": lr_t_max, "seed": seed,
-        "encoder": encoder, "value_head": value_head, "hidden_size": hs,
+        "encoder": model_encoder, "value_head": value_head, "hidden_size": hs,
         "value_target_variant": value_target_variant, "value_target_lambda": value_target_lambda,
         "value_weight": effective_value_weight, "points_weight": effective_points_weight,
         "ownership_weight": effective_ownership_weight, "moon_loss_weight": moon_loss_weight,
@@ -3648,14 +3668,24 @@ if __name__ == "__main__":
                              "Mit diesem Flag: Bestandsverhalten (formabweichende Tensoren werden "
                              "immer zufaellig neu gewuerfelt) -- fuer den A/B 'Warmstart gegen "
                              "Zufall'.")
-    parser.add_argument("--encoder", type=str, default="2d", choices=["flat", "2d"],
+    parser.add_argument("--encoder", type=str, default="2d", choices=["flat", "2d", "entity"],
                         help="Task #11 Phase 2. 'flat' (Standard, Bestandsverhalten byte-identisch): "
                              "MosaicNet auf state_to_tensor (708 Features). '2d': Mosaic2DNet -- "
                              "Conv-Zweig auf state_to_planes ([76,6,6]) + Flach-Zweig auf demselben "
                              "708er-Vektor, spaete Fusion (siehe archive/design_2d_encoder.md). "
                              "Aendert den HDF5-Cache-Key (Suffix '+enc2d_v1', der Flach-Cache derselben "
                              "Dateiliste bleibt unberuehrt). --load erwartet dann einen 2D-Checkpoint "
-                             "(harter Fehler bei Encoder-Mismatch statt stillem Teil-Load).")
+                             "(harter Fehler bei Encoder-Mismatch statt stillem Teil-Load). "
+                             "'entity' (2026-11-22, PREREG_entity_attention_architecture.md): "
+                             "MosaicEntityNet, Attention ueber die 36 Zellen der Planes statt Conv, "
+                             "sonst wie '2d' (gleiche Daten, gleicher Cache, gleiche Koepfe).")
+    parser.add_argument("--entity-d-model", dest="entity_d_model", type=int, default=48,
+                        help="Nur --encoder entity: Token-Breite (48 = groessengleich zu Tessa, "
+                             "2.864.201 gegen 2.875.769 Parameter).")
+    parser.add_argument("--entity-layers", dest="entity_layers", type=int, default=2,
+                        help="Nur --encoder entity: Zahl der Attention-Bloecke.")
+    parser.add_argument("--entity-heads", dest="entity_heads", type=int, default=4,
+                        help="Nur --encoder entity: Attention-Koepfe je Block.")
     parser.add_argument("--value-head", type=str, default="tanh", choices=list(VALUE_HEAD_VARIANTS),
                         help="Task #34 (STATUS.md 'Sieg/Niederlage-Ziel wiederherstellen'). 'tanh' "
                              "(Standard, Bestandsverhalten byte-identisch): Skalar-Regressionskopf, "
@@ -3802,4 +3832,6 @@ if __name__ == "__main__":
           weight_average=args.weight_average,
           weight_average_decay=args.weight_average_decay,
           weight_average_from_epoch=args.weight_average_from_epoch,
-          weight_average_select=args.weight_average_select)
+          weight_average_select=args.weight_average_select,
+          entity_d_model=args.entity_d_model, entity_layers=args.entity_layers,
+          entity_heads=args.entity_heads)
