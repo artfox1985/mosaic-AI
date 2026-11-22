@@ -317,8 +317,14 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
         opset_version=opset,
         dynamo=False,
     )
-    print(f"✅ Exportiert (2d): {out}  (planes_channels={planes_channels}, conv_channels={conv_channels}, "
-          f"conv_layers={conv_layers}, flat_input={in_size}, hidden={hs}, opset={opset})")
+    if isinstance(model, MosaicEntityNet):
+        # Beim Entity-Netz tragen die Parameter d_model und Blockzahl (siehe Aufrufer).
+        print(f"✅ Exportiert (entity): {out}  (planes_channels={planes_channels}, "
+              f"d_model={conv_channels}, entity_layers={conv_layers}, flat_input={in_size}, "
+              f"hidden={hs}, opset={opset})")
+    else:
+        print(f"✅ Exportiert (2d): {out}  (planes_channels={planes_channels}, conv_channels={conv_channels}, "
+              f"conv_layers={conv_layers}, flat_input={in_size}, hidden={hs}, opset={opset})")
 
     # Referenz-Ein/Ausgabe für die Rust-Paritätsprüfung (deterministisch,
     # analog zum Flach-Zweig -- ZWEI Input-Bloecke statt einem).
