@@ -23,7 +23,7 @@ fn shapes(kind: &str, t: usize, n: usize) -> Vec<Vec<usize>> {
     }
 }
 
-type Plan = SimplePlan<TypedFact, Box<dyn TypedOp>, Graph<TypedFact, Box<dyn TypedOp>>>;
+type Plan = std::sync::Arc<TypedRunnableModel>;
 
 fn build(path: &str, kind: &str, t: usize, n: usize) -> TractResult<Plan> {
     let mut m = tract_onnx::onnx().model_for_path(path)?;
@@ -77,7 +77,7 @@ fn main() -> TractResult<()> {
         let out = plan.run(ins)?;
         let mut diffs = serde_json::Map::new();
         for (i, name) in ["policy", "value", "points"].iter().enumerate() {
-            let got = out[i].as_slice::<f32>()?;
+            let got: Vec<f32> = out[i].to_plain_array_view::<f32>()?.iter().copied().collect();
             let want = vec_of(name);
             let max = got.iter().zip(want.iter()).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
             diffs.insert(name.to_string(), serde_json::json!(max));
@@ -92,7 +92,7 @@ fn main() -> TractResult<()> {
         let out = plan.run(inputs(kind, t, 2, 99))?;
         let mut all = Vec::new();
         for i in 0..out.len() {
-            let v: Vec<f32> = out[i].as_slice::<f32>()?.to_vec();
+            let v: Vec<f32> = out[i].to_plain_array_view::<f32>()?.iter().copied().collect();
             all.push(v);
         }
         println!("{}", serde_json::json!({"modell": path, "ausgaben": all}));

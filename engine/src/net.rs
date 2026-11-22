@@ -96,7 +96,9 @@ mod ort_cuda_hook {
     }
 }
 
-type Model = SimplePlan<TypedFact, Box<dyn TypedOp>, Graph<TypedFact, Box<dyn TypedOp>>>;
+// tract 0.23: `into_runnable()` liefert `Arc<TypedRunnableModel>` statt `SimplePlan`
+// (Umstieg 2026-11-22, PREREG_entity_attention_architecture.md par.7b).
+type Model = std::sync::Arc<TypedRunnableModel>;
 /// Roh geparster (noch nicht Shape-fixierter) Graph, wie ihn `model_for_path`
 /// liefert -- Basis für `with_input_fact`, egal ob Flat- oder Planes-Pfad.
 type RawModel = InferenceModel;
@@ -485,10 +487,10 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 Ok((policy, value, moon, points))
             },
         )
@@ -515,10 +517,10 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 let (policy_a, policy_b) = split_batch2(policy);
                 let (value_a, value_b) = split_batch2(value);
                 let (moon_a, moon_b) = split_batch2(moon);
@@ -576,10 +578,10 @@ impl Net {
                 })?;
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 let policy_rows = split_batch_n(policy, n);
                 let value_rows = split_batch_n(value, n);
                 let moon_rows = split_batch_n(moon, n);
@@ -631,19 +633,19 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 let opp_points: Vec<f32> = match self.opp_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
                 let ownership: Vec<f32> = match self.own_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
@@ -670,19 +672,19 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 let opp_points: Vec<f32> = match self.opp_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
                 let ownership: Vec<f32> = match self.own_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
@@ -736,19 +738,19 @@ impl Net {
                 })?;
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let policy: Vec<f32> = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let value: Vec<f32> = out[1].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let moon: Vec<f32> = out[2].to_plain_array_view::<f32>()?.iter().copied().collect();
+                let points: Vec<f32> = out[3].to_plain_array_view::<f32>()?.iter().copied().collect();
                 let opp_points: Vec<f32> = match self.opp_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
                 let ownership: Vec<f32> = match self.own_head_index {
                     Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
+                        out[idx].to_plain_array_view::<f32>()?.iter().copied().collect()
                     }
                     _ => Vec::new(),
                 };
