@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird heute nie gelernt; Stufen T-V, T0, T1, Tessa bleibt unveraendert. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a: tract laedt korrekt, Attention aber 3,6- bis 42-mal so teuer wie Tessa. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -206,6 +206,45 @@ Lader erkannt (`export_onnx.py:173-191`; net.rs `opp_head_index`/`own_head_index
 `[UEBERNOMMEN]`. Damit bleibt die Suche (`net_mcts.rs`) unberuehrt: sie sieht dieselben
 Ausgaenge wie heute.
 
+### par.3.3a Nachtrag 2026-11-22: welche Koepfe Tessa wirklich nutzt, und ein Vereinfachungsarm
+
+Nutzer 2026-11-22: *"dann koennen wir evtl. den value head und manche hilfskoepfe vereinfachen.
+bzw. anders aufbauen"*.
+
+**Bestand (geprueft am Trainings-Manifest `models/manifest_train_v35-b16_20261009_041044.json`,
+an Tessas Spec und am Code):**
+
+| Kopf | Training | im Spiel gelesen? |
+| --- | --- | --- |
+| policy (414) | ja | ja, Prior der Suche |
+| value (WDL) | ja | ja, Blattwert und Tiling-Stichentscheid |
+| points | ja (`POINTS_WEIGHT` 0,5) | praktisch nein: `points_utility_w` = 0, der Blattwert-Blend steigt bei w = 0 aus (`net_mcts.rs:3551`) |
+| opp_points | ja (`--opp-points-head`) | praktisch nein: `aggr_lambda` = 0, `score_utility_c` = 0 ("nur wirksam bei != 0", `net_mcts.rs:1048`) |
+| ownership (2D) | Gewicht 0 (`ownership_weight` 0,0) | nein: Shaping und Tiling-Term auf 0 (laut Kommentar und Default, nicht bis zum letzten Aufrufer verfolgt) |
+| moon | Gewicht 0 (`moon_loss_weight` 0,0) | kein Verbraucher gefunden (`moon_order_search_scale` 0) |
+| endgame, conjunction, points_dist, ranking | aus | nein |
+
+Folge: im Spiel entscheiden Policy und Value. Points und opp_points wirken hoechstens als
+Hilfssignal im Training; ownership und moon sind Ballast (mitgeschleppt, untrainiert). Ob die
+Hilfskoepfe den Trunk verbessern, ist nicht belegt (laut Memory "Hybrid head attribution": bei
+400 Sims traegt der Value-Kopf; hier nicht nachgelesen).
+
+**Vorschlag fuer die neue Linie:**
+
+1. ownership und moon entfallen. Der Lader erkennt Koepfe am Namen (par.3.3); dass ein Netz
+   ohne diese beiden laedt, ist `[UNGEPRUEFT]` und gehoert in die Stufe-0-Abnahme.
+2. value bleibt WDL (Brier-Auswahl und Kalibrierung haengen daran).
+3. points und opp_points werden EIN Hilfskopf (Endpunkte beider Spieler bzw. Endmarge), kleines
+   Gewicht, reines Trainingssignal.
+4. Mit Zell-Tokens werden Hilfskoepfe zu Auslesern je Token statt flacher Schichten auf dem
+   gepoolten Zustand (Option fuer Seitenarm T, par.5b).
+
+**Einordnung:** Stufe 1 behaelt fuer BEIDE Arme dieselben Koepfe wie heute, sonst fragt sie
+Architektur und Koepfe zugleich. Die Vereinfachung ist ein eigener **Arm K nach Stufe 1**: dasselbe
+Entity-Netz mit verschlankten Koepfen gegen das mit den alten, gleicher Korpus, mehrere Seeds,
+Leseregel wie par.6.2 (Offline-Metriken als Stopp-Tor, Staerke nur in der Arena). "Keine neuen
+Koepfe" bleibt gewahrt: Punkt 3 legt zwei bestehende zusammen.
+
 ### par.3.4 Groessenabgleich
 
 Das Entity-Netz wuerde auf **2,88 Mio Parameter +/- 10 %** dimensioniert (Grundmenge und
@@ -280,8 +319,7 @@ identischer Korpus, identisches Rezept bis auf `--encoder` und `--seed`:
 
 Korpus: das Trainingsfenster des Champions laut seinem Manifest (2.832.807 Samples, par.2.3),
 oder, falls nicht mehr vollstaendig vorhanden, ein festgeschriebenes Teilfenster; beides
-`[UNGEPRUEFT: Bestand der Self-Play-Dateien nach den Loeschungen zum Projektabschluss nicht
-nachgesehen]`. Das Fenster wird vor dem ersten Lauf als Dateiliste ins Lauf-Manifest geschrieben
+`[GEPRUEFT 2026-11-22: vollstaendig, 1.600 Dateien, siehe par.8 Frage 3]`. Das Fenster wird vor dem ersten Lauf als Dateiliste ins Lauf-Manifest geschrieben
 und gegen beide Arme gediffed.
 
 **Stufe 2: Arena.** Nur wenn Stufe 1 nicht stoppt (par.6.2). Bester `fs_entity` gegen besten
@@ -469,6 +507,17 @@ Bestand (geprueft 2026-11-22):
 Reihenfolge: T0 ohne Netzaenderung; T1 mit Zell-Tokens; zeigender Ausgang erst fuer T2; neue
 Eingaben nur nach dem Abgleich mit dem 888er-Vektor und gezielt fuer Information ueber Runde 4-5.
 
+**Option fuer T: Hilfsziel je Zelle (eingetragen 2026-11-22).** Mit Zell-Tokens laege ein Ausleser je
+Zelle nahe: "wird diese Zelle bis Spielende gefuellt bzw. bringt sie Punkte?" Das waere genau das
+Langfristsignal, das Investitionen bewertbar macht. **Vorbehalt, ausdruecklich:** das ist der
+alte Ownership-Gedanke in neuer Form, und der ist gemessen gescheitert: laut Memory trug der
+Tiling-Verbraucher nicht ("Konsument-Arena negativ") und der Kopf sagte das Eintreten vorher,
+nicht die Erreichbarkeit ("Kopf sagt Eintreten, nicht Erreichbarkeit"); die Belege stehen in den
+`PREREG_ownership_*.md` und sind hier NICHT nachgelesen. Darum nur als Option, erst NACH T0:
+ohne Investitions-Partien im Korpus lernt auch ein Kopf je Zelle nur das kurzfristige
+Loeser-Verhalten. Vor einem Bau sind die Ownership-Preregs zu lesen und zu benennen, was diesmal
+anders waere (Ziel, Darstellung, Korpus).
+
 **Was schon gemessen ist (Stufe 0 von T):** die Mehrdeutigkeits- und Rangsonde aus par.14.3
 dort ist als par.16 gelaufen. Mehrdeutig (mehr als ein rundenscore-naher Kandidat) waren 20 / 48
 / 71 / 73 von je 400 Stellungen in R1-R4 (par.16.8 dort), im R4-Volllauf 72,33 Prozent von
@@ -545,18 +594,77 @@ demselben Wheel, gleiche Batchgroessen, exklusiv. Das liegt unter dem 1,8x-Aufsc
 gegen flach hatte und der als Champion-Encoder getragen wurde. Darueber greift der
 Wanduhr-Zusatz aus par.6.3.
 
+## par.7a Lade-Test mit tract (gemessen 2026-11-22)
+
+Werkzeuge: `tools/probes/entity_tract_smoke_export.py` (UNTRAINIERTE Mini-Entity-Netze nach ONNX,
+Opset 13 wie `export_onnx.py`, Attention selbstgeschrieben aus MatMul und Softmax, Eingaenge
+`tokens [n, T, 32]` und `state [n, 888]`, Koepfe policy/value/points, rund 1,07-1,11 Mio
+Parameter) und `engine/examples/entity_tract_smoke.rs` (laedt wie `net.rs` mit konkreter
+Batch-Groesse, `into_optimized().into_runnable()`, prueft gegen PyTorch, misst einthreadig).
+Artefakt `evaluations/artifacts/entity_tract_smoke/tract_smoke_summary.json`.
+
+**Laden und Paritaet: GRUEN.** tract-onnx 0.21 laedt jede Variante bis auf eine; die Ausgaben
+weichen hoechstens 5e-7 von PyTorch ab. Die eine Ausnahme: Attention mit Reshape auf
+batch x heads und 3D-MatMul bricht tracts Optimierer ab ("running pass ChangeAxes,
+Incompatible reshape"). Exportform also beachten.
+
+**Kosten: ROT gegen das Budget unten.** ms Wanduhr je Zustand, Batch 1 / 2 / 8 / 32, Faktor gegen
+Tessa (`models/frozen_champions/v35-b16/model.onnx`, gleiche Messung):
+
+| Netz | ms je Zustand | Faktor gegen Tessa |
+| --- | --- | --- |
+| Tessa (2D) | 0,445 / 0,315 / 0,306 / 0,242 | 1 |
+| T = 44, d = 64, 2 Schichten, 4 Koepfe | 1,60 / 1,57 / 1,60 / 1,58 | 3,6 / 5,0 / 5,2 / 6,5 |
+| dito, 3 Schichten | 2,35 / 2,31 / 2,33 / 2,34 | 5,3 / 7,3 / 7,6 / 9,7 |
+| T = 98 (Zell-Variante), 2 Schichten | 6,80 / 6,72 / 6,68 / 6,80 | 15 / 21 / 22 / 28 |
+| T = 98, 3 Schichten | 10,0 / 9,9 / 10,0 / 10,1 | 23 / 32 / 33 / 42 |
+
+**Eingrenzung (T = 44, 2 Schichten):** Opset 17 statt 13: unveraendert (1,60). Ohne LayerNorm:
+1,51. **Ohne Attention: 0,23**, also schneller als Tessa (Faktor 0,51 bei Batch 1). Ein Kopf statt
+vier: 0,64 (Faktor 1,43 / 1,91 / 1,94 / 2,47). Vier Koepfe als vier getrennte Einzel-Attentions:
+1,74, wie vier Koepfe. Die Kosten haengen also an der Attention selbst, wachsen mit der Zahl der
+Koepfe und mit T (T = 98 rund 4,3-mal T = 44 bei 2,2-mal so vielen Tokens, also etwa
+quadratisch), und tract gewinnt durch Batching nichts dazu (ms je Zustand bei Batch 32 wie bei
+Batch 1), waehrend Tessa um den Faktor 1,8 gewinnt.
+
+**Lesart (Herleitung):** an den Multiplikationen liegt es nicht; die Score-Produkte sind bei
+T = 44 und 16 Dimensionen je Kopf winzig, und das Netz ohne Attention hat mehr MAC als sie. Der
+Verdacht faellt auf tracts Softmax und Attention-Kette bei kleinen Matrizen; nicht profiliert.
+
+**Folgen:**
+
+- Das Budget "hoechstens 1,5-fach" (unten) halten in dieser Form nur Varianten mit einem Kopf und
+  nur bei Batch 1 (1,43). Blattbewertungen laufen laut Kommentar `net_mcts.rs:4040-4045` als
+  Batch 1 (ein Pass) oder Batch 2 (`eval_pair`); ein Sammel-Faden (`net_batcher.rs`) kann groessere
+  Batches bilden, ob er bei Tessa an ist, ist nicht nachgesehen. Bei Batch 2 waere auch ein Kopf
+  schon 1,9-fach.
+- Die Zell-Variante (T = 98), die Seitenarm T fuer T1 und T2 als Pflicht setzt (par.5b), kostet
+  15- bis 42-mal Tessa und ist mit tract 0.21 so nicht tragbar.
+- Moegliche Auswege, alle UNGEPRUEFT: (a) eine neuere tract-Version (Abhaengigkeitswechsel in der
+  Engine, danach Anker-Invarianz); (b) eine andere Attention-Form (wenige Abfrage-Tokens statt
+  aller gegen alle, Attention nur innerhalb von Gruppen, z. B. je Kuppel 36 Zellen, oder eine
+  Variante ohne Softmax); (c) Inferenz ueber ONNX Runtime statt tract (die `ort`-Crate liegt schon
+  als optionale Abhaengigkeit fuer eine Sonde in `engine/Cargo.toml`), ein Eingriff in den
+  Produktionspfad; (d) ein Netz ohne Attention, das die Objektstruktur anders abbildet (z. B.
+  geteilte Gewichte je Token-Typ plus Pooling, "Deep Sets"): ohne Attention lag die Variante bei
+  0,23 ms.
+- Stufe 1 (Offline-Training) beruehrt das nicht; die Kosten zaehlen erst fuer Self-Play und Arena.
+  Trotzdem entscheidet dieser Befund mit, welche Variante sich zu trainieren lohnt.
+
 ## par.8 Offene Fragen
 
-1. **tract-Operatoren** (par.5 Stufe 0): Laeuft ein exportierter Transformer-Encoder unter
-   tract mit festen Batch-Plaenen (`EVAL_BATCH_MAX_N`, net.rs:201) performant? `[UNGEPRUEFT]`.
-   Ausweg waere ein selbstgeschriebenes Attention aus MatMul/Softmax-Grundoperationen im Export.
+1. **tract-Operatoren:** beantwortet 2026-11-22 durch den Lade-Test, siehe par.7a. Kurz: tract
+   laedt und rechnet richtig, die Attention ist aber 3,6- bis 23-mal so teuer wie Tessas Netz.
 2. **Policy und Permutation:** die 414 Aktionen sind an Fabrik- und Reihen-Positionen gebunden.
    Reicht der feste Policy-Kopf auf dem gepoolten Vektor, oder braucht es eine Policy, die aus
    den Token-Ausgaben liest (Aktion = Paar Fabrik x Reihe)? Letzteres waere die
    ungebaute "faktorierte Policy-/Action-Attention" aus `EXTERNAL_REVIEW_2026-08-08.md:361` und
    wuerde die Ausgabeform nicht aendern, nur ihre Herkunft. Fuer Stufe 1 bleibt der feste Kopf.
-3. **Korpus:** ist das v35-Trainingsfenster nach den Loeschungen zum Projektabschluss noch
-   vollstaendig vorhanden (par.5)? `[UNGEPRUEFT]`.
+3. **Korpus:** beantwortet 2026-11-22: das Fenster des Champions ist `data/window_v35_b09.txt`
+   (laut `models/manifest_train_v35-b16_20261009_041044.json`, `cli_args.file_list`); alle 1.600
+   Dateien liegen im Baum `[GEPRUEFT]`. Der Monolith `data/.cache_58500785fe54.h5` ist geloescht und
+   muss neu gebaut werden; seit 2026-11-21 schreibt der Cache-Bau gzip statt lzf (h5py-3.16-Absturz,
+   `docs/pitfalls.md`), der Inhalt ist davon unberuehrt.
 4. **From scratch gegen Warm-Start:** ein from-scratch-Netz liegt erfahrungsgemaess weit unter
    der Warm-Start-Linie (v14: rund 220 Elo, `PREREG_2d_encoder.md` Abschnitt Arme)
    `[UEBERNOMMEN]`. Ein POSITIV in Stufe 2 sagt also nichts ueber den Abstand zu Tessa; dafuer
