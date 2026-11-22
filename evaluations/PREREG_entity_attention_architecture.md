@@ -308,6 +308,45 @@ verwendeten Opset unterstuetzt, ist `[UNGEPRUEFT]`; scheitert es, ist das ein St
 Training (par.8). Abnahme: alle Punkte aus par.4.3 und par.4.4 gruen, dazu die Inferenz-
 Latenzmessung aus par.7.
 
+**Gebaut als (2026-11-22, vor jedem Training): `fs_entity` = Zell-Tokens aus den Planes.**
+Abweichend von der Token-Liste in par.3.1 (44 Objekt-Tokens) bildet `MosaicEntityNet`
+(`engine/py/neural_net.py`, Commit 59f6e49f) die Tokens INNERHALB des Netzes aus dem
+bestehenden Eingang `planes [79, 6, 6]`: jede der 36 Zellen wird ein Token mit ihren 79
+Merkmalen (je Zelle eigenes und gegnerisches Brett, Geometrie-Masken roh und nach
+Wertungsplatte, Erreichbarkeit, Spezialfeld; Kanal-Liste `engine/src/features.rs:1654-1668`),
+lineare Einbettung plus gelernte Positions-Einbettung, Pre-LN-Bloecke mit Attention aus
+Grundoperationen, LayerNorm; danach Flach-Zweig (888), Fusion und Koepfe UNVERAENDERT von
+`Mosaic2DNet` geerbt. Fabriken, Musterreihen, Auslage und Wertungsplatten bleiben im 888er-Vektor
+wie beim 2D-Netz.
+
+Gruende: (1) gleiche Eingaenge wie Tessas Netz, darum laedt `net.rs` das Netz ueber das bestehende
+Layout `PlanesPlusFlat` ohne Engine-Aenderung (Rust gegen PyTorch auf 20 Zustaenden aus
+frozen_v3: hoechstens 1,4e-7, mit tract 0.21); Datensatz, Cache und Rust-Merkmale bleiben
+unveraendert, und der Altpfad (par.4.3) ist per Konstruktion unberuehrt. (2) Es ist genau die
+Zell-Darstellung, die Seitenarm T verlangt (par.5b). (3) Stufe 1 vergleicht damit "Attention ueber
+Zellen gegen Conv ueber Zellen" auf identischen Eingaben, also die Trunk-Frage ohne
+Merkmals-Konfundierung. Was diese Bauform NICHT prueft: Objekt-Tokens fuer Fabriken und
+Musterreihen (die faktorierte Policy aus par.8 Frage 2 haette sonst keine Fabrik-Tokens). Das
+bleibt ein spaeterer Arm.
+
+Groessenabgleich (par.3.4): d_model 48, 2 Bloecke, 4 Koepfe = 2.864.201 Parameter gegen
+2.875.769 bei Tessa (Faktor 0,996; gezaehlt an `alphazero_v35-b16_brierbest.pth`). Kosten je
+Aufruf: die Messung in par.7a/7b war fuer T = 44 und d = 64; fuer T = 36 und d = 48 ist sie
+`[UNGEMESSEN]` und gehoert in Stufe 0. Festgehalten in `tools/tests/test_entity_net.py`.
+
+**Rezept:** `models/entity_stage1.recipe.json`, Klassen `fs_2d` und `fs_entity`. Tessas
+Trainingsrezept (Manifest `models/manifest_train_v35-b16_20261009_041044.json`, cli_args und
+mosaic_env) ohne `--load`; kalter Start mit genau diesem Rezept hat einen Praezedenzfall
+(`v30-b01`, lr 5e-5, cosine, 12 Epochen). Die "40 Epochen" aus par.7 sind damit ueberholt: es
+sind 12 wie beim Praezedenzfall; ob 12 fuer einen kalten Attention-Trunk reichen, zeigt die
+Lernkurve des Kostentors. Monolith neu gebaut: `data/.cache_window_v35_b09_rebuild.h5`
+(2026-11-22, 1.600 Bloecke neu, Zusammenfuegen 315,9 s, 518 MB, Fenster-Schluessel
+`d3c8ddf18950`, Artefakt `evaluations/artifacts/cache_build_incremental.json`). Der Schluessel
+weicht von dem aus Tessas Training ab (`58500785fe54`); warum, ist `[UNGEPRUEFT]` (Kandidaten:
+Schema- oder Merkmalsaenderungen seit dem 2026-10-09). Fuer Stufe 1 ohne Belang, weil beide Arme
+denselben neuen Monolithen lesen; fuer einen Vergleich mit Tessas eigenen Trainingszahlen ist es
+eine Fussnote.
+
 **Stufe 1: Offline-Training, Architektur gegen Architektur.** Zwei Arme, beide **from
 scratch** (Praezedenz `PREREG_2d_encoder.md`: Warm-Start konfundiert die Architekturfrage),
 identischer Korpus, identisches Rezept bis auf `--encoder` und `--seed`:
@@ -449,6 +488,13 @@ ueber einen Knopf in ihrer Spec.
   Kandidat unterhalb des Punktemaximums eine Spalte, ein Spezialfeld oder ein Plattenkriterium
   offenhaelt, das der gewaehlte Zug schliesst; (b) Punkteabstand dieser Kandidaten zum Maximum.
   Ist (a) selten, endet T ohne Bau.
+  **Instrument (geprueft 2026-11-22):** `tools/probes/counterfactual_tiling_ranking.py` (par.16
+  dort) taugt dafuer NICHT: seine Wahrheitsquelle ist eine Suche mit Netzwert nach dem
+  Rundenuebergang, also genau der Value-Kopf, der Investitions-Tilings nie gesehen hat
+  (Zirkelschluss). T-V braucht eine Wahrheitsquelle bis Spielende: je Kandidat mehrere
+  Fortsetzungen derselben Partie bis zum Ende (gekoppelte Zufallsseeds, beide Seiten mit
+  demselben Spieler), verglichen an Endpunkten und Ausgang. Das ist ein eigener Bau, noch nicht
+  begonnen.
 - **T0, Tiling-Erkundung im Self-Play der neuen Linie:** in Runde 1-3 waehlt die Seite mit kleiner
   Wahrscheinlichkeit einen anderen Kandidaten aus einem breiteren Fenster unterhalb des
   Punktemaximums statt des Loeser-Zugs; die Partie laeuft normal weiter, der Value-Kopf lernt aus

@@ -1,0 +1,45 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Stufe 1 der Architektur-Prereg (evaluations/PREREG_entity_attention_architecture.md par.5, par.6.2): Architektur gegen Architektur, beide Arme KALT (kein --load), identischer Korpus und identisches Rezept bis auf --encoder und --seed. Rezept = Tessas Trainingsrezept (models/manifest_train_v35-b16_20261009_041044.json, cli_args und mosaic_env) ohne Warmstart; kalter Start mit diesem Rezept hat einen Praezedenzfall (v30-b01, models/manifest_train_v30-b01_20260919_051955.json: lr 5e-5, cosine, 12 Epochen, kein --load). Fenster data/window_v35_b09.txt (1.600 Dateien), Monolith data/.cache_window_v35_b09_rebuild.h5 (neu gebaut 2026-11-22, Bloecke per tools/build_cache_incremental.py). Name und Seed je Lauf auf der Kommandozeile, Seeds 1-6 laut par.6.2. Aufruf: python -X utf8 -u train.py --recipe models/entity_stage1.recipe.json --class fs_entity --name entity-s1-fs_entity-seed1 --seed 1",
+  "common": {
+    "epochs": 12,
+    "val_frac": 0.075,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "ownership_head_2d": true,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 0.7,
+    "opp_points_head": true,
+    "value_head": "wdl",
+    "moon_target_source": "label",
+    "cache_file": "data/.cache_window_v35_b09_rebuild.h5",
+    "file_list": "data/window_v35_b09.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_v35_b16.json",
+    "MOSAIC_DATA_EXCLUDE": "selfplay_v29-b11-probe_|selfplay_depth|selfplay_s4states|selfplay_tor2a|selfplay_probe-|selfplay_x35|selfplay_x35e2",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_MOON_TARGET_SOURCE": "label",
+    "MOSAIC_VAL_POOL": "^selfplay_v34-b01-(policy|policy-s400|policy-dice-v2-r1-s400|value-deviate-s400|value-excursion-s400)_"
+  },
+  "classes": {
+    "fs_2d": {
+      "description": "Arm fs_2d: Mosaic2DNet in Champion-Bauform (Conv 48 Kanaele, 2 Lagen), kalt.",
+      "encoder": "2d"
+    },
+    "fs_entity": {
+      "description": "Arm fs_entity: MosaicEntityNet, Attention ueber die 36 Zellen der Planes, d_model 48, 2 Bloecke, 4 Koepfe (2.864.201 Parameter gegen 2.875.769 bei Tessa), kalt.",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4
+    }
+  }
+}

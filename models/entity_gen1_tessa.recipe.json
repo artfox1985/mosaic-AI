@@ -1,0 +1,50 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Korpus fuer die erste Generation der Entity-Linie mit Tessa als Erzeuger (evaluations/PREREG_ppo_entity_training.md par.2 Quelle (b); Nutzer 2026-11-22: 'mit Tessa anlernen und dann mit ppo weiter', 'gegebenenfalls kannst bereits mit self plays starten'). Einstellung byte-gleich Klasse policy-s400 aus models/v35_b02.recipe.json (Erzeugungs-Spec models/v35_generation.spec.json, 400 Sims, Stichentscheid Modus 2, Weg C, deviate_prob 1.0, Env wie dort); anders sind nur das Erzeugermodell (Tessa = models/alphazero_v35-b16_brierbest.onnx statt v34-b01), version, seed und games. Tessa selbst bleibt unveraendert (Modell und Spec werden nur gelesen). Seed-Basis 20264100, Chunk-Seed = Basis + Chunk-Index; die v35-Erzeugung belegte 20262100 bis 20263899 (models/v35_b02.recipe.json, models/v35_b09.recipe.json). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_gen1_tessa.recipe.json --class policy-s400",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_v35-b16_brierbest.onnx",
+    "spec": "models/v35_generation.spec.json",
+    "games": 4000,
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 10,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0"
+  },
+  "classes": {
+    "policy-s400": {
+      "description": "Policy-Partien @400 mit Tessa als Erzeuger, Einstellung wie Klasse policy-s400 in models/v35_b02.recipe.json. games 4000 als Obergrenze; der Lauf darf frueher gestoppt werden, jede fertige Datei (10 Partien) ist fuer sich verwendbar.",
+      "version": "v35-b16-policy-s400",
+      "seed": 20264100,
+      "games": 4000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "dome_dice": 0,
+        "aggr_side": 0,
+        "tau_tiebreak_side": 0,
+        "tau_tiebreak_q": 2
+      }
+    }
+  },
+  "expect_engine_config": {
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "single_pass_other_val": true,
+    "r5_net_solver": false
+  }
+}
