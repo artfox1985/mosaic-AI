@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: unter tract 0.21 Attention bis 42-mal so teuer wie Tessa, unter 0.23 Slot-Variante 1,1- bis 1,6-fach, Tessa bitgleich. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: unter tract 0.21 Attention bis 42-mal so teuer wie Tessa, unter 0.23 Slot-Variante 1,1- bis 1,6-fach; Tessa dort nicht bitgleich (Fixture rot), Wechsel auf Branch tract-0.23, Nutzer-Entscheid. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -672,11 +672,30 @@ ONNX-Dateien, dieselbe Messung. Artefakt
 
 Alle Varianten laden unter 0.23, Paritaet gegen PyTorch hoechstens 5e-7.
 
-**Tessa ist unter 0.23 bitgleich:** derselbe feste Eingang (Batch 2, Modus `dump` in beiden
+**Erster Vergleich (ein Eingang, vor dem echten Wechsel):** derselbe feste Eingang (Batch 2, Modus `dump` in beiden
 Messprogrammen) ergibt in allen 7 Ausgaengen (992 Werte) exakt dieselben Zahlen wie unter 0.21.
 Das ist EIN Eingang bei EINER Batch-Groesse; fuer einen Wechsel der Engine reicht es nicht,
 sondern ist die Voraussetzung, ihn ernsthaft zu pruefen (Paritaets-Fixture, Golden-Probe des
 eingefrorenen Champions, Anker-Invarianz).
+
+**Nachpruefung beim echten Wechsel (2026-11-22, 01:25-02:30): Tessa ist unter 0.23 NICHT
+bitgleich.** Die Engine wurde auf 0.23 umgestellt (nur Typ-Alias und Ausgabe-Auslesen in
+`net.rs`), das Wheel neu gebaut und Tessa-Self-Play mit denselben Seeds wiederholt (10 Partien
+@400, threads 1, Spec `v35-b16_brierbest`; Artefakte unter
+`evaluations/artifacts/tract_upgrade_repro/`, Vergleich mit `tools/probes/generator_repro_probe.py`).
+In den 8 vergleichbaren Partien (1.575 Records; die Referenz hatte 2 Partien wegen des
+Chunk-Notdeckels mit neuem Seed nachgeholt) sind alle Zustaende und Zuege identisch, aber
+Policy-Wahrscheinlichkeiten weichen um bis zu 3,7e-6, Wurzelwerte und `bootstrap_value` um bis zu
+1,2e-7 ab (669 Records). `cargo test --release`: 863 gruen, 1 rot, naemlich
+`net_parity_hash_matches_champion_fixture` (got e11830e1eba4dd33, want f9892cce9c5176f0). Anker-
+Invarianz (hv4, netzlos): GRUEN (`anchor_v2_drift_live_wheel_20261122_tract023.json`). Nebenbei:
+41,6 s je Partie gegen 56,0 s unter 0.21 (threads 1, je ein Lauf, der 0.21-Lauf mit Neustart
+eines Chunks, also nur als Hinweis).
+
+**Folge:** der Wechsel liegt als Commit auf dem Branch `tract-0.23`, NICHT auf main; main bleibt
+auf 0.21, das 0.21-Wheel ist wieder installiert. Ob der Wechsel kommt und die Paritaets-Fixture
+bewusst neu gesetzt wird, ist Nutzer-Entscheid. Der eingefrorene Champion ist davon unberuehrt
+(eigenes Wheel im Artefakt). Fuer das Offline-Training der Stufe 1 ist tract ohne Belang.
 
 **Ausweg (b), andere Attention-Form:** unter 0.23 bringt die Gruppierung der Zell-Variante rund
 22 % (0,90 statt 1,16 ms bei Batch 1); ein Kopf statt vier halbiert die Kosten. Weitere Formen
@@ -700,7 +719,7 @@ bringt.
 
 1. **tract-Operatoren:** beantwortet 2026-11-22 (par.7a, par.7b): unter tract 0.21 ist die
    Attention 3,6- bis 42-mal so teuer wie Tessas Netz; unter tract 0.23 liegt die Slot-Variante
-   beim 1,1- bis 1,6-Fachen, und Tessa bleibt bitgleich (ein Eingang geprueft).
+   beim 1,1- bis 1,6-Fachen; Tessa ist dort aber nicht bitgleich (Paritaets-Fixture rot, par.7b).
 2. **Policy und Permutation:** die 414 Aktionen sind an Fabrik- und Reihen-Positionen gebunden.
    Reicht der feste Policy-Kopf auf dem gepoolten Vektor, oder braucht es eine Policy, die aus
    den Token-Ausgaben liest (Aktion = Paar Fabrik x Reihe)? Letzteres waere die
