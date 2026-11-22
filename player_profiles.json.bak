@@ -1,0 +1,1265 @@
+{
+  "version": 1,
+  "profiles": {
+    "31c04cb124f7": {
+      "id": "31c04cb124f7",
+      "name": "artfox",
+      "rating": 1415.6534611703294,
+      "created": "2026-08-02T17:47:40",
+      "games_rated": 31,
+      "history": [
+        {
+          "date": "2026-09-11T09:34:08",
+          "opponent": "v27-b01@400",
+          "opponent_rating": 1404.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1395.1,
+          "rating_after": 1415.7,
+          "delta": 20.5,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 946607,
+          "log": "game_20260911_092554_seed946607.log"
+        },
+        {
+          "date": "2026-09-10T23:02:38",
+          "opponent": "v27-b01@400",
+          "opponent_rating": 1404.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1373.3,
+          "rating_after": 1395.1,
+          "delta": 21.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 576088,
+          "log": "game_20260910_225625_seed576088.log"
+        },
+        {
+          "date": "2026-09-10T22:56:12",
+          "opponent": "v27-b01@400",
+          "opponent_rating": 1404.7,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1392.6,
+          "rating_after": 1373.3,
+          "delta": -19.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 276450,
+          "log": "game_20260910_224812_seed276450.log"
+        },
+        {
+          "date": "2026-09-10T22:48:01",
+          "opponent": "v27-b01@400",
+          "opponent_rating": 1404.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1370.7,
+          "rating_after": 1392.6,
+          "delta": 22.0,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 592145,
+          "log": "game_20260910_223839_seed592145.log"
+        },
+        {
+          "date": "2026-09-10T08:37:46",
+          "opponent": "v26-b01@400",
+          "opponent_rating": 1388.9,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1390.8,
+          "rating_after": 1370.7,
+          "delta": -20.1,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 165393,
+          "log": "game_20260910_082828_seed165393.log"
+        },
+        {
+          "date": "2026-09-10T08:28:18",
+          "opponent": "v26-b01@400",
+          "opponent_rating": 1388.9,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1412.1,
+          "rating_after": 1390.8,
+          "delta": -21.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 830125,
+          "log": "game_20260910_081852_seed830125.log"
+        },
+        {
+          "date": "2026-09-10T00:05:32",
+          "opponent": "v26-b01@400",
+          "opponent_rating": 1388.9,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1392.3,
+          "rating_after": 1412.1,
+          "delta": 19.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 813980,
+          "log": "game_20260909_235710_seed813980.log"
+        },
+        {
+          "date": "2026-09-09T23:56:56",
+          "opponent": "v26-b01@400",
+          "opponent_rating": 1388.9,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1413.7,
+          "rating_after": 1392.3,
+          "delta": -21.4,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 138271,
+          "log": "game_20260909_234409_seed138271.log"
+        },
+        {
+          "date": "2026-09-09T23:39:16",
+          "opponent": "v26-b01_brierbest@400",
+          "opponent_rating": null,
+          "opponent_is_estimate": true,
+          "result": 1.0,
+          "rating_before": 1413.7,
+          "rating_after": 1413.7,
+          "delta": 0.0,
+          "k_factor": null,
+          "hints_used": false,
+          "rated": false,
+          "seed": 894658,
+          "log": "game_20260909_232635_seed894658.log",
+          "unrated_reason": "no_direct_anchor"
+        },
+        {
+          "date": "2026-08-07T22:11:20",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.8,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1396.5,
+          "rating_after": 1413.7,
+          "delta": 17.2,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 786897,
+          "log": "game_20260807_220005_seed786897.log"
+        },
+        {
+          "date": "2026-08-07T21:59:05",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.8,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1378.3,
+          "rating_after": 1396.5,
+          "delta": 18.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 913547,
+          "log": "game_20260807_214939_seed913547.log"
+        },
+        {
+          "date": "2026-08-07T21:48:38",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.8,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1358.9,
+          "rating_after": 1378.3,
+          "delta": 19.4,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 913547,
+          "log": "game_20260807_213912_seed913547.log"
+        },
+        {
+          "date": "2026-08-07T21:38:59",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.8,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1338.4,
+          "rating_after": 1358.9,
+          "delta": 20.5,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 913547,
+          "log": "game_20260807_212505_seed913547.log"
+        },
+        {
+          "date": "2026-08-07T17:08:15",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1316.6,
+          "rating_after": 1338.4,
+          "delta": 21.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 869051,
+          "log": "game_20260807_165821_seed869051.log"
+        },
+        {
+          "date": "2026-08-07T16:44:11",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1293.5,
+          "rating_after": 1316.6,
+          "delta": 23.1,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 772053,
+          "log": "game_20260807_163507_seed772053.log"
+        },
+        {
+          "date": "2026-08-07T16:34:57",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1311.4,
+          "rating_after": 1293.5,
+          "delta": -17.9,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 442202,
+          "log": "game_20260807_162358_seed442202.log"
+        },
+        {
+          "date": "2026-08-07T16:23:52",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1330.4,
+          "rating_after": 1311.4,
+          "delta": -19.0,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 241740,
+          "log": "game_20260807_161301_seed241740.log"
+        },
+        {
+          "date": "2026-08-07T16:11:12",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1308.1,
+          "rating_after": 1330.4,
+          "delta": 22.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 522327,
+          "log": "game_20260807_155826_seed522327.log"
+        },
+        {
+          "date": "2026-08-07T15:58:09",
+          "opponent": "v20_2d_opp_brierbest@400",
+          "opponent_rating": 1347.7,
+          "opponent_is_estimate": false,
+          "result": 0.0,
+          "rating_before": 1326.9,
+          "rating_after": 1308.1,
+          "delta": -18.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 18255,
+          "log": "game_20260807_154952_seed18255.log"
+        },
+        {
+          "date": "2026-08-07T01:13:58",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.7,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1306.7,
+          "rating_after": 1326.9,
+          "delta": 20.2,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 611731,
+          "log": "game_20260807_010254_seed611731.log"
+        },
+        {
+          "date": "2026-08-06T18:30:08",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1285.2,
+          "rating_after": 1306.7,
+          "delta": 21.5,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 156112,
+          "log": "game_20260806_182033_seed156112.log"
+        },
+        {
+          "date": "2026-08-06T18:19:11",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1262.5,
+          "rating_after": 1285.2,
+          "delta": 22.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 678695,
+          "log": "game_20260806_180942_seed678695.log"
+        },
+        {
+          "date": "2026-08-06T18:06:54",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1238.4,
+          "rating_after": 1262.5,
+          "delta": 24.1,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 216541,
+          "log": "game_20260806_175529_seed216541.log"
+        },
+        {
+          "date": "2026-08-06T09:08:48",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1212.9,
+          "rating_after": 1238.4,
+          "delta": 25.5,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 731282,
+          "log": "game_20260806_085218_seed731282.log"
+        },
+        {
+          "date": "2026-08-06T08:52:05",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1310.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1186.0,
+          "rating_after": 1212.9,
+          "delta": 26.9,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 247966,
+          "log": "game_20260806_084052_seed247966.log"
+        },
+        {
+          "date": "2026-08-04T08:59:29",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1157.0,
+          "rating_after": 1186.0,
+          "delta": 29.0,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 779319,
+          "log": "game_20260804_085055_seed779319.log"
+        },
+        {
+          "date": "2026-08-03T00:38:01",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1126.7,
+          "rating_after": 1157.0,
+          "delta": 30.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 893418,
+          "log": "game_20260803_002736_seed893418.log"
+        },
+        {
+          "date": "2026-08-03T00:26:21",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1095.0,
+          "rating_after": 1126.7,
+          "delta": 31.6,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 816684,
+          "log": "game_20260803_001703_seed816684.log"
+        },
+        {
+          "date": "2026-08-03T00:15:29",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1.0,
+          "rating_before": 1062.2,
+          "rating_after": 1095.0,
+          "delta": 32.8,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 21712,
+          "log": "game_20260803_000703_seed21712.log"
+        },
+        {
+          "date": "2026-08-02T17:57:30",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1,
+          "rating_before": 1000.0,
+          "rating_after": 1034.7,
+          "delta": 34.7,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 7,
+          "log": "game_20260802_175437_seed7.log"
+        },
+        {
+          "date": "2026-08-02T18:13:00",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 0,
+          "rating_before": 1034.7,
+          "rating_after": 1028.4,
+          "delta": -6.3,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 738365,
+          "log": "game_20260802_181207_seed738365.log",
+          "note": "nachgebucht (Original durch Datei-Wipe verloren)"
+        },
+        {
+          "date": "2026-08-02T18:41:46",
+          "opponent": "v19_2d_best@400",
+          "opponent_rating": 1325.6,
+          "opponent_is_estimate": false,
+          "result": 1,
+          "rating_before": 1028.4,
+          "rating_after": 1062.2,
+          "delta": 33.9,
+          "k_factor": 40.0,
+          "hints_used": false,
+          "rated": true,
+          "seed": 122794,
+          "log": "game_20260802_183155_seed122794.log",
+          "note": "korrigiert: Alt-Server rechnete mit In-Memory-Zustand von vor dem Wipe (falsches rating_before)"
+        }
+      ]
+    },
+    "764cbd86bc8d": {
+      "id": "764cbd86bc8d",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-02T21:44:22",
+      "games_rated": 0,
+      "history": []
+    },
+    "0c7e5d338bd3": {
+      "id": "0c7e5d338bd3",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-02T21:44:43",
+      "games_rated": 0,
+      "history": []
+    },
+    "4650b5bc5b5f": {
+      "id": "4650b5bc5b5f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:03:55",
+      "games_rated": 0,
+      "history": []
+    },
+    "99bddc1be1dc": {
+      "id": "99bddc1be1dc",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:04:37",
+      "games_rated": 0,
+      "history": []
+    },
+    "ed4149d21d54": {
+      "id": "ed4149d21d54",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:10:15",
+      "games_rated": 0,
+      "history": []
+    },
+    "a587a30b4b69": {
+      "id": "a587a30b4b69",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:32:55",
+      "games_rated": 0,
+      "history": []
+    },
+    "ae7b7610be3d": {
+      "id": "ae7b7610be3d",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:37:27",
+      "games_rated": 0,
+      "history": []
+    },
+    "018bba2b8fcf": {
+      "id": "018bba2b8fcf",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T10:38:02",
+      "games_rated": 0,
+      "history": []
+    },
+    "1c02a1eadf90": {
+      "id": "1c02a1eadf90",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:17:02",
+      "games_rated": 0,
+      "history": []
+    },
+    "e7f7a6330f5f": {
+      "id": "e7f7a6330f5f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:18:43",
+      "games_rated": 0,
+      "history": []
+    },
+    "a01ef9927603": {
+      "id": "a01ef9927603",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:25:05",
+      "games_rated": 0,
+      "history": []
+    },
+    "93aba91fdce6": {
+      "id": "93aba91fdce6",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:25:33",
+      "games_rated": 0,
+      "history": []
+    },
+    "4622949e4573": {
+      "id": "4622949e4573",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:47:09",
+      "games_rated": 0,
+      "history": []
+    },
+    "02bcf66ae360": {
+      "id": "02bcf66ae360",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T11:47:30",
+      "games_rated": 0,
+      "history": []
+    },
+    "e77fc61f3d16": {
+      "id": "e77fc61f3d16",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T13:07:02",
+      "games_rated": 0,
+      "history": []
+    },
+    "6d4185c0b5d0": {
+      "id": "6d4185c0b5d0",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T13:08:39",
+      "games_rated": 0,
+      "history": []
+    },
+    "5533daee26d8": {
+      "id": "5533daee26d8",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T13:28:05",
+      "games_rated": 0,
+      "history": []
+    },
+    "ded137c8a3fa": {
+      "id": "ded137c8a3fa",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T13:29:29",
+      "games_rated": 0,
+      "history": []
+    },
+    "a41b15414949": {
+      "id": "a41b15414949",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T14:30:31",
+      "games_rated": 0,
+      "history": []
+    },
+    "4b3c4d50f88a": {
+      "id": "4b3c4d50f88a",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T14:30:59",
+      "games_rated": 0,
+      "history": []
+    },
+    "6ae93d00866d": {
+      "id": "6ae93d00866d",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T16:33:35",
+      "games_rated": 0,
+      "history": []
+    },
+    "ae3c4bb91825": {
+      "id": "ae3c4bb91825",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T18:04:49",
+      "games_rated": 0,
+      "history": []
+    },
+    "47e6c18e958f": {
+      "id": "47e6c18e958f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T18:20:54",
+      "games_rated": 0,
+      "history": []
+    },
+    "e1a650f2ba3f": {
+      "id": "e1a650f2ba3f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T18:23:52",
+      "games_rated": 0,
+      "history": []
+    },
+    "7dd217ce9353": {
+      "id": "7dd217ce9353",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T18:59:52",
+      "games_rated": 0,
+      "history": []
+    },
+    "582c39edd46b": {
+      "id": "582c39edd46b",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T19:00:23",
+      "games_rated": 0,
+      "history": []
+    },
+    "de2bd890b5de": {
+      "id": "de2bd890b5de",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-03T23:48:43",
+      "games_rated": 0,
+      "history": []
+    },
+    "d0b33759c216": {
+      "id": "d0b33759c216",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T09:30:10",
+      "games_rated": 0,
+      "history": []
+    },
+    "ed95f6777f33": {
+      "id": "ed95f6777f33",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T10:38:48",
+      "games_rated": 0,
+      "history": []
+    },
+    "75935206e451": {
+      "id": "75935206e451",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T10:41:48",
+      "games_rated": 0,
+      "history": []
+    },
+    "33250f4c8a60": {
+      "id": "33250f4c8a60",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T10:42:35",
+      "games_rated": 0,
+      "history": []
+    },
+    "2121c22bca17": {
+      "id": "2121c22bca17",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T10:52:17",
+      "games_rated": 0,
+      "history": []
+    },
+    "5adc9e9cbb23": {
+      "id": "5adc9e9cbb23",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T11:12:07",
+      "games_rated": 0,
+      "history": []
+    },
+    "ee5e1ddee745": {
+      "id": "ee5e1ddee745",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T19:20:21",
+      "games_rated": 0,
+      "history": []
+    },
+    "bf578f48f84c": {
+      "id": "bf578f48f84c",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T19:24:59",
+      "games_rated": 0,
+      "history": []
+    },
+    "36261098f691": {
+      "id": "36261098f691",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T19:40:50",
+      "games_rated": 0,
+      "history": []
+    },
+    "20579134f0c4": {
+      "id": "20579134f0c4",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T23:30:26",
+      "games_rated": 0,
+      "history": []
+    },
+    "5e65d4728a7e": {
+      "id": "5e65d4728a7e",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-04T23:41:16",
+      "games_rated": 0,
+      "history": []
+    },
+    "76f7f7730f26": {
+      "id": "76f7f7730f26",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-05T00:03:56",
+      "games_rated": 0,
+      "history": []
+    },
+    "0811f70a5f9d": {
+      "id": "0811f70a5f9d",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:37:28",
+      "games_rated": 0,
+      "history": []
+    },
+    "21b1fe4b1dcb": {
+      "id": "21b1fe4b1dcb",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:37:41",
+      "games_rated": 0,
+      "history": []
+    },
+    "537b44fd9e2e": {
+      "id": "537b44fd9e2e",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:39:51",
+      "games_rated": 0,
+      "history": []
+    },
+    "93eb8b4597e2": {
+      "id": "93eb8b4597e2",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:43:02",
+      "games_rated": 0,
+      "history": []
+    },
+    "ebb10d4858f5": {
+      "id": "ebb10d4858f5",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:43:25",
+      "games_rated": 0,
+      "history": []
+    },
+    "53b20b050466": {
+      "id": "53b20b050466",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:43:48",
+      "games_rated": 0,
+      "history": []
+    },
+    "7ff03b12f0da": {
+      "id": "7ff03b12f0da",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:44:09",
+      "games_rated": 0,
+      "history": []
+    },
+    "8b222b8335d2": {
+      "id": "8b222b8335d2",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-06T01:44:31",
+      "games_rated": 0,
+      "history": []
+    },
+    "005e9da81ef7": {
+      "id": "005e9da81ef7",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-07T23:31:09",
+      "games_rated": 0,
+      "history": []
+    },
+    "b817eaa9976e": {
+      "id": "b817eaa9976e",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-07T23:32:05",
+      "games_rated": 0,
+      "history": []
+    },
+    "15dd4fc07f15": {
+      "id": "15dd4fc07f15",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-07T23:52:49",
+      "games_rated": 0,
+      "history": []
+    },
+    "33fab24d68da": {
+      "id": "33fab24d68da",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T00:23:15",
+      "games_rated": 0,
+      "history": []
+    },
+    "c2ad5006ec8a": {
+      "id": "c2ad5006ec8a",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T00:24:06",
+      "games_rated": 0,
+      "history": []
+    },
+    "917208decefc": {
+      "id": "917208decefc",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T04:26:12",
+      "games_rated": 0,
+      "history": []
+    },
+    "97c044edafa6": {
+      "id": "97c044edafa6",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T04:26:36",
+      "games_rated": 0,
+      "history": []
+    },
+    "53e2545c6300": {
+      "id": "53e2545c6300",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T04:51:44",
+      "games_rated": 0,
+      "history": []
+    },
+    "2962cdb41f01": {
+      "id": "2962cdb41f01",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T04:55:18",
+      "games_rated": 0,
+      "history": []
+    },
+    "73d48552ee0b": {
+      "id": "73d48552ee0b",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T04:57:01",
+      "games_rated": 0,
+      "history": []
+    },
+    "88c78d7f5526": {
+      "id": "88c78d7f5526",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T15:03:35",
+      "games_rated": 0,
+      "history": []
+    },
+    "ef9907149fc6": {
+      "id": "ef9907149fc6",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T15:46:59",
+      "games_rated": 0,
+      "history": []
+    },
+    "ad2f2f651c12": {
+      "id": "ad2f2f651c12",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T15:47:52",
+      "games_rated": 0,
+      "history": []
+    },
+    "d1ae48d12f0a": {
+      "id": "d1ae48d12f0a",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T16:36:58",
+      "games_rated": 0,
+      "history": []
+    },
+    "6c94fada0ac3": {
+      "id": "6c94fada0ac3",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-08T23:23:03",
+      "games_rated": 0,
+      "history": []
+    },
+    "d05a18544223": {
+      "id": "d05a18544223",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T04:33:04",
+      "games_rated": 0,
+      "history": []
+    },
+    "6aa975cf2af7": {
+      "id": "6aa975cf2af7",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T07:05:12",
+      "games_rated": 0,
+      "history": []
+    },
+    "fa65cdea7675": {
+      "id": "fa65cdea7675",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T09:01:39",
+      "games_rated": 0,
+      "history": []
+    },
+    "8e4e611c6414": {
+      "id": "8e4e611c6414",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T10:53:44",
+      "games_rated": 0,
+      "history": []
+    },
+    "d14d818c78d9": {
+      "id": "d14d818c78d9",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T16:50:15",
+      "games_rated": 0,
+      "history": []
+    },
+    "3fd42c7f6d6d": {
+      "id": "3fd42c7f6d6d",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T16:58:04",
+      "games_rated": 0,
+      "history": []
+    },
+    "3166b52b45fe": {
+      "id": "3166b52b45fe",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T18:58:39",
+      "games_rated": 0,
+      "history": []
+    },
+    "6734d217b200": {
+      "id": "6734d217b200",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T19:00:10",
+      "games_rated": 0,
+      "history": []
+    },
+    "62d85d60c22c": {
+      "id": "62d85d60c22c",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T19:10:09",
+      "games_rated": 0,
+      "history": []
+    },
+    "dc266d493a2f": {
+      "id": "dc266d493a2f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T20:09:47",
+      "games_rated": 0,
+      "history": []
+    },
+    "1fc4463a86a9": {
+      "id": "1fc4463a86a9",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T20:14:28",
+      "games_rated": 0,
+      "history": []
+    },
+    "67380965e969": {
+      "id": "67380965e969",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-10-09T20:22:46",
+      "games_rated": 0,
+      "history": []
+    },
+    "eef753ef6405": {
+      "id": "eef753ef6405",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-21T22:25:19",
+      "games_rated": 0,
+      "history": []
+    },
+    "995f677bf6bf": {
+      "id": "995f677bf6bf",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-21T22:26:13",
+      "games_rated": 0,
+      "history": []
+    },
+    "68f666bd1838": {
+      "id": "68f666bd1838",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-21T22:26:47",
+      "games_rated": 0,
+      "history": []
+    },
+    "f0a4243eaa73": {
+      "id": "f0a4243eaa73",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-21T22:38:08",
+      "games_rated": 0,
+      "history": []
+    },
+    "80631e1646f9": {
+      "id": "80631e1646f9",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T00:51:51",
+      "games_rated": 0,
+      "history": []
+    },
+    "abc1c913a204": {
+      "id": "abc1c913a204",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T00:52:32",
+      "games_rated": 0,
+      "history": []
+    },
+    "c046012d1537": {
+      "id": "c046012d1537",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T00:55:31",
+      "games_rated": 0,
+      "history": []
+    },
+    "7789944167ca": {
+      "id": "7789944167ca",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:11:51",
+      "games_rated": 0,
+      "history": []
+    },
+    "8bbfd0180a8f": {
+      "id": "8bbfd0180a8f",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:12:10",
+      "games_rated": 0,
+      "history": []
+    },
+    "388a6471cbd0": {
+      "id": "388a6471cbd0",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:22:46",
+      "games_rated": 0,
+      "history": []
+    },
+    "14c9f469e623": {
+      "id": "14c9f469e623",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:23:08",
+      "games_rated": 0,
+      "history": []
+    },
+    "2e6cdb5631b2": {
+      "id": "2e6cdb5631b2",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:24:13",
+      "games_rated": 0,
+      "history": []
+    },
+    "cb2fa9054bbc": {
+      "id": "cb2fa9054bbc",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:53:46",
+      "games_rated": 0,
+      "history": []
+    },
+    "a6701fef2d24": {
+      "id": "a6701fef2d24",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:54:42",
+      "games_rated": 0,
+      "history": []
+    },
+    "3817d9dec2a7": {
+      "id": "3817d9dec2a7",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T01:56:12",
+      "games_rated": 0,
+      "history": []
+    },
+    "1fcf9fd75515": {
+      "id": "1fcf9fd75515",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T02:03:40",
+      "games_rated": 0,
+      "history": []
+    },
+    "56d61cc6b252": {
+      "id": "56d61cc6b252",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T02:23:56",
+      "games_rated": 0,
+      "history": []
+    },
+    "de5a4fbb41be": {
+      "id": "de5a4fbb41be",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T02:46:02",
+      "games_rated": 0,
+      "history": []
+    },
+    "0ab01af7d1ed": {
+      "id": "0ab01af7d1ed",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T02:46:37",
+      "games_rated": 0,
+      "history": []
+    },
+    "5ec19bab96f2": {
+      "id": "5ec19bab96f2",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T06:09:57",
+      "games_rated": 0,
+      "history": []
+    },
+    "6cec447db281": {
+      "id": "6cec447db281",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T06:10:29",
+      "games_rated": 0,
+      "history": []
+    },
+    "6124e5f1f330": {
+      "id": "6124e5f1f330",
+      "name": "Gast",
+      "rating": 1000.0,
+      "created": "2026-11-22T08:31:33",
+      "games_rated": 0,
+      "history": []
+    }
+  }
+}

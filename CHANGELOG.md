@@ -1,5 +1,68 @@
 # Changelog
 
+## v1.1-alpha35 (2026-10-09) -- final release, champion "Tessa" (`v35-b16`)
+
+Compiled from the commit subjects between `v1.0-alpha31` and `HEAD`
+(2026-09-22 .. 2026-10-09); numbers are quoted from those subjects, not
+re-measured. Generations `v32` to `v35`. The project is closed with this
+release; `v35` is the last generation.
+
+### Champion line
+- `v32-b01` replaces `v31-b01` (2026-09-25).
+- `v34-b01` promoted (2026-10-03): round 5 via the net (Elo 1595 at promotion, 1575 after
+  the final ladder refit).
+- `v35-b16` promoted (2026-10-09): stacked policy carriers (the `b10` carrier
+  plus `b09` games), the strongest edge of the series (64.2 %, block-z +6.63).
+  Elo 1660 [1607; 1713]. Released as `Mosaic-AI_v1.1-alpha35.zip`; no
+  `b16` vs `b10` edge was run (user decision).
+
+### Engine and search
+- Round 5 played by the net, and generated with 400 round-5 sims from `v35` on
+  (beats the iterative solver built for comparison, 480:320 in play);
+  per-side round-5 sims; step limit instead of wall clock; `completed` flag in
+  the arena.
+- Tree reuse (spec field `tree_reuse`, switch `tree_reuse_round5`): carries
+  narrowly in `b17` vs `v34-b01` (three seeds, 53.1 %, block-z +2.22), but is
+  OFF in the champion spec; `b18` (`b16` + tree reuse) showed no visible gain.
+- Final scoring: scoring-tile points are summed first, then capped once (#17).
+- Engine findings from code review 2: range checks, stage-3 step limit, env
+  parser, edges. Server package: mover check, atomic game switch, robust bodies.
+- The GUI AI plays as measured (node gate in the browser too); the moon move
+  shows its piece count; drawn stack tiles show only their back until `stop`.
+
+### Self-play and training
+- Asymmetric self-play: only the dice class W (random dome tile in round 1,
+  2,000 games in the `b02` window) made it into the final window; tree chance
+  nodes for the dice side. The disruptor and exploiter classes and the
+  foreign-style opponent were built but did not carry.
+- Q tie-break (mode 2) at generation, `value-deviate` and `value-excursion`
+  (4,000 games each @400), KL branch kept in `v35` (user decision).
+- Experimental knobs, built and measured, not part of the champion recipe:
+  bootstrap source, horizon rounds and margin scale (`MOSAIC_*`);
+  `train.py --weight-average ema|swa`.
+- `v35` series: `b02` carries gate 1 (pooled 596:454, block-z +4.07); `b09`
+  (policy volume, +4,000 games @400) pooled 390:270 = 59.1 %; `b10` swarm as
+  policy carrier 60.9 %. Trajectory variants `b11` to `b15`, `b08b`, `b15`
+  full width and weight averaging: no lever against `b02`. `b19` (`b16` +
+  trajectory k=1) and `b18` (`b16` + tree reuse): no lever against `b16`.
+  The lever was the policy carriers (`b10`, `b09`, stacked in `b16`), not a
+  value-target variant.
+- Claude games `g08` to `g12`: `g08-g10` vs `v31-b01` 1:2; `g11/g12` vs
+  `v35-b10` 54:48 and 38:30 for the net.
+
+### Measurement tooling
+- Run manifest carries spec content and sha256; paired gating with per-block
+  progress and `--resume`; net choice by manifest; block-z and gating
+  parameters fixed (review package "Messkette").
+- Frozen nets dropped from the repo and history rewritten: 227.5 to 33.7 MiB.
+  pre-push hook: unknown base now checks fully; interpreter fallback via `py`
+  and `PYO3_PYTHON`.
+- Anchor invariance green on wheel 1.1.0.
+
+### Docs
+- Explainer "How Tessa Thinks" (`docs/tessa_explained.html`); STATUS rewritten
+  as closing report; three preregs closed; daily backup task deactivated.
+
 ## v1.1-alpha31 (2026-09-21)
 
 No engine behaviour change against `v1.0-alpha31`: the anchor still reproduces
