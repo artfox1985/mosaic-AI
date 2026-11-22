@@ -1696,7 +1696,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
 
     if value_target_variant != "default":
         print(f"🧪 Value-Target-Variante (Task #84, rtv-Ablation): '{value_target_variant}'")
-    if encoder == "2d":
+    if encoder == "2d" and model_encoder != "entity":
         print(f"🧩 Encoder: '2d' (Task #11 Phase 2, Mosaic2DNet -- Conv-Zweig auf state_to_planes "
               f"+ Flach-Zweig auf state_to_tensor)")
     # `--cache-file` gilt fuer den TRAININGS-Datensatz. Der Val-Split hat ein
