@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 Seed 1 gemessen: ab Epoche 2 liegt fs_entity in Brier und Policy vorn, am vorregistrierten brierbest-Punkt (Epoche 1, Value ueberanpasst in beiden Armen) gleichauf; ab Seed 2 zaehlt je Metrik ihr bester Checkpoint (par.6.2). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -700,6 +700,29 @@ Epochen 2-12 liefen neben dem Tessa-Self-Play (10 Threads, CPU), erlaubt nach de
 Regel, aber der CPU-gebundene Lader bremst: rund 506 s je Epoche (`fs_2d`) und 584 s
 (`fs_entity`) gegen rund 207 s und 243 s exklusiv. Verhaeltnis Entity zu 2D bleibt 1,15. Die
 Hochrechnung oben gilt nur fuer exklusive Laeufe.
+
+**Stand nach Seed 2 (2026-11-22), Einheit je Metrik ihr bester Checkpoint (par.6.2).** Werte
+aus `epoch_history` der vier Manifeste (`models/manifest_train_entity-s1-{fs_2d,fs_entity}-seed{1,2}_*.json`,
+Feld `value_val_brier` und `policy_val_loss`, vier Stellen; Grundmenge: Val-Split des Fensters,
+gleich in allen Laeufen; Einheit: mittlerer Verlust je Sample; n = 2 gepaarte Seeds je Arm):
+
+| Seed | Brier `fs_2d` (Ep.) | Brier `fs_entity` (Ep.) | Diff | Policy-Val `fs_2d` (Ep.) | Policy-Val `fs_entity` (Ep.) | Diff |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0,1976 (1) | 0,1975 (1) | -0,0001 | 1,3173 (7) | 1,2962 (8) | -0,0211 |
+| 2 | 0,1991 (1) | 0,1976 (1) | -0,0015 | 1,3145 (7) | 1,2951 (7) | -0,0194 |
+
+Beide Seeds: `fs_entity` in BEIDEN Metriken vorn. Die Policy-Differenz ist in beiden Seeds
+etwa gleich gross (-0,021 / -0,019), die Brier-Differenz streut zwischen den Seeds staerker als
+ihr Betrag (Seed-Streuung `fs_2d` allein 0,0015). Kein STOP nach der Regel; eine Aussage zum
+Vorzeichentest gibt es erst bei n = 6. Punkte-MSE (Feld `points_val_loss`, Minimum je Lauf, in
+allen vier Laeufen Epoche 1): Seed 1 0,0703 / 0,0698, Seed 2 0,0722 / 0,0694 (`fs_2d` / `fs_entity`),
+ebenfalls beide Male `fs_entity` vorn.
+Seed 2 im Verlauf wie Seed 1: Value ueberanpasst ab Epoche 1 in beiden Armen, Policy-Minimum bei
+Epoche 7-8.
+
+**Laufzeiten Seed 2 (gebremst):** `fs_2d` 5.588,0 s Wanduhr am Stueck, `fs_entity` 9.083,3 s
+gesamt, davon 4.220 s fuer die Epochen 1-7 und 4.863,0 s fuer 8-12 nach Abbruch und `--resume`
+(Manifeste). Beide liefen neben dem Tessa-Self-Play.
 
 **Kostenbudget je Inferenz (Vorschlag, Nutzer-Entscheid):** das Entity-Netz soll je
 Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf
