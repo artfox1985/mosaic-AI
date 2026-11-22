@@ -56,6 +56,7 @@ fn main() -> TractResult<()> {
     let kind = args.get(2).map(String::as_str).unwrap_or("entity");
     let ref_json: Option<serde_json::Value> = args
         .get(3)
+        .filter(|p| p.as_str() != "-")
         .map(|p| serde_json::from_str(&std::fs::read_to_string(p).expect("Referenz lesbar")).expect("JSON"));
     let t = ref_json
         .as_ref()
@@ -82,6 +83,20 @@ fn main() -> TractResult<()> {
             diffs.insert(name.to_string(), serde_json::json!(max));
         }
         parity = serde_json::Value::Object(diffs);
+    }
+
+    // Modus `dump`: Ausgaben fuer einen festen Eingang (Batch 2) als JSON, fuer den
+    // bitgenauen Vergleich zweier tract-Versionen auf demselben Modell.
+    if args.get(4).map(String::as_str) == Some("dump") {
+        let plan = build(path, kind, t, 2)?;
+        let out = plan.run(inputs(kind, t, 2, 99))?;
+        let mut all = Vec::new();
+        for i in 0..out.len() {
+            let v: Vec<f32> = out[i].as_slice::<f32>()?.to_vec();
+            all.push(v);
+        }
+        println!("{}", serde_json::json!({"modell": path, "ausgaben": all}));
+        return Ok(());
     }
 
     // Lade- und Optimierungszeit je Plan sowie Zeit je Aufruf, Batch 1/2/8/32.

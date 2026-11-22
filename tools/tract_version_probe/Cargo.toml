@@ -1,0 +1,15 @@
+[package]
+name = "tract_version_probe"
+version = "0.1.0"
+edition = "2021"
+description = "Misst dieselben ONNX-Netze wie engine/examples/entity_tract_smoke.rs unter einer anderen tract-Version, ohne die Engine anzufassen (PREREG_entity_attention_architecture.md par.7a)."
+publish = false
+
+[workspace]
+
+[dependencies]
+tract-onnx = "=0.23.10"
+serde_json = "1"
+
+[profile.release]
+debug = false
