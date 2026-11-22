@@ -727,3 +727,15 @@ bringt.
    keinen Sprung; sie misst, ob der neue Trunk ueberhaupt einen Vorsprung hat.
 8. **Seitenarm T (par.5b):** beantwortet 2026-11-22, siehe par.5b "Was der heutige
    Stichentscheid bewertet".
+9. **Andere Modelle als MCTS plus Netz, mit mehr GPU-Last (Nutzer 2026-11-22):** *"vielleicht sind
+   auch andere modelle als mcts+netz zielfuehrend. ich wuerd die gpu mehr auslasten, das ist
+   derzeit aber nur beim training moeglich"*. Der Weg "dieselbe Suche, Netz auf der GPU" ist
+   gemessen und geschlossen (`PREREG_gpu_inference_path.md`, Kopf: bestes Ergebnis 1,255-fach,
+   keine Wiedervorlage). Offen und NICHT vorregistriert, alles ungeprueft: (a) Verfahren fuer
+   verdeckte Information mit Suche ueber Verteilungen statt ueber eine gezogene Welt (ReBeL,
+   Student of Games); dafuer spricht der Befund aus
+   `PREREG_deep_search_disagreement_precheck.md` par.8, dass die Einzelwelt-Suche ueber
+   Determinisierungen selbst instabil ist; (b) ein grosses Entity-Netz ohne Suche, trainiert auf
+   Korpus und Suchzielen, spaeter mit Verstaerkungslernen in vielen parallelen Partien auf der
+   GPU; (c) Batch-Suche ueber viele Partien zugleich mit einem groesseren Netz (beruehrt den
+   geschlossenen Weg, nur der Vollstaendigkeit halber). (b) knuepft direkt an diese Prereg an.
