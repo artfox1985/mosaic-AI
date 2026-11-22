@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln par.6. Seitenarm T (par.5b): das Tiling wird nie gelernt. Kosten par.7c: 1,76-fach bei Batch 1 unter tract 0.23; Budget und Wanduhr-Zusatz gestrichen (par.6.3), Wanduhr erst bei PPO-P3. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber die Brettzellen als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz (Grundlage der suchfreien PPO-Linie)? | Beleg: OFFEN; Stufe 1 GO zur Arena (par.9): fs_entity in Brier, Policy und Punkten in 6/6 Seeds vorn, Vorzeichentest p = 0,031, Policy-Val -0,023. Offen vor Stufe 2: welcher Checkpoint spielt (par.9). Budget und Wanduhr-Zusatz gestrichen (par.6.3). Seitenarm T (par.5b): das Tiling wird nie gelernt. tract 0.23 auf Branch, Nutzer-Entscheid. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -858,7 +858,8 @@ bringt.
 - Stufe-1-Arm `fs_entity`: T = 44, 2 Schichten, 4 Koepfe (1,1- bis 1,6-fach, bei Batch 1 und 2
   im Budget von 1,5).
 - Zell-Variante fuer Seitenarm T: gruppiert, 2,1- bis 3,2-fach, ueber dem Budget; ob das fuer T
-  hingenommen wird, ist Nutzer-Entscheid vor T1.
+  hingenommen wird, ist Nutzer-Entscheid vor T1. (Nachtrag 2026-11-22: das Budget ist gestrichen,
+  par.6.3; der Faktor ist damit kein Tor mehr, nur eine Kostenzahl fuer Laeufe mit Suche.)
 
 ## par.7c Stufe 0: Inferenzkosten des trainierten Netzes (gemessen 2026-11-22)
 
@@ -941,3 +942,50 @@ Lesart:
    Korpus und Suchzielen, spaeter mit Verstaerkungslernen in vielen parallelen Partien auf der
    GPU; (c) Batch-Suche ueber viele Partien zugleich mit einem groesseren Netz (beruehrt den
    geschlossenen Weg, nur der Vollstaendigkeit halber). (b) knuepft direkt an diese Prereg an.
+
+## par.9 Ergebnis Stufe 1 (registriert 2026-11-22): GO zur Arena
+
+Auswertung: `tools/probes/entity_stage1_eval.py`, Artefakt
+`evaluations/artifacts/entity_stage1_eval_20261122.json`. Je Lauf zaehlt fuer jede Metrik ihr
+eigener bester Checkpoint (par.6.2). Grundmenge: Val-Split des Fensters, gleich in allen 12
+Laeufen; Einheit: mittlerer Verlust je Sample; n = 6 gepaarte Seeds; Differenz `fs_entity - fs_2d`
+(negativ = Entity besser). Werte in Klammern: Epoche des besten Checkpoints.
+
+| Seed | Brier 2D / Entity | Diff | Policy-Val 2D / Entity | Diff | Punkte-MSE 2D / Entity | Diff |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 0,1976 (1) / 0,1975 (1) | -0,0001 | 1,3173 (7) / 1,2961 (8) | -0,0212 | 0,0703 / 0,0697 | -0,0006 |
+| 2 | 0,1991 (1) / 0,1976 (1) | -0,0015 | 1,3145 (7) / 1,2951 (7) | -0,0194 | 0,0722 / 0,0694 | -0,0028 |
+| 3 | 0,1994 (1) / 0,1970 (1) | -0,0024 | 1,3194 (6) / 1,2916 (8) | -0,0278 | 0,0725 / 0,0707 | -0,0018 |
+| 4 | 0,1970 (1) / 0,1967 (1) | -0,0003 | 1,3159 (7) / 1,2944 (8) | -0,0215 | 0,0706 / 0,0703 | -0,0003 |
+| 5 | 0,1986 (1) / 0,1965 (1) | -0,0021 | 1,3163 (8) / 1,2916 (7) | -0,0247 | 0,0715 / 0,0696 | -0,0019 |
+| 6 | 0,1986 (1) / 0,1978 (1) | -0,0008 | 1,3160 (7) / 1,2928 (9) | -0,0232 | 0,0717 / 0,0705 | -0,0012 |
+
+Punkte-MSE: bestes Epoche 1 in allen 12 Laeufen.
+
+| Metrik | mittlere Diff | sd der Diff | Entity besser | exakter Vorzeichentest, zweiseitig |
+| --- | --- | --- | --- | --- |
+| Value-Brier | -0,00121 | 0,00095 | 6 / 6 | p = 0,031 |
+| Policy-Kreuzentropie | -0,02297 | 0,00298 | 6 / 6 | p = 0,031 |
+| Punkte-MSE | -0,00143 | 0,00093 | 6 / 6 | p = 0,031 |
+
+**Verdikt nach par.6.2: GO zur Arena.** Die Regel kennt nur STOP (beide schlechter) und GO; dass
+alle drei Metriken in allen sechs Seeds in dieselbe Richtung gehen, ist das kleinste n, bei dem der
+Vorzeichentest p < 0,05 erreichen kann (par.6.2). Der Policy-Vorsprung ist rund achtmal so gross
+wie seine Streuung ueber die Seeds; der Brier-Vorsprung ist klein (0,0012, rund 0,6 Prozent des
+Niveaus) und liegt in jedem Seed bei Epoche 1, wo der kalte Value am besten ist.
+
+Was das NICHT sagt (par.6.2): ein Offline-Vorsprung ist kein Staerkebeleg; beim 2D-Encoder standen
+die Orakel 6/6, und die Arena war ein Wash (par.1). Die Orakel-Metriken
+(`prior_mass_on_oracle_top3`, `kendall_tau_policy_vs_oracle_q`) sind noch nicht berechnet; par.6.2
+verlangt sie mitberichtet, nicht entschieden. Nachtrag offen.
+
+**Laufzeiten:** Seeds 3-6 liefen exklusiv: `fs_2d` 2.249,7-2.431,3 s, `fs_entity` 2.812,0-2.855,0 s
+Wanduhr je Lauf (Manifeste; `fs_2d` Seed 3 mit einer Unterbrechung und `--resume`), also rund 186
+gegen 233 s je Epoche, Entity zu 2D 1,25. Seeds 1-2 siehe par.7 (gebremst).
+
+**Offen vor Stufe 2 (Nutzer-Entscheid):** welcher Checkpoint spielt die Arena. "Bester" in par.5
+ist seit der Einheit "je Metrik ihr bester Checkpoint" mehrdeutig: `brierbest` ist ueberall
+Epoche 1 (Policy kaum trainiert), der Policy-beste Epoche 6-9. Vorschlag: `_best` (bestes
+`val_combined`), in beiden Armen gleich, und der Seed mit dem besten `val_combined` je Arm. Wird
+VOR der Arena hier registriert.
+
