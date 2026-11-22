@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a: tract laedt korrekt, Attention aber 3,6- bis 42-mal so teuer wie Tessa. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: unter tract 0.21 Attention bis 42-mal so teuer wie Tessa, unter 0.23 Slot-Variante 1,1- bis 1,6-fach, Tessa bitgleich. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -651,10 +651,56 @@ Verdacht faellt auf tracts Softmax und Attention-Kette bei kleinen Matrizen; nic
 - Stufe 1 (Offline-Training) beruehrt das nicht; die Kosten zaehlen erst fuer Self-Play und Arena.
   Trotzdem entscheidet dieser Befund mit, welche Variante sich zu trainieren lohnt.
 
+## par.7b Auswege aus par.7a gemessen (2026-11-22, 01:15-01:45)
+
+**Ausweg (a), neuere tract-Version: TRAEGT.** Eigener Test-Crate `tools/tract_version_probe/`
+(Kopie des Messprogramms, `tract-onnx = "=0.23.10"`, die Engine bleibt auf 0.21.17); dieselben
+ONNX-Dateien, dieselbe Messung. Artefakt
+`evaluations/artifacts/entity_tract_smoke/tract_0_23_results.jsonl`.
+
+| Netz | ms je Zustand, Batch 1 / 2 / 8 / 32 | Faktor gegen Tessa unter 0.23 |
+| --- | --- | --- |
+| Tessa (2D) | 0,424 / 0,425 / 0,332 / 0,270 | 1 |
+| T = 44, 2 Schichten, 4 Koepfe | 0,521 / 0,458 / 0,446 / 0,437 | 1,23 / 1,08 / 1,34 / 1,62 |
+| dito, Attention mit Reshape (unter 0.21 nicht ladbar) | 0,468 / 0,479 / 0,461 / 0,471 | 1,10 / 1,13 / 1,39 / 1,74 |
+| T = 44, 3 Schichten | 0,612 / 0,637 / 0,692 / 0,615 | 1,44 / 1,50 / 2,08 / 2,28 |
+| T = 44, 1 Kopf | 0,321 / 0,295 / 0,256 / 0,274 | 0,76 / 0,69 / 0,77 / 1,01 |
+| T = 98, 2 Schichten | 1,156 / 1,018 / 1,070 / 1,213 | 2,73 / 2,40 / 3,22 / 4,49 |
+| T = 98, 2 Schichten, gruppiert (Zellen je Kuppel, Rest unter sich) | 0,898 / 0,901 / 0,874 / 0,872 | 2,12 / 2,12 / 2,63 / 3,23 |
+| T = 98, 3 Schichten | 1,551 / 1,467 / 1,462 / 1,613 | 3,66 / 3,45 / 4,40 / 5,97 |
+| T = 44 ohne Attention | 0,190 / 0,165 / 0,141 / 0,128 | 0,45 / 0,39 / 0,42 / 0,47 |
+
+Alle Varianten laden unter 0.23, Paritaet gegen PyTorch hoechstens 5e-7.
+
+**Tessa ist unter 0.23 bitgleich:** derselbe feste Eingang (Batch 2, Modus `dump` in beiden
+Messprogrammen) ergibt in allen 7 Ausgaengen (992 Werte) exakt dieselben Zahlen wie unter 0.21.
+Das ist EIN Eingang bei EINER Batch-Groesse; fuer einen Wechsel der Engine reicht es nicht,
+sondern ist die Voraussetzung, ihn ernsthaft zu pruefen (Paritaets-Fixture, Golden-Probe des
+eingefrorenen Champions, Anker-Invarianz).
+
+**Ausweg (b), andere Attention-Form:** unter 0.23 bringt die Gruppierung der Zell-Variante rund
+22 % (0,90 statt 1,16 ms bei Batch 1); ein Kopf statt vier halbiert die Kosten. Weitere Formen
+(wenige Abfrage-Tokens, ohne Softmax) nicht gemessen, weil (a) die Slot-Variante schon ins Budget
+bringt.
+
+**Ausweg (c), ONNX Runtime:** nicht gemessen, aus demselben Grund.
+
+**Folge fuer den Stufenplan (Vorschlag):**
+
+- Stufe 0 bekommt als ersten Schritt den Wechsel der Engine auf tract 0.23, als eigener Commit
+  mit Nachweis, dass Tessa sich nicht bewegt: Netz-Paritaet ueber viele Eingaenge und beide
+  Batch-Pfade, Golden-Probe des eingefrorenen Champions, Anker-Invarianz (hv4, netzlos, sollte
+  unberuehrt sein), ein kurzes Tessa-Self-Play Record fuer Record gegen 0.21.
+- Stufe-1-Arm `fs_entity`: T = 44, 2 Schichten, 4 Koepfe (1,1- bis 1,6-fach, bei Batch 1 und 2
+  im Budget von 1,5).
+- Zell-Variante fuer Seitenarm T: gruppiert, 2,1- bis 3,2-fach, ueber dem Budget; ob das fuer T
+  hingenommen wird, ist Nutzer-Entscheid vor T1.
+
 ## par.8 Offene Fragen
 
-1. **tract-Operatoren:** beantwortet 2026-11-22 durch den Lade-Test, siehe par.7a. Kurz: tract
-   laedt und rechnet richtig, die Attention ist aber 3,6- bis 23-mal so teuer wie Tessas Netz.
+1. **tract-Operatoren:** beantwortet 2026-11-22 (par.7a, par.7b): unter tract 0.21 ist die
+   Attention 3,6- bis 42-mal so teuer wie Tessas Netz; unter tract 0.23 liegt die Slot-Variante
+   beim 1,1- bis 1,6-Fachen, und Tessa bleibt bitgleich (ein Eingang geprueft).
 2. **Policy und Permutation:** die 414 Aktionen sind an Fabrik- und Reihen-Positionen gebunden.
    Reicht der feste Policy-Kopf auf dem gepoolten Vektor, oder braucht es eine Policy, die aus
    den Token-Ausgaben liest (Aktion = Paar Fabrik x Reihe)? Letzteres waere die
