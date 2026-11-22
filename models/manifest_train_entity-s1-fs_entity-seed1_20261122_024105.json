@@ -62,7 +62,7 @@
     "weight_average_from_epoch": 2,
     "weight_average_select": "final"
   },
-  "git_commit": "f2c967677d971bf576725c1b3fc1f5bf98077da9",
+  "git_commit": "e3615dc5c8484f0d9d5dd331cc7089197585e692",
   "git_dirty": true,
   "engine_config": {
     "active_leaf": "Net",
@@ -302,5 +302,191 @@
     "files_n": 1480,
     "rows": 2832807,
     "attrs_version": 1
+  },
+  "epoch_history": [
+    {
+      "epoch": 1,
+      "lr": 5e-05,
+      "policy_loss": 2.3699897720002503,
+      "policy_val_loss": 1.4664935500713703,
+      "value_loss": 0.5652432375346381,
+      "value_val_loss": 0.5687788545983989,
+      "value_val_brier": 0.19748945519703567,
+      "points_loss": 0.06539860812688757,
+      "points_val_loss": 0.06974907729947885,
+      "ownership_val_loss": null,
+      "val_combined": 1.5408659797605166
+    },
+    {
+      "epoch": 2,
+      "lr": 4.914814565722671e-05,
+      "policy_loss": 2.1850072188879426,
+      "policy_val_loss": 1.3750222027977579,
+      "value_loss": 0.5267626361102472,
+      "value_val_loss": 0.5739268870040133,
+      "value_val_brier": 0.19859820766911981,
+      "points_loss": 0.05036821300715168,
+      "points_val_loss": 0.07191183175173611,
+      "ownership_val_loss": null,
+      "val_combined": 1.4506977602074498
+    },
+    {
+      "epoch": 3,
+      "lr": 4.665063509461098e-05,
+      "policy_loss": 2.1068207879762437,
+      "policy_val_loss": 1.3351399386280518,
+      "value_loss": 0.5108306526652947,
+      "value_val_loss": 0.5808913253940422,
+      "value_val_brier": 0.20049330361710774,
+      "points_loss": 0.04256298039066431,
+      "points_val_loss": 0.07480821859243574,
+      "ownership_val_loss": null,
+      "val_combined": 1.4126427086476911
+    },
+    {
+      "epoch": 4,
+      "lr": 4.267766952966369e-05,
+      "policy_loss": 2.0607859723771584,
+      "policy_val_loss": 1.3171321733468244,
+      "value_loss": 0.5009779966798671,
+      "value_val_loss": 0.5841920773864063,
+      "value_val_brier": 0.20061054396320685,
+      "points_loss": 0.03784558158611961,
+      "points_val_loss": 0.07649082198470848,
+      "ownership_val_loss": null,
+      "val_combined": 1.39549969313182
+    },
+    {
+      "epoch": 5,
+      "lr": 3.7500000000000003e-05,
+      "policy_loss": 2.0244641168915845,
+      "policy_val_loss": 1.3048813400490213,
+      "value_loss": 0.49420789472937204,
+      "value_val_loss": 0.5909373993201862,
+      "value_val_brier": 0.20200828919686242,
+      "points_loss": 0.03478662855165661,
+      "points_val_loss": 0.07894778623385038,
+      "ownership_val_loss": null,
+      "val_combined": 1.384756891005319
+    },
+    {
+      "epoch": 6,
+      "lr": 3.1470476127563024e-05,
+      "policy_loss": 1.994164639417801,
+      "policy_val_loss": 1.2994053511122188,
+      "value_loss": 0.48943047072625623,
+      "value_val_loss": 0.594410926948329,
+      "value_val_brier": 0.20327015996221645,
+      "points_loss": 0.03278764828894804,
+      "points_val_loss": 0.07938415136150255,
+      "ownership_val_loss": null,
+      "val_combined": 1.3797514587854134
+    },
+    {
+      "epoch": 7,
+      "lr": 2.5000000000000005e-05,
+      "policy_loss": 1.9674281668781535,
+      "policy_val_loss": 1.2991944253444672,
+      "value_loss": 0.4859693378573675,
+      "value_val_loss": 0.5959858815787601,
+      "value_val_brier": 0.20362362865793687,
+      "points_loss": 0.031388502305737996,
+      "points_val_loss": 0.08059871918521821,
+      "ownership_val_loss": null,
+      "val_combined": 1.3802185106686637
+    },
+    {
+      "epoch": 8,
+      "lr": 1.852952387243699e-05,
+      "policy_loss": 1.942985753230902,
+      "policy_val_loss": 1.296145509700386,
+      "value_loss": 0.48338502350566726,
+      "value_val_loss": 0.5972667872027204,
+      "value_val_brier": 0.2036009232081733,
+      "points_loss": 0.030338556033302853,
+      "points_val_loss": 0.08147503721977578,
+      "ownership_val_loss": null,
+      "val_combined": 1.3776032129519087
+    },
+    {
+      "epoch": 9,
+      "lr": 1.2500000000000009e-05,
+      "policy_loss": 1.9222113246676398,
+      "policy_val_loss": 1.2977761389717224,
+      "value_loss": 0.4814456443063716,
+      "value_val_loss": 0.6021748578974179,
+      "value_val_brier": 0.20480108422244128,
+      "points_loss": 0.029555464214428593,
+      "points_val_loss": 0.08258053044209894,
+      "ownership_val_loss": null,
+      "val_combined": 1.38002662103726
+    },
+    {
+      "epoch": 10,
+      "lr": 7.322330470336316e-06,
+      "policy_loss": 1.9054347607543227,
+      "policy_val_loss": 1.2986495632027824,
+      "value_loss": 0.4802151733941209,
+      "value_val_loss": 0.6022494945193635,
+      "value_val_brier": 0.204711571850759,
+      "points_loss": 0.029030503067652993,
+      "points_val_loss": 0.0824569279967877,
+      "ownership_val_loss": null,
+      "val_combined": 1.3808203415713278
+    },
+    {
+      "epoch": 11,
+      "lr": 3.3493649053890335e-06,
+      "policy_loss": 1.8928434375288041,
+      "policy_val_loss": 1.297991814999894,
+      "value_loss": 0.47938830673398336,
+      "value_val_loss": 0.6040947506554813,
+      "value_val_brier": 0.2048468149521044,
+      "points_loss": 0.028679514816893584,
+      "points_val_loss": 0.08271818338838446,
+      "ownership_val_loss": null,
+      "val_combined": 1.380320269684507
+    },
+    {
+      "epoch": 12,
+      "lr": 8.518543427732954e-07,
+      "policy_loss": 1.885539596995454,
+      "policy_val_loss": 1.298601815084211,
+      "value_loss": 0.47899203974361393,
+      "value_val_loss": 0.6038104281707957,
+      "value_val_brier": 0.20494371461558053,
+      "points_loss": 0.028494451085582774,
+      "points_val_loss": 0.08279136553577775,
+      "ownership_val_loss": null,
+      "val_combined": 1.380986240775216
+    }
+  ],
+  "fortsetzung": {
+    "resume_file": "alphazero_entity-s1-fs_entity-seed1_resume.pth",
+    "fortgesetzt_ab_epoche": 2,
+    "segmente": [
+      {
+        "start": "2026-11-22T02:41:25",
+        "von_epoche": 1,
+        "bis_epoche": 1
+      },
+      {
+        "start": "2026-11-22T04:21:24",
+        "von_epoche": 2,
+        "bis_epoche": 12
+      }
+    ]
+  },
+  "laufzeit": {
+    "wanduhr_s": 6683.3,
+    "segment_wanduhr_s": 6423.1,
+    "fortgesetzt_ab_epoche": 2,
+    "cpu_s": 17276.6,
+    "datenaufbau_s": 34.3,
+    "threads": 6,
+    "device": "cuda",
+    "lader": "fast",
+    "epochen": 12,
+    "samples": 2832807
   }
 }

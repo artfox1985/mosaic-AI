@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: unter tract 0.21 Attention bis 42-mal so teuer wie Tessa, unter 0.23 Slot-Variante 1,1- bis 1,6-fach; Tessa dort nicht bitgleich (Fixture rot), Wechsel auf Branch tract-0.23, Nutzer-Entscheid. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 Seed 1 gemessen: ab Epoche 2 liegt fs_entity in Brier und Policy vorn, am vorregistrierten brierbest-Punkt (Epoche 1, Value ueberanpasst in beiden Armen) gleichauf; Einheit vor Seed 2 offen (par.5). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -653,6 +653,44 @@ Warmstart, Manifest).
 49 min je Lauf; 6 Seeds je Arm nacheinander rund 9 h GPU. Zwei Laeufe zugleich auf der GPU
 koennten das verkuerzen, ungemessen. Nach Epoche 1 liegen beide Arme gleichauf (Unterschiede
 in der dritten Nachkommastelle, ein Seed); das sagt nichts ueber das Ende.
+
+**Seed 1 vollstaendig, 12 Epochen je Arm (2026-11-22, Fortsetzung per `--resume`).** Werte aus
+den Epochenzeilen der Trainingsausgabe (Grundmenge: Val-Split des Fensters, gleich in beiden
+Armen; Einheit: mittlerer Verlust je Sample; n = 1 Lauf je Arm):
+
+| Epoche | Brier `fs_2d` | Brier `fs_entity` | Policy-Val `fs_2d` | Policy-Val `fs_entity` |
+| --- | --- | --- | --- | --- |
+| 1 | **0,1976** | **0,1975** | 1,46 | 1,47 |
+| 2 | 0,2014 | 0,1986 | 1,39 | 1,38 |
+| 4 | 0,2044 | 0,2006 | 1,33 | 1,32 |
+| 6 | 0,2056 | 0,2033 | 1,32 | 1,30 |
+| 8 | 0,2082 | 0,2036 | 1,32 | 1,30 |
+| 12 | 0,2090 | 0,2049 | 1,33 | 1,30 |
+
+Befunde:
+
+1. **Der Value-Kopf ueberanpasst in beiden Armen ab Epoche 1.** Brier steigt monoton, Val-R2
+   Value faellt (`fs_2d` 0,437 auf 0,342, `fs_entity` 0,443 auf 0,370); die Policy lernt weiter
+   bis etwa Epoche 7. Nicht architekturspezifisch: der kalte Praezedenzfall `v30-b01` (gleiches
+   Rezept) hat sein Brier-Minimum bei Epoche 2 und steigt danach ebenfalls
+   (`models/manifest_train_v30-b01_20260919_051955.json`, `epoch_history`) `[GEPRUEFT]`.
+2. **Ab Epoche 2 liegt `fs_entity` in jeder Epoche in Brier UND Policy-Val vorn**, und es
+   ueberanpasst langsamer (Brier-Anstieg Epoche 1 bis 12: +0,0074 gegen +0,0114). Ein Seed;
+   die Seed-Streuung ist ungemessen.
+3. **Die vorregistrierte Einheit trifft genau den Punkt, an dem beide gleichauf liegen.** par.6.2
+   wertet je Lauf den `brierbest`-Checkpoint; der ist in beiden Armen Epoche 1. Dort: Brier
+   -0,0001, Policy-Val +0,01 fuer `fs_entity` (nach Regel kein STOP, weil nicht beide schlechter).
+   Die Policy ist bei Epoche 1 aber noch weit vom Ende (1,46 gegen 1,32): die Einheit vergleicht
+   damit einen kaum trainierten Policy-Teil. **Offene Frage an den Nutzer, VOR den Seeds 2-6:**
+   bleibt die Einheit `brierbest` (dann reichen 2-3 Epochen je Lauf), oder wird je Metrik ihr
+   eigener bester Checkpoint gewertet (Brier am `brierbest`, Policy am besten Policy-Val)? Jede
+   Aenderung wird hier registriert, bevor Seed 2 laeuft.
+
+**Laufzeiten Seed 1 (gebremst):** `fs_2d` 6.097,7 s, `fs_entity` 6.683,3 s Wanduhr (Manifeste).
+Epochen 2-12 liefen neben dem Tessa-Self-Play (10 Threads, CPU), erlaubt nach der GPU-plus-CPU-
+Regel, aber der CPU-gebundene Lader bremst: rund 506 s je Epoche (`fs_2d`) und 584 s
+(`fs_entity`) gegen rund 207 s und 243 s exklusiv. Verhaeltnis Entity zu 2D bleibt 1,15. Die
+Hochrechnung oben gilt nur fuer exklusive Laeufe.
 
 **Kostenbudget je Inferenz (Vorschlag, Nutzer-Entscheid):** das Entity-Netz soll je
 Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf
