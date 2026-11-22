@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln par.6. Seitenarm T (par.5b): das Tiling wird nie gelernt. Kosten par.7c: trainiert 1,76-fach bei Batch 1 unter tract 0.23 (4,6-fach unter 0.21), ueber dem Budget 1,5; tract 0.23 auf Branch, Nutzer-Entscheid. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln par.6. Seitenarm T (par.5b): das Tiling wird nie gelernt. Kosten par.7c: 1,76-fach bei Batch 1 unter tract 0.23; Budget und Wanduhr-Zusatz gestrichen (par.6.3), Wanduhr erst bei PPO-P3. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -617,10 +617,14 @@ ein Punkt rot ist.
 * **Entscheid** auf dem gepoolten Block-z beider Seeds: z >= +1,96 POSITIV; |z| < 1,96 WASH;
   z <= -1,96 NEGATIV. Beide Seeds muessen dasselbe Vorzeichen haben, sonst WASH unabhaengig vom
   gepoolten z.
-* **Wanduhr-Zusatz:** liegt die gemessene Inferenzzeit je Aufruf (par.7) ueber dem 1,5-fachen
-  des `fs_2d`-Netzes, wird POSITIV nur dann zur Empfehlung, wenn eine zweite Arena bei
-  gleicher Wanduhr je Zug (Entity mit entsprechend weniger Sims) nicht NEGATIV ist. Die
-  Sims-Umrechnung wird aus der gemessenen Latenz VOR dieser Arena festgeschrieben.
+* **Wanduhr-Zusatz: GESTRICHEN (Nutzer-Entscheid 2026-11-22, vor jeder Arena).** Er verlangte
+  bei mehr als dem 1,5-fachen Inferenzpreis eine zweite Arena bei gleicher Wanduhr je Zug. Die
+  Schwelle war nur ein Vorschlag (par.7, Kostenbudget), und die Frage gehoert nicht hierher: die
+  Linie soll nicht im heutigen Suchrahmen in Produktion gehen (Nutzer: *"das war die gesamte idee
+  hinter der neuen architektur, suche raus, gpu lastig fahren, tiling im netz
+  beruecksichtigen"*). Stufe 2 ist damit ein reiner Architektur-Test bei gleichen Sims. Die
+  Wanduhr-Frage steht jetzt in `PREREG_ppo_entity_training.md` bei P3, der einzigen Stufe, in der
+  das Netz wieder in der CPU-Suche laeuft.
 * **Die sechs Standard-Kennzahlen** (CLAUDE.md, Abschnitt Standard-Kennzahlen) je Seite und als
   Differenz: Reihen-, Spalten-, Strafleistenauslastung, Punkte je Wertungsplatte, eigene Punkte,
   Margin. Partien laufen mit `--log-games`.
@@ -724,7 +728,12 @@ Epoche 7-8.
 gesamt, davon 4.220 s fuer die Epochen 1-7 und 4.863,0 s fuer 8-12 nach Abbruch und `--resume`
 (Manifeste). Beide liefen neben dem Tessa-Self-Play.
 
-**Kostenbudget je Inferenz (Vorschlag, Nutzer-Entscheid):** das Entity-Netz soll je
+**Kostenbudget je Inferenz: GESTRICHEN (Nutzer-Entscheid 2026-11-22).** Der Absatz war ein
+Vorschlag und ist nie bestaetigt worden; nach dem Nutzer-Entscheid zum Wanduhr-Zusatz (par.6.3)
+hat er keinen Verbraucher mehr. Ohne Suche kostet ein Zug einen Netzaufruf, im PPO-Training laufen
+die Aufrufe gebuendelt auf der GPU (`PREREG_ppo_entity_training.md` par.1 Punkt 3, par.3 Punkt 2);
+der tract-Preis je Aufruf zaehlt nur noch fuer P3 dort. Urspruenglicher Wortlaut, zur
+Nachvollziehbarkeit: das Entity-Netz soll je
 Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf
 demselben Wheel, gleiche Batchgroessen, exklusiv. Das liegt unter dem 1,8x-Aufschlag, den 2D
 gegen flach hatte und der als Champion-Encoder getragen wurde. Darueber greift der
@@ -884,9 +893,10 @@ Lesart:
   Budget, aber unter den 1,8 des 2D-Aufschlags gegen flach (par.7).
 - Das trainierte Netz ist teurer als das untrainierte Mini-Netz aus par.7b (T = 44, d = 64:
   1,1- bis 1,6-fach). Die Bauform ist eine andere, ein direkter Vergleich ist darum nur grob.
-- **Nutzer-Entscheid:** wird ein Faktor von rund 1,8 bei Batch 1 hingenommen (dann gilt fuer die
-  Arena der Wanduhr-Zusatz aus par.6.3), oder wird vor der Arena verkleinert (z. B. ein Kopf, siehe
-  par.7a)?
+- **Entschieden 2026-11-22:** Budget und Wanduhr-Zusatz gestrichen (par.6.3), keine Verkleinerung
+  vor der Arena. Die Zahlen oben bleiben als Messung stehen und werden fuer P3 der PPO-Prereg
+  gebraucht; die Woerter "ueber dem Budget" in dieser Lesart beziehen sich auf den gestrichenen
+  Vorschlag.
 
 ## par.8 Offene Fragen
 

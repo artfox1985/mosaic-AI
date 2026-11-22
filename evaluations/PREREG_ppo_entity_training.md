@@ -9,6 +9,11 @@ dann mit ppo weiter"*.
 
 ## par.1 WARUM
 
+**Leitidee der Linie (Nutzer 2026-11-22):** *"das war die gesamte idee hinter der neuen
+architektur, suche raus, gpu lastig fahren, tiling im netz beruecksichtigen."* Daraus folgt fuer
+die Bewertung: der Inferenzpreis unter tract ist kein Tor dieser Linie, nur eine Kostenzahl fuer
+P3 (par.5).
+
 Drei Befunde aus derselben Sitzung zeigen in diese Richtung (alle in den genannten Preregs, dort
 mit n, Grundmenge und Einheit):
 
@@ -111,6 +116,13 @@ par.7b), sonst ist das Entity-Netz in der Suche zu teuer.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
   gelten.
+- **P3 Wanduhr (uebernommen 2026-11-22 aus `PREREG_entity_attention_architecture.md` par.6.3):**
+  nur hier laeuft das Netz wieder in der CPU-Suche, nur hier zaehlt der tract-Preis je Aufruf
+  (gemessen dort par.7c: 1,76-fach gegen `fs_2d` bei Batch 1 unter tract 0.23, 4,6-fach unter
+  0.21). Zu P3 gehoert darum eine zweite Arena bei gleicher Wanduhr je Zug (PPO-Netz mit
+  entsprechend weniger Sims); die Sims-Umrechnung wird aus der dann gemessenen Latenz VOR der
+  Arena festgeschrieben. Eine Kostenschwelle vorab gibt es nicht; die tract-Version wird vor P3
+  entschieden.
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
