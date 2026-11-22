@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 Seed 1 gemessen: ab Epoche 2 liegt fs_entity in Brier und Policy vorn, am vorregistrierten brierbest-Punkt (Epoche 1, Value ueberanpasst in beiden Armen) gleichauf; Einheit vor Seed 2 offen (par.5). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 Seed 1 gemessen: ab Epoche 2 liegt fs_entity in Brier und Policy vorn, am vorregistrierten brierbest-Punkt (Epoche 1, Value ueberanpasst in beiden Armen) gleichauf; ab Seed 2 zaehlt je Metrik ihr bester Checkpoint (par.6.2). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -590,6 +590,13 @@ ein Punkt rot ist.
 * **Metriken** (Grundmenge: Val-Split des festgeschriebenen Fensters, Val-Split-Seed fest;
   Einheit: mittlerer Verlust je Sample): Value-Brier (WDL), Policy-Kreuzentropie, Punkte-MSE.
   Je Seed gepaarte Differenz `fs_entity - fs_2d`.
+* **Aenderung der Einheit (Nutzer-Entscheid 2026-11-22, registriert nach Seed 1 und BEVOR
+  ein Wert von Seed 2-6 gelesen wurde):** je Lauf zaehlt fuer jede Metrik ihr EIGENER bester
+  Checkpoint ueber die 12 Epochen: Value-Brier am Brier-Minimum (`brierbest`), Policy-
+  Kreuzentropie am Minimum von Policy-Val, Punkte-MSE an seinem Minimum. Grund: der Value
+  ueberanpasst kalt ab Epoche 1, `brierbest` haette die Policy nach einer Epoche gewertet
+  (Befund Seed 1 in par.7, Kostentor). Seed 2 lief zum Zeitpunkt der Aenderung bereits,
+  seine Ausgabe war ungelesen. Die Abbruch- und GO-Regel unten bleibt wortgleich.
 * **STOP**, wenn `fs_entity` in Value-Brier UND Policy-Kreuzentropie im gepaarten Mittel
   schlechter ist (Richtung, unabhaengig von Signifikanz). Das ist die 2D-Abbruchregel in
   derselben Form.
@@ -684,7 +691,9 @@ Befunde:
    damit einen kaum trainierten Policy-Teil. **Offene Frage an den Nutzer, VOR den Seeds 2-6:**
    bleibt die Einheit `brierbest` (dann reichen 2-3 Epochen je Lauf), oder wird je Metrik ihr
    eigener bester Checkpoint gewertet (Brier am `brierbest`, Policy am besten Policy-Val)? Jede
-   Aenderung wird hier registriert, bevor Seed 2 laeuft.
+   Aenderung wird hier registriert, bevor Seed 2 laeuft. **Entschieden 2026-11-22: je Metrik ihr
+   bester Checkpoint (par.6.2).** Seed 1 damit: Brier 0,1976 / 0,1975 (Epoche 1), Policy-Val
+   1,32 (`fs_2d`) / 1,30 (`fs_entity`), auf zwei Stellen aus der Ausgabe, erreicht ab Epoche 5.
 
 **Laufzeiten Seed 1 (gebremst):** `fs_2d` 6.097,7 s, `fs_entity` 6.683,3 s Wanduhr (Manifeste).
 Epochen 2-12 liefen neben dem Tessa-Self-Play (10 Threads, CPU), erlaubt nach der GPU-plus-CPU-
