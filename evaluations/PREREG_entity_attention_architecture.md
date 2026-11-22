@@ -339,13 +339,13 @@ Trainingsrezept (Manifest `models/manifest_train_v35-b16_20261009_041044.json`, 
 mosaic_env) ohne `--load`; kalter Start mit genau diesem Rezept hat einen Praezedenzfall
 (`v30-b01`, lr 5e-5, cosine, 12 Epochen). Die "40 Epochen" aus par.7 sind damit ueberholt: es
 sind 12 wie beim Praezedenzfall; ob 12 fuer einen kalten Attention-Trunk reichen, zeigt die
-Lernkurve des Kostentors. Monolith neu gebaut: `data/.cache_window_v35_b09_rebuild.h5`
-(2026-11-22, 1.600 Bloecke neu, Zusammenfuegen 315,9 s, 518 MB, Fenster-Schluessel
-`d3c8ddf18950`, Artefakt `evaluations/artifacts/cache_build_incremental.json`). Der Schluessel
-weicht von dem aus Tessas Training ab (`58500785fe54`); warum, ist `[UNGEPRUEFT]` (Kandidaten:
-Schema- oder Merkmalsaenderungen seit dem 2026-10-09). Fuer Stufe 1 ohne Belang, weil beide Arme
-denselben neuen Monolithen lesen; fuer einen Vergleich mit Tessas eigenen Trainingszahlen ist es
-eine Fussnote.
+Lernkurve des Kostentors. Monolith: `data/.cache_58500785fe54.h5`, zusammengefuegt 2026-11-22
+aus neu gebauten Datei-Bloecken (1.600 Bloecke, `tools/build_cache_incremental.py`) ueber den
+TRAININGSANTEIL des Fensters (1.480 Dateien, `tools/window_train_split.py`, Liste
+`data/window_v35_b09_train.txt`). Sein Schluessel ist derselbe wie im Cache von Tessas Training
+(`58500785fe54`). Ein erster Monolith ueber alle 1.600 Dateien
+(`data/.cache_window_v35_b09_rebuild.h5`, Schluessel `d3c8ddf18950`) wurde von train.py zu Recht
+abgelehnt (Obermenge des Trainingsanteils).
 
 **Stufe 1: Offline-Training, Architektur gegen Architektur.** Zwei Arme, beide **from
 scratch** (Praezedenz `PREREG_2d_encoder.md`: Warm-Start konfundiert die Architekturfrage),
@@ -633,6 +633,26 @@ ein Punkt rot ist.
 | Ein from-scratch-Training auf dem Champion-Fenster | | `[UNGEMESSEN]`; Warm-Start-Trainings lagen bei 63-72 min (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, from scratch mit 40 Epochen ist nicht vergleichbar |
 | Stufe 1 gesamt (12 Laeufe) | | `[UNGEMESSEN]`; Kostentor: erst eine Epoche je Arm messen, dann hochrechnen und dem Nutzer vorlegen |
 | Stufe 2 (800 Partien @400 Sims) | | `[UNGEMESSEN]`; Tor-1-Seed mit 200 Paaren kostete 4.794-5.090 s (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, mit anderem Netz nicht uebertragbar |
+
+**Kostentor Stufe 1, gemessen 2026-11-22 (Seed 1 je Arm, Epoche 1, danach Pause per
+Stopp-Datei; Zwischenstaende `models/alphazero_entity-s1-<arm>-seed1_resume.pth`, fortsetzbar mit
+`--resume`).** Rezept `models/entity_stage1.recipe.json`, 2.832.807 Trainingszustaende
+(identisch zu Tessas Training), CUDA, exklusiv (keine CPU-Nebenlast).
+
+| Arm | Wanduhr gesamt | davon Laden | Epoche 1 | Value-Brier | Policy-Val | Val-R2 Value |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fs_2d` | 532 s | 18 s Daten + 307 s Val-Satz (erstmals gebaut) | rund 207 s | 0,1976 | 1,46 | 0,437 |
+| `fs_entity` | 262 s | 18 s Daten + 1 s Val-Satz (aus Cache) | rund 243 s | 0,1975 | 1,47 | 0,443 |
+
+Wanduhren aus den Zeitstempeln von Manifest und Ausgabe (Einheit Sekunden, n = 1 Lauf je Arm);
+"Epoche 1" ist Wanduhr minus Laden und enthaelt die Val-Auswertung. Der Entity-Trunk kostet je
+Epoche rund das 1,17-Fache. Bezug: Tessas Training lag bei 174 s je Epoche (2.086,8 s / 12,
+Warmstart, Manifest).
+
+**Hochrechnung (Herleitung, nicht gemessen):** 12 Epochen `fs_2d` rund 42 min, `fs_entity` rund
+49 min je Lauf; 6 Seeds je Arm nacheinander rund 9 h GPU. Zwei Laeufe zugleich auf der GPU
+koennten das verkuerzen, ungemessen. Nach Epoche 1 liegen beide Arme gleichauf (Unterschiede
+in der dritten Nachkommastelle, ein Seed); das sagt nichts ueber das Ende.
 
 **Kostenbudget je Inferenz (Vorschlag, Nutzer-Entscheid):** das Entity-Netz soll je
 Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf

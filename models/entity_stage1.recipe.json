@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "train",
-  "description": "Stufe 1 der Architektur-Prereg (evaluations/PREREG_entity_attention_architecture.md par.5, par.6.2): Architektur gegen Architektur, beide Arme KALT (kein --load), identischer Korpus und identisches Rezept bis auf --encoder und --seed. Rezept = Tessas Trainingsrezept (models/manifest_train_v35-b16_20261009_041044.json, cli_args und mosaic_env) ohne Warmstart; kalter Start mit diesem Rezept hat einen Praezedenzfall (v30-b01, models/manifest_train_v30-b01_20260919_051955.json: lr 5e-5, cosine, 12 Epochen, kein --load). Fenster data/window_v35_b09.txt (1.600 Dateien), Monolith data/.cache_window_v35_b09_rebuild.h5 (neu gebaut 2026-11-22, Bloecke per tools/build_cache_incremental.py). Name und Seed je Lauf auf der Kommandozeile, Seeds 1-6 laut par.6.2. Aufruf: python -X utf8 -u train.py --recipe models/entity_stage1.recipe.json --class fs_entity --name entity-s1-fs_entity-seed1 --seed 1",
+  "description": "Stufe 1 der Architektur-Prereg (evaluations/PREREG_entity_attention_architecture.md par.5, par.6.2): Architektur gegen Architektur, beide Arme KALT (kein --load), identischer Korpus und identisches Rezept bis auf --encoder und --seed. Rezept = Tessas Trainingsrezept (models/manifest_train_v35-b16_20261009_041044.json, cli_args und mosaic_env) ohne Warmstart; kalter Start mit diesem Rezept hat einen Praezedenzfall (v30-b01, models/manifest_train_v30-b01_20260919_051955.json: lr 5e-5, cosine, 12 Epochen, kein --load). Fenster data/window_v35_b09.txt (1.600 Dateien), Monolith data/.cache_58500785fe54.h5 (Trainingsanteil 1.480 Dateien laut tools/window_train_split.py, Schluessel gleich dem aus Tessas Training; neu zusammengefuegt 2026-11-22 aus Bloecken per tools/build_cache_incremental.py). Name und Seed je Lauf auf der Kommandozeile, Seeds 1-6 laut par.6.2. Aufruf: python -X utf8 -u train.py --recipe models/entity_stage1.recipe.json --class fs_entity --name entity-s1-fs_entity-seed1 --seed 1",
   "common": {
     "epochs": 12,
     "val_frac": 0.075,
@@ -14,7 +14,7 @@
     "opp_points_head": true,
     "value_head": "wdl",
     "moon_target_source": "label",
-    "cache_file": "data/.cache_window_v35_b09_rebuild.h5",
+    "cache_file": "data/.cache_58500785fe54.h5",
     "file_list": "data/window_v35_b09.txt",
     "select_by_brier": true,
     "fast_loader": true,
@@ -26,7 +26,6 @@
     "MOSAIC_FEATURES_FROM_RUST": "1",
     "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
     "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
-    "MOSAIC_MOON_TARGET_SOURCE": "label",
     "MOSAIC_VAL_POOL": "^selfplay_v34-b01-(policy|policy-s400|policy-dice-v2-r1-s400|value-deviate-s400|value-excursion-s400)_"
   },
   "classes": {
