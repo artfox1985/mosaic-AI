@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln vorab par.6, Parallelitaets-Vertrag par.4. Seitenarm T (par.5b): das Tiling wird nie gelernt. Lade-Test par.7a/7b: tract 0.23 noetig, Tessa dort nicht bitgleich, Branch tract-0.23 (Nutzer-Entscheid). -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber Spielobjekte als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz, und ist es den Inferenz-Mehrpreis wert? | Beleg: OFFEN; Netz gebaut, Stufe 1 bei 2 von 6 Seeds: je Metrik am besten Checkpoint (par.6.2) liegt fs_entity in beiden Seeds in Brier UND Policy-Val vorn (Policy -0,021 / -0,019; par.7). Stufenplan par.5, Leseregeln par.6. Seitenarm T (par.5b): das Tiling wird nie gelernt. Kosten par.7c: trainiert 1,76-fach bei Batch 1 unter tract 0.23 (4,6-fach unter 0.21), ueber dem Budget 1,5; tract 0.23 auf Branch, Nutzer-Entscheid. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -636,7 +636,7 @@ ein Punkt rot ist.
 | 2D-Mehrpreis an der Self-Play-Zeit | rund 27,5 % | `[UEBERNOMMEN]` `archive/history.md:7456-7460` |
 | Champion je Vorwaertspass | rund 4,2 Mio MAC | `[UEBERNOMMEN]` RESEARCH Abschnitt 1 |
 | Attention-Trunk (2 Schichten, d = 64, 24 Tokens) | rund +2,5 Mio MAC (+60 %) | `[UEBERNOMMEN]` RESEARCH 3.2; bei 44 Tokens hoeher `[HERLEITUNG]` |
-| Inferenzzeit Entity-Netz (tract, CPU) je Aufruf | | `[UNGEMESSEN]`, Stufe 0 |
+| Inferenzzeit Entity-Netz (tract, CPU) je Aufruf | Batch 1: 0,55 ms (tract 0.23) / 1,33 ms (0.21) gegen `fs_2d` 0,31 / 0,29 ms | `[GEMESSEN]` par.7c |
 | Ein from-scratch-Training auf dem Champion-Fenster | | `[UNGEMESSEN]`; Warm-Start-Trainings lagen bei 63-72 min (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, from scratch mit 40 Epochen ist nicht vergleichbar |
 | Stufe 1 gesamt (12 Laeufe) | | `[UNGEMESSEN]`; Kostentor: erst eine Epoche je Arm messen, dann hochrechnen und dem Nutzer vorlegen |
 | Stufe 2 (800 Partien @400 Sims) | | `[UNGEMESSEN]`; Tor-1-Seed mit 200 Paaren kostete 4.794-5.090 s (RESEARCH Kostenkopf) `[UEBERNOMMEN]`, mit anderem Netz nicht uebertragbar |
@@ -850,6 +850,43 @@ bringt.
   im Budget von 1,5).
 - Zell-Variante fuer Seitenarm T: gruppiert, 2,1- bis 3,2-fach, ueber dem Budget; ob das fuer T
   hingenommen wird, ist Nutzer-Entscheid vor T1.
+
+## par.7c Stufe 0: Inferenzkosten des trainierten Netzes (gemessen 2026-11-22)
+
+Gemessen wurden die TRAINIERTEN Netze aus Stufe 1, Seed 2, jeweils der `_best`-Checkpoint: `alphazero_entity-s1-fs_entity-seed2_best.onnx` (T = 36 Zell-Tokens, d = 48, 2 Bloecke, 4 Koepfe) und
+`alphazero_entity-s1-fs_2d-seed2_best.onnx`, dazu Tessa (`alphazero_v35-b16_brierbest.onnx`). Werkzeug:
+`engine/examples/entity_tract_smoke.rs` im Modus `planes`, weil das Entity-Netz dieselben Eingaenge hat
+wie Tessa. tract einthreadig, 20 Aufwaermlaeufe, danach je 2 s Wanduhr. Gemessen wurde exklusiv, vor dem
+Start der Seeds 3-6 und ohne andere Last. Die Messung unter 0.23 lief aus einem abgetrennten Worktree auf
+Commit `eeb46fcc` (Branch `tract-0.23`). n = 1 Messfenster je Zelle; Einheit: ms je Zustand
+(Aufrufzeit geteilt durch Batch).
+
+| Netz | tract | Batch 1 | Batch 2 | Batch 8 | Batch 32 |
+| --- | --- | --- | --- | --- | --- |
+| Tessa | 0.21 | 0,430 | 0,382 | 0,345 | 0,272 |
+| `fs_2d` Seed 2 | 0.21 | 0,290 | 0,289 | 0,277 | 0,241 |
+| `fs_entity` Seed 2 | 0.21 | 1,331 | 1,268 | 1,224 | 1,192 |
+| Tessa | 0.23 | 0,308 | 0,434 | 0,317 | 0,271 |
+| `fs_2d` Seed 2 | 0.23 | 0,311 | 0,311 | 0,292 | 0,266 |
+| `fs_entity` Seed 2 | 0.23 | 0,548 | 0,494 | 0,416 | 0,411 |
+
+Verhaeltnis Entity zu `fs_2d`: unter 0.21 4,6- bis 4,9-fach; unter 0.23 1,76 (Batch 1), 1,59 (2),
+1,42 (8), 1,55 (32). Der Wert fuer Tessa bei Batch 2 unter 0.23 (0,434) faellt aus der Reihe; mit
+nur einem Messfenster ist ein Ausreisser nicht auszuschliessen.
+
+Lesart:
+
+- Unter tract 0.21, dem Stand von main, ist das Netz mit rund dem 4,7-fachen klar ueber dem
+  vorgeschlagenen Budget von 1,5. Ohne den Wechsel auf 0.23 ist die Linie nicht bezahlbar.
+- Unter 0.23 liegt es zwischen 1,4- und 1,8-fach. In der Suche ist `BATCH_ROOT_EXPANSION` aus
+  (`engine/src/net_mcts.rs:2546`). Dass die Suche darum je Zustand mit Batch 1 bewertet, ist
+  `[HERLEITUNG, ungeprueft]`; trifft es zu, ist 1,76 der massgebliche Wert und liegt ueber dem
+  Budget, aber unter den 1,8 des 2D-Aufschlags gegen flach (par.7).
+- Das trainierte Netz ist teurer als das untrainierte Mini-Netz aus par.7b (T = 44, d = 64:
+  1,1- bis 1,6-fach). Die Bauform ist eine andere, ein direkter Vergleich ist darum nur grob.
+- **Nutzer-Entscheid:** wird ein Faktor von rund 1,8 bei Batch 1 hingenommen (dann gilt fuer die
+  Arena der Wanduhr-Zusatz aus par.6.3), oder wird vor der Arena verkleinert (z. B. ein Kopf, siehe
+  par.7a)?
 
 ## par.8 Offene Fragen
 
