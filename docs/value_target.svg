@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 501.9)">
 <title>ValueZiel</title>
 <polygon fill="white" stroke="none" points="-4,4 -4,-501.9 696.42,-501.9 696.42,4 -4,4"/>
-<text xml:space="preserve" text-anchor="middle" x="346.21" y="-481.55" font-family="Helvetica,sans-Serif" font-size="13.00">Value&#45;Ziel&#45;Konstruktion (Cache&#45;Schema 20, Variante nortv)</text>
+<text xml:space="preserve" text-anchor="middle" x="346.21" y="-481.55" font-family="Helvetica,sans-Serif" font-size="13.00">Value&#45;Ziel&#45;Konstruktion (Cache&#45;Schema 20, Variante nortv), Stand Tessa v35&#45;b16</text>
 <!-- B -->
 <g id="node1" class="node">
 <title>B</title>
@@ -51,7 +51,7 @@
 <path fill="#f0f0f0" stroke="black" d="M342.54,-461.4C342.54,-461.4 200.38,-461.4 200.38,-461.4 194.38,-461.4 188.38,-455.4 188.38,-449.4 188.38,-449.4 188.38,-415.62 188.38,-415.62 188.38,-409.62 194.38,-403.62 200.38,-403.62 200.38,-403.62 342.54,-403.62 342.54,-403.62 348.54,-403.62 354.54,-409.62 354.54,-415.62 354.54,-415.62 354.54,-449.4 354.54,-449.4 354.54,-455.4 348.54,-461.4 342.54,-461.4"/>
 <text xml:space="preserve" text-anchor="middle" x="271.46" y="-442.31" font-family="Helvetica,sans-Serif" font-size="11.00">Spielausgang z in {0,1}</text>
 <text xml:space="preserve" text-anchor="middle" x="271.46" y="-428.81" font-family="Helvetica,sans-Serif" font-size="11.00">(nur abgeschlossene Partien;</text>
-<text xml:space="preserve" text-anchor="middle" x="271.46" y="-415.31" font-family="Helvetica,sans-Serif" font-size="11.00">Abbruch &#45;&gt; Maske 0)</text>
+<text xml:space="preserve" text-anchor="middle" x="271.46" y="-415.31" font-family="Helvetica,sans-Serif" font-size="11.00">Abbruch, Wuerfelphase &#45;&gt; 0)</text>
 </g>
 <!-- O&#45;&gt;M -->
 <g id="edge2" class="edge">
@@ -66,7 +66,7 @@
 <text xml:space="preserve" text-anchor="middle" x="272.46" y="-239.75" font-family="Helvetica,sans-Serif" font-size="11.00">soft&#45;Z&#45;Mischung (Willemsen et al. 2021)</text>
 <text xml:space="preserve" text-anchor="middle" x="272.46" y="-226.25" font-family="Helvetica,sans-Serif" font-size="11.00">Ziel = 0,7*Ziel + 0,3*root_q,</text>
 <text xml:space="preserve" text-anchor="middle" x="272.46" y="-212.75" font-family="Helvetica,sans-Serif" font-size="11.00">nur wo root_q_mask = 1</text>
-<text xml:space="preserve" text-anchor="middle" x="272.46" y="-199.25" font-family="Helvetica,sans-Serif" font-size="11.00">(&#45;&#45;value&#45;target&#45;lambda 0.7 im v28&#45;/v29&#45;Rezept)</text>
+<text xml:space="preserve" text-anchor="middle" x="272.46" y="-199.25" font-family="Helvetica,sans-Serif" font-size="11.00">(&#45;&#45;value&#45;target&#45;lambda 0.7 im Rezept v35&#45;b16)</text>
 </g>
 <!-- M&#45;&gt;L -->
 <g id="edge3" class="edge">
@@ -106,9 +106,9 @@
 <title>AUX</title>
 <path fill="#cfe2ff" stroke="black" d="M558.04,-71.28C558.04,-71.28 280.88,-71.28 280.88,-71.28 274.88,-71.28 268.88,-65.28 268.88,-59.28 268.88,-59.28 268.88,-12 268.88,-12 268.88,-6 274.88,0 280.88,0 280.88,0 558.04,0 558.04,0 564.04,0 570.04,-6 570.04,-12 570.04,-12 570.04,-59.28 570.04,-59.28 570.04,-65.28 564.04,-71.28 558.04,-71.28"/>
 <text xml:space="preserve" text-anchor="middle" x="419.46" y="-52.19" font-family="Helvetica,sans-Serif" font-size="11.00">Aux&#45;Koepfe (Trainingssignal, Suche liest sie nicht)</text>
-<text xml:space="preserve" text-anchor="middle" x="419.46" y="-38.69" font-family="Helvetica,sans-Serif" font-size="11.00">Punkte | Gegner&#45;Punkte | Moon&#45;Reihenfolge |</text>
-<text xml:space="preserve" text-anchor="middle" x="419.46" y="-25.19" font-family="Helvetica,sans-Serif" font-size="11.00">Ownership (72 Ziele = 36 Felder je Spieler, Gewicht 1,0) |</text>
-<text xml:space="preserve" text-anchor="middle" x="419.46" y="-11.69" font-family="Helvetica,sans-Serif" font-size="11.00">endgame_margin (exakter R5&#45;Wurzelwert)</text>
+<text xml:space="preserve" text-anchor="middle" x="419.46" y="-38.69" font-family="Helvetica,sans-Serif" font-size="11.00">Punkte | Gegner&#45;Punkte | Moon (Gewicht 0) |</text>
+<text xml:space="preserve" text-anchor="middle" x="419.46" y="-25.19" font-family="Helvetica,sans-Serif" font-size="11.00">Ownership (72 Ziele = 36 Felder je Spieler, Gewicht 0) |</text>
+<text xml:space="preserve" text-anchor="middle" x="419.46" y="-11.69" font-family="Helvetica,sans-Serif" font-size="11.00">endgame_margin: aus (&#45;&#45;endgame&#45;head false)</text>
 </g>
 <!-- H&#45;&gt;AUX -->
 </g>
