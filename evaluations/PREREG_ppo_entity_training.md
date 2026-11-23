@@ -256,6 +256,9 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Vermutlich ebenso Mondreihenfolge und Rueckgabeknoten (ungeprueft). Fuer PPO ohne Suche
    waehlt das Netz die Rotation damit blind; fuer die Suche vermutlich milder (Herleitung).
    Tessa-Netzeingang betroffen, Aenderung waere ein Eingangs-Vertrag; Nutzer-Entscheid.
+   Nutzer-Entscheid 2026-11-23: ERST MESSEN. Die Zweistufigkeit ist gewollt (*"das haben wir
+   eingefuehrt, weil sonst die kombinatorik bei der suche explodiert"*); eine Loesung darf die
+   Suche nicht wieder zusammenlegen.
 2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
    schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
 3. **Wo kostet Sampling die Punkte?** Probelauf: lernende Seite rund 18 Punkte je Partie bei
@@ -277,8 +280,17 @@ Verdachtsfaelle, gemeldet, nicht bearbeitet:
 - **Startplatzierungs-Priors aus Gegnersicht (Suchpfad, Tessa):** `start_placement_priors`
   bewertet auf `root_state` mit `current_player` = Startspieler (`net_mcts.rs:9588, 9628`), die
   Planes lesen `current_player` (`features.rs:1871`), der Nicht-Startspieler setzt aber zuerst
-  (`self_play.rs:2119-2121`). Gelesen, NICHT gemessen; Kandidat fuer einen symmetrischen
-  Defekt (CLAUDE.md), Tessa bleibt unberuehrt, Nutzer-Entscheid.
+  (`self_play.rs:2119-2121`). Regel vom Nutzer bestaetigt (2026-11-23: "die erste
+  kuppelplatte setzt der andere spieler"). Nachgelesen: `start_placement_priors` ruft
+  `features_for_net(net, root_state)` ohne Sichtwechsel (`net_mcts.rs:9481`); der Record der
+  Startsetzung schreibt `player` = `current_player` = Startspieler, auch wenn der
+  Nicht-Startspieler setzt (`self_play.rs:2117`, `2275`). Folge (Herleitung): bei
+  `start_by_search` (Tessa-Spec 1) lernt das Netz die Startwahl des Nicht-Startspielers aus
+  der Sicht des Gegners, und die Suche nutzt diese Priors wieder. Symmetrischer Defekt,
+  NICHT gemessen. BatchEnv ist nicht betroffen (`write_observation` nimmt die Sicht des
+  Setzenden, Test `start_observation_uses_actor_perspective`). Fuer weitere ueberwachte
+  Generationen der Entity-Linie muesste der Record VOR der Erzeugung korrigiert werden.
+  Tessa bleibt unberuehrt; Nutzer-Entscheid.
 - **pre-commit-Hook:** Kommentar verspricht unter 3 s, gemessen 17-56 s fuer 651 Tests; ein
   Commit ist damit echte Nebenlast neben Messungen.
 
