@@ -1278,6 +1278,17 @@ fn chippable_pairs_direct(state: &GameState) -> Vec<(usize, usize)> {
     result
 }
 
+/// Erster Index der Kuppelstapel-Maske im Basisvektor
+/// ([`state_to_features_direct`], Abschnitt 1): 3 globale Werte (Runde,
+/// Phase, Beutelgroesse) + 5 Vorratswerte (Beutel+Turm je Farbe), dann
+/// [`DOME_POOL_MASK_LEN`] Bits, Bit `tile_id` = 1, wenn diese Platte in
+/// `dome_tile_pool` liegt. Liest `batch_env.rs` (Verdecken der verdeckt
+/// gezogenen Platten vor "stop"); bewacht von
+/// `tests::dome_pool_mask_offset_matches_pool`.
+pub const DOME_POOL_MASK_OFFSET: usize = 3 + 5;
+/// Laenge der Kuppelstapel-Maske (alle 18 Designs).
+pub const DOME_POOL_MASK_LEN: usize = crate::dome::NUM_DOME_TILE_DESIGNS;
+
 /// Wie [`state_to_features`], aber direkt aus `GameState` gelesen -- kein
 /// JSON-Zwischenschritt. Muss Feature-für-Feature IDENTISCH bleiben (siehe
 /// `direct_matches_json_path_on_*`-Tests); jede Änderung hier braucht die
@@ -2343,6 +2354,39 @@ mod tests {
     use crate::state::setup_new_game;
     use rand::rngs::StdRng;
     use rand::seq::IndexedRandom;
+
+    /// [`DOME_POOL_MASK_OFFSET`] zeigt auf die Maske: ueber Zustaende mit
+    /// verschieden vollem Stapel ist Bit `tile_id` genau fuer die Platten in
+    /// `dome_tile_pool` gesetzt, und die Maske aendert sich beim Ziehen genau
+    /// an der gezogenen Platte.
+    #[test]
+    fn dome_pool_mask_offset_matches_pool() {
+        use rand::SeedableRng;
+        let mut checked = 0;
+        for seed in 0..5u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+            let mut g = Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
+            for pi in [1, 0] {
+                let (t, r, c, rot) = crate::self_play::choose_start_placement(&g.state, pi).unwrap();
+                crate::game::apply_start_placement(&mut g.state, pi, t, r, c, rot).unwrap();
+            }
+            for _ in 0..4 {
+                let f = state_to_features_direct(&g.state);
+                for id in 0..DOME_POOL_MASK_LEN {
+                    let in_pool = g.state.dome_tile_pool.iter().any(|t| t.tile_id == id);
+                    assert_eq!(f[DOME_POOL_MASK_OFFSET + id], if in_pool { 1.0 } else { 0.0 }, "Seed {seed} Platte {id}");
+                }
+                checked += 1;
+                g.apply_drafting(&crate::moves::Action::DrawStackPeek).unwrap();
+                let drawn = g.state.pending_stack_draw.last().unwrap().tile_id;
+                let f2 = state_to_features_direct(&g.state);
+                let diff: Vec<usize> = (0..INPUT_SIZE).filter(|&i| f[i] != f2[i]).collect();
+                assert!(diff.contains(&(DOME_POOL_MASK_OFFSET + drawn)), "Seed {seed}: {diff:?}");
+            }
+        }
+        assert_eq!(checked, 20);
+    }
     use rand::SeedableRng;
 
     /// Vektorlaenge VOR dem Sicht-Arm v24-b04; die Abschnitte 12-14 haengen

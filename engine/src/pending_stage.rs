@@ -77,7 +77,10 @@
 //! im Basisvektor als Zaehler, features.rs `sight_values_from_state`). Darum
 //! schreibt der Block die Vorderseiten AUSSCHLIESSLICH bei gesetztem
 //! `stack_choice_after_stop`; im Zieh-Zustand waeren sie ein Informationsleck
-//! fuer die Entscheidung "weiterziehen".
+//! fuer die Entscheidung "weiterziehen". Dasselbe Leck sass im Basisvektor
+//! (Kuppelstapel-Maske, `features::DOME_POOL_MASK_OFFSET`); `BatchEnv`
+//! verdeckt es vor "stop" (`batch_env.rs::hide_drawn_plate_identities`), der
+//! Suchpfad nicht.
 //!
 //! Schranke 13 ([`STACK_DRAWN_MAX_PLATES`]): mehr Platten koennen nie
 //! gleichzeitig gezogen sein. Der Stapel hat nach den beiden Startsetzungen 13

@@ -270,7 +270,16 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    verdeckt gezogen wurden. Betrifft BatchEnv vor "stop" (alle Breiten) und die Suche/Tessa an
    jeder Wurzel mit laufendem Stapelzug. Optionen: (i) nur BatchEnv: vor "stop" die Bits der
    gezogenen Platten auf 1 lassen (dann ist der BatchEnv-Eingang dort nicht mehr bytegleich zum
-   Engine-Eingang); (ii) alle Pfade (Netzeingang Tessa, Anker-Kontext). Nutzer-Entscheid.
+   Engine-Eingang); (ii) alle Pfade (Netzeingang Tessa, Anker-Kontext). Nutzer-Entscheid
+   2026-11-23: (i), "nur BatchEnv". GEBAUT: `batch_env.rs::hide_drawn_plate_identities` setzt vor
+   "stop" die Masken-Bits der gezogenen Platten auf 1 (Offset `features::DOME_POOL_MASK_OFFSET`
+   = 8, mit Test gegen `dome_tile_pool`). Andere Basis-Werte geprueft: nur Typen (oeffentlich)
+   oder eigene Bloecke. Zwillingstest: 0 Abweichungen vor "stop" in allen vier Breiten (160
+   Paare); Bytegleichheit ausserhalb, im Ziehzustand genau die erwartete Abweichung (1.339
+   Proben, 299 im Ziehzustand). `cargo test --release` 879 gruen, Paritaet GRUEN
+   (`batch_env_parity_stackmask.json`), Anker GRUEN, PPO-Probelauf Kollisionen 0. Grenze
+   (konservativ, ungetestet): eine gezogene Platte aus dem EIGENEN bekannten Rueckgabeblock wird
+   ebenfalls verdeckt. Tessa und Suche unveraendert, Leck dort besteht (1f).
 1f. **Lecks im Suchpfad (Tessa, Agent-Befund, nur berichtet):** `determinize_dome_pool`
    (state.rs:275-315) mischt `pending_stack_draw` nicht; mit erweiterten Knoten zaehlt
    `generate_draw_stack_moves` (game.rs:463-497) die echten Platten als Kinder auf, ihre

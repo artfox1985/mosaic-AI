@@ -49,14 +49,20 @@
 //! `GameSlot::stack_stopped`, die beide nicht im `GameState` stehen), auf die
 //! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
-//! Zug. Einzige Abweichung: bei der Startsetzung des Nicht-Startspielers wird
-//! die Beobachtung auf einer Kopie mit `current_player` = setzender Spieler
-//! gebaut, sonst saehe er das Brett aus Sicht des Gegners (siehe Bericht P0).
+//! Zug. Zwei Abweichungen: (1) bei der Startsetzung des Nicht-Startspielers
+//! wird die Beobachtung auf einer Kopie mit `current_player` = setzender
+//! Spieler gebaut, sonst saehe er das Brett aus Sicht des Gegners (siehe
+//! Bericht P0). (2) Im Zieh-Zustand VOR "stop" setzt
+//! `hide_drawn_plate_identities` in der Kuppelstapel-Maske des Basisvektors
+//! die Bits der verdeckt gezogenen Platten auf 1; in GENAU diesen Zustaenden
+//! ist der Flachvektor (alle Breiten) nicht bytegleich zum Engine-Eingang.
+//! Tessa und die Suche sind davon unberuehrt (Nutzer-Entscheid 2026-11-23).
 //!
 //! KEINE Mischstelle: die Umgebung zieht nur aus dem Partie-RNG, und zwar an
 //! genau den Stellen, an denen `PyGame` es auch tut (`EndTiling`, Rundenwechsel).
 //! Verdeckte Bestaende werden nicht neu gemischt; die Beobachtung enthaelt nur
-//! den bestehenden Merkmalsvektor (dessen Sicht-Audit gilt unveraendert).
+//! den bestehenden Merkmalsvektor (dessen Sicht-Audit gilt bis auf Abweichung
+//! (2) unveraendert).
 //!
 //! Bezeichner englisch (CLAUDE.md 2026-08-24), Kommentare deutsch.
 
@@ -147,6 +153,45 @@ fn in_stack_draw(state: &GameState) -> bool {
         && state.pending_moon_order.is_none()
         && state.pending_return_order.is_none()
         && state.pending_dome_choice.is_none()
+}
+
+/// Verdeckt im Basisvektor die Identitaet der verdeckt gezogenen Stapelplatten
+/// (nur `BatchEnv`, nur im Zieh-Zustand VOR "stop"; Nutzer-Entscheid
+/// 2026-11-23 "Ja, nur BatchEnv").
+///
+/// Die Kuppelstapel-Maske (`features::DOME_POOL_MASK_OFFSET`, 18 Bits je
+/// `tile_id`) markiert die Platten IN `dome_tile_pool`. Die Engine nimmt eine
+/// gezogene Platte sofort aus dem Pool (`execute_draw_stack_peek`), die Maske
+/// verriete also per Differenz, WELCHE Designs gezogen wurden, obwohl der
+/// Spieler bis zum Aufhoeren nur die Rueckseiten kennt (docs/engine_manual.md
+/// Abschnitt 4A). Ein zaehlender Spieler kennt als Stapelinhalt "alle Designs,
+/// die er nicht offen gesehen hat"; verdeckt gezogene Platten gehoeren dazu,
+/// bis er aufhoert. Darum werden ihre Bits hier auf 1 gesetzt. Nach "stop" sind
+/// die Vorderseiten aufgedeckt, die Maske bleibt dann wie die Engine sie baut.
+///
+/// Geprueft und UNVERAENDERT gelassen (keine Identitaet, nur Oeffentliches):
+/// Wild-Anteil des Pools (Abschnitt 1; Typen sind oeffentlich, die Rueckseiten
+/// der gezogenen Platten auch), Stapel-Wissen Abschnitt 15 (Laengen und
+/// Typzaehler), Sichtabschnitt P.12/P.13 und Abschnitt 18 (lesen nur EIGENE
+/// Rueckgabebloecke, deren Identitaeten der Spieler selbst gewaehlt hat).
+/// Benannte Grenze: zieht der Spieler eine Platte aus seinem EIGENEN, bekannten
+/// Rueckgabeblock, kennt er deren Identitaet rechtmaessig; die Maske verdeckt
+/// sie trotzdem (konservativ; in Abschnitt 18 steht sie ohnehin nicht mehr,
+/// weil die Platte den Block verlassen hat). Empirisch: der Zwillingstest
+/// `stack_stop_stage_hides_fronts_until_stop` fand vor diesem Verdecken nur
+/// die zwei Masken-Indizes als Abweichung, ueber alle Breiten.
+///
+/// FOLGE: in genau diesen Zustaenden ist der `BatchEnv`-Eingang NICHT
+/// bytegleich zum Engine-Eingang (`features::features_for_net`); Tessa und
+/// die Suche sind unveraendert (dort steht das Leck weiter, gemeldet in
+/// `PREREG_ppo_entity_training.md`).
+fn hide_drawn_plate_identities(f: &mut [f32], state: &GameState) {
+    use crate::features::{DOME_POOL_MASK_LEN, DOME_POOL_MASK_OFFSET};
+    for t in &state.pending_stack_draw {
+        if t.tile_id < DOME_POOL_MASK_LEN && DOME_POOL_MASK_OFFSET + t.tile_id < f.len() {
+            f[DOME_POOL_MASK_OFFSET + t.tile_id] = 1.0;
+        }
+    }
 }
 
 fn source_name(s: TakeSource) -> &'static str {
@@ -676,6 +721,9 @@ impl GameSlot {
         let n_p = planes.len().min(p.len());
         planes[..n_p].copy_from_slice(&p[..n_p]);
         let mut f = state_to_features_direct(st);
+        if in_stack_draw(st) && !self.stack_stopped {
+            hide_drawn_plate_identities(&mut f, st);
+        }
         let stage = EnvStage {
             start: self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
                 tile_id,
@@ -1461,6 +1509,19 @@ mod tests {
         }
     }
 
+    /// Erwarteter Basisvektor (888) der Umgebung: `state_to_features_direct`,
+    /// im Zieh-Zustand vor "stop" mit gesetzten Masken-Bits der verdeckt
+    /// gezogenen Platten (`hide_drawn_plate_identities`).
+    fn expected_env_base(slot: &GameSlot, st: &GameState) -> Vec<f32> {
+        let mut f = state_to_features_direct(st);
+        if in_stack_draw(st) && !slot.stack_stopped {
+            for t in &st.pending_stack_draw {
+                f[crate::features::DOME_POOL_MASK_OFFSET + t.tile_id] = 1.0;
+            }
+        }
+        f
+    }
+
     /// Art einer ersten Stufe, nach der eine zweite folgen kann.
     fn first_stage_kind(c: &Choice) -> Option<&'static str> {
         match c {
@@ -1490,6 +1551,7 @@ mod tests {
         use std::collections::BTreeMap;
         let mut pairs: BTreeMap<&'static str, (u64, u64)> = BTreeMap::new(); // (Paare, davon ohne Block gleich)
         let mut legacy_checked = 0u64;
+        let mut hidden_checked = 0u64;
         for seed in 0..40u64 {
             let mut slot = GameSlot::new(0, 0, true);
             slot.reset(seed, (seed % 2) as usize, true, false, true, false);
@@ -1498,13 +1560,31 @@ mod tests {
             while !slot.done {
                 guard += 1;
                 assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
-                // Bestandsbreiten: bytegleich zum Rezept vor dem Block.
-                if guard % 7 == 0 {
+                // Bestandsbreiten: bytegleich zum Rezept vor dem Block -- AUSSER im
+                // Zieh-Zustand vor "stop", wo genau die Masken-Bits der verdeckt
+                // gezogenen Platten auf 1 stehen (`hide_drawn_plate_identities`).
+                let hidden = in_stack_draw(&slot.game.state) && !slot.stack_stopped && !slot.done;
+                if guard % 7 == 0 || hidden {
                     let actor = slot.to_move() as usize;
                     let mut st = slot.game.state.clone();
                     st.current_player = actor;
-                    let base = state_to_features_direct(&st);
-                    assert_eq!(slot.observe_flat(INPUT_SIZE), base, "Seed {seed}: 888 veraendert");
+                    let raw = state_to_features_direct(&st);
+                    let base = expected_env_base(&slot, &st);
+                    let obs = slot.observe_flat(INPUT_SIZE);
+                    assert_eq!(obs, base, "Seed {seed}: 888 veraendert");
+                    let diff: Vec<usize> = (0..INPUT_SIZE).filter(|&i| obs[i] != raw[i]).collect();
+                    if hidden {
+                        let mut want: Vec<usize> = st
+                            .pending_stack_draw
+                            .iter()
+                            .map(|t| crate::features::DOME_POOL_MASK_OFFSET + t.tile_id)
+                            .collect();
+                        want.sort_unstable();
+                        assert_eq!(diff, want, "Seed {seed}: Abweichung vom Engine-Eingang vor stop");
+                        hidden_checked += 1;
+                    } else {
+                        assert!(diff.is_empty(), "Seed {seed}: Abweichung ausserhalb des Zieh-Zustands: {diff:?}");
+                    }
                     let mut e4 = base.clone();
                     e4.extend(crate::supply_demand::supply_demand_values_direct(&st));
                     assert_eq!(slot.observe_flat(SUPPLY_DEMAND_INPUT_SIZE), e4, "Seed {seed}: 936 veraendert");
@@ -1548,8 +1628,12 @@ mod tests {
                 slot.step(id, false, true, false);
             }
         }
-        eprintln!("pending_block: {legacy_checked} Bestandsbreiten-Proben; Paare je Art (gesamt, ohne Block gleich): {pairs:?}");
+        eprintln!(
+            "pending_block: {legacy_checked} Bestandsbreiten-Proben (davon {hidden_checked} im Zieh-Zustand vor stop); \
+             Paare je Art (gesamt, ohne Block gleich): {pairs:?}"
+        );
         assert!(legacy_checked > 0);
+        assert!(hidden_checked > 0, "kein Zieh-Zustand vor stop geprueft");
         for kind in ["start_slot", "dome_slot", "stack_slot", "return_first", "moon_top"] {
             let (n, blind) = pairs.get(kind).copied().unwrap_or((0, 0));
             assert!(n > 0, "Art {kind}: keine Paare erzeugt -- Test deckt sie nicht ab");
@@ -1592,10 +1676,8 @@ mod tests {
             s.write_observation(&mut p, &mut f, &mut m);
             (p, m)
         };
-        // Erster Index der Kuppelstapel-Maske im Basisvektor (features.rs
-        // `state_to_features_direct`: 3 globale Werte + 5 Beutel/Turm-Farben).
-        const STACK_MASK_OFFSET: usize = 8;
-        let (mut twins, mut empty_stack_checked, mut max_drawn, mut mask_leak_pairs) = (0u64, 0u64, 0usize, 0u64);
+        const STACK_MASK_OFFSET: usize = crate::features::DOME_POOL_MASK_OFFSET;
+        let (mut twins, mut empty_stack_checked, mut max_drawn, mut zero_diff_pairs) = (0u64, 0u64, 0usize, 0u64);
         for seed in 0..40u64 {
             let mut slot = GameSlot::new(0, 0, true);
             slot.reset(seed, (seed % 2) as usize, true, false, true, false);
@@ -1632,23 +1714,23 @@ mod tests {
                         std::mem::swap(&mut st.pending_stack_draw[0], &mut st.dome_tile_pool[j]);
                         g.refresh_choices();
                         if g.choices.iter().any(|(id, _)| *id == STOP_ID) {
-                            // BEKANNTES LECK IM BASISVEKTOR (888er-Vertrag, hier nicht
-                            // geaendert): die Kuppelstapel-Maske (features.rs
-                            // `state_to_features_direct`, Abschnitt 1, Indizes 8-25 =
-                            // 8 + tile_id) markiert die Designs IM Stapel und damit per
-                            // Differenz die gezogenen. Der Test haelt genau diese zwei
-                            // Indizes fest; JEDE andere Abweichung (auch im Block) ist ein
-                            // Fehler.
-                            let leak: Vec<usize> = swapped.iter().map(|id| STACK_MASK_OFFSET + id).collect();
+                            // Vor "stop" KEINE Abweichung in irgendeiner Breite. Die
+                            // Kuppelstapel-Maske (features.rs, `DOME_POOL_MASK_OFFSET`)
+                            // verriete die zwei getauschten Platten ohne
+                            // `hide_drawn_plate_identities`; die Gegenprobe darunter
+                            // zeigt, dass der Engine-Eingang sie verraet.
                             for w in widths {
                                 let (a, b) = (f.observe_flat(w), g.observe_flat(w));
                                 let diff: Vec<(usize, f32, f32)> =
                                     (0..w).filter(|&i| a[i] != b[i]).map(|i| (i, a[i], b[i])).collect();
-                                let other: Vec<_> = diff.iter().filter(|d| !leak.contains(&d.0)).collect();
-                                assert!(other.is_empty(), "Seed {seed}: Breite {w} sieht Vorderseiten vor stop: {other:?}");
-                                assert_eq!(diff.len(), 2, "Seed {seed}: Breite {w}: Masken-Leck nicht wie erwartet: {diff:?}");
-                                mask_leak_pairs += 1;
+                                assert!(diff.is_empty(), "Seed {seed}: Breite {w} sieht Vorderseiten vor stop: {diff:?}");
+                                zero_diff_pairs += 1;
                             }
+                            let (ra, rb) = (state_to_features_direct(&f.game.state), state_to_features_direct(&g.game.state));
+                            let raw_diff: Vec<usize> = (0..INPUT_SIZE).filter(|&i| ra[i] != rb[i]).collect();
+                            let mut want: Vec<usize> = swapped.iter().map(|id| STACK_MASK_OFFSET + id).collect();
+                            want.sort_unstable();
+                            assert_eq!(raw_diff, want, "Seed {seed}: Gegenprobe Engine-Eingang");
                             assert_eq!(planes_of(&f), planes_of(&g), "Seed {seed}: Planes/Maske sehen Vorderseiten vor stop");
                             let fv = f.observe_flat(W_PV);
                             assert!(fv[INPUT_SIZE + FLAG_STACK_CHOICE_AFTER_STOP..].iter().all(|x| *x == 0.0), "Seed {seed}");
@@ -1671,11 +1753,16 @@ mod tests {
                         assert!(matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_))), "Seed {seed}: nach stop {c:?}");
                         assert!((10..=171).contains(id), "Seed {seed}: ID {id}");
                     }
-                    for w in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
-                        assert_eq!(f2.observe_flat(w), f.observe_flat(w), "Seed {seed}: Breite {w} durch stop veraendert");
-                    }
+                    // Nach "stop" wieder bytegleich zum Engine-Eingang, vor "stop"
+                    // genau um die verdeckten Masken-Bits verschieden.
+                    let raw = state_to_features_direct(&f.game.state);
+                    let mut e4 = raw.clone();
+                    e4.extend(crate::supply_demand::supply_demand_values_direct(&f.game.state));
+                    assert_eq!(f2.observe_flat(INPUT_SIZE), raw, "Seed {seed}: 888 nach stop");
+                    assert_eq!(f2.observe_flat(SUPPLY_DEMAND_INPUT_SIZE), e4, "Seed {seed}: 936 nach stop");
+                    assert_eq!(f.observe_flat(INPUT_SIZE), expected_env_base(&f, &f.game.state), "Seed {seed}: 888 vor stop");
                     let v = f2.observe_flat(W_PV);
-                    assert_eq!(&v[..INPUT_SIZE], &f.observe_flat(W_PV)[..INPUT_SIZE], "Seed {seed}: Basis durch stop veraendert");
+                    assert_eq!(&v[..INPUT_SIZE], raw.as_slice(), "Seed {seed}: Basis nach stop");
                     assert_eq!(v[INPUT_SIZE + FLAG_STACK_CHOICE_AFTER_STOP], 1.0, "Seed {seed}: Flag fehlt");
                     let mut drawn: Vec<usize> = f2.game.state.pending_stack_draw.iter().map(|t| t.tile_id).collect();
                     drawn.sort_unstable();
@@ -1729,7 +1816,7 @@ mod tests {
         }
         eprintln!(
             "stack_stop: {twins} Zwillinge, {empty_stack_checked} leere Stapel, max. gezogen {max_drawn}, \
-             Masken-Leck in {mask_leak_pairs} Zwilling-Breiten-Paaren (je genau 2 Indizes)"
+             {zero_diff_pairs} Zwilling-Breiten-Paare ohne Abweichung vor stop"
         );
         assert!(twins >= 10, "nur {twins} Zwillinge");
         assert!(empty_stack_checked > 0);
