@@ -9,7 +9,7 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 847.96)">
 <title>Spielablauf</title>
 <polygon fill="white" stroke="none" points="-4,4 -4,-847.96 567.67,-847.96 567.67,4 -4,4"/>
-<text xml:space="preserve" text-anchor="middle" x="281.84" y="-827.61" font-family="Helvetica,sans-Serif" font-size="13.00">Spielablauf (Azul&#45;Duell&#45;Variante, 2 Spieler, 5 Runden)</text>
+<text xml:space="preserve" text-anchor="middle" x="281.84" y="-827.61" font-family="Helvetica,sans-Serif" font-size="13.00">Spielablauf (Azul&#45;Duell&#45;Variante, 2 Spieler, 5 Runden), Stand Tessa v35&#45;b16</text>
 <!-- S0 -->
 <g id="node1" class="node">
 <title>S0</title>
@@ -19,7 +19,7 @@
 <text xml:space="preserve" text-anchor="middle" x="136.71" y="-774.87" font-family="Helvetica,sans-Serif" font-size="11.00">der Nicht&#45;Startspieler zuerst;</text>
 <text xml:space="preserve" text-anchor="middle" x="136.71" y="-761.37" font-family="Helvetica,sans-Serif" font-size="11.00">Position und Rotation frei</text>
 <text xml:space="preserve" text-anchor="middle" x="136.71" y="-747.87" font-family="Helvetica,sans-Serif" font-size="11.00">(bis zu 108 Kandidaten = freie Slots x 4 Rotationen)</text>
-<text xml:space="preserve" text-anchor="middle" x="136.71" y="-734.37" font-family="Helvetica,sans-Serif" font-size="11.00">heute Handregel; Such&#45;Start gebaut, Default aus</text>
+<text xml:space="preserve" text-anchor="middle" x="136.71" y="-734.37" font-family="Helvetica,sans-Serif" font-size="11.00">Tessa&#45;Spec: Such&#45;Start an (start_by_search 1)</text>
 </g>
 <!-- R1 -->
 <g id="node2" class="node">
@@ -29,8 +29,8 @@
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-643.59" font-family="Helvetica,sans-Serif" font-size="11.00">vier Zugarten: Kuppelplatte legen (2 je Spieler und Runde) |</text>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-630.09" font-family="Helvetica,sans-Serif" font-size="11.00">Sonnenseite | Mondbereich | Bonuschip (2 je Spieler, Pflicht)</text>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-616.59" font-family="Helvetica,sans-Serif" font-size="11.00">Gumbel&#45;Suche mit Netz&#45;Priors</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-603.09" font-family="Helvetica,sans-Serif" font-size="11.00">(Erzeugung 100 Sims, Arena/GUI 400;</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-589.59" font-family="Helvetica,sans-Serif" font-size="11.00">Sims&#45;Neumessung fuer v29 offen)</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-603.09" font-family="Helvetica,sans-Serif" font-size="11.00">(Erzeugung v35: 400 Sims in allen Klassen,</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-589.59" font-family="Helvetica,sans-Serif" font-size="11.00">Arena/Gating 400; Tree Reuse aus)</text>
 </g>
 <!-- S0&#45;&gt;R1 -->
 <g id="edge1" class="edge">
@@ -44,7 +44,7 @@
 <path fill="#d9f2d9" stroke="black" d="M376.8,-540.9C376.8,-540.9 186.63,-540.9 186.63,-540.9 180.63,-540.9 174.63,-534.9 174.63,-528.9 174.63,-528.9 174.63,-468.12 174.63,-468.12 174.63,-462.12 180.63,-456.12 186.63,-456.12 186.63,-456.12 376.8,-456.12 376.8,-456.12 382.8,-456.12 388.8,-462.12 388.8,-468.12 388.8,-468.12 388.8,-528.9 388.8,-528.9 388.8,-534.9 382.8,-540.9 376.8,-540.9"/>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-521.81" font-family="Helvetica,sans-Serif" font-size="11.00">Tiling (Rundenende)</text>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-508.31" font-family="Helvetica,sans-Serif" font-size="11.00">DFS&#45;Loeser ueber Punkte&#45;Kandidaten,</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-494.81" font-family="Helvetica,sans-Serif" font-size="11.00">Auswahl = Punkte x P(Sieg) (Modus 0)</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-494.81" font-family="Helvetica,sans-Serif" font-size="11.00">R2&#45;4: Top&#45;12 nach Punkte x P(Sieg)</text>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-481.31" font-family="Helvetica,sans-Serif" font-size="11.00">Spezialfelder loesen automatisch aus</text>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-467.81" font-family="Helvetica,sans-Serif" font-size="11.00">(Punkte = Rasterzeile, 1 bis 6)</text>
 </g>
@@ -101,11 +101,11 @@
 <title>R5</title>
 <path fill="#d9f2d9" stroke="black" d="M368.92,-314.84C368.92,-314.84 194.5,-314.84 194.5,-314.84 188.5,-314.84 182.5,-308.84 182.5,-302.84 182.5,-302.84 182.5,-228.56 182.5,-228.56 182.5,-222.56 188.5,-216.56 194.5,-216.56 194.5,-216.56 368.92,-216.56 368.92,-216.56 374.92,-216.56 380.92,-222.56 380.92,-228.56 380.92,-228.56 380.92,-302.84 380.92,-302.84 380.92,-308.84 374.92,-314.84 368.92,-314.84"/>
 <text xml:space="preserve" text-anchor="middle" x="281.71" y="-295.75" font-family="Helvetica,sans-Serif" font-size="11.00">Runde 5</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-282.25" font-family="Helvetica,sans-Serif" font-size="11.00">Expectiminimax (kein Netz):</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-268.75" font-family="Helvetica,sans-Serif" font-size="11.00">Alpha&#45;Beta + Zufallsknoten fuer</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-255.25" font-family="Helvetica,sans-Serif" font-size="11.00">4 frische verdeckte Bonuschips;</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-241.75" font-family="Helvetica,sans-Serif" font-size="11.00">EXAKT ist die Blattwertung,</text>
-<text xml:space="preserve" text-anchor="middle" x="281.71" y="-228.25" font-family="Helvetica,sans-Serif" font-size="11.00">nicht die Suche (Knotenbudget 200)</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-282.25" font-family="Helvetica,sans-Serif" font-size="11.00">Netzsuche wie in Runde 1&#45;4</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-268.75" font-family="Helvetica,sans-Serif" font-size="11.00">(Tessa&#45;Spec r5_net_solver 0);</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-255.25" font-family="Helvetica,sans-Serif" font-size="11.00">Expectiminimax&#45;Loeser (Alpha&#45;Beta)</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-241.75" font-family="Helvetica,sans-Serif" font-size="11.00">nur noch fuer Heuristik&#45;Bahn</text>
+<text xml:space="preserve" text-anchor="middle" x="281.71" y="-228.25" font-family="Helvetica,sans-Serif" font-size="11.00">und TD&#45;Labels 4&#45;&gt;5 (round5.rs)</text>
 </g>
 <!-- U&#45;&gt;R5 -->
 <g id="edge5" class="edge">
