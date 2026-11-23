@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 """tools/probes/chip_allocation_probe.py -- wie oft kostet die GIERIGE Chip-Allokation etwas?
 
+ACHTUNG (2026-11-24): gilt nur fuer den BatchEnv-Stand VOR dem Chip-Umbau (Commit "BatchEnv:
+Chip-Aufteilung als Policy-Entscheidung"). Seitdem oeffnet ID 395 + Reihe nur eine Zwischenstufe,
+die Chips werden einzeln gewaehlt (IDs 226-241); diese Sonde misst in der neuen Umgebung Unsinn.
+Ihr Ergebnis bleibt als Messung des alten Stands gueltig (PREREG_ppo_entity_training.md par.8a).
+
 Frage: In BatchEnv (engine/src/batch_env.rs) ist "Reihe mit Bonus-Chips komplettieren" EINE
 Policy-Entscheidung je Musterreihe (`Choice::TilingChips`, ID 395 + Reihe); WELCHE Chips verbraucht
 werden, entscheidet die Engine gierig (game.rs `TilingMove::UseChips` -> round_end.rs

@@ -2010,11 +2010,12 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
 ///
 /// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
-/// par.8a Punkt 1c): bei Flach-Breite 1768 bzw. 1816 haengt er hinter Basis
+/// par.8a Punkt 1c): bei Flach-Breite 1790 bzw. 1838 haengt er hinter Basis
 /// (bzw. Basis + E4). Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
 /// (`EnvStage::default()`): die Suche entscheidet die Startsetzung in EINEM
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
-/// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0).
+/// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0),
+/// ebenso die Chip-Einzelwahl (Flag 880 und Indizes 881-901 bleiben 0).
 fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
     let flat_width = match layout {
         crate::net::InputLayout::Flat(n) => n,
@@ -2345,6 +2346,102 @@ pub fn draw_stack_slot_from_action_id(id: usize) -> Option<(usize, usize, usize)
 pub const DRAW_STACK_STOP_ACTION_ID: usize = DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS;
 const _: () = assert!(DRAW_STACK_STOP_ACTION_ID == 172, "Python-Spiegel nachziehen");
 const _: () = assert!(DRAW_STACK_STOP_ACTION_ID <= 273, "Stop-ID muss im stone-Bereich 10..=273 bleiben");
+
+/// Zahl der Chip-Arten nach Farbsignatur: 5 Einzelfarben plus alle 10
+/// Zweifarben-Paare ueber `TileColor::NORMAL`. Der Vorrat
+/// (`dome::build_bonus_chip_pool`) nutzt davon 10 Arten (5 Einzelfarben, 5
+/// Paare); der Raum deckt alle 15 ab, damit er nicht an der Abschrift haengt.
+pub const BONUS_CHIP_KINDS: usize = 15;
+
+/// Erste ID des phasenueberladenen Chip-Einzelwahl-Raums (`batch_env.rs`,
+/// Zwischenstufe "Chips fuer die gewaehlte Reihe"), direkt hinter dem
+/// Tiling-Zellenraum ([`tiling_cell_action_id`], 10..=225).
+pub const CHIP_PICK_ACTION_ID_BASE: usize = TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_IDS;
+
+/// Aktions-ID "Chip-Auswahl abschliessen" (nur `batch_env.rs`): legal, sobald
+/// die gewaehlte Menge die Reihe gueltig komplettiert UND noch erweitert werden
+/// duerfte (sonst wendet die Umgebung sie sofort an). Erste ID hinter dem
+/// Chip-Einzelwahl-Raum: 241.
+pub const CHIP_FINISH_ACTION_ID: usize = CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS;
+const _: () = assert!(CHIP_PICK_ACTION_ID_BASE == 226, "Python-Spiegel nachziehen");
+const _: () = assert!(CHIP_FINISH_ACTION_ID == 241, "Python-Spiegel nachziehen");
+const _: () = assert!(CHIP_FINISH_ACTION_ID <= 273, "Chip-IDs muessen im stone-Bereich 10..=273 bleiben");
+
+/// Chip-Art (0..15) aus der Farb-Bitmaske eines Chips (`round_end::chip_sig`,
+/// Bit = `TileColor as u8`): Einzelfarbe c -> Index von c in
+/// `TileColor::NORMAL` (0..5); Paar (a, b) mit a < b -> 5 + Rang des Paares in
+/// der lexikographischen Aufzaehlung (0,1), (0,2), ..., (3,4). `None` fuer
+/// leere, dreifarbige oder Wild-Signaturen (kommen im Vorrat nicht vor).
+/// Zwei Chips gleicher Art sind fuer die Regel austauschbar
+/// (`round_end::chip_allocations` dedupliziert genauso).
+pub fn bonus_chip_kind_from_sig(sig: u8) -> Option<usize> {
+    let pos: Vec<usize> = TileColor::NORMAL
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| sig & (1u8 << (**c as u8)) != 0)
+        .map(|(i, _)| i)
+        .collect();
+    let normal_mask: u8 = TileColor::NORMAL.iter().fold(0u8, |m, c| m | (1u8 << (*c as u8)));
+    if sig & !normal_mask != 0 {
+        return None;
+    }
+    match pos.as_slice() {
+        [a] => Some(*a),
+        [a, b] => {
+            // Rang von (a, b) unter den Paaren a < b ueber 5 Farben.
+            let before: usize = (0..*a).map(|i| 4 - i).sum();
+            Some(5 + before + (b - a - 1))
+        }
+        _ => None,
+    }
+}
+
+/// Farb-Bitmaske (wie `round_end::chip_sig`) einer Chip-Art, Umkehrung von
+/// [`bonus_chip_kind_from_sig`].
+pub fn bonus_chip_kind_sig(kind: usize) -> Option<u8> {
+    let bit = |i: usize| 1u8 << (TileColor::NORMAL[i] as u8);
+    if kind < 5 {
+        return Some(bit(kind));
+    }
+    let mut k = 5;
+    for a in 0..5 {
+        for b in (a + 1)..5 {
+            if k == kind {
+                return Some(bit(a) | bit(b));
+            }
+            k += 1;
+        }
+    }
+    None
+}
+
+/// Aktions-ID der Einzelwahl eines Chips der Art `kind` (0..15), NUR fuer die
+/// gebuendelte Umgebung (`batch_env.rs`, PPO): `226 + kind`, Bereich 226..=240.
+///
+/// Warum: die Engine waehlt bei `TilingMove::UseChips` die Chips GIERIG
+/// (`round_end::greedy_chip_alloc`). `BatchEnv` laesst nach der Reihenwahl
+/// (ID 395 + Reihe) die Policy die Chips einzeln waehlen; gleiche Chips
+/// (gleiche Farbsignatur) teilen sich EINE ID, damit keine bedeutungsgleichen
+/// IDs entstehen.
+///
+/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273), die in
+/// der Tiling-Phase nie legal sind; in der Chip-Zwischenstufe sind
+/// ausschliesslich diese IDs und [`CHIP_FINISH_ACTION_ID`] legal.
+/// [`action_to_id`] und `NUM_ACTIONS` (414) bleiben unberuehrt.
+/// Python-Spiegel: `tools/ppo/batch_env_api.py::chip_pick_action_id`.
+pub fn chip_pick_action_id(kind: usize) -> usize {
+    debug_assert!(kind < BONUS_CHIP_KINDS, "Chip-Art {kind}");
+    CHIP_PICK_ACTION_ID_BASE + kind
+}
+
+/// Umkehrung von [`chip_pick_action_id`]: Chip-Art, `None` ausserhalb des Bereichs.
+pub fn chip_kind_from_action_id(id: usize) -> Option<usize> {
+    if (CHIP_PICK_ACTION_ID_BASE..CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS).contains(&id) {
+        Some(id - CHIP_PICK_ACTION_ID_BASE)
+    } else {
+        None
+    }
+}
 
 #[cfg(test)]
 mod tests {

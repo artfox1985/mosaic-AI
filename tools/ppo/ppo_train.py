@@ -425,6 +425,7 @@ def main(argv=None) -> int:
 
         # --- Kennzahlen -----------------------------------------------------
         phase_arr = np.concatenate(rec_phase) if rec_phase else np.zeros(0, dtype=np.int64)
+        act_arr = np.concatenate(rec_action) if rec_action else np.zeros(0, dtype=np.int64)
         valid = ~truncated
         learner_scores = scores[np.arange(n), learner_seat]
         opp_scores = scores[np.arange(n), 1 - learner_seat]
@@ -441,6 +442,9 @@ def main(argv=None) -> int:
             "truncated": int(truncated.sum()),
             "learner_decisions": int(len(game_arr)),
             "learner_decisions_tiling": int((phase_arr == api.PHASE_TILING).sum()),
+            # Davon Chip-Einzelentscheide (Chip-Art oder Abschluss, nur in der Chip-Zwischenstufe legal).
+            "learner_decisions_chip_stage": int(((phase_arr == api.PHASE_TILING) & np.isin(
+                act_arr, list(api.CHIP_PICK_ID_RANGE) + [api.CHIP_FINISH_ACTION_ID])).sum()),
             "trained_decisions": int(sel.size),
             "kl_weight": klw,
             "early_stop_epoch": early_stop_epoch,
@@ -461,6 +465,12 @@ def main(argv=None) -> int:
             "env_stack_draws": int(np.sum(stats["stack_draws"])),
             "env_stack_draws_own_block": int(np.sum(stats["stack_draws_own_block"])),
             "env_stack_draws_foreign_block": int(np.sum(stats["stack_draws_foreign_block"])),
+            # Chip-Zwischenstufe (beide Sitze): Einzelwahlen (inkl. erzwungener), Abschluesse,
+            # angewandte Allokationen und davon nicht gierige (engine/src/batch_env.rs).
+            "env_chip_picks": int(np.sum(stats["chip_picks"])),
+            "env_chip_finishes": int(np.sum(stats["chip_finishes"])),
+            "env_chip_allocations_applied": int(np.sum(stats["chip_allocations_applied"])),
+            "env_chip_allocations_non_greedy": int(np.sum(stats["chip_allocations_non_greedy"])),
             "rollout_steps": steps,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }

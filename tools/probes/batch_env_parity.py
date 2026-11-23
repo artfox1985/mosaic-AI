@@ -25,6 +25,17 @@
       fuer den Mengenvergleich alle `dome_stack_choose`-Eintraege von `valid_moves`; nach "stop" gelten
       NUR diese Eintraege (ohne Peek). "stop" wird nicht an PyGame gegeben; der Zustand danach muss
       gleich dem davor sein und wird verglichen.
+    * Chip-Vollendung in Stufen (nur BatchEnv): nach der Reihenwahl (ID 395 + Reihe) waehlt die Policy
+      die Chips EINZELN (`batch_env_api.chip_pick_action_id`, Abschluss `CHIP_FINISH_ACTION_ID`); PyGame
+      kennt nur die gierige Komplettierung (`apply_tiling_chips`) und die explizite
+      (`apply_tiling_chips_with`). Die Reihenwahl und die Einzelwahlen werden gepuffert; der Eintrag, mit
+      dem BatchEnv die Allokation anwendet (`applied_chips`), geht an PyGame: gleich der gierigen ->
+      `apply_tiling_chips`, sonst `apply_tiling_chips_with` mit denselben Hand-Indizes. Masken-Pruefung in
+      der Stufe: nur Chip-IDs, Python-Spiegel der Chip-Art aus den Farben, und direkt nach der
+      Reihenwahl ist die Menge der waehlbaren Chip-Arten gleich der Vereinigung der Arten aller
+      Allokationen aus PyGames `chip_allocations_json` (unabhaengiger Erzeugerpfad
+      `round_end::chip_allocations`). Gezaehlt werden angewandte gierige und nicht-gierige Allokationen;
+      GRUEN verlangt mindestens eine nicht-gierige.
 
 GRANULARITAET: `PyGame` kennt weder Mond- noch Rueckgabeknoten (die setzt nur die Spielschleife,
 self_play.rs:6043-6047) und legt Kuppel, Stapelwahl und Startsetzung in EINEM Aufruf samt Rotation.
@@ -128,7 +139,20 @@ def apply_to_pygame(pg, entry: dict, buffer: dict | None):
                         entry["space_index"])
         return None
     if kind == "use_chips":
-        pg.apply_tiling_chips(entry["player"], entry["pattern_row"])
+        # Nur Stufe 1 (Reihenwahl); PyGame bekommt die Allokation erst mit `applied_chips`.
+        return entry
+    if kind in ("chip_pick", "chip_finish"):
+        if buffer is None or buffer["kind"] != "use_chips":
+            raise RuntimeError("Chip-Einzelwahl ohne gepufferte Reihenwahl")
+        ac = entry.get("applied_chips")
+        if ac is None:
+            return buffer
+        if ac["pattern_row"] != buffer["pattern_row"]:
+            raise RuntimeError(f"Allokation fuer Reihe {ac['pattern_row']}, gewaehlt war {buffer['pattern_row']}")
+        if ac["greedy"]:
+            pg.apply_tiling_chips(entry["player"], ac["pattern_row"])
+        else:
+            pg.apply_tiling_chips_with(entry["player"], ac["pattern_row"], list(ac["indices"]))
         return None
     if kind == "end_tiling":
         pg.end_tiling(entry["player"])
@@ -213,6 +237,39 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
     return problems
 
 
+def check_chip_stage(env_legal: list, mask_ids: set, py_state: dict, pg, to_move: int, buffer: dict,
+                     first_pick: bool) -> list:
+    """Masken-Pruefung in der Chip-Zwischenstufe (nach der Reihenwahl, Allokation noch offen)."""
+    problems = []
+    for e in env_legal:
+        if e["kind"] == "chip_pick":
+            mirror = api.chip_pick_action_id(api.bonus_chip_kind(e["colors"]))
+            if e["chip_kind"] != api.chip_kind_from_action_id(e["id"]):
+                problems.append(f"chip_kind {e['chip_kind']} != aus ID {e['id']}")
+        elif e["kind"] == "chip_finish":
+            mirror = api.CHIP_FINISH_ACTION_ID
+        else:
+            problems.append(f"in der Chip-Stufe legal: {e['kind']}")
+            continue
+        if mirror != e["id"]:
+            problems.append(f"Python-Spiegel {mirror} != Engine-ID {e['id']} fuer {e}")
+        if e.get("pattern_row") != buffer["pattern_row"]:
+            problems.append(f"Zielreihe {e.get('pattern_row')} != gewaehlt {buffer['pattern_row']}")
+    if len(mask_ids) != len(env_legal):
+        problems.append(f"Chip-Stufe: {len(env_legal)} Entscheidungen auf {len(mask_ids)} Masken-IDs")
+    if first_pick:
+        # Direkt nach der Reihenwahl: waehlbare Arten == Arten aller Allokationen (PyGame-Pfad).
+        hand = py_state["players"][to_move]["bonus_chips"]
+        allocs = json.loads(pg.chip_allocations_json(to_move, buffer["pattern_row"]))
+        want = {api.chip_pick_action_id(api.bonus_chip_kind(hand[i]["colors"])) for a in allocs for i in a}
+        got = {e["id"] for e in env_legal if e["kind"] == "chip_pick"}
+        if not allocs:
+            problems.append(f"Reihe {buffer['pattern_row']} gewaehlt, aber PyGame kennt keine Allokation")
+        if got != want:
+            problems.append(f"erste Chip-Wahl {sorted(got)} != Arten der Allokationen {sorted(want)}")
+    return problems
+
+
 def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) -> dict:
     import neural_net  # Python-Spiegel von features.rs::action_to_id (neural_net.py:991)
 
@@ -230,6 +287,9 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
     n_state_cmp = n_mask_cmp = 0
     n_actions_total = 0
     n_stack_stops = 0  # angewandte "stop" (Zustand danach gegen PyGame verglichen)
+    n_chip_greedy = n_chip_non_greedy = 0  # an PyGame gegebene Allokationen
+    n_chip_stage_checks = 0  # Masken-Pruefungen in der Chip-Stufe
+    first_pick = [False] * n_games  # Chip-Stufe direkt nach der Reihenwahl
 
     def compare_states(i: int, where: str) -> bool:
         nonlocal n_state_cmp
@@ -255,6 +315,15 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
         actions = np.full(n_games, -1, dtype=np.int64)
         for i in np.nonzero(live)[0]:
             mask_ids = set(np.flatnonzero(ob.mask[i]).tolist())
+            buf = buffers[i]
+            if buf is not None and not broken[i] and buf["kind"] == "use_chips":
+                py_state = json.loads(pgs[i].state_json_exact())
+                legal = json.loads(env.legal_actions_json(int(i)))
+                probs = check_chip_stage(legal, mask_ids, py_state, pgs[i], int(ob.to_move[i]), buf, first_pick[i])
+                n_chip_stage_checks += 1
+                if probs:
+                    mask_mismatch.append({"game": int(i), "seed": seeds[i], "step": step_no,
+                                          "phase": int(ob.phase[i]), "problems": probs})
             if buffers[i] is None and not broken[i]:
                 py_state = json.loads(pgs[i].state_json_exact())
                 legal = json.loads(env.legal_actions_json(int(i)))
@@ -279,6 +348,12 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
                 continue
             if applied[0]["kind"] == "stack_stop":
                 n_stack_stops += 1
+            first_pick[i] = applied[0]["kind"] == "use_chips"
+            if "applied_chips" in applied[0]:
+                if applied[0]["applied_chips"]["greedy"]:
+                    n_chip_greedy += 1
+                else:
+                    n_chip_non_greedy += 1
             try:
                 buffers[i] = apply_to_pygame(pgs[i], applied[0], buffers[i])
             except Exception as e:  # PyGame lehnt den Zug ab: Paritaetsbruch, kein Absturz
@@ -302,6 +377,9 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
     return {
         "games": n_games, "seed_base": seed_base,
         "actions_total": n_actions_total, "stack_stops_applied": n_stack_stops,
+        "chip_allocations_greedy_applied": n_chip_greedy,
+        "chip_allocations_non_greedy_applied": n_chip_non_greedy,
+        "chip_stage_mask_checks": n_chip_stage_checks,
         "state_comparisons": n_state_cmp, "state_mismatches": len(state_mismatch),
         "state_mismatch_examples": state_mismatch[:20],
         "mask_comparisons": n_mask_cmp, "mask_mismatches": len(mask_mismatch),
@@ -338,6 +416,10 @@ def run_extended_smoke(n_games: int, seed_base: int, threads: int) -> dict:
         "stack_draws": int(np.sum(stats["stack_draws"])),
         "stack_draws_own_block": int(np.sum(stats["stack_draws_own_block"])),
         "stack_draws_foreign_block": int(np.sum(stats["stack_draws_foreign_block"])),
+        "chip_picks": int(np.sum(stats["chip_picks"])),
+        "chip_finishes": int(np.sum(stats["chip_finishes"])),
+        "chip_allocations_applied": int(np.sum(stats["chip_allocations_applied"])),
+        "chip_allocations_non_greedy": int(np.sum(stats["chip_allocations_non_greedy"])),
         "winners": {"seat0": int(sum(1 for w in env.winners() if w == 0)),
                     "seat1": int(sum(1 for w in env.winners() if w == 1))},
     }
@@ -357,7 +439,9 @@ def main() -> int:
     print(f"Paritaet: {args.games} Partien ab Seed {args.seed_base}", flush=True)
     parity = run_parity(args.games, args.seed_base, args.threads, args.progress_every)
     print(f"  Zustaende: {parity['state_comparisons']} verglichen, {parity['state_mismatches']} abweichend; "
-          f"Masken: {parity['mask_comparisons']} verglichen, {parity['mask_mismatches']} abweichend", flush=True)
+          f"Masken: {parity['mask_comparisons']} verglichen, {parity['mask_mismatches']} abweichend; "
+          f"Chip-Allokationen gierig {parity['chip_allocations_greedy_applied']}, "
+          f"nicht gierig {parity['chip_allocations_non_greedy_applied']}", flush=True)
     smoke = None
     if args.smoke_games:
         print(f"Erweiterte Knoten: {args.smoke_games} Partien", flush=True)
@@ -365,6 +449,8 @@ def main() -> int:
         print(f"  abgeschnitten {smoke['truncated']}, Entscheide je Partie {smoke['decisions_mean']:.1f}", flush=True)
     ok = (parity["state_mismatches"] == 0 and parity["mask_mismatches"] == 0
           and parity["games_truncated"] == 0 and parity["stack_stops_applied"] > 0 and (smoke is None or smoke["truncated"] == 0)
+          and parity["chip_allocations_non_greedy_applied"] > 0 and parity["chip_stage_mask_checks"] > 0
+          and int(np.sum(parity["stats"]["tiling_id_collisions"])) == 0
           and int(np.sum(parity["stats"]["stack_slot_id_collisions"])) == 0
           and (smoke is None or smoke["stack_slot_id_collisions_total"] == 0))
     n_games_total = args.games + (args.smoke_games or 0)

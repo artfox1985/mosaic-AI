@@ -304,7 +304,7 @@ pub fn supply_demand_values_from_json(v: &Value) -> Vec<f32> {
 /// Tensorform (`net.rs::build_inputs`), statt still einen angeschnittenen
 /// Block zu sehen.
 ///
-/// Ausnahme: die Breite `pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE` (1768 =
+/// Ausnahme: die Breite `pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE` (1790 =
 /// Basis + Zwischenstufen-Block ohne E4) liegt ueber 936, verlangt den Block
 /// aber NICHT (Breitentabelle im Kopf von `pending_stage.rs`).
 pub fn supply_demand_wanted(flat_width: usize) -> bool {

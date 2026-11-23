@@ -28,24 +28,27 @@
 //! |---|---|
 //! | 888 | Basis (Bestand) |
 //! | 936 | Basis + Angebots-Bedarfs-Block (E4, `supply_demand.rs`) |
-//! | 888 + 880 = 1768 | Basis + dieser Block |
-//! | 936 + 880 = 1816 | Basis + E4 + dieser Block |
+//! | 888 + 902 = 1790 | Basis + dieser Block |
+//! | 936 + 902 = 1838 | Basis + E4 + dieser Block |
 //!
 //! Bis 2026-11-23 war der Block 151 Werte breit (Breiten 1039/1087), danach
 //! bis 2026-11-24 516 Werte (Breiten 1404/1452, Stufe "Stapelwahl nach
-//! Aufhoeren", Indizes 151-515). Mit den bekannten gezogenen Platten (Indizes
-//! 516-879) sind alle vier frueheren Breiten KEINE Block-Breiten mehr: ein
-//! Modell mit 1039, 1087, 1404 oder 1452 wird von `BatchEnv::new` als nicht
-//! lieferbar abgewiesen (laut statt still falsch). Einziges betroffenes Netz
-//! war jeweils `models/alphazero_entity-g1-pv.pth` (neu verbreitert).
+//! Aufhoeren", Indizes 151-515), danach bis 2026-11-24 880 Werte (Breiten
+//! 1768/1816, bekannte gezogene Platten, Indizes 516-879). Mit der
+//! Chip-Einzelwahl (Indizes 880-901) sind alle sechs frueheren Breiten KEINE
+//! Block-Breiten mehr: ein Modell mit 1039, 1087, 1404, 1452, 1768 oder 1816
+//! wird von `BatchEnv::new` als nicht lieferbar abgewiesen (laut statt still
+//! falsch). Einziges betroffenes Netz war jeweils
+//! `models/alphazero_entity-g1-pv.pth` (neu verbreitert; die 1768er Fassung
+//! liegt als `models/alphazero_entity-g1-pv_w1768.pth`).
 //!
 //! Jedes Bestandsmodell (888, 936) bekommt Wert fuer Wert denselben Puffer wie
-//! vorher; der Block wird fuer es nicht einmal gerechnet. Weil 1768 >= 936 ist,
-//! nimmt `supply_demand::supply_demand_wanted` die Breite 1768 ausdruecklich
+//! vorher; der Block wird fuer es nicht einmal gerechnet. Weil 1790 >= 936 ist,
+//! nimmt `supply_demand::supply_demand_wanted` die Breite 1790 ausdruecklich
 //! aus (sonst bekaeme ein Basis+Block-Modell den E4-Block an die Stelle dieses
 //! Blocks).
 //!
-//! # Layout (feste Breite [`PENDING_STAGE_VALUES`] = 880)
+//! # Layout (feste Breite [`PENDING_STAGE_VALUES`] = 902)
 //!
 //! | Index | Inhalt |
 //! |---|---|
@@ -64,8 +67,19 @@
 //! | 151 | Flag: Stapelwahl nach Aufhoeren (nur `BatchEnv`, `GameSlot::stack_stopped`) |
 //! | 152-515 | gezogene Stapelplatten (Flag 151): bis 13 Platten x 28 Werte Farbmuster wie oben, in der Reihenfolge von `pending_index` (nach `tile_id` sortiert, dedupliziert; `batch_env.rs::draw_stack_pending_index`), Position k = Platte mit `pending_index` k |
 //! | 516-879 | BEKANNTE gezogene Stapelplatten VOR "stop" (nur `BatchEnv`, `GameSlot::known_drawn_mask`): bis 13 Platten x 28 Werte Farbmuster wie oben, NUR die bekannten, aufsteigend nach `tile_id` (Position k = k-t kleinste bekannte `tile_id`) |
+//! | 880 | Flag: Chip-Zwischenstufe nach der Reihenwahl (nur `BatchEnv`, `GameSlot::pending_chips`) |
+//! | 881-886 | Zielreihe der Chip-Stufe, One-Hot ueber die 6 Musterreihen |
+//! | 887-901 | in der Chip-Stufe schon gewaehlte Chips, Zaehler je Chip-Art / 2 (`features::bonus_chip_kind_from_sig`, 15 Arten; der Vorrat hat jede Art hoechstens zweimal) |
 //!
-//! Ausserhalb einer offenen Zwischenstufe sind alle 880 Werte 0.
+//! Ausserhalb einer offenen Zwischenstufe sind alle 902 Werte 0.
+//!
+//! # Chip-Zwischenstufe (Indizes 880-901)
+//!
+//! `BatchEnv` laesst die Policy die Chips einer Chip-Vollendung einzeln waehlen
+//! (`batch_env.rs` Modulkopf, Abschnitt "Chip-Vollendung in Stufen"); die
+//! Zielreihe und die bisherige Auswahl stehen nicht im `GameState` und werden
+//! hier sichtbar gemacht. Die Resthand selbst steht im Basisvektor. Sicht:
+//! nur die eigene Auswahl des Entscheiders. Im Suchpfad immer 0.
 //!
 //! # Stufe "Stapelwahl nach Aufhoeren" (Indizes 151-515)
 //!
@@ -190,18 +204,31 @@ pub const STACK_DRAWN_PLATES_OFFSET: usize = FLAG_STACK_CHOICE_AFTER_STOP + 1;
 /// Erste Position der BEKANNTEN gezogenen Stapelplatten vor "stop" (Index 516).
 pub const KNOWN_DRAWN_PLATES_OFFSET: usize = STACK_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
 
-/// Breite des Blocks (880).
-pub const PENDING_STAGE_VALUES: usize = KNOWN_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
+/// Flag "Chip-Zwischenstufe" (Index 880, nur `BatchEnv`, `GameSlot::pending_chips`).
+pub const FLAG_CHIP_SELECTION: usize = KNOWN_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
+/// Zielreihe der Chip-Zwischenstufe, One-Hot ueber 6 Musterreihen (Indizes 881-886).
+pub const CHIP_TARGET_ROW_OFFSET: usize = FLAG_CHIP_SELECTION + 1;
+/// Musterreihen eines Spielers.
+pub const CHIP_TARGET_ROWS: usize = 6;
+/// Gewaehlte Chips je Chip-Art (Indizes 887-901), Zaehler / [`CHIP_KIND_COUNT_SCALE`].
+pub const CHIP_CHOSEN_OFFSET: usize = CHIP_TARGET_ROW_OFFSET + CHIP_TARGET_ROWS;
+/// Normierung der Chip-Zaehler: der Vorrat hat jede Art hoechstens zweimal
+/// (`dome::build_bonus_chip_pool`: 5 Einzelfarben und 5 Paare je zweimal).
+pub const CHIP_KIND_COUNT_SCALE: f32 = 2.0;
 
-/// Flach-Breite eines Modells mit Basis + diesem Block (888 + 880 = 1768).
+/// Breite des Blocks (902).
+pub const PENDING_STAGE_VALUES: usize = CHIP_CHOSEN_OFFSET + crate::features::BONUS_CHIP_KINDS;
+
+/// Flach-Breite eines Modells mit Basis + diesem Block (888 + 902 = 1790).
 pub const PENDING_STAGE_ONLY_INPUT_SIZE: usize = crate::features::INPUT_SIZE + PENDING_STAGE_VALUES;
-/// Flach-Breite eines Modells mit Basis + E4 + diesem Block (936 + 880 = 1816).
+/// Flach-Breite eines Modells mit Basis + E4 + diesem Block (936 + 902 = 1838).
 pub const PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE: usize =
     crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE + PENDING_STAGE_VALUES;
 
 const _: () = assert!(FLAG_STACK_CHOICE_AFTER_STOP == 151, "Layout im Modulkopf nachziehen");
 const _: () = assert!(KNOWN_DRAWN_PLATES_OFFSET == 516, "Layout im Modulkopf nachziehen");
-const _: () = assert!(PENDING_STAGE_VALUES == 880, "Layout im Modulkopf nachziehen");
+const _: () = assert!(FLAG_CHIP_SELECTION == 880, "Layout im Modulkopf nachziehen");
+const _: () = assert!(PENDING_STAGE_VALUES == 902, "Layout im Modulkopf nachziehen");
 const _: () = assert!(NUM_DOME_TILE_DESIGNS <= 32, "known_drawn_mask ist ein u32 ueber tile_id");
 
 /// Startsetzung nach Stufe 1, wie `BatchEnv` sie haelt (nicht im `GameState`).
@@ -210,6 +237,16 @@ pub struct PendingStartChoice {
     pub tile_id: usize,
     pub slot_row: usize,
     pub slot_col: usize,
+}
+
+/// Chip-Zwischenstufe von `BatchEnv` nach der Reihenwahl (nicht im
+/// `GameState`, `batch_env.rs` `GameSlot::pending_chips`): Zielreihe und die
+/// bisher gewaehlten Chips als Zaehler je Chip-Art
+/// (`features::bonus_chip_kind_from_sig`, 15 Arten).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingChipChoice {
+    pub pattern_row: usize,
+    pub chosen: [u8; crate::features::BONUS_CHIP_KINDS],
 }
 
 /// Zwischenstufen, die nur `BatchEnv` kennt (nicht im `GameState`). Der
@@ -221,6 +258,9 @@ pub struct EnvStage {
     /// Stapelzug nach "stop": Vorderseiten aufgedeckt, nur noch Platte+Slot
     /// waehlbar (`GameSlot::stack_stopped`).
     pub stack_choice_after_stop: bool,
+    /// Chip-Zwischenstufe nach der Reihenwahl (`GameSlot::pending_chips`,
+    /// Indizes 880-901). Im Suchpfad immer `None`.
+    pub chips: Option<PendingChipChoice>,
     /// Bitmaske ueber `tile_id` (Bit k = Platte k) der gezogenen Stapelplatten,
     /// deren Identitaet der Ziehende VOR "stop" kennt (aus seinem eigenen
     /// Rueckgabeblock gezogen; `GameSlot::known_drawn_mask`). Wird nur im
@@ -246,7 +286,7 @@ impl FlatBlocks {
 }
 
 /// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den zwei
-/// exakten Breiten 1768 und 1816 (kein `>=`: ein angeschnittener Block waere
+/// exakten Breiten 1790 und 1838 (kein `>=`: ein angeschnittener Block waere
 /// eine erfundene Sicht).
 pub fn pending_stage_wanted(flat_width: usize) -> bool {
     flat_width == PENDING_STAGE_ONLY_INPUT_SIZE || flat_width == PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE
@@ -358,6 +398,17 @@ fn write_known_drawn_plates(out: &mut [f32], state: &GameState, known_mask: u32)
 /// wirklich ein Stapelzug ohne spaetere Stufe offen ist.
 pub fn pending_stage_values(state: &GameState, stage: EnvStage) -> Vec<f32> {
     let mut out = vec![0.0f32; PENDING_STAGE_VALUES];
+    if let Some(c) = stage.chips {
+        // Chip-Zwischenstufe (nur Tiling-Phase; dort ist keine andere Stufe offen).
+        out[FLAG_CHIP_SELECTION] = 1.0;
+        if c.pattern_row < CHIP_TARGET_ROWS {
+            out[CHIP_TARGET_ROW_OFFSET + c.pattern_row] = 1.0;
+        }
+        for (k, n) in c.chosen.iter().enumerate() {
+            out[CHIP_CHOSEN_OFFSET + k] = *n as f32 / CHIP_KIND_COUNT_SCALE;
+        }
+        return out;
+    }
     if let Some(s) = stage.start {
         out[FLAG_START_ROTATION] = 1.0;
         if let Some(t) = state.dome_display.iter().find(|t| t.tile_id == s.tile_id) {
@@ -426,9 +477,12 @@ mod tests {
 
     #[test]
     fn widths_and_layout() {
-        assert_eq!(PENDING_STAGE_VALUES, 880);
-        assert_eq!(PENDING_STAGE_ONLY_INPUT_SIZE, 1768);
-        assert_eq!(PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, 1816);
+        assert_eq!(PENDING_STAGE_VALUES, 902);
+        assert_eq!(PENDING_STAGE_ONLY_INPUT_SIZE, 1790);
+        assert_eq!(PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, 1838);
+        assert_eq!(FLAG_CHIP_SELECTION, 880);
+        assert_eq!(CHIP_TARGET_ROW_OFFSET, 881);
+        assert_eq!(CHIP_CHOSEN_OFFSET, 887);
         assert_eq!(FLAG_STACK_CHOICE_AFTER_STOP, 151);
         assert_eq!(STACK_DRAWN_PLATES_OFFSET, 152);
         assert_eq!(KNOWN_DRAWN_PLATES_OFFSET, 516);
@@ -437,15 +491,15 @@ mod tests {
         assert_eq!(flat_blocks(crate::features::INPUT_SIZE), none);
         assert_eq!(flat_blocks(884), none);
         assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false });
-        assert_eq!(flat_blocks(1768), FlatBlocks { supply_demand: false, pending_stage: true });
-        assert_eq!(flat_blocks(1816), FlatBlocks { supply_demand: true, pending_stage: true });
-        for w in [888usize, 936, 1768, 1816] {
+        assert_eq!(flat_blocks(1790), FlatBlocks { supply_demand: false, pending_stage: true });
+        assert_eq!(flat_blocks(1838), FlatBlocks { supply_demand: true, pending_stage: true });
+        for w in [888usize, 936, 1790, 1838] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
-        // Die alten Block-Breiten (151er- und 516er-Block) sind keine
+        // Die alten Block-Breiten (151er-, 516er- und 880er-Block) sind keine
         // Block-Breiten mehr: der Bauer liefert fuer sie eine andere Laenge,
         // `BatchEnv::new` weist sie darum ab.
-        for w in [1039usize, 1087, 1404, 1452] {
+        for w in [1039usize, 1087, 1404, 1452, 1768, 1816] {
             assert!(!flat_blocks(w).pending_stage, "Breite {w}");
             assert_ne!(flat_blocks(w).built_width(), w, "Breite {w}");
         }
@@ -460,9 +514,9 @@ mod tests {
         let g = crate::game::Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
         assert_eq!(pending_stage_values(&g.state, EnvStage::default()), vec![0.0; PENDING_STAGE_VALUES]);
         // Das Stapel-Merkmal ohne laufenden Stapelzug schreibt nichts.
-        let st = EnvStage { start: None, stack_choice_after_stop: true, known_drawn_mask: 0 };
+        let st = EnvStage { start: None, stack_choice_after_stop: true, chips: None, known_drawn_mask: 0 };
         assert_eq!(pending_stage_values(&g.state, st), vec![0.0; PENDING_STAGE_VALUES]);
-        let st = EnvStage { start: None, stack_choice_after_stop: false, known_drawn_mask: u32::MAX };
+        let st = EnvStage { start: None, stack_choice_after_stop: false, chips: None, known_drawn_mask: u32::MAX };
         assert_eq!(pending_stage_values(&g.state, st), vec![0.0; PENDING_STAGE_VALUES]);
     }
 

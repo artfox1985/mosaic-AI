@@ -193,7 +193,7 @@ reinzubringen."*
 - **P1 erster Lauf, vorregistriert 2026-11-24 VOR dem Start** (Nutzer: "passt, P1 heute nacht
   starten"):
   - Startnetz `models/alphazero_entity-g1-pv.pth` (= `entity-g1` Epoche 12 mit
-    null-initialisiertem pending-stage-Block, par.8a 1c/1d; Breite nach dem letzten Bau vor P1), Umgebung BatchEnv mit allen Fixes
+    null-initialisiertem pending-stage-Block, par.8a 1c/1d; Flachbreite 1790), Umgebung BatchEnv mit allen Fixes
     aus par.8a (Tiling-/Stapel-IDs, Stufe "stop", Masken-Fix, bekannte Platten, Chip-Wahl).
   - `ppo_train.py`: `--n-envs 256` Partien je Update, `--temperature-other 0.4
     --temperature-tiling 1.0`, sonst Defaults (lr 2e-5, 4 PPO-Epochen, Minibatch 2048, Clip 0,2,
@@ -334,6 +334,18 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Untergrenze fuer heutiges Spiel, keine Aussage ueber einen chipkundigen Spieler. Folge: Bau wie
    entschieden (Reihe, dann Chips einzeln, Zielreihe und gewaehlte Chips im Eingang), nach dem
    laufenden Bau "bekannte Platten", vor P1.
+   **GEBAUT 2026-11-24:** Reihe (395 + Reihe) oeffnet eine Zwischenstufe, dann Chips einzeln je
+   Chip-Art (IDs 226-240, 15 Farbsignaturen, gleiche Chips teilen eine ID), Abschluss 241, solange
+   die Auswahl gueltig und noch erweiterbar ist; Anwenden ueber `apply_bonus_chips_with`. Block um
+   Flag, Zielreihe und gewaehlte Chips je Art auf 902 Werte, Breiten 1790/1838; `entity-g1-pv` neu
+   (888 -> 1790, Logits/Values identisch an 512 Zustaenden; 1768er Netz als
+   `models/alphazero_entity-g1-pv_w1768.pth` umbenannt, Loeschen nur mit Rueckfrage). Befunde: die
+   gierige Regel findet GENAU DANN eine Allokation, wenn es eine gibt (20.000 Zufallszustaende, 0
+   Abweichungen), die Legalitaet der Reihe bleibt also richtig; ueber Einzelschritte erreichbar sind
+   genau `chip_allocations` (5.000/5.000 Zustaende). Abnahme: `cargo test --release` 886 gruen,
+   Paritaet GRUEN (252 nicht-gierige Allokationen an PyGame `apply_tiling_chips_with` gegeben,
+   `batch_env_parity_chips.json`), Anker GRUEN, PPO-Probelauf Kollisionen 0, Chip-Einzelentscheide
+   der lernenden Seite 327/4.786 und 288/4.308 je Update (32 Partien).
    **Abgleich mit menschlichen Logs (Nutzer 2026-11-24: "kannst ja abgleichen mit den
    menschlichen logs"), eingetaktet NACH beiden Bauauftraegen und VOR P1:** `static/log/game_*.log`
    (49 Logs, 48 mit Chip-Vollendungen; 125 menschliche Vollendungen, 137 Zeilen mit

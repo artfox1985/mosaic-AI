@@ -36,8 +36,43 @@ PLANE_W = 6
 # ohne space_index, kollidierte), sondern `features.rs::tiling_cell_action_id`, phasenueberladen
 # in den Stein-Bereich (in der Tiling-Phase nie legal).
 TILING_CELL_ID_RANGE = range(10, 226)   # 10 + pattern_row*36 + row6*6 + col6
-USE_CHIPS_ID_RANGE = range(395, 401)    # 395 + pattern_row
+USE_CHIPS_ID_RANGE = range(395, 401)    # 395 + pattern_row (Stufe 1: Reihe waehlen)
 END_TILING_ID = 1
+
+# Chip-Zwischenstufe nach der Reihenwahl (nur BatchEnv): die Policy waehlt die Chips EINZELN statt der
+# gierigen Engine-Allokation. Spiegel von `features.rs::chip_pick_action_id` / `CHIP_FINISH_ACTION_ID`,
+# phasenueberladen in den Stein-Bereich direkt hinter den Tiling-Zellen. Chip-Art = Farbsignatur:
+# Einzelfarbe c -> Index in TileColor::NORMAL (blau, gelb, rot, schwarz, tuerkis), Paar (a<b) -> 5 + Rang
+# in (0,1), (0,2), ..., (3,4). In der Stufe sind NUR diese IDs legal; "Abschluss" nur, wenn die Auswahl
+# gueltig ist und noch erweitert werden duerfte (sonst wendet die Umgebung sie sofort an).
+CHIP_COLORS = ("blau", "gelb", "rot", "schwarz", "türkis")   # TileColor::value() (tile.rs)
+BONUS_CHIP_KINDS = 15
+CHIP_PICK_ACTION_ID_BASE = 226
+CHIP_PICK_ID_RANGE = range(CHIP_PICK_ACTION_ID_BASE, CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS)   # 226..240
+CHIP_FINISH_ACTION_ID = CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS   # 241
+
+
+def bonus_chip_kind(colors) -> int:
+    """Chip-Art (0..14) aus den Farbnamen eines Chips (Spiegel von `features.rs::bonus_chip_kind_from_sig`)."""
+    pos = sorted({CHIP_COLORS.index(c) for c in colors})
+    if len(pos) == 1:
+        return pos[0]
+    if len(pos) == 2:
+        a, b = pos
+        return 5 + sum(4 - i for i in range(a)) + (b - a - 1)
+    raise ValueError(f"keine Chip-Art fuer {colors!r}")
+
+
+def chip_pick_action_id(kind: int) -> int:
+    """Python-Spiegel von `features.rs::chip_pick_action_id` (nur Chip-Stufe in BatchEnv)."""
+    if not 0 <= kind < BONUS_CHIP_KINDS:
+        raise ValueError(f"Chip-Art {kind}")
+    return CHIP_PICK_ACTION_ID_BASE + kind
+
+
+def chip_kind_from_action_id(action_id: int) -> int:
+    """Umkehrung: Chip-Art. Nur fuer IDs aus CHIP_PICK_ID_RANGE in der Chip-Stufe."""
+    return action_id - CHIP_PICK_ACTION_ID_BASE
 
 
 def tiling_cell_action_id(pattern_row: int, row6: int, col6: int) -> int:

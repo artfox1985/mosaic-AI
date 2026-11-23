@@ -21,6 +21,26 @@
 //! bleibt ihre Liste unveraendert (`DrawStackPeek` und/oder der
 //! `Pass`-Rueckfall), ohne "stop".
 //!
+//! CHIP-VOLLENDUNG IN STUFEN (nur hier, nicht in der Engine; Nutzer-Entscheid
+//! 2026-11-24 "das sollte nicht gierig gewaehlt werden"): die Engine waehlt bei
+//! `TilingMove::UseChips` die Chips gierig (`round_end::greedy_chip_alloc`).
+//! Hier waehlt die Policy erst die Reihe (ID 395 + Reihe, legal wie bisher:
+//! `can_complete_row_with_chips` findet genau dann eine Allokation, wenn es
+//! irgendeine gueltige gibt, Test `greedy_finds_allocation_iff_any_exists`),
+//! dann die Chips EINZELN (`GameSlot::pending_chips`, IDs
+//! `features::chip_pick_action_id`, eine ID je Chip-Art = Farbsignatur). Legal
+//! ist je Schritt jede Art aus der Resthand, mit der die Auswahl noch zu einer
+//! gueltigen Allokation ergaenzt werden kann (`round_end::chip_selection_completable`).
+//! Ist die Auswahl gueltig und nicht mehr erweiterbar, wird sie sofort
+//! angewandt; ist sie gueltig und noch erweiterbar (z.B. 2 farbgleiche bei
+//! einem fehlenden Feld, dazu waere ein dritter beliebiger erlaubt), ist
+//! zusaetzlich "Abschluss" (`features::CHIP_FINISH_ACTION_ID`) legal.
+//! Angewandt wird ueber `round_end::apply_bonus_chips_with` (dieselbe
+//! Regelpruefung), je Art die Chips mit den kleinsten Hand-Indizes; stimmt die
+//! Auswahl mit der gierigen ueberein, ist der Folgezustand bytegleich zu
+//! `apply_bonus_chips_to_row`. Tessa, Suche, Loeser, `action_to_id` und
+//! `NUM_ACTIONS` sind unberuehrt.
+//!
 //! ABSICHTLICH keine eigene Spiellogik: jede Zustandsaenderung laeuft ueber
 //! dieselben Engine-Funktionen wie `PyGame` (py.rs) und die Spielschleife
 //! (`self_play.rs`):
@@ -32,7 +52,8 @@
 //!   `ChooseDrawStackSlot` (`draw_stack_slot_id`).
 //! * Tiling: `round_end::generate_tiling_actions` plus Chip- und Ende-Regel wie
 //!   `self_play.rs::tiling_env_actions` (dort privat, siehe unten), Anwenden per
-//!   `Game::apply_single_tiling` / `Game::apply_tiling`.
+//!   `Game::apply_single_tiling` / `Game::apply_tiling`; Chip-Allokation per
+//!   `round_end::apply_bonus_chips_with` (Abschnitt oben).
 //! * Startsetzung: `game::apply_start_placement`, zweistufig (Slot, dann
 //!   Rotation), dieselbe ID-Bildung wie `net_mcts.rs::start_slot_action_id` /
 //!   `start_rotation_action_id`.
@@ -43,11 +64,12 @@
 //! gibt (`features::features_for_net` -> `state_to_features_2d_direct`): Planes
 //! `[C,6,6]` aus `state_to_planes_direct`, Flachvektor aus
 //! `state_to_features_direct`, bei Modellbreite >= 936 plus Angebots-Bedarfs-
-//! Block (`supply_demand_values_direct`), bei Modellbreite 1768/1816 plus
+//! Block (`supply_demand_values_direct`), bei Modellbreite 1790/1838 plus
 //! Zwischenstufen-Block (`pending_stage.rs`, hier MIT der Startsetzungs-Stufe
 //! aus `GameSlot::pending_start` und der Stapel-Stufe aus
-//! `GameSlot::stack_stopped` und den vor "stop" bekannten gezogenen Platten
-//! aus `GameSlot::known_drawn_mask`, die alle nicht im `GameState` stehen), auf die
+//! `GameSlot::stack_stopped`, den vor "stop" bekannten gezogenen Platten
+//! aus `GameSlot::known_drawn_mask` und der Chip-Stufe aus
+//! `GameSlot::pending_chips`, die alle nicht im `GameState` stehen), auf die
 //! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
 //! Zug. Zwei Abweichungen: (1) bei der Startsetzung des Nicht-Startspielers
@@ -81,11 +103,17 @@ use serde_json::{json, Value};
 use crate::features::{state_to_features_direct, state_to_planes_direct, INPUT_SIZE, NUM_PLANES_CHANNELS};
 use crate::game::{apply_start_placement, determine_winner, drafting_actions, Game, TilingMove};
 use crate::moves::{Action, TakeSource};
-use crate::round_end::{can_complete_row_with_chips, generate_tiling_actions, row_has_open_matching_slot, TilingAction};
+use crate::board::PlayerBoard;
+use crate::features::{bonus_chip_kind_from_sig, bonus_chip_kind_sig, chip_pick_action_id, BONUS_CHIP_KINDS, CHIP_FINISH_ACTION_ID};
+use crate::round_end::{
+    apply_bonus_chips_with, can_complete_row_with_chips, chip_selection_completable, chip_sig, chips_complete,
+    generate_tiling_actions, greedy_chip_alloc, row_has_open_matching_slot, TilingAction,
+};
+use crate::tile::TileColor;
 use crate::scoring::sample_valid_scoring_ids;
 use crate::state::{GameState, Phase};
 use crate::pending_stage::{
-    flat_blocks, EnvStage, PendingStartChoice, PENDING_STAGE_ONLY_INPUT_SIZE,
+    flat_blocks, EnvStage, PendingChipChoice, PendingStartChoice, PENDING_STAGE_ONLY_INPUT_SIZE,
     PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
 };
 use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
@@ -124,8 +152,115 @@ enum Choice {
     /// Stapel-Slot-Wahlen legal.
     StackStop,
     TilingPlace(TilingAction),
+    /// Chip-Vollendung Stufe 1: Reihe waehlen (ID 395 + Reihe, wie
+    /// `action_to_id`). Aendert den `GameState` nicht, oeffnet die
+    /// Chip-Zwischenstufe (`GameSlot::pending_chips`).
     TilingChips { pattern_row: usize },
+    /// Chip-Zwischenstufe: einen Chip der Art `kind` (`features::bonus_chip_kind_from_sig`)
+    /// zur Auswahl nehmen (ID `features::chip_pick_action_id`).
+    ChipPick { kind: usize },
+    /// Chip-Zwischenstufe: die gewaehlte (gueltige, noch erweiterbare) Auswahl
+    /// anwenden (ID `features::CHIP_FINISH_ACTION_ID`).
+    ChipFinish,
     TilingEnd,
+}
+
+/// Chip-Zwischenstufe nach der Reihenwahl (nur `BatchEnv`, nicht im
+/// `GameState`): Zielreihe und die bisher gewaehlten Chips als Zaehler je
+/// Chip-Art. Derselbe Typ geht als `EnvStage::chips` in den Zwischenstufen-Block.
+type PendingChips = PendingChipChoice;
+
+/// Chip-Art jedes Chips der Hand (Index wie `player.bonus_chips`); `None` fuer
+/// eine Signatur ausserhalb der 15 Arten (kommt im Vorrat nicht vor).
+fn hand_chip_kinds(player: &PlayerBoard) -> Vec<Option<usize>> {
+    player.bonus_chips.iter().map(|c| bonus_chip_kind_from_sig(chip_sig(c))).collect()
+}
+
+/// Traegt eine Chip-Art die Reihenfarbe (zweifarbige zaehlen, wenn eine der
+/// beiden passt; docs/engine_manual.md "Spending Bonuschips")?
+fn kind_carries(kind: usize, color: TileColor) -> bool {
+    bonus_chip_kind_sig(kind).map(|m| m & (1u8 << (color as u8)) != 0).unwrap_or(false)
+}
+
+/// Optionen der Chip-Zwischenstufe: (legale Chip-Arten fuer den naechsten
+/// Einzelschritt, ist die bisherige Auswahl schon eine gueltige Allokation).
+/// Legal ist eine Art genau dann, wenn noch ein Chip dieser Art in der Hand
+/// liegt (abzueglich der gewaehlten) und die Auswahl danach noch zu einer
+/// gueltigen Allokation ergaenzt werden kann (`round_end::chip_selection_completable`,
+/// dieselbe Regel wie `round_end::chips_complete`). `None`, wenn die Reihe
+/// nicht (mehr) per Chips komplettierbar ist.
+fn chip_stage_options(player: &PlayerBoard, pc: &PendingChips) -> Option<(Vec<usize>, bool)> {
+    let row = player.pattern_lines.get(pc.pattern_row)?;
+    let color = match row.color {
+        Some(c) if !row.tiles.is_empty() => c,
+        _ => return None,
+    };
+    let missing = row.spaces_left();
+    if missing == 0 || (pc.pattern_row as i32) < player.tiled_max_row {
+        return None;
+    }
+    let mut hand = [0usize; BONUS_CHIP_KINDS];
+    for k in hand_chip_kinds(player).into_iter().flatten() {
+        hand[k] += 1;
+    }
+    let (mut s, mut cb, mut rest, mut rest_cb) = (0usize, 0usize, 0usize, 0usize);
+    for k in 0..BONUS_CHIP_KINDS {
+        let c = pc.chosen[k] as usize;
+        if c > hand[k] {
+            return None;
+        }
+        let carries = kind_carries(k, color);
+        s += c;
+        rest += hand[k] - c;
+        if carries {
+            cb += c;
+            rest_cb += hand[k] - c;
+        }
+    }
+    let mut legal = Vec::new();
+    for k in 0..BONUS_CHIP_KINDS {
+        if hand[k] <= pc.chosen[k] as usize {
+            continue;
+        }
+        let carr = kind_carries(k, color) as usize;
+        if chip_selection_completable(s + 1, cb + carr, missing, rest - 1, rest_cb - carr) {
+            legal.push(k);
+        }
+    }
+    Some((legal, chips_complete(s, cb, missing)))
+}
+
+/// Hand-Indizes einer Auswahl: je Chip-Art die `chosen[k]` Chips mit den
+/// KLEINSTEN Indizes. Genau so verbraucht die gierige Regel
+/// (`round_end::greedy_chip_indices` nimmt stets die ersten passenden Chips der
+/// Resthand), d.h. stimmt die Auswahl als Mehrfachmenge mit der gierigen
+/// ueberein, ist auch der Folgezustand (Resthand samt Reihenfolge und
+/// `chip_id`) derselbe.
+fn chip_selection_indices(player: &PlayerBoard, chosen: &[u8; BONUS_CHIP_KINDS]) -> Vec<usize> {
+    let mut left = *chosen;
+    let mut out = Vec::new();
+    for (i, k) in hand_chip_kinds(player).into_iter().enumerate() {
+        if let Some(k) = k {
+            if left[k] > 0 {
+                left[k] -= 1;
+                out.push(i);
+            }
+        }
+    }
+    out
+}
+
+/// Auswahl als Zaehler je Chip-Art aus Hand-Indizes (fuer den Vergleich mit
+/// der gierigen Allokation).
+fn chip_counts_of(player: &PlayerBoard, indices: &[usize]) -> [u8; BONUS_CHIP_KINDS] {
+    let kinds = hand_chip_kinds(player);
+    let mut out = [0u8; BONUS_CHIP_KINDS];
+    for &i in indices {
+        if let Some(Some(k)) = kinds.get(i) {
+            out[*k] += 1;
+        }
+    }
+    out
 }
 
 /// Wer die offene Startsetzung macht (Nicht-Startspieler zuerst), `None`, wenn
@@ -283,7 +418,21 @@ fn draw_stack_slot_id(state: &GameState, m: &crate::moves::DrawFromStackMove) ->
 /// aus `env.pending_index`/`slot_row`/`slot_col`, und "stop" (`kind`
 /// `stack_stop`, ID `features::DRAW_STACK_STOP_ACTION_ID`; `env.type`
 /// `dome_stack_stop` kennt `action_to_id` NICHT, kein Engine-Zug).
-fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_start: Option<(usize, usize, usize, usize)>) -> Value {
+///
+/// Chip-Zwischenstufe: `kind` `chip_pick` (ID `features::chip_pick_action_id`,
+/// Feld `chip_kind` und `colors`) und `chip_finish` (ID
+/// `features::CHIP_FINISH_ACTION_ID`), beide mit der Zielreihe aus
+/// `pending_chips`; `env.type` `chip_pick`/`chip_finish` kennt `action_to_id`
+/// NICHT. Wird dabei eine Allokation angewandt, haengt `GameSlot::apply_choice`
+/// an den Protokolleintrag `applied_chips` an (Reihe, Hand-Indizes VOR dem
+/// Anwenden, `greedy` = gleich der gierigen Allokation).
+fn choice_to_json(
+    state: &GameState,
+    choice: &Choice,
+    player: usize,
+    pending_start: Option<(usize, usize, usize, usize)>,
+    pending_chips: Option<PendingChips>,
+) -> Value {
     match choice {
         Choice::StartSlot { player: p, tile_id, slot_row, slot_col } => {
             let d = state.dome_display.iter().position(|t| t.tile_id == *tile_id).unwrap_or(0);
@@ -347,6 +496,23 @@ fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_sta
             "kind": "use_chips", "player": player, "pattern_row": pattern_row,
             "env": {"type": "use_chips", "player": player, "pattern_row": pattern_row},
         }),
+        Choice::ChipPick { kind } => {
+            let colors: Vec<&str> = TileColor::NORMAL
+                .iter()
+                .filter(|c| bonus_chip_kind_sig(*kind).map(|m| m & (1u8 << (**c as u8)) != 0).unwrap_or(false))
+                .map(|c| c.value())
+                .collect();
+            json!({
+                "kind": "chip_pick", "player": player, "chip_kind": kind, "colors": colors,
+                "pattern_row": pending_chips.map(|p| p.pattern_row),
+                "env": {"type": "chip_pick", "chip_kind": kind},
+            })
+        }
+        Choice::ChipFinish => json!({
+            "kind": "chip_finish", "player": player,
+            "pattern_row": pending_chips.map(|p| p.pattern_row),
+            "env": {"type": "chip_finish"},
+        }),
         Choice::TilingEnd => json!({
             "kind": "end_tiling", "player": player,
             "env": {"type": "end_tiling"},
@@ -367,6 +533,19 @@ struct GameSlot {
     /// nur noch die Stapel-Slot-Wahlen legal. Jede andere angewandte
     /// Entscheidung setzt es zurueck.
     stack_stopped: bool,
+    /// Chip-Zwischenstufe nach der Reihenwahl (`Choice::TilingChips`): Zielreihe
+    /// und gewaehlte Chips; nur noch Chip-Einzelwahlen (und ggf. Abschluss)
+    /// legal. `None`, sobald die Allokation angewandt ist.
+    pending_chips: Option<PendingChips>,
+    /// Angewandte Chip-Einzelwahlen (`Choice::ChipPick`, inkl. erzwungener).
+    chip_picks: u64,
+    /// Angewandte Abschluss-Aktionen (`Choice::ChipFinish`).
+    chip_finishes: u64,
+    /// Angewandte Chip-Allokationen (Reihen per Chips komplettiert).
+    chip_allocations_applied: u64,
+    /// Davon Allokationen, die als Mehrfachmenge NICHT der gierigen
+    /// (`round_end::greedy_chip_alloc`) entsprechen.
+    chip_allocations_non_greedy: u64,
     /// Bitmaske ueber `tile_id` der gezogenen Platten des laufenden Stapelzugs,
     /// deren Identitaet der Ziehende kennt: Platten aus seinem EIGENEN
     /// Rueckgabeblock (`top_of_pool_returner` == Ziehender, VOR dem Ziehen
@@ -405,7 +584,7 @@ struct GameSlot {
     /// (`pending_stack_draw.len()`, Index 0..=18). Der Basisvektor kodiert von
     /// den gezogenen Platten nur Anzahl und Typ-Zaehler (features.rs
     /// `sight_values_from_state`); die Vorderseiten stehen in diesen
-    /// Zustaenden im Zwischenstufen-Block (Breiten 1768/1816, `pending_stage.rs`).
+    /// Zustaenden im Zwischenstufen-Block (Breiten 1790/1838, `pending_stage.rs`).
     stack_slot_states_by_drawn: [u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
     applied_log: Vec<Value>,
 }
@@ -426,6 +605,11 @@ impl GameSlot {
             first_player,
             pending_start: None,
             stack_stopped: false,
+            pending_chips: None,
+            chip_picks: 0,
+            chip_finishes: 0,
+            chip_allocations_applied: 0,
+            chip_allocations_non_greedy: 0,
             known_drawn_mask: 0,
             stack_draws: 0,
             stack_draws_own_block: 0,
@@ -542,6 +726,18 @@ impl GameSlot {
                         out.push((crate::features::DRAW_STACK_STOP_ACTION_ID, Choice::StackStop));
                     }
                 }
+                Phase::Tiling if self.pending_chips.is_some() => {
+                    // Chip-Zwischenstufe: NUR Einzelwahlen und ggf. Abschluss.
+                    let pc = self.pending_chips.expect("geprueft");
+                    if let Some((legal, valid)) = chip_stage_options(&st.players[st.current_player], &pc) {
+                        for k in legal {
+                            out.push((chip_pick_action_id(k), Choice::ChipPick { kind: k }));
+                        }
+                        if valid {
+                            out.push((CHIP_FINISH_ACTION_ID, Choice::ChipFinish));
+                        }
+                    }
+                }
                 Phase::Tiling => {
                     // Spiegel von `self_play.rs::tiling_env_actions`
                     // (self_play.rs:2410-2450, dort privat): alle Platzierungen,
@@ -569,6 +765,11 @@ impl GameSlot {
                             Some(c) => c,
                             None => continue,
                         };
+                        // Legalitaet ueber die GIERIGE Allokation
+                        // (`can_complete_row_with_chips`): sie findet genau dann
+                        // eine, wenn es irgendeine gueltige gibt (Test
+                        // `greedy_finds_allocation_iff_any_exists`), schliesst also
+                        // keine Reihe aus, die nur nicht-gierig komplettierbar waere.
                         if row_has_open_matching_slot(player, ri, color) {
                             let id = id_from_env(&json!({ "type": "use_chips", "pattern_row": ri }));
                             out.push((id, Choice::TilingChips { pattern_row: ri }));
@@ -631,7 +832,7 @@ impl GameSlot {
         let pi = self.game.state.current_player;
         if record {
             let actor = self.to_move().max(0) as usize;
-            self.applied_log.push(choice_to_json(&self.game.state, &choice, actor, self.pending_start));
+            self.applied_log.push(choice_to_json(&self.game.state, &choice, actor, self.pending_start, self.pending_chips));
         }
         // "stop" gilt nur bis zur naechsten Entscheidung (der Stapelwahl).
         self.stack_stopped = matches!(choice, Choice::StackStop);
@@ -665,9 +866,34 @@ impl GameSlot {
             },
             Choice::Draft(a) => self.game.apply_drafting(&a),
             Choice::TilingPlace(ta) => self.game.apply_single_tiling(pi, &ta).map(|_| ()),
-            Choice::TilingChips { pattern_row } => self
-                .game
-                .apply_tiling(&TilingMove::UseChips { player: pi, pattern_row }, &mut self.rng),
+            Choice::TilingChips { pattern_row } => {
+                // Stufe 1: nur die Zielreihe merken, kein Engine-Zug.
+                if self.game.state.phase != Phase::Tiling || self.pending_chips.is_some() {
+                    Err("Chip-Reihenwahl ausserhalb der Tiling-Phase oder in offener Chip-Stufe".to_string())
+                } else {
+                    self.pending_chips = Some(PendingChips { pattern_row, chosen: [0; BONUS_CHIP_KINDS] });
+                    Ok(())
+                }
+            }
+            Choice::ChipPick { kind } => match self.pending_chips.as_mut() {
+                Some(pc) if (pc.chosen[kind] as usize) < u8::MAX as usize => {
+                    pc.chosen[kind] += 1;
+                    self.chip_picks += 1;
+                    // Gueltig und nicht mehr erweiterbar: sofort anwenden (eine
+                    // Abschluss-Aktion waere die einzige legale Entscheidung).
+                    let pc = *pc;
+                    match chip_stage_options(&self.game.state.players[pi], &pc) {
+                        Some((legal, true)) if legal.is_empty() => self.apply_chip_selection(pi, record),
+                        Some((_, _)) => Ok(()),
+                        None => Err("Chip-Stufe ohne komplettierbare Reihe".to_string()),
+                    }
+                }
+                _ => Err("Chip-Einzelwahl ohne offene Chip-Stufe".to_string()),
+            },
+            Choice::ChipFinish => {
+                self.chip_finishes += 1;
+                self.apply_chip_selection(pi, record)
+            }
             Choice::TilingEnd => self.game.apply_tiling(&TilingMove::EndTiling { player: pi }, &mut self.rng),
         };
         if let Err(e) = res {
@@ -702,6 +928,38 @@ impl GameSlot {
                 self.game.state.round_number
             ));
         }
+    }
+
+    /// Wendet die Auswahl der offenen Chip-Stufe an (`round_end::apply_bonus_chips_with`,
+    /// dieselbe Regelpruefung wie die Engine) und schliesst die Stufe. Mit
+    /// `record` haengt es `applied_chips` an den letzten Protokolleintrag.
+    fn apply_chip_selection(&mut self, pi: usize, record: bool) -> Result<(), String> {
+        let pc = self.pending_chips.take().ok_or_else(|| "keine offene Chip-Stufe".to_string())?;
+        let player = &self.game.state.players[pi];
+        let indices = chip_selection_indices(player, &pc.chosen);
+        let greedy = greedy_chip_alloc(player, pc.pattern_row).map(|g| chip_counts_of(player, &g)) == Some(pc.chosen);
+        let label = crate::round_end::chips_label(player, &indices);
+        if !apply_bonus_chips_with(&mut self.game.state.players[pi], pc.pattern_row, &indices) {
+            return Err(format!("Chip-Auswahl {:?} komplettiert Reihe {} nicht", pc.chosen, pc.pattern_row + 1));
+        }
+        // Logzeile wie `Game::apply_tiling` (game.rs, Zweig `UseChips`).
+        let name = self.game.state.players[pi].name.clone();
+        self.game.state.log_event(format!(
+            "🎴 {name} komplettiert Reihe {} vollständig mit Bonus-Chips ({label})!",
+            pc.pattern_row + 1
+        ));
+        self.chip_allocations_applied += 1;
+        if !greedy {
+            self.chip_allocations_non_greedy += 1;
+        }
+        if record {
+            if let Some(last) = self.applied_log.last_mut() {
+                last["applied_chips"] = json!({
+                    "pattern_row": pc.pattern_row, "indices": indices, "greedy": greedy,
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Erzwungene Entscheidungen (genau eine ID) und, ohne `start_by_policy`,
@@ -805,6 +1063,7 @@ impl GameSlot {
                 slot_col,
             }),
             stack_choice_after_stop: self.stack_stopped,
+            chips: self.pending_chips,
             known_drawn_mask: if drawing_before_stop { self.known_drawn_mask } else { 0 },
         };
         crate::features::append_flat_blocks(&mut f, flat.len(), st, stage);
@@ -973,7 +1232,7 @@ impl BatchEnv {
     }
 
     /// Zusatzbloecke einer Modell-Flachbreite in Puffer-Reihenfolge, z.B.
-    /// `["supply_demand", "pending_stage"]` fuer 1816 (`pending_stage::flat_blocks`).
+    /// `["supply_demand", "pending_stage"]` fuer 1838 (`pending_stage::flat_blocks`).
     /// Ein Netz mit Breite w1 kann aus dem Puffer eines Netzes mit Breite w2
     /// per Kuerzung bedient werden, wenn seine Liste ein Praefix der anderen ist.
     #[staticmethod]
@@ -990,7 +1249,7 @@ impl BatchEnv {
     }
 
     /// Flach-Breite, die ein Modell mit diesen Zusatzbloecken hat (Basis 888,
-    /// + 48 E4, + 880 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
+    /// + 48 E4, + 902 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
     #[staticmethod]
     fn flat_width_with(supply_demand: bool, pending_stage: bool) -> usize {
         crate::pending_stage::FlatBlocks { supply_demand, pending_stage }.built_width()
@@ -1198,7 +1457,8 @@ impl BatchEnv {
 
     /// Zaehler je Partie: Agenten-Entscheide, erzwungene, ID-Kollisionen
     /// (gesamt und davon in der Tiling-Phase), Stapel-Ziehungen (gesamt,
-    /// davon aus eigenem bzw. fremdem bekannten Rueckgabeblock).
+    /// davon aus eigenem bzw. fremdem bekannten Rueckgabeblock), Chip-Stufe
+    /// (Einzelwahlen, Abschluesse, angewandte Allokationen, davon nicht gierig).
     fn stats_json(&self) -> String {
         json!({
             "decisions": self.slots.iter().map(|s| s.decisions).collect::<Vec<_>>(),
@@ -1210,6 +1470,10 @@ impl BatchEnv {
             "stack_draws": self.slots.iter().map(|s| s.stack_draws).collect::<Vec<_>>(),
             "stack_draws_own_block": self.slots.iter().map(|s| s.stack_draws_own_block).collect::<Vec<_>>(),
             "stack_draws_foreign_block": self.slots.iter().map(|s| s.stack_draws_foreign_block).collect::<Vec<_>>(),
+            "chip_picks": self.slots.iter().map(|s| s.chip_picks).collect::<Vec<_>>(),
+            "chip_finishes": self.slots.iter().map(|s| s.chip_finishes).collect::<Vec<_>>(),
+            "chip_allocations_applied": self.slots.iter().map(|s| s.chip_allocations_applied).collect::<Vec<_>>(),
+            "chip_allocations_non_greedy": self.slots.iter().map(|s| s.chip_allocations_non_greedy).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -1230,7 +1494,7 @@ impl BatchEnv {
             .choices
             .iter()
             .map(|(id, c)| {
-                let mut v = choice_to_json(&s.game.state, c, actor, s.pending_start);
+                let mut v = choice_to_json(&s.game.state, c, actor, s.pending_start, s.pending_chips);
                 v["id"] = json!(id);
                 v
             })
@@ -1552,6 +1816,11 @@ mod tests {
                 first_player: self.first_player,
                 pending_start: self.pending_start,
                 stack_stopped: self.stack_stopped,
+                pending_chips: self.pending_chips,
+                chip_picks: self.chip_picks,
+                chip_finishes: self.chip_finishes,
+                chip_allocations_applied: self.chip_allocations_applied,
+                chip_allocations_non_greedy: self.chip_allocations_non_greedy,
                 known_drawn_mask: self.known_drawn_mask,
                 stack_draws: self.stack_draws,
                 stack_draws_own_block: self.stack_draws_own_block,
@@ -1586,6 +1855,7 @@ mod tests {
             !self.done
                 && (self.pending_start.is_some()
                     || self.stack_stopped
+                    || self.pending_chips.is_some()
                     || st.pending_dome_choice.is_some()
                     || st.pending_return_order.is_some()
                     || st.pending_moon_order.is_some())
@@ -1629,6 +1899,8 @@ mod tests {
             Choice::Draft(Action::ChooseReturnFirst(_)) => Some("return_first"),
             Choice::Draft(Action::ChooseMoonTop(_)) => Some("moon_top"),
             Choice::Draft(Action::Stone(_)) => Some("stone"),
+            Choice::TilingChips { .. } => Some("chip_row"),
+            Choice::ChipPick { .. } => Some("chip_pick"),
             _ => None,
         }
     }
@@ -1636,7 +1908,7 @@ mod tests {
     /// Gegenstueck zum Blindheitsbeleg (`tools/probes/hidden_stage_probe.py`):
     /// fuer Zufallszustaende werden ALLE legalen ersten Stufen einzeln
     /// angewandt; jede, nach der eine Zwischenstufe offen ist, muss mit dem
-    /// Block (Breite 1768) einen anderen Flachvektor ergeben als jede andere
+    /// Block (Breite 1790) einen anderen Flachvektor ergeben als jede andere
     /// erste Stufe desselben Zustands. Gezaehlt wird zusaetzlich, wie viele
     /// dieser Paare OHNE Block (888) gleich waeren -- das sind die Faelle, die
     /// der Block erst unterscheidbar macht (muss > 0 sein, sonst ist der Test
@@ -1726,7 +1998,7 @@ mod tests {
         );
         assert!(legacy_checked > 0);
         assert!(hidden_checked > 0, "kein Zieh-Zustand vor stop geprueft");
-        for kind in ["start_slot", "dome_slot", "stack_slot", "return_first", "moon_top"] {
+        for kind in ["start_slot", "dome_slot", "stack_slot", "return_first", "moon_top", "chip_row", "chip_pick"] {
             let (n, blind) = pairs.get(kind).copied().unwrap_or((0, 0));
             assert!(n > 0, "Art {kind}: keine Paare erzeugt -- Test deckt sie nicht ab");
             if kind != "moon_top" {
@@ -1738,12 +2010,12 @@ mod tests {
     /// Stapelzug in zwei Stufen (Modulkopf, `pending_stage.rs` Abschnitt
     /// "Stufe Stapelwahl nach Aufhoeren"). Je Seed an der ersten Stelle, an
     /// der ein Stapelzug beginnen kann, auf Kopien:
-    /// (a) VOR "stop" ist der Eingang (Flach 888/936/1768/1816, Planes, Maske)
+    /// (a) VOR "stop" ist der Eingang (Flach 888/936/1790/1838, Planes, Maske)
     ///     unabhaengig von den Vorderseiten: Zwilling mit einer gezogenen
     ///     Platte, die gegen eine TYPGLEICHE Platte aus dem unbekannten
     ///     Stapelpraefix getauscht ist (gleiche Rueckseiten, gleiche
     ///     Gesamtmenge verdeckter Platten);
-    /// (b) NACH "stop" unterscheiden sich die beiden Eingaenge (Breite 1768),
+    /// (b) NACH "stop" unterscheiden sich die beiden Eingaenge (Breite 1790),
     ///     Flag 151 steht, die gezogenen Platten stehen in `pending_index`-
     ///     Reihenfolge im Block;
     /// (c) im Zieh-Zustand sind nur Peek (405) und "stop" (172) legal, nach
@@ -1867,7 +2139,7 @@ mod tests {
                         if k < drawn.len() {
                             let tile = pool.iter().find(|t| t.tile_id == drawn[k]).unwrap();
                             // Einzelplatten-Referenz: Block eines Zustands mit genau dieser Platte.
-                            let st = EnvStage { start: None, stack_choice_after_stop: true, known_drawn_mask: 0 };
+                            let st = EnvStage { start: None, stack_choice_after_stop: true, chips: None, known_drawn_mask: 0 };
                             let mut one = f2.game.state.clone();
                             one.pending_stack_draw = vec![tile.clone()];
                             let want = crate::pending_stage::pending_stage_values(&one, st);
@@ -2015,7 +2287,7 @@ mod tests {
             assert_eq!(v[MASK + o0.tile_id], 0.0, "Seed {seed}: o0 noch im Pool?");
             let mut one = slot.game.state.clone();
             one.pending_stack_draw = vec![o0.clone()];
-            let st1 = EnvStage { start: None, stack_choice_after_stop: false, known_drawn_mask: 1u32 << o0.tile_id };
+            let st1 = EnvStage { start: None, stack_choice_after_stop: false, chips: None, known_drawn_mask: 1u32 << o0.tile_id };
             let want = crate::pending_stage::pending_stage_values(&one, st1);
             let k0 = KNOWN_DRAWN_PLATES_OFFSET;
             assert_eq!(&v[INPUT_SIZE + k0..INPUT_SIZE + k0 + PLATE_PATTERN_VALUES], &want[k0..k0 + PLATE_PATTERN_VALUES]);
@@ -2070,7 +2342,7 @@ mod tests {
                     assert_eq!(f2.known_drawn_mask, 0, "Seed {seed}: Maske nach der Wahl");
                 }
             }
-            assert!(STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES + KNOWN_DRAWN_PLATES_OFFSET == PENDING_STAGE_VALUES);
+            assert!(STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES + KNOWN_DRAWN_PLATES_OFFSET == crate::pending_stage::FLAG_CHIP_SELECTION);
         }
         eprintln!("known_drawn: {built} hergestellte Zustaende, {twins_u} Zwillinge U, {twins_k} Zwillinge K");
         assert!(twins_u >= 10 && twins_k >= 10, "zu wenige Zwillinge: U {twins_u}, K {twins_k}");
@@ -2095,5 +2367,254 @@ mod tests {
             "known_block_draw_frequency: {games} Zufallspartien, {draws} Ziehungen, \
              davon {own} aus eigenem Block, {foreign} aus fremdem Block"
         );
+    }
+
+    // ── Chip-Einzelwahl (Chip-Zwischenstufe) ─────────────────────────────────
+
+    /// Zufaellige Hand (Teilmenge des Vorrats in Zufallsreihenfolge) und eine
+    /// unvollstaendige Reihe mit mindestens einem Stein.
+    fn random_chip_player(rng: &mut StdRng, max_hand: usize) -> (PlayerBoard, usize) {
+        use rand::seq::SliceRandom;
+        use rand::RngExt;
+        let mut pool = crate::dome::build_bonus_chip_pool();
+        pool.shuffle(rng);
+        let n = rng.random_range(0..=max_hand);
+        let mut p = PlayerBoard::new(0, "P");
+        p.bonus_chips = pool.into_iter().take(n).collect();
+        let row = rng.random_range(1..6usize); // Kapazitaet row+1 >= 2
+        let filled = rng.random_range(1..=row);
+        let color = *TileColor::NORMAL.choose(rng).unwrap();
+        p.pattern_lines[row].add_tiles(&vec![color; filled]);
+        (p, row)
+    }
+
+    /// Alle Auswahlen (Zaehler je Chip-Art), die ueber Einzelschritte als
+    /// gueltige Allokation erreichbar sind, plus Zahl der Knoten, an denen eine
+    /// gueltige Auswahl noch erweitert werden durfte.
+    fn reachable_chip_outcomes(p: &PlayerBoard, row: usize) -> (std::collections::BTreeSet<[u8; BONUS_CHIP_KINDS]>, u64) {
+        let mut out = std::collections::BTreeSet::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut extendable_valid = 0u64;
+        let mut stack = vec![PendingChips { pattern_row: row, chosen: [0; BONUS_CHIP_KINDS] }];
+        while let Some(pc) = stack.pop() {
+            if !seen.insert(pc.chosen) {
+                continue;
+            }
+            let Some((legal, valid)) = chip_stage_options(p, &pc) else { continue };
+            if valid {
+                out.insert(pc.chosen);
+                if !legal.is_empty() {
+                    extendable_valid += 1;
+                }
+            }
+            for k in legal {
+                let mut q = pc;
+                q.chosen[k] += 1;
+                stack.push(q);
+            }
+        }
+        (out, extendable_valid)
+    }
+
+    /// Befund 1: die gierige Allokation findet GENAU DANN eine, wenn es
+    /// irgendeine gueltige gibt (`chip_allocations`, vollstaendige Aufzaehlung
+    /// bis 14 Chips). Die Reihen-Legalitaet ueber `can_complete_row_with_chips`
+    /// schliesst also keine nur nicht-gierig komplettierbare Reihe aus.
+    #[test]
+    fn greedy_finds_allocation_iff_any_exists() {
+        let mut rng = StdRng::seed_from_u64(0xC41F);
+        let (mut states, mut completable, mut multi) = (0u64, 0u64, 0u64);
+        for _ in 0..20_000 {
+            let (p, row) = random_chip_player(&mut rng, 12);
+            let allocs = crate::round_end::chip_allocations(&p, row);
+            let greedy = greedy_chip_alloc(&p, row);
+            assert_eq!(greedy.is_some(), !allocs.is_empty(), "Hand {:?}, Reihe {row}", p.bonus_chips);
+            states += 1;
+            completable += (!allocs.is_empty()) as u64;
+            multi += (allocs.len() > 1) as u64;
+        }
+        eprintln!("greedy_iff_any: {states} Zustaende, {completable} komplettierbar, {multi} mit > 1 Allokation");
+        assert!(completable > 1000 && multi > 100, "Stichprobe zu duenn");
+    }
+
+    /// Ueber Einzelschritte erreichbare Allokationen = `chip_allocations` bis
+    /// auf Duplikate (gleiche Mehrfachmenge von Chip-Arten), an vielen
+    /// Zustaenden; jede erreichbare Auswahl komplettiert die Reihe ueber
+    /// `apply_bonus_chips_with`. Befund 2: gezaehlt, wie oft eine gueltige
+    /// Auswahl noch erweitert werden darf (dann ist "Abschluss" noetig).
+    #[test]
+    fn chip_steps_reach_exactly_chip_allocations() {
+        let mut rng = StdRng::seed_from_u64(0xC42F);
+        let (mut states, mut outcomes, mut non_greedy, mut extendable) = (0u64, 0u64, 0u64, 0u64);
+        for _ in 0..5_000 {
+            let (p, row) = random_chip_player(&mut rng, 10);
+            let want: std::collections::BTreeSet<[u8; BONUS_CHIP_KINDS]> = crate::round_end::chip_allocations(&p, row)
+                .iter()
+                .map(|a| chip_counts_of(&p, a))
+                .collect();
+            let (got, ext) = reachable_chip_outcomes(&p, row);
+            assert_eq!(got, want, "Hand {:?}, Reihe {row}", p.bonus_chips);
+            let greedy = greedy_chip_alloc(&p, row).map(|g| chip_counts_of(&p, &g));
+            for c in &got {
+                let idx = chip_selection_indices(&p, c);
+                assert_eq!(chip_counts_of(&p, &idx), *c);
+                let mut q = p.clone();
+                assert!(apply_bonus_chips_with(&mut q, row, &idx), "Auswahl {c:?} nicht anwendbar");
+                assert!(q.pattern_lines[row].is_complete());
+                if Some(*c) == greedy {
+                    // Gleiche Mehrfachmenge -> gleicher Folgezustand wie die gierige Regel.
+                    let mut g = p.clone();
+                    assert!(crate::round_end::apply_bonus_chips_to_row(&mut g, row));
+                    assert_eq!(format!("{:?}", g.bonus_chips), format!("{:?}", q.bonus_chips));
+                } else {
+                    non_greedy += 1;
+                }
+            }
+            states += 1;
+            outcomes += got.len() as u64;
+            extendable += ext;
+        }
+        eprintln!(
+            "chip_steps: {states} Zustaende, {outcomes} erreichbare Allokationen (davon {non_greedy} nicht gierig), \
+             {extendable} gueltige, noch erweiterbare Auswahlen"
+        );
+        assert!(non_greedy > 0 && extendable > 0);
+    }
+
+    /// Gegenfall `tiling_solver::tests::greedy_chip_alloc_tradeoff_in_contention`:
+    /// gierig verbrennt Reihe 3 beide Doppel-Chips [blau,rot], danach ist Reihe
+    /// 4 nicht mehr zahlbar. In `BatchEnv` ist die bessere Allokation waehlbar:
+    /// Reihe 3 mit [rot] + [blau,rot], dann Reihe 4 mit [blau] + [blau,rot].
+    #[test]
+    fn contention_case_better_allocation_is_choosable() {
+        use crate::dome::BonusChip;
+        use crate::tile::TileColor::{Blau, Rot};
+        let mut slot = GameSlot::new(7, 0, false);
+        {
+            let s = &mut slot.game.state;
+            for p in s.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            s.phase = Phase::Tiling;
+            s.current_player = 0;
+            let tile = crate::dome::build_dome_tile_pool()[2].clone();
+            let p = &mut s.players[0];
+            p.dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+            p.pattern_lines[2].add_tiles(&[Rot, Rot]);
+            p.pattern_lines[3].add_tiles(&[Blau, Blau, Blau]);
+            p.bonus_chips = vec![
+                BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
+                BonusChip { chip_id: 1, colors: vec![Blau, Rot] },
+                BonusChip { chip_id: 2, colors: vec![Blau] },
+                BonusChip { chip_id: 3, colors: vec![Rot] },
+            ];
+        }
+        slot.refresh_choices();
+        let kind = |c: &[TileColor]| {
+            bonus_chip_kind_from_sig(c.iter().fold(0u8, |m, x| m | (1u8 << (*x as u8)))).unwrap()
+        };
+        let (k_r, k_b, k_br) = (kind(&[Rot]), kind(&[Blau]), kind(&[Blau, Rot]));
+        let ids = |s: &GameSlot| s.choices.iter().map(|(id, _)| *id).collect::<Vec<_>>();
+        // Reihe 3 (idx 2) waehlen: nur Chip-Einzelwahlen danach, Block zeigt Zielreihe.
+        assert!(ids(&slot).contains(&397), "Reihe 3 per Chips legal: {:?}", ids(&slot));
+        slot.step(397, false, true, true);
+        assert_eq!(slot.pending_chips.map(|p| p.pattern_row), Some(2));
+        let w = crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE;
+        let f = slot.observe_flat(w);
+        let b = INPUT_SIZE;
+        assert_eq!(f[b + crate::pending_stage::FLAG_CHIP_SELECTION], 1.0);
+        assert_eq!(f[b + crate::pending_stage::CHIP_TARGET_ROW_OFFSET + 2], 1.0);
+        let mut picks = ids(&slot);
+        picks.sort_unstable();
+        let mut want = vec![chip_pick_action_id(k_r), chip_pick_action_id(k_b), chip_pick_action_id(k_br)];
+        want.sort_unstable();
+        assert_eq!(picks, want, "alle drei Arten waehlbar (blau als 3-beliebig-Anteil)");
+        slot.step(chip_pick_action_id(k_r), false, true, true);
+        let f = slot.observe_flat(w);
+        assert_eq!(f[b + crate::pending_stage::CHIP_CHOSEN_OFFSET + k_r], 0.5, "ein [rot] gewaehlt");
+        slot.step(chip_pick_action_id(k_br), false, true, true);
+        // {rot, blau+rot} ist gueltig, darf aber noch erweitert werden: Abschluss legal.
+        assert!(ids(&slot).contains(&CHIP_FINISH_ACTION_ID), "{:?}", ids(&slot));
+        slot.step(CHIP_FINISH_ACTION_ID, false, true, true);
+        assert!(slot.pending_chips.is_none());
+        assert_eq!(slot.applied_log.last().unwrap()["applied_chips"]["greedy"], json!(false));
+        assert!(slot.game.state.players[0].pattern_lines[2].is_complete());
+        // Reihe 4 (idx 3) ist jetzt noch zahlbar: [blau] + [blau,rot].
+        assert!(ids(&slot).contains(&398), "Reihe 4 per Chips legal: {:?}", ids(&slot));
+        slot.step(398, false, true, true);
+        slot.step(chip_pick_action_id(k_b), false, true, true);
+        slot.step(chip_pick_action_id(k_br), false, true, true);
+        // Gueltig und Hand leer: sofort angewandt, ohne Abschluss.
+        assert!(slot.pending_chips.is_none());
+        assert!(slot.game.state.players[0].pattern_lines[3].is_complete());
+        assert!(slot.game.state.players[0].bonus_chips.is_empty());
+        assert_eq!(slot.chip_allocations_applied, 2);
+        assert_eq!(slot.chip_allocations_non_greedy, 1, "Reihe 4 mit dem Rest ist zugleich die gierige Wahl");
+        assert_eq!(slot.chip_finishes, 1);
+        assert_eq!(slot.chip_picks, 4);
+        assert!(!slot.done && slot.error.is_none());
+    }
+
+    /// Zufallspartien: die Chip-Stufe tritt auf, nicht-gierige Allokationen
+    /// werden angewandt, keine Partie bricht ab, in der Stufe sind nur
+    /// Chip-IDs legal, und ausserhalb der Stufe ist der Chip-Teil des Blocks 0.
+    #[test]
+    fn chip_stage_in_random_games() {
+        let (mut applied, mut non_greedy, mut picks, mut stage_states) = (0u64, 0u64, 0u64, 0u64);
+        let w = crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE;
+        let chip_block = INPUT_SIZE + crate::pending_stage::FLAG_CHIP_SELECTION..w;
+        for seed in 0..60u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0xC0C0);
+            while !slot.done {
+                let f = slot.observe_flat(w);
+                if slot.pending_chips.is_some() {
+                    stage_states += 1;
+                    assert_eq!(f[INPUT_SIZE + crate::pending_stage::FLAG_CHIP_SELECTION], 1.0);
+                    for (id, c) in &slot.choices {
+                        assert!(matches!(c, Choice::ChipPick { .. } | Choice::ChipFinish), "{c:?}");
+                        assert!((226..=241).contains(id));
+                    }
+                } else {
+                    assert!(f[chip_block.clone()].iter().all(|x| *x == 0.0), "Seed {seed}: Chip-Block ausserhalb der Stufe");
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, true, false);
+            }
+            assert!(!slot.truncated, "Seed {seed}: {:?}", slot.error);
+            assert_eq!(slot.tiling_id_collisions, 0);
+            applied += slot.chip_allocations_applied;
+            non_greedy += slot.chip_allocations_non_greedy;
+            picks += slot.chip_picks;
+        }
+        eprintln!(
+            "chip_stage_random: {stage_states} Stufen-Zustaende, {picks} Einzelwahlen, {applied} Allokationen, \
+             davon {non_greedy} nicht gierig"
+        );
+        assert!(applied > 0 && non_greedy > 0);
+    }
+
+    #[test]
+    fn chip_kind_ids_roundtrip() {
+        let mut sigs = std::collections::HashSet::new();
+        for k in 0..BONUS_CHIP_KINDS {
+            let sig = bonus_chip_kind_sig(k).unwrap();
+            assert_eq!(bonus_chip_kind_from_sig(sig), Some(k));
+            assert!(sigs.insert(sig));
+            let id = chip_pick_action_id(k);
+            assert!((226..=240).contains(&id));
+            assert_eq!(crate::features::chip_kind_from_action_id(id), Some(k));
+        }
+        assert_eq!(bonus_chip_kind_sig(BONUS_CHIP_KINDS), None);
+        assert_eq!(crate::features::chip_kind_from_action_id(225), None);
+        assert_eq!(crate::features::chip_kind_from_action_id(CHIP_FINISH_ACTION_ID), None);
+        // Jeder Chip des Vorrats hat eine Art; 10 verschiedene Arten.
+        let pool: std::collections::HashSet<usize> = crate::dome::build_bonus_chip_pool()
+            .iter()
+            .map(|c| bonus_chip_kind_from_sig(chip_sig(c)).expect("Art"))
+            .collect();
+        assert_eq!(pool.len(), 10);
     }
 }
