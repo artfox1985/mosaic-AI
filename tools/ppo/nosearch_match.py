@@ -1,0 +1,190 @@
+# -*- coding: utf-8 -*-
+"""tools/ppo/nosearch_match.py -- gepaarte Partien zweier Netze OHNE Suche ueber BatchEnv.
+
+Zweck: Staerkevergleich in der suchfreien Entity-Linie (PREREG_ppo_entity_training.md par.5 P1:
+"Siegquote gegen das eingefrorene Startnetz, beide ohne Suche, gepaart, Blockgroesse 5"; erster
+Einsatz par.2a, Gen1 `_brierbest` gegen Epoche 12).
+
+Paarung: jeder Seed wird zweimal gespielt, A einmal auf Sitz 0 und einmal auf Sitz 1 (Startspieler
+je Seed fest). Ein Paar = diese zwei Partien. Bloecke aus `--block-size` Paaren; Block-z ueber den
+Siegeranteil von A je Block (`gating_block_z.block_z`), dazu Punkte und Margin auf Block-Ebene.
+
+Zugwahl: `--temperature 0` (Default) = argmax ueber die legalen IDs, damit ist ein Paar
+deterministisch; `> 0` = Sampling mit dieser Temperatur (Seed `--seed`).
+
+Achtung, Tiling: BatchEnv entscheidet ALLE Phasen ueber die Policy, auch das Tiling. Netze aus
+ueberwachtem Training haben fuer Tiling-IDs nie ein Policy-Ziel gesehen (Policy-Gewicht 0), ihre
+Tiling-Wahl ist also ungelernt. Ein Vergleich zweier solcher Netze misst deshalb Drafting UND
+ungelerntes Tiling.
+
+    python -u tools/ppo/nosearch_match.py --a models/alphazero_X.pth --b models/alphazero_Y.pth \
+        --pairs 1000 --out evaluations/artifacts/nosearch_X_vs_Y.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import pathlib
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+for _p in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "ppo"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+import batch_env_api as api  # noqa: E402
+import ppo_math as pm  # noqa: E402
+
+
+def load_net(path: str, device):
+    import neural_net
+    ckpt = torch.load(path, map_location="cpu", weights_only=False)
+    model, encoder = neural_net.build_model_from_checkpoint(ckpt)
+    if encoder != "2d":
+        raise SystemExit(f"{path}: Encoder {encoder!r}; BatchEnv liefert Planes+Flach (2d).")
+    flat_in, planes_c = neural_net.model_input_widths(model, encoder)
+    model.to(device).eval()
+    return model, flat_in, planes_c
+
+
+def choose(model, ob, idx, n_actions, device, temperature, gen):
+    xp = torch.from_numpy(np.ascontiguousarray(ob.planes[idx])).to(device)
+    xf = torch.from_numpy(np.ascontiguousarray(ob.flat[idx])).to(device)
+    logits = model(xp, xf)[0]
+    if logits.shape[1] < n_actions:
+        pad = torch.full((logits.shape[0], n_actions - logits.shape[1]), pm.MASK_FILL,
+                         device=logits.device, dtype=logits.dtype)
+        logits = torch.cat([logits, pad], dim=1)
+    mask = torch.from_numpy(ob.mask[idx]).to(device)
+    if temperature <= 0:
+        return logits.masked_fill(~mask, pm.MASK_FILL).argmax(dim=1).cpu().numpy()
+    logp = pm.masked_log_probs(logits, mask, temperature)
+    return torch.multinomial(logp.exp(), 1, generator=gen).squeeze(1).cpu().numpy()
+
+
+def mean_se(xs):
+    n = len(xs)
+    m = sum(xs) / n
+    if n < 2:
+        return m, None
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
+    return m, sd / math.sqrt(n)
+
+
+def main(argv=None) -> int:
+    from gating_block_z import block_z
+    from runtime_block import laufzeit_block
+    import mosaic_rust
+
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--a", required=True, help="Checkpoint A (.pth)")
+    ap.add_argument("--b", required=True, help="Checkpoint B (.pth)")
+    ap.add_argument("--pairs", type=int, default=1000, help="Paare (Vielfaches von --block-size)")
+    ap.add_argument("--block-size", type=int, default=5)
+    ap.add_argument("--n-envs", type=int, default=512, help="Partien je Rollout-Stapel (gerade)")
+    ap.add_argument("--seed", type=int, default=20265401)
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--threads", type=int, default=0, help="rayon-Threads der Umgebung, 0 = alle")
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args(argv)
+    if args.pairs % args.block_size:
+        raise SystemExit(f"--pairs {args.pairs} ist kein Vielfaches von --block-size {args.block_size}")
+    if args.n_envs % 2:
+        raise SystemExit("--n-envs muss gerade sein (je Seed zwei Partien)")
+
+    t0, c0 = time.monotonic(), time.process_time()
+    device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available())
+                          else ("cpu" if args.device == "auto" else args.device))
+    gen = torch.Generator(device=device)
+    gen.manual_seed(args.seed)
+    net_a, fa, pa = load_net(args.a, device)
+    net_b, fb, pb = load_net(args.b, device)
+    if (fa, pa) != (fb, pb):
+        raise SystemExit(f"Eingangsbreiten verschieden: A {(fa, pa)}, B {(fb, pb)}")
+
+    seeds_all = [args.seed * 1_000_003 + i for i in range(args.pairs)]
+    per_pair = []  # je Paar: A-Siege (0..2), A-Punkte, B-Punkte, A-Margin, abgeschnitten
+    env = None
+    for start in range(0, args.pairs, args.n_envs // 2):
+        chunk = seeds_all[start:start + args.n_envs // 2]
+        n = 2 * len(chunk)
+        if env is None or env.num_games != n:
+            env = mosaic_rust.BatchEnv(n, planes_channels=pa, flat_width=fa, threads=args.threads)
+            api.check_phase_codes(env)
+        seeds = [s for s in chunk for _ in (0, 1)]
+        first = [s % 2 for s in seeds]
+        a_seat = np.array([0, 1] * len(chunk), dtype=np.int64)
+        env.reset(seeds, first)
+        n_actions = env.num_actions
+        while True:
+            ob = api.observe(env)
+            live = ~ob.done
+            if not live.any():
+                break
+            actions = np.full(n, -1, dtype=np.int64)
+            with torch.no_grad():
+                for model, sel in ((net_a, live & (ob.to_move == a_seat)),
+                                   (net_b, live & (ob.to_move != a_seat))):
+                    idx = np.nonzero(sel)[0]
+                    if idx.size:
+                        actions[idx] = choose(model, ob, idx, n_actions, device, args.temperature, gen)
+            api.step(env, actions)
+        winners = np.asarray(env.winners(), dtype=np.int64)
+        scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
+        trunc = np.asarray(env.truncated(), dtype=bool)
+        errs = [e for e in env.errors() if e]
+        if errs:
+            raise SystemExit(f"Umgebungsfehler: {errs[:3]}")
+        for k in range(len(chunk)):
+            wins = pts_a = pts_b = 0
+            for g in (2 * k, 2 * k + 1):
+                sa = int(a_seat[g])
+                wins += int(winners[g] == sa)
+                pts_a += int(scores[g, sa])
+                pts_b += int(scores[g, 1 - sa])
+            per_pair.append({"seed": chunk[k], "a_wins": wins, "a_points": pts_a / 2,
+                             "b_points": pts_b / 2, "a_margin": (pts_a - pts_b) / 2,
+                             "truncated": bool(trunc[2 * k] or trunc[2 * k + 1])})
+        done_pairs = len(per_pair)
+        aw = sum(p["a_wins"] for p in per_pair)
+        print(f"[match] {done_pairs}/{args.pairs} Paare, A {aw}:{2 * done_pairs - aw} B, "
+              f"{time.monotonic() - t0:.0f} s", flush=True)
+
+    bs = args.block_size
+    blocks = [per_pair[i:i + bs] for i in range(0, len(per_pair), bs)]
+    shares = [sum(p["a_wins"] for p in b) / (2 * bs) for b in blocks]
+    bz = block_z(shares)
+    blk = lambda key: mean_se([sum(p[key] for p in b) / bs for b in blocks])
+    a_wins = sum(p["a_wins"] for p in per_pair)
+    n_games = 2 * len(per_pair)
+    m_margin, se_margin = blk("a_margin")
+    m_pa, se_pa = blk("a_points")
+    m_pb, se_pb = blk("b_points")
+    result = {
+        "tool": "nosearch_match", "a": args.a, "b": args.b, "pairs": len(per_pair),
+        "games": n_games, "block_size": bs, "seed": args.seed, "temperature": args.temperature,
+        "a_wins": a_wins, "b_wins": n_games - a_wins, "a_share": a_wins / n_games,
+        "block_z": bz, "a_points": [m_pa, se_pa], "b_points": [m_pb, se_pb],
+        "a_margin": [m_margin, se_margin],
+        "truncated_pairs": sum(p["truncated"] for p in per_pair),
+        "per_pair": per_pair,
+        "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=args.threads, n_games=n_games),
+    }
+    out = pathlib.Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    print(f"ERGEBNIS A {a_wins}:{n_games - a_wins} B ({a_wins / n_games:.4f}), Block-z "
+          f"{bz['z']:+.2f} ueber {bz['blocks']} Bloecke; Punkte A {m_pa:.2f} B {m_pb:.2f}, "
+          f"Margin A {m_margin:+.2f} +- {se_margin:.2f} (Block-SE); abgeschnitten "
+          f"{result['truncated_pairs']}; Artefakt {out}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -95,8 +95,24 @@ Epochen, 3.573.885 Zustaende, Wanduhr 3.844,9 s, 6 Threads, cuda. Policy-Val-Ver
 1.600 der 2.001 Fensterdateien standen schon im Stufe-1-Fenster `window_v35_b09` (dort 12
 Epochen). Zwei Lesarten, noch nicht getrennt: (i) zu viele Epochen auf bekanntem Material,
 (ii) Verschiebung zur Tessa-Verteilung, die auf dem v34-Val-Pool als Verschlechterung
-erscheint. Trennung: gepaarte Partie ohne Suche, `_brierbest` gegen Epoche 12 (Plan, nicht
-gelaufen).
+erscheint. Trennung: gepaarte Partie ohne Suche, `_brierbest` gegen Epoche 12.
+
+**Trennung gemessen (2026-11-23, `tools/ppo/nosearch_match.py`):** je 1.000 Paare (2.000 Partien,
+Grundmenge Partien ohne Suche, argmax, Sitztausch je Seed, Seed 20265401, Blockgroesse 5, 200
+Bloecke), Artefakte `evaluations/artifacts/nosearch_*.json`, je rund 54 s Wanduhr:
+
+| A gegen B | Siege A | Block-z | Margin A (Block-SE) |
+| --- | --- | --- | --- |
+| `entity-g1_brierbest` gegen `entity-g1` (Ep. 12) | 891:1.109 | -4,88 | -2,67 (0,45) |
+| `entity-g1_best` gegen `entity-g1` (Ep. 12) | 965:1.035 | -1,55 | -1,20 (0,46) |
+| `entity-g1_brierbest` gegen `entity-s1-fs_entity-seed5_best` (Startnetz) | 946:1.054 | -2,49 | -0,90 (0,48) |
+
+Lesart (i) ist damit fuer das Spiel OHNE Suche widerlegt: Epoche 12 spielt klar besser als der
+Brier-Stand, und der Brier-Stand sogar schlechter als sein eigenes Startnetz. Der steigende
+Val-Verlust auf dem v34-Pool zeigt hier keine schlechtere Policy an. Grenzen: ohne Suche spielt
+nur der Policy-Kopf, ueber den Value-Kopf (Brier) sagt das nichts; Tiling ungelernt (Policy-
+Gewicht 0) auf beiden Seiten; ein Seed. Folge: PPO-Startnetz ist `entity-g1` (Epoche 12), nicht
+`_brierbest`; die Brier-Auswahl passt nicht zur suchfreien Linie.
 
 ### par.2b Fenster der Entity-Linie: Nutzer-Vorgabe (2026-11-23)
 
@@ -244,5 +260,5 @@ KEINE neue Mischstelle (grep `shuffle` in `batch_env.rs`: leer), kein Eintrag in
   Partien, 1.946 bzw. 1.773 Entscheide der lernenden Seite). Nur Mechanik, keine Aussage.
 
 Folge: P1 kann gebaut werden; offen vor P1 sind die Partienzahl (aus dem Durchsatz), das
-Startnetz (`_brierbest` oder Epoche 12, par.2a) und die Chip-Wahl im Tiling (in BatchEnv
+Startnetz (gemessen: Epoche 12, par.2a) und die Chip-Wahl im Tiling (in BatchEnv
 gierig, im Loeser exakt; Aktions-ID verliert `space_index`).
