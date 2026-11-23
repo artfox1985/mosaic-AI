@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: OFFEN; nichts gebaut, nichts gemessen. Setzt die erste Generation der Entity-Linie voraus (PREREG_entity_attention_architecture.md Stufe 1); Stufen P0-P3 par.5, Leseregeln par.6. -->
+<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: OFFEN; P0 abgenommen (par.9): Paritaet 14.598 Zustaende ohne Abweichung, Anker gruen, 143.628 Partien/h mit Netz ohne Suche. Erste Generation trainiert (par.2a); Stufen P0-P3 par.5, Leseregeln par.6. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -88,6 +88,33 @@ Richtung. Abnahme als PPO-Startnetz: Lernkurve und Val-Metriken im Manifest, dan
 gegen Tessa im Format von `PREREG_entity_attention_architecture.md` par.10 (Vorschlag, Nutzer-
 Entscheid offen).
 
+**Lauf (2026-11-23, Manifest `models/manifest_train_entity-g1_20261123_012142.json`):** 12
+Epochen, 3.573.885 Zustaende, Wanduhr 3.844,9 s, 6 Threads, cuda. Policy-Val-Verlust 1,2646
+(Ep. 1) / 1,2586 (Ep. 3, Minimum) / 1,2834 (Ep. 12); Value-Brier Val 0,1943 (Ep. 1, Minimum) /
+0,2031 (Ep. 12); Trainings-Policy-Verlust faellt durchgehend 2,006 -> 1,700. Ueberlappung:
+1.600 der 2.001 Fensterdateien standen schon im Stufe-1-Fenster `window_v35_b09` (dort 12
+Epochen). Zwei Lesarten, noch nicht getrennt: (i) zu viele Epochen auf bekanntem Material,
+(ii) Verschiebung zur Tessa-Verteilung, die auf dem v34-Val-Pool als Verschlechterung
+erscheint. Trennung: gepaarte Partie ohne Suche, `_brierbest` gegen Epoche 12 (Plan, nicht
+gelaufen).
+
+### par.2b Fenster der Entity-Linie: Nutzer-Vorgabe (2026-11-23)
+
+Nutzer: *"das window kommt mir sehr kompliziert vor. das werden wir fuer die entity deutlich
+vereinfachen. ausfluege und weg c inkl. der temperatur find ich gut um etwas varianz
+reinzubringen."*
+
+- Das Fenster der Entity-Linie wird gegenueber der Tessa-Linie (Klassen, Gewichte,
+  Traeger-Manifeste, `docs/window_generation.svg`) deutlich vereinfacht. Konkrete Bauform:
+  offen, Vorschlag folgt vor der naechsten Erzeugung.
+- Behalten werden als Varianzquellen: Ausfluege (`MOSAIC_EXCURSION_*`, `self_play.rs` ab
+  4729), Weg C (`MOSAIC_DEVIATE_PROB`/`_CANDIDATES`, `self_play.rs` 4412-4487) und die
+  Temperatur der Erzeugungs-Zugwahl. Welcher Temperatur-Knopf genau gemeint ist
+  (Besuchs-Sampling bis `MOSAIC_TAU_ARGMAX_FROM_MOVE`, `EXCURSION_TAU_ARGMAX_FROM_MOVE` im
+  Ausflug), ist `[NICHT GEKLAERT]`, beim Vorschlag mit dem Nutzer festzulegen.
+- Bezug zu PPO: in den PPO-Stufen (par.5) sampelt die Policy selbst; diese Varianzquellen
+  betreffen die ueberwachten Generationen und das Material, aus dem Startnetze lernen.
+
 ## par.3 BAUSTEINE (Bestand geprueft 2026-11-22, Bedarf als Plan)
 
 **Vorhanden:**
@@ -137,6 +164,14 @@ Entscheid offen).
   (beide ohne Suche, gepaart, Blockgroesse 5), die sechs Standard-Kennzahlen, und eigens der
   Anteil der Tiling-Entscheide, bei denen PPO NICHT den Loeser-Zug waehlt, plus deren Punkte in
   Runde 4-5 gegen die Loeser-Partien.
+  **Varianzquellen in P1 (Nutzer-Entscheid 2026-11-23, "passt, so machen wir das in P1"):**
+  nur die in P0 gebauten: Sampling aus der Policy bei Temperatur 1,0 (`--temperature`, sonst
+  passt die gespeicherte log-Wahrscheinlichkeit nicht zur Verhaltenspolicy), Entropie-Bonus
+  (`--entropy-coef`), Gegnerpool, Spielzufall. Mitgeschrieben wird die Policy-Entropie je
+  Update. Faellt sie zu frueh zusammen, ist der ERSTE Zusatz Start aus Korpus-Stellungen
+  (Ausflug-Analogon, `seed_positions_path`; ab dort spielt nur die Policy, PPO-sauber); erst
+  danach eine erzwungene Abweichung je Partie (Weg-C-Analogon), deren erzwungener Zug NICHT in
+  den Policy-Gradienten geht. Beide Zusaetze sind nicht gebaut.
 - **P2 Langer Lauf:** nur wenn P1 eine steigende Kurve zeigt.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
@@ -181,4 +216,33 @@ schreibt seinen `laufzeit`-Block.
 
 ## par.9 ERGEBNIS
 
-(noch keins)
+### par.9.1 P0 abgenommen (2026-11-23)
+
+Bau: `engine/src/batch_env.rs` (`#[pyclass] BatchEnv`, alle Phasen ueber Aktions-IDs),
+`tools/ppo/` (`batch_env_api.py`, `ppo_math.py`, `ppo_train.py`), Tests
+`tools/tests/test_ppo_math.py` und 5 Rust-Tests in `batch_env.rs`. Die Beobachtung ist der
+Netzeingang der Engine (`state_to_planes_direct`/`state_to_features_direct`); BatchEnv baut
+KEINE neue Mischstelle (grep `shuffle` in `batch_env.rs`: leer), kein Eintrag in
+`docs/architecture_reference.md` noetig.
+
+- **(a) Paritaet** (`tools/probes/batch_env_parity.py --games 100`, Artefakt
+  `evaluations/artifacts/batch_env_parity.json`): 100 Partien, 14.598 Zustandsvergleiche, 0
+  Abweichungen; 0 abgeschnitten, 157,5 Entscheide je Partie. GRUEN.
+- **(b) Legalitaetsmaske** (derselbe Lauf): 14.498 Masken gegen `valid_actions`, 0 Abweichungen.
+  GRUEN.
+- **(c) Durchsatz** (`tools/probes/batch_env_throughput.py`, 256 Umgebungen, alle Kerne, Artefakt
+  `evaluations/artifacts/batch_env_throughput.json`): Zufallszuege 269.541 Partien/h (1.024
+  Partien, 14 s); Netz `entity-g1_brierbest` auf cuda ohne Suche 143.628 Partien/h (1.024
+  Partien, 26 s, davon Umgebung 18 s, Netz 7 s). Zum Vergleich volle Partien mit Suche @400, 10
+  Threads: rund 24,6 s je Partie in der Diagnose-Arena Entity gegen Tessa
+  (`PREREG_entity_attention_architecture.md` par.12), also rund 146 Partien/h; Faktor rund
+  1.000 (Herleitung aus zwei verschiedenen Laeufen, nicht gepaart gemessen).
+- **Anker-Invarianz** nach dem Wheel-Bau: Drift gegen `hv4_anchor` GRUEN, 1.763 Schritte
+  (`evaluations/artifacts/anchor_v2_drift_live_wheel_20261123_batchenv.json`).
+- **Probelauf** `ppo_train.py --n-envs 16 --updates 2` ab `entity-g1_brierbest`: laeuft durch,
+  je Update 3,3 s, Entropie 1,230/1,231, approx_kl 0,0077/0,0045 (Grundmenge je Update 16
+  Partien, 1.946 bzw. 1.773 Entscheide der lernenden Seite). Nur Mechanik, keine Aussage.
+
+Folge: P1 kann gebaut werden; offen vor P1 sind die Partienzahl (aus dem Durchsatz), das
+Startnetz (`_brierbest` oder Epoche 12, par.2a) und die Chip-Wahl im Tiling (in BatchEnv
+gierig, im Loeser exakt; Aktions-ID verliert `space_index`).
