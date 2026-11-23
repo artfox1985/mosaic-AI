@@ -51,6 +51,33 @@ def tiling_cell_from_action_id(action_id: int) -> tuple[int, int, int]:
     return k // 36, (k % 36) // 6, k % 6
 
 
+# Stapelplatten-Wahl in BatchEnv (Drafting, solange ein Stapelzug laeuft): NICHT
+# `features.rs::action_to_id` (355 + min(pending_index, 3)*9 + slot_row*3 + slot_col, ab 5 gezogenen
+# Platten kollidierten die Platten ab Index 3), sondern `features.rs::draw_stack_slot_action_id`,
+# phasenueberladen in den Stein-Bereich (waehrend eines Stapelzugs ist kein Stein-Zug legal).
+# pending_index = Position der Platte in der nach tile_id sortierten, deduplizierten Liste der
+# gezogenen Platten; Obergrenze 18 = alle Kuppelplatten (im Spiel hoechstens 13).
+DRAW_STACK_SLOT_MAX_TILES = 18
+DRAW_STACK_SLOT_ID_RANGE = range(10, 10 + DRAW_STACK_SLOT_MAX_TILES * 9)   # 10..171
+
+
+def draw_stack_slot_action_id(pending_index: int, slot_row: int, slot_col: int) -> int:
+    """Python-Spiegel von `features.rs::draw_stack_slot_action_id` (nur Stapelzug in BatchEnv)."""
+    return 10 + pending_index * 9 + slot_row * 3 + slot_col
+
+
+def draw_stack_slot_from_action_id(action_id: int) -> tuple[int, int, int]:
+    """Umkehrung: (pending_index, slot_row, slot_col). Nur fuer IDs aus DRAW_STACK_SLOT_ID_RANGE im Stapelzug."""
+    k = action_id - 10
+    return k // 9, (k % 9) // 3, k % 3
+
+
+def draw_stack_pending_index(pending_tile_ids, chosen_id: int) -> int:
+    """pending_index einer Wahl aus den tile_ids der gezogenen Platten (Spiegel von
+    batch_env.rs::draw_stack_pending_index / self_play.rs::action_to_env_dict)."""
+    return sorted(set(pending_tile_ids)).index(chosen_id)
+
+
 @dataclass
 class Observation:
     planes: np.ndarray   # [n, C, 6, 6] float32

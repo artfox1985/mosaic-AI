@@ -2252,6 +2252,64 @@ pub fn tiling_cell_from_action_id(id: usize) -> Option<(usize, usize, usize)> {
     Some((k / 36, (k % 36) / 6, k % 6))
 }
 
+/// Erste ID des phasenueberladenen Stapel-Slot-Raums (= erste `stone`-ID).
+pub const DRAW_STACK_SLOT_ACTION_ID_BASE: usize = 10;
+/// Hoechstzahl gleichzeitig gezogener Stapelplatten, fuer die der Raum eine
+/// eigene ID hat: alle 18 Kuppelplatten ([`crate::dome::NUM_DOME_TILE_DESIGNS`]).
+/// Im Spiel sind es hoechstens 13 (Stapel nach den beiden Startsetzungen,
+/// game.rs-Test `whole_stack_drawn_by_player_zero`; der Stapel waechst danach
+/// nie, zurueck kommen nur die eigenen Restplatten, game.rs:353); 18 ist die
+/// physische Schranke und braucht diese Herleitung nicht.
+pub const DRAW_STACK_SLOT_MAX_TILES: usize = crate::dome::NUM_DOME_TILE_DESIGNS;
+/// Zahl der Stapel-Slot-IDs: Hoechstzahl x 9 Slots (3x3), Bereich 10..=171.
+pub const DRAW_STACK_SLOT_ACTION_IDS: usize = DRAW_STACK_SLOT_MAX_TILES * 9;
+const _: () = assert!(
+    DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS <= 274,
+    "Stapel-Slot-Raum muss im stone-Bereich 10..=273 bleiben"
+);
+
+/// Aktions-ID einer Stapelplatten-Wahl (Aktion A, Schritt 2, Stufe 1) aus
+/// (`pending_index`, Slot), NUR fuer die gebuendelte Umgebung (`batch_env.rs`,
+/// PPO): `10 + pending_index*9 + slot_row*3 + slot_col`, Bereich 10..=171.
+/// `pending_index` ist dieselbe Groesse wie in [`action_to_id`]: Position der
+/// Platte in der nach `tile_id` SORTIERTEN, deduplizierten
+/// `pending_stack_draw`-Liste (`self_play.rs::action_to_env_dict`).
+///
+/// Warum eine eigene Abbildung: [`action_to_id`] deckelt `pending_index` bei
+/// [`MAX_PENDING_STACK_TILES`] - 1 = 3. Ab 5 gezogenen Platten teilen sich
+/// mehrere Platten je Slot eine ID, und eine Policy, die nur IDs waehlt, kann
+/// die Platten ab Index 3 nicht unterscheiden (die Umgebung nimmt die erste).
+///
+/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273). Solange
+/// ein Stapelzug laeuft (`pending_stack_draw` nicht leer), sind nur
+/// `DrawStackPeek` (405), diese Wahl und `Pass` (0, Sackgassen-Rueckfall) legal
+/// (game.rs `drafting_actions_unpinned`, Zweig `pending_stack_draw`, und der
+/// Guard in `Game::apply_drafting`), also nie ein Stein-Zug. Er ueberlappt den
+/// Tiling-Zellenraum ([`tiling_cell_action_id`]); die Tiling-Phase ist ein
+/// anderer Zustand. So bleibt `NUM_ACTIONS` (414) und der Vertrag aller
+/// vorhandenen Netze.
+///
+/// [`action_to_id`] bleibt UNVERAENDERT: Suche, Korpora und eingefrorene Netze
+/// haengen an der alten ID. Diese Funktion nie in deren Pfade mischen.
+/// Python-Spiegel: `tools/ppo/batch_env_api.py::draw_stack_slot_action_id`.
+pub fn draw_stack_slot_action_id(pending_index: usize, slot_row: usize, slot_col: usize) -> usize {
+    debug_assert!(
+        pending_index < DRAW_STACK_SLOT_MAX_TILES && slot_row < 3 && slot_col < 3,
+        "Stapel-Slot ({pending_index},{slot_row},{slot_col})"
+    );
+    DRAW_STACK_SLOT_ACTION_ID_BASE + pending_index * 9 + slot_row * 3 + slot_col
+}
+
+/// Umkehrung von [`draw_stack_slot_action_id`]: `(pending_index, slot_row,
+/// slot_col)`, `None` ausserhalb des Bereichs.
+pub fn draw_stack_slot_from_action_id(id: usize) -> Option<(usize, usize, usize)> {
+    if !(DRAW_STACK_SLOT_ACTION_ID_BASE..DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS).contains(&id) {
+        return None;
+    }
+    let k = id - DRAW_STACK_SLOT_ACTION_ID_BASE;
+    Some((k / 9, (k % 9) / 3, k % 3))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

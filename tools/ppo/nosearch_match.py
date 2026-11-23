@@ -17,7 +17,9 @@ ueberwachtem Training haben fuer Tiling-IDs nie ein Policy-Ziel gesehen (Policy-
 Tiling-Wahl ist also ungelernt. Ein Vergleich zweier solcher Netze misst deshalb Drafting UND
 ungelerntes Tiling. Seit der Zellen-ID (features.rs::tiling_cell_action_id) liegen die
 Tiling-Platzierungen in BatchEnv phasenueberladen auf den Stein-IDs 10..225; ein Netz aus
-ueberwachtem Training liest dort also seine Stein-Logits.
+ueberwachtem Training liest dort also seine Stein-Logits. Dasselbe gilt seit
+features.rs::draw_stack_slot_action_id fuer die Stapelplatten-Wahl (Stein-IDs 10..171 statt der
+trainierten IDs 355..390): ein solches Netz waehlt Platte und Slot nach dem Ziehen ungelernt.
 
     python -u tools/ppo/nosearch_match.py --a models/alphazero_X.pth --b models/alphazero_Y.pth \
         --pairs 1000 --out evaluations/artifacts/nosearch_X_vs_Y.json

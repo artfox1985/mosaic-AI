@@ -4,7 +4,10 @@
 //! (`features::action_to_id`, 414 IDs). Ausnahme Tiling-Platzierung: ID aus
 //! (Musterreihe, Zielzelle 6x6) per `features::tiling_cell_action_id`,
 //! phasenueberladen in den Stein-Bereich (sonst kollidierten die Felder eines
-//! Kuppel-Slots, weil `action_to_id` den `space_index` nicht kennt).
+//! Kuppel-Slots, weil `action_to_id` den `space_index` nicht kennt). Ebenso die
+//! Stapelplatten-Wahl: ID aus (`pending_index`, Slot) per
+//! `features::draw_stack_slot_action_id`, ohne den Deckel von `action_to_id`
+//! (dort fallen ab 5 gezogenen Platten die Indizes ab 3 zusammen).
 //!
 //! ABSICHTLICH keine eigene Spiellogik: jede Zustandsaenderung laeuft ueber
 //! dieselben Engine-Funktionen wie `PyGame` (py.rs) und die Spielschleife
@@ -13,7 +16,8 @@
 //! * Partiestart wie `PyGame::new` (py.rs:164-167): `StdRng::seed_from_u64(seed)`,
 //!   `sample_valid_scoring_ids(3, ..)`, `Game::start` auf DEMSELBEN Strom.
 //! * Drafting: `game::drafting_actions` (Legalitaet) und `Game::apply_drafting`
-//!   (Anwenden), ID per `self_play::action_to_id_direct`.
+//!   (Anwenden), ID per `self_play::action_to_id_direct`, ausser
+//!   `ChooseDrawStackSlot` (`draw_stack_slot_id`).
 //! * Tiling: `round_end::generate_tiling_actions` plus Chip- und Ende-Regel wie
 //!   `self_play.rs::tiling_env_actions` (dort privat, siehe unten), Anwenden per
 //!   `Game::apply_single_tiling` / `Game::apply_tiling`.
@@ -147,6 +151,23 @@ fn tiling_place_id(ta: &TilingAction) -> usize {
     crate::features::tiling_cell_action_id(ta.pattern_row, row6, col6)
 }
 
+/// `pending_index` einer Stapelplatten-Wahl: Position von `chosen_id` in der
+/// nach `tile_id` sortierten, deduplizierten `pending_stack_draw`-Liste --
+/// dieselbe Rechnung wie `self_play.rs::action_to_env_dict` (Feld
+/// `pending_index`) und `game::generate_draw_stack_moves`.
+fn draw_stack_pending_index(state: &GameState, chosen_id: usize) -> usize {
+    let mut ids: Vec<usize> = state.pending_stack_draw.iter().map(|t| t.tile_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.iter().position(|&id| id == chosen_id).unwrap_or(0)
+}
+
+/// Policy-ID einer Stapelplatten-Wahl: (`pending_index`, Slot) ohne Deckel,
+/// phasenueberladen in den Stein-Bereich (`features::draw_stack_slot_action_id`).
+fn draw_stack_slot_id(state: &GameState, m: &crate::moves::DrawFromStackMove) -> usize {
+    crate::features::draw_stack_slot_action_id(draw_stack_pending_index(state, m.chosen_id), m.slot_row, m.slot_col)
+}
+
 /// Engine-Felder einer Entscheidung (fuer Paritaetstest und Diagnose). `env`
 /// ist das agent_env-Dict, das `action_to_id` liest; die uebrigen Felder sind
 /// die Argumente, die `PyGame` fuer denselben Zug braucht. VOR dem Anwenden
@@ -154,6 +175,8 @@ fn tiling_place_id(ta: &TilingAction) -> usize {
 /// AUSNAHME Tiling-Platzierung: deren ID ist NICHT `action_to_id(env)`, sondern
 /// `features::tiling_cell_action_id` aus `pattern_row`/`row6`/`col6` (beide
 /// Felder stehen im Eintrag, damit der Paritaetstest sie nachrechnen kann).
+/// Ebenso die Stapelplatten-Wahl: ID per `features::draw_stack_slot_action_id`
+/// aus `env.pending_index`/`slot_row`/`slot_col`.
 fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_start: Option<(usize, usize, usize, usize)>) -> Value {
     match choice {
         Choice::StartSlot { player: p, tile_id, slot_row, slot_col } => {
@@ -248,6 +271,15 @@ struct GameSlot {
     /// Anteil von `id_collisions` in der Tiling-Phase (Soll 0 seit der
     /// Zellen-ID, `features::tiling_cell_action_id`).
     tiling_id_collisions: u64,
+    /// Anteil von `id_collisions` unter den Stapelplatten-Wahlen (Soll 0 seit
+    /// `features::draw_stack_slot_action_id`).
+    stack_slot_id_collisions: u64,
+    /// Zustaende mit mindestens einer Stapelplatten-Wahl, nach Zahl der
+    /// gezogenen Platten (`pending_stack_draw.len()`, Index 0..=18). Diagnose:
+    /// der Eingang kodiert von den gezogenen Platten nur Anzahl und Typ-Zaehler
+    /// (features.rs `sight_values_from_state`), der Zwischenstufen-Block ist in
+    /// diesem Teilzustand leer (`pending_stage.rs`).
+    stack_slot_states_by_drawn: [u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
     applied_log: Vec<Value>,
 }
 
@@ -276,6 +308,8 @@ impl GameSlot {
             forced: 0,
             id_collisions: 0,
             tiling_id_collisions: 0,
+            stack_slot_id_collisions: 0,
+            stack_slot_states_by_drawn: [0; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
             applied_log: Vec::new(),
         }
     }
@@ -346,7 +380,14 @@ impl GameSlot {
             match st.phase {
                 Phase::Drafting => {
                     for a in drafting_actions(st) {
-                        let id = crate::self_play::action_to_id_direct(st, &a);
+                        // Stapelplatten-Wahl: ID ohne Deckel auf `pending_index`
+                        // (`features::draw_stack_slot_action_id`), NICHT
+                        // `action_to_id_direct` (dort Deckel 4, ab 5 gezogenen
+                        // Platten kollidierten die Platten ab Index 3).
+                        let id = match &a {
+                            Action::ChooseDrawStackSlot(m) => draw_stack_slot_id(st, m),
+                            _ => crate::self_play::action_to_id_direct(st, &a),
+                        };
                         out.push((id, Choice::Draft(a)));
                     }
                 }
@@ -390,8 +431,12 @@ impl GameSlot {
             }
         }
         let in_tiling = start_actor(&self.game.state).is_none() && self.game.state.phase == Phase::Tiling;
+        if self.choices.iter().any(|(_, c)| matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_)))) {
+            let n = self.game.state.pending_stack_draw.len().min(crate::features::DRAW_STACK_SLOT_MAX_TILES);
+            self.stack_slot_states_by_drawn[n] += 1;
+        }
         let mut seen = [false; NUM_ACTIONS];
-        for (id, _) in self.choices.iter() {
+        for (id, c) in self.choices.iter() {
             if *id >= NUM_ACTIONS {
                 continue;
             }
@@ -399,6 +444,9 @@ impl GameSlot {
                 self.id_collisions += 1;
                 if in_tiling {
                     self.tiling_id_collisions += 1;
+                }
+                if matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_))) {
+                    self.stack_slot_id_collisions += 1;
                 }
             } else {
                 seen[*id] = true;
@@ -960,6 +1008,8 @@ impl BatchEnv {
             "forced": self.slots.iter().map(|s| s.forced).collect::<Vec<_>>(),
             "id_collisions": self.slots.iter().map(|s| s.id_collisions).collect::<Vec<_>>(),
             "tiling_id_collisions": self.slots.iter().map(|s| s.tiling_id_collisions).collect::<Vec<_>>(),
+            "stack_slot_id_collisions": self.slots.iter().map(|s| s.stack_slot_id_collisions).collect::<Vec<_>>(),
+            "stack_slot_states_by_drawn": self.slots.iter().map(|s| s.stack_slot_states_by_drawn.to_vec()).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -1074,7 +1124,18 @@ mod tests {
                 for (id, c) in &slot.choices {
                     if let Choice::Draft(a) = c {
                         let env = crate::self_play::action_to_env_dict(&slot.game.state, a);
-                        assert_eq!(*id, crate::features::action_to_id(&env), "Aktion {a:?}");
+                        // Ausnahme Stapelplatten-Wahl: ID ohne Deckel
+                        // (`features::draw_stack_slot_action_id`) aus denselben
+                        // env-Feldern, die `action_to_id` liest.
+                        let want = match a {
+                            Action::ChooseDrawStackSlot(_) => crate::features::draw_stack_slot_action_id(
+                                env["pending_index"].as_u64().unwrap() as usize,
+                                env["slot_row"].as_u64().unwrap() as usize,
+                                env["slot_col"].as_u64().unwrap() as usize,
+                            ),
+                            _ => crate::features::action_to_id(&env),
+                        };
+                        assert_eq!(*id, want, "Aktion {a:?}");
                         checked += 1;
                     }
                 }
@@ -1143,6 +1204,116 @@ mod tests {
         );
     }
 
+    /// Prueft die Stapelplatten-Wahlen EINES Zustands (Test unten).
+    fn check_stack_slot_state(slot: &GameSlot, by_drawn: &mut [u64], checked: &mut u64, old_coll: &mut u64, ctx: &str) {
+        let st = &slot.game.state;
+        let mut seen = std::collections::HashSet::new();
+        let mut old_seen = std::collections::HashSet::new();
+        let mut any = false;
+        for (id, c) in &slot.choices {
+            if let Choice::Draft(Action::ChooseDrawStackSlot(m)) = c {
+                any = true;
+                *checked += 1;
+                assert!(seen.insert(*id), "{ctx}: Stapel-Slot-ID {id} doppelt");
+                let (p, r, cc) = crate::features::draw_stack_slot_from_action_id(*id)
+                    .unwrap_or_else(|| panic!("{ctx}: ID {id} nicht im Stapel-Slot-Bereich"));
+                let mut ids: Vec<usize> = st.pending_stack_draw.iter().map(|t| t.tile_id).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                assert_eq!(ids[p], m.chosen_id, "{ctx}: {m:?}");
+                assert_eq!((r, cc), (m.slot_row, m.slot_col), "{ctx}: {m:?}");
+                assert!((10..=171).contains(id), "{ctx}: ID {id}");
+                let old = crate::self_play::action_to_id_direct(st, &Action::ChooseDrawStackSlot(m.clone()));
+                if !old_seen.insert(old) {
+                    *old_coll += 1;
+                }
+            }
+        }
+        if any {
+            // Phasenueberladung: in diesem Teilzustand liegt keine andere legale
+            // ID im Stein-Bereich 10..=273.
+            for (id, c) in &slot.choices {
+                if !matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_))) {
+                    assert!(!(10..=273).contains(id), "{ctx}: fremde ID {id} ({c:?}) im Stein-Bereich");
+                }
+            }
+            by_drawn[st.pending_stack_draw.len()] += 1;
+        }
+    }
+
+    /// Stapelplatten-Wahl-ID: (a) keine Kollision, (b) jede ID rechnet auf
+    /// (`pending_index` der gewaehlten Platte, Slot) zurueck. Zufallspolitik
+    /// zieht selten mehr als ein paar Platten, deshalb wird zusaetzlich je
+    /// Partie an der ersten Stelle, an der ein Stapelzug beginnen kann, auf
+    /// einer Kopie der GANZE Stapel nacheinander gezogen und jeder Zwischenstand
+    /// geprueft. Gegenprobe: die alte `action_to_id`-Abbildung (Deckel 4) haette
+    /// in denselben Zustaenden kollidiert (sonst waere der Test blind).
+    #[test]
+    fn draw_stack_slot_ids_are_collision_free_and_decode_to_pending_index() {
+        let mut states_by_drawn = [0u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1];
+        let mut choices_checked = 0u64;
+        let mut old_id_collisions = 0u64;
+        let peek_id = crate::features::action_to_id(&json!({"type": "dome_stack_peek"}));
+        for seed in 0..60u64 {
+            let extended = seed % 2 == 0;
+            let mut slot = GameSlot::new(0, 0, extended);
+            slot.reset(seed, (seed % 2) as usize, extended, false, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0x57AC);
+            let mut guard = 0;
+            let mut full_draw_done = false;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
+                let ctx = format!("Seed {seed} Zug {guard}");
+                check_stack_slot_state(&slot, &mut states_by_drawn, &mut choices_checked, &mut old_id_collisions, &ctx);
+                if !full_draw_done
+                    && slot.game.state.pending_stack_draw.is_empty()
+                    && slot.choices.iter().any(|(id, _)| *id == peek_id)
+                {
+                    full_draw_done = true;
+                    let mut f = slot.fork();
+                    while f.choices.iter().any(|(id, _)| *id == peek_id) {
+                        f.step(peek_id, false, true, false);
+                        assert!(!f.truncated, "{ctx}: Ziehen abgebrochen: {:?}", f.error);
+                        let ctx = format!("{ctx} gezogen {}", f.game.state.pending_stack_draw.len());
+                        check_stack_slot_state(&f, &mut states_by_drawn, &mut choices_checked, &mut old_id_collisions, &ctx);
+                    }
+                    assert_eq!(f.stack_slot_id_collisions, 0, "Seed {seed}: Kopie");
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, true, false);
+            }
+            assert!(!slot.truncated, "Seed {seed}: abgebrochen: {:?}", slot.error);
+            assert_eq!(slot.stack_slot_id_collisions, 0, "Seed {seed}");
+        }
+        assert!(choices_checked > 0);
+        assert!(states_by_drawn[5..].iter().sum::<u64>() > 0, "keine Zustaende mit >= 5 gezogenen Platten");
+        assert!(old_id_collisions > 0, "Gegenprobe blind: alte IDs kollidierten nie");
+        eprintln!(
+            "draw_stack_slot_ids: {choices_checked} Stapel-Wahlen, Zustaende je Zahl gezogener Platten \
+             {states_by_drawn:?}, alte Abbildung haette {old_id_collisions} Kollisionen gehabt"
+        );
+    }
+
+    #[test]
+    fn draw_stack_slot_id_roundtrip_covers_range() {
+        let mut all = std::collections::HashSet::new();
+        for p in 0..crate::features::DRAW_STACK_SLOT_MAX_TILES {
+            for r in 0..3 {
+                for c in 0..3 {
+                    let id = crate::features::draw_stack_slot_action_id(p, r, c);
+                    assert!((10..=171).contains(&id));
+                    assert_eq!(crate::features::draw_stack_slot_from_action_id(id), Some((p, r, c)));
+                    assert!(all.insert(id));
+                }
+            }
+        }
+        assert_eq!(all.len(), 162);
+        assert_eq!(crate::features::draw_stack_slot_from_action_id(9), None);
+        assert_eq!(crate::features::draw_stack_slot_from_action_id(172), None);
+    }
+
     #[test]
     fn tiling_cell_id_roundtrip_covers_range() {
         let mut all = std::collections::HashSet::new();
@@ -1183,6 +1354,8 @@ mod tests {
                 forced: self.forced,
                 id_collisions: self.id_collisions,
                 tiling_id_collisions: self.tiling_id_collisions,
+                stack_slot_id_collisions: self.stack_slot_id_collisions,
+                stack_slot_states_by_drawn: self.stack_slot_states_by_drawn,
                 applied_log: Vec::new(),
             }
         }

@@ -15,7 +15,11 @@
       eigene ID (Zellen-ID `features.rs::tiling_cell_action_id`, keine Kollision).
     * Startsetzung: `valid_moves` nennt denselben setzenden Spieler.
     * Jede legale Entscheidung: Python-Spiegel `neural_net.action_to_id(env)` == Engine-ID;
-      Tiling-Platzierungen gegen `batch_env_api.tiling_cell_action_id` (Musterreihe, Zielzelle 6x6).
+      Tiling-Platzierungen gegen `batch_env_api.tiling_cell_action_id` (Musterreihe, Zielzelle 6x6);
+      Stapelplatten-Wahlen gegen `batch_env_api.draw_stack_slot_action_id` (pending_index ohne Deckel,
+      `features.rs::draw_stack_slot_action_id`), pending_index unabhaengig aus PyGames
+      `pending_stack_draw` nachgerechnet; die `dome_stack_choose`-Eintraege von `valid_moves` werden fuer
+      den Mengenvergleich ebenso umgerechnet (PyGame selbst rechnet `action_to_id` mit Deckel).
 
 GRANULARITAET: `PyGame` kennt weder Mond- noch Rueckgabeknoten (die setzt nur die Spielschleife,
 self_play.rs:6043-6047) und legt Kuppel, Stapelwahl und Startsetzung in EINEM Aufruf samt Rotation.
@@ -134,6 +138,13 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
             if (row6, col6) != (e["row6"], e["col6"]):
                 problems.append(f"Zielzelle ({e['row6']},{e['col6']}) != aus Slot/Feld ({row6},{col6}) fuer {e}")
             mirror = api.tiling_cell_action_id(e["pattern_row"], row6, col6)
+        elif e["kind"] == "stack_slot":
+            # Stapelplatten-Wahl: ID ohne Deckel (features.rs::draw_stack_slot_action_id), nicht action_to_id.
+            pending_ids = [t["id"] for t in py_state.get("pending_stack_draw", [])]
+            p_idx = api.draw_stack_pending_index(pending_ids, e["chosen_id"])
+            if p_idx != e["env"]["pending_index"]:
+                problems.append(f"pending_index {e['env']['pending_index']} != aus PyGame {p_idx} fuer {e}")
+            mirror = api.draw_stack_slot_action_id(p_idx, e["slot_row"], e["slot_col"])
         else:
             mirror = action_to_id(e["env"])
         if mirror != e["id"]:
@@ -143,7 +154,17 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
         if not (len(vm) == 1 and vm[0].get("type") == "start_tile_pending" and vm[0].get("player") == to_move):
             problems.append(f"Startsetzung: valid_moves {vm} passt nicht zu Spieler {to_move}")
     elif phase == api.PHASE_DRAFTING:
-        py_ids = {m["id"] for m in py_state.get("valid_moves", []) if "id" in m}
+        pending_ids = [t["id"] for t in py_state.get("pending_stack_draw", [])]
+        py_ids = set()
+        for m in py_state.get("valid_moves", []):
+            if m.get("type") == "dome_stack_choose":
+                py_ids.add(api.draw_stack_slot_action_id(api.draw_stack_pending_index(pending_ids, m["chosen_id"]),
+                                                         m["slot_row"], m["slot_col"]))
+            elif "id" in m:
+                py_ids.add(m["id"])
+        stack_ids = [e["id"] for e in env_legal if e["kind"] == "stack_slot"]
+        if len(set(stack_ids)) != len(stack_ids):
+            problems.append(f"Stapel-Slot-ID-Kollision: {len(stack_ids)} Wahlen auf {len(set(stack_ids))} IDs")
         if not py_ids:
             py_ids = {0}
         if py_ids != mask_ids:
@@ -288,6 +309,8 @@ def run_extended_smoke(n_games: int, seed_base: int, threads: int) -> dict:
         "forced_mean": float(np.mean(stats["forced"])),
         "id_collisions_total": int(np.sum(stats["id_collisions"])),
         "tiling_id_collisions_total": int(np.sum(stats["tiling_id_collisions"])),
+        "stack_slot_id_collisions_total": int(np.sum(stats["stack_slot_id_collisions"])),
+        "stack_slot_states_by_drawn": np.sum(np.asarray(stats["stack_slot_states_by_drawn"]), axis=0).tolist(),
         "winners": {"seat0": int(sum(1 for w in env.winners() if w == 0)),
                     "seat1": int(sum(1 for w in env.winners() if w == 1))},
     }
@@ -314,7 +337,9 @@ def main() -> int:
         smoke = run_extended_smoke(args.smoke_games, args.seed_base + 1_000_000, args.threads)
         print(f"  abgeschnitten {smoke['truncated']}, Entscheide je Partie {smoke['decisions_mean']:.1f}", flush=True)
     ok = (parity["state_mismatches"] == 0 and parity["mask_mismatches"] == 0
-          and parity["games_truncated"] == 0 and (smoke is None or smoke["truncated"] == 0))
+          and parity["games_truncated"] == 0 and (smoke is None or smoke["truncated"] == 0)
+          and int(np.sum(parity["stats"]["stack_slot_id_collisions"])) == 0
+          and (smoke is None or smoke["stack_slot_id_collisions_total"] == 0))
     n_games_total = args.games + (args.smoke_games or 0)
     result = {
         "tool": "batch_env_parity",

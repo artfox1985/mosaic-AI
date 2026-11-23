@@ -453,6 +453,9 @@ def main(argv=None) -> int:
             "env_forced_mean": float(np.mean(stats["forced"])),
             "env_id_collisions_total": int(np.sum(stats["id_collisions"])),
             "env_tiling_id_collisions_total": int(np.sum(stats["tiling_id_collisions"])),
+            "env_stack_slot_id_collisions_total": int(np.sum(stats["stack_slot_id_collisions"])),
+            # Stapel-Wahl-Zustaende je Zahl gezogener Platten (Index 0..18), beide Sitze.
+            "env_stack_slot_states_by_drawn": np.sum(np.asarray(stats["stack_slot_states_by_drawn"]), axis=0).tolist(),
             "rollout_steps": steps,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }
