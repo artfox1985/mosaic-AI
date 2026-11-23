@@ -181,8 +181,10 @@ reinzubringen."*
   Anteil der Tiling-Entscheide, bei denen PPO NICHT den Loeser-Zug waehlt, plus deren Punkte in
   Runde 4-5 gegen die Loeser-Partien.
   **Varianzquellen in P1 (Nutzer-Entscheid 2026-11-23, "passt, so machen wir das in P1"):**
-  nur die in P0 gebauten: Sampling aus der Policy bei Temperatur 1,0 (`--temperature`, sonst
-  passt die gespeicherte log-Wahrscheinlichkeit nicht zur Verhaltenspolicy), Entropie-Bonus
+  nur die in P0 gebauten: Sampling aus der Policy (`--temperature`, Default 1,0; KORRIGIERT
+  2026-11-23: `ppo_train.py` rechnet Sampling, Update und KL-Anker mit DERSELBEN Temperatur,
+  Zeilen 296/378/388, ein Wert unter 1 ist also konsistent und optimiert die geschaerfte
+  Policy; Wert fuer P1 offen, Messung je Phase geplant), Entropie-Bonus
   (`--entropy-coef`), Gegnerpool, Spielzufall. Mitgeschrieben wird die Policy-Entropie je
   Update. Faellt sie zu frueh zusammen, ist der ERSTE Zusatz Start aus Korpus-Stellungen
   (Ausflug-Analogon, `seed_positions_path`; ab dort spielt nur die Policy, PPO-sauber); erst
@@ -229,6 +231,56 @@ schreibt seinen `laufzeit`-Block.
 4. Runde 5: heute spielt sie das Netz mit Suche (Memory "Runde 5 spielt das Netz"); ohne Suche
    waere sie reine Policy. Ob Runde 5 im PPO-Basislauf mit der Policy gespielt wird oder mit
    einer Suche, ist vor P1 festzulegen.
+
+Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 beantwortet
+(par.9.1: 143.628 Partien/h mit Netz, Umgebung 18 s gegen Netz 7 s je 1.024 Partien).
+
+### par.8a Arbeitsliste vor P1 (2026-11-23, Reihenfolge = Plan)
+
+1. **Tiling-IDs ohne Kollision: ERLEDIGT 2026-11-23.** `features::tiling_cell_action_id` =
+   10 + Musterreihe*36 + Zielzelle (216 IDs im Stein-ID-Bereich, phasenueberladen), nur BatchEnv,
+   `action_to_id` und Tessa unberuehrt. Abnahme: Rust-Test 1.617 Platzierungen ohne Kollision
+   (alte Formel dort 100), `cargo test --release` 871 gruen, Paritaet GRUEN (14.600 Zustaende,
+   14.500 Masken, 0 Abweichungen, `batch_env_parity_tilingfix.json`), Anker GRUEN
+   (`anchor_v2_drift_live_wheel_20261123_tilingfix.json`), PPO-Probelauf Tiling-Kollisionen 0/0
+   (vorher 81 gesamt). Rest: 39/25 Kollisionen im Drafting bei `choose_draw_stack_slot`
+   (`pending_index` auf `MAX_PENDING_STACK_TILES - 1` = 3 gedeckelt, features.rs:2030; ab 5
+   gezogenen Stapelplatten fallen Positionen zusammen), siehe 1b.
+1b. **Stapel-Slot-IDs:** Deckel heben (Vertrag `NUM_ACTIONS`) oder wie beim Tiling
+   phasenueberladen. Offen, Nutzer-Entscheid.
+1c. **Verdeckte Zwischenstufen in der Beobachtung (Agent-Befund, Kern geprueft):** zweistufige
+   Entscheidungen, deren erste Stufe die Beobachtung nicht zeigt. Startsetzung (Slot, dann
+   Rotation): `pending_start` liegt in BatchEnv, `write_observation` liest es nicht. Drafting-
+   Kuppel (`ChooseDomeSlot` setzt nur `pending_dome_choice`, game.rs:1204-1208); `features.rs`
+   kodiert `pending_dome_choice` nicht (grep 0 Treffer), nur `pending_stack_draw` (522).
+   Vermutlich ebenso Mondreihenfolge und Rueckgabeknoten (ungeprueft). Fuer PPO ohne Suche
+   waehlt das Netz die Rotation damit blind; fuer die Suche vermutlich milder (Herleitung).
+   Tessa-Netzeingang betroffen, Aenderung waere ein Eingangs-Vertrag; Nutzer-Entscheid.
+2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
+   schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
+3. **Wo kostet Sampling die Punkte?** Probelauf: lernende Seite rund 18 Punkte je Partie bei
+   Temperatur 1 (n = 16 Partien) gegen rund 42 bei argmax (`nosearch_match`, 2.000 Partien).
+   Messung mit Temperatur je Phase (Drafting/Tiling getrennt). Herleitung, ungeprueft: der
+   Verlust kommt aus dem ungelernten Tiling.
+4. **Startpunkt fuers Tiling:** falls 3 das Tiling zeigt, (a) kurzes Vortraining der Tiling-IDs
+   auf Loeser-Zuege (Vorschlag) oder (b) abklingender KL-Anker zum Loeser nur im Tiling.
+5. **Temperatur fuer P1:** kleine Reihe 0,7-1,0 (Code ist konsistent, par.5).
+6. **Runde 5** (Frage 4 oben).
+7. **P1 festschreiben:** Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
+   Messung alle K Updates mit `nosearch_match` gegen das Startnetz plus Standard-Kennzahlen plus
+   Tiling-Abweichung vom Loeser.
+
+Verdachtsfaelle, gemeldet, nicht bearbeitet:
+- **Startsetzung, Rotation blind?** In BatchEnv ist die Startsetzung zweistufig (Slot, dann
+  Rotation, `pending_start`); `write_observation` scheint die gewaehlte Platte/den Slot nicht zu
+  kodieren (`batch_env.rs:507-541`, Pruefung durch Agent laeuft).
+- **Startplatzierungs-Priors aus Gegnersicht (Suchpfad, Tessa):** `start_placement_priors`
+  bewertet auf `root_state` mit `current_player` = Startspieler (`net_mcts.rs:9588, 9628`), die
+  Planes lesen `current_player` (`features.rs:1871`), der Nicht-Startspieler setzt aber zuerst
+  (`self_play.rs:2119-2121`). Gelesen, NICHT gemessen; Kandidat fuer einen symmetrischen
+  Defekt (CLAUDE.md), Tessa bleibt unberuehrt, Nutzer-Entscheid.
+- **pre-commit-Hook:** Kommentar verspricht unter 3 s, gemessen 17-56 s fuer 651 Tests; ein
+  Commit ist damit echte Nebenlast neben Messungen.
 
 ## par.9 ERGEBNIS
 
