@@ -27,7 +27,10 @@
 //! gibt (`features::features_for_net` -> `state_to_features_2d_direct`): Planes
 //! `[C,6,6]` aus `state_to_planes_direct`, Flachvektor aus
 //! `state_to_features_direct`, bei Modellbreite >= 936 plus Angebots-Bedarfs-
-//! Block (`supply_demand_values_direct`), auf die MODELL-Breite gekuerzt wie
+//! Block (`supply_demand_values_direct`), bei Modellbreite 1039/1087 plus
+//! Zwischenstufen-Block (`pending_stage.rs`, hier MIT der Startsetzungs-Stufe
+//! aus `GameSlot::pending_start`, die nicht im `GameState` steht), auf die
+//! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
 //! Zug. Einzige Abweichung: bei der Startsetzung des Nicht-Startspielers wird
 //! die Beobachtung auf einer Kopie mit `current_player` = setzender Spieler
@@ -54,7 +57,10 @@ use crate::moves::{Action, TakeSource};
 use crate::round_end::{can_complete_row_with_chips, generate_tiling_actions, row_has_open_matching_slot, TilingAction};
 use crate::scoring::sample_valid_scoring_ids;
 use crate::state::{GameState, Phase};
-use crate::supply_demand::{supply_demand_values_direct, supply_demand_wanted, SUPPLY_DEMAND_VALUES};
+use crate::pending_stage::{
+    flat_blocks, PendingStartChoice, PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+};
+use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
 
 /// Breite des Aktionsraums (`net_mcts.rs:66`).
 const NUM_ACTIONS: usize = crate::net_mcts::NUM_ACTIONS;
@@ -552,9 +558,12 @@ impl GameSlot {
         let n_p = planes.len().min(p.len());
         planes[..n_p].copy_from_slice(&p[..n_p]);
         let mut f = state_to_features_direct(st);
-        if supply_demand_wanted(flat.len()) {
-            f.extend(supply_demand_values_direct(st));
-        }
+        let start = self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
+            tile_id,
+            slot_row,
+            slot_col,
+        });
+        crate::features::append_flat_blocks(&mut f, flat.len(), st, start);
         let n_f = flat.len().min(f.len());
         flat[..n_f].copy_from_slice(&f[..n_f]);
         for (id, _) in &self.choices {
@@ -651,11 +660,14 @@ impl BatchEnv {
                 "planes_channels {planes_channels} ausserhalb 1..={NUM_PLANES_CHANNELS}"
             )));
         }
-        let max_flat = if supply_demand_wanted(flat_width) { INPUT_SIZE + SUPPLY_DEMAND_VALUES } else { INPUT_SIZE };
-        if flat_width == 0 || flat_width > max_flat {
+        // Lieferbar: jede Breite bis 888 (gekuerzter Basisvektor) und genau
+        // die Breiten, deren Bloecke der Bauer liefert (`pending_stage::flat_blocks`).
+        let max_flat = flat_blocks(flat_width).built_width();
+        if flat_width == 0 || flat_width > max_flat || (flat_width > INPUT_SIZE && flat_width != max_flat) {
             return Err(PyValueError::new_err(format!(
-                "flat_width {flat_width} nicht lieferbar (Bauer: {INPUT_SIZE}, mit Angebots-Bedarfs-Block {})",
-                INPUT_SIZE + SUPPLY_DEMAND_VALUES
+                "flat_width {flat_width} nicht lieferbar (Bauer: <= {INPUT_SIZE}, mit Angebots-Bedarfs-Block \
+                 {SUPPLY_DEMAND_INPUT_SIZE}, mit Zwischenstufen-Block {PENDING_STAGE_ONLY_INPUT_SIZE}, mit beiden \
+                 {PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE})"
             )));
         }
         let pool = if threads > 0 {
@@ -714,6 +726,30 @@ impl BatchEnv {
     #[getter]
     fn extended_nodes(&self) -> bool {
         self.extended_nodes
+    }
+
+    /// Zusatzbloecke einer Modell-Flachbreite in Puffer-Reihenfolge, z.B.
+    /// `["supply_demand", "pending_stage"]` fuer 1087 (`pending_stage::flat_blocks`).
+    /// Ein Netz mit Breite w1 kann aus dem Puffer eines Netzes mit Breite w2
+    /// per Kuerzung bedient werden, wenn seine Liste ein Praefix der anderen ist.
+    #[staticmethod]
+    fn flat_blocks_for_width(flat_width: usize) -> Vec<String> {
+        let b = flat_blocks(flat_width);
+        let mut out = Vec::new();
+        if b.supply_demand {
+            out.push("supply_demand".to_string());
+        }
+        if b.pending_stage {
+            out.push("pending_stage".to_string());
+        }
+        out
+    }
+
+    /// Flach-Breite, die ein Modell mit diesen Zusatzbloecken hat (Basis 888,
+    /// + 48 E4, + 151 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
+    #[staticmethod]
+    fn flat_width_with(supply_demand: bool, pending_stage: bool) -> usize {
+        crate::pending_stage::FlatBlocks { supply_demand, pending_stage }.built_width()
     }
 
     /// Phasen-Codes von `observe()` als (Name, Code).
@@ -1123,6 +1159,148 @@ mod tests {
         assert_eq!(all.len(), 216);
         assert_eq!(crate::features::tiling_cell_from_action_id(9), None);
         assert_eq!(crate::features::tiling_cell_from_action_id(226), None);
+    }
+
+    impl GameSlot {
+        /// Unabhaengige Kopie (nur Tests): gleicher Zustand. Der RNG ist NICHT
+        /// derselbe Stand (StdRng ist nicht klonbar); er wird nur bei
+        /// `EndTiling`/Rundenwechsel gezogen, also nie nach einer ersten
+        /// Stufe, fuer die die Kopie gebaut wird.
+        fn fork(&self) -> GameSlot {
+            GameSlot {
+                game: Game { state: self.game.state.clone() },
+                rng: StdRng::seed_from_u64(self.seed),
+                seed: self.seed,
+                first_player: self.first_player,
+                pending_start: self.pending_start,
+                choices: self.choices.clone(),
+                distinct_ids: self.distinct_ids,
+                done: self.done,
+                truncated: self.truncated,
+                error: self.error.clone(),
+                final_rewards: self.final_rewards,
+                decisions: self.decisions,
+                forced: self.forced,
+                id_collisions: self.id_collisions,
+                tiling_id_collisions: self.tiling_id_collisions,
+                applied_log: Vec::new(),
+            }
+        }
+
+        fn observe_flat(&self, flat_width: usize) -> Vec<f32> {
+            let mut p = vec![0f32; NUM_PLANES_CHANNELS * PLANE_CELLS];
+            let mut f = vec![0f32; flat_width];
+            let mut m = vec![0u8; NUM_ACTIONS];
+            self.write_observation(&mut p, &mut f, &mut m);
+            f
+        }
+
+        /// Steht nach einer ersten Stufe noch eine zweite desselben Spielers aus?
+        fn in_pending_stage(&self) -> bool {
+            let st = &self.game.state;
+            !self.done
+                && (self.pending_start.is_some()
+                    || st.pending_dome_choice.is_some()
+                    || st.pending_return_order.is_some()
+                    || st.pending_moon_order.is_some())
+        }
+    }
+
+    /// Art einer ersten Stufe, nach der eine zweite folgen kann.
+    fn first_stage_kind(c: &Choice) -> Option<&'static str> {
+        match c {
+            Choice::StartSlot { .. } => Some("start_slot"),
+            Choice::Draft(Action::ChooseDomeSlot(_)) => Some("dome_slot"),
+            Choice::Draft(Action::ChooseDrawStackSlot(_)) => Some("stack_slot"),
+            Choice::Draft(Action::ChooseReturnFirst(_)) => Some("return_first"),
+            Choice::Draft(Action::ChooseMoonTop(_)) => Some("moon_top"),
+            Choice::Draft(Action::Stone(_)) => Some("stone"),
+            _ => None,
+        }
+    }
+
+    /// Gegenstueck zum Blindheitsbeleg (`tools/probes/hidden_stage_probe.py`):
+    /// fuer Zufallszustaende werden ALLE legalen ersten Stufen einzeln
+    /// angewandt; jede, nach der eine Zwischenstufe offen ist, muss mit dem
+    /// Block (Breite 1039) einen anderen Flachvektor ergeben als jede andere
+    /// erste Stufe desselben Zustands. Gezaehlt wird zusaetzlich, wie viele
+    /// dieser Paare OHNE Block (888) gleich waeren -- das sind die Faelle, die
+    /// der Block erst unterscheidbar macht (muss > 0 sein, sonst ist der Test
+    /// blind). Zweitens: bei 888 und 936 ist der Puffer bytegleich zum
+    /// Bestandsrezept (Basis bzw. Basis + E4).
+    #[test]
+    fn pending_block_distinguishes_first_stages_and_keeps_legacy_widths() {
+        use crate::pending_stage::PENDING_STAGE_ONLY_INPUT_SIZE as W_PV;
+        use std::collections::BTreeMap;
+        let mut pairs: BTreeMap<&'static str, (u64, u64)> = BTreeMap::new(); // (Paare, davon ohne Block gleich)
+        let mut legacy_checked = 0u64;
+        for seed in 0..40u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0xBEEF);
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
+                // Bestandsbreiten: bytegleich zum Rezept vor dem Block.
+                if guard % 7 == 0 {
+                    let actor = slot.to_move() as usize;
+                    let mut st = slot.game.state.clone();
+                    st.current_player = actor;
+                    let base = state_to_features_direct(&st);
+                    assert_eq!(slot.observe_flat(INPUT_SIZE), base, "Seed {seed}: 888 veraendert");
+                    let mut e4 = base.clone();
+                    e4.extend(crate::supply_demand::supply_demand_values_direct(&st));
+                    assert_eq!(slot.observe_flat(SUPPLY_DEMAND_INPUT_SIZE), e4, "Seed {seed}: 936 veraendert");
+                    let pv = slot.observe_flat(W_PV);
+                    assert_eq!(&pv[..INPUT_SIZE], base.as_slice(), "Seed {seed}: Basis vor dem Block veraendert");
+                    legacy_checked += 1;
+                }
+                // Alle ersten Stufen je Art einzeln anwenden.
+                let mut by_kind: BTreeMap<&'static str, Vec<(String, Vec<f32>, Vec<f32>)>> = BTreeMap::new();
+                for (_id, c) in &slot.choices {
+                    let Some(kind) = first_stage_kind(c) else { continue };
+                    let mut f = slot.fork();
+                    f.apply_choice(c.clone(), false);
+                    if !f.in_pending_stage() {
+                        continue;
+                    }
+                    let key = format!("{c:?}");
+                    by_kind.entry(kind).or_default().push((key, f.observe_flat(W_PV), f.observe_flat(INPUT_SIZE)));
+                }
+                for (kind, v) in &by_kind {
+                    for i in 0..v.len() {
+                        for j in (i + 1)..v.len() {
+                            if v[i].0 == v[j].0 {
+                                continue;
+                            }
+                            assert_ne!(
+                                v[i].1, v[j].1,
+                                "Seed {seed}: {kind}: {} und {} ergeben denselben Eingang",
+                                v[i].0, v[j].0
+                            );
+                            let e = pairs.entry(kind).or_insert((0, 0));
+                            e.0 += 1;
+                            if v[i].2 == v[j].2 {
+                                e.1 += 1;
+                            }
+                        }
+                    }
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, true, false);
+            }
+        }
+        eprintln!("pending_block: {legacy_checked} Bestandsbreiten-Proben; Paare je Art (gesamt, ohne Block gleich): {pairs:?}");
+        assert!(legacy_checked > 0);
+        for kind in ["start_slot", "dome_slot", "stack_slot", "return_first", "moon_top"] {
+            let (n, blind) = pairs.get(kind).copied().unwrap_or((0, 0));
+            assert!(n > 0, "Art {kind}: keine Paare erzeugt -- Test deckt sie nicht ab");
+            if kind != "moon_top" {
+                assert!(blind > 0, "Art {kind}: ohne Block nie gleich -- Gegenprobe blind");
+            }
+        }
     }
 
     #[test]

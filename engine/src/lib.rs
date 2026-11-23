@@ -37,6 +37,7 @@ pub mod net_mcts;
 // heutige Wheel-Bau) sieht dieses Modul ueberhaupt nicht.
 #[cfg(feature = "ort_cuda_probe")]
 pub mod net_ort;
+pub mod pending_stage;
 pub mod plate_builder;
 /// hv3-Routing: die Dreiecks-Huelle als Zielzellenkarte (Port der hv2-Teile,
 /// die mit Commit 65b48af aus `plate_builder.rs` entfernt wurden).

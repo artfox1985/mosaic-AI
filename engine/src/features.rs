@@ -1997,27 +1997,45 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// Entscheidung faellt an der Eingabeform des geladenen Netzes, nicht an einem
 /// Knopf: jedes heutige Modell (888) bekommt Wert fuer Wert denselben Puffer
 /// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
+///
+/// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
+/// par.8a Punkt 1c): bei Flach-Breite 1039 bzw. 1087 haengt er hinter Basis
+/// (bzw. Basis + E4). Im Suchpfad ohne Startsetzungs-Stufe (`None`): die Suche
+/// entscheidet die Startsetzung in EINEM Schritt
+/// (`net_mcts.rs::search_start_placement`).
 fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
-    use crate::supply_demand::{supply_demand_values_direct, supply_demand_wanted};
-    match layout {
-        crate::net::InputLayout::Flat(n) => {
-            let mut f = state_to_features_direct(state);
-            if supply_demand_wanted(n) {
-                f.extend(supply_demand_values_direct(state));
-            }
-            f
-        }
-        crate::net::InputLayout::PlanesPlusFlat { flat, .. } => {
-            let mut f = state_to_features_2d_direct(state);
-            if supply_demand_wanted(flat) {
-                f.extend(supply_demand_values_direct(state));
-            }
-            f
-        }
+    let flat_width = match layout {
+        crate::net::InputLayout::Flat(n) => n,
+        crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
         other => panic!(
             "features_for_net: InputLayout {other:?} wird von keinem Aufrufer unterstützt \
              (Ein-Input-Planes ist ein nie trainiertes Phase-1-Skelett) -- falsches Modell geladen?"
         ),
+    };
+    let mut f = match layout {
+        crate::net::InputLayout::PlanesPlusFlat { .. } => state_to_features_2d_direct(state),
+        _ => state_to_features_direct(state),
+    };
+    append_flat_blocks(&mut f, flat_width, state, None);
+    f
+}
+
+/// Haengt die Zusatzbloecke an, die eine Modell-Flachbreite verlangt
+/// (`pending_stage::flat_blocks`): erst E4 (`supply_demand.rs`), dann den
+/// Zwischenstufen-Block. Gemeinsame Stelle fuer Suchpfad
+/// ([`features_for_layout`]) und `BatchEnv` (dort mit `start`).
+pub fn append_flat_blocks(
+    f: &mut Vec<f32>,
+    flat_width: usize,
+    state: &GameState,
+    start: Option<crate::pending_stage::PendingStartChoice>,
+) {
+    let blocks = crate::pending_stage::flat_blocks(flat_width);
+    if blocks.supply_demand {
+        f.extend(crate::supply_demand::supply_demand_values_direct(state));
+    }
+    if blocks.pending_stage {
+        f.extend(crate::pending_stage::pending_stage_values(state, start));
     }
 }
 

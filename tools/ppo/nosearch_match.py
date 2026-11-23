@@ -54,9 +54,23 @@ def load_net(path: str, device):
     return model, flat_in, planes_c
 
 
-def choose(model, ob, idx, n_actions, device, temperature, gen):
+def env_flat_width(fa: int, fb: int, flat_blocks_for_width) -> int:
+    """Flach-Breite der gemeinsamen Umgebung. Bei verschiedenen Breiten (z.B. 888 gegen 1039,
+    Zwischenstufen-Block `engine/src/pending_stage.rs`) baut die Umgebung die BREITERE, und das
+    schmalere Netz bekommt per Kuerzung genau seinen Bestandseingang -- erlaubt nur, wenn seine
+    Zusatzbloecke ein Praefix der anderen sind (`BatchEnv.flat_blocks_for_width`); sonst laege an
+    seinen Indizes ein anderer Block."""
+    lo, hi = sorted((fa, fb))
+    blo, bhi = list(flat_blocks_for_width(lo)), list(flat_blocks_for_width(hi))
+    if bhi[:len(blo)] != blo:
+        raise SystemExit(f"Flach-Breiten {fa} und {fb} nicht per Kuerzung vereinbar "
+                         f"(Bloecke {blo} gegen {bhi})")
+    return hi
+
+
+def choose(model, ob, idx, n_actions, device, temperature, gen, flat_in):
     xp = torch.from_numpy(np.ascontiguousarray(ob.planes[idx])).to(device)
-    xf = torch.from_numpy(np.ascontiguousarray(ob.flat[idx])).to(device)
+    xf = torch.from_numpy(np.ascontiguousarray(ob.flat[idx][:, :flat_in])).to(device)
     logits = model(xp, xf)[0]
     if logits.shape[1] < n_actions:
         pad = torch.full((logits.shape[0], n_actions - logits.shape[1]), pm.MASK_FILL,
@@ -118,8 +132,9 @@ def main(argv=None) -> int:
     gen.manual_seed(args.seed)
     net_a, fa, pa = load_net(args.a, device)
     net_b, fb, pb = load_net(args.b, device)
-    if (fa, pa) != (fb, pb):
-        raise SystemExit(f"Eingangsbreiten verschieden: A {(fa, pa)}, B {(fb, pb)}")
+    if pa != pb:
+        raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
+    fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
 
     seeds_all = [args.seed * 1_000_003 + i for i in range(args.pairs)]
     per_pair = []  # je Paar: A-Siege (0..2), A-Punkte, B-Punkte, A-Margin, abgeschnitten
@@ -128,7 +143,7 @@ def main(argv=None) -> int:
         chunk = seeds_all[start:start + args.n_envs // 2]
         n = 2 * len(chunk)
         if env is None or env.num_games != n:
-            env = mosaic_rust.BatchEnv(n, planes_channels=pa, flat_width=fa, threads=args.threads)
+            env = mosaic_rust.BatchEnv(n, planes_channels=pa, flat_width=fe, threads=args.threads)
             api.check_phase_codes(env)
         seeds = [s for s in chunk for _ in (0, 1)]
         first = [s % 2 for s in seeds]
@@ -142,13 +157,13 @@ def main(argv=None) -> int:
                 break
             actions = np.full(n, -1, dtype=np.int64)
             with torch.no_grad():
-                for model, sel, tt, to in ((net_a, live & (ob.to_move == a_seat), t_tiling, t_other),
-                                           (net_b, live & (ob.to_move != a_seat), b_tiling, b_other)):
+                for model, sel, tt, to, fw in ((net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa),
+                                               (net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb)):
                     is_tiling = ob.phase == api.PHASE_TILING
                     for part, temp in ((sel & is_tiling, tt), (sel & ~is_tiling, to)):
                         idx = np.nonzero(part)[0]
                         if idx.size:
-                            actions[idx] = choose(model, ob, idx, n_actions, device, temp, gen)
+                            actions[idx] = choose(model, ob, idx, n_actions, device, temp, gen, fw)
             api.step(env, actions)
         winners = np.asarray(env.winners(), dtype=np.int64)
         scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
@@ -183,7 +198,8 @@ def main(argv=None) -> int:
     m_pb, se_pb = blk("b_points")
     result = {
         "tool": "nosearch_match", "a": args.a, "b": args.b, "pairs": len(per_pair),
-        "games": n_games, "block_size": bs, "seed": args.seed, "temperature": args.temperature,
+        "games": n_games, "block_size": bs, "seed": args.seed,
+        "flat_width": {"a": fa, "b": fb, "env": fe}, "temperature": args.temperature,
         "temperature_tiling": t_tiling, "temperature_other": t_other,
         "b_temperature_tiling": b_tiling, "b_temperature_other": b_other,
         "a_wins": a_wins, "b_wins": n_games - a_wins, "a_share": a_wins / n_games,
