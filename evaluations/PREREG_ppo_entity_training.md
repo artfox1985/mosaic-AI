@@ -63,6 +63,31 @@ Architektur-Prereg fest, nicht diese.
 **Technische Voraussetzung:** tract 0.23 in der Engine (`PREREG_entity_attention_architecture.md`
 par.7b), sonst ist das Entity-Netz in der Suche zu teuer.
 
+### par.2a Erste Generation: so gebaut (2026-11-23, Nutzer-Freigabe "du kannst das training schon beginnen")
+
+Quelle (a) UND (b): Fenster `data/window_entity_gen1.txt` = `window_v35_b09` (1.600 Dateien,
+Generator v34-b01 @400) plus der Tessa-Korpus (400 Dateien `selfplay_v35-b16-policy-s400_*`,
+4.000 Partien @400). Alle 2.000 Dateien sind Policy-Traeger
+(`data/policy_carrier_manifest_entity_gen1.json` = Manifest `v35_b16` vereinigt mit den 400
+Tessa-Dateien). Warmstart vom Stufe-2-Sieger `entity-s1-fs_entity-seed5_best`
+(`PREREG_entity_attention_architecture.md` par.11); sonst Tessas Trainingsrezept (lr 5e-5,
+cosine, 12 Epochen, nortv lambda 0,7, WDL, Brier-Auswahl, gleiche Env, gleicher Val-Pool
+v34-b01). Rezept `models/entity_gen1_train.recipe.json`, Name `entity-g1`, Seed 1. Monolith
+`data/.cache_9aefa77e09bb.h5` ueber den Trainingsanteil (1.850 Dateien, Val 150; Schluessel aus
+`tools/window_train_split.py`, Methode an Stufe 1 gegengeprueft: dort reproduziert sie
+`58500785fe54`). Kette `tools/chains/entity_gen1_train.ps1` (startet erst nach der
+Diagnose-Arena, Blockbau ist CPU-Volllast).
+
+Begruendung der Wahl (Vorschlag des Koordinators, vom Nutzer nicht einzeln entschieden): Warmstart
+statt kalt, weil Stufe 2 genau diesen Stand als Basis bestaetigt hat; altes Fenster plus Tessa
+statt Tessa allein, weil 400 Dateien allein fuer 12 Epochen klein sind (Ueberanpassung,
+`[UNGEPRUEFT]`) und das Fenster dieselbe Welt ist (Tessa wurde darauf trainiert). Der Val-Pool
+bleibt v34-b01, damit die Val-Zahlen mit Stufe 1 vergleichbar bleiben; die Val-Menge ist
+trotzdem nicht identisch (150 statt 120 Dateien, anderer Split), der Vergleich ist darum nur
+Richtung. Abnahme als PPO-Startnetz: Lernkurve und Val-Metriken im Manifest, danach Diagnose
+gegen Tessa im Format von `PREREG_entity_attention_architecture.md` par.10 (Vorschlag, Nutzer-
+Entscheid offen).
+
 ## par.3 BAUSTEINE (Bestand geprueft 2026-11-22, Bedarf als Plan)
 
 **Vorhanden:**
