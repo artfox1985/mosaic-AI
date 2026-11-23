@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 760" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <style>
+      .box { fill:#ffffff; stroke:#555; stroke-width:1.4; rx:10; }
+      .env { fill:#eef5ff; stroke:#3a6fb0; }
+      .net { fill:#f1fbef; stroke:#3f8f3a; }
+      .ppo { fill:#fff6ea; stroke:#c07a1c; }
+      .pool { fill:#f6f0ff; stroke:#7a52b3; }
+      .eval { fill:#f4f4f4; stroke:#777; stroke-dasharray:5 4; }
+      .t { font-weight:600; font-size:15px; }
+      .s { fill:#333; }
+      .m { fill:#666; font-size:12px; }
+      .line { stroke:#444; stroke-width:1.6; fill:none; marker-end:url(#arr); }
+      .dash { stroke:#777; stroke-width:1.4; fill:none; stroke-dasharray:5 4; marker-end:url(#arr); }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1100" height="760" fill="#ffffff"/>
+  <text x="30" y="36" class="t" font-size="20">Entity-Netz mit PPO: eine Lernrunde (ein Update)</text>
+  <text x="30" y="58" class="m">Keine Suche, kein Loeser: das Netz entscheidet jede Phase, gelernt wird aus dem Partieausgang. Stand 2026-11-24, P1-Rezept (PREREG_ppo_entity_training.md).</text>
+
+  <!-- BatchEnv -->
+  <rect x="30" y="90" width="330" height="250" class="box env"/>
+  <text x="48" y="116" class="t">1. BatchEnv (Rust, gebuendelt)</text>
+  <text x="48" y="140" class="s">256 Partien parallel je Update</text>
+  <text x="48" y="160" class="s">jede Entscheidung = eine Aktions-ID (414):</text>
+  <text x="60" y="179" class="m">Drafting, Startsetzung, Rotation, Mond, Rueckgabe,</text>
+  <text x="60" y="196" class="m">Stapel ziehen / "stop" / Wahl, Tiling je Zielzelle,</text>
+  <text x="60" y="213" class="m">Chips, Ende Tiling</text>
+  <text x="48" y="238" class="s">liefert je Partie am Zug:</text>
+  <text x="60" y="257" class="m">Planes (Zellen 6x6) + Flachvektor</text>
+  <text x="60" y="274" class="m">(Basis + Block "offene Zwischenstufe")</text>
+  <text x="60" y="291" class="m">Legalitaetsmaske</text>
+  <text x="48" y="316" class="s">Partieende: Belohnung +1 / -1 je Sitz</text>
+
+  <!-- Net -->
+  <rect x="420" y="90" width="300" height="250" class="box net"/>
+  <text x="438" y="116" class="t">2. Entity-Netz (GPU)</text>
+  <text x="438" y="140" class="s">Attention ueber die Brettzellen</text>
+  <text x="438" y="160" class="m">d_model 48, 2 Schichten, 4 Koepfe</text>
+  <text x="438" y="186" class="s">Policy-Kopf: Logits je Aktions-ID</text>
+  <text x="450" y="205" class="m">illegale IDs maskiert</text>
+  <text x="438" y="230" class="s">Value-Kopf (WDL): Siegchance</text>
+  <text x="450" y="249" class="m">Erwartung, gegen die gelernt wird</text>
+  <text x="438" y="276" class="s">Zug wird GEWUERFELT:</text>
+  <text x="450" y="295" class="m">Temperatur Drafting 0,4, Tiling 1,0</text>
+  <text x="450" y="312" class="m">ein Netzaufruf je Zug, gebuendelt</text>
+
+  <!-- Pool -->
+  <rect x="780" y="90" width="290" height="250" class="box pool"/>
+  <text x="798" y="116" class="t">3. Gegner</text>
+  <text x="798" y="140" class="s">Haelfte der Partien: Selbstspiel</text>
+  <text x="798" y="160" class="m">(beide Sitze lernen)</text>
+  <text x="798" y="186" class="s">Haelfte: Gegner aus dem Pool</text>
+  <text x="810" y="205" class="m">fruehere eingefrorene Staende</text>
+  <text x="810" y="222" class="m">(alle 10 Updates einer, bis zu 8)</text>
+  <text x="810" y="239" class="m">plus das Startnetz (immer)</text>
+  <text x="798" y="266" class="s">Zweck: nicht im Kreis lernen,</text>
+  <text x="798" y="285" class="s">gegen immer staerkere Gegner</text>
+  <text x="798" y="304" class="s">bestehen</text>
+
+  <!-- arrows env<->net<->pool -->
+  <path d="M360,170 L420,170" class="line"/>
+  <text x="366" y="162" class="m">Beobachtung</text>
+  <path d="M420,250 L360,250" class="line"/>
+  <text x="372" y="268" class="m">Aktion</text>
+  <path d="M780,215 L720,215" class="line"/>
+  <text x="726" y="207" class="m">Gegnerzug</text>
+
+  <!-- trajectories -->
+  <rect x="30" y="390" width="330" height="150" class="box"/>
+  <text x="48" y="416" class="t">4. Gesammelte Partien</text>
+  <text x="48" y="440" class="s">je eigener Entscheidung gespeichert:</text>
+  <text x="60" y="459" class="m">Beobachtung, Maske, Aktion,</text>
+  <text x="60" y="476" class="m">Wahrscheinlichkeit beim Spielen,</text>
+  <text x="60" y="493" class="m">Value-Schaetzung, Phase</text>
+  <text x="48" y="518" class="s">plus Ausgang der Partie</text>
+  <path d="M195,340 L195,390" class="line"/>
+
+  <!-- GAE -->
+  <rect x="420" y="390" width="300" height="150" class="box ppo"/>
+  <text x="438" y="416" class="t">5. Vorteil berechnen (GAE)</text>
+  <text x="438" y="440" class="s">"War der Zug besser als erwartet?"</text>
+  <text x="438" y="464" class="m">Ziel = Ausgang, gemischt mit spaeteren</text>
+  <text x="438" y="481" class="m">Value-Schaetzungen der ECHTEN Folgezustaende</text>
+  <text x="438" y="498" class="m">(gamma 1,0, lambda 0,95)</text>
+  <text x="438" y="522" class="m">keine gezogenen Welten, keine Suche</text>
+  <path d="M360,465 L420,465" class="line"/>
+
+  <!-- update -->
+  <rect x="780" y="390" width="290" height="230" class="box ppo"/>
+  <text x="798" y="416" class="t">6. PPO-Update (GPU)</text>
+  <text x="798" y="440" class="s">4 Durchgaenge ueber die Partien:</text>
+  <text x="810" y="462" class="m">+ Policy: gute Zuege wahrscheinlicher,</text>
+  <text x="822" y="478" class="m">schlechte unwahrscheinlicher, gekappt (Clip 0,2)</text>
+  <text x="810" y="500" class="m">+ Value: naeher an den Ausgang</text>
+  <text x="810" y="522" class="m">+ Entropie-Bonus: Erkundung offen halten</text>
+  <text x="810" y="544" class="m">+ KL-Anker zum Startnetz:</text>
+  <text x="822" y="560" class="m">nicht vergessen, was von Tessa kam</text>
+  <text x="822" y="576" class="m">(Gewicht 0,1, faellt in 50 Updates auf 0)</text>
+  <text x="798" y="602" class="s">danach: Partien wegwerfen</text>
+  <path d="M720,465 L780,465" class="line"/>
+
+  <!-- loop back -->
+  <path d="M890,390 L890,340" class="line"/>
+  <text x="740" y="362" class="m">alle 10 Updates ein</text>
+  <text x="740" y="377" class="m">Schnappschuss in den Pool</text>
+  <path d="M925,620 L925,700 L12,700 L12,215 L30,215" class="line"/>
+  <text x="380" y="692" class="s">naechstes Update: neue 256 Partien mit den neuen Gewichten</text>
+
+  <!-- start -->
+  <rect x="30" y="580" width="330" height="70" class="box net"/>
+  <text x="48" y="604" class="t">Start: entity-g1 (Epoche 12)</text>
+  <text x="48" y="624" class="m">ueberwacht auf Tessa-Partien gelernt, um den</text>
+  <text x="48" y="640" class="m">Eingangsblock verbreitert (Nullgewichte)</text>
+
+  <!-- eval -->
+  <rect x="420" y="580" width="300" height="70" class="box eval"/>
+  <text x="438" y="604" class="t">Messung (getrennt)</text>
+  <text x="438" y="624" class="m">Schnappschuss gegen Startnetz ohne Suche, gepaart</text>
+  <text x="438" y="640" class="m">spaeter P3: als Prior/Value in der Suche gegen Tessa</text>
+</svg>
