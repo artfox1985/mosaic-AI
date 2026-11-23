@@ -9,15 +9,15 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 1365.08)">
 <title>SelfplayTraining</title>
 <polygon fill="white" stroke="none" points="-4,4 -4,-1365.08 554.71,-1365.08 554.71,4 -4,4"/>
-<text xml:space="preserve" text-anchor="middle" x="275.36" y="-1344.73" font-family="Helvetica,sans-Serif" font-size="13.00">Verbesserungs&#45;Zyklus mit Entscheidungs&#45;Toren (docs/generation_loop.md)</text>
+<text xml:space="preserve" text-anchor="middle" x="275.36" y="-1344.73" font-family="Helvetica,sans-Serif" font-size="13.00">Verbesserungs&#45;Zyklus (docs/generation_loop.md), Stand v35 (Tessa)</text>
 <!-- S1 -->
 <g id="node1" class="node">
 <title>S1</title>
 <path fill="#cfe2ff" stroke="black" d="M328.55,-1338.08C328.55,-1338.08 51.38,-1338.08 51.38,-1338.08 45.38,-1338.08 39.38,-1332.08 39.38,-1326.08 39.38,-1326.08 39.38,-1278.8 39.38,-1278.8 39.38,-1272.8 45.38,-1266.8 51.38,-1266.8 51.38,-1266.8 328.55,-1266.8 328.55,-1266.8 334.55,-1266.8 340.55,-1272.8 340.55,-1278.8 340.55,-1278.8 340.55,-1326.08 340.55,-1326.08 340.55,-1332.08 334.55,-1338.08 328.55,-1338.08"/>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-1318.99" font-family="Helvetica,sans-Serif" font-size="11.00">Self&#45;Play (Generator = eingefrorenes Champion&#45;Artefakt)</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1305.49" font-family="Helvetica,sans-Serif" font-size="11.00">drei Klassen, alle 100 Sims: Sockel policy&#45;aktiv |</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1291.99" font-family="Helvetica,sans-Serif" font-size="11.00">Schwarm tempc | Schwarm excursion</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1278.49" font-family="Helvetica,sans-Serif" font-size="11.00">12.000 Partien, gemessen 9,9 h</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1305.49" font-family="Helvetica,sans-Serif" font-size="11.00">sechs Klassen (Tessa&#45;Fenster), alle 400 Sims:</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1291.99" font-family="Helvetica,sans-Serif" font-size="11.00">vier Sockel&#45;Klassen | value&#45;deviate | value&#45;excursion</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1278.49" font-family="Helvetica,sans-Serif" font-size="11.00">16.000 Partien, rund 27 h (PREREG_v35_window)</text>
 </g>
 <!-- G0 -->
 <g id="node2" class="node">
@@ -39,7 +39,7 @@
 <title>S2</title>
 <path fill="#ffe5b4" stroke="black" d="M282.42,-1121.52C282.42,-1121.52 97.5,-1121.52 97.5,-1121.52 91.5,-1121.52 85.5,-1115.52 85.5,-1109.52 85.5,-1109.52 85.5,-1075.74 85.5,-1075.74 85.5,-1069.74 91.5,-1063.74 97.5,-1063.74 97.5,-1063.74 282.42,-1063.74 282.42,-1063.74 288.42,-1063.74 294.42,-1069.74 294.42,-1075.74 294.42,-1075.74 294.42,-1109.52 294.42,-1109.52 294.42,-1115.52 288.42,-1121.52 282.42,-1121.52"/>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-1102.43" font-family="Helvetica,sans-Serif" font-size="11.00">Replay&#45;Fenster</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1088.93" font-family="Helvetica,sans-Serif" font-size="11.00">zwei Klassen + Generations&#45;Rotation</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-1088.93" font-family="Helvetica,sans-Serif" font-size="11.00">eine Generation, alle 1.600 Traeger</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-1075.43" font-family="Helvetica,sans-Serif" font-size="11.00">(siehe Diagramm window_generation)</text>
 </g>
 <!-- G0&#45;&gt;S2 -->
@@ -53,7 +53,7 @@
 <title>S3</title>
 <path fill="#ffe5b4" stroke="black" d="M313.92,-1026.74C313.92,-1026.74 66,-1026.74 66,-1026.74 60,-1026.74 54,-1020.74 54,-1014.74 54,-1014.74 54,-967.46 54,-967.46 54,-961.46 60,-955.46 66,-955.46 66,-955.46 313.92,-955.46 313.92,-955.46 319.92,-955.46 325.92,-961.46 325.92,-967.46 325.92,-967.46 325.92,-1014.74 325.92,-1014.74 325.92,-1020.74 319.92,-1026.74 313.92,-1026.74"/>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-1007.65" font-family="Helvetica,sans-Serif" font-size="11.00">Cache</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-994.15" font-family="Helvetica,sans-Serif" font-size="11.00">Policy = completed&#45;Q (nur Traeger)</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-994.15" font-family="Helvetica,sans-Serif" font-size="11.00">Policy = completed&#45;Q (Traeger: alle Dateien)</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-980.65" font-family="Helvetica,sans-Serif" font-size="11.00">Value = WDL&#45;TD&#45;Blend (siehe value_target)</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-967.15" font-family="Helvetica,sans-Serif" font-size="11.00">Schema im Cache&#45;Schluessel (Reproduzierbarkeit)</text>
 </g>
@@ -67,10 +67,10 @@
 <g id="node5" class="node">
 <title>S4</title>
 <path fill="#cfe2ff" stroke="black" d="M339.42,-887.96C339.42,-887.96 40.5,-887.96 40.5,-887.96 34.5,-887.96 28.5,-881.96 28.5,-875.96 28.5,-875.96 28.5,-815.18 28.5,-815.18 28.5,-809.18 34.5,-803.18 40.5,-803.18 40.5,-803.18 339.42,-803.18 339.42,-803.18 345.42,-803.18 351.42,-809.18 351.42,-815.18 351.42,-815.18 351.42,-875.96 351.42,-875.96 351.42,-881.96 345.42,-887.96 339.42,-887.96"/>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-868.87" font-family="Helvetica,sans-Serif" font-size="11.00">Training (rund 1,4&#45;1,5 h je Arm)</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-868.87" font-family="Helvetica,sans-Serif" font-size="11.00">Training (v35&#45;b16: 2.086,8 s, rund 35 min)</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-855.37" font-family="Helvetica,sans-Serif" font-size="11.00">warm vom Generator, 12 Epochen, lr 5e&#45;5 cosine (T_max 12),</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-841.87" font-family="Helvetica,sans-Serif" font-size="11.00">2D&#45;Encoder, WDL&#45;Kopf, nortv, soft&#45;Z lambda 0,7,</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-828.37" font-family="Helvetica,sans-Serif" font-size="11.00">Ownership 1,0 + Endgame + Gegner&#45;Punkte</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-828.37" font-family="Helvetica,sans-Serif" font-size="11.00">Ownership&#45;Gewicht 0, Gegner&#45;Punkte, kein Endgame</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-814.87" font-family="Helvetica,sans-Serif" font-size="11.00">Checkpoint = bester Brier (brierbest)</text>
 </g>
 <!-- S3&#45;&gt;S4 -->
@@ -108,7 +108,7 @@
 <path fill="#ffe5b4" stroke="black" d="M341.67,-628.4C341.67,-628.4 38.25,-628.4 38.25,-628.4 32.25,-628.4 26.25,-622.4 26.25,-616.4 26.25,-616.4 26.25,-555.62 26.25,-555.62 26.25,-549.62 32.25,-543.62 38.25,-543.62 38.25,-543.62 341.67,-543.62 341.67,-543.62 347.67,-543.62 353.67,-549.62 353.67,-555.62 353.67,-555.62 353.67,-616.4 353.67,-616.4 353.67,-622.4 347.67,-628.4 341.67,-628.4"/>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-609.31" font-family="Helvetica,sans-Serif" font-size="11.00">TOR 1: Kandidat gegen den besten Stand von N&#45;1</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-595.81" font-family="Helvetica,sans-Serif" font-size="11.00">gepaarte Arena @400, SPRT (H0 0,50 / H1 0,65,</text>
-<text xml:space="preserve" text-anchor="middle" x="189.96" y="-582.31" font-family="Helvetica,sans-Serif" font-size="11.00">alpha = beta = 0,05), Blockgroesse 5, Deckel 200 Paare</text>
+<text xml:space="preserve" text-anchor="middle" x="189.96" y="-582.31" font-family="Helvetica,sans-Serif" font-size="11.00">alpha = beta = 0,05; v35&#45;Reihe 0,001), Blockgroesse 5, Deckel 200</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-568.81" font-family="Helvetica,sans-Serif" font-size="11.00">In Champion&#45;Strenge: Fruehstopp unter 150 Paaren ist</text>
 <text xml:space="preserve" text-anchor="middle" x="189.96" y="-555.31" font-family="Helvetica,sans-Serif" font-size="11.00">INFORMATIV, kein Tor&#45;Ergebnis (Replikation mit neuem Seed)</text>
 </g>
