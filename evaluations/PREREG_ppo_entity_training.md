@@ -254,64 +254,30 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    877 gruen, Paritaet GRUEN (`batch_env_parity_stackslot.json`, deckt nur bis 3 gezogene
    Platten ab), Anker GRUEN, PPO-Probelauf alle Kollisionszaehler 0/0 (2 x 32 Partien).
    Nebenwirkung: die Stapelwahl ueberwacht trainierter Netze ist in BatchEnv ungelernt.
-1d. **Stapelwahl ohne Sicht auf die gezogenen Platten:** die Basis-Features geben von
-   `pending_stack_draw` nur Anzahl, Wild- und Spezialzahl (features.rs:522-528), der
-   pending-stage-Block ist in diesem Zustand 0; `pending_index` sortiert nach `tile_id`. Das
-   Netz waehlt Platte und Slot also ohne die Farbmuster, obwohl der Spieler sie laut Regel beim
-   Aufhoeren sieht (engine_manual.md:86; die Engine legt Aufhoeren und Waehlen in eine Aktion).
-   Haeufigkeit im Probelauf: Zustaende mit mindestens 2 gezogenen Platten 84/248 und 87/245.
-   Offen, Nutzer-Entscheid.
-1c. **Verdeckte Zwischenstufen in der Beobachtung (Agent-Befund, Kern geprueft):** zweistufige
-   Entscheidungen, deren erste Stufe die Beobachtung nicht zeigt. Startsetzung (Slot, dann
-   Rotation): `pending_start` liegt in BatchEnv, `write_observation` liest es nicht. Drafting-
-   Kuppel (`ChooseDomeSlot` setzt nur `pending_dome_choice`, game.rs:1204-1208); `features.rs`
-   kodiert `pending_dome_choice` nicht (grep 0 Treffer), nur `pending_stack_draw` (522).
-   Vermutlich ebenso Mondreihenfolge und Rueckgabeknoten (ungeprueft). Fuer PPO ohne Suche
-   waehlt das Netz die Rotation damit blind; fuer die Suche vermutlich milder (Herleitung).
-   Tessa-Netzeingang betroffen, Aenderung waere ein Eingangs-Vertrag; Nutzer-Entscheid.
-   Nutzer-Entscheid 2026-11-23: ERST MESSEN. Die Zweistufigkeit ist gewollt (*"das haben wir
-   eingefuehrt, weil sonst die kombinatorik bei der suche explodiert"*); eine Loesung darf die
-   Suche nicht wieder zusammenlegen. Nutzer dazu: *"fuer tessa bleibt sie. fuer das entity model
-   bin ich offen fuer bessere alternativen"*. Vorschlag (nach der Messung zu entscheiden): die
-   Zweistufigkeit bleibt, die erste Stufe wird im Eingang SICHTBAR (zusaetzliche Kanaele, nur
-   wenn das Modell sie verlangt, wie `supply_demand_wanted(flat.len())` in BatchEnv: Tessa und
-   Altnetze unberuehrt). Fuer das Attention-Netz natuerlich als Markierung der gewaehlten
-   Platte/Zellen (Nutzer 2026-11-23: "passt, so machen wir das"; Umfang nach der Messung). Verworfen: Stufen zu einer ID zusammenlegen (Policy-Breite waechst je Knotenart
-   stark, bei der Mondreihenfolge kombinatorisch).
-   **Messung 2026-11-23** (`tools/probes/hidden_stage_probe.py`, Artefakt
-   `evaluations/artifacts/hidden_stage_probe_20261123.json`, Tessa-Korpus 4.000 Partien,
-   796.993 Records, 1.746 s Wanduhr, 11 Threads): Blindheit belegt und teuer.
-   - Haeufigkeit (Einheit Records je Partie, beide Spieler): Kuppel-Rotation Auslage 11,07,
-     Stapel-Rotation 4,93, Mond 23,0 (Stufe 1 und 2), Rueckgabe 0,40; zusammen rund 26 Prozent
-     der Drafting-Records. Die Suche ist dort entschieden (top-1-Masse Median rund 0,95).
-   - Tessas Netz-Prior trifft das Such-argmax bei Kuppel-Rotation in 0,376 (n = 44.284, Zufall
-     0,25), Stapel-Rotation 0,344 (n = 19.716), Mond 0,567/0,614 (2-3 Optionen), gegen 0,465 bei
-     Stein-Knoten mit Median rund 20 Optionen (n = 66.883, Stichprobe 20 Prozent).
-   - Direkter Test Kuppel-Rotation (220 Records, 198 mit mindestens 2 Alternativen, 1.280
-     Suchen @400): Netz-Prior bitgleich ueber alle ersten Stufen (840/840 Paare). Eine blinde
-     Rotations-Rangfolge muss bei Toleranz eps (mcts_q) ueber dem Suchrauschen (Seed-Wiederholung:
-     |dq| q90 0,027) fuer mindestens eine plausible erste Stufe (Stufe-1-Masse >= 0,05, n = 69)
-     falsch sein: 42,0 Prozent bei eps 0,02, 14,5 Prozent bei eps 0,05. Q-Regret der blinden
-     Tessa-Wahl gegen die Suchwahl je Alternative: Mittel 0,031, q90 0,090 (n = 1.038).
-   - Nicht direkt getestet: Stapel-Rotation, Mond, Rueckgabe (nur Kennzahlen und Codebefund);
-     Startsetzung ist im Korpus ein gemeinsamer Record (108 Optionen), zweistufig nur in BatchEnv.
-   Folge: die Sichtbarmachung (Vorschlag oben) gehoert VOR P1. Tessa bleibt unberuehrt.
-   **GEBAUT 2026-11-23:** optionaler Flachblock `engine/src/pending_stage.rs` (151 Werte:
-   Flag je Zwischenstufe, gewaehlte Platte als Farbmuster, Slot 3x3, Restplatten, Mondfabrik,
-   Reststeine, schon gewaehlte Mondsteine), angehaengt nur bei Flachbreite 1039 (Basis + Block)
-   oder 1087 (+ E4), in BatchEnv UND Suchpfad ueber dieselbe Funktion; `INPUT_SIZE`,
-   `NUM_PLANES_CHANNELS`, `NUM_ACTIONS` unveraendert. Netz `models/alphazero_entity-g1-pv.pth`
-   = `entity-g1` mit null-initialisierten Zusatzspalten (`tools/ppo/widen_flat_input.py`).
-   Abnahme: verschiedene erste Stufen ergeben verschiedene Eingaben (ohne Block waren alle
-   106.051 Kuppel-, 28.080 Start-, 3.194 Stapel-, 585 Mond- und 2 Rueckgabe-Paare gleich, mit
-   Block keines); Bestandsbreiten bytegleich (1.047 Stichproben); `cargo test --release` 875
-   gruen; Paritaet GRUEN (`batch_env_parity_pending.json`); Anker GRUEN
-   (`anchor_v2_drift_live_wheel_20261123_pending.json`); `-pv` gibt mit Block exakt die Logits
-   und Values des Originals (512 Zustaende, Abweichung 0,0); `nosearch_match` `-pv` gegen
-   `entity-g1` 100:100. Offen: (i) in der SUCHE saehe der Gegner-Blick (`current_player`
-   gedreht, `net_mcts.rs:4069-4071`) die Rueckgabe-Reihenfolge des Entscheiders, die ihm
-   verborgen ist; heute faehrt kein 1039er-Netz in der Suche, vor P3 zu loesen. (ii) Ein
-   1039er-Netz ist nur ueber BatchEnv trainierbar (JSON-Trainingspfad kennt den Block nicht).
+1d. **Stapelwahl ohne Sicht auf die gezogenen Platten: GEBAUT 2026-11-23** (Nutzer: "Ja,
+   sichtbar machen"). Regel (engine_manual.md:84-90): beim Ziehen nur Rueckseiten, Vorderseiten
+   erst beim Aufhoeren. Die Engine legt Aufhoeren und Waehlen in EINE Aktion; BatchEnv hat dafuer
+   eine eigene Stufe "stop" (ID 172, `features::DRAW_STACK_STOP_ACTION_ID`), danach nur
+   Stapel-Slot-IDs. Der pending-stage-Block (jetzt 516 Werte, Breiten 1404 = Basis + Block und
+   1452 = + E4; 1039/1087 entfallen) zeigt nach "stop" die Vorderseiten von bis zu 13 gezogenen
+   Platten in `pending_index`-Reihenfolge. `entity-g1-pv` aus `entity-g1` neu verbreitert (888 ->
+   1404, Logits/Values identisch an 512 Zustaenden). Abnahme: `cargo test --release` 878 gruen,
+   Paritaet GRUEN (421 "stop", 15.220 Zustaende, 0 Abweichungen,
+   `batch_env_parity_stackstop.json`), Anker GRUEN, PPO-Probelauf alle Kollisionszaehler 0.
+1e. **Leck im Basisvektor (Agent-Befund, Codestelle geprueft):** die Kuppelstapel-Maske
+   (`features.rs:1306-1316`, ein Bit je Design in `dome_tile_pool`) verliert die gezogenen Platten,
+   sobald sie gezogen sind; vor "stop" verraet die Maske damit per Differenz, WELCHE Designs
+   verdeckt gezogen wurden. Betrifft BatchEnv vor "stop" (alle Breiten) und die Suche/Tessa an
+   jeder Wurzel mit laufendem Stapelzug. Optionen: (i) nur BatchEnv: vor "stop" die Bits der
+   gezogenen Platten auf 1 lassen (dann ist der BatchEnv-Eingang dort nicht mehr bytegleich zum
+   Engine-Eingang); (ii) alle Pfade (Netzeingang Tessa, Anker-Kontext). Nutzer-Entscheid.
+1f. **Lecks im Suchpfad (Tessa, Agent-Befund, nur berichtet):** `determinize_dome_pool`
+   (state.rs:275-315) mischt `pending_stack_draw` nicht; mit erweiterten Knoten zaehlt
+   `generate_draw_stack_moves` (game.rs:463-497) die echten Platten als Kinder auf, ihre
+   Bewertungen fliessen in den Vergleich "weiterziehen gegen waehlen"; der Aufloeser ohne
+   erweiterte Knoten liest die Vorderseiten fuer seine Stopp-Regel (self_play.rs:1329-1336).
+   Nicht in `docs/architecture_reference.md` eingetragen. Tessa bleibt unberuehrt;
+   Nutzer-Entscheid, ob eingetragen/untersucht wird.
 2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
    schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
 3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
@@ -343,6 +309,20 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
 7. **P1 festschreiben:** Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
    Messung alle K Updates mit `nosearch_match` gegen das Startnetz plus Standard-Kennzahlen plus
    Tiling-Abweichung vom Loeser.
+
+Wiedervorlagen (Nutzer 2026-11-23: "dann notier das fuer spaeter"):
+- **Tiefe des eigenen Rueckgabeblocks im Eingang:** Abschnitte 15 und 18 von `features.rs`
+  kodieren Typ und Design nur fuer die obersten 4 Positionen (`DOME_POOL_TOP_TYPES`,
+  features.rs:103-107; Begruendung dort: Kuppelplatte hat vier Felder, Ziehung in dieser
+  Groessenordnung; Designwahl, nicht gemessen; uebernommen in `PREREG_dome_return_order.md`
+  Zeile 717). Mehr als 4 Positionen braucht es erst ab 6 gezogenen Platten; PPO-Probelauf
+  2 x 32 Partien: 2/248 und 1/245 Stapelwahl-Zustaende (Histogramm
+  `env_stack_slot_states_by_drawn` im PPO-Manifest). AUSLOESER: steigt die Zahl gezogener
+  Platten in P1 merklich ueber 5, die Tiefe im optionalen Block der Entity-Linie erweitern.
+- **Zusammensetzung des unbekannten Stapelrests:** ein zaehlender Spieler kennt sie (18
+  Designs minus Auslage, Bretter, bekannte Bloecke); ob das Netz ein eigenes Merkmal dafuer hat,
+  ist ungeprueft. AUSLOESER: in P1 zieht PPO bei aktivem Spezialfeld-Kriterium nicht anders
+  als ohne.
 
 Verdachtsfaelle, gemeldet, nicht bearbeitet:
 - **Startsetzung, Rotation blind?** In BatchEnv ist die Startsetzung zweistufig (Slot, dann
