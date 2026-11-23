@@ -285,13 +285,27 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Folge: die Sichtbarmachung (Vorschlag oben) gehoert VOR P1. Tessa bleibt unberuehrt.
 2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
    schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
-3. **Wo kostet Sampling die Punkte?** Probelauf: lernende Seite rund 18 Punkte je Partie bei
-   Temperatur 1 (n = 16 Partien) gegen rund 42 bei argmax (`nosearch_match`, 2.000 Partien).
-   Messung mit Temperatur je Phase (Drafting/Tiling getrennt). Herleitung, ungeprueft: der
-   Verlust kommt aus dem ungelernten Tiling.
-4. **Startpunkt fuers Tiling:** falls 3 das Tiling zeigt, (a) kurzes Vortraining der Tiling-IDs
-   auf Loeser-Zuege (Vorschlag) oder (b) abklingender KL-Anker zum Loeser nur im Tiling.
-5. **Temperatur fuer P1:** kleine Reihe 0,7-1,0 (Code ist konsistent, par.5).
+3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
+   Ep. 12 gegen sich selbst, Gegenseite argmax, je 1.000 Paare = 2.000 Partien, 200 Bloecke,
+   Seed 20265401; Margin der wuerfelnden Seite in Punkten je Partie, Block-SE;
+   Artefakte `evaluations/artifacts/nosearch_g1_temp_*.json`):
+
+   | wuerfelt | Siege | Margin |
+   | --- | --- | --- |
+   | nur Tiling, T 1,0 | 46,5 % | -1,58 (0,39) |
+   | nur Drafting, T 0,3 | 45,2 % | -2,36 (0,49) |
+   | nur Drafting, T 0,5 | 39,4 % | -5,31 (0,51) |
+   | nur Drafting, T 0,7 | 31,7 % | -10,05 (0,49) |
+   | nur Drafting, T 1,0 | 19,9 % | -16,83 (0,45) |
+   | ueberall, T 1,0 | 19,2 % | -17,34 (0,45) |
+
+   Die Herleitung "der Verlust kommt aus dem Tiling" ist WIDERLEGT: das Drafting traegt ihn, mit
+   einem langen Schwanz schlechter Zuege in der Policy; das Tiling kostet beim Wuerfeln wenig.
+4. **Startpunkt fuers Tiling:** nach 3 nachrangig; (a) Vortraining auf Loeser-Zuege oder (b)
+   KL-Anker zum Loeser nur bei Bedarf.
+5. **Temperatur fuer P1:** je Phase. Vorschlag: Drafting 0,3-0,5, Tiling 1,0. `ppo_train.py`
+   kennt heute nur EINE Temperatur; Sampling, Update und KL-Anker muessen je Zeile dieselbe
+   Phasen-Temperatur nehmen (Bau vor P1).
 6. **Runde 5** (Frage 4 oben).
 7. **P1 festschreiben:** Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
    Messung alle K Updates mit `nosearch_match` gegen das Startnetz plus Standard-Kennzahlen plus
