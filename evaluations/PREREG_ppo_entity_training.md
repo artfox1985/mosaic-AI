@@ -258,7 +258,31 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Tessa-Netzeingang betroffen, Aenderung waere ein Eingangs-Vertrag; Nutzer-Entscheid.
    Nutzer-Entscheid 2026-11-23: ERST MESSEN. Die Zweistufigkeit ist gewollt (*"das haben wir
    eingefuehrt, weil sonst die kombinatorik bei der suche explodiert"*); eine Loesung darf die
-   Suche nicht wieder zusammenlegen.
+   Suche nicht wieder zusammenlegen. Nutzer dazu: *"fuer tessa bleibt sie. fuer das entity model
+   bin ich offen fuer bessere alternativen"*. Vorschlag (nach der Messung zu entscheiden): die
+   Zweistufigkeit bleibt, die erste Stufe wird im Eingang SICHTBAR (zusaetzliche Kanaele, nur
+   wenn das Modell sie verlangt, wie `supply_demand_wanted(flat.len())` in BatchEnv: Tessa und
+   Altnetze unberuehrt). Fuer das Attention-Netz natuerlich als Markierung der gewaehlten
+   Platte/Zellen (Nutzer 2026-11-23: "passt, so machen wir das"; Umfang nach der Messung). Verworfen: Stufen zu einer ID zusammenlegen (Policy-Breite waechst je Knotenart
+   stark, bei der Mondreihenfolge kombinatorisch).
+   **Messung 2026-11-23** (`tools/probes/hidden_stage_probe.py`, Artefakt
+   `evaluations/artifacts/hidden_stage_probe_20261123.json`, Tessa-Korpus 4.000 Partien,
+   796.993 Records, 1.746 s Wanduhr, 11 Threads): Blindheit belegt und teuer.
+   - Haeufigkeit (Einheit Records je Partie, beide Spieler): Kuppel-Rotation Auslage 11,07,
+     Stapel-Rotation 4,93, Mond 23,0 (Stufe 1 und 2), Rueckgabe 0,40; zusammen rund 26 Prozent
+     der Drafting-Records. Die Suche ist dort entschieden (top-1-Masse Median rund 0,95).
+   - Tessas Netz-Prior trifft das Such-argmax bei Kuppel-Rotation in 0,376 (n = 44.284, Zufall
+     0,25), Stapel-Rotation 0,344 (n = 19.716), Mond 0,567/0,614 (2-3 Optionen), gegen 0,465 bei
+     Stein-Knoten mit Median rund 20 Optionen (n = 66.883, Stichprobe 20 Prozent).
+   - Direkter Test Kuppel-Rotation (220 Records, 198 mit mindestens 2 Alternativen, 1.280
+     Suchen @400): Netz-Prior bitgleich ueber alle ersten Stufen (840/840 Paare). Eine blinde
+     Rotations-Rangfolge muss bei Toleranz eps (mcts_q) ueber dem Suchrauschen (Seed-Wiederholung:
+     |dq| q90 0,027) fuer mindestens eine plausible erste Stufe (Stufe-1-Masse >= 0,05, n = 69)
+     falsch sein: 42,0 Prozent bei eps 0,02, 14,5 Prozent bei eps 0,05. Q-Regret der blinden
+     Tessa-Wahl gegen die Suchwahl je Alternative: Mittel 0,031, q90 0,090 (n = 1.038).
+   - Nicht direkt getestet: Stapel-Rotation, Mond, Rueckgabe (nur Kennzahlen und Codebefund);
+     Startsetzung ist im Korpus ein gemeinsamer Record (108 Optionen), zweistufig nur in BatchEnv.
+   Folge: die Sichtbarmachung (Vorschlag oben) gehoert VOR P1. Tessa bleibt unberuehrt.
 2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
    schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
 3. **Wo kostet Sampling die Punkte?** Probelauf: lernende Seite rund 18 Punkte je Partie bei
