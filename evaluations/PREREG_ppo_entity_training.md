@@ -190,6 +190,28 @@ reinzubringen."*
   (Ausflug-Analogon, `seed_positions_path`; ab dort spielt nur die Policy, PPO-sauber); erst
   danach eine erzwungene Abweichung je Partie (Weg-C-Analogon), deren erzwungener Zug NICHT in
   den Policy-Gradienten geht. Beide Zusaetze sind nicht gebaut.
+- **P1 erster Lauf, vorregistriert 2026-11-24 VOR dem Start** (Nutzer: "passt, P1 heute nacht
+  starten"):
+  - Startnetz `models/alphazero_entity-g1-pv.pth` (= `entity-g1` Epoche 12 mit
+    null-initialisiertem pending-stage-Block, par.8a 1c/1d; Breite nach dem letzten Bau vor P1), Umgebung BatchEnv mit allen Fixes
+    aus par.8a (Tiling-/Stapel-IDs, Stufe "stop", Masken-Fix, bekannte Platten, Chip-Wahl).
+  - `ppo_train.py`: `--n-envs 256` Partien je Update, `--temperature-other 0.4
+    --temperature-tiling 1.0`, sonst Defaults (lr 2e-5, 4 PPO-Epochen, Minibatch 2048, Clip 0,2,
+    gamma 1,0, gae_lambda 0,95, Entropie 0,01, KL-Anker linear 0,1 -> 0 ueber 50 Updates,
+    Selbstspiel-Anteil 0,5, Pool 8 + Startnetz, Schnappschuss alle 10 Updates). Runde 5 spielt
+    die Policy (keine Suche, Leitidee). Updates: so viele, wie in rund 1,5 h Wanduhr passen
+    (Zahl nach einem Zeit-Probelauf festgelegt und hier nachgetragen, VOR dem Lauf).
+  - **Messung:** nach dem Lauf jeder 50. Schnappschuss gegen das Startnetz mit
+    `tools/ppo/nosearch_match.py`, argmax, 1.000 Paare (2.000 Partien), Blockgroesse 5, Seed
+    20265401. Mitgeschrieben je Update (Manifest): Entropie, KL zum Anker, Punkte/Margin der
+    lernenden Seite, Tiling-Entscheide, Histogramm gezogener Platten.
+  - **Leseregel:** die Kurve STEIGT, wenn zwei aufeinanderfolgende gemessene Schnappschuesse
+    gegen das Startnetz einen Block-z > +2,0 haben (gepoolt ueber 200 Bloecke). FLACH, wenn kein
+    Schnappschuss ueber +2,0 liegt. FAELLT, wenn der letzte unter -2,0 liegt. P2 nur bei STEIGT.
+  - **Standard-Kennzahlen:** Punkte und Margin aus `nosearch_match`; Reihen-, Spalten-,
+    Strafleisten- und Plattenpunkte liefert BatchEnv heute nicht (keine Partie-Logs) -- Fehlen
+    hier begruendet, Ergaenzung ist ein Baupunkt vor P2. Ebenso die Tiling-Abweichung vom Loeser
+    (braucht ein Vergleichswerkzeug).
 - **P2 Langer Lauf:** nur wenn P1 eine steigende Kurve zeigt.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
@@ -305,8 +327,20 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    je Partie und Seite, Herleitung); in 30 der 32 Faelle haette eine andere, gierig komplettierte
    Reihe das Optimum erreicht. Vorbehalt: in 23-30 Zustaenden je Quelle liegt der exakte Wert
    unter dem gierigen (Budget-Abbruch), echte Verluste dort nicht ausgeschlossen.
-   Folge (Koordinator): Bau ZURUECKGESTELLT bis zur Nutzer-Durchsicht dieser Zahlen; der Hebel
-   liegt fast ganz in der Reihenwahl, die die Policy schon hat.
+   Lesart-Grenze (Nutzer 2026-11-24): *"tessa ist hier evtl. nicht der richtige
+   ansprechpartner. von einem modell das die chipwahl nicht beherrscht wirst keine vernuenftigen
+   zahlen bekommen."* Der Vergleich gierig/exakt je Zustand ist modellunabhaengig (Loeser), die
+   ZUSTANDSVERTEILUNG nicht: keine der Quellen spielt Chips gezielt. Die Zahlen sind damit eine
+   Untergrenze fuer heutiges Spiel, keine Aussage ueber einen chipkundigen Spieler. Folge: Bau wie
+   entschieden (Reihe, dann Chips einzeln, Zielreihe und gewaehlte Chips im Eingang), nach dem
+   laufenden Bau "bekannte Platten", vor P1.
+   **Abgleich mit menschlichen Logs (Nutzer 2026-11-24: "kannst ja abgleichen mit den
+   menschlichen logs"), eingetaktet NACH beiden Bauauftraegen und VOR P1:** `static/log/game_*.log`
+   (49 Logs, 48 mit Chip-Vollendungen; 125 menschliche Vollendungen, 137 Zeilen mit
+   Chip-Angabe, Menschen und KI zusammen; Zaehlung per grep auf "mit Bonus-Chips"). Je menschlicher
+   Vollendung mit Chip-Angabe ueber `tools/analyze_game_log.py` (rekonstruiert die Chip-Wahl aus
+   dem Log): (1) echte Wahl vorhanden? (2) Mensch anders als gierig? (3) Loeser-Punkte beider
+   Allokationen in der laufenden Runde.
 3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
    Ep. 12 gegen sich selbst, Gegenseite argmax, je 1.000 Paare = 2.000 Partien, 200 Bloecke,
    Seed 20265401; Margin der wuerfelnden Seite in Punkten je Partie, Block-SE;
@@ -358,8 +392,17 @@ Wiedervorlagen (Nutzer 2026-11-23: "dann notier das fuer spaeter"):
   "stop". Haeufigkeit ungemessen (Herleitung: selten, spaet in der Partie). AUSLOESER: in P1
   zaehlen, wie oft aus einem eigenen bekannten Block gezogen wird; bei Bedarf in BatchEnv beim
   Ziehen merken, welche Platten bekannt waren, und deren Vorderseiten schon vor "stop" zeigen.
-  Nutzer 2026-11-23: *"implementiere gleich die saubere loesung"* -- wird gebaut, Ausloeser
-  entfaellt.
+  Nutzer 2026-11-23: *"implementiere gleich die saubere loesung"*. GEBAUT 2026-11-24: BatchEnv
+  merkt beim Ziehen die Herkunft der obersten Platte (`top_of_pool_returner`); Platten aus dem
+  eigenen Block stehen vor "stop" in eigenen Plaetzen des Blocks (516-879, nach tile_id, damit kein
+  Rang ueber unbekannte Platten leckt) und behalten ihr Masken-Bit. Block jetzt 880 Werte, Breiten
+  1768/1816; `entity-g1-pv` neu (888 -> 1768, Logits/Values identisch an 512 Zustaenden; altes
+  1404er Netz als `models/alphazero_entity-g1-pv_w1404.pth` umbenannt, Loeschen nur mit
+  Freigabe). Haeufigkeit NICHT selten (Einheit Ziehungen): Zufallspartien 145/1.506 aus eigenem
+  Block (148 aus fremdem), PPO-Probelauf 141/639 und 168/611. Abnahme: Zwillinge (60 hergestellte
+  Zustaende) unbekannt gleich, bekannt verschieden in allen vier Breiten; `cargo test --release`
+  881 gruen; Paritaet GRUEN (`batch_env_parity_knownplates.json`); Anker GRUEN; PPO-Probelauf
+  Kollisionen 0. Eintrag in `docs/architecture_reference.md` (Informationsvernichtung).
 
 Verdachtsfaelle, gemeldet, nicht bearbeitet:
 - **Startsetzung, Rotation blind?** In BatchEnv ist die Startsetzung zweistufig (Slot, dann

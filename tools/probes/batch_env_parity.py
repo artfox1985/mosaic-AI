@@ -335,6 +335,9 @@ def run_extended_smoke(n_games: int, seed_base: int, threads: int) -> dict:
         "tiling_id_collisions_total": int(np.sum(stats["tiling_id_collisions"])),
         "stack_slot_id_collisions_total": int(np.sum(stats["stack_slot_id_collisions"])),
         "stack_slot_states_by_drawn": np.sum(np.asarray(stats["stack_slot_states_by_drawn"]), axis=0).tolist(),
+        "stack_draws": int(np.sum(stats["stack_draws"])),
+        "stack_draws_own_block": int(np.sum(stats["stack_draws_own_block"])),
+        "stack_draws_foreign_block": int(np.sum(stats["stack_draws_foreign_block"])),
         "winners": {"seat0": int(sum(1 for w in env.winners() if w == 0)),
                     "seat1": int(sum(1 for w in env.winners() if w == 1))},
     }

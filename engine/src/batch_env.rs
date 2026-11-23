@@ -43,10 +43,11 @@
 //! gibt (`features::features_for_net` -> `state_to_features_2d_direct`): Planes
 //! `[C,6,6]` aus `state_to_planes_direct`, Flachvektor aus
 //! `state_to_features_direct`, bei Modellbreite >= 936 plus Angebots-Bedarfs-
-//! Block (`supply_demand_values_direct`), bei Modellbreite 1404/1452 plus
+//! Block (`supply_demand_values_direct`), bei Modellbreite 1768/1816 plus
 //! Zwischenstufen-Block (`pending_stage.rs`, hier MIT der Startsetzungs-Stufe
 //! aus `GameSlot::pending_start` und der Stapel-Stufe aus
-//! `GameSlot::stack_stopped`, die beide nicht im `GameState` stehen), auf die
+//! `GameSlot::stack_stopped` und den vor "stop" bekannten gezogenen Platten
+//! aus `GameSlot::known_drawn_mask`, die alle nicht im `GameState` stehen), auf die
 //! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
 //! Zug. Zwei Abweichungen: (1) bei der Startsetzung des Nicht-Startspielers
@@ -54,8 +55,11 @@
 //! Spieler gebaut, sonst saehe er das Brett aus Sicht des Gegners (siehe
 //! Bericht P0). (2) Im Zieh-Zustand VOR "stop" setzt
 //! `hide_drawn_plate_identities` in der Kuppelstapel-Maske des Basisvektors
-//! die Bits der verdeckt gezogenen Platten auf 1; in GENAU diesen Zustaenden
-//! ist der Flachvektor (alle Breiten) nicht bytegleich zum Engine-Eingang.
+//! die Bits der verdeckt gezogenen Platten auf 1, AUSSER fuer Platten, die der
+//! Ziehende aus seinem eigenen Rueckgabeblock gezogen hat (er kennt sie,
+//! `GameSlot::known_drawn_mask`); in GENAU diesen Zustaenden (mindestens eine
+//! unbekannte gezogene Platte) ist der Flachvektor (alle Breiten) nicht
+//! bytegleich zum Engine-Eingang.
 //! Tessa und die Suche sind davon unberuehrt (Nutzer-Entscheid 2026-11-23).
 //!
 //! KEINE Mischstelle: die Umgebung zieht nur aus dem Partie-RNG, und zwar an
@@ -174,10 +178,15 @@ fn in_stack_draw(state: &GameState) -> bool {
 /// der gezogenen Platten auch), Stapel-Wissen Abschnitt 15 (Laengen und
 /// Typzaehler), Sichtabschnitt P.12/P.13 und Abschnitt 18 (lesen nur EIGENE
 /// Rueckgabebloecke, deren Identitaeten der Spieler selbst gewaehlt hat).
-/// Benannte Grenze: zieht der Spieler eine Platte aus seinem EIGENEN, bekannten
-/// Rueckgabeblock, kennt er deren Identitaet rechtmaessig; die Maske verdeckt
-/// sie trotzdem (konservativ; in Abschnitt 18 steht sie ohnehin nicht mehr,
-/// weil die Platte den Block verlassen hat). Empirisch: der Zwillingstest
+/// Ausnahme `known_mask` (Bit = `tile_id`): zieht der Spieler eine Platte aus
+/// seinem EIGENEN, bekannten Rueckgabeblock, kennt er deren Identitaet
+/// rechtmaessig (er hat die Reihenfolge selbst gewaehlt); ihr Bit bleibt, wie
+/// die Engine es baut (0, nicht mehr im Pool), und ihre Vorderseite steht im
+/// Zwischenstufen-Block (`pending_stage.rs`, Indizes 516-879). Aus einem
+/// FREMDEN Block kennt er nur die Menge; solche Platten bleiben verdeckt
+/// (benannte Grenze: Rueckschluss per Ausschluss innerhalb eines fremden
+/// Blocks, etwa die letzte Platte eines fremden Blocks, wird NICHT
+/// modelliert, konservativ). Empirisch: der Zwillingstest
 /// `stack_stop_stage_hides_fronts_until_stop` fand vor diesem Verdecken nur
 /// die zwei Masken-Indizes als Abweichung, ueber alle Breiten.
 ///
@@ -185,13 +194,33 @@ fn in_stack_draw(state: &GameState) -> bool {
 /// bytegleich zum Engine-Eingang (`features::features_for_net`); Tessa und
 /// die Suche sind unveraendert (dort steht das Leck weiter, gemeldet in
 /// `PREREG_ppo_entity_training.md`).
-fn hide_drawn_plate_identities(f: &mut [f32], state: &GameState) {
+fn hide_drawn_plate_identities(f: &mut [f32], state: &GameState, known_mask: u32) {
     use crate::features::{DOME_POOL_MASK_LEN, DOME_POOL_MASK_OFFSET};
     for t in &state.pending_stack_draw {
+        if is_known_drawn(known_mask, t.tile_id) {
+            continue;
+        }
         if t.tile_id < DOME_POOL_MASK_LEN && DOME_POOL_MASK_OFFSET + t.tile_id < f.len() {
             f[DOME_POOL_MASK_OFFSET + t.tile_id] = 1.0;
         }
     }
+}
+
+/// Steht `tile_id` in der Bitmaske der bekannten gezogenen Platten?
+fn is_known_drawn(known_mask: u32, tile_id: usize) -> bool {
+    tile_id < 32 && known_mask & (1u32 << tile_id) != 0
+}
+
+/// Herkunft der OBERSTEN Platte von `dome_tile_pool`, VOR einer Ziehung
+/// gelesen (Pflege wie `GameState::note_dome_pool_draw_from_top`): `None` =
+/// unbekanntes Praefix (oder leerer Pool), sonst der `returner` des aeltesten
+/// bekannten Blocks (`state.rs`, `dome_pool_known_blocks` beschreibt das
+/// Suffix des Pools; ist das Praefix leer, liegt dessen erste Position oben).
+fn top_of_pool_returner(state: &GameState) -> Option<usize> {
+    if state.dome_tile_pool.is_empty() || state.dome_pool_unknown_prefix_len() > 0 {
+        return None;
+    }
+    state.dome_pool_known_blocks.first().map(|b| b.returner)
 }
 
 fn source_name(s: TakeSource) -> &'static str {
@@ -338,6 +367,18 @@ struct GameSlot {
     /// nur noch die Stapel-Slot-Wahlen legal. Jede andere angewandte
     /// Entscheidung setzt es zurueck.
     stack_stopped: bool,
+    /// Bitmaske ueber `tile_id` der gezogenen Platten des laufenden Stapelzugs,
+    /// deren Identitaet der Ziehende kennt: Platten aus seinem EIGENEN
+    /// Rueckgabeblock (`top_of_pool_returner` == Ziehender, VOR dem Ziehen
+    /// festgestellt). Zurueckgesetzt, sobald `pending_stack_draw` leer ist
+    /// (Wahl abgeschlossen, Rundenwechsel) und vor der ersten Ziehung.
+    known_drawn_mask: u32,
+    /// Angewandte `DrawStackPeek` (Ziehungen) dieser Partie, beide Sitze.
+    stack_draws: u64,
+    /// Davon aus einem EIGENEN bekannten Rueckgabeblock des Ziehenden.
+    stack_draws_own_block: u64,
+    /// Davon aus einem FREMDEN bekannten Rueckgabeblock (bleibt verdeckt).
+    stack_draws_foreign_block: u64,
     /// Legale Entscheidungen des aktuellen Zustands, (ID, Entscheidung), in
     /// Engine-Reihenfolge. Teilen sich mehrere Entscheidungen eine ID, gilt
     /// beim Anwenden die ERSTE (siehe `id_collisions`).
@@ -364,7 +405,7 @@ struct GameSlot {
     /// (`pending_stack_draw.len()`, Index 0..=18). Der Basisvektor kodiert von
     /// den gezogenen Platten nur Anzahl und Typ-Zaehler (features.rs
     /// `sight_values_from_state`); die Vorderseiten stehen in diesen
-    /// Zustaenden im Zwischenstufen-Block (Breiten 1404/1452, `pending_stage.rs`).
+    /// Zustaenden im Zwischenstufen-Block (Breiten 1768/1816, `pending_stage.rs`).
     stack_slot_states_by_drawn: [u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
     applied_log: Vec<Value>,
 }
@@ -385,6 +426,10 @@ impl GameSlot {
             first_player,
             pending_start: None,
             stack_stopped: false,
+            known_drawn_mask: 0,
+            stack_draws: 0,
+            stack_draws_own_block: 0,
+            stack_draws_foreign_block: 0,
             choices: Vec::new(),
             distinct_ids: 0,
             done: false,
@@ -590,6 +635,18 @@ impl GameSlot {
         }
         // "stop" gilt nur bis zur naechsten Entscheidung (der Stapelwahl).
         self.stack_stopped = matches!(choice, Choice::StackStop);
+        // Ziehung: Herkunft der obersten Platte VOR dem Ziehen feststellen
+        // (danach hat `note_dome_pool_draw_from_top` den Block schon gekuerzt).
+        let is_peek = matches!(choice, Choice::Draft(Action::DrawStackPeek));
+        let peek_origin = if is_peek {
+            if self.game.state.pending_stack_draw.is_empty() {
+                self.known_drawn_mask = 0;
+            }
+            let top_id = self.game.state.dome_tile_pool.first().map(|t| t.tile_id);
+            Some((top_id, top_of_pool_returner(&self.game.state)))
+        } else {
+            None
+        };
         let res: Result<(), String> = match choice {
             Choice::StackStop => {
                 if in_stack_draw(&self.game.state) {
@@ -616,6 +673,22 @@ impl GameSlot {
         if let Err(e) = res {
             self.mark_error(format!("Engine lehnte legale Entscheidung ab: {e}"));
             return;
+        }
+        if let Some((top_id, returner)) = peek_origin {
+            self.stack_draws += 1;
+            match returner {
+                Some(r) if r == pi => {
+                    self.stack_draws_own_block += 1;
+                    if let Some(id) = top_id.filter(|&id| id < 32) {
+                        self.known_drawn_mask |= 1u32 << id;
+                    }
+                }
+                Some(_) => self.stack_draws_foreign_block += 1,
+                None => {}
+            }
+        }
+        if self.game.state.pending_stack_draw.is_empty() {
+            self.known_drawn_mask = 0;
         }
         if self.game.state.phase == Phase::End {
             self.finish();
@@ -721,8 +794,9 @@ impl GameSlot {
         let n_p = planes.len().min(p.len());
         planes[..n_p].copy_from_slice(&p[..n_p]);
         let mut f = state_to_features_direct(st);
-        if in_stack_draw(st) && !self.stack_stopped {
-            hide_drawn_plate_identities(&mut f, st);
+        let drawing_before_stop = in_stack_draw(st) && !self.stack_stopped;
+        if drawing_before_stop {
+            hide_drawn_plate_identities(&mut f, st, self.known_drawn_mask);
         }
         let stage = EnvStage {
             start: self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
@@ -731,6 +805,7 @@ impl GameSlot {
                 slot_col,
             }),
             stack_choice_after_stop: self.stack_stopped,
+            known_drawn_mask: if drawing_before_stop { self.known_drawn_mask } else { 0 },
         };
         crate::features::append_flat_blocks(&mut f, flat.len(), st, stage);
         let n_f = flat.len().min(f.len());
@@ -898,7 +973,7 @@ impl BatchEnv {
     }
 
     /// Zusatzbloecke einer Modell-Flachbreite in Puffer-Reihenfolge, z.B.
-    /// `["supply_demand", "pending_stage"]` fuer 1452 (`pending_stage::flat_blocks`).
+    /// `["supply_demand", "pending_stage"]` fuer 1816 (`pending_stage::flat_blocks`).
     /// Ein Netz mit Breite w1 kann aus dem Puffer eines Netzes mit Breite w2
     /// per Kuerzung bedient werden, wenn seine Liste ein Praefix der anderen ist.
     #[staticmethod]
@@ -915,7 +990,7 @@ impl BatchEnv {
     }
 
     /// Flach-Breite, die ein Modell mit diesen Zusatzbloecken hat (Basis 888,
-    /// + 48 E4, + 516 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
+    /// + 48 E4, + 880 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
     #[staticmethod]
     fn flat_width_with(supply_demand: bool, pending_stage: bool) -> usize {
         crate::pending_stage::FlatBlocks { supply_demand, pending_stage }.built_width()
@@ -1122,7 +1197,8 @@ impl BatchEnv {
     }
 
     /// Zaehler je Partie: Agenten-Entscheide, erzwungene, ID-Kollisionen
-    /// (gesamt und davon in der Tiling-Phase).
+    /// (gesamt und davon in der Tiling-Phase), Stapel-Ziehungen (gesamt,
+    /// davon aus eigenem bzw. fremdem bekannten Rueckgabeblock).
     fn stats_json(&self) -> String {
         json!({
             "decisions": self.slots.iter().map(|s| s.decisions).collect::<Vec<_>>(),
@@ -1131,6 +1207,9 @@ impl BatchEnv {
             "tiling_id_collisions": self.slots.iter().map(|s| s.tiling_id_collisions).collect::<Vec<_>>(),
             "stack_slot_id_collisions": self.slots.iter().map(|s| s.stack_slot_id_collisions).collect::<Vec<_>>(),
             "stack_slot_states_by_drawn": self.slots.iter().map(|s| s.stack_slot_states_by_drawn.to_vec()).collect::<Vec<_>>(),
+            "stack_draws": self.slots.iter().map(|s| s.stack_draws).collect::<Vec<_>>(),
+            "stack_draws_own_block": self.slots.iter().map(|s| s.stack_draws_own_block).collect::<Vec<_>>(),
+            "stack_draws_foreign_block": self.slots.iter().map(|s| s.stack_draws_foreign_block).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -1473,6 +1552,10 @@ mod tests {
                 first_player: self.first_player,
                 pending_start: self.pending_start,
                 stack_stopped: self.stack_stopped,
+                known_drawn_mask: self.known_drawn_mask,
+                stack_draws: self.stack_draws,
+                stack_draws_own_block: self.stack_draws_own_block,
+                stack_draws_foreign_block: self.stack_draws_foreign_block,
                 choices: self.choices.clone(),
                 distinct_ids: self.distinct_ids,
                 done: self.done,
@@ -1511,15 +1594,29 @@ mod tests {
 
     /// Erwarteter Basisvektor (888) der Umgebung: `state_to_features_direct`,
     /// im Zieh-Zustand vor "stop" mit gesetzten Masken-Bits der verdeckt
-    /// gezogenen Platten (`hide_drawn_plate_identities`).
+    /// gezogenen Platten (`hide_drawn_plate_identities`), ausser den aus dem
+    /// eigenen Rueckgabeblock gezogenen (`GameSlot::known_drawn_mask`).
     fn expected_env_base(slot: &GameSlot, st: &GameState) -> Vec<f32> {
         let mut f = state_to_features_direct(st);
-        if in_stack_draw(st) && !slot.stack_stopped {
-            for t in &st.pending_stack_draw {
-                f[crate::features::DOME_POOL_MASK_OFFSET + t.tile_id] = 1.0;
-            }
+        for i in hidden_mask_indices(slot, st) {
+            f[i] = 1.0;
         }
         f
+    }
+
+    /// Indizes der Kuppelstapel-Maske, die `hide_drawn_plate_identities` setzt
+    /// (sortiert): unbekannte gezogene Platten im Zieh-Zustand vor "stop".
+    fn hidden_mask_indices(slot: &GameSlot, st: &GameState) -> Vec<usize> {
+        let mut v = Vec::new();
+        if in_stack_draw(st) && !slot.stack_stopped {
+            for t in &st.pending_stack_draw {
+                if !is_known_drawn(slot.known_drawn_mask, t.tile_id) {
+                    v.push(crate::features::DOME_POOL_MASK_OFFSET + t.tile_id);
+                }
+            }
+        }
+        v.sort_unstable();
+        v
     }
 
     /// Art einer ersten Stufe, nach der eine zweite folgen kann.
@@ -1539,7 +1636,7 @@ mod tests {
     /// Gegenstueck zum Blindheitsbeleg (`tools/probes/hidden_stage_probe.py`):
     /// fuer Zufallszustaende werden ALLE legalen ersten Stufen einzeln
     /// angewandt; jede, nach der eine Zwischenstufe offen ist, muss mit dem
-    /// Block (Breite 1404) einen anderen Flachvektor ergeben als jede andere
+    /// Block (Breite 1768) einen anderen Flachvektor ergeben als jede andere
     /// erste Stufe desselben Zustands. Gezaehlt wird zusaetzlich, wie viele
     /// dieser Paare OHNE Block (888) gleich waeren -- das sind die Faelle, die
     /// der Block erst unterscheidbar macht (muss > 0 sein, sonst ist der Test
@@ -1574,12 +1671,7 @@ mod tests {
                     assert_eq!(obs, base, "Seed {seed}: 888 veraendert");
                     let diff: Vec<usize> = (0..INPUT_SIZE).filter(|&i| obs[i] != raw[i]).collect();
                     if hidden {
-                        let mut want: Vec<usize> = st
-                            .pending_stack_draw
-                            .iter()
-                            .map(|t| crate::features::DOME_POOL_MASK_OFFSET + t.tile_id)
-                            .collect();
-                        want.sort_unstable();
+                        let want = hidden_mask_indices(&slot, &st);
                         assert_eq!(diff, want, "Seed {seed}: Abweichung vom Engine-Eingang vor stop");
                         hidden_checked += 1;
                     } else {
@@ -1646,12 +1738,12 @@ mod tests {
     /// Stapelzug in zwei Stufen (Modulkopf, `pending_stage.rs` Abschnitt
     /// "Stufe Stapelwahl nach Aufhoeren"). Je Seed an der ersten Stelle, an
     /// der ein Stapelzug beginnen kann, auf Kopien:
-    /// (a) VOR "stop" ist der Eingang (Flach 888/936/1404/1452, Planes, Maske)
+    /// (a) VOR "stop" ist der Eingang (Flach 888/936/1768/1816, Planes, Maske)
     ///     unabhaengig von den Vorderseiten: Zwilling mit einer gezogenen
     ///     Platte, die gegen eine TYPGLEICHE Platte aus dem unbekannten
     ///     Stapelpraefix getauscht ist (gleiche Rueckseiten, gleiche
     ///     Gesamtmenge verdeckter Platten);
-    /// (b) NACH "stop" unterscheiden sich die beiden Eingaenge (Breite 1404),
+    /// (b) NACH "stop" unterscheiden sich die beiden Eingaenge (Breite 1768),
     ///     Flag 151 steht, die gezogenen Platten stehen in `pending_index`-
     ///     Reihenfolge im Block;
     /// (c) im Zieh-Zustand sind nur Peek (405) und "stop" (172) legal, nach
@@ -1775,7 +1867,7 @@ mod tests {
                         if k < drawn.len() {
                             let tile = pool.iter().find(|t| t.tile_id == drawn[k]).unwrap();
                             // Einzelplatten-Referenz: Block eines Zustands mit genau dieser Platte.
-                            let st = EnvStage { start: None, stack_choice_after_stop: true };
+                            let st = EnvStage { start: None, stack_choice_after_stop: true, known_drawn_mask: 0 };
                             let mut one = f2.game.state.clone();
                             one.pending_stack_draw = vec![tile.clone()];
                             let want = crate::pending_stage::pending_stage_values(&one, st);
@@ -1837,5 +1929,171 @@ mod tests {
         s.current_player = 1;
         assert_eq!(p, state_to_planes_direct(&s));
         assert!(m.iter().any(|&x| x == 1));
+    }
+
+    /// Bekannte gezogene Platten vor "stop" (`pending_stage.rs` Abschnitt
+    /// "Bekannte gezogene Platten vor stop"). Im Zufallsspiel ist der Fall
+    /// selten (Zaehlung im Test darunter), darum hergestellt: am ersten
+    /// Zieh-Anfang je Seed wird der Wissensstand des Pools gesetzt auf
+    /// [Praefix 1 | EIGENER Block 2 | FREMDER Block Rest] (Invariante
+    /// `dome_pool_knowledge_is_consistent`), dann zwei Ziehungen: x0 aus dem
+    /// Praefix (unbekannt), o0 aus dem eigenen Block (bekannt).
+    /// (a) Zwilling U: x0 gegen eine TYPGLEICHE Platte des fremden Blocks
+    ///     getauscht (der Spieler kennt nur die Vereinigungsmenge) -- Eingang in
+    ///     allen Breiten, Planes und Maske gleich.
+    /// (b) Zwilling K: o0 gegen eine typgleiche Platte des fremden Blocks
+    ///     getauscht -- Eingang in jeder Breite verschieden; o0 steht im
+    ///     Block ab Index 516, sein Masken-Bit ist NICHT verdeckt, das von x0
+    ///     schon.
+    /// (c) Nach "stop" ist der Bereich 516-879 wieder 0; nach der Wahl ist
+    ///     die Bitmaske leer.
+    #[test]
+    fn known_drawn_plates_visible_before_stop() {
+        use crate::pending_stage::{
+            KNOWN_DRAWN_PLATES_OFFSET, PENDING_STAGE_ONLY_INPUT_SIZE as W_PV,
+            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE as W_PV_E4, PENDING_STAGE_VALUES, PLATE_PATTERN_VALUES,
+            STACK_DRAWN_MAX_PLATES,
+        };
+        use crate::state::{dome_pool_knowledge_is_consistent, KnownPoolBlock};
+        const PEEK_ID: usize = 405;
+        const MASK: usize = crate::features::DOME_POOL_MASK_OFFSET;
+        let widths = [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE, W_PV, W_PV_E4];
+        let planes_mask_of = |s: &GameSlot| {
+            let mut p = vec![0f32; NUM_PLANES_CHANNELS * PLANE_CELLS];
+            let mut f = vec![0f32; INPUT_SIZE];
+            let mut m = vec![0u8; NUM_ACTIONS];
+            s.write_observation(&mut p, &mut f, &mut m);
+            (p, m)
+        };
+        let (mut twins_u, mut twins_k, mut built) = (0u64, 0u64, 0u64);
+        for seed in 0..60u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0x0C0D);
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 10_000, "Seed {seed}");
+                let st = &slot.game.state;
+                if st.pending_stack_draw.is_empty()
+                    && st.dome_tile_pool.len() >= 5
+                    && slot.choices.iter().any(|(id, _)| *id == PEEK_ID)
+                {
+                    break;
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                slot.step(*ids.choose(&mut rng).unwrap(), false, true, false);
+            }
+            if slot.done {
+                continue;
+            }
+            let me = slot.game.state.current_player;
+            let n = slot.game.state.dome_tile_pool.len();
+            slot.game.state.dome_pool_known_blocks =
+                vec![KnownPoolBlock { len: 2, returner: me }, KnownPoolBlock { len: n - 3, returner: 1 - me }];
+            assert!(dome_pool_knowledge_is_consistent(&slot.game.state));
+            slot.refresh_choices();
+            let x0 = slot.game.state.dome_tile_pool[0].clone();
+            let o0 = slot.game.state.dome_tile_pool[1].clone();
+            slot.step(PEEK_ID, false, true, false);
+            assert_eq!(slot.known_drawn_mask, 0, "Seed {seed}: Praefix-Platte als bekannt markiert");
+            assert_eq!((slot.stack_draws, slot.stack_draws_own_block), (1, 0), "Seed {seed}");
+            if !slot.choices.iter().any(|(id, _)| *id == PEEK_ID) {
+                continue;
+            }
+            slot.step(PEEK_ID, false, true, false);
+            assert!(!slot.done, "Seed {seed}: {:?}", slot.error);
+            assert_eq!(slot.known_drawn_mask, 1u32 << o0.tile_id, "Seed {seed}: eigene Platte nicht bekannt");
+            assert_eq!((slot.stack_draws, slot.stack_draws_own_block, slot.stack_draws_foreign_block), (2, 1, 0));
+            assert!(in_stack_draw(&slot.game.state) && !slot.stack_stopped);
+            built += 1;
+            // Eingang des Originals: o0 sichtbar, x0 verdeckt.
+            let v = slot.observe_flat(W_PV);
+            let raw = state_to_features_direct(&slot.game.state);
+            assert_eq!(v[MASK + x0.tile_id], 1.0, "Seed {seed}: x0 nicht verdeckt");
+            assert_eq!(v[MASK + o0.tile_id], raw[MASK + o0.tile_id], "Seed {seed}: o0 verdeckt");
+            assert_eq!(v[MASK + o0.tile_id], 0.0, "Seed {seed}: o0 noch im Pool?");
+            let mut one = slot.game.state.clone();
+            one.pending_stack_draw = vec![o0.clone()];
+            let st1 = EnvStage { start: None, stack_choice_after_stop: false, known_drawn_mask: 1u32 << o0.tile_id };
+            let want = crate::pending_stage::pending_stage_values(&one, st1);
+            let k0 = KNOWN_DRAWN_PLATES_OFFSET;
+            assert_eq!(&v[INPUT_SIZE + k0..INPUT_SIZE + k0 + PLATE_PATTERN_VALUES], &want[k0..k0 + PLATE_PATTERN_VALUES]);
+            assert_eq!(v[INPUT_SIZE + k0..].iter().filter(|x| **x == 1.0).count(), 4, "Seed {seed}: genau eine bekannte Platte");
+            assert!(v[INPUT_SIZE..INPUT_SIZE + k0].iter().all(|x| *x == 0.0), "Seed {seed}: Stufe vor 516 belegt");
+            assert_eq!(v.len(), INPUT_SIZE + PENDING_STAGE_VALUES);
+            let foreign_start = 1; // Pool nach zwei Ziehungen: [o1 | fremder Block]
+            let pool_len = slot.game.state.dome_tile_pool.len();
+            // (a) Zwilling U.
+            let ju = (foreign_start..pool_len)
+                .find(|&j| slot.game.state.dome_tile_pool[j].is_special_type() == x0.is_special_type());
+            if let Some(j) = ju {
+                let mut g = slot.fork();
+                let pos = g.game.state.pending_stack_draw.iter().position(|t| t.tile_id == x0.tile_id).unwrap();
+                let st = &mut g.game.state;
+                std::mem::swap(&mut st.pending_stack_draw[pos], &mut st.dome_tile_pool[j]);
+                g.refresh_choices();
+                for w in widths {
+                    let (a, b) = (slot.observe_flat(w), g.observe_flat(w));
+                    let diff: Vec<usize> = (0..w).filter(|&i| a[i] != b[i]).collect();
+                    assert!(diff.is_empty(), "Seed {seed}: Breite {w} sieht die unbekannte Platte: {diff:?}");
+                }
+                assert_eq!(planes_mask_of(&slot), planes_mask_of(&g), "Seed {seed}: Planes/Maske");
+                twins_u += 1;
+            }
+            // (b) Zwilling K.
+            let jk = (foreign_start..pool_len)
+                .find(|&j| slot.game.state.dome_tile_pool[j].is_special_type() == o0.is_special_type());
+            if let Some(j) = jk {
+                let mut g = slot.fork();
+                let pos = g.game.state.pending_stack_draw.iter().position(|t| t.tile_id == o0.tile_id).unwrap();
+                let other = g.game.state.dome_tile_pool[j].tile_id;
+                let st = &mut g.game.state;
+                std::mem::swap(&mut st.pending_stack_draw[pos], &mut st.dome_tile_pool[j]);
+                g.known_drawn_mask = 1u32 << other;
+                g.refresh_choices();
+                for w in widths {
+                    assert_ne!(slot.observe_flat(w), g.observe_flat(w), "Seed {seed}: Breite {w} sieht die bekannte Platte nicht");
+                }
+                twins_k += 1;
+            }
+            // (c) nach "stop" ist der Bereich 0, nach der Wahl die Maske leer.
+            if slot.choices.iter().any(|(id, _)| *id == STOP_ID) {
+                let mut f2 = slot.fork();
+                f2.step(STOP_ID, false, true, false);
+                let v2 = f2.observe_flat(W_PV);
+                assert!(v2[INPUT_SIZE + KNOWN_DRAWN_PLATES_OFFSET..].iter().all(|x| *x == 0.0), "Seed {seed}: nach stop belegt");
+                assert_eq!(&v2[..INPUT_SIZE], raw.as_slice(), "Seed {seed}: Basis nach stop");
+                let first = f2.choices[0].0;
+                f2.step(first, false, true, false);
+                if f2.game.state.pending_stack_draw.is_empty() {
+                    assert_eq!(f2.known_drawn_mask, 0, "Seed {seed}: Maske nach der Wahl");
+                }
+            }
+            assert!(STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES + KNOWN_DRAWN_PLATES_OFFSET == PENDING_STAGE_VALUES);
+        }
+        eprintln!("known_drawn: {built} hergestellte Zustaende, {twins_u} Zwillinge U, {twins_k} Zwillinge K");
+        assert!(twins_u >= 10 && twins_k >= 10, "zu wenige Zwillinge: U {twins_u}, K {twins_k}");
+    }
+
+    /// Haeufigkeit im Zufallsspiel (Auftrag Punkt 3): Ziehungen aus eigenem
+    /// bzw. fremdem bekannten Rueckgabeblock, Grundmenge alle angewandten
+    /// `DrawStackPeek` beider Sitze, Einheit Ziehungen. Nur Zaehlung (eprintln),
+    /// plus Konsistenz: eigene + fremde <= alle.
+    #[test]
+    fn known_block_draw_frequency_random_play() {
+        let (mut draws, mut own, mut foreign, mut games) = (0u64, 0u64, 0u64, 0u64);
+        for seed in 0..200u64 {
+            let slot = play_random(seed, true, false, true);
+            draws += slot.stack_draws;
+            own += slot.stack_draws_own_block;
+            foreign += slot.stack_draws_foreign_block;
+            games += 1;
+            assert!(slot.stack_draws_own_block + slot.stack_draws_foreign_block <= slot.stack_draws);
+        }
+        eprintln!(
+            "known_block_draw_frequency: {games} Zufallspartien, {draws} Ziehungen, \
+             davon {own} aus eigenem Block, {foreign} aus fremdem Block"
+        );
     }
 }

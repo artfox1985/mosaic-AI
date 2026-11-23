@@ -2010,7 +2010,7 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
 ///
 /// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
-/// par.8a Punkt 1c): bei Flach-Breite 1404 bzw. 1452 haengt er hinter Basis
+/// par.8a Punkt 1c): bei Flach-Breite 1768 bzw. 1816 haengt er hinter Basis
 /// (bzw. Basis + E4). Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
 /// (`EnvStage::default()`): die Suche entscheidet die Startsetzung in EINEM
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"

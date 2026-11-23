@@ -28,23 +28,24 @@
 //! |---|---|
 //! | 888 | Basis (Bestand) |
 //! | 936 | Basis + Angebots-Bedarfs-Block (E4, `supply_demand.rs`) |
-//! | 888 + 516 = 1404 | Basis + dieser Block |
-//! | 936 + 516 = 1452 | Basis + E4 + dieser Block |
+//! | 888 + 880 = 1768 | Basis + dieser Block |
+//! | 936 + 880 = 1816 | Basis + E4 + dieser Block |
 //!
-//! Bis 2026-11-23 war der Block 151 Werte breit (Breiten 1039/1087). Mit der
-//! Stufe "Stapelwahl nach Aufhoeren" (Indizes 151-515) sind diese Breiten
-//! KEINE Block-Breiten mehr: ein Modell mit 1039 oder 1087 wird von
-//! `BatchEnv::new` als nicht lieferbar abgewiesen (laut statt still falsch).
-//! Einziges betroffenes Netz war `models/alphazero_entity-g1-pv.pth` (neu
-//! verbreitert).
+//! Bis 2026-11-23 war der Block 151 Werte breit (Breiten 1039/1087), danach
+//! bis 2026-11-24 516 Werte (Breiten 1404/1452, Stufe "Stapelwahl nach
+//! Aufhoeren", Indizes 151-515). Mit den bekannten gezogenen Platten (Indizes
+//! 516-879) sind alle vier frueheren Breiten KEINE Block-Breiten mehr: ein
+//! Modell mit 1039, 1087, 1404 oder 1452 wird von `BatchEnv::new` als nicht
+//! lieferbar abgewiesen (laut statt still falsch). Einziges betroffenes Netz
+//! war jeweils `models/alphazero_entity-g1-pv.pth` (neu verbreitert).
 //!
 //! Jedes Bestandsmodell (888, 936) bekommt Wert fuer Wert denselben Puffer wie
-//! vorher; der Block wird fuer es nicht einmal gerechnet. Weil 1404 >= 936 ist,
-//! nimmt `supply_demand::supply_demand_wanted` die Breite 1039 ausdruecklich
+//! vorher; der Block wird fuer es nicht einmal gerechnet. Weil 1768 >= 936 ist,
+//! nimmt `supply_demand::supply_demand_wanted` die Breite 1768 ausdruecklich
 //! aus (sonst bekaeme ein Basis+Block-Modell den E4-Block an die Stelle dieses
 //! Blocks).
 //!
-//! # Layout (feste Breite [`PENDING_STAGE_VALUES`] = 516)
+//! # Layout (feste Breite [`PENDING_STAGE_VALUES`] = 880)
 //!
 //! | Index | Inhalt |
 //! |---|---|
@@ -62,8 +63,9 @@
 //! | 136-150 | Mond: bereits gewaehlte Steine, oberster zuerst, bis 3 Positionen x 5-Farben-One-Hot |
 //! | 151 | Flag: Stapelwahl nach Aufhoeren (nur `BatchEnv`, `GameSlot::stack_stopped`) |
 //! | 152-515 | gezogene Stapelplatten (Flag 151): bis 13 Platten x 28 Werte Farbmuster wie oben, in der Reihenfolge von `pending_index` (nach `tile_id` sortiert, dedupliziert; `batch_env.rs::draw_stack_pending_index`), Position k = Platte mit `pending_index` k |
+//! | 516-879 | BEKANNTE gezogene Stapelplatten VOR "stop" (nur `BatchEnv`, `GameSlot::known_drawn_mask`): bis 13 Platten x 28 Werte Farbmuster wie oben, NUR die bekannten, aufsteigend nach `tile_id` (Position k = k-t kleinste bekannte `tile_id`) |
 //!
-//! Ausserhalb einer offenen Zwischenstufe sind alle 516 Werte 0.
+//! Ausserhalb einer offenen Zwischenstufe sind alle 880 Werte 0.
 //!
 //! # Stufe "Stapelwahl nach Aufhoeren" (Indizes 151-515)
 //!
@@ -81,6 +83,32 @@
 //! (Kuppelstapel-Maske, `features::DOME_POOL_MASK_OFFSET`); `BatchEnv`
 //! verdeckt es vor "stop" (`batch_env.rs::hide_drawn_plate_identities`), der
 //! Suchpfad nicht.
+//!
+//! # Bekannte gezogene Platten vor "stop" (Indizes 516-879)
+//!
+//! Ausnahme von "vor stop nur Rueckseiten": zieht der Spieler eine Platte aus
+//! seinem EIGENEN Rueckgabeblock (`GameState::dome_pool_known_blocks`, Block
+//! mit `returner` = Ziehender, unbekanntes Praefix leer), kennt er sie genau,
+//! denn er hat die Reihenfolge selbst gewaehlt. `BatchEnv` stellt das VOR dem
+//! Ziehen fest (`batch_env.rs`, `GameSlot::apply_choice`) und reicht die Menge
+//! als Bitmaske ueber `tile_id` herein ([`EnvStage::known_drawn_mask`]). Aus
+//! einem FREMDEN Block kennt der Ziehende nur die Menge, nicht die Reihenfolge
+//! (docs/engine_manual.md Abschnitt 4A, Rueckgabe-Reihenfolge verdeckt); diese
+//! Platten bleiben verdeckt.
+//!
+//! Warum EIGENE Plaetze und nicht ein Bekannt-Flag an den 13 Plaetzen in
+//! `pending_index`-Reihenfolge: `pending_index` ist der Rang unter ALLEN
+//! gezogenen `tile_id`s. Stuende eine bekannte Platte an ihrem
+//! `pending_index`-Platz, verriete der Platz, wie viele der UNBEKANNTEN
+//! gezogenen Platten eine kleinere `tile_id` haben (Leck gegen genau den
+//! Zwilling "zwei Zustaende, die sich nur in einer unbekannten gezogenen
+//! Platte unterscheiden"). Die eigene Liste ordnet nur die bekannten Platten
+//! untereinander (nach `tile_id`) und haengt damit von keiner unbekannten
+//! ab. Und warum nicht die Plaetze 152-515 mitbenutzen: dort steht nach
+//! "stop" die vollstaendige Liste in `pending_index`-Reihenfolge; dieselben
+//! Gewichte saehen sonst je nach Flag 151 zwei verschiedene Bedeutungen.
+//! Nach "stop" bleibt dieser Bereich 0 (dort stehen ohnehin alle
+//! Vorderseiten in 152-515). Schranke 13 wie unten.
 //!
 //! Schranke 13 ([`STACK_DRAWN_MAX_PLATES`]): mehr Platten koennen nie
 //! gleichzeitig gezogen sein. Der Stapel hat nach den beiden Startsetzungen 13
@@ -159,17 +187,22 @@ pub const STACK_DRAWN_MAX_PLATES: usize = 13;
 /// Erste Position der gezogenen Stapelplatten (Index 152).
 pub const STACK_DRAWN_PLATES_OFFSET: usize = FLAG_STACK_CHOICE_AFTER_STOP + 1;
 
-/// Breite des Blocks (516).
-pub const PENDING_STAGE_VALUES: usize = STACK_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
+/// Erste Position der BEKANNTEN gezogenen Stapelplatten vor "stop" (Index 516).
+pub const KNOWN_DRAWN_PLATES_OFFSET: usize = STACK_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
 
-/// Flach-Breite eines Modells mit Basis + diesem Block (888 + 516 = 1404).
+/// Breite des Blocks (880).
+pub const PENDING_STAGE_VALUES: usize = KNOWN_DRAWN_PLATES_OFFSET + STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES;
+
+/// Flach-Breite eines Modells mit Basis + diesem Block (888 + 880 = 1768).
 pub const PENDING_STAGE_ONLY_INPUT_SIZE: usize = crate::features::INPUT_SIZE + PENDING_STAGE_VALUES;
-/// Flach-Breite eines Modells mit Basis + E4 + diesem Block (936 + 516 = 1452).
+/// Flach-Breite eines Modells mit Basis + E4 + diesem Block (936 + 880 = 1816).
 pub const PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE: usize =
     crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE + PENDING_STAGE_VALUES;
 
 const _: () = assert!(FLAG_STACK_CHOICE_AFTER_STOP == 151, "Layout im Modulkopf nachziehen");
-const _: () = assert!(PENDING_STAGE_VALUES == 516, "Layout im Modulkopf nachziehen");
+const _: () = assert!(KNOWN_DRAWN_PLATES_OFFSET == 516, "Layout im Modulkopf nachziehen");
+const _: () = assert!(PENDING_STAGE_VALUES == 880, "Layout im Modulkopf nachziehen");
+const _: () = assert!(NUM_DOME_TILE_DESIGNS <= 32, "known_drawn_mask ist ein u32 ueber tile_id");
 
 /// Startsetzung nach Stufe 1, wie `BatchEnv` sie haelt (nicht im `GameState`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,6 +221,12 @@ pub struct EnvStage {
     /// Stapelzug nach "stop": Vorderseiten aufgedeckt, nur noch Platte+Slot
     /// waehlbar (`GameSlot::stack_stopped`).
     pub stack_choice_after_stop: bool,
+    /// Bitmaske ueber `tile_id` (Bit k = Platte k) der gezogenen Stapelplatten,
+    /// deren Identitaet der Ziehende VOR "stop" kennt (aus seinem eigenen
+    /// Rueckgabeblock gezogen; `GameSlot::known_drawn_mask`). Wird nur im
+    /// Zieh-Zustand vor "stop" geschrieben (Indizes 516-879), sonst ignoriert.
+    /// Im Suchpfad immer 0.
+    pub known_drawn_mask: u32,
 }
 
 /// Welche Zusatzbloecke eine Flach-Breite verlangt.
@@ -207,7 +246,7 @@ impl FlatBlocks {
 }
 
 /// Verlangt ein Modell mit dieser Flach-Breite den Block? Nur an den zwei
-/// exakten Breiten 1404 und 1452 (kein `>=`: ein angeschnittener Block waere
+/// exakten Breiten 1768 und 1816 (kein `>=`: ein angeschnittener Block waere
 /// eine erfundene Sicht).
 pub fn pending_stage_wanted(flat_width: usize) -> bool {
     flat_width == PENDING_STAGE_ONLY_INPUT_SIZE || flat_width == PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE
@@ -287,6 +326,27 @@ fn write_drawn_plates(out: &mut [f32], state: &GameState) {
     }
 }
 
+/// Bekannte gezogene Stapelplatten vor "stop" (Indizes 516-879): nur die
+/// Platten aus `pending_stack_draw`, deren Bit in `known_mask` steht,
+/// aufsteigend nach `tile_id`. Die Position haengt von keiner unbekannten
+/// gezogenen Platte ab (Begruendung im Modulkopf).
+fn write_known_drawn_plates(out: &mut [f32], state: &GameState, known_mask: u32) {
+    let mut ids: Vec<usize> = state
+        .pending_stack_draw
+        .iter()
+        .map(|t| t.tile_id)
+        .filter(|&id| id < 32 && known_mask & (1u32 << id) != 0)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    debug_assert!(ids.len() <= STACK_DRAWN_MAX_PLATES, "{} bekannte gezogene Platten", ids.len());
+    for (k, id) in ids.iter().take(STACK_DRAWN_MAX_PLATES).enumerate() {
+        if let Some(t) = state.pending_stack_draw.iter().find(|t| t.tile_id == *id) {
+            write_pattern(out, KNOWN_DRAWN_PLATES_OFFSET + k * PLATE_PATTERN_VALUES, t);
+        }
+    }
+}
+
 /// Der Block. Immer genau [`PENDING_STAGE_VALUES`] Werte. `stage.start` ist
 /// die erste Stufe der `BatchEnv`-Startsetzung (`None` im Suchpfad, wo die
 /// Startsetzung EIN Entscheid ist, `net_mcts.rs::search_start_placement`);
@@ -352,6 +412,8 @@ pub fn pending_stage_values(state: &GameState, stage: EnvStage) -> Vec<f32> {
             if stage.stack_choice_after_stop && !state.pending_stack_draw.is_empty() {
                 out[FLAG_STACK_CHOICE_AFTER_STOP] = 1.0;
                 write_drawn_plates(&mut out, state);
+            } else if stage.known_drawn_mask != 0 && !state.pending_stack_draw.is_empty() {
+                write_known_drawn_plates(&mut out, state, stage.known_drawn_mask);
             }
         }
     }
@@ -364,25 +426,26 @@ mod tests {
 
     #[test]
     fn widths_and_layout() {
-        assert_eq!(PENDING_STAGE_VALUES, 516);
-        assert_eq!(PENDING_STAGE_ONLY_INPUT_SIZE, 1404);
-        assert_eq!(PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, 1452);
+        assert_eq!(PENDING_STAGE_VALUES, 880);
+        assert_eq!(PENDING_STAGE_ONLY_INPUT_SIZE, 1768);
+        assert_eq!(PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, 1816);
         assert_eq!(FLAG_STACK_CHOICE_AFTER_STOP, 151);
         assert_eq!(STACK_DRAWN_PLATES_OFFSET, 152);
+        assert_eq!(KNOWN_DRAWN_PLATES_OFFSET, 516);
         assert_eq!(REST_PLATE_POSITIONS, crate::self_play::RETURN_ORDER_MAX_PERMUTED);
         let none = FlatBlocks { supply_demand: false, pending_stage: false };
         assert_eq!(flat_blocks(crate::features::INPUT_SIZE), none);
         assert_eq!(flat_blocks(884), none);
         assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false });
-        assert_eq!(flat_blocks(1404), FlatBlocks { supply_demand: false, pending_stage: true });
-        assert_eq!(flat_blocks(1452), FlatBlocks { supply_demand: true, pending_stage: true });
-        for w in [888usize, 936, 1404, 1452] {
+        assert_eq!(flat_blocks(1768), FlatBlocks { supply_demand: false, pending_stage: true });
+        assert_eq!(flat_blocks(1816), FlatBlocks { supply_demand: true, pending_stage: true });
+        for w in [888usize, 936, 1768, 1816] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
-        // Die alten Block-Breiten (151er-Block) sind keine Block-Breiten mehr:
-        // der Bauer liefert fuer sie eine andere Laenge, `BatchEnv::new` weist
-        // sie darum ab.
-        for w in [1039usize, 1087] {
+        // Die alten Block-Breiten (151er- und 516er-Block) sind keine
+        // Block-Breiten mehr: der Bauer liefert fuer sie eine andere Laenge,
+        // `BatchEnv::new` weist sie darum ab.
+        for w in [1039usize, 1087, 1404, 1452] {
             assert!(!flat_blocks(w).pending_stage, "Breite {w}");
             assert_ne!(flat_blocks(w).built_width(), w, "Breite {w}");
         }
@@ -397,7 +460,9 @@ mod tests {
         let g = crate::game::Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
         assert_eq!(pending_stage_values(&g.state, EnvStage::default()), vec![0.0; PENDING_STAGE_VALUES]);
         // Das Stapel-Merkmal ohne laufenden Stapelzug schreibt nichts.
-        let st = EnvStage { start: None, stack_choice_after_stop: true };
+        let st = EnvStage { start: None, stack_choice_after_stop: true, known_drawn_mask: 0 };
+        assert_eq!(pending_stage_values(&g.state, st), vec![0.0; PENDING_STAGE_VALUES]);
+        let st = EnvStage { start: None, stack_choice_after_stop: false, known_drawn_mask: u32::MAX };
         assert_eq!(pending_stage_values(&g.state, st), vec![0.0; PENDING_STAGE_VALUES]);
     }
 

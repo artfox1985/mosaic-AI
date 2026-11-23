@@ -456,6 +456,11 @@ def main(argv=None) -> int:
             "env_stack_slot_id_collisions_total": int(np.sum(stats["stack_slot_id_collisions"])),
             # Stapel-Wahl-Zustaende je Zahl gezogener Platten (Index 0..18), beide Sitze.
             "env_stack_slot_states_by_drawn": np.sum(np.asarray(stats["stack_slot_states_by_drawn"]), axis=0).tolist(),
+            # Ziehungen (DrawStackPeek, beide Sitze), davon aus eigenem bzw. fremdem bekannten
+            # Rueckgabeblock (eigene: Vorderseite vor "stop" sichtbar, engine/src/pending_stage.rs).
+            "env_stack_draws": int(np.sum(stats["stack_draws"])),
+            "env_stack_draws_own_block": int(np.sum(stats["stack_draws_own_block"])),
+            "env_stack_draws_foreign_block": int(np.sum(stats["stack_draws_foreign_block"])),
             "rollout_steps": steps,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }

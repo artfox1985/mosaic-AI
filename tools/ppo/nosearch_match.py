@@ -57,7 +57,7 @@ def load_net(path: str, device):
 
 
 def env_flat_width(fa: int, fb: int, flat_blocks_for_width) -> int:
-    """Flach-Breite der gemeinsamen Umgebung. Bei verschiedenen Breiten (z.B. 888 gegen 1404,
+    """Flach-Breite der gemeinsamen Umgebung. Bei verschiedenen Breiten (z.B. 888 gegen 1768,
     Zwischenstufen-Block `engine/src/pending_stage.rs`) baut die Umgebung die BREITERE, und das
     schmalere Netz bekommt per Kuerzung genau seinen Bestandseingang -- erlaubt nur, wenn seine
     Zusatzbloecke ein Praefix der anderen sind (`BatchEnv.flat_blocks_for_width`); sonst laege an
