@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Schlaegt ein Attention-Netz ueber die Brettzellen als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz (Grundlage der suchfreien PPO-Linie)? | Beleg: POSITIV (par.11): Arena @400 fs_entity gegen fs_2d, gepoolter Block-z +6,05 ueber 80 Bloecke, beide Seeds positiv (+3,12/+5,63), 474:326 Partien. Stufe 1 GO (par.9). Diagnose gegen Tessa (par.12): kalt klar darunter, 22:58, Block-z -5,46. Offen: Seitenarm T (par.5b, Pilot T-V). tract 0.23 auf Branch, Nutzer-Entscheid. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Schlaegt ein Attention-Netz ueber die Brettzellen als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz (Grundlage der suchfreien PPO-Linie)? | Beleg: POSITIV (par.11): Arena @400 fs_entity gegen fs_2d, gepoolter Block-z +6,05 ueber 80 Bloecke, beide Seeds positiv (+3,12/+5,63), 474:326 Partien. Stufe 1 GO (par.9). Diagnose gegen Tessa (par.12): kalt klar darunter, 22:58, Block-z -5,46. Seitenarm T: Pilot T-V 1 von 20 (par.13), kein eigener Bau, Tiling lernt PPO. tract 0.23 auf Branch, Nutzer-Entscheid. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -1197,3 +1197,29 @@ Ende Tessa steht; wie viel des Abstands daran liegt und wie viel an der Architek
 erste Generation (`PREREG_ppo_entity_training.md` par.2a). Die sechs Standard-Kennzahlen sind
 wegen des Fruehstopps (80 Partien) nicht ausgewertet; Punkte und Strafleiste oben aus den
 Artefakt-Mitteln. Laufzeit: 984,5 s und 988,0 s Wanduhr je Seed, 10 Threads, rund 24,6 s je Partie.
+
+## par.13 Ergebnis Pilot T-V (registriert 2026-11-23): Seitenarm T ohne eigenen Bau
+
+Lauf `tools/chains/tv_pilot.ps1`, Artefakt `evaluations/artifacts/tv_pilot_20261123/`
+(`decisions.jsonl`, `playouts.jsonl`, `report.json`, `playout_meta_1795423674.json`). Tessa gegen
+Tessa @400 mit Tessas Spec, deterministisch, ohne Wurzelrauschen, `M = 8` je Kandidat.
+
+- **Auswahl:** Grundmenge Tiling-Entscheide der ersten Korpusdatei
+  (`selfplay_v35-b16-policy-s400_*`, Datei 1 von 400); 46 gesehen, 20 mit Alternative (Runde 1:
+  1, Runde 2: 11, Runde 3: 8), 2 mit gespieltem Zug ausserhalb der Kandidaten. 63 Kandidaten.
+- **Ergebnis (Einheit Entscheide, n = 20):** "Investition gefunden" in 1 (5 Prozent), Runde 3;
+  mittlerer Margin-Gewinn dort +15,9 Punkte. Punkteabstand Alternative gegen Referenz im Mittel
+  3,09, hoechstens 13. Nach der Vorschlags-Leseregel (par.5b) NEGATIV.
+- **Einschraenkung:** alle 20 Entscheide aus EINER Datei (10 Partien), Runde 1 einmal
+  vertreten. Als Antwort auf die Frage von par.5b nicht tragfaehig; als Pilot fuer Mechanik und
+  Kosten ausreichend: alle Fortsetzungen ab Mitte-Tiling-Zustaenden enden regulaer.
+- **Kosten:** 2.352 s Wanduhr, 15.974 s CPU, 10 Threads, 4,67 s je Partie (504 Partien).
+- **Nebenlast:** ein pre-commit-Hook einer Parallelsitzung (56 s, 651 Tests) lief neben den
+  Zeilen 8-10 von `playouts.jsonl`. Nachgespielt mit denselben Seeds: alle drei Ergebnisse
+  identisch; nur deren `wall_s` ist gebremst.
+- **Werkzeugfix waehrend des Laufs:** `net_self_play_games` haengt einen Diagnose-Eintrag ohne
+  `game_id` an; `game_outcomes` ueberspringt ihn jetzt (erster Start brach daran ab).
+
+**Folge (Nutzer-Entscheid 2026-11-23):** *"TV brauchen wir nicht grossartig besprechen. Das muss
+das netz einfach lernen."* Kein Hauptlauf, kein eigener Bau fuer Seitenarm T. Das Tiling lernt
+die Entity-Linie ueber PPO (`PREREG_ppo_entity_training.md` par.4, Mass in P1 par.5).

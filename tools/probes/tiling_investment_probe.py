@@ -264,6 +264,10 @@ def game_outcomes(raw_json, player):
     order = []
     for r in recs:
         gid = r.get("game_id")
+        # Der letzte Eintrag der Rueckgabe ist ein Diagnose-Block
+        # (by_round, perspective_divergence_diagnostics) ohne game_id/scores.
+        if gid is None:
+            continue
         if gid not in games:
             order.append(gid)
         games[gid] = r
