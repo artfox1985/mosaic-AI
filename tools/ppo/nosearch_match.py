@@ -91,6 +91,13 @@ def main(argv=None) -> int:
     ap.add_argument("--n-envs", type=int, default=512, help="Partien je Rollout-Stapel (gerade)")
     ap.add_argument("--seed", type=int, default=20265401)
     ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--temperature-tiling", type=float, default=None,
+                    help="eigene Temperatur fuer die Tiling-Phase (sonst --temperature)")
+    ap.add_argument("--temperature-other", type=float, default=None,
+                    help="eigene Temperatur fuer alle anderen Phasen (sonst --temperature)")
+    ap.add_argument("--b-temperature", type=float, default=None,
+                    help="Temperatur fuer B in allen Phasen; ohne Angabe gelten fuer B dieselben "
+                         "Werte wie fuer A")
     ap.add_argument("--threads", type=int, default=0, help="rayon-Threads der Umgebung, 0 = alle")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--out", required=True)
@@ -100,6 +107,10 @@ def main(argv=None) -> int:
     if args.n_envs % 2:
         raise SystemExit("--n-envs muss gerade sein (je Seed zwei Partien)")
 
+    t_tiling = args.temperature if args.temperature_tiling is None else args.temperature_tiling
+    t_other = args.temperature if args.temperature_other is None else args.temperature_other
+    b_tiling = t_tiling if args.b_temperature is None else args.b_temperature
+    b_other = t_other if args.b_temperature is None else args.b_temperature
     t0, c0 = time.monotonic(), time.process_time()
     device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available())
                           else ("cpu" if args.device == "auto" else args.device))
@@ -131,11 +142,13 @@ def main(argv=None) -> int:
                 break
             actions = np.full(n, -1, dtype=np.int64)
             with torch.no_grad():
-                for model, sel in ((net_a, live & (ob.to_move == a_seat)),
-                                   (net_b, live & (ob.to_move != a_seat))):
-                    idx = np.nonzero(sel)[0]
-                    if idx.size:
-                        actions[idx] = choose(model, ob, idx, n_actions, device, args.temperature, gen)
+                for model, sel, tt, to in ((net_a, live & (ob.to_move == a_seat), t_tiling, t_other),
+                                           (net_b, live & (ob.to_move != a_seat), b_tiling, b_other)):
+                    is_tiling = ob.phase == api.PHASE_TILING
+                    for part, temp in ((sel & is_tiling, tt), (sel & ~is_tiling, to)):
+                        idx = np.nonzero(part)[0]
+                        if idx.size:
+                            actions[idx] = choose(model, ob, idx, n_actions, device, temp, gen)
             api.step(env, actions)
         winners = np.asarray(env.winners(), dtype=np.int64)
         scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
@@ -171,6 +184,8 @@ def main(argv=None) -> int:
     result = {
         "tool": "nosearch_match", "a": args.a, "b": args.b, "pairs": len(per_pair),
         "games": n_games, "block_size": bs, "seed": args.seed, "temperature": args.temperature,
+        "temperature_tiling": t_tiling, "temperature_other": t_other,
+        "b_temperature_tiling": b_tiling, "b_temperature_other": b_other,
         "a_wins": a_wins, "b_wins": n_games - a_wins, "a_share": a_wins / n_games,
         "block_z": bz, "a_points": [m_pa, se_pa], "b_points": [m_pb, se_pb],
         "a_margin": [m_margin, se_margin],
