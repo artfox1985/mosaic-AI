@@ -283,6 +283,22 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    - Nicht direkt getestet: Stapel-Rotation, Mond, Rueckgabe (nur Kennzahlen und Codebefund);
      Startsetzung ist im Korpus ein gemeinsamer Record (108 Optionen), zweistufig nur in BatchEnv.
    Folge: die Sichtbarmachung (Vorschlag oben) gehoert VOR P1. Tessa bleibt unberuehrt.
+   **GEBAUT 2026-11-23:** optionaler Flachblock `engine/src/pending_stage.rs` (151 Werte:
+   Flag je Zwischenstufe, gewaehlte Platte als Farbmuster, Slot 3x3, Restplatten, Mondfabrik,
+   Reststeine, schon gewaehlte Mondsteine), angehaengt nur bei Flachbreite 1039 (Basis + Block)
+   oder 1087 (+ E4), in BatchEnv UND Suchpfad ueber dieselbe Funktion; `INPUT_SIZE`,
+   `NUM_PLANES_CHANNELS`, `NUM_ACTIONS` unveraendert. Netz `models/alphazero_entity-g1-pv.pth`
+   = `entity-g1` mit null-initialisierten Zusatzspalten (`tools/ppo/widen_flat_input.py`).
+   Abnahme: verschiedene erste Stufen ergeben verschiedene Eingaben (ohne Block waren alle
+   106.051 Kuppel-, 28.080 Start-, 3.194 Stapel-, 585 Mond- und 2 Rueckgabe-Paare gleich, mit
+   Block keines); Bestandsbreiten bytegleich (1.047 Stichproben); `cargo test --release` 875
+   gruen; Paritaet GRUEN (`batch_env_parity_pending.json`); Anker GRUEN
+   (`anchor_v2_drift_live_wheel_20261123_pending.json`); `-pv` gibt mit Block exakt die Logits
+   und Values des Originals (512 Zustaende, Abweichung 0,0); `nosearch_match` `-pv` gegen
+   `entity-g1` 100:100. Offen: (i) in der SUCHE saehe der Gegner-Blick (`current_player`
+   gedreht, `net_mcts.rs:4069-4071`) die Rueckgabe-Reihenfolge des Entscheiders, die ihm
+   verborgen ist; heute faehrt kein 1039er-Netz in der Suche, vor P3 zu loesen. (ii) Ein
+   1039er-Netz ist nur ueber BatchEnv trainierbar (JSON-Trainingspfad kennt den Block nicht).
 2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
    schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
 3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
@@ -303,9 +319,13 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    einem langen Schwanz schlechter Zuege in der Policy; das Tiling kostet beim Wuerfeln wenig.
 4. **Startpunkt fuers Tiling:** nach 3 nachrangig; (a) Vortraining auf Loeser-Zuege oder (b)
    KL-Anker zum Loeser nur bei Bedarf.
-5. **Temperatur fuer P1:** je Phase. Vorschlag: Drafting 0,3-0,5, Tiling 1,0. `ppo_train.py`
-   kennt heute nur EINE Temperatur; Sampling, Update und KL-Anker muessen je Zeile dieselbe
-   Phasen-Temperatur nehmen (Bau vor P1).
+5. **Temperatur fuer P1:** je Phase. Vorschlag: Drafting 0,3-0,5, Tiling 1,0. GEBAUT
+   2026-11-23: `ppo_train.py --temperature-tiling/--temperature-other`, Sampling, Update und
+   KL-Anker nehmen je Entscheid dieselbe Phasen-Temperatur (`ppo_math.masked_log_probs` mit
+   Tensor je Zeile, Test `test_temperature_per_row`). Probelauf `-pv`, Drafting 0,4, Tiling
+   1,0, 2 Updates zu 16 Partien: lernende Seite 42,1 Punkte je Partie (vorher bei T 1 rund 18),
+   Tiling-Kollisionen 0, Gesamt-Kollisionen 36 (Stapel-Slot, 1b); Laufzeit gebremst (GPU
+   parallel vom Nutzer belegt, Netzanteil 30,1 s gegen 4,2 s frueher).
 6. **Runde 5** (Frage 4 oben).
 7. **P1 festschreiben:** Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
    Messung alle K Updates mit `nosearch_match` gegen das Startnetz plus Standard-Kennzahlen plus
