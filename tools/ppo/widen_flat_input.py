@@ -2,8 +2,9 @@
 """tools/ppo/widen_flat_input.py -- Flach-Eingang eines 2D/Entity-Checkpoints um den
 Zwischenstufen-Block erweitern (PREREG_ppo_entity_training.md par.8a Punkt 1c).
 
-Die Engine haengt den Block (`engine/src/pending_stage.rs`, 151 Werte) nur an, wenn das MODELL
-ihn per Flach-Breite verlangt: 888 -> 1039, 936 -> 1087. Die Breite folgt aus dem Checkpoint
+Die Engine haengt den Block (`engine/src/pending_stage.rs`, 516 Werte seit der Stapel-Stufe
+"Stapelwahl nach Aufhoeren", vorher 151) nur an, wenn das MODELL ihn per Flach-Breite verlangt:
+888 -> 1404, 936 -> 1452. Die Breite folgt aus dem Checkpoint
 (`flat_branch.0.weight`, `neural_net.build_model_from_checkpoint`); dieses Werkzeug haengt an
 diese Schicht Spalten mit NULL-Gewichten an. Damit rechnet das verbreiterte Netz auf
 (Bestandseingang + Block) exakt dasselbe wie das Original auf dem Bestandseingang, bis das

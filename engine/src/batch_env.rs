@@ -9,6 +9,18 @@
 //! `features::draw_stack_slot_action_id`, ohne den Deckel von `action_to_id`
 //! (dort fallen ab 5 gezogenen Platten die Indizes ab 3 zusammen).
 //!
+//! STAPELZUG IN ZWEI STUFEN (nur hier, nicht in der Engine): im Zieh-Zustand
+//! (`pending_stack_draw` nicht leer, keine Rotation/Rueckgabe/Mond offen) sind
+//! nur `DrawStackPeek` (405, falls der Stapel nicht leer ist) und "stop"
+//! (`features::DRAW_STACK_STOP_ACTION_ID`, 172) legal; nach "stop"
+//! (`GameSlot::stack_stopped`) nur die Stapel-Slot-IDs. "stop" aendert den
+//! `GameState` nicht. Grund: die Regel deckt die Vorderseiten erst beim
+//! Aufhoeren auf (docs/engine_manual.md Abschnitt 4A); der Zwischenstufen-Block
+//! zeigt sie darum erst nach "stop" (`pending_stage.rs`). Bietet die Engine im
+//! Zieh-Zustand keine Stapelwahl an (kein freier Slot mit legaler Rotation),
+//! bleibt ihre Liste unveraendert (`DrawStackPeek` und/oder der
+//! `Pass`-Rueckfall), ohne "stop".
+//!
 //! ABSICHTLICH keine eigene Spiellogik: jede Zustandsaenderung laeuft ueber
 //! dieselben Engine-Funktionen wie `PyGame` (py.rs) und die Spielschleife
 //! (`self_play.rs`):
@@ -31,9 +43,10 @@
 //! gibt (`features::features_for_net` -> `state_to_features_2d_direct`): Planes
 //! `[C,6,6]` aus `state_to_planes_direct`, Flachvektor aus
 //! `state_to_features_direct`, bei Modellbreite >= 936 plus Angebots-Bedarfs-
-//! Block (`supply_demand_values_direct`), bei Modellbreite 1039/1087 plus
+//! Block (`supply_demand_values_direct`), bei Modellbreite 1404/1452 plus
 //! Zwischenstufen-Block (`pending_stage.rs`, hier MIT der Startsetzungs-Stufe
-//! aus `GameSlot::pending_start`, die nicht im `GameState` steht), auf die
+//! aus `GameSlot::pending_start` und der Stapel-Stufe aus
+//! `GameSlot::stack_stopped`, die beide nicht im `GameState` stehen), auf die
 //! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
 //! Zug. Einzige Abweichung: bei der Startsetzung des Nicht-Startspielers wird
@@ -62,7 +75,8 @@ use crate::round_end::{can_complete_row_with_chips, generate_tiling_actions, row
 use crate::scoring::sample_valid_scoring_ids;
 use crate::state::{GameState, Phase};
 use crate::pending_stage::{
-    flat_blocks, PendingStartChoice, PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+    flat_blocks, EnvStage, PendingStartChoice, PENDING_STAGE_ONLY_INPUT_SIZE,
+    PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
 };
 use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
 
@@ -95,6 +109,10 @@ enum Choice {
     /// Jede Drafting-Aktion (Stein, Kuppel-Slot, Rotation, Stapel, Chip, Pass,
     /// Mond- und Rueckgabeknoten).
     Draft(Action),
+    /// Stapelzug: aufhoeren zu ziehen (nur `BatchEnv`, kein Engine-Zug; ID
+    /// `features::DRAW_STACK_STOP_ACTION_ID`). Danach sind nur die
+    /// Stapel-Slot-Wahlen legal.
+    StackStop,
     TilingPlace(TilingAction),
     TilingChips { pattern_row: usize },
     TilingEnd,
@@ -117,6 +135,18 @@ fn start_actor(state: &GameState) -> Option<usize> {
     } else {
         None
     }
+}
+
+/// Laeuft ein Stapelzug ohne spaetere offene Stufe? Dieselbe Rangfolge wie
+/// `game::drafting_actions_unpinned`: Mond, Rueckgabe und Rotation stehen vor
+/// dem Zweig `pending_stack_draw` (Rueckgabe und Rotation sind waehrend des
+/// Stapelzugs zugleich mit `pending_stack_draw` gesetzt).
+fn in_stack_draw(state: &GameState) -> bool {
+    state.phase == Phase::Drafting
+        && !state.pending_stack_draw.is_empty()
+        && state.pending_moon_order.is_none()
+        && state.pending_return_order.is_none()
+        && state.pending_dome_choice.is_none()
 }
 
 fn source_name(s: TakeSource) -> &'static str {
@@ -176,7 +206,9 @@ fn draw_stack_slot_id(state: &GameState, m: &crate::moves::DrawFromStackMove) ->
 /// `features::tiling_cell_action_id` aus `pattern_row`/`row6`/`col6` (beide
 /// Felder stehen im Eintrag, damit der Paritaetstest sie nachrechnen kann).
 /// Ebenso die Stapelplatten-Wahl: ID per `features::draw_stack_slot_action_id`
-/// aus `env.pending_index`/`slot_row`/`slot_col`.
+/// aus `env.pending_index`/`slot_row`/`slot_col`, und "stop" (`kind`
+/// `stack_stop`, ID `features::DRAW_STACK_STOP_ACTION_ID`; `env.type`
+/// `dome_stack_stop` kennt `action_to_id` NICHT, kein Engine-Zug).
 fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_start: Option<(usize, usize, usize, usize)>) -> Value {
     match choice {
         Choice::StartSlot { player: p, tile_id, slot_row, slot_col } => {
@@ -233,6 +265,10 @@ fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_sta
             "env": {"type": "tiling", "player": player, "pattern_row": ta.pattern_row,
                     "slot_row": ta.slot_row, "slot_col": ta.slot_col, "space_index": ta.space_index},
         }),
+        Choice::StackStop => json!({
+            "kind": "stack_stop", "player": player,
+            "env": {"type": "dome_stack_stop"},
+        }),
         Choice::TilingChips { pattern_row } => json!({
             "kind": "use_chips", "player": player, "pattern_row": pattern_row,
             "env": {"type": "use_chips", "player": player, "pattern_row": pattern_row},
@@ -253,6 +289,10 @@ struct GameSlot {
     first_player: usize,
     /// Offene Startsetzung nach Stufe 1: (Spieler, Platte, Zeile, Spalte).
     pending_start: Option<(usize, usize, usize, usize)>,
+    /// Stapelzug nach "stop" (`Choice::StackStop`): Vorderseiten aufgedeckt,
+    /// nur noch die Stapel-Slot-Wahlen legal. Jede andere angewandte
+    /// Entscheidung setzt es zurueck.
+    stack_stopped: bool,
     /// Legale Entscheidungen des aktuellen Zustands, (ID, Entscheidung), in
     /// Engine-Reihenfolge. Teilen sich mehrere Entscheidungen eine ID, gilt
     /// beim Anwenden die ERSTE (siehe `id_collisions`).
@@ -274,11 +314,12 @@ struct GameSlot {
     /// Anteil von `id_collisions` unter den Stapelplatten-Wahlen (Soll 0 seit
     /// `features::draw_stack_slot_action_id`).
     stack_slot_id_collisions: u64,
-    /// Zustaende mit mindestens einer Stapelplatten-Wahl, nach Zahl der
-    /// gezogenen Platten (`pending_stack_draw.len()`, Index 0..=18). Diagnose:
-    /// der Eingang kodiert von den gezogenen Platten nur Anzahl und Typ-Zaehler
-    /// (features.rs `sight_values_from_state`), der Zwischenstufen-Block ist in
-    /// diesem Teilzustand leer (`pending_stage.rs`).
+    /// Zustaende mit mindestens einer Stapelplatten-Wahl (seit der Stufe
+    /// "stop": die Zustaende NACH "stop"), nach Zahl der gezogenen Platten
+    /// (`pending_stack_draw.len()`, Index 0..=18). Der Basisvektor kodiert von
+    /// den gezogenen Platten nur Anzahl und Typ-Zaehler (features.rs
+    /// `sight_values_from_state`); die Vorderseiten stehen in diesen
+    /// Zustaenden im Zwischenstufen-Block (Breiten 1404/1452, `pending_stage.rs`).
     stack_slot_states_by_drawn: [u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
     applied_log: Vec<Value>,
 }
@@ -298,6 +339,7 @@ impl GameSlot {
             seed,
             first_player,
             pending_start: None,
+            stack_stopped: false,
             choices: Vec::new(),
             distinct_ids: 0,
             done: false,
@@ -347,6 +389,7 @@ impl GameSlot {
             return;
         }
         let st = &self.game.state;
+        let stack_stopped = self.stack_stopped;
         let out = &mut self.choices;
         if let Some(pi) = start_actor(st) {
             match self.pending_start {
@@ -379,7 +422,22 @@ impl GameSlot {
         } else {
             match st.phase {
                 Phase::Drafting => {
-                    for a in drafting_actions(st) {
+                    let actions = drafting_actions(st);
+                    // Stapelzug in zwei Stufen (Modulkopf): im Zieh-Zustand mit
+                    // mindestens einer Stapelwahl ersetzt "stop" alle Wahlen;
+                    // nach "stop" bleiben nur die Wahlen (kein Peek, kein Pass).
+                    let drawing = in_stack_draw(st);
+                    let has_stack_choice =
+                        drawing && actions.iter().any(|a| matches!(a, Action::ChooseDrawStackSlot(_)));
+                    let stopped = stack_stopped && has_stack_choice;
+                    for a in actions {
+                        let is_stack_choice = matches!(a, Action::ChooseDrawStackSlot(_));
+                        if stopped && !is_stack_choice {
+                            continue;
+                        }
+                        if has_stack_choice && !stopped && is_stack_choice {
+                            continue;
+                        }
                         // Stapelplatten-Wahl: ID ohne Deckel auf `pending_index`
                         // (`features::draw_stack_slot_action_id`), NICHT
                         // `action_to_id_direct` (dort Deckel 4, ab 5 gezogenen
@@ -389,6 +447,9 @@ impl GameSlot {
                             _ => crate::self_play::action_to_id_direct(st, &a),
                         };
                         out.push((id, Choice::Draft(a)));
+                    }
+                    if has_stack_choice && !stopped {
+                        out.push((crate::features::DRAW_STACK_STOP_ACTION_ID, Choice::StackStop));
                     }
                 }
                 Phase::Tiling => {
@@ -482,7 +543,16 @@ impl GameSlot {
             let actor = self.to_move().max(0) as usize;
             self.applied_log.push(choice_to_json(&self.game.state, &choice, actor, self.pending_start));
         }
+        // "stop" gilt nur bis zur naechsten Entscheidung (der Stapelwahl).
+        self.stack_stopped = matches!(choice, Choice::StackStop);
         let res: Result<(), String> = match choice {
+            Choice::StackStop => {
+                if in_stack_draw(&self.game.state) {
+                    Ok(())
+                } else {
+                    Err("Stapel-Stop ohne laufenden Stapelzug".to_string())
+                }
+            }
             Choice::StartSlot { player, tile_id, slot_row, slot_col } => {
                 self.pending_start = Some((player, tile_id, slot_row, slot_col));
                 Ok(())
@@ -606,12 +676,15 @@ impl GameSlot {
         let n_p = planes.len().min(p.len());
         planes[..n_p].copy_from_slice(&p[..n_p]);
         let mut f = state_to_features_direct(st);
-        let start = self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
-            tile_id,
-            slot_row,
-            slot_col,
-        });
-        crate::features::append_flat_blocks(&mut f, flat.len(), st, start);
+        let stage = EnvStage {
+            start: self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
+                tile_id,
+                slot_row,
+                slot_col,
+            }),
+            stack_choice_after_stop: self.stack_stopped,
+        };
+        crate::features::append_flat_blocks(&mut f, flat.len(), st, stage);
         let n_f = flat.len().min(f.len());
         flat[..n_f].copy_from_slice(&f[..n_f]);
         for (id, _) in &self.choices {
@@ -777,7 +850,7 @@ impl BatchEnv {
     }
 
     /// Zusatzbloecke einer Modell-Flachbreite in Puffer-Reihenfolge, z.B.
-    /// `["supply_demand", "pending_stage"]` fuer 1087 (`pending_stage::flat_blocks`).
+    /// `["supply_demand", "pending_stage"]` fuer 1452 (`pending_stage::flat_blocks`).
     /// Ein Netz mit Breite w1 kann aus dem Puffer eines Netzes mit Breite w2
     /// per Kuerzung bedient werden, wenn seine Liste ein Praefix der anderen ist.
     #[staticmethod]
@@ -794,7 +867,7 @@ impl BatchEnv {
     }
 
     /// Flach-Breite, die ein Modell mit diesen Zusatzbloecken hat (Basis 888,
-    /// + 48 E4, + 151 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
+    /// + 48 E4, + 516 Zwischenstufen-Block), Umkehrung von `flat_blocks_for_width`.
     #[staticmethod]
     fn flat_width_with(supply_demand: bool, pending_stage: bool) -> usize {
         crate::pending_stage::FlatBlocks { supply_demand, pending_stage }.built_width()
@@ -1051,6 +1124,8 @@ mod tests {
     use super::*;
     use rand::seq::IndexedRandom;
 
+    const STOP_ID: usize = crate::features::DRAW_STACK_STOP_ACTION_ID;
+
     /// Zufaellige legale IDs bis Partieende; prueft Maske gegen Entscheidungen,
     /// Ende mit Belohnung +1/-1 und keinen Abbruch.
     fn play_random(seed: u64, extended: bool, skip_forced: bool, start_by_policy: bool) -> GameSlot {
@@ -1276,9 +1351,14 @@ mod tests {
                         f.step(peek_id, false, true, false);
                         assert!(!f.truncated, "{ctx}: Ziehen abgebrochen: {:?}", f.error);
                         let ctx = format!("{ctx} gezogen {}", f.game.state.pending_stack_draw.len());
-                        check_stack_slot_state(&f, &mut states_by_drawn, &mut choices_checked, &mut old_id_collisions, &ctx);
+                        // Die Wahlen stehen erst nach "stop" in der Liste.
+                        let mut g = f.fork();
+                        if g.choices.iter().any(|(id, _)| *id == STOP_ID) {
+                            g.step(STOP_ID, false, true, false);
+                        }
+                        check_stack_slot_state(&g, &mut states_by_drawn, &mut choices_checked, &mut old_id_collisions, &ctx);
+                        assert_eq!(g.stack_slot_id_collisions, 0, "Seed {seed}: Kopie");
                     }
-                    assert_eq!(f.stack_slot_id_collisions, 0, "Seed {seed}: Kopie");
                 }
                 let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
                 let id = *ids.choose(&mut rng).unwrap();
@@ -1344,6 +1424,7 @@ mod tests {
                 seed: self.seed,
                 first_player: self.first_player,
                 pending_start: self.pending_start,
+                stack_stopped: self.stack_stopped,
                 choices: self.choices.clone(),
                 distinct_ids: self.distinct_ids,
                 done: self.done,
@@ -1373,6 +1454,7 @@ mod tests {
             let st = &self.game.state;
             !self.done
                 && (self.pending_start.is_some()
+                    || self.stack_stopped
                     || st.pending_dome_choice.is_some()
                     || st.pending_return_order.is_some()
                     || st.pending_moon_order.is_some())
@@ -1385,6 +1467,7 @@ mod tests {
             Choice::StartSlot { .. } => Some("start_slot"),
             Choice::Draft(Action::ChooseDomeSlot(_)) => Some("dome_slot"),
             Choice::Draft(Action::ChooseDrawStackSlot(_)) => Some("stack_slot"),
+            Choice::StackStop => Some("stack_stop"),
             Choice::Draft(Action::ChooseReturnFirst(_)) => Some("return_first"),
             Choice::Draft(Action::ChooseMoonTop(_)) => Some("moon_top"),
             Choice::Draft(Action::Stone(_)) => Some("stone"),
@@ -1395,7 +1478,7 @@ mod tests {
     /// Gegenstueck zum Blindheitsbeleg (`tools/probes/hidden_stage_probe.py`):
     /// fuer Zufallszustaende werden ALLE legalen ersten Stufen einzeln
     /// angewandt; jede, nach der eine Zwischenstufe offen ist, muss mit dem
-    /// Block (Breite 1039) einen anderen Flachvektor ergeben als jede andere
+    /// Block (Breite 1404) einen anderen Flachvektor ergeben als jede andere
     /// erste Stufe desselben Zustands. Gezaehlt wird zusaetzlich, wie viele
     /// dieser Paare OHNE Block (888) gleich waeren -- das sind die Faelle, die
     /// der Block erst unterscheidbar macht (muss > 0 sein, sonst ist der Test
@@ -1474,6 +1557,182 @@ mod tests {
                 assert!(blind > 0, "Art {kind}: ohne Block nie gleich -- Gegenprobe blind");
             }
         }
+    }
+
+    /// Stapelzug in zwei Stufen (Modulkopf, `pending_stage.rs` Abschnitt
+    /// "Stufe Stapelwahl nach Aufhoeren"). Je Seed an der ersten Stelle, an
+    /// der ein Stapelzug beginnen kann, auf Kopien:
+    /// (a) VOR "stop" ist der Eingang (Flach 888/936/1404/1452, Planes, Maske)
+    ///     unabhaengig von den Vorderseiten: Zwilling mit einer gezogenen
+    ///     Platte, die gegen eine TYPGLEICHE Platte aus dem unbekannten
+    ///     Stapelpraefix getauscht ist (gleiche Rueckseiten, gleiche
+    ///     Gesamtmenge verdeckter Platten);
+    /// (b) NACH "stop" unterscheiden sich die beiden Eingaenge (Breite 1404),
+    ///     Flag 151 steht, die gezogenen Platten stehen in `pending_index`-
+    ///     Reihenfolge im Block;
+    /// (c) im Zieh-Zustand sind nur Peek (405) und "stop" (172) legal, nach
+    ///     "stop" nur Stapel-Slot-IDs (10..=171), kein Peek, kein Pass; bei
+    ///     leerem Stapel ist "stop" die einzige Wahl;
+    /// (d) "stop" aendert die Bestandsbreiten 888/936 nicht (bytegleich) und
+    ///     den Zustand nicht.
+    #[test]
+    fn stack_stop_stage_hides_fronts_until_stop() {
+        use crate::pending_stage::{
+            FLAG_STACK_CHOICE_AFTER_STOP, PENDING_STAGE_ONLY_INPUT_SIZE as W_PV,
+            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE as W_PV_E4, PLATE_PATTERN_VALUES,
+            STACK_DRAWN_PLATES_OFFSET,
+        };
+        let peek_id = crate::features::action_to_id(&json!({"type": "dome_stack_peek"}));
+        assert_eq!(peek_id, 405);
+        let widths = [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE, W_PV, W_PV_E4];
+        let planes_of = |s: &GameSlot| {
+            let mut p = vec![0f32; NUM_PLANES_CHANNELS * PLANE_CELLS];
+            let mut f = vec![0f32; INPUT_SIZE];
+            let mut m = vec![0u8; NUM_ACTIONS];
+            s.write_observation(&mut p, &mut f, &mut m);
+            (p, m)
+        };
+        // Erster Index der Kuppelstapel-Maske im Basisvektor (features.rs
+        // `state_to_features_direct`: 3 globale Werte + 5 Beutel/Turm-Farben).
+        const STACK_MASK_OFFSET: usize = 8;
+        let (mut twins, mut empty_stack_checked, mut max_drawn, mut mask_leak_pairs) = (0u64, 0u64, 0usize, 0u64);
+        for seed in 0..40u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0x5701);
+            let mut guard = 0;
+            let mut probed = false;
+            while !slot.done && !probed {
+                guard += 1;
+                assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
+                if slot.game.state.pending_stack_draw.is_empty() && slot.choices.iter().any(|(id, _)| *id == peek_id) {
+                    probed = true;
+                    let mut f = slot.fork();
+                    // 1 + (seed % 3) Platten ziehen, solange es geht.
+                    for _ in 0..(1 + seed % 3) {
+                        if f.choices.iter().any(|(id, _)| *id == peek_id) {
+                            f.step(peek_id, false, true, false);
+                        }
+                    }
+                    assert!(!f.done && !f.truncated, "Seed {seed}: {:?}", f.error);
+                    let ids: Vec<usize> = f.choices.iter().map(|(id, _)| *id).collect();
+                    if !ids.contains(&STOP_ID) {
+                        continue; // keine Stapelwahl moeglich (kein Slot mit legaler Rotation)
+                    }
+                    // (c) Zieh-Zustand: nur Peek und "stop".
+                    assert!(ids.iter().all(|id| *id == peek_id || *id == STOP_ID), "Seed {seed}: {ids:?}");
+                    // (a) Zwilling: gezogene Platte 0 gegen typgleiche Platte im unbekannten Praefix.
+                    let mut g = f.fork();
+                    let prefix = g.game.state.dome_pool_unknown_prefix_len();
+                    let want = g.game.state.pending_stack_draw[0].is_special_type();
+                    let j = (1..prefix).find(|&j| g.game.state.dome_tile_pool[j].is_special_type() == want);
+                    if let Some(j) = j {
+                        let st = &mut g.game.state;
+                        let swapped = [st.pending_stack_draw[0].tile_id, st.dome_tile_pool[j].tile_id];
+                        std::mem::swap(&mut st.pending_stack_draw[0], &mut st.dome_tile_pool[j]);
+                        g.refresh_choices();
+                        if g.choices.iter().any(|(id, _)| *id == STOP_ID) {
+                            // BEKANNTES LECK IM BASISVEKTOR (888er-Vertrag, hier nicht
+                            // geaendert): die Kuppelstapel-Maske (features.rs
+                            // `state_to_features_direct`, Abschnitt 1, Indizes 8-25 =
+                            // 8 + tile_id) markiert die Designs IM Stapel und damit per
+                            // Differenz die gezogenen. Der Test haelt genau diese zwei
+                            // Indizes fest; JEDE andere Abweichung (auch im Block) ist ein
+                            // Fehler.
+                            let leak: Vec<usize> = swapped.iter().map(|id| STACK_MASK_OFFSET + id).collect();
+                            for w in widths {
+                                let (a, b) = (f.observe_flat(w), g.observe_flat(w));
+                                let diff: Vec<(usize, f32, f32)> =
+                                    (0..w).filter(|&i| a[i] != b[i]).map(|i| (i, a[i], b[i])).collect();
+                                let other: Vec<_> = diff.iter().filter(|d| !leak.contains(&d.0)).collect();
+                                assert!(other.is_empty(), "Seed {seed}: Breite {w} sieht Vorderseiten vor stop: {other:?}");
+                                assert_eq!(diff.len(), 2, "Seed {seed}: Breite {w}: Masken-Leck nicht wie erwartet: {diff:?}");
+                                mask_leak_pairs += 1;
+                            }
+                            assert_eq!(planes_of(&f), planes_of(&g), "Seed {seed}: Planes/Maske sehen Vorderseiten vor stop");
+                            let fv = f.observe_flat(W_PV);
+                            assert!(fv[INPUT_SIZE + FLAG_STACK_CHOICE_AFTER_STOP..].iter().all(|x| *x == 0.0), "Seed {seed}");
+                            // (b) nach "stop" verschieden.
+                            let (mut f2, mut g2) = (f.fork(), g.fork());
+                            f2.step(STOP_ID, false, true, false);
+                            g2.step(STOP_ID, false, true, false);
+                            assert_ne!(f2.observe_flat(W_PV), g2.observe_flat(W_PV), "Seed {seed}: nach stop gleich");
+                            assert_ne!(f2.observe_flat(W_PV_E4), g2.observe_flat(W_PV_E4), "Seed {seed}: nach stop gleich (E4)");
+                            twins += 1;
+                        }
+                    }
+                    // (b)/(c)/(d) am Original nach "stop".
+                    let before_json = crate::serialize::state_to_json_exact(&f.game.state, false);
+                    let mut f2 = f.fork();
+                    f2.step(STOP_ID, false, true, false);
+                    assert_eq!(crate::serialize::state_to_json_exact(&f2.game.state, false), before_json, "Seed {seed}: stop aendert den Zustand");
+                    assert!(!f2.choices.is_empty(), "Seed {seed}");
+                    for (id, c) in &f2.choices {
+                        assert!(matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_))), "Seed {seed}: nach stop {c:?}");
+                        assert!((10..=171).contains(id), "Seed {seed}: ID {id}");
+                    }
+                    for w in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+                        assert_eq!(f2.observe_flat(w), f.observe_flat(w), "Seed {seed}: Breite {w} durch stop veraendert");
+                    }
+                    let v = f2.observe_flat(W_PV);
+                    assert_eq!(&v[..INPUT_SIZE], &f.observe_flat(W_PV)[..INPUT_SIZE], "Seed {seed}: Basis durch stop veraendert");
+                    assert_eq!(v[INPUT_SIZE + FLAG_STACK_CHOICE_AFTER_STOP], 1.0, "Seed {seed}: Flag fehlt");
+                    let mut drawn: Vec<usize> = f2.game.state.pending_stack_draw.iter().map(|t| t.tile_id).collect();
+                    drawn.sort_unstable();
+                    drawn.dedup();
+                    max_drawn = max_drawn.max(drawn.len());
+                    let pool = crate::dome::build_dome_tile_pool();
+                    for k in 0..crate::pending_stage::STACK_DRAWN_MAX_PLATES {
+                        let off = INPUT_SIZE + STACK_DRAWN_PLATES_OFFSET + k * PLATE_PATTERN_VALUES;
+                        let got = &v[off..off + PLATE_PATTERN_VALUES];
+                        if k < drawn.len() {
+                            let tile = pool.iter().find(|t| t.tile_id == drawn[k]).unwrap();
+                            // Einzelplatten-Referenz: Block eines Zustands mit genau dieser Platte.
+                            let st = EnvStage { start: None, stack_choice_after_stop: true };
+                            let mut one = f2.game.state.clone();
+                            one.pending_stack_draw = vec![tile.clone()];
+                            let want = crate::pending_stage::pending_stage_values(&one, st);
+                            let w0 = STACK_DRAWN_PLATES_OFFSET;
+                            assert_eq!(got, &want[w0..w0 + PLATE_PATTERN_VALUES], "Seed {seed}: Platte {k}");
+                        } else {
+                            assert!(got.iter().all(|x| *x == 0.0), "Seed {seed}: Position {k} belegt");
+                        }
+                    }
+                    // Wahl nach stop setzt die Stufe zurueck.
+                    let first = f2.choices[0].0;
+                    f2.step(first, false, true, false);
+                    assert!(!f2.stack_stopped, "Seed {seed}: Stufe nach Wahl nicht zurueckgesetzt");
+                    // (c) leerer Stapel: "stop" einzige Wahl.
+                    let mut h = f.fork();
+                    while h.choices.iter().any(|(id, _)| *id == peek_id) {
+                        h.step(peek_id, false, true, false);
+                    }
+                    let hid: Vec<usize> = h.choices.iter().map(|(id, _)| *id).collect();
+                    if hid.contains(&STOP_ID) {
+                        assert_eq!(hid, vec![STOP_ID], "Seed {seed}: leerer Stapel");
+                        empty_stack_checked += 1;
+                        // Ganzer Stapel gezogen: alle Platten im Block (Schranke 13).
+                        let n = h.game.state.pending_stack_draw.len();
+                        assert!(n <= crate::pending_stage::STACK_DRAWN_MAX_PLATES, "Seed {seed}: {n} gezogen");
+                        max_drawn = max_drawn.max(n);
+                        h.step(STOP_ID, false, true, false);
+                        let v = h.observe_flat(W_PV);
+                        let plates = &v[INPUT_SIZE + STACK_DRAWN_PLATES_OFFSET..];
+                        assert_eq!(plates.iter().filter(|x| **x == 1.0).count(), 4 * n, "Seed {seed}: {n} Platten");
+                    }
+                    continue;
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, true, false);
+            }
+        }
+        eprintln!(
+            "stack_stop: {twins} Zwillinge, {empty_stack_checked} leere Stapel, max. gezogen {max_drawn}, \
+             Masken-Leck in {mask_leak_pairs} Zwilling-Breiten-Paaren (je genau 2 Indizes)"
+        );
+        assert!(twins >= 10, "nur {twins} Zwillinge");
+        assert!(empty_stack_checked > 0);
     }
 
     #[test]

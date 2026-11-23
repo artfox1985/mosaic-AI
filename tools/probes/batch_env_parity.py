@@ -20,6 +20,11 @@
       `features.rs::draw_stack_slot_action_id`), pending_index unabhaengig aus PyGames
       `pending_stack_draw` nachgerechnet; die `dome_stack_choose`-Eintraege von `valid_moves` werden fuer
       den Mengenvergleich ebenso umgerechnet (PyGame selbst rechnet `action_to_id` mit Deckel).
+    * Stapelzug in zwei Stufen (nur BatchEnv, engine/src/batch_env.rs Modulkopf): PyGame kennt nur die
+      zusammengelegte Wahl. Im Zieh-Zustand ersetzt "stop" (`batch_env_api.DRAW_STACK_STOP_ACTION_ID`)
+      fuer den Mengenvergleich alle `dome_stack_choose`-Eintraege von `valid_moves`; nach "stop" gelten
+      NUR diese Eintraege (ohne Peek). "stop" wird nicht an PyGame gegeben; der Zustand danach muss
+      gleich dem davor sein und wird verglichen.
 
 GRANULARITAET: `PyGame` kennt weder Mond- noch Rueckgabeknoten (die setzt nur die Spielschleife,
 self_play.rs:6043-6047) und legt Kuppel, Stapelwahl und Startsetzung in EINEM Aufruf samt Rotation.
@@ -108,6 +113,10 @@ def apply_to_pygame(pg, entry: dict, buffer: dict | None):
     if kind == "stack_peek":
         pg.apply_dome_stack_peek()
         return None
+    if kind == "stack_stop":
+        # Nur BatchEnv: "aufhoeren zu ziehen" aendert den Zustand nicht; PyGames Wahl folgt erst mit
+        # dem naechsten Eintrag (stack_slot -> dome_rotation).
+        return None
     if kind == "bonus_chip":
         pg.apply_bonus_chip(entry["factory_id"])
         return None
@@ -138,6 +147,8 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
             if (row6, col6) != (e["row6"], e["col6"]):
                 problems.append(f"Zielzelle ({e['row6']},{e['col6']}) != aus Slot/Feld ({row6},{col6}) fuer {e}")
             mirror = api.tiling_cell_action_id(e["pattern_row"], row6, col6)
+        elif e["kind"] == "stack_stop":
+            mirror = api.DRAW_STACK_STOP_ACTION_ID
         elif e["kind"] == "stack_slot":
             # Stapelplatten-Wahl: ID ohne Deckel (features.rs::draw_stack_slot_action_id), nicht action_to_id.
             pending_ids = [t["id"] for t in py_state.get("pending_stack_draw", [])]
@@ -155,13 +166,23 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
             problems.append(f"Startsetzung: valid_moves {vm} passt nicht zu Spieler {to_move}")
     elif phase == api.PHASE_DRAFTING:
         pending_ids = [t["id"] for t in py_state.get("pending_stack_draw", [])]
-        py_ids = set()
+        py_ids, py_choose = set(), set()
         for m in py_state.get("valid_moves", []):
             if m.get("type") == "dome_stack_choose":
-                py_ids.add(api.draw_stack_slot_action_id(api.draw_stack_pending_index(pending_ids, m["chosen_id"]),
-                                                         m["slot_row"], m["slot_col"]))
+                py_choose.add(api.draw_stack_slot_action_id(api.draw_stack_pending_index(pending_ids, m["chosen_id"]),
+                                                            m["slot_row"], m["slot_col"]))
             elif "id" in m:
                 py_ids.add(m["id"])
+        # Stapelzug in zwei Stufen: nach "stop" (BatchEnv bietet Stapelwahlen an) nur die Wahlen; davor
+        # ersetzt "stop" die Wahlen.
+        env_kinds = {e["kind"] for e in env_legal}
+        if py_choose:
+            if "stack_slot" in env_kinds:
+                py_ids = py_choose
+            else:
+                py_ids.add(api.DRAW_STACK_STOP_ACTION_ID)
+        if "stack_stop" in env_kinds and not py_choose:
+            problems.append("stop legal, aber PyGame bietet keine Stapelwahl an")
         stack_ids = [e["id"] for e in env_legal if e["kind"] == "stack_slot"]
         if len(set(stack_ids)) != len(stack_ids):
             problems.append(f"Stapel-Slot-ID-Kollision: {len(stack_ids)} Wahlen auf {len(set(stack_ids))} IDs")
@@ -208,6 +229,7 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
     state_mismatch, mask_mismatch = [], []
     n_state_cmp = n_mask_cmp = 0
     n_actions_total = 0
+    n_stack_stops = 0  # angewandte "stop" (Zustand danach gegen PyGame verglichen)
 
     def compare_states(i: int, where: str) -> bool:
         nonlocal n_state_cmp
@@ -255,6 +277,8 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
                                        "diff": f"{len(applied)} angewandte Entscheidungen statt 1"})
                 broken[i] = True
                 continue
+            if applied[0]["kind"] == "stack_stop":
+                n_stack_stops += 1
             try:
                 buffers[i] = apply_to_pygame(pgs[i], applied[0], buffers[i])
             except Exception as e:  # PyGame lehnt den Zug ab: Paritaetsbruch, kein Absturz
@@ -277,7 +301,7 @@ def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) 
     errors = [e for e in env.errors() if e]
     return {
         "games": n_games, "seed_base": seed_base,
-        "actions_total": n_actions_total,
+        "actions_total": n_actions_total, "stack_stops_applied": n_stack_stops,
         "state_comparisons": n_state_cmp, "state_mismatches": len(state_mismatch),
         "state_mismatch_examples": state_mismatch[:20],
         "mask_comparisons": n_mask_cmp, "mask_mismatches": len(mask_mismatch),
@@ -337,7 +361,7 @@ def main() -> int:
         smoke = run_extended_smoke(args.smoke_games, args.seed_base + 1_000_000, args.threads)
         print(f"  abgeschnitten {smoke['truncated']}, Entscheide je Partie {smoke['decisions_mean']:.1f}", flush=True)
     ok = (parity["state_mismatches"] == 0 and parity["mask_mismatches"] == 0
-          and parity["games_truncated"] == 0 and (smoke is None or smoke["truncated"] == 0)
+          and parity["games_truncated"] == 0 and parity["stack_stops_applied"] > 0 and (smoke is None or smoke["truncated"] == 0)
           and int(np.sum(parity["stats"]["stack_slot_id_collisions"])) == 0
           and (smoke is None or smoke["stack_slot_id_collisions_total"] == 0))
     n_games_total = args.games + (args.smoke_games or 0)

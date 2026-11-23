@@ -72,6 +72,14 @@ def draw_stack_slot_from_action_id(action_id: int) -> tuple[int, int, int]:
     return k // 9, (k % 9) // 3, k % 3
 
 
+# "aufhoeren zu ziehen" im Stapelzug (nur BatchEnv, kein Engine-Zug): Spiegel von
+# `features.rs::DRAW_STACK_STOP_ACTION_ID`, die erste ID hinter dem Stapel-Slot-Raum. Im Zieh-Zustand
+# sind nur Peek (405) und diese ID legal, danach nur die Stapel-Slot-IDs; erst nach ihr zeigt der
+# Zwischenstufen-Block die Vorderseiten der gezogenen Platten (engine/src/pending_stage.rs).
+DRAW_STACK_STOP_ACTION_ID = 10 + DRAW_STACK_SLOT_MAX_TILES * 9   # 172
+DRAW_STACK_PEEK_ACTION_ID = 405
+
+
 def draw_stack_pending_index(pending_tile_ids, chosen_id: int) -> int:
     """pending_index einer Wahl aus den tile_ids der gezogenen Platten (Spiegel von
     batch_env.rs::draw_stack_pending_index / self_play.rs::action_to_env_dict)."""

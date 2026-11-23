@@ -1999,10 +1999,11 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// wie vorher, und der Block wird fuer es nicht einmal gerechnet.
 ///
 /// Zwischenstufen-Block (`pending_stage.rs`, PREREG_ppo_entity_training.md
-/// par.8a Punkt 1c): bei Flach-Breite 1039 bzw. 1087 haengt er hinter Basis
-/// (bzw. Basis + E4). Im Suchpfad ohne Startsetzungs-Stufe (`None`): die Suche
-/// entscheidet die Startsetzung in EINEM Schritt
-/// (`net_mcts.rs::search_start_placement`).
+/// par.8a Punkt 1c): bei Flach-Breite 1404 bzw. 1452 haengt er hinter Basis
+/// (bzw. Basis + E4). Im Suchpfad ohne die Stufen, die nur `BatchEnv` kennt
+/// (`EnvStage::default()`): die Suche entscheidet die Startsetzung in EINEM
+/// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
+/// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0).
 fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
     let flat_width = match layout {
         crate::net::InputLayout::Flat(n) => n,
@@ -2016,26 +2017,27 @@ fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Ve
         crate::net::InputLayout::PlanesPlusFlat { .. } => state_to_features_2d_direct(state),
         _ => state_to_features_direct(state),
     };
-    append_flat_blocks(&mut f, flat_width, state, None);
+    append_flat_blocks(&mut f, flat_width, state, crate::pending_stage::EnvStage::default());
     f
 }
 
 /// Haengt die Zusatzbloecke an, die eine Modell-Flachbreite verlangt
 /// (`pending_stage::flat_blocks`): erst E4 (`supply_demand.rs`), dann den
 /// Zwischenstufen-Block. Gemeinsame Stelle fuer Suchpfad
-/// ([`features_for_layout`]) und `BatchEnv` (dort mit `start`).
+/// ([`features_for_layout`], `EnvStage::default()`) und `BatchEnv` (dort mit
+/// Startsetzungs- und Stapel-Stufe aus `GameSlot`).
 pub fn append_flat_blocks(
     f: &mut Vec<f32>,
     flat_width: usize,
     state: &GameState,
-    start: Option<crate::pending_stage::PendingStartChoice>,
+    stage: crate::pending_stage::EnvStage,
 ) {
     let blocks = crate::pending_stage::flat_blocks(flat_width);
     if blocks.supply_demand {
         f.extend(crate::supply_demand::supply_demand_values_direct(state));
     }
     if blocks.pending_stage {
-        f.extend(crate::pending_stage::pending_stage_values(state, start));
+        f.extend(crate::pending_stage::pending_stage_values(state, stage));
     }
 }
 
@@ -2309,6 +2311,29 @@ pub fn draw_stack_slot_from_action_id(id: usize) -> Option<(usize, usize, usize)
     let k = id - DRAW_STACK_SLOT_ACTION_ID_BASE;
     Some((k / 9, (k % 9) / 3, k % 3))
 }
+
+/// Aktions-ID "aufhoeren zu ziehen" im Stapelzug, NUR fuer die gebuendelte
+/// Umgebung (`batch_env.rs`, PPO): 172, die erste ID hinter dem
+/// Stapel-Slot-Raum ([`draw_stack_slot_action_id`], 10..=171).
+///
+/// Die Engine kennt diese Aktion nicht: dort beendet `ChooseDrawStackSlot`
+/// das Ziehen und waehlt zugleich Platte und Slot. `BatchEnv` trennt das in
+/// zwei Stufen, weil die Regel die Vorderseiten erst beim Aufhoeren aufdeckt
+/// (docs/engine_manual.md Abschnitt 4A); eine Policy, die Platte und Slot
+/// waehlt, soll sie dabei sehen, eine, die ueber "weiterziehen" entscheidet,
+/// nicht (`pending_stage.rs`, Abschnitt "Stufe Stapelwahl nach Aufhoeren").
+/// Im Zieh-Zustand sind in `BatchEnv` nur `DrawStackPeek` (405) und diese ID
+/// legal, nach ihr nur die Stapel-Slot-IDs.
+///
+/// PHASENUEBERLADEN wie [`draw_stack_slot_action_id`]: die ID liegt im
+/// `stone`-Bereich (10..=273), in dem waehrend eines Stapelzugs nie ein
+/// Stein-Zug legal ist (game.rs `drafting_actions_unpinned`, Zweig
+/// `pending_stack_draw`). [`action_to_id`] und `NUM_ACTIONS` (414) bleiben
+/// unberuehrt; Suche, Korpora und eingefrorene Netze sehen diese ID nie.
+/// Python-Spiegel: `tools/ppo/batch_env_api.py::DRAW_STACK_STOP_ACTION_ID`.
+pub const DRAW_STACK_STOP_ACTION_ID: usize = DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS;
+const _: () = assert!(DRAW_STACK_STOP_ACTION_ID == 172, "Python-Spiegel nachziehen");
+const _: () = assert!(DRAW_STACK_STOP_ACTION_ID <= 273, "Stop-ID muss im stone-Bereich 10..=273 bleiben");
 
 #[cfg(test)]
 mod tests {
