@@ -199,8 +199,14 @@ reinzubringen."*
     --temperature-tiling 1.0`, sonst Defaults (lr 2e-5, 4 PPO-Epochen, Minibatch 2048, Clip 0,2,
     gamma 1,0, gae_lambda 0,95, Entropie 0,01, KL-Anker linear 0,1 -> 0 ueber 50 Updates,
     Selbstspiel-Anteil 0,5, Pool 8 + Startnetz, Schnappschuss alle 10 Updates). Runde 5 spielt
-    die Policy (keine Suche, Leitidee). Updates: so viele, wie in rund 1,5 h Wanduhr passen
-    (Zahl nach einem Zeit-Probelauf festgelegt und hier nachgetragen, VOR dem Lauf).
+    die Policy (keine Suche, Leitidee). Updates: so viele, wie in rund 1,5 h Wanduhr passen.
+    **Nachtrag VOR dem Lauf (2026-11-24):** Zeit-Probelauf 3 Updates zu 256 Partien: 19,2 / 16,7 /
+    18,2 s je Update (`evaluations/artifacts/ppo_p1_timeprobe`, Breite 1790) -> `--updates 300`
+    (rund 77.000 Partien). Der Probelauf zeigte ausserdem: Pool-Gegner spielen mit
+    `--opponent-temperature` Default 1,0, die lernende Seite mit 0,4 im Drafting; die Startnetz-
+    Partien gingen schon in Update 0 89:40 fuer die lernende Seite aus (Gegner durch Wuerfeln mit
+    T 1 geschwaecht, par.8a Punkt 3). Darum `--opponent-temperature 0.4`. Die Messung
+    (`nosearch_match`, argmax) ist davon unabhaengig.
   - **Messung:** nach dem Lauf jeder 50. Schnappschuss gegen das Startnetz mit
     `tools/ppo/nosearch_match.py`, argmax, 1.000 Paare (2.000 Partien), Blockgroesse 5, Seed
     20265401. Mitgeschrieben je Update (Manifest): Entropie, KL zum Anker, Punkte/Margin der
