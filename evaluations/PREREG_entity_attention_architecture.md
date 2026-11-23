@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein Attention-Netz ueber die Brettzellen als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz (Grundlage der suchfreien PPO-Linie)? | Beleg: OFFEN; Stufe 1 GO zur Arena (par.9): fs_entity in Brier, Policy und Punkten in 6/6 Seeds vorn, Vorzeichentest p = 0,031, Policy-Val -0,023. Offen vor Stufe 2: welcher Checkpoint spielt (par.9). Budget und Wanduhr-Zusatz gestrichen (par.6.3). Seitenarm T (par.5b): das Tiling wird nie gelernt. tract 0.23 auf Branch, Nutzer-Entscheid. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Schlaegt ein Attention-Netz ueber die Brettzellen als ADDITIVER zweiter Netzpfad ein gleich grosses, gleich trainiertes 2D-Netz (Grundlage der suchfreien PPO-Linie)? | Beleg: POSITIV (par.11): Arena @400 fs_entity gegen fs_2d, gepoolter Block-z +6,05 ueber 80 Bloecke, beide Seeds positiv (+3,12/+5,63), 474:326 Partien. Stufe 1 GO (par.9). Diagnose gegen Tessa (par.12): kalt klar darunter, 22:58, Block-z -5,46. Offen: Seitenarm T (par.5b, Pilot T-V). tract 0.23 auf Branch, Nutzer-Entscheid. -->
 
 # Vorregistrierung: Entity-Attention-Architektur als paralleler Netzpfad
 
@@ -495,6 +495,104 @@ ueber einen Knopf in ihrer Spec.
   Fortsetzungen derselben Partie bis zum Ende (gekoppelte Zufallsseeds, beide Seiten mit
   demselben Spieler), verglichen an Endpunkten und Ausgang. Das ist ein eigener Bau, noch nicht
   begonnen.
+  **Bauplan T-V (eingetragen 2026-11-22, VOR dem Bau eines Laufs; Parameter mit "Vorschlag" sind
+  vor dem ersten Lauf vom Nutzer zu bestaetigen):**
+  - *Bausteine, geprueft 2026-11-22, ohne Engine-Aenderung:* Kandidaten aus
+    `tiling_candidates_json` (`engine/src/lib.rs:2194`, ruft `top_k_tilings`, liefert je Kandidat
+    `points`, `end_scoring` und den Zustand nach dem kompletten Tiling dieses Spielers);
+    Fortsetzung bis Spielende ueber `net_self_play_games(..., seed_positions_path=...)`
+    (`engine/src/lib.rs:469`, Start aus beliebigem Zustand `self_play.rs:9472`); die Records kommen
+    als JSON zurueck, es entstehen keine Korpusdateien. Partie-Seed = Basis + i x Konstante
+    (`self_play.rs:9466`): je Kandidat ein Aufruf mit derselben Basis koppelt Fortsetzung i ueber
+    alle Kandidaten (gleiche Rekonstruktion des Verdeckten, soweit die Sammlungen gleich sind;
+    Kandidaten mit anderem Abwurf in die Schachtel sind nur naeherungsweise gekoppelt).
+  - *Grundmenge:* Tiling-Entscheide = (Partie, Runde 1-3, Spieler), jeweils der ERSTE
+    Tiling-Record dieses Spielers in der Runde, aus dem Tessa-Korpus
+    `data/selfplay_v35-b16-policy-s400_*` (4.000 Partien). Stichprobe per festem Seed.
+  - *Kandidaten (Fassung 2026-11-22, ersetzt das Punktefenster delta):* Nutzer: *"zum schluss
+    gewinnt derjenige mit den hoeheren punkte. die endwertung gehoert beruecksichtigt."* Ein
+    Fenster nur ueber die Rundenpunkte haette genau die Investitionen abgeschnitten: laut
+    Punkte-Anatomie (unten) holen Menschen in Runde 2-4 WENIGER Platzierungspunkte als die KI und
+    gewinnen ueber die Endwertung (19,1 gegen 9,1 Punkte). Aus `k = 64` Kandidaten (nach Dedup; der
+    Sammler haelt hoechstens 400 Blaetter, `tiling_solver.rs:912`) werden gewaehlt:
+    - `ref` = der GESPIELTE Zug, erkannt an Kuppel-Belegung und Chip-Rest des Spielers im ersten
+      Record der Folgerunde (vor jeder Chip-Aufnahme). Erste Fassung nahm das Punktmaximum; das war
+      falsch: in 9 von 60 Entscheiden gab es mehr Chips aus als noetig, Tessa hatte in allen 9 die
+      sparende Variante gespielt (am Korpus geprueft 2026-11-22). Gespielter Zug nicht unter den
+      Kandidaten: Entscheid nicht verwertbar (Funktionstest: 2 von 138).
+    - `total` = bestes Rundenpunkte + `end_scoring` (Endwertung des Bretts nach dem Tiling, wie sie
+      jetzt stuende), falls besser als `ref`; `endgame` = bestes `end_scoring` allein, falls besser.
+    - Drei Chip-Klassen (Nutzer: *"die kunst liegt wirklich in der frage wann verwend ich welche
+      bonuschips fuer das maximieren der (end)punkte"*): `chips_colors` = gleiche Punkte,
+      Endwertung und Chip-Zahl wie `ref`, aber andere Rest-Hand (WELCHE Chips);
+      `chips_keep` = bestes Punkte + Endwertung mit mehr Chips uebrig (WIE VIELE);
+      `chips_save` = bestes Punkte + Endwertung mit der groessten Rest-Hand (moeglichst nichts
+      ausgeben).
+    Ausgewertet wird je Klasse getrennt. Funktionstest (2026-11-22, 138 Entscheide aus 3
+    Korpusdateien, n klein): 60 mit mindestens einer Alternative (Runde 1: 2 von 43, Runde 2: 33
+    von 48, Runde 3: 25 von 47); Klassen `chips_keep` 33, `chips_colors` 30, `chips_save` 24,
+    `endgame` 21, `total` 17. Gegen den gespielten Zug gibt es keine kostenlose Chip-Ersparnis
+    mehr (0 von 60): Tessa spart Chips schon, wenn es nichts kostet; offen ist, ob sie spart, wenn
+    es jetzt Punkte kostet. Mit bis zu 5 Alternativen ist die Bonferroni-Schwelle 0,01; bei
+    `M = 8` ist das kleinste moegliche p 1/256, also erreichbar.
+  - *Wahrheitsquelle:* je Kandidat `M` gekoppelte Fortsetzungen bis Spielende, beide Seiten Tessa
+    (`models/alphazero_v35-b16_brierbest.onnx`, Spec `models/v35-b16_brierbest.spec.json`, 400
+    Sims, ohne Wurzelrauschen). Masszahl je Fortsetzung: Endpunkt-Margin aus Sicht des Spielers,
+    der getilt hat (Einheit Punkte), dazu Sieg/Niederlage. Kein Value-Kopf in der Wahrheit, darum
+    kein Zirkelschluss.
+  - *Test je Entscheid (Vorschlag):* gepaarte Differenz Alternative minus Referenz ueber die `M`
+    Fortsetzungen, einseitig, exakter Vorzeichen-Permutationstest (kein Verteilungsmodell; bei
+    `M = 8` kleinstes moegliches p 1/256), Bonferroni ueber die bewerteten Alternativen (alpha
+    0,05 / Zahl der Alternativen). Ein Entscheid gilt als "Investition gefunden", wenn eine Alternative signifikant
+    besser ist. Die Masszahl ist der Endstand-Margin bis Spielende, schliesst die
+    Endwertung also ein.
+  - *Leseregel (Vorschlag):* T-V POSITIV, wenn "Investition gefunden" in mindestens 10 Prozent der
+    Entscheide mit Alternative auftritt UND der mittlere Margin-Gewinn dort mindestens 1 Punkt
+    betraegt; sonst endet T ohne Bau. Berichtet je Klasse (`total`, `endgame`, `chips`). Unter H0 liegt die Fehlerrate je Entscheid durch die
+    Bonferroni-Korrektur bei hoechstens 5 Prozent; 10 Prozent ist damit das Doppelte.
+    Berichtet wird zusaetzlich je Runde, der Punkteabstand (Mass (b)) und die Siegquote.
+  - *Umfang (Vorschlag):* Pilot mit 20 Entscheiden mit Alternative und `M = 8`, um die Kosten je
+    Fortsetzung zu MESSEN; danach Hauptlauf mit `N` und `M` aus der gemessenen Kostentabelle.
+    Grobe Herleitung, ungemessen: eine Fortsetzung ab Runde 1-3 ist kuerzer als eine Partie; die
+    Arena brauchte 22,9 s Wanduhr je volle Partie bei 10 Threads.
+  - *Werkzeug:* `tools/probes/tiling_investment_probe.py` (Phasen select, playout, report;
+    wiederaufnehmbar ueber die Ergebnisdatei).
+  - *Mass (a) der Kurzfassung oben* (offengehaltene Spalte, Spezialfeld, Plattenkriterium) wird
+    NICHT als Entscheidungsmass gebaut: die Fortsetzung bis Spielende misst den Wert der offenen
+    Optionen direkt; die strukturelle Beschreibung der gefundenen Investitionen folgt erst, wenn
+    welche gefunden sind.
+  **Punkte-Anatomie (gemessen 2026-11-22, `tools/probes/points_anatomy.py`, Artefakt
+  `evaluations/artifacts/points_anatomy_20261122.json`, einthreadig parallel zur Arena auf
+  Nutzer-Freigabe).** Quellen: 48 Partien Mensch gegen KI aus `static/log` (KI-Seite am Namen
+  erkannt, verschiedene Modelle seit 2026-08), 300 Arena-Partien Stufe 2 (A = `fs_entity`,
+  Seitenzuordnung gegen den Arena-Zwischenstand geprueft: 172:128), 1.000 Partien Tessa-Korpus.
+  Korrektur 2026-11-23: die Seitenzuordnung der Arena-Logs las ein Feld `swapped`, das
+  paired_gating nicht schreibt (richtig: `board0_name`); die Arena-Werte jenes Laufs mischten darum
+  die Seiten in Orientierung 2. Die Tabelle unten traegt keine Arena-Werte; die korrigierten stehen
+  in par.11.
+  Einheit Punkte je Spieler und Partie, Mittel.
+
+  | | Mensch | KI (Logs) |
+  | --- | --- | --- |
+  | Siegquote | 0,65 | 0,35 |
+  | Endstand | 66,3 | 59,5 |
+  | Platzierung Runde 1 / 2 / 3 / 4 / 5 | 4,1 / 7,8 / 9,5 / 11,6 / 16,6 | 2,9 / 10,2 / 12,4 / 14,9 / 14,9 |
+  | Endwertung gesamt | 19,1 | 9,1 |
+  | Vertikale Reihen (n = 29) | 12,3 | 4,1 |
+  | Diagonale Reihen (n = 18) | 4,4 | 0,6 |
+  | Eckplatten (n = 21) | 11,7 | 6,2 |
+  | Spezialfelder (n = 8) | -5,6 | -10,9 |
+  | Chip-Vervollstaendigungen (Faelle) | 66 | 71 |
+  | davon mit 2 / 3 Chips | 34 / 18 | 23 / 38 |
+  | Platzierungspunkte einer Chip-Reihe | 3,4 | 3,4 |
+
+  Tessa-Korpus: Chip-Hand zu Beginn des Tilings ab Runde 2 rund 4, Einsatz je Runde rund 2 (so
+  viel wie zufliesst; Untergrenze, aus der Abnahme zwischen Records). Arena und Self-Play loggen
+  den Chip-Einsatz nicht (`self_play.rs:7501`, ohne `log_event`), die Arena-Spalte dafuer ist leer.
+  Lesart: der menschliche Vorsprung entsteht in der Endwertung, nicht in den Rundenpunkten; beim
+  Chip-Einsatz zahlt die KI oefter den teuren Weg (3 beliebige statt 2 passende). Kleine n je
+  Platte, Gegner gemischt: Richtung, keine Effektgroesse.
+
 - **T0, Tiling-Erkundung im Self-Play der neuen Linie:** in Runde 1-3 waehlt die Seite mit kleiner
   Wahrscheinlichkeit einen anderen Kandidaten aus einem breiteren Fenster unterhalb des
   Punktemaximums statt des Loeser-Zugs; die Partie laeuft normal weiter, der Value-Kopf lernt aus
@@ -989,3 +1087,113 @@ Epoche 1 (Policy kaum trainiert), der Policy-beste Epoche 6-9. Vorschlag: `_best
 `val_combined`), in beiden Armen gleich, und der Seed mit dem besten `val_combined` je Arm. Wird
 VOR der Arena hier registriert.
 
+**Entschieden 2026-11-22 (Nutzer: "Ja, _best"), VOR jeder Arena-Partie:** je Arm der
+`_best`-Checkpoint des Seeds mit dem kleinsten `val_combined` (Manifeste, `epoch_history`):
+`fs_2d` Seed 2, Epoche 7, `val_combined` 1,39743 (`models/alphazero_entity-s1-fs_2d-seed2_best.onnx`);
+`fs_entity` Seed 5, Epoche 7, 1,37274 (`models/alphazero_entity-s1-fs_entity-seed5_best.onnx`).
+Durchfuehrung von Stufe 2 nach par.6.3: `tools/paired_gating.py --fixed-length --max-pairs 200
+--block-size 5 --sims 400 --log-games --no-promote-winner`, Spec `models/v35-b16_brierbest.spec.json`
+auf beiden Seiten, Arena-Seeds 20265001 und 20265002 (im Baum sonst unbenutzt, gegrept), Engine
+auf main (tract 0.21; das Netz laedt dort mit hoechstens 1,4e-7 Abweichung zu PyTorch, par.3
+Bauvermerk). Auswertung mit `tools/gating_block_z.py`, gepoolter Block-z beider Seeds.
+
+
+## par.10 Diagnose-Arena: Entity gegen Tessa (registriert 2026-11-23, VOR jeder Partie)
+
+**Zweck: Diagnose, kein Tor.** Wo steht das Startnetz der Folgeschritte (Seitenarm T, PPO) gegen
+den Champion? Das Entity-Netz in dieser Form ist Basis, kein Nachfolger-Kandidat (Nutzer
+2026-11-23); das Ergebnis hat keine Folge fuer Tessa (Modell, Spec, Tiling-Pfad bleiben) und keine
+Promotion. Freigabe der Arena: Nutzer 2026-11-23, "mit Fruehstopp".
+
+**Aufbau:** `models/alphazero_entity-s1-fs_entity-seed5_best.onnx` (A) gegen
+`models/alphazero_v35-b16_brierbest.onnx` (B, Tessa), Spec `models/v35-b16_brierbest.spec.json`
+auf beiden Seiten, 400 Sims, Blockgroesse 5, `--log-games --no-promote-winner --resume`, OHNE
+`--fixed-length`: der SPRT des Werkzeugs stoppt an seinen Schranken (p0 0,5, p1 0,65, alpha = beta
+= 0,05, Schranken +-2,944; `tools/paired_gating.py:244-246`), Deckel 200 Paare je Seed.
+Arena-Seeds 20265301 und 20265302 (im Baum sonst unbenutzt, gegrept), beide laufen, jeder mit
+eigenem Fruehstopp.
+
+**Lesart:** Grundmenge Partien A gegen B mit Seitentausch je Paar, Einheit Partie (Sieg 1, Remis
+0,5). Berichtet werden je Seed SPRT-Ausgang und Block-z, gepoolt der Block-z
+(`tools/gating_block_z.py`), dazu die sechs Standard-Kennzahlen. Untere Schranke heisst: Entity
+spielt nicht auf dem Niveau p1 gegen Tessa; der Block-z sagt, wie weit darunter. Wegen
+unterschiedlicher Laengen je Seed (Fruehstopp) ist der gepoolte Block-z nur beschreibend.
+
+## par.11 Ergebnis Stufe 2 (registriert 2026-11-23): POSITIV
+
+Durchfuehrung wie in par.9 registriert (feste Laenge 200 Paare je Seed, Blockgroesse 5, 400 Sims,
+Tessas Spec auf beiden Seiten). Grundmenge: Partien fs_entity (A) gegen fs_2d (B), Seitentausch
+je Paar; Einheit: Partie; Block = 5 Paare = 10 Partien. Artefakte
+`evaluations/artifacts/entity_stage2_arena_seed20265001.json` und `..._seed20265002.json`,
+Block-z aus `tools/gating_block_z.py`.
+
+| Arena-Seed | Partien | A : B | A-Anteil | A fegt / B fegt / geteilt (Paare) | Block-z (40 Bloecke) |
+|---|---|---|---|---|---|
+| 20265001 | 400 | 228 : 172 | 0,570 | 65 / 37 / 98 | +3,12 |
+| 20265002 | 400 | 246 : 154 | 0,615 | 70 / 24 / 106 | +5,63 |
+| gepoolt | 800 | 474 : 326 | 0,5925 | 135 / 61 / 204 | **+6,05** (80 Bloecke, sd 0,137) |
+
+**Verdikt par.6.3: POSITIV** (gepoolter Block-z >= +1,96, beide Seeds positiv). Der SPRT
+(nur mitgeschrieben) stand am Ende bei LLR +3,86 und +9,81.
+
+Punkte je Partie (Artefakt-Mittel, Einheit Endstand je Partie und Seite): Seed 1 A 52,52 gegen
+B 46,65, Seed 2 A 53,25 gegen B 47,20; Strafleiste A 9,47 / 9,46 gegen B 11,14 / 11,85.
+
+**Sechs Standard-Kennzahlen** (`tools/probes/paired_arena_standard_metrics.py`, Artefakt
+`evaluations/artifacts/standard_metrics_entity_stage2_20261123.json`; dazu
+`plate_points_entity_stage2_20261123.json`, `arena_columns_entity_stage2_arena_seed2026500{1,2}.json`,
+`points_anatomy_stage2_20261123.json`). Grundmenge: Bretter je Modell, n = 800 je Seite gepoolt
+(Plattenkriterien: nur Partien mit aktivem Kriterium); Einheit je Partie; D = A - B je Paar
+gemittelt, SE auf 80 Bloecken a 5 Paare. Volle Spalten zusaetzlich unabhaengig aus `score_geo`
+nachgerechnet (0,980/0,795 und 0,995/0,8775 je Seed).
+
+| Kennzahl | A | B | D +- SE_Block |
+|---|---|---|---|
+| Reihen: Tiling-Platzierungen je Partie | 16,36 | 15,98 | +0,38 +- 0,07 |
+| Reihen: Anteil Ziel Reihe 4-6 / Reihe voll nach Entnahme | 0,540 / 0,447 | 0,536 / 0,446 | +0,004 / +0,001 (flach) |
+| Spalten: volle Spalten | 0,988 | 0,836 | +0,151 +- 0,035 |
+| Spalten: >= 3 / >= 4 Zellen | 3,25 / 2,28 | 3,12 / 2,17 | +0,13 / +0,12 (+- 0,03) |
+| Strafleiste: Strafpunkte `total_floor` | 9,47 | 11,49 | -2,03 +- 0,38 |
+| Strafleiste: unplatzierbare Musterreihen am Rundenende | 0,94 | 1,19 | -0,25 +- 0,05 |
+| Platte Vertikale Reihen (n = 304) | 7,48 | 6,24 | +1,24 +- 0,46 |
+| uebrige Kriterien (Aeussere, Ecken, Mehrfarbig, Spezial, Horizontal, Diagonal, Farbenreich) | | | alle \|D\| <= 0,24 |
+| Endwertung gesamt | 7,62 | 7,16 | +0,46 +- 0,26 |
+| eigene Punkte | 52,88 | 46,92 | +5,96 +- 0,69 |
+| Margin | +5,96 | -5,96 | +11,92 +- 1,39 |
+
+Lesart: der Vorsprung kommt aus Spaltenvollendung (Vertikale Reihen), mehr platzierten Steinen
+im Tiling (Reihen 2-4) und weniger Strafleiste (weniger unplatzierbare Reihen); die Reihenwahl im
+Drafting ist praktisch gleich. Chip-Einsatz: in der Arena nicht geloggt (`self_play.rs:7501`).
+
+**Laufzeit** (Artefakte, 10 Threads): Seed 1 11.227,6 s Wanduhr (28,1 s je Partie), Seed 2
+15.074,0 s (37,7 s je Partie). Neben der Arena liefen Auswertungen dieser Sitzung (Punkte-Anatomie,
+Auswahltests der T-V-Sonde; vom Nutzer erlaubte Nebenlast). Welcher Seed wie stark betroffen war,
+ist `[NICHT EINZELN BELEGT]`; beide Raten gelten als gebremst und taugen nicht als Planungsgroesse.
+
+**Was das sagt und was nicht:** bei gleicher Suche und gleichen Eingaengen ist der Attention-Trunk
+dem Conv-Trunk klar ueberlegen (anders als beim 2D-Encoder, par.1: dort Orakel 6/6, Arena Wash).
+Beide Netze sind kalt trainiert; ueber das Verhaeltnis zu Tessa sagt Stufe 2 nichts (dafuer
+par.10, Diagnose). Das Entity-Netz ist Basis fuer Seitenarm T und die PPO-Linie
+(`PREREG_ppo_entity_training.md`), kein Nachfolger-Kandidat in dieser Form.
+
+## par.12 Ergebnis Diagnose-Arena gegen Tessa (registriert 2026-11-23)
+
+Durchfuehrung wie in par.10 registriert. Beide Seeds stoppten an der unteren SPRT-Schranke nach
+je 4 Bloecken (20 Paare, 40 Partien). Grundmenge Partien fs_entity Seed 5 `_best` (A) gegen Tessa
+(B), Einheit Partie; Artefakte `evaluations/artifacts/entity_vs_tessa_arena_seed2026530{1,2}.json`.
+
+| Arena-Seed | Partien | A : B | A fegt / B fegt / geteilt | LLR | Block-z | Punkte A / B | Strafleiste A / B |
+|---|---|---|---|---|---|---|---|
+| 20265301 | 40 | 11 : 29 | 1 / 10 / 9 | -3,30 | -3,00 | 47,35 / 61,08 | 12,03 / 7,15 |
+| 20265302 | 40 | 11 : 29 | 1 / 10 / 9 | -3,30 | -4,70 | 50,85 / 61,25 | 9,70 / 8,08 |
+| gepoolt | 80 | 22 : 58 | 2 / 20 / 18 | | -5,46 (8 Bloecke, beschreibend) | 49,1 / 61,2 | 10,9 / 7,6 |
+
+Befund: das kalt trainierte Entity-Netz liegt klar unter Tessa, rund 12 Punkte je Partie
+(Artefakt-Mittel). Die gleichen Siegzahlen in beiden Seeds sind Zufall (verschiedene Partien,
+verschiedene Punktmittel). Lesart: das Netz hat dieselben Daten wie Tessa gesehen
+(par.5, Fenster `window_v35_b09`), aber nur 12 kalte Epochen statt der Warmstart-Kette, an deren
+Ende Tessa steht; wie viel des Abstands daran liegt und wie viel an der Architektur, ist
+`[NICHT GEMESSEN]` (das kalte 2D-Netz spielte nie gegen Tessa). Folge: keine; Basis fuer die
+erste Generation (`PREREG_ppo_entity_training.md` par.2a). Die sechs Standard-Kennzahlen sind
+wegen des Fruehstopps (80 Partien) nicht ausgewertet; Punkte und Strafleiste oben aus den
+Artefakt-Mitteln. Laufzeit: 984,5 s und 988,0 s Wanduhr je Seed, 10 Threads, rund 24,6 s je Partie.
