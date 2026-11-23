@@ -353,6 +353,17 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Vollendung mit Chip-Angabe ueber `tools/analyze_game_log.py` (rekonstruiert die Chip-Wahl aus
    dem Log): (1) echte Wahl vorhanden? (2) Mensch anders als gierig? (3) Loeser-Punkte beider
    Allokationen in der laufenden Runde.
+   **Ergebnis 2026-11-24** (`tools/probes/human_chip_choice_probe.py`, Artefakt
+   `evaluations/artifacts/human_chip_choice_probe_20261124.json`, 46 von 48 Logs sauber
+   nachgespielt; Einheit Vollendungen, Wertmass Loeser-Punkte der laufenden Tiling-Phase):
+   Menschen 61 rekonstruierte Vollendungen mit Chip-Angabe, echte Wahl in 54, Abweichung von
+   gierig in 15, Punktedifferenz in allen 15 Faellen 0, keine spaetere Vollendung dadurch. KI
+   (Tessa/Netz, Loeser exakt) 65 Vollendungen, Abweichung in 29, Gewinn in 3 (+14, +1, +14), jedes
+   Mal durch eine zweite Chip-Vollendung in derselben Phase. Grenzen: kleine Stichprobe; die
+   gierige Wahl haengt von der Hand-Reihenfolge ab, die im Nachspiel nicht der Originalpartie
+   entspricht (keine der 15 menschlichen Abweichungen weicht von JEDER Reihenfolge ab); Endwertung
+   und Restwert der Chips nicht im Wertmass. Lesart: eine gezielte Wahl kann sich lohnen (KI-Faelle),
+   in den menschlichen Logs ist das nicht zu sehen.
 3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
    Ep. 12 gegen sich selbst, Gegenseite argmax, je 1.000 Paare = 2.000 Partien, 200 Bloecke,
    Seed 20265401; Margin der wuerfelnden Seite in Punkten je Partie, Block-SE;
