@@ -28,9 +28,14 @@ MASK_FILL = -1.0e9
 # Verteilungen ueber maskierte Logits
 # ---------------------------------------------------------------------------
 
-def masked_log_probs(logits: torch.Tensor, mask: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:
-    """log-Softmax ueber die legalen IDs; illegale bekommen ~MASK_FILL."""
-    if temperature != 1.0:
+def masked_log_probs(logits: torch.Tensor, mask: torch.Tensor, temperature=1.0) -> torch.Tensor:
+    """log-Softmax ueber die legalen IDs; illegale bekommen ~MASK_FILL.
+
+    `temperature`: Zahl (fuer alle Zeilen) oder Tensor [B] (je Zeile, z.B. je Phase).
+    """
+    if isinstance(temperature, torch.Tensor):
+        logits = logits / temperature.to(logits.device, logits.dtype).unsqueeze(-1)
+    elif temperature != 1.0:
         logits = logits / temperature
     return F.log_softmax(logits.masked_fill(~mask, MASK_FILL), dim=-1)
 

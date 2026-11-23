@@ -68,6 +68,14 @@ class MaskedDistributionTest(unittest.TestCase):
         # Logits/2 = [1, 0] -> p0 = e / (e + 1)
         self.assertAlmostEqual(logp.exp()[0, 0].item(), math.e / (math.e + 1), places=5)
 
+    def test_temperature_per_row(self):
+        # Je Zeile eigene Temperatur (Phase): Zeile 0 wie oben mit T 2, Zeile 1 mit T 1.
+        mask = torch.tensor([[True, True], [True, True]])
+        logits = torch.tensor([[2.0, 0.0], [2.0, 0.0]])
+        logp = pm.masked_log_probs(logits, mask, temperature=torch.tensor([2.0, 1.0]))
+        self.assertAlmostEqual(logp.exp()[0, 0].item(), math.e / (math.e + 1), places=5)
+        self.assertAlmostEqual(logp.exp()[1, 0].item(), math.e ** 2 / (math.e ** 2 + 1), places=5)
+
 
 class PolicyLossTest(unittest.TestCase):
     def test_ratio_one_gives_minus_mean_advantage(self):

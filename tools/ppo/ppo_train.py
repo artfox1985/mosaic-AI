@@ -73,6 +73,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-grad-norm", type=float, default=1.0)
     ap.add_argument("--temperature", type=float, default=1.0, help="Sampling-Temperatur der Lernpolicy")
     ap.add_argument("--opponent-temperature", type=float, default=1.0)
+    ap.add_argument("--temperature-tiling", type=float, default=None,
+                    help="Temperatur der Lernpolicy im Tiling (sonst --temperature); Sampling, Update "
+                         "und KL-Anker nehmen je Entscheid dieselbe Phasen-Temperatur")
+    ap.add_argument("--temperature-other", type=float, default=None,
+                    help="Temperatur der Lernpolicy in allen anderen Phasen (sonst --temperature)")
     ap.add_argument("--target-kl", type=float, default=0.0,
                     help="Epochen-Abbruch, sobald approx_kl > 1,5 * target_kl; 0 = aus")
     ap.add_argument("--no-normalize-advantages", dest="normalize_advantages", action="store_false")
@@ -175,6 +180,16 @@ def main(argv=None) -> int:
         if isinstance(x, np.ndarray):
             x = torch.from_numpy(np.ascontiguousarray(x))
         return x.to(device, non_blocking=True)
+
+    t_tiling = args.temperature if args.temperature_tiling is None else args.temperature_tiling
+    t_other = args.temperature if args.temperature_other is None else args.temperature_other
+    if t_tiling <= 0 or t_other <= 0:
+        raise SystemExit("Temperaturen muessen > 0 sein (PPO braucht eine stochastische Policy).")
+
+    def phase_temperature(phase) -> torch.Tensor:
+        """Temperatur je Entscheid aus seiner Phase (Tiling oder sonst), als Tensor [B]."""
+        ph = np.asarray(phase)
+        return torch.from_numpy(np.where(ph == api.PHASE_TILING, t_tiling, t_other).astype(np.float32))
 
     def net_forward(net, planes, flat):
         """(logits [B, A], value [B], wdl_logits [B, 2] oder None); Logits auf A gepolstert.
@@ -293,7 +308,7 @@ def main(argv=None) -> int:
                 if idx.size:
                     mask_t = torch.from_numpy(ob.mask[idx]).to(device)
                     logits, value, _ = net_forward(model, ob.planes[idx], ob.flat[idx])
-                    logp_all = pm.masked_log_probs(logits, mask_t, args.temperature)
+                    logp_all = pm.masked_log_probs(logits, mask_t, phase_temperature(ob.phase[idx]))
                     a = torch.distributions.Categorical(logits=logp_all).sample()
                     logp = logp_all.gather(1, a.unsqueeze(1)).squeeze(1)
                     a_np = a.cpu().numpy()
@@ -358,6 +373,7 @@ def main(argv=None) -> int:
         flat_all = torch.from_numpy(np.concatenate(rec_flat)[sel]) if sel.size else None
         mask_all = torch.from_numpy(np.concatenate(rec_mask)[sel]) if sel.size else None
         act_all = torch.from_numpy(np.concatenate(rec_action)[sel]) if sel.size else None
+        temp_all = phase_temperature(np.concatenate(rec_phase)[sel]) if sel.size else None
         logp_old_all = torch.from_numpy(np.concatenate(rec_logp)[sel]) if sel.size else None
         adv_all = torch.from_numpy(adv_arr[sel]) if sel.size else None
         ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
@@ -375,7 +391,8 @@ def main(argv=None) -> int:
                     mb = perm[start:start + args.minibatch_size]
                     mask_mb = mask_all[mb].to(device)
                     logits, value, wdl = net_forward(model, planes_all[mb], flat_all[mb])
-                    logp_all = pm.masked_log_probs(logits, mask_mb, args.temperature)
+                    temp_mb = temp_all[mb]
+                    logp_all = pm.masked_log_probs(logits, mask_mb, temp_mb)
                     act_mb = act_all[mb].to(device)
                     logp_new = logp_all.gather(1, act_mb.unsqueeze(1)).squeeze(1)
                     pol_loss, diag = pm.clipped_policy_loss(logp_new, logp_old_all[mb].to(device),
@@ -385,7 +402,7 @@ def main(argv=None) -> int:
                     ent = pm.masked_entropy(logp_all, mask_mb).mean()
                     with torch.no_grad():
                         ref_logits, _, _ = net_forward(ref_model, planes_all[mb], flat_all[mb])
-                        logp_ref = pm.masked_log_probs(ref_logits, mask_mb, args.temperature)
+                        logp_ref = pm.masked_log_probs(ref_logits, mask_mb, temp_mb)
                     kl = pm.anchor_kl(logp_all, logp_ref, mask_mb, args.kl_direction).mean()
                     loss = pol_loss + args.value_coef * v_loss - args.entropy_coef * ent + klw * kl
                     optimizer.zero_grad(set_to_none=True)
