@@ -31,10 +31,24 @@ PHASE_CODES = {
 PLANE_H = 6
 PLANE_W = 6
 
-# Aktions-ID-Bereiche (engine/src/features.rs `action_to_id`), nur fuer Auswertungen.
-TILING_ID_RANGE = range(274, 328)       # 274 + pattern_row*9 + slot_row*3 + slot_col
+# Aktions-ID-Bereiche der Tiling-Phase in BatchEnv, nur fuer Auswertungen.
+# Platzierungen: NICHT `features.rs::action_to_id` (274 + pattern_row*9 + slot_row*3 + slot_col,
+# ohne space_index, kollidierte), sondern `features.rs::tiling_cell_action_id`, phasenueberladen
+# in den Stein-Bereich (in der Tiling-Phase nie legal).
+TILING_CELL_ID_RANGE = range(10, 226)   # 10 + pattern_row*36 + row6*6 + col6
 USE_CHIPS_ID_RANGE = range(395, 401)    # 395 + pattern_row
 END_TILING_ID = 1
+
+
+def tiling_cell_action_id(pattern_row: int, row6: int, col6: int) -> int:
+    """Python-Spiegel von `features.rs::tiling_cell_action_id` (nur Tiling-Phase von BatchEnv)."""
+    return 10 + pattern_row * 36 + row6 * 6 + col6
+
+
+def tiling_cell_from_action_id(action_id: int) -> tuple[int, int, int]:
+    """Umkehrung: (pattern_row, row6, col6). Nur fuer IDs aus TILING_CELL_ID_RANGE in der Tiling-Phase."""
+    k = action_id - 10
+    return k // 36, (k % 36) // 6, k % 6
 
 
 @dataclass

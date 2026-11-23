@@ -11,9 +11,11 @@
       == Maske {0} (Pass als Rueckfall von game::drafting_actions).
     * Tiling: Reihen der Platzierungs-IDs == `valid_tiling_rows` des Spielers, Reihen der Chip-IDs
       == `chippable_tiling_rows`, Zahl der Platzierungs-Entscheidungen == `pending_tiling_count`,
-      `end_tiling` genau dann legal, wenn keine Platzierung offen ist.
+      `end_tiling` genau dann legal, wenn keine Platzierung offen ist; jede Platzierung hat eine
+      eigene ID (Zellen-ID `features.rs::tiling_cell_action_id`, keine Kollision).
     * Startsetzung: `valid_moves` nennt denselben setzenden Spieler.
-    * Jede legale Entscheidung: Python-Spiegel `neural_net.action_to_id(env)` == Engine-ID.
+    * Jede legale Entscheidung: Python-Spiegel `neural_net.action_to_id(env)` == Engine-ID;
+      Tiling-Platzierungen gegen `batch_env_api.tiling_cell_action_id` (Musterreihe, Zielzelle 6x6).
 
 GRANULARITAET: `PyGame` kennt weder Mond- noch Rueckgabeknoten (die setzt nur die Spielschleife,
 self_play.rs:6043-6047) und legt Kuppel, Stapelwahl und Startsetzung in EINEM Aufruf samt Rotation.
@@ -125,7 +127,15 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
     """Teil (b) an einer ausgerichteten Stelle; Rueckgabe: Liste der Abweichungen (Text)."""
     problems = []
     for e in env_legal:
-        mirror = action_to_id(e["env"])
+        if e["kind"] == "tiling":
+            # Tiling-Platzierung: Zellen-ID (features.rs::tiling_cell_action_id), nicht action_to_id.
+            row6 = e["slot_row"] * 2 + e["space_index"] // 2
+            col6 = e["slot_col"] * 2 + e["space_index"] % 2
+            if (row6, col6) != (e["row6"], e["col6"]):
+                problems.append(f"Zielzelle ({e['row6']},{e['col6']}) != aus Slot/Feld ({row6},{col6}) fuer {e}")
+            mirror = api.tiling_cell_action_id(e["pattern_row"], row6, col6)
+        else:
+            mirror = action_to_id(e["env"])
         if mirror != e["id"]:
             problems.append(f"Python-Spiegel {mirror} != Engine-ID {e['id']} fuer {e['env']}")
     if phase == api.PHASE_START_SLOT:
@@ -139,8 +149,13 @@ def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, t
         if py_ids != mask_ids:
             problems.append(f"Drafting: Maske-PyGame {sorted(mask_ids - py_ids)}, PyGame-Maske {sorted(py_ids - mask_ids)}")
     elif phase == api.PHASE_TILING:
-        place_rows = {(i - 274) // 9 for i in mask_ids if i in api.TILING_ID_RANGE}
+        place_ids = [e["id"] for e in env_legal if e["kind"] == "tiling"]
+        place_rows = {api.tiling_cell_from_action_id(i)[0] for i in mask_ids if i in api.TILING_CELL_ID_RANGE}
         chip_rows = {i - 395 for i in mask_ids if i in api.USE_CHIPS_ID_RANGE}
+        if len(set(place_ids)) != len(place_ids):
+            problems.append(f"Tiling-ID-Kollision: {len(place_ids)} Platzierungen auf {len(set(place_ids))} IDs")
+        if len(mask_ids) != len(env_legal):
+            problems.append(f"Tiling: {len(env_legal)} Entscheidungen auf {len(mask_ids)} Masken-IDs")
         py_place = {r["ri"] for r in py_state.get("valid_tiling_rows", []) if r["pi"] == to_move and r.get("placeable")}
         py_chip = {r["ri"] for r in py_state.get("chippable_tiling_rows", []) if r["pi"] == to_move}
         n_place_env = sum(1 for e in env_legal if e["kind"] == "tiling")
@@ -272,6 +287,7 @@ def run_extended_smoke(n_games: int, seed_base: int, threads: int) -> dict:
         "decisions_mean": float(np.mean(stats["decisions"])),
         "forced_mean": float(np.mean(stats["forced"])),
         "id_collisions_total": int(np.sum(stats["id_collisions"])),
+        "tiling_id_collisions_total": int(np.sum(stats["tiling_id_collisions"])),
         "winners": {"seat0": int(sum(1 for w in env.winners() if w == 0)),
                     "seat1": int(sum(1 for w in env.winners() if w == 1))},
     }

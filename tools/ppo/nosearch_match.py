@@ -15,7 +15,9 @@ deterministisch; `> 0` = Sampling mit dieser Temperatur (Seed `--seed`).
 Achtung, Tiling: BatchEnv entscheidet ALLE Phasen ueber die Policy, auch das Tiling. Netze aus
 ueberwachtem Training haben fuer Tiling-IDs nie ein Policy-Ziel gesehen (Policy-Gewicht 0), ihre
 Tiling-Wahl ist also ungelernt. Ein Vergleich zweier solcher Netze misst deshalb Drafting UND
-ungelerntes Tiling.
+ungelerntes Tiling. Seit der Zellen-ID (features.rs::tiling_cell_action_id) liegen die
+Tiling-Platzierungen in BatchEnv phasenueberladen auf den Stein-IDs 10..225; ein Netz aus
+ueberwachtem Training liest dort also seine Stein-Logits.
 
     python -u tools/ppo/nosearch_match.py --a models/alphazero_X.pth --b models/alphazero_Y.pth \
         --pairs 1000 --out evaluations/artifacts/nosearch_X_vs_Y.json

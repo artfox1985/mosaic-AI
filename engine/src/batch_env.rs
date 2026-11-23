@@ -1,7 +1,10 @@
 //! Gebuendelte Umgebung fuer PPO (`evaluations/PREREG_ppo_entity_training.md`
 //! par.3 Punkt 1, Stufe P0): N Partien in EINEM Python-Objekt, jede Entscheidung
 //! als Aktions-ID aus demselben Raum, gegen den der Policy-Kopf trainiert
-//! (`features::action_to_id`, 414 IDs).
+//! (`features::action_to_id`, 414 IDs). Ausnahme Tiling-Platzierung: ID aus
+//! (Musterreihe, Zielzelle 6x6) per `features::tiling_cell_action_id`,
+//! phasenueberladen in den Stein-Bereich (sonst kollidierten die Felder eines
+//! Kuppel-Slots, weil `action_to_id` den `space_index` nicht kennt).
 //!
 //! ABSICHTLICH keine eigene Spiellogik: jede Zustandsaenderung laeuft ueber
 //! dieselben Engine-Funktionen wie `PyGame` (py.rs) und die Spielschleife
@@ -118,16 +121,33 @@ fn source_name(s: TakeSource) -> &'static str {
 }
 
 /// Aktions-ID ueber den JSON-Pfad (`features::action_to_id`) -- fuer die Typen,
-/// fuer die es keinen `action_to_id_direct`-Zweig gibt (Tiling, Chips, Ende,
+/// fuer die es keinen `action_to_id_direct`-Zweig gibt (Chips, Ende,
 /// Start-Slot). Damit steht jede ID-Formel nur an EINER Stelle im Baum.
+/// Tiling-Platzierungen laufen NICHT hierueber, sondern ueber `tiling_place_id`.
 fn id_from_env(env: &Value) -> usize {
     crate::features::action_to_id(env)
+}
+
+/// Zielzelle 6x6 einer Platzierung (Slot-Layout 0 1 / 2 3, board.rs:97;
+/// dieselbe Rechnung wie round_end.rs:402-403).
+fn tiling_target_cell(ta: &TilingAction) -> (usize, usize) {
+    (ta.slot_row * 2 + ta.space_index / 2, ta.slot_col * 2 + ta.space_index % 2)
+}
+
+/// Policy-ID einer Tiling-Platzierung: (Musterreihe, Zielzelle), phasenueberladen
+/// in den Stein-Bereich (`features::tiling_cell_action_id`).
+fn tiling_place_id(ta: &TilingAction) -> usize {
+    let (row6, col6) = tiling_target_cell(ta);
+    crate::features::tiling_cell_action_id(ta.pattern_row, row6, col6)
 }
 
 /// Engine-Felder einer Entscheidung (fuer Paritaetstest und Diagnose). `env`
 /// ist das agent_env-Dict, das `action_to_id` liest; die uebrigen Felder sind
 /// die Argumente, die `PyGame` fuer denselben Zug braucht. VOR dem Anwenden
 /// aufrufen (Positionen in Fabriken/Auslage verschieben sich danach).
+/// AUSNAHME Tiling-Platzierung: deren ID ist NICHT `action_to_id(env)`, sondern
+/// `features::tiling_cell_action_id` aus `pattern_row`/`row6`/`col6` (beide
+/// Felder stehen im Eintrag, damit der Paritaetstest sie nachrechnen kann).
 fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_start: Option<(usize, usize, usize, usize)>) -> Value {
     match choice {
         Choice::StartSlot { player: p, tile_id, slot_row, slot_col } => {
@@ -180,6 +200,7 @@ fn choice_to_json(state: &GameState, choice: &Choice, player: usize, pending_sta
         Choice::TilingPlace(ta) => json!({
             "kind": "tiling", "player": player, "pattern_row": ta.pattern_row,
             "slot_row": ta.slot_row, "slot_col": ta.slot_col, "space_index": ta.space_index,
+            "row6": tiling_target_cell(ta).0, "col6": tiling_target_cell(ta).1,
             "env": {"type": "tiling", "player": player, "pattern_row": ta.pattern_row,
                     "slot_row": ta.slot_row, "slot_col": ta.slot_col, "space_index": ta.space_index},
         }),
@@ -218,6 +239,9 @@ struct GameSlot {
     /// Summe ueber alle Zustaende: Zahl der Entscheidungen, die eine ID mit
     /// einer frueheren teilten und darum nie waehlbar waren.
     id_collisions: u64,
+    /// Anteil von `id_collisions` in der Tiling-Phase (Soll 0 seit der
+    /// Zellen-ID, `features::tiling_cell_action_id`).
+    tiling_id_collisions: u64,
     applied_log: Vec<Value>,
 }
 
@@ -245,6 +269,7 @@ impl GameSlot {
             decisions: 0,
             forced: 0,
             id_collisions: 0,
+            tiling_id_collisions: 0,
             applied_log: Vec::new(),
         }
     }
@@ -326,11 +351,11 @@ impl GameSlot {
                     let pi = st.current_player;
                     let placements = generate_tiling_actions(st, pi);
                     let has_placements = !placements.is_empty();
+                    // ID aus (Musterreihe, Zielzelle 6x6), NICHT `action_to_id`
+                    // (dort fehlt `space_index`, mehrere Felder eines Slots
+                    // kollidierten); siehe `features::tiling_cell_action_id`.
                     for ta in placements {
-                        let id = id_from_env(&json!({
-                            "type": "tiling", "pattern_row": ta.pattern_row,
-                            "slot_row": ta.slot_row, "slot_col": ta.slot_col,
-                        }));
+                        let id = tiling_place_id(&ta);
                         out.push((id, Choice::TilingPlace(ta)));
                     }
                     let player = &st.players[pi];
@@ -358,6 +383,7 @@ impl GameSlot {
                 _ => {}
             }
         }
+        let in_tiling = start_actor(&self.game.state).is_none() && self.game.state.phase == Phase::Tiling;
         let mut seen = [false; NUM_ACTIONS];
         for (id, _) in self.choices.iter() {
             if *id >= NUM_ACTIONS {
@@ -365,6 +391,9 @@ impl GameSlot {
             }
             if seen[*id] {
                 self.id_collisions += 1;
+                if in_tiling {
+                    self.tiling_id_collisions += 1;
+                }
             } else {
                 seen[*id] = true;
                 self.distinct_ids += 1;
@@ -887,12 +916,14 @@ impl BatchEnv {
         self.slots.iter().map(|s| s.first_player).collect()
     }
 
-    /// Zaehler je Partie: Agenten-Entscheide, erzwungene, ID-Kollisionen.
+    /// Zaehler je Partie: Agenten-Entscheide, erzwungene, ID-Kollisionen
+    /// (gesamt und davon in der Tiling-Phase).
     fn stats_json(&self) -> String {
         json!({
             "decisions": self.slots.iter().map(|s| s.decisions).collect::<Vec<_>>(),
             "forced": self.slots.iter().map(|s| s.forced).collect::<Vec<_>>(),
             "id_collisions": self.slots.iter().map(|s| s.id_collisions).collect::<Vec<_>>(),
+            "tiling_id_collisions": self.slots.iter().map(|s| s.tiling_id_collisions).collect::<Vec<_>>(),
         })
         .to_string()
     }
@@ -1017,6 +1048,81 @@ mod tests {
             slot.step(id, false, true, false);
         }
         assert!(checked > 0);
+    }
+
+    /// Tiling-Zellen-ID: (a) keine Kollision in der Tiling-Phase ueber viele
+    /// Zufallspartien, (b) jede Platzierungs-ID rechnet auf (Musterreihe,
+    /// Zielzelle) ihrer `TilingAction` zurueck. Gegenprobe: die alte
+    /// `action_to_id`-Abbildung haette in denselben Zustaenden kollidiert
+    /// (sonst waere der Test blind).
+    #[test]
+    fn tiling_cell_ids_are_collision_free_and_decode_to_target_cell() {
+        let mut tiling_states = 0u64;
+        let mut placements_checked = 0u64;
+        let mut old_id_collisions = 0u64;
+        for seed in 0..60u64 {
+            let extended = seed % 2 == 0;
+            let mut slot = GameSlot::new(0, 0, extended);
+            slot.reset(seed, (seed % 2) as usize, extended, false, seed % 3 != 0, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0x711E);
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
+                if slot.phase_code() == PHASE_TILING {
+                    tiling_states += 1;
+                    let mut seen = std::collections::HashSet::new();
+                    let mut old_seen = std::collections::HashSet::new();
+                    for (id, c) in &slot.choices {
+                        assert!(seen.insert(*id), "Seed {seed}: Tiling-ID {id} doppelt");
+                        if let Choice::TilingPlace(ta) = c {
+                            placements_checked += 1;
+                            let (pr, r6, c6) = crate::features::tiling_cell_from_action_id(*id)
+                                .unwrap_or_else(|| panic!("Seed {seed}: ID {id} nicht im Zellenbereich"));
+                            assert_eq!(pr, ta.pattern_row, "Seed {seed}: {ta:?}");
+                            assert_eq!((r6, c6), tiling_target_cell(ta), "Seed {seed}: {ta:?}");
+                            assert!(*id <= 225, "Seed {seed}: ID {id}");
+                            let old = crate::features::action_to_id(&json!({
+                                "type": "tiling", "pattern_row": ta.pattern_row,
+                                "slot_row": ta.slot_row, "slot_col": ta.slot_col,
+                            }));
+                            if !old_seen.insert(old) {
+                                old_id_collisions += 1;
+                            }
+                        }
+                    }
+                }
+                let ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, seed % 3 != 0, false);
+            }
+            assert!(!slot.truncated, "Seed {seed}: abgebrochen: {:?}", slot.error);
+            assert_eq!(slot.tiling_id_collisions, 0, "Seed {seed}");
+        }
+        assert!(tiling_states > 0 && placements_checked > 0);
+        assert!(old_id_collisions > 0, "Gegenprobe blind: alte IDs kollidierten nie");
+        eprintln!(
+            "tiling_cell_ids: {tiling_states} Tiling-Zustaende, {placements_checked} Platzierungen, \
+             alte Abbildung haette {old_id_collisions} Kollisionen gehabt"
+        );
+    }
+
+    #[test]
+    fn tiling_cell_id_roundtrip_covers_range() {
+        let mut all = std::collections::HashSet::new();
+        for pr in 0..6 {
+            for r in 0..6 {
+                for c in 0..6 {
+                    let id = crate::features::tiling_cell_action_id(pr, r, c);
+                    assert!((10..=225).contains(&id));
+                    assert_eq!(crate::features::tiling_cell_from_action_id(id), Some((pr, r, c)));
+                    assert!(all.insert(id));
+                }
+            }
+        }
+        assert_eq!(all.len(), 216);
+        assert_eq!(crate::features::tiling_cell_from_action_id(9), None);
+        assert_eq!(crate::features::tiling_cell_from_action_id(226), None);
     }
 
     #[test]

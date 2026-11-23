@@ -435,6 +435,7 @@ def main(argv=None) -> int:
             "env_decisions_mean": float(np.mean(stats["decisions"])),
             "env_forced_mean": float(np.mean(stats["forced"])),
             "env_id_collisions_total": int(np.sum(stats["id_collisions"])),
+            "env_tiling_id_collisions_total": int(np.sum(stats["tiling_id_collisions"])),
             "rollout_steps": steps,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }

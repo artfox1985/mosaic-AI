@@ -2197,6 +2197,43 @@ pub fn action_to_id(a: &Value) -> usize {
     }
 }
 
+/// Erste ID des phasenueberladenen Tiling-Zellenraums (= erste `stone`-ID).
+pub const TILING_CELL_ACTION_ID_BASE: usize = 10;
+/// Zahl der Tiling-Zellen-IDs: 6 Musterreihen x 36 Zielzellen (6x6).
+pub const TILING_CELL_ACTION_IDS: usize = 6 * 36;
+
+/// Aktions-ID einer Tiling-Platzierung aus (Musterreihe, Zielzelle 6x6), NUR fuer
+/// den Policy-Tiling-Pfad der gebuendelten Umgebung (`batch_env.rs`, PPO):
+/// `10 + pattern_row*36 + row6*6 + col6`, Bereich 10..=225.
+///
+/// Warum eine eigene Abbildung: [`action_to_id`] bildet `tiling` auf
+/// `274 + pattern_row*9 + slot_row*3 + slot_col` ab, ohne `space_index`. Hat ein
+/// Kuppel-Slot mehrere legale Felder fuer dieselbe Musterreihe, teilen sie sich
+/// eine ID, und eine Policy, die nur IDs waehlt, kann das Feld nicht waehlen.
+/// Das Feld entscheidet ueber Spalten und Zeilen auf dem 6x6-Brett.
+///
+/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273), die in
+/// der Tiling-Phase nie legal sind; das Netz kennt die Phase aus seinem Eingang.
+/// So bleibt `NUM_ACTIONS` (414) und damit der Vertrag aller vorhandenen Netze.
+///
+/// [`action_to_id`] bleibt UNVERAENDERT: Suche, Korpora und eingefrorene Netze
+/// haengen an der alten Tiling-ID. Diese Funktion nie in deren Pfade mischen.
+/// Python-Spiegel: `tools/ppo/batch_env_api.py::tiling_cell_action_id`.
+pub fn tiling_cell_action_id(pattern_row: usize, row6: usize, col6: usize) -> usize {
+    debug_assert!(pattern_row < 6 && row6 < 6 && col6 < 6, "Tiling-Zelle ({pattern_row},{row6},{col6})");
+    TILING_CELL_ACTION_ID_BASE + pattern_row * 36 + row6 * 6 + col6
+}
+
+/// Umkehrung von [`tiling_cell_action_id`]: `(pattern_row, row6, col6)`, `None`
+/// ausserhalb des Bereichs.
+pub fn tiling_cell_from_action_id(id: usize) -> Option<(usize, usize, usize)> {
+    if !(TILING_CELL_ACTION_ID_BASE..TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_IDS).contains(&id) {
+        return None;
+    }
+    let k = id - TILING_CELL_ACTION_ID_BASE;
+    Some((k / 36, (k % 36) / 6, k % 6))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
