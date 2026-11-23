@@ -246,8 +246,21 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    (vorher 81 gesamt). Rest: 39/25 Kollisionen im Drafting bei `choose_draw_stack_slot`
    (`pending_index` auf `MAX_PENDING_STACK_TILES - 1` = 3 gedeckelt, features.rs:2030; ab 5
    gezogenen Stapelplatten fallen Positionen zusammen), siehe 1b.
-1b. **Stapel-Slot-IDs:** Deckel heben (Vertrag `NUM_ACTIONS`) oder wie beim Tiling
-   phasenueberladen. Offen, Nutzer-Entscheid.
+1b. **Stapel-Slot-IDs: ERLEDIGT 2026-11-23** (Nutzer: "Stapel-Slot fixen").
+   `features::draw_stack_slot_action_id` = 10 + pending_index*9 + Slot (IDs 10-171, bis 18
+   Platten; im Spiel hoechstens 13 gezogen, game.rs:212, state.rs:566, game.rs:2973), nur
+   BatchEnv; im Stapelwahl-Zustand ist kein Stein-Zug legal (game.rs:961-972, 1101-1107).
+   Abnahme: Rust-Test 45.157 Stapelwahlen ohne Kollision (alte Formel 21.600), `cargo test`
+   877 gruen, Paritaet GRUEN (`batch_env_parity_stackslot.json`, deckt nur bis 3 gezogene
+   Platten ab), Anker GRUEN, PPO-Probelauf alle Kollisionszaehler 0/0 (2 x 32 Partien).
+   Nebenwirkung: die Stapelwahl ueberwacht trainierter Netze ist in BatchEnv ungelernt.
+1d. **Stapelwahl ohne Sicht auf die gezogenen Platten:** die Basis-Features geben von
+   `pending_stack_draw` nur Anzahl, Wild- und Spezialzahl (features.rs:522-528), der
+   pending-stage-Block ist in diesem Zustand 0; `pending_index` sortiert nach `tile_id`. Das
+   Netz waehlt Platte und Slot also ohne die Farbmuster, obwohl der Spieler sie laut Regel beim
+   Aufhoeren sieht (engine_manual.md:86; die Engine legt Aufhoeren und Waehlen in eine Aktion).
+   Haeufigkeit im Probelauf: Zustaende mit mindestens 2 gezogenen Platten 84/248 und 87/245.
+   Offen, Nutzer-Entscheid.
 1c. **Verdeckte Zwischenstufen in der Beobachtung (Agent-Befund, Kern geprueft):** zweistufige
    Entscheidungen, deren erste Stufe die Beobachtung nicht zeigt. Startsetzung (Slot, dann
    Rotation): `pending_start` liegt in BatchEnv, `write_observation` liest es nicht. Drafting-
