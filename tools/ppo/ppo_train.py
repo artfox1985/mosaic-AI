@@ -1,0 +1,462 @@
+# -*- coding: utf-8 -*-
+"""PPO-Schleife fuer das Entity-Netz (evaluations/PREREG_ppo_entity_training.md par.3 Punkte 2-4).
+
+Ablauf je Update:
+  1. Rollout: `n_envs` Partien in `mosaic_rust.BatchEnv` von Anfang bis Ende. Je Zug EIN
+     gebuendelter Netzaufruf je beteiligtem Netz auf der GPU (PyTorch, kein tract), illegale
+     IDs maskiert, Aktion aus der Policy gesampelt. Keine Suche (par.4).
+  2. Gegner: je Partie entweder Self-Play (beide Sitze lernen) oder ein Gegner aus dem Pool
+     (Startnetz plus fruehere PPO-Staende; nur der Lernsitz lernt). Tessa mit Suche ist KEIN
+     Trainingsgegner (par.3 Punkt 4).
+  3. GAE je Spieler-Trajektorie (die eigenen Entscheidungen eines Sitzes in Reihenfolge),
+     Belohnung +1/-1 nur nach der letzten eigenen Entscheidung, Baseline = Value-Kopf
+     (WDL -> 2*p_sieg - 1, siehe ppo_math.py). Abgeschnittene Partien fallen heraus.
+  4. Update: Clip-Ziel, Value-Verlust (WDL: weiche Kreuzentropie), Entropie-Term, KL-Anker zur
+     eingefrorenen Startpolicy mit abnehmendem Gewicht (par.3 Punkt 3, Plan konfigurierbar).
+  5. Checkpoint, Pool-Schnappschuss, Manifest mit `laufzeit`-Block (CLAUDE.md).
+
+Netz-Modus: `model.eval()` auch im Update. Damit sind Rollout- und Update-Logits bei gleichen
+Gewichten bitgleich (Verhaeltnis exakt 1 vor dem ersten Schritt); Dropout/BatchNorm-Statistik
+werden dafuer nicht trainiert. Andere Koepfe (Punkte, Ownership, Mond ...) bekommen keinen
+Verlust; sie driften mit dem geteilten Rumpf (keine neuen Koepfe, par.4).
+
+Aufruf (Beispiel, NICHT gestartet):
+    python -u tools/ppo/ppo_train.py --start-checkpoint models/alphazero_entity-g1_brierbest.pth \
+        --out-dir models/ppo_p1 --n-envs 128 --updates 50
+    python -u tools/ppo/ppo_train.py --recipe models/ppo_p1.recipe.json
+
+Bezeichner englisch, Kommentare deutsch (CLAUDE.md).
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import os
+import pathlib
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+for _p in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "ppo"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from recipe_config import apply_recipe_env_from_argv, apply_to_parser, manifest_block  # noqa: E402
+
+TOOL_NAME = "ppo_train"
+SELF_PLAY = -1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--start-checkpoint", required=True,
+                    help="Startnetz (.pth, MosaicEntityNet oder Mosaic2DNet), z.B. die erste Generation")
+    ap.add_argument("--out-dir", required=True, help="Zielordner fuer Checkpoints, Pool und Manifest")
+    ap.add_argument("--resume", default=None, help="PPO-Checkpoint, ab dem weitergelaufen wird")
+    # Umfang
+    ap.add_argument("--n-envs", type=int, default=128, help="Partien je Rollout (= je Update)")
+    ap.add_argument("--updates", type=int, default=100)
+    ap.add_argument("--env-threads", type=int, default=0, help="rayon-Threads der Umgebung, 0 = alle")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--device", default="auto", help="auto | cuda | cpu")
+    # PPO
+    ap.add_argument("--lr", type=float, default=2e-5, help="Adam-LR (Feinabstimmung, ungetunter Startwert)")
+    ap.add_argument("--ppo-epochs", type=int, default=4)
+    ap.add_argument("--minibatch-size", type=int, default=2048)
+    ap.add_argument("--clip", type=float, default=0.2)
+    ap.add_argument("--gamma", type=float, default=1.0)
+    ap.add_argument("--gae-lambda", type=float, default=0.95)
+    ap.add_argument("--value-coef", type=float, default=0.5)
+    ap.add_argument("--entropy-coef", type=float, default=0.01)
+    ap.add_argument("--max-grad-norm", type=float, default=1.0)
+    ap.add_argument("--temperature", type=float, default=1.0, help="Sampling-Temperatur der Lernpolicy")
+    ap.add_argument("--opponent-temperature", type=float, default=1.0)
+    ap.add_argument("--target-kl", type=float, default=0.0,
+                    help="Epochen-Abbruch, sobald approx_kl > 1,5 * target_kl; 0 = aus")
+    ap.add_argument("--no-normalize-advantages", dest="normalize_advantages", action="store_false")
+    # KL-Anker
+    ap.add_argument("--kl-schedule", choices=["constant", "linear", "exponential"], default="linear")
+    ap.add_argument("--kl-coef-start", type=float, default=0.1)
+    ap.add_argument("--kl-coef-end", type=float, default=0.0)
+    ap.add_argument("--kl-decay-updates", type=int, default=50)
+    ap.add_argument("--kl-half-life-updates", type=float, default=20.0)
+    ap.add_argument("--kl-direction", choices=["ref_to_policy", "policy_to_ref"], default="ref_to_policy")
+    # Gegnerpool
+    ap.add_argument("--self-play-fraction", type=float, default=0.5,
+                    help="Anteil der Partien Lernnetz gegen sich selbst (beide Sitze lernen)")
+    ap.add_argument("--pool-size", type=int, default=8, help="Hoechstzahl PPO-Schnappschuesse im Pool (plus Startnetz)")
+    ap.add_argument("--pool-snapshot-every", type=int, default=10)
+    ap.add_argument("--checkpoint-every", type=int, default=10)
+    # Umgebung
+    ap.add_argument("--no-skip-forced", dest="skip_forced", action="store_false",
+                    help="auch Entscheidungen mit genau einer legalen ID an die Policy geben")
+    ap.add_argument("--no-extended-nodes", dest="extended_nodes", action="store_false",
+                    help="Mond-/Rueckgabeknoten aus (nur fuer 406er-Netze)")
+    ap.add_argument("--start-by-hand-rule", dest="start_by_policy", action="store_false",
+                    help="Startsetzung per Handregel statt per Policy")
+    ap.add_argument("--progress-every", type=int, default=100, help="Fortschrittszeile alle N Rollout-Schritte")
+    return ap
+
+
+def sha256_of(path: pathlib.Path) -> str | None:
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def write_json_atomic(path: pathlib.Path, obj) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def main(argv=None) -> int:
+    pre = apply_recipe_env_from_argv(argv, tool=TOOL_NAME)
+    parser = build_parser()
+    args, overrides = apply_to_parser(parser, argv, pre["recipe"] if pre else None,
+                                      pre["class"] if pre else None, tool=TOOL_NAME)
+
+    # Engine-, torch- und Netz-Importe erst NACH dem Rezept-Env (recipe_config.apply_env).
+    import numpy as np
+    import torch
+
+    import batch_env_api as api
+    import mosaic_rust
+    import neural_net
+    import ppo_math as pm
+    from runtime_block import laufzeit_block  # konvention-ok: Pflichtblock-Helfer aus tools/
+
+    t0_wall, t0_cpu = time.monotonic(), time.process_time()
+    out_dir = pathlib.Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available())
+                          else ("cpu" if args.device == "auto" else args.device))
+    torch.manual_seed(args.seed)
+    rng = np.random.default_rng(args.seed)
+
+    # --- Startnetz ---------------------------------------------------------
+    start_path = pathlib.Path(args.start_checkpoint)
+    start_ckpt = torch.load(str(start_path), map_location="cpu", weights_only=False)
+    ref_model, encoder = neural_net.build_model_from_checkpoint(start_ckpt)
+    if encoder != "2d":
+        raise SystemExit(f"Startnetz hat Encoder {encoder!r}; BatchEnv liefert Planes+Flach (2d).")
+    flat_in, planes_c = neural_net.model_input_widths(ref_model, encoder)
+    policy_width = int(ref_model.policy_head[-1].out_features)
+    ref_model.to(device).eval()
+    for p in ref_model.parameters():
+        p.requires_grad_(False)
+    model = copy.deepcopy(ref_model)
+    for p in model.parameters():
+        p.requires_grad_(True)
+    model.eval()
+    wdl_index = (5 + (1 if model.points_dist_bins > 0 else 0)) if model.value_head_variant == "wdl" else None
+    meta = {k: v for k, v in start_ckpt.items() if k not in ("model_state", "optimizer_state")}
+    del start_ckpt
+
+    env = mosaic_rust.BatchEnv(args.n_envs, planes_channels=planes_c, flat_width=flat_in,
+                               skip_forced=args.skip_forced, extended_nodes=args.extended_nodes,
+                               start_by_policy=args.start_by_policy, record_applied=False,
+                               threads=args.env_threads)
+    api.check_phase_codes(env)
+    n_actions = env.num_actions
+    if policy_width < n_actions and (args.extended_nodes or policy_width < 406):
+        raise SystemExit(f"Policy-Breite {policy_width} < {n_actions}: nur mit --no-extended-nodes "
+                         f"und Breite >= 406 spielbar.")
+
+    def to_device(x):
+        if isinstance(x, np.ndarray):
+            x = torch.from_numpy(np.ascontiguousarray(x))
+        return x.to(device, non_blocking=True)
+
+    def net_forward(net, planes, flat):
+        """(logits [B, A], value [B], wdl_logits [B, 2] oder None); Logits auf A gepolstert.
+        `planes`/`flat` als numpy-Array oder CPU-Tensor."""
+        xp = to_device(planes)
+        xf = to_device(flat)
+        out = net(xp, xf)
+        logits = out[0]
+        if logits.shape[1] < n_actions:
+            pad = torch.full((logits.shape[0], n_actions - logits.shape[1]), pm.MASK_FILL,
+                             device=logits.device, dtype=logits.dtype)
+            logits = torch.cat([logits, pad], dim=1)
+        wdl = out[wdl_index] if wdl_index is not None else None
+        return logits, out[1].squeeze(-1), wdl
+
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+
+    # --- Gegnerpool --------------------------------------------------------
+    pool = [{"name": "start", "model": ref_model, "path": str(start_path)}]
+    update_start = 0
+    games_total = 0
+    history: list[dict] = []
+
+    def add_snapshot(update_idx: int) -> None:
+        snap = copy.deepcopy(model).eval()
+        for p in snap.parameters():
+            p.requires_grad_(False)
+        path = out_dir / f"pool_u{update_idx:05d}.pth"
+        save_checkpoint(path, update_idx, include_optimizer=False)
+        pool.append({"name": f"u{update_idx:05d}", "model": snap, "path": str(path)})
+        while len(pool) > args.pool_size + 1:
+            pool.pop(1)  # aeltester PPO-Stand; das Startnetz (Index 0) bleibt immer
+
+    def save_checkpoint(path: pathlib.Path, update_idx: int, include_optimizer: bool) -> None:
+        payload = dict(meta)
+        payload["model_state"] = {k: v.detach().cpu() for k, v in model.state_dict().items()}
+        payload["version"] = f"ppo_{out_dir.name}_u{update_idx:05d}"
+        payload["ppo"] = {"update": update_idx, "games_total": games_total,
+                          "start_checkpoint": str(start_path),
+                          "pool": [{"name": e["name"], "path": e["path"]} for e in pool]}
+        if include_optimizer:
+            payload["optimizer_state"] = optimizer.state_dict()
+        tmp = path.with_suffix(".pth.tmp")
+        torch.save(payload, str(tmp))
+        os.replace(str(tmp), str(path))
+
+    if args.resume:
+        rc = torch.load(args.resume, map_location="cpu", weights_only=False)
+        model.load_state_dict(rc["model_state"])
+        if "optimizer_state" in rc:
+            optimizer.load_state_dict(rc["optimizer_state"])
+        update_start = int(rc["ppo"]["update"]) + 1
+        games_total = int(rc["ppo"].get("games_total", 0))
+        for e in rc["ppo"].get("pool", [])[1:]:
+            pc = torch.load(e["path"], map_location="cpu", weights_only=False)
+            snap = copy.deepcopy(ref_model)
+            snap.load_state_dict(pc["model_state"])
+            snap.to(device).eval()
+            pool.append({"name": e["name"], "model": snap, "path": e["path"]})
+        manifest_old = out_dir / "ppo_manifest.json"
+        if manifest_old.exists():
+            history = json.loads(manifest_old.read_text(encoding="utf-8")).get("updates", [])
+        print(f"Fortsetzung ab Update {update_start}, Pool {[e['name'] for e in pool]}", flush=True)
+
+    recipe_block = manifest_block(pre["recipe"], None, pre["class"], overrides) if pre else None
+    env_time = net_time = upd_time = 0.0
+
+    def write_manifest(status: str) -> None:
+        write_json_atomic(out_dir / "ppo_manifest.json", {
+            "tool": TOOL_NAME,
+            "status": status,
+            "prereg": "evaluations/PREREG_ppo_entity_training.md",
+            "args": vars(args),
+            "recipe": recipe_block,
+            "start_checkpoint": {"path": str(start_path), "sha256": sha256_of(start_path)},
+            "model": {"planes_channels": planes_c, "flat_width": flat_in, "policy_width": policy_width,
+                      "value_head_variant": model.value_head_variant, "device": str(device)},
+            "pool": [{"name": e["name"], "path": e["path"]} for e in pool],
+            "games_total": games_total,
+            "time_split_s": {"env": round(env_time, 1), "net": round(net_time, 1), "update": round(upd_time, 1)},
+            "updates": history,
+            "laufzeit": laufzeit_block(t0_wall, cpu_start=t0_cpu, threads=args.env_threads,
+                                       n_games=games_total or None),
+        })
+
+    # --- Hauptschleife -----------------------------------------------------
+    for update in range(update_start, args.updates):
+        t_upd = time.monotonic()
+        n = args.n_envs
+        seeds = [int(args.seed) * 1_000_003 + update * n + i for i in range(n)]
+        first_players = [i % 2 for i in range(n)]
+        t = time.monotonic()
+        env.reset(seeds, first_players)
+        env_time += time.monotonic() - t
+        opp_kind = np.where(rng.random(n) < args.self_play_fraction, SELF_PLAY,
+                            rng.integers(0, len(pool), size=n))
+        learner_seat = rng.integers(0, 2, size=n)
+
+        rec_planes, rec_flat, rec_mask = [], [], []
+        rec_action, rec_logp, rec_value, rec_game, rec_seat, rec_phase = [], [], [], [], [], []
+        outcome = np.zeros((n, 2), dtype=np.float32)
+        steps = 0
+        model.eval()
+        while True:
+            t = time.monotonic()
+            ob = api.observe(env)
+            env_time += time.monotonic() - t
+            live = ~ob.done
+            if not live.any():
+                break
+            actions = np.full(n, -1, dtype=np.int64)
+            is_learner = live & ((opp_kind == SELF_PLAY) | (ob.to_move == learner_seat))
+            t = time.monotonic()
+            with torch.no_grad():
+                idx = np.nonzero(is_learner)[0]
+                if idx.size:
+                    mask_t = torch.from_numpy(ob.mask[idx]).to(device)
+                    logits, value, _ = net_forward(model, ob.planes[idx], ob.flat[idx])
+                    logp_all = pm.masked_log_probs(logits, mask_t, args.temperature)
+                    a = torch.distributions.Categorical(logits=logp_all).sample()
+                    logp = logp_all.gather(1, a.unsqueeze(1)).squeeze(1)
+                    a_np = a.cpu().numpy()
+                    actions[idx] = a_np
+                    rec_planes.append(ob.planes[idx])  # Fancy-Index kopiert bereits
+                    rec_flat.append(ob.flat[idx])
+                    rec_mask.append(ob.mask[idx])
+                    rec_action.append(a_np)
+                    rec_logp.append(logp.cpu().numpy())
+                    rec_value.append(value.float().cpu().numpy())
+                    rec_game.append(idx)
+                    rec_seat.append(ob.to_move[idx])
+                    rec_phase.append(ob.phase[idx])
+                opp_live = live & ~is_learner
+                for k in np.unique(opp_kind[opp_live]):
+                    kidx = np.nonzero(opp_live & (opp_kind == k))[0]
+                    mask_t = torch.from_numpy(ob.mask[kidx]).to(device)
+                    logits, _, _ = net_forward(pool[int(k)]["model"], ob.planes[kidx], ob.flat[kidx])
+                    logp_all = pm.masked_log_probs(logits, mask_t, args.opponent_temperature)
+                    actions[kidx] = torch.distributions.Categorical(logits=logp_all).sample().cpu().numpy()
+            net_time += time.monotonic() - t
+            t = time.monotonic()
+            rewards, _done, finished = api.step(env, actions)
+            env_time += time.monotonic() - t
+            outcome[finished] = rewards[finished]
+            steps += 1
+            if args.progress_every and steps % args.progress_every == 0:
+                print(f"  u{update} Schritt {steps}: {int(live.sum())}/{n} Partien laufen", flush=True)
+
+        truncated = np.asarray(env.truncated(), dtype=bool)
+        scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
+        games_total += n
+
+        # --- GAE je (Partie, Sitz) ----------------------------------------
+        game_arr = np.concatenate(rec_game) if rec_game else np.zeros(0, dtype=np.int64)
+        seat_arr = np.concatenate(rec_seat) if rec_seat else np.zeros(0, dtype=np.int64)
+        value_arr = np.concatenate(rec_value) if rec_value else np.zeros(0, dtype=np.float32)
+        adv_arr = np.zeros(len(game_arr), dtype=np.float32)
+        ret_arr = np.zeros(len(game_arr), dtype=np.float32)
+        keep = np.zeros(len(game_arr), dtype=bool)
+        order = np.argsort(game_arr * 2 + seat_arr, kind="stable")  # stabil: Zugreihenfolge bleibt
+        key_sorted = (game_arr * 2 + seat_arr)[order]
+        boundaries = np.flatnonzero(np.diff(key_sorted)) + 1
+        for chunk in np.split(order, boundaries):
+            if chunk.size == 0:
+                continue
+            g, s = int(game_arr[chunk[0]]), int(seat_arr[chunk[0]])
+            if truncated[g]:
+                continue
+            adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),
+                                                  args.gamma, args.gae_lambda)
+            adv_arr[chunk] = adv
+            ret_arr[chunk] = ret
+            keep[chunk] = True
+
+        # --- Update --------------------------------------------------------
+        t = time.monotonic()
+        klw = pm.kl_weight(update, args.kl_schedule, args.kl_coef_start, args.kl_coef_end,
+                           args.kl_decay_updates, args.kl_half_life_updates)
+        sel = np.flatnonzero(keep)
+        planes_all = torch.from_numpy(np.concatenate(rec_planes)[sel]) if sel.size else None
+        flat_all = torch.from_numpy(np.concatenate(rec_flat)[sel]) if sel.size else None
+        mask_all = torch.from_numpy(np.concatenate(rec_mask)[sel]) if sel.size else None
+        act_all = torch.from_numpy(np.concatenate(rec_action)[sel]) if sel.size else None
+        logp_old_all = torch.from_numpy(np.concatenate(rec_logp)[sel]) if sel.size else None
+        adv_all = torch.from_numpy(adv_arr[sel]) if sel.size else None
+        ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
+        sums = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "kl_anchor": 0.0,
+                "clipfrac": 0.0, "approx_kl": 0.0}
+        n_mb = 0
+        early_stop_epoch = None
+        if sel.size:
+            if args.normalize_advantages:
+                adv_all = pm.normalize(adv_all)
+            for epoch in range(args.ppo_epochs):
+                perm = torch.randperm(sel.size)
+                epoch_kl, epoch_mb = 0.0, 0
+                for start in range(0, sel.size, args.minibatch_size):
+                    mb = perm[start:start + args.minibatch_size]
+                    mask_mb = mask_all[mb].to(device)
+                    logits, value, wdl = net_forward(model, planes_all[mb], flat_all[mb])
+                    logp_all = pm.masked_log_probs(logits, mask_mb, args.temperature)
+                    act_mb = act_all[mb].to(device)
+                    logp_new = logp_all.gather(1, act_mb.unsqueeze(1)).squeeze(1)
+                    pol_loss, diag = pm.clipped_policy_loss(logp_new, logp_old_all[mb].to(device),
+                                                            adv_all[mb].to(device), args.clip)
+                    ret_mb = ret_all[mb].to(device)
+                    v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
+                    ent = pm.masked_entropy(logp_all, mask_mb).mean()
+                    with torch.no_grad():
+                        ref_logits, _, _ = net_forward(ref_model, planes_all[mb], flat_all[mb])
+                        logp_ref = pm.masked_log_probs(ref_logits, mask_mb, args.temperature)
+                    kl = pm.anchor_kl(logp_all, logp_ref, mask_mb, args.kl_direction).mean()
+                    loss = pol_loss + args.value_coef * v_loss - args.entropy_coef * ent + klw * kl
+                    optimizer.zero_grad(set_to_none=True)
+                    loss.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
+                    optimizer.step()
+                    sums["policy_loss"] += pol_loss.item()
+                    sums["value_loss"] += v_loss.item()
+                    sums["entropy"] += ent.item()
+                    sums["kl_anchor"] += kl.item()
+                    sums["clipfrac"] += diag["clipfrac"]
+                    sums["approx_kl"] += diag["approx_kl"]
+                    n_mb += 1
+                    epoch_kl += diag["approx_kl"]
+                    epoch_mb += 1
+                if args.target_kl > 0 and epoch_mb and epoch_kl / epoch_mb > 1.5 * args.target_kl:
+                    early_stop_epoch = epoch
+                    break
+        upd_time += time.monotonic() - t
+
+        # --- Kennzahlen -----------------------------------------------------
+        phase_arr = np.concatenate(rec_phase) if rec_phase else np.zeros(0, dtype=np.int64)
+        valid = ~truncated
+        learner_scores = scores[np.arange(n), learner_seat]
+        opp_scores = scores[np.arange(n), 1 - learner_seat]
+        vs_pool = {}
+        for k, e in enumerate(pool):
+            gsel = valid & (opp_kind == k)
+            if gsel.any():
+                wins = (outcome[np.arange(n), learner_seat][gsel] > 0).sum()
+                vs_pool[e["name"]] = {"games": int(gsel.sum()), "wins": int(wins)}
+        stats = json.loads(env.stats_json())
+        row = {
+            "update": update,
+            "games": n,
+            "truncated": int(truncated.sum()),
+            "learner_decisions": int(len(game_arr)),
+            "learner_decisions_tiling": int((phase_arr == api.PHASE_TILING).sum()),
+            "trained_decisions": int(sel.size),
+            "kl_weight": klw,
+            "early_stop_epoch": early_stop_epoch,
+            **{k: (v / n_mb if n_mb else None) for k, v in sums.items()},
+            "vs_pool": vs_pool,
+            # Kennzahlen 5 und 6 (CLAUDE.md Messbericht), Lernsitz, nur nicht abgeschnittene Partien.
+            "learner_points_mean": float(learner_scores[valid].mean()) if valid.any() else None,
+            "learner_margin_mean": float((learner_scores - opp_scores)[valid].mean()) if valid.any() else None,
+            "env_decisions_mean": float(np.mean(stats["decisions"])),
+            "env_forced_mean": float(np.mean(stats["forced"])),
+            "env_id_collisions_total": int(np.sum(stats["id_collisions"])),
+            "rollout_steps": steps,
+            "wall_s": round(time.monotonic() - t_upd, 1),
+        }
+        history.append(row)
+        pool_txt = ", ".join(f"{k}:{v['wins']}/{v['games']}" for k, v in vs_pool.items())
+        print(f"Update {update}: {n} Partien ({row['truncated']} abgeschnitten), "
+              f"{row['trained_decisions']} Entscheide, KL-Gewicht {klw:.4f}, "
+              f"pol {row['policy_loss']}, val {row['value_loss']}, ent {row['entropy']}, "
+              f"kl {row['kl_anchor']}, approx_kl {row['approx_kl']}, gegen Pool [{pool_txt}], "
+              f"{row['wall_s']} s", flush=True)
+
+        if args.pool_snapshot_every and (update + 1) % args.pool_snapshot_every == 0:
+            add_snapshot(update)
+        if args.checkpoint_every and (update + 1) % args.checkpoint_every == 0:
+            save_checkpoint(out_dir / f"ppo_u{update:05d}.pth", update, include_optimizer=True)
+        write_manifest("running")
+
+    save_checkpoint(out_dir / "ppo_final.pth", max(args.updates - 1, 0), include_optimizer=True)
+    write_manifest("done")
+    print(f"Fertig: {games_total} Partien, Manifest {out_dir / 'ppo_manifest.json'}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

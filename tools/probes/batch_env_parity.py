@@ -1,0 +1,319 @@
+# -*- coding: utf-8 -*-
+"""Abnahme P0 (a) und (b) der gebuendelten Umgebung (evaluations/PREREG_ppo_entity_training.md par.5).
+
+(a) Paritaet Zug fuer Zug: dieselben Seeds und dieselben Aktionen ergeben in `mosaic_rust.BatchEnv`
+    und in `mosaic_rust.PyGame` denselben Zustand. Verglichen wird `state_json_exact()` beider Seiten
+    (ohne die Log-Felder: PyGame schreibt zusaetzlich `#a`-Zeilen, py.rs:904-910) an JEDER Stelle,
+    an der beide Seiten denselben Zug abgeschlossen haben.
+(b) Legalitaetsmaske gleich der Engine-Zugliste: an denselben Stellen
+    * Drafting: Menge der Masken-IDs == Menge der `id` in `PyGame.state_json()["valid_moves"]`
+      (serialize.rs:607-735, eigener Erzeugerpfad ueber generate_*/validate_*); leere Zugliste
+      == Maske {0} (Pass als Rueckfall von game::drafting_actions).
+    * Tiling: Reihen der Platzierungs-IDs == `valid_tiling_rows` des Spielers, Reihen der Chip-IDs
+      == `chippable_tiling_rows`, Zahl der Platzierungs-Entscheidungen == `pending_tiling_count`,
+      `end_tiling` genau dann legal, wenn keine Platzierung offen ist.
+    * Startsetzung: `valid_moves` nennt denselben setzenden Spieler.
+    * Jede legale Entscheidung: Python-Spiegel `neural_net.action_to_id(env)` == Engine-ID.
+
+GRANULARITAET: `PyGame` kennt weder Mond- noch Rueckgabeknoten (die setzt nur die Spielschleife,
+self_play.rs:6043-6047) und legt Kuppel, Stapelwahl und Startsetzung in EINEM Aufruf samt Rotation.
+Darum laeuft (a)/(b) mit `extended_nodes=False, skip_forced=False`; zweistufige Zuege
+(Slot -> Rotation) werden gepuffert und erst nach der Rotation an PyGame gegeben, verglichen wird
+nur dazwischen nicht. Teil (c-smoke) faehrt zusaetzlich Partien MIT erweiterten Knoten bis zum Ende
+(kein PyGame-Gegenstueck) und zaehlt Abbrueche.
+
+Zufallspolitik: gleichverteilt ueber die legalen IDs, eigener RNG je Partie (Seed fest).
+
+Aufruf (NICHT gestartet; Laufzeit ungemessen):
+    python -u tools/probes/batch_env_parity.py --games 100 --out evaluations/artifacts/batch_env_parity.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+for _p in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "ppo"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import numpy as np  # noqa: E402
+
+import batch_env_api as api  # noqa: E402
+import mosaic_rust  # noqa: E402
+from runtime_block import laufzeit_block  # noqa: E402  konvention-ok: Pflichtblock-Helfer
+
+NAMES = ("P1", "P2")  # wie GameSlot::new in batch_env.rs
+
+
+def strip_logs(state: dict) -> dict:
+    return {k: v for k, v in state.items() if not k.startswith("log")}
+
+
+def first_diff(a, b, path="$"):
+    """Erster abweichender Pfad zweier JSON-Werte, None bei Gleichheit."""
+    if type(a) is not type(b):
+        return f"{path}: Typ {type(a).__name__} != {type(b).__name__}"
+    if isinstance(a, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in a or k not in b:
+                return f"{path}.{k}: nur auf einer Seite"
+            d = first_diff(a[k], b[k], f"{path}.{k}")
+            if d:
+                return d
+        return None
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return f"{path}: Laenge {len(a)} != {len(b)}"
+        for i, (x, y) in enumerate(zip(a, b)):
+            d = first_diff(x, y, f"{path}[{i}]")
+            if d:
+                return d
+        return None
+    return None if a == b else f"{path}: {a!r} != {b!r}"
+
+
+def apply_to_pygame(pg, entry: dict, buffer: dict | None):
+    """Eine BatchEnv-Entscheidung an PyGame geben. Rueckgabe: neuer Puffer (None = Zug abgeschlossen)."""
+    kind = entry["kind"]
+    if kind == "start_slot":
+        return entry
+    if kind == "start_rotation":
+        pg.apply_start_tile(entry["player"], entry["tile_id"], entry["slot_row"], entry["slot_col"],
+                            entry["rotation"])
+        return None
+    if kind == "stone":
+        pg.apply_stone(entry["source"], entry["color"], entry["row"], entry["factory_id"], entry["moon_order"])
+        return None
+    if kind in ("dome_slot", "stack_slot"):
+        return entry
+    if kind == "dome_rotation":
+        if buffer is None:
+            raise RuntimeError("Rotation ohne gepufferten Slot")
+        if buffer["kind"] == "dome_slot":
+            pg.apply_dome(buffer["tile_id"], buffer["slot_row"], buffer["slot_col"], entry["rotation"])
+        else:
+            pg.apply_dome_stack_choose(buffer["chosen_id"], buffer["slot_row"], buffer["slot_col"],
+                                       entry["rotation"], buffer["return_order"])
+        return None
+    if kind == "stack_peek":
+        pg.apply_dome_stack_peek()
+        return None
+    if kind == "bonus_chip":
+        pg.apply_bonus_chip(entry["factory_id"])
+        return None
+    if kind == "pass":
+        pg.apply_pass()
+        return None
+    if kind == "tiling":
+        pg.apply_tiling(entry["player"], entry["pattern_row"], entry["slot_row"], entry["slot_col"],
+                        entry["space_index"])
+        return None
+    if kind == "use_chips":
+        pg.apply_tiling_chips(entry["player"], entry["pattern_row"])
+        return None
+    if kind == "end_tiling":
+        pg.end_tiling(entry["player"])
+        return None
+    raise RuntimeError(f"Entscheidungsart {kind!r} hat kein PyGame-Gegenstueck (extended_nodes aus?)")
+
+
+def check_mask(env_legal: list, mask_ids: set, py_state: dict, pg, phase: int, to_move: int, action_to_id) -> list:
+    """Teil (b) an einer ausgerichteten Stelle; Rueckgabe: Liste der Abweichungen (Text)."""
+    problems = []
+    for e in env_legal:
+        mirror = action_to_id(e["env"])
+        if mirror != e["id"]:
+            problems.append(f"Python-Spiegel {mirror} != Engine-ID {e['id']} fuer {e['env']}")
+    if phase == api.PHASE_START_SLOT:
+        vm = py_state.get("valid_moves", [])
+        if not (len(vm) == 1 and vm[0].get("type") == "start_tile_pending" and vm[0].get("player") == to_move):
+            problems.append(f"Startsetzung: valid_moves {vm} passt nicht zu Spieler {to_move}")
+    elif phase == api.PHASE_DRAFTING:
+        py_ids = {m["id"] for m in py_state.get("valid_moves", []) if "id" in m}
+        if not py_ids:
+            py_ids = {0}
+        if py_ids != mask_ids:
+            problems.append(f"Drafting: Maske-PyGame {sorted(mask_ids - py_ids)}, PyGame-Maske {sorted(py_ids - mask_ids)}")
+    elif phase == api.PHASE_TILING:
+        place_rows = {(i - 274) // 9 for i in mask_ids if i in api.TILING_ID_RANGE}
+        chip_rows = {i - 395 for i in mask_ids if i in api.USE_CHIPS_ID_RANGE}
+        py_place = {r["ri"] for r in py_state.get("valid_tiling_rows", []) if r["pi"] == to_move and r.get("placeable")}
+        py_chip = {r["ri"] for r in py_state.get("chippable_tiling_rows", []) if r["pi"] == to_move}
+        n_place_env = sum(1 for e in env_legal if e["kind"] == "tiling")
+        n_place_py = pg.pending_tiling_count(to_move)
+        if place_rows != py_place:
+            problems.append(f"Tiling-Reihen {sorted(place_rows)} != {sorted(py_place)}")
+        if chip_rows != py_chip:
+            problems.append(f"Chip-Reihen {sorted(chip_rows)} != {sorted(py_chip)}")
+        if n_place_env != n_place_py:
+            problems.append(f"Platzierungen {n_place_env} != pending_tiling_count {n_place_py}")
+        if (api.END_TILING_ID in mask_ids) != (n_place_py == 0):
+            problems.append(f"end_tiling legal={api.END_TILING_ID in mask_ids}, offene Platzierungen {n_place_py}")
+    return problems
+
+
+def run_parity(n_games: int, seed_base: int, threads: int, progress_every: int) -> dict:
+    import neural_net  # Python-Spiegel von features.rs::action_to_id (neural_net.py:991)
+
+    env = mosaic_rust.BatchEnv(n_games, skip_forced=False, extended_nodes=False, start_by_policy=True,
+                               record_applied=True, threads=threads)
+    api.check_phase_codes(env)
+    seeds = [seed_base + i for i in range(n_games)]
+    firsts = [i % 2 for i in range(n_games)]
+    env.reset(seeds, firsts)
+    pgs = [mosaic_rust.PyGame(NAMES, firsts[i], seeds[i]) for i in range(n_games)]
+    rngs = [np.random.default_rng(s ^ 0xA5A5) for s in seeds]
+    buffers: list = [None] * n_games
+    broken = [False] * n_games
+    state_mismatch, mask_mismatch = [], []
+    n_state_cmp = n_mask_cmp = 0
+    n_actions_total = 0
+
+    def compare_states(i: int, where: str) -> bool:
+        nonlocal n_state_cmp
+        a = strip_logs(json.loads(env.state_json_exact(i)))
+        b = strip_logs(json.loads(pgs[i].state_json_exact()))
+        n_state_cmp += 1
+        d = first_diff(a, b)
+        if d:
+            state_mismatch.append({"game": i, "seed": seeds[i], "where": where, "diff": d})
+            broken[i] = True
+            return False
+        return True
+
+    for i in range(n_games):
+        compare_states(i, "start")
+
+    step_no = 0
+    while True:
+        ob = api.observe(env)
+        live = ~ob.done
+        if not live.any():
+            break
+        actions = np.full(n_games, -1, dtype=np.int64)
+        for i in np.nonzero(live)[0]:
+            mask_ids = set(np.flatnonzero(ob.mask[i]).tolist())
+            if buffers[i] is None and not broken[i]:
+                py_state = json.loads(pgs[i].state_json_exact())
+                legal = json.loads(env.legal_actions_json(int(i)))
+                probs = check_mask(legal, mask_ids, py_state, pgs[i], int(ob.phase[i]), int(ob.to_move[i]),
+                                   neural_net.action_to_id)
+                n_mask_cmp += 1
+                if probs:
+                    mask_mismatch.append({"game": int(i), "seed": seeds[i], "step": step_no,
+                                          "phase": int(ob.phase[i]), "problems": probs})
+            ids = sorted(mask_ids)
+            actions[i] = ids[int(rngs[i].integers(0, len(ids)))]
+        _rewards, _done, finished = api.step(env, actions)
+        n_actions_total += int(live.sum())
+        for i in np.nonzero(live)[0]:
+            if broken[i]:
+                continue
+            applied = json.loads(env.last_applied_json(int(i)))
+            if len(applied) != 1:
+                state_mismatch.append({"game": int(i), "seed": seeds[i], "where": f"step {step_no}",
+                                       "diff": f"{len(applied)} angewandte Entscheidungen statt 1"})
+                broken[i] = True
+                continue
+            try:
+                buffers[i] = apply_to_pygame(pgs[i], applied[0], buffers[i])
+            except Exception as e:  # PyGame lehnt den Zug ab: Paritaetsbruch, kein Absturz
+                state_mismatch.append({"game": int(i), "seed": seeds[i], "where": f"step {step_no}",
+                                       "diff": f"PyGame lehnt {applied[0]} ab: {e}"})
+                broken[i] = True
+                continue
+            if finished[i]:
+                if pgs[i].phase() == "end":
+                    pgs[i].end_scoring_json()
+                compare_states(int(i), f"Ende nach step {step_no}")
+            elif buffers[i] is None:
+                compare_states(int(i), f"step {step_no}")
+        step_no += 1
+        if progress_every and step_no % progress_every == 0:
+            print(f"  Paritaet Schritt {step_no}: {int(live.sum())} Partien laufen, "
+                  f"{n_state_cmp} Zustandsvergleiche, {len(state_mismatch)} Abweichungen", flush=True)
+
+    truncated = env.truncated()
+    errors = [e for e in env.errors() if e]
+    return {
+        "games": n_games, "seed_base": seed_base,
+        "actions_total": n_actions_total,
+        "state_comparisons": n_state_cmp, "state_mismatches": len(state_mismatch),
+        "state_mismatch_examples": state_mismatch[:20],
+        "mask_comparisons": n_mask_cmp, "mask_mismatches": len(mask_mismatch),
+        "mask_mismatch_examples": mask_mismatch[:20],
+        "games_broken": int(sum(broken)), "games_truncated": int(sum(truncated)),
+        "engine_errors": errors[:20],
+        "stats": json.loads(env.stats_json()),
+    }
+
+
+def run_extended_smoke(n_games: int, seed_base: int, threads: int) -> dict:
+    env = mosaic_rust.BatchEnv(n_games, skip_forced=True, extended_nodes=True, start_by_policy=True,
+                               threads=threads)
+    env.reset([seed_base + i for i in range(n_games)], [i % 2 for i in range(n_games)])
+    rng = np.random.default_rng(seed_base)
+    steps = 0
+    while True:
+        ob = api.observe(env)
+        if ob.done.all():
+            break
+        api.step(env, api.random_legal_actions(ob.mask, rng))
+        steps += 1
+    stats = json.loads(env.stats_json())
+    return {
+        "games": n_games, "seed_base": seed_base, "batch_steps": steps,
+        "truncated": int(sum(env.truncated())),
+        "engine_errors": [e for e in env.errors() if e][:20],
+        "decisions_mean": float(np.mean(stats["decisions"])),
+        "forced_mean": float(np.mean(stats["forced"])),
+        "id_collisions_total": int(np.sum(stats["id_collisions"])),
+        "winners": {"seat0": int(sum(1 for w in env.winners() if w == 0)),
+                    "seat1": int(sum(1 for w in env.winners() if w == 1))},
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="BatchEnv gegen PyGame: Abnahme P0 (a)/(b)")
+    ap.add_argument("--games", type=int, default=100)
+    ap.add_argument("--seed-base", type=int, default=20261123)
+    ap.add_argument("--smoke-games", type=int, default=100, help="Partien mit erweiterten Knoten (0 = aus)")
+    ap.add_argument("--threads", type=int, default=0, help="rayon-Threads der Umgebung, 0 = alle")
+    ap.add_argument("--progress-every", type=int, default=50)
+    ap.add_argument("--out", default="evaluations/artifacts/batch_env_parity.json")
+    args = ap.parse_args()
+
+    t0, c0 = time.monotonic(), time.process_time()
+    print(f"Paritaet: {args.games} Partien ab Seed {args.seed_base}", flush=True)
+    parity = run_parity(args.games, args.seed_base, args.threads, args.progress_every)
+    print(f"  Zustaende: {parity['state_comparisons']} verglichen, {parity['state_mismatches']} abweichend; "
+          f"Masken: {parity['mask_comparisons']} verglichen, {parity['mask_mismatches']} abweichend", flush=True)
+    smoke = None
+    if args.smoke_games:
+        print(f"Erweiterte Knoten: {args.smoke_games} Partien", flush=True)
+        smoke = run_extended_smoke(args.smoke_games, args.seed_base + 1_000_000, args.threads)
+        print(f"  abgeschnitten {smoke['truncated']}, Entscheide je Partie {smoke['decisions_mean']:.1f}", flush=True)
+    ok = (parity["state_mismatches"] == 0 and parity["mask_mismatches"] == 0
+          and parity["games_truncated"] == 0 and (smoke is None or smoke["truncated"] == 0))
+    n_games_total = args.games + (args.smoke_games or 0)
+    result = {
+        "tool": "batch_env_parity",
+        "prereg": "evaluations/PREREG_ppo_entity_training.md par.5 P0 (a)/(b)",
+        "verdict": "GRUEN" if ok else "ROT",
+        "parity": parity,
+        "extended_smoke": smoke,
+        "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=args.threads, n_games=n_games_total),
+    }
+    out = pathlib.Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"Verdikt {result['verdict']}, Artefakt {out}", flush=True)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
