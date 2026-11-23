@@ -287,8 +287,26 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    erweiterte Knoten liest die Vorderseiten fuer seine Stopp-Regel (self_play.rs:1329-1336).
    Nicht in `docs/architecture_reference.md` eingetragen. Tessa bleibt unberuehrt;
    Nutzer-Entscheid, ob eingetragen/untersucht wird.
-2. **Chip-Wahl im Tiling:** BatchEnv gierig, Loeser exakt. Pruefen, ob die Chip-Entscheidung
-   schon eine Policy-Entscheidung ist; Vorschlag: ja, wie das restliche Tiling.
+2. **Chip-Wahl im Tiling:** BatchEnv laesst die Policy nur die REIHE waehlen (ID 395 + Reihe),
+   welche Chips verbraucht werden, waehlt die Engine gierig (`game.rs:1388-1404`,
+   `round_end::greedy_chip_alloc`); der Loeser waehlt exakt (`chip_allocations`,
+   tiling_solver.rs:165); Gegenfall im Test `greedy_chip_alloc_tradeoff_in_contention` (1 statt 3
+   Punkte). Nutzer-Entscheid 2026-11-23: *"das sollte nicht gierig gewaehlt werden."* Umsetzung
+   nur in BatchEnv (Tessa unberuehrt), Bauform nach der laufenden Haeufigkeitsmessung
+   (`tools/probes/chip_allocation_probe.py`).
+   **Messung 2026-11-24** (Artefakt `evaluations/artifacts/chip_allocation_probe_20261123.json`,
+   587 s Wanduhr; Grundmenge Tiling-Zustaende mit legaler Chip-Entscheidung; Wertmass
+   Loeser-Punkte der laufenden Runde, `tiling_candidates_json`, Knotenbudget 2000): echte Wahl
+   zwischen Allokationen in 76,6 % der Reihen (BatchEnv argmax, 5.811 Reihen, 800 Partien;
+   Tessa-Korpus 75,9 %, 23.054 Reihen). Gierig lokal schlechter in 1,41 % der Reihen (im Mittel
+   5,1 Punkte, wenn schlechter). Bei optimaler REIHENWAHL (heutiger BatchEnv-Aktionsraum) Verlust
+   in 2/4.180 Zustaenden (je 3 Punkte), 0/4.140 bei Drafting-T 0,4, 0/16.265 im Tessa-Korpus. Von
+   der Policy gewaehlte Reihen mit Verlust: 32/3.899, Summe 165 Punkte auf 800 Partien (rund 0,1
+   je Partie und Seite, Herleitung); in 30 der 32 Faelle haette eine andere, gierig komplettierte
+   Reihe das Optimum erreicht. Vorbehalt: in 23-30 Zustaenden je Quelle liegt der exakte Wert
+   unter dem gierigen (Budget-Abbruch), echte Verluste dort nicht ausgeschlossen.
+   Folge (Koordinator): Bau ZURUECKGESTELLT bis zur Nutzer-Durchsicht dieser Zahlen; der Hebel
+   liegt fast ganz in der Reihenwahl, die die Policy schon hat.
 3. **Wo kostet Sampling die Punkte? GEMESSEN 2026-11-23** (`nosearch_match.py`, `entity-g1`
    Ep. 12 gegen sich selbst, Gegenseite argmax, je 1.000 Paare = 2.000 Partien, 200 Bloecke,
    Seed 20265401; Margin der wuerfelnden Seite in Punkten je Partie, Block-SE;
@@ -315,7 +333,7 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    Tiling-Kollisionen 0, Gesamt-Kollisionen 36 (Stapel-Slot, 1b); Laufzeit gebremst (GPU
    parallel vom Nutzer belegt, Netzanteil 30,1 s gegen 4,2 s frueher).
 6. **Runde 5** (Frage 4 oben).
-7. **P1 festschreiben:** Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
+7. **P1 festschreiben** (Nutzer 2026-11-24: *"passt, P1 heute nacht starten"*; Vorregistrierung VOR dem Start in par.5/par.9): Startnetz `entity-g1` Epoche 12 (par.2a), Partien je Update als Reihe,
    Messung alle K Updates mit `nosearch_match` gegen das Startnetz plus Standard-Kennzahlen plus
    Tiling-Abweichung vom Loeser.
 
@@ -332,6 +350,16 @@ Wiedervorlagen (Nutzer 2026-11-23: "dann notier das fuer spaeter"):
   Designs minus Auslage, Bretter, bekannte Bloecke); ob das Netz ein eigenes Merkmal dafuer hat,
   ist ungeprueft. AUSLOESER: in P1 zieht PPO bei aktivem Spezialfeld-Kriterium nicht anders
   als ohne.
+- **Verdeckt gezogene Platte aus dem EIGENEN bekannten Block:** der eigene Rueckgabeblock liegt
+  unten im Stapel, der unbekannte Teil oben (`state.rs:75-80`, `dome_pool_known_blocks` = Suffix
+  des Pools); man zieht ihn also erst, wenn das unbekannte Praefix aufgebraucht ist. Dann kennt der
+  Spieler die gezogene Platte genau, das Netz in BatchEnv aber nicht: die Maske verdeckt sie
+  (1e), Abschnitt 18 zeigt nur den Rest des Blocks, der Block zeigt Vorderseiten erst nach
+  "stop". Haeufigkeit ungemessen (Herleitung: selten, spaet in der Partie). AUSLOESER: in P1
+  zaehlen, wie oft aus einem eigenen bekannten Block gezogen wird; bei Bedarf in BatchEnv beim
+  Ziehen merken, welche Platten bekannt waren, und deren Vorderseiten schon vor "stop" zeigen.
+  Nutzer 2026-11-23: *"implementiere gleich die saubere loesung"* -- wird gebaut, Ausloeser
+  entfaellt.
 
 Verdachtsfaelle, gemeldet, nicht bearbeitet:
 - **Startsetzung, Rotation blind?** In BatchEnv ist die Startsetzung zweistufig (Slot, dann
