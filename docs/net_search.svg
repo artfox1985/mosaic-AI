@@ -9,15 +9,15 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 1114.3)">
 <title>NetzSuche</title>
 <polygon fill="white" stroke="none" points="-4,4 -4,-1114.3 594.67,-1114.3 594.67,4 -4,4"/>
-<text xml:space="preserve" text-anchor="middle" x="295.34" y="-1093.95" font-family="Helvetica,sans-Serif" font-size="13.00">Netz&#45;Suche pro Zug (Gumbel&#45;AlphaZero, Rust&#45;Engine)</text>
+<text xml:space="preserve" text-anchor="middle" x="295.34" y="-1093.95" font-family="Helvetica,sans-Serif" font-size="13.00">Netz&#45;Suche pro Zug (Gumbel&#45;AlphaZero, Rust&#45;Engine), Stand Tessa v35&#45;b16</text>
 <!-- N1 -->
 <g id="node1" class="node">
 <title>N1</title>
 <path fill="#cfe2ff" stroke="black" d="M357.42,-1087.3C357.42,-1087.3 99,-1087.3 99,-1087.3 93,-1087.3 87,-1081.3 87,-1075.3 87,-1075.3 87,-1028.02 87,-1028.02 87,-1022.02 93,-1016.02 99,-1016.02 99,-1016.02 357.42,-1016.02 357.42,-1016.02 363.42,-1016.02 369.42,-1022.02 369.42,-1028.02 369.42,-1028.02 369.42,-1075.3 369.42,-1075.3 369.42,-1081.3 363.42,-1087.3 357.42,-1087.3"/>
 <text xml:space="preserve" text-anchor="middle" x="228.21" y="-1068.21" font-family="Helvetica,sans-Serif" font-size="11.00">Forward&#45;Pass (ONNX)</text>
-<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1054.71" font-family="Helvetica,sans-Serif" font-size="11.00">Planes[79,6,6] + Flach[755]</text>
-<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1041.21" font-family="Helvetica,sans-Serif" font-size="11.00">&#45;&gt; Policy[406], Value (WDL: 2 Logits &#45;&gt; P(Sieg)),</text>
-<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1027.71" font-family="Helvetica,sans-Serif" font-size="11.00">Moon, Punkte, Gegner&#45;Punkte, Ownership, Endgame</text>
+<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1054.71" font-family="Helvetica,sans-Serif" font-size="11.00">Planes[79,6,6] + Flach[888]</text>
+<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1041.21" font-family="Helvetica,sans-Serif" font-size="11.00">&#45;&gt; Policy[414], Value (P(Sieg) aus dem WDL&#45;Kopf),</text>
+<text xml:space="preserve" text-anchor="middle" x="228.21" y="-1027.71" font-family="Helvetica,sans-Serif" font-size="11.00">Moon[5], Punkte (die ONNX&#45;Ausgaben von Tessa)</text>
 </g>
 <!-- N2 -->
 <g id="node2" class="node">
@@ -41,8 +41,8 @@
 <text xml:space="preserve" text-anchor="middle" x="228.21" y="-851.65" font-family="Helvetica,sans-Serif" font-size="11.00">nur das UNBEKANNTE Stapel&#45;Praefix und die Reihenfolge</text>
 <text xml:space="preserve" text-anchor="middle" x="228.21" y="-838.15" font-family="Helvetica,sans-Serif" font-size="11.00">INNERHALB fremder Rueckgabe&#45;Bloecke werden gemischt &#45;&#45;</text>
 <text xml:space="preserve" text-anchor="middle" x="228.21" y="-824.65" font-family="Helvetica,sans-Serif" font-size="11.00">der eigene Block bleibt stehen (Variante A)</text>
-<text xml:space="preserve" text-anchor="middle" x="228.21" y="-811.15" font-family="Helvetica,sans-Serif" font-size="11.00">offener Befund P.10: der oeffentliche Typ der obersten</text>
-<text xml:space="preserve" text-anchor="middle" x="228.21" y="-797.65" font-family="Helvetica,sans-Serif" font-size="11.00">Platte wird mitgewuerfelt; Fix gebaut, Wheel folgt</text>
+<text xml:space="preserve" text-anchor="middle" x="228.21" y="-811.15" font-family="Helvetica,sans-Serif" font-size="11.00">P.10 behoben: der oeffentliche Typ der obersten</text>
+<text xml:space="preserve" text-anchor="middle" x="228.21" y="-797.65" font-family="Helvetica,sans-Serif" font-size="11.00">Platte bleibt stehen (restore_top_plate_type)</text>
 </g>
 <!-- N2&#45;&gt;N3 -->
 <g id="edge2" class="edge">
@@ -99,7 +99,7 @@
 <text xml:space="preserve" text-anchor="middle" x="301.21" y="-421.03" font-family="Helvetica,sans-Serif" font-size="11.00">+ Floor&#45;Shaping (w = 0,3, Gegner&#45;Bias 1,0)</text>
 <text xml:space="preserve" text-anchor="middle" x="301.21" y="-407.53" font-family="Helvetica,sans-Serif" font-size="11.00">+ Huellen&#45;Term K3 (c = 1,0, Projektion Musterreihen,</text>
 <text xml:space="preserve" text-anchor="middle" x="301.21" y="-394.03" font-family="Helvetica,sans-Serif" font-size="11.00">Huellenform Zeile&#45;6&#45;Paar, K5&#45;Gewicht 1,0)</text>
-<text xml:space="preserve" text-anchor="middle" x="301.21" y="-380.53" font-family="Helvetica,sans-Serif" font-size="11.00">Runde 5 erreicht den Baum nie: exakter Loeser schliesst kurz</text>
+<text xml:space="preserve" text-anchor="middle" x="301.21" y="-380.53" font-family="Helvetica,sans-Serif" font-size="11.00">Runde 5: Tessa sucht auch hier mit dem Netz (r5_net_solver 0)</text>
 </g>
 <!-- N6&#45;&gt;N7 -->
 <g id="edge6" class="edge">
@@ -145,10 +145,10 @@
 <path fill="#cfe2ff" stroke="black" d="M288.42,-215.56C288.42,-215.56 12,-215.56 12,-215.56 6,-215.56 0,-209.56 0,-203.56 0,-203.56 0,-129.28 0,-129.28 0,-123.28 6,-117.28 12,-117.28 12,-117.28 288.42,-117.28 288.42,-117.28 294.42,-117.28 300.42,-123.28 300.42,-129.28 300.42,-129.28 300.42,-203.56 300.42,-203.56 300.42,-209.56 294.42,-215.56 288.42,-215.56"/>
 <text xml:space="preserve" text-anchor="middle" x="150.21" y="-196.47" font-family="Helvetica,sans-Serif" font-size="11.00">Zugwahl</text>
 <text xml:space="preserve" text-anchor="middle" x="150.21" y="-182.97" font-family="Helvetica,sans-Serif" font-size="11.00">Arena/GUI: argmax @400</text>
-<text xml:space="preserve" text-anchor="middle" x="150.21" y="-169.47" font-family="Helvetica,sans-Serif" font-size="11.00">Self&#45;Play (alle 100 Sims): Sockel argmax ab Halbzug 1</text>
-<text xml:space="preserve" text-anchor="middle" x="150.21" y="-155.97" font-family="Helvetica,sans-Serif" font-size="11.00">mit EINEM Abweich&#45;Zug je Partie | Schwarm tempc:</text>
-<text xml:space="preserve" text-anchor="middle" x="150.21" y="-142.47" font-family="Helvetica,sans-Serif" font-size="11.00">visits^(1/T), T logarithmisch 0,2 bis 0,8 | Schwarm</text>
-<text xml:space="preserve" text-anchor="middle" x="150.21" y="-128.97" font-family="Helvetica,sans-Serif" font-size="11.00">excursion: argmax ohne Wurzelrauschen plus Zweitpartie</text>
+<text xml:space="preserve" text-anchor="middle" x="150.21" y="-169.47" font-family="Helvetica,sans-Serif" font-size="11.00">Self&#45;Play v35 (400 Sims, Stichentscheid Modus 2):</text>
+<text xml:space="preserve" text-anchor="middle" x="150.21" y="-155.97" font-family="Helvetica,sans-Serif" font-size="11.00">Sockel argmax mit EINEM Abweich&#45;Zug je Partie (Weg C) |</text>
+<text xml:space="preserve" text-anchor="middle" x="150.21" y="-142.47" font-family="Helvetica,sans-Serif" font-size="11.00">W&#45;Klasse: Wuerfel in Runde 1 | value&#45;deviate: Weg C |</text>
+<text xml:space="preserve" text-anchor="middle" x="150.21" y="-128.97" font-family="Helvetica,sans-Serif" font-size="11.00">value&#45;excursion: argmax ohne Rauschen plus Zweitpartie</text>
 </g>
 <!-- N8&#45;&gt;N9 -->
 <g id="edge9" class="edge">
@@ -168,7 +168,7 @@
 <text xml:space="preserve" text-anchor="middle" x="150.21" y="-42.09" font-family="Helvetica,sans-Serif" font-size="9.00">implicit_minimax_alpha = 0 | score_utility_c = 0</text>
 <text xml:space="preserve" text-anchor="middle" x="150.21" y="-31.59" font-family="Helvetica,sans-Serif" font-size="9.00">Langreihen&#45;Term = 0 | Tiling&#45;Huelle = 0 | Gumbel&#45;m&#45;Override = aus</text>
 <text xml:space="preserve" text-anchor="middle" x="150.21" y="-21.09" font-family="Helvetica,sans-Serif" font-size="9.00">K4 Rundenschaetzer round_est_c = 0</text>
-<text xml:space="preserve" text-anchor="middle" x="150.21" y="-10.59" font-family="Helvetica,sans-Serif" font-size="9.00">return_order_mode = 0 | start_by_search = 0</text>
+<text xml:space="preserve" text-anchor="middle" x="150.21" y="-10.59" font-family="Helvetica,sans-Serif" font-size="9.00">return_order_mode = 0 | Tree Reuse = 0</text>
 </g>
 <!-- N9&#45;&gt;OFF -->
 <!-- SPEC -->
@@ -177,9 +177,9 @@
 <polygon fill="#e2d9f3" stroke="black" points="584.67,-572.9 327.75,-572.9 327.75,-513.62 590.67,-513.62 590.67,-566.9 584.67,-572.9"/>
 <polyline fill="none" stroke="black" points="584.67,-572.9 584.67,-566.9"/>
 <polyline fill="none" stroke="black" points="590.67,-566.9 584.67,-566.9"/>
-<text xml:space="preserve" text-anchor="middle" x="459.21" y="-555.71" font-family="Helvetica,sans-Serif" font-size="9.00">Champion&#45;Spec v28&#45;b02 (spec.json, je Seite)</text>
-<text xml:space="preserve" text-anchor="middle" x="459.21" y="-545.21" font-family="Helvetica,sans-Serif" font-size="9.00">envelope_search_c 1,0 | envelope_projection_mode 1</text>
-<text xml:space="preserve" text-anchor="middle" x="459.21" y="-534.71" font-family="Helvetica,sans-Serif" font-size="9.00">envelope_hull_form 2 (Zeile&#45;6&#45;Paar) | special_row6_w 1,0</text>
+<text xml:space="preserve" text-anchor="middle" x="459.21" y="-555.71" font-family="Helvetica,sans-Serif" font-size="9.00">Champion&#45;Spec v35&#45;b16_brierbest (je Seite)</text>
+<text xml:space="preserve" text-anchor="middle" x="459.21" y="-545.21" font-family="Helvetica,sans-Serif" font-size="9.00">envelope_search_c 1,0 | projection_mode 1 | start_by_search 1</text>
+<text xml:space="preserve" text-anchor="middle" x="459.21" y="-534.71" font-family="Helvetica,sans-Serif" font-size="9.00">hull_form 2 (Zeile&#45;6&#45;Paar) | special_row6_w 1,0 | r5_net_solver 0</text>
 <text xml:space="preserve" text-anchor="middle" x="459.21" y="-524.21" font-family="Helvetica,sans-Serif" font-size="9.00">score_utility_b 20 | envelope_profile 1,00/0,92/0,67/0,33/0</text>
 </g>
 <!-- SPEC&#45;&gt;N7 -->
