@@ -330,7 +330,7 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    (`batch_env_parity_stackmask.json`), Anker GRUEN, PPO-Probelauf Kollisionen 0. Grenze
    (konservativ, ungetestet): eine gezogene Platte aus dem EIGENEN bekannten Rueckgabeblock wird
    ebenfalls verdeckt. Tessa und Suche unveraendert, Leck dort besteht (1f).
-1f. **Lecks im Suchpfad (Tessa, Agent-Befund, nur berichtet):** `determinize_dome_pool`
+1f. **Lecks im Suchpfad (Tessa, Agent-Befund, nur berichtet; Nutzer 2026-11-24: kein Fix, siehe Verdachtsfaelle):** `determinize_dome_pool`
    (state.rs:275-315) mischt `pending_stack_draw` nicht; mit erweiterten Knoten zaehlt
    `generate_draw_stack_moves` (game.rs:463-497) die echten Platten als Kinder auf, ihre
    Bewertungen fliessen in den Vergleich "weiterziehen gegen waehlen"; der Aufloeser ohne
@@ -456,6 +456,12 @@ Wiedervorlagen (Nutzer 2026-11-23: "dann notier das fuer spaeter"):
   Kollisionen 0. Eintrag in `docs/architecture_reference.md` (Informationsvernichtung).
 
 Verdachtsfaelle, gemeldet, nicht bearbeitet:
+
+**Nutzer-Entscheid 2026-11-24 zu den Tessa-Befunden** (Startplatzierungs-Priors aus Gegnersicht,
+unten; Lecks im Suchpfad bei Stapelziehungen, 1f): *"an dem brauchst nix fixen. ziel wird es sein
+tessa abzusetzen mit dem entity netz und ppo"*. Beide bleiben dokumentiert und werden NICHT
+behoben; Tessa bleibt unveraendert.
+
 - **Startsetzung, Rotation blind?** In BatchEnv ist die Startsetzung zweistufig (Slot, dann
   Rotation, `pending_start`); `write_observation` scheint die gewaehlte Platte/den Slot nicht zu
   kodieren (`batch_env.rs:507-541`, Pruefung durch Agent laeuft).
