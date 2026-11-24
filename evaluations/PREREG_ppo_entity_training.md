@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5. P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, rund -20 Punkte. 1-Ply-Vorausschau ueber den Value-Kopf schadet, auch unter den Top-3 der Policy: 34,1 % gegen dieselbe Policy ohne, Block-z -14,4 (par.9.7). -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P4 (Tessa im Pool, Ausfluege, Value-Diagnose) vorregistriert, offen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -387,6 +387,45 @@ reinzubringen."*
   - **Messung 2-k:** nur wenn Messung 1-k Block-z > +2,0 hat: u949 mit Top-3-Vorausschau gegen
     Tessa @400 im Diagnoseformat von P3 (SPRT, Deckel 200 Paare, zwei frische Seeds, gegrept).
 
+- **P4 Tessa im Pool, Ausfluege und Value-Diagnose (vorregistriert 2026-11-24 VOR Bau und Lauf;
+  Nutzer: "400 Sims und Ausfluege selber lauf"):** Anlass: P2 flacht ab (par.9.5), ohne Suche fehlen
+  gegen Tessa rund 20 Punkte (par.9.6), und die Vorausschau scheitert am Value-Kopf (par.9.7; Nutzer:
+  "Value head war bis dato immer eine schwachstelle").
+  - **Tessa als fester Gegner:** 10 % der Partien je Update (51 von 512) spielt der Lerner gegen
+    Tessa (`alphazero_v35-b16_brierbest.onnx`, Spec `v35-b16_brierbest.spec.json`, 400 Sims, c_puct
+    1,5) ueber `BatchEnv.tessa_step` (par.5 P3, Gleichheitstest mit der Arena). Die Tessa-Partien
+    laufen in einer EIGENEN BatchEnv; ihre Suche laeuft in einem Hintergrund-Thread, waehrend die
+    uebrigen 461 Partien weiterziehen (die Umgebung gibt waehrend `tessa_step` die GIL frei). Aus
+    den Tessa-Partien lernt nur der Lernsitz, wie bei den Pool-Gegnern. Die uebrigen Partien wie
+    P2 (Selbstspiel-Anteil 0,5, Pool aus 8 Staenden plus Startnetz).
+  - **Ausfluege:** in jeder Lern-Entscheidung (nicht erzwungen) mit Wahrscheinlichkeit 0,05 ein
+    gleichverteilt zufaelliger legaler Zug statt der Policy-Stichprobe. Diese Entscheide gehen NICHT
+    in den Policy-Verlust (sie stammen nicht aus der Policy), wohl aber in den Value-Verlust; so
+    sieht der Value-Kopf auch Stellungen abseits der eigenen Policy. Bekannte Verzerrung: GAE der
+    Entscheide VOR einem Ausflug enthaelt dessen Folgen (ein Zug je 20 im Mittel); hingenommen.
+    0,05 ist gesetzt, nicht getunt.
+  - **Value-Diagnose je Update (ins Manifest):** erklaerte Varianz 1 - Var(Return - V)/Var(Return)
+    der Value-Vorhersage aus dem Rollout (vor dem Update) gegen die GAE-Returns, gesamt, nur
+    Tessa-Partien, nur Entscheide direkt nach einem Ausflug. Dazu Siege und Punkte gegen Tessa je
+    Update.
+  - **Lauf:** Fortsetzung von `ppo_p2/ppo_u00949.pth` (Gewichte, Optimizer, Pool), Ordner
+    `evaluations/artifacts/ppo_p4`, Rezept sonst wie P2 (512 Partien je Update, KL-Anker 0, Pool-
+    Schnappschuss alle 5 Updates), bis Update 1149 = 200 Updates, 102.400 Partien, davon 10.200
+    gegen Tessa. Checkpoints alle 25 Updates. Wanduhr `[HERGELEITET]` aus der Probe (1,7 s je
+    `tessa_step`, rund 90 Tessa-Entscheide je Partie): 150-190 s je Update, rund 9-11 h. GEMESSEN im
+    Rauchlauf (2 Updates, echte Konfiguration, ab u00949): 241,3 s und 315,3 s je Update, also rund
+    15-17 h fuer 200 Updates. Engpass ist der CPU-Durchsatz von Tessas Suche (51 Partien zu je rund
+    95 Suchen je Update), nicht das Warten im Gleichschritt.
+  - **Abnahme vor dem Lauf:** Rauchlauf (2 Updates, kleine Umgebung): Tessa-Partien enden
+    ohne Abbruch, Ausflugsanteil im Manifest nahe 0,05, Policy-Verlust nur ueber Nicht-Ausfluege.
+    Erfuellt 2026-11-24 (2 Updates mit 512 Partien statt kleiner Umgebung): 0 abgeschnitten,
+    Ausflugsanteil 0,0497 / 0,0499, erklaerte Varianz 0,68 / 0,72 (Tessa-Partien 0,69 / 0,69, nach
+    Ausfluegen 0,69 / 0,70); gegen Tessa 1 von 51 je Update (Lernpunkte 37,8 / 43,5 gegen 66,1 / 69,6;
+    der Lerner spielt hier mit Sampling-Temperatur).
+  - **Messpunkte:** u01049 und u01149, je (1) gegen u00949 ohne Suche (`nosearch_match.py`,
+    1.000 Paare, Blockgroesse 5, Seed 20265401, mit Logs, Standard-Kennzahlen) und (2) am Ende
+    zusaetzlich die P3-Diagnose gegen Tessa @400 (SPRT, zwei frische Seeds).
+
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
 - **P1 STOP**, wenn die Siegquote gegen das Startnetz nach dem festgelegten Budget auf
@@ -400,6 +439,10 @@ reinzubringen."*
   noch nicht; Nutzer-Entscheid ueber das Weitere (z.B. P2 verlaengern, Zusaetze aus par.5,
   Tessa als fester Pool-Gegner). Umgestellt 2026-11-24 von "Netz als Prior in der Suche"; die
   Schwelle ist unveraendert.
+- **P4:** gegen u00949: Block-z > +2,0 an einem Messpunkt = staerker als der P2-Endstand; zwei
+  Punkte mit |z| < 2,0 = kein Gewinn durch Tessa und Ausfluege. P3-Diagnose am Ende wie par.5 P3.
+  Value-Diagnose beschreibend: steigt die erklaerte Varianz ueber die 200 Updates, und liegt sie nach
+  Ausfluegen unter der gesamten (Kopf kennt die Stellungen schlechter)?
 - **P3b-k:** Leseregeln wie P3b Messung 1 und 2 (unten), angewandt auf Messung 1-k und 2-k.
 - **P3b Messung 1:** Block-z > +2,0 = die Vorausschau macht das Netz staerker; < -2,0 = sie
   schadet; dazwischen kein Befund. Zusaetzlich berichtet: Ueberlauf-Ereignisse, Strafpunkte,

@@ -30,6 +30,7 @@ Bezeichner englisch, Kommentare deutsch (CLAUDE.md).
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
 import hashlib
 import json
@@ -46,6 +47,7 @@ for _p in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "ppo")
 from recipe_config import apply_recipe_env_from_argv, apply_to_parser, manifest_block  # noqa: E402
 
 TOOL_NAME = "ppo_train"
+TESSA = -2  # Gegnerart: Tessa mit Suche (eigene BatchEnv, P4)
 SELF_PLAY = -1
 
 
@@ -102,6 +104,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--start-by-hand-rule", dest="start_by_policy", action="store_false",
                     help="Startsetzung per Handregel statt per Policy")
     ap.add_argument("--progress-every", type=int, default=100, help="Fortschrittszeile alle N Rollout-Schritte")
+    # P4 (PREREG_ppo_entity_training.md par.5): Tessa als fester Gegner, Ausfluege.
+    ap.add_argument("--tessa-games", type=int, default=0,
+                    help="Partien je Update gegen Tessa (eigene BatchEnv, Teil von --n-envs); 0 = aus")
+    ap.add_argument("--tessa-model", default="models/alphazero_v35-b16_brierbest.onnx")
+    ap.add_argument("--tessa-spec", default="models/v35-b16_brierbest.spec.json")
+    ap.add_argument("--tessa-sims", type=int, default=400)
+    ap.add_argument("--tessa-c-puct", type=float, default=1.5)
+    ap.add_argument("--excursion-prob", type=float, default=0.0,
+                    help="Wahrscheinlichkeit je Lern-Entscheid fuer einen zufaelligen legalen Zug (nur Value-Ziel)")
     return ap
 
 
@@ -166,11 +177,27 @@ def main(argv=None) -> int:
     meta = {k: v for k, v in start_ckpt.items() if k not in ("model_state", "optimizer_state")}
     del start_ckpt
 
-    env = mosaic_rust.BatchEnv(args.n_envs, planes_channels=planes_c, flat_width=flat_in,
-                               skip_forced=args.skip_forced, extended_nodes=args.extended_nodes,
-                               start_by_policy=args.start_by_policy, record_applied=False,
-                               threads=args.env_threads)
-    api.check_phase_codes(env)
+    n_tessa = int(args.tessa_games)
+    n_main = args.n_envs - n_tessa
+    if n_tessa < 0 or n_main < 2:
+        raise SystemExit(f"--tessa-games {n_tessa} passt nicht zu --n-envs {args.n_envs}")
+    if not 0.0 <= args.excursion_prob < 1.0:
+        raise SystemExit("--excursion-prob muss in [0, 1) liegen")
+
+    def make_env(n_games):
+        e = mosaic_rust.BatchEnv(n_games, planes_channels=planes_c, flat_width=flat_in,
+                                 skip_forced=args.skip_forced, extended_nodes=args.extended_nodes,
+                                 start_by_policy=args.start_by_policy, record_applied=False,
+                                 threads=args.env_threads)
+        api.check_phase_codes(e)
+        return e
+
+    env = make_env(n_main)
+    env_t = None
+    if n_tessa:
+        env_t = make_env(n_tessa)
+        env_t.load_tessa(args.tessa_model, args.tessa_spec, args.tessa_sims, args.tessa_c_puct)
+    tessa_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1) if n_tessa else None
     n_actions = env.num_actions
     if policy_width < n_actions and (args.extended_nodes or policy_width < 406):
         raise SystemExit(f"Policy-Breite {policy_width} < {n_actions}: nur mit --no-extended-nodes "
@@ -281,28 +308,40 @@ def main(argv=None) -> int:
         n = args.n_envs
         seeds = [int(args.seed) * 1_000_003 + update * n + i for i in range(n)]
         first_players = [i % 2 for i in range(n)]
-        t = time.monotonic()
-        env.reset(seeds, first_players)
-        env_time += time.monotonic() - t
+        # Partien 0..n_main-1 in `env`, n_main..n-1 in `env_t` (Tessa); globale Indizes durchgehend.
         opp_kind = np.where(rng.random(n) < args.self_play_fraction, SELF_PLAY,
                             rng.integers(0, len(pool), size=n))
+        opp_kind[n_main:] = TESSA
         learner_seat = rng.integers(0, 2, size=n)
+        t = time.monotonic()
+        env.reset(seeds[:n_main], first_players[:n_main])
+        if n_tessa:
+            env_t.reset_games(list(range(n_tessa)), seeds[n_main:], first_players[n_main:],
+                              [int(1 - x) for x in learner_seat[n_main:]])
+        env_time += time.monotonic() - t
 
         rec_planes, rec_flat, rec_mask = [], [], []
         rec_action, rec_logp, rec_value, rec_game, rec_seat, rec_phase = [], [], [], [], [], []
+        rec_exc = []
         outcome = np.zeros((n, 2), dtype=np.float32)
         steps = 0
+        tessa_wait = 0.0
         model.eval()
-        while True:
-            t = time.monotonic()
-            ob = api.observe(env)
-            env_time += time.monotonic() - t
+
+        def act(e, offset, n_e):
+            """Ein Schritt in Umgebung `e` (Partien offset..offset+n_e-1): Lern- und Pool-Zuege,
+            Tessas Partien mit -1. Rueckgabe: Beobachtung (vor dem Schritt) und Lebend-Maske."""
+            nonlocal env_time, net_time
+            tt = time.monotonic()
+            ob = api.observe(e)
+            env_time += time.monotonic() - tt
             live = ~ob.done
             if not live.any():
-                break
-            actions = np.full(n, -1, dtype=np.int64)
-            is_learner = live & ((opp_kind == SELF_PLAY) | (ob.to_move == learner_seat))
-            t = time.monotonic()
+                return ob, live
+            g = np.arange(offset, offset + n_e)
+            actions = np.full(n_e, -1, dtype=np.int64)
+            is_learner = live & ((opp_kind[g] == SELF_PLAY) | (ob.to_move == learner_seat[g]))
+            tt = time.monotonic()
             with torch.no_grad():
                 idx = np.nonzero(is_learner)[0]
                 if idx.size:
@@ -310,8 +349,13 @@ def main(argv=None) -> int:
                     logits, value, _ = net_forward(model, ob.planes[idx], ob.flat[idx])
                     logp_all = pm.masked_log_probs(logits, mask_t, phase_temperature(ob.phase[idx]))
                     a = torch.distributions.Categorical(logits=logp_all).sample()
-                    logp = logp_all.gather(1, a.unsqueeze(1)).squeeze(1)
                     a_np = a.cpu().numpy()
+                    exc = np.zeros(idx.size, dtype=bool)
+                    if args.excursion_prob > 0:
+                        exc = rng.random(idx.size) < args.excursion_prob
+                        if exc.any():
+                            a_np[exc] = api.random_legal_actions(ob.mask[idx][exc], rng)
+                    logp = logp_all.gather(1, torch.from_numpy(a_np).to(device).unsqueeze(1)).squeeze(1)
                     actions[idx] = a_np
                     rec_planes.append(ob.planes[idx])  # Fancy-Index kopiert bereits
                     rec_flat.append(ob.flat[idx])
@@ -319,33 +363,74 @@ def main(argv=None) -> int:
                     rec_action.append(a_np)
                     rec_logp.append(logp.cpu().numpy())
                     rec_value.append(value.float().cpu().numpy())
-                    rec_game.append(idx)
+                    rec_game.append(idx + offset)
                     rec_seat.append(ob.to_move[idx])
                     rec_phase.append(ob.phase[idx])
-                opp_live = live & ~is_learner
-                for k in np.unique(opp_kind[opp_live]):
-                    kidx = np.nonzero(opp_live & (opp_kind == k))[0]
+                    rec_exc.append(exc)
+                opp_live = live & ~is_learner & (opp_kind[g] != TESSA)
+                for k in np.unique(opp_kind[g][opp_live]):
+                    kidx = np.nonzero(opp_live & (opp_kind[g] == k))[0]
                     mask_t = torch.from_numpy(ob.mask[kidx]).to(device)
                     logits, _, _ = net_forward(pool[int(k)]["model"], ob.planes[kidx], ob.flat[kidx])
                     logp_all = pm.masked_log_probs(logits, mask_t, args.opponent_temperature)
                     actions[kidx] = torch.distributions.Categorical(logits=logp_all).sample().cpu().numpy()
-            net_time += time.monotonic() - t
-            t = time.monotonic()
-            rewards, _done, finished = api.step(env, actions)
-            env_time += time.monotonic() - t
-            outcome[finished] = rewards[finished]
-            steps += 1
-            if args.progress_every and steps % args.progress_every == 0:
-                print(f"  u{update} Schritt {steps}: {int(live.sum())}/{n} Partien laufen", flush=True)
+            net_time += time.monotonic() - tt
+            tt = time.monotonic()
+            rewards, _done, finished = api.step(e, actions)
+            env_time += time.monotonic() - tt
+            outcome[g[finished]] = rewards[finished]
+            return ob, live
+
+        main_live = True
+        tessa_future = None
+        tessa_live = n_tessa > 0
+        while main_live or tessa_live or tessa_future is not None:
+            if tessa_future is not None and (tessa_future.done() or not main_live):
+                tw = time.monotonic()
+                t_idx, (t_rew, _t_done, t_fin) = tessa_future.result()
+                tessa_wait += time.monotonic() - tw
+                tessa_future = None
+                t_rew = np.asarray(t_rew, dtype=np.float32).reshape(-1, 2)
+                for j, gi in enumerate(t_idx):
+                    if t_fin[j]:
+                        outcome[n_main + gi] = t_rew[j]
+            if tessa_live and tessa_future is None:
+                ob_t, live_t = act(env_t, n_main, n_tessa)
+                tessa_live = bool(live_t.any())
+                if tessa_live:
+                    # Tessa am Zug in den vor `step` lebenden Partien, deren Zug -1 war (unveraendert).
+                    gt = np.arange(n_main, n)
+                    t_idx = [int(i) for i in np.nonzero(live_t & (ob_t.to_move != learner_seat[gt])
+                                                        & (opp_kind[gt] == TESSA))[0]]
+                    if t_idx:
+                        tessa_future = tessa_pool.submit(lambda ix=t_idx: (ix, env_t.tessa_step(ix)))
+                    # Partien, die gerade beendet wurden, faengt die naechste Beobachtung ab.
+            if main_live:
+                _ob, live_m = act(env, 0, n_main)
+                main_live = bool(live_m.any())
+                steps += 1
+                if args.progress_every and steps % args.progress_every == 0:
+                    print(f"  u{update} Schritt {steps}: {int(live_m.sum())}/{n_main} Partien laufen"
+                          + (f", Tessa-Partien laufen" if tessa_live else ""), flush=True)
+            elif tessa_future is not None:
+                tessa_future.result()  # blockiert bis fertig; ausgewertet am Schleifenanfang
 
         truncated = np.asarray(env.truncated(), dtype=bool)
-        scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
+        scores = np.asarray(env.scores(), dtype=np.int64).reshape(n_main, 2)
+        if n_tessa:
+            terrs = [x for x in env_t.errors() if x]
+            if terrs:
+                raise SystemExit(f"Fehler in Tessa-Partien: {terrs[:3]}")
+            truncated = np.concatenate([truncated, np.asarray(env_t.truncated(), dtype=bool)])
+            scores = np.concatenate([scores, np.asarray(env_t.scores(), dtype=np.int64).reshape(n_tessa, 2)])
         games_total += n
 
         # --- GAE je (Partie, Sitz) ----------------------------------------
         game_arr = np.concatenate(rec_game) if rec_game else np.zeros(0, dtype=np.int64)
         seat_arr = np.concatenate(rec_seat) if rec_seat else np.zeros(0, dtype=np.int64)
         value_arr = np.concatenate(rec_value) if rec_value else np.zeros(0, dtype=np.float32)
+        exc_arr = np.concatenate(rec_exc) if rec_exc else np.zeros(0, dtype=bool)
+        after_exc = np.zeros(len(game_arr), dtype=bool)
         adv_arr = np.zeros(len(game_arr), dtype=np.float32)
         ret_arr = np.zeros(len(game_arr), dtype=np.float32)
         keep = np.zeros(len(game_arr), dtype=bool)
@@ -360,6 +445,7 @@ def main(argv=None) -> int:
                 continue
             adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),
                                                   args.gamma, args.gae_lambda)
+            after_exc[chunk[1:]] = exc_arr[chunk[:-1]]
             adv_arr[chunk] = adv
             ret_arr[chunk] = ret
             keep[chunk] = True
@@ -377,13 +463,17 @@ def main(argv=None) -> int:
         logp_old_all = torch.from_numpy(np.concatenate(rec_logp)[sel]) if sel.size else None
         adv_all = torch.from_numpy(adv_arr[sel]) if sel.size else None
         ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
+        pol_all = torch.from_numpy(~exc_arr[sel]) if sel.size else None
         sums = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "kl_anchor": 0.0,
                 "clipfrac": 0.0, "approx_kl": 0.0}
         n_mb = 0
         early_stop_epoch = None
         if sel.size:
             if args.normalize_advantages:
-                adv_all = pm.normalize(adv_all)
+                # Statistik nur ueber Policy-Entscheide (Ausfluege gehen nicht in den Policy-Verlust).
+                adv_pol = pm.normalize(adv_all[pol_all]) if bool(pol_all.any()) else adv_all[pol_all]
+                adv_all = adv_all.clone()
+                adv_all[pol_all] = adv_pol
             for epoch in range(args.ppo_epochs):
                 perm = torch.randperm(sel.size)
                 epoch_kl, epoch_mb = 0.0, 0
@@ -395,8 +485,12 @@ def main(argv=None) -> int:
                     logp_all = pm.masked_log_probs(logits, mask_mb, temp_mb)
                     act_mb = act_all[mb].to(device)
                     logp_new = logp_all.gather(1, act_mb.unsqueeze(1)).squeeze(1)
-                    pol_loss, diag = pm.clipped_policy_loss(logp_new, logp_old_all[mb].to(device),
-                                                            adv_all[mb].to(device), args.clip)
+                    pm_mb = pol_all[mb].to(device)
+                    if bool(pm_mb.any()):
+                        pol_loss, diag = pm.clipped_policy_loss(logp_new[pm_mb], logp_old_all[mb].to(device)[pm_mb],
+                                                                adv_all[mb].to(device)[pm_mb], args.clip)
+                    else:
+                        pol_loss, diag = logp_new.sum() * 0.0, {"clipfrac": 0.0, "approx_kl": 0.0}
                     ret_mb = ret_all[mb].to(device)
                     v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
                     ent = pm.masked_entropy(logp_all, mask_mb).mean()
@@ -435,6 +529,30 @@ def main(argv=None) -> int:
             if gsel.any():
                 wins = (outcome[np.arange(n), learner_seat][gsel] > 0).sum()
                 vs_pool[e["name"]] = {"games": int(gsel.sum()), "wins": int(wins)}
+        if n_tessa:
+            gsel = valid & (opp_kind == TESSA)
+            if gsel.any():
+                wins = (outcome[np.arange(n), learner_seat][gsel] > 0).sum()
+                vs_pool["tessa"] = {"games": int(gsel.sum()), "wins": int(wins),
+                                    "learner_points": float(learner_scores[gsel].mean()),
+                                    "tessa_points": float(opp_scores[gsel].mean())}
+
+        def explained_variance(msk):
+            msk = msk & keep
+            if msk.sum() < 2:
+                return None
+            r = ret_arr[msk]
+            var_r = float(np.var(r))
+            return None if var_r <= 0 else 1.0 - float(np.var(r - value_arr[msk])) / var_r
+
+        value_diag = {
+            "explained_variance": explained_variance(np.ones(len(game_arr), dtype=bool)),
+            "explained_variance_tessa_games": explained_variance(opp_kind[game_arr] == TESSA) if n_tessa else None,
+            "explained_variance_after_excursion": explained_variance(after_exc),
+            "excursions": int(exc_arr.sum()),
+            "excursion_share": float(exc_arr.mean()) if len(exc_arr) else None,
+            "decisions_after_excursion": int(after_exc.sum()),
+        }
         stats = json.loads(env.stats_json())
         row = {
             "update": update,
@@ -450,6 +568,8 @@ def main(argv=None) -> int:
             "early_stop_epoch": early_stop_epoch,
             **{k: (v / n_mb if n_mb else None) for k, v in sums.items()},
             "vs_pool": vs_pool,
+            "value_diag": value_diag,
+            "tessa_wait_s": round(tessa_wait, 1),
             # Kennzahlen 5 und 6 (CLAUDE.md Messbericht), Lernsitz, nur nicht abgeschnittene Partien.
             "learner_points_mean": float(learner_scores[valid].mean()) if valid.any() else None,
             "learner_margin_mean": float((learner_scores - opp_scores)[valid].mean()) if valid.any() else None,
@@ -472,6 +592,7 @@ def main(argv=None) -> int:
             "env_chip_allocations_applied": int(np.sum(stats["chip_allocations_applied"])),
             "env_chip_allocations_non_greedy": int(np.sum(stats["chip_allocations_non_greedy"])),
             "rollout_steps": steps,
+            "tessa_games": n_tessa,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }
         history.append(row)
