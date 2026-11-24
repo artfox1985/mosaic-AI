@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P4 (Tessa im Pool, Ausfluege, Value-Diagnose) vorregistriert, offen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Plattenpotential) vorregistriert, offen; P4 nicht gestartet, P3c abgebrochen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -422,6 +422,10 @@ reinzubringen."*
     Ausflugsanteil 0,0497 / 0,0499, erklaerte Varianz 0,68 / 0,72 (Tessa-Partien 0,69 / 0,69, nach
     Ausfluegen 0,69 / 0,70); gegen Tessa 1 von 51 je Update (Lernpunkte 37,8 / 43,5 gegen 66,1 / 69,6;
     der Lerner spielt hier mit Sampling-Temperatur).
+  - **NICHT GESTARTET** (2026-11-24): der Rauchlauf zeigte 241-315 s je Update, gegen Tessa gewinnt
+    der Lerner 1 von 51 (mit Sieg/Niederlage als Belohnung fast kein Signal). Nutzer-Entscheid danach:
+    erst eine gemessene Diagnose, dann neue Belohnung (P5), keine Tessa-Partien, bis die Kennwerte
+    aehnlich sind. Bau (Tessa-Umgebung, Ausfluege, Value-Diagnose) bleibt in `ppo_train.py`.
   - **Messpunkte:** u01049 und u01149, je (1) gegen u00949 ohne Suche (`nosearch_match.py`,
     1.000 Paare, Blockgroesse 5, Seed 20265401, mit Logs, Standard-Kennzahlen) und (2) am Ende
     zusaetzlich die P3-Diagnose gegen Tessa @400 (SPRT, zwei frische Seeds).
@@ -445,6 +449,45 @@ reinzubringen."*
     Abweichung davon ist die Wechselwirkung der Phasen. Dazu je Arm die Standard-Kennzahlen, vor
     allem Strafleiste, volle Spalten und Wertungsplatten je Kriterium, damit sichtbar wird, WELCHE
     Kennzahl mit welcher Phase wandert.
+  - **ABGEBROCHEN 2026-11-24 waehrend Arm A0, ohne Ergebnis** (Nutzer: "Die ganzen Tessa tests
+    kannst noch weglassen. Gegen Tessa brauchen wir erst spielen wenn die Kennwerte ähnlich sind";
+    "Bricht sie ab."). Werkzeug (Phasenmaske) bleibt gebaut und getestet.
+
+- **P5 Belohnung: eigene Punkte mit exakten Zwischenbelohnungen und Plattenpotential
+  (vorregistriert 2026-11-24 VOR Bau und Lauf).** Nutzer: "Vielleicht sind die rewards im ppo falsch
+  gewaehlt. Ich wuerd hier auf punktemaximierung gehen und strafleiste mit Minuspunkten ohne cap bei
+  0 Punkten. Der reine Sieg/Niederlage reward kommt mir schwach vor"; "exakte zwischenbelohnungen
+  sind gut und koennen mit Potential aus den wertungsplatten erweitert werden"; "auch schon belohnen
+  wenn sie teilweise erfuellt bzw. Angefangen wurden (zb vertikal reihen)"; "Eigene Punkte. Macht
+  einen Unterschied ob ich 15:10 gewinne oder 75:70". Literatur dazu (Recherche 2026-11-24,
+  Subagenten): KataGo-Ablation ohne Score-/Ownership-Ziele 1,65-mal langsamer; DouZero Standard
+  mittlere Punktdifferenz; beide Berichte setzen das Punkte-Signal auf Platz 1.
+  - **Potential je Sitz:** P(s) = eigene Punkte UNGEKLEMMT (`PlayerBoard::score_unclamped`,
+    board.rs:239, Strafleiste ohne Kappung bei 0) + Plattenpotential Phi(s). Phi = Summe ueber die
+    drei aktiven Wertungsplatten: fuer die Alles-oder-nichts-Kriterien der Fuellgrad mit Exponent 1
+    (`scoring::scoring_progress_alpha(player, ids, 1.0)`, scoring.rs:271: angefangene Reihen,
+    Spalten, Diagonalen, Ecken, Farben zaehlen anteilig, volle exakt mit ihrem echten Wert), fuer die
+    additiven Kriterien (Aeussere Felder, Spezialfelder) ihr echter aktueller Endwertungsbeitrag
+    (Spezialfelder fehlen in `scoring_progress_alpha`). `scoring_progress` (Elo-Anker) bleibt
+    unberuehrt; gelesen wird nur.
+  - **Belohnung je Lern-Entscheid:** r_t = P(nach dem eigenen naechsten Entscheid) - P(jetzt), also
+    die Aenderung seit dem letzten eigenen Entscheid (Tiling-Platzierungen wirken sofort, Ueberlaeufe
+    beim Rundenende, Plattenfortschritt anteilig). Letzter Entscheid: r = Endstand ungeklemmt inkl.
+    Endwertung - P(jetzt); das Potential faellt am Ende weg. Summe ueber die Partie = eigener
+    Endstand ungeklemmt minus Anfangspotential, also exakt die eigene Punktzahl (potentialbasiertes
+    Shaping, Ng et al. 1999: optimale Policy unveraendert). Skalierung 1/100. Kein Sieg-Term, keine
+    Gegnerpunkte (Nutzer-Entscheid "Eigene Punkte").
+  - **Kritiker:** der Punkte-Kopf des Netzes (Ausgabe 3, `pts_out`) sagt den eigenen Endstand voraus;
+    V(t) = Vorhersage - P(t)/100 ist der Restertrag. Ziel: Endstand/100. Skala und Normierung des
+    Kopfs werden beim Bau am Code geprueft und hier nachgetragen. GAE gamma 1, lambda 0,95 wie P2.
+  - **Lauf:** Fortsetzung der Gewichte von u00949 (Pool wie P2), sonst Rezept wie P2, keine Tessa,
+    keine Ausfluege (eine Aenderung je Lauf), Value-Diagnose aus P4 (erklaerte Varianz gegen die
+    Punkte-Returns) im Manifest. 200 Updates (u00950-u01149), 102.400 Partien; Wanduhr
+    `[HERGELEITET]` aus P2 rund 35 s je Update, rund 2 h.
+  - **Messpunkte:** u01049 und u01149 gegen u00949 ohne Suche (`nosearch_match.py`, 1.000 Paare,
+    Blockgroesse 5, Seed 20265401, Logs, Standard-Kennzahlen). Keine Messung gegen Tessa (Nutzer
+    2026-11-24: "Gegen Tessa brauchen wir erst spielen wenn die Kennwerte ähnlich sind"; Massstab fuer
+    "aehnlich" sind die Standard-Kennzahlen aus par.9.6).
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
@@ -459,6 +502,10 @@ reinzubringen."*
   noch nicht; Nutzer-Entscheid ueber das Weitere (z.B. P2 verlaengern, Zusaetze aus par.5,
   Tessa als fester Pool-Gegner). Umgestellt 2026-11-24 von "Netz als Prior in der Suche"; die
   Schwelle ist unveraendert.
+- **P5:** Hauptgroesse eigene Punkte je Partie gegen u00949 (gepaarte Differenz, Block-SE):
+  > +2 SE = mehr Punkte; Siegquote (Block-z) daneben berichtet, weil das Ziel nicht mehr der Sieg
+  ist. Die Kennzahlen werden gegen Tessas Werte aus par.9.6 gestellt (eigene Punkte 72,8,
+  Strafpunkte 6,7, volle Spalten 1,46, Wertungsplatten 14,0), ohne Match gegen Tessa.
 - **P4:** gegen u00949: Block-z > +2,0 an einem Messpunkt = staerker als der P2-Endstand; zwei
   Punkte mit |z| < 2,0 = kein Gewinn durch Tessa und Ausfluege. P3-Diagnose am Ende wie par.5 P3.
   Value-Diagnose beschreibend: steigt die erklaerte Varianz ueber die 200 Updates, und liegt sie nach
