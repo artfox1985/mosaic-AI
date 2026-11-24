@@ -426,6 +426,26 @@ reinzubringen."*
     1.000 Paare, Blockgroesse 5, Seed 20265401, mit Logs, Standard-Kennzahlen) und (2) am Ende
     zusaetzlich die P3-Diagnose gegen Tessa @400 (SPRT, zwei frische Seeds).
 
+- **P3c Phasentausch-Diagnose (vorregistriert 2026-11-24 VOR dem Lauf; Nutzer: "starte eine
+  tiefergehende Diagnose warum wir Tessa so hinterherhinken ... Momentan stehen mir zuviel
+  Vermutungen im Raum ohne echte gemessene Zahlen"):** Wo liegen die rund 20 Punkte aus par.9.6,
+  gemessen statt vermutet? Seite A spielt gegen die volle Tessa @400 (Seite B, alle Phasen) und
+  uebergibt einzelne Phasen an Tessa (`nosearch_match.py --b-tessa --a-tessa-phases`, BatchEnv-
+  Phasenmaske je Tessa-Sitz; Rust-Test `tessa_phase_mask_limits_tessa_to_masked_phases`):
+  - A0: u00949 in allen Phasen (Grundlinie; die P3-Diagnose hatte nur 25 Paare).
+  - A1: u00949 in Startsetzung und Drafting, Tessa im Tiling (`--a-tessa-phases tiling`).
+  - A2: Tessa in Startsetzung und Drafting, u00949 im Tiling (`--a-tessa-phases start,drafting`).
+  Je Arm 100 Paare, Blockgroesse 5, DERSELBE Seed 20265701 (vorher gegrept, unbenutzt), damit die
+  Arme Partie fuer Partie gepaart sind; argmax fuer u00949; mit Logs und Standard-Kennzahlen.
+  Tessas Suche plant in A1/A2 die eigene Fortsetzung mit ihrer eigenen Spielweise; das ist Teil
+  der Diagnose (ein Mischspieler), keine Abweichung.
+  - **Lesart (beschreibend, kein Tor):** Beitrag des Tilings = Margin(A1) - Margin(A0), Beitrag des
+    Draftings samt Startsetzung = Margin(A2) - Margin(A0), je mit gepaarter Block-SE ueber die
+    gemeinsamen Seeds. Additivitaet: Margin(A0) + beide Beitraege gegen 0 (Tessa gegen Tessa); die
+    Abweichung davon ist die Wechselwirkung der Phasen. Dazu je Arm die Standard-Kennzahlen, vor
+    allem Strafleiste, volle Spalten und Wertungsplatten je Kriterium, damit sichtbar wird, WELCHE
+    Kennzahl mit welcher Phase wandert.
+
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
 - **P1 STOP**, wenn die Siegquote gegen das Startnetz nach dem festgelegten Budget auf

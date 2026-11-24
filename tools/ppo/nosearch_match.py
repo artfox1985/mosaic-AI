@@ -193,6 +193,8 @@ def main(argv=None) -> int:
     ap.add_argument("--b-spec", default=None, help="Spec-Datei fuer Tessa (mit --b-tessa)")
     ap.add_argument("--b-sims", type=int, default=400, help="Tessas Sims (mit --b-tessa)")
     ap.add_argument("--b-c-puct", type=float, default=1.5, help="Tessas c_puct (mit --b-tessa)")
+    ap.add_argument("--a-tessa-phases", default="",
+                    help="Phasentausch (P3c, mit --b-tessa): Phasen, die Tessa fuer A spielt (start,drafting,tiling)")
     ap.add_argument("--lookahead-a", action="store_true",
                     help="1-Ply-Vorausschau ueber den Value-Kopf fuer A (P3b), nur mit Temperatur 0")
     ap.add_argument("--lookahead-top-k", type=int, default=None,
@@ -254,6 +256,14 @@ def main(argv=None) -> int:
         if pa != pb:
             raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
         fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
+    phase_bits = {"start": 1, "drafting": 2, "tiling": 4}
+    a_mask = 0
+    for ph in [x for x in args.a_tessa_phases.split(",") if x]:
+        if ph not in phase_bits:
+            raise SystemExit(f"--a-tessa-phases: unbekannte Phase {ph!r}")
+        a_mask |= phase_bits[ph]
+    if a_mask and not args.b_tessa:
+        raise SystemExit("--a-tessa-phases braucht --b-tessa")
     if args.sprt:
         from paired_gating import SPRT_ALPHA, SPRT_BETA, SPRT_P0, SPRT_P1, sprt_bounds, sprt_llr_delta
         sprt_lo, sprt_hi = sprt_bounds(SPRT_ALPHA, SPRT_BETA)
@@ -281,7 +291,11 @@ def main(argv=None) -> int:
         seeds = [s for s in chunk for _ in (0, 1)]
         first = [s % 2 for s in seeds]
         a_seat = np.array([0, 1] * len(chunk), dtype=np.int64)
-        if args.b_tessa:
+        if args.b_tessa and a_mask:
+            # Phasentausch (P3c): beide Sitze Tessa, A nur in seinen Masken-Phasen.
+            masks = [[a_mask, 7] if int(x) == 0 else [7, a_mask] for x in a_seat]
+            env.reset_games(list(range(n)), seeds, first, [2] * n, masks)
+        elif args.b_tessa:
             env.reset_games(list(range(n)), seeds, first, [int(1 - x) for x in a_seat])
         else:
             env.reset(seeds, first)
@@ -294,7 +308,9 @@ def main(argv=None) -> int:
             actions = np.full(n, -1, dtype=np.int64)
             is_tiling = ob.phase == api.PHASE_TILING
             chip_stage = ob.mask[:, chip_ids].any(axis=1)
-            sides = [("a", net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa, args.tiling_a)]
+            tessa_tm = (np.asarray(env.tessa_to_move_all(), dtype=bool) if args.b_tessa
+                        else np.zeros(n, dtype=bool))
+            sides = [("a", net_a, live & (ob.to_move == a_seat) & ~tessa_tm, t_tiling, t_other, fa, args.tiling_a)]
             if not args.b_tessa:
                 sides.append(("b", net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb, args.tiling_b))
             with torch.no_grad():
@@ -335,7 +351,7 @@ def main(argv=None) -> int:
             if args.b_tessa:
                 # Erst nach `step`: dort sind Tessas Partien mit -1 uebersprungen; danach waere in
                 # ihnen schon wieder A am Zug.
-                idx_t = np.nonzero(live & (ob.to_move != a_seat))[0]
+                idx_t = np.nonzero(live & tessa_tm)[0]
                 if idx_t.size:
                     env.tessa_step([int(i) for i in idx_t])
         winners = np.asarray(env.winners(), dtype=np.int64)
@@ -426,6 +442,7 @@ def main(argv=None) -> int:
                              for side in ("a", "b")},
         "lookahead_a": ({"phases": args.lookahead_phases, "top_k": args.lookahead_top_k, "decisions_with": lookahead_decisions["with"],
                          "decisions_without": lookahead_decisions["without"]} if args.lookahead_a else None),
+        "a_tessa_phases": args.a_tessa_phases or None,
         "b_tessa": ({"model": args.b, "spec": args.b_spec, "sims": args.b_sims, "c_puct": args.b_c_puct}
                     if args.b_tessa else None),
         "sprt": ({"p0": SPRT_P0, "p1": SPRT_P1, "alpha": SPRT_ALPHA, "beta": SPRT_BETA,

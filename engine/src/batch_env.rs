@@ -520,6 +520,12 @@ fn choice_to_json(
     }
 }
 
+/// Phasen-Bits der Tessa-Maske (`GameSlot::tessa_phase_mask`).
+const TESSA_PHASE_START: u8 = 1;
+const TESSA_PHASE_DRAFTING: u8 = 2;
+const TESSA_PHASE_TILING: u8 = 4;
+const TESSA_ALL_PHASES: u8 = TESSA_PHASE_START | TESSA_PHASE_DRAFTING | TESSA_PHASE_TILING;
+
 /// Eine Partie der Umgebung.
 struct GameSlot {
     game: Game,
@@ -592,6 +598,10 @@ struct GameSlot {
     /// `auto_advance` oder `step`. Beide Sitze: nur fuer den Gleichheitstest gegen
     /// `run_net_vs_net_arena`.
     tessa_seats: [bool; 2],
+    /// Phasen, in denen Tessa ihren Sitz spielt (Bit 0 Startsetzung, 1 Drafting, 2 Tiling;
+    /// Default alle). In den uebrigen Phasen entscheidet an diesem Sitz `step` (Diagnose
+    /// "Phasentausch", `PREREG_ppo_entity_training.md` par.5, P3c).
+    tessa_phase_mask: [u8; 2],
     /// Zahl der Tessa-Entscheidungen dieser Partie; Zaehler ihres Suchstroms
     /// (`derive_search_seed(seed, tessa_decisions)`). Spielt Tessa beide Sitze,
     /// ist er gleich dem `steps`-Zaehler des `unified_game_loop`.
@@ -659,6 +669,7 @@ impl GameSlot {
             stack_slot_states_by_drawn: [0; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
             applied_log: Vec::new(),
             tessa_seats: [false; 2],
+            tessa_phase_mask: [TESSA_ALL_PHASES; 2],
             tessa_decisions: 0,
         }
     }
@@ -1053,11 +1064,12 @@ impl GameSlot {
         skip_forced: bool,
         start_by_policy: bool,
         record: bool,
-        tessa: Option<([bool; 2], bool)>,
+        tessa: Option<([bool; 2], bool, [u8; 2])>,
     ) {
         *self = GameSlot::new(seed, first_player, extended_nodes);
-        if let Some((seats, ext)) = tessa {
+        if let Some((seats, ext, mask)) = tessa {
             self.tessa_seats = seats;
+            self.tessa_phase_mask = mask;
             for (pi, on) in seats.iter().enumerate() {
                 if *on {
                     self.game.state.extended_action_nodes[pi] = ext;
@@ -1107,6 +1119,7 @@ impl GameSlot {
             stack_slot_states_by_drawn: self.stack_slot_states_by_drawn,
             applied_log: Vec::new(),
             tessa_seats: self.tessa_seats,
+            tessa_phase_mask: self.tessa_phase_mask,
             tessa_decisions: self.tessa_decisions,
         }
     }
@@ -1154,7 +1167,21 @@ impl GameSlot {
 
     /// Ist Tessa am Zug?
     fn tessa_to_move(&self) -> bool {
-        usize::try_from(self.to_move()).ok().is_some_and(|pi| self.tessa_seats[pi])
+        let Some(pi) = usize::try_from(self.to_move()).ok() else { return false };
+        if !self.tessa_seats[pi] {
+            return false;
+        }
+        let st = &self.game.state;
+        let bit = if start_actor(st).is_some() {
+            TESSA_PHASE_START
+        } else {
+            match st.phase {
+                Phase::Drafting => TESSA_PHASE_DRAFTING,
+                Phase::Tiling => TESSA_PHASE_TILING,
+                _ => return false,
+            }
+        };
+        self.tessa_phase_mask[pi] & bit != 0
     }
 
     /// Eine Entscheidung Tessas (siehe [`TessaSide`]) bestimmen und anwenden, danach
@@ -1171,6 +1198,9 @@ impl GameSlot {
             return Err(format!("Tessa nicht am Zug (am Zug: {}, Tessa: {:?})", self.to_move(), self.tessa_seats));
         }
         let seat = self.to_move() as usize;
+        // Zwischenstufen der UMGEBUNG (nicht der Engine): die oeffnet nur `step`. Mit Phasenmaske
+        // uebernimmt Tessa nur an Phasengrenzen, und jede dieser Stufen schliesst innerhalb ihrer
+        // Phase; einen laufenden Engine-Stapelzug (erweiterte Knoten) fuehrt Tessa selbst weiter.
         if self.pending_start.is_some() || self.pending_chips.is_some() || self.stack_stopped {
             return Err("Tessa in einer Zwischenstufe der Umgebung".to_string());
         }
@@ -1615,6 +1645,11 @@ impl BatchEnv {
         Ok((counts, ids, PyBytes::new(py, &f32_to_le_bytes(&planes)), PyBytes::new(py, &f32_to_le_bytes(&flat)), sign, term))
     }
 
+    /// Je Partie: ist Tessa am Zug (Sitz und Phasenmaske)?
+    fn tessa_to_move_all(&self) -> Vec<bool> {
+        self.slots.iter().map(|s| !s.done && s.tessa_to_move()).collect()
+    }
+
     /// Ob Tessas Netz die Erweiterungsknoten traegt (None: nicht geladen).
     #[getter]
     fn tessa_extended_nodes(&self) -> Option<bool> {
@@ -1742,14 +1777,14 @@ impl BatchEnv {
     fn reset(&mut self, py: Python<'_>, seeds: Vec<u64>, first_players: Option<Vec<usize>>) -> PyResult<()> {
         let n = self.slots.len();
         let indices: Vec<usize> = (0..n).collect();
-        self.reset_games(py, indices, seeds, first_players, None)
+        self.reset_games(py, indices, seeds, first_players, None, None)
     }
 
     /// Ausgewaehlte Partien neu starten (fuer fortlaufende Rollouts).
     /// `tessa_seats`: je Partie Tessas Sitz (0/1), 2 = beide (nur Gleichheitstest)
     /// oder -1 (keine Tessa); braucht
     /// `load_tessa`. Tessas Sitz entscheidet nur ueber `tessa_step`.
-    #[pyo3(signature = (indices, seeds, first_players=None, tessa_seats=None))]
+    #[pyo3(signature = (indices, seeds, first_players=None, tessa_seats=None, tessa_phase_masks=None))]
     fn reset_games(
         &mut self,
         py: Python<'_>,
@@ -1757,12 +1792,21 @@ impl BatchEnv {
         seeds: Vec<u64>,
         first_players: Option<Vec<usize>>,
         tessa_seats: Option<Vec<i64>>,
+        tessa_phase_masks: Option<Vec<[u8; 2]>>,
     ) -> PyResult<()> {
         if indices.len() != seeds.len() {
             return Err(PyValueError::new_err("indices und seeds muessen gleich lang sein"));
         }
         let tessa_ext = self.tessa.as_ref().map(|t| t.extended_nodes);
-        let seats: Vec<Option<([bool; 2], bool)>> = match tessa_seats {
+        if let Some(m) = &tessa_phase_masks {
+            if m.len() != seeds.len() {
+                return Err(PyValueError::new_err("tessa_phase_masks muss so lang wie seeds sein"));
+            }
+            if m.iter().flatten().any(|&b| b & !TESSA_ALL_PHASES != 0) {
+                return Err(PyValueError::new_err("Tessa-Phasenmaske: nur Bits 1 (Start), 2 (Drafting), 4 (Tiling)"));
+            }
+        }
+        let seats: Vec<Option<([bool; 2], bool, [u8; 2])>> = match tessa_seats {
             None => vec![None; seeds.len()],
             Some(v) => {
                 if v.len() != seeds.len() {
@@ -1773,7 +1817,11 @@ impl BatchEnv {
                     out.push(match s {
                         -1 => None,
                         0..=2 => match tessa_ext {
-                            Some(ext) => Some(([s == 0 || s == 2, s == 1 || s == 2], ext)),
+                            Some(ext) => Some((
+                                [s == 0 || s == 2, s == 1 || s == 2],
+                                ext,
+                                tessa_phase_masks.as_ref().map(|m| m[out.len()]).unwrap_or([TESSA_ALL_PHASES; 2]),
+                            )),
                             None => return Err(PyValueError::new_err("tessa_seats ohne load_tessa")),
                         },
                         _ => return Err(PyValueError::new_err(format!("Ungueltiger Tessa-Sitz {s}"))),
@@ -1794,7 +1842,7 @@ impl BatchEnv {
             }
             None => vec![0; seeds.len()],
         };
-        let mut todo: Vec<Option<(u64, usize, Option<([bool; 2], bool)>)>> = vec![None; self.slots.len()];
+        let mut todo: Vec<Option<(u64, usize, Option<([bool; 2], bool, [u8; 2])>)>> = vec![None; self.slots.len()];
         for (k, &i) in indices.iter().enumerate() {
             self.check_index(i)?;
             if todo[i].is_some() {
@@ -3226,7 +3274,7 @@ mod tests {
                 let games: Vec<Value> = serde_json::from_str(&raw).unwrap();
                 let arena = &games[0];
                 let mut slot = GameSlot::new(0, 0, true);
-                slot.reset_with_tessa(seed, 0, true, true, true, false, Some(([true, true], ext)));
+                slot.reset_with_tessa(seed, 0, true, true, true, false, Some(([true, true], ext, [TESSA_ALL_PHASES; 2])));
                 let mut guard = 0;
                 while !slot.done {
                     guard += 1;
@@ -3341,5 +3389,56 @@ mod tests {
             }
         }
         assert!(checked > 500 && compared > 5_000 && excluded > 100, "zu wenig abgedeckt: {checked} / {compared} / {excluded}");
+    }
+
+    /// P3c-Abnahme (`PREREG_ppo_entity_training.md` par.5): mit Phasenmaske spielt Tessa ihren
+    /// Sitz NUR in den Phasen der Maske; in den anderen nimmt `step` an diesem Sitz IDs an. Sitz 0
+    /// Tessa nur im Tiling, Sitz 1 Tessa ueberall; die uebrigen Entscheide zufaellig. Keine
+    /// Partie bricht ab (auch nicht an den Phasengrenzen).
+    #[test]
+    fn tessa_phase_mask_limits_tessa_to_masked_phases() {
+        let path = crate::net::test_champion_model_path();
+        let model = path.to_str().unwrap().to_string();
+        let net = crate::net::Net::load_auto(&model).unwrap_or_else(|e| panic!("{model}: {e}"));
+        let ext = crate::net_mcts::net_supports_extended_action_nodes(&net);
+        let t = TessaSide {
+            net: std::sync::Arc::new(net),
+            search_config: crate::net_mcts::SearchConfig::from_env(),
+            sims: 4,
+            c_puct: 1.5,
+            extended_nodes: ext,
+        };
+        let (mut tessa_tiling0, mut policy_drafting0) = (0usize, 0usize);
+        for seed in [5u64, 6, 7] {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset_with_tessa(seed, (seed % 2) as usize, true, true, true, false,
+                Some(([true, true], ext, [TESSA_PHASE_TILING, TESSA_ALL_PHASES])));
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 5_000, "Seed {seed}: Partie endet nicht");
+                let pi = slot.to_move() as usize;
+                let st = &slot.game.state;
+                let tiling = start_actor(st).is_none() && st.phase == Phase::Tiling;
+                if slot.tessa_to_move() {
+                    assert!(pi == 1 || tiling, "Seed {seed}: Tessa ausserhalb ihrer Maske am Zug");
+                    if pi == 0 {
+                        tessa_tiling0 += 1;
+                    }
+                    slot.tessa_decide(&t, true, true, false).expect("Tessa am Zug");
+                } else {
+                    assert!(pi == 0 && !tiling, "Seed {seed}: Policy-Zug an Tessas Stelle (Sitz {pi}, Tiling {tiling})");
+                    policy_drafting0 += 1;
+                    let mut ids: Vec<usize> = slot.choices.iter().map(|(i, _)| *i).collect();
+                    ids.sort_unstable();
+                    ids.dedup();
+                    let id = *ids.choose(&mut rng).unwrap();
+                    slot.step(id, true, true, false);
+                }
+            }
+            assert!(!slot.truncated, "Seed {seed}: {:?}", slot.error);
+        }
+        assert!(tessa_tiling0 > 20 && policy_drafting0 > 50, "{tessa_tiling0} / {policy_drafting0}");
     }
 }
