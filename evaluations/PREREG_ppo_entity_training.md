@@ -236,6 +236,11 @@ reinzubringen."*
     bei gleicher Partienzahl doppelt so viele Schnappschuesse fuer den Pool liefert. Die Kurven
     gegen das Startnetz sind Beschreibung, kein Tor (Lauf 1 liegt dort bei z > +30).
 - **P2 Langer Lauf:** nur wenn P1 eine steigende Kurve zeigt.
+  **Rezept-Entscheid (Nutzer 2026-11-24, "512, schneller"):** P2 laeuft mit 512 Partien je Update
+  und den in Partien gleich gehaltenen Fristen von Lauf 2 (`--kl-decay-updates 25
+  --pool-snapshot-every 5 --checkpoint-every 5`), weil Lauf 2 bei gleicher Staerke (par.9.3) 22 %
+  weniger Wanduhr brauchte. Vor dem Start offen: Laenge, Messpunkte und die Baupunkte aus P1
+  (Partie-Logs fuer die Standard-Kennzahlen, Tiling-Abweichung vom Loeser).
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
   gelten.
@@ -601,8 +606,8 @@ Lauf 1 1030:970 Partien (0,5150), Block-z +1,34, Punkte 51,24 gegen 50,30, Margi
 **Verdikt nach Leseregel par.5: GLEICH** (|z| < 2,0). Nach der Regel bleibt Lauf 1 (256 je Update)
 das Rezept. Nebenbefund, kein Teil der Leseregel: Lauf 2 brauchte fuer dieselben 76.800 Partien
 4.852,5 s Wanduhr gegen 6.256,7 s (-22 %; Umgebung 1.426 gegen 1.646 s, Netz 1.597 gegen 2.714 s,
-Update 1.801 gegen 1.860 s). Der Gewinn sitzt im Netzaufruf (groessere Stapel auf der GPU). Ob das
-den Vorteil "doppelt so viele Pool-Schnappschuesse" aufwiegt, ist Nutzer-Entscheid vor P2.
+Update 1.801 gegen 1.860 s). Der Gewinn sitzt im Netzaufruf (groessere Stapel auf der GPU). Nutzer-
+Entscheid 2026-11-24 ("512, schneller"): P2 laeuft mit 512 je Update (par.5).
 
 **Manifest** (Grundmenge je Fenster 12 Updates = 6.144 Partien; Stapelziehungen auf 256 Partien
 umgerechnet, damit mit par.9.2 vergleichbar): Entropie 0,575 (Updates 0-11) -> 0,472 (137-149);
