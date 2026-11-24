@@ -2613,7 +2613,7 @@ fn determinize_hidden_information<R: Rng + ?Sized>(state: &mut GameState, rng: &
 /// nimmt, determinisiert aus der Sicht der FALSCHEN Seite. Die
 /// Bestandsaufrufer gehen ueber den Wrapper darueber und sind damit
 /// byte-identisch.
-fn determinize_hidden_information_for<R: Rng + ?Sized>(
+pub(crate) fn determinize_hidden_information_for<R: Rng + ?Sized>(
     state: &mut GameState,
     viewer: usize,
     rng: &mut R,

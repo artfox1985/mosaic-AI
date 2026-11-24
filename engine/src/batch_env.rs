@@ -1072,6 +1072,86 @@ impl GameSlot {
         self.auto_advance(skip_forced, start_by_policy, record);
     }
 
+    /// Unabhaengige Kopie mit frisch gesetztem Partie-RNG (`StdRng` ist nicht
+    /// klonbar). Zieht der Zustand danach aus dem RNG (`EndTiling`, Rundenwechsel),
+    /// ist das NICHT der Strom des Originals -- genau das will die Vorausschau
+    /// (`successors`): sie darf die echte Zukunft nicht sehen.
+    fn fork_with_rng(&self, rng_seed: u64) -> GameSlot {
+        GameSlot {
+            game: Game { state: self.game.state.clone() },
+            rng: StdRng::seed_from_u64(rng_seed),
+            seed: self.seed,
+            first_player: self.first_player,
+            pending_start: self.pending_start,
+            stack_stopped: self.stack_stopped,
+            pending_chips: self.pending_chips,
+            chip_picks: self.chip_picks,
+            chip_finishes: self.chip_finishes,
+            chip_allocations_applied: self.chip_allocations_applied,
+            chip_allocations_non_greedy: self.chip_allocations_non_greedy,
+            known_drawn_mask: self.known_drawn_mask,
+            stack_draws: self.stack_draws,
+            stack_draws_own_block: self.stack_draws_own_block,
+            stack_draws_foreign_block: self.stack_draws_foreign_block,
+            choices: self.choices.clone(),
+            distinct_ids: self.distinct_ids,
+            done: self.done,
+            truncated: self.truncated,
+            error: self.error.clone(),
+            final_rewards: self.final_rewards,
+            decisions: self.decisions,
+            forced: self.forced,
+            id_collisions: self.id_collisions,
+            tiling_id_collisions: self.tiling_id_collisions,
+            stack_slot_id_collisions: self.stack_slot_id_collisions,
+            stack_slot_states_by_drawn: self.stack_slot_states_by_drawn,
+            applied_log: Vec::new(),
+            tessa_seats: self.tessa_seats,
+            tessa_decisions: self.tessa_decisions,
+        }
+    }
+
+    /// 1-Ply-Vorausschau (`PREREG_ppo_entity_training.md` par.5, P3b): je
+    /// verschiedener legaler ID die Folgepartie nach dieser Entscheidung samt
+    /// erzwungener Folgeentscheidungen (wie `step`). Vorher wird EINE Kopie aus
+    /// Sicht des Ziehenden determinisiert (`determinize_hidden_information_for`,
+    /// dieselbe Funktion wie Tessas Suchwurzel) und ihr RNG neu gesetzt; alle
+    /// Kandidaten starten von dieser Kopie (gemeinsame Zufallszahlen).
+    /// `None` in den ausgeschlossenen Zustaenden: Partieende, Startsetzung,
+    /// laufender Stapelzug (dort mischt die Determinisierung die gezogenen Platten
+    /// nicht, par.8a Punkt 1f), Chip-Stufe, Tessa am Zug.
+    fn successors(&self, det_seed: u64, skip_forced: bool, start_by_policy: bool) -> Option<Vec<(usize, GameSlot)>> {
+        let st = &self.game.state;
+        if self.done
+            || start_actor(st).is_some()
+            || in_stack_draw(st)
+            || self.stack_stopped
+            || self.pending_chips.is_some()
+            || self.pending_start.is_some()
+            || self.tessa_to_move()
+        {
+            return None;
+        }
+        let actor = st.current_player;
+        let mut det_rng = StdRng::seed_from_u64(det_seed);
+        let mut base = self.fork_with_rng(det_seed ^ 0x1A_7E_57_00_D1CE);
+        crate::net_mcts::determinize_hidden_information_for(&mut base.game.state, actor, &mut det_rng);
+        let mut ids: Vec<usize> = Vec::new();
+        for (id, _) in &self.choices {
+            if !ids.contains(id) {
+                ids.push(*id);
+            }
+        }
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            let mut c = base.fork_with_rng(det_seed ^ 0x1A_7E_57_00_D1CE);
+            c.applied_log = Vec::new();
+            c.step(id, skip_forced, start_by_policy, false);
+            out.push((id, c));
+        }
+        Some(out)
+    }
+
     /// Ist Tessa am Zug?
     fn tessa_to_move(&self) -> bool {
         usize::try_from(self.to_move()).ok().is_some_and(|pi| self.tessa_seats[pi])
@@ -1460,6 +1540,79 @@ impl BatchEnv {
         let extended_nodes = crate::net_mcts::net_supports_extended_action_nodes(&net);
         self.tessa = Some(TessaSide { net: std::sync::Arc::new(net), search_config, sims, c_puct, extended_nodes });
         Ok(())
+    }
+
+    /// 1-Ply-Vorausschau (P3b, `GameSlot::successors`) fuer die Partien `indices`.
+    /// Rueckgabe `(counts, ids, planes, flat, sign, terminal)`: je Partie die Zahl ihrer
+    /// Kandidaten (0 = Zustand ohne Vorausschau), dann je Kandidat in dieser Reihenfolge
+    /// die ID, die Beobachtung der Folgestellung (Bytes wie `observe`, Ego-Sicht des dort
+    /// Ziehenden), `sign` = +1, wenn dort wieder der Ziehende am Zug ist, sonst -1, und
+    /// `terminal` = Ergebnis fuer den Ziehenden (+1/-1), wenn die Partie endete, sonst NaN.
+    /// `salt` geht in den Determinisierungs-Seed (Partie-Seed, Entscheidungszaehler).
+    #[allow(clippy::type_complexity)]
+    #[pyo3(signature = (indices, salt=0))]
+    fn lookahead_observations<'py>(
+        &self,
+        py: Python<'py>,
+        indices: Vec<usize>,
+        salt: u64,
+    ) -> PyResult<(Vec<usize>, Vec<i64>, Bound<'py, PyBytes>, Bound<'py, PyBytes>, Vec<f32>, Vec<f32>)> {
+        for &i in &indices {
+            self.check_index(i)?;
+        }
+        let pw = self.planes_channels * PLANE_CELLS;
+        let fw = self.flat_width;
+        let (skip, sbp) = (self.skip_forced, self.start_by_policy);
+        let slots = &self.slots;
+        let pool = &self.pool;
+        type Cand = (i64, Vec<f32>, Vec<f32>, f32, f32);
+        let per_game: Vec<Result<Vec<Cand>, String>> = py.detach(|| {
+            run_in_pool(pool, || {
+                indices
+                    .par_iter()
+                    .map(|&i| {
+                        let s = &slots[i];
+                        let det_seed = crate::net_mcts::derive_search_seed(
+                            s.seed ^ salt,
+                            u64::from(s.decisions) + u64::from(s.forced),
+                        );
+                        let actor = s.game.state.current_player;
+                        let Some(succ) = s.successors(det_seed, skip, sbp) else { return Ok(Vec::new()) };
+                        let mut out = Vec::with_capacity(succ.len());
+                        for (id, c) in succ {
+                            if c.truncated {
+                                return Err(format!("Partie {i}, Kandidat {id}: {:?}", c.error));
+                            }
+                            let mut p = vec![0f32; pw];
+                            let mut f = vec![0f32; fw];
+                            let mut m = vec![0u8; NUM_ACTIONS];
+                            let (sign, term) = if c.done {
+                                (1.0, c.final_rewards[actor])
+                            } else {
+                                c.write_observation(&mut p, &mut f, &mut m);
+                                (if c.to_move() as usize == actor { 1.0 } else { -1.0 }, f32::NAN)
+                            };
+                            out.push((id as i64, p, f, sign, term));
+                        }
+                        Ok(out)
+                    })
+                    .collect()
+            })
+        });
+        let mut counts = Vec::with_capacity(indices.len());
+        let (mut ids, mut planes, mut flat, mut sign, mut term) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for r in per_game {
+            let cands = r.map_err(PyValueError::new_err)?;
+            counts.push(cands.len());
+            for (id, p, f, sg, t) in cands {
+                ids.push(id);
+                planes.extend_from_slice(&p);
+                flat.extend_from_slice(&f);
+                sign.push(sg);
+                term.push(t);
+            }
+        }
+        Ok((counts, ids, PyBytes::new(py, &f32_to_le_bytes(&planes)), PyBytes::new(py, &f32_to_le_bytes(&flat)), sign, term))
     }
 
     /// Ob Tessas Netz die Erweiterungsknoten traegt (None: nicht geladen).
@@ -2260,38 +2413,7 @@ mod tests {
         /// `EndTiling`/Rundenwechsel gezogen, also nie nach einer ersten
         /// Stufe, fuer die die Kopie gebaut wird.
         fn fork(&self) -> GameSlot {
-            GameSlot {
-                game: Game { state: self.game.state.clone() },
-                rng: StdRng::seed_from_u64(self.seed),
-                seed: self.seed,
-                first_player: self.first_player,
-                pending_start: self.pending_start,
-                stack_stopped: self.stack_stopped,
-                pending_chips: self.pending_chips,
-                chip_picks: self.chip_picks,
-                chip_finishes: self.chip_finishes,
-                chip_allocations_applied: self.chip_allocations_applied,
-                chip_allocations_non_greedy: self.chip_allocations_non_greedy,
-                known_drawn_mask: self.known_drawn_mask,
-                stack_draws: self.stack_draws,
-                stack_draws_own_block: self.stack_draws_own_block,
-                stack_draws_foreign_block: self.stack_draws_foreign_block,
-                choices: self.choices.clone(),
-                distinct_ids: self.distinct_ids,
-                done: self.done,
-                truncated: self.truncated,
-                error: self.error.clone(),
-                final_rewards: self.final_rewards,
-                decisions: self.decisions,
-                forced: self.forced,
-                id_collisions: self.id_collisions,
-                tiling_id_collisions: self.tiling_id_collisions,
-                stack_slot_id_collisions: self.stack_slot_id_collisions,
-                stack_slot_states_by_drawn: self.stack_slot_states_by_drawn,
-                applied_log: Vec::new(),
-                tessa_seats: self.tessa_seats,
-                tessa_decisions: self.tessa_decisions,
-            }
+            self.fork_with_rng(self.seed)
         }
 
         fn observe_flat(&self, flat_width: usize) -> Vec<f32> {
@@ -3123,5 +3245,101 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// P3b-Abnahme (`PREREG_ppo_entity_training.md` par.5): `successors` liefert je
+    /// verschiedener legaler ID genau eine Folgepartie; in den ausgeschlossenen
+    /// Zustaenden (Startsetzung, Stapelzug, Chip-Stufe) keine. Fuer Entscheidungen
+    /// ohne Zufallszug (kein Ziehen, kein Rundenwechsel bis zur Folgestellung) ist die
+    /// Sicht des Ziehenden auf die Folgestellung (Flachvektor und Planes) GLEICH der nach
+    /// `step` auf der echten Partie: die Determinisierung aendert nur, was er nicht sieht. Das Original bleibt
+    /// per `&self` unveraendert.
+    #[test]
+    fn successors_match_real_step_on_visible_information() {
+                let (mut checked, mut compared, mut excluded) = (0usize, 0usize, 0usize);
+        for seed in 0..12u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, true, true, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0xA11);
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 5_000);
+                let st = &slot.game.state;
+                let must_exclude = start_actor(st).is_some()
+                    || in_stack_draw(st)
+                    || slot.stack_stopped
+                    || slot.pending_chips.is_some();
+                match slot.successors(seed.wrapping_mul(31).wrapping_add(guard), true, true) {
+                    None => {
+                        assert!(must_exclude, "Seed {seed}: Vorausschau ohne Grund ausgeschlossen");
+                        excluded += 1;
+                    }
+                    Some(succ) => {
+                        assert!(!must_exclude, "Seed {seed}: Vorausschau in ausgeschlossenem Zustand");
+                        let mut ids: Vec<usize> = slot.choices.iter().map(|(i, _)| *i).collect();
+                        ids.sort_unstable();
+                        ids.dedup();
+                        let mut got: Vec<usize> = succ.iter().map(|(i, _)| *i).collect();
+                        got.sort_unstable();
+                        assert_eq!(got, ids, "Seed {seed}: Kandidaten = verschiedene legale IDs");
+                        checked += 1;
+                        for (id, c) in &succ {
+                            assert!(!c.truncated, "Seed {seed}, ID {id}: {:?}", c.error);
+                            let choice = slot.choices.iter().find(|(i, _)| i == id).unwrap().1.clone();
+                            let actor = st.current_player;
+                            let view = |g: &GameSlot| {
+                                let mut v = g.game.state.clone();
+                                v.current_player = actor;
+                                let mut f = state_to_features_direct(&v);
+                                f.extend(state_to_planes_direct(&v));
+                                f
+                            };
+                            let mut real = slot.fork();
+                            real.step(*id, true, true, false);
+                            // Zufallsmomente erkennen, ohne sie aufzuzaehlen: derselbe Zug auf einer
+                            // Kopie mit anderem RNG; weicht die Sicht ab, hat der Zug gezogen
+                            // (Stapel, Rundenwechsel, Neuziehen einer Manufaktur). Dazu das Aufdecken
+                            // verdeckter Bonus-Chips: die hat die Determinisierung gemischt, ihre
+                            // Farbe steht erst nach dem Aufdecken im Vektor (features.rs `chip_mask`).
+                            let mut real2 = slot.fork_with_rng(slot.seed ^ 0x5EED_2);
+                            real2.step(*id, true, true, false);
+                            // Verdeckte Chips auf Manufakturen: aufgedeckt ODER vom Nehmenden
+                            // eingesammelt, beides ein Zug ins Verdeckte.
+                            let hidden_chips =
+                                |g: &GameState| g.factories.iter().filter(|f| f.bonus_chip.is_some() && !f.bonus_chip_revealed).count();
+                            let random = matches!(choice, Choice::Draft(Action::DrawStackPeek) | Choice::TilingEnd)
+                                || hidden_chips(&real.game.state) != hidden_chips(st)
+                                || real.done != real2.done
+                                || (!real.done && view(&real) != view(&real2));
+                            let same_round = !c.done
+                                && !real.done
+                                && c.game.state.round_number == st.round_number
+                                && real.game.state.round_number == st.round_number
+                                && !in_stack_draw(&c.game.state)
+                                && !in_stack_draw(&real.game.state);
+                            if !random && same_round {
+                                assert_eq!(c.to_move(), real.to_move(), "Seed {seed}, ID {id}: Zugrecht");
+                                // Sicht des ZIEHENDEN auf die Folgestellung: sie darf sich nicht
+                                // aendern. (Die Sicht des Gegners darf es: die Determinisierung aus
+                                // Sicht des Ziehenden mischt dessen Rueckgabeblock in sich, den der
+                                // Gegner kennt, der Ziehende nicht; Abschnitte 15/18 des Vektors.)
+                                let (oc, orl) = (view(c), view(&real));
+                                let diff: Vec<(usize, f32, f32)> =
+                                    (0..oc.len()).filter(|&k| oc[k] != orl[k]).map(|k| (k, oc[k], orl[k])).collect();
+                                assert!(diff.is_empty(), "Seed {seed}, ID {id}: Beobachtung weicht ab an {diff:?}");
+                                compared += 1;
+                            }
+                        }
+                    }
+                }
+                let mut ids: Vec<usize> = slot.choices.iter().map(|(i, _)| *i).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, true, true, false);
+            }
+        }
+        assert!(checked > 500 && compared > 5_000 && excluded > 100, "zu wenig abgedeckt: {checked} / {compared} / {excluded}");
     }
 }
