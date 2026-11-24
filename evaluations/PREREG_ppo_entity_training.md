@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, 5:45, rund -20 Punkte. 1-Ply-Vorausschau ueber alle Zuege schadet (Rauchtest, par.5); Top-3-Variante P3b-k vorregistriert, offen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5. P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, rund -20 Punkte. 1-Ply-Vorausschau ueber den Value-Kopf schadet, auch unter den Top-3 der Policy: 34,1 % gegen dieselbe Policy ohne, Block-z -14,4 (par.9.7). -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -962,4 +962,45 @@ Richtung, keine Schaetzung mit enger Unsicherheit.
 
 **Laufzeit:** je Seed rund 265-269 s fuer den ersten Stapel (40 Partien parallel, davon 20 bzw. 30
 gewertet), also rund 6,7 s Wanduhr je Partie bei 40 Umgebungen; `laufzeit` im Artefakt.
+
+### par.9.7 P3b-k: Top-3-Vorausschau schadet (2026-11-24)
+
+Durchfuehrung wie in par.5 (P3b-k) vorregistriert: `nosearch_match.py --lookahead-a
+--lookahead-top-k 3`, A = u00949 mit Vorausschau (beide Phasen), B = u00949 ohne, 1.000 Paare,
+Blockgroesse 5, Seed 20265401, mit Logs. Artefakte
+`evaluations/artifacts/ppo_p2/p3bk_u00949_top3_vs_plain{,_metrics}.json`. Entscheidungen mit
+Vorausschau 153.062, ohne 26.890 (Startsetzung, Stapelzug, Chip-Stufe, erzwungene ausgenommen).
+
+**Ergebnis:** 681:1319 fuer die Vorausschau (0,3405), Block-z -14,37 ueber 200 Bloecke; Punkte
+49,84 gegen 60,38, Margin -10,54 (Block-SE 0,57). **Verdikt nach Leseregel par.6 (P3b-k): die
+Vorausschau schadet.** Messung 2-k (gegen Tessa) entfaellt, wie vorregistriert (nur bei Block-z
+> +2,0).
+
+Standard-Kennzahlen (Grundmenge 2.000 Partien, je Partie und Seite, Differenz A - B mit Block-SE):
+
+| Kennzahl | mit Top-3-Vorausschau | ohne | Differenz (Block-SE) |
+| --- | --- | --- | --- |
+| eigene Punkte / Margin | 49,84 / -10,54 | 60,38 / +10,54 | -10,54 (0,57) |
+| Strafpunkte / direkt auf die Strafleiste | 13,90 / 1,66 | 12,42 / 1,10 | +1,48 (0,24) / +0,56 (0,04) |
+| Ueberlauf-Ereignisse | 4,25 | 4,78 | -0,53 (0,07) |
+| volle Spalten / Spalten >= 4 | 0,690 / 2,24 | 0,939 / 2,31 | -0,25 (0,03) / -0,06 (0,02) |
+| volle Zeilen / Zeilen >= 4 | 0,089 / 2,23 | 0,054 / 2,37 | +0,04 (0,01) / -0,14 (0,02) |
+| Wertungsplatten gesamt | 6,38 | 7,68 | -1,31 (0,21) |
+| Tiling-Punkte Runde 2 / 3 / 4 / 5 | 8,6 / 11,7 / 14,5 / 17,3 | 10,2 / 13,5 / 16,1 / 17,9 | -1,6 / -1,8 / -1,6 / -0,7 |
+
+Je Kriterium: Vertikale Reihen 5,71 gegen 7,87, Spezialfelder -10,47 gegen -9,12, die uebrigen
+Kriterien innerhalb von 0,3 Punkten. Die Vorausschau tauscht also Ueberlaeufe (-0,53 Ereignisse)
+gegen mehr bewusste Strafleisten-Nahmen und weniger volle Spalten; unter dem Strich verliert sie
+in jeder Runde ab Runde 2 Tiling-Punkte.
+
+**Einordnung `[HERGELEITET]`:** dasselbe Muster wie im Rauchtest ueber alle Zuege (par.5), nur
+schwaecher: der Value-Kopf bewertet Folgestellungen schlechter, als die Policy die Zuege ordnet.
+Er ist auf den Stellungen trainiert, die die eigene Policy erzeugt (PPO-Rollouts), und die
+Unterschiede zwischen den Top-3-Zuegen liegen offenbar unter seiner Aufloesung oder in genau den
+Stellungen, die er selten sieht. Ein Value-Kopf, der auch abweichende Zuege kennt (Ausfluege in
+den Rollouts), waere die Voraussetzung, bevor eine Vorausschau wieder geprueft wird.
+
+**Laufzeit:** 317,7 s fuer 2.000 Partien = 0,159 s je Partie (alle Kerne, Netz cuda), gegen
+0,045-0,057 s ohne Vorausschau (par.9.5): Faktor rund 3 mit Top-3 (die Umgebung baut weiter alle
+Folgestellungen), rund 9 im Rauchtest ueber alle Zuege.
 

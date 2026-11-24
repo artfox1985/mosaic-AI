@@ -64,6 +64,7 @@ Heuristik bzw. Netz gegen Heuristik, gleiche Sims), nicht das Werkzeug.
 | PPO-Training Entity, 256 Partien je Update (`ppo_train.py`, P1 Lauf 1, 2026-11-24) | 300 Updates, 76.800 Partien | 0 = alle Kerne, Netz cuda | **6.257 s** = 20,9 s je Update, 0,082 s je Partie (Umgebung 1.646 s, Netz 2.714 s, Update 1.860 s) |
 | `nosearch_match.py --log-games` mit Loeser-Abfrage bzw. Loeser-Arm (2026-11-24) | 2.000 Partien | 0 = alle Kerne, Netz cuda | **101-104 s** = 0,05 s je Partie (ohne beides 65-70 s) |
 | PPO-Training Entity, 512 Partien je Update (P1 Lauf 2, 2026-11-24) | 150 Updates, 76.800 Partien | 0 = alle Kerne, Netz cuda | **4.853 s** = 32,4 s je Update, 0,063 s je Partie (Umgebung 1.426 s, Netz 1.597 s, Update 1.801 s) |
+| `nosearch_match.py --lookahead-a --lookahead-top-k 3` (P3b-k, 2026-11-24) | 2.000 Partien | 0 = alle Kerne, Netz cuda | **317,7 s** = 0,159 s je Partie (ohne Vorausschau 0,05 s; ueber alle Zuege 0,44 s im Rauchtest) |
 | `nosearch_match.py --b-tessa`: PPO-Netz ohne Suche gegen Tessa @400 (Probe 2026-11-24) | 20 Partien, 20 Umgebungen | 0 = alle Kerne, Netz cuda, Tessa tract | **156 s** = 7,8 s je Partie |
 | `paired_gating.py`: Entity-PPO-Netz @400 gegen Tessa @400 (Probe 2026-11-24) | 20 Partien | 10 | **520,5 s** = 26,0 s je Partie |
 | PPO-Training Entity, 512 Partien je Update (P2, Fortsetzung, 2026-11-24) | 800 Updates, 409.600 Partien | 0 = alle Kerne, Netz cuda | **28.208 s** = 35,3 s je Update, 0,069 s je Partie (Umgebung 8.896 s, Netz 9.478 s, Update 9.665 s) |
