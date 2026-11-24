@@ -297,6 +297,10 @@ def main(argv=None) -> int:
                     sprt_state["decision"] = "H1 (obere Schranke)" if upper else "H0 (untere Schranke)"
                     sprt_state["stop_block"] = b + 1
                     del per_pair[(b + 1) * bs_:]
+                    # Auch die Partie-Logs der verworfenen Paare (sonst laesen die
+                    # Standard-Kennzahlen eine andere Grundmenge als die Wertung; so am
+                    # 2026-11-24 in der P3-Diagnose passiert).
+                    games_log[:] = [g for g in games_log if g["pair_index"] < len(per_pair)]
                     break
         done_pairs = len(per_pair)
         aw = sum(p["a_wins"] for p in per_pair)

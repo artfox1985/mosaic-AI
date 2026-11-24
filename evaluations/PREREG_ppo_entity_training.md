@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach. Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3-Arena gebaut und abgenommen (par.5), P3 offen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 beide Seeds an der unteren SPRT-Schranke, 5:45, rund -20 Punkte (Wertungsplatten, Spalten, Strafleiste). Kein GO; Weiteres Nutzer-Entscheid. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -838,4 +838,55 @@ Tessa @400" umgestellt (par.5, par.6), VOR jeder P3-Partie.
 
 **Laufzeit:** Matches ohne Logs 89-114 s je 2.000 Partien (0,045-0,057 s je Partie, alle Kerne,
 Netz cuda), mit Logs plus Loeser 98-111 s; Kennzahlen-Auswertung 6,2-6,5 s einkernig.
+
+### par.9.6 P3-Diagnose: u949 ohne Suche gegen Tessa @400, untere Schranke (2026-11-24)
+
+Durchfuehrung wie in par.5 (P3, Diagnose) vorregistriert: `tools/ppo/nosearch_match.py --b-tessa
+--sprt`, A = `ppo_p2/ppo_u00949.pth` ohne Suche (argmax), B = Tessa
+(`alphazero_v35-b16_brierbest.onnx`, Spec `v35-b16_brierbest.spec.json`, 400 Sims, c_puct 1,5),
+gepaart mit Seitentausch, Blockgroesse 5, SPRT p0 0,5 / p1 0,65, alpha = beta = 0,05, Deckel 200
+Paare, Arena-Seeds 20265601 und 20265602 (vorher gegrept, unbenutzt), 40 Umgebungen. Artefakte
+`evaluations/artifacts/ppo_p2/p3_diag_u00949_vs_tessa_seed{20265601,20265602}{,_metrics}.json`.
+
+| Seed | Paare | A : B | A fegt / B fegt / geteilt | LLR | Punkte A / B | Margin (Block-SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20265601 | 10 | 0 : 20 | 0 / 10 / 0 | -3,57 | 52,70 / 76,75 | -24,05 (0,05) |
+| 20265602 | 15 | 5 : 25 | 0 / 10 / 5 | -3,57 | 52,37 / 70,23 | -17,87 (4,53) |
+| gepoolt | 25 | 5 : 45 | 0 / 20 / 5 | | 52,50 / 72,84 | -20,3 (beschreibend) |
+
+**Verdikt: untere Schranke in beiden Seeds** (nach 2 bzw. 3 Bloecken). Das PPO-Netz ohne Suche
+spielt nicht auf dem Niveau p1 gegen Tessa; die volle Arena entfaellt (par.5), kein GO nach par.6.
+Laut par.6: das Netz ersetzt Tessa noch nicht, Weiteres Nutzer-Entscheid. Block-z ist bei Seed
+20265601 nicht definiert (alle Bloecke 0 %, Streuung 0), bei Seed 20265602 -10,0 (3 Bloecke).
+
+**Werkzeugfehler, behoben vor der Auswertung:** `--sprt` verwarf die Paare hinter dem Stopp-Block
+bei Siegquote und Punkten, liess aber ihre Partie-Logs im Artefakt; die Standard-Kennzahlen lasen
+damit 40 statt 20 bzw. 30 Partien. Behoben in `nosearch_match.py` (Logs werden mitgekuerzt), die
+beiden Artefakte nachtraeglich auf `pair_index < pairs` gefiltert (Feld `games_filter_note`), die
+Kennzahlen danach neu gerechnet. Die Zahlen hier sind die gefilterten.
+
+**Standard-Kennzahlen** (gepoolt ueber beide Seeds, Grundmenge 50 Partien = 25 Paare, Einheit je
+Partie und Seite, Gewichte 20/30 Partien; Gegenproben Spalten und Zeilen ohne Verstoss; je Seed mit
+Block-SE in den Bericht-JSONs):
+
+| Kennzahl | u949 ohne Suche | Tessa @400 | Differenz |
+| --- | --- | --- | --- |
+| eigene Punkte / Margin | 52,5 / -20,3 | 72,8 / +20,3 | -20,3 |
+| Wertungsplatten gesamt | 7,4 | 14,0 | -6,6 |
+| Tiling-Punkte Runde 2-5 | | | rund -8,7 (Seed 1 -9,6, Seed 2 -8,2) |
+| Strafpunkte / Ueberlauf-Ereignisse | 12,2 / 4,9 | 6,7 / 2,5 | +5,5 / +2,4 |
+| volle Spalten / Spalten >= 4 | 0,58 / 2,02 | 1,46 / 2,80 | -0,88 / -0,78 |
+| volle Zeilen / Zeilen >= 4 | 0,00 / 1,96 | 0,20 / 2,76 | -0,20 / -0,80 |
+
+Je Kriterium (Mittel ueber die Seiten, in denen es aktiv war, n 10-28 Seiten): Eckplatten 5,9
+gegen 11,3, Vertikale Reihen 5,7 gegen 10,2, Mehrfarbige Felder 2,4 gegen 5,4, Aeussere Felder
+9,8 gegen 11,3, Spezialfelder -9,2 gegen -9,4. Der Rueckstand liegt damit in drei Posten von
+aehnlicher Groesse: Wertungsplatten (vor allem Eckplatten, Vertikale Reihen und die vollen
+Spalten dahinter), Tiling-Punkte in den Runden 2-5 und die Strafleiste. Direkt auf die
+Strafleiste nimmt u949 nicht oefter als Tessa; die Strafpunkte kommen aus Ueberlaeufen (zu viele
+Steine fuer die bediente Musterreihe). Die Stichprobe ist klein (25 Paare); die Kennzahlen sind
+Richtung, keine Schaetzung mit enger Unsicherheit.
+
+**Laufzeit:** je Seed rund 265-269 s fuer den ersten Stapel (40 Partien parallel, davon 20 bzw. 30
+gewertet), also rund 6,7 s Wanduhr je Partie bei 40 Umgebungen; `laufzeit` im Artefakt.
 
