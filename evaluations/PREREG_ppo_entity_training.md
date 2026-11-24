@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 Lauf 1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % der Partien nach 300 Updates (Block-z +45,1, n = 2.000), Kurve ab Update 200 fast flach; Gegner war nur das Startnetz, das im Pool sass. Lauf 2 (512 Partien je Update) vorregistriert par.5. P0 abgenommen par.9.1. Entscheidend bleibt P3 gegen Tessa. -->
+<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % nach 76.800 Partien (Block-z +45,1), ab rund 50.000 Partien fast flach; Gegner nur das Startnetz (im Pool). 512 statt 256 Partien je Update GLEICH (par.9.3, direkt z +1,34), 22 % weniger Wanduhr. P0 par.9.1. Entscheidend bleibt P3 gegen Tessa. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -575,4 +575,47 @@ Partie-Logs schreibt (par.5); das bleibt Baupunkt vor P2.
 Partie; Umgebung 1.646 s, Netz 2.714 s, Update 1.860 s). Jede Messung 65-70 s fuer 2.000 Partien
 (0,033 s je Partie). Mit 512 Partien je Rollout in der Messung gegen 256 im Training ist die
 Messung je Partie schneller (nur Vorwaertsrechnung, kein Update).
+
+### par.9.3 P1 Lauf 2: 512 Partien je Update, GLEICH (2026-11-24)
+
+Lauf `tools/chains/ppo_p1_run2.ps1` wie in par.5 vorregistriert (512 Partien je Update, 150
+Updates = 76.800 Partien, Fristen in Partien gleich Lauf 1). Artefakte
+`evaluations/artifacts/ppo_p1_run2/`. 0 abgeschnitten, 0 ID-Kollisionen, kein Fruehstopp.
+
+**Messung** (wie par.9.2: argmax ohne Suche, je 1.000 Paare = 2.000 Partien, 200 Bloecke zu 5
+Paaren, Seed 20265401; Spalte "Partien" = gespielte Trainingspartien bis zum Schnappschuss):
+
+| Schnappschuss | Partien | PPO:Start | Anteil | Block-z | Punkte PPO | Punkte Start | Margin (Block-SE) | Lauf 1 bei gleicher Partienzahl |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| u00024 | 12.800 | 1565:435 | 0,7825 | +29,50 | 47,83 | 31,76 | +16,07 (0,48) | 0,7955 |
+| u00049 | 25.600 | 1613:387 | 0,8065 | +31,20 | 49,43 | 31,82 | +17,61 (0,51) | 0,8245 |
+| u00074 | 38.400 | 1667:333 | 0,8335 | +40,15 | 50,23 | 30,94 | +19,30 (0,46) | 0,8315 |
+| u00099 | 51.200 | 1655:345 | 0,8275 | +35,54 | 51,92 | 30,80 | +21,12 (0,52) | 0,8490 |
+| u00124 | 64.000 | 1705:295 | 0,8525 | +43,62 | 52,75 | 30,59 | +22,16 (0,46) | 0,8520 |
+| u00149 | 76.800 | 1713:287 | 0,8565 | +44,52 | 52,99 | 30,43 | +22,56 (0,48) | 0,8555 |
+
+**Direkter Vergleich der Endstaende** (`match_run2_u00149_vs_run1_u00299.json`): Lauf 2 gegen
+Lauf 1 1030:970 Partien (0,5150), Block-z +1,34, Punkte 51,24 gegen 50,30, Margin +0,94 (Block-SE
+0,52).
+
+**Verdikt nach Leseregel par.5: GLEICH** (|z| < 2,0). Nach der Regel bleibt Lauf 1 (256 je Update)
+das Rezept. Nebenbefund, kein Teil der Leseregel: Lauf 2 brauchte fuer dieselben 76.800 Partien
+4.852,5 s Wanduhr gegen 6.256,7 s (-22 %; Umgebung 1.426 gegen 1.646 s, Netz 1.597 gegen 2.714 s,
+Update 1.801 gegen 1.860 s). Der Gewinn sitzt im Netzaufruf (groessere Stapel auf der GPU). Ob das
+den Vorteil "doppelt so viele Pool-Schnappschuesse" aufwiegt, ist Nutzer-Entscheid vor P2.
+
+**Manifest** (Grundmenge je Fenster 12 Updates = 6.144 Partien; Stapelziehungen auf 256 Partien
+umgerechnet, damit mit par.9.2 vergleichbar): Entropie 0,575 (Updates 0-11) -> 0,472 (137-149);
+KL zum Anker 0,089 -> 1,770; Punkte Lerner 33,9 -> 49,1; Stapelziehungen je 256 Partien 4.862 ->
+1.376, davon eigener Block 1.265 -> 114, fremder 814 -> 30. Gleiches Bild wie Lauf 1.
+
+**Nebenbefund zur Ausnutzungsfrage aus par.9.2:** im direkten Vergleich holen beide PPO-Netze rund
+50-51 Punkte je Partie, das Startnetz gegen sie rund 30. Zwei PPO-Staende halten sich gegenseitig
+also nicht so niedrig wie das Startnetz; das ist mit "das Startnetz ist schwaecher" ebenso
+vereinbar wie mit "das Startnetz wird gezielt ausgenutzt" und entscheidet die Frage nicht.
+
+**Standard-Kennzahlen:** wie par.9.2 (nur Punkte und Margin; BatchEnv schreibt keine Partie-Logs).
+
+**Laufzeit:** Training 4.852,5 s (cpu 22.948 s, alle Kerne, 32,4 s je Update, 0,0632 s je Partie).
+Messungen je 2.000 Partien wie par.9.2.
 
