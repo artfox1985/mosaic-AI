@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach. Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3 (ohne Suche gegen Tessa @400, par.5) offen, Arena fehlt noch. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach. Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3-Arena gebaut und abgenommen (par.5), P3 offen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -289,6 +289,33 @@ reinzubringen."*
     `[UNGEPRUEFT]` (2026-11-24 nur ein kurzer Grep ohne Fund); vor dem Bau gezielt suchen. Abnahme:
     die netzgefuehrte Seite waehlt Zug fuer Zug dasselbe wie `nosearch_match.py` auf denselben
     Zustaenden (argmax-Paritaet), Tessas Seite bleibt byte-gleich zu ihrem Arena-Pfad.
+  - **Gebaut 2026-11-24** (Suche zuerst: kein Pfad im Baum; `unified_game_loop` kennt nur
+    Drafting-Agenten, Tiling, Startsetzung und Stapelzug loest er fuer jede Seite selbst,
+    self_play.rs:5268-5276/6205-6213/6573-6599/6776-6815). Bauform: Tessas Seite IN BatchEnv
+    (`TessaSide`, `GameSlot::tessa_decide`, `BatchEnv.load_tessa`/`tessa_step`,
+    `reset_games(tessa_seats=..)`), jede Entscheidung ueber dieselben Funktionen wie der
+    Arena-Zweig und direkt angewandt (keine Uebersetzung in Umgebungs-IDs, Tessas Stapelzug
+    bleibt ein Stueck). Die PPO-Seite laeuft unveraendert ueber `nosearch_match.py` (dieselbe
+    `choose`-Funktion, argmax-Paritaet damit per Konstruktion). Neu dort `--b-tessa`, `--b-spec`,
+    `--b-sims`, `--b-c-puct` und `--sprt` (Schranken und LLR aus `tools/paired_gating.py`, je
+    Block in Seed-Reihenfolge).
+  - **Abnahme:** Rust-Test `tessa_on_both_seats_reproduces_net_vs_net_arena`: Tessa auf BEIDEN
+    Sitzen ueber `tessa_decide` gegen `run_net_vs_net_arena` mit demselben Netz, 4 Partien (2 mit
+    Env-Defaults, 2 mit der Champion-Spec, Startsuche an), 8 Sims: Endstand, Sieger und das
+    ganze Partie-Log Zeile fuer Zeile gleich. In der gemischten Partie zaehlt Tessas Suchstrom
+    nur ihre eigenen Entscheidungen (die Schleife zaehlt alle Halbzuege beider Seiten): anderer
+    Zufallsstrom, derselbe Code-Weg. Rust-Suite 888 gruen, Anker-Drift gegen `hv4_anchor` GRUEN
+    (1.763 Schritte, `anchor_v2_drift_live_wheel_20261124_tessaside.json`).
+  - **Zwei Proben, KEINE Messungen** (je 10 Paare, Nutzer: "nur damit wir wissen wo wir uns
+    bewegen"; Artefakte nur im Scratchpad): (a) u00949 OHNE Suche gegen Tessa @400 ueber das neue
+    Werkzeug: 3:17, Punkte 52,2 gegen 72,8 (Strafpunkte 13,7 gegen 6,2), 156 s fuer 20 Partien
+    bei 20 Umgebungen. (b) u00949 als Prior/Value in MCTS @400 (`paired_gating.py`, beide Seiten
+    Tessas Spec, ONNX-Export `models/alphazero_ppo-p2-u949.onnx`) gegen Tessa @400: 6:14, Punkte
+    54,2 gegen 60,2, 26,0 s je Partie bei 10 Threads. Zu (b): dort tiled jede Seite mit Loeser
+    plus Value-Stichentscheid, das gelernte Tiling wirkt also nicht, und die Stapelplatten-Priors
+    liest die Suche an IDs, die PPO nie trainiert hat (`[HERGELEITET]` aus dem Code, nicht
+    gemessen). Vergleichspunkt: kaltes Entity-Netz in der Suche 22:58, rund -12 Punkte
+    (`PREREG_entity_attention_architecture.md` par.12).
   - **Entfallen** mit der Umstellung: das Netz als Prior/Value in MCTS und die zweite Arena bei
     gleicher Wanduhr je Zug (tract-Umrechnung, uebernommen 2026-11-22 aus
     `PREREG_entity_attention_architecture.md` par.6.3). Ohne Suche kostet ein Zug einen

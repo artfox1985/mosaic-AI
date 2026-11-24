@@ -30,6 +30,15 @@ oft ihr Tiling-Entscheid mit dem Loeser-Zug uebereinstimmt. Gezaehlt werden die 
 Loeser-Zuegen zaehlt nur der eine, den der Loeser waehlt (Gleichstaende werden als Abweichung
 gezaehlt).
 
+Tessa als Seite B (2026-11-24, PREREG_ppo_entity_training.md par.5, P3): `--b-tessa` macht B zu
+Tessa MIT Suche (`--b` ist dann ihr ONNX, `--b-spec`, `--b-sims` 400, `--b-c-puct` 1,5 wie
+`tools/paired_gating.py`). Tessas Entscheidungen laufen in BatchEnv ueber dieselben Funktionen wie
+im Arena-Pfad (`BatchEnv.tessa_step`, engine/src/batch_env.rs `TessaSide`; Gleichheitstest
+`tessa_on_both_seats_reproduces_net_vs_net_arena`). `--sprt` stoppt an den Wald-Schranken von
+`tools/paired_gating.py` (p0 0,5, p1 0,65, alpha = beta = 0,05, LLR ueber informative Paare),
+geprueft nach jedem vollen Block in Seed-Reihenfolge; Paare hinter dem Stopp-Block, die im selben
+Stapel schon gespielt wurden, werden verworfen (ihr Ergebnis steht nicht im Artefakt).
+
 `--log-games` schreibt je Partie das Engine-Log (`BatchEnv.game_log`) mit `names`, `side_names`,
 `orientation`, `pair_index` in der Form von `tools/paired_gating.py --log-games`; damit lesen
 `tools/plate_points_from_arena.py` und `tools/ppo/nosearch_standard_metrics.py` die
@@ -115,7 +124,14 @@ def main(argv=None) -> int:
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--a", required=True, help="Checkpoint A (.pth)")
-    ap.add_argument("--b", required=True, help="Checkpoint B (.pth)")
+    ap.add_argument("--b", required=True, help="Checkpoint B (.pth), mit --b-tessa Tessas ONNX")
+    ap.add_argument("--b-tessa", action="store_true",
+                    help="B ist Tessa MIT Suche (BatchEnv.tessa_step), --b ist ihr ONNX")
+    ap.add_argument("--b-spec", default=None, help="Spec-Datei fuer Tessa (mit --b-tessa)")
+    ap.add_argument("--b-sims", type=int, default=400, help="Tessas Sims (mit --b-tessa)")
+    ap.add_argument("--b-c-puct", type=float, default=1.5, help="Tessas c_puct (mit --b-tessa)")
+    ap.add_argument("--sprt", action="store_true",
+                    help="Fruehstopp an den SPRT-Schranken von tools/paired_gating.py, je Block geprueft")
     ap.add_argument("--pairs", type=int, default=1000, help="Paare (Vielfaches von --block-size)")
     ap.add_argument("--block-size", type=int, default=5)
     ap.add_argument("--n-envs", type=int, default=512, help="Partien je Rollout-Stapel (gerade)")
@@ -155,10 +171,20 @@ def main(argv=None) -> int:
     gen = torch.Generator(device=device)
     gen.manual_seed(args.seed)
     net_a, fa, pa = load_net(args.a, device)
-    net_b, fb, pb = load_net(args.b, device)
-    if pa != pb:
-        raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
-    fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
+    if args.b_tessa:
+        if args.tiling_b != "net" or args.b_temperature is not None:
+            raise SystemExit("--b-tessa vertraegt weder --tiling-b noch --b-temperature")
+        net_b, fb = None, None
+        fe = fa
+    else:
+        net_b, fb, pb = load_net(args.b, device)
+        if pa != pb:
+            raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
+        fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
+    if args.sprt:
+        from paired_gating import SPRT_ALPHA, SPRT_BETA, SPRT_P0, SPRT_P1, sprt_bounds, sprt_llr_delta
+        sprt_lo, sprt_hi = sprt_bounds(SPRT_ALPHA, SPRT_BETA)
+    sprt_state = {"llr": 0.0, "decision": None, "stop_block": None, "blocks_seen": 0}
     name_a = args.name_a or pathlib.Path(args.a).stem
     name_b = args.name_b or pathlib.Path(args.b).stem
     if name_a == name_b:
@@ -177,10 +203,15 @@ def main(argv=None) -> int:
         if env is None or env.num_games != n:
             env = mosaic_rust.BatchEnv(n, planes_channels=pa, flat_width=fe, threads=args.threads)
             api.check_phase_codes(env)
+            if args.b_tessa:
+                env.load_tessa(args.b, args.b_spec, args.b_sims, args.b_c_puct)
         seeds = [s for s in chunk for _ in (0, 1)]
         first = [s % 2 for s in seeds]
         a_seat = np.array([0, 1] * len(chunk), dtype=np.int64)
-        env.reset(seeds, first)
+        if args.b_tessa:
+            env.reset_games(list(range(n)), seeds, first, [int(1 - x) for x in a_seat])
+        else:
+            env.reset(seeds, first)
         n_actions = env.num_actions
         while True:
             ob = api.observe(env)
@@ -190,10 +221,11 @@ def main(argv=None) -> int:
             actions = np.full(n, -1, dtype=np.int64)
             is_tiling = ob.phase == api.PHASE_TILING
             chip_stage = ob.mask[:, chip_ids].any(axis=1)
+            sides = [("a", net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa, args.tiling_a)]
+            if not args.b_tessa:
+                sides.append(("b", net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb, args.tiling_b))
             with torch.no_grad():
-                for side, model, sel, tt, to, fw, mode in (
-                        ("a", net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa, args.tiling_a),
-                        ("b", net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb, args.tiling_b)):
+                for side, model, sel, tt, to, fw, mode in sides:
                     idx_til = np.nonzero(sel & is_tiling)[0]
                     if mode == "solver":
                         if idx_til.size:
@@ -215,6 +247,12 @@ def main(argv=None) -> int:
                     if idx.size:
                         actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
             api.step(env, actions)
+            if args.b_tessa:
+                # Erst nach `step`: dort sind Tessas Partien mit -1 uebersprungen; danach waere in
+                # ihnen schon wieder A am Zug.
+                idx_t = np.nonzero(live & (ob.to_move != a_seat))[0]
+                if idx_t.size:
+                    env.tessa_step([int(i) for i in idx_t])
         winners = np.asarray(env.winners(), dtype=np.int64)
         scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
         trunc = np.asarray(env.truncated(), dtype=bool)
@@ -244,10 +282,31 @@ def main(argv=None) -> int:
             per_pair.append({"seed": chunk[k], "a_wins": wins, "a_points": pts_a / 2,
                              "b_points": pts_b / 2, "a_margin": (pts_a - pts_b) / 2,
                              "truncated": bool(trunc[2 * k] or trunc[2 * k + 1])})
+        if args.sprt and sprt_state["decision"] is None:
+            # Volle Bloecke in Seed-Reihenfolge, die noch nicht gewertet sind.
+            bs_ = args.block_size
+            for b in range(sprt_state["blocks_seen"], len(per_pair) // bs_):
+                for p in per_pair[b * bs_:(b + 1) * bs_]:
+                    if p["a_wins"] == 2:
+                        sprt_state["llr"] += sprt_llr_delta(True, SPRT_P0, SPRT_P1)
+                    elif p["a_wins"] == 0:
+                        sprt_state["llr"] += sprt_llr_delta(False, SPRT_P0, SPRT_P1)
+                sprt_state["blocks_seen"] = b + 1
+                if sprt_state["llr"] >= sprt_hi or sprt_state["llr"] <= sprt_lo:
+                    upper = sprt_state["llr"] >= sprt_hi
+                    sprt_state["decision"] = "H1 (obere Schranke)" if upper else "H0 (untere Schranke)"
+                    sprt_state["stop_block"] = b + 1
+                    del per_pair[(b + 1) * bs_:]
+                    break
         done_pairs = len(per_pair)
         aw = sum(p["a_wins"] for p in per_pair)
-        print(f"[match] {done_pairs}/{args.pairs} Paare, A {aw}:{2 * done_pairs - aw} B, "
+        llr_txt = f", LLR {sprt_state['llr']:+.3f}" if args.sprt else ""
+        print(f"[match] {done_pairs}/{args.pairs} Paare, A {aw}:{2 * done_pairs - aw} B{llr_txt}, "
               f"{time.monotonic() - t0:.0f} s", flush=True)
+        if sprt_state["decision"] is not None:
+            print(f"[match] SPRT-Stopp nach Block {sprt_state['stop_block']}: {sprt_state['decision']}",
+                  flush=True)
+            break
 
     bs = args.block_size
     blocks = [per_pair[i:i + bs] for i in range(0, len(per_pair), bs)]
@@ -276,6 +335,12 @@ def main(argv=None) -> int:
                                     "decisions": sum(v[0] for v in agree[side].values()),
                                     "same_as_solver": sum(v[1] for v in agree[side].values())}
                              for side in ("a", "b")},
+        "b_tessa": ({"model": args.b, "spec": args.b_spec, "sims": args.b_sims, "c_puct": args.b_c_puct}
+                    if args.b_tessa else None),
+        "sprt": ({"p0": SPRT_P0, "p1": SPRT_P1, "alpha": SPRT_ALPHA, "beta": SPRT_BETA,
+                  "bounds": [sprt_lo, sprt_hi], "llr": sprt_state["llr"],
+                  "decision": sprt_state["decision"] or "keine (Deckel --pairs)",
+                  "stop_block": sprt_state["stop_block"]} if args.sprt else None),
         "per_pair": per_pair,
         "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=args.threads, n_games=n_games),
     }
