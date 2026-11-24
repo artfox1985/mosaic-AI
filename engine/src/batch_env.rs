@@ -587,6 +587,37 @@ struct GameSlot {
     /// Zustaenden im Zwischenstufen-Block (Breiten 1790/1838, `pending_stage.rs`).
     stack_slot_states_by_drawn: [u64; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
     applied_log: Vec<Value>,
+    /// Sitze, die Tessa (Netz-Suche wie in der Arena, [`TessaSide`]) spielt.
+    /// Ihre Entscheidungen laufen NUR ueber `GameSlot::tessa_decide`, nie ueber
+    /// `auto_advance` oder `step`. Beide Sitze: nur fuer den Gleichheitstest gegen
+    /// `run_net_vs_net_arena`.
+    tessa_seats: [bool; 2],
+    /// Zahl der Tessa-Entscheidungen dieser Partie; Zaehler ihres Suchstroms
+    /// (`derive_search_seed(seed, tessa_decisions)`). Spielt Tessa beide Sitze,
+    /// ist er gleich dem `steps`-Zaehler des `unified_game_loop`.
+    tessa_decisions: u64,
+}
+
+/// Tessas Seite in einer gemischten Partie (`PREREG_ppo_entity_training.md` par.5, P3):
+/// Netz, Spec und Sims wie in `self_play::play_net_vs_net_game`. Jede Entscheidung
+/// laeuft ueber DIESELBEN Funktionen wie dort im `unified_game_loop`, Arena-Zweig:
+/// Startsetzung `StartSearchParams::for_net` + `search_start_placement_isolated`,
+/// Rueckfall Handregel (self_play.rs:6205-6213); Drafting `net_arena_choose_action`
+/// mit Vorzug (der Weg von `NetArenaAgent::decide` bei `tree_reuse` aus,
+/// self_play.rs:5489) und `apply_chosen_action_with` (6573-6585, ohne Streuung);
+/// Tiling `resolve_tiling_step_with_variant` (Hv1, Netz, Huelle und Stichentscheid
+/// aus der Spec) und dessen Anwendung (6805-6815). Abweichungen vom Arena-Pfad:
+/// (1) der Suchstrom zaehlt nur Tessas eigene Entscheidungen (die Schleife zaehlt
+/// alle Halbzuege beider Seiten, `steps`); das aendert den Zufallsstrom, nicht die
+/// Spielweise. (2) `tree_reuse` wird abgelehnt (Tessas Spec hat ihn aus).
+pub(crate) struct TessaSide {
+    net: std::sync::Arc<crate::net::Net>,
+    search_config: crate::net_mcts::SearchConfig,
+    sims: u32,
+    c_puct: f64,
+    /// `net_supports_extended_action_nodes` ihres Netzes, wie die Schleife je
+    /// Seite setzt (self_play.rs:6043-6047).
+    extended_nodes: bool,
 }
 
 impl GameSlot {
@@ -627,6 +658,8 @@ impl GameSlot {
             stack_slot_id_collisions: 0,
             stack_slot_states_by_drawn: [0; crate::features::DRAW_STACK_SLOT_MAX_TILES + 1],
             applied_log: Vec::new(),
+            tessa_seats: [false; 2],
+            tessa_decisions: 0,
         }
     }
 
@@ -974,6 +1007,11 @@ impl GameSlot {
                 self.mark_error(format!("mehr als {MAX_DECISIONS_PER_GAME} Entscheidungen"));
                 return;
             }
+            // Tessas Sitz entscheidet alles selbst (auch Einzelaktionen,
+            // `net_arena_choose_action` kuerzt sie wie in der Arena ab).
+            if self.tessa_to_move() {
+                return;
+            }
             if !start_by_policy {
                 if let Some(pi) = start_actor(&self.game.state) {
                     match crate::self_play::choose_start_placement(&self.game.state, pi) {
@@ -1001,13 +1039,169 @@ impl GameSlot {
     }
 
     fn reset(&mut self, seed: u64, first_player: usize, extended_nodes: bool, skip_forced: bool, start_by_policy: bool, record: bool) {
+        self.reset_with_tessa(seed, first_player, extended_nodes, skip_forced, start_by_policy, record, None);
+    }
+
+    /// Wie `reset`, mit Tessa auf den Sitzen `tessa.0` (Erweiterungsknoten dieser
+    /// Sitze nach `tessa.1`, also nach IHREM Netz, wie die Schleife je Seite).
+    #[allow(clippy::too_many_arguments)]
+    fn reset_with_tessa(
+        &mut self,
+        seed: u64,
+        first_player: usize,
+        extended_nodes: bool,
+        skip_forced: bool,
+        start_by_policy: bool,
+        record: bool,
+        tessa: Option<([bool; 2], bool)>,
+    ) {
         *self = GameSlot::new(seed, first_player, extended_nodes);
+        if let Some((seats, ext)) = tessa {
+            self.tessa_seats = seats;
+            for (pi, on) in seats.iter().enumerate() {
+                if *on {
+                    self.game.state.extended_action_nodes[pi] = ext;
+                }
+            }
+        }
         self.refresh_choices();
         if self.choices.is_empty() {
             self.mark_error("Keine legale Entscheidung im Startzustand".to_string());
             return;
         }
         self.auto_advance(skip_forced, start_by_policy, record);
+    }
+
+    /// Ist Tessa am Zug?
+    fn tessa_to_move(&self) -> bool {
+        usize::try_from(self.to_move()).ok().is_some_and(|pi| self.tessa_seats[pi])
+    }
+
+    /// Eine Entscheidung Tessas (siehe [`TessaSide`]) bestimmen und anwenden, danach
+    /// erzwungene Entscheidungen der anderen Seite wie nach `step`. Rueckgabe: ob
+    /// die Partie in diesem Schritt endete. Fehler, wenn Tessa nicht am Zug ist.
+    fn tessa_decide(&mut self, t: &TessaSide, skip_forced: bool, start_by_policy: bool, record: bool) -> Result<bool, String> {
+        if record {
+            self.applied_log.clear();
+        }
+        if self.done {
+            return Ok(false);
+        }
+        if !self.tessa_to_move() {
+            return Err(format!("Tessa nicht am Zug (am Zug: {}, Tessa: {:?})", self.to_move(), self.tessa_seats));
+        }
+        let seat = self.to_move() as usize;
+        if self.pending_start.is_some() || self.pending_chips.is_some() || self.stack_stopped {
+            return Err("Tessa in einer Zwischenstufe der Umgebung".to_string());
+        }
+        let ctr = self.tessa_decisions;
+        self.tessa_decisions += 1;
+        self.decisions += 1;
+        // Wie `run_net_vs_net_arena` je Partie (self_play.rs, `play`-Closure): der
+        // Bauer-Vorzug liest den Partie-Seed thread-lokal. Hier je Entscheidung
+        // gesetzt und zurueckgesetzt, weil die Partien ueber die Pool-Threads wandern.
+        crate::plate_builder::set_game_seed(Some(self.seed));
+        let res = self.tessa_apply(t, seat, ctr);
+        crate::plate_builder::set_game_seed(None);
+        if let Err(e) = res {
+            self.mark_error(format!("Tessa-Entscheidung fehlgeschlagen: {e}"));
+            return Ok(true);
+        }
+        self.stack_stopped = false;
+        if self.game.state.pending_stack_draw.is_empty() {
+            self.known_drawn_mask = 0;
+        }
+        if self.game.state.phase == Phase::End {
+            self.finish();
+            return Ok(true);
+        }
+        self.refresh_choices();
+        if self.choices.is_empty() {
+            self.mark_error(format!(
+                "Keine legale Entscheidung nach Tessa in Phase {} (Runde {})",
+                self.game.state.phase.as_str(),
+                self.game.state.round_number
+            ));
+            return Ok(true);
+        }
+        self.auto_advance(skip_forced, start_by_policy, record);
+        Ok(self.done)
+    }
+
+    /// Tessas Entscheidung bestimmen und auf den Zustand anwenden (ohne Umgebungs-Buchhaltung).
+    fn tessa_apply(&mut self, t: &TessaSide, seat: usize, ctr: u64) -> Result<(), String> {
+        use crate::tiling_solver::TilingStep;
+        if start_actor(&self.game.state).is_some() {
+            let params =
+                crate::self_play::StartSearchParams::for_net(Some(&*t.net), t.sims, &t.search_config, false, self.seed);
+            let placement = params
+                .and_then(|p| {
+                    crate::self_play::search_start_placement_isolated(&p, &self.game.state, seat)
+                        .map(|s| s.chosen_placement())
+                })
+                .or_else(|| crate::self_play::choose_start_placement(&self.game.state, seat));
+            match placement {
+                Some((tid, r, c, rot)) => apply_start_placement(&mut self.game.state, seat, tid, r, c, rot),
+                None => Err("keine Startsetzung".to_string()),
+            }
+        } else {
+            match self.game.state.phase {
+                Phase::Drafting => {
+                    let actions = drafting_actions(&self.game.state);
+                    let mut search_rng =
+                        StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(self.seed, ctr));
+                    let chosen = crate::self_play::net_arena_choose_action(
+                        &t.net,
+                        &self.game.state,
+                        &actions,
+                        &mut search_rng,
+                        t.sims,
+                        t.c_puct,
+                        true,
+                        &t.search_config,
+                    );
+                    crate::self_play::apply_chosen_action_with(
+                        &mut self.game,
+                        chosen,
+                        Some(&*t.net),
+                        t.search_config.return_order_mode,
+                        None,
+                    )
+                    .map(|_| ())
+                }
+                Phase::Tiling => {
+                    let envelope = crate::envelope::EnvelopeTilingParams {
+                        w_tile: t.search_config.envelope_tiling_w,
+                        w_val: t.search_config.envelope_tiling_value_w,
+                        profile: t.search_config.envelope_profile,
+                    };
+                    let step = crate::self_play::resolve_tiling_step_with_variant(
+                        &self.game.state,
+                        seat,
+                        Some(&*t.net),
+                        &envelope,
+                        crate::mcts::HeuristicVariant::Hv1,
+                        t.search_config.net_tiling_tiebreak,
+                    );
+                    // Anwendung wie self_play.rs:6805-6815 (dort ohne Fehlerpruefung;
+                    // hier wird ein Fehler gemeldet statt verschluckt).
+                    match step {
+                        TilingStep::Place(ta) => self.game.apply_single_tiling(seat, &ta).map(|_| ()),
+                        TilingStep::Chips { row, chips } => {
+                            if apply_bonus_chips_with(&mut self.game.state.players[seat], row, &chips) {
+                                Ok(())
+                            } else {
+                                Err(format!("Chips {chips:?} komplettieren Reihe {} nicht", row + 1))
+                            }
+                        }
+                        TilingStep::End => {
+                            self.game.apply_tiling(&TilingMove::EndTiling { player: seat }, &mut self.rng)
+                        }
+                    }
+                }
+                _ => Err(format!("Tessa am Zug in Phase {}", self.game.state.phase.as_str())),
+            }
+        }
     }
 
     /// Eine Agenten-Entscheidung. Rueckgabe: ob die Partie in diesem Schritt endete.
@@ -1160,6 +1354,8 @@ pub struct BatchEnv {
     record_applied: bool,
     threads: usize,
     pool: Option<rayon::ThreadPool>,
+    /// Tessas Seite fuer gemischte Partien (`load_tessa`, `reset_games(tessa_seats=..)`).
+    tessa: Option<TessaSide>,
 }
 
 impl BatchEnv {
@@ -1245,7 +1441,86 @@ impl BatchEnv {
             record_applied,
             threads,
             pool,
+            tessa: None,
         })
+    }
+
+    /// Tessas Seite laden (P3, `PREREG_ppo_entity_training.md` par.5): ONNX-Netz
+    /// (`Net::load_auto`), Spec (`lib::resolve_search_config`, wie die Arena), Sims
+    /// und c_puct wie `tools/paired_gating.py` (Default 1,5). Danach mit
+    /// `reset_games(..., tessa_seats=...)` den Sitz je Partie setzen und Tessas
+    /// Entscheidungen ueber `tessa_step` ausfuehren.
+    #[pyo3(signature = (model, spec=None, sims=400, c_puct=1.5))]
+    fn load_tessa(&mut self, model: String, spec: Option<String>, sims: u32, c_puct: f64) -> PyResult<()> {
+        let search_config = crate::resolve_search_config(spec)?;
+        if search_config.tree_reuse {
+            return Err(PyValueError::new_err("tree_reuse wird in BatchEnv nicht unterstuetzt (Tessas Spec hat ihn aus)"));
+        }
+        let net = crate::net::Net::load_auto(&model).map_err(|e| PyValueError::new_err(format!("{model}: {e}")))?;
+        let extended_nodes = crate::net_mcts::net_supports_extended_action_nodes(&net);
+        self.tessa = Some(TessaSide { net: std::sync::Arc::new(net), search_config, sims, c_puct, extended_nodes });
+        Ok(())
+    }
+
+    /// Ob Tessas Netz die Erweiterungsknoten traegt (None: nicht geladen).
+    #[getter]
+    fn tessa_extended_nodes(&self) -> Option<bool> {
+        self.tessa.as_ref().map(|t| t.extended_nodes)
+    }
+
+    /// Tessas Entscheidung in den Partien `indices` (in jeder muss Tessa am Zug
+    /// sein; sonst Fehler, BEVOR eine Partie veraendert wird). Parallel ueber den
+    /// Pool. Rueckgabe wie `step`, aber nur fuer `indices`:
+    /// `(rewards [2*len], done [len], just_finished [len])`.
+    fn tessa_step(&mut self, py: Python<'_>, indices: Vec<usize>) -> PyResult<(Vec<f32>, Vec<bool>, Vec<bool>)> {
+        let t = self.tessa.as_ref().ok_or_else(|| PyValueError::new_err("Tessa nicht geladen (load_tessa)"))?;
+        let mut sel = vec![false; self.slots.len()];
+        for &i in &indices {
+            if i >= self.slots.len() {
+                return Err(PyValueError::new_err(format!("Partieindex {i} ausserhalb 0..{}", self.slots.len())));
+            }
+            if sel[i] {
+                return Err(PyValueError::new_err(format!("Partieindex {i} doppelt")));
+            }
+            sel[i] = true;
+            let s = &self.slots[i];
+            if s.done || !s.tessa_to_move() {
+                return Err(PyValueError::new_err(format!(
+                    "Partie {i}: Tessa nicht am Zug (am Zug {}, Tessa {:?}, done {})",
+                    s.to_move(),
+                    s.tessa_seats,
+                    s.done
+                )));
+            }
+        }
+        let (skip, sbp, rec) = (self.skip_forced, self.start_by_policy, self.record_applied);
+        let pool = &self.pool;
+        let slots = &mut self.slots;
+        let results: Vec<Option<Result<bool, String>>> = py.detach(|| {
+            run_in_pool(pool, || {
+                slots
+                    .par_iter_mut()
+                    .zip(sel.par_iter())
+                    .map(|(s, &on)| if on { Some(s.tessa_decide(t, skip, sbp, rec)) } else { None })
+                    .collect()
+            })
+        });
+        let mut rewards = Vec::with_capacity(2 * indices.len());
+        let mut done = Vec::with_capacity(indices.len());
+        let mut finished = Vec::with_capacity(indices.len());
+        for &i in &indices {
+            let f = match &results[i] {
+                Some(Ok(f)) => *f,
+                Some(Err(e)) => return Err(PyValueError::new_err(format!("Partie {i}: {e}"))),
+                None => unreachable!("ausgewaehlte Partie ohne Ergebnis"),
+            };
+            let s = &self.slots[i];
+            rewards.push(if f { s.final_rewards[0] } else { 0.0 });
+            rewards.push(if f { s.final_rewards[1] } else { 0.0 });
+            done.push(s.done);
+            finished.push(f);
+        }
+        Ok((rewards, done, finished))
     }
 
     #[getter]
@@ -1314,21 +1589,46 @@ impl BatchEnv {
     fn reset(&mut self, py: Python<'_>, seeds: Vec<u64>, first_players: Option<Vec<usize>>) -> PyResult<()> {
         let n = self.slots.len();
         let indices: Vec<usize> = (0..n).collect();
-        self.reset_games(py, indices, seeds, first_players)
+        self.reset_games(py, indices, seeds, first_players, None)
     }
 
     /// Ausgewaehlte Partien neu starten (fuer fortlaufende Rollouts).
-    #[pyo3(signature = (indices, seeds, first_players=None))]
+    /// `tessa_seats`: je Partie Tessas Sitz (0/1), 2 = beide (nur Gleichheitstest)
+    /// oder -1 (keine Tessa); braucht
+    /// `load_tessa`. Tessas Sitz entscheidet nur ueber `tessa_step`.
+    #[pyo3(signature = (indices, seeds, first_players=None, tessa_seats=None))]
     fn reset_games(
         &mut self,
         py: Python<'_>,
         indices: Vec<usize>,
         seeds: Vec<u64>,
         first_players: Option<Vec<usize>>,
+        tessa_seats: Option<Vec<i64>>,
     ) -> PyResult<()> {
         if indices.len() != seeds.len() {
             return Err(PyValueError::new_err("indices und seeds muessen gleich lang sein"));
         }
+        let tessa_ext = self.tessa.as_ref().map(|t| t.extended_nodes);
+        let seats: Vec<Option<([bool; 2], bool)>> = match tessa_seats {
+            None => vec![None; seeds.len()],
+            Some(v) => {
+                if v.len() != seeds.len() {
+                    return Err(PyValueError::new_err("tessa_seats muss so lang wie seeds sein"));
+                }
+                let mut out = Vec::with_capacity(v.len());
+                for &s in &v {
+                    out.push(match s {
+                        -1 => None,
+                        0..=2 => match tessa_ext {
+                            Some(ext) => Some(([s == 0 || s == 2, s == 1 || s == 2], ext)),
+                            None => return Err(PyValueError::new_err("tessa_seats ohne load_tessa")),
+                        },
+                        _ => return Err(PyValueError::new_err(format!("Ungueltiger Tessa-Sitz {s}"))),
+                    });
+                }
+                out
+            }
+        };
         let fps = match first_players {
             Some(v) => {
                 if v.len() != seeds.len() {
@@ -1341,13 +1641,13 @@ impl BatchEnv {
             }
             None => vec![0; seeds.len()],
         };
-        let mut todo: Vec<Option<(u64, usize)>> = vec![None; self.slots.len()];
+        let mut todo: Vec<Option<(u64, usize, Option<([bool; 2], bool)>)>> = vec![None; self.slots.len()];
         for (k, &i) in indices.iter().enumerate() {
             self.check_index(i)?;
             if todo[i].is_some() {
                 return Err(PyValueError::new_err(format!("Partieindex {i} doppelt")));
             }
-            todo[i] = Some((seeds[k], fps[k]));
+            todo[i] = Some((seeds[k], fps[k], seats[k]));
         }
         let (ext, skip, sbp, rec) = (self.extended_nodes, self.skip_forced, self.start_by_policy, self.record_applied);
         let pool = &self.pool;
@@ -1355,8 +1655,8 @@ impl BatchEnv {
         py.detach(|| {
             run_in_pool(pool, || {
                 slots.par_iter_mut().zip(todo.par_iter()).for_each(|(slot, t)| {
-                    if let Some((seed, fp)) = t {
-                        slot.reset(*seed, *fp, ext, skip, sbp, rec);
+                    if let Some((seed, fp, tessa)) = t {
+                        slot.reset_with_tessa(*seed, *fp, ext, skip, sbp, rec, *tessa);
                     }
                 });
             })
@@ -1425,6 +1725,15 @@ impl BatchEnv {
             if s.done {
                 continue;
             }
+            if s.tessa_to_move() {
+                // Tessas Zug laeuft ueber `tessa_step`; hier nur -1 erlaubt (uebersprungen).
+                if a != -1 {
+                    return Err(PyValueError::new_err(format!(
+                        "Partie {i}: Tessa am Zug, ID muss -1 sein (war {a}); Tessas Zug ueber tessa_step"
+                    )));
+                }
+                continue;
+            }
             if a < 0 || !s.choices.iter().any(|(id, _)| *id as i64 == a) {
                 return Err(PyValueError::new_err(format!(
                     "Partie {i}: Aktions-ID {a} ist nicht legal (Phase-Code {}, legal: {:?})",
@@ -1441,7 +1750,7 @@ impl BatchEnv {
                 slots
                     .par_iter_mut()
                     .zip(action_ids.par_iter())
-                    .map(|(s, &a)| if s.done { false } else { s.step(a as usize, skip, sbp, rec) })
+                    .map(|(s, &a)| if s.done || a < 0 { false } else { s.step(a as usize, skip, sbp, rec) })
                     .collect()
             })
         });
@@ -1980,6 +2289,8 @@ mod tests {
                 stack_slot_id_collisions: self.stack_slot_id_collisions,
                 stack_slot_states_by_drawn: self.stack_slot_states_by_drawn,
                 applied_log: Vec::new(),
+                tessa_seats: self.tessa_seats,
+                tessa_decisions: self.tessa_decisions,
             }
         }
 
@@ -2758,5 +3069,59 @@ mod tests {
             .map(|c| bonus_chip_kind_from_sig(chip_sig(c)).expect("Art"))
             .collect();
         assert_eq!(pool.len(), 10);
+    }
+
+    /// P3-Abnahme (`PREREG_ppo_entity_training.md` par.5): Tessa auf BEIDEN Sitzen
+    /// ueber `tessa_decide` spielt Partie fuer Partie dasselbe wie
+    /// `self_play::run_net_vs_net_arena` mit demselben Netz auf beiden Seiten (Seed,
+    /// Startspieler 0, Sims klein). Verglichen: Endstand, Sieger und das ganze
+    /// Partie-Log (Namen angeglichen). Damit ist Tessas Seite in der gemischten
+    /// Partie derselbe Code-Weg wie in der Arena; dort zaehlt ihr Suchstrom nur
+    /// ihre eigenen Entscheidungen (siehe `TessaSide`).
+    #[test]
+    fn tessa_on_both_seats_reproduces_net_vs_net_arena() {
+        let path = crate::net::test_champion_model_path();
+        let model = path.to_str().unwrap().to_string();
+        let net = crate::net::Net::load_auto(&model)
+            .unwrap_or_else(|e| panic!("{model}: {e} -- Test darf nicht leer gruen laufen"));
+        let ext = crate::net_mcts::net_supports_extended_action_nodes(&net);
+        let net = std::sync::Arc::new(net);
+        // Env-Defaults UND die Champion-Spec (Startsuche an, Stichentscheid, Huelle aus):
+        // erst die Spec deckt den Startsetzungs-Zweig `search_start_placement_isolated` ab.
+        let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../models/{}.spec.json", crate::net::test_champion_name()));
+        let spec_cfg = crate::net_mcts::SearchConfig::from_spec_file(spec.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{spec:?}: {e} -- Test darf nicht leer gruen laufen"));
+        assert_eq!(spec_cfg.start_by_search, 1, "Champion-Spec soll die Startsuche einschalten");
+        let runs = [(crate::net_mcts::SearchConfig::from_env(), [11u64, 2026]), (spec_cfg, [777_001, 4242])];
+        for (cfg, seeds) in runs {
+            let t = TessaSide { net: net.clone(), search_config: cfg, sims: 8, c_puct: 1.5, extended_nodes: ext };
+            for seed in seeds {
+                let raw = crate::self_play::run_net_vs_net_arena(
+                    &model, &model, 8, 8, 1, 0, 1, 1.5, 1.5, true, Some(vec![seed]), cfg, cfg,
+                )
+                .expect("Arena");
+                let games: Vec<Value> = serde_json::from_str(&raw).unwrap();
+                let arena = &games[0];
+                let mut slot = GameSlot::new(0, 0, true);
+                slot.reset_with_tessa(seed, 0, true, true, true, false, Some(([true, true], ext)));
+                let mut guard = 0;
+                while !slot.done {
+                    guard += 1;
+                    assert!(guard < 2_000, "Seed {seed}: Partie endet nicht");
+                    slot.tessa_decide(&t, true, true, false).expect("Tessa am Zug");
+                }
+                assert!(!slot.truncated, "Seed {seed}: {:?}", slot.error);
+                let st = &slot.game.state;
+                assert_eq!(arena["scores"], json!([st.players[0].score, st.players[1].score]), "Seed {seed}: Endstand");
+                assert_eq!(arena["winner"], json!(determine_winner(st)), "Seed {seed}: Sieger");
+                let log_env: Vec<String> = st.log.iter().map(|l| l.replace("P1", "NetzA").replace("P2", "NetzB")).collect();
+                let log_arena: Vec<String> = serde_json::from_value(arena["log"].clone()).expect("Arena-Log");
+                assert_eq!(log_env.len(), log_arena.len(), "Seed {seed}: Log-Laenge");
+                for (k, (a, b)) in log_env.iter().zip(log_arena.iter()).enumerate() {
+                    assert_eq!(a, b, "Seed {seed}: Log-Zeile {k}");
+                }
+            }
+        }
     }
 }
