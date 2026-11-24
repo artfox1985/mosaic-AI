@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % (Block-z +45,1); 512 je Update GLEICH bei 22 % weniger Wanduhr (par.9.3), Rezept fuer P2. Tiling (par.9.4): 67,6 % Loeser-Uebereinstimmung gegen 42,8 % beim Startnetz, Runde-4-5-Punkte gleich dem Loeser, gesamt -1,2 Punkte. P3 gegen Tessa offen. -->
+<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach (u949 gegen u849 z +0,56). Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3 gegen Tessa offen, Form (ohne Suche) beim Nutzer. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -719,4 +719,82 @@ Messpunkt: nach 76.800 PPO-Partien gleichauf in Runde 4-5, knapp darunter gesamt
 **Laufzeit:** je Match 101-104 s fuer 2.000 Partien (0,050-0,052 s je Partie, alle Kerne,
 Netz cuda), gegen 65-70 s ohne Logs und Loeser-Abfragen (par.9.2). Auswertung
 `nosearch_standard_metrics.py` einkernig, Laufzeit im Bericht-JSON.
+
+### par.9.5 P2 langer Lauf: STEIGT bis u949, zuletzt flach; gelerntes Tiling schlaegt den Loeser (2026-11-24)
+
+Durchfuehrung wie in par.5 (P2) vorregistriert. Training `tools/chains/ppo_p2.ps1`, Updates
+150-949 (800 Updates, 409.600 Partien, insgesamt 486.400), Manifest
+`evaluations/artifacts/ppo_p2/ppo_manifest.json`: Wanduhr 28.208 s (35,3 s je Update, 0,069 s je
+neuer Partie; Umgebung 8.896 s, Netz 9.478 s, Update 9.665 s). Kein abgeschnittenes Spiel.
+Entropie je Update von 0,465 (Update 150) auf 0,406 (Update 949), Minimum 0,398: der Waechter
+(0,30) hat nicht angeschlagen. Messkette `tools/chains/ppo_p2_measure.ps1`, 17:07-17:57 (50 min,
+26 Matches plus 4 Auswertungen), exklusiv nach dem Trainingsende.
+
+Grundmenge je Match 2.000 Partien (1.000 Paare, argmax, Seed 20265401), Einheit Partie bzw.
+Punkte je Partie; Block-z und Block-SE ueber 200 Bloecke zu 5 Paaren. Artefakte
+`evaluations/artifacts/ppo_p2/match_uXXXXX_vs_{p1end,prev,start}.json`.
+
+| Stand | gegen P1-Endstand u00299 | gegen vorigen Messpunkt | gegen Startnetz |
+| --- | --- | --- | --- |
+| u00249 | 0,5685 (z +6,34; +4,71 Pkt) | 0,5525 (z +4,31; +2,71) gegen run2/u00149 | 0,8570 (z +44,95; +22,50) |
+| u00349 | 0,5980 (+8,81; +5,25) | 0,5590 (+5,51; +3,02) | 0,8630 (+47,08; +24,35) |
+| u00449 | 0,6320 (+10,96; +7,55) | 0,5670 (+6,55; +3,72) | 0,8925 (+48,95; +26,53) |
+| u00549 | 0,6475 (+13,35; +8,77) | 0,5265 (+2,58; +2,02) | 0,8900 (+57,67; +26,21) |
+| u00649 | 0,6690 (+15,95; +10,05) | 0,5305 (+3,04; +1,57) | 0,8975 (+55,40; +27,21) |
+| u00749 | 0,6950 (+16,78; +11,44) | 0,5375 (+3,13; +2,01) | 0,9095 (+61,03; +27,48) |
+| u00849 | 0,7065 (+23,54; +12,19) | 0,5245 (+2,16; +0,99) | 0,9060 (+61,53; +28,72) |
+| u00949 | 0,7105 (+20,62; +12,59) | 0,5065 (+0,56; +0,01) | 0,9115 (+66,08; +29,37) |
+
+**Verdikt nach Leseregel par.5 (P2): STEIGT.** Alle acht Staende liegen gegen den P1-Endstand
+ueber Block-z +2,0, monoton steigend. PLATEAU ist formal NICHT erreicht (verlangt zwei
+aufeinanderfolgende Vergleiche "gegen den vorigen" mit |z| < 2,0; u00849 +2,16, u00949 +0,56),
+der Zuwachs je 51.200 Partien faellt aber von rund +3 Punkten (bis u00449) auf rund +1 und
+zuletzt 0. Staerkster Stand: u00949 (gegen den P1-Endstand knapp vor u00849, direkt gegen
+u00849 nicht unterscheidbar). Eigene Punkte in den Partien gegen den Vorstand: 54,2 (u00249) auf
+58,0 (u00949).
+
+**Standard-Kennzahlen gegen das Startnetz** (`accept_u00{549,949}_vs_start_{logs,metrics}.json`;
+Grundmenge 2.000 Partien, Einheit je Partie und Seite; Differenz Block-SE; Gegenproben Spalten und
+Zeilen ohne Verstoss). Zum Vergleich P1-Endstand u00299 aus par.9.4:
+
+| Kennzahl | u00299 | u00549 | u00949 | Startnetz (u00949-Match) |
+| --- | --- | --- | --- | --- |
+| eigene Punkte / Margin | 52,46 / +22,89 | 55,82 / +26,21 | 58,61 / +29,37 (SE 0,45) | 29,24 |
+| volle Spalten / max. Hoehe | 0,861 / 5,57 | 0,740 / 5,46 | 0,799 / 5,51 | 0,431 / 5,08 |
+| Zeilen >= 4 / volle Zeilen | 1,97 / 0,034 | 2,14 / 0,037 | 2,26 / 0,068 | 1,67 / 0,104 |
+| Strafpunkte / Ueberlauf-Ereignisse | 11,01 / 4,24 | 11,58 / 4,41 | 11,45 / 4,35 | 15,25 / 4,58 |
+| Wertungsplatten gesamt | 6,59 | 6,38 | 6,99 | 3,95 |
+| Tiling-Punkte Runde 4-5 | 30,01 | 31,98 | 33,41 | 23,71 |
+
+Je Kriterium u00949 gegen Startnetz (n 712-784 Seiten): Vertikale Reihen 6,67 gegen 2,87,
+Mehrfarbige Felder 3,62 gegen 1,96, Spezialfelder -8,92 gegen -11,69, Eckplatten 6,83 gegen 6,66,
+Aeussere Felder 9,75 gegen 9,71, Horizontale Reihen 0,16 gegen 0,39. Steinnahmen: weg von den
+Musterreihen 5 und 6 (-1,41 / -1,47 gegen das Startnetz), hin zu 2 und 3 (+1,13 / +1,23). Die
+vollen Spalten liegen in P2 UNTER dem P1-Endstand (0,80 gegen 0,86, verschiedene Grundmengen,
+jeweils gegen das Startnetz); der Punktezuwachs kommt aus dem Tiling und den Mehrfarbigen Feldern.
+
+**Eigenes Tiling gegen Loeser-Tiling** (Drafting beidseitig derselbe Stand, wie par.9.4 (ii);
+`accept_u00{549,949}_own_vs_solver_{tiling,metrics}.json`):
+
+| Stand | Siegquote eigenes Tiling | Punkte-Differenz (Block-SE) | Tiling R4-5 (Block-SE) | Wertungsplatten | R1 Tiling | Uebereinstimmung mit Loeser |
+| --- | --- | --- | --- | --- | --- | --- |
+| u00299 (par.9.4) | 0,4890 (z -1,18) | -1,24 (0,40) | -0,007 (0,201) | -0,71 | -0,25 | 66,6 % |
+| u00549 | 0,5225 (z +2,32) | +0,81 (0,39) | +1,54 (0,22) | -0,71 (0,15) | -0,35 | 63,9 % |
+| u00949 | 0,5200 (z +2,03) | +1,42 (0,43) | +2,90 (0,21) | -0,74 (0,16) | -0,44 | 61,4 % |
+
+**Verdikt Tiling-Befund (Leseregel par.6, "P1 Tiling-Befund"): POSITIV fuer Seitenarm T.** Ab
+u00549 weicht das gelernte Tiling haeufiger vom netzlosen Loeser ab (Uebereinstimmung 66,6 ->
+61,4 %) und holt dabei in Runde 4-5 mehr Punkte, an u00949 +2,90 je Partie (95-%-Intervall rund
++2,5 bis +3,3, Block-Ebene); die Siegquote liegt knapp signifikant darueber. Es verschenkt dafuer
+weiter Wertungsplatten (Mehrfarbige Felder 3,93 gegen 5,76) und Runde-1-Punkte. Einordnung wie
+par.9.4: der Loeser ist der netzlose Heuristik-Pfad, nicht Tessas Tiling.
+
+**Einordnung zu P3:** par.1/par.5 sehen P3 als Netz IN der Suche gegen Tessa @400 vor. Das
+widerspricht der Leitidee der Entity-Linie (Nutzer 2026-11-22: *"suche raus, gpu lastig fahren,
+tiling im netz beruecksichtigen"*); die P3-Form wird vor dem Bau mit dem Nutzer geklaert
+(Vorschlag: PPO-Netz ohne Suche gegen Tessa @400). Eine solche gemischte Arena fehlt
+vermutlich im Baum (`[UNGEPRUEFT]`, nur ein kurzer Grep).
+
+**Laufzeit:** Matches ohne Logs 89-114 s je 2.000 Partien (0,045-0,057 s je Partie, alle Kerne,
+Netz cuda), mit Logs plus Loeser 98-111 s; Kennzahlen-Auswertung 6,2-6,5 s einkernig.
 

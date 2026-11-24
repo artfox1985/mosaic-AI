@@ -87,7 +87,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_ppo_entity_training.md` | Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | P1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % (Block-z +45,1); 512 je Update GLEICH bei 22 % weniger Wanduhr (par.9.3), Rezept fuer P2. Tiling (par.9.4): 67,6 % Loeser-Uebereinstimmung gegen 42,8 % beim Startnetz, Runde-4-5-Punkte gleich dem Loeser, gesamt -1,2 Punkte. P3 gegen Tessa offen. |
+| `PREREG_ppo_entity_training.md` | Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach (u949 gegen u849 z +0,56). Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3 gegen Tessa offen, Form (ohne Suche) beim Nutzer. |
 
 ## ENTSCHIEDEN (125)
 
