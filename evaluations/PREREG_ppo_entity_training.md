@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, 5:45, rund -20 Punkte. P3b 1-Ply-Vorausschau vorregistriert (par.5), offen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, 5:45, rund -20 Punkte. 1-Ply-Vorausschau ueber alle Zuege schadet (Rauchtest, par.5); Top-3-Variante P3b-k vorregistriert, offen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -356,6 +356,36 @@ reinzubringen."*
     (SPRT, Deckel 200 Paare, zwei frische Seeds, vor dem Lauf gegrept), Standard-Kennzahlen.
   - Danach, je nach Ausgang, der zweite Nutzer-Auftrag: Tessa als fester Pool-Gegner (eigene
     Vorregistrierung).
+  - **Gebaut und abgenommen 2026-11-24:** `GameSlot::successors`, `BatchEnv.lookahead_observations`,
+    `nosearch_match.py --lookahead-a`; Rust-Test `successors_match_real_step_on_visible_information`
+    (12 Partien, ueber 500 Entscheidungen mit Vorausschau, ueber 5.000 verglichene Kandidaten): die
+    Sicht des ZIEHENDEN auf die Folgestellung ist fuer Zuege ohne Zufallsmoment gleich der nach dem
+    echten Zug. Zufallsmomente erkennt der Test ohne Aufzaehlung (derselbe Zug mit anderem RNG,
+    dazu verdeckte Manufaktur-Chips, die aufgedeckt oder eingesammelt werden). Rust-Suite 889 gruen,
+    Anker-Drift GRUEN (`anchor_v2_drift_live_wheel_20261124_lookahead.json`), Eintrag in
+    `docs/architecture_reference.md`.
+  - **Rauchtest (Diagnose, keine Messung; Artefakte nur im Scratchpad), 20 Paare u949 mit gegen
+    ohne Vorausschau:** 5:35, Punkte 23,8 gegen 62,9, 0,44 s je Partie (gegen 0,05 s ohne), 2.860
+    Entscheidungen mit und 657 ohne Vorausschau. Eingegrenzt: nur Drafting 2:38 (22,4 gegen 65,9),
+    nur Tiling 19:21 (-2,5 Punkte). Ursache im Drafting: direkte Nahmen auf die Strafleiste 3,5 gegen
+    0,8 je Partie, Strafpunkte 22,8 gegen 9,7 (10 Paare mit Logs). Kein Vorzeichenfehler
+    (Korrelation Policy-Logit gegen Q +0,34; argmax Q waehlt seltener Zuege, nach denen der Ziehende
+    wieder am Zug ist, als die Policy). Deutung `[HERGELEITET]`: der Value-Kopf kennt nur Stellungen
+    seiner eigenen Policy; argmax ueber alle Kandidaten findet seine Fehler ausserhalb davon.
+    Diagnose-Knopf dafuer: `--lookahead-phases`.
+  - **Messung 1 entfaellt** (Nutzer 2026-11-24: "Ueberspring die Messung und mach gleich top k").
+    Messung 2 in der Form oben ebenfalls; beide gehen auf P3b-k ueber.
+- **P3b-k Vorausschau unter den Top-k der Policy (vorregistriert 2026-11-24 VOR der Messung):**
+  wie P3b, aber gewaehlt wird argmax Q nur unter den k = 3 legalen Zuegen mit den hoechsten
+  Policy-Logits (weniger Kandidaten: alle; Gleichstand weiter ueber den Logit). k = 3 ist gesetzt,
+  nicht getunt, und wird in dieser Prereg nicht nachgestellt. Begruendung: die Policy schliesst die
+  Zuege aus, deren Folgestellungen der Value-Kopf nicht kennt; dieselbe Rollenteilung wie die
+  Priors in Tessas Suche. `nosearch_match.py --lookahead-a --lookahead-top-k 3` (beide Phasen).
+  Die Umgebung baut weiter alle Folgestellungen, bewertet werden nur die k.
+  - **Messung 1-k:** u949 mit Top-3-Vorausschau gegen u949 ohne, 1.000 Paare, Blockgroesse 5, Seed
+    20265401, `--log-games`, Standard-Kennzahlen, Wanduhr je Partie mit und ohne.
+  - **Messung 2-k:** nur wenn Messung 1-k Block-z > +2,0 hat: u949 mit Top-3-Vorausschau gegen
+    Tessa @400 im Diagnoseformat von P3 (SPRT, Deckel 200 Paare, zwei frische Seeds, gegrept).
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
@@ -370,6 +400,7 @@ reinzubringen."*
   noch nicht; Nutzer-Entscheid ueber das Weitere (z.B. P2 verlaengern, Zusaetze aus par.5,
   Tessa als fester Pool-Gegner). Umgestellt 2026-11-24 von "Netz als Prior in der Suche"; die
   Schwelle ist unveraendert.
+- **P3b-k:** Leseregeln wie P3b Messung 1 und 2 (unten), angewandt auf Messung 1-k und 2-k.
 - **P3b Messung 1:** Block-z > +2,0 = die Vorausschau macht das Netz staerker; < -2,0 = sie
   schadet; dazwischen kein Befund. Zusaetzlich berichtet: Ueberlauf-Ereignisse, Strafpunkte,
   volle Spalten und Wertungsplatten je Seite; Wanduhr je Partie mit und ohne Vorausschau.

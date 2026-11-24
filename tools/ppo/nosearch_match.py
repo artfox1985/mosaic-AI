@@ -39,6 +39,13 @@ im Arena-Pfad (`BatchEnv.tessa_step`, engine/src/batch_env.rs `TessaSide`; Gleic
 geprueft nach jedem vollen Block in Seed-Reihenfolge; Paare hinter dem Stopp-Block, die im selben
 Stapel schon gespielt wurden, werden verworfen (ihr Ergebnis steht nicht im Artefakt).
 
+1-Ply-Vorausschau (2026-11-24, PREREG_ppo_entity_training.md par.5, P3b): `--lookahead-a` laesst
+A je Entscheidung alle legalen Zuege auf einer determinisierten Kopie anwenden
+(`BatchEnv.lookahead_observations`) und waehlt argmax des Value-Kopfs auf der Folgestellung
+(negiert, wenn dort der Gegner zieht; echtes Ergebnis bei Partieende), Gleichstand ueber den
+Policy-Logit. In Startsetzung, Stapelzug und Chip-Stufe bleibt es bei Policy-argmax. Nur mit
+Temperatur 0.
+
 `--log-games` schreibt je Partie das Engine-Log (`BatchEnv.game_log`) mit `names`, `side_names`,
 `orientation`, `pair_index` in der Form von `tools/paired_gating.py --log-games`; damit lesen
 `tools/plate_points_from_arena.py` und `tools/ppo/nosearch_standard_metrics.py` die
@@ -108,6 +115,62 @@ def choose(model, ob, idx, n_actions, device, temperature, gen, flat_in):
     return torch.multinomial(logp.exp(), 1, generator=gen).squeeze(1).cpu().numpy()
 
 
+def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_k=None, chunk=4096):
+    """1-Ply-Vorausschau fuer die Partien `idx` (P3b). `top_k`: nur die k Kandidaten mit den
+    hoechsten Policy-Logits kommen in Frage (P3b-k, vorregistriert 2026-11-24); None = alle.
+    Rueckgabe: IDs je Partie (Policy-argmax, wo die Umgebung keine Kandidaten liefert) und die Zahl
+    der Partien mit Vorausschau."""
+    base = choose(model, ob, idx, n_actions, device, 0.0, None, flat_in)
+    counts, ids, planes_b, flat_b, sign, term = env.lookahead_observations([int(i) for i in idx], salt)
+    counts = np.asarray(counts, dtype=np.int64)
+    if counts.sum() == 0:
+        return base, 0
+    ids = np.asarray(ids, dtype=np.int64)
+    sign = np.asarray(sign, dtype=np.float32)
+    term = np.asarray(term, dtype=np.float32)
+    k = len(ids)
+    # Policy-Logits (Gleichstand und Top-k), dieselbe Eingabe wie `choose`.
+    xp = torch.from_numpy(np.ascontiguousarray(ob.planes[idx])).to(device)
+    xf = torch.from_numpy(np.ascontiguousarray(ob.flat[idx][:, :flat_in])).to(device)
+    logits = model(xp, xf)[0].float().cpu().numpy()
+    allowed = np.ones(k, dtype=bool)
+    if top_k is not None:
+        pos = 0
+        for g, c in enumerate(counts):
+            if c > top_k:
+                lg = logits[g, ids[pos:pos + c]]
+                keep = np.argsort(-lg, kind="stable")[:top_k]
+                mask = np.zeros(c, dtype=bool)
+                mask[keep] = True
+                allowed[pos:pos + c] = mask
+            pos += c
+    planes = np.frombuffer(planes_b, dtype="<f4").reshape(k, env.planes_channels, api.PLANE_H, api.PLANE_W)
+    flat = np.frombuffer(flat_b, dtype="<f4").reshape(k, env.flat_width)
+    values = np.zeros(k, dtype=np.float32)
+    live = np.isnan(term)
+    li = np.nonzero(live & allowed)[0]
+    for a in range(0, li.size, chunk):
+        sel = li[a:a + chunk]
+        xpp = torch.from_numpy(np.ascontiguousarray(planes[sel])).to(device)
+        xff = torch.from_numpy(np.ascontiguousarray(flat[sel][:, :flat_in])).to(device)
+        values[sel] = model(xpp, xff)[1].squeeze(-1).float().cpu().numpy()
+    q = np.where(live, sign * values, term)
+    q = np.where(allowed, q, -np.inf)
+    out = base.copy()
+    pos = 0
+    used = 0
+    for g, c in enumerate(counts):
+        if c == 0:
+            continue
+        qi, ii = q[pos:pos + c], ids[pos:pos + c]
+        best = qi.max()
+        tied = ii[qi >= best - 1e-6]
+        out[g] = tied[np.argmax(logits[g, tied])] if tied.size > 1 else tied[0]
+        pos += c
+        used += 1
+    return out, used
+
+
 def mean_se(xs):
     n = len(xs)
     m = sum(xs) / n
@@ -130,6 +193,12 @@ def main(argv=None) -> int:
     ap.add_argument("--b-spec", default=None, help="Spec-Datei fuer Tessa (mit --b-tessa)")
     ap.add_argument("--b-sims", type=int, default=400, help="Tessas Sims (mit --b-tessa)")
     ap.add_argument("--b-c-puct", type=float, default=1.5, help="Tessas c_puct (mit --b-tessa)")
+    ap.add_argument("--lookahead-a", action="store_true",
+                    help="1-Ply-Vorausschau ueber den Value-Kopf fuer A (P3b), nur mit Temperatur 0")
+    ap.add_argument("--lookahead-top-k", type=int, default=None,
+                    help="P3b-k: Vorausschau nur unter den k Zuegen mit den hoechsten Policy-Logits")
+    ap.add_argument("--lookahead-phases", default="drafting,tiling",
+                    help="Diagnose: Phasen mit Vorausschau (drafting, tiling); Default beide wie vorregistriert")
     ap.add_argument("--sprt", action="store_true",
                     help="Fruehstopp an den SPRT-Schranken von tools/paired_gating.py, je Block geprueft")
     ap.add_argument("--pairs", type=int, default=1000, help="Paare (Vielfaches von --block-size)")
@@ -161,6 +230,10 @@ def main(argv=None) -> int:
     if args.n_envs % 2:
         raise SystemExit("--n-envs muss gerade sein (je Seed zwei Partien)")
 
+    if args.lookahead_a and (args.temperature or args.temperature_tiling or args.temperature_other
+                             or args.tiling_a != "net"):
+        raise SystemExit("--lookahead-a nur mit Temperatur 0 und eigenem Tiling (--tiling-a net)")
+    lookahead_decisions = {"with": 0, "without": 0}
     t_tiling = args.temperature if args.temperature_tiling is None else args.temperature_tiling
     t_other = args.temperature if args.temperature_other is None else args.temperature_other
     b_tiling = t_tiling if args.b_temperature is None else args.b_temperature
@@ -235,7 +308,13 @@ def main(argv=None) -> int:
                                 raise SystemExit(f"Loeser ohne legale ID in Partie(n) {bad}")
                             actions[idx_til] = sol
                     elif idx_til.size:
-                        actions[idx_til] = choose(model, ob, idx_til, n_actions, device, tt, gen, fw)
+                        if side == "a" and args.lookahead_a and "tiling" in args.lookahead_phases:
+                            actions[idx_til], used = lookahead_choose(model, env, ob, idx_til, n_actions, device,
+                                                                      fw, args.seed, args.lookahead_top_k)
+                            lookahead_decisions["with"] += used
+                            lookahead_decisions["without"] += int(idx_til.size) - used
+                        else:
+                            actions[idx_til] = choose(model, ob, idx_til, n_actions, device, tt, gen, fw)
                         main_idx = idx_til[~chip_stage[idx_til]]
                         if main_idx.size:
                             sol = np.asarray(env.solver_tiling_ids([int(i) for i in main_idx]), dtype=np.int64)
@@ -245,7 +324,13 @@ def main(argv=None) -> int:
                                 cell[1] += int(sid == actions[g])
                     idx = np.nonzero(sel & ~is_tiling)[0]
                     if idx.size:
-                        actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
+                        if side == "a" and args.lookahead_a and "drafting" in args.lookahead_phases:
+                            actions[idx], used = lookahead_choose(model, env, ob, idx, n_actions, device, fw,
+                                                                  args.seed, args.lookahead_top_k)
+                            lookahead_decisions["with"] += used
+                            lookahead_decisions["without"] += int(idx.size) - used
+                        else:
+                            actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
             api.step(env, actions)
             if args.b_tessa:
                 # Erst nach `step`: dort sind Tessas Partien mit -1 uebersprungen; danach waere in
@@ -339,6 +424,8 @@ def main(argv=None) -> int:
                                     "decisions": sum(v[0] for v in agree[side].values()),
                                     "same_as_solver": sum(v[1] for v in agree[side].values())}
                              for side in ("a", "b")},
+        "lookahead_a": ({"phases": args.lookahead_phases, "top_k": args.lookahead_top_k, "decisions_with": lookahead_decisions["with"],
+                         "decisions_without": lookahead_decisions["without"]} if args.lookahead_a else None),
         "b_tessa": ({"model": args.b, "spec": args.b_spec, "sims": args.b_sims, "c_puct": args.b_c_puct}
                     if args.b_tessa else None),
         "sprt": ({"p0": SPRT_P0, "p1": SPRT_P1, "alpha": SPRT_ALPHA, "beta": SPRT_BETA,
