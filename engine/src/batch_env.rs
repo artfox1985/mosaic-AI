@@ -1032,6 +1032,48 @@ impl GameSlot {
         self.done
     }
 
+    /// Naechste Entscheidung des netzlosen Tiling-Loesers als Aktions-ID dieser
+    /// Umgebung, oder -1 (keine Tiling-Entscheidung offen, oder der Loeser-Schritt
+    /// ist hier nicht legal). Loeser = `best_first_step_exact_or_valued(state, pi,
+    /// None)`, derselbe Aufruf wie die Heuristik-Pfade (`self_play.rs`
+    /// `resolve_tiling_step_with_variant`, Zweig ohne Netz). Ein `Chips`-Schritt
+    /// wird in die Stufen dieser Umgebung zerlegt: zuerst die Reihe
+    /// (`use_chips`), dann je fehlender Chip-Art ein `ChipPick`, zuletzt
+    /// `ChipFinish`. Der Zustand aendert sich in der Chip-Stufe nicht, der Loeser
+    /// liefert dort also denselben Schritt wie beim Oeffnen.
+    fn solver_tiling_id(&self) -> i64 {
+        use crate::tiling_solver::{best_first_step_exact_or_valued, TilingStep};
+        let st = &self.game.state;
+        if self.done || start_actor(st).is_some() || st.phase != Phase::Tiling {
+            return -1;
+        }
+        let pi = st.current_player;
+        let step = best_first_step_exact_or_valued(st, pi, None);
+        let id: i64 = match (self.pending_chips, step) {
+            (Some(pc), TilingStep::Chips { row, chips }) if row == pc.pattern_row => {
+                let target = chip_counts_of(&st.players[pi], &chips);
+                if (0..BONUS_CHIP_KINDS).any(|k| pc.chosen[k] > target[k]) {
+                    return -1;
+                }
+                match (0..BONUS_CHIP_KINDS).find(|&k| pc.chosen[k] < target[k]) {
+                    Some(k) => chip_pick_action_id(k) as i64,
+                    None => CHIP_FINISH_ACTION_ID as i64,
+                }
+            }
+            (Some(_), _) => return -1,
+            (None, TilingStep::Place(ta)) => tiling_place_id(&ta) as i64,
+            (None, TilingStep::Chips { row, .. }) => {
+                id_from_env(&json!({ "type": "use_chips", "pattern_row": row })) as i64
+            }
+            (None, TilingStep::End) => id_from_env(&json!({ "type": "end_tiling" })) as i64,
+        };
+        if self.choices.iter().any(|(i, _)| *i as i64 == id) {
+            id
+        } else {
+            -1
+        }
+    }
+
     /// Beobachtung in die vorallokierten Puffer schreiben (Nullen nach Ende).
     fn write_observation(&self, planes: &mut [f32], flat: &mut [f32], mask: &mut [u8]) {
         if self.done {
@@ -1423,6 +1465,16 @@ impl BatchEnv {
             .collect()
     }
 
+    /// Strafleisten-Strafpunkte je Sitz ueber die ganze Partie (Laenge 2n,
+    /// `PlayerBoard::total_floor_penalties`, wie `total_floor` der Arena-Records,
+    /// self_play.rs).
+    fn floor_penalties(&self) -> Vec<i32> {
+        self.slots
+            .iter()
+            .flat_map(|s| [s.game.state.players[0].total_floor_penalties, s.game.state.players[1].total_floor_penalties])
+            .collect()
+    }
+
     /// Sieger je Partie (-1: laeuft noch oder abgeschnitten).
     fn winners(&self) -> Vec<i64> {
         self.slots
@@ -1508,6 +1560,28 @@ impl BatchEnv {
         self.check_index(i)?;
         Ok(Value::Array(self.slots[i].applied_log.clone()).to_string())
     }
+
+    /// Partie-Log von Partie `i` (`GameState::log`, derselbe Wortlaut wie die
+    /// Arena mit `log_games`, `state.rs::log_event`); Namen der Sitze "P1"/"P2".
+    /// Lesen der Standard-Kennzahlen mit den Bestandswerkzeugen
+    /// (`plate_points_from_arena.py`, `analyze_game_log.py`).
+    fn game_log(&self, i: usize) -> PyResult<Vec<String>> {
+        self.check_index(i)?;
+        Ok(self.slots[i].game.state.log.clone())
+    }
+
+    /// Je angefragter Partie die Aktions-ID, die der netzlose Tiling-Loeser als
+    /// naechstes waehlen wuerde, sonst -1 (`GameSlot::solver_tiling_id`).
+    /// Grundlage fuer den Loeser-Arm und die Abweichungs-Zaehlung
+    /// (`PREREG_ppo_entity_training.md` par.5, P1-Tiling-Befund).
+    fn solver_tiling_ids(&self, py: Python<'_>, indices: Vec<usize>) -> PyResult<Vec<i64>> {
+        for &i in &indices {
+            self.check_index(i)?;
+        }
+        let pool = &self.pool;
+        let slots = &self.slots;
+        Ok(py.detach(|| run_in_pool(pool, || indices.par_iter().map(|&i| slots[i].solver_tiling_id()).collect())))
+    }
 }
 
 #[cfg(test)]
@@ -1536,6 +1610,74 @@ mod tests {
             slot.step(id, skip_forced, start_by_policy, false);
         }
         slot
+    }
+
+    /// Loeser-Arm (`solver_tiling_id`): spielt Sitz 0 sein Tiling nur ueber die
+    /// Loeser-IDs, muss sein Brett nach jeder Tiling-Phase genau so aussehen, als
+    /// haette die Engine die Loeser-Schritte direkt angewandt (Heuristik-Pfad).
+    /// Ausserdem: in keiner Tiling-Entscheidung von Sitz 0 fehlt eine Loeser-ID.
+    #[test]
+    fn solver_tiling_ids_reproduce_direct_solver_tiling() {
+        use crate::tiling_solver::{best_first_step_exact_or_valued, TilingStep};
+        let mut compared = 0;
+        let mut chip_stages = 0;
+        for seed in 0..24u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, false, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0x7111);
+            // Referenz: Zustand bei Beginn der Tiling-Phase von Sitz 0.
+            let mut reference: Option<GameState> = None;
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 20_000, "Seed {seed}: Partie endet nicht");
+                let st = &slot.game.state;
+                let solver_turn = start_actor(st).is_none() && st.phase == Phase::Tiling && st.current_player == 0;
+                if solver_turn && reference.is_none() && slot.pending_chips.is_none() {
+                    reference = Some(st.clone());
+                }
+                let id = if solver_turn {
+                    let id = slot.solver_tiling_id();
+                    assert!(id >= 0, "Seed {seed}: keine Loeser-ID (Runde {})", st.round_number);
+                    if slot.pending_chips.is_some() {
+                        chip_stages += 1;
+                    }
+                    id as usize
+                } else {
+                    let mut ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                    ids.sort_unstable();
+                    ids.dedup();
+                    *ids.choose(&mut rng).unwrap()
+                };
+                let ends_tiling = solver_turn && slot.choices.iter().any(|(i, c)| *i == id && matches!(c, Choice::TilingEnd));
+                if ends_tiling {
+                    // Referenz bis "End" mit den direkten Loeser-Schritten fortschreiben.
+                    let mut r = reference.take().expect("Referenz gesetzt");
+                    let mut g = Game { state: r.clone() };
+                    loop {
+                        match best_first_step_exact_or_valued(&g.state, 0, None) {
+                            TilingStep::Place(ta) => {
+                                g.apply_single_tiling(0, &ta).expect("Loeser-Platzierung legal");
+                            }
+                            TilingStep::Chips { row, chips } => {
+                                assert!(apply_bonus_chips_with(&mut g.state.players[0], row, &chips));
+                            }
+                            TilingStep::End => break,
+                        }
+                    }
+                    r = g.state;
+                    let want = crate::serialize::state_to_json_exact(&r, false)["players"][0].clone();
+                    let got = crate::serialize::state_to_json_exact(&slot.game.state, false)["players"][0].clone();
+                    assert!(!want.is_null(), "Serialisierung ohne players");
+                    assert_eq!(got, want, "Seed {seed} Runde {}: Brett weicht vom direkten Loeser ab", r.round_number);
+                    compared += 1;
+                }
+                slot.step(id, false, false, false);
+            }
+            assert!(!slot.truncated, "Seed {seed}: abgeschnitten ({:?})", slot.error);
+        }
+        assert!(compared >= 24 * 4, "zu wenige Tiling-Phasen verglichen: {compared}");
+        eprintln!("Loeser-Arm: {compared} Tiling-Phasen verglichen, {chip_stages} Chip-Stufen-Entscheide");
     }
 
     #[test]

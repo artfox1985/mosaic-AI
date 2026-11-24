@@ -21,6 +21,20 @@ ueberwachtem Training liest dort also seine Stein-Logits. Dasselbe gilt seit
 features.rs::draw_stack_slot_action_id fuer die Stapelplatten-Wahl (Stein-IDs 10..171 statt der
 trainierten IDs 355..390): ein solches Netz waehlt Platte und Slot nach dem Ziehen ungelernt.
 
+Loeser-Arm und Tiling-Abweichung (2026-11-24, PREREG_ppo_entity_training.md par.5, P1-Tiling-
+Befund): `--tiling-a solver` / `--tiling-b solver` laesst die Tiling-Entscheide dieser Seite vom
+netzlosen Loeser treffen (`BatchEnv.solver_tiling_ids`, derselbe Loeser wie die Heuristik-Pfade);
+Drafting bleibt beim Netz. Spielt eine Seite ihr Tiling selbst, zaehlt das Werkzeug je Runde, wie
+oft ihr Tiling-Entscheid mit dem Loeser-Zug uebereinstimmt. Gezaehlt werden die HAUPT-Entscheide
+(Platzierung, Chip-Reihe, Ende), nicht die Chip-Einzelwahlen der Chip-Stufe; bei punktgleichen
+Loeser-Zuegen zaehlt nur der eine, den der Loeser waehlt (Gleichstaende werden als Abweichung
+gezaehlt).
+
+`--log-games` schreibt je Partie das Engine-Log (`BatchEnv.game_log`) mit `names`, `side_names`,
+`orientation`, `pair_index` in der Form von `tools/paired_gating.py --log-games`; damit lesen
+`tools/plate_points_from_arena.py` und `tools/ppo/nosearch_standard_metrics.py` die
+Standard-Kennzahlen je Modell.
+
     python -u tools/ppo/nosearch_match.py --a models/alphazero_X.pth --b models/alphazero_Y.pth \
         --pairs 1000 --out evaluations/artifacts/nosearch_X_vs_Y.json
 """
@@ -116,6 +130,14 @@ def main(argv=None) -> int:
                          "Werte wie fuer A")
     ap.add_argument("--threads", type=int, default=0, help="rayon-Threads der Umgebung, 0 = alle")
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--tiling-a", choices=["net", "solver"], default="net",
+                    help="Tiling von A: Netz (Default) oder netzloser Loeser")
+    ap.add_argument("--tiling-b", choices=["net", "solver"], default="net",
+                    help="Tiling von B: Netz (Default) oder netzloser Loeser")
+    ap.add_argument("--name-a", default=None, help="Modellname von A im Partie-Log (Default: Dateiname)")
+    ap.add_argument("--name-b", default=None, help="Modellname von B im Partie-Log (Default: Dateiname)")
+    ap.add_argument("--log-games", action="store_true",
+                    help="Engine-Log je Partie ins Artefakt (Standard-Kennzahlen)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     if args.pairs % args.block_size:
@@ -137,6 +159,14 @@ def main(argv=None) -> int:
     if pa != pb:
         raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
     fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
+    name_a = args.name_a or pathlib.Path(args.a).stem
+    name_b = args.name_b or pathlib.Path(args.b).stem
+    if name_a == name_b:
+        name_a, name_b = name_a + "@A", name_b + "@B"
+    chip_ids = np.array(list(api.CHIP_PICK_ID_RANGE) + [api.CHIP_FINISH_ACTION_ID])
+    # Uebereinstimmung mit dem Loeser je Seite und Runde: [Entscheide, davon gleich dem Loeser-Zug]
+    agree = {"a": {}, "b": {}}
+    games_log = []
 
     seeds_all = [args.seed * 1_000_003 + i for i in range(args.pairs)]
     per_pair = []  # je Paar: A-Siege (0..2), A-Punkte, B-Punkte, A-Margin, abgeschnitten
@@ -158,14 +188,32 @@ def main(argv=None) -> int:
             if not live.any():
                 break
             actions = np.full(n, -1, dtype=np.int64)
+            is_tiling = ob.phase == api.PHASE_TILING
+            chip_stage = ob.mask[:, chip_ids].any(axis=1)
             with torch.no_grad():
-                for model, sel, tt, to, fw in ((net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa),
-                                               (net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb)):
-                    is_tiling = ob.phase == api.PHASE_TILING
-                    for part, temp in ((sel & is_tiling, tt), (sel & ~is_tiling, to)):
-                        idx = np.nonzero(part)[0]
-                        if idx.size:
-                            actions[idx] = choose(model, ob, idx, n_actions, device, temp, gen, fw)
+                for side, model, sel, tt, to, fw, mode in (
+                        ("a", net_a, live & (ob.to_move == a_seat), t_tiling, t_other, fa, args.tiling_a),
+                        ("b", net_b, live & (ob.to_move != a_seat), b_tiling, b_other, fb, args.tiling_b)):
+                    idx_til = np.nonzero(sel & is_tiling)[0]
+                    if mode == "solver":
+                        if idx_til.size:
+                            sol = np.asarray(env.solver_tiling_ids([int(i) for i in idx_til]), dtype=np.int64)
+                            if (sol < 0).any():
+                                bad = [int(i) for i in idx_til[sol < 0][:3]]
+                                raise SystemExit(f"Loeser ohne legale ID in Partie(n) {bad}")
+                            actions[idx_til] = sol
+                    elif idx_til.size:
+                        actions[idx_til] = choose(model, ob, idx_til, n_actions, device, tt, gen, fw)
+                        main_idx = idx_til[~chip_stage[idx_til]]
+                        if main_idx.size:
+                            sol = np.asarray(env.solver_tiling_ids([int(i) for i in main_idx]), dtype=np.int64)
+                            for g, sid in zip(main_idx, sol):
+                                cell = agree[side].setdefault(str(int(ob.round[g])), [0, 0])
+                                cell[0] += 1
+                                cell[1] += int(sid == actions[g])
+                    idx = np.nonzero(sel & ~is_tiling)[0]
+                    if idx.size:
+                        actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
             api.step(env, actions)
         winners = np.asarray(env.winners(), dtype=np.int64)
         scores = np.asarray(env.scores(), dtype=np.int64).reshape(n, 2)
@@ -173,6 +221,19 @@ def main(argv=None) -> int:
         errs = [e for e in env.errors() if e]
         if errs:
             raise SystemExit(f"Umgebungsfehler: {errs[:3]}")
+        if args.log_games:
+            floor = np.asarray(env.floor_penalties(), dtype=np.int64).reshape(n, 2)
+            for g in range(n):
+                sa = int(a_seat[g])
+                side_names = [name_a, name_b] if sa == 0 else [name_b, name_a]
+                games_log.append({
+                    "game_seed": int(seeds[g]), "first_player": int(first[g]), "names": ["P1", "P2"],
+                    "side_names": side_names, "orientation": "A0" if sa == 0 else "A1",
+                    "pair_index": start + g // 2, "board0_name": side_names[0],
+                    "scores": [int(scores[g, 0]), int(scores[g, 1])], "winner": int(winners[g]),
+                    "total_floor": [int(floor[g, 0]), int(floor[g, 1])],
+                    "truncated": bool(trunc[g]), "log": list(env.game_log(g)),
+                })
         for k in range(len(chunk)):
             wins = pts_a = pts_b = 0
             for g in (2 * k, 2 * k + 1):
@@ -208,9 +269,18 @@ def main(argv=None) -> int:
         "block_z": bz, "a_points": [m_pa, se_pa], "b_points": [m_pb, se_pb],
         "a_margin": [m_margin, se_margin],
         "truncated_pairs": sum(p["truncated"] for p in per_pair),
+        "tiling_a": args.tiling_a, "tiling_b": args.tiling_b, "name_a": name_a, "name_b": name_b,
+        "solver_agreement": {side: {"by_round": {r: {"decisions": v[0], "same_as_solver": v[1],
+                                                       "share": v[1] / v[0] if v[0] else None}
+                                                   for r, v in sorted(agree[side].items())},
+                                    "decisions": sum(v[0] for v in agree[side].values()),
+                                    "same_as_solver": sum(v[1] for v in agree[side].values())}
+                             for side in ("a", "b")},
         "per_pair": per_pair,
         "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=args.threads, n_games=n_games),
     }
+    if args.log_games:
+        result["games"] = games_log
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1), encoding="utf-8")
