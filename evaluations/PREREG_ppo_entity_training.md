@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach (u949 gegen u849 z +0,56). Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3 gegen Tessa offen, Form (ohne Suche) beim Nutzer. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2), P2 STEIGT bis u949 (par.9.5): ohne Suche gegen den P1-Endstand 71,1 % (Block-z +20,6), Zuwachs zuletzt flach. Gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte, Block-SE 0,21; par.9.5). P3 (ohne Suche gegen Tessa @400, par.5) offen, Arena fehlt noch. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -11,8 +11,8 @@ dann mit ppo weiter"*.
 
 **Leitidee der Linie (Nutzer 2026-11-22):** *"das war die gesamte idee hinter der neuen
 architektur, suche raus, gpu lastig fahren, tiling im netz beruecksichtigen."* Daraus folgt fuer
-die Bewertung: der Inferenzpreis unter tract ist kein Tor dieser Linie, nur eine Kostenzahl fuer
-P3 (par.5).
+die Bewertung: der Inferenzpreis unter tract ist kein Tor dieser Linie, und auch der Pruefstein
+P3 misst das Netz OHNE Suche (par.5, umgestellt 2026-11-24).
 
 Drei Befunde aus derselben Sitzung zeigen in diese Richtung (alle in den genannten Preregs, dort
 mit n, Grundmenge und Einheit):
@@ -40,8 +40,10 @@ Netzaufrufe einer Partie mit 400 Sims. Damit wird ein Volumen von Millionen Part
   Value-Baseline. Das Uebergangsglueck ist dabei klein (`PREREG_luck_adjusted_value_targets.md`
   par.8), die Streuung kommt aus dem Spiel selbst.
 - Self-Play mit PPO kann im Kreis laufen; es braucht einen Gegnerpool.
-- Ein Netz ohne Suche wird Tessa mit 400 Sims anfangs kaum schlagen. Der eigentliche Pruefstein
-  ist, ob das PPO-Netz als Prior und Value IN der Suche besser ist (par.6).
+- Ein Netz ohne Suche wird Tessa mit 400 Sims anfangs kaum schlagen. Der Pruefstein ist trotzdem
+  genau dieser Vergleich (par.5/par.6): die Linie soll Tessa ohne Suche abloesen. (Bis 2026-11-24
+  stand hier "als Prior und Value IN der Suche"; das widersprach der Leitidee oben und ist
+  umgestellt, siehe par.5.)
 - Volumen ist seit v33 kein Hebel mehr (Memory "Corpus dose", hier nicht nachgelesen). Das galt
   fuer mehr Self-Play derselben Art; PPO aendert die Art des Signals, nicht nur die Menge.
 
@@ -61,7 +63,9 @@ PPO zaehlt der beste `fs_entity`-Stand daraus oder ein gezielt destilliertes Net
 Architektur-Prereg fest, nicht diese.
 
 **Technische Voraussetzung:** tract 0.23 in der Engine (`PREREG_entity_attention_architecture.md`
-par.7b), sonst ist das Entity-Netz in der Suche zu teuer.
+par.7b), sonst ist das Entity-Netz in der Suche zu teuer. Seit der Umstellung von P3 (par.5,
+2026-11-24) laeuft das PPO-Netz in keiner Pruefung dieser Prereg mehr in der Suche; die
+Voraussetzung betrifft nur noch Tessas Seite, die unveraendert bleibt.
 
 ### par.2a Erste Generation: so gebaut (2026-11-23, Nutzer-Freigabe "du kannst das training schon beginnen")
 
@@ -271,16 +275,24 @@ reinzubringen."*
     gegen den P1-Endstand unter -2,0 liegt. Entropie-Waechter: faellt die Entropie je Update unter
     0,30, ist der erste Zusatz aus par.5 (Start aus Korpus-Stellungen) faellig. Danach P3 mit dem
     staerksten Stand.
-- **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
-  Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
-  gelten.
-- **P3 Wanduhr (uebernommen 2026-11-22 aus `PREREG_entity_attention_architecture.md` par.6.3):**
-  nur hier laeuft das Netz wieder in der CPU-Suche, nur hier zaehlt der tract-Preis je Aufruf
-  (gemessen dort par.7c: 1,76-fach gegen `fs_2d` bei Batch 1 unter tract 0.23, 4,6-fach unter
-  0.21). Zu P3 gehoert darum eine zweite Arena bei gleicher Wanduhr je Zug (PPO-Netz mit
-  entsprechend weniger Sims); die Sims-Umrechnung wird aus der dann gemessenen Latenz VOR der
-  Arena festgeschrieben. Eine Kostenschwelle vorab gibt es nicht; die tract-Version wird vor P3
-  entschieden.
+- **P3 Ohne Suche gegen Tessa (umgestellt 2026-11-24, Nutzer: "Schreib es entsprechend um"):**
+  der staerkste PPO-Stand (nach par.9.5 `ppo_p2/ppo_u00949.pth`) spielt OHNE Suche, argmax, ein
+  Netzaufruf je Entscheidung, Drafting UND Tiling aus der Policy, gegen Tessa
+  (`models/alphazero_v35-b16_brierbest.onnx`, Spec `models/v35-b16_brierbest.spec.json`) mit 400
+  Sims, unveraendert wie im Champion-Betrieb. Gepaart mit Seitentausch, Blockgroesse 5.
+  - Zuerst die Diagnose im Format von `PREREG_entity_attention_architecture.md` par.10: SPRT p0 0,5
+    / p1 0,65, alpha = beta = 0,05, Deckel 200 Paare je Seed, zwei frische Arena-Seeds (vor dem Lauf
+    gegrept), dazu die sechs Standard-Kennzahlen. Stoppt sie an der oberen Schranke oder bleibt sie
+    offen, folgt die volle Arena (1.000 Paare) fuer das GO nach par.6.
+  - **Baupunkt vor P3:** eine Arena, die eine netzgefuehrte Seite ohne Suche gegen eine
+    MCTS-Seite mit Tessas Spec spielen laesst. Ob es dafuer im Baum schon einen Pfad gibt, ist
+    `[UNGEPRUEFT]` (2026-11-24 nur ein kurzer Grep ohne Fund); vor dem Bau gezielt suchen. Abnahme:
+    die netzgefuehrte Seite waehlt Zug fuer Zug dasselbe wie `nosearch_match.py` auf denselben
+    Zustaenden (argmax-Paritaet), Tessas Seite bleibt byte-gleich zu ihrem Arena-Pfad.
+  - **Entfallen** mit der Umstellung: das Netz als Prior/Value in MCTS und die zweite Arena bei
+    gleicher Wanduhr je Zug (tract-Umrechnung, uebernommen 2026-11-22 aus
+    `PREREG_entity_attention_architecture.md` par.6.3). Ohne Suche kostet ein Zug einen
+    Netzaufruf; die Wanduhr wird im Artefakt berichtet, ist aber kein Tor.
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
@@ -290,8 +302,11 @@ reinzubringen."*
 - **P1 Tiling-Befund**, unabhaengig vom Stopp: weicht PPO im Tiling vom Loeser ab und holen diese
   Partien in Runde 4-5 mehr Punkte (95-%-Intervall ueber Partien ueber 0), ist das ein Befund fuer
   Seitenarm T, auch wenn die Siegquote flach bleibt.
-- **P3 GO** fuer die Entity-PPO-Linie als Nachfolger: Block-z >= 1,96 gegen Tessa @400. Flach oder
-  schlechter: die PPO-Linie liefert keinen besseren Prior; Nutzer-Entscheid ueber das Weitere.
+- **P3 GO** fuer die Entity-PPO-Linie als Nachfolger: das PPO-Netz OHNE Suche erreicht gegen
+  Tessa @400 Block-z >= 1,96 (volle Arena, par.5). Flach oder schlechter: das Netz ersetzt Tessa
+  noch nicht; Nutzer-Entscheid ueber das Weitere (z.B. P2 verlaengern, Zusaetze aus par.5,
+  Tessa als fester Pool-Gegner). Umgestellt 2026-11-24 von "Netz als Prior in der Suche"; die
+  Schwelle ist unveraendert.
 - Die Schwellen sind gesetzt, nicht hergeleitet; Blockgroesse 5 in jeder Arena (CLAUDE.md und
   Memory).
 
@@ -789,11 +804,10 @@ u00549 weicht das gelernte Tiling haeufiger vom netzlosen Loeser ab (Uebereinsti
 weiter Wertungsplatten (Mehrfarbige Felder 3,93 gegen 5,76) und Runde-1-Punkte. Einordnung wie
 par.9.4: der Loeser ist der netzlose Heuristik-Pfad, nicht Tessas Tiling.
 
-**Einordnung zu P3:** par.1/par.5 sehen P3 als Netz IN der Suche gegen Tessa @400 vor. Das
-widerspricht der Leitidee der Entity-Linie (Nutzer 2026-11-22: *"suche raus, gpu lastig fahren,
-tiling im netz beruecksichtigen"*); die P3-Form wird vor dem Bau mit dem Nutzer geklaert
-(Vorschlag: PPO-Netz ohne Suche gegen Tessa @400). Eine solche gemischte Arena fehlt
-vermutlich im Baum (`[UNGEPRUEFT]`, nur ein kurzer Grep).
+**Einordnung zu P3:** par.1/par.5 sahen P3 bis hierher als Netz IN der Suche gegen Tessa @400
+vor. Das widersprach der Leitidee der Entity-Linie (Nutzer 2026-11-22: *"suche raus, gpu lastig
+fahren, tiling im netz beruecksichtigen"*); P3 ist am selben Tag auf "PPO-Netz ohne Suche gegen
+Tessa @400" umgestellt (par.5, par.6), VOR jeder P3-Partie.
 
 **Laufzeit:** Matches ohne Logs 89-114 s je 2.000 Partien (0,045-0,057 s je Partie, alle Kerne,
 Netz cuda), mit Logs plus Loeser 98-111 s; Kennzahlen-Auswertung 6,2-6,5 s einkernig.

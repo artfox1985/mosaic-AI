@@ -721,8 +721,8 @@ ein Punkt rot ist.
   Linie soll nicht im heutigen Suchrahmen in Produktion gehen (Nutzer: *"das war die gesamte idee
   hinter der neuen architektur, suche raus, gpu lastig fahren, tiling im netz
   beruecksichtigen"*). Stufe 2 ist damit ein reiner Architektur-Test bei gleichen Sims. Die
-  Wanduhr-Frage steht jetzt in `PREREG_ppo_entity_training.md` bei P3, der einzigen Stufe, in der
-  das Netz wieder in der CPU-Suche laeuft.
+  Wanduhr-Frage stand danach in `PREREG_ppo_entity_training.md` bei P3; seit 2026-11-24 misst P3
+  das Netz ohne Suche (dort par.5), damit laeuft das Netz in keiner Stufe mehr in der CPU-Suche.
 * **Die sechs Standard-Kennzahlen** (CLAUDE.md, Abschnitt Standard-Kennzahlen) je Seite und als
   Differenz: Reihen-, Spalten-, Strafleistenauslastung, Punkte je Wertungsplatte, eigene Punkte,
   Margin. Partien laufen mit `--log-games`.
@@ -830,7 +830,7 @@ gesamt, davon 4.220 s fuer die Epochen 1-7 und 4.863,0 s fuer 8-12 nach Abbruch 
 Vorschlag und ist nie bestaetigt worden; nach dem Nutzer-Entscheid zum Wanduhr-Zusatz (par.6.3)
 hat er keinen Verbraucher mehr. Ohne Suche kostet ein Zug einen Netzaufruf, im PPO-Training laufen
 die Aufrufe gebuendelt auf der GPU (`PREREG_ppo_entity_training.md` par.1 Punkt 3, par.3 Punkt 2);
-der tract-Preis je Aufruf zaehlt nur noch fuer P3 dort. Urspruenglicher Wortlaut, zur
+der tract-Preis je Aufruf zaehlte danach nur noch fuer P3 dort (seit 2026-11-24 entfallen, P3 misst ohne Suche). Urspruenglicher Wortlaut, zur
 Nachvollziehbarkeit: das Entity-Netz soll je
 Netz-Aufruf hoechstens das 1,5-fache des groessengleichen `fs_2d` kosten, gemessen auf
 demselben Wheel, gleiche Batchgroessen, exklusiv. Das liegt unter dem 1,8x-Aufschlag, den 2D
@@ -993,8 +993,8 @@ Lesart:
 - Das trainierte Netz ist teurer als das untrainierte Mini-Netz aus par.7b (T = 44, d = 64:
   1,1- bis 1,6-fach). Die Bauform ist eine andere, ein direkter Vergleich ist darum nur grob.
 - **Entschieden 2026-11-22:** Budget und Wanduhr-Zusatz gestrichen (par.6.3), keine Verkleinerung
-  vor der Arena. Die Zahlen oben bleiben als Messung stehen und werden fuer P3 der PPO-Prereg
-  gebraucht; die Woerter "ueber dem Budget" in dieser Lesart beziehen sich auf den gestrichenen
+  vor der Arena. Die Zahlen oben bleiben als Messung stehen (fuer P3 der PPO-Prereg seit 2026-11-24
+  nicht mehr gebraucht, P3 misst ohne Suche); die Woerter "ueber dem Budget" in dieser Lesart beziehen sich auf den gestrichenen
   Vorschlag.
 
 ## par.8 Offene Fragen
