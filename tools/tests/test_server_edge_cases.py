@@ -20,6 +20,15 @@ os.environ["MOSAIC_PROFILES_PATH"] = str(Path(_TMP) / "profiles.json")
 
 import player_profiles  # noqa: E402
 
+# Die Umgebungsvariable allein reicht NICHT: `player_profiles` liest sie beim ERSTEN Import
+# (player_profiles.py:55-56), und in `unittest discover` (pre-commit-Hook) importiert
+# test_ladder_identity_fallback.py das Modul alphabetisch vorher. Dann zeigte PROFILES_PATH auf
+# die echte player_profiles.json, und jeder Hook-Lauf legte dort ein leeres Gastprofil an
+# (58 Stueck bis 2026-11-24). Darum die Pfade hier direkt umbiegen, wie test_unrated_reason.py.
+player_profiles.PROFILES_PATH = Path(_TMP) / "profiles.json"
+player_profiles.BAK_PATH = player_profiles.PROFILES_PATH.with_name("profiles.json.bak")
+assert player_profiles.PROFILES_PATH.parent != BASE_DIR, "Test wuerde in die echte player_profiles.json schreiben"
+
 # Die Anker-Tabelle (Bradley-Terry-Fit ueber das ganze Register) braucht der
 # Test nicht; server.py ruft sie beim Import auf.
 player_profiles.refresh_anchor_table = lambda: {}
