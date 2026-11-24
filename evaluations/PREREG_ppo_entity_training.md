@@ -251,6 +251,26 @@ reinzubringen."*
   mit Loeser-Tiling (`--tiling-b solver`), Drafting beidseitig gleich. Leseregel fuer (ii) nach
   par.6 (Tiling-Befund): eigene Tiling-Punkte Runde 4-5 minus Loeser-Seite, 95-%-Intervall auf
   Block-Ebene ueber 0 = Befund fuer das gelernte Tiling; unter 0 = der Loeser tiled besser.
+- **P2 vorregistriert 2026-11-24 VOR dem Start** (Nutzer: "passt. dann leg jetzt los"):
+  - Fortsetzung von P1 Lauf 2 ab `ppo_p1_run2/ppo_u00149.pth` (Gewichte, Optimizer, Pool;
+    `ppo_train.py --resume`), Ordner `evaluations/artifacts/ppo_p2`, Rezept wie Lauf 2 (512 Partien
+    je Update, `--kl-decay-updates 25 --pool-snapshot-every 5`, Ankergewicht dort schon 0), bis
+    Update 949 = 800 weitere Updates, 409.600 Partien (insgesamt 486.400). Checkpoints alle 25
+    Updates. Wanduhr hochgerechnet aus Lauf 2 (32,4 s je Update) rund 7,2 h, nicht gemessen.
+    Skript `tools/chains/ppo_p2.ps1`.
+  - **Messpunkte:** u00249, u00349, ..., u00949 (alle 100 Updates = 51.200 Partien, 8 Staende).
+    Je Stand drei Matches mit `nosearch_match.py`, argmax, 1.000 Paare, Blockgroesse 5, Seed
+    20265401: (1) gegen den P1-Endstand `ppo_p1_run1/ppo_u00299` (Hauptmassstab), (2) gegen den
+    vorigen Messpunkt (u00249 gegen `ppo_p1_run2/ppo_u00149`), (3) gegen das Startnetz. An u00549
+    und u00949 zusaetzlich mit `--log-games` die sechs Standard-Kennzahlen
+    (`nosearch_standard_metrics.py`) und der Loeser-Vergleich (eigenes Tiling gegen
+    `--tiling-b solver`, wie par.9.4 (ii)).
+  - **Leseregel:** STEIGT, wenn zwei aufeinanderfolgende Staende gegen den P1-Endstand Block-z >
+    +2,0 haben. PLATEAU, wenn zwei aufeinanderfolgende Vergleiche "gegen den vorigen Stand" |z|
+    < 2,0 haben (dann bringt laengeres Training in dieser Form nichts). FAELLT, wenn der letzte Stand
+    gegen den P1-Endstand unter -2,0 liegt. Entropie-Waechter: faellt die Entropie je Update unter
+    0,30, ist der erste Zusatz aus par.5 (Start aus Korpus-Stellungen) faellig. Danach P3 mit dem
+    staerksten Stand.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
   gelten.
