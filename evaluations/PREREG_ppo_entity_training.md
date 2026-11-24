@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % nach 76.800 Partien (Block-z +45,1), ab rund 50.000 Partien fast flach; Gegner nur das Startnetz (im Pool). 512 statt 256 Partien je Update GLEICH (par.9.3, direkt z +1,34), 22 % weniger Wanduhr. P0 par.9.1. Entscheidend bleibt P3 gegen Tessa. -->
+<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % (Block-z +45,1); 512 je Update GLEICH bei 22 % weniger Wanduhr (par.9.3), Rezept fuer P2. Tiling (par.9.4): 67,6 % Loeser-Uebereinstimmung gegen 42,8 % beim Startnetz, Runde-4-5-Punkte gleich dem Loeser, gesamt -1,2 Punkte. P3 gegen Tessa offen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -241,6 +241,16 @@ reinzubringen."*
   --pool-snapshot-every 5 --checkpoint-every 5`), weil Lauf 2 bei gleicher Staerke (par.9.3) 22 %
   weniger Wanduhr brauchte. Vor dem Start offen: Laenge, Messpunkte und die Baupunkte aus P1
   (Partie-Logs fuer die Standard-Kennzahlen, Tiling-Abweichung vom Loeser).
+  **Baupunkte gebaut (2026-11-24, Nutzer "Ja, bauen"):** `BatchEnv.game_log`, `floor_penalties`,
+  `solver_tiling_ids` (netzloser Loeser wie die Heuristik-Pfade); `nosearch_match.py --log-games
+  --tiling-a/--tiling-b solver` mit Zaehlung der Loeser-Uebereinstimmung je Runde;
+  `tools/ppo/nosearch_standard_metrics.py` (sechs Kennzahlen je Modell, Gegenprobe Spalten/Zeilen
+  gegen die Endwertung). **Abnahme, festgelegt VOR dem Lauf:** am Endstand von Lauf 1
+  (`ppo_u00299`), je 1.000 Paare, argmax, Blockgroesse 5, Seed 20265401: (i) gegen das Startnetz
+  mit Logs (Kennzahlen, Uebereinstimmung); (ii) dasselbe Netz mit eigenem Tiling gegen sich selbst
+  mit Loeser-Tiling (`--tiling-b solver`), Drafting beidseitig gleich. Leseregel fuer (ii) nach
+  par.6 (Tiling-Befund): eigene Tiling-Punkte Runde 4-5 minus Loeser-Seite, 95-%-Intervall auf
+  Block-Ebene ueber 0 = Befund fuer das gelernte Tiling; unter 0 = der Loeser tiled besser.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
   gelten.
@@ -629,4 +639,64 @@ vereinbar wie mit "das Startnetz wird gezielt ausgenutzt" und entscheidet die Fr
 
 **Laufzeit:** Training 4.852,5 s (cpu 22.948 s, alle Kerne, 32,4 s je Update, 0,0632 s je Partie).
 Messungen je 2.000 Partien wie par.9.2.
+
+### par.9.4 Werkzeug-Abnahme am Endstand von Lauf 1: Standard-Kennzahlen und Tiling gegen den Loeser (2026-11-24)
+
+Bau und Abnahme-Plan: par.5 (P2, "Baupunkte gebaut"). Geprueft vor der Messung: Rust-Suite 887
+Tests gruen (darin `solver_tiling_ids_reproduce_direct_solver_tiling`: 24 Partien, 120
+Tiling-Phasen, 187 Chip-Stufen-Entscheide, Brett nach jeder Phase gleich der direkten Anwendung
+der Loeser-Schritte), Paritaet GRUEN (100 Partien), Anker-Drift GRUEN
+(`anchor_v2_drift_live_wheel_20261124_solverarm.json`). Artefakte unter
+`evaluations/artifacts/ppo_p1_run1/accept_u00299_*`.
+
+**(i) `ppo_u00299` gegen das Startnetz mit Logs** (1.000 Paare, argmax, Seed 20265401): 1711:289,
+Block-z +45,09, Punkte 52,46 gegen 29,57 -- Partie fuer Partie dasselbe Ergebnis wie die Messung
+ohne Logs in par.9.2. Das Mitschreiben aendert also kein Spiel.
+
+Standard-Kennzahlen (`nosearch_standard_metrics.py`; Grundmenge 2.000 Partien, Einheit je Partie
+und Seite, Differenz je Paar gemittelt, SE ueber 200 Bloecke zu 5 Paaren; Gegenprobe Spalten und
+Zeilen gegen die Endwertung ohne Verstoss):
+
+| Kennzahl | PPO u00299 | Startnetz | Differenz (Block-SE) |
+| --- | --- | --- | --- |
+| 1 Reihen: volle Brettzeilen / Zeilen >= 4 | 0,034 / 1,97 | 0,116 / 1,69 | -0,08 (0,01) / +0,28 (0,02) |
+| 1 Reihen: Steinnahmen auf Musterreihe 1 / 5 / Strafleiste | 4,55 / 6,31 / 0,69 | 4,07 / 7,03 / 0,94 | +0,48 / -0,73 / -0,25 |
+| 2 Spalten: volle / max. Hoehe / >= 4 | 0,861 / 5,57 / 2,17 | 0,424 / 5,10 / 2,04 | +0,44 (0,02) / +0,47 (0,02) / +0,13 (0,02) |
+| 3 Strafleiste: Strafpunkte / Ueberlauf-Ereignisse | 11,01 / 4,24 | 14,58 / 4,36 | -3,57 (0,24) / -0,12 (0,06) |
+| 4 Wertungsplatten gesamt | 6,59 | 3,94 | +2,65 (0,20) |
+| 5 eigene Punkte | 52,46 | 29,57 | +22,89 (0,47) |
+| 6 Margin | +22,89 | -22,89 | |
+
+Je Kriterium (Mittel ueber die Seiten, in denen es aktiv war, n 712-784): Vertikale Reihen 6,54
+gegen 3,18; Eckplatten 8,08 gegen 6,67; Spezialfelder -8,85 gegen -11,99; Aeussere Felder 9,82
+gegen 9,50; Mehrfarbige Felder 1,48 gegen 2,20; Horizontale Reihen 0,11 gegen 0,43; Diagonale und
+Farbenreiche Reihen beide nahe 0. Tiling-Punkte je Runde: PPO in allen fuenf Runden vorn, Runde
+4-5 zusammen 30,01 gegen 23,98 (+6,03, Block-SE 0,23).
+
+Loeser-Uebereinstimmung (Haupt-Tiling-Entscheide ohne Chip-Einzelwahlen, Gleichstaende als
+Abweichung gezaehlt): PPO 13.291 von 19.649 = 67,6 % (Runde 1-5: 50,0 / 64,3 / 68,3 / 75,8 /
+65,7 %), Startnetz 6.877 von 16.063 = 42,8 %. Das Startnetz hatte fuer Tiling-IDs nie ein
+Policy-Ziel (Kopf von `nosearch_match.py`); PPO hat das Tiling also deutlich in Richtung Loeser
+gelernt, ohne ihn je als Ziel zu sehen.
+
+**(ii) dasselbe Netz, eigenes Tiling gegen Loeser-Tiling** (Drafting beidseitig `ppo_u00299`,
+1.000 Paare): 978:1022 fuer das eigene Tiling (0,4890), Block-z -1,18; Punkte 49,67 gegen 50,91,
+Differenz -1,24 (Block-SE 0,40). Tiling-Punkte Runde 4-5: 29,438 gegen 29,445, Differenz -0,007
+(Block-SE 0,201, 95-%-Intervall rund -0,40 bis +0,39).
+
+**Verdikt nach Leseregel par.6/par.5 (ii): kein Befund fuer das gelernte Tiling** (Intervall
+schliesst 0 ein). Das gelernte Tiling holt in Runde 4-5 so viele Punkte wie der Loeser. Insgesamt
+liegt es knapp darunter: -1,24 Punkte je Partie, auf Block-Ebene rund 3 SE, die Siegquote ist
+nicht signifikant verschieden. Der Rueckstand sitzt in Runde 1 (Tiling-Punkte -0,25, Block-SE
+0,01) und in den Wertungsplatten (-0,71, Block-SE 0,16; Mehrfarbige Felder 2,15 gegen 3,40,
+Vertikale Reihen 6,19 gegen 6,79). Uebereinstimmung des eigenen Tilings mit dem Loeser in diesem
+Lauf 66,6 %.
+
+**Einordnung:** der Loeser ist netzlos (Heuristik-Pfad), nicht Tessas Tiling mit Netz-
+Stichentscheid. Seitenarm T (Tiling ueber das Netz statt den Loeser) hat damit seinen ersten
+Messpunkt: nach 76.800 PPO-Partien gleichauf in Runde 4-5, knapp darunter gesamt.
+
+**Laufzeit:** je Match 101-104 s fuer 2.000 Partien (0,050-0,052 s je Partie, alle Kerne,
+Netz cuda), gegen 65-70 s ohne Logs und Loeser-Abfragen (par.9.2). Auswertung
+`nosearch_standard_metrics.py` einkernig, Laufzeit im Bericht-JSON.
 

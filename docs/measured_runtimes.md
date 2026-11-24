@@ -62,6 +62,7 @@ Heuristik bzw. Netz gegen Heuristik, gleiche Sims), nicht das Werkzeug.
 | BatchEnv mit Entity-Netz auf cuda, ohne Suche (dito) | 1.024 Partien | 0 = alle Kerne | **26 s** = 143.628 Partien/h (Umgebung 18 s, Netz 7 s) |
 | BatchEnv-Paritaet gegen PyGame (`batch_env_parity.py --games 100`) | 100 Partien, 14.598 Zustaende | 0 = alle Kerne | **48,2 s** (cpu 61,4 s) |
 | PPO-Training Entity, 256 Partien je Update (`ppo_train.py`, P1 Lauf 1, 2026-11-24) | 300 Updates, 76.800 Partien | 0 = alle Kerne, Netz cuda | **6.257 s** = 20,9 s je Update, 0,082 s je Partie (Umgebung 1.646 s, Netz 2.714 s, Update 1.860 s) |
+| `nosearch_match.py --log-games` mit Loeser-Abfrage bzw. Loeser-Arm (2026-11-24) | 2.000 Partien | 0 = alle Kerne, Netz cuda | **101-104 s** = 0,05 s je Partie (ohne beides 65-70 s) |
 | PPO-Training Entity, 512 Partien je Update (P1 Lauf 2, 2026-11-24) | 150 Updates, 76.800 Partien | 0 = alle Kerne, Netz cuda | **4.853 s** = 32,4 s je Update, 0,063 s je Partie (Umgebung 1.426 s, Netz 1.597 s, Update 1.801 s) |
 | `nosearch_match.py`, argmax ohne Suche, Entity gegen Entity (dito) | 1.000 Paare = 2.000 Partien | 0 = alle Kerne, Netz cuda | **65-70 s** = 0,033 s je Partie |
 | Cache-Bloecke neu bauen (`build_cache_incremental`, 2D/nortv) | 2.156 Dateien | 6 Worker | **2.280 s** inkl. Zusammenfuegen; **Zusammenfuegen allein 344 s** fuer 2.228 Dateien (Hebel 3, gegen 17.934 s einkernig in train.py) |
