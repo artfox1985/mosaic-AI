@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 beide Seeds an der unteren SPRT-Schranke, 5:45, rund -20 Punkte (Wertungsplatten, Spalten, Strafleiste). Kein GO; Weiteres Nutzer-Entscheid. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5), gelerntes Tiling schlaegt den Loeser in Runde 4-5 (+2,90 Punkte). P3-Diagnose (par.9.6): u949 ohne Suche gegen Tessa @400 an der unteren SPRT-Schranke, 5:45, rund -20 Punkte. P3b 1-Ply-Vorausschau vorregistriert (par.5), offen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -321,6 +321,42 @@ reinzubringen."*
     `PREREG_entity_attention_architecture.md` par.6.3). Ohne Suche kostet ein Zug einen
     Netzaufruf; die Wanduhr wird im Artefakt berichtet, ist aber kein Tor.
 
+- **P3b 1-Ply-Vorausschau (vorregistriert 2026-11-24 VOR Bau und Messung; Nutzer: "fang mit
+  1-ply-vorausschau an. das sollte nicht soviel an mehrzeit bedeuten. dann tessa in den pool."):**
+  Anlass par.9.6: ohne Suche fehlen gegen Tessa rund 20 Punkte, ein Viertel davon Strafleiste
+  aus Ueberlaeufen, dazu Wertungsplatten und volle Spalten. Die Suche auf die GPU zu bringen ist
+  geschlossen (`PREREG_gpu_inference_path.md`); die Vorausschau braucht keine Suche.
+  - **Spieler:** je Entscheidung wird jeder legale Zug (je verschiedener ID) auf einer Kopie der
+    Partie angewandt, erzwungene Folgeentscheidungen wie in der Umgebung mit; die Folgestellung
+    bewertet der Value-Kopf DESSELBEN Netzes (`out[1]`, Ego-Sicht des Spielers am Zug, -1..1) in
+    einem GPU-Batch ueber alle Partien. Q = Wert, wenn der Ziehende wieder am Zug ist, sonst der
+    negierte Wert; endet die Partie, das echte Ergebnis (+1/-1). Gewaehlt wird argmax Q,
+    Gleichstand ueber den Policy-Logit. Keine Mischung mit dem Policy-Prior (ein Knopf weniger;
+    ob eine Mischung hilft, ist eine spaetere Frage).
+  - **Verdeckte Information:** vor dem Anwenden wird EINE Kopie je Entscheidung aus Sicht des
+    Ziehenden determinisiert, mit derselben Funktion wie Tessas Suchwurzel
+    (`net_mcts::determinize_hidden_information_for`: unbekannter Kuppelstapel, fremde
+    Rueckgabebloecke in sich, verdeckte Chips), und der Partie-RNG der Kopie neu gesetzt (Seed aus
+    Partie-Seed und Entscheidungszaehler). Alle Kandidaten einer Entscheidung sehen dieselbe
+    gezogene Welt (gemeinsame Zufallszahlen). Eintrag in `docs/architecture_reference.md`
+    (Liste "Wo der Code Information ABSICHTLICH vernichtet") gehoert zum Bau.
+  - **Ohne Vorausschau (Policy-argmax wie bisher):** Startsetzung (beide Stufen), Zustaende im
+    laufenden Stapelzug (Ziehen, "stop", Plattenwahl) und die Chip-Einzelwahlen. Grund: im
+    Stapelzug mischt `determinize_dome_pool` die gezogenen Platten nicht (par.8a Punkt 1f), die
+    Folgestellung nach "stop" zeigte ihre Vorderseiten -- ein Leck. Startsetzung und Chip-Stufe
+    haben Zwischenzustaende ohne eigenen Netz-Sinn.
+  - **Abnahme vor der Messung:** Rust-Test: (a) je Kandidat ist die Folgestellung gleich der, die
+    `step` mit derselben ID auf einer gleich determinisierten Kopie erzeugt; (b) die
+    Original-Partie bleibt unveraendert (Zustand und RNG); (c) in den ausgeschlossenen Zustaenden
+    kommt keine Folgestellung zurueck. Rust-Suite, Anker-Drift, Wheel.
+  - **Messung 1 (Wert der Vorausschau):** u949 mit Vorausschau gegen u949 ohne, beide ohne Suche,
+    `nosearch_match.py`, 1.000 Paare, Blockgroesse 5, Seed 20265401, mit `--log-games`,
+    Standard-Kennzahlen, Wanduhr je Partie gegen den Lauf ohne Vorausschau.
+  - **Messung 2 (gegen Tessa):** u949 mit Vorausschau gegen Tessa @400 im Diagnoseformat von P3
+    (SPRT, Deckel 200 Paare, zwei frische Seeds, vor dem Lauf gegrept), Standard-Kennzahlen.
+  - Danach, je nach Ausgang, der zweite Nutzer-Auftrag: Tessa als fester Pool-Gegner (eigene
+    Vorregistrierung).
+
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
 - **P1 STOP**, wenn die Siegquote gegen das Startnetz nach dem festgelegten Budget auf
@@ -334,6 +370,12 @@ reinzubringen."*
   noch nicht; Nutzer-Entscheid ueber das Weitere (z.B. P2 verlaengern, Zusaetze aus par.5,
   Tessa als fester Pool-Gegner). Umgestellt 2026-11-24 von "Netz als Prior in der Suche"; die
   Schwelle ist unveraendert.
+- **P3b Messung 1:** Block-z > +2,0 = die Vorausschau macht das Netz staerker; < -2,0 = sie
+  schadet; dazwischen kein Befund. Zusaetzlich berichtet: Ueberlauf-Ereignisse, Strafpunkte,
+  volle Spalten und Wertungsplatten je Seite; Wanduhr je Partie mit und ohne Vorausschau.
+- **P3b Messung 2:** Lesart wie die P3-Diagnose (par.5): untere Schranke = noch nicht auf dem
+  Niveau p1 gegen Tessa; obere Schranke oder Deckel = volle Arena (1.000 Paare) mit GO-Schwelle
+  Block-z >= 1,96 wie P3. Der Abstand in Punkten gegen par.9.6 (-20,3) wird beschreibend berichtet.
 - Die Schwellen sind gesetzt, nicht hergeleitet; Blockgroesse 5 in jeder Arena (CLAUDE.md und
   Memory).
 
