@@ -87,7 +87,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_ppo_entity_training.md` | Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | OFFEN; P0 abgenommen (par.9): Paritaet 14.598 Zustaende ohne Abweichung, Anker gruen, 143.628 Partien/h mit Netz ohne Suche. Erste Generation trainiert (par.2a); Stufen P0-P3 par.5, Leseregeln par.6. |
+| `PREREG_ppo_entity_training.md` | Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | P1 Lauf 1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % der Partien nach 300 Updates (Block-z +45,1, n = 2.000), Kurve ab Update 200 fast flach; Gegner war nur das Startnetz, das im Pool sass. Lauf 2 (512 Partien je Update) vorregistriert par.5. P0 abgenommen par.9.1. Entscheidend bleibt P3 gegen Tessa. |
 
 ## ENTSCHIEDEN (125)
 

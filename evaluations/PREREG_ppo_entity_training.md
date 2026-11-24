@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: OFFEN; P0 abgenommen (par.9): Paritaet 14.598 Zustaende ohne Abweichung, Anker gruen, 143.628 Partien/h mit Netz ohne Suche. Erste Generation trainiert (par.2a); Stufen P0-P3 par.5, Leseregeln par.6. -->
+<!-- STATUS: OFFEN | Frage: Macht PPO ein mit Tessa angelerntes Entity-Netz staerker, ohne Suche und als Prior/Value in der Suche, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P1 Lauf 1 STEIGT (par.9.2): ohne Suche gegen das Startnetz 85,6 % der Partien nach 300 Updates (Block-z +45,1, n = 2.000), Kurve ab Update 200 fast flach; Gegner war nur das Startnetz, das im Pool sass. Lauf 2 (512 Partien je Update) vorregistriert par.5. P0 abgenommen par.9.1. Entscheidend bleibt P3 gegen Tessa. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -218,6 +218,23 @@ reinzubringen."*
     Strafleisten- und Plattenpunkte liefert BatchEnv heute nicht (keine Partie-Logs) -- Fehlen
     hier begruendet, Ergaenzung ist ein Baupunkt vor P2. Ebenso die Tiling-Abweichung vom Loeser
     (braucht ein Vergleichswerkzeug).
+- **P1 zweiter Lauf, vorregistriert 2026-11-24 VOR dem Start** (Nachtplan, vom Nutzer am
+  2026-11-24 abgesegnet: "falls Zeit, zweiter P1-Lauf mit anderer Partienzahl je Update"; Reihe
+  "Partien je Update", par.8a Punkt 7):
+  - Alles wie Lauf 1, ausser: `--n-envs 512 --updates 150` (gleiche Gesamtzahl 76.800 Partien),
+    und jede in Updates gezaehlte Frist halbiert, damit sie in PARTIEN gleich bleibt:
+    `--kl-decay-updates 25 --pool-snapshot-every 5 --checkpoint-every 5`. Gleich bleiben lr,
+    Minibatch 2048 und 4 PPO-Epochen; damit geht jede Entscheidung in beiden Laeufen gleich oft
+    in den Gradienten, verschieden ist nur, wie viele Partien eine Policy-Iteration sieht und wie
+    viele Iterationen es gibt (300 gegen 150). Skript `tools/chains/ppo_p1_run2.ps1`.
+  - **Messung:** jeder 25. Schnappschuss (u00024 ... u00149, also nach denselben Partienzahlen
+    wie Lauf 1 u00049 ... u00299) gegen das Startnetz, sonst wie Lauf 1 (argmax, 1.000 Paare,
+    Blockgroesse 5, Seed 20265401). Dazu der Endstand beider Laeufe direkt gegeneinander
+    (`ppo_p1_run2/ppo_u00149` gegen `ppo_p1_run1/ppo_u00299`, gleiche Einstellungen).
+  - **Leseregel:** Lauf 2 ist BESSER bzw. SCHLECHTER als Lauf 1, wenn der direkte Vergleich der
+    Endstaende |Block-z| > 2,0 hat; sonst GLEICH, und Lauf 1 (256) bleibt das Rezept, weil es
+    bei gleicher Partienzahl doppelt so viele Schnappschuesse fuer den Pool liefert. Die Kurven
+    gegen das Startnetz sind Beschreibung, kein Tor (Lauf 1 liegt dort bei z > +30).
 - **P2 Langer Lauf:** nur wenn P1 eine steigende Kurve zeigt.
 - **P3 In der Suche:** das PPO-Netz als Prior und Value in MCTS @400 gegen Tessa @400, gepaart,
   Blockgroesse 5, mit Tessas Spec auf beiden Seiten, soweit die Knoepfe fuer das neue Netz
@@ -486,3 +503,76 @@ KEINE neue Mischstelle (grep `shuffle` in `batch_env.rs`: leer), kein Eintrag in
 Folge: P1 kann gebaut werden; offen vor P1 sind die Partienzahl (aus dem Durchsatz), das
 Startnetz (gemessen: Epoche 12, par.2a) und die Chip-Wahl im Tiling (in BatchEnv
 gierig, im Loeser exakt; Aktions-ID verliert `space_index`).
+
+### par.9.2 P1 Lauf 1: die Kurve STEIGT (2026-11-24)
+
+Lauf `tools/chains/ppo_p1_run1.ps1` wie in par.5 vorregistriert (Startnetz
+`models/alphazero_entity-g1-pv.pth`, 256 Partien je Update, 300 Updates = 76.800 Partien,
+Drafting-Temperatur 0,4, Tiling 1,0, Pool-Gegner 0,4). Artefakte
+`evaluations/artifacts/ppo_p1_run1/` (Manifest `ppo_manifest.json`, Messungen
+`match_uXXXXX_vs_start.json`). 0 abgeschnittene Partien, 0 ID-Kollisionen in allen 300 Updates,
+kein Fruehstopp.
+
+**Messung** (`nosearch_match.py`, beide Seiten argmax ohne Suche, je 1.000 Paare = 2.000 Partien
+mit Sitztausch, 200 Bloecke zu 5 Paaren, Seed 20265401; Grundmenge Partien, Einheit Anteil
+gewonnener Partien bzw. Punkte je Partie und Seite):
+
+| Schnappschuss | Partien PPO:Start | Anteil | Block-z | Punkte PPO | Punkte Start | Margin (Block-SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| u00049 | 1591:409 | 0,7955 | +30,62 | 47,47 | 30,83 | +16,64 (0,49) |
+| u00099 | 1649:351 | 0,8245 | +36,71 | 49,43 | 29,97 | +19,45 (0,53) |
+| u00149 | 1663:337 | 0,8315 | +41,73 | 50,26 | 30,01 | +20,25 (0,47) |
+| u00199 | 1698:302 | 0,8490 | +42,22 | 51,06 | 29,33 | +21,73 (0,47) |
+| u00249 | 1704:296 | 0,8520 | +40,96 | 52,18 | 29,71 | +22,46 (0,47) |
+| u00299 | 1711:289 | 0,8555 | +45,09 | 52,46 | 29,57 | +22,89 (0,47) |
+
+**Verdikt nach Leseregel par.5: STEIGT** (alle sechs Schnappschuesse ueber +2,0). Die P1-STOP-Regel
+par.6 greift nicht. Der Zuwachs flacht ab: von u00049 nach u00149 +3,6 Prozentpunkte, von u00149
+nach u00299 +2,4.
+
+**Was das NICHT belegt:**
+- Gegner war nur das Startnetz, und das sass waehrend des ganzen Laufs im Pool (par.5). Ein Teil
+  des Vorsprungs kann gezielte Ausnutzung genau dieses Gegners sein. Hinweis darauf (Herleitung,
+  nicht gepaart gemessen): das Startnetz holt hier rund 30 Punkte je Partie; gegen gewuerfelte
+  Kopien seiner selbst (Temperaturmessung par.8a Punkt 3, `evaluations/artifacts/nosearch_g1_temp_*.json`,
+  Seite B argmax) holte es 41,5-43,7, die Kopie mit Tiling-Temperatur 1 als staerkste davon 39,9.
+  Der Vorsprung kommt also nicht nur aus eigenen Mehrpunkten, sondern zu einem grossen Teil aus
+  Punkten, die dem Startnetz fehlen.
+- Ohne Suche gegen ohne Suche. Ob das Netz als Prior/Value in MCTS gegen Tessa traegt, beantwortet
+  erst P3.
+- Tiling-Abweichung vom Loeser und die Punkte daraus (par.5/par.6 Tiling-Befund): nicht gemessen,
+  das Vergleichswerkzeug fehlt (par.5, Baupunkt vor P2).
+
+**Manifest, Mittel je 25 Updates** (Grundmenge je Update 256 Partien, Einheit je Update; Entropie
+und KL je Entscheidung der lernenden Seite unter der Spieltemperatur):
+
+| Updates | Entropie | KL zum Anker | Punkte Lerner | Margin Lerner | Stapelziehungen | davon eigener Block | fremder Block | Sieganteil gegen Start im Training |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0-24 | 0,575 | 0,112 | 33,83 | +0,65 | 4.664 | 1.157 | 756 | 1.234/2.127 |
+| 100-124 | 0,497 | 1,356 | 44,55 | +3,02 | 2.057 | 304 | 144 | 276/339 |
+| 200-224 | 0,447 | 1,977 | 48,03 | +1,81 | 1.513 | 150 | 65 | 282/329 |
+| 275-299 | 0,449 | 2,145 | 48,77 | +1,99 | 1.460 | 139 | 48 | 316/354 |
+
+- Entropie faellt von 0,575 auf 0,45 und bleibt ab Update 200 stehen; kein Zusammenbruch, der
+  Zusatz "Start aus Korpus-Stellungen" (par.5) ist damit nicht ausgeloest.
+- KL zum Anker steigt auf rund 2,1 nats je Entscheidung, nachdem das Ankergewicht ab Update 50 null
+  ist: das Netz entfernt sich weit vom Tessa-Prior.
+- Stapelziehungen je Update fallen auf rund ein Drittel; Histogramm der gezogenen Platten in
+  Stapelwahl-Zustaenden Update 0 gegen 299: 763 gegen 1.051 Zustaende mit 1 gezogener Platte, 191
+  gegen 12 mit 13. Das Netz zieht seltener und kuerzer. Ob das richtig ist oder eine Luecke des
+  Startnetzes ausnutzt, ist offen.
+- Tiling-Entscheide (rund 5.800 bis 6.300 je Update) und Chip-Stufen-Entscheide (rund 2.600 bis
+  2.700) bleiben in derselben Groessenordnung; nicht gierige Chip-Aufteilungen rund 750 von 1.200
+  je Update, ohne Trend.
+- Der Sieganteil gegen das Startnetz im Training (Lerner sampelt, Startnetz sampelt mit 0,4)
+  steigt von 58 % auf rund 89 %; die Messung argmax gegen argmax liegt darunter (85,6 %).
+
+**Standard-Kennzahlen (CLAUDE.md):** eigene Punkte und Margin stehen oben. Reihen-, Spalten- und
+Strafleistenauslastung sowie Punkte je Wertungsplatte liefert BatchEnv nicht, weil es keine
+Partie-Logs schreibt (par.5); das bleibt Baupunkt vor P2.
+
+**Laufzeit:** Training 6.256,7 s Wanduhr (cpu 24.502 s, alle Kerne, 20,9 s je Update, 0,0815 s je
+Partie; Umgebung 1.646 s, Netz 2.714 s, Update 1.860 s). Jede Messung 65-70 s fuer 2.000 Partien
+(0,033 s je Partie). Mit 512 Partien je Rollout in der Messung gegen 256 im Training ist die
+Messung je Partie schneller (nur Vorwaertsrechnung, kein Update).
+

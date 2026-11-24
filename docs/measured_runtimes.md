@@ -61,6 +61,8 @@ Heuristik bzw. Netz gegen Heuristik, gleiche Sims), nicht das Werkzeug.
 | BatchEnv Zufallszuege (`batch_env_throughput.py`, 2026-11-23) | 1.024 Partien, 256 Umgebungen | 0 = alle Kerne | **14 s** = 269.541 Partien/h |
 | BatchEnv mit Entity-Netz auf cuda, ohne Suche (dito) | 1.024 Partien | 0 = alle Kerne | **26 s** = 143.628 Partien/h (Umgebung 18 s, Netz 7 s) |
 | BatchEnv-Paritaet gegen PyGame (`batch_env_parity.py --games 100`) | 100 Partien, 14.598 Zustaende | 0 = alle Kerne | **48,2 s** (cpu 61,4 s) |
+| PPO-Training Entity, 256 Partien je Update (`ppo_train.py`, P1 Lauf 1, 2026-11-24) | 300 Updates, 76.800 Partien | 0 = alle Kerne, Netz cuda | **6.257 s** = 20,9 s je Update, 0,082 s je Partie (Umgebung 1.646 s, Netz 2.714 s, Update 1.860 s) |
+| `nosearch_match.py`, argmax ohne Suche, Entity gegen Entity (dito) | 1.000 Paare = 2.000 Partien | 0 = alle Kerne, Netz cuda | **65-70 s** = 0,033 s je Partie |
 | Cache-Bloecke neu bauen (`build_cache_incremental`, 2D/nortv) | 2.156 Dateien | 6 Worker | **2.280 s** inkl. Zusammenfuegen; **Zusammenfuegen allein 344 s** fuer 2.228 Dateien (Hebel 3, gegen 17.934 s einkernig in train.py) |
 | Training Kaltstart 12 Epochen, b01-Rezept, Monolith-Treffer (`manifest_train_v23-b06_20260902_021224.json`) | 4,72 Mio Samples | CUDA | **8.164 s** (2,27 h), Datenaufbau 31 s |
 | Training Warm-Start 12 Epochen, b03-Rezept OHNE Hilfs-Losses (v29-b06: moon 0, ownership 0, ohne opp_points/endgame), `--fast-loader`, Monolith per `--cache-file` (`manifest_train_v29-b06_20260917_013522.json`) | 4.538.842 Samples, 794 | CUDA, daneben Arena mit 10 Threads | **rund 57 min** (01:35-02:32) gegen 1,38-1,48 h bei b03/b04 mit allen Koepfen -- die Hilfskoepfe kosten ein Drittel der Trainingszeit |
