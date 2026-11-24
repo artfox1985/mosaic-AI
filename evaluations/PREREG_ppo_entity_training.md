@@ -367,7 +367,7 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
    die Auswahl gueltig und noch erweiterbar ist; Anwenden ueber `apply_bonus_chips_with`. Block um
    Flag, Zielreihe und gewaehlte Chips je Art auf 902 Werte, Breiten 1790/1838; `entity-g1-pv` neu
    (888 -> 1790, Logits/Values identisch an 512 Zustaenden; 1768er Netz als
-   `models/alphazero_entity-g1-pv_w1768.pth` umbenannt, Loeschen nur mit Rueckfrage). Befunde: die
+   `models/alphazero_entity-g1-pv_w1768.pth` umbenannt, am 2026-11-24 mit Nutzer-Freigabe geloescht). Befunde: die
    gierige Regel findet GENAU DANN eine Allokation, wenn es eine gibt (20.000 Zufallszustaende, 0
    Abweichungen), die Legalitaet der Reihe bleibt also richtig; ueber Einzelschritte erreichbar sind
    genau `chip_allocations` (5.000/5.000 Zustaende). Abnahme: `cargo test --release` 886 gruen,
