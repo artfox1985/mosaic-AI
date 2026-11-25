@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Plattenpotential) vorregistriert, offen; P4 nicht gestartet, P3c abgebrochen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Potential): Rauchtests tragen, Arm Strafe sofort + Huelle +1,5 Punkte gegen u949 bei n=200 (par.9.8); Langlauf 800 Updates laeuft. P4 nicht gestartet, P3c abgebrochen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -480,14 +480,34 @@ reinzubringen."*
   - **Kritiker:** der Punkte-Kopf des Netzes (Ausgabe 3, `pts_out`) sagt den eigenen Endstand voraus;
     V(t) = Vorhersage - P(t)/100 ist der Restertrag. Ziel: Endstand/100. Skala und Normierung des
     Kopfs werden beim Bau am Code geprueft und hier nachgetragen. GAE gamma 1, lambda 0,95 wie P2.
-  - **Lauf:** Fortsetzung der Gewichte von u00949 (Pool wie P2), sonst Rezept wie P2, keine Tessa,
-    keine Ausfluege (eine Aenderung je Lauf), Value-Diagnose aus P4 (erklaerte Varianz gegen die
-    Punkte-Returns) im Manifest. 200 Updates (u00950-u01149), 102.400 Partien; Wanduhr
-    `[HERGELEITET]` aus P2 rund 35 s je Update, rund 2 h.
-  - **Messpunkte:** u01049 und u01149 gegen u00949 ohne Suche (`nosearch_match.py`, 1.000 Paare,
-    Blockgroesse 5, Seed 20265401, Logs, Standard-Kennzahlen). Keine Messung gegen Tessa (Nutzer
-    2026-11-24: "Gegen Tessa brauchen wir erst spielen wenn die Kennwerte ähnlich sind"; Massstab fuer
-    "aehnlich" sind die Standard-Kennzahlen aus par.9.6).
+  - **Kritiker, am Code geprueft:** `ppo_train.py` liest im Punkte-Modus Ausgabe 3 als Wert; Ziel
+    des Kopfs ist Restertrag plus P(t)/100. Aufwaermphase `--critic-warmup-updates 3` (nur der
+    Wertverlust). Beobachtet: auch im Aufwaermen bewegt sich die Policy (approx_kl 0,076 im ersten
+    Update), weil Rumpf und Koepfe geteilt sind; lange Aufwaermphasen sind deshalb kein freies Mittel.
+  - **Nachtrag 2026-11-25 nach den Rauchtests (par.9.8), VOR dem Langlauf: zwei Potentialteile.**
+    (a) Die am Rundenende sicher faellige Strafe (`broken_penalty()` plus -2 fuer den gehaltenen
+    Startspielerstein, wie `round_end::score_penalty`) steht sofort im Potential, statt im Median 6
+    eigene Entscheide spaeter anzukommen (`--potential-round penalty`). (b) Huellenterm
+    `hull_w * 62 * H(brett)` mit dem Huellenmass der Einhuellenden in der Form `Row6Pair`
+    (`envelope::envelope_score_in`, `PREREG_geometric_envelope.md` par.8.1/8.15: bestpassendes
+    Dreieck links ab Spalte 1 oder rechts ab Spalte 6 plus die zweite Zelle der Rasterzeile 6, Steine
+    innen minus Steine aussen mit Zellenkosten r + 1), `hull_w` = 0,25 Punkte je Stein
+    (`--potential-hull-w`, ungemessene Wahl). Nutzer 2026-11-25: "optimum waere wenn immer alle
+    steine in diesem dreieck gelegt wird, aber wird nicht immer moeglich sein und manchmal macht es
+    sinn von dem schema auszubrechen um noch wertungsplatten abzugreifen"; "nimm die zweite spalte
+    mit hinzu". Beide Teile sind Potential: am Partieende faellt alles ausser dem Endstand weg (Rust-
+    Test `pending_penalty_matches_round_end_floor_penalty`, Telesumme auf Zufallspartien geprueft).
+    Verworfen nach Rauchtest: die Rundenprojektion der Engine (`--potential-round estimate`).
+  - **Lauf (ersetzt die fruehere 200-Update-Planung):** Arm "Strafe sofort + Huelle 0,25",
+    Fortsetzung von u00949, Rezept sonst wie P2 (cli_args gegen P2 gedifft: nur die P5-Knoepfe,
+    Checkpoints alle 25), keine Tessa, keine Ausfluege. 800 Updates (u00950-u01749), 409.600
+    Partien; Wanduhr gemessen im Rauchtest 39 s je Update, also rund 8,7 h. Nutzer 2026-11-24:
+    "müssen wir ja ausnutzen können dass wir recht flott 400k spiele zusammen bekommen".
+  - **Messpunkte:** u01149, u01349, u01549, u01749 gegen u00949 ohne Suche (`nosearch_match.py`,
+    1.000 Paare, Blockgroesse 5, Seed 20265401, Logs, Standard-Kennzahlen), nach dem Lauf (nicht
+    daneben). Keine Messung gegen Tessa (Nutzer 2026-11-24: "Gegen Tessa brauchen wir erst spielen
+    wenn die Kennwerte ähnlich sind"; Massstab fuer "aehnlich" sind die Standard-Kennzahlen aus
+    par.9.6).
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
@@ -1114,3 +1134,40 @@ den Rollouts), waere die Voraussetzung, bevor eine Vorausschau wieder geprueft w
 0,045-0,057 s ohne Vorausschau (par.9.5): Faktor rund 3 mit Top-3 (die Umgebung baut weiter alle
 Folgestellungen), rund 9 im Rauchtest ueber alle Zuege.
 
+### par.9.8 P5-Rauchtests: Belohnung eigene Punkte, vier Potential-Arme (2026-11-24/25)
+
+Je Arm 40 Updates ab u00949 (u00950-u00989, 20.480 Partien), Rezept wie P2 plus `--reward points
+--critic-warmup-updates 3`; danach u00989 gegen u00949 ohne Suche, 200 Paare, Blockgroesse 5, Seed
+20265801 (fuer alle Arme gleich), argmax, Logs. Differenz A - B mit Block-SE ueber 40 Bloecke.
+Artefakte `evaluations/artifacts/ppo_p5_smoke{,_penalty,_estimate,_hull}/`.
+
+| Arm (Potential zusaetzlich zu Punkten + Platten) | Punkte | Strafpunkte | volle Spalten | Plattenpunkte | Siege |
+| --- | --- | --- | --- | --- | --- |
+| nichts | -0,55 (1,22) | +1,27 (0,42) | +0,10 (0,07) | +0,75 (0,49) | 0,448 |
+| Strafe sofort | -0,65 (1,15) | +0,99 (0,56) | +0,18 (0,05) | +0,93 (0,44) | 0,463 |
+| Rundenprojektion der Engine | **-4,46 (1,01)** | **+3,18 (0,48)** | -0,01 (0,06) | -0,01 (0,47) | 0,410 |
+| Strafe sofort + Huelle 0,25 | **+1,48 (1,11)** | +1,57 (0,58) | **+0,25 (0,05)** | **+1,47 (0,37)** | 0,518 |
+
+- **Kritiker lernt in allen Armen:** erklaerte Varianz gegen die Punkte-Returns von 0,16 (Update 1)
+  auf 0,90-0,92 nach 40 Updates; unter der Sieg-Belohnung war der Wertkopf die Schwachstelle
+  (par.9.6: u00949-Punktekopf in Runde 5 Korrelation 0,59). approx_kl stabil um 0,013.
+- **Strafleiste:** steigt in jedem Arm gegen u00949. Die Verzoegerung der Strafe bis zum Rundenende
+  (gemessen: im Median 6 eigene Logzeilen zwischen Strafleisten-Zug und Rundenende; lambda^k
+  rund 0,73) erklaert davon hoechstens einen Teil: sofort verbucht sinkt der Anstieg nur von +1,27
+  auf +0,99, innerhalb der SE. Offen, ob es ein Tausch gegen Plattenpunkte ist (dafuer spricht,
+  dass Platten und Spalten in denselben Armen steigen) oder eine Schwaeche, die erst laengeres
+  Training behebt.
+- **Rundenprojektion verworfen:** 4,4 SE weniger Punkte und die hoechste Strafleiste; Ursache nicht
+  untersucht `[UNGEPRUEFT]`. Kosten: 60 us je Partie und Aufruf, Rauchtest 2.130 s gegen 1.559 s
+  (+37 %, nicht die vorher hergeleiteten +10 %).
+- **Auswahl (Regel vor den Ergebnissen festgelegt, Chat 2026-11-25):** Hauptgroesse eigene Punkte;
+  bei weniger als 1 SE Abstand entscheidet die niedrigere Strafleiste; kein Arm mehr als 2 SE unter
+  u00949. Basis fuer den Huellen-Arm war danach "Strafe sofort" (gleiche Punkte wie "nichts",
+  niedrigere Strafleiste); fuer den Langlauf gewinnt "Strafe sofort + Huelle 0,25" mit den hoechsten
+  Punkten. Bei 200 Paaren ist keiner der Punkte-Unterschiede gegen u00949 signifikant; der Rauchtest
+  belegt Funktion und Richtung, nicht Staerke.
+- **Nicht gemessen:** das Huellenmass H am Partieende je Seite (fehlt in
+  `nosearch_standard_metrics.py`); nachzuholen an den Langlauf-Messpunkten.
+- **Pannen:** der Schaetzungs-Arm brach im ersten Kettenlauf beim Start ab, weil `ppo_train.py`
+  waehrend der laufenden Kette um den Huellenparameter erweitert wurde und das alte Wheel ihn nicht
+  kannte; Neustart nach dem Wheel-Bau, gleiches Rezept.

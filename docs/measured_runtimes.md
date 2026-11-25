@@ -68,6 +68,7 @@ Heuristik bzw. Netz gegen Heuristik, gleiche Sims), nicht das Werkzeug.
 | `nosearch_match.py --b-tessa`: PPO-Netz ohne Suche gegen Tessa @400 (Probe 2026-11-24) | 20 Partien, 20 Umgebungen | 0 = alle Kerne, Netz cuda, Tessa tract | **156 s** = 7,8 s je Partie |
 | `paired_gating.py`: Entity-PPO-Netz @400 gegen Tessa @400 (Probe 2026-11-24) | 20 Partien | 10 | **520,5 s** = 26,0 s je Partie |
 | PPO-Training Entity, 512 Partien je Update (P2, Fortsetzung, 2026-11-24) | 800 Updates, 409.600 Partien | 0 = alle Kerne, Netz cuda | **28.208 s** = 35,3 s je Update, 0,069 s je Partie (Umgebung 8.896 s, Netz 9.478 s, Update 9.665 s) |
+| PPO-Training Entity P5 (Punkte-Belohnung mit Potential), 512 Partien je Update (Rauchtests 2026-11-25) | 40 Updates, 20.480 Partien | 0 = alle Kerne, Netz cuda | **1.559 s** = 39 s je Update (Strafe sofort, auch mit Huelle 1.558 s); mit Rundenprojektion der Engine 2.130 s (+37 %) |
 | `nosearch_match.py`, argmax ohne Suche, Entity gegen Entity (dito) | 1.000 Paare = 2.000 Partien | 0 = alle Kerne, Netz cuda | **65-70 s** = 0,033 s je Partie |
 | Cache-Bloecke neu bauen (`build_cache_incremental`, 2D/nortv) | 2.156 Dateien | 6 Worker | **2.280 s** inkl. Zusammenfuegen; **Zusammenfuegen allein 344 s** fuer 2.228 Dateien (Hebel 3, gegen 17.934 s einkernig in train.py) |
 | Training Kaltstart 12 Epochen, b01-Rezept, Monolith-Treffer (`manifest_train_v23-b06_20260902_021224.json`) | 4,72 Mio Samples | CUDA | **8.164 s** (2,27 h), Datenaufbau 31 s |
