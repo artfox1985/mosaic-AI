@@ -303,6 +303,8 @@ def main(argv=None) -> int:
             history = json.loads(manifest_old.read_text(encoding="utf-8")).get("updates", [])
         print(f"Fortsetzung ab Update {update_start}, Pool {[e['name'] for e in pool]}", flush=True)
 
+    # Partien DIESES Laufs (bei --resume traegt games_total die ganze Kette): Nenner fuer s_je_partie.
+    games_at_start = games_total
     recipe_block = manifest_block(pre["recipe"], None, pre["class"], overrides) if pre else None
     env_time = net_time = upd_time = 0.0
 
@@ -321,7 +323,7 @@ def main(argv=None) -> int:
             "time_split_s": {"env": round(env_time, 1), "net": round(net_time, 1), "update": round(upd_time, 1)},
             "updates": history,
             "laufzeit": laufzeit_block(t0_wall, cpu_start=t0_cpu, threads=args.env_threads,
-                                       n_games=games_total or None),
+                                       n_games=(games_total - games_at_start) or None),
         })
 
     # --- Hauptschleife -----------------------------------------------------

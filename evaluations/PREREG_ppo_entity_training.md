@@ -1176,8 +1176,8 @@ Artefakte `evaluations/artifacts/ppo_p5_smoke{,_penalty,_estimate,_hull}/`.
 
 Lauf wie par.5 P5 (Arm "Strafe sofort + Huelle 0,25", u00950-u01749, 409.600 Partien), Wanduhr
 31.624 s = 8,8 h, rund 40 s je Update (Manifest `evaluations/artifacts/ppo_p5/ppo_manifest.json`;
-dessen `s_je_partie` 0,0353 teilt durch die kumulierte Partienzahl 896.000 inklusive P1/P2, je
-Partie dieses Laufs 0,077 s). Messpunkte gegen u00949 ohne Suche, argmax, je 1.000 Paare = 2.000
+je Partie dieses Laufs 0,077 s; der Manifest-Wert teilte bis 2026-11-25 durch die kumulierte Partienzahl der
+Kette, in `ppo_train.py` behoben und in den Manifesten von P2 und P5 nachgerechnet). Messpunkte gegen u00949 ohne Suche, argmax, je 1.000 Paare = 2.000
 Partien, Blockgroesse 5 (200 Bloecke), Seed 20265401, Logs; Differenz A - B je Partie und Seite, SE
 ueber Bloecke (`measure_u*_vs_u949{,_metrics}.json`).
 
