@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Potential): MEHR PUNKTE: Langlauf (Strafe sofort + Huelle) u1749 gegen u949 +6,25 Punkte (13 SE, 61,1 % Siege), alle vier Messpunkte > +2 SE, Kurve steigt noch; Strafleiste weiter hoeher, Platten unter Tessa (par.9.9). Rauchtests par.9.8. P4 nicht gestartet, P3c abgebrochen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet (par.9.7). P5: MEHR PUNKTE: Langlauf (Strafe sofort + Huelle) u1749 gegen u949 +6,25 Punkte (13 SE, 61,1 % Siege), alle vier Messpunkte > +2 SE, Kurve steigt noch; Strafleiste weiter hoeher, Platten unter Tessa (par.9.9). Rauchtests par.9.8; Verlaengerung P5b um 800 Updates laeuft. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -508,6 +508,14 @@ reinzubringen."*
     daneben). Keine Messung gegen Tessa (Nutzer 2026-11-24: "Gegen Tessa brauchen wir erst spielen
     wenn die Kennwerte ähnlich sind"; Massstab fuer "aehnlich" sind die Standard-Kennzahlen aus
     par.9.6).
+  - **Verlaengerung P5b (2026-11-25, nach par.9.9, VOR dem Start):** Nutzer: "Solange die
+    punktekurve nicht flach wird nehmen wir die Updates gerne mit". Fortsetzung von u01749
+    (Gewichte, Optimierer, Pool aus dem Checkpoint), Rezept unveraendert bis auf
+    `--critic-warmup-updates 0` (der Kritiker ist eingelernt), Ausgabe
+    `evaluations/artifacts/ppo_p5b`. 800 Updates (u01750-u02549), 409.600 Partien, Wanduhr
+    gemessen in P5 39,5 s je Update, also rund 8,8 h. Messpunkte u01949, u02149, u02349, u02549
+    gegen u01749 (dem P5-Endstand) ohne Suche, sonst wie oben (1.000 Paare, Blockgroesse 5, Seed
+    20265401, Logs, Standard-Kennzahlen), nach dem Lauf; Kette `tools/chains/ppo_p5b_measure.ps1`.
 
 ## par.6 LESEREGELN (vor jeder Messung festgelegt)
 
@@ -526,6 +534,11 @@ reinzubringen."*
   > +2 SE = mehr Punkte; Siegquote (Block-z) daneben berichtet, weil das Ziel nicht mehr der Sieg
   ist. Die Kennzahlen werden gegen Tessas Werte aus par.9.6 gestellt (eigene Punkte 72,8,
   Strafpunkte 6,7, volle Spalten 1,46, Wertungsplatten 14,0), ohne Match gegen Tessa.
+- **P5b (Verlaengerung):** eigene Punkte gegen u01749, gepaarte Differenz mit Block-SE. u02549
+  > +2 SE = die Kurve steigt noch, eine weitere Verlaengerung ist gedeckt; sonst gilt sie als flach
+  und die Verlaengerung endet. Die Strafleiste wird mitgefuehrt, ist aber kein Abbruchgrund,
+  solange die Punkte steigen (Nutzer 2026-11-25: "Ich seh es derzeit nicht so kritisch solange
+  die gesamtpunkte steigen").
 - **P4:** gegen u00949: Block-z > +2,0 an einem Messpunkt = staerker als der P2-Endstand; zwei
   Punkte mit |z| < 2,0 = kein Gewinn durch Tessa und Ausfluege. P3-Diagnose am Ende wie par.5 P3.
   Value-Diagnose beschreibend: steigt die erklaerte Varianz ueber die 200 Updates, und liegt sie nach
@@ -1208,3 +1221,5 @@ ueber Bloecke (`measure_u*_vs_u949{,_metrics}.json`).
 - **Nicht gemessen:** das Huellenmass H am Partieende. Die Partie-Logs nennen Platzierungen nur als
   Kuppel-Slot und Feld (`Slot (r,c) Space k`), nicht als Brettzelle; H braucht eine Sonde, die die
   Partien nachspielt und `envelope_score_in` auf dem Endbrett liest. Offen.
+- **Stand der uebrigen Stufen (aus dem Statuskopf hierher verschoben):** P4 nicht gestartet, P3c
+  abgebrochen.
