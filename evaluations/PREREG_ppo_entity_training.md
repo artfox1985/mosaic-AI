@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Potential): Rauchtests tragen, Arm Strafe sofort + Huelle +1,5 Punkte gegen u949 bei n=200 (par.9.8); Langlauf 800 Updates laeuft. P4 nicht gestartet, P3c abgebrochen. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet, auch Top-3 (par.9.7). P5 (Belohnung eigene Punkte ungeklemmt mit Potential): MEHR PUNKTE: Langlauf (Strafe sofort + Huelle) u1749 gegen u949 +6,25 Punkte (13 SE, 61,1 % Siege), alle vier Messpunkte > +2 SE, Kurve steigt noch; Strafleiste weiter hoeher, Platten unter Tessa (par.9.9). Rauchtests par.9.8. P4 nicht gestartet, P3c abgebrochen. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -1171,3 +1171,40 @@ Artefakte `evaluations/artifacts/ppo_p5_smoke{,_penalty,_estimate,_hull}/`.
 - **Pannen:** der Schaetzungs-Arm brach im ersten Kettenlauf beim Start ab, weil `ppo_train.py`
   waehrend der laufenden Kette um den Huellenparameter erweitert wurde und das alte Wheel ihn nicht
   kannte; Neustart nach dem Wheel-Bau, gleiches Rezept.
+
+### par.9.9 P5-Langlauf: MEHR PUNKTE, Kurve steigt noch (2026-11-25)
+
+Lauf wie par.5 P5 (Arm "Strafe sofort + Huelle 0,25", u00950-u01749, 409.600 Partien), Wanduhr
+31.624 s = 8,8 h, rund 40 s je Update (Manifest `evaluations/artifacts/ppo_p5/ppo_manifest.json`;
+dessen `s_je_partie` 0,0353 teilt durch die kumulierte Partienzahl 896.000 inklusive P1/P2, je
+Partie dieses Laufs 0,077 s). Messpunkte gegen u00949 ohne Suche, argmax, je 1.000 Paare = 2.000
+Partien, Blockgroesse 5 (200 Bloecke), Seed 20265401, Logs; Differenz A - B je Partie und Seite, SE
+ueber Bloecke (`measure_u*_vs_u949{,_metrics}.json`).
+
+| Messpunkt | eigene Punkte A (Diff, SE) | Siege A | Strafpunkte (Diff, SE) | volle Spalten (Diff, SE) | Plattenpunkte (Diff, SE) | Tiling R4+5 (Diff, SE) |
+| --- | --- | --- | --- | --- | --- | --- |
+| u01149 | 63,57 (+1,12; 0,51) | 0,517 | 12,97 (+0,76; 0,23) | 1,31 (+0,40; 0,03) | 8,88 (+1,22; 0,19) | 36,11 (+0,99; 0,24) |
+| u01349 | 65,90 (+2,32; 0,53) | 0,534 | 12,64 (+0,90; 0,21) | 1,37 (+0,46; 0,03) | 9,01 (+1,17; 0,20) | 37,10 (+2,02; 0,28) |
+| u01549 | 67,21 (+2,76; 0,51) | 0,561 | 12,69 (+1,60; 0,22) | 1,38 (+0,41; 0,03) | 9,38 (+1,24; 0,19) | 37,23 (+2,31; 0,27) |
+| u01749 | 69,70 (+6,25; 0,48) | 0,611 | 12,13 (+0,56; 0,21) | 1,44 (+0,50; 0,02) | 9,79 (+1,77; 0,18) | 38,22 (+3,26; 0,23) |
+
+- **Leseregel par.6 P5:** alle vier Messpunkte > +2 SE, also MEHR PUNKTE; u01749 +6,25 Punkte
+  (13 SE), Siegquote 0,611 (Block-z +10,4). Die Margin zum Gegner ist die Punktedifferenz (+6,25).
+- **Kurve steigt noch:** auch die Trainingspunkte (Mittel der Lernseite, Temperatur 0,4) steigen
+  bis zuletzt: 65,5 (u01149), 69,6, 70,5, 73,3 (u01749). Der Kritiker erklaert 0,94-0,96 der
+  Varianz der Returns.
+- **Strafleiste:** in allen Messpunkten hoeher als u00949 (+0,56 bis +1,60), ohne Trend; Ueberlauf-
+  steine u01749 5,82 gegen 5,60. Das Huellenmass schuetzt also nicht vor der Strafleiste.
+- **Platten je Kriterium (u01749 gegen u00949, Mittel ueber Seiten mit aktivem Kriterium):** Ecken
+  9,10 gegen 7,28, vertikale Reihen 10,38 gegen 7,98, mehrfarbige Felder 5,41 gegen 4,05, aeussere
+  Felder 10,36 gegen 9,77, Spezialfelder -9,80 gegen -8,31 (schlechter), diagonale, horizontale und
+  farbenreiche Reihen fast null auf beiden Seiten.
+- **Reihen und Spalten:** maximale Spaltenhoehe 5,77 gegen 5,55, Spalten >= 4 2,48 gegen 2,30;
+  Zugziele verschieben sich von Reihe 2-4 zu Reihe 5-6 (+0,45 / +0,20 Zuege je Partie).
+- **Gegen Tessas Werte aus par.9.6** (kein Match, nur Kennzahlen; andere Gegner, also nur grob
+  vergleichbar): eigene Punkte 69,7 gegen 72,8, volle Spalten 1,44 gegen 1,46 (erreicht),
+  Plattenpunkte 9,8 gegen 14,0, Strafpunkte 12,1 gegen 6,7. Die Strafleiste und die Platten sind
+  die beiden Abstaende, die noch nicht "aehnlich" sind.
+- **Nicht gemessen:** das Huellenmass H am Partieende. Die Partie-Logs nennen Platzierungen nur als
+  Kuppel-Slot und Feld (`Slot (r,c) Space k`), nicht als Brettzelle; H braucht eine Sonde, die die
+  Partien nachspielt und `envelope_score_in` auf dem Endbrett liest. Offen.
