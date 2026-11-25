@@ -1166,6 +1166,62 @@ impl GameSlot {
     }
 
     /// Ist Tessa am Zug?
+    /// P5-Potential des Sitzes `pi` (siehe `BatchEnv::potentials`). Mit `pending_penalty`
+    /// kommt die Strafe dazu, die am Rundenende sicher abgezogen wird: `broken_penalty()`
+    /// der liegenden Strafsteine plus -2 fuer den gehaltenen Startspielerstein (beides wie
+    /// `round_end::score_penalty`). Damit trifft die Strafe den Entscheid, der sie
+    /// verursacht, statt im Median 6 eigene Entscheide spaeter am Rundenende
+    /// (`PREREG_ppo_entity_training.md` par.5, P5). Die Summe der Belohnungen bleibt der
+    /// Endstand, weil die Strafsteine am Rundenende abgerechnet und geleert werden.
+    ///
+    /// Mit `round_estimate` (schliesst `pending_penalty` ein) kommt statt der reinen Strafe die
+    /// Rundenprojektion der Engine dazu: `solve_round_final_score - score` (= `estimated_score`
+    /// der Anzeige, tiling_solver.rs `compute_plain`: Strafe plus maximale Tiling-Punkte der
+    /// vollen Musterreihen, wenn die Runde JETZT endete) plus
+    /// `projected_unplaceable_penalty` (wie `net_mcts::round_estimate_points`). Am Rundenende
+    /// ist sie realisiert und faellt auf 0 zurueck; die Telesumme bleibt der Endstand.
+    ///
+    /// `hull_w` (Punkte je Stein, 0 = aus): Huellenterm `hull_w * 62 * H(brett)` mit dem
+    /// Huellenmass der Einhuellenden in der Form `Row6Pair` (`envelope::envelope_score_in`, K3,
+    /// `PREREG_geometric_envelope.md` par.8.1/8.15: bestpassendes Dreieck, links ab Spalte 1
+    /// oder rechts ab Spalte 6, plus die zweite Zelle der Rasterzeile 6 (Nutzer 2026-11-25:
+    /// "nimm die zweite spalte mit hinzu"), Steine innen minus Steine aussen, je mit
+    /// Zellenkosten `r + 1`).
+    /// Ein Stein im Dreieck bringt sofort `hull_w * (r + 1)`, einer ausserhalb kostet so viel.
+    /// Am Partieende faellt der Term weg wie das ganze Potential: der Endstand entscheidet,
+    /// der Ausbruch aus dem Dreieck fuer Wertungsplatten bleibt also erlaubt.
+    fn potential(&self, pi: usize, alpha: f64, pending_penalty: bool, round_estimate: bool, hull_w: f64) -> f64 {
+        let st = &self.game.state;
+        let p = &st.players[pi];
+        let mut v = p.score_unclamped as f64;
+        if self.done {
+            return v;
+        }
+        let ids = &st.scoring_tile_ids;
+        v += crate::scoring::scoring_progress_alpha(p, ids, alpha);
+        if ids.contains(&6) {
+            v += crate::scoring::calculate_end_scoring(p, &[6]).total as f64;
+        }
+        if round_estimate {
+            v += f64::from(
+                crate::tiling_solver::solve_round_final_score(st, pi) - p.score
+                    + crate::round_end::projected_unplaceable_penalty(p),
+            );
+        } else if pending_penalty {
+            v += Self::pending_penalty(p) as f64;
+        }
+        if hull_w != 0.0 {
+            let form = crate::envelope::HullForm::Row6Pair;
+            v += hull_w * crate::envelope::hull_total_cost(form) * crate::envelope::envelope_score_in(p, form);
+        }
+        v
+    }
+
+    /// Am Rundenende faellige Strafe (negativ), wie `round_end::score_penalty` sie abzieht.
+    fn pending_penalty(p: &crate::board::PlayerBoard) -> i32 {
+        p.broken_penalty() + if p.holds_first_player_marker { crate::board::FIRST_PLAYER_MARKER_PENALTY } else { 0 }
+    }
+
     fn tessa_to_move(&self) -> bool {
         let Some(pi) = usize::try_from(self.to_move()).ok() else { return false };
         if !self.tessa_seats[pi] {
@@ -1643,6 +1699,32 @@ impl BatchEnv {
             }
         }
         Ok((counts, ids, PyBytes::new(py, &f32_to_le_bytes(&planes)), PyBytes::new(py, &f32_to_le_bytes(&flat)), sign, term))
+    }
+
+    /// P5-Potential je Sitz (`PREREG_ppo_entity_training.md` par.5, P5), Laenge 2n:
+    /// eigene Punkte UNGEKLEMMT (`PlayerBoard::score_unclamped`) plus Plattenpotential,
+    /// bei beendeter Partie nur die Punkte (dann inkl. Endwertung). Plattenpotential: fuer die
+    /// Alles-oder-nichts-Kriterien der Fuellgrad mit Exponent `alpha`
+    /// (`scoring::scoring_progress_alpha`, nur gelesen; `scoring_progress` als Elo-Anker bleibt
+    /// unberuehrt), fuer Spezialfelder (dort 0) ihr echter aktueller Endwertungsbeitrag.
+    /// `pending_penalty`: zusaetzlich die am Rundenende sicher faellige Strafe;
+    /// `round_estimate`: statt dessen die Rundenprojektion der Engine (Strafe plus Tiling-Punkte
+    /// der vollen Musterreihen plus Strafe unplatzierbarer Reihen); `hull_w`: Huellenterm in
+    /// Punkten je Stein (`GameSlot::potential`).
+    #[pyo3(signature = (alpha=1.0, pending_penalty=false, round_estimate=false, hull_w=0.0))]
+    fn potentials(&self, alpha: f64, pending_penalty: bool, round_estimate: bool, hull_w: f64) -> Vec<f32> {
+        self.slots
+            .iter()
+            .flat_map(|s| [0, 1].map(|pi| s.potential(pi, alpha, pending_penalty, round_estimate, hull_w) as f32))
+            .collect()
+    }
+
+    /// Endstaende UNGEKLEMMT je Sitz (Laenge 2n; bei laufender Partie der Zwischenstand).
+    fn scores_unclamped(&self) -> Vec<i32> {
+        self.slots
+            .iter()
+            .flat_map(|s| [s.game.state.players[0].score_unclamped, s.game.state.players[1].score_unclamped])
+            .collect()
     }
 
     /// Je Partie: ist Tessa am Zug (Sitz und Phasenmaske)?
@@ -2203,6 +2285,49 @@ mod tests {
                 assert_eq!(r[w], 1.0);
             }
         }
+    }
+
+    /// Die ausstehende Strafe des P5-Potentials ist genau das, was am Rundenende abgezogen
+    /// wird: zuletzt vor dem Rundenende gesehene Strafsteine <= abgerechnete Strafe (im
+    /// Schritt, der die Runde schliesst, koennen noch Ueberlaeufe dazukommen), und in der
+    /// Mehrzahl der Runden exakt gleich.
+    #[test]
+    fn pending_penalty_matches_round_end_floor_penalty() {
+        let (mut rounds, mut exact) = (0usize, 0usize);
+        for seed in 0..8u64 {
+            let mut slot = GameSlot::new(0, 0, true);
+            slot.reset(seed, (seed % 2) as usize, true, false, false, false);
+            let mut rng = StdRng::seed_from_u64(seed ^ 0xF100);
+            let mut last = [0i32; 2];
+            let mut guard = 0;
+            while !slot.done {
+                guard += 1;
+                assert!(guard < 10_000);
+                let r_before = slot.game.state.round_number;
+                for pi in 0..2 {
+                    last[pi] = slot.game.state.players[pi].broken_penalty();
+                    let d = slot.potential(pi, 1.0, true, false, 0.0) - slot.potential(pi, 1.0, false, false, 0.0);
+                    assert!((d - GameSlot::pending_penalty(&slot.game.state.players[pi]) as f64).abs() < 1e-9, "{d}");
+                }
+                let mut ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                let id = *ids.choose(&mut rng).unwrap();
+                slot.step(id, false, false, false);
+                if slot.done || slot.game.state.round_number != r_before {
+                    for pi in 0..2 {
+                        let pl = &slot.game.state.players[pi];
+                        let booked = *pl.floor_penalties_per_round.last().unwrap();
+                        assert!(booked >= -last[pi], "Seed {seed}: gebucht {booked}, gesehen {}", -last[pi]);
+                        rounds += 1;
+                        exact += usize::from(booked == -last[pi]);
+                    }
+                }
+            }
+            assert_eq!(slot.potential(0, 1.0, true, false, 0.5), slot.game.state.players[0].score_unclamped as f64);
+            assert_eq!(slot.potential(0, 1.0, false, true, 0.5), slot.game.state.players[0].score_unclamped as f64);
+        }
+        assert!(exact * 2 > rounds, "nur {exact} von {rounds} Rundenenden exakt");
     }
 
     #[test]

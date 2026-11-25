@@ -111,6 +111,23 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tessa-spec", default="models/v35-b16_brierbest.spec.json")
     ap.add_argument("--tessa-sims", type=int, default=400)
     ap.add_argument("--tessa-c-puct", type=float, default=1.5)
+    # P5 (PREREG_ppo_entity_training.md par.5): Belohnung eigene Punkte mit Plattenpotential.
+    ap.add_argument("--reward", choices=["win", "points"], default="win",
+                    help="win = +1/-1 am Ende (P1-P4); points = je Entscheid Aenderung von eigenen Punkten "
+                         "ungeklemmt plus Plattenpotential, Kritiker = Punkte-Kopf (P5)")
+    ap.add_argument("--points-scale", type=float, default=0.01, help="Skalierung der Punkte-Belohnung (P5)")
+    ap.add_argument("--potential-alpha", type=float, default=1.0,
+                    help="Exponent des Plattenpotentials (scoring_progress_alpha, P5)")
+    ap.add_argument("--potential-round", choices=["none", "penalty", "estimate"], default="none",
+                    help="Rundenanteil im P5-Potential: none = nur Punkte+Platten (Rauchtest 1); penalty = "
+                         "am Rundenende faellige Strafe sofort; estimate = Rundenprojektion der Engine "
+                         "(estimated_score: Strafe + Tiling-Punkte voller Musterreihen + unplatzierbare Reihen)")
+    ap.add_argument("--potential-hull-w", type=float, default=0.0,
+                    help="Huellenterm im P5-Potential in Punkten je Stein: hull_w * 62 * H(brett), "
+                         "bestpassendes Dreieck ab Spalte 1 oder 6 plus zweite Zelle in Zeile 6 "
+                         "(envelope_score_in, Row6Pair); 0 = aus")
+    ap.add_argument("--critic-warmup-updates", type=int, default=0,
+                    help="erste N Updates dieses Laufs nur Kritiker-Verlust, Policy eingefroren (P5)")
     ap.add_argument("--excursion-prob", type=float, default=0.0,
                     help="Wahrscheinlichkeit je Lern-Entscheid fuer einen zufaelligen legalen Zug (nur Value-Ziel)")
     return ap
@@ -218,6 +235,8 @@ def main(argv=None) -> int:
         ph = np.asarray(phase)
         return torch.from_numpy(np.where(ph == api.PHASE_TILING, t_tiling, t_other).astype(np.float32))
 
+    points_mode = args.reward == "points"
+
     def net_forward(net, planes, flat):
         """(logits [B, A], value [B], wdl_logits [B, 2] oder None); Logits auf A gepolstert.
         `planes`/`flat` als numpy-Array oder CPU-Tensor."""
@@ -230,6 +249,9 @@ def main(argv=None) -> int:
                              device=logits.device, dtype=logits.dtype)
             logits = torch.cat([logits, pad], dim=1)
         wdl = out[wdl_index] if wdl_index is not None else None
+        if points_mode:
+            # P5: Kritiker = Punkte-Kopf (Ausgabe 3), Vorhersage des eigenen Endstands * points_scale.
+            return logits, out[3].squeeze(-1), None
         return logits, out[1].squeeze(-1), wdl
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
@@ -323,6 +345,7 @@ def main(argv=None) -> int:
         rec_planes, rec_flat, rec_mask = [], [], []
         rec_action, rec_logp, rec_value, rec_game, rec_seat, rec_phase = [], [], [], [], [], []
         rec_exc = []
+        rec_pot = []
         outcome = np.zeros((n, 2), dtype=np.float32)
         steps = 0
         tessa_wait = 0.0
@@ -339,6 +362,9 @@ def main(argv=None) -> int:
             if not live.any():
                 return ob, live
             g = np.arange(offset, offset + n_e)
+            pot = np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
+                                           args.potential_round == "estimate", args.potential_hull_w), dtype=np.float32).reshape(n_e, 2) \
+                if points_mode else None
             actions = np.full(n_e, -1, dtype=np.int64)
             is_learner = live & ((opp_kind[g] == SELF_PLAY) | (ob.to_move == learner_seat[g]))
             tt = time.monotonic()
@@ -367,6 +393,8 @@ def main(argv=None) -> int:
                     rec_seat.append(ob.to_move[idx])
                     rec_phase.append(ob.phase[idx])
                     rec_exc.append(exc)
+                    if points_mode:
+                        rec_pot.append(pot[idx, ob.to_move[idx]])
                 opp_live = live & ~is_learner & (opp_kind[g] != TESSA)
                 for k in np.unique(opp_kind[g][opp_live]):
                     kidx = np.nonzero(opp_live & (opp_kind[g] == k))[0]
@@ -417,12 +445,15 @@ def main(argv=None) -> int:
 
         truncated = np.asarray(env.truncated(), dtype=bool)
         scores = np.asarray(env.scores(), dtype=np.int64).reshape(n_main, 2)
+        final_unclamped = np.asarray(env.scores_unclamped(), dtype=np.float32).reshape(n_main, 2)
         if n_tessa:
             terrs = [x for x in env_t.errors() if x]
             if terrs:
                 raise SystemExit(f"Fehler in Tessa-Partien: {terrs[:3]}")
             truncated = np.concatenate([truncated, np.asarray(env_t.truncated(), dtype=bool)])
             scores = np.concatenate([scores, np.asarray(env_t.scores(), dtype=np.int64).reshape(n_tessa, 2)])
+            final_unclamped = np.concatenate([final_unclamped, np.asarray(env_t.scores_unclamped(),
+                                                                          dtype=np.float32).reshape(n_tessa, 2)])
         games_total += n
 
         # --- GAE je (Partie, Sitz) ----------------------------------------
@@ -430,6 +461,10 @@ def main(argv=None) -> int:
         seat_arr = np.concatenate(rec_seat) if rec_seat else np.zeros(0, dtype=np.int64)
         value_arr = np.concatenate(rec_value) if rec_value else np.zeros(0, dtype=np.float32)
         exc_arr = np.concatenate(rec_exc) if rec_exc else np.zeros(0, dtype=bool)
+        pot_arr = (np.concatenate(rec_pot) if rec_pot else np.zeros(0, dtype=np.float32)) * args.points_scale
+        if points_mode:
+            # Kritiker: Punkte-Kopf sagt Endstand*scale voraus; Restertrag V(t) = Vorhersage - P(t)*scale.
+            value_arr = value_arr - pot_arr
         after_exc = np.zeros(len(game_arr), dtype=bool)
         adv_arr = np.zeros(len(game_arr), dtype=np.float32)
         ret_arr = np.zeros(len(game_arr), dtype=np.float32)
@@ -443,8 +478,15 @@ def main(argv=None) -> int:
             g, s = int(game_arr[chunk[0]]), int(seat_arr[chunk[0]])
             if truncated[g]:
                 continue
-            adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),
-                                                  args.gamma, args.gae_lambda)
+            if points_mode:
+                p_c = pot_arr[chunk].astype(np.float64)
+                rew = np.empty(len(chunk), dtype=np.float64)
+                rew[:-1] = p_c[1:] - p_c[:-1]
+                rew[-1] = float(final_unclamped[g, s]) * args.points_scale - p_c[-1]
+                adv, ret = pm.compute_gae(rew, value_arr[chunk].astype(np.float64), 0.0, args.gamma, args.gae_lambda)
+            else:
+                adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),
+                                                      args.gamma, args.gae_lambda)
             after_exc[chunk[1:]] = exc_arr[chunk[:-1]]
             adv_arr[chunk] = adv
             ret_arr[chunk] = ret
@@ -464,6 +506,8 @@ def main(argv=None) -> int:
         adv_all = torch.from_numpy(adv_arr[sel]) if sel.size else None
         ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
         pol_all = torch.from_numpy(~exc_arr[sel]) if sel.size else None
+        pot_all = torch.from_numpy(pot_arr[sel].astype(np.float32)) if (sel.size and points_mode) else None
+        warmup = update < update_start + args.critic_warmup_updates
         sums = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "kl_anchor": 0.0,
                 "clipfrac": 0.0, "approx_kl": 0.0}
         n_mb = 0
@@ -492,13 +536,20 @@ def main(argv=None) -> int:
                     else:
                         pol_loss, diag = logp_new.sum() * 0.0, {"clipfrac": 0.0, "approx_kl": 0.0}
                     ret_mb = ret_all[mb].to(device)
-                    v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
+                    if points_mode:
+                        # Ziel des Punkte-Kopfs: Endstand*scale = Restertrag + P(t)*scale.
+                        v_loss = pm.scalar_value_loss(value, ret_mb + pot_all[mb].to(device))
+                    else:
+                        v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
                     ent = pm.masked_entropy(logp_all, mask_mb).mean()
                     with torch.no_grad():
                         ref_logits, _, _ = net_forward(ref_model, planes_all[mb], flat_all[mb])
                         logp_ref = pm.masked_log_probs(ref_logits, mask_mb, temp_mb)
                     kl = pm.anchor_kl(logp_all, logp_ref, mask_mb, args.kl_direction).mean()
-                    loss = pol_loss + args.value_coef * v_loss - args.entropy_coef * ent + klw * kl
+                    if warmup:
+                        loss = args.value_coef * v_loss  # P5-Aufwaermphase: nur der Kritiker lernt
+                    else:
+                        loss = pol_loss + args.value_coef * v_loss - args.entropy_coef * ent + klw * kl
                     optimizer.zero_grad(set_to_none=True)
                     loss.backward()
                     torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
@@ -569,6 +620,10 @@ def main(argv=None) -> int:
             **{k: (v / n_mb if n_mb else None) for k, v in sums.items()},
             "vs_pool": vs_pool,
             "value_diag": value_diag,
+            "reward": args.reward,
+            "critic_warmup": bool(warmup),
+            "learner_points_unclamped_mean": float(final_unclamped[np.arange(n), learner_seat][valid].mean())
+            if valid.any() else None,
             "tessa_wait_s": round(tessa_wait, 1),
             # Kennzahlen 5 und 6 (CLAUDE.md Messbericht), Lernsitz, nur nicht abgeschnittene Partien.
             "learner_points_mean": float(learner_scores[valid].mean()) if valid.any() else None,
