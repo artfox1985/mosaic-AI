@@ -65,6 +65,22 @@ def row_fill(cells) -> list[int]:
     return fill
 
 
+def hull_score_row6pair(cells) -> float:
+    """Huellenmass H am Brett, Form Row6Pair, wie `envelope::envelope_score_in(board, Row6Pair)`
+    (engine/src/envelope.rs): Rasterzelle (2*sr + si//2, 2*sc + si%2) wie `build_grid`; Huelle
+    links r + c <= 5 plus (5,1), rechts r <= c plus (5,4); bestpassend = kleinere Abweichung
+    (Zellen, in denen Huelle und Belegung verschieden sind), bei Gleichstand links (`pick_hull`
+    ungespiegelt); H = (Kosten innen - Kosten aussen) / 62 mit Zellenkosten r + 1."""
+    occ = {(2 * sr + si // 2, 2 * sc + si % 2) for (sr, sc, si) in cells}
+    left = lambda r, c: r + c <= 5 or (r == 5 and c == 1)  # noqa: E731
+    right = lambda r, c: r <= c or (r == 5 and c == 4)  # noqa: E731
+    dev = lambda h: sum(1 for r in range(6) for c in range(6) if h(r, c) != ((r, c) in occ))  # noqa: E731
+    hull = left if dev(left) <= dev(right) else right
+    inside = sum(r + 1 for (r, c) in occ if hull(r, c))
+    outside = sum(r + 1 for (r, c) in occ if not hull(r, c))
+    return (inside - outside) / 62.0
+
+
 def side_metrics(game: dict, seat: int, cells_by_name: dict) -> dict:
     name = game["names"][seat]
     ev = evaluate(game, seat)
@@ -108,6 +124,7 @@ def side_metrics(game: dict, seat: int, cells_by_name: dict) -> dict:
         "full_columns": cols["volle_spalten"], "max_column_height": cols["max_hoehe"],
         "columns_ge3": cols["teilspalten_ge3"], "columns_ge4": cols["teilspalten_ge4"],
         "plate_points_total": ev["platten"],
+        "hull_h_row6pair": hull_score_row6pair(cells_by_name.get(name, set())),
     }
     for t in TARGETS:
         out["takes_" + t.replace(" ", "_").lower()] = targets[t]
