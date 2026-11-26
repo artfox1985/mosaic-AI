@@ -41,6 +41,18 @@ class GaeTest(unittest.TestCase):
         # A1 = 1 - 0.4 = 0.6; A0 = (0.5*0.4 - 0.2) + 0.5*0.6 = 0.3
         np.testing.assert_allclose(adv, [0.3, 0.6], atol=1e-12)
 
+    def test_cut_stops_trace_before_excursion(self):
+        # Ausflug an Entscheidung 1: Entscheidung 0 stuetzt sich auf V1, nicht auf den Ausgang -5.
+        rew, val = np.array([0.0, 0.0, -5.0]), np.array([0.1, 0.4, 0.2])
+        cut = np.array([False, True, False])
+        adv, ret = pm.compute_gae(rew, val, 0.0, 1.0, 1.0, cut)
+        np.testing.assert_allclose(ret, [0.4, -5.0, -5.0], atol=1e-12)
+        adv_full, _ = pm.compute_gae(rew, val, 0.0, 1.0, 1.0)
+        np.testing.assert_allclose(adv[1:], adv_full[1:], atol=1e-12)
+        # Ausflug an Entscheidung 0 schneidet nichts (es gibt kein Davor).
+        adv0, _ = pm.compute_gae(rew, val, 0.0, 1.0, 1.0, np.array([True, False, False]))
+        np.testing.assert_allclose(adv0, adv_full, atol=1e-12)
+
 
 class MaskedDistributionTest(unittest.TestCase):
     def test_uniform_over_legal_ids(self):

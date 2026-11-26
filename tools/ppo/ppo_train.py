@@ -134,6 +134,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="erste N Updates dieses Laufs nur Kritiker-Verlust, Policy eingefroren (P5)")
     ap.add_argument("--excursion-prob", type=float, default=0.0,
                     help="Wahrscheinlichkeit je Lern-Entscheid fuer einen zufaelligen legalen Zug (nur Value-Ziel)")
+    ap.add_argument("--excursion-trace-cut", action="store_true",
+                    help="GAE-Spur an jedem Ausflug abschneiden (Entscheide davor stuetzen sich auf den Wert der "
+                         "Ausflugsstellung) und den Ausflugs-Entscheid selbst aus dem Value-Verlust nehmen; "
+                         "aus = P4-Verhalten (PREREG_critic_excursions.md)")
     return ap
 
 
@@ -510,12 +514,14 @@ def main(argv=None) -> int:
             g, s = int(game_arr[chunk[0]]), int(seat_arr[chunk[0]])
             if truncated[g]:
                 continue
+            cut_c = exc_arr[chunk] if args.excursion_trace_cut else None
             if points_mode:
                 p_c = pot_arr[chunk].astype(np.float64)
                 rew = np.empty(len(chunk), dtype=np.float64)
                 rew[:-1] = p_c[1:] - p_c[:-1]
                 rew[-1] = float(final_unclamped[g, s]) * args.points_scale - p_c[-1]
-                adv, ret = pm.compute_gae(rew, value_arr[chunk].astype(np.float64), 0.0, args.gamma, args.gae_lambda)
+                adv, ret = pm.compute_gae(rew, value_arr[chunk].astype(np.float64), 0.0, args.gamma, args.gae_lambda,
+                                          cut_c)
                 if margin_mode:
                     # GAE ist linear in Belohnung und Wert: GAE(eigen - beta*gegner) = GAE_eigen - beta*GAE_gegner.
                     q_c = pot_opp_arr[chunk].astype(np.float64)
@@ -523,7 +529,7 @@ def main(argv=None) -> int:
                     rew_o[:-1] = q_c[1:] - q_c[:-1]
                     rew_o[-1] = float(final_unclamped[g, 1 - s]) * args.points_scale - q_c[-1]
                     adv_o, ret_o = pm.compute_gae(rew_o, value_opp_arr[chunk].astype(np.float64), 0.0,
-                                                  args.gamma, args.gae_lambda)
+                                                  args.gamma, args.gae_lambda, cut_c)
                     adv = adv - args.margin_beta * adv_o
                     ret_opp_arr[chunk] = ret_o
             else:
@@ -548,6 +554,10 @@ def main(argv=None) -> int:
         adv_all = torch.from_numpy(adv_arr[sel]) if sel.size else None
         ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
         pol_all = torch.from_numpy(~exc_arr[sel]) if sel.size else None
+        # Value-Maske: mit Spur-Schnitt lernt der Kritiker nicht aus dem Ausflugs-Entscheid selbst
+        # (sein Return gehoert zum Zufallszug, nicht zur Policy), wohl aber aus allem danach.
+        val_all = (torch.from_numpy(~exc_arr[sel]) if args.excursion_trace_cut
+                   else torch.ones(sel.size, dtype=torch.bool)) if sel.size else None
         pot_all = torch.from_numpy(pot_arr[sel].astype(np.float32)) if (sel.size and points_mode) else None
         opp_target_all = torch.from_numpy((ret_opp_arr + pot_opp_arr)[sel].astype(np.float32)) \
             if (sel.size and margin_mode) else None
@@ -580,14 +590,18 @@ def main(argv=None) -> int:
                     else:
                         pol_loss, diag = logp_new.sum() * 0.0, {"clipfrac": 0.0, "approx_kl": 0.0}
                     ret_mb = ret_all[mb].to(device)
-                    if points_mode:
+                    vm = val_all[mb].to(device)
+                    if not bool(vm.any()):
+                        v_loss = value.sum() * 0.0
+                    elif points_mode:
                         # Ziel des Punkte-Kopfs: Endstand*scale = Restertrag + P(t)*scale.
-                        v_loss = pm.scalar_value_loss(value, ret_mb + pot_all[mb].to(device))
+                        v_loss = pm.scalar_value_loss(value[vm], (ret_mb + pot_all[mb].to(device))[vm])
                         if margin_mode:
                             # Margin-Modus: opp_points-Kopf sagt den Gegner-Endstand*scale voraus.
-                            v_loss = v_loss + pm.scalar_value_loss(wdl, opp_target_all[mb].to(device))
+                            v_loss = v_loss + pm.scalar_value_loss(wdl[vm], opp_target_all[mb].to(device)[vm])
                     else:
-                        v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
+                        v_loss = (pm.wdl_value_loss(wdl[vm], ret_mb[vm]) if wdl is not None
+                                  else pm.scalar_value_loss(value[vm], ret_mb[vm]))
                     ent = pm.masked_entropy(logp_all, mask_mb).mean()
                     with torch.no_grad():
                         ref_logits, _, _ = net_forward(ref_model, planes_all[mb], flat_all[mb])

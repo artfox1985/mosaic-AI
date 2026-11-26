@@ -72,12 +72,15 @@ def anchor_kl(logp_policy: torch.Tensor, logp_ref: torch.Tensor, mask: torch.Ten
 # ---------------------------------------------------------------------------
 
 def compute_gae(rewards: np.ndarray, values: np.ndarray, bootstrap_value: float,
-                gamma: float, lam: float) -> tuple[np.ndarray, np.ndarray]:
+                gamma: float, lam: float, cut: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """GAE fuer EINE Trajektorie eines Spielers (seine eigenen Entscheidungen, in Reihenfolge).
 
     `rewards[t]` folgt auf Entscheidung t (bei PPO hier: nur die letzte traegt den Ausgang),
     `bootstrap_value` ist der Wert nach der letzten Entscheidung (0 bei Partieende).
     Rueckgabe (advantages, returns), returns = advantages + values.
+    `cut[t]` True (Ausflug an Entscheidung t): die Spur reicht NICHT ueber t zurueck, Entscheidung
+    t-1 stuetzt sich auf values[t] statt auf die Folgen des Zufallszugs (Ausflugs-Lauf,
+    PREREG_critic_excursions.md).
     """
     rewards = np.asarray(rewards, dtype=np.float64)
     values = np.asarray(values, dtype=np.float64)
@@ -88,6 +91,8 @@ def compute_gae(rewards: np.ndarray, values: np.ndarray, bootstrap_value: float,
     last = 0.0
     for t in range(T - 1, -1, -1):
         next_v = bootstrap_value if t == T - 1 else values[t + 1]
+        if cut is not None and t + 1 < T and cut[t + 1]:
+            last = 0.0
         delta = rewards[t] + gamma * next_v - values[t]
         last = delta + gamma * lam * last
         adv[t] = last
