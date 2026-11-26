@@ -115,7 +115,20 @@ def choose(model, ob, idx, n_actions, device, temperature, gen, flat_in):
     return torch.multinomial(logp.exp(), 1, generator=gen).squeeze(1).cpu().numpy()
 
 
-def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_k=None, chunk=4096):
+def lookahead_value(model, out, kind, beta):
+    """Wert der Folgestellung aus Sicht des dort Ziehenden. kind = "value": Value-Kopf (P3b);
+    "margin": Punkte-Kopf minus beta mal opp_points-Kopf (Stufe M,
+    PREREG_disagreement_search_teacher.md), Einheit Punkte * 0,01."""
+    if kind == "value":
+        return out[1].squeeze(-1)
+    if not getattr(model, "has_opp_points_head", False):
+        raise SystemExit("--lookahead-value margin braucht ein Netz mit opp_points-Kopf")
+    opp = out[-2] if getattr(model, "has_endgame_head", False) else out[-1]
+    return out[3].squeeze(-1) - beta * opp.squeeze(-1)
+
+
+def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_k=None, chunk=4096,
+                     value_kind="value", margin_beta=1.0):
     """1-Ply-Vorausschau fuer die Partien `idx` (P3b). `top_k`: nur die k Kandidaten mit den
     hoechsten Policy-Logits kommen in Frage (P3b-k, vorregistriert 2026-11-24); None = alle.
     Rueckgabe: IDs je Partie (Policy-argmax, wo die Umgebung keine Kandidaten liefert) und die Zahl
@@ -153,7 +166,7 @@ def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_
         sel = li[a:a + chunk]
         xpp = torch.from_numpy(np.ascontiguousarray(planes[sel])).to(device)
         xff = torch.from_numpy(np.ascontiguousarray(flat[sel][:, :flat_in])).to(device)
-        values[sel] = model(xpp, xff)[1].squeeze(-1).float().cpu().numpy()
+        values[sel] = lookahead_value(model, model(xpp, xff), value_kind, margin_beta).float().cpu().numpy()
     q = np.where(live, sign * values, term)
     q = np.where(allowed, q, -np.inf)
     out = base.copy()
@@ -197,6 +210,11 @@ def main(argv=None) -> int:
                     help="Phasentausch (P3c, mit --b-tessa): Phasen, die Tessa fuer A spielt (start,drafting,tiling)")
     ap.add_argument("--lookahead-a", action="store_true",
                     help="1-Ply-Vorausschau ueber den Value-Kopf fuer A (P3b), nur mit Temperatur 0")
+    ap.add_argument("--lookahead-value", choices=["value", "margin"], default="value",
+                    help="Wert der Folgestellung: value = Value-Kopf (P3b); margin = Punkte-Kopf minus "
+                         "beta mal opp_points-Kopf. Endstellungen zaehlen in beiden Faellen +-1 (Sieg/Niederlage), "
+                         "im Margin-Modus also wie +-100 Punkte Margin")
+    ap.add_argument("--lookahead-margin-beta", type=float, default=1.0)
     ap.add_argument("--lookahead-top-k", type=int, default=None,
                     help="P3b-k: Vorausschau nur unter den k Zuegen mit den hoechsten Policy-Logits")
     ap.add_argument("--lookahead-phases", default="drafting,tiling",
@@ -326,7 +344,9 @@ def main(argv=None) -> int:
                     elif idx_til.size:
                         if side == "a" and args.lookahead_a and "tiling" in args.lookahead_phases:
                             actions[idx_til], used = lookahead_choose(model, env, ob, idx_til, n_actions, device,
-                                                                      fw, args.seed, args.lookahead_top_k)
+                                                                      fw, args.seed, args.lookahead_top_k,
+                                                                  value_kind=args.lookahead_value,
+                                                                  margin_beta=args.lookahead_margin_beta)
                             lookahead_decisions["with"] += used
                             lookahead_decisions["without"] += int(idx_til.size) - used
                         else:
@@ -342,7 +362,9 @@ def main(argv=None) -> int:
                     if idx.size:
                         if side == "a" and args.lookahead_a and "drafting" in args.lookahead_phases:
                             actions[idx], used = lookahead_choose(model, env, ob, idx, n_actions, device, fw,
-                                                                  args.seed, args.lookahead_top_k)
+                                                                  args.seed, args.lookahead_top_k,
+                                                                  value_kind=args.lookahead_value,
+                                                                  margin_beta=args.lookahead_margin_beta)
                             lookahead_decisions["with"] += used
                             lookahead_decisions["without"] += int(idx.size) - used
                         else:
@@ -440,7 +462,8 @@ def main(argv=None) -> int:
                                     "decisions": sum(v[0] for v in agree[side].values()),
                                     "same_as_solver": sum(v[1] for v in agree[side].values())}
                              for side in ("a", "b")},
-        "lookahead_a": ({"phases": args.lookahead_phases, "top_k": args.lookahead_top_k, "decisions_with": lookahead_decisions["with"],
+        "lookahead_a": ({"phases": args.lookahead_phases, "top_k": args.lookahead_top_k, "value": args.lookahead_value,
+                         "margin_beta": args.lookahead_margin_beta, "decisions_with": lookahead_decisions["with"],
                          "decisions_without": lookahead_decisions["without"]} if args.lookahead_a else None),
         "a_tessa_phases": args.a_tessa_phases or None,
         "b_tessa": ({"model": args.b, "spec": args.b_spec, "sims": args.b_sims, "c_puct": args.b_c_puct}
