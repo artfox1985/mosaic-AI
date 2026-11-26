@@ -77,15 +77,16 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 142 Dateien = 3 OFFEN + 125 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 143 Dateien = 4 OFFEN + 125 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (3)
+## OFFEN (4)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
+| `PREREG_critic_excursions.md` | Lernt der Margin-Kritiker durch Ausfluege (Zufallszuege mit Spur-Schnitt), Folgestellungen zu ordnen, ohne dass das Netz an Staerke verliert? | vorregistriert 2026-11-26 vor Rauchtest und Langlauf; Start ab M-Endstand u3349 (PREREG_disagreement_search_teacher.md par.8.3); Leseregeln par.5. |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
 | `PREREG_disagreement_search_teacher.md` | Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Stufe M TRAEGT: u3349 gegen u2549 +4,16 Punkte (8 SE), 58,2 % Siege, Kurve steigt (par.8.3). Wertkopf-Probe weiter stark negativ (-19,3 Punkte); naechster Schritt Ausflugs-Lauf, ueber S1 entscheidet die Probe danach (par.5). |
 | `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P2 steigt bis u949 (par.9.5); ohne Suche gegen Tessa rund -20 Punkte (par.9.6); Vorausschau schadet (par.9.7). P5 Punkte-Belohnung: u1749 gegen u949 +6,25 Punkte (13 SE, par.9.9). P5b: u2549 gegen u1749 +2,01 (3,9 SE), Zuwachs nur in der ersten Haelfte (par.9.10); weiter mit Margin-Belohnung (PREREG_disagreement_search_teacher.md). |
