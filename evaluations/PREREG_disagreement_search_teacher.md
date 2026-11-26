@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: M-Rauchtest Tor bestanden, Wertkopf-Probe -29,5 Punkte (par.8.1). M-Langlauf trainiert (u03349), Messpunkte und Probe auf Nutzerwunsch vertagt (par.8.2); danach Ausflugs-Lauf, ueber S1 entscheidet die Probe nach den Ausfluegen (par.5). -->
+<!-- STATUS: OFFEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: Stufe M TRAEGT: u3349 gegen u2549 +4,16 Punkte (8 SE), 58,2 % Siege, Kurve steigt (par.8.3). Wertkopf-Probe weiter stark negativ (-19,3 Punkte); naechster Schritt Ausflugs-Lauf, ueber S1 entscheidet die Probe danach (par.5). -->
 
 # Vorregistrierung: Suche als Lehrer an den Abweichungsstellen, Margin-Kritiker
 
@@ -252,4 +252,39 @@ Seed 20265801, argmax, Logs; Differenz A - B mit Block-SE, Grundmenge Partien je
   Policy, beide Seiten punkten tiefer; das spricht fuer mehr Stoeren als Bauen. Ob das gegen einen
   festen Gegner staerker ist, sagt erst der Messpunkt (Massstab nach Nutzer 2026-11-26: Staerke,
   nicht das Punkteniveau).
+
+### par.8.3 M-Langlauf: Messpunkte, Stufe M traegt (2026-11-26)
+
+Nachgeholt mit `tools/chains/ppo_m_long.ps1 -SkipTraining` (21:01-21:18, Maschine exklusiv). Je
+Messpunkt 1.000 Paare gegen `ppo_p5b/ppo_u02549.pth`, also 2.000 Partien je Seite, Blockgroesse 5,
+Seed 20265901, argmax, ohne Suche. Differenz A - B in Punkten je Partie, Block-SE; keine Partie
+abgeschnitten.
+
+| Messpunkt | Punkte A / B | Differenz (SE) | Siege A | Strafpunkte A / B | volle Spalten A / B | Platten A / B | H A / B |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| u2749 | 76,71 / 76,40 | +0,32 (0,55) | 0,513 | 9,49 / 11,13 | 1,38 / 1,45 | 10,84 / 11,21 | 0,769 / 0,777 |
+| u2949 | 76,18 / 74,20 | +1,97 (0,48) | 0,531 | 9,39 / 11,26 | 1,25 / 1,43 | 10,37 / 10,80 | 0,750 / 0,772 |
+| u3149 | 75,61 / 72,92 | +2,69 (0,47) | 0,549 | 9,73 / 11,75 | 1,16 / 1,42 | 10,46 / 10,52 | 0,729 / 0,771 |
+| u3349 | 76,06 / 71,89 | **+4,16 (0,51)** | **0,582** | 9,64 / 12,01 | 1,24 / 1,32 | 10,78 / 10,17 | 0,743 / 0,758 |
+
+- **Verdikt nach par.5 (M):** Margin-Differenz u3349 gegen u2549 +4,16 Punkte, 8,1 SE ueber null
+  (Schwelle +2 SE). **Stufe M traegt.** Die Reihe steigt monoton und ist am Ende nicht flach
+  (+1,47 Punkte von u3149 auf u3349).
+- **Weg zum Vorsprung:** das eigene Niveau bleibt bei rund 76 Punkten; der Gegner u2549 faellt von
+  76,4 auf 71,9. Seine Strafpunkte steigen von 11,1 auf 12,0; die eigenen liegen an jedem Messpunkt
+  um 1,6 bis 2,4 Punkte darunter (Ueberlaeufe -0,49 bis -0,55 je Partie). Seine Spezialfelder fallen
+  von -8,44 auf -9,46. **Einordnung `[HERGELEITET]`:** M gewinnt ueber den Gegner (Stoeren,
+  Strafleiste), nicht ueber eigenen Bau; volle Spalten -0,08 bis -0,26, H etwas tiefer. Massstab nach
+  Nutzer 2026-11-26 ist die Staerke, nicht das Punkteniveau. Offen bleibt die Gegner-Spezifitaet:
+  u2549 ist der eigene Vorgaenger; ob der Vorsprung gegen andere Gegner haelt, ist NICHT gemessen.
+- **Plattenpunkte je Kriterium u3349 / u2549:** Ecken 8,04 / 8,40, Mehrfarbig 6,16 / 6,21, Vertikal
+  10,15 / 10,17, Aussen 9,99 / 10,17, Spezial -7,16 / -9,46, Farbenreich 0,53 / 0,38, Horizontal
+  0,15 / 0,21, Diagonal 0,01 / 0,07. Reihen >= 4: 2,67 / 2,67, volle Reihen 0,04 / 0,06.
+- **Wertkopf-Probe u3349** (Top-3-Vorausschau mit Margin-Wert gegen ohne, 1.000 Paare, sonst wie
+  oben): Siege 0,223 (Block-z -29,6), Punkte 52,69 gegen 72,04 (**-19,3**; SE 0,56). Volle Spalten
+  0,55 gegen 1,22, Platten 5,67 gegen 10,11, Strafpunkte 14,35 gegen 10,77. Weniger schlecht als im
+  Rauchtest (-29,5 bei 200 Paaren an u2589), aber klar unter der Bedingung fuer B1 (> -2 SE). Nach
+  der Aenderung der Leseregel (par.5, 2026-11-26) entscheidet die Probe NACH dem Ausflugs-Lauf.
+- **Laufzeit:** Messpunkte 148-159 s je 1.000 Paare, Probe 356 s.
+- **Folge:** Startstand fuer den Ausflugs-Lauf ist u03349 mit Margin-Belohnung.
 
