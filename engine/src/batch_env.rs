@@ -620,8 +620,17 @@ struct GameSlot {
 /// (1) der Suchstrom zaehlt nur Tessas eigene Entscheidungen (die Schleife zaehlt
 /// alle Halbzuege beider Seiten, `steps`); das aendert den Zufallsstrom, nicht die
 /// Spielweise. (2) `tree_reuse` wird abgelehnt (Tessas Spec hat ihn aus).
+///
+/// Netzlose Seite (`net == None`, `load_heuristic`, `PREREG_critic_excursions.md` par.3a):
+/// die Heuristik genau so, wie das Anker-Artefakt im Referee spielt (Worker
+/// `tools/frozen_champion_worker.py`): Startsetzung `choose_start_placement_with_variant`
+/// (referee.rs, `choose_start_placement_json`), Drafting `heuristic_arena_choose_action`
+/// mit `sims`/`c_puct` als Basis-Sims und c (referee.rs `choose_heuristic_drafting_action_json`)
+/// und Anwendung ueber `apply_drafting` (Referee-Zweig ohne `apply_via_chosen_action`),
+/// Tiling `resolve_tiling_step_with_variant` ohne Netz mit `EnvelopeTilingParams::OFF`
+/// (referee.rs `choose_tiling_step_json`). Variante und Stichentscheid aus der Spec.
 pub(crate) struct TessaSide {
-    net: std::sync::Arc<crate::net::Net>,
+    net: Option<std::sync::Arc<crate::net::Net>>,
     search_config: crate::net_mcts::SearchConfig,
     sims: u32,
     c_puct: f64,
@@ -1297,9 +1306,12 @@ impl GameSlot {
     /// Tessas Entscheidung bestimmen und auf den Zustand anwenden (ohne Umgebungs-Buchhaltung).
     fn tessa_apply(&mut self, t: &TessaSide, seat: usize, ctr: u64) -> Result<(), String> {
         use crate::tiling_solver::TilingStep;
+        let Some(net) = t.net.as_ref() else {
+            return self.heuristic_apply(t, seat, ctr);
+        };
         if start_actor(&self.game.state).is_some() {
             let params =
-                crate::self_play::StartSearchParams::for_net(Some(&*t.net), t.sims, &t.search_config, false, self.seed);
+                crate::self_play::StartSearchParams::for_net(Some(&**net), t.sims, &t.search_config, false, self.seed);
             let placement = params
                 .and_then(|p| {
                     crate::self_play::search_start_placement_isolated(&p, &self.game.state, seat)
@@ -1317,7 +1329,7 @@ impl GameSlot {
                     let mut search_rng =
                         StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(self.seed, ctr));
                     let chosen = crate::self_play::net_arena_choose_action(
-                        &t.net,
+                        net,
                         &self.game.state,
                         &actions,
                         &mut search_rng,
@@ -1329,7 +1341,7 @@ impl GameSlot {
                     crate::self_play::apply_chosen_action_with(
                         &mut self.game,
                         chosen,
-                        Some(&*t.net),
+                        Some(&**net),
                         t.search_config.return_order_mode,
                         None,
                     )
@@ -1344,7 +1356,7 @@ impl GameSlot {
                     let step = crate::self_play::resolve_tiling_step_with_variant(
                         &self.game.state,
                         seat,
-                        Some(&*t.net),
+                        Some(&**net),
                         &envelope,
                         crate::mcts::HeuristicVariant::Hv1,
                         t.search_config.net_tiling_tiebreak,
@@ -1366,6 +1378,56 @@ impl GameSlot {
                     }
                 }
                 _ => Err(format!("Tessa am Zug in Phase {}", self.game.state.phase.as_str())),
+            }
+        }
+    }
+
+    /// Entscheidung der netzlosen Seite (siehe [`TessaSide`]): dieselben drei Funktionen,
+    /// mit denen das Anker-Artefakt im Referee entscheidet. Der Suchstrom zaehlt wie bei
+    /// Tessa nur die eigenen Entscheidungen (`derive_search_seed(seed, ctr)`).
+    fn heuristic_apply(&mut self, t: &TessaSide, seat: usize, ctr: u64) -> Result<(), String> {
+        use crate::tiling_solver::TilingStep;
+        let variant = t.search_config.heuristic_variant;
+        if start_actor(&self.game.state).is_some() {
+            match crate::self_play::choose_start_placement_with_variant(&self.game.state, seat, variant, self.seed) {
+                Some((tid, r, c, rot)) => apply_start_placement(&mut self.game.state, seat, tid, r, c, rot),
+                None => Err("keine Startsetzung".to_string()),
+            }
+        } else {
+            match self.game.state.phase {
+                Phase::Drafting => {
+                    let actions = drafting_actions(&self.game.state);
+                    let mut search_rng =
+                        StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(self.seed, ctr));
+                    let chosen = crate::self_play::heuristic_arena_choose_action(
+                        &self.game.state, &actions, &mut search_rng, t.sims, t.c_puct, variant,
+                    );
+                    self.game.apply_drafting(&chosen)
+                }
+                Phase::Tiling => {
+                    let step = crate::self_play::resolve_tiling_step_with_variant(
+                        &self.game.state,
+                        seat,
+                        None,
+                        &crate::envelope::EnvelopeTilingParams::OFF,
+                        variant,
+                        t.search_config.net_tiling_tiebreak,
+                    );
+                    match step {
+                        TilingStep::Place(ta) => self.game.apply_single_tiling(seat, &ta).map(|_| ()),
+                        TilingStep::Chips { row, chips } => {
+                            if apply_bonus_chips_with(&mut self.game.state.players[seat], row, &chips) {
+                                Ok(())
+                            } else {
+                                Err(format!("Chips {chips:?} komplettieren Reihe {} nicht", row + 1))
+                            }
+                        }
+                        TilingStep::End => {
+                            self.game.apply_tiling(&TilingMove::EndTiling { player: seat }, &mut self.rng)
+                        }
+                    }
+                }
+                _ => Err(format!("Heuristik am Zug in Phase {}", self.game.state.phase.as_str())),
             }
         }
     }
@@ -1624,7 +1686,19 @@ impl BatchEnv {
         }
         let net = crate::net::Net::load_auto(&model).map_err(|e| PyValueError::new_err(format!("{model}: {e}")))?;
         let extended_nodes = crate::net_mcts::net_supports_extended_action_nodes(&net);
-        self.tessa = Some(TessaSide { net: std::sync::Arc::new(net), search_config, sims, c_puct, extended_nodes });
+        self.tessa = Some(TessaSide { net: Some(std::sync::Arc::new(net)), search_config, sims, c_puct, extended_nodes });
+        Ok(())
+    }
+
+    /// Netzlose Heuristik-Seite statt Tessa laden (`PREREG_critic_excursions.md` par.3a):
+    /// Spec wie das Anker-Artefakt (`models/frozen_heuristics/hv4_anchor/spec.json`), Sims
+    /// und c wie `tools/anchor_arena.py` (150, 0,3). Danach wie Tessa ueber
+    /// `reset_games(..., tessa_seats=...)` und `tessa_step`. Keine Erweiterungsknoten
+    /// (Heuristik-Seite im Arena-Pfad: `false`, self_play.rs `unified_game_loop`).
+    #[pyo3(signature = (spec=None, sims=150, c=0.3))]
+    fn load_heuristic(&mut self, spec: Option<String>, sims: u32, c: f64) -> PyResult<()> {
+        let search_config = crate::resolve_search_config(spec)?;
+        self.tessa = Some(TessaSide { net: None, search_config, sims, c_puct: c, extended_nodes: false });
         Ok(())
     }
 
@@ -3373,6 +3447,37 @@ mod tests {
     /// Partie-Log (Namen angeglichen). Damit ist Tessas Seite in der gemischten
     /// Partie derselbe Code-Weg wie in der Arena; dort zaehlt ihr Suchstrom nur
     /// ihre eigenen Entscheidungen (siehe `TessaSide`).
+    /// Netzlose Seite (`load_heuristic`, PREREG_critic_excursions.md par.3a): auf beiden
+    /// Sitzen spielt sie Partien ohne Fehler zu Ende, und derselbe Seed ergibt dieselbe
+    /// Partie (der Suchstrom haengt nur an Partie-Seed und Entscheidungszaehler).
+    #[test]
+    fn heuristic_side_finishes_and_is_deterministic() {
+        let t = TessaSide {
+            net: None,
+            search_config: crate::net_mcts::SearchConfig::from_env(),
+            sims: 8,
+            c_puct: 0.3,
+            extended_nodes: false,
+        };
+        for seed in [5u64, 2026, 900_001] {
+            let play = || {
+                let mut slot = GameSlot::new(0, 0, false);
+                slot.reset_with_tessa(seed, (seed % 2) as usize, true, true, true, false,
+                                      Some(([true, true], false, [TESSA_ALL_PHASES; 2])));
+                let mut guard = 0;
+                while !slot.done {
+                    guard += 1;
+                    assert!(guard < 2_000, "Seed {seed}: Partie endet nicht");
+                    slot.tessa_decide(&t, true, true, false).expect("Heuristik am Zug");
+                }
+                assert!(!slot.truncated, "Seed {seed}: {:?}", slot.error);
+                (slot.game.state.players[0].score, slot.game.state.players[1].score, slot.game.state.log.clone())
+            };
+            let (a, b) = (play(), play());
+            assert_eq!(a, b, "Seed {seed}: nicht deterministisch");
+        }
+    }
+
     #[test]
     fn tessa_on_both_seats_reproduces_net_vs_net_arena() {
         let path = crate::net::test_champion_model_path();
@@ -3390,7 +3495,7 @@ mod tests {
         assert_eq!(spec_cfg.start_by_search, 1, "Champion-Spec soll die Startsuche einschalten");
         let runs = [(crate::net_mcts::SearchConfig::from_env(), [11u64, 2026]), (spec_cfg, [777_001, 4242])];
         for (cfg, seeds) in runs {
-            let t = TessaSide { net: net.clone(), search_config: cfg, sims: 8, c_puct: 1.5, extended_nodes: ext };
+            let t = TessaSide { net: Some(net.clone()), search_config: cfg, sims: 8, c_puct: 1.5, extended_nodes: ext };
             for seed in seeds {
                 let raw = crate::self_play::run_net_vs_net_arena(
                     &model, &model, 8, 8, 1, 0, 1, 1.5, 1.5, true, Some(vec![seed]), cfg, cfg,
@@ -3527,7 +3632,7 @@ mod tests {
         let net = crate::net::Net::load_auto(&model).unwrap_or_else(|e| panic!("{model}: {e}"));
         let ext = crate::net_mcts::net_supports_extended_action_nodes(&net);
         let t = TessaSide {
-            net: std::sync::Arc::new(net),
+            net: Some(std::sync::Arc::new(net)),
             search_config: crate::net_mcts::SearchConfig::from_env(),
             sims: 4,
             c_puct: 1.5,

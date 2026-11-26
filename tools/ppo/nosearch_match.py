@@ -203,7 +203,14 @@ def main(argv=None) -> int:
     ap.add_argument("--b", required=True, help="Checkpoint B (.pth), mit --b-tessa Tessas ONNX")
     ap.add_argument("--b-tessa", action="store_true",
                     help="B ist Tessa MIT Suche (BatchEnv.tessa_step), --b ist ihr ONNX")
-    ap.add_argument("--b-spec", default=None, help="Spec-Datei fuer Tessa (mit --b-tessa)")
+    ap.add_argument("--b-spec", default=None, help="Spec-Datei fuer Tessa (mit --b-tessa) bzw. die Heuristik "
+                                                   "(mit --b-heuristic)")
+    ap.add_argument("--b-heuristic", action="store_true",
+                    help="B ist die netzlose Heuristik wie das Anker-Artefakt (BatchEnv.load_heuristic: "
+                         "Startregel, Heuristik-Suche, Loeser-Tiling); --b ist nur Name/Platzhalter, "
+                         "--b-spec die Spec (hv4_anchor/spec.json); PREREG_critic_excursions.md par.3a")
+    ap.add_argument("--b-heuristic-sims", type=int, default=150, help="Basis-Sims der Heuristik (Anker: 150)")
+    ap.add_argument("--b-heuristic-c", type=float, default=0.3, help="c der Heuristik-Suche (Anker: 0,3)")
     ap.add_argument("--b-sims", type=int, default=400, help="Tessas Sims (mit --b-tessa)")
     ap.add_argument("--b-c-puct", type=float, default=1.5, help="Tessas c_puct (mit --b-tessa)")
     ap.add_argument("--a-tessa-phases", default="",
@@ -245,6 +252,11 @@ def main(argv=None) -> int:
                     help="Engine-Log je Partie ins Artefakt (Standard-Kennzahlen)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
+    if args.b_heuristic:
+        if args.b_tessa:
+            raise SystemExit("--b-heuristic und --b-tessa schliessen sich aus")
+        # Dieselbe Umgebungs-Seite wie Tessa (BatchEnv.tessa_step), nur netzlos geladen.
+        args.b_tessa = True
     if args.pairs % args.block_size:
         raise SystemExit(f"--pairs {args.pairs} ist kein Vielfaches von --block-size {args.block_size}")
     if args.n_envs % 2:
@@ -304,7 +316,9 @@ def main(argv=None) -> int:
         if env is None or env.num_games != n:
             env = mosaic_rust.BatchEnv(n, planes_channels=pa, flat_width=fe, threads=args.threads)
             api.check_phase_codes(env)
-            if args.b_tessa:
+            if args.b_heuristic:
+                env.load_heuristic(args.b_spec, args.b_heuristic_sims, args.b_heuristic_c)
+            elif args.b_tessa:
                 env.load_tessa(args.b, args.b_spec, args.b_sims, args.b_c_puct)
         seeds = [s for s in chunk for _ in (0, 1)]
         first = [s % 2 for s in seeds]
@@ -467,7 +481,9 @@ def main(argv=None) -> int:
                          "decisions_without": lookahead_decisions["without"]} if args.lookahead_a else None),
         "a_tessa_phases": args.a_tessa_phases or None,
         "b_tessa": ({"model": args.b, "spec": args.b_spec, "sims": args.b_sims, "c_puct": args.b_c_puct}
-                    if args.b_tessa else None),
+                    if args.b_tessa and not args.b_heuristic else None),
+        "b_heuristic": ({"spec": args.b_spec, "sims": args.b_heuristic_sims, "c": args.b_heuristic_c}
+                        if args.b_heuristic else None),
         "sprt": ({"p0": SPRT_P0, "p1": SPRT_P1, "alpha": SPRT_ALPHA, "beta": SPRT_BETA,
                   "bounds": [sprt_lo, sprt_hi], "llr": sprt_state["llr"],
                   "decision": sprt_state["decision"] or "keine (Deckel --pairs)",
