@@ -112,9 +112,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--tessa-sims", type=int, default=400)
     ap.add_argument("--tessa-c-puct", type=float, default=1.5)
     # P5 (PREREG_ppo_entity_training.md par.5): Belohnung eigene Punkte mit Plattenpotential.
-    ap.add_argument("--reward", choices=["win", "points"], default="win",
+    ap.add_argument("--reward", choices=["win", "points", "margin"], default="win",
                     help="win = +1/-1 am Ende (P1-P4); points = je Entscheid Aenderung von eigenen Punkten "
-                         "ungeklemmt plus Plattenpotential, Kritiker = Punkte-Kopf (P5)")
+                         "ungeklemmt plus Plattenpotential, Kritiker = Punkte-Kopf (P5); margin = wie points "
+                         "minus beta mal dasselbe fuer den Gegner (ohne Huellenterm), Kritiker = Punkte-Kopf "
+                         "minus beta mal opp_points-Kopf (PREREG_disagreement_search_teacher.md, Stufe M)")
+    ap.add_argument("--margin-beta", type=float, default=1.0,
+                    help="Gewicht der Gegnerpunkte im Margin-Modus (1,0 = Nullsumme)")
     ap.add_argument("--points-scale", type=float, default=0.01, help="Skalierung der Punkte-Belohnung (P5)")
     ap.add_argument("--potential-alpha", type=float, default=1.0,
                     help="Exponent des Plattenpotentials (scoring_progress_alpha, P5)")
@@ -235,10 +239,19 @@ def main(argv=None) -> int:
         ph = np.asarray(phase)
         return torch.from_numpy(np.where(ph == api.PHASE_TILING, t_tiling, t_other).astype(np.float32))
 
-    points_mode = args.reward == "points"
+    # Margin-Modus (Stufe M): alles aus dem Punkte-Modus, dazu dieselbe Rechnung fuer den Gegner.
+    points_mode = args.reward in ("points", "margin")
+    margin_mode = args.reward == "margin"
+    opp_index = None
+    if margin_mode:
+        if not getattr(model, "has_opp_points_head", False):
+            raise SystemExit("--reward margin braucht ein Netz mit opp_points-Kopf")
+        # opp_points ist der letzte Output, nur ein endgame-Kopf haengt noch dahinter (neural_net.py).
+        opp_index = -2 if getattr(model, "has_endgame_head", False) else -1
 
     def net_forward(net, planes, flat):
-        """(logits [B, A], value [B], wdl_logits [B, 2] oder None); Logits auf A gepolstert.
+        """(logits [B, A], value [B], aux); Logits auf A gepolstert. aux = wdl_logits [B, 2] oder None
+        (Sieg-Modus), None (Punkte-Modus), opp_points-Vorhersage [B] (Margin-Modus).
         `planes`/`flat` als numpy-Array oder CPU-Tensor."""
         xp = to_device(planes)
         xf = to_device(flat)
@@ -251,7 +264,9 @@ def main(argv=None) -> int:
         wdl = out[wdl_index] if wdl_index is not None else None
         if points_mode:
             # P5: Kritiker = Punkte-Kopf (Ausgabe 3), Vorhersage des eigenen Endstands * points_scale.
-            return logits, out[3].squeeze(-1), None
+            opp = out[opp_index].squeeze(-1) if (opp_index is not None
+                                                  and getattr(net, "has_opp_points_head", False)) else None
+            return logits, out[3].squeeze(-1), opp
         return logits, out[1].squeeze(-1), wdl
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
@@ -348,6 +363,7 @@ def main(argv=None) -> int:
         rec_action, rec_logp, rec_value, rec_game, rec_seat, rec_phase = [], [], [], [], [], []
         rec_exc = []
         rec_pot = []
+        rec_pot_opp, rec_value_opp = [], []  # Margin-Modus: Gegnersicht je Lern-Entscheid
         outcome = np.zeros((n, 2), dtype=np.float32)
         steps = 0
         tessa_wait = 0.0
@@ -367,6 +383,11 @@ def main(argv=None) -> int:
             pot = np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
                                            args.potential_round == "estimate", args.potential_hull_w), dtype=np.float32).reshape(n_e, 2) \
                 if points_mode else None
+            # Gegner-Potential ohne Huellenterm (die Huelle lenkt nur den Lernenden).
+            pot_opp = (np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
+                                               args.potential_round == "estimate", 0.0),
+                                  dtype=np.float32).reshape(n_e, 2) if args.potential_hull_w != 0 else pot) \
+                if margin_mode else None
             actions = np.full(n_e, -1, dtype=np.int64)
             is_learner = live & ((opp_kind[g] == SELF_PLAY) | (ob.to_move == learner_seat[g]))
             tt = time.monotonic()
@@ -374,7 +395,7 @@ def main(argv=None) -> int:
                 idx = np.nonzero(is_learner)[0]
                 if idx.size:
                     mask_t = torch.from_numpy(ob.mask[idx]).to(device)
-                    logits, value, _ = net_forward(model, ob.planes[idx], ob.flat[idx])
+                    logits, value, aux = net_forward(model, ob.planes[idx], ob.flat[idx])
                     logp_all = pm.masked_log_probs(logits, mask_t, phase_temperature(ob.phase[idx]))
                     a = torch.distributions.Categorical(logits=logp_all).sample()
                     a_np = a.cpu().numpy()
@@ -397,6 +418,9 @@ def main(argv=None) -> int:
                     rec_exc.append(exc)
                     if points_mode:
                         rec_pot.append(pot[idx, ob.to_move[idx]])
+                    if margin_mode:
+                        rec_pot_opp.append(pot_opp[idx, 1 - ob.to_move[idx]])
+                        rec_value_opp.append(aux.float().cpu().numpy())
                 opp_live = live & ~is_learner & (opp_kind[g] != TESSA)
                 for k in np.unique(opp_kind[g][opp_live]):
                     kidx = np.nonzero(opp_live & (opp_kind[g] == k))[0]
@@ -467,6 +491,12 @@ def main(argv=None) -> int:
         if points_mode:
             # Kritiker: Punkte-Kopf sagt Endstand*scale voraus; Restertrag V(t) = Vorhersage - P(t)*scale.
             value_arr = value_arr - pot_arr
+        if margin_mode:
+            pot_opp_arr = np.concatenate(rec_pot_opp).astype(np.float32) * args.points_scale \
+                if rec_pot_opp else np.zeros(0, dtype=np.float32)
+            value_opp_arr = (np.concatenate(rec_value_opp) if rec_value_opp
+                             else np.zeros(0, dtype=np.float32)) - pot_opp_arr
+            ret_opp_arr = np.zeros(len(game_arr), dtype=np.float32)
         after_exc = np.zeros(len(game_arr), dtype=bool)
         adv_arr = np.zeros(len(game_arr), dtype=np.float32)
         ret_arr = np.zeros(len(game_arr), dtype=np.float32)
@@ -486,6 +516,16 @@ def main(argv=None) -> int:
                 rew[:-1] = p_c[1:] - p_c[:-1]
                 rew[-1] = float(final_unclamped[g, s]) * args.points_scale - p_c[-1]
                 adv, ret = pm.compute_gae(rew, value_arr[chunk].astype(np.float64), 0.0, args.gamma, args.gae_lambda)
+                if margin_mode:
+                    # GAE ist linear in Belohnung und Wert: GAE(eigen - beta*gegner) = GAE_eigen - beta*GAE_gegner.
+                    q_c = pot_opp_arr[chunk].astype(np.float64)
+                    rew_o = np.empty(len(chunk), dtype=np.float64)
+                    rew_o[:-1] = q_c[1:] - q_c[:-1]
+                    rew_o[-1] = float(final_unclamped[g, 1 - s]) * args.points_scale - q_c[-1]
+                    adv_o, ret_o = pm.compute_gae(rew_o, value_opp_arr[chunk].astype(np.float64), 0.0,
+                                                  args.gamma, args.gae_lambda)
+                    adv = adv - args.margin_beta * adv_o
+                    ret_opp_arr[chunk] = ret_o
             else:
                 adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),
                                                       args.gamma, args.gae_lambda)
@@ -509,6 +549,8 @@ def main(argv=None) -> int:
         ret_all = torch.from_numpy(ret_arr[sel]) if sel.size else None
         pol_all = torch.from_numpy(~exc_arr[sel]) if sel.size else None
         pot_all = torch.from_numpy(pot_arr[sel].astype(np.float32)) if (sel.size and points_mode) else None
+        opp_target_all = torch.from_numpy((ret_opp_arr + pot_opp_arr)[sel].astype(np.float32)) \
+            if (sel.size and margin_mode) else None
         warmup = update < update_start + args.critic_warmup_updates
         sums = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "kl_anchor": 0.0,
                 "clipfrac": 0.0, "approx_kl": 0.0}
@@ -541,6 +583,9 @@ def main(argv=None) -> int:
                     if points_mode:
                         # Ziel des Punkte-Kopfs: Endstand*scale = Restertrag + P(t)*scale.
                         v_loss = pm.scalar_value_loss(value, ret_mb + pot_all[mb].to(device))
+                        if margin_mode:
+                            # Margin-Modus: opp_points-Kopf sagt den Gegner-Endstand*scale voraus.
+                            v_loss = v_loss + pm.scalar_value_loss(wdl, opp_target_all[mb].to(device))
                     else:
                         v_loss = pm.wdl_value_loss(wdl, ret_mb) if wdl is not None else pm.scalar_value_loss(value, ret_mb)
                     ent = pm.masked_entropy(logp_all, mask_mb).mean()
@@ -602,6 +647,9 @@ def main(argv=None) -> int:
             "explained_variance": explained_variance(np.ones(len(game_arr), dtype=bool)),
             "explained_variance_tessa_games": explained_variance(opp_kind[game_arr] == TESSA) if n_tessa else None,
             "explained_variance_after_excursion": explained_variance(after_exc),
+            "explained_variance_opp": (
+                None if not margin_mode or keep.sum() < 2 or float(np.var(ret_opp_arr[keep])) <= 0
+                else 1.0 - float(np.var(ret_opp_arr[keep] - value_opp_arr[keep])) / float(np.var(ret_opp_arr[keep]))),
             "excursions": int(exc_arr.sum()),
             "excursion_share": float(exc_arr.mean()) if len(exc_arr) else None,
             "decisions_after_excursion": int(after_exc.sum()),
