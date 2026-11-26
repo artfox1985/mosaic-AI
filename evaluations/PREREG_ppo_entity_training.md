@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 STEIGT bis u949 (par.9.5). P3-Diagnose (par.9.6): ohne Suche gegen Tessa @400 rund -20 Punkte. 1-Ply-Vorausschau schadet (par.9.7). P5: MEHR PUNKTE: Langlauf (Strafe sofort + Huelle) u1749 gegen u949 +6,25 Punkte (13 SE, 61,1 % Siege), alle vier Messpunkte > +2 SE, Kurve steigt noch; Strafleiste weiter hoeher, Platten unter Tessa (par.9.9). Rauchtests par.9.8; Verlaengerung P5b um 800 Updates laeuft. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 steigt bis u949 (par.9.5); ohne Suche gegen Tessa rund -20 Punkte (par.9.6); Vorausschau schadet (par.9.7). P5 Punkte-Belohnung: u1749 gegen u949 +6,25 Punkte (13 SE, par.9.9). P5b: u2549 gegen u1749 +2,01 (3,9 SE), Zuwachs nur in der ersten Haelfte (par.9.10); weiter mit Margin-Belohnung (PREREG_disagreement_search_teacher.md). -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -1223,3 +1223,51 @@ ueber Bloecke (`measure_u*_vs_u949{,_metrics}.json`).
   Partien nachspielt und `envelope_score_in` auf dem Endbrett liest. Offen.
 - **Stand der uebrigen Stufen (aus dem Statuskopf hierher verschoben):** P4 nicht gestartet, P3c
   abgebrochen.
+
+### par.9.10 P5b-Verlaengerung: formal steigend, zweite Haelfte flach (2026-11-25)
+
+Durchfuehrung wie in par.5 (P5b) vorregistriert: 800 Updates ab u01749 (u01750-u02549, 409.600
+Partien), Rezept wie P5. Messpunkte u01949, u02149, u02349, u02549 gegen u01749 ohne Suche
+(`nosearch_match.py`, je 1.000 Paare = 2.000 Partien, Blockgroesse 5, 200 Bloecke, Seed 20265401,
+argmax, Logs), Standard-Kennzahlen mit `nosearch_standard_metrics.py`. Artefakte
+`evaluations/artifacts/ppo_p5b/measure_u*_vs_u1749{,_metrics}.json`. Keine Partie abgeschnitten.
+Grundmenge der Kennzahlen: Partien, je Partie und Seite; Differenz A - B mit Block-SE.
+
+| A gegen u01749 | Punkte A (Diff; SE) | Siege A | Strafpunkte (Diff; SE) | volle Spalten (Diff; SE) | Plattenpunkte (Diff; SE) | Tiling R4+5 (Diff; SE) | H Row6Pair (Diff; SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| u01949 | 76,41 (+0,59; 0,48) | 0,512 | 10,34 (+0,64; 0,18) | 1,46 (-0,00; 0,03) | 10,62 (+0,23; 0,16) | 39,57 (+0,24; 0,25) | 0,779 (-0,006; 0,004) |
+| u02149 | 77,58 (+1,95; 0,47) | 0,537 | 10,10 (+0,46; 0,18) | 1,55 (+0,12; 0,03) | 11,12 (+0,81; 0,18) | 40,27 (+1,27; 0,27) | 0,791 (+0,011; 0,004) |
+| u02349 | 78,05 (+1,76; 0,48) | 0,538 | 10,23 (+0,78; 0,19) | 1,48 (+0,06; 0,03) | 11,08 (+0,92; 0,17) | 40,33 (+0,76; 0,24) | 0,781 (-0,003; 0,004) |
+| u02549 | 78,72 (+2,01; 0,52) | 0,537 | 10,07 (+0,59; 0,18) | 1,52 (+0,07; 0,03) | 11,19 (+0,75; 0,18) | 41,00 (+1,49; 0,26) | 0,792 (+0,010; 0,004) |
+
+- **Leseregel par.6 P5b:** u02549 +2,01 Punkte, 3,9 SE ueber u01749, also formal "die Kurve steigt
+  noch". Siegquote 0,537 (Block-z +2,97).
+- **Form der Kurve:** der Zuwachs liegt in der ersten Haelfte (u01949 +0,59, u02149 +1,95); danach
+  +1,76 und +2,01, beide innerhalb einer SE von u02149. Gegen P5 (+6,25 in 800 Updates gegen
+  u00949) bringt die Verlaengerung rund ein Drittel. Die Messpunkte sind je gegen u01749 gepaart,
+  nicht untereinander; "flach" ist hier beschreibend, kein Test.
+- **Folge:** keine weitere reine Verlaengerung. Weiter trainiert wird ab u02549 mit der Margin-
+  Belohnung (`PREREG_disagreement_search_teacher.md` par.3 M, Nutzer 2026-11-25 "Ja, M als
+  Naechstes"); die Leseregel deckte eine Verlaengerung, verlangte sie aber nicht.
+- **Trainingsseite:** Punkte der Lernseite (Temperatur 0,4) im Mittel der ersten 20 Updates 72,5,
+  der letzten 20 Updates 75,8; Kritiker erklaerte Varianz 0,96 im letzten Update.
+- **Strafleiste:** in allen vier Messpunkten hoeher als u01749 (+0,46 bis +0,78, je 2,5-4 SE),
+  Ueberlauf-Ereignisse +0,09 bis +0,28 je Partie. Wie in P5: mehr Punkte trotz mehr Strafe.
+- **Platten je Kriterium (u02549 gegen u01749, Mittel ueber Seiten mit aktivem Kriterium):**
+  mehrfarbige Felder 6,46 gegen 5,29, vertikale Reihen 11,37 gegen 10,73, Ecken 9,14 gegen 8,92,
+  aeussere Felder 10,58 gegen 10,33, Spezialfelder -8,47 gegen -8,14 (schlechter); diagonale,
+  horizontale und farbenreiche Reihen unter 0,5 auf beiden Seiten.
+- **Huellenmass H (erstmals gemessen):** 0,78-0,79 auf beiden Seiten, Differenzen hoechstens 0,011
+  (rund 2,5 SE). Berechnet aus den Partie-Logs (`hull_h_row6pair`, `nosearch_standard_metrics.py`,
+  seit 2026-11-25): die Logs nennen Kuppel-Slot und Feld, die Umrechnung auf die Brettzelle ist fest
+  (`build_grid`, `PlayerBoard::cell_to_dome_space`), eine Nachspiel-Sonde ist dafuer nicht noetig.
+  Die Aussage in par.9.9 ("H braucht eine Sonde") ist damit ueberholt. Die Python-Fassung ist an drei
+  synthetischen Brettern geprueft (leer 0, volle Huelle 1, ein Stein in Zelle (5,5) 6/62), nicht
+  gegen die Rust-Funktion.
+- **Gegen Tessas Werte aus par.9.6** (kein Match, andere Gegner, nur grob): volle Spalten 1,52
+  gegen 1,46, Plattenpunkte 11,2 gegen 14,0, Strafpunkte 10,1 gegen 6,7. Die eigenen Punkte (78,7)
+  sind gegen einen anderen Gegner gemessen als Tessas 72,8 und darum nicht vergleichbar.
+- **Laufzeit:** 35.803 s Wanduhr (9,9 h), 44,8 s je Update, 0,087 s je Partie, threads 0 (alle
+  Kerne), Netz cuda; langsamer als P5 (39,5 s je Update), Ursache nicht untersucht. Messpunkte je
+  150-156 s fuer 2.000 Partien.
+
