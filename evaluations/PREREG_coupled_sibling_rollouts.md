@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R1-Tor bestanden: Rollout-Sieger mit frischen Welten +4,31 Punkte vor dem Policy-Zug (SE 0,32), Kopplung schwach (1,19), Kritiker-tau 0,065 (par.8.3). R2 frei, p/K nach gemessenen Kosten offen (par.7). -->
+<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R1-Tor bestanden (Rollout-Sieger +4,31 Punkte, SE 0,32; par.8.3). R2 laeuft: p 0,25 %, K 8, Arme Rollout/K1/K2 ab u3349 (par.8.4); Leseregeln par.5. -->
 # Prereg: Gekoppelte Geschwister-Rollouts als Lehrer und Kritiker-Ziel
 
 Angelegt 2026-11-26, VOR Bau und Lauf.
@@ -225,3 +225,41 @@ Top-1-Zufall 1/3); das deckt sich mit der Wertkopf-Probe. Im Tiling ist er deutl
 Wahrheitsprobe-Anteil). Die vorregistrierte Fassung (p = 2 %, K = 4, rund 1.400 Stellungen je
 Update) kostete rund 16.800 Rollouts, also rund 520 s gegen 42 s je PPO-Update: das 12- bis
 13-fache. p und K werden nach par.7 vor dem Start von R2 hier neu festgelegt (Nutzer-Entscheid).
+
+### par.8.4 R2: Dosis, Bau und Startbedingungen (2026-11-27, VOR dem Lauf)
+
+- **Dosis (Nutzer 2026-11-27, "ja, starte R2 mit K 8 und p 0,25 %"):** p = 0,25 % der
+  Lern-Entscheide in Drafting und Tiling mit >= 3 legalen IDs, K = 8, Top-3. Ersetzt p = 2 % /
+  K = 4 aus par.3 (par.6/par.7: nach den gemessenen R1-Kosten neu festzulegen). K = 8, weil die
+  Trennschaerfe in R1 bei K = 8 gemessen ist.
+- **Bau:** `tools/ppo/rollout_teacher.py` (Auswahl, Welt-Seeds, Rollouts; Tests
+  `tools/tests/test_rollout_teacher.py`, 5 von 5 gruen) und in `tools/ppo/ppo_train.py`
+  `--rollout-teacher-prob/-k/-top-k/-weight/-park/-workers`, `--no-rollout-teacher-value`. Die
+  Stellung wird VOR dem Zug in eine eigene Rollout-Umgebung geparkt (`BatchEnv.clone_from_env`,
+  neu; Anker-Drift danach GRUEN, `anchor_v2_drift_live_wheel_20261127c.json`), die Rollouts laufen
+  nach den Partien des Updates mit dem aktuellen Netz, argmax beider Seiten.
+  - (a) Lehr-Zeilen: an Stellungen mit Abweichung UND Trennschaerfe (Regel wie R1) die
+    Kreuzentropie zum Rollout-Sieger bei Phasen-Temperatur; im Minibatch zaehlt jede Lehr-Zeile
+    wie ein PPO-Entscheid (Gewicht 1,0): Policy-Verlust = (Summe PPO-Terme + Summe CE) / (Zahl
+    beider).
+  - (b) Wert-Zeilen: je Kandidat die Folgestellung (`lookahead_observations`, Sicht des dort
+    Ziehenden) mit dem Mittel der UNGEKLEMMTEN Endstaende ueber die K Welten als Ziel von
+    Punkte- und Gegnerkopf (Sichten getauscht, wenn dort der Gegner zieht); Endstellungen
+    entfallen. Eine Schein-ID in der Maske, damit Policy-Terme dieser Zeilen wirkungslos sind.
+  - Bekannte Unschaerfe, hingenommen: die Rollouts spielen argmax, PPO sampelt mit Temperatur
+    0,4; die Wertziele (b) gehoeren also zu einer etwas anderen Policy.
+- **Rauchtest** (2 Updates, scratchpad, nur Funktion): 120 und 102 geparkte Stellungen, 74 und 62
+  Abweichungen, 23 und 12 Lehr-Zeilen, 360 und 306 Wert-Zeilen, 0 abgeschnittene Rollouts;
+  Rollout-Anteil 69,8 und 61,8 s, Update gesamt 116,7 und 104,7 s (PPO allein 42 s): rund das
+  2,6-fache.
+- **Arme:** alle ab `evaluations/artifacts/ppo_m/ppo_u03349.pth` (par.3 R2: Ausflugs-Lauf kostete
+  Staerke), Rezept `models/ppo_entity.recipe.json`, Seed 1 (wie M). Rollout-Arm und K1 je 200
+  Updates (u03350-u03549). **K2 = K1 fortgesetzt** ab dessen u03549 bis zur Updatezahl aus par.3
+  (Wanduhr Arm / Wanduhr je K1-Update, abgerundet auf volle 25): die ersten 200 Updates eines
+  getrennten K2 waeren dieselben wie K1. Abweichung: nach dem Fortsetzen ist der torch-Zufallsstrom
+  neu gesetzt; K2 ist damit reines PPO ab demselben Stand, nur nicht bitgleich zu einem
+  durchgehenden Lauf.
+- **Messung:** Arm gegen K1 und Arm gegen K2 ohne Suche, je 1.000 Paare, Blockgroesse 5, Seed
+  20266401 (vorher gegrept, unbenutzt), Logs, Standard-Kennzahlen; Wertkopf-Probe an allen drei
+  Endstaenden. Kette `tools/chains/ppo_r2_rollouts.ps1`, Terminal-Tab. Hergeleitet rund 6 h Arm,
+  2,3 h K1, rund 6 h K2, 0,8 h Messung. Leseregeln unveraendert par.5.
