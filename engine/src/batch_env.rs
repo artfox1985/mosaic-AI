@@ -2101,6 +2101,89 @@ impl BatchEnv {
         ))
     }
 
+    /// Wie `observe`, aber nur fuer die Partien `indices`, in dieser Reihenfolge (Zeile k =
+    /// Partie `indices[k]`). Fuer Sonden, die viele Partien geparkt halten
+    /// (`PREREG_coupled_sibling_rollouts.md` R1): sonst kostet jede Beobachtung alle Slots.
+    #[allow(clippy::type_complexity)]
+    fn observe_subset<'py>(
+        &self,
+        py: Python<'py>,
+        indices: Vec<usize>,
+    ) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>, Bound<'py, PyBytes>, Vec<i64>, Vec<i64>, Vec<i64>, Vec<bool>)> {
+        for &i in &indices {
+            self.check_index(i)?;
+        }
+        let n = indices.len();
+        let pw = self.planes_channels * PLANE_CELLS;
+        let fw = self.flat_width;
+        let sel: Vec<&GameSlot> = indices.iter().map(|&i| &self.slots[i]).collect();
+        let pool = &self.pool;
+        let (planes_b, flat_b, mask) = py.detach(|| {
+            run_in_pool(pool, || {
+                let mut planes = vec![0f32; n * pw];
+                let mut flat = vec![0f32; n * fw];
+                let mut mask = vec![0u8; n * NUM_ACTIONS];
+                planes
+                    .par_chunks_mut(pw)
+                    .zip(flat.par_chunks_mut(fw))
+                    .zip(mask.par_chunks_mut(NUM_ACTIONS))
+                    .zip(sel.par_iter())
+                    .for_each(|(((p, f), m), s)| s.write_observation(p, f, m));
+                (f32_to_le_bytes(&planes), f32_to_le_bytes(&flat), mask)
+            })
+        });
+        Ok((
+            PyBytes::new(py, &planes_b),
+            PyBytes::new(py, &flat_b),
+            PyBytes::new(py, &mask),
+            sel.iter().map(|s| s.to_move()).collect(),
+            sel.iter().map(|s| s.phase_code()).collect(),
+            sel.iter().map(|s| s.game.state.round_number as i64).collect(),
+            sel.iter().map(|s| s.done).collect(),
+        ))
+    }
+
+    /// Nur die Partien `indices` ziehen, je mit `action_ids[k]`; alle anderen bleiben stehen
+    /// (geparkte Stellungen der R1-Sonde, `PREREG_coupled_sibling_rollouts.md`). Jede Partie
+    /// hoechstens einmal, keine beendete, keine mit Tessa am Zug, jede ID legal; sonst bricht
+    /// der Aufruf ab, BEVOR eine Partie veraendert wird. Rueckgabe: je Index, ob die Partie in
+    /// diesem Schritt endete.
+    fn step_subset(&mut self, py: Python<'_>, indices: Vec<usize>, action_ids: Vec<i64>) -> PyResult<Vec<bool>> {
+        if indices.len() != action_ids.len() {
+            return Err(PyValueError::new_err(format!("{} Indizes, {} IDs", indices.len(), action_ids.len())));
+        }
+        let n = self.slots.len();
+        let mut act = vec![-1i64; n];
+        for (&i, &a) in indices.iter().zip(action_ids.iter()) {
+            self.check_index(i)?;
+            if act[i] != -1 {
+                return Err(PyValueError::new_err(format!("Partie {i} doppelt in indices")));
+            }
+            let s = &self.slots[i];
+            if s.done || s.tessa_to_move() {
+                return Err(PyValueError::new_err(format!("Partie {i}: beendet oder Tessa am Zug")));
+            }
+            if a < 0 || !s.choices.iter().any(|(id, _)| *id as i64 == a) {
+                return Err(PyValueError::new_err(format!(
+                    "Partie {i}: Aktions-ID {a} ist nicht legal (Phase-Code {})", s.phase_code())));
+            }
+            act[i] = a;
+        }
+        let (skip, sbp, rec) = (self.skip_forced, self.start_by_policy, self.record_applied);
+        let pool = &self.pool;
+        let slots = &mut self.slots;
+        let finished: Vec<bool> = py.detach(|| {
+            run_in_pool(pool, || {
+                slots
+                    .par_iter_mut()
+                    .zip(act.par_iter())
+                    .map(|(s, &a)| if a < 0 { false } else { s.step(a as usize, skip, sbp, rec) })
+                    .collect()
+            })
+        });
+        Ok(indices.iter().map(|&i| finished[i]).collect())
+    }
+
     /// Je Partie eine Aktions-ID anwenden (beendete Partien: Wert wird
     /// ignoriert, -1 erlaubt). Eine illegale ID bricht den GANZEN Aufruf ab,
     /// BEVOR irgendeine Partie veraendert wird.
