@@ -1,0 +1,20 @@
+{
+  "recipe_version": 1,
+  "tool": "ppo_train",
+  "description": "Standardrezept der PPO-Entity-Linie seit Stufe M (evaluations/PREREG_disagreement_search_teacher.md par.8.3: Margin-Belohnung traegt, u3349 gegen u2549 +4,16 Punkte, 8 SE). Belohnung eigene Punkte ungeklemmt minus Gegnerpunkte (beta 1,0), je mit Potential aus Platten und faelliger Strafe, Huellenterm 0,25 nur fuer den Lernenden (PREREG_ppo_entity_training.md par.9.8/9.9). Uebernommen aus tools/chains/ppo_m_long.ps1. NICHT im Rezept, weil je Lauf verschieden: --resume, --out-dir, --updates, Ausfluege (nur wenn sie nach PREREG_critic_excursions.md par.5 bleiben), --critic-warmup-updates (nur nach einem neuen Kopf). Aufruf: python -X utf8 -u tools/ppo/ppo_train.py --recipe models/ppo_entity.recipe.json --resume <stand.pth> --out-dir <ordner> --updates <ende>",
+  "common": {
+    "start_checkpoint": "models/alphazero_entity-g1-pv.pth",
+    "n_envs": 512,
+    "reward": "margin",
+    "margin_beta": 1.0,
+    "potential_round": "penalty",
+    "potential_hull_w": 0.25,
+    "kl_decay_updates": 25,
+    "pool_snapshot_every": 5,
+    "checkpoint_every": 25,
+    "temperature_other": 0.4,
+    "temperature_tiling": 1.0,
+    "opponent_temperature": 0.4,
+    "progress_every": 1000
+  }
+}

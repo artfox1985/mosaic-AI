@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 steigt bis u949 (par.9.5); ohne Suche gegen Tessa rund -20 Punkte (par.9.6); Vorausschau schadet (par.9.7). P5 Punkte-Belohnung: u1749 gegen u949 +6,25 Punkte (13 SE, par.9.9). P5b: u2549 gegen u1749 +2,01 (3,9 SE), Zuwachs nur in der ersten Haelfte (par.9.10); weiter mit Margin-Belohnung (PREREG_disagreement_search_teacher.md). -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 bis u949, ohne Suche gegen Tessa rund -20 Punkte (par.9.5/9.6). P5/P5b Punkte-Belohnung +6,25 und +2,01 Punkte (par.9.9/9.10), weiter mit Margin (PREREG_disagreement_search_teacher.md). P3c, P4 und Kontrollarm abgelegt (par.9.11); offen nur P3, die Schlussmessung gegen Tessa. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -1270,4 +1270,43 @@ Grundmenge der Kennzahlen: Partien, je Partie und Seite; Differenz A - B mit Blo
 - **Laufzeit:** 35.803 s Wanduhr (9,9 h), 44,8 s je Update, 0,087 s je Partie, threads 0 (alle
   Kerne), Netz cuda; langsamer als P5 (39,5 s je Update), Ursache nicht untersucht. Messpunkte je
   150-156 s fuer 2.000 Partien.
+
+### par.9.11 Drei Nebenpunkte abgelegt (2026-11-26)
+
+Nutzer 2026-11-26: "ja, leg die drei punkte ab und loesch das skript". Damit traegt diese Prereg
+nur noch P3, die Schlussmessung ohne Suche gegen Tessa @400; sie folgt erst, wenn die Kennwerte
+aehnlich sind (Nutzer, par.9.9).
+
+- **P3c Phasentausch-Diagnose (par.5):** abgelegt, nie zu Ende gelaufen (par.9.9: abgebrochen).
+  Ihre Frage, wo die rund 20 Punkte gegen Tessa liegen, beantworten inzwischen die
+  Standard-Kennzahlen je Messpunkt (Platten, Strafleiste, Spalten), und der Gegenstand (u949) ist
+  ueberholt. Das Ketten-Skript `tools/chains/ppo_p3c_phase_swap.ps1` war nie committet und ist
+  geloescht; der Bau (`--a-tessa-phases`, Phasenmaske, Rust-Test
+  `tessa_phase_mask_limits_tessa_to_masked_phases`) bleibt im Code.
+- **P4 Tessa im Pool (par.5):** abgelegt, nie gestartet (Rauchlauf 241-315 s je Update, 1 Sieg von
+  51 gegen Tessa). Ersetzt durch den Nutzer-Entscheid "keine Tessa-Partien, bis die Kennwerte
+  aehnlich sind". Die Ausfluege aus P4 laufen getrennt weiter in `PREREG_critic_excursions.md`;
+  der Bau (Tessa-Umgebung, Value-Diagnose) bleibt in `ppo_train.py`.
+- **Kontrollarm Sieg-Belohnung ab u949:** abgelegt. Er war nur im Chat angeboten (2026-11-25, ob
+  die Punkte-Belohnung selbst traegt), nie vorregistriert und nie entschieden. Die Frage ist durch
+  den Verlauf beantwortet genug fuer die Linie: P5 schlug den P2-Endstand um +6,25 Punkte (par.9.9),
+  und die Linie laeuft seither auf Punkte- und Margin-Belohnung.
+
+### par.9.12 Tessa-Referenz der Kennwerte und Zeitpunkt von P3 (2026-11-26)
+
+- **Referenz berichtigt:** die bisher als "Tessa" gefuehrten Kennwerte (Platten 14,0,
+  Strafpunkte 6,7, volle Spalten 1,46; par.9.9/9.10) stammen aus Tessa @400 gegen u949 (par.9.6,
+  50 Partien), also gegen einen schwachen Gegner. Plattenpunkte haengen stark am Gegner. Tessa
+  gegen v34 (Gating 2026-10-09, `gating_v35-b16_vs_v34-b01_s2026160{0,1}.json`, 450 Partien je
+  Seite, aus den Partie-Logs): Plattenpunkte Mittel 9,1, SD 10,1, P10/P25/P50/P75/P90 =
+  -5/2/10/17/22; Strafpunkte 8,08 und 7,48 je Seed (`plate_points_v35-b16_vs_v34-b01_*.json`).
+  u3349 ohne Suche gegen u2549 (2.000 Partien je Seite): 10,8, SD 10,1, -4/5/11/19/24; Strafpunkte
+  9,6. Die Verteilungen haben dieselbe Form, u3349 liegt 1-3 Punkte hoeher; bei anderem Gegner
+  ist das nur "nicht schlechter", nicht "besser". Volle Spalten von Tessa gegen v34 sind hier
+  NICHT nachgesehen.
+- **Zeitpunkt von P3 (Nutzer 2026-11-26):** "nach den rollouts koennen wir gegen tessa mit
+  fruehstopp spielen lassen. ich denk das koennt ein spannendes setup sein". P3 folgt also nach
+  `PREREG_coupled_sibling_rollouts.md` (R2 oder dem Abbruch dort), mit Fruehstopp ueber SPRT
+  (`nosearch_match.py --sprt`, Grenzen aus `tools/paired_gating.py`). Die Leseregel fuer P3 in
+  par.6 gilt unveraendert; die Fruehstopp-Grenzen werden vor dem Start hier eingetragen.
 

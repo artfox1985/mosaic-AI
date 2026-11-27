@@ -1103,3 +1103,19 @@ ist der fehlende Punkt der Champion selbst.
 **Der Zuschnitt selbst bleibt gueltig** (par.4.1/4.1a: vier Stufen, Anfaenger hv3 @150, die drei
 oberen aus dem amtierenden Champion). Nur wird "der amtierende Champion" jetzt als der v30-Champion
 gelesen, nicht als v28-b02 oder ein v29-Arm.
+
+## par.14 Weiter vertagt: zuerst die Entity-Linie (Nutzer 2026-11-26)
+
+Nutzer 2026-11-26, auf die Frage, ob diese Prereg jetzt abgearbeitet wird: "schauen wir mal. wenn
+wir mit der entity weiterkommen ist es deutlich einfacher und schneller difficulty levels zu
+generieren". Die Leiter bleibt vertagt, bis klar ist, ob das suchfreie Entity-Netz
+(`PREREG_ppo_entity_training.md`) der Spieler der Stufen wird.
+
+Begruendung `[HERGELEITET]`, nicht gemessen: ein Netz ohne Suche spielt eine Partie in Sekunden
+(u3349 gegen die Heuristik: 100 Partien in 43,4 s Wanduhr, `PREREG_critic_excursions.md`
+par.3a), Tessa @400 braucht je Zug eine Suche. Stufen waeren dann ueber Stand und
+Sampling-Temperatur zu bilden und mit vielen Partien zu eichen, statt ueber Sims einer teuren
+Suche. Der Zuschnitt aus par.4.1/4.1a (vier Stufen, Anfaenger hv3 @150) ist davon unberuehrt; ob
+"die drei oberen aus dem amtierenden Champion" dann Tessa oder ein Entity-Stand heisst, ist ein
+spaeterer Nutzer-Entscheid.
+
