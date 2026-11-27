@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R0 bestanden (Klon-Einstieg `BatchEnv.clone_into`, drei Tests und Anker-Drift gruen, par.8.1); naechste Stufe R1 Sonde an u3349, Leseregeln par.5. -->
+<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R1-Tor bestanden: Rollout-Sieger mit frischen Welten +4,31 Punkte vor dem Policy-Zug (SE 0,32), Kopplung schwach (1,19), Kritiker-tau 0,065 (par.8.3). R2 frei, p/K nach gemessenen Kosten offen (par.7). -->
 # Prereg: Gekoppelte Geschwister-Rollouts als Lehrer und Kritiker-Ziel
 
 Angelegt 2026-11-26, VOR Bau und Lauf.
@@ -158,3 +158,70 @@ nicht sieht), Muster `successors_match_real_step_on_visible_information`. Danach
   benannten Grenze, dass im Rollout beide Seiten auf der ausgewuerfelten Welt spielen.
 
 **R0 bestanden; R1 (Sonde) ist frei.**
+
+### par.8.2 R1: Bau der Sonde und Startbedingungen (2026-11-27, VOR dem Lauf)
+
+- **Engine-Zusatz:** `BatchEnv.step_subset(indices, ids)` und `observe_subset(indices)`
+  (`engine/src/batch_env.rs`): nur die genannten Partien ziehen bzw. beobachten. Ohne sie muesste
+  jede geparkte Stellung in jedem Schritt eine legale ID bekommen (`step` lehnt -1 fuer laufende
+  Partien ab). Wheel neu gebaut, Anker-Drift erneut GRUEN, 1.763 Schritte
+  (`evaluations/artifacts/anchor_v2_drift_live_wheel_20261127b.json`).
+- **Sonde:** `tools/probes/sibling_rollout_probe.py`. Selbstspiel u3349 gegen sich, argmax, beide
+  Sitze; jeder Entscheid in Drafting oder Tiling mit mindestens 3 legalen IDs wird mit
+  Wahrscheinlichkeit 0,05 gemerkt (Klon in einen Park-Slot). Entscheide ohne Klon (Stapelzug,
+  Chip-Stufe) zaehlen als ausgeschlossen und werden berichtet. Je Charge 40 Stellungen, 64
+  Selbstspiel-Partien parallel. Welt-Seeds ueber blake2b aus (Seed, Stellung, Welt); die
+  Wahrheitsprobe nutzt eigene Welt-Indizes, also frische Welten. Margin aus `BatchEnv.scores`
+  (geklemmter Endstand, wie die Arena). Kritiker-Wert wie die Wertkopf-Probe.
+- **Abweichungsregel im Code:** Rollout-Sieger = hoechstes Mittel ueber K; Gleichstand mit dem
+  Policy-Zug zaehlt als keine Abweichung.
+- **Kopplungsgewinn** = Mittel der Var(Geschwister-Differenz) ungekoppelt / gekoppelt, ungekoppelt
+  per Paarung von Welt k mit Welt k+1 des anderen Zweigs (unabhaengige Welten, keine
+  Zusatz-Rollouts).
+- **Pruefung der Kopplung** (Handprobe, scratchpad): zwei Klone, gleiche Welt, gleicher Zug ergeben
+  denselben Endstand (6 und 6 Punkte), andere Welten 17 und 32.
+- **Rauchtest** (40 Stellungen, Seed 20266399, nur Funktionspruefung, beschreibend): 65 s,
+  Kopplungsgewinn 1,10, Abweichung 0,675, Wahrheitsprobe +1,3 (SE 1,8, n 27), Kritiker-tau 0,13.
+  Der schwache Kopplungsgewinn ist kein Code-Fehler (Handprobe oben); die Partien laufen nach
+  verschiedenen ersten Zuegen offenbar auseinander. Bewertet wird erst der volle Lauf.
+- **Voller Lauf:** N = 2.000, K = 8, K' = 8, Top-3, Seed 20266301 (vorher gegrept, unbenutzt),
+  Artefakt `evaluations/artifacts/sibling_rollouts/r1_u3349.json`. Hergeleitet aus dem Rauchtest
+  rund 55-60 min. Leseregeln unveraendert par.5.
+
+### par.8.3 R1: Tor bestanden, die Rollout-Sieger sind echt besser (2026-11-27)
+
+Artefakt `evaluations/artifacts/sibling_rollouts/r1_u3349.json`. Laufzeit: Wanduhr 2.050,1 s, CPU
+13.276,8 s, threads 0, 66.112 Rollouts (48.000 Sonde plus 18.112 Wahrheitsprobe), 0,031 s je Rollout,
+1,03 s je Stellung. 0 abgeschnittene Rollouts.
+
+**Grundmenge:** N = 2.000 Stellungen (1.850 Drafting, 150 Tiling) aus 46.311 Lern-Entscheiden mit
+>= 3 legalen IDs im Selbstspiel u3349 (320 Partien); 234 gezogene ohne Klon (Stapelzug,
+Chip-Stufe), 53 bei vollem Park verworfen. Einheit Endstand-Margin in Punkten aus Sicht des
+Ziehenden; argmax beider Seiten in den Rollouts.
+
+| Groesse | alle | Drafting | Tiling |
+|---|---|---|---|
+| Kopplungsgewinn (Var ungekoppelt / gekoppelt) | 1,19 | 1,18 | 1,47 |
+| Trennschaerfe (Bester > Zweiter um 2 SE, K = 8) | 0,191 | 0,192 | 0,180 |
+| Abweichung (Rollout-Sieger != Policy-argmax) | 0,566 | 0,576 | 0,447 |
+| Abweichung UND trennscharf | 0,109 | 0,110 | 0,093 |
+| Wahrheitsprobe alle Abweichungen (K' = 8 frisch) | **+4,31 (SE 0,32), n 1.132** | +4,49 (0,34), n 1.065 | +1,51 (0,88), n 67 |
+| Wahrheitsprobe nur trennscharfe Abweichungen | **+8,66 (SE 0,68), n 218** | +9,01 (0,70), n 204 | +3,56 (2,25), n 14 |
+| Kritiker Kendall-tau gegen Rollout-Ordnung | 0,065 (SE 0,015) | 0,052 (0,016) | 0,215 (0,060) |
+| Kritiker Top-1-Treffer | 0,364 | 0,358 | 0,433 |
+| Policy Top-1-Treffer | 0,434 | 0,424 | 0,553 |
+
+**Leseregel par.5:** (i) Abweichung 56,6 % >= 2 %; (ii) Wahrheitsprobe +4,31 Punkte, 13 SE ueber
+null. **R2 ist frei.** Kopplungsgewinn unter 1,5: die Kopplung ist schwach (berichtet, aendert die
+Regel nicht); die Partien laufen nach verschiedenen ersten Zuegen auseinander.
+
+**Einordnung `[HERGELEITET]`:** Die Policy laesst an ihren Top-3 im Mittel Punkte liegen, die ein
+Rollout mit frischen Welten bestaetigt; an den trennscharfen Stellungen rund 8,7 Punkte je
+Entscheid, gemessen in Partien, in denen beide Seiten die Policy spielen (kein Staerke-Mass
+gegen andere Gegner). Der Kritiker ordnet die Top-3 kaum besser als Zufall (tau 0,065; Zufall 0,
+Top-1-Zufall 1/3); das deckt sich mit der Wertkopf-Probe. Im Tiling ist er deutlich besser.
+
+**Kosten fuer R2, gemessen statt hergeleitet:** 0,031 s je Rollout (ganze Restpartie, inklusive
+Wahrheitsprobe-Anteil). Die vorregistrierte Fassung (p = 2 %, K = 4, rund 1.400 Stellungen je
+Update) kostete rund 16.800 Rollouts, also rund 520 s gegen 42 s je PPO-Update: das 12- bis
+13-fache. p und K werden nach par.7 vor dem Start von R2 hier neu festgelegt (Nutzer-Entscheid).
