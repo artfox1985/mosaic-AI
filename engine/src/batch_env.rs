@@ -1133,6 +1133,32 @@ impl GameSlot {
         }
     }
 
+    /// Kopie in einer ausgewuerfelten Welt (`PREREG_coupled_sibling_rollouts.md` par.3 R0):
+    /// das fuer den Ziehenden Verdeckte wird mit `world_seed` determinisiert
+    /// (`determinize_hidden_information_for`, dieselbe Funktion wie Tessas Suchwurzel und
+    /// `successors`), der Partie-RNG mit `world_seed` neu gesetzt. Gleicher `world_seed` =
+    /// gleiche Welt und gleicher Zufallsstrom, also gekoppelte Geschwister. `None` in den
+    /// Zustaenden, die auch `successors` ausschliesst: Partieende, Startsetzung, laufender
+    /// Stapelzug (dort mischt die Determinisierung die gezogenen Platten nicht), Chip-Stufe.
+    /// Das Original bleibt per `&self` unveraendert.
+    fn clone_world(&self, world_seed: u64) -> Option<GameSlot> {
+        let st = &self.game.state;
+        if self.done
+            || start_actor(st).is_some()
+            || in_stack_draw(st)
+            || self.stack_stopped
+            || self.pending_chips.is_some()
+            || self.pending_start.is_some()
+        {
+            return None;
+        }
+        let actor = st.current_player;
+        let mut det_rng = StdRng::seed_from_u64(world_seed);
+        let mut base = self.fork_with_rng(world_seed ^ 0x1A_7E_57_00_D1CE);
+        crate::net_mcts::determinize_hidden_information_for(&mut base.game.state, actor, &mut det_rng);
+        Some(base)
+    }
+
     /// 1-Ply-Vorausschau (`PREREG_ppo_entity_training.md` par.5, P3b): je
     /// verschiedener legaler ID die Folgepartie nach dieser Entscheidung samt
     /// erzwungener Folgeentscheidungen (wie `step`). Vorher wird EINE Kopie aus
@@ -1143,21 +1169,10 @@ impl GameSlot {
     /// laufender Stapelzug (dort mischt die Determinisierung die gezogenen Platten
     /// nicht, par.8a Punkt 1f), Chip-Stufe, Tessa am Zug.
     fn successors(&self, det_seed: u64, skip_forced: bool, start_by_policy: bool) -> Option<Vec<(usize, GameSlot)>> {
-        let st = &self.game.state;
-        if self.done
-            || start_actor(st).is_some()
-            || in_stack_draw(st)
-            || self.stack_stopped
-            || self.pending_chips.is_some()
-            || self.pending_start.is_some()
-            || self.tessa_to_move()
-        {
+        if self.tessa_to_move() {
             return None;
         }
-        let actor = st.current_player;
-        let mut det_rng = StdRng::seed_from_u64(det_seed);
-        let mut base = self.fork_with_rng(det_seed ^ 0x1A_7E_57_00_D1CE);
-        crate::net_mcts::determinize_hidden_information_for(&mut base.game.state, actor, &mut det_rng);
+        let base = self.clone_world(det_seed)?;
         let mut ids: Vec<usize> = Vec::new();
         for (id, _) in &self.choices {
             if !ids.contains(id) {
@@ -1700,6 +1715,26 @@ impl BatchEnv {
         let search_config = crate::resolve_search_config(spec)?;
         self.tessa = Some(TessaSide { net: None, search_config, sims, c_puct: c, extended_nodes: false });
         Ok(())
+    }
+
+    /// Partie `src` in Slot `dst` kopieren, in einer mit `world_seed` ausgewuerfelten Welt
+    /// (`GameSlot::clone_world`, `PREREG_coupled_sibling_rollouts.md` par.3 R0). Gleicher
+    /// `world_seed` = gleiche Welt: so spielen Geschwister-Zweige gekoppelt. `False`, wenn der
+    /// Zustand von `src` keinen Klon zulaesst (Partieende, Startsetzung, Stapelzug,
+    /// Chip-Stufe); `dst` bleibt dann unveraendert. `src` bleibt immer unveraendert.
+    fn clone_into(&mut self, src: usize, dst: usize, world_seed: u64) -> PyResult<bool> {
+        self.check_index(src)?;
+        self.check_index(dst)?;
+        if src == dst {
+            return Err(PyValueError::new_err(format!("clone_into: src und dst sind beide {src}")));
+        }
+        match self.slots[src].clone_world(world_seed) {
+            Some(c) => {
+                self.slots[dst] = c;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
     }
 
     /// 1-Ply-Vorausschau (P3b, `GameSlot::successors`) fuer die Partien `indices`.
@@ -3670,5 +3705,116 @@ mod tests {
             assert!(!slot.truncated, "Seed {seed}: {:?}", slot.error);
         }
         assert!(tessa_tiling0 > 20 && policy_drafting0 > 50, "{tessa_tiling0} / {policy_drafting0}");
+    }
+
+    /// Spielt eine Partie ab `slot` mit einem aus `play_seed` gezogenen Zugstrom zu Ende und
+    /// gibt Endstand und Log zurueck (Testhelfer fuer `clone_world`).
+    fn play_out(mut slot: GameSlot, play_seed: u64) -> (i32, i32, bool, Vec<String>) {
+        let mut rng = StdRng::seed_from_u64(play_seed);
+        let mut guard = 0;
+        while !slot.done {
+            guard += 1;
+            assert!(guard < 5_000, "Partie endet nicht");
+            let mut ids: Vec<usize> = slot.choices.iter().map(|(i, _)| *i).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            let id = *ids.choose(&mut rng).unwrap();
+            slot.step(id, true, true, false);
+        }
+        let st = &slot.game.state;
+        (st.players[0].score, st.players[1].score, slot.truncated,
+         st.log.clone())
+    }
+
+    /// Laeuft eine Zufallspartie ab und ruft `f` an jedem `every`-ten Entscheid auf.
+    fn for_states(seed: u64, every: usize, mut f: impl FnMut(&GameSlot, u64)) {
+        let mut slot = GameSlot::new(0, 0, true);
+        slot.reset(seed, (seed % 2) as usize, true, true, true, false);
+        let mut rng = StdRng::seed_from_u64(seed ^ 0xC10E);
+        let mut k = 0usize;
+        while !slot.done {
+            k += 1;
+            assert!(k < 5_000);
+            if k % every == 0 {
+                f(&slot, k as u64);
+            }
+            let mut ids: Vec<usize> = slot.choices.iter().map(|(i, _)| *i).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            let id = *ids.choose(&mut rng).unwrap();
+            slot.step(id, true, true, false);
+        }
+    }
+
+    /// R0 Test 1 (`PREREG_coupled_sibling_rollouts.md` par.3): zwei Klone mit gleichem
+    /// `world_seed` und gleichen Zuegen ergeben dieselbe Partie; ein anderer `world_seed`
+    /// wuerfelt (mindestens irgendwo) eine andere Welt aus.
+    #[test]
+    fn clone_world_same_seed_same_game() {
+        let (mut checked, mut excluded, mut differs) = (0usize, 0usize, 0usize);
+        for seed in 0..8u64 {
+            for_states(seed, 9, |slot, k| {
+                let w = seed.wrapping_mul(1_000_003).wrapping_add(k);
+                let Some(a) = slot.clone_world(w) else { excluded += 1; return };
+                let b = slot.clone_world(w).expect("gleicher Zustand, gleiches Urteil");
+                assert_eq!(format!("{:?}", a.game.state), format!("{:?}", b.game.state), "Seed {seed}/{k}: Welt");
+                if let Some(c) = slot.clone_world(w ^ 0x5EED) {
+                    if format!("{:?}", c.game.state) != format!("{:?}", a.game.state) {
+                        differs += 1;
+                    }
+                }
+                let (ra, rb) = (play_out(a, w ^ 7), play_out(b, w ^ 7));
+                assert!(!ra.2, "Seed {seed}/{k}: Klon abgebrochen");
+                assert_eq!(ra, rb, "Seed {seed}/{k}: gleiche Welt, gleiche Zuege, andere Partie");
+                checked += 1;
+            });
+        }
+        assert!(checked > 100 && excluded > 5 && differs > checked / 4,
+                "zu wenig abgedeckt: {checked} / {excluded} / {differs}");
+    }
+
+    /// R0 Test 2: ein Klon (und das Ausspielen des Klons) aendert das Original nicht.
+    #[test]
+    fn clone_world_leaves_original_untouched() {
+        let mut checked = 0usize;
+        for seed in 20..26u64 {
+            for_states(seed, 13, |slot, k| {
+                let before = (format!("{:?}", slot.game.state), format!("{:?}", slot.choices), slot.done);
+                if let Some(c) = slot.clone_world(seed ^ k) {
+                    let _ = play_out(c, k);
+                    checked += 1;
+                }
+                let after = (format!("{:?}", slot.game.state), format!("{:?}", slot.choices), slot.done);
+                assert_eq!(before, after, "Seed {seed}/{k}: Original veraendert");
+            });
+        }
+        assert!(checked > 40, "zu wenig abgedeckt: {checked}");
+    }
+
+    /// R0 Test 3: die Sicht des Ziehenden (Flachvektor und Planes, Ego-Sicht) auf den Klon
+    /// ist gleich der auf das Original; die Auswuerfelung aendert nur, was er nicht sieht.
+    /// Dazu dieselben legalen Entscheidungen.
+    #[test]
+    fn clone_world_keeps_actor_view() {
+        let mut checked = 0usize;
+        for seed in 40..50u64 {
+            for_states(seed, 5, |slot, k| {
+                let Some(c) = slot.clone_world(seed.wrapping_mul(97) ^ k) else { return };
+                let actor = slot.game.state.current_player;
+                let view = |g: &GameSlot| {
+                    let mut v = g.game.state.clone();
+                    v.current_player = actor;
+                    let mut f = state_to_features_direct(&v);
+                    f.extend(state_to_planes_direct(&v));
+                    f
+                };
+                let (vc, vo) = (view(&c), view(slot));
+                let diff: Vec<usize> = (0..vc.len()).filter(|&i| vc[i] != vo[i]).collect();
+                assert!(diff.is_empty(), "Seed {seed}/{k}: Sicht weicht ab an {diff:?}");
+                assert_eq!(format!("{:?}", c.choices), format!("{:?}", slot.choices), "Seed {seed}/{k}: legale Entscheidungen");
+                checked += 1;
+            });
+        }
+        assert!(checked > 300, "zu wenig abgedeckt: {checked}");
     }
 }
