@@ -1737,6 +1737,22 @@ impl BatchEnv {
         }
     }
 
+    /// Wie `clone_into`, aber die Quelle ist Partie `src` einer ANDEREN Umgebung `other` (der
+    /// Rollout-Lehrer in `tools/ppo/ppo_train.py` parkt Stellungen der Trainings-Umgebung in einer
+    /// eigenen, damit deren Schleife unveraendert bleibt). Dieselbe Umgebung als `other` scheitert
+    /// am Ausleihen (dafuer `clone_into`).
+    fn clone_from_env(&mut self, other: PyRef<'_, BatchEnv>, src: usize, dst: usize, world_seed: u64) -> PyResult<bool> {
+        other.check_index(src)?;
+        self.check_index(dst)?;
+        match other.slots[src].clone_world(world_seed) {
+            Some(c) => {
+                self.slots[dst] = c;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
     /// 1-Ply-Vorausschau (P3b, `GameSlot::successors`) fuer die Partien `indices`.
     /// Rueckgabe `(counts, ids, planes, flat, sign, terminal)`: je Partie die Zahl ihrer
     /// Kandidaten (0 = Zustand ohne Vorausschau), dann je Kandidat in dieser Reihenfolge

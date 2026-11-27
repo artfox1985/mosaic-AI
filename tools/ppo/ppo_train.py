@@ -138,6 +138,18 @@ def build_parser() -> argparse.ArgumentParser:
                     help="GAE-Spur an jedem Ausflug abschneiden (Entscheide davor stuetzen sich auf den Wert der "
                          "Ausflugsstellung) und den Ausflugs-Entscheid selbst aus dem Value-Verlust nehmen; "
                          "aus = P4-Verhalten (PREREG_critic_excursions.md)")
+    # R2 (PREREG_coupled_sibling_rollouts.md par.3): gekoppelte Geschwister-Rollouts als Lehrer.
+    ap.add_argument("--rollout-teacher-prob", type=float, default=0.0,
+                    help="Anteil der Lern-Entscheide (Drafting/Tiling, >= top-k legale IDs), an denen die Top-k "
+                         "der Policy in K gemeinsamen Welten zu Ende gespielt werden; 0 = aus")
+    ap.add_argument("--rollout-teacher-k", type=int, default=8, help="Welten je Kandidat")
+    ap.add_argument("--rollout-teacher-top-k", type=int, default=3)
+    ap.add_argument("--rollout-teacher-weight", type=float, default=1.0,
+                    help="Gewicht der Kreuzentropie je Lehr-Stellung, relativ zu einem PPO-Entscheid")
+    ap.add_argument("--rollout-teacher-park", type=int, default=600, help="Park-Slots je Update (Obergrenze)")
+    ap.add_argument("--rollout-teacher-workers", type=int, default=2400, help="Rollout-Partien je Stapel")
+    ap.add_argument("--no-rollout-teacher-value", dest="rollout_teacher_value", action="store_false",
+                    help="Geschwister-Returns NICHT als Wertziele der Folgestellungen nutzen")
     return ap
 
 
@@ -252,6 +264,18 @@ def main(argv=None) -> int:
             raise SystemExit("--reward margin braucht ein Netz mit opp_points-Kopf")
         # opp_points ist der letzte Output, nur ein endgame-Kopf haengt noch dahinter (neural_net.py).
         opp_index = -2 if getattr(model, "has_endgame_head", False) else -1
+
+    # R2-Rollout-Lehrer: eigene Umgebung mit Park-Slots (0..park-1) und Rollout-Partien dahinter.
+    teacher_on = args.rollout_teacher_prob > 0
+    env_r = None
+    if teacher_on:
+        import rollout_teacher as rt
+        if not margin_mode or n_tessa:
+            raise SystemExit("--rollout-teacher-prob nur mit --reward margin und ohne Tessa-Partien")
+        if args.rollout_teacher_top_k < 2 or args.rollout_teacher_k < 2:
+            raise SystemExit("--rollout-teacher-top-k und --rollout-teacher-k muessen >= 2 sein")
+        env_r = make_env(args.rollout_teacher_park + args.rollout_teacher_workers)
+        r_workers = list(range(args.rollout_teacher_park, args.rollout_teacher_park + args.rollout_teacher_workers))
 
     def net_forward(net, planes, flat):
         """(logits [B, A], value [B], aux); Logits auf A gepolstert. aux = wdl_logits [B, 2] oder None
@@ -372,6 +396,9 @@ def main(argv=None) -> int:
         steps = 0
         tessa_wait = 0.0
         model.eval()
+        park = []   # R2: geparkte Stellungen dieses Updates (Slot = Listenindex in env_r)
+        teach_stats = {"parked": 0, "no_clone": 0, "dropped_park_full": 0}
+        teach_rng = np.random.default_rng([int(args.seed), int(update), 0x7EAC]) if teacher_on else None
 
         def act(e, offset, n_e):
             """Ein Schritt in Umgebung `e` (Partien offset..offset+n_e-1): Lern- und Pool-Zuege,
@@ -409,6 +436,30 @@ def main(argv=None) -> int:
                         if exc.any():
                             a_np[exc] = api.random_legal_actions(ob.mask[idx][exc], rng)
                     logp = logp_all.gather(1, torch.from_numpy(a_np).to(device).unsqueeze(1)).squeeze(1)
+                    if teacher_on and e is env:
+                        # R2: Stellung VOR dem Zug parken; Top-k aus den Logits (temperaturunabhaengig),
+                        # Index 0 = Policy-argmax.
+                        tk = args.rollout_teacher_top_k
+                        ph = ob.phase[idx]
+                        cand = np.nonzero(((ph == api.PHASE_DRAFTING) | (ph == api.PHASE_TILING))
+                                          & (ob.mask[idx].sum(axis=1) >= tk))[0]
+                        if cand.size:
+                            cand = cand[teach_rng.random(cand.size) < args.rollout_teacher_prob]
+                        if cand.size:
+                            lg_m = logits.masked_fill(~mask_t, pm.MASK_FILL).float().cpu().numpy()
+                            for j in cand:
+                                if len(park) >= args.rollout_teacher_park:
+                                    teach_stats["dropped_park_full"] += 1
+                                    continue
+                                gi = int(idx[j])
+                                if not env_r.clone_from_env(env, gi, len(park),
+                                                            rt.world_seed(args.seed, update, len(park), -1)):
+                                    teach_stats["no_clone"] += 1
+                                    continue
+                                top = np.argsort(-lg_m[j], kind="stable")[:tk]
+                                park.append({"planes": ob.planes[gi].copy(), "flat": ob.flat[gi].copy(),
+                                             "mask": ob.mask[gi].copy(), "phase": int(ob.phase[gi]),
+                                             "top": [int(x) for x in top]})
                     actions[idx] = a_np
                     rec_planes.append(ob.planes[idx])  # Fancy-Index kopiert bereits
                     rec_flat.append(ob.flat[idx])
@@ -486,6 +537,69 @@ def main(argv=None) -> int:
                                                                           dtype=np.float32).reshape(n_tessa, 2)])
         games_total += n
 
+        # --- R2: Geschwister-Rollouts der geparkten Stellungen ----------------
+        extra = None
+        if teacher_on and park:
+            t_r = time.monotonic()
+            P, K, TK = len(park), args.rollout_teacher_k, args.rollout_teacher_top_k
+
+            def argmax_fn(planes, flat, mask):
+                out = []
+                with torch.no_grad():
+                    for a in range(0, len(planes), 4096):
+                        lg, _, _ = net_forward(model, planes[a:a + 4096], flat[a:a + 4096])
+                        m = torch.from_numpy(np.ascontiguousarray(mask[a:a + 4096])).to(device)
+                        out.append(lg.masked_fill(~m, pm.MASK_FILL).argmax(dim=1).cpu().numpy())
+                return np.concatenate(out)
+
+            jobs = [(s, aid, w) for s in range(P) for aid in park[s]["top"] for w in range(K)]
+            res, r_trunc = rt.run_rollouts(env_r, argmax_fn, jobs, list(range(P)), r_workers, args.seed, update)
+            res = res.reshape(P, TK, K, 3)
+            ex = {"planes": [], "flat": [], "mask": [], "phase": [], "act": [], "val": [], "teach": [],
+                  "own": [], "opp": []}
+            n_dis = n_sep = 0
+            for s in range(P):
+                best, dis, sep = rt.select_teacher(res[s, :, :, 0])
+                n_dis += int(dis)
+                n_sep += int(dis and sep)
+                if dis and sep:
+                    p_ = park[s]
+                    ex["planes"].append(p_["planes"]); ex["flat"].append(p_["flat"]); ex["mask"].append(p_["mask"])
+                    ex["phase"].append(p_["phase"]); ex["act"].append(p_["top"][best])
+                    ex["val"].append(False); ex["teach"].append(True); ex["own"].append(0.0); ex["opp"].append(0.0)
+            n_teach = len(ex["act"])
+            if args.rollout_teacher_value:
+                counts_l, ids_l, planes_b, flat_b, sign_l, term_l = env_r.lookahead_observations(
+                    list(range(P)), int(args.seed) ^ int(update))
+                ids_l = np.asarray(ids_l, dtype=np.int64)
+                kk = len(ids_l)
+                sp = np.frombuffer(planes_b, dtype="<f4").reshape(kk, env_r.planes_channels, api.PLANE_H, api.PLANE_W)
+                sf = np.frombuffer(flat_b, dtype="<f4").reshape(kk, env_r.flat_width)
+                sign_l = np.asarray(sign_l, dtype=np.float32)
+                term_l = np.asarray(term_l, dtype=np.float32)
+                one = np.zeros(n_actions, dtype=bool)
+                one[0] = True   # Wert-Zeilen: eine Schein-ID, damit Policy-Terme endlich und wirkungslos sind
+                pos = 0
+                for s, c in enumerate(counts_l):
+                    for j in range(pos, pos + c):
+                        aid = int(ids_l[j])
+                        if aid not in park[s]["top"] or not np.isnan(term_l[j]):
+                            continue
+                        ci = park[s]["top"].index(aid)
+                        own_m, opp_m = res[s, ci, :, 1].mean(), res[s, ci, :, 2].mean()
+                        if sign_l[j] < 0:   # dort zieht der Gegner: Sichten tauschen
+                            own_m, opp_m = opp_m, own_m
+                        ex["planes"].append(sp[j].copy()); ex["flat"].append(sf[j].copy()); ex["mask"].append(one)
+                        ex["phase"].append(api.PHASE_DRAFTING); ex["act"].append(0)
+                        ex["val"].append(True); ex["teach"].append(False)
+                        ex["own"].append(float(own_m)); ex["opp"].append(float(opp_m))
+                    pos += c
+            extra = ex if ex["act"] else None
+            teach_stats.update({"parked": P, "rollouts": len(jobs), "rollouts_truncated": int(r_trunc),
+                                "disagree": n_dis, "teacher_rows": n_teach,
+                                "value_rows": len(ex["act"]) - n_teach,
+                                "wall_s": round(time.monotonic() - t_r, 1)})
+
         # --- GAE je (Partie, Sitz) ----------------------------------------
         game_arr = np.concatenate(rec_game) if rec_game else np.zeros(0, dtype=np.int64)
         seat_arr = np.concatenate(rec_seat) if rec_seat else np.zeros(0, dtype=np.int64)
@@ -561,6 +675,25 @@ def main(argv=None) -> int:
         pot_all = torch.from_numpy(pot_arr[sel].astype(np.float32)) if (sel.size and points_mode) else None
         opp_target_all = torch.from_numpy((ret_opp_arr + pot_opp_arr)[sel].astype(np.float32)) \
             if (sel.size and margin_mode) else None
+        teach_all = None
+        if extra is not None and sel.size:
+            # R2-Zeilen anhaengen: Lehr-Zeilen (nur Kreuzentropie) und Wert-Zeilen (nur Kritiker).
+            ne = len(extra["act"])
+            planes_all = torch.cat([planes_all, torch.from_numpy(np.stack(extra["planes"]))])
+            flat_all = torch.cat([flat_all, torch.from_numpy(np.stack(extra["flat"]))])
+            mask_all = torch.cat([mask_all, torch.from_numpy(np.stack(extra["mask"]))])
+            act_all = torch.cat([act_all, torch.tensor(extra["act"], dtype=act_all.dtype)])
+            temp_all = torch.cat([temp_all, phase_temperature(np.asarray(extra["phase"]))])
+            logp_old_all = torch.cat([logp_old_all, torch.zeros(ne, dtype=logp_old_all.dtype)])
+            adv_all = torch.cat([adv_all, torch.zeros(ne, dtype=adv_all.dtype)])
+            ret_all = torch.cat([ret_all, torch.zeros(ne, dtype=ret_all.dtype)])
+            pol_all = torch.cat([pol_all, torch.zeros(ne, dtype=torch.bool)])
+            val_all = torch.cat([val_all, torch.tensor(extra["val"], dtype=torch.bool)])
+            pot_all = torch.cat([pot_all, torch.tensor(extra["own"], dtype=torch.float32) * args.points_scale])
+            opp_target_all = torch.cat([opp_target_all,
+                                        torch.tensor(extra["opp"], dtype=torch.float32) * args.points_scale])
+            teach_all = torch.cat([torch.zeros(sel.size, dtype=torch.bool), torch.tensor(extra["teach"], dtype=torch.bool)])
+        n_rows = int(planes_all.shape[0]) if sel.size else 0
         warmup = update < update_start + args.critic_warmup_updates
         sums = {"policy_loss": 0.0, "value_loss": 0.0, "entropy": 0.0, "kl_anchor": 0.0,
                 "clipfrac": 0.0, "approx_kl": 0.0}
@@ -573,9 +706,9 @@ def main(argv=None) -> int:
                 adv_all = adv_all.clone()
                 adv_all[pol_all] = adv_pol
             for epoch in range(args.ppo_epochs):
-                perm = torch.randperm(sel.size)
+                perm = torch.randperm(n_rows)
                 epoch_kl, epoch_mb = 0.0, 0
-                for start in range(0, sel.size, args.minibatch_size):
+                for start in range(0, n_rows, args.minibatch_size):
                     mb = perm[start:start + args.minibatch_size]
                     mask_mb = mask_all[mb].to(device)
                     logits, value, wdl = net_forward(model, planes_all[mb], flat_all[mb])
@@ -589,6 +722,14 @@ def main(argv=None) -> int:
                                                                 adv_all[mb].to(device)[pm_mb], args.clip)
                     else:
                         pol_loss, diag = logp_new.sum() * 0.0, {"clipfrac": 0.0, "approx_kl": 0.0}
+                    if teach_all is not None:
+                        tm = teach_all[mb].to(device)
+                        if bool(tm.any()):
+                            # R2: Kreuzentropie zum Rollout-Sieger; je Lehr-Stellung Gewicht
+                            # rollout_teacher_weight relativ zu einem PPO-Entscheid.
+                            n_p, n_t = int(pm_mb.sum()), int(tm.sum())
+                            ce_sum = -logp_new[tm].sum()
+                            pol_loss = (pol_loss * n_p + args.rollout_teacher_weight * ce_sum) / (n_p + n_t)
                     ret_mb = ret_all[mb].to(device)
                     vm = val_all[mb].to(device)
                     if not bool(vm.any()):
@@ -712,6 +853,7 @@ def main(argv=None) -> int:
             "env_chip_allocations_non_greedy": int(np.sum(stats["chip_allocations_non_greedy"])),
             "rollout_steps": steps,
             "tessa_games": n_tessa,
+            "rollout_teacher": teach_stats if teacher_on else None,
             "wall_s": round(time.monotonic() - t_upd, 1),
         }
         history.append(row)
@@ -720,7 +862,8 @@ def main(argv=None) -> int:
               f"{row['trained_decisions']} Entscheide, KL-Gewicht {klw:.4f}, "
               f"pol {row['policy_loss']}, val {row['value_loss']}, ent {row['entropy']}, "
               f"kl {row['kl_anchor']}, approx_kl {row['approx_kl']}, gegen Pool [{pool_txt}], "
-              f"{row['wall_s']} s", flush=True)
+              + (f"Lehrer {teach_stats.get('teacher_rows', 0)}/{teach_stats['parked']}, " if teacher_on else "")
+              + f"{row['wall_s']} s", flush=True)
 
         if args.pool_snapshot_every and (update + 1) % args.pool_snapshot_every == 0:
             add_snapshot(update)
