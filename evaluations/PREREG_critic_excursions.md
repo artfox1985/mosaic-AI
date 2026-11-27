@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Lernt der Margin-Kritiker durch Ausfluege (Zufallszuege mit Spur-Schnitt), Folgestellungen zu ordnen, ohne dass das Netz an Staerke verliert? | Beleg: Rauchtest-Tor bestanden (Ausflugsanteil 0,050, u3389 gegen u3349 -0,37 Punkte, SE 1,27; Probe -16,4), par.8.1. Langlauf 800 Updates ab u3349 folgt; Leseregeln par.5. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt der Margin-Kritiker durch Ausfluege (Zufallszuege mit Spur-Schnitt), Folgestellungen zu ordnen, ohne dass das Netz an Staerke verliert? | Beleg: Kritiker besser (Probe -16,9 statt -19,3, 3,1 SE), aber u4149 gegen u3349 -1,07 Punkte (SE 0,51, z -2,1): Ausfluege fliegen nach par.5 aus dem Rezept, Nutzer-Entscheid ueber den Kritiker offen (par.8.2). -->
 # Prereg: Ausfluege fuer den Margin-Kritiker
 
 Angelegt 2026-11-26, VOR dem Rauchtest und dem Langlauf. Zweck: die Voraussetzung fuer jeden
@@ -100,8 +100,19 @@ Beschreibend, keine Leseregel, keine Kante fuer die Elo-Leiter.
   die Ausfluege verbessern den Kritiker, auch wenn (a) verfehlt wird. (c) Sonst kein Befund fuer
   die Ausfluege; S1 faellt dann nach der Regel dort aus, Entscheid ueber das Weitere beim Nutzer.
 - **Staerke:** u04149 gegen u03349 in Punkten (Massstab Staerke, par.0). Ueber +2 SE = staerker;
-  |z| unter 2 = gleich stark, die Ausfluege kosten nichts; unter -2 SE = sie kosten Staerke, dann
-  Nutzer-Entscheid trotz (a)/(b).
+  |z| unter 2 = gleich stark, die Ausfluege kosten nichts; unter -2 SE = sie kosten Staerke
+  (Folge fuer das Rezept im naechsten Punkt).
+- **Bleiben die Ausfluege im Rezept?** (Nutzer 2026-11-26 "ja, schreib das so rein", vor dem
+  Ergebnis des Langlaufs festgelegt):
+  - (a) oder (b) erfuellt und Staerke nicht unter -2 SE: die Ausfluege BLEIBEN im Rezept.
+  - (c) und Staerke gleich (|z| unter 2): die Ausfluege FLIEGEN RAUS. Laufzeit kosten sie nicht,
+    aber 5 % der Lern-Entscheide fehlen der Policy, und ein Knopf ohne belegten Nutzen bleibt
+    nicht im Rezept ("hat nicht geschadet" ist kein Grund).
+  - Staerke unter -2 SE: sie fliegen in jedem Fall raus, auch bei (a)/(b); der Nutzer entscheidet
+    dann, ob der bessere Kritiker den Verlust wert ist.
+  - Kein grundsaetzliches Verwerfen: bleibt der Kritiker in R2 von
+    `PREREG_coupled_sibling_rollouts.md` schlecht, koennen Ausfluege dort als eigener Arm mit
+    eigener Leseregel wieder getestet werden, nicht als stiller Rest im Rezept.
 - **Beschreibend:** erklaerte Varianz gesamt, nach Ausfluegen und Gegnerkopf je 100 Updates; die
   sechs Standard-Kennzahlen, H, Plattenpunkte je Kriterium an jedem Messpunkt.
 
@@ -141,3 +152,71 @@ Keine vor dem Start.
   mehr: die Ordnung zwischen drei Kandidaten derselben Stellung, deren Wertunterschied klein
   gegen den Fehler je Stellung ist. Das spricht dafuer, dass die Ausfluege allein die Probe nicht
   heben; der Langlauf entscheidet.
+
+### par.8.2 Langlauf: Kritiker besser, Staerke knapp unter -2 SE, Ausfluege fliegen raus (2026-11-27)
+
+`tools/chains/ppo_exc_long.ps1`, 800 Updates u03350-u04149 (2026-11-26 21:58 bis 2026-11-27 07:36
+inklusive Messung), Artefakte `evaluations/artifacts/ppo_exc/`. Laufzeit Training (Manifest):
+Wanduhr 33.667,8 s, CPU 170.206,9 s, threads 0, 0,0822 s je Partie (42,1 s je Update), 409.600
+Partien (800 x 512). Messpunkte 144-148 s, Probe 366 s. 0 abgeschnittene Paare in allen Messungen.
+
+**Staerke** (Grundmenge Partien je Seite, je 1.000 Paare = 2.000 Partien je Seite, Seed 20266101,
+Blockgroesse 5; Einheit Punkte je Partie, Differenz A minus B, Block-SE):
+
+| Messpunkt gegen u3349 | Punkte A / B | Differenz (SE) | z | Siege A | Block-z Siege |
+|---|---|---|---|---|---|
+| u3549 | 66,65 / 68,89 | -2,24 (0,52) | -4,3 | 0,450 | -4,27 |
+| u3749 | 66,15 / 68,83 | -2,69 (0,49) | -5,5 | 0,461 | -3,38 |
+| u3949 | 66,63 / 68,08 | -1,45 (0,53) | -2,7 | 0,467 | -2,96 |
+| u4149 | 66,50 / 67,57 | -1,07 (0,51) | -2,1 | 0,482 | -1,75 |
+
+Nach der Regel (par.5, Massstab Punkte): u4149 liegt **unter -2 SE (z -2,10)**, die Ausfluege
+kosten Staerke. Der Abstand ist knapp; die Siegquote allein laege mit Block-z -1,75 innerhalb
++-2, ist aber nicht der vorregistrierte Massstab. Die Kurve faellt in den ersten 400 Updates
+(-2,69 an u3749) und holt danach auf; ob sie bei laengerem Lauf auf null kaeme, ist nicht gemessen.
+
+**Kritiker:** Wertkopf-Probe an u4149 (Top-3, Margin-Wert, 1.000 Paare): Punkte 52,06 gegen 69,00,
+**-16,94 (SE 0,51)**, Siege 0,228. (a) verfehlt (weit unter -2 SE). (b) erfuellt: gegen die Probe
+an u3349 (-19,3, SE 0,56) +2,36, kombinierte SE 0,76, **3,1 SE**. Die Ausfluege verbessern den
+Kritiker messbar, die Probe bleibt aber stark negativ.
+
+**Rezept-Folge (par.5, "Staerke unter -2 SE"):** die Ausfluege **fliegen raus**, obwohl (b)
+erfuellt ist. Ob der bessere Kritiker den Verlust wert ist, entscheidet der Nutzer. Folgen nach
+bestehenden Regeln: Startstand fuer R2 in `PREREG_coupled_sibling_rollouts.md` ist u3349 (par.3
+R2 dort); S1 in `PREREG_disagreement_search_teacher.md` faellt aus (Bedingung (a) verfehlt).
+
+**Standard-Kennzahlen u4149 / u3349** (Differenz, Block-SE; Grundmenge 2.000 Partien je Seite):
+
+1. Reihen: Reihen >= 4 Felder 2,95 / 2,53 (+0,41, SE 0,02); volle Reihen 0,046 / 0,071.
+2. Spalten: volle Spalten **0,50 / 1,27 (-0,77, SE 0,03)**, Spalten >= 4 2,81 / 2,41 (+0,40),
+   maximale Spaltenhoehe 5,19 / 5,67. Ueber die Messpunkte monoton: volle Spalten -0,40, -0,48,
+   -0,63, -0,77. Die Ausflugs-Linie verlagert sich von vollendeten Spalten zu Teilspalten.
+3. Strafleiste: Strafpunkte 12,78 / 11,55 (+1,23, SE 0,21), Ueberlaeufe 4,95 / 4,55 (+0,40).
+4. Platten je Kriterium (Mittel ueber Seiten mit aktivem Kriterium), u4149 / u3349: Vertikale
+   Reihen 4,81 / 9,91, Eckplatten 5,03 / 8,32, Mehrfarbige Felder 5,85 / 5,97, Aeussere Felder
+   9,41 / 10,12, Spezialfelder -8,03 / -9,81, Farbenreiche Reihen 0,41 / 0,35, Horizontale Reihen
+   0,14 / 0,18, Diagonale 0,00 / 0,00. Plattenpunkte gesamt 6,94 / 9,75 (-2,81, SE 0,21).
+5. Eigene Punkte: 66,50 / 67,57.
+6. Margin: -2,14 (SE 1,02) aus Sicht u4149.
+
+H (Huelle Reihe-6-Paar) 0,621 / 0,747 (-0,126, SE 0,005), monoton fallend ueber die Messpunkte.
+
+**Kritiker-Diagnose je 100 Updates** (Manifest `value_diag`, Mittel je Update vor dem Lernschritt;
+Grundmenge Lern-Entscheide des Updates):
+
+| Updates | EV gesamt | EV nach Ausflug | EV Gegnerkopf | Ausflugsanteil | Lern-Margin |
+|---|---|---|---|---|---|
+| 3350-3449 | 0,9516 | 0,9476 | 0,9361 | 0,0499 | -3,83 |
+| 3550-3649 | 0,9533 | 0,9497 | 0,9361 | 0,0500 | -3,38 |
+| 3750-3849 | 0,9546 | 0,9507 | 0,9377 | 0,0501 | -3,02 |
+| 3950-4049 | 0,9543 | 0,9509 | 0,9388 | 0,0500 | -3,11 |
+| 4050-4149 | 0,9553 | 0,9517 | 0,9394 | 0,0500 | -3,06 |
+
+Die erklaerte Varianz steigt nur in der dritten Stelle; der Probe-Gewinn (+2,4 Punkte) zeigt sich
+dort kaum. Lern-Margin ist gegen den Pool gemessen, nicht gegen u3349.
+
+**Einordnung `[HERGELEITET]`, nicht gemessen:** der Staerke-Verlust geht mit dem Verlust an
+vollendeten Spalten und Vertikal-/Eckplatten einher (-5,1 und -3,3 Punkte je Seite mit aktivem
+Kriterium), also genau dem Spaltenbau, den Ausfluege mit 5 % Zufallszuegen haeufiger zerstoeren.
+Die Vermutung: der Kritiker lernt, Spaltenplaene als unsicher zu bewerten, und die Policy folgt.
+Prueft man das, dann mit eigener Vorregistrierung, nicht hier.

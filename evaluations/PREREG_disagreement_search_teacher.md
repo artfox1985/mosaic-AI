@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: Stufe M TRAEGT: u3349 gegen u2549 +4,16 Punkte (8 SE), 58,2 % Siege, Kurve steigt (par.8.3). Wertkopf-Probe weiter stark negativ (-19,3 Punkte); naechster Schritt Ausflugs-Lauf, ueber S1 entscheidet die Probe danach (par.5). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: Stufe M TRAEGT (u3349 gegen u2549 +4,16 Punkte, 8 SE; par.8.3) und steht im Rezept. S1 faellt aus: Wertkopf-Probe auch nach den Ausfluegen -16,9 (par.8.5); weiter in PREREG_coupled_sibling_rollouts.md. -->
 
 # Vorregistrierung: Suche als Lehrer an den Abweichungsstellen, Margin-Kritiker
 
@@ -288,3 +288,21 @@ abgeschnitten.
 - **Laufzeit:** Messpunkte 148-159 s je 1.000 Paare, Probe 356 s.
 - **Folge:** Startstand fuer den Ausflugs-Lauf ist u03349 mit Margin-Belohnung.
 
+### par.8.4 Nachtrag: Geschwister-Rollouts als eigene Prereg (2026-11-26)
+
+Auf die Frage, wie der Kritiker lernt, aehnlich gute Kandidaten zu ordnen, ist
+`PREREG_coupled_sibling_rollouts.md` angelegt: gekoppelte Rollouts der Top-3 als Lehrer an den
+Abweichungs-Stellungen und als Kritiker-Ziel, OHNE Suche. Nutzer: "die suche koennen wir bei
+bedarf dann noch immer dran haengen". S1-S3 bleiben hier unveraendert vorregistriert; ob S1
+startet, entscheidet weiter die Wertkopf-Probe nach dem Ausflugs-Lauf (par.5).
+
+
+### par.8.5 Abschluss: S1 faellt nach der Probe am Ausflugs-Lauf aus (2026-11-27)
+
+Die Wiederholung der Wertkopf-Probe nach dem Ausflugs-Lauf (`PREREG_critic_excursions.md` par.8.2)
+ergibt an u4149 -16,94 Punkte (SE 0,51, 1.000 Paare): besser als an u3349 (-19,3; 3,1 SE), aber
+weit unter -2 SE. Nach par.5 faellt S1 damit bis auf Weiteres aus; S2/S3 haengen an S1 und
+entfallen mit. Stufe M bleibt der tragende Befund dieser Prereg (par.8.3) und steht im Rezept
+(`models/ppo_entity.recipe.json`). Die Ordnungsfrage des Kritikers geht an
+`PREREG_coupled_sibling_rollouts.md`; eine Suche kann dort nach dem Nutzer spaeter angehaengt
+werden, dann mit eigener Leseregel.
