@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: vorregistriert 2026-11-26 vor Bau und Lauf; Stufen R0-R2 (par.3), Leseregeln par.5. Suche kann spaeter angehaengt werden (Nutzer). -->
+<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R0 bestanden (Klon-Einstieg `BatchEnv.clone_into`, drei Tests und Anker-Drift gruen, par.8.1); naechste Stufe R1 Sonde an u3349, Leseregeln par.5. -->
 # Prereg: Gekoppelte Geschwister-Rollouts als Lehrer und Kritiker-Ziel
 
 Angelegt 2026-11-26, VOR Bau und Lauf.
@@ -137,4 +137,24 @@ nicht sieht), Muster `successors_match_real_step_on_visible_information`. Danach
 
 ## par.8 Ergebnisse
 
-Noch keine.
+### par.8.1 R0: Klon-Einstieg gebaut, Tor bestanden (2026-11-27)
+
+- **Bau:** `GameSlot::clone_world(world_seed)` und `BatchEnv.clone_into(src, dst, world_seed)`
+  (`engine/src/batch_env.rs`). `clone_world` ist die bisherige Basis von `successors`
+  (Determinisierung aus Sicht des Ziehenden mit `world_seed`, Partie-RNG `world_seed ^
+  0x1A7E5700D1CE`); `successors` ruft sie jetzt auf, Verhalten unveraendert. `clone_into` gibt
+  `False` zurueck, wenn `src` keinen Klon zulaesst (Partieende, Startsetzung, Stapelzug,
+  Chip-Stufe; `dst` bleibt dann unveraendert), und lehnt `src == dst` ab.
+- **Tests (par.5 R0), alle gruen:** `clone_world_same_seed_same_game` (Seeds 0-7, jeder 9.
+  Entscheid; zwei Klone, gleiche Zuege, gleicher Endstand und gleiches Log; anderer Seed ergibt
+  mindestens in einem Viertel der Stellungen eine andere Welt), `clone_world_leaves_original_untouched`,
+  `clone_world_keeps_actor_view` (Flachvektor, Planes und legale Entscheidungen des Ziehenden
+  gleich). Alle 27 `batch_env`-Tests gruen, darunter `successors_match_real_step_on_visible_information`.
+- **Wheel** neu gebaut und installiert; aus Python geprueft: `clone_into` vorhanden, `False` in
+  der Startsetzung, Fehler bei `src == dst` und bei Index ausserhalb.
+- **Anker-Drift** gegen `hv4_anchor`: GRUEN, 1.763 Schritte Feld fuer Feld gleich
+  (`evaluations/artifacts/anchor_v2_drift_live_wheel_20261127.json`).
+- **Mischstelle** in `docs/architecture_reference.md` eingetragen (Zeile nach `successors`), mit der
+  benannten Grenze, dass im Rollout beide Seiten auf der ausgewuerfelten Welt spielen.
+
+**R0 bestanden; R1 (Sonde) ist frei.**
