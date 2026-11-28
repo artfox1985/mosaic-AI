@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: R1-Tor bestanden (Rollout-Sieger +4,31 Punkte, SE 0,32; par.8.3). R2 laeuft: p 0,25 %, K 8, Arme Rollout/K1/K2 ab u3349 (par.8.4); Leseregeln par.5. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Beleg: Signal wirkt, lohnt aber nicht: gegen K1 (gleiche Updates) +1,53 Punkte (SE 0,46), gegen K2 (gleiche Wanduhr) -0,86 (SE 0,52), Faktor 2,66 Zeit; kein Uebernehmen, reines PPO bleibt (par.8.5). -->
 # Prereg: Gekoppelte Geschwister-Rollouts als Lehrer und Kritiker-Ziel
 
 Angelegt 2026-11-26, VOR Bau und Lauf.
@@ -263,3 +263,71 @@ Update) kostete rund 16.800 Rollouts, also rund 520 s gegen 42 s je PPO-Update: 
   20266401 (vorher gegrept, unbenutzt), Logs, Standard-Kennzahlen; Wertkopf-Probe an allen drei
   Endstaenden. Kette `tools/chains/ppo_r2_rollouts.ps1`, Terminal-Tab. Hergeleitet rund 6 h Arm,
   2,3 h K1, rund 6 h K2, 0,8 h Messung. Leseregeln unveraendert par.5.
+
+### par.8.5 R2-Ergebnis: das Signal wirkt, ist die Zeit aber nicht wert (2026-11-27)
+
+Durchfuehrung wie par.8.4. K2 lief nach der Formel bis Update 3875 (Endstand u03874; 22.901,4 s
+Wanduhr Arm / 43,09 s je K1-Update = 531, abgerundet 525 Updates ab u03350). K2 wurde bei
+Checkpoint u03724 fuer einen Lauf des Nutzers angehalten und mit Optimizer-Zustand fortgesetzt
+(`tools/chains/ppo_r2_resume_k2.ps1`); die Updatezahl stand vorher fest, die Wanduhr von K2 im
+Artefakt ist daher keine Planungsgroesse. Messungen auf freier Maschine (Nutzer: "nichts laeuft
+parallel").
+
+Staerke ohne Suche, je 1.000 Paare = 2.000 Partien, 200 Bloecke zu 5 Paaren, Einheit Punkte je
+Partie (eigene minus fremde Punkte), Block-SE; Seed 20266401:
+
+| Paarung | Punkte-Differenz (SE) | z | Siege | Siegquote Block-z |
+| --- | --- | --- | --- | --- |
+| Rollout-Arm u03549 gegen K1 u03549 (gleiche Updates) | **+1,53 (0,46)** | **+3,31** | 1.053 : 947 | +2,60 |
+| Rollout-Arm u03549 gegen K2 u03874 (gleiche Wanduhr) | **-0,86 (0,52)** | **-1,65** | 954 : 1.046 | -2,02 |
+
+**Verdikt nach par.5:** gegen K1 ueber +2 SE, gegen K2 nicht = das Signal wirkt, aber dieselbe
+Zeit in reinem PPO bringt mindestens gleich viel (in der Tendenz mehr). **Kein Uebernehmen**;
+die Stufe traegt nicht. Die Mehrzeit: Arm 22.901,4 s gegen K1 8.617,5 s fuer dieselben 200
+Updates, Faktor 2,66 (davon 14.003 s = 61 % in den Rollouts).
+
+Lehrer-Statistik des Arms (n = 200 Updates, Summe): 22.603 geparkte Stellungen, davon 2.926 ohne
+Klon (13 %); 542.472 Rollouts, 0 abgeschnitten; 12.542 Abweichungen unter 19.677 ausgespielten
+Stellungen (64 %); 2.665 Lehr-Zeilen (13,5 %, rund 13 je Update); 67.734 Wert-Zeilen.
+
+**Standard-Kennzahlen** (Grundmenge je 2.000 Partien, Einheit je Partie und Seite; Differenz
+Arm minus Kontrollarm mit Block-SE; Gegenproben Spalten/Zeilen ohne Verstoss; Artefakte
+`ppo_r2_rollout/measure_rollout_vs_{k1,k2}_metrics.json`):
+
+| Kennzahl | Arm | K1 | Arm - K1 | K2 | Arm - K2 |
+| --- | --- | --- | --- | --- | --- |
+| eigene Punkte | 68,67 | 67,14 | +1,53 (0,46) | 68,88 | -0,86 (0,52) |
+| Strafpunkte | 11,75 | 12,61 | -0,85 (0,20) | 12,40 | -0,68 (0,20) |
+| Ueberlauf-Ereignisse | 4,79 | 4,96 | -0,17 (0,06) | 4,98 | -0,22 (0,06) |
+| Nahmen direkt auf die Strafleiste | 1,27 | 1,48 | | 1,43 | |
+| volle Spalten | 0,974 | 0,962 | +0,01 (0,03) | 1,014 | -0,08 (0,03) |
+| Spalten >= 4 | 2,58 | 2,51 | +0,07 (0,02) | 2,55 | -0,02 (0,02) |
+| volle Zeilen / Zeilen >= 4 | 0,075 / 2,75 | 0,031 / 2,67 | +0,04 / +0,09 | 0,053 / 2,72 | +0,01 / +0,02 |
+| Wertungsplatten gesamt | 8,84 | 8,74 | +0,11 (0,18) | 8,97 | -0,36 (0,19) |
+| Tiling-Punkte Runde 4+5 | 38,54 | 37,38 | | 38,45 | |
+
+Je Kriterium (Arm / K1 / K2, Mittel ueber die Seiten mit aktivem Kriterium, n 692-794 Seiten):
+Eckplatten 7,50 / 7,14 / 7,29 (gegen K2 Arm 6,97 im zweiten Match), Vertikale Reihen 8,24 / - /
+8,15 im K2-Match, Aeussere Felder 9,78 / 9,62, Mehrfarbige Felder 6,09 / 5,99, Spezialfelder
+-9,18 / -8,89; die vollen Werte stehen in den Artefakten. Reihenauslastung (Nahmen je
+Musterreihe 1-6): Arm 4,7 / 5,9 / 7,0 / 4,8 / 5,4 / 3,4, K1 und K2 innerhalb von 0,3 je Reihe.
+
+**Was der Lehrer tatsaechlich lehrt:** der klarste Unterschied ist die Strafleiste: gegen beide
+Kontrollarme rund 0,7-0,85 Strafpunkte weniger (3,4-4,2 SE) und weniger Ueberlaeufe. Gegen K2
+geht das mit weniger vollen Spalten (-0,08, 2,9 SE) und weniger Plattenpunkten einher; K2 holt
+seine zusaetzlichen Updates offenbar ueber die Spalten. Beschreibend, keine Leseregel.
+
+**Wertkopf-Probe** (Top-3, Wahl nach Kritiker, gegen dasselbe Netz ohne Vorausschau, je 1.000
+Paare, Seed 20266401; Punkte-Differenz mit Block-SE): Arm -18,96 (0,54), K1 -18,36 (0,54), K2
+-18,26 (0,59); Bezug u3349 -19,3 (SE 0,56, `PREREG_critic_excursions.md` par.1). Die Wert-Zeilen (rund 340 je
+Update) haben den Kritiker nicht zu einer brauchbaren Ordnung der Folgestellungen gebracht; der
+Arm liegt nicht besser als die Kontrollarme.
+
+**Rueckwaerts-Pruefung:** `PREREG_critic_excursions.md` par.5 sieht vor, dass Ausfluege hier als
+eigener Arm mit eigener Leseregel wieder getestet werden koennen, wenn der Kritiker in R2 schlecht
+bleibt. Das ist eingetreten (Probe rund -18 bis -19); ob ein solcher Arm kommt, ist Nutzer-Entscheid
+(dort par.8.2 offen: ist der bessere Kritiker den Staerkeverlust wert). Die Ordnungsfrage aus
+`PREREG_disagreement_search_teacher.md` par.8.5 ist damit auch hier nicht geloest.
+
+**Folge:** reines PPO bleibt die Linie; P3 gegen Tessa mit K2 u03874
+(`PREREG_ppo_entity_training.md` par.9.12), danach Weitertraining ab u03874.
