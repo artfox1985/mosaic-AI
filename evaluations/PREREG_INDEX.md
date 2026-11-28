@@ -77,7 +77,7 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 146 Dateien = 3 OFFEN + 129 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 147 Dateien = 3 OFFEN + 130 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
@@ -90,7 +90,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. |
 | `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | vorregistriert 2026-11-28 vor jedem Bau und Lauf; Start nach dem Fortschrittsmatch u4374 gegen u3874 (par.3). Leseregeln par.5. |
 
-## ENTSCHIEDEN (129)
+## ENTSCHIEDEN (130)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -114,6 +114,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_corpus_dose.md` | Hilft mehr Self-Play-Korpus (900 vs 450 Dateien) bei unveraenderter Suchtiefe der Netzqualitaet (Vorstudie Task #14)? | Orakel 6/6 UND Arena bestaetigt (479:321, p<0,0001); `archive/history.md` Z. ~6746-6821 |
 | `PREREG_coupled_sibling_rollouts.md` | Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Signal wirkt, lohnt aber nicht: gegen K1 (gleiche Updates) +1,53 Punkte (SE 0,46), gegen K2 (gleiche Wanduhr) -0,86 (SE 0,52), Faktor 2,66 Zeit; kein Uebernehmen, reines PPO bleibt (par.8.5). |
 | `PREREG_critic_excursions.md` | Lernt der Margin-Kritiker durch Ausfluege (Zufallszuege mit Spur-Schnitt), Folgestellungen zu ordnen, ohne dass das Netz an Staerke verliert? | Kritiker besser (Probe -16,9 statt -19,3, 3,1 SE), aber u4149 gegen u3349 -1,07 Punkte (SE 0,51, z -2,1): Ausfluege fliegen nach par.5 aus dem Rezept, Nutzer-Entscheid ueber den Kritiker offen (par.8.2). |
+| `PREREG_critic_pairwise_offline.md` | Lernt der Kritiker des Entity-Netzes aus Geschwister-Rollouts, Folgestellungen zu ORDNEN, und hilft dabei ein Paar-Verlust ueber reine Regression hinaus? | Kein Lernen (par.7): auf zurueckgehaltenen Stellungen sinkt tau mit Regression um 0,035 (SE 0,015) und mit Paar-Verlust um 0,051 (SE 0,015) gegen die Basis 0,130; kein Trainingsarm. |
 | `PREREG_deep_search_disagreement_precheck.md` | Waehlt Tessa mit 5.000 Sims oft genug und mit genug Abstand einen anderen Zug als mit 400, dass gezielte tiefe Reanalyse (Hebel B) Lernstoff haette? | beide Arme STOP nach par.6: Regret-Ueberschuss -0,003 (Hauptarm) und -0,002 (Lehrer ueber die Rundengrenze, par.4b), je n = 299, beide Intervalle unter 0,005; die tiefe Suche ist ueber Determinisierungen selbst instabil. Hebel B erledigt (par.8). |
 | `PREREG_denial_tiebreak.md` | Verbessert ein Denial-Tie-Break an der Wurzel (ε-Fenster, niedrigste Gegner-Punktprognose) das Spiel ohne Schaden? | Eigener Ergebnis-Abschnitt in der Datei ("ERGEBNIS ... E3 GESCHEITERT") |
 | `PREREG_deterministic_labels.md` | Werden die Trainingsziel-Felder (bootstrap/round_transition) maschinenlast-unabhängig, wenn die Task-#71-Not-Deckel bei Feuern auf deterministischen Fallback degradieren statt still zu kappen? | ENTSCHIEDEN 2026-08-14 (Details Datei-§4): Stufe 1 gemessen, Stufe 2 gebaut, Stress-Abnahme byte-identisch bestanden, 0 Not-Deckel-Feuerungen; der Gate-B-Retest ist seit 2026-08-21 gegenstandslos (Async-Strang geschlossen, §4.3). |
