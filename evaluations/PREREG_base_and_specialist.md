@@ -116,6 +116,22 @@ Aenderung an Zugwahl oder Umgebung; Abnahme: mit Logging Partie-Logs gleich ohne
     Geschwister-Stellungen in die Daten, die er ordnen soll (Ausfluege verbesserten die Probe von
     -19,3 auf -16,9, 3,1 SE), und Stellungen gegen viele Stile. Das Ausgangsrauschen (ein Endstand
     je Stellung) bleibt. Pruefstein ist Messgroesse 3 aus par.3 und das tau auf Geschwister-Daten.
+  - **1d Kuerzerer GAE-Horizont** (Nutzer 2026-11-28: *"Er bekommt doch schon bei jedem zug
+    Punkte aus den vorhandenen + dem potential"*): geprueft, das Potential (`batch_env.rs:1217`)
+    ist ungeklemmter Stand plus Plattenfortschritt, faellige Strafe (`potential_round: penalty`)
+    und Huelle 0,25; Belohnung je Zug ist seine Aenderung, der Kritiker sagt nur den Restertrag
+    darueber voraus (`ppo_train.py:609-611`, `:632-635`). Das Rauschen sitzt in der Zukunft: 12,7
+    Punkte Streuung ueber die 8 Welten aus derselben Stellung (M2 Seed 20266604, n 16.927
+    Kandidaten, Stellung und damit Potential je Kandidat gleich), gegen einen Abstand bester zu
+    zweitbester Kandidat von Median 4,5 Punkten (n 6.073 Stellungen). Mit lambda 0,95 (rund 20
+    Entscheide Horizont, `[HERGELEITET]` 1/(1-lambda)) besteht das Ziel zum groessten Teil aus
+    dieser Zukunft. Arm: lambda 0,8 (rund 5 Entscheide), weil das Potential die Zugwirkung dicht
+    liefert. Bestand: lambda-Sweep der AlphaZero-Zeit (0,7 signifikant bei v18only), anderes
+    Training, nicht uebertragbar.
+  - **1e Potential-Gegentest** (offline, vor 1d): ordnet die Potential-Differenz der Folgestellungen
+    allein die Top-3 so gut wie der Kritiker (Basis-tau 0,130, `PREREG_critic_pairwise_offline.md`
+    par.7)? Dann traegt der Kritiker ueber die Zugwirkung hinaus kaum. Bau: Potential beider Seiten
+    je Kandidat im Geschwister-Log (`--rollout-sibling-log`).
   - **Messung aller Arme:** gegen Tessa und das Panel aus par.3, nicht gegen die eigene Linie.
 - **Stufe 2, Spezialist:** auf der Basis, die erhalten bleibt (eingefrorener Rumpf oder dauerhafter
   Anker), gegen einen Zielgegner oder fuer einen Stil.

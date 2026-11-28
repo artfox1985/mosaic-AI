@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | Beleg: vorregistriert 2026-11-28 vor jedem Bau und Lauf; Start nach dem Fortschrittsmatch u4374 gegen u3874 (par.3). Leseregeln par.5. -->
+<!-- STATUS: UEBERHOLT | Frage: Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | Beleg: nie gelaufen; Arme T und G gehen unveraendert als Arme T und G in `PREREG_entity_closeout_arms.md` auf (2026-11-28, gemeinsames Protokoll gegen Tessa statt gegen den Kontrollarm direkt). -->
 # Tessa im Pool (T) und gezielter Rollout-Lehrer (G)
 
 ## par.1 Frage
@@ -96,3 +96,9 @@ Je Arm, Staerke in Punkten je Partie (eigene minus fremde Punkte), Block-SE:
 ## par.8 Ergebnisse
 
 (noch keine)
+
+## par.9 Ueberholt (2026-11-28)
+
+Nutzer: alle offenen Punkte unter einem Protokoll abarbeiten und danach die Linie schliessen. T und G
+laufen als Arme von `PREREG_entity_closeout_arms.md`; dort wird jeder Arm gegen Tessa gemessen und
+gepaart mit dem Kontrollarm verglichen, nicht Arm gegen Kontrollarm direkt.

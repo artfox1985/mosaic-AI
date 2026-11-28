@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import copy
+import math
 import hashlib
 import json
 import os
@@ -65,6 +66,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--device", default="auto", help="auto | cuda | cpu")
     # PPO
     ap.add_argument("--lr", type=float, default=2e-5, help="Adam-LR (Feinabstimmung, ungetunter Startwert)")
+    ap.add_argument("--lr-schedule", choices=["constant", "cosine"], default="constant",
+                    help="cosine: lr faellt ueber die Updates DIESES Laufs (Start bis --updates) von --lr auf "
+                         "--lr-end (PREREG_entity_closeout_arms.md, Arm D); constant laesst die Lernrate unberuehrt")
+    ap.add_argument("--lr-end", type=float, default=2e-6)
     ap.add_argument("--ppo-epochs", type=int, default=4)
     ap.add_argument("--minibatch-size", type=int, default=2048)
     ap.add_argument("--clip", type=float, default=0.2)
@@ -94,6 +99,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--self-play-fraction", type=float, default=0.5,
                     help="Anteil der Partien Lernnetz gegen sich selbst (beide Sitze lernen)")
     ap.add_argument("--pool-size", type=int, default=8, help="Hoechstzahl PPO-Schnappschuesse im Pool (plus Startnetz)")
+    # PREREG_entity_closeout_arms.md, Arme S und O.
+    ap.add_argument("--style-opponent-frac", type=float, default=0.0,
+                    help="Arm S: Anteil der Pool-Partien mit Stil-Gegner; der Gegner waehlt im Drafting unter den "
+                         "knappen Top-3 (p >= --style-near-tie mal p1) nach einem je Partie festen Reihenvorzug "
+                         "(lang oder kurz); 0 = aus")
+    ap.add_argument("--style-near-tie", type=float, default=0.5)
+    ap.add_argument("--learn-opponent-moves", action="store_true",
+                    help="Arm O: Zuege der Pool-Schnappschuesse gehen ins Update; Referenz im PPO-Verhaeltnis ist die "
+                         "Verhaltens-logp des Schnappschusses (bei Gegner-Temperatur), Wert vom aktuellen Kritiker")
     ap.add_argument("--pool-snapshot-every", type=int, default=10)
     ap.add_argument("--checkpoint-every", type=int, default=10)
     # Umgebung
@@ -380,6 +394,15 @@ def main(argv=None) -> int:
                             rng.integers(0, len(pool), size=n))
         opp_kind[n_main:] = TESSA
         learner_seat = rng.integers(0, 2, size=n)
+        # Arm S: Stil je Pool-Partie (-1 = keiner, 0 = lange Reihen, 1 = kurze); eigener Zufallsstrom,
+        # damit der Hauptstrom ohne den Schalter unveraendert bleibt.
+        opp_style = np.full(n, -1, dtype=np.int64)
+        style_stats = {"same": 0, "deviate": 0}
+        opp_learn_stats = {"decisions": 0}
+        if args.style_opponent_frac > 0:
+            srng = np.random.default_rng([int(args.seed), int(update), 7])
+            on = (opp_kind >= 0) & (srng.random(n) < args.style_opponent_frac)
+            opp_style[on] = srng.integers(0, 2, size=int(on.sum()))
         t = time.monotonic()
         env.reset(seeds[:n_main], first_players[:n_main])
         if n_tessa:
@@ -482,7 +505,53 @@ def main(argv=None) -> int:
                     mask_t = torch.from_numpy(ob.mask[kidx]).to(device)
                     logits, _, _ = net_forward(pool[int(k)]["model"], ob.planes[kidx], ob.flat[kidx])
                     logp_all = pm.masked_log_probs(logits, mask_t, args.opponent_temperature)
-                    actions[kidx] = torch.distributions.Categorical(logits=logp_all).sample().cpu().numpy()
+                    a_opp = torch.distributions.Categorical(logits=logp_all).sample().cpu().numpy()
+                    styled = np.zeros(kidx.size, dtype=bool)
+                    if args.style_opponent_frac > 0:
+                        st = opp_style[g[kidx]]
+                        cand_rows = np.nonzero((st >= 0) & (ob.phase[kidx] == api.PHASE_DRAFTING))[0]
+                        if cand_rows.size:
+                            pr = logp_all[cand_rows].exp().float().cpu().numpy()
+                            for j, pj in zip(cand_rows, pr):
+                                top = np.argsort(-pj, kind="stable")[:3]
+                                near = [int(t) for t in top if pj[t] > 0 and pj[t] >= args.style_near_tie * pj[top[0]]
+                                        and 10 <= int(t) <= 273]
+                                if len(near) < 2:
+                                    continue
+                                # Stein-ID 10 + Farbe*48 + (Reihe+1)*6 + Quelle (features.rs:2175-2179);
+                                # Reihe+1 = 0 ist die Strafleiste, 1..6 die Musterreihen.
+                                r_ids = [((t - 10) % 48) // 6 for t in near]
+                                if st[j] == 0:   # lange Reihen
+                                    score = r_ids
+                                else:            # kurze Reihen, Strafleiste zuletzt
+                                    score = [(7 - r) if r >= 1 else -1 for r in r_ids]
+                                best = near[int(np.argmax(score))]
+                                styled[j] = best != int(a_opp[j])
+                                a_opp[j] = best
+                                style_stats["deviate" if styled[j] else "same"] += 1
+                    actions[kidx] = a_opp
+                    if args.learn_opponent_moves:
+                        lrn = np.nonzero(~styled)[0]
+                        if lrn.size:
+                            sub = kidx[lrn]
+                            logp_b = logp_all[lrn].gather(1, torch.from_numpy(a_opp[lrn]).to(device).unsqueeze(1)).squeeze(1)
+                            _, value_c, aux_c = net_forward(model, ob.planes[sub], ob.flat[sub])
+                            rec_planes.append(ob.planes[sub])
+                            rec_flat.append(ob.flat[sub])
+                            rec_mask.append(ob.mask[sub])
+                            rec_action.append(a_opp[lrn])
+                            rec_logp.append(logp_b.cpu().numpy())
+                            rec_value.append(value_c.float().cpu().numpy())
+                            rec_game.append(sub + offset)
+                            rec_seat.append(ob.to_move[sub])
+                            rec_phase.append(ob.phase[sub])
+                            rec_exc.append(np.zeros(sub.size, dtype=bool))
+                            if points_mode:
+                                rec_pot.append(pot[sub, ob.to_move[sub]])
+                            if margin_mode:
+                                rec_pot_opp.append(pot_opp[sub, 1 - ob.to_move[sub]])
+                                rec_value_opp.append(aux_c.float().cpu().numpy())
+                            opp_learn_stats["decisions"] += int(sub.size)
             net_time += time.monotonic() - tt
             tt = time.monotonic()
             rewards, _done, finished = api.step(e, actions)
@@ -656,6 +725,12 @@ def main(argv=None) -> int:
 
         # --- Update --------------------------------------------------------
         t = time.monotonic()
+        if args.lr_schedule == "cosine":
+            span = max(1, args.updates - 1 - update_start)
+            frac = min(1.0, (update - update_start) / span)
+            lr_now = args.lr_end + 0.5 * (args.lr - args.lr_end) * (1.0 + math.cos(math.pi * frac))
+            for pg in optimizer.param_groups:
+                pg["lr"] = lr_now
         klw = pm.kl_weight(update, args.kl_schedule, args.kl_coef_start, args.kl_coef_end,
                            args.kl_decay_updates, args.kl_half_life_updates)
         sel = np.flatnonzero(keep)
@@ -821,6 +896,10 @@ def main(argv=None) -> int:
                 act_arr, list(api.CHIP_PICK_ID_RANGE) + [api.CHIP_FINISH_ACTION_ID])).sum()),
             "trained_decisions": int(sel.size),
             "kl_weight": klw,
+            "lr": float(optimizer.param_groups[0]["lr"]),
+            "style_opponent": ({"games": int((opp_style >= 0).sum()), **style_stats}
+                               if args.style_opponent_frac > 0 else None),
+            "opponent_moves_learned": (opp_learn_stats["decisions"] if args.learn_opponent_moves else None),
             "early_stop_epoch": early_stop_epoch,
             **{k: (v / n_mb if n_mb else None) for k, v in sums.items()},
             "vs_pool": vs_pool,

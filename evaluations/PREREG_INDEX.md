@@ -77,7 +77,7 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 148 Dateien = 4 OFFEN + 130 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 149 Dateien = 4 OFFEN + 130 ENTSCHIEDEN + 15 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
@@ -88,8 +88,8 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 |---|---|---|
 | `PREREG_base_and_specialist.md` | Wie viel stilunabhaengiges Spielverstaendnis (Punkte machen, Gegner stoeren) steckt in den suchfreien Entity-Netzen, und traegt ein Aufbau aus Basis plus Spezialist weiter als PPO gegen sich selbst? | vorregistriert 2026-11-28; Stufe 0 (Panel-Diagnose) vor Bau und Lauf, Leseregeln par.6; Stufen 1 und 2 nur skizziert. |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
+| `PREREG_entity_closeout_arms.md` | Traegt einer der letzten offenen Hebel der Entity-Linie (Tessa im Pool, kuerzerer GAE-Horizont, abklingende Lernrate, Stil-Gegner, Lernen auf Gegnerzuegen, gezielter Lehrer, Stil-Eingabe) gegen Tessa @400 mehr als reines PPO bei gleicher Wanduhr? | vorregistriert 2026-11-28 vor den Laeufen; gemeinsames Protokoll par.3, Leseregeln par.5; danach Abschluss der Linie. |
 | `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. |
-| `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | vorregistriert 2026-11-28 vor jedem Bau und Lauf; Start nach dem Fortschrittsmatch u4374 gegen u3874 (par.3). Leseregeln par.5. |
 
 ## ENTSCHIEDEN (130)
 
@@ -226,7 +226,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_value_scale_correction.md` | Hebt eine monotone Value-Skalen-Korrektur (Task #30, `MOSAIC_VALUE_CAL_A/B`) die Spielstaerke? | Erstlauf +6pp n.s., Replikation zeigte KEINEN Effekt; `archive/history.md` Z. ~7461-7489 und ~9431-9457 |
 | `PREREG_variance_scaled_cpuct.md` | Macht eine mit der empirischen Nutzenvarianz des Knotens skalierte Explorationskonstante (KataGo-Form, ohne Unsicherheitskopf) die 400-Sim-Suche staerker, bei unveraendertem Netz? | ENTSCHIEDEN; nicht mehr verfolgt (Projektabschluss 2026-10-09, par.5): nichts gebaut, nichts gemessen; sigma/Prior des Champions 2,03 unter 3 (PREREG_v35_window.md par.22a). |
 
-## UEBERHOLT (14)
+## UEBERHOLT (15)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -240,6 +240,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_plate_head.md` | Lernt ein eigener Kopf die Endwertung je Wertungsplatte (8 Kriterien x eigene/Gegner-Seite, Verlust auf die aktiven maskiert) gut genug, um spaeter die Blattbewertung plattenbewusst zu machen? | Der plate_head wurde am 2026-08-10 gebaut und wieder ENTFERNT -- der Ownership-Kopf ist der Randlayer (STATUS-Architektur). Gegenstandslos (festgestellt 2026-08-20). |
 | `PREREG_plate_policy_supervision.md` | Laesst sich "dieser Zug baut die Spalte" als AKTIONS-Signal aus dem Zustand lernen -- und weiss der Ownership-Kopf es schon, ohne dass es die Zugwahl erreicht? | Nichts gebaut. Der Hebel fuer den Spaltenbau sitzt in der SUCHE (K3-P, PREREG_geometric_envelope.md par.8.7/11: Champion seit 2026-09-04), nicht im Aktions-Signal; der Ownership-Kopf ist geschlossen (Gewicht 0). Nutzer-Entscheid 2026-09-05: UEBERHOLT. |
 | `PREREG_task28_power_extension.md` | Konfirmiert eine frische Stichprobe den la20-Denial-Effekt, und wo liegt der Kipppunkt (λ in {0;0,5;1;2;3;5})? | Praemisse (realer Effekt) entfiel: der scheinbare Widerspruch der Konfirmationsstichprobe war ein Block-Korrelations-Artefakt, kein echter Effekt in irgendeine Richtung -- Kipppunkt-Kartierung dadurch gegenstandslos gestrichen; `archive/history.md` Z. ~7278-7313 |
+| `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | nie gelaufen; Arme T und G gehen unveraendert als Arme T und G in `PREREG_entity_closeout_arms.md` auf (2026-11-28, gemeinsames Protokoll gegen Tessa statt gegen den Kontrollarm direkt). |
 | `PREREG_training_seed_arms.md` | Traegt der Trainings-Seed so viel Staerke, dass mehrere Seed-Arme je Generation den Sprung vergroessern? | ZURUECKGEZOGEN am Tag der Anlage (par.6). Widerspricht dem Nutzer-Entscheid vom 2026-09-10 (Seed gleich innerhalb einer Generation), der Seed-Sweep vom 2026-07-28 hat die Frage schon bearbeitet, und die Mehrkosten (+2,1 h Training, +6 h Tor 1) kaufen mehr als 4.000 Self-Play-Partien. Nichts gefahren. |
 | `PREREG_uncertainty_guided_selfplay.md` | Bringt es Staerke, Self-Play-Startstellungen dort zu waehlen, wo das Netz nachweislich unsicher ist UND diese Unsicherheit die Zugwahl kippen kann, statt kuratiert oder zufaellig? | Entwurf, nichts gebaut; GEFALTET in PREREG_start_position_seeding.md par.8 (2026-09-05): Stufe 1 (Warteschlange offline aus root_q/root_child_q, Tor G) haengt am b03-Befund des Seeding-Schwarms; eine eigene Datei entsteht erst, wenn b03 traegt. Nutzer-Entscheid 2026-09-05. |
 | `PREREG_uvfa_plate_regime.md` | Lernt das Netz SELEKTIVEN Plattenbau, wenn das Bau-Regime als NETZ-EINGABE konditioniert wird (UVFA-Muster: Zwangsseite=1/frei=0 auf dem vorhandenen Asym-Korpus), statt als unsichtbarer Kontext -- und wird das Flag zur Spielzeit ein tragfaehiger Stil-Regler? | Entwurf, nichts gebaut. Die Asym-Korpora (Zwangsseite) sind geloescht (2026-09-01/04), und der Weg zum selektiven Plattenbau laeuft ueber die Suche (K3-P), nicht ueber eine Regime-Konditionierung des Netzes. Nutzer-Entscheid 2026-09-05: UEBERHOLT. |

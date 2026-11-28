@@ -353,6 +353,10 @@ def main(argv=None) -> int:
     ap.add_argument("--name-b", default=None, help="Modellname von B im Partie-Log (Default: Dateiname)")
     ap.add_argument("--log-games", action="store_true",
                     help="Engine-Log je Partie ins Artefakt (Standard-Kennzahlen)")
+    ap.add_argument("--log-critic", action="store_true",
+                    help="je Entscheid jeder Netz-Seite Punkte- und Gegner-Kopf (Sicht des Ziehenden, mal 100) "
+                         "mitschreiben, dazu die ungeklemmten Endstaende; Datei <out>_critic.npz "
+                         "(PREREG_base_and_specialist.md par.3)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     if args.b_heuristic:
@@ -420,6 +424,8 @@ def main(argv=None) -> int:
     # Uebereinstimmung mit dem Loeser je Seite und Runde: [Entscheide, davon gleich dem Loeser-Zug]
     agree = {"a": {}, "b": {}}
     games_log = []
+    critic_log = {"game": [], "side": [], "round": [], "phase": [], "pred_own": [], "pred_opp": []}
+    critic_final = {"game": [], "a_seat": [], "final_a": [], "final_b": []}
 
     seeds_all = [args.seed * 1_000_003 + i for i in range(args.pairs)]
     per_pair = []  # je Paar: A-Siege (0..2), A-Punkte, B-Punkte, A-Margin, abgeschnitten
@@ -508,6 +514,20 @@ def main(argv=None) -> int:
                             lookahead_decisions["without"] += int(idx.size) - used
                         else:
                             actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
+                    if args.log_critic:
+                        # Eigener Vorwaertslauf nach der Zugwahl; aendert weder Zug noch Umgebung noch `gen`.
+                        lidx = np.nonzero(sel)[0]
+                        if lidx.size:
+                            xp = torch.from_numpy(np.ascontiguousarray(ob.planes[lidx])).to(device)
+                            xf = torch.from_numpy(np.ascontiguousarray(ob.flat[lidx][:, :fw])).to(device)
+                            out_c = model(xp, xf)
+                            opp_c = out_c[-2] if getattr(model, "has_endgame_head", False) else out_c[-1]
+                            critic_log["game"].append(2 * start + lidx)
+                            critic_log["side"].append(np.full(lidx.size, 0 if side == "a" else 1))
+                            critic_log["round"].append(ob.round[lidx].astype(np.int64))
+                            critic_log["phase"].append(ob.phase[lidx].astype(np.int64))
+                            critic_log["pred_own"].append(out_c[3].squeeze(-1).float().cpu().numpy() * 100.0)
+                            critic_log["pred_opp"].append(opp_c.squeeze(-1).float().cpu().numpy() * 100.0)
             api.step(env, actions)
             if args.rollouts_a:
                 loop_steps += 1
@@ -526,6 +546,14 @@ def main(argv=None) -> int:
         errs = [e for e in env.errors() if e]
         if errs:
             raise SystemExit(f"Umgebungsfehler: {errs[:3]}")
+        if args.log_critic:
+            su = np.asarray(env.scores_unclamped(), dtype=np.int64).reshape(n, 2)
+            for g in range(n):
+                sa = int(a_seat[g])
+                critic_final["game"].append(2 * start + g)
+                critic_final["a_seat"].append(sa)
+                critic_final["final_a"].append(int(su[g, sa]))
+                critic_final["final_b"].append(int(su[g, 1 - sa]))
         if args.log_games:
             floor = np.asarray(env.floor_penalties(), dtype=np.int64).reshape(n, 2)
             for g in range(n):
@@ -625,9 +653,20 @@ def main(argv=None) -> int:
     }
     if args.log_games:
         result["games"] = games_log
+    critic_path = None
+    if args.log_critic and critic_log["game"]:
+        critic_path = pathlib.Path(args.out).with_name(pathlib.Path(args.out).stem + "_critic.npz")
+        result["critic_log"] = {"file": str(critic_path).replace("\\", "/"), "decisions": int(sum(
+            len(x) for x in critic_log["game"])), "games": len(critic_final["game"]),
+            "unit": "Punkte (Kopf-Ausgabe mal 100), Sicht der ziehenden Seite; Endstaende ungeklemmt"}
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    if critic_path is not None:
+        np.savez_compressed(critic_path, **{k: np.concatenate(v) for k, v in critic_log.items()},
+                            **{"final_" + k if not k.startswith("final") else k: np.asarray(v)
+                               for k, v in critic_final.items()})
+        print(f"Kritiker-Log: {result['critic_log']['decisions']} Entscheide in {critic_path}", flush=True)
     if sib_log is not None and sib_log["state"]:
         sib_path = pathlib.Path(args.rollout_sibling_log)
         sib_path.parent.mkdir(parents=True, exist_ok=True)
