@@ -83,9 +83,40 @@ Aenderung an Zugwahl oder Umgebung; Abnahme: mit Logging Partie-Logs gleich ohne
 
 ## par.4 Stufe 1 und 2 (skizziert, NICHT vorregistriert)
 
-- **Stufe 1, Basis:** lernen gegen viele Spielweisen (Heuristik-Familie mit ihren Knoepfen, Tessa,
-  Entity-Staende, Temperatur), Ziel eigene Punkte und Druck auf den Gegner ueber die vorhandenen
-  Punkte- und Gegner-Koepfe. Wie (ueberwacht, PPO mit gemischtem Pool, beides) entscheidet Stufe 0.
+- **Stufe 1, Basis:** lernen gegen viele Spielweisen, Ziel eigene Punkte und Druck auf den Gegner
+  ueber die vorhandenen Punkte- und Gegner-Koepfe. Drei Bausteine (Nutzer 2026-11-28), Reihenfolge
+  und Dosis entscheidet Stufe 0:
+  - **1a Stil-Gegner bei knappen Zuegen** (Nutzer: *"ein Prozentsatz der fuer jeden zug unter den
+    zweit und drittbesten waehlt wenn diese eng beieinander liegen"*): in einem Anteil der
+    parallelen Partien weicht der GEGNER ab, wenn die Policy knapp ist (Massstab die
+    Policy-Wahrscheinlichkeiten, etwa p2 >= 0,5 p1; NICHT der Kritiker, tau 0,13 auf fremden
+    Stellungen). Unter den knappen Zuegen waehlt ein je Partie fester Stilvektor (etwa lange
+    Reihen, Spalten, Steine dem Gegner wegnehmen), damit ein Stil entsteht und kein Rauschen.
+    Abgrenzung: Temperatur 0,4 (Gegner, Rezept) zieht knappe Alternativen schon heute, aber auch
+    schlechte Zuege und ohne festen Stil.
+  - **1b Netz mit Stil-Eingabe** (Nutzer: *"Das netz mit dem Stil als eingabe ist bereits gut"*):
+    Belohnungsregler je Partie ausgewuerfelt und als Eingabe mitgegeben (beta in eigene Punkte
+    minus beta mal Gegnerpunkte, Rezept heute 1,0; Potentiale Platten, Strafe, Huelle 0,25). Ein
+    Netz lernt die Familie; Spezialist = feste Einstellung. Eingangsvertrag aendert sich (kein
+    neuer Kopf); ob additiv wie beim 2D-Encoder, vor dem Bau pruefen.
+  - **1c Auf den Zuegen des Gegners mitlernen** (Nutzer: *"Warum wird auf den Gegner nicht
+    gelernt. Da bleibt viel Potential liegen."*): heute lernen beide Sitze nur im Selbstspiel
+    (`--self-play-fraction` 0,5, `ppo_train.py:423`); in Pool-Partien werden die Zuege des
+    Schnappschusses gesampelt und verworfen (`:479-485`), rund 23.000 Entscheide je Update
+    `[HERGELEITET]` aus rund 70.000 Lern-Entscheiden je 512 Partien. Grund: PPO ist on-policy.
+    Bausteine: (i) V-trace (abgeschnittene Gewichte pi_aktuell / pi_Schnappschuss) fuer die
+    Schnappschuesse, deren Wahrscheinlichkeiten wir selbst rechnen; (ii) vorteilsgewichtete
+    Nachahmung der Zuege von Tessa und Stil-Gegnern (Kreuzentropie auf den Gegnerzug, gewichtet mit
+    seinem Vorteil), bei Tessa mit ihrer Suchverteilung als Verhaltens-Policy; (iii) die Stil-Gegner
+    aus 1a mit bekannter Verhaltens-Wahrscheinlichkeit wie (i). Eigener Arm mit Kontrollarm bei
+    gleicher Wanduhr. Vorsicht aus dem Bestand: Lernen auf Ausflugszuegen kostete -1,07 Punkte
+    (`PREREG_critic_excursions.md`, Kopf); hier mit Korrektur und gewaehlten statt zufaelligen
+    Zuegen.
+  - **Erwartung an den Kritiker** (Herleitung, nicht gemessen): 1a und 1c bringen genau die
+    Geschwister-Stellungen in die Daten, die er ordnen soll (Ausfluege verbesserten die Probe von
+    -19,3 auf -16,9, 3,1 SE), und Stellungen gegen viele Stile. Das Ausgangsrauschen (ein Endstand
+    je Stellung) bleibt. Pruefstein ist Messgroesse 3 aus par.3 und das tau auf Geschwister-Daten.
+  - **Messung aller Arme:** gegen Tessa und das Panel aus par.3, nicht gegen die eigene Linie.
 - **Stufe 2, Spezialist:** auf der Basis, die erhalten bleibt (eingefrorener Rumpf oder dauerhafter
   Anker), gegen einen Zielgegner oder fuer einen Stil.
 - Beide bekommen eine eigene Vorregistrierung nach Stufe 0. Grenze aus dem Bestand: keine neuen
