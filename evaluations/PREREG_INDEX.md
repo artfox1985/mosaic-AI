@@ -77,21 +77,20 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 146 Dateien = 4 OFFEN + 128 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 146 Dateien = 3 OFFEN + 129 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (4)
+## OFFEN (3)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_play_time_rollouts.md` | Macht ein Spieler, der an jeder eigenen Entscheidung die Top-3 der Policy mit gekoppelten Rollouts (K Welten, argmax beider Seiten) auf der GPU vergleicht, das Entity-Netz zur Spielzeit staerker, und wo liegt er dann gegen Tessa @400? | vorregistriert 2026-11-28 vor Bau und Lauf; gebaut, Engine-Tests und Anker-Drift gruen (par.8), Abnahme (a)-(c) offen; Leseregeln par.5. |
 | `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. |
 | `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | vorregistriert 2026-11-28 vor jedem Bau und Lauf; Start nach dem Fortschrittsmatch u4374 gegen u3874 (par.3). Leseregeln par.5. |
 
-## ENTSCHIEDEN (128)
+## ENTSCHIEDEN (129)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -158,6 +157,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_pcr_mild.md` | Erfuellt ein milderes PCR-Regime (p=0,5/cheap=300) das Wandzeit-Kriterium (>=1,15x)? | Verfehlte 1,15x (nur 1,118x) -> Training/Arena dieser Prereg nie gelaufen; `archive/history.md` Z. ~7226-7256 |
 | `PREREG_placement_side.md` | Ist die PLATZIERUNG (welche Spalte eine fertige Musterreihe bekommt) die eigentliche Blockade fuer geschlossene Spalten -- nicht das Drafting? | ENTSCHIEDEN 2026-08-12 (Datei §11 VERDIKT): Hypothese WIDERLEGT -- die vorab gesetzte Falsifikationsschwelle (vertikale Punkte unter 3) ist erreicht, beste Fassung 1,75 gegen Bezug 2,10; die Platzierungsseite ist NICHT die Blockade. §14 ergaenzt Deckenprobe + Farbschranke; Folge-Lesart (Injektion als Korpus-Werkzeug) ausdruecklich als Lesart markiert. |
 | `PREREG_plate_intervention.md` | Hebt ein Endgame-/Wertungsplatten-Aux-Kopf die R5-Plattenkalibrierung, und schlaegt er den Champion in der Arena? | Eigener Ergebnis-Abschnitt in der Datei ("ARENA-ERGEBNIS: H0"); Kopf wird Trainings-Upgrade, Champion unveraendert. Stichworte: das hier IST die Prereg des `endgame_margin`-Kopfs (`--endgame-head`, Cache-Schema 18) -- Gating 97:103 (H0, p=0,76), Uebernahme ins Standardrezept war der vorregistrierte H0-Zweig |
+| `PREREG_play_time_rollouts.md` | Macht ein Spieler, der an jeder eigenen Entscheidung die Top-3 der Policy mit gekoppelten Rollouts (K Welten, argmax beider Seiten) auf der GPU vergleicht, das Entity-Netz zur Spielzeit staerker, und wo liegt er dann gegen Tessa @400? | gegen das Netz allein +41 Punkte (Rauchlauf, par.8.2), gegen Tessa kein Gewinn: M2 beide Seeds an der unteren SPRT-Schranke, gepoolt -8,2 Punkte (SE 3,3) gegen -7,8 ohne Rollouts (par.8.3). Der Gewinn ist Ausnutzung des eigenen Gegnermodells. |
 | `PREREG_points_blend_w.md` | Traegt w>0 im Punkte-Blend Arena-Staerke, jetzt mechanistisch begruendet? | **REGEL 2, GESCHLOSSEN 2026-08-10**: Kontrolle w=0 321/400 (80,25 %) gegen Arm w=0,1 300/400 (75,00 %) -- Block-Delta -5,25pp, t=-2,68, McNemar p=0,0527. Kein Gewinner, Richtung eher schaedlich; w bleibt 0. Die +6pp der Neukartierung sind mit doppelter Stichprobe NICHT reproduziert, sondern umgekehrt. Hebel muss plattenselektiv werden ⇒ Plattenkopf. `evaluations/artifacts/paired_arena_env_points_blend_w.json` |
 | `PREREG_points_dist_bin_scale.md` | Blieb der Verteilungs-Punkte-Kopf (Task #12) unterhalb der Aufloesung, weil seine Bins aequidistant im tanh-Raum liegen und damit im Punkteraum an den Raendern um Faktor 5-25 groeber werden -- und aendert eine punktlineare Bin-Skala das? | Tor gefahren 2026-08-24 auf 404.360 Datensaetzen (par.6): Anteil breiter Bins 5,34 % gegen die 10-%-Schwelle -> WIDERLEGT. Die Bin-Skala ist nicht der Grund; kein Training, Zuschnitt endet. Zielkorrektur (TD-Blend statt eigenseitigem tanh): par.2a. |
 | `PREREG_points_head_epsilon.md` | Warum trug das Punkte-Ziel einen 0,1-Gegner-Anteil, und braucht es neben dem Punkte-Kopf einen eigenen Gegner-Kopf? | ENTSCHIEDEN 2026-08-10 (Nutzer): Anteil entfernt, Schema 19->20, Epsilon 0. Zum Gegner-Kopf gibt es kein Faehigkeits-, nur ein Kosten-Argument (zweiter Forward-Pass), und dessen Bedingung ist falsch (blended_leaf_win_prob_with kehrt bei w=0 vorher zurueck). Verdikt: reines Hilfsziel, Nutzen unbelegt, Messung vorgeschlagen; Praezedenz ownership_head. |
