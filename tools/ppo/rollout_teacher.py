@@ -51,11 +51,18 @@ def observe_subset(env, indices) -> api.Observation:
         round=np.asarray(rnd, dtype=np.int64), done=np.asarray(done, dtype=bool))
 
 
-def run_rollouts(env_r, argmax_fn, jobs, park_of, workers, seed, update):
+def run_rollouts(env_r, argmax_fn, jobs, park_of, workers, seed, update, src_env=None, clear_tessa=False,
+                 capture=None):
     """jobs: (state_id, action_id, world). Je Job Klon des Park-Slots in der Welt, Zug, dann beide
     Seiten argmax (argmax_fn(planes, flat, mask) -> IDs) bis zum Ende. Rueckgabe je Job:
     (Margin geklemmt aus Sicht des Ziehenden, eigener ungeklemmter Endstand, ungeklemmter Endstand
-    des Gegners) und die Zahl abgeschnittener Partien."""
+    des Gegners) und die Zahl abgeschnittener Partien.
+
+    `src_env`: Quelle ist Partie `park_of[state_id]` dieser ANDEREN Umgebung (Klon direkt, ohne
+    Park-Slot; Rollouts zur Spielzeit, PREREG_play_time_rollouts.md par.3). `clear_tessa`: nach dem
+    Klon die Tessa-Sitze loeschen, damit argmax_fn beide Seiten spielt. `capture`: Liste; je Job mit
+    Welt 0 wird (Job-Index, Planes, Flach, gleicher Ziehender danach, Partie zu Ende) der
+    Folgestellung direkt nach dem Kandidaten-Zug angehaengt (Geschwister-Daten fuer den Kritiker)."""
     out = np.zeros((len(jobs), 3), dtype=np.float64)
     trunc = 0
     W = len(workers)
@@ -63,10 +70,21 @@ def run_rollouts(env_r, argmax_fn, jobs, park_of, workers, seed, update):
         part = jobs[a:a + W]
         ws = np.asarray(workers[:len(part)], dtype=np.int64)
         for w, (sid, _aid, world) in zip(ws, part):
-            if not env_r.clone_into(int(park_of[sid]), int(w), world_seed(seed, update, sid, world)):
-                raise RuntimeError(f"Park-Slot {park_of[sid]} laesst keinen Klon zu")
+            ws_seed = world_seed(seed, update, sid, world)
+            ok = (env_r.clone_from_env(src_env, int(park_of[sid]), int(w), ws_seed) if src_env is not None
+                  else env_r.clone_into(int(park_of[sid]), int(w), ws_seed))
+            if not ok:
+                raise RuntimeError(f"Slot {park_of[sid]} laesst keinen Klon zu")
+        if clear_tessa:
+            env_r.clear_tessa_seats([int(w) for w in ws])
         movers = observe_subset(env_r, ws).to_move.copy()
         env_r.step_subset([int(w) for w in ws], [int(aid) for _, aid, _ in part])
+        if capture is not None:
+            ob1 = observe_subset(env_r, ws)
+            for j, (_sid, _aid, world) in enumerate(part):
+                if world == 0:
+                    capture.append((a + j, ob1.planes[j].astype(np.float16), ob1.flat[j].astype(np.float16),
+                                    bool(ob1.to_move[j] == movers[j]), bool(ob1.done[j])))
         steps = 0
         while True:
             ob = observe_subset(env_r, ws)

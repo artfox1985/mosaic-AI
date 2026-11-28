@@ -46,6 +46,13 @@ A je Entscheidung alle legalen Zuege auf einer determinisierten Kopie anwenden
 Policy-Logit. In Startsetzung, Stapelzug und Chip-Stufe bleibt es bei Policy-argmax. Nur mit
 Temperatur 0.
 
+Rollouts zur Spielzeit (2026-11-28, PREREG_play_time_rollouts.md par.3): `--rollouts-a` laesst A
+je Entscheidung unter seinen Top-k (`--rollout-top-k` 3) per gekoppelter Rollouts waehlen: je
+Kandidat `--rollout-k` Welten (Klon aus Sicht von A, `BatchEnv.clone_from_env`, gleicher Welt-Seed
+fuer alle Kandidaten), dann beide Seiten argmax mit A's Netz bis zum Ende in einer eigenen
+Rollout-Umgebung (`--rollout-workers` Partien; Tessa-Sitze im Klon geloescht). Ohne Klon oder mit
+weniger als 2 legalen IDs bleibt es bei argmax. Nur mit Temperatur 0.
+
 `--log-games` schreibt je Partie das Engine-Log (`BatchEnv.game_log`) mit `names`, `side_names`,
 `orientation`, `pair_index` in der Form von `tools/paired_gating.py --log-games`; damit lesen
 `tools/plate_points_from_arena.py` und `tools/ppo/nosearch_standard_metrics.py` die
@@ -184,6 +191,94 @@ def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_
     return out, used
 
 
+def rollout_choose(model, env, env_r, ob, idx, n_actions, device, flat_in, seed, counter, top_k, n_worlds,
+                   stats, sib_log=None):
+    """Rollouts zur Spielzeit (PREREG_play_time_rollouts.md par.3): je Partie in `idx` die Top-k
+    der Policy (Index 0 = argmax), je Kandidat `n_worlds` gekoppelte Welten (gleicher Welt-Seed fuer
+    alle Kandidaten), im Klon erst der Kandidat, dann beide Seiten argmax mit `model` bis zum Ende.
+    Wahl: hoechstes Mittel der geklemmten Margin aus Sicht des Ziehenden (Gleichstand = argmax,
+    `rollout_teacher.select_teacher`). Ohne Klon (Stapelzug, Chip-Stufe, Startsetzung) oder mit
+    weniger als 2 legalen IDs: argmax. `counter` = laufender Entscheidungszaehler (Welt-Seeds);
+    Rueckgabe IDs und der neue Zaehler. `sib_log` (dict von Listen oder None): Geschwister-Daten je
+    Kandidat (Folgestellung in Welt 0, Werte aller Welten) fuer die Offline-Pruefung des Kritikers
+    (PREREG_play_time_rollouts.md par.3)."""
+    import rollout_teacher as rt
+    xp = torch.from_numpy(np.ascontiguousarray(ob.planes[idx])).to(device)
+    xf = torch.from_numpy(np.ascontiguousarray(ob.flat[idx][:, :flat_in])).to(device)
+    logits = model(xp, xf)[0].float().cpu().numpy()
+    mask = ob.mask[idx]
+    if logits.shape[1] < n_actions:
+        logits = np.concatenate([logits, np.full((logits.shape[0], n_actions - logits.shape[1]),
+                                                 pm.MASK_FILL, dtype=logits.dtype)], axis=1)
+    masked = np.where(mask, logits, -np.inf)
+    out = masked.argmax(axis=1).astype(np.int64)
+    states, cands = [], []
+    for j, g in enumerate(idx):
+        legal = np.nonzero(mask[j])[0]
+        if legal.size < 2:
+            continue
+        if not env_r.clone_from_env(env, int(g), 0, 0):
+            stats["no_clone"] += 1
+            continue
+        order = legal[np.argsort(-masked[j, legal], kind="stable")][:top_k]
+        if order.size < 2:
+            continue  # top_k 1: nur der Klon-Test laeuft (Abnahme par.3 b), Zug bleibt argmax
+        states.append(j)
+        cands.append(order)
+    if not states:
+        return out, counter
+    jobs, park_of = [], {}
+    for s_pos, (j, cand) in enumerate(zip(states, cands)):
+        sid = counter + s_pos
+        park_of[sid] = int(idx[j])
+        for aid in cand:
+            for w in range(n_worlds):
+                jobs.append((sid, int(aid), w))
+
+    def argmax_fn(planes, flat, m):
+        pp = torch.from_numpy(np.ascontiguousarray(planes)).to(device)
+        ff = torch.from_numpy(np.ascontiguousarray(flat[:, :flat_in])).to(device)
+        lg = model(pp, ff)[0]
+        if lg.shape[1] < n_actions:
+            lg = torch.cat([lg, torch.full((lg.shape[0], n_actions - lg.shape[1]), pm.MASK_FILL,
+                                           device=lg.device, dtype=lg.dtype)], dim=1)
+        return lg.masked_fill(~torch.from_numpy(m).to(device), pm.MASK_FILL).argmax(dim=1).cpu().numpy()
+
+    cap = [] if sib_log is not None else None
+    res, trunc = rt.run_rollouts(env_r, argmax_fn, jobs, park_of, list(range(env_r.num_games)), seed, 0,
+                                 src_env=env, clear_tessa=True, capture=cap)
+    if cap is not None:
+        cap_of = {c[0]: c for c in cap}
+    pos = 0
+    for s_pos, (j, cand) in enumerate(zip(states, cands)):
+        n = len(cand) * n_worlds
+        values = res[pos:pos + n, 0].reshape(len(cand), n_worlds)
+        if sib_log is not None:
+            sid = counter + s_pos
+            for r, aid in enumerate(cand):
+                c = cap_of[pos + r * n_worlds]
+                sib_log["state"].append(sid)
+                sib_log["rank"].append(r)
+                sib_log["action"].append(int(aid))
+                sib_log["phase"].append(int(ob.phase[idx[j]]))
+                sib_log["round"].append(int(ob.round[idx[j]]))
+                sib_log["planes"].append(c[1])
+                sib_log["flat"].append(c[2])
+                sib_log["same_mover"].append(c[3])
+                sib_log["done"].append(c[4])
+                sib_log["margin"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 0].astype(np.float32))
+                sib_log["own"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 1].astype(np.float32))
+                sib_log["opp"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 2].astype(np.float32))
+        pos += n
+        best, disagree, _sep = rt.select_teacher(values)
+        out[j] = int(cand[best])
+        stats["with"] += 1
+        stats["deviate"] += int(disagree)
+    stats["rollouts"] += len(jobs)
+    stats["truncated"] += int(trunc)
+    return out, counter + len(states)
+
+
 def mean_se(xs):
     n = len(xs)
     m = sum(xs) / n
@@ -226,6 +321,14 @@ def main(argv=None) -> int:
                     help="P3b-k: Vorausschau nur unter den k Zuegen mit den hoechsten Policy-Logits")
     ap.add_argument("--lookahead-phases", default="drafting,tiling",
                     help="Diagnose: Phasen mit Vorausschau (drafting, tiling); Default beide wie vorregistriert")
+    ap.add_argument("--rollouts-a", action="store_true",
+                    help="A waehlt unter seinen Top-k per gekoppelter Rollouts (PREREG_play_time_rollouts.md)")
+    ap.add_argument("--rollout-top-k", type=int, default=3)
+    ap.add_argument("--rollout-k", type=int, default=8, help="Welten je Kandidat")
+    ap.add_argument("--rollout-workers", type=int, default=2400, help="Rollout-Partien je Stapel")
+    ap.add_argument("--rollout-phases", default="drafting,tiling")
+    ap.add_argument("--rollout-sibling-log", default=None,
+                    help="npz-Datei: Geschwister-Daten je Kandidat (Folgestellung Welt 0, Werte aller Welten)")
     ap.add_argument("--sprt", action="store_true",
                     help="Fruehstopp an den SPRT-Schranken von tools/paired_gating.py, je Block geprueft")
     ap.add_argument("--pairs", type=int, default=1000, help="Paare (Vielfaches von --block-size)")
@@ -266,6 +369,17 @@ def main(argv=None) -> int:
                              or args.tiling_a != "net"):
         raise SystemExit("--lookahead-a nur mit Temperatur 0 und eigenem Tiling (--tiling-a net)")
     lookahead_decisions = {"with": 0, "without": 0}
+    if args.rollouts_a and (args.lookahead_a or args.temperature or args.temperature_tiling
+                            or args.temperature_other or args.tiling_a != "net" or args.a_tessa_phases):
+        raise SystemExit("--rollouts-a nur mit Temperatur 0, eigenem Tiling und ohne Vorausschau/Phasentausch")
+    if args.rollouts_a and (args.rollout_top_k < 1 or args.rollout_k < 2):
+        raise SystemExit("--rollout-top-k >= 1 und --rollout-k >= 2")
+    rollout_stats = {"with": 0, "deviate": 0, "no_clone": 0, "rollouts": 0, "truncated": 0}
+    rollout_counter = 0
+    env_r = None
+    sib_keys = ("state", "rank", "action", "phase", "round", "planes", "flat", "same_mover", "done",
+                "margin", "own", "opp")
+    sib_log = {k: [] for k in sib_keys} if (args.rollouts_a and args.rollout_sibling_log) else None
     t_tiling = args.temperature if args.temperature_tiling is None else args.temperature_tiling
     t_other = args.temperature if args.temperature_other is None else args.temperature_other
     b_tiling = t_tiling if args.b_temperature is None else args.b_temperature
@@ -320,6 +434,8 @@ def main(argv=None) -> int:
                 env.load_heuristic(args.b_spec, args.b_heuristic_sims, args.b_heuristic_c)
             elif args.b_tessa:
                 env.load_tessa(args.b, args.b_spec, args.b_sims, args.b_c_puct)
+        if args.rollouts_a and env_r is None:
+            env_r = mosaic_rust.BatchEnv(args.rollout_workers, planes_channels=pa, flat_width=fe, threads=args.threads)
         seeds = [s for s in chunk for _ in (0, 1)]
         first = [s % 2 for s in seeds]
         a_seat = np.array([0, 1] * len(chunk), dtype=np.int64)
@@ -332,6 +448,7 @@ def main(argv=None) -> int:
         else:
             env.reset(seeds, first)
         n_actions = env.num_actions
+        loop_steps = 0
         while True:
             ob = api.observe(env)
             live = ~ob.done
@@ -356,7 +473,11 @@ def main(argv=None) -> int:
                                 raise SystemExit(f"Loeser ohne legale ID in Partie(n) {bad}")
                             actions[idx_til] = sol
                     elif idx_til.size:
-                        if side == "a" and args.lookahead_a and "tiling" in args.lookahead_phases:
+                        if side == "a" and args.rollouts_a and "tiling" in args.rollout_phases:
+                            actions[idx_til], rollout_counter = rollout_choose(
+                                model, env, env_r, ob, idx_til, n_actions, device, fw, args.seed, rollout_counter,
+                                args.rollout_top_k, args.rollout_k, rollout_stats, sib_log)
+                        elif side == "a" and args.lookahead_a and "tiling" in args.lookahead_phases:
                             actions[idx_til], used = lookahead_choose(model, env, ob, idx_til, n_actions, device,
                                                                       fw, args.seed, args.lookahead_top_k,
                                                                   value_kind=args.lookahead_value,
@@ -374,7 +495,11 @@ def main(argv=None) -> int:
                                 cell[1] += int(sid == actions[g])
                     idx = np.nonzero(sel & ~is_tiling)[0]
                     if idx.size:
-                        if side == "a" and args.lookahead_a and "drafting" in args.lookahead_phases:
+                        if side == "a" and args.rollouts_a and "drafting" in args.rollout_phases:
+                            actions[idx], rollout_counter = rollout_choose(
+                                model, env, env_r, ob, idx, n_actions, device, fw, args.seed, rollout_counter,
+                                args.rollout_top_k, args.rollout_k, rollout_stats, sib_log)
+                        elif side == "a" and args.lookahead_a and "drafting" in args.lookahead_phases:
                             actions[idx], used = lookahead_choose(model, env, ob, idx, n_actions, device, fw,
                                                                   args.seed, args.lookahead_top_k,
                                                                   value_kind=args.lookahead_value,
@@ -384,6 +509,11 @@ def main(argv=None) -> int:
                         else:
                             actions[idx] = choose(model, ob, idx, n_actions, device, to, gen, fw)
             api.step(env, actions)
+            if args.rollouts_a:
+                loop_steps += 1
+                if loop_steps % 25 == 0:
+                    print(f"[rollouts] Stapel ab Paar {start}: {loop_steps} Schritte, {int(live.sum())} Partien offen, "
+                          f"{rollout_stats['with']} Entscheide mit Rollouts, {time.monotonic() - t0:.0f} s", flush=True)
             if args.b_tessa:
                 # Erst nach `step`: dort sind Tessas Partien mit -1 uebersprungen; danach waere in
                 # ihnen schon wieder A am Zug.
@@ -476,6 +606,8 @@ def main(argv=None) -> int:
                                     "decisions": sum(v[0] for v in agree[side].values()),
                                     "same_as_solver": sum(v[1] for v in agree[side].values())}
                              for side in ("a", "b")},
+        "rollouts_a": ({"phases": args.rollout_phases, "top_k": args.rollout_top_k, "k": args.rollout_k,
+                        "workers": args.rollout_workers, "sibling_log": args.rollout_sibling_log, **rollout_stats} if args.rollouts_a else None),
         "lookahead_a": ({"phases": args.lookahead_phases, "top_k": args.lookahead_top_k, "value": args.lookahead_value,
                          "margin_beta": args.lookahead_margin_beta, "decisions_with": lookahead_decisions["with"],
                          "decisions_without": lookahead_decisions["without"]} if args.lookahead_a else None),
@@ -496,6 +628,12 @@ def main(argv=None) -> int:
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    if sib_log is not None and sib_log["state"]:
+        sib_path = pathlib.Path(args.rollout_sibling_log)
+        sib_path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(sib_path, **{k: np.stack(v) if k in ("planes", "flat", "margin", "own", "opp")
+                                         else np.asarray(v) for k, v in sib_log.items()})
+        print(f"Geschwister-Daten: {len(sib_log['state'])} Kandidaten in {sib_path}", flush=True)
     print(f"ERGEBNIS A {a_wins}:{n_games - a_wins} B ({a_wins / n_games:.4f}), Block-z "
           f"{bz['z']:+.2f} ueber {bz['blocks']} Bloecke; Punkte A {m_pa:.2f} B {m_pb:.2f}, "
           f"Margin A {m_margin:+.2f} +- {se_margin:.2f} (Block-SE); abgeschnitten "

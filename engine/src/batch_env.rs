@@ -1753,6 +1753,19 @@ impl BatchEnv {
         }
     }
 
+    /// Tessa-Sitze der Partien `indices` loeschen: beide Seiten werden danach ueber `step` /
+    /// `step_subset` gespielt. Fuer Rollouts zur Spielzeit (`PREREG_play_time_rollouts.md` par.3):
+    /// `clone_world` uebernimmt `tessa_seats`, im Rollout spielt aber das eigene Netz beide Seiten.
+    fn clear_tessa_seats(&mut self, indices: Vec<usize>) -> PyResult<()> {
+        for &i in &indices {
+            self.check_index(i)?;
+        }
+        for &i in &indices {
+            self.slots[i].tessa_seats = [false; 2];
+        }
+        Ok(())
+    }
+
     /// 1-Ply-Vorausschau (P3b, `GameSlot::successors`) fuer die Partien `indices`.
     /// Rueckgabe `(counts, ids, planes, flat, sign, terminal)`: je Partie die Zahl ihrer
     /// Kandidaten (0 = Zustand ohne Vorausschau), dann je Kandidat in dieser Reihenfolge
