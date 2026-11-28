@@ -77,20 +77,21 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 144 Dateien = 3 OFFEN + 127 ENTSCHIEDEN + 14 UEBERHOLT.**
+**Stand (automatisch generiert): 146 Dateien = 4 OFFEN + 128 ENTSCHIEDEN + 14 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (3)
+## OFFEN (4)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
-| `PREREG_coupled_sibling_rollouts.md` | Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | R1-Tor bestanden (Rollout-Sieger +4,31 Punkte, SE 0,32; par.8.3). R2 laeuft: p 0,25 %, K 8, Arme Rollout/K1/K2 ab u3349 (par.8.4); Leseregeln par.5. |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P2 bis u949, ohne Suche gegen Tessa rund -20 Punkte (par.9.5/9.6). P5/P5b Punkte-Belohnung +6,25 und +2,01 Punkte (par.9.9/9.10), weiter mit Margin (PREREG_disagreement_search_teacher.md). P3c, P4 und Kontrollarm abgelegt (par.9.11); offen nur P3, die Schlussmessung gegen Tessa. |
+| `PREREG_play_time_rollouts.md` | Macht ein Spieler, der an jeder eigenen Entscheidung die Top-3 der Policy mit gekoppelten Rollouts (K Welten, argmax beider Seiten) auf der GPU vergleicht, das Entity-Netz zur Spielzeit staerker, und wo liegt er dann gegen Tessa @400? | vorregistriert 2026-11-28 vor Bau und Lauf; gebaut, Engine-Tests und Anker-Drift gruen (par.8), Abnahme (a)-(c) offen; Leseregeln par.5. |
+| `PREREG_ppo_entity_training.md` | Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. |
+| `PREREG_tessa_pool_and_targeted_teacher.md` | Macht (T) ein kleiner Anteil Tessa-Partien im PPO-Pool oder (G) ein auf Ueberlauf-Stellungen gezielter Rollout-Lehrer das suchfreie Netz staerker als reines PPO bei gleicher Wanduhr? | vorregistriert 2026-11-28 vor jedem Bau und Lauf; Start nach dem Fortschrittsmatch u4374 gegen u3874 (par.3). Leseregeln par.5. |
 
-## ENTSCHIEDEN (127)
+## ENTSCHIEDEN (128)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -112,6 +113,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_conjunction_terms.md` | Hebt der Verbraucher die Zielkriterien k1/k2, wenn E_k aus den GELERNTEN Konjunktions-Ausgaengen kommt statt aus dem Produkt der 36 Feldwahrscheinlichkeiten? | ENTSCHIEDEN 2026-08-18, NICHT-ERFOLG: k1 +0,14 und k2 +0,07 bleiben weit unter der vorregistrierten Block-t-Schwelle 2,571 (par.9). Kein Nullbefund aus Wirkungslosigkeit -- der Regler kippt 178 von 407 Partien; die Produktkollaps-Erklaerung ist als URSACHE widerlegt. Nachfolger ist PREREG_ownership_coupling.md (par.10). |
 | `PREREG_corpus_behaviour_audit.md` | Zeigen die drei Verhaltensmuster, die beim Spielen gegen den Champion auffielen, sich auch im Korpus, und in welcher Groessenordnung? | Korpuslauf ueber 12.007 Partien (par.10). **Arm C: das Netz KONDITIONIERT auf die Platten** -- drei von vier Zielstrukturen ueber dem Rauschen. Arm B erledigt (Sturz auf 0 in Runde 1 kostet nichts, KI enthaelt die Null). Arm A1: Richtung bestaetigt, Betrag verfehlt (1,68 statt zweistellig). Arm A2: Runden-Erwartung trifft, Reihen-Erwartung WIDERLEGT -- geraeumt werden die KURZEN Reihen 1 und 2. |
 | `PREREG_corpus_dose.md` | Hilft mehr Self-Play-Korpus (900 vs 450 Dateien) bei unveraenderter Suchtiefe der Netzqualitaet (Vorstudie Task #14)? | Orakel 6/6 UND Arena bestaetigt (479:321, p<0,0001); `archive/history.md` Z. ~6746-6821 |
+| `PREREG_coupled_sibling_rollouts.md` | Liefern gekoppelte Geschwister-Rollouts (Top-3 der Policy, je Zweig dieselbe ausgewuerfelte Welt) ein trennscharfes Signal, das das suchfreie Netz als Lehrer und als Kritiker-Ziel staerker macht als reines PPO? | Signal wirkt, lohnt aber nicht: gegen K1 (gleiche Updates) +1,53 Punkte (SE 0,46), gegen K2 (gleiche Wanduhr) -0,86 (SE 0,52), Faktor 2,66 Zeit; kein Uebernehmen, reines PPO bleibt (par.8.5). |
 | `PREREG_critic_excursions.md` | Lernt der Margin-Kritiker durch Ausfluege (Zufallszuege mit Spur-Schnitt), Folgestellungen zu ordnen, ohne dass das Netz an Staerke verliert? | Kritiker besser (Probe -16,9 statt -19,3, 3,1 SE), aber u4149 gegen u3349 -1,07 Punkte (SE 0,51, z -2,1): Ausfluege fliegen nach par.5 aus dem Rezept, Nutzer-Entscheid ueber den Kritiker offen (par.8.2). |
 | `PREREG_deep_search_disagreement_precheck.md` | Waehlt Tessa mit 5.000 Sims oft genug und mit genug Abstand einen anderen Zug als mit 400, dass gezielte tiefe Reanalyse (Hebel B) Lernstoff haette? | beide Arme STOP nach par.6: Regret-Ueberschuss -0,003 (Hauptarm) und -0,002 (Lehrer ueber die Rundengrenze, par.4b), je n = 299, beide Intervalle unter 0,005; die tiefe Suche ist ueber Determinisierungen selbst instabil. Hebel B erledigt (par.8). |
 | `PREREG_denial_tiebreak.md` | Verbessert ein Denial-Tie-Break an der Wurzel (ε-Fenster, niedrigste Gegner-Punktprognose) das Spiel ohne Schaden? | Eigener Ergebnis-Abschnitt in der Datei ("ERGEBNIS ... E3 GESCHEITERT") |

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P2 bis u949, ohne Suche gegen Tessa rund -20 Punkte (par.9.5/9.6). P5/P5b Punkte-Belohnung +6,25 und +2,01 Punkte (par.9.9/9.10), weiter mit Margin (PREREG_disagreement_search_teacher.md). P3c, P4 und Kontrollarm abgelegt (par.9.11); offen nur P3, die Schlussmessung gegen Tessa. -->
+<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -1309,4 +1309,107 @@ aehnlich sind (Nutzer, par.9.9).
   `PREREG_coupled_sibling_rollouts.md` (R2 oder dem Abbruch dort), mit Fruehstopp ueber SPRT
   (`nosearch_match.py --sprt`, Grenzen aus `tools/paired_gating.py`). Die Leseregel fuer P3 in
   par.6 gilt unveraendert; die Fruehstopp-Grenzen werden vor dem Start hier eingetragen.
+- **P3-Lauf nach R2, eingetragen 2026-11-27 VOR dem Start** (Nutzer: "bin gespannt wie wir
+  mittlerweile gegen tessa abschneiden"; die Kennwert-Bedingung sieht der Nutzer als erfuellt):
+  - Kandidat: der Rollout-Arm `ppo_r2_rollout/ppo_u03549.pth`, wenn R2 nach
+    `PREREG_coupled_sibling_rollouts.md` par.5 traegt (gegen K1 UND K2 ueber +2 SE), sonst der
+    Endstand von K2 `ppo_r2_k2/ppo_u03874.pth` (beste reine PPO-Linie, gleiche Wanduhr).
+  - Format wie par.5 P3 und par.9.6: `nosearch_match.py --b-tessa`, Tessa
+    `alphazero_v35-b16_brierbest.onnx` mit Spec `v35-b16_brierbest.spec.json`, 400 Sims, c_puct 1,5;
+    Kandidat argmax ohne Suche; gepaart mit Seitentausch, Blockgroesse 5, 40 Umgebungen, Logs.
+  - Fruehstopp: SPRT p0 0,5 / p1 0,65, alpha = beta = 0,05 (Wald-Schranken +-2,944), Deckel 200
+    Paare je Seed; Arena-Seeds 20266501 und 20266502 (2026-11-27 gegrept, unbenutzt).
+  - Leseregel unveraendert par.5/par.6: obere Schranke oder offen in einem Seed = die volle Arena
+    (1.000 Paare) ist faellig, Start nur nach Nutzer-Entscheid; untere Schranke in beiden Seeds =
+    noch nicht auf p1. Beschreibend: Punkte und Margin gegen par.9.6 (-20,3), sechs
+    Standard-Kennzahlen.
 
+
+### par.9.13 P3-Diagnose 2: K2 u03874 ohne Suche gegen Tessa @400, untere Schranke (2026-11-27)
+
+Durchfuehrung wie in par.9.12 eingetragen (Kandidat K2, weil R2 nach
+`PREREG_coupled_sibling_rollouts.md` par.8.5 nicht traegt): `nosearch_match.py --b-tessa --sprt`,
+A = `ppo_r2_k2/ppo_u03874.pth` argmax ohne Suche, B = Tessa (`alphazero_v35-b16_brierbest.onnx`,
+Spec `v35-b16_brierbest.spec.json`, 400 Sims, c_puct 1,5), gepaart mit Seitentausch,
+Blockgroesse 5, 40 Umgebungen, Logs. Kette `tools/chains/ppo_night_p3_continue.ps1`. Artefakte
+`evaluations/artifacts/ppo_p3_k2/p3_k2_u03874_vs_tessa_seed{20266501,20266502}{,_metrics}.json`.
+
+| Seed | Paare | A : B (Partien) | LLR | Punkte A / B | Punkte-Differenz (Block-SE) |
+| --- | --- | --- | --- | --- | --- |
+| 20266501 | 35 | 28 : 42 | -3,06 | 60,26 / 65,24 | -4,99 (2,81) |
+| 20266502 | 15 | 4 : 26 | -3,92 | 56,57 / 71,07 | -14,50 (0,98) |
+| gepoolt | 50 | 32 : 68 | | 59,15 / 66,99 | -7,84 (beschreibend, Gewichte 35/15) |
+
+**Verdikt nach par.5: untere Schranke in beiden Seeds** (nach 7 bzw. 3 Bloecken); das Netz ohne
+Suche spielt noch nicht auf p1 gegen Tessa, die volle Arena entfaellt, kein GO nach par.6.
+**Beschreibend gegen par.9.6** (u949, 25 Paare): Rueckstand von -20,3 auf -7,8 Punkte je Partie,
+Partien 5:45 auf 32:68. Beide Stichproben sind klein und frueh gestoppt (SPRT-Stopp verzerrt die
+Siegquote, vgl. `PREREG_code_cleanup_closeout.md`); die Groessenordnung des Fortschritts ist
+belastbar, die Zahl nicht.
+
+**Standard-Kennzahlen** (Grundmenge 70 und 30 Partien je Seed, Einheit je Partie und Seite;
+Differenz A - B mit Block-SE; gepoolt gewichtet 35/15; Gegenproben ohne Verstoss):
+
+| Kennzahl | Seed 1 A / B | Seed 2 A / B | gepoolt A - B |
+| --- | --- | --- | --- |
+| Strafpunkte | 13,67 / 5,64 | 13,77 / 6,53 | **+7,79** |
+| Ueberlauf-Ereignisse | 5,89 / 2,39 | 5,00 / 2,53 | +3,19 |
+| Nahmen direkt auf die Strafleiste | 1,67 / 0,66 | 1,43 / 0,77 | +0,91 |
+| Wertungsplatten gesamt | 5,89 / 9,97 | 7,67 / 14,70 | **-4,97** |
+| volle Spalten | 0,63 / 1,31 | 0,53 / 1,43 | -0,75 |
+| Spalten >= 4 | 2,41 / 2,61 | 2,20 / 2,43 | -0,21 |
+| volle Zeilen / Zeilen >= 4 | 0,01 / 0,20; 2,61 / 2,34 | 0,00 / 0,33; 2,40 / 2,60 | -0,23 / +0,13 |
+| Tiling-Punkte Runde 2-5 | 60,8 / 57,6 | 56,6 / 60,0 | +1,2 |
+| Nahmen je Musterreihe 1-6 | 4,8 6,0 6,6 4,5 4,9 3,2 / 4,3 4,9 5,2 5,4 7,0 5,0 | 4,7 6,0 6,2 4,7 4,7 3,1 / 4,3 4,9 5,7 5,4 7,0 4,9 | |
+
+Je Kriterium (Seed 2, n 6-18 Seiten; Seed 1 im Artefakt): Eckplatten 4,9 gegen 9,8, Vertikale
+Reihen 6,3 gegen 11,2, Aeussere Felder 8,8 gegen 11,7, Mehrfarbige Felder 3,3 gegen 6,3.
+
+**Wo der Rest liegt:** das Tiling ist eingeholt (Runde 2-5 gepoolt +1,2; in par.9.6 noch rund
+-8,7). Der Rueckstand sitzt jetzt in zwei Posten: die **Strafleiste** (rund +7,8 Strafpunkte, aus
+Ueberlaeufen und direkten Nahmen; in par.9.6 +5,5) und die **Wertungsplatten** (rund -5, mit
+weniger vollen Spalten). Die Reihenauslastung zeigt das Muster dahinter: Tessa nimmt deutlich
+mehr in die langen Reihen 5 und 6 (7,0 und 5,0 gegen 4,8 und 3,2), das Netz mehr in die kurzen
+Reihen 2 und 3. Beschreibend, keine Leseregel.
+
+**Laufzeit:** 617,6 s (Seed 1, 80 Partien gespielt, 70 gewertet) und 276,2 s (Seed 2, 40 gespielt,
+30 gewertet), rund 8,8-9,2 s Wanduhr je gewertete Partie bei 40 Umgebungen; `laufzeit` im Artefakt.
+
+### par.9.14 Weitertraining K2 u3874 -> u4374: kein Nachweis, Zuwachs flacht ab (2026-11-28)
+
+**Lauf:** `ppo_train.py --recipe models/ppo_entity.recipe.json --resume ppo_r2_k2/ppo_u03874.pth`,
+500 Updates (u3875-u4374) zu 512 Partien, Rezept unveraendert (Margin-Belohnung, lr 2e-5 konstant),
+Ausgabe `evaluations/artifacts/ppo_k2_cont/`. Kette `tools/chains/ppo_night_p3_continue.ps1`.
+
+**Fortschrittsmatch** u4374 gegen u3874, beide argmax ohne Suche, 1.000 Paare = 2.000 Partien,
+Seed 20266503, Blockgroesse 5 (200 Bloecke), Artefakt `measure_u04374_vs_u03874.json` plus
+`_metrics.json`. Einheit: eigene minus fremde Punkte je Partie, Block-SE.
+
+| Groesse | A - B | Block-SE |
+| --- | --- | --- |
+| **Punkte-Differenz je Partie** | **+0,98** | 0,52 (z 1,86) |
+| Siegquote A | 52,15 % (1.043:957) | Block-z 1,97 |
+| Strafpunkte | -0,50 | 0,23 |
+| Tiling-Punkte Runde 4+5 | +1,58 | 0,26 |
+| Wertungsplatten gesamt | +0,11 | 0,22 |
+| volle Spalten | -0,09 | 0,03 |
+| Spalten >= 4 | +0,06 | 0,02 |
+| volle Zeilen / Zeilen >= 4 | -0,015 / +0,07 | 0,008 / 0,02 |
+| Ueberlauf-Ereignisse | -0,06 | 0,07 |
+| Nahmen Reihe 4 / 5 / 6 | +0,27 / -0,31 / -0,24 | 0,05 / 0,05 / 0,04 |
+
+Absolut (je Partie und Seite): u4374 68,14 Punkte, u3874 67,16. Loeser-Uebereinstimmung im
+Tiling: u4374 71,1 % (17.581 von 24.712 Entscheiden), u3874 67,9 % (15.170 von 22.357).
+
+**Lesart:** unter +2 SE, also kein Nachweis einer Verbesserung, aber auch nicht unter -2 SE; nach
+`PREREG_play_time_rollouts.md` par.4 ist u4374 damit der Kandidat fuer M1. Der Zuwachs flacht ab:
+P5b brachte +2,01 Punkte je 800 Updates (par.9.10), hier +0,98 je 500, und der Gewinn kommt aus
+dem Tiling (Runde 4+5 +1,6), waehrend volle Spalten leicht sinken. Die Reihenwahl entfernt sich
+weiter von Tessas Muster (Tessa nimmt MEHR in die Reihen 5 und 6, par.9.13; u4374 nimmt weniger
+als u3874). Beschreibend, keine Leseregel. Naechster reiner PPO-Hebel bei flacher Kurve: Abklingen
+der Lernrate (heute konstant 2e-5, `ppo_train.py:67`), nicht vorregistriert.
+
+**Laufzeit:** Training 27.759,2 s Wanduhr fuer 500 Updates (55,5 s je Update), NICHT exklusiv:
+von 04:07 bis gegen 06:00 lief ein Spiel auf derselben GPU, Updates dort 60-420 s; davor und danach
+43-50 s je Update (Log in der Kette). Match 159,6 s (0,080 s je Partie), Spiel zu der Zeit beendet
+(GPU-Last 0 % um 07:38, Zeitpunkt des Endes nicht gemessen).
