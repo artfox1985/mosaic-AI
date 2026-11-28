@@ -81,10 +81,16 @@ def run_rollouts(env_r, argmax_fn, jobs, park_of, workers, seed, update, src_env
         env_r.step_subset([int(w) for w in ws], [int(aid) for _, aid, _ in part])
         if capture is not None:
             ob1 = observe_subset(env_r, ws)
+            # Potential beider Seiten nach dem Kandidatenzug, Sicht des Ziehenden an der Wurzel, wie im
+            # PPO-Rezept (alpha 1,0, faellige Strafe, Huelle 0,25; PREREG_entity_closeout_arms.md, 1e).
+            pot = np.asarray(env_r.potentials(1.0, True, False, 0.25), dtype=np.float32).reshape(-1, 2)
             for j, (_sid, _aid, world) in enumerate(part):
                 if world == 0:
+                    w = int(ws[j])
+                    mv = int(movers[j])
                     capture.append((a + j, ob1.planes[j].astype(np.float16), ob1.flat[j].astype(np.float16),
-                                    bool(ob1.to_move[j] == movers[j]), bool(ob1.done[j])))
+                                    bool(ob1.to_move[j] == movers[j]), bool(ob1.done[j]),
+                                    float(pot[w, mv]), float(pot[w, 1 - mv])))
         steps = 0
         while True:
             ob = observe_subset(env_r, ws)

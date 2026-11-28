@@ -48,6 +48,7 @@ for _p in (ROOT, ROOT / "engine" / "py", ROOT / "tools", ROOT / "tools" / "ppo")
 from recipe_config import apply_recipe_env_from_argv, apply_to_parser, manifest_block  # noqa: E402
 
 TOOL_NAME = "ppo_train"
+STYLE_COLUMNS = 2  # Arm B: margin_beta, Huellengewicht (am Ende der Flach-Eingabe)
 TESSA = -2  # Gegnerart: Tessa mit Suche (eigene BatchEnv, P4)
 SELF_PLAY = -1
 
@@ -105,6 +106,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "knappen Top-3 (p >= --style-near-tie mal p1) nach einem je Partie festen Reihenvorzug "
                          "(lang oder kurz); 0 = aus")
     ap.add_argument("--style-near-tie", type=float, default=0.5)
+    ap.add_argument("--style-inputs", action="store_true",
+                    help="Arm B: das Netz hat zwei Zusatzspalten am Ende der Flach-Eingabe (margin_beta, Huellengewicht, "
+                         "tools/ppo/add_style_inputs.py); je Partie aus --style-betas und --style-hulls ausgewuerfelt, "
+                         "Belohnung je Partie mit diesen Werten")
+    ap.add_argument("--style-betas", default="0,0.5,1,1.5")
+    ap.add_argument("--style-hulls", default="0,0.25,0.5")
     ap.add_argument("--learn-opponent-moves", action="store_true",
                     help="Arm O: Zuege der Pool-Schnappschuesse gehen ins Update; Referenz im PPO-Verhaeltnis ist die "
                          "Verhaltens-logp des Schnappschusses (bei Gegner-Temperatur), Wert vom aktuellen Kritiker")
@@ -140,6 +147,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Rundenanteil im P5-Potential: none = nur Punkte+Platten (Rauchtest 1); penalty = "
                          "am Rundenende faellige Strafe sofort; estimate = Rundenprojektion der Engine "
                          "(estimated_score: Strafe + Tiling-Punkte voller Musterreihen + unplatzierbare Reihen)")
+    ap.add_argument("--potential-round-weights", default=None,
+                    help="JSON-Datei mit Gewichten je Runde {runde: {const, plates, rest, hull}}: Potential = "
+                         "Stand + const + plates*Plattenfortschritt + rest*Rundenprojektion + hull*Huelle (Huelle "
+                         "nur beim Lernenden); ersetzt --potential-round/--potential-hull-w (Arm W, "
+                         "PREREG_entity_closeout_arms.md, Gewichte aus tools/probes/potential_weight_fit.py)")
     ap.add_argument("--potential-hull-w", type=float, default=0.0,
                     help="Huellenterm im P5-Potential in Punkten je Stein: hull_w * 62 * H(brett), "
                          "bestpassendes Dreieck ab Spalte 1 oder 6 plus zweite Zelle in Zeile 6 "
@@ -153,6 +165,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "Ausflugsstellung) und den Ausflugs-Entscheid selbst aus dem Value-Verlust nehmen; "
                          "aus = P4-Verhalten (PREREG_critic_excursions.md)")
     # R2 (PREREG_coupled_sibling_rollouts.md par.3): gekoppelte Geschwister-Rollouts als Lehrer.
+    ap.add_argument("--rollout-teacher-overflow-only", action="store_true",
+                    help="Arm G (PREREG_entity_closeout_arms.md): nur Drafting-Stellungen parken, deren Policy-argmax "
+                         "ueberlaeuft; --rollout-teacher-prob gilt dann innerhalb dieser Menge")
     ap.add_argument("--rollout-teacher-prob", type=float, default=0.0,
                     help="Anteil der Lern-Entscheide (Drafting/Tiling, >= top-k legale IDs), an denen die Top-k "
                          "der Policy in K gemeinsamen Welten zu Ende gespielt werden; 0 = aus")
@@ -228,6 +243,18 @@ def main(argv=None) -> int:
     meta = {k: v for k, v in start_ckpt.items() if k not in ("model_state", "optimizer_state")}
     del start_ckpt
 
+    round_w = None
+    if args.potential_round_weights:
+        if args.style_inputs or args.potential_round != "none" or args.potential_hull_w != 0:
+            raise SystemExit("--potential-round-weights ersetzt --potential-round/--potential-hull-w und "
+                             "vertraegt --style-inputs nicht (im Aufruf --potential-round none --potential-hull-w 0)")
+        rw = json.loads(pathlib.Path(args.potential_round_weights).read_text(encoding="utf-8"))
+        round_w = np.zeros((6, 4), dtype=np.float32)  # Index Runde 1..5; Spalten const, plates, rest, hull
+        for rk in range(1, 6):
+            w = rw[str(rk)]
+            round_w[rk] = [w["const"], w["plates"], w["rest"], w["hull"]]
+        print(f"Potential-Gewichte je Runde aus {args.potential_round_weights}: {round_w[1:].tolist()}", flush=True)
+
     n_tessa = int(args.tessa_games)
     n_main = args.n_envs - n_tessa
     if n_tessa < 0 or n_main < 2:
@@ -236,7 +263,8 @@ def main(argv=None) -> int:
         raise SystemExit("--excursion-prob muss in [0, 1) liegen")
 
     def make_env(n_games):
-        e = mosaic_rust.BatchEnv(n_games, planes_channels=planes_c, flat_width=flat_in,
+        e = mosaic_rust.BatchEnv(n_games, planes_channels=planes_c,
+                                 flat_width=flat_in - (STYLE_COLUMNS if args.style_inputs else 0),
                                  skip_forced=args.skip_forced, extended_nodes=args.extended_nodes,
                                  start_by_policy=args.start_by_policy, record_applied=False,
                                  threads=args.env_threads)
@@ -396,6 +424,12 @@ def main(argv=None) -> int:
         learner_seat = rng.integers(0, 2, size=n)
         # Arm S: Stil je Pool-Partie (-1 = keiner, 0 = lange Reihen, 1 = kurze); eigener Zufallsstrom,
         # damit der Hauptstrom ohne den Schalter unveraendert bleibt.
+        if args.style_inputs:
+            brng = np.random.default_rng([int(args.seed), int(update), 11])
+            betas = np.array([float(x) for x in args.style_betas.split(",")], dtype=np.float32)
+            hulls = np.array([float(x) for x in args.style_hulls.split(",")], dtype=np.float32)
+            style_beta = betas[brng.integers(0, betas.size, size=n)]
+            style_hull = hulls[brng.integers(0, hulls.size, size=n)]
         opp_style = np.full(n, -1, dtype=np.int64)
         style_stats = {"same": 0, "deviate": 0}
         opp_learn_stats = {"decisions": 0}
@@ -434,14 +468,35 @@ def main(argv=None) -> int:
             if not live.any():
                 return ob, live
             g = np.arange(offset, offset + n_e)
+            if args.style_inputs:
+                ob.flat = np.concatenate([ob.flat, np.stack([style_beta[g], style_hull[g]], axis=1)], axis=1)
             pot = np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
                                            args.potential_round == "estimate", args.potential_hull_w), dtype=np.float32).reshape(n_e, 2) \
                 if points_mode else None
+            if round_w is not None and points_mode:
+                # Arm W: Bestandteile wie potential_weight_fit.py, je Runde gewichtet.
+                sc = np.asarray(e.scores_unclamped(), dtype=np.float32).reshape(n_e, 2)
+                base = np.asarray(e.potentials(args.potential_alpha, False, False, 0.0), dtype=np.float32).reshape(n_e, 2)
+                est = np.asarray(e.potentials(args.potential_alpha, False, True, 0.0), dtype=np.float32).reshape(n_e, 2)
+                hl = np.asarray(e.potentials(args.potential_alpha, False, False, 1.0), dtype=np.float32).reshape(n_e, 2)
+                r = np.clip(ob.round.astype(np.int64), 1, 5)
+                pot_w_opp = (sc + round_w[r, 0][:, None] + round_w[r, 1][:, None] * (base - sc)
+                             + round_w[r, 2][:, None] * (est - base))
+                pot = pot_w_opp + round_w[r, 3][:, None] * (hl - base)
+            if args.style_inputs and points_mode:
+                # Das Potential ist linear im Huellengewicht (batch_env.rs, GameSlot::potential).
+                p0 = np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
+                                             args.potential_round == "estimate", 0.0), dtype=np.float32).reshape(n_e, 2)
+                p1 = np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
+                                             args.potential_round == "estimate", 1.0), dtype=np.float32).reshape(n_e, 2)
+                pot = p0 + style_hull[g][:, None] * (p1 - p0)
             # Gegner-Potential ohne Huellenterm (die Huelle lenkt nur den Lernenden).
             pot_opp = (np.asarray(e.potentials(args.potential_alpha, args.potential_round == "penalty",
                                                args.potential_round == "estimate", 0.0),
                                   dtype=np.float32).reshape(n_e, 2) if args.potential_hull_w != 0 else pot) \
                 if margin_mode else None
+            if round_w is not None and margin_mode:
+                pot_opp = pot_w_opp
             actions = np.full(n_e, -1, dtype=np.int64)
             is_learner = live & ((opp_kind[g] == SELF_PLAY) | (ob.to_move == learner_seat[g]))
             tt = time.monotonic()
@@ -466,6 +521,17 @@ def main(argv=None) -> int:
                         ph = ob.phase[idx]
                         cand = np.nonzero(((ph == api.PHASE_DRAFTING) | (ph == api.PHASE_TILING))
                                           & (ob.mask[idx].sum(axis=1) >= tk))[0]
+                        if cand.size and args.rollout_teacher_overflow_only:
+                            # Arm G: nur Drafting-Stellungen, deren Policy-argmax ueberlaeuft
+                            # (BatchEnv.drafting_overflow, Engine wendet den Zug auf einer Kopie an).
+                            cand = cand[ph[cand] == api.PHASE_DRAFTING]
+                            if cand.size:
+                                lg_c = logits[cand].masked_fill(~mask_t[cand], pm.MASK_FILL)
+                                amax = lg_c.argmax(dim=1).cpu().numpy()
+                                ovf = np.asarray(env.drafting_overflow([int(idx[j]) for j in cand],
+                                                                      [int(x) for x in amax]), dtype=bool)
+                                teach_stats["overflow_states"] = teach_stats.get("overflow_states", 0) + int(ovf.sum())
+                                cand = cand[ovf]
                         if cand.size:
                             cand = cand[teach_rng.random(cand.size) < args.rollout_teacher_prob]
                         if cand.size:
@@ -713,7 +779,7 @@ def main(argv=None) -> int:
                     rew_o[-1] = float(final_unclamped[g, 1 - s]) * args.points_scale - q_c[-1]
                     adv_o, ret_o = pm.compute_gae(rew_o, value_opp_arr[chunk].astype(np.float64), 0.0,
                                                   args.gamma, args.gae_lambda, cut_c)
-                    adv = adv - args.margin_beta * adv_o
+                    adv = adv - (float(style_beta[g]) if args.style_inputs else args.margin_beta) * adv_o
                     ret_opp_arr[chunk] = ret_o
             else:
                 adv, ret = pm.terminal_trajectory_gae(value_arr[chunk], float(outcome[g, s]),

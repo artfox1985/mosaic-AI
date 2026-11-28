@@ -1766,6 +1766,32 @@ impl BatchEnv {
         Ok(())
     }
 
+    /// Ueberlaeuft Entscheidung `ids[k]` in Partie `indices[k]`? Arm G von
+    /// `PREREG_entity_closeout_arms.md`: auf einer Kopie angewendet, Ueberlauf = die Strafleiste
+    /// des Ziehenden haelt danach MEHR Steine (`broken_tiles`; der Startspieler-Marker ist ein
+    /// eigenes Feld und zaehlt nicht). Keine Regel-Auslegung, die Engine wendet den Zug selbst an.
+    /// `false`, wenn die ID in der Partie nicht legal ist. Das Original bleibt unveraendert.
+    fn drafting_overflow(&self, indices: Vec<usize>, ids: Vec<usize>) -> PyResult<Vec<bool>> {
+        if indices.len() != ids.len() {
+            return Err(PyValueError::new_err("drafting_overflow: indices und ids verschieden lang"));
+        }
+        let mut out = Vec::with_capacity(indices.len());
+        for (&i, &id) in indices.iter().zip(ids.iter()) {
+            self.check_index(i)?;
+            let slot = &self.slots[i];
+            let Some((_, choice)) = slot.choices.iter().find(|(cid, _)| *cid == id) else {
+                out.push(false);
+                continue;
+            };
+            let pi = slot.game.state.current_player;
+            let before = slot.game.state.players[pi].broken_tiles.len();
+            let mut fork = slot.fork_with_rng(0);
+            fork.apply_choice(choice.clone(), false);
+            out.push(fork.game.state.players[pi].broken_tiles.len() > before);
+        }
+        Ok(out)
+    }
+
     /// 1-Ply-Vorausschau (P3b, `GameSlot::successors`) fuer die Partien `indices`.
     /// Rueckgabe `(counts, ids, planes, flat, sign, terminal)`: je Partie die Zahl ihrer
     /// Kandidaten (0 = Zustand ohne Vorausschau), dann je Kandidat in dieser Reihenfolge

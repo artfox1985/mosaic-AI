@@ -266,6 +266,8 @@ def rollout_choose(model, env, env_r, ob, idx, n_actions, device, flat_in, seed,
                 sib_log["flat"].append(c[2])
                 sib_log["same_mover"].append(c[3])
                 sib_log["done"].append(c[4])
+                sib_log["pot_own"].append(c[5])
+                sib_log["pot_opp"].append(c[6])
                 sib_log["margin"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 0].astype(np.float32))
                 sib_log["own"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 1].astype(np.float32))
                 sib_log["opp"].append(res[pos + r * n_worlds:pos + (r + 1) * n_worlds, 2].astype(np.float32))
@@ -353,6 +355,9 @@ def main(argv=None) -> int:
     ap.add_argument("--name-b", default=None, help="Modellname von B im Partie-Log (Default: Dateiname)")
     ap.add_argument("--log-games", action="store_true",
                     help="Engine-Log je Partie ins Artefakt (Standard-Kennzahlen)")
+    ap.add_argument("--a-style", default=None,
+                    help="Arm B (PREREG_entity_closeout_arms.md): A hat zwei Stil-Spalten am Ende der Flach-Eingabe; "
+                         "Werte 'beta,huelle' (z.B. 1.0,0.25), die Umgebung liefert die Breite ohne sie")
     ap.add_argument("--log-critic", action="store_true",
                     help="je Entscheid jeder Netz-Seite Punkte- und Gegner-Kopf (Sicht des Ziehenden, mal 100) "
                          "mitschreiben, dazu die ungeklemmten Endstaende; Datei <out>_critic.npz "
@@ -382,7 +387,7 @@ def main(argv=None) -> int:
     rollout_counter = 0
     env_r = None
     sib_keys = ("state", "rank", "action", "phase", "round", "planes", "flat", "same_mover", "done",
-                "margin", "own", "opp")
+                "margin", "own", "opp", "pot_own", "pot_opp")
     sib_log = {k: [] for k in sib_keys} if (args.rollouts_a and args.rollout_sibling_log) else None
     t_tiling = args.temperature if args.temperature_tiling is None else args.temperature_tiling
     t_other = args.temperature if args.temperature_other is None else args.temperature_other
@@ -394,16 +399,26 @@ def main(argv=None) -> int:
     gen = torch.Generator(device=device)
     gen.manual_seed(args.seed)
     net_a, fa, pa = load_net(args.a, device)
+    a_style = None
+    if args.a_style:
+        a_style = np.array([float(x) for x in args.a_style.split(",")], dtype=np.float32)
+        if a_style.size != 2:
+            raise SystemExit("--a-style braucht genau zwei Werte: beta,huelle")
+        if args.rollouts_a or args.lookahead_a:
+            raise SystemExit("--a-style nicht mit Rollouts oder Vorausschau")
+    # Umgebungsbreite von A ohne Stil-Spalten; das Netz bekommt sie nach `observe` angehaengt, `fa` bleibt
+    # die Netzbreite (Kuerzung in `choose`).
+    fa_env = fa - (a_style.size if a_style is not None else 0)
     if args.b_tessa:
         if args.tiling_b != "net" or args.b_temperature is not None:
             raise SystemExit("--b-tessa vertraegt weder --tiling-b noch --b-temperature")
         net_b, fb = None, None
-        fe = fa
+        fe = fa_env
     else:
         net_b, fb, pb = load_net(args.b, device)
         if pa != pb:
             raise SystemExit(f"Planes-Kanaele verschieden: A {pa}, B {pb}")
-        fe = env_flat_width(fa, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
+        fe = env_flat_width(fa_env, fb, mosaic_rust.BatchEnv.flat_blocks_for_width)
     phase_bits = {"start": 1, "drafting": 2, "tiling": 4}
     a_mask = 0
     for ph in [x for x in args.a_tessa_phases.split(",") if x]:
@@ -457,6 +472,8 @@ def main(argv=None) -> int:
         loop_steps = 0
         while True:
             ob = api.observe(env)
+            if a_style is not None:
+                ob.flat = np.concatenate([ob.flat, np.tile(a_style, (ob.flat.shape[0], 1))], axis=1)
             live = ~ob.done
             if not live.any():
                 break
