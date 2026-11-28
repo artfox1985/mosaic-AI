@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viel stilunabhaengiges Spielverstaendnis (Punkte machen, Gegner stoeren) steckt in den suchfreien Entity-Netzen, und traegt ein Aufbau aus Basis plus Spezialist weiter als PPO gegen sich selbst? | Beleg: vorregistriert 2026-11-28; Stufe 0 (Panel-Diagnose) vor Bau und Lauf, Leseregeln par.6; Stufen 1 und 2 nur skizziert. -->
+<!-- STATUS: UEBERHOLT | Frage: Wie viel stilunabhaengiges Spielverstaendnis steckt in den suchfreien Entity-Netzen, und traegt Basis plus Spezialist weiter als PPO gegen sich selbst? | Beleg: Projekt am 2026-11-28 beendet (Nutzer) vor dem Lauf von Stufe 0; nichts gemessen (par.9). -->
 # Basis plus Spezialist
 
 ## par.1 Anlass und Idee (Nutzer 2026-11-28)
@@ -170,3 +170,7 @@ Stufe 0 ist eine Diagnose; sie waehlt die Richtung von Stufe 1, sie promotet nic
 ## par.8 Ergebnisse
 
 (noch keine)
+
+## par.9 Projektende (2026-11-28)
+
+Nutzer 2026-11-28: *"Wir beenden das projekt nun."* Die Linie wird nicht weiter verfolgt; die Datei bleibt als Protokoll liegen. Stufe 0 ist nie gelaufen; der Bau `--log-critic-a/b` und `tools/probes/panel_skill_decomposition.py` liegen ungelaufen im Baum.

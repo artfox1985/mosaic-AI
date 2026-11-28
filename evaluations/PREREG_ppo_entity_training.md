@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400, und lernt es dabei das Tiling, das heute nie gelernt wird? | Beleg: P3-Diagnose 2 (K2 u3874, par.9.13): untere SPRT-Schranke, Rueckstand -7,8 statt -20,3 Punkte; Rest Strafleiste und Platten. Weitertraining bis u4374 (par.9.14): +0,98 Punkte gegen u3874 (SE 0,52), kein Nachweis, Zuwachs flacht ab; u4374 ist M1-Kandidat. -->
+<!-- STATUS: UEBERHOLT | Frage: Schlaegt ein mit Tessa angelerntes und per PPO weitertrainiertes Entity-Netz OHNE Suche Tessa @400? | Beleg: Projekt am 2026-11-28 beendet (Nutzer), P3 nie bestanden: bester Stand K2 u3874 gegen Tessa 32:68 Partien, -7,8 Punkte je Partie (par.9.13); Tessa bleibt Champion (par.10). -->
 
 # Vorregistrierung: PPO fuer die Entity-Linie, nach der ersten Generation
 
@@ -1413,3 +1413,7 @@ der Lernrate (heute konstant 2e-5, `ppo_train.py:67`), nicht vorregistriert.
 von 04:07 bis gegen 06:00 lief ein Spiel auf derselben GPU, Updates dort 60-420 s; davor und danach
 43-50 s je Update (Log in der Kette). Match 159,6 s (0,080 s je Partie), Spiel zu der Zeit beendet
 (GPU-Last 0 % um 07:38, Zeitpunkt des Endes nicht gemessen).
+
+## par.10 Projektende (2026-11-28)
+
+Nutzer 2026-11-28: *"Wir beenden das projekt nun."* Die Linie wird nicht weiter verfolgt; die Datei bleibt als Protokoll liegen. Endstand: P3 nie bestanden. Bestes gemessenes Netz gegen Tessa @400 ohne Suche ist K2 u3874 (par.9.13: 32:68 Partien, -7,8 Punkte je Partie); u4374 legte gegen u3874 +0,98 Punkte zu (par.9.14, kein Nachweis). Tessa bleibt Champion.

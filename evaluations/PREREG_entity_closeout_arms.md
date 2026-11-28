@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt einer der letzten offenen Hebel der Entity-Linie (Tessa im Pool, kuerzerer GAE-Horizont, abklingende Lernrate, Stil-Gegner, Lernen auf Gegnerzuegen, gezielter Lehrer, Stil-Eingabe) gegen Tessa @400 mehr als reines PPO bei gleicher Wanduhr? | Beleg: vorregistriert 2026-11-28 vor den Laeufen; gemeinsames Protokoll par.3, Leseregeln par.5; danach Abschluss der Linie. -->
+<!-- STATUS: UEBERHOLT | Frage: Traegt einer der letzten offenen Hebel der Entity-Linie gegen Tessa @400 mehr als reines PPO bei gleicher Wanduhr? | Beleg: Projekt am 2026-11-28 beendet (Nutzer), Phase 1 abgebrochen; Arm C bei Update 4549 von 4874 angehalten, kein Arm gegen Tessa gemessen (par.9). -->
 # Abschluss der Entity-Linie: die letzten Arme
 
 ## par.1 Auftrag
@@ -92,6 +92,26 @@ T kostet je Update mehr und bekommt dafuer weniger Updates.
     Abstand zum Schnappschuss (Referenz ist dessen Verhaltens-logp), kein Mass der Schrittweite.
 - Kette Phase 1: `tools/chains/entity_closeout_phase1.ps1` (C, L, T, D, S, O), Ausgabe
   `evaluations/artifacts/closeout/<Arm>/`.
+- Kette Phase 1 gestartet 2026-11-28 13:39 (Terminal-Tab), Reihenfolge C, L, T, D, S, O.
+- **Wanduhr von Arm C gebremst** 2026-11-28 rund 15:25-15:32 (Updates um 4510-4520): daneben lief
+  EIN CPU-Auftrag (`potential_weight_fit.py`, 2 Threads, 94 s Hauptlauf plus zwei Rauchlaeufe zu
+  5 s), erlaubt nach `docs/working_rules.md` (Auslastung). Ergebnisse unberuehrt (Budget in
+  Updates), nur die s je Update dieser Zeilen.
+- **Bau fuer Phase 2, waehrend Phase 1 geschrieben (nicht kompiliert, nicht gelaufen):**
+  - G: `BatchEnv.drafting_overflow(indices, ids)` (`engine/src/batch_env.rs`, Zug auf einer Kopie,
+    Ueberlauf = mehr Steine in `broken_tiles` des Ziehenden; der Startspieler-Marker ist ein eigenes
+    Feld) und `ppo_train.py --rollout-teacher-overflow-only`. Engine-Bau, Tests und Anker-Drift
+    erst nach Phase 1.
+  - B: `tools/ppo/add_style_inputs.py` (zwei Null-Spalten an `flat_branch.0.weight`, PPO-Zustand
+    entfernt), `ppo_train.py --style-inputs` (beta und Huelle je Partie, Potential linear im
+    Huellengewicht kombiniert), `nosearch_match.py --a-style 1.0,0.25`. Abweichung vom Protokoll,
+    vor dem Lauf hingenommen: B startet ohne `--resume` (frischer Optimierer, Pool nur Startnetz,
+    KL-Anker auf das verbreiterte u4374), weil die Pool-Schnappschuesse der Linie die alte Breite
+    haben.
+  - 1e: Potential beider Seiten je Kandidat im Geschwister-Log (`rollout_teacher.run_rollouts`,
+    Felder `pot_own`, `pot_opp`; alpha 1,0, faellige Strafe, Huelle 0,25 wie das Rezept).
+  - Panel: `tools/probes/panel_skill_decomposition.py` (additives Modell, Block-Bootstrap, Reste,
+    Kritiker je Netz und Gegner); Probelauf auf den Abnahme-Artefakten funktioniert.
 
 ## par.7 Kosten (`[HERGELEITET]`, nicht gemessen)
 
@@ -102,3 +122,7 @@ plus P3: zusammen rund 3 Tage Maschinenzeit.
 ## par.8 Ergebnisse
 
 (noch keine)
+
+## par.9 Projektende (2026-11-28)
+
+Nutzer 2026-11-28: *"Wir beenden das projekt nun."* Die Linie wird nicht weiter verfolgt; die Datei bleibt als Protokoll liegen. Stand beim Abbruch: Phase 1 lief, Arm C (Kontrolle, reines Rezept) bei Update 4549 von 4874 angehalten, Checkpoints bis `ppo_u04549.pth` in `artifacts/closeout/C/`. Die Arme L, T, D, S und O sind nie gestartet, gegen Tessa wurde aus dieser Kette nichts gemessen. Gebaut, aber nie gelaufen: `BatchEnv.drafting_overflow` (Arm G, kompiliert per `cargo check`, nicht im Wheel), Stil-Eingabe (`tools/ppo/add_style_inputs.py`, `--a-style`), Potentiale in den Geschwister-Logs.
