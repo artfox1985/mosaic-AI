@@ -425,6 +425,15 @@ pub mod selfplay_profile {
         TilingSolver,
         BootstrapValue,
         TotalSelfplay,
+        /// Merkmalsbau `features::features_for_net` (2026-11-30, Self-Play-
+        /// Kostenprofil fuer die Entity-Linie). Reine Diagnose.
+        FeatureBuild,
+        /// Wurzel-Determinisierung `net_mcts::determinize_hidden_information_for`.
+        Determinize,
+        /// Eine Gumbel-Baumsuche `net_mcts::build_gumbel_tree_inner_for`
+        /// (aeusserster Aufruf; verschachtelte Suchen zaehlen nicht doppelt,
+        /// sondern nur in `gumbel_search_nested_calls`).
+        GumbelSearch,
     }
 
     /// Kontext für die thread-lokale Verschachtelungs-Erkennung (siehe
@@ -434,11 +443,22 @@ pub mod selfplay_profile {
     enum SelfplayContext {
         Round5,
         Bootstrap,
+        Search,
     }
 
     thread_local! {
         static CONTEXT_STACK: RefCell<Vec<SelfplayContext>> = RefCell::new(Vec::new());
+        /// Je offenem Messpunkt die Summe der Dauern seiner direkten Kinder.
+        static CHILD_STACK: RefCell<Vec<u64>> = RefCell::new(Vec::new());
     }
+
+    /// Exklusive Zeit je Kategorie (Index = `SelfplayCat as usize`).
+    const N_CATS: usize = 8;
+    static EXCLUSIVE_NS: [AtomicU64; N_CATS] = [const { AtomicU64::new(0) }; N_CATS];
+    const CAT_NAMES: [&str; N_CATS] = [
+        "net_inference", "round5_alphabeta", "tiling_solver", "bootstrap_value", "total_selfplay",
+        "feature_build", "determinize", "gumbel_search",
+    ];
 
     fn context_contains(ctx: SelfplayContext) -> bool {
         CONTEXT_STACK.with(|s| s.borrow().iter().any(|c| *c == ctx))
@@ -454,6 +474,21 @@ pub mod selfplay_profile {
     static BOOTSTRAP_VALUE_CALLS: AtomicU64 = AtomicU64::new(0);
     static TOTAL_SELFPLAY_NS: AtomicU64 = AtomicU64::new(0);
     static TOTAL_SELFPLAY_CALLS: AtomicU64 = AtomicU64::new(0);
+    static FEATURE_BUILD_NS: AtomicU64 = AtomicU64::new(0);
+    static FEATURE_BUILD_CALLS: AtomicU64 = AtomicU64::new(0);
+    static DETERMINIZE_NS: AtomicU64 = AtomicU64::new(0);
+    static DETERMINIZE_CALLS: AtomicU64 = AtomicU64::new(0);
+    static GUMBEL_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static GUMBEL_SEARCH_CALLS: AtomicU64 = AtomicU64::new(0);
+    static GUMBEL_SEARCH_NESTED_CALLS: AtomicU64 = AtomicU64::new(0);
+    // Teilmengen von `gumbel_search_ns` (Zeit der jeweiligen Kategorie, die
+    // INNERHALB einer Gumbel-Suche lief).
+    static NET_INFERENCE_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static FEATURE_BUILD_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static TILING_SOLVER_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static DETERMINIZE_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static BOOTSTRAP_VALUE_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
+    static ROUND5_ALPHABETA_INSIDE_SEARCH_NS: AtomicU64 = AtomicU64::new(0);
 
     // Zusatzzähler für die dokumentierte Überschneidung (siehe Modulkopf).
     static TILING_SOLVER_INSIDE_ROUND5_NS: AtomicU64 = AtomicU64::new(0);
@@ -467,6 +502,9 @@ pub mod selfplay_profile {
             SelfplayCat::TilingSolver => (&TILING_SOLVER_NS, &TILING_SOLVER_CALLS),
             SelfplayCat::BootstrapValue => (&BOOTSTRAP_VALUE_NS, &BOOTSTRAP_VALUE_CALLS),
             SelfplayCat::TotalSelfplay => (&TOTAL_SELFPLAY_NS, &TOTAL_SELFPLAY_CALLS),
+            SelfplayCat::FeatureBuild => (&FEATURE_BUILD_NS, &FEATURE_BUILD_CALLS),
+            SelfplayCat::Determinize => (&DETERMINIZE_NS, &DETERMINIZE_CALLS),
+            SelfplayCat::GumbelSearch => (&GUMBEL_SEARCH_NS, &GUMBEL_SEARCH_CALLS),
         };
         ns.fetch_add(elapsed_ns, Ordering::Relaxed);
         calls.fetch_add(1, Ordering::Relaxed);
@@ -502,23 +540,55 @@ pub mod selfplay_profile {
             // Kein `Instant::now()` im Aus-Zustand -- siehe Modulkopf-Doku.
             return f();
         }
+        // Verschachtelte Gumbel-Suche: nur zaehlen, nicht doppelt buchen.
+        if cat == SelfplayCat::GumbelSearch && context_contains(SelfplayContext::Search) {
+            GUMBEL_SEARCH_NESTED_CALLS.fetch_add(1, Ordering::Relaxed);
+            return f();
+        }
         let push_ctx = match cat {
             SelfplayCat::Round5Alphabeta => Some(SelfplayContext::Round5),
             SelfplayCat::BootstrapValue => Some(SelfplayContext::Bootstrap),
+            SelfplayCat::GumbelSearch => Some(SelfplayContext::Search),
             _ => None,
         };
         if let Some(ctx) = push_ctx {
             CONTEXT_STACK.with(|s| s.borrow_mut().push(ctx));
         }
+        CHILD_STACK.with(|s| s.borrow_mut().push(0));
         let start = Instant::now();
         let out = f();
         let elapsed_ns = start.elapsed().as_nanos() as u64;
+        // Exklusive Zeit (ohne verschachtelte Messpunkte): ergibt eine
+        // ueberschneidungsfreie Zerlegung von total_selfplay_ns (2026-11-30).
+        let children_ns = CHILD_STACK.with(|s| {
+            let mut st = s.borrow_mut();
+            let mine = st.pop().unwrap_or(0);
+            if let Some(parent) = st.last_mut() {
+                *parent += elapsed_ns;
+            }
+            mine
+        });
+        EXCLUSIVE_NS[cat as usize].fetch_add(elapsed_ns.saturating_sub(children_ns), Ordering::Relaxed);
         if push_ctx.is_some() {
             CONTEXT_STACK.with(|s| {
                 s.borrow_mut().pop();
             });
         }
         add_base_counter(cat, elapsed_ns);
+        if cat != SelfplayCat::GumbelSearch && context_contains(SelfplayContext::Search) {
+            let inside: Option<&'static AtomicU64> = match cat {
+                SelfplayCat::NetInference => Some(&NET_INFERENCE_INSIDE_SEARCH_NS),
+                SelfplayCat::FeatureBuild => Some(&FEATURE_BUILD_INSIDE_SEARCH_NS),
+                SelfplayCat::TilingSolver => Some(&TILING_SOLVER_INSIDE_SEARCH_NS),
+                SelfplayCat::Determinize => Some(&DETERMINIZE_INSIDE_SEARCH_NS),
+                SelfplayCat::BootstrapValue => Some(&BOOTSTRAP_VALUE_INSIDE_SEARCH_NS),
+                SelfplayCat::Round5Alphabeta => Some(&ROUND5_ALPHABETA_INSIDE_SEARCH_NS),
+                _ => None,
+            };
+            if let Some(c) = inside {
+                c.fetch_add(elapsed_ns, Ordering::Relaxed);
+            }
+        }
         match cat {
             SelfplayCat::NetInference => {
                 if context_contains(SelfplayContext::Round5) {
@@ -606,6 +676,18 @@ pub mod selfplay_profile {
         TILING_SOLVER_INSIDE_ROUND5_NS.store(0, Ordering::Relaxed);
         NET_INFERENCE_INSIDE_ROUND5_NS.store(0, Ordering::Relaxed);
         NET_INFERENCE_INSIDE_BOOTSTRAP_NS.store(0, Ordering::Relaxed);
+        for c in EXCLUSIVE_NS.iter() {
+            c.store(0, Ordering::Relaxed);
+        }
+        for c in [
+            &FEATURE_BUILD_NS, &FEATURE_BUILD_CALLS, &DETERMINIZE_NS, &DETERMINIZE_CALLS,
+            &GUMBEL_SEARCH_NS, &GUMBEL_SEARCH_CALLS, &GUMBEL_SEARCH_NESTED_CALLS,
+            &NET_INFERENCE_INSIDE_SEARCH_NS, &FEATURE_BUILD_INSIDE_SEARCH_NS,
+            &TILING_SOLVER_INSIDE_SEARCH_NS, &DETERMINIZE_INSIDE_SEARCH_NS,
+            &BOOTSTRAP_VALUE_INSIDE_SEARCH_NS, &ROUND5_ALPHABETA_INSIDE_SEARCH_NS,
+        ] {
+            c.store(0, Ordering::Relaxed);
+        }
     }
 
     /// Baut den vollständigen JSON-Snapshot (PyO3-Bindung `selfplay_profile_json`
@@ -656,6 +738,27 @@ pub mod selfplay_profile {
             "net_inference_inside_bootstrap_ns": net_in_bootstrap,
             "round5_bookkeeping_ns": round5_ns.saturating_sub(tiling_in_round5).saturating_sub(net_in_round5),
             "bootstrap_nonnet_ns": bootstrap_ns.saturating_sub(net_in_bootstrap),
+            // 2026-11-30: Merkmalsbau, Determinisierung, Gumbel-Suche plus
+            // deren Teilmengen innerhalb der Suche (siehe SelfplayCat-Doku).
+            "feature_build_ns": FEATURE_BUILD_NS.load(Ordering::Relaxed),
+            "feature_build_calls": FEATURE_BUILD_CALLS.load(Ordering::Relaxed),
+            "determinize_ns": DETERMINIZE_NS.load(Ordering::Relaxed),
+            "determinize_calls": DETERMINIZE_CALLS.load(Ordering::Relaxed),
+            "gumbel_search_ns": GUMBEL_SEARCH_NS.load(Ordering::Relaxed),
+            "gumbel_search_calls": GUMBEL_SEARCH_CALLS.load(Ordering::Relaxed),
+            "gumbel_search_nested_calls": GUMBEL_SEARCH_NESTED_CALLS.load(Ordering::Relaxed),
+            "net_inference_inside_search_ns": NET_INFERENCE_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            "feature_build_inside_search_ns": FEATURE_BUILD_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            "tiling_solver_inside_search_ns": TILING_SOLVER_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            "determinize_inside_search_ns": DETERMINIZE_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            "bootstrap_value_inside_search_ns": BOOTSTRAP_VALUE_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            "round5_alphabeta_inside_search_ns": ROUND5_ALPHABETA_INSIDE_SEARCH_NS.load(Ordering::Relaxed),
+            // Exklusive Zeiten: summieren sich (bis auf Zeit ausserhalb jeder
+            // Partie) genau zu total_selfplay_ns; "total_selfplay" ist der Rest
+            // der Partieschleife ohne alle anderen Messpunkte.
+            "exclusive_ns": CAT_NAMES.iter().enumerate()
+                .map(|(i, n)| (n.to_string(), serde_json::json!(EXCLUSIVE_NS[i].load(Ordering::Relaxed))))
+                .collect::<serde_json::Map<String, serde_json::Value>>(),
         })
         .to_string()
     }

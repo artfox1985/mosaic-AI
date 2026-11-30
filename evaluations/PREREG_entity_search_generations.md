@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig: K1-K5 und K7 gebaut, Anker GRUEN (par.10.1-10.6); Korpus fuer g1 korrigiert (par.10.5). Offen: Regelfrage F1, g1-Training. -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig (par.10.1-10.6), tract 0.23 auf main (par.10.11), g1 trainiert (par.10.9). Eigene Entity-Inferenz (MOSAIC_ENTITY_NATIVE, Default aus): Self-Play @400 3,31 statt 5,07 s je Partie (par.10.12). Offen: Regelfrage F1, Wahl g1. -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -246,6 +246,35 @@ Loeschen des toten Python-Codes.
   hier nachtragen.
 - **Diagnose (kein Tor):** g1 und g1 mit Afterburner @400 gegen Tessa @400, gepaart,
   Blockgroesse 5; dazu g1 gegen g1 mit Afterburner (traegt der Afterburner?).
+
+## par.6b Vorstufe der Self-Plays mit g1: Sims-Zahl des Schwarms
+
+Nutzer 2026-11-30: *"ja, nimm das als vorstufe auf. ist ein wichtiger punkt fuer die g1 self plays"*.
+
+**Frage:** Bei welcher Sims-Zahl ist die Suche mit g1 dem rohen g1-Netz beim Wert voraus? Nur dort
+traegt der Suchwert der Wurzel (30 % im Wertziel, lambda 0,7) und damit der Schwarm.
+
+**Kriterium (wie `PREREG_v35_window.md` par.11d):** `tools/checkpoint_val_eval.py`, Block
+`root_q_compare`: auf identischen Zustaenden Brier des rohen Netzes gegen Brier von
+`(root_q + 1) / 2`, je Runde 1-5, diff = Netz minus root_q (positiv = Suche besser), CI
+Block-Bootstrap ueber Dateien. Gewaehlt wird die KLEINSTE Sims-Zahl, bei der die Suche in allen
+Runden 1-4 besser ist (CI ohne 0). Runde 5 wird berichtet, entscheidet nicht: dort sucht das Netz mit eigenem, festem R5-Budget
+(v35: 400 R5-Sims unabhaengig von der Stufe, `PREREG_v35_window.md` par.6 Punkt 2), die Stufen
+unterscheiden sich dort also nicht. "Runde 5 per Netz" heisst Netzsuche statt exaktem Loeser, nicht
+rohes Netz.
+
+**Lauf:** je Stufe 200 Partien mit dem gewaehlten g1-Stand unter der Tessa-Spec (K-Korrekturen
+aktiv), Stufen @50, @100, @200, @400, gleiche Seeds je Stufe; Schwarm-Einstellungen (Abweichungen
+Weg C, Ausfluege) wie die Schwarm-Klassen aus `models/v35_b02.recipe.json`. Vorher: g1-Stand gewaehlt
+(par.10.9) und die Kosten je Partie aus der Inferenz-Messung bekannt; Laufzeiten ins Artefakt.
+
+**Hintergrund 2D (nicht uebertragbar):** @100 war die Suche in Runde 1 schlechter als das Netz und
+bis Runde 3 nicht besser, @400 ab Runde 2 klar voraus; daraufhin b02 komplett @400 (par.11d/12).
+
+**Mit dazu (Fenster der zweiten Generation):** ob das Entity-Netz mehr Wertdaten braucht oder ob
+der steigende Val-Brier von g1 eine Verteilungsverschiebung ist, trennt eine zusaetzliche Validierung
+auf zurueckgehaltenen v34-b01-Dateien (`checkpoint_val_eval.py`); beide Val-Saetze schlechter =
+Datenmangel (mehr Schwarm), nur der Tessa-Satz schlechter = Verschiebung (passender Lehrer, DAgger).
 
 ## par.7 Stufe 2: Generationen
 
@@ -498,6 +527,53 @@ Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
   g1 (`alphazero_entity-g1k_best.onnx`) laedt.
 - Naechster Schritt (Nutzer 2026-11-30): eigene Inferenz fuer das Entity-Netz bauen und gegen tract
   0.23 und ONNX Runtime messen, danach allgemein das Self-Play auf Beschleunigung untersuchen.
+
+### par.10.12 Eigene Entity-Inferenz und Self-Play-Kostenprofil (2026-11-30, nicht committet)
+
+**Bau.** `engine/src/entity_infer.rs`, Schalter `MOSAIC_ENTITY_NATIVE=1` (Default AUS; `net.rs`
+`entity_native_enabled`, Eintrag in `knob_registry.rs`). Gewichte aus derselben ONNX-Datei ueber den
+Protobuf-Leser von tract-onnx (`Framework::proto_model_for_path`); die anonymen, transponierten
+MatMul-Gewichte des Token-Trunks (`onnx::MatMul_357` usw.) werden ueber den Graphen ihrer Rolle
+zugeordnet (MatMul -> Add mit benanntem Bias), von torch zusammengelegte Initializer ueber die
+`Identity`-Aliase. BN in die Gemm-Gewichte eingefaltet. Lineare Schichten mit beim Laden gepackten
+16er-Paneelen, AVX2/FMA zur Laufzeit erkannt (sonst skalar), Attention je Kopf mit eigener
+exp-Naeherung. Haken in allen `Net::eval*` (ORT-CUDA behaelt Vorrang); beim Laden Selbstpruefung
+gegen tract auf vier synthetischen Eingaben (Toleranz 1e-3), Fehler statt stillem Rueckfall.
+Kein Gewichts-Export in `export_onnx.py`: eine zweite Datei je Modell koennte gegen das ONNX driften.
+
+**Paritaet** (`evaluations/artifacts/entity_infer_parity_bench.json`): n = 1.200 Zustaende,
+Grundmenge Records aus `selfplay_v35-b16-policy-s400_*` (hoechstens 12 je Datei, 939 Drafting, 261
+Tiling), Einheit absolute Abweichung je Ausgabewert; Toleranz vorher 1e-3. Max. Abweichung
+policy-Logits 4,58e-5 (498.000 Werte), value 7,6e-6, points 6,4e-6, opp_points 6,6e-6; Batch 32
+gleich. BESTANDEN.
+
+**Durchsatz einthreadig** (dasselbe Artefakt; Einheit Netz-Auswertungen je s, ein Thread):
+
+| Batch | tract 0.23 | nativ | ORT 1.27 CPU (Python, 1 Thread) |
+| --- | --- | --- | --- |
+| 1 | 1.888 (530 us) | 4.658 (215 us) | 2.079 (481 us) |
+| 8 | 3.043 | 7.540 | 4.579 |
+| 32 | 3.224 | 7.371 | 5.176 |
+
+**Self-Play @400** (`selfplay_cost_profile_{tessa2d_tract,entity_g1k_tract,entity_g1k_native}.json`,
+`tools/probes/selfplay_cost_profile.py`): je 150 Partien, Grundmenge Klasse policy-s400 aus
+`models/entity_gen1_tessa.recipe.json` mit Spec `v35-b16_brierbest.spec.json`, 10 Threads,
+chunk 10, gleiche Seed-Basis 20269300; Einheit s Wanduhr je Partie.
+
+| Netz / Pfad | s je Partie | Netz-Aufrufe je Partie | us je Aufruf unter Last |
+| --- | --- | --- | --- |
+| Tessa 2D, tract | 4,265 | 48.945 | 555 |
+| Entity g1k, tract | 5,073 | 49.828 | 663 |
+| Entity g1k, nativ | 3,314 | 49.834 | 323 |
+
+Nativ gegen tract: Faktor 1,53 je Partie (-35 %), schneller als Tessa unter tract. Kostenposten
+(exklusive Zeit, Anteil an der Summe der Partiedauern ueber alle Threads): Netz 76,0 / 80,2 /
+64,4 %, Tiling-Loeser 10,7 / 9,3 / 17,1 %, Suche eigen 7,1 / 5,4 / 8,8 %, Merkmalsbau 2,5 / 2,2 /
+3,4 %, Bootstrap ohne Netz 1,9 / 1,7 / 3,2 %, Rest 1,8 / 1,4 / 3,2 %, Determinisierung 0,0 %.
+Punkte je Seite 45,29 (tract) gegen 45,35 (nativ), |Margin| 16,13 / 16,16 (keine Signifikanzaussage,
+nur Plausibilitaet). Die Profilkategorien `FeatureBuild`, `Determinize`, `GumbelSearch` und die
+exklusiven Zeiten (`exclusive_ns`) sind fuer diese Messung in `profiling.rs` ergaenzt (nur bei
+`MOSAIC_PROFILE_SELFPLAY=1` aktiv).
 
 ### par.10.9 g1 trainiert (2026-11-30)
 

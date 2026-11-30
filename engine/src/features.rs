@@ -2005,7 +2005,10 @@ pub fn state_to_features_2d_direct(state: &GameState) -> Vec<f32> {
 /// geladen), kein regulärer Laufzeitfall. Harter Panic statt stillem
 /// Fallback, konsistent mit `detect_layout`s Fehlerphilosophie.
 pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
-    features_for_layout(net.layout(), state)
+    // Self-Play-Kostenprofil (profiling.rs, Kategorie FeatureBuild).
+    crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::FeatureBuild, || {
+        features_for_layout(net.layout(), state)
+    })
 }
 
 /// Reine Dispatch-Logik hinter [`features_for_net`], von der ONNX-Datei

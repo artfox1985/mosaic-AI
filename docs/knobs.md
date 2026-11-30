@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 158 Knoepfe (71 aktiv, 84 diagnose, 3 tot, 0 geplant).
+Stand: 160 Knoepfe (71 aktiv, 86 diagnose, 3 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -256,6 +256,8 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_AGGR_SIDE_EPS` | ungesetzt (= Blend-Modus) | diagnose | ENTSCHIEDEN | Klasse S, Modus B (lexikografischer Stoerer an der Wurzel): Budget eps in [0, 1] an eigenem Siegwert (self_play.rs aggr_side_eps). Gesetzt mit MOSAIC_AGGR_SIDE=1: kein Blend am Blatt (SearchConfig aggr_eps, aggr_w = 0), die Suche fuehrt je Knoten die prognostizierten Endpunkte des Gegners des Stoerers mit (net_mcts.rs disruptor_opp_points), und an der Wurzel waehlt der Stoerer unter den Halving-Ueberlebenden mit Q_own(base) - eps <= Q_own <= Q_own(base) den Zug mit den wenigsten Gegnerpunkten, base = Zug der Bestands-Wahl (RootOwnStats::disruptor_pick, par.5c2). Record-Felder aggr_opp_drop_pts und aggr_switched. Nicht zusammen mit MOSAIC_AGGR_SIDE_LAMBDA oder einem gesetzten MOSAIC_AGGR_SIDE_W (aggr_side_params lehnt ab). BEWUSST ohne Default (Laufvariable der Sonde S4b) | PREREG_asymmetric_selfplay.md par.5c/par.5c2 |
 | `MOSAIC_AGGR_SIDE_LAMBDA` | ungesetzt (Pflicht bei MOSAIC_AGGR_SIDE=1 ohne MOSAIC_AGGR_SIDE_EPS) | diagnose | ENTSCHIEDEN | Klasse S: Gegnerpunkte-Abzug lambda des Stoerers in [0, 5] (self_play.rs aggr_side_lambda); BEWUSST ohne Default, weil der Wert die Laufvariable des Pilots S4 ist. Wirkt nur bei w > 0 | PREREG_asymmetric_selfplay.md par.3a FS2, par.5 S4 |
 | `MOSAIC_PROFILE_SELFPLAY` | aus (nur =1) | diagnose | ENTSCHIEDEN | Self-Play-Zeitprofil je Kategorie (profiling.rs:493) | PREREG_gpu_offloading.md |
+| `MOSAIC_ENTITY_NATIVE` | aus (nur =1) | diagnose | OFFEN | Eigene Vorwaerts-Inferenz fuer Entity-Netze statt tract (entity_infer.rs, net.rs entity_native_enabled); Lade-Selbstpruefung gegen tract, Fehler statt stillem Rueckfall | PREREG_entity_search_generations.md par.10.12 |
+| `MOSAIC_ENTITY_NATIVE_SCALAR` | aus (nur =1) | diagnose | OFFEN | Testhaken: erzwingt den skalaren Kernel der nativen Entity-Inferenz statt AVX2/FMA (entity_infer.rs avx2_available) | PREREG_entity_search_generations.md par.10.12 |
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |
 | `MOSAIC_PROFILES_PATH` | player_profiles.json im Projektroot | aktiv | - | Profil-Datei-Override, Pflicht fuer Test-/Zweitinstanzen seit Vorfall 2026-08-02 (player_profiles.py:51) | - |
 | `MOSAIC_MEM_LOG_EVERY` | 2000 Batches (0 = aus) | diagnose | - | Abstand der [mem]-Zeilen im Training. Vorher fest 100, also 215 Zeilen je Epoche; der Epochen-Verlauf im Manifest deckt den Bedarf ab. Nicht ganz abschaltbar per Default, weil RAM Engpass 2 ist (train.py) | - |

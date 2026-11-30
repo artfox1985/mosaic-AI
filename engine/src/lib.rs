@@ -16,6 +16,7 @@ use serde_json::json;
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
 pub mod board;
 pub mod dome;
+pub mod entity_infer;
 pub mod envelope;
 pub mod execution;
 pub mod factory;
@@ -644,6 +645,137 @@ fn selfplay_profile_reset() {
 #[pyfunction]
 fn selfplay_profile_json() -> String {
     crate::profiling::selfplay_profile::snapshot_json()
+}
+
+/// Eigene Entity-Inferenz gegen tract (2026-11-30, `entity_infer.rs`):
+/// Paritaet und Durchsatz auf vorgegebenen Merkmalszeilen.
+///
+/// `features`: `n_rows` zusammenhaengende Merkmalspuffer (Planes-Teil mit
+/// `NUM_PLANES_VALUES` Werten, dann der Flach-Teil), wie `Net::eval` sie
+/// erwartet. Paritaet: jede Zeile einzeln (Batch 1) und in Bloecken zu 32,
+/// max. absolute Abweichung je Kopf. Durchsatz: je Batchgroesse in
+/// `batch_sizes` mindestens `min_seconds` Wanduhr je Pfad, einthreadig,
+/// Zeilen zyklisch. Rueckgabe JSON. Laedt das Netz mit erzwungener nativer
+/// Inferenz (`Net::load_auto_forcing_native`), unabhaengig von `MOSAIC_ENTITY_NATIVE`.
+#[pyfunction]
+#[pyo3(signature = (model_path, features, n_rows, batch_sizes, min_seconds=2.0))]
+fn entity_infer_compare_json(
+    py: Python<'_>,
+    model_path: String,
+    features: Vec<f32>,
+    n_rows: usize,
+    batch_sizes: Vec<usize>,
+    min_seconds: f64,
+) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    let net = crate::net::Net::load_auto_forcing_native(&model_path).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let len = net.input_size().max(crate::features::NUM_PLANES_VALUES + crate::features::INPUT_SIZE);
+    if n_rows == 0 || features.len() != n_rows * len {
+        return Err(PyValueError::new_err(format!(
+            "features: {} Werte, erwartet n_rows * {len} = {}",
+            features.len(),
+            n_rows * len
+        )));
+    }
+    py.detach(move || {
+        let rows: Vec<&[f32]> = features.chunks_exact(len).collect();
+        let nat = net.native().expect("erzwungen nativ");
+        // Paritaet je Kopf.
+        let mut worst = [0.0f64; 4];
+        let mut sum_abs = [0.0f64; 4];
+        let mut count = [0u64; 4];
+        let mut accumulate = |want: &crate::net::ExRow, got: &crate::net::ExRow| {
+            for (h, (u, v)) in [(&want.0, &got.0), (&want.1, &got.1), (&want.3, &got.3), (&want.4, &got.4)]
+                .into_iter()
+                .enumerate()
+            {
+                for (p, q) in u.iter().zip(v.iter()) {
+                    let d = (*p as f64 - *q as f64).abs();
+                    worst[h] = if d.is_nan() { f64::INFINITY } else { worst[h].max(d) };
+                    sum_abs[h] += d;
+                    count[h] += 1;
+                }
+            }
+        };
+        for r in &rows {
+            let want = net.eval_batch_ex_tract(&[r]).map_err(|e| e.to_string())?.remove(0);
+            let got = net.eval_batch_ex(&[r]).map_err(|e| e.to_string())?.remove(0);
+            accumulate(&want, &got);
+        }
+        let mut worst_b32 = 0.0f32;
+        for chunk in rows.chunks(32) {
+            let want = net.eval_batch_ex_tract(chunk).map_err(|e| e.to_string())?;
+            let got = net.eval_batch_ex(chunk).map_err(|e| e.to_string())?;
+            worst_b32 = worst_b32.max(crate::net::max_abs_diff_rows(&want, &got));
+        }
+        let names = ["policy_logits", "value", "points", "opp_points"];
+        let parity: serde_json::Map<String, serde_json::Value> = names
+            .iter()
+            .enumerate()
+            .map(|(h, n)| {
+                (
+                    n.to_string(),
+                    serde_json::json!({
+                        "max_abs": worst[h],
+                        "mean_abs": if count[h] > 0 { sum_abs[h] / count[h] as f64 } else { 0.0 },
+                        "n_values": count[h],
+                    }),
+                )
+            })
+            .collect();
+        // Durchsatz.
+        let mut bench = Vec::new();
+        for &b in &batch_sizes {
+            if b == 0 || b > crate::net::EVAL_BATCH_MAX_N {
+                continue;
+            }
+            let mut res = serde_json::Map::new();
+            for path_name in ["tract", "native"] {
+                let start = std::time::Instant::now();
+                let mut evals = 0usize;
+                let mut i = 0usize;
+                let mut calls = 0usize;
+                let mut batch: Vec<&[f32]> = Vec::with_capacity(b);
+                while start.elapsed().as_secs_f64() < min_seconds || calls < 3 {
+                    batch.clear();
+                    for _ in 0..b {
+                        batch.push(rows[i % rows.len()]);
+                        i += 1;
+                    }
+                    if path_name == "tract" {
+                        net.eval_batch_ex_tract(&batch).map_err(|e| e.to_string())?;
+                    } else {
+                        let _ = crate::net::native_rows_for(nat, net.layout(), &batch).map_err(|e| e.to_string())?;
+                    }
+                    evals += b;
+                    calls += 1;
+                }
+                let secs = start.elapsed().as_secs_f64();
+                res.insert(
+                    path_name.to_string(),
+                    serde_json::json!({
+                        "evals_per_s": evals as f64 / secs,
+                        "us_per_eval": secs * 1e6 / evals as f64,
+                        "calls": calls,
+                        "seconds": secs,
+                    }),
+                );
+            }
+            bench.push(serde_json::json!({"batch": b, "paths": res}));
+        }
+        Ok::<String, String>(
+            serde_json::json!({
+                "model": model_path,
+                "native": nat.describe(),
+                "n_rows": n_rows,
+                "parity_batch1": parity,
+                "parity_batch32_max_abs": worst_b32,
+                "bench_single_thread": bench,
+            })
+            .to_string(),
+        )
+    })
+    .map_err(PyValueError::new_err)
 }
 
 /// ONNX-Inferenz für die Phase-B-Paritätsprüfung: lädt das Netz, wertet den
@@ -2645,6 +2777,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ownership_ek_plate_points_json, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_reset, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
+    m.add_function(wrap_pyfunction!(entity_infer_compare_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;

@@ -2681,6 +2681,13 @@ pub(crate) fn determinize_hidden_information_for<R: Rng + ?Sized>(
     viewer: usize,
     rng: &mut R,
 ) {
+    // Self-Play-Kostenprofil (profiling.rs, Kategorie Determinize).
+    crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::Determinize, || {
+        determinize_hidden_information_for_body(state, viewer, rng)
+    })
+}
+
+fn determinize_hidden_information_for_body<R: Rng + ?Sized>(state: &mut GameState, viewer: usize, rng: &mut R) {
     crate::state::determinize_dome_pool(state, Some(viewer), rng);
 
     let orig_pool_len = state.bonus_chip_pool.len();
@@ -6916,6 +6923,31 @@ fn build_gumbel_tree_inner<R: Rng + ?Sized>(
 /// [`gumbel_final_root_action_among`]).
 #[allow(clippy::too_many_arguments)]
 fn build_gumbel_tree_inner_for<R: Rng + ?Sized>(
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    state: &GameState,
+    sims: u32,
+    add_root_noise: bool,
+    rng: &mut R,
+    trace: Option<&mut GumbelTrace>,
+    batch_root_expansion: bool,
+    search_config: &SearchConfig,
+    viewer: Option<usize>,
+    retained_root: Option<Vec<Node>>,
+    survivors_out: Option<&mut Vec<usize>>,
+) -> Vec<Node> {
+    // Self-Play-Kostenprofil (profiling.rs, Kategorie GumbelSearch): reine
+    // Zeitmessung bei MOSAIC_PROFILE_SELFPLAY=1, sonst ein Durchreichen.
+    crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::GumbelSearch, || {
+        build_gumbel_tree_inner_for_body(
+            net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config,
+            viewer, retained_root, survivors_out,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     net_policy: &Net,
     net_value: Option<&Net>,
     state: &GameState,
@@ -13596,6 +13628,56 @@ mod tests {
         let action = net_search_drafting_action(&net, &state, 16, 1.5, false, &mut rng,
                                                 &SearchConfig::from_env());
         assert!(action.is_some(), "Suchschritt ohne Mondkopf liefert einen Zug");
+    }
+
+    /// Eigene Entity-Inferenz (`entity_infer.rs`, 2026-11-30) gegen tract auf
+    /// dem getrackten Entity-Fixture: Drafting-Stellungen aus Zufallspartien,
+    /// Einzel- und Batch-Pfad. Toleranz 1e-4 absolut (Fixture klein, d=8).
+    #[test]
+    fn entity_native_matches_tract_on_fixture_states() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto_forcing_native(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?}: native Inferenz nicht ladbar ({e}) -- nie leer gruen"));
+        assert!(net.native_active());
+        let mut rng = StdRng::seed_from_u64(2026_11_30_1);
+        let mut feats_all: Vec<Vec<f32>> = Vec::new();
+        for t in 0..400u64 {
+            if feats_all.len() >= 120 {
+                break;
+            }
+            if let Some(st) = random_drafting_state(t, (t % 25) as u32, &mut rng) {
+                feats_all.push(crate::features::features_for_net(&net, &st));
+            }
+        }
+        assert!(feats_all.len() >= 60, "zu wenige Stellungen: {}", feats_all.len());
+        let mut worst = 0.0f32;
+        for f in &feats_all {
+            let got = net.eval_ex(f).expect("nativ");
+            let want = net.eval_batch_ex_tract(&[f.as_slice()]).expect("tract").remove(0);
+            worst = worst.max(crate::net::max_abs_diff_rows(&[want], &[got]));
+        }
+        let refs: Vec<&[f32]> = feats_all.iter().take(7).map(|v| v.as_slice()).collect();
+        let got_b = net.eval_batch_ex(&refs).expect("nativ batch");
+        let want_b = net.eval_batch_ex_tract(&refs).expect("tract batch");
+        worst = worst.max(crate::net::max_abs_diff_rows(&want_b, &got_b));
+        let ((pa, va, _, _), (pb, vb, _, _)) = net.eval_pair(&feats_all[0], &feats_all[1]).expect("pair");
+        let (p0, v0, _, _) = net.eval(&feats_all[0]).expect("eval");
+        let (p1, v1, _, _) = net.eval(&feats_all[1]).expect("eval");
+        assert!(pa.iter().zip(&p0).chain(pb.iter().zip(&p1)).all(|(a, b)| (a - b).abs() < 1e-5));
+        assert!((va[0] - v0[0]).abs() < 1e-6 && (vb[0] - v1[0]).abs() < 1e-6);
+        assert!(worst < 1e-4, "max. Abweichung nativ/tract {worst} auf {} Stellungen", feats_all.len());
+    }
+
+    /// Ein Suchschritt laeuft mit der eigenen Entity-Inferenz.
+    #[test]
+    fn entity_native_search_step_runs() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto_forcing_native(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?}: native Inferenz nicht ladbar ({e}) -- nie leer gruen"));
+        let mut rng = StdRng::seed_from_u64(77);
+        let state = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng)).expect("Drafting-Stellung");
+        let action = net_search_drafting_action(&net, &state, 32, 1.5, false, &mut rng, &SearchConfig::from_env());
+        assert!(action.is_some(), "Suchschritt mit nativer Inferenz liefert einen Zug");
     }
 
     /// Spielt ein paar zufaellige Drafting-Zuege aus `Game::start` heraus

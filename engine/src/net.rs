@@ -281,7 +281,29 @@ pub struct Net {
     // es bewusst tot statt hinter cfg versteckt (Struktur-Layout stabil).
     #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
     onnx_path: String,
+    /// Eigene Entity-Inferenz (`entity_infer.rs`), nur bei
+    /// `MOSAIC_ENTITY_NATIVE=1` UND einem Entity-ONNX gesetzt. `Some` ersetzt
+    /// in allen `eval*`-Methoden den tract-Lauf (ORT-CUDA behaelt Vorrang).
+    native: Option<crate::entity_infer::EntityNet>,
 }
+
+static ENTITY_NATIVE_ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+/// `MOSAIC_ENTITY_NATIVE=1` schaltet die eigene Entity-Inferenz ein (Default
+/// AUS, nur der exakte Wert "1"). Einmal je Prozess gelesen.
+pub fn entity_native_enabled() -> bool {
+    *ENTITY_NATIVE_ENABLED
+        .get_or_init(|| matches!(std::env::var("MOSAIC_ENTITY_NATIVE").ok().as_deref().map(str::trim), Some("1")))
+}
+
+/// Toleranz der Lade-Selbstpruefung nativ gegen tract (max. absolute
+/// Abweichung je Ausgang auf vier synthetischen Eingaben). Ueberschritten ->
+/// Ladefehler statt stillem Rueckfall.
+const ENTITY_NATIVE_SELFCHECK_TOL: f32 = 1e-3;
+
+/// Eine Zeile im 6er-Vertrag von `eval_batch_ex`
+/// (policy, value, moon, points, opp_points, ownership).
+pub(crate) type ExRow = (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>);
 
 impl Net {
     /// Task #28: `true`, wenn dieses geladene Netz den optionalen
@@ -393,6 +415,20 @@ impl Net {
         Net::build_from_layout(base, layout, path)
     }
 
+    /// Wie [`Net::load_auto`], aber mit eingeschalteter nativer Entity-Inferenz
+    /// unabhaengig von `MOSAIC_ENTITY_NATIVE` (Tests, Paritaets-Werkzeug).
+    /// Kein Entity-Netz -> Fehler.
+    pub fn load_auto_forcing_native(path: &str) -> TractResult<Net> {
+        let mut net = Net::load_auto(path)?;
+        if net.native.is_none() {
+            net.native = build_entity_native(net.layout, path, &net.model_batch, net.core, net.opp_head_index)?;
+        }
+        if net.native.is_none() {
+            return Err(TractError::msg(format!("{path}: kein Entity-Netz, native Inferenz nicht anwendbar")));
+        }
+        Ok(net)
+    }
+
     /// Gemeinsamer Bauschritt für `load`/`load_auto`: fixiert die Input-Fact
     /// auf Batch=1 (für `model`) bzw. Batch=2 (für `model_pair`) gemäß
     /// `layout`, dann `into_optimized().into_runnable()` -- exakt dieselbe
@@ -436,6 +472,11 @@ impl Net {
         let plan = layout.apply_input_facts(base, EVAL_BATCH_MAX_N)?.into_optimized()?.into_runnable()?;
         model_batch.insert(EVAL_BATCH_MAX_N, plan);
         let policy_width = detect_policy_width(&model, core.policy);
+        let native = if entity_native_enabled() {
+            build_entity_native(layout, path, &model_batch, core, opp_head_index)?
+        } else {
+            None
+        };
         Ok(Net {
             model,
             model_pair,
@@ -447,7 +488,30 @@ impl Net {
             core,
             policy_width,
             onnx_path: path.to_string(),
+            native,
         })
+    }
+
+    /// `true`, wenn dieses Netz die eigene Entity-Inferenz benutzt.
+    pub fn native_active(&self) -> bool {
+        self.native.is_some()
+    }
+
+    /// Die geladene native Entity-Inferenz (Paritaets-/Benchmark-Werkzeuge).
+    pub(crate) fn native(&self) -> Option<&crate::entity_infer::EntityNet> {
+        self.native.as_ref()
+    }
+
+    /// Native Auswertung im 6er-Zeilenvertrag (siehe `ExRow`).
+    fn native_rows(&self, nat: &crate::entity_infer::EntityNet, feats: &[&[f32]]) -> TractResult<Vec<ExRow>> {
+        native_rows_for(nat, self.layout, feats)
+    }
+
+    /// Nur der tract-Zweig von [`Net::eval_batch_ex`] (ohne ORT, ohne nativen
+    /// Pfad, ohne Profil) -- fuer Paritaets- und Benchmark-Werkzeuge.
+    pub(crate) fn eval_batch_ex_tract(&self, feats: &[&[f32]]) -> TractResult<Vec<ExRow>> {
+        eval_batch_ex_tract_with(&self.model_batch, self.layout, self.core, self.opp_head_index,
+            self.own_head_index, feats)
     }
 
     /// Baut die ONNX-Eingabe-Tensor(en) für `samples.len()` Positionen --
@@ -461,8 +525,15 @@ impl Net {
     /// Graph-Inputs, Reihenfolge Planes zuerst, Flat zweitens -- muss zum
     /// Export in `export_onnx.py`s 2D-Zweig passen).
     fn build_inputs(&self, samples: &[&[f32]]) -> TractResult<TVec<TValue>> {
+        build_inputs_for(self.layout, samples)
+    }
+}
+
+/// Rumpf von `Net::build_inputs` mit explizitem Layout (2026-11-30
+/// herausgezogen, siehe `eval_batch_ex_tract_with`); unveraendert.
+fn build_inputs_for(layout: InputLayout, samples: &[&[f32]]) -> TractResult<TVec<TValue>> {
         let batch = samples.len();
-        match self.layout {
+        match layout {
             InputLayout::Flat(n) => {
                 let mut buf = Vec::with_capacity(batch * n);
                 for s in samples {
@@ -497,6 +568,7 @@ impl Net {
         }
     }
 
+impl Net {
     /// Forward-Pass für eine Stellung. Gibt (policy_logits, value, moon_logits,
     /// points) -- per Ausgangsname bestimmt (K7, `CoreOutputs`); `moon_logits`
     /// ist LEER bei einem Netz ohne Mondkopf.
@@ -512,6 +584,11 @@ impl Net {
         crate::profiling::selfplay_profile::timed(
             crate::profiling::selfplay_profile::SelfplayCat::NetInference,
             || {
+                if let Some(nat) = &self.native {
+                    let mut r = self.native_rows(nat, &[feats])?;
+                    let (p, v, m, pt, _, _) = r.remove(0);
+                    return Ok((p, v, m, pt));
+                }
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -539,6 +616,12 @@ impl Net {
         crate::profiling::selfplay_profile::timed(
             crate::profiling::selfplay_profile::SelfplayCat::NetInference,
             || {
+                if let Some(nat) = &self.native {
+                    let mut r = self.native_rows(nat, &[feats_a, feats_b])?;
+                    let (pb, vb, mb, ptb, _, _) = r.pop().expect("zwei Zeilen");
+                    let (pa, va, ma, pta, _, _) = r.pop().expect("zwei Zeilen");
+                    return Ok(((pa, va, ma, pta), (pb, vb, mb, ptb)));
+                }
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -597,6 +680,13 @@ impl Net {
                         "eval_batch: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
                     ))
                 })?;
+                if let Some(nat) = &self.native {
+                    return Ok(self
+                        .native_rows(nat, feats)?
+                        .into_iter()
+                        .map(|(p, v, m, pt, _, _)| (p, v, m, pt))
+                        .collect());
+                }
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -649,6 +739,9 @@ impl Net {
         crate::profiling::selfplay_profile::timed(
             crate::profiling::selfplay_profile::SelfplayCat::NetInference,
             || {
+                if let Some(nat) = &self.native {
+                    return Ok(self.native_rows(nat, &[feats])?.remove(0));
+                }
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -675,6 +768,12 @@ impl Net {
         crate::profiling::selfplay_profile::timed(
             crate::profiling::selfplay_profile::SelfplayCat::NetInference,
             || {
+                if let Some(nat) = &self.native {
+                    let mut r = self.native_rows(nat, &[feats_a, feats_b])?;
+                    let b = r.pop().expect("zwei Zeilen");
+                    let a = r.pop().expect("zwei Zeilen");
+                    return Ok((a, b));
+                }
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -723,37 +822,172 @@ impl Net {
             crate::profiling::selfplay_profile::SelfplayCat::NetInference,
             || {
                 let n = feats.len();
-                let model = self.model_batch.get(&n).ok_or_else(|| {
-                    TractError::msg(format!(
-                        "eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
-                    ))
-                })?;
-                let inputs = self.build_inputs(feats)?;
-                let out = model.run(inputs)?;
-                let (policy, value, moon, points) = self.core.read(&out)?;
-                let opp_points: Vec<f32> = read_optional_head(&out, self.opp_head_index)?;
-                let ownership: Vec<f32> = read_optional_head(&out, self.own_head_index)?;
-                let policy_rows = split_batch_n(policy, n);
-                let value_rows = split_batch_n(value, n);
-                let moon_rows = split_batch_n_or_empty_rows(moon, n);
-                let points_rows = split_batch_n(points, n);
-                let opp_rows = split_batch_n_or_empty_rows(opp_points, n);
-                let own_rows = split_batch_n_or_empty_rows(ownership, n);
-                Ok((0..n)
-                    .map(|i| {
-                        (
-                            policy_rows[i].clone(),
-                            value_rows[i].clone(),
-                            moon_rows[i].clone(),
-                            points_rows[i].clone(),
-                            opp_rows[i].clone(),
-                            own_rows[i].clone(),
-                        )
-                    })
-                    .collect())
+                if let Some(nat) = &self.native {
+                    if !self.model_batch.contains_key(&n) {
+                        return Err(TractError::msg(format!(
+                            "eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
+                        )));
+                    }
+                    return self.native_rows(nat, feats);
+                }
+                eval_batch_ex_tract_with(&self.model_batch, self.layout, self.core, self.opp_head_index,
+                    self.own_head_index, feats)
             },
         )
     }
+}
+
+/// tract-Zweig von `Net::eval_batch_ex`, unveraendert aus dem frueheren
+/// Methodenkoerper herausgezogen (2026-11-30), damit die Lade-Selbstpruefung
+/// der nativen Entity-Inferenz und die Paritaets-Werkzeuge ihn ohne nativen
+/// Pfad aufrufen koennen.
+fn eval_batch_ex_tract_with(
+    model_batch: &std::collections::HashMap<usize, Model>,
+    layout: InputLayout,
+    core: CoreOutputs,
+    opp_head_index: Option<usize>,
+    own_head_index: Option<usize>,
+    feats: &[&[f32]],
+) -> TractResult<Vec<ExRow>> {
+    let n = feats.len();
+    let model = model_batch.get(&n).ok_or_else(|| {
+        TractError::msg(format!("eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"))
+    })?;
+    let inputs = build_inputs_for(layout, feats)?;
+    let out = model.run(inputs)?;
+    let (policy, value, moon, points) = core.read(&out)?;
+    let opp_points: Vec<f32> = read_optional_head(&out, opp_head_index)?;
+    let ownership: Vec<f32> = read_optional_head(&out, own_head_index)?;
+    let policy_rows = split_batch_n(policy, n);
+    let value_rows = split_batch_n(value, n);
+    let moon_rows = split_batch_n_or_empty_rows(moon, n);
+    let points_rows = split_batch_n(points, n);
+    let opp_rows = split_batch_n_or_empty_rows(opp_points, n);
+    let own_rows = split_batch_n_or_empty_rows(ownership, n);
+    Ok((0..n)
+        .map(|i| {
+            (
+                policy_rows[i].clone(),
+                value_rows[i].clone(),
+                moon_rows[i].clone(),
+                points_rows[i].clone(),
+                opp_rows[i].clone(),
+                own_rows[i].clone(),
+            )
+        })
+        .collect())
+}
+
+/// Planes-/Flach-Zerlegung eines Merkmalspuffers wie `Net::build_inputs` fuer
+/// `PlanesPlusFlat`: Planes ab 0 auf die Modellbreite, Flach ab der
+/// Quell-Grenze `NUM_PLANES_VALUES` (siehe `split_planes_flat_batch_src`).
+pub(crate) fn native_rows_for(
+    nat: &crate::entity_infer::EntityNet,
+    layout: InputLayout,
+    feats: &[&[f32]],
+) -> TractResult<Vec<ExRow>> {
+    let InputLayout::PlanesPlusFlat { c, h, w, flat } = layout else {
+        return Err(TractError::msg("native Entity-Inferenz: Layout ist nicht PlanesPlusFlat"));
+    };
+    let planes_len = c * h * w;
+    let src = crate::features::NUM_PLANES_VALUES;
+    let mut planes: Vec<&[f32]> = Vec::with_capacity(feats.len());
+    let mut flats: Vec<&[f32]> = Vec::with_capacity(feats.len());
+    for s in feats {
+        if s.len() < src + flat || s.len() < planes_len {
+            return Err(TractError::msg(format!(
+                "native Entity-Inferenz: Merkmalspuffer {} Werte, erwartet mindestens {}",
+                s.len(),
+                src + flat
+            )));
+        }
+        planes.push(&s[..planes_len]);
+        flats.push(&s[src..src + flat]);
+    }
+    let has_opp = nat.has_opp_head();
+    Ok(nat
+        .forward(&planes, &flats)
+        .into_iter()
+        .map(|o| {
+            let opp = if has_opp { vec![o.opp_points.unwrap_or(0.0)] } else { Vec::new() };
+            (o.policy, vec![o.value], Vec::new(), vec![o.points], opp, Vec::new())
+        })
+        .collect())
+}
+
+/// Baut die native Entity-Inferenz, wenn das ONNX ein Entity-Netz ist, und
+/// prueft sie beim Laden gegen tract (vier synthetische Eingaben, Batch 4).
+/// Kein Entity-Netz -> `None` (tract bleibt). Entity-Netz, aber Laden oder
+/// Selbstpruefung scheitert -> Fehler: ein eingeschalteter Schalter, der still
+/// auf tract zurueckfiele, wuerde jede Messung mit ihm verfaelschen.
+fn build_entity_native(
+    layout: InputLayout,
+    path: &str,
+    model_batch: &std::collections::HashMap<usize, Model>,
+    core: CoreOutputs,
+    opp_head_index: Option<usize>,
+) -> TractResult<Option<crate::entity_infer::EntityNet>> {
+    let InputLayout::PlanesPlusFlat { c, h, w, flat } = layout else {
+        return Ok(None);
+    };
+    if h * w != 36 || core.moon.is_some() || !crate::entity_infer::EntityNet::onnx_is_entity(path) {
+        return Ok(None);
+    }
+    let nat = crate::entity_infer::EntityNet::load(path, c, flat)
+        .map_err(|e| TractError::msg(format!("MOSAIC_ENTITY_NATIVE=1: {path}: {e}")))?;
+    if nat.has_opp_head() != opp_head_index.is_some() {
+        return Err(TractError::msg("MOSAIC_ENTITY_NATIVE=1: opp_points-Kopf nativ und in tract uneinig"));
+    }
+    // Synthetische Eingaben: Planes/Flach in [0, 1), deterministisch.
+    let src = crate::features::NUM_PLANES_VALUES;
+    let len = src + flat;
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let samples: Vec<Vec<f32>> = (0..4)
+        .map(|_| {
+            (0..len)
+                .map(|_| {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    (seed >> 40) as f32 / (1u64 << 24) as f32
+                })
+                .collect()
+        })
+        .collect();
+    let refs: Vec<&[f32]> = samples.iter().map(|v| v.as_slice()).collect();
+    let want = eval_batch_ex_tract_with(model_batch, layout, core, opp_head_index, None, &refs)?;
+    let got = native_rows_for(&nat, layout, &refs)?;
+    let worst = max_abs_diff_rows(&want, &got);
+    if !(worst <= ENTITY_NATIVE_SELFCHECK_TOL) {
+        return Err(TractError::msg(format!(
+            "MOSAIC_ENTITY_NATIVE=1: Selbstpruefung gegen tract gescheitert (max. Abweichung {worst} > \
+             {ENTITY_NATIVE_SELFCHECK_TOL}), {}",
+            nat.describe()
+        )));
+    }
+    eprintln!("[entity_infer] nativer Pfad aktiv: {} (Selbstpruefung max. Abweichung {worst:.2e})", nat.describe());
+    Ok(Some(nat))
+}
+
+/// Maximale absolute Abweichung ueber policy, value, points, opp_points zweier
+/// Zeilenlisten (NaN zaehlt als unendlich).
+pub(crate) fn max_abs_diff_rows(a: &[ExRow], b: &[ExRow]) -> f32 {
+    let mut worst = 0.0f32;
+    if a.len() != b.len() {
+        return f32::INFINITY;
+    }
+    for (x, y) in a.iter().zip(b.iter()) {
+        for (u, v) in [(&x.0, &y.0), (&x.1, &y.1), (&x.3, &y.3), (&x.4, &y.4)] {
+            if u.len() != v.len() {
+                return f32::INFINITY;
+            }
+            for (p, q) in u.iter().zip(v.iter()) {
+                let d = (p - q).abs();
+                worst = if d.is_nan() { f32::INFINITY } else { worst.max(d) };
+            }
+        }
+    }
+    worst
 }
 
 /// Liest die im ONNX-Graph DEKLARIERTE Input-Fact aus (VOR jedem
