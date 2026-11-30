@@ -83,11 +83,13 @@ placed theirs; in round 5 no plates are placed at all. A plate can be taken
 for free from the face-up display, or drawn blind from the stack.
 *Drawing from the stack:* every single draw costs 1 point and may be repeated
 as often as you like – the plate backs reveal only the type (Wild or Special).
-When you stop drawing, the fronts are turned up, you keep and place one plate,
-and the rest go back under the stack in any order you choose. The order in which
-the remaining plates go back is known only to the player who returned them; the
-opponent sees the fronts of the drawn plates and the placement, not the return
-order (engine decision 2026-09-10, replacing the one of 2026-08-09). At a score of 0
+When you stop drawing, you turn your drawn plates over and see their fronts (the
+designs), keep and place one plate, and the rest go back under the stack in any
+order you choose. Only the player who drew them sees the fronts of the returned
+plates and their order; the opponent sees only their backs (the types) and the
+front of the plate that was placed (user rule 2026-11-30, confirming 2026-09-13;
+replaces the engine decision of 2026-09-10, which said the opponent sees the
+fronts of all drawn plates). At a score of 0
 further draws are effectively free, because a score can never drop below zero.
 *(Rulebook p.4: "lose 1 point each ... as often as you like"; p.9: "you can never
 drop below 0 points". No rule forbids drawing at 0; the engine follows both sentences
