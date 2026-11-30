@@ -487,6 +487,18 @@ Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
   `frozen_verify_hv4_anchor_k8_drift.json`, `_k8_venv.json`), damit auch K8 gegen den Anker geprueft.
   `cargo test --release` 896 gruen (Agent).
 
+### par.10.11 Stufe 0b: tract 0.23 gemergt (2026-11-30)
+
+- Merge des Branches `tract-0.23` (ein Commit, eeb46fcc): tract-Version in `Cargo.toml`/`Cargo.lock`,
+  umbenannte API (`to_plain_array_view`); Konflikt in `net.rs` zugunsten der K7-Fassung geloest.
+  Keine Spiellogik geaendert, die Abweichung der Fixture kommt damit allein aus tract.
+- `cargo test --release`: 895 gruen, 1 rot (Paritaets-Fixture), Anker-Fixtures gruen; Fixture
+  `8df57d8bb8d42c42` -> `e9bf235d8537174d` neu gesetzt (Nutzer-Freigabe par.9) und gruen nachgeprueft.
+- Wheel installiert; Anker Drift und Konservierung GRUEN (`frozen_verify_hv4_anchor_tract023_*.json`);
+  g1 (`alphazero_entity-g1k_best.onnx`) laedt.
+- Naechster Schritt (Nutzer 2026-11-30): eigene Inferenz fuer das Entity-Netz bauen und gegen tract
+  0.23 und ONNX Runtime messen, danach allgemein das Self-Play auf Beschleunigung untersuchen.
+
 ### par.10.9 g1 trainiert (2026-11-30)
 
 `entity-g1k`, Rezept `models/entity_g1_k12.recipe.json`, Manifest

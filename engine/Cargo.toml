@@ -15,7 +15,9 @@ rand = "0.10.1"
 rayon = "1"
 serde_json = "1"
 # Reines Rust ONNX-Inferenz (Network-Modus, Phase B) — kein libtorch/onnxruntime nötig.
-tract-onnx = "0.21"
+# 0.21 -> 0.23 (2026-11-22, PREREG_entity_attention_architecture.md par.7b): unter 0.23 kostet
+# Attention ein Viertel bis ein Sechstel; Tessas Ausgaben bitgleich (Nachweis dort).
+tract-onnx = "=0.23.10"
 # pyo3-Version wird via `cargo add` auf die neueste 3.14-kompatible gesetzt.
 # Weg B (PREREG_gpu_inference_path.md §6 Schritt 2, NUR Kennlinien-Messung, keine
 # Verdrahtung): ort-Crate mit CUDA-Execution-Provider fuer den Kennlinien-Probe

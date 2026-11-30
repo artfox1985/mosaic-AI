@@ -97,7 +97,9 @@ mod ort_cuda_hook {
     }
 }
 
-type Model = SimplePlan<TypedFact, Box<dyn TypedOp>, Graph<TypedFact, Box<dyn TypedOp>>>;
+// tract 0.23: `into_runnable()` liefert `Arc<TypedRunnableModel>` statt `SimplePlan`
+// (Umstieg 2026-11-22, PREREG_entity_attention_architecture.md par.7b).
+type Model = std::sync::Arc<TypedRunnableModel>;
 /// Roh geparster (noch nicht Shape-fixierter) Graph, wie ihn `model_for_path`
 /// liefert -- Basis für `with_input_fact`, egal ob Flat- oder Planes-Pfad.
 type RawModel = InferenceModel;
@@ -875,7 +877,7 @@ fn read_head(out: &TVec<TValue>, idx: usize) -> TractResult<Vec<f32>> {
     let t = out.get(idx).ok_or_else(|| {
         TractError::msg(format!("ONNX-Lauf lieferte {} Ausgaenge, erwartet Index {idx}", out.len()))
     })?;
-    Ok(t.to_array_view::<f32>()?.iter().copied().collect())
+    Ok(t.to_plain_array_view::<f32>()?.iter().copied().collect())
 }
 
 /// Einen optionalen Ausgang lesen: kein Kopf oder zu wenige Ausgaenge ->
