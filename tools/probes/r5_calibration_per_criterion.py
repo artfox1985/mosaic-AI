@@ -164,7 +164,10 @@ def raw_value_points_truncated(model, encoder: str, state: dict, combo) -> tuple
             out = model(x_planes, x_flat)
         else:
             out = model(x_flat)
-    return r5.value_to_win_prob(float(out[1].squeeze().item())), r5.points_to_pts(float(out[3].squeeze().item()))
+    from neural_net import named_outputs  # K7: per Name statt Index
+    heads = named_outputs(model, out)
+    return (r5.value_to_win_prob(float(heads["value"].squeeze().item())),
+            r5.points_to_pts(float(heads["points"].squeeze().item())))
 
 
 CRITERION_NAMES = {

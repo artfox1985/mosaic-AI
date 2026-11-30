@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 laeuft: K1-K4 gebaut, Anker GRUEN (par.10.1, par.10.3); K6a: 8,6 Stapelzuege je Partie (par.10.2); K5, K7 offen. -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig: K1-K5 und K7 gebaut, Anker GRUEN (par.10.1-10.6); Korpus fuer g1 korrigiert (par.10.5). Offen: Regelfrage F1, g1-Training. -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -331,5 +331,83 @@ Bau durch einen Agenten, Bauvorgaben par.3; Bericht im Commit, Kern hier:
   vor dem Stop keine Vorderseiten mehr). Die eingefrorene Tessa (`models/frozen_champions/v35-b16`)
   spielt den alten Stand. Welche der beiden der Gegner der Fortschrittsmarke par.7 ist, wird vor
   der ersten Messung hier festgelegt.
-- Ungeprueft: UI im Browser; Replay neuer GUI-Logzeilen in `tools/analyze_game_log.py`;
-  Laden eines 414er-Checkpoints in ein 415er-Modell (`train.py`-Polsterung).
+- UI im Browser GEPRUEFT (Koordinator, 2026-11-30): beim Ziehen nur Rueckseiten, nach
+  "Aufhoeren & umdrehen" die Vorderseiten; keine Konsolen- oder Serverfehler. Ungeprueft:
+  Replay neuer GUI-Logzeilen in `tools/analyze_game_log.py`; Laden eines 414er-Checkpoints in ein
+  415er-Modell (`train.py`-Polsterung). Python-Tests im Hook: 661 gruen, nachdem drei
+  Cache-Schluessel-Tests auf `NUM_ACTIONS` 415 nachgezogen wurden (Commit `0ae4e120`).
+
+### par.10.4 K5: Sichtpruefung des Suchpfads (2026-11-30, Agent, nur gelesen)
+
+Ohne Befund (Agenten-Pruefstellen): Beutel/Turm nur als Zaehler, verdeckte Bonuschips nur
+aufgedeckt im Eingang, Typ der obersten Platte erhalten, gezogene Platten vor dem Stop verdeckt,
+Startsetzung in Ego-Sicht, Entity-Tokens ohne eigenen Eingang. Funde:
+
+- **F1 Regelwiderspruch (offen, Nutzer-Frage):** `docs/engine_manual.md:88-90` (Entscheid
+  2026-09-10) sagt, der Gegner sieht die Vorderseiten gezogener Platten; der Nutzer sagte am
+  2026-09-13 *"Der Gegner sieht sie NIE"* (`PREREG_stack_top_feature.md` par.15 P.12, vom
+  Koordinator nachgelesen). `determinize_dome_pool` folgt dem Handbuch und laesst die echte
+  Design-Menge eines FREMDEN Rueckgabeblocks stehen. Gilt die Nutzer-Aussage, ist das ein Orakel
+  der Suche (K8: fremde Bloecke typtreu mit dem unbekannten Praefix mischen, Handbuch berichtigen).
+  Betrifft Suche, Self-Play und DAgger, nicht das ueberwachte g1-Training.
+- **F2 (vom Koordinator geprueft, an die Korpus-Korrektur weitergegeben):** `dome_pool_mask`
+  wird nur bei gesetztem Tor verdeckt (`state.rs:250-256`), der JSON-Merkmalspfad liest die Maske
+  woertlich (`features.rs:780-783`). Korrigierte "vor Stop"-Records muessen darum mit gesetztem
+  Tor serialisiert werden, sonst geht Leck (c) in den Wertkopf.
+- **F3 (offen, Nutzer-Entscheid):** der 888er-Eingang kennt die schwebende Wahl an den
+  Zwischenknoten (Rotation, Rueckgabe, Mond) nicht; der 1790er-Block haette sie, Records tragen sie
+  nicht. Tessa ist gleich blind. Fuer g1 aus Alt-Korpora nicht behebbar; fuer Self-Play-Generationen
+  muesste ein Record-Feld VOR der Erzeugung kommen.
+- **F5:** Referee und eingefrorene Worker setzen kein K2-Tor; die eingefrorene Tessa spielt mit
+  sichtbaren Vorderseiten. Die Bruecke `state_json_to_exact_json` laesst Vorderseiten und
+  unaufgedeckte Chips echt. Folge: der DAgger-Lehrer laeuft ueber das Live-Wheel mit gesetztem Tor
+  auf dem exakten Partiezustand, nicht ueber Records. Vorschlag Koordinator fuer die
+  Fortschrittsmarke: die ehrliche Live-Tessa (beide Seiten unter denselben Sichtregeln), die
+  eingefrorene nur fuer die Promotions-Kanten.
+- F4, F6-F11: kleine Sichtluecken und fehlende oder veraltete Eintraege; in
+  `docs/architecture_reference.md` nachgezogen (E1-E7, jede Zeilenangabe am Code geprueft).
+
+### par.10.5 Korpus-Korrektur fuer g1 (2026-11-30)
+
+`tools/correct_corpus_k1_k2.py` (Tests `tools/tests/test_correct_corpus_k1_k2.py`, 7 gruen),
+Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
+`data/window_entity_g1_k12.txt`; Kopien mit Suffix `-k12`, Originale unberuehrt.
+
+- Regeln: Start-Records verworfen (K1). Wahlstufen-Records mitten im Stapelzug geteilt (K2): A
+  "vor dem Aufhoeren" (Policy Peek/Stop, `policy_from_revealed_fronts: true` -> Policy-Gewicht 0,
+  `root_q` entfernt, weil aus einer Suche mit bekannten Vorderseiten; Maske mit gesetztem Tor
+  verdeckt) und B "nach dem Aufhoeren" (nur Wahlzuege, renormiert). B entfaellt, wo die Partie
+  danach weitergezogen hat (kontrafaktisch: Wertziel gehoert zu einer anderen Fortsetzung).
+  Rotations- und Rueckgabestufe unveraendert (die Merkmale lesen `stack_draw_stopped` nicht).
+  Herkunft bekannter Platten (K3) aus dem Praefix exakt oder aus dem Vor-Record rekonstruiert.
+  Konsistenz der A/B-Zustaende gegen die Engine selbst geprueft (gleiche Partie mit und ohne Tor,
+  370 von 370 Stapelzuegen gleich).
+- Zaehlungen (Einheit Records, Grundmenge alle Records der 2.000 Eingabedateien, 20.000
+  Partien): ein 3.855.589, aus 3.912.475; Start verworfen 36.000; mitten im Stapelzug 228.903,
+  davon Wahlstufe 130.284; A 130.284; B 92.886; B kontrafaktisch verworfen 37.398. Tessa-Korpus:
+  ein 796.993, aus 808.709, Start 8.000, mitten im Stapelzug 49.491 (alle drei Eingangszahlen
+  gleich par.10.2).
+- Selbst nachgeprueft (Koordinator, 4 geschriebene -k12-Dateien, 2 Tessa, 2 Ausflug): 0
+  Start-Records, 295 A und 189 B, 0 Verstoesse (A ohne `root_q`, Policy nur Peek/Stop, Maske der
+  unbekannten gezogenen Platten 1, bekannte 0; B mit `stack_draw_stopped`, Maske der gezogenen 0,
+  kein Peek).
+- Laufzeit: 404 s Wanduhr, 3.327 s CPU, 10 Prozesse, 0,020 s je Partie.
+- Offen: Traeger-Manifest (ohne `MOSAIC_CARRIER_MANIFEST` traegt jede Datei Policy, das ist
+  die b16-Regel); Differenz von 1.120 zwischen B und Rotations-Records im b09-Teil ungeklaert.
+
+### par.10.6 K7 und tote Koepfe (2026-11-30)
+
+- Engine liest `policy`, `value`, `points` per Name (Pflicht), `moon` optional; Rueckfall auf
+  Position nur fuer ONNX ganz ohne Namen (alle 21 ONNX unter `models/` tragen Namen, Agent).
+  Ohne `moon` Gleichverteilung im Fan-out. Vertragshash `0977bda618894b9d` (Handshakes gegen
+  aeltere Artefakte laufen damit Cross-Aera). Neuer Test laedt ein Netz ohne Mondkopf und sucht.
+- Python: `Mosaic2DNet`/`MosaicEntityNet` ohne Mondkopf als Default (`--moon-head` fuer alte
+  Bauform), Export nach `output_names()`; alte Checkpoints laden weiter (ownership-/endgame-
+  Gewichte werden ignoriert). Entfernt: flache Klasse `MosaicNet`, Ownership- (auch 2D),
+  Konjunktions- und Endgame-Kopf samt Verlusten, Cache-Feldern, Freeze-Modus und Werkzeugen
+  (geloeschte Dateien per git wiederherstellbar). Cache-Schluessel unveraendert (Material
+  unangetastet, Schluessel-Tests ohne Aenderung gruen).
+- Abnahmen: `cargo test --release` 915 gruen (Agent); Python 673 gruen (Agent); Paritaets-Fixture
+  ohne Neuerzeugung gruen (Datei unveraendert, selbst geprueft); Anker Drift und Konservierung
+  GRUEN (selbst gefahren, `frozen_verify_hv4_anchor_k7_drift.json`, `_k7_venv.json`).
+- Ungeprueft: Trainingslauf mit echten Daten (folgt mit g1), ORT-CUDA-Pfad.

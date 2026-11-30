@@ -85,7 +85,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "engine", "py"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scoring_tile_sensitivity as sts  # noqa: E402  (all_valid_combos/pick_representative_combos, Memory feedback_check_existing_tools_first)
-from neural_net import build_model_from_checkpoint, state_to_tensor, state_to_planes  # noqa: E402
+from neural_net import (build_model_from_checkpoint, named_outputs,  # noqa: E402
+                        state_to_tensor, state_to_planes)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))  # corpus_io liegt in der Wurzel
 from corpus_io import load_records  # noqa: E402
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[0]))  # runtime_block liegt in tools/
@@ -230,7 +231,7 @@ def raw_value_points_torch(model, encoder: str, state: dict, combo) -> tuple:
         else:
             out = model(x_flat)
     raw_value = float(out[1].squeeze().item())
-    raw_points = float(out[3].squeeze().item())
+    raw_points = float(named_outputs(model, out)["points"].squeeze().item())  # K7: per Name
     return raw_value, raw_points
 
 

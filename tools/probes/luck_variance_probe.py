@@ -71,7 +71,10 @@ def batch_values(model, encoder: str, states: list) -> tuple[np.ndarray, np.ndar
             out = model(x_planes, x_flat)
         else:
             out = model(x_flat)
-    return out[1].reshape(-1).numpy().astype(np.float64), out[3].reshape(-1).numpy().astype(np.float64)
+    from neural_net import named_outputs  # K7: per Name statt Index
+    heads = named_outputs(model, out)
+    return (heads["value"].reshape(-1).numpy().astype(np.float64),
+            heads["points"].reshape(-1).numpy().astype(np.float64))
 
 
 def to_p0(values: np.ndarray, current_players: list) -> np.ndarray:

@@ -34,11 +34,11 @@ from trajectory_bootstrap import (confidence_bootstrap_value, format_margin_coun
                                   format_trajectory_counts, margin_bootstrap_value,
                                   mixed_bootstrap_value, trajectory_bootstrap_values,
                                   trajectory_confidence_values, trajectory_lambda_values)
-from reach_target import (REACH_ATOMS, REACH_K1_MIN_ROUND, REACH_BUF_CAP,
-                          reach_columns, reach_target_k1_active,
-                          reach_buffer_mode, reach_buffer_columns)
-from config import (NUM_ACTIONS, HIDDEN_SIZE, OWNERSHIP_TARGETS,
-                    CONJUNCTION_TARGETS, CONJUNCTIONS_PER_PLAYER,
+# reach_target: nur noch fuer das Material des Fenster-Schluessels
+# (`window_cache_key`, Zweig `conjunction_head`), der seit K7 unveraendert bleibt.
+from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,
+                          reach_target_k1_active, reach_buffer_mode)
+from config import (NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS)
 
 from neural_net import (  # einseitig, siehe Modulkopf
@@ -58,8 +58,6 @@ from neural_net import (  # einseitig, siehe Modulkopf
     LEGACY_STRETCHED_PREFIXES,
     V20_CARRIER_SHORTCUT_PREFIXES,
     _IGNORE_PTV,
-    _conjunctions_from_dome,
-    _ownership_from_dome,
     action_to_id,
     state_to_planes,
     state_to_tensor,
@@ -175,32 +173,6 @@ def _ranking_topk_pairs(action_ids, qs, k):
     median_q = statistics.median(qs)
     order = sorted(range(n), key=lambda i: abs(qs[i] - median_q), reverse=True)[:k]
     return [(action_ids[i], qs[i]) for i in order]
-
-
-def _final_ownership_by_game(game_data) -> dict:
-    """game_id -> (own_p0, own_p1, conj_p0, conj_p1) aus dem LETZTEN Record des
-    Spiels. Das `dome_grid` aendert sich nach Abschluss der Tiling-Phase nicht
-    mehr (Nachweis siehe tools/scoring_tile_impact.py), der letzte Record
-    traegt also den finalen Kuppelzustand. Unvollstaendige Spiele -> None
-    (Ziel wird dann als -1 markiert und im Loss maskiert).
-
-    Die Konjunktionen (`_conjunctions_from_dome`) kommen aus demselben
-    Endbrett und derselben `completed`-Pruefung -- sie werden IMMER berechnet;
-    ob sie ins Ziel wandern, entscheidet `MosaicDataset.own_targets`."""
-    last_by_gid = {}
-    for step in game_data:
-        last_by_gid[step["game_id"]] = step
-    out = {}
-    for gid, last in last_by_gid.items():
-        if not last.get("completed"):
-            out[gid] = None
-            continue
-        players = last["state"]["players"]
-        out[gid] = (_ownership_from_dome(players[0]["dome_grid"]),
-                    _ownership_from_dome(players[1]["dome_grid"]),
-                    _conjunctions_from_dome(players[0]["dome_grid"]),
-                    _conjunctions_from_dome(players[1]["dome_grid"]))
-    return out
 
 
 # ── Bitpacking planes/masks (RAM-Optimierung v21, 2026-08-07) ──────────────
@@ -1063,12 +1035,15 @@ class MosaicDataset(Dataset):
         if encoder not in ("flat", "2d"):
             raise ValueError(f"Unbekannter encoder={encoder!r} -- erlaubt: 'flat', '2d'")
         self.encoder = encoder
-        # Zielbreite des `ownership`-Vektors: Randlayer, optional erweitert um
-        # die konjunktiven Kriterien (siehe `_conjunctions_from_dome`). Ueberall
-        # unten statt der nackten Konstante benutzt, damit beide Faelle
-        # denselben Codepfad nehmen.
-        self.conjunction_head = bool(conjunction_head)
-        self.own_targets = OWNERSHIP_TARGETS + (CONJUNCTION_TARGETS if conjunction_head else 0)
+        # K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): der
+        # Ownership-Kopf samt Konjunktions-Erweiterung ist entfernt, also auch
+        # sein Ziel. `conjunction_head` bleibt als Parameter nur, weil er im
+        # Material des Fenster-Schluessels steht (unveraendert, siehe
+        # `window_cache_key`); einschalten laesst er sich nicht mehr.
+        if conjunction_head:
+            raise ValueError("conjunction_head=True: der Konjunktions-/Ownership-Kopf ist seit "
+                             "K7 (2026-11-30) entfernt, sein Ziel wird nicht mehr gebaut.")
+        self.conjunction_head = False
         # Planes-Ladeverhalten (Task #11 Phase 2, Historie 2026-07-31):
         # STANDARD ist seit 2026-07-31 wieder komplett ins RAM (`_planes_eager_tensor`,
         # siehe `_maybe_load_planes_eager`) -- ein 30s-Vergleichsmesswert auf dem
@@ -1243,10 +1218,6 @@ class MosaicDataset(Dataset):
                     self.rounds = torch.from_numpy(hf['rounds'][:])
                 else:  # kann durch den Schema-Marker im Cache-Key eigentlich nicht auftreten
                     self.rounds = torch.zeros(len(self.states), dtype=torch.int8)
-                if 'ownership' in hf:
-                    self.ownership = torch.from_numpy(hf['ownership'][:])
-                else:
-                    self.ownership = torch.full((len(self.states), self.own_targets), -1, dtype=torch.int8)
                 if 'root_q' in hf:
                     self.root_q = torch.from_numpy(hf['root_q'][:])
                     self.root_q_mask = torch.from_numpy(hf['root_q_mask'][:])
@@ -1280,14 +1251,9 @@ class MosaicDataset(Dataset):
                     # "Niederlage"-Label).
                     self.values_wdl = torch.full_like(self.values, 0.5)
                     self.wdl_outcome = torch.full_like(self.values, -1.0)
-                if 'endgame_margin' in hf:
-                    self.endgame_margin = torch.from_numpy(hf['endgame_margin'][:])
-                    self.endgame_mask = torch.from_numpy(hf['endgame_mask'][:])
-                else:
-                    # Schema 18 (ENDGAME_CACHE_FIELDS): defensiver Fallback
-                    # wie bei values_wdl -- Maske komplett 0, Ziel neutral 0.5.
-                    self.endgame_margin = torch.full_like(self.values, 0.5)
-                    self.endgame_mask = torch.zeros(len(self.states), dtype=torch.float32)
+                # K7: `ownership`, `endgame_margin`, `endgame_mask` werden nicht
+                # mehr gelesen (Koepfe entfernt). Alt-Caches tragen sie noch,
+                # neue nicht; Schluessel unveraendert (`RETIRED_CACHE_FIELDS`).
                 if 'ranking_action_ids' in hf:
                     self.ranking_action_ids = torch.from_numpy(hf['ranking_action_ids'][:])
                     self.ranking_child_q    = torch.from_numpy(hf['ranking_child_q'][:])
@@ -1385,7 +1351,6 @@ class MosaicDataset(Dataset):
             self.policy_weights = torch.ones(len(self.states), dtype=torch.float32)  # Legacy → 1.0
             self.points_forecast = torch.zeros_like(self.values)  # Legacy .pt kennt kein Aux-Ziel
             self.rounds = torch.zeros(len(self.states), dtype=torch.int8)  # Legacy .pt kennt keine Runden
-            self.ownership = torch.full((len(self.states), self.own_targets), -1, dtype=torch.int8)
             # Legacy .pt stammt aus einer Aera lange vor root_q (Commit
             # 2718b9a) -- Maske komplett 0, siehe ROOT_Q_CACHE_FIELDS-Kommentar.
             self.root_q = torch.zeros(len(self.states), dtype=torch.float32)
@@ -1394,9 +1359,6 @@ class MosaicDataset(Dataset):
             # Fallback-Muster wie root_q oben.
             self.opp_points_forecast = torch.zeros_like(self.values)
             self.opp_points_mask = torch.zeros(len(self.states), dtype=torch.float32)
-            # Legacy .pt stammt lange vor Schema 18 -- gleiches Muster.
-            self.endgame_margin = torch.full_like(self.values, 0.5)
-            self.endgame_mask = torch.zeros(len(self.states), dtype=torch.float32)
             # Legacy .pt stammt lange vor Task #34 -- gleiches Fallback-Muster
             # wie root_q/opp_points oben (siehe WDL_CACHE_FIELDS-Kommentar).
             self.values_wdl = torch.full_like(self.values, 0.5)
@@ -1417,15 +1379,12 @@ class MosaicDataset(Dataset):
                 hf.create_dataset('policy_weights',      data=self.policy_weights.numpy(),      **CACHE_COMPRESSION)
                 hf.create_dataset('points_forecast',     data=self.points_forecast.numpy(),     **CACHE_COMPRESSION)
                 hf.create_dataset('rounds',              data=self.rounds.numpy(),              **CACHE_COMPRESSION)
-                hf.create_dataset('ownership',           data=self.ownership.numpy(),           **CACHE_COMPRESSION)
                 hf.create_dataset('root_q',              data=self.root_q.numpy(),              **CACHE_COMPRESSION)
                 hf.create_dataset('root_q_mask',         data=self.root_q_mask.numpy(),         **CACHE_COMPRESSION)
                 hf.create_dataset('opp_points_forecast', data=self.opp_points_forecast.numpy(), **CACHE_COMPRESSION)
                 hf.create_dataset('opp_points_mask',     data=self.opp_points_mask.numpy(),     **CACHE_COMPRESSION)
                 hf.create_dataset('values_wdl',          data=self.values_wdl.numpy(),          **CACHE_COMPRESSION)
                 hf.create_dataset('wdl_outcome',         data=self.wdl_outcome.numpy(),         **CACHE_COMPRESSION)
-                hf.create_dataset('endgame_margin',      data=self.endgame_margin.numpy(),      **CACHE_COMPRESSION)
-                hf.create_dataset('endgame_mask',        data=self.endgame_mask.numpy(),        **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_action_ids',  data=self.ranking_action_ids.numpy(),  **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_child_q',     data=self.ranking_child_q.numpy(),     **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_mask',        data=self.ranking_mask.numpy(),        **CACHE_COMPRESSION)
@@ -1503,13 +1462,10 @@ class MosaicDataset(Dataset):
             polw_l = []  # Policy-Loss-Gewicht je Sample (1=Drafting, 0=Tiling/Start)
             points_l = []  # Aux-Ziel: Punktestand-Prognose (siehe VALUE_SCHEMA_VERSION oben)
             rounds_l = []  # Rundennummer je Sample (Task #15 B: rundenselektive Loss-Gewichtung)
-            own_l = []     # Ownership-Ziel je Sample (Task #9): 72 Binaerlabels, -1 = unbekannt
             root_q_l = []       # λ-Misch-Experiment: roher Root-Suchwert, remapped [-1,1]
             root_q_mask_l = []  # 1.0 = root_q vorhanden (echte Suche geloggt), sonst 0.0
             opp_points_l = []       # Task #28: reine Gegner-Punkteprognose (siehe OPP_POINTS_CACHE_FIELDS)
             opp_points_mask_l = []  # 1.0 = echter Wert (scores/winner vorhanden), sonst 0.0
-            endgame_l = []       # Schema 18: exakter R5-Wurzelwert [0,1] (ENDGAME_CACHE_FIELDS)
-            endgame_mask_l = []  # 1.0 = R5-Drafting mit root_q, sonst 0.0
             ranking_ids_l = []   # Schema 19: Top-K Geschwister-Aktions-IDs (RANKING_CACHE_FIELDS)
             ranking_q_l = []     # Schema 19: zugehoerige Q-Werte, [0,1], fp16
             ranking_mask_l = []  # Schema 19: 1.0 = Geschwister-Set vorhanden UND pol_w>0
@@ -1564,15 +1520,6 @@ class MosaicDataset(Dataset):
                     # Cache-Schluessel, MOSAIC_DATA_EXCLUDE und alle Globs an
                     # ihm haengen.
                     game_data = _load_records_fh(file)
-                    final_own = _final_ownership_by_game(game_data)
-                    reach_k1 = self.conjunction_head and reach_target_k1_active()
-                    reach_buf = reach_k1 and reach_buffer_mode()
-                    # Arm P (par.12): stetige Puffer-Ziele in Runde 1-2
-                    # sprengen int8 (nur 0/1 bisher noetig) -- float16 traegt
-                    # die Stauchung verlustarm. -1-Maskierung (fo is None)
-                    # bleibt in float16 exakt, BCE-with-logits (train.py)
-                    # nimmt ohnehin weiche Ziele und maskiert mit `>= 0`.
-                    own_dtype = np.float16 if reach_buf else np.int8
                     # par.12a: Trajektorien-Bootstrap je Record, ein Vorlauf je
                     # Datei (gruppiert nach game_id, Dateireihenfolge).
                     # par.19.5 (b15): statt des Werts das Paar (root_q_spaeter, w).
@@ -1607,22 +1554,6 @@ class MosaicDataset(Dataset):
                         else:
                             root_q_l.append(0.0)
                             root_q_mask_l.append(0.0)
-                        # Schema 18 (ENDGAME_CACHE_FIELDS): in der R5-Drafting-
-                        # Zone ist root_q der EXAKTE Minimax-Wurzelwert
-                        # (round5.rs via net_mcts.rs-R5-Zweig, [0,1]-Skala) --
-                        # als eigenes Aux-Ziel `endgame_margin` gefuehrt.
-                        # Unabhaengig von `completed` gueltig (der AB-Wert
-                        # haengt nicht vom Partieausgang ab). Ausserhalb der
-                        # Zone bzw. ohne root_q (v16/v17, Ein-Aktion-Zuege):
-                        # Maske 0.
-                        _st = step["state"]
-                        if (rq is not None and _st.get("round") == 5
-                                and _st.get("phase") == "drafting"):
-                            endgame_l.append([float(rq)])
-                            endgame_mask_l.append(1.0)
-                        else:
-                            endgame_l.append([0.0])
-                            endgame_mask_l.append(0.0)
                         # Schema 19 (RANKING_CACHE_FIELDS, Task #35b): additives
                         # `root_child_q`-JSON-Feld -- GLEICHE Reihenfolge/Laenge
                         # wie `step["policy"]` (self_play.rs-Vertrag, siehe
@@ -2070,6 +2001,19 @@ class MosaicDataset(Dataset):
                         # Feld liefert `.get` None -> Datensatz byte-identisch.
                         if step.get("fallback_random_action") is True:
                             pol_w = 0.0
+                        # K2-Korpuskorrektur (PREREG_entity_search_generations.md
+                        # par.3/par.6, 2026-11-30): ein Alt-Record mitten im
+                        # Stapelzug wird in "vor dem Aufhoeren" und "nach dem
+                        # Aufhoeren" geteilt. Das Policy-Ziel des ersten Teils
+                        # (Peek gegen Stop) stammt aus einer Suche, die die
+                        # Vorderseiten schon kannte, und ist darum kein Ziel.
+                        # Eigene Bedingung OHNE `_IGNORE_PTV`-Ausnahme, gleiche
+                        # Begruendung wie die zwei Zeilen darueber; Wertziel
+                        # bleibt. Feld fehlt in jedem unkorrigierten Korpus ->
+                        # byte-identisch; korrigierte Dateien tragen einen
+                        # eigenen Namen und damit eigene Schluessel.
+                        if step.get("policy_from_revealed_fronts") is True:
+                            pol_w = 0.0
                         # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a):
                         # S-Maske nach `own_q_gap > eps` und optionale
                         # `dice_trigger`-Maske, beide hinter Knoepfen in BEIDEN
@@ -2086,57 +2030,6 @@ class MosaicDataset(Dataset):
                         ranking_q_l.append(_rk_q)
                         ranking_mask_l.append(np.float32(_rk_avail if pol_w > 0.0 else 0.0))
                         rounds_l.append(np.int8(step["state"].get("round", 0)))
-                        # Ego-Perspektive: erst der Spieler am Zug, dann der
-                        # Gegner -- dieselbe Reihenfolge wie in state_to_tensor
-                        # (`me = players[curr_pi]`, dann `enemy`). Die FUELLUNG
-                        # stammt aus dem Endzustand DES SPIELS, gilt also fuer
-                        # alle Schritte dieser Partie.
-                        fo = final_own.get(step["game_id"])
-                        if fo is None:
-                            own_l.append(np.full(self.own_targets, -1, dtype=own_dtype))
-                        else:
-                            c = step["state"].get("current_player", 0)
-                            first, second = (fo[0], fo[1]) if c == 0 else (fo[1], fo[0])
-                            vec = first + second
-                            if self.conjunction_head:
-                                # Gleiche Ego-Reihenfolge wie oben, HINTEN
-                                # angehaengt -> Layout des erweiterten Kopfs:
-                                # [0:36] Rand ich, [36:72] Rand Gegner,
-                                # [72:106] Konj. ich, [106:140] Konj. Gegner
-                                # (34 je Spieler, GEPRUEFT gegen config.py:117
-                                # CONJUNCTIONS_PER_PLAYER=34 -- diese Zeile
-                                # sagte frueher faelschlich [72:97]/[97:122]
-                                # = 25, siehe PREREG_ownership_corpus.md §3.3).
-                                cj_first, cj_second = (fo[2], fo[3]) if c == 0 else (fo[3], fo[2])
-                                rd = int(step["state"].get("round") or 0)
-                                if reach_k1 and rd >= REACH_K1_MIN_ROUND:
-                                    # KOPIEREN ist Pflicht: fo[2]/fo[3] werden
-                                    # EINMAL je Partie gebildet und von allen
-                                    # Schritten geteilt -- direktes Ueberschreiben
-                                    # wuerde alle Folgeschritte verderben.
-                                    ego = reach_columns(step["state"], c)
-                                    geg = reach_columns(step["state"], 1 - c)
-                                    if ego is not None and geg is not None:
-                                        cj_first, cj_second = list(cj_first), list(cj_second)
-                                        cj_first[REACH_ATOMS] = ego
-                                        cj_second[REACH_ATOMS] = geg
-                                elif reach_buf and 1 <= rd < REACH_K1_MIN_ROUND:
-                                    # Arm P (par.12): Runde 1-2 traegt hier
-                                    # sonst die konstante 1 (100 %/98,8 %
-                                    # vollendbar, par.10) -- der stetige
-                                    # Puffer schliesst genau diese Luecke.
-                                    # Gleiches Kopieren-Muster, gleiche
-                                    # None-Absicherung: bei None (fehlendes
-                                    # Wheel) bleibt das Realisierungs-Label
-                                    # stehen.
-                                    ego = reach_buffer_columns(step["state"], c)
-                                    geg = reach_buffer_columns(step["state"], 1 - c)
-                                    if ego is not None and geg is not None:
-                                        cj_first, cj_second = list(cj_first), list(cj_second)
-                                        cj_first[REACH_ATOMS] = ego
-                                        cj_second[REACH_ATOMS] = geg
-                                vec = vec + cj_first + cj_second
-                            own_l.append(np.array(vec, dtype=own_dtype))
 
             # par.12a: Zusammenfassung der Bootstrap-Quellen je Bauaufruf (ueber
             # alle Dateien dieses Baus). Im Block-Modus (eine Datei je Bau)
@@ -2175,7 +2068,7 @@ class MosaicDataset(Dataset):
             #   ~6e-4 relativ, weit unter Seed-Rauschen; NICHT bit-identisch,
             #   Notausstieg MOSAIC_CACHE_F32=1),
             # - masks -> uint8 (0/1, EXAKT),
-            # - planes waren bereits uint8, ownership bereits int8.
+            # - planes waren bereits uint8.
             # train.py castet je Batch nach dem Device-Move auf float32.
             _f = np.float32 if _cache_f32_active() else np.float16
             states_np    = np.array(states_l,    dtype=_f);         del states_l
@@ -2186,15 +2079,12 @@ class MosaicDataset(Dataset):
             polw_np      = np.array(polw_l,      dtype=np.float32); del polw_l
             points_np    = np.array(points_l,    dtype=np.float32); del points_l
             rounds_np    = np.array(rounds_l,    dtype=np.int8);    del rounds_l
-            own_np       = np.array(own_l,       dtype=own_dtype); del own_l
             root_q_np      = np.array(root_q_l,      dtype=np.float32); del root_q_l
             root_q_mask_np = np.array(root_q_mask_l, dtype=np.float32); del root_q_mask_l
             opp_points_np      = np.array(opp_points_l,      dtype=np.float32); del opp_points_l
             opp_points_mask_np = np.array(opp_points_mask_l, dtype=np.float32); del opp_points_mask_l
             value_wdl_np    = np.array(value_wdl_l,    dtype=np.float32); del value_wdl_l
             wdl_outcome_np  = np.array(wdl_outcome_l,  dtype=np.float32); del wdl_outcome_l
-            endgame_np      = np.array(endgame_l,      dtype=np.float32); del endgame_l
-            endgame_mask_np = np.array(endgame_mask_l, dtype=np.float32); del endgame_mask_l
             ranking_ids_np  = np.array(ranking_ids_l,  dtype=np.int16);   del ranking_ids_l
             ranking_q_np    = np.array(ranking_q_l,    dtype=np.float16); del ranking_q_l
             ranking_mask_np = np.array(ranking_mask_l, dtype=np.float32); del ranking_mask_l
@@ -2246,15 +2136,12 @@ class MosaicDataset(Dataset):
                 hf.create_dataset('policy_weights',       data=polw_np,      **CACHE_COMPRESSION)
                 hf.create_dataset('points_forecast',      data=points_np,    **CACHE_COMPRESSION)
                 hf.create_dataset('rounds',               data=rounds_np,    **CACHE_COMPRESSION)
-                hf.create_dataset('ownership',            data=own_np,       **CACHE_COMPRESSION)
                 hf.create_dataset('root_q',               data=root_q_np,      **CACHE_COMPRESSION)
                 hf.create_dataset('root_q_mask',          data=root_q_mask_np, **CACHE_COMPRESSION)
                 hf.create_dataset('opp_points_forecast',  data=opp_points_np,      **CACHE_COMPRESSION)
                 hf.create_dataset('opp_points_mask',      data=opp_points_mask_np, **CACHE_COMPRESSION)
                 hf.create_dataset('values_wdl',           data=value_wdl_np,     **CACHE_COMPRESSION)
                 hf.create_dataset('wdl_outcome',          data=wdl_outcome_np,   **CACHE_COMPRESSION)
-                hf.create_dataset('endgame_margin',       data=endgame_np,       **CACHE_COMPRESSION)
-                hf.create_dataset('endgame_mask',         data=endgame_mask_np,  **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_action_ids',   data=ranking_ids_np,   **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_child_q',      data=ranking_q_np,     **CACHE_COMPRESSION)
                 hf.create_dataset('ranking_mask',         data=ranking_mask_np,  **CACHE_COMPRESSION)
@@ -2297,15 +2184,12 @@ class MosaicDataset(Dataset):
             self.policy_weights     = torch.from_numpy(polw_np)
             self.points_forecast    = torch.from_numpy(points_np)
             self.rounds             = torch.from_numpy(rounds_np)
-            self.ownership          = torch.from_numpy(own_np)
             self.root_q             = torch.from_numpy(root_q_np)
             self.root_q_mask        = torch.from_numpy(root_q_mask_np)
             self.opp_points_forecast = torch.from_numpy(opp_points_np)
             self.opp_points_mask     = torch.from_numpy(opp_points_mask_np)
             self.values_wdl          = torch.from_numpy(value_wdl_np)
             self.wdl_outcome         = torch.from_numpy(wdl_outcome_np)
-            self.endgame_margin      = torch.from_numpy(endgame_np)
-            self.endgame_mask        = torch.from_numpy(endgame_mask_np)
             self.ranking_action_ids  = torch.from_numpy(ranking_ids_np)
             self.ranking_child_q     = torch.from_numpy(ranking_q_np)
             self.ranking_mask        = torch.from_numpy(ranking_mask_np)
@@ -2486,20 +2370,17 @@ class MosaicDataset(Dataset):
     def __getitem__(self, idx):
         base = (self.states[idx], self.policies[idx], self.values[idx], self.masks[idx],
                 self.moon_order_targets[idx], self.policy_weights[idx], self.points_forecast[idx],
-                self.rounds[idx], self.ownership[idx],
-                # Task #28 (PREREG_task28_aggression.md): additiv ANS ENDE
-                # angehaengt -- Aufrufer, die dieses 9-Tupel noch kennen (z.B.
-                # `tools/diagnosis.py`s `*_`-Catch-all), bleiben unberuehrt,
-                # solange sie nicht die letzten 2 Elemente per Index erwarten.
+                self.rounds[idx],
+                # K7 (2026-11-30): `ownership` (frueher hier) und
+                # `endgame_margin`/`endgame_mask` (frueher hinter `wdl_outcome`)
+                # sind mit ihren Koepfen entfallen.
+                # Task #28 (PREREG_task28_aggression.md): Gegner-Punkteziel + Maske.
                 self.opp_points_forecast[idx], self.opp_points_mask[idx],
                 # Task #34: erneut additiv ANS ENDE angehaengt (gleiches
                 # Muster) -- `values_wdl` (TD-geblendetes WDL-Trainingsziel)
                 # + `wdl_outcome` (roher, ungeblendeter Ausgang fuer den
                 # arm-uebergreifend vergleichbaren Brier-Score, siehe train.py).
                 self.values_wdl[idx], self.wdl_outcome[idx],
-                # Schema 18 (PREREG_plate_intervention.md): additiv ANS
-                # ENDE, gleiches Muster -- exakter R5-Wurzelwert + Maske.
-                self.endgame_margin[idx], self.endgame_mask[idx],
                 # Schema 19 (Task #35b, RANKING_CACHE_FIELDS): additiv ANS
                 # ENDE, gleiches Muster -- Top-K Geschwister-Aktions-IDs +
                 # Q-Werte + Verfuegbarkeits-/pol_w-Maske fuer den paarweisen
@@ -2535,9 +2416,8 @@ class MosaicDataset(Dataset):
     # Bestandspfad belegt Fall E des Resume-Tests vom 2026-09-06
     # (Ergebnis in docs/working_rules.md; der Treiber ist am 2026-09-20 entfallen).
     _BATCH_FIELDS = ("states", "policies", "values", "masks", "moon_order_targets",
-                     "policy_weights", "points_forecast", "rounds", "ownership",
+                     "policy_weights", "points_forecast", "rounds",
                      "opp_points_forecast", "opp_points_mask", "values_wdl", "wdl_outcome",
-                     "endgame_margin", "endgame_mask",
                      "ranking_action_ids", "ranking_child_q", "ranking_mask")
 
     def get_batch(self, indices):

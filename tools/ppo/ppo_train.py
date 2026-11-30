@@ -239,7 +239,6 @@ def main(argv=None) -> int:
     for p in model.parameters():
         p.requires_grad_(True)
     model.eval()
-    wdl_index = (5 + (1 if model.points_dist_bins > 0 else 0)) if model.value_head_variant == "wdl" else None
     meta = {k: v for k, v in start_ckpt.items() if k not in ("model_state", "optimizer_state")}
     del start_ckpt
 
@@ -300,12 +299,8 @@ def main(argv=None) -> int:
     # Margin-Modus (Stufe M): alles aus dem Punkte-Modus, dazu dieselbe Rechnung fuer den Gegner.
     points_mode = args.reward in ("points", "margin")
     margin_mode = args.reward == "margin"
-    opp_index = None
-    if margin_mode:
-        if not getattr(model, "has_opp_points_head", False):
-            raise SystemExit("--reward margin braucht ein Netz mit opp_points-Kopf")
-        # opp_points ist der letzte Output, nur ein endgame-Kopf haengt noch dahinter (neural_net.py).
-        opp_index = -2 if getattr(model, "has_endgame_head", False) else -1
+    if margin_mode and not getattr(model, "has_opp_points_head", False):
+        raise SystemExit("--reward margin braucht ein Netz mit opp_points-Kopf")
 
     # R2-Rollout-Lehrer: eigene Umgebung mit Park-Slots (0..park-1) und Rollout-Partien dahinter.
     teacher_on = args.rollout_teacher_prob > 0
@@ -325,19 +320,19 @@ def main(argv=None) -> int:
         `planes`/`flat` als numpy-Array oder CPU-Tensor."""
         xp = to_device(planes)
         xf = to_device(flat)
-        out = net(xp, xf)
-        logits = out[0]
+        # K7: Ausgaenge per Name (moon optional, kein ownership/endgame mehr).
+        heads = neural_net.named_outputs(net, net(xp, xf))
+        logits = heads["policy"]
         if logits.shape[1] < n_actions:
             pad = torch.full((logits.shape[0], n_actions - logits.shape[1]), pm.MASK_FILL,
                              device=logits.device, dtype=logits.dtype)
             logits = torch.cat([logits, pad], dim=1)
-        wdl = out[wdl_index] if wdl_index is not None else None
+        wdl = heads.get("value_wdl_logits")
         if points_mode:
-            # P5: Kritiker = Punkte-Kopf (Ausgabe 3), Vorhersage des eigenen Endstands * points_scale.
-            opp = out[opp_index].squeeze(-1) if (opp_index is not None
-                                                  and getattr(net, "has_opp_points_head", False)) else None
-            return logits, out[3].squeeze(-1), opp
-        return logits, out[1].squeeze(-1), wdl
+            # P5: Kritiker = Punkte-Kopf, Vorhersage des eigenen Endstands * points_scale.
+            opp = heads["opp_points"].squeeze(-1) if (margin_mode and "opp_points" in heads) else None
+            return logits, heads["points"].squeeze(-1), opp
+        return logits, heads["value"].squeeze(-1), wdl
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 

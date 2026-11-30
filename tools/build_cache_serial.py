@@ -34,7 +34,6 @@ def main():
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--encoder", default="2d", choices=["flat", "2d"])
     ap.add_argument("--value-target-variant", default="default")
-    ap.add_argument("--conjunction-head", action="store_true")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -53,7 +52,7 @@ def main():
     t0 = time.time()
     ds = corpus_dataset.MosaicDataset(a.data_dir, files=dateien, encoder=a.encoder,
                                   value_target_variant=a.value_target_variant,
-                                  conjunction_head=a.conjunction_head)
+                                  conjunction_head=False)
     wand = time.time() - t0
     print(f"⏱️  seriell fertig: {wand:.1f}s, {len(ds)} Zustaende")
     print(f"   Cache: {ds.cache_path_h5}")

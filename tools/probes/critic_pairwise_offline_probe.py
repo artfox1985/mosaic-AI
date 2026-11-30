@@ -67,8 +67,9 @@ def load_groups(paths, flat_in):
 
 
 def heads(model, out):
-    opp = out[-2] if getattr(model, "has_endgame_head", False) else out[-1]
-    return out[3].squeeze(-1), opp.squeeze(-1)
+    import neural_net
+    named = neural_net.named_outputs(model, out)  # K7: per Name
+    return named["points"].squeeze(-1), named["opp_points"].squeeze(-1)
 
 
 def batch_tensors(gs, device):

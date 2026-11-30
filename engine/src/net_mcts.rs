@@ -13547,6 +13547,57 @@ mod tests {
         ))
     }
 
+    /// K7 (`PREREG_entity_search_generations.md` par.6): ein mit `export_onnx`
+    /// erzeugtes kleines Netz OHNE Mondkopf (auch ohne ownership/endgame;
+    /// Erzeuger `tools/build_nomoon_test_onnx.py`) laedt, wertet aus und sucht
+    /// ohne Panik. Der Mond-Leser faellt auf Nullen zurueck, Plackett-Luce
+    /// verteilt die Mondreihenfolgen damit gleichmaessig.
+    #[test]
+    fn k7_net_without_moon_loads_and_searches() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- Fixture fehlt, nie leer gruen"));
+        assert!(!net.has_moon_head(), "Fixture darf keinen moon-Ausgang haben");
+        assert!(!net.has_own_head());
+        assert!(net.has_opp_head());
+        assert_eq!(net.policy_width(), Some(NUM_ACTIONS));
+
+        let mut rng = StdRng::seed_from_u64(2026_11_30);
+        let state = (0..20u64)
+            .find_map(|t| random_drafting_state(t, 3, &mut rng))
+            .expect("Drafting-Stellung");
+        let feats = crate::features::features_for_net(&net, &state);
+        let (policy, value, moon, points) = net.eval(&feats).expect("eval");
+        assert_eq!(policy.len(), NUM_ACTIONS);
+        assert_eq!(value.len(), 1);
+        assert!(moon.is_empty(), "ohne Mondkopf ist der Mond-Vektor leer");
+        assert_eq!(points.len(), 1, "points per Name gelesen, nicht der Ausgang auf Index 2");
+        let refs: Vec<&[f32]> = vec![feats.as_slice(); 3];
+        let rows = net.eval_batch_ex(&refs).expect("eval_batch_ex");
+        assert_eq!(rows.len(), 3);
+        for r in &rows {
+            assert!(r.2.is_empty() && r.5.is_empty());
+            assert_eq!((r.3.len(), r.4.len()), (1, 1));
+        }
+
+        assert_eq!(net_moon_scores(&net, &state), [0.0f32; 5]);
+        let seq = [TileColor::Rot, TileColor::Blau, TileColor::Gelb];
+        let perm = [TileColor::Gelb, TileColor::Rot, TileColor::Blau];
+        assert_eq!(plackett_luce_prob(&[0.0; 5], &seq), plackett_luce_prob(&[0.0; 5], &perm));
+
+        let priors = drafting_action_priors(&net, &state);
+        assert!(!priors.is_empty());
+        let total: f32 = priors.iter().map(|(_, p)| *p).sum();
+        // Summe <= 1, nicht == 1: der Prior-Cutoff in `build_untried_actions`
+        // laesst Masse kleiner Kandidaten weg (gemessen hier 0,95).
+        assert!(priors.iter().all(|(_, p)| p.is_finite() && *p >= 0.0) && total > 0.0 && total <= 1.0 + 1e-3,
+                "Summe {total}");
+        let action = net_search_drafting_action(&net, &state, 16, 1.5, false, &mut rng,
+                                                &SearchConfig::from_env());
+        assert!(action.is_some(), "Suchschritt ohne Mondkopf liefert einen Zug");
+    }
+
     /// Spielt ein paar zufaellige Drafting-Zuege aus `Game::start` heraus
     /// (kein Tiling -- reicht fuer die Value-Head-Perspektiventests unten,
     /// die nur reale, unterschiedliche Drafting-Stellungen brauchen).

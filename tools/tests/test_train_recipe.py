@@ -40,7 +40,7 @@ V33_ARM_ARGV = ["--name", "v33-b03", "--load", "v32-b01_brierbest",
                 "--epochs", "12", "--lr", "5e-05", "--lr-schedule", "cosine", "--lr-t-max", "12",
                 "--val-frac", "0.1", "--encoder", "2d", "--value-head", "wdl",
                 "--value-target-variant", "nortv", "--value-target-lambda", "0.7",
-                "--ownership-head-2d", "--ownership-weight", "0.0", "--moon-loss-weight", "0.0",
+                "--moon-loss-weight", "0.0",
                 "--opp-points-head", "--destretch-a", "0.0051", "--destretch-b", "1.9269",
                 "--select-by-brier", "--fast-loader", "--seed", "20260957"]
 
@@ -50,7 +50,7 @@ ARM_RECIPE = {
     "common": {"load": "v32-b01_brierbest", "epochs": 12, "lr": 5e-05, "lr_schedule": "cosine",
                "lr_t_max": 12, "encoder": "2d", "value_head": "wdl",
                "value_target_variant": "nortv", "value_target_lambda": 0.7,
-               "ownership_head_2d": True, "ownership_weight": 0.0, "moon_loss_weight": 0.0,
+               "moon_loss_weight": 0.0,
                "opp_points_head": True, "destretch_a": 0.0051, "destretch_b": 1.9269,
                "select_by_brier": True, "fast_loader": True, "seed": 20260957},
     "env": {"MOSAIC_FEATURES_FROM_RUST": "1"},
@@ -178,7 +178,7 @@ class Ordering(unittest.TestCase):
 
     def test_recipe_env_is_applied_before_imports_that_read_it(self):
         applied = self.text.index("_RECIPE_PRE = apply_recipe_env_from_argv(")
-        for marker in ("\nimport torch", "\nfrom freeze_trunk import", "\nfrom config import",
+        for marker in ("\nimport torch", "\nfrom weight_average import","\nfrom config import",
                        "\nfrom train_manifest import", "\nfrom corpus_dataset import",
                        "\nfrom neural_net import"):
             self.assertLess(applied, self.text.index(marker),

@@ -324,9 +324,9 @@ def compute_for_model(model_name: str, oracle_labels: list[dict], states_by_idx:
                     f"{int(planes_batch.shape[1])}."
                 )
             planes_batch = planes_batch[:, :planes_c]
-            pred_p, pred_v, _pred_moon, _pred_points, *_own = model(planes_batch, batch)
+            pred_p, pred_v, *_rest = model(planes_batch, batch)
         else:
-            pred_p, pred_v, _pred_moon, _pred_points, *_own = model(batch)
+            pred_p, pred_v, *_rest = model(batch)
     pred_p = pred_p.numpy()
     pred_v = pred_v.squeeze(-1).numpy()
 

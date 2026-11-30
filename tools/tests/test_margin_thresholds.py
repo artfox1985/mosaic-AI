@@ -337,7 +337,7 @@ class DefaultsAndGuards(unittest.TestCase):
         self.assertEqual(offenders, [])
 
     def test_original_optimizer_call_and_env_switch(self):
-        self.assertIn("        optimizer = optim.Adam(ftz.trainable_params(model), lr=effective_lr)",
+        self.assertIn("        optimizer = optim.Adam(model.parameters(), lr=effective_lr)",  # K7: ohne Freeze-Modus
                       self.text)
         self.assertIn('    if args.margin_thresholds:\n        os.environ["MOSAIC_CACHE_FINAL_MARGIN"] = "1"',
                       self.text)

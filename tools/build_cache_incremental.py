@@ -267,7 +267,6 @@ def main():
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--encoder", default="2d", choices=["flat", "2d"])
     ap.add_argument("--value-target-variant", default="default")
-    ap.add_argument("--conjunction-head", action="store_true")
     ap.add_argument("--limit", type=int, default=None, help="nur die ersten N Dateien (Test)")
     ap.add_argument("--watch", action="store_true",
                     help="mitlaufen: neue Dateien aufsammeln, bis --leerlauf-abbruch "
@@ -293,7 +292,7 @@ def main():
     explicit = _load_file_list(a.file_list) if a.file_list else None
 
     kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant,
-                  conjunction_head=a.conjunction_head)
+                  conjunction_head=False)
     carrier_set, carrier_prefixes, manifest_path = _load_manifest(a.data_dir)
     print(f"Traeger-Manifest: {manifest_path if carrier_set is not None else 'KEINS (jede Datei traegt)'}",
           flush=True)
@@ -386,7 +385,7 @@ def main():
         # tools/tests/test_cache_key_path_form.py.
         window_key = window_key_for_entries(
             a.data_dir, all_entries, value_target_variant=a.value_target_variant,
-            encoder=a.encoder, conjunction_head=a.conjunction_head)
+            encoder=a.encoder, conjunction_head=False)
         t1 = time.time()
         fields = merge(parts, a.merge_out, window_key=window_key,
                       mask_parts=mask_parts)
@@ -398,7 +397,7 @@ def main():
         "prereg": "PREREG_cache_build_time.md par.6 (Hebel 4)",
         "data_dir": a.data_dir, "dateien": len(all_entries), "neu_gebaut": built_total,
         "encoder": a.encoder, "value_target_variant": a.value_target_variant,
-        "conjunction_head": a.conjunction_head,
+        "conjunction_head": False,  # K7: Kopf entfernt; Feld bleibt, Schluessel-Material unveraendert
         "traeger_manifest": manifest_path if carrier_set is not None else None,
         "watch": a.watch, "merge_out": a.merge_out,
         "file_list": a.file_list,

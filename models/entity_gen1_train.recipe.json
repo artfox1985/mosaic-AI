@@ -8,7 +8,6 @@
     "lr": 5e-05,
     "lr_schedule": "cosine",
     "lr_t_max": 12,
-    "ownership_head_2d": true,
     "value_target_variant": "nortv",
     "value_target_lambda": 0.7,
     "opp_points_head": true,

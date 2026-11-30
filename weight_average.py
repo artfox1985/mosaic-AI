@@ -5,7 +5,7 @@ Herkunft: PREREG_v35_window.md par.16 (Arm v35-b08), Research E5
 (RESEARCH_evaluator_architecture_external_2026-09-25.md Z. 469-490): statt des
 Brier-besten Einzelstands ein gemitteltes Netz ueber die Epochen-Schnappschuesse
 (KataGo: EMA mit decay 0,75; SWA nach Izmailov 2018). Ausgelagert aus train.py
-nach dem Muster von freeze_trunk.py / head_warmstart.py (Modularitaetsregel,
+nach dem Muster von head_warmstart.py (Modularitaetsregel,
 Groessen-Ratsche tools/check_conventions.py Regel 1).
 
 Bei `--weight-average none` (Default) ruft train.py aus diesem Modul nur
@@ -15,7 +15,7 @@ laeuft byte-gleich.
 Bausteine:
 
 1. `validate_weight_average_args` -- harte Vorab-Validierung VOR dem teuren
-   Datenaufbau (Muster `validate_freeze_args`).
+   Datenaufbau (Muster `--value-target-lambda` in train.py).
 2. `WeightAverager` -- fuehrt das gemittelte Parameterset als eigenes
    Modellobjekt (Kopie des Trainingsmodells). Gemittelt werden alle
    Gleitkomma-Eintraege des `state_dict`, also Parameter UND Buffer
@@ -76,7 +76,7 @@ DEFAULT_WEIGHT_AVERAGE_SELECT = "final"
 
 
 def validate_weight_average_args(mode: str, decay: float, from_epoch: int,
-                                 epochs: int | None, freeze_trunk: bool,
+                                 epochs: int | None,
                                  select: str = "final") -> None:
     """Harte Vorab-Validierung; kein stiller Rueckfall auf einen anderen Modus."""
     if mode not in WEIGHT_AVERAGE_MODES:
@@ -97,12 +97,6 @@ def validate_weight_average_args(mode: str, decay: float, from_epoch: int,
     if epochs is not None and from_epoch > epochs:
         sys.exit(f"❌ --weight-average-from-epoch {from_epoch} > --epochs {epochs}: es entstuende "
                  f"kein gemittelter Stand -- Abbruch.")
-    if freeze_trunk:
-        # Der BN-Riegel von freeze_trunk.py ueberschreibt `model.train` auf der
-        # INSTANZ; eine Kopie davon und die BN-Neuschaetzung am Ende wuerden
-        # genau die eingefrorene Trunk-Statistik verschieben, die der Riegel
-        # schuetzt. Bis jemand das braucht: nicht kombinierbar.
-        sys.exit("❌ --weight-average und --freeze-trunk sind nicht kombinierbar.")
 
 
 class WeightAverager:

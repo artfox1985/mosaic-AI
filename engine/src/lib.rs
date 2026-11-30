@@ -676,14 +676,12 @@ fn onnx_eval(
 /// Enthält exakt die Vertragsgrößen, die ein warm gestartetes/geladenes Netz
 /// betreffen: `INPUT_SIZE` (`features.rs`), `NUM_PLANES_CHANNELS`
 /// (`features.rs`), `NUM_ACTIONS` (`net_mcts.rs`, = Policy-Kopf-Breite) und
-/// die ONNX-Kopf-Reihenfolge, WIE `net.rs` SIE INTERPRETIERT -- nicht wie sie
-/// in `export_onnx.py` benannt sein könnte: die ersten vier Outputs liest
-/// `net.rs` (`eval`/`eval_ex`/`eval_pair`/`eval_batch`, siehe dortige
-/// `out[0]..out[3]`-Zeilen) REIN POSITIONELL (Index 0=policy, 1=value,
-/// 2=moon, 3=points, Namen werden dabei nicht geprüft), der optionale fünfte
-/// Kopf wird dagegen NAMENTLICH gesucht (`"opp_points"`, siehe
-/// `net.rs::detect_opp_head`/`output_opp_head_index`). Deshalb hier als feste
-/// Liste `["policy","value","moon","points","opp_points"]` nachgebildet --
+/// die ONNX-Kopfliste, WIE `net.rs` SIE INTERPRETIERT: seit K7 (2026-11-30)
+/// werden ALLE Koepfe NAMENTLICH gesucht (`net.rs::detect_core_outputs`,
+/// `detect_opp_head`, `detect_own_head`); `policy`, `value`, `points` sind
+/// Pflicht, `moon` (Kennzeichen `?`), `opp_points` und `ownership` optional.
+/// Vor K7 las `net.rs` die ersten vier Outputs rein positionell. Deshalb hier
+/// als feste Liste `["policy","value","moon?","points","opp_points","ownership"]` nachgebildet --
 /// ändert sich diese Interpretation in `net.rs` (andere Positionsreihenfolge,
 /// ein weiterer positionell gelesener Kopf, ein anderer Name), MUSS diese
 /// Liste mitgeändert werden, sonst zeigt der Hash einen Vertrag an, den
@@ -697,7 +695,10 @@ fn contract_canonical_string() -> String {
     // unveraendertem Hash still zu einer leeren Ownership-Spalte geworden.
     // Der Hash wechselt damit einmalig (alt c65768636c0560a7); Kanten gegen
     // aeltere Artefakte laufen Cross-Aera (Regel 2026-08-29).
-    let heads = ["policy", "value", "moon", "points", "opp_points", "ownership"];
+    // K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): `net.rs` liest
+    // auch die Kernausgaenge per NAME (`CoreOutputs`), `moon` ist optional
+    // (Kennzeichen `?`). Positionell nur noch bei einem ONNX ganz ohne Namen.
+    let heads = ["policy", "value", "moon?", "points", "opp_points", "ownership"];
     format!(
         "INPUT_SIZE={};NUM_PLANES_CHANNELS={};PLANES_H={};PLANES_W={};NUM_ACTIONS={};HEADS={}",
         crate::features::INPUT_SIZE,
@@ -2809,11 +2810,21 @@ mod contract_stamp_tests {
     /// `6ef829e564c58bd5`. 414er-Netze bleiben spielbar: die Zusatzknoten
     /// haengen an `net_mcts::EXTENDED_NODES_MIN_POLICY_WIDTH` (414), und
     /// "aufhoeren" bekommt ein virtuelles Logit (`net_mcts::policy_logit_for_id`).
+    ///
+    /// **Neu gesetzt 2026-11-30, zweites Mal** (vorher `b0a3c90f88afa9de`),
+    /// Anlass: K7 (`PREREG_entity_search_generations.md` par.6) -- `net.rs`
+    /// liest die Kernausgaenge per NAME, `moon` ist optional; Kopfliste
+    /// `moon` -> `moon?`, sonst nichts. NACHGERECHNET (Python, FNV-1a-64,
+    /// 2026-11-30):
+    /// `INPUT_SIZE=888;NUM_PLANES_CHANNELS=79;PLANES_H=6;PLANES_W=6;NUM_ACTIONS=415;HEADS=policy,value,moon?,points,opp_points,ownership`
+    /// ergibt `0977bda618894b9d`; Gegenprobe mit der alten Kopfliste
+    /// reproduziert `b0a3c90f88afa9de`. Tessa liest bitgleich (alle ihre
+    /// Ausgaenge tragen Namen, Indizes 0..3 unveraendert).
     #[test]
     fn contract_hash_matches_pinned_literal() {
         assert_eq!(
             contract_hash(),
-            "b0a3c90f88afa9de",
+            "0977bda618894b9d",
             "A2-Vertragshash hat sich veraendert -- Bestandschampions bekommen \
              andere Eingaben (siehe Testdoku)"
         );
@@ -2829,7 +2840,7 @@ mod contract_stamp_tests {
         assert!(s.contains(&format!("INPUT_SIZE={}", crate::features::INPUT_SIZE)));
         assert!(s.contains(&format!("NUM_PLANES_CHANNELS={}", crate::features::NUM_PLANES_CHANNELS)));
         assert!(s.contains(&format!("NUM_ACTIONS={}", crate::net_mcts::NUM_ACTIONS)));
-        assert!(s.contains("HEADS=policy,value,moon,points,opp_points"));
+        assert!(s.contains("HEADS=policy,value,moon?,points,opp_points"));
     }
 
     /// `engine_config_json()` muss den IDENTISCHEN Hash exponieren, den

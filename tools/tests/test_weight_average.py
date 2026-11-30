@@ -201,17 +201,17 @@ class Validation(unittest.TestCase):
 
     def test_brierbest_without_averaging_aborts(self):
         with self.assertRaises(SystemExit):
-            validate_weight_average_args("none", 0.75, 2, 12, False, "brierbest")
+            validate_weight_average_args("none", 0.75, 2, 12, "brierbest")
 
     def test_unknown_select_aborts(self):
         with self.assertRaises(SystemExit):
-            validate_weight_average_args("ema", 0.75, 2, 12, False, "best")
+            validate_weight_average_args("ema", 0.75, 2, 12, "best")
 
     def test_valid_combinations_pass(self):
-        validate_weight_average_args("none", 0.75, 2, 12, False)
-        validate_weight_average_args("none", 0.75, 2, 12, False, "final")
-        validate_weight_average_args("ema", 0.75, 2, 12, False, "brierbest")
-        validate_weight_average_args("swa", 0.75, 2, 12, False, "final")
+        validate_weight_average_args("none", 0.75, 2, 12)
+        validate_weight_average_args("none", 0.75, 2, 12, "final")
+        validate_weight_average_args("ema", 0.75, 2, 12, "brierbest")
+        validate_weight_average_args("swa", 0.75, 2, 12, "final")
 
 
 class TrainSource(unittest.TestCase):

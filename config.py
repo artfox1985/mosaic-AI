@@ -118,57 +118,9 @@ LEARNING_RATE = 0.0004
 # auswendig lernbare ±1-Ziel ausrichten.
 VALUE_WEIGHT  = 0.2
 POINTS_WEIGHT = 0.5
-# Ownership-Head (Task #9, 2026-07-28): dichtes Hilfsziel -- je Kuppelfeld
-# (3x3 Slots x 4 Felder x 2 Spieler = 72, ego-perspektivisch wie alle uebrigen
-# Features) binaer vorhersagen, ob es am SPIELENDE belegt sein wird. Motivation:
-# der beste Checkpoint lag bei v15/v16/v17 stets bei Epoche 1-3, das Netz saugt
-# den Korpus also fast sofort aus -- es fehlt lernbares SIGNAL pro Sample, nicht
-# Sample-Anzahl. Statt einem Skalar (value) liefert dieser Kopf 72 Gradienten je
-# Position. Gemessene Zielbalance auf 150 v16-Spielen: 40.9% belegt (41/59, kein
-# Klassenungleichgewicht), alle 18 Slots am Spielende belegt (keine Maskierung
-# noetig). 0.0 = Kopf aus (Bestandsverhalten byte-identisch, da der Kopf ZULETZT
-# initialisiert wird und den RNG-Strom der uebrigen Module nicht verschiebt).
-OWNERSHIP_TARGETS = 72
-OWNERSHIP_WEIGHT  = 0.0
-
-# Konjunktions-Erweiterung des Ownership-Kopfs (2026-08-10, Nutzer-Auftrag
-# "bau in den ownership head die konjunktionen ein").
-#
-# Der Ownership-Kopf ist der RANDLAYER: 36 Felder je Spieler, "am Ende belegt".
-# Damit sind die ADDITIVEN Wertungskriterien exakt abgedeckt -- Kriterium 4
-# (Randfelder, +1 je Feld) und Kriterium 6 (Spezialfelder, -3 je leerem Feld),
-# denn dort ist `Summe P(Feld)` der Erwartungswert. Die KONJUNKTIVEN Kriterien
-# lassen sich daraus NICHT ableiten: `P(alle 6 Felder belegt)` ist nicht das
-# Produkt der Einzelwahrscheinlichkeiten. Sie brauchen je einen eigenen
-# Ausgang -- das sind diese 25 je Spieler (Reihenfolge siehe
-# `neural_net.py::_conjunctions_from_dome`):
-#   6 Reihen + 6 Spalten + 2 Diagonalen + 4 Eckplatten + 1 Jokerfeld-Konjunktion
-#   + 6 farbenreiche Reihen  = 25,  x 2 Spieler = 50.
-#
-# Kriterium 7 (farbenreiche Reihen) kann prinzipiell NICHT aus `ownership`
-# kommen: das dortige Ziel ist belegt/leer OHNE Farbe.
-#
-# Die Erweiterung ist additiv und standardmaessig AUS: bei
-# `CONJUNCTION_HEAD=False` behaelt `ownership_head` exakt seine
-# `OWNERSHIP_TARGETS`-Breite, Bestandscheckpoints laden unveraendert und der
-# ONNX-Ausgabevertrag bleibt gleich.
-# Bewusst KEIN eigenes Gewicht: die Zusatzziele haengen am selben Kopf und
-# damit am selben Verlustterm wie der Randlayer, gesteuert von
-# OWNERSHIP_WEIGHT. Der Loss mittelt elementweise ueber die unmaskierten
-# Spalten, die 68 Zusatzziele bekommen also ~49% des Gradientenanteils
-# (68 von 140) -- keine Verdraengung, aber auch keine Bevorzugung.
-#
-# 25..33 SIND KEINE KONJUNKTIONEN, sondern LAYOUT (2026-08-10, Nutzer-Auftrag
-# "mach das"): `P(Slot s traegt am Ende eine Jokerplatte)`. Sie schliessen die
-# EINZIGE Abdeckungsluecke -- Kriterium 3 ist das einzige mit einem
-# ZUSTANDSABHAENGIGEN Punktwert (`2 x wild_total`), alle anderen sind konstant
-# oder positionsfest. Ueber `E[wild_total] = Summe P(Slot s wild)` wird der
-# Multiplikator schaetzbar, also ein Zaehler als Summe von Indikatoren --
-# dieselbe Zerlegung, mit der Kriterium 3 ueberhaupt in die
-# Wahrscheinlichkeitsfassung kam. Gemessene Spanne 1..8 Jokerfelder je Brett;
-# mit dem AKTUELLEN wild_total zu multiplizieren verzerrt frueh nach unten.
-CONJUNCTIONS_PER_PLAYER = 34
-CONJUNCTION_TARGETS     = CONJUNCTIONS_PER_PLAYER * 2   # 68
+# K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): Ownership-Kopf
+# (Task #9, OWNERSHIP_TARGETS/OWNERSHIP_WEIGHT) und seine Konjunktions-
+# Erweiterung (CONJUNCTIONS_PER_PLAYER/CONJUNCTION_TARGETS) sind entfernt.
 
 # Task #12: Distributionaler Punkte-Kopf. 0 = AUS (Skalar-Regression wie bisher),
 # >0 = Anzahl der Bins, ueber die der `points_head` eine VERTEILUNG der

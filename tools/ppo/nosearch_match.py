@@ -126,12 +126,13 @@ def lookahead_value(model, out, kind, beta):
     """Wert der Folgestellung aus Sicht des dort Ziehenden. kind = "value": Value-Kopf (P3b);
     "margin": Punkte-Kopf minus beta mal opp_points-Kopf (Stufe M,
     PREREG_disagreement_search_teacher.md), Einheit Punkte * 0,01."""
+    import neural_net
+    heads = neural_net.named_outputs(model, out)  # K7: per Name, moon optional
     if kind == "value":
-        return out[1].squeeze(-1)
-    if not getattr(model, "has_opp_points_head", False):
+        return heads["value"].squeeze(-1)
+    if "opp_points" not in heads:
         raise SystemExit("--lookahead-value margin braucht ein Netz mit opp_points-Kopf")
-    opp = out[-2] if getattr(model, "has_endgame_head", False) else out[-1]
-    return out[3].squeeze(-1) - beta * opp.squeeze(-1)
+    return heads["points"].squeeze(-1) - beta * heads["opp_points"].squeeze(-1)
 
 
 def lookahead_choose(model, env, ob, idx, n_actions, device, flat_in, salt, top_k=None, chunk=4096,
@@ -537,13 +538,14 @@ def main(argv=None) -> int:
                         if lidx.size:
                             xp = torch.from_numpy(np.ascontiguousarray(ob.planes[lidx])).to(device)
                             xf = torch.from_numpy(np.ascontiguousarray(ob.flat[lidx][:, :fw])).to(device)
-                            out_c = model(xp, xf)
-                            opp_c = out_c[-2] if getattr(model, "has_endgame_head", False) else out_c[-1]
+                            import neural_net
+                            heads_c = neural_net.named_outputs(model, model(xp, xf))
+                            opp_c = heads_c["opp_points"]
                             critic_log["game"].append(2 * start + lidx)
                             critic_log["side"].append(np.full(lidx.size, 0 if side == "a" else 1))
                             critic_log["round"].append(ob.round[lidx].astype(np.int64))
                             critic_log["phase"].append(ob.phase[lidx].astype(np.int64))
-                            critic_log["pred_own"].append(out_c[3].squeeze(-1).float().cpu().numpy() * 100.0)
+                            critic_log["pred_own"].append(heads_c["points"].squeeze(-1).float().cpu().numpy() * 100.0)
                             critic_log["pred_opp"].append(opp_c.squeeze(-1).float().cpu().numpy() * 100.0)
             api.step(env, actions)
             if args.rollouts_a:

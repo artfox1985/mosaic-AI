@@ -30,7 +30,7 @@ sys.path.insert(0, str(ENGINE_PY))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from neural_net import state_to_tensor, state_to_planes, build_model_from_checkpoint  # noqa: E402
-from neural_net import crop_features_to_model  # noqa: E402
+from neural_net import crop_features_to_model, named_outputs  # noqa: E402
 from config import NUM_ACTIONS  # noqa: E402
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))  # corpus_io liegt in der Wurzel
@@ -103,7 +103,7 @@ def forward_batch(model, encoder, states, batch_size=256):
                 flats, _ = crop_features_to_model(model, encoder, flats)
                 out = model(flats)
             all_value.append(out[1].numpy())
-            all_points.append(out[3].numpy())
+            all_points.append(named_outputs(model, out)["points"].numpy())  # K7: per Name
     return np.concatenate(all_value).reshape(-1), np.concatenate(all_points).reshape(-1)
 
 

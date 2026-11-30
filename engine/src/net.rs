@@ -1,7 +1,8 @@
 //! ONNX-Netz-Inferenz via tract-onnx (Network-Modus, Phase B).
 //!
 //! Lädt ein nach ONNX exportiertes MosaicNet (`export_onnx.py`) und liefert
-//! `(policy_logits[NUM_ACTIONS], value[1], moon_logits[5], points[1])`.
+//! `(policy_logits[NUM_ACTIONS], value[1], moon_logits[5], points[1])`, die
+//! Ausgaenge per NAME erkannt (K7, `CoreOutputs`; `moon` optional, dann leer).
 //! `value` treibt bei `ACTIVE_LEAF=Net` (Stufe 2, Standard) tatsächlich die
 //! PUCT-Suche (`net_mcts.rs::make_node`, `value_to_win_prob`) -- KORRIGIERT
 //! ggü. frühem Kommentarstand hier, der noch von der Vor-Value-Head-
@@ -251,7 +252,14 @@ pub struct Net {
     /// Brauchbarkeit entscheidet der VERBRAUCHER
     /// (`net_mcts::ownership_leaf_shift`), nicht der Lader.
     own_head_index: Option<usize>,
-    /// Breite des Policy-Ausgangs (`out[0]`), beim Laden AUS DEM ONNX gelesen
+    /// K7 (`PREREG_entity_search_generations.md` par.6): Indizes der
+    /// Kernausgaenge policy/value/points (Pflicht) und moon (optional), beim
+    /// Laden per NAME bestimmt (`detect_core_outputs`). Bis 2026-11-30 las
+    /// `net.rs` diese vier rein positionell als `out[0..3]`; ein Netz ohne
+    /// Mondkopf haette damit `points` als Mond und den naechsten Ausgang als
+    /// `points` gelesen.
+    core: CoreOutputs,
+    /// Breite des Policy-Ausgangs (`out[core.policy]`), beim Laden AUS DEM ONNX gelesen
     /// (`detect_policy_width`) -- `None`, wenn die Fact des Ausgangs nicht
     /// konkret ist (kein bekanntes Export-Modell, siehe `detect_policy_width`).
     ///
@@ -284,6 +292,21 @@ impl Net {
     /// ueber Breite oder Guete des Kopfes aus.
     pub fn has_own_head(&self) -> bool {
         self.own_head_index.is_some()
+    }
+    /// K7: `true`, wenn dieses geladene Netz einen `moon`-Ausgang hat. Ohne
+    /// ihn liefern alle `eval*`-Methoden einen LEEREN Mond-Vektor; die Leser
+    /// (`net_mcts`: Plackett-Luce-Fan-out, `net_moon_scores`, Nachsuche)
+    /// fuellen dann Nullen auf, also Gleichverteilung bzw. kanonische
+    /// Reihenfolge.
+    pub fn has_moon_head(&self) -> bool {
+        self.core.moon.is_some()
+    }
+
+    /// K7: die beim Laden bestimmten Kernausgangs-Indizes. `pub(crate)` und
+    /// nur fuer `net_ort.rs`, aus demselben Grund wie `opp_head_index` unten.
+    #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
+    pub(crate) fn core_outputs(&self) -> CoreOutputs {
+        self.core
     }
 
     /// ONNX-Ausgabeindex des `opp_points`- bzw. `ownership`-Kopfes (`None` =
@@ -383,6 +406,8 @@ impl Net {
         let opp_head_index = detect_opp_head(&base)?;
         // Ownership-Verbraucher Teil 1: gleiche Stelle, gleiche Begruendung.
         let own_head_index = detect_own_head(&base)?;
+        // K7: Kernausgaenge per Name, gleiche Stelle, gleiche Begruendung.
+        let core = detect_core_outputs(&base)?;
         let model = layout
             .apply_input_facts(base.clone(), 1)?
             .into_optimized()?
@@ -408,7 +433,7 @@ impl Net {
         // wird danach nicht mehr gebraucht).
         let plan = layout.apply_input_facts(base, EVAL_BATCH_MAX_N)?.into_optimized()?.into_runnable()?;
         model_batch.insert(EVAL_BATCH_MAX_N, plan);
-        let policy_width = detect_policy_width(&model);
+        let policy_width = detect_policy_width(&model, core.policy);
         Ok(Net {
             model,
             model_pair,
@@ -417,6 +442,7 @@ impl Net {
             layout,
             opp_head_index,
             own_head_index,
+            core,
             policy_width,
             onnx_path: path.to_string(),
         })
@@ -470,7 +496,8 @@ impl Net {
     }
 
     /// Forward-Pass für eine Stellung. Gibt (policy_logits, value, moon_logits,
-    /// points) -- ONNX-Ausgabereihenfolge aus `export_onnx.py`.
+    /// points) -- per Ausgangsname bestimmt (K7, `CoreOutputs`); `moon_logits`
+    /// ist LEER bei einem Netz ohne Mondkopf.
     pub fn eval(
         &self,
         feats: &[f32],
@@ -485,10 +512,7 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let (policy, value, moon, points) = self.core.read(&out)?;
                 Ok((policy, value, moon, points))
             },
         )
@@ -515,10 +539,7 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let (policy, value, moon, points) = self.core.read(&out)?;
                 let (policy_a, policy_b) = split_batch2(policy);
                 let (value_a, value_b) = split_batch2(value);
                 let (moon_a, moon_b) = split_batch2(moon);
@@ -576,13 +597,10 @@ impl Net {
                 })?;
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
+                let (policy, value, moon, points) = self.core.read(&out)?;
                 let policy_rows = split_batch_n(policy, n);
                 let value_rows = split_batch_n(value, n);
-                let moon_rows = split_batch_n(moon, n);
+                let moon_rows = split_batch_n_or_empty_rows(moon, n);
                 let points_rows = split_batch_n(points, n);
                 Ok((0..n)
                     .map(|i| {
@@ -631,22 +649,9 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats])?;
                 let out = self.model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
-                let opp_points: Vec<f32> = match self.opp_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
-                let ownership: Vec<f32> = match self.own_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
+                let (policy, value, moon, points) = self.core.read(&out)?;
+                let opp_points: Vec<f32> = read_optional_head(&out, self.opp_head_index)?;
+                let ownership: Vec<f32> = read_optional_head(&out, self.own_head_index)?;
                 Ok((policy, value, moon, points, opp_points, ownership))
             },
         )
@@ -670,22 +675,9 @@ impl Net {
             || {
                 let inputs = self.build_inputs(&[feats_a, feats_b])?;
                 let out = self.model_pair.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
-                let opp_points: Vec<f32> = match self.opp_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
-                let ownership: Vec<f32> = match self.own_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
+                let (policy, value, moon, points) = self.core.read(&out)?;
+                let opp_points: Vec<f32> = read_optional_head(&out, self.opp_head_index)?;
+                let ownership: Vec<f32> = read_optional_head(&out, self.own_head_index)?;
                 let (policy_a, policy_b) = split_batch2(policy);
                 let (value_a, value_b) = split_batch2(value);
                 let (moon_a, moon_b) = split_batch2(moon);
@@ -736,25 +728,12 @@ impl Net {
                 })?;
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
-                let policy: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
-                let value: Vec<f32> = out[1].to_array_view::<f32>()?.iter().copied().collect();
-                let moon: Vec<f32> = out[2].to_array_view::<f32>()?.iter().copied().collect();
-                let points: Vec<f32> = out[3].to_array_view::<f32>()?.iter().copied().collect();
-                let opp_points: Vec<f32> = match self.opp_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
-                let ownership: Vec<f32> = match self.own_head_index {
-                    Some(idx) if out.len() > idx => {
-                        out[idx].to_array_view::<f32>()?.iter().copied().collect()
-                    }
-                    _ => Vec::new(),
-                };
+                let (policy, value, moon, points) = self.core.read(&out)?;
+                let opp_points: Vec<f32> = read_optional_head(&out, self.opp_head_index)?;
+                let ownership: Vec<f32> = read_optional_head(&out, self.own_head_index)?;
                 let policy_rows = split_batch_n(policy, n);
                 let value_rows = split_batch_n(value, n);
-                let moon_rows = split_batch_n(moon, n);
+                let moon_rows = split_batch_n_or_empty_rows(moon, n);
                 let points_rows = split_batch_n(points, n);
                 let opp_rows = split_batch_n_or_empty_rows(opp_points, n);
                 let own_rows = split_batch_n_or_empty_rows(ownership, n);
@@ -861,10 +840,92 @@ fn combine_layouts(inputs: &[InputLayout]) -> TractResult<InputLayout> {
 /// Netz laeuft weiter), sondern nur "Breite unbekannt". Der einzige Verbraucher
 /// (`net_mcts::net_supports_extended_action_nodes`) faellt dann auf das
 /// Bestandsverhalten zurueck.
-fn detect_policy_width(plan: &Model) -> Option<usize> {
-    let fact = plan.model().output_fact(0).ok()?;
+fn detect_policy_width(plan: &Model, policy_index: usize) -> Option<usize> {
+    let fact = plan.model().output_fact(policy_index).ok()?;
     let dims = fact.shape.as_concrete()?;
     dims.last().copied()
+}
+
+/// K7 (`PREREG_entity_search_generations.md` par.6, 2026-11-30): ONNX-Indizes
+/// der Kernausgaenge. `policy`, `value` und `points` sind Pflicht, `moon` ist
+/// optional (das Entity-Netz unter Gumbel-Suche hat keinen Mondkopf; bei
+/// 414er-Netzen entscheidet ohnehin der Mondknoten).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct CoreOutputs {
+    pub(crate) policy: usize,
+    pub(crate) value: usize,
+    pub(crate) moon: Option<usize>,
+    pub(crate) points: usize,
+}
+
+impl CoreOutputs {
+    /// Die vier Kernausgaenge eines Laufs, `moon` LEER, wenn der Kopf fehlt.
+    fn read(&self, out: &TVec<TValue>) -> TractResult<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+        Ok((
+            read_head(out, self.policy)?,
+            read_head(out, self.value)?,
+            read_optional_head(out, self.moon)?,
+            read_head(out, self.points)?,
+        ))
+    }
+}
+
+/// Einen Pflicht-Ausgang lesen; ein fehlender Index ist ein Fehler, kein Panic.
+fn read_head(out: &TVec<TValue>, idx: usize) -> TractResult<Vec<f32>> {
+    let t = out.get(idx).ok_or_else(|| {
+        TractError::msg(format!("ONNX-Lauf lieferte {} Ausgaenge, erwartet Index {idx}", out.len()))
+    })?;
+    Ok(t.to_array_view::<f32>()?.iter().copied().collect())
+}
+
+/// Einen optionalen Ausgang lesen: kein Kopf oder zu wenige Ausgaenge ->
+/// leerer Vektor (die etablierte "kein Kopf"-Konvention von opp_points/ownership).
+fn read_optional_head(out: &TVec<TValue>, idx: Option<usize>) -> TractResult<Vec<f32>> {
+    match idx {
+        Some(i) if out.len() > i => read_head(out, i),
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Reine Namenslogik der Kernausgaenge (ohne ONNX-Datei testbar):
+///
+/// * Traegt KEIN Ausgang einen Namen, gilt die alte Positionsregel
+///   0=policy, 1=value, 2=moon, 3=points (mindestens vier Ausgaenge). Am
+///   2026-11-30 trug jedes ONNX unter `models/` Namen; der Rueckfall ist nur
+///   fuer einen namenlosen Fremd-Export da.
+/// * Sonst entscheidet der Name: `policy`, `value`, `points` muessen da sein
+///   (sonst Ladefehler mit Namensliste), `moon` darf fehlen.
+fn output_core_indices(names: &[Option<&str>]) -> Result<CoreOutputs, String> {
+    if names.iter().all(|n| n.is_none()) {
+        if names.len() < 4 {
+            return Err(format!(
+                "ONNX ohne Ausgangsnamen mit {} Ausgaengen -- Positionsregel braucht mindestens 4 \
+                 (policy, value, moon, points)",
+                names.len()
+            ));
+        }
+        return Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 });
+    }
+    let find = |want: &str| names.iter().position(|n| *n == Some(want));
+    let required = |want: &str| {
+        find(want).ok_or_else(|| {
+            format!("ONNX-Ausgang {want:?} fehlt (Pflicht: policy, value, points); vorhanden: {names:?}")
+        })
+    };
+    Ok(CoreOutputs {
+        policy: required("policy")?,
+        value: required("value")?,
+        moon: find("moon"),
+        points: required("points")?,
+    })
+}
+
+/// Wie [`detect_opp_head`], fuer die Kernausgaenge. Muss aus demselben Grund
+/// VOR jedem `apply_input_facts`/`into_optimized()` laufen.
+fn detect_core_outputs(model: &RawModel) -> TractResult<CoreOutputs> {
+    let outlets = model.output_outlets()?;
+    let names: Vec<Option<&str>> = outlets.iter().map(|&o| model.outlet_label(o)).collect();
+    output_core_indices(&names).map_err(TractError::msg)
 }
 
 fn detect_layout(model: &RawModel) -> TractResult<InputLayout> {
@@ -1376,6 +1437,50 @@ mod tests {
         let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
                          Some("ownership"), Some("opp_points")];
         assert_eq!(output_own_head_index(&names), Some(4));
+    }
+
+    // ── K7: Kernausgaenge per Name, moon optional ──
+
+    #[test]
+    fn output_core_indices_tessa_export_order() {
+        // Tessa (`alphazero_v35-b16_brierbest.onnx`, am 2026-11-30 gelesen):
+        // policy, value, moon, points, ownership, value_wdl_logits, opp_points.
+        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                         Some("ownership"), Some("value_wdl_logits"), Some("opp_points")];
+        assert_eq!(
+            output_core_indices(&names),
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 })
+        );
+    }
+
+    #[test]
+    fn output_core_indices_without_moon_reads_points_by_name() {
+        // Neues Netz (K7): kein moon, kein ownership. `points` steht auf
+        // Index 2 -- die alte Positionsregel haette es als Mond gelesen.
+        let names = vec![Some("policy"), Some("value"), Some("points"),
+                         Some("value_wdl_logits"), Some("opp_points")];
+        assert_eq!(
+            output_core_indices(&names),
+            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2 })
+        );
+    }
+
+    #[test]
+    fn output_core_indices_missing_required_head_is_an_error() {
+        let names = vec![Some("policy"), Some("moon"), Some("points")];
+        let err = output_core_indices(&names).unwrap_err();
+        assert!(err.contains("\"value\""), "Fehlermeldung nennt den fehlenden Kopf: {err}");
+    }
+
+    #[test]
+    fn output_core_indices_unnamed_export_falls_back_to_positions() {
+        let unnamed: Vec<Option<&str>> = vec![None, None, None, None, None];
+        assert_eq!(
+            output_core_indices(&unnamed),
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 })
+        );
+        let too_short: Vec<Option<&str>> = vec![None, None, None];
+        assert!(output_core_indices(&too_short).is_err());
     }
 
     #[test]

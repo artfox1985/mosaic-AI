@@ -137,10 +137,10 @@ def margin_batch(model, encoder: str, states):
             out = model(x_planes, x_flat)
         else:
             out = model(x_flat)
-    n_fixed = 5
-    idx_opp = n_fixed + (1 if getattr(model, "points_dist_bins", 0) else 0) + (1 if len(out) > n_fixed and out[n_fixed].shape[-1] == 2 else 0)
-    pts = out[3].reshape(len(states)).numpy().astype(float)
-    opp = out[idx_opp].reshape(len(states)).numpy().astype(float)
+    from neural_net import named_outputs  # K7: per Name statt Index
+    heads = named_outputs(model, out)
+    pts = heads["points"].reshape(len(states)).numpy().astype(float)
+    opp = heads["opp_points"].reshape(len(states)).numpy().astype(float)
     import numpy as _np
     pts = _np.clip(pts, -0.995, 0.995); opp = _np.clip(opp, -0.995, 0.995)
     return 50.0 * _np.arctanh(pts) - 50.0 * _np.arctanh(opp)

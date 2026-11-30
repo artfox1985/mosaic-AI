@@ -25,8 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "engine" / "py")
 # Nutzer-Frage nach den Diversitaets-Werkzeugen; alle sechs Lesestellen umgestellt).
 from corpus_io import load_records
 from corpus_dataset import MosaicDataset
-from neural_net import MosaicNet, action_to_id, unpack_masks_batch
-from config import DATA_DIR, INPUT_SIZE, NUM_ACTIONS
+from neural_net import action_to_id, unpack_masks_batch
+from config import DATA_DIR, NUM_ACTIONS
 
 
 def run_diagnosis(data_dir: str, label: str):
@@ -55,13 +55,11 @@ def run_diagnosis(data_dir: str, label: str):
     mask_min    = masks.sum(1).min().item()
     mask_max    = masks.sum(1).max().item()
 
-    model = MosaicNet(input_size=INPUT_SIZE, num_actions=NUM_ACTIONS)
-    # Der Cache liegt seit den kompakten Typen (2026-08-06) in fp16, das frisch
-    # gebaute Netz rechnet fp32 -- ohne diesen Cast bricht `F.linear` mit
-    # "mat1 and mat2 must have the same dtype, but got Half and Float" ab. Das
-    # hat Punkt 1 unbemerkt lahmgelegt: die Struktur-Pruefungen (zero-mask,
-    # policy leak) sind genau die, die einen Korpus als brauchbar ausweisen.
-    pred_p, *_ = model(states.float())
+    # K7 (2026-11-30): frueher ein frisch gebautes, untrainiertes Flach-Netz
+    # (`MosaicNet`, entfernt). Dessen Logits waren nahezu konstant; Null-Logits
+    # sind die modellfreie Fassung derselben Referenz (Gleichverteilung ueber
+    # die legalen Zuege, p_loss ~ ln(legal)).
+    pred_p = torch.zeros(masks.shape, dtype=torch.float32)
     targets_p = targets_p.float()
     masks = masks.float()
     masked_logits = pred_p + (masks - 1) * 1e9

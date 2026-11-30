@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "engine" / "py"))
 import torch  # noqa: E402
 
 from config import INPUT_SIZE, MODELS_DIR, NUM_ACTIONS  # noqa: E402
-from neural_net import (MosaicNet, points_dist_bins_from_state,  # noqa: E402
+from neural_net import (points_dist_bins_from_state,  # noqa: E402
                         state_to_tensor, state_to_planes,
                         build_model_from_checkpoint)
 import pathlib

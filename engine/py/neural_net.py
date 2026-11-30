@@ -25,11 +25,11 @@ from file_cache_key import td_lambda_from_env as _td_lambda_from_env
 # E4-Arm: gemeinsame Schaltstelle fuer beide Bauer (Rust und Zwilling), damit sie
 # nicht auseinanderlaufen. Die Regel selbst steckt in engine/src/supply_demand.rs.
 from supply_demand_features import append_supply_demand
-from reach_target import (REACH_ATOMS, REACH_K1_MIN_ROUND, REACH_BUF_CAP,
-                          reach_columns, reach_target_k1_active,
-                          reach_buffer_mode, reach_buffer_columns)
-from config import (INPUT_SIZE, NUM_ACTIONS, HIDDEN_SIZE, OWNERSHIP_TARGETS,
-                    CONJUNCTION_TARGETS, CONJUNCTIONS_PER_PLAYER,
+# Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
+# Material des Block-Schluessels, seit K7 unveraendert.
+from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
+                          reach_target_k1_active, reach_buffer_mode)
+from config import (INPUT_SIZE, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS)
 
 
@@ -1427,15 +1427,22 @@ OPP_POINTS_CACHE_FIELDS = ("opp_points_forecast", "opp_points_mask")
 # gebaut wird, egal ob POINTS_WEIGHT>0).
 WDL_CACHE_FIELDS = ("values_wdl", "wdl_outcome")
 
-# Schema 18 (PREREG_plate_intervention.md): exakte R5-Zonen-Ziele fuer den
-# additiven `endgame_head` -- immer mitgebaut (Muster points_forecast/WDL).
-ENDGAME_CACHE_FIELDS = ("endgame_margin", "endgame_mask")
+# K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): Cache-Felder der
+# entfernten Koepfe -- `ownership` (Task #9, samt Konjunktionen) und
+# `endgame_margin`/`endgame_mask` (Schema 18). Neue Bloecke tragen sie nicht
+# mehr, Alt-Bloecke und Alt-Monolithen schon; gelesen werden sie nirgends.
+# Die Cache-SCHLUESSEL bleiben bewusst unveraendert (sonst waere jeder
+# vorhandene Block entwertet): das Material nennt weiter `own_v1`, beschreibt
+# damit aber nur noch ein Feld, das kein Leser braucht. Der Zusammenfueger
+# (`tools/build_cache_parallel.py::merge`) laesst diese Felder weg, damit Alt-
+# und Neubloecke unter demselben Schluessel zusammen passen.
+RETIRED_CACHE_FIELDS = ("ownership", "endgame_margin", "endgame_mask")
 
 # Schema 19 (Task #35b, "Ranking-Loss auf Geschwister-Q", Research-Report
 # Idee 7.1): additive Cache-Felder fuer den paarweisen Policy-Ranking-Loss
 # in train.py (`--ranking-loss-weight`, Default 0.0 = AUS -> Feld existiert,
 # wird aber nirgends gelesen, gleiches "immer mitgebaut"-Muster wie
-# WDL_CACHE_FIELDS/ENDGAME_CACHE_FIELDS).
+# WDL_CACHE_FIELDS).
 #
 # FELD-DESIGN (Cache-Feld-Entscheidung, siehe Baucode unten fuer die
 # Extraktion): `root_child_q` (JSON, engine-seitig) ist ein Roh-Array je
@@ -1475,7 +1482,7 @@ ENDGAME_CACHE_FIELDS = ("endgame_margin", "endgame_mask")
 # (16 B) + 1*float32 (4 B) = 36 Byte/Zustand -- << 2% des bestehenden
 # Gesamtbudgets, kein RAM-Vorbehalt.
 #
-# CACHE-VERSIONIERUNG: wie ENDGAME_CACHE_FIELDS ueber den
+# CACHE-VERSIONIERUNG: wie das (entfernte) Schema-18-Feld ueber den
 # VALUE_SCHEMA_VERSION=19-Bump erzwungen (kein separater Cache-Key-Suffix
 # noetig) -- jeder Cache mit passendem Key wurde vom neuen Baucode
 # geschrieben, der defensive Alt-Cache-Fallback unten (Maske komplett 0,
@@ -1522,24 +1529,6 @@ VALUE_TARGET_VARIANTS = ("default", "nortv", "nortv_r1")
 POLICY_TARGET_SHARPEN_EXPONENT = 2.0
 
 
-def _ownership_from_dome(dome_grid) -> list[int]:
-    """36 Binaerlabels (3x3 Slots x 4 Felder) fuer EIN Spielerbrett: 1 = Feld
-    ist belegt, 0 = leer. Reihenfolge slot_row-major, dann space_index -- fix
-    und identisch zur Feature-Reihenfolge in `state_to_tensor`. Nicht
-    existierende Slots (mid-game moeglich) zaehlen als 0; im ENDZUSTAND, aus
-    dem das Ziel gebildet wird, sind empirisch alle 18 Slots belegt."""
-    out: list[int] = []
-    for sr in range(3):
-        row = dome_grid[sr] if sr < len(dome_grid) else []
-        for sc in range(3):
-            slot = row[sc] if sc < len(row) else None
-            spaces = (slot or {}).get("spaces", []) if slot else []
-            for si in range(4):
-                sp = spaces[si] if si < len(spaces) else None
-                out.append(1 if (sp and sp.get("filled") is not None) else 0)
-    return out
-
-
 def _dome_grids_from_dome(dome_grid):
     """(filled, colors) als je 6x6-Raster fuer EIN Spielerbrett.
 
@@ -1570,83 +1559,6 @@ def _dome_grids_from_dome(dome_grid):
                 if val != "special":
                     colors[r][c] = val
     return filled, colors
-
-
-def _conjunctions_from_dome(dome_grid) -> list[int]:
-    """34 Binaerlabels je Spielerbrett (GEPRUEFT gegen config.py:117
-    CONJUNCTIONS_PER_PLAYER=34 UND die Index-Liste unten, die bis 25..33
-    laeuft = 34 Eintraege; die fruehere Fassung dieses Docstrings sagte
-    faelschlich 25 -- siehe PREREG_ownership_corpus.md §3.3) -- die
-    KONJUNKTIVEN Wertungskriterien,
-    die sich NICHT aus Feld-Randwahrscheinlichkeiten ableiten lassen
-    (`P(alle 6 Felder)` ist nicht das Produkt der Einzelwahrscheinlichkeiten).
-
-    Ergaenzt `_ownership_from_dome`, das mit seinen 36 Feldlabels bereits den
-    Randlayer stellt -- und damit die ADDITIVEN Kriterien 4 (Randfelder, +1 je
-    Feld) und 6 (Spezialfelder, -3 je leerem Feld) exakt abdeckt.
-
-    Feste Reihenfolge (== Ausgabereihenfolge im erweiterten `ownership_head`):
-
-        Index   Kriterium                        Punktwert   Quelle (scoring.rs)
-         0.. 5  Reihe r vollstaendig                 +3      score_horizontal_rows
-         6..11  Spalte c vollstaendig                +7      score_vertical_rows
-        12..13  Diagonale d vollstaendig            +10      score_diagonal_rows
-                (d=0: (i,i), d=1: (i,5-i))
-        14..17  Eckplatte voll (alle 4 Spaces)   +3/+3/+8/+8  score_corner_tiles
-                (Slots (0,0),(0,2),(2,0),(2,2))
-        18      ALLE Jokerfelder belegt        2 x wild_total score_wild_fields
-        19..24  Reihe r hat >=5 Farben               +4       score_colorful_rows
-        25..33  Slot s traegt eine Jokerplatte    (Layout)      -> E[wild_total]
-
-    Kriterium 7 (farbenreiche Reihen) kann NICHT aus `ownership` kommen: das
-    Ziel dort ist belegt/leer ohne Farbe.
-
-    Nicht existierende Slots zaehlen als unbelegt -- im ENDZUSTAND, aus dem
-    das Ziel gebildet wird, sind empirisch alle Slots belegt (siehe
-    `_ownership_from_dome`).
-    """
-    filled, colors = _dome_grids_from_dome(dome_grid)
-    out: list[int] = []
-
-    out += [int(all(filled[r][c] for c in range(6))) for r in range(6)]
-    out += [int(all(filled[r][c] for r in range(6))) for c in range(6)]
-    out.append(int(all(filled[i][i] for i in range(6))))
-    out.append(int(all(filled[i][5 - i] for i in range(6))))
-
-    # Eckplatten: alle 4 Spaces des Eckslots belegt -- im 6x6-Raster sind das
-    # die 2x2-Bloecke bei (sr*2, sc*2). Reihenfolge wie `corner_fill`.
-    for sr, sc in ((0, 0), (0, 2), (2, 0), (2, 2)):
-        r0, c0 = sr * 2, sc * 2
-        out.append(int(all(filled[r0 + dr][c0 + dc] for dr in (0, 1) for dc in (0, 1))))
-
-    # Jokerfelder: Konjunktion ueber ALLE vorhandenen Wild-Spaces. Leere Menge
-    # zahlt nicht aus (`score_wild_fields` gibt dann 0) -> Label 0.
-    wild = [sp
-            for sr in range(3) for sc in range(3)
-            for sp in (((dome_grid[sr][sc] if sr < len(dome_grid) and sc < len(dome_grid[sr]) else None) or {})
-                       .get("spaces", []))
-            if sp.get("type") == "WILD"]
-    out.append(int(bool(wild) and all(sp.get("filled") is not None for sp in wild)))
-
-    out += [int(len({colors[r][c] for c in range(6) if colors[r][c] is not None}) >= 5)
-            for r in range(6)]
-
-    # 25..33 -- LAYOUT, keine Konjunktion: traegt Slot s am Ende eine Platte mit
-    # Jokerfeld? Liefert ueber `E[wild_total] = Summe dieser Wahrscheinlichkeiten`
-    # den Multiplikator von Kriterium 3 (`2 x wild_total`), das einzige Kriterium
-    # mit zustandsabhaengigem Punktwert. Reihenfolge slot_row-major wie ueberall.
-    for sr in range(3):
-        row = dome_grid[sr] if sr < len(dome_grid) else []
-        for sc in range(3):
-            slot = row[sc] if sc < len(row) else None
-            spaces = (slot or {}).get("spaces", []) if slot else []
-            out.append(int(any(sp.get("type") == "WILD" for sp in spaces)))
-
-    return out
-
-
-
-
 
 
 # ENTPACK-STRATEGIE (Micro-Benchmark 2026-08-07, synthetisch, Batch=256,
@@ -1729,25 +1641,32 @@ def points_dist_bins_from_state(state: dict) -> int:
     return 0 if n <= 1 else n
 
 
-def conjunction_head_present(state: dict) -> bool:
-    """Traegt der Checkpoint die Konjunktions-Erweiterung des Ownership-Kopfs?
-
-    Anders als `endgame_head_present` gibt es hier KEIN
-    eigenes Modul, dessen Existenz man abfragen koennte -- die Konjunktionen
-    haengen an derselben letzten Linear-Schicht wie der Randlayer. Erkannt wird
-    daher an deren AUSGABEBREITE: `OWNERSHIP_TARGETS` = alt,
-    `OWNERSHIP_TARGETS + CONJUNCTION_TARGETS` = erweitert.
-    """
-    w = state.get("ownership_head.2.weight")
-    if w is None:
-        return False
-    return int(w.shape[0]) == OWNERSHIP_TARGETS + CONJUNCTION_TARGETS
+RETIRED_HEAD_PREFIXES = ("ownership_head.", "endgame_head.")
+"""K7 (PREREG_entity_search_generations.md par.6, 2026-11-30): Koepfe, die es
+nicht mehr gibt -- `ownership` (flach, 2D-Ablesung, Konjunktions-Erweiterung)
+und `endgame`. Alt-Checkpoints (Tessa, v34-b01, Entity-Stufe 1) tragen ihre
+Gewichte; `drop_retired_head_keys` laesst sie beim Laden mit Hinweis weg."""
 
 
-def endgame_head_present(state: dict) -> bool:
-    """Schema 18: Praesenz des additiven `endgame_head` AUS DEM CHECKPOINT
-    ableiten -- identisches Muster wie `opp_points_head_present`."""
-    return "endgame_head.0.weight" in state
+def drop_retired_head_keys(state: dict, label: str = "") -> dict:
+    """Gibt `state` ohne die Schluessel der stillgelegten Koepfe zurueck
+    (`RETIRED_HEAD_PREFIXES`) und meldet, wie viele weggefallen sind. Das
+    Original bleibt unveraendert (neues Dict)."""
+    dropped = [k for k in state if k.startswith(RETIRED_HEAD_PREFIXES)]
+    if not dropped:
+        return state
+    heads = sorted({k.split(".", 1)[0] for k in dropped})
+    where = f" ({label})" if label else ""
+    print(f"   Hinweis{where}: stillgelegte Koepfe {', '.join(heads)} im Checkpoint "
+          f"({len(dropped)} Tensoren) -- beim Laden ignoriert (K7).")
+    return {k: v for k, v in state.items() if k not in set(dropped)}
+
+
+def moon_head_present(state: dict) -> bool:
+    """K7: traegt der Checkpoint den Mondkopf (`moon_order_head`)? Alt-
+    Checkpoints ja, neue Netze per Default nein."""
+    return "moon_order_head.0.weight" in state
+
 
 
 def opp_points_head_present(state: dict) -> bool:
@@ -1790,347 +1709,20 @@ def encoder_from_state_dict(state: dict) -> str:
     return "2d" if ("conv.0.weight" in state or "conv.embed.weight" in state) else "flat"
 
 
-class MosaicNet(nn.Module):
-    def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
-                 policy_hidden=256, value_hidden=64,
-                 points_dist_bins=POINTS_DIST_BINS, opp_points_head=False, endgame_head=False,
-                 conjunction_head=False,
-                 value_head_variant="tanh"):
-        super(MosaicNet, self).__init__()
-        if value_head_variant not in VALUE_HEAD_VARIANTS:
-            raise ValueError(
-                f"Unbekannter value_head_variant={value_head_variant!r} -- "
-                f"erlaubt: {VALUE_HEAD_VARIANTS}"
-            )
-        self.body = nn.Sequential(
-            nn.Linear(input_size, hidden_size),
-            nn.BatchNorm1d(hidden_size),
-            nn.ReLU(),
-            nn.Linear(hidden_size, hidden_size),
-            nn.BatchNorm1d(hidden_size),
-            nn.ReLU(),
-            nn.Linear(hidden_size, hidden_size),
-            nn.ReLU()
-        )
-        # Eigene Zwischenschicht für den Policy-Head (vorher: 1 nackter Linear-
-        # Layer direkt auf den geteilten Trunk — im Gegensatz zu Value-/Moon-
-        # Order-Head, die beide schon eine ReLU-Zwischenschicht hatten. Bei v5
-        # blieb der Policy-Loss bei 33% des Max-Werts stehen, während der
-        # Value-Loss exzellent konvergierte (siehe evaluations/v5_eval.md) —
-        # die Kapazitätsanalyse zeigte einen gesunden, nicht gesättigten Trunk
-        # (Dead-Ratio 4%, Eff.Rank ~41%), also lag die Asymmetrie näher am Head
-        # selbst als am Trunk. Ab v7 relevant (v6 lief bereits mit dem alten,
-        # einlagigen Head).
-        # policy_hidden=0 rekonstruiert bewusst die ALTE, einlagige Architektur
-        # (kein Linear→ReLU→Linear, sondern nackter Linear-Layer) — nötig, damit
-        # export_onnx.py ältere Checkpoints (v1-v6) exakt mit ihren echten
-        # trainierten Gewichten neu exportieren kann, statt den neuen Head mit
-        # Zufallsgewichten aufzufüllen (das würde den Policy-Head stillschweigend
-        # kaputt machen, siehe Vorfall bei v6).
-        if policy_hidden and policy_hidden > 0:
-            self.policy_head = nn.Sequential(
-                nn.Linear(hidden_size, policy_hidden),
-                nn.ReLU(),
-                nn.Linear(policy_hidden, num_actions)
-            )
-        else:
-            self.policy_head = nn.Sequential(
-                nn.Linear(hidden_size, num_actions)
-            )
-        # Moon-Order Head: 5 Logits (eine pro Farbe)
-        # Hoher Wert = Farbe tief im Stapel (defensiv versteckt)
-        # Niedriger Wert = Farbe oben (weniger strategisch wichtig)
-        # Nur aktiv/trainiert bei Sonnenzügen
-        self.moon_order_head = nn.Sequential(
-            nn.Linear(hidden_size, 32),
-            nn.ReLU(),
-            nn.Linear(32, 5)   # 5 Farben: blau, gelb, rot, schwarz, türkis
-        )
-        # Value-Head: Sieg/Niederlage, klassisches AlphaZero-Ziel -- zurueck-
-        # geholt, aber NICHT mehr fuer die Suche gedacht (Stufe 2 bleibt tot,
-        # siehe evaluations/stage2_investigation.md), sondern als Trainings-
-        # Zusatzsignal fuer den gemeinsamen Trunk.
-        # Task #34 (VALUE_SCHEMA_VERSION=16-Kommentar oben): zwei Varianten --
-        #   "tanh" (Standard, Bestandsverhalten byte-identisch): Skalar-
-        #     Regressionskopf, Tanh-aktiviert, Ausgabe direkt in [-1,1].
-        #   "wdl": 2 ROHE Logits (KEIN Tanh) -- `forward()` bildet daraus per
-        #     Softmax P(Sieg) und gibt an DERSELBEN Position/Skala weiterhin
-        #     `2*P(Sieg)-1` aus (siehe dortiger Kommentar). Dadurch bleibt
-        #     `net_mcts.rs::value_to_win_prob` unveraendert kompatibel.
-        self.value_head_variant = value_head_variant
-        if self.value_head_variant == "wdl":
-            self.value_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 2),   # rohe Logits [P(Niederlage), P(Sieg)]
-            )
-        else:
-            self.value_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 1),
-                nn.Tanh()
-            )
-        # Punktestand-Prognose-Head (Aux-Ziel): dieselbe tanh-gestauchte
-        # Punktedifferenz-Formel, die frueher der einzige Value-Head war --
-        # jetzt als separater, feinerer Regressions-Kopf NEBEN dem robusteren
-        # Sieg/Niederlage-Ziel (siehe VALUE_SCHEMA_VERSION in neural_net.py).
-        # Task #12: bei POINTS_DIST_BINS > 0 sagt dieser Kopf eine VERTEILUNG
-        # ueber Bins der tanh-gestauchten Punktedifferenz vorher statt eines
-        # Skalars. Nach aussen bleibt die Schnittstelle identisch -- `forward`
-        # gibt an derselben Stelle weiterhin einen Skalar aus, naemlich den
-        # ERWARTUNGSWERT der Verteilung. `net.rs` (out[0..3], positionsbasiert)
-        # merkt davon nichts.
-        self.points_dist_bins = int(points_dist_bins)
-        if self.points_dist_bins > 0:
-            self.points_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, self.points_dist_bins),
-            )
-            # Bin-MITTEN ueber [-1, 1] (Wertebereich des tanh-Ziels).
-            # Als Buffer registriert -> wandert mit .to(device) und landet im
-            # state_dict, der Checkpoint ist damit selbstbeschreibend.
-            edges = torch.linspace(-1.0, 1.0, self.points_dist_bins + 1)
-            self.register_buffer("points_bin_edges", edges)
-            self.register_buffer("points_bin_centers", (edges[:-1] + edges[1:]) / 2)
-        else:
-            self.points_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 1),
-                nn.Tanh()
-            )
-        # Ownership-Head (Task #9): je Kuppelfeld binaer "am Spielende belegt?".
-        # 72 Ausgaben = 2 Spieler x 3x3 Slots x 4 Felder, ego-perspektivisch
-        # (erst der Spieler am Zug, dann der Gegner -- dieselbe Reihenfolge wie
-        # in `state_to_tensor`). Rohe Logits, BCEWithLogits im Training.
-        # BEWUSST ZULETZT deklariert: dadurch bleibt die Initialisierungs-
-        # reihenfolge aller uebrigen Module unveraendert, ein Lauf mit
-        # OWNERSHIP_WEIGHT=0.0 ist also byte-identisch zum Stand ohne Kopf.
-        #
-        # Konjunktions-Erweiterung (2026-08-10): die 25 konjunktiven Ziele je
-        # Spieler haengen HINTEN an denselben Kopf an -- sie teilen sich die
-        # 128er-Zwischenschicht mit dem Randlayer, weil die Konjunktion "alle 6
-        # Felder dieser Reihe" auf genau den Feldern beruht, die der Randlayer
-        # ohnehin schaetzt. Bei `conjunction_head=False` bleibt die Ausgabe-
-        # breite exakt `OWNERSHIP_TARGETS`, also Bestandsverhalten und
-        # unveraenderter ONNX-Vertrag.
-        self.conjunction_head = bool(conjunction_head)
-        self.ownership_head = nn.Sequential(
-            nn.Linear(hidden_size, 128),
-            nn.ReLU(),
-            nn.Linear(128, OWNERSHIP_TARGETS + (CONJUNCTION_TARGETS if conjunction_head else 0)),
-        )
-        # opp_points_head (Task #28, PREREG_task28_aggression.md "Minimal-
-        # invasiver Zuschnitt" Punkt 2): reine GEGNER-Punkteprognose, additiv,
-        # standardmaessig AUS (`opp_points_head=False` -> Attribut existiert
-        # gar nicht, Alt-Verhalten byte-identisch, kein Zufallsgewicht
-        # irgendwo im Graphen). Gleiche Architektur wie der SKALARE Zweig von
-        # `points_head` (bewusste Vereinfachung: der Verteilungs-Kopf aus
-        # Task #12 wird hier NICHT gespiegelt -- POINTS_DIST_BINS ist per
-        # Projektstandard 0/inert, siehe STATUS.md Task #12, eine Kombination
-        # aus beiden Kopf-Arten ist kein aktueller Anwendungsfall). BEWUSST
-        # NACH ownership_head deklariert (gleiches "zuletzt"-Muster) --
-        # Initialisierungsreihenfolge aller uebrigen Module bleibt dadurch
-        # unveraendert.
-        self.has_opp_points_head = bool(opp_points_head)
-        if self.has_opp_points_head:
-            self.opp_points_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 1),
-                nn.Tanh(),
-            )
-        # endgame_head (PREREG_plate_intervention.md, Schema 18): exaktes
-        # R5-Zonen-Ziel (Minimax-Wurzelwert), additiv/standardmaessig AUS --
-        # gleiches "zuletzt deklariert"-Muster und gleiche Architektur wie
-        # opp_points_head. Tanh-Ausgang [-1,1]; das [0,1]-Cache-Ziel wird in
-        # train.py per 2x-1 remapped. Reines Trainingssignal (Suche liest
-        # den Kopf nicht).
-        self.has_endgame_head = bool(endgame_head)
-        if self.has_endgame_head:
-            self.endgame_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 1),
-                nn.Tanh(),
-            )
-
-
-
-    def forward(self, x):
-        expected = self.body[0].in_features
-        if x.shape[-1] > expected:
-            # Gleiche additive Eingabe-Regel wie in `Mosaic2DNet.forward`: auf die
-            # Modell-Breite schneiden, wie es die Engine tut (`net.rs`, Flat-Pfad `n.min(len)`).
-            x = x[..., :expected]
-        shared = self.body(x)
-        pts_out = self.points_head(shared)
-        pts_logits = None
-        if self.points_dist_bins > 0:
-            # Erwartungswert der Verteilung -> derselbe Skalar-Ausgang wie
-            # vorher (Task #12). Die Logits gehen ZUSAETZLICH raus, damit das
-            # Training die Kreuzentropie darauf rechnen kann.
-            pts_logits = pts_out
-            probs = torch.softmax(pts_logits, dim=-1)
-            pts_out = (probs * self.points_bin_centers).sum(dim=-1, keepdim=True)
-        # Task #34: "wdl"-Variante liefert 2 rohe Logits statt eines
-        # Tanh-Skalars -- Softmax -> P(Sieg), dann auf DIESELBE [-1,1]-Position/
-        # Skala wie der alte Tanh-Kopf zurueckprojiziert (`2*P(Sieg)-1`), damit
-        # `net_mcts.rs::value_to_win_prob((v+1)/2)` unveraendert `P(Sieg)`
-        # liefert -- KEINE Rust-Aenderung noetig. Die rohen Logits gehen
-        # ZUSAETZLICH raus (analog zu `pts_logits`), damit train.py eine
-        # numerisch stabile Kreuzentropie (BCEWithLogits auf der Logit-
-        # Differenz) statt manuellem log(softmax) rechnen kann.
-        value_raw = self.value_head(shared)
-        value_wdl_logits = None
-        if self.value_head_variant == "wdl":
-            value_wdl_logits = value_raw
-            p_win = torch.softmax(value_wdl_logits, dim=-1)[:, 1:2]
-            value_out = 2.0 * p_win - 1.0
-        else:
-            value_out = value_raw
-        # Reihenfolge = ONNX-Ausgabereihenfolge. `ownership` steht ZULETZT,
-        # damit `net.rs`s positionsbasierte Indizes out[0..3] unveraendert
-        # bleiben (Rust liest den Kopf nicht -- reines Trainingssignal).
-        # `points_dist` haengt bei aktivem Task #12 NOCH dahinter -- gleiches
-        # Muster, dieselbe Begruendung.
-        out = (
-            self.policy_head(shared),
-            value_out,
-            self.moon_order_head(shared),
-            pts_out,
-            self.ownership_head(shared),
-        )
-        if pts_logits is not None:
-            out = out + (pts_logits,)
-        # Task #34: `value_wdl_logits` haengt NACH `pts_logits`, aber VOR
-        # `opp_points` -- `opp_points` muss der ZULETZT angehaengte Output
-        # bleiben (Task #28, ONNX-Vertrag mit der Engine-Seite).
-        if value_wdl_logits is not None:
-            out = out + (value_wdl_logits,)
-        # Task #28: `opp_points` haengt HINTER ALLEM -- ONNX-Vertrag mit der
-        # Engine-Seite: "opp_points" ist der LETZTE Output, von Rust per NAME
-        # (nicht Position) erkannt.
-        if self.has_opp_points_head:
-            out = out + (self.opp_points_head(shared),)
-        # Schema 18: endgame haengt HINTER opp_points (additiv; Rust liest
-        # per NAME bzw. ignoriert unbekannte Outputs -- Indizes 0..3 stabil).
-        if self.has_endgame_head:
-            out = out + (self.endgame_head(shared),)
-        return out
-
-    @torch.no_grad()
-    def analyze_capacity(self, x):
-        """
-        Misst Netzauslastung über einen Batch:
-        - Dead-Neuron-Ratio pro ReLU-Schicht (Neuronen die für ALLE Samples 0 sind)
-        - Effective Rank der Aktivierungen (wie viele Dimensionen real genutzt werden)
-        """
-        self.eval()
-        layer_out = []
-        h = x
-        for layer in self.body:
-            h = layer(h)
-            if isinstance(layer, nn.ReLU):
-                layer_out.append(h.clone())
-
-        results = {}
-        for idx, a in enumerate(layer_out):
-            n_neurons = a.shape[1]
-            active_per_neuron = (a > 1e-6).any(dim=0)
-            dead = (~active_per_neuron).sum().item()
-            dead_ratio = dead / n_neurons
-            active_rate = (a > 1e-6).float().mean().item()
-            a_centered = a - a.mean(dim=0, keepdim=True)
-            try:
-                sv = torch.linalg.svdvals(a_centered)
-                sv = sv[sv > 1e-10]
-                if len(sv) > 0:
-                    p = sv / sv.sum()
-                    entropy = -(p * torch.log(p)).sum()
-                    eff_rank = torch.exp(entropy).item()
-                else:
-                    eff_rank = 0.0
-            except Exception:
-                eff_rank = float('nan')
-            results[f"layer{idx+1}"] = {
-                "n_neurons":   n_neurons,
-                "dead":        dead,
-                "dead_ratio":  dead_ratio,
-                "active_rate": active_rate,
-                "eff_rank":    eff_rank,
-                "rank_pct":    eff_rank / n_neurons if n_neurons else 0,
-            }
-        return results
-
-
-class OwnershipHead2D(nn.Module):
-    """2D-Ablesung des Ownership-Kopfs (PREREG_heuristic_v2_long_rows.md
-    par.3b.7, Stufe 2 des par.3b-Stufenplans).
-
-    Ersetzt die flache Linear-Ablesung durch eine raeumliche: der
-    Fusionsvektor wird auf eine 6x6-Karte projiziert und durch Faltungen
-    gerechnet, bevor je Zelle zwei Logits (Zieher/Gegner) entstehen. ZIEL,
-    BREITE (72) und AUSGABE-ORDNUNG bleiben unveraendert -- nur die
-    Architektur der Ablesung aendert sich (registrierter Unterschied zu
-    einem Umlabeln, par.3b Stufenplan).
-
-    AUSGABE-ORDNUNG: identisch zum flachen Kopf und zum Ziel
-    (`_ownership_from_dome`): slot_row-major, dann space_index --
-    `idx = sr*12 + sc*4 + si` mit `sr=r//2, sc=c//2, si=(r%2)*2+(c%2)`
-    (Primaerquelle scoring.rs::ownership_field_index/ownership_index_for_grid,
-    dort gegen build_grid/_dome_grids_from_dome festgehalten). Die
-    Permutation ist ein registrierter Buffer und wandert mit ins ONNX.
-
-    Erste Haelfte der Ausgabe = Spieler am Zug, zweite = Gegner -- wie im
-    flachen Kopf (shaping.rs "PERSPEKTIVE").
-    """
-
-    def __init__(self, hidden_size: int, channels: int = 32):
-        super().__init__()
-        self.channels = int(channels)
-        self.proj = nn.Linear(hidden_size, self.channels * 36)
-        self.conv = nn.Sequential(
-            nn.Conv2d(self.channels, self.channels, 3, padding=1),
-            nn.ReLU(),
-            nn.Conv2d(self.channels, 2, 1),
-        )
-        perm = torch.empty(36, dtype=torch.long)
-        for r in range(6):
-            for c in range(6):
-                perm[(r // 2) * 12 + (c // 2) * 4 + (r % 2) * 2 + (c % 2)] = r * 6 + c
-        self.register_buffer("grid_to_slot", perm)
-
-    def forward(self, shared):
-        x = self.proj(shared).view(-1, self.channels, 6, 6)
-        m = self.conv(x).flatten(2)  # (B, 2, 36) in Raster-Ordnung r*6+c
-        mine = m[:, 0, :].index_select(1, self.grid_to_slot)
-        theirs = m[:, 1, :].index_select(1, self.grid_to_slot)
-        return torch.cat([mine, theirs], dim=1)
-
-
-def ownership_head_2d_present(state: dict) -> bool:
-    """Traegt der Checkpoint die 2D-Ablesung des Ownership-Kopfs (par.3b.7)?
-    AUS DEM STATE_DICT abgeleitet, dasselbe Muster wie
-    `opp_points_head_present` -- Alt-Checkpoints (flacher Kopf,
-    `ownership_head.0.weight`) liefern False und bleiben unveraendert ladbar
-    (Additiv-Regel)."""
-    return "ownership_head.proj.weight" in state
-
-
 class Mosaic2DNet(nn.Module):
     """2D-Encoder-Skelett (Task #11, Phase 1) -- Conv-Zweig auf
     `state_to_planes` [C,6,6] + Flach-Zweig auf `state_to_tensor` [input_size],
-    späte Fusion, dann EXAKT dieselben Köpfe/Ausgabereihenfolge wie
-    `MosaicNet` (policy, value, moon, points, ownership -- ownership zuletzt,
-    optional `points_dist`-Logits danach bei `points_dist_bins>0`). Siehe
-    archive/design_2d_encoder.md Abschnitt 5 für die Architektur-Begründung.
+    späte Fusion, dann die Koepfe. Siehe archive/design_2d_encoder.md
+    Abschnitt 5 für die Architektur-Begründung.
 
-    ADDITIV: ersetzt `MosaicNet` nicht, ist ein separates, paralleles Modul.
-    Kein Training in Phase 1 (Stopp-Linie) -- nur Architektur-Skelett für den
-    Rust<->2D-ONNX-Roundtrip-Beweis (Teil C.2 des Auftrags).
+    KOEPFE (K7, PREREG_entity_search_generations.md par.6, 2026-11-30): policy,
+    value, points, optional opp_points; `moon` nur mit `moon_head=True` (Alt-
+    Checkpoints, `moon_head_present`), neue Netze per Default ohne. Die
+    Ausgabereihenfolge nennt `output_names()`; `forward` liefert das Tupel in
+    genau dieser Reihenfolge, `named_outputs` macht daraus ein Dict. Die Engine
+    liest die Ausgaenge per NAME (`net.rs::detect_core_outputs`). Der flache
+    Vorgaenger `MosaicNet`, die Ownership-Koepfe (flach, 2D, Konjunktionen) und
+    der Endgame-Kopf sind entfernt (`RETIRED_HEAD_PREFIXES`).
 
     `x_flat` ist ABSICHTLICH optional (Default `None` -> Nullen): für den
     reinen Rust-Lade-/Eval-Beweis exportiert `torch.onnx.export` das Modell
@@ -2145,23 +1737,13 @@ class Mosaic2DNet(nn.Module):
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  policy_hidden=256, value_hidden=64, points_dist_bins=POINTS_DIST_BINS,
                  planes_channels=NUM_PLANES_CHANNELS, conv_channels=48, conv_layers=2,
-                 opp_points_head=False, endgame_head=False,
-                 conjunction_head=False,
-                 ownership_head_2d=False,
+                 opp_points_head=False, moon_head=False,
                  value_head_variant="tanh"):
         super().__init__()
         if value_head_variant not in VALUE_HEAD_VARIANTS:
             raise ValueError(
                 f"Unbekannter value_head_variant={value_head_variant!r} -- "
                 f"erlaubt: {VALUE_HEAD_VARIANTS}"
-            )
-        if ownership_head_2d and conjunction_head:
-            # Die Konjunktions-Erweiterung haengt an der letzten Linear-Schicht
-            # des FLACHEN Kopfs; eine 2D-Variante dafuer ist nicht registriert.
-            # Laut scheitern statt still einen dritten Bauplan erfinden.
-            raise ValueError(
-                "ownership_head_2d und conjunction_head sind nicht kombinierbar "
-                "(par.3b.7 registriert nur die 72er-Ablesung)"
             )
         self.input_size = input_size
         self.planes_channels = planes_channels
@@ -2200,9 +1782,9 @@ class Mosaic2DNet(nn.Module):
             nn.ReLU(),
         )
 
-        # Köpfe: BYTE-IDENTISCHE Struktur/Reihenfolge zu `MosaicNet` (siehe
-        # Klassendoku dort) -- `net.rs` (out[0..3] positionsbasiert) behandelt
-        # beide Modellfamilien gleich, ohne davon zu wissen.
+        # Köpfe (Klassendoku): Deklarationsreihenfolge = Bestand, damit Alt-
+        # Checkpoints mit Mondkopf in derselben Initialisierungsreihenfolge
+        # gebaut werden.
         if policy_hidden and policy_hidden > 0:
             self.policy_head = nn.Sequential(
                 nn.Linear(hidden_size, policy_hidden),
@@ -2212,14 +1794,20 @@ class Mosaic2DNet(nn.Module):
         else:
             self.policy_head = nn.Sequential(nn.Linear(hidden_size, num_actions))
 
-        self.moon_order_head = nn.Sequential(
-            nn.Linear(hidden_size, 32),
-            nn.ReLU(),
-            nn.Linear(32, 5),
-        )
+        # Mondkopf: 5 Logits (eine je Farbe, Plackett-Luce). K7: nur noch auf
+        # Wunsch (`moon_head=True`), fuer Alt-Checkpoints; bei 414er-Netzen
+        # entscheidet in der Suche der Mondknoten.
+        self.has_moon_head = bool(moon_head)
+        if self.has_moon_head:
+            self.moon_order_head = nn.Sequential(
+                nn.Linear(hidden_size, 32),
+                nn.ReLU(),
+                nn.Linear(32, 5),
+            )
 
-        # Task #34: siehe `MosaicNet`-Kommentar -- identische Logik/Begruendung,
-        # BYTE-IDENTISCHE Architektur je Variante.
+        # Task #34: "tanh" = Skalar-Regressionskopf, Ausgabe in [-1,1]; "wdl" =
+        # zwei rohe Logits, `forward` gibt an derselben Stelle `2*P(Sieg)-1` aus
+        # (`net_mcts.rs::value_to_win_prob` liest das unveraendert).
         self.value_head_variant = value_head_variant
         if self.value_head_variant == "wdl":
             self.value_head = nn.Sequential(
@@ -2253,26 +1841,8 @@ class Mosaic2DNet(nn.Module):
                 nn.Tanh(),
             )
 
-        # Ownership-Head (72 Ausgaben, ego-perspektivisch) -- bewusst ZULETZT
-        # deklariert, gleiches Muster wie `MosaicNet`. Konjunktions-Erweiterung
-        # ebenfalls identisch: +CONJUNCTION_TARGETS hinten angehaengt, nur bei
-        # gesetztem Flag (siehe `MosaicNet`-Kommentar fuer die Begruendung).
-        self.conjunction_head = bool(conjunction_head)
-        self.has_ownership_head_2d = bool(ownership_head_2d)
-        if self.has_ownership_head_2d:
-            # par.3b.7 (Stufe 2): 2D-Ablesung STATT der flachen -- Ziel,
-            # Breite (72) und Ausgabe-Ordnung unveraendert, siehe
-            # OwnershipHead2D-Docstring.
-            self.ownership_head = OwnershipHead2D(hidden_size)
-        else:
-            self.ownership_head = nn.Sequential(
-                nn.Linear(hidden_size, 128),
-                nn.ReLU(),
-                nn.Linear(128, OWNERSHIP_TARGETS + (CONJUNCTION_TARGETS if conjunction_head else 0)),
-            )
-
-        # opp_points_head (Task #28) -- BYTE-IDENTISCHE Architektur/Begruendung
-        # zu `MosaicNet` (siehe dortiger Kommentar), additiv/standardmaessig AUS.
+        # opp_points_head (Task #28): reine GEGNER-Punkteprognose, additiv,
+        # standardmaessig AUS, Architektur wie der skalare `points_head`.
         self.has_opp_points_head = bool(opp_points_head)
         if self.has_opp_points_head:
             self.opp_points_head = nn.Sequential(
@@ -2281,24 +1851,23 @@ class Mosaic2DNet(nn.Module):
                 nn.Linear(value_hidden, 1),
                 nn.Tanh(),
             )
-        # endgame_head (PREREG_plate_intervention.md, Schema 18): exaktes
-        # R5-Zonen-Ziel (Minimax-Wurzelwert), additiv/standardmaessig AUS --
-        # gleiches "zuletzt deklariert"-Muster und gleiche Architektur wie
-        # opp_points_head. Tanh-Ausgang [-1,1]; das [0,1]-Cache-Ziel wird in
-        # train.py per 2x-1 remapped. Reines Trainingssignal (Suche liest
-        # den Kopf nicht).
-        self.has_endgame_head = bool(endgame_head)
-        if self.has_endgame_head:
-            self.endgame_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
-                nn.ReLU(),
-                nn.Linear(value_hidden, 1),
-                nn.Tanh(),
-            )
-
+    def output_names(self) -> list[str]:
+        """ONNX-/Tupel-Reihenfolge der Ausgaenge (K7). Einzige Quelle fuer
+        `forward`, `named_outputs` und `export_onnx.py`."""
+        names = ["policy", "value"]
+        if self.has_moon_head:
+            names.append("moon")
+        names.append("points")
+        if self.points_dist_bins > 0:
+            names.append("points_dist")
+        if self.value_head_variant == "wdl":
+            names.append("value_wdl_logits")
+        if self.has_opp_points_head:
+            names.append("opp_points")
+        return names
 
     def analyze_capacity(self, x_planes, x_flat):
-        """Netzauslastung wie `MosaicNet.analyze_capacity`, fuer den 2D-Encoder
+        """Netzauslastung (Dead-Ratio, Aktiv-Rate, effektiver Rang), fuer den 2D-Encoder
         (2026-09-06; bis dahin sprang train.py Schritt 5b bei jedem 2D-Netz
         mit "Auslastungsanalyse uebersprungen" ueber, also seit v19 fuer jeden
         Champion). Je ReLU-Schicht: Dead-Ratio (Einheit fuer ALLE Samples 0),
@@ -2384,8 +1953,9 @@ class Mosaic2DNet(nn.Module):
             probs = torch.softmax(pts_logits, dim=-1)
             pts_out = (probs * self.points_bin_centers).sum(dim=-1, keepdim=True)
 
-        # Task #34: identische Logik zu `MosaicNet.forward` -- siehe dortiger
-        # Kommentar fuer die vollstaendige Begruendung.
+        # Task #34: "wdl" -> Softmax -> P(Sieg), an derselben Position/Skala
+        # wie der Tanh-Kopf als `2*P(Sieg)-1`; die rohen Logits gehen zusaetzlich
+        # raus (`value_wdl_logits`), fuer die Kreuzentropie in train.py.
         value_raw = self.value_head(shared)
         value_wdl_logits = None
         if self.value_head_variant == "wdl":
@@ -2395,27 +1965,27 @@ class Mosaic2DNet(nn.Module):
         else:
             value_out = value_raw
 
-        # Reihenfolge = ONNX-Ausgabereihenfolge, identisch zu `MosaicNet.forward`.
-        out = (
-            self.policy_head(shared),
-            value_out,
-            self.moon_order_head(shared),
-            pts_out,
-            self.ownership_head(shared),
-        )
+        # Reihenfolge = `output_names()` = ONNX-Ausgabereihenfolge.
+        heads = {"policy": self.policy_head(shared), "value": value_out, "points": pts_out}
+        if self.has_moon_head:
+            heads["moon"] = self.moon_order_head(shared)
         if pts_logits is not None:
-            out = out + (pts_logits,)
+            heads["points_dist"] = pts_logits
         if value_wdl_logits is not None:
-            out = out + (value_wdl_logits,)
-        # Task #28: `opp_points` haengt HINTER ALLEM, identisches Muster zu
-        # `MosaicNet.forward`.
+            heads["value_wdl_logits"] = value_wdl_logits
         if self.has_opp_points_head:
-            out = out + (self.opp_points_head(shared),)
-        # Schema 18: endgame haengt HINTER opp_points (additiv; Rust liest
-        # per NAME bzw. ignoriert unbekannte Outputs -- Indizes 0..3 stabil).
-        if self.has_endgame_head:
-            out = out + (self.endgame_head(shared),)
-        return out
+            heads["opp_points"] = self.opp_points_head(shared)
+        return tuple(heads[n] for n in self.output_names())
+
+
+def named_outputs(model, out) -> dict:
+    """K7: das Ausgabetupel von `model(...)` als Dict nach `output_names()`.
+    Fehlende Koepfe (z.B. `moon` bei neuen Netzen) fehlen im Dict; Aufrufer
+    nehmen `.get(...)`."""
+    names = model.output_names()
+    if len(names) != len(out):
+        raise ValueError(f"Ausgabetupel hat {len(out)} Eintraege, output_names() nennt {names}")
+    return dict(zip(names, out))
 
 
 class _EntityAttention(nn.Module):
@@ -2553,84 +2123,61 @@ def entity_hparams_from_state(state: dict) -> dict:
             "entity_layers": layers, "entity_heads": int(state["conv.heads"])}
 
 
+def checkpoint_model_kwargs(state: dict) -> dict:
+    """K7: die Kopf-Konstruktorargumente eines 2D-/Entity-Checkpoints AUS DEM
+    STATE_DICT (Muster `points_dist_bins_from_state`). Gemeinsam fuer
+    `build_model_from_checkpoint` und `export_onnx.py`, damit beide dasselbe
+    Modell bauen."""
+    return dict(points_dist_bins=points_dist_bins_from_state(state),
+                opp_points_head=opp_points_head_present(state),
+                moon_head=moon_head_present(state),
+                value_head_variant=value_head_variant_from_state(state))
+
+
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
                                 hidden_override: int | None = None):
-    """Baut ein `MosaicNet` ODER `Mosaic2DNet` passend zu `ckpt` (ein bereits
-    geladenes `.pth`-Dict) und lädt die Gewichte -- gemeinsame Stelle für
-    `export_onnx.py`/`tools/offline_diagnosis.py`/`tools/oracle_metrics.py`,
-    die vorher alle denselben `MosaicNet`-Konstruktionscode dupliziert hatten
-    (Task #11 Phase 2, M2.1). `encoder` wird aus dem `state_dict` abgeleitet
-    (`encoder_from_state_dict`), NICHT aus dem optionalen `ckpt["encoder"]` --
-    funktioniert so auch für Checkpoints ohne dieses Feld (rückwirkend).
+    """Baut ein `Mosaic2DNet` bzw. `MosaicEntityNet` passend zu `ckpt` (ein
+    bereits geladenes `.pth`-Dict) und lädt die Gewichte -- gemeinsame Stelle
+    für die Auswertungswerkzeuge. Bauform und Koepfe kommen aus dem
+    `state_dict` (`checkpoint_model_kwargs`), nicht aus Manifest-Feldern.
 
-    Gibt `(model, encoder)` zurück, `encoder` in `{"flat", "2d"}`. Das Modell
-    wird NICHT automatisch in `.eval()`-Modus versetzt -- das bleibt beim
-    Aufrufer (unterschiedliche Konventionen in den bestehenden Skripten)."""
+    K7 (2026-11-30): Flach-Checkpoints (`MosaicNet`) sind nicht mehr baubar
+    (ValueError); Gewichte stillgelegter Koepfe (ownership, endgame) werden mit
+    Hinweis ignoriert (`drop_retired_head_keys`); der Mondkopf wird gebaut,
+    wenn der Checkpoint ihn traegt.
+
+    Gibt `(model, encoder)` zurück, `encoder` ist immer "2d". Das Modell wird
+    NICHT automatisch in `.eval()`-Modus versetzt -- das bleibt beim Aufrufer."""
     state = ckpt["model_state"]
     encoder = encoder_from_state_dict(state)
+    if encoder != "2d":
+        raise ValueError("Flach-Checkpoint (MosaicNet) -- der flache Encoder ist seit K7 "
+                         "(2026-11-30) entfernt, nur 2D- und Entity-Checkpoints sind ladbar.")
+    state = drop_retired_head_keys(state)
     hs = hidden_override if hidden_override is not None else ckpt.get("hidden_size", HIDDEN_SIZE)
-    bins = points_dist_bins_from_state(state)
-    # Task #28: Praesenz des additiven opp_points_head AUS DEM CHECKPOINT
-    # ableiten (gleiches Muster wie `bins`/`encoder` oben) -- ein Alt-
-    # Checkpoint ohne diese Keys baut das Modell OHNE den Kopf, bleibt also
-    # ladbar/exportierbar wie bisher.
-    opp_head = opp_points_head_present(state)
-    eg_head = endgame_head_present(state)
-    # Konjunktions-Erweiterung des Ownership-Kopfs: an der AUSGABEBREITE der
-    # letzten Linear-Schicht erkannt (kein eigenes Modul, siehe
-    # `conjunction_head_present`). Alt-Checkpoints -> False -> Breite bleibt
-    # `OWNERSHIP_TARGETS`, unveraendert ladbar/exportierbar.
-    cj_head = conjunction_head_present(state)
-    # Task #34: 'tanh' oder 'wdl' AUS DEM CHECKPOINT ableiten (gleiches Muster) --
-    # ein Alt-Checkpoint (kein `value_head.2.weight` mit Breite 2) baut den
-    # klassischen Tanh-Kopf, bleibt also unveraendert ladbar/exportierbar.
-    value_head_variant = value_head_variant_from_state(state)
     # Policy-Breite AUS DEM CHECKPOINT, nicht aus `config.NUM_ACTIONS` (gleiches
     # Muster wie `in_size`/`pc`): seit dem Kontraktwechsel 406 -> 414 (Weg A + R3,
     # 2026-09-18) traegt jeder Alt-Checkpoint einen schmaleren Kopf; die Engine
-    # liest die Breite ohnehin aus dem ONNX (`net.rs::policy_width`). Ohne diese
-    # Ableitung scheiterte `platt_fit.py` am 2026-09-18 an `size mismatch for
-    # policy_head.2.weight` (406 gegen 414). Wer eine ANDERE Breite will (z.B.
-    # die Warmstart-Polsterung in train.py), uebergibt `num_actions` explizit.
+    # liest die Breite ohnehin aus dem ONNX (`net.rs::policy_width`). Wer eine
+    # ANDERE Breite will (z.B. die Warmstart-Polsterung in train.py), uebergibt
+    # `num_actions` explizit.
     if num_actions is None:
         pk = "policy_head.2.weight" if "policy_head.2.weight" in state else "policy_head.0.weight"
         num_actions = int(state[pk].shape[0])
-    if encoder == "2d":
-        in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
-        ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
-        # Kanalzahl AUS DEM CHECKPOINT, nicht aus der globalen Konstante
-        # (gleiches Muster wie `in_size` eine Zeile darueber und wie
-        # `export_onnx.py:185`). Ohne diese Ableitung baute der Lader nach
-        # jedem Kanal-Zuwachs ein zu breites Conv und `load_state_dict`
-        # scheiterte an `size mismatch for conv.0.weight` -- ein
-        # 77-Kanal-Checkpoint waere in Python schlagartig unladbar gewesen,
-        # obwohl die Engine ihn ueber `split_planes_flat_batch_src` weiter
-        # bitgleich bedient. Gefunden 2026-08-27 beim Schritt 77 -> 79.
-        if is_entity_state_dict(state):
-            model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
-                                    policy_hidden=ph, points_dist_bins=bins, opp_points_head=opp_head,
-                                    endgame_head=eg_head, conjunction_head=cj_head,
-                                    ownership_head_2d=ownership_head_2d_present(state),
-                                    value_head_variant=value_head_variant,
-                                    **entity_hparams_from_state(state))
-            model.load_state_dict(state, strict=False)
-            return model, encoder
-        pc = state["conv.0.weight"].shape[1]
-        model = Mosaic2DNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
-                            planes_channels=pc,
-                            policy_hidden=ph, points_dist_bins=bins, opp_points_head=opp_head,
-                            endgame_head=eg_head,
-                            conjunction_head=cj_head,
-                            ownership_head_2d=ownership_head_2d_present(state),
-                            value_head_variant=value_head_variant)
-    else:
-        in_size = input_size if input_size is not None else state["body.0.weight"].shape[1]
-        ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
-        model = MosaicNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
-                          policy_hidden=ph, points_dist_bins=bins, opp_points_head=opp_head,
-                          endgame_head=eg_head,
-                          conjunction_head=cj_head,
-                          value_head_variant=value_head_variant)
+    in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
+    ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
+    kw = checkpoint_model_kwargs(state)
+    if is_entity_state_dict(state):
+        model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
+                                policy_hidden=ph, **kw, **entity_hparams_from_state(state))
+        model.load_state_dict(state, strict=False)
+        return model, encoder
+    # Kanalzahl AUS DEM CHECKPOINT, nicht aus der globalen Konstante: nach
+    # jedem Kanal-Zuwachs waere sonst ein Alt-Checkpoint unladbar (gefunden
+    # 2026-08-27 beim Schritt 77 -> 79).
+    pc = state["conv.0.weight"].shape[1]
+    model = Mosaic2DNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
+                        planes_channels=pc, policy_hidden=ph, **kw)
     model.load_state_dict(state, strict=False)
     return model, encoder
 
@@ -2642,10 +2189,10 @@ def model_input_widths(model, encoder: str) -> tuple[int, int | None]:
     waechst (714 -> 744 -> 755 -> 794), ein Alt-Checkpoint deklariert eine
     kleinere Breite und bleibt trotzdem benutzbar. Gegenstueck zu
     `crop_features_to_model`."""
-    if encoder == "2d":
-        pc = model.conv.in_channels if isinstance(model.conv, EntityCellTrunk) else model.conv[0].in_channels
-        return int(model.flat_branch[0].in_features), int(pc)
-    return int(model.body[0].in_features), None
+    if encoder != "2d":
+        raise ValueError("encoder 'flat': der flache Encoder ist seit K7 (2026-11-30) entfernt.")
+    pc = model.conv.in_channels if isinstance(model.conv, EntityCellTrunk) else model.conv[0].in_channels
+    return int(model.flat_branch[0].in_features), int(pc)
 
 
 def crop_features_to_model(model, encoder: str, flats, planes=None):

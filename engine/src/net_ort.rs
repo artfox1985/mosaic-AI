@@ -286,9 +286,9 @@ fn build_ort_inputs(layout: InputLayout, feats: &[&[f32]]) -> Result<Vec<(&'stat
 /// Forward-Pass fuer `feats.len()` Positionen ueber ORT-CUDA (Weg B) --
 /// Ersatz-Backend fuer `net.rs::Net::eval_batch`, GLEICHER Rueckgabe-Vertrag
 /// ((policy, value, moon, points) je Zeile, gleiche Reihenfolge wie die
-/// Eingabe, Ausgaben per INDEX 0..3 gelesen -- exakt wie der tract-Pfad in
-/// `net.rs::eval_batch`, NICHT per Name, fuer identische Annahmen zwischen
-/// beiden Backends).
+/// Eingabe, Ausgaben ueber die beim Laden per NAME bestimmten Indizes gelesen
+/// (K7, `Net::core_outputs`) -- exakt wie der tract-Pfad in
+/// `net.rs::eval_batch`, fuer identische Annahmen zwischen beiden Backends).
 ///
 /// NIE ein Panic: jeder Fehlerfall (Session-Aufbau, Tensor-Bau,
 /// `session.run`, Ausgaben-Extraktion) wird als `Err(String)` an den
@@ -314,7 +314,7 @@ pub(crate) fn eval_batch_via_ort_cuda(
 /// `net.rs::Net::eval_batch_ex` ((policy, value, moon, points, opp_points,
 /// ownership) je Zeile).
 ///
-/// Die beiden Zusatz-Koepfe werden -- anders als die Ausgaben 0..3 -- ueber
+/// Die beiden Zusatz-Koepfe werden -- wie seit K7 auch die Kernausgaenge -- ueber
 /// den beim Laden NAMENSBASIERT bestimmten Index gelesen
 /// (`Net::opp_head_index`/`Net::own_head_index`), exakt wie im tract-Pfad.
 /// Ein fester Positionsindex waere hier derselbe Fehler wie AUDIT-F1
@@ -342,10 +342,6 @@ pub(crate) fn eval_batch_ex_via_ort_cuda(
     let inputs = build_ort_inputs(net.layout(), feats)?;
     let outputs = session.run(inputs).map_err(|e| e.to_string())?;
 
-    let policy = outputs[0].try_extract_tensor::<f32>().map_err(|e| e.to_string())?.1.to_vec();
-    let value = outputs[1].try_extract_tensor::<f32>().map_err(|e| e.to_string())?.1.to_vec();
-    let moon = outputs[2].try_extract_tensor::<f32>().map_err(|e| e.to_string())?.1.to_vec();
-    let points = outputs[3].try_extract_tensor::<f32>().map_err(|e| e.to_string())?.1.to_vec();
     let aux = |idx: Option<usize>| -> Result<Vec<f32>, String> {
         match idx {
             Some(i) if outputs.len() > i => {
@@ -354,12 +350,26 @@ pub(crate) fn eval_batch_ex_via_ort_cuda(
             _ => Ok(Vec::new()),
         }
     };
+    // K7: Kernausgaenge ueber die beim Laden NAMENSBASIERT bestimmten Indizes
+    // (`Net::core_outputs`), exakt wie im tract-Pfad. Ein Pflichtausgang
+    // jenseits der Ausgangszahl ist ein Fehler (Rueckfall auf tract), kein Panic.
+    let core = net.core_outputs();
+    let required = |i: usize| -> Result<Vec<f32>, String> {
+        if outputs.len() <= i {
+            return Err(format!("ORT lieferte {} Ausgaenge, erwartet Index {i}", outputs.len()));
+        }
+        aux(Some(i))
+    };
+    let policy = required(core.policy)?;
+    let value = required(core.value)?;
+    let moon = aux(core.moon)?;
+    let points = required(core.points)?;
     let opp_points = aux(net.opp_head_index())?;
     let ownership = aux(net.own_head_index())?;
 
     let policy_rows = split_batch_n(policy, n);
     let value_rows = split_batch_n(value, n);
-    let moon_rows = split_batch_n(moon, n);
+    let moon_rows = split_batch_n_or_empty_rows(moon, n);
     let points_rows = split_batch_n(points, n);
     let opp_rows = split_batch_n_or_empty_rows(opp_points, n);
     let own_rows = split_batch_n_or_empty_rows(ownership, n);

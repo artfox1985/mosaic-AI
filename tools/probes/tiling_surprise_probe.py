@@ -491,10 +491,8 @@ class TorchEvaluator:
         self.model.eval()
         self.name = path.name
         self.width = int(getattr(self.model, "input_size"))
-        self.opp_index = None
-        if getattr(self.model, "has_opp_points_head", False):
-            self.opp_index = (5 + (1 if getattr(self.model, "points_dist_bins", 0) > 0 else 0)
-                              + (1 if getattr(self.model, "value_head_variant", "tanh") == "wdl" else 0))
+        # K7: Ausgaenge per Name (`neural_net.named_outputs`), nicht per Index.
+        self.has_opp = bool(getattr(self.model, "has_opp_points_head", False))
 
     def evaluate(self, planes, flat, batch_size: int) -> dict:
         torch = self.torch
@@ -508,10 +506,12 @@ class TorchEvaluator:
                     out = self.model(p, f)
                 else:
                     out = self.model(f)
-                vals.append(out[1][:, 0].float().cpu().numpy())
-                pts.append(out[3][:, 0].float().cpu().numpy())
-                if self.opp_index is not None:
-                    opp.append(out[self.opp_index][:, 0].float().cpu().numpy())
+                from neural_net import named_outputs
+                heads = named_outputs(self.model, out)
+                vals.append(heads["value"][:, 0].float().cpu().numpy())
+                pts.append(heads["points"][:, 0].float().cpu().numpy())
+                if self.has_opp:
+                    opp.append(heads["opp_points"][:, 0].float().cpu().numpy())
         return {"value": np.concatenate(vals), "points": np.concatenate(pts),
                 "opp_points": np.concatenate(opp) if opp else None}
 

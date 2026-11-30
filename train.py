@@ -15,7 +15,7 @@ except Exception:
 # `MOSAIC_*` beim Import liest: `config` (MOSAIC_DATA_DIR, config.py:28),
 # `neural_net` (MOSAIC_IGNORE_POLICY_TARGET_VALID, MOSAIC_FEATURES_FROM_RUST
 # beim Import, engine/py/neural_net.py), und damit alles darunter
-# (`freeze_trunk`, `train_manifest`, `corpus_dataset`). Darum VOR `import torch`
+# (`train_manifest`, `corpus_dataset`). Darum VOR `import torch`
 # und vor dem ersten Projekt-Import. Nur im Hauptprozess: DataLoader-Worker
 # (spawn) importieren das Modul als `__mp_main__` neu und erben die Umgebung.
 from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noqa: E402
@@ -54,8 +54,6 @@ from pathlib import Path
 from datetime import datetime
 from torch.utils.data import DataLoader
 
-from freeze_trunk import (OwnershipValLoss, TrunkFreeze, plateau_series_for,
-                          validate_freeze_args)
 from weight_average import (WEIGHT_AVERAGE_MODES, DEFAULT_WEIGHT_AVERAGE_DECAY,
                             DEFAULT_WEIGHT_AVERAGE_FROM_EPOCH, WEIGHT_AVERAGE_SELECTS,
                             DEFAULT_WEIGHT_AVERAGE_SELECT, WeightAverager,
@@ -190,7 +188,7 @@ def plackett_luce_moon_loss(pred_moon, moon_targets):
 
 # Unsere dynamischen Pfade aus der Config laden
 from config import (MODELS_DIR, DATA_DIR, NUM_ACTIONS, BATCH_SIZE, LEARNING_RATE, VALUE_WEIGHT,
-                    POINTS_WEIGHT, OWNERSHIP_WEIGHT, CONJUNCTION_TARGETS,
+                    POINTS_WEIGHT,
                     POINTS_DIST_BINS, POINTS_DIST_SIGMA)
 from head_warmstart import apply_head_warmstart
 
@@ -201,8 +199,9 @@ from train_manifest import (policy_carrier_report, corpus_composition,
                             _SELFPLAY_FILENAME_RE)
 from corpus_dataset import MosaicDataset, _bootstrap_coherence_mode
 from neural_net import (
-    MosaicNet, Mosaic2DNet, MosaicEntityNet, TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
+    Mosaic2DNet, MosaicEntityNet, TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
+    named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
 )
 # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
@@ -253,35 +252,15 @@ def points_dist_loss(logits, targets, model, rw2, denom):
 
 
 def _unpack_optional_outputs(model, out_tuple):
-    """Task #28 (PREREG_task28_aggression.md) / Task #34: `model(...)` haengt
-    bis zu drei OPTIONALE Ausgaben hinter den festen 5 (policy/value/moon/
-    points/ownership) an, IN DIESER REIHENFOLGE -- `points_dist`-Logits
-    (Task #12, `points_dist_bins>0`), `value_wdl_logits` (Task #34,
-    `value_head_variant=='wdl'`), und/oder `opp_points` (additiver Kopf,
-    ZULETZT, Task #28). Deren Reihenfolge/Anwesenheit haengt vom MODELL ab,
-    nicht von der Tupel-LAENGE allein (mehrdeutig sonst, z.B. Laenge 6) --
-    daher Introspektion ueber die Modell-Attribute statt reinem Index-Raten.
-    Gibt `(pred_points_logits, pred_value_wdl_logits, pred_opp_points)`
-    zurueck, je `None` wenn nicht vorhanden."""
-    idx = 5
-    pred_points_logits = None
-    if getattr(model, "points_dist_bins", 0) > 0:
-        pred_points_logits = out_tuple[idx]
-        idx += 1
-    pred_value_wdl_logits = None
-    if getattr(model, "value_head_variant", "tanh") == "wdl":
-        pred_value_wdl_logits = out_tuple[idx]
-        idx += 1
-    pred_opp_points = None
-    if getattr(model, "has_opp_points_head", False):
-        pred_opp_points = out_tuple[idx]
-        idx += 1
-    # Schema 18: endgame_head haengt ZULETZT (hinter opp_points).
-    pred_endgame = None
-    if getattr(model, "has_endgame_head", False):
-        pred_endgame = out_tuple[idx]
-        idx += 1
-    return pred_points_logits, pred_value_wdl_logits, pred_opp_points, pred_endgame
+    """Die OPTIONALEN Ausgaben von `model(...)`: `points_dist`-Logits (Task #12),
+    `value_wdl_logits` (Task #34), `opp_points` (Task #28). Seit K7
+    (2026-11-30) per NAME (`neural_net.named_outputs`), nicht mehr per Index
+    hinter festen fuenf Ausgaengen -- `moon` ist optional, `ownership` und
+    `endgame` gibt es nicht mehr. Gibt `(pred_points_logits,
+    pred_value_wdl_logits, pred_opp_points)` zurueck, je `None` wenn nicht
+    vorhanden."""
+    heads = named_outputs(model, out_tuple)
+    return heads.get("points_dist"), heads.get("value_wdl_logits"), heads.get("opp_points")
 
 
 # ── Task #35b, "Ranking-Loss auf Geschwister-Q" (Research-Report Idee 7.1)
@@ -432,7 +411,6 @@ class LossSetup:
     exclude_round5: bool
     value_weight: float
     points_weight: float
-    ownership_weight: float
     moon_loss_weight: float
     surprise_alpha: float
     surprise_confidence_min: float
@@ -445,7 +423,7 @@ class LossSetup:
     margin_threshold_weight: float = 0.0
 
 
-def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, ftz, loss_setup) -> dict:
+def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
@@ -456,7 +434,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
     """
     t_loss, t_ploss, t_vloss, t_pointsloss = 0, 0, 0, 0
     t_opp_pointsloss = 0  # Task #28: nur != 0 relevant, wenn opp_points_head aktiv
-    t_endgameloss = 0  # Schema 18: nur != 0 relevant, wenn endgame_head aktiv
     t_rankingloss = 0  # Task #35b: nur != 0 relevant, wenn ranking_loss_weight>0
     t_marginloss = 0  # E2-Arm: nur != 0 relevant, wenn --margin-thresholds aktiv
 
@@ -479,18 +456,15 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         if loss_setup.margin_log_scale is not None:
             s_final_margin = _batch[-1]
             _batch = _batch[:-1]
-        # Task #11 Phase 2 / Task #28 / Task #34: MosaicDataset liefert bei
-        # encoder="2d" ein 14-Tupel (planes VORAN), bei encoder="flat"
-        # (Standard) das 13-Tupel -- die letzten 4 Elemente
-        # (opp_points_forecast, opp_points_mask, values_wdl, wdl_outcome)
-        # sind additiv ANS ENDE angehaengt (siehe
-        # `corpus_dataset.py::MosaicDataset.__getitem__`), unabhaengig davon,
-        # ob `--opp-points-head`/`--value-head wdl` aktiv sind (die Cache-
-        # Felder existieren immer, werden nur ggf. nicht im Loss genutzt).
+        # MosaicDataset liefert planes VORAN, dann das Basis-Tupel
+        # (`corpus_dataset.py::MosaicDataset.__getitem__`). Die Felder
+        # opp_points/WDL/Ranking existieren immer, werden nur ggf. nicht im
+        # Loss genutzt. K7 (2026-11-30): ownership und endgame_margin/-mask
+        # sind entfallen, der flache Encoder ebenso (encoder ist hier immer "2d").
         if encoder == "2d":
             (planes, states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
-             s_rounds, s_own, targets_opp_points, s_opp_mask,
-             targets_v_wdl, s_wdl_outcome, targets_endgame, s_endgame_mask,
+             s_rounds, targets_opp_points, s_opp_mask,
+             targets_v_wdl, s_wdl_outcome,
              s_rank_ids, s_rank_q, s_rank_mask) = _batch
             # RAM-Optimierung v21 (Bitpacking): liegt der Cache gepackt
             # vor (`dataset.bitpacked`, Standard seit diesem Feature),
@@ -509,10 +483,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             # `.float()` ist fuer Alt-Caches in float32 ein No-op.
             planes = planes.to(device).float()
         else:
-            (states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
-             s_rounds, s_own, targets_opp_points, s_opp_mask,
-             targets_v_wdl, s_wdl_outcome, targets_endgame, s_endgame_mask,
-             s_rank_ids, s_rank_q, s_rank_mask) = _batch
+            raise ValueError(f"encoder={encoder!r}: nur '2d' (K7, flacher Encoder entfernt)")
         # RAM-Optimierung v21 (Bitpacking): masks-Entpacken analog zu
         # planes oben, UNABHAENGIG vom Encoder (masks gehoeren zum
         # Basis-Tupel, siehe MosaicDataset.__getitem__).
@@ -526,8 +497,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         s_opp_mask = s_opp_mask.to(device)
         targets_v_wdl = targets_v_wdl.to(device)
         s_wdl_outcome = s_wdl_outcome.to(device)
-        targets_endgame = targets_endgame.to(device)
-        s_endgame_mask = s_endgame_mask.to(device)
         masks     = masks.to(device).float()
         pol_w     = pol_w.to(device)
         # Task #35b: NUR bei aktivem Gewicht auf Device verschoben --
@@ -539,10 +508,12 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             s_rank_mask = s_rank_mask.to(device)
 
         optimizer.zero_grad()
-        _out = model(planes, states) if encoder == "2d" else model(states)
-        pred_p, pred_v, pred_moon, pred_points, pred_own = _out[:5]
-        (pred_points_logits, pred_value_wdl_logits, pred_opp_points,
-         pred_endgame) = _unpack_optional_outputs(model, _out)
+        _out = model(planes, states)
+        _heads = named_outputs(model, _out)
+        pred_p, pred_v, pred_points = _heads["policy"], _heads["value"], _heads["points"]
+        pred_moon = _heads.get("moon")  # K7: nur bei Netzen mit Mondkopf
+        (pred_points_logits, pred_value_wdl_logits,
+         pred_opp_points) = _unpack_optional_outputs(model, _out)
 
         # Policy Loss mit Masking:
         # Illegale Aktionen aus pred_p rausrechnen, dann renormalisieren
@@ -643,7 +614,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         # Auswahl -- und genau davor steht seit jeher der `sun_mask.any()`-
         # Guard unten. Die Falle ist also real nur OHNE diesen Guard; das
         # Ueberspringen bei 0.0 ist eine Kosten-, keine Korrektheitsmassnahme.
-        if loss_setup.moon_loss_weight > 0.0:
+        # K7: ohne Mondkopf (Default neuer Netze) gibt es keinen Mondverlust.
+        if loss_setup.moon_loss_weight > 0.0 and pred_moon is not None:
             moon_targets = moon_targets.to(device)
             # BUGFIX: sun_mask prüfte zuvor nur Spalte 0 (blau) auf >=0 -- das
             # schloss gültige Sonnenzug-Samples aus, deren Restfarben blau nicht
@@ -745,19 +717,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         else:
             points_loss = (((pred_points - targets_points) ** 2) * rw2).sum() / denom
 
-        # Ownership-Loss (Task #9): dichtes Hilfsziel, 72 Binaerlabels je
-        # Position statt eines Skalars. -1 = unbekannt (unvollstaendiges
-        # Spiel) und wird maskiert. Bei Gewicht 0.0 wird der Term komplett
-        # uebersprungen -- kein Gradient, Bestandsverhalten unveraendert.
-        own_loss = torch.zeros((), device=device)
-        if loss_setup.ownership_weight > 0.0:
-            own_t = s_own.to(device).float()
-            own_m = (own_t >= 0).float()
-            if own_m.sum() > 0:
-                own_bce = F.binary_cross_entropy_with_logits(
-                    pred_own, own_t.clamp(min=0.0), reduction="none")
-                own_loss = (own_bce * own_m).sum() / own_m.sum()
-
         # Task #28 (PREREG_task28_aggression.md "Minimal-invasiver
         # Zuschnitt" Punkt 2): Opp-Punkte-Aux-Loss, NUR wenn der additive
         # Kopf aktiv ist. MSE, Gewicht = POINTS_WEIGHT (symmetrisch zum
@@ -775,21 +734,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             opp_denom = opp_w.sum().clamp(min=1e-6)
             opp_loss = (((pred_opp_points - targets_opp_points) ** 2) * opp_w).sum() / opp_denom
 
-        # Schema 18 (PREREG_plate_intervention.md): Endgame-Aux-Loss,
-        # NUR bei aktivem Kopf. MSE gegen den exakten R5-Wurzelwert
-        # (Cache [0,1] -> Remap auf die Tanh-Skala [-1,1]), maskiert mit
-        # `s_endgame_mask` (nur R5-Drafting mit root_q). Gewicht =
-        # POINTS_WEIGHT (symmetrisch, kein neues Tuning, Muster opp_loss).
-        # KEIN rw2: --exclude-round5 wuerde die Zone komplett leeren --
-        # der Kopf ist ausdruecklich ein R5-Zonen-Signal. Geht NICHT in
-        # val_combined/Brier-Checkpoint-Auswahl ein.
-        endgame_loss = torch.zeros((), device=device)
-        if pred_endgame is not None:
-            eg_w = s_endgame_mask.view(-1, 1)
-            eg_denom = eg_w.sum().clamp(min=1e-6)
-            eg_target = targets_endgame * 2.0 - 1.0
-            endgame_loss = (((pred_endgame - eg_target) ** 2) * eg_w).sum() / eg_denom
-
         # Task #35b ("Ranking-Loss auf Geschwister-Q"): NUR berechnet,
         # wenn `ranking_loss_weight>0` -- bei 0.0 (Default) komplett
         # uebersprungen, kein zusaetzlicher Gradient/keine zusaetzliche
@@ -797,7 +741,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         # Modell-Kopf (nutzt die bestehenden Policy-Logits `pred_p`
         # VOR dem Illegal-Masking, siehe `_pairwise_ranking_loss`-
         # Docstring). Geht NICHT in val_combined/Brier-Checkpoint-
-        # Auswahl ein (Muster opp_loss/endgame_loss oben).
+        # Auswahl ein (Muster opp_loss oben).
         ranking_loss = torch.zeros((), device=device)
         if loss_setup.ranking_loss_weight > 0.0:
             ranking_loss, _rk_acc, _rk_n = _pairwise_ranking_loss(
@@ -805,9 +749,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
 
         loss = (p_loss + loss_setup.value_weight * v_loss
                 + loss_setup.points_weight * points_loss
-                + loss_setup.ownership_weight * own_loss
                 + loss_setup.points_weight * opp_loss
-                + loss_setup.points_weight * endgame_loss
                 + loss_setup.ranking_loss_weight * ranking_loss)
         # E2-Arm: Gewicht relativ zum Wertverlust (value_weight *
         # margin_threshold_weight), damit 1.0 heisst "so schwer wie der
@@ -815,9 +757,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         # Summe Operation fuer Operation die bisherige.
         if loss_setup.margin_log_scale is not None:
             loss = loss + (loss_setup.value_weight * loss_setup.margin_threshold_weight) * margin_loss
-        if ftz.backward_ok(loss):   # nur im Freeze-Modus je restriktiv, s. Docstring
-            loss.backward()
-            optimizer.step()
+        loss.backward()
+        optimizer.step()
 
         t_loss       += loss.item()
         t_ploss      += p_loss.item()
@@ -825,14 +766,12 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         t_pointsloss += points_loss.item()
         if pred_opp_points is not None:
             t_opp_pointsloss += opp_loss.item()
-        if pred_endgame is not None:
-            t_endgameloss += endgame_loss.item()
         if loss_setup.ranking_loss_weight > 0.0:
             t_rankingloss += ranking_loss.item()
         if loss_setup.margin_log_scale is not None:
             t_marginloss += margin_loss.item()
 
-    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_endgameloss": t_endgameloss, "t_rankingloss": t_rankingloss, "t_marginloss": t_marginloss}
+    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_rankingloss": t_rankingloss, "t_marginloss": t_marginloss}
 
 
 def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tuple:
@@ -855,8 +794,8 @@ def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tup
 def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, loss_setup) -> dict:
     """EINE Validierungsepoche. Herausgeloest aus `train()` (2026-08-27).
 
-    Gibt die elf Kennzahlen zurueck, die `train()` danach in die Historien
-    schreibt. `own_meter` bleibt innen -- es wird ausserhalb nicht gelesen.
+    Gibt die Kennzahlen zurueck, die `train()` danach in die Historien
+    schreibt.
     """
     epoch_val_ploss = None
     epoch_val_vloss = None
@@ -865,18 +804,14 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
     epoch_val_points_r2 = None
     epoch_val_opp_pointsloss = None
     epoch_val_opp_points_r2 = None
-    epoch_val_endgame_mse = None
     epoch_val_ranking_acc = None  # Task #35b: rein deskriptiv, siehe val_ranking_acc_history
     epoch_val_brier = None  # Task #34: arm-uebergreifend vergleichbare Kalibrierungskennzahl
-    epoch_val_ownloss = None  # PREREG_frozen_trunk_head.md, s. val_ownloss_history
     epoch_val_margin_loss = None  # E2-Arm: rein deskriptiv, NICHT Teil von val_combined
-    own_meter = OwnershipValLoss(loss_setup.ownership_weight > 0.0)
     if val_dataloader is not None:
         model.eval()
         val_margin_loss_sum, val_margin_w = 0.0, 0.0  # E2-Arm, nur mit Knopf befuellt
         val_ploss_sum, val_vloss_sum, val_pointsloss_sum, val_batches = 0.0, 0.0, 0.0, 0
         val_opp_pointsloss_sum, val_opp_batches = 0.0, 0  # Task #28, nur relevant wenn opp_points_head aktiv
-        val_endgame_sqerr_sum, val_endgame_n = 0.0, 0.0  # Schema 18, nur relevant wenn endgame_head aktiv
         val_rank_correct_sum, val_rank_n = 0.0, 0.0  # Task #35b, nur relevant wenn ranking_loss_weight>0
         v_sum, v_sumsq, v_sqerr_sum, n_v = 0.0, 0.0, 0.0, 0
         pts_sum, pts_sumsq, pts_sqerr_sum, n_pts = 0.0, 0.0, 0.0, 0
@@ -898,8 +833,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                     _v_batch = _v_batch[:-1]
                 if encoder == "2d":
                     (v_planes, v_states, v_targets_p, v_targets_v, v_masks, _vmoon, v_pol_w,
-                     v_targets_points, v_rounds, v_own, v_targets_opp_points, v_opp_mask,
-                     v_targets_v_wdl, v_wdl_outcome, v_targets_endgame, v_endgame_mask,
+                     v_targets_points, v_rounds, v_targets_opp_points, v_opp_mask,
+                     v_targets_v_wdl, v_wdl_outcome,
                      v_rank_ids, v_rank_q, v_rank_mask) = _v_batch
                     # RAM-Optimierung v21 (Bitpacking): Entpacken wie im
                     # Trainingszweig, siehe dortigen Kommentar.
@@ -908,10 +843,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                     # RAM-Optimierung v20: Cast wie im Trainingszweig.
                     v_planes = v_planes.to(device).float()
                 else:
-                    (v_states, v_targets_p, v_targets_v, v_masks, _vmoon, v_pol_w,
-                     v_targets_points, v_rounds, v_own, v_targets_opp_points, v_opp_mask,
-                     v_targets_v_wdl, v_wdl_outcome, v_targets_endgame, v_endgame_mask,
-                     v_rank_ids, v_rank_q, v_rank_mask) = _v_batch
+                    raise ValueError(f"encoder={encoder!r}: nur '2d' (K7, flacher Encoder entfernt)")
                 if val_dataset.bitpacked:
                     v_masks = unpack_masks_batch(v_masks)
                 v_states = v_states.to(device).float()
@@ -922,23 +854,17 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 v_opp_mask = v_opp_mask.to(device)
                 v_targets_v_wdl = v_targets_v_wdl.to(device)
                 v_wdl_outcome = v_wdl_outcome.to(device)
-                v_targets_endgame = v_targets_endgame.to(device)
-                v_endgame_mask = v_endgame_mask.to(device)
                 v_masks = v_masks.to(device).float()
                 v_pol_w = v_pol_w.to(device)
                 if loss_setup.ranking_loss_weight > 0.0:
                     v_rank_ids  = v_rank_ids.to(device)
                     v_rank_q    = v_rank_q.to(device)
                     v_rank_mask = v_rank_mask.to(device)
-                _vout = model(v_planes, v_states) if encoder == "2d" else model(v_states)
-                v_pred_p, v_pred_v, _v_pred_moon, v_pred_points, v_pred_own = _vout[:5]
+                _vout = model(v_planes, v_states)
+                _vheads = named_outputs(model, _vout)
+                v_pred_p, v_pred_v, v_pred_points = _vheads["policy"], _vheads["value"], _vheads["points"]
                 (_v_pred_points_logits, v_pred_value_wdl_logits,
-                 v_pred_opp_points, v_pred_endgame) = _unpack_optional_outputs(model, _vout)
-                own_meter.add(v_pred_own, v_own)
-                if v_pred_endgame is not None:
-                    _eg_w = v_endgame_mask.view(-1, 1)
-                    val_endgame_sqerr_sum += (((v_pred_endgame - (v_targets_endgame * 2.0 - 1.0)) ** 2) * _eg_w).sum().item()
-                    val_endgame_n += _eg_w.sum().item()
+                 v_pred_opp_points) = _unpack_optional_outputs(model, _vout)
                 # Task #35b: rein DESKRIPTIVE Val-Metrik (paarweise
                 # Ranking-Accuracy, STATUS.md-Vorgabe) -- NICHT Teil von
                 # val_combined/der Checkpoint-Auswahl. Gewichtete Summe
@@ -1108,20 +1034,12 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
         epoch_val_pointsloss = val_pointsloss_sum / max(val_batches, 1)
         epoch_val_opp_pointsloss = (val_opp_pointsloss_sum / val_opp_batches
                                     if val_opp_batches > 0 else None)
-        # Schema 18: maskiertes Val-MSE des endgame_head -- None (statt
-        # einer erfundenen 0.0), wenn kein einziges maskiertes Sample im
-        # Val-Split lag (Alt-Cache/Kopf inaktiv). Geht NICHT in
-        # val_combined/die Brier-Checkpoint-Auswahl ein (Muster opp_loss,
-        # siehe Kommentar am Trainings-Loss-Block oben).
-        epoch_val_endgame_mse = (val_endgame_sqerr_sum / val_endgame_n
-                                 if val_endgame_n > 0 else None)
         # Task #35b: gewichtetes Mittel ueber alle Val-Batches -- None
         # (statt einer erfundenen 0.0), wenn kein einziges gueltiges Paar
         # im Val-Split lag (Gewicht 0.0/Alt-Cache-Split ohne Geschwister-
         # Set). Rein deskriptiv, geht NICHT in val_combined ein.
         epoch_val_ranking_acc = (val_rank_correct_sum / val_rank_n
                                  if val_rank_n > 0 else None)
-        epoch_val_ownloss = own_meter.value()  # PREREG_frozen_trunk_head.md
         # E2-Arm: None (statt einer erfundenen 0.0), wenn der Knopf aus ist oder
         # kein gueltiger Zustand im Val-Split lag.
         epoch_val_margin_loss = (val_margin_loss_sum / val_margin_w
@@ -1140,7 +1058,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
         epoch_val_opp_points_r2 = _r2(opp_sum, opp_sumsq, opp_sqerr_sum, n_opp)
         epoch_val_brier = brier_sqerr_sum / n_brier if n_brier > 0 else None
 
-    return {"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_endgame_mse": epoch_val_endgame_mse, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_ownloss": epoch_val_ownloss, "epoch_val_margin_loss": epoch_val_margin_loss}
+    return {"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_margin_loss": epoch_val_margin_loss}
 
 
 def resume_path(version_name: str) -> Path:
@@ -1230,13 +1148,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           destretch_a=0.0051, destretch_b=1.9269,
           show_plot=True, val_frac=0.1, train_file_limit=None, lr=None, lr_schedule="none",
           lr_t_max=None,
-          exclude_round5=False, ownership_weight=None, seed=None, snapshot=True,
+          exclude_round5=False, seed=None, snapshot=True,
           value_weight=None, points_weight=None, value_target_variant="default",
           points_dist_bins=None, reinit_points_head=False, encoder="2d",
-          value_target_lambda=1.0, opp_points_head=False, endgame_head=False, value_head="tanh",
-          ranking_loss_weight=0.0, conjunction_head=False, ownership_head_2d=False,
+          value_target_lambda=1.0, opp_points_head=False, value_head="tanh",
+          ranking_loss_weight=0.0, moon_head=False,
           head_warmstart=True, extra_data_dir=None,
-          freeze_trunk=False, cache_file=None, moon_loss_weight=1.0,
+          cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None, surprise_alpha=0.0, surprise_confidence_min=0.0,
           resume=False, epoch_checkpoint=True, fast_loader=False,
@@ -1283,23 +1201,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                      + ", ".join(p.name for p in _existing)
                      + " -- Abbruch, damit kein gemessenes Modell still ersetzt wird. Neuen "
                        "Namen waehlen oder ausdruecklich --overwrite-model setzen.")
-    # PREREG_frozen_trunk_head.md: harte Vorab-Validierung des Freeze-Modus,
-    # VOR jedem teuren Daten-Laden (Muster --value-target-lambda unten).
-    validate_freeze_args(freeze_trunk, ownership_weight, load_version, val_frac)
     # PREREG_v35_window.md par.16: Gewichtsmittelung, ebenfalls VOR dem Datenaufbau.
     validate_weight_average_args(weight_average, weight_average_decay, weight_average_from_epoch,
-                                 input_epoch, freeze_trunk, weight_average_select)
+                                 input_epoch, weight_average_select)
     # Task #34: harte Validierung wie bei --value-target-lambda -- kein
     # stiller Fallback auf einen unbekannten Wert.
     if value_head not in VALUE_HEAD_VARIANTS:
         sys.exit(f"❌ --value-head {value_head!r} unbekannt -- erlaubt: {VALUE_HEAD_VARIANTS}.")
-    # par.3b.7 (Stufe 2): harte Vorab-Validierung wie bei --value-head --
-    # die 2D-Ablesung existiert nur im 2D-Netz, und die Konjunktions-
-    # Erweiterung haengt an der flachen Linear-Schicht.
-    if ownership_head_2d and encoder != "2d":
-        sys.exit("❌ --ownership-head-2d braucht --encoder 2d (par.3b.7).")
-    if ownership_head_2d and conjunction_head:
-        sys.exit("❌ --ownership-head-2d und --conjunction-head sind nicht kombinierbar (par.3b.7).")
     # λ-Misch-Value-Target-Experiment (Willemsen et al. 2021, "soft-Z"):
     # harte Validierung VOR jedem teuren Daten-Laden -- kein stiller Clamp
     # (siehe train.py --load-Footgun-Historie im Modulkommentar/Memory
@@ -1323,7 +1231,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # E2-Arm (`--margin-thresholds`): harte Vorab-Validierung, VOR jedem teuren
     # Daten-Laden (Muster der Pruefungen darueber).
     #  * Der Term haengt am WDL-Logit; ohne WDL-Kopf gibt es kein z.
-    #  * Im Freeze-Modus ist der Wertkopf eingefroren, der Term waere wirkungslos.
     #  * Gewicht > 0: 0 waere "AN ohne Wirkung", also ein stiller Fehlarm.
     #  * Der Cache-Knopf MOSAIC_CACHE_FINAL_MARGIN muss zum Flag passen (setzt
     #    der __main__-Block); sonst traefe der Lauf einen Monolithen ohne Marge
@@ -1331,9 +1238,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if margin_thresholds:
         if value_head != "wdl":
             sys.exit("❌ --margin-thresholds braucht --value-head wdl (der Term haengt am WDL-Logit).")
-        if freeze_trunk:
-            sys.exit("❌ --margin-thresholds und --freeze-trunk sind nicht kombinierbar "
-                     "(der Wertkopf waere eingefroren).")
         if not (margin_threshold_weight > 0.0):
             sys.exit(f"❌ --margin-threshold-weight {margin_threshold_weight!r} ungueltig -- "
                      f"mit --margin-thresholds ist > 0 Pflicht.")
@@ -1354,8 +1258,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # Checkpoint, bricht das Training hart ab: der frühere stille
     # From-Scratch-Fallback hat im v13-Zyklus 6 Epochen gekostet, weil er nur
     # am zu niedrigen Epoche-1-Val-R² erkennbar war.
-    if encoder not in ("flat", "2d"):
-        sys.exit(f"❌ Unbekannter --encoder '{encoder}' -- erlaubt: 'flat', '2d', 'entity'.")
+    if encoder != "2d":
+        sys.exit(f"❌ Unbekannter --encoder '{encoder}' -- erlaubt: '2d', 'entity' "
+                 f"(der flache Encoder ist seit K7, 2026-11-30, entfernt).")
     # Diagnose-Instrumentierung (2026-07-31, Arm A/B): einmalig physisches
     # Gesamt-RAM + Commit-Limit der Maschine loggen -- Nenner fuer die
     # RSS/Commit-Log-Interpretation waehrend des Laufs (siehe _mem_info_gb).
@@ -1523,15 +1428,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "early_stop": early_stop, "show_plot": show_plot, "val_frac": val_frac,
         "train_file_limit": train_file_limit, "lr": lr, "lr_schedule": lr_schedule,
         "lr_t_max": lr_t_max,
-        "exclude_round5": exclude_round5, "ownership_weight": ownership_weight,
-        "conjunction_head": conjunction_head,
-        "ownership_head_2d": ownership_head_2d,
+        "exclude_round5": exclude_round5,
         "seed": seed, "snapshot": snapshot,
         "value_weight": value_weight, "points_weight": points_weight,
         "value_target_variant": value_target_variant, "encoder": model_encoder,
         "entity_d_model": entity_d_model, "entity_layers": entity_layers, "entity_heads": entity_heads,
         "value_target_lambda": value_target_lambda, "opp_points_head": opp_points_head,
-        "endgame_head": endgame_head,
+        "moon_head": moon_head,
         "value_head": value_head,
         "ranking_loss_weight": ranking_loss_weight,
         # `cli_args` ist eine HAND-gepflegte Auswahl, kein automatischer
@@ -1542,7 +1445,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "moon_target_source": moon_target_source,
         "surprise_alpha": surprise_alpha,
         "surprise_confidence_min": surprise_confidence_min,
-        "extra_data_dir": extra_data_dir, "freeze_trunk": freeze_trunk,
+        "extra_data_dir": extra_data_dir,
         # Schlachtplan A0 Schritt 2c: WELCHE vorab gebaute Cache-Datei benutzt
         # wurde. Der VALIDIERTE Schluessel kommt weiter unten nach
         # (`append_train_cache_file`) -- hier steht nur die Wahl, denn das
@@ -1707,7 +1610,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # --train-file-limit, dasselbe MOSAIC_DATA_EXCLUDE); jede Abweichung faengt
     # der Waechter in `corpus_dataset.verify_cache_file` mit hartem Abbruch ab.
     dataset = MosaicDataset(str(DATA_DIR), files=train_files, value_target_variant=value_target_variant,
-                            encoder=encoder, conjunction_head=conjunction_head,
+                            encoder=encoder, conjunction_head=False,
                             cache_file=cache_file, moon_target_source=moon_target_source)
     if cache_file is not None:
         append_train_cache_file(version_name, _run_timestamp, dataset.cache_file_info)
@@ -1757,7 +1660,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # -- b03 trainierte 2026-09-14 MIT den Spezialfeld-Kanaelen und validierte OHNE sie,
         # weil der Val-Cache denselben Fenster-Schluessel benutzt.
         val_dataset = MosaicDataset(str(DATA_DIR), files=val_files, value_target_variant=value_target_variant,
-                                    encoder=encoder, conjunction_head=conjunction_head,
+                                    encoder=encoder, conjunction_head=False,
                                     moon_target_source=moon_target_source)
         val_root_q_frac = val_dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
         if margin_thresholds and val_dataset.final_margin is None:
@@ -1843,7 +1746,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # deshalb fuer diesen Sweep unveraendert wiederverwendbar.
     effective_value_weight = value_weight if value_weight is not None else VALUE_WEIGHT
     effective_points_weight = points_weight if points_weight is not None else POINTS_WEIGHT
-    effective_ownership_weight = ownership_weight if ownership_weight is not None else OWNERSHIP_WEIGHT
     # Task #12: 0 = Skalar-Regression (Bestandsverhalten), >0 = Verteilungs-Kopf.
     effective_points_dist_bins = (points_dist_bins if points_dist_bins is not None
                                   else POINTS_DIST_BINS)
@@ -1854,11 +1756,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     print(f"⚙️  Hyperparameter (config.py, ggf. per CLI überschrieben):")
     print(f"   Learning Rate : {effective_lr}" + (f"  (Default {LEARNING_RATE})" if lr is not None else ""))
     print(f"   LR-Schedule   : {lr_schedule}")
-    print(f"   Ownership-W   : {effective_ownership_weight}"          f"{'  (Kopf aus)' if effective_ownership_weight <= 0.0 else ''}")
-    if conjunction_head:
-        print(f"   Konjunktionen : AN -- Ownership-Kopf traegt zusaetzlich "
-              f"{CONJUNCTION_TARGETS} Zusatzziele: 25 Konjunktionen + 9 Layout (Cache-Key '+conj_v2')"
-              + ("  ⚠️  wirkungslos bei Ownership-W 0.0" if effective_ownership_weight <= 0.0 else ""))
+    print(f"   Mondkopf      : {'AN (--moon-head)' if moon_head else 'AUS (K7-Default)'}"
+          + (f", Gewicht {moon_loss_weight}" if moon_head else ""))
     print(f"   Batch Size    : {BATCH_SIZE}")
     print(f"   Value Weight  : {effective_value_weight}  (Sieg/Niederlage, Aux-Signal fuer den Trunk)"
           + (f"  (Default {VALUE_WEIGHT})" if value_weight is not None else ""))
@@ -1867,10 +1766,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if opp_points_head:
         print(f"   Opp-Punkte-Kopf: AN (Task #28, PREREG_task28_aggression.md) -- "
               f"Gewicht={effective_points_weight} (=POINTS_WEIGHT-Override), NICHT Teil von val_combined")
-    if endgame_head:
-        print(f"   Endgame-Kopf  : AN (Schema 18, PREREG_plate_intervention.md) -- "
-              f"Gewicht={effective_points_weight} (=POINTS_WEIGHT-Override), NUR R5-Drafting-Zone "
-              f"maskiert, NICHT Teil von val_combined")
     if ranking_loss_weight > 0.0:
         print(f"   Ranking-Loss  : AN (Task #35b, Geschwister-Q) -- Gewicht={ranking_loss_weight}, "
               f"Margin={RANKING_MARGIN}, Top-{RANKING_TOPK}-Geschwister/Zustand, "
@@ -1887,31 +1782,31 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
-                                endgame_head=endgame_head, conjunction_head=conjunction_head,
-                                ownership_head_2d=ownership_head_2d,
+                                moon_head=moon_head,
                                 value_head_variant=value_head,
                                 d_model=entity_d_model, entity_layers=entity_layers,
                                 entity_heads=entity_heads)
         print(f"🧩 Encoder: 'entity' (MosaicEntityNet -- Attention ueber die 36 Zellen, "
               f"d_model={entity_d_model}, Schichten={entity_layers}, Koepfe={entity_heads}; "
               f"Daten wie '2d')")
-    elif encoder == "2d":
+    else:
         model = Mosaic2DNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                             points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
-                            endgame_head=endgame_head, conjunction_head=conjunction_head,
-                            ownership_head_2d=ownership_head_2d,
+                            moon_head=moon_head,
                             value_head_variant=value_head)
-    else:
-        model = MosaicNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
-                          points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
-                          endgame_head=endgame_head, conjunction_head=conjunction_head,
-                          value_head_variant=value_head)
 
     # Warm Start? (Existenz von load_path wurde oben bereits hart validiert)
     if load_version:
         print(f"📥 Lade altes Model als Startpunkt: {load_path.name}")
         ckpt = torch.load(str(load_path), map_location=device)
-        old_state = ckpt["model_state"]
+        # K7: Gewichte stillgelegter Koepfe (ownership, endgame) mit Hinweis
+        # weglassen; einen Mondkopf ohne --moon-head ebenso (neue Netze haben
+        # per Default keinen).
+        old_state = drop_retired_head_keys(ckpt["model_state"], f"--load {load_version}")
+        if not moon_head and any(k.startswith("moon_order_head.") for k in old_state):
+            print(f"   Hinweis (--load {load_version}): Mondkopf im Checkpoint, das neue Netz "
+                  f"hat keinen (ohne --moon-head) -- moon_order_head wird ignoriert (K7).")
+            old_state = {k: v for k, v in old_state.items() if not k.startswith("moon_order_head.")}
         new_state = model.state_dict()
         # strict=False allein reicht NICHT bei INPUT_SIZE-Änderungen: es
         # toleriert fehlende/zusätzliche Keys, aber KEINE Shape-Mismatches
@@ -1941,7 +1836,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # starten -- das Netz ist im ersten Schritt exakt das alte, die neuen
         # Merkmale wirken erst, wenn das Training sie ankoppelt. Nur Verbreiterung
         # (neue Merkmale haengen hinten), nie Verengung.
-        for _k in ("flat_branch.0.weight", "body.0.weight"):
+        for _k in ("flat_branch.0.weight",):
             if _k in old_state and _k in new_state:
                 _o, _n = old_state[_k], new_state[_k]
                 if _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0] and _o.shape[1] < _n.shape[1]:
@@ -1988,11 +1883,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
 
     model.to(device)
 
-    # PREREG_frozen_trunk_head.md: Trunk + alle uebrigen Koepfe einfrieren,
-    # nur `ownership_head` weitertrainieren. Ohne --freeze-trunk ein no-op
-    # (Task-#28-Muster). Siehe freeze_trunk.py fuer den BatchNorm-Riegel.
-    ftz = TrunkFreeze.setup(model, freeze_trunk)
-
     # 4. Training Parameter
     # E2-Arm: die fuenf Rundenskalen sind KEIN Modellteil (kein neuer Kopf,
     # Checkpoint/Export unveraendert), sondern eine zweite Parametergruppe
@@ -2001,10 +1891,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     margin_log_scale = None
     if margin_thresholds:
         margin_log_scale = initial_log_scale(device)
-        optimizer = optim.Adam([{"params": list(ftz.trainable_params(model))},
+        optimizer = optim.Adam([{"params": list(model.parameters())},
                                 {"params": [margin_log_scale]}], lr=effective_lr)
     else:
-        optimizer = optim.Adam(ftz.trainable_params(model), lr=effective_lr)
+        optimizer = optim.Adam(model.parameters(), lr=effective_lr)
 
     # Epochen-Anzahl ---
     epochs = input_epoch
@@ -2079,11 +1969,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # informatives Logging/Checkpoint-Feld, NICHT Teil der Checkpoint-
     # Auswahl (siehe Kommentar an der `current_metric`-Stelle unten).
     opp_points_history = []
-    # Schema 18 (PREREG_plate_intervention.md): nur befuellt, wenn
-    # --endgame-head aktiv ist -- gleiches Muster wie opp_points_history.
-    endgame_history = []
     # Task #35b: nur befuellt, wenn ranking_loss_weight>0 ist -- gleiches
-    # Muster wie endgame_history/opp_points_history. NICHT Teil von
+    # Muster wie opp_points_history. NICHT Teil von
     # val_combined (siehe Kommentar an der current_metric-Stelle unten).
     ranking_loss_history = []
     val_ploss_history = []
@@ -2099,27 +1986,16 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     val_points_r2_history = []
     val_opp_pointsloss_history = []
     val_opp_points_r2_history = []
-    # Schema 18: maskiertes Val-MSE des endgame_head, nur relevant wenn aktiv
-    # (Muster val_opp_pointsloss_history, aber kein R² -- root_q-Ziel ist auf
-    # der R5-Zone stark einseitig verteilt, R² waere hier keine sinnvolle
-    # Zusatzkennzahl, siehe PREREG_plate_intervention.md).
-    val_endgame_mse_history = []
     # Task #35b: deskriptive paarweise Ranking-Accuracy auf dem Val-Split
     # (STATUS.md-Vorgabe) -- nur befuellt, wenn ranking_loss_weight>0.
     # NICHT Teil von val_combined/der Checkpoint-Auswahl (rein informativ,
-    # gleiches Muster wie val_endgame_mse_history).
+    # gleiches Muster wie val_opp_pointsloss_history).
     val_ranking_acc_history = []
     # Task #34: Brier-Score von P(Sieg) gegen den echten Spielausgang -- die
     # ARM-UEBERGREIFEND vergleichbare Value-Kalibrierungskennzahl (siehe
     # Kommentar an der Berechnungsstelle im Val-Loop). Anders als
     # val_vloss/value_r2 gilt sie fuer 'tanh'- UND 'wdl'-Laeufe gleichermassen.
     val_brier_history = []
-    # PREREG_frozen_trunk_head.md (aus PREREG_ownership_corpus.md §10.3): der
-    # Ownership-Val-Verlust fehlte bisher komplett -- deshalb konnte
-    # `val_combined` den Kopf gar nicht sehen und waehlte durchgaengig Epoche 1.
-    # Wird ab jetzt bei jedem Lauf mit Ownership-Gewicht > 0 mitgemessen (rein
-    # additiv: geht NUR im Freeze-Modus in die Auswahl ein, sonst nur ins Log).
-    val_ownloss_history = []
     plateau_window    = 5
     plateau_threshold = 0.01
     early_stop_patience = 5 if early_stop else 999999
@@ -2215,7 +2091,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         wdl_hard_only=wdl_hard_only, wdl_label_smooth=wdl_label_smooth,
         ranking_loss_weight=ranking_loss_weight, exclude_round5=exclude_round5,
         value_weight=effective_value_weight, points_weight=effective_points_weight,
-        ownership_weight=effective_ownership_weight, moon_loss_weight=moon_loss_weight,
+        moon_loss_weight=moon_loss_weight,
         surprise_alpha=surprise_alpha,
         surprise_confidence_min=surprise_confidence_min,
         mse_loss=mse_loss,
@@ -2229,16 +2105,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _resume_lists = {
         "policy_history": policy_history, "epoch_history": epoch_history,
         "value_history": value_history, "points_history": points_history,
-        "opp_points_history": opp_points_history, "endgame_history": endgame_history,
+        "opp_points_history": opp_points_history,
         "ranking_loss_history": ranking_loss_history, "total_history": total_history,
         "val_ploss_history": val_ploss_history, "val_vloss_history": val_vloss_history,
         "val_pointsloss_history": val_pointsloss_history,
         "val_value_r2_history": val_value_r2_history, "val_points_r2_history": val_points_r2_history,
         "val_opp_pointsloss_history": val_opp_pointsloss_history,
         "val_opp_points_r2_history": val_opp_points_r2_history,
-        "val_endgame_mse_history": val_endgame_mse_history,
         "val_ranking_acc_history": val_ranking_acc_history,
-        "val_brier_history": val_brier_history, "val_ownloss_history": val_ownloss_history,
+        "val_brier_history": val_brier_history,
     }
     # Fingerabdruck des Rezepts: Daten (Zahl der Batches/Zuege/Val-Zuege,
     # Eingangsbreite), Netzform und alle Knoepfe, die den Verlauf aendern.
@@ -2248,9 +2123,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "encoder": model_encoder, "value_head": value_head, "hidden_size": hs,
         "value_target_variant": value_target_variant, "value_target_lambda": value_target_lambda,
         "value_weight": effective_value_weight, "points_weight": effective_points_weight,
-        "ownership_weight": effective_ownership_weight, "moon_loss_weight": moon_loss_weight,
+        "moon_loss_weight": moon_loss_weight,
         "surprise_alpha": surprise_alpha, "surprise_confidence_min": surprise_confidence_min,
-        "select_by_brier": bool(select_by_brier), "freeze_trunk": bool(freeze_trunk),
+        "select_by_brier": bool(select_by_brier),
         "early_stop": bool(early_stop), "file_list": file_list, "val_frac": val_frac,
         "n_batches": n_batches, "num_samples": len(dataset),
         "num_val_samples": len(val_dataset) if val_dataset is not None else 0,
@@ -2274,10 +2149,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             ("points_dist_bins", points_dist_bins, None),
             ("reinit_points_head", bool(reinit_points_head), False),
             ("opp_points_head", bool(opp_points_head), False),
-            ("endgame_head", bool(endgame_head), False),
             ("ranking_loss_weight", ranking_loss_weight, 0.0),
-            ("conjunction_head", bool(conjunction_head), False),
-            ("ownership_head_2d", bool(ownership_head_2d), False),
+            ("moon_head", bool(moon_head), False),
             ("head_warmstart", bool(head_warmstart), True),
             ("moon_target_source", moon_target_source, "label")):
         if _value != _default:
@@ -2342,14 +2215,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_count_done = epoch + 1
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
-            n_batches, epoch, _mem_log_every, ftz, _loss_setup,
+            n_batches, epoch, _mem_log_every, _loss_setup,
         )
         t_loss = _t["t_loss"]
         t_ploss = _t["t_ploss"]
         t_vloss = _t["t_vloss"]
         t_pointsloss = _t["t_pointsloss"]
         t_opp_pointsloss = _t["t_opp_pointsloss"]
-        t_endgameloss = _t["t_endgameloss"]
         t_rankingloss = _t["t_rankingloss"]
         epoch_marginloss = _t["t_marginloss"] / n_batches  # E2-Arm, 0 ohne Knopf
 
@@ -2357,14 +2229,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_vloss = t_vloss / n_batches
         epoch_pointsloss = t_pointsloss / n_batches
         epoch_opp_pointsloss = t_opp_pointsloss / n_batches
-        epoch_endgameloss = t_endgameloss / n_batches
         epoch_rankingloss = t_rankingloss / n_batches
         epoch_tloss = t_loss / n_batches
         policy_history.append(epoch_ploss)
         value_history.append(epoch_vloss)
         points_history.append(epoch_pointsloss)
         opp_points_history.append(epoch_opp_pointsloss)
-        endgame_history.append(epoch_endgameloss)
         ranking_loss_history.append(epoch_rankingloss)
         total_history.append(epoch_tloss)
 
@@ -2385,10 +2255,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_val_points_r2 = _v["epoch_val_points_r2"]
         epoch_val_opp_pointsloss = _v["epoch_val_opp_pointsloss"]
         epoch_val_opp_points_r2 = _v["epoch_val_opp_points_r2"]
-        epoch_val_endgame_mse = _v["epoch_val_endgame_mse"]
         epoch_val_ranking_acc = _v["epoch_val_ranking_acc"]
         epoch_val_brier = _v["epoch_val_brier"]
-        epoch_val_ownloss = _v["epoch_val_ownloss"]
         epoch_val_margin_loss = _v["epoch_val_margin_loss"]  # E2-Arm, None ohne Knopf
         val_ploss_history.append(epoch_val_ploss)
         val_vloss_history.append(epoch_val_vloss)
@@ -2397,10 +2265,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         val_points_r2_history.append(epoch_val_points_r2)
         val_opp_pointsloss_history.append(epoch_val_opp_pointsloss)
         val_opp_points_r2_history.append(epoch_val_opp_points_r2)
-        val_endgame_mse_history.append(epoch_val_endgame_mse)
         val_ranking_acc_history.append(epoch_val_ranking_acc)
         val_brier_history.append(epoch_val_brier)
-        val_ownloss_history.append(epoch_val_ownloss)
 
         # Fund 8 (externer Hinweis, Bugfixes.txt Abschnitt C): "bestes Modell"
         # wurde bisher NUR nach Policy-Val-Loss gewählt -- der Value-Head
@@ -2443,14 +2309,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # untrainierten frischen Kopf (beobachtet 2026-08-05). Der Brier liegt
         # fuer BEIDE Kopfarten im selben Wertebereich (~0,2) und macht den Term
         # wieder sinnvoll gewichtet. Default AUS -> byte-identisches Verhalten.
-        # PREREG_frozen_trunk_head.md: im Freeze-Modus IST der Ownership-Val-
-        # Verlust das Auswahlkriterium. Alles andere waere die Wiederholung des
-        # §10.3-Fehlers -- policy/value sind hier konstant (eingefroren), eine
-        # val_combined-Auswahl waere reines Rauschen auf einer Nachkommastelle.
         value_term_val = epoch_val_brier if (select_by_brier and epoch_val_brier is not None) else epoch_val_vloss
-        if ftz.active and epoch_val_ownloss is not None:
-            current_metric = epoch_val_ownloss
-        elif epoch_val_ploss is not None:
+        if epoch_val_ploss is not None:
             current_metric = epoch_val_ploss + effective_value_weight * value_term_val + effective_points_weight * epoch_val_pointsloss
         else:
             current_metric = epoch_ploss + effective_value_weight * epoch_vloss + effective_points_weight * epoch_pointsloss
@@ -2511,9 +2371,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # loest Early Stopping korrekt aus, auch wenn "PLATEAU" fuer einen
         # tatsaechlich divergierenden Verlauf untertrieben ist.
         has_val_ploss = val_dataloader is not None
-        plateau_series = plateau_series_for(          # PREREG_frozen_trunk_head.md
-            ftz.active, val_ownloss_history,
-            val_ploss_history if has_val_ploss else policy_history)
+        plateau_series = val_ploss_history if has_val_ploss else policy_history
         plateau_marker = ""
         policy_plateaued = False
         if len(plateau_series) >= plateau_window * 2:
@@ -2523,8 +2381,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if rel < plateau_threshold:
                 policy_plateaued = True
 
-        plateau_label = ("OWNERSHIP-PLATEAU" if ftz.active else
-                         "VAL-POLICY-PLATEAU" if has_val_ploss else "POLICY-PLATEAU")
+        plateau_label = "VAL-POLICY-PLATEAU" if has_val_ploss else "POLICY-PLATEAU"
         if policy_plateaued:
             if policy_plateau_since is None:
                 policy_plateau_since = epoch + 1
@@ -2585,24 +2442,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Task #34: Brier-Score separat ausgewiesen (arm-uebergreifend
         # vergleichbar, siehe Kommentar an der Berechnungsstelle).
         val_brier_str = f" | Value-Brier={epoch_val_brier:.4f}" if epoch_val_brier is not None else ""
-        # Schema 18 (PREREG_plate_intervention.md): kompakte Zusatz-Zeile
-        # NUR bei aktivem Kopf, sonst bleibt die Ausgabe unveraendert (Muster
-        # der uebrigen optionalen Koepfe hier, z.B. val_brier_str).
-        endgame_str = ""
-        if getattr(model, "has_endgame_head", False):
-            _eg_val_s = f"{epoch_val_endgame_mse:.4f}" if epoch_val_endgame_mse is not None else "n/a"
-            endgame_str = f" | Endgame: {epoch_endgameloss:.4f} / Val-MSE {_eg_val_s}"
         # Task #35b: kompakte Zusatz-Zeile NUR bei aktivem Gewicht, sonst
-        # bleibt die Ausgabe unveraendert (gleiches Muster wie endgame_str).
+        # bleibt die Ausgabe unveraendert (gleiches Muster wie val_brier_str).
         ranking_str = ""
         if ranking_loss_weight > 0.0:
             _rk_acc_s = f"{epoch_val_ranking_acc:.3f}" if epoch_val_ranking_acc is not None else "n/a"
             ranking_str = f" | Ranking: {epoch_rankingloss:.4f} / Val-Acc {_rk_acc_s}"
-        # PREREG_frozen_trunk_head.md: sichtbar machen, WELCHES Kriterium greift.
-        own_str = ""
-        if epoch_val_ownloss is not None:
-            own_str = (f" | Own-Val={epoch_val_ownloss:.4f}"
-                       + ("  ⬅ AUSWAHLKRITERIUM" if ftz.active else ""))
         lr_str = f" | LR={optimizer.param_groups[0]['lr']:.2e}" if lr_scheduler is not None else ""
         # Epochen-Verlauf fuers Manifest. Bisher blieb er nur in der Konsole stehen und
         # war mit zwei Nachkommastellen zu grob, um daraus z.B. Scheduler-Parameter
@@ -2617,7 +2462,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             "value_val_brier": epoch_val_brier,
             "points_loss": epoch_pointsloss,
             "points_val_loss": epoch_val_pointsloss,
-            "ownership_val_loss": epoch_val_ownloss,
             "val_combined": current_metric,
         }
         # E2-Arm: drei Zusatzfelder NUR mit Knopf (ohne bleibt der Eintrag der
@@ -2643,7 +2487,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                            f"Brier={_avg_val['epoch_val_brier']:.4f}")
         epoch_history.append(_epoch_entry)
         print(f"Epoche {epoch+1:2d}/{epochs} | Policy Loss: {epoch_ploss:6.2f}{val_p_str} "
-              f"| Value: {epoch_vloss:.3f} | Points: {epoch_pointsloss:.3f}{val_r2_str}{val_brier_str}{own_str}{endgame_str}{ranking_str}{margin_str}{avg_str}{plateau_marker}{lr_str}")
+              f"| Value: {epoch_vloss:.3f} | Points: {epoch_pointsloss:.3f}{val_r2_str}{val_brier_str}{ranking_str}{margin_str}{avg_str}{plateau_marker}{lr_str}")
 
         # LR-Schedule-Schritt NACH der Epoche (Standard-PyTorch-Reihenfolge:
         # optimizer.step() viele Male innerhalb der Epoche, scheduler.step()
@@ -3037,12 +2881,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # (nutzt die bestehenden Policy-Logits), daher keine "*_present"-
         # Rueckerkennungsfunktion in neural_net.py noetig/vorhanden. Rein
         # informativ, NICHT Teil von val_combined/der Checkpoint-Auswahl.
-        # PREREG_frozen_trunk_head.md: Freeze-Modus + der Ownership-Val-Verlust,
-        # der ihn steuert (bei inaktivem Modus rein informativ).
-        "freeze_trunk":      bool(freeze_trunk),
-        "final_ownership_val_loss": (
-            round(_last_valid(val_ownloss_history), 4)
-            if _last_valid(val_ownloss_history) is not None else None),
         "ranking_loss_weight": ranking_loss_weight,
         "final_ranking_loss": round(ranking_loss_history[-1], 4) if ranking_loss_history else None,
         "final_ranking_val_acc": (
@@ -3069,13 +2907,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         best_checkpoint["model_state"]      = best_state_dict
         best_checkpoint["epochs"]           = best_epoch
         best_checkpoint["is_best_checkpoint"] = True
-        best_checkpoint["selected_by"]      = (ftz.selected_by() if ftz.active
-                                                else "val_combined(p+v*value_w+pts*points_w)" if val_dataloader is not None
+        best_checkpoint["selected_by"]      = ("val_combined(p+v*value_w+pts*points_w)" if val_dataloader is not None
                                                 else "train_combined(p+v*value_w+pts*points_w)")
-        best_checkpoint["final_ownership_val_loss"] = (
-            round(val_ownloss_history[best_idx], 4)
-            if best_idx < len(val_ownloss_history) and val_ownloss_history[best_idx] is not None
-            else None)
         best_checkpoint["final_policy_loss"] = round(policy_history[best_idx], 4)
         best_checkpoint["final_policy_val_loss"] = (
             round(val_ploss_history[best_idx], 4) if val_ploss_history[best_idx] is not None else None)
@@ -3175,7 +3008,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         avg_checkpoint["final_opp_points_val_loss"] = _r4(_wf["epoch_val_opp_pointsloss"])
         avg_checkpoint["final_opp_points_val_r2"] = _r4(_wf["epoch_val_opp_points_r2"])
         avg_checkpoint["final_value_val_brier"] = _r4(_wf["epoch_val_brier"])
-        avg_checkpoint["final_ownership_val_loss"] = _r4(_wf["epoch_val_ownloss"])
         avg_checkpoint["final_ranking_val_acc"] = _r4(_wf["epoch_val_ranking_acc"])
         avg_version_name = f"{version_name}_avg"
         avg_save_path = MODELS_DIR / f"alphazero_{avg_version_name}.pth"
@@ -3484,14 +3316,6 @@ if __name__ == "__main__":
                              "Seed unterscheiden sich allein durch die getestete Aenderung "
                              "-- ohne Seed vermischt sich der Effekt mit der Lauf-zu-Lauf-"
                              "Varianz (die in diesem Projekt bis 2026-07-28 nie gemessen wurde).")
-    parser.add_argument("--freeze-trunk", action="store_true",
-                        help="Trunk und ALLE Koepfe ausser ownership_head einfrieren "
-                             "(requires_grad=False + BatchNorm-Riegel) und die Checkpoint-"
-                             "Auswahl auf den Ownership-Val-Verlust umstellen. Loest den "
-                             "Zielkonflikt aus PREREG_ownership_corpus.md §10.3 (best=Ep.1 mit "
-                             "untrainiertem Kopf vs. final=Ep.15 mit ueberangepasster Policy). "
-                             "Verlangt --load, --ownership-weight > 0 und --val-frac > 0. "
-                             "Details/Zusicherung: freeze_trunk.py, PREREG_frozen_trunk_head.md.")
     parser.add_argument("--reinit-points-head", action="store_true",
                         help="Den points_head beim Warm-Start NEU initialisieren statt ihn zu "
                              "uebernehmen. Fairer Kontrollarm zu --points-dist-bins: der "
@@ -3504,36 +3328,8 @@ if __name__ == "__main__":
                              "sagt dann eine Verteilung der tanh-gestauchten Punktedifferenz "
                              "vorher und wird per Kreuzentropie gegen ein HL-Gauss-geglaettetes "
                              "Ziel trainiert; nach aussen wird weiterhin der ERWARTUNGSWERT als "
-                             "Skalar ausgegeben, die ONNX-Schnittstelle out[0..3] bleibt also "
-                             "unveraendert. ACHTUNG: warm-gestartete points_head-Gewichte passen dann nicht mehr (Shape-Mismatch) und starten frisch -- die Warnung dazu ist erwuenscht.")
-    parser.add_argument("--conjunction-head", action="store_true",
-                        help="Erweitert den Ownership-Kopf um die KONJUNKTIVEN Wertungskriterien "
-                             "(25 je Spieler, 50 gesamt): 6 Reihen + 6 Spalten + 2 Diagonalen + "
-                             "4 Eckplatten + 1 Jokerfeld-Konjunktion + 6 farbenreiche Reihen. "
-                             "Der Ownership-Randlayer deckt die ADDITIVEN Kriterien 4 und 6 "
-                             "bereits exakt ab (Summe der Feldwahrscheinlichkeiten = Erwartungswert); "
-                             "die konjunktiven lassen sich daraus NICHT ableiten und brauchen je "
-                             "einen eigenen Ausgang. Labels sind gratis aus dem Endbrett. "
-                             "Eigener Cache-Key-Suffix '+conj_v1' (kein VALUE_SCHEMA_VERSION-Bump). "
-                             "Wirkt nur zusammen mit --ownership-weight > 0 -- die Konjunktionen "
-                             "haengen am selben Verlustterm.")
-    parser.add_argument("--ownership-head-2d", action="store_true",
-                        help="par.3b.7 (Stufe 2 des par.3b-Stufenplans): 2D-Ablesung des "
-                             "Ownership-Kopfs -- Fusionsvektor auf 6x6 projiziert, Faltungen, "
-                             "je Zelle zwei Logits; Ziel, Breite (72) und Ausgabe-Ordnung "
-                             "bleiben unveraendert (kein Cache-Key-Effekt, reine "
-                             "Ablese-Architektur). Nur mit --encoder 2d; nicht mit "
-                             "--conjunction-head kombinierbar. Alt-Checkpoints bleiben "
-                             "unveraendert ladbar (Praesenz wird aus dem state_dict erkannt).")
-    parser.add_argument("--ownership-weight", type=float, default=None,
-                        help="Task #9: Gewicht des Ownership-Hilfsziels (72 Binaerlabels je "
-                             "Position: wird dieses Kuppelfeld am SPIELENDE belegt sein?). "
-                             "Standard OWNERSHIP_WEIGHT aus config.py (aktuell 0.0 = Kopf aus, "
-                             "Bestandsverhalten byte-identisch). Motivation: der beste "
-                             "Checkpoint lag bei v15/v16/v17 stets bei Epoche 1-3, dem Netz "
-                             "fehlt lernbares Signal pro Sample, nicht Sample-Anzahl -- dieser "
-                             "Kopf liefert 72 Gradienten statt eines Skalars. Zielbalance "
-                             "gemessen 41/59.")
+                             "Skalar ausgegeben (ONNX-Ausgang 'points', die Engine liest per Name). "
+                             "ACHTUNG: warm-gestartete points_head-Gewichte passen dann nicht mehr (Shape-Mismatch) und starten frisch -- die Warnung dazu ist erwuenscht.")
     parser.add_argument("--exclude-round5", action="store_true",
                         help="Task #15 B: Runde-5-Samples komplett aus Value-, Points- UND "
                              "Policy-Loss nehmen (Training UND Validierung, damit die "
@@ -3633,9 +3429,8 @@ if __name__ == "__main__":
                              "trainiert auf Rauschen und zieht laut Task #38 potenziell ~1/3 "
                              "des Policy-Gradienten. Harte Validierung >= 0 (kein stiller Clamp, "
                              "Muster --value-target-lambda). Aendert den HDF5-Cache-Key NICHT "
-                             "(reiner Loss-Knopf, die Ziele im Cache bleiben unberuehrt); der "
-                             "Kopf selbst bleibt im Modell und im ONNX-Export, nur sein "
-                             "Gradientenbeitrag faellt weg.")
+                             "(reiner Loss-Knopf, die Ziele im Cache bleiben unberuehrt). Wirkt "
+                             "nur mit --moon-head (K7): ohne Mondkopf gibt es keinen Mondverlust.")
     parser.add_argument("--opp-points-head", action="store_true",
                         help="Task #28 (PREREG_task28_aggression.md): additiven opp_points_head "
                              "aktivieren (reine GEGNER-Punkteprognose, gleiche Architektur wie der "
@@ -3647,20 +3442,14 @@ if __name__ == "__main__":
                              "unveraendert vergleichbar mit Alt-Laeufen), nur separat geloggt. "
                              "--load von einem Alt-Checkpoint OHNE diesen Kopf funktioniert "
                              "(fehlende Keys -> frisch initialisiert, Rest warm).")
-    parser.add_argument("--endgame-head", action="store_true",
-                        help="Schema 18 (evaluations/PREREG_plate_intervention.md): additiven "
-                             "endgame_head aktivieren -- MLP auf `shared`, Ziel = exakter R5-"
-                             "Wurzelwert (root_q der R5-Drafting-Records, [0,1]-Skala im Cache -> "
-                             "Tanh-Remap [-1,1] im Loss), MSE, Gewicht=POINTS_WEIGHT, maskiert mit "
-                             "'endgame_mask' (nur R5-Drafting-Zustaende mit geloggtem root_q; Alt-"
-                             "Caches/Nicht-R5-Zustaende -> Maske 0). STANDARD AUS -- ohne dieses "
-                             "Flag byte-identisches Bestandsverhalten (Kopf existiert nicht im "
-                             "Modell, kein ONNX-Output 'endgame_margin'). Der Loss geht NICHT in "
-                             "val_combined/die Checkpoint-Auswahl ein (Bestandsmetrik bleibt "
-                             "unveraendert vergleichbar mit Alt-Laeufen), nur separat geloggt. "
-                             "--load von einem Alt-Checkpoint OHNE diesen Kopf funktioniert "
-                             "(fehlende Keys -> frisch initialisiert, Rest warm, gleiches Muster "
-                             "wie --opp-points-head).")
+    parser.add_argument("--moon-head", action="store_true",
+                        help="K7 (PREREG_entity_search_generations.md par.6): das neue Netz MIT "
+                             "Mondkopf bauen (5 Plackett-Luce-Logits, ONNX-Ausgang 'moon'). "
+                             "STANDARD AUS: neue Netze haben keinen Mondkopf, bei 414er-Netzen "
+                             "entscheidet in der Suche der Mondknoten; fehlt der Ausgang, liest die "
+                             "Engine Gleichverteilung bzw. die kanonische Reihenfolge. Ohne das Flag "
+                             "faellt auch der Mondverlust weg (--moon-loss-weight wirkungslos), und "
+                             "ein --load-Checkpoint mit Mondkopf verliert ihn mit Hinweis.")
     parser.add_argument("--no-head-warmstart", action="store_true",
                         help="Nutzer-Auftrag 2026-08-11: deaktiviert die gezielte Teiluebernahme "
                              "formabweichender Koepfe beim Warm-Start (Standard: AN, siehe "
@@ -3668,9 +3457,9 @@ if __name__ == "__main__":
                              "Mit diesem Flag: Bestandsverhalten (formabweichende Tensoren werden "
                              "immer zufaellig neu gewuerfelt) -- fuer den A/B 'Warmstart gegen "
                              "Zufall'.")
-    parser.add_argument("--encoder", type=str, default="2d", choices=["flat", "2d", "entity"],
-                        help="Task #11 Phase 2. 'flat' (Standard, Bestandsverhalten byte-identisch): "
-                             "MosaicNet auf state_to_tensor (708 Features). '2d': Mosaic2DNet -- "
+    parser.add_argument("--encoder", type=str, default="2d", choices=["2d", "entity"],
+                        help="Task #11 Phase 2. Der flache Encoder ('flat', MosaicNet) ist seit K7 "
+                             "(2026-11-30) entfernt. '2d': Mosaic2DNet -- "
                              "Conv-Zweig auf state_to_planes ([76,6,6]) + Flach-Zweig auf demselben "
                              "708er-Vektor, spaete Fusion (siehe archive/design_2d_encoder.md). "
                              "Aendert den HDF5-Cache-Key (Suffix '+enc2d_v1', der Flach-Cache derselben "
@@ -3809,18 +3598,16 @@ if __name__ == "__main__":
           show_plot=not args.no_plot, val_frac=args.val_frac,
           train_file_limit=args.train_file_limit, lr=args.lr, lr_schedule=args.lr_schedule,
           lr_t_max=args.lr_t_max,
-          exclude_round5=args.exclude_round5, ownership_weight=args.ownership_weight,
-          conjunction_head=args.conjunction_head,
-          ownership_head_2d=args.ownership_head_2d,
+          exclude_round5=args.exclude_round5,
           seed=args.seed, snapshot=not args.no_snapshot,
           value_weight=args.value_weight, points_weight=args.points_weight,
           value_target_variant=args.value_target_variant, encoder=args.encoder,
           value_target_lambda=args.value_target_lambda, opp_points_head=args.opp_points_head,
-          endgame_head=args.endgame_head,
+          moon_head=args.moon_head,
           value_head=args.value_head,
           ranking_loss_weight=args.ranking_loss_weight,
           head_warmstart=not args.no_head_warmstart, extra_data_dir=args.extra_data_dir,
-          freeze_trunk=args.freeze_trunk, cache_file=args.cache_file,
+          cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
           surprise_alpha=args.surprise_alpha,
           surprise_confidence_min=args.surprise_confidence_min,

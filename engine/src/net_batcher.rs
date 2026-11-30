@@ -204,7 +204,7 @@ fn collector_loop(
         // Aufruf hier weiss nichts davon und muss es auch nicht wissen.
         // `eval_batch_ex` statt `eval_batch` seit dem Ownership-Verbraucher
         // Teil 1: gleicher vorgebauter tract-Plan, gleiche Extraktion der
-        // Ausgaben 0..3, zusaetzlich `opp_points`/`ownership` (siehe
+        // Kernausgaenge (per Name, K7), zusaetzlich `opp_points`/`ownership` (siehe
         // `BatchRow`-Doku). Der GPU-Pfad bleibt erhalten, weil
         // `eval_batch_ex` denselben ORT-Haken bekommen hat.
         let result = net.eval_batch_ex(&feats_refs);

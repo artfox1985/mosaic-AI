@@ -59,7 +59,6 @@ def main():
                     help="Ordner, ueber dessen *.pkl der Cache gebaut wurde")
     ap.add_argument("--encoder", default="flat", choices=["flat", "2d"])
     ap.add_argument("--value-target-variant", default="default")
-    ap.add_argument("--conjunction-head", action="store_true")
     ap.add_argument("--limit", type=int, default=None,
                     help="nur die ersten N Dateien -- NUR setzen, wenn der Bau-Lauf "
                          "dasselbe --limit hatte")
@@ -91,7 +90,7 @@ def main():
 
     wk = corpus_dataset.window_cache_key(
         a.data_dir, files, value_target_variant=a.value_target_variant,
-        encoder=a.encoder, conjunction_head=a.conjunction_head)
+        encoder=a.encoder, conjunction_head=False)
 
     with h5py.File(a.cache_file, "r") as hf:
         attrs = dict(hf.attrs)

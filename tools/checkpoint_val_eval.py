@@ -110,7 +110,7 @@ BUILTIN_RECIPE_V35 = {
     "moon_target_source": "label", "value_target_lambda": 0.7, "value_head": "wdl",
     "wdl_hard_only": False, "wdl_label_smooth": 0.0, "wdl_bootstrap_destretch": False,
     "destretch_a": 0.0051, "destretch_b": 1.9269, "exclude_round5": False,
-    "ranking_loss_weight": 0.0, "margin_thresholds": False, "ownership_weight": 0.0,
+    "ranking_loss_weight": 0.0, "margin_thresholds": False,
     "moon_loss_weight": 0.0, "surprise_alpha": 0.0, "surprise_confidence_min": 0.0,
     "value_weight": None, "points_weight": None,
 }
@@ -259,7 +259,7 @@ def file_row_ranges(val_files, ds, recipe, data_dir) -> tuple[list, dict]:
     from corpus_io import load_records_fh
 
     kwargs = {"value_target_variant": recipe["value_target_variant"],
-              "encoder": recipe["encoder"], "conjunction_head": bool(recipe["conjunction_head"])}
+              "encoder": recipe["encoder"], "conjunction_head": bool(recipe.get("conjunction_head", False))}
     fields = ("rounds", "wdl_outcome", "values")
     ranges, start = [], 0
     n_block, n_pkl, mismatches = 0, 0, []
@@ -370,8 +370,8 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                     planes, rest = batch[0], batch[1:]
                 else:
                     planes, rest = None, batch
-                (states, targets_p, targets_v, masks, _moon, pol_w, _t_points, rounds, _own,
-                 _t_opp, _opp_mask, targets_v_wdl, wdl_outcome, _t_eg, _eg_mask,
+                (states, targets_p, targets_v, masks, _moon, pol_w, _t_points, rounds,
+                 _t_opp, _opp_mask, targets_v_wdl, wdl_outcome,
                  _rk_ids, _rk_q, _rk_mask) = rest
                 if ds.bitpacked:
                     masks = unpack_masks_batch(masks)
@@ -388,7 +388,7 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 else:
                     outp = model(states)
                 pred_p, pred_v = outp[0], outp[1]
-                _, wdl_logits, _, _ = train_mod._unpack_optional_outputs(model, outp)
+                _, wdl_logits, _ = train_mod._unpack_optional_outputs(model, outp)
                 n_b = int(idx.numel())
                 # Policy
                 log_probs = F.log_softmax(pred_p + (masks - 1) * 1e9, dim=1)
@@ -541,7 +541,7 @@ def model_arch(model, encoder, ckpt_state) -> dict:
             "num_actions": int(ckpt_state[pk].shape[0]) if pk in ckpt_state else None,
             "value_head_variant": getattr(model, "value_head_variant", None),
             "opp_points_head": bool(getattr(model, "has_opp_points_head", False)),
-            "endgame_head": bool(getattr(model, "has_endgame_head", False)),
+            "moon_head": bool(getattr(model, "has_moon_head", False)),
             "points_dist_bins": int(getattr(model, "points_dist_bins", 0) or 0),
             "missing_keys": sorted(mk - ck), "unexpected_keys": sorted(ck - mk)}
 
@@ -693,7 +693,7 @@ def main() -> int:
     # 4. Val-Datensatz wie train.py (train.py:1709-1712), Cache ueber den Namen
     wk = corpus_dataset.window_cache_key(
         str(DATA_DIR), val_files, value_target_variant=recipe["value_target_variant"],
-        encoder=recipe["encoder"], conjunction_head=bool(recipe["conjunction_head"]),
+        encoder=recipe["encoder"], conjunction_head=bool(recipe.get("conjunction_head", False)),
         moon_target_source=recipe["moon_target_source"])
     if len(wk.files) != len(val_files):
         raise SystemExit(f"ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt {len(val_files) - len(wk.files)} "
@@ -708,7 +708,7 @@ def main() -> int:
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
                                       encoder=recipe["encoder"],
-                                      conjunction_head=bool(recipe["conjunction_head"]),
+                                      conjunction_head=bool(recipe.get("conjunction_head", False)),
                                       moon_target_source=recipe["moon_target_source"])
     if ds.final_margin is not None:
         raise SystemExit("ABBRUCH: Val-Datensatz traegt final_margin (MOSAIC_CACHE_FINAL_MARGIN) "
@@ -743,7 +743,6 @@ def main() -> int:
         exclude_round5=bool(recipe["exclude_round5"]),
         value_weight=float(eff(recipe["value_weight"], VALUE_WEIGHT)),
         points_weight=float(eff(recipe["points_weight"], POINTS_WEIGHT)),
-        ownership_weight=float(eff(recipe["ownership_weight"], 0.0)),
         moon_loss_weight=float(recipe["moon_loss_weight"] or 0.0),
         surprise_alpha=float(recipe["surprise_alpha"] or 0.0),
         surprise_confidence_min=float(recipe["surprise_confidence_min"] or 0.0),

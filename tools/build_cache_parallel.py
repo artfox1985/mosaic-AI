@@ -94,18 +94,28 @@ def merge(parts, target, window_key=None, mask_parts=None):
     Feld doppelt im RAM (beim vollen Korpus 6 GB Bloecke plus 6 GB Ergebnis)
     und war Teil desselben Speicherproblems wie die Blockzahl unten.
     """
+    # K7 (2026-11-30): Felder entfernter Koepfe (`neural_net.RETIRED_CACHE_FIELDS`:
+    # ownership, endgame_margin, endgame_mask) werden NICHT zusammengefuegt. Alt-
+    # Bloecke tragen sie, neue nicht, beide unter demselben (unveraenderten)
+    # Schluessel; ohne diesen Filter braeche der Feld-Waechter unten den Merge
+    # gemischter Bestaende ab. Gelesen werden die Felder nirgends mehr.
+    from neural_net import RETIRED_CACHE_FIELDS
+
+    def _live_keys(hf):
+        return sorted(k for k in hf.keys() if k not in RETIRED_CACHE_FIELDS)
+
     with h5py.File(parts[0], "r") as hf:
-        felder = sorted(hf.keys())
+        felder = _live_keys(hf)
         attrs = {k: dict(hf[k].attrs) for k in felder}
     # Alle Teile muessen dieselben Felder haben -- sonst wurden sie mit
     # unterschiedlicher Konfiguration gebaut, und das Zusammenfuegen waere
     # stillschweigend falsch.
     for t in parts[1:]:
         with h5py.File(t, "r") as hf:
-            if sorted(hf.keys()) != felder:
+            if _live_keys(hf) != felder:
                 raise SystemExit(
                     f"Teil-Caches haben verschiedene Felder:\n  {parts[0]}: {felder}\n"
-                    f"  {t}: {sorted(hf.keys())}\nAbbruch -- das waere ein stiller Fehler.")
+                    f"  {t}: {_live_keys(hf)}\nAbbruch -- das waere ein stiller Fehler.")
     # Formen vorab einsammeln, damit das Ziel in einem Stueck angelegt werden
     # kann.
     formen = {}
@@ -247,7 +257,6 @@ def main():
     ap.add_argument("--out", required=True, help="Zieldatei des zusammengefuegten Caches")
     ap.add_argument("--encoder", default="2d", choices=["flat", "2d"])
     ap.add_argument("--value-target-variant", default="default")
-    ap.add_argument("--conjunction-head", action="store_true")
     ap.add_argument("--limit", type=int, default=None, help="nur die ersten N Dateien (Test)")
     a = ap.parse_args()
 
@@ -276,7 +285,7 @@ def main():
     n_w = max(1, min(a.workers, len(bloecke)))
 
     kwargs = dict(encoder=a.encoder, value_target_variant=a.value_target_variant,
-                  conjunction_head=a.conjunction_head)
+                  conjunction_head=False)
     print(f"📦 {len(dateien)} Dateien auf {len(bloecke)} Bloecke "
           f"(~{len(dateien)//max(1,len(bloecke))} Dateien je Block), {n_w} gleichzeitig",
           flush=True)
@@ -313,7 +322,7 @@ def main():
     window_key = window_key_for_entries(
         a.data_dir, dateien,
         value_target_variant=a.value_target_variant,
-        encoder=a.encoder, conjunction_head=a.conjunction_head)
+        encoder=a.encoder, conjunction_head=False)
 
     t1 = time.time()
     felder = merge(teile, a.out, window_key=window_key)
@@ -334,7 +343,7 @@ def main():
         # Default "default", waehrend train.py "nortv" als Default fuehrt --
         # zwei verschiedene Schluessel auf demselben Korpus.
         "value_target_variant": a.value_target_variant,
-        "conjunction_head": a.conjunction_head,
+        "conjunction_head": False,  # K7: Kopf entfernt; Feld bleibt, Schluessel-Material unveraendert
         "data_exclude": os.environ.get("MOSAIC_DATA_EXCLUDE"),
         "carrier_manifest": os.environ.get("MOSAIC_CARRIER_MANIFEST"),
         "limit": a.limit,
