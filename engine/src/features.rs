@@ -1282,8 +1282,7 @@ fn chippable_pairs_direct(state: &GameState) -> Vec<(usize, usize)> {
 /// ([`state_to_features_direct`], Abschnitt 1): 3 globale Werte (Runde,
 /// Phase, Beutelgroesse) + 5 Vorratswerte (Beutel+Turm je Farbe), dann
 /// [`DOME_POOL_MASK_LEN`] Bits, Bit `tile_id` = 1, wenn diese Platte in
-/// `dome_tile_pool` liegt. Liest `batch_env.rs` (Verdecken der verdeckt
-/// gezogenen Platten vor "stop"); bewacht von
+/// `dome_tile_pool` liegt. Bewacht von
 /// `tests::dome_pool_mask_offset_matches_pool`.
 pub const DOME_POOL_MASK_OFFSET: usize = 3 + 5;
 /// Laenge der Kuppelstapel-Maske (alle 18 Designs).
@@ -1322,7 +1321,7 @@ pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
     // Ziehenden noch zur unbekannten Menge), ausser den Platten aus seinem
     // eigenen Rueckgabeblock (`GameState::hidden_drawn_tile_ids`). Bei Tor aus
     // und nach dem Aufhoeren ist die Liste leer (Bestand). Umgezogen aus
-    // `batch_env.rs::hide_drawn_plate_identities`; der JSON-Pfad liest dieselbe
+    // der frueheren PPO-Umgebung (`batch_env.rs`, entfernt 2026-11-30); der JSON-Pfad liest dieselbe
     // Maske aus `serialize.rs::dome_pool_mask`.
     {
         let mut mask = [0f32; 18];
@@ -2132,12 +2131,8 @@ pub const KNOWN_ACTION_TYPES: [&str; 14] = [
 /// dafuer keinen Eintrag; die Suche gibt ihnen ein virtuelles Logit
 /// (`net_mcts::policy_logit_for_id`).
 ///
-/// NAMENSKOLLISION, aufgeloest 2026-11-30: `BatchEnv` (PPO) fuehrt denselben
-/// Zug unter der phasenueberladenen ID [`DRAW_STACK_STOP_ACTION_ID`] (172), so
-/// wie es die Stapelplatten-Wahl unter [`draw_stack_slot_action_id`] statt
-/// unter `action_to_id` fuehrt. Der agent_env-Typ `dome_stack_stop` ist in
-/// BEIDEN Raeumen derselbe Engine-Zug; `action_to_id` liefert 414, die
-/// BatchEnv-Maske (Breite 414) zeigt ihn auf 172.
+/// Die fruehere PPO-Umgebung `BatchEnv` fuehrte denselben Zug unter einer
+/// phasenueberladenen ID 172; sie ist am 2026-11-30 mit der PPO-Linie entfernt.
 pub const DOME_STACK_STOP_ACTION_ID: usize = 414;
 
 /// Waechter gegen stille Aktions-ID-Kollisionen: ein Aktionstyp ohne Zweig in
@@ -2266,45 +2261,6 @@ pub fn action_to_id(a: &Value) -> usize {
     }
 }
 
-/// Erste ID des phasenueberladenen Tiling-Zellenraums (= erste `stone`-ID).
-pub const TILING_CELL_ACTION_ID_BASE: usize = 10;
-/// Zahl der Tiling-Zellen-IDs: 6 Musterreihen x 36 Zielzellen (6x6).
-pub const TILING_CELL_ACTION_IDS: usize = 6 * 36;
-
-/// Aktions-ID einer Tiling-Platzierung aus (Musterreihe, Zielzelle 6x6), NUR fuer
-/// den Policy-Tiling-Pfad der gebuendelten Umgebung (`batch_env.rs`, PPO):
-/// `10 + pattern_row*36 + row6*6 + col6`, Bereich 10..=225.
-///
-/// Warum eine eigene Abbildung: [`action_to_id`] bildet `tiling` auf
-/// `274 + pattern_row*9 + slot_row*3 + slot_col` ab, ohne `space_index`. Hat ein
-/// Kuppel-Slot mehrere legale Felder fuer dieselbe Musterreihe, teilen sie sich
-/// eine ID, und eine Policy, die nur IDs waehlt, kann das Feld nicht waehlen.
-/// Das Feld entscheidet ueber Spalten und Zeilen auf dem 6x6-Brett.
-///
-/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273), die in
-/// der Tiling-Phase nie legal sind; das Netz kennt die Phase aus seinem Eingang.
-/// So bleibt `NUM_ACTIONS` (414) und damit der Vertrag aller vorhandenen Netze.
-///
-/// [`action_to_id`] bleibt UNVERAENDERT: Suche, Korpora und eingefrorene Netze
-/// haengen an der alten Tiling-ID. Diese Funktion nie in deren Pfade mischen.
-/// Python-Spiegel: `tools/ppo/batch_env_api.py::tiling_cell_action_id`.
-pub fn tiling_cell_action_id(pattern_row: usize, row6: usize, col6: usize) -> usize {
-    debug_assert!(pattern_row < 6 && row6 < 6 && col6 < 6, "Tiling-Zelle ({pattern_row},{row6},{col6})");
-    TILING_CELL_ACTION_ID_BASE + pattern_row * 36 + row6 * 6 + col6
-}
-
-/// Umkehrung von [`tiling_cell_action_id`]: `(pattern_row, row6, col6)`, `None`
-/// ausserhalb des Bereichs.
-pub fn tiling_cell_from_action_id(id: usize) -> Option<(usize, usize, usize)> {
-    if !(TILING_CELL_ACTION_ID_BASE..TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_IDS).contains(&id) {
-        return None;
-    }
-    let k = id - TILING_CELL_ACTION_ID_BASE;
-    Some((k / 36, (k % 36) / 6, k % 6))
-}
-
-/// Erste ID des phasenueberladenen Stapel-Slot-Raums (= erste `stone`-ID).
-pub const DRAW_STACK_SLOT_ACTION_ID_BASE: usize = 10;
 /// Hoechstzahl gleichzeitig gezogener Stapelplatten, fuer die der Raum eine
 /// eigene ID hat: alle 18 Kuppelplatten ([`crate::dome::NUM_DOME_TILE_DESIGNS`]).
 /// Im Spiel sind es hoechstens 13 (Stapel nach den beiden Startsetzungen,
@@ -2312,97 +2268,12 @@ pub const DRAW_STACK_SLOT_ACTION_ID_BASE: usize = 10;
 /// nie, zurueck kommen nur die eigenen Restplatten, game.rs:353); 18 ist die
 /// physische Schranke und braucht diese Herleitung nicht.
 pub const DRAW_STACK_SLOT_MAX_TILES: usize = crate::dome::NUM_DOME_TILE_DESIGNS;
-/// Zahl der Stapel-Slot-IDs: Hoechstzahl x 9 Slots (3x3), Bereich 10..=171.
-pub const DRAW_STACK_SLOT_ACTION_IDS: usize = DRAW_STACK_SLOT_MAX_TILES * 9;
-const _: () = assert!(
-    DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS <= 274,
-    "Stapel-Slot-Raum muss im stone-Bereich 10..=273 bleiben"
-);
-
-/// Aktions-ID einer Stapelplatten-Wahl (Aktion A, Schritt 2, Stufe 1) aus
-/// (`pending_index`, Slot), NUR fuer die gebuendelte Umgebung (`batch_env.rs`,
-/// PPO): `10 + pending_index*9 + slot_row*3 + slot_col`, Bereich 10..=171.
-/// `pending_index` ist dieselbe Groesse wie in [`action_to_id`]: Position der
-/// Platte in der nach `tile_id` SORTIERTEN, deduplizierten
-/// `pending_stack_draw`-Liste (`self_play.rs::action_to_env_dict`).
-///
-/// Warum eine eigene Abbildung: [`action_to_id`] deckelt `pending_index` bei
-/// [`MAX_PENDING_STACK_TILES`] - 1 = 3. Ab 5 gezogenen Platten teilen sich
-/// mehrere Platten je Slot eine ID, und eine Policy, die nur IDs waehlt, kann
-/// die Platten ab Index 3 nicht unterscheiden (die Umgebung nimmt die erste).
-///
-/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273). Solange
-/// ein Stapelzug laeuft (`pending_stack_draw` nicht leer), sind nur
-/// `DrawStackPeek` (405), diese Wahl und `Pass` (0, Sackgassen-Rueckfall) legal
-/// (game.rs `drafting_actions_unpinned`, Zweig `pending_stack_draw`, und der
-/// Guard in `Game::apply_drafting`), also nie ein Stein-Zug. Er ueberlappt den
-/// Tiling-Zellenraum ([`tiling_cell_action_id`]); die Tiling-Phase ist ein
-/// anderer Zustand. So bleibt `NUM_ACTIONS` (414) und der Vertrag aller
-/// vorhandenen Netze.
-///
-/// [`action_to_id`] bleibt UNVERAENDERT: Suche, Korpora und eingefrorene Netze
-/// haengen an der alten ID. Diese Funktion nie in deren Pfade mischen.
-/// Python-Spiegel: `tools/ppo/batch_env_api.py::draw_stack_slot_action_id`.
-pub fn draw_stack_slot_action_id(pending_index: usize, slot_row: usize, slot_col: usize) -> usize {
-    debug_assert!(
-        pending_index < DRAW_STACK_SLOT_MAX_TILES && slot_row < 3 && slot_col < 3,
-        "Stapel-Slot ({pending_index},{slot_row},{slot_col})"
-    );
-    DRAW_STACK_SLOT_ACTION_ID_BASE + pending_index * 9 + slot_row * 3 + slot_col
-}
-
-/// Umkehrung von [`draw_stack_slot_action_id`]: `(pending_index, slot_row,
-/// slot_col)`, `None` ausserhalb des Bereichs.
-pub fn draw_stack_slot_from_action_id(id: usize) -> Option<(usize, usize, usize)> {
-    if !(DRAW_STACK_SLOT_ACTION_ID_BASE..DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS).contains(&id) {
-        return None;
-    }
-    let k = id - DRAW_STACK_SLOT_ACTION_ID_BASE;
-    Some((k / 9, (k % 9) / 3, k % 3))
-}
-
-/// Aktions-ID "aufhoeren zu ziehen" im Stapelzug in der gebuendelten Umgebung
-/// (`batch_env.rs`, PPO): 172, die erste ID hinter dem Stapel-Slot-Raum
-/// ([`draw_stack_slot_action_id`], 10..=171).
-///
-/// Seit K2 (2026-11-30) ist "aufhoeren" ein ENGINE-Zug (`Action::StopDrawStack`,
-/// Engine-ID [`DOME_STACK_STOP_ACTION_ID`] = 414); `BatchEnv` wendet genau
-/// diesen Zug an und zeigt ihn nach aussen weiter unter 172, damit Maske
-/// (Breite 414), ID-Strom und PPO-Checkpoints unveraendert bleiben (Test
-/// `env_observation_mask_and_id_stream_parity_k2`). Vorher trennte nur
-/// `BatchEnv` die zwei Stufen, die Engine legte sie in `ChooseDrawStackSlot`
-/// zusammen. Im Zieh-Zustand sind in `BatchEnv` nur `DrawStackPeek` (405) und
-/// diese ID legal, nach ihr nur die Stapel-Slot-IDs.
-///
-/// PHASENUEBERLADEN wie [`draw_stack_slot_action_id`]: die ID liegt im
-/// `stone`-Bereich (10..=273), in dem waehrend eines Stapelzugs nie ein
-/// Stein-Zug legal ist (game.rs `drafting_actions_unpinned`, Zweig
-/// `pending_stack_draw`). Suche, Korpora und eingefrorene Netze sehen diese ID
-/// nie; dort heisst derselbe Zug 414.
-/// Python-Spiegel: `tools/ppo/batch_env_api.py::DRAW_STACK_STOP_ACTION_ID`.
-pub const DRAW_STACK_STOP_ACTION_ID: usize = DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS;
-const _: () = assert!(DRAW_STACK_STOP_ACTION_ID == 172, "Python-Spiegel nachziehen");
-const _: () = assert!(DRAW_STACK_STOP_ACTION_ID <= 273, "Stop-ID muss im stone-Bereich 10..=273 bleiben");
 
 /// Zahl der Chip-Arten nach Farbsignatur: 5 Einzelfarben plus alle 10
 /// Zweifarben-Paare ueber `TileColor::NORMAL`. Der Vorrat
 /// (`dome::build_bonus_chip_pool`) nutzt davon 10 Arten (5 Einzelfarben, 5
 /// Paare); der Raum deckt alle 15 ab, damit er nicht an der Abschrift haengt.
 pub const BONUS_CHIP_KINDS: usize = 15;
-
-/// Erste ID des phasenueberladenen Chip-Einzelwahl-Raums (`batch_env.rs`,
-/// Zwischenstufe "Chips fuer die gewaehlte Reihe"), direkt hinter dem
-/// Tiling-Zellenraum ([`tiling_cell_action_id`], 10..=225).
-pub const CHIP_PICK_ACTION_ID_BASE: usize = TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_IDS;
-
-/// Aktions-ID "Chip-Auswahl abschliessen" (nur `batch_env.rs`): legal, sobald
-/// die gewaehlte Menge die Reihe gueltig komplettiert UND noch erweitert werden
-/// duerfte (sonst wendet die Umgebung sie sofort an). Erste ID hinter dem
-/// Chip-Einzelwahl-Raum: 241.
-pub const CHIP_FINISH_ACTION_ID: usize = CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS;
-const _: () = assert!(CHIP_PICK_ACTION_ID_BASE == 226, "Python-Spiegel nachziehen");
-const _: () = assert!(CHIP_FINISH_ACTION_ID == 241, "Python-Spiegel nachziehen");
-const _: () = assert!(CHIP_FINISH_ACTION_ID <= 273, "Chip-IDs muessen im stone-Bereich 10..=273 bleiben");
 
 /// Chip-Art (0..15) aus der Farb-Bitmaske eines Chips (`round_end::chip_sig`,
 /// Bit = `TileColor as u8`): Einzelfarbe c -> Index von c in
@@ -2430,53 +2301,6 @@ pub fn bonus_chip_kind_from_sig(sig: u8) -> Option<usize> {
             Some(5 + before + (b - a - 1))
         }
         _ => None,
-    }
-}
-
-/// Farb-Bitmaske (wie `round_end::chip_sig`) einer Chip-Art, Umkehrung von
-/// [`bonus_chip_kind_from_sig`].
-pub fn bonus_chip_kind_sig(kind: usize) -> Option<u8> {
-    let bit = |i: usize| 1u8 << (TileColor::NORMAL[i] as u8);
-    if kind < 5 {
-        return Some(bit(kind));
-    }
-    let mut k = 5;
-    for a in 0..5 {
-        for b in (a + 1)..5 {
-            if k == kind {
-                return Some(bit(a) | bit(b));
-            }
-            k += 1;
-        }
-    }
-    None
-}
-
-/// Aktions-ID der Einzelwahl eines Chips der Art `kind` (0..15), NUR fuer die
-/// gebuendelte Umgebung (`batch_env.rs`, PPO): `226 + kind`, Bereich 226..=240.
-///
-/// Warum: die Engine waehlt bei `TilingMove::UseChips` die Chips GIERIG
-/// (`round_end::greedy_chip_alloc`). `BatchEnv` laesst nach der Reihenwahl
-/// (ID 395 + Reihe) die Policy die Chips einzeln waehlen; gleiche Chips
-/// (gleiche Farbsignatur) teilen sich EINE ID, damit keine bedeutungsgleichen
-/// IDs entstehen.
-///
-/// PHASENUEBERLADEN: der Bereich faellt in die `stone`-IDs (10..=273), die in
-/// der Tiling-Phase nie legal sind; in der Chip-Zwischenstufe sind
-/// ausschliesslich diese IDs und [`CHIP_FINISH_ACTION_ID`] legal.
-/// [`action_to_id`] und `NUM_ACTIONS` (414) bleiben unberuehrt.
-/// Python-Spiegel: `tools/ppo/batch_env_api.py::chip_pick_action_id`.
-pub fn chip_pick_action_id(kind: usize) -> usize {
-    debug_assert!(kind < BONUS_CHIP_KINDS, "Chip-Art {kind}");
-    CHIP_PICK_ACTION_ID_BASE + kind
-}
-
-/// Umkehrung von [`chip_pick_action_id`]: Chip-Art, `None` ausserhalb des Bereichs.
-pub fn chip_kind_from_action_id(id: usize) -> Option<usize> {
-    if (CHIP_PICK_ACTION_ID_BASE..CHIP_PICK_ACTION_ID_BASE + BONUS_CHIP_KINDS).contains(&id) {
-        Some(id - CHIP_PICK_ACTION_ID_BASE)
-    } else {
-        None
     }
 }
 

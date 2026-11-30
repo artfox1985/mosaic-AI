@@ -14,7 +14,6 @@ use serde_json::json;
 
 // Reiner Rust-Kern (PyO3-frei, mit `cargo test` testbar).
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
-pub mod batch_env;
 pub mod board;
 pub mod dome;
 pub mod envelope;
@@ -2653,7 +2652,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<crate::py::PyGame>()?;
     m.add_class::<crate::referee::RefereeGame>()?;
     m.add_class::<crate::referee::FrozenWorkerEngine>()?;
-    m.add_class::<crate::batch_env::BatchEnv>()?;
     Ok(())
 }
 

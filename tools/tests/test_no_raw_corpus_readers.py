@@ -34,7 +34,6 @@ _TOOLS = _ROOT / "tools"
 
 # Werkzeuge, die bewusst roh lesen oder schreiben duerfen, je mit Grund.
 ALLOWED = {
-    "repack_corpus.py": "packt Korpusdateien selbst um und MUSS beide Formen roh anfassen",
     "corpus_io.py": "ist die Sammelstelle selbst",
 }
 

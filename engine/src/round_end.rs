@@ -541,22 +541,6 @@ pub(crate) fn chips_complete(s: usize, cb: usize, missing: usize) -> bool {
     cb >= 2 * a
 }
 
-/// Laesst sich eine schon gewaehlte Teilauswahl (`s` Chips, davon `cb` mit der
-/// Reihenfarbe) mit weiteren Chips aus dem Rest der Hand (`rest` Chips, davon
-/// `rest_cb` mit der Reihenfarbe) zu einer gueltigen Allokation fuer
-/// `missing` fehlende Felder ergaenzen ([`chips_complete`])? Null weitere
-/// Chips zaehlen mit (die Teilauswahl selbst ist dann gueltig).
-///
-/// Fuer `x` weitere Chips ist es am guenstigsten, so viele farbgleiche wie
-/// moeglich zu nehmen (`min(x, rest_cb)`): `chips_complete` steigt in `cb`
-/// monoton. Genutzt von der Chip-Einzelwahl in `batch_env.rs`.
-pub(crate) fn chip_selection_completable(s: usize, cb: usize, missing: usize, rest: usize, rest_cb: usize) -> bool {
-    if missing == 0 || s > 3 * missing {
-        return false;
-    }
-    (0..=(3 * missing - s).min(rest)).any(|x| chips_complete(s + x, cb + x.min(rest_cb), missing))
-}
-
 /// Greedy-Allokation (Engine-Regel) als ORIGINAL-Index-Set. EINE Allokation,
 /// O(missing·chips) — für den Hot-Path (DFS an jedem MCTS-Blatt) statt der
 /// teuren 2^n-Enumeration von `chip_allocations`.

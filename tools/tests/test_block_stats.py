@@ -9,7 +9,9 @@ Entscheidungsmetrik JEDER Arena-Auswertung ("Arena-Block-Korrelation").
 Gemessen war die Divergenz folgenlos -- `paired_gating` wertet je Block aus und
 stoppt darum auf einer Blockgrenze; genau ein Artefakt im Baum hat einen Rest,
 ein Rauchtest mit n = 2. Dieser Test haelt fest, dass es dabei bleibt: er pinnt
-die Regel UND dass alle drei Aufrufer dieselbe benutzen.
+die Regel UND dass alle drei Aufrufer dieselbe benutzen. Seit dem Aufraeumen
+vom 2026-11-30 (Sonden geloescht) ist `plate_points_from_arena` der einzige
+verbliebene Aufrufer.
 
 Bezeichner englisch (CLAUDE.md 2026-08-24), Inhaltssprache deutsch.
 """
@@ -76,11 +78,3 @@ class AllThreeCallersShareTheRule(unittest.TestCase):
     def test_plate_points_from_arena(self):
         import plate_points_from_arena as a
         self.assertEqual(a.block_mean(self.WERTE, 5), block_means(self.WERTE, 5))
-
-    def test_env_ab_swap_eval(self):
-        import env_ab_swap_eval as b
-        self.assertEqual(b.blocks(self.WERTE, 5), block_means(self.WERTE, 5))
-
-    def test_arena_block_sd_probe(self):
-        import arena_block_sd_probe as c
-        self.assertEqual(c.block_sd(self.WERTE, 5)["bloecke"], len(block_means(self.WERTE, 5)))
