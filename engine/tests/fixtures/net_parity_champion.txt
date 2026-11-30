@@ -16,6 +16,6 @@
 # ["round_transition_value", "bootstrap_value"] (siehe NET_PARITY_EXCLUDED_FIELDS in self_play.rs).
 # Hash-Verfahren: FNV-1a-64 ueber die Record-JSONs.
 champion	v35-b16_brierbest
-erzeugt	2026-10-09
+erzeugt	2026-11-29
 engine	1.1.0
-hash	f9892cce9c5176f0
+hash	3c55ee4cefc11492

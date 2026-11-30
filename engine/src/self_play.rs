@@ -2082,10 +2082,49 @@ pub(crate) fn choose_start_placement_with_variant(
 
 // ── Einzelschritte ────────────────────────────────────────────────────────────
 
+/// Zustand eines Start-Records aus der Ego-Sicht des SETZENDEN Spielers `pi`
+/// (Korrektur K1, `PREREG_entity_search_generations.md` par.3).
+///
+/// WARUM der Zustand und nicht nur `player`: das Training baut die Merkmale
+/// aus `step["state"]` und liest dort `current_player` als Ego
+/// (`engine/py/neural_net.py::state_to_tensor`, `state_to_planes`; ebenso
+/// die Ownership-Reihenfolge in `corpus_dataset.py`), das Wertziel dagegen
+/// aus `step["player"]`. Beide muessen denselben Spieler meinen; die
+/// Invariante `player == state.current_player` gilt damit weiter fuer JEDEN
+/// Record-Typ. Dieselbe Sicht nimmt die Suche fuer ihre Priors
+/// (`net_mcts.rs::start_placement_ego_state`) und `BatchEnv` fuer seine
+/// Beobachtung (`batch_env.rs::write_observation`).
+///
+/// `valid_moves` kommt aus dem ECHTEN Zustand: sie nennt den Spieler, der
+/// tatsaechlich setzen muss (`serialize.rs::serialize_valid_moves` leitet die
+/// Reihenfolge aus `current_player` ab und naennte in der Ego-Sicht den
+/// Falschen). Der Record-Zustand ist eine Sicht, kein Spielstand: wer ihn per
+/// `json_to_state` laedt und daraus weiterspielt, bekaeme die
+/// Setzreihenfolge vertauscht. Setzt der Startspieler, ist der Zustand der
+/// unveraenderte, Bestand byte-gleich.
+fn start_record_state_json(state: &GameState, pi: usize) -> Value {
+    if state.current_player == pi {
+        return state_to_json(state, true);
+    }
+    let ego = crate::net_mcts::start_placement_ego_state(state, pi);
+    let mut j = state_to_json(&ego, true);
+    let true_moves = state_to_json(state, true)
+        .get("valid_moves")
+        .cloned()
+        .unwrap_or(Value::Null);
+    if let Some(obj) = j.as_object_mut() {
+        obj.insert("valid_moves".into(), true_moves);
+    }
+    j
+}
+
 /// Startkuppel-Platzierung (nur Runde 1). Platziert per Farb-/Reihen-Heuristik
 /// und nimmt einen one-hot-`dome`-Record auf. Nicht-Startspieler legt zuerst
-/// (Engine erzwingt das). `player` = `current_player` (= Startspieler), exakt
-/// wie der Python-Loop (current_player wechselt erst nach Start-Placement).
+/// (Engine erzwingt das). `player` = der SETZENDE Spieler, und der Zustand
+/// im Record ist dessen Ego-Sicht ([`start_record_state_json`]; Korrektur K1,
+/// `PREREG_entity_search_generations.md` par.3). Bis zum 2026-11-30 trug der
+/// erste Start-Record `player` = `current_player` = Startspieler, obwohl der
+/// Nicht-Starter legte.
 ///
 /// EINZIGE Wirkstelle des Erzeugungsknopfs `MOSAIC_START_SLOT_RANDOM_P`
 /// (par.9b): dieser Schritt laeuft NUR im aufzeichnenden Zweig der
@@ -2114,7 +2153,6 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     random_p: f64,
     start_search: Option<StartSearchParams<'_>>,
 ) -> Option<Map<String, Value>> {
-    let recorded_player = game.state.current_player;
     let first = game.state.current_player;
     let non_starter = 1 - first;
     let pi = if game.state.players[non_starter].start_tile_pending {
@@ -2124,6 +2162,10 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     } else {
         return None;
     };
+    // K1 (`PREREG_entity_search_generations.md` par.3): der Record gehoert dem
+    // SETZENDEN Spieler. Bis zum 2026-11-30 stand hier `current_player`
+    // (= Startspieler), auch wenn der Nicht-Starter legte.
+    let recorded_player = pi;
 
     if game.state.dome_display.is_empty() {
         return None;
@@ -2209,7 +2251,7 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
         .position(|t| t.tile_id == tile_id)
         .unwrap_or(0);
 
-    let state_json = state_to_json(&game.state, true);
+    let state_json = start_record_state_json(&game.state, pi);
     let chosen_env = json!({
         "type": "dome",
         "display_index": d_idx,
@@ -15616,6 +15658,45 @@ mod start_slot_tests {
             "ueber zwoelf Seeds muss die Streuung mindestens einmal einen anderen Slot als den \
              Bestandsslot ({br},{bc}) treffen"
         );
+    }
+
+    /// K1 (`PREREG_entity_search_generations.md` par.3): beide Start-Records
+    /// gehoeren dem SETZENDEN Spieler -- `player` und `state.current_player`
+    /// (die Ego-Sicht, aus der das Training die Merkmale baut). Erste Setzung:
+    /// der Nicht-Starter; `valid_moves` nennt weiter den tatsaechlich
+    /// Setzenden, und alles ausser `current_player`/`dome_pool_view` ist der
+    /// echte Zustand. Zweite Setzung: der Starter, Zustand byte-gleich zu
+    /// `state_to_json`.
+    #[test]
+    fn start_records_belong_to_the_placing_player() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut game = fresh_game(53);
+        let starter = game.state.current_player;
+        let non_starter = 1 - starter;
+        assert!(game.state.players[non_starter].start_tile_pending, "Testvoraussetzung");
+
+        let before_first = state_to_json(&game.state, true);
+        let rec = start_placement_step_with_random_p(&mut game, &mut rng, 0.0, None).expect("erste Setzung");
+        assert_eq!(rec["player"], json!(non_starter), "erste Setzung: Record des Nicht-Starters");
+        assert_eq!(rec["state"]["current_player"], json!(non_starter), "Ego-Sicht des Setzenden");
+        assert_eq!(
+            rec["state"]["valid_moves"],
+            json!([{ "type": "start_tile_pending", "player": non_starter }]),
+            "valid_moves nennt den tatsaechlich Setzenden"
+        );
+        let mut rest = rec["state"].clone();
+        let mut truth = before_first.clone();
+        for k in ["current_player", "dome_pool_view"] {
+            rest.as_object_mut().unwrap().remove(k);
+            truth.as_object_mut().unwrap().remove(k);
+        }
+        assert_eq!(rest, truth, "ausser der Sicht ist der Record-Zustand der echte");
+        assert_eq!(game.state.current_player, starter, "der Spielstand selbst bleibt unberuehrt");
+
+        let before_second = state_to_json(&game.state, true);
+        let rec2 = start_placement_step_with_random_p(&mut game, &mut rng, 0.0, None).expect("zweite Setzung");
+        assert_eq!(rec2["player"], json!(starter), "zweite Setzung: Record des Starters");
+        assert_eq!(rec2["state"], before_second, "Starter setzt: Zustand wie im Bestand");
     }
 
     // ── Startsetzung als Suchentscheid (PREREG_start_dome_choice.md par.9c) ──

@@ -80,9 +80,15 @@ def opening_events(records, n=3):
 def summarize_game(records):
     first, last = records[0], records[-1]
     scores = last.get("scores") or [None, None]
+    # Startspieler aus dem ersten Record, der KEINE Startsetzung ist: seit K1
+    # (PREREG_entity_search_generations.md par.3) traegt der erste Start-Record
+    # die Ego-Sicht des setzenden Nicht-Starters (`current_player` = Setzender).
+    def _is_start(rec):
+        return any((pe.get("action") or {}).get("is_start") for pe in rec.get("policy") or [])
+    anchor = next((r for r in records if not _is_start(r)), first)
     return {
         "n_records": len(records),
-        "starting_player": first["state"].get("current_player"),
+        "starting_player": anchor["state"].get("current_player"),
         "winner": last.get("winner"),
         "score_p0": scores[0],
         "score_p1": scores[1],

@@ -1,0 +1,274 @@
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 laeuft: K1 gebaut, Anker GRUEN (par.10.1); K2-K4 (Anker-Variante A) und K7 offen (par.3, par.6). -->
+# Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
+
+## par.1 Auftrag
+
+Nutzer 2026-11-30, nach der Frage, wie Tessa zu korrigieren oder weiter zu optimieren sei:
+*"wenn wir sowieso ein neues netz machen muessen, dann nehmen wir das entity netz und werfen
+unsere suche darueber. [...] mal schauen wieviel generationen wir brauchen damit wir tessa das
+wasser reichen"*. Dazu: *"erste generation aus dem korrigiertem tessa korpus"*, mosaic-rAI ist
+archiviert, die Arbeit laeuft in diesem Repo. Zum blinden Ziehen vom Stapel (Push-your-luck) als
+Zufallsknoten: *"ist das beruecksichtigt"* (Antwort par.2.4: nein, es wird K6).
+
+Damit ist das Projektende vom 2026-11-28 fuer diese Linie aufgehoben (Nutzer-Entscheid). Tessa
+= v35-b16 bleibt Champion, bis ein Kandidat sie nach `docs/promotion_checklist.md` absetzt.
+
+## par.2 Ausgangslage (geprueft 2026-11-30)
+
+### par.2.1 Suche und Netz
+
+- Tessas Suche ist Gumbel-AlphaZero: `USE_GUMBEL_SEARCH = true` (`engine/src/net_mcts.rs:5064`;
+  der Doc-Kommentar darueber sagt noch "Standardmaessig AUS", das ist veraltet). Wurzel
+  Gumbel-Top-m plus Sequential Halving, in der Tiefe deterministische Auswahlregel, Policy-Ziel
+  completed-Q.
+- Je Zugsuche EINE determinisierte Welt: `DETERMINIZE_ROOT_HIDDEN_INFO = true` (`:2584`),
+  `NUM_DETERMINIZATIONS = 1` (Getter `num_determinizations`, `MOSAIC_NUM_DETERMINIZATIONS`).
+- Das Entity-Netz (`MosaicEntityNet`) laedt in die Suche ohne Engine-Aenderung und schlug
+  ueberwacht trainiert @400 das 2D-Netz auf denselben Daten, 474:326 Partien, Block-z +6,05,
+  +5,96 Punkte je Partie (`PREREG_entity_attention_architecture.md` par.11); kalt gegen Tessa
+  22:58 (par.12, Diagnose, kein Tor).
+- Inferenzkosten des trainierten Entity-Netzes bei Batch 1: 1,76-fach `fs_2d` unter tract 0.23,
+  4,6-fach unter 0.21 (`PREREG_entity_attention_architecture.md` par.7c). main steht auf
+  `tract-onnx = "0.21"` (`engine/Cargo.toml:18`), der Wechsel liegt auf Branch `tract-0.23`
+  (vorhanden, `git branch --list`); dort ist Tessas Paritaets-Fixture rot.
+
+### par.2.2 Bekannte Fehler im geteilten Weltmodell (symmetrisch, darum fuer die Arena unsichtbar)
+
+1. **Startsetzung aus der falschen Sicht.** `start_placement_priors` (`net_mcts.rs:9471`) ruft
+   `features_for_net(net, state)` ohne Sichtwechsel (`:9481`); der Nicht-Startspieler setzt aber
+   zuerst. Der Record schreibt `player` = `recorded_player` = `current_player` = Startspieler
+   (`self_play.rs:2117`, `:2275`). Folge (HERLEITUNG, ungemessen): das Netz lernt die Startwahl
+   des Nicht-Startspielers aus der Sicht des Gegners. Erstbefund `PREREG_ppo_entity_training.md`
+   par.8a; Nutzer-Entscheid damals "nicht fixen", ueberholt durch par.1.
+2. **Vorderseiten-Leck im Stapelzug.** "Aufhoeren" und "Waehlen" sind in der Engine EIN Zug
+   (`generate_draw_stack_moves`, `game.rs:463-497`); die Vorderseiten sind laut Regel erst nach
+   dem Aufhoeren bekannt (`docs/engine_manual.md:84-87`). Erstbefund
+   `PREREG_stack_top_feature.md` par.16. **Berichtigt 2026-11-30 (Kartierung K2-K4):** der
+   Rotationsfilter selbst leckt NICHT, Rotation 0 ist immer legal (`dome.rs:178-180`), die
+   Liste (Platte, Slot) haengt also nicht an der Vorderseite. Die Lecks sind: (a) `chosen_id`
+   im Zug, mit dem Suche, Heuristik und Aufloeser die Vorderseiten auswerten; (b)
+   `determinize_dome_pool` laesst `pending_stack_draw` unberuehrt (in `state.rs` nur Feld und
+   Initialisierung, `:94`, `:580`), eine Wurzel mitten im Zug sieht die echten Vorderseiten;
+   (c) die Kuppelstapel-Maske im Netzeingang verraet per Differenz die gezogenen Designs
+   (`features.rs` um `:1283-1290`, Agenten-Befund, Vorbild `batch_env.rs::hide_drawn_plate_identities`);
+   (d) UI-JSON (Punkt 4).
+3. **Bekannte Stapelplatten fehlen im Suchpfad.** Die Herkunft gezogener Platten aus dem eigenen
+   Rueckgabeblock (`top_of_pool_returner`) gibt es nur in `batch_env.rs` (3 Treffer, sonst
+   keiner in `engine/src`). Suche und Netzeingang des Suchpfads kennen sie nicht.
+4. **Anzeige-Leck.** `serialize.rs:420-423` serialisiert `pending_stack_draw` mit voller
+   Vorderseite, sobald eine Platte gezogen ist; die Anzeige zeigt sie dem menschlichen Spieler
+   vor dem Aufhoeren (eingetreten in Partie g07).
+
+### par.2.3 Tessa-Korpus
+
+`data/selfplay_v35-b16-policy-s400_*`: 400 Dateien (gezaehlt 2026-11-30), laut STATUS Abschnitt
+4 zusammen 4.000 Partien @400, Rezept `models/entity_gen1_tessa.recipe.json`. Er traegt Fehler 1
+(Start-Records) und, wo gezogen wurde, die Aktions-IDs vor K2.
+
+### par.2.4 Blindes Ziehen (Push-your-luck)
+
+Regel (`docs/engine_manual.md:83-91`): jeder Zug vom Stapel kostet 1 Punkt (nicht unter 0), die
+Rueckseite zeigt nur den Typ (Wild oder Spezial), nach dem Aufhoeren werden die Vorderseiten
+aufgedeckt, eine Platte wird gesetzt, der Rest geht in frei gewaehlter Reihenfolge unter den Stapel.
+
+Wie die Suche das heute modelliert (geprueft): **gar nicht als Zufallsknoten.** In der einen
+Wurzelwelt (par.2.1) deckt `DrawStackPeek` im Baum die Platten DIESER Welt auf; die Suche "weiss"
+also in jedem Ast, was als naechstes kommt, und bewertet Weiterziehen gegen eine einzige
+Stichprobe. Das ist der klassische Determinisierungsfehler (Strategie-Fusion, Ueberschaetzung des
+Ziehens in guenstigen Welten). Die Alternative, je Peek neu zu mischen
+(`SHUFFLE_STACK_PEEK_IN_SEARCH`, `:2512`), ist abgeschaltet: 2026-07-20 gemessen schlechter, 17 %
+auf 9 % Siege, n = 100, 150 Sims, Netz `v9b_domeonly`. Das war ein Neumischen im geschlossenen Baum
+(die Kinder eines Knotens setzen eine feste Platte voraus), KEIN Zufallsknoten mit Kindern je
+Ausgang; der Befund sagt ueber K6 nichts.
+
+Wie oft Tessa vom Stapel zieht: NICHT gemessen (Zufallspartien: 1.506 Ziehungen in der Stichprobe
+von `PREREG_ppo_entity_training.md` Abschnitt 1e, andere Grundmenge). Wird in K6a gezaehlt.
+
+## par.3 Stufe 0: Korrekturen (ein Engine-Zug, vor jeder Erzeugung)
+
+| Nr. | Korrektur | Beruehrt |
+| --- | --- | --- |
+| K1 | Startsetzung: Priors aus Sicht des Setzenden; Record `player` = Setzender | `net_mcts.rs` (`start_placement_priors`), `self_play.rs` (Start-Record) |
+| K2 | Eigener Zug "Aufhoeren"; danach Vorderseiten offen, erst dann Wahl (Platte, Slot, Rotation). Kein Rotationsfilter vor dem Aufhoeren | `game.rs`, Aktionsraum, `NUM_ACTIONS` 414 -> 415 (HERLEITUNG: eine neue ID), Encoder, Policy-Kopf |
+| K3 | Bekannte Stapelplatten (Herkunft aus eigenem Block) im Suchpfad und im Netzeingang, wie in `batch_env.rs` | `state.rs`/`game.rs` (Herkunft merken), `features.rs`, Entity-Eingang |
+| K4 | Anzeige: vor dem Aufhoeren nur Rueckseiten (Typ) | `serialize.rs:420-423`, `static/js` |
+| K5 | Sichtpruefung des Entity-Eingangs im SUCHPFAD (bisher nur BatchEnv), Eintraege in `docs/architecture_reference.md` | Audit, kein Bau |
+| K6 | Blindes Ziehen als Zufallsknoten (par.4) | `net_mcts.rs` |
+
+**K2-Bauvorgaben aus der Kartierung (2026-11-30):** neuer Zug `StopDrawStack`; vor dem
+Aufhoeren nur Peek und Stop, danach die bisherigen Wahlzuege. Das Tor der Zusatzknoten haengt an
+`policy_width >= NUM_ACTIONS` (`net_mcts.rs:77-79`, geprueft) und wird auf eine eigene Konstante
+414 eingefroren, sonst verloeren 414er-Netze still Mond- und Rueckgabeknoten. 414er-Netze
+bekommen fuer Stop ein virtuelles Logit (logsumexp der Wahl-IDs). Die BatchEnv-Maske bleibt bei
+414. **Anker: Variante A** (Nutzer 2026-11-30): Tor je Spieler; Heuristik-Sitze und Sitze mit
+eingefrorenen Workern spielen den alten zusammengelegten Wahlzug, bei Tor aus ist der Pfad
+unveraendert; erwartet Anker-Drift GRUEN (HERLEITUNG, Pruefung pflicht). Stop-ID 414 (nicht
+die BatchEnv-172); Netzeingang vor Stop korrekt verdeckt. Korpus: ein Stapelzug-Record zerfaellt in "vor Stop" (Policy-Gewicht 0, das Ziel stammt
+aus einer Suche, die die Vorderseiten kannte) und "nach Stop" (behalten).
+
+**Reihenfolge:** K1-K5 sind Korrektheit (CLAUDE.md, "Symmetrische Defekte sieht keine Arena")
+und gehen ohne Arena-Nachweis ein. K6 aendert die Suche messbar und bekommt ein eigenes A/B
+(par.4), bevor es in die Erzeugung geht.
+
+**Abnahmen Stufe 0:**
+
+- `cargo test --release` gruen, inklusive `engine/examples` und `engine/benches` (pre-push-Hook).
+- Zwillingstest K2/K3: zwei Zustaende, die sich nur in verdeckten Vorderseiten unterscheiden,
+  liefern vor dem Aufhoeren dieselbe Aktionsliste und dieselbe Netzeingabe; bekannte Platten
+  (K3) liefern verschiedene.
+- K1: Test, dass die Startsetzungs-Priors aus Sicht des Setzenden gerechnet und so
+  aufgezeichnet werden.
+- **Anker-Invarianz** (`/mosaic-anchor-invariance`). ERWARTUNG (HERLEITUNG): ROT, weil K2 die
+  Aktionsliste auch fuer die Heuristik aendert (`mcts.rs` nutzt dieselbe Zuggenerierung). ROT
+  ist KEINE Reparatur, sondern Nutzer-Entscheid: neues Leitersegment mit einem neu
+  eingefrorenen Anker, oder K2 fuer den Heuristik-Pfad abschalten.
+
+## par.4 K6: Zufallsknoten fuer das blinde Ziehen
+
+**Bau (Entwurf):** im Suchbaum wird `DrawStackPeek` zu einem Zufallsknoten. Ausgang ist der
+TYP der naechsten Platte (Wild oder Spezial, zwei Kinder), gewichtet mit den Anteilen im fuer den
+Suchenden unbekannten Teil des Stapels (`determinize_dome_pool`-Sicht, eigener Block bekannt).
+Das Aufhoeren (K2) ist ein zweiter Zufallsknoten ueber die Vorderseiten der gezogenen Platten,
+pro Besuch aus derselben Informationsmenge gezogen (Stichproben-Kinder, Zahl begrenzt; Grenze im
+Bau festlegen und hier nachtragen). Ausserhalb des Stapelzugs bleibt die eine Wurzelwelt.
+
+**K6a (vor dem A/B, billig):** im Tessa-Korpus zaehlen, wie oft gezogen wird (Ziehungen je
+Partie, Zuege je Stapelzug, Grundmenge Drafting-Entscheide der Runden 1-4). Ist es selten, kann
+K6 in der Wirkung nicht messbar sein; dann entscheidet der Nutzer, ob es als Korrektheit trotzdem
+eingeht.
+
+**K6b A/B** (Nutzer 2026-11-30: *"ebenfalls auf entity umstellen"*): erst nach Stufe 1, das
+neue Entity-Netz g1 unter der Gumbel-Suche gegen dasselbe mit K6, @400, gepaart, Blockgroesse 5,
+2 Seeds, SPRT wie Tor 1. Beide Seiten auf dem Wheel NACH K1-K5. Reihenfolge damit: Stufe 1
+(g1), dann K6b und Ast W (par.4b) mit g1, dann das erste Self-Play. Entscheidungsmetrik:
+gepoolter Block-z der Siegquote; zusaetzlich die sechs Standard-Kennzahlen und Ziehungen je
+Partie, Strafpunkte durch Ziehen. Regel: Block-z >= 0 und kein Einbruch in den Kennzahlen ->
+K6 geht in die Erzeugung (Korrektheit hat Vorrang, CLAUDE.md "Correctness over measured
+benefit"); Block-z <= -1,96 -> Nutzer-Entscheid.
+
+## par.4b Ast W: mehrere Welten nur bei knappen Zuegen
+
+Nutzer 2026-11-30: *"nimm das mal mit als eignen arm/ast"*. Eigener Ast, unabhaengig von K6.
+
+**Idee:** die Suche bleibt bei einer Welt (`NUM_DETERMINIZATIONS = 1`), ausser die Wurzel ist
+knapp. Dann wird dieselbe Entscheidung ueber k weitere, unabhaengig ausgewuerfelte Welten
+(`build_determinized_forest`, vorhanden, `net_mcts.rs` um `:2750`) gesucht und die Wurzelwerte
+gemittelt. Begruendung: die Einzelwelt-Suche ist ueber Welten instabil
+(`PREREG_deep_search_disagreement_precheck.md`, dort @5000 gemessen); Mitteln senkt genau diese
+Streuung, kostet aber nur dort, wo die Wahl kippen kann. Die fruehere Messung "k > 1 schlechter"
+(`:2700ff.`) teilte das GLEICHE Sims-Budget auf alle Zuege auf; hier geht Zusatzbudget gezielt
+an knappe Zuege.
+
+**Offen im Bau (vor dem Lauf hier festlegen):** Knappheitsmass (Vorschlag: Abstand der beiden
+besten Wurzelkinder in completed-Q oder in der Gumbel-Bewertung), Schwelle, k, Sims je
+Zusatzwelt, Aggregation (Mittel der completed-Q je Kind).
+
+**Messung** (Nutzer 2026-11-30: *"das machen wir mit dem entity netz"*): erst nach Stufe 1, mit
+dem neuen Entity-Netz g1 unter der Gumbel-Suche gegen dasselbe mit Ast W, @400, gepaart, Blockgroesse 5,
+2 Seeds, SPRT wie Tor 1. Zwei Arme: (W1) Zusatzbudget obendrauf, (W2) gleiches mittleres Budget
+je Partie (Basis bekommt entsprechend mehr Sims). Berichtet werden zusaetzlich: Anteil knapper
+Zuege (n, Grundmenge Drafting-Entscheide, Einheit Anteil), Wanduhr je Partie, die sechs
+Standard-Kennzahlen. Traegt W2, geht Ast W in die Erzeugung der Generationen; traegt nur W1, ist
+es eine Kostenfrage (Nutzer-Entscheid).
+
+## par.5 Stufe 0b: tract 0.23 nach main
+
+Branch `tract-0.23` nach main, damit die Erzeugung mit dem Entity-Netz bezahlbar ist (par.2.1).
+Tessa spielt als eingefrorenes Artefakt `models/frozen_champions/v35-b16` mit eigenem Wheel und
+ist davon unberuehrt; die Paritaets-Fixture `net_parity_champion.txt` wird auf dem neuen Wheel
+neu gesetzt (Nutzer-Entscheid). Gemessen wird danach die Kostenzahl je Partie @400 fuer
+Entity und `fs_2d`, ins Artefakt und nach `docs/measured_runtimes.md`.
+
+## par.6 Stufe 1: erste Generation aus dem korrigierten Tessa-Korpus
+
+- **Korrektur des Korpus:** Start-Records (Fehler 1) werden VERWORFEN, nicht umgelabelt: ihr
+  Policy-Ziel stammt aus einer Suche mit falschen Priors (HERLEITUNG). Stapelzug-Records werden
+  auf den K2-Aktionsraum abgebildet, wo das eindeutig geht (Wahlzug = Aufhoeren plus Wahl),
+  sonst verworfen. Wie viele Records das sind, wird gezaehlt und hier nachgetragen (n, Grundmenge
+  Entscheide, Einheit Records).
+- **Netz:** `MosaicEntityNet`, ueberwacht auf dem korrigierten Korpus, alle Dateien
+  Policy-Traeger (b16-Lehre, STATUS Abschnitt 3). Eingang nach K3, Aktionsraum nach K2.
+  Auswahl am Val-Minimum (Brier), Rezeptdatei statt Flag-Liste.
+- **Koepfe (Kartierung 2026-11-30, ENTSCHIEDEN: Nutzer "lass gegnerpunkte drinnen. der kostet
+  nicht viel"; Kopf-Satz policy, value, points, opp_points):** die Engine liest
+  policy, value, moon, points nach POSITION (`out[0..3]`, `engine/src/net.rs:488-491`, geprueft),
+  ownership und opp_points per Erkennung (`detect_own_head`/`detect_opp_head`, `net.rs:383-385`). **Nutzer 2026-11-30 zu "moon mit Gewicht 0 mitschleppen":
+*"das ist eine kruecke"*. Daher K7:** die Engine liest die Ausgaenge nach NAMEN statt nach
+Position (`net.rs`, `net_ort.rs`, Kopfliste im Vertragshash `lib.rs`), `moon` wird optional
+(fehlt er: kanonische Reihenfolge, wie ein Gleichverteilungs-Kopf). Das neue Netz hat keinen
+Mondkopf mehr. Begruendung: bei aktiven Zusatzknoten (414er-Netze) entscheidet der Mondknoten
+(IDs 406-410), der Kopf wird nur gelesen, wo `moon_order_node_applies` NICHT greift
+(`net_mcts.rs:3430`, `game.rs:746-751`, geprueft); dass er dort nichts beitraegt, ist HERLEITUNG.
+Abnahme K7: Tessa ueber die Paritaets-Fixture bitgleich. Bau nach K2-K4, zusammen mit dem
+Loeschen des toten Python-Codes.
+  Tessa: ownership_weight 0,0, moon_loss_weight 0,0, opp_points_head an, kein endgame
+  (`models/manifest_train_v35-b16_20261009_041044.json`, geprueft); `entity-g1`: moon_loss_weight
+  1,0 auf ein No-Op-Label (Manifest `entity-g1_20261123_012142`, geprueft; No-Op laut
+  `train.py:626-633`, Agenten-Befund). Vorschlag: ohne ownership, endgame und (nach K7) moon;
+  points und opp_points behalten (Hilfsziele, opp_points Grundlage
+  spaeterer Stoer-Knoepfe). Die Rust-Tests, die vom Champion ownership/opp_points verlangen
+  (`net_batcher.rs:486-490`, `net_mcts.rs` um 16670/16969/17303, Agenten-Befund), werden erst bei
+  einer Promotion angepasst.
+- **Diagnose (kein Tor):** g1 @400 gegen Tessa @400, gepaart, Blockgroesse 5.
+
+## par.7 Stufe 2: Generationen
+
+Je Generation: Self-Play mit dem aktuellen Entity-Stand unter der Gumbel-Suche @400 und K6
+(falls par.4 positiv), Training auf dem Fenster, dann:
+
+- **Tor:** gepaart gegen die Vorgeneration @400 (wie Tor 1).
+- **Fortschrittsmarke:** gepaart gegen Tessa @400, Blockgroesse 5, Kennzahl Siegquote und
+  Margin in Punkten je Partie.
+- **Tessa eingeholt:** Block-z gegen Tessa >= 0 bei mindestens 400 Partien.
+- **Tessa geschlagen:** Block-z >= +1,96 bei mindestens 400 Partien; dann Promotion nach
+  `/mosaic-champion-promotion`.
+- **Keine Abbruchregel** (Nutzer 2026-11-30: *"die abbruchregel lass mal aussen vor"*).
+
+Generationszahl bis Tessa ist die gesuchte Groesse; keine Schaetzung hier.
+
+In jedem Messbericht: die sechs Standard-Kennzahlen (CLAUDE.md), `laufzeit`-Block im Artefakt.
+
+## par.8 Bewusst nicht Teil
+
+Wertziel-Varianten, EMA, Tree Reuse (in v35 ohne Hebel, STATUS Abschnitt 3); neue Koepfe
+(Regel "keine neuen Koepfe"); PPO-Bausteine (Margin-Belohnung, Potentiale), die es in der
+Suchschleife nicht gibt; ISMCTS mit k > 1 auf allen Zuegen (gemessen schlechter bei niedrigen
+Sims, `:2700ff.`; die Variante nur bei knappen Zuegen ist Ast W, par.4b); ein Aktions-Encoder, der legale Zuege ueber ihre
+Entitaeten bewertet, waere ein neuer Policy-Kopf (Regel "keine neuen Koepfe"), der Aktionsraum ist
+schon in Teilentscheide zerlegt (Mond-Reihenfolge, Rotation, Rueckgabe-Kopf; 414 IDs).
+Ein Knopf ausserhalb dieser Prereg geht erst nach einer Generation mit sauberer Zuordnung.
+
+## par.9 Offene Nutzer-Entscheide
+
+1. Anker bei ROT (par.3): neues Leitersegment oder K2 fuer die Heuristik abschalten.
+2. Paritaets-Fixture nach tract 0.23 neu setzen (par.5).
+3. Fenster der ersten Generation und der Folgegenerationen: wird vor Stufe 1 im Detail
+   angesehen (Nutzer 2026-11-30: *"das fenster muessen wir uns noch im detail ansehen"*).
+   Optionen bisher: nur der korrigierte Tessa-Korpus, oder zusaetzlich das v35-b09-Fenster
+   (wie `entity-g1`).
+
+## par.10 Ergebnis
+
+### par.10.1 K1 gebaut (2026-11-30, nicht committet)
+
+- `net_mcts.rs`: `start_placement_priors` rechnet aus der Ego-Sicht des Setzenden
+  (`start_placement_ego_state`, gleiche Bauform wie `batch_env.rs`); `self_play.rs`:
+  Start-Record `player` = Setzender, Record-Zustand aus seiner Sicht, `valid_moves` aus dem
+  echten Zustand (`start_record_state_json`). Warum auch der Zustand: das Training baut die
+  Merkmale aus `state.current_player`, das Wertziel aus `player` (`engine/py/corpus_dataset.py`,
+  Agenten-Befund); so gilt `player == state.current_player` fuer jeden Record-Typ, Python
+  unveraendert. `tools/selfplay_diversity_report.py` liest den Startspieler aus dem ersten
+  Nicht-Start-Record.
+- Tests: `start_placement_priors_use_the_placing_players_view`,
+  `start_records_belong_to_the_placing_player`; `cargo test --release` 897 gruen, 0 rot,
+  23 ignoriert (Agenten-Lauf); examples/benches kompilieren.
+- Paritaets-Fixture neu: `f9892cce9c5176f0` -> `3c55ee4cefc11492` (Nutzer: uebernehmen). Laut
+  Gegenprobe des Agenten nur aus dem Format der Start-Records, die Zuege des Default-Pfads
+  unveraendert.
+- Anker `hv4_anchor`: Drift zuerst ROT an Schritt 0, Feld `/player` (10 erste Startsetzungen).
+  Nutzer-Entscheid "Altformat umrechnen": `tools/verify_frozen_heuristic.py`
+  (`upgrade_start_records_k1`, nur Drift-Modus) rechnet die Probe-Records um, Vergleich danach
+  streng. Ergebnis (2026-11-30, selbst gefahren): Drift GRUEN, 1.763 von 1.763 Schritten, 10
+  Records umgerechnet (`evaluations/artifacts/frozen_verify_hv4_anchor.json`); Konservierung
+  `--venv` GRUEN (`frozen_verify_hv4_anchor_venv.json`). Die Leiter bleibt.
+- Der Tessa-Korpus behaelt das Altformat; die Korrektur geschieht in Stufe 1 (par.6).

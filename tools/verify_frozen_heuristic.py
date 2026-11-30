@@ -80,6 +80,47 @@ def _build_venv(artifact: pathlib.Path) -> pathlib.Path:
     return py
 
 
+def _is_start_record(rec: dict) -> bool:
+    return any((pe.get("action") or {}).get("is_start") for pe in rec.get("policy") or [])
+
+
+def upgrade_start_records_k1(records: list) -> int:
+    """Rechnet Start-Records einer Probe aus der Zeit VOR K1 ins heutige Format um.
+
+    K1 (`evaluations/PREREG_entity_search_generations.md` par.3, 2026-11-30): die
+    erste Startplatte setzt der Nicht-Startspieler; sein Record traegt seitdem
+    `player` = Setzender und den Zustand aus seiner Sicht
+    (`state.current_player` = Setzender). Vorher trugen BEIDE Start-Records einer
+    Partie den Startspieler. Erkennung des Altformats: die ersten zwei
+    Start-Records einer Partie (gleiche `game_id`) haben denselben `player`.
+    Dann wird im ersten `player` und `state.current_player` auf den anderen
+    Spieler gesetzt. Die Zuege selbst bleiben unberuehrt; alles andere wird
+    weiter streng verglichen. Nur im Drift-Modus anwenden: im --venv-Modus
+    schreibt das Artefakt-Wheel selbst noch das Altformat. Rueckgabe: Zahl der
+    umgerechneten Records.
+    """
+    first_by_game: dict = {}
+    pairs = []
+    for i, rec in enumerate(records):
+        if not _is_start_record(rec):
+            continue
+        gid = rec.get("game_id")
+        if gid not in first_by_game:
+            first_by_game[gid] = i
+        elif first_by_game[gid] is not None:
+            pairs.append((first_by_game[gid], i))
+            first_by_game[gid] = None
+    n = 0
+    for i, j in pairs:
+        a, b = records[i], records[j]
+        if a.get("player") is not None and a.get("player") == b.get("player"):
+            placer = 1 - int(a["player"])
+            a["player"] = placer
+            a["state"]["current_player"] = placer
+            n += 1
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--artifact-dir", required=True)
@@ -158,6 +199,13 @@ def main() -> int:
         findings, all_same = [], True
         for rf, nf in zip(ref, new):
             ra, rb = load_records(rf), load_records(nf)
+            # Nutzer-Entscheid 2026-11-30 (K1, "Altformat umrechnen"): die Probe stammt
+            # von vor K1; ihre Start-Records werden ins heutige Format umgerechnet und
+            # danach streng verglichen. Nicht im --venv-Modus (Altformat-Wheel).
+            upgraded = 0 if a.venv else upgrade_start_records_k1(ra)
+            if upgraded:
+                print(f"    K1: {upgraded} Start-Records der Probe ins heutige Format umgerechnet",
+                      flush=True)
             # Nutzer-Entscheid 2026-09-13 ("Vorschlag d umsetzen"): der Vergleich ist
             # aufwaerts-tolerant. Felder, die der NEUE Lauf zusaetzlich schreibt und
             # die der eingefrorenen Probe fehlen, sind ein additiver Zuwachs und
@@ -172,6 +220,7 @@ def main() -> int:
             findings.append({"probe": rf.name, "schritte": len(ra), "identisch": same,
                             "erste_abweichung": None if div is None else
                             {"schritt": div[0], "feld": div[1]},
+                            "k1_start_records_umgerechnet": upgraded,
                             "additive_felder_im_neuen_lauf": added_fields})
             print(f"  {'IDENTISCH ' if same else 'ABWEICHUNG'} {rf.name}  {len(ra)} Schritte",
                   flush=True)

@@ -22,6 +22,8 @@ sondern in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_
 
 **Nichts. Maschine frei, Projekt beendet (2026-11-28).** Letzter Lauf war Phase 1 von `PREREG_entity_closeout_arms.md` (abgebrochen in Arm C, Update 4549); kein python-Prozess, keine Kette, kein Wecker. Der Stand vom 2026-10-09 (Promotionskette v35-b16) steht in `../archive/history.md`.
 
+**WIEDERAUFNAHME 2026-11-30 (Nutzer):** neue Linie Entity-Netz unter der Gumbel-Suche @400, erste Generation aus dem korrigierten Tessa-Korpus, vorregistriert in `PREREG_entity_search_generations.md` (OFFEN). Vor jeder Erzeugung Stufe 0: Korrekturen K1-K6 (Startsetzungs-Sicht, Vorderseiten-Leck ueber die Aktionsliste, bekannte Stapelplatten im Suchpfad, Anzeige-Leck, Sichtpruefung, blindes Ziehen als Zufallsknoten). Stand: K1 gebaut, Anker-Drift und -Konservierung GRUEN nach Umrechnung der Alt-Start-Records (Prereg par.10.1); K2-K4 mit Anker-Variante A und K7 (Ausgaenge nach Namen, kein Mondkopf) offen. mosaic-rAI ist archiviert. Aufraeumen 2026-11-30 (Nutzer: "A und B"): nach Snapshot `1a36470f` (Dateien je Gruppe groessengleich darin geprueft) geloescht A = 1.508 PPO-Checkpoints (27,0 GB) in `evaluations/artifacts/ppo_*` und `closeout/C`, behalten `ppo_r2_k2/*_u03874.pth` und `ppo_k2_cont/*_u04374.pth`; B = 109 Dateien (0,85 GB) in `models/` (`ppo-p2-u949`, `entity_smoke_untrained`, `entity-g1-pv.pth`, Seeds `entity-s1-*` ausser `fs_entity-seed5_best` und `fs_2d-seed2_best`). Tote Verweise darauf nur noch in der beendeten PPO-Linie (`models/ppo_entity.recipe.json`, `tools/chains/ppo_*`, Default von `tools/probes/chip_allocation_probe.py`).
+
 ## 2. CHAMPION UND LEITER
 
 **Champion laut `models/champion.txt`: `v35-b16_brierbest`** (seit 2026-10-09 16:4x, par.22a), Spec

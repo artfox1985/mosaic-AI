@@ -9458,17 +9458,48 @@ fn start_rotation_action_id(rotation: u32) -> usize {
 /// log_softmax). Faellt der Netz-Aufruf durch, wird gleichverteilt -- die
 /// Suche laeuft dann ohne Prior-Information weiter, statt auszusteigen.
 ///
-/// PERSPEKTIVE, benannt statt stillschweigend: die Merkmale kommen aus dem
-/// UNVERAENDERTEN Zustand, also ego zu `state.current_player` -- und das ist
-/// bei der ersten Setzung der STARTSPIELER, waehrend der NICHT-Starter legt
-/// (`game.rs::apply_start_placement` erzwingt die Reihenfolge). Kein
-/// Versehen, sondern Deckungsgleichheit mit dem Trainingsziel:
-/// `self_play.rs::start_placement_step` schneidet seinen Record aus demselben
-/// Zustand und stempelt ihn mit `player = current_player`. Prior und Ziel
-/// liegen damit im SELBEN Bezugsrahmen; wer hier auf `pi` umstellt, muss den
-/// Record im selben Zug mitdrehen. Der BLATTWERT ist davon unberuehrt --
-/// `leaf_value` ist je Spieler indiziert, die Suche liest `leaf_value[pi]`.
+/// PERSPEKTIVE (Korrektur K1, `PREREG_entity_search_generations.md` par.3):
+/// die Merkmale kommen aus der Ego-Sicht des SETZENDEN Spielers `pi`
+/// ([`start_placement_ego_state`]). Bei der ersten Setzung legt der
+/// NICHT-Starter (`game.rs::apply_start_placement` erzwingt die Reihenfolge),
+/// waehrend `state.current_player` noch der Startspieler ist; bis zum
+/// 2026-11-30 las der Prior deshalb die Sicht des GEGNERS. Der Record dreht
+/// im selben Zug mit (`self_play.rs::start_placement_step`: `player` = `pi`,
+/// Zustand aus derselben Ego-Sicht), Prior und Ziel liegen weiter im SELBEN
+/// Bezugsrahmen. Setzt der Startspieler (`pi == current_player`), ist die
+/// Ego-Sicht der unveraenderte Zustand, Bestand byte-gleich. Der BLATTWERT
+/// ist davon unberuehrt -- `leaf_value` ist je Spieler indiziert, die Suche
+/// liest `leaf_value[pi]`.
 fn start_placement_priors(
+    net: &Net,
+    state: &GameState,
+    pi: usize,
+    candidates: &[StartPlacementCandidate],
+) -> Vec<f32> {
+    let ego = start_placement_ego_state(state, pi);
+    start_placement_priors_from_ego(net, &ego, candidates)
+}
+
+/// Ego-Sicht des setzenden Spielers `pi` fuer jede Netz-Auswertung der
+/// Startsetzung: `current_player = pi`, sonst unveraendert. Dieselbe Bauform
+/// wie `batch_env.rs::write_observation` ("Startsetzung des
+/// Nicht-Startspielers: Ego-Sicht des Setzenden"). Nur zum LESEN gedacht:
+/// der Zustand ist eine Sicht, kein spielbarer Zustand (mit
+/// `current_player = Nicht-Starter` drehte `apply_start_placement` die
+/// Reihenfolge um). Bei `pi == current_player` keine Kopie.
+pub(crate) fn start_placement_ego_state(state: &GameState, pi: usize) -> std::borrow::Cow<'_, GameState> {
+    if state.current_player == pi {
+        std::borrow::Cow::Borrowed(state)
+    } else {
+        let mut ego = state.clone();
+        ego.current_player = pi;
+        std::borrow::Cow::Owned(ego)
+    }
+}
+
+/// Rumpf von [`start_placement_priors`] auf einem Zustand, der BEREITS die
+/// Ego-Sicht des Setzenden ist.
+fn start_placement_priors_from_ego(
     net: &Net,
     state: &GameState,
     candidates: &[StartPlacementCandidate],
@@ -9625,7 +9656,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
             }
         })
         .collect();
-    let priors = start_placement_priors(net, &root_state, &candidates);
+    let priors = start_placement_priors(net, &root_state, pi, &candidates);
     for (k, p) in candidates.iter_mut().zip(priors.into_iter()) {
         k.prior = p;
     }
@@ -17077,6 +17108,70 @@ mod tests {
         let mut r2 = StdRng::seed_from_u64(1);
         let y = search_start_placement(&net, &game.state, pi, 32, false, &mut r2, &on).expect("Startsuche");
         assert_eq!(format!("{x:?}"), format!("{y:?}"));
+    }
+
+    /// K1 (`PREREG_entity_search_generations.md` par.3): die Priors der
+    /// Startsetzung kommen aus der Sicht des SETZENDEN Spielers. Erste Setzung
+    /// (Nicht-Starter legt, `current_player` = Starter): Merkmale und Priors
+    /// gleich denen eines Zustands mit `current_player = Setzender`, und die
+    /// Merkmale sind NICHT die des unveraenderten Zustands (sonst waere der
+    /// Test leer gruen). Zweite Setzung (Starter legt): Ego-Sicht = Zustand.
+    #[test]
+    fn start_placement_priors_use_the_placing_players_view() {
+        let net = champion_net_for_aggr();
+        let mut rng = StdRng::seed_from_u64(11);
+        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+        let mut game = Game::start(["A".into(), "B".into()], 0, ids, &mut rng);
+        let starter = game.state.current_player;
+        let non_starter = 1 - starter;
+        assert!(game.state.players[non_starter].start_tile_pending, "Testvoraussetzung");
+
+        let to_candidates = |state: &GameState, pi: usize| -> Vec<StartPlacementCandidate> {
+            crate::self_play::start_placement_kandidaten(state, pi)
+                .iter()
+                .map(|&(_s, tile_id, r, c, rot)| StartPlacementCandidate {
+                    tile_id,
+                    display_index: state.dome_display.iter().position(|t| t.tile_id == tile_id).unwrap_or(0),
+                    slot_row: r,
+                    slot_col: c,
+                    rotation: rot,
+                    prior: 0.0,
+                    visits: 0,
+                    q: 0.0,
+                })
+                .collect()
+        };
+
+        // Erste Setzung: der Nicht-Starter.
+        let mut by_hand = game.state.clone();
+        by_hand.current_player = non_starter;
+        let ego = start_placement_ego_state(&game.state, non_starter);
+        assert_eq!(ego.current_player, non_starter);
+        let f_ego = crate::features::features_for_net(&net, &ego);
+        assert_eq!(f_ego, crate::features::features_for_net(&net, &by_hand), "Ego-Sicht = Zustand mit current_player = Setzender");
+        assert_ne!(
+            f_ego,
+            crate::features::features_for_net(&net, &game.state),
+            "die Sicht des Setzenden muss sich von der des Starters unterscheiden"
+        );
+        let cands = to_candidates(&game.state, non_starter);
+        assert!(!cands.is_empty(), "Testvoraussetzung: Kandidaten vorhanden");
+        assert_eq!(
+            start_placement_priors(&net, &game.state, non_starter, &cands),
+            start_placement_priors_from_ego(&net, &by_hand, &cands),
+            "Priors des Nicht-Starters aus dessen Sicht"
+        );
+
+        // Zweite Setzung: der Starter; Ego-Sicht ist der Zustand selbst.
+        let (t, r, c, rot) = crate::self_play::choose_start_placement(&game.state, non_starter).expect("Setzung");
+        crate::game::apply_start_placement(&mut game.state, non_starter, t, r, c, rot).expect("Setzung greift");
+        assert!(matches!(start_placement_ego_state(&game.state, starter), std::borrow::Cow::Borrowed(_)));
+        let cands = to_candidates(&game.state, starter);
+        assert_eq!(
+            start_placement_priors(&net, &game.state, starter, &cands),
+            start_placement_priors_from_ego(&net, &game.state, &cands),
+            "Priors des Starters: Bestand"
+        );
     }
 
     // ── Klasse S, Modus B: lexikografischer Stoerer an der Wurzel (par.5c) ──
