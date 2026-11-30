@@ -504,7 +504,7 @@ function renderHintHighlights() {
     } else if (cand.type === 'choose_dome_slot') {
       mark(document.querySelector(`.dgtile[data-tile-id="${a.tile_id}"]`), cand);
       mark(document.querySelector(`#board${humanPi} .dslot[data-row="${a.slot_row}"][data-col="${a.slot_col}"]`), cand);
-    } else if (cand.type === 'choose_draw_stack_slot' || cand.type === 'dome_stack_peek') {
+    } else if (cand.type === 'choose_draw_stack_slot' || cand.type === 'dome_stack_peek' || cand.type === 'dome_stack_stop') {
       mark(document.getElementById('stack-picker-btn'), cand);
     } else if (cand.type === 'choose_moon_top' || cand.type === 'choose_return_first') {
       // Die zwei Reihenfolge-Knoten des Stapelzugs (2026-09-19). Sie betreffen
@@ -2038,6 +2038,10 @@ const sdiv = document.getElementById('scoring-display');
     lines.push(`<div class="le" style="padding:2px 0">📦 Vom Stapel ziehen</div>`);
   }
 
+  if(byType['dome_stack_stop']) {
+    lines.push(`<div class="le" style="padding:2px 0">📦 Aufhören und die gezogenen Platten aufdecken</div>`);
+  }
+
   if(byType['dome_stack']) {
     lines.push(`<div class="le" style="padding:2px 0">📦 Kuppelplatte vom Stapel wählen</div>`);
   }
@@ -2859,7 +2863,9 @@ function renderStackPeekState() {
   // eine gewoehnliche; die FARBEN stehen auf der Vorderseite und bleiben bis
   // zum Aufhoeren verdeckt.
   const backCards = pending.map((t, i) => {
-    const special = t.bonus > 0;
+    // K4: vor dem Aufhoeren liefert der Server unbekannte Platten nur mit Typ
+    // (`hidden`, `type`), ohne Vorderseite (serialize.rs state_to_view_json).
+    const special = t.hidden ? t.type === 'special' : t.bonus > 0;
     return `<div class="stack-back${special ? ' special' : ''}"
                  title="${i+1}. gezogene Platte - ${special ? 'Spezialfeld-Platte' : 'gewöhnliche Platte'}">
               ${special ? '⭐' : WILD_BACK_ICON}
@@ -2890,11 +2896,21 @@ function renderStackPeekState() {
   if(cancelBtn) cancelBtn.style.display = n > 0 ? 'none' : '';
 }
 
-// Aktion A, Schritt 2: aufhören -- alle bisher gezogenen Platten (bereits in
-// S.pending_stack_draw enthalten) werden jetzt sichtbar, 1 wählen + Rotation,
+// Aktion A, Schritt 2: aufhören -- K2/K4 (PREREG_entity_search_generations.md
+// par.3): "Aufhoeren" ist ein eigener Engine-Zug (/api/move/dome_stack_stop).
+// Erst seine Antwort traegt die Vorderseiten der gezogenen Platten; vorher
+// liefert der Server nur die Rueckseiten (Typ). Danach 1 wählen + Rotation,
 // dann Ziel-Kuppelfeld anklicken (submitDomePlacement).
-function stackStopAndChoose() {
+async function stackStopAndChoose() {
   if(!domeModal) return;
+  if((S.pending_stack_draw || []).length === 0) return;
+  const stopOffered = (S.valid_moves || []).some(m => m.type === 'dome_stack_stop');
+  if(!S.stack_draw_stopped && stopOffered) {
+    const d = await api('/move/dome_stack_stop', {});
+    if(!d.ok){ showError(d.error); return; }
+    S = d.state;
+    showTeacherFeedback(d.teacher_feedback);
+  }
   const n = (S.pending_stack_draw || []).length;
   if(n === 0) return;
   // Nutzer-Feedback 2026-08-07: in der Waehl-Phase gibt es kein Zurueck in

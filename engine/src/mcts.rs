@@ -302,7 +302,10 @@ fn move_priority(m: &SearchMove) -> i32 {
             Action::BonusChip(_) => 6,
             Action::Stone(_) => 4,
             Action::ChooseDomeSlot(_) | Action::ChooseDomeRotation(_) => 3,
-            Action::ChooseDrawStackSlot(_) | Action::DrawStackPeek => 2,
+            // K2: `StopDrawStack` ist ein Teilzug des Stapelzugs, dieselbe
+            // Prioritaet. Auf dem Heuristik-Pfad (Elo-Anker) unerreichbar,
+            // solange das Tor `stack_stop_node` der Heuristik-Seite aus ist.
+            Action::ChooseDrawStackSlot(_) | Action::DrawStackPeek | Action::StopDrawStack => 2,
             // Weg A / R3 (PREREG_moon_stack_order.md par.12.2,
             // PREREG_dome_return_order.md par.12.1): Teilzuege der jeweiligen
             // Hauptaktion, also dieselbe Prioritaet wie diese. Auf DIESEM Pfad
@@ -776,6 +779,12 @@ pub(crate) fn label_search_move(sm: &SearchMove, state: Option<&GameState>) -> (
             Action::DrawStackPeek => (
                 "dome_stack_peek",
                 "Stapel: verdeckt ziehen".to_string(),
+                "dome",
+                action_to_dict(a),
+            ),
+            Action::StopDrawStack => (
+                "dome_stack_stop",
+                "Stapel: aufhoeren und aufdecken".to_string(),
                 "dome",
                 action_to_dict(a),
             ),

@@ -58,6 +58,7 @@ EXAMPLES: list[tuple[dict, int]] = [
     ({"type": "use_chips", "pattern_row": 4}, 399),
     ({"type": "bonus_chip", "factory_index": 3}, 404),
     ({"type": "dome_stack_peek"}, 405),
+    ({"type": "dome_stack_stop"}, 414),  # K2, 2026-11-30
     # Weg A / R3 (2026-09-18): 406 + Farbindex (rot = 2), 411 + Ziehposition.
     ({"type": "choose_moon_top", "color": "rot"}, 408),
     ({"type": "choose_return_first", "draw_index": 2}, 413),
@@ -158,8 +159,13 @@ class ActionIdMirror(unittest.TestCase):
             {"type": "choose_return_first", "draw_index": 99}
         )
         self.assertEqual(gedeckelt, 413)
-        self.assertEqual(neural_net.NUM_ACTIONS, 414,
-                         "config.NUM_ACTIONS muss zum Aktionsraum passen (414)")
+
+    def test_stop_draw_stack_is_414_and_closes_the_space(self):
+        """K2 (PREREG_entity_search_generations.md par.3): "aufhoeren zu ziehen"
+        ist die ID 414, der Raum ist damit 415 breit."""
+        self.assertEqual(neural_net.action_to_id({"type": "dome_stack_stop"}), 414)
+        self.assertEqual(neural_net.NUM_ACTIONS, 415,
+                         "config.NUM_ACTIONS muss zum Aktionsraum passen (415)")
 
     def test_return_order_cap_matches_rust(self):
         """Der Deckel der Rueckgabe-Kandidaten steht in `self_play.rs`."""

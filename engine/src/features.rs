@@ -1315,11 +1315,25 @@ pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
         }
     }
     // Kuppelstapel-Maske -- siehe state_to_features (JSON-Pfad).
+    //
+    // K2/K3 (`PREREG_entity_search_generations.md` par.2.2 Leck (c)): vor dem
+    // Aufhoeren verriete die Maske per Differenz, WELCHE Designs verdeckt
+    // gezogen wurden. Deren Bits stehen darum auf 1 (sie gehoeren fuer den
+    // Ziehenden noch zur unbekannten Menge), ausser den Platten aus seinem
+    // eigenen Rueckgabeblock (`GameState::hidden_drawn_tile_ids`). Bei Tor aus
+    // und nach dem Aufhoeren ist die Liste leer (Bestand). Umgezogen aus
+    // `batch_env.rs::hide_drawn_plate_identities`; der JSON-Pfad liest dieselbe
+    // Maske aus `serialize.rs::dome_pool_mask`.
     {
         let mut mask = [0f32; 18];
         for t in &state.dome_tile_pool {
             if t.tile_id < mask.len() {
                 mask[t.tile_id] = 1.0;
+            }
+        }
+        for id in state.hidden_drawn_tile_ids() {
+            if id < mask.len() {
+                mask[id] = 1.0;
             }
         }
         for x in mask {
@@ -2016,7 +2030,7 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// Schritt (`net_mcts.rs::search_start_placement`), und "aufhoeren zu ziehen"
 /// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0),
 /// ebenso die Chip-Einzelwahl (Flag 880 und Indizes 881-901 bleiben 0).
-fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
+pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
     let flat_width = match layout {
         crate::net::InputLayout::Flat(n) => n,
         crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
@@ -2029,7 +2043,10 @@ fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Ve
         crate::net::InputLayout::PlanesPlusFlat { .. } => state_to_features_2d_direct(state),
         _ => state_to_features_direct(state),
     };
-    append_flat_blocks(&mut f, flat_width, state, crate::pending_stage::EnvStage::default());
+    // K2/K3: die Stapel-Stufe kommt seit dem Engine-Zug `StopDrawStack` aus dem
+    // `GameState` (`EnvStage::from_state`), damit Suche und `BatchEnv` denselben
+    // Eingang sehen. Bei Tor aus ist das `EnvStage::default()` (Bestand).
+    append_flat_blocks(&mut f, flat_width, state, crate::pending_stage::EnvStage::from_state(state));
     f
 }
 
@@ -2085,7 +2102,7 @@ pub const UNKNOWN_ACTION_ID: usize = 2;
 /// Oberflaeche, nie in `action_to_id` (geprueft 2026-09-12 an allen Aufrufern
 /// -- self_play.rs:5906/5982, net_mcts.rs:6600, corpus_dataset.py:1125/1314/
 /// 1326/1332; alle reichen `action_to_env_dict`- bzw. Record-Dicts herein).
-pub const KNOWN_ACTION_TYPES: [&str; 13] = [
+pub const KNOWN_ACTION_TYPES: [&str; 14] = [
     "pass",
     "end_tiling",
     "stone",
@@ -2103,7 +2120,25 @@ pub const KNOWN_ACTION_TYPES: [&str; 13] = [
     // ein 406er-Netz erzeugt sie nie (`GameState::extended_action_nodes`).
     "choose_moon_top",
     "choose_return_first",
+    // K2, 2026-11-30 (`PREREG_entity_search_generations.md` par.3): "aufhoeren
+    // zu ziehen", ID 414. Nur in Records von Seiten mit gesetztem
+    // `GameState::stack_stop_node`.
+    "dome_stack_stop",
 ];
+
+/// Engine-Aktions-ID von `Action::StopDrawStack` (K2): die erste ID hinter dem
+/// 414er-Raum, damit `NUM_ACTIONS` additiv auf 415 waechst
+/// (`project_2d_encoder_must_be_additive`). Netze mit 414 Ausgaengen haben
+/// dafuer keinen Eintrag; die Suche gibt ihnen ein virtuelles Logit
+/// (`net_mcts::policy_logit_for_id`).
+///
+/// NAMENSKOLLISION, aufgeloest 2026-11-30: `BatchEnv` (PPO) fuehrt denselben
+/// Zug unter der phasenueberladenen ID [`DRAW_STACK_STOP_ACTION_ID`] (172), so
+/// wie es die Stapelplatten-Wahl unter [`draw_stack_slot_action_id`] statt
+/// unter `action_to_id` fuehrt. Der agent_env-Typ `dome_stack_stop` ist in
+/// BEIDEN Raeumen derselbe Engine-Zug; `action_to_id` liefert 414, die
+/// BatchEnv-Maske (Breite 414) zeigt ihn auf 172.
+pub const DOME_STACK_STOP_ACTION_ID: usize = 414;
 
 /// Waechter gegen stille Aktions-ID-Kollisionen: ein Aktionstyp ohne Zweig in
 /// [`action_to_id`] ist ein Defekt, kein Laufzeitfall.
@@ -2207,6 +2242,8 @@ pub fn action_to_id(a: &Value) -> usize {
         "bonus_chip" => (401 + geti("factory_index")) as usize,
         // Aktion A, Schritt 1 (verdeckt ziehen) -- parameterlos, eigene feste ID.
         "dome_stack_peek" => 405,
+        // K2: "aufhoeren zu ziehen" (Engine-Zug `StopDrawStack`), parameterlos.
+        "dome_stack_stop" => DOME_STACK_STOP_ACTION_ID,
         // Weg A (`PREREG_moon_stack_order.md` par.12.2 Punkt 3): fuenf IDs, eine
         // je Farbe, in der Reihenfolge von `TileColor::NORMAL`. EINE ID-Familie
         // fuer ALLE Stufen des Knotens (oben, dann Mitte) -- genau wie die vier
@@ -2324,24 +2361,24 @@ pub fn draw_stack_slot_from_action_id(id: usize) -> Option<(usize, usize, usize)
     Some((k / 9, (k % 9) / 3, k % 3))
 }
 
-/// Aktions-ID "aufhoeren zu ziehen" im Stapelzug, NUR fuer die gebuendelte
-/// Umgebung (`batch_env.rs`, PPO): 172, die erste ID hinter dem
-/// Stapel-Slot-Raum ([`draw_stack_slot_action_id`], 10..=171).
+/// Aktions-ID "aufhoeren zu ziehen" im Stapelzug in der gebuendelten Umgebung
+/// (`batch_env.rs`, PPO): 172, die erste ID hinter dem Stapel-Slot-Raum
+/// ([`draw_stack_slot_action_id`], 10..=171).
 ///
-/// Die Engine kennt diese Aktion nicht: dort beendet `ChooseDrawStackSlot`
-/// das Ziehen und waehlt zugleich Platte und Slot. `BatchEnv` trennt das in
-/// zwei Stufen, weil die Regel die Vorderseiten erst beim Aufhoeren aufdeckt
-/// (docs/engine_manual.md Abschnitt 4A); eine Policy, die Platte und Slot
-/// waehlt, soll sie dabei sehen, eine, die ueber "weiterziehen" entscheidet,
-/// nicht (`pending_stage.rs`, Abschnitt "Stufe Stapelwahl nach Aufhoeren").
-/// Im Zieh-Zustand sind in `BatchEnv` nur `DrawStackPeek` (405) und diese ID
-/// legal, nach ihr nur die Stapel-Slot-IDs.
+/// Seit K2 (2026-11-30) ist "aufhoeren" ein ENGINE-Zug (`Action::StopDrawStack`,
+/// Engine-ID [`DOME_STACK_STOP_ACTION_ID`] = 414); `BatchEnv` wendet genau
+/// diesen Zug an und zeigt ihn nach aussen weiter unter 172, damit Maske
+/// (Breite 414), ID-Strom und PPO-Checkpoints unveraendert bleiben (Test
+/// `env_observation_mask_and_id_stream_parity_k2`). Vorher trennte nur
+/// `BatchEnv` die zwei Stufen, die Engine legte sie in `ChooseDrawStackSlot`
+/// zusammen. Im Zieh-Zustand sind in `BatchEnv` nur `DrawStackPeek` (405) und
+/// diese ID legal, nach ihr nur die Stapel-Slot-IDs.
 ///
 /// PHASENUEBERLADEN wie [`draw_stack_slot_action_id`]: die ID liegt im
 /// `stone`-Bereich (10..=273), in dem waehrend eines Stapelzugs nie ein
 /// Stein-Zug legal ist (game.rs `drafting_actions_unpinned`, Zweig
-/// `pending_stack_draw`). [`action_to_id`] und `NUM_ACTIONS` (414) bleiben
-/// unberuehrt; Suche, Korpora und eingefrorene Netze sehen diese ID nie.
+/// `pending_stack_draw`). Suche, Korpora und eingefrorene Netze sehen diese ID
+/// nie; dort heisst derselbe Zug 414.
 /// Python-Spiegel: `tools/ppo/batch_env_api.py::DRAW_STACK_STOP_ACTION_ID`.
 pub const DRAW_STACK_STOP_ACTION_ID: usize = DRAW_STACK_SLOT_ACTION_ID_BASE + DRAW_STACK_SLOT_ACTION_IDS;
 const _: () = assert!(DRAW_STACK_STOP_ACTION_ID == 172, "Python-Spiegel nachziehen");
@@ -3423,6 +3460,9 @@ mod tests {
         }
         record("choose_return_first", return_first_ids);
 
+        // K2 (2026-11-30): "aufhoeren zu ziehen", eine feste ID hinter 413.
+        record("dome_stack_stop", vec![action_to_id(&json!({"type": "dome_stack_stop"}))]);
+
         for i in 0..ranges.len() {
             for j in (i + 1)..ranges.len() {
                 let (name_a, lo_a, hi_a) = ranges[i];
@@ -3489,6 +3529,7 @@ mod tests {
                 Action::Stone(_) => "Stone",
                 Action::ChooseDomeSlot(_) => "ChooseDomeSlot",
                 Action::DrawStackPeek => "DrawStackPeek",
+                Action::StopDrawStack => "StopDrawStack",
                 Action::ChooseDrawStackSlot(_) => "ChooseDrawStackSlot",
                 Action::ChooseDomeRotation(_) => "ChooseDomeRotation",
                 Action::ChooseMoonTop(_) => "ChooseMoonTop",
@@ -3518,6 +3559,8 @@ mod tests {
                 rotation: 0,
             }),
             Action::DrawStackPeek,
+            // K2 (2026-11-30).
+            Action::StopDrawStack,
             Action::ChooseDrawStackSlot(DrawFromStackMove {
                 chosen_id: 0,
                 slot_row: 2,
@@ -3536,7 +3579,7 @@ mod tests {
         let labels: BTreeSet<&'static str> = samples.iter().map(variant_label).collect();
         assert_eq!(
             labels.len(),
-            9,
+            10,
             "jede Action-Variante braucht genau eine Beispielaktion (gefunden: {labels:?})"
         );
 

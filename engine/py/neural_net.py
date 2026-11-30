@@ -981,6 +981,8 @@ KNOWN_ACTION_TYPES = (
     # PREREG_dome_return_order.md par.12.7).
     "choose_moon_top",
     "choose_return_first",
+    # K2, 2026-11-30 (PREREG_entity_search_generations.md par.3).
+    "dome_stack_stop",
 )
 
 
@@ -1071,6 +1073,10 @@ def action_to_id(action: dict) -> int:
 
     if t == "dome_stack_peek":
         return 405
+
+    if t == "dome_stack_stop":
+        # K2: "aufhoeren zu ziehen" (Engine-Zug StopDrawStack), parameterlos.
+        return 414
 
     if t == "choose_moon_top":
         # Weg A: fuenf IDs, eine je Farbe, Reihenfolge wie COLOR_MAP

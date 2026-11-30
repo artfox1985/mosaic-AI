@@ -11,7 +11,8 @@ Endpoints:
   POST /api/move/stone        — Stein-Zug (Aktion B/C)
   POST /api/move/dome                — Kuppelplatte aus Ablage (Aktion A)
   POST /api/move/dome_stack_peek     — Aktion A Schritt 1: verdeckt ziehen (-1Pkt, endet Zug nicht)
-  POST /api/move/dome_stack_choose   — Aktion A Schritt 2: aufhören + Platte wählen (beendet Zug)
+  POST /api/move/dome_stack_stop     : Aktion A: aufhoeren, Vorderseiten aufdecken (K2/K4, endet Zug nicht)
+  POST /api/move/dome_stack_choose   : Aktion A Schritt 2: (ggf. aufhören +) Platte wählen (beendet Zug)
   POST /api/move/bonus_chip   — Bonusplättchen nehmen (Aktion D)
   POST /api/move/start_tile   — Startkachel platzieren (Vorbereitung)
   POST /api/tiling            — Tiling-Aktion (Phase 2)
@@ -366,6 +367,14 @@ def _rust_active() -> bool:
 def _rust_state() -> dict:
     return _json.loads(_rust.state_json())
 
+def _rust_view_state() -> dict:
+    """K4 (PREREG_entity_search_generations.md par.3): ANZEIGE-Sicht fuer das
+    Frontend. Vor dem Aufhoeren stehen unbekannte gezogene Stapelplatten nur
+    mit Typ darin, und `valid_moves` hat keine Wahlzuege
+    (`serialize.rs::state_to_view_json`). Intern liest der Server weiter
+    `_rust_state()` (vollstaendig)."""
+    return _json.loads(_rust.state_view_json())
+
 def _rust_flush_log() -> None:
     global _rust_logged
     if _game_log_path is None or _rust is None:
@@ -381,7 +390,7 @@ def _rust_flush_log() -> None:
             pass
 
 def ok() -> dict:
-    return {"ok": True, "state": _rust_state()}
+    return {"ok": True, "state": _rust_view_state()}
 
 def err(msg: str) -> dict:
     return {"ok": False, "error": msg}
@@ -542,6 +551,8 @@ def _teacher_move_key(typ: str, desc: str):
         return ("dome_stack", m.group("r"), m.group("c")) if m else None
     if typ == "dome_stack_peek":
         return ("dome_stack_peek",)
+    if typ == "dome_stack_stop":
+        return ("dome_stack_stop",)
     if typ == "bonus_chip":
         m = _T_BONUS_DESC_RE.search(desc or "")
         return ("bonus_chip", m.group("fid")) if m else None
@@ -576,6 +587,8 @@ def _teacher_played_key(kind: str, **f):
         return ("dome_stack", str(f["slot_row"]), str(f["slot_col"]))
     if kind == "dome_stack_peek":
         return ("dome_stack_peek",)
+    if kind == "dome_stack_stop":
+        return ("dome_stack_stop",)
     if kind == "bonus_chip":
         return ("bonus_chip", str(f["factory_id"]))
     raise ValueError(kind)
@@ -658,6 +671,9 @@ def _teacher_action_params(typ: str, desc: str) -> dict | None:
             return None
         return {"slot_row": int(m.group("r")), "slot_col": int(m.group("c"))}
     if typ == "dome_stack_peek":
+        return {}
+    # K2: "aufhoeren" markiert kein Feld, wie `dome_stack_peek`.
+    if typ == "dome_stack_stop":
         return {}
     # Die beiden Suchknoten des Stapelzugs (2026-09-19, Nutzer-Auftrag "bau die
     # knoten auch fuer den lehrer modus ein"). Ihre Beschriftungen kommen aus
@@ -913,6 +929,14 @@ def new_game():
         ])
     except OSError as e:
         return jsonify(err(f"Spiel-Log konnte nicht angelegt werden: {e}"))
+
+    # K2/K4 (PREREG_entity_search_generations.md par.3): "aufhoeren zu ziehen"
+    # ist fuer jeden menschlichen Sitz ein eigener Schritt (Vorderseiten erst
+    # danach). Die KI-Seite bleibt hier aus: die Netz-KI setzt ihr Tor je Zug
+    # selbst (py.rs `ai_drafting_net_step`), die Heuristik-KI spielt den alten
+    # zusammengelegten Wahlzug.
+    for _pi in (0, 1):
+        new_rust.set_stack_stop_node(_pi, _pi != new_ai_player)
 
     # Ab hier kann nichts mehr scheitern: globale Umstellung in einem Zug.
     _rust, _rust_logged, _game_log_path = new_rust, 0, new_log_path
@@ -1242,6 +1266,30 @@ def move_dome_stack_peek():
         res = ok()
         res['type'] = typ
         fb = _teacher_feedback_from_snapshot(pre_analysis, "dome_stack_peek", _teacher_played_key("dome_stack_peek"))
+        if fb:
+            res["teacher_feedback"] = fb
+        return jsonify(res)
+    except Exception as e:
+        return jsonify(err(str(e) or "Zug abgelehnt."))
+
+
+@app.route('/api/move/dome_stack_stop', methods=['POST'])
+def move_dome_stack_stop():
+    """K2/K4: aufhoeren zu ziehen. Deckt die Vorderseiten der gezogenen Platten
+    auf (die Antwort traegt sie in `state.pending_stack_draw`), beendet den Zug
+    NICHT -- danach folgt move_dome_stack_choose."""
+    if (e := _require_game()) is not None:
+        return e
+    if not _both_start_placed():
+        return jsonify(err("Startkacheln fehlen."))
+    if (e := _human_turn_guard()) is not None:
+        return e
+    try:
+        pre_analysis = _teacher_pre_move_snapshot()
+        _rust.apply_dome_stack_stop()
+        _flush_game_log()
+        res = ok()
+        fb = _teacher_feedback_from_snapshot(pre_analysis, "dome_stack_stop", _teacher_played_key("dome_stack_stop"))
         if fb:
             res["teacher_feedback"] = fb
         return jsonify(res)
@@ -1898,12 +1946,12 @@ def ai_start_tile():
     if _ai_player is None:
         return jsonify(err("KI-Spieler nicht gesetzt"))
     if _rust.both_start_placed():
-        return jsonify({"ok": True, "state": _rust_state(), "skipped": True})
+        return jsonify({"ok": True, "state": _rust_view_state(), "skipped": True})
     vm = _rust_state().get("valid_moves", [])
     pending = vm[0].get("player") if vm and vm[0].get("type") == "start_tile_pending" else None
     if pending != _ai_player:
         # Noch nicht die KI dran (Nicht-Startspieler zuerst) → warten.
-        return jsonify({"ok": True, "state": _rust_state(), "skipped": True})
+        return jsonify({"ok": True, "state": _rust_view_state(), "skipped": True})
     try:
         res = _json.loads(_rust.ai_start_tile_json(_ai_player))
     except Exception as e:

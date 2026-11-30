@@ -212,6 +212,11 @@ pub fn validate_draw_stack_peek(state: &GameState) -> Option<String> {
     if state.dome_tile_pool.is_empty() {
         return Some("Kein Stapel mehr vorhanden.".into());
     }
+    // K2: nach dem Aufhoeren wird nicht weitergezogen. Bei Tor aus ist das
+    // Flag nie gesetzt (Bestand).
+    if state.stack_draw_stopped {
+        return Some("Bereits aufgehoert zu ziehen -- jetzt eine gezogene Platte waehlen.".into());
+    }
     None
 }
 
@@ -227,10 +232,21 @@ pub fn execute_draw_stack_peek(state: &mut GameState) -> Result<(), String> {
     // Wissensstand nachziehen, BEVOR die Platte weg ist (par.7 Variante A):
     // ist das unbekannte Praefix leer, frisst die Ziehung eine Position des
     // aeltesten bekannten Blocks.
+    // K3: Herkunft VOR dem Ziehen feststellen (danach hat
+    // `note_dome_pool_draw_from_top` den Block schon gekuerzt). Bekannt ist die
+    // Platte nur, wenn sie aus dem EIGENEN Rueckgabeblock kommt.
+    let known = state.dome_pool_top_returner() == Some(pi);
+    if state.pending_stack_draw.is_empty() {
+        state.clear_stack_draw_meta();
+    }
     state.note_dome_pool_draw_from_top();
     let tile = state.dome_tile_pool.remove(0);
     let typ = if tile.is_special_type() { "Special" } else { "Wild" };
+    // Parallelitaet herstellen, falls ein Aufrufer `pending_stack_draw` von
+    // Hand gefuellt hat (Tests, Alt-JSON): fehlende Eintraege = unbekannt.
+    state.pending_stack_draw_known.resize(state.pending_stack_draw.len(), false);
     state.pending_stack_draw.push(tile);
+    state.pending_stack_draw_known.push(known);
     let (name, score, n) = {
         let p = &state.players[pi];
         (p.name.clone(), p.score, state.pending_stack_draw.len())
@@ -321,6 +337,8 @@ pub fn execute_draw_from_stack(state: &mut GameState, m: &DrawFromStackMove) -> 
         None => return Err("gewählte Kachel nicht gezogen".into()),
     }
     let drawn = std::mem::take(&mut state.pending_stack_draw);
+    // K2/K3: Ende des Stapelzugs, Herkunft und Aufhoeren-Flag zuruecksetzen.
+    state.clear_stack_draw_meta();
     let mut chosen = None;
     let mut rest: std::collections::HashMap<usize, crate::dome::DomeTile> = std::collections::HashMap::new();
     for t in drawn {
@@ -427,6 +445,38 @@ pub fn execute_take_bonus_chip(state: &mut GameState, m: &TakeBonusChipMove) -> 
 /// Felder.
 pub fn can_draw_stack_peek(state: &GameState) -> bool {
     validate_draw_stack_peek(state).is_none()
+}
+
+/// K2-Tor des Spielers am Zug (`GameState::stack_stop_node`).
+pub fn stack_stop_node_applies(state: &GameState) -> bool {
+    state.stack_stop_node[state.current_player]
+}
+
+/// Ist `Action::StopDrawStack` gerade legal? Tor an, laufender Stapelzug vor
+/// dem Aufhoeren, keine spaetere Stufe offen, und nach dem Aufhoeren existiert
+/// eine Wahl. Die letzte Bedingung wird OHNE Vorderseiten gerechnet: eine Wahl
+/// (Platte, Slot) besteht genau dann, wenn der Spieler noch eine Kuppel legen
+/// darf und ein Slot frei ist, denn Rotation 0 ist fuer jede Platte legal
+/// (`dome.rs::check_rotation`) und `return_order` wird kanonisch gebildet
+/// (`generate_draw_stack_moves`). Die Gleichheit mit "Wahlliste nicht leer"
+/// bewacht ein `debug_assert` und der Test `stop_legality_matches_choice_list`.
+pub fn can_stop_draw_stack(state: &GameState) -> bool {
+    if !stack_stop_node_applies(state)
+        || state.pending_stack_draw.is_empty()
+        || state.stack_draw_stopped
+        || state.pending_dome_choice.is_some()
+        || state.pending_return_order.is_some()
+    {
+        return false;
+    }
+    let player = &state.players[state.current_player];
+    let ok = player.can_place_dome_tile(state.round_number) && !player.dome_grid.empty_slots().is_empty();
+    debug_assert_eq!(
+        ok,
+        !generate_draw_stack_moves(state).is_empty(),
+        "Stop-Legalitaet weicht von der Wahlliste ab"
+    );
+    ok
 }
 
 /// Rotationen, die für diese (gewählte Stapel-Kachel, Slot)-Kombination
@@ -864,6 +914,10 @@ fn filter_actions_by_dome_dice_pin(state: &GameState, pin: &DomeDicePin, actions
             return Vec::new();
         };
         // KEIN `DrawStackPeek` (E13): die Tiefe hat der Wuerfel festgelegt.
+        // K2 (Tor an, vor dem Aufhoeren): nur das Aufhoeren.
+        if stack_stop_node_applies(state) && !state.stack_draw_stopped {
+            return actions.iter().filter(|a| matches!(a, Action::StopDrawStack)).cloned().collect();
+        }
         // Nur Plaetze, auf denen die gewuerfelte Rotation legal ist.
         return actions
             .iter()
@@ -959,6 +1013,22 @@ fn drafting_actions_unpinned(state: &GameState) -> Vec<Action> {
     // EINEN durchgängigen Zug, der nicht mit anderen Aktionen verschachtelt
     // werden darf.
     if !state.pending_stack_draw.is_empty() {
+        // K2 (Tor an): vor dem Aufhoeren NUR weiterziehen oder aufhoeren --
+        // keine Wahl, deren Liste die Vorderseiten auswertet; nach dem
+        // Aufhoeren NUR die Wahl (die Peek-Pruefung lehnt dann ab). Bei Tor
+        // aus ist der Zweig unten Zeile fuer Zeile der Bestand.
+        if stack_stop_node_applies(state) && !state.stack_draw_stopped {
+            if can_draw_stack_peek(state) {
+                actions.push(Action::DrawStackPeek);
+            }
+            if can_stop_draw_stack(state) {
+                actions.push(Action::StopDrawStack);
+            }
+            if actions.is_empty() {
+                actions.push(Action::Pass);
+            }
+            return actions;
+        }
         if can_draw_stack_peek(state) {
             actions.push(Action::DrawStackPeek);
         }
@@ -1099,12 +1169,26 @@ impl Game {
                 );
             }
         } else if !self.state.pending_stack_draw.is_empty() {
-            if !matches!(action, Action::DrawStackPeek | Action::ChooseDrawStackSlot(_) | Action::Pass) {
+            if !matches!(
+                action,
+                Action::DrawStackPeek | Action::StopDrawStack | Action::ChooseDrawStackSlot(_) | Action::Pass
+            ) {
                 return Err(
                     "Laufender Stapel-Zug (Aktion A) muss zuerst abgeschlossen werden (weiterziehen oder waehlen)."
                         .into(),
                 );
             }
+            // K2 (Tor an): vor dem Aufhoeren keine Wahl, nach dem Aufhoeren
+            // kein Weiterziehen (das lehnt `validate_draw_stack_peek` ab).
+            if stack_stop_node_applies(&self.state)
+                && !self.state.stack_draw_stopped
+                && matches!(action, Action::ChooseDrawStackSlot(_))
+            {
+                return Err("Erst aufhoeren zu ziehen (Vorderseiten noch verdeckt), dann waehlen.".into());
+            }
+        }
+        if matches!(action, Action::StopDrawStack) && !can_stop_draw_stack(&self.state) {
+            return Err("Aufhoeren ist hier nicht moeglich (kein laufender Stapelzug, Tor aus oder keine Wahl).".into());
         }
         match action {
             Action::Stone(m) => {
@@ -1213,6 +1297,14 @@ impl Game {
                 execute_draw_stack_peek(&mut self.state)?;
                 // Beendet den Zug NICHT -- derselbe Spieler entscheidet als
                 // naechstes erneut (weiterziehen oder waehlen).
+            }
+            Action::StopDrawStack => {
+                // K2: Vorderseiten aufdecken (Flag), der Zug geht weiter mit
+                // der Wahl. Legalitaet oben vor jeder Mutation geprueft.
+                self.state.stack_draw_stopped = true;
+                let name = self.state.players[self.state.current_player].name.clone();
+                let n = self.state.pending_stack_draw.len();
+                self.state.log_event(format!("{name}: hoert auf zu ziehen ({n} Platte(n) aufgedeckt)"));
             }
             Action::ChooseDrawStackSlot(m) => {
                 if let Some(e) = validate_draw_from_stack(&self.state, m) {
@@ -1806,8 +1898,11 @@ mod tests {
             assert_eq!(id, 411 + pos);
             assert_eq!(Action::ChooseReturnFirst(id - 411), a);
         }
-        // Der Raum ist genau ausgefuellt: 413 ist die letzte ID.
-        assert_eq!(crate::net_mcts::NUM_ACTIONS, 414);
+        // Der Raum ist genau ausgefuellt: seit K2 (2026-11-30) ist 414
+        // (`dome_stack_stop`) die letzte ID.
+        let stop = crate::self_play::action_to_id_direct(&game.state, &Action::StopDrawStack);
+        assert_eq!(stop, 414);
+        assert_eq!(crate::net_mcts::NUM_ACTIONS, 415);
     }
 
     #[test]

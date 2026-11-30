@@ -264,6 +264,30 @@ impl PyGame {
         state_to_json(&self.game.state, self.scoring_confirmed).to_string()
     }
 
+    /// K4 (`PREREG_entity_search_generations.md` par.3): ANZEIGE-Sicht des
+    /// Spielers am Zug (`serialize::state_to_view_json`). Vor dem Aufhoeren
+    /// stehen unbekannte gezogene Platten nur mit Typ darin, und `valid_moves`
+    /// hat keine Wahlzuege. Fuer die Antworten an das Frontend; intern liest der
+    /// Server weiter `state_json`.
+    fn state_view_json(&self) -> String {
+        crate::serialize::state_to_view_json(&self.game.state, self.scoring_confirmed).to_string()
+    }
+
+    /// K2-Tor eines Sitzes setzen (`GameState::stack_stop_node`). Der Server
+    /// schaltet es fuer den menschlichen Sitz ein, damit "aufhoeren" ein eigener
+    /// Schritt ist und die Vorderseiten erst danach erscheinen. Die Netz-KI setzt
+    /// ihr Tor selbst (`ai_drafting_net_step`), die Heuristik-KI bleibt aus.
+    fn set_stack_stop_node(&mut self, player: usize, on: bool) -> PyResult<()> {
+        if player >= self.game.state.stack_stop_node.len() {
+            return Err(PyValueError::new_err(format!("Spieler {player} ungueltig")));
+        }
+        if !self.game.state.pending_stack_draw.is_empty() && self.game.state.current_player == player {
+            return Err(PyValueError::new_err("Tor nicht mitten im eigenen Stapelzug umschalten"));
+        }
+        self.game.state.stack_stop_node[player] = on;
+        Ok(())
+    }
+
     /// EXAKTES Zustands-JSON (`serialize::state_to_json_exact`): traegt die
     /// verdeckten Reihenfolgen und seit 2026-09-10 `dome_pool_known_blocks_exact`.
     /// Gebaut fuer den POST-Lauf der Kuppelstapel-Prereg (par.12): das Orakel
@@ -396,6 +420,13 @@ impl PyGame {
         Ok(if last.is_special_type() { "special".into() } else { "wild".into() })
     }
 
+    /// K2/K4: aufhoeren zu ziehen (`Action::StopDrawStack`). Danach sind die
+    /// Vorderseiten offen, es folgt `apply_dome_stack_choose`. Nur bei gesetztem
+    /// Tor des Spielers am Zug (`set_stack_stop_node`).
+    fn apply_dome_stack_stop(&mut self) -> PyResult<()> {
+        map_err(self.log_and_apply(&Action::StopDrawStack, json!({ "type": "dome_stack_stop" })))
+    }
+
     /// `return_order`: Reihenfolge, in der die NICHT gewählten gezogenen
     /// Platten zurück unter den Stapel gelegt werden (Regelwerk: "in
     /// beliebiger Reihenfolge") -- tile_ids, erstes Element zuerst
@@ -420,6 +451,13 @@ impl PyGame {
         return_order: Option<Vec<usize>>,
     ) -> PyResult<()> {
         map_err(check_rotation_value(rotation))?;
+        // K2/K4: hat der Spieler (Tor an) noch nicht aufgehoert, hoert diese
+        // Route fuer ihn auf ("aufhoeren und waehlen" in einem Aufruf, wie die
+        // Route immer hiess). Wer erst aufdecken will, ruft vorher
+        // `apply_dome_stack_stop`. Bei Tor aus No-Op.
+        if crate::game::can_stop_draw_stack(&self.game.state) {
+            map_err(self.log_and_apply(&Action::StopDrawStack, json!({ "type": "dome_stack_stop" })))?;
+        }
         let return_order = match return_order {
             Some(o) => o,
             None => {
@@ -1112,6 +1150,9 @@ impl PyGame {
         let pi = self.game.state.current_player;
         self.game.state.extended_action_nodes[pi] =
             net_mcts::net_supports_extended_action_nodes(net);
+        // K2-Tor: dieselbe Seitenregel wie die Spielschleife (self_play.rs,
+        // `unified_game_loop`). Die Netz-KI hoert damit als eigener Teilzug auf.
+        self.game.state.stack_stop_node[pi] = net_mcts::net_supports_stack_stop_node(net);
         let actions = drafting_actions(&self.game.state);
         if actions.is_empty() {
             return Ok(json!({

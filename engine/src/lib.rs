@@ -56,6 +56,8 @@ pub mod scoring;
 pub mod search_common;
 pub mod self_play;
 pub mod serialize;
+#[cfg(test)]
+mod stack_stop_tests;
 pub mod column_build;
 pub mod state;
 pub mod supply;
@@ -2797,11 +2799,21 @@ mod contract_stamp_tests {
     /// Die **Netz-Paritaets-Fixture wechselt diesmal**: `designs_ordered`
     /// (R2/P.16) ist ein neues RECORD-Feld, und die Fixture hasht Records
     /// (dieselbe Lage wie bei Abschnitt 16). Verhaltensaenderung ist das keine.
+    ///
+    /// **Neu gesetzt 2026-11-30** (vorher `6ef829e564c58bd5`), Anlass: K2
+    /// (`PREREG_entity_search_generations.md` par.3), `NUM_ACTIONS` 414 -> 415
+    /// (eine ID `dome_stack_stop` hinten angehaengt), sonst nichts. NACHGERECHNET
+    /// (Python, FNV-1a-64, 2026-11-30):
+    /// `INPUT_SIZE=888;NUM_PLANES_CHANNELS=79;PLANES_H=6;PLANES_W=6;NUM_ACTIONS=415;HEADS=policy,value,moon,points,opp_points,ownership`
+    /// ergibt `b0a3c90f88afa9de`; Gegenprobe mit 414 reproduziert
+    /// `6ef829e564c58bd5`. 414er-Netze bleiben spielbar: die Zusatzknoten
+    /// haengen an `net_mcts::EXTENDED_NODES_MIN_POLICY_WIDTH` (414), und
+    /// "aufhoeren" bekommt ein virtuelles Logit (`net_mcts::policy_logit_for_id`).
     #[test]
     fn contract_hash_matches_pinned_literal() {
         assert_eq!(
             contract_hash(),
-            "6ef829e564c58bd5",
+            "b0a3c90f88afa9de",
             "A2-Vertragshash hat sich veraendert -- Bestandschampions bekommen \
              andere Eingaben (siehe Testdoku)"
         );

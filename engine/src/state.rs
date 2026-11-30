@@ -92,6 +92,22 @@ pub struct GameState {
     /// gerade kein Stapel-Zug läuft. Reset bei `Action::DrawStack` (Wahl
     /// getroffen) und beim Rundenwechsel.
     pub pending_stack_draw: Vec<DomeTile>,
+    /// K3 (`PREREG_entity_search_generations.md` par.3): parallel zu
+    /// `pending_stack_draw`, `true` an Position i, wenn die i-te gezogene Platte
+    /// aus dem EIGENEN Rueckgabeblock des Ziehenden kam (er hat ihre Reihenfolge
+    /// selbst gewaehlt und kennt sie, `KnownPoolBlock`). Festgestellt in
+    /// `game::execute_draw_stack_peek` VOR dem Ziehen (Vorbild
+    /// `batch_env.rs::top_of_pool_returner`). Eine Platte aus einem FREMDEN
+    /// Block gilt als unbekannt (konservativ, benannte Grenze wie in
+    /// `batch_env.rs::hide_drawn_plate_identities`). Leer, wenn
+    /// `pending_stack_draw` leer ist. Fehlt ein Eintrag (Alt-JSON), gilt
+    /// "unbekannt" ([`GameState::drawn_plate_known`]).
+    pub pending_stack_draw_known: Vec<bool>,
+    /// K2: der Spieler am Zug hat in diesem Stapelzug aufgehoert
+    /// (`Action::StopDrawStack`); die Vorderseiten sind offen, nur noch die
+    /// Wahl ist legal. Nur bei gesetztem Tor `stack_stop_node` je erreicht.
+    /// Zurueckgesetzt, sobald `pending_stack_draw` geleert wird.
+    pub stack_draw_stopped: bool,
 
     /// Baustein B (zweistufiger Kuppel-Suchknoten): Stufe-1-Wahl (Kachel+Slot),
     /// die noch auf ihre Stufe-2-Rotation wartet. `None`, solange kein
@@ -132,6 +148,20 @@ pub struct GameState {
     /// der GUI-/Referee-/Replay-Pfad setzt es nicht und bleibt damit
     /// bitidentisch.
     pub extended_action_nodes: [bool; NUM_PLAYERS],
+
+    /// K2-Tor JE SPIELER (Anker-Variante A, `PREREG_entity_search_generations.md`
+    /// par.3, Nutzer 2026-11-30): `true` = der Stapelzug dieses Spielers hat den
+    /// eigenen Zug `Action::StopDrawStack`, vor dem Aufhoeren sind die
+    /// Vorderseiten verdeckt (Determinisierung, Netzeingang, UI-Sicht). `false`
+    /// = Zeile fuer Zeile der alte zusammengelegte Wahlzug (Aufhoeren und
+    /// Waehlen in `ChooseDrawStackSlot`). Gesetzt wie `extended_action_nodes`
+    /// fuer Netz-Seiten mit dem neuen Code (`self_play::unified_game_loop`,
+    /// `py.rs`, `batch_env.rs`), im GUI zusaetzlich fuer den menschlichen
+    /// Sitz (`py.rs::set_stack_stop_node`). Heuristik-Seiten und Sitze mit
+    /// eingefrorenen Workern (`referee.rs`) bleiben `false`. Wie
+    /// `extended_action_nodes` keine Spielregel, sondern Konfiguration:
+    /// `state_to_json` schreibt es nicht, `state_to_json_exact` schon.
+    pub stack_stop_node: [bool; NUM_PLAYERS],
 
     /// Klasse W des asymmetrischen Self-Plays (`PREREG_asymmetric_selfplay.md`
     /// par.2): Pin des laufenden erzwungenen Plattenzugs der Wuerfel-Seite.
@@ -206,6 +236,72 @@ impl GameState {
             return;
         }
         self.dome_pool_known_blocks.push(KnownPoolBlock { len, returner });
+    }
+
+    /// Herkunft der i-ten gezogenen Platte: `true` = aus dem eigenen
+    /// Rueckgabeblock des Ziehenden (K3). Fehlender Eintrag = unbekannt.
+    pub fn drawn_plate_known(&self, i: usize) -> bool {
+        self.pending_stack_draw_known.get(i).copied().unwrap_or(false)
+    }
+
+    /// K2/K3: sind die Vorderseiten der gezogenen Platten gerade verdeckt? Nur
+    /// bei gesetztem Tor des Spielers am Zug, waehrend eines laufenden
+    /// Stapelzugs und vor dem Aufhoeren. Bei Tor aus immer `false` (Bestand).
+    pub fn stack_faces_hidden(&self) -> bool {
+        !self.pending_stack_draw.is_empty()
+            && self.stack_stop_node[self.current_player]
+            && !self.stack_draw_stopped
+            && self.pending_dome_choice.is_none()
+            && self.pending_return_order.is_none()
+    }
+
+    /// `tile_id`s der gezogenen Platten, deren Vorderseite der Spieler am Zug
+    /// gerade NICHT kennt (leer, solange [`GameState::stack_faces_hidden`]
+    /// `false` ist). Bekannt sind nur Platten aus dem eigenen Rueckgabeblock.
+    pub fn hidden_drawn_tile_ids(&self) -> Vec<usize> {
+        if !self.stack_faces_hidden() {
+            return Vec::new();
+        }
+        self.pending_stack_draw
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !self.drawn_plate_known(*i))
+            .map(|(_, t)| t.tile_id)
+            .collect()
+    }
+
+    /// Bitmaske (Bit = `tile_id`) der gezogenen Platten, deren Vorderseite der
+    /// Ziehende vor dem Aufhoeren kennt (K3). 0, solange die Vorderseiten
+    /// nicht verdeckt sind -- nach dem Aufhoeren sind ohnehin alle offen.
+    pub fn known_drawn_mask(&self) -> u32 {
+        if !self.stack_faces_hidden() {
+            return 0;
+        }
+        let mut m = 0u32;
+        for (i, t) in self.pending_stack_draw.iter().enumerate() {
+            if self.drawn_plate_known(i) && t.tile_id < 32 {
+                m |= 1u32 << t.tile_id;
+            }
+        }
+        m
+    }
+
+    /// Herkunft der OBERSTEN Platte von `dome_tile_pool` (Pflege wie
+    /// [`GameState::note_dome_pool_draw_from_top`]): `None` = unbekanntes
+    /// Praefix oder leerer Pool, sonst der `returner` des aeltesten bekannten
+    /// Blocks. Spiegel von `batch_env.rs::top_of_pool_returner`.
+    pub fn dome_pool_top_returner(&self) -> Option<usize> {
+        if self.dome_tile_pool.is_empty() || self.dome_pool_unknown_prefix_len() > 0 {
+            return None;
+        }
+        self.dome_pool_known_blocks.first().map(|b| b.returner)
+    }
+
+    /// Ende eines Stapelzugs: gezogene Platten, ihre Herkunft und das
+    /// Aufhoeren-Flag zuruecksetzen (Wahl ausgefuehrt, Rundenwechsel).
+    pub fn clear_stack_draw_meta(&mut self) {
+        self.pending_stack_draw_known.clear();
+        self.stack_draw_stopped = false;
     }
 
     /// Alles wieder unbekannt (Spielaufbau, Neuaufbau des Pools, volles
@@ -298,7 +394,20 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
     // Determinisierung ein oeffentliches Merkmal neu.
     let top_special_before = state.dome_tile_pool.first().map(|t| t.is_special_type());
     let prefix_len = state.dome_pool_unknown_prefix_len();
-    state.dome_tile_pool[..prefix_len].shuffle(rng);
+    // K2/K3 (`PREREG_entity_search_generations.md` par.2.2 Leck (b)): vor dem
+    // Aufhoeren kennt der Ziehende von den gezogenen Platten nur die
+    // Rueckseiten (Typ), ausser denen aus seinem eigenen Rueckgabeblock. Die
+    // unbekannten gezogenen Platten gehoeren darum zur unbekannten Menge und
+    // werden ZUSAMMEN mit dem unbekannten Praefix neu verteilt, je gezogener
+    // Position typtreu. Ohne solche Platten (leerer `pending_stack_draw`, Tor
+    // aus, nach dem Aufhoeren) ist der Zweig unbetreten und der RNG-Verbrauch
+    // Byte fuer Byte der Bestand.
+    let hidden_positions = hidden_drawn_positions(state, viewer);
+    if hidden_positions.is_empty() {
+        state.dome_tile_pool[..prefix_len].shuffle(rng);
+    } else {
+        redistribute_hidden_drawn_plates(state, &hidden_positions, prefix_len, rng);
+    }
     let mut start = prefix_len;
     let mut first_block_end = prefix_len;
     for i in 0..state.dome_pool_known_blocks.len() {
@@ -313,6 +422,56 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
         start = end;
     }
     restore_top_plate_type(state, top_special_before, prefix_len, first_block_end);
+}
+
+/// Positionen in `pending_stack_draw`, deren Vorderseite der Blickende vor dem
+/// Aufhoeren NICHT kennt. Nur der Ziehende selbst (`viewer` = Spieler am Zug)
+/// kennt die Platten aus seinem eigenen Rueckgabeblock; jeder andere Blick
+/// (Gegner, `None`) kennt keine. Leer, solange die Vorderseiten nicht verdeckt
+/// sind ([`GameState::stack_faces_hidden`]).
+fn hidden_drawn_positions(state: &GameState, viewer: Option<usize>) -> Vec<usize> {
+    if !state.stack_faces_hidden() {
+        return Vec::new();
+    }
+    let drawer_views = viewer == Some(state.current_player);
+    (0..state.pending_stack_draw.len())
+        .filter(|&i| !(drawer_views && state.drawn_plate_known(i)))
+        .collect()
+}
+
+/// Verteilt die unbekannten gezogenen Platten und das unbekannte Praefix neu:
+/// die Vereinigung beider wird KANONISCH (nach `tile_id`) sortiert, dann
+/// gemischt; jede verdeckte gezogene Position bekommt die erste Platte
+/// GLEICHEN Typs aus der gemischten Folge (die Rueckseite ist oeffentlich),
+/// der Rest bildet in gemischter Reihenfolge das neue Praefix. Die kanonische
+/// Sortierung macht das Ergebnis unabhaengig davon, welche der Platten
+/// gezogen war und welche im Praefix lag (Zwillingstest
+/// `twin_states_differing_in_hidden_drawn_plate_determinize_alike`).
+fn redistribute_hidden_drawn_plates<R: Rng + ?Sized>(
+    state: &mut GameState,
+    hidden_positions: &[usize],
+    prefix_len: usize,
+    rng: &mut R,
+) {
+    let mut combined: Vec<DomeTile> = state.dome_tile_pool.drain(..prefix_len).collect();
+    for &i in hidden_positions {
+        combined.push(state.pending_stack_draw[i].clone());
+    }
+    combined.sort_by_key(|t| t.tile_id);
+    combined.shuffle(rng);
+    for &i in hidden_positions {
+        let want_special = state.pending_stack_draw[i].is_special_type();
+        // Es gibt immer eine typgleiche Platte: die urspruengliche Platte
+        // dieser Position liegt selbst in `combined`, und jede Position nimmt
+        // genau eine Platte ihres Typs heraus.
+        let pos = combined
+            .iter()
+            .position(|t| t.is_special_type() == want_special)
+            .expect("typgleiche Platte muss in der verdeckten Menge liegen");
+        state.pending_stack_draw[i] = combined.remove(pos);
+    }
+    debug_assert_eq!(combined.len(), prefix_len, "Praefixlaenge muss erhalten bleiben");
+    state.dome_tile_pool.splice(0..0, combined);
 }
 
 /// Stellt nach einer Determinisierung den TYP der obersten Platte wieder her
@@ -578,6 +737,8 @@ pub fn setup_new_game<R: Rng + ?Sized>(
         dome_display,
         bonus_chip_pool: bonus_pool,
         pending_stack_draw: Vec::new(),
+        pending_stack_draw_known: Vec::new(),
+        stack_draw_stopped: false,
         pending_dome_choice: None,
         // Weg A / R3: zu Spielbeginn ist nichts anhaengig, und die beiden
         // Knoten sind fuer BEIDE Spieler aus -- eingeschaltet wird nur in
@@ -585,6 +746,9 @@ pub fn setup_new_game<R: Rng + ?Sized>(
         pending_moon_order: None,
         pending_return_order: None,
         extended_action_nodes: [false; NUM_PLAYERS],
+        // K2-Tor: zu Spielbeginn fuer beide aus (Bestand); eingeschaltet je
+        // Seite wie `extended_action_nodes`.
+        stack_stop_node: [false; NUM_PLAYERS],
         // Klasse W: gesetzt nur von `self_play::apply_forced_dome_move`.
         dome_dice_pin: None,
         scoring_tile_ids: Vec::new(),

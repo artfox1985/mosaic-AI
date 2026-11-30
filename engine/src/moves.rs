@@ -205,6 +205,14 @@ pub enum Action {
     /// erneut entscheiden (weiterziehen oder `ChooseDrawStackSlot` zum
     /// Aufhören).
     DrawStackPeek,
+    /// K2 (`PREREG_entity_search_generations.md` par.3): "aufhoeren zu
+    /// ziehen". Erst danach sind die Vorderseiten der gezogenen Platten
+    /// aufgedeckt (docs/engine_manual.md Abschnitt 4A), erst danach folgt die
+    /// Wahl (`ChooseDrawStackSlot`). Legal nur bei gesetztem Tor
+    /// `GameState::stack_stop_node` des Spielers am Zug, vor dem Aufhoeren und
+    /// nur, wenn danach eine Wahl existiert (`game::can_stop_draw_stack`).
+    /// Beendet den Zug NICHT. Aktions-ID 414 (`features::DOME_STACK_STOP_ACTION_ID`).
+    StopDrawStack,
     /// Baustein B Stufe 1 (Stapel-Variante): gezogene Kachel + Slot waehlen.
     /// `rotation` Platzhalter (immer 0), analog `ChooseDomeSlot`.
     ChooseDrawStackSlot(DrawFromStackMove),

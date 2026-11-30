@@ -9,17 +9,21 @@
 //! `features::draw_stack_slot_action_id`, ohne den Deckel von `action_to_id`
 //! (dort fallen ab 5 gezogenen Platten die Indizes ab 3 zusammen).
 //!
-//! STAPELZUG IN ZWEI STUFEN (nur hier, nicht in der Engine): im Zieh-Zustand
-//! (`pending_stack_draw` nicht leer, keine Rotation/Rueckgabe/Mond offen) sind
-//! nur `DrawStackPeek` (405, falls der Stapel nicht leer ist) und "stop"
-//! (`features::DRAW_STACK_STOP_ACTION_ID`, 172) legal; nach "stop"
-//! (`GameSlot::stack_stopped`) nur die Stapel-Slot-IDs. "stop" aendert den
-//! `GameState` nicht. Grund: die Regel deckt die Vorderseiten erst beim
-//! Aufhoeren auf (docs/engine_manual.md Abschnitt 4A); der Zwischenstufen-Block
-//! zeigt sie darum erst nach "stop" (`pending_stage.rs`). Bietet die Engine im
-//! Zieh-Zustand keine Stapelwahl an (kein freier Slot mit legaler Rotation),
-//! bleibt ihre Liste unveraendert (`DrawStackPeek` und/oder der
-//! `Pass`-Rueckfall), ohne "stop".
+//! STAPELZUG IN ZWEI STUFEN: im Zieh-Zustand (`pending_stack_draw` nicht leer,
+//! keine Rotation/Rueckgabe/Mond offen) sind nur `DrawStackPeek` (405, falls
+//! der Stapel nicht leer ist) und "stop" (`features::DRAW_STACK_STOP_ACTION_ID`,
+//! 172) legal; nach "stop" nur die Stapel-Slot-IDs. Grund: die Regel deckt die
+//! Vorderseiten erst beim Aufhoeren auf (docs/engine_manual.md Abschnitt 4A);
+//! der Zwischenstufen-Block zeigt sie darum erst nach "stop" (`pending_stage.rs`).
+//! Bietet die Engine im Zieh-Zustand keine Stapelwahl an (kein freier Slot mit
+//! legaler Rotation), gibt es kein "stop" (`DrawStackPeek` und/oder der
+//! `Pass`-Rueckfall). SEIT K2 (2026-11-30, `PREREG_entity_search_generations.md`
+//! par.3) ist "stop" der ENGINE-Zug `Action::StopDrawStack` (Engine-ID 414): die
+//! Umgebung setzt fuer ihre Sitze das Tor `GameState::stack_stop_node` und zeigt
+//! den Zug nach aussen weiter unter 172 (Maske Breite 414, ID-Strom und
+//! Beobachtung bytegleich zum Stand davor, Test
+//! `env_observation_mask_and_id_stream_parity_k2`). Vorher war "stop" eine
+//! eigene Umgebungs-Stufe ohne Engine-Zug.
 //!
 //! CHIP-VOLLENDUNG IN STUFEN (nur hier, nicht in der Engine; Nutzer-Entscheid
 //! 2026-11-24 "das sollte nicht gierig gewaehlt werden"): die Engine waehlt bei
@@ -67,22 +71,22 @@
 //! Block (`supply_demand_values_direct`), bei Modellbreite 1790/1838 plus
 //! Zwischenstufen-Block (`pending_stage.rs`, hier MIT der Startsetzungs-Stufe
 //! aus `GameSlot::pending_start` und der Stapel-Stufe aus
-//! `GameSlot::stack_stopped`, den vor "stop" bekannten gezogenen Platten
-//! aus `GameSlot::known_drawn_mask` und der Chip-Stufe aus
-//! `GameSlot::pending_chips`, die alle nicht im `GameState` stehen), auf die
+//! `GameState::stack_draw_stopped`, den vor "stop" bekannten gezogenen Platten
+//! aus `GameState::known_drawn_mask` und der Chip-Stufe aus
+//! `GameSlot::pending_chips`; Start- und Chip-Stufe stehen nicht im `GameState`), auf die
 //! MODELL-Breite gekuerzt wie
 //! `net.rs::build_inputs` (nie aufgefuellt). Ego-Perspektive des Spielers am
 //! Zug. Zwei Abweichungen: (1) bei der Startsetzung des Nicht-Startspielers
 //! wird die Beobachtung auf einer Kopie mit `current_player` = setzender
 //! Spieler gebaut, sonst saehe er das Brett aus Sicht des Gegners (siehe
-//! Bericht P0). (2) Im Zieh-Zustand VOR "stop" setzt
-//! `hide_drawn_plate_identities` in der Kuppelstapel-Maske des Basisvektors
-//! die Bits der verdeckt gezogenen Platten auf 1, AUSSER fuer Platten, die der
-//! Ziehende aus seinem eigenen Rueckgabeblock gezogen hat (er kennt sie,
-//! `GameSlot::known_drawn_mask`); in GENAU diesen Zustaenden (mindestens eine
-//! unbekannte gezogene Platte) ist der Flachvektor (alle Breiten) nicht
-//! bytegleich zum Engine-Eingang.
-//! Tessa und die Suche sind davon unberuehrt (Nutzer-Entscheid 2026-11-23).
+//! Bericht P0). (2) Im Zieh-Zustand VOR "stop" stehen in der
+//! Kuppelstapel-Maske des Basisvektors die Bits der verdeckt gezogenen Platten
+//! auf 1, AUSSER fuer Platten, die der Ziehende aus seinem eigenen
+//! Rueckgabeblock gezogen hat. Seit K2 macht das der Engine-Feature-Bauer
+//! selbst (`features::state_to_features_direct`, umgezogen aus der frueheren
+//! `hide_drawn_plate_identities` hier), fuer jede Seite mit gesetztem Tor
+//! `stack_stop_node`; der Umgebungs-Eingang ist damit bytegleich zum
+//! Engine-Eingang derselben Seite.
 //!
 //! KEINE Mischstelle: die Umgebung zieht nur aus dem Partie-RNG, und zwar an
 //! genau den Stellen, an denen `PyGame` es auch tut (`EndTiling`, Rundenwechsel).
@@ -118,8 +122,12 @@ use crate::pending_stage::{
 };
 use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
 
-/// Breite des Aktionsraums (`net_mcts.rs:66`).
-const NUM_ACTIONS: usize = crate::net_mcts::NUM_ACTIONS;
+/// Breite der Umgebungs-Maske: FEST 414 (K2, Entscheidung 7). Der Engine-Raum
+/// ist seit K2 415 breit (`net_mcts::NUM_ACTIONS`), aber "aufhoeren" (414)
+/// erscheint hier unter der phasenueberladenen ID 172, alle anderen IDs sind
+/// < 414. PPO-Checkpoints und der Python-Spiegel bleiben damit gueltig.
+const NUM_ACTIONS: usize = 414;
+const _: () = assert!(crate::features::DRAW_STACK_STOP_ACTION_ID < NUM_ACTIONS);
 /// Werte je Planes-Kanal (6x6-Raster, `features.rs` PLANES_H/PLANES_W).
 const PLANE_CELLS: usize = 36;
 const ROTATIONS: [u32; 4] = [0, 90, 180, 270];
@@ -146,11 +154,10 @@ enum Choice {
     StartRotation { rotation: u32 },
     /// Jede Drafting-Aktion (Stein, Kuppel-Slot, Rotation, Stapel, Chip, Pass,
     /// Mond- und Rueckgabeknoten).
+    /// Seit K2 einschliesslich `Action::StopDrawStack` ("aufhoeren", hier unter
+    /// ID `features::DRAW_STACK_STOP_ACTION_ID`), das vorher ein eigener
+    /// Umgebungs-Fall `StackStop` ohne Engine-Zug war.
     Draft(Action),
-    /// Stapelzug: aufhoeren zu ziehen (nur `BatchEnv`, kein Engine-Zug; ID
-    /// `features::DRAW_STACK_STOP_ACTION_ID`). Danach sind nur die
-    /// Stapel-Slot-Wahlen legal.
-    StackStop,
     TilingPlace(TilingAction),
     /// Chip-Vollendung Stufe 1: Reihe waehlen (ID 395 + Reihe, wie
     /// `action_to_id`). Aendert den `GameState` nicht, oeffnet die
@@ -294,9 +301,11 @@ fn in_stack_draw(state: &GameState) -> bool {
         && state.pending_dome_choice.is_none()
 }
 
-/// Verdeckt im Basisvektor die Identitaet der verdeckt gezogenen Stapelplatten
-/// (nur `BatchEnv`, nur im Zieh-Zustand VOR "stop"; Nutzer-Entscheid
-/// 2026-11-23 "Ja, nur BatchEnv").
+/// FRUEHER: `hide_drawn_plate_identities` (nur `BatchEnv`, Nutzer-Entscheid
+/// 2026-11-23 "Ja, nur BatchEnv"). Seit K2 (2026-11-30) im Engine-Feature-Bauer
+/// (`features::state_to_features_direct` ueber
+/// `GameState::hidden_drawn_tile_ids`), damit Suche und Umgebung denselben
+/// Eingang sehen. Die Begruendung unten gilt unveraendert fuer die Engine-Stelle.
 ///
 /// Die Kuppelstapel-Maske (`features::DOME_POOL_MASK_OFFSET`, 18 Bits je
 /// `tile_id`) markiert die Platten IN `dome_tile_pool`. Die Engine nimmt eine
@@ -325,37 +334,21 @@ fn in_stack_draw(state: &GameState) -> bool {
 /// `stack_stop_stage_hides_fronts_until_stop` fand vor diesem Verdecken nur
 /// die zwei Masken-Indizes als Abweichung, ueber alle Breiten.
 ///
-/// FOLGE: in genau diesen Zustaenden ist der `BatchEnv`-Eingang NICHT
-/// bytegleich zum Engine-Eingang (`features::features_for_net`); Tessa und
-/// die Suche sind unveraendert (dort steht das Leck weiter, gemeldet in
-/// `PREREG_ppo_entity_training.md`).
-fn hide_drawn_plate_identities(f: &mut [f32], state: &GameState, known_mask: u32) {
-    use crate::features::{DOME_POOL_MASK_LEN, DOME_POOL_MASK_OFFSET};
-    for t in &state.pending_stack_draw {
-        if is_known_drawn(known_mask, t.tile_id) {
-            continue;
-        }
-        if t.tile_id < DOME_POOL_MASK_LEN && DOME_POOL_MASK_OFFSET + t.tile_id < f.len() {
-            f[DOME_POOL_MASK_OFFSET + t.tile_id] = 1.0;
-        }
-    }
-}
-
-/// Steht `tile_id` in der Bitmaske der bekannten gezogenen Platten?
+/// Vor K2 war der Umgebungs-Eingang in genau diesen Zustaenden NICHT bytegleich
+/// zum Engine-Eingang; seit K2 ist er es fuer jede Seite mit Tor.
+///
+/// Steht `tile_id` in der Bitmaske der bekannten gezogenen Platten? (Tests.)
+#[cfg(test)]
 fn is_known_drawn(known_mask: u32, tile_id: usize) -> bool {
     tile_id < 32 && known_mask & (1u32 << tile_id) != 0
 }
 
 /// Herkunft der OBERSTEN Platte von `dome_tile_pool`, VOR einer Ziehung
-/// gelesen (Pflege wie `GameState::note_dome_pool_draw_from_top`): `None` =
-/// unbekanntes Praefix (oder leerer Pool), sonst der `returner` des aeltesten
-/// bekannten Blocks (`state.rs`, `dome_pool_known_blocks` beschreibt das
-/// Suffix des Pools; ist das Praefix leer, liegt dessen erste Position oben).
+/// gelesen. Seit K2 in der Engine (`GameState::dome_pool_top_returner`, dort
+/// fuehrt `execute_draw_stack_peek` die Herkunft je gezogener Platte); hier nur
+/// noch fuer die Zaehler `stack_draws_own_block`/`stack_draws_foreign_block`.
 fn top_of_pool_returner(state: &GameState) -> Option<usize> {
-    if state.dome_tile_pool.is_empty() || state.dome_pool_unknown_prefix_len() > 0 {
-        return None;
-    }
-    state.dome_pool_known_blocks.first().map(|b| b.returner)
+    state.dome_pool_top_returner()
 }
 
 fn source_name(s: TakeSource) -> &'static str {
@@ -466,6 +459,9 @@ fn choice_to_json(
                     "slot_row": m.slot_row, "slot_col": m.slot_col,
                 }),
                 Action::DrawStackPeek => json!({ "kind": "stack_peek" }),
+                // Seit K2 ein Engine-Zug; dasselbe Protokoll-Schema wie der
+                // fruehere Umgebungs-Fall `StackStop` (env.type `dome_stack_stop`).
+                Action::StopDrawStack => json!({ "kind": "stack_stop" }),
                 Action::ChooseDrawStackSlot(m) => json!({
                     "kind": "stack_slot", "chosen_id": m.chosen_id,
                     "slot_row": m.slot_row, "slot_col": m.slot_col,
@@ -487,10 +483,6 @@ fn choice_to_json(
             "row6": tiling_target_cell(ta).0, "col6": tiling_target_cell(ta).1,
             "env": {"type": "tiling", "player": player, "pattern_row": ta.pattern_row,
                     "slot_row": ta.slot_row, "slot_col": ta.slot_col, "space_index": ta.space_index},
-        }),
-        Choice::StackStop => json!({
-            "kind": "stack_stop", "player": player,
-            "env": {"type": "dome_stack_stop"},
         }),
         Choice::TilingChips { pattern_row } => json!({
             "kind": "use_chips", "player": player, "pattern_row": pattern_row,
@@ -535,10 +527,6 @@ struct GameSlot {
     first_player: usize,
     /// Offene Startsetzung nach Stufe 1: (Spieler, Platte, Zeile, Spalte).
     pending_start: Option<(usize, usize, usize, usize)>,
-    /// Stapelzug nach "stop" (`Choice::StackStop`): Vorderseiten aufgedeckt,
-    /// nur noch die Stapel-Slot-Wahlen legal. Jede andere angewandte
-    /// Entscheidung setzt es zurueck.
-    stack_stopped: bool,
     /// Chip-Zwischenstufe nach der Reihenwahl (`Choice::TilingChips`): Zielreihe
     /// und gewaehlte Chips; nur noch Chip-Einzelwahlen (und ggf. Abschluss)
     /// legal. `None`, sobald die Allokation angewandt ist.
@@ -552,12 +540,6 @@ struct GameSlot {
     /// Davon Allokationen, die als Mehrfachmenge NICHT der gierigen
     /// (`round_end::greedy_chip_alloc`) entsprechen.
     chip_allocations_non_greedy: u64,
-    /// Bitmaske ueber `tile_id` der gezogenen Platten des laufenden Stapelzugs,
-    /// deren Identitaet der Ziehende kennt: Platten aus seinem EIGENEN
-    /// Rueckgabeblock (`top_of_pool_returner` == Ziehender, VOR dem Ziehen
-    /// festgestellt). Zurueckgesetzt, sobald `pending_stack_draw` leer ist
-    /// (Wahl abgeschlossen, Rundenwechsel) und vor der ersten Ziehung.
-    known_drawn_mask: u32,
     /// Angewandte `DrawStackPeek` (Ziehungen) dieser Partie, beide Sitze.
     stack_draws: u64,
     /// Davon aus einem EIGENEN bekannten Rueckgabeblock des Ziehenden.
@@ -648,19 +630,20 @@ impl GameSlot {
         // Weg A / R3: dieselbe Wirkung wie `unified_game_loop` (self_play.rs:6043-6047)
         // fuer zwei 414er-Netze. `false` = Granularitaet von `PyGame`.
         game.state.extended_action_nodes = [extended_nodes; crate::state::NUM_PLAYERS];
+        // K2: die Umgebung trennt "aufhoeren" und "waehlen" fuer JEDEN Sitz
+        // (vorher als eigene Umgebungs-Stufe, jetzt ueber den Engine-Zug).
+        game.state.stack_stop_node = [true; crate::state::NUM_PLAYERS];
         GameSlot {
             game,
             rng,
             seed,
             first_player,
             pending_start: None,
-            stack_stopped: false,
             pending_chips: None,
             chip_picks: 0,
             chip_finishes: 0,
             chip_allocations_applied: 0,
             chip_allocations_non_greedy: 0,
-            known_drawn_mask: 0,
             stack_draws: 0,
             stack_draws_own_block: 0,
             stack_draws_foreign_block: 0,
@@ -681,6 +664,22 @@ impl GameSlot {
             tessa_phase_mask: [TESSA_ALL_PHASES; 2],
             tessa_decisions: 0,
         }
+    }
+
+    /// Stapelzug nach "stop": Vorderseiten aufgedeckt, nur noch die
+    /// Stapel-Slot-Wahlen legal. Seit K2 Engine-Zustand
+    /// (`GameState::stack_draw_stopped`); "nach stop" heisst wie frueher: der
+    /// Zieh-Zustand laeuft noch (keine spaetere Stufe offen).
+    fn stack_stopped(&self) -> bool {
+        in_stack_draw(&self.game.state) && self.game.state.stack_draw_stopped
+    }
+
+    /// Bitmaske ueber `tile_id` der gezogenen Platten, deren Identitaet der
+    /// Ziehende vor "stop" kennt (eigener Rueckgabeblock). Seit K2 aus dem
+    /// Engine-Zustand (`GameState::known_drawn_mask`).
+    #[cfg(test)]
+    fn known_drawn_mask(&self) -> u32 {
+        self.game.state.known_drawn_mask()
     }
 
     /// Spieler, der die aktuelle Entscheidung trifft (-1 nach Partieende).
@@ -716,7 +715,6 @@ impl GameSlot {
             return;
         }
         let st = &self.game.state;
-        let stack_stopped = self.stack_stopped;
         let out = &mut self.choices;
         if let Some(pi) = start_actor(st) {
             match self.pending_start {
@@ -749,34 +747,21 @@ impl GameSlot {
         } else {
             match st.phase {
                 Phase::Drafting => {
-                    let actions = drafting_actions(st);
-                    // Stapelzug in zwei Stufen (Modulkopf): im Zieh-Zustand mit
-                    // mindestens einer Stapelwahl ersetzt "stop" alle Wahlen;
-                    // nach "stop" bleiben nur die Wahlen (kein Peek, kein Pass).
-                    let drawing = in_stack_draw(st);
-                    let has_stack_choice =
-                        drawing && actions.iter().any(|a| matches!(a, Action::ChooseDrawStackSlot(_)));
-                    let stopped = stack_stopped && has_stack_choice;
-                    for a in actions {
-                        let is_stack_choice = matches!(a, Action::ChooseDrawStackSlot(_));
-                        if stopped && !is_stack_choice {
-                            continue;
-                        }
-                        if has_stack_choice && !stopped && is_stack_choice {
-                            continue;
-                        }
+                    // Stapelzug in zwei Stufen (Modulkopf): seit K2 liefert die
+                    // Engine selbst im Zieh-Zustand nur Peek und "aufhoeren"
+                    // (Tor `stack_stop_node`), nach "aufhoeren" nur die Wahlen.
+                    for a in drafting_actions(st) {
                         // Stapelplatten-Wahl: ID ohne Deckel auf `pending_index`
                         // (`features::draw_stack_slot_action_id`), NICHT
                         // `action_to_id_direct` (dort Deckel 4, ab 5 gezogenen
                         // Platten kollidierten die Platten ab Index 3).
+                        // "aufhoeren": phasenueberladen 172 statt Engine-ID 414.
                         let id = match &a {
                             Action::ChooseDrawStackSlot(m) => draw_stack_slot_id(st, m),
+                            Action::StopDrawStack => crate::features::DRAW_STACK_STOP_ACTION_ID,
                             _ => crate::self_play::action_to_id_direct(st, &a),
                         };
                         out.push((id, Choice::Draft(a)));
-                    }
-                    if has_stack_choice && !stopped {
-                        out.push((crate::features::DRAW_STACK_STOP_ACTION_ID, Choice::StackStop));
                     }
                 }
                 Phase::Tiling if self.pending_chips.is_some() => {
@@ -887,28 +872,13 @@ impl GameSlot {
             let actor = self.to_move().max(0) as usize;
             self.applied_log.push(choice_to_json(&self.game.state, &choice, actor, self.pending_start, self.pending_chips));
         }
-        // "stop" gilt nur bis zur naechsten Entscheidung (der Stapelwahl).
-        self.stack_stopped = matches!(choice, Choice::StackStop);
         // Ziehung: Herkunft der obersten Platte VOR dem Ziehen feststellen
         // (danach hat `note_dome_pool_draw_from_top` den Block schon gekuerzt).
+        // Seit K2 fuehrt die Engine die Herkunft selbst
+        // (`GameState::pending_stack_draw_known`); hier nur noch die Zaehler.
         let is_peek = matches!(choice, Choice::Draft(Action::DrawStackPeek));
-        let peek_origin = if is_peek {
-            if self.game.state.pending_stack_draw.is_empty() {
-                self.known_drawn_mask = 0;
-            }
-            let top_id = self.game.state.dome_tile_pool.first().map(|t| t.tile_id);
-            Some((top_id, top_of_pool_returner(&self.game.state)))
-        } else {
-            None
-        };
+        let peek_origin = if is_peek { Some(top_of_pool_returner(&self.game.state)) } else { None };
         let res: Result<(), String> = match choice {
-            Choice::StackStop => {
-                if in_stack_draw(&self.game.state) {
-                    Ok(())
-                } else {
-                    Err("Stapel-Stop ohne laufenden Stapelzug".to_string())
-                }
-            }
             Choice::StartSlot { player, tile_id, slot_row, slot_col } => {
                 self.pending_start = Some((player, tile_id, slot_row, slot_col));
                 Ok(())
@@ -953,21 +923,13 @@ impl GameSlot {
             self.mark_error(format!("Engine lehnte legale Entscheidung ab: {e}"));
             return;
         }
-        if let Some((top_id, returner)) = peek_origin {
+        if let Some(returner) = peek_origin {
             self.stack_draws += 1;
             match returner {
-                Some(r) if r == pi => {
-                    self.stack_draws_own_block += 1;
-                    if let Some(id) = top_id.filter(|&id| id < 32) {
-                        self.known_drawn_mask |= 1u32 << id;
-                    }
-                }
+                Some(r) if r == pi => self.stack_draws_own_block += 1,
                 Some(_) => self.stack_draws_foreign_block += 1,
                 None => {}
             }
-        }
-        if self.game.state.pending_stack_draw.is_empty() {
-            self.known_drawn_mask = 0;
         }
         if self.game.state.phase == Phase::End {
             self.finish();
@@ -1082,6 +1044,11 @@ impl GameSlot {
             for (pi, on) in seats.iter().enumerate() {
                 if *on {
                     self.game.state.extended_action_nodes[pi] = ext;
+                    // K2-Tor wie die Schleife je Seite (Netz mit Zusatzknoten:
+                    // an, Heuristik: aus). Entscheidet `step` das Drafting an
+                    // diesem Sitz (Phasenmaske ohne Drafting), bleibt die
+                    // Umgebungs-Granularitaet (an).
+                    self.game.state.stack_stop_node[pi] = ext || mask[pi] & TESSA_PHASE_DRAFTING == 0;
                 }
             }
         }
@@ -1104,13 +1071,11 @@ impl GameSlot {
             seed: self.seed,
             first_player: self.first_player,
             pending_start: self.pending_start,
-            stack_stopped: self.stack_stopped,
             pending_chips: self.pending_chips,
             chip_picks: self.chip_picks,
             chip_finishes: self.chip_finishes,
             chip_allocations_applied: self.chip_allocations_applied,
             chip_allocations_non_greedy: self.chip_allocations_non_greedy,
-            known_drawn_mask: self.known_drawn_mask,
             stack_draws: self.stack_draws,
             stack_draws_own_block: self.stack_draws_own_block,
             stack_draws_foreign_block: self.stack_draws_foreign_block,
@@ -1146,7 +1111,7 @@ impl GameSlot {
         if self.done
             || start_actor(st).is_some()
             || in_stack_draw(st)
-            || self.stack_stopped
+            || self.stack_stopped()
             || self.pending_chips.is_some()
             || self.pending_start.is_some()
         {
@@ -1280,8 +1245,9 @@ impl GameSlot {
         let seat = self.to_move() as usize;
         // Zwischenstufen der UMGEBUNG (nicht der Engine): die oeffnet nur `step`. Mit Phasenmaske
         // uebernimmt Tessa nur an Phasengrenzen, und jede dieser Stufen schliesst innerhalb ihrer
-        // Phase; einen laufenden Engine-Stapelzug (erweiterte Knoten) fuehrt Tessa selbst weiter.
-        if self.pending_start.is_some() || self.pending_chips.is_some() || self.stack_stopped {
+        // Phase; einen laufenden Engine-Stapelzug (erweiterte Knoten, seit K2 auch "aufhoeren")
+        // fuehrt Tessa selbst weiter.
+        if self.pending_start.is_some() || self.pending_chips.is_some() {
             return Err("Tessa in einer Zwischenstufe der Umgebung".to_string());
         }
         let ctr = self.tessa_decisions;
@@ -1296,10 +1262,6 @@ impl GameSlot {
         if let Err(e) = res {
             self.mark_error(format!("Tessa-Entscheidung fehlgeschlagen: {e}"));
             return Ok(true);
-        }
-        self.stack_stopped = false;
-        if self.game.state.pending_stack_draw.is_empty() {
-            self.known_drawn_mask = 0;
         }
         if self.game.state.phase == Phase::End {
             self.finish();
@@ -1530,20 +1492,17 @@ impl GameSlot {
         let p = state_to_planes_direct(st);
         let n_p = planes.len().min(p.len());
         planes[..n_p].copy_from_slice(&p[..n_p]);
+        // Seit K2 verdeckt der Engine-Feature-Bauer die gezogenen Platten selbst,
+        // und die Stapel-Stufe kommt aus dem `GameState` (`EnvStage::from_state`).
         let mut f = state_to_features_direct(st);
-        let drawing_before_stop = in_stack_draw(st) && !self.stack_stopped;
-        if drawing_before_stop {
-            hide_drawn_plate_identities(&mut f, st, self.known_drawn_mask);
-        }
         let stage = EnvStage {
             start: self.pending_start.map(|(_p, tile_id, slot_row, slot_col)| PendingStartChoice {
                 tile_id,
                 slot_row,
                 slot_col,
             }),
-            stack_choice_after_stop: self.stack_stopped,
             chips: self.pending_chips,
-            known_drawn_mask: if drawing_before_stop { self.known_drawn_mask } else { 0 },
+            ..EnvStage::from_state(st)
         };
         crate::features::append_flat_blocks(&mut f, flat.len(), st, stage);
         let n_f = flat.len().min(f.len());
@@ -2451,6 +2410,80 @@ mod tests {
         slot
     }
 
+    /// K2-Paritaet (`PREREG_entity_search_generations.md` par.3, Entscheidung 7):
+    /// Beobachtung (Planes, Flachvektor in allen vier Breiten), Maske und
+    /// ID-Strom einer Zufallspartie je Seed, gefaltet in EINEN FNV-1a-Hash.
+    /// Der Sollwert ist VOR dem Umbau von `Choice::StackStop` auf den
+    /// Engine-Zug `StopDrawStack` gemessen; der Umbau darf ihn nicht bewegen.
+    fn env_parity_hash(seed: u64, extended: bool, skip_forced: bool) -> u64 {
+        use crate::pending_stage::{PENDING_STAGE_ONLY_INPUT_SIZE as W_PV, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE as W_PV_E4};
+        let widths = [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE, W_PV, W_PV_E4];
+        let mut slot = GameSlot::new(0, 0, extended);
+        slot.reset(seed, (seed % 2) as usize, extended, skip_forced, true, false);
+        let mut rng = StdRng::seed_from_u64(seed ^ 0x9A71);
+        let mut buf: Vec<u8> = Vec::new();
+        let mut guard = 0;
+        while !slot.done {
+            guard += 1;
+            assert!(guard < 10_000, "Seed {seed}: Partie endet nicht");
+            for w in widths {
+                let mut p = vec![0f32; NUM_PLANES_CHANNELS * PLANE_CELLS];
+                let mut f = vec![0f32; w];
+                let mut m = vec![0u8; 414];
+                slot.write_observation(&mut p, &mut f, &mut m);
+                if w == INPUT_SIZE {
+                    buf.extend(f32_to_le_bytes(&p));
+                    buf.extend_from_slice(&m);
+                }
+                buf.extend(f32_to_le_bytes(&f));
+            }
+            let mut ids: Vec<usize> = slot.choices.iter().map(|(id, _)| *id).collect();
+            for id in &ids {
+                buf.extend((*id as u32).to_le_bytes());
+            }
+            ids.sort_unstable();
+            ids.dedup();
+            let id = *ids.choose(&mut rng).unwrap();
+            buf.extend((id as u32).to_le_bytes());
+            buf.push(0xFF);
+            slot.step(id, skip_forced, true, false);
+        }
+        buf.extend(f32_to_le_bytes(&slot.final_rewards));
+        assert!(slot.stack_draws > 0, "Seed {seed}: die Partie zieht nie vom Stapel, der Hash prueft dann nichts");
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in buf {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h
+    }
+
+    #[test]
+    fn env_observation_mask_and_id_stream_parity_k2() {
+        let mut got: Vec<(u64, bool, bool, u64)> = Vec::new();
+        for seed in [3u64, 11, 27, 40, 58] {
+            for (extended, skip_forced) in [(true, false), (false, true)] {
+                got.push((seed, extended, skip_forced, env_parity_hash(seed, extended, skip_forced)));
+            }
+        }
+        eprintln!("env_parity_hashes = {got:?}");
+        // Gemessen 2026-11-30 auf dem Stand df1177c4 (vor dem Umbau).
+        let want: [u64; 10] = [
+            9534118118989636457,
+            5728404737642626230,
+            6935012510741189784,
+            7976224052668469004,
+            18378390471031294996,
+            12991471875733002995,
+            15874755072842212377,
+            13533924302650414438,
+            11726770298975608457,
+            9481986022350314736,
+        ];
+        let hashes: Vec<u64> = got.iter().map(|g| g.3).collect();
+        assert_eq!(hashes, want, "BatchEnv-Beobachtung/Maske/ID-Strom weicht vom Stand vor K2 ab");
+    }
+
     /// Loeser-Arm (`solver_tiling_id`): spielt Sitz 0 sein Tiling nur ueber die
     /// Loeser-IDs, muss sein Brett nach jeder Tiling-Phase genau so aussehen, als
     /// haette die Engine die Loeser-Schritte direkt angewandt (Heuristik-Pfad).
@@ -2595,8 +2628,13 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
         let game = Game::start(["P1".to_string(), "P2".to_string()], 1, ids, &mut rng);
+        // Seit K2 setzt die Umgebung das Tor `stack_stop_node` fuer beide Sitze
+        // (Konfiguration, kein Spielzustand); sonst muss alles gleich sein.
+        assert_eq!(slot.game.state.stack_stop_node, [true; crate::state::NUM_PLAYERS]);
+        let mut env_state = slot.game.state.clone();
+        env_state.stack_stop_node = [false; crate::state::NUM_PLAYERS];
         assert_eq!(
-            crate::serialize::state_to_json_exact(&slot.game.state, false),
+            crate::serialize::state_to_json_exact(&env_state, false),
             crate::serialize::state_to_json_exact(&game.state, false)
         );
     }
@@ -2849,7 +2887,7 @@ mod tests {
             let st = &self.game.state;
             !self.done
                 && (self.pending_start.is_some()
-                    || self.stack_stopped
+                    || self.stack_stopped()
                     || self.pending_chips.is_some()
                     || st.pending_dome_choice.is_some()
                     || st.pending_return_order.is_some()
@@ -2857,12 +2895,22 @@ mod tests {
         }
     }
 
+    /// Engine-Eingang OHNE K2-Tor (`stack_stop_node` aus), also der Bestand
+    /// ohne Verdecken: die Referenz, gegen die die Tests unten das Verdecken
+    /// vor "stop" messen. Seit K2 verdeckt `state_to_features_direct` selbst,
+    /// sobald das Tor an ist.
+    fn engine_features_without_gate(st: &GameState) -> Vec<f32> {
+        let mut s = st.clone();
+        s.stack_stop_node = [false; crate::state::NUM_PLAYERS];
+        state_to_features_direct(&s)
+    }
+
     /// Erwarteter Basisvektor (888) der Umgebung: `state_to_features_direct`,
     /// im Zieh-Zustand vor "stop" mit gesetzten Masken-Bits der verdeckt
     /// gezogenen Platten (`hide_drawn_plate_identities`), ausser den aus dem
     /// eigenen Rueckgabeblock gezogenen (`GameSlot::known_drawn_mask`).
     fn expected_env_base(slot: &GameSlot, st: &GameState) -> Vec<f32> {
-        let mut f = state_to_features_direct(st);
+        let mut f = engine_features_without_gate(st);
         for i in hidden_mask_indices(slot, st) {
             f[i] = 1.0;
         }
@@ -2873,9 +2921,9 @@ mod tests {
     /// (sortiert): unbekannte gezogene Platten im Zieh-Zustand vor "stop".
     fn hidden_mask_indices(slot: &GameSlot, st: &GameState) -> Vec<usize> {
         let mut v = Vec::new();
-        if in_stack_draw(st) && !slot.stack_stopped {
+        if in_stack_draw(st) && !slot.stack_stopped() {
             for t in &st.pending_stack_draw {
-                if !is_known_drawn(slot.known_drawn_mask, t.tile_id) {
+                if !is_known_drawn(slot.known_drawn_mask(), t.tile_id) {
                     v.push(crate::features::DOME_POOL_MASK_OFFSET + t.tile_id);
                 }
             }
@@ -2890,7 +2938,7 @@ mod tests {
             Choice::StartSlot { .. } => Some("start_slot"),
             Choice::Draft(Action::ChooseDomeSlot(_)) => Some("dome_slot"),
             Choice::Draft(Action::ChooseDrawStackSlot(_)) => Some("stack_slot"),
-            Choice::StackStop => Some("stack_stop"),
+            Choice::Draft(Action::StopDrawStack) => Some("stack_stop"),
             Choice::Draft(Action::ChooseReturnFirst(_)) => Some("return_first"),
             Choice::Draft(Action::ChooseMoonTop(_)) => Some("moon_top"),
             Choice::Draft(Action::Stone(_)) => Some("stone"),
@@ -2927,12 +2975,12 @@ mod tests {
                 // Bestandsbreiten: bytegleich zum Rezept vor dem Block -- AUSSER im
                 // Zieh-Zustand vor "stop", wo genau die Masken-Bits der verdeckt
                 // gezogenen Platten auf 1 stehen (`hide_drawn_plate_identities`).
-                let hidden = in_stack_draw(&slot.game.state) && !slot.stack_stopped && !slot.done;
+                let hidden = in_stack_draw(&slot.game.state) && !slot.stack_stopped() && !slot.done;
                 if guard % 7 == 0 || hidden {
                     let actor = slot.to_move() as usize;
                     let mut st = slot.game.state.clone();
                     st.current_player = actor;
-                    let raw = state_to_features_direct(&st);
+                    let raw = engine_features_without_gate(&st);
                     let base = expected_env_base(&slot, &st);
                     let obs = slot.observe_flat(INPUT_SIZE);
                     assert_eq!(obs, base, "Seed {seed}: 888 veraendert");
@@ -3085,7 +3133,14 @@ mod tests {
                                 assert!(diff.is_empty(), "Seed {seed}: Breite {w} sieht Vorderseiten vor stop: {diff:?}");
                                 zero_diff_pairs += 1;
                             }
-                            let (ra, rb) = (state_to_features_direct(&f.game.state), state_to_features_direct(&g.game.state));
+                            // Gegenprobe am Engine-Eingang OHNE Tor (Bestand): er verraet die
+                            // zwei getauschten Platten. MIT Tor (seit K2) ist er gleich.
+                            let (ra, rb) = (engine_features_without_gate(&f.game.state), engine_features_without_gate(&g.game.state));
+                            assert_eq!(
+                                state_to_features_direct(&f.game.state),
+                                state_to_features_direct(&g.game.state),
+                                "Seed {seed}: Engine-Eingang mit Tor sieht Vorderseiten vor stop"
+                            );
                             let raw_diff: Vec<usize> = (0..INPUT_SIZE).filter(|&i| ra[i] != rb[i]).collect();
                             let mut want: Vec<usize> = swapped.iter().map(|id| STACK_MASK_OFFSET + id).collect();
                             want.sort_unstable();
@@ -3103,10 +3158,21 @@ mod tests {
                         }
                     }
                     // (b)/(c)/(d) am Original nach "stop".
-                    let before_json = crate::serialize::state_to_json_exact(&f.game.state, false);
+                    // Seit K2 ist "stop" ein Engine-Zug: er setzt NUR
+                    // `stack_draw_stopped` (und eine Logzeile), sonst nichts.
+                    let mut before = f.game.state.clone();
                     let mut f2 = f.fork();
                     f2.step(STOP_ID, false, true, false);
-                    assert_eq!(crate::serialize::state_to_json_exact(&f2.game.state, false), before_json, "Seed {seed}: stop aendert den Zustand");
+                    assert!(f2.game.state.stack_draw_stopped, "Seed {seed}: stop setzt das Flag nicht");
+                    let mut after = f2.game.state.clone();
+                    after.stack_draw_stopped = false;
+                    after.log.clear();
+                    before.log.clear();
+                    assert_eq!(
+                        crate::serialize::state_to_json_exact(&after, false),
+                        crate::serialize::state_to_json_exact(&before, false),
+                        "Seed {seed}: stop aendert mehr als das Flag"
+                    );
                     assert!(!f2.choices.is_empty(), "Seed {seed}");
                     for (id, c) in &f2.choices {
                         assert!(matches!(c, Choice::Draft(Action::ChooseDrawStackSlot(_))), "Seed {seed}: nach stop {c:?}");
@@ -3114,7 +3180,8 @@ mod tests {
                     }
                     // Nach "stop" wieder bytegleich zum Engine-Eingang, vor "stop"
                     // genau um die verdeckten Masken-Bits verschieden.
-                    let raw = state_to_features_direct(&f.game.state);
+                    let raw = engine_features_without_gate(&f.game.state);
+                    assert_eq!(raw, state_to_features_direct(&f2.game.state), "Seed {seed}: Engine-Eingang nach stop");
                     let mut e4 = raw.clone();
                     e4.extend(crate::supply_demand::supply_demand_values_direct(&f.game.state));
                     assert_eq!(f2.observe_flat(INPUT_SIZE), raw, "Seed {seed}: 888 nach stop");
@@ -3147,7 +3214,7 @@ mod tests {
                     // Wahl nach stop setzt die Stufe zurueck.
                     let first = f2.choices[0].0;
                     f2.step(first, false, true, false);
-                    assert!(!f2.stack_stopped, "Seed {seed}: Stufe nach Wahl nicht zurueckgesetzt");
+                    assert!(!f2.stack_stopped(), "Seed {seed}: Stufe nach Wahl nicht zurueckgesetzt");
                     // (c) leerer Stapel: "stop" einzige Wahl.
                     let mut h = f.fork();
                     while h.choices.iter().any(|(id, _)| *id == peek_id) {
@@ -3263,20 +3330,20 @@ mod tests {
             let x0 = slot.game.state.dome_tile_pool[0].clone();
             let o0 = slot.game.state.dome_tile_pool[1].clone();
             slot.step(PEEK_ID, false, true, false);
-            assert_eq!(slot.known_drawn_mask, 0, "Seed {seed}: Praefix-Platte als bekannt markiert");
+            assert_eq!(slot.known_drawn_mask(), 0, "Seed {seed}: Praefix-Platte als bekannt markiert");
             assert_eq!((slot.stack_draws, slot.stack_draws_own_block), (1, 0), "Seed {seed}");
             if !slot.choices.iter().any(|(id, _)| *id == PEEK_ID) {
                 continue;
             }
             slot.step(PEEK_ID, false, true, false);
             assert!(!slot.done, "Seed {seed}: {:?}", slot.error);
-            assert_eq!(slot.known_drawn_mask, 1u32 << o0.tile_id, "Seed {seed}: eigene Platte nicht bekannt");
+            assert_eq!(slot.known_drawn_mask(), 1u32 << o0.tile_id, "Seed {seed}: eigene Platte nicht bekannt");
             assert_eq!((slot.stack_draws, slot.stack_draws_own_block, slot.stack_draws_foreign_block), (2, 1, 0));
-            assert!(in_stack_draw(&slot.game.state) && !slot.stack_stopped);
+            assert!(in_stack_draw(&slot.game.state) && !slot.stack_stopped());
             built += 1;
             // Eingang des Originals: o0 sichtbar, x0 verdeckt.
             let v = slot.observe_flat(W_PV);
-            let raw = state_to_features_direct(&slot.game.state);
+            let raw = engine_features_without_gate(&slot.game.state);
             assert_eq!(v[MASK + x0.tile_id], 1.0, "Seed {seed}: x0 nicht verdeckt");
             assert_eq!(v[MASK + o0.tile_id], raw[MASK + o0.tile_id], "Seed {seed}: o0 verdeckt");
             assert_eq!(v[MASK + o0.tile_id], 0.0, "Seed {seed}: o0 noch im Pool?");
@@ -3317,7 +3384,10 @@ mod tests {
                 let other = g.game.state.dome_tile_pool[j].tile_id;
                 let st = &mut g.game.state;
                 std::mem::swap(&mut st.pending_stack_draw[pos], &mut st.dome_tile_pool[j]);
-                g.known_drawn_mask = 1u32 << other;
+                // Die Herkunft haengt seit K2 an der POSITION
+                // (`pending_stack_draw_known`): `other` erbt "bekannt" von o0.
+                assert!(g.game.state.drawn_plate_known(pos));
+                assert_eq!(g.known_drawn_mask(), 1u32 << other);
                 g.refresh_choices();
                 for w in widths {
                     assert_ne!(slot.observe_flat(w), g.observe_flat(w), "Seed {seed}: Breite {w} sieht die bekannte Platte nicht");
@@ -3334,7 +3404,7 @@ mod tests {
                 let first = f2.choices[0].0;
                 f2.step(first, false, true, false);
                 if f2.game.state.pending_stack_draw.is_empty() {
-                    assert_eq!(f2.known_drawn_mask, 0, "Seed {seed}: Maske nach der Wahl");
+                    assert_eq!(f2.known_drawn_mask(), 0, "Seed {seed}: Maske nach der Wahl");
                 }
             }
             assert!(STACK_DRAWN_MAX_PLATES * PLATE_PATTERN_VALUES + KNOWN_DRAWN_PLATES_OFFSET == crate::pending_stage::FLAG_CHIP_SELECTION);
@@ -3719,7 +3789,7 @@ mod tests {
                 let st = &slot.game.state;
                 let must_exclude = start_actor(st).is_some()
                     || in_stack_draw(st)
-                    || slot.stack_stopped
+                    || slot.stack_stopped()
                     || slot.pending_chips.is_some();
                 match slot.successors(seed.wrapping_mul(31).wrapping_add(guard), true, true) {
                     None => {

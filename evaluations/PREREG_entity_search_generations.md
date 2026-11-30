@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 laeuft: K1 gebaut, Anker GRUEN (par.10.1); K2-K4 (Anker-Variante A) und K7 offen (par.3, par.6). -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 laeuft: K1-K4 gebaut, Anker GRUEN (par.10.1, par.10.3); K6a: 8,6 Stapelzuege je Partie (par.10.2); K5, K7 offen. -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -118,10 +118,9 @@ und gehen ohne Arena-Nachweis ein. K6 aendert die Suche messbar und bekommt ein 
   (K3) liefern verschiedene.
 - K1: Test, dass die Startsetzungs-Priors aus Sicht des Setzenden gerechnet und so
   aufgezeichnet werden.
-- **Anker-Invarianz** (`/mosaic-anchor-invariance`). ERWARTUNG (HERLEITUNG): ROT, weil K2 die
-  Aktionsliste auch fuer die Heuristik aendert (`mcts.rs` nutzt dieselbe Zuggenerierung). ROT
-  ist KEINE Reparatur, sondern Nutzer-Entscheid: neues Leitersegment mit einem neu
-  eingefrorenen Anker, oder K2 fuer den Heuristik-Pfad abschalten.
+- **Anker-Invarianz** (`/mosaic-anchor-invariance`). Die urspruengliche Erwartung ROT (K2
+  aendert die Aktionsliste auch fuer die Heuristik) ist mit Variante A (Tor je Spieler, Heuristik
+  aus) ueberholt: gemessen GRUEN in beiden Modi (par.10.1 fuer K1, par.10.3 fuer K2-K4).
 
 ## par.4 K6: Zufallsknoten fuer das blinde Ziehen
 
@@ -209,7 +208,21 @@ Loeschen des toten Python-Codes.
   spaeterer Stoer-Knoepfe). Die Rust-Tests, die vom Champion ownership/opp_points verlangen
   (`net_batcher.rs:486-490`, `net_mcts.rs` um 16670/16969/17303, Agenten-Befund), werden erst bei
   einer Promotion angepasst.
-- **Diagnose (kein Tor):** g1 @400 gegen Tessa @400, gepaart, Blockgroesse 5.
+- **Fenster (Nutzer 2026-11-30: *"ich wuerd auf b09 fenster und am tessa korpus trainieren und
+  dann vermutlich afterburner reinsetzen"*):** g1 auf `data/window_v35_b09.txt` (1.600 Dateien,
+  v34-b01 @400, gezaehlt) plus Tessa-Korpus (400 Dateien), alle korrigiert (oben), alle
+  Policy-Traeger; Val-Pool nur Tessa-Korpus, nach Partien getrennt. Danach **Afterburner** im
+  Muster v22-b05 (`PREREG_heuristic_v2_long_rows.md` um Z.2111/2134; Kosten
+  `docs/measured_runtimes.md` Z.52-53): Warmstart vom g1-Checkpoint, nur der Afterburner-Korpus,
+  wenige Epochen, lr 5e-5 cosine. **ENTSCHIEDEN (Nutzer 2026-11-30: *"dann kaltstart mit
+  DAgger"*):** g1 startet KALT (keine geerbten Gewichte); der Afterburner-Korpus ist DAgger wie
+  v22-b05: Stellungen aus g1-Partien @400, von Tessa @400 neu gelabelt (Lehrer auf der
+  Verteilung des Schuelers). Offen im Bau: Partienzahl (v22-b05: 600), welche Records gelabelt
+  werden (Policy-Ziel von Tessa, Wertziel aus der g1-Partie oder von Tessa), Tessa ueber ihr
+  eingefrorenes Artefakt (`models/frozen_champions/v35-b16`) oder den Live-Pfad; vor dem Lauf
+  hier nachtragen.
+- **Diagnose (kein Tor):** g1 und g1 mit Afterburner @400 gegen Tessa @400, gepaart,
+  Blockgroesse 5; dazu g1 gegen g1 mit Afterburner (traegt der Afterburner?).
 
 ## par.7 Stufe 2: Generationen
 
@@ -272,3 +285,51 @@ Ein Knopf ausserhalb dieser Prereg geht erst nach einer Generation mit sauberer 
   Records umgerechnet (`evaluations/artifacts/frozen_verify_hv4_anchor.json`); Konservierung
   `--venv` GRUEN (`frozen_verify_hv4_anchor_venv.json`). Die Leiter bleibt.
 - Der Tessa-Korpus behaelt das Altformat; die Korrektur geschieht in Stufe 1 (par.6).
+
+### par.10.2 K6a: Ziehhaeufigkeit im Tessa-Korpus (2026-11-30)
+
+`tools/probes/stack_draw_frequency_probe.py`, Artefakt
+`evaluations/artifacts/stack_draw_frequency_tessa.json`; 400 Dateien, 4.000 Partien, 796.993
+Records, 159 s, ein Thread.
+
+- **Stapelzug-Episoden: 34.507, also 8,63 je Partie (beide Seiten).** Je Partie setzt jede Seite in
+  den Runden 1-4 je 2 Platten, zusammen 16 (`docs/engine_manual.md` Phase 1 A); HERLEITUNG: rund
+  54 % aller Platten kommen vom Stapel.
+- **Ziehungen je Episode:** Mittel 1,246; 29.582 von 34.507 Episoden (85,7 %) mit genau einer
+  Ziehung, Ausreisser bis 13 (Verteilung im Artefakt).
+- **Entscheide mitten im Stapelzug: 49.491** von 506.469 Drafting-Entscheiden der Runden 1-4
+  (9,77 %; Einheit Records). Das sind die Records, die nach K2 zerfallen.
+- **Start-Records: 8.000** (2 je Partie), die nach K1 verworfen werden.
+- Lesart: das blinde Ziehen ist KEIN Randfall; K6 ist in der Wirkung messbar (Ausloeser par.4
+  K6a erfuellt).
+
+### par.10.3 K2-K4 gebaut (2026-11-30)
+
+Bau durch einen Agenten, Bauvorgaben par.3; Bericht im Commit, Kern hier:
+
+- Neuer Zug `StopDrawStack` (ID 414, `NUM_ACTIONS` 415, Vertragshash `b0a3c90f88afa9de`);
+  Zustandsfelder `stack_draw_stopped`, `pending_stack_draw_known`, Tor je Spieler
+  `stack_stop_node` (Variante A: an genau fuer Netze mit `extended_action_nodes`, Heuristik und
+  406er-Netze aus; `referee.rs` setzt keines der beiden Tore). Schwelle der Zusatzknoten
+  `EXTENDED_NODES_MIN_POLICY_WIDTH = 414`. Virtuelles Stop-Logit fuer 414er-Netze.
+- Netzeingang verdeckt die Masken-Bits unbekannter gezogener Platten in allen drei Pfaden;
+  `EnvStage` im Suchpfad aus dem Zustand; `INPUT_SIZE` bleibt 888. Determinisierung vor dem Stop
+  mischt unbekannte gezogene Platten typtreu mit dem unbekannten Praefix. BatchEnv auf den
+  Engine-Zug umgebaut (nach aussen weiter ID 172, Maske 414, Paritaet bytegleich). UI: Route
+  `/api/move/dome_stack_stop`, Antworten in einer Sicht ohne Vorderseiten vor dem Stop.
+- Tests (Agenten-Lauf): `cargo test --release` 909 gruen, 1 rot (Paritaets-Fixture, unten),
+  23 ignoriert; neue Abnahmen in `engine/src/stack_stop_tests.rs` (Zwillinge ueber alle 8 Layouts,
+  Bekannt-Zwilling, Determinisierung, Rueckfall-Logit, Tor aus) und je ein Test in `self_play`
+  und `batch_env`; Python-Zwilling 60 + 60 Zustaende gleich.
+- **Anker (selbst gefahren): Drift GRUEN und Konservierung GRUEN**, 1.763 Schritte
+  (`frozen_verify_hv4_anchor_k2_drift.json`, `_k2_venv.json`).
+- **Paritaets-Fixture ROT, und das ist beabsichtigt:** laut Gegenprobe des Agenten mit
+  abgeschaltetem Tor exakt der alte Hash; die Abweichung kommt allein daher, dass Tessa auf dem
+  Live-Wheel jetzt ehrlich aufhoert (3 Fixture-Partien, je 6-7 Stapelzuege). Neu gesetzt
+  (Koordinator, Begruendung: beabsichtigte Verhaltensaenderung, Nutzer-Praezedenz K1).
+- **Folge fuer Messungen:** "Tessa" auf dem Live-Wheel ist ab jetzt die ehrliche Tessa (sieht
+  vor dem Stop keine Vorderseiten mehr). Die eingefrorene Tessa (`models/frozen_champions/v35-b16`)
+  spielt den alten Stand. Welche der beiden der Gegner der Fortschrittsmarke par.7 ist, wird vor
+  der ersten Messung hier festgelegt.
+- Ungeprueft: UI im Browser; Replay neuer GUI-Logzeilen in `tools/analyze_game_log.py`;
+  Laden eines 414er-Checkpoints in ein 415er-Modell (`train.py`-Polsterung).

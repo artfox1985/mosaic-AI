@@ -52,6 +52,16 @@ fn dome_pool_mask(state: &GameState) -> [u8; crate::dome::NUM_DOME_TILE_DESIGNS]
             mask[t.tile_id] = 1;
         }
     }
+    // K2/K3: vor dem Aufhoeren gelten die verdeckt gezogenen Platten (ausser
+    // denen aus dem eigenen Rueckgabeblock) als noch im Stapel -- dieselbe
+    // Regel wie `features::state_to_features_direct`, damit JSON-Pfad und
+    // Python-Zwilling (`neural_net.py::state_to_tensor_python`) gleich bleiben.
+    // Die Vorderseiten selbst stehen weiter in `pending_stack_draw`.
+    for id in state.hidden_drawn_tile_ids() {
+        if id < mask.len() {
+            mask[id] = 1;
+        }
+    }
     mask
 }
 
@@ -389,7 +399,7 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
 
     let can_pass = compute_can_pass(state);
 
-    json!({
+    let mut out = json!({
         "round": state.round_number,
         "scoring_confirmed": scoring_confirmed,
         "phase": state.phase.as_str(),
@@ -437,7 +447,64 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
         "valid_moves": serialize_valid_moves(state),
         "valid_tiling_rows": serialize_valid_tiling_rows(state),
         "chippable_tiling_rows": serialize_chippable_tiling_rows(state),
-    })
+    });
+    // K2/K3, ADDITIV (`PREREG_entity_search_generations.md` par.3): die zwei
+    // neuen Zustandsfelder stehen nur dann im JSON, wenn sie etwas tragen --
+    // ohne laufenden Stapelzug mit Tor bleibt das JSON Byte fuer Byte der
+    // Bestand (Records, Anker-Probe, Netz-Paritaets-Fixture). Gelesen mit
+    // Default in `json_to_state`/`json_to_state_exact`.
+    if let Some(obj) = out.as_object_mut() {
+        if state.stack_draw_stopped {
+            obj.insert("stack_draw_stopped".to_string(), json!(true));
+        }
+        if state.stack_faces_hidden() {
+            obj.insert("pending_stack_draw_known".to_string(), json!(state.pending_stack_draw_known));
+            obj.insert("stack_faces_hidden".to_string(), json!(true));
+        }
+    }
+    out
+}
+
+/// K4 (`PREREG_entity_search_generations.md` par.3): Sicht des Spielers am Zug
+/// fuer die ANZEIGE. Wie [`state_to_json`], aber vor dem Aufhoeren
+/// ([`GameState::stack_faces_hidden`]) stehen die unbekannten gezogenen
+/// Platten in `pending_stack_draw` nur mit Typ (Rueckseite), und `valid_moves`
+/// enthaelt keine Wahlzuege. Die Kuppelstapel-Maske ist schon in
+/// `state_to_json` sichtkonform (`dome_pool_mask`). `state_to_json` selbst
+/// bleibt vollstaendig: der Server liest daraus intern `valid_moves`, und
+/// Werkzeuge bauen aus dem JSON Zustaende. Platten aus dem eigenen
+/// Rueckgabeblock bleiben sichtbar (der Spieler kennt sie).
+pub fn state_to_view_json(state: &GameState, scoring_confirmed: bool) -> Value {
+    let mut v = state_to_json(state, scoring_confirmed);
+    if !state.stack_faces_hidden() {
+        return v;
+    }
+    let drawn: Vec<Value> = state
+        .pending_stack_draw
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            if state.drawn_plate_known(i) {
+                let mut d = serialize_dome_tile(Some(t));
+                if let Some(o) = d.as_object_mut() {
+                    o.insert("known".to_string(), json!(true));
+                }
+                d
+            } else {
+                json!({
+                    "hidden": true,
+                    "type": if t.is_special_type() { "special" } else { "wild" },
+                })
+            }
+        })
+        .collect();
+    if let Some(obj) = v.as_object_mut() {
+        obj.insert("pending_stack_draw".to_string(), Value::Array(drawn));
+        if let Some(Value::Array(moves)) = obj.get_mut("valid_moves") {
+            moves.retain(|m| m.get("type").and_then(|t| t.as_str()) != Some("dome_stack_choose"));
+        }
+    }
+    v
 }
 
 fn compute_can_pass(state: &GameState) -> bool {
@@ -557,6 +624,7 @@ pub fn action_to_dict(a: &Action) -> Value {
             "slot_col": m.slot_col,
         }),
         Action::DrawStackPeek => json!({ "type": "dome_stack_peek" }),
+        Action::StopDrawStack => json!({ "type": "dome_stack_stop" }),
         Action::ChooseDrawStackSlot(m) => json!({
             "type": "dome_stack",
             "chosen_id": m.chosen_id,
@@ -655,6 +723,17 @@ fn serialize_valid_moves(state: &GameState) -> Value {
             moves.push(json!({
                 "type": "dome_stack_peek",
                 "id": move_action_id(state, &Action::DrawStackPeek),
+            }));
+        }
+        // K2 (Tor an): vor dem Aufhoeren ist "aufhoeren" der einzige Weg zur
+        // Wahl. Die Wahlzuege unten bleiben in DIESER Liste (der Server und
+        // die Werkzeuge lesen sie intern; `/api/move/dome_stack_choose` hoert
+        // bei Bedarf selbst auf), die Anzeige-Sicht `state_to_view_json`
+        // streicht sie vor dem Aufhoeren.
+        if crate::game::can_stop_draw_stack(state) {
+            moves.push(json!({
+                "type": "dome_stack_stop",
+                "id": move_action_id(state, &Action::StopDrawStack),
             }));
         }
         // Baustein B: `generate_draw_stack_moves` liefert nur noch Kachel×Slot
@@ -1322,9 +1401,14 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
     // Feld `dome_pool_known_blocks_exact`), der die Reihenfolge woertlich
     // wiederherstellt.
     let mask_json = get_arr(v, "dome_pool_mask")?;
+    // K2/K3: vor dem Aufhoeren setzt `dome_pool_mask` auch die Bits verdeckt
+    // gezogener Platten (sichtkonform); diese Platten liegen aber in
+    // `pending_stack_draw`, nicht im Pool. Ohne Stapelzug mit Tor ist die
+    // Schnittmenge leer und der Filter (samt RNG-Verbrauch) der Bestand.
     let mut dome_tile_pool: Vec<DomeTile> = crate::dome::build_dome_tile_pool()
         .into_iter()
         .filter(|t| mask_json.get(t.tile_id).and_then(|m| m.as_u64()).unwrap_or(0) == 1)
+        .filter(|t| !pending_stack_draw.iter().any(|p| p.tile_id == t.tile_id))
         .collect();
     dome_tile_pool.shuffle(rng);
     let expect_top_special = match v.get("dome_stack_top_type").and_then(|x| x.as_str()) {
@@ -1413,6 +1497,18 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
         dome_pool_known_blocks: Vec::new(), // s.o.: Reihenfolge neu gewuerfelt -> alles unbekannt
         dome_display,
         bonus_chip_pool,
+        // K2/K3 additiv: fehlende Felder = nichts bekannt, nicht aufgehoert.
+        pending_stack_draw_known: {
+            let mut k: Vec<bool> = v
+                .get("pending_stack_draw_known")
+                .and_then(|x| x.as_array())
+                .map(|a| a.iter().map(|b| b.as_bool().unwrap_or(false)).collect())
+                .unwrap_or_default();
+            k.resize(pending_stack_draw.len(), false);
+            k
+        },
+        stack_draw_stopped: v.get("stack_draw_stopped").and_then(|x| x.as_bool()).unwrap_or(false)
+            && !pending_stack_draw.is_empty(),
         pending_stack_draw,
         pending_dome_choice: None, // s.o. Kategorie 3 (dokumentierte Ausnahme)
         // Weg A / R3 (2026-09-18): dieselbe Kategorie-3-Ausnahme wie
@@ -1426,6 +1522,8 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
         pending_moon_order: None,
         pending_return_order: None,
         extended_action_nodes: [false; crate::state::NUM_PLAYERS],
+        // K2-Tor: wie `extended_action_nodes` Konfiguration, kein Spielzustand.
+        stack_stop_node: [false; crate::state::NUM_PLAYERS],
         // Klasse W: wie `extended_action_nodes` keine Spielregel, sondern
         // Erzeugungs-Konfiguration; `state_to_json` schreibt den Pin nie.
         dome_dice_pin: None,
@@ -1585,6 +1683,14 @@ pub fn state_to_json_exact(state: &GameState, scoring_confirmed: bool) -> Value 
         },
     );
     obj.insert("extended_action_nodes_exact".to_string(), json!(state.extended_action_nodes));
+    // K2/K3, additiv: nur wenn gesetzt, sonst bleibt das exakte JSON
+    // byte-gleich zum Bestand. Gelesen tolerant in `json_to_state_exact`.
+    if state.stack_stop_node.iter().any(|&b| b) {
+        obj.insert("stack_stop_node_exact".to_string(), json!(state.stack_stop_node));
+    }
+    if state.pending_stack_draw_known.iter().any(|&b| b) {
+        obj.insert("pending_stack_draw_known_exact".to_string(), json!(state.pending_stack_draw_known));
+    }
     // Klasse W (Bauplan 4.1): der Pin NUR, wenn er gesetzt ist -- ohne Pin
     // bleibt das exakte JSON byte-gleich zum Bestand (kein neuer Schluessel).
     // Gelesen tolerant in `json_to_state_exact` (fehlend = `None`).
@@ -1958,6 +2064,16 @@ pub fn json_to_state_exact(v: &Value) -> Result<GameState, String> {
             *slot = arr.get(i).and_then(|x| x.as_bool()).unwrap_or(false);
         }
     }
+    // K2/K3 tolerant: fehlend = Tor aus, nichts bekannt (Bestand).
+    if let Some(arr) = v.get("stack_stop_node_exact").and_then(|x| x.as_array()) {
+        for (i, slot) in state.stack_stop_node.iter_mut().enumerate() {
+            *slot = arr.get(i).and_then(|x| x.as_bool()).unwrap_or(false);
+        }
+    }
+    if let Some(arr) = v.get("pending_stack_draw_known_exact").and_then(|x| x.as_array()) {
+        state.pending_stack_draw_known = arr.iter().map(|b| b.as_bool().unwrap_or(false)).collect();
+    }
+    state.pending_stack_draw_known.resize(state.pending_stack_draw.len(), false);
     // Klasse W: tolerant -- fehlend oder `null` heisst kein Pin (Bestand).
     state.dome_dice_pin = dome_dice_pin_from_json(v.get("dome_dice_pin_exact"))?;
 
@@ -2283,6 +2399,19 @@ mod json_to_state_exact_tests {
             out.push(format!(
                 "extended_action_nodes: {:?} != {:?}",
                 a.extended_action_nodes, b.extended_action_nodes
+            ));
+        }
+        // K2/K3: Tor, Aufhoeren-Flag und Herkunft der gezogenen Platten.
+        if a.stack_stop_node != b.stack_stop_node {
+            out.push(format!("stack_stop_node: {:?} != {:?}", a.stack_stop_node, b.stack_stop_node));
+        }
+        if a.stack_draw_stopped != b.stack_draw_stopped {
+            out.push(format!("stack_draw_stopped: {} != {}", a.stack_draw_stopped, b.stack_draw_stopped));
+        }
+        if a.pending_stack_draw_known != b.pending_stack_draw_known {
+            out.push(format!(
+                "pending_stack_draw_known: {:?} != {:?}",
+                a.pending_stack_draw_known, b.pending_stack_draw_known
             ));
         }
         if a.pending_dome_choice != b.pending_dome_choice {

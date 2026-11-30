@@ -46,13 +46,14 @@ FILES = [
 # 5fd616444e86 -> 41b98a5d3890 und steht ausgeschrieben in `PREREG_rust_data_layer.md`
 # par.9a/9b (Formelversion und Merkmalsquelle im Schluessel),
 # `PREREG_round_transition_search_sampling.md` par.18 (INPUT_SIZE 794 -> 884) und
-# `PREREG_dome_return_order.md` par.12.6-12.10 (884 -> 888).
+# `PREREG_dome_return_order.md` par.12.6-12.10 (884 -> 888); 41b98a5d3890 -> 90587c810fbd
+# mit NUM_ACTIONS 414 -> 415 (`PREREG_entity_search_generations.md` par.10.3, K2).
 #
 # Hier steht bewusst nur der STAND, nicht die Chronik (gekuerzt 2026-09-21, par.8g
 # Punkt 5): der Block war auf 18 Zeilen Verlauf angewachsen -- dieselbe Bauform, die
 # CLAUDE.md beim Prereg-Statuskopf abgeschafft hat ("Der Kopf ist ein STATUS, keine
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
-KEY_WITH_SWITCH_OFF = "41b98a5d3890"
+KEY_WITH_SWITCH_OFF = "90587c810fbd"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):

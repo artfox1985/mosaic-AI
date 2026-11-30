@@ -62,8 +62,19 @@ use crate::tile::TileColor;
 /// 406er-Netz bleibt spielbar: seine Policy hat fuer 406..413 keinen Eintrag
 /// (`logits.get(id)` -> `None` -> `NEG_INFINITY`), und es bekommt die beiden
 /// Knoten gar nicht erst (`GameState::extended_action_nodes`, gesetzt nur fuer
-/// Seiten mit `policy_width() >= NUM_ACTIONS`).
-pub(crate) const NUM_ACTIONS: usize = 414;
+/// Seiten mit `policy_width() >= EXTENDED_NODES_MIN_POLICY_WIDTH`).
+///
+/// + 1 (dome_stack_stop, K2, `PREREG_entity_search_generations.md` par.3) =
+/// **415** (2026-11-30). Ein 414er-Netz (Tessa) hat fuer 414 keinen Eintrag;
+/// es bekommt dafuer ein virtuelles Logit ([`policy_logit_for_id`]).
+pub(crate) const NUM_ACTIONS: usize = 415;
+
+/// Mindest-Policy-Breite fuer die Zusatzknoten Weg A / R3 (IDs 406..413).
+/// Seit K2 (2026-11-30) eine EIGENE Konstante: vorher hing das Tor an
+/// `NUM_ACTIONS`, und der Sprung 414 -> 415 haette jedem 414er-Netz (Tessa)
+/// still Mond- und Rueckgabeknoten genommen.
+pub(crate) const EXTENDED_NODES_MIN_POLICY_WIDTH: usize = 414;
+const _: () = assert!(EXTENDED_NODES_MIN_POLICY_WIDTH <= NUM_ACTIONS);
 /// Tor der beiden zusaetzlichen Entscheidungsknoten (Weg A / R3), an EINER
 /// Stelle: `true` genau dann, wenn das Netz einen Policy-Kopf mit mindestens
 /// [`NUM_ACTIONS`] Ausgaengen hat. Ein Bestandsnetz (406) und ein Netz, dessen
@@ -75,7 +86,59 @@ pub(crate) const NUM_ACTIONS: usize = 414;
 /// weitere IDs HINTEN an (additive Regel), ein breiterer Kopf kann die 406..413
 /// also weiter lesen.
 pub(crate) fn net_supports_extended_action_nodes(net: &Net) -> bool {
-    net.policy_width().is_some_and(|w| w >= NUM_ACTIONS)
+    net.policy_width().is_some_and(|w| w >= EXTENDED_NODES_MIN_POLICY_WIDTH)
+}
+
+/// K2-Tor (`GameState::stack_stop_node`) fuer eine Netz-Seite mit dem neuen
+/// Code (Anker-Variante A, `PREREG_entity_search_generations.md` par.3): an
+/// genau dann, wenn die Seite auch die Zusatzknoten hat. Damit entscheidet die
+/// Spielschleife den Stapelzug Teilzug fuer Teilzug
+/// (`game::stack_move_decided_by_loop`), und "aufhoeren" bekommt eine eigene
+/// Suche und einen eigenen Record. Ein 406er-Netz bleibt beim alten
+/// zusammengelegten Wahlzug (es kennt auch die Zusatzknoten nicht).
+pub(crate) fn net_supports_stack_stop_node(net: &Net) -> bool {
+    net_supports_extended_action_nodes(net)
+}
+
+/// Logit einer Aktions-ID fuer die Prior-Bildung, mit dem K2-Rueckfall fuer
+/// schmale Netze: hat das Netz fuer "aufhoeren" (414) keinen Ausgang, bekommt
+/// es ein VIRTUELLES Logit = logsumexp ueber die eindeutigen Wahl-IDs, die nach
+/// dem Aufhoeren legal waeren. Bei gleichen Logits ist dann P(aufhoeren) genau
+/// die Summe, die das Netz im alten zusammengelegten Zug auf alle Wahlen
+/// verteilt haette (Test `virtual_stop_logit_equals_old_choice_mass`). Die
+/// Wahl-IDs haengen nur von Zahl der gezogenen Platten und freien Slots ab,
+/// nicht von den Vorderseiten (`pending_index` ist ein Rang, Deckel 4).
+/// Jede andere fehlende ID bleibt `NEG_INFINITY` wie bisher.
+pub(crate) fn policy_logit_for_id(state: &GameState, logits: &[f32], id: usize) -> f32 {
+    if let Some(&x) = logits.get(id) {
+        return x;
+    }
+    if id == crate::features::DOME_STACK_STOP_ACTION_ID {
+        return virtual_stop_logit(state, logits);
+    }
+    f32::NEG_INFINITY
+}
+
+/// Siehe [`policy_logit_for_id`]. Die Wahlliste kommt aus `drafting_actions`
+/// auf einer Kopie mit gesetztem Aufhoeren-Flag, also aus genau der Liste, die
+/// nach dem echten Zug legal ist.
+fn virtual_stop_logit(state: &GameState, logits: &[f32]) -> f32 {
+    let mut stopped = state.clone();
+    stopped.stack_draw_stopped = true;
+    let mut ids: Vec<usize> = drafting_actions(&stopped)
+        .iter()
+        .filter(|a| matches!(a, Action::ChooseDrawStackSlot(_)))
+        .map(|a| crate::self_play::action_to_id_direct(&stopped, a))
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let xs: Vec<f32> = ids.iter().filter_map(|&id| logits.get(id).copied()).collect();
+    let m = xs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    if !m.is_finite() {
+        return f32::NEG_INFINITY;
+    }
+    let s: f64 = xs.iter().map(|&x| ((x - m) as f64).exp()).sum();
+    m + s.ln() as f32
 }
 
 /// Standard-PUCT-Konstante (= agents/mcts.py `_c_puct`).
@@ -3341,6 +3404,13 @@ fn build_untried_actions(
     (acts, n)
 }
 
+/// Test-Einstieg (K2-Abnahmen, `stack_stop_tests.rs`): Wurzel-Priors wie an
+/// der Wurzel (`skip_cutoff`), Mond-Scores 0, Bestandsknopf.
+#[cfg(test)]
+pub(crate) fn untried_priors_for_test(state: &GameState, logits: &[f32]) -> Vec<(Action, f32)> {
+    build_untried_actions(state, logits, &[0.0; 5], true, MOON_ORDER_VARIANTS_DEFAULT).0
+}
+
 /// Gilt an diesem Zustand die Zusammenfassung der Plattenaktionen zu EINER
 /// Kante (Klasse W, `PREREG_asymmetric_selfplay.md` par.3b)? Die Wuerfel-Seite
 /// zieht, Drafting, und `self_play::dome_dice_open_state` (Runde 1..4, kein
@@ -3393,9 +3463,11 @@ fn build_untried_actions_dice(
     let mut unique_ids: Vec<usize> = ids.clone();
     unique_ids.sort_unstable();
     unique_ids.dedup();
+    // K2: `policy_logit_for_id` gibt einem 414er-Netz fuer "aufhoeren" (414)
+    // das virtuelle Logit; fuer jede andere ID ist es `logits.get(id)` wie bisher.
     let legal_logits: Vec<f32> = unique_ids
         .iter()
-        .map(|&id| logits.get(id).copied().unwrap_or(f32::NEG_INFINITY))
+        .map(|&id| policy_logit_for_id(state, logits, id))
         .collect();
     let base_probs = softmax(&legal_logits);
     let p_base: HashMap<usize, f32> = unique_ids.into_iter().zip(base_probs).collect();

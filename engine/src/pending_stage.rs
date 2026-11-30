@@ -269,6 +269,32 @@ pub struct EnvStage {
     pub known_drawn_mask: u32,
 }
 
+impl EnvStage {
+    /// Stapel-Stufe aus dem `GameState` (K2/K3, seit dem Engine-Zug
+    /// `Action::StopDrawStack`): bei gesetztem Tor des Spielers am Zug und
+    /// laufendem Stapelzug ohne spaetere Stufe nach dem Aufhoeren
+    /// `stack_choice_after_stop`, davor die bekannten gezogenen Platten
+    /// (`GameState::known_drawn_mask`). Start- und Chip-Stufe kennt nur
+    /// `BatchEnv`, sie bleiben hier leer. Bei Tor aus ist das Ergebnis
+    /// [`EnvStage::default`] (Bestand des Suchpfads).
+    pub fn from_state(state: &GameState) -> EnvStage {
+        let in_draw = state.phase == crate::state::Phase::Drafting
+            && !state.pending_stack_draw.is_empty()
+            && state.pending_moon_order.is_none()
+            && state.pending_return_order.is_none()
+            && state.pending_dome_choice.is_none();
+        if !in_draw || !state.stack_stop_node[state.current_player] {
+            return EnvStage::default();
+        }
+        EnvStage {
+            start: None,
+            stack_choice_after_stop: state.stack_draw_stopped,
+            chips: None,
+            known_drawn_mask: state.known_drawn_mask(),
+        }
+    }
+}
+
 /// Welche Zusatzbloecke eine Flach-Breite verlangt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlatBlocks {

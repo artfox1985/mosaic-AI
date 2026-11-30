@@ -65,7 +65,9 @@ INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA  # state_to_tensor (564 Basis +74 Endwer
                         #  floor-Normierung /7.0 -> /4.0 korrigiert (kein Dim-Effekt);
                         #  Bonuschip-Farbmaske je Fabrik ergänzt: +5*4=+20; 673 -> 664 -> 684;
                         #  wild_remaining_frac ergänzt (Wild-Anteil der verdeckten Kuppelstapel-Restplatten): 707 -> 708)
-NUM_ACTIONS = 414       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
+NUM_ACTIONS = 415       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
+                        #  (414 dome_stack_stop "aufhoeren zu ziehen", K2, PREREG_entity_search_generations.md par.3,
+                        #   2026-11-30; 414 -> 415, additiv: 414er-Netze bleiben spielbar, virtuelles Logit in net_mcts.rs)
                         #  (406..410 choose_moon_top je Farbe, 411..413 choose_return_first je Zieh-Position: Weg A + R3,
                         #   PREREG_moon_stack_order.md par.12.6/12.10, PREREG_dome_return_order.md par.12.7-12.9, 2026-09-18; 406 -> 414)
                         # (Baustein B, zweistufiger Kuppel-Suchknoten: 328 (Stone+Tiling)

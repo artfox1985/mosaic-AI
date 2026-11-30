@@ -381,6 +381,8 @@ pub(crate) fn action_to_env_dict(state: &GameState, a: &Action) -> Value {
             })
         }
         Action::DrawStackPeek => json!({ "type": "dome_stack_peek" }),
+        // K2: "aufhoeren zu ziehen", parameterlos (ID 414).
+        Action::StopDrawStack => json!({ "type": "dome_stack_stop" }),
         Action::ChooseDrawStackSlot(m) => {
             // Position von `chosen_id` in der deduplizierten Pending-Liste --
             // exakt dieselbe Dedup-Reihenfolge wie `generate_draw_stack_moves`
@@ -470,6 +472,7 @@ pub(crate) fn action_to_id_direct(state: &GameState, a: &Action) -> usize {
         Action::ChooseReturnFirst(pos) => 411 + (*pos).min(RETURN_ORDER_MAX_PERMUTED - 1),
         Action::BonusChip(m) => (401 + factory_pos(state, m.factory_id)) as usize,
         Action::DrawStackPeek => 405,
+        Action::StopDrawStack => crate::features::DOME_STACK_STOP_ACTION_ID,
     }
 }
 
@@ -991,6 +994,11 @@ pub(crate) fn choose_return_order(
             let mut values: Vec<f64> = Vec::with_capacity(candidates.len());
             for cand in &candidates {
                 let mut probe = Game { state: state.clone() };
+                // K2 (Tor an, vor dem Aufhoeren): die Probe hoert erst auf,
+                // sonst lehnt `apply_drafting` die Wahl ab. Bei Tor aus No-Op.
+                if crate::game::can_stop_draw_stack(&probe.state) {
+                    let _ = probe.apply_drafting(&Action::StopDrawStack);
+                }
                 let mv = DrawFromStackMove {
                     chosen_id,
                     slot_row,
@@ -1452,6 +1460,12 @@ fn resolve_and_apply_stack_draw_with(
     let return_head = return_order.first().copied();
     let mv = DrawFromStackMove { chosen_id, slot_row: sr, slot_col: sc, rotation: 0, return_order };
     let final_action = Action::ChooseDrawStackSlot(mv);
+    // K2: erreicht dieser Aufloeser eine Seite mit Tor (direkte Aufrufer, die
+    // Schleife schickt solche Seiten nicht hierher), hoert er vor der Wahl auf.
+    // Bei Tor aus ist `can_stop_draw_stack` false und der Ablauf der Bestand.
+    if crate::game::can_stop_draw_stack(&game.state) {
+        game.apply_drafting(&Action::StopDrawStack)?;
+    }
     game.apply_drafting(&final_action)?;
     if let Some(pending) = game.state.pending_return_order.clone() {
         // Position des vom Entscheider gewaehlten Kopfes in der
@@ -3686,6 +3700,11 @@ pub(crate) fn apply_dice_roll(game: &mut Game, roll: &DiceRoll) -> Result<(), St
         DiceRollSource::Stack { depth, .. } => {
             for _ in 0..depth {
                 game.apply_drafting(&Action::DrawStackPeek)?;
+            }
+            // K2 (Tor an): die Tiefe hat der Wuerfel festgelegt, also hier auch
+            // aufhoeren. Bei Tor aus ist `can_stop_draw_stack` false (Bestand).
+            if crate::game::can_stop_draw_stack(&game.state) {
+                game.apply_drafting(&Action::StopDrawStack)?;
             }
             // Die d-te gezogene Platte (push-Reihenfolge, game.rs:233).
             let chosen_id = game
@@ -6086,6 +6105,14 @@ fn unified_game_loop<R: Rng + ?Sized>(
         game.state.extended_action_nodes[pi] = cfg.players[pi]
             .tiling_net
             .is_some_and(crate::net_mcts::net_supports_extended_action_nodes);
+        // K2-Tor (Anker-Variante A, `PREREG_entity_search_generations.md` par.3):
+        // dieselbe Seitenregel. Heuristik-Seite -> aus (alter zusammengelegter
+        // Wahlzug, Anker bitidentisch); Netz mit Zusatzknoten -> an, der
+        // Stapelzug laeuft dann ueber die Schleife (`stack_move_decided_by_loop`),
+        // "aufhoeren" bekommt eigene Suche und eigenen Record.
+        game.state.stack_stop_node[pi] = cfg.players[pi]
+            .tiling_net
+            .is_some_and(crate::net_mcts::net_supports_stack_stop_node);
     }
     // par.9g: der Diagnose-Zaehler der Mondstapel-Nachsuche ist thread-lokal und
     // ueberlebt die Partie. Hier verworfen, damit die Zahl unten GENAU zu dieser
@@ -9884,7 +9911,7 @@ fn negamax_value(
         .into_iter()
         .map(|a| {
             let id = action_to_id(&action_to_env_dict(state, &a));
-            (logits.get(id).copied().unwrap_or(f32::NEG_INFINITY), a)
+            (crate::net_mcts::policy_logit_for_id(state, &logits, id), a)
         })
         .collect();
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -9960,7 +9987,7 @@ fn alphabeta_choose_action(
         .iter()
         .map(|a| {
             let id = action_to_id(&action_to_env_dict(state, a));
-            (logits.get(id).copied().unwrap_or(f32::NEG_INFINITY), a.clone())
+            (crate::net_mcts::policy_logit_for_id(state, &logits, id), a.clone())
         })
         .collect();
     scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -12186,6 +12213,81 @@ pub(crate) mod tests {
     /// gespielten Zug nicht (Praezedenz: derselbe Schnitt in
     /// `sync_only_repeatability_after_rng_split` weiter unten).
     const NET_PARITY_EXCLUDED_FIELDS: [&str; 2] = ["round_transition_value", "bootstrap_value"];
+
+    /// K2, Entscheidung 9 (`PREREG_entity_search_generations.md` par.3): eine
+    /// Netz-Seite mit Tor schreibt fuer den Zustand VOR dem Aufhoeren einen
+    /// eigenen Record (Policy-Ziel ueber Peek und Stop, ID 414) und danach einen
+    /// fuer die Wahl. Start mitten im Stapelzug (nach einer Ziehung), damit der
+    /// Test nicht davon abhaengt, ob der Champion von selbst zieht.
+    #[test]
+    fn self_play_records_stop_and_choice_with_gate() {
+        let net = Net::load_auto(crate::net::test_champion_model_path().to_str().unwrap())
+            .expect("Champion-Netz fehlt (models/champion.txt)");
+        assert!(crate::net_mcts::net_supports_stack_stop_node(&net), "Testannahme: Champion bekommt das Tor");
+        let mut found_stop_record = 0;
+        let mut found_choice_after_stop = 0;
+        for seed in 0..12u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let ids = sample_valid_scoring_ids(3, &mut rng);
+            let mut game = Game::start(["A".into(), "B".into()], 0, ids.clone(), &mut rng);
+            for p in game.state.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            // Bis zur ersten moeglichen Ziehung zufaellig spielen, dann einmal ziehen.
+            let mut ok = false;
+            for _ in 0..80 {
+                let acts = drafting_actions(&game.state);
+                let st = &game.state;
+                let pl = &st.players[st.current_player];
+                if acts.contains(&Action::DrawStackPeek)
+                    && st.pending_stack_draw.is_empty()
+                    && pl.can_place_dome_tile(st.round_number)
+                    && !pl.dome_grid.empty_slots().is_empty()
+                    && st.dome_tile_pool.len() >= 4
+                {
+                    ok = game.apply_drafting(&Action::DrawStackPeek).is_ok();
+                    break;
+                }
+                let others: Vec<Action> = acts.into_iter().filter(|a| *a != Action::DrawStackPeek).collect();
+                let Some(a) = others.choose(&mut rng).cloned() else { break };
+                if game.apply_drafting(&a).is_err() {
+                    break;
+                }
+            }
+            if !ok || game.state.phase != Phase::Drafting {
+                continue;
+            }
+            let (records, _excursion, _deviated) = play_net_self_play_game(
+                &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["A".into(), "B".into()], 0, "k2_records",
+                &mut rng, false, true, false, None, None, 0, seed, Some(game.state.clone()),
+                crate::net_mcts::SearchConfig::from_env(), false, None,
+            );
+            let mut saw_stop = false;
+            for r in &records {
+                let pol = r.get("policy").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+                let types: Vec<String> = pol
+                    .iter()
+                    .filter_map(|e| e.get("action").and_then(|a| a.get("type")).and_then(|t| t.as_str()).map(String::from))
+                    .collect();
+                if types.iter().any(|t| t == "dome_stack_stop") {
+                    // Vor dem Aufhoeren ist die Policy nur ueber Peek und Stop verteilt.
+                    assert!(
+                        types.iter().all(|t| t == "dome_stack_stop" || t == "dome_stack_peek"),
+                        "seed {seed}: Policy vor Stop enthaelt {types:?}"
+                    );
+                    let id = crate::features::action_to_id(&json!({"type": "dome_stack_stop"}));
+                    assert_eq!(id, 414);
+                    saw_stop = true;
+                    found_stop_record += 1;
+                }
+                if saw_stop && types.iter().any(|t| t == "choose_draw_stack_slot") {
+                    found_choice_after_stop += 1;
+                }
+            }
+        }
+        eprintln!("k2 records: stop {found_stop_record}, Wahl nach Stop {found_choice_after_stop}");
+        assert!(found_stop_record >= 3, "zu wenige Stop-Records: {found_stop_record}");
+    }
 
     fn net_parity_fixture_path() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
