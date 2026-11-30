@@ -343,13 +343,17 @@ Ohne Befund (Agenten-Pruefstellen): Beutel/Turm nur als Zaehler, verdeckte Bonus
 aufgedeckt im Eingang, Typ der obersten Platte erhalten, gezogene Platten vor dem Stop verdeckt,
 Startsetzung in Ego-Sicht, Entity-Tokens ohne eigenen Eingang. Funde:
 
-- **F1 Regelwiderspruch (offen, Nutzer-Frage):** `docs/engine_manual.md:88-90` (Entscheid
-  2026-09-10) sagt, der Gegner sieht die Vorderseiten gezogener Platten; der Nutzer sagte am
-  2026-09-13 *"Der Gegner sieht sie NIE"* (`PREREG_stack_top_feature.md` par.15 P.12, vom
-  Koordinator nachgelesen). `determinize_dome_pool` folgt dem Handbuch und laesst die echte
-  Design-Menge eines FREMDEN Rueckgabeblocks stehen. Gilt die Nutzer-Aussage, ist das ein Orakel
-  der Suche (K8: fremde Bloecke typtreu mit dem unbekannten Praefix mischen, Handbuch berichtigen).
-  Betrifft Suche, Self-Play und DAgger, nicht das ueberwachte g1-Training.
+- **F1 ENTSCHIEDEN (Nutzer 2026-11-30):** *"der gegner sieht die vorderseiten die ich gezogen hab und
+  die rueckseite die ich auf die kuppelplatte gelegt hab. er sieht jedoch nicht die reihenfolge in der
+  ich sie zuruecklege."* Das Handbuch (`docs/engine_manual.md:88-90`) gilt; die Aussage vom
+  2026-09-13 (`PREREG_stack_top_feature.md` par.15 P.12) ist damit berichtigt. Die Determinisierung
+  (fremder Block behaelt seine Design-Menge, nur die Reihenfolge wird gemischt) ist richtig, kein
+  Orakel, kein K8. Umgekehrt ist das Netz hier BLIND: `dome_pool_view` schreibt `designs` nur fuer
+  eigene Bloecke, fremde stehen als `null` (`engine/src/serialize.rs:121-127`, geprueft); der Spieler
+  kennt die Design-Menge eines fremden Blocks aber rechtmaessig. **K9 (Vorschlag):** 18 Bits "Design
+  liegt in einem fremden Block" als Record-Feld und im Eingang (additiv, Breite 888 -> 906), VOR der
+  ersten Erzeugung; fuer Alt-Korpora aus den Records der Gegenseite derselben Partie rekonstruierbar
+  (HERLEITUNG, ungeprueft).
 - **F2 (vom Koordinator geprueft, an die Korpus-Korrektur weitergegeben):** `dome_pool_mask`
   wird nur bei gesetztem Tor verdeckt (`state.rs:250-256`), der JSON-Merkmalspfad liest die Maske
   woertlich (`features.rs:780-783`). Korrigierte "vor Stop"-Records muessen darum mit gesetztem
