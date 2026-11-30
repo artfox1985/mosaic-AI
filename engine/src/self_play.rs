@@ -5121,7 +5121,7 @@ fn stamp_branch_kl(steps: &mut [Value], branch_kl: Option<f64>) {
 // dem Ausflug-RNG (`ex_rng`) neu gemischt, was KEINER der beiden Spieler kennt.
 // Welche Sicht: "niemand weiss es", NICHT die eines Spielers. Darum ist
 // `state::determinize_dome_pool` nicht der passende Baustein -- er kennt nur
-// "Sicht von Spieler v" (fremde Bloecke werden in sich permutiert) oder
+// "Sicht von Spieler v" (fremde Bloecke seit K8 typtreu neu gezogen) oder
 // `None` (auch der eigene Block wird permutiert). Beides wuerde Reihenfolgen
 // vernichten, die ein Spieler rechtmaessig kennt. Die Chip-Mischung in
 // `net_mcts::determinize_hidden_information_for` ist betrachterunabhaengig

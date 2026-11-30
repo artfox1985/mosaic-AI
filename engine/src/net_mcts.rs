@@ -2662,7 +2662,7 @@ fn determinize_hidden_information<R: Rng + ?Sized>(state: &mut GameState, rng: &
     // `state.current_player` -- beide Aufrufstellen lesen unmittelbar nach
     // diesem Aufruf `root_player = root_state.current_player`
     // (build_gumbel_tree_inner, build_net_tree). Sein eigener Rueckgabe-Block
-    // bleibt darum stehen; fremde Bloecke werden nur in sich permutiert.
+    // bleibt darum stehen; fremde Bloecke seit K8 typtreu neu gezogen.
     let viewer = state.current_player;
     determinize_hidden_information_for(state, viewer, rng)
 }

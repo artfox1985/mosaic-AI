@@ -542,3 +542,172 @@ fn extended_nodes_threshold_is_frozen_at_414() {
     assert!(crate::net_mcts::net_supports_extended_action_nodes(&net), "414er-Netz verliert die Zusatzknoten");
     assert!(crate::net_mcts::net_supports_stack_stop_node(&net));
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// K8 (`PREREG_entity_search_generations.md` par.10.4 F1, Regel 2026-11-30):
+// in einem FREMDEN Rueckgabeblock kennt der Blickende nur Laenge und
+// Typ-Multimenge. Zwei Zustaende, die sich nur in den Designs (oder der
+// Reihenfolge) eines fremden Blocks unterscheiden, muessen fuer ihn dieselbe
+// Netzeingabe und mit gleichem Seed dieselbe determinisierte Welt ergeben.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Spielbeginn mit einem eigenen Block (2 Platten, Spieler 0) und einem
+/// fremden Block (4 Platten, Spieler 1) am unteren Ende; Blick = Spieler 0 am
+/// Zug. Nur Seeds, deren fremder Block beide Typen enthaelt.
+fn k8_base(seed: u64) -> Option<GameState> {
+    let mut rng = StdRng::seed_from_u64(seed);
+    let mut s = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+    for p in s.players.iter_mut() {
+        p.start_tile_pending = false;
+    }
+    s.note_dome_pool_return(2, 0);
+    s.note_dome_pool_return(4, 1);
+    assert_eq!(s.current_player, 0);
+    let n = s.dome_tile_pool.len();
+    let sp = s.dome_tile_pool[n - 4..].iter().filter(|t| t.is_special_type()).count();
+    if sp == 0 || sp == 4 {
+        return None;
+    }
+    Some(s)
+}
+
+/// Zwilling 1: eine Platte des fremden Blocks gegen eine TYPGLEICHE Platte
+/// des unbekannten Praefix getauscht (andere Design-Menge, gleiche Typfolge).
+fn k8_swap_with_prefix(base: &GameState) -> Option<GameState> {
+    let mut s = base.clone();
+    let n = s.dome_tile_pool.len();
+    let p = s.dome_pool_unknown_prefix_len();
+    let j = n - 4;
+    let want = s.dome_tile_pool[j].is_special_type();
+    let k = (0..p).find(|&k| s.dome_tile_pool[k].is_special_type() == want)?;
+    s.dome_tile_pool.swap(j, k);
+    Some(s)
+}
+
+/// Zwilling 2: der fremde Block in anderer Reihenfolge (die Typfolge aendert
+/// sich, weil der Block beide Typen enthaelt).
+fn k8_rotate_foreign(base: &GameState) -> GameState {
+    let mut s = base.clone();
+    let n = s.dome_tile_pool.len();
+    s.dome_tile_pool[n - 4..].rotate_left(1);
+    s
+}
+
+fn pool_ids(s: &GameState) -> Vec<usize> {
+    s.dome_tile_pool.iter().map(|t| t.tile_id).collect()
+}
+
+fn sorted_ids(mut v: Vec<usize>) -> Vec<usize> {
+    v.sort_unstable();
+    v
+}
+
+/// Abnahme (a): Zwillinge sehen fuer Spieler 0 dasselbe und determinisieren
+/// gleich (direkt und ueber den Wurzelpfad samt Chip-Mischung).
+#[test]
+fn k8_twins_differing_in_foreign_block_designs_determinize_alike() {
+    let mut twins = 0;
+    for seed in 0..40u64 {
+        let Some(base) = k8_base(seed) else { continue };
+        let mut cands = vec![k8_rotate_foreign(&base)];
+        cands.extend(k8_swap_with_prefix(&base));
+        for twin in cands {
+            twins += 1;
+            assert_ne!(exact(&base), exact(&twin), "seed {seed}: Testaufbau, Zwilling muss sich unterscheiden");
+            assert_eq!(all_inputs(&base), all_inputs(&twin), "seed {seed}: Netzeingabe sieht den fremden Block");
+            for s2 in 0..10u64 {
+                let (mut a, mut b) = (base.clone(), twin.clone());
+                crate::state::determinize_dome_pool(&mut a, Some(0), &mut StdRng::seed_from_u64(s2));
+                crate::state::determinize_dome_pool(&mut b, Some(0), &mut StdRng::seed_from_u64(s2));
+                assert_eq!(exact(&a), exact(&b), "seed {seed}/{s2}: Determinisierung sieht den fremden Block");
+                let (mut ra, mut rb) = (base.clone(), twin.clone());
+                crate::net_mcts::determinize_hidden_information_for(&mut ra, 0, &mut StdRng::seed_from_u64(s2));
+                crate::net_mcts::determinize_hidden_information_for(&mut rb, 0, &mut StdRng::seed_from_u64(s2));
+                assert_eq!(exact(&ra), exact(&rb), "seed {seed}/{s2}: Wurzelpfad sieht den fremden Block");
+                assert_eq!(all_inputs(&ra), all_inputs(&rb), "seed {seed}/{s2}: Netzeingabe der Wurzelwelt");
+            }
+        }
+    }
+    assert!(twins >= 30, "zu wenige K8-Zwillinge: {twins}");
+}
+
+/// Abnahmen (b) und (d): je fremdem Block Laenge und Typ-Multimenge, eigener
+/// Block positionsgleich, Typ der obersten Platte, Gesamt-Multimenge; die
+/// Designs und die Typfolge des fremden Blocks werden tatsaechlich neu
+/// gezogen.
+#[test]
+fn k8_foreign_block_keeps_length_and_types_own_block_and_multiset_stay() {
+    let (mut checked, mut designs_moved, mut order_moved) = (0, 0, 0);
+    for seed in 0..40u64 {
+        let Some(base) = k8_base(seed) else { continue };
+        let n = base.dome_tile_pool.len();
+        let (own, foreign) = (n - 6..n - 4, n - 4..n);
+        let types = |s: &GameState, r: std::ops::Range<usize>| -> Vec<bool> {
+            s.dome_tile_pool[r].iter().map(|t| t.is_special_type()).collect()
+        };
+        let n_special = |s: &GameState, r: std::ops::Range<usize>| types(s, r).into_iter().filter(|x| *x).count();
+        for s2 in 0..20u64 {
+            let mut d = base.clone();
+            crate::state::determinize_dome_pool(&mut d, Some(0), &mut StdRng::seed_from_u64(s2));
+            assert_eq!(d.dome_pool_known_blocks, base.dome_pool_known_blocks);
+            assert_eq!(d.dome_tile_pool.len(), n);
+            assert_eq!(d.dome_tile_pool[own.clone()], base.dome_tile_pool[own.clone()], "seed {seed}: eigener Block");
+            assert_eq!(n_special(&d, foreign.clone()), n_special(&base, foreign.clone()), "seed {seed}: Typen fremd");
+            assert_eq!(n_special(&d, 0..n - 6), n_special(&base, 0..n - 6), "seed {seed}: Typen Praefix");
+            assert_eq!(d.dome_tile_pool[0].is_special_type(), base.dome_tile_pool[0].is_special_type(), "oberste");
+            assert_eq!(sorted_ids(pool_ids(&d)), sorted_ids(pool_ids(&base)), "seed {seed}: Gesamt-Multimenge");
+            if sorted_ids(pool_ids(&d)[foreign.clone()].to_vec()) != sorted_ids(pool_ids(&base)[foreign.clone()].to_vec()) {
+                designs_moved += 1;
+            }
+            if types(&d, foreign.clone()) != types(&base, foreign.clone()) {
+                order_moved += 1;
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked >= 200, "nur {checked}");
+    assert!(designs_moved > checked / 2, "Design-Menge des fremden Blocks zu selten neu: {designs_moved}/{checked}");
+    assert!(order_moved > checked / 4, "Typfolge des fremden Blocks zu selten neu: {order_moved}/{checked}");
+}
+
+/// K8 zusammen mit K2: verdeckte gezogene Platten und ein fremder Block bilden
+/// EINE unbekannte Menge. Zwilling: eine verdeckte gezogene Platte gegen eine
+/// typgleiche Platte des fremden Blocks getauscht.
+#[test]
+fn k8_hidden_drawn_plates_and_foreign_block_share_one_unknown_set() {
+    let (mut twins, mut checked) = (0, 0);
+    for seed in 0..60u64 {
+        let Some((g, _)) = unknown_twins(seed) else { continue };
+        let mut base = g.state.clone();
+        let cp = base.current_player;
+        if base.dome_pool_unknown_prefix_len() < 4 {
+            continue;
+        }
+        base.note_dome_pool_return(3, 1 - cp);
+        let n = base.dome_tile_pool.len();
+        let want = base.pending_stack_draw[0].is_special_type();
+        let Some(j) = (n - 3..n).find(|&j| base.dome_tile_pool[j].is_special_type() == want) else { continue };
+        let mut twin = base.clone();
+        std::mem::swap(&mut twin.pending_stack_draw[0], &mut twin.dome_tile_pool[j]);
+        twins += 1;
+        let all_ids = |s: &GameState| {
+            sorted_ids(s.dome_tile_pool.iter().chain(s.pending_stack_draw.iter()).map(|t| t.tile_id).collect())
+        };
+        let sp = |s: &GameState| s.dome_tile_pool[n - 3..].iter().filter(|t| t.is_special_type()).count();
+        for s2 in 0..10u64 {
+            let (mut a, mut b) = (base.clone(), twin.clone());
+            crate::state::determinize_dome_pool(&mut a, Some(cp), &mut StdRng::seed_from_u64(s2));
+            crate::state::determinize_dome_pool(&mut b, Some(cp), &mut StdRng::seed_from_u64(s2));
+            assert_eq!(exact(&a), exact(&b), "seed {seed}/{s2}: Zwilling determinisiert verschieden");
+            assert_eq!(all_ids(&a), all_ids(&base), "seed {seed}/{s2}: Gesamt-Multimenge");
+            for (x, y) in a.pending_stack_draw.iter().zip(base.pending_stack_draw.iter()) {
+                assert_eq!(x.is_special_type(), y.is_special_type(), "seed {seed}: Typ je gezogener Position");
+            }
+            assert_eq!(sp(&a), sp(&base), "seed {seed}: Typen des fremden Blocks");
+            assert_eq!(a.dome_tile_pool[0].is_special_type(), base.dome_tile_pool[0].is_special_type());
+            checked += 1;
+        }
+    }
+    assert!(twins >= 5, "zu wenige K2/K8-Zwillinge: {twins}");
+    assert!(checked >= 50, "nur {checked}");
+}

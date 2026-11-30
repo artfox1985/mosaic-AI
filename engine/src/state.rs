@@ -22,13 +22,16 @@ pub const DOME_TILES_EACH: usize = 9;
 /// Herkunft bekannt ist: `len` Platten, die `returner` in EINEM Stapelzug
 /// unter den Stapel zurueckgelegt hat.
 ///
-/// Informationslage (PREREG_dome_stack_information_sets.md par.4, Nutzer-
-/// Entscheid 2026-09-10): der Rueckleger kennt die REIHENFOLGE innerhalb
-/// seines Blocks (er hat sie gewaehlt), der Gegner nur die MENGE (die Fronten
-/// der gezogenen Platten lagen offen) und die Blockgrenze. Genau daran haengt
-/// [`determinize_dome_pool`]: eigener Block bleibt unangetastet, fremder Block
-/// wird NUR IN SICH permutiert, der unbekannte Rest (das Praefix davor) wird
-/// voll gemischt.
+/// Informationslage (Regel berichtigt 2026-11-30, `docs/engine_manual.md`
+/// Abschnitt Kuppelstapel; `PREREG_entity_search_generations.md` par.10.4 F1,
+/// Korrektur K8): der Rueckleger kennt Designs UND Reihenfolge seines Blocks
+/// (er hat die Vorderseiten nach dem Aufhoeren gesehen und die Reihenfolge
+/// gewaehlt). Der Gegner hat beim Ziehen nur die RUECKSEITEN gesehen: er kennt
+/// Blockgrenze, Laenge und die Typ-Multimenge (Wild/Spezial), weder die
+/// Designs noch die Reihenfolge. Genau daran haengt [`determinize_dome_pool`]:
+/// eigener Block bleibt unangetastet; in fremden Bloecken werden die Designs
+/// typtreu mit dem unbekannten Praefix (und unbekannten gezogenen Platten)
+/// neu verteilt und die Typ-Reihenfolge gemischt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KnownPoolBlock {
     /// Zahl der Positionen, die dieser Block belegt (immer > 0).
@@ -334,20 +337,29 @@ pub fn dome_pool_knowledge_is_consistent(state: &GameState) -> bool {
 /// * das unbekannte Praefix wird voll gemischt (dort weiss niemand etwas),
 /// * jeder Block mit `returner == viewer` bleibt UNVERAENDERT -- der Spieler
 ///   hat diese Reihenfolge selbst gewaehlt und kennt sie (par.4),
-/// * jeder fremde Block wird NUR IN SICH permutiert -- der Beobachter kennt
-///   die MENGE des Blocks (die Fronten lagen offen) und seine Lage im Stapel,
-///   nicht aber die Reihenfolge darin.
+/// * fremde Bloecke (K8, 2026-11-30): der Beobachter kennt je Block nur Lage,
+///   Laenge und Typ-Multimenge (Rueckseiten). Die Designs aller fremden
+///   Bloecke, des unbekannten Praefix und der fuer ihn verdeckten gezogenen
+///   Platten bilden EINE unbekannte Menge, die typtreu neu verteilt wird; die
+///   Typ-Reihenfolge innerhalb jedes fremden Blocks wird gemischt
+///   ([`redistribute_unknown_designs`]). Bis K8 blieb hier die echte
+///   Design-Menge des Blocks stehen (Begruendung "die Fronten lagen offen"),
+///   ein Orakel der Suche.
 ///
-/// `viewer == None` heisst "kein Spieler blickt hier" -- dann wird auch der
-/// eigene Block in sich permutiert. Das ist die konservative Wahl fuer
-/// Stellen, an denen kein einzelner Wurzelspieler existiert (siehe
-/// round_transition_deep.rs::simulate_one_round).
+/// `viewer == None` heisst "kein Spieler blickt hier" -- dann wird jeder
+/// Block (auch ein eigener) nur in sich permutiert, Design-Mengen bleiben je
+/// Block stehen; von K8 ABSICHTLICH unberuehrt. Aufrufer sind Diagnose- und
+/// Label-Rollouts, die einen Wert fuer BEIDE Spieler liefern (siehe
+/// round_transition_deep.rs::simulate_one_round), also keine Suche eines
+/// Spielers mit eigener Informationsmenge.
 ///
 /// **RNG-Vertrag:** ist `dome_pool_known_blocks` leer (Bestandsfall), ist der
 /// RNG-Verbrauch identisch zum alten `shuffle` -- dieselbe eine
 /// `shuffle`-Anwendung auf denselben vollen Slice. Erst bekannte Bloecke
 /// veraendern Verbrauch und Ergebnis; genau das ist der beabsichtigte
-/// Korrektheits-Fix (par.8).
+/// Korrektheits-Fix (par.8). Mit `viewer = Some(v)` und nur eigenen Bloecken
+/// ist der K8-Zweig unbetreten, Verbrauch und Ergebnis sind Byte fuer Byte
+/// der Stand vor K8.
 ///
 /// **Oberste Platte (P.10, 2026-09-13):** der Typ an Position 0 ist oeffentlich
 /// (`dome_stack_top_type`) und wird nach dem Mischen ohne RNG-Verbrauch
@@ -403,6 +415,22 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
     // aus, nach dem Aufhoeren) ist der Zweig unbetreten und der RNG-Verbrauch
     // Byte fuer Byte der Bestand.
     let hidden_positions = hidden_drawn_positions(state, viewer);
+    // K8 (`PREREG_entity_search_generations.md` par.10.4 F1): sobald es aus
+    // Sicht des Blickenden einen FREMDEN Block gibt, laeuft die ganze
+    // unbekannte Menge ueber einen eigenen Zweig. Ohne fremde Bloecke bleibt
+    // alles darunter Byte fuer Byte der Bestand.
+    let foreign_viewer =
+        viewer.filter(|&v| state.dome_pool_known_blocks.iter().any(|b| b.returner != v));
+    if let Some(v) = foreign_viewer {
+        let first_block_end = state
+            .dome_pool_known_blocks
+            .first()
+            .map(|b| (prefix_len + b.len).min(state.dome_tile_pool.len()))
+            .unwrap_or(prefix_len);
+        redistribute_unknown_designs(state, v, &hidden_positions, prefix_len, rng);
+        restore_top_plate_type(state, top_special_before, prefix_len, first_block_end);
+        return;
+    }
     if hidden_positions.is_empty() {
         state.dome_tile_pool[..prefix_len].shuffle(rng);
     } else {
@@ -474,11 +502,100 @@ fn redistribute_hidden_drawn_plates<R: Rng + ?Sized>(
     state.dome_tile_pool.splice(0..0, combined);
 }
 
+/// K8: verteilt aus Sicht von `viewer` ALLE ihm unbekannten Designs neu, wenn
+/// es mindestens einen fremden Block gibt (`returner != viewer`).
+///
+/// Unbekannte Menge U = Platten des unbekannten Praefix + Platten aller
+/// fremden Bloecke + verdeckte gezogene Platten (`hidden_positions`). U wird
+/// KANONISCH (nach `tile_id`) sortiert und dann gemischt; damit haengt das
+/// Ergebnis nur von U als Menge und von den oeffentlichen Typen der Positionen
+/// ab, nicht davon, welches Design wo lag (Zwillingstests in
+/// `stack_stop_tests.rs`, Abschnitt K8). Danach, ohne Zuruecklegen:
+///
+/// 1. jede verdeckte gezogene Position nimmt die erste Platte ihres Typs aus U
+///    (Rueckseite oeffentlich, wie in [`redistribute_hidden_drawn_plates`]);
+/// 2. jeder fremde Block (von oben nach unten) nimmt so viele Spezial- und
+///    Wildplatten aus U, wie er Rueckseiten hat (Laenge und Typ-Multimenge
+///    sind oeffentlich), und wird dann gemischt (die Reihenfolge kennt nur
+///    der Rueckleger);
+/// 3. der Rest von U wird gemischt und ist das neue Praefix (Laenge und damit
+///    Typ-Multimenge des Praefix bleiben). Das zweite Mischen ist noetig, weil
+///    die Entnahme "erste Platte des Typs" die Typfolge des Rests verzerrt
+///    (bei U = Permutation von {S, S, W} und Entnahme eines S liegt S im Rest
+///    zu 1/3 vorn, nicht zu 1/2; Herleitung, nicht gemessen).
+///
+/// Eigene Bloecke und bekannte gezogene Platten bleiben unberuehrt. Den Typ
+/// der obersten Platte stellt der Aufrufer danach wieder her.
+fn redistribute_unknown_designs<R: Rng + ?Sized>(
+    state: &mut GameState,
+    viewer: usize,
+    hidden_positions: &[usize],
+    prefix_len: usize,
+    rng: &mut R,
+) {
+    let pool_len = state.dome_tile_pool.len();
+    let mut foreign_ranges: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut start = prefix_len.min(pool_len);
+    for b in &state.dome_pool_known_blocks {
+        let end = (start + b.len).min(pool_len);
+        if b.returner != viewer {
+            foreign_ranges.push(start..end);
+        }
+        start = end;
+    }
+
+    let mut unknown: Vec<DomeTile> = state.dome_tile_pool[..prefix_len.min(pool_len)].to_vec();
+    for r in &foreign_ranges {
+        unknown.extend(state.dome_tile_pool[r.clone()].iter().cloned());
+    }
+    for &i in hidden_positions {
+        unknown.push(state.pending_stack_draw[i].clone());
+    }
+    unknown.sort_by_key(|t| t.tile_id);
+    unknown.shuffle(rng);
+
+    // Es gibt immer genug Platten jedes Typs: jede Position gibt ihre eigene
+    // Platte in U ab und nimmt genau eine ihres Typs heraus.
+    fn take_of_type(unknown: &mut Vec<DomeTile>, want_special: bool) -> DomeTile {
+        let pos = unknown
+            .iter()
+            .position(|t| t.is_special_type() == want_special)
+            .expect("typgleiche Platte muss in der unbekannten Menge liegen");
+        unknown.remove(pos)
+    }
+
+    for &i in hidden_positions {
+        let want_special = state.pending_stack_draw[i].is_special_type();
+        state.pending_stack_draw[i] = take_of_type(&mut unknown, want_special);
+    }
+
+    for r in &foreign_ranges {
+        let n_special = state.dome_tile_pool[r.clone()].iter().filter(|t| t.is_special_type()).count();
+        let n_wild = r.len() - n_special;
+        let mut block: Vec<DomeTile> = Vec::with_capacity(r.len());
+        for _ in 0..n_special {
+            block.push(take_of_type(&mut unknown, true));
+        }
+        for _ in 0..n_wild {
+            block.push(take_of_type(&mut unknown, false));
+        }
+        block.shuffle(rng);
+        for (k, t) in block.into_iter().enumerate() {
+            state.dome_tile_pool[r.start + k] = t;
+        }
+    }
+
+    debug_assert_eq!(unknown.len(), prefix_len.min(pool_len), "Praefixlaenge muss erhalten bleiben");
+    unknown.shuffle(rng);
+    state.dome_tile_pool.splice(0..prefix_len.min(pool_len), unknown);
+}
+
 /// Stellt nach einer Determinisierung den TYP der obersten Platte wieder her
 /// (P.10). Der Tauschpartner kommt nur aus dem Segment, das Position 0
 /// enthaelt (unbekanntes Praefix, sonst der erste bekannte Block): so bleiben
-/// Blockgrenzen und Blockmengen unangetastet, und weil dieses Segment nur in
-/// sich permutiert wurde, gibt es dort immer eine typgleiche Platte. Kein
+/// Blockgrenzen und Typ-Multimengen der Bloecke unangetastet, und weil die
+/// Determinisierung die Typ-Multimenge dieses Segments erhaelt (auch im
+/// K8-Zweig), gibt es dort immer eine typgleiche Platte. Kein
 /// RNG-Verbrauch; der RNG-Vertrag von [`determinize_dome_pool`] bleibt.
 fn restore_top_plate_type(
     state: &mut GameState,
@@ -1023,13 +1140,17 @@ mod dome_pool_knowledge_tests {
     #[test]
     fn determinization_keeps_the_public_type_of_the_top_plate() {
         // P.10: die Rueckseite der obersten Platte ist oeffentlich. Ueber viele
-        // Seeds darf sich ihr Typ nie aendern, und das Praefix bleibt als
-        // Multimenge erhalten (nur ein Tausch innerhalb des Praefix).
+        // Seeds darf sich ihr Typ nie aendern, und das Praefix behaelt seine
+        // Typ-Multimenge (seit K8 mischen sich seine Designs typtreu mit dem
+        // fremden Block von Spieler 1; dieser Test blickt als Spieler 0).
         let base = state_with_blocks();
         let n = base.dome_tile_pool.len();
         let prefix_range = 0..n - 5;
         let top_before = base.dome_tile_pool[0].is_special_type();
-        let prefix_before = sorted(&ids(&base)[prefix_range.clone()]);
+        let prefix_types = |s: &GameState| {
+            s.dome_tile_pool[prefix_range.clone()].iter().filter(|t| t.is_special_type()).count()
+        };
+        let prefix_before = prefix_types(&base);
         let mixed_prefix = base.dome_tile_pool[prefix_range.clone()]
             .iter()
             .any(|t| t.is_special_type() != top_before);
@@ -1044,9 +1165,9 @@ mod dome_pool_knowledge_tests {
                 "seed {seed}: Typ der obersten Platte muss erhalten bleiben"
             );
             assert_eq!(
-                sorted(&ids(&s)[prefix_range.clone()]),
+                prefix_types(&s),
                 prefix_before,
-                "seed {seed}: das Praefix bleibt als Multimenge erhalten"
+                "seed {seed}: das Praefix behaelt seine Typ-Multimenge"
             );
             assert!(dome_pool_knowledge_is_consistent(&s));
         }
@@ -1064,7 +1185,13 @@ mod dome_pool_knowledge_tests {
         let foreign_before = ids(&base)[foreign_range.clone()].to_vec();
         let prefix_before = ids(&base)[prefix_range.clone()].to_vec();
 
+        let n_special = |s: &GameState, r: std::ops::Range<usize>| {
+            s.dome_tile_pool[r].iter().filter(|t| t.is_special_type()).count()
+        };
+        let unknown_before = sorted(&[prefix_before.clone(), foreign_before.clone()].concat());
+
         let mut foreign_changed = 0usize;
+        let mut foreign_designs_changed = 0usize;
         let mut prefix_changed = 0usize;
         for seed in 0u64..200 {
             let mut s = base.clone();
@@ -1077,15 +1204,22 @@ mod dome_pool_knowledge_tests {
                 &own_before[..],
                 "seed {seed}: eigener Block muss Zug fuer Zug unveraendert bleiben"
             );
+            // K8: fremder Block behaelt nur Laenge und Typ-Multimenge; seine
+            // Designs mischen sich typtreu mit dem Praefix.
             assert_eq!(
-                sorted(&after[foreign_range.clone()]),
-                sorted(&foreign_before),
-                "seed {seed}: fremder Block darf nur IN SICH permutiert werden"
+                n_special(&s, foreign_range.clone()),
+                n_special(&base, foreign_range.clone()),
+                "seed {seed}: Typ-Multimenge des fremden Blocks bleibt"
             );
             assert_eq!(
-                sorted(&after[prefix_range.clone()]),
-                sorted(&prefix_before),
-                "seed {seed}: das Praefix darf den Block-Bereich nicht beruehren"
+                n_special(&s, prefix_range.clone()),
+                n_special(&base, prefix_range.clone()),
+                "seed {seed}: Typ-Multimenge des Praefix bleibt"
+            );
+            assert_eq!(
+                sorted(&[after[prefix_range.clone()].to_vec(), after[foreign_range.clone()].to_vec()].concat()),
+                unknown_before,
+                "seed {seed}: Praefix plus fremder Block bleiben als Multimenge erhalten"
             );
             assert_eq!(sorted(&after), sorted(&ids(&base)), "seed {seed}: Multimenge des Pools unveraendert");
             assert!(dome_pool_knowledge_is_consistent(&s));
@@ -1093,12 +1227,65 @@ mod dome_pool_knowledge_tests {
             if after[foreign_range.clone()] != foreign_before[..] {
                 foreign_changed += 1;
             }
+            if sorted(&after[foreign_range.clone()]) != sorted(&foreign_before) {
+                foreign_designs_changed += 1;
+            }
             if after[prefix_range.clone()] != prefix_before[..] {
                 prefix_changed += 1;
             }
         }
         assert!(foreign_changed > 20, "fremder Block sollte ueber 200 Seeds oft permutiert sein, war {foreign_changed}");
+        assert!(
+            foreign_designs_changed > 100,
+            "K8: die Design-Menge des fremden Blocks sollte meist neu gezogen sein, war {foreign_designs_changed}"
+        );
         assert!(prefix_changed > 150, "das Praefix sollte fast immer neu gemischt sein, war {prefix_changed}");
+    }
+
+    /// K8 Abnahme (c): ohne fremden Block (nur eigene Bloecke aus Sicht des
+    /// Blickenden) und bei `viewer = None` sind Ergebnis UND RNG-Verbrauch der
+    /// Stand vor K8. Referenz ist der alte Codepfad, hier nachgebildet:
+    /// Praefix mischen, fremde Bloecke (nur bei `None`) in sich mischen, Typ
+    /// der obersten Platte wiederherstellen.
+    #[test]
+    fn k8_without_foreign_blocks_is_byte_identical_to_the_old_path() {
+        use rand::RngExt as _;
+        let reference = |base: &GameState, viewer: Option<usize>, seed: u64| -> (Vec<usize>, u64) {
+            let mut s = base.clone();
+            let mut rng = StdRng::seed_from_u64(seed);
+            let top = s.dome_tile_pool.first().map(|t| t.is_special_type());
+            let p = s.dome_pool_unknown_prefix_len();
+            s.dome_tile_pool[..p].shuffle(&mut rng);
+            let mut start = p;
+            let mut first_end = p;
+            for (i, b) in s.dome_pool_known_blocks.clone().iter().enumerate() {
+                let end = (start + b.len).min(s.dome_tile_pool.len());
+                if i == 0 {
+                    first_end = end;
+                }
+                if Some(b.returner) != viewer {
+                    s.dome_tile_pool[start..end].shuffle(&mut rng);
+                }
+                start = end;
+            }
+            restore_top_plate_type(&mut s, top, p, first_end);
+            (ids(&s), rng.random())
+        };
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut own_only = setup_new_game(names(), 0, &mut rng);
+        own_only.note_dome_pool_return(2, 0);
+        own_only.note_dome_pool_return(3, 0);
+        let mixed = state_with_blocks();
+        let cases: [(&GameState, Option<usize>); 3] = [(&own_only, Some(0)), (&own_only, None), (&mixed, None)];
+        for (base, viewer) in cases {
+            for seed in 0u64..100 {
+                let mut s = base.clone();
+                let mut r = StdRng::seed_from_u64(seed);
+                determinize_dome_pool(&mut s, viewer, &mut r);
+                let got = (ids(&s), r.random::<u64>());
+                assert_eq!(got, reference(base, viewer, seed), "seed {seed}, viewer {viewer:?}: weicht vom Bestand ab");
+            }
+        }
     }
 
     #[test]

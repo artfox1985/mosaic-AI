@@ -18,4 +18,4 @@
 champion	v35-b16_brierbest
 erzeugt	2026-11-30
 engine	1.1.0
-hash	86faa1a6e9a838bd
+hash	bd8213c3db553a3b

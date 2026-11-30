@@ -170,6 +170,29 @@ Zuege (n, Grundmenge Drafting-Entscheide, Einheit Anteil), Wanduhr je Partie, di
 Standard-Kennzahlen. Traegt W2, geht Ast W in die Erzeugung der Generationen; traegt nur W1, ist
 es eine Kostenfrage (Nutzer-Entscheid).
 
+## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
+
+Nutzer 2026-11-30: *"ja, nimm ast s als eigenen arm auf. sprich die suche spielt auf sieg und der
+rumpf weiss wie punkte und gegnerpunkte gemacht werden"*. Grundsatz damit: der Blattwert der Suche
+bleibt der Siegwert (WDL); Punkte und Gegnerpunkte sind Hilfsziele des Rumpfs (Koepfe points,
+opp_points, par.6). Ast S prueft, ob eine Punkte-Utility als Spec-Knopf dort hilft, wo der Siegwert
+flach wird (P(Sieg) nahe 0 oder 1).
+
+**Vorgeschichte (alte Netze, alle ohne Gewinn gegen den Champion):** lineare Mischung w
+(`PREREG_aggression_remapping.md`: alle Arme H0); gesaettigte, re-zentrierte Score-Utility c = 0,2
+(`PREREG_saturating_score_utility.md` par.15-17: Margin +2 bis +5, aber weniger volle Spalten und
+gegen den damaligen Champion 77:83 statt 88:72); Margin als Wertziel (`PREREG_v35_window.md` par.14,
+b04: kein Hebel ueber b02, schlechtester Brier). PPO-Gegenbefund: die Margin-Belohnung trug dort
+(`PREREG_disagreement_search_teacher.md`, Stufe M), aber ohne Suche, wo die Belohnung das einzige
+Signal ist.
+
+**Messung:** nach Stufe 1, g1 unter der Gumbel-Suche @400 gegen g1 mit
+`MOSAIC_SCORE_UTILITY_C` > 0 (Wert und Skala `MOSAIC_SCORE_UTILITY_B` vor dem Lauf hier festlegen,
+Ausgangspunkt c = 0,2 aus der Vorgeschichte), gepaart, Blockgroesse 5, 2 Seeds, SPRT wie Tor 1.
+Kein Neutraining. Entscheidungsmetrik: gepoolter Block-z der Siegquote; dazu die sechs
+Standard-Kennzahlen (Spaltenauslastung besonders, weil dort die Vorgeschichte verlor). Regel: nur
+ein Siegquoten-Gewinn (Block-z >= +1,96) uebernimmt den Knopf; mehr Margin allein nicht.
+
 ## par.5 Stufe 0b: tract 0.23 nach main
 
 Branch `tract-0.23` nach main, damit die Erzeugung mit dem Entity-Netz bezahlbar ist (par.2.1).
@@ -254,7 +277,7 @@ Ein Knopf ausserhalb dieser Prereg geht erst nach einer Generation mit sauberer 
 ## par.9 Offene Nutzer-Entscheide
 
 1. Anker bei ROT (par.3): neues Leitersegment oder K2 fuer die Heuristik abschalten.
-2. Paritaets-Fixture nach tract 0.23 neu setzen (par.5).
+2. Paritaets-Fixture nach tract 0.23 neu setzen (par.5): **ENTSCHIEDEN, ja** (Nutzer 2026-11-30); Beleg beim Merge, dass die Abweichung allein von tract kommt.
 3. Fenster der ersten Generation und der Folgegenerationen: wird vor Stufe 1 im Detail
    angesehen (Nutzer 2026-11-30: *"das fenster muessen wir uns noch im detail ansehen"*).
    Optionen bisher: nur der korrigierte Tessa-Korpus, oder zusaetzlich das v35-b09-Fenster
@@ -421,6 +444,26 @@ Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
   ohne Neuerzeugung gruen (Datei unveraendert, selbst geprueft); Anker Drift und Konservierung
   GRUEN (selbst gefahren, `frozen_verify_hv4_anchor_k7_drift.json`, `_k7_venv.json`).
 - Ungeprueft: Trainingslauf mit echten Daten (folgt mit g1), ORT-CUDA-Pfad.
+
+### par.10.8 K8 gebaut (2026-11-30, Agent; Wheel noch nicht installiert)
+
+- `state.rs::determinize_dome_pool`: bei `viewer = Some(v)` und mindestens einem fremden Block
+  verteilt `redistribute_unknown_designs` die unbekannte Menge (Praefix, fremde Bloecke, fuer v
+  verdeckte gezogene Platten) typtreu neu; je fremdem Block bleiben Laenge und Typ-Multimenge,
+  Designs und Typ-Reihenfolge werden neu gezogen; Rest-Praefix gemischt, oberster Typ
+  wiederhergestellt. Ohne fremden Block und bei `viewer = None` bytegleich zum Bestand (Test mit
+  nachgebautem Altpfad, 3 Faelle je 100 Seeds). Alle Such-Aufrufer erben die Regel (Wurzel,
+  Startsetzung, Mond-Nachsuche, Peek-Stellen, Rundenuebergang Variante B).
+- Tests: Zwillinge (fremdes Design gegen typgleiches im Praefix, Block rotiert) determinisieren
+  gleich, Netzeingabe gleich; Laenge/Typ-Menge/Gesamt-Multimenge erhalten; K2+K8 zusammen.
+  `cargo test --release` 891 gruen (Agent).
+- Paritaets-Fixture `86faa1a6e9a838bd` -> `bd8213c3db553a3b`; Gegenprobe mit abgeschaltetem
+  K8-Zweig ergab den alten Hash (Agent). Anker-Fixtures in `cargo test` gruen; die Anker-Pruefung
+  mit `verify_frozen_heuristic.py` folgt nach der Wheel-Installation (Training haelt das Wheel).
+- Offen: (a) derselbe Typfolge-Bias im Rest-Praefix steckt im K2-Zweig
+  `redistribute_hidden_drawn_plates` (HERLEITUNG); (b) `viewer = None` (Label-Rollouts von
+  `round_transition_deep`) laesst die echten Design-Mengen je Block stehen, unter der Regel ein mildes
+  Orakel fuer beide Seiten in den Labels.
 
 ### par.10.7 Oberflaeche und Partie-Log auf Informationslecks (2026-11-30, Koordinator)
 

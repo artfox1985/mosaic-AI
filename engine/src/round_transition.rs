@@ -315,7 +315,7 @@ pub fn leaf_fill_seed(state: &GameState, salt: u64) -> u64 {
 /// Zug: der Kuppelstapel wird mit GENAU der Mischregel der Wurzel gemischt
 /// ([`crate::state::determinize_dome_pool`], Variante A aus
 /// `PREREG_dome_stack_information_sets.md`) -- bekannte eigene Rueckgabebloecke
-/// bleiben in Reihenfolge, nur unbekannter Praefix und Gegnerbloecke werden
+/// bleiben in Reihenfolge, nur unbekannter Praefix und Gegnerbloecke (seit K8 typtreu neu gezogen) werden
 /// permutiert (par.8/par.9: "keine eigene Mischregel"). Gemischt wird
 /// unmittelbar VOR der Ziehung, weil erst der Rundenwechsel Platten vom Stapel
 /// ins Display nachzieht (`game.rs::next_round`).
