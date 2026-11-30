@@ -372,8 +372,29 @@ def _rust_view_state() -> dict:
     Frontend. Vor dem Aufhoeren stehen unbekannte gezogene Stapelplatten nur
     mit Typ darin, und `valid_moves` hat keine Wahlzuege
     (`serialize.rs::state_to_view_json`). Intern liest der Server weiter
-    `_rust_state()` (vollstaendig)."""
-    return _json.loads(_rust.state_view_json())
+    `_rust_state()` (vollstaendig).
+
+    Betrachter (par.10.7, Nutzer "verdeck mir noch das json im menschlichem
+    sitz"): im KI-Spiel der MENSCHLICHE Sitz (1 - _ai_player), im Spiel Mensch
+    gegen Mensch der Spieler am Zug. Fuer ihn stehen gezogene Platten des
+    anderen Sitzes nur mit Typ darin (auch nach dessen Aufhoeren), fremde
+    Rueckgabebloecke ohne Designs, unaufgedeckte Bonuschips ohne Identitaet,
+    und `valid_moves` ist leer, solange der andere Sitz handelt."""
+    return _json.loads(_rust.state_view_json(_view_seat()))
+
+def _view_seat() -> int:
+    """Sitz, aus dessen Sicht das Frontend den Zustand bekommt (siehe
+    `_rust_view_state`)."""
+    if _ai_player is not None:
+        return 1 - _ai_player
+    # Mensch gegen Mensch: Betrachter ist, wer gerade handelt. Bei offener
+    # Startsetzung ist das der Setzende (der Nicht-Startspieler legt zuerst),
+    # nicht `current_player` -- sonst bekaeme er eine leere Zugliste.
+    if not _rust.both_start_placed():
+        vm = _rust_state().get("valid_moves", [])
+        if vm and vm[0].get("type") == "start_tile_pending":
+            return int(vm[0].get("player", _rust.current_player()))
+    return _rust.current_player()
 
 def _rust_flush_log() -> None:
     global _rust_logged
@@ -1754,8 +1775,8 @@ def end_scoring():
     except Exception as e:
         return jsonify(err(str(e)))
 
-    state = _rust_state()
-    response = {"ok": True, "state": state, **results}
+    state = _rust_state()  # intern (Elo-Spiegel), vollstaendig
+    response = {"ok": True, "state": _rust_view_state(), **results}
 
     # Spielerprofile/Elo: darf die Endwertung NIEMALS zum Scheitern bringen
     # (Vorfall 2026-08-02: eine Profil-Ausnahme hier hat vorher die GESAMTE
@@ -1931,9 +1952,16 @@ def ai_move():
         _ai_debug_history.append(dbg)
     _flush_game_log()
     response = ok()
-    response["ai_action"] = res.get("action")
+    # Sicht je Sitz (PREREG_entity_search_generations.md par.10.7): die Antwort
+    # an den Browser traegt keine Rueckgabe-Reihenfolge der KI (Platten-IDs der
+    # zurueckgelegten Kuppelplatten) und keinen Kandidatenbaum. Den Baum liest
+    # nur der KI-Debugger, ueber `_ai_debug_history` und seinen eigenen Endpunkt.
+    action = res.get("action")
+    if isinstance(action, dict) and isinstance(action.get("move"), dict):
+        action = dict(action)
+        action["move"] = {k: v for k, v in action["move"].items() if k != "return_order"}
+    response["ai_action"] = action
     response["done"]      = res.get("done", False)
-    response["debug"]     = dbg
     return jsonify(response)
 
 

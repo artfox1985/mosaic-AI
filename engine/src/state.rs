@@ -346,20 +346,28 @@ pub fn dome_pool_knowledge_is_consistent(state: &GameState) -> bool {
 ///   Design-Menge des Blocks stehen (Begruendung "die Fronten lagen offen"),
 ///   ein Orakel der Suche.
 ///
-/// `viewer == None` heisst "kein Spieler blickt hier" -- dann wird jeder
-/// Block (auch ein eigener) nur in sich permutiert, Design-Mengen bleiben je
-/// Block stehen; von K8 ABSICHTLICH unberuehrt. Aufrufer sind Diagnose- und
-/// Label-Rollouts, die einen Wert fuer BEIDE Spieler liefern (siehe
-/// round_transition_deep.rs::simulate_one_round), also keine Suche eines
-/// Spielers mit eigener Informationsmenge.
+/// `viewer == None` heisst "kein Spieler blickt hier" (Diagnose- und
+/// Label-Rollouts, die einen Wert fuer BEIDE Spieler liefern, siehe
+/// round_transition_deep.rs::simulate_one_round). Seit 2026-11-30 (Folge-
+/// auftrag zu K8): JEDER Block gilt dann als fremd, seine Designs werden wie
+/// im K8-Zweig typtreu mit dem unbekannten Praefix neu verteilt, Laenge und
+/// Typ-Multimenge je Block bleiben. Begruendung: ein Block-Design kennt nur
+/// sein Rueckleger, der andere Spieler nur die Rueckseiten. Fuer einen Wert,
+/// der beide Seiten zugleich bewertet, ist darum KEINE Block-Designmenge
+/// gemeinsames Wissen; die Schnittmenge beider Informationsmengen ist
+/// "Lage, Laenge, Typen". Vorher wurde jeder Block nur in sich permutiert,
+/// seine echte Design-Menge blieb stehen (ein mildes Orakel fuer beide
+/// Seiten).
 ///
 /// **RNG-Vertrag:** ist `dome_pool_known_blocks` leer (Bestandsfall), ist der
 /// RNG-Verbrauch identisch zum alten `shuffle` -- dieselbe eine
 /// `shuffle`-Anwendung auf denselben vollen Slice. Erst bekannte Bloecke
 /// veraendern Verbrauch und Ergebnis; genau das ist der beabsichtigte
 /// Korrektheits-Fix (par.8). Mit `viewer = Some(v)` und nur eigenen Bloecken
-/// ist der K8-Zweig unbetreten, Verbrauch und Ergebnis sind Byte fuer Byte
-/// der Stand vor K8.
+/// ist der K8-Zweig unbetreten; ohne verdeckte gezogene Platten sind
+/// Verbrauch und Ergebnis dann Byte fuer Byte der Stand vor K8. Mit verdeckten
+/// gezogenen Platten mischt der K2-Zweig seit 2026-11-30 den Rest ein zweites
+/// Mal (Typfolge-Bias, [`redistribute_hidden_drawn_plates`]).
 ///
 /// **Oberste Platte (P.10, 2026-09-13):** der Typ an Position 0 ist oeffentlich
 /// (`dome_stack_top_type`) und wird nach dem Mischen ohne RNG-Verbrauch
@@ -419,15 +427,18 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
     // Sicht des Blickenden einen FREMDEN Block gibt, laeuft die ganze
     // unbekannte Menge ueber einen eigenen Zweig. Ohne fremde Bloecke bleibt
     // alles darunter Byte fuer Byte der Bestand.
-    let foreign_viewer =
-        viewer.filter(|&v| state.dome_pool_known_blocks.iter().any(|b| b.returner != v));
-    if let Some(v) = foreign_viewer {
+    // `viewer = None`: jeder Block ist fremd (siehe Doc-Kommentar).
+    let has_unknown_block = match viewer {
+        Some(v) => state.dome_pool_known_blocks.iter().any(|b| b.returner != v),
+        None => !state.dome_pool_known_blocks.is_empty(),
+    };
+    if has_unknown_block {
         let first_block_end = state
             .dome_pool_known_blocks
             .first()
             .map(|b| (prefix_len + b.len).min(state.dome_tile_pool.len()))
             .unwrap_or(prefix_len);
-        redistribute_unknown_designs(state, v, &hidden_positions, prefix_len, rng);
+        redistribute_unknown_designs(state, viewer, &hidden_positions, prefix_len, rng);
         restore_top_plate_type(state, top_special_before, prefix_len, first_block_end);
         return;
     }
@@ -471,7 +482,9 @@ fn hidden_drawn_positions(state: &GameState, viewer: Option<usize>) -> Vec<usize
 /// die Vereinigung beider wird KANONISCH (nach `tile_id`) sortiert, dann
 /// gemischt; jede verdeckte gezogene Position bekommt die erste Platte
 /// GLEICHEN Typs aus der gemischten Folge (die Rueckseite ist oeffentlich),
-/// der Rest bildet in gemischter Reihenfolge das neue Praefix. Die kanonische
+/// der Rest wird ein ZWEITES Mal gemischt und bildet das neue Praefix
+/// (seit 2026-11-30: die Entnahme "erste Platte des Typs" verzerrt die
+/// Typfolge des Rests, Herleitung bei [`redistribute_unknown_designs`]). Die kanonische
 /// Sortierung macht das Ergebnis unabhaengig davon, welche der Platten
 /// gezogen war und welche im Praefix lag (Zwillingstest
 /// `twin_states_differing_in_hidden_drawn_plate_determinize_alike`).
@@ -499,11 +512,13 @@ fn redistribute_hidden_drawn_plates<R: Rng + ?Sized>(
         state.pending_stack_draw[i] = combined.remove(pos);
     }
     debug_assert_eq!(combined.len(), prefix_len, "Praefixlaenge muss erhalten bleiben");
+    combined.shuffle(rng);
     state.dome_tile_pool.splice(0..0, combined);
 }
 
 /// K8: verteilt aus Sicht von `viewer` ALLE ihm unbekannten Designs neu, wenn
-/// es mindestens einen fremden Block gibt (`returner != viewer`).
+/// es mindestens einen fremden Block gibt (`returner != viewer`; bei
+/// `viewer = None` ist jeder Block fremd).
 ///
 /// Unbekannte Menge U = Platten des unbekannten Praefix + Platten aller
 /// fremden Bloecke + verdeckte gezogene Platten (`hidden_positions`). U wird
@@ -528,7 +543,7 @@ fn redistribute_hidden_drawn_plates<R: Rng + ?Sized>(
 /// der obersten Platte stellt der Aufrufer danach wieder her.
 fn redistribute_unknown_designs<R: Rng + ?Sized>(
     state: &mut GameState,
-    viewer: usize,
+    viewer: Option<usize>,
     hidden_positions: &[usize],
     prefix_len: usize,
     rng: &mut R,
@@ -538,7 +553,7 @@ fn redistribute_unknown_designs<R: Rng + ?Sized>(
     let mut start = prefix_len.min(pool_len);
     for b in &state.dome_pool_known_blocks {
         let end = (start + b.len).min(pool_len);
-        if b.returner != viewer {
+        if Some(b.returner) != viewer {
             foreign_ranges.push(start..end);
         }
         start = end;
@@ -1275,8 +1290,10 @@ mod dome_pool_knowledge_tests {
         let mut own_only = setup_new_game(names(), 0, &mut rng);
         own_only.note_dome_pool_return(2, 0);
         own_only.note_dome_pool_return(3, 0);
-        let mixed = state_with_blocks();
-        let cases: [(&GameState, Option<usize>); 3] = [(&own_only, Some(0)), (&own_only, None), (&mixed, None)];
+        // Ohne Bloecke ist auch `viewer = None` der Bestand; MIT Bloecken nicht
+        // mehr (seit 2026-11-30 ist dort jeder Block fremd, eigener Test unten).
+        let no_blocks = setup_new_game(names(), 0, &mut rng);
+        let cases: [(&GameState, Option<usize>); 3] = [(&own_only, Some(0)), (&no_blocks, None), (&no_blocks, Some(1))];
         for (base, viewer) in cases {
             for seed in 0u64..100 {
                 let mut s = base.clone();
@@ -1288,23 +1305,79 @@ mod dome_pool_knowledge_tests {
         }
     }
 
+    /// `viewer = None` (Folgeauftrag zu K8, 2026-11-30): jeder Block gilt als
+    /// fremd. Je Block bleiben Laenge und Typ-Multimenge, die Gesamt-Multimenge
+    /// bleibt, die Designs der Bloecke werden neu gezogen; Zwillinge, die sich
+    /// nur in den Designs eines Blocks unterscheiden, determinisieren gleich.
     #[test]
-    fn viewer_none_permutes_every_block_in_itself() {
+    fn viewer_none_redraws_designs_of_every_block() {
         let base = state_with_blocks();
         let n = base.dome_tile_pool.len();
-        let own_before = ids(&base)[n - 5..n - 3].to_vec();
-        let mut own_changed = 0usize;
+        let blocks = [n - 5..n - 3, n - 3..n];
+        let sp = |s: &GameState, r: std::ops::Range<usize>| s.dome_tile_pool[r].iter().filter(|t| t.is_special_type()).count();
+        let mut redrawn = [0usize; 2];
         for seed in 0u64..200 {
             let mut s = base.clone();
-            let mut rng = StdRng::seed_from_u64(seed);
-            determinize_dome_pool(&mut s, None, &mut rng);
-            let after = ids(&s);
-            assert_eq!(sorted(&after[n - 5..n - 3]), sorted(&own_before), "Block bleibt Block");
-            if after[n - 5..n - 3] != own_before[..] {
-                own_changed += 1;
+            determinize_dome_pool(&mut s, None, &mut StdRng::seed_from_u64(seed));
+            assert_eq!(sorted(&ids(&s)), sorted(&ids(&base)), "seed {seed}: Gesamt-Multimenge");
+            assert_eq!(s.dome_pool_known_blocks, base.dome_pool_known_blocks);
+            assert_eq!(s.dome_tile_pool[0].is_special_type(), base.dome_tile_pool[0].is_special_type(), "oberste");
+            assert_eq!(sp(&s, 0..n - 5), sp(&base, 0..n - 5), "seed {seed}: Typen Praefix");
+            for (k, r) in blocks.iter().enumerate() {
+                assert_eq!(sp(&s, r.clone()), sp(&base, r.clone()), "seed {seed}: Typen Block {k}");
+                if sorted(&ids(&s)[r.clone()]) != sorted(&ids(&base)[r.clone()]) {
+                    redrawn[k] += 1;
+                }
             }
         }
-        assert!(own_changed > 20, "ohne Blickwinkel muss auch der eigene Block permutiert werden, war {own_changed}");
+        for (k, c) in redrawn.iter().enumerate() {
+            assert!(*c > 100, "Block {k}: Designs zu selten neu gezogen ({c}/200)");
+        }
+        // Zwilling: Block von Spieler 0 gegen eine typgleiche Praefixplatte.
+        let j = n - 5;
+        let want = base.dome_tile_pool[j].is_special_type();
+        let k = (0..n - 5).find(|&k| base.dome_tile_pool[k].is_special_type() == want).expect("typgleiche Praefixplatte");
+        let mut twin = base.clone();
+        twin.dome_tile_pool.swap(j, k);
+        for seed in 0u64..50 {
+            let (mut a, mut b) = (base.clone(), twin.clone());
+            determinize_dome_pool(&mut a, None, &mut StdRng::seed_from_u64(seed));
+            determinize_dome_pool(&mut b, None, &mut StdRng::seed_from_u64(seed));
+            assert_eq!(ids(&a), ids(&b), "seed {seed}: None sieht Block-Designs");
+        }
+    }
+
+    /// (a) Typfolge-Bias im K2-Zweig behoben: nach Entnahme einer Spezial-
+    /// platte fuer die verdeckte gezogene Position muss Position 0 des Rest-
+    /// Praefix mit der Rate s/L spezial sein (s Spezialplatten im Rest, L
+    /// Praefixlaenge). Ohne das zweite Mischen waere sie um den Faktor
+    /// (s+1)/(L+1) kleiner (Herleitung: Rest-Position 0 ist spezial genau dann,
+    /// wenn U[0] und U[1] beide spezial sind).
+    #[test]
+    fn k2_redistribution_has_no_type_order_bias() {
+        let mut rng = StdRng::seed_from_u64(3);
+        let mut base = setup_new_game(names(), 0, &mut rng);
+        let i = base.dome_tile_pool.iter().position(|t| t.is_special_type()).expect("Spezialplatte im Stapel");
+        let drawn = base.dome_tile_pool.remove(i);
+        base.pending_stack_draw = vec![drawn];
+        let l = base.dome_tile_pool.len();
+        let s_rest = base.dome_tile_pool.iter().filter(|t| t.is_special_type()).count();
+        assert!(s_rest >= 2 && s_rest + 2 <= l, "Testaufbau: s={s_rest}, L={l}");
+        let trials = 20_000u64;
+        let mut front_special = 0u64;
+        for seed in 0..trials {
+            let mut st = base.clone();
+            redistribute_hidden_drawn_plates(&mut st, &[0], l, &mut StdRng::seed_from_u64(seed));
+            assert!(st.pending_stack_draw[0].is_special_type());
+            if st.dome_tile_pool[0].is_special_type() {
+                front_special += 1;
+            }
+        }
+        let p = front_special as f64 / trials as f64;
+        let want = s_rest as f64 / l as f64;
+        let biased = want * (s_rest as f64 + 1.0) / (l as f64 + 1.0);
+        let sd = (want * (1.0 - want) / trials as f64).sqrt();
+        assert!((p - want).abs() < 4.0 * sd, "Rate {p:.4}, erwartet {want:.4} (alt verzerrt {biased:.4}, sd {sd:.4})");
     }
 
     #[test]

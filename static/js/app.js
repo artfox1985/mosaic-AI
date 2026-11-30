@@ -2607,6 +2607,11 @@ function openDisplayPicker(tileId) {
   // mit Vorauswahl und passender Vorschau -- und lief beim Legen in eine
   // Fehlermeldung der Engine (Nutzer-Bugreport 2026-08-30: ziehen, legen
   // druecken, am Brett abbrechen, dann Auslage anklicken).
+  // par.10.7: die KI-Pruefung VOR der Stapel-Sperre -- zieht die KI gerade
+  // vom Stapel, liegen in `pending_stack_draw` IHRE Platten, fuer den
+  // menschlichen Sitz nur als Rueckseiten ({hidden, type}, ohne `spaces`).
+  if(AI_ENABLED && pi === AI_PLAYER){ showError('Die KI ist am Zug.'); return; }
+
   if((S.pending_stack_draw || []).length > 0) {
     showError('Du hast bereits vom Stapel gezogen - dieser Zug ist bezahlt. '
             + 'Wähle eine deiner gezogenen Platten.');
@@ -2614,8 +2619,6 @@ function openDisplayPicker(tileId) {
     stackStopAndChoose();
     return;
   }
-
-  if(AI_ENABLED && pi === AI_PLAYER){ showError('Die KI ist am Zug.'); return; }
   // Normale Runde braucht can_place_dome; Startkuppel (noch nicht gelegt) nicht.
   if(p.start_placed && !p.can_place_dome){
     showError('Du kannst diese Runde keine Kuppelplatte mehr legen (max. 2 pro Runde, in Runde 5 keine, oder Raster voll).');

@@ -105,8 +105,14 @@ fn dome_wild_remaining_frac(state: &GameState) -> f64 {
 /// Anzeige-seitig ist `current_player` der Spieler am Zug, im Self-Play-Record
 /// der Spieler, dessen Entscheidung das Record beschreibt.
 fn dome_pool_view(state: &GameState) -> Value {
+    dome_pool_view_for(state, state.current_player)
+}
+
+/// [`dome_pool_view`] aus Sicht eines AUSDRUECKLICHEN Betrachters `viewer`
+/// (Anzeige je menschlichem Sitz, `state_to_view_json`). Mit
+/// `viewer == current_player` Byte fuer Byte `dome_pool_view`.
+fn dome_pool_view_for(state: &GameState, viewer: usize) -> Value {
     let pool_len = state.dome_tile_pool.len();
-    let viewer = state.current_player;
     let unknown_prefix = state.dome_pool_unknown_prefix_len();
     let mut start = unknown_prefix.min(pool_len);
     let mut blocks: Vec<Value> = Vec::with_capacity(state.dome_pool_known_blocks.len());
@@ -474,35 +480,94 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
 /// bleibt vollstaendig: der Server liest daraus intern `valid_moves`, und
 /// Werkzeuge bauen aus dem JSON Zustaende. Platten aus dem eigenen
 /// Rueckgabeblock bleiben sichtbar (der Spieler kennt sie).
-pub fn state_to_view_json(state: &GameState, scoring_confirmed: bool) -> Value {
+///
+/// Betrachter `viewer` (Nutzer-Auftrag "verdeck mir noch das json im
+/// menschlichem sitz", `PREREG_entity_search_generations.md` par.10.7; Regel
+/// `docs/engine_manual.md`, berichtigt 2026-11-30): die Anzeige zeigt, was der
+/// Spieler `viewer` am Tisch sieht, nicht nur der Spieler am Zug.
+///
+/// * `pending_stack_draw` eines ANDEREN Spielers am Zug: nur Rueckseiten
+///   (`hidden`, `type`), auch nach dessen Aufhoeren -- der Gegner sieht von
+///   gezogenen Platten nur die Typen und spaeter die Vorderseite der GELEGTEN
+///   Platte (die steht dann auf dessen Brett). Die eigenen gezogenen Platten
+///   wie bisher (vor dem Aufhoeren nur Typ, ausser bekannte aus dem eigenen
+///   Block).
+/// * `dome_pool_view` aus Sicht von `viewer` (Designs nur fuer seine eigenen
+///   Bloecke); `dome_pool_mask` zaehlt die fuer ihn verdeckten gezogenen
+///   Platten als ungesehen (gleiche Regel wie K2).
+/// * unaufgedeckte Bonuschips in den Fabriken nur als `{"hidden": true}`
+///   (ohne `id` und Farben); die Anzeige zeigt dort ohnehin das Schloss.
+/// * `valid_moves` leer, solange ein anderer Spieler als `viewer` handelt
+///   (bei offener Startsetzung zaehlt deren `player`, nicht `current_player`).
+pub fn state_to_view_json(state: &GameState, scoring_confirmed: bool, viewer: usize) -> Value {
     let mut v = state_to_json(state, scoring_confirmed);
-    if !state.stack_faces_hidden() {
-        return v;
-    }
-    let drawn: Vec<Value> = state
-        .pending_stack_draw
-        .iter()
-        .enumerate()
-        .map(|(i, t)| {
-            if state.drawn_plate_known(i) {
-                let mut d = serialize_dome_tile(Some(t));
-                if let Some(o) = d.as_object_mut() {
-                    o.insert("known".to_string(), json!(true));
-                }
-                d
-            } else {
-                json!({
-                    "hidden": true,
-                    "type": if t.is_special_type() { "special" } else { "wild" },
-                })
-            }
+    let viewer_moves = viewer == state.current_player;
+    let back = |t: &DomeTile| {
+        json!({
+            "hidden": true,
+            "type": if t.is_special_type() { "special" } else { "wild" },
         })
-        .collect();
-    if let Some(obj) = v.as_object_mut() {
+    };
+    // Gezogene Platten: fremder Zug -> alle verdeckt; eigener Zug -> wie K4.
+    let drawn: Option<Vec<Value>> = if !viewer_moves && !state.pending_stack_draw.is_empty() {
+        Some(state.pending_stack_draw.iter().map(back).collect())
+    } else if viewer_moves && state.stack_faces_hidden() {
+        Some(
+            state
+                .pending_stack_draw
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    if state.drawn_plate_known(i) {
+                        let mut d = serialize_dome_tile(Some(t));
+                        if let Some(o) = d.as_object_mut() {
+                            o.insert("known".to_string(), json!(true));
+                        }
+                        d
+                    } else {
+                        back(t)
+                    }
+                })
+                .collect(),
+        )
+    } else {
+        None
+    };
+    let Some(obj) = v.as_object_mut() else { return v };
+    if let Some(drawn) = drawn {
         obj.insert("pending_stack_draw".to_string(), Value::Array(drawn));
         if let Some(Value::Array(moves)) = obj.get_mut("valid_moves") {
             moves.retain(|m| m.get("type").and_then(|t| t.as_str()) != Some("dome_stack_choose"));
         }
+    }
+    if !viewer_moves {
+        // Fuer den Zuschauer sind ALLE gezogenen Platten ungesehen.
+        let mut mask = dome_pool_mask(state);
+        for t in &state.pending_stack_draw {
+            if t.tile_id < mask.len() {
+                mask[t.tile_id] = 1;
+            }
+        }
+        obj.insert("dome_pool_mask".to_string(), json!(mask));
+        obj.insert("dome_pool_view".to_string(), dome_pool_view_for(state, viewer));
+    }
+    if let Some(Value::Array(facs)) = obj.get_mut("factories") {
+        for (fv, f) in facs.iter_mut().zip(state.factories.iter()) {
+            if f.bonus_chip.is_some() && !f.bonus_chip_revealed {
+                if let Some(o) = fv.as_object_mut() {
+                    o.insert("bonus_chip".to_string(), json!({ "hidden": true }));
+                }
+            }
+        }
+    }
+    if let Some(Value::Array(moves)) = obj.get_mut("valid_moves") {
+        moves.retain(|m| {
+            if m.get("type").and_then(|t| t.as_str()) == Some("start_tile_pending") {
+                m.get("player").and_then(|p| p.as_u64()) == Some(viewer as u64)
+            } else {
+                viewer_moves
+            }
+        });
     }
     v
 }

@@ -148,7 +148,7 @@ fn twin_states_differing_in_hidden_drawn_plate_look_alike_before_stop() {
             "seed {seed}: JSON-Pfad"
         );
         // Anzeige.
-        assert_eq!(state_to_view_json(&a.state, false), state_to_view_json(&b.state, false), "seed {seed}: UI-Sicht");
+        assert_eq!(state_to_view_json(&a.state, false, a.state.current_player), state_to_view_json(&b.state, false, b.state.current_player), "seed {seed}: UI-Sicht");
         // Wurzel-Priors mit synthetischen Logits, 415 und 414 breit.
         for width in [415usize, 414] {
             let logits = synthetic_logits(width, seed);
@@ -172,7 +172,7 @@ fn twin_states_differing_in_hidden_drawn_plate_look_alike_before_stop() {
         assert_ne!(all_inputs(&sa.state)[0], all_inputs(&sb.state)[0], "seed {seed}: nach Stop gleich (888)");
         assert_ne!(all_inputs(&sa.state)[2], all_inputs(&sb.state)[2], "seed {seed}: nach Stop gleich (1790)");
         assert_ne!(drafting_actions(&sa.state), drafting_actions(&sb.state), "seed {seed}: Wahlliste nach Stop gleich");
-        assert_ne!(state_to_view_json(&sa.state, false), state_to_view_json(&sb.state, false), "seed {seed}: UI nach Stop");
+        assert_ne!(state_to_view_json(&sa.state, false, sa.state.current_player), state_to_view_json(&sb.state, false, sb.state.current_player), "seed {seed}: UI nach Stop");
     }
     assert!(twins >= 15, "zu wenige U-Zwillinge: {twins}");
 }
@@ -188,8 +188,8 @@ fn known_twin_differs_before_stop() {
         for (k, (x, y)) in ia.iter().zip(ib.iter()).enumerate() {
             assert_ne!(x, y, "seed {seed}: Layout {k} sieht die bekannte Platte nicht");
         }
-        assert_ne!(state_to_view_json(&a.state, false), state_to_view_json(&b.state, false), "seed {seed}: UI");
-        let view = state_to_view_json(&a.state, false);
+        assert_ne!(state_to_view_json(&a.state, false, a.state.current_player), state_to_view_json(&b.state, false, b.state.current_player), "seed {seed}: UI");
+        let view = state_to_view_json(&a.state, false, a.state.current_player);
         assert_eq!(view["pending_stack_draw"][0]["known"], Value::Bool(true), "seed {seed}: bekannte Platte in der Sicht");
         // Determinisierung aus Sicht des Ziehenden laesst die bekannte Platte stehen.
         let cp = a.state.current_player;
@@ -447,7 +447,7 @@ fn ui_view_hides_fronts_until_stop() {
     let mut checked = 0;
     for seed in 0..30u64 {
         let Some((a, _)) = unknown_twins(seed) else { continue };
-        let view = state_to_view_json(&a.state, false);
+        let view = state_to_view_json(&a.state, false, a.state.current_player);
         let full = state_to_json(&a.state, false);
         for t in view["pending_stack_draw"].as_array().unwrap() {
             assert_eq!(t["hidden"], Value::Bool(true), "seed {seed}");
@@ -461,7 +461,13 @@ fn ui_view_hides_fronts_until_stop() {
         assert!(types.contains(&"dome_stack_stop"), "seed {seed}: Stop fehlt");
         let mut g = Game { state: a.state.clone() };
         g.apply_drafting(&Action::StopDrawStack).unwrap();
-        assert_eq!(state_to_view_json(&g.state, false), state_to_json(&g.state, false), "seed {seed}: nach Stop");
+        // Nach dem Stop sieht der Ziehende seine Platten und Zuege wie in
+        // `state_to_json` (unaufgedeckte Bonuschips verdeckt die Sicht seit
+        // par.10.7 immer, darum feldweise).
+        let (vs, fs) = (state_to_view_json(&g.state, false, g.state.current_player), state_to_json(&g.state, false));
+        for k in ["pending_stack_draw", "valid_moves", "dome_pool_view", "dome_pool_mask"] {
+            assert_eq!(vs[k], fs[k], "seed {seed}: nach Stop, Feld {k}");
+        }
         checked += 1;
     }
     assert!(checked >= 15, "nur {checked}");
@@ -710,4 +716,112 @@ fn k8_hidden_drawn_plates_and_foreign_block_share_one_unknown_set() {
     }
     assert!(twins >= 5, "zu wenige K2/K8-Zwillinge: {twins}");
     assert!(checked >= 50, "nur {checked}");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// par.10.7: Anzeige-JSON je Betrachter (`state_to_view_json(.., viewer)`).
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Der Nicht-Ziehende sieht gezogene Platten nur als Rueckseiten, vor UND nach
+/// dem Aufhoeren des Ziehenden; die Kuppelstapel-Maske zaehlt sie fuer ihn als
+/// ungesehen; seine Zugliste ist leer.
+#[test]
+fn view_of_non_drawer_hides_drawn_plates_even_after_stop() {
+    let mut checked = 0;
+    for seed in 0..30u64 {
+        let Some((a, _)) = unknown_twins(seed) else { continue };
+        let cp = a.state.current_player;
+        let other = 1 - cp;
+        let mut g = Game { state: a.state.clone() };
+        for stopped in [false, true] {
+            if stopped {
+                g.apply_drafting(&Action::StopDrawStack).unwrap();
+            }
+            let view = state_to_view_json(&g.state, false, other);
+            let drawn = view["pending_stack_draw"].as_array().unwrap();
+            assert_eq!(drawn.len(), g.state.pending_stack_draw.len());
+            for (t, real) in drawn.iter().zip(g.state.pending_stack_draw.iter()) {
+                assert_eq!(t["hidden"], Value::Bool(true), "seed {seed}, stop {stopped}");
+                assert!(t.get("id").is_none() && t.get("spaces").is_none(), "seed {seed}: Vorderseite fuer den Gegner");
+                assert_eq!(t["type"], Value::from(if real.is_special_type() { "special" } else { "wild" }));
+                assert_eq!(view["dome_pool_mask"][real.tile_id], Value::from(1), "seed {seed}: Maske");
+            }
+            assert_eq!(view["valid_moves"], Value::Array(vec![]), "seed {seed}: Zugliste des Wartenden");
+        }
+        // Der Ziehende selbst sieht nach dem Stop die Vorderseiten.
+        let own = state_to_view_json(&g.state, false, cp);
+        assert!(own["pending_stack_draw"][0].get("spaces").is_some(), "seed {seed}: Ziehender nach Stop");
+        assert!(!own["valid_moves"].as_array().unwrap().is_empty());
+        checked += 1;
+    }
+    assert!(checked >= 15, "nur {checked}");
+}
+
+/// `dome_pool_view` aus Sicht des Betrachters: Designs nur fuer SEINE Bloecke.
+#[test]
+fn view_dome_pool_view_follows_the_viewer() {
+    let mut checked = 0;
+    for seed in 0..20u64 {
+        let Some(base) = k8_base(seed) else { continue };
+        assert_eq!(base.current_player, 0);
+        for viewer in [0usize, 1] {
+            let view = state_to_view_json(&base, false, viewer);
+            let blocks = view["dome_pool_view"]["blocks"].as_array().unwrap();
+            assert_eq!(blocks.len(), 2);
+            for (b, returner) in blocks.iter().zip([0usize, 1]) {
+                let own = returner == viewer;
+                assert_eq!(b["own"], Value::Bool(own), "seed {seed}, viewer {viewer}");
+                assert_eq!(b["designs"].is_null(), !own, "seed {seed}, viewer {viewer}: designs");
+                assert_eq!(b["designs_ordered"].is_null(), !own);
+                assert_eq!(b["types"].is_null(), !own);
+            }
+        }
+        // Betrachter am Zug: dieselbe Sicht wie `state_to_json` (Records).
+        assert_eq!(state_to_view_json(&base, false, 0)["dome_pool_view"], state_to_json(&base, false)["dome_pool_view"]);
+        checked += 1;
+    }
+    assert!(checked >= 5, "nur {checked}");
+}
+
+/// Unaufgedeckte Bonuschips ohne Identitaet; aufgedeckte unveraendert;
+/// `state_to_json` bleibt vollstaendig.
+#[test]
+fn view_hides_unrevealed_bonus_chips() {
+    let (mut hidden, mut revealed) = (0, 0);
+    for seed in 0..10u64 {
+        let Some(base) = k8_base(seed) else { continue };
+        for viewer in [0usize, 1] {
+            let view = state_to_view_json(&base, false, viewer);
+            let full = state_to_json(&base, false);
+            for (i, f) in base.factories.iter().enumerate() {
+                let (vc, fc) = (&view["factories"][i]["bonus_chip"], &full["factories"][i]["bonus_chip"]);
+                match (&f.bonus_chip, f.bonus_chip_revealed) {
+                    (Some(_), false) => {
+                        assert_eq!(vc, &serde_json::json!({ "hidden": true }), "seed {seed}");
+                        assert!(fc.get("id").is_some(), "state_to_json muss vollstaendig bleiben");
+                        hidden += 1;
+                    }
+                    _ => {
+                        assert_eq!(vc, fc);
+                        revealed += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(hidden >= 10, "zu wenige verdeckte Chips geprueft: {hidden} (offen/leer {revealed})");
+}
+
+/// Offene Startsetzung: die Zugliste gehoert dem Setzenden (`player`), nicht
+/// `current_player`.
+#[test]
+fn view_start_placement_moves_belong_to_the_placing_player() {
+    let mut rng = StdRng::seed_from_u64(1);
+    let st = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+    let full = state_to_json(&st, false);
+    let entry = &full["valid_moves"][0];
+    assert_eq!(entry["type"], Value::from("start_tile_pending"));
+    let placer = entry["player"].as_u64().unwrap() as usize;
+    assert_eq!(state_to_view_json(&st, false, placer)["valid_moves"], full["valid_moves"]);
+    assert_eq!(state_to_view_json(&st, false, 1 - placer)["valid_moves"], Value::Array(vec![]));
 }

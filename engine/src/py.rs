@@ -269,8 +269,17 @@ impl PyGame {
     /// stehen unbekannte gezogene Platten nur mit Typ darin, und `valid_moves`
     /// hat keine Wahlzuege. Fuer die Antworten an das Frontend; intern liest der
     /// Server weiter `state_json`.
-    fn state_view_json(&self) -> String {
-        crate::serialize::state_to_view_json(&self.game.state, self.scoring_confirmed).to_string()
+    ///
+    /// `viewer` (par.10.7): Sitz, aus dessen Sicht angezeigt wird. Ohne Angabe
+    /// der Spieler am Zug (rueckwaertskompatibel). Ungueltiger Sitz ist ein
+    /// Fehler, kein stiller Rueckfall.
+    #[pyo3(signature = (viewer=None))]
+    fn state_view_json(&self, viewer: Option<usize>) -> PyResult<String> {
+        let v = viewer.unwrap_or(self.game.state.current_player);
+        if v >= self.game.state.players.len() {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!("viewer {v} ist kein Sitz")));
+        }
+        Ok(crate::serialize::state_to_view_json(&self.game.state, self.scoring_confirmed, v).to_string())
     }
 
     /// K2-Tor eines Sitzes setzen (`GameState::stack_stop_node`). Der Server

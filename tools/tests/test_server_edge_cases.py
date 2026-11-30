@@ -142,6 +142,32 @@ class ServerEdgeCases(unittest.TestCase):
         finally:
             server._ai_player = None
 
+    # par.10.7 (PREREG_entity_search_generations.md): Anzeige-JSON je Sitz
+    def test_view_follows_the_human_seat(self):
+        self._place_start_tiles()
+        cp = server._rust.current_player()
+        r = self.post("/api/move/dome_stack_peek", {})
+        self.assertTrue(r["ok"], r)
+        drawn = r["state"]["pending_stack_draw"]
+        self.assertEqual(len(drawn), 1)
+        self.assertTrue(drawn[0].get("hidden"), "Ziehender vor dem Aufhoeren: nur Rueckseite")
+        # Der Ziehende als KI-Sitz: der Mensch (anderer Sitz) sieht nur Typen,
+        # keine Zugliste und keine Identitaet unaufgedeckter Chips.
+        server._ai_player = cp
+        try:
+            self.assertEqual(server._view_seat(), 1 - cp)
+            v = server._rust_view_state()
+            for t in v["pending_stack_draw"]:
+                self.assertEqual(set(t), {"hidden", "type"})
+            self.assertEqual(v["valid_moves"], [])
+            hidden_chips = [f for f in v["factories"] if f["bonus_chip"] and not f["chip_revealed"]]
+            for f in hidden_chips:
+                self.assertEqual(f["bonus_chip"], {"hidden": True})
+            full = server._rust_state()
+            self.assertIn("spaces", full["pending_stack_draw"][0], "state_json bleibt vollstaendig")
+        finally:
+            server._ai_player = None
+
     # Befunde 9 / 10 / 11
     def test_tiling_player_checks(self):
         with server.app.test_request_context():

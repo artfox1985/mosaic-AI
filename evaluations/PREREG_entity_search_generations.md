@@ -255,6 +255,9 @@ Je Generation: Self-Play mit dem aktuellen Entity-Stand unter der Gumbel-Suche @
 - **Tor:** gepaart gegen die Vorgeneration @400 (wie Tor 1).
 - **Fortschrittsmarke:** gepaart gegen Tessa @400, Blockgroesse 5, Kennzahl Siegquote und
   Margin in Punkten je Partie.
+  **Gegner (Nutzer 2026-11-30): die ehrliche Live-Tessa** = `v35-b16_brierbest` mit ihrer Spec auf
+  dem aktuellen Wheel (K2-Tor an, K8), nicht das eingefrorene Artefakt; beide Seiten unter denselben
+  Sichtregeln. Das Artefakt bleibt fuer die Promotions-Kanten.
 - **Tessa eingeholt:** Block-z gegen Tessa >= 0 bei mindestens 400 Partien.
 - **Tessa geschlagen:** Block-z >= +1,96 bei mindestens 400 Partien; dann Promotion nach
   `/mosaic-champion-promotion`.
@@ -465,7 +468,42 @@ Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
   `round_transition_deep`) laesst die echten Design-Mengen je Block stehen, unter der Regel ein mildes
   Orakel fuer beide Seiten in den Labels.
 
-### par.10.7 Oberflaeche und Partie-Log auf Informationslecks (2026-11-30, Koordinator)
+### par.10.10 K2-Bias, Label-Sicht, Sicht je Sitz (2026-11-30)
+
+- K2-Zweig: Rest-Praefix wird ein zweites Mal gemischt; Test mit n = 20.000 Seeds, Anteil Spezial an
+  Praefix-Position 0: 0,5000 erwartet, gruen; ohne Korrektur 0,2662 (Herleitung 0,2667), der Bias war echt.
+- `viewer = None` (Label-Rollouts, `round_transition_deep::simulate_one_round`): jeder Block gilt als
+  fremd, Designs typtreu neu verteilt. Betrifft das Bootstrap-Label jeder Netz-Self-Play-Partie
+  (Agenten-Befund `self_play.rs` um :6697), nicht Arena/Gating.
+- Anzeige je Sitz: `state_to_view_json(.., viewer)`; Server-Betrachter im KI-Spiel der menschliche
+  Sitz, Mensch gegen Mensch der Handelnde (bei der Startsetzung der Setzende: vom Koordinator
+  nachgebessert, vorher leere Zugliste). KI-Antwort ohne Rueckgabe-Reihenfolge und ohne
+  Kandidatenbaum (der Debugger behaelt ihn). Browser-Probe (Koordinator): Hot-Seat-Stapelzug wie
+  zuvor; KI-Spiel mit Tessa-Netz, 10 KI-Schritte, keine sichtbaren KI-Vorderseiten, keine
+  unaufgedeckten Chips, keine Zugliste fuer den Menschen waehrend des KI-Zugs, keine Fehler (in dieser
+  Probe zog die KI nicht vom Stapel; der Fall ist durch Rust-Tests abgedeckt).
+- Paritaets-Fixture `bd8213c3db553a3b` -> `8df57d8bb8d42c42` (Gegenprobe ohne (a)+(b): alter Hash).
+  Wheel installiert; Anker Drift und Konservierung GRUEN (selbst gefahren,
+  `frozen_verify_hv4_anchor_k8_drift.json`, `_k8_venv.json`), damit auch K8 gegen den Anker geprueft.
+  `cargo test --release` 896 gruen (Agent).
+
+### par.10.9 g1 trainiert (2026-11-30)
+
+`entity-g1k`, Rezept `models/entity_g1_k12.recipe.json`, Manifest
+`models/manifest_train_entity-g1k_20261130_114324.json`; 12 Epochen, 3.796 s Wanduhr (davon 167 s
+Datenaufbau), 3.609.480 Trainingszustaende, Val 150 Tessa-Dateien.
+
+| Epoche | Policy-Val | Value-Brier (Val) |
+| --- | --- | --- |
+| 1 | 1,4525 | **0,1978** (Minimum) |
+| 4 | 1,3301 | 0,1994 |
+| 7 | **1,3103** (Minimum) | 0,2032 |
+| 12 | 1,3111 | 0,2045 |
+
+Der Wert-Fehler steigt ab Epoche 2, waehrend Policy bis Epoche 7 faellt (Grundmenge: Val-Satz nur
+Tessa, Training zu 80 % v34-b01-Material; HERLEITUNG: Verteilungsverschiebung, nicht getrennt von
+Ueberanpassung). Das Rezept waehlt nach Brier (`_brierbest` = Epoche 1, Policy kaum trainiert);
+`_best` = Epoche 7. Welcher Stand g1 ist, entscheidet eine gepaarte Arena der beiden (Vorschlag). (2026-11-30, Koordinator)
 
 - **Partie-Log:** Ziehen schreibt nur den Typ (`game.rs` um :254), Aufhoeren nur die Anzahl
   (:1307), Zuruecklegen nur die Anzahl (:384), Legen die Vorderseite der gelegten Platte (oeffentlich).
