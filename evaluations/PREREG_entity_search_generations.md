@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig (par.10.1-10.6), tract 0.23 auf main (par.10.11), g1 trainiert (par.10.9). Eigene Entity-Inferenz (MOSAIC_ENTITY_NATIVE, Default aus): Self-Play @400 3,31 statt 5,07 s je Partie (par.10.12). Offen: Regelfrage F1, Wahl g1. -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig (K1-K8, Anker GRUEN, par.10); g1 = Epoche 1 (Arena gegen Epoche 7 ununterscheidbar), gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). Naechst: DAgger, Vorstufe Sims (par.6b). -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -591,7 +591,23 @@ Datenaufbau), 3.609.480 Trainingszustaende, Val 150 Tessa-Dateien.
 Der Wert-Fehler steigt ab Epoche 2, waehrend Policy bis Epoche 7 faellt (Grundmenge: Val-Satz nur
 Tessa, Training zu 80 % v34-b01-Material; HERLEITUNG: Verteilungsverschiebung, nicht getrennt von
 Ueberanpassung). Das Rezept waehlt nach Brier (`_brierbest` = Epoche 1, Policy kaum trainiert);
-`_best` = Epoche 7. Welcher Stand g1 ist, entscheidet eine gepaarte Arena der beiden (Vorschlag). (2026-11-30, Koordinator)
+`_best` = Epoche 7. Welcher Stand g1 ist, entscheidet eine gepaarte Arena der beiden (Vorschlag).
+
+**Arena Epoche 7 gegen Epoche 1 (2026-11-30):** @400, Tessa-Spec beidseits, eigene Inferenz an,
+Blockgroesse 5, Seed 20261701, `evaluations/artifacts/paired_g1k_best_vs_brierbest_s20261701.json`:
+147:143 Partien (145 Paare), SPRT H0 nach 145 Paaren, McNemar p = 0,91; Punkte je Partie +1,5 fuer
+Epoche 7 (Block-SE 1,23, z = 1,22, 29 Bloecke), Strafpunkte 9,97 gegen 9,30. Nicht unterscheidbar.
+Damit gilt die vorregistrierte Auswahlregel (Brier, par.6): **g1 = `entity-g1k_brierbest` (Epoche 1)**.
+Laufzeit 2.440 s Wanduhr, 10 Threads, 8,4 s je Partie (beide Seiten suchen).
+
+**Fortschrittsmarke 1: g1 gegen die ehrliche Live-Tessa (2026-11-30):** @400, Tessa-Spec beidseits,
+Blockgroesse 5, Seed 20261702, `evaluations/artifacts/paired_g1k_vs_tessa_live_s20261702.json`:
+**9:31 Partien** (20 Paare, SPRT-Fruehstopp an der unteren Schranke), Sieg-Block-z -2,91 (4 Bloecke);
+Punkte 45,4 gegen 57,1, **Margin -11,7 je Partie** (Block-SE 3,1); Strafpunkte 8,53 gegen 7,53.
+Einordnung: so weit unter Tessa wie die kalte Diagnose des alten Entity-Netzes (22:58, rund -12
+Punkte, `PREREG_entity_attention_architecture.md` par.12). Reihen-, Spalten- und Plattenkennzahlen
+fehlen bei n = 40 (SPRT-Fruehstopp, Diagnose ohne Tor); die Partie-Logs liegen im Artefakt.
+Laufzeit 413 s Wanduhr, 10 Threads. (2026-11-30, Koordinator)
 
 - **Partie-Log:** Ziehen schreibt nur den Typ (`game.rs` um :254), Aufhoeren nur die Anzahl
   (:1307), Zuruecklegen nur die Anzahl (:384), Legen die Vorderseite der gelegten Platte (oeffentlich).
