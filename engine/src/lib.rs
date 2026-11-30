@@ -6,8 +6,9 @@
 // `engine_config_json` ist ein einziges `json!`-Literal mit rund 80 Feldern; seit den
 // Knoepfen vom 2026-09-12 (round_estimate, Rueckgabe-Reihenfolge) reisst es das Default-
 // Rekursionslimit (128) der Makro-Expansion. Das Attribut ist die vom Compiler empfohlene
-// Loesung und aendert nichts am erzeugten Code.
-#![recursion_limit = "256"]
+// Loesung und aendert nichts am erzeugten Code. 512 seit den DAgger-Knoepfen
+// (label_model/label_spec/label_sims, 2026-11-30).
+#![recursion_limit = "512"]
 
 use pyo3::prelude::*;
 use serde_json::json;
@@ -1064,6 +1065,11 @@ fn engine_config_json() -> String {
         // par.7c: Sims der Gegner-Netz-Seite (null = --sims, Bestand; ungueltig ebenfalls
         // null, run_net_self_play lehnt dann ab).
         "opponent_sims": crate::self_play::opponent_sims().ok().flatten(),
+        // DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell, Spec und
+        // Sims des Lehrers, wie gesetzt (null = aus bzw. Default).
+        "label_model": crate::self_play::teacher_model_path(),
+        "label_spec": crate::self_play::teacher_spec_path(),
+        "label_sims": crate::self_play::teacher_sims().ok().flatten(),
         // PREREG_round_transition_search_sampling.md par.9: Variante B des
         // Rundenuebergangs (Tiling im Suchblatt, EINE Neubefuellung). Gehoert aus
         // demselben Grund ins Manifest wie die Knoepfe darueber -- er aendert die

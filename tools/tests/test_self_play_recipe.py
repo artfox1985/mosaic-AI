@@ -642,11 +642,15 @@ class ManifestCarriesRecipe(unittest.TestCase):
     def test_without_recipe_old_fields_plus_null_recipe_and_env(self):
         manifest = self._write(None)
         # `opponent_model_file` (par.7, Exploiter-Gegner): additiv, null ohne --opponent-model.
+        # `label_model_file`/`label_spec_file` (DAgger-Lehrer): additiv, null ohne --label-model.
         self.assertEqual(set(manifest) - self.OLD_KEYS,
-                         {"recipe", "mosaic_env", "engine_config_parent", "opponent_model_file"})
+                         {"recipe", "mosaic_env", "engine_config_parent", "opponent_model_file",
+                          "label_model_file", "label_spec_file"})
         self.assertTrue(self.OLD_KEYS <= set(manifest))
         self.assertIsNone(manifest["recipe"])
         self.assertIsNone(manifest["opponent_model_file"])
+        self.assertIsNone(manifest["label_model_file"])
+        self.assertIsNone(manifest["label_spec_file"])
         self.assertEqual(manifest["mosaic_env"], mosaic_env_snapshot())
         self.assertEqual(manifest["cli_args"], {"games": 1, "spec": None})
 

@@ -244,6 +244,16 @@ Loeschen des toten Python-Codes.
   werden (Policy-Ziel von Tessa, Wertziel aus der g1-Partie oder von Tessa), Tessa ueber ihr
   eingefrorenes Artefakt (`models/frozen_champions/v35-b16`) oder den Live-Pfad; vor dem Lauf
   hier nachtragen.
+  **Bauvorgabe DAgger (2026-11-30, Nutzer: "Dagger zuerst"):** neuer Self-Play-Modus mit Lehrer:
+  der Schueler (g1, eigene Spec, @400) spielt jeden Zug; an jeder Drafting-Entscheidung sucht der
+  Lehrer (ehrliche Live-Tessa `v35-b16_brierbest`, ihre Spec, @400) auf dem EXAKTEN Partiezustand
+  (Sicht des Ziehenden, K2-Tor nach Lehrer-Netz, K8), und der Record traegt Lehrer-Policy und
+  Lehrer-`root_q`; Wertziel bleibt der Partieausgang der Schueler-Partie. Eigener RNG-Strom fuer den
+  Lehrer, damit der Zugverlauf gleich dem normalen Self-Play des Schuelers bleibt. Lauf: 2.000 Partien
+  (Schueler @400 statt wenigen Sims, damit die Stellungen aus der Verteilung des eingesetzten Netzes
+  stammen; Kosten HERLEITUNG rund 25 min). Afterburner: Warmstart von g1, nur der DAgger-Korpus, 6
+  Epochen, lr 5e-5 cosine, Val-Split aus dem DAgger-Korpus (nur indikativ). Entscheidung per Arena:
+  g1+AB gegen g1 und gegen die ehrliche Live-Tessa.
 - **Diagnose (kein Tor):** g1 und g1 mit Afterburner @400 gegen Tessa @400, gepaart,
   Blockgroesse 5; dazu g1 gegen g1 mit Afterburner (traegt der Afterburner?).
 
@@ -295,6 +305,21 @@ Je Generation: Self-Play mit dem aktuellen Entity-Stand unter der Gumbel-Suche @
 Generationszahl bis Tessa ist die gesuchte Groesse; keine Schaetzung hier.
 
 In jedem Messbericht: die sechs Standard-Kennzahlen (CLAUDE.md), `laufzeit`-Block im Artefakt.
+
+## par.7b Ideen (Nutzer 2026-11-30, nicht vorregistriert)
+
+*"Dann notiere als Ideen: Tiling mit Netz, Minimierung aktiver Knoepfe bzw manuell getweakter
+Faktoren. Mit dem netz tiling sollten viele Kruecken die wir eingefuehrt haben wegfallen (value,
+Huelle, usw.)"*
+
+1. **Tiling mit dem Netz** statt mit dem Tiling-Loeser. Bezug: in der PPO-Linie schlug das gelernte
+   Tiling ab u549 den Loeser in Runde 4-5 (u949 +2,90 Punkte, `PREREG_ppo_entity_training.md`
+   par.9.5). Kosten heute: der Loeser ist 17 % der Self-Play-Zeit mit eigener Inferenz (par.10.12).
+2. **Minimierung aktiver Knoepfe und handgesetzter Faktoren.** Tessas Spec traegt u.a. die
+   Huellen-Knoepfe (`MOSAIC_ENVELOPE_*`), `MOSAIC_SPECIAL_ROW6_W`, `MOSAIC_START_BY_SEARCH`; dazu
+   Wert-Krucken. Mit Tiling per Netz sollten viele davon wegfallen koennen (Nutzer-Erwartung,
+   ungemessen). Vorgehen spaeter: je Knopf A/B "aus" gegen "an" mit dem jeweils aktuellen Netz,
+   Knopf faellt, wenn "aus" nicht schlechter ist.
 
 ## par.8 Bewusst nicht Teil
 
@@ -528,7 +553,7 @@ Artefakt `evaluations/artifacts/correct_corpus_k1_k2.json`, Fensterliste
 - Naechster Schritt (Nutzer 2026-11-30): eigene Inferenz fuer das Entity-Netz bauen und gegen tract
   0.23 und ONNX Runtime messen, danach allgemein das Self-Play auf Beschleunigung untersuchen.
 
-### par.10.12 Eigene Entity-Inferenz und Self-Play-Kostenprofil (2026-11-30, nicht committet)
+### par.10.12 Eigene Entity-Inferenz und Self-Play-Kostenprofil (2026-11-30, Commit 08bddc76)
 
 **Bau.** `engine/src/entity_infer.rs`, Schalter `MOSAIC_ENTITY_NATIVE=1` (Default AUS; `net.rs`
 `entity_native_enabled`, Eintrag in `knob_registry.rs`). Gewichte aus derselben ONNX-Datei ueber den
@@ -574,6 +599,39 @@ Punkte je Seite 45,29 (tract) gegen 45,35 (nativ), |Margin| 16,13 / 16,16 (keine
 nur Plausibilitaet). Die Profilkategorien `FeatureBuild`, `Determinize`, `GumbelSearch` und die
 exklusiven Zeiten (`exclusive_ns`) sind fuer diese Messung in `profiling.rs` ergaenzt (nur bei
 `MOSAIC_PROFILE_SELFPLAY=1` aktiv).
+
+### par.10.13 Vorschlaege zur Beschleunigung von Self-Play und Arena (2026-11-30)
+
+Nutzer: *"notiere die vorschlaege fuer die beschleunigung. wird dann sehr relevant fuers self play.
+je nachdem kannst auch jetzt schon einiges umsetzen um die arena spiele zu beschleunigen"*. Quelle:
+Kostenprofil par.10.12 (Agent); alle Gewinne HERLEITUNG, ungemessen.
+
+| Nr. | Vorschlag | Geschaetzter Gewinn | Verhalten | Gilt fuer | Stand |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Groessere Chunks (`--chunk` 50-100): heute warten 10 Threads je Chunk auf die langsamste Partie, Auslastung rund 75 %, Netz wird je Chunk neu geladen | bis -20 % Wanduhr | unveraendert, Chunk-Seeds verschieben sich | Self-Play | offen |
+| 2 | Bei eigener Inferenz die tract-Batch-Plaene nicht bauen (heute 128 Plaene je Laden) | Ladezeit je Chunk/Partieblock | unveraendert | Self-Play, Arena | offen |
+| 3 | Tiling-Loeser: Cache-Schluessel ohne Speicherzuweisungen, groesserer oder LRU-Cache statt Komplett-Leerung bei 20.000 (17 % der Zeit, rund 220.000 Aufrufe je Partie) | -5 bis -8 % | unveraendert | beide | offen (vorher Trefferquote messen, `MOSAIC_TILING_CACHE_STATS`) |
+| 4 | Netzauswertungen ueber Partien buendeln (`MOSAIC_INTERLEAVE_ENABLED`), eigene Inferenz bei Batch 8: 133 statt 215 µs je Auswertung | -15 bis -20 % | voraussichtlich unveraendert, Bitgleichheit Batch gegen Einzel pruefen | beide | offen |
+| 5 | Eigene Inferenz auch fuer Tessas 2D-Netz (76 % Netzanteil, 555 µs je Aufruf unter Last) | aehnlicher Hebel | kleine numerische Abweichung, Fixture | Arena gegen Tessa | offen, Nutzer-Entscheid |
+| 6 | 12 statt 10 Threads (SMT) | +5 bis +10 % Durchsatz | unveraendert laut `PREREG_search_rng_split.md` | beide | offen |
+| 7 | Gewichte in f16/int8 | weniger Speicherstrom bei Batch 1 | aendert das Verhalten | beide | nur Vorschlag |
+| 8 | Tiling mit dem Netz statt Loeser (par.7b) | entfaellt Posten 3 weitgehend | aendert das Spiel | beide | Idee |
+
+### par.10.14 DAgger-Modus gebaut (2026-11-30, Agent)
+
+- Knoepfe `MOSAIC_LABEL_MODEL`/`_SPEC`/`_SIMS`, `self_play.py --label-model/--label-spec/--label-sims`;
+  der Lehrer sucht nach dem Schueler-Entscheid auf dem exakten, geklonten Zustand mit eigener Spec,
+  eigenem RNG-Strom und der Sicht des Ziehenden (K2/K8); Records tragen Lehrer-Policy und -`root_q`,
+  `label_source`. Startsetzung durch den Lehrer, wo der Schueler per Suche setzt.
+- Abnahmen: Zugverlauf mit und ohne Lehrer bytegleich (Test, 2 Seeds; Smoke 20 von 20 Partien
+  unter Produktionsbedingungen); Lehrer-Ziel vor dem Stop nur Peek/Stop; `cargo test --release` 908
+  gruen, Fixture ohne Neuerzeugung gruen, Anker Drift und Konservierung GRUEN; Python 591 gruen.
+- **Kosten weichen von der Herleitung ab:** 20,4 s je Partie (Smoke, 20 Partien, 10 Threads) statt
+  rund 7 s; g1 allein 4,19 s, Tessa allein 7,24 s (gleiche Grundmenge). Netzaufrufe je Partie 94.155
+  (verdoppelt, erwartet), aber 1.449 µs je Aufruf statt 323 (g1 nativ) bzw. 555 (Tessa tract) allein:
+  jeder Aufruf wird rund 3-mal langsamer, wenn beide Netze im selben Prozess laufen (Ursache
+  ungeprueft). 2.000 Partien waeren rund 11 h (HERLEITUNG). Rezept `models/entity_g1_dagger.recipe.json`
+  (Seed-Basis 20267000), nicht gestartet.
 
 ### par.10.9 g1 trainiert (2026-11-30)
 

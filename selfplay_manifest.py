@@ -143,6 +143,10 @@ def _write_run_manifest(version_name: str, run_timestamp: str, cli_args: dict,
         "spec_file": _spec_block(cli_args.get("spec")),
         # par.7: Identitaet des Gegner-Netzes (None ohne --opponent-model).
         "opponent_model_file": _file_block(cli_args.get("opponent_model")),
+        # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Identitaet von
+        # Lehrer-Modell und Lehrer-Spec (None ohne --label-model). Additiv.
+        "label_model_file": _file_block(cli_args.get("label_model")),
+        "label_spec_file": _spec_block(cli_args.get("label_spec")),
         "recipe": recipe,
         "mosaic_env": mosaic_env_snapshot(),
     }

@@ -88,6 +88,10 @@ RECIPE_RESERVED_ENV = {
     "MOSAIC_RECORD_SIDES": "record_sides",
     # par.7c: Sims der Gegner-Netz-Seite.
     "MOSAIC_OPPONENT_SIMS": "opponent_sims",
+    # DAgger-Lehrer (PREREG_entity_search_generations.md par.6).
+    "MOSAIC_LABEL_MODEL": "label_model",
+    "MOSAIC_LABEL_SPEC": "label_spec",
+    "MOSAIC_LABEL_SIMS": "label_sims",
 }
 
 _RECIPE_PRE = None
@@ -240,6 +244,7 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
                       aggr_side_eps=None, tau_tiebreak_side=False, tau_tiebreak_q=0,
                       opponent_model=None, record_sides="both", opponent_sims=None,
                       dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
+                      label_model=None, label_spec=None, label_sims=None,
                       engine_config_only=False):
     """Läuft im Subprozess (siehe Modul-Kommentar oben) -- reine Rust-Aufruf-
     Weiterleitung, damit sie per multiprocessing.Process spawnbar ist.
@@ -337,6 +342,10 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     `both` = Bestand), Rust liest sie per OnceLock.
     `opponent_sims` (par.7c): Sims der Gegner-Netz-Seite; `MOSAIC_OPPONENT_SIMS`
     IMMER gesetzt, leer = `--sims` (Bestand, byte-gleich).
+    `label_model` / `label_spec` / `label_sims` (DAgger-Lehrer,
+    PREREG_entity_search_generations.md par.6): Lehrer-Netz, -Spec und -Sims;
+    die drei Variablen IMMER gesetzt (leer = aus bzw. Default), Rust liest sie
+    per OnceLock.
     `engine_config_only` (Rezept-Waechter, `check_engine_config`): nach dem
     Setzen der Umgebung und dem Import NUR `engine_config_json()` melden und
     ohne Partie enden -- so sieht der Waechter genau die Konfiguration, die ein
@@ -388,6 +397,10 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     os.environ["MOSAIC_OPPONENT_MODEL"] = opponent_model or ""
     os.environ["MOSAIC_RECORD_SIDES"] = record_sides
     os.environ["MOSAIC_OPPONENT_SIMS"] = "" if opponent_sims is None else str(int(opponent_sims))
+    # DAgger-Lehrer: immer gesetzt (leer = aus / Default).
+    os.environ["MOSAIC_LABEL_MODEL"] = label_model or ""
+    os.environ["MOSAIC_LABEL_SPEC"] = label_spec or ""
+    os.environ["MOSAIC_LABEL_SIMS"] = "" if label_sims is None else str(int(label_sims))
     try:
         import mosaic_rust as mr
         if engine_config_only:
@@ -506,7 +519,8 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
                           tau_tiebreak_side=False, tau_tiebreak_q=0,
                           opponent_model=None, record_sides="both",
                           opponent_sims=None,
-                          dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0) -> str | None:
+                          dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
+                          label_model=None, label_spec=None, label_sims=None) -> str | None:
     """Führt einen Chunk in einem Subprozess aus. Task #71: der primäre
     Kill-Trigger ist jetzt der Fortschritts-HERZSCHLAG (`heartbeat_path`s
     mtime), nicht mehr ein starres Gesamt-Timeout -- unterscheidet "läuft
@@ -529,7 +543,8 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
               excursion_reshuffle, excursion_kl_weight, dome_dice, dome_dice_sims,
               dome_dice_last_round, aggr_side, aggr_side_w, aggr_side_lambda, aggr_side_eps,
               tau_tiebreak_side, tau_tiebreak_q, opponent_model, record_sides, opponent_sims,
-              dome_dice_place_eps, dome_dice_prior_temp),
+              dome_dice_place_eps, dome_dice_prior_temp,
+              label_model, label_spec, label_sims),
     )
     proc.start()
     t_start = time.time()
@@ -655,6 +670,9 @@ def _probe_worker_engine_config(mode, model, knobs: dict) -> dict:
             "opponent_sims": knobs.get("opponent_sims"),
             "dome_dice_place_eps": knobs.get("dome_dice_place_eps", 0.0),
             "dome_dice_prior_temp": knobs.get("dome_dice_prior_temp", 0.0),
+            "label_model": knobs.get("label_model"),
+            "label_spec": knobs.get("label_spec"),
+            "label_sims": knobs.get("label_sims"),
             "engine_config_only": True,
         },
     )
@@ -769,6 +787,9 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   opponent_sims: int | None = None,
                   dome_dice_place_eps: float = 0.0,
                   dome_dice_prior_temp: float = 0.0,
+                  label_model: str | None = None,
+                  label_spec: str | None = None,
+                  label_sims: int | None = None,
                   recipe_info: dict | None = None):
     # `recipe_info` (Rezeptdatei, docs/working_rules.md): None ohne Rezept,
     # sonst {"recipe": Recipe, "class": str|None, "overrides": dict} aus
@@ -1037,6 +1058,34 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         if _have is not None and _have != _want:
             raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
                              f"(--opponent-model/--record-sides/--opponent-sims -> {_want!r}); Variable entfernen.")
+    # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Ausschluesse wie
+    # Rust (self_play.rs teacher_conflict), harte Fehler VOR dem Lauf.
+    if (label_spec or label_sims is not None) and not label_model:
+        raise SystemExit("❌ --label-spec/--label-sims verlangen --label-model.")
+    if label_sims is not None and label_sims < 1:
+        raise SystemExit(f"❌ --label-sims muss >= 1 sein, ist {label_sims}.")
+    if label_model:
+        if mode != "network":
+            raise SystemExit("❌ --label-model wirkt nur bei --mode network.")
+        if opponent_model:
+            raise SystemExit("❌ --label-model und --opponent-model schliessen sich aus.")
+        if dome_dice or aggr_side:
+            raise SystemExit("❌ --label-model schliesst --dome-dice und --aggr-side aus.")
+        if excursion_prob > 0:
+            raise SystemExit(f"❌ --label-model und --excursion-prob={excursion_prob} schliessen sich aus "
+                             "(Ausflug mit Lehrer nicht gebaut).")
+        if pcr_full_prob is not None:
+            raise SystemExit("❌ --label-model und --pcr-full-prob schliessen sich aus.")
+        label_model = _resolve_model_path(label_model, "Lehrer-Modell")
+        if label_spec and not os.path.exists(label_spec):
+            raise SystemExit(f"❌ --label-spec {label_spec!r} existiert nicht.")
+    for _env, _want in (("MOSAIC_LABEL_MODEL", label_model or ""),
+                        ("MOSAIC_LABEL_SPEC", label_spec or ""),
+                        ("MOSAIC_LABEL_SIMS", "" if label_sims is None else str(int(label_sims)))):
+        _have = os.environ.get(_env)
+        if _have is not None and _have != _want:
+            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
+                             f"(--label-model/--label-spec/--label-sims -> {_want!r}); Variable entfernen.")
     if mode not in ("mcts", "network"):
         raise SystemExit(f"❌ Unbekannter Modus: {mode}. Verwende 'mcts' oder 'network'.")
     if mode == "network" and not model:
@@ -1094,6 +1143,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                 "opponent_sims": opponent_sims,
                 "dome_dice_place_eps": dome_dice_place_eps,
                 "dome_dice_prior_temp": dome_dice_prior_temp,
+                "label_model": label_model, "label_spec": label_spec,
+                "label_sims": label_sims,
             })
     if recipe_info is not None:
         if _expected:
@@ -1194,6 +1245,13 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # `dome_dice_prior_temp` und die gueltige `dome_dice_source_rule`.
         "dome_dice_place_eps": dome_dice_place_eps,
         "dome_dice_prior_temp": dome_dice_prior_temp,
+        # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell (None =
+        # aus), Spec (None = Env-Default) und Sims (None = --sims); Pfad plus sha256
+        # zusaetzlich in `label_model_file`/`label_spec_file`, die engine_config des
+        # Chunk-Prozesses meldet `label_model`, `label_spec`, `label_sims`.
+        "label_model": label_model,
+        "label_spec": label_spec,
+        "label_sims": label_sims,
     }, recipe=_recipe_block, engine_config=_worker_cfg)
 
     # Nur der Rust-Aufruf unterscheidet sich je Modus; Fortschritt/Gruppierung/
@@ -1201,11 +1259,15 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # (Priors vom Netz, Blatt immer per exaktem DFS-Solver), Policy-Target =
     # rohe Visit-Verteilung N/ΣN.
     has_model = bool(model)
-    timeout_secs = _chunk_timeout_secs(chunk, threads, simulations, has_model and mode == "mcts")
+    # DAgger: die Lehrer-Suchen laufen in derselben Partie, der Not-Deckel waechst mit.
+    _timeout_sims = simulations + ((label_sims or simulations) if label_model else 0)
+    timeout_secs = _chunk_timeout_secs(chunk, threads, _timeout_sims, has_model and mode == "mcts")
     # Task #85 (rtv-Ablation Phase 2): rtv wirkt nur, wenn ueberhaupt ein
     # Netz beteiligt ist (--mode network oder --mode mcts --model) -- ohne
     # Modell wurde rtv nie berechnet, das Flag ist dort ein No-Op.
     rtv_status = "an (--rtv)" if record_rtv else "AUS (Standard, Task #85)"
+    _label_status = (f"{label_model} @{label_sims or simulations}, Spec {label_spec or 'Env-Default'}"
+                     if label_model else "AUS (Standard)")
     # τ-Annealing (PREREG Messung 3): nur informativ, solange --deterministic
     # nicht gesetzt ist -- dieses Flag argmaxt ohnehin die GANZE Partie, der
     # Zug-Schwellenwert waere dann wirkungslos (net_drafting_policy prüft
@@ -1281,6 +1343,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
               f"{' nur auf einer Seite je Partie' if tau_tiebreak_side else ''} | "
               f"Gegner-Netz {(opponent_model + ' auf einer Seite je Partie') if opponent_model else 'AUS (Standard)'}, Records {record_sides}"
               f"{f', Gegner-Sims {opponent_sims}' if opponent_sims is not None else ''} | "
+              f"DAgger-Lehrer {_label_status} | "
               f"rtv-Labels {rtv_status} | "
               f"Threads {threads or 'alle Kerne'} | Chunk {chunk} | {per_file} Spiele/Datei | "
               f"Chunk-Hänger-Timeout {timeout_secs}s")
@@ -1336,6 +1399,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             opponent_model=opponent_model, record_sides=record_sides,
             opponent_sims=opponent_sims,
             dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
+            label_model=label_model, label_spec=label_spec, label_sims=label_sims,
         )
         return raw, progress_path, heartbeat_path
 
@@ -1791,6 +1855,21 @@ if __name__ == "__main__":
                              "(Drafting, Startsetzung, Platz-/Rueckgabesuchen; Runde 5 nach Spec). Ohne Flag "
                              "= --sims (Bestand, byte-gleich). Nur mit --opponent-model. Setzt "
                              "MOSAIC_OPPONENT_SIMS.")
+    parser.add_argument("--label-model", dest="label_model", type=str, default=None,
+                        help="DAgger-Lehrer (PREREG_entity_search_generations.md par.6): ONNX eines zweiten "
+                             "Netzes. Der Schueler (--model) spielt jeden Zug unveraendert; an jeder "
+                             "Drafting-Entscheidung (und der gesuchten Startsetzung) sucht der Lehrer "
+                             "zusaetzlich auf dem exakten Partiezustand (eigener Zufallsstrom), der Record "
+                             "traegt Lehrer-Policy, -root_q, -root_child_q und label_source. Wertziele und "
+                             "Tiling bleiben die der Schueler-Partie. Nur --mode network; nicht mit "
+                             "--opponent-model, --dome-dice, --aggr-side, --excursion-prob > 0, "
+                             "--pcr-full-prob. Setzt MOSAIC_LABEL_MODEL (ohne Flag leer = aus).")
+    parser.add_argument("--label-spec", dest="label_spec", type=str, default=None,
+                        help="DAgger-Lehrer: Such-Spec des Lehrers (ohne Flag Env-Default wie --spec ohne "
+                             "Wert). Nur mit --label-model. Setzt MOSAIC_LABEL_SPEC.")
+    parser.add_argument("--label-sims", dest="label_sims", type=int, default=None,
+                        help="DAgger-Lehrer: Sims der Lehrer-Suchen (ohne Flag = --sims). Nur mit "
+                             "--label-model. Setzt MOSAIC_LABEL_SIMS.")
     parser.add_argument("--tau-tiebreak-side", dest="tau_tiebreak_side", action="store_true",
                         help="PREREG_asymmetric_selfplay.md par.5e1 Frage 3: der Modus aus "
                              "--tau-tiebreak-q gilt je Partie nur fuer EINE Seite (Hash aus dem "
@@ -1890,6 +1969,9 @@ if __name__ == "__main__":
         opponent_sims=args.opponent_sims,
         dome_dice_place_eps=args.dome_dice_place_eps,
         dome_dice_prior_temp=args.dome_dice_prior_temp,
+        label_model=args.label_model,
+        label_spec=args.label_spec,
+        label_sims=args.label_sims,
         recipe_info=(None if _RECIPE_PRE is None else
                      {"recipe": _RECIPE_PRE["recipe"], "class": _RECIPE_PRE["class"],
                       "overrides": _recipe_overrides}),

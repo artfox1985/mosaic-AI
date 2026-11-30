@@ -825,3 +825,51 @@ fn view_start_placement_moves_belong_to_the_placing_player() {
     assert_eq!(state_to_view_json(&st, false, placer)["valid_moves"], full["valid_moves"]);
     assert_eq!(state_to_view_json(&st, false, 1 - placer)["valid_moves"], Value::Array(vec![]));
 }
+
+/// DAgger-Lehrer, Abnahme 2 (`PREREG_entity_search_generations.md` par.6): an
+/// einem Stapelzug-Zustand VOR dem Aufhoeren ist das Lehrer-Ziel eine
+/// Verteilung (Summe 1) nur ueber Weiterziehen/Aufhoeren, und es haengt nicht
+/// an den verdeckten Vorderseiten (U-Zwillinge, gleicher Seed, gleiches Ziel).
+#[test]
+fn dagger_teacher_label_before_stop_is_peek_or_stop_only() {
+    let path = crate::net::test_champion_model_path();
+    let net = crate::net::Net::load_auto(path.to_str().unwrap()).expect("Champion-Netz fehlt (models/champion.txt)");
+    let t = crate::self_play::TeacherConfig {
+        net: &net,
+        sims: 24,
+        search_config: crate::net_mcts::SearchConfig::from_env(),
+        c_puct: 1.5,
+        add_root_noise: true,
+        deterministic: false,
+    };
+    let mut checked = 0;
+    for seed in 0..40u64 {
+        let Some((a, b)) = unknown_twins(seed) else { continue };
+        let (mut sa, mut sb) = (a.state.clone(), b.state.clone());
+        for st in [&mut sa, &mut sb] {
+            st.extended_action_nodes = [true; NUM_PLAYERS];
+        }
+        let actions = drafting_actions(&sa);
+        assert!(actions.len() >= 2, "seed {seed}: kein echter Entscheid");
+        assert!(
+            actions.iter().all(|x| matches!(x, Action::DrawStackPeek | Action::StopDrawStack)),
+            "seed {seed}: vor dem Aufhoeren andere Aktionen {actions:?}"
+        );
+        let la = crate::self_play::teacher_drafting_label(&t, &sa, &actions, seed, 7);
+        let lb = crate::self_play::teacher_drafting_label(&t, &sb, &drafting_actions(&sb), seed, 7);
+        let mut sum = 0.0;
+        for e in &la.policy {
+            let ty = e["action"]["type"].as_str().expect("type");
+            assert!(ty == "dome_stack_peek" || ty == "dome_stack_stop", "seed {seed}: {ty}");
+            sum += e["prob"].as_f64().expect("prob");
+        }
+        assert!((sum - 1.0).abs() < 1e-6, "seed {seed}: Summe {sum}");
+        assert!(la.root_q.is_some(), "seed {seed}: echte Suche ohne root_q");
+        assert_eq!(la.policy, lb.policy, "seed {seed}: Lehrer-Ziel haengt an verdeckten Vorderseiten");
+        checked += 1;
+        if checked >= 10 {
+            break;
+        }
+    }
+    assert!(checked >= 6, "nur {checked}");
+}

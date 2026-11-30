@@ -2167,6 +2167,23 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     random_p: f64,
     start_search: Option<StartSearchParams<'_>>,
 ) -> Option<Map<String, Value>> {
+    start_placement_step_with_teacher(game, rng, random_p, start_search, None)
+}
+
+/// Rumpf von [`start_placement_step_with_random_p`] mit DAgger-Lehrer
+/// (`teacher_start`, Seed bereits mit `TEACHER_SEED_DISTINGUISHER` gemischt).
+/// Nur wenn der SCHUELER per Suche gesetzt hat (also ein Policy-Ziel entsteht),
+/// sucht der Lehrer zusaetzlich auf demselben Zustand; Policy und
+/// Kandidatenmaske kommen dann von ihm, `label_source: "teacher"`. Gespielt
+/// wird die Setzung des Schuelers. Ohne Lehrer-Treffer bleibt der Record
+/// unveraendert (die Schleife stempelt dort `label_source: "student"`).
+fn start_placement_step_with_teacher<R: Rng + ?Sized>(
+    game: &mut Game,
+    rng: &mut R,
+    random_p: f64,
+    start_search: Option<StartSearchParams<'_>>,
+    teacher_start: Option<StartSearchParams<'_>>,
+) -> Option<Map<String, Value>> {
     let first = game.state.current_player;
     let non_starter = 1 - first;
     let pi = if game.state.players[non_starter].start_tile_pending {
@@ -2289,7 +2306,15 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     // sich (`t_policy[id] += prob`) -- gewollt, das ist genau die Aufteilung
     // des Aktionsraums. Der Bestandspfad (Handregel/Streuung) behaelt
     // `"type":"dome"` unveraendert.
-    let (policy_json, valid_json) = match &search {
+    // DAgger: Lehrer-Suche nur, wo der Schueler gesucht hat (Policy-Ziel).
+    let teacher_search = match (&search, teacher_start) {
+        (Some(_), Some(tp)) => crate::net_mcts::with_search_diagnostics_isolated(|| {
+            search_start_placement_isolated(&tp, &game.state, pi)
+        }),
+        _ => None,
+    };
+    let label_search = teacher_search.as_ref().or(search.as_ref());
+    let (policy_json, valid_json) = match label_search {
         None => (json!([{ "action": chosen_env, "prob": 1.0 }]), Value::Array(valid_actions)),
         Some(s) => {
             let start_action = |k: &crate::net_mcts::StartPlacementCandidate| -> Value {
@@ -2358,6 +2383,9 @@ fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     if search.is_some() {
         m.insert("start_by_search".into(), json!(true));
         m.insert("policy_target_valid".into(), json!(true));
+    }
+    if teacher_search.is_some() {
+        m.insert("label_source".into(), json!("teacher"));
     }
     Some(m)
 }
@@ -4418,6 +4446,224 @@ pub(crate) struct OpponentConfig<'n> {
     pub sims: u32,
 }
 
+// ── DAgger-Lehrer: Policy-Ziele eines zweiten Netzes (PREREG_entity_search_generations.md par.6) ──
+//
+// Bei gesetztem `MOSAIC_LABEL_MODEL` spielt der Schueler (`--model`, `--spec`,
+// `--sims`) jede Partie unveraendert. An jeder Drafting-Entscheidung, fuer die
+// das Self-Play einen Policy-Record schreibt (inkl. Stapelzug-Teilschritte,
+// Mond- und Rueckgabeknoten), sucht ZUSAETZLICH der Lehrer auf dem exakten
+// Partiezustand, mit seiner eigenen `SearchConfig`, seinen Sims und seinem
+// K2-Tor; der Record traegt dann Lehrer-Policy, Lehrer-`root_q` und
+// Lehrer-`root_child_q` und das Feld `label_source: "teacher"`. Wertziele
+// (Partieausgang, Bootstrap-Label) bleiben die der Schueler-Partie, Tiling
+// bleibt unveraendert (`label_source: "student"`). Die gesuchte Startsetzung
+// (`start_by_search`) bekommt ebenso das Lehrer-Ziel.
+//
+// Die Lehrer-Suche zieht aus einem EIGENEN Strom
+// (`derive_search_seed(game_seed ^ TEACHER_SEED_DISTINGUISHER, move_number)`),
+// der Partie- und der Such-RNG des Schuelers werden nie beruehrt; die
+// thread-lokalen Such-Diagnosezaehler (sie landen im Partie-Log) werden um die
+// Lehrer-Suche herum gesichert und zurueckgesetzt
+// (`net_mcts::with_search_diagnostics_isolated`). Damit ist der Zugverlauf mit
+// Lehrer byte-gleich dem ohne (Test `dagger_teacher_tests`). Die
+// Determinisierung der Lehrer-Suche ist dieselbe wie die jeder Suche: aus der
+// Sicht des Ziehenden (K8), keine eigene Mischstelle.
+//
+// Knopf AUS (Default): kein zweites Netz, kein Feld, keine Suche.
+
+/// Strom der Lehrer-Suche. Eigener Wert, Pruefung in
+/// `teacher_seed_distinguisher_is_unique`.
+pub(crate) const TEACHER_SEED_DISTINGUISHER: u64 = 0x7EAC_4E25_5EED_C0DE;
+
+/// `MOSAIC_LABEL_MODEL` (OnceLock): ONNX des Lehrers, leer/ungesetzt = aus.
+pub(crate) fn teacher_model_path() -> Option<String> {
+    static CELL: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        std::env::var("MOSAIC_LABEL_MODEL").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    })
+    .clone()
+}
+
+/// `MOSAIC_LABEL_SPEC` (OnceLock): Such-Spec des Lehrers, leer/ungesetzt =
+/// `SearchConfig::from_env()` (dieselbe Regel wie `--spec` ohne Wert).
+pub(crate) fn teacher_spec_path() -> Option<String> {
+    static CELL: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        std::env::var("MOSAIC_LABEL_SPEC").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    })
+    .clone()
+}
+
+/// `MOSAIC_LABEL_SIMS` (OnceLock): Sims der Lehrer-Suchen, leer = `--sims`;
+/// ungueltig = `Err` (Parser wie `MOSAIC_OPPONENT_SIMS`).
+pub(crate) fn teacher_sims() -> Result<Option<u32>, String> {
+    static CELL: std::sync::OnceLock<Result<Option<u32>, String>> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| match std::env::var("MOSAIC_LABEL_SIMS") {
+        Err(_) => Ok(None),
+        Ok(raw) => parse_opponent_sims(&raw).map_err(|e| e.replace("MOSAIC_OPPONENT_SIMS", "MOSAIC_LABEL_SIMS")),
+    })
+    .clone()
+}
+
+/// Verbotene Kombinationen des Lehrers, VOR dem Lauf geprueft (reine
+/// Funktion). Begruendung je Zeile: Gegner-Netz (wessen Records labelt der
+/// Lehrer?), Wuerfel (erzwungene Platzwahl-Records ohne Suche des Agenten),
+/// Stoerer (Policy-Ziel der Stoerer-Seite ist kein Lehrer-Ziel), Ausflug (eigene
+/// Partie, eigener Seed; nicht gebaut), PCR (Muenzwurf des Schuelers markiert
+/// das Ziel, nicht das des Lehrers). `None` = in Ordnung.
+pub(crate) fn teacher_conflict(
+    teacher: bool,
+    spec_set: bool,
+    sims_set: bool,
+    opponent: bool,
+    dome_dice: bool,
+    aggr_side: bool,
+    excursion: bool,
+    pcr: bool,
+) -> Option<String> {
+    if !teacher {
+        if spec_set || sims_set {
+            return Some("MOSAIC_LABEL_SPEC/MOSAIC_LABEL_SIMS verlangen MOSAIC_LABEL_MODEL (DAgger-Lehrer)".into());
+        }
+        return None;
+    }
+    if opponent {
+        return Some("MOSAIC_LABEL_MODEL und MOSAIC_OPPONENT_MODEL schliessen sich aus".into());
+    }
+    if dome_dice || aggr_side {
+        return Some("MOSAIC_LABEL_MODEL schliesst MOSAIC_DOME_DICE=1 und MOSAIC_AGGR_SIDE=1 aus".into());
+    }
+    if excursion {
+        return Some("MOSAIC_LABEL_MODEL und MOSAIC_EXCURSION_PROB > 0 schliessen sich aus (Ausflug nicht gebaut)".into());
+    }
+    if pcr {
+        return Some("MOSAIC_LABEL_MODEL und PCR (pcr_full_prob) schliessen sich aus".into());
+    }
+    None
+}
+
+/// Passt der Aktionsraum des Lehrers zu dem des Schuelers? Der Record-Zustand
+/// entsteht in der Schueler-Partie; Zusatzknoten und K2-Tor haengen an der
+/// Netzbreite (`net_supports_extended_action_nodes`/`_stack_stop_node`). Ein
+/// Lehrer mit anderem Tor saehe an Stapel-, Mond- und Rueckgabestellen andere
+/// legale Aktionen als der Record, sein Ziel liesse sich nicht abbilden.
+/// Tessa (414, virtuelles Stop-Logit) und ein 415er-Netz haben dasselbe Tor.
+pub(crate) fn teacher_width_conflict(student: &Net, teacher: &Net) -> Option<String> {
+    let s = (
+        crate::net_mcts::net_supports_extended_action_nodes(student),
+        crate::net_mcts::net_supports_stack_stop_node(student),
+    );
+    let t = (
+        crate::net_mcts::net_supports_extended_action_nodes(teacher),
+        crate::net_mcts::net_supports_stack_stop_node(teacher),
+    );
+    (s != t).then(|| {
+        format!(
+            "DAgger-Lehrer passt nicht zum Schueler: Zusatzknoten/K2-Tor Schueler {s:?}, Lehrer {t:?} \
+             (Policy-Breiten {:?} / {:?})",
+            student.policy_width(),
+            teacher.policy_width()
+        )
+    })
+}
+
+/// Lehrer EINER Partie: Netz, Sims, eigene Suchkonfiguration und die
+/// Wurzel-Knoepfe des Laufs (Rauschen/deterministisch wie beim Schueler, damit
+/// das Ziel unter demselben Erzeugungsregime entsteht wie ein normales Ziel).
+#[derive(Clone, Copy)]
+pub(crate) struct TeacherConfig<'n> {
+    pub net: &'n Net,
+    pub sims: u32,
+    pub search_config: SearchConfig,
+    pub c_puct: f64,
+    pub add_root_noise: bool,
+    pub deterministic: bool,
+}
+
+/// Lehrer-Ziel einer Drafting-Entscheidung.
+#[derive(Debug, Clone)]
+pub(crate) struct TeacherLabel {
+    pub policy: Vec<Value>,
+    pub root_q: Option<f64>,
+    pub root_child_q: Vec<f64>,
+    /// Such-Rueckfall des Lehrers (Ziel = Eins auf Zufallszug).
+    pub fallback: bool,
+}
+
+/// Lehrer-Suche auf dem exakten Partiezustand `state` (vor dem Zug), mit den
+/// legalen Aktionen `actions` des Records. Der Zustand wird geklont und das
+/// Tor beider Sitze nach der Lehrer-Breite gesetzt (bei passender Breite, die
+/// `run_net_self_play` vorab erzwingt, ein No-Op); weichen die legalen
+/// Aktionen trotzdem ab, ist das ein Programmfehler (panic, der Watchdog
+/// verwirft die Partie gezaehlt).
+pub(crate) fn teacher_drafting_label(
+    t: &TeacherConfig<'_>,
+    state: &GameState,
+    actions: &[Action],
+    game_seed: u64,
+    move_number: u64,
+) -> TeacherLabel {
+    let mut st = state.clone();
+    let ext = crate::net_mcts::net_supports_extended_action_nodes(t.net);
+    let stop = crate::net_mcts::net_supports_stack_stop_node(t.net);
+    st.extended_action_nodes = [ext; crate::state::NUM_PLAYERS];
+    st.stack_stop_node = [stop; crate::state::NUM_PLAYERS];
+    let teacher_actions = drafting_actions(&st);
+    assert!(
+        teacher_actions == actions,
+        "DAgger: legale Aktionen des Lehrers weichen vom Record ab ({} gegen {})",
+        teacher_actions.len(),
+        actions.len()
+    );
+    if actions.len() == 1 {
+        let a = &actions[0];
+        return TeacherLabel {
+            policy: vec![json!({ "action": action_to_env_dict(state, a), "prob": 1.0 })],
+            root_q: None,
+            root_child_q: Vec::new(),
+            fallback: false,
+        };
+    }
+    let mut rng = StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
+        game_seed ^ TEACHER_SEED_DISTINGUISHER,
+        move_number,
+    ));
+    let sims = crate::net_mcts::r5_adjusted_base_sims(&st, t.sims, &t.search_config);
+    let (_chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis) =
+        crate::net_mcts::with_search_diagnostics_isolated(|| {
+            net_drafting_policy_with_own_gap(
+                t.net, &st, actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
+                move_number, None, &t.search_config,
+            )
+        });
+    TeacherLabel { policy, root_q, root_child_q, fallback }
+}
+
+/// Lehrer-Ziel in einen Drafting-Record schreiben: Policy, `root_q`,
+/// `root_child_q` und die Rueckfall-Felder kommen vom Lehrer (die des Schuelers
+/// werden entfernt), `label_source: "teacher"`. Alle uebrigen Felder
+/// (Zustand, Maske, Mondziel, Streu-Markierungen) bleiben die der Partie.
+fn apply_teacher_label(m: &mut Map<String, Value>, label: TeacherLabel) {
+    m.insert("policy".into(), Value::Array(label.policy));
+    m.remove("root_q");
+    if let Some(rq) = label.root_q {
+        m.insert("root_q".into(), json!(rq));
+    }
+    m.remove("root_child_q");
+    if let Some(v) = root_child_q_field(&label.root_child_q) {
+        m.insert("root_child_q".into(), v);
+    }
+    m.remove("policy_target_valid");
+    m.remove("fallback_random_action");
+    if label.fallback {
+        m.insert("policy_target_valid".into(), json!(false));
+    }
+    if let Some(v) = fallback_random_action_field(label.fallback) {
+        m.insert("fallback_random_action".into(), v);
+    }
+    m.insert("label_source".into(), json!("teacher"));
+}
+
 // ── Weg C: Abweichungsregel der Self-Play-Erzeugung ──────────────────────────
 //
 // `PREREG_start_position_seeding.md` par.9c (Quelle: KataGo, Wu 2019,
@@ -6058,6 +6304,11 @@ struct GameLoopConfig<'a> {
     /// je Record `net_label`; die Netze selbst sitzen in `players` und
     /// `deviate_net`. `None` = Bestand, kein Feld.
     opponent_side: Option<usize>,
+    /// DAgger-Lehrer (PREREG_entity_search_generations.md par.6): `Some` NUR im
+    /// Netz-Self-Play bei gesetztem `MOSAIC_LABEL_MODEL`. Dann bekommt jeder
+    /// Drafting-Record (und der gesuchte Start-Record) das Ziel des Lehrers und
+    /// jeder Record `label_source`. `None` = Bestand, keine Suche, kein Feld.
+    teacher: Option<TeacherConfig<'a>>,
 }
 
 /// Ausgabe der vereinheitlichten Schleife (je [`LoopMode`]-Variante).
@@ -6239,7 +6490,25 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         // nur das Zaehlerfeld kommt dazu.
                         // par.5d: Runde des Record-Zustands (vor dem Schritt).
                         let record_round = game.state.round_number;
-                        match start_placement_step(&mut game, rng, start_search) {
+                        // DAgger: Startsetzungs-Suche des Lehrers mit eigenem
+                        // Strom (Partie-Seed ^ Lehrer-Distinguisher), nur wenn
+                        // seine Spec ebenfalls per Suche setzt.
+                        let teacher_start = cfg.teacher.and_then(|t| {
+                            StartSearchParams::for_net(
+                                Some(t.net),
+                                t.sims,
+                                &t.search_config,
+                                t.add_root_noise,
+                                cfg.game_seed ^ TEACHER_SEED_DISTINGUISHER,
+                            )
+                        });
+                        match start_placement_step_with_teacher(
+                            &mut game,
+                            rng,
+                            start_slot_random_p(),
+                            start_search,
+                            teacher_start,
+                        ) {
                             Some(mut rec) => {
                                 if let Some(dd) = &cfg.dome_dice {
                                     stamp_dome_dice_counters(
@@ -6555,6 +6824,20 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             }
                         }
                     }
+                    // DAgger (PREREG_entity_search_generations.md par.6): Lehrer-
+                    // Suche auf dem exakten Vor-Zustand, eigener Strom, kein Zug.
+                    // Greift der Bauer-Vorzug, ist das Ziel eine Demonstration
+                    // (kein Suchziel) und bleibt das des Schuelers.
+                    let teacher_label: Option<TeacherLabel> = match &cfg.teacher {
+                        Some(t) if recording && d.vorzug.is_none() => Some(teacher_drafting_label(
+                            t,
+                            &game.state,
+                            &actions,
+                            cfg.game_seed,
+                            move_number,
+                        )),
+                        _ => None,
+                    };
                     // Record-Vorbereitung VOR dem Apply (moon_order_target
                     // zieht aus dem Such-RNG, `state_to_json` liest den
                     // Vor-Zustand) -- exakt die Bestandsreihenfolge.
@@ -6789,6 +7072,10 @@ fn unified_game_loop<R: Rng + ?Sized>(
                                 m.insert("dice_trigger".into(), json!(true));
                             }
                         }
+                        // DAgger: Ziel des Lehrers ersetzt das des Schuelers.
+                        if let Some(label) = teacher_label {
+                            apply_teacher_label(&mut m, label);
+                        }
                         records.push(m);
                         // par.3c: der Platzwahl-Record gehoert zu DIESEM Halbzug
                         // (kein eigener Halbzug, kein Zaehler bewegt sich), steht
@@ -6994,10 +7281,16 @@ fn unified_game_loop<R: Rng + ?Sized>(
             // dem `player` des Records; dessen Bootstrap-Label kommt bei der
             // Gegner-Seite aus deren Netz (Bauplan D4).
             let opponent_side: Option<usize> = cfg.opponent_side;
+            // DAgger: jeder Record ohne Lehrer-Ziel (Tiling, Handregel- oder
+            // gestreute Startsetzung, Vorzugs-Demonstration) traegt "student".
+            let teacher_on = cfg.teacher.is_some();
             LoopOutput::Records(
                 records
                     .into_iter()
                     .map(|mut m| {
+                        if teacher_on && !m.contains_key("label_source") {
+                            m.insert("label_source".into(), json!("student"));
+                        }
                         if let Some(side) = dice_side {
                             m.insert("dome_dice_side".into(), json!(side));
                         }
@@ -7249,6 +7542,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         aggr_side: None,
         tiebreak_side: None,
         opponent_side: None,
+        teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
@@ -7801,6 +8095,7 @@ fn play_net_game<R: Rng + ?Sized>(
         aggr_side: None,
         tiebreak_side: None,
         opponent_side: None,
+        teacher: None,
     };
     let mut result = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Summary(v) => v,
@@ -7995,6 +8290,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
         aggr_side: None,
         tiebreak_side: None,
         opponent_side: None,
+        teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Summary(v) => v,
@@ -8912,8 +9208,40 @@ fn pcr_decide_full<R: Rng + ?Sized>(pcr_full_prob: Option<f64>, n_actions: usize
     pcr_full_prob.map(|p| n_actions <= 1 || rng.random::<f64>() < p)
 }
 
+/// Bestands-Einstieg ohne Lehrer: [`play_net_self_play_game_teacher`] mit
+/// `teacher = None`.
 #[allow(clippy::too_many_arguments)]
 fn play_net_self_play_game<R: Rng + ?Sized>(
+    net: &Net,
+    base_sims: u32,
+    c_puct: f64,
+    scoring_ids: Vec<usize>,
+    names: [String; 2],
+    first_player: usize,
+    game_id: &str,
+    rng: &mut R,
+    add_root_noise: bool,
+    deterministic: bool,
+    record_rtv: bool,
+    move_heartbeat: Option<&AtomicU64>,
+    pcr_full_prob: Option<f64>,
+    pcr_cheap_sims: u32,
+    game_seed: u64,
+    start_state: Option<GameState>,
+    search_config: crate::net_mcts::SearchConfig,
+    excursion_run: bool,
+    opponent_net: Option<&Net>,
+) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
+    play_net_self_play_game_teacher(
+        net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
+        deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
+        start_state, search_config, excursion_run, opponent_net, None,
+    )
+}
+
+/// Rumpf von [`play_net_self_play_game`] mit DAgger-Lehrer (par.6).
+#[allow(clippy::too_many_arguments)]
+fn play_net_self_play_game_teacher<R: Rng + ?Sized>(
     net: &Net,
     base_sims: u32,
     c_puct: f64,
@@ -8958,6 +9286,9 @@ fn play_net_self_play_game<R: Rng + ?Sized>(
     // Gegner-Netz des Laufs, `None` = Bestand (alle Tests, der Ausflug, der
     // Paritaets-Hash). Seite und Seitenfilter werden HIER bestimmt.
     opponent_net: Option<&Net>,
+    // DAgger-Lehrer (par.6): `None` = Bestand; nie im Ausflug (Ablehnung
+    // in `run_net_self_play`).
+    teacher: Option<TeacherConfig<'_>>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
     // par.7: Seite aus dem Partie-Seed (kein RNG-Zug), Filter aus der Umgebung.
     // Ein ungueltiger Filter ist in `run_net_self_play` VOR dem Lauf abgelehnt;
@@ -8982,22 +9313,17 @@ fn play_net_self_play_game<R: Rng + ?Sized>(
     // Werte lehnt `run_net_self_play` VOR dem Lauf ab; hier bleibt dann nur
     // der Bestand (`None`).
     let aggr = if excursion_run { None } else { aggr_side_params().ok().flatten() };
-    play_net_self_play_game_with_dice(
+    play_net_self_play_game_with_teacher(
         net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
         deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
         start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round_value, aggr,
-        opponent,
+        opponent, teacher.filter(|_| !excursion_run),
     )
 }
 
-/// Rumpf von [`play_net_self_play_game`] mit dem Wuerfel-Parameter explizit
-/// (Tests setzen ihn ohne Umgebungsvariable). `dome_dice_place_sims`: `None` =
-/// Klasse W aus (Bestand), `Some(n)` = an, Platzsuche mit `n` Sims.
-/// `dome_dice_last_round` (par.5d): letzte Wuerfelrunde, nur bei W an
-/// wirksam ([`DOME_DICE_LAST_ROUND_DEFAULT`] = Bestand). `aggr`:
-/// `None` = Klasse S aus (Bestand), `Some` = Stoerer mit diesen Werten.
-/// `opponent` (par.7): `None` = beide Seiten `net` (Bestand); `Some` = die
-/// Seite `side` spielt mit `opponent.net`, Records nach `record_sides` gefiltert.
+/// Bestands-Einstieg ohne Lehrer (Tests, Ausflug): [`play_net_self_play_game_with_teacher`]
+/// mit `teacher = None`.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     net: &Net,
@@ -9022,6 +9348,49 @@ fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     dome_dice_last_round: u32,
     aggr: Option<AggrSideParams>,
     opponent: Option<OpponentConfig<'_>>,
+) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
+    play_net_self_play_game_with_teacher(
+        net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
+        deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
+        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round, aggr,
+        opponent, None,
+    )
+}
+
+/// Rumpf von [`play_net_self_play_game`] mit dem Wuerfel-Parameter explizit
+/// (Tests setzen ihn ohne Umgebungsvariable). `dome_dice_place_sims`: `None` =
+/// Klasse W aus (Bestand), `Some(n)` = an, Platzsuche mit `n` Sims.
+/// `dome_dice_last_round` (par.5d): letzte Wuerfelrunde, nur bei W an
+/// wirksam ([`DOME_DICE_LAST_ROUND_DEFAULT`] = Bestand). `aggr`:
+/// `None` = Klasse S aus (Bestand), `Some` = Stoerer mit diesen Werten.
+/// `opponent` (par.7): `None` = beide Seiten `net` (Bestand); `Some` = die
+/// Seite `side` spielt mit `opponent.net`, Records nach `record_sides` gefiltert.
+#[allow(clippy::too_many_arguments)]
+fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
+    net: &Net,
+    base_sims: u32,
+    c_puct: f64,
+    scoring_ids: Vec<usize>,
+    names: [String; 2],
+    first_player: usize,
+    game_id: &str,
+    rng: &mut R,
+    add_root_noise: bool,
+    deterministic: bool,
+    record_rtv: bool,
+    move_heartbeat: Option<&AtomicU64>,
+    pcr_full_prob: Option<f64>,
+    pcr_cheap_sims: u32,
+    game_seed: u64,
+    start_state: Option<GameState>,
+    search_config: crate::net_mcts::SearchConfig,
+    excursion_run: bool,
+    dome_dice_place_sims: Option<u32>,
+    dome_dice_last_round: u32,
+    aggr: Option<AggrSideParams>,
+    opponent: Option<OpponentConfig<'_>>,
+    // DAgger-Lehrer (par.6): `None` = Bestand.
+    teacher: Option<TeacherConfig<'_>>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
     // par.7 (Exploiter, Bauplan 2b): Netz JE SPIELERINDEX. Ohne Gegner beide
     // `net` (Bestand); jede Netzstelle unten nimmt `nets[seite]`.
@@ -9145,7 +9514,7 @@ fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         // Self-Play: Bestandswert als Haenger-Alarm; der Watchdog in
         // `run_net_self_play` liegt `WATCHDOG_MARGIN_SECS` darueber. par.7c:
         // nach der groesseren Sims-Zahl beider Seiten (ohne Gegner = Bestand).
-        hang_alarm_secs: net_game_timeout_secs(sims[0].max(sims[1]))
+        hang_alarm_secs: net_game_timeout_secs(sims[0].max(sims[1]) + teacher.map_or(0, |t| t.sims))
             + crate::round_transition_deep::EXTRA_GAME_TIMEOUT_SECS,
         max_steps: MAX_GAME_STEPS,
         seed_from_steps: false,
@@ -9192,6 +9561,7 @@ fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         tiebreak_side,
         // par.7: nur das Stempelfeld; die Netze sitzen in `players`/`deviate_net`.
         opponent_side: opponent.map(|o| o.side),
+        teacher,
     };
     let out = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
@@ -9456,6 +9826,30 @@ pub fn run_net_self_play(
     ) {
         return Err(msg);
     }
+    // DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Knoepfe und
+    // verbotene Kombinationen VOR dem Lauf.
+    let teacher_path = teacher_model_path();
+    let teacher_spec = teacher_spec_path();
+    let teacher_sims_opt = teacher_sims()?;
+    if let Some(msg) = teacher_conflict(
+        teacher_path.is_some(),
+        teacher_spec.is_some(),
+        teacher_sims_opt.is_some(),
+        opponent_path.is_some(),
+        dome_dice_enabled(),
+        aggr_side_enabled(),
+        excursion_prob() > 0.0,
+        pcr_full_prob.is_some(),
+    ) {
+        return Err(msg);
+    }
+    let teacher_search_config: Option<crate::net_mcts::SearchConfig> = match (&teacher_path, &teacher_spec) {
+        (None, _) => None,
+        (Some(_), None) => Some(crate::net_mcts::SearchConfig::from_env()),
+        (Some(_), Some(p)) => Some(
+            crate::net_mcts::SearchConfig::from_spec_file(p).map_err(|e| format!("MOSAIC_LABEL_SPEC={p}: {e}"))?,
+        ),
+    };
     let seed_positions: Option<Vec<(String, Value)>> = match seed_positions {
         None => None,
         Some(lines) => {
@@ -9505,6 +9899,28 @@ pub fn run_net_self_play(
     if let Some(opp) = &opponent_net {
         crate::net_batcher::ensure_batcher_for(opp);
     }
+    // DAgger: Lehrer-Netz EINMAL je Lauf laden, Aktionsraum gegen den Schueler
+    // pruefen (eigener Sammel-Faden bei aktivem Weg V).
+    let teacher_net: Option<std::sync::Arc<Net>> = match &teacher_path {
+        None => None,
+        Some(p) => {
+            let t = Net::load_auto(p).map_err(|e| format!("MOSAIC_LABEL_MODEL={p}: {e}"))?;
+            if let Some(msg) = teacher_width_conflict(&net, &t) {
+                return Err(msg);
+            }
+            Some(std::sync::Arc::new(t))
+        }
+    };
+    if let Some(t) = &teacher_net {
+        crate::net_batcher::ensure_batcher_for(t);
+        eprintln!(
+            "[dagger] Lehrer {} sims={} spec={}",
+            teacher_path.as_deref().unwrap_or("?"),
+            teacher_sims_opt.unwrap_or(base_sims),
+            teacher_spec.as_deref().unwrap_or("<env>")
+        );
+    }
+    let teacher_sims_value = teacher_sims_opt.unwrap_or(base_sims);
     let progress_file = open_progress_file(progress_path);
     let move_counter = Arc::new(AtomicU64::new(0));
     let games_counter = Arc::new(AtomicU64::new(0));
@@ -9525,7 +9941,9 @@ pub fn run_net_self_play(
     // erst wenn das nicht einmal das schafft (Hänger tief in einem
     // EINZELNEN Zug, siehe Kommentar oben), greift dieser harte Deckel.
     // par.7c: nach der groesseren Sims-Zahl (Gegner-Seite kann tiefer suchen).
-    let watchdog_sims = base_sims.max(opp_sims.unwrap_or(base_sims));
+    let watchdog_sims = base_sims.max(opp_sims.unwrap_or(base_sims))
+        // DAgger: die Lehrer-Suchen laufen im selben Partie-Thread.
+        + teacher_net.as_ref().map_or(0, |_| teacher_sims_value);
     let watchdog_deadline = std::time::Duration::from_secs(
         net_game_timeout_secs(watchdog_sims) + crate::round_transition_deep::EXTRA_GAME_TIMEOUT_SECS + WATCHDOG_MARGIN_SECS,
     );
@@ -9581,6 +9999,9 @@ pub fn run_net_self_play(
         let net_ex = std::sync::Arc::clone(&net);
         // par.7: Klon des Gegner-Netzes fuer den Partie-Thread (Ausflug: keiner).
         let opponent_thread: Option<std::sync::Arc<Net>> = opponent_net.as_ref().map(std::sync::Arc::clone);
+        // DAgger: Klon des Lehrer-Netzes fuer den Partie-Thread (Ausflug: keiner).
+        let teacher_thread: Option<std::sync::Arc<Net>> = teacher_net.as_ref().map(std::sync::Arc::clone);
+        let teacher_cfg_thread = teacher_search_config;
         let gid_thread = gid.clone();
         let move_counter_thread = Arc::clone(&move_counter);
         // Spiegelknopf (PREREG_tie_mirror.md par.2): EINE Muenze je Partie, aus
@@ -9637,11 +10058,22 @@ pub fn run_net_self_play(
             crate::profiling::selfplay_profile::timed(
                 crate::profiling::selfplay_profile::SelfplayCat::TotalSelfplay,
                 || {
-                    play_net_self_play_game(
+                    let teacher = match (teacher_thread.as_deref(), teacher_cfg_thread) {
+                        (Some(tn), Some(tc)) => Some(TeacherConfig {
+                            net: tn,
+                            sims: teacher_sims_value,
+                            search_config: tc,
+                            c_puct,
+                            add_root_noise,
+                            deterministic,
+                        }),
+                        _ => None,
+                    };
+                    play_net_self_play_game_teacher(
                         &net, base_sims, c_puct, ids, names, first, &gid_thread, &mut rng, add_root_noise,
                         deterministic, record_rtv, Some(&move_counter_thread), pcr_full_prob, pcr_cheap_sims,
                         partie_seed, start_state, search_config, false,
-                        opponent_thread.as_deref(),
+                        opponent_thread.as_deref(), teacher,
                     )
                 },
             )
@@ -9847,6 +10279,9 @@ pub fn run_net_self_play(
     crate::net_batcher::release_batcher_for(&net);
     if let Some(opp) = &opponent_net {
         crate::net_batcher::release_batcher_for(opp);
+    }
+    if let Some(t) = &teacher_net {
+        crate::net_batcher::release_batcher_for(t);
     }
     Ok(serde_json::to_string(&Value::Array(flat)).unwrap_or_else(|_| "[]".to_string()))
 }
@@ -11535,6 +11970,7 @@ pub(crate) mod tests {
                 aggr_side: None,
                 tiebreak_side: None,
                 opponent_side: None,
+                teacher: None,
             };
             match unified_game_loop(vec![], ["A".into(), "B".into()], 0, &mut r, cfg) {
                 LoopOutput::Records(out) => serde_json::to_string(&out).unwrap(),
@@ -11594,6 +12030,7 @@ pub(crate) mod tests {
             aggr_side: None,
             tiebreak_side: None,
             opponent_side: None,
+            teacher: None,
         };
         let mut rng = StdRng::seed_from_u64(seed);
         let ids = sample_valid_scoring_ids(3, &mut rng);
@@ -11706,6 +12143,7 @@ pub(crate) mod tests {
                 aggr_side: None,
                 tiebreak_side: None,
                 opponent_side: None,
+                teacher: None,
             };
             let ids = sample_valid_scoring_ids(3, &mut r);
             match unified_game_loop(ids, ["A".into(), "B".into()], 0, &mut r, cfg) {
@@ -18177,5 +18615,199 @@ mod opponent_net_tests {
         let want_prim: Vec<Value> = both.iter().filter(|r| player_of(r) != side).cloned().collect();
         assert_eq!(opp, want_opp);
         assert_eq!(prim, want_prim);
+    }
+}
+
+#[cfg(test)]
+mod dagger_teacher_tests {
+    //! DAgger-Lehrer (`PREREG_entity_search_generations.md` par.6): Abnahme 1
+    //! (Zugfolge mit und ohne Lehrer gleich) und die Form der Lehrer-Ziele.
+    //! Abnahme 2 (Stapelzug vor dem Aufhoeren) steht in `stack_stop_tests.rs`.
+    use super::*;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    fn champion_net() -> Net {
+        let path = crate::net::test_champion_model_path();
+        Net::load_auto(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
+    }
+
+    /// Suchkonfiguration mit gesuchter Startsetzung, damit auch der Start-Record
+    /// ein Lehrer-Ziel bekommt.
+    fn start_search_config() -> SearchConfig {
+        let mut c = SearchConfig::from_env();
+        c.start_by_search = 1;
+        c
+    }
+
+    fn teacher_of(net: &Net, sims: u32) -> TeacherConfig<'_> {
+        TeacherConfig {
+            net,
+            sims,
+            search_config: start_search_config(),
+            c_puct: crate::net_mcts::DEFAULT_C_PUCT,
+            add_root_noise: true,
+            deterministic: false,
+        }
+    }
+
+    /// Eine Partie mit Wurzelrauschen und gesampelter Zugwahl (das Regime der
+    /// Erzeugung), Label-Strom AN wie im Rezept.
+    fn play(student: &Net, teacher: Option<TeacherConfig<'_>>, seed: u64) -> Vec<Value> {
+        set_label_rng_split_for_test(Some(true));
+        let mut rng = StdRng::seed_from_u64(seed);
+        let ids = sample_valid_scoring_ids(3, &mut rng);
+        let (records, _x, _d) = play_net_self_play_game_with_teacher(
+            student, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
+            (seed % 2) as usize, "dagger_test", &mut rng, true, false, false, None, None, 0, seed, None,
+            start_search_config(), false, None, DOME_DICE_LAST_ROUND_DEFAULT, None, None, teacher,
+        );
+        set_label_rng_split_for_test(None);
+        assert!(!records.is_empty(), "Partie ohne Records");
+        records
+    }
+
+    const LABEL_FIELDS: [&str; 6] =
+        ["policy", "root_q", "root_child_q", "policy_target_valid", "fallback_random_action", "label_source"];
+
+    fn strip_labels(records: &[Value]) -> Vec<Value> {
+        records
+            .iter()
+            .map(|r| {
+                let mut r = r.clone();
+                let m = r.as_object_mut().expect("Record ist ein Objekt");
+                for k in LABEL_FIELDS {
+                    m.remove(k);
+                }
+                r
+            })
+            .collect()
+    }
+
+    /// Drafting-Record: Maske ohne Tiling- und Start-Aktionen.
+    fn is_drafting_record(r: &Value) -> bool {
+        let va = r["valid_actions"].as_array().expect("valid_actions");
+        !va.is_empty()
+            && va.iter().all(|a| {
+                let t = a["type"].as_str().unwrap_or("");
+                t != "tiling" && t != "use_chips" && t != "end_tiling" && a.get("is_start").is_none()
+            })
+    }
+
+    /// Abnahme 1: Lehrer = zweites Laden desselben Netzes mit DOPPELTEN Sims.
+    /// Die Partie (Zustaende, Masken, Mondziele, Ergebnis, Bootstrap-Labels) ist
+    /// byte-gleich zur Partie ohne Lehrer; nur die Label-Felder unterscheiden
+    /// sich, und zwar tatsaechlich (16 statt 8 Sims aendern Ziele).
+    #[test]
+    fn teacher_does_not_change_the_game() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        for seed in [51u64, 52] {
+            let base = play(&student, None, seed);
+            assert!(base.iter().all(|r| r.get("label_source").is_none()), "Bestand ohne label_source");
+            let with = play(&student, Some(teacher_of(&teacher_net, 16)), seed);
+            assert_eq!(with.len(), base.len(), "Seed {seed}: andere Record-Zahl");
+            assert_eq!(strip_labels(&with), strip_labels(&base), "Seed {seed}: Lehrer veraendert die Partie");
+            let mut teacher_records = 0usize;
+            let mut differing = 0usize;
+            for (w, b) in with.iter().zip(base.iter()) {
+                let src = w["label_source"].as_str().expect("label_source auf jedem Record");
+                if is_drafting_record(w) {
+                    assert_eq!(src, "teacher", "Seed {seed}: Drafting-Record ohne Lehrer-Ziel");
+                }
+                if src == "teacher" {
+                    teacher_records += 1;
+                    if w["policy"] != b["policy"] {
+                        differing += 1;
+                    }
+                } else {
+                    assert_eq!(src, "student");
+                    assert_eq!(w["policy"], b["policy"], "Seed {seed}: Schueler-Record mit fremdem Ziel");
+                }
+            }
+            eprintln!(
+                "[dagger_test] seed={seed} records={} teacher={teacher_records} policy_differs={differing}",
+                with.len()
+            );
+            assert!(teacher_records > 50, "Seed {seed}: nur {teacher_records} Lehrer-Records");
+            assert!(differing > 0, "Seed {seed}: Lehrer mit 16 Sims aendert kein einziges Ziel");
+            assert!(
+                with.iter().any(|r| r.get("start_by_search").is_some() && r["label_source"] == json!("teacher")),
+                "Seed {seed}: gesuchte Startsetzung ohne Lehrer-Ziel"
+            );
+        }
+    }
+
+    /// Jedes Lehrer-Ziel ist eine Verteilung (Summe 1, nichtnegativ) ueber
+    /// Aktionen aus der Maske des Records.
+    #[test]
+    fn teacher_policies_are_distributions_over_the_record_mask() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        let records = play(&student, Some(teacher_of(&teacher_net, 16)), 61);
+        let mut checked = 0usize;
+        for r in records.iter().filter(|r| r["label_source"] == json!("teacher")) {
+            let mask: Vec<&Value> = r["valid_actions"].as_array().expect("Maske").iter().collect();
+            let pol = r["policy"].as_array().expect("Policy");
+            assert!(!pol.is_empty());
+            let mut sum = 0.0;
+            for e in pol {
+                let p = e["prob"].as_f64().expect("prob");
+                assert!(p >= 0.0, "negative Wahrscheinlichkeit");
+                sum += p;
+                assert!(mask.contains(&&e["action"]), "Lehrer-Aktion ausserhalb der Maske: {}", e["action"]);
+            }
+            assert!((sum - 1.0).abs() < 1e-6, "Summe {sum}");
+            checked += 1;
+        }
+        assert!(checked > 50, "nur {checked}");
+    }
+
+    #[test]
+    fn teacher_seed_distinguisher_is_unique() {
+        let others: [(&str, u64); 13] = [
+            ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
+            ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
+            ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
+            ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
+            ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
+            ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
+            ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
+            ("OPPONENT_SIDE_DISTINGUISHER", OPPONENT_SIDE_DISTINGUISHER),
+            ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
+            ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
+            (
+                "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
+                crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
+            ),
+            ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
+            ("py.rs debug", 0xDEB0_6DEB_06DE_B06D),
+        ];
+        for (name, v) in others {
+            assert_ne!(TEACHER_SEED_DISTINGUISHER, v, "Lehrer-Distinguisher kollidiert mit {name}");
+        }
+    }
+
+    #[test]
+    fn teacher_conflicts_and_width_check() {
+        assert_eq!(teacher_conflict(false, false, false, true, true, true, true, true), None, "AUS: Bestand");
+        assert!(teacher_conflict(false, true, false, false, false, false, false, false).is_some());
+        assert!(teacher_conflict(false, false, true, false, false, false, false, false).is_some());
+        assert_eq!(teacher_conflict(true, true, true, false, false, false, false, false), None);
+        assert!(teacher_conflict(true, false, false, true, false, false, false, false).unwrap().contains("OPPONENT"));
+        assert!(teacher_conflict(true, false, false, false, true, false, false, false).is_some());
+        assert!(teacher_conflict(true, false, false, false, false, true, false, false).is_some());
+        assert!(teacher_conflict(true, false, false, false, false, false, true, false).unwrap().contains("EXCURSION"));
+        assert!(teacher_conflict(true, false, false, false, false, false, false, true).unwrap().contains("PCR"));
+        assert_eq!(teacher_model_path(), None, "Test laeuft ohne MOSAIC_LABEL_MODEL");
+        assert_eq!(teacher_sims(), Ok(None), "Test laeuft ohne MOSAIC_LABEL_SIMS");
+        // Breite: der 414er-Champion passt zu sich selbst, nicht zum 406er-Testnetz.
+        let champ = champion_net();
+        let narrow = Net::load_auto(crate::net::test_model_path("engine_test.onnx").to_str().unwrap())
+            .expect("engine_test.onnx -- nie leer gruen");
+        assert_eq!(teacher_width_conflict(&champ, &champion_net()), None);
+        assert!(teacher_width_conflict(&champ, &narrow).is_some());
+        assert!(teacher_width_conflict(&narrow, &champ).is_some());
     }
 }

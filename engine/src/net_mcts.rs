@@ -8158,6 +8158,24 @@ pub fn take_tree_reuse_diag() -> [TreeReuseDiag; 2] {
     TREE_REUSE_DIAG.with(|c| c.replace([TreeReuseDiag::ZERO; 2]))
 }
 
+/// DAgger-Lehrer (`self_play::teacher_drafting_label`): fuehrt `f` aus und
+/// stellt danach die drei thread-lokalen Such-Diagnosezaehler
+/// (`MOON_ORDER_DIAG`, `TREE_REUSE_DIAG`, `RT_LEAF_DIAG`) auf den Stand VOR `f`
+/// zurueck. Die Zaehler landen am Partieende als Zeilen im Partie-Log
+/// (`unified_game_loop`); eine zusaetzliche Suche, die nur ein Ziel liefert und
+/// keinen Zug spielt, darf sie nicht bewegen, sonst unterschiede sich der
+/// Zustand der Partie mit Lehrer von dem ohne.
+pub(crate) fn with_search_diagnostics_isolated<T>(f: impl FnOnce() -> T) -> T {
+    let moon = MOON_ORDER_DIAG.with(|c| c.get());
+    let reuse = TREE_REUSE_DIAG.with(|c| c.get());
+    let rt = RT_LEAF_DIAG.with(|c| c.get());
+    let out = f();
+    MOON_ORDER_DIAG.with(|c| c.set(moon));
+    TREE_REUSE_DIAG.with(|c| c.set(reuse));
+    RT_LEAF_DIAG.with(|c| c.set(rt));
+    out
+}
+
 fn note_tree_reuse(player: usize, retained_visits: Option<u32>, new_sims: u32) {
     if player >= 2 {
         return;
