@@ -147,6 +147,8 @@ fn main() {
         r5_net_sims: None,
         round_net_sims: None,
         node_kind_net_sims: None,
+        // Netz-Tiling S0 (PREREG_entity_search_generations.md par.4i): Bestand = aus.
+        tiling_value_select: false,
         // Teilbaum-Wiederverwendung (PREREG_tree_reuse.md par.2): Bestand = aus.
         tree_reuse: false,
         // Runde 5 im Reuse (PREREG_tree_reuse.md par.5.4): Default an, bei

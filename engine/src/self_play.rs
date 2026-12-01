@@ -2833,6 +2833,185 @@ pub(crate) fn resolve_tiling_step_with_variant(
     }
 }
 
+// ── Netz-Tiling S0 (PREREG_entity_search_generations.md par.4i) ──────────────
+
+/// Netzwert eines Tiling-Abschlusses fuer S0: Siegwahrscheinlichkeit
+/// `(value + 1) / 2` aus Sicht von `pi`. `value` ist der Ausgang namens
+/// `value` (K7-Namensleser `CoreOutputs` in `net.rs`); beim WDL-Kopf ist er
+/// `2 * softmax(value_wdl_logits)[1] - 1` (`neural_net.py` `Mosaic2DNet.forward`,
+/// nativ `entity_infer.rs` `ValueKind`), also ist `(v + 1) / 2` = P(Sieg).
+/// Bewusst OHNE den Punkte-Kopf-Blend von [`net_tiling_tiebreak_value`]
+/// (`MOSAIC_TILING_PUNKTE_W`): S0 soll den Wertkopf allein pruefen.
+///
+/// WELCHER ZUSTAND bewertet wird: das Brett NACH dem eigenen Abschluss, noch in
+/// der Tiling-Phase, `current_player == pi`, VOR `EndTiling` (also vor der
+/// Abrechnung unplatzierbarer Reihen und der Strafleiste) und, falls `pi`
+/// zuerst legt, vor dem Tiling des Gegners. Derselbe Zustand, den der
+/// Bestands-Stichentscheid bewertet (`TilingOutcome::final_state`). Warum das
+/// fair ist: alle Kandidaten eines Entscheids teilen den Gegner-Teil des
+/// Zustands (das Tiling des Gegners haengt nicht vom eigenen Abschluss ab,
+/// beide Bretter sind getrennt), verglichen werden also nur Unterschiede des
+/// eigenen Abschlusses. Die Abrechnung nach `EndTiling` ist deterministisch und
+/// aus dem Brett ablesbar; ihren Preis muss der Wertkopf tragen (das ist Teil
+/// dessen, was S0 pruefen soll).
+pub(crate) fn value_select_win_prob(net: &Net, final_state: &GameState, pi: usize) -> f64 {
+    let feats = crate::features::features_for_net(net, final_state);
+    let v = match net.eval(&feats) {
+        Ok((_logits, value, _moon, _points)) => value.first().copied().unwrap_or(0.0) as f64,
+        Err(_) => 0.0,
+    };
+    let wp = (v + 1.0) / 2.0;
+    if final_state.current_player == pi { wp } else { 1.0 - wp }
+}
+
+/// Zaehler EINES S0-Entscheids (ein Tiling-Schritt der S0-Seite).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ValueSelectDecision {
+    /// Zahl der verschiedenen Abschluesse (= Netz-Vorwaertspaesse).
+    pub completions: u32,
+    pub budget_exhausted: bool,
+    pub cap_hit: bool,
+    /// Der Bestand (`resolve_tiling_step_with_variant` mit denselben
+    /// Seiten-Knoepfen) haette einen anderen ersten Schritt gespielt.
+    pub deviates: bool,
+    /// ... und S0s gewaehlter Abschluss ist vom Bestandsschritt aus NICHT mehr
+    /// erreichbar (echte Abweichung im Ergebnis, nicht nur in der Reihenfolge).
+    pub deviates_outcome: bool,
+    /// Der gewaehlte Abschluss behaelt mindestens einen Chip, obwohl noch eine
+    /// Reihe per Chips komplettierbar und platzierbar waere.
+    pub holds_usable_chips: bool,
+}
+
+/// S0-Entscheid fuer den Tiling-Schritt von `pi` (Runde 1-4, Netzseite):
+/// alle Abschluesse aufzaehlen (`tiling_solver::enumerate_tiling_completions`),
+/// je Abschluss EIN Vorwaertspass ([`value_select_win_prob`]), Wahl des
+/// hoechsten Werts, gespielt wird dessen ERSTER Schritt.
+///
+/// Warum nur der erste Schritt und nicht der ganze Abschluss: die Spielschleife
+/// fragt je Tiling-Schritt neu an und haelt zwischen den Schritten keinen
+/// Zustand. Die Neuplanung ist konsistent: der gewaehlte Abschluss ist vom
+/// Folgezustand aus weiter erreichbar und bekommt denselben Wert (gleiches
+/// Brett, gleiche Merkmale), das Maximum ueber die Teilmenge kann ihn also nur
+/// bei Gleichstand (erster gefundener gewinnt) oder unter Budgetbruch
+/// verlieren. Preis: die Aufzaehlung laeuft je Schritt erneut.
+///
+/// Ersetzt fuer Runde 1-4 ALLE Zweige von
+/// `tiling_solver::best_first_step_exact_or_valued_envelope` (Spaltenbau- und
+/// Vorzugs-Routing, Plattengewicht, Huelle, Netz-Stichentscheid). Der Bestand
+/// wird nur zum Zaehlen der Abweichung mitgerechnet (`deviates`).
+pub(crate) fn resolve_tiling_step_value_select(
+    state: &GameState,
+    pi: usize,
+    net: &Net,
+    envelope: &crate::envelope::EnvelopeTilingParams,
+    variant: crate::mcts::HeuristicVariant,
+    net_tiling_tiebreak: u32,
+) -> (TilingStep, ValueSelectDecision) {
+    let enumeration = crate::tiling_solver::enumerate_tiling_completions(state, pi);
+    let mut diag = ValueSelectDecision {
+        completions: enumeration.completions.len() as u32,
+        budget_exhausted: enumeration.budget_exhausted,
+        cap_hit: enumeration.cap_hit,
+        ..Default::default()
+    };
+    let bestand = resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
+    let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
+    let Some((best, _value)) =
+        crate::tiling_solver::select_completion_by_value(&enumeration.completions, &evaluator)
+    else {
+        // Leere Menge (nur unter Budgetbruch denkbar): Bestand spielen.
+        return (bestand, diag);
+    };
+    let chosen = &enumeration.completions[best];
+    let step = chosen.first_step.clone();
+    let chosen_player = &chosen.final_state.players[pi];
+    diag.holds_usable_chips = !chosen_player.bonus_chips.is_empty()
+        && (0..chosen_player.pattern_lines.len()).any(|ri| {
+            let row = &chosen_player.pattern_lines[ri];
+            !row.tiles.is_empty()
+                && !row.is_complete()
+                && (ri as i32) >= chosen_player.tiled_max_row
+                && crate::round_end::can_complete_row_with_chips(chosen_player, ri)
+                && row.color.is_some_and(|c| crate::round_end::row_has_open_matching_slot(chosen_player, ri, c))
+        });
+    if step != bestand {
+        diag.deviates = true;
+        let chosen_key = crate::tiling_solver::completion_key(&chosen.final_state, pi);
+        let reachable = match &bestand {
+            TilingStep::End => crate::tiling_solver::completion_key(state, pi) == chosen_key,
+            other => {
+                let mut next = state.clone();
+                let ok = match other {
+                    TilingStep::Place(ta) => crate::round_end::execute_full_tiling(&mut next, pi, ta).is_ok(),
+                    TilingStep::Chips { row, chips } => apply_bonus_chips_with(&mut next.players[pi], *row, chips),
+                    TilingStep::End => unreachable!(),
+                };
+                ok && crate::tiling_solver::enumerate_tiling_completions(&next, pi)
+                    .completions
+                    .iter()
+                    .any(|c| crate::tiling_solver::completion_key(&c.final_state, pi) == chosen_key)
+            }
+        };
+        diag.deviates_outcome = !reachable;
+    }
+    (step, diag)
+}
+
+/// Je Partie und Brett gesammelte Tiling-Zaehler, nur gefuehrt, wenn eine Seite
+/// `tiling_value_select` setzt (dann eine Logzeile `[tiling_s0]` je Partie,
+/// sonst bleibt das Log bitgleich). Index `[runde - 1]`, Runde 1-5.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct TilingRoundStats {
+    /// Punktzuwachs aus Platzierungen (Score-Differenz je `Place`-Schritt,
+    /// inklusive Spezialfeld-Bonus, ohne Strafleiste).
+    pub points: i32,
+    /// Zahl der Chip-Schritte und der dabei eingesetzten Chips.
+    pub chip_steps: u32,
+    pub chips_spent: u32,
+    /// Chips in der Hand beim `EndTiling` dieses Spielers (-1 = nicht erreicht).
+    pub chips_held: i32,
+    /// S0-Entscheide dieser Runde (nur S0-Seite) und ihre Zaehler.
+    pub s0_decisions: u32,
+    pub s0_completions_sum: u64,
+    pub s0_completions_max: u32,
+    pub s0_budget_exhausted: u32,
+    pub s0_cap_hit: u32,
+    pub s0_deviates: u32,
+    pub s0_deviates_outcome: u32,
+    pub s0_holds_usable_chips: u32,
+}
+
+/// Logzeile `[tiling_s0]` einer Partie (Format: je Brett `p<i>` die Flagge
+/// `s0=0|1`, dann je Runde `r<n>:pts,chip_steps,chips_spent,chips_held,
+/// dec,comp_sum,comp_max,budget,cap,dev,dev_outcome,hold`).
+pub(crate) fn format_tiling_s0_line(flags: [bool; 2], stats: &[[TilingRoundStats; 5]; 2]) -> String {
+    let side = |p: usize| -> String {
+        let rounds: Vec<String> = (0..5)
+            .map(|r| {
+                let s = &stats[p][r];
+                format!(
+                    "r{}:{},{},{},{},{},{},{},{},{},{},{},{}",
+                    r + 1,
+                    s.points,
+                    s.chip_steps,
+                    s.chips_spent,
+                    s.chips_held,
+                    s.s0_decisions,
+                    s.s0_completions_sum,
+                    s.s0_completions_max,
+                    s.s0_budget_exhausted,
+                    s.s0_cap_hit,
+                    s.s0_deviates,
+                    s.s0_deviates_outcome,
+                    s.s0_holds_usable_chips
+                )
+            })
+            .collect();
+        format!("p{p} s0={} {}", u8::from(flags[p]), rounds.join(" "))
+    };
+    format!("[tiling_s0] {} | {}", side(0), side(1))
+}
+
 /// Tiling-Zug per exaktem DFS-Solver (one-hot Policy auf den optimalen Schritt).
 /// `net`: siehe `resolve_tiling_step` -- `None` fuer alle Heuristik-Pfade
 /// (byte-identisch zum Vor-Task-#20-Verhalten), `Some(&Net)` nur fuer die
@@ -2855,12 +3034,15 @@ fn tiling_step_with<R: Rng + ?Sized>(
 ) -> Map<String, Value> {
     tiling_step_with_variant(
         game, net, rng, envelope, crate::mcts::HeuristicVariant::Hv1,
-        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false,
     )
 }
 
-/// Wie [`tiling_step_with`], mit ausdruecklicher Heuristik-Variante und dem
-/// Stichentscheid-Knopf dieser Seite (par.16.10).
+/// Wie [`tiling_step_with`], mit ausdruecklicher Heuristik-Variante, dem
+/// Stichentscheid-Knopf dieser Seite (par.16.10) und S0 (par.4i,
+/// `tiling_value_select`: Runde 1-4 mit Netz per
+/// [`resolve_tiling_step_value_select`], dessen Zaehler hier verworfen werden).
+#[allow(clippy::too_many_arguments)]
 fn tiling_step_with_variant<R: Rng + ?Sized>(
     game: &mut Game,
     net: Option<&Net>,
@@ -2868,13 +3050,18 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     envelope: &crate::envelope::EnvelopeTilingParams,
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
+    tiling_value_select: bool,
 ) -> Map<String, Value> {
     let pi = game.state.current_player;
     let state_json = state_to_json(&game.state, true);
     let valid_actions = tiling_env_actions(&game.state, pi);
-    let step = resolve_tiling_step_with_variant(
-        &game.state, pi, net, envelope, variant, net_tiling_tiebreak,
-    );
+    let s0_net = net.filter(|_| tiling_value_select && (1..=4).contains(&game.state.round_number));
+    let step = match s0_net {
+        Some(n) => {
+            resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak).0
+        }
+        None => resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak),
+    };
 
     let chosen_env: Value = match &step {
         TilingStep::Place(ta) => json!({
@@ -6292,6 +6479,12 @@ struct PlayerLoopConfig<'a> {
     /// Evaluator, siehe Anker-Befund in par.16.11). Pro Seite, damit ein Netz
     /// MIT gegen dasselbe Netz OHNE Stichentscheid messbar ist.
     net_tiling_tiebreak: u32,
+    /// `PREREG_entity_search_generations.md` par.4i S0: Tiling-Abschluss DIESER
+    /// SEITE per Netzwert ([`resolve_tiling_step_value_select`]) in Runde 1-4,
+    /// aus ihrer `SearchConfig::tiling_value_select`. `false` = Bestand; wirkt
+    /// nur mit `tiling_net`. Heuristik-Seiten und Pfade ohne Spec stehen auf
+    /// `false`.
+    tiling_value_select: bool,
 }
 
 impl PlayerLoopConfig<'_> {
@@ -6498,6 +6691,11 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_tree_reuse_diag();
     // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
     let _ = crate::net_mcts::take_node_sims_diag();
+    // par.4i S0: Tiling-Zaehler je Brett und Runde, nur gefuehrt (und am Ende
+    // als `[tiling_s0]` geloggt), wenn eine Seite `tiling_value_select` setzt.
+    let tiling_s0_flags = [cfg.players[0].tiling_value_select, cfg.players[1].tiling_value_select];
+    let tiling_s0_any = tiling_s0_flags[0] || tiling_s0_flags[1];
+    let mut tiling_s0_stats: [[TilingRoundStats; 5]; 2] = [[TilingRoundStats { chips_held: -1, ..Default::default() }; 5]; 2];
     let mut records: Vec<Map<String, Value>> = Vec::new();
     // Rundenübergangs-Trainingsziel (siehe round_transition.rs): je Runde N
     // ein per Chance-Node-Sampling gemitteltes Blattwert-Paar, gespeichert
@@ -7255,6 +7453,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     let mut rec = tiling_step_with_variant(
                         &mut game, pcfg.tiling_net, rng, &pcfg.envelope_params(),
                         pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
+                        pcfg.tiling_value_select,
                     );
                     // Klasse W: Zaehler und ggf. die Kosten des letzten
                     // erzwungenen Zugs (er kann der letzte Drafting-Zug der
@@ -7285,10 +7484,47 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     } else {
                         None
                     };
-                    let step = resolve_tiling_step_with_variant(
-                        &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
-                        pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
-                    );
+                    let round_idx = (game.state.round_number.clamp(1, 5) - 1) as usize;
+                    // par.4i S0: Runde 1-4, Netzseite mit gesetztem Feld.
+                    let s0_net = pcfg
+                        .tiling_net
+                        .filter(|_| pcfg.tiling_value_select && (1..=4).contains(&game.state.round_number));
+                    let step = match s0_net {
+                        Some(n) => {
+                            let (step, d) = resolve_tiling_step_value_select(
+                                &game.state, pi, n, &pcfg.envelope_params(),
+                                pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
+                            );
+                            let s = &mut tiling_s0_stats[pi][round_idx];
+                            s.s0_decisions += 1;
+                            s.s0_completions_sum += u64::from(d.completions);
+                            s.s0_completions_max = s.s0_completions_max.max(d.completions);
+                            s.s0_budget_exhausted += u32::from(d.budget_exhausted);
+                            s.s0_cap_hit += u32::from(d.cap_hit);
+                            s.s0_deviates += u32::from(d.deviates);
+                            s.s0_deviates_outcome += u32::from(d.deviates_outcome);
+                            s.s0_holds_usable_chips += u32::from(d.holds_usable_chips);
+                            step
+                        }
+                        None => resolve_tiling_step_with_variant(
+                            &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
+                            pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
+                        ),
+                    };
+                    if tiling_s0_any {
+                        let s = &mut tiling_s0_stats[pi][round_idx];
+                        match &step {
+                            TilingStep::Place(_) => {}
+                            TilingStep::Chips { chips, .. } => {
+                                s.chip_steps += 1;
+                                s.chips_spent += chips.len() as u32;
+                            }
+                            TilingStep::End => {
+                                s.chips_held = game.state.players[pi].bonus_chips.len() as i32;
+                            }
+                        }
+                    }
+                    let score_before = game.state.players[pi].score;
                     let trace = if pcfg.column_build_trace {
                         crate::column_build::trace_line(
                             &game.state, pi, "Tiling",
@@ -7301,6 +7537,10 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     match step {
                         TilingStep::Place(ta) => {
                             let _ = game.apply_single_tiling(pi, &ta);
+                            if tiling_s0_any {
+                                tiling_s0_stats[pi][round_idx].points +=
+                                    game.state.players[pi].score - score_before;
+                            }
                         }
                         TilingStep::Chips { row, chips } => {
                             apply_bonus_chips_with(&mut game.state.players[pi], row, &chips);
@@ -7380,6 +7620,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Log bitgleich. Inhalt siehe `net_mcts::format_node_sims_line`.
     if let Some(line) = crate::net_mcts::format_node_sims_line(&crate::net_mcts::take_node_sims_diag()) {
         game.state.log_event(line);
+    }
+    // par.4i S0: EINE Zeile je Partie, nur wenn eine Seite `tiling_value_select`
+    // setzt (sonst bleibt das Log bitgleich). Gefuellt nur auf dem Arena-Pfad
+    // (ohne Aufzeichnung); Format siehe `format_tiling_s0_line`.
+    if tiling_s0_any && !recording {
+        game.state.log_event(format_tiling_s0_line(tiling_s0_flags, &tiling_s0_stats));
     }
 
     // Variante B (PREREG_round_transition_search_sampling.md par.5 Schritt 1):
@@ -7661,6 +7907,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         // par.16.10: Default = Bestand. Ohne `tiling_net` gibt es hier
         // ohnehin keinen Evaluator, der Zweig ist strukturell aus.
         net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+        tiling_value_select: false,
     };
     let cfg = GameLoopConfig {
         // Self-Play: Bestandswert als Haenger-Alarm (siehe `MAX_GAME_STEPS`-Abschnitt).
@@ -8192,6 +8439,7 @@ fn play_net_game<R: Rng + ?Sized>(
         heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
         // par.16.10: aus der Spec der NETZ-Seite.
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
+        tiling_value_select: search_config.tiling_value_select,
     };
     let heur_player = PlayerLoopConfig {
         agent: &heur_agent,
@@ -8212,6 +8460,7 @@ fn play_net_game<R: Rng + ?Sized>(
         // par.16.10: die Heuristik-Seite bleibt auf dem Default; sie hat kein
         // Tiling-Netz, der Zweig ist bei ihr strukturell aus (par.16.11).
         net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+        tiling_value_select: false,
     };
     // `net_board` waehlt das Brett der Netz-Seite (alle Aufrufer nutzen 0).
     let players = if net_board == 0 { [net_player, heur_player] } else { [heur_player, net_player] };
@@ -8407,6 +8656,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                 // (Champion mit gegen Champion ohne Stichentscheid im selben
                 // Prozess, A/B `tools/night_tiling_tiebreak_ab.sh`).
                 net_tiling_tiebreak: search_config_a.net_tiling_tiebreak,
+                tiling_value_select: search_config_a.tiling_value_select,
             },
             PlayerLoopConfig {
                 agent: &agent_b,
@@ -8421,6 +8671,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                     Some(net_b), sims_b, &search_config_b, false, game_seed),
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: search_config_b.net_tiling_tiebreak,
+                tiling_value_select: search_config_b.tiling_value_select,
             },
         ],
         preference_hits: None,
@@ -9630,6 +9881,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         // par.16.10, Traegerprinzip wie bei `start_search`: was die Arena
         // spielt, erzeugt das Self-Play.
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
+        tiling_value_select: search_config.tiling_value_select,
     };
     let player1 = PlayerLoopConfig {
         agent: &agent1,
@@ -9644,6 +9896,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
             Some(nets[1]), sims[1], &search_config, add_root_noise, game_seed),
         heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
+        tiling_value_select: search_config.tiling_value_select,
     };
     // par.5: Greif-Zaehler nur angelegt und verdrahtet, wenn der Knopf aktiv
     // ist -- sonst exakt dieselbe Nebenwirkungsfreiheit wie vorher.
@@ -12190,6 +12443,7 @@ pub(crate) mod tests {
                 start_search: None,
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+                tiling_value_select: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 600,
@@ -12250,6 +12504,7 @@ pub(crate) mod tests {
             start_search: None,
             heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
             net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+            tiling_value_select: false,
         };
         let cfg = GameLoopConfig {
             hang_alarm_secs,
@@ -12363,6 +12618,7 @@ pub(crate) mod tests {
                 start_search: None,
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+                tiling_value_select: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 3_600,

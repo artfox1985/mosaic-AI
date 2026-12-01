@@ -139,6 +139,9 @@ UNMAPPED_ON_PURPOSE = {
     # PREREG_entity_search_generations.md par.4d Arm R2 (2026-12-01): Netz-Sims je Knotenart
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "node_kind_net_sims": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_search_generations.md par.4i S0 (2026-12-01): Tiling-Abschluss per Netzwert
+    # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
+    "tiling_value_select": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

@@ -1436,6 +1436,18 @@ pub struct SearchConfig {
     /// `slot_only`, je ganze Zahl 1..1000000). OHNE Env-Knopf, Begruendung wie
     /// bei `r5_net_sims`.
     pub node_kind_net_sims: Option<NodeKindSims>,
+    /// Netz-Tiling Stufe S0 DIESER SEITE (`PREREG_entity_search_generations.md`
+    /// par.4i). `false` = Bestand. `true`: in Runde 1-4 waehlt die Netzseite den
+    /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
+    /// "aufhoeren mit uebrigen Chips" (`tiling_solver::enumerate_tiling_completions`,
+    /// Wahl in `self_play::resolve_tiling_step_value_select`); die Bestands-Zweige
+    /// von `best_first_step_exact_or_valued_envelope` entscheiden dann nicht
+    /// mehr. Runde 5 bleibt Bestand. Wirkt nur auf Pfaden der vereinheitlichten
+    /// Spielschleife mit Netz (`PlayerLoopConfig::tiling_value_select`), NICHT
+    /// in `py.rs::ai_tiling_step` und im Referee. Spec-Feld je Seite
+    /// (`tiling_value_select`, OPTIONAL, 0 oder 1 als Zahl). OHNE Env-Knopf,
+    /// Begruendung wie bei `r5_net_sims`.
+    pub tiling_value_select: bool,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1691,6 +1703,8 @@ impl SearchConfig {
             round_net_sims: None,
             // KEIN Env-Knopf (par.4d Arm R2): nur ueber das Spec-Feld.
             node_kind_net_sims: None,
+            // KEIN Env-Knopf (par.4i S0): nur ueber das Spec-Feld.
+            tiling_value_select: false,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1775,6 +1789,8 @@ impl SearchConfig {
             "round_net_sims",
             // PREREG_entity_search_generations.md par.4d Arm R2: Netz-Sims je Knotenart.
             "node_kind_net_sims",
+            // PREREG_entity_search_generations.md par.4i S0: Tiling-Abschluss per Netzwert.
+            "tiling_value_select",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2334,6 +2350,22 @@ impl SearchConfig {
                  (beide ersetzen die Basis-Sims in Runde 1-4)"
             ));
         }
+        // par.4i S0: OPTIONAL, 0 oder 1 als ZAHL (kein JSON-Bool, Begruendung
+        // bei `spec_flag` oben); fehlt es, Bestand (`false`).
+        let tiling_value_select = match obj.get("tiling_value_select") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'tiling_value_select' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_value_select' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2419,6 +2451,7 @@ impl SearchConfig {
             r5_net_sims,
             round_net_sims,
             node_kind_net_sims,
+            tiling_value_select,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -11553,6 +11586,7 @@ mod tests {
             r5_net_sims: None,
             round_net_sims: None,
             node_kind_net_sims: None,
+            tiling_value_select: false,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -11844,6 +11878,42 @@ mod tests {
                 msg.contains("net_tiling_tiebreak"),
                 "Fehlermeldung nennt das Feld ({tag}): {msg}"
             );
+        }
+    }
+
+    /// par.4i S0 (`PREREG_entity_search_generations.md`): `tiling_value_select`
+    /// ist optional, fehlt es, gilt der Bestand (`false`, wie `from_env` und
+    /// `default`); `1` kommt an, `2`, `0.5` und `"x"` sind harte Fehler.
+    #[test]
+    fn search_config_spec_tiling_value_select_is_optional_and_validated() {
+        assert!(!SearchConfig::from_env().tiling_value_select, "kein Env-Knopf, Bestand aus");
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_tvs_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert!(!cfg.tiling_value_select, "ohne Feld Bestand");
+        let p_on = write("on", r#", "tiling_value_select": 1"#);
+        let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
+        std::fs::remove_file(&p_on).ok();
+        assert!(cfg_on.tiling_value_select);
+        let p_off = write("off", r#", "tiling_value_select": 0"#);
+        let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
+        std::fs::remove_file(&p_off).ok();
+        assert!(!cfg_off.tiling_value_select);
+        for (tag, extra) in [
+            ("zwei", r#", "tiling_value_select": 2"#),
+            ("halb", r#", "tiling_value_select": 0.5"#),
+            ("text", r#", "tiling_value_select": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("tiling_value_select"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
     }
 
