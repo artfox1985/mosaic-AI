@@ -286,7 +286,7 @@ fn serialize_player(state: &GameState, pi: usize) -> Value {
     // Linien-Geometrie (offensives Linien-Bauen — scoring::player_line_features).
     let lf = crate::scoring::player_line_features(p);
 
-    json!({
+    let mut out = json!({
         "id": p.player_id,
         "name": p.name,
         "score": p.score,
@@ -364,7 +364,19 @@ fn serialize_player(state: &GameState, pi: usize) -> Value {
         // `col_f_max`: Fuellstand + noch bedienbare leere Zellen je Spalte,
         // gedeckelt bei 6 (`plate_builder::achievable_column_fill`).
         "col_f_max": f_max,
-    })
+    });
+    // Teil e (`PREREG_entity_g2_window.md` par.7), ADDITIV: ausgegebene Chips
+    // dieses Spielers, nur wenn es welche gibt (sonst bleibt das JSON der
+    // Bestand). Gelesen tolerant in `player_from_json`.
+    if !p.spent_bonus_chips.is_empty() {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert(
+                "spent_bonus_chips".to_string(),
+                Value::Array(p.spent_bonus_chips.iter().map(|c| serialize_chip(Some(c))).collect()),
+            );
+        }
+    }
+    out
 }
 
 /// Vollständiges State-Dict für das Frontend.
@@ -467,8 +479,118 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
             obj.insert("pending_stack_draw_known".to_string(), json!(state.pending_stack_draw_known));
             obj.insert("stack_faces_hidden".to_string(), json!(true));
         }
+        // F3 (`PREREG_entity_search_generations.md` par.10, K5-Befunde;
+        // `PREREG_entity_g2_window.md` par.7), ADDITIV: die schwebende erste
+        // Stufe einer mehrstufigen Wahl (Rotation nach Platte+Slot, Rueckgabe-
+        // Kopf, Mondreihenfolge), damit ein spaeterer Encoder den Block
+        // `pending_stage.rs` aus dem Record bauen kann. Nur wenn eine Stufe
+        // offen ist, sonst bleibt das JSON Byte fuer Byte der Bestand.
+        // Sicht: alles ist die EIGENE Wahl des Spielers am Zug bzw. offen
+        // (Auslage; gezogene Stapelplatten erst nach dem Aufhoeren, und jede
+        // dieser Stufen liegt nach `ChooseDrawStackSlot`; Mondsteine von der
+        // offenen Sonnenseite). Zwischen den Stufen faellt kein
+        // `switch_player`, der Gegner sieht das Feld in keinem seiner Records.
+        // Die Platten stehen als `tile_id`; ihre Vorderseiten stehen im selben
+        // JSON in `dome_display` bzw. `pending_stack_draw`. Rueckweg:
+        // [`apply_record_pending_stage`].
+        if let Some(stage) = pending_stage_record_json(state) {
+            obj.insert("pending_stage".to_string(), stage);
+        }
+        // Teil e (`PREREG_entity_g2_window.md` par.7), ADDITIV: noch NICHT
+        // aufgedeckte Bonuschips als Zaehler je Chip-Art
+        // ([`hidden_bonus_chip_kind_counts`]). Oeffentlich ableitbar (alle 20
+        // minus aufgedeckte Fabrik-Chips, beide Haende, beide Ausgaben), ohne
+        // Reihenfolge des Vorrats und ohne Zuordnung zu Fabriken.
+        obj.insert("hidden_bonus_chip_kinds".to_string(), json!(hidden_bonus_chip_kind_counts(state)));
     }
     out
+}
+
+/// Teil e: Zaehler je Chip-Art (`features::bonus_chip_kind_from_sig`, 15
+/// Arten) der noch NICHT aufgedeckten Bonuschips: Vorrat
+/// `bonus_chip_pool` plus verdeckte Fabrik-Chips der laufenden Runde. Aus der
+/// Wahrheit gezaehlt, aber genau die Menge, die jeder Spieler mit Gedaechtnis
+/// kennt (20 aus `dome::build_bonus_chip_pool` minus alles je Aufgedeckte);
+/// Reihenfolge und Fabrik-Zuordnung bleiben verborgen. Ein Chip ausserhalb
+/// des 15er-Raums (kommt im Vorrat nicht vor) zaehlt nicht.
+pub fn hidden_bonus_chip_kind_counts(state: &GameState) -> [u32; crate::features::BONUS_CHIP_KINDS] {
+    let mut counts = [0u32; crate::features::BONUS_CHIP_KINDS];
+    let hidden_factory = state
+        .factories
+        .iter()
+        .filter(|f| !f.bonus_chip_revealed)
+        .filter_map(|f| f.bonus_chip.as_ref());
+    for chip in state.bonus_chip_pool.iter().chain(hidden_factory) {
+        if let Some(k) = crate::features::bonus_chip_kind_from_sig(crate::round_end::chip_sig(chip)) {
+            counts[k] += 1;
+        }
+    }
+    counts
+}
+
+/// F3: das additive Record-Feld `pending_stage` (siehe `state_to_json`),
+/// `None`, wenn keine Zwischenstufe offen ist. Dieselben Teilformate wie die
+/// exakten Felder `pending_dome_choice_exact`, `pending_moon_order_exact`,
+/// `pending_return_order_exact` von [`state_to_json_exact`].
+fn pending_stage_record_json(state: &GameState) -> Option<Value> {
+    if state.pending_dome_choice.is_none()
+        && state.pending_moon_order.is_none()
+        && state.pending_return_order.is_none()
+    {
+        return None;
+    }
+    Some(json!({
+        "dome_choice": pending_dome_choice_to_json(&state.pending_dome_choice),
+        "moon_order": pending_moon_order_to_json(&state.pending_moon_order),
+        "return_order": pending_return_order_to_json(&state.pending_return_order),
+    }))
+}
+
+/// F3, Rueckweg: setzt die drei schwebenden Wahlen eines aus einem Record
+/// rekonstruierten Zustands (`json_to_state` laesst sie bewusst leer,
+/// Kategorie 3) aus dem additiven Feld `pending_stage`. Fehlt das Feld
+/// (Alt-Record oder keine offene Stufe), bleiben alle drei `None`. Danach
+/// liefert `pending_stage::pending_stage_values` fuer den rekonstruierten
+/// Zustand denselben Block wie fuer den lebenden (Test
+/// `pending_stage_record_field_reconstructs_block`).
+///
+/// Bewusst NICHT in `json_to_state` eingebaut: dort wuerde es die
+/// Kandidatenlisten jeder Suche aendern, die aus einem Record startet
+/// (Oracle-Werkzeuge), und das ist eine eigene Entscheidung.
+pub fn apply_record_pending_stage(state: &mut GameState, v: &Value) -> Result<(), String> {
+    let Some(stage) = v.get("pending_stage").filter(|x| !x.is_null()) else {
+        return Ok(());
+    };
+    state.pending_dome_choice = match stage.get("dome_choice") {
+        Some(dc) => pending_dome_choice_from_json(dc)?,
+        None => None,
+    };
+    state.pending_moon_order = pending_moon_order_from_json(stage.get("moon_order"))?;
+    state.pending_return_order = pending_return_order_from_json(stage.get("return_order"))?;
+    Ok(())
+}
+
+fn pending_moon_order_to_json(p: &Option<crate::moves::PendingMoonOrder>) -> Value {
+    match p {
+        None => Value::Null,
+        Some(p) => json!({
+            "factory_id": p.factory_id,
+            "remaining": p.remaining.iter().map(|c| c.value()).collect::<Vec<_>>(),
+            "top_down": p.top_down.iter().map(|c| c.value()).collect::<Vec<_>>(),
+        }),
+    }
+}
+
+fn pending_return_order_to_json(p: &Option<crate::moves::PendingReturnOrder>) -> Value {
+    match p {
+        None => Value::Null,
+        Some(p) => json!({
+            "chosen_id": p.chosen_id,
+            "slot_row": p.slot_row,
+            "slot_col": p.slot_col,
+            "rest_in_draw_order": p.rest_in_draw_order,
+        }),
+    }
 }
 
 /// K4 (`PREREG_entity_search_generations.md` par.3): Sicht des Spielers am Zug
@@ -1210,6 +1332,11 @@ fn player_from_json(v: &Value) -> Result<PlayerBoard, String> {
     let bonus_chips_used_this_round = get_u64(v, "chips_taken")? as u32;
     let bonus_chips: Vec<BonusChip> =
         get_arr(v, "bonus_chips")?.iter().map(bonus_chip_from_json).collect::<Result<_, _>>()?;
+    // Teil e: tolerant, fehlt das Feld (Alt-Record oder nichts ausgegeben), leer.
+    let spent_bonus_chips: Vec<BonusChip> = match v.get("spent_bonus_chips").and_then(|x| x.as_array()) {
+        Some(arr) => arr.iter().map(bonus_chip_from_json).collect::<Result<_, _>>()?,
+        None => Vec::new(),
+    };
     let start_placed = get_bool(v, "start_placed")?;
     let can_place_dome = get_bool(v, "can_place_dome")?;
     // s.o. Kategorie 3: 0/DOME_TILES_PER_ROUND reproduziert die aktuelle
@@ -1243,6 +1370,7 @@ fn player_from_json(v: &Value) -> Result<PlayerBoard, String> {
         dome_grid,
         broken_tiles,
         bonus_chips,
+        spent_bonus_chips,
         dome_tiles_placed_this_round,
         tiled_max_row, // seit 2026-09-13 aus dem Record gelesen, Default -1 (s.o.)
         player_tokens_used,
@@ -1724,29 +1852,8 @@ pub fn state_to_json_exact(state: &GameState, scoring_confirmed: bool) -> Value 
     // bereits geschriebene Referee-/Seeding-JSON sie nicht hat und ihr Default
     // genau der Bestand ist (nichts anhaengig, Knoten aus). Ein Pflichtfeld
     // wuerde Alt-Nutzlasten hart brechen, ohne etwas zu retten.
-    obj.insert(
-        "pending_moon_order_exact".to_string(),
-        match &state.pending_moon_order {
-            None => Value::Null,
-            Some(p) => json!({
-                "factory_id": p.factory_id,
-                "remaining": p.remaining.iter().map(|c| c.value()).collect::<Vec<_>>(),
-                "top_down": p.top_down.iter().map(|c| c.value()).collect::<Vec<_>>(),
-            }),
-        },
-    );
-    obj.insert(
-        "pending_return_order_exact".to_string(),
-        match &state.pending_return_order {
-            None => Value::Null,
-            Some(p) => json!({
-                "chosen_id": p.chosen_id,
-                "slot_row": p.slot_row,
-                "slot_col": p.slot_col,
-                "rest_in_draw_order": p.rest_in_draw_order,
-            }),
-        },
-    );
+    obj.insert("pending_moon_order_exact".to_string(), pending_moon_order_to_json(&state.pending_moon_order));
+    obj.insert("pending_return_order_exact".to_string(), pending_return_order_to_json(&state.pending_return_order));
     obj.insert("extended_action_nodes_exact".to_string(), json!(state.extended_action_nodes));
     // K2/K3, additiv: nur wenn gesetzt, sonst bleibt das exakte JSON
     // byte-gleich zum Bestand. Gelesen tolerant in `json_to_state_exact`.
@@ -2542,6 +2649,12 @@ mod json_to_state_exact_tests {
         if a.bonus_chips != b.bonus_chips {
             out.push(format!("players[{i}].bonus_chips: {:?} != {:?}", a.bonus_chips, b.bonus_chips));
         }
+        if a.spent_bonus_chips != b.spent_bonus_chips {
+            out.push(format!(
+                "players[{i}].spent_bonus_chips: {:?} != {:?}",
+                a.spent_bonus_chips, b.spent_bonus_chips
+            ));
+        }
         if a.dome_tiles_placed_this_round != b.dome_tiles_placed_this_round {
             out.push(format!(
                 "players[{i}].dome_tiles_placed_this_round: {} != {}",
@@ -3175,6 +3288,15 @@ mod json_to_state_tests {
                     if is_player_obj && k == "estimated_score" && bonus_chips_nonempty {
                         continue; // dokumentierte Ausnahme, s.o.
                     }
+                    if k == "hidden_bonus_chip_kinds" && !is_exact_root {
+                        // Teil e, dokumentierte Ausnahme (Kategorie 1): die
+                        // Basisrekonstruktion `json_to_state` wuerfelt den
+                        // Chip-Vorrat aus allen NICHT SICHTBAREN Chips neu und
+                        // liest dieses Feld (noch) nicht; der Zaehler des
+                        // Nachbaus ist also ein Zufallsstand. Der exakte Pfad
+                        // stellt den Vorrat woertlich her und prueft streng.
+                        continue;
+                    }
                     if k == "dome_pool_view" && !is_exact_root {
                         // Dokumentierte Ausnahme (Kategorie 1): `json_to_state`
                         // baut den verdeckten Stapel aus der blossen
@@ -3242,8 +3364,13 @@ mod json_to_state_tests {
     fn assert_roundtrip_stable(state: &GameState, seed: u64, label: &str) {
         let json1 = state_to_json(state, true);
         let mut rng = StdRng::seed_from_u64(seed);
-        let rebuilt = json_to_state(&json1, &mut rng)
+        let mut rebuilt = json_to_state(&json1, &mut rng)
             .unwrap_or_else(|e| panic!("{label}: json_to_state fehlgeschlagen: {e}"));
+        // F3: die schwebende Zwischenstufe kommt ueber das additive Feld
+        // `pending_stage` zurueck (`apply_record_pending_stage`), genau so,
+        // wie ein Encoder sie aus einem Record liest.
+        apply_record_pending_stage(&mut rebuilt, &json1)
+            .unwrap_or_else(|e| panic!("{label}: pending_stage nicht lesbar: {e}"));
         let json2 = state_to_json(&rebuilt, true);
         let mut mismatches = Vec::new();
         diff_allowing_known_gaps(&json1, &json2, "", &mut mismatches);
@@ -3653,5 +3780,59 @@ mod dome_pool_view_tests {
             v["dome_pool_view"]["unknown_prefix"],
             json!(state.dome_tile_pool.len())
         );
+    }
+}
+
+#[cfg(test)]
+mod chip_memory_tests {
+    use super::*;
+    use crate::tile::TileColor;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    /// Chips je Partie: verdeckt (Zaehler) + aufgedeckt auf Fabriken + Haende
+    /// + Ausgaben = 20 (`dome::build_bonus_chip_pool`).
+    fn chip_total(state: &GameState) -> u32 {
+        let hidden: u32 = hidden_bonus_chip_kind_counts(state).iter().sum();
+        let revealed = state.factories.iter().filter(|f| f.bonus_chip_revealed && f.bonus_chip.is_some()).count();
+        let hands: usize = state.players.iter().map(|p| p.bonus_chips.len() + p.spent_bonus_chips.len()).sum();
+        hidden + (revealed + hands) as u32
+    }
+
+    /// Teil e (`PREREG_entity_g2_window.md` par.7): ein ausgegebener Chip
+    /// verlaesst die Hand (Regel) und steht danach in `spent_bonus_chips`
+    /// (Gedaechtnis); die Bilanz bleibt 20, und beide Felder ueberleben den
+    /// Rundtrip ueber `state_to_json`/`json_to_state`.
+    #[test]
+    fn spent_chips_are_remembered_and_balance_is_twenty() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+        let g = crate::game::Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
+        let mut st = g.state.clone();
+        assert_eq!(chip_total(&st), 20, "Start");
+        // Zwei Chips mit Rot aus dem Vorrat in die Hand von Spieler 0.
+        let mut taken = Vec::new();
+        while taken.len() < 2 {
+            let i = st.bonus_chip_pool.iter().position(|c| c.colors.contains(&TileColor::Rot)).expect("Rot im Vorrat");
+            taken.push(st.bonus_chip_pool.remove(i));
+        }
+        st.players[0].bonus_chips = taken.clone();
+        assert_eq!(chip_total(&st), 20, "nach dem Nehmen");
+        st.players[0].pattern_lines[1].add_tiles(&[TileColor::Rot]);
+        assert!(crate::round_end::apply_bonus_chips_with(&mut st.players[0], 1, &[0, 1]));
+        assert!(st.players[0].bonus_chips.is_empty(), "Regel: ausgegeben ist weg aus der Hand");
+        let mut spent_ids: Vec<usize> = st.players[0].spent_bonus_chips.iter().map(|c| c.chip_id).collect();
+        spent_ids.sort_unstable();
+        let mut want: Vec<usize> = taken.iter().map(|c| c.chip_id).collect();
+        want.sort_unstable();
+        assert_eq!(spent_ids, want, "Gedaechtnis");
+        assert_eq!(chip_total(&st), 20, "nach dem Ausgeben");
+        let json = state_to_json(&st, true);
+        assert_eq!(json["players"][0]["spent_bonus_chips"].as_array().map(|a| a.len()), Some(2));
+        assert!(json["players"][1].get("spent_bonus_chips").is_none(), "nichts ausgegeben: kein Feld");
+        let counts: Vec<u32> = serde_json::from_value(json["hidden_bonus_chip_kinds"].clone()).expect("Zaehler");
+        assert_eq!(counts.iter().sum::<u32>(), hidden_bonus_chip_kind_counts(&st).iter().sum::<u32>());
+        let rebuilt = json_to_state(&json, &mut rng).expect("Rundtrip");
+        assert_eq!(rebuilt.players[0].spent_bonus_chips, st.players[0].spent_bonus_chips);
     }
 }

@@ -659,9 +659,12 @@ pub fn apply_bonus_chips_with(player: &mut PlayerBoard, row_idx: usize, chip_ind
     if !chips_complete(s, cb, missing) {
         return false;
     }
-    // Absteigend entfernen, damit Indizes stabil bleiben.
+    // Absteigend entfernen, damit Indizes stabil bleiben. Teil e
+    // (`PREREG_entity_g2_window.md` par.7): der Chip wandert ins Gedaechtnis
+    // `spent_bonus_chips`, statt zu verschwinden (keine Regelwirkung).
     for &i in idx.iter().rev() {
-        player.bonus_chips.remove(i);
+        let chip = player.bonus_chips.remove(i);
+        player.spent_bonus_chips.push(chip);
     }
     for _ in 0..missing {
         player.pattern_lines[row_idx].tiles.push(color);

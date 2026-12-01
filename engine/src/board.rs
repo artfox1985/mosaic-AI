@@ -241,6 +241,14 @@ pub struct PlayerBoard {
     pub dome_grid: DomeGrid,
     pub broken_tiles: Vec<TileColor>,
     pub bonus_chips: Vec<crate::dome::BonusChip>,
+    /// Bereits AUSGEGEBENE Bonuschips dieses Spielers (Nutzer 2026-12-01:
+    /// *"die ausgegebenen chips sollten nicht aus der hand verschwinden"*,
+    /// `PREREG_entity_g2_window.md` par.7 Teil e). Reines Gedaechtnis: die
+    /// Regel liest das Feld nirgends (ausgegebene Chips sind nicht mehr
+    /// einsetzbar, sie stehen nicht mehr in `bonus_chips`). Gefuellt in
+    /// `round_end::apply_bonus_chips_with`, der einzigen Stelle, an der Chips
+    /// die Hand verlassen. Offen am Tisch, also keine Sichtfrage.
+    pub spent_bonus_chips: Vec<crate::dome::BonusChip>,
     pub dome_tiles_placed_this_round: u32,
     pub tiled_max_row: i32,
     pub player_tokens_used: u32,
@@ -289,6 +297,7 @@ impl PlayerBoard {
             dome_grid: DomeGrid::default(),
             broken_tiles: Vec::new(),
             bonus_chips: Vec::new(),
+            spent_bonus_chips: Vec::new(),
             dome_tiles_placed_this_round: 0,
             tiled_max_row: -1,
             player_tokens_used: 0,

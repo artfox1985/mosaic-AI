@@ -3471,6 +3471,16 @@ struct Node {
     /// `own_q_gap` ([`root_own_stats`]). Reine Arithmetik, beeinflusst keine
     /// Zugwahl und kein Policy-Ziel.
     own_value_sum: f64,
+    /// Zweiter Wurzelwert (`PREREG_entity_g2_window.md` par.7,
+    /// `PREREG_entity_search_generations.md` par.4j): P(Sieg) des Blatts JE
+    /// SPIELER ohne jede Zustands-Korrektur (Strafleiste, Huelle, K4, K6,
+    /// Plattenterme) und ohne Kalibrierung, Quelle [`leaf_win_prob`]. Nur
+    /// Buchhaltung: beeinflusst keine Zugwahl und kein Policy-Ziel.
+    win_p_leaf: [f64; 2],
+    /// Summe von `win_p_leaf[player_who_acted]` ueber alle Besuche, im selben
+    /// Backprop wie `value` mitgefuehrt. An der Wurzel ist
+    /// `win_p_sum / visits` das Feld `root_win_p` der Records.
+    win_p_sum: f64,
     /// Klasse S, Modus B (`PREREG_asymmetric_selfplay.md` par.5c): prognostizierte
     /// END-Punkte des GEGNERS des Stoerers an diesem Knoten, in PUNKTEN, aus
     /// Sicht des Stoerers ([`disruptor_opp_points`]). `None` ausserhalb von
@@ -3755,6 +3765,20 @@ fn build_untried_actions_dice(
 fn value_to_win_prob(value: &[f32]) -> f64 {
     let v = value.first().copied().unwrap_or(0.0) as f64;
     (v + 1.0) / 2.0
+}
+
+/// P(Sieg) eines Netz-Blatts aus Sicht des am Blatt Ziehenden, Quelle des
+/// zweiten Wurzelwerts `root_win_p` ([`Node::win_p_leaf`]).
+///
+/// Heute (WDL-Kopf, Ausgang `value` = 2 P(Sieg) - 1) ist das `(value + 1) / 2`,
+/// also dieselbe Skala wie `root_q`, nur OHNE die Zustands-Korrekturen und die
+/// Kalibrierung. UMSTELLPUNKT fuer Ast M V2 (`PREREG_entity_search_generations.md`
+/// par.4j "Bauentwurf freigegeben"): dort ist `value` = 2 (0,5 + E[u]) - 1 und
+/// KEINE Siegwahrscheinlichkeit; sobald der Netzleser den Zusatzausgang
+/// `value_p` (= P(Sieg)) liefert, liest diese Funktion ihn statt `value`. Der
+/// Baum muss dafuer nicht umgebaut werden (der Akkumulator `win_p_sum` steht).
+fn leaf_win_prob(value: &[f32]) -> f64 {
+    value_to_win_prob(value)
 }
 
 /// KataGo-Stil geblendete Blattbewertung: mischt `value_head`s Sieg-Wahr-
@@ -4683,8 +4707,17 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
     // im `Aggressor`-Zweig unten belegt (dieselbe Quellenwahl wie `opp_s` des
     // Blends). Ausserhalb von Modus B wird er nie gelesen.
     let mut disruptor_opp_head: Option<f32> = None;
-    let (leaf_value, own_leaf_value) = match ACTIVE_LEAF {
+    let (leaf_value, own_leaf_value, win_p_leaf) = match ACTIVE_LEAF {
         LeafEval::Net => {
+            // Zweiter Wurzelwert: P(Sieg) je Spieler aus den rohen Ausgaengen,
+            // VOR jeder Korrektur (siehe `leaf_win_prob`). Gegner-Perspektive aus
+            // dem geflippten Pass, ohne ihn (E1) 1 - Mover.
+            let mover_p = leaf_win_prob(&value);
+            let other_p = match (&other_pass, search_config.single_pass_other_val) {
+                (Some((o_value, _, _)), false) => leaf_win_prob(o_value),
+                _ => 1.0 - mover_p,
+            };
+            let net_win_p = if state.current_player == 0 { [mover_p, other_p] } else { [other_p, mover_p] };
             let (today_value, own_today_value): ([f64; 2], Option<[f64; 2]>) = match leaf_blend {
                 LeafBlend::ProcessWide => {
                     let mover_val = blended_leaf_win_prob(&value, &points, &opp_points);
@@ -4960,7 +4993,10 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             if let Some(v) =
                 round_transition_leaf_value(net_policy, net_value, &state, terminal, search_config)
             {
-                (v, v)
+                // Rundenuebergangs-Blatt (Variante B, im Linien-Rezept aus): sein
+                // Wert gilt auch als P(Sieg) (benannte Naeherung, enthaelt die
+                // Korrekturen des Bewerters).
+                (v, v, v)
             } else if terminal && ROUND_TRANSITION_SAMPLING {
                 let v = match crate::round_transition::resolve_to_pre_chance(&state) {
                     Some(pre) => crate::round_transition::sample_round_transition_value(
@@ -4981,17 +5017,17 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                     ),
                     None => today_value, // defensiv, sollte durch das `terminal`-Gating nie vorkommen
                 };
-                (v, v)
+                (v, v, v)
             } else {
                 // Bestand: kein zweiter Wert, der Zweitakkumulator sieht denselben.
-                (today_value, own_today_value.unwrap_or(today_value))
+                (today_value, own_today_value.unwrap_or(today_value), net_win_p)
             }
         }
         LeafEval::Dfs => {
             let v = crate::profiling::timed(crate::profiling::note_dfs_eval_ns, || {
                 crate::mcts::evaluate(&state, n_actions)
             });
-            (v, v)
+            (v, v, v)
         }
     };
     // Klasse S, Modus B (par.5c): Gegnerpunkte dieses Knotens. Ersetzt ein
@@ -5033,6 +5069,8 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
         // Klasse S: im Bestand `== leaf_value` (siehe oben).
         own_leaf_value,
         own_value_sum: 0.0,
+        win_p_leaf,
+        win_p_sum: 0.0,
         aggr_opp_pts_leaf,
         aggr_opp_pts_sum: 0.0,
         aggr_opp_pts_n: 0,
@@ -5516,11 +5554,14 @@ fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
     // Stoerer (kein Index nach `player_who_acted`). Ausserhalb von Modus B
     // `None`: kein Knoten wird beruehrt.
     let opp_pts = nodes[leaf_nid].aggr_opp_pts_leaf;
+    // Zweiter Wurzelwert: P(Sieg) des Blatts, gleiche Perspektive wie `value`.
+    let win_p = nodes[leaf_nid].win_p_leaf;
     let mut cur = Some(leaf_nid);
     while let Some(i) = cur {
         nodes[i].visits += 1;
         nodes[i].value += value[nodes[i].player_who_acted];
         nodes[i].own_value_sum += own[nodes[i].player_who_acted];
+        nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
         if let Some(x) = opp_pts {
             nodes[i].aggr_opp_pts_sum += x;
             nodes[i].aggr_opp_pts_n += 1;
@@ -6776,6 +6817,8 @@ fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: 
         im_value: p.leaf_value,
         own_leaf_value: p.own_leaf_value,
         own_value_sum: 0.0,
+        win_p_leaf: p.win_p_leaf,
+        win_p_sum: 0.0,
         // Klasse S, Modus B: wie `own_leaf_value` die Gegnerpunkte des
         // Elternknotens (gleicher Zustand, gleiche Koepfe); nie Backprop-Quelle
         // (siehe Funktionskommentar), der Akkumulator fuellt sich ueber die
@@ -7781,6 +7824,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
         let own = nodes[nid].own_leaf_value;
         // Klasse S, Modus B: Gegnerpunkte wie in `backprop_path`.
         let opp_pts = nodes[nid].aggr_opp_pts_leaf;
+        let win_p = nodes[nid].win_p_leaf;
         logln!(
             "  EVAL   #{nid} ({}) win[{}]={:.3} win[{}]={:.3}",
             if ACTIVE_LEAF == LeafEval::Net { "Netz-Value" } else { "DFS-Solver" },
@@ -7795,6 +7839,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
             let delta = value[nodes[i].player_who_acted];
             nodes[i].value += delta;
             nodes[i].own_value_sum += own[nodes[i].player_who_acted];
+            nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
             if let Some(x) = opp_pts {
                 nodes[i].aggr_opp_pts_sum += x;
                 nodes[i].aggr_opp_pts_n += 1;
@@ -9141,8 +9186,58 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
     Vec<(Action, f64)>,
     Option<RootOwnStats>,
 ) {
+    let (out, root_win_p) =
+        net_root_stats_with_win_p(net, state, sims, c_puct, add_root_noise, rng, search_config);
+    LAST_ROOT_WIN_P.with(|c| c.set(root_win_p));
+    out
+}
+
+thread_local! {
+    /// Zweiter Wurzelwert der LETZTEN Suche ueber
+    /// [`net_root_child_stats_policy_prior_and_own`] auf diesem Faden
+    /// (`PREREG_entity_g2_window.md` par.7). Thread-lokal statt als weiteres
+    /// Tupel-Element, weil der Wert sonst durch vier Rueckgabe-Tupel der
+    /// Self-Play-Schicht gereicht werden muesste; die Leser
+    /// (`self_play::NetSelfPlayAgent::decide`, `self_play::teacher_drafting_label`)
+    /// nehmen ihn mit [`take_last_root_win_p`] DIREKT nach ihrer Suche ab und
+    /// setzen ihn vorher zurueck. Gesetzt am ENDE der Funktion, also nach jeder
+    /// darin geschachtelten Suche.
+    static LAST_ROOT_WIN_P: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Liest [`LAST_ROOT_WIN_P`] und setzt ihn zurueck.
+pub(crate) fn take_last_root_win_p() -> Option<f64> {
+    LAST_ROOT_WIN_P.with(|c| c.take())
+}
+
+/// Rumpf von [`net_root_child_stats_policy_prior_and_own`], zusaetzlich mit dem
+/// zweiten Wurzelwert `root_win_p`: Besuchsmittel von [`Node::win_p_leaf`] an
+/// der Wurzel (Einzelbaum `win_p_sum / visits`, Wald Summe/Summe wie `root_q`).
+/// Im Runde-5-Loeser-Zweig gibt es keinen Baum; dort ist `root_win_p` =
+/// `root_q` (die tanh-Margin-Skala des Loesers, benannte Grenze; in der
+/// Linien-Spec spielt das Netz Runde 5, `r5_net_solver` 0).
+#[allow(clippy::type_complexity)]
+fn net_root_stats_with_win_p<R: Rng + ?Sized>(
+    net: &Net,
+    state: &GameState,
+    sims: u32,
+    c_puct: f64,
+    add_root_noise: bool,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> (
+    (
+        Vec<(Action, u32, f64)>,
+        Vec<(Action, f64)>,
+        Option<f64>,
+        Vec<(Action, f64)>,
+        Vec<(Action, f64)>,
+        Option<RootOwnStats>,
+    ),
+    Option<f64>,
+) {
     if state.phase != Phase::Drafting {
-        return (Vec::new(), Vec::new(), None, Vec::new(), Vec::new(), None);
+        return ((Vec::new(), Vec::new(), None, Vec::new(), Vec::new(), None), None);
     }
     if r5_solver_takes_over(state, search_config) {
         // Zug und Wurzel-Q in EINEM Helfer (par.5a), Bestandspfad mit derselben
@@ -9183,7 +9278,7 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
         let root_child_q: Vec<(Action, f64)> =
             stats.iter().map(|(a, _, _)| (a.clone(), root_q.unwrap_or(0.5))).collect();
         // PREREG_targeted_branching.md par.7: kein Netz-Prior im Loeser-Zweig.
-        return (stats, policy, root_q, root_child_q, Vec::new(), None);
+        return ((stats, policy, root_q, root_child_q, Vec::new(), None), root_q);
     }
     let k = num_determinizations();
     if k <= 1 {
@@ -9191,6 +9286,7 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
             build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
         let root_visits = nodes[0].visits.max(1) as f64;
         let root_q = Some(nodes[0].value / root_visits);
+        let root_win_p = Some(nodes[0].win_p_sum / root_visits);
         // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
         // Ueberlebenden auch OHNE Seiten-Blend. Reines Auslesen; die Aufrufer
         // geben `own_q_gap` und die Stoerer-Wahl weiter nur bei gesetztem
@@ -9199,12 +9295,15 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
             || search_config.tau_tiebreak_q == TAU_TIEBREAK_Q_SURVIVORS)
             .then(|| root_own_stats(&nodes));
         return (
-            root_child_stats_from_nodes(&nodes),
-            root_completed_q_policy(&nodes),
-            root_q,
-            root_completed_q_raw(&nodes),
-            root_prior_raw(&nodes),
-            own,
+            (
+                root_child_stats_from_nodes(&nodes),
+                root_completed_q_policy(&nodes),
+                root_q,
+                root_completed_q_raw(&nodes),
+                root_prior_raw(&nodes),
+                own,
+            ),
+            root_win_p,
         );
     }
     // ISMCTS-Mehrfach-Determinisierung: Stats über die Welten-SUMME der
@@ -9220,14 +9319,19 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
         (vs + nodes[0].visits as f64, vals + nodes[0].value)
     });
     let root_q = if visits_sum > 0.0 { Some(value_sum / visits_sum) } else { None };
+    let win_p_sum: f64 = forest.iter().map(|nodes| nodes[0].win_p_sum).sum();
+    let root_win_p = if visits_sum > 0.0 { Some(win_p_sum / visits_sum) } else { None };
     (
-        aggregate_root_child_stats(&forest),
-        average_completed_q_policy(&forest),
-        root_q,
-        average_completed_q_raw(&forest),
-        average_root_prior(&forest),
-        // Klasse S: im Wald kein `own_q_gap` (siehe Funktionskommentar).
-        None,
+        (
+            aggregate_root_child_stats(&forest),
+            average_completed_q_policy(&forest),
+            root_q,
+            average_completed_q_raw(&forest),
+            average_root_prior(&forest),
+            // Klasse S: im Wald kein `own_q_gap` (siehe Funktionskommentar).
+            None,
+        ),
+        root_win_p,
     )
 }
 
@@ -10224,6 +10328,8 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         // Klasse S: Wurzel von Hand, dieselben Startwerte wie `leaf_value`.
         own_leaf_value: [0.5, 0.5],
         own_value_sum: 0.0,
+        win_p_leaf: [0.5, 0.5],
+        win_p_sum: 0.0,
         // Klasse S, Modus B: kein Netzaufruf an dieser Wurzel, also kein Wert
         // (`None` statt Null); die Startsetzungs-Suche laeuft ohnehin ohne
         // Stoerer-Felder (FS4, `SearchConfig::without_aggr`).
@@ -10887,6 +10993,8 @@ mod tests {
             im_value: [0.0, 0.0],
             own_leaf_value: [0.0, 0.0],
             own_value_sum: value,
+            win_p_leaf: [0.0, 0.0],
+            win_p_sum: value,
             aggr_opp_pts_leaf: None,
             aggr_opp_pts_sum: 0.0,
             aggr_opp_pts_n: 0,
@@ -18836,6 +18944,8 @@ mod dome_dice_chance_tests {
             im_value: [0.5, 0.5],
             own_leaf_value: [0.5, 0.5],
             own_value_sum: 0.0,
+            win_p_leaf: [0.5, 0.5],
+            win_p_sum: 0.0,
             aggr_opp_pts_leaf: None,
             aggr_opp_pts_sum: 0.0,
             aggr_opp_pts_n: 0,

@@ -3056,12 +3056,15 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     let state_json = state_to_json(&game.state, true);
     let valid_actions = tiling_env_actions(&game.state, pi);
     let s0_net = net.filter(|_| tiling_value_select && (1..=4).contains(&game.state.round_number));
-    let step = match s0_net {
+    let (step, s0_diag) = match s0_net {
         Some(n) => {
-            resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak).0
+            let (step, d) =
+                resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak);
+            (step, Some(d))
         }
-        None => resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak),
+        None => (resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak), None),
     };
+    let tiling_choice = tiling_choice_field(&game.state.players[pi], &step, s0_diag.as_ref());
 
     let chosen_env: Value = match &step {
         TilingStep::Place(ta) => json!({
@@ -3096,7 +3099,58 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     m.insert("valid_actions".into(), Value::Array(valid_actions));
     m.insert("moon_order_target".into(), Value::Null);
     m.insert("player".into(), json!(pi));
+    m.insert("tiling_choice".into(), tiling_choice);
     m
+}
+
+/// Record-Feld `tiling_choice` eines Tiling-Schritts (`PREREG_entity_g2_window.md`
+/// par.7, Lehrmaterial fuer Netz-Tiling S1-S3, `PREREG_entity_search_generations.md`
+/// par.4i). Additiv; die Zielzelle eines `Place`-Schritts (`pattern_row`,
+/// `slot_row`, `slot_col`, `space_index`) steht schon in `policy[0].action`
+/// und wird hier nicht verdoppelt. Inhalt:
+///
+/// * `chooser`: `"s0"`, wenn der S0-Waehler (`tiling_value_select`, Runde 1-4,
+///   Netzseite) den Schritt bestimmt hat, sonst `"solver"` (Bestand:
+///   `resolve_tiling_step_with_variant`, auch der S0-Rueckfall bei leerer
+///   Abschlussmenge).
+/// * `s0_completions`, `s0_holds_usable_chips`, `s0_budget_exhausted`,
+///   `s0_cap_hit`: nur bei S0 (Zaehler aus [`ValueSelectDecision`]).
+/// * `chips`: nur bei Chip-Schritten, je verbrauchtem Chip `chip_id`, `sig`
+///   (Farb-Bitmaske, `round_end::chip_sig`) und `kind` (0..15,
+///   `features::bonus_chip_kind_from_sig`, `null` ausserhalb des Raums).
+///
+/// `player` ist der Spieler VOR dem Schritt (die Chip-Indizes zeigen in
+/// seine Hand vor dem Verbrauch).
+fn tiling_choice_field(
+    player: &crate::board::PlayerBoard,
+    step: &TilingStep,
+    s0: Option<&ValueSelectDecision>,
+) -> Value {
+    let mut f = Map::new();
+    let s0_decided = s0.is_some_and(|d| d.completions > 0);
+    f.insert("chooser".into(), json!(if s0_decided { "s0" } else { "solver" }));
+    if let Some(d) = s0.filter(|_| s0_decided) {
+        f.insert("s0_completions".into(), json!(d.completions));
+        f.insert("s0_holds_usable_chips".into(), json!(d.holds_usable_chips));
+        f.insert("s0_budget_exhausted".into(), json!(d.budget_exhausted));
+        f.insert("s0_cap_hit".into(), json!(d.cap_hit));
+    }
+    if let TilingStep::Chips { chips, .. } = step {
+        let list: Vec<Value> = chips
+            .iter()
+            .filter_map(|&i| player.bonus_chips.get(i))
+            .map(|c| {
+                let sig = crate::round_end::chip_sig(c);
+                json!({
+                    "chip_id": c.chip_id,
+                    "sig": sig,
+                    "kind": crate::features::bonus_chip_kind_from_sig(sig),
+                })
+            })
+            .collect();
+        f.insert("chips".into(), Value::Array(list));
+    }
+    Value::Object(f)
 }
 
 // ── Unified game loop (PREREG_unified_game_loop.md) ──────────────────────────
@@ -3722,7 +3776,7 @@ fn classify_drawn_positions(state: &GameState, player: usize, depth: usize) -> (
 
 /// Ausgaben einer Suche des erzwungenen Zugs, die der Platzwahl-Record (par.3c)
 /// braucht: Policy-Ziel, Wurzel-Q, completed-Q je Kandidat, Rueckfall-Flagge.
-type DiceSearchTargets = (Vec<Value>, Option<f64>, Vec<f64>, bool);
+type DiceSearchTargets = (Vec<Value>, Option<f64>, Vec<f64>, bool, Option<f64>);
 
 /// Eine Suche ueber `drafting_actions(state)` (schon vom Pin gefiltert),
 /// deterministisch und ohne Root-Noise (F6). Bei nur einer Aktion keine Suche
@@ -3741,6 +3795,7 @@ fn dice_search_choice(
         return (actions[0].clone(), 1, None, Vec::new());
     }
     let mut rng = StdRng::seed_from_u64(seed);
+    let _ = crate::net_mcts::take_last_root_win_p();
     // par.5d3 Punkt 1: derselbe Rumpf wie `net_drafting_policy_with_fallback_flag`
     // (gleiche Suche, gleicher RNG-Verbrauch), zusaetzlich die Wurzelstatistik
     // (Aktion, Besuche, Q) fuer das eps-Fenster der Platzwahl.
@@ -3757,7 +3812,8 @@ fn dice_search_choice(
         None,
         &cfg.search_config,
     );
-    (chosen, actions.len(), Some((policy, root_q, child_q, fallback)), stats)
+    let root_win_p = crate::net_mcts::take_last_root_win_p();
+    (chosen, actions.len(), Some((policy, root_q, child_q, fallback, root_win_p)), stats)
 }
 
 /// par.3c: der Platzwahl-Record der gewuerfelten Platte. `state` ist der
@@ -3770,7 +3826,7 @@ fn dice_search_choice(
 /// Drafting-Record der Schleife (`root_q`, `root_child_q`, Rueckfall-Flagge);
 /// Wertziele stempelt die Schleife am Partieende wie bei jedem Record.
 fn dice_place_record(state: &GameState, targets: &DiceSearchTargets) -> Map<String, Value> {
-    let (policy, root_q, child_q, fallback) = targets;
+    let (policy, root_q, child_q, fallback, root_win_p) = targets;
     let actions = drafting_actions(state);
     let mut ids: Vec<usize> = actions.iter().map(|a| action_to_id_direct(state, a)).collect();
     ids.sort_unstable();
@@ -3783,6 +3839,9 @@ fn dice_place_record(state: &GameState, targets: &DiceSearchTargets) -> Map<Stri
     m.insert("player".into(), json!(state.current_player));
     if let Some(rq) = root_q {
         m.insert("root_q".into(), json!(rq));
+    }
+    if let Some(p) = root_win_p {
+        m.insert("root_win_p".into(), json!(p));
     }
     if let Some(v) = root_child_q_field(child_q) {
         m.insert("root_child_q".into(), v);
@@ -4884,6 +4943,9 @@ pub(crate) struct TeacherConfig<'n> {
 pub(crate) struct TeacherLabel {
     pub policy: Vec<Value>,
     pub root_q: Option<f64>,
+    /// Zweiter Wurzelwert des Lehrers (`root_win_p`, siehe
+    /// `net_mcts::take_last_root_win_p`).
+    pub root_win_p: Option<f64>,
     pub root_child_q: Vec<f64>,
     /// Such-Rueckfall des Lehrers (Ziel = Eins auf Zufallszug).
     pub fallback: bool,
@@ -4919,6 +4981,7 @@ pub(crate) fn teacher_drafting_label(
         return TeacherLabel {
             policy: vec![json!({ "action": action_to_env_dict(state, a), "prob": 1.0 })],
             root_q: None,
+            root_win_p: None,
             root_child_q: Vec::new(),
             fallback: false,
         };
@@ -4928,14 +4991,16 @@ pub(crate) fn teacher_drafting_label(
         move_number,
     ));
     let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
-    let (_chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis) =
+    let ((_chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p) =
         crate::net_mcts::with_search_diagnostics_isolated(|| {
-            net_drafting_policy_with_own_gap(
+            let _ = crate::net_mcts::take_last_root_win_p();
+            let out = net_drafting_policy_with_own_gap(
                 t.net, &st, actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
                 move_number, None, &t.search_config,
-            )
+            );
+            (out, crate::net_mcts::take_last_root_win_p())
         });
-    TeacherLabel { policy, root_q, root_child_q, fallback }
+    TeacherLabel { policy, root_q, root_win_p, root_child_q, fallback }
 }
 
 /// Lehrer-Ziel in einen Drafting-Record schreiben: Policy, `root_q`,
@@ -4947,6 +5012,10 @@ fn apply_teacher_label(m: &mut Map<String, Value>, label: TeacherLabel) {
     m.remove("root_q");
     if let Some(rq) = label.root_q {
         m.insert("root_q".into(), json!(rq));
+    }
+    m.remove("root_win_p");
+    if let Some(p) = label.root_win_p {
+        m.insert("root_win_p".into(), json!(p));
     }
     m.remove("root_child_q");
     if let Some(v) = root_child_q_field(&label.root_child_q) {
@@ -5796,6 +5865,14 @@ struct DraftingDecision {
     policy: Option<Vec<Value>>,
     /// Wurzel-Q der Netz-Suche (nur `NetSelfPlayAgent`, sonst `None`).
     root_q: Option<f64>,
+    /// Zweiter Wurzelwert P(Sieg) derselben Suche (`root_win_p`,
+    /// `net_mcts::take_last_root_win_p`); `Some` genau dann, wenn `root_q`
+    /// aus einer Suche ueber `net_root_child_stats_policy_prior_and_own` kommt.
+    root_win_p: Option<f64>,
+    /// Sims-Beleg dieser Suche (`PREREG_entity_g2_window.md` par.7):
+    /// Knotenart (`net_mcts::node_kind_of`), Budget, gelaufene
+    /// Wurzel-Simulationen. Nur `NetSelfPlayAgent` mit echter Suche.
+    search_sims: Option<(crate::net_mcts::NodeKind, u32, u64)>,
     /// completed-Q je Wurzelkandidat (nur `NetSelfPlayAgent`, sonst leer).
     root_child_q: Vec<f64>,
     /// Wird als `policy_target_valid` in den Record geschrieben. `None` = Feld
@@ -5848,6 +5925,8 @@ impl DraftingDecision {
             chosen,
             policy: None,
             root_q: None,
+            root_win_p: None,
+            search_sims: None,
             root_child_q: Vec::new(),
             policy_target_valid: None,
             vorzug: None,
@@ -6215,6 +6294,8 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         // nur aus einer echten Suche und nur bei aktivem Knopf `Some`.
         // Siebter Wert (Klasse S): `own_q_gap`, nur bei Seiten-Blend und echter Suche.
         // Achter Wert (Klasse S, Modus B, par.5c): die lexikografische Wurzelwahl.
+        let mut root_win_p = None;
+        let mut search_sims = None;
         let (chosen, policy, root_q, root_child_q, fallback, policy_kl, own_q_gap, disruptor) = if actions.len() == 1 {
             let a = actions[0].clone();
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
@@ -6223,10 +6304,15 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
             (a, vec![e], None, Vec::new(), false, None, None, None)
         } else {
+            // g2-Record-Felder (`PREREG_entity_g2_window.md` par.7): zweiter
+            // Wurzelwert und Sims-Beleg je Knotenart. Reines Auslesen, kein
+            // RNG-Zug, kein Einfluss auf Zug oder Ziel.
+            let _ = crate::net_mcts::take_last_root_win_p();
+            let sims_before = crate::net_mcts::search_simulations_executed();
             // Task #80/#81: Kostenprofil-Kategorie (a) -- Gumbel-Suche der
             // tatsaechlich gespielten Zuege; `timed()` ist ohne
             // `clone_profiling`-Feature ein No-Op (siehe profiling.rs).
-            crate::profiling::with_category(crate::profiling::Category::Gumbel, || {
+            let out = crate::profiling::with_category(crate::profiling::Category::Gumbel, || {
                 crate::profiling::timed(crate::profiling::note_gumbel_move_ns, || {
                     net_drafting_policy_with_own_gap(
                         self.net, state, actions, effective_sims, self.c_puct, search_rng,
@@ -6234,12 +6320,21 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
                         self.tau_argmax_override, &self.search_config,
                     )
                 })
-            })
+            });
+            root_win_p = crate::net_mcts::take_last_root_win_p();
+            search_sims = Some((
+                crate::net_mcts::node_kind_of(actions),
+                net_effective_sims(effective_sims, actions.len()),
+                crate::net_mcts::search_simulations_executed() - sims_before,
+            ));
+            out
         };
         DraftingDecision {
             chosen,
             policy: Some(policy),
             root_q,
+            root_win_p,
+            search_sims,
             root_child_q,
             // #16: beim Such-Rueckfall ist das Ziel ungueltig, unabhaengig vom
             // PCR-Wurf (Muster Startkuppel-Streuung). Ohne Rueckfall exakt der
@@ -7352,6 +7447,18 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         // Fehlen (siehe `net_drafting_policy`-Doku).
                         if let Some(rq) = d.root_q {
                             m.insert("root_q".into(), json!(rq));
+                        }
+                        // g2-Record-Felder (`PREREG_entity_g2_window.md` par.7),
+                        // additiv, nur bei echter Netzsuche: zweiter Wurzelwert
+                        // P(Sieg) und Sims-Beleg (Knotenart, Budget, gelaufen).
+                        if let Some(p) = d.root_win_p {
+                            m.insert("root_win_p".into(), json!(p));
+                        }
+                        if let Some((kind, budget, executed)) = d.search_sims {
+                            m.insert(
+                                "search_sims".into(),
+                                json!({ "node_kind": kind.name(), "budget": budget, "executed": executed }),
+                            );
                         }
                         // Task #35: completed-Q je Wurzelkandidat, Gating in
                         // `root_child_q_field` (siehe dortige Doku).
@@ -13146,7 +13253,8 @@ pub(crate) mod tests {
     /// sonst waere der Test flatterhaft statt scharf. Sie beeinflussen den
     /// gespielten Zug nicht (Praezedenz: derselbe Schnitt in
     /// `sync_only_repeatability_after_rng_split` weiter unten).
-    const NET_PARITY_EXCLUDED_FIELDS: [&str; 2] = ["round_transition_value", "bootstrap_value"];
+    const NET_PARITY_EXCLUDED_FIELDS: [&str; 5] =
+        ["round_transition_value", "bootstrap_value", "root_win_p", "search_sims", "tiling_choice"];
 
     /// K2, Entscheidung 9 (`PREREG_entity_search_generations.md` par.3): eine
     /// Netz-Seite mit Tor schreibt fuer den Zustand VOR dem Aufhoeren einen
@@ -13310,6 +13418,19 @@ pub(crate) mod tests {
                 // dieser Text ab.
                 if let Some(Value::Object(st)) = m.get_mut("state") {
                     st.remove("log");
+                    // g2-Record-Felder (2026-12-01): reine Zusatzinformation
+                    // (Zwischenstufe F3), kein Spielverhalten -- draussen, damit
+                    // der Hash weiter genau die Zuege misst und die Fixture nicht
+                    // neu erzeugt werden muss (Beleg der Bitgleichheit).
+                    st.remove("pending_stage");
+                    st.remove("hidden_bonus_chip_kinds");
+                    if let Some(Value::Array(players)) = st.get_mut("players") {
+                        for p in players.iter_mut() {
+                            if let Some(po) = p.as_object_mut() {
+                                po.remove("spent_bonus_chips");
+                            }
+                        }
+                    }
                 }
                 buf.push_str(&Value::Object(m).to_string());
                 buf.push('\n');
@@ -19308,8 +19429,15 @@ mod dagger_teacher_tests {
         records
     }
 
-    const LABEL_FIELDS: [&str; 6] =
-        ["policy", "root_q", "root_child_q", "policy_target_valid", "fallback_random_action", "label_source"];
+    const LABEL_FIELDS: [&str; 7] = [
+        "policy",
+        "root_q",
+        "root_win_p",
+        "root_child_q",
+        "policy_target_valid",
+        "fallback_random_action",
+        "label_source",
+    ];
 
     fn strip_labels(records: &[Value]) -> Vec<Value> {
         records

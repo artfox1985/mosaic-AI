@@ -546,6 +546,78 @@ mod tests {
         assert_eq!(pending_stage_values(&g.state, st), vec![0.0; PENDING_STAGE_VALUES]);
     }
 
+    /// F3 (`PREREG_entity_search_generations.md` par.10, K5-Befunde): das
+    /// additive Record-Feld `pending_stage` (`serialize::state_to_json`) traegt
+    /// jede Zwischenstufe so, dass der Block aus dem Record
+    /// (`json_to_state` + `serialize::apply_record_pending_stage`) Wert fuer
+    /// Wert gleich dem aus dem lebenden Zustand ist. Gegenprobe: ohne das Feld
+    /// (Alt-Record) ist der Block 0, die Stufe ginge verloren.
+    #[test]
+    fn pending_stage_record_field_reconstructs_block() {
+        use crate::moves::{PendingDomeChoice, PendingMoonOrder, PendingReturnOrder};
+        use rand::rngs::StdRng;
+        use rand::SeedableRng;
+        let mut rng = StdRng::seed_from_u64(11);
+        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+        let g = crate::game::Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
+        let base = g.state.clone();
+
+        let mut display = base.clone();
+        display.pending_dome_choice = Some(PendingDomeChoice::FromDisplay {
+            dome_tile_id: base.dome_display[0].tile_id,
+            slot_row: 0,
+            slot_col: 1,
+        });
+
+        // Stapelzug nach dem Aufhoeren: drei gezogene Platten aus dem Stapel.
+        let mut drawn = base.clone();
+        let taken: Vec<_> = drawn.dome_tile_pool.drain(0..3).collect();
+        let tid: Vec<usize> = taken.iter().map(|t| t.tile_id).collect();
+        drawn.pending_stack_draw = taken;
+        drawn.pending_stack_draw_known = vec![false; 3];
+        drawn.stack_draw_stopped = true;
+        let mut ret = drawn.clone();
+        ret.pending_return_order = Some(PendingReturnOrder {
+            chosen_id: tid[0],
+            slot_row: 1,
+            slot_col: 1,
+            rest_in_draw_order: vec![tid[1], tid[2]],
+        });
+        let mut rot = drawn.clone();
+        rot.pending_dome_choice = Some(PendingDomeChoice::FromDrawStack {
+            chosen_id: tid[0],
+            slot_row: 2,
+            slot_col: 0,
+            return_order: vec![tid[2], tid[1]],
+        });
+
+        let mut moon = base.clone();
+        moon.pending_moon_order = Some(PendingMoonOrder {
+            factory_id: 2,
+            remaining: vec![TileColor::Blau, TileColor::Rot, TileColor::Rot],
+            top_down: vec![TileColor::Gelb],
+        });
+
+        for (name, st, flag) in [
+            ("display", &display, FLAG_DOME_ROTATION_FROM_DISPLAY),
+            ("return", &ret, FLAG_RETURN_ORDER),
+            ("rotation_stack", &rot, FLAG_DOME_ROTATION_FROM_STACK),
+            ("moon", &moon, FLAG_MOON_ORDER),
+        ] {
+            let live = pending_stage_values(st, EnvStage::default());
+            assert_eq!(live[flag], 1.0, "{name}: Testannahme Stufe offen");
+            let json = crate::serialize::state_to_json(st, true);
+            assert!(json.get("pending_stage").is_some(), "{name}: Feld fehlt");
+            let mut rebuilt = crate::serialize::json_to_state(&json, &mut rng).expect("Rundtrip");
+            assert_eq!(pending_stage_values(&rebuilt, EnvStage::default()), vec![0.0; PENDING_STAGE_VALUES],
+                "{name}: ohne das Feld geht die Stufe verloren (Gegenprobe)");
+            crate::serialize::apply_record_pending_stage(&mut rebuilt, &json).expect("Feld lesbar");
+            assert_eq!(pending_stage_values(&rebuilt, EnvStage::default()), live, "{name}: Block aus dem Record");
+        }
+        // Ohne offene Stufe kein Feld (Bestand Byte fuer Byte).
+        assert!(crate::serialize::state_to_json(&base, true).get("pending_stage").is_none());
+    }
+
     /// Alle 18 Platten haben verschiedene Muster -- sonst waeren zwei erste
     /// Stufen mit verschiedenen Platten im Block ununterscheidbar.
     #[test]
