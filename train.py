@@ -1061,6 +1061,22 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
     return {"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_margin_loss": epoch_val_margin_loss}
 
 
+def parse_lambda_by_round(spec):
+    """`--value-target-lambda-by-round` lesen: None bleibt None, sonst fuenf Werte
+    R1..R5 in [0,1] (kommagetrennter Text oder Liste). Harter Abbruch bei Fehlern."""
+    if spec is None:
+        return None
+    parts = spec.split(",") if isinstance(spec, str) else list(spec)
+    try:
+        lams = [float(x) for x in parts]
+    except (TypeError, ValueError):
+        sys.exit(f"❌ --value-target-lambda-by-round {spec!r}: keine Zahlenliste -- Abbruch.")
+    if len(lams) != 5 or not all(0.0 <= x <= 1.0 for x in lams):
+        sys.exit(f"❌ --value-target-lambda-by-round {spec!r}: verlangt genau 5 Werte (R1..R5) "
+                 f"in [0,1] -- Abbruch.")
+    return lams
+
+
 def resume_path(version_name: str) -> Path:
     """Pfad des Zwischenstands je Epoche (`models/alphazero_<name>_resume.pth`).
 
@@ -1152,7 +1168,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           value_weight=None, points_weight=None, value_target_variant="default",
           points_dist_bins=None, reinit_points_head=False, encoder="2d",
           value_target_lambda=1.0, opp_points_head=False, value_head="tanh",
-          ranking_loss_weight=0.0, moon_head=False,
+          ranking_loss_weight=0.0, moon_head=False, value_target_lambda_by_round=None,
+          save_epoch_models=False,
           head_warmstart=True, extra_data_dir=None,
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
@@ -1218,6 +1235,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             f"❌ --value-target-lambda {value_target_lambda!r} ausserhalb [0,1] -- Abbruch. "
             f"1.0 = Bestandsverhalten (kein Mix), 0.0 = ausschliesslich root_q."
         )
+    # lambda je Runde (PREREG_entity_search_generations.md par.4e): fuenf Werte R1..R5,
+    # ueberschreibt den Skalar. None = Bestandsverhalten (Skalar-Zweig unveraendert).
+    value_target_lambda_by_round = parse_lambda_by_round(value_target_lambda_by_round)
     # PREREG_implementation_review_unprimed.md Befund 2 (Moon-Ziel = No-Op):
     # harte Vorab-Validierung nach demselben Muster wie --value-target-lambda,
     # VOR jedem teuren Daten-Laden. Nach oben offen (ein Aufwerten des Terms
@@ -1434,6 +1454,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "value_target_variant": value_target_variant, "encoder": model_encoder,
         "entity_d_model": entity_d_model, "entity_layers": entity_layers, "entity_heads": entity_heads,
         "value_target_lambda": value_target_lambda, "opp_points_head": opp_points_head,
+        "value_target_lambda_by_round": value_target_lambda_by_round,
+        "save_epoch_models": bool(save_epoch_models),
         "moon_head": moon_head,
         "value_head": value_head,
         "ranking_loss_weight": ranking_loss_weight,
@@ -1644,15 +1666,22 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # den Misch-Anteil dokumentiert, auch als Baseline-Referenz).
     _lambda_mix_wdl = (value_head == "wdl")
     _lambda_mix_field = "values_wdl" if _lambda_mix_wdl else "values"
-    train_root_q_frac = dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
-    if value_target_lambda < 1.0:
-        print(f"🧪 λ-Misch-Value-Target (Willemsen et al. 2021, soft-Z): λ={value_target_lambda} "
-              f"auf Zielfeld '{_lambda_mix_field}' -- {train_root_q_frac*100:.1f}% der "
-              f"Trainings-Samples haben root_q (gemischt), Rest bleibt beim bisherigen Ziel.")
+    if value_target_lambda_by_round is not None:
+        train_root_q_frac = dataset.apply_value_target_lambda_by_round(
+            value_target_lambda_by_round, wdl=_lambda_mix_wdl)
+        print(f"🧪 λ je Runde R1..R5 = {value_target_lambda_by_round} auf Zielfeld "
+              f"'{_lambda_mix_field}' (ueberschreibt --value-target-lambda {value_target_lambda}) -- "
+              f"{train_root_q_frac*100:.1f}% der Trainings-Samples haben root_q.")
     else:
-        print(f"ℹ️  λ-Misch-Value-Target: λ=1.0 (kein Mix, Bestandsverhalten, Zielfeld waere "
-              f"'{_lambda_mix_field}') -- {train_root_q_frac*100:.1f}% der Trainings-Samples "
-              f"HAETTEN root_q (informativ).")
+        train_root_q_frac = dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
+        if value_target_lambda < 1.0:
+            print(f"🧪 λ-Misch-Value-Target (Willemsen et al. 2021, soft-Z): λ={value_target_lambda} "
+                  f"auf Zielfeld '{_lambda_mix_field}' -- {train_root_q_frac*100:.1f}% der "
+                  f"Trainings-Samples haben root_q (gemischt), Rest bleibt beim bisherigen Ziel.")
+        else:
+            print(f"ℹ️  λ-Misch-Value-Target: λ=1.0 (kein Mix, Bestandsverhalten, Zielfeld waere "
+                  f"'{_lambda_mix_field}') -- {train_root_q_frac*100:.1f}% der Trainings-Samples "
+                  f"HAETTEN root_q (informativ).")
 
     val_dataset = None
     if val_files:
@@ -1662,7 +1691,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         val_dataset = MosaicDataset(str(DATA_DIR), files=val_files, value_target_variant=value_target_variant,
                                     encoder=encoder, conjunction_head=False,
                                     moon_target_source=moon_target_source)
-        val_root_q_frac = val_dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
+        if value_target_lambda_by_round is not None:
+            val_root_q_frac = val_dataset.apply_value_target_lambda_by_round(
+                value_target_lambda_by_round, wdl=_lambda_mix_wdl)
+        else:
+            val_root_q_frac = val_dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
         if margin_thresholds and val_dataset.final_margin is None:
             sys.exit("❌ --margin-thresholds: Val-Datensatz ohne Feld 'final_margin'.")
         print(f"   Val-Split: {len(train_files)} Trainings-Dateien / {len(val_files)} Val-Dateien "
@@ -2122,6 +2155,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "lr": effective_lr, "lr_schedule": lr_schedule, "lr_t_max": lr_t_max, "seed": seed,
         "encoder": model_encoder, "value_head": value_head, "hidden_size": hs,
         "value_target_variant": value_target_variant, "value_target_lambda": value_target_lambda,
+        **({"value_target_lambda_by_round": value_target_lambda_by_round}
+           if value_target_lambda_by_round is not None else {}),
         "value_weight": effective_value_weight, "points_weight": effective_points_weight,
         "moon_loss_weight": moon_loss_weight,
         "surprise_alpha": surprise_alpha, "surprise_confidence_min": surprise_confidence_min,
@@ -2521,6 +2556,20 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _stop_file.write_text("MOSAIC_TEST_PAUSE_STOP_AT_EPOCH\n", encoding="utf-8")
             print(f"🧪 MOSAIC_TEST_PAUSE_STOP_AT_EPOCH={_stop_at}: Stopp-Datei angelegt.", flush=True)
         _pause_requested = _stop_file.exists()
+        if save_epoch_models:
+            # Modellstand JE EPOCHE als ladbarer Checkpoint (nur Gewichte plus die Felder,
+            # die build_model_from_checkpoint liest), fuer Auswertungen je Epoche
+            # (PREREG_entity_search_generations.md par.4e). Ohne Flag: nichts.
+            _ep_path = MODELS_DIR / f"alphazero_{version_name}_ep{epoch + 1}.pth"
+            save_checkpoint_atomic({
+                "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                "version": version_name, "epochs": epoch + 1, "is_epoch_snapshot": True,
+                "input_size": dataset.input_size, "num_actions": NUM_ACTIONS, "hidden_size": hs,
+                "num_val_games": len(val_dataset) if val_dataset is not None else 0,
+                "batch_size": BATCH_SIZE,
+                "timestamp": datetime.now().isoformat(timespec="seconds"),
+            }, _ep_path)
+            print(f"💾 Epochen-Modell gespeichert ({_ep_path.name})", flush=True)
         if epoch_checkpoint or _pause_requested:
             _rs = {
                 "version": version_name,
@@ -2852,6 +2901,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "load_version":      load_version,
         "value_target_variant": value_target_variant,
         "value_target_lambda": value_target_lambda,
+        **({"value_target_lambda_by_round": value_target_lambda_by_round}
+           if value_target_lambda_by_round is not None else {}),
         # Task #11 Phase 2: nur ein Bequemlichkeits-/Dokumentationsfeld --
         # `neural_net.py::encoder_from_state_dict` bleibt die maßgebliche,
         # rückwirkend funktionierende Quelle (Erkennung aus `model_state`).
@@ -3388,6 +3439,15 @@ if __name__ == "__main__":
                              "stattdessen 'values_wdl' (Skala [0,1], root_q wird dafuer von [-1,1] "
                              "zurueckgerechnet) -- vorher wirkte λ in dem Fall folgenlos auf "
                              "'values', das der WDL-Kopf gar nicht sieht.")
+    parser.add_argument("--value-target-lambda-by-round", type=str, default=None,
+                        help="lambda je Runde: fuenf Werte R1..R5, kommagetrennt, je in [0,1] "
+                             "(z.B. '0.3,0.4,0.6,0.8,0.9'); ueberschreibt --value-target-lambda. "
+                             "Runde ueber das Datensatzfeld `rounds`. Ohne Flag Bestandsverhalten. "
+                             "Aendert den Cache-Schluessel NICHT. Rezept-Schluessel "
+                             "value_target_lambda_by_round. PREREG_entity_search_generations.md par.4e.")
+    parser.add_argument("--save-epoch-models", action="store_true",
+                        help="nach jeder Epoche alphazero_<name>_ep<k>.pth schreiben (nur Gewichte "
+                             "plus Bauform-Felder), fuer Auswertungen je Epoche. Ohne Flag nichts.")
     parser.add_argument("--file-list", type=str, default=None,
                         help="Fenster als explizite Dateiliste (ein Basename je Zeile, "
                              "#-Kommentare erlaubt). Fehlende Eintraege = harter Abbruch. "
@@ -3603,6 +3663,8 @@ if __name__ == "__main__":
           value_weight=args.value_weight, points_weight=args.points_weight,
           value_target_variant=args.value_target_variant, encoder=args.encoder,
           value_target_lambda=args.value_target_lambda, opp_points_head=args.opp_points_head,
+          value_target_lambda_by_round=args.value_target_lambda_by_round,
+          save_epoch_models=args.save_epoch_models,
           moon_head=args.moon_head,
           value_head=args.value_head,
           ranking_loss_weight=args.ranking_loss_weight,

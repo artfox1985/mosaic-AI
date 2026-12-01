@@ -2321,6 +2321,43 @@ class MosaicDataset(Dataset):
                 self.values = torch.where(mask_col, mixed, self.values)
         return frac
 
+    def apply_value_target_lambda_by_round(self, lams, wdl: bool = False) -> float:
+        """Wie `apply_value_target_lambda`, aber mit einem lambda JE RUNDE.
+
+        `lams` = fuenf Werte fuer Runde 1..5 (Feld `self.rounds`, Runde des
+        Zustands), je in [0,1]. Je Zeile gilt `lam = lams[round - 1]`; gemischt
+        wird wie im skalaren Zweig nur, wo `root_q_mask` 1 ist
+        (PREREG_entity_search_generations.md par.4e). Eine Runde ausserhalb
+        1..5 ist ein harter Abbruch, kein stilles Weglassen.
+        Rueckgabe: Praesenz-Anteil von root_q wie beim skalaren Zweig."""
+        lams = [float(x) for x in lams]
+        if len(lams) != 5:
+            raise ValueError(f"value_target_lambda_by_round braucht 5 Werte (R1..R5), nicht {len(lams)}")
+        for x in lams:
+            if not (0.0 <= x <= 1.0):
+                raise ValueError(f"value_target_lambda_by_round: {x!r} ausserhalb [0,1]")
+        n = len(self.values)
+        if n == 0:
+            return 0.0
+        rounds = self.rounds.view(-1).long()
+        if bool(((rounds < 1) | (rounds > 5)).any()):
+            bad = sorted(set(int(r) for r in rounds[(rounds < 1) | (rounds > 5)].unique()))
+            raise ValueError(f"value_target_lambda_by_round: Runden ausserhalb 1..5 im Datensatz: {bad}")
+        frac = float(self.root_q_mask.mean().item())
+        lam_col = torch.tensor(lams, dtype=torch.float32)[rounds - 1].unsqueeze(1)
+        mask_col = self.root_q_mask.unsqueeze(1).bool()
+        root_q_col = self.root_q.unsqueeze(1)
+        if wdl:
+            lam_col = lam_col.to(self.values_wdl.dtype)
+            p_root_col = (root_q_col + 1.0) / 2.0
+            mixed = (lam_col * self.values_wdl + (1.0 - lam_col) * p_root_col).clamp(0.0, 1.0)
+            self.values_wdl = torch.where(mask_col, mixed, self.values_wdl)
+        else:
+            lam_col = lam_col.to(self.values.dtype)
+            mixed = lam_col * self.values + (1.0 - lam_col) * root_q_col
+            self.values = torch.where(mask_col, mixed, self.values)
+        return frac
+
     def _open_planes_h5(self):
         """Öffnet lazy einen HDF5-Handle für Pro-Index-Planes-Zugriff -- NUR
         genutzt, wenn `MOSAIC_PLANES_LAZY=1` gesetzt ist (`_maybe_load_planes_eager`);

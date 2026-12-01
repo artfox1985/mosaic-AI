@@ -129,7 +129,15 @@ ROOT_Q_SUMS = ["n", "sq_net", "sq_rootq", "outcome_sum"]
 # Angehaengt an PER_FILE_FIELDS: je Rundenmenge die vier Summen, flach
 # (rq_<menge>_<summe>); die ersten zehn Spalten bleiben unveraendert.
 ROOT_Q_FIELDS = [f"rq_{rs}_{s}" for rs, _ in ROUND_SETS for s in ROOT_Q_SUMS]
-PER_FILE_FIELDS = PER_FILE_FIELDS + ROOT_Q_FIELDS
+# Brier je Runde gegen den REINEN Partieausgang auf ALLEN Zeilen der vw-Grundmenge
+# (wdl_outcome>=0 UND value_weights>0), ohne die root_q-Bedingung
+# (PREREG_entity_search_generations.md par.10.16/par.4e). `wdl_outcome` ist der rohe
+# Ausgang 0/1 (corpus_dataset.py:1703, Batch-Feld 2383) und wird von
+# apply_value_target_lambda nicht beruehrt (corpus_dataset.py:2302-2322 mischt nur
+# values/values_wdl). Angehaengt HINTER die rq-Spalten; Bestandsspalten unveraendert.
+ROUND_BRIER_SUMS = ["n", "sq_net", "outcome_sum"]
+ROUND_BRIER_FIELDS = [f"rb_{rs}_{s}" for rs, _ in ROUND_SETS for s in ROUND_BRIER_SUMS]
+PER_FILE_FIELDS = PER_FILE_FIELDS + ROOT_Q_FIELDS + ROUND_BRIER_FIELDS
 
 # Vergleichsfelder der Selbstpruefung: Manifest-Feld -> Schluessel von _validate_one_epoch.
 SELFCHECK_FIELDS = {"value_val_brier": "epoch_val_brier", "policy_val_loss": "epoch_val_ploss",
@@ -355,7 +363,8 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
     t0 = time.time()
     with torch.no_grad():
         for j, (name, start, stop) in enumerate(ranges):
-            acc = [0, 0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0] + [0.0] * len(ROOT_Q_FIELDS)
+            acc = ([0, 0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0] + [0.0] * len(ROOT_Q_FIELDS)
+                   + [0.0] * len(ROUND_BRIER_FIELDS))
             for b0 in range(start, stop, batch_size):
                 idx = torch.arange(b0, min(b0 + batch_size, stop), dtype=torch.long)
                 batch = ds.get_batch(idx)
@@ -390,10 +399,15 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 pred_p, pred_v = outp[0], outp[1]
                 _, wdl_logits, _ = train_mod._unpack_optional_outputs(model, outp)
                 n_b = int(idx.numel())
-                # Policy
-                log_probs = F.log_softmax(pred_p + (masks - 1) * 1e9, dim=1)
-                ce = -torch.sum(targets_p * log_probs, dim=1)
-                w = pol_w
+                # Policy (bei anderer Policy-Breite als der Datensatz, z.B. Tessa 414
+                # gegen 415 Aktionen: nicht rechenbar, Gewicht 0 -> Policy-Felder None)
+                if pred_p.shape[1] == masks.shape[1]:
+                    log_probs = F.log_softmax(pred_p + (masks - 1) * 1e9, dim=1)
+                    ce = -torch.sum(targets_p * log_probs, dim=1)
+                    w = pol_w
+                else:
+                    ce = torch.zeros(n_b, device=device)
+                    w = torch.zeros(n_b, device=device)
                 round_mask = (rounds != 5).float() if recipe["exclude_round5"] else None
                 if round_mask is not None:
                     w = w * round_mask
@@ -457,6 +471,12 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                     acc[base + 1] += float((sq_net * m_s).double().sum().item())
                     acc[base + 2] += float((sq_rq * m_s).double().sum().item())
                     acc[base + 3] += float((outcome * m_s).double().sum().item())
+                    # Brier je Runde auf allen Zeilen der vw-Grundmenge (ohne root_q-Bedingung)
+                    m_a = bmask_vw if rset is None else bmask_vw * in_set.float()
+                    base_a = (10 + len(ROOT_Q_FIELDS)) + k * len(ROUND_BRIER_SUMS)
+                    acc[base_a] += float(m_a.double().sum().item())
+                    acc[base_a + 1] += float((sq_net * m_a).double().sum().item())
+                    acc[base_a + 2] += float((outcome * m_a).double().sum().item())
             out[name] = acc
             if (j + 1) % 10 == 0 or j + 1 == len(ranges):
                 print(f"   [{label}] Datei {j + 1}/{len(ranges)}, {stop:,} Zeilen, "
@@ -528,6 +548,43 @@ def root_q_compare(per_file, names, idx) -> dict:
         out[rs] = {"n": int(round(n)), "brier_net": b_net, "brier_root_q": b_rq,
                    "brier_const": b_const, "mean_outcome": mean_o,
                    "diff_net_minus_root_q": diff, "diff_ci95": ci95(d_draws)}
+    return out
+
+
+def round_brier(per_file, names, idx) -> dict:
+    """Brier je Rundenmenge gegen den reinen Ausgang, alle Zeilen der vw-Grundmenge."""
+    out = {}
+    for rs, _ in ROUND_SETS:
+        f_n, f_net, f_o = (f"rb_{rs}_{s}" for s in ROUND_BRIER_SUMS)
+        i_n, i_net, i_o = (PER_FILE_FIELDS.index(f) for f in (f_n, f_net, f_o))
+        n = sum(per_file[x][i_n] for x in names)
+        s_net = sum(per_file[x][i_net] for x in names)
+        s_o = sum(per_file[x][i_o] for x in names)
+        b_net = s_net / n if n > 0 else None
+        mean_o = s_o / n if n > 0 else None
+        out[rs] = {"n": int(round(n)), "brier_net": b_net,
+                   "brier_const": None if mean_o is None else mean_o * (1.0 - mean_o),
+                   "mean_outcome": mean_o,
+                   "brier_net_ci95": ci95(bootstrap_draws(per_file, names, idx, f_net, f_n))}
+    return out
+
+
+def round_brier_diff(pr, pc, names, idx) -> dict:
+    """Referenz minus Checkpoint je Rundenmenge, gepaart ueber dieselben Datei-Ziehungen."""
+    out = {}
+    for rs, _ in ROUND_SETS:
+        f_n, f_net = f"rb_{rs}_n", f"rb_{rs}_sq_net"
+        i_n, i_net = PER_FILE_FIELDS.index(f_n), PER_FILE_FIELDS.index(f_net)
+        n_r = sum(pr[x][i_n] for x in names)
+        n_c = sum(pc[x][i_n] for x in names)
+        if n_r != n_c:
+            raise SystemExit(f"ABBRUCH: Grundmenge {rs} ungleich zwischen Referenz ({n_r}) und "
+                             f"Checkpoint ({n_c}) -- nicht gepaart.")
+        d = (sum(pr[x][i_net] for x in names) - sum(pc[x][i_net] for x in names)) / n_r \
+            if n_r > 0 else None
+        draws = (bootstrap_draws(pr, names, idx, f_net, f_n)
+                 - bootstrap_draws(pc, names, idx, f_net, f_n))
+        out[rs] = {"n": int(round(n_r)), "brier_diff": d, "brier_diff_ci95": ci95(draws)}
     return out
 
 
@@ -621,6 +678,9 @@ def main() -> int:
 
     # 1. Umgebung VOR jedem Projekt-Import
     env_report, recipe, recipe_source, manifest = resolve_env_and_recipe(args)
+    # Entity-Netz: gleiche Eingaenge wie 2D, Daten-/Cache-Pfad laeuft als "2d"
+    # (train.py:1166-1172); build_model_from_checkpoint meldet ebenfalls "2d".
+    data_encoder = "2d" if recipe["encoder"] == "entity" else recipe["encoder"]
     if recipe.get("margin_thresholds"):
         raise SystemExit("ABBRUCH: --margin-thresholds-Rezept wird nicht unterstuetzt "
                          "(Val-Batch traegt final_margin, die Rundenskalen fehlen hier).")
@@ -629,7 +689,7 @@ def main() -> int:
     import torch
     import torch.nn as nn
     import train as train_mod  # Modulkopf: nur Importe und Konstanten (train.py:1-314)
-    from config import BATCH_SIZE, DATA_DIR, POINTS_WEIGHT, VALUE_WEIGHT
+    from config import BATCH_SIZE, DATA_DIR, NUM_ACTIONS, POINTS_WEIGHT, VALUE_WEIGHT
     import corpus_dataset
     from neural_net import build_model_from_checkpoint
 
@@ -693,7 +753,7 @@ def main() -> int:
     # 4. Val-Datensatz wie train.py (train.py:1709-1712), Cache ueber den Namen
     wk = corpus_dataset.window_cache_key(
         str(DATA_DIR), val_files, value_target_variant=recipe["value_target_variant"],
-        encoder=recipe["encoder"], conjunction_head=bool(recipe.get("conjunction_head", False)),
+        encoder=data_encoder, conjunction_head=bool(recipe.get("conjunction_head", False)),
         moon_target_source=recipe["moon_target_source"])
     if len(wk.files) != len(val_files):
         raise SystemExit(f"ABBRUCH: MOSAIC_DATA_EXCLUDE nimmt {len(val_files) - len(wk.files)} "
@@ -707,7 +767,7 @@ def main() -> int:
     t_data0 = time.time()
     ds = corpus_dataset.MosaicDataset(str(DATA_DIR), files=val_files,
                                       value_target_variant=recipe["value_target_variant"],
-                                      encoder=recipe["encoder"],
+                                      encoder=data_encoder,
                                       conjunction_head=bool(recipe.get("conjunction_head", False)),
                                       moon_target_source=recipe["moon_target_source"])
     if ds.final_margin is not None:
@@ -717,7 +777,8 @@ def main() -> int:
         raise SystemExit("ABBRUCH: MOSAIC_MASK_DICE_PHASE_VALUE=1, aber kein value_weights-Feld.")
 
     # 5. Datei-Zuordnung (vor der Lambda-Mischung: `values` wird bei tanh gemischt)
-    ranges, align_report = file_row_ranges(val_files, ds, recipe, DATA_DIR)
+    ranges, align_report = file_row_ranges(val_files, ds, {**recipe, "encoder": data_encoder},
+                                           DATA_DIR)
     lam_wdl = recipe["value_head"] == "wdl"
     root_q_frac = ds.apply_value_target_lambda(float(recipe["value_target_lambda"]), wdl=lam_wdl)
     data_s = time.time() - t_data0
@@ -766,8 +827,9 @@ def main() -> int:
         t_c0 = time.time()
         ckpt = torch.load(str(cp), map_location=device)  # wie train.py:1852
         model, enc = build_model_from_checkpoint(ckpt)
-        if enc != recipe["encoder"]:
-            raise SystemExit(f"ABBRUCH: {cp.name} ist encoder {enc!r}, Rezept {recipe['encoder']!r}")
+        if enc != data_encoder:
+            raise SystemExit(f"ABBRUCH: {cp.name} ist encoder {enc!r}, Rezept {recipe['encoder']!r} "
+                             f"(Datenpfad {data_encoder!r})")
         model.to(device)
         model.eval()
         arch = model_arch(model, enc, ckpt["model_state"])
@@ -781,7 +843,17 @@ def main() -> int:
                  "lists": {}}
         # 7a. train.py-gleich, gesamt und je Klasse
         tp = {}
+        policy_ok = arch["num_actions"] == NUM_ACTIONS
+        if not policy_ok:
+            print(f"   [{label}] Policy-Breite {arch['num_actions']} != Datensatz {NUM_ACTIONS}: "
+                  f"train.py-Validierung und Policy-Metriken entfallen, Brier bleibt rechenbar",
+                  flush=True)
         for lname in lists:
+            if not policy_ok:
+                tp[lname] = {"epoch_val_brier": None, "epoch_val_ploss": None,
+                             "epoch_val_vloss": None, "epoch_val_pointsloss": None,
+                             "skipped": f"policy width {arch['num_actions']} != {NUM_ACTIONS}"}
+                continue
             t_l = time.time()
             tp[lname] = train_py_validation(train_mod, model, ds, rows_of[lname], enc, device,
                                             loss_setup, BATCH_SIZE)
@@ -823,6 +895,8 @@ def main() -> int:
         # 7c. Netz gegen Wurzel-Q (par.11d), je Liste und Rundenmenge
         entry["root_q_compare"] = {lname: root_q_compare(pf, names, boot_idx[lname])
                                    for lname, names in lists.items()}
+        entry["round_brier"] = {lname: round_brier(pf, names, boot_idx[lname])
+                                for lname, names in lists.items()}
         entry["selfcheck"] = self_check(meta, tp["all"], manifest, args.selfcheck_tol, len(ds),
                                         BATCH_SIZE)
         if entry["selfcheck"]["status"] == "FAIL":
@@ -865,7 +939,8 @@ def main() -> int:
                 "policy_val_loss_diff": sub(rb["policy_val_loss"], cb["policy_val_loss"]),
                 "policy_val_loss_pooled_diff": sub(rb["policy_val_loss_pooled"],
                                                    cb["policy_val_loss_pooled"]),
-                "policy_val_loss_pooled_diff_ci95": ci95(dp)}
+                "policy_val_loss_pooled_diff_ci95": ci95(dp),
+                "round_brier_diff": round_brier_diff(pr, pc, names, boot_idx[lname])}
         diffs[entry["path"]] = dl
 
     wall = time.time() - t_wall0
@@ -928,7 +1003,15 @@ def main() -> int:
                               "diff_net_minus_root_q = brier_net - brier_root_q (negativ = "
                               "Netz besser), diff_ci95 gepaart ueber dieselben Datei-Ziehungen "
                               "wie alle CIs der Liste; Summen je Datei in per_file "
-                              "(Spalten rq_<menge>_<summe>)"},
+                              "(Spalten rq_<menge>_<summe>)",
+            "round_brier": "je Checkpoint -> Liste -> Rundenmenge: Brier des Netzes gegen den "
+                           "REINEN Ausgang wdl_outcome (0/1, nicht lambda-gemischt) auf ALLEN "
+                           "Zeilen mit wdl_outcome>=0 UND value_weights>0 (ohne root_q-"
+                           "Bedingung); n = Zeilen; brier_const = m*(1-m); Summen in per_file "
+                           "(Spalten rb_<menge>_<summe>)",
+            "round_brier_diff": "in differences_reference_minus_checkpoint je Liste: Referenz "
+                                "minus Checkpoint je Rundenmenge (positiv = Checkpoint besser), "
+                                "CI gepaart ueber dieselben Datei-Ziehungen"},
         "bootstrap": {"draws": args.bootstrap_draws, "seed": args.bootstrap_seed, "unit": "file",
                       "ci": 0.95, "method": "percentile",
                       "rng": "numpy.random.default_rng(seed) je Liste neu"},
@@ -976,6 +1059,19 @@ def main() -> int:
                       f"root_q {fmt(r['brier_root_q'])}  const {fmt(r['brier_const'])}  "
                       f"diff {'None' if r['diff_net_minus_root_q'] is None else format(r['diff_net_minus_root_q'], '+.5f')} "
                       f"{ci_s}")
+    print("\n== Brier je Runde gegen den reinen Ausgang (alle vw-Zeilen); diff = Referenz - "
+          "Checkpoint [CI95]", flush=True)
+    for e in results:
+        dd = diffs.get(e["path"], {})
+        print(f"   {e['path']}")
+        for lname, by_rs in e["round_brier"].items():
+            for rs, r in by_rs.items():
+                d = (dd.get(lname) or {}).get("round_brier_diff", {}).get(rs)
+                d_s = "" if not d or d["brier_diff"] is None else (
+                    f"  diff {d['brier_diff']:+.5f} "
+                    f"[{d['brier_diff_ci95'][0]:+.5f}, {d['brier_diff_ci95'][1]:+.5f}]")
+                print(f"      {lname:<20} {rs:<10} n {r['n']:>9,}  net {fmt(r['brier_net'])}  "
+                      f"const {fmt(r['brier_const'])}{d_s}")
     print(f"   Artefakt: {rel(out)}  ({wall:.1f} s Wanduhr)", flush=True)
     return 3 if any_fail else 0
 
