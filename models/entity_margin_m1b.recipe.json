@@ -1,0 +1,51 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Ast M, Form M1b (evaluations/PREREG_entity_value_target.md par.4j, 'M1b: Suchwert-Beimischung'): Rezept wie models/entity_margin_m1.recipe.json (Klasse rest), aber die Seite der Margin-Kreuzentropie wird gegen root_q gemischt (zerlegte Kreuzentropie, engine/py/margin_dist.py: BCE von V_P = P(x > 0) gegen lambda_r*y + (1-lambda_r)*root_q, Form innerhalb der realisierten Seite am echten Ende; Zeilen ohne root_q lambda = 1). lambda je Runde ueber --value-target-lambda-by-round (lambda = Gewicht des Ausgangs, par.4e). Klassen mixflat (0,5 in allen Runden, generelle Frage) und mixE (Profil E 0,9/0,8/0,6/0,4/0,3). Gleicher Monolith und Val-Cache wie M1 (lambda nicht im Cache-Schluessel). Aufruf je Klasse und Seed: python -X utf8 -u train.py --recipe models/entity_margin_m1b.recipe.json --class <mixflat|mixE> --name entity-margin<mixflat|mixE>-s<seed> --seed <1|2>",
+  "common": {
+    "epochs": 2,
+    "val_frac": 0.075,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "cache_file": "data/.cache_d4872bcafb95.h5",
+    "file_list": "data/window_entity_g1_k12.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_DATA_EXCLUDE": "selfplay_v29-b11-probe_|selfplay_depth|selfplay_s4states|selfplay_tor2a|selfplay_probe-|selfplay_x35|selfplay_x35e2",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_v35-b16-policy-s400-k12_"
+  },
+  "classes": {
+    "mixflat": {
+      "description": "Arm mixflat: Rest-Kopf, Seite gegen root_q gemischt mit lambda 0,5 in allen Runden (generelle Frage, par.4j M1b).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "value_target_lambda_by_round": "0.5,0.5,0.5,0.5,0.5"
+    },
+    "mixE": {
+      "description": "Arm mixE: Rest-Kopf, Seite gegen root_q gemischt mit Profil E aus par.4e (R1-R5 0,9/0,8/0,6/0,4/0,3).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "value_target_lambda_by_round": "0.9,0.8,0.6,0.4,0.3"
+    }
+  }
+}

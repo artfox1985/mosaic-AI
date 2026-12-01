@@ -28,6 +28,9 @@ EXCEPTIONS = {
     "no-epoch-checkpoint": "Negation von epoch_checkpoint (Schluessel 'epoch_checkpoint')",
     "no-head-warmstart": "Negation von head_warmstart (Schluessel 'head_warmstart')",
     "resume": "Prozess-Schalter; das Manifest traegt die Fortsetzung im Block 'fortsetzung'",
+    "margin-target": "Ast M: nur bei --value-head margin per _cli_args.update ins Manifest (train.py), damit Manifeste ohne Margin-Kopf unveraendert bleiben",
+    "margin-leaf-mode": "Ast M: wie margin-target, per _cli_args.update nur bei --value-head margin",
+    "margin-value-subsample-q": "M1c: wie margin-target, per _cli_args.update nur bei --value-head margin",
 }
 
 

@@ -104,6 +104,26 @@ def _final_margin_key() -> bool:
     return os.environ.get("MOSAIC_CACHE_FINAL_MARGIN") == "1"
 
 
+def _margin_dist_key() -> bool:
+    """Liest `MOSAIC_CACHE_MARGIN_DIST` fuer BEIDE Cache-Schluessel.
+
+    Ast M (`PREREG_entity_search_generations.md` par.4j, Stufe M0): der
+    Margin-Verteilungs-Kopf braucht je Zustand die effektive Endmargin M* aus den
+    GEKLEMMTEN `scores` (Gleichstand nach `winner` auf +-1,
+    `corpus_dataset.effective_margin_of_step`) und die verbuchte Margin m_now
+    (Differenz der angezeigten Punktestaende im Record-Zustand,
+    `corpus_dataset.margin_now_of_step`). Kein Bestandsfeld traegt sie:
+    `final_margin` (E2) ist UNgeklemmt und laesst Gleichstaende bei 0.
+
+    Gesetzt = die Bauschleife schreibt die Zusatzfelder `margin_eff_final` und
+    `margin_now`. Muster `_final_margin_key`: nur ANGEHAENGT, wenn gesetzt, alle
+    vorhandenen Bloecke und Monolithen behalten ihren Schluessel; aus der Umgebung
+    gelesen, exakt "1"; train.py setzt ihn selbst aus `--value-head margin`.
+    """
+    import os
+    return os.environ.get("MOSAIC_CACHE_MARGIN_DIST") == "1"
+
+
 def _supply_demand_key() -> bool:
     """Liest `MOSAIC_SUPPLY_DEMAND_FEATURES` fuer BEIDE Cache-Schluessel (E4-Arm).
 
@@ -590,6 +610,10 @@ def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _final_margin_key():
         material += "|finalmargin_v1"
+    # Ast M (par.4j, M0): Zusatzfelder `margin_eff_final`/`margin_now` im Block
+    # (`_margin_dist_key`). Nur ANGEHAENGT, wenn gesetzt.
+    if _margin_dist_key():
+        material += "|margindist_v1"
     # E4-Arm: Angebots-Bedarfs-Block im Flachvektor (`_supply_demand_key`). Nur
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _supply_demand_key():

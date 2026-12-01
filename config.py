@@ -138,3 +138,24 @@ POINTS_WEIGHT = 0.5
 # ueber die Bin-Kanten) statt Two-Hot -- laut "Stop Regressing" durchweg besser.
 POINTS_DIST_BINS   = 0
 POINTS_DIST_SIGMA  = 0.75   # Glaettungsbreite in BIN-BREITEN (Paper-Empfehlung)
+
+# Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
+# Stelle des ANGEZEIGTEN Punktestands (`players[].score`, geklemmt) im
+# Flachvektor: Abschnitt 5 "Spielerblock", Ego zuerst (`state.current_player`),
+# je Spieler 52 Werte, erster Wert `score / 100` (features.rs:1406 im Direktpfad,
+# :865 im JSON-Pfad). Davor stehen 88 Werte (Abschnitte 1-4: 27 + 8 + 4 x 12 + 5).
+# Der Kopf liest daraus im Graphen die verbuchte Margin m_now. Festgenagelt gegen
+# `state.players[].score` in tools/tests/test_margin_dist_head.py.
+FLAT_EGO_SCORE_INDEX = 88
+FLAT_OPP_SCORE_INDEX = 88 + 52
+FLAT_SCORE_SCALE = 100.0
+# Bereiche des Kopfs: ganze Punkte k = MARGIN_K_MIN..MARGIN_K_MAX, Breite 1, die
+# beiden Raender offen (sie nehmen alles jenseits auf). Rand R = 55 nach der
+# Zaehlung in M0 (par.10.22): P0,5/P99,5 des Rests reichen in R1/R2 bis -53/+54
+# Punkte (evaluations/artifacts/margin_dist_count_g1.json), 50 liess dort 1,5 Prozent
+# der Zustaende in den Rand fallen.
+MARGIN_K_MIN = -55
+MARGIN_K_MAX = 55
+# Feste Margin-Utility u(x) = sigmoid(MARGIN_UTILITY_K * x) - 0,5 (par.4j, ENTSCHIEDEN
+# 2026-12-01, k = 0,25); nur fuer den Zusatzausgang `value_eu`.
+MARGIN_UTILITY_K = 0.25

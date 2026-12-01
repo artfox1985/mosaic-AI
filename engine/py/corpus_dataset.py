@@ -438,6 +438,41 @@ def final_margin_of_step(step) -> float:
     return float(scores[p]) - float(scores[1 - p])
 
 
+def effective_margin_of_step(step) -> float:
+    """Ast M (PREREG_entity_search_generations.md par.4j): effektive Endmargin M*
+    eines Records in Punkten aus Sicht des Ziehers p = step["player"].
+
+    Quelle sind die GEKLEMMTEN `scores` (nie `scores_unclamped`): `determine_winner`
+    vergleicht den geklemmten Stand (board.rs:329-331 `apply_score`, game.rs
+    `determine_winner`), also hat nur diese Differenz das Vorzeichen des Siegs. Bei
+    Gleichstand entscheidet der Startspielerstein; das sagt `winner`, darum
+    M* = +1, wenn winner == p, sonst -1 (Breite 1 Punkt, Vorzeichen = Sieg ohne
+    Sonderfall). NaN unter denselben Bedingungen wie `final_margin_of_step` (kein
+    `scores`/`winner` oder `completed is False`), also genau dort, wo `wdl_outcome`
+    den Sentinel -1 traegt.
+    """
+    if "scores" not in step or "winner" not in step:
+        return float("nan")
+    if step.get("completed", True) is False:
+        return float("nan")
+    p = int(step["player"])
+    m = float(step["scores"][p]) - float(step["scores"][1 - p])
+    if m == 0.0:
+        return 1.0 if int(step["winner"]) == p else -1.0
+    return m
+
+
+def margin_now_of_step(step) -> float:
+    """Ast M: verbuchte Margin m_now des Record-Zustands aus Sicht des Ziehers
+    p = step["player"]: angezeigter Punktestand `players[p].score` minus
+    `players[1-p].score` (`serialize.rs` `state_to_json`, Feld "score" = `p.score`,
+    geklemmt). Alles andere (offene Strafleiste, Tiling der Runde, Kuenftiges,
+    Endwertung) ist Rest (par.4j "Rest-Margin und Krueckenabbau")."""
+    p = int(step["player"])
+    players = step["state"]["players"]
+    return float(players[p]["score"]) - float(players[1 - p]["score"])
+
+
 def window_cache_key(data_dir="data", files=None, *, value_target_variant="default",
                      encoder="flat", conjunction_head=False,
                      moon_target_source=None) -> WindowCacheKey:
@@ -740,6 +775,12 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _final_margin_key
     if _final_margin_key():
         cache_key_material += "+finalmargin_v1"
+    # Ast M (PREREG_entity_search_generations.md par.4j, M0): Zusatzfelder
+    # `margin_eff_final`/`margin_now`. Steht auch im BLOCK-Schluessel
+    # (`file_cache_key._margin_dist_key`). Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _margin_dist_key
+    if _margin_dist_key():
+        cache_key_material += "+margindist_v1"
     # E4-Arm (PREREG_v34_window.md par.3): Angebots-Bedarfs-Block, 48 Werte hinter
     # dem 888er-Basisvektor. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._supply_demand_key`), denn der Block traegt den Flachvektor.
@@ -1068,6 +1109,21 @@ class MosaicDataset(Dataset):
         self.final_margin = None
         from file_cache_key import _final_margin_key
         _final_margin_active = _final_margin_key()
+        # Ast M (`file_cache_key._margin_dist_key`): effektive Endmargin M* und
+        # verbuchte Margin m_now je Zustand. None = nicht aktiv; Tupel-Form dann
+        # unveraendert (Muster `final_margin`).
+        self.margin_eff_final = None
+        self.margin_now = None
+        # M1b (PREREG_entity_value_target.md par.4j): (lambda, p_root) je Zeile [N, 2],
+        # gesetzt NUR durch `prepare_margin_side_mix`; None = Tupel-Form unveraendert.
+        self.margin_side_mix = None
+        # M1c (PREREG_entity_value_target.md par.4j): rekonstruierter Partieindex und die
+        # 0/1-Maske des Margin-Wertverlusts der laufenden Epoche [N]; gesetzt NUR durch
+        # `set_value_subsample_epoch`; None = Tupel-Form unveraendert.
+        self.game_index = None
+        self.value_subsample_w = None
+        from file_cache_key import _margin_dist_key
+        _margin_dist_active = _margin_dist_key()
         # Klasse S/W: Policy-Masken der asymmetrischen Records, EINMAL je Bau
         # gelesen (dieselbe Quelle wie die beiden Cache-Schluessel).
         from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key
@@ -1277,6 +1333,15 @@ class MosaicDataset(Dataset):
                             f"Feld 'final_margin' -- der Cache wurde ohne den Knopf gebaut. "
                             f"Bloecke und Monolith mit gesetztem Knopf neu bauen.")
                     self.final_margin = torch.from_numpy(hf['final_margin'][:])
+                # Ast M: gleiche Regel wie E2 darueber.
+                if _margin_dist_active:
+                    if 'margin_eff_final' not in hf or 'margin_now' not in hf:
+                        raise RuntimeError(
+                            f"HDF5-Cache {cache_path_h5}: MOSAIC_CACHE_MARGIN_DIST=1, aber keine "
+                            f"Felder 'margin_eff_final'/'margin_now' -- der Cache wurde ohne den "
+                            f"Knopf gebaut. Bloecke und Monolith mit gesetztem Knopf neu bauen.")
+                    self.margin_eff_final = torch.from_numpy(hf['margin_eff_final'][:])
+                    self.margin_now = torch.from_numpy(hf['margin_now'][:])
                 # par.5d: Wertmaske der Wuerfelphase, gleiche Regel wie oben.
                 if _value_weights_active:
                     if 'value_weights' not in hf:
@@ -1330,6 +1395,12 @@ class MosaicDataset(Dataset):
                 # jeder .pt-Cache); defensiv wie der 2d-Guard darueber.
                 raise RuntimeError(
                     f"Alter .pt-Cache {cache_path_pt} passt zum '+finalmargin_v1'-Key -- das kann "
+                    f"eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
+            if _margin_dist_active:
+                # Ast M: wie der Guard darueber ("+margindist_v1" ist juenger als
+                # jeder .pt-Cache).
+                raise RuntimeError(
+                    f"Alter .pt-Cache {cache_path_pt} passt zum '+margindist_v1'-Key -- das kann "
                     f"eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
             if _value_weights_active:
                 # par.5d: wie der Guard darueber ("+maskdicephasevalue_v1" ist
@@ -1475,6 +1546,9 @@ class MosaicDataset(Dataset):
             # Nur bei gesetztem Knopf gesammelt; sonst None, kein Speicher, keine
             # Rechenzeit, Block-Inhalt byte-identisch.
             final_margin_l = [] if _final_margin_active else None
+            # Ast M: M* (geklemmt, Gleichstand +-1, NaN = unbekannt) und m_now, nur mit Knopf.
+            margin_eff_final_l = [] if _margin_dist_active else None
+            margin_now_l = [] if _margin_dist_active else None
             # par.5d: Wertgewicht je Record (0 = Wuerfelphase), nur mit Knopf.
             value_weights_l = [] if _value_weights_active else None
             # Task #11 Phase 2: Planes-Puffer NUR im 2D-Modus gesammelt (leere
@@ -1837,6 +1911,10 @@ class MosaicDataset(Dataset):
                         # entscheidet beim Verlust `wdl_outcome` (`winner`).
                         if final_margin_l is not None:
                             final_margin_l.append(final_margin_of_step(step))
+                        # Ast M: dieselbe Iteration, Listen bleiben synchron.
+                        if margin_eff_final_l is not None:
+                            margin_eff_final_l.append(effective_margin_of_step(step))
+                            margin_now_l.append(margin_now_of_step(step))
                         # par.5d: Wertgewicht in derselben Iteration wie die
                         # Wertziele darueber (Listen bleiben synchron).
                         if value_weights_l is not None:
@@ -2092,6 +2170,11 @@ class MosaicDataset(Dataset):
             final_margin_np = None
             if final_margin_l is not None:
                 final_margin_np = np.array(final_margin_l, dtype=np.float32); del final_margin_l
+            # Ast M: 1-D float32, ganze Punkte (exakt darstellbar), M* NaN = unbekannt.
+            margin_eff_final_np = margin_now_np = None
+            if margin_eff_final_l is not None:
+                margin_eff_final_np = np.array(margin_eff_final_l, dtype=np.float32); del margin_eff_final_l
+                margin_now_np = np.array(margin_now_l, dtype=np.float32); del margin_now_l
             value_weights_np = None
             if value_weights_l is not None:
                 value_weights_np = np.array(value_weights_l, dtype=np.float32); del value_weights_l
@@ -2147,6 +2230,9 @@ class MosaicDataset(Dataset):
                 hf.create_dataset('ranking_mask',         data=ranking_mask_np,  **CACHE_COMPRESSION)
                 if final_margin_np is not None:
                     hf.create_dataset('final_margin',     data=final_margin_np,  **CACHE_COMPRESSION)
+                if margin_eff_final_np is not None:
+                    hf.create_dataset('margin_eff_final', data=margin_eff_final_np, **CACHE_COMPRESSION)
+                    hf.create_dataset('margin_now',       data=margin_now_np,       **CACHE_COMPRESSION)
                 if value_weights_np is not None:
                     hf.create_dataset('value_weights',    data=value_weights_np, **CACHE_COMPRESSION)
                 if planes_np is not None:
@@ -2195,6 +2281,9 @@ class MosaicDataset(Dataset):
             self.ranking_mask        = torch.from_numpy(ranking_mask_np)
             if final_margin_np is not None:
                 self.final_margin    = torch.from_numpy(final_margin_np)
+            if margin_eff_final_np is not None:
+                self.margin_eff_final = torch.from_numpy(margin_eff_final_np)
+                self.margin_now       = torch.from_numpy(margin_now_np)
             if value_weights_np is not None:
                 self.value_weights   = torch.from_numpy(value_weights_np)
             # `self._planes_h5_path` wurde oben bereits gesetzt (RAM-Fix) --
@@ -2358,6 +2447,56 @@ class MosaicDataset(Dataset):
             self.values = torch.where(mask_col, mixed, self.values)
         return frac
 
+    def prepare_margin_side_mix(self, lams) -> float:
+        """M1b (PREREG_entity_value_target.md par.4j, "Suchwert-Beimischung"): legt
+        `self.margin_side_mix` [N, 2] = (lambda, p_root) an, das `__getitem__`/`get_batch`
+        hinter `margin_now` anhaengen und `margin_dist.margin_dist_loss(side_mix=...)` liest.
+
+        lambda = `lams[round - 1]` (Gewicht des Ausgangs, par.4e), aber 1.0 wo
+        `root_q_mask` 0 ist (Zeile ohne Suchwert). p_root = (root_q + 1) / 2, weil
+        `self.root_q` im Cache auf [-1,1] liegt (siehe `apply_value_target_lambda`).
+        Die Zielfelder `values`/`values_wdl` bleiben unberuehrt.
+        Rueckgabe: Praesenz-Anteil von root_q wie `apply_value_target_lambda_by_round`."""
+        lams = [float(x) for x in lams]
+        if len(lams) != 5:
+            raise ValueError(f"margin side mix braucht 5 Werte (R1..R5), nicht {len(lams)}")
+        for x in lams:
+            if not (0.0 <= x <= 1.0):
+                raise ValueError(f"margin side mix: {x!r} ausserhalb [0,1]")
+        if getattr(self, "margin_eff_final", None) is None:
+            raise ValueError("margin side mix ohne Feld 'margin_eff_final' (MOSAIC_CACHE_MARGIN_DIST)")
+        n = len(self.margin_eff_final)
+        if n == 0:
+            self.margin_side_mix = torch.zeros(0, 2, dtype=torch.float32)
+            return 0.0
+        rounds = self.rounds.view(-1).long()
+        if bool(((rounds < 1) | (rounds > 5)).any()):
+            bad = sorted(set(int(r) for r in rounds[(rounds < 1) | (rounds > 5)].unique()))
+            raise ValueError(f"margin side mix: Runden ausserhalb 1..5 im Datensatz: {bad}")
+        has_q = self.root_q_mask.view(-1) > 0.5
+        lam = torch.tensor(lams, dtype=torch.float32)[rounds - 1]
+        lam = torch.where(has_q, lam, torch.ones_like(lam))
+        p_root = ((self.root_q.view(-1).float() + 1.0) / 2.0).clamp(0.0, 1.0)
+        p_root = torch.where(has_q, p_root, torch.zeros_like(p_root))
+        self.margin_side_mix = torch.stack([lam, p_root], dim=1).contiguous()
+        return float(has_q.float().mean().item())
+
+    def set_value_subsample_epoch(self, q: float, epoch: int, seed: int) -> float:
+        """M1c: Maske des Margin-Wertverlusts fuer EINE Epoche anlegen (je Epoche neu).
+
+        Der Partieindex wird beim ersten Aufruf aus der Zeilenreihenfolge rekonstruiert
+        (`margin_dist.reconstruct_game_index`, der Cache traegt keine game_id) und
+        gemerkt. `self.value_subsample_w` haengt `__getitem__`/`get_batch` hinter
+        `margin_side_mix` an. Rueckgabe: Anteil der gezaehlten Zeilen."""
+        from margin_dist import reconstruct_game_index, value_subsample_mask
+        if getattr(self, "margin_eff_final", None) is None:
+            raise ValueError("value subsample ohne Feld 'margin_eff_final' (MOSAIC_CACHE_MARGIN_DIST)")
+        if self.game_index is None:
+            self.game_index = reconstruct_game_index(self.rounds, self.margin_eff_final)
+        self.value_subsample_w = value_subsample_mask(self.game_index, q, epoch, seed)
+        n = len(self.value_subsample_w)
+        return float(self.value_subsample_w.mean().item()) if n else 0.0
+
     def _open_planes_h5(self):
         """Öffnet lazy einen HDF5-Handle für Pro-Index-Planes-Zugriff -- NUR
         genutzt, wenn `MOSAIC_PLANES_LAZY=1` gesetzt ist (`_maybe_load_planes_eager`);
@@ -2427,6 +2566,15 @@ class MosaicDataset(Dataset):
         # Knopf (`final_margin is None`) bleibt die Tupel-Form die bisherige.
         if self.final_margin is not None:
             base = base + (self.final_margin[idx],)
+        # Ast M: NUR mit aktivem Feld, hinter `final_margin`, vor `value_weights`.
+        if getattr(self, 'margin_eff_final', None) is not None:
+            base = base + (self.margin_eff_final[idx], self.margin_now[idx])
+        # M1b: NUR nach `prepare_margin_side_mix`, hinter `margin_now`, vor `value_weights`.
+        if getattr(self, 'margin_side_mix', None) is not None:
+            base = base + (self.margin_side_mix[idx],)
+        # M1c: NUR nach `set_value_subsample_epoch`, hinter `margin_side_mix`.
+        if getattr(self, 'value_subsample_w', None) is not None:
+            base = base + (self.value_subsample_w[idx],)
         # par.5d: Wertgewicht NUR mit aktivem Feld, als allerletztes Element
         # (hinter `final_margin`); train.py trennt es zuerst ab.
         if self.value_weights is not None:
@@ -2475,6 +2623,15 @@ class MosaicDataset(Dataset):
         # E2-Arm: wie in `__getitem__`, nur mit aktivem Feld, als letztes Element.
         if self.final_margin is not None:
             base = base + (take(self.final_margin),)
+        # Ast M: wie in `__getitem__`.
+        if getattr(self, 'margin_eff_final', None) is not None:
+            base = base + (take(self.margin_eff_final), take(self.margin_now))
+        # M1b: wie in `__getitem__`.
+        if getattr(self, 'margin_side_mix', None) is not None:
+            base = base + (take(self.margin_side_mix),)
+        # M1c: wie in `__getitem__`.
+        if getattr(self, 'value_subsample_w', None) is not None:
+            base = base + (take(self.value_subsample_w),)
         # par.5d: wie in `__getitem__`, als allerletztes Element.
         if self.value_weights is not None:
             base = base + (take(self.value_weights),)

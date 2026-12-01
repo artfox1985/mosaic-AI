@@ -30,7 +30,8 @@ from supply_demand_features import append_supply_demand
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
                           reach_target_k1_active, reach_buffer_mode)
 from config import (INPUT_SIZE, NUM_ACTIONS, HIDDEN_SIZE,
-                    POINTS_DIST_BINS)
+                    POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX,
+                    FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K)
 
 
 def _special_planes_off() -> bool:
@@ -1498,7 +1499,17 @@ RANKING_CACHE_FIELDS = ("ranking_action_ids", "ranking_child_q", "ranking_mask")
 # (Skalar-Regressionskopf auf `values`, MSE); "wdl" ist der neue
 # 2-Logit-Softmax-Klassifikationskopf auf `values_wdl`, Kreuzentropie mit
 # weichen Labels (siehe `MosaicNet`/`Mosaic2DNet`).
-VALUE_HEAD_VARIANTS = ("tanh", "wdl")
+# "margin" (Ast M, PREREG_entity_search_generations.md par.4j): Verteilung der
+# Endmargin bzw. ihres offenen Rests ueber ganze Punkte, Kreuzentropie; `value`
+# bleibt 2*P(Sieg)-1, gelesen aus der Verteilung (siehe `Mosaic2DNet.forward`).
+VALUE_HEAD_VARIANTS = ("tanh", "wdl", "margin")
+# Ast M: Zielgroesse des Margin-Kopfs. "rest" = offener Rest M* - m_now (m_now =
+# verbuchte Differenz der angezeigten Punktestaende, im Graphen aus dem
+# Flachvektor), "end" = Endmargin M* selbst (Kontrollarm in M1).
+MARGIN_TARGETS = ("rest", "end")
+# Ast M: welcher Blattwert unter dem Namen `value` ausgegeben wird. "p" =
+# P(x > 0) + 0,5 P(x = 0), "eu" = 0,5 + E[u(x)] (par.4j "Option E[u]").
+MARGIN_LEAF_MODES = ("p", "eu")
 
 # rtv-Ablation Phase 1 (Task #84, 2026-07-24): Trainings-Varianten, die den
 # `round_transition_value`-Override beim Target-Bau ignorieren -- OHNE neues
@@ -1689,10 +1700,25 @@ def value_head_variant_from_state(state: dict) -> str:
     (Ausgabebreite 2, rohe Logits -- Softmax passiert erst in `forward`, siehe
     dortigen Kommentar). Alt-Checkpoints (kein solcher Key, oder Breite 1)
     liefern 'tanh' und bleiben dadurch unveraendert ladbar/exportierbar."""
+    # Ast M: der Margin-Kopf traegt seine Bereiche als Puffer (`margin_k_range`).
+    if "margin_k_range" in state:
+        return "margin"
     w = state.get("value_head.2.weight")
     if w is None:
         return "tanh"
     return "wdl" if int(w.shape[0]) == 2 else "tanh"
+
+
+def margin_head_kwargs_from_state(state: dict) -> dict:
+    """Ast M: Konstruktorargumente des Margin-Kopfs AUS DEM CHECKPOINT (Puffer
+    `margin_k_range`, `margin_residual`, `margin_leaf_mode`). Leer fuer jeden
+    anderen Kopf, damit Bestands-Checkpoints dieselben kwargs bekommen wie bisher."""
+    if "margin_k_range" not in state:
+        return {}
+    ks = state["margin_k_range"]
+    return {"margin_k_min": int(ks[0]), "margin_k_max": int(ks[-1]),
+            "margin_target": "rest" if bool(int(state["margin_residual"])) else "end",
+            "margin_leaf_mode": MARGIN_LEAF_MODES[int(state["margin_leaf_mode"])]}
 
 
 def encoder_from_state_dict(state: dict) -> str:
@@ -1738,13 +1764,22 @@ class Mosaic2DNet(nn.Module):
                  policy_hidden=256, value_hidden=64, points_dist_bins=POINTS_DIST_BINS,
                  planes_channels=NUM_PLANES_CHANNELS, conv_channels=48, conv_layers=2,
                  opp_points_head=False, moon_head=False,
-                 value_head_variant="tanh"):
+                 value_head_variant="tanh",
+                 margin_k_min=MARGIN_K_MIN, margin_k_max=MARGIN_K_MAX,
+                 margin_target="rest", margin_leaf_mode="p"):
         super().__init__()
         if value_head_variant not in VALUE_HEAD_VARIANTS:
             raise ValueError(
                 f"Unbekannter value_head_variant={value_head_variant!r} -- "
                 f"erlaubt: {VALUE_HEAD_VARIANTS}"
             )
+        if value_head_variant == "margin":
+            if margin_target not in MARGIN_TARGETS:
+                raise ValueError(f"margin_target={margin_target!r}, erlaubt: {MARGIN_TARGETS}")
+            if margin_leaf_mode not in MARGIN_LEAF_MODES:
+                raise ValueError(f"margin_leaf_mode={margin_leaf_mode!r}, erlaubt: {MARGIN_LEAF_MODES}")
+            if not (int(margin_k_min) < 0 < int(margin_k_max)):
+                raise ValueError(f"Margin-Bereiche {margin_k_min}..{margin_k_max} muessen 0 umschliessen")
         self.input_size = input_size
         self.planes_channels = planes_channels
 
@@ -1815,6 +1850,22 @@ class Mosaic2DNet(nn.Module):
                 nn.ReLU(),
                 nn.Linear(value_hidden, 2),
             )
+        elif self.value_head_variant == "margin":
+            # Ast M (par.4j): ein Logit je ganzem Punkt k in [k_min, k_max], Raender
+            # offen. Die Puffer machen den Checkpoint selbstbeschreibend
+            # (`margin_head_kwargs_from_state`): Bereiche, Zielgroesse (Rest oder
+            # Endmargin) und welcher Blattwert unter `value` ausgegeben wird.
+            ks = torch.arange(int(margin_k_min), int(margin_k_max) + 1, dtype=torch.float32)
+            self.value_head = nn.Sequential(
+                nn.Linear(hidden_size, value_hidden),
+                nn.ReLU(),
+                nn.Linear(value_hidden, int(ks.numel())),
+            )
+            self.register_buffer("margin_k_range", ks)
+            self.register_buffer("margin_residual",
+                                 torch.tensor(1 if margin_target == "rest" else 0, dtype=torch.long))
+            self.register_buffer("margin_leaf_mode",
+                                 torch.tensor(MARGIN_LEAF_MODES.index(margin_leaf_mode), dtype=torch.long))
         else:
             self.value_head = nn.Sequential(
                 nn.Linear(hidden_size, value_hidden),
@@ -1862,6 +1913,8 @@ class Mosaic2DNet(nn.Module):
             names.append("points_dist")
         if self.value_head_variant == "wdl":
             names.append("value_wdl_logits")
+        if self.value_head_variant == "margin":
+            names += ["margin_logits", "value_p", "value_eu"]
         if self.has_opp_points_head:
             names.append("opp_points")
         return names
@@ -1958,10 +2011,13 @@ class Mosaic2DNet(nn.Module):
         # raus (`value_wdl_logits`), fuer die Kreuzentropie in train.py.
         value_raw = self.value_head(shared)
         value_wdl_logits = None
+        margin_heads = None
         if self.value_head_variant == "wdl":
             value_wdl_logits = value_raw
             p_win = torch.softmax(value_wdl_logits, dim=-1)[:, 1:2]
             value_out = 2.0 * p_win - 1.0
+        elif self.value_head_variant == "margin":
+            value_out, margin_heads = self._margin_value(value_raw, x_flat)
         else:
             value_out = value_raw
 
@@ -1973,9 +2029,39 @@ class Mosaic2DNet(nn.Module):
             heads["points_dist"] = pts_logits
         if value_wdl_logits is not None:
             heads["value_wdl_logits"] = value_wdl_logits
+        if margin_heads is not None:
+            heads.update(margin_heads)
         if self.has_opp_points_head:
             heads["opp_points"] = self.opp_points_head(shared)
         return tuple(heads[n] for n in self.output_names())
+
+    def margin_now_from_flat(self, x_flat):
+        """Ast M: verbuchte Margin m_now = Punktestand Ego minus Gegner, aus dem
+        Flachvektor (Stellen `config.FLAT_EGO_SCORE_INDEX`/`FLAT_OPP_SCORE_INDEX`,
+        Skala `FLAT_SCORE_SCALE`). Gerundet, weil der Punktestand ganzzahlig ist und
+        der Cache den Flachvektor als fp16 haelt (score/100 traegt dort bis ~2,0 eine
+        Aufloesung unter 0,01). Ergebnis [B, 1]."""
+        ego = torch.round(x_flat[:, FLAT_EGO_SCORE_INDEX:FLAT_EGO_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
+        opp = torch.round(x_flat[:, FLAT_OPP_SCORE_INDEX:FLAT_OPP_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
+        return ego - opp
+
+    def _margin_value(self, logits, x_flat):
+        """Ast M (par.4j): aus den Logits je Bereich k die Siegwahrscheinlichkeit.
+
+        x_k = m_now + k (Rest-Kopf) bzw. x_k = k (Endmargin-Kopf);
+        V_P = Summe p_k (1[x_k > 0] + 0,5 1[x_k = 0]),
+        V_EU = Summe p_k sigmoid(MARGIN_UTILITY_K x_k) = 0,5 + E[u(x)].
+        `value` = 2 V - 1 mit V nach `margin_leaf_mode`, dieselbe Skala wie der
+        WDL-Kopf (`(v+1)/2` liest P(Sieg))."""
+        probs = torch.softmax(logits, dim=-1)
+        ks = self.margin_k_range.to(probs.dtype).view(1, -1)
+        m_now = self.margin_now_from_flat(x_flat).to(probs.dtype)
+        x = ks + m_now * self.margin_residual.to(probs.dtype)
+        win = (x > 0).to(probs.dtype) + 0.5 * (x == 0).to(probs.dtype)
+        v_p = (probs * win).sum(dim=-1, keepdim=True)
+        v_eu = (probs * torch.sigmoid(MARGIN_UTILITY_K * x)).sum(dim=-1, keepdim=True)
+        v = torch.where(self.margin_leaf_mode == 0, v_p, v_eu)
+        return 2.0 * v - 1.0, {"margin_logits": logits, "value_p": v_p, "value_eu": v_eu}
 
 
 def named_outputs(model, out) -> dict:
@@ -2131,7 +2217,8 @@ def checkpoint_model_kwargs(state: dict) -> dict:
     return dict(points_dist_bins=points_dist_bins_from_state(state),
                 opp_points_head=opp_points_head_present(state),
                 moon_head=moon_head_present(state),
-                value_head_variant=value_head_variant_from_state(state))
+                value_head_variant=value_head_variant_from_state(state),
+                **margin_head_kwargs_from_state(state))
 
 
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,

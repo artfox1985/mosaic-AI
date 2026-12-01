@@ -1,0 +1,49 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Ast M, Stufe M1 (evaluations/PREREG_entity_search_generations.md par.4j, M1-Regel): Kaltstart nach models/entity_g1_k12.recipe.json (gleiche Daten, gleicher Val-Satz, gleiche Netzform, lr 5e-5 cosine), aber Wertkopf als Margin-Verteilung (--value-head margin, 101 Bereiche ganzer Punkte, Raender offen) und wie par.4e nur 2 Epochen mit lr_t_max 12, Epochen-Modelle gespeichert, kein Modell-Snapshot. Kein Suchwert im Ziel (value_target_lambda 1.0; der Margin-Verlust liest values/values_wdl ohnehin nicht). Cache mit MOSAIC_CACHE_MARGIN_DIST=1 (setzt train.py selbst aus --value-head margin): Monolith data/.cache_d4872bcafb95.h5 (Trainingsanteil data/window_entity_g1_k12_train.txt, 1.850 Dateien; Schluessel ohne den Knopf waere der g1-Monolith 12336db4c86e), Val-Cache .cache_838a7663841f.h5 (150 Tessa-Dateien). Klassen rest (primaer) und end (Kontrolle). Aufruf je Klasse und Seed: python -X utf8 -u train.py --recipe models/entity_margin_m1.recipe.json --class <rest|end> --name entity-margin<rest|end>-s<seed> --seed <1|2>",
+  "common": {
+    "epochs": 2,
+    "val_frac": 0.075,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "cache_file": "data/.cache_d4872bcafb95.h5",
+    "file_list": "data/window_entity_g1_k12.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_DATA_EXCLUDE": "selfplay_v29-b11-probe_|selfplay_depth|selfplay_s4states|selfplay_tor2a|selfplay_probe-|selfplay_x35|selfplay_x35e2",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_v35-b16-policy-s400-k12_"
+  },
+  "classes": {
+    "rest": {
+      "description": "Arm Rest (primaer): der Kopf sagt den offenen Rest M* - m_now voraus, m_now = Differenz der angezeigten Punktestaende im Graphen aus dem Flachvektor (par.4j).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest"
+    },
+    "end": {
+      "description": "Arm End (Kontrolle): der Kopf sagt die Endmargin M* selbst voraus, x_k = k (par.4j).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "end"
+    }
+  }
+}

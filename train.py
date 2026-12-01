@@ -208,6 +208,10 @@ from neural_net import (
 # Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
 from margin_thresholds import MARGIN_THRESHOLDS, initial_log_scale, margin_threshold_loss
 from file_cache_key import _final_margin_key
+# Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
+from file_cache_key import _margin_dist_key
+from margin_dist import margin_dist_loss
+from config import MARGIN_K_MIN, MARGIN_K_MAX
 
 
 # ── Lauf-Manifest + Korpus-Log (#64 Teil 2, Phase 2b, 2026-07-22) ───────────
@@ -421,6 +425,11 @@ class LossSetup:
     # keine Rechenzeit, Batch-Tupel unveraendert) -- Bestand byte-identisch.
     margin_log_scale: object = None
     margin_threshold_weight: float = 0.0
+    # Ast M (`--value-head margin`, margin_dist.py): (k_min, k_max, residual) oder
+    # None = AUS. Mit Wert haengen `margin_eff_final`/`margin_now` im Batch (hinter
+    # `final_margin`, vor dem Wertgewicht), und der Wertverlust ist die
+    # Kreuzentropie ueber die Margin-Bereiche.
+    margin_dist: object = None
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup) -> dict:
@@ -452,6 +461,22 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         if getattr(dataset, "value_weights", None) is not None:
             s_value_w = _batch[-1]
             _batch = _batch[:-1]
+        # M1b: (lambda, p_root) steht hinter m_now, vor dem Wertgewicht; nur nach
+        # `prepare_margin_side_mix` (--value-head margin mit --value-target-lambda-by-round).
+        # M1c: 0/1-Maske des Margin-Wertverlusts, hinter (lambda, p_root).
+        s_value_sub = None
+        if getattr(dataset, "value_subsample_w", None) is not None:
+            s_value_sub = _batch[-1].to(device).float().view(-1)
+            _batch = _batch[:-1]
+        s_margin_mix = None
+        if getattr(dataset, "margin_side_mix", None) is not None:
+            s_margin_mix = _batch[-1].to(device).float()
+            _batch = _batch[:-1]
+        # Ast M: M* und m_now stehen hinter `final_margin`, vor dem Wertgewicht.
+        s_margin_eff = s_margin_now = None
+        if getattr(dataset, "margin_eff_final", None) is not None:
+            s_margin_eff, s_margin_now = _batch[-2].to(device).float(), _batch[-1].to(device).float()
+            _batch = _batch[:-2]
         s_final_margin = None
         if loss_setup.margin_log_scale is not None:
             s_final_margin = _batch[-1]
@@ -644,7 +669,23 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         # (current_metric weiter unten) ist damit NUR arm-INTERN fuer die
         # Checkpoint-Auswahl vergleichbar, NICHT zwischen tanh- und
         # wdl-Laeufen (siehe Kommentar an der current_metric-Stelle).
-        if pred_value_wdl_logits is not None:
+        if loss_setup.margin_dist is not None:
+            # Ast M (par.4j): Kreuzentropie ueber die Margin-Bereiche gegen M* bzw.
+            # den Rest M* - m_now, maskiert mit wdl_outcome >= 0 und gewichtet mit
+            # `rw` wie der hard-only-Zweig darunter. M1b: mit `s_margin_mix`
+            # zerlegte Kreuzentropie (Seite gegen root_q gemischt, lambda je Runde);
+            # ohne (None) der M1-Verlust unveraendert.
+            _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
+            # M1c: die Stichprobenmaske wirkt NUR hier (Policy und andere Koepfe
+            # behalten `rw`), als 0/1-Faktor ohne Hochskalierung; Nenner bleibt die
+            # maskierte Gewichtssumme wie im Bestand.
+            _rw_m = rw
+            if s_value_sub is not None:
+                _rw_m = s_value_sub if rw is None else rw * s_value_sub
+            v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
+                                         s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
+                                         side_mix=s_margin_mix)
+        elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
             # Task #34 Audit 2026-08-05 (`--wdl-hard-only`): `values_wdl`
             # ist TD-geblendet mit `bootstrap_value` -- und der stammt aus
@@ -781,6 +822,12 @@ def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tup
     `planes` kommt bei 2D voran und ggf. bitgepackt."""
     if getattr(dataset, "value_weights", None) is not None:
         batch = batch[:-1]
+    if getattr(dataset, "value_subsample_w", None) is not None:  # M1c
+        batch = batch[:-1]
+    if getattr(dataset, "margin_side_mix", None) is not None:  # M1b
+        batch = batch[:-1]
+    if getattr(dataset, "margin_eff_final", None) is not None:  # Ast M
+        batch = batch[:-2]
     if loss_setup.margin_log_scale is not None:
         batch = batch[:-1]
     if encoder == "2d":
@@ -827,6 +874,17 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 if getattr(val_dataset, "value_weights", None) is not None:
                     v_value_w = _v_batch[-1]
                     _v_batch = _v_batch[:-1]
+                # M1b und Ast M: wie im Trainingsdurchgang.
+                if getattr(val_dataset, "value_subsample_w", None) is not None:  # M1c, nie gesetzt
+                    _v_batch = _v_batch[:-1]
+                v_margin_mix = None
+                if getattr(val_dataset, "margin_side_mix", None) is not None:
+                    v_margin_mix = _v_batch[-1].to(device).float()
+                    _v_batch = _v_batch[:-1]
+                v_margin_eff = v_margin_now = None
+                if getattr(val_dataset, "margin_eff_final", None) is not None:
+                    v_margin_eff, v_margin_now = _v_batch[-2].to(device).float(), _v_batch[-1].to(device).float()
+                    _v_batch = _v_batch[:-2]
                 v_final_margin = None
                 if loss_setup.margin_log_scale is not None:
                     v_final_margin = _v_batch[-1]
@@ -906,7 +964,13 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 # Checkpoint-Auswahl, siehe Kommentar an der v_loss-Stelle
                 # oben im Trainingsblock). Der arm-uebergreifend
                 # vergleichbare Wert ist der Brier-Score weiter unten.
-                if v_pred_value_wdl_logits is not None:
+                if loss_setup.margin_dist is not None:
+                    # Ast M: Val-Verlust = derselbe Verlust wie im Training.
+                    _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
+                    v_v_loss, _ = margin_dist_loss(_vheads["margin_logits"], v_margin_eff,
+                                                   v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
+                                                   _m_resid, v_rw, side_mix=v_margin_mix)
+                elif v_pred_value_wdl_logits is not None:
                     v_logit_diff = v_pred_value_wdl_logits[:, 1] - v_pred_value_wdl_logits[:, 0]
                     v_wdl_target = v_targets_v_wdl.view(-1)
                     # `--wdl-hard-only`: Val-Loss konsistent zum Trainings-
@@ -974,7 +1038,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 # Groessen wie der Loss oben, daher intern konsistent, aber
                 # NICHT direkt mit dem 'tanh'-R² vergleichbar (andere
                 # Zielgroesse).
-                if v_pred_value_wdl_logits is not None:
+                if v_pred_value_wdl_logits is not None or loss_setup.margin_dist is not None:
                     v_p_win = (v_pred_v + 1.0) * 0.5
                     v_sum += v_targets_v_wdl.sum().item()
                     v_sumsq += (v_targets_v_wdl ** 2).sum().item()
@@ -1177,6 +1241,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
           margin_thresholds=False, margin_threshold_weight=1.0,
+          margin_target="rest", margin_leaf_mode="p", margin_value_subsample_q=1.0,
           weight_average="none", weight_average_decay=0.75,
           weight_average_from_epoch=2, weight_average_select="final",
           entity_d_model=48, entity_layers=2, entity_heads=4):
@@ -1266,6 +1331,26 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                  f"(Flag {bool(margin_thresholds)}, Umgebung {_final_margin_key()}). Der "
                  "Cache-Knopf gehoert genau zum E2-Arm: Flag setzen (train.py setzt die "
                  "Variable dann selbst) oder die Variable entfernen.")
+    # Ast M (par.4j): Kopf und Cache-Knopf gehoeren zusammen (Muster E2); der
+    # Margin-Kopf hat keinen WDL-Logit, also kein E2 daneben. lambda je Runde
+    # (--value-target-lambda-by-round) mischt beim Margin-Kopf NUR die Seite der
+    # zerlegten Kreuzentropie (M1b, PREREG_entity_value_target.md par.4j); der Skalar
+    # --value-target-lambda greift dort nicht.
+    if (value_head == "margin") != _margin_dist_key():
+        sys.exit("❌ --value-head margin und MOSAIC_CACHE_MARGIN_DIST passen nicht zusammen "
+                 f"(Kopf {value_head!r}, Umgebung {_margin_dist_key()}). train.py setzt die "
+                 "Variable selbst aus --value-head margin; von aussen gesetzt ohne den Kopf ist "
+                 "sie ein Fehler.")
+    if value_head != "margin" and float(margin_value_subsample_q) != 1.0:
+        sys.exit("❌ --margin-value-subsample-q gilt nur mit --value-head margin (M1c, par.4j).")
+    if value_head == "margin":
+        if margin_thresholds:
+            sys.exit("❌ --value-head margin und --margin-thresholds schliessen sich aus.")
+        if not (0.0 < float(margin_value_subsample_q) <= 1.0):
+            sys.exit(f"❌ --margin-value-subsample-q {margin_value_subsample_q!r} ausserhalb (0, 1].")
+        if margin_target not in ("rest", "end") or margin_leaf_mode not in ("p", "eu"):
+            sys.exit(f"❌ --margin-target {margin_target!r} / --margin-leaf-mode "
+                     f"{margin_leaf_mode!r} ungueltig.")
     # PREREG_ownership_corpus.md §3.4: additiver Datei-Zugang, hart validiert
     # WIE die anderen CLI-Args oben -- ein Tippfehler im Pfad soll sofort
     # abbrechen, nicht still 0 zusaetzliche Dateien finden.
@@ -1546,6 +1631,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                     recipe_info.get("class"), recipe_info.get("overrides")))
     if _recipe_block is not None and recipe_info.get("engine_config_check") is not None:
         _recipe_block["engine_config_check"] = recipe_info["engine_config_check"]
+    # Ast M (par.4j): Ziel, Blattwert und Bereiche des Margin-Kopfs, nur mit diesem Kopf
+    # (Manifeste aller anderen Laeufe bleiben in ihren Schluesseln unveraendert).
+    if value_head == "margin":
+        _cli_args.update({"margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode,
+                          "margin_k_range": [MARGIN_K_MIN, MARGIN_K_MAX],
+                          "margin_value_subsample_q": float(margin_value_subsample_q)})
     write_train_manifest(version_name, _cli_args, corpus_composition(_manifest_files), _run_timestamp,
                           policy_carriers=policy_carrier_report(_manifest_files, _SELFPLAY_FILENAME_RE),
                           recipe=_recipe_block)
@@ -1644,6 +1735,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         return
     # E2-Arm: das Feld MUSS da sein (der Lader bricht sonst schon ab); hier die
     # Ansage, auf wie vielen Zustaenden der Term ueberhaupt greift.
+    if value_head == "margin":
+        # Ast M: Feld MUSS da sein (der Lader bricht sonst schon ab); Ansage der Grundmenge.
+        if dataset.margin_eff_final is None:
+            sys.exit("❌ --value-head margin: Trainings-Datensatz ohne Feld 'margin_eff_final'.")
+        _md_ok = (torch.isfinite(dataset.margin_eff_final.reshape(-1))
+                  & (dataset.wdl_outcome.reshape(-1) >= 0.0))
+        print(f"🧪 Ast M: Margin-Kopf, Ziel {margin_target!r}, Bereiche {MARGIN_K_MIN}..{MARGIN_K_MAX} "
+              f"(Raender offen), Blattwert {margin_leaf_mode!r} -- gueltiges M* auf "
+              f"{int(_md_ok.sum())} von {len(dataset)} Trainings-Zustaenden.", flush=True)
     if margin_thresholds:
         if dataset.final_margin is None:
             sys.exit("❌ --margin-thresholds: Trainings-Datensatz ohne Feld 'final_margin'.")
@@ -1666,7 +1766,21 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # den Misch-Anteil dokumentiert, auch als Baseline-Referenz).
     _lambda_mix_wdl = (value_head == "wdl")
     _lambda_mix_field = "values_wdl" if _lambda_mix_wdl else "values"
-    if value_target_lambda_by_round is not None:
+    # Ast M (par.4j "Suchwert im Ziel von Ast M"): der Margin-Verlust liest weder
+    # `values` noch `values_wdl`; die Mischaufrufe entfallen, damit kein Log einen Mix
+    # behauptet, der nichts trainiert. M1b: mit --value-target-lambda-by-round wird
+    # (lambda, p_root) je Zeile angelegt und NUR die Seite der zerlegten
+    # Kreuzentropie gemischt (margin_dist.py); ohne das Flag der M1-Verlust.
+    if value_head == "margin" and value_target_lambda_by_round is not None:
+        train_root_q_frac = dataset.prepare_margin_side_mix(value_target_lambda_by_round)
+        print(f"🧪 Ast M / M1b: Seite der Margin-Kreuzentropie gegen root_q gemischt, λ je Runde "
+              f"R1..R5 = {value_target_lambda_by_round} (Zeilen ohne root_q: λ=1) -- "
+              f"{train_root_q_frac*100:.1f}% der Trainings-Samples haben root_q.")
+    elif value_head == "margin":
+        train_root_q_frac = None
+        print(f"ℹ️  Ast M: Margin-Kopf ({margin_target}), --value-target-lambda "
+              f"{value_target_lambda} greift NICHT (kein Suchwert im Ziel, par.4j).")
+    elif value_target_lambda_by_round is not None:
         train_root_q_frac = dataset.apply_value_target_lambda_by_round(
             value_target_lambda_by_round, wdl=_lambda_mix_wdl)
         print(f"🧪 λ je Runde R1..R5 = {value_target_lambda_by_round} auf Zielfeld "
@@ -1691,16 +1805,25 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         val_dataset = MosaicDataset(str(DATA_DIR), files=val_files, value_target_variant=value_target_variant,
                                     encoder=encoder, conjunction_head=False,
                                     moon_target_source=moon_target_source)
-        if value_target_lambda_by_round is not None:
+        if value_head == "margin" and value_target_lambda_by_round is not None:
+            if val_dataset.margin_eff_final is None:
+                sys.exit("❌ --value-head margin: Val-Datensatz ohne Feld 'margin_eff_final'.")
+            val_root_q_frac = val_dataset.prepare_margin_side_mix(value_target_lambda_by_round)
+            print(f"   Val-root_q-Anteil (M1b, Seite gemischt): {val_root_q_frac*100:.1f}%")
+        elif value_head == "margin":
+            val_root_q_frac = None
+        elif value_target_lambda_by_round is not None:
             val_root_q_frac = val_dataset.apply_value_target_lambda_by_round(
                 value_target_lambda_by_round, wdl=_lambda_mix_wdl)
         else:
             val_root_q_frac = val_dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
+        if value_head == "margin" and val_dataset.margin_eff_final is None:
+            sys.exit("❌ --value-head margin: Val-Datensatz ohne Feld 'margin_eff_final'.")
         if margin_thresholds and val_dataset.final_margin is None:
             sys.exit("❌ --margin-thresholds: Val-Datensatz ohne Feld 'final_margin'.")
         print(f"   Val-Split: {len(train_files)} Trainings-Dateien / {len(val_files)} Val-Dateien "
               f"({len(dataset):,} / {len(val_dataset):,} Züge)")
-        if value_target_lambda < 1.0:
+        if value_target_lambda < 1.0 and val_root_q_frac is not None:
             print(f"   Val-root_q-Anteil (gemischt auf '{_lambda_mix_field}'): {val_root_q_frac*100:.1f}%")
 
     # drop_last=True: ohne das kann die letzte Batch einer Epoche zufällig auf
@@ -1809,16 +1932,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               f"ist damit NICHT gegen einen 'tanh'-Lauf vergleichbar (andere Loss-EINHEIT, "
               f"siehe Kommentar an der current_metric-Stelle) -- Value-Brier-Score (unten) "
               f"ist die arm-uebergreifend vergleichbare Kennzahl.")
+    elif value_head == "margin":
+        print(f"   Value-Kopf    : margin (Ast M, par.4j) -- Verteilung ueber "
+              f"{MARGIN_K_MAX - MARGIN_K_MIN + 1} Bereiche, Ziel {margin_target!r}, "
+              f"`value` = 2*V-1 mit V nach Blattwert {margin_leaf_mode!r}; Brier wie beim WDL-Kopf.")
     else:
         print(f"   Value-Kopf    : tanh (Bestandsverhalten) -- Skalar-Regression, MSE auf "
               f"`values`.")
+    # Ast M: Bauform des Margin-Kopfs; fuer jeden anderen Kopf leer (Bestand unveraendert).
+    _margin_kwargs = ({"margin_k_min": MARGIN_K_MIN, "margin_k_max": MARGIN_K_MAX,
+                       "margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode}
+                      if value_head == "margin" else {})
     if model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
                                 moon_head=moon_head,
                                 value_head_variant=value_head,
                                 d_model=entity_d_model, entity_layers=entity_layers,
-                                entity_heads=entity_heads)
+                                entity_heads=entity_heads, **_margin_kwargs)
         print(f"🧩 Encoder: 'entity' (MosaicEntityNet -- Attention ueber die 36 Zellen, "
               f"d_model={entity_d_model}, Schichten={entity_layers}, Koepfe={entity_heads}; "
               f"Daten wie '2d')")
@@ -1826,7 +1957,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         model = Mosaic2DNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                             points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
                             moon_head=moon_head,
-                            value_head_variant=value_head)
+                            value_head_variant=value_head, **_margin_kwargs)
 
     # Warm Start? (Existenz von load_path wurde oben bereits hart validiert)
     if load_version:
@@ -2130,6 +2261,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         mse_loss=mse_loss,
         margin_log_scale=margin_log_scale,
         margin_threshold_weight=(margin_threshold_weight if margin_thresholds else 0.0),
+        margin_dist=((MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+                     if value_head == "margin" else None),
     )
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
     # Alles, was die Schleife von Epoche zu Epoche traegt, steht in diesen
@@ -2171,6 +2304,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if margin_thresholds:
         _resume_fingerprint["margin_thresholds"] = True
         _resume_fingerprint["margin_threshold_weight"] = margin_threshold_weight
+    # Ast M: nur mit Margin-Kopf im Fingerabdruck (value_head steht schon drin).
+    if value_head == "margin":
+        _resume_fingerprint["margin_target"] = margin_target
+        _resume_fingerprint["margin_leaf_mode"] = margin_leaf_mode
+        if float(margin_value_subsample_q) != 1.0:  # M1c; q = 1 laesst den Abdruck wie bisher
+            _resume_fingerprint["margin_value_subsample_q"] = float(margin_value_subsample_q)
+        _resume_fingerprint["margin_k_range"] = [MARGIN_K_MIN, MARGIN_K_MAX]
     # Code-Review 2 (2026-10-02) Befund 6: diese Knoepfe aendern Verlust oder Kopfform, standen aber
     # nicht im Fingerabdruck -- ein Resume mit geaenderten Verlust-Knoepfen blieb unbemerkt. Nach dem
     # E2-Muster nur, wenn sie vom Default abweichen: Zwischenstaende von Laeufen mit Defaults bleiben
@@ -2248,6 +2388,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
 
     for epoch in range(start_epoch, epochs):
         epoch_count_done = epoch + 1
+        # M1c (par.4j): Stichprobe der Zustaende je Partie fuer den Margin-Wertverlust,
+        # je Epoche neu aus (Partie, Epoche, Seed). Bei q = 1 kein Aufruf: Batch-Tupel
+        # und Verlust bleiben bitgleich zum Bestand.
+        if value_head == "margin" and float(margin_value_subsample_q) < 1.0:
+            _sub_frac = dataset.set_value_subsample_epoch(
+                float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))
+            print(f"🧪 M1c: Epoche {epoch + 1}, Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
+                  f"Trainingszeilen (q = {margin_value_subsample_q}, "
+                  f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
             n_batches, epoch, _mem_log_every, _loss_setup,
@@ -2942,6 +3091,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # bisherige). Die Skalen sind der Endstand; `_best`/`_brierbest` erben das
     # Feld per dict(checkpoint) -- ihr Epochenstand steht im Manifest
     # (epoch_history, margin_scale_points).
+    if value_head == "margin":
+        # Ast M: Dokumentationsfeld; massgeblich sind die Puffer im state_dict
+        # (`neural_net.margin_head_kwargs_from_state`).
+        checkpoint["margin_dist"] = {"target": margin_target, "leaf_mode": margin_leaf_mode,
+                                     "k_range": [MARGIN_K_MIN, MARGIN_K_MAX]}
+        if float(margin_value_subsample_q) != 1.0:
+            checkpoint["margin_dist"]["value_subsample_q"] = float(margin_value_subsample_q)
     if margin_log_scale is not None:
         checkpoint["margin_thresholds"] = {
             "thresholds_points": list(MARGIN_THRESHOLDS),
@@ -3582,6 +3738,25 @@ if __name__ == "__main__":
                              "(Gesamtfaktor value_weight * dieser Wert). 1.0 = der Term (Mittel ueber "
                              "fuenf BCEs, also dieselbe Einheit wie die eine BCE des Wertverlusts) wiegt "
                              "so viel wie der bestehende Wertterm. Nur mit --margin-thresholds wirksam.")
+    parser.add_argument("--margin-target", dest="margin_target", type=str, default="rest",
+                        choices=["rest", "end"],
+                        help="Ast M (PREREG_entity_search_generations.md par.4j), nur mit --value-head "
+                             "margin: 'rest' = der Kopf sagt den offenen Rest M* - m_now voraus (m_now "
+                             "= Differenz der angezeigten Punktestaende, im Graphen aus dem "
+                             "Flachvektor), 'end' = die Endmargin M* selbst (Kontrollarm in M1).")
+    parser.add_argument("--margin-value-subsample-q", dest="margin_value_subsample_q", type=float,
+                        default=1.0,
+                        help="M1c (PREREG_entity_value_target.md par.4j), nur mit --value-head margin: "
+                             "der Margin-Wertverlust zaehlt je Partie nur einen Anteil q der Zustaende, "
+                             "deterministisch aus (Partie, Epoche, Seed), jede Epoche neu; Partien aus "
+                             "der Zeilenreihenfolge rekonstruiert (margin_dist.reconstruct_game_index). "
+                             "Keine Hochskalierung der Gewichte. 1.0 = Bestand (bitgleich).")
+    parser.add_argument("--margin-leaf-mode", dest="margin_leaf_mode", type=str, default="p",
+                        choices=["p", "eu"],
+                        help="Ast M, nur mit --value-head margin: welcher Wert unter `value` "
+                             "ausgegeben wird, 'p' = P(x > 0) + 0,5 P(x = 0), 'eu' = 0,5 + E[u(x)] "
+                             "mit u = sigmoid(0,25 x) - 0,5. Beide stehen zusaetzlich als value_p "
+                             "und value_eu im Netz.")
 
     parser.add_argument("--cache-file", type=str, default=None,
                         help="Vorab gebauten Trainings-Cache BENUTZEN statt ihn hier seriell zu "
@@ -3648,6 +3823,9 @@ if __name__ == "__main__":
     # eine von aussen gesetzte Variable ohne Flag faengt train() mit Abbruch ab.
     if args.margin_thresholds:
         os.environ["MOSAIC_CACHE_FINAL_MARGIN"] = "1"
+    # Ast M: der Cache-Knopf folgt dem Kopf (Muster E2 darueber).
+    if args.value_head == "margin":
+        os.environ["MOSAIC_CACHE_MARGIN_DIST"] = "1"
     train(points_dist_bins=args.points_dist_bins, reinit_points_head=args.reinit_points_head,
           version_name=args.name, load_version=args.load, input_epoch=args.epochs,
           hidden_size=args.hidden, early_stop=not args.no_early_stop,
@@ -3678,6 +3856,8 @@ if __name__ == "__main__":
           recipe_info=_recipe_info,
           margin_thresholds=args.margin_thresholds,
           margin_threshold_weight=args.margin_threshold_weight,
+          margin_target=args.margin_target, margin_leaf_mode=args.margin_leaf_mode,
+          margin_value_subsample_q=args.margin_value_subsample_q,
           weight_average=args.weight_average,
           weight_average_decay=args.weight_average_decay,
           weight_average_from_epoch=args.weight_average_from_epoch,
