@@ -87,7 +87,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Stufe 0 fertig (K1-K8, Anker GRUEN, par.10); g1 = Epoche 1 (Arena gegen Epoche 7 ununterscheidbar), gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). Naechst: DAgger, Vorstufe Sims (par.6b). |
+| `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | g1 = Epoche 1, gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). DAgger gebaut; mit nachgelagerten Lehrer-Labels 7,62 statt 14,65 s je Partie, Records bytegleich (par.10.15). Naechst: DAgger-Korpus, Vorstufe Sims (par.6b). |
 
 ## ENTSCHIEDEN (130)
 

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: Stufe 0 fertig (K1-K8, Anker GRUEN, par.10); g1 = Epoche 1 (Arena gegen Epoche 7 ununterscheidbar), gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). Naechst: DAgger, Vorstufe Sims (par.6b). -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 = Epoche 1, gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). DAgger gebaut; mit nachgelagerten Lehrer-Labels 7,62 statt 14,65 s je Partie, Records bytegleich (par.10.15). Naechst: DAgger-Korpus, Vorstufe Sims (par.6b). -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -630,8 +630,71 @@ Kostenprofil par.10.12 (Agent); alle Gewinne HERLEITUNG, ungemessen.
   rund 7 s; g1 allein 4,19 s, Tessa allein 7,24 s (gleiche Grundmenge). Netzaufrufe je Partie 94.155
   (verdoppelt, erwartet), aber 1.449 µs je Aufruf statt 323 (g1 nativ) bzw. 555 (Tessa tract) allein:
   jeder Aufruf wird rund 3-mal langsamer, wenn beide Netze im selben Prozess laufen (Ursache
-  ungeprueft). 2.000 Partien waeren rund 11 h (HERLEITUNG). Rezept `models/entity_g1_dagger.recipe.json`
+  ungeprueft; geklaert in par.10.15: Mittel ueber beide Netze, Ursache Zwei-Gewichtssaetze-Konkurrenz). 2.000 Partien waeren rund 11 h (HERLEITUNG; nachgelagert rund 4,2 h, par.10.15). Rezept `models/entity_g1_dagger.recipe.json`
   (Seed-Basis 20267000), nicht gestartet.
+
+### par.10.15 DAgger-Kosten: Ursache und Beschleunigung (2026-12-01, Agent)
+
+**Messaufbau.** `tools/probes/selfplay_cost_profile.py` (im Prozess, Klasse policy-s400, Spec
+v35-b16 beidseits, @400, Lehrer @400, chunk = Partien, Seed-Basis 20269300), neue Zaehler je
+geladenem Netz (`profiling.rs` `NetCallStats`: Aufrufe, Zeilen, Zeit, Batch-Histogramm) und
+Tiling-Cache-Treffer. Artefakte `evaluations/artifacts/dagger_cost_diagnosis/`. Einheit
+"us je Aufruf" = Netzzeit je `Net::eval*`-Aufruf dieses Netzes, gemittelt ueber alle Aufrufe
+aller Partien; "s je Partie" = Wanduhr / Partien.
+
+**Messartefakt in par.10.14.** Die 1.449 us waren der GLOBALE Zaehler (`profiling.rs`
+`NET_INFERENCE_NS`/`_CALLS`), also ein Mittel ueber Schueler- und Lehrer-Aufrufe, verglichen mit
+Einzelwerten aus par.10.12 (anderer Tag, anderer Maschinenzustand). Dazu lief der erste Satz
+dieser Messung (gleicher Code, gleiche Seeds) 2- bis 4,8-mal langsamer als derselbe Satz 20
+Minuten spaeter (g1 allein 1.120 gegen 231 us, Tessa 1.115 gegen 552 us; Python-Prozess bei
+rund 960 Prozent CPU, OneDrive 93 Prozent). Ursache dieses Zustands ungeklaert: ein Lauf direkt
+nach einem Wheel-Bau mit OneDrive bei 121-141 Prozent reproduzierte ihn nicht (256 us, +10
+Prozent). Folgerung: Kostenvergleiche nur innerhalb eines Satzes und mit Wiederholung.
+
+**Ursache (sauberer Satz, je 10 Partien, 10 Faeden):**
+
+| Lauf | s je Partie | us je Aufruf g1 | us je Aufruf Lehrer/Tessa |
+| --- | --- | --- | --- |
+| g1 allein | 2,58 | 231 | - |
+| Tessa allein | 4,14 | - | 552 |
+| DAgger g1 + Tessa | 12,70 | 581 | 1.370 |
+| DAgger g1 + g1 (zweites Laden) | 8,03 | 502 | 516 |
+
+Faeden-Reihe (us je Aufruf g1 / Tessa): 1 Faden allein 169 / 318, im DAgger 176 / 385;
+5 Faeden allein 195 / 362, im DAgger 311 / 714; 10 Faeden siehe Tabelle. Jeder Aufruf wird im
+DAgger rund 2,4-mal so teuer, wenn viele Faeden laufen, und zwar auch mit demselben Netz zweimal
+geladen: kein Netz-, sondern ein Zwei-Gewichtssaetze-Befund. Ausgeschlossen: Thread-Ueberbelegung
+durch Netz-Pools (die eigene Inferenz hat keinen Pool, Batch-Histogramm 100 Prozent Zeilen = 1,
+also auch keine kleineren Lehrer-Batches), Neuladen je Aufruf (ein Laden je Chunk, `self_play.rs`
+`run_net_self_play`), Locks (Prozess-CPU-Zeit / Summe der Partiedauern im DAgger 0,96-0,97, allein 0,98-1,01: die Faeden rechnen, statt zu warten).
+HERLEITUNG, nicht gemessen: Cache-/Bandbreiten-Konkurrenz, weil jeder Partie-Faden zwischen
+Schueler- und Lehrer-Suche wechselt und Batch 1 je Aufruf alle Gewichte liest (g1 rund 9 MB,
+Tessa 11,5 MB f32) bei 16 MB L3 je CCX (Ryzen 5 3600X).
+
+**Massnahmen** (Zugidentitaet je Massnahme Record fuer Record gegen den Lauf ohne sie, gleiche
+Seeds, alle Felder ausser `game_id`-Praefix):
+
+| Massnahme | Kosten vorher -> nachher | Zugidentitaet | Stand |
+| --- | --- | --- | --- |
+| Lehrer-Labels nachgelagert (`MOSAIC_LABEL_DEFERRED=1`, neu, Default aus): Lehrer-Suchen im Partie-Faden nur vorgemerkt, nach allen Partien des Aufrufs gesammelt im Pool ausgefuehrt | Sonde 10 Partien: 12,63 -> 5,58 s je Partie (-56 Prozent), g1 230 us, Tessa 535 us je Aufruf | 2.034 von 2.034 Records gleich (1.565 Lehrer-Ziele); Test `deferred_teacher_labels_equal_inline_labels` (2 Seeds) | gebaut, Rezept noch NICHT umgestellt |
+| 2: tract-Batch-Plaene erst beim ersten Gebrauch (`net.rs` `BatchPlans`, OnceLock je N) | Laden Tessa 0,064 s, die frueheren 128 Plaene kosteten zusaetzlich 2,41 s je Laden (n = 1, ignorierter Test `batch_plan_build_cost`), also je Chunk und Netz | g1 2.034/2.034, DAgger 2.034/2.034 | gebaut, immer aktiv |
+| 3: Tiling-Cache LRU/groesser, Schluessel ohne Zuweisung | Trefferquote g1 89,7 Prozent (1.235.416 Aufrufe, 10 Partien), 0 Leerungen; DAgger 88,8 Prozent, 0 Leerungen (nachgelagert) | - | NICHT gebaut: ohne Leerungen bringt ein groesserer Cache nichts (der Cache ist faden-lokal und jede Partie laeuft in einem frischen Faden); zuweisungsfreier Schluessel HERLEITUNG hoechstens rund 3 Prozent am DAgger (Tiling 12 Prozent der Fadenzeit) |
+| 4: Buendelung ueber Partien (`MOSAIC_INTERLEAVE_ENABLED=1`) mit eigener Inferenz | g1 allein 2,75 -> 4,82 s je Partie (+75 Prozent), mittlerer Batch 1,03 | 2.034/2.034 (laeuft schon heute ueber `eval_batch_ex`, der native Pfad ist zeilenunabhaengig) | verworfen: ein Sammel-Faden je Netz serialisiert die Rechnung, Batches entstehen kaum |
+| 5: eigene Inferenz fuer Tessas 2D-Netz | HERLEITUNG: Lehrer-Netzzeit 25,3 s Fadenzeit je Partie (nachgelagert), bei Faktor 2,0 (g1 nativ gegen tract unter Last, par.10.12: 323 gegen 663 us) rund -23 Prozent am DAgger, bei 2,65 (einthreadig) -28 Prozent | - | NICHT gebaut: erwarteter Gewinn im Mittel unter der vorgegebenen Schwelle von rund 25 Prozent; fuer Arenen gegen Tessa bleibt er ein Kandidat |
+
+Tests: `cargo test --release` 910 gruen (2 neu), `--no-run` gruen, Paritaets-Fixture
+`net_parity_hash_matches_champion_fixture` gruen ohne Neuerzeugung, Python 591 gruen (2
+uebersprungen), Anker `hv4_anchor` Drift und Konservierung GRUEN.
+
+**Smoke mit self_play.py** (20 Partien, 10 Faeden, chunk 10, Seed 20267900, Flags wie der Smoke
+in par.10.14, Ausgabe `data/dagger_smoke_20261201/`): g1 allein 2,96 s je Partie, Tessa allein
+5,48, DAgger im Partie-Faden 14,65, DAgger nachgelagert **7,62** (-48 Prozent). Records
+nachgelagert gegen im Partie-Faden: 4.033 von 4.033 gleich, 3.085 Lehrer-Ziele, kein Platzhalter
+uebrig; Manifest stempelt `label_deferred`. 2.000 Partien: rund 4,2 h (HERLEITUNG aus 7,62 s je
+Partie) statt rund 8,1 h. **Empfehlung:** `MOSAIC_LABEL_DEFERRED=1` in den env-Block von
+`models/entity_g1_dagger.recipe.json` aufnehmen (Nutzer-Entscheid). Nebenfolge: bei Absturz eines
+Chunks enthaelt die Wiederaufnahme-Datei keine Partie dieses Chunks (sie wird erst nach dem
+Einsetzen der Labels geschrieben); der Chunk wird dann ganz wiederholt.
 
 ### par.10.9 g1 trainiert (2026-11-30)
 
