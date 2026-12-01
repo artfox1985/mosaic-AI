@@ -227,6 +227,11 @@ def resolve_env_and_recipe(args) -> tuple[dict, dict, str, dict | None]:
         target_env = dict(BUILTIN_ENV_V35)
         recipe = dict(BUILTIN_RECIPE_V35)
         source = "builtin_v35 (tools/night_v35_chain.sh:41-54, manifest_train_v35-b01)"
+    if getattr(args, "margin_fields", False):
+        # PREREG_entity_value_target.md par.4l: realisierte Margins (M*, m_now) fuer JEDEN
+        # Checkpoint, auch WDL-Netze. Der Knopf haengt nur Felder an den Cache an
+        # (file_cache_key.py `_margin_dist_key`), die Zeilen bleiben dieselben.
+        target_env["MOSAIC_CACHE_MARGIN_DIST"] = "1"
     applied, conflicts = [], []
     for k, v in sorted(target_env.items()):
         have = os.environ.get(k)
@@ -342,7 +347,8 @@ def train_py_validation(train_mod, model, ds, rows, encoder, device, loss_setup,
     return train_mod._validate_one_epoch(model, loader, ds, device, encoder, loss_setup)
 
 
-def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_size, label):
+def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_size, label,
+                  dump=None):
     """Summen je Datei, Formeln wie `_validate_one_epoch`, aber je Zeile summiert:
 
     * Brier: Maske `wdl_outcome >= 0`, ((pred_v+1)/2 - outcome)^2 (train.py:1046-1052),
@@ -352,13 +358,32 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
     * Wert: WDL-BCE mit logit_diff gegen values_wdl, Gewicht rw = (Runde-Maske) *
       value_weights (train.py:929-936, 955-990); tanh-Kopf: MSE (train.py:999-1004).
     Batchgroesse egal (eval-Modus, BatchNorm mit Laufstatistik).
+
+    `dump` (dict mit Listen oder None): sammelt je Zeile P(Sieg), Ausgang, Runde,
+    vw-Maske und Dateiindex fuer die Kalibrierung (Ast M, M1; `--dump-predictions`).
+    Zusaetzlich (PREREG_entity_value_target.md par.4l), ohne die Bestandsfelder zu
+    beruehren: `margin_eff_final`/`margin_now` aus dem Datensatz (NaN ohne
+    MOSAIC_CACHE_MARGIN_DIST), `value_eu`/`value_p` = Netzausgaenge des Margin-Kopfs
+    (0,5 + E[u] bzw. V_P; NaN bei WDL), `eu_calc` = E[u] aus der Softmax in float32 mit
+    m_now aus dem DATENSATZ (Rest: Summe p_k u(m_now + k), End: Summe p_k u(k)),
+    `margin_nll` = -log p am Zielbereich (`margin_dist.margin_target_bins`), und
+    `margin_dist` = Softmax der margin_logits als float16 (nur Margin-Netze).
+    Kontrollen landen in `dump["_checks"]`.
     """
+    import numpy as np
     import torch
     import torch.nn.functional as F
-    from neural_net import unpack_masks_batch, unpack_planes_batch
+    from config import MARGIN_UTILITY_K
+    from margin_dist import margin_target_bins
+    from neural_net import named_outputs, unpack_masks_batch, unpack_planes_batch
 
     model.eval()
     has_vw = getattr(ds, "value_weights", None) is not None
+    is_margin_net = getattr(model, "value_head_variant", None) == "margin"
+    if dump is not None:
+        dump.setdefault("_checks", {"eu_net_vs_calc_max_abs": 0.0,
+                                    "m_now_flat_vs_dataset_mismatch": 0,
+                                    "m_now_flat_vs_dataset_compared": 0})
     out = {}
     t0 = time.time()
     with torch.no_grad():
@@ -375,6 +400,11 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 vw = None
                 if has_vw:
                     vw, batch = batch[-1], batch[:-1]
+                # Ast M: M* und m_now haengen hinter final_margin, vor dem Wertgewicht.
+                b_m_eff = b_m_now = None
+                if getattr(ds, "margin_eff_final", None) is not None:
+                    b_m_eff, b_m_now = batch[-2], batch[-1]
+                    batch = batch[:-2]
                 if encoder == "2d":
                     planes, rest = batch[0], batch[1:]
                 else:
@@ -420,6 +450,60 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 # Feld ist sie per Konstruktion gleich dem ungewichteten Brier.
                 bmask_vw = bmask if vw is None else bmask * (vw.to(device).float().view(-1) > 0).float()
                 bsq_vw = ((p_win - wdl_outcome.clamp(min=0.0)) ** 2) * bmask_vw
+                if dump is not None:
+                    dump["p_win"].append(p_win.cpu().numpy())
+                    dump["outcome"].append(wdl_outcome.cpu().numpy())
+                    dump["round"].append(rounds.cpu().numpy())
+                    dump["mask_vw"].append(bmask_vw.cpu().numpy())
+                    dump["file_index"].append(np.full(n_b, j, dtype=np.int32))
+                    # par.4l: realisierte Margins und E[u]
+                    nan_b = np.full(n_b, np.nan, dtype=np.float32)
+                    m_eff_np = (b_m_eff.reshape(-1).float().numpy() if b_m_eff is not None
+                                else nan_b)
+                    m_now_np = (b_m_now.reshape(-1).float().numpy() if b_m_now is not None
+                                else nan_b)
+                    dump["margin_eff_final"].append(m_eff_np)
+                    dump["margin_now"].append(m_now_np)
+                    if is_margin_net:
+                        heads = named_outputs(model, outp)
+                        logits = heads["margin_logits"].float()
+                        probs = torch.softmax(logits, dim=-1)
+                        ks = model.margin_k_range.to(device).float().view(1, -1)
+                        resid = bool(int(model.margin_residual.item()))
+                        v_eu_net = heads["value_eu"].float().view(-1)
+                        dump["value_eu"].append(v_eu_net.cpu().numpy())
+                        dump["value_p"].append(heads["value_p"].float().view(-1).cpu().numpy())
+                        dump["margin_dist"].append(probs.cpu().numpy().astype(np.float16))
+                        if b_m_now is not None:
+                            m_now_d = b_m_now.reshape(-1, 1).to(device).float()
+                            x = ks + m_now_d if resid else ks.expand(n_b, -1)
+                            eu = (probs * (torch.sigmoid(MARGIN_UTILITY_K * x) - 0.5)).sum(dim=-1)
+                            dump["eu_calc"].append(eu.cpu().numpy())
+                            chk = dump["_checks"]
+                            chk["eu_net_vs_calc_max_abs"] = max(
+                                chk["eu_net_vs_calc_max_abs"],
+                                float((v_eu_net - 0.5 - eu).abs().max().item()))
+                            m_flat = model.margin_now_from_flat(states).view(-1)
+                            chk["m_now_flat_vs_dataset_mismatch"] += int(
+                                (m_flat != m_now_d.view(-1)).sum().item())
+                            chk["m_now_flat_vs_dataset_compared"] += n_b
+                            idx_t, valid_t = margin_target_bins(
+                                b_m_eff.reshape(-1), b_m_now.reshape(-1),
+                                wdl_outcome.cpu(), int(model.margin_k_range[0].item()),
+                                int(model.margin_k_range[-1].item()), resid)
+                            logp = torch.log_softmax(logits, dim=-1)
+                            nll = -logp.gather(1, idx_t.to(device).view(-1, 1)).view(-1)
+                            nll = torch.where(valid_t.to(device) > 0, nll,
+                                              torch.full_like(nll, float("nan")))
+                            dump["margin_nll"].append(nll.cpu().numpy())
+                        else:
+                            dump["eu_calc"].append(nan_b)
+                            dump["margin_nll"].append(nan_b)
+                    else:
+                        dump["value_eu"].append(nan_b)
+                        dump["value_p"].append(nan_b)
+                        dump["eu_calc"].append(nan_b)
+                        dump["margin_nll"].append(nan_b)
                 # Wert-Verlust mit Gewicht rw
                 rw = torch.ones(n_b, device=device)
                 if round_mask is not None:
@@ -669,6 +753,14 @@ def main() -> int:
     ap.add_argument("--selfcheck-tol", type=float, default=1e-4)
     ap.add_argument("--allow-build", action="store_true",
                     help="fehlenden Val-Cache seriell bauen lassen (Default: Abbruch)")
+    ap.add_argument("--dump-predictions", default=None,
+                    help="Verzeichnis: je Checkpoint <stem>.npz mit P(Sieg), Ausgang, Runde, "
+                         "vw-Maske und Dateiindex je Val-Zeile (Kalibrierung, Ast M M1); dazu "
+                         "M*, m_now, Margin-Kopf-Ausgaenge und Verteilung (par.4l)")
+    ap.add_argument("--margin-fields", action="store_true",
+                    help="MOSAIC_CACHE_MARGIN_DIST=1 zur Ziel-Umgebung: Val-Cache mit M*/m_now "
+                         "(gleiche Zeilen), damit jeder Dump die realisierten Margins traegt "
+                         "(PREREG_entity_value_target.md par.4l)")
     ap.add_argument("--no-sublists", action="store_true",
                     help="Klassen-Teillisten nicht nach <val-list>_<klasse>.txt schreiben")
     args = ap.parse_args()
@@ -773,6 +865,9 @@ def main() -> int:
     if ds.final_margin is not None:
         raise SystemExit("ABBRUCH: Val-Datensatz traegt final_margin (MOSAIC_CACHE_FINAL_MARGIN) "
                          "ohne Margen-Rezept -- das Batch-Tupel passt dann nicht.")
+    if args.margin_fields and getattr(ds, "margin_eff_final", None) is None:
+        raise SystemExit("ABBRUCH: --margin-fields, aber der Val-Datensatz traegt kein "
+                         "margin_eff_final.")
     if ds.value_weights is None and os.environ.get("MOSAIC_MASK_DICE_PHASE_VALUE") == "1":
         raise SystemExit("ABBRUCH: MOSAIC_MASK_DICE_PHASE_VALUE=1, aber kein value_weights-Feld.")
 
@@ -861,8 +956,30 @@ def main() -> int:
                   f"{tp[lname]['epoch_val_brier']}, ploss {tp[lname]['epoch_val_ploss']}, "
                   f"{time.time() - t_l:.1f} s", flush=True)
         # 7b. Datei-Durchgang
+        dump = ({k: [] for k in ("p_win", "outcome", "round", "mask_vw", "file_index",
+                                 "margin_eff_final", "margin_now", "value_eu", "value_p",
+                                 "eu_calc", "margin_nll", "margin_dist")}
+                if args.dump_predictions else None)
         pf = per_file_pass(train_mod, model, ds, ranges, enc, device, recipe, args.batch_size,
-                           label)
+                           label, dump=dump)
+        if dump is not None:
+            Path(args.dump_predictions).mkdir(parents=True, exist_ok=True)
+            dump_checks = dump.pop("_checks")
+            extra = {}
+            if arch["value_head_variant"] == "margin":
+                extra["margin_k_range"] = model.margin_k_range.cpu().numpy().astype(np.int32)
+                extra["margin_target"] = np.array(
+                    "rest" if bool(int(model.margin_residual.item())) else "end")
+            extra["value_head_variant"] = np.array(str(arch["value_head_variant"]))
+            np.savez_compressed(Path(args.dump_predictions) / f"{cp.stem}.npz",
+                                **{k: np.concatenate(v) for k, v in dump.items() if v},
+                                file_names=np.array([n for n, _, _ in ranges]), **extra)
+            entry["dump_checks"] = dump_checks
+            if dump_checks["m_now_flat_vs_dataset_compared"]:
+                print(f"   [{label}] Dump-Kontrollen: max |value_eu-0,5 - eu_calc| "
+                      f"{dump_checks['eu_net_vs_calc_max_abs']:.2e}, m_now Flachvektor != "
+                      f"Datensatz {dump_checks['m_now_flat_vs_dataset_mismatch']} von "
+                      f"{dump_checks['m_now_flat_vs_dataset_compared']}", flush=True)
         per_file_all[str(cp)] = pf
         for lname, names in lists.items():
             pl = pooled(pf, names)
@@ -1011,7 +1128,11 @@ def main() -> int:
                            "(Spalten rb_<menge>_<summe>)",
             "round_brier_diff": "in differences_reference_minus_checkpoint je Liste: Referenz "
                                 "minus Checkpoint je Rundenmenge (positiv = Checkpoint besser), "
-                                "CI gepaart ueber dieselben Datei-Ziehungen"},
+                                "CI gepaart ueber dieselben Datei-Ziehungen",
+            "dump_checks": "nur mit --dump-predictions und Margin-Netz: eu_net_vs_calc_max_abs = "
+                           "max |value_eu - 0,5 - eu_calc| (Netz-m_now aus dem Flachvektor gegen "
+                           "Datensatz-m_now); m_now_flat_vs_dataset_mismatch = Zeilen, in denen "
+                           "beide m_now abweichen (PREREG_entity_value_target.md par.4l)"},
         "bootstrap": {"draws": args.bootstrap_draws, "seed": args.bootstrap_seed, "unit": "file",
                       "ci": 0.95, "method": "percentile",
                       "rng": "numpy.random.default_rng(seed) je Liste neu"},
