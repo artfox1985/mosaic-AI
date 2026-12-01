@@ -193,6 +193,66 @@ Kein Neutraining. Entscheidungsmetrik: gepoolter Block-z der Siegquote; dazu die
 Standard-Kennzahlen (Spaltenauslastung besonders, weil dort die Vorgeschichte verlor). Regel: nur
 ein Siegquoten-Gewinn (Block-z >= +1,96) uebernimmt den Knopf; mehr Margin allein nicht.
 
+## par.4e Analyse lambda je Runde (registriert 2026-12-01, VOR den Laeufen)
+
+Nutzer 2026-12-01: *"lambda je Runde ... dann bau das als analyse ein"*. Frage: traegt ein
+rundenabhaengiges Mischgewicht zwischen Partieausgang und Suchwert `root_q` im Wertziel einen
+besseren Wertkopf als das feste lambda 0,7 des g1-Rezepts? Anlass ist die Brier-Tabelle je Runde
+(par.10.16, `PREREG_v35_window.md` par.11d): der Suchwert ist in fruehen Runden kaum besser als
+Raten, in spaeten deutlich.
+
+**Bau (Python, keine Engine):** `train.py --value-target-lambda-by-round` (fuenf Werte R1..R5,
+kommagetrennt, je in [0,1], Rezept-Schluessel `value_target_lambda_by_round`), ueberschreibt den
+Skalar; je Zeile `lam = lams[rounds - 1]`, gemischt nur wo `root_q_mask` 1 ist
+(`corpus_dataset.py` `apply_value_target_lambda_by_round`). Ohne Flag bitgleicher Bestand
+(Unit-Test `tools/tests/test_value_target_lambda_by_round.py`: fuenfmal derselbe Wert ist
+bitgleich zum Skalar-Zweig). Steht im Manifest (`cli_args`). Dazu `--save-epoch-models`
+(`alphazero_<name>_ep<k>.pth` je Epoche), damit Epoche 1 auch dann auswertbar bleibt, wenn sie
+weder `_best` noch `_brierbest` ist. lambda steht NICHT im Cache-Schluessel
+(`window_cache_key`, corpus_dataset.py:441-443, Parameter nur Variante, Encoder,
+conjunction_head, moon_target_source; gemischt wird erst nach dem Laden, train.py
+`apply_value_target_lambda*`-Aufrufe): alle Arme lesen den g1-Monolithen
+`data/.cache_12336db4c86e.h5`.
+
+**Arme** (lambda je Runde R1 / R2 / R3 / R4 / R5; lambda = Gewicht des Partieausgangs):
+
+| Arm | R1 | R2 | R3 | R4 | R5 | Lesart |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 0,7 | 0,7 | 0,7 | 0,7 | 0,7 | Basis = g1-Rezept (Skalar 0,7, kein Flag) |
+| B | 1,0 | 1,0 | 1,0 | 1,0 | 1,0 | nur Ausgang |
+| C | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | nur Suchwert, wo root_q da ist |
+| D | 0,3 | 0,4 | 0,6 | 0,8 | 0,9 | frueh Suche |
+| E | 0,9 | 0,8 | 0,6 | 0,4 | 0,3 | frueh Ausgang |
+
+**Lauf:** je Arm Kaltstart nach `models/entity_g1_k12.recipe.json` (Daten, Cache, Val-Satz,
+Netzform, lr 5e-5 cosine), aber `--epochs 2 --lr-t-max 12` (Lernratenverlauf der ersten zwei
+Epochen gleich dem g1-Lauf; g1 hatte das Brier-Minimum in Epoche 1, par.10.9), Seeds 1 und 2,
+`--save-epoch-models`, ohne Modell-Snapshot. Rezeptdatei `models/entity_lambda_by_round.recipe.json`,
+Klassen A-E. Trainings nacheinander auf der GPU. Kontrolle: Arm A Seed 1 ist der Anfang des
+g1-Laufs; sein Val-Brier nach Epoche 1 wird gegen das g1-Manifest (0,19779) gehalten
+(gleich bis auf GPU-Nichtdeterminismus, sonst Befund vor der Auswertung).
+
+**Entscheidungsmetrik:** Brier des Wertkopfs je Runde R1..R5 gegen den REINEN Partieausgang
+`wdl_outcome` (0/1, nicht lambda-gemischt), Grundmenge alle Zeilen des Tessa-Val-Satzes
+`data/window_entity_g1_k12_val.txt` (150 Dateien) mit `wdl_outcome >= 0` und `value_weights > 0`,
+Einheit mittlerer quadratischer Fehler je Zustand; Werkzeug `tools/checkpoint_val_eval.py`
+(Block `round_brier`), ausgewertet an den Checkpoints `_ep1` und `_ep2`. Gepaarte Differenz
+Arm X minus Arm A je Runde und Epoche, Seeds gepoolt (Summe der Quadratfehler beider Seeds durch
+Summe der Zeilen), Perzentil-Bootstrap mit der DATEI als Block (1.000 Ziehungen, dieselben
+Ziehungen fuer alle Arme).
+
+**Regel:** ein Profil gilt in einer Epoche als besser, wenn die 95-%-CI der Differenz in
+mindestens zwei der Runden 2, 3, 4 ganz unter 0 liegt und in keiner Runde R1..R5 ganz ueber 0.
+Verdikt je Arm: "besser", wenn die Regel in Epoche 1 oder Epoche 2 erfuellt ist und in der
+anderen Epoche keine Runde signifikant schlechter ist; "schlechter", wenn in einer Epoche mindestens
+zwei der Runden 2-4 signifikant schlechter sind; sonst "nicht unterscheidbar". Vier Arme mal zwei
+Epochen sind acht Vergleiche ohne Mehrfachkorrektur: das ist eine VORAUSWAHL.
+
+**Nicht Teil:** eine Wertaenderung wird erst durch Arena-Gating zum Rezept (Brier ist keine
+Spielstaerke; `feedback_arena_when_resolution_too_low`). Ein "besser" hier heisst nur: dieses
+Profil verdient eine Arena. Laufzeiten sind neben CPU-Last des Koordinators gemessen (Arenen,
+Engine-Build) und dort so markiert.
+
 ## par.5 Stufe 0b: tract 0.23 nach main
 
 Branch `tract-0.23` nach main, damit die Erzeugung mit dem Entity-Netz bezahlbar ist (par.2.1).

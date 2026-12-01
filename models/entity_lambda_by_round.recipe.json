@@ -1,0 +1,71 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Analyse lambda je Runde (evaluations/PREREG_entity_search_generations.md par.4e): Kaltstart nach models/entity_g1_k12.recipe.json (gleiche Daten, gleicher Monolith, gleicher Val-Satz, gleiche Netzform), aber nur 2 Epochen mit lr_t_max 12 (Lernratenverlauf der ersten zwei g1-Epochen), Epochen-Modelle gespeichert, kein Modell-Snapshot. Klassen A-E = Arme. Aufruf je Arm und Seed: python -X utf8 -u train.py --recipe models/entity_lambda_by_round.recipe.json --class <A..E> --name entity-lam<A..E>-s<seed> --seed <1|2>",
+  "common": {
+    "epochs": 2,
+    "val_frac": 0.075,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 0.7,
+    "opp_points_head": true,
+    "value_head": "wdl",
+    "cache_file": "data/.cache_12336db4c86e.h5",
+    "file_list": "data/window_entity_g1_k12.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_DATA_EXCLUDE": "selfplay_v29-b11-probe_|selfplay_depth|selfplay_s4states|selfplay_tor2a|selfplay_probe-|selfplay_x35|selfplay_x35e2",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_v35-b16-policy-s400-k12_"
+  },
+  "classes": {
+    "A": {
+      "description": "Arm A: Basis = g1-Rezept, Skalar lambda 0,7, kein Flag (PREREG_entity_search_generations.md par.4e).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4
+    },
+    "B": {
+      "description": "Arm B: nur Partieausgang (PREREG_entity_search_generations.md par.4e).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "value_target_lambda_by_round": "1.0,1.0,1.0,1.0,1.0"
+    },
+    "C": {
+      "description": "Arm C: nur Suchwert, wo root_q da ist (PREREG_entity_search_generations.md par.4e).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "value_target_lambda_by_round": "0.0,0.0,0.0,0.0,0.0"
+    },
+    "D": {
+      "description": "Arm D: frueh Suche (PREREG_entity_search_generations.md par.4e).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "value_target_lambda_by_round": "0.3,0.4,0.6,0.8,0.9"
+    },
+    "E": {
+      "description": "Arm E: frueh Ausgang (PREREG_entity_search_generations.md par.4e).",
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "value_target_lambda_by_round": "0.9,0.8,0.6,0.4,0.3"
+    }
+  }
+}
