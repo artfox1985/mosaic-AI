@@ -1,0 +1,198 @@
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Entwurf 2026-12-01, nichts erzeugt; offene Nutzer-Entscheide par.8; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). -->
+# Fenster der zweiten Generation (g2) der Entity-Linie
+
+## par.1 Auftrag
+
+Nutzer 2026-12-01: *"waehrenddessen kannst schon ueberlegen welches fenster wir fuer das self play
+erstellen, gerne als prereg"*. Haupt-Prereg der Linie: `PREREG_entity_search_generations.md`.
+
+## par.2 Ausgangslage (geprueft bzw. gelesen 2026-12-01)
+
+- **g1-Fenster** (`data/window_entity_g1_k12.txt`, Haupt-Prereg par.6 und par.10.5): 2.000 Dateien,
+  1.600 korrigierte v34-b01-Dateien aus dem b09-Fenster (@400) plus 400 Dateien Tessa-Korpus
+  (`selfplay_v35-b16-policy-s400`), alle Policy-Traeger; Trainingsanteil 1.850 Dateien mit
+  3.609.480 Zustaenden, Val 150 Tessa-Dateien (Haupt-Prereg par.10.9). Kaltstart, Brier-Minimum in
+  Epoche 1.
+- **DAgger-Korpus** (Haupt-Prereg par.10.17): 2.000 Partien g1 @400, Policy-Ziel und `root_q` von
+  Tessa @400, Wertziel Ausgang der g1-Partie; als alleiniger Afterburner-Korpus ohne Wirkung
+  (123:127), Wertkopf lernte die Ausgaenge auswendig.
+- **Brier je Runde** (Haupt-Prereg par.10.16): g1 liegt in jeder Runde hinter Tessa, der Abstand
+  waechst bis R5 (+0,0157); lambda-Profil E (frueh Ausgang, spaet Suchwert) ist auf dem WDL-Kopf im
+  Brier besser (par.4e), fuer Ast M nicht uebernommen (par.4j).
+- **Warmstart gegen Kaltstart** (Auswertung aller 84 Trainings-Manifeste, Haupt-Prereg par.10.17):
+  Kaltstarts haben das Brier-Minimum 19 von 20 Mal in Epoche 1, Warmstarts meist in Epoche 2-7;
+  Tessas Wertkopf ist ueber viele Warmstart-Generationen gewachsen.
+- **Projektlehren** (Projektgedaechtnis, in dieser Sitzung nicht neu gemessen): Zwei-Klassen-Fenster
+  (Policy-Sockel plus wertlastiger Schwarm) seit v20; Policy im Warmstart-Regime frueh gesaettigt,
+  Wertkopf datenhungrig; in der v33-Aera war Volumen KEIN Hebel mehr (`PREREG_v33_window.md`
+  par.6d); Korpora mit alten Regeln nie wieder ins Fenster; RAM-Grenze rund 5 Mio. Zustaende.
+
+## par.3 Erzeuger und Suche
+
+- **Erzeuger:** das Netz, das nach Ast M feststeht (Ast-M-Netz, wenn es die Uebernahmeregel in M3
+  erfuellt, sonst g1). Grund: eine Generation auf einem Kopf, der gleich ersetzt wird, waere
+  verschenkt; und die Vorstufe par.6b muss mit demselben Netz laufen.
+- **Spec:** Linien-Spec `models/entity_line_tiling_s0.spec.json` (Sims je Knotenart R2 plus Netz-Tiling S0, seit 2026-12-01), der
+  Hauptentscheid nach dem Ergebnis von par.6b; Strafleisten-Korrektur und Huelle nach dem Stand von
+  Ast H / Ast M (Kruecken der Ast-M-Seite auf 0, sobald gemessen).
+- **Streuung wie im DAgger-Rezept** (`models/entity_g1_dagger.recipe.json`): Weg C
+  `deviate_prob` 1,0, `tau_argmax_from_move` 1, `start_slot_random_p` 0,15, `tie_mirror_p` 0,5,
+  `return_order_random_p` 0,81, `label_rng_split`, eigene Inferenz an.
+- **Schwarm wie im v35-Fenster in zwei Unterklassen** (`models/v35_b02.recipe.json`, gelesen
+  2026-12-01; Nutzer: *"beim wertschwarm hatten wir ja auch ausfluege und weg c varianten"*):
+  `value-deviate` (value-only, Weg C `deviate_prob` 1,0) und `value-excursion` (value-only, Ausflug
+  Weg B `excursion_prob` 1,0, KL-Abzweig `excursion_kl_weight` an, `no_root_noise`), dazu
+  `excursion_reshuffle`. Im Policy-Sockel Weg C wie oben, keine Ausfluege. Die Wuerfel-Klasse der
+  Eroeffnung aus v35 (`policy-dice-v2-r1`) offen, siehe par.8.
+
+## par.4 Klassen und Mengen (Vorschlag, HERLEITUNG)
+
+- **Policy-Klasse (Sockel):** 4.000 Partien mit dem Hauptentscheid aus par.6b; Policy- und
+  Wertziele. Kosten: g1 allein 2,96 s je Partie bei 10 Threads und @400 (Haupt-Prereg par.10.15),
+  also rund 3,3 h (Hochrechnung; mit 565 Sims am Hauptentscheid eher mehr).
+- **Wert-Schwarm (nur wenn par.6b ihn traegt):** 4.000-8.000 Partien mit kleinerem Hauptentscheid,
+  Policy maskiert, nur Wertziele (Ausgang bzw. Rest-Margin bei Ast M; `root_q` nur, wenn die
+  Beimischung in M5 traegt). Begruendung: der Wertkopf ist der Engpass (par.10.16, par.10.17).
+  Faellt par.6b so aus, dass die Suche erst ab hohen Sims vor dem Netz liegt, entfaellt der
+  Schwarm-Anteil von `root_q`, die Ausgaenge bleiben nutzbar.
+- **Altbestand:** das g1-Fenster vollstaendig (korrigiert nach K1/K2, gleiche Regeln) als
+  Policy-Traeger, weil Tessas und v34-b01s Policy-Ziele noch staerker sind als die des Erzeugers;
+  ueber die Generationen wird der Anteil per A/B "Fenster mit gegen ohne aelteste Aera"
+  (Val-Brier je Runde, externer Val-Satz) abgebaut.
+- **DAgger-Korpus:** als Policy-Traeger mit (Tessa-Ziele auf Stellungen des Schuelers), Wertziele
+  aus den g1-Partien; offen, siehe par.8.
+- Groesse (HERLEITUNG): 3,6 Mio. (g1-Fenster) + rund 0,75 Mio. (4.000 Partien zu rund 190 Zustaenden)
+  + Schwarm; die RAM-Grenze von rund 5 Mio. Zustaenden erzwingt beim Schwarm entweder kleinere
+  Mengen oder das Abtrennen eines Teils des Altbestands.
+
+## par.5 Training
+
+Warmstart vom Erzeuger (nicht kalt; Grund par.2), Rezept wie g1 bis auf den Kopf (Ast M) und die
+Epochenzahl; Auswahl nach Brier, zusaetzlich Epochen-Checkpoints (`--save-epoch-models`).
+
+## par.6 Validierung
+
+- **Fester externer Val-Satz** fuer den Vergleich ueber Generationen: die 150 Tessa-Val-Dateien des
+  g1-Fensters (`data/window_entity_g1_k12_val.txt`), Brier je Runde gegen den reinen Ausgang
+  (`tools/checkpoint_val_eval.py`, Block `round_brier`). Bleibt in allen Generationen gleich.
+- **Val-Split der neuen Partien** (nach Partien getrennt) fuer die Epochenwahl.
+- Zusaetzlich die Trennung "Datenmangel gegen Verteilungsverschiebung" aus Haupt-Prereg par.6b
+  (zurueckgehaltene v34-b01-Dateien).
+
+## par.7 Record-Felder VOR der Erzeugung (Projektlehre: ein Feld, das erst nach dem Start ins Wheel kommt, fehlt der ganzen Generation)
+
+- **Zweiter Wurzelwert P(Sieg)**, falls die Suche mit V2 = E[u] spielt (Haupt-Prereg par.4j: dann ist
+  `root_q` keine Siegwahrscheinlichkeit).
+- **Tiling-Records fuer Netz-Tiling S1-S3** (Haupt-Prereg par.4i): heute traegt die Tiling-ID kein
+  `space_index` und der Record nennt nur die Chip-Reihe, nicht die verbrauchten Chips; damit g2
+  schon Lernmaterial fuer S1 liefert, muessen Zelle (Reihe, Slot, Feld) und Chip-Allokation (nach
+  Farbsignatur) additiv in den Record.
+- **F3, schwebende Wahl an Zwischenknoten** (Haupt-Prereg, K5-Befund F3; ENTSCHIEDEN, Nutzer 2026-12-01: *"ja, F3 vor g2 einbauen"*): Zustandsfelder der offenen Teilstufe (Platte und Slot vor der Rotation, offene Rueckgabe-Menge, offene Mondsteine samt bisheriger Reihenfolge) additiv in den Record, ohne Leck verdeckter Information; die neue Eingabebreite (Block aus `pending_stage.rs`) ist eine spaetere Netz-Aenderung.
+- **Zaehler der Sims je Knotenart** im Self-Play-Einstieg (heute nur in der Arena verdrahtet,
+  Haupt-Prereg par.10.20).
+- Pruefung vor dem Start: je Feld einen Record des Probelaufs oeffnen und das Feld suchen.
+- Teil e (Nutzer 2026-12-01: *"die ausgegebenen chips sollten nicht aus der hand verschwinden"*):
+  ausgegebene Chips je Spieler als Gedaechtnis und die noch verdeckten Chips je Art.
+
+**GEBAUT (2026-12-01, Commits `735639bd` Strafleisten-Feld, `3d3e0fcf` Record-Felder; Eintrag
+Haupt-Prereg par.10.23):** additive Felder `tiling_choice` (Waehler s0/solver, S0-Zaehler,
+verbrauchte Chips mit Farbsignatur und Art; die volle Zielzelle mit `space_index` stand schon in
+`policy[0].action`), `root_win_p` (Besuchsmittel der unkorrigierten Blatt-P(Sieg), Umstellpunkt fuer
+V2 `net_mcts.rs` `leaf_win_prob`), `search_sims` (Knotenart, Budget, gelaufen), im Zustand
+`pending_stage` (F3) und `hidden_bonus_chip_kinds`, je Spieler `spent_bonus_chips`. Probelauf 20
+Partien g1 mit Linien-Spec (`data/g2_fields_probe_20261201/`): Zugverlauf und alle Bestandsfelder
+bytegleich zum vorigen Wheel, jedes Feld belegt (4.112 Records, Chip-Bilanz 20 in jedem Record).
+Netzeingang und NUM_ACTIONS unveraendert.
+
+## par.7b Dosispruefung: reichen die Partien? (Nutzer 2026-12-01: *"wie genau ueberpruefst du ob die partieanzahl ausreichend ist fuers self play bzw. fuers training?"*)
+
+Gemessen, nicht geschaetzt, und zwar WAEHREND der Erzeugung (GPU-Training darf neben dem
+CPU-Self-Play laufen, CLAUDE.md):
+1. **Verdopplungskurve:** die Erzeugung schreibt Dateien in Bloecken; nach 1.000, 2.000, 4.000
+   (ggf. 8.000) neuen Partien je ein Warmstart-Training nach dem g2-Rezept, 2 Epochen, 2 Seeds, mit
+   demselben Altbestand. Gemessen auf dem festen Val-Satz (par.6): Brier je Runde gegen den reinen
+   Ausgang und Policy-Val, gepaarte Differenz zwischen benachbarten Stufen mit Datei-Bootstrap.
+2. **Regel:** weiter erzeugen, solange die letzte Verdopplung in mindestens einer der Runden 3-5
+   eine Brier-Verbesserung mit CI ohne 0 bringt; stoppen, wenn zwei Verdopplungen hintereinander
+   nichts Signifikantes bringen. Policy und Wert getrennt lesen (Projektlehre: Policy saettigt frueh,
+   der Wertkopf ist hungrig), damit eine eventuelle Schwarm-Klasse (nur Wert) gezielt verlaengert
+   wird.
+3. **Ueberanpassungs-Signal je Stufe:** Epoche des Brier-Minimums und Abstand Train- zu Val-Verlust.
+   Liegt das Minimum in Epoche 1 und steigt der Val-Brier danach steil (Muster Afterburner, par.10.17
+   der Haupt-Prereg), ist der Korpus fuer den Kopf zu klein.
+4. **Zwei Val-Saetze** (Haupt-Prereg par.6b): beide schlechter = Datenmangel (mehr Partien), nur der
+   Tessa-Satz schlechter = Verteilungsverschiebung (anderer Lehrer bzw. Altbestand).
+5. **Abschluss:** eine Arena "Training auf voller gegen halbe Menge" nur, wenn die Offline-Kurve
+   knapp ist (Praezedenz: Korpus-Dosis 2026-08, voll gegen halb 479:321, `PREREG_corpus_dose.md`
+   laut Projektgedaechtnis).
+Kosten (HERLEITUNG): je Stufe 2 Laeufe zu rund 10-15 min GPU plus Auswertung, parallel zur Erzeugung.
+
+## par.7c Sims und Partien je Klasse (Nutzer 2026-12-01: *"fuer mich stellen sich immer zwei fragen: welche sim anzahl und wieviel partien"*, dann *"nimm das so ins g2-fenster auf"*)
+
+Beide haengen ueber die Rechenzeit zusammen (Kosten rund Partien x Sims). Aufteilung nach Kopf
+(HERLEITUNG, gestuetzt auf die Projektlehren in par.2): die Policy braucht Sims (ihr Ziel ist die
+Suchverteilung), aber wenige Partien; der Wert braucht Partien (sein Ziel ist der Ausgang bzw. die
+Rest-Margin), aber kaum Sims.
+
+| Klasse | Sims | Partien |
+| --- | --- | --- |
+| Policy-Sockel | Hauptentscheid aus Haupt-Prereg par.6b (kleinste Zahl, bei der die Suche in R1-R4 klar vor dem Netz liegt) | bis die Policy-Kurve der Dosispruefung (par.7b) satt ist |
+| Wert-Schwarm | so wenig wie moeglich, solange die Partien sinnvoll gespielt sind (par.7d) | bis die Brier-Kurve der Dosispruefung satt ist |
+
+## par.7d Werden die Schwarm-Partien sinnvoll gespielt? (Nutzer 2026-12-01: *"wie ueberpruefst ob die partien sinnvoll gespielt werden?"*)
+
+Das Risiko ist nicht nur Rauschen: der Wertkopf lernt den erwarteten Ausgang UNTER DER POLITIK, die
+die Partie zu Ende spielt. Spielt der Schwarm schwaecher als der Erzeuger, lernt der Kopf den Wert
+einer Stellung fuer einen schwaecheren Spieler (verzerrtes Ziel). Pruefung je Kandidaten-Sims-Zahl
+des Schwarms, vor der Massen-Erzeugung:
+1. **Staerkeabstand:** kleine gepaarte Arena Schwarm-Einstellung gegen Erzeuger-Einstellung (gleiches
+   Netz), z.B. 100 Partien, Margin je Partie auf Block-Ebene. Schwelle vor dem Lauf festlegen
+   (Vorschlag: Margin-Abstand hoechstens rund 3 Punkte je Partie, Groessenordnung von Ast R).
+2. **Zugqualitaet:** eine Stichprobe von rund 500 Schwarm-Entscheiden mit der Erzeuger-Suche neu
+   suchen: Anteil der Schwarm-Zuege, die dort unter den Top-3 liegen, und Wertverlust (Q des
+   gewaehlten Kinds minus Q des besten) in Siegwahrscheinlichkeit; je Runde und Knotenart.
+3. **Stellungsverteilung:** die sechs Standard-Kennzahlen, Partielaenge, Haeufigkeit der Knotenarten
+   je Runde des Schwarms gegen die Policy-Klasse; grosse Abweichungen heissen, der Schwarm erzeugt
+   Stellungen, die der Erzeuger nie erreicht.
+4. **Wirkung auf den Wert:** im Rahmen der Dosispruefung (par.7b) ein Training mit gegen ohne
+   Schwarm, gemessen auf dem Val-Split der POLICY-Klasse und dem festen Tessa-Val-Satz: hilft der
+   Schwarm dort nicht oder schadet, ist er zu schwach oder zu verschoben.
+Gewaehlt wird die kleinste Schwarm-Sims-Zahl, die 1 und 2 besteht; 3 und 4 entscheiden, ob der
+Schwarm ueberhaupt ins Fenster kommt.
+
+**Abgrenzung zu Weg C und Ausfluegen:** beide verschieben die Stellungsverteilung ABSICHTLICH (ein
+oder wenige Zuege abseits der eigenen Politik, danach spielt der Erzeuger-Einstellung weiter); das
+ist gewollte Abdeckung, kein Fehler. Punkt 3 wird deshalb getrennt gelesen: (a) Stellungen VOR dem
+Abzweig gegen die Policy-Klasse (muessen gleich verteilt sein), (b) Stellungen NACH dem Abzweig nur
+als Bericht. Die Punkte 1 und 2 pruefen die Spielweise NACH dem Abzweig, denn deren Staerke bestimmt
+das Wertziel. Laenge des Ausflugs und Abzweigpunkt wie in v35 (Weg B,
+`PREREG_targeted_branching.md` par.7); ob die dortigen Einstellungen fuer das Entity-Netz passen, ist
+ungeprueft.
+
+**Ein Ast-Wechsel je Generation (Stammdatei par.9b R3, ENTSCHIEDEN 2026-12-01):** g2 bekommt Ast M, falls M3 besteht; dann wird S1 NICHT mit dem g2-Training trainiert, sondern mit g3 (die Tiling-Record-Felder aus par.7 werden trotzdem vor g2 gebaut, damit g2 das Lernmaterial liefert). Besteht Ast M nicht, bekommt g2 S1.
+
+## par.8 Offene Nutzer-Entscheide
+
+1. DAgger-Korpus ins g2-Fenster (als Policy-Traeger) oder nicht.
+2. Altbestand vollstaendig oder sofort teilweise (z.B. nur Tessa-Korpus plus ein Teil v34-b01).
+3. Mengen der Policy-Klasse und des Schwarms (nach par.6b).
+4. ~~Ob g2 schon mit Netz-Tiling-Records erzeugt wird.~~ ENTSCHIEDEN (Nutzer 2026-12-01: *"ja,
+   felder vor der g2-erzeugung bauen"*): die Tiling-Felder aus par.7 (volle Zelle mit
+   `space_index`, verbrauchte Chips nach Farbsignatur, Marker fuer S0-Entscheide) werden vor der
+   Erzeugung gebaut und im Probelauf nachgeprueft. g2 spielt das Tiling mit S0 (Linien-Spec), S0 ist
+   damit der Lehrer fuer S1 (Haupt-Prereg par.4i), nicht mehr der Loeser. S1 wird mit dem
+   g2-Training trainiert (Erweiterung auf rund 467 Aktionen faellt mit den neuen Caches zusammen);
+   S2/S3 danach, S4 frueestens eine Generation spaeter und getrennt gemessen.
+5. ~~Ob die Eroeffnungs-Wuerfel-Klasse wieder mit hinein soll.~~ ENTSCHIEDEN (Nutzer 2026-12-01:
+   *"ja, wuerfelklasse wieder mit rein. die bringt keine echte staerke, soll aber das netz
+   vorbereiten dass die erste kuppelplatte halt nicht immer an einer position liegt"*): Klasse
+   `policy-dice-v2-r1` wie in `models/v35_b02.recipe.json` (Wuerfel nur Runde 1, Platzwahl eps 0,02,
+   Platte aus dem Prior mit T 2, Platzsuche @600; Linien-Spec statt Tessa-Spec), Wertmaske der
+   Wuerfelphase im Training (`MOSAIC_MASK_DICE_PHASE_VALUE`, steht schon im g1-Rezept). Zweck
+   Abdeckung, nicht Staerke; deshalb kein eigenes Tor, nur Bericht der sechs Kennzahlen.
+
+## par.9 Entscheidungsmetrik der Generation
+
+Wie Haupt-Prereg par.7: Tor gegen den Erzeuger @400 (gepaart, Blockgroesse 5, SPRT), Fortschrittsmarke
+gegen die ehrliche Live-Tessa mit ihrer eigenen Spec; dazu Brier je Runde auf dem festen Val-Satz und
+die sechs Standard-Kennzahlen.

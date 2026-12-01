@@ -77,17 +77,23 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 151 Dateien = 2 OFFEN + 130 ENTSCHIEDEN + 19 UEBERHOLT.**
+**Stand (automatisch generiert): 157 Dateien = 8 OFFEN + 130 ENTSCHIEDEN + 19 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (2)
+## OFFEN (8)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
+| `PREREG_adaptive_sims.md` | Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; Voraussetzung ist die Abweichungsmessung der Vorstufe (PREREG_entity_search_generations.md par.6b). |
 | `PREREG_difficulty_levels.md` | Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. |
-| `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9). Afterburner traegt nicht, 123:127 (par.10.17); Sims je Runde 50/150/700/700 -3 Punkte (par.10.18); AIVAT spart nichts (par.10.19); Sims je Knotenart neutral, 114:116 (par.10.20). lambda je Runde: frueh Ausgang (E) im Brier R3-R4 besser, Arena offen (par.4e). Naechst: Netz-Tiling S0 (par.4i). |
+| `PREREG_entity_g2_window.md` | Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Entwurf 2026-12-01, nichts erzeugt; offene Nutzer-Entscheide par.8; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). |
+| `PREREG_entity_measurement_methods.md` | Welche Offline-Metriken und Varianzreduktionen machen Such- und Wertknopf-Entscheide der Entity-Linie billiger als die Arena allein? | Glueckskorrektur nach dem AIVAT-Muster spart keine Partien, Varianzverhaeltnis 1,01 und 1,18 (par.10.19). Orakel-Metriken nicht gebaut, Reihenfolge nach dem Netz-Tiling (par.4h). |
+| `PREREG_entity_net_tiling.md` | Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut. |
+| `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25). Ast C Chip-Gedaechtnis im Netzeingang ab g2 vorregistriert (par.4m). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); offene Punkte par.9c. |
+| `PREREG_entity_search_knobs.md` | Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W, S, H nicht gemessen; Ast T zurueckgestellt (par.4g). |
+| `PREREG_entity_value_target.md` | Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Margin-Kopf kommt in jedem Fall, offen ist die Form (par.4j). M1 nicht bestanden (par.10.26, 10.27). M1b traegt: mixflat (lambda 0,5) Epoche 1 besteht die M1-Regel, R4/R5 besser (par.10.28). M1c traegt knapp (sub4), schlaegt mixflat nicht, kostet R5 (par.10.29). Naechst: Kombination mixflat x sub4; Gewicht je Runde selbstregelnd, bedingt abgekoppelte Bloecke je Runde vorregistriert (par.4k). |
 
 ## ENTSCHIEDEN (130)
 
