@@ -61,6 +61,14 @@ tiles during the game, and the final scoring driven by the
   present. Should bag and tower be unable to produce two colours at all, the
   monochrome fill stands – and whoever takes those 5 identical tiles receives
   the Startspielerstein.
+  *User clarification 2026-12-01 (rule audit A1/Q7): a monochrome bag with at
+  least 5 tiles does NOT make two colours "impossible" – the tower counts as
+  well, and the fallback applies only when bag and tower together really
+  cannot yield two colours. Fixed 2026-12-01 (K10, `state.rs`
+  `fill_large_factory`): the engine checks bag and tower first; if the bag
+  alone is monochrome, the tower is mixed into the bag before drawing, and
+  redraws continue until two colours appear (the former give-up after 20
+  failed redraws is gone).*
 * **Opening placement (before round 1 only):** each player places one
   starting Kuppelplatte, the non-start player first. This placement is free,
   position and rotation are unrestricted, and it counts neither as a regular

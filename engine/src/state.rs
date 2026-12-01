@@ -703,43 +703,36 @@ fn fill_large_factory<R: Rng + ?Sized>(
     tower: &mut Tower,
     rng: &mut R,
 ) {
-    // R3 (Regelbuch S.10), NACHAUDIT 2026-07-22 (Root-Cause eines
-    // intermittierenden Self-Play-Hängers, siehe hang_dump_15024.txt --
-    // Python-Hauptthread parkt in rayons WaitOnAddress, 1 nativer Thread
-    // spinnt auf 100%): die ALTE Vorprüfung sammelte Farben aus Beutel UND
-    // Turm zusammen ("available >= 2 -> normale Redraw-Schleife"). Das war
-    // ein Loch, weil `draw_with_refill` den Turm NUR anzapft, wenn der
-    // Beutel ALLEIN nicht mehr die vollen `n` Fliesen liefern kann
-    // (`drawn.len() < n`). Enthält der Beutel also >= n Fliesen einer
-    // EINZIGEN Farbe (zweite Farbe existiert nur im Turm), liefert
-    // `bag.draw(n)` immer `n` Fliesen -- der Turm wird nie erreicht, egal
-    // wie oft der monochrome Redraw unten fehlschlägt (die Fliesen gehen per
-    // `extend`+`shuffle` in DENSELBEN Beutel zurück, dessen Farbmenge sich
-    // dadurch nicht ändert) -> Endlos-Schleife ohne jeden Deadline-Check.
-    // Die Vorprüfung muss daher die für DIESEN Ziehmodus tatsächlich
-    // ERREICHBARE Farbmenge prüfen, nicht bloß Beutel+Turm zusammen:
-    //  - Beutel hat bereits >= n Fliesen: nur der Beutel wird je angezapft,
-    //    der Turm bleibt für diesen gesamten Redraw-Vorgang unerreichbar.
-    //  - Beutel hat < n Fliesen: der erste Redraw-Versuch triggert bereits
-    //    `refill_from_tower` (Turm -> Beutel gemischt), danach ist der Beutel
-    //    (>= n Fliesen für sehr lange) wieder im ersten Fall -- die
-    //    kombinierte Farbmenge von Beutel+Turm ist also die richtige Basis.
+    // R3 (Regelbuch S.3/S.10). K10 (`PREREG_entity_search_generations.md`
+    // par.3, Nachtrag Regel-Abgleich; Nutzer 2026-12-01 zu Q7): der
+    // Einfarben-Rueckfall gilt NUR, wenn Beutel UND Turm zusammen keine zwei
+    // Farben liefern koennen. Erst pruefen, dann ziehen:
+    //  1. Farben in Beutel und Turm zusammen < 2 -> Rueckfall (wie bisher).
+    //  2. Hat der Beutel allein nur eine Farbe und mindestens n Fliesen, wird
+    //     der Turm vor dem ersten Zug in den Beutel gemischt. Sonst erreicht
+    //     `draw_with_refill` den Turm nie (er zapft ihn nur an, wenn der
+    //     Beutel allein nicht mehr n Fliesen hat) -- das war der Grund des
+    //     Self-Play-Haengers vom 2026-07-22 (hang_dump_15024.txt), den die
+    //     fruehere Vorpruefung mit einem Rueckfall statt mit dem Turm loeste.
+    //  3. Danach liegen zwei Farben im Ziehbereich, und die Wiederholung
+    //     endet mit Wahrscheinlichkeit 1. Vor K10 gab die Schleife nach 20
+    //     Fehlversuchen auf (HERLEITUNG: bei 29 Rot + 1 Blau rund 2,6 Prozent
+    //     je Fuellung, 0,833^20).
     let n = TILES_PER_LARGE_FACTORY;
-    let reachable_colors: Vec<TileColor> = if bag.tiles.len() >= n {
-        bag.tiles.clone()
-    } else {
-        bag.tiles.iter().chain(tower.tiles.iter()).copied().collect()
-    };
-    let mut available: Vec<TileColor> = Vec::new();
-    for t in reachable_colors {
-        if !available.contains(&t) {
-            available.push(t);
-            if available.len() >= 2 {
-                break;
+    let distinct_upto_two = |tiles: &mut dyn Iterator<Item = TileColor>| -> usize {
+        let mut seen: Vec<TileColor> = Vec::new();
+        for t in tiles {
+            if !seen.contains(&t) {
+                seen.push(t);
+                if seen.len() >= 2 {
+                    break;
+                }
             }
         }
-    }
-    if available.len() < 2 {
+        seen.len()
+    };
+    let colors_total = distinct_upto_two(&mut bag.tiles.iter().chain(tower.tiles.iter()).copied());
+    if colors_total < 2 {
         large_factory.sun_tiles = draw_with_refill(n, bag, tower, rng);
         large_factory.monochrome_fallback = true;
         if large_factory.sun_tiles.is_empty() {
@@ -751,13 +744,16 @@ fn fill_large_factory<R: Rng + ?Sized>(
         }
         return;
     }
-    // Gürtel+Hosenträger: die Vorprüfung oben sollte den Redraw-Loop jetzt
-    // immer terminieren lassen, aber eine Schleife ohne HARTEN
-    // Fortschritts-/Iterations-Deckel darf es nach diesem Hänger nicht mehr
-    // geben -- falls doch ein unvorhergesehener Randfall (z.B. Beutel+Turm
-    // werden durch den Refill-Mischvorgang beide einfarbig) durchrutscht,
-    // hier hart abbrechen statt endlos weiterzuziehen.
-    const MAX_REDRAW_ATTEMPTS: u32 = 20;
+    if bag.tiles.len() >= n && distinct_upto_two(&mut bag.tiles.iter().copied()) < 2 {
+        bag.refill_from_tower(tower, rng);
+    }
+    // Sicherheitsdeckel, kein Regelersatz: er greift nachweislich nie, solange
+    // zwei Farben im Ziehbereich liegen (HERLEITUNG: liegt mindestens eine
+    // Fliese jeder von zwei Farben unter m <= 100 Fliesen, ist ein Zug von 5
+    // mit Wahrscheinlichkeit >= 5/m >= 0,05 zweifarbig; 0,95^10000 < 1e-200).
+    // Liegen insgesamt weniger als n Fliesen vor, liefert schon der erste Zug
+    // alle, also beide Farben.
+    const MAX_REDRAW_ATTEMPTS: u32 = 10_000;
     let mut attempts: u32 = 0;
     loop {
         let tiles = draw_with_refill(n, bag, tower, rng);
@@ -1072,29 +1068,46 @@ mod tests {
 
     #[test]
     fn fill_large_factory_terminates_when_second_color_is_tower_only() {
-        // Regressionstest für den Nacht-Hänger (2026-07-22, hang_dump_15024.txt):
-        // Beutel enthält >= TILES_PER_LARGE_FACTORY (5) Fliesen EINER Farbe,
-        // die zweite Farbe existiert NUR im Turm. Die alte Vorprüfung sah
-        // Beutel+Turm zusammen als "2 Farben verfügbar" an und ließ die
-        // normale Redraw-Schleife laufen -- die zieht aber ausschließlich aus
-        // `bag.draw(n)` (Turm wird nur angezapft, wenn der Beutel ALLEIN < n
-        // Fliesen hat), landet also für immer bei 5x Rot, legt sie per
-        // extend+shuffle zurück in denselben (weiterhin >= n, weiterhin rein
-        // roten) Beutel und läuft endlos ohne jeden Deadline-Check. Mit dem
-        // Fix muss die Funktion sofort (kein Blockieren) den monochromen
-        // Fallback greifen, weil der Turm für diesen Redraw-Vorgang gar
-        // nicht erreichbar ist.
-        let mut rng = StdRng::seed_from_u64(5);
-        let mut bag = Bag { tiles: vec![TileColor::Rot; 8] };
-        let mut tower = Tower { tiles: vec![TileColor::Blau; 3] };
-        let mut lf = LargeFactory::default();
-        fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
-        assert_eq!(lf.sun_tiles.len(), 5);
-        assert!(lf.sun_tiles.iter().all(|&t| t == TileColor::Rot));
-        assert!(lf.monochrome_fallback, "Turm-Farbe ist für diesen Redraw-Vorgang unerreichbar -- muss als monochrom gelten");
-        // Turm bleibt unangetastet -- kein Refill, weil der Beutel allein
-        // genug Fliesen hatte.
-        assert_eq!(tower.tiles.len(), 3);
+        // Regressionstest fuer den Nacht-Haenger (2026-07-22, hang_dump_15024.txt):
+        // Beutel enthaelt >= TILES_PER_LARGE_FACTORY (5) Fliesen EINER Farbe,
+        // die zweite Farbe existiert NUR im Turm. Frueher lief die
+        // Redraw-Schleife endlos (der Turm wird nur angezapft, wenn der Beutel
+        // allein < n Fliesen hat), danach griff der Einfarben-Rueckfall.
+        // K10 (Nutzer 2026-12-01 zu Q7): der Turm zaehlt mit, zwei Farben
+        // sind moeglich -> kein Rueckfall; der Turm wird vorher in den Beutel
+        // gemischt, und die Funktion terminiert.
+        for seed in 0u64..200 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut bag = Bag { tiles: vec![TileColor::Rot; 8] };
+            let mut tower = Tower { tiles: vec![TileColor::Blau; 3] };
+            let mut lf = LargeFactory::default();
+            fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
+            assert_eq!(lf.sun_tiles.len(), 5);
+            assert!(!lf.monochrome_fallback, "seed {seed}: Turm-Farbe erreichbar, kein Rueckfall");
+            assert!(lf.sun_tiles.contains(&TileColor::Rot) && lf.sun_tiles.contains(&TileColor::Blau), "seed {seed}");
+            assert!(tower.tiles.is_empty(), "seed {seed}: Turm in den Beutel gemischt");
+            assert_eq!(bag.tiles.len() + lf.sun_tiles.len(), 11, "seed {seed}: keine Fliese verloren");
+        }
+    }
+
+    /// K10: schiefer Beutel (29 Rot + 1 Blau), leerer Turm. Vor K10 griff
+    /// nach 20 einfarbigen Zuegen der Rueckfall (HERLEITUNG rund 2,6 Prozent je
+    /// Fuellung, also bei 2.000 Seeds rund 50 Mal); jetzt nie. n = 2.000 Seeds.
+    #[test]
+    fn k10_skewed_bag_never_falls_back_to_monochrome() {
+        for seed in 0u64..2_000 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut tiles = vec![TileColor::Rot; 29];
+            tiles.push(TileColor::Blau);
+            let mut bag = Bag { tiles };
+            let mut tower = Tower::default();
+            let mut lf = LargeFactory::default();
+            fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
+            assert!(!lf.monochrome_fallback, "seed {seed}: zwei Farben erreichbar, kein Rueckfall");
+            assert_eq!(lf.sun_tiles.len(), 5);
+            assert!(lf.sun_tiles.contains(&TileColor::Blau), "seed {seed}: Blau muss gezogen sein");
+            assert_eq!(bag.tiles.len(), 25, "seed {seed}: Rest im Beutel");
+        }
     }
 
     #[test]
