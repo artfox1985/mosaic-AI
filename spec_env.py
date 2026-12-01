@@ -146,6 +146,7 @@ UNMAPPED_ON_PURPOSE = {
     # PREREG_entity_search_generations.md par.4i S0 (2026-12-01): Tiling-Abschluss per Netzwert
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "tiling_value_select": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
+    "stack_chance": "Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

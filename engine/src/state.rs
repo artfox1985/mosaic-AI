@@ -471,7 +471,7 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
 /// kennt die Platten aus seinem eigenen Rueckgabeblock; jeder andere Blick
 /// (Gegner, `None`) kennt keine. Leer, solange die Vorderseiten nicht verdeckt
 /// sind ([`GameState::stack_faces_hidden`]).
-fn hidden_drawn_positions(state: &GameState, viewer: Option<usize>) -> Vec<usize> {
+pub(crate) fn hidden_drawn_positions(state: &GameState, viewer: Option<usize>) -> Vec<usize> {
     if !state.stack_faces_hidden() {
         return Vec::new();
     }

@@ -41,7 +41,7 @@ fn all_inputs(st: &GameState) -> Vec<Vec<f32>> {
 
 /// Zufallspartie mit Tor an (beide Sitze) bis zu einem Zustand, in dem der
 /// Spieler am Zug einen Stapelzug beginnen kann und danach eine Wahl haette.
-fn state_before_first_draw(seed: u64) -> Option<Game> {
+pub(crate) fn state_before_first_draw(seed: u64) -> Option<Game> {
     let mut rng = StdRng::seed_from_u64(seed);
     let mut game = Game { state: crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng) };
     for p in game.state.players.iter_mut() {
@@ -80,7 +80,7 @@ fn exact(st: &GameState) -> String {
 
 /// U-Zwilling: zwei unbekannte gezogene Platten, Tauschpartner im Praefix.
 /// Gibt (Original, Zwilling) zurueck.
-fn unknown_twins(seed: u64) -> Option<(Game, Game)> {
+pub(crate) fn unknown_twins(seed: u64) -> Option<(Game, Game)> {
     let mut a = state_before_first_draw(seed)?;
     a.apply_drafting(&Action::DrawStackPeek).ok()?;
     a.apply_drafting(&Action::DrawStackPeek).ok()?;

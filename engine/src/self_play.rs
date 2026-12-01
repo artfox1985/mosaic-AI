@@ -6780,6 +6780,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_tree_reuse_diag();
     // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
     let _ = crate::net_mcts::take_node_sims_diag();
+    // K6 (par.4 K6b): Zaehler der Stapel-Zufallsknoten, gleiche Begruendung.
+    let _ = crate::net_mcts::take_stack_chance_diag();
     // par.4i S0: Tiling-Zaehler je Brett und Runde, nur gefuehrt (und am Ende
     // als `[tiling_s0]` geloggt), wenn eine Seite `tiling_value_select` setzt.
     let tiling_s0_flags = [cfg.players[0].tiling_value_select, cfg.players[1].tiling_value_select];
@@ -7720,6 +7722,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Partie, nur wenn eine Seite `node_kind_net_sims` setzt -- sonst bleibt das
     // Log bitgleich. Inhalt siehe `net_mcts::format_node_sims_line`.
     if let Some(line) = crate::net_mcts::format_node_sims_line(&crate::net_mcts::take_node_sims_diag()) {
+        game.state.log_event(line);
+    }
+    // K6 (PREREG_entity_search_generations.md par.4 K6b): EINE Zeile je
+    // Partie, nur wenn eine Seite `stack_chance` setzt -- sonst bleibt das Log
+    // bitgleich. Inhalt siehe `net_mcts::format_stack_chance_line`.
+    if let Some(line) = crate::net_mcts::format_stack_chance_line(&crate::net_mcts::take_stack_chance_diag()) {
         game.state.log_event(line);
     }
     // par.4i S0: EINE Zeile je Partie, nur wenn eine Seite `tiling_value_select`

@@ -1460,6 +1460,15 @@ pub struct SearchConfig {
     /// OnceLock-Wert, den der Blattwert vorher direkt las, also bitgleich.
     /// `MOSAIC_FLOOR_SHAPING_OPP_BIAS` bleibt prozessweit (kein Spec-Feld).
     pub floor_shaping_w: f64,
+    /// K6 (`PREREG_entity_search_generations.md` par.4, Bauentwurf K6b):
+    /// blindes Ziehen als Zufallsknoten im Gumbel-Baum DIESER SEITE. `false` =
+    /// Bestand (kein Zweig betreten, kein RNG-Verbrauch). `true`: die Kante
+    /// `DrawStackPeek` fuehrt auf einen Zufallsknoten ueber den Typ der NEUEN
+    /// obersten Platte, `StopDrawStack` auf einen Zufallsknoten ueber die
+    /// Vorderseiten der verdeckten gezogenen Platten (siehe
+    /// [`stack_chance_step`]). Spec-Feld je Seite (`stack_chance`, OPTIONAL, 0
+    /// oder 1 als Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
+    pub stack_chance: bool,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1719,6 +1728,8 @@ impl SearchConfig {
             tiling_value_select: false,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
+            // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
+            stack_chance: false,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1807,6 +1818,8 @@ impl SearchConfig {
             "tiling_value_select",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
+            // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
+            "stack_chance",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2398,6 +2411,19 @@ impl SearchConfig {
                 x
             }
         };
+        // par.4 K6b: OPTIONAL, 0 oder 1 als ZAHL; fehlt es, Bestand (`false`).
+        let stack_chance = match obj.get("stack_chance") {
+            None => false,
+            Some(v) => {
+                let x = v
+                    .as_f64()
+                    .ok_or_else(|| format!("Spec-Datei {path}: 'stack_chance' ist keine Zahl"))?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!("Spec-Datei {path}: 'stack_chance' muss 0 oder 1 sein, ist {x}"));
+                }
+                x == 1.0
+            }
+        };
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2485,6 +2511,7 @@ impl SearchConfig {
             node_kind_net_sims,
             tiling_value_select,
             floor_shaping_w,
+            stack_chance,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -3546,6 +3573,28 @@ enum DiceNodeKind {
     /// Wurf selbst (Quelle mit Platte bzw. Tiefe, Rotation, Rueckgabekopf bzw.
     /// -reihenfolge); gleiche Wuerfe teilen sich diesen Knoten.
     Outcome(crate::self_play::DiceRoll),
+    /// K6 (`PREREG_entity_search_generations.md` par.4, Bauentwurf K6b):
+    /// Zufallsknoten hinter `DrawStackPeek`. Zustand = Zustand des
+    /// Elternknotens, kein Netzaufruf; Ausgaenge sind die Typen der NEUEN
+    /// obersten Platte ([`stack_chance_step`]).
+    StackDrawChance,
+    /// K6: Zufallsknoten hinter `StopDrawStack`; Ausgaenge sind die
+    /// Vorderseiten der verdeckten gezogenen Platten.
+    StackStopChance,
+    /// K6: Ausgang am Ziehen, Schluessel = Typ der neuen obersten Platte.
+    StackDrawOutcome(StackTop),
+    /// K6: Ausgang am Aufhoeren, Schluessel = sortierte `tile_id`s der
+    /// gezogenen Platten.
+    StackStopOutcome(Vec<usize>),
+}
+
+/// K6: Typ der obersten Stapelplatte nach einer Ziehung (Ausgang am Ziehen).
+/// Die Rueckseite der obersten Platte ist oeffentlich (`dome_stack_top_type`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StackTop {
+    Special,
+    Wild,
+    Empty,
 }
 
 /// FS3: Name der N_min-Regel fuer `own_q_gap`, im Lauf-Manifest gemeldet
@@ -5500,10 +5549,18 @@ fn update_im_value_backup(nodes: &mut [Node], nid: usize) {
     // Klasse W (par.3b): am Zufallsknoten waehlt niemand -- dort ist der
     // implizite Wert der besuchsgewichtete Mittelwert der Ausgaenge
     // (Erwartungswert), nicht das Maximum.
-    if nodes[nid].dice == DiceNodeKind::Chance {
+    let stack_weights =
+        if is_stack_chance_kind(&nodes[nid].dice) { Some(stack_chance_child_weights(nodes, nid)) } else { None };
+    if nodes[nid].dice == DiceNodeKind::Chance || stack_weights.is_some() {
         let (mut sum, mut n) = ([0.0f64; 2], 0.0f64);
-        for &c in &nodes[nid].children {
-            let w = nodes[c].visits as f64;
+        for (k, &c) in nodes[nid].children.iter().enumerate() {
+            // K6: am Stapel-Zufallsknoten gewichtet die Wahrscheinlichkeit des
+            // Ausgangs (nur besuchte), am Wuerfel die Besuchszahl (Bestand).
+            let w = match &stack_weights {
+                Some(ws) if nodes[c].visits > 0 => ws[k],
+                Some(_) => 0.0,
+                None => nodes[c].visits as f64,
+            };
             if w > 0.0 {
                 sum[0] += w * nodes[c].im_value[0];
                 sum[1] += w * nodes[c].im_value[1];
@@ -5567,6 +5624,12 @@ fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
             nodes[i].aggr_opp_pts_n += 1;
         }
         update_im_value_backup(nodes, i);
+        // K6: Wert des Stapel-Zufallsknotens = Summe p*Q ueber die besuchten
+        // Ausgaenge (normiert), nicht der Besuchsmittelwert. Ohne Feld nie
+        // betreten (es gibt dann keinen solchen Knoten).
+        if is_stack_chance_kind(&nodes[i].dice) {
+            rebalance_stack_chance_value(nodes, i);
+        }
         cur = nodes[i].parent;
     }
 }
@@ -6579,7 +6642,7 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
     for (ci, (act, prior, _g)) in candidates.iter().enumerate() {
         // Klasse W (par.3b): die Sammelkante ist kein anwendbarer Zug; sie
         // bleibt `None` und wird im unbatchten Zweig als Zufallsknoten angelegt.
-        if is_dice_chance_edge(nodes, 0, act) {
+        if is_dice_chance_edge(nodes, 0, act) || is_stack_chance_edge(nodes, 0, act, search_config) {
             continue;
         }
         crate::profiling::note_gamestate_clone();
@@ -6714,6 +6777,23 @@ fn descend_and_backprop<R: Rng + ?Sized>(
                 }
             }
         }
+        // K6 (par.4 K6b): am Stapel-Zufallsknoten zieht der Zufall den Ausgang.
+        if is_stack_chance_kind(&nodes[nid].dice) {
+            match stack_chance_step(net_policy, net_value, nodes, nid, rng, search_config) {
+                Some((oid, true)) => {
+                    nid = oid;
+                    break;
+                }
+                Some((oid, false)) => {
+                    nid = oid;
+                    continue;
+                }
+                None => {
+                    expansion_failed = true;
+                    break;
+                }
+            }
+        }
         if nodes[nid].terminal {
             break;
         }
@@ -6735,6 +6815,11 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         // wuerfelt dort sofort den ersten Ausgang.
         if is_dice_chance_edge(nodes, nid, &act) {
             nid = push_dice_chance_node(nodes, nid, act, prior);
+            continue;
+        }
+        // K6: `DrawStackPeek`/`StopDrawStack` bekommen einen Zufallsknoten.
+        if is_stack_chance_edge(nodes, nid, &act, search_config) {
+            nid = push_stack_chance_node(nodes, nid, act, prior);
             continue;
         }
         let mover = nodes[nid].state.current_player;
@@ -7006,6 +7091,364 @@ fn dice_chance_step<R: Rng + ?Sized>(
     Some((oid, true))
 }
 
+// ── K6: Zufallsknoten am blinden Ziehen (PREREG_entity_search_generations.md
+// par.4, Bauentwurf K6b) ──────────────────────────────────────────────────────
+//
+// Nur mit `SearchConfig::stack_chance` und nur im Gumbel-Pfad
+// (`descend_and_backprop` und Wurzel-`visit_candidate!`; der PUCT-Legacy-Pfad
+// legt keine solchen Knoten an). Die Wuerfel-Seite (Klasse W) hat an derselben
+// Kante Vorrang ([`is_dice_chance_edge`] wird zuerst geprueft).
+//
+// (1) Ziehen: der TYP der gezogenen Platte ist beim Ziehen bekannt (oberste
+//     Rueckseite oeffentlich). Zufaellig ist der Typ der NEUEN obersten Platte
+//     (Spezial/Wild/leer), Gewichte aus den Typzaehlungen des Segments, aus dem
+//     sie kommt ([`stack_draw_outcome_weights`]). Auswahl
+//     deterministisch-proportional (Ausgang mit groesstem p*(N+1) - n), Wert
+//     Summe p*Q ([`rebalance_stack_chance_value`]). Beim Anlegen eines
+//     Ausgangs wird aus der Sicht des Ziehenden determinisiert, gezogen und
+//     der neue oberste Typ per [`crate::state::condition_top_plate_type`]
+//     hergestellt.
+// (2) Aufhoeren: je Besuch eine frische Stichprobe der Vorderseiten aus der
+//     Sicht des Ziehenden (`determinize_dome_pool(Some(mover))`, eigene Bloecke
+//     und K3-bekannte Platten fest), Schluessel = sortierte `tile_id`s. Hoechstens
+//     [`STACK_STOP_OUTCOME_CAP`] Ausgaenge; danach wird ein vorhandener Ausgang
+//     GLEICHVERTEILT gewaehlt. Das ist dieselbe Verteilung wie "neu ziehen bis
+//     zu einem vorhandenen Ausgang": unter der gleichverteilten
+//     Determinisierung ist jede typtreue Belegung gleich wahrscheinlich, also
+//     auch jede sortierte Belegung (HERLEITUNG: je sortierte Belegung gleich
+//     viele Reihenfolgen). Keine Polya-Wiederwahl nach Besuchen. Wert: Summe
+//     p*Q mit gleichem p, also das ungewichtete Mittel der Ausgangs-Q.
+
+/// K6: Hoechstzahl der Ausgaenge am Aufhoeren-Zufallsknoten (Entwurf C = 8).
+pub const STACK_STOP_OUTCOME_CAP: usize = 8;
+
+fn is_stack_chance_kind(kind: &DiceNodeKind) -> bool {
+    matches!(kind, DiceNodeKind::StackDrawChance | DiceNodeKind::StackStopChance)
+}
+
+/// Ist `act` an Knoten `nid` eine K6-Zufallskante? Ziehen nur bei gesetztem
+/// K2-Tor des Ziehenden (sonst sieht er die Vorderseite sofort), Aufhoeren nur,
+/// wenn es aus seiner Sicht verdeckte gezogene Platten gibt.
+fn is_stack_chance_edge(nodes: &[Node], nid: usize, act: &Action, search_config: &SearchConfig) -> bool {
+    if !search_config.stack_chance || is_dice_chance_edge(nodes, nid, act) {
+        return false;
+    }
+    let state = &nodes[nid].state;
+    let mover = state.current_player;
+    match act {
+        Action::DrawStackPeek => state.stack_stop_node[mover],
+        Action::StopDrawStack => !crate::state::hidden_drawn_positions(state, Some(mover)).is_empty(),
+        _ => false,
+    }
+}
+
+/// Haengt den K6-Zufallsknoten der Kante `act` unter `nid` an (Bauform wie
+/// [`push_dice_chance_node`], kein Netzaufruf).
+fn push_stack_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: f32) -> usize {
+    let draw = act == Action::DrawStackPeek;
+    let kind = if draw { DiceNodeKind::StackDrawChance } else { DiceNodeKind::StackStopChance };
+    let root_player = nodes[0].state.current_player;
+    let cid = push_dice_chance_node(nodes, nid, act, prior);
+    nodes[cid].dice = kind;
+    note_stack_chance(root_player, |d| if draw { d.draw_nodes += 1 } else { d.stop_nodes += 1 });
+    cid
+}
+
+fn top_of(state: &GameState) -> StackTop {
+    match state.dome_tile_pool.first() {
+        None => StackTop::Empty,
+        Some(t) if t.is_special_type() => StackTop::Special,
+        Some(_) => StackTop::Wild,
+    }
+}
+
+/// Gewichte der Ausgaenge am Ziehen: Typ der Platte, die nach dem Ziehen der
+/// obersten (alter Index 1) oben liegt. Kommt sie aus dem unbekannten Praefix
+/// oder einem dem Ziehenden fremden Block, zaehlen die Typen dieses Segments
+/// ohne die gezogene Platte (Typ-Multimengen der Segmente sind oeffentlich und
+/// bleiben unter jeder Determinisierung erhalten); liegt sie in einem EIGENEN
+/// Block, kennt der Ziehende sie (ein Ausgang, p = 1). Leerer Rest: `Empty`.
+fn stack_draw_outcome_weights(state: &GameState, mover: usize) -> Vec<(StackTop, f64)> {
+    let pool = &state.dome_tile_pool;
+    if pool.len() <= 1 {
+        return vec![(StackTop::Empty, 1.0)];
+    }
+    let (start, end, known) = if !crate::state::dome_pool_knowledge_enabled() {
+        (1, pool.len(), false)
+    } else {
+        let prefix = state.dome_pool_unknown_prefix_len().min(pool.len());
+        if 1 < prefix {
+            (1, prefix, false)
+        } else {
+            let mut seg = (1, pool.len(), false);
+            let mut s = prefix;
+            for b in &state.dome_pool_known_blocks {
+                let e = (s + b.len).min(pool.len());
+                if 1 < e {
+                    seg = (s.max(1), e, b.returner == mover);
+                    break;
+                }
+                s = e;
+            }
+            seg
+        }
+    };
+    if known {
+        let t = if pool[1].is_special_type() { StackTop::Special } else { StackTop::Wild };
+        return vec![(t, 1.0)];
+    }
+    let n = (end - start) as f64;
+    let n_special = pool[start..end].iter().filter(|t| t.is_special_type()).count() as f64;
+    let mut out = Vec::with_capacity(2);
+    if n_special > 0.0 {
+        out.push((StackTop::Special, n_special / n));
+    }
+    if n - n_special > 0.0 {
+        out.push((StackTop::Wild, (n - n_special) / n));
+    }
+    out
+}
+
+/// Gewicht je Kind (Reihenfolge `children`) fuer die Summe p*Q: am Ziehen die
+/// Wahrscheinlichkeit des Ausgangstyps, am Aufhoeren 1 (gleich wahrscheinlich).
+fn stack_chance_child_weights(nodes: &[Node], nid: usize) -> Vec<f64> {
+    let weights = if nodes[nid].dice == DiceNodeKind::StackDrawChance {
+        stack_draw_outcome_weights(&nodes[nid].state, nodes[nid].state.current_player)
+    } else {
+        Vec::new()
+    };
+    nodes[nid]
+        .children
+        .iter()
+        .map(|&c| match &nodes[c].dice {
+            DiceNodeKind::StackDrawOutcome(t) => weights.iter().find(|(w, _)| w == t).map(|(_, p)| *p).unwrap_or(0.0),
+            _ => 1.0,
+        })
+        .collect()
+}
+
+/// Setzt `value` des Stapel-Zufallsknotens auf `visits * Summe(p*Q) / Summe(p)`
+/// ueber die besuchten Ausgaenge (Perspektive wie die Kinder: gleicher
+/// `player_who_acted`). Ohne besuchten Ausgang bleibt der Besuchswert stehen.
+fn rebalance_stack_chance_value(nodes: &mut [Node], nid: usize) {
+    let weights = stack_chance_child_weights(nodes, nid);
+    let (mut wsum, mut qsum) = (0.0f64, 0.0f64);
+    for (k, &c) in nodes[nid].children.iter().enumerate() {
+        if nodes[c].visits > 0 && weights[k] > 0.0 {
+            wsum += weights[k];
+            qsum += weights[k] * nodes[c].value / nodes[c].visits as f64;
+        }
+    }
+    if wsum > 0.0 {
+        nodes[nid].value = nodes[nid].visits as f64 * qsum / wsum;
+    }
+}
+
+/// Legt einen K6-Ausgang an (ein Netzaufruf) und gibt seinen Index zurueck.
+#[allow(clippy::too_many_arguments)]
+fn push_stack_outcome<R: Rng + ?Sized>(
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    nodes: &mut Vec<Node>,
+    cid: usize,
+    child_state: GameState,
+    act: Action,
+    kind: DiceNodeKind,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> usize {
+    let mover = nodes[cid].state.current_player;
+    let mut child = make_node(
+        net_policy, net_value, child_state, Some(cid), Some(&nodes[cid].state), Some(act), 0.0, mover, rng,
+        search_config,
+    );
+    child.dice = kind;
+    let oid = nodes.len();
+    nodes.push(child);
+    nodes[cid].children.push(oid);
+    oid
+}
+
+/// EIN Durchgang durch den K6-Zufallsknoten `cid` (Bauform wie
+/// [`dice_chance_step`]): Rueckgabe `(Ausgang, neu angelegt)`, `None`, wenn das
+/// Anwenden scheitert (bei einer legalen Kante nicht erwartet; der Durchgang
+/// wird dann ohne Backprop verworfen).
+fn stack_chance_step<R: Rng + ?Sized>(
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    nodes: &mut Vec<Node>,
+    cid: usize,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> Option<(usize, bool)> {
+    let mover = nodes[cid].state.current_player;
+    let root_player = nodes[0].state.current_player;
+    if nodes[cid].dice == DiceNodeKind::StackDrawChance {
+        note_stack_chance(root_player, |d| d.draw_passes += 1);
+        let weights = stack_draw_outcome_weights(&nodes[cid].state, mover);
+        let n_next = nodes[cid].visits as f64 + 1.0;
+        let child_of = |nodes: &[Node], t: StackTop| {
+            nodes[cid].children.iter().copied().find(|&o| nodes[o].dice == DiceNodeKind::StackDrawOutcome(t))
+        };
+        let mut best: Option<(StackTop, f64)> = None;
+        for &(t, p) in &weights {
+            let n_t = child_of(nodes, t).map_or(0.0, |o| nodes[o].visits as f64);
+            let score = p * n_next - n_t;
+            if best.is_none_or(|(_, b)| score > b) {
+                best = Some((t, score));
+            }
+        }
+        let want = best?.0;
+        if let Some(oid) = child_of(nodes, want) {
+            return Some((oid, false));
+        }
+        crate::profiling::note_gamestate_clone();
+        let mut g = Game { state: nodes[cid].state.clone() };
+        crate::state::determinize_dome_pool(&mut g.state, Some(mover), rng);
+        if !apply_tree_action(&mut g, &Action::DrawStackPeek, search_config) {
+            return None;
+        }
+        if want != StackTop::Empty {
+            let seg_end = if !crate::state::dome_pool_knowledge_enabled() {
+                g.state.dome_tile_pool.len()
+            } else {
+                match g.state.dome_pool_unknown_prefix_len() {
+                    0 => g.state.dome_pool_known_blocks.first().map_or(g.state.dome_tile_pool.len(), |b| b.len),
+                    p => p,
+                }
+            };
+            crate::state::condition_top_plate_type(&mut g.state, want == StackTop::Special, seg_end, rng);
+        }
+        // Schluessel aus dem tatsaechlichen Zustand (bei konsistenten Gewichten
+        // gleich `want`); so kann kein Ausgang einen falschen Typ tragen.
+        let got = top_of(&g.state);
+        debug_assert_eq!(got, want, "K6: Typ der neuen obersten Platte nicht hergestellt");
+        if got != want {
+            if let Some(oid) = child_of(nodes, got) {
+                return Some((oid, false));
+            }
+        }
+        let mut child_state = g.state;
+        child_state.log.clear();
+        let oid = push_stack_outcome(
+            net_policy,
+            net_value,
+            nodes,
+            cid,
+            child_state,
+            Action::DrawStackPeek,
+            DiceNodeKind::StackDrawOutcome(got),
+            rng,
+            search_config,
+        );
+        note_stack_chance(root_player, |d| d.draw_new += 1);
+        return Some((oid, true));
+    }
+    // Aufhoeren.
+    note_stack_chance(root_player, |d| d.stop_passes += 1);
+    let n_children = nodes[cid].children.len();
+    if n_children >= STACK_STOP_OUTCOME_CAP {
+        note_stack_chance(root_player, |d| d.stop_cap += 1);
+        let pick = nodes[cid].children[rng.random_range(0..n_children)];
+        return Some((pick, false));
+    }
+    crate::profiling::note_gamestate_clone();
+    let mut g = Game { state: nodes[cid].state.clone() };
+    crate::state::determinize_dome_pool(&mut g.state, Some(mover), rng);
+    if !apply_tree_action(&mut g, &Action::StopDrawStack, search_config) {
+        return None;
+    }
+    let mut key: Vec<usize> = g.state.pending_stack_draw.iter().map(|t| t.tile_id).collect();
+    key.sort_unstable();
+    if let Some(oid) = nodes[cid]
+        .children
+        .iter()
+        .copied()
+        .find(|&o| matches!(&nodes[o].dice, DiceNodeKind::StackStopOutcome(k) if *k == key))
+    {
+        return Some((oid, false));
+    }
+    let mut child_state = g.state;
+    child_state.log.clear();
+    let oid = push_stack_outcome(
+        net_policy,
+        net_value,
+        nodes,
+        cid,
+        child_state,
+        Action::StopDrawStack,
+        DiceNodeKind::StackStopOutcome(key),
+        rng,
+        search_config,
+    );
+    note_stack_chance(root_player, |d| d.stop_new += 1);
+    Some((oid, true))
+}
+
+/// K6: Zaehler einer Partie je SUCHENDER Seite (Wurzelspieler), ausgegeben als
+/// EINE Logzeile `[stack_chance]` je Partie, nur wenn eine Seite das Feld
+/// setzt (sonst bleibt das Log bitgleich). Reine Zaehlung ohne Rueckwirkung.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StackChanceDiag {
+    pub configured: bool,
+    /// Angelegte Zufallsknoten am Ziehen / am Aufhoeren.
+    pub draw_nodes: u64,
+    pub stop_nodes: u64,
+    /// Durchgaenge durch diese Knoten.
+    pub draw_passes: u64,
+    pub stop_passes: u64,
+    /// Neu angelegte Ausgaenge.
+    pub draw_new: u64,
+    pub stop_new: u64,
+    /// Durchgaenge am Aufhoeren mit voller Grenze (vorhandener Ausgang gewaehlt).
+    pub stop_cap: u64,
+}
+
+thread_local! {
+    static STACK_CHANCE_DIAG: std::cell::Cell<[StackChanceDiag; 2]> =
+        std::cell::Cell::new([StackChanceDiag::default(); 2]);
+}
+
+fn note_stack_chance(player: usize, f: impl FnOnce(&mut StackChanceDiag)) {
+    if player >= 2 {
+        return;
+    }
+    STACK_CHANCE_DIAG.with(|c| {
+        let mut d = c.get();
+        f(&mut d[player]);
+        c.set(d);
+    });
+}
+
+/// Liest die K6-Zaehler aus und setzt sie zurueck (Muster [`take_node_sims_diag`]).
+pub fn take_stack_chance_diag() -> [StackChanceDiag; 2] {
+    STACK_CHANCE_DIAG.with(|c| c.replace([StackChanceDiag::default(); 2]))
+}
+
+/// Logzeile `[stack_chance]` einer Partie, `None`, wenn keine Seite
+/// `stack_chance` setzt. Je Spieler `cfg`/`base`, dann `dn` (Knoten Ziehen),
+/// `dp` (Durchgaenge), `dnew` (neue Ausgaenge), `sn`/`sp`/`snew` dasselbe am
+/// Aufhoeren, `scap` (Durchgaenge mit voller Grenze).
+pub fn format_stack_chance_line(diag: &[StackChanceDiag; 2]) -> Option<String> {
+    if !diag.iter().any(|d| d.configured) {
+        return None;
+    }
+    let side = |d: &StackChanceDiag| {
+        format!(
+            "{} dn={} dp={} dnew={} sn={} sp={} snew={} scap={}",
+            if d.configured { "cfg" } else { "base" },
+            d.draw_nodes,
+            d.draw_passes,
+            d.draw_new,
+            d.stop_nodes,
+            d.stop_passes,
+            d.stop_new,
+            d.stop_cap
+        )
+    };
+    Some(format!("[stack_chance] p0 {} | p1 {}", side(&diag[0]), side(&diag[1])))
+}
+
 /// Wie ein Wurzel-Eintrag in die nach aussen gegebenen Listen geht (par.3b
 /// Punkt 4). Nur die Sammelkante wird aufgeteilt, jeder andere Eintrag bleibt
 /// eine Zeile.
@@ -7201,6 +7644,10 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     // dieser Suche lesen die Kopie mit gesetzter Wurzelmarge.
     let root_config = with_root_margin(search_config, &nodes[0]);
     let search_config = &root_config;
+    // K6: Seite fuer die Logzeile `[stack_chance]` markieren (reine Zaehlung).
+    if search_config.stack_chance {
+        note_stack_chance(root_player, |d| d.configured = true);
+    }
 
     if let Some(t) = trace.as_deref_mut() {
         t.determinize_active = DETERMINIZE_ROOT_HIDDEN_INFO;
@@ -7340,7 +7787,11 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                 // Klasse W (par.3b): ein Zufallsknoten wird IMMER ueber
                 // `descend_and_backprop` besucht (er wuerfelt dort), auch mit
                 // 0 Besuchen -- sein eigener Blattwert ist keine Backprop-Quelle.
-                Some(cid) if nodes[cid].visits > 0 || nodes[cid].dice == DiceNodeKind::Chance => {
+                Some(cid)
+                    if nodes[cid].visits > 0
+                        || nodes[cid].dice == DiceNodeKind::Chance
+                        || is_stack_chance_kind(&nodes[cid].dice) =>
+                {
                     descend_and_backprop(net_policy, net_value, &mut nodes, cid, rng, search_config)
                 }
                 Some(cid) => {
@@ -7353,6 +7804,13 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     // `None`-Zweig unten, ohne die dortige vorangehende
                     // Netz-/Expansionsarbeit, die schon erledigt ist).
                     backprop_path(&mut nodes, cid);
+                }
+                None if is_stack_chance_edge(&nodes, 0, &candidates[ci].0, search_config) => {
+                    // K6: Wurzelkandidat Ziehen/Aufhoeren -> Stapel-Zufallsknoten.
+                    let (act, prior, _g) = candidates[ci].clone();
+                    let cid = push_stack_chance_node(&mut nodes, 0, act, prior);
+                    candidate_node[ci] = Some(cid);
+                    descend_and_backprop(net_policy, net_value, &mut nodes, cid, rng, search_config);
                 }
                 None if is_dice_chance_edge(&nodes, 0, &candidates[ci].0) => {
                     // Klasse W (par.3b): Wurzelkandidat "Platte legen" ->
@@ -7577,6 +8035,10 @@ fn log_label(nodes: &[Node], nid: usize) -> String {
     match &nodes[nid].dice {
         DiceNodeKind::Chance => return "Platte legen (Wuerfel)".to_string(),
         DiceNodeKind::Outcome(r) => return format!("Wuerfel {:?} rot={}", r.source, r.rotation),
+        DiceNodeKind::StackDrawChance => return "Stapel ziehen (Zufall)".to_string(),
+        DiceNodeKind::StackStopChance => return "Aufhoeren (Zufall)".to_string(),
+        DiceNodeKind::StackDrawOutcome(t) => return format!("Stapel oben {t:?}"),
+        DiceNodeKind::StackStopOutcome(ids) => return format!("Vorderseiten {ids:?}"),
         DiceNodeKind::Decision => {}
     }
     match &nodes[nid].action {
@@ -11736,6 +12198,8 @@ mod tests {
             node_kind_net_sims: None,
             tiling_value_select: false,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
+            // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
+            stack_chance: false,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -19071,5 +19535,241 @@ mod dome_dice_chance_tests {
         push_dice_split(&mut out, Some(&members), &stone, 0.2, DiceSplit::ByPrior);
         push_dice_split(&mut out, None, &plates[0], 0.4, DiceSplit::ByPrior);
         assert_eq!(out, vec![(stone, 0.2), (plates[0].clone(), 0.4)], "nur die Sammelkante wird aufgeteilt");
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// K6: Zufallsknoten am blinden Ziehen (PREREG_entity_search_generations.md
+// par.4, Bauentwurf K6b)
+// ═══════════════════════════════════════════════════════════════════════════
+#[cfg(test)]
+mod stack_chance_tests {
+    use super::*;
+    use crate::stack_stop_tests::{state_before_first_draw, unknown_twins};
+    use crate::state::{KnownPoolBlock, NUM_PLAYERS};
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    fn champion() -> Net {
+        let path = crate::net::test_champion_model_path();
+        Net::load_auto(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
+    }
+
+    fn cfg(on: bool) -> SearchConfig {
+        SearchConfig { stack_chance: on, ..SearchConfig::from_env() }
+    }
+
+    fn tree(net: &Net, st: &GameState, sims: u32, seed: u64, c: &SearchConfig) -> Vec<Node> {
+        let mut rng = StdRng::seed_from_u64(seed);
+        build_gumbel_tree_inner(net, None, st, sims, false, &mut rng, None, false, c)
+    }
+
+    /// Zustand nach zwei verdeckten Ziehungen (Wurzel {Ziehen, Aufhoeren}),
+    /// Zusatzknoten an wie bei einem 414er/415er-Netz.
+    fn stack_sub_states(n: usize) -> Vec<(u64, GameState)> {
+        let mut out = Vec::new();
+        for seed in 0..80u64 {
+            let Some((a, _)) = unknown_twins(seed) else { continue };
+            let mut st = a.state.clone();
+            st.extended_action_nodes = [true; NUM_PLAYERS];
+            out.push((seed, st));
+            if out.len() >= n {
+                break;
+            }
+        }
+        assert!(out.len() >= n.min(4), "nur {} Testzustaende", out.len());
+        out
+    }
+
+    fn count(nodes: &[Node], kind: fn(&DiceNodeKind) -> bool) -> usize {
+        nodes.iter().filter(|n| kind(&n.dice)).count()
+    }
+
+    /// Ohne Feld kein Zufallsknoten; mit Feld Wurzelbesuche == Sims, und es
+    /// entstehen Zufallsknoten an beiden Kanten.
+    #[test]
+    fn k6_root_visits_equal_sims_and_field_off_builds_no_stack_chance_nodes() {
+        let net = champion();
+        let mut saw_draw = 0usize;
+        let mut saw_stop = 0usize;
+        for (seed, st) in stack_sub_states(6) {
+            let off = tree(&net, &st, 48, seed, &cfg(false));
+            assert_eq!(count(&off, is_stack_chance_kind), 0, "seed {seed}: ohne Feld kein K6-Knoten");
+            let on = tree(&net, &st, 48, seed, &cfg(true));
+            assert_eq!(on[0].visits, 48, "seed {seed}: Wurzelbesuche == Sims");
+            saw_draw += count(&on, |k| *k == DiceNodeKind::StackDrawChance);
+            saw_stop += count(&on, |k| *k == DiceNodeKind::StackStopChance);
+        }
+        assert!(saw_draw > 0 && saw_stop > 0, "Zufallsknoten angelegt: Ziehen {saw_draw}, Aufhoeren {saw_stop}");
+        // Hauptknoten vor dem ersten Ziehen (Ziehen ist einer von vielen Kandidaten).
+        let mut checked = 0;
+        for seed in 0..40u64 {
+            let Some(g) = state_before_first_draw(seed) else { continue };
+            let mut st = g.state.clone();
+            st.extended_action_nodes = [true; NUM_PLAYERS];
+            let on = tree(&net, &st, 64, seed, &cfg(true));
+            assert_eq!(on[0].visits, 64, "seed {seed}: Wurzelbesuche == Sims (Hauptknoten)");
+            checked += 1;
+            if checked >= 4 {
+                break;
+            }
+        }
+        assert!(checked >= 2);
+    }
+
+    /// Ziehen: Ausgaenge tragen den Typ der neuen obersten Platte, und ihre
+    /// Besuche folgen den Typanteilen deterministisch-proportional
+    /// (|n_t - p*N| <= 1 je Ausgang).
+    #[test]
+    fn k6_draw_outcomes_follow_type_shares() {
+        let net = champion();
+        let mut nodes_checked = 0usize;
+        for (seed, st) in stack_sub_states(6) {
+            let on = tree(&net, &st, 200, seed, &cfg(true));
+            for (cid, n) in on.iter().enumerate() {
+                if n.dice != DiceNodeKind::StackDrawChance || n.visits < 4 {
+                    continue;
+                }
+                let weights = stack_draw_outcome_weights(&n.state, n.state.current_player);
+                let total: f64 = weights.iter().map(|(_, p)| p).sum();
+                assert!((total - 1.0).abs() < 1e-9, "Gewichte summieren zu 1");
+                let big_n = n.visits as f64;
+                for &c in &on[cid].children {
+                    let DiceNodeKind::StackDrawOutcome(t) = on[c].dice else { panic!("Kind ist kein Ausgang") };
+                    assert_eq!(top_of(&on[c].state), t, "Ausgang traegt seinen Typ");
+                    let p = weights.iter().find(|(w, _)| *w == t).map(|(_, p)| *p).expect("Ausgang mit p > 0");
+                    let n_t = on[c].visits as f64;
+                    assert!((n_t - p * big_n).abs() <= 1.0 + 1e-9, "seed {seed}: n_t {n_t} gegen p*N {}", p * big_n);
+                }
+                nodes_checked += 1;
+            }
+        }
+        assert!(nodes_checked > 0, "kein Zufallsknoten am Ziehen mit >= 4 Besuchen");
+    }
+
+    /// Aufhoeren: die Vorderseiten stammen nur aus der Informationsmenge des
+    /// Ziehenden -- keine Platte aus seinem eigenen Block, keine sichtbare
+    /// Platte; Typen je Position bleiben; hoechstens C Ausgaenge.
+    #[test]
+    fn k6_stop_outcomes_come_only_from_the_drawers_information_set() {
+        let net = champion();
+        let mut outcomes = 0usize;
+        for (seed, mut st) in stack_sub_states(6) {
+            let me = st.current_player;
+            let len = st.dome_tile_pool.len();
+            if len < 6 {
+                continue;
+            }
+            // Die untersten 3 Platten sind ein EIGENER Rueckgabeblock.
+            st.dome_pool_known_blocks = vec![KnownPoolBlock { len: 3, returner: me }];
+            assert!(crate::state::dome_pool_knowledge_is_consistent(&st));
+            let own: Vec<usize> = st.dome_tile_pool[len - 3..].iter().map(|t| t.tile_id).collect();
+            let mut unknown: Vec<usize> = st.dome_tile_pool[..len - 3].iter().map(|t| t.tile_id).collect();
+            unknown.extend(st.pending_stack_draw.iter().map(|t| t.tile_id));
+            let mut types_before: Vec<bool> = st.pending_stack_draw.iter().map(|t| t.is_special_type()).collect();
+            types_before.sort_unstable();
+            let on = tree(&net, &st, 200, seed, &cfg(true));
+            for n in on.iter().filter(|n| n.dice == DiceNodeKind::StackStopChance) {
+                assert!(n.children.len() <= STACK_STOP_OUTCOME_CAP, "hoechstens C Ausgaenge");
+            }
+            for n in &on {
+                let DiceNodeKind::StackStopOutcome(key) = &n.dice else { continue };
+                // Nur Ausgaenge des Aufhoerens ohne weitere Ziehung pruefen.
+                if n.state.pending_stack_draw.len() != st.pending_stack_draw.len() {
+                    continue;
+                }
+                for id in key {
+                    assert!(!own.contains(id), "seed {seed}: Platte {id} aus dem eigenen Block");
+                    assert!(unknown.contains(id), "seed {seed}: Platte {id} ausserhalb der unbekannten Menge");
+                }
+                let mut types: Vec<bool> = n.state.pending_stack_draw.iter().map(|t| t.is_special_type()).collect();
+                types.sort_unstable();
+                assert_eq!(types, types_before, "seed {seed}: Typen der gezogenen Platten bleiben");
+                let pool = &n.state.dome_tile_pool;
+                let tail: Vec<usize> = pool[pool.len() - 3..].iter().map(|t| t.tile_id).collect();
+                assert_eq!(tail, own, "seed {seed}: eigener Block bleibt woertlich");
+                outcomes += 1;
+            }
+        }
+        assert!(outcomes > 0, "kein Ausgang am Aufhoeren geprueft");
+    }
+
+    /// Zwillinge (nur verdeckte Vorderseiten verschieden) bauen mit Feld an
+    /// denselben Baum: gleiche Wahl, gleiche Wurzelbesuche je Kind; und gleicher
+    /// Seed = gleicher Baum (Determinismus).
+    #[test]
+    fn k6_twins_and_determinism() {
+        let net = champion();
+        let c = cfg(true);
+        let mut checked = 0;
+        for seed in 0..60u64 {
+            let Some((a, b)) = unknown_twins(seed) else { continue };
+            let (mut sa, mut sb) = (a.state.clone(), b.state.clone());
+            for st in [&mut sa, &mut sb] {
+                st.extended_action_nodes = [true; NUM_PLAYERS];
+            }
+            let ta = tree(&net, &sa, 64, seed, &c);
+            let tb = tree(&net, &sb, 64, seed, &c);
+            let ta2 = tree(&net, &sa, 64, seed, &c);
+            let shape = |t: &[Node]| -> Vec<(Option<Action>, u32)> {
+                t[0].children.iter().map(|&k| (t[k].action.clone(), t[k].visits)).collect()
+            };
+            assert_eq!(shape(&ta), shape(&tb), "seed {seed}: Zwillinge weichen ab");
+            assert_eq!(ta.len(), ta2.len(), "seed {seed}: Determinismus (Knotenzahl)");
+            assert_eq!(shape(&ta), shape(&ta2), "seed {seed}: Determinismus (Wurzel)");
+            let q = |t: &[Node]| -> Vec<u64> { t[0].children.iter().map(|&k| t[k].value.to_bits()).collect() };
+            assert_eq!(q(&ta), q(&ta2), "seed {seed}: Determinismus (Werte)");
+            let ca = net_search_drafting_action(&net, &sa, 64, 1.5, false, &mut StdRng::seed_from_u64(seed), &c);
+            let cb = net_search_drafting_action(&net, &sb, 64, 1.5, false, &mut StdRng::seed_from_u64(seed), &c);
+            assert_eq!(ca, cb, "seed {seed}: Wahl haengt an verdeckten Vorderseiten");
+            checked += 1;
+            if checked >= 6 {
+                break;
+            }
+        }
+        assert!(checked >= 4, "nur {checked}");
+    }
+
+    /// Logzeile: ohne Feld keine Zeile, mit Feld Zaehler der Seite.
+    #[test]
+    fn k6_diag_line_only_when_configured() {
+        let _ = take_stack_chance_diag();
+        assert_eq!(format_stack_chance_line(&take_stack_chance_diag()), None);
+        let net = champion();
+        let (seed, st) = stack_sub_states(1).remove(0);
+        let _ = tree(&net, &st, 48, seed, &cfg(true));
+        let d = take_stack_chance_diag();
+        let me = st.current_player;
+        assert!(d[me].configured && d[me].draw_nodes + d[me].stop_nodes > 0, "{d:?}");
+        let line = format_stack_chance_line(&d).expect("Zeile");
+        assert!(line.starts_with("[stack_chance] p0 "), "{line}");
+    }
+
+    /// Pflichtfelder einer Spec (Kopie von `SPEC_MIN_FIELDS` der Spec-Tests).
+    const K6_SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1""#;
+
+    /// Spec-Feld: optional, 0/1, sonst Fehler.
+    #[test]
+    fn k6_spec_field_is_optional_and_validated() {
+        let dir = std::env::temp_dir().join(format!("k6_spec_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |tag: &str, extra: &str| {
+            let p = dir.join(format!("{tag}.spec.json"));
+            std::fs::write(&p, format!("{{{K6_SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            p.to_string_lossy().to_string()
+        };
+        assert!(!SearchConfig::from_spec_file(&write("none", "")).unwrap().stack_chance);
+        assert!(SearchConfig::from_spec_file(&write("on", ", \"stack_chance\": 1")).unwrap().stack_chance);
+        assert!(!SearchConfig::from_spec_file(&write("off", ", \"stack_chance\": 0")).unwrap().stack_chance);
+        for (tag, extra) in [
+            ("two", ", \"stack_chance\": 2"),
+            ("half", ", \"stack_chance\": 0.5"),
+            ("txt", ", \"stack_chance\": \"1\""),
+        ] {
+            let e = SearchConfig::from_spec_file(&write(tag, extra)).unwrap_err();
+            assert!(e.contains("stack_chance"), "{tag}: {e}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
