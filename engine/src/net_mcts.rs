@@ -1406,6 +1406,22 @@ pub struct SearchConfig {
     /// prozessweite Quelle gaelte fuer beide Seiten und machte das A/B
     /// "Netz @400 in Runde 5 gegen Netz @100" im selben Prozess unmoeglich.
     pub r5_net_sims: Option<u32>,
+    /// Sim-Zahl der NETZSUCHE DIESER SEITE je Runde 1-4
+    /// (`PREREG_entity_search_generations.md` par.4d, Ast R). `None` =
+    /// Bestand: jede Runde laeuft mit den Basis-Sims der Seite. `Some([r1, r2,
+    /// r3, r4])` ersetzt in Runde r (Drafting, `round_number` 1..=4) die
+    /// BASIS-Sims (vor `net_effective_sims`, also mit derselben
+    /// Aktionszahl-Skalierung wie jede andere Entscheidung); die
+    /// Startsetzungs-Suche (`start_by_search`) bekommt den Wert von Runde 1.
+    /// Runde 5 bleibt unberuehrt (dort gilt [`Self::r5_net_sims`] bzw. die
+    /// Basis). Gelesen ueber [`round_adjusted_base_sims`] an denselben
+    /// Einstiegen wie `r5_net_sims` und ueber [`start_placement_base_sims`] in
+    /// [`search_start_placement`].
+    ///
+    /// Spec-Feld je Seite (`round_net_sims`, OPTIONAL, Liste mit genau vier
+    /// ganzen Zahlen 1..1000000). BEWUSST OHNE Env-Knopf, Begruendung wie bei
+    /// `r5_net_sims`.
+    pub round_net_sims: Option<[u32; 4]>,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1657,6 +1673,8 @@ impl SearchConfig {
             r5_solver_node_budget: crate::round5::node_budget(),
             // KEIN Env-Knopf (par.5b): nur ueber das Spec-Feld, sonst Bestand.
             r5_net_sims: None,
+            // KEIN Env-Knopf (par.4d): nur ueber das Spec-Feld, sonst Bestand.
+            round_net_sims: None,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1737,6 +1755,8 @@ impl SearchConfig {
             "r5_solver_node_budget",
             // PREREG_r5_net_vs_solver.md par.5b: Netz-Sims nur in Runde 5.
             "r5_net_sims",
+            // PREREG_entity_search_generations.md par.4d: Netz-Sims je Runde 1-4.
+            "round_net_sims",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2235,6 +2255,30 @@ impl SearchConfig {
         // par.5b: OPTIONAL, fehlt es, bleibt Runde 5 bei den Sims der Partie
         // (`None`, Bestand). Gleiche Grenzen wie `sims`.
         let r5_net_sims = spec_u32("r5_net_sims", 1.0, 1_000_000.0)?;
+        // par.4d (Ast R): OPTIONAL, fehlt es, laufen Runde 1-4 mit den Basis-Sims
+        // (`None`, Bestand). Genau vier ganze Zahlen, je mit den Grenzen von `sims`.
+        let round_net_sims: Option<[u32; 4]> = match obj.get("round_net_sims") {
+            None => None,
+            Some(v) => {
+                let arr = v.as_array().filter(|a| a.len() == 4).ok_or_else(|| {
+                    format!(
+                        "Spec-Datei {path}: 'round_net_sims' muss eine Liste mit genau vier \
+                         ganzen Zahlen sein (Runde 1-4), ist {v}"
+                    )
+                })?;
+                let mut out = [0u32; 4];
+                for (slot, x) in out.iter_mut().zip(arr) {
+                    let f = x.as_f64().filter(|f| f.fract() == 0.0 && (1.0..=1_000_000.0).contains(f));
+                    *slot = f.ok_or_else(|| {
+                        format!(
+                            "Spec-Datei {path}: 'round_net_sims' braucht ganze Zahlen zwischen 1 \
+                             und 1000000, Eintrag {x}"
+                        )
+                    })? as u32;
+                }
+                Some(out)
+            }
+        };
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2318,6 +2362,7 @@ impl SearchConfig {
             r5_solver_iterative,
             r5_solver_node_budget,
             r5_net_sims,
+            round_net_sims,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -7967,6 +8012,35 @@ pub(crate) fn r5_adjusted_base_sims(state: &GameState, base_sims: u32, search_co
     }
 }
 
+/// Basis-Sims einer Netz-Entscheidung DIESER Seite mit beiden Rundenfeldern
+/// (`PREREG_entity_search_generations.md` par.4d, Feld
+/// [`SearchConfig::round_net_sims`]): im Drafting der Runden 1-4 der Wert der
+/// Runde, wenn das Feld gesetzt ist; sonst (Runde 5, andere Phase, Feld
+/// ungesetzt) [`r5_adjusted_base_sims`] unveraendert. Bei ungesetztem Feld
+/// also exakt der Bestand, ohne weiteren Zustands- oder RNG-Zugriff.
+pub(crate) fn round_adjusted_base_sims(state: &GameState, base_sims: u32, search_config: &SearchConfig) -> u32 {
+    if let Some(per_round) = search_config.round_net_sims {
+        if state.phase == Phase::Drafting && (1..=4).contains(&state.round_number) {
+            return per_round[(state.round_number - 1) as usize];
+        }
+    }
+    r5_adjusted_base_sims(state, base_sims, search_config)
+}
+
+/// Basis-Sims der Startsetzungs-Suche DIESER Seite (par.4d): der Wert von
+/// Runde 1 aus [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand).
+pub(crate) fn start_placement_base_sims(base_sims: u32, search_config: &SearchConfig) -> u32 {
+    search_config.round_net_sims.map_or(base_sims, |per_round| per_round[0])
+}
+
+/// Groesste Sim-Zahl, die die Spec-Felder DIESER Seite ueber die Basis hinaus
+/// setzen koennen (`r5_net_sims`, `round_net_sims`); 0, wenn keines gesetzt
+/// ist. Nur fuer Haenger-Alarme gedacht, nicht fuer die Suche selbst.
+pub(crate) fn max_spec_override_sims(search_config: &SearchConfig) -> u32 {
+    let rounds = search_config.round_net_sims.map_or(0, |r| r.into_iter().max().unwrap_or(0));
+    search_config.r5_net_sims.unwrap_or(0).max(rounds)
+}
+
 /// Der Loeser-Zug DIESER SEITE, sobald [`r5_solver_takes_over`] greift
 /// (`PREREG_r5_net_vs_solver.md` par.5a): Bauform und Budget aus
 /// [`SearchConfig::r5_solver_iterative`] / [`SearchConfig::r5_solver_node_budget`].
@@ -9737,6 +9811,9 @@ pub fn search_start_placement<R: Rng + ?Sized>(
     if raw.is_empty() {
         return None;
     }
+    // par.4d (Ast R): die Startsetzung sucht mit dem Wert von Runde 1, wenn die
+    // Seite `round_net_sims` setzt; sonst `base_sims` (Bestand).
+    let base_sims = start_placement_base_sims(base_sims, search_config);
 
     let mut root_state = state.clone();
     root_state.log.clear();
@@ -11211,6 +11288,7 @@ mod tests {
             r5_solver_node_budget: crate::round5::NODE_BUDGET,
             // par.5b: Bestand = Sims der Partie auch in Runde 5.
             r5_net_sims: None,
+            round_net_sims: None,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -11844,6 +11922,92 @@ mod tests {
         assert_eq!(r5_adjusted_base_sims(&r4, 100, &net_r5), 100, "Runde 4: Feld wirkungslos");
         let solver_r5 = SearchConfig { r5_net_solver: true, r5_net_sims: Some(400), ..search_config_off() };
         assert_eq!(r5_adjusted_base_sims(&r5, 100, &solver_r5), 100, "Loeser an: Feld wirkungslos");
+    }
+
+    /// `PREREG_entity_search_generations.md` par.4d (Ast R): `round_net_sims`
+    /// ersetzt die Basis-Sims im Drafting der Runden 1-4 durch den Wert der
+    /// Runde; ungesetzt ist es in jeder Runde exakt der Bestand
+    /// (`r5_adjusted_base_sims`). Runde 5 bleibt beim Bestand bzw. bei
+    /// `r5_net_sims`; die Startsetzung bekommt den Wert von Runde 1.
+    #[test]
+    fn round_net_sims_replaces_base_only_in_rounds_1_to_4() {
+        use crate::round_transition::drive_to_round_start;
+        // Runde 1: frischer Partiezustand (drive_to_round_start beginnt erst am
+        // Ende von Runde 1), Startsetzung als erledigt markiert.
+        let r1 = {
+            use rand::SeedableRng;
+            let mut rng = rand::rngs::StdRng::seed_from_u64(101);
+            let mut s = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            for p in s.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            s
+        };
+        let mut states: Vec<GameState> = vec![r1];
+        states.extend((2..=5).map(|r| drive_to_round_start(101, r)));
+        for (i, st) in states.iter().enumerate() {
+            assert_eq!(st.round_number as usize, i + 1, "Testaufbau");
+            assert_eq!(st.phase, Phase::Drafting, "Testaufbau");
+        }
+        let default = search_config_off();
+        assert_eq!(default.round_net_sims, None, "Default muss ungesetzt sein");
+        assert_eq!(SearchConfig::from_env().round_net_sims, None, "kein Env-Knopf");
+        for st in &states {
+            assert_eq!(round_adjusted_base_sims(st, 400, &default), r5_adjusted_base_sims(st, 400, &default));
+            assert_eq!(round_adjusted_base_sims(st, 400, &default), 400);
+        }
+        assert_eq!(start_placement_base_sims(400, &default), 400);
+        assert_eq!(max_spec_override_sims(&default), 0);
+
+        let set = SearchConfig { round_net_sims: Some([50, 150, 700, 701]), ..search_config_off() };
+        for (st, want) in states.iter().zip([50, 150, 700, 701, 400]) {
+            assert_eq!(round_adjusted_base_sims(st, 400, &set), want, "Runde {}", st.round_number);
+        }
+        assert_eq!(start_placement_base_sims(400, &set), 50, "Startsetzung = Runde 1");
+        assert_eq!(max_spec_override_sims(&set), 701);
+        // Runde 5 mit Netzsuche und eigenem r5-Feld: das r5-Feld gilt weiter.
+        let both = SearchConfig { r5_net_solver: false, r5_net_sims: Some(900), ..set };
+        assert_eq!(round_adjusted_base_sims(&states[4], 400, &both), 900);
+        assert_eq!(round_adjusted_base_sims(&states[2], 400, &both), 700);
+        assert_eq!(max_spec_override_sims(&both), 900);
+        // Ausserhalb des Draftings (Tiling) greift das Feld nicht.
+        let mut tiling = states[1].clone();
+        tiling.phase = Phase::Tiling;
+        assert_eq!(round_adjusted_base_sims(&tiling, 400, &set), 400);
+    }
+
+    /// par.4d: `round_net_sims` ist OPTIONAL (fehlt es, `None` = Bestand),
+    /// gesetzt kommt es an, alles ausser genau vier ganzen Zahlen in
+    /// 1..1000000 ist ein harter Fehler.
+    #[test]
+    fn search_config_spec_round_net_sims_is_optional_and_validated() {
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_roundsims_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
+            .expect("eine Spec ohne das Feld muss weiter laden");
+        std::fs::remove_file(&p_missing).ok();
+        assert_eq!(cfg.round_net_sims, None);
+
+        let p_set = write("set", r#", "round_net_sims": [50, 150, 700, 700]"#);
+        let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltiger Wert");
+        std::fs::remove_file(&p_set).ok();
+        assert_eq!(cfg_set.round_net_sims, Some([50, 150, 700, 700]));
+
+        for (k, value) in ["400", "[50, 150, 700]", "[50, 150, 700, 700, 1]", "[0, 1, 1, 1]", "[1.5, 1, 1, 1]", r#"["50", 1, 1, 1]"#]
+            .iter()
+            .enumerate()
+        {
+            let p_bad = write(&format!("bad{k}"), &format!(r#", "round_net_sims": {value}"#));
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
+                .expect_err("ungueltiger Wert muss hart abgewiesen werden");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("round_net_sims"), "Fehlermeldung nennt das Feld ({value}): {msg}");
+        }
     }
 
     /// Dasselbe am echten Einstieg: mit Feld aus liefert

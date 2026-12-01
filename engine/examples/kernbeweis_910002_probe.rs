@@ -145,6 +145,7 @@ fn main() {
         r5_solver_node_budget: mosaic_rust::round5::node_budget(),
         // Eigene Runde-5-Sims (PREREG_r5_net_vs_solver.md par.5b): Bestand = ungesetzt.
         r5_net_sims: None,
+        round_net_sims: None,
         // Teilbaum-Wiederverwendung (PREREG_tree_reuse.md par.2): Bestand = aus.
         tree_reuse: false,
         // Runde 5 im Reuse (PREREG_tree_reuse.md par.5.4): Default an, bei

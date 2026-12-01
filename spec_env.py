@@ -133,6 +133,9 @@ UNMAPPED_ON_PURPOSE = {
     # Wert gaelte fuer beide Seiten und machte das A/B Netz@400 gegen Netz@100 in Runde 5
     # im selben Prozess unmoeglich. Wirkt nur ueber den Rust-Spec-Leser.
     "r5_net_sims": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_search_generations.md par.4d (2026-12-01, Ast R): Netz-Sims je Runde 1-4,
+    # je Seite, ohne Env-Knopf aus demselben Grund wie r5_net_sims.
+    "round_net_sims": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

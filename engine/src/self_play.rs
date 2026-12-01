@@ -4740,7 +4740,7 @@ pub(crate) fn teacher_drafting_label(
         game_seed ^ TEACHER_SEED_DISTINGUISHER,
         move_number,
     ));
-    let sims = crate::net_mcts::r5_adjusted_base_sims(&st, t.sims, &t.search_config);
+    let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
     let (_chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis) =
         crate::net_mcts::with_search_diagnostics_isolated(|| {
             net_drafting_policy_with_own_gap(
@@ -5944,8 +5944,9 @@ pub(crate) fn net_arena_choose_action_with_tree(
     }
     let preference_candidate = if preference { builder_drafting_preference(state) } else { None };
     // par.5b (`PREREG_r5_net_vs_solver.md`): eigene Runde-5-Sims dieser Seite,
-    // bei ungesetztem Feld exakt `base_sims` (Bestand).
-    let base = crate::net_mcts::r5_adjusted_base_sims(state, base_sims, search_config);
+    // par.4d (`PREREG_entity_search_generations.md`): eigene Sims je Runde 1-4;
+    // bei ungesetzten Feldern exakt `base_sims` (Bestand).
+    let base = crate::net_mcts::round_adjusted_base_sims(state, base_sims, search_config);
     let s = net_effective_sims(base, actions.len());
     preference_candidate
         .or_else(|| match retained {
@@ -6006,11 +6007,12 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         // (siehe `pcr_decide_full`-Doku; `None` laesst den RNG unberuehrt).
         let pcr_is_full: Option<bool> = pcr_decide_full(self.pcr_full_prob, actions.len(), search_rng);
         // par.5b (`PREREG_r5_net_vs_solver.md`): eigene Runde-5-Sims ersetzen
-        // die VOLLEN Sims; ein PCR-Billigzug bleibt billig. Bei ungesetztem
-        // Feld exakt `self.base_sims` (Bestand).
+        // die VOLLEN Sims; ein PCR-Billigzug bleibt billig. Dasselbe fuer die
+        // Sims je Runde 1-4 (par.4d, `round_net_sims`). Bei ungesetzten
+        // Feldern exakt `self.base_sims` (Bestand).
         let effective_sims = match pcr_is_full {
             Some(false) => self.pcr_cheap_sims,
-            _ => crate::net_mcts::r5_adjusted_base_sims(state, self.base_sims, &self.search_config),
+            _ => crate::net_mcts::round_adjusted_base_sims(state, self.base_sims, &self.search_config),
         };
         let vorzug_kandidat = if self.vorzug { builder_drafting_preference(state) } else { None };
         // Sechster Wert (PREREG_targeted_branching.md par.7): Policy-Diskrepanz,
@@ -8199,7 +8201,7 @@ fn play_net_game<R: Rng + ?Sized>(
         // Arena: grosszuegiger Haenger-Alarm statt Abbruch-Wanduhr (siehe
         // `MAX_GAME_STEPS`-Abschnitt); eigene Runde-5-Sims zaehlen mit.
         hang_alarm_secs: net_arena_hang_alarm_secs(
-            net_sims.max(heur_sims).max(search_config.r5_net_sims.unwrap_or(0)),
+            net_sims.max(heur_sims).max(crate::net_mcts::max_spec_override_sims(&search_config)),
         ),
         max_steps: MAX_GAME_STEPS,
         seed_from_steps: true,
@@ -8358,8 +8360,8 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
         hang_alarm_secs: net_arena_hang_alarm_secs(
             sims_a
                 .max(sims_b)
-                .max(search_config_a.r5_net_sims.unwrap_or(0))
-                .max(search_config_b.r5_net_sims.unwrap_or(0)),
+                .max(crate::net_mcts::max_spec_override_sims(&search_config_a))
+                .max(crate::net_mcts::max_spec_override_sims(&search_config_b)),
         ),
         max_steps: MAX_GAME_STEPS,
         seed_from_steps: true,
@@ -8607,7 +8609,7 @@ fn play_net_vs_net_hybrid_game<R: Rng + ?Sized>(
                         // also nicht SETZBAR, statt still ignoriert. Die Verdrahtung
                         // haelt die Stelle gleich, falls die Arena je Specs bekommt.
                         let cfg = crate::net_mcts::SearchConfig::from_env();
-                        let base = crate::net_mcts::r5_adjusted_base_sims(&game.state, sims_hybrid, &cfg);
+                        let base = crate::net_mcts::round_adjusted_base_sims(&game.state, sims_hybrid, &cfg);
                         let s = net_effective_sims(base, actions.len());
                         net_search_drafting_action_hybrid(
                             hybrid_policy, hybrid_value, &game.state, s, c_puct_hybrid, false, rng, &cfg,
@@ -8615,7 +8617,7 @@ fn play_net_vs_net_hybrid_game<R: Rng + ?Sized>(
                         .unwrap_or_else(|| actions[0].clone())
                     } else {
                         // Befund 22b wie oben: ohne Spec immer `sims_plain`.
-                        let base = crate::net_mcts::r5_adjusted_base_sims(
+                        let base = crate::net_mcts::round_adjusted_base_sims(
                             &game.state, sims_plain, &crate::net_mcts::SearchConfig::from_env(),
                         );
                         let s = net_effective_sims(base, actions.len());
@@ -18422,7 +18424,7 @@ mod tau_tiebreak_tests {
             tau_tiebreak_q: crate::net_mcts::TAU_TIEBREAK_Q_SURVIVORS,
             ..SearchConfig::from_env()
         };
-        let sims = net_effective_sims(crate::net_mcts::r5_adjusted_base_sims(&st, SIMS, &cfg), n_actions);
+        let sims = net_effective_sims(crate::net_mcts::round_adjusted_base_sims(&st, SIMS, &cfg), n_actions);
         let mut search_rng = StdRng::seed_from_u64(SEARCH_SEED);
         let (stats, _policy, _root_q, _child_q, _prior, own) = crate::net_mcts::net_root_child_stats_policy_prior_and_own(
             net,
@@ -18591,6 +18593,94 @@ mod opponent_net_tests {
 
     fn test_net() -> Net {
         load(crate::net::test_model_path("engine_test.onnx"))
+    }
+
+    /// `PREREG_entity_search_generations.md` par.4d (Ast R) am echten
+    /// Arena-Einstieg (`net_arena_choose_action`, auch Referee): mit
+    /// `round_net_sims` und Basis 16 sucht die Seite in Runde r genau so wie
+    /// ohne Feld mit Basis = Rundenwert (gleiche Wahl, gleicher RNG-Stand
+    /// danach); ohne Feld ist der Lauf mit sich selbst bitgleich (Bestand).
+    /// Am Self-Play-Einstieg (`NetSelfPlayAgent::decide`) ebenso, dort mit
+    /// sichtbarer Wirkung auf Policy-Ziel und root_q. Die Startsetzungs-Suche
+    /// bekommt den Wert von Runde 1.
+    #[test]
+    fn round_net_sims_reach_the_arena_search_per_round() {
+        use crate::round_transition::drive_to_round_start;
+        let net = test_net();
+        let plain = SearchConfig::from_env();
+        assert_eq!(plain.round_net_sims, None, "Testaufbau: Bestand ohne Feld");
+        let per_round = [8u32, 12, 24, 20];
+        let with = SearchConfig { round_net_sims: Some(per_round), ..plain };
+        let r1 = {
+            let mut rng = StdRng::seed_from_u64(5);
+            let mut s = crate::state::setup_new_game(["A".into(), "B".into()], 0, &mut rng);
+            s.scoring_tile_ids = sample_valid_scoring_ids(3, &mut rng);
+            for p in s.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            s
+        };
+        let mut states = vec![r1];
+        states.extend((2..=4).map(|r| drive_to_round_start(5, r)));
+        let mut differs_from_base = 0;
+        for st in &states {
+            let r = st.round_number as usize;
+            let actions = drafting_actions(st);
+            assert!(actions.len() > 1, "Testaufbau: Runde {r} braucht eine echte Entscheidung");
+            let run = |sims: u32, cfg: &SearchConfig| {
+                let mut rng = StdRng::seed_from_u64(77);
+                let a = net_arena_choose_action(&net, st, &actions, &mut rng, sims, 1.5, false, cfg);
+                (a, (0..4).map(|_| rng.next_u64()).collect::<Vec<u64>>())
+            };
+            assert_eq!(run(16, &plain), run(16, &plain), "Runde {r}: ohne Feld nicht deterministisch");
+            assert_eq!(run(16, &with), run(per_round[r - 1], &plain), "Runde {r}: Arena-Suche bekam nicht den Rundenwert");
+            // Self-Play-Einstieg: Policy-Ziel und root_q haengen an den Besuchen,
+            // damit ist dort sichtbar, DASS die Sims-Zahl sich aendert.
+            let decide = |sims: u32, cfg: &SearchConfig| {
+                let agent = NetSelfPlayAgent {
+                    net: &net,
+                    base_sims: sims,
+                    c_puct: 1.5,
+                    add_root_noise: false,
+                    deterministic: true,
+                    pcr_full_prob: None,
+                    pcr_cheap_sims: 0,
+                    vorzug: false, // konvention-ok: Bestandsfeld von NetSelfPlayAgent, nicht neu benannt
+                    search_config: *cfg,
+                    tau_argmax_override: None,
+                };
+                let mut rng = StdRng::seed_from_u64(77);
+                let d = agent.decide(st, &actions, &mut rng, 1);
+                (d.chosen, d.policy, d.root_q)
+            };
+            let base = decide(16, &plain);
+            let got = decide(16, &with);
+            assert_eq!(got, decide(per_round[r - 1], &plain), "Runde {r}: Self-Play-Suche bekam nicht den Rundenwert");
+            differs_from_base += usize::from(got != base);
+        }
+        assert!(differs_from_base > 0, "kein Rundenwert hat die Suche veraendert -- Test waere leer gruen");
+
+        // Startsetzung: Wert von Runde 1, Besuchssumme wie ohne Feld mit Basis 8.
+        // Aufbau wie net_mcts.rs `start_placement_search_ignores_aggr_blend`
+        // (Champion-Netz, Game::start); mit dem kleinen Testnetz bleiben alle
+        // Besuche 0 und der Vergleich waere leer.
+        let champion = champion_net();
+        let mut rng = StdRng::seed_from_u64(5);
+        let ids = sample_valid_scoring_ids(3, &mut rng);
+        let st0 = crate::game::Game::start(["A".into(), "B".into()], 0, ids, &mut rng).state;
+        let start_for = |pi: usize, sims: u32, cfg: &SearchConfig| {
+            let mut rng = StdRng::seed_from_u64(3);
+            crate::net_mcts::search_start_placement(&champion, &st0, pi, sims, false, &mut rng, cfg)
+        };
+        // Die Seite, deren Setzung die Suche wirklich expandiert (Besuche > 0).
+        let pi = (0..2)
+            .find(|&p| start_for(p, 32, &plain).is_some_and(|s| s.total_visits() > 0))
+            .expect("Testaufbau: keine Seite mit expandierender Startsuche");
+        let start = |sims: u32, cfg: &SearchConfig| start_for(pi, sims, cfg).expect("Startsuche");
+        // Vergleich ueber die ganze Kandidatenliste (Prior, Besuche, Q, Wahl).
+        let a = format!("{:?}", start(32, &with));
+        assert_eq!(a, format!("{:?}", start(per_round[0], &plain)), "Startsetzung bekam nicht den Wert von Runde 1");
+        assert_ne!(a, format!("{:?}", start(32, &plain)), "Basis 32 muss anders suchen -- sonst leer gruen");
     }
 
     /// Eine Partie mit kleinem Budget, deterministisch, ohne Wurzelrauschen,
