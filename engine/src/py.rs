@@ -308,6 +308,85 @@ impl PyGame {
         crate::serialize::state_to_json_exact(&self.game.state, self.scoring_confirmed).to_string()
     }
 
+    /// Glueckskorrektur nach dem AIVAT-Muster (`PREREG_entity_search_generations.md`
+    /// par.10.19, Werkzeug `tools/arena_luck_correction.py`): eine Partie aus
+    /// einem EXAKTEN Zustands-JSON (`state_json_exact`) wiederherstellen, um an
+    /// einem Zufallsereignis alternative Ausgaenge zu ziehen. `seed` seedet den
+    /// Partie-RNG der neuen Instanz (verbraucht nur von `end_tiling`, also der
+    /// Turm-Nachfuellung im Rundenuebergang).
+    ///
+    /// ADDITIV und rein analytisch: kein Spielpfad ruft das, kein Knopf, kein
+    /// RNG-Strom einer bestehenden Instanz wird beruehrt. Ein Frontend-JSON ohne
+    /// die exakten Felder wird abgelehnt (dort fehlen die verdeckten
+    /// Reihenfolgen, die Wiederherstellung waere eine Neumischung).
+    #[staticmethod]
+    #[pyo3(signature = (state_json, seed))]
+    fn from_state_json_exact(state_json: String, seed: u64) -> PyResult<PyGame> {
+        let parsed: Value = serde_json::from_str(&state_json)
+            .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+        if parsed.get("dome_pool_order_exact").is_none() {
+            return Err(PyValueError::new_err(
+                "state_json traegt keine exakten Felder (erwartet: PyGame.state_json_exact)",
+            ));
+        }
+        let state = crate::serialize::json_to_state_exact(&parsed).map_err(PyValueError::new_err)?;
+        let scoring_confirmed = parsed.get("scoring_confirmed").and_then(|v| v.as_bool()).unwrap_or(true);
+        Ok(PyGame {
+            game: Game { state },
+            rng: StdRng::seed_from_u64(seed),
+            seed,
+            scoring_confirmed,
+            net: None,
+            net_path: None,
+            move_seq: 0,
+            search_config: net_mcts::SearchConfig::from_env(),
+        })
+    }
+
+    /// AIVAT-Stichprobe (par.10.19): mischt die Reihenfolgen, die zum Zeitpunkt
+    /// des Aufrufs KEINER der beiden Spieler kennt, neu -- als Ausgangspunkt
+    /// fuer EINEN alternativen Ausgang des naechsten Zufallsereignisses.
+    ///
+    /// - `bag`: Beutel und verdeckter Bonuschip-Pool (dieselbe Mischung wie
+    ///   `round_transition::advance_one_chance`). Die Zusammensetzung bleibt.
+    /// - `dome_prefix`: das UNBEKANNTE Praefix des Kuppelstapels
+    ///   (`dome_pool_unknown_prefix_len`), bedingt auf den Typ der obersten
+    ///   Platte (Rueckseite sichtbar). Verwerfungsstichprobe ueber gleichverteilte
+    ///   Permutationen, also exakt die bedingte Gleichverteilung. Die
+    ///   Rueckgabebloecke darunter (dome_pool_known_blocks) bleiben, wie sie sind.
+    ///
+    /// Rueckgabe: Laenge des unbekannten Praefix VOR dem Mischen (bei < 2 gibt es
+    /// am Stapel nichts zu mischen). Rein additiv, kein Spielpfad ruft das.
+    #[pyo3(signature = (seed, bag=true, dome_prefix=true))]
+    fn resample_hidden(&mut self, seed: u64, bag: bool, dome_prefix: bool) -> PyResult<usize> {
+        use rand::seq::SliceRandom;
+        let mut rng = StdRng::seed_from_u64(seed);
+        let s = &mut self.game.state;
+        if bag {
+            s.bag.tiles.shuffle(&mut rng);
+            s.bonus_chip_pool.shuffle(&mut rng);
+        }
+        let prefix = s.dome_pool_unknown_prefix_len();
+        if dome_prefix && prefix >= 2 {
+            let want_special = s.dome_tile_pool[0].is_special_type();
+            const MAX_TRIES: u32 = 100_000;
+            let mut ok = false;
+            for _ in 0..MAX_TRIES {
+                s.dome_tile_pool[..prefix].shuffle(&mut rng);
+                if s.dome_tile_pool[0].is_special_type() == want_special {
+                    ok = true;
+                    break;
+                }
+            }
+            if !ok {
+                return Err(PyValueError::new_err(format!(
+                    "resample_hidden: nach {MAX_TRIES} Versuchen keine Mischung mit passendem Typ oben"
+                )));
+            }
+        }
+        Ok(prefix)
+    }
+
     /// NN-Feature-Vektor (Länge = `features::INPUT_SIZE`; Port von
     /// `state_to_tensor`) — für die Phase-B-Paritätsprüfung gegen Python.
     fn features(&self) -> Vec<f32> {
@@ -1860,5 +1939,69 @@ mod tests {
         pg.game.state.players[0].tiled_max_row = 3;
         assert!(pg.apply_tiling_chips_with(0, 1, vec![0, 1]).is_err(), "gesperrte Reihe darf nicht zahlbar sein");
         assert_eq!(pg.chip_allocations_json(0, 1), "[]", "und sie darf keine Kandidaten anbieten");
+    }
+
+    // ── par.10.19 (AIVAT): Wiederherstellung und Neumischung ────────────────
+
+    /// `from_state_json_exact(state_json_exact())` stellt die Partie Byte fuer
+    /// Byte wieder her (exaktes JSON gleich), mitten in Runde 1.
+    #[test]
+    fn from_state_json_exact_restores_the_exact_state() {
+        let pg = game_after_start_tiles(31);
+        let (before, _) = snapshot(&pg);
+        let restored = match PyGame::from_state_json_exact(before.clone(), 5) {
+            Ok(g) => g,
+            Err(e) => panic!("Wiederherstellung muss gelingen: {e}"),
+        };
+        assert_eq!(snapshot(&restored).0, before);
+        // Frontend-JSON ohne exakte Felder wird abgelehnt.
+        assert!(PyGame::from_state_json_exact(pg.state_json(), 5).is_err());
+    }
+
+    /// `resample_hidden` laesst die Zusammensetzungen und den Typ der obersten
+    /// Platte stehen, aendert nur Reihenfolgen, und ist bei gleichem Seed
+    /// reproduzierbar.
+    #[test]
+    fn resample_hidden_keeps_multisets_and_top_type() {
+        let pg = game_after_start_tiles(32);
+        let (base, _) = snapshot(&pg);
+        let sorted_bag = |g: &PyGame| {
+            let mut v: Vec<&str> = g.game.state.bag.tiles.iter().map(|c| c.value()).collect();
+            v.sort();
+            v
+        };
+        let sorted_pool = |g: &PyGame| {
+            let mut v: Vec<usize> = g.game.state.dome_tile_pool.iter().map(|t| t.tile_id).collect();
+            v.sort();
+            v
+        };
+        let mut changed = false;
+        for seed in 0..8u64 {
+            let mut a = match PyGame::from_state_json_exact(base.clone(), 1) {
+                Ok(g) => g,
+                Err(e) => panic!("{e}"),
+            };
+            let prefix = a.game.state.dome_pool_unknown_prefix_len();
+            let got = match a.resample_hidden(seed, true, true) {
+                Ok(n) => n,
+                Err(e) => panic!("{e}"),
+            };
+            assert_eq!(got, prefix);
+            assert_eq!(sorted_bag(&a), sorted_bag(&pg));
+            assert_eq!(sorted_pool(&a), sorted_pool(&pg));
+            assert_eq!(
+                a.game.state.dome_tile_pool[0].is_special_type(),
+                pg.game.state.dome_tile_pool[0].is_special_type(),
+                "Typ der obersten Platte bleibt"
+            );
+            let mut b = match PyGame::from_state_json_exact(base.clone(), 1) {
+                Ok(g) => g,
+                Err(e) => panic!("{e}"),
+            };
+            assert!(b.resample_hidden(seed, true, true).is_ok());
+            assert_eq!(snapshot(&a).0, snapshot(&b).0, "gleicher Seed, gleiche Mischung");
+            changed |= snapshot(&a).0 != base;
+        }
+        assert!(changed, "mindestens eine Mischung aendert eine Reihenfolge");
     }
 }

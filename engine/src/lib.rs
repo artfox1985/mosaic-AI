@@ -2400,6 +2400,76 @@ fn advance_after_tiling_json(state_json: String, seed: u64) -> PyResult<String> 
     Ok(crate::serialize::state_to_json(&next, true).to_string())
 }
 
+/// Netz-Cache von [`net_heads_states_json_batch`]: EIN Netz je Prozess (Pfad als
+/// Schluessel), damit ein Werkzeug je Partie hunderte Zustaende bewerten kann,
+/// ohne das ONNX jedes Mal neu zu laden (`onnx_eval` laedt bei jedem Aufruf).
+static NET_HEADS_CACHE: std::sync::Mutex<Option<(String, std::sync::Arc<crate::net::Net>)>> =
+    std::sync::Mutex::new(None);
+
+/// Glueckskorrektur nach dem AIVAT-Muster (`PREREG_entity_search_generations.md`
+/// par.10.19, Werkzeug `tools/arena_luck_correction.py`): die rohen Koepfe eines
+/// FESTEN Netzes auf vielen EXAKTEN Zustaenden (`PyGame.state_json_exact`).
+///
+/// Je Zustand `[current_player, value, points, opp_points]`, alle aus der
+/// EGO-Sicht von `current_player` (die Eingabe haengt an ihm,
+/// `features::features_for_net`). Skalen wie im Netz: `value` = 2*P(Sieg)-1
+/// beim WDL-Kopf, `points`/`opp_points` tanh-Skala (Trainingsziel
+/// tanh(Punkte/VALUE_SCALE), engine/py/corpus_dataset.py). Fehlt ein Kopf: NaN.
+/// Keine Suche, kein Shaping, keine Kalibrierung -- genau die Netzausgaben.
+///
+/// Laedt ueber `Net::load_auto` (nativ, wenn `MOSAIC_ENTITY_NATIVE=1` gesetzt
+/// ist) und haelt das Netz im Prozess-Cache. Rein additiv: kein Spielpfad ruft
+/// das, kein Knopf, kein RNG.
+#[pyfunction]
+#[pyo3(signature = (states_json, model_path))]
+fn net_heads_states_json_batch(states_json: Vec<String>, model_path: String) -> PyResult<Vec<Vec<f64>>> {
+    use pyo3::exceptions::PyValueError;
+    let net = {
+        let mut guard = NET_HEADS_CACHE
+            .lock()
+            .map_err(|_| PyValueError::new_err("net_heads_states_json_batch: Netz-Cache vergiftet"))?;
+        match guard.as_ref() {
+            Some((path, net)) if *path == model_path => net.clone(),
+            _ => {
+                let net = std::sync::Arc::new(
+                    crate::net::Net::load_auto(&model_path)
+                        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?,
+                );
+                *guard = Some((model_path.clone(), net.clone()));
+                net
+            }
+        }
+    };
+    let mut feats: Vec<Vec<f32>> = Vec::with_capacity(states_json.len());
+    let mut players: Vec<usize> = Vec::with_capacity(states_json.len());
+    for (i, sj) in states_json.iter().enumerate() {
+        let parsed: serde_json::Value = serde_json::from_str(sj)
+            .map_err(|e| PyValueError::new_err(format!("states_json[{i}]: JSON-Parse-Fehler: {e}")))?;
+        if parsed.get("dome_pool_order_exact").is_none() {
+            return Err(PyValueError::new_err(format!(
+                "states_json[{i}]: keine exakten Felder (erwartet: PyGame.state_json_exact)"
+            )));
+        }
+        let state = crate::serialize::json_to_state_exact(&parsed)
+            .map_err(|e| PyValueError::new_err(format!("states_json[{i}]: {e}")))?;
+        players.push(state.current_player);
+        feats.push(crate::features::features_for_net(&net, &state));
+    }
+    let first = |v: &[f32]| v.first().map(|x| *x as f64).unwrap_or(f64::NAN);
+    let mut out: Vec<Vec<f64>> = Vec::with_capacity(feats.len());
+    for chunk in feats.chunks(crate::net::EVAL_BATCH_MAX_N) {
+        let rows: Vec<&[f32]> = chunk.iter().map(|f| f.as_slice()).collect();
+        let res = net
+            .eval_batch_ex(&rows)
+            .map_err(|e| PyValueError::new_err(format!("Netzauswertung fehlgeschlagen: {e}")))?;
+        for (_policy, value, _moon, points, opp_points, _ownership) in res {
+            let cp = players[out.len()];
+            out.push(vec![cp as f64, first(&value), first(&points), first(&opp_points)]);
+        }
+    }
+    Ok(out)
+}
+
 /// Sichttor par.10 der `PREREG_round_transition_search_sampling.md` (Fahrplan
 /// Nr. 34): der einzige Python-Einstieg in den BLATT-Uebergang der Variante B.
 ///
@@ -2773,6 +2843,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_drafting_policy_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_candidates_json, m)?)?;
     m.add_function(wrap_pyfunction!(advance_after_tiling_json, m)?)?;
+    m.add_function(wrap_pyfunction!(net_heads_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(round_transition_leaf_fill_diag_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_round5_and_resample_json, m)?)?;
     m.add_function(wrap_pyfunction!(autoplay_to_next_round_and_resample_json, m)?)?;
