@@ -1448,6 +1448,18 @@ pub struct SearchConfig {
     /// (`tiling_value_select`, OPTIONAL, 0 oder 1 als Zahl). OHNE Env-Knopf,
     /// Begruendung wie bei `r5_net_sims`.
     pub tiling_value_select: bool,
+    /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
+    /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
+    /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
+    /// (`w * tanh(floor_shaping_delta)` bzw. die E2-Form mit
+    /// [`floor_shaping_opp_bias`]); nur das `w` kommt jetzt je Seite.
+    ///
+    /// Spec-Feld je Seite (`floor_shaping_w`, OPTIONAL, endliche Zahl >= 0).
+    /// Fehlt es, gilt der Env-Wert [`floor_shaping_weight`]
+    /// (`MOSAIC_FLOOR_SHAPING_W`, Default [`FLOOR_SHAPING_WEIGHT`]) -- derselbe
+    /// OnceLock-Wert, den der Blattwert vorher direkt las, also bitgleich.
+    /// `MOSAIC_FLOOR_SHAPING_OPP_BIAS` bleibt prozessweit (kein Spec-Feld).
+    pub floor_shaping_w: f64,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1705,6 +1717,8 @@ impl SearchConfig {
             node_kind_net_sims: None,
             // KEIN Env-Knopf (par.4i S0): nur ueber das Spec-Feld.
             tiling_value_select: false,
+            // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
+            floor_shaping_w: floor_shaping_weight(),
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1791,6 +1805,8 @@ impl SearchConfig {
             "node_kind_net_sims",
             // PREREG_entity_search_generations.md par.4i S0: Tiling-Abschluss per Netzwert.
             "tiling_value_select",
+            // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
+            "floor_shaping_w",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2366,6 +2382,22 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
+        // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
+        let floor_shaping_w = match obj.get("floor_shaping_w") {
+            None => floor_shaping_weight(),
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'floor_shaping_w' ist keine Zahl")
+                })?;
+                if !x.is_finite() || x < 0.0 {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'floor_shaping_w' muss eine endliche Zahl >= 0 sein, ist {x}"
+                    ));
+                }
+                x
+            }
+        };
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2452,6 +2484,7 @@ impl SearchConfig {
             round_net_sims,
             node_kind_net_sims,
             tiling_value_select,
+            floor_shaping_w,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -4754,17 +4787,19 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             // Eskalationsstufe E2 -- ab `opp_bias!=1.0` KEIN Nullsummen-Additiv
             // mehr, jeder Spieler bekommt seinen eigenen, asymmetrisch
             // gewichteten own-minus-bias*opp-Anteil).
+            // par.4f Arm H2: das Gewicht kommt je Seite aus der Spec
+            // (`SearchConfig::floor_shaping_w`, ohne Feld der Env-Wert).
             let opp_bias = floor_shaping_opp_bias();
             let (floor_shift0, floor_shift1) = if opp_bias == 1.0 {
                 // Bestand, UNVERAENDERTER Rechenweg (kein zusaetzlicher
                 // Rundungsschritt) -- `today_value[1] -= shift` ist bit-identisch
                 // zu `today_value[1] += (-shift)` (IEEE754-Negation ist exakt).
-                let shift = floor_shaping_weight() * floor_shaping_delta(&state).tanh();
+                let shift = search_config.floor_shaping_w * floor_shaping_delta(&state).tanh();
                 (shift, -shift)
             } else {
                 // E2: pro Spieler eigener own-minus-opp_bias*opp-Anteil, siehe
                 // `floor_shaping_delta_ego`.
-                let w = floor_shaping_weight();
+                let w = search_config.floor_shaping_w;
                 let d0 = floor_shaping_delta_ego(&state, 0, opp_bias);
                 let d1 = floor_shaping_delta_ego(&state, 1, opp_bias);
                 (w * d0.tanh(), w * d1.tanh())
@@ -6218,7 +6253,12 @@ impl RootValueDebug {
 /// RNG-Strom der Suche; `state` muss die bereits (falls
 /// `DETERMINIZE_ROOT_HIDDEN_INFO`) determinisierte Wurzelposition sein
 /// (`nodes[0].state`) -- KEINE zweite Determinisierung hier.
-fn compute_root_value_debug(net_policy: &Net, net_value: Option<&Net>, state: &GameState) -> RootValueDebug {
+fn compute_root_value_debug(
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    state: &GameState,
+    floor_shaping_w: f64,
+) -> RootValueDebug {
     let net = net_value.unwrap_or(net_policy);
     let feats = crate::features::features_for_net(net, state);
     // Task #28: `eval_ex` statt `eval` -- liest zusaetzlich den optionalen
@@ -6249,10 +6289,10 @@ fn compute_root_value_debug(net_policy: &Net, net_value: Option<&Net>, state: &G
     // Drehungs-Trick (siehe `floor_shaping_delta_ego`-Kommentar).
     let opp_bias = floor_shaping_opp_bias();
     let floor_shift = if opp_bias == 1.0 {
-        let floor_raw = floor_shaping_weight() * floor_shaping_delta(state).tanh();
+        let floor_raw = floor_shaping_w * floor_shaping_delta(state).tanh();
         if state.current_player == 0 { floor_raw } else { -floor_raw }
     } else {
-        floor_shaping_weight() * floor_shaping_delta_ego(state, state.current_player, opp_bias).tanh()
+        floor_shaping_w * floor_shaping_delta_ego(state, state.current_player, opp_bias).tanh()
     };
     let final_value = (blended_utility + floor_shift).clamp(0.0, 1.0);
     RootValueDebug {
@@ -7121,7 +7161,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
 
     if let Some(t) = trace.as_deref_mut() {
         t.determinize_active = DETERMINIZE_ROOT_HIDDEN_INFO;
-        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state));
+        t.root_value = Some(compute_root_value_debug(net_policy, net_value, &nodes[0].state, search_config.floor_shaping_w));
     }
 
     // Tree Reuse (`PREREG_tree_reuse.md` par.2): die Wurzel wird FRISCH
@@ -11587,6 +11627,7 @@ mod tests {
             round_net_sims: None,
             node_kind_net_sims: None,
             tiling_value_select: false,
+            floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -11878,6 +11919,44 @@ mod tests {
                 msg.contains("net_tiling_tiebreak"),
                 "Fehlermeldung nennt das Feld ({tag}): {msg}"
             );
+        }
+    }
+
+    /// par.4f Arm H2 (`PREREG_entity_search_generations.md`): `floor_shaping_w`
+    /// ist optional; fehlt es, gilt der Env-Wert (`floor_shaping_weight`, ohne
+    /// gesetzte Variable `FLOOR_SHAPING_WEIGHT`), bitgleich zu `from_env`.
+    /// `0` und `0.6` kommen an, negative Werte und Text sind harte Fehler.
+    #[test]
+    fn search_config_spec_floor_shaping_w_is_optional_and_validated() {
+        assert_eq!(SearchConfig::from_env().floor_shaping_w.to_bits(), floor_shaping_weight().to_bits());
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_fsw_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert_eq!(cfg.floor_shaping_w.to_bits(), floor_shaping_weight().to_bits(), "ohne Feld Env-Wert");
+        for (tag, extra, want) in [
+            ("null", r#", "floor_shaping_w": 0"#, 0.0),
+            ("hoch", r#", "floor_shaping_w": 0.6"#, 0.6),
+        ] {
+            let p = write(tag, extra);
+            let c = SearchConfig::from_spec_file(p.to_str().unwrap()).expect("gueltiger Wert");
+            std::fs::remove_file(&p).ok();
+            assert_eq!(c.floor_shaping_w, want, "{tag}");
+        }
+        for (tag, extra) in [
+            ("neg", r#", "floor_shaping_w": -0.1"#),
+            ("text", r#", "floor_shaping_w": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
+                .expect_err("ungueltiger Wert muss hart abgewiesen werden");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("floor_shaping_w"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
     }
 

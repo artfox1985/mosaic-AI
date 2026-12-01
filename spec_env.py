@@ -107,6 +107,10 @@ SPEC_TO_ENV = {
     # Env ist nur der Default des Seiten-Felds (net_mcts.rs read_tree_reuse_round5_env);
     # wirkt nur bei `tree_reuse` 1.
     "tree_reuse_round5": "MOSAIC_TREE_REUSE_ROUND5",
+    # PREREG_entity_search_generations.md par.4f Arm H2 (2026-12-01): Strafleisten-Gewicht je
+    # Seite, OPTIONAL, Zahl >= 0. Die Env ist nur der Default des Seiten-Felds (net_mcts.rs
+    # floor_shaping_weight); im Rust-Spec-Leser wirkt das Feld je Seite.
+    "floor_shaping_w": "MOSAIC_FLOOR_SHAPING_W",
 }
 
 # Felder aus `KNOWN_FIELDS`, die BEWUSST keinen Env-Knopf bekommen. Der Test
