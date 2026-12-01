@@ -28,8 +28,8 @@ Aufrufe (Projektordner; Netz-Zuege sind CPU-Auftraege -> NICHT neben einer Arena
 
 Zugnotation (par.3.3), Farben blau gelb rot schwarz tuerkis (auch B G R S T):
     s <quelle> <farbe> <reihe|floor> [mond:<farbe,...>]   Stein; Quelle = 1-4 (Sonnenseite der Fabrik),
-                                                          m (Mondzug, Aktion C), gf / gm (grosse
-                                                          Fabrik Sonne / Mond); <reihe> 0-5 oder "floor";
+                                                          m (Mondzug, Aktion C), gf (grosse Fabrik,
+                                                          Sonne); <reihe> 0-5 oder "floor";
                                                           die Anzeige nennt zu jedem legalen Zug die Kurzform.
                                                           Bei Aktion C steht dort zusaetzlich die STUECKZAHL
                                                           ("s m tuerkis x4 0-3|floor") und, wo sie die freie
@@ -40,11 +40,11 @@ Zugnotation (par.3.3), Farben blau gelb rot schwarz tuerkis (auch B G R S T):
                                                           Stein der Farbe von JEDEM Mondstapel plus alle
                                                           dieser Farbe aus dem Pool der grossen Fabrik
                                                           (docs/engine_manual.md, Phase 1 C). Eine Auswahl
-                                                          EINER Fabrik gibt es nicht; `m1`-`m4` wird darum
-                                                          abgewiesen (der Zuggenerator erzeugt sie nicht,
-                                                          validation.rs::validate_small_moon wuerde sie
-                                                          aber durchlassen -- Engine-Luecke, registriert in
-                                                          PREREG_claude_play_interface.md par.9)
+                                                          EINER Fabrik gibt es nicht; `m1`-`m4` und `gm`
+                                                          werden darum abgewiesen (der Zuggenerator erzeugt
+                                                          sie nicht; seit K11 lehnt auch die Engine solche
+                                                          Teilzuege ab, sobald sie weniger als Aktion C
+                                                          nehmen, validation.rs partial_moon_take_error)
                                                           `mond:` darf nur wegbleiben, wenn die Reste
                                                           nichts zu entscheiden lassen (hoechstens einer
                                                           oder lauter gleichfarbige); sonst weist das
@@ -1051,13 +1051,14 @@ def apply_move(g, m: dict, text: str) -> str:
             moon = resolve_moon_order(g, s_, color, row_i)
         if s_ == "gf":
             g.apply_stone("LARGE_FACTORY_SUN", color, row_i, None, moon or None)
-        elif s_ == "gm":
-            g.apply_stone("LARGE_FACTORY_MOON", color, row_i, None, moon or None)
-        elif s_.startswith("m"):
-            if len(s_) > 1:
+        elif s_ == "gm" or s_.startswith("m"):
+            # K11 (PREREG_entity_search_generations.md par.3): Mondzuege aus EINER Quelle
+            # (gm = Mondpool der grossen Fabrik, m1-m4 = ein kleiner Mondstapel) gibt es nicht.
+            if s_ != "m":
                 raise SystemExit(
                     f"'{src}' ist kein legaler Zug: Aktion C nimmt IMMER alle obersten Steine der Farbe "
-                    "ueber alle Mondbereiche zugleich (docs/engine_manual.md, Phase 1 C). Kurzform: 's m "
+                    "ueber alle Mondbereiche zugleich, kleine Fabriken UND Pool der grossen Fabrik "
+                    "(docs/engine_manual.md, Phase 1 C). Kurzform: 's m "
                     f"{color} <reihe>'.")
             g.apply_stone("SMALL_FACTORY_MOON", color, row_i, None, moon or None)
         else:

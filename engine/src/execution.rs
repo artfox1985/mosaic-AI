@@ -62,9 +62,10 @@ pub fn execute_move_with_moon(
     // der Mondseite der grossen Fabrik (`engine_manual.md:100-102`), und Aktion
     // C nimmt daraus alles der gewaehlten Farbe. Die beiden Quellen hier sind
     // also TEIL-Entnahmen, die das Regelwerk nicht vorsieht. Sie werden nie
-    // GENERIERT (`validation.rs:214` erzeugt nur die globale Form), vom
-    // Validator aber AKZEPTIERT (`validate_large_moon` prueft ausschliesslich
-    // den GF-Pool) -- eine LATENTE Luecke, erreichbar nur ueber die API.
+    // GENERIERT (`validation.rs` erzeugt nur die globale Form). Seit K11
+    // (2026-12-01, `validation::partial_moon_take_error`) lehnt der Validator
+    // sie ab, sobald sie weniger nehmen als Aktion C; zulaessig bleiben nur
+    // Teilzuege, die sich mit Aktion C decken (Alt-Log unten).
     // Geprueft am Anlassfall `game_20260818_200516_seed585858` Runde 1: dort lag
     // auf keinem kleinen Stapel tuerkis oben (F2 schwarz, F3 blau, F4 blau), der
     // GF-Zug war also deckungsgleich mit Aktion C -- keine Regelverletzung.

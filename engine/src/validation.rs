@@ -81,6 +81,38 @@ fn validate_small_moon(state: &GameState, take: &TakeAction) -> Option<String> {
             take.color.value()
         ));
     }
+    partial_moon_take_error(state, take)
+}
+
+/// K11 (`PREREG_entity_search_generations.md` par.3, Nachtrag Regel-Abgleich):
+/// eine Mond-Entnahme aus EINER Quelle gibt es als Regel nicht -- Aktion C
+/// nimmt die obersten Fliesen der Farbe aus ALLEN Mondbereichen (Regelbuch
+/// S.5, `docs/engine_manual.md` Phase 1 C). Der Generator erzeugt nur die
+/// globale Form (`factory_id: None`); die Teil-Quellen `SmallFactoryMoon` mit
+/// Fabrik-Id und `LargeFactoryMoon` kommen nur ueber die API.
+///
+/// Abgelehnt wird ein Teilzug, sobald er WENIGER nimmt als Aktion C, also
+/// sobald die Farbe noch in einem anderen Mondbereich oben liegt. Deckt er
+/// sich mit Aktion C (die Farbe liegt sonst nirgends oben), bleibt er
+/// zulaessig: so laesst sich der Alt-Log `game_20260818_200516_seed585858`
+/// (Runde 1, GF-Mondzug, der mit Aktion C zusammenfiel, `execution.rs` um 68)
+/// weiter nachspielen (`tools/analyze_game_log.py`, Teil-Quelle als letzter
+/// Kandidat), ohne dass ein regelwidriger Zug durchgeht.
+fn partial_moon_take_error(state: &GameState, take: &TakeAction) -> Option<String> {
+    let color = take.color;
+    let elsewhere_small = state
+        .factories
+        .iter()
+        .filter(|f| take.source != TakeSource::SmallFactoryMoon || Some(f.factory_id) != take.factory_id)
+        .any(|f| f.moon_top_colors().contains(&color));
+    let elsewhere_large =
+        take.source != TakeSource::LargeFactoryMoon && state.large_factory.moon_colors().contains(&color);
+    if elsewhere_small || elsewhere_large {
+        return Some(format!(
+            "Mond-Teilzug ungueltig: Aktion C nimmt {} aus ALLEN Mondbereichen zugleich (factory_id weglassen).",
+            color.value()
+        ));
+    }
     None
 }
 
@@ -109,7 +141,7 @@ fn validate_large_moon(state: &GameState, take: &TakeAction) -> Option<String> {
             take.color.value()
         ));
     }
-    None
+    partial_moon_take_error(state, take)
 }
 
 /// Place-Validierung: Strafleiste (-1) immer erlaubt; Musterreihe nicht voll,
@@ -235,4 +267,44 @@ pub fn generate_valid_moves(state: &GameState) -> Vec<Move> {
     // Rundenabschluss-Check `game::current_player_can_move`), nicht am
     // gespielten Zug -- sonst plant die Suche an der Beschraenkung vorbei.
     crate::provocation::prune_moves(state, moves)
+}
+
+#[cfg(test)]
+mod partial_moon_take_tests {
+    use super::*;
+    use crate::moves::{Move, PlaceAction};
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    fn moon(source: TakeSource, color: TileColor, factory_id: Option<usize>) -> Move {
+        Move {
+            take: TakeAction { source, color, factory_id, moon_order: Vec::new() },
+            place: PlaceAction { row_index: -1 },
+        }
+    }
+
+    /// K11: ein Mond-Teilzug, der weniger nimmt als Aktion C, wird
+    /// abgelehnt; deckt er sich mit Aktion C, bleibt er zulaessig (Alt-Log).
+    #[test]
+    fn k11_partial_moon_take_rejected_unless_it_equals_action_c() {
+        let mut rng = StdRng::seed_from_u64(3);
+        let mut s = crate::state::setup_new_game(["A".to_string(), "B".to_string()], 0, &mut rng);
+        for f in s.factories.iter_mut() {
+            f.moon_stacks.clear();
+        }
+        s.large_factory.moon_pool.clear();
+        s.factories[0].moon_stacks.push(vec![TileColor::Rot]);
+        s.factories[1].moon_stacks.push(vec![TileColor::Blau]);
+        s.large_factory.moon_pool = vec![TileColor::Rot, TileColor::Gelb];
+        let f1 = s.factories[0].factory_id;
+        let f2 = s.factories[1].factory_id;
+        // Rot liegt in F1 oben UND im GF-Pool: beide Teilzuege nehmen weniger.
+        assert!(validate_move(&s, &moon(TakeSource::SmallFactoryMoon, TileColor::Rot, Some(f1))).is_some());
+        assert!(validate_move(&s, &moon(TakeSource::LargeFactoryMoon, TileColor::Rot, None)).is_some());
+        // Blau nur in F2, Gelb nur im GF-Pool: Teilzug == Aktion C, zulaessig.
+        assert!(validate_move(&s, &moon(TakeSource::SmallFactoryMoon, TileColor::Blau, Some(f2))).is_none());
+        assert!(validate_move(&s, &moon(TakeSource::LargeFactoryMoon, TileColor::Gelb, None)).is_none());
+        // Aktion C selbst bleibt unberuehrt.
+        assert!(validate_moon_take(&s, &moon(TakeSource::SmallFactoryMoon, TileColor::Rot, None)).is_none());
+    }
 }
