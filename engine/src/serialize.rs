@@ -1632,10 +1632,17 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
         }
     }
     for p in players_json {
-        if let Some(arr) = p.get("bonus_chips").and_then(|x| x.as_array()) {
-            for c in arr {
-                if let Some(id) = c.get("id").and_then(|x| x.as_u64()) {
-                    visible_chip_ids.insert(id as usize);
+        // K12 (`PREREG_entity_search_generations.md` par.10.23): ausgegebene
+        // Chips (`spent_bonus_chips`, Gedaechtnis seit 3d3e0fcf) sind aus dem
+        // Spiel und gehoeren nicht in den ausgewuerfelten Vorrat. Ohne das Feld
+        // (Alt-JSON, nichts ausgegeben) ist die Menge und damit der
+        // RNG-Verbrauch der Bestand.
+        for key in ["bonus_chips", "spent_bonus_chips"] {
+            if let Some(arr) = p.get(key).and_then(|x| x.as_array()) {
+                for c in arr {
+                    if let Some(id) = c.get("id").and_then(|x| x.as_u64()) {
+                        visible_chip_ids.insert(id as usize);
+                    }
                 }
             }
         }
@@ -3835,5 +3842,45 @@ mod chip_memory_tests {
         assert_eq!(counts.iter().sum::<u32>(), hidden_bonus_chip_kind_counts(&st).iter().sum::<u32>());
         let rebuilt = json_to_state(&json, &mut rng).expect("Rundtrip");
         assert_eq!(rebuilt.players[0].spent_bonus_chips, st.players[0].spent_bonus_chips);
+    }
+
+    /// K12 (`PREREG_entity_search_generations.md` par.10.23): `json_to_state`
+    /// wuerfelt den verdeckten Chip-Vorrat aus den nicht sichtbaren Chips aus;
+    /// ausgegebene Chips (`spent_bonus_chips`) gehoeren nicht dazu. Ueber 300
+    /// Seeds darf kein Chip doppelt vorkommen (Vorrat, Fabriken, Haende,
+    /// Ausgaben), und kein ausgegebener Chip im Vorrat liegen.
+    #[test]
+    fn k12_spent_chips_never_reenter_the_rolled_pool() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+        let g = crate::game::Game::start(["A".to_string(), "B".to_string()], 0, ids, &mut rng);
+        let mut st = g.state.clone();
+        let mut taken = Vec::new();
+        while taken.len() < 2 {
+            let i = st.bonus_chip_pool.iter().position(|c| c.colors.contains(&TileColor::Rot)).expect("Rot im Vorrat");
+            taken.push(st.bonus_chip_pool.remove(i));
+        }
+        st.players[0].bonus_chips = taken.clone();
+        st.players[0].pattern_lines[1].add_tiles(&[TileColor::Rot]);
+        assert!(crate::round_end::apply_bonus_chips_with(&mut st.players[0], 1, &[0, 1]));
+        let spent: Vec<usize> = st.players[0].spent_bonus_chips.iter().map(|c| c.chip_id).collect();
+        assert_eq!(spent.len(), 2);
+        let json = state_to_json(&st, true);
+        let mut hits_spent = 0usize;
+        for seed in 0u64..300 {
+            let rebuilt = json_to_state(&json, &mut StdRng::seed_from_u64(seed)).expect("Rundtrip");
+            let mut all: Vec<usize> = rebuilt.bonus_chip_pool.iter().map(|c| c.chip_id).collect();
+            all.extend(rebuilt.factories.iter().filter_map(|f| f.bonus_chip.as_ref().map(|c| c.chip_id)));
+            for p in &rebuilt.players {
+                all.extend(p.bonus_chips.iter().map(|c| c.chip_id));
+                all.extend(p.spent_bonus_chips.iter().map(|c| c.chip_id));
+            }
+            let n = all.len();
+            all.sort_unstable();
+            all.dedup();
+            assert_eq!(all.len(), n, "seed {seed}: kein Chip doppelt");
+            hits_spent += rebuilt.bonus_chip_pool.iter().filter(|c| spent.contains(&c.chip_id)).count();
+        }
+        assert_eq!(hits_spent, 0, "ausgegebene Chips duerfen nie im Vorrat liegen");
     }
 }
