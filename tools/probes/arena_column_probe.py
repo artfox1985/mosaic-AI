@@ -130,6 +130,25 @@ def _full_columns(state: dict, player_index: int) -> int:
     return sum(1 for x in (geo.get("col_fill") or []) if x >= 6)
 
 
+def _special_filled(geo: dict, dome_grid) -> int:
+    """Belegte Spezialfelder einer Seite.
+
+    Das gekuerzte `score_geo` der Arena-Records (paired_gating --log-games) traegt
+    nur `col_fill` und `row_fill`, KEIN `special_total`/`special_empty`. Bis
+    2026-12-01 ergab `None - None` hier stillschweigend 0 je Partie. Fehlen die
+    Felder, wird darum direkt aus dem Kuppelgitter gezaehlt (Felder vom Typ
+    SPECIAL mit `filled`)."""
+    if geo.get("special_total") is not None and geo.get("special_empty") is not None:
+        return geo["special_total"] - geo["special_empty"]
+    n = 0
+    for row in dome_grid:
+        for slot in row:
+            for sp in (slot or {}).get("spaces") or []:
+                if sp.get("type") == "SPECIAL" and sp.get("filled") is not None:
+                    n += 1
+    return n
+
+
 def _side_extras(state: dict, game: dict, player_index: int) -> dict:
     """Standard-Kennzahlen je Seite (CLAUDE.md, sechs Kennzahlen) plus die
     Huellen-Deckung `H` nach PREREG_geometric_envelope.md par.8.1 -- alles
@@ -157,7 +176,7 @@ def _side_extras(state: dict, game: dict, player_index: int) -> dict:
         "spalten_ge3": sum(1 for x in cols if x >= 3),
         "zeilen_voll": sum(1 for x in rows if x >= 6),
         "zeilen_fuellung_summe": sum(rows) if rows else None,
-        "spezialfelder_belegt": (geo.get("special_total") or 0) - (geo.get("special_empty") or 0),
+        "spezialfelder_belegt": _special_filled(geo, pl.get("dome_grid") or []),
         "huelle_H": inside - outside,
         "huelle_innen": inside,
         "huelle_aussen": outside,

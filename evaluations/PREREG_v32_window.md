@@ -357,6 +357,15 @@ stuetzt sich auf die Zahl**, es ist also nichts falsch geworden. Entweder `speci
 `special_empty` wandern additiv ins `score_geo` der Arena, oder das Feld wird dort auf `None`
 gesetzt, damit es nicht als Null gelesen werden kann.
 
+**BEHOBEN 2026-12-01 (Koordinator, nach Nutzer-Frage):** `arena_column_probe.py` zaehlt jetzt
+`_special_filled`: fehlen `special_total`/`special_empty` im `score_geo`, werden die belegten
+Felder vom Typ SPECIAL direkt aus dem `dome_grid` des Records gezaehlt. Probe an
+`paired_g1k_ab_vs_g1k_s20261711.json` (250 Partien je Seite): g1+AB 1,07, g1 1,21 belegte
+Spezialfelder je Partie (vorher 0,0 / 0,0), deckungsgleich mit einer unabhaengigen Zaehlung aus
+dem `dome_grid`. Betroffen sind 80 von 147 `arena_columns_*.json` (alle seit 2026-09-20, jede
+Seite 0,0); die Spaltenwerte (`col_fill`) waren nie betroffen. `move_class_differential.py` liegt
+nicht mehr im Baum.
+
 ## par.11 PROMOTION: `v32-b01_brierbest` ist Champion (2026-09-25)
 
 **Nutzer-Entscheid:** Aufruf `/mosaic-champion-promotion`; auf die Vorlage, die Startkuppel dabei
