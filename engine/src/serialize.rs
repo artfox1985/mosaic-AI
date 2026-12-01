@@ -1610,9 +1610,10 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
         _ => None,
     };
     if let Some(want_special) = expect_top_special {
-        if let Some(idx) = dome_tile_pool.iter().position(|t| t.is_special_type() == want_special) {
-            dome_tile_pool.swap(0, idx);
-        }
+        // K9: oberste Platte gleichverteilt unter dem Typ, Rest neu gemischt
+        // (vorher Tausch mit der ERSTEN typgleichen Platte, ohne Neumischung).
+        let n = dome_tile_pool.len();
+        crate::state::condition_top_plate_type_in(&mut dome_tile_pool, want_special, n, rng);
     }
 
     let bag = Bag { tiles: color_counts_to_tiles(get_arr(v, "bag_colors")?, rng)? };

@@ -1,7 +1,7 @@
 //! Spielzustand + Setup — Port von engine/setup.py.
 
 use rand::seq::SliceRandom;
-use rand::Rng;
+use rand::{Rng, RngExt};
 
 use crate::board::PlayerBoard;
 use crate::dome::{build_bonus_chip_pool, build_dome_tile_pool, BonusChip, DomeTile};
@@ -370,10 +370,13 @@ pub fn dome_pool_knowledge_is_consistent(state: &GameState) -> bool {
 /// Mal (Typfolge-Bias, [`redistribute_hidden_drawn_plates`]).
 ///
 /// **Oberste Platte (P.10, 2026-09-13):** der Typ an Position 0 ist oeffentlich
-/// (`dome_stack_top_type`) und wird nach dem Mischen ohne RNG-Verbrauch
-/// wiederhergestellt ([`restore_top_plate_type`]); die Reihenfolge ist damit
-/// nicht mehr byte-identisch zum alten `shuffle`, wenn das Mischen eine Platte
-/// anderen Typs nach oben gebracht hatte. Der Diagnose-Rueckfall
+/// (`dome_stack_top_type`) und wird nach dem Mischen wiederhergestellt
+/// ([`restore_top_plate_type`]); die Reihenfolge ist damit nicht mehr
+/// byte-identisch zum alten `shuffle`, wenn das Mischen eine Platte anderen
+/// Typs nach oben gebracht hatte. Seit K9 (2026-12-01) kostet genau dieser
+/// Fall RNG: die oberste Platte wird gleichverteilt unter dem Typ gezogen und
+/// der Rest des Segments neu gemischt ([`condition_top_plate_type`]); passt der
+/// Typ nach dem Mischen schon, bleibt der Verbrauch der alte. Der Diagnose-Rueckfall
 /// `MOSAIC_DOME_POOL_KNOWLEDGE=0` (Vollmischung) bleibt davon ABSICHTLICH
 /// unberuehrt, er reproduziert den PRE-Stand der Prereg.
 /// `MOSAIC_DOME_POOL_KNOWLEDGE` -- Default AN (Variante A der Kuppelstapel-Prereg,
@@ -439,7 +442,7 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
             .map(|b| (prefix_len + b.len).min(state.dome_tile_pool.len()))
             .unwrap_or(prefix_len);
         redistribute_unknown_designs(state, viewer, &hidden_positions, prefix_len, rng);
-        restore_top_plate_type(state, top_special_before, prefix_len, first_block_end);
+        restore_top_plate_type(state, top_special_before, prefix_len, first_block_end, rng);
         return;
     }
     if hidden_positions.is_empty() {
@@ -460,7 +463,7 @@ pub fn determinize_dome_pool<R: Rng + ?Sized>(
         }
         start = end;
     }
-    restore_top_plate_type(state, top_special_before, prefix_len, first_block_end);
+    restore_top_plate_type(state, top_special_before, prefix_len, first_block_end, rng);
 }
 
 /// Positionen in `pending_stack_draw`, deren Vorderseite der Blickende vor dem
@@ -606,32 +609,76 @@ fn redistribute_unknown_designs<R: Rng + ?Sized>(
 }
 
 /// Stellt nach einer Determinisierung den TYP der obersten Platte wieder her
-/// (P.10). Der Tauschpartner kommt nur aus dem Segment, das Position 0
-/// enthaelt (unbekanntes Praefix, sonst der erste bekannte Block): so bleiben
+/// (P.10). Gearbeitet wird nur im Segment, das Position 0 enthaelt
+/// (unbekanntes Praefix, sonst der erste bekannte Block): so bleiben
 /// Blockgrenzen und Typ-Multimengen der Bloecke unangetastet, und weil die
 /// Determinisierung die Typ-Multimenge dieses Segments erhaelt (auch im
-/// K8-Zweig), gibt es dort immer eine typgleiche Platte. Kein
-/// RNG-Verbrauch; der RNG-Vertrag von [`determinize_dome_pool`] bleibt.
-fn restore_top_plate_type(
+/// K8-Zweig), gibt es dort immer eine typgleiche Platte. Verteilung und
+/// RNG-Vertrag: [`condition_top_plate_type`].
+fn restore_top_plate_type<R: Rng + ?Sized>(
     state: &mut GameState,
     top_special_before: Option<bool>,
     prefix_len: usize,
     first_block_end: usize,
+    rng: &mut R,
 ) {
     let Some(want_special) = top_special_before else {
         return;
     };
-    if state.dome_tile_pool.first().map(|t| t.is_special_type()) == Some(want_special) {
-        return;
-    }
     let segment_end = if prefix_len > 0 { prefix_len } else { first_block_end };
-    let segment_end = segment_end.min(state.dome_tile_pool.len());
-    if let Some(idx) = state.dome_tile_pool[..segment_end]
-        .iter()
-        .position(|t| t.is_special_type() == want_special)
-    {
-        state.dome_tile_pool.swap(0, idx);
+    condition_top_plate_type(state, want_special, segment_end, rng);
+}
+
+/// K9 (`PREREG_entity_search_generations.md` par.3, Nachtrag Regel-Abgleich):
+/// bedingt ein gleichverteilt gemischtes Segment `dome_tile_pool[..segment_end]`
+/// auf den oeffentlichen Typ der obersten Platte.
+///
+/// Liegt oben schon eine Platte des gewuenschten Typs, bleibt alles stehen:
+/// eine gleichverteilte Permutation, bedingt auf "oben Typ T", ist genau
+/// gleichverteilt unter den Permutationen mit T oben. Sonst wird die oberste
+/// Platte GLEICHVERTEILT unter den Platten des Typs im Segment gezogen, nach
+/// oben getauscht, und der Rest des Segments (`1..segment_end`) wird neu
+/// gemischt. Beide Zweige liefern dieselbe bedingte Verteilung, die Mischung
+/// also auch. Vor K9 tauschte der Fehlzweig mit der ERSTEN typgleichen Platte
+/// und mischte nicht neu; die vorher oberste Platte (Gegentyp) landete dadurch
+/// zu oft auf Platz 2 (Test `k9_top_plate_conditioning_matches_conditional_uniform`).
+///
+/// **RNG-Vertrag:** passt der Typ schon, kein Verbrauch. Im Fehlzweig genau ein
+/// `random_range` (Wahl der obersten Platte) und ein `shuffle` des Rests.
+/// Gibt `false` zurueck, wenn das Segment leer ist oder keine Platte des Typs
+/// enthaelt (dann bleibt alles stehen).
+pub(crate) fn condition_top_plate_type<R: Rng + ?Sized>(
+    state: &mut GameState,
+    want_special: bool,
+    segment_end: usize,
+    rng: &mut R,
+) -> bool {
+    condition_top_plate_type_in(&mut state.dome_tile_pool, want_special, segment_end, rng)
+}
+
+/// [`condition_top_plate_type`] auf einer blossen Plattenfolge (fuer
+/// `serialize::json_to_state`, das den Pool vor dem Zustand baut).
+pub(crate) fn condition_top_plate_type_in<R: Rng + ?Sized>(
+    pool: &mut [DomeTile],
+    want_special: bool,
+    segment_end: usize,
+    rng: &mut R,
+) -> bool {
+    let end = segment_end.min(pool.len());
+    if end == 0 {
+        return false;
     }
+    if pool[0].is_special_type() == want_special {
+        return true;
+    }
+    let candidates: Vec<usize> = (0..end).filter(|&i| pool[i].is_special_type() == want_special).collect();
+    if candidates.is_empty() {
+        return false;
+    }
+    let idx = candidates[rng.random_range(0..candidates.len())];
+    pool.swap(0, idx);
+    pool[1..end].shuffle(rng);
+    true
 }
 
 // ── Setup-Helfer ─────────────────────────────────────────────────────────────
@@ -1102,6 +1149,7 @@ mod tests {
 mod dome_pool_knowledge_tests {
     use super::*;
     use rand::rngs::StdRng;
+    #[allow(unused_imports)]
     use rand::RngExt as _;
     use rand::SeedableRng;
 
@@ -1185,6 +1233,100 @@ mod dome_pool_knowledge_tests {
                 "seed {seed}: das Praefix behaelt seine Typ-Multimenge"
             );
             assert!(dome_pool_knowledge_is_consistent(&s));
+        }
+    }
+
+    /// K9 (`PREREG_entity_search_generations.md` par.3, Nachtrag Regel-Abgleich):
+    /// nach der Determinisierung ist der Stapel gleichverteilt UNTER der Bedingung
+    /// "oberste Platte hat den oeffentlichen Typ". Erwartung je Platz k = 1, 2
+    /// (Herleitung, Austauschbarkeit): Typ T an Platz k mit (n_T - 1) / (n - 1),
+    /// eine Platte d des Typs T mit (1 - 1/n_T) / (n - 1), eine Platte des
+    /// Gegentyps mit 1 / (n - 1). Vor K9 (Tausch mit der ersten typgleichen
+    /// Platte, ohne Neumischung) lag der Gegentyp auf Platz 2 deutlich zu oft.
+    /// n = 20.000 Seeds, Band 5 Standardabweichungen der Binomialzaehlung je
+    /// Zelle (Typ- und Design-Zellen, beide Plaetze).
+    #[test]
+    fn k9_top_plate_conditioning_matches_conditional_uniform() {
+        const SEEDS: u64 = 20_000;
+        let mut rng = StdRng::seed_from_u64(5);
+        let base = setup_new_game(names(), 0, &mut rng);
+        assert!(base.dome_pool_known_blocks.is_empty());
+        let n = base.dome_tile_pool.len();
+        let top_t = base.dome_tile_pool[0].is_special_type();
+        let n_t = base.dome_tile_pool.iter().filter(|t| t.is_special_type() == top_t).count();
+        assert!(n_t >= 2 && n_t < n, "Testaufbau: beide Typen, Typ oben mehrfach");
+        let max_id = base.dome_tile_pool.iter().map(|t| t.tile_id).max().unwrap();
+        let mut type_t_at = [0u64; 3];
+        let mut design_at = vec![[0u64; 3]; max_id + 1];
+        let mut is_t = vec![false; max_id + 1];
+        for t in &base.dome_tile_pool {
+            is_t[t.tile_id] = t.is_special_type() == top_t;
+        }
+        for seed in 0..SEEDS {
+            let mut s = base.clone();
+            determinize_dome_pool(&mut s, Some(0), &mut StdRng::seed_from_u64(seed));
+            assert_eq!(s.dome_tile_pool[0].is_special_type(), top_t, "seed {seed}: oeffentlicher Typ oben");
+            for k in 1..=2 {
+                let t = &s.dome_tile_pool[k];
+                if t.is_special_type() == top_t {
+                    type_t_at[k] += 1;
+                }
+                design_at[t.tile_id][k] += 1;
+            }
+        }
+        let band = |count: u64, p: f64, what: &str| {
+            let exp = SEEDS as f64 * p;
+            let sd = (SEEDS as f64 * p * (1.0 - p)).sqrt();
+            assert!(
+                (count as f64 - exp).abs() <= 5.0 * sd,
+                "{what}: {count} beobachtet, erwartet {exp:.1} +- 5*{sd:.1}"
+            );
+        };
+        let p_type = (n_t as f64 - 1.0) / (n as f64 - 1.0);
+        for k in 1..=2 {
+            band(type_t_at[k], p_type, &format!("Typ T an Platz {k}"));
+            for t in &base.dome_tile_pool {
+                let p = if is_t[t.tile_id] {
+                    (1.0 - 1.0 / n_t as f64) / (n as f64 - 1.0)
+                } else {
+                    1.0 / (n as f64 - 1.0)
+                };
+                band(design_at[t.tile_id][k], p, &format!("Platte {} an Platz {k}", t.tile_id));
+            }
+        }
+    }
+
+    /// K9 im K8-Zweig (fremder Block, Blick Spieler 0): Typ an Platz 1 und 2
+    /// des Praefix gegen die bedingte Gleichverteilung, n = 20.000 Seeds, Band
+    /// 5 Standardabweichungen.
+    #[test]
+    fn k9_conditioning_holds_in_the_foreign_block_branch() {
+        const SEEDS: u64 = 20_000;
+        let base = state_with_blocks();
+        let n = base.dome_tile_pool.len();
+        let prefix = n - 5;
+        let top_t = base.dome_tile_pool[0].is_special_type();
+        let n_t = base.dome_tile_pool[..prefix].iter().filter(|t| t.is_special_type() == top_t).count();
+        assert!(n_t >= 2 && n_t < prefix, "Testaufbau: beide Typen im Praefix");
+        let mut type_t_at = [0u64; 3];
+        for seed in 0..SEEDS {
+            let mut s = base.clone();
+            determinize_dome_pool(&mut s, Some(0), &mut StdRng::seed_from_u64(seed));
+            for k in 1..=2 {
+                if s.dome_tile_pool[k].is_special_type() == top_t {
+                    type_t_at[k] += 1;
+                }
+            }
+        }
+        let p = (n_t as f64 - 1.0) / (prefix as f64 - 1.0);
+        let exp = SEEDS as f64 * p;
+        let sd = (SEEDS as f64 * p * (1.0 - p)).sqrt();
+        for k in 1..=2 {
+            assert!(
+                (type_t_at[k] as f64 - exp).abs() <= 5.0 * sd,
+                "Platz {k}: {} beobachtet, erwartet {exp:.1} +- 5*{sd:.1}",
+                type_t_at[k]
+            );
         }
     }
 
@@ -1283,7 +1425,7 @@ mod dome_pool_knowledge_tests {
                 }
                 start = end;
             }
-            restore_top_plate_type(&mut s, top, p, first_end);
+            restore_top_plate_type(&mut s, top, p, first_end, &mut rng);
             (ids(&s), rng.random())
         };
         let mut rng = StdRng::seed_from_u64(11);

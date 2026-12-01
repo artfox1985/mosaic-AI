@@ -5748,9 +5748,9 @@ fn stamp_branch_kl(steps: &mut [Value], branch_kl: Option<f64>) {
 //     sind oeffentlich und bleiben, weil nur permutiert wird);
 //   * das unbekannte Praefix des Kuppelstapels (`dome_pool_unknown_prefix_len`);
 //     der TYP der obersten Platte ist oeffentlich (P.10,
-//     `dome_stack_top_type`) und wird ohne RNG-Verbrauch wiederhergestellt
-//     (dieselbe Tauschregel wie `state::restore_top_plate_type`, die privat
-//     ist);
+//     `dome_stack_top_type`) und wird wiederhergestellt
+//     (`state::condition_top_plate_type`, seit K9 gleichverteilt unter dem
+//     Typ mit Neumischung des Rests; RNG nur, wenn der Typ nicht schon passt);
 //   * die verdeckten Bonuschips: Pool plus alle unaufgedeckten Fabrik-Chips,
 //     gemeinsam gemischt und auf dieselben Plaetze verteilt.
 // Was bleibt:
@@ -5790,17 +5790,11 @@ fn reshuffle_hidden_world_for_excursion<R: Rng + ?Sized>(state: &mut GameState, 
         let top_special_before = state.dome_tile_pool.first().map(|t| t.is_special_type());
         state.dome_tile_pool[..prefix_len].shuffle(rng);
         if let Some(want_special) = top_special_before {
-            if state.dome_tile_pool[0].is_special_type() != want_special {
-                // Tauschpartner nur aus dem Praefix: die Blockgrenzen bleiben
-                // unberuehrt, und weil das Praefix nur permutiert wurde, gibt
-                // es dort immer eine typgleiche Platte.
-                if let Some(idx) = state.dome_tile_pool[..prefix_len]
-                    .iter()
-                    .position(|t| t.is_special_type() == want_special)
-                {
-                    state.dome_tile_pool.swap(0, idx);
-                }
-            }
+            // Nur im Praefix: die Blockgrenzen bleiben unberuehrt, und weil
+            // das Praefix nur permutiert wurde, gibt es dort immer eine
+            // typgleiche Platte. K9: gleichverteilt unter dem Typ, Rest neu
+            // gemischt (`state::condition_top_plate_type`).
+            crate::state::condition_top_plate_type(state, want_special, prefix_len, rng);
         }
     }
 
