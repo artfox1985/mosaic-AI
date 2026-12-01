@@ -81,6 +81,31 @@ def breakdown(prof: dict) -> dict:
             for k, v in sorted(excl.items(), key=lambda kv: -float(kv[1]))}
 
 
+def per_net_summary(entries: list, games: int, nets_per_chunk: int) -> dict:
+    """Summiert die je-Netz-Eintraege (einer je Netz und Chunk). Je Chunk laedt
+    `run_net_self_play` zuerst den Schueler, danach den Lehrer (self_play.rs
+    `Net::load_auto(model_path)` vor `teacher_net`); die Rolle ist deshalb der
+    Rang der Ladereihenfolge modulo `nets_per_chunk`."""
+    out: dict = {}
+    entries = sorted(entries, key=lambda e: e["load_seq"])
+    for i, e in enumerate(entries):
+        role = ("schueler", "lehrer")[i % nets_per_chunk] if nets_per_chunk == 2 else "netz"
+        key = f"{role}|{Path(e['path']).name}|native={e['native']}"
+        a = out.setdefault(key, {"calls": 0, "rows": 0, "ns": 0, "hist": [0] * 7, "netze": 0})
+        a["calls"] += e["calls"]
+        a["rows"] += e["rows"]
+        a["ns"] += e["ns"]
+        a["netze"] += 1
+        a["hist"] = [x + y for x, y in zip(a["hist"], e["hist_rows_1_2_3to4_5to8_9to16_17to32_33plus"])]
+    for a in out.values():
+        a["us_je_aufruf"] = a["ns"] / 1e3 / max(1, a["calls"])
+        a["us_je_zeile"] = a["ns"] / 1e3 / max(1, a["rows"])
+        a["zeilen_je_aufruf"] = a["rows"] / max(1, a["calls"])
+        a["aufrufe_je_partie"] = a["calls"] / max(1, games)
+        a["netzzeit_s_je_partie"] = a["ns"] / 1e9 / max(1, games)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -93,12 +118,28 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20269300)
     ap.add_argument("--native", action="store_true", help="MOSAIC_ENTITY_NATIVE=1")
     ap.add_argument("--out-dir", default="evaluations/artifacts")
+    # DAgger-Lehrer (par.10.15): setzt MOSAIC_LABEL_MODEL/_SPEC/_SIMS im Prozess.
+    ap.add_argument("--label-model", default="")
+    ap.add_argument("--label-spec", default="")
+    ap.add_argument("--label-sims", default="")
+    # Zusaetzliche Umgebung KEY=WERT (z.B. MOSAIC_INTERLEAVE_ENABLED=1), mehrfach.
+    ap.add_argument("--env", action="append", default=[])
+    # Rohe Records (JSON-Zeilen) fuer Zugidentitaets-Vergleiche vorher/nachher.
+    ap.add_argument("--dump-records", default="")
     args = ap.parse_args()
 
     env = dict(RECIPE_ENV)
     env["MOSAIC_ENTITY_NATIVE"] = "1" if args.native else "0"
+    env["MOSAIC_LABEL_MODEL"] = str(ROOT / args.label_model) if args.label_model else ""
+    env["MOSAIC_LABEL_SPEC"] = str(ROOT / args.label_spec) if args.label_spec else ""
+    env["MOSAIC_LABEL_SIMS"] = args.label_sims
+    for kv in args.env:
+        k, _, v = kv.partition("=")
+        env[k.strip()] = v
     os.environ.update(env)
     import mosaic_rust as mr  # noqa: E402  (nach dem Setzen der Umgebung)
+    if args.dump_records and os.path.exists(args.dump_records):
+        os.remove(args.dump_records)
 
     engine_config = json.loads(mr.engine_config_json())
     mr.selfplay_profile_reset()
@@ -116,6 +157,10 @@ def main() -> None:
             add_root_noise=True, deterministic=False, record_rtv=False, spec=str(ROOT / args.spec),
         )
         chunk_idx += 1
+        if args.dump_records:
+            with open(args.dump_records, "a", encoding="utf-8") as fh:
+                for rec in json.loads(raw):
+                    fh.write(json.dumps(rec, sort_keys=True, ensure_ascii=False) + "\n")
         steps = [s for s in json.loads(raw) if isinstance(s, dict) and "state" in s]
         by_game: dict = {}
         for s in steps:
@@ -135,7 +180,9 @@ def main() -> None:
     prof = json.loads(mr.selfplay_profile_json())
     total = float(prof.get("total_selfplay_ns") or 0)
     out = {
-        "auftrag": "PREREG_entity_search_generations.md par.10.12, Self-Play-Kostenprofil",
+        "auftrag": "PREREG_entity_search_generations.md par.10.12/par.10.15, Self-Play-Kostenprofil",
+        "lehrer": {"label_model": args.label_model, "label_spec": args.label_spec,
+                   "label_sims": args.label_sims} if args.label_model else None,
         "label": args.label,
         "modell": args.model,
         "spec": args.spec,
@@ -158,12 +205,18 @@ def main() -> None:
         "netz_aufrufe_je_partie": (prof.get("net_inference_calls") or 0) / max(1, games),
         "profil_roh": prof,
         "posten": breakdown(prof),
+        # Je Netz (profiling.rs NetCallStats, summiert ueber alle Chunks je Pfad).
+        "je_netz": per_net_summary(prof.get("per_net") or [], games, 2 if args.label_model else 1),
         "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(cpu, 1), "threads": args.threads,
                      "s_je_partie": round(wall / max(1, games), 3)},
     }
     path = ROOT / args.out_dir / f"selfplay_cost_profile_{args.label}.json"
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Fertig: {games} Partien, {wall:.0f} s, {wall / max(1, games):.2f} s je Partie -> {path}", flush=True)
+    for k, v in out["je_netz"].items():
+        print(f"  {k}: {v['aufrufe_je_partie']:.0f} Aufrufe/Partie, {v['us_je_aufruf']:.0f} us/Aufruf, "
+              f"{v['zeilen_je_aufruf']:.2f} Zeilen/Aufruf, {v['netzzeit_s_je_partie']:.2f} s Netz/Partie",
+              flush=True)
     for k, v in out["posten"].items():
         if v["anteil"] is not None:
             print(f"  {k:70s} {100 * v['anteil']:6.2f} %  {v['ns'] / 1e9 / max(1, games):7.3f} s/Partie",

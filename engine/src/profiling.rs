@@ -620,6 +620,116 @@ pub mod selfplay_profile {
         timed_with_enabled(selfplay_profile_enabled(), cat, f)
     }
 
+    /// Zaehler JE GELADENEM NETZ (2026-12-01, `PREREG_entity_search_generations.md`
+    /// par.10.15): im DAgger-Lauf liegen Schueler und Lehrer im selben Prozess,
+    /// die globalen `net_inference_*`-Zaehler mitteln ueber beide. Jedes `Net`
+    /// traegt eine eigene Instanz; beim Abbau (`Drop for Net`) wird sie in
+    /// `PER_NET_FINISHED` abgelegt und erscheint im Snapshot unter `per_net`.
+    /// Reine Diagnose, nur bei `MOSAIC_PROFILE_SELFPLAY=1` aktiv.
+    /// Batch-Histogramm: Zeilen je Aufruf in den Faechern 1, 2, 3-4, 5-8, 9-16,
+    /// 17-32, >= 33.
+    pub struct NetCallStats {
+        load_seq: u64,
+        calls: AtomicU64,
+        rows: AtomicU64,
+        ns: AtomicU64,
+        hist: [AtomicU64; 7],
+    }
+
+    static NET_LOAD_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    /// Tiling-Cache-Zaehler (2026-12-01, par.10.15, Vorschlag 3 aus par.10.13):
+    /// Treffer, Fehlgriffe und Komplett-Leerungen je Cache (`tiling_solver.rs`
+    /// `cached_plain`/`cached_endaware`). Nur bei `MOSAIC_PROFILE_SELFPLAY=1`.
+    #[derive(Clone, Copy)]
+    pub enum TilingCacheEvent {
+        PlainHit,
+        PlainMiss,
+        PlainClear,
+        EndawareHit,
+        EndawareMiss,
+        EndawareClear,
+    }
+    static TILING_CACHE_COUNTS: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
+
+    pub fn note_tiling_cache(ev: TilingCacheEvent) {
+        if selfplay_profile_enabled() {
+            TILING_CACHE_COUNTS[ev as usize].fetch_add(1, Ordering::Relaxed);
+        }
+    }
+    static PER_NET_FINISHED: std::sync::Mutex<Vec<serde_json::Value>> = std::sync::Mutex::new(Vec::new());
+
+    fn rows_bucket(rows: usize) -> usize {
+        match rows {
+            0 | 1 => 0,
+            2 => 1,
+            3..=4 => 2,
+            5..=8 => 3,
+            9..=16 => 4,
+            17..=32 => 5,
+            _ => 6,
+        }
+    }
+
+    impl Default for NetCallStats {
+        fn default() -> Self {
+            NetCallStats {
+                load_seq: NET_LOAD_SEQ.fetch_add(1, Ordering::Relaxed),
+                calls: AtomicU64::new(0),
+                rows: AtomicU64::new(0),
+                ns: AtomicU64::new(0),
+                hist: [const { AtomicU64::new(0) }; 7],
+            }
+        }
+    }
+
+    impl NetCallStats {
+        /// Wie [`timed`] mit `NetInference`, zusaetzlich in diese Instanz gebucht.
+        pub fn timed<T>(&self, rows: usize, f: impl FnOnce() -> T) -> T {
+            if !selfplay_profile_enabled() {
+                return f();
+            }
+            let start = Instant::now();
+            let out = timed(SelfplayCat::NetInference, f);
+            let ns = start.elapsed().as_nanos() as u64;
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            self.rows.fetch_add(rows as u64, Ordering::Relaxed);
+            self.ns.fetch_add(ns, Ordering::Relaxed);
+            self.hist[rows_bucket(rows)].fetch_add(1, Ordering::Relaxed);
+            out
+        }
+
+        /// Beim Abbau des Netzes: Zaehlerstand in den Snapshot legen (nur wenn
+        /// das Profil an ist und das Netz ueberhaupt gerufen wurde).
+        pub fn publish(&self, path: &str, native: bool) {
+            if !selfplay_profile_enabled() {
+                return;
+            }
+            let calls = self.calls.load(Ordering::Relaxed);
+            if calls == 0 {
+                return;
+            }
+            let rows = self.rows.load(Ordering::Relaxed);
+            let ns = self.ns.load(Ordering::Relaxed);
+            let entry = serde_json::json!({
+                "path": path,
+                "native": native,
+                "load_seq": self.load_seq,
+                "calls": calls,
+                "rows": rows,
+                "ns": ns,
+                "us_per_call": ns as f64 / 1e3 / calls as f64,
+                "us_per_row": if rows > 0 { ns as f64 / 1e3 / rows as f64 } else { 0.0 },
+                "rows_per_call": rows as f64 / calls as f64,
+                "hist_rows_1_2_3to4_5to8_9to16_17to32_33plus":
+                    self.hist.iter().map(|h| h.load(Ordering::Relaxed)).collect::<Vec<u64>>(),
+            });
+            if let Ok(mut v) = PER_NET_FINISHED.lock() {
+                v.push(entry);
+            }
+        }
+    }
+
     pub fn net_inference_ns() -> u64 {
         NET_INFERENCE_NS.load(Ordering::Relaxed)
     }
@@ -677,6 +787,12 @@ pub mod selfplay_profile {
         NET_INFERENCE_INSIDE_ROUND5_NS.store(0, Ordering::Relaxed);
         NET_INFERENCE_INSIDE_BOOTSTRAP_NS.store(0, Ordering::Relaxed);
         for c in EXCLUSIVE_NS.iter() {
+            c.store(0, Ordering::Relaxed);
+        }
+        if let Ok(mut v) = PER_NET_FINISHED.lock() {
+            v.clear();
+        }
+        for c in TILING_CACHE_COUNTS.iter() {
             c.store(0, Ordering::Relaxed);
         }
         for c in [
@@ -759,6 +875,16 @@ pub mod selfplay_profile {
             "exclusive_ns": CAT_NAMES.iter().enumerate()
                 .map(|(i, n)| (n.to_string(), serde_json::json!(EXCLUSIVE_NS[i].load(Ordering::Relaxed))))
                 .collect::<serde_json::Map<String, serde_json::Value>>(),
+            // Je abgebautem Netz (NetCallStats), Reihenfolge des Abbaus.
+            "per_net": PER_NET_FINISHED.lock().map(|v| v.clone()).unwrap_or_default(),
+            "tiling_cache": {
+                "plain_hit": TILING_CACHE_COUNTS[0].load(Ordering::Relaxed),
+                "plain_miss": TILING_CACHE_COUNTS[1].load(Ordering::Relaxed),
+                "plain_clear": TILING_CACHE_COUNTS[2].load(Ordering::Relaxed),
+                "endaware_hit": TILING_CACHE_COUNTS[3].load(Ordering::Relaxed),
+                "endaware_miss": TILING_CACHE_COUNTS[4].load(Ordering::Relaxed),
+                "endaware_clear": TILING_CACHE_COUNTS[5].load(Ordering::Relaxed),
+            },
         })
         .to_string()
     }

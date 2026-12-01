@@ -285,6 +285,15 @@ pub struct Net {
     /// `MOSAIC_ENTITY_NATIVE=1` UND einem Entity-ONNX gesetzt. `Some` ersetzt
     /// in allen `eval*`-Methoden den tract-Lauf (ORT-CUDA behaelt Vorrang).
     native: Option<crate::entity_infer::EntityNet>,
+    /// Aufrufzaehler dieses Netzes (Diagnose, nur bei
+    /// `MOSAIC_PROFILE_SELFPLAY=1`; `profiling.rs` `NetCallStats`).
+    stats: crate::profiling::selfplay_profile::NetCallStats,
+}
+
+impl Drop for Net {
+    fn drop(&mut self) {
+        self.stats.publish(&self.onnx_path, self.native.is_some());
+    }
 }
 
 static ENTITY_NATIVE_ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -489,6 +498,7 @@ impl Net {
             policy_width,
             onnx_path: path.to_string(),
             native,
+            stats: Default::default(),
         })
     }
 
@@ -581,8 +591,8 @@ impl Net {
         // JEDER `Net::eval*`-Aufruf erfasst ist, auch solche ausserhalb des
         // Task-#80/#81-`timed_net_eval`-Wrappers (z.B. `lib.rs`, `py.rs`,
         // `self_play.rs::negamax_value`).
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            1,
             || {
                 if let Some(nat) = &self.native {
                     let mut r = self.native_rows(nat, &[feats])?;
@@ -613,8 +623,8 @@ impl Net {
         (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
     )> {
         // Task #32: siehe `eval`-Kommentar oben.
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            2,
             || {
                 if let Some(nat) = &self.native {
                     let mut r = self.native_rows(nat, &[feats_a, feats_b])?;
@@ -671,8 +681,8 @@ impl Net {
             return Ok(rows);
         }
         // Task #32: siehe `eval`-Kommentar oben.
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            feats.len(),
             || {
                 let n = feats.len();
                 let model = self.model_batch.get(&n).ok_or_else(|| {
@@ -736,8 +746,8 @@ impl Net {
         feats: &[f32],
     ) -> TractResult<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
         // Task #32: siehe `eval`-Kommentar oben.
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            1,
             || {
                 if let Some(nat) = &self.native {
                     return Ok(self.native_rows(nat, &[feats])?.remove(0));
@@ -765,8 +775,8 @@ impl Net {
         (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>),
     )> {
         // Task #32: siehe `eval`-Kommentar oben.
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            2,
             || {
                 if let Some(nat) = &self.native {
                     let mut r = self.native_rows(nat, &[feats_a, feats_b])?;
@@ -818,8 +828,8 @@ impl Net {
             return Ok(rows);
         }
         // Task #32: siehe `eval`-Kommentar oben.
-        crate::profiling::selfplay_profile::timed(
-            crate::profiling::selfplay_profile::SelfplayCat::NetInference,
+        self.stats.timed(
+            feats.len(),
             || {
                 let n = feats.len();
                 if let Some(nat) = &self.native {

@@ -459,6 +459,8 @@ fn tiling_key_endaware(player: &PlayerBoard, scoring_tile_ids: &[usize]) -> Tili
 /// Self-Play-Threads (Task-#99-Kontext, vormals #33) begrenzt zu halten.
 const CACHE_CAP: usize = 20_000;
 
+use crate::profiling::selfplay_profile::TilingCacheEvent;
+
 thread_local! {
     static PLAIN_CACHE: std::cell::RefCell<std::collections::HashMap<TilingKey, i32>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
@@ -526,12 +528,15 @@ fn cached_plain(state: &GameState, pi: usize) -> i32 {
     }
     if cache_enabled() {
         if let Some(v) = PLAIN_CACHE.with(|c| c.borrow().get(&key).copied()) {
+            crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::PlainHit);
             return v;
         }
+        crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::PlainMiss);
         let v = compute_plain(state, pi);
         PLAIN_CACHE.with(|c| {
             let mut c = c.borrow_mut();
             if c.len() >= CACHE_CAP {
+                crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::PlainClear);
                 c.clear();
             }
             c.insert(key, v);
@@ -559,12 +564,15 @@ fn cached_endaware(state: &GameState, pi: usize) -> i32 {
     }
     if cache_enabled() {
         if let Some(v) = ENDAWARE_CACHE.with(|c| c.borrow().get(&key).copied()) {
+            crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::EndawareHit);
             return v;
         }
+        crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::EndawareMiss);
         let v = compute_endaware(state, pi);
         ENDAWARE_CACHE.with(|c| {
             let mut c = c.borrow_mut();
             if c.len() >= CACHE_CAP {
+                crate::profiling::selfplay_profile::note_tiling_cache(TilingCacheEvent::EndawareClear);
                 c.clear();
             }
             c.insert(key, v);
