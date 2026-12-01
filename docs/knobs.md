@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 163 Knoepfe (71 aktiv, 89 diagnose, 3 tot, 0 geplant).
+Stand: 164 Knoepfe (71 aktiv, 90 diagnose, 3 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -191,6 +191,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_LABEL_MODEL` | leer (= aus) | diagnose | OFFEN | DAgger-Lehrer: ONNX eines zweiten Netzes, das im Netz-Self-Play an jeder Drafting-Entscheidung (und der gesuchten Startsetzung) zusaetzlich auf dem exakten Partiezustand sucht; der Record traegt Lehrer-Policy, -root_q, -root_child_q und label_source. Der Schueler spielt jeden Zug unveraendert (eigener Strom TEACHER_SEED_DISTINGUISHER, self_play.rs teacher_drafting_label). Aktionsraum muss zum Schueler passen (teacher_width_conflict); verboten mit Gegner-Netz, Wuerfel, Stoerer, Ausflug, PCR (teacher_conflict). self_play.py --label-model; engine_config label_model | PREREG_entity_search_generations.md par.6 |
 | `MOSAIC_LABEL_SPEC` | leer (= SearchConfig::from_env) | diagnose | OFFEN | DAgger-Lehrer: Such-Spec des Lehrers (eigene SearchConfig fuer Drafting- und Startsetzungs-Suche). Nur mit MOSAIC_LABEL_MODEL. self_play.py --label-spec; engine_config label_spec | PREREG_entity_search_generations.md par.6 |
 | `MOSAIC_LABEL_SIMS` | leer (= --sims) | diagnose | OFFEN | DAgger-Lehrer: Sims der Lehrer-Suchen (Runde 5 nach Lehrer-Spec ueber r5_adjusted_base_sims). Ganze Zahl >= 1, sonst harter Fehler vor dem Lauf; nur mit MOSAIC_LABEL_MODEL. Watchdog und Haenger-Alarm um diese Zahl erhoeht. self_play.py --label-sims; engine_config label_sims | PREREG_entity_search_generations.md par.6 |
+| `MOSAIC_LABEL_DEFERRED` | 0 | diagnose | OFFEN | DAgger-Lehrer: 1 = Lehrer-Suchen waehrend der Partie nur vormerken (exakter Zustand geklont) und nach allen Partien des Aufrufs gesammelt ausfuehren; Records bytegleich, nur ein Gewichtssatz gleichzeitig heiss. Nur mit MOSAIC_LABEL_MODEL wirksam; engine_config label_deferred | PREREG_entity_search_generations.md par.10.15 |
 | `MOSAIC_DENIAL_TIEBREAK_EPS` | 0.0 (aus) | aktiv | ENTSCHIEDEN | eps-Fenster des Denial-Tie-Breaks E3 (net_mcts.rs:2556) | PREREG_denial_tiebreak.md |
 | `MOSAIC_DENIAL_UNCERT_Z` | 0.0 (aus) | aktiv | ENTSCHIEDEN | z-Schwelle des E3b-Unsicherheits-Fensters (net_mcts.rs:2570) | PREREG_denial_tiebreak.md |
 | `MOSAIC_DENIAL_MIN_VISIT_FRAC` | 0.5 | aktiv | ENTSCHIEDEN | Mindest-Besuchsanteil f des E3b-Besuchs-Gates (net_mcts.rs:2579) | PREREG_denial_tiebreak.md |

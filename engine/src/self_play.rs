@@ -2307,8 +2307,15 @@ fn start_placement_step_with_teacher<R: Rng + ?Sized>(
     // des Aktionsraums. Der Bestandspfad (Handregel/Streuung) behaelt
     // `"type":"dome"` unveraendert.
     // DAgger: Lehrer-Suche nur, wo der Schueler gesucht hat (Policy-Ziel).
+    // Mit `MOSAIC_LABEL_DEFERRED=1` nur vorgemerkt (par.10.15): der Record
+    // traegt dann zunaechst das Ziel des Schuelers plus Platzhalter, das
+    // Lehrer-Ziel setzt `apply_teacher_resolution` nach den Partien ein.
+    let deferred_job = match (&search, &teacher_start) {
+        (Some(_), Some(_)) => defer_teacher_job(|| TeacherJob::Start { state: game.state.clone(), pi }),
+        _ => None,
+    };
     let teacher_search = match (&search, teacher_start) {
-        (Some(_), Some(tp)) => crate::net_mcts::with_search_diagnostics_isolated(|| {
+        (Some(_), Some(tp)) if deferred_job.is_none() => crate::net_mcts::with_search_diagnostics_isolated(|| {
             search_start_placement_isolated(&tp, &game.state, pi)
         }),
         _ => None,
@@ -2316,34 +2323,7 @@ fn start_placement_step_with_teacher<R: Rng + ?Sized>(
     let label_search = teacher_search.as_ref().or(search.as_ref());
     let (policy_json, valid_json) = match label_search {
         None => (json!([{ "action": chosen_env, "prob": 1.0 }]), Value::Array(valid_actions)),
-        Some(s) => {
-            let start_action = |k: &crate::net_mcts::StartPlacementCandidate| -> Value {
-                json!({
-                    "type": "choose_dome_slot",
-                    "display_index": k.display_index,
-                    "slot_row": k.slot_row,
-                    "slot_col": k.slot_col,
-                    "rotation": k.rotation,
-                    "tile_id": k.tile_id,
-                    "is_start": true,
-                })
-            };
-            let total = s.total_visits();
-            let policy: Vec<Value> = if total > 0 {
-                s.candidates
-                    .iter()
-                    .filter(|k| k.visits > 0)
-                    .map(|k| json!({ "action": start_action(k), "prob": k.visits as f64 / total as f64 }))
-                    .collect()
-            } else {
-                // Kein Besuch zustande gekommen (Budget 0): One-Hot auf die
-                // gewaehlte Setzung, dieselbe Konvention wie der
-                // Ein-Aktion-Kurzschluss im Drafting.
-                vec![json!({ "action": start_action(&s.candidates[s.chosen]), "prob": 1.0 })]
-            };
-            let valids: Vec<Value> = s.candidates.iter().map(start_action).collect();
-            (Value::Array(policy), Value::Array(valids))
-        }
+        Some(s) => start_search_label_json(s),
     };
 
     apply_start_placement(&mut game.state, pi, tile_id, r, c, rot).ok()?;
@@ -2387,7 +2367,42 @@ fn start_placement_step_with_teacher<R: Rng + ?Sized>(
     if teacher_search.is_some() {
         m.insert("label_source".into(), json!("teacher"));
     }
+    if let Some(j) = deferred_job {
+        m.insert(TEACHER_JOB_KEY.into(), json!(j));
+    }
     Some(m)
+}
+
+/// Policy-Ziel und Kandidatenmaske einer gesuchten Startsetzung (aus
+/// `start_placement_step_with_teacher` herausgezogen, 2026-12-01, damit die
+/// nachgelagerten Lehrer-Labels denselben Bau benutzen; unveraendert).
+fn start_search_label_json(s: &crate::net_mcts::StartPlacementSearch) -> (Value, Value) {
+    let start_action = |k: &crate::net_mcts::StartPlacementCandidate| -> Value {
+        json!({
+            "type": "choose_dome_slot",
+            "display_index": k.display_index,
+            "slot_row": k.slot_row,
+            "slot_col": k.slot_col,
+            "rotation": k.rotation,
+            "tile_id": k.tile_id,
+            "is_start": true,
+        })
+    };
+    let total = s.total_visits();
+    let policy: Vec<Value> = if total > 0 {
+        s.candidates
+            .iter()
+            .filter(|k| k.visits > 0)
+            .map(|k| json!({ "action": start_action(k), "prob": k.visits as f64 / total as f64 }))
+            .collect()
+    } else {
+        // Kein Besuch zustande gekommen (Budget 0): One-Hot auf die
+        // gewaehlte Setzung, dieselbe Konvention wie der
+        // Ein-Aktion-Kurzschluss im Drafting.
+        vec![json!({ "action": start_action(&s.candidates[s.chosen]), "prob": 1.0 })]
+    };
+    let valids: Vec<Value> = s.candidates.iter().map(start_action).collect();
+    (Value::Array(policy), Value::Array(valids))
 }
 
 /// par.9c: alles, was die Startsetzungs-Suche EINER Seite braucht.
@@ -4503,6 +4518,103 @@ pub(crate) fn teacher_sims() -> Result<Option<u32>, String> {
         Ok(raw) => parse_opponent_sims(&raw).map_err(|e| e.replace("MOSAIC_OPPONENT_SIMS", "MOSAIC_LABEL_SIMS")),
     })
     .clone()
+}
+
+// ── DAgger: Lehrer-Labels NACH den Partien (par.10.15) ──────────────────────
+//
+// `PREREG_entity_search_generations.md` par.10.15: im DAgger-Lauf liegen zwei
+// Gewichtssaetze im Prozess (g1 rund 9 MB, Tessa rund 11,5 MB f32), und jeder
+// Partie-Faden wechselt zwischen Schueler- und Lehrer-Suche. Gemessen ist ein
+// Netzaufruf dabei je Netz rund 2,4-mal so teuer wie allein (10 Faeden); mit
+// demselben Netz zweimal geladen ebenfalls, also kein Netz-, sondern ein
+// Speicherbefund (HERLEITUNG: zwei Gewichtssaetze passen nicht gemeinsam in
+// den L3 eines CCX, 16 MB beim Ryzen 5 3600X). Abhilfe ohne Zugaenderung: die
+// Lehrer-Suchen werden waehrend der Partie nur VORGEMERKT (exakter Zustand
+// geklont) und nach ALLEN Partien des Aufrufs gesammelt ausgefuehrt, so dass in
+// jeder Phase nur ein Gewichtssatz heiss ist. Der Lehrer zieht aus einem eigenen,
+// aus Partie-Seed und Halbzug abgeleiteten Strom und spielt keinen Zug; sein
+// Ergebnis haengt also nicht davon ab, WANN er sucht (Abnahme: Records bytegleich
+// mit und ohne Knopf).
+
+/// `MOSAIC_LABEL_DEFERRED=1` (OnceLock): Lehrer-Labels gesammelt nach den
+/// Partien statt im Partie-Faden. Default AUS (Bestand). Nur mit
+/// `MOSAIC_LABEL_MODEL` wirksam.
+pub(crate) fn teacher_deferred_enabled() -> bool {
+    static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CELL.get_or_init(|| matches!(std::env::var("MOSAIC_LABEL_DEFERRED").ok().as_deref().map(str::trim), Some("1")))
+}
+
+/// Vorgemerkte Lehrer-Suche einer Partie (exakter Zustand VOR dem Zug).
+#[derive(Clone)]
+pub(crate) enum TeacherJob {
+    Drafting { state: GameState, actions: Vec<Action>, move_number: u64 },
+    Start { state: GameState, pi: usize },
+}
+
+/// Ergebnis einer vorgemerkten Lehrer-Suche.
+pub(crate) enum TeacherResolution {
+    Drafting(TeacherLabel),
+    /// `Some((policy, valid_actions))`, `None` = Lehrer setzt nicht per Suche.
+    Start(Option<(Value, Value)>),
+}
+
+/// Platzhalter-Feld am Record: Index der vorgemerkten Lehrer-Suche in der
+/// Liste dieser Partie. Wird beim Einsetzen des Labels entfernt.
+pub(crate) const TEACHER_JOB_KEY: &str = "__teacher_job";
+
+thread_local! {
+    /// `Some`, solange im Partie-Faden vorgemerkt wird (DAgger, Knopf an).
+    static DEFERRED_TEACHER_JOBS: std::cell::RefCell<Option<Vec<TeacherJob>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Merkt eine Lehrer-Suche vor, falls in diesem Faden vorgemerkt wird;
+/// Rueckgabe = Index in der Partie-Liste, `None` = sofort suchen (Bestand).
+fn defer_teacher_job(make: impl FnOnce() -> TeacherJob) -> Option<usize> {
+    DEFERRED_TEACHER_JOBS.with(|c| {
+        let mut c = c.borrow_mut();
+        c.as_mut().map(|v| {
+            v.push(make());
+            v.len() - 1
+        })
+    })
+}
+
+/// Fuehrt eine vorgemerkte Lehrer-Suche aus (dieselben Funktionen wie im
+/// Partie-Faden, derselbe Strom aus `game_seed`).
+pub(crate) fn resolve_teacher_job(t: &TeacherConfig<'_>, job: &TeacherJob, game_seed: u64) -> TeacherResolution {
+    match job {
+        TeacherJob::Drafting { state, actions, move_number } => {
+            TeacherResolution::Drafting(teacher_drafting_label(t, state, actions, game_seed, *move_number))
+        }
+        TeacherJob::Start { state, pi } => {
+            let tp = StartSearchParams::for_net(
+                Some(t.net),
+                t.sims,
+                &t.search_config,
+                t.add_root_noise,
+                game_seed ^ TEACHER_SEED_DISTINGUISHER,
+            );
+            let res = tp.and_then(|tp| {
+                crate::net_mcts::with_search_diagnostics_isolated(|| search_start_placement_isolated(&tp, state, *pi))
+            });
+            TeacherResolution::Start(res.as_ref().map(start_search_label_json))
+        }
+    }
+}
+
+/// Setzt das Ergebnis in den Record mit dem Platzhalter ein (wie im Partie-Faden).
+pub(crate) fn apply_teacher_resolution(m: &mut Map<String, Value>, res: TeacherResolution) {
+    m.remove(TEACHER_JOB_KEY);
+    match res {
+        TeacherResolution::Drafting(label) => apply_teacher_label(m, label),
+        TeacherResolution::Start(Some((policy, valid))) => {
+            m.insert("policy".into(), policy);
+            m.insert("valid_actions".into(), valid);
+            m.insert("label_source".into(), json!("teacher"));
+        }
+        TeacherResolution::Start(None) => {}
+    }
 }
 
 /// Verbotene Kombinationen des Lehrers, VOR dem Lauf geprueft (reine
@@ -6828,14 +6940,25 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     // Suche auf dem exakten Vor-Zustand, eigener Strom, kein Zug.
                     // Greift der Bauer-Vorzug, ist das Ziel eine Demonstration
                     // (kein Suchziel) und bleibt das des Schuelers.
-                    let teacher_label: Option<TeacherLabel> = match &cfg.teacher {
-                        Some(t) if recording && d.vorzug.is_none() => Some(teacher_drafting_label(
-                            t,
-                            &game.state,
-                            &actions,
-                            cfg.game_seed,
-                            move_number,
-                        )),
+                    // `MOSAIC_LABEL_DEFERRED=1` (par.10.15): nur vormerken,
+                    // das Ziel setzt `apply_teacher_resolution` nach den Partien.
+                    let teacher_label: Option<Result<TeacherLabel, usize>> = match &cfg.teacher {
+                        Some(t) if recording && d.vorzug.is_none() => Some(
+                            match defer_teacher_job(|| TeacherJob::Drafting {
+                                state: game.state.clone(),
+                                actions: actions.to_vec(),
+                                move_number,
+                            }) {
+                                Some(j) => Err(j),
+                                None => Ok(teacher_drafting_label(
+                                    t,
+                                    &game.state,
+                                    &actions,
+                                    cfg.game_seed,
+                                    move_number,
+                                )),
+                            },
+                        ),
                         _ => None,
                     };
                     // Record-Vorbereitung VOR dem Apply (moon_order_target
@@ -7073,8 +7196,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             }
                         }
                         // DAgger: Ziel des Lehrers ersetzt das des Schuelers.
-                        if let Some(label) = teacher_label {
-                            apply_teacher_label(&mut m, label);
+                        match teacher_label {
+                            Some(Ok(label)) => apply_teacher_label(&mut m, label),
+                            Some(Err(j)) => {
+                                m.insert(TEACHER_JOB_KEY.into(), json!(j));
+                            }
+                            None => {}
                         }
                         records.push(m);
                         // par.3c: der Platzwahl-Record gehoert zu DIESEM Halbzug
@@ -9949,6 +10076,11 @@ pub fn run_net_self_play(
     );
     // Review #23c: Panics und Deadline-Abbrueche dieses Laufs getrennt zaehlen.
     let abort_counts = SelfPlayAbortCounts::default();
+    // par.10.15: vorgemerkte Lehrer-Suchen je Partie-Index (Seed, Spiegelmuenze, Liste).
+    let defer_teacher = teacher_net.is_some() && teacher_deferred_enabled();
+    type DeferredGame = (u64, bool, Vec<TeacherJob>);
+    let deferred_store: Mutex<std::collections::HashMap<usize, DeferredGame>> =
+        Mutex::new(std::collections::HashMap::new());
     let play = |i: usize| -> Vec<Value> {
         let partie_seed = seed.wrapping_add((i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let mut rng = StdRng::seed_from_u64(partie_seed);
@@ -10011,6 +10143,7 @@ pub fn run_net_self_play(
         // Stil). `p = 0` (Default): kein Wurf, `false`, kein Record-Feld.
         let tie_p = crate::tie_mirror::tie_mirror_p();
         let tie_mirrored = crate::tie_mirror::tie_mirror_coin(tie_p, partie_seed);
+        let defer_teacher_here = defer_teacher;
         let result = run_with_watchdog(watchdog_deadline, move || {
             // Thread-lokal wie `GAME_WEIGHT`/`PARTIE_SEED` darunter: MUSS im
             // gespawnten Partie-Thread gesetzt werden.
@@ -10052,10 +10185,14 @@ pub fn run_net_self_play(
             // verhalten des jeweiligen "kein Seed"-Zweigs: stabil kleinste
             // Spalte/kleinster Index statt gestreut).
             crate::plate_builder::set_game_seed(Some(partie_seed));
+            // par.10.15: Lehrer-Suchen in diesem Partie-Faden nur vormerken.
+            if defer_teacher_here {
+                DEFERRED_TEACHER_JOBS.with(|c| *c.borrow_mut() = Some(Vec::new()));
+            }
             // Task #32 (`profiling.rs`-Modulkopf "Task #32"): "total_selfplay"
             // -- die GANZE Spielschleife dieser einen Partie (einziger
             // Aufrufer von `play_net_self_play_game`).
-            crate::profiling::selfplay_profile::timed(
+            let played = crate::profiling::selfplay_profile::timed(
                 crate::profiling::selfplay_profile::SelfplayCat::TotalSelfplay,
                 || {
                     let teacher = match (teacher_thread.as_deref(), teacher_cfg_thread) {
@@ -10076,10 +10213,19 @@ pub fn run_net_self_play(
                         opponent_thread.as_deref(), teacher,
                     )
                 },
-            )
+            );
+            let jobs = DEFERRED_TEACHER_JOBS.with(|c| c.borrow_mut().take()).unwrap_or_default();
+            (played, jobs)
         });
         let (mut steps, excursion_branch) = match result {
-            WatchdogOutcome::Done((v, b, _)) => (v, b),
+            WatchdogOutcome::Done(((v, b, _), jobs)) => {
+                if !jobs.is_empty() {
+                    if let Ok(mut store) = deferred_store.lock() {
+                        store.insert(i, (partie_seed, tie_mirrored, jobs));
+                    }
+                }
+                (v, b)
+            }
             WatchdogOutcome::Panicked(msg) => {
                 // Review #23c: eine Panic ist ein Programmfehler, keine
                 // Zeitueberschreitung -- eigene Zeile, eigener Zaehler.
@@ -10109,7 +10255,11 @@ pub fn run_net_self_play(
         // es ohnehin, siehe dortige Gruppierung anhand von `game_id`-Steps).
         if !steps.is_empty() {
             games_counter.fetch_add(1, Ordering::Relaxed);
-            append_game_progress(&progress_file, &steps);
+            // par.10.15: bei vorgemerkten Lehrer-Labels erst NACH dem Einsetzen
+            // schreiben (sonst truege die Wiederaufnahme-Datei Schueler-Ziele).
+            if !defer_teacher {
+                append_game_progress(&progress_file, &steps);
+            }
         }
         // Weg B (`PREREG_start_position_seeding.md` par.9f): der Ausflug
         // laeuft NACH der Hauptpartie, im GLEICHEN Thread dieser rayon-
@@ -10235,14 +10385,84 @@ pub fn run_net_self_play(
         steps
     };
 
-    let all: Vec<Vec<Value>> = if num_threads == 0 {
+    let pool = if num_threads == 0 {
+        None
+    } else {
+        rayon::ThreadPoolBuilder::new().num_threads(num_threads).build().ok()
+    };
+    let mut all: Vec<Vec<Value>> = if num_threads == 0 {
         (0..n_games).into_par_iter().map(play).collect()
     } else {
-        match rayon::ThreadPoolBuilder::new().num_threads(num_threads).build() {
-            Ok(pool) => pool.install(|| (0..n_games).into_par_iter().map(play).collect()),
-            Err(_) => (0..n_games).map(play).collect(),
+        match &pool {
+            Some(pool) => pool.install(|| (0..n_games).into_par_iter().map(play).collect()),
+            None => (0..n_games).map(play).collect(),
         }
     };
+    // par.10.15: vorgemerkte Lehrer-Suchen aller Partien gesammelt ausfuehren
+    // (nur der Lehrer-Gewichtssatz ist jetzt heiss), dann einsetzen und erst
+    // danach in die Wiederaufnahme-Datei schreiben.
+    if defer_teacher {
+        if let (Some(tn), Some(tc)) = (teacher_net.as_deref(), teacher_search_config) {
+            let store = deferred_store.into_inner().unwrap_or_default();
+            let jobs: Vec<(usize, usize, u64, bool, &TeacherJob)> = store
+                .iter()
+                .flat_map(|(gi, (seed, tie, list))| {
+                    list.iter().enumerate().map(move |(j, job)| (*gi, j, *seed, *tie, job))
+                })
+                .collect();
+            let streuung_max = crate::net_mcts::scoring_scatter_max();
+            let resolve = |&(gi, j, seed, tie, job): &(usize, usize, u64, bool, &TeacherJob)| {
+                // Dieselben faden-lokalen Partie-Einstellungen wie im Partie-Faden.
+                crate::tie_mirror::set_game_tie_mirror(tie);
+                crate::net_mcts::set_game_shaping_weight(if streuung_max > 0.0 {
+                    Some(crate::net_mcts::game_weight_from_seed(seed, streuung_max))
+                } else {
+                    None
+                });
+                crate::plate_builder::set_game_seed(Some(seed));
+                let t = TeacherConfig {
+                    net: tn,
+                    sims: teacher_sims_value,
+                    search_config: tc,
+                    c_puct,
+                    add_root_noise,
+                    deterministic,
+                };
+                let res = resolve_teacher_job(&t, job, seed);
+                move_counter.fetch_add(1, Ordering::Relaxed);
+                (gi, j, res)
+            };
+            let resolved: Vec<(usize, usize, TeacherResolution)> = match &pool {
+                Some(pool) => pool.install(|| jobs.par_iter().map(resolve).collect()),
+                None if num_threads == 0 => jobs.par_iter().map(resolve).collect(),
+                None => jobs.iter().map(resolve).collect(),
+            };
+            let mut by_game: std::collections::HashMap<usize, std::collections::HashMap<usize, TeacherResolution>> =
+                std::collections::HashMap::new();
+            for (gi, j, res) in resolved {
+                by_game.entry(gi).or_default().insert(j, res);
+            }
+            for (gi, steps) in all.iter_mut().enumerate() {
+                if let Some(mut res_map) = by_game.remove(&gi) {
+                    for rec in steps.iter_mut() {
+                        if let Value::Object(m) = rec {
+                            if let Some(j) = m.get(TEACHER_JOB_KEY).and_then(|v| v.as_u64()) {
+                                match res_map.remove(&(j as usize)) {
+                                    Some(res) => apply_teacher_resolution(m, res),
+                                    None => {
+                                        m.remove(TEACHER_JOB_KEY);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !steps.is_empty() {
+                    append_game_progress(&progress_file, steps);
+                }
+            }
+        }
+    }
     stop_heartbeat_reporter(hb_stop, hb_handle);
     // Review #23c: EINE Summenzeile je Aufruf, nur wenn etwas abgebrochen ist
     // (sonst bleibt stderr wie bisher). Bewusst KEIN Diagnose-Record im
@@ -18736,6 +18956,37 @@ mod dagger_teacher_tests {
                 with.iter().any(|r| r.get("start_by_search").is_some() && r["label_source"] == json!("teacher")),
                 "Seed {seed}: gesuchte Startsetzung ohne Lehrer-Ziel"
             );
+        }
+    }
+
+    /// par.10.15 (`MOSAIC_LABEL_DEFERRED`): vorgemerkte Lehrer-Suchen, NACH der
+    /// Partie ausgefuehrt und eingesetzt, ergeben dieselben Records wie die
+    /// Suche im Partie-Faden (Drafting und gesuchte Startsetzung).
+    #[test]
+    fn deferred_teacher_labels_equal_inline_labels() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        for seed in [53u64, 54] {
+            let inline = play(&student, Some(teacher_of(&teacher_net, 16)), seed);
+            DEFERRED_TEACHER_JOBS.with(|c| *c.borrow_mut() = Some(Vec::new()));
+            let mut deferred = play(&student, Some(teacher_of(&teacher_net, 16)), seed);
+            let jobs = DEFERRED_TEACHER_JOBS.with(|c| c.borrow_mut().take()).expect("vorgemerkt");
+            assert!(jobs.len() > 50, "Seed {seed}: nur {} vorgemerkte Suchen", jobs.len());
+            assert!(jobs.iter().any(|j| matches!(j, TeacherJob::Start { .. })), "Seed {seed}: keine Start-Suche");
+            let t = teacher_of(&teacher_net, 16);
+            let mut applied = 0usize;
+            for rec in deferred.iter_mut() {
+                let m = rec.as_object_mut().expect("Record ist ein Objekt");
+                if let Some(j) = m.get(TEACHER_JOB_KEY).and_then(|v| v.as_u64()) {
+                    set_label_rng_split_for_test(Some(true));
+                    let res = resolve_teacher_job(&t, &jobs[j as usize], seed);
+                    set_label_rng_split_for_test(None);
+                    apply_teacher_resolution(m, res);
+                    applied += 1;
+                }
+            }
+            assert_eq!(applied, jobs.len(), "Seed {seed}: Platzhalter und Liste uneinig");
+            assert_eq!(deferred, inline, "Seed {seed}: nachgelagerte Lehrer-Labels weichen ab");
         }
     }
 

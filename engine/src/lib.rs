@@ -1070,6 +1070,8 @@ fn engine_config_json() -> String {
         "label_model": crate::self_play::teacher_model_path(),
         "label_spec": crate::self_play::teacher_spec_path(),
         "label_sims": crate::self_play::teacher_sims().ok().flatten(),
+        // par.10.15: Lehrer-Labels gesammelt nach den Partien (Records bytegleich).
+        "label_deferred": crate::self_play::teacher_deferred_enabled(),
         // PREREG_round_transition_search_sampling.md par.9: Variante B des
         // Rundenuebergangs (Tiling im Suchblatt, EINE Neubefuellung). Gehoert aus
         // demselben Grund ins Manifest wie die Knoepfe darueber -- er aendert die
