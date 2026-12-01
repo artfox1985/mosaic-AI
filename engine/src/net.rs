@@ -203,27 +203,58 @@ impl InputLayout {
 /// stiller Bug).
 pub const EVAL_BATCH_MAX_N: usize = 128;
 
+/// Feste Batch-Plaene fuer `eval_batch*` (`N in 1..=EVAL_BATCH_MAX_N`), je N
+/// beim ersten Gebrauch gebaut (2026-12-01, par.10.15). Bis dahin wurden alle
+/// 128 Plaene beim Laden eager gebaut (Begruendung damals: ein lazy Cache
+/// braeuchte `Mutex`/`RefCell`); `OnceLock` je N ist `Sync`, sperrt nur
+/// waehrend des einmaligen Baus dieses einen N und laesst `.run()` frei.
+pub(crate) struct BatchPlans {
+    base: RawModel,
+    layout: InputLayout,
+    plans: Vec<std::sync::OnceLock<Model>>,
+}
+
+impl BatchPlans {
+    fn new(base: RawModel, layout: InputLayout) -> BatchPlans {
+        BatchPlans { base, layout, plans: (0..EVAL_BATCH_MAX_N).map(|_| std::sync::OnceLock::new()).collect() }
+    }
+
+    /// Plan fuer Batch `n`; Fehler fuer `n` ausserhalb `1..=EVAL_BATCH_MAX_N`.
+    fn get(&self, n: usize) -> TractResult<&Model> {
+        if !(1..=EVAL_BATCH_MAX_N).contains(&n) {
+            return Err(TractError::msg(format!(
+                "eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
+            )));
+        }
+        let cell = &self.plans[n - 1];
+        if let Some(m) = cell.get() {
+            return Ok(m);
+        }
+        let plan = self.layout.apply_input_facts(self.base.clone(), n)?.into_optimized()?.into_runnable()?;
+        Ok(cell.get_or_init(|| plan))
+    }
+
+    /// Anzahl bisher gebauter Plaene (Tests, Diagnose).
+    #[allow(dead_code)]
+    pub(crate) fn built(&self) -> usize {
+        self.plans.iter().filter(|c| c.get().is_some()).count()
+    }
+}
+
 /// Geladenes, optimiertes Netz (thread-safe → über rayon teilbar).
 pub struct Net {
     model: Model,
     /// Zweiter Plan, Batch fix = 2 (Paket 1, siehe Modul-Kommentar).
     model_pair: Model,
     /// Zusaetzliche fest optimierte Plaene fuer `eval_batch(N)`,
-    /// `N in 1..=EVAL_BATCH_MAX_N`, EAGER beim Laden gebaut (Perf-Auftrag,
-    /// 2026-08-02) -- exakt dieselbe Technik wie `model`/`model_pair`
-    /// (`with_input_fact` auf einen KONKRETEN Batch-Wert statt einer
-    /// symbolischen Achse, dann `into_optimized().into_runnable()`, siehe
-    /// Modul-Kommentar oben zur Begruendung "fester Shape statt symbolischer
-    /// Achse"). Eager statt lazy-mit-Cache: `Net` muss `Sync` bleiben (wird
-    /// per `Arc<Net>` unveraendert ueber rayon-Threads geteilt, siehe
-    /// `self_play.rs`) -- ein lazy gefuellter Cache braeuchte interne
-    /// Mutation (`Mutex`/`RefCell`), die entweder `Sync` bricht (`RefCell`)
-    /// oder `.run()` selbst unter einem Lock serialisieren wuerde (`Mutex`
-    /// um den ganzen Eintrag) und damit die rayon-Parallelitaet der
-    /// Self-Play-/Arena-Laeufe zunichte machen wuerde -- ein `HashMap`, das
-    /// NACH dem Bau nie wieder mutiert wird, ist dagegen trivial `Sync`
-    /// (nur `&self`-Lesezugriffe zur Laufzeit).
-    model_batch: std::collections::HashMap<usize, Model>,
+    /// `N in 1..=EVAL_BATCH_MAX_N` -- exakt dieselbe Technik wie
+    /// `model`/`model_pair` (`with_input_fact` auf einen KONKRETEN Batch-Wert
+    /// statt einer symbolischen Achse, dann `into_optimized().into_runnable()`).
+    /// Bis 2026-12-01 EAGER beim Laden gebaut (Perf-Auftrag 2026-08-02, mit der
+    /// Begruendung, ein lazy Cache braeuche `Mutex`/`RefCell`); seitdem je N
+    /// beim ersten Gebrauch ueber `OnceLock` (`BatchPlans`), das `Sync` ist und
+    /// `.run()` nicht sperrt.
+    model_batch: BatchPlans,
     input_size: usize,
     layout: InputLayout,
     /// Task #28 (`PREREG_task28_aggression.md`, Engine-Vertrag): `true`, wenn
@@ -471,15 +502,14 @@ impl Net {
         // `eval`/`eval_pair`, minimal messbarer Mehraufwand beim Laden (siehe
         // `examples/eval_batch_build_cost.rs`), aber NULL Risiko fuer die
         // bestehenden `eval`/`eval_pair`-Pfade (komplett unangetastet).
-        let mut model_batch = std::collections::HashMap::with_capacity(EVAL_BATCH_MAX_N);
-        for n in 1..EVAL_BATCH_MAX_N {
-            let plan = layout.apply_input_facts(base.clone(), n)?.into_optimized()?.into_runnable()?;
-            model_batch.insert(n, plan);
-        }
-        // Letzter Eintrag: `base` selbst (kein weiterer Klon noetig, `base`
-        // wird danach nicht mehr gebraucht).
-        let plan = layout.apply_input_facts(base, EVAL_BATCH_MAX_N)?.into_optimized()?.into_runnable()?;
-        model_batch.insert(EVAL_BATCH_MAX_N, plan);
+        // 2026-12-01 (par.10.15, Vorschlag 2 aus par.10.13): die Plaene werden
+        // NICHT mehr eager gebaut, sondern je `N` beim ersten Gebrauch
+        // (`BatchPlans`, `OnceLock` je N -- `Sync` ohne Lock um `.run()`).
+        // Derselbe Bauweg (`apply_input_facts` + `into_optimized` +
+        // `into_runnable`) auf derselben geparsten Basis, also derselbe Plan;
+        // gebaut werden nur die Batchgroessen, die der Lauf wirklich benutzt
+        // (mit eigener Inferenz nur N = 4 fuer die Lade-Selbstpruefung).
+        let model_batch = BatchPlans::new(base, layout);
         let policy_width = detect_policy_width(&model, core.policy);
         let native = if entity_native_enabled() {
             build_entity_native(layout, path, &model_batch, core, opp_head_index)?
@@ -685,11 +715,11 @@ impl Net {
             feats.len(),
             || {
                 let n = feats.len();
-                let model = self.model_batch.get(&n).ok_or_else(|| {
-                    TractError::msg(format!(
+                if !(1..=EVAL_BATCH_MAX_N).contains(&n) {
+                    return Err(TractError::msg(format!(
                         "eval_batch: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
-                    ))
-                })?;
+                    )));
+                }
                 if let Some(nat) = &self.native {
                     return Ok(self
                         .native_rows(nat, feats)?
@@ -697,6 +727,7 @@ impl Net {
                         .map(|(p, v, m, pt, _, _)| (p, v, m, pt))
                         .collect());
                 }
+                let model = self.model_batch.get(n)?;
                 let inputs = self.build_inputs(feats)?;
                 let out = model.run(inputs)?;
                 let (policy, value, moon, points) = self.core.read(&out)?;
@@ -833,7 +864,7 @@ impl Net {
             || {
                 let n = feats.len();
                 if let Some(nat) = &self.native {
-                    if !self.model_batch.contains_key(&n) {
+                    if !(1..=EVAL_BATCH_MAX_N).contains(&n) {
                         return Err(TractError::msg(format!(
                             "eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"
                         )));
@@ -852,7 +883,7 @@ impl Net {
 /// der nativen Entity-Inferenz und die Paritaets-Werkzeuge ihn ohne nativen
 /// Pfad aufrufen koennen.
 fn eval_batch_ex_tract_with(
-    model_batch: &std::collections::HashMap<usize, Model>,
+    model_batch: &BatchPlans,
     layout: InputLayout,
     core: CoreOutputs,
     opp_head_index: Option<usize>,
@@ -860,9 +891,7 @@ fn eval_batch_ex_tract_with(
     feats: &[&[f32]],
 ) -> TractResult<Vec<ExRow>> {
     let n = feats.len();
-    let model = model_batch.get(&n).ok_or_else(|| {
-        TractError::msg(format!("eval_batch_ex: kein vorgebauter Plan fuer N={n} (gueltig: 1..={EVAL_BATCH_MAX_N})"))
-    })?;
+    let model = model_batch.get(n)?;
     let inputs = build_inputs_for(layout, feats)?;
     let out = model.run(inputs)?;
     let (policy, value, moon, points) = core.read(&out)?;
@@ -933,7 +962,7 @@ pub(crate) fn native_rows_for(
 fn build_entity_native(
     layout: InputLayout,
     path: &str,
-    model_batch: &std::collections::HashMap<usize, Model>,
+    model_batch: &BatchPlans,
     core: CoreOutputs,
     opp_head_index: Option<usize>,
 ) -> TractResult<Option<crate::entity_infer::EntityNet>> {
@@ -1608,6 +1637,43 @@ mod tests {
             "{path:?} nicht ladbar ({e}) -- Test-Voraussetzung fehlt, der Test darf nicht \
              leer-gruen bestehen (Nutzer-Regel: nie leer gruen)."
         ))
+    }
+
+    /// par.10.15: Batch-Plaene entstehen erst beim ersten Gebrauch, je N genau
+    /// einer; ungueltige N bleiben ein Fehler.
+    #[test]
+    fn batch_plans_are_built_lazily_per_n() {
+        let net = load_eval_batch_test_net();
+        assert_eq!(net.model_batch.built(), 0, "beim Laden kein Batch-Plan");
+        let f = vec![0.1f32; builder_input_len()];
+        let refs: Vec<&[f32]> = vec![f.as_slice(); 3];
+        net.eval_batch(&refs).expect("N=3");
+        net.eval_batch(&refs).expect("N=3 erneut");
+        assert_eq!(net.model_batch.built(), 1, "genau der Plan fuer N=3");
+        assert!(net.eval_batch(&[]).is_err(), "N=0 bleibt ein Fehler");
+        let too_many: Vec<&[f32]> = vec![f.as_slice(); EVAL_BATCH_MAX_N + 1];
+        assert!(net.eval_batch(&too_many).is_err(), "N > EVAL_BATCH_MAX_N bleibt ein Fehler");
+        assert_eq!(net.model_batch.built(), 1);
+    }
+
+    /// Diagnose (par.10.15, nicht im Standardlauf): Ladezeit mit lazy Plaenen
+    /// und die Zeit, die der fruehere eager Bau aller 128 Batch-Plaene
+    /// zusaetzlich kostete. Aufruf:
+    /// `cargo test --release --lib batch_plan_build_cost -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn batch_plan_build_cost() {
+        let path = crate::net::test_champion_model_path();
+        let p = path.to_str().unwrap();
+        let t0 = std::time::Instant::now();
+        let net = Net::load_auto(p).expect("Champion ladbar");
+        let load_s = t0.elapsed().as_secs_f64();
+        let t1 = std::time::Instant::now();
+        for n in 1..=EVAL_BATCH_MAX_N {
+            net.model_batch.get(n).expect("Plan");
+        }
+        let all_s = t1.elapsed().as_secs_f64();
+        eprintln!("[batch_plan_build_cost] {p}: load_auto {load_s:.3} s, alle 128 Batch-Plaene zusaetzlich {all_s:.3} s");
     }
 
     /// Perf-Auftrag (2026-08-02), Kernabsicherung fuer `eval_batch`: fuer
