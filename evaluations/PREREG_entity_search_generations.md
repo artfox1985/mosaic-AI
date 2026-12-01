@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 = Epoche 1, gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). DAgger gebaut; mit nachgelagerten Lehrer-Labels 7,62 statt 14,65 s je Partie, Records bytegleich (par.10.15). Naechst: DAgger-Korpus, Vorstufe Sims (par.6b). -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 = Epoche 1, gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). DAgger gebaut; mit nachgelagerten Lehrer-Labels 7,62 statt 14,65 s je Partie, Records bytegleich (par.10.15). Naechst: DAgger-Korpus, Vorstufe Sims (par.6b). lambda je Runde: frueh Ausgang (E) im Brier R3-R4 besser, Arena offen (par.4e). -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -252,6 +252,50 @@ Epochen sind acht Vergleiche ohne Mehrfachkorrektur: das ist eine VORAUSWAHL.
 Spielstaerke; `feedback_arena_when_resolution_too_low`). Ein "besser" hier heisst nur: dieses
 Profil verdient eine Arena. Laufzeiten sind neben CPU-Last des Koordinators gemessen (Arenen,
 Engine-Build) und dort so markiert.
+
+**Ergebnis (2026-12-01, Agent).** Zehn Laeufe `entity-lam<A..E>-s<1|2>` (Manifeste
+`models/manifest_train_entity-lam*`), alle auf dem Monolithen 12336db4c86e (Schluessel in jedem
+Lauf bestaetigt). Kontrolle erfuellt: Arm A Seed 1 trifft den g1-Lauf BITGLEICH (Val-Brier
+Epoche 1 0,19778790325297682, Epoche 2 0,1979120929968369, beide = g1-Manifest). Auswertung
+`evaluations/artifacts/entity_lambda_by_round_eval.json` (20 Checkpoints `_ep1`/`_ep2`) und
+`entity_lambda_by_round_analysis.json` (`tools/lambda_by_round_analysis.py`). Brier = mittlerer
+quadratischer Fehler je Zustand gegen den reinen Ausgang; Grundmenge Tessa-Val-Satz, 150 Dateien,
+n je Runde R1-R5 = 57.147 / 67.540 / 65.846 / 63.659 / 48.803 Zustaende je Seed (gepoolt mal 2);
+Differenz Arm minus A, Seeds gepoolt, 95-%-CI Datei-Bootstrap (1.000 Ziehungen, Seed 20261201);
+**fett** = CI ganz unter 0 (besser), *kursiv* = ganz ueber 0 (schlechter).
+
+| Epoche | Arm | R1 | R2 | R3 | R4 | R5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | A (Brier) | 0,24200 | 0,22842 | 0,21125 | 0,17542 | 0,11251 |
+| 1 | B - A | +0,0003 [-0,0003, +0,0009] | +0,0004 [-0,0003, +0,0010] | *+0,0008 [+0,0001, +0,0015]* | *+0,0010 [+0,0001, +0,0020]* | *+0,0012 [+0,0002, +0,0023]* |
+| 1 | C - A | *+0,0015 [+0,0003, +0,0026]* | +0,0008 [-0,0004, +0,0021] | -0,0004 [-0,0014, +0,0006] | -0,0006 [-0,0019, +0,0008] | -0,0007 [-0,0020, +0,0007] |
+| 1 | D - A | *+0,0007 [+0,0001, +0,0014]* | -0,0001 [-0,0006, +0,0005] | +0,0001 [-0,0005, +0,0007] | +0,0002 [-0,0004, +0,0010] | -0,0002 [-0,0011, +0,0009] |
+| 1 | E - A | +0,0001 [-0,0004, +0,0005] | +0,0001 [-0,0003, +0,0006] | -0,0004 [-0,0010, +0,0002] | **-0,0013 [-0,0020, -0,0005]** | -0,0009 [-0,0017, +0,0000] |
+| 2 | A (Brier) | 0,24035 | 0,22641 | 0,21103 | 0,17942 | 0,11407 |
+| 2 | B - A | *+0,0009 [+0,0002, +0,0017]* | *+0,0013 [+0,0004, +0,0021]* | *+0,0038 [+0,0026, +0,0051]* | *+0,0087 [+0,0071, +0,0104]* | *+0,0095 [+0,0075, +0,0115]* |
+| 2 | C - A | +0,0010 [-0,0003, +0,0023] | +0,0003 [-0,0011, +0,0018] | **-0,0022 [-0,0036, -0,0008]** | **-0,0053 [-0,0074, -0,0033]** | **-0,0044 [-0,0062, -0,0028]** |
+| 2 | D - A | -0,0000 [-0,0007, +0,0007] | -0,0005 [-0,0012, +0,0002] | -0,0001 [-0,0009, +0,0008] | *+0,0025 [+0,0013, +0,0037]* | *+0,0046 [+0,0033, +0,0058]* |
+| 2 | E - A | -0,0003 [-0,0007, +0,0001] | -0,0001 [-0,0007, +0,0005] | **-0,0009 [-0,0018, -0,0001]** | **-0,0036 [-0,0049, -0,0023]** | **-0,0031 [-0,0045, -0,0017]** |
+
+**Verdikt nach der Regel:** **E (frueh Ausgang, 0,9/0,8/0,6/0,4/0,3) besser** (Epoche 2: R3 und R4
+signifikant besser, keine Runde schlechter; Epoche 1 ohne schlechtere Runde). **B (nur Ausgang)
+schlechter** (Epoche 2: R2-R4 signifikant schlechter). **C (nur Suchwert) nicht unterscheidbar**:
+Epoche 2 erfuellt die Regel (R3-R5 besser), aber Epoche 1 hat R1 signifikant schlechter, das
+schliesst "besser" nach der Regel aus. **D (frueh Suche) nicht unterscheidbar** (Epoche 1 R1, Epoche 2
+R4/R5 schlechter, je nur eine der Runden 2-4).
+
+Lesart (HERLEITUNG, nicht Teil der Regel): spaete Runden gewinnen durch MEHR Suchwert im Ziel
+(B, D schlechter in R4/R5; C, E besser), fruehe Runden durch mehr Ausgang (C, D in R1 schlechter).
+Der Gewinn zeigt sich vor allem in Epoche 2: Arm A wird von Epoche 1 nach 2 in R4/R5 schlechter
+(0,1754 auf 0,1794, 0,1125 auf 0,1141), C und E nicht; der Suchwert daempft also offenbar die
+Ueberanpassung des Wertkopfs in spaeten Runden. Der beste Einzelwert je Runde R3-R5 liegt bei C
+Epoche 2 (0,2088 / 0,1741 / 0,1097). Naechster Schritt laut Regel: E (und als Grenzfall C) per
+Arena gegen A; das ist NICHT gelaufen.
+
+**Laufzeiten (neben CPU-Last des Koordinators, Engine-Build und Arenen; nicht als Planungsgroesse
+verwenden):** je Lauf (2 Epochen, 3.609.480 Trainingszustaende, GPU, 6 Threads) 492-940 s Wanduhr,
+Median 684 s (n = 10 Laeufe); Auswertung 20 Checkpoints 450 s (0,15 s je Val-Datei und
+Checkpoint), Nachrechnung unter 1 s.
 
 ## par.5 Stufe 0b: tract 0.23 nach main
 
@@ -755,6 +799,60 @@ Partie) statt rund 8,1 h. **Empfehlung:** `MOSAIC_LABEL_DEFERRED=1` in den env-B
 `models/entity_g1_dagger.recipe.json` aufnehmen (Nutzer-Entscheid). Nebenfolge: bei Absturz eines
 Chunks enthaelt die Wiederaufnahme-Datei keine Partie dieses Chunks (sie wird erst nach dem
 Einsetzen der Labels geschrieben); der Chunk wird dann ganz wiederholt.
+
+### par.10.16 Brier je Runde: g1, g1+AB, Tessa (2026-12-01, Agent)
+
+Werkzeug `tools/checkpoint_val_eval.py` (Commit f9eb7ac8: Entity ueber den 2D-Datenpfad wie
+train.py:1166-1172, Tessa mit 414 Policy-Ausgaengen nur im Wert, neuer Block `round_brier`),
+Umgebung und Rezept aus `models/manifest_train_entity-g1k_20261130_114324.json`, GPU.
+Artefakte `evaluations/artifacts/entity_round_brier_tessaval.json` (265 s Wanduhr) und
+`entity_round_brier_daggerval.json` (13 s), beide neben CPU-Last des Koordinators gemessen.
+Checkpoints `entity-g1k_brierbest` (g1), `entity-g1k-ab_brierbest` (g1+AB),
+`v35-b16_brierbest` (Tessa).
+
+**Gegen welches Ziel (geprueft):** der Brier laeuft gegen `wdl_outcome`, den reinen Ausgang 0/1
+(`corpus_dataset.py:1703`, Batch-Feld :2383); `apply_value_target_lambda` mischt nur
+`values`/`values_wdl` (corpus_dataset.py:2302-2322). Das gilt auch fuer den Val-Brier von train.py
+(train.py um 1000-1006, `v_wdl_outcome`): er ist ueber verschiedene lambda VERGLEICHBAR; nur der
+Wert-VERLUST (`value_val_loss`) misst gegen das gemischte Ziel. Selbstpruefung g1 auf dem
+Tessa-Val-Satz PASS (Gesamt-Brier 0,19779 = Manifest Epoche 1). Auf dem DAgger-Val-Satz meldet
+sie FAIL per Konstruktion (das g1-Manifest gehoert zum Tessa-Val-Satz, Exit-Code 3).
+
+**Tessa-Val-Satz** (`data/window_entity_g1_k12_val.txt`, 150 Dateien, 302.995 Zustaende; Brier =
+mittlerer quadratischer Fehler je Zustand gegen den reinen Ausgang, Grundmenge alle Zeilen mit
+`wdl_outcome >= 0` und `value_weights > 0`; Differenz = erstes minus zweites Netz, 95-%-CI
+Datei-Bootstrap, 1.000 Ziehungen, gepaart):
+
+| Runde | n | g1 | g1+AB | Tessa | Konstante | g1 - Tessa [CI] | g1+AB - g1 [CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| R1 | 57.147 | 0,2424 | 0,2425 | 0,2399 | 0,2500 | +0,0025 [+0,0012, +0,0040] | +0,0001 [-0,0016, +0,0017] |
+| R2 | 67.540 | 0,2291 | 0,2293 | 0,2247 | 0,2500 | +0,0044 [+0,0023, +0,0069] | +0,0002 [-0,0020, +0,0023] |
+| R3 | 65.846 | 0,2110 | 0,2141 | 0,2063 | 0,2500 | +0,0047 [+0,0022, +0,0072] | +0,0031 [+0,0002, +0,0060] |
+| R4 | 63.659 | 0,1757 | 0,1812 | 0,1662 | 0,2500 | +0,0095 [+0,0061, +0,0129] | +0,0055 [+0,0016, +0,0092] |
+| R5 | 48.803 | 0,1132 | 0,1215 | 0,0976 | 0,2500 | +0,0157 [+0,0124, +0,0193] | +0,0083 [+0,0040, +0,0128] |
+
+Suchwert `root_q` (Tessa-Suche @400, die den Korpus erzeugt hat) gegen die Netze auf den Zeilen
+MIT root_q (Teilmenge, n R1-R5 = 43.479 / 44.306 / 44.026 / 42.638 / 30.936): root_q
+0,2387 / 0,2221 / 0,1994 / 0,1615 / 0,0954; g1 0,2435 / 0,2326 / 0,2150 / 0,1858 / 0,1275; Tessa
+0,2410 / 0,2290 / 0,2113 / 0,1765 / 0,1169. Netz minus root_q fuer g1 in jeder Runde positiv, CI
+ohne 0 (R1 +0,0048 [+0,0020, +0,0078] bis R5 +0,0321 [+0,0277, +0,0364]); fuer Tessa R1 +0,0023
+[-0,0005, +0,0051], ab R2 positiv mit CI ohne 0.
+
+**DAgger-Val-Satz** (`data/window_entity_g1_dagger_val.txt`, 15 Dateien, 30.558 Zustaende, n R1-R5
+= 6.059 / 6.677 / 6.622 / 6.311 / 4.889): g1 0,2481 / 0,2264 / 0,2045 / 0,1604 / 0,1171; g1+AB
+0,2464 / 0,2232 / 0,2006 / 0,1595 / 0,1099; Tessa 0,2468 / 0,2274 / 0,1965 / 0,1569 / 0,1012.
+g1+AB - g1: alle CIs schliessen 0 ein (R5 -0,0072 [-0,0213, +0,0072]); g1 - Tessa: CI ohne 0 nur in
+R3 (+0,0080 [+0,0000, +0,0160]) und R5 (+0,0159 [+0,0024, +0,0294]). EINSCHRAENKUNG: dieser
+Val-Satz ist der Val-Split des Afterburners, `_brierbest` wurde AUF ihm gewaehlt (AB-Manifest
+Epoche 1 = 0,19162 = hier Gesamt-Brier g1+AB); fuer g1+AB ist er nicht unabhaengig. root_q ist hier
+der Wert der Lehrer-Suche (Tessa), die Ausgaenge stammen aus g1-Partien.
+
+**Lesart:** Tessa ist auf ihrem eigenen Val-Satz in jeder Runde besser als g1, der Abstand waechst
+mit der Runde (R1 +0,0025, R5 +0,0157). Der Afterburner macht den Wertkopf auf dem Tessa-Val-Satz
+ab R3 SCHLECHTER (R5 +0,0083), passend zum Auswendiglernen in par.10.17. Die Suche @400 schlaegt das
+rohe g1-Netz in jeder Runde, also auch R1, anders als bei v34-b01 in `PREREG_v35_window.md`
+par.11d (HERLEITUNG: dort stammte die Suche nicht vom bewerteten Netz; hier ist root_q die Tessa-Suche
+und g1 ein schwaecheres Netz).
 
 ### par.10.9 g1 trainiert (2026-11-30)
 
