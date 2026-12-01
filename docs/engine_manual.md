@@ -69,6 +69,8 @@ tiles during the game, and the final scoring driven by the
   alone is monochrome, the tower is mixed into the bag before drawing, and
   redraws continue until two colours appear (the former give-up after 20
   failed redraws is gone).*
+* The large factory is always filled first, so it holds at least one tile
+  whenever any tile is available (user 2026-12-01, rule audit Q8).
 * **Opening placement (before round 1 only):** each player places one
   starting Kuppelplatte, the non-start player first. This placement is free,
   position and rotation are unrestricted, and it counts neither as a regular
@@ -95,13 +97,9 @@ When you stop drawing, you turn your drawn plates over and see their fronts (the
 designs), keep and place one plate, and the rest go back under the stack in any
 order you choose. Only the player who drew them sees the fronts of the returned
 plates and their order; the opponent sees only their backs (the types) and the
-front of the plate that was placed (user rule 2026-11-30, confirming 2026-09-13;
-replaces the engine decision of 2026-09-10, which said the opponent sees the
-fronts of all drawn plates). At a score of 0
+front of the plate that was placed. At a score of 0
 further draws are effectively free, because a score can never drop below zero.
-*(Rulebook p.4: "lose 1 point each ... as often as you like"; p.9: "you can never
-drop below 0 points". No rule forbids drawing at 0; the engine follows both sentences
-literally. User decision 2026-09-10 (PREREG_score_clamp_incentive.md par.11): this stays.)* Placed plates are permanent; position and
+Placed plates are permanent; position and
 rotation are free.
 
 **B) Take tiles from a Sonnenseite.** Take every tile of one colour from the
@@ -114,6 +112,7 @@ only the top tile of a moon stack can be taken later.
 **C) Take tiles from the Mondbereich.** Collect every *topmost* tile of one
 chosen colour across the moon areas of *all* factories at once – one tile per
 stack, plus every tile of that colour from the large factory's moon pool.
+The order of every moon stack is public to both players.
 
 **D) Take a revealed Bonuschip** from an emptied factory. Each player takes
 exactly 2 per round; since all 4 chips get revealed and the round only ends
@@ -121,9 +120,11 @@ once none are left, this is an obligation rather than an option.
 
 **Placement rules**
 
-* Tiles that no longer fit the chosen Musterreihe – or whose colour clashes
-  with it – fall onto the Strafleiste. Placing tiles there voluntarily is
-  also allowed.
+* Tiles go only into a Musterreihe of the same colour (or an empty one);
+  tiles that no longer fit the chosen row fall onto the Strafleiste. A take
+  may also go onto the Strafleiste as a whole, voluntarily. Splitting a take
+  (part into the row although there is room, part voluntarily onto the
+  Strafleiste) is NOT allowed.
 * Once all 4 Strafleiste slots are occupied, further tiles drop into the
   tower.
 * The Startspielerstein is awarded **only** on the first take from the large
@@ -165,6 +166,8 @@ At the end of the round the completed Musterreihen are resolved.
 
 * An incomplete Musterreihe holding at least 1 tile may be completed with
   chips – entirely optional.
+  Chips can only COMPLETE a row; filling it only partly with chips is not
+  allowed (user 2026-12-01, rule audit Q1).
 * Each missing cell costs either 2 chips matching the row's colour exactly,
   or 3 chips of any colour; costs may be mixed across several missing cells,
   and a two-coloured chip counts as matching if it shows the row's colour.
@@ -174,7 +177,7 @@ At the end of the round the completed Musterreihen are resolved.
   `PlayerBoard.bonus_chips` is never cleared at round end; the round reset
   only zeroes the take counter `bonus_chips_used_this_round` (`board.rs`
   `reset_dome_placements`), which despite its name counts chips TAKEN, not
-  spent. (Rule confirmed by the user 2026-12-01.)
+  spent.
 
 ### Round-End Settlement
 
