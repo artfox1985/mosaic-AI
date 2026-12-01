@@ -161,6 +161,12 @@ At the end of the round the completed Musterreihen are resolved.
   or 3 chips of any colour; costs may be mixed across several missing cells,
   and a two-coloured chip counts as matching if it shows the row's colour.
   The top-down rule applies here too: locked rows can no longer be filled.
+* Unspent chips are kept for later rounds; how many chips a player spends in a
+  round is free (only the take of 2 per round is mandatory). In the engine
+  `PlayerBoard.bonus_chips` is never cleared at round end; the round reset
+  only zeroes the take counter `bonus_chips_used_this_round` (`board.rs`
+  `reset_dome_placements`), which despite its name counts chips TAKEN, not
+  spent. (Rule confirmed by the user 2026-12-01.)
 
 ### Round-End Settlement
 
