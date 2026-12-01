@@ -1422,6 +1422,20 @@ pub struct SearchConfig {
     /// ganzen Zahlen 1..1000000). BEWUSST OHNE Env-Knopf, Begruendung wie bei
     /// `r5_net_sims`.
     pub round_net_sims: Option<[u32; 4]>,
+    /// Sim-Zahl der NETZSUCHE DIESER SEITE je KNOTENART in Runde 1-4
+    /// (`PREREG_entity_search_generations.md` par.4d, Arm R2). `None` =
+    /// Bestand. `Some(s)` ersetzt im Drafting der Runden 1-4 die BASIS-Sims
+    /// durch `s.get(node_kind_of(legale Aktionen))` (Zuordnung in
+    /// [`node_kind_of`]); die Startsetzungs-Suche bekommt `s.main`. Runde 5
+    /// bleibt unberuehrt ([`Self::r5_net_sims`] bzw. die Basis).
+    ///
+    /// Vorrang vor [`Self::round_net_sims`]: der Spec-Leser lehnt eine Spec mit
+    /// BEIDEN Feldern ab; ein in Code gebauter Wert mit beiden nimmt dieses Feld.
+    /// Spec-Feld je Seite (`node_kind_net_sims`, OPTIONAL, Objekt mit genau den
+    /// fuenf Schluesseln `main`, `rotation`, `moon_order`, `stack_sub`,
+    /// `slot_only`, je ganze Zahl 1..1000000). OHNE Env-Knopf, Begruendung wie
+    /// bei `r5_net_sims`.
+    pub node_kind_net_sims: Option<NodeKindSims>,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1675,6 +1689,8 @@ impl SearchConfig {
             r5_net_sims: None,
             // KEIN Env-Knopf (par.4d): nur ueber das Spec-Feld, sonst Bestand.
             round_net_sims: None,
+            // KEIN Env-Knopf (par.4d Arm R2): nur ueber das Spec-Feld.
+            node_kind_net_sims: None,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1757,6 +1773,8 @@ impl SearchConfig {
             "r5_net_sims",
             // PREREG_entity_search_generations.md par.4d: Netz-Sims je Runde 1-4.
             "round_net_sims",
+            // PREREG_entity_search_generations.md par.4d Arm R2: Netz-Sims je Knotenart.
+            "node_kind_net_sims",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2279,6 +2297,43 @@ impl SearchConfig {
                 Some(out)
             }
         };
+        // par.4d Arm R2: OPTIONAL, fehlt es, `None` (Bestand). Objekt mit genau
+        // den fuenf Knotenarten, je ganze Zahl mit den Grenzen von `sims`.
+        let node_kind_net_sims: Option<NodeKindSims> = match obj.get("node_kind_net_sims") {
+            None => None,
+            Some(v) => {
+                let map = v.as_object().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'node_kind_net_sims' muss ein Objekt sein, ist {v}")
+                })?;
+                if let Some(unknown) = map.keys().find(|k| NodeKind::from_name(k).is_none()) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'node_kind_net_sims' kennt den Schluessel '{unknown}' nicht \
+                         (erlaubt: main, rotation, moon_order, stack_sub, slot_only)"
+                    ));
+                }
+                let mut out = NodeKindSims { main: 0, rotation: 0, moon_order: 0, stack_sub: 0, slot_only: 0 };
+                for kind in NodeKind::ALL {
+                    let x = map.get(kind.name()).ok_or_else(|| {
+                        format!("Spec-Datei {path}: 'node_kind_net_sims' fehlt der Schluessel '{}'", kind.name())
+                    })?;
+                    let f = x.as_f64().filter(|f| f.fract() == 0.0 && (1.0..=1_000_000.0).contains(f));
+                    *out.slot_mut(kind) = f.ok_or_else(|| {
+                        format!(
+                            "Spec-Datei {path}: 'node_kind_net_sims' braucht ganze Zahlen zwischen 1 \
+                             und 1000000, '{}' ist {x}",
+                            kind.name()
+                        )
+                    })? as u32;
+                }
+                Some(out)
+            }
+        };
+        if node_kind_net_sims.is_some() && round_net_sims.is_some() {
+            return Err(format!(
+                "Spec-Datei {path}: 'node_kind_net_sims' und 'round_net_sims' schliessen sich aus \
+                 (beide ersetzen die Basis-Sims in Runde 1-4)"
+            ));
+        }
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2363,6 +2418,7 @@ impl SearchConfig {
             r5_solver_node_budget,
             r5_net_sims,
             round_net_sims,
+            node_kind_net_sims,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -7162,6 +7218,8 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     macro_rules! visit_candidate {
         ($ci:expr) => {{
             let ci = $ci;
+            // par.4d Arm R2: Beleg-Zaehler, reine Zaehlung ohne Rueckwirkung.
+            SEARCH_SIMULATIONS.with(|c| c.set(c.get() + 1));
             match candidate_node[ci] {
                 // Klasse W (par.3b): ein Zufallsknoten wird IMMER ueber
                 // `descend_and_backprop` besucht (er wuerfelt dort), auch mit
@@ -8018,27 +8076,232 @@ pub(crate) fn r5_adjusted_base_sims(state: &GameState, base_sims: u32, search_co
 /// Runde, wenn das Feld gesetzt ist; sonst (Runde 5, andere Phase, Feld
 /// ungesetzt) [`r5_adjusted_base_sims`] unveraendert. Bei ungesetztem Feld
 /// also exakt der Bestand, ohne weiteren Zustands- oder RNG-Zugriff.
+///
+/// Arm R2 (par.4d, Feld [`SearchConfig::node_kind_net_sims`]): ist es gesetzt,
+/// gilt im Drafting der Runden 1-4 statt des Rundenwerts der Wert der
+/// Knotenart ([`node_kind_of`] ueber `drafting_actions(state)`, also dieselbe
+/// Liste, die die Suche an der Wurzel sieht). Es hat Vorrang vor
+/// `round_net_sims`; ungesetzt wird `drafting_actions` nicht aufgerufen.
 pub(crate) fn round_adjusted_base_sims(state: &GameState, base_sims: u32, search_config: &SearchConfig) -> u32 {
-    if let Some(per_round) = search_config.round_net_sims {
-        if state.phase == Phase::Drafting && (1..=4).contains(&state.round_number) {
+    if state.phase == Phase::Drafting && (1..=4).contains(&state.round_number) {
+        if let Some(per_kind) = search_config.node_kind_net_sims {
+            return per_kind.get(node_kind_of(&drafting_actions(state)));
+        }
+        if let Some(per_round) = search_config.round_net_sims {
             return per_round[(state.round_number - 1) as usize];
         }
     }
     r5_adjusted_base_sims(state, base_sims, search_config)
 }
 
-/// Basis-Sims der Startsetzungs-Suche DIESER Seite (par.4d): der Wert von
-/// Runde 1 aus [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand).
+/// Basis-Sims der Startsetzungs-Suche DIESER Seite (par.4d): `main` aus
+/// [`SearchConfig::node_kind_net_sims`], sonst der Wert von Runde 1 aus
+/// [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand).
 pub(crate) fn start_placement_base_sims(base_sims: u32, search_config: &SearchConfig) -> u32 {
+    if let Some(per_kind) = search_config.node_kind_net_sims {
+        return per_kind.main;
+    }
     search_config.round_net_sims.map_or(base_sims, |per_round| per_round[0])
 }
 
 /// Groesste Sim-Zahl, die die Spec-Felder DIESER Seite ueber die Basis hinaus
-/// setzen koennen (`r5_net_sims`, `round_net_sims`); 0, wenn keines gesetzt
-/// ist. Nur fuer Haenger-Alarme gedacht, nicht fuer die Suche selbst.
+/// setzen koennen (`r5_net_sims`, `round_net_sims`, `node_kind_net_sims`); 0,
+/// wenn keines gesetzt ist. Nur fuer Haenger-Alarme gedacht, nicht fuer die
+/// Suche selbst.
 pub(crate) fn max_spec_override_sims(search_config: &SearchConfig) -> u32 {
     let rounds = search_config.round_net_sims.map_or(0, |r| r.into_iter().max().unwrap_or(0));
-    search_config.r5_net_sims.unwrap_or(0).max(rounds)
+    let kinds = search_config.node_kind_net_sims.map_or(0, |k| NodeKind::ALL.iter().map(|&n| k.get(n)).max().unwrap_or(0));
+    search_config.r5_net_sims.unwrap_or(0).max(rounds).max(kinds)
+}
+
+// ── Sims je Knotenart (PREREG_entity_search_generations.md par.4d, Arm R2) ──
+
+/// Art eines Drafting-Entscheidungsknotens, bestimmt aus der Menge der legalen
+/// Aktionsarten ([`node_kind_of`]). Dieselbe Einteilung wie die Zaehlung in
+/// par.4d (Tabelle "Arm R2").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NodeKind {
+    /// Alles, was keine der vier Teilstufen unten ist (Steine, Platte nehmen,
+    /// Chips, gemischte Listen mit Stapel-Blick).
+    Main,
+    /// Nur `ChooseDomeRotation` (Stufe 2 der Kuppelwahl).
+    Rotation,
+    /// Nur `ChooseMoonTop` (Mondstapel-Reihenfolge).
+    MoonOrder,
+    /// Nur {`DrawStackPeek`, `StopDrawStack`} oder nur `ChooseDrawStackSlot`
+    /// oder nur `ChooseReturnFirst` (Teilknoten des Stapelzugs).
+    StackSub,
+    /// Nur `ChooseDomeSlot` (Kuppelwahl aus der Auslage ohne andere Aktion).
+    SlotOnly,
+}
+
+impl NodeKind {
+    /// Alle Knotenarten in fester Reihenfolge (Index = [`Self::index`]).
+    pub const ALL: [NodeKind; 5] =
+        [NodeKind::Main, NodeKind::Rotation, NodeKind::MoonOrder, NodeKind::StackSub, NodeKind::SlotOnly];
+
+    /// Schluessel im Spec-Feld `node_kind_net_sims` und in der Logzeile `[node_sims]`.
+    pub fn name(self) -> &'static str {
+        match self {
+            NodeKind::Main => "main",
+            NodeKind::Rotation => "rotation",
+            NodeKind::MoonOrder => "moon_order",
+            NodeKind::StackSub => "stack_sub",
+            NodeKind::SlotOnly => "slot_only",
+        }
+    }
+
+    /// Umkehrung von [`Self::name`].
+    pub fn from_name(name: &str) -> Option<NodeKind> {
+        NodeKind::ALL.into_iter().find(|k| k.name() == name)
+    }
+
+    /// Position in [`Self::ALL`].
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Knotenart einer legalen Aktionsliste (par.4d Arm R2). Die EINZIGE Stelle
+/// dieser Zuordnung; Abgleich mit der Zaehlung der Prereg in par.10.20.
+pub fn node_kind_of(actions: &[Action]) -> NodeKind {
+    let all = |pred: fn(&Action) -> bool| !actions.is_empty() && actions.iter().all(pred);
+    if all(|a| matches!(a, Action::ChooseDomeRotation(_))) {
+        NodeKind::Rotation
+    } else if all(|a| matches!(a, Action::ChooseMoonTop(_))) {
+        NodeKind::MoonOrder
+    } else if all(|a| matches!(a, Action::DrawStackPeek | Action::StopDrawStack))
+        || all(|a| matches!(a, Action::ChooseDrawStackSlot(_)))
+        || all(|a| matches!(a, Action::ChooseReturnFirst(_)))
+    {
+        NodeKind::StackSub
+    } else if all(|a| matches!(a, Action::ChooseDomeSlot(_))) {
+        NodeKind::SlotOnly
+    } else {
+        NodeKind::Main
+    }
+}
+
+/// Sims je Knotenart, Wert von [`SearchConfig::node_kind_net_sims`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeKindSims {
+    pub main: u32,
+    pub rotation: u32,
+    pub moon_order: u32,
+    pub stack_sub: u32,
+    pub slot_only: u32,
+}
+
+impl NodeKindSims {
+    /// Sims der Knotenart `kind`.
+    pub fn get(&self, kind: NodeKind) -> u32 {
+        match kind {
+            NodeKind::Main => self.main,
+            NodeKind::Rotation => self.rotation,
+            NodeKind::MoonOrder => self.moon_order,
+            NodeKind::StackSub => self.stack_sub,
+            NodeKind::SlotOnly => self.slot_only,
+        }
+    }
+
+    fn slot_mut(&mut self, kind: NodeKind) -> &mut u32 {
+        match kind {
+            NodeKind::Main => &mut self.main,
+            NodeKind::Rotation => &mut self.rotation,
+            NodeKind::MoonOrder => &mut self.moon_order,
+            NodeKind::StackSub => &mut self.stack_sub,
+            NodeKind::SlotOnly => &mut self.slot_only,
+        }
+    }
+}
+
+/// Beleg-Zaehler je Spieler, Runde (1-5) und Knotenart (par.4d Arm R2, Auftrag
+/// "die Suche faehrt je Knotenart die gesetzten Sims"): Suchen, Summe des
+/// uebergebenen Budgets, Summe der wirklich gelaufenen Simulationen
+/// ([`search_simulations_executed`]). Gefuellt nur im Arena-Einstieg
+/// (`self_play::net_arena_choose_action_with_tree`), ausgegeben als EINE
+/// Logzeile `[node_sims]` je Partie und nur, wenn mindestens eine Seite
+/// `node_kind_net_sims` setzt (sonst bleibt das Log bitgleich).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NodeSimsCell {
+    pub searches: u64,
+    pub budget: u64,
+    pub executed: u64,
+}
+
+/// Zaehler einer Partie je Spieler: `configured` = die Seite setzt
+/// `node_kind_net_sims`; `cells[runde - 1][knotenart]`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NodeSimsDiag {
+    pub configured: bool,
+    pub cells: [[NodeSimsCell; 5]; 5],
+}
+
+thread_local! {
+    static NODE_SIMS_DIAG: std::cell::Cell<[NodeSimsDiag; 2]> =
+        std::cell::Cell::new([NodeSimsDiag::default(); 2]);
+    /// Zahl der Wurzel-Simulationen (`visit_candidate!` im Gumbel-Rumpf) seit
+    /// Thread-Start; nur gelesen, nie zurueckgesetzt, Differenzen um eine
+    /// Suche herum ergeben deren Simulationen. Kein Einfluss auf die Suche.
+    static SEARCH_SIMULATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Stand des thread-lokalen Simulationszaehlers (siehe `SEARCH_SIMULATIONS`).
+pub fn search_simulations_executed() -> u64 {
+    SEARCH_SIMULATIONS.with(|c| c.get())
+}
+
+/// Traegt eine Suche in den Beleg-Zaehler ein (siehe [`NodeSimsDiag`]).
+pub(crate) fn note_node_sims(
+    state: &GameState,
+    actions: &[Action],
+    search_config: &SearchConfig,
+    budget: u32,
+    executed: u64,
+) {
+    let player = state.current_player;
+    let round = state.round_number as usize;
+    if player >= 2 || !(1..=5).contains(&round) {
+        return;
+    }
+    let kind = node_kind_of(actions);
+    NODE_SIMS_DIAG.with(|c| {
+        let mut d = c.get();
+        d[player].configured |= search_config.node_kind_net_sims.is_some();
+        let cell = &mut d[player].cells[round - 1][kind.index()];
+        cell.searches += 1;
+        cell.budget += u64::from(budget);
+        cell.executed += executed;
+        c.set(d);
+    });
+}
+
+/// Liest den Beleg-Zaehler aus und setzt ihn zurueck (Muster
+/// [`take_tree_reuse_diag`]).
+pub fn take_node_sims_diag() -> [NodeSimsDiag; 2] {
+    NODE_SIMS_DIAG.with(|c| c.replace([NodeSimsDiag::default(); 2]))
+}
+
+/// Logzeile `[node_sims]` einer Partie, `None`, wenn keine Seite
+/// `node_kind_net_sims` setzt. Je Spieler `p0` / `p1`, `cfg` = Feld gesetzt,
+/// danach je belegter Zelle `r<runde>.<knotenart>=<suchen>:<budget>:<gelaufen>`.
+pub fn format_node_sims_line(diag: &[NodeSimsDiag; 2]) -> Option<String> {
+    if !diag.iter().any(|d| d.configured) {
+        return None;
+    }
+    let side = |d: &NodeSimsDiag| {
+        let mut parts = vec![if d.configured { "cfg".to_string() } else { "base".to_string() }];
+        for (r, row) in d.cells.iter().enumerate() {
+            for kind in NodeKind::ALL {
+                let c = row[kind.index()];
+                if c.searches > 0 {
+                    parts.push(format!("r{}.{}={}:{}:{}", r + 1, kind.name(), c.searches, c.budget, c.executed));
+                }
+            }
+        }
+        parts.join(" ")
+    };
+    Some(format!("[node_sims] p0 {} | p1 {}", side(&diag[0]), side(&diag[1])))
 }
 
 /// Der Loeser-Zug DIESER SEITE, sobald [`r5_solver_takes_over`] greift
@@ -11289,6 +11552,7 @@ mod tests {
             // par.5b: Bestand = Sims der Partie auch in Runde 5.
             r5_net_sims: None,
             round_net_sims: None,
+            node_kind_net_sims: None,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -11974,6 +12238,158 @@ mod tests {
         let mut tiling = states[1].clone();
         tiling.phase = Phase::Tiling;
         assert_eq!(round_adjusted_base_sims(&tiling, 400, &set), 400);
+    }
+
+    /// par.4d Arm R2: die Zuordnung je Knotenart, eine Liste je Art plus die
+    /// Grenzfaelle (gemischte Listen sind Hauptentscheid).
+    #[test]
+    fn node_kind_of_classifies_each_kind() {
+        let slot = |id: usize| Action::ChooseDomeSlot(crate::moves::PlaceDomeTileMove {
+            dome_tile_id: id, slot_row: 0, slot_col: 1, rotation: 0,
+        });
+        let stack_slot = |id: usize| Action::ChooseDrawStackSlot(crate::moves::DrawFromStackMove {
+            chosen_id: id, slot_row: 1, slot_col: 1, rotation: 0, return_order: vec![],
+        });
+        let cases: Vec<(Vec<Action>, NodeKind)> = vec![
+            (vec![Action::ChooseDomeRotation(0), Action::ChooseDomeRotation(90)], NodeKind::Rotation),
+            (vec![Action::ChooseMoonTop(TileColor::Rot), Action::ChooseMoonTop(TileColor::Blau)], NodeKind::MoonOrder),
+            (vec![Action::DrawStackPeek, Action::StopDrawStack], NodeKind::StackSub),
+            (vec![stack_slot(3), stack_slot(4)], NodeKind::StackSub),
+            (vec![Action::ChooseReturnFirst(0), Action::ChooseReturnFirst(1)], NodeKind::StackSub),
+            (vec![slot(1), slot(2)], NodeKind::SlotOnly),
+            // Gemischt: Platte aus der Auslage ODER Stapel-Blick = Hauptentscheid.
+            (vec![slot(1), Action::DrawStackPeek], NodeKind::Main),
+            // Tor aus: weiterziehen ODER waehlen = Hauptentscheid (nicht in der
+            // Teilknoten-Definition von par.4d).
+            (vec![Action::DrawStackPeek, stack_slot(3)], NodeKind::Main),
+            (vec![Action::Pass], NodeKind::Main),
+            (vec![], NodeKind::Main),
+        ];
+        for (actions, want) in cases {
+            assert_eq!(node_kind_of(&actions), want, "{actions:?}");
+        }
+        for kind in NodeKind::ALL {
+            assert_eq!(NodeKind::from_name(kind.name()), Some(kind));
+            assert_eq!(NodeKind::ALL[kind.index()], kind);
+        }
+        assert_eq!(NodeKind::from_name("rotations"), None);
+    }
+
+    /// par.4d Arm R2: `node_kind_net_sims` ersetzt in Runde 1-4 die Basis durch
+    /// den Wert der Knotenart der legalen Liste (an echten Zustaenden einer
+    /// Zufallspartie, die alle Teilstufen betritt), hat Vorrang vor
+    /// `round_net_sims`, laesst Runde 5 und Tiling unberuehrt; die Startsetzung
+    /// bekommt `main`. Ungesetzt: Bestand.
+    #[test]
+    fn node_kind_net_sims_replaces_base_per_node_kind_in_rounds_1_to_4() {
+        use crate::round_transition::drive_to_round_start;
+        let per_kind = NodeKindSims { main: 565, rotation: 64, moon_order: 96, stack_sub: 200, slot_only: 401 };
+        let set = SearchConfig { node_kind_net_sims: Some(per_kind), ..search_config_off() };
+        let both = SearchConfig { round_net_sims: Some([50, 150, 700, 700]), ..set };
+        let default = search_config_off();
+        assert_eq!(default.node_kind_net_sims, None, "Default muss ungesetzt sein");
+        assert_eq!(SearchConfig::from_env().node_kind_net_sims, None, "kein Env-Knopf");
+        assert_eq!(start_placement_base_sims(400, &set), 565, "Startsetzung = main");
+        assert_eq!(start_placement_base_sims(400, &both), 565, "Vorrang vor round_net_sims");
+        assert_eq!(max_spec_override_sims(&set), 565);
+
+        let mut seen = [0usize; 5];
+        for seed in 0..12u64 {
+            let mut rng = rand::rngs::StdRng::seed_from_u64(900 + seed);
+            let mut st = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            for p in st.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            st.extended_action_nodes = [true; 2];
+            st.stack_stop_node = [true; 2];
+            let mut g = Game { state: st };
+            let mut steps = 0;
+            while g.state.phase == Phase::Drafting && steps < 400 {
+                steps += 1;
+                let actions = drafting_actions(&g.state);
+                let kind = node_kind_of(&actions);
+                seen[kind.index()] += 1;
+                assert_eq!(round_adjusted_base_sims(&g.state, 400, &set), per_kind.get(kind), "{actions:?}");
+                assert_eq!(round_adjusted_base_sims(&g.state, 400, &both), per_kind.get(kind));
+                assert_eq!(round_adjusted_base_sims(&g.state, 400, &default), 400);
+                // Platten- und Stapelzuege bevorzugen, damit die Teilstufen vorkommen.
+                let plate: Vec<&Action> = actions.iter().filter(|a| !matches!(a, Action::Stone(_))).collect();
+                let pick = if !plate.is_empty() && rng.random_range(0..10) < 7 {
+                    plate[rng.random_range(0..plate.len())].clone()
+                } else {
+                    actions[rng.random_range(0..actions.len())].clone()
+                };
+                g.apply_drafting(&pick).expect("legale Aktion");
+            }
+        }
+        for kind in [NodeKind::Main, NodeKind::Rotation, NodeKind::MoonOrder, NodeKind::StackSub] {
+            assert!(seen[kind.index()] > 0, "Testaufbau: Knotenart {} nie erreicht ({seen:?})", kind.name());
+        }
+
+        // Runde 5 und Tiling: Feld wirkungslos.
+        let r5 = drive_to_round_start(101, 5);
+        assert_eq!(round_adjusted_base_sims(&r5, 400, &set), 400);
+        let mut tiling = drive_to_round_start(101, 2);
+        tiling.phase = Phase::Tiling;
+        assert_eq!(round_adjusted_base_sims(&tiling, 400, &set), 400);
+    }
+
+    /// par.4d Arm R2: die Logzeile erscheint nur, wenn eine Seite das Feld
+    /// setzt, und nennt je belegter Zelle Suchen, Budget und gelaufene Sims.
+    #[test]
+    fn node_sims_diag_line_only_when_configured() {
+        let _ = take_node_sims_diag();
+        let mut d = [NodeSimsDiag::default(); 2];
+        d[1].cells[0][NodeKind::Rotation.index()] = NodeSimsCell { searches: 2, budget: 128, executed: 128 };
+        assert_eq!(format_node_sims_line(&d), None, "ohne gesetztes Feld keine Zeile");
+        d[0].configured = true;
+        d[0].cells[3][NodeKind::Main.index()] = NodeSimsCell { searches: 1, budget: 565, executed: 565 };
+        assert_eq!(
+            format_node_sims_line(&d).as_deref(),
+            Some("[node_sims] p0 cfg r4.main=1:565:565 | p1 base r1.rotation=2:128:128")
+        );
+    }
+
+    /// par.4d Arm R2: `node_kind_net_sims` ist OPTIONAL, verlangt genau die
+    /// fuenf Schluessel mit ganzen Zahlen 1..1000000 und schliesst
+    /// `round_net_sims` aus.
+    #[test]
+    fn search_config_spec_node_kind_net_sims_is_optional_and_validated() {
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_nodesims_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert_eq!(cfg.node_kind_net_sims, None);
+
+        let ok = r#"{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}"#;
+        let p_set = write("set", &format!(r#", "node_kind_net_sims": {ok}"#));
+        let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltiger Wert");
+        std::fs::remove_file(&p_set).ok();
+        assert_eq!(
+            cfg_set.node_kind_net_sims,
+            Some(NodeKindSims { main: 565, rotation: 64, moon_order: 96, stack_sub: 200, slot_only: 400 })
+        );
+
+        let bad = [
+            format!(r#", "node_kind_net_sims": 400"#),
+            format!(r#", "node_kind_net_sims": {{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200}}"#),
+            format!(r#", "node_kind_net_sims": {{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400, "x": 1}}"#),
+            format!(r#", "node_kind_net_sims": {{"main": 0, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}}"#),
+            format!(r#", "node_kind_net_sims": {{"main": 1.5, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}}"#),
+            format!(r#", "node_kind_net_sims": {ok}, "round_net_sims": [50, 150, 700, 700]"#),
+        ];
+        for (k, extra) in bad.iter().enumerate() {
+            let p_bad = write(&format!("bad{k}"), extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
+                .expect_err("ungueltiger Wert muss hart abgewiesen werden");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("node_kind_net_sims"), "Fehlermeldung nennt das Feld ({extra}): {msg}");
+        }
     }
 
     /// par.4d: `round_net_sims` ist OPTIONAL (fehlt es, `None` = Bestand),

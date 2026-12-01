@@ -5949,11 +5949,20 @@ pub(crate) fn net_arena_choose_action_with_tree(
     let base = crate::net_mcts::round_adjusted_base_sims(state, base_sims, search_config);
     let s = net_effective_sims(base, actions.len());
     preference_candidate
-        .or_else(|| match retained {
-            None => net_search_drafting_action(net, state, s, c_puct, false, search_rng, search_config),
-            Some(tree) => crate::net_mcts::net_search_drafting_action_reuse(
-                net, state, s, c_puct, search_rng, search_config, tree,
-            ),
+        .or_else(|| {
+            // par.4d Arm R2: Beleg je Knotenart (Budget `s`, gelaufene
+            // Simulationen als Differenz des thread-lokalen Zaehlers). Reine
+            // Zaehlung; ausgegeben nur, wenn eine Seite `node_kind_net_sims` setzt.
+            let before = crate::net_mcts::search_simulations_executed();
+            let chosen = match retained {
+                None => net_search_drafting_action(net, state, s, c_puct, false, search_rng, search_config),
+                Some(tree) => crate::net_mcts::net_search_drafting_action_reuse(
+                    net, state, s, c_puct, search_rng, search_config, tree,
+                ),
+            };
+            let executed = crate::net_mcts::search_simulations_executed() - before;
+            crate::net_mcts::note_node_sims(state, actions, search_config, s, executed);
+            chosen
         })
         .unwrap_or_else(|| actions[0].clone())
 }
@@ -6487,6 +6496,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_moon_order_diag();
     // PREREG_tree_reuse.md: gleiche Begruendung; bei Knopf aus ein Cell-Zugriff.
     let _ = crate::net_mcts::take_tree_reuse_diag();
+    // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
+    let _ = crate::net_mcts::take_node_sims_diag();
     let mut records: Vec<Map<String, Value>> = Vec::new();
     // Rundenübergangs-Trainingsziel (siehe round_transition.rs): je Runde N
     // ein per Chance-Node-Sampling gemitteltes Blattwert-Paar, gespeichert
@@ -7362,6 +7373,13 @@ fn unified_game_loop<R: Rng + ?Sized>(
             side(&reuse_diag[0]),
             side(&reuse_diag[1])
         ));
+    }
+
+    // par.4d Arm R2 (PREREG_entity_search_generations.md): EINE Zeile je
+    // Partie, nur wenn eine Seite `node_kind_net_sims` setzt -- sonst bleibt das
+    // Log bitgleich. Inhalt siehe `net_mcts::format_node_sims_line`.
+    if let Some(line) = crate::net_mcts::format_node_sims_line(&crate::net_mcts::take_node_sims_diag()) {
+        game.state.log_event(line);
     }
 
     // Variante B (PREREG_round_transition_search_sampling.md par.5 Schritt 1):
@@ -18593,6 +18611,62 @@ mod opponent_net_tests {
 
     fn test_net() -> Net {
         load(crate::net::test_model_path("engine_test.onnx"))
+    }
+
+    /// `PREREG_entity_search_generations.md` par.4d Arm R2 am echten
+    /// Arena-Einstieg: mit `node_kind_net_sims` und Basis 16 sucht die Seite an
+    /// einem Hauptentscheid (Rundenstart 1-4) und an einem Rotationsknoten genau
+    /// so wie ohne Feld mit Basis = Wert der Knotenart (gleiche Wahl, gleicher
+    /// RNG-Stand danach). Der Beleg-Zaehler traegt je Suche Knotenart, Budget
+    /// und die gelaufenen Simulationen ein, und die gelaufenen sind das Budget.
+    #[test]
+    fn node_kind_net_sims_reach_the_arena_search_and_are_counted() {
+        use crate::net_mcts::{node_kind_of, take_node_sims_diag, NodeKind, NodeKindSims};
+        use crate::round_transition::drive_to_round_start;
+        let net = test_net();
+        let plain = SearchConfig::from_env();
+        assert_eq!(plain.node_kind_net_sims, None, "Testaufbau: Bestand ohne Feld");
+        let per_kind = NodeKindSims { main: 24, rotation: 6, moon_order: 7, stack_sub: 9, slot_only: 11 };
+        let with = SearchConfig { node_kind_net_sims: Some(per_kind), ..plain };
+        let mut states = Vec::new();
+        for r in 2..=4 {
+            let st = drive_to_round_start(5, r);
+            // Rotationsknoten: eine Kuppel-Slotwahl anwenden, danach ist nur die
+            // Rotation offen.
+            let slot = drafting_actions(&st).into_iter().find(|a| matches!(a, Action::ChooseDomeSlot(_)));
+            if let Some(a) = slot {
+                let mut g = crate::game::Game { state: st.clone() };
+                g.apply_drafting(&a).expect("legale Slotwahl");
+                states.push(g.state);
+            }
+            states.push(st);
+        }
+        let mut kinds_seen = std::collections::HashSet::new();
+        for st in &states {
+            let actions = drafting_actions(st);
+            if actions.len() <= 1 {
+                continue;
+            }
+            let kind = node_kind_of(&actions);
+            kinds_seen.insert(kind);
+            let run = |sims: u32, cfg: &SearchConfig| {
+                let mut rng = StdRng::seed_from_u64(77);
+                let a = net_arena_choose_action(&net, st, &actions, &mut rng, sims, 1.5, false, cfg);
+                (a, (0..4).map(|_| rng.next_u64()).collect::<Vec<u64>>())
+            };
+            let _ = take_node_sims_diag();
+            let got = run(16, &with);
+            let diag = take_node_sims_diag();
+            assert_eq!(got, run(per_kind.get(kind), &plain), "{kind:?}: Arena-Suche bekam nicht den Wert der Knotenart");
+            let p = st.current_player;
+            let cell = diag[p].cells[st.round_number as usize - 1][kind.index()];
+            assert!(diag[p].configured, "Seite mit Feld muss als cfg markiert sein");
+            assert_eq!(cell.searches, 1, "{kind:?}: genau eine Suche gezaehlt");
+            assert_eq!(cell.budget, u64::from(per_kind.get(kind)), "{kind:?}: Budget");
+            assert_eq!(cell.executed, cell.budget, "{kind:?}: gelaufene Simulationen = Budget");
+        }
+        assert!(kinds_seen.contains(&NodeKind::Main) && kinds_seen.contains(&NodeKind::Rotation),
+            "Testaufbau: Haupt- und Rotationsknoten noetig ({kinds_seen:?})");
     }
 
     /// `PREREG_entity_search_generations.md` par.4d (Ast R) am echten
