@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 = Epoche 1, gegen die ehrliche Live-Tessa 9:31, Margin -11,7 je Partie (par.10.9). DAgger gebaut; mit nachgelagerten Lehrer-Labels 7,62 statt 14,65 s je Partie, Records bytegleich (par.10.15). Naechst: DAgger-Korpus, Vorstufe Sims (par.6b). lambda je Runde: frueh Ausgang (E) im Brier R3-R4 besser, Arena offen (par.4e). -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9). Afterburner traegt nicht, 123:127 (par.10.17); Sims je Runde 50/150/700/700 -3 Punkte (par.10.18); AIVAT spart nichts (par.10.19); Sims je Knotenart neutral, 114:116 (par.10.20). lambda je Runde: frueh Ausgang (E) im Brier R3-R4 besser, Arena offen (par.4e). Naechst: Netz-Tiling S0 (par.4i). -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -186,12 +186,89 @@ b04: kein Hebel ueber b02, schlechtester Brier). PPO-Gegenbefund: die Margin-Bel
 (`PREREG_disagreement_search_teacher.md`, Stufe M), aber ohne Suche, wo die Belohnung das einzige
 Signal ist.
 
+**Form (ENTSCHIEDEN 2026-12-01, par.4j):** u(x) = 1/(1+exp(-0,25 x_eff)) - 0,5 auf die effektive
+Margin (Gleichstand ueber den Startspielerstein), k = 0,25 gemessen an 740 Arena-Partien (MLE
+0,245) und gestuetzt durch 48 menschliche Partien; ersetzt fuer Ast S die Form `atan((x - x0)/b)`.
+Bau: die heutige Utility (`apply_score_utility`, `net_mcts.rs:3902-3931`) um diese Form erweitern,
+Bestand bitgleich. Die heutige Mischung ist ADDITIV mit Abschneiden (`v + u`, danach
+`clamp(0, 1)`, Zaehler `SCORE_UTILITY_UNIT_CLAMPED`); Nutzer 2026-12-01: *"kann dann aber ueber 1
+kommen"*. Neue Form deshalb als KONVEXE Mischung V = (1 - c) * P(Sieg) + c * (0,5 + u(x_eff)) mit c
+in [0, 1]: bleibt ohne Abschneiden in [0, 1], erhaelt die Reihenfolge nahe 0 und 1, c = 0 ist der
+Bestand.
+
 **Messung:** nach Stufe 1, g1 unter der Gumbel-Suche @400 gegen g1 mit
 `MOSAIC_SCORE_UTILITY_C` > 0 (Wert und Skala `MOSAIC_SCORE_UTILITY_B` vor dem Lauf hier festlegen,
 Ausgangspunkt c = 0,2 aus der Vorgeschichte), gepaart, Blockgroesse 5, 2 Seeds, SPRT wie Tor 1.
 Kein Neutraining. Entscheidungsmetrik: gepoolter Block-z der Siegquote; dazu die sechs
 Standard-Kennzahlen (Spaltenauslastung besonders, weil dort die Vorgeschichte verlor). Regel: nur
 ein Siegquoten-Gewinn (Block-z >= +1,96) uebernimmt den Knopf; mehr Margin allein nicht.
+
+## par.4d Ast R: Sims je Runde (registriert 2026-12-01, VOR Bau und Lauf)
+
+Nutzer 2026-12-01, nach der Brier-Tabelle aus `PREREG_v35_window.md` par.11d (v34-b01, Val-Satz
+v35, Verlust je Zustand; Netz besser als Raten R1 0,6 %, R2 4,6 %, R3 15,6 %, R4 27,3 %, R5 48,2 %;
+Suche @400 erst ab R2 belegt vor dem Netz): *"vielleicht lassen wir die suche dann weg in runde 1
+und 2 und nutzen die gewonnene zeit fuer eine tiefere suche in runde 3-4"*, dann *"dann mach die 50
+sims in runde 1, 150 fuer runde 2 und fuer runde 3-4 haben wir dann jeweils 700 zur verfuegung"*.
+
+**Bau:** Spec-Feld je Seite fuer die Sims der Netzsuche in Runde 1-4, Muster `r5_net_sims`
+(`knob_registry.rs` Eintrag `MOSAIC_R5_NET_SOLVER`, `net_mcts.rs` `r5_adjusted_base_sims`):
+OPTIONAL, fehlt es, gilt die Basis-Sims-Zahl bitgleich (Fixture ohne Neuerzeugung gruen, Anker
+beide Modi gruen). Runde 5 bleibt wie in der Spec.
+
+**Arm R1:** 50 / 150 / 700 / 700 (Runde 1 / 2 / 3 / 4), Runde 5 wie Spec. Die Summe 1.600 ist
+4 x 400; gleiches GESAMTbudget je Partie gilt aber nur, wenn die Zahl der Suchentscheide je Runde
+gleich ist. Vor dem Lauf wird deshalb aus vorhandenen @400-Partien gezaehlt: n Suchentscheide je
+Runde (Grundmenge Drafting-Entscheide mit Suche, Einheit Entscheide je Partie und Seite) und
+daraus Sims je Partie fuer Arm R1 gegen gleichmaessig @400; beides steht im Ergebnis. Weicht das
+Budget um mehr als 10 % ab, wird das berichtet, nicht stillschweigend nachskaliert (der Arm ist der
+Nutzer-Entscheid).
+
+**Zaehlung (2026-12-01, Koordinator):** 20 Dateien des DAgger-Korpus (200 Partien g1 @400,
+`data/selfplay_g1k-dagger-tessa400_*`), Grundmenge Drafting-Entscheide mit mehr als einer legalen
+Option (Records mit `label_source` teacher), Einheit Entscheide je Partie und Seite: R1 16,09, R2
+15,83, R3 15,65, R4 14,12 (R5 10,39). Sims je Partie und Seite in Runde 1-4: gleichmaessig @400
+24.676, Arm R1 24.018, also **-2,7 Prozent**, innerhalb der 10-Prozent-Grenze; gefahren wird der
+Arm wie vom Nutzer gesetzt.
+
+**Arm R2 (Vorschlag 2026-12-01, nach dem R1-Verdikt par.10.18; Nutzer: *"wir sind mit der
+unterschiedlichen sim anzahl je runde noch nicht fertig. vielleicht graetscht uns hier die
+kuppelplattenauswahl hinein"*):** Sims nach KNOTENART statt nach Runde. Zaehlung wie oben (200
+Partien, Drafting-Entscheide mit mehr als einer Option, Einheit je Partie und Seite), eingeteilt
+nach der Menge der legalen Aktionsarten im Knoten:
+
+| Knotenart | R1 | R2 | R3 | R4 | Summe R1-4 |
+| --- | --- | --- | --- | --- | --- |
+| Hauptentscheid (Steine, Platte nehmen/legen, Chips, Stapel-Blick; gemischt) | 9,63 | 9,76 | 9,73 | 9,68 | 38,80 |
+| Rotation (`choose_dome_rotation`, 4 Optionen) | 2,00 | 2,00 | 2,00 | 2,00 | 8,00 |
+| Mondreihenfolge (`choose_moon_top`) | 2,18 | 2,27 | 2,30 | 2,31 | 9,06 |
+| Stapel-Teilknoten (Blick/Aufhoeren, Stapelslot, Rueckgabe zuerst) | 1,43 | 1,81 | 1,61 | 0,10 | 4,95 |
+| nur Slotwahl | 0,84 | 0 | 0 | 0,02 | 0,86 |
+
+Plattenentscheide als Lehrer-Top-Aktion (Slot, Rotation, Stapel): R1 6,6, R2 5,6, R3 5,4, R4 3,7 je
+Partie und Seite, also vorne gebuendelt (R1 41 Prozent aller Entscheide), waehrend die Gesamtzahl in
+R1-R4 fast gleich bleibt. Ast R hat diese Strukturentscheide in R1-R2 mit 50/150 Sims gesucht.
+
+Profil R2 (gleiches Budget, Runde 1-4; Runde 5 unveraendert @400): Rotation 64 Sims (Gumbel-Breite
+`clamp(round(sims/16), 4, 16)`, `net_mcts.rs:5044-5050`, also 4 = alle Rotationen), Mondreihenfolge 96
+(Breite 6 = alle bis zu 6 Reihenfolgen), Stapel-Teilknoten 200, nur Slotwahl 400, Hauptentscheid
+**565**. Budget: gleichmaessig 400 x 61,67 = 24.668 Sims je Partie und Seite in R1-4; R2 8 x 64 +
+9,06 x 96 + 4,95 x 200 + 0,86 x 400 + 38,80 x 565 = 24.638, also -0,1 Prozent. Der Hauptentscheid
+bekommt damit 41 Prozent mehr Sims in jeder Runde, nichts wird frueh gekuerzt. Bau: Spec-Feld je
+Seite fuer Sims je Knotenart (Knotenart aus der offenen Teilstufe des Zustands), fehlt es, bitgleich.
+
+**ENTSCHIEDEN nach par.10.20 (Nutzer 2026-12-01: *"simaufteilung aus r2 wird generell
+uebernommen"*):** die Sims-Aufteilung von Arm R2 (`node_kind_net_sims` main 565, rotation 64,
+moon_order 96, stack_sub 200, slot_only 400; Runde 5 400) ist ab jetzt Standard der Entity-Linie, fuer
+die Entity-Seite in Arenen, Self-Play und DAgger. Spec der Linie:
+`models/v35-b16_brierbest_node_sims_r2.spec.json`. Ausnahme: die ehrliche Live-Tessa als Gegner
+behaelt ihre eigene Spec `models/v35-b16_brierbest.spec.json` (Fortschrittsmarke, par.7).
+
+**Messung (Diagnose, Spieltzeit-Frage):** g1 mit Arm R1 gegen g1 @400 gleichmaessig, gepaart,
+Blockgroesse 5, SPRT wie Tor 1, `--no-promote-winner`; dazu die sechs Standard-Kennzahlen und
+Sekunden je Partie je Seite. Erst wenn das traegt: dieselbe Verteilung im Self-Play (dort nicht
+null Sims in Runde 1-2, weil der Policy-Kopf laut `PREREG_v35_window.md` par.11b nur aus
+@400-Zielen lernt; die Self-Play-Frage gehoert dann zu par.6b).
 
 ## par.4e Analyse lambda je Runde (registriert 2026-12-01, VOR den Laeufen)
 
@@ -296,6 +373,236 @@ Arena gegen A; das ist NICHT gelaufen.
 verwenden):** je Lauf (2 Epochen, 3.609.480 Trainingszustaende, GPU, 6 Threads) 492-940 s Wanduhr,
 Median 684 s (n = 10 Laeufe); Auswertung 20 Checkpoints 450 s (0,15 s je Val-Datei und
 Checkpoint), Nachrechnung unter 1 s.
+
+## par.4f Ast H: Huellen-Verschiebung im Blattwert fuer g1 (registriert 2026-12-01, VOR dem Lauf)
+
+Nutzer 2026-12-01: *"plan die huellen-arena nach ast r ein. die huellenverschiebung dient
+eigentlich schon zur kompensation des schwachen wdl kopfes in den ersten runden"*. Geprueft
+(`net_mcts.rs` um 4702-4734, Spec `models/v35-b16_brierbest.spec.json`): der Blattwert der Suche ist
+die WDL-Siegwahrscheinlichkeit plus Strafleisten-Korrektur (`MOSAIC_FLOOR_SHAPING_W` 0,3) plus
+Huellen-Verschiebung `envelope_search_c` 1,0 mit Rundenprofil 1,0 / 0,92 / 0,67 / 0,33 / 0
+(Huellenform 2, Projektion 1); Punkte-Koepfe gehen nicht ein (`score_utility_c` 0, Denial 0). Die
+Verschiebung wurde fuer Tessas Wertkopf geeicht; ob sie dem Entity-Netz hilft, ist ungemessen. Das
+Profil faellt mit der Runde, passend zur Begruendung (frueh schwacher Wertkopf, `PREREG_v35_window.md`
+par.11d).
+
+**Messung (nach Ast R, Diagnose):** g1 mit `envelope_search_c` 0 gegen g1 mit der Tessa-Spec (1,0),
+sonst identische Spec, @400, gepaart, Blockgroesse 5, SPRT wie Tor 1, `--no-promote-winner`; die
+sechs Standard-Kennzahlen, Spaltenauslastung besonders (g1 0,77 volle Spalten je Partie gegen g1+AB,
+par.10.17), dazu das Huellenmass H. Lesart: verliert der Arm ohne Huelle, traegt die Krucke fuer g1
+noch; ist er gleich oder besser, ist sie fuer das Entity-Netz entbehrlich (par.7b: aktive Knoepfe
+minimieren). Faellt Ast R positiv aus, laeuft Ast H mit dem Ast-R-Profil auf beiden Seiten, weil
+beide in Runde 1-2 wirken.
+
+**Arm H2 Strafleisten-Korrektur (Nutzer 2026-12-01: *"selbes thema mit der strafleiste. ich will da
+keinen handgecrafteten wert drinnen stehen haben. das soll das netz selber checken"*):** g1 mit
+Strafleisten-Korrektur 0 gegen 0,3, sonst wie oben. Bau-Voraussetzung: `MOSAIC_FLOOR_SHAPING_W` ist
+heute ein reiner Env-Knopf mit OnceLock (`net_mcts.rs` `floor_shaping_weight`, Default 0,3 laut
+`knob_registry.rs`), wirkt also prozessweit auf BEIDE Arena-Seiten; fuer das A/B braucht er ein
+optionales Spec-Feld je Seite (fehlt es, gilt der Env-Wert, bitgleich).
+
+## par.4g Ast T: Knoepfe automatisch je Netz und Sims-Zahl (registriert 2026-12-01, nicht gebaut; ZURUECKGESTELLT)
+
+**Zurueckgestellt (Nutzer 2026-12-01: *"lass ast t mal. der braucht ja dann ewig mit dem
+feintunen. bringt evtl. erst was nach ein paar generationen"*):** kein Bau, bis einige Generationen
+gelaufen sind; Wiedervorlage, wenn ein Knopf nach Ast H noch traegt und von Hand nicht mehr
+sinnvoll zu setzen ist.
+
+Nutzer 2026-12-01: *"ich haette gern so etwas wie einen autotune je netz und sim anzahl ... zum
+schluss zaehlt der sieg (idealerweise mit vielen punkten und/oder hoher margin), die dreiecksform
+sollte sich eigentlich von selbst daraus ergeben"*, dann *"ja mach mal weiter. dann brauchen wir
+verlaessliche offline metriken"*.
+
+Richtung: handgesetzte Zusatzterme im Blattwert (Huelle, Strafleiste) sind Ersatz fuer einen
+schwachen fruehen Wertkopf; Endzustand ist Knopf 0, weil der Wertkopf die Form selbst lernt (lambda
+je Runde par.4e, Generationen). Bis dahin stellt ein Black-Box-Verfahren (SPSA bzw. CLOP,
+`RESEARCH_heuristic_methodology_external_2026-08-25.md`) wenige Zahlen je (Netz, Sims) direkt auf
+Siege ein, Margin als Stichentscheid. Kandidaten: `envelope_search_c`, eine Staerke fuer Runde 1-2,
+Strafleisten-Gewicht. Kosten (HERLEITUNG): bei rund 8,5 s je Partie und 10 Threads rund 420 Partien
+je Stunde; Black-Box-Verfahren brauchen bei engen Gegnern Partien bis in die Zehntausende, also
+Tage fuer 3-5 Zahlen. Deshalb vorher par.4h. Reihenfolge: nach Ast H (zeigt erst, ob die Knoepfe
+fuer g1 etwas bewegen). Wird ein Knopf Generation fuer Generation gegen 0 getrieben, ist das
+zugleich der Beleg fuer den Endzustand.
+
+## par.4i Ast N: Netz-Tiling (registriert 2026-12-01, Entwurf; Nutzer: S0 zuerst)
+
+Nutzer 2026-12-01: Tiling ueber das Netz statt ueber den Loeser, mit Minisuche statt reiner
+Selbstnachahmung; Bonuschips sind die eigentliche Entscheidung (mehrstufig, Chips bleiben ueber
+Runden, `docs/engine_manual.md` "Spending Bonuschips"). Kartierung (Agent, nur gelesen; die drei
+tragenden Punkte vom Koordinator nachgeprueft):
+- Der Loeser maximiert nur die Rundenpunkte (`tiling_solver.rs` um 47-94) und nimmt in
+  `best_first_step_inner` einen Schritt nur bei strikt hoeherem Wert, Start `End` mit -inf
+  (`tiling_solver.rs:873-899`): ein Chip-Schritt, der in der Runde mindestens gleich viel bringt,
+  gewinnt gegen das Aufhoeren; der Wert gesparter Chips fuer spaetere Runden kommt nicht vor.
+- Tiling-Records tragen heute kein Policy-Ziel: `pol_w = 1` nur fuer Drafting und gesuchte
+  Startsetzung (`engine/py/corpus_dataset.py:1916-1920`); die Tiling-ID kennt `space_index` nicht
+  (`features.rs` um 2214, Agentenbefund).
+- Der Loeser steckt auch im Netzeingang (`features.rs:1407` `solve_round_final_score` fuer
+  `estimated_score`, dazu die Tiling-Projektion); Netz-Tiling spart den Loeser-Kostenanteil deshalb
+  nur zum kleinen Teil (Herleitung des Agenten aus par.10.12/10.13, ungeprueft).
+- Regelfrage geklaert (Nutzer 2026-12-01: Pflicht geht vor): die Engine erzwingt "passende obere
+  Reihe zuerst" bereits auf allen Pfaden: `validate_tiling_action` (`round_end.rs:178-196`), vom
+  Zugerzeuger `generate_tiling_actions` je Aktion aufgerufen (`round_end.rs:707`) und im Spielzug
+  (`game.rs:1455`). Der Agentenbefund "Engine erlaubt Sperren durch Vorziehen" ist damit WIDERLEGT.
+
+**Stufen (je fuer sich gemessen):**
+- **S0 (zuerst, ohne neue IDs):** Spec-Knopf je Seite fuer Runde 1-4: Wahl des Tiling-Abschlusses
+  per Netzwert ueber ALLE Abschluesse, einschliesslich "Aufhoeren mit uebrigen Chips" (neue Funktion
+  neben `collect_tilings`, Bestand unveraendert, Anker hv1 unberuehrt). Arena g1 mit S0 gegen g1
+  @400, gepaart, Blockgroesse 5, SPRT; Kennzahlen: die sechs, Tiling-Punkte je Runde, Chips
+  eingesetzt/gehalten. Zweck: Spielraum und Tauglichkeit des Wertkopfs zeigen, bevor der Aktionsraum
+  waechst.
+- **S1:** Netz legt Steine, 36 Zell-IDs (6x6, passend zu den 36 Zell-Token des Entity-Netzes),
+  Imitation des Loesers, Warmstart g1; Abnahme offline (Treffer gegen den Loeser) und Arena
+  (Nichtunterlegenheit ueber die Margin).
+- **S2:** Minisuche (Gumbel ueber alle Kinder, Arme 8/16/32 Sims), Policy-Ziel completed-Q.
+- **S3:** Chips zerlegt nach dem Muster K2: Reihe (395-400), Chip-Arten (15 IDs nach Farbsignatur),
+  Abschluss (1 ID), Aufhoeren auch bei offener Chip-Option; Eingangsblock fuer die offene Stufe und
+  den Restvorrat an Chips (heute nicht im Eingang).
+- **S4:** Self-Play-Generation mit Netz-Tiling in den Records. Dabei fallen die beiden Loeser-Eingaben weg (`estimated_score`, `features.rs:1407`, und die Tiling-Projektion, 90 Werte, `features.rs:600-632`): sobald das Netz legt, zeigen sie, was der LOESER tun wuerde, nicht das eigene Tiling (Nutzer 2026-12-01: *"ja. brauchen wir dann ja nicht mehr. wird dann nur noch im gui spiel verwendet"*). Neue Eingabebreite, Eingabeschicht startet frisch; Arena mit gegen ohne. Der Loeser bleibt fuer die Anzeige in der GUI (und fuer den Anker hv1).
+Runde 5: es gibt KEINEN exakten Loeser (Nutzer 2026-12-01, Korrektur; Drafting in Runde 5 sucht das Netz, Spec `r5_net_solver` 0). Das Tiling in Runde 5 waehlt heute `best_first_step_round5` (`tiling_solver.rs` um 1131-1142): aus den nach RUNDENpunkten vorsortierten Top-K-Abschluessen (`MAX_TILING_LEAVES`) den mit hoechster Summe aus Rundenpunkten und Endwertung, unter Knotenbudget; das ist abgeschnitten, nicht exakt. Weil die Partie nach dem Tiling in Runde 5 endet, sind die Blaetter dort terminal: eine Minisuche kann jeden Abschluss mit der echten Endmargin bewerten, ohne Wertkopf. Runde 5 gehoert damit in Ast N (eigene Stufe, Blattwert = echte Margin).
+Aktionsraum am Ende rund 415 -> 467, damit alle Caches neu (NUM_ACTIONS im Cache-Schluessel). Ein
+groesseres Netz ist laut Herleitung nicht erkennbar noetig; Pruefung erst bei Unteranpassung in S1.
+
+## par.4j Ast M: Wertkopf als Margin-Verteilung, P(Sieg) daraus als Suchwert (registriert 2026-12-01, nicht gebaut)
+
+Nutzer 2026-12-01: *"margin ist wie sieg nur mit mehr daten"*, dann *"ja, trag ast m ein. dann haben
+wir das beste aus beiden welten"*. Idee: das Vorzeichen der Margin ist der Sieg, ihre Hoehe ist
+zusaetzliche Information je Partie; genau daran fehlt es dem Wertkopf (par.10.16, par.10.17).
+
+**Vorgeschichte (gelesen 2026-12-01):** Margin als alleiniges Wertziel (tanh-Aera bis 2026-08)
+ueberkonfident, Platt B 1,93, Arena zielinvariant; v35-b04 (`PREREG_v35_window.md` par.14) weiche
+Margin `sigmoid(Margin/20)` ins Ziel gemischt: Tor gegen v34-b01 bestanden, aber kein Hebel ueber
+b02 und schlechtester Val-Brier der Reihe; E2 (`PREREG_v34_window.md` par.10b) Margen-Schwellen nur
+als ZUSATZausgaenge, Suche las weiter den alten Kopf: 395:405. HERLEITUNG zum Scheitern: in
+Regressionsform ist der Mittelwert der Margin nicht P(Sieg), grosse Siege dominieren den Fehler.
+
+**Neu an Ast M:** der Wertkopf sagt die VERTEILUNG der Endmargin ueber Bereiche voraus
+(Kreuzentropie), die Suche liest als Blattwert P(Margin > 0) aus dieser Verteilung (Gleichstand nach
+der Regel des Spiels zuordnen, vorher im Handbuch pruefen). Jede Partie lehrt die ganze Verteilung,
+der Suchwert bleibt eine kalibrierte Siegwahrscheinlichkeit. Vorhanden: `train.py
+--margin-thresholds` (E2-Bauform; pruefen, ob sie als Verteilung taugt oder ein Kopf mit Bereichen
+neu noetig ist), fehlend: der Weg von diesem Ausgang zum Blattwert der Suche (K7-Namensleser in
+`net.rs`).
+
+**Margin-Utility und Gleichstand (Nutzer 2026-12-01):** *"1/(1+EXP(-0.5*x))-0,5 schaut recht
+vernuenftig aus. positiv wenn du gewinnst, negativ wenn du verlierst. und gibt noch einen
+merkbaren gradienten mit margin > 5 und < 10. beruecksichtigen musst ein moegliches tie in den
+punkten. dann gewinnt der mit dem startspielerstein."* Gleichstand-Regel geprueft:
+`docs/engine_manual.md:217-219`, `game.rs:736-753` (`determine_winner`: bei Punktgleichheit
+`first_player_next_round`, weil `holds_first_player_marker` bei jeder Rundenwertung geloescht wird).
+Werte u(x) = 1/(1+exp(-0,5 x)) - 0,5 (Steigung relativ zu x = 0): x = 1: 0,12 (94 %); 3: 0,32 (60 %);
+5: 0,42 (28 %); 7: 0,47 (11 %); 10: 0,49 (2,6 %); 15: 0,50 (0,2 %). Gleichstand eingebaut ueber die
+EFFEKTIVE Margin x_eff = Margin + 0,5 * t mit t = +1, wenn der Spieler einen Gleichstand gewinnen
+wuerde (haelt den Startspielerstein nach Runde 5), sonst -1; weil die Punkte ganzzahlig sind, hat
+x_eff immer das Vorzeichen des Siegs, ein Gleichstand ergibt u = +-0,06. Verwendung: (a) als
+Zielgroesse von Ast M (die Verteilung wird ueber x_eff gelernt, dann ist P(Sieg) = P(x_eff > 0) ohne
+Sonderfall, obwohl der Stein erst in Runde 5 vergeben wird); (b) als Form der Margin-Utility in Ast
+S (par.4c) statt `atan((x - x0)/b)` mit b = 20 (deutlich steiler: u ist bei 10 Punkten praktisch
+gesaettigt); (c) als Margin-Zielgroesse der Arena-Auswertung neben dem Sieg.
+Klarstellung (Nutzer 2026-12-01: *"der sieg ist auch schon ab +1 punkt sicher. der faktor der zum
+schluss nochmal das spiel drehen kann sind die wertungsplatten"*): fuer die ENDmargin zaehlt nur das
+Vorzeichen; die Steigung von u ueber +1 hinaus ist ein Puffer fuer eine Margin VOR der Endwertung,
+die die Wertungsplatten noch drehen koennen. In Ast M steckt dieser Puffer in der gelernten
+Verteilung der Endmargin selbst (P(Sieg) = P(x_eff > 0)); u ist dort nur die Form, mit der ein
+Margin-Anteil in der Suche (Ast S) eine noch offene Stellung bewertet.
+
+**Nachmessung an den Spieler-Logs (2026-12-01, Koordinator; Nutzer: *"ob er genau richtig ist kannst
+einfach ueber die spieler logs ansehen"*):** 740 Partien aus den vier Entity-Arenen mit Logs
+(par.10.9 beide, par.10.17, par.10.18), Margin VOR der Endwertung = Endmargin (`scores_unclamped`)
+minus Differenz der Endwertung (`plate_points_from_arena.evaluate`, Feld `platten`), Einheit Punkte
+je Partie aus Sicht von Brett 0. Betrag der Endwertungs-Differenz: Median 6, P75 9, P90 14, P95 16,
+Maximum 25. Die Endwertung dreht 83 von 740 Partien (11,2 Prozent). P(Fuehrender gewinnt) je
+Vorsprung vor der Endwertung (Bins zu 3 Punkten, n): 0-2: 0,57 (72); 3-5: 0,76 (92); 6-8: 0,80
+(90); 9-11: 0,91 (88); 12-14: 0,96 (73); 15-17: 0,985 (67); ab 18: 1,00 (241). Logistische
+Anpassung P = 1/(1+exp(-k m)) per Maximum-Likelihood: **k = 0,245** (logL -202,8 gegen -250,7 bei
+k = 0,5). Die vorgeschlagene Steigung 0,5 ist damit rund doppelt so steil wie gemessen: sie haelt
++5 fuer zu 92 Prozent sicher, gemessen sind es rund 76 Prozent. Einschraenkungen: gemessen am
+spaetesten Punkt (nach dem Tiling in Runde 5); frueher im Spiel ist die Unsicherheit groesser, die
+passende Steigung also noch flacher und rundenabhaengig. Die Kurve haengt an den Spielern (fast nur
+g1-Paarungen, 40 Partien gegen Tessa). Gerade deshalb ist die gelernte Verteilung (Ast M) der
+sauberere Weg; fuer eine feste Form in Ast S waere k um 0,25 (spaet) der gemessene Ausgangspunkt.
+
+**Menschliche Partien (Nutzer: *"du sollst dir die menschlichen spieler logs ansehen"*):**
+`static/log/game_*.log` und `static/log/elo/*.log`, Partien mit zwei Endwertungs-Zeilen
+(`analyze_game_log.PATTERNS["FINAL_SCORE"]`), nach Dateiname entdoppelt: 48 Partien (38 gegen die
+fruehere KI bis 2026-09-20, 10 gegen Tessa), Mensch auf Brett 0. Endwertungs-Differenz Mensch minus
+KI: gegen die fruehere KI im Mittel +12,4, Betrag Median 14, P90 28, Maximum 31, gedreht 12 von 38;
+gegen Tessa im Mittel +0,9, Betrag Median 7, P90 14, Maximum 14, gedreht 1 von 10. Vorsprung vor der
+Endwertung haelt (alle 48): 1-5 Punkte 4 von 12, 6-10 8 von 12, 11-15 4 von 7, 16-20 3 von 3, ab 21
+11 von 11. Lesart: wie weit die Wertungsplatten drehen, haengt am Gegner; ein plattenbewusster
+Mensch holte gegen die fruehere KI im Mittel 12 Punkte in der Endwertung, und erst ab rund 16-20
+Punkten Vorsprung war die Partie sicher. Die Steigung 0,5 (sicher ab rund 10) ist damit auch
+gegenueber den menschlichen Partien zu steil; n ist klein (48).
+
+**ENTSCHIEDEN (Nutzer 2026-12-01: *"gut, dann lernt das ast m. dann setz k auf die 0,25"*):** feste
+Form u(x) = 1/(1+exp(-0,25 x_eff)) - 0,5 mit x_eff wie oben (Gleichstand ueber den
+Startspielerstein, +-0,5). Gilt fuer die feste Margin-Utility (Ast S, par.4c) und die Margin-Groesse
+der Arena-Auswertung. Ast M lernt die Unsicherheit durch die Wertungsplatten selbst (Verteilung der
+Endmargin) und braucht k nicht.
+
+**Option E[u] in Ast M (Nutzer 2026-12-01: *"nimm die E[u]-variante als option in ast m auf"*):**
+statt P(x_eff > 0) liest die Suche als Blattwert den Erwartungswert E[u(x_eff)] = Summe ueber die
+Bereiche b von p_b * u(x_b) aus der gelernten Verteilung (u die feste Form oben, x_b die Mitte des
+Bereichs, Rueckskalierung auf [0,1] fuer die Suche: 0,5 + E[u]). Vereint Sieg (Vorzeichen) und
+Puffer (Hoehe) in EINEM Wert, ohne Mischgewicht c und ohne die getrennten Punkte-Koepfe; fuer
+k gegen unendlich wird daraus wieder P(Sieg). Messung erst, wenn Ast M mit P(x_eff > 0) steht:
+dasselbe Netz, Blattwert E[u] gegen P(Sieg), gepaarte Arena.
+
+**Uebernahmeregel Ast M (ENTSCHIEDEN, Nutzer 2026-12-01: *"wuerd ich generell gerne implementieren
+solang es nicht deutlich schlechter spielt. wird ja besser ueber die generationen"*):** Ast M
+(Margin-Verteilung, Blattwert E[u] bzw. P(x_eff > 0)) wird zum Standard der Linie, wenn die Arena
+gegen das gleich trainierte WDL-Netz NICHT deutlich schlechter ist: uebernommen, ausser der gepoolte
+Block-z der Siegquote ist <= -1,96 ODER die gepaarte Margin-KI (Block-Ebene) liegt ganz unter -3
+Punkten je Partie. Bewusste Abweichung von der sonstigen Regel "nur ein Gewinn uebernimmt" (vgl.
+par.4c): Begruendung des Nutzers ist die Generationen-Wette (mehr Information je Partie zahlt sich
+ueber die Generationen aus), nicht ein Gewinn in Generation 1. Zwischen P(x_eff > 0) und E[u]
+entscheidet dieselbe Arena-Paarung nach derselben Regel; bei Gleichstand E[u].
+
+**Messung:** (1) offline auf dem g1-Fenster, Kaltstart nach g1-Rezept: Brier je Runde von P(Sieg)
+aus der Verteilung gegen g1 (`checkpoint_val_eval.py`, Block `round_brier`, gegen den reinen
+Ausgang, Tessa-Val-Satz), besonders R4-R5, wo g1 am weitesten hinter Tessa liegt; (2) Arena
+Ast-M-Netz gegen g1 @400, gepaart, Blockgroesse 5, SPRT, sechs Kennzahlen. Wechselwirkung mit Ast S
+(Margin-Anteil im Blatt) und mit der Glueckskorrektur (Margin-Schaetzung) benennen; Reihenfolge nach
+Netz-Tiling S0 und nach dem Ergebnis von lambda je Runde (par.4e), weil beide dasselbe Wertziel
+betreffen.
+
+## par.4h Verlaessliche Offline-Metriken fuer Such- und Wertknoepfe (registriert 2026-12-01, nicht gebaut)
+
+Zweck: Ast T und jede Wert-Aenderung brauchen eine billige Vorauswahl, weil die Arena bei n = 400
+um 5,75 Prozentpunkte streut (CLAUDE.md). Stand laut Projektgedaechtnis (2026-07-28, Netze
+v14-v18, 2D-Aera, NICHT in dieser Sitzung geprueft): Policy-Metriken gegen ein Orakel aus tiefer
+Suche (`prior_mass_on_oracle_top3`, `kendall_tau_policy_vs_oracle_q`) sagten die Arena 7 von 7
+voraus, Wertmetriken nur 4-5 von 7, `value_r2` erst ab einer Luecke von rund 0,015. Die Werkzeuge
+(`tools/oracle_metrics.py`, `tools/offline_vs_arena.py`, `tools/build_frozen_oracle_labels.py`)
+liegen seit dem Destillat nicht mehr im Baum, nur in der Git-Historie.
+
+**Reihenfolge (Nutzer 2026-12-01: *"davor bauen wir aber bitte das tiling netz. evtl. bekommen wir
+dann auch mehr aktionen oder ein groesseres netz"*):** die Orakel-Metriken (1)-(4) kommen NACH dem
+Netz-Tiling, weil Aktionsraum und Netzgroesse sich dabei aendern koennen; die Glueckskorrektur
+(Absatz unten) ist davon unabhaengig und laeuft vorher (Nutzer: *"ja mach das"*).
+
+Plan: (1) Werkzeuge aus der Historie zurueckholen und auf 415 Aktionen und das Entity-Netz
+heben; (2) neues Orakel auf korrigierten Stellungen (K1-K8), Quelle nicht unter den Bewerteten;
+exakte Loeser gibt es nicht (auch nicht in Runde 5, Nutzer 2026-12-01); Orakel ist ueberall tiefe Suche, im Tiling von Runde 5 mit terminalen Blaettern (echte Endmargin); (3) fuer
+SUCHknoepfe die Metrik auf der Suche statt auf dem rohen Netz rechnen (Zug der Suche mit Knopf X
+gegen Orakelzug), damit Ast T sie nutzen kann; (4) Validierung gegen die vorhandenen
+Entity-Arenen (par.10.9, par.10.17, Ast R, Ast H) und die historischen Paare; erst danach als
+Vorauswahl verwenden. Ersetzt die Arena nicht.
+
+**Varianzreduktion der Arena selbst (Nutzer 2026-12-01: *"wir kennen ja die varianz/zufall je
+spiel, das koennen wir statistisch sicher sauber beruecksichtigen"*):** schon im Bestand sind
+gepaarte Seeds (gemeinsame Zufallszahlen), Block-Bootstrap und SPRT. Zusaetzlich zu pruefen: (a)
+Margin als Zielgroesse neben Sieg/Niederlage (mehr Information je Partie; NICHT die eigenen Punkte,
+Nutzer 2026-12-01: *"punkte heisst nicht sieg. margin schon"* -- hohe eigene Punkte koennen mit
+einer Niederlage einhergehen, die Margin hat dasselbe Vorzeichen wie der Sieg); (b)
+Glueckskorrektur nach dem AIVAT-Muster (Poker): an jedem Zufallsereignis (Beutel-Auffuellen,
+Stapelzug, Chip-Aufdecken) den Wertsprung "nach dem Ereignis minus Erwartung ueber alle
+Ausgaenge" mit einem festen Wertnetz schaetzen und vom Ergebnis abziehen; erwartungstreu, solange
+die Erwartung ueber die Ausgaenge richtig gebildet wird (Aufzaehlen oder Stichprobe), wirksam in dem
+Mass, in dem das Wertnetz den Zufall erklaert; (c) Kontrollvariablen (Startspieler, Plattenzug).
+Gewinn je Verfahren wird an vorhandenen gepaarten Arenen gemessen (Varianz der Blockmittel mit und
+ohne Korrektur), bevor es eine Entscheidung traegt.
 
 ## par.5 Stufe 0b: tract 0.23 nach main
 
@@ -854,6 +1161,61 @@ rohe g1-Netz in jeder Runde, also auch R1, anders als bei v34-b01 in `PREREG_v35
 par.11d (HERLEITUNG: dort stammte die Suche nicht vom bewerteten Netz; hier ist root_q die Tessa-Suche
 und g1 ein schwaecheres Netz).
 
+### par.10.17 DAgger-Lauf, Afterburner und Arena gegen g1 (2026-12-01, Koordinator)
+
+**DAgger-Lauf:** Rezept `models/entity_g1_dagger.recipe.json` mit `MOSAIC_LABEL_DEFERRED=1`
+(`2d89cc55`; Records des Smokes nachgelagert gegen im Partie-Faden vom Koordinator nachgeprueft:
+4.033 von 4.033 gleich ausser `game_id`). 2.000 Partien, 406.432 Zuege, 16.193,9 s, **8,10 s je
+Partie** bei 10 Threads (Manifest `data/manifest_g1k-dagger-tessa400_20261201_032635.json`). Die
+ersten Chunks lagen bei rund 105 s je 10 Partien; OneDrive belegte dabei rund 2,3 Kerne
+(10-s-Stichprobe), Ursache des Abstands zum Smoke ungeprueft.
+
+**Afterburner:** Rezept `models/entity_g1_afterburner.recipe.json` (Warmstart g1, nur DAgger-Korpus,
+6 Epochen, lr 5e-5 cosine, Val 15 DAgger-Dateien), Manifest
+`models/manifest_train_entity-g1k-ab_20261201_092651.json`, 201,8 s, 375.874 Trainingszustaende.
+Val-Brier 0,1916 (E1, Minimum) / 0,1980 / 0,1989 / 0,1992 (E4); Policy-Val 1,374 / 1,367 / 1,365 /
+1,358 (E4, Minimum); Wert- und Punkte-Verlust im Training fallen weiter (0,540 auf 0,480; 0,055 auf
+0,029), auf Val steigen sie: der Wertkopf lernt 2.000 Partieausgaenge auswendig. `_brierbest` = E1.
+Einordnung ueber alle 84 Trainings-Manifeste in `models/` (mindestens 2 Epochen): Kaltstarts haben
+das Brier-Minimum 19 von 20 Mal in Epoche 1, Warmstarts meist in Epoche 2-7 (Tessa v35-b16: E3).
+
+**Arena g1+AB gegen g1:** @400, Tessa-Spec beidseits, eigene Inferenz, Blockgroesse 5, Seed
+20261711, `evaluations/artifacts/paired_g1k_ab_vs_g1k_s20261711.json`: **123:127** (125 Paare, SPRT
+H0, LLR -3,17), McNemar p = 0,89; Punkte 49,75 gegen 48,93, **Margin +0,82 je Partie** (Block-SE
+1,11, 25 Bloecke); Strafpunkte 9,41 gegen 10,14; volle Spalten 0,72 gegen 0,77, Spalten >= 4 2,22
+gegen 2,28, lange Reihen 3,19 gegen 3,25 (`arena_columns_paired_g1k_ab_vs_g1k_s20261711.json`);
+Plattenpunkte gepaart -0,66 [-1,73; +0,41], kein Kriterium mit KI ohne 0 (Mehrfarbige Felder -0,96
+[-2,06; +0,14]). Laufzeit 2.112,8 s, 10 Threads, 8,45 s je Partie. **Verdikt: der Afterburner
+traegt nicht** (kein Unterschied in Sieg und Punkten). Die Arena gegen die Live-Tessa entfaellt
+damit als Fortschrittsmarke fuer g1+AB (sie wuerde g1 wiederholen). Deutung (Nutzer 2026-12-01,
+HERLEITUNG): zu wenig Daten fuer den Wertkopf; der Policy-Gewinn (E4) wird von der Brier-Regel nicht
+gewaehlt.
+
+### par.10.18 Ast R: Sims je Runde 50/150/700/700 (2026-12-01, Koordinator)
+
+Bau: Commit `6bfe3d3c` (Spec-Feld `round_net_sims`, laut Commit ohne Feld bitgleich, Fixture und
+Anker beide Modi gruen; Agentenangabe, der Agent brach danach am Nutzungslimit ab, die Auswertung
+unten ist vom Koordinator). Spec `models/v35-b16_brierbest_round_sims_r1.spec.json`. Ein direkter
+Beleg, dass Seite A je Runde die gesetzten Sims sucht, fehlt; indirekt: die Arena kostete 10,77 s
+je Partie gegen 8,45 s bei g1+AB gegen g1 (par.10.17), die Spec wirkt also.
+
+**Arena g1 R1-Profil gegen g1 gleichmaessig @400:** Tessa-Spec sonst beidseits, eigene Inferenz,
+Blockgroesse 5, Seed 20261721, `evaluations/artifacts/paired_g1k_round_sims_r1_vs_uniform_s20261721.json`:
+**76:84** (80 Paare, SPRT H0, LLR -3,22), McNemar p = 0,64; Punkte 44,01 gegen 46,99, **Margin
+-2,98 je Partie** (Block-SE 1,46, 16 Bloecke, z rund -2,0); Strafpunkte 9,07 gegen 9,74; volle
+Spalten 0,69 gegen 0,86, Spalten >= 4 2,15 gegen 2,33, lange Reihen 3,21 gegen 3,34, Huelle H 0,505
+gegen 0,531 (`arena_columns_paired_g1k_round_sims_r1_vs_uniform_s20261721.json`, Spezialfelder mit
+der korrigierten Sonde). Gepaart je Partie (`plate_points_from_arena.py`, KI ueber Paare):
+Platzierungspunkte -2,83 [-4,93; -0,73], Spezialbonus -0,91 [-1,64; -0,18], Plattenpunkte -0,58
+[-1,77; +0,60], darunter Eckplatten -2,28 [-3,73; -0,82] und Aeussere Felder -0,58 [-1,12; -0,05].
+Laufzeit 1.723,6 s, 10 Threads.
+
+**Verdikt: Arm R1 verliert.** Kein Siegunterschied nachweisbar, aber rund 3 Punkte je Partie
+weniger, vor allem bei den Platzierungspunkten und der Struktur (Ecken, Spalten). HERLEITUNG: die
+flache Suche in Runde 1-2 kostet die fruehe Brettstruktur (Plattenwahl, Platzierung), die spaeter
+nicht mehr aufzuholen ist; die Tiefe in Runde 3-4 gleicht das nicht aus. Damit entfaellt die
+Koppelung in par.4f (Ast H laeuft mit gleichmaessig @400). Ein mittleres Profil wurde nicht gemessen.
+
 ### par.10.9 g1 trainiert (2026-11-30)
 
 `entity-g1k`, Rezept `models/entity_g1_k12.recipe.json`, Manifest
@@ -904,3 +1266,126 @@ Laufzeit 413 s Wanduhr, 10 Threads. (2026-11-30, Koordinator)
 - **g1-Training gestartet** 2026-11-30 im Terminal (Rezept `models/entity_g1_k12.recipe.json`,
   Name `entity-g1k`, Seed 1): Cache-Schluessel 12336db4c86e bestaetigt, 3.609.480 Zustaende,
   Ladezeit 161 s.
+
+### par.10.19 Glueckskorrektur (AIVAT) (2026-12-01, Agent)
+
+Auftrag par.4h Punkt (b), Nutzer 2026-12-01; Zielgroesse Margin (eigene minus Gegnerpunkte),
+daneben Sieg. Werkzeug `tools/arena_luck_correction.py`, Bindungen `py.rs`
+`PyGame.from_state_json_exact` / `PyGame.resample_hidden` und `lib.rs`
+`net_heads_states_json_batch` (rein additiv; `cargo test --release` 915 gruen, Fixture
+`net_parity_hash_matches_champion_fixture` gruen ohne Neuerzeugung, Anker `hv4_anchor` Drift und
+Konservierung GRUEN; Eintrag in `docs/architecture_reference.md`, Informationsvernichtung).
+
+**Zufallsereignisse (Code):** Spielaufbau `state.rs` setup_new_game (:823-857, Beutel, Chips,
+Auslage, Stapel; Wertungsplatten `py.rs` PyGame::new :166); Rundenuebergang `game.rs` next_round
+(:1561-1565 Auslage vom Stapel auffuellen) und `state.rs` setup_new_round/fill_factories
+(:900-917, :751-818; Turm-Nachfuellung draw_with_refill :639-651; Chips aus dem Pool :806-808);
+Startkuppel mit Nachlegen `game.rs` :717-722; Stapelzug `game.rs` execute_draw_stack_peek :243.
+Eine Auslagenkuppel im Drafting legt NICHT nach (`game.rs` :110), das Nachlegen faellt in den
+Rundenuebergang. Der Partie-RNG ist vom Such-RNG getrennt; eine Arena-Partie laesst sich mit
+`game_seed` und den Log-Zuegen nachspielen (`tools/analyze_game_log.py`; K2-Zeilen "hoert auf zu
+ziehen" werden fuer den Replay entfernt, Tor aus; Rueckleg-Reihenfolge: der Knoten waehlt nur die
+erste Platte, `game.rs` ChooseDrawStackSlot, also r Kandidaten, gesucht bei Abweichung).
+
+**Methode:** je Ereignis c = M(nach) - mean_k M(Ausgang k), K = 16, Seeds aus `game_seed`,
+Ereignisindex, k (Basis 20261219). Ausgaenge: frische Partie gleichen Startspielers (Aufbau);
+Beutel, Chip-Pool und unbekanntes Stapel-Praefix neu gemischt (Rundenuebergang); Praefix neu
+gemischt, bedingt auf den Typ der obersten Platte (Startkuppel, Stapelzug). M = 50 * (atanh(points)
+- atanh(opp_points)) des festen Netzes g1 `alphazero_entity-g1k_brierbest.onnx` (Ziel
+tanh(Punkte/50), `engine/py/corpus_dataset.py`), Sieg ueber (value+1)/2. Erwartungstreue: je
+Ereignis E[c | alles ausser den verdeckten Reihenfolgen] = 0, wenn die Ausgaenge aus der wahren
+bedingten Verteilung kommen und kein Zug von der verdeckten Reihenfolge abhing (die Suchen mischen
+Stapel und Chips neu, `net_mcts.rs` determinize_hidden_information; den Beutel zieht innerhalb einer
+Runde niemand); das gilt fuer jedes feste M, auch ein nicht spielendes. Falle beim Bau:
+`tiling_done` wird nicht serialisiert (`serialize.rs` :1030), die Stichprobe beendet das Tiling
+des Gegners deshalb noch einmal; vorher waren die Rundenterme verzerrt (Rauchprobe, verworfen).
+
+**Ergebnis** (n = 250 bzw. 290 Partien, Grundmenge Partien der Arena, Einheit Punkte Margin je
+Partie aus Sicht A bzw. Siegquote; Block-SE ueber 25 bzw. 29 Bloecke a 5 Paare):
+
+| Arena | roh Margin (Block-SE) | korrigiert (Block-SE) | Varianzverh. | Sieg roh / korr. (SE) | Varianzverh. Sieg |
+| --- | --- | --- | --- | --- | --- |
+| g1+AB gegen g1, `luck_correction_paired_g1k_ab_vs_g1k_s20261711.json` | +0,82 (1,11) | +0,32 (1,12) | 1,011 | 0,492 / 0,492 (0,023 / 0,024) | 1,063 |
+| g1_best gegen g1, `luck_correction_paired_g1k_best_vs_brierbest_s20261701.json` | +1,50 (1,23) | +1,14 (1,33) | 1,179 | 0,507 / 0,505 (0,028 / 0,029) | 1,059 |
+
+**Verdikt: die Glueckskorrektur mit g1 als M spart keine Partien** (Varianzverhaeltnis 1,01 und
+1,18; gesparte Partien 0). Die Gluecksumme je Partie streut mit SD 10,2 bzw. 10,1 Punkten, ist aber
+mit der Margin unkorreliert (Partie-Ebene r = -0,02 bzw. -0,05; je Ereignisart Aufbau, Startkuppel,
+Stapelzug, Rundenuebergang alle |r| < 0,09). Plausibilitaet erfuellt: Gluecksumme fuer A im
+Blockmittel +0,50 (SE 0,59) bzw. +0,36 (SE 0,49); Brett 0 je Partie -0,02 (SE 0,65) bzw. +0,56
+(SE 0,59); roh reproduziert par.10.17 (+0,82, Block-SE 1,11). Replay voll 247/250 bzw. 289/290 (Rest:
+Chip-Vollendung nicht nachspielbar, Terme bis zum Abbruch gezaehlt), Endstaende 0 Abweichungen.
+Diagnose (Nebenbefund, nicht vorregistriert): lineare Rueckskalierung 50*(points-opp) 0,976 /
+1,163; kreuzangepasster Koeffizient beta statt 1 (je Block aus den uebrigen Bloecken) 0,967 / 1,019;
+Tessa (`alphazero_v35-b16_brierbest.onnx`) als M 1,182 / 1,245, Sieg 0,894 / 1,024 (Artefakte
+`*_m_tessa.json`). Kein Verfahren erreicht eine nennenswerte Ersparnis.
+
+Deutung (HERLEITUNG, ungeprueft): die Netze unterscheiden die Ausgaenge eines Zufallsereignisses,
+aber diese Unterschiede sagen den Partieausgang nicht voraus; die Margin-Streuung kommt in diesen
+Arenen aus dem Spielverlauf, nicht aus den einzelnen Ziehungen (die gepaarten Seeds nehmen den
+gemeinsamen Teil ohnehin heraus). Deckt sich mit `PREREG_luck_adjusted_value_targets.md` par.6/par.8: dort erklaerte das vom Netz gesehene Glueck an den Rundenuebergaengen R2_z = -0,017 der Ergebnisvarianz (OLS-beta 0,17); hier liegt der kreuzangepasste Koeffizient bei 0,14. Laufzeit gemessen, neben GPU-Training einer anderen Sitzung:
+37,0 s / 39,8 s Wanduhr, 10 Prozesse, 0,15 / 0,14 s je Partie (Tessa-Diagnose 36,5 s / 42,7 s).
+
+### par.10.20 Arm R2: Sims je Knotenart (2026-12-01, Agent)
+
+Bau: Commit `4bcb8e4a`. Spec-Feld je Seite `node_kind_net_sims` (Schluessel `main`, `rotation`,
+`moon_order`, `stack_sub`, `slot_only`), wirksam im Drafting der Runden 1-4 ueber
+`net_mcts.rs` `round_adjusted_base_sims` (also an denselben Einstiegen wie `round_net_sims`: Arena
+und Referee, Self-Play, DAgger-Lehrer, Hybrid-Diagnose); Startsetzung = `main`, Runde 5 unveraendert.
+Eine Spec mit `node_kind_net_sims` UND `round_net_sims` wird abgelehnt. Zuordnung in EINER Funktion
+`net_mcts.rs` `node_kind_of` (Test je Knotenart; gemischte Listen wie {Stapel-Blick, Stapelslot}
+bei Tor aus sind Hauptentscheid). Ohne Feld bitgleich: Lib-Suite 920 Tests gruen, Paritaets-Fixture
+gruen ohne Neuerzeugung, Anker `hv4_anchor` Drift und Konservierung gruen.
+
+**Abgleich der Zuordnung mit der Zaehlung in par.4d** (dieselben Regeln in Python auf
+`valid_actions`; 20 Dateien `data/selfplay_g1k-dagger-tessa400_*` in sortierter Reihenfolge, 200
+Partien; Grundmenge Records mit `label_source` teacher und mehr als einer legalen Aktion; Einheit
+Entscheide je Partie und Seite): Hauptentscheid 9,63 / 9,75 / 9,73 / 9,69 (Tabelle 9,63 / 9,76 /
+9,73 / 9,68), Rotation 2,00 je Runde (gleich), Mondreihenfolge 2,18 / 2,27 / 2,30 / 2,31 (gleich),
+Stapel-Teilknoten 1,44 / 1,81 / 1,62 / 0,10 (Tabelle 1,43 / 1,81 / 1,61 / 0,10), nur Slotwahl 0 / 0 /
+0 / 0,02. Abweichungen hoechstens 0,01, Rundung. **Befund dazu:** die 0,84 "nur Slotwahl" in R1
+der Tabelle sind ausschliesslich Startsetzungs-Records (`is_start`); in der Engine laeuft die
+Startsetzung ueber `search_start_placement` und bekommt `main` (565), nicht `slot_only` (400). Das
+Budget der Vorhersage verschiebt sich dadurch um 0,84 x 165 = +139 Sims je Partie und Seite.
+
+**Beleg, dass die Suche je Knotenart die gesetzten Sims faehrt:** thread-lokaler Zaehler der
+Wurzel-Simulationen (`visit_candidate!` im Gumbel-Rumpf) und je Partie eine Logzeile `[node_sims]`
+(Suchen, Budget, gelaufene Simulationen je Seite, Runde und Knotenart; nur, wenn eine Seite das Feld
+setzt), Auswertung `tools/probes/node_sims_from_arena.py`, Artefakt
+`evaluations/artifacts/node_sims_paired_g1k_node_sims_r2_vs_uniform_s20261731.json`. Grundmenge:
+Arena-Suchen mit mehr als einer legalen Aktion (ohne Startsetzung), n = 230 Partien je Seite.
+Gelaufene Simulationen / Budget = 1,0000 in JEDER Zelle beider Seiten; Seite A sucht Hauptentscheide
+mit 565, Rotation 64, Mondreihenfolge 96, Stapel-Teilknoten 200, nur Slotwahl 400 (0,01 Suchen je
+Partie), Runde 5 mit 400.
+
+**Tatsaechliches Budget** (gelaufene Wurzel-Simulationen je Partie und Seite, Runde 1-4, ohne
+Startsetzung): A 24.436, B 25.139, also **-2,8 Prozent** statt der vorhergesagten -0,1. Grund: die
+Suchen-Zahl je Seite ist spielabhaengig; A trifft weniger Teilentscheide (Stapel-Teilknoten R1-4
+5,22 gegen 6,28, Mondreihenfolge 8,91 gegen 9,48 je Partie), B rechnet jeden davon mit 400. Runde 5:
+4.174 gegen 4.155. Mit der Startsetzung (+165 fuer A, sofern beide Seiten per Suche setzen) liegt A
+bei rund -2,1 Prozent (HERLEITUNG). Innerhalb der 10-Prozent-Grenze aus par.4d.
+
+**Arena g1 R2-Profil gegen g1 gleichmaessig @400:** beide `alphazero_entity-g1k_brierbest.onnx`,
+Tessa-Spec sonst beidseits, eigene Inferenz, Blockgroesse 5, Seed 20261731,
+`evaluations/artifacts/paired_g1k_node_sims_r2_vs_uniform_s20261731.json`: **114:116** (115 Paare,
+SPRT H0, LLR -3,19), McNemar p = 1,00 (Sweeps 30:31, Splits 54). Punkte 44,73 gegen 44,39,
+**Margin +0,34 je Partie** (Block-SE 1,44, 23 Bloecke a 10 Partien, z rund +0,2). Sechs Kennzahlen
+(`arena_columns_paired_g1k_node_sims_r2_vs_uniform_s20261731.json`, `plate_points_from_arena.py`):
+Reihen: lange Reihen 3,15 gegen 3,13; Spalten: volle 0,66 gegen 0,70, Spalten >= 4 2,23 gegen 2,22,
+Huelle H 0,522 gegen 0,536; Strafleiste 10,33 gegen 10,56; Plattenpunkte gepaart +0,22 [-0,81;
++1,25], kein Kriterium mit KI ohne 0 (Eckplatten -0,43 [-1,48; +0,62], Vertikale Reihen -0,90
+[-2,23; +0,44], Mehrfarbige Felder +1,24 [-0,28; +2,75], Spezialfelder +0,55 [-0,50; +1,61]);
+Platzierungspunkte -0,70 [-2,28; +0,87]. Die Reihen-Zielverteilung (Fuellstaende je Musterreihe) ist
+nicht erhoben, nur die langen Reihen. Laufzeit 2.396,4 s, 10 Threads, 10,42 s je Partie (R1: 10,77).
+
+**Gegenueberstellung zu R1 (par.10.18):** R1 verlor rund 3 Punkte je Partie (Margin -2,98, Block-SE
+1,46; Eckplatten -2,28, Platzierung -2,83), R2 verliert nichts (Margin +0,34, Block-SE 1,44; Ecken
+und Platzierung ohne Befund). Die Umverteilung von den Teilknoten auf den Hauptentscheid (+41
+Prozent Sims dort) bringt aber auch keinen messbaren Gewinn.
+
+**Verdikt: Arm R2 ist neutral.** Kein Sieg- und kein Punkteunterschied nachweisbar (114:116, Margin
++0,34 +- 1,44); die Suche faehrt nachweislich die gesetzten Sims je Knotenart. HERLEITUNG: der
+Schaden von R1 kam aus der flachen Suche der Hauptentscheide in R1-R2, nicht aus den Teilknoten;
+Rotation mit 64 und Mondreihenfolge mit 96 Sims kosten nichts, mehr Tiefe am Hauptentscheid traegt
+bei g1 aber nicht. Ein billigeres Profil (Teilknoten kuerzen, Hauptentscheid bei 400) waere damit
+eine Kostenfrage, keine Staerkefrage; nicht gemessen.

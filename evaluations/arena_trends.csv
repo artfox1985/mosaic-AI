@@ -291,3 +291,6 @@ iso_datum,quelle,modell,gegner,sims,n_spiele,winrate,avg_score,avg_score_gegner,
 2026-11-24T18:39:12,paired_gating,ppo-p2-u949,v35-b16,400,20,0.3,54.2,60.15,10.3,9.6,0.0
 2026-11-30T19:40:00,paired_gating,entity-g1k_best,entity-g1k_brierbest,400,290,0.5069,49.379,47.876,9.972,9.3,0.0
 2026-11-30T19:47:57,paired_gating,entity-g1k_brierbest,v35-b16_brierbest_live,400,40,0.225,45.4,57.125,8.525,7.525,0.0
+2026-12-01T10:07:46,paired_gating,entity-g1k-ab_brierbest,entity-g1k_brierbest,400,250,0.492,49.752,48.932,9.412,10.136,0.0
+2026-12-01T11:02:22,paired_gating,g1k_round_sims_r1,g1k_uniform400,400,160,0.475,44.013,46.994,9.075,9.744,0.0
+2026-12-01T12:20:32,paired_gating,g1k_node_sims_r2,g1k_uniform400,400,230,0.4957,44.726,44.391,10.33,10.561,0.0
