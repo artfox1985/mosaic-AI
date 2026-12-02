@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt in jedem Fall, offen ist die Form (par.4j). M1 nicht bestanden (par.10.26, 10.27). M1b traegt: mixflat (lambda 0,5) Epoche 1 besteht die M1-Regel, R4/R5 besser (par.10.28). M1c traegt knapp (sub4), schlaegt mixflat nicht, kostet R5 (par.10.29). Naechst: Kombination mixflat x sub4; Gewicht je Runde selbstregelnd, bedingt abgekoppelte Bloecke je Runde vorregistriert (par.4k). -->
+<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). mixsub4 traegt (par.10.30); q je Runde traegt nicht, frueh schlechter (par.10.31); Selbstregelnde Gewichte tragen nicht (par.10.32); A2 traegt nicht, A1 nur formal, Bloecke kalibrieren R1 (par.10.33); Sweep: Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab, bestes Checkpoint (par.10.35). -->
 # Entity-Linie: Wertziel (lambda je Runde, Ast M Margin-Verteilung)
 
 ## par.0 Herkunft und Zaehlweise
@@ -349,6 +349,23 @@ Gewicht". Flag `--margin-value-subsample-q` (Default 1 = bitgleich). Hinweis: tr
 waehrend der laufenden M1b-Kette geaendert; die Folgelaeufe lesen den neuen Stand, das Verhalten bei
 q = 1 ist per Unit-Test bitgleich.
 
+**lambda-Variation auf mixsub4 (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"Ja, beides einplanen"*):**
+lambda = 0,5 von mixflat war gesetzt, nicht gemessen. Arme `lam03` und `lam07`: wie mixsub4, lambda 0,3 bzw. 0,7
+in allen Runden, 2 Seeds; Rezept `models/entity_margin_lamvar.recipe.json`, Kette
+`tools/chains/entity_margin_lamvar.ps1`. **Regel:** ein Arm loest mixsub4 ab, wenn sein bestes
+Epochen-Checkpoint gegen mixsub4 ep2 in keiner Runde signifikant schlechter und in mindestens einer
+signifikant besser ist (Brier oder U-Brier, Datei-Bootstrap wie par.10.28); berichtet wird auch die
+Kalibrierungs-Steigung je Runde und die Epoche des Brier-Minimums. Reihenfolge der Nacht (Nutzer: A1/A2
+sind die aussichtsreichsten): Sweep Teil 1 (0,1, 0,5), dann A1/A2, dann Sweep Teil 2 (0,05, 1,0), dann
+lambda-Variation.
+
+**Notiert, nicht geplant: Temperatur je Runde (2026-12-01).** Nachtraegliche Kalibrierung
+`softmax(logits / T_r)` mit 5 auf zurueckgehaltenen Daten angepassten Zahlen T_r. Wuerde die gemessene
+fruehe Ueberzuversicht kaschieren (E[u]-Steigung mixflat ep1 R1 0,63, R5 1,04; par.10.28), behebt aber
+nicht die Ursache. Nutzer: *"du kannst sie notieren, aber das waer wieder handcrafted. von dem wollen wir
+ja weg"*. Damit keine Rueckfallebene; Kalibrierung soll aus dem Training selbst kommen (Beimischung,
+Stichprobe, Gewichte je Runde).
+
 ## par.4k Verlustgewichte der Koepfe (registriert 2026-12-01, VOR jedem Lauf; nach M1)
 
 Nutzer 2026-12-01: *"woher wissen wir eigentlich ob das value weight und point weight richtig gewaehlt
@@ -383,7 +400,9 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   Summe_r exp(-s_r) L_r + s_r, L_r = Mittel des Wertverlusts ueber die Zeilen der Runde r im Batch (Runden
   ohne Zeile im Batch tragen nichts bei); s_r startet bei 0 (bitgleich zum Kopfgewicht allein im ersten
   Schritt). Erwartete Richtung (Annahme, Pruefgroesse): hoher Restverlust in R1 -> grosses s_R1 ->
-  kleines Gewicht; die gelernten exp(-s_r) je Epoche ins Manifest. **Vorbehalt:** die Form gewichtet nach
+  kleines Gewicht; die gelernten exp(-s_r) je Epoche ins Manifest. Achtung par.10.31: ein kleineres Gewicht
+  frueher Runden machte den geteilten Kopf dort ueberzuversichtlicher; Pflicht-Pruefgroesse daher die
+  Kalibrierungs-Steigung je Runde. **Vorbehalt:** die Form gewichtet nach
   Rauschen, nicht nach Ueberanpassung; ob beides zusammenfaellt, zeigt der Vergleich der gelernten
   Gewichte mit dem Train-Val-Abstand je Runde. **Zeitpunkt:** erst NACH M1c und auf der dann besten Form
   (mixflat, M1c oder deren Kombination), eine Aenderung je Arm. **Arm:** 2 Seeds, Kaltstart, sonst Rezept
@@ -391,24 +410,260 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   den Kopfgewicht-Arm weder im Policy-Fehler noch im Brier oder U-Brier einer Runde signifikant schlechter
   und in mindestens einer Runde signifikant besser ist; offline nur Vorauswahl, Uebernahme in die Linie
   per gespiegelter Arena (Stammdatei par.7a).
-- **Bedingter Folgearm: abgekoppelte Ausgabebloecke je Runde (registriert 2026-12-01, VOR dem Bau;
-  Nutzer: *"4 trainierte aux Koepfe fuer margin, jeder nur trainiert auf Runde 1,2, 3 oder 4. Sie
-  beeinflussen den Rumpf nicht"*, praezisiert *"Ich haette nicht den ganzen Rumpf abgeschirmt in Runde
-  1-4. Einfach den value weight rundenbasiert gewichtet"*, *"Ja trag das ein"*).** Gedanke: trennen, was
-  der Rumpf lernt (rundengewichteter Wertverlust, Arm davor), von dem, was das Blatt liest. **Form:** der
-  Margin-Kopf bekommt vier zusaetzliche Ausgabebloecke fuer R1-R4 (je 111 Bereiche), gerechnet auf den
-  vom Rumpf ABGEKOPPELTEN Features (stop-gradient am Kopfeingang); Block r wird nur auf Zeilen der Runde r
-  mit vollem Gewicht trainiert und gibt keinen Gradienten in den Rumpf. Der bisherige Ausgang bleibt am
-  Rumpf und traegt den rundengewichteten Verlust. In der Suche liest ein Blatt in Runde r = 1..4 den Block
-  r, in R5 den bisherigen Ausgang (nativer Pfad: Runde aus dem Zustand, mit M2 zu bauen). Gefuehrt als
-  Erweiterung des bestehenden Margin-Kopfs (Regel "keine neuen Koepfe" erlaubt das Weiterentwickeln;
-  rechnerisch ein eigener Parametersatz). **Ausloeser (sonst entfaellt der Arm):** im Arm "selbstregelnd je
-  Runde" sind die gelernten Gewichte exp(-s_r) fuer R1-R4 klein UND der Brier in mindestens einer von R1-R4
-  signifikant schlechter als in der Basisform. **Basis:** dieselbe Form wie der Arm davor (Beimischung,
-  ggf. Stichprobe; die abgekoppelten Bloecke lernen das Zielrauschen sonst genauso auswendig). **Arm:** 2
-  Seeds, Kaltstart. **Regel:** uebernommen, wenn er gegen den Arm "selbstregelnd je Runde" in R1-R4 im
-  Brier oder U-Brier signifikant besser und in keiner Runde und im Policy-Fehler nicht signifikant
-  schlechter ist; offline nur Vorauswahl, Uebernahme per gespiegelter Arena (Stammdatei par.7a).
+- **Bau selbstregelnd (2026-12-01, Agent, nicht committet):** `engine/py/loss_weighting.py`, Flag
+  `--loss-weighting {fixed,uncertainty_heads,uncertainty_heads_rounds}` (Default fixed, bitgleich: Unit-Test
+  gegen die Handformel und einmaliger Vergleich mit dem train.py-Stand vor dem Bau, Parameter nach 3 Adam-Schritten
+  torch.equal). Entscheide: (1) EINE Form fuer alle Koepfe, exp(-s) L + s/2. Fuer Kreuzentropie ist das die
+  Kendall-Form (Softmax mit Temperatur), fuer MSE die Kendall-Gauss-Form bis auf eine Verschiebung von s um ln 2;
+  Gleichgewicht exp(-s) = 1/(2L). Die Kurzform exp(-s) L + s haette 1/L, also doppeltes Gewicht gegen die feste
+  Policy. (2) Start s = -ln(Handgewicht) (Wert 0,2, Punkte und Gegnerpunkte 0,5): erster Schritt = Bestand, der
+  Arm unterscheidet sich nur durch das Lernen von s; Start 0 waere ein Sprung auf Gewicht 1. (3) Eigene
+  Adam-Gruppe ohne weight decay, gleiche LR und gleicher Cosine-Plan wie das Netz (Muster E2). (4) Je Runde:
+  ABWEICHUNG vom Wortlaut oben, Rundenterme mit dem Batch-Anteil pi_r = W_r/W gewichtet, je Zeile
+  exp(-(s_v + s_r)) l + (s_v + s_r)/2. Nur so ist s_r = 0 gleich dem Kopfgewicht allein (die unbeschwerte Summe
+  waere rund fuenfmal so gross) und die Rundenmischung bleibt (par.10.31); Gleichgewicht je Runde
+  exp(-(s_v + s_r)) = 1/(2 L_r), unabhaengig vom Anteil. s_v und s_r sind nur als Summe bestimmt; berichtet wird
+  das wirksame Gewicht je Runde. Gegnerpunkte nur mit Kopf. Je Epoche `epoch_history[].loss_weights` (exp(-s),
+  bei Runden `value_by_round`) und `loss_log_vars`. Val-Verluste und `val_combined` bleiben auf den Handgewichten
+  (Auswahl laeuft ohnehin nach Brier). Rezept `models/entity_margin_selfreg.recipe.json` (Klassen selfregheads,
+  selfregrounds auf mixsub4), Kette `tools/chains/entity_margin_selfreg.ps1`.
+- **Fester Arm A1 "Rundenbloecke als Blattwert": abgekoppelte Ausgabebloecke je Runde (registriert
+  2026-12-01, VOR dem Bau; Nutzer: *"4 trainierte aux Koepfe fuer margin, jeder nur trainiert auf Runde
+  1,2, 3 oder 4. Sie beeinflussen den Rumpf nicht"*, praezisiert *"Ich haette nicht den ganzen Rumpf
+  abgeschirmt in Runde 1-4. Einfach den value weight rundenbasiert gewichtet"*; Bedingung gestrichen,
+  *"Ja, beide als feste Arme aufnehmen"*).** Gedanke: trennen, was der Rumpf lernt (rundengewichteter
+  Wertverlust), von dem, was das Blatt liest. **Form:** der Margin-Kopf bekommt vier zusaetzliche
+  Ausgabebloecke fuer R1-R4 (je 111 Bereiche), gerechnet auf den vom Rumpf ABGEKOPPELTEN Features
+  (stop-gradient am Kopfeingang); Block r wird nur auf Zeilen der Runde r mit vollem Gewicht trainiert und
+  gibt keinen Gradienten in den Rumpf. Der bisherige Ausgang bleibt am Rumpf. In der Suche liest ein
+  Blatt in Runde r = 1..4 den Block r, in R5 den bisherigen Ausgang (nativer Pfad: Runde aus dem Zustand,
+  mit M2 zu bauen).
+- **Fester Arm A2 "Hauptkopf stuetzt sich auf die Rundenbloecke" (registriert 2026-12-01, VOR dem Bau;
+  Nutzer: *"die lernen dann wirklich gut die margins ihrer runden und der echte value head kann sich
+  darauf stuetzen"*).** **Form:** dieselben vier abgekoppelten Bloecke wie A1; zusaetzlich bekommt der
+  Hauptausgang die vier Rundenverteilungen (abgekoppelt, ohne Gradient zurueck in die Bloecke) als weitere
+  Eingabe und bildet daraus seine Vorhersage. Die Bloecke sind Lieferanten, nicht Ersatz: die Suche liest
+  in allen Runden den Hauptausgang. Frage: hilft eine Rundenvorhersage als Zwischenschritt dem Hauptkopf?
+- **Gemeinsam fuer A1 und A2:** gefuehrt als Erweiterung des bestehenden Margin-Kopfs (Regel "keine neuen
+  Koepfe" erlaubt das Weiterentwickeln; rechnerisch ein eigener Parametersatz). **Basis:** die Form, die
+  nach mixsub4 und mixqr vorne liegt (Beimischung, ggf. Stichprobe; die abgekoppelten Bloecke lernen das
+  Zielrauschen sonst genauso auswendig), Hauptausgang mit dem Kopfgewicht wie die Basis; **Stichprobe der
+  Bloecke (Nutzer 2026-12-01, Frage *"ob das mixsub kontraproduktiv ist da es dann weniger stellungen fuer
+  jeden kopf gibt"*, Antwort *"Ja, halte das so fest"*):** jeder Block r uebernimmt das q seiner Runde aus der
+  Basisform (nach par.10.31 mixsub4: gleichmaessig 1/4; mixqr traegt nicht). Begruendung (Herleitung): die wirksame Stichprobe
+  eines Blocks ist die Partienzahl, Stellungen einer Partie in derselben Runde sind noch staerker
+  korreliert als ueber die Partie; bei q = 1/4 und 4 Epochen sieht ein Block rund 68 Prozent seiner
+  Stellungen mindestens einmal; sub16 war in R1/R2 gegen den vollen Rest-Arm nicht schlechter (par.10.29).
+  Pruefgroesse: Brier-Verlauf je Block ueber die Epochen; je Arm 2 Seeds,
+  Kaltstart, eine Aenderung je Arm (A1 und A2 je gegen die Basis, NICHT auf "selbstregelnd je Runde"
+  gestapelt). Berichtet auch: Brier/U-Brier der Bloecke selbst je Runde gegen den Hauptausgang derselben
+  Runde. **Regel:** uebernommen, wenn der Arm gegen die Basis in keiner Runde und im Policy-Fehler nicht
+  signifikant schlechter und in mindestens einer Runde im Brier oder U-Brier signifikant besser ist;
+  gemessen wird der Wert, den die Suche liest (A1: Bloecke in R1-R4, A2: Hauptausgang). Bestehen mehrere
+  Arme der par.4k-Reihe, entscheidet der Vergleich untereinander, Kombination danach als eigener Arm.
+  Offline nur Vorauswahl, Uebernahme per gespiegelter Arena (Stammdatei par.7a).
+  **Bau A1/A2 (2026-12-02, Agent, nicht committet):** Flag `--margin-round-blocks {none,leaf,feed}`
+  (Default none, bitgleich: einmaliger Vergleich mit dem train.py/neural_net.py/margin_dist.py-Stand vor
+  dem Bau, Mini-Entity-Netz, 3 Adam-Schritte, Margin-Kopf mit Beimischung, Stichprobe und Wertgewicht
+  sowie WDL-Kopf, alle Parameter, Ausgaenge und Verluste gleich). Nur mit `--value-head margin`,
+  `--loss-weighting fixed` und Kaltstart, sonst Abbruch vor dem Datenaufbau; Zusammenspiel mit
+  "selbstregelnd" nicht gebaut. Entscheide: (1) je Block ein eigener Parametersatz in der Bauform des
+  Hauptausgangs (Linear 512 -> 64, ReLU, Linear -> 111); ein geteilter Block mit Rundenauswahl koppelte die
+  Runden wieder (par.10.31). Die Bloecke werden zuletzt angelegt: bei A1 starten Rumpf und alle Koepfe
+  wie die Basis desselben Seeds, und weil die Bloecke auf `shared.detach()` rechnen, bleiben Rumpf und
+  Hauptausgang im Training bitgleich zur Basis (Unit-Test). (2) Block r: dieselbe Kreuzentropie, Maske,
+  Beimischung und Stichprobe wie der Hauptausgang, Mittel ueber die Zeilen der Runde r, Gewicht
+  value_weight je Block (`margin_dist.margin_round_block_loss`). (3) A1 waehlt den Block im Graphen ueber
+  die Runde im Flachvektor (Index 0, `round_number / 6`, features.rs:1299; train.py prueft vor dem Lauf
+  Gleichheit mit dem Feld `rounds`); `value`/`value_p`/`value_eu` sind damit der Wert der Suche,
+  `margin_logits` bleibt der Hauptausgang, Zusatzausgaenge hinten: `margin_round_logits` (beide Arme),
+  `margin_leaf_logits`, `value_p_main`, `value_eu_main` (A1). A2: Hauptausgang-Eingang 512 + 4 x 111
+  (Softmax der Bloecke, abgekoppelt). (4) `epoch_history[].round_block_loss` und `round_blocks_val`
+  (Val-Brier je Runde Block gegen Hauptausgang, Maske wie `value_val_brier`); `checkpoint_val_eval.py`
+  liefert den Suchwert als p_win/value_p/value_eu, dazu `value_*_main` und `value_*_block`. Der native
+  Rust-Pfad ist nicht angefasst (M2). Rezept `models/entity_margin_rblocks.recipe.json` (Klassen
+  rblocksleaf, rblocksfeed auf mixsub4), Kette `tools/chains/entity_margin_rblocks.ps1`.
+- **Ergaenzungen zu A1 (registriert 2026-12-02, Nutzer: *"Ja, eintragen"*; vor dem ersten A1-Ergebnis:
+  die Kette `tools/chains/entity_margin_rblocks.ps1` liegt im Baum, das juengste Trainings-Manifest ist
+  `entity-marginselfregrounds-s2`, per `ls` nachgesehen; ob der A1-Lauf schon gestartet ist, ist NICHT
+  geprueft).** Die Regel von A1/A2 oben bleibt unveraendert; alles hier ist Zusatz.
+  (1) **Naht an der Rundengrenze (Pflicht-Pruefgroesse vor M3 mit A1).** In A1 liest die Suche in R1-R4
+  je einen eigenen Block und in R5 den Hauptausgang. Sind benachbarte Auslesungen verschieden kalibriert,
+  bekommt ein Baum, der ueber die Rundengrenze reicht, einen systematischen Zug zum oder gegen den
+  Rundenwechsel (HERLEITUNG; wie tief die Suche ueber Rundengrenzen reicht, ist nicht am Code
+  nachgesehen). Groesse: je Partie und Rundengrenze r -> r+1 (r = 1..4) der Sprung
+  E[u](erster Zustand der Runde r+1) minus E[u](letzter Zustand der Runde r), beide aus Sicht desselben
+  Spielers, einmal mit den A1-Auslesungen (Block r, Block r+1 bzw. Hauptausgang in R5) und einmal nur mit
+  dem Hauptausgang desselben Netzes; berichtet je Grenze Mittel und Standardabweichung des Sprungs und
+  die gepaarte Differenz A1 minus Hauptausgang mit Datei-Bootstrap. Grundmenge: Partien des
+  Tessa-Val-Satzes mit beiden Zustaenden, n = Partien je Grenze, Einheit Nutzen (Wertebereich von u).
+  Lesart: ein mittlerer Sprung, dessen CI bei A1 ganz neben dem des Hauptausgangs liegt, ist eine Naht;
+  dann A1 nicht ohne Nutzer-Entscheid in die Arena.
+  **Berichtigt am selben Tag (Nutzer 2026-12-02: *"ich denk die nahtstelle muss vom endergebnis beeinfluss
+  werden"*):** der mittlere Sprung allein ist fast blind. Ueber beide Spielersichten gemittelt heben sich
+  Gewinner und Verlierer auf, und zwischen den beiden Zustaenden liegt echte Information (Rundenwertung,
+  neue Auslage), ein Sprung je Partie ist also erlaubt. Eine Naht zeigt sich erst gegen das ENDERGEBNIS:
+  massgeblich ist deshalb die Kalibrierung beider Seiten der Grenze gegen u_real derselben Partie.
+  Groessen je Grenze r -> r+1: (a) Steigung und Achsenabschnitt der Regression u_real auf E[u] (wie
+  par.4l) links (letzte Zustaende der Runde r, Block r) und rechts (erste Zustaende der Runde r+1, Block
+  r+1 bzw. Hauptausgang), dazu die Differenz der Steigungen mit Datei-Bootstrap; (b) der mittlere Sprung
+  getrennt nach dem Endergebnis (spaeterer Sieger, spaeterer Verlierer), A1-Auslesung gegen Hauptausgang
+  gepaart; (c) als Gegenprobe ohne Endergebnis der Koeffizient der Regression Sprung auf E[u] links (bei
+  einem in sich stimmigen Wert 0; negativ heisst: links zu scharf gegenueber rechts). **Naht** = die
+  Steigungsdifferenz in (a) ist bei A1 an mindestens einer Grenze signifikant groesser als beim
+  Hauptausgang desselben Netzes. Der unbedingte mittlere Sprung wird nur noch mitberichtet.
+  **Herabgestuft (Nutzer 2026-12-02: *"wobei die naht nicht das problem sein sollte. nach rundenende hab
+  ich bereits echte punkte als ende fuer runde x + startpunkte fuer runde x+1"*):** beim Rest-Kopf ist
+  der verbuchte Stand m_now an der Grenze auf beiden Seiten derselbe echte Wert (E[u] = Summe p_k
+  u(m_now + k), par.4l); auseinanderlaufen kann nur der geschaetzte REST. Die Naht-Groessen sind damit
+  KEINE Pflicht-Pruefgroesse und kein Tor vor M3 mehr, sondern eine Zeile im A1-Bericht (sie fallen aus
+  den vorhandenen Dumps `value_eu`, `margin_now`, `margin_eff_final`). Verbleibender Rest der Sorge
+  (HERLEITUNG): ein Blatt VOR dem Tiling der Runde r liest Block r, dessen Rest die noch nicht verbuchten
+  Tiling-Punkte der Runde enthaelt; ein Blatt nach dem Rundenwechsel liest Block r+1 mit verbuchtem Stand.
+  Zeigt Groesse (a) dort einen deutlichen Unterschied, wird er berichtet und bei der Lesart der
+  M3-Arena herangezogen. Eingrenzung (Nutzer 2026-12-02: *"hast du passen beruecksichtigt?"*; Regel
+  gelesen `docs/engine_manual.md:86-88`, `:90-92`, `:117-119`, `:134-136`): das Rundenende ist keine freie
+  Wahl. Gepasst wird nur ohne legalen Zug, dann zieht der Gegner mehrfach; die Runde endet erst, wenn die
+  grosse Fabrik leer ist, alle 4 Chips genommen und beide Platten gelegt sind. Kein Zug kann die Runde
+  hinauszoegern oder vorziehen; verschieden ist nur, wie viele Halbzuege ein Kandidat bis zum Rundenende
+  braucht (z.B. Mondzug ueber mehrere Stapel gegen Sonnenzug). Eine Naht koennte also hoechstens Zuege
+  nach ihrer Restlaenge verschieden bewerten, nicht eine Verzoegerungs-Strategie belohnen.
+  **Am Code nachgesehen (2026-12-02): die Naht gibt es in der Suche der Linie nicht.** Ein Baumknoten ist
+  terminal, sobald die Phase nicht mehr Drafting ist (`net_mcts.rs:4538`); der Baum endet also am Ende
+  des Draftings DERSELBEN Runde und ueberschreitet keine Rundengrenze. Die beiden Wege, die ein Blatt
+  hinter den Rundenwechsel legen wuerden, sind aus: `ROUND_TRANSITION_SAMPLING = false`
+  (`net_mcts.rs:184`) und Variante B mit Default 0 (`ROUND_TRANSITION_LEAF_DEFAULT`, `net_mcts.rs:728`;
+  die Linien-Spec `models/entity_line_tiling_s0.spec.json` setzt das Feld nicht). Alle Blaetter einer
+  Suche in Runde r liest damit Block r. Die Naht-Groessen ENTFALLEN aus dem A1-Bericht; sie werden erst
+  wieder noetig, wenn Variante B fuer die Linie eingeschaltet wird. Der erzwungene Pass: `Action::Pass`
+  ist die einzige Aktion, wenn sonst nichts legal ist (`game.rs:1055-1057`), wird im Baum wie jede Kante
+  ueber `apply_drafting` angewandt (`net_mcts.rs:6978-6979`; Spielerwechsel und Phasenpruefung,
+  `game.rs:1371-1397`) und hat in `net_mcts.rs` keine Sonderbehandlung (Treffer fuer `Action::Pass` nur
+  in Tests); ein Pass-Knoten ist ein gewoehnlicher Knoten mit einem Kind. Nicht gefunden: die Stelle,
+  an der die Aktionsliste eines Knotens gebaut wird.
+  (2) **Vorab-Sonde auf eingefrorenem Rumpf (`A1-probe`, Diagnose, ersetzt den Kaltstart-Arm NICHT).**
+  Weil die Bloecke keinen Gradienten in den Rumpf geben, werden sie nachtraeglich auf den eingefrorenen
+  Checkpoints mixsub4 ep2 (Seeds 1 und 2) trainiert: gleiche Zielform und gleiches q wie die Basis, nur
+  die Blockparameter lernen. Benannter Nutzniesser: der Vergleich Block gegen Hauptausgang derselben
+  Runde ist dann auf DEMSELBEN Rumpf gepaart; die bisherigen Abstaende (rund 0,001 bis 0,002 Brier)
+  liegen in der Groesse der Seed-Streuung (par.10.31: mixsub4 s2 minus s1, R2 +0,00245). Gemessen: Brier,
+  U-Brier und E[u]-Steigung je Runde R1-R4, Block minus Hauptausgang, Datei-Bootstrap. Vorhersage vor dem
+  Lauf (HERLEITUNG): die E[u]-Steigung in R1 steigt ueber 0,63; bleibt sie dort, sitzt die fruehe
+  Ueberzuversicht im Rumpf und nicht im geteilten Kopf, und A1 wie A2 verlieren ihre Begruendung.
+  (3) **Fruehstopp je Block (Variante der Sonde, eigene Zeile im Bericht).** Jeder Block endet an seinem
+  eigenen Brier-Minimum. Dafuer wird der Val-Satz dateiweise in eine Auswahl- und eine Pruefhaelfte
+  geteilt (75 und 75 Dateien, feste Zuordnung per Seed 20261201 wie par.4l); gewaehlt wird auf der
+  Auswahlhaelfte, berichtet NUR auf der Pruefhaelfte. Ohne diese Teilung keine Aussage.
+  (4) **Baukontrolle des Kaltstart-Arms.** Die Bloecke beruehren den Rumpf nicht; Brier und Policy-Fehler
+  des HAUPTAUSGANGS im A1-Lauf muessen deshalb dem Basislauf gleichen Seeds gleichen (bitgleich, wenn die
+  Bloecke nach dem Bestand initialisiert werden, sonst innerhalb der Seed-Streuung). Eine Abweichung
+  darueber heisst: die Abkopplung leckt oder die Initialisierung verschiebt den Zufallsstrom; Befund vor
+  der Auswertung.
+  (6) **Tiling liest dieselbe Auslesung (Bauhinweis fuer M2, 2026-12-02; Nutzer: *"wir bauen das tiling
+  sowieso um auf netz+minisuche"*).** Die Netz-Wahl im Tiling bewertet Abschluesse heute ueber den
+  Ausgang `value` (Netz-Tiling par.10.21, `value_select_win_prob`), die geplante Minisuche (par.4i S2)
+  ebenso. Mit A1 muss das Tiling in Runde r = 1..4 denselben Block r lesen wie das Drafting, sonst
+  bewerten Drafting und Tiling derselben Runde mit verschiedenen Auslesungen. Ob die Bloecke
+  Tiling-Zustaende ihrer Runde im Training sehen, ist vor dem Bau am Datenpfad nachzusehen (UNGEPRUEFT).
+  (5) **Erwartung fuer A2 (HERLEITUNG, keine Regel):** die Bloecke rechnen auf denselben abgekoppelten
+  Features wie der Hauptkopf und liefern ihm keine neue Information; A2 kann nur gewinnen, wenn die
+  Bloecke in ihrer Runde besser sind als der Hauptausgang (die schon registrierte Kennzahl). Bei A2
+  zusaetzlich zu berichten: Policy-Fehler und Brier R5 gegen die Basis, weil ein Hauptkopf, der sich auf
+  die Bloecke stuetzt, dem Rumpf weniger Wert-Gradienten gibt.
+  **Bau A1-probe und Naht-Werkzeug (2026-12-02, Agent, nicht committet; nur Unit-Tests, kein Lauf auf
+  echten Daten):** (2)+(3) `tools/probes/round_block_probe.py`: Bloecke ueber
+  `build_model_from_checkpoint(..., model_overrides={"margin_round_blocks": "leaf"})` (neuer optionaler
+  Parameter, Default None = Bestand), alles andere eingefroren (requires_grad aus, eval-Modus, nach dem
+  Lauf torch.equal geprueft). Rezeptwerte aus `models/entity_margin_m1bc.recipe.json` Klasse mixsub4,
+  gegen `cli_args`/`mosaic_env` des Trainings-Manifests abgeglichen (Abweichung = Abbruch); Verlust
+  `margin_round_block_loss` mit Beimischung und Stichprobe (Masken-Seed = Trainings-Seed des Checkpoints,
+  je Epoche neu), Adam, Cosine, Batch 256 ueber ALLE Trainingszeilen wie train.py. Entscheide: (i)
+  Rumpf-Features `shared` (Forward-Hook an `model.fusion`) einmal gerechnet und gecacht, Training float16
+  nur fuer Zeilen R1-R4 mit gueltigem Ziel und value_weights > 0, Val float32: der eingefrorene Rumpf ist
+  im eval-Modus je Zeile deterministisch, die Stichprobe waehlt nur aus dem Cache (HERLEITUNG: dieselbe
+  Rumpfrechnung wie "je Epoche die gezogenen 25 Prozent vorwaerts" ueber 4 Epochen, aber sequentiell
+  gelesen). Abweichung zum Kaltstart-Arm: die Bloecke sehen eval-Features statt BatchNorm mit
+  Batch-Statistik. (ii) Haelften wie `tools/eu_offline_metric.py` (sortierte Namen,
+  default_rng(20261201).permutation, perm[F//2:] = Haelfte 1); hier festgelegt: Haelfte 0 = Auswahl,
+  Haelfte 1 = Pruefung. (iii) Fruehstopp-Kandidaten sind die Epochen 1..E. Bericht je Runde R1-R4 Brier,
+  U-Brier, E[u]-Steigung fuer Block und Hauptausgang, Differenz mit Datei-Bootstrap (75 Pruefdateien,
+  1000 Ziehungen, Seed 20261201), Zeilen "ohne_fruehstopp" und "fruehstopp_je_block"; optional
+  `--dump-dir` im Dump-Format von checkpoint_val_eval. (1) `tools/round_seam_metric.py` rechnet aus den
+  vorhandenen Dumps (keine neuen Dump-Felder: Partie per `reconstruct_game_index` plus Dateiwechsel,
+  Spieler = Vorzeichen von M*, das zugleich spaeteren Sieger und Verlierer trennt), Groessen (a)-(c),
+  Verdikt nach dem Wortlaut (Differenz mit Vorzeichen), die Betragsvariante |d| nur mitberichtet. Nach dem
+  Eintrag "Am Code nachgesehen" oben derzeit NICHT Teil des A1-Berichts, Werkzeug auf Vorrat fuer
+  Variante B. Befund aus dem Unit-Test (synthetisch, 60 Seeds x 4 Grenzen = 240 Grenzen): unter der
+  Nullhypothese meldet eine einzelne Grenze in 4,2 Prozent eine Naht; die Regel "an mindestens einer von
+  vier Grenzen" hat ohne Mehrfachkorrektur entsprechend mehr Fehlalarme (HERLEITUNG, rund 15 Prozent bei
+  unabhaengigen Grenzen). Tests `tools/tests/test_round_block_probe.py`, `test_round_seam_metric.py`.
+- **Pflichtpunkte fuer M2 aus A1 und S0 (2026-12-02, Nutzer: *"beruecksichtigen die agenten auch die
+  zuweisung der entsprechenden koepfe im tiling?"*):** S0 bewertet die Abschluesse ueber
+  `value_select_win_prob` (self_play.rs:2857) mit demselben `net.eval` wie die Suche und liest `value`
+  (Runde 1-4, self_play.rs:3058). A1 waehlt den Block im Graphen ueber die Runde im Flachvektor; die
+  S0-Endzustaende einer Runde r tragen round_number r (HERLEITUNG aus dem Ablauf, nicht am Code geprueft),
+  alle von S0 verglichenen Abschluesse liegen in derselben Runde, also keine Naht innerhalb der S0-Wahl.
+  Gebaut und getestet ist das nur im ONNX-Pfad. M2 muss deshalb (a) die Rundenbloecke im NATIVEN
+  Entity-Pfad (`MOSAIC_ENTITY_NATIVE=1`, Linienpfad) fuer Suche UND S0 abbilden und (b) S0 dieselbe Groesse
+  lesen lassen wie das Suchblatt (E[u] nach par.4j statt der Umrechnung von `value` in P(Sieg)).
+- **Bau M2 (2026-12-02, Agent, nicht committet):** Margin-Kopf im nativen Entity-Pfad
+  (`MOSAIC_ENTITY_NATIVE=1`). **Exportformat:** dem Bestand gefolgt, die Gewichte kommen weiter aus
+  derselben ONNX-Datei, keine neuen Exportfelder. Die Puffer `margin_k_range`, `margin_residual`,
+  `margin_leaf_mode` sind im ONNX zu Initializern gefaltet (am Graphen von mixsub4, rblocksleaf und
+  marginend geprueft): `x = Add(k[1,111], Mul(m_now, r))` mit r = 1 (Rest) bzw. 0 (End), `value =
+  2 Where(c, value_p, value_eu) - 1` mit Bool-Bedingung c (true = P). **Gebaut:**
+  `engine/src/entity_infer.rs`: Bool-Initializer werden gelesen statt als Fehler gewertet (:602, in
+  `OnnxWeights::load`), Graph-Fakten des Kopfs (:616, :729), `MarginHead::from_weights` (:829) mit
+  Pruefungen (Ausgang `margin_logits`, K = Breite von `value_head.2`, r in {0, 1}, A1 nur mit
+  `margin_leaf_logits`; A2/feed wird abgelehnt), Rechnung nach `Mosaic2DNet._margin_value`:
+  m_now und Runde aus dem Flachvektor (:887, :894, Rundung zur geraden Zahl wie ONNX `Round`), V_P und
+  V_EU (:901), A1-Auslesung (`margin_forward`, :1199: Zeilen der Runde r = 1..4 laufen durch Block r,
+  sonst Hauptausgang), `value` = 2 V - 1 nach dem eingebackenen Blattwert (:993). Neue Felder
+  `EntityOutput::margin` (`MarginValues`: value_p, value_eu, value_p_main, value_eu_main, round_block,
+  :526). `engine/src/net.rs`: `native_outputs_for` (:941), Lade-Selbstpruefung bei Netzen mit Bloecken
+  um zwei Eingabebloecke mit Runden 1..5 erweitert (:1013), Testhilfe `tract_named_outputs_for_test`
+  (:1483). `engine/src/lib.rs:792` neue Python-Funktion `entity_native_eval_json`. `self_play.rs:2846`
+  nur Dokumentation. **S0 (Punkt (b) oben):** am Code gibt es keine Umrechnung von `value` in P(Sieg):
+  `value_select_win_prob` liest `(value + 1) / 2` (self_play.rs:2857 vor dem Bau), und das ist beim
+  Margin-Kopf genau V nach dem eingebackenen Blattwert, inklusive des Blocks der Runde, also dieselbe
+  Groesse wie das Suchblatt (`value_to_win_prob`, net_mcts.rs:3814, vor Kalibrierung und Blend); in tract
+  waehlt der Graph, nativ jetzt `margin_forward`. Deshalb keine Codeaenderung an S0, nur der Test unten.
+  **Befund dazu (wichtig fuer M3):** alle bisherigen Margin-Netze sind mit Blattwert P trainiert und
+  exportiert (`margin_leaf_mode: "p"` in den Manifesten von mixsub4-s1 und rblocksleaf-s1, in den Rezepten
+  m1bc, rblocks, vwsweep; Bool-Bedingung true in allen drei geprueften ONNX). Suche UND S0 lesen bei
+  diesen Netzen also P(x > 0), nicht E[u]; der Standard nach dem Grundsatzentscheid (b) braucht ein
+  Artefakt mit Blattwert eu (Training mit `--margin-leaf-mode eu` oder ein Export, der den Puffer
+  ueberschreibt; `export_onnx.py` wird von train.py importiert und blieb waehrend der laufenden Kette
+  unangetastet). **Koordinator nachgeprueft (2026-12-02):** der Blattwert ist ein reiner Auslese-Puffer
+  (`neural_net.py:2185`, `torch.where(self.margin_leaf_mode == 0, v_p, v_eu)`); der Trainingsverlust
+  haengt nicht davon ab, nur die Brier-Auswahl der Checkpoints und die Val-Ausgabe (train.py:1044). Ein
+  E[u]-Artefakt braucht also KEIN neues Training: Puffer beim Export auf eu stellen. Die Offline-Werte fuer
+  E[u] (U-Brier, par.4l) sind auf denselben Netzen schon gemessen. Nach dem Grundsatzentscheid (b) ist eu
+  fuer M3 gesetzt; offen ist nur der Bau des Export-Schalters (nach Ende der Kette). **Tests (ausgefuehrt):** voller `cargo test --release` (inkl.
+  examples/benches) 940 gruen, 0 rot, 27 ignoriert; die beiden Test-Umgebungsvariablen des Dumps sind in
+  `knob_registry.rs` registriert, `docs/knobs.md` neu generiert. Wheel-DATEI gebaut
+  (`engine/target/wheels/`), NICHT installiert. entity_infer 10 von 10 gruen, davon 4 mit `--ignored` (Modelle aus models/,
+  nicht getrackt): `margin_native_matches_tract_on_real_nets` (mixsub4-s1, rblocksleaf-s1, marginend-s1;
+  synthetische Zeilen mit Runden 0..6 plus Spielzustaende R1-R5; nativ gegen gleichnamige
+  tract-Ausgaenge, Toleranz 1e-3 wie die Lade-Selbstpruefung; gemessene max. Abweichung value 1,9e-6,
+  value_p/value_eu unter 1e-6, value_*_main 5,4e-7), `s0_reads_the_round_block_of_the_leaf`
+  (rblocksleaf: Block r in R1-R4, Hauptausgang in R5, S0-Wert = Blatt-V auf 1e-6, mindestens ein Block
+  weicht vom Hauptausgang ab), `margin_values_match_hand_computation`, `flat_readers_round_like_torch`.
+  **WDL bitgleich:** `dump_native_outputs_for_bit_comparison` (g1k_brierbest, 64 Zeilen, Batch 1 und 8,
+  f32-Bits) vor und nach dem Bau gelaufen, Dateien byte-gleich. **NICHT ausgefuehrt:** Paritaet gegen
+  PyTorch auf den Checkpoints mixsub4-s1_ep2, rblocksleaf-s1_ep3 und g1k_brierbest
+  (`tools/probes/entity_native_margin_parity.py`, braucht das neue Wheel), Anker-Invarianz nach dem
+  Wheel-Einbau, Arena.
+  **Nachgeholt (Koordinator, 2026-12-02, nach Ende der Trainingskette):** Wheel neu gebaut (M2 plus Rust-Teil
+  Ast C, `PREREG_entity_search_generations.md` par.4m) und installiert. Paritaet nativ gegen PyTorch
+  (`entity_native_margin_parity.py`, 600 Korpus-Zustaende, 465 Drafting / 135 Tiling; die Runde je Zustand
+  schreibt das Werkzeug nicht mit, die Rundenabdeckung der Bloecke belegt nur der Rust-Test oben): BESTANDEN
+  fuer mixsub4-s1_ep2 (max. Abweichung value 2,6e-6), rblocksleaf-s1_ep3 (3,1e-6, value_*_main unter 1,6e-6)
+  und g1k_brierbest (WDL, 2,1e-6), Artefakt `entity_native_margin_parity.json`. Anker-Invarianz hv4_anchor:
+  Drift GRUEN (`anchor_drift_live_wheel_20261202.json`, neue Record-Felder additiv ignoriert) und
+  Konservierung GRUEN (`anchor_conservation_20261202.json`), je 1.763 Schritte Feld fuer Feld gleich.
+  Export-Schalter fuer den Blattwert gebaut: `export_onnx.py --margin-leaf-mode eu` stellt den Puffer um und
+  schreibt `alphazero_<version>_leafeu.onnx` (an mixsub4-s1_ep2 geprueft: value = 2 value_eu - 1 exakt).
 **Messgroessen:** auf dem festen Tessa-Val-Satz getrennt Policy-Fehler (Policy-Val) und Brier je Runde
 gegen den reinen Ausgang, gepaart gegen den Bestand (0,2) mit Datei-Bootstrap, Seeds gepoolt.
 **Wahl (Regel):** liegen die Minima von Policy-Fehler und Brier im selben Gewichtsbereich, dieser
@@ -661,3 +916,290 @@ dort kostet die Stichprobe nur Beispiele, ohne zu entkorrelieren, was sich lohnt
 rundengewichteten Form in par.4k: frueh weniger, spaet voll. Ein q je Runde (klein in R1/R2, 1 in R5) ist
 eine naheliegende Form, NICHT registriert. **Naechster Schritt nach par.4j:** Kombination M1b x M1c als
 eine Aenderung, mixflat plus sub4 (der tragende M1c-Arm), 2 Seeds, 4 Epochen; Messung gegen mixflat ep1.
+**Kombination M1b x M1c (registriert 2026-12-01, VOR dem Lauf; Nutzer: *"Ja, starten"*):** Arm `mixsub4` =
+lambda 0,5 in allen Runden (mixflat) plus q = 1/4 (sub4), sonst Rezept M1c (4 Epochen, lr_t_max 12), 2
+Seeds; Rezept `models/entity_margin_m1bc.recipe.json`, Kette `tools/chains/entity_margin_m1bc.ps1`.
+**Regel:** die Kombination traegt, wenn ihr bestes Epochen-Checkpoint (gepoolter Brier R1-R5) gegen mixflat
+ep1 in keiner Runde signifikant schlechter und in mindestens einer signifikant besser ist (Brier oder
+U-Brier, Datei-Bootstrap wie par.10.28); sonst bleibt mixflat ep1 die Kandidatenform fuer M3. Dazu die
+M1-Regel gegen g1 und die Kalibrierungs-Steigung je Runde.
+**q je Runde (registriert 2026-12-01, VOR dem Lauf; Nutzer: *"mach ein q je Runde, in R5 q = 1. im sinne
+von runde 1 und 2 sub4, runde 3 sub2, runde 4 q=1 und runde 5 q=1"*):** Grund: par.10.29, die Stichprobe
+hilft frueh und kostet R5. **Form:** `--margin-value-subsample-q-by-round 0.25,0.25,0.5,1,1`, gezogen je
+Gruppe (Partie, Runde), sonst wie M1c (deterministisch aus Gruppe, Epoche, Seed; keine Hochskalierung);
+`margin_dist.value_subsample_mask_by_round`, Test `test_subsample_by_round`; ohne Flag bitgleich. Gebaut
+waehrend der laufenden mixsub4-Kette (deren Seed 2 liest den neuen train.py-Stand, Verhalten ohne das
+neue Flag unveraendert). **Arm `mixqr`:** Beimischung lambda 0,5 (mixflat) plus q je Runde, 4 Epochen,
+lr_t_max 12, 2 Seeds; Rezept `models/entity_margin_mixqr.recipe.json`, Kette
+`tools/chains/entity_margin_mixqr.ps1`, Start nach der mixsub4-Kette. **Regel:** wie die Kombination:
+traegt, wenn das beste Epochen-Checkpoint gegen mixflat ep1 in keiner Runde signifikant schlechter und in
+mindestens einer signifikant besser ist; zusaetzlich berichtet gegen mixsub4.
+**Zusatz-Kennzahl (Nutzer 2026-12-01: *"das sollte dem brierbest in epoche 1 entgegen wirken"*):** je Arm
+die Epoche des Brier-Minimums (gepoolt R1-R5) und der Brier-Verlauf ueber die Epochen, je Runde. Stand
+vorher (par.10.28/10.29): rest und mixflat Minimum in Epoche 1 (von 2), sub4 und sub16 in Epoche 2 (von 4).
+Erwartung (Annahme): bei mixqr wandert das Minimum spaeter und der Anstieg danach ist flacher, vor allem
+in R1/R2.
+
+### par.10.30 Ast M: Kombination mixsub4 traegt, bestes Checkpoint bisher, Minimum in Epoche 2 (2026-12-01; Koordinator)
+
+**Laeufe:** Arm `mixsub4` (lambda 0,5 plus q = 1/4), 2 Seeds, 4 Epochen, Kette
+`tools/chains/entity_margin_m1bc.ps1`, Manifeste `models/manifest_train_entity-marginmixsub4*`.
+**Auswertung:** `checkpoint_val_eval.py --margin-fields` (CPU, 8 Threads, neben dem mixqr-Training,
+Laufzeit gebremst), Artefakte `entity_margin_mixsub4_eval_eu.json`, `_analysis.json`, `_eu_metric.json`;
+Vergleich gegen mixflat ep1 mit eigenem Skript auf den Artefakt-Summen (Bootstrap-Seed 20261201, 1000
+Ziehungen, Block Val-Datei). Grundmenge, n, Einheit wie par.10.28.
+
+Gepoolter Brier R1-R5 je Epoche: 0,19736 / **0,19603** / 0,19696 / 0,19894 (mixflat ep1 0,19654, rest ep1
+0,19753). Bestes Checkpoint ep2 gegen mixflat ep1: R1 +0,00012, R2 +0,00006, R3 -0,00048, R4 -0,00062,
+R5 -0,00190 [-0,00316; -0,00075] (+).
+
+- **Regel der Kombination:** keine Runde schlechter, R5 signifikant besser: **die Kombination traegt.**
+- **M1-Regel gegen g1 (ep2):** R1 +0,00127, R2 +0,00096 (beide nicht signifikant), R4 -0,00437 (+), R5
+  -0,00564 (+): besteht. Kandidatenform fuer M3 ist damit mixsub4 ep2 statt mixflat ep1.
+- **Brier-Minimum:** Epoche 2 von 4 (mixflat: Epoche 1 von 2). Kalibrierung (Platt-Steigung gepoolt) ep1
+  0,935, ep2 0,872, ep3 0,822, ep4 0,746 (g1 0,889).
+- **U-Brier (roh E[u]) ep2 gegen g1:** R1 +0,00242 (*), R4 -0,00307 (+), R5 -0,00388 (+), gepoolt -0,00057
+  (n.s.); Steigung R1 0,63 wie mixflat. Die Stichprobe aendert die fruehe Kalibrierung des E[u] nicht.
+
+**Lesart (Herleitung):** der Gewinn gegen mixflat liegt in R5, nicht in R1/R2: die laengere Laufzeit (4
+Epochen) nutzt R5 aus, waehrend die Stichprobe das fruehe Auswendiglernen bis Epoche 2 aufhaelt. mixqr
+(laeuft) prueft, ob q = 1 in R4/R5 das noch verbessert.
+
+### par.10.31 Ast M: q je Runde (mixqr) traegt nicht, fruehe Runden deutlich schlechter (2026-12-01; Koordinator)
+
+**Laeufe:** Arm `mixqr` (lambda 0,5 plus q je Runde 0,25/0,25/0,5/1/1), 2 Seeds, 4 Epochen, Kette
+`tools/chains/entity_margin_mixqr.ps1`; Anteil gezaehlter Wertzeilen Epoche 1: 59,2 Prozent (Trainingslog).
+**Auswertung:** `checkpoint_val_eval.py --margin-fields` (GPU), Artefakte `entity_margin_mixqr_eval_eu.json`,
+`_analysis.json`, `_eu_metric.json`; Vergleich mit eigenem Skript wie par.10.30. Grundmenge, n, Einheit wie
+par.10.28.
+
+Gepoolter Brier je Epoche: **0,19766** / 0,19947 / 0,20525 / 0,20923 (mixsub4 ep2 0,19603, mixflat ep1
+0,19654). Bestes Checkpoint ep1 gegen mixflat ep1: R1 +0,00382 (*), R2 +0,00305 (*), R3 +0,00140 (*), R4
++0,00007, R5 -0,00372 (+); gegen mixsub4 ep2: R1 +0,00370 (*), R2 +0,00298 (*), R3 +0,00188 (*), R5 -0,00182 (+).
+
+- **Regel:** R1-R3 signifikant schlechter als mixflat: **traegt nicht.** Bester Arm bleibt mixsub4 ep2.
+- **Brier-Minimum in Epoche 1**, danach steiler Anstieg in R1-R4; R5 dagegen ep2 -0,01077 gegen g1, der
+  beste R5-Wert aller Arme.
+- **Kalibrierung:** Platt-Steigung gepoolt ep1 0,827 (mixsub4 ep2 0,872); E[u]-Steigung R1 ep1 0,51
+  (mixsub4 ep2 0,63). Der Kopf ist frueh UEBERZUVERSICHTLICHER als ohne q je Runde.
+
+**Lesart (Herleitung, nicht gemessen):** ein q je Runde ist zugleich ein Gewicht je Runde, weil der Nenner
+des Wertverlusts die maskierte Gewichtssumme ist. Der Anteil von R1+R2 an den gezaehlten Wertzeilen sinkt
+von rund 38 auf rund 16 Prozent (Rundenanteile aus der Zaehlsonde, Grundmenge 3,84 Mio. Zeilen, NICHT exakt
+das Trainingsfenster); der geteilte Kopf wird auf die scharfen, fast entschiedenen Verteilungen von R4/R5
+abgestimmt und traegt diese Schaerfe in die fruehen Runden. Die gleichmaessige Stichprobe (mixsub4) laesst die
+Rundenmischung unveraendert. Ein Baufehler ist NICHT ausgeschlossen: die Gleichwertigkeit von q je Runde mit
+fuenfmal 0,25 und dem skalaren q = 0,25 ist im Training nicht geprueft (nur Unit-Test der Anteile).
+**Rueckwirkung auf par.4k (Konsumenten):** "selbstregelnd je Runde" senkt nach Erwartung genau das
+Gewicht von R1 und koennte denselben Effekt erzeugen; Pruefgroesse dort ausdruecklich die
+Kalibrierungs-Steigung je Runde. A1/A2: die Bloecke uebernehmen das q der Basisform, die jetzt mixsub4 ist
+(gleichmaessig 1/4), nicht q je Runde.
+**Pruefung Baufehler (2026-12-01, Nutzer: *"pruef das noch"*):** (a) Maskenebene, GEPRUEFT:
+`tools/probes/subsample_mask_equivalence_probe.py` auf dem Trainings-Monolithen (3.609.480 Zeilen, 18.500
+Partien, 3.535.511 Wertzeilen; Seeds 1/2 x Epochen 0-3), Artefakt `subsample_mask_equivalence.json`.
+Skalar q = 0,25 und q je Runde 5 x 0,25 ziehen je Runde 0,2499-0,2503 bzw. 0,2500 der Wertzeilen, die
+Rundenmischung des Verlusts ist identisch (R1-R5 0,160/0,224/0,225/0,221/0,170, gleich wie ohne Stichprobe).
+mixqr zieht exakt 0,25/0,25/0,5/1/1 und verschiebt die Mischung auf 0,067/0,094/0,188/0,369/0,283: R1+R2
+fallen von 38,4 auf 16,1 Prozent (bestaetigt die Herleitung oben, jetzt auf dem Trainingsfenster selbst).
+(b) Trainingsebene, GEPRUEFT: Pruefarm `mixq4r` (wie mixsub4, Stichprobe ueber den Pfad q je Runde mit 5 x
+0,25), Seed 1, Rezept `models/entity_margin_mixq4r_check.recipe.json`, Artefakt `entity_margin_mixq4r_eval.json`
+(CPU neben dem selfreg-Training). Gepoolter Brier je Epoche mixq4r s1 0,19805 / 0,19622 / 0,19711 / 0,19722
+gegen mixsub4 s1 0,19761 / 0,19566 / 0,19799 / 0,19873; Minimum bei beiden in Epoche 2. Differenz ep2 je
+Runde R1 +0,00072, R2 +0,00159 (*), R3 +0,00017, R4 +0,00067, R5 -0,00063; zum Vergleich die Seed-Streuung
+mixsub4 s2 minus s1 in ep2: R1 +0,00122, R2 +0,00245, R3 +0,00142, R4 -0,00086, R5 -0,00096. Die Abweichungen
+liegen in der Groesse der Seed-Streuung (andere Ziehungen wirken wie ein anderer Seed). **Kein Baufehler:**
+der Einbruch von mixqr kommt aus den Werten 0,25/0,25/0,5/1/1, nicht aus dem Pfad.
+
+### par.10.32 Ast M: selbstregelnde Gewichte (je Kopf, je Runde) tragen nicht (2026-12-02; Koordinator)
+
+**Laeufe:** Arme `selfregheads` und `selfregrounds` (Basis mixsub4, `--loss-weighting uncertainty_heads` bzw.
+`uncertainty_heads_rounds`), je 2 Seeds, 4 Epochen, Kette `tools/chains/entity_margin_selfreg.ps1`.
+**Gelernte Gewichte (Manifeste, epoch_history, Seed 1; Seed 2 gleich auf 3 Stellen):** Wert 0,120 / 0,121 /
+0,122 / 0,123 (Start 0,2), Punkte und Gegnerpunkte 1,01 / 2,02 / 3,88 / 7,03 (Start 0,5) je Epoche 1-4. Je
+Runde (selfregrounds) R1-R5 nach Epoche 4: 0,115 / 0,118 / 0,121 / 0,126 / 0,137. Die Methode treibt das
+Gewicht gegen 1/(2 L); der Punkte-Kopf (MSE, L rund 0,07) laeuft damit gegen die Kreuzentropie des
+Margin-Kopfs (L rund 4,2) weg, wie beim Bau hergeleitet.
+**Auswertung:** `checkpoint_val_eval.py --margin-fields` (CPU, 8 Threads neben dem rblocks-Training,
+Laufzeit gebremst), Artefakt `entity_margin_selfreg_eval_eu.json`; Vergleich mit eigenem Skript gegen
+mixsub4 ep2 (Bootstrap wie par.10.30). Policy-Fehler = `policy_val_loss` (Kreuzentropie auf dem
+Tessa-Val-Satz, Mittel der Seeds, ohne Bootstrap).
+
+| Arm, bestes Checkpoint | Brier gepoolt | R1 | R2 | R3 | R4 | R5 | Policy |
+|---|---|---|---|---|---|---|---|
+| mixsub4 ep2 (Basis) | 0,19603 | | | | | | 1,3852 |
+| selfregheads ep2 | 0,19728 | +0,00032 | +0,00028 | +0,00009 | +0,00223 * | +0,00394 * | 1,3917 |
+| selfregrounds ep2 | 0,19787 | +0,00174 * | +0,00122 * | +0,00020 | +0,00225 * | +0,00448 * | 1,3915 |
+
+- **Regel par.4k:** beide Arme in R4/R5 signifikant schlechter als die Basis, selfregrounds auch in R1/R2;
+  Policy-Fehler je Epoche durchweg hoeher (Epoche 4: 1,3600 und 1,3612 gegen mixsub4 1,3407). **Beide tragen
+  nicht**, das Handgewicht bleibt.
+- **Je Runde:** die gelernte Staffelung ist schwach (R1 0,115 bis R5 0,137) und richtet sich nach dem
+  Restverlust; in R1/R2 wird der Kopf damit schlechter, wie in par.10.31 befuerchtet.
+
+**Lesart (Herleitung):** die Unsicherheits-Gewichtung vergleicht Verlustbetraege verschiedener Einheiten
+(Kreuzentropie ueber 111 Bereiche gegen MSE auf skalierten Punkten); das Gleichgewicht ist damit eine
+Einheitenfrage, kein Optimum. GradNorm (Ausweichform in par.4k) waere einheitenfrei, ist aber nicht
+registriert; der Sweep (laeuft nach A1/A2) beantwortet die Gewichtsfrage direkt.
+
+### par.10.33 Ast M: Rundenbloecke A1/A2 und A1-Sonde (2026-12-02; Koordinator)
+
+**Sonde A1-probe (par.4k (2)+(3)):** `tools/probes/round_block_probe.py` auf mixsub4 ep2, Seeds 1 und 2,
+GPU, 4 Epochen, Kette `tools/chains/entity_round_block_probe.ps1`; Artefakte
+`round_block_probe_mixsub4_s{1,2}.json` (Laufzeit 697 s Wanduhr je Seed, Seed 1). Pruefungen gruen
+(Rumpf unveraendert, Runde aus dem Flachvektor = Runde des Datensatzes auf allen Zeilen). Grundmenge:
+Pruefhaelfte (75 von 150 Val-Dateien), Zeilen R1-R4 mit endlichem M* und value_weights > 0, n = 28.520 /
+33.715 / 32.918 / 31.765 Zustaende R1-R4; Einheit: Block minus Hauptausgang desselben Checkpoints
+(gepaart), Datei-Bootstrap 1000 Ziehungen, * = CI ganz auf einer Seite. Zeile "fruehstopp_je_block"
+(Wahl auf der Auswahlhaelfte; beste Epoche R1/R2/R3/R4 = 4/3/1/1 Seed 1, 4/4/1/1 Seed 2):
+
+| Runde | E[u]-Steigung Haupt -> Block (s1 / s2) | dBrier s1 / s2 | dU-Brier s1 / s2 |
+|---|---|---|---|
+| R1 | 0,595 -> 1,006 * / 0,606 -> 0,973 * | -0,00189 / -0,00375 * | -0,00239 / -0,00368 * |
+| R2 | 0,704 -> 0,715 / 0,655 -> 0,681 * | -0,00021 / -0,00170 * | -0,00029 / -0,00134 * |
+| R3 | 0,794 -> 0,845 * / 0,785 -> 0,826 * | -0,00092 / -0,00107 | -0,00076 / -0,00100 * |
+| R4 | 0,910 -> 0,919 * / 0,915 -> 0,920 * | +0,00019 / -0,00005 | +0,00007 / -0,00003 |
+
+- **Vorhersage (par.4k (2)) bestaetigt:** die R1-Steigung steigt von rund 0,6 auf rund 1,0. Die fruehe
+  Ueberzuversicht sitzt im geteilten Kopf, nicht im Rumpf; A1 und A2 behalten ihre Begruendung. Die
+  Hauptausgangs-Steigung 0,60 (statt 0,63 in par.10.30) ist die andere Grundmenge (Pruefhaelfte statt
+  ganzer Val-Satz), keine Abweichung.
+- Der R1-Block erreicht sein Minimum erst in der letzten Epoche (beide Seeds); R3/R4 schon in Epoche 1.
+  Ohne Fruehstopp sind R3/R4 leicht schlechter als mit (Steigung flacher als der Hauptausgang).
+
+**Kaltstart-Arme (par.4k):** `rblocksleaf` (A1) und `rblocksfeed` (A2), Rezept
+`models/entity_margin_rblocks.recipe.json` (Basis mixsub4), je 2 Seeds, 4 Epochen, Kette
+`tools/chains/entity_margin_rblocks.ps1`. Auswertung `checkpoint_val_eval.py --margin-fields` (CPU, 8
+Threads neben der Sonde auf der GPU, Laufzeit 1502 s, gebremst), Artefakte
+`entity_margin_rblocks_eval_eu.json`, `entity_margin_rblocks_eu_metric.json`. Gemessen ist der Wert, den die
+Suche liest (A1: Block der Runde in R1-R4, Hauptausgang in R5; A2: Hauptausgang). Grundmenge ganzer
+Tessa-Val-Satz (150 Dateien), Seeds gepoolt, Differenz gegen mixsub4 ep2, Datei-Bootstrap 1000 Ziehungen
+Seed 20261201; * = signifikant schlechter, + = signifikant besser.
+
+**Baukontrolle (par.4k (4)):** NICHT bitgleich. Der Hauptausgang von A1 ep2 korreliert mit mixsub4 ep2
+gleichen Seeds zu 0,946 / 0,949 (V_P, Seed 1 / 2), A2 zu 0,932 / 0,930; die Erzeugung der Bloecke
+verschiebt also den Zufallsstrom (Herleitung: Bloecke werden zuletzt erzeugt, ziehen aber vor Mischung und
+Stichprobe aus demselben Generator; nicht am Code geprueft). Brier des A1-Hauptausgangs ep2 minus Basis je
+Runde: Seed 1 +0,0018 / +0,0020 / +0,0001 / -0,0002 / -0,0016, Seed 2 -0,0011 / +0,0007 / -0,0005 / -0,0002
+/ +0,0003; Seed-Streuung der Basis (mixsub4 s2 minus s1) +0,0012 / +0,0025 / +0,0014 / -0,0009 / -0,0010.
+Damit innerhalb der Seed-Streuung: Kontrolle nach dem Wortlaut bestanden, aber die Arm-Vergleiche gegen
+mixsub4 sind effektiv Vergleiche ueber verschiedene Zufallsstroeme, nicht gepaart.
+
+| Arm, Checkpoint | Brier gepoolt | dBrier R1 | R2 | R3 | R4 | R5 | Policy |
+|---|---|---|---|---|---|---|---|
+| mixsub4 ep2 (Basis) | 0,19603 | | | | | | 1,3852 |
+| A1 rblocksleaf ep2 | 0,19571 | | | | | | 1,3858 |
+| A1 rblocksleaf ep3 (bestes) | 0,19548 | -0,00113 | +0,00067 | -0,00083 | +0,00067 | -0,00278 + | 1,3539 |
+| A2 rblocksfeed ep2 (bestes) | 0,19641 | +0,00043 | -0,00015 | +0,00026 | +0,00189 * | -0,00074 | 1,3874 |
+
+dU-Brier gegen die Basis (eigenes Skript, Definition wie `eu_offline_metric.py`, Basis-Werte damit
+identisch): A1 ep3 -0,00170 / +0,00057 / -0,00016 / +0,00035 / -0,00225 + (R1-R5); A1 ep4 -0,00302 + /
++0,00132 / +0,00185 * / +0,00190 * / -0,00238 +; A2 ep2 +0,00043 / +0,00018 / +0,00038 / +0,00114 * /
+-0,00036.
+
+- **A2 traegt nicht:** am besten Checkpoint R4 in Brier und U-Brier signifikant schlechter, Policy +0,0022.
+- **A1 besteht die Regel par.4k nach dem Wortlaut** (ep3: keine Runde schlechter, R5 besser in Brier und
+  U-Brier). **Der tragende Punkt ist aber nicht den Bloecken zuzurechnen:** R5 liest in A1 den
+  Hauptausgang, den die Bloecke nicht beruehren; der Vorsprung dort ist Epochen- und Zufallsstrom-Effekt
+  (A1 ep3 gegen Basis ep2, nicht gepaart). In den Blockrunden R1-R4 ist kein Unterschied signifikant.
+- **Zielkonflikt der Epochen:** im Kaltstart wird der R1-Block mit jeder Epoche besser (U-Brier R1 gegen
+  Basis ep2/ep3/ep4: +0,00007 / -0,00170 / -0,00302 +), waehrend R3/R4 ab Epoche 3 schlechter werden; das
+  beste Checkpoint des Rumpfs (ep2) und das beste des R1-Blocks (ep4) fallen auseinander. Die Sonde (Rumpf
+  ep2 eingefroren, Bloecke je eigenes Minimum) loest genau diesen Konflikt und ist gepaart; als Arm ist
+  diese Form NICHT registriert (par.4k (2): Diagnose, ersetzt den Kaltstart-Arm nicht). Nutzer-Entscheid.
+
+### par.10.34 Ast M: Sweep des Wertgewichts, 0,2 bleibt (2026-12-02; Koordinator)
+
+**Laeufe:** Arme `vw01` (VALUE_WEIGHT 0,1) und `vw05` (0,5), Rezept `models/entity_margin_vwsweep.recipe.json`
+(Basis mixsub4, sonst unveraendert, Punkte-Gewicht 0,5), je 2 Seeds, 4 Epochen (statt der 2 aus par.4k, wie
+alle Ast-M-Arme seit M1b), Kette `tools/chains/entity_margin_vwsweep.ps1`. Auswertung
+`checkpoint_val_eval.py --margin-fields` (CPU, 8 Threads neben dem Training von Teil 2, gebremst), Artefakt
+`entity_margin_vwsweep1_eval_eu.json`; Vergleich wie par.10.33 (Seeds gepoolt, gegen mixsub4 ep2 = Gewicht
+0,2, Datei-Bootstrap 1000 Ziehungen, * schlechter, + besser). Policy = `policy_val_loss`, Mittel der Seeds.
+
+| Gewicht | Brier gepoolt ep1 / ep2 / ep3 / ep4 | Policy ep1 / ep2 / ep3 / ep4 |
+|---|---|---|
+| 0,1 (vw01) | 0,19946 / 0,19686 / 0,19650 / 0,19700 | 1,4527 / 1,3804 / 1,3508 / 1,3338 |
+| 0,2 (mixsub4, par.10.30) | ep2 0,19603 | 1,4586 / 1,3852 / 1,3560 / 1,3407 |
+| 0,5 (vw05) | 0,19587 / 0,19720 / 0,20322 / 0,20886 | 1,4840 / 1,4091 / 1,3828 / 1,3700 |
+
+Je Runde am besten Brier-Checkpoint, gegen mixsub4 ep2 (dBrier; dU-Brier in Klammern):
+- vw01 ep3: R1 -0,00053 (-0,00006) | R2 +0,00004 (+0,00031) | R3 +0,00064 (+0,00069) | R4 +0,00112
+  (+0,00076) | R5 +0,00111 * (+0,00090 *).
+- vw05 ep1: R1 -0,00167 + (-0,00148 +) | R2 -0,00123 (-0,00105) | R3 +0,00053 (+0,00012) | R4 +0,00051
+  (+0,00040) | R5 +0,00127 (+0,00151 *).
+
+**Zwischenbefund:** der Policy-Fehler faellt mit kleinerem Wertgewicht in jeder Epoche (0,1 unter 0,2 unter
+0,5); der Wertkopf lernt mit 0,5 frueher (bestes Checkpoint ep1, R1 besser) und ueberanpasst danach schnell
+(ep4 0,20886), mit 0,1 spaeter und ohne 0,2 zu erreichen. Beide Punkte sind in R5 schlechter als 0,2. Die
+Wahl nach der Regel par.4k (Minima von Policy-Fehler und Brier) folgt nach Teil 2 (0,05, 1,0).
+
+**Teil 2 (0,05 und 1,0):** Arme `vw005`, `vw10`, gleiches Rezept, Kette `tools/chains/entity_margin_vwsweep2.ps1`,
+Artefakt `entity_margin_vwsweep2_eval_eu.json` (CPU neben dem Training der lambda-Arme, gebremst).
+
+| Gewicht | Brier gepoolt ep1 / ep2 / ep3 / ep4 | Policy ep1 / ep2 / ep3 / ep4 |
+|---|---|---|
+| 0,05 (vw005) | 0,20404 / 0,19927 / 0,19780 / 0,19766 | 1,4491 / 1,3776 / 1,3474 / 1,3314 |
+| 1,0 (vw10) | 0,19614 / 0,20091 / 0,21273 / 0,21667 | 1,5318 / 1,4596 / 1,4343 / 1,4219 |
+
+- vw005 ep4: R1 +0,00094 (+0,00090) | R2 +0,00062 (+0,00082) | R3 +0,00048 (+0,00125) | R4 +0,00256 *
+  (+0,00218 *) | R5 +0,00414 * (+0,00386 *).
+- vw10 ep1: R1 -0,00158 + (-0,00144 +) | R2 -0,00016 (-0,00013) | R3 +0,00109 (+0,00046) | R4 +0,00107
+  (+0,00082) | R5 -0,00011 (+0,00053).
+
+**Ganze Reihe, je Gewicht am besten Brier-Checkpoint (das Checkpoint, das die Linie nehmen wuerde):**
+
+| Gewicht | 0,05 | 0,1 | 0,2 | 0,5 | 1,0 |
+|---|---|---|---|---|---|
+| Checkpoint | ep4 | ep3 | ep2 | ep1 | ep1 |
+| Brier gepoolt | 0,19766 | 0,19650 | 0,19603 | 0,19587 | 0,19614 |
+| Policy | 1,3314 | 1,3508 | 1,3852 | 1,4840 | 1,5318 |
+| Runden signifikant schlechter als 0,2 (Brier/U-Brier) | R4, R5 | R5 | Basis | R5 (nur U-Brier) | keine |
+
+**Wahl nach par.4k:** die Minima liegen an entgegengesetzten Enden (Policy-Fehler faellt monoton mit dem
+Gewicht in jeder Epoche, Brier gepoolt am niedrigsten bei 0,5, praktisch flach zwischen 0,2 und 1,0).
+Damit gilt der Pareto-Teil der Regel. Lesart, weil fuer den Policy-Fehler kein Bootstrap vorliegt und die
+Signifikanz des Briers nur gegen den Bestand 0,2 gemessen ist (Messgroessen par.4k: "gepaart gegen den
+Bestand"): ein Punkt loest 0,2 ab, wenn er gegen 0,2 in keiner Runde signifikant schlechter ist und den
+Policy-Fehler nicht verschlechtert. 0,05 und 0,1 sind in R5 (0,05 auch R4) signifikant schlechter; 0,5 in
+R5 (U-Brier) und mit deutlich hoeherem Policy-Fehler; 1,0 ist in keiner Runde schlechter und in R1 besser,
+hat aber am Brier-besten Checkpoint (ep1) einen um 0,147 hoeheren Policy-Fehler (Vorrang Policy). **0,2
+bleibt.** Die Policy-Vorteile der kleinen Gewichte sind bei gleicher Epoche klein (0,1 gegen 0,2: -0,005
+bis -0,007, rund 0,4 Prozent; ohne CI), und sie werden mit R5 bezahlt.
+**Nebenbefund:** hohe Gewichte bringen in Epoche 1 einen signifikant besseren R1-Wert (0,5 und 1,0); das ist
+dieselbe Richtung wie die Rundenbloecke (par.10.33): R1 braucht mehr Wertlernen, als der geteilte Kopf bei
+0,2 bekommt, der Rest des Kopfs verkraftet es nicht. Die Bloecke loesen das ohne Policy-Kosten.
+
+### par.10.35 Ast M: lambda 0,3 loest mixsub4 ab (2026-12-02; Koordinator)
+
+**Laeufe:** Arme `lam03` und `lam07` (wie mixsub4, lambda 0,3 bzw. 0,7 in allen Runden), je 2 Seeds, 4 Epochen,
+Kette `tools/chains/entity_margin_lamvar.ps1`. Auswertung `checkpoint_val_eval.py --margin-fields` auf der GPU
+(Maschine sonst frei; mixsub4 ep2 im selben Lauf liefert gepoolt 0,19603 wie die CPU-Auswertungen), Artefakte
+`entity_margin_lamvar_eval_eu.json`, `entity_margin_lamvar_eu_metric.json`. Vergleich wie par.10.33 (Seeds
+gepoolt, gegen mixsub4 ep2, Datei-Bootstrap 1000 Ziehungen, * schlechter, + besser).
+
+| Arm | Brier gepoolt ep1 / ep2 / ep3 / ep4 | Policy ep1 / ep2 / ep3 / ep4 |
+|---|---|---|
+| lam03 | 0,19735 / **0,19559** / 0,19614 / 0,19739 | 1,4582 / 1,3845 / 1,3553 / 1,3392 |
+| mixsub4 (lambda 0,5) | ep2 0,19603 | 1,4586 / 1,3852 / 1,3560 / 1,3407 |
+| lam07 | 0,19722 / 0,19621 / 0,19788 / 0,20078 | 1,4583 / 1,3855 / 1,3564 / 1,3403 |
+
+Je Runde am besten Checkpoint (beide ep2), dBrier (dU-Brier):
+- lam03: R1 -0,00058 + (-0,00041) | R2 -0,00043 (-0,00030) | R3 -0,00061 (-0,00050) | R4 -0,00014 (-0,00026) |
+  R5 -0,00046 (-0,00031).
+- lam07: R1 +0,00034 (+0,00036) | R2 +0,00042 (+0,00050) | R3 -0,00020 (+0,00010) | R4 +0,00069 (+0,00046) |
+  R5 -0,00052 (-0,00036 +).
+
+Kalibrierungs-Steigung von E[u] (u_real auf E[u], par.4l) R1-R5: lam03 0,653 / 0,761 / 0,838 / 0,927 / 1,033;
+mixsub4 0,633 / 0,749 / 0,825 / 0,922 / 1,028; lam07 0,625 / 0,739 / 0,816 / 0,908 / 1,021. Brier-Minimum bei
+allen drei in Epoche 2.
+
+- **Regel (par.4j, lambda-Variation):** lam03 ep2 ist in keiner Runde signifikant schlechter und in R1 (Brier)
+  signifikant besser. **lam03 loest mixsub4 als Basis ab**; neues bestes Checkpoint (gepoolt 0,19559),
+  Policy-Fehler gleich (-0,0008). lam07 loest nicht ab (keine Runde besser im Brier).
+- Die Abstaende sind klein, die CIs aber eng: Vermutung (HERLEITUNG, nicht geprueft), dass die Laeufe bei
+  gleichem Seed denselben Zufallsstrom haben (lambda aendert nur das Ziel) und der Vergleich damit faktisch
+  gepaart ist, anders als bei A1/A2 (par.10.33).
+- **Rand der Reihe:** Brier, U-Brier und Steigung verbessern sich monoton von 0,7 ueber 0,5 nach 0,3; das
+  Optimum kann unter 0,3 liegen. lambda 0,3 ist damit VORLAEUFIG; ein Punkt darunter (z.B. 0,1) ist nicht
+  registriert (Nutzer-Entscheid). Folgen fuer schon registrierte Laeufe: A1-Sonde, Sweep und A1/A2 stehen
+  auf der Basis lambda 0,5; ihre Befunde sind Vergleiche gegen diese Basis.

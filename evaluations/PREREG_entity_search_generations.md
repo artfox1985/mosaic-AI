@@ -267,6 +267,74 @@ sechs Standard-Kennzahlen, dazu Chip-Komplettierungen je Partie und ungenutzte C
 S1, dazu C). Vertretbar, weil jede ihr eigenes Paar auf identischem Korpus hat und C ohnehin kommt; der
 g2-Kandidat traegt beide, die Zuordnung der Wirkung liefern die Paare.
 
+**Bau Ast C, Rust-Teil (2026-12-02, Agent, nicht committet):** neues Modul `engine/src/chip_memory.rs`
+(30 Werte: 0-14 noch verdeckt je Chip-Art aus `serialize::hidden_bonus_chip_kind_counts`, 15-29
+ausgegeben beider Spieler summiert aus `spent_bonus_chips`; je Art durch die Zahl im vollen Vorrat,
+`full_pool_kind_counts` aus `dome::build_bonus_chip_pool`: 10 Arten je 2, 5 Paar-Arten 0, dort Wert
+immer 0). **Schaltung wie E4, nicht ueber den Knopf:** die Engine entscheidet an der Flach-Breite des
+geladenen Modells (`chip_memory.rs:98` `chip_memory_wanted`, exakt 918 / 966 / 1820 / 1868 = 888 / 936
+/ 1790 / 1838 + 30); `pending_stage.rs:332` `flat_blocks` zieht die 30 vorher ab (sonst hielte
+`supply_demand_wanted` ">= 936" die Breite 1820 fuer E4), `features.rs:2075` haengt den Block GANZ
+HINTEN an (hinter Basis, E4, Zwischenstufen-Block), Planes und Basisvertrag 888 unveraendert
+(Vertragshash unberuehrt). Record-Pfad fuer Python: Export `chip_memory_values_from_json`
+(`lib.rs:2285`, registriert `lib.rs:2889`), liest `hidden_bonus_chip_kinds` und je Spieler
+`spent_bonus_chips`; fehlt `hidden_bonus_chip_kinds` (Record aelter als 3d3e0fcf), ValueError statt
+Nullen. Knopf `MOSAIC_CHIP_MEMORY_FEATURES` in `knob_registry.rs:217` mit Status Geplant (Python-
+Lesestelle fehlt noch), `docs/knobs.md` neu erzeugt. `serialize.rs:1262` `bonus_chip_from_json` nur
+auf `pub(crate)` gehoben.
+**Sicht (geprueft):** Chips liegen verdeckt auf den Fabriken und werden beim Leeren aufgedeckt
+(`docs/engine_manual.md` Abschnitt 2), genommen werden nur aufgedeckte (Abschnitt 4, Aktion D), der
+Basisvektor zeigt beide Haende (`features.rs:1404/1425`). Dass "verdeckt = voller Vorrat minus
+Aufgedecktes auf Fabriken minus beide Haende minus beide Ausgaben" ohne weitere Senke gilt, prueft der
+Test `chip_memory.rs:277` in jedem Zustand von 12 ganzen Zufallspartien (Heuristik-Tiling mit
+Chip-Vollendungen, mindestens eine bis Runde 5). Dass Ausgaben am Tisch offen sind, sagt das Handbuch
+NICHT ausdruecklich (nur der Kommentar `board.rs:244-251`); herleitbar ist die Summe trotzdem als
+"Genommenes minus Hand". Rekonstruktion: `json_to_state` (`serialize.rs:1622-1656`) baut den Vorrat aus
+allen nicht sichtbaren IDs, und weil das JSON auch unaufgedeckte Fabrik-Chips mit ID traegt
+(`serialize.rs:247`), trifft der rekonstruierte Vorrat die wahre Multimenge (HERLEITUNG aus dem Code,
+20 - 4r Kandidaten = Zielgroesse; ungetestet).
+**Native Entity-Inferenz:** nimmt die Breite schon aus dem Netz (`net.rs:985` reicht `flat` des
+ONNX-Eingangs, `entity_infer.rs:979` prueft gegen `flat_branch.0`); nur der Modulkopf sagte "888",
+angepasst. Margin-Kopf liest m_now an festen Stellen 88/140 des Basisvektors, vom Anhang unberuehrt.
+**Tests:** Knopf aus bitgleich `features.rs:3629` (Breiten 888/936/1790/1838 flach und 2D Wert fuer
+Wert gegen die aus Einzelbloecken gebauten Bestandspuffer, Chip-Breite = Bestandspuffer + Block),
+Record- gegen Direktpfad `chip_memory.rs:320`, Breitentabelle `pending_stage.rs` `widths_and_layout`.
+Gesamtlauf `cargo test --release`: 946 gruen, 0 rot, 27 ignoriert (Exit 0, examples/benches mitkompiliert).
+**Offen:** Python-Teil (config.py INPUT_SIZE, beide Cache-Schluessel, Encoder, Tests) nach der
+laufenden Kette; Wheel-Bau, Anker-Invarianz, Paritaets-Fixture erst mit dem ersten 918er-Netz.
+
+**Bau Ast C, Python-Teil (2026-12-02, Agent, nicht committet):** Knopf `MOSAIC_CHIP_MEMORY_FEATURES`
+(exakt "1") hebt `config.INPUT_SIZE` um 30 (`config.py` `_CHIP_MEMORY_EXTRA`: 888 -> 918, mit E4
+936 -> 966). Neues Modul `engine/py/chip_memory_features.py` (Muster `supply_demand_features.py`):
+Wheel-Aufruf `chip_memory_values_from_json` mit hasattr-Pruefung, Schaltstelle `append_chip_memory`
+(haengt nur bei 918/966 an und nur, wenn die Laenge davor genau 888 bzw. 936 ist), Gleichlauf-Pruefung
+`chip_memory_key`. Die Breitenrechnung beider Knoepfe steht EINMAL in
+`chip_memory_features.expected_input_size`; `supply_demand_features.supply_demand_key` nutzt sie jetzt
+auch (vorher erwartete sie fest 888/936 und haette bei gesetztem Chip-Knopf abgebrochen). Beide
+Python-Bauer in `neural_net.py` (`state_to_tensor_rust`, `state_to_tensor_python`) rufen
+`append_chip_memory` direkt nach `append_supply_demand`, Reihenfolge wie die Engine. Den
+Zwischenstufen-Block baut der Python-Encoder nicht, 1820/1868 entstehen in Python darum nie.
+Cache-Schluessel: Block `|chipmemory_v1` (`file_cache_key.py` `_chip_memory_key`), Fenster
+`+chipmemory_v1` (`corpus_dataset.window_cache_key`), beide nur bei gesetztem Knopf.
+**Kuerzungs-Falle (Koordinator-Entscheid):** `neural_net.crop_features_to_model` prueft jetzt ueber
+`_check_flat_crop_keeps_blocks`: erlaubt sind Modellbreite <= 888, gleich der gelieferten Breite oder
+auf einer Blockgrenze der gelieferten Breite (936 aus 966); ein 918er-Netz aus 966 (bekaeme Basis +
+30 E4-Werte) oder jeder Schnitt in einen Block ist ein harter Fehler. Registratur: Status Aktiv,
+`docs/knobs.md` neu erzeugt; `cargo test --release knob` 28 gruen. Manifest: nichts zu bauen,
+`tools/recipe_config.py` `mosaic_env_snapshot` schreibt alle `MOSAIC_*` mit.
+**Tests:** neu `tools/tests/test_chip_memory_features.py` (Spiegel 30 gegen `chip_memory.rs`/
+`features.rs`, Knopf, Schaltstelle, Kuerzungs-Ablehnung; eine Heuristik-Partie des installierten
+Wheels, Seed 20261202, 168 Record-Zustaende, davon 104 mit ausgegebenen Chips: Chip-Block auf allen
+168 gegen ein unabhaengiges Python-Orakel aus `hidden_bonus_chip_kinds` und `spent_bonus_chips`
+gleich; auf jedem 7. Zustand (n = 24) liefern beide Python-Bauer bei 918 genau Basis + Chip-Block,
+bei 966 Basis + E4 + Chip-Block) und `test_chip_memory_cache_keys.py`
+(beide Schluessel bewegen sich nur mit dem Knopf, Stolperdraht `KEY_WITH_SWITCH_OFF` unveraendert,
+Block-Material ohne Marker); Fall in `test_cache_key_knobs_are_env_coupled.py`, Eintraege in
+`test_window_key_covers_data_knobs.py`. **Nicht geprueft:** ein Vergleich Python-Vektor gegen den
+Engine-Vektor fuer ein 918er-NETZ; dafuer gibt es weder einen Python-Export des Layout-Pfads
+(`features_for_layout`) noch ein 918er-ONNX. Die Rust-Seite bewacht Record- gegen Direktpfad
+(`chip_memory.rs:320`), die Python-Seite die Zusammensetzung aus genau diesem Record-Export.
+
 ## par.5 Stufe 0b: tract 0.23 nach main
 
 Branch `tract-0.23` nach main, damit die Erzeugung mit dem Entity-Netz bezahlbar ist (par.2.1).
