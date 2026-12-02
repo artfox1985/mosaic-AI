@@ -6,6 +6,8 @@ Die Engine schreibt seit 2026-12-01 additiv `tiling_choice` (Tiling-Records),
 `root_win_p` und `search_sims` (Drafting-Records mit echter Suche), im
 Zustand `pending_stage` (offene Zwischenstufe, F3) und
 `hidden_bonus_chip_kinds` sowie je Spieler `spent_bonus_chips` (Teil e).
+Hinter `MOSAIC_RECORD_PLAYED_ACTION=1` (par.4c) zusaetzlich `played_action` und
+`teacher_action` an Drafting-Records.
 Der Korpus-Leser muss sie tolerieren, und der Cache muss Byte fuer Byte derselbe bleiben -- sonst
 waere ein g2-Korpus ein anderer Datensatz als derselbe Korpus ohne Felder.
 
@@ -36,7 +38,7 @@ sys.path.insert(0, _ROOT)
 import corpus_dataset  # noqa: E402
 from corpus_io import dump_records  # noqa: E402
 
-NEW_RECORD_FIELDS = ("tiling_choice", "root_win_p", "search_sims")
+NEW_RECORD_FIELDS = ("tiling_choice", "root_win_p", "search_sims", "played_action", "teacher_action")
 NEW_STATE_FIELDS = ("pending_stage", "hidden_bonus_chip_kinds")
 NEW_PLAYER_FIELDS = ("spent_bonus_chips",)
 FILE_NAME = "selfplay_g2fields_test_20261201_0000_g1.pkl"
@@ -57,6 +59,11 @@ def _augment(rec, i):
     r.setdefault("tiling_choice", {"chooser": "solver"})
     r["root_win_p"] = 0.25 + 0.5 * ((i % 7) / 7.0)
     r["search_sims"] = {"node_kind": "main", "budget": 400, "executed": 400}
+    # par.4c (MOSAIC_RECORD_PLAYED_ACTION=1): env-dicts aus der Maske des Records.
+    va = r.get("valid_actions") or []
+    if va:
+        r["played_action"] = va[0]
+        r["teacher_action"] = va[-1]
     st = dict(r["state"])
     st["pending_stage"] = {"dome_choice": None, "moon_order": None, "return_order": None}
     st.setdefault("hidden_bonus_chip_kinds", [1] * 10 + [0] * 5)

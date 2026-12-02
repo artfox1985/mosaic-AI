@@ -147,6 +147,9 @@ fn main() {
         r5_net_sims: None,
         round_net_sims: None,
         node_kind_net_sims: None,
+        // Knotenart-Sims im PCR-Billigzweig (PREREG_entity_search_generations.md
+        // par.6b Nachtrag): Bestand = aus.
+        pcr_cheap_node_kinds: false,
         // Netz-Tiling S0 (PREREG_entity_search_generations.md par.4i): Bestand = aus.
         tiling_value_select: false,
         // Strafleisten-Gewicht je Seite (PREREG_entity_search_generations.md par.4f

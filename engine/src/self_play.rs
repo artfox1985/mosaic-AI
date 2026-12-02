@@ -2863,6 +2863,11 @@ pub(crate) fn resolve_tiling_step_with_variant(
 /// eigenen Abschlusses. Die Abrechnung nach `EndTiling` ist deterministisch und
 /// aus dem Brett ablesbar; ihren Preis muss der Wertkopf tragen (das ist Teil
 /// dessen, was S0 pruefen soll).
+///
+/// BEWUSST `value[0]` und NICHT der Margin-Zusatzausgang `value_p` (seit
+/// 2026-12-02 als zweiter Wert der `value`-Zeile gelesen, `net::value_p_of`):
+/// S0 waehlt mit dem SUCHWERT, beim E[u]-Export also 0,5 + E[u]; nur der zweite
+/// Wurzelwert `root_win_p` (`net_mcts::leaf_win_prob`) liest P(Sieg).
 pub(crate) fn value_select_win_prob(net: &Net, final_state: &GameState, pi: usize) -> f64 {
     let feats = crate::features::features_for_net(net, final_state);
     let v = match net.eval(&feats) {
@@ -4799,6 +4804,48 @@ pub(crate) fn teacher_deferred_enabled() -> bool {
     *CELL.get_or_init(|| matches!(std::env::var("MOSAIC_LABEL_DEFERRED").ok().as_deref().map(str::trim), Some("1")))
 }
 
+thread_local! {
+    /// Test-Override fuer [`record_played_action_enabled`], thread-lokal (Muster
+    /// `net_mcts::ROOT_CHILD_Q_OVERRIDE`): ein Test darf den prozessweit
+    /// gecachten Env-Wert nicht fuer parallel laufende Tests festlegen.
+    static RECORD_PLAYED_ACTION_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// `MOSAIC_RECORD_PLAYED_ACTION=1` (`PREREG_entity_g2_window.md` par.4c,
+/// Zugvergleich Tessa @100 gegen @400, `tools/probes/swarm_move_agreement.py`):
+/// zwei additive Record-Felder am Drafting-Record der Spielschleife,
+/// `played_action` (die tatsaechlich angewandte Aktion, env-dict des
+/// Vor-Zustands) und `teacher_action` (die Aktion, die die Lehrer-Suche
+/// gespielt haette; nur auf Records mit Lehrer-Ziel). Nur `=1` schaltet ein;
+/// Default AUS, dann sind die Records byte-identisch zum Bestand. Weder Zug
+/// noch Ziel noch RNG-Verbrauch haengen am Knopf (reines Mitschreiben).
+pub(crate) fn record_played_action_enabled() -> bool {
+    RECORD_PLAYED_ACTION_OVERRIDE.with(|c| c.get()).unwrap_or_else(record_played_action_enabled_env)
+}
+
+fn record_played_action_enabled_env() -> bool {
+    static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CELL.get_or_init(|| {
+        matches!(std::env::var("MOSAIC_RECORD_PLAYED_ACTION").ok().as_deref().map(str::trim), Some("1"))
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn set_record_played_action_override_for_test(v: Option<bool>) {
+    RECORD_PLAYED_ACTION_OVERRIDE.with(|c| c.set(v));
+}
+
+/// Record-Feld `played_action`: `Some(env-dict)` nur bei aktivem Knopf
+/// ([`record_played_action_enabled`]), sonst `None` (Bestand ohne Feld, und
+/// `action_to_env_dict` wird gar nicht erst aufgerufen).
+fn played_action_field(state: &GameState, a: &Action) -> Option<Value> {
+    if record_played_action_enabled() {
+        Some(action_to_env_dict(state, a))
+    } else {
+        None
+    }
+}
+
 /// Vorgemerkte Lehrer-Suche einer Partie (exakter Zustand VOR dem Zug).
 #[derive(Clone)]
 pub(crate) enum TeacherJob {
@@ -4958,6 +5005,14 @@ pub(crate) struct TeacherLabel {
     pub root_child_q: Vec<f64>,
     /// Such-Rueckfall des Lehrers (Ziel = Eins auf Zufallszug).
     pub fallback: bool,
+    /// Die Aktion, die die Lehrer-Suche gespielt haette (erster Rueckgabewert
+    /// von `net_drafting_policy_with_own_gap`, also nach derselben Zugwahl-
+    /// Regel wie beim Schueler: tau-argmax ab `MOSAIC_TAU_ARGMAX_FROM_MOVE`
+    /// mit dem Stichentscheid der Lehrer-Spec, sonst gesampelt; im Rueckfall
+    /// der Zufallszug), als env-dict des Vor-Zustands. `None` bei nur einer
+    /// legalen Aktion (kein Entscheid). Geschrieben wird es nur bei
+    /// `MOSAIC_RECORD_PLAYED_ACTION=1` (`apply_teacher_label`).
+    pub chosen: Option<Value>,
 }
 
 /// Lehrer-Suche auf dem exakten Partiezustand `state` (vor dem Zug), mit den
@@ -4993,6 +5048,7 @@ pub(crate) fn teacher_drafting_label(
             root_win_p: None,
             root_child_q: Vec::new(),
             fallback: false,
+            chosen: None,
         };
     }
     let mut rng = StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
@@ -5000,7 +5056,7 @@ pub(crate) fn teacher_drafting_label(
         move_number,
     ));
     let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
-    let ((_chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p) =
+    let ((chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p) =
         crate::net_mcts::with_search_diagnostics_isolated(|| {
             let _ = crate::net_mcts::take_last_root_win_p();
             let out = net_drafting_policy_with_own_gap(
@@ -5009,13 +5065,20 @@ pub(crate) fn teacher_drafting_label(
             );
             (out, crate::net_mcts::take_last_root_win_p())
         });
-    TeacherLabel { policy, root_q, root_win_p, root_child_q, fallback }
+    // `chosen` wird immer mitgegeben (eine env-dict-Umwandlung je Entscheid,
+    // kein RNG-Zug); ob es im Record landet, entscheidet `apply_teacher_label`.
+    let chosen = Some(action_to_env_dict(state, &chosen));
+    TeacherLabel { policy, root_q, root_win_p, root_child_q, fallback, chosen }
 }
 
 /// Lehrer-Ziel in einen Drafting-Record schreiben: Policy, `root_q`,
 /// `root_child_q` und die Rueckfall-Felder kommen vom Lehrer (die des Schuelers
 /// werden entfernt), `label_source: "teacher"`. Alle uebrigen Felder
 /// (Zustand, Maske, Mondziel, Streu-Markierungen) bleiben die der Partie.
+/// Bei `MOSAIC_RECORD_PLAYED_ACTION=1` zusaetzlich `teacher_action` (die
+/// Aktion, die der Lehrer gespielt haette), sonst kein Feld (Bestand). Der
+/// nachgelagerte Pfad (`MOSAIC_LABEL_DEFERRED=1`) laeuft ueber
+/// `apply_teacher_resolution` ebenfalls hier hindurch.
 fn apply_teacher_label(m: &mut Map<String, Value>, label: TeacherLabel) {
     m.insert("policy".into(), Value::Array(label.policy));
     m.remove("root_q");
@@ -5039,6 +5102,11 @@ fn apply_teacher_label(m: &mut Map<String, Value>, label: TeacherLabel) {
         m.insert("fallback_random_action".into(), v);
     }
     m.insert("label_source".into(), json!("teacher"));
+    if record_played_action_enabled() {
+        if let Some(a) = label.chosen {
+            m.insert("teacher_action".into(), a);
+        }
+    }
 }
 
 // ── Weg C: Abweichungsregel der Self-Play-Erzeugung ──────────────────────────
@@ -6287,9 +6355,12 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         // par.5b (`PREREG_r5_net_vs_solver.md`): eigene Runde-5-Sims ersetzen
         // die VOLLEN Sims; ein PCR-Billigzug bleibt billig. Dasselbe fuer die
         // Sims je Runde 1-4 (par.4d, `round_net_sims`). Bei ungesetzten
-        // Feldern exakt `self.base_sims` (Bestand).
+        // Feldern exakt `self.base_sims` (Bestand). Billigzug: ohne Spec-Feld
+        // `pcr_cheap_node_kinds` exakt `self.pcr_cheap_sims` (Bestand), mit
+        // Feld das Billig-Budget nur am Hauptentscheid, Teilknoten und Runde 5
+        // nach Spec (`PREREG_entity_search_generations.md` par.6b Nachtrag).
         let effective_sims = match pcr_is_full {
-            Some(false) => self.pcr_cheap_sims,
+            Some(false) => crate::net_mcts::pcr_cheap_base_sims(state, self.pcr_cheap_sims, &self.search_config),
             _ => crate::net_mcts::round_adjusted_base_sims(state, self.base_sims, &self.search_config),
         };
         let vorzug_kandidat = if self.vorzug { builder_drafting_preference(state) } else { None };
@@ -7337,6 +7408,13 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     // Policy- und Wertziel stehen (F2), markiert als
                     // `dice_trigger`. Der Zaehlerstand fuer `forced_domes_before`
                     // ist der VOR dem Zug.
+                    // `MOSAIC_RECORD_PLAYED_ACTION` (par.4c): die gespielte
+                    // Aktion als env-dict des Vor-Zustands. Steht NACH allem,
+                    // was `d.chosen` ueberschreiben kann (Suche, Rueckgabe-
+                    // Streuung im Knoten-Weg, Weg C/Ausflug), und VOR dem
+                    // Apply, in das `d.chosen` hineinbewegt wird. Knopf aus:
+                    // `None`, kein Aufruf, kein Feld.
+                    let played_action = if recording { played_action_field(&game.state, &d.chosen) } else { None };
                     let forced_before_this = forced_domes;
                     let dice_outcome: Option<ForcedDomeOutcome> = match &cfg.dome_dice {
                         Some(dd) if dome_dice_triggers(&game.state, dd.side, player, &d.chosen, dd.last_round()) => {
@@ -7506,6 +7584,16 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         // Klasse W (Bauplan 4.6, F2/F9): nur bei aktivem Knopf.
                         // par.5d: `round_before` ist die Runde des Record-Zustands
                         // (Vor-Apply-Stand, auch fuer den Platzwahl-Record).
+                        // `MOSAIC_RECORD_PLAYED_ACTION` (par.4c), additiv, nur
+                        // bei aktivem Knopf. Loest der Wuerfel aus, hat
+                        // `apply_forced_dome_move` den Plattenzug selbst
+                        // ausgefuehrt (`d.chosen` wurde NICHT angewandt): dann
+                        // kein Feld, statt eines Zugs, der so nie lief.
+                        if dice_outcome.is_none() {
+                            if let Some(pa) = played_action {
+                                m.insert("played_action".into(), pa);
+                            }
+                        }
                         if let Some(dd) = &cfg.dome_dice {
                             stamp_dome_dice_counters(
                                 &mut m,
@@ -19440,7 +19528,7 @@ mod dagger_teacher_tests {
         records
     }
 
-    const LABEL_FIELDS: [&str; 7] = [
+    const LABEL_FIELDS: [&str; 8] = [
         "policy",
         "root_q",
         "root_win_p",
@@ -19448,6 +19536,8 @@ mod dagger_teacher_tests {
         "policy_target_valid",
         "fallback_random_action",
         "label_source",
+        // par.4c: nur bei MOSAIC_RECORD_PLAYED_ACTION=1 vorhanden, ein Lehrer-Feld.
+        "teacher_action",
     ];
 
     fn strip_labels(records: &[Value]) -> Vec<Value> {
@@ -19619,5 +19709,205 @@ mod dagger_teacher_tests {
         assert_eq!(teacher_width_conflict(&champ, &champion_net()), None);
         assert!(teacher_width_conflict(&champ, &narrow).is_some());
         assert!(teacher_width_conflict(&narrow, &champ).is_some());
+    }
+
+    // ── par.4c: MOSAIC_RECORD_PLAYED_ACTION (played_action / teacher_action) ──
+
+    /// Beide Felder aus einem Record entfernen (Vergleich gegen Knopf aus).
+    fn strip_played_teacher(records: &[Value]) -> Vec<Value> {
+        records
+            .iter()
+            .map(|r| {
+                let mut r = r.clone();
+                let m = r.as_object_mut().expect("Record ist ein Objekt");
+                m.remove("played_action");
+                m.remove("teacher_action");
+                r
+            })
+            .collect()
+    }
+
+    /// Partie mit gesetztem Test-Override (thread-lokal; `play` laeuft im
+    /// Test-Faden, kein Rayon-Pool dazwischen).
+    fn play_with_knob(student: &Net, teacher: Option<TeacherConfig<'_>>, seed: u64, on: bool) -> Vec<Value> {
+        set_record_played_action_override_for_test(Some(on));
+        let records = play(student, teacher, seed);
+        set_record_played_action_override_for_test(None);
+        records
+    }
+
+    /// Knopf AUS: kein Record traegt eines der Felder, und die Record-JSON ist
+    /// byte-gleich zu den Knopf-AN-Records nach Entfernen der beiden Felder --
+    /// das Mitschreiben aendert weder Zug noch Ziel noch RNG-Verbrauch. Mit und
+    /// ohne Lehrer.
+    #[test]
+    fn record_played_action_off_is_byte_identical_and_on_is_additive() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        for (seed, with_teacher) in [(71u64, false), (72u64, true)] {
+            let t = || if with_teacher { Some(teacher_of(&teacher_net, 16)) } else { None };
+            let off = play_with_knob(&student, t(), seed, false);
+            let on = play_with_knob(&student, t(), seed, true);
+            assert!(
+                off.iter().all(|r| r.get("played_action").is_none() && r.get("teacher_action").is_none()),
+                "Seed {seed}: Knopf aus, aber Feld vorhanden"
+            );
+            assert_eq!(on.len(), off.len(), "Seed {seed}: andere Record-Zahl");
+            let stripped = strip_played_teacher(&on);
+            assert_eq!(
+                serde_json::to_string(&stripped).unwrap(),
+                serde_json::to_string(&off).unwrap(),
+                "Seed {seed}: Knopf an veraendert mehr als die zwei Felder"
+            );
+            let played = on.iter().filter(|r| r.get("played_action").is_some()).count();
+            assert!(played > 50, "Seed {seed}: nur {played} Records mit played_action");
+            if with_teacher {
+                assert!(
+                    on.iter().any(|r| r.get("teacher_action").is_some()),
+                    "Seed {seed}: Lehrer an, aber kein teacher_action"
+                );
+            } else {
+                assert!(on.iter().all(|r| r.get("teacher_action").is_none()), "Seed {seed}: teacher_action ohne Lehrer");
+            }
+        }
+    }
+
+    /// Knopf AN: `played_action` steht auf JEDEM Drafting-Record der Schleife
+    /// (Maske ohne Tiling-/Start-Aktionen), nie auf Tiling- oder Start-Records,
+    /// und ist eine Aktion der Record-Maske; bei nur einer legalen Aktion genau
+    /// diese. `teacher_action` steht genau auf den Lehrer-Records mit mehr als
+    /// einer legalen Aktion und ist ebenfalls in der Maske.
+    ///
+    /// GRENZE: ob `played_action` der ANGEWANDTE Zug ist, prueft dieser Test
+    /// nur fuer Ein-Aktions-Records; fuer echte Entscheide folgt es aus der
+    /// Bauform (berechnet aus `d.chosen` nach Rueckgabe-Streuung und Weg C,
+    /// unmittelbar vor dem Apply, in das `d.chosen` hineinbewegt wird).
+    #[test]
+    fn record_played_action_on_marks_drafting_records_with_mask_actions() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        let on = play_with_knob(&student, Some(teacher_of(&teacher_net, 16)), 73, true);
+        let (mut drafting, mut single, mut teacher_multi) = (0usize, 0usize, 0usize);
+        for r in &on {
+            let mask = r["valid_actions"].as_array().expect("valid_actions");
+            if is_drafting_record(r) && r.get("dice_trigger").is_none() {
+                drafting += 1;
+                let pa = r.get("played_action").expect("Drafting-Record ohne played_action");
+                assert!(mask.contains(pa), "played_action ausserhalb der Maske: {pa}");
+                if mask.len() == 1 {
+                    single += 1;
+                    assert_eq!(pa, &mask[0], "Ein-Aktions-Record: played_action ist nicht die einzige Aktion");
+                }
+            } else {
+                assert!(r.get("played_action").is_none(), "played_action auf Nicht-Drafting-Record");
+            }
+            let is_teacher = r["label_source"] == json!("teacher");
+            if is_teacher && is_drafting_record(r) && mask.len() > 1 {
+                teacher_multi += 1;
+                let ta = r.get("teacher_action").expect("Lehrer-Record mit Entscheid ohne teacher_action");
+                assert!(mask.contains(ta), "teacher_action ausserhalb der Maske: {ta}");
+            } else {
+                assert!(r.get("teacher_action").is_none(), "teacher_action ohne Lehrer-Entscheid");
+            }
+        }
+        assert!(drafting > 50, "nur {drafting} Drafting-Records");
+        assert!(single > 0, "kein Ein-Aktions-Record, Gegenprobe leer");
+        assert!(teacher_multi > 50, "nur {teacher_multi} Lehrer-Entscheide");
+    }
+
+    /// `teacher_action` ist der Zug, den die Lehrer-Suche gespielt haette: der
+    /// erste Rueckgabewert derselben Suche (gleicher Strom aus
+    /// `game_seed ^ TEACHER_SEED_DISTINGUISHER` und Halbzug, gleiche Sims), und
+    /// die Policy des Labels ist die derselben Suche. Zusaetzlich: Knopf aus ->
+    /// `apply_teacher_label` schreibt kein Feld, Knopf an -> genau `chosen`;
+    /// derselbe Weg fuer den nachgelagerten Pfad (`apply_teacher_resolution`).
+    /// Zustaende aus Records rekonstruiert (`json_to_state`, verdeckter Bestand
+    /// neu gemischt) -- fuer den Vergleich gleichgueltig, Label und Referenz
+    /// rechnen auf DEMSELBEN Zustand.
+    #[test]
+    fn teacher_action_is_the_teacher_search_choice() {
+        let student = champion_net();
+        let teacher_net = champion_net();
+        let t = teacher_of(&teacher_net, 16);
+        let records = play(&student, None, 74);
+        let mut recon_rng = StdRng::seed_from_u64(7);
+        let mut checked = 0usize;
+        for (i, r) in records.iter().enumerate() {
+            if !is_drafting_record(r) || r["valid_actions"].as_array().map_or(0, |v| v.len()) < 2 {
+                continue;
+            }
+            let Ok(state) = crate::serialize::json_to_state(&r["state"], &mut recon_rng) else { continue };
+            if state.phase != Phase::Drafting {
+                continue;
+            }
+            let mut st = state.clone();
+            st.extended_action_nodes =
+                [crate::net_mcts::net_supports_extended_action_nodes(t.net); crate::state::NUM_PLAYERS];
+            st.stack_stop_node = [crate::net_mcts::net_supports_stack_stop_node(t.net); crate::state::NUM_PLAYERS];
+            let actions = drafting_actions(&st);
+            if actions.len() < 2 {
+                continue;
+            }
+            let (game_seed, move_number) = (74u64, (i as u64) + 1);
+            let label = teacher_drafting_label(&t, &st, &actions, game_seed, move_number);
+            // Referenz: dieselbe Suche, nachgerechnet.
+            let mut rng = StdRng::seed_from_u64(crate::net_mcts::derive_search_seed(
+                game_seed ^ TEACHER_SEED_DISTINGUISHER,
+                move_number,
+            ));
+            let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
+            let (ref_chosen, ref_policy, ..) = crate::net_mcts::with_search_diagnostics_isolated(|| {
+                net_drafting_policy_with_own_gap(
+                    t.net, &st, &actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
+                    move_number, None, &t.search_config,
+                )
+            });
+            assert_eq!(label.policy, ref_policy, "Label-Policy stammt nicht aus derselben Suche");
+            assert_eq!(
+                label.chosen,
+                Some(action_to_env_dict(&st, &ref_chosen)),
+                "teacher_action ist nicht der Suchzug des Lehrers"
+            );
+            // Schreiben: Knopf aus -> kein Feld, Knopf an -> genau `chosen`.
+            set_record_played_action_override_for_test(Some(false));
+            let mut m_off = Map::new();
+            apply_teacher_label(&mut m_off, label.clone());
+            assert!(m_off.get("teacher_action").is_none(), "Knopf aus, aber teacher_action");
+            set_record_played_action_override_for_test(Some(true));
+            let mut m_on = Map::new();
+            apply_teacher_label(&mut m_on, label.clone());
+            assert_eq!(m_on.get("teacher_action"), label.chosen.as_ref());
+            // Nachgelagerter Pfad: ueber `apply_teacher_resolution` dasselbe Feld.
+            let mut m_def = Map::new();
+            m_def.insert(TEACHER_JOB_KEY.into(), json!(0));
+            apply_teacher_resolution(&mut m_def, TeacherResolution::Drafting(label.clone()));
+            set_record_played_action_override_for_test(None);
+            assert_eq!(m_def, m_on, "nachgelagerter Pfad schreibt andere Felder");
+            checked += 1;
+            if checked >= 5 {
+                break;
+            }
+        }
+        assert!(checked >= 3, "nur {checked} rekonstruierbare Drafting-Entscheide");
+    }
+
+    /// Ein-Aktions-Entscheid: kein Lehrer-Zug (`chosen` = `None`), auch bei
+    /// Knopf an kein `teacher_action`.
+    #[test]
+    fn teacher_label_without_decision_has_no_chosen() {
+        let label = TeacherLabel {
+            policy: vec![json!({ "action": { "type": "pass" }, "prob": 1.0 })],
+            root_q: None,
+            root_win_p: None,
+            root_child_q: Vec::new(),
+            fallback: false,
+            chosen: None,
+        };
+        set_record_played_action_override_for_test(Some(true));
+        let mut m = Map::new();
+        apply_teacher_label(&mut m, label);
+        set_record_played_action_override_for_test(None);
+        assert!(m.get("teacher_action").is_none());
+        assert_eq!(m["label_source"], json!("teacher"));
     }
 }

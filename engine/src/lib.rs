@@ -842,6 +842,8 @@ fn entity_native_eval_json(py: Python<'_>, model_path: String, features: Vec<f32
 /// Flach-Modelle byte-identisch (siehe `examples/net_load_auto_backcompat.rs`);
 /// für 2D-Modelle erwartet `features` weiterhin EINEN zusammenhängenden
 /// Puffer (Planes-Teil gefolgt vom Flat-Teil, siehe `net.rs::Net::build_inputs`).
+/// Bei einem Margin-Netz mit Ausgang `value_p` ist `value` seit 2026-12-02
+/// zweibreit (`[value, value_p]`, `net.rs` `ExRow`-Doku).
 #[pyfunction]
 fn onnx_eval(
     path: String,
@@ -1126,6 +1128,11 @@ fn engine_config_json() -> String {
         "label_sims": crate::self_play::teacher_sims().ok().flatten(),
         // par.10.15: Lehrer-Labels gesammelt nach den Partien (Records bytegleich).
         "label_deferred": crate::self_play::teacher_deferred_enabled(),
+        // PREREG_entity_g2_window.md par.4c: Record-Felder `played_action` und
+        // `teacher_action` (MOSAIC_RECORD_PLAYED_ACTION=1). Der Rezept-Waechter
+        // des Zugvergleichs verlangt `true`; ein Wheel ohne den Schluessel
+        // bricht dort vor dem ersten Spiel ab.
+        "record_played_action": crate::self_play::record_played_action_enabled(),
         // PREREG_round_transition_search_sampling.md par.9: Variante B des
         // Rundenuebergangs (Tiling im Suchblatt, EINE Neubefuellung). Gehoert aus
         // demselben Grund ins Manifest wie die Knoepfe darueber -- er aendert die

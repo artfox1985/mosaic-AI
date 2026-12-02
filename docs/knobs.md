@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 169 Knoepfe (74 aktiv, 92 diagnose, 3 tot, 0 geplant).
+Stand: 170 Knoepfe (74 aktiv, 93 diagnose, 3 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,7 +14,7 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**129 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**131 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
@@ -100,7 +100,7 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_CACHE_NOPACK` (ENTSCHIEDEN, PREREG_v21_window.md)
 - `MOSAIC_VAL_POOL` (ENTSCHIEDEN, PREREG_v22_window.md par.6)
 
-**Beantwortet, Default AN (54)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
+**Beantwortet, Default AN (56)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
 
 - `MOSAIC_GUMBEL_C_SCALE` = 1.0 (ENTSCHIEDEN, PREREG_prior_blind_spot.md par.G3)
 - `MOSAIC_FLOOR_SHAPING_W` = 0.3 (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M1)
@@ -138,6 +138,8 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_AGGR_SIDE_W` = 0.1 (FS2) (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.3a FS2)
 - `MOSAIC_AGGR_SIDE_EPS` = ungesetzt (= Blend-Modus) (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5c/par.5c2)
 - `MOSAIC_AGGR_SIDE_LAMBDA` = ungesetzt (Pflicht bei MOSAIC_AGGR_SIDE=1 ohne MOSAIC_AGGR_SIDE_EPS) (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.3a FS2, par.5 S4)
+- `MOSAIC_NATIVE_DUMP` = ungesetzt (ENTSCHIEDEN, PREREG_entity_value_target.md Bau M2)
+- `MOSAIC_NATIVE_DUMP_MODEL` = alphazero_entity-g1k_brierbest.onnx (ENTSCHIEDEN, PREREG_entity_value_target.md Bau M2)
 - `MOSAIC_DATA_DIR` = <repo>/data (ENTSCHIEDEN, PREREG_corpus_dose.md)
 - `MOSAIC_DOME_POOL_KNOWLEDGE` = an (=0 schaltet auf Vollmischung zurueck) (ENTSCHIEDEN, PREREG_dome_stack_information_sets.md par.15/par.15a)
 - `MOSAIC_START_SLOT_P0` = ungesetzt (= Bestandswahl) (ENTSCHIEDEN, PREREG_start_dome_choice.md par.4)
@@ -262,8 +264,8 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_PROFILE_SELFPLAY` | aus (nur =1) | diagnose | ENTSCHIEDEN | Self-Play-Zeitprofil je Kategorie (profiling.rs:493) | PREREG_gpu_offloading.md |
 | `MOSAIC_ENTITY_NATIVE` | aus (nur =1) | diagnose | OFFEN | Eigene Vorwaerts-Inferenz fuer Entity-Netze statt tract (entity_infer.rs, net.rs entity_native_enabled); Lade-Selbstpruefung gegen tract, Fehler statt stillem Rueckfall | PREREG_entity_search_generations.md par.10.12 |
 | `MOSAIC_ENTITY_NATIVE_SCALAR` | aus (nur =1) | diagnose | OFFEN | Testhaken: erzwingt den skalaren Kernel der nativen Entity-Inferenz statt AVX2/FMA (entity_infer.rs avx2_available) | PREREG_entity_search_generations.md par.10.12 |
-| `MOSAIC_NATIVE_DUMP` | ungesetzt | diagnose | OFFEN | Testwerkzeug (nur cargo test --ignored): Zieldatei des bitgenauen Dumps nativer Entity-Ausgaben (entity_infer.rs dump_native_outputs_for_bit_comparison), Bitgleichheit vor/nach Umbau | PREREG_entity_value_target.md Bau M2 |
-| `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_entity-g1k_brierbest.onnx | diagnose | OFFEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
+| `MOSAIC_NATIVE_DUMP` | ungesetzt | diagnose | ENTSCHIEDEN | Testwerkzeug (nur cargo test --ignored): Zieldatei des bitgenauen Dumps nativer Entity-Ausgaben (entity_infer.rs dump_native_outputs_for_bit_comparison), Bitgleichheit vor/nach Umbau | PREREG_entity_value_target.md Bau M2 |
+| `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_entity-g1k_brierbest.onnx | diagnose | ENTSCHIEDEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |
 | `MOSAIC_PROFILES_PATH` | player_profiles.json im Projektroot | aktiv | - | Profil-Datei-Override, Pflicht fuer Test-/Zweitinstanzen seit Vorfall 2026-08-02 (player_profiles.py:51) | - |
 | `MOSAIC_MEM_LOG_EVERY` | 2000 Batches (0 = aus) | diagnose | - | Abstand der [mem]-Zeilen im Training. Vorher fest 100, also 215 Zeilen je Epoche; der Epochen-Verlauf im Manifest deckt den Bedarf ab. Nicht ganz abschaltbar per Default, weil RAM Engpass 2 ist (train.py) | - |
@@ -310,6 +312,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_BOOTSTRAP_SOURCE` | ungesetzt (= Bestand: Netz-Rollout bootstrap_value) | diagnose | ENTSCHIEDEN | Arm v35-b03/b04, Trainingsseite: QUELLE des TD-Bootstraps im WDL-Wertziel beim Cache-Bau. Wert margin (Arm v35-b04): bvp = sigmoid(Endmarge des Ziehers / b) mit b aus MOSAIC_BOOTSTRAP_MARGIN_SCALE, Endmarge wie corpus_dataset.py final_margin_of_step (trajectory_bootstrap.py, margin_bootstrap_value), Marker +bootstrapmargin_b<b>_v1 bzw. |bootstrapmargin_b<b>_v1. Wert trajectory (Arm v35-b03): statt des gespeicherten Netz-Rollouts bootstrap_value nimmt die Bauschleife root_q ([0,1], Record-Raum) des ERSTEN spaeteren Records derselben Partie und Seite mit state.round >= Runde + k, vorhandenem root_q und ohne dice_phase (trajectory_bootstrap.py, trajectory_bootstrap_lookup); k aus MOSAIC_BOOTSTRAP_HORIZON_ROUNDS ist eine OBERGRENZE: liegt das Partieende naeher, ist der Bootstrap der echte Ausgang (value_wdl = Ausgang). Gleiche Records (bootstrap_value vorhanden, vollstaendige Partie) und gleiche Blend-Formel wie im Bestand; tanh-Ziele, wdl_outcome, root_q-Feld und Masken unberuehrt, Entstauchung entfaellt, mit MOSAIC_BOOTSTRAP_COHERENCE=sum1 harter Abbruch (beide Quellen). Geht in BEIDE Cache-Schluessel ein (+bootstraptraj_h<k>_v1 bzw. |bootstraptraj_h<k>_v1, Pruefstelle file_cache_key.py _bootstrap_source_config); Wert trajectory_lambda (Arme v35-b11/b12, PREREG_v35_window.md par.19.1/19.2): bvp = lambda-gewichtetes Mittel der root_q ALLER spaeteren Stuetzstellen derselben Partie (trajectory_bootstrap.py trajectory_lambda_values), Parameter MOSAIC_BOOTSTRAP_TRAJ_LAMBDA und MOSAIC_BOOTSTRAP_TRAJ_OPPONENT, Marker +bootstraptrajlambda_l<lambda>[_opp1]_v1 bzw. |bootstraptrajlambda_l<lambda>[_opp1]_v1. Anderer Wert als trajectory, trajectory_lambda oder margin bricht ab, ebenso ein Parameter einer anderen Quelle. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.12a, par.19 |
 | `MOSAIC_BOOTSTRAP_HORIZON_ROUNDS` | ungesetzt (bei MOSAIC_BOOTSTRAP_SOURCE=trajectory Pflicht) | diagnose | ENTSCHIEDEN | Obergrenze k (1, 2 oder 3) der Runden zwischen einem Record und dem spaeteren Record, dessen root_q der Trajektorien-Bootstrap liefert (MOSAIC_BOOTSTRAP_SOURCE=trajectory). Fehlt k bei Quelle trajectory, liegt k ausserhalb 1..3, ist k ohne Quelle oder bei Quelle margin gesetzt: harter Abbruch (file_cache_key.py _bootstrap_source_config). Steht als h<k> im Marker beider Cache-Schluessel. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.12a |
 | `MOSAIC_BOOTSTRAP_MARGIN_SCALE` | ungesetzt (bei MOSAIC_BOOTSTRAP_SOURCE=margin Pflicht) | diagnose | ENTSCHIEDEN | Skala b in Punkten (endliche Zahl > 0) des Margen-Bootstraps sigmoid(Endmarge / b) im WDL-Wertziel (MOSAIC_BOOTSTRAP_SOURCE=margin, Arm v35-b04): Marge 0 -> 0,5, Marge +b -> sigmoid(1). Fehlt b bei Quelle margin, ist b <= 0 oder nicht endlich, ist b ohne Quelle oder bei Quelle trajectory gesetzt: harter Abbruch (file_cache_key.py _bootstrap_source_config). Steht kanonisch (ohne ueberfluessige Nullen, z. B. b20 oder b12.5) im Marker beider Cache-Schluessel. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.14 |
+| `MOSAIC_RECORD_PLAYED_ACTION` | aus (nur =1) | diagnose | OFFEN | Zugvergleich Schueler gegen Lehrer: 1 = Drafting-Records der Spielschleife tragen played_action (tatsaechlich angewandte Aktion nach Suche, Rueckgabe-Streuung und Weg C, env-dict des Vor-Zustands; fehlt bei Wuerfel-Ausloesern) und, bei Lehrer-Ziel, teacher_action (Zug, den die Lehrer-Suche gespielt haette; fehlt bei nur einer legalen Aktion). Rein additiv, Zug/Ziel/RNG unberuehrt; aus = Records bytegleich. engine_config record_played_action; Konsument tools/probes/swarm_move_agreement.py | PREREG_entity_g2_window.md par.4c |
 | `MOSAIC_BOOTSTRAP_TRAJ_LAMBDA` | ungesetzt (bei MOSAIC_BOOTSTRAP_SOURCE=trajectory_lambda: 0.5) | diagnose | ENTSCHIEDEN | Arm v35-b11 (Trainingsseite): lambda in [0, 1] des Pfad-Mittels im WDL-Bootstrap bei MOSAIC_BOOTSTRAP_SOURCE=trajectory_lambda: der j-te spaetere Record derselben Seite mit root_q und ohne dice_phase bekommt das Gewicht lambda^(j-1), normiert; ohne spaeteren Record der Ausgang (trajectory_bootstrap.py trajectory_lambda_values). Ausserhalb dieser Quelle gesetzt, ausserhalb [0, 1] oder nicht endlich: harter Abbruch (file_cache_key.py _bootstrap_source_config). Steht kanonisch als l<lambda> im Marker beider Cache-Schluessel. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.19.1 |
 | `MOSAIC_BOOTSTRAP_TRAJ_OPPONENT` | ungesetzt (= aus; 1 = an, 0 = aus) | diagnose | ENTSCHIEDEN | Arm v35-b12 (Trainingsseite), nur mit MOSAIC_BOOTSTRAP_SOURCE=trajectory_lambda: zusaetzlich die spaeteren Records der GEGENSEITE als Stuetzstellen mit gespiegeltem Wert 1 - root_q (root_q ist aus Sicht des jeweils Ziehenden gespeichert, net_mcts.rs Wurzel player_who_acted = current_player), Gewichte in Halbzug-Schritten lambda^((h-1)/2). Anderer Wert als 0/1 oder 1 ohne diese Quelle: harter Abbruch. Marker-Zusatz _opp1 in beiden Cache-Schluesseln. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.19.2 |
 | `MOSAIC_BOOTSTRAP_TRAJ_MIX` | ungesetzt (= kein Mix) | diagnose | ENTSCHIEDEN | Arm v35-b13 (Trainingsseite), nur mit MOSAIC_BOOTSTRAP_SOURCE=trajectory: bvp = mix x Trajektorie (b03-Wert, ohne spaeteren Record der Ausgang) + (1 - mix) x Rollout bootstrap_value[p] (roh bzw. fuer die Blockliste entstaucht, wie der Bestandszweig). mix in [0, 1], ausserhalb, ohne diese Quelle oder zusammen mit MOSAIC_BOOTSTRAP_TRAJ_CONF_SCALE: harter Abbruch. Marker-Zusatz _mix<m> (bootstraptraj_h<k>_mix<m>_v1) in beiden Cache-Schluesseln. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_v35_window.md par.19.3 |

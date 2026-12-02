@@ -343,6 +343,11 @@ const ENTITY_NATIVE_SELFCHECK_TOL: f32 = 1e-3;
 
 /// Eine Zeile im 6er-Vertrag von `eval_batch_ex`
 /// (policy, value, moon, points, opp_points, ownership).
+///
+/// `value` ist `[value]`, bei einem Netz mit dem Margin-Zusatzausgang `value_p`
+/// (seit 2026-12-02) `[value, value_p]` -- in ALLEN `eval*`-Vertraegen, tract,
+/// nativ und ORT gleich (`CoreOutputs::value_p`). Suchwert-Leser nehmen
+/// `value[0]`, P(Sieg) liest [`value_p_of`].
 pub(crate) type ExRow = (Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>);
 
 impl Net {
@@ -930,7 +935,14 @@ pub(crate) fn native_rows_for(
         .into_iter()
         .map(|o| {
             let opp = if has_opp { vec![o.opp_points.unwrap_or(0.0)] } else { Vec::new() };
-            (o.policy, vec![o.value], Vec::new(), vec![o.points], opp, Vec::new())
+            // Margin-Kopf: Zeile `[value, value_p]` wie im tract-Pfad
+            // (`CoreOutputs::read` mit `value_p`); die Lade-Selbstpruefung
+            // vergleicht beide Laengen und bricht bei Uneinigkeit ab.
+            let value = match o.margin {
+                Some(m) => vec![o.value, m.value_p],
+                None => vec![o.value],
+            };
+            (o.policy, value, Vec::new(), vec![o.points], opp, Vec::new())
         })
         .collect())
 }
@@ -1161,18 +1173,53 @@ pub(crate) struct CoreOutputs {
     pub(crate) value: usize,
     pub(crate) moon: Option<usize>,
     pub(crate) points: usize,
+    /// Zusatzausgang `value_p` = P(Sieg) des Margin-Kopfs (Ast M,
+    /// `neural_net.py` `output_names`: nur bei `value_head_variant == "margin"`),
+    /// `None` bei jedem anderen Netz. Ist er da, traegt die `value`-ZEILE zwei
+    /// Werte `[value, value_p]` (siehe [`interleave_value_p`]); Leser des
+    /// Suchwerts lesen weiter `value[0]`, nur der zweite Wurzelwert liest
+    /// [`value_p_of`].
+    pub(crate) value_p: Option<usize>,
 }
 
 impl CoreOutputs {
     /// Die vier Kernausgaenge eines Laufs, `moon` LEER, wenn der Kopf fehlt.
+    /// Mit `value_p` sind die `value`-Werte zeilenweise mit ihm verschraenkt.
     fn read(&self, out: &TVec<TValue>) -> TractResult<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
+        let value = read_head(out, self.value)?;
+        let value = match self.value_p {
+            None => value,
+            Some(i) => interleave_value_p(value, read_head(out, i)?).map_err(TractError::msg)?,
+        };
         Ok((
             read_head(out, self.policy)?,
-            read_head(out, self.value)?,
+            value,
             read_optional_head(out, self.moon)?,
             read_head(out, self.points)?,
         ))
     }
+}
+
+/// Verschraenkt den flachen Batch-Ausgang `value` ([N] bzw. [N, 1]) mit
+/// `value_p` (gleiche Laenge) zu `[v0, p0, v1, p1, ...]`, damit die
+/// Zeilen-Splitter (`split_batch_n`, `split_batch2`) je Zeile `[v_i, p_i]`
+/// liefern. Ungleiche Laengen sind ein Fehler (kein stilles Abschneiden).
+pub(crate) fn interleave_value_p(value: Vec<f32>, value_p: Vec<f32>) -> Result<Vec<f32>, String> {
+    if value.len() != value_p.len() {
+        return Err(format!(
+            "value_p: {} Werte, value: {} -- erwartet je Zeile genau einen Wert in beiden",
+            value_p.len(),
+            value.len()
+        ));
+    }
+    Ok(value.into_iter().zip(value_p).flat_map(|(v, p)| [v, p]).collect())
+}
+
+/// P(Sieg) einer `value`-Zeile, wenn das Netz den Margin-Zusatzausgang
+/// `value_p` hat (Zeile `[value, value_p]`, siehe [`CoreOutputs::value_p`]);
+/// `None` bei jedem anderen Netz (Zeile `[value]`).
+pub(crate) fn value_p_of(value_row: &[f32]) -> Option<f32> {
+    value_row.get(1).copied()
 }
 
 /// Einen Pflicht-Ausgang lesen; ein fehlender Index ist ein Fehler, kein Panic.
@@ -1209,7 +1256,7 @@ fn output_core_indices(names: &[Option<&str>]) -> Result<CoreOutputs, String> {
                 names.len()
             ));
         }
-        return Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 });
+        return Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None });
     }
     let find = |want: &str| names.iter().position(|n| *n == Some(want));
     let required = |want: &str| {
@@ -1222,6 +1269,9 @@ fn output_core_indices(names: &[Option<&str>]) -> Result<CoreOutputs, String> {
         value: required("value")?,
         moon: find("moon"),
         points: required("points")?,
+        // Ast M V2: nur der exakte Name; `value_p_main` (A1-Kontrollausgang)
+        // ist ein anderer Ausgang.
+        value_p: find("value_p"),
     })
 }
 
@@ -1809,7 +1859,7 @@ mod tests {
                          Some("ownership"), Some("value_wdl_logits"), Some("opp_points")];
         assert_eq!(
             output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None })
         );
     }
 
@@ -1821,7 +1871,7 @@ mod tests {
                          Some("value_wdl_logits"), Some("opp_points")];
         assert_eq!(
             output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2 })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2, value_p: None })
         );
     }
 
@@ -1837,10 +1887,42 @@ mod tests {
         let unnamed: Vec<Option<&str>> = vec![None, None, None, None, None];
         assert_eq!(
             output_core_indices(&unnamed),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3 })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None })
         );
         let too_short: Vec<Option<&str>> = vec![None, None, None];
         assert!(output_core_indices(&too_short).is_err());
+    }
+
+    /// Ast M V2: der Margin-Export (`neural_net.py` `output_names`) traegt
+    /// `margin_logits`, `value_p`, `value_eu` und bei A1 `value_p_main`; nur der
+    /// exakte Name `value_p` wird gelesen. WDL-Export ohne `value_p`: `None`.
+    #[test]
+    fn output_core_indices_finds_value_p_only_by_exact_name() {
+        let margin = vec![Some("policy"), Some("value"), Some("points"), Some("margin_logits"),
+                          Some("value_p"), Some("value_eu"), Some("opp_points"),
+                          Some("margin_round_logits"), Some("margin_leaf_logits"),
+                          Some("value_p_main"), Some("value_eu_main")];
+        assert_eq!(output_core_indices(&margin).unwrap().value_p, Some(4));
+        let a1_main_only = vec![Some("policy"), Some("value"), Some("points"), Some("value_p_main")];
+        assert_eq!(output_core_indices(&a1_main_only).unwrap().value_p, None);
+        let wdl = vec![Some("policy"), Some("value"), Some("points"),
+                       Some("value_wdl_logits"), Some("opp_points")];
+        assert_eq!(output_core_indices(&wdl).unwrap().value_p, None);
+    }
+
+    /// Verschraenkung `value`/`value_p`: je Zeile `[v, p]`, die Zeilen-Splitter
+    /// liefern genau das; ungleiche Laengen sind ein Fehler.
+    #[test]
+    fn interleave_value_p_yields_rows_of_value_and_value_p() {
+        let flat = interleave_value_p(vec![0.2, -0.4, 0.6], vec![0.7, 0.1, 0.9]).unwrap();
+        assert_eq!(flat, vec![0.2, 0.7, -0.4, 0.1, 0.6, 0.9]);
+        let rows = split_batch_n(flat.clone(), 3);
+        assert_eq!(rows, vec![vec![0.2, 0.7], vec![-0.4, 0.1], vec![0.6, 0.9]]);
+        assert_eq!(value_p_of(&rows[1]), Some(0.1));
+        let (a, b) = split_batch2(interleave_value_p(vec![0.2, -0.4], vec![0.7, 0.1]).unwrap());
+        assert_eq!((a, b), (vec![0.2, 0.7], vec![-0.4, 0.1]));
+        assert_eq!(value_p_of(&[0.2]), None, "Zeile ohne value_p");
+        assert!(interleave_value_p(vec![0.2, 0.3], vec![0.7]).is_err());
     }
 
     #[test]

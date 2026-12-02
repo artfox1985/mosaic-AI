@@ -1436,6 +1436,22 @@ pub struct SearchConfig {
     /// `slot_only`, je ganze Zahl 1..1000000). OHNE Env-Knopf, Begruendung wie
     /// bei `r5_net_sims`.
     pub node_kind_net_sims: Option<NodeKindSims>,
+    /// Sims-Zuteilung im PCR-BILLIGZWEIG DIESER SEITE
+    /// (`PREREG_entity_search_generations.md` par.6b Nachtrag, Sims-Vorstufe
+    /// der g2-Erzeugung; Nutzer-Entscheid 2026-12-02). `false` = Bestand: ein
+    /// PCR-Billigzug (`pcr_decide_full` == `Some(false)`, im Wert-Schwarm
+    /// `--value-only` JEDER echte Entscheid) sucht an jedem Knoten mit
+    /// `pcr_cheap_sims`, die Felder `node_kind_net_sims` und `r5_net_sims`
+    /// greifen dort nicht. `true`: Zuteilung nach [`pcr_cheap_base_sims`] --
+    /// das Billig-Budget ersetzt nur den Hauptentscheid, die Teilknoten und
+    /// Runde 5 behalten ihre Spec-Werte. Wirkt NUR im Self-Play-Agenten
+    /// (`self_play::NetSelfPlayAgent::decide`), dem einzigen Leser von
+    /// `pcr_cheap_sims`; Voll-Suchen, Arena, Lehrer und Startsetzung lesen das
+    /// Feld nicht.
+    ///
+    /// Spec-Feld je Seite (`pcr_cheap_node_kinds`, OPTIONAL, 0 oder 1 als
+    /// Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
+    pub pcr_cheap_node_kinds: bool,
     /// Netz-Tiling Stufe S0 DIESER SEITE (`PREREG_entity_search_generations.md`
     /// par.4i). `false` = Bestand. `true`: in Runde 1-4 waehlt die Netzseite den
     /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
@@ -1724,6 +1740,8 @@ impl SearchConfig {
             round_net_sims: None,
             // KEIN Env-Knopf (par.4d Arm R2): nur ueber das Spec-Feld.
             node_kind_net_sims: None,
+            // KEIN Env-Knopf (par.6b Nachtrag): nur ueber das Spec-Feld.
+            pcr_cheap_node_kinds: false,
             // KEIN Env-Knopf (par.4i S0): nur ueber das Spec-Feld.
             tiling_value_select: false,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
@@ -1814,6 +1832,8 @@ impl SearchConfig {
             "round_net_sims",
             // PREREG_entity_search_generations.md par.4d Arm R2: Netz-Sims je Knotenart.
             "node_kind_net_sims",
+            // PREREG_entity_search_generations.md par.6b Nachtrag: Knotenart-Sims im PCR-Billigzweig.
+            "pcr_cheap_node_kinds",
             // PREREG_entity_search_generations.md par.4i S0: Tiling-Abschluss per Netzwert.
             "tiling_value_select",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
@@ -2379,6 +2399,22 @@ impl SearchConfig {
                  (beide ersetzen die Basis-Sims in Runde 1-4)"
             ));
         }
+        // par.6b Nachtrag: OPTIONAL, 0 oder 1 als ZAHL (kein JSON-Bool, wie
+        // `tiling_value_select`); fehlt es, Bestand (`false`).
+        let pcr_cheap_node_kinds = match obj.get("pcr_cheap_node_kinds") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'pcr_cheap_node_kinds' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'pcr_cheap_node_kinds' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4i S0: OPTIONAL, 0 oder 1 als ZAHL (kein JSON-Bool, Begruendung
         // bei `spec_flag` oben); fehlt es, Bestand (`false`).
         let tiling_value_select = match obj.get("tiling_value_select") {
@@ -2509,6 +2545,7 @@ impl SearchConfig {
             r5_net_sims,
             round_net_sims,
             node_kind_net_sims,
+            pcr_cheap_node_kinds,
             tiling_value_select,
             floor_shaping_w,
             stack_chance,
@@ -3819,15 +3856,25 @@ fn value_to_win_prob(value: &[f32]) -> f64 {
 /// P(Sieg) eines Netz-Blatts aus Sicht des am Blatt Ziehenden, Quelle des
 /// zweiten Wurzelwerts `root_win_p` ([`Node::win_p_leaf`]).
 ///
-/// Heute (WDL-Kopf, Ausgang `value` = 2 P(Sieg) - 1) ist das `(value + 1) / 2`,
-/// also dieselbe Skala wie `root_q`, nur OHNE die Zustands-Korrekturen und die
-/// Kalibrierung. UMSTELLPUNKT fuer Ast M V2 (`PREREG_entity_search_generations.md`
-/// par.4j "Bauentwurf freigegeben"): dort ist `value` = 2 (0,5 + E[u]) - 1 und
-/// KEINE Siegwahrscheinlichkeit; sobald der Netzleser den Zusatzausgang
-/// `value_p` (= P(Sieg)) liefert, liest diese Funktion ihn statt `value`. Der
-/// Baum muss dafuer nicht umgebaut werden (der Akkumulator `win_p_sum` steht).
+/// Zwei Faelle, entschieden an der `value`-Zeile des Netzlesers:
+///
+/// * Netz MIT Zusatzausgang `value_p` (Margin-Kopf, Ast M V2,
+///   `PREREG_entity_search_generations.md` par.4j; Zeile `[value, value_p]`,
+///   `net::CoreOutputs::value_p`): `value_p` = P(Sieg) (V_P = P(x > 0) +
+///   0,5 P(x = 0)), unabhaengig davon, ob der Export mit Blattwert P oder E[u]
+///   gebaut ist. Beim E[u]-Export ist `value` = 2 (0,5 + E[u]) - 1 und KEINE
+///   Siegwahrscheinlichkeit; bis 2026-12-02 trug `root_win_p` dort 0,5 + E[u].
+/// * Jedes andere Netz (WDL-Kopf, Ausgang `value` = 2 P(Sieg) - 1; Zeile
+///   `[value]`): `(value + 1) / 2` wie bisher, bitgleich.
+///
+/// In beiden Faellen OHNE die Zustands-Korrekturen und die Kalibrierung. Kein
+/// Knopf: die Quelle haengt allein daran, ob das Netz `value_p` exportiert, und
+/// jedes Bestandsnetz ohne diesen Ausgang (Anker, Tessa, g1) behaelt seinen Wert.
 fn leaf_win_prob(value: &[f32]) -> f64 {
-    value_to_win_prob(value)
+    match crate::net::value_p_of(value) {
+        Some(p) => p as f64,
+        None => value_to_win_prob(value),
+    }
 }
 
 /// KataGo-Stil geblendete Blattbewertung: mischt `value_head`s Sieg-Wahr-
@@ -8674,6 +8721,46 @@ pub(crate) fn round_adjusted_base_sims(state: &GameState, base_sims: u32, search
     r5_adjusted_base_sims(state, base_sims, search_config)
 }
 
+/// Basis-Sims eines PCR-BILLIGZUGS DIESER Seite (`pcr_decide_full` ==
+/// `Some(false)`; im Wert-Schwarm `self_play.py --value-only` jeder echte
+/// Entscheid, dort ist `pcr_cheap_sims` = `--sims`).
+///
+/// Feld [`SearchConfig::pcr_cheap_node_kinds`] aus (Default): `pcr_cheap_sims`
+/// an jedem Knoten, ohne Zustandszugriff -- exakt der Bestand.
+///
+/// Feld an (`PREREG_entity_search_generations.md` par.6b Nachtrag): dieselbe
+/// Zuteilung wie [`round_adjusted_base_sims`], nur mit dem Billig-Budget als
+/// Hauptentscheid:
+///
+/// | Lage                                   | Basis-Sims                         |
+/// |----------------------------------------|------------------------------------|
+/// | Drafting R1-4, Knotenart `main`        | `pcr_cheap_sims`                   |
+/// | Drafting R1-4, uebrige Knotenarten     | ihr Wert aus `node_kind_net_sims`  |
+/// | Drafting R1-4, `node_kind_net_sims` fehlt | `pcr_cheap_sims`                |
+/// | Runde 5 mit Netzsuche                  | `r5_net_sims`, sonst `pcr_cheap_sims` |
+/// | sonst                                  | `pcr_cheap_sims`                   |
+///
+/// `round_net_sims` wirkt im Billigzweig auch mit Feld NICHT: es gibt dort
+/// keine Knotenart, die das Billig-Budget tragen koennte, und ein Rundenwert
+/// machte aus dem Billigzug eine Voll-Suche. Die Startsetzung laeuft nicht
+/// ueber den PCR-Wurf ([`start_placement_base_sims`], unveraendert: `main` der
+/// Spec). Die Aktionszahl-Skalierung (`net_effective_sims`) folgt wie bei
+/// jeder Entscheidung beim Aufrufer.
+pub(crate) fn pcr_cheap_base_sims(state: &GameState, pcr_cheap_sims: u32, search_config: &SearchConfig) -> u32 {
+    if !search_config.pcr_cheap_node_kinds {
+        return pcr_cheap_sims;
+    }
+    if state.phase == Phase::Drafting && (1..=4).contains(&state.round_number) {
+        return match search_config.node_kind_net_sims {
+            Some(per_kind) => {
+                NodeKindSims { main: pcr_cheap_sims, ..per_kind }.get(node_kind_of(&drafting_actions(state)))
+            }
+            None => pcr_cheap_sims,
+        };
+    }
+    r5_adjusted_base_sims(state, pcr_cheap_sims, search_config)
+}
+
 /// Basis-Sims der Startsetzungs-Suche DIESER Seite (par.4d): `main` aus
 /// [`SearchConfig::node_kind_net_sims`], sonst der Wert von Runde 1 aus
 /// [`SearchConfig::round_net_sims`], sonst `base_sims` (Bestand).
@@ -12196,6 +12283,7 @@ mod tests {
             r5_net_sims: None,
             round_net_sims: None,
             node_kind_net_sims: None,
+            pcr_cheap_node_kinds: false,
             tiling_value_select: false,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
@@ -13111,6 +13199,203 @@ mod tests {
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("node_kind_net_sims"), "Fehlermeldung nennt das Feld ({extra}): {msg}");
         }
+    }
+
+    /// par.6b Nachtrag (`PREREG_entity_search_generations.md`): ohne
+    /// `pcr_cheap_node_kinds` sucht ein PCR-Billigzug an JEDEM Knoten mit
+    /// `pcr_cheap_sims` (Bestand, auch bei gesetzten Knotenart- und R5-Feldern);
+    /// mit Feld traegt das Billig-Budget nur den Hauptentscheid, die
+    /// Teilknoten behalten ihren Spec-Wert, Runde 5 bekommt `r5_net_sims`.
+    /// Startsetzung unveraendert `main` der Spec.
+    #[test]
+    fn pcr_cheap_base_sims_allocates_node_kinds_only_with_field() {
+        use crate::round_transition::drive_to_round_start;
+        const CHEAP: u32 = 100;
+        let per_kind = NodeKindSims { main: 565, rotation: 64, moon_order: 96, stack_sub: 200, slot_only: 401 };
+        let plain = SearchConfig {
+            node_kind_net_sims: Some(per_kind),
+            r5_net_solver: false,
+            r5_net_sims: Some(400),
+            ..search_config_off()
+        };
+        let on = SearchConfig { pcr_cheap_node_kinds: true, ..plain };
+        assert!(!search_config_off().pcr_cheap_node_kinds, "Default muss aus sein");
+        assert!(!SearchConfig::from_env().pcr_cheap_node_kinds, "kein Env-Knopf");
+        assert_eq!(start_placement_base_sims(CHEAP, &on), 565, "Startsetzung wie Bestand: main der Spec");
+        assert_eq!(start_placement_base_sims(CHEAP, &plain), 565);
+
+        // Runde 1-4 an echten Zustaenden (Aufbau wie im node_kind_net_sims-Test).
+        let mut seen = [0usize; 5];
+        for seed in 0..12u64 {
+            let mut rng = rand::rngs::StdRng::seed_from_u64(900 + seed);
+            let mut st = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            for p in st.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            st.extended_action_nodes = [true; 2];
+            st.stack_stop_node = [true; 2];
+            let mut g = Game { state: st };
+            let mut steps = 0;
+            while g.state.phase == Phase::Drafting && steps < 400 {
+                steps += 1;
+                let actions = drafting_actions(&g.state);
+                let kind = node_kind_of(&actions);
+                seen[kind.index()] += 1;
+                assert_eq!(pcr_cheap_base_sims(&g.state, CHEAP, &plain), CHEAP, "ohne Feld Bestand");
+                let want = if kind == NodeKind::Main { CHEAP } else { per_kind.get(kind) };
+                assert_eq!(pcr_cheap_base_sims(&g.state, CHEAP, &on), want, "{actions:?}");
+                let plate: Vec<&Action> = actions.iter().filter(|a| !matches!(a, Action::Stone(_))).collect();
+                let pick = if !plate.is_empty() && rng.random_range(0..10) < 7 {
+                    plate[rng.random_range(0..plate.len())].clone()
+                } else {
+                    actions[rng.random_range(0..actions.len())].clone()
+                };
+                g.apply_drafting(&pick).expect("legale Aktion");
+            }
+        }
+        for kind in [NodeKind::Main, NodeKind::Rotation, NodeKind::MoonOrder, NodeKind::StackSub] {
+            assert!(seen[kind.index()] > 0, "Testaufbau: Knotenart {} nie erreicht ({seen:?})", kind.name());
+        }
+
+        // Runde 5: mit Feld `r5_net_sims`, ohne Feld das Billig-Budget; ohne
+        // `r5_net_sims` oder mit Loeser auch mit Feld das Billig-Budget.
+        let r5 = drive_to_round_start(101, 5);
+        assert!(crate::round5::applies(&r5), "Testaufbau");
+        assert_eq!(pcr_cheap_base_sims(&r5, CHEAP, &plain), CHEAP);
+        assert_eq!(pcr_cheap_base_sims(&r5, CHEAP, &on), 400);
+        let on_no_r5 = SearchConfig { r5_net_sims: None, ..on };
+        assert_eq!(pcr_cheap_base_sims(&r5, CHEAP, &on_no_r5), CHEAP);
+        let on_solver = SearchConfig { r5_net_solver: true, ..on };
+        assert_eq!(pcr_cheap_base_sims(&r5, CHEAP, &on_solver), CHEAP);
+
+        // Tiling: Billig-Budget. Ohne Knotenart-Feld: Runde 1-4 Billig-Budget,
+        // auch wenn `round_net_sims` gesetzt ist (kein Rundenwert im Billigzweig).
+        let mut tiling = drive_to_round_start(101, 2);
+        assert_eq!(pcr_cheap_base_sims(&tiling, CHEAP, &on), per_kind_or_cheap(&tiling, &per_kind, CHEAP));
+        tiling.phase = Phase::Tiling;
+        assert_eq!(pcr_cheap_base_sims(&tiling, CHEAP, &on), CHEAP);
+        let r2 = drive_to_round_start(101, 2);
+        let rounds_only = SearchConfig {
+            pcr_cheap_node_kinds: true,
+            round_net_sims: Some([50, 150, 700, 700]),
+            ..search_config_off()
+        };
+        assert_eq!(pcr_cheap_base_sims(&r2, CHEAP, &rounds_only), CHEAP);
+        assert_eq!(round_adjusted_base_sims(&r2, CHEAP, &rounds_only), 150, "Gegenprobe Voll-Suche");
+    }
+
+    /// Erwartung des Billigzweigs mit Feld an einem Drafting-Zustand der Runden
+    /// 1-4: `main` -> Billig-Budget, sonst der Knotenart-Wert.
+    fn per_kind_or_cheap(state: &GameState, per_kind: &NodeKindSims, cheap: u32) -> u32 {
+        match node_kind_of(&drafting_actions(state)) {
+            NodeKind::Main => cheap,
+            kind => per_kind.get(kind),
+        }
+    }
+
+    /// par.6b Nachtrag: `pcr_cheap_node_kinds` ist optional (fehlt = Bestand
+    /// aus), `0`/`1` kommen an, `2`, `0.5` und `"x"` sind harte Fehler.
+    #[test]
+    fn search_config_spec_pcr_cheap_node_kinds_is_optional_and_validated() {
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_pcrkinds_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        for (tag, extra, want) in [
+            ("missing", "", false),
+            ("on", r#", "pcr_cheap_node_kinds": 1"#, true),
+            ("off", r#", "pcr_cheap_node_kinds": 0"#, false),
+        ] {
+            let p = write(tag, extra);
+            let cfg = SearchConfig::from_spec_file(p.to_str().unwrap()).expect("gueltige Spec laedt");
+            std::fs::remove_file(&p).ok();
+            assert_eq!(cfg.pcr_cheap_node_kinds, want, "{tag}");
+        }
+        for (tag, extra) in [
+            ("zwei", r#", "pcr_cheap_node_kinds": 2"#),
+            ("halb", r#", "pcr_cheap_node_kinds": 0.5"#),
+            ("text", r#", "pcr_cheap_node_kinds": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("pcr_cheap_node_kinds"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+    }
+
+    // ── Zweiter Wurzelwert aus `value_p` (Ast M V2, PREREG_entity_g2_window.md par.7) ──
+
+    /// `leaf_win_prob`: Zeile ohne `value_p` (WDL und jedes andere Netz) ->
+    /// `(value + 1) / 2`, bitgleich zum Bestand; Zeile `[value, value_p]`
+    /// (Margin-Kopf) -> `value_p`. Der Suchwert (`value_to_win_prob`,
+    /// `blended_leaf_win_prob_with`) liest in beiden Faellen nur `value[0]`.
+    #[test]
+    fn leaf_win_prob_reads_value_p_only_when_present() {
+        for v in [-0.73f32, 0.0, 0.41, 1.0] {
+            assert_eq!(leaf_win_prob(&[v]).to_bits(), value_to_win_prob(&[v]).to_bits(), "ohne value_p bitgleich");
+        }
+        assert_eq!(leaf_win_prob(&[]).to_bits(), value_to_win_prob(&[]).to_bits(), "leere Zeile wie Bestand");
+        // E[u]-Export: value = 2 (0,5 + E[u]) - 1 = 0,2, also (value + 1) / 2 = 0,6; P(Sieg) 0,83.
+        let row = [0.2f32, 0.83];
+        assert_eq!(leaf_win_prob(&row), 0.83f32 as f64);
+        assert_ne!(leaf_win_prob(&row), value_to_win_prob(&row));
+        assert_eq!(value_to_win_prob(&row).to_bits(), value_to_win_prob(&[0.2]).to_bits(), "Suchwert liest value[0]");
+        assert_eq!(
+            blended_leaf_win_prob_with(&row, &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            blended_leaf_win_prob_with(&[0.2], &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            "Blattwert der Suche unberuehrt"
+        );
+    }
+
+    /// Echte Netze: beim WDL-Champion (Tessa, kein `value_p`) ist die Zeile
+    /// einbreit und `win_p_leaf` des Ziehenden = `(raw_value + 1) / 2` bitgleich;
+    /// beim Erzeuger lam03a1-s2 mit Blattwert E[u] ist die Zeile zweibreit,
+    /// `win_p_leaf` = `value_p` (Toleranz 1e-5: `make_node` rechnet im Batch-2-Plan,
+    /// der Vergleich im Batch-1-Plan) und weicht von `(value + 1) / 2` = 0,5 + E[u]
+    /// ab. `root_win_p` ist das Besuchsmittel dieser `win_p_leaf` (Backprop
+    /// unveraendert), traegt also beim Margin-Netz P(Sieg).
+    #[test]
+    #[ignore]
+    fn win_p_leaf_source_per_net_kind_on_real_nets() {
+        let cfg = search_config_off();
+        let mut rng = StdRng::seed_from_u64(2026_12_02);
+        let mut states = Vec::new();
+        for t in 0..400u64 {
+            if states.len() >= 12 {
+                break;
+            }
+            if let Some(st) = random_drafting_state(t, (t % 25) as u32, &mut rng) {
+                states.push(st);
+            }
+        }
+        assert!(states.len() >= 8, "zu wenige Stellungen: {}", states.len());
+        let wdl_path = crate::net::test_champion_model_path();
+        let wdl = Net::load_auto(wdl_path.to_str().unwrap()).unwrap_or_else(|e| panic!("{wdl_path:?}: {e}"));
+        let margin_path = crate::net::test_model_path("alphazero_entity-marginlam03a1-s2_leafeu.onnx");
+        let margin = Net::load_auto(margin_path.to_str().unwrap()).unwrap_or_else(|e| panic!("{margin_path:?}: {e}"));
+        let mut differs = 0usize;
+        for st in &states {
+            let mover = st.current_player;
+            let node = make_node(&wdl, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut rng, &cfg);
+            let raw = node.raw_value.expect("Netzblatt hat raw_value");
+            assert_eq!(node.win_p_leaf[mover].to_bits(), value_to_win_prob(&[raw]).to_bits(), "WDL bitgleich");
+            let (_, wdl_value, _, _, _, _) = wdl.eval_ex(&crate::features::features_for_net(&wdl, st)).expect("eval_ex");
+            assert_eq!(wdl_value.len(), 1, "WDL-Zeile ohne value_p");
+
+            let (_, value, _, _, _, _) =
+                margin.eval_ex(&crate::features::features_for_net(&margin, st)).expect("eval_ex");
+            assert_eq!(value.len(), 2, "Margin-Zeile [value, value_p]");
+            let node = make_node(&margin, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut rng, &cfg);
+            let got = node.win_p_leaf[mover];
+            assert!((got - value[1] as f64).abs() < 1e-5, "win_p_leaf {got} gegen value_p {}", value[1]);
+            let eu = value_to_win_prob(&[node.raw_value.expect("raw_value")]);
+            if (got - eu).abs() > 1e-3 {
+                differs += 1;
+            }
+        }
+        assert!(differs > 0, "value_p und 0,5 + E[u] nie verschieden -- liest win_p_leaf wirklich value_p?");
     }
 
     /// par.4d: `round_net_sims` ist OPTIONAL (fehlt es, `None` = Bestand),

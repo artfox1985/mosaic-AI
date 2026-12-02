@@ -362,6 +362,12 @@ pub(crate) fn eval_batch_ex_via_ort_cuda(
     };
     let policy = required(core.policy)?;
     let value = required(core.value)?;
+    // Ast M V2: mit `value_p` je Zeile `[value, value_p]`, exakt wie der
+    // tract-Pfad (`net.rs` `CoreOutputs::read`).
+    let value = match core.value_p {
+        None => value,
+        Some(i) => crate::net::interleave_value_p(value, required(i)?)?,
+    };
     let moon = aux(core.moon)?;
     let points = required(core.points)?;
     let opp_points = aux(net.opp_head_index())?;
