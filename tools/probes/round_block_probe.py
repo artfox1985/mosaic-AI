@@ -305,6 +305,32 @@ def check_half_metrics(rows, n_files, idx, k=None):
     return out
 
 
+def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int) -> None:
+    """A1 nachtrainiert (PREREG_entity_value_target.md par.10.36): Basis-Checkpoint mit dem
+    vollstaendigen state_dict des Sondenmodells (Rumpf/Koepfe der Basis, Bloecke im Stand des
+    Fruehstopps je Block, Puffer `margin_round_mode` = leaf). Optimierer-Zustaende der Basis
+    entfallen; ein Weitertrainieren aus diesem Checkpoint ist nicht vorgesehen."""
+    import torch
+    from checkpoint_val_eval import rel
+    out = {k: v for k, v in ckpt.items()
+           if k not in ("model_state", "optimizer_state", "scheduler_state", "scaler_state")}
+    out["model_state"] = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    out["version"] = args.save_version
+    out["is_epoch_snapshot"] = False
+    out["timestamp"] = datetime.now().isoformat(timespec="seconds")
+    out["round_block_posttrain"] = {
+        "base_checkpoint": rel(args.checkpoint), "seed": int(seed), "epochs": int(args.epochs),
+        "best_epoch_per_block": {f"R{i + 1}": e for i, e in enumerate(tracker.epoch)},
+        "recipe": args.recipe, "recipe_class": args.recipe_class,
+        "tool": "tools/probes/round_block_probe.py"}
+    path = Path(args.save_checkpoint)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(path) + ".tmp")
+    torch.save(out, tmp)
+    tmp.replace(path)
+    print(f"   Checkpoint gespeichert: {path}", flush=True)
+
+
 def find_train_manifest(version: str) -> Path:
     cands = sorted((_ROOT / "models").glob(f"manifest_train_{version}_*.json"))
     if not cands:
@@ -456,7 +482,14 @@ def main() -> int:
     ap.add_argument("--val-list", default="data/window_entity_g1_k12_val.txt")
     ap.add_argument("--feature-batch", type=int, default=4096)
     ap.add_argument("--dump-dir", default=None)
+    ap.add_argument("--save-checkpoint", default=None,
+                    help="A1 nachtrainiert (par.10.36): Checkpoint mit den Bloecken im Stand des "
+                         "Fruehstopps je Block speichern (Rumpf und Hauptausgang unveraendert)")
+    ap.add_argument("--save-version", default=None,
+                    help="Feld 'version' des gespeicherten Checkpoints (Pflicht mit --save-checkpoint)")
     args = ap.parse_args()
+    if args.save_checkpoint and not args.save_version:
+        raise SystemExit("ABBRUCH: --save-checkpoint braucht --save-version")
 
     t0, c0 = time.monotonic(), time.process_time()
     print(f"== round_block_probe ({PREREG}) Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
@@ -621,6 +654,8 @@ def main() -> int:
     for vname in ("ohne_fruehstopp", "fruehstopp_je_block"):
         if vname == "fruehstopp_je_block":
             tracker.load_into(model.margin_round_heads)
+            if args.save_checkpoint:
+                save_posttrained_checkpoint(ckpt, model, args, tracker, seed)
         vp_all, veu_all = val_block_values(model, val, block_rows_all, device)
         vp_full = np.full(nv, np.nan)
         veu_full = np.full(nv, np.nan)
