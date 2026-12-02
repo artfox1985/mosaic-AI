@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 168 Knoepfe (73 aktiv, 92 diagnose, 3 tot, 0 geplant).
+Stand: 169 Knoepfe (74 aktiv, 92 diagnose, 3 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -318,6 +318,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_CACHE_F32` | aus (nur =1) | aktiv | - | float32 statt float16 fuer states/policies im Cache, Notausstieg (corpus_dataset.py, _cache_f32_active) | - |
 | `MOSAIC_PLANES_LAZY` | aus (nur =1) | aktiv | - | lazy HDF5-Pro-Index-Zugriff statt Planes-in-RAM, nur fuer knappes RAM (corpus_dataset.py, _maybe_load_planes_eager) | - |
 | `MOSAIC_PLANES_H5_DIR` | unset | diagnose | - | Planes-HDF5 aus anderem Ordner oeffnen, OneDrive-Ausschlusstest (corpus_dataset.py) | - |
+| `MOSAIC_POLICIES_DENSE` | aus (nur =1) | aktiv | OFFEN | Notausgang der duennen Policy-Ziele: haelt das Feld policies im RAM wieder dicht statt in CSR-Form (engine/py/sparse_policies.py, compact_policies; Wirkstelle corpus_dataset.MosaicDataset beim Laden aus HDF5 und nach dem Cache-Bau). Inhalt bitgleich, nur der Speicher unterscheidet sich (g1-Fenster 3,0 GB dicht gegen 71 MB duenn, evaluations/artifacts/sparse_policies_check.json); kein Cache-Schluessel. Der Rust-Code liest den Knopf nicht, er ist hier nur registriert | PREREG_entity_search_generations.md par.6c |
 | `MOSAIC_VAL_POOL` | unset (Regex auf den Dateinamen) | aktiv | ENTSCHIEDEN | schraenkt die KANDIDATEN des Val-Splits ein: was nicht matcht, geht garantiert in den Trainings-Teil (train.py:536). Fuer Warmstarts von einem Modell, das eine Teilmenge desselben Korpus schon trainiert hat -- ein frei gezogener Val-Split enthielte dessen Dateien, und `--select-by-brier` waehlte den Checkpoint auf einem mitgesehenen Mass. Zu kleiner Pool = harter Abbruch statt stillschweigend kleinerem Val-Split; der Regex steht im Trainings-Manifest (train.py:505) | PREREG_v22_window.md par.6 |
 | `MOSAIC_DISPLAY_CAL` | an (=0 schaltet ab) | aktiv | - | Platt-Kalibrierung der ANGEZEIGTEN Gewinnwahrscheinlichkeit, nicht der Suche (server.py:1409) | evaluations/artifacts/platt_fit_v21.json |
 | `MOSAIC_DISPLAY_CAL_A` | -0.0033 | aktiv | - | Platt-A der Anzeige-Kalibrierung, modellspezifisch (server.py:1407) | evaluations/artifacts/platt_fit_v21.json |
