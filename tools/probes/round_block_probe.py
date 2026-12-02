@@ -353,7 +353,8 @@ def recipe_settings(recipe_path, recipe_class, manifest) -> dict:
     st = {"value_target_lambda_by_round": _lams(rargs["value_target_lambda_by_round"]),
           "margin_value_subsample_q": float(rargs["margin_value_subsample_q"]),
           "lr": float(rargs["lr"]), "lr_t_max": int(rargs["lr_t_max"]),
-          "cache_file": str(rargs["cache_file"]), "value_target_variant": rargs["value_target_variant"],
+          "cache_file": (str(rargs["cache_file"]) if rargs.get("cache_file") else None),  # None: Cache ueber den Fenster-Schluessel (z.B. MOSAIC_MARGIN_NOW_BOOKED)
+          "value_target_variant": rargs["value_target_variant"],
           "margin_target": rargs["margin_target"], "epochs": int(rargs["epochs"])}
     problems = []
     for key in st:
