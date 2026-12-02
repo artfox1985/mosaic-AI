@@ -405,6 +405,34 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
    spielenden Seite auf eine ungewohnte Eroeffnung des Gegners (im v35-Vorlauf: KL der G-Seite +16 %, signifikant;
    neue Stellungen nicht eindeutig, `PREREG_asymmetric_selfplay.md` par.5d3a/b). Aufteilung im Rezept 2.000 policy /
    2.000 Wuerfel (ENTSCHIEDEN, Nutzer 2026-12-02: *"ja, 2000/2000 passt"*); der Effekt wird im g2-Training gemessen (Wiedervorlage Stammdatei par.6c).
+6. **WIEDERVORLAGE g2-Training: tragen value-deviate und value-excursion fuer den Wertkopf der Entity-Linie?**
+   (Nutzer 2026-12-02: *"kannst du abschaetzen ob value-deviate und value-excursion gemessen nuetzlich sind fuer
+   unseren value head des entity netzes ... wenn nicht koennen wir sie auch weglassen"*, dann *"trag es zur
+   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Nichts gebaut, nichts entschieden; die Erzeugung laeuft
+   mit beiden Klassen wie in par.4.
+   **Lage (gelesen 2026-12-02):** fuer die Entity-Linie keine Messung mit gegen ohne die Klassen gefunden (Suche
+   ueber die Entity-Preregs; das g1-Fenster enthaelt 8.000 v34-Schwarm-Partien, par.4, aber kein Training ohne sie).
+   Fuer die 2D-Linie: (a) Fenster ohne die Ausflug-Klasse, Arena gegen den Arm mit Klasse, Seed 1 77:83, Seed 2
+   26:44 (McNemar p 0,035), Verdikt dort "die Ausflug-Klasse traegt" (`PREREG_v28_window.md` par.10,
+   Arme v28-b03/b04); (b) mehr frischer Schwarm 411:389 gepoolt ueber 2 Seeds, "kein Hebel"
+   (`PREREG_v33_window.md` par.6d); (c) Lernzuwachs des Wertkopfs je Klasse, keine Klasse mit CI ueber 0,
+   Punktschaetzer excursion +0,0012, deviate +0,0008 (`PREREG_v35_window.md` par.11, Leseregel M2b); (d) fuer
+   value-deviate allein keine eigene Ablation gefunden (Suche ueber die Fenster-Preregs v25-v35; eine leere Suche
+   ist kein Abwesenheitsbeleg).
+   **Was sich seit der Entstehung der Klassen geaendert hat:** der Schwarm bleibt bei @400 (par.4c: @100 spielt
+   deutlich schwaecher), kostet je Partie also so viel wie eine normale Partie. Die Frage ist damit "abweichen oder
+   normal spielen", nicht "Schwarm oder nichts".
+   **Messvorschlag (HERLEITUNG, Regeln vor dem Lauf festzulegen):** an die Verdopplungskurve par.7b haengen. Ist
+   die Kurve satt: nichts tun, Klassen bleiben. Ist sie nicht satt: die Nachlieferung als NORMALE Schwarm-Partien
+   erzeugen (argmax, keine Abweichung, kein Ausflug, value_only), 4.000 je zu pruefender Klasse (die Klassen sind
+   je Quelle 4.000 Partien, `models/entity_g2_tessa.recipe.json`), und gleich grosse Fenster vergleichen: normale
+   Partien gegen value-deviate bzw. value-excursion an ihrer Stelle, je 2 Seeds, Brier und U-Brier je Runde auf dem
+   festen Val-Satz. Die Extra-Partien sind zugleich Volumen. Ein Arm, der eine Klasse nur weglaesst, misst Klasse
+   und Menge zugleich und taugt nicht. Aufloesung: Seed-Streuung des Brier je Runde 0,001 bis 0,0025 (Wertziel
+   par.10.33) gegen Klassen-Punktschaetzer um 0,001 in (c); ein Tausch von deutlich weniger als 4.000 Partien waere
+   vermutlich nicht aufloesbar. Variante ohne Extra-Partien: Fenster ohne value-deviate gegen Fenster ohne
+   value-excursion (gleich gross); sie sagt nur, welche der beiden mehr traegt, nicht, ob eine besser ist als
+   normales Spiel.
 
 ## par.9 Entscheidungsmetrik der Generation
 
