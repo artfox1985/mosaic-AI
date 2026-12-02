@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). mixsub4 traegt (par.10.30); q je Runde traegt nicht, frueh schlechter (par.10.31); Selbstregelnde Gewichte tragen nicht (par.10.32); A2 traegt nicht, A1 nur formal, Bloecke kalibrieren R1 (par.10.33); Sweep: Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab, bestes Checkpoint (par.10.35). -->
+<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). q je Runde, Selbstregelnd, A2 tragen nicht (par.10.31-10.33); Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab (par.10.35); A1 nachtrainiert auf lam03 besteht, Kandidat fuer M3 ist lam03a1 (par.10.36); lam03 fuer diese Generation festgehalten (Stammdatei par.6c). -->
 # Entity-Linie: Wertziel (lambda je Runde, Ast M Margin-Verteilung)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1203,3 +1203,58 @@ allen drei in Epoche 2.
   Optimum kann unter 0,3 liegen. lambda 0,3 ist damit VORLAEUFIG; ein Punkt darunter (z.B. 0,1) ist nicht
   registriert (Nutzer-Entscheid). Folgen fuer schon registrierte Laeufe: A1-Sonde, Sweep und A1/A2 stehen
   auf der Basis lambda 0,5; ihre Befunde sind Vergleiche gegen diese Basis.
+- **ENTSCHIEDEN (Nutzer 2026-12-02: *"ich wuerd es fuer die generation mit lambda 0.3 dann mal lassen
+  und mich langsam ins self play begeben"*):** lam03 ist das Wertziel des Erzeugers fuer diese
+  Generation; keine weiteren Offline-Arme zu Ast M vor dem Self-Play, kein Punkt unter 0,3. lambda
+  bleibt vorlaeufig und wird beim g2-Training auf den g2-Daten nachgeprueft. Fahrplan: Stammdatei par.6c.
+
+### par.10.36 Ast M: A1 nachtrainiert auf lam03 ep2 (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"A1 nachtrainiert auf lam03"*)
+
+**Frage:** traegt die Form der A1-Sonde (par.10.33: Rumpf und Hauptausgang eingefroren, vier Rundenbloecke
+R1-R4 lernen, jeder Block behaelt den Stand seines Auswahl-Minimums) als Arm auf der neuen Basis lam03 ep2
+(par.10.35)? Sie loest den Epochen-Zielkonflikt des Kaltstarts (Rumpf am besten in ep2, R1-Block in ep4) und
+ist gepaart: der Hauptausgang IST lam03 ep2, R5 liest ihn unveraendert, der Policy-Kopf ist eingefroren.
+
+**Lauf:** `tools/probes/round_block_probe.py` mit `--recipe models/entity_margin_lamvar.recipe.json
+--recipe-class lam03` (Abgleich gegen das Trainings-Manifest des Checkpoints wie bisher, Abweichung =
+Abbruch), Checkpoints `models/alphazero_entity-marginlam03-s{1,2}_ep2.pth`, 4 Epochen, Seed = Trainings-Seed,
+GPU, Kette `tools/chains/entity_round_block_posttrain_lam03.ps1`. Neu: `--save-checkpoint` speichert das
+Netz im Stand "fruehstopp_je_block" als `models/alphazero_entity-marginlam03a1-s{1,2}.pth` (Version
+`entity-marginlam03a1-s{1,2}`, Puffer `margin_round_mode` = leaf; der Suchwert ist damit der A1-Wert).
+Artefakte `evaluations/artifacts/round_block_posttrain_lam03_s{1,2}.json`.
+
+**Messgroessen und Grundmenge (wie par.10.33):** Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien,
+Seed 20261201), Zeilen R1-R4 mit endlichem M* und value_weights > 0; Einheit je Zustand; Block minus
+Hauptausgang desselben Netzes = Suchwert A1 minus Suchwert lam03 ep2 auf denselben Zeilen; Datei-Bootstrap
+1000 Ziehungen, Seed 20261201. Zeile "fruehstopp_je_block" ist massgeblich (Auswahl auf der anderen Haelfte).
+
+**Regel (vor dem Lauf festgelegt):** A1 nachtrainiert loest lam03 ep2 als Basis fuer M3 ab, wenn (a) in
+BEIDEN Seeds keine Runde R1-R4 in Brier oder U-Brier signifikant schlechter ist und (b) R1 im Brier in
+mindestens einem Seed signifikant besser ist und im anderen dasselbe Vorzeichen hat. R5 und Policy sind per
+Bau gleich und werden nicht gemessen; die Pruefung "Rumpf unveraendert" muss gruen sein, sonst ist der Lauf
+ungueltig. Mitberichtet: E[u]-Steigung je Runde und die beste Epoche je Block. Nicht Teil der Regel:
+Paritaet nativ gegen PyTorch auf dem gespeicherten Checkpoint (M2-Werkzeug), danach CPU.
+
+**Ergebnis (2026-12-02, Koordinator):** Laeufe Seed 1 und 2, Wanduhr 514 / 501 s (GPU, Maschine sonst frei),
+Pruefung "Rumpf unveraendert" in beiden gruen. Artefakte `round_block_posttrain_lam03_s{1,2}.json`, Checkpoints
+`models/alphazero_entity-marginlam03a1-s{1,2}.pth`. Grundmenge Pruefhaelfte, n = 28.520 / 33.715 / 32.918 /
+31.765 Zustaende R1-R4; Einheit Suchwert A1 minus lam03 ep2 je Zustand (gepaart), Datei-Bootstrap 1000 Ziehungen;
+* = CI ganz unter 0 (A1 besser). Zeile "fruehstopp_je_block", beste Epoche R1/R2/R3/R4 = 4/3/1/3 (s1), 4/4/1/1 (s2):
+
+| Runde | dBrier s1 | dBrier s2 | dU-Brier s1 | dU-Brier s2 | E[u]-Steigung Haupt -> A1 (s1 / s2) |
+|---|---|---|---|---|---|
+| R1 | -0,00171 | -0,00378 * | -0,00188 | -0,00382 * | 0,609 -> 0,854 / 0,611 -> 0,935 |
+| R2 | -0,00030 | -0,00157 * | -0,00026 | -0,00130 * | 0,705 -> 0,714 / 0,668 -> 0,693 |
+| R3 | -0,00072 | -0,00111 | -0,00057 | -0,00106 * | 0,804 -> 0,853 / 0,795 -> 0,842 |
+| R4 | -0,00015 | -0,00034 | -0,00011 | -0,00030 | 0,916 -> 0,906 / 0,916 -> 0,924 |
+
+- **Regel bestanden:** (a) in keinem Seed ist eine Runde in Brier oder U-Brier signifikant schlechter (alle
+  Punktschaetzer negativ); (b) R1 im Brier in Seed 2 signifikant besser, in Seed 1 gleiches Vorzeichen (CI
+  -0,00401 bis +0,00059). **Kandidat fuer M3 ist `entity-marginlam03a1`** (Fahrplan Stammdatei par.6c Nr. 1).
+- Der R1-Block hat sein Minimum in beiden Seeds in der LETZTEN Epoche (4 von 4) erreicht; mehr Epochen koennten
+  R1 weiter verbessern (nicht gemessen). Fuer M3 bleibt der Stand wie registriert.
+- Ohne Fruehstopp (letzte Epoche) waeren R3/R4 schlechter als mit (Punktschaetzer um 0 bis positiv); der
+  Fruehstopp je Block traegt also, wie in der Sonde (par.10.33).
+- Gleiche Groessenordnung wie die Sonde auf mixsub4 (R1 -0,00189 / -0,00375), d.h. die Blockwirkung addiert sich
+  zur lambda-Verbesserung (par.10.35) und wird von ihr nicht aufgezehrt.
+- Offen fuer M3 (Fahrplan par.6c Nr. 2): Paritaet nativ gegen PyTorch auf diesem Checkpoint.

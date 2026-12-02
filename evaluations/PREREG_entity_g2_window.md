@@ -174,7 +174,17 @@ ungeprueft.
 ## par.8 Offene Nutzer-Entscheide
 
 1. DAgger-Korpus ins g2-Fenster (als Policy-Traeger) oder nicht.
-2. Altbestand vollstaendig oder sofort teilweise (z.B. nur Tessa-Korpus plus ein Teil v34-b01).
+2. ~~Altbestand vollstaendig oder sofort teilweise (z.B. nur Tessa-Korpus plus ein Teil v34-b01).~~
+   ENTSCHIEDEN (Nutzer 2026-12-02: *"dann musst halt vom speicher her auslagern. das darf nicht unser
+   bottleneck sein wenn es dem value head hilft."*): der Arbeitsspeicher entscheidet NICHT ueber die
+   Fenstergroesse. Was dem Wertkopf hilft, bestimmen die Dosispruefung (par.7b) und das A/B "mit gegen
+   ohne aelteste Aera"; reicht der Speicher dafuer nicht, wird der Ladepfad ausgelagert (Bau, Haupt-Prereg
+   par.6c). Damit entfaellt die RAM-Grenze in par.4 als Begrenzung des Schwarms. Gemessen (2026-12-02,
+   h5py, Summe der Datensatzgroessen): das g1-Fenster `data/.cache_d4872bcafb95.h5` belegt entpackt
+   11,49 GB fuer 3.609.480 Zustaende (3,2 KB je Zustand), davon `states` 6,41 GB (888 x float16) und
+   `policies` 3,00 GB (415 x float16, dicht, auch fuer Zeilen ohne Policy-Ziel); Rechner 31,9 GB.
+   Der tatsaechliche Spitzenbedarf von train.py ist NICHT gemessen.
+   Duenne Policy-Ziele seit 2026-12-02 gebaut (Haupt-Prereg par.6c): `policies` belegt im RAM 0,07 statt 3,00 GB.
 3. Mengen der Policy-Klasse und des Schwarms (nach par.6b).
 4. ~~Ob g2 schon mit Netz-Tiling-Records erzeugt wird.~~ ENTSCHIEDEN (Nutzer 2026-12-01: *"ja,
    felder vor der g2-erzeugung bauen"*): die Tiling-Felder aus par.7 (volle Zelle mit

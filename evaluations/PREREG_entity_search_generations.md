@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25). Ast C Chip-Gedaechtnis im Netzeingang ab g2 vorregistriert (par.4m). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); offene Punkte par.9c. -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25). Ast C Chip-Gedaechtnis im Netzeingang ab g2 vorregistriert (par.4m). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -453,6 +453,73 @@ bis Runde 3 nicht besser, @400 ab Runde 2 klar voraus; daraufhin b02 komplett @4
 der steigende Val-Brier von g1 eine Verteilungsverschiebung ist, trennt eine zusaetzliche Validierung
 auf zurueckgehaltenen v34-b01-Dateien (`checkpoint_val_eval.py`); beide Val-Saetze schlechter =
 Datenmangel (mehr Schwarm), nur der Tessa-Satz schlechter = Verschiebung (passender Lehrer, DAgger).
+
+## par.6c Fahrplan bis zum ersten Self-Play (Nutzer 2026-12-02)
+
+Nutzer 2026-12-02: *"ich wuerd es fuer die generation mit lambda 0.3 dann mal lassen und mich langsam ins
+self play begeben"*, dann *"trag das als fahrplan bis zum self play ein"*. Dieser Absatz ist ein PLAN;
+erledigt ist nur, was ausdruecklich so markiert ist. Er ersetzt die Zeile "Reihenfolge bis g2" in STATUS.
+
+**Festgehalten fuer diese Generation (ENTSCHIEDEN):** das Wertziel des Erzeugers ist die Form lam03
+(Margin-Kopf, Rest-Ziel, Beimischung lambda 0,3, Wert-Stichprobe q 1/4, Wertgewicht 0,2; Wertziel
+par.10.34, par.10.35). Vor dem Self-Play laufen KEINE weiteren Offline-Arme zu Ast M. Begruendung
+(HERLEITUNG aus Wertziel par.10.28-10.35): der gepoolte Brier ging von 0,19753 (rest) ueber 0,19654
+(mixflat) und 0,19603 (mixsub4) auf 0,19559 (lam03), der letzte Schritt liegt in der Groesse der
+Seed-Streuung je Runde (0,001 bis 0,0025, par.10.33); alles ist offline auf Tessa-Partien gemessen, keine
+Partie ist bisher mit einem Margin-Kopf in der Suche gespielt; der Kopf sieht 18.500 Partien, dagegen
+helfen eigene Partien.
+
+| Nr. | Schritt | Fertig, wenn | Stand 2026-12-02 |
+| --- | --- | --- | --- |
+| 1 | A1 nachtrainiert auf lam03 ep2 (Wertziel par.10.36) | Regel par.10.36 ausgewertet. Besteht sie, ist der Kandidat `entity-marginlam03a1`, sonst lam03 ep2. Blockiert nichts: die Bloecke sitzen auf einem fertigen Checkpoint | ERLEDIGT 2026-12-02: Regel bestanden (R1 -0,00171 / -0,00378, keine Runde schlechter), Kandidat `entity-marginlam03a1` |
+| 2 | M2: nativer Margin-Pfad fuer den Kandidaten | Paritaet nativ gegen PyTorch auf dem Kandidaten-Checkpoint bestanden, Rundenbloecke auch im Tiling (Pflichtpunkte Wertziel par.4j), Anker-Invarianz gruen | gebaut; Paritaet bestanden fuer mixsub4 und rblocksleaf (laut Wertziel par.4j, dort gelesen), fuer den Kandidaten offen |
+| 3 | M3: EINE gespiegelte Arena Kandidat gegen g1 (par.7a; Uebernahmeregel Wertziel par.4j), mit genau dem Netz und der Spec, die erzeugen sollen; Strafleisten-Korrektur der Margin-Seite 0 | Regel ausgewertet, sechs Standard-Kennzahlen im Bericht. Start nur mit dem Nutzer | offen |
+| 4 | Vorstufe Sims-Zahl des Schwarms (par.6b) mit dem Kandidaten, Vergleich gegen den zweiten Wurzelwert `root_win_p` | kleinste Stufe gewaehlt, bei der die Suche in R1-R4 vor dem Netz liegt | offen |
+| 5 | Probe-Chunk des Self-Plays mit Linien-Spec und Kandidat | die g2-Record-Felder (par.10.23) stehen in den Records; geklaert, ob S0-Records policy-frei sind (par.9c Nr. 3); Kosten je Partie im Artefakt | offen |
+| 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | offen |
+| 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen |
+| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | offen |
+
+**Bewusst NICHT vor dem Self-Play:**
+- Ein lambda unter 0,3. Die Reihe 0,7 / 0,5 / 0,3 ist monoton und am Rand offen, 0,3 bleibt VORLAEUFIG
+  (Wertziel par.10.35). Im Self-Play kommt der Suchwert aus der eigenen Suche mit dem neuen Kopf statt
+  aus Tessas Suche; das Optimum verschiebt sich ohnehin.
+- M4 (Blattwert P(Sieg) gegen E[u] als Vergleichsarm, Wertziel par.4j). **ENTSCHIEDEN (Nutzer
+  2026-12-02: *"M4 nach dem Start"*):** nach dem Start der Erzeugung; es ist dasselbe Netz mit anderem
+  Blattwert, und `root_win_p` steht ohnehin in den Records. STATUS nannte bisher "M0-M4" vor g2.
+- Ast W, Ast S, Ast H, Netz-Tiling S1 ff. (eine Generation mit sauberer Zuordnung, par.8, par.9b R3).
+
+**Bau vor dem g2-Training (nicht vor dem Self-Play; Nutzer 2026-12-02: *"das darf nicht unser bottleneck
+sein wenn es dem value head hilft"*, Fenster `PREREG_entity_g2_window.md` par.8 Nr. 2):** Ladepfad, der ein
+Fenster ueber den Arbeitsspeicher hinaus traegt. Der vorhandene Ausweg `MOSAIC_PLANES_LAZY=1` taugt dafuer
+NICHT: Einzelzugriffe auf den lzf-komprimierten Cache sind laut Messung im Code rund 400.000-mal langsamer
+als im RAM (`corpus_dataset.py:2307-2312`, 205 ms je Zustand). Kandidaten, billigste zuerst (HERLEITUNG,
+nichts davon gebaut oder gemessen): (a) Policy-Ziele duenn statt dicht speichern (heute 415 x float16 je
+Zeile, auch fuer maskierte Schwarm-Zeilen); (b) unkomprimierte Spalten als Speicherabbild (`np.memmap`) mit
+Batch-Zugriff statt Einzelzugriff; (c) Block-Mischung: zusammenhaengende Bloecke lesen, in einem Puffer
+mischen. Abnahme: Trainingsergebnis bitgleich bzw. innerhalb der Seed-Streuung gegen den RAM-Pfad auf einem
+Fenster, das in beide passt, plus Durchsatz je Epoche im Artefakt. Zeitpunkt: muss erst stehen, wenn das
+Fenster die Grenze tatsaechlich reisst; die Verdopplungsstufen der Dosispruefung (bis 4.000 neue Partien,
+rund 0,75 Mio. Zustaende) passen nach der Messung oben voraussichtlich noch in den RAM (HERLEITUNG).
+**(a) GEBAUT 2026-12-02 (Nutzer: *"bau die duennen policy-ziele gleich mit"*):** `engine/py/sparse_policies.py`
+(CSR im RAM, Zugriff liefert die dichten Zeilen; Datei auf der Platte unveraendert, kein neuer Cache-Schluessel),
+eingebaut in `corpus_dataset.MosaicDataset` (Laden aus HDF5 und nach dem Cache-Bau, `get_batch`), Notausgang
+`MOSAIC_POLICIES_DENSE=1`. Abnahme auf dem g1-Fenster (`tools/probes/sparse_policies_check.py`, Artefakt
+`sparse_policies_check.json`): alle 3.609.480 Zeilen bitgleich zur Datei, `get_batch` auf 50.000 Zufallszeilen
+gleich; Speicher 2.995.868.400 -> 71.100.368 Byte (2,4 Prozent), im Mittel 2,92 Eintraege je Zeile; Laden
+15,5 s statt 4,7 s fuer das Feld. Holen je Batch (256 Zeilen, 2.000 Batches, 6 Threads) 0,248 statt 0,042 ms,
+bei 14.099 Batches je Epoche rund +3 s je Epoche (HERLEITUNG). (b) und (c) nicht gebaut.
+
+**Wiedervorlagen fuer das g2-Training:**
+- lambda auf den g2-Daten nachpruefen, kleines Paar 0,3 gegen 0,5, 2 Seeds. Grund (HERLEITUNG): ist
+  lambda wie in Wertziel par.4e das Gewicht des Ausgangs, heisst 0,3 viel Gewicht auf dem Suchwert; auf
+  dem Tessa-Korpus lehrte die Suche eines staerkeren Spielers, im Self-Play die eigene, und der Kopf kann
+  sich damit selbst bestaetigen.
+- A1-Bloecke auf dem g2-Checkpoint neu setzen (dieselbe nachtrainierte Form), unabhaengig davon, ob der
+  Erzeuger sie trug.
+- Offline nicht sichtbar (Wertziel par.4l Grenze (c)): ein kalibrierter R1-Wert ist weniger extrem, die
+  Geschwister liegen enger, die Suche folgt in Runde 1 staerker dem Prior. Im M3-Bericht deshalb die
+  Kennzahlen der Runde 1 (Plattenwahl, Platzierungspunkte) eigens ausweisen, falls der Kandidat A1 traegt.
 
 ## par.7 Stufe 2: Generationen
 
