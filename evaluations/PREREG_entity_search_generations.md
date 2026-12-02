@@ -743,9 +743,10 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Hauptkopf erweitert). Traegt es, gibt es Policy der spaeten Epoche mit dem Wert der fruehen.
   (2) **Kleinerer Kopf als Gegenprobe:** Hauptkopf und Bloecke 512 -> 32 -> 111 statt 64. Gleich gut = der Kopf war
   zu gross; schlechter = nicht. Regeln vor dem Lauf in `PREREG_entity_value_target.md` festlegen.
-- Tragen value-deviate und value-excursion fuer den Wertkopf der Entity-Linie? (Nutzer 2026-12-02: *"trag es zur
+- Tragen Weg C im Sockel, value-deviate und value-excursion in der Entity-Linie? (Nutzer 2026-12-02: *"trag es zur
   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Lage und Messvorschlag: `PREREG_entity_g2_window.md`
-  par.8 Nr. 6. Erst nach der Verdopplungskurve (dort par.7b) ansehen.
+  par.8 Nr. 6. Erst nach der Verdopplungskurve (dort par.7b) ansehen. Nichts davon ist entschieden; der
+  Nutzer will den Nutzen gemessen sehen (dort auch Weg C im Sockel).
 - Offline nicht sichtbar (Wertziel par.4l Grenze (c)): ein kalibrierter R1-Wert ist weniger extrem, die
   Geschwister liegen enger, die Suche folgt in Runde 1 staerker dem Prior. Im M3-Bericht deshalb die
   Kennzahlen der Runde 1 (Plattenwahl, Platzierungspunkte) eigens ausweisen, falls der Kandidat A1 traegt.

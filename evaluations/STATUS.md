@@ -91,7 +91,12 @@ Nur was in der Linie wirkt (Linien-Spec, `knob_registry.rs` Status Aktiv, Konsta
 - **Such-Parameter:** Sims je Knotenart (oben); Gumbel `c_visit` 50, `c_scale` 1,0, Breite clamp(sims/16, 4, 16); S0-Budgets
   512 Abschluesse / 20.000 Schritte; K6 C = 8.
 - **Streuung im Self-Play:** Weg C 1,0; argmax ab Zug 1; Startslot 0,15; Rueckgabe 0,81; Spiegel 0,5; Stichentscheid 2;
-  Ausflug Weg B; Wuerfel-Klasse (eps 0,02, T 2, @600).
+  Ausflug Weg B; Wuerfel-Klasse (eps 0,02, T 2, @600). Weg C im Sockel: Nebenwirkung gemessen 2026-12-02 (n 774
+  Partien der laufenden Klasse `policy`): die abweichende Seite endet 3,84 Punkte je Partie schlechter
+  [-5,27; -2,32], Siegquote 43,5 %; ein NUTZEN von Weg C im Sockel ist nicht gemessen, der Nutzer will ihn
+  nachgewiesen sehen (g2-Fenster par.8 Nr. 6). Dafuer entschieden (Nutzer 2026-12-02): 4.000 Partien ohne Weg C
+  zusaetzlich, `policy-nodev` und `policy-dice-v2-r1-nodev` je 2.000 (`models/entity_g2_generation_no_deviate.recipe.json`),
+  zugleich Puffer fuer die Verdopplungskurven; nicht gestartet, Start nach dem Sockel auf Freigabe.
 - **Training:** Wertgewicht 0,2, Punktegewicht 0,5, lambda 0,3, q 1/4, lr 5e-5 cosine, Batch 256, Brier-Auswahl, Wertmaske der
   Wuerfelphase.
 

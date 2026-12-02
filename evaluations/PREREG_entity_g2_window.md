@@ -408,8 +408,80 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
 6. **WIEDERVORLAGE g2-Training: tragen value-deviate und value-excursion fuer den Wertkopf der Entity-Linie?**
    (Nutzer 2026-12-02: *"kannst du abschaetzen ob value-deviate und value-excursion gemessen nuetzlich sind fuer
    unseren value head des entity netzes ... wenn nicht koennen wir sie auch weglassen"*, dann *"trag es zur
-   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Nichts gebaut, nichts entschieden; die Erzeugung laeuft
-   mit beiden Klassen wie in par.4.
+   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Nichts gebaut; die Erzeugung laeuft mit beiden Klassen
+   wie in par.4.
+   **NICHT ENTSCHIEDEN (Nutzer 2026-12-02, spaeter am Abend):** auf die Frage *"also weg c fuer den sockel ist gut
+   und exkurs fuer den schwarm nehmen wir auch gerne"* folgte *"ich hab nicht entschieden, es war eine frage. ich
+   wuerd den nutzen auch gerne irgendwo gemessen sehen"*. Die Wiedervorlage umfasst damit DREI Dinge: Weg C im
+   Sockel (`deviate_prob` 1,0 in den Klassen `policy` und `policy-dice-v2-r1`,
+   `models/entity_g2_generation.recipe.json`), value-deviate im Schwarm, value-excursion im Schwarm. Gemessen ist
+   davon nur (a) oben, in der 2D-Linie; fuer Weg C im Sockel wurde kein Arm mit gegen ohne gefunden (b10/b16 der
+   v35 aendern die Traegermenge, nicht Weg C).
+   **Zu Weg C im Sockel, ungemessen (HERLEITUNG):** bei Weg C in JEDER Sockel-Partie (KataGo: 5 % der Partien,
+   `PREREG_start_position_seeding.md` par.9c) gehoert der Ausgang zu einer Partie mit einem Nicht-Suchzug, die
+   Wertziele vor der Abweichstelle sind gegen die abweichende Seite verschoben. Am Bestand ist das NICHT ablesbar:
+   die abweichende Seite steht nur in der Log-Zeile `[deviate]` (`engine/src/self_play.rs`, eprintln im
+   Abweich-Zweig), nicht im Record, und gespeicherte Logs mit dieser Zeile wurden im Baum nicht gefunden.
+   **Seit 2026-12-02 23:39 werden die Zeilen der laufenden Sockel-Erzeugung gesichert:**
+   `logs/entity_g2_sockel_deviate_lines.txt` (aus dem Terminal-Tab der Erzeugung gelesen, Stichprobe, Stand beim
+   ersten Blick 774 Zeilen der Klasse `policy`). Zuordnung zur Partie geprueft an vier Werten der Datei:
+   Chunk-Seed = Klassen-Seed 20272000 + Chunk-Nummer, Partie-Seed = Chunk-Seed + g * 0x9E3779B97F4A7C15 modulo
+   2^64 (`engine/src/self_play.rs:8579`; gefunden: 20272000, 20272001, 11400714819343470485 = g 1,
+   4354685564957117354 = g 2). UNGEPRUEFT: dass die `game_id` der Records Chunk und g so traegt (Muster
+   `_c<chunk>_g<idx>` laut `tools/probes/swarm_move_agreement.py`), kein Record geoeffnet, weil die Erzeugung lief.
+   Nachtrag 23:50: ein Record geoeffnet (Nutzer: *"kannst auch parallel auswerten"*, *"das ist nur self play
+   erzeugung"*). Die `game_id` endet auf `_c<chunk>_g<nr>` mit g ab 1, der Partie-Index der Seed-Formel ist also
+   g - 1; Gegenprobe an Partie c0_g1 (Seed 20272000, Zeile `move=4 player=1 legal=93`): der vierte Drafting-Record
+   nach den zwei Startsetzungen hat Spieler 1 und 93 Aktionen.
+   **Messung (i), Fassung VOR dem Lauf (2026-12-02, Lesart des Koordinators, vom Nutzer nicht eigens bestaetigt):**
+   Sonde `tools/probes/deviate_side_margin_probe.py`, Artefakt
+   `evaluations/artifacts/g2_sockel_deviate_side_margin.json`. Grundmenge: Partien der Klasse `policy` der
+   laufenden g2-Erzeugung (`data/selfplay_g1-b58-policy_*.pkl`), die zum Zeitpunkt des Laufs fertig sind UND eine
+   gesicherte `[deviate]`-Zeile haben. Einheit Punkte je Partie, Endstand `scores_unclamped`. Messgroesse D =
+   Mittel von (Punkte der abweichenden Seite minus Punkte der anderen); weil die abweichende Seite mit dem Sitz
+   zusammenhaengen kann, entscheidet die sitzbereinigte Fassung D_adj = (Mittel(m0 | Brett 0 weicht ab) minus
+   Mittel(m0 | Brett 1 weicht ab)) / 2 mit m0 = Punkte Brett 0 minus Brett 1. CI: Datei-Bootstrap (10 Partien je
+   Datei). Mitberichtet: Siegquote der abweichenden Seite, D je Runde der Abweichung, Zuordnungskontrolle (Anteil
+   der Zeilen, bei denen Spieler und Aktionszahl am berechneten Record stimmen). **Leseregel:** CI von D_adj
+   schliesst 0 ein = keine messbare Verschiebung bei diesem n; CI ganz unter 0 = Verschiebung vorhanden, ihre
+   Groesse sind die Kosten EINES Abweichzugs; CI ganz unter -3 Punkte (Schwelle wie par.7d) = spricht fuer eine
+   kleinere Weg-C-Rate im Sockel oder das Maskieren der Wertziele vor der Abweichstelle (Nutzer-Entscheid). Die
+   Messung sagt nichts ueber den NUTZEN von Weg C, nur ueber diese eine Nebenwirkung.
+   **Ergebnis Messung (i) (2026-12-02, Koordinator; Artefakt `g2_sockel_deviate_side_margin.json`, 12 s neben
+   der laufenden Erzeugung):** n = 774 Partien (die ersten 800 fertigen der Klasse `policy`, 26 ohne gesicherte
+   Zeile), 80 Dateien, Einheit Punkte je Partie. Abweichende Seite Brett 0 in 390, Brett 1 in 384 Partien.
+   **D_adj = -3,84 [-5,27; -2,32]**, unbereinigt D = -3,84 [-5,27; -2,27]; Siegquote der abweichenden Seite
+   43,5 % [39,7; 47,4]. Je Runde der Abweichung (ohne CI): R1 -2,88 (n 348), R2 -4,99 (n 222), R3 -3,84 (n 139),
+   R4 -5,15 (n 65); mittlerer Halbzug der Abweichung 36,9. **Nach der Leseregel: Verschiebung vorhanden (CI ganz
+   unter 0), die scharfe Schwelle -3 ist nicht erreicht (obere Grenze -2,32).** Ein Abweichzug kostet die
+   abweichende Seite also rund 4 Punkte Endstand; die Wertziele aller Stellungen davor tragen das. Zuordnung: die
+   Kontrolle "Spieler und Aktionszahl am `move`-ten Drafting-Record" trifft 557 von 774; in drei nachgesehenen
+   Fehlfaellen steht der passende Record (Spieler, Aktionszahl) eine Position daneben, die Zaehlregel der Kontrolle
+   ist also ungenau, nicht die Seed-Zuordnung (die Seite kommt aus der Log-Zeile, nicht aus der Kontrolle).
+   Gemessen ist eine NEBENWIRKUNG, kein Nutzen.
+   **Massstab des Nutzers (2026-12-02): *"ziel waere wenn weg c oder eine abweichung von der normalen policy sockel
+   gefahren wird, auch nachweisbar einen nutzen bringt. nur weil es fancy ist brauchen wir es nicht einbauen"*.**
+   Der Nachweis steht aus; er braucht Messvorschlag (iii) unten (Sockel ohne Weg C als Vergleichsarm).
+   **ENTSCHIEDEN (Nutzer 2026-12-02: *"ok, also doch noch 4000 zusaetzlich, 2000 normale und 2000 wuerfel ohne
+   weg c. gut gut. dann haben wir wirklich genug puffer fuer die verdopplungsanalyse von policy und value head"*):**
+   zwei Vergleichsklassen ohne Weg C werden erzeugt, `policy-nodev` und `policy-dice-v2-r1-nodev`, je 2.000
+   Partien, Rezept `models/entity_g2_generation_no_deviate.recipe.json` (alles wie die Sockel-Klassen des
+   Ausgangsrezepts, einziger Unterschied `deviate_prob` 0,0; eigene Seeds 20275000 und 20275500, damit die Klassen
+   in den Verdopplungskurven par.7b auch GEMEINSAM mit dem Weg-C-Sockel im Fenster liegen koennen). Eigene
+   Rezeptdatei, weil die laufende Sockel-Kette das Ausgangsrezept je Klasse neu liest. Nicht gestartet; Start nach
+   dem Sockel und nur auf Freigabe des Nutzers. Kosten (HOCHRECHNUNG aus den Dateinamen der laufenden Klasse
+   `policy`: 800 Partien zwischen 23:03 und 23:40): rund anderthalb Stunden je 2.000 Partien fuer `policy-nodev`;
+   fuer die Wuerfel-Klasse liegt aus diesem Lauf noch keine Zahl vor. Die Auswertung (Fenster mit Weg-C-Sockel
+   gegen Fenster mit Sockel ohne Weg C, gleich gross, 2 Seeds; Policy-Fehler und Brier je Runde auf dem festen
+   Val-Satz, bei Unterschied eine Arena) bekommt ihre Regel VOR dem Training. Mitzulesen: die 2.000
+   Tessa-Sockel-Partien sind in beiden Armen dieselben und mit Weg C gespielt (`PREREG_v35_window.md` par.18); beim
+   Wertkopf ist der Tausch duenn (4.000 von 26.000 Partien mit Wertziel).
+   **Messvorschlaege fuer Weg C im Sockel (nicht gebaut, Regeln vor dem Lauf):** (i) Verschiebung: Margin der
+   abweichenden Seite gegen die andere, je Partie, aus den `[deviate]`-Zeilen einer Erzeugung plus den Records
+   (braucht die gesicherte Ausgabe des Laufs oder ein Record-Feld); (ii) Streuung, wofuer Weg C gebaut ist: Zahl
+   verschiedener (Runde, Brettmaske)-Zustaende mit gegen ohne Weg C, je 200 Partien gleicher Seeds (Bauform der
+   Vielfaltssonde in `PREREG_v33_window.md`); (iii) Nutzen: Sockel-Partien ohne Weg C nachliefern und gleich
+   grosse Fenster trainieren, wie beim Schwarm unten.
    **Lage (gelesen 2026-12-02):** fuer die Entity-Linie keine Messung mit gegen ohne die Klassen gefunden (Suche
    ueber die Entity-Preregs; das g1-Fenster enthaelt 8.000 v34-Schwarm-Partien, par.4, aber kein Training ohne sie).
    Fuer die 2D-Linie: (a) Fenster ohne die Ausflug-Klasse, Arena gegen den Arm mit Klasse, Seed 1 77:83, Seed 2
@@ -422,6 +494,15 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
    **Was sich seit der Entstehung der Klassen geaendert hat:** der Schwarm bleibt bei @400 (par.4c: @100 spielt
    deutlich schwaecher), kostet je Partie also so viel wie eine normale Partie. Die Frage ist damit "abweichen oder
    normal spielen", nicht "Schwarm oder nichts".
+   **Nutzer 2026-12-02 (nach dem Entscheid zu den Klassen ohne Weg C): *"dann koennen wir uns also sauber
+   anschauen was weg c wirklich in der arena bringt. aehnliches auch fuer die excursion klasse des value heads"*.**
+   Gewollt ist damit derselbe Nachweis fuer value-excursion: eine Vergleichsklasse normaler Schwarm-Partien
+   (value_only, main 400, keine Abweichung, kein Ausflug) und der Fenstervergleich mit Arena, nicht mehr nur
+   bedingt auf die Verdopplungskurve. VORSCHLAG des Koordinators, nicht bestaetigt: EINE Klasse `value-plain` mit
+   4.000 Partien des Erzeugers g1-b58 dient als Ersatz fuer value-excursion UND fuer value-deviate (je ein
+   Fenster, in dem sie eine der beiden Klassen ersetzt). Noch kein Rezept geschrieben: offen sind die Menge, die
+   Maschine (der Schwarm laeuft auf der zweiten) und die Seeds; die Klasse kommt in eine eigene Rezeptdatei, weil
+   die bestehenden von laufenden bzw. wartenden Ketten gelesen werden.
    **Messvorschlag (HERLEITUNG, Regeln vor dem Lauf festzulegen):** an die Verdopplungskurve par.7b haengen. Ist
    die Kurve satt: nichts tun, Klassen bleiben. Ist sie nicht satt: die Nachlieferung als NORMALE Schwarm-Partien
    erzeugen (argmax, keine Abweichung, kein Ausflug, value_only), 4.000 je zu pruefender Klasse (die Klassen sind

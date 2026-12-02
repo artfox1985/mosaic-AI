@@ -1,0 +1,76 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Vergleichsklassen OHNE Weg C zum Sockel des g2-Fensters (evaluations/PREREG_entity_g2_window.md par.8 Nr. 6; Nutzer 2026-12-02: \"ok, also doch noch 4000 zusaetzlich, 2000 normale und 2000 wuerfel ohne weg c\"). Zweck: nachweisen, ob Weg C im Sockel einen Nutzen bringt (Fenster mit gegen ohne, gleich gross), dazu Puffer fuer die Verdopplungskurven von Policy und Wert. Alles wie models/entity_g2_generation.recipe.json, Klassen policy und policy-dice-v2-r1 (common, env, Erzeuger g1-b58 und Spec mit denselben Pruefsummen wie dort), EINZIGER Unterschied deviate_prob 0,0. Eigene Datei, weil die laufende Sockel-Kette das Ausgangsrezept je Klasse neu liest. Eigene Seeds (nicht die der Weg-C-Klassen): gleiche Seeds gaeben gleiche Partieanfaenge, und die Klassen sollen in den Verdopplungskurven auch gemeinsam im Fenster liegen koennen. Seeds: policy-nodev 20275000, policy-dice-v2-r1-nodev 20275500 (Chunk-Seed = Basis + Chunk-Index, je 40 Chunks bei chunk 50; Bereich 20275000-20275539 kam am 2026-12-02 als Seed im Baum nicht vor, grep). Start erst nach dem Sockel und nur auf Freigabe des Nutzers. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_generation_no_deviate.recipe.json --class <klasse>",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_g1-b58_leafeu.onnx",
+    "spec": "models/g1-b58.spec.json",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1"
+  },
+  "classes": {
+    "policy-nodev": {
+      "description": "Sockel ohne Weg C: wie Klasse policy des Ausgangsrezepts, deviate_prob 0,0. 2.000 Partien.",
+      "version": "g1-b58-policy-nodev",
+      "seed": 20275000,
+      "games": 2000,
+      "deviate_prob": 0.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "dome_dice": 0,
+        "aggr_side": 0,
+        "tau_tiebreak_side": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "policy-dice-v2-r1-nodev": {
+      "description": "Sockel-W ohne Weg C: wie Klasse policy-dice-v2-r1 des Ausgangsrezepts, deviate_prob 0,0. 2.000 Partien.",
+      "version": "g1-b58-policy-dice-v2-r1-nodev",
+      "seed": 20275500,
+      "games": 2000,
+      "deviate_prob": 0.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0,
+        "dome_dice_source_rule": "prior_tempered_over_display_slots_and_stack_top",
+        "aggr_side": 0,
+        "tau_tiebreak_side": 0,
+        "tau_tiebreak_q": 2
+      }
+    }
+  },
+  "expect_engine_config": {
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "single_pass_other_val": true,
+    "r5_net_solver": false,
+    "record_played_action": true
+  }
+}
