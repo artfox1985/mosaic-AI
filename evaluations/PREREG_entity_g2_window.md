@@ -310,6 +310,13 @@ CPU-Self-Play laufen, CLAUDE.md):
 3. **Ueberanpassungs-Signal je Stufe:** Epoche des Brier-Minimums und Abstand Train- zu Val-Verlust.
    Liegt das Minimum in Epoche 1 und steigt der Val-Brier danach steil (Muster Afterburner, par.10.17
    der Haupt-Prereg), ist der Korpus fuer den Kopf zu klein.
+3b. **Leseregel zur Epoche des Minimums (Nutzer 2026-12-02: *"ja, trag die Leseregel ein"*):** es gibt keine
+   Zielepoche. Gelesen wird die RICHTUNG ueber die Verdopplungsstufen: mit mehr Daten muss das Brier-Minimum spaeter
+   kommen und der Abstand Train- zu Val-Verlust kleiner werden. Bleibt das Minimum trotz Verdopplung bei Epoche 1-2,
+   fehlt nicht Datenmenge, sondern es liegt woanders (geteilter Rumpf; Test "Epochen entkoppeln", Wiedervorlage
+   Stammdatei par.6c). Zur Einordnung (HERLEITUNG, nicht nachgemessen): mit Wert-Stichprobe q 1/4 sieht der
+   Wertverlust je Epoche ein Viertel der Zeilen; Minimum in Epoche 2 heisst fuer den Wertkopf rund einen halben
+   Durchgang durch die Wertzeilen. Bisher gemessen: Margin-Arme Minimum in Epoche 2 von 4 (Wertziel par.10.35).
 4. **Zwei Val-Saetze** (Haupt-Prereg par.6b): beide schlechter = Datenmangel (mehr Partien), nur der
    Tessa-Satz schlechter = Verteilungsverschiebung (anderer Lehrer bzw. Altbestand).
 5. **Abschluss:** eine Arena "Training auf voller gegen halbe Menge" nur, wenn die Offline-Kurve

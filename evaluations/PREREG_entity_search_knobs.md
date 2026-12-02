@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H (Huelle, Strafleiste H2) mit dem g2-Erzeuger vorregistriert (par.4f); Ast T zurueckgestellt (par.4g). -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H mit dem g2-Erzeuger: Huelle und Strafleiste bleiben, ohne sie -8,6 bzw. -4,5 Punkte je Partie (par.4f); Ast T zurueckgestellt (par.4g). -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -191,6 +191,28 @@ Deckel 200 Paare je Seed, SPRT p0 0,50 gegen p1 0,65, `--log-games`, Kette `tool
 Erzeugers), AUSSER ein Seed endet auf H1 (A deutlich besser), der gepoolte Block-z ist <= -1,96 oder die gepaarte
 Margin-KI (Block-Ebene) liegt ganz unter -3; dann bleibt sie bzw. kommt zurueck (H2: 0,3). Bericht: die sechs
 Standard-Kennzahlen, bei H2 besonders Strafpunkte, bei der Huelle besonders Spalten und Platten.
+
+**Ergebnis mit dem g2-Erzeuger (2026-12-02, Koordinator):** Artefakte `paired_crutch_{h2_floor,hull}_s*.json`,
+`arena_columns_crutch_*`, `plate_points_crutch_*`; Wanduhr H2 2.162 / 3.367 s, Huelle 511 / 551 s (10 Threads, Maschine
+sonst frei). Grundmenge Paare (Block = 5 Paare), Einheit Punkte je Partie, Margin B minus A (B = ohne Kruecke).
+
+| Arm | Seed | Paare | Partien A : B | SPRT | Punkte A / B | Strafpunkte A / B | volle Spalten A / B | Margin B-A (Block-SE) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| H2 | 20261881 | 125 | 142 : 108 | H1 | 54,9 / 50,3 | 7,3 / 13,6 | 0,81 / 0,94 | -4,54 (0,83) |
+| H2 | 20261882 | 200 | 221 : 179 | Deckel (LLR +2,40) | 54,3 / 49,8 | 7,7 / 13,6 | 0,86 / 0,91 | -4,42 (0,80) |
+| Huelle | 20261891 | 30 | 43 : 17 | H1 | 55,9 / 46,2 | 13,1 / 10,6 | 1,02 / 0,55 | -9,72 (2,26) |
+| Huelle | 20261892 | 35 | 48 : 22 | H1 | 49,9 / 42,3 | 12,3 / 12,6 | 0,94 / 0,46 | -7,59 (3,61) |
+
+Gepoolt: H2 Margin -4,47, KI [-5,61; -3,33], Block-z -3,98 (65 Bloecke); Huelle Margin -8,57, KI [-12,77; -4,37],
+Block-z -4,42 (13 Bloecke). 0:0-Anteil ueberall 0.
+- **Beide Kruecken BLEIBEN** (Regel: je Arm mindestens ein Seed auf H1, Block-z <= -1,96, Margin-KI ganz unter -3).
+  Erzeuger-Spec von g2: `floor_shaping_w` 0,3 (Nutzer 2026-12-02: *"Regel streng, 0,3 ueberall"*), Huelle 1,0.
+- H2: ohne Korrektur nimmt der Margin-Kopf fast die doppelte Strafe (13,6 gegen 7,3) und holt sie nicht zurueck; er
+  preist die offene Strafe nicht ein. Gegenmittel im Bau: offene Rundenabrechnung in den verbuchten Stand
+  (Stammdatei par.6c), danach H2 wiederholen.
+- Huelle: ohne sie halbieren sich die vollen Spalten (1,02 -> 0,55; 0,94 -> 0,46) und es fehlen 8-10 Punkte je
+  Partie; der Spaltenbau haengt beim Margin-Kopf noch an der Kruecke. Sechs Kennzahlen in den Artefakten; Reihen und
+  Plattenpunkte je Kriterium dort.
 
 ## par.4g Ast T: Knoepfe automatisch je Netz und Sims-Zahl (registriert 2026-12-01, nicht gebaut; ZURUECKGESTELLT)
 

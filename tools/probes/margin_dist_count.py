@@ -84,9 +84,13 @@ def _pct(a):
 
 
 def cache_check(paths):
-    """margin_now gegen die Punktestaende im Flachvektor, je Zeile."""
+    """margin_now gegen die Punktestaende im Flachvektor, je Zeile. Traegt der Cache den
+    Buchungsblock (`MOSAIC_MARGIN_NOW_BOOKED`, letzte zwei Spalten, Breite in
+    `margin_booked_features.MARGIN_BOOKED_PY_WIDTHS`), werden die gebuchten Abzuege
+    addiert, wie es die Auslese im Graphen tut."""
     import h5py
     from config import FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_SCORE_SCALE
+    from margin_booked_features import MARGIN_BOOKED_PY_WIDTHS, MARGIN_BOOKED_SCALE
     out = {}
     for p in paths:
         t0 = time.time()
@@ -94,6 +98,7 @@ def cache_check(paths):
             mn = hf["margin_now"][:].astype(np.float64)
             st = hf["states"]
             n = st.shape[0]
+            booked = int(st.shape[1]) in MARGIN_BOOKED_PY_WIDTHS
             ego = np.empty(n, dtype=np.float64)
             opp = np.empty(n, dtype=np.float64)
             step = 200_000
@@ -101,11 +106,14 @@ def cache_check(paths):
                 blk = st[a:a + step]
                 ego[a:a + step] = np.round(blk[:, FLAT_EGO_SCORE_INDEX].astype(np.float64) * FLAT_SCORE_SCALE)
                 opp[a:a + step] = np.round(blk[:, FLAT_OPP_SCORE_INDEX].astype(np.float64) * FLAT_SCORE_SCALE)
+                if booked:
+                    ego[a:a + step] += np.round(blk[:, -2].astype(np.float64) * MARGIN_BOOKED_SCALE)
+                    opp[a:a + step] += np.round(blk[:, -1].astype(np.float64) * MARGIN_BOOKED_SCALE)
                 print(f"   [cache-check] {Path(p).name}: {min(a + step, n):,}/{n:,} Zeilen, "
                       f"{time.time() - t0:.0f} s", flush=True)
         diff = ego - opp
         out[str(Path(p).name)] = {
-            "n_rows": int(n), "n_equal": int((diff == mn).sum()),
+            "n_rows": int(n), "margin_booked_block": booked, "n_equal": int((diff == mn).sum()),
             # Zeilen, deren Abweichung genau ein Sitzwechsel ist (player != current_player)
             "n_equal_negated": int(((-diff == mn) & (diff != mn)).sum()),
             "n_mismatch": int((diff != mn).sum()),

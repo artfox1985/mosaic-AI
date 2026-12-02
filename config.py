@@ -66,7 +66,15 @@ _SUPPLY_DEMAND_EXTRA = 48 if os.environ.get("MOSAIC_SUPPLY_DEMAND_FEATURES") == 
 # (exakt "1"); die Gleichlauf-Pruefung chip_memory_features.chip_memory_key bricht ab, wenn
 # Knopf und Breite auseinanderlaufen. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+# Offene Rundenabrechnung (PREREG_entity_search_generations.md par.6c, Bau 2026-12-02): mit
+# MOSAIC_MARGIN_NOW_BOOKED=1 haengt der Python-Encoder 2 Werte GANZ HINTEN an, hinter Basis,
+# E4 und Chip-Gedaechtnis (engine/src/margin_booked.rs, engine/py/margin_booked_features.py).
+# Breiten: 890, 938, 920, 968. Die Engine erkennt das Modell an der Flach-Breite
+# (margin_booked.rs::margin_booked_wanted). Dieselbe Semantik wie
+# margin_booked_features.margin_booked_active (exakt "1"); Gleichlauf-Pruefung
+# margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
+_MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
+INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755

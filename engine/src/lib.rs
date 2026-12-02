@@ -28,6 +28,7 @@ pub mod game;
 /// Commit 65b48af entfernten `heuristic_v2.rs`).
 pub mod heuristic_v3;
 pub mod knob_registry;
+pub mod margin_booked;
 pub mod mcts;
 pub mod moves;
 pub mod net;
@@ -2297,6 +2298,40 @@ fn chip_memory_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
         .map_err(|e| PyValueError::new_err(format!("Chip-Gedaechtnis: {e}")))
 }
 
+/// Offene Rundenabrechnung als verbuchter Stand (`margin_booked.rs`,
+/// `PREREG_entity_search_generations.md` par.6c, Knopf `MOSAIC_MARGIN_NOW_BOOKED`)
+/// als EIGENER Block: 2 Werte `[d_ego / 100, d_opp / 100]` (gebuchter Abzug der
+/// naechsten Abrechnung, Ego = `current_player`), die ein Modell mit
+/// Buchungs-Breite (890, 938, 920, 968 und die Zwischenstufen-Breiten + 2) ganz
+/// hinten im Flachvektor erwartet. Bitgleich zum Suchpfad
+/// (`features::append_flat_blocks`), Test
+/// `margin_booked::tests::json_path_matches_direct_path`.
+///
+/// Rein additiv: kein Spielpfad liest diesen Export, er setzt keinen Knopf.
+#[pyfunction]
+fn margin_booked_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
+    use pyo3::exceptions::PyValueError;
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    crate::margin_booked::margin_booked_values_from_json(&parsed)
+        .map_err(|e| PyValueError::new_err(format!("Rundenabrechnung: {e}")))
+}
+
+/// Gebuchte Abzuege der offenen Rundenabrechnung NACH SPIELERINDEX (je <= 0,
+/// geklemmt gegen den angezeigten Stand, `margin_booked.rs`
+/// `pending_settlement_deduction`), fuer das Cache-Feld `margin_now` unter
+/// `MOSAIC_MARGIN_NOW_BOOKED=1` (`corpus_dataset.margin_now_of_step`). Dieselbe
+/// Rechnung wie [`margin_booked_values_from_json`]; Python baut die Regel nicht nach.
+#[pyfunction]
+fn pending_settlement_deductions_from_json(state_json: String) -> PyResult<Vec<i32>> {
+    use pyo3::exceptions::PyValueError;
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    crate::margin_booked::pending_settlement_deductions_from_json(&parsed)
+        .map(|d| d.to_vec())
+        .map_err(|e| PyValueError::new_err(format!("Rundenabrechnung: {e}")))
+}
+
 /// Teil A der Rust-Datenschicht: der PLANES-Block aus einem Zustands-JSON,
 /// als flache Liste plus Form `(C, H, W)` -- C-Major/NCHW, also Kanal `c`,
 /// Zeile `r`, Spalte `w` bei Index `c*36 + r*6 + w` (dieselbe Linearisierung,
@@ -2894,6 +2929,8 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(pending_settlement_deductions_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_planes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(not_deckel_diagnostics_json, m)?)?;
     m.add_function(wrap_pyfunction!(reset_not_deckel_diagnostics, m)?)?;

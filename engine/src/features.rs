@@ -2054,7 +2054,8 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
 
 /// Haengt die Zusatzbloecke an, die eine Modell-Flachbreite verlangt
 /// (`pending_stage::flat_blocks`): erst E4 (`supply_demand.rs`), dann den
-/// Zwischenstufen-Block, zuletzt das Chip-Gedaechtnis (`chip_memory.rs`). Gemeinsame Stelle fuer Suchpfad
+/// Zwischenstufen-Block, dann das Chip-Gedaechtnis (`chip_memory.rs`), zuletzt
+/// die offene Rundenabrechnung (`margin_booked.rs`). Gemeinsame Stelle fuer Suchpfad
 /// ([`features_for_layout`], `EnvStage::default()`) und `BatchEnv` (dort mit
 /// Startsetzungs- und Stapel-Stufe aus `GameSlot`).
 pub fn append_flat_blocks(
@@ -2074,6 +2075,12 @@ pub fn append_flat_blocks(
     // ganz hinten, nur an den vier Breiten mit Chip-Gedaechtnis.
     if blocks.chip_memory {
         f.extend(crate::chip_memory::chip_memory_values_direct(state));
+    }
+    // Offene Rundenabrechnung (`margin_booked.rs`, PREREG_entity_search_generations.md
+    // par.6c): GANZ hinten, hinter dem Chip-Gedaechtnis, nur an den acht
+    // Buchungs-Breiten.
+    if blocks.margin_booked {
+        f.extend(crate::margin_booked::margin_booked_values_direct(state));
     }
 }
 
@@ -3676,6 +3683,45 @@ mod tests {
                     let two_d_c = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: wc };
                     assert_eq!(features_for_layout(flat_c, &s), want_flat_c, "{ctx}: Chip-Breite {wc} flach");
                     assert_eq!(features_for_layout(two_d_c, &s), want_2d_c, "{ctx}: Chip-Breite {wc} 2D");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100, "zu wenige Faelle: {checked}");
+    }
+
+    /// Offene Rundenabrechnung (`margin_booked.rs`, par.6c), "ohne Block
+    /// bitgleich": jede Bestandsbreite (Basis, E4, Zwischenstufe, Chip-
+    /// Gedaechtnis, flach und 2D) bekommt denselben Puffer wie vor dem Einbau
+    /// (die Bestandsbreiten zaehlen hier dieselben Bloecke wie bisher; ihr
+    /// Inhalt ist durch `flat_blocks_without_chip_memory_are_unchanged`
+    /// festgenagelt), und jede Buchungs-Breite W + 2 bekommt genau den Puffer
+    /// von W plus die zwei Werte ganz hinten.
+    #[test]
+    fn flat_blocks_without_margin_booked_are_unchanged() {
+        use crate::margin_booked::{margin_booked_values_direct, MARGIN_BOOKED_VALUES};
+        let widths = [888usize, 936, 1790, 1838, 918, 966, 1820, 1868];
+        let mut checked = 0usize;
+        for seed in 0..3u64 {
+            for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
+                let ctx = format!("seed={seed} step={i}");
+                let booked = margin_booked_values_direct(&s);
+                assert_eq!(booked.len(), MARGIN_BOOKED_VALUES, "{ctx}");
+                for w in widths {
+                    let flat = crate::net::InputLayout::Flat(w);
+                    let two_d = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: w };
+                    let base_flat = features_for_layout(flat, &s);
+                    let base_2d = features_for_layout(two_d, &s);
+                    assert_eq!(base_flat.len(), w, "{ctx}: Breite {w}");
+                    let wb = w + MARGIN_BOOKED_VALUES;
+                    let mut want_flat = base_flat.clone();
+                    want_flat.extend(booked.iter().copied());
+                    let mut want_2d = base_2d.clone();
+                    want_2d.extend(booked.iter().copied());
+                    let flat_b = crate::net::InputLayout::Flat(wb);
+                    let two_d_b = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: wb };
+                    assert_eq!(features_for_layout(flat_b, &s), want_flat, "{ctx}: Buchungs-Breite {wb} flach");
+                    assert_eq!(features_for_layout(two_d_b, &s), want_2d, "{ctx}: Buchungs-Breite {wb} 2D");
                     checked += 1;
                 }
             }

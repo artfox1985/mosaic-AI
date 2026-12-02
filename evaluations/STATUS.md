@@ -36,7 +36,7 @@ Quelle der Status-Spalte: die genannten Preregs. Bei jedem Ergebnis hier nachzie
 | Inferenz | tract | eigene AVX2-Inferenz, Self-Play rund 1,5-mal schneller | gebaut |
 | Wertkopf | Sieg/Niederlage (WDL) | Margin-Verteilung (Rest-Margin, 111 Bereiche), Suchwert E[u]; Rundenbloecke R1-R4 (A1) | **Erzeuger von g2** (Wertziel par.10.37) |
 | Wertziel | lambda 0,7 mit root_q | lambda 0,3 Beimischung, Wert-Stichprobe q 1/4, Wertgewicht 0,2 | entschieden fuer g2; lambda auf g2-Daten nachpruefen |
-| Blattwert-Kruecken | Strafleiste 0,3 + Huelle 1,0 | Strafleiste 0 auf der Margin-Seite; Huelle noch 1,0 | Huellen-Abbau offen (Ast H, Suchknoepfe par.4f) |
+| Blattwert-Kruecken | Strafleiste 0,3 + Huelle 1,0 | beide bleiben fuer g2: ohne Strafleiste -4,5, ohne Huelle -8,6 Punkte je Partie und halb so viele Spalten | Suchknoepfe par.4f; Gegenmittel offene Rundenabrechnung im verbuchten Stand (Bau vor dem g2-Training), danach erneut messen |
 | Punkte-Koepfe | eigene und gegnerische Punkte | fallen voraussichtlich weg | M6, nach dem Start |
 | Trainingsdaten | v22-v35 mit alten Sichtfehlern | korrigierte Korpora (K1-K12); g2-Fenster 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34) | Mengen entschieden (g2-Fenster par.4); Tessa-Teil laeuft |
 | Aktionsraum | 414 | 415 (K2), spaeter rund 467 fuer Netz-Tiling | 415 gebaut |
@@ -55,7 +55,7 @@ Quelle der Status-Spalte: die genannten Preregs. Bei jedem Ergebnis hier nachzie
 Nur was in der Linie wirkt (Linien-Spec, `knob_registry.rs` Status Aktiv, Konstanten). Bei jeder Aenderung nachziehen.
 
 - **Kruecken im Blattwert** (sollen weg, Ast H): Huelle `envelope_search_c` 1,0 mit Profil 1,0 / 0,92 / 0,67 / 0,33 / 0,
-  Form 2, Projektion 1, `special_row6_w` 1,0; Strafleiste `floor_shaping_w` 0 auf der Margin-Seite (0,3 bei WDL-Netzen),
+  Form 2, Projektion 1, `special_row6_w` 1,0; Strafleiste `floor_shaping_w` 0,3 (Erzeuger-Spec g2, nach Ast H),
   `MOSAIC_FLOOR_SHAPING_OPP_BIAS` 1,0 prozessweit.
 - **Such-Parameter:** Sims je Knotenart (oben); Gumbel `c_visit` 50, `c_scale` 1,0, Breite clamp(sims/16, 4, 16); S0-Budgets
   512 Abschluesse / 20.000 Schritte; K6 C = 8.

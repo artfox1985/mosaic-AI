@@ -1189,7 +1189,7 @@ fn colors_from_json_array(v: &Value) -> Result<Vec<TileColor>, String> {
         .collect()
 }
 
-fn phase_from_str(s: &str) -> Result<Phase, String> {
+pub(crate) fn phase_from_str(s: &str) -> Result<Phase, String> {
     match s {
         "start_placement" => Ok(Phase::StartPlacement),
         "drafting" => Ok(Phase::Drafting),
@@ -1319,7 +1319,7 @@ fn dome_grid_from_json(v: &Value) -> Result<DomeGrid, String> {
     Ok(DomeGrid { dome_slots })
 }
 
-fn player_from_json(v: &Value) -> Result<PlayerBoard, String> {
+pub(crate) fn player_from_json(v: &Value) -> Result<PlayerBoard, String> {
     let player_id = get_u64(v, "id")? as usize;
     let name = get_str(v, "name")?.to_string();
     let score = get_i64(v, "score")? as i32;

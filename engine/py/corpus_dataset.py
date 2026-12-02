@@ -468,10 +468,23 @@ def margin_now_of_step(step) -> float:
     p = step["player"]: angezeigter Punktestand `players[p].score` minus
     `players[1-p].score` (`serialize.rs` `state_to_json`, Feld "score" = `p.score`,
     geklemmt). Alles andere (offene Strafleiste, Tiling der Runde, Kuenftiges,
-    Endwertung) ist Rest (par.4j "Rest-Margin und Krueckenabbau")."""
+    Endwertung) ist Rest (par.4j "Rest-Margin und Krueckenabbau").
+
+    Mit `MOSAIC_MARGIN_NOW_BOOKED=1` (par.6c, offene Rundenabrechnung in den
+    verbuchten Stand) kommt je Spieler der gebuchte Abzug der naechsten
+    Rundenabrechnung dazu (Strafleiste, Startspielerstein, sicher unplatzierbare
+    Reihen, OHNE Klemmung; Nutzer-Entscheid 2026-12-02). Die Regel rechnet AUSSCHLIESSLICH
+    die Engine (`margin_booked.rs`, Wheel-Export
+    `pending_settlement_deductions_from_json`); dieselben Abzuege stehen als Block
+    im Flachvektor und werden im Graphen addiert (`Mosaic2DNet.margin_now_from_flat`)."""
     p = int(step["player"])
     players = step["state"]["players"]
-    return float(players[p]["score"]) - float(players[1 - p]["score"])
+    m = float(players[p]["score"]) - float(players[1 - p]["score"])
+    from margin_booked_features import margin_booked_active, pending_settlement_deductions
+    if margin_booked_active():
+        d = pending_settlement_deductions(step["state"])
+        m += float(d[p]) - float(d[1 - p])
+    return m
 
 
 def window_cache_key(data_dir="data", files=None, *, value_target_variant="default",
@@ -796,6 +809,12 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _chip_memory_key
     if _chip_memory_key():
         cache_key_material += "+chipmemory_v1"
+    # par.6c: offene Rundenabrechnung, 2 Werte ganz hinten im Flachvektor UND
+    # `margin_now` mit Buchung. Steht auch im BLOCK-Schluessel
+    # (`file_cache_key._margin_booked_key`). Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _margin_booked_key
+    if _margin_booked_key():
+        cache_key_material += "+marginbooked_v1"
     # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
     # asymmetrischen Records (`asymmetric_policy_masked`). Stehen auch im
     # BLOCK-Schluessel (`file_cache_key._aggr_own_q_eps_key`,

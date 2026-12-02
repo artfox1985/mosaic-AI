@@ -486,6 +486,8 @@ positiv = Suche besser, Datei-Bootstrap ueber 20 Dateien je Stufe, Grundmenge di
 - Die Stufen sind nicht gepaart (eigene Stellungen); 565 erfuellt R2 zufaellig nicht, das aendert die Regel nicht.
 - **Befund am Rand:** in Runde 1 schlaegt das rohe Netz die Konstante kaum (U-Brier Netz 0,162-0,178 gegen
   Konstante 0,165-0,177); der Wertkopf traegt in R1 fast keine Information, die Suche dort auch nicht.
+  Nutzer dazu (2026-12-02): *"runde 1 ist halt wirklich nicht relevant fuer sieg oder margin"*: R1 ist kein Hebel;
+  die Schwaeche dort ist erwartet und kein Ziel eigener Arbeit.
 - **@400 gegen @800 auf denselben Stellungen** (Teil B, n = 14.635): U-Brier von `root_q` mit 800 besser, gesamt
   +0,00019 [+0,00010; +0,00028], R4 +0,00063 [+0,00013; +0,00108], R1-R3 klein bzw. nicht signifikant; Kontrolle R5
   bitgleich; der Wert bewegt sich bei 0,2 % der Stellungen um mehr als 0,05, der Zug bei 13 %. Brier von `root_win_p`
@@ -580,6 +582,35 @@ eingebaut in `corpus_dataset.MosaicDataset` (Laden aus HDF5 und nach dem Cache-B
 gleich; Speicher 2.995.868.400 -> 71.100.368 Byte (2,4 Prozent), im Mittel 2,92 Eintraege je Zeile; Laden
 15,5 s statt 4,7 s fuer das Feld. Holen je Batch (256 Zeilen, 2.000 Batches, 6 Threads) 0,248 statt 0,042 ms,
 bei 14.099 Batches je Epoche rund +3 s je Epoche (HERLEITUNG). (b) und (c) nicht gebaut.
+
+**Bau vor dem g2-Training: offene Rundenabrechnung in den verbuchten Stand (registriert 2026-12-02, VOR Bau und
+Lauf; Nutzer: *"andere ideen um das sichtbarer fuer den margin kopf zu machen?"*, dann *"mach weg 1"*):** Anlass:
+H2 deutet an, dass der Rest-Kopf die offene Strafe nicht sauber einpreist (Suchknoepfe par.4f, Zwischenstand). Heute
+ist verbucht nur der angezeigte Stand (`players[].score`); was die Rundenabrechnung schon sicher abzieht (belegte
+Strafleiste -1 bis -4 je Platz, Startspielerstein -2, Fliesen aus sicher unplatzierbaren Reihen, Regel
+`docs/engine_manual.md` "Round-End Settlement", Rechnung `round_end::projected_unplaceable_penalty`), steckt im
+geschaetzten Rest. **Bau:** m_now = verbuchter Stand PLUS diese sicheren Abzuege je Spieler (Regelarithmetik, kein
+Gewicht), in Cache-Feld `margin_now` (Knopf, eigener Cache-Schluessel) und in der Auslese des Netzes (Flachvektor
+bekommt die offene Abrechnung je Spieler; neue Breite, Erkennung an der Breite wie Ast C); Zielgroesse M* unveraendert.
+Untergrenze 0 (Bau, am Code gelesen): die Abrechnung zieht Strafleiste und Startspielerstein als EINE Summe ab und
+klemmt einmal, NACH den Tiling-Punkten der Runde (`round_end.rs:447-458`, `board.rs:337-340`). **Gebucht wird OHNE
+Klemmung** (Nutzer 2026-12-02: *"ja, stell auf ungeklemmt um"*): ob die Untergrenze greift, haengt an den noch
+ausstehenden Tiling-Punkten und ist damit unsicher, gehoert also in den geschaetzten Rest. **Test (gepaart, Regel vor dem
+Lauf):** Training mit gegen ohne Buchung, sonst gleiches Fenster und gleiche Seeds (2 Seeds), offline U-Brier je Runde
+(Datei-Bootstrap) und gespiegelte Arena (Referenz = ohne Buchung, Seite A); uebernommen, wenn die Arena nicht deutlich
+schlechter ist (Regel wie Ast M) UND der U-Brier in keiner Runde signifikant schlechter. Bei Uebernahme wird H2 mit dem
+neuen Netz wiederholt (die Krucke sollte dann entbehrlich sein).
+**GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
+`margin_booked_values_from_json`, `pending_settlement_deductions_from_json`), Knopf `MOSAIC_MARGIN_NOW_BOOKED`, Block
+`[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine 1792/1840/1822/1870), Cache-Marker
+`|marginbooked_v1`/`+marginbooked_v1`, Auslese im Graphen und nativ. Buchung OHNE Klemmung. Abnahme: Rust-Tests gruen
+(u.a. Buchung = ungeklemmte Abrechnung ueber 20 Zufallspartien, Tiling-Abzug konstant bis zur Abrechnung), Python 99
+Tests gruen, Anker Drift und Konservierung GRUEN (`anchor_*_20261202d.json`); Paritaet nativ gegen PyTorch auf einem
+Netz der Breite 890 (lam03a1-s2 mit Nullspalten, 300 Korpus-Zustaende) BESTANDEN, max. 2,0e-6. Breite 920 (mit
+Chip-Gedaechtnis) auf diesem Korpus nicht pruefbar (Zustaende vor den Record-Feldern `3d3e0fcf`), nachholen mit neuen
+Records. **Haeufigkeit** (Stichprobe 30 Dateien des g1-Trainingsfensters, 115.658 Spieler-Zustaende in Drafting und
+Tiling): offener Abzug bei 53 % (Median -2, Minimum -12); Stand plus Abzug unter 0 bei 3,4 %. Die ungeklemmte
+Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Naeherung war richtig.
 
 **Wiedervorlagen fuer das g2-Training:**
 - Wuerfel-Klasse: Effekt messen (Nutzer 2026-12-02: *"bzgl. der aufteilung muss ich den effekt wissen"*; Zweck: das

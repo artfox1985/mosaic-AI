@@ -29,7 +29,7 @@
   },
   "tiling_value_select": 1,
   "stack_chance": 1,
-  "floor_shaping_w": 0.0,
+  "floor_shaping_w": 0.3,
   "r5_net_sims": 400,
   "pcr_cheap_node_kinds": 1
 }

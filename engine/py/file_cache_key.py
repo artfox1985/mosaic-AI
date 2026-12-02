@@ -154,6 +154,20 @@ def _chip_memory_key() -> bool:
     return chip_memory_key()
 
 
+def _margin_booked_key() -> bool:
+    """Liest `MOSAIC_MARGIN_NOW_BOOKED` fuer BEIDE Cache-Schluessel (par.6c).
+
+    Mit dem Knopf traegt jeder Block 2 Flachwerte mehr (offene Rundenabrechnung,
+    `engine/src/margin_booked.rs`) und das Feld `margin_now` (unter
+    `MOSAIC_CACHE_MARGIN_DIST=1`) m_now MIT Buchung. Muster `_chip_memory_key`:
+    Marker versioniert die FORMEL (`_v1`), die Gleichlauf-Pruefung
+    `margin_booked_features.margin_booked_key` bricht ab, wenn Knopf und
+    `config.INPUT_SIZE` auseinanderlaufen. Nur ANGEHAENGT, wenn gesetzt.
+    """
+    from margin_booked_features import margin_booked_key
+    return margin_booked_key()
+
+
 def _aggr_own_q_eps_key() -> str | None:
     """Liest `MOSAIC_AGGR_OWN_Q_EPS` fuer BEIDE Cache-Schluessel (Klasse S).
 
@@ -636,6 +650,11 @@ def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _chip_memory_key():
         material += "|chipmemory_v1"
+    # par.6c: offene Rundenabrechnung im Flachvektor und in `margin_now`
+    # (`_margin_booked_key`). Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
+    # vorhandenen Blocks bleibt.
+    if _margin_booked_key():
+        material += "|marginbooked_v1"
     # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
     # asymmetrischen Records. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
     # vorhandenen Blocks bleibt.

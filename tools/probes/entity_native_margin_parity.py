@@ -81,10 +81,38 @@ def max_abs(a, b) -> float:
     return float(np.nanmax(np.where(np.isnan(d), np.inf, d))) if d.size else 0.0
 
 
-def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tmp: Path) -> dict:
+def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_size: int) -> np.ndarray:
+    """Haengt an die Basis-Merkmale (Planes + 888 Flachwerte) die Zusatzbloecke an, die ein Netz der
+    Breite `input_size` erwartet: Chip-Gedaechtnis (Ast C), dann offene Rundenabrechnung
+    (`MOSAIC_MARGIN_NOW_BOOKED`), in der Reihenfolge der Python-Bauer
+    (`chip_memory_features.append_chip_memory`, `margin_booked_features.append_margin_booked`). E4-Breiten
+    (936 ff.) sind hier nicht vorgesehen: Abbruch."""
+    base_flat = feats.shape[1] - n_planes_values
+    if input_size == base_flat:
+        return feats
+    from chip_memory_features import append_chip_memory
+    from margin_booked_features import append_margin_booked, width_without_margin_booked
+    no_booking = width_without_margin_booked(input_size)
+    if no_booking not in (base_flat, base_flat + 30):
+        raise SystemExit(f"ABBRUCH: Breite {input_size} wird von der Sonde nicht unterstuetzt (Basis {base_flat})")
+    rows = []
+    for row, st in zip(feats, states):
+        flat = list(row[n_planes_values:])
+        flat = append_chip_memory(flat, st, no_booking)
+        flat = append_margin_booked(flat, st, input_size)
+        if len(flat) != input_size:
+            raise SystemExit(f"ABBRUCH: Flachvektor {len(flat)} statt {input_size}")
+        rows.append(np.concatenate([row[:n_planes_values], np.asarray(flat, np.float32)]))
+    return np.stack(rows)
+
+
+def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tmp: Path,
+                     states: list | None = None) -> dict:
     ckpt = torch.load(str(ROOT / ckpt_path), map_location="cpu", weights_only=False)
     model, _enc = build_model_from_checkpoint(ckpt)
     model.eval()
+    if states is not None and model.input_size != feats.shape[1] - n_planes_values:
+        feats = widen_features(feats, states, n_planes_values, model.input_size)
     onnx_path = tmp / (Path(ckpt_path).stem + ".onnx")
     export_temp_onnx(model, onnx_path)
     c = model.conv.in_channels
@@ -148,7 +176,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         for i, ck in enumerate(args.checkpoints, 1):
             print(f"[{i}/{len(args.checkpoints)}] {ck} ...", flush=True)
-            r = check_checkpoint(ck, feats, n_planes_values, Path(td))
+            r = check_checkpoint(ck, feats, n_planes_values, Path(td), states)
             print(f"  {r['native']}", flush=True)
             print(f"  max_abs {json.dumps(r['max_abs'])} -> {'BESTANDEN' if r['bestanden'] else 'GERISSEN'}",
                   flush=True)

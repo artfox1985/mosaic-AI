@@ -51,16 +51,19 @@ def chip_memory_features_active() -> bool:
 def expected_input_size() -> int:
     """Die Breite, die `config.INPUT_SIZE` nach beiden Knoepfen haben MUSS.
 
-    Gemeinsame Rechnung fuer beide Gleichlauf-Pruefungen (E4 und Ast C): jede
-    pruefte sonst nur ihren eigenen Knopf und hielte die Breite des anderen fuer
-    einen Fehler.
+    Gemeinsame Rechnung fuer alle Gleichlauf-Pruefungen (E4, Ast C und die
+    offene Rundenabrechnung `margin_booked_features`): jede pruefte sonst nur
+    ihren eigenen Knopf und hielte die Breite der anderen fuer einen Fehler.
     """
     from supply_demand_features import supply_demand_features_active
+    from margin_booked_features import margin_booked_active, MARGIN_BOOKED_VALUES
     width = BASE_WIDTH
     if supply_demand_features_active():
         width += SUPPLY_DEMAND_WIDTH
     if chip_memory_features_active():
         width += CHIP_MEMORY_VALUES
+    if margin_booked_active():
+        width += MARGIN_BOOKED_VALUES
     return width
 
 
@@ -110,13 +113,17 @@ def chip_memory_values(data) -> list:
 
 def append_chip_memory(features: list, data, input_size: int) -> list:
     """Haengt den Block an `features`, wenn `input_size` eine Chip-Breite ist
-    (918 oder 966); sonst unveraendert zurueck.
+    (918 oder 966, oder dieselben mit der offenen Rundenabrechnung dahinter,
+    920/968: entschieden wird an der Breite OHNE deren 2 Werte, wie
+    `pending_stage::flat_blocks`); sonst unveraendert zurueck.
 
     Gemeinsame Schaltstelle fuer beide Python-Bauer, aufgerufen direkt NACH
     `append_supply_demand`. Die Laenge vorher wird GEPRUEFT: sie muss genau
     `input_size - 30` sein (888 bzw. 936 mit E4), sonst saesse der Block an
     falscher Stelle.
     """
+    from margin_booked_features import width_without_margin_booked
+    input_size = width_without_margin_booked(input_size)
     if input_size not in CHIP_MEMORY_PY_WIDTHS:
         return features
     expected = input_size - CHIP_MEMORY_VALUES

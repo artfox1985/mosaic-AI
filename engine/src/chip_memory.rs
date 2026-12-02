@@ -58,6 +58,10 @@
 //! denselben Puffer wie vorher, und der Block wird fuer sie nicht gerechnet
 //! (Test `features::tests::flat_blocks_without_chip_memory_are_unchanged`).
 //!
+//! Nachtrag par.6c: hinter diesem Block kann noch die offene Rundenabrechnung
+//! stehen (2 Werte, `margin_booked.rs`, Breiten 920/968/1822/1870); erkannt wird
+//! sie VOR diesem Block (`pending_stage::flat_blocks`).
+//!
 //! # Record-Pfad
 //!
 //! [`chip_memory_values_from_json`] liest die Record-Felder

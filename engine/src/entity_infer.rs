@@ -30,7 +30,8 @@
 //! 3. Abschluss-LN, abgeflacht Token-major ([36*d], wie `flatten(1)` in torch).
 //! 4. Flach-Zweig flat_in -> 512 (BN eingefaltet) ReLU; flat_in ist die Flach-Breite
 //!    des Modells (`net.rs::build_entity_native` reicht sie aus dem ONNX-Eingang,
-//!    `EntityNet::load` prueft sie gegen `flat_branch.0`; Bestand 888, mit Ast C 918);
+//!    `EntityNet::load` prueft sie gegen `flat_branch.0`; Bestand 888, mit Ast C 918,
+//!    mit offener Rundenabrechnung je +2, `margin_booked.rs`);
 //!    Fusion [36d + 512] -> 512
 //!    (BN eingefaltet) ReLU -> 512 ReLU; Koepfe policy / value / points / opp_points.
 //! 5. Wertkopf: WDL (2 Logits), tanh (1) oder Margin-Verteilung (Ast M, K Bereiche,
@@ -886,10 +887,19 @@ fn round_half_even(x: f32) -> f32 {
 }
 
 /// Verbuchte Margin m_now = Punktestand Ego minus Gegner aus dem Flachvektor
-/// (`Mosaic2DNet.margin_now_from_flat`).
-fn margin_now_from_flat(flat: &[f32]) -> f32 {
-    let ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
-    let opp = round_half_even(flat[MARGIN_FLAT_OPP_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
+/// (`Mosaic2DNet.margin_now_from_flat`). An den Buchungs-Breiten
+/// (`margin_booked::margin_booked_wanted(flat_in)`, par.6c) kommt die offene
+/// Rundenabrechnung dazu: die beiden letzten Flachwerte `[d_ego/100, d_opp/100]`,
+/// je fuer sich gerundet wie die Punkte-Spalten. `flat_in` ist die Flach-Breite
+/// des Modells (der Puffer kann laenger sein, `forward` schneidet auf `flat_in`).
+fn margin_now_from_flat(flat: &[f32], flat_in: usize) -> f32 {
+    let mut ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
+    let mut opp = round_half_even(flat[MARGIN_FLAT_OPP_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
+    if crate::margin_booked::margin_booked_wanted(flat_in) {
+        let off = flat_in - crate::margin_booked::MARGIN_BOOKED_VALUES;
+        ego += round_half_even(flat[off] * MARGIN_FLAT_SCORE_SCALE);
+        opp += round_half_even(flat[off + 1] * MARGIN_FLAT_SCORE_SCALE);
+    }
     ego - opp
 }
 
@@ -1237,7 +1247,7 @@ impl EntityNet {
         }
         (0..n)
             .map(|s| {
-                let m_now = margin_now_from_flat(flats[s]);
+                let m_now = margin_now_from_flat(flats[s], self.flat_in);
                 let main = &main_logits[s * k..(s + 1) * k];
                 let (p_main, eu_main) = margin_values(main, &m.k_values, m_now, m.residual);
                 let (p_leaf, eu_leaf) = match block_of_row[s] {
@@ -1457,7 +1467,23 @@ mod tests {
         flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
         flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
         assert_eq!(round_from_flat(&flat), 3.0);
-        assert_eq!(margin_now_from_flat(&flat), -12.0);
+        assert_eq!(margin_now_from_flat(&flat, 888), -12.0);
+        // Ohne Buchungs-Breite bleiben die letzten Werte ungelesen.
+        let mut long = vec![0.0f32; 890];
+        long[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+        long[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+        long[888] = -0.06;
+        long[889] = -0.02;
+        assert_eq!(margin_now_from_flat(&long, 888), -12.0);
+        // Buchungs-Breite 890 (par.6c): (17 - 6) - (29 - 2) = -16.
+        assert_eq!(margin_now_from_flat(&long, 890), -16.0);
+        // 920 = Chip-Gedaechtnis + Buchung: die Buchung steht an 918/919.
+        let mut chip = vec![0.0f32; 920];
+        chip[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+        chip[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+        chip[918] = -0.12;
+        assert_eq!(margin_now_from_flat(&chip, 920), -24.0);
+        assert_eq!(margin_now_from_flat(&chip, 918), -12.0, "918 ist keine Buchungs-Breite");
         // Gleichstand zur geraden Zahl wie ONNX Round / torch.round.
         assert_eq!(round_half_even(2.5), 2.0);
         assert_eq!(round_half_even(-0.5), 0.0);

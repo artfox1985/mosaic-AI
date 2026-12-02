@@ -300,8 +300,12 @@ impl EnvStage {
 pub struct FlatBlocks {
     pub supply_demand: bool,
     pub pending_stage: bool,
-    /// Ast C, Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte, ganz hinten).
+    /// Ast C, Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte, hinter E4 und
+    /// Zwischenstufen-Block).
     pub chip_memory: bool,
+    /// Offene Rundenabrechnung (`margin_booked.rs`, 2 Werte, GANZ hinten,
+    /// hinter dem Chip-Gedaechtnis).
+    pub margin_booked: bool,
 }
 
 impl FlatBlocks {
@@ -311,6 +315,7 @@ impl FlatBlocks {
             + if self.supply_demand { crate::supply_demand::SUPPLY_DEMAND_VALUES } else { 0 }
             + if self.pending_stage { PENDING_STAGE_VALUES } else { 0 }
             + if self.chip_memory { crate::chip_memory::CHIP_MEMORY_VALUES } else { 0 }
+            + if self.margin_booked { crate::margin_booked::MARGIN_BOOKED_VALUES } else { 0 }
     }
 }
 
@@ -322,7 +327,14 @@ pub fn pending_stage_wanted(flat_width: usize) -> bool {
 }
 
 /// Zusatzbloecke einer Modell-Flachbreite (Reihenfolge im Puffer: Basis, E4,
-/// dieser Block, Chip-Gedaechtnis).
+/// dieser Block, Chip-Gedaechtnis, offene Rundenabrechnung).
+///
+/// Erkannt wird von HINTEN: erst die Rundenabrechnung (`margin_booked.rs`, 2
+/// Werte an den acht Breiten `margin_booked::MARGIN_BOOKED_WIDTHS`), dann an der
+/// Restbreite das Chip-Gedaechtnis, dann E4 und dieser Block. Ohne den ersten
+/// Schritt hielte `supply_demand_wanted` (">= 936") etwa 938 fuer ein E4-Modell
+/// und lieferte 936 statt 938 Werte. Fuer jede Breite ohne Buchung ist das
+/// Ergebnis unveraendert.
 ///
 /// Ast C (`chip_memory.rs`): an den vier Breiten mit Chip-Gedaechtnis wird
 /// dessen Breite (30) erst abgezogen und die uebrigen Bloecke an der Restbreite
@@ -330,12 +342,16 @@ pub fn pending_stage_wanted(flat_width: usize) -> bool {
 /// etwa 1820 (Basis + dieser Block + Chips) faelschlich fuer ein E4-Modell.
 /// Fuer jede Breite ohne Chip-Gedaechtnis ist das Ergebnis unveraendert.
 pub fn flat_blocks(flat_width: usize) -> FlatBlocks {
-    let chip_memory = crate::chip_memory::chip_memory_wanted(flat_width);
-    let rest = if chip_memory { flat_width - crate::chip_memory::CHIP_MEMORY_VALUES } else { flat_width };
+    let margin_booked = crate::margin_booked::margin_booked_wanted(flat_width);
+    let without_booking =
+        if margin_booked { flat_width - crate::margin_booked::MARGIN_BOOKED_VALUES } else { flat_width };
+    let chip_memory = crate::chip_memory::chip_memory_wanted(without_booking);
+    let rest = if chip_memory { without_booking - crate::chip_memory::CHIP_MEMORY_VALUES } else { without_booking };
     FlatBlocks {
         supply_demand: crate::supply_demand::supply_demand_wanted(rest),
         pending_stage: pending_stage_wanted(rest),
         chip_memory,
+        margin_booked,
     }
 }
 
@@ -525,23 +541,34 @@ mod tests {
         assert_eq!(STACK_DRAWN_PLATES_OFFSET, 152);
         assert_eq!(KNOWN_DRAWN_PLATES_OFFSET, 516);
         assert_eq!(REST_PLATE_POSITIONS, crate::self_play::RETURN_ORDER_MAX_PERMUTED);
-        let none = FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: false };
+        let none = FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: false, margin_booked: false };
         assert_eq!(flat_blocks(crate::features::INPUT_SIZE), none);
         assert_eq!(flat_blocks(884), none);
-        assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false });
-        assert_eq!(flat_blocks(1790), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: false });
-        assert_eq!(flat_blocks(1838), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: false });
+        assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false, margin_booked: false });
+        assert_eq!(flat_blocks(1790), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: false, margin_booked: false });
+        assert_eq!(flat_blocks(1838), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: false, margin_booked: false });
         for w in [888usize, 936, 1790, 1838] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
         // Ast C: die vier Breiten mit Chip-Gedaechtnis (chip_memory.rs).
-        assert_eq!(flat_blocks(918), FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: true });
-        assert_eq!(flat_blocks(966), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true });
-        assert_eq!(flat_blocks(1820), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: true });
-        assert_eq!(flat_blocks(1868), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: true });
+        assert_eq!(flat_blocks(918), FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: true, margin_booked: false });
+        assert_eq!(flat_blocks(966), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true, margin_booked: false });
+        assert_eq!(flat_blocks(1820), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: true, margin_booked: false });
+        assert_eq!(flat_blocks(1868), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: true, margin_booked: false });
         for w in [918usize, 966, 1820, 1868] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
+        // Offene Rundenabrechnung (margin_booked.rs): jede der acht Breiten oben
+        // plus 2 traegt dieselben Bloecke plus die Buchung ganz hinten.
+        for w in [888usize, 936, 1790, 1838, 918, 966, 1820, 1868] {
+            let base = flat_blocks(w);
+            assert!(!base.margin_booked, "Breite {w}");
+            let wb = w + crate::margin_booked::MARGIN_BOOKED_VALUES;
+            assert_eq!(flat_blocks(wb), FlatBlocks { margin_booked: true, ..base }, "Breite {wb}");
+            assert_eq!(flat_blocks(wb).built_width(), wb);
+        }
+        assert_eq!(flat_blocks(938), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false, margin_booked: true });
+        assert_eq!(flat_blocks(968), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true, margin_booked: true });
         // Die alten Block-Breiten (151er-, 516er- und 880er-Block) sind keine
         // Block-Breiten mehr: der Bauer liefert fuer sie eine andere Laenge,
         // `BatchEnv::new` weist sie darum ab.

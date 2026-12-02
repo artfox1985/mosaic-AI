@@ -28,6 +28,10 @@ from supply_demand_features import append_supply_demand
 # Ast C (par.4m): Chip-Gedaechtnis, GANZ HINTEN, direkt nach E4 (Reihenfolge der
 # Engine, features.rs). Regel in engine/src/chip_memory.rs.
 from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
+# Offene Rundenabrechnung (par.6c): 2 Werte GANZ HINTEN, hinter dem Chip-Gedaechtnis.
+# Regel in engine/src/margin_booked.rs.
+from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTHS,
+                                    MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES)
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
@@ -159,6 +163,9 @@ def state_to_tensor_rust(data):
     # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
     # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
     _v = append_chip_memory(_v, data, INPUT_SIZE)
+    # par.6c: bei INPUT_SIZE 890/938/920/968 (MOSAIC_MARGIN_NOW_BOOKED=1) die 2 Werte
+    # der offenen Rundenabrechnung ganz hinten, wie features.rs fuer diese Breiten.
+    _v = append_margin_booked(_v, data, INPUT_SIZE)
     # SCHARFSCHALTUNG, dieselbe Schaltstelle wie im Python-Zwilling: liefert
     # das Wheel mehr Werte als `config.INPUT_SIZE` deklariert, wird auf die
     # deklarierte Breite GEKUERZT -- nie aufgefuellt. Das ist genau, was
@@ -722,6 +729,9 @@ def state_to_tensor_python(data):
     # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
     # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
     features = append_chip_memory(features, data, INPUT_SIZE)
+    # par.6c: offene Rundenabrechnung aus dem Wheel (`margin_booked_values_from_json`),
+    # 2 Werte ganz hinten. Ausserhalb von 890/938/920/968 ein No-Op.
+    features = append_margin_booked(features, data, INPUT_SIZE)
 
     return torch.tensor(features, dtype=torch.float32)
 
@@ -2171,9 +2181,20 @@ class Mosaic2DNet(nn.Module):
         Flachvektor (Stellen `config.FLAT_EGO_SCORE_INDEX`/`FLAT_OPP_SCORE_INDEX`,
         Skala `FLAT_SCORE_SCALE`). Gerundet, weil der Punktestand ganzzahlig ist und
         der Cache den Flachvektor als fp16 haelt (score/100 traegt dort bis ~2,0 eine
-        Aufloesung unter 0,01). Ergebnis [B, 1]."""
+        Aufloesung unter 0,01). Ergebnis [B, 1].
+
+        par.6c: hat das Modell eine Buchungs-Breite (`self.input_size` in
+        `margin_booked_features.MARGIN_BOOKED_WIDTHS`), kommt die offene
+        Rundenabrechnung dazu: die beiden LETZTEN Flachwerte `[d_ego/100, d_opp/100]`,
+        je fuer sich gerundet (`engine/src/entity_infer.rs` `margin_now_from_flat`
+        rechnet genauso). Die Entscheidung faellt an der Modellbreite (Python-int),
+        der ONNX-Graph traegt nur den gewaehlten Zweig."""
         ego = torch.round(x_flat[:, FLAT_EGO_SCORE_INDEX:FLAT_EGO_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
         opp = torch.round(x_flat[:, FLAT_OPP_SCORE_INDEX:FLAT_OPP_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
+        if int(self.input_size) in MARGIN_BOOKED_WIDTHS:
+            off = int(self.input_size) - MARGIN_BOOKED_VALUES
+            ego = ego + torch.round(x_flat[:, off:off + 1] * FLAT_SCORE_SCALE)
+            opp = opp + torch.round(x_flat[:, off + 1:off + 2] * FLAT_SCORE_SCALE)
         return ego - opp
 
     def _margin_value(self, logits, x_flat):
@@ -2437,6 +2458,12 @@ _FLAT_BLOCK_BOUNDARIES = {
     CHIP_MEMORY_PY_WIDTHS[0]: (888, CHIP_MEMORY_PY_WIDTHS[0]),
     CHIP_MEMORY_PY_WIDTHS[1]: (888, 936, CHIP_MEMORY_PY_WIDTHS[1]),
 }
+# Offene Rundenabrechnung (par.6c): jede Breite oben plus 2, die Grenzen der Breite
+# ohne Buchung bleiben gueltige Schnitte (920 -> 918 ist Basis + Chip-Gedaechtnis).
+for _w_booked in MARGIN_BOOKED_PY_WIDTHS:
+    _FLAT_BLOCK_BOUNDARIES[_w_booked] = (
+        _FLAT_BLOCK_BOUNDARIES[_w_booked - MARGIN_BOOKED_VALUES] + (_w_booked,))
+del _w_booked
 
 
 def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
@@ -2456,9 +2483,9 @@ def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
         raise RuntimeError(
             f"Modell verlangt {model_width} Flachwerte, geliefert werden {delivered} "
             f"(config.INPUT_SIZE={INPUT_SIZE}). Ein Vorderschnitt auf {model_width} "
-            f"schnitte einen Anhang-Block (E4 / Chip-Gedaechtnis) an oder lieferte den "
-            f"falschen Block. Knoepfe MOSAIC_SUPPLY_DEMAND_FEATURES / "
-            f"MOSAIC_CHIP_MEMORY_FEATURES passend zum Modell setzen."
+            f"schnitte einen Anhang-Block (E4 / Chip-Gedaechtnis / Rundenabrechnung) an oder "
+            f"lieferte den falschen Block. Knoepfe MOSAIC_SUPPLY_DEMAND_FEATURES / "
+            f"MOSAIC_CHIP_MEMORY_FEATURES / MOSAIC_MARGIN_NOW_BOOKED passend zum Modell setzen."
         )
 
 
