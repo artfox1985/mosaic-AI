@@ -13,7 +13,7 @@ Profilzaehler summieren Nanosekunden JE THREAD; Anteile beziehen sich deshalb au
 Wanduhr. s je Partie (Wanduhr) = Wanduhr / Partien bei 10 parallelen Partien.
 
 Aufruf (exklusiv):
-    python -X utf8 -u tools/probes/selfplay_cost_profile.py --model models/alphazero_entity-g1k_best.onnx \\
+    python -X utf8 -u tools/probes/selfplay_cost_profile.py --model models/alphazero_g1-b04_best.onnx \\
         --label entity_tract --games 150
     ... --native  (setzt MOSAIC_ENTITY_NATIVE=1)
 """

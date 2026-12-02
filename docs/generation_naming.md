@@ -286,3 +286,67 @@ Variante B, Fahrplan 36a).
 No-Op-Rundenloeser-Ziels, `--moon-target-source played`, eigener Fenster-Schluessel) und
 **`v29-b05`** (wie b03, `--moon-loss-weight 0`, Ablation des Kopfs; laeuft auf b03s Monolith).
 Bezugspunkt beider Tore ist b03.
+
+## Entity-Linie: `gN-bXX` fuer jedes gespeicherte Modell (Nutzer-Anweisung 2026-12-02)
+
+Nutzer, woertlich: *"Es wird jedes trainierte/gespeicherte Modell mit dem suffix angepasst"* und
+*"benenn alles um"*; Vorbild v34/v35 (`v35-b16`). Seitdem gilt:
+
+* **Jedes trainierte oder gespeicherte Modell der Entity-Linie heisst `gN-bXX`**, fortlaufend in der
+  Reihenfolge der Ausfuehrung, ohne Praefix und ohne Parameter im Namen (kein `entity-`, kein
+  `lam03`, kein `-s1`). Dateien `models/alphazero_gN-bXX*.pth/.onnx`, Manifest
+  `manifest_train_gN-bXX_*.json`. `gN` ist das Fenster, auf dem trainiert wurde (Regel oben: das
+  g1-Fenster traegt Tessa- und v34-Partien, alles darauf Trainierte ist `g1-bXX`).
+* **Auch ein Nachtraining ist ein eigenes Modell** und bekommt eine eigene Nummer (A1 auf `g1-b55` =
+  `g1-b57`). Ein Export (z.B. `_leafeu.onnx`) ist kein neues Modell, er traegt den Namen seines
+  Checkpoints. `_epN`, `_best`, `_brierbest` sind Checkpoint-Auswahlen wie bisher.
+* **Die Spec heisst nach dem Modell** (`models/gN-bXX.spec.json`), wie `models/v35-b16*.spec.json`.
+* **Umbenennung am 2026-12-02** fuer den ganzen Bestand, nummeriert nach dem Zeitstempel des
+  Trainings-Manifests (A1-Saves ohne Manifest nach Dateizeit), Werkzeug
+  `tools/rename_model_version.py`: Checkpoint und Manifest tragen den neuen Namen in `version` und
+  den alten in `renamed_from`. Nachgezogen wurden Rezepte, Ketten, Werkzeug-Defaults, Rust-Testpfade
+  und die Remote-Anleitung. **Nicht umgeschrieben** (wie bei hv1/hv2): Preregs, Mess-Artefakte,
+  `elo_history.csv`, `arena_trends.csv`, Partiedateien und Versionsnamen schon erzeugter Partien
+  (z.B. `selfplay_lam03a1s2-*`, `selfplay_g1k-*`). Alte Namen dort loest diese Tabelle auf.
+
+| Neu | Alt | Neu | Alt |
+| --- | --- | --- | --- |
+| `g1-b01` | `entity-s1-fs_2d-seed2` | `g1-b28` | `entity-marginmixsub4-s1` |
+| `g1-b02` | `entity-s1-fs_entity-seed5` | `g1-b29` | `entity-marginmixsub4-s2` |
+| `g1-b03` | `entity-g1` | `g1-b30` | `entity-marginmixqr-s1` |
+| `g1-b04` | `entity-g1k` | `g1-b31` | `entity-marginmixqr-s2` |
+| `g1-b05` | `entity-g1k-ab` | `g1-b32` | `entity-marginmixq4r-s1` |
+| `g1-b06` | `entity-lamA-s1` | `g1-b33` | `entity-marginselfregheads-s1` |
+| `g1-b07` | `entity-lamB-s1` | `g1-b34` | `entity-marginselfregheads-s2` |
+| `g1-b08` | `entity-lamC-s1` | `g1-b35` | `entity-marginselfregrounds-s1` |
+| `g1-b09` | `entity-lamD-s1` | `g1-b36` | `entity-marginselfregrounds-s2` |
+| `g1-b10` | `entity-lamE-s1` | `g1-b37` | `entity-marginrblocksleaf-s1` |
+| `g1-b11` | `entity-lamA-s2` | `g1-b38` | `entity-marginrblocksleaf-s2` |
+| `g1-b12` | `entity-lamB-s2` | `g1-b39` | `entity-marginrblocksfeed-s1` |
+| `g1-b13` | `entity-lamC-s2` | `g1-b40` | `entity-marginrblocksfeed-s2` |
+| `g1-b14` | `entity-lamD-s2` | `g1-b41` | `entity-marginvw01-s1` |
+| `g1-b15` | `entity-lamE-s2` | `g1-b42` | `entity-marginvw01-s2` |
+| `g1-b16` | `entity-marginrest-s1` | `g1-b43` | `entity-marginvw05-s1` |
+| `g1-b17` | `entity-marginrest-s2` | `g1-b44` | `entity-marginvw05-s2` |
+| `g1-b18` | `entity-marginend-s1` | `g1-b45` | `entity-marginvw005-s1` |
+| `g1-b19` | `entity-marginend-s2` | `g1-b46` | `entity-marginvw005-s2` |
+| `g1-b20` | `entity-marginmixflat-s1` | `g1-b47` | `entity-marginvw10-s1` |
+| `g1-b21` | `entity-marginmixflat-s2` | `g1-b48` | `entity-marginvw10-s2` |
+| `g1-b22` | `entity-marginmixE-s1` | `g1-b49` | `entity-marginlam03-s1` |
+| `g1-b23` | `entity-marginmixE-s2` | `g1-b50` | `entity-marginlam03-s2` |
+| `g1-b24` | `entity-marginsub4-s1` | `g1-b51` | `entity-marginlam07-s1` |
+| `g1-b25` | `entity-marginsub4-s2` | `g1-b52` | `entity-marginlam07-s2` |
+| `g1-b26` | `entity-marginsub16-s1` | `g1-b53` | `entity-marginlam03a1-s1` |
+| `g1-b27` | `entity-marginsub16-s2` | `g1-b54` | `entity-marginlam03a1-s2` |
+
+Danach, ohne Altnamen (Buchung der offenen Rundenabrechnung, Stammdatei par.6c):
+
+| Name | Was |
+| --- | --- |
+| `g1-b55` | Basis-Training lam03 mit Buchung, Seed 1 (kurz `entity-marginlam03booked-s1`) |
+| `g1-b56` | dasselbe, Seed 2 |
+| `g1-b57` | A1-Nachtraining auf `g1-b55` |
+| `g1-b58` | A1-Nachtraining auf `g1-b56` |
+
+Lesehilfe zu den alten Namen: `g1-b03` ist das Netz der ersten Entity-Generation ("g1"), `g1-b04`
+"g1k", `g1-b54` (vorher `lam03a1-s2`) der Erzeuger-Kandidat fuer g2 nach M3.

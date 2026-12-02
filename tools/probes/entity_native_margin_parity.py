@@ -54,9 +54,9 @@ from neural_net import build_model_from_checkpoint, named_outputs  # noqa: E402
 
 TOLERANCE = 1e-3
 DEFAULT_CHECKPOINTS = [
-    "models/alphazero_entity-marginmixsub4-s1_ep2.pth",
-    "models/alphazero_entity-marginrblocksleaf-s1_ep3.pth",
-    "models/alphazero_entity-g1k_brierbest.pth",
+    "models/alphazero_g1-b28_ep2.pth",
+    "models/alphazero_g1-b37_ep3.pth",
+    "models/alphazero_g1-b04_brierbest.pth",
 ]
 
 

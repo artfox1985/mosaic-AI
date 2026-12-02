@@ -4,7 +4,7 @@
 # Wartet nicht selbst auf die Sims-Vorstufe: erst starten, wenn sie fertig ist (Exklusivitaet).
 $ErrorActionPreference = "Stop"
 $env:MOSAIC_ENTITY_NATIVE = "1"
-$net = "models/alphazero_entity-marginlam03a1-s2_leafeu.onnx"
+$net = "models/alphazero_g1-b54_leafeu.onnx"
 $runs = @(
     @{ tag = "h2_floor"; a = "models/entity_g2_generation_floor03.spec.json"; b = "models/entity_g2_generation.spec.json"; na = "lam03a1_floor03"; nb = "lam03a1_floor0"; seeds = @(20261881, 20261882) },
     @{ tag = "hull"; a = "models/entity_g2_generation.spec.json"; b = "models/entity_g2_generation_nohull.spec.json"; na = "lam03a1_hull1"; nb = "lam03a1_hull0"; seeds = @(20261891, 20261892) }

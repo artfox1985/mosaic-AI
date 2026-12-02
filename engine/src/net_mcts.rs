@@ -13373,7 +13373,7 @@ mod tests {
         assert!(states.len() >= 8, "zu wenige Stellungen: {}", states.len());
         let wdl_path = crate::net::test_champion_model_path();
         let wdl = Net::load_auto(wdl_path.to_str().unwrap()).unwrap_or_else(|e| panic!("{wdl_path:?}: {e}"));
-        let margin_path = crate::net::test_model_path("alphazero_entity-marginlam03a1-s2_leafeu.onnx");
+        let margin_path = crate::net::test_model_path("alphazero_g1-b54_leafeu.onnx");
         let margin = Net::load_auto(margin_path.to_str().unwrap()).unwrap_or_else(|e| panic!("{margin_path:?}: {e}"));
         let mut differs = 0usize;
         for st in &states {

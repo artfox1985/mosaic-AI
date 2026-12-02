@@ -12,7 +12,7 @@ Grundmenge: alle Zeilen des Caches; Einheit Bytes bzw. Sekunden. Umgebung aus de
 
 Aufruf:
   python -X utf8 -u tools/probes/sparse_policies_check.py \
-      --train-manifest models/manifest_train_entity-marginlam03-s1_20261202_061411.json \
+      --train-manifest models/manifest_train_g1-b49_20261202_061411.json \
       --out evaluations/artifacts/sparse_policies_check.json
 """
 from __future__ import annotations

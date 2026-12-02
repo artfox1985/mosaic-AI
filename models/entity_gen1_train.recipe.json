@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "train",
-  "description": "Erste Generation der Entity-Linie (evaluations/PREREG_ppo_entity_training.md par.2a): Warmstart vom Stufe-2-Sieger alphazero_entity-s1-fs_entity-seed5_best (PREREG_entity_attention_architecture.md par.11) auf dem Fenster data/window_entity_gen1.txt = window_v35_b09 (1.600 Dateien, v34-b01 @400) + Tessa-Korpus (400 Dateien selfplay_v35-b16-policy-s400_*), alle Dateien Policy-Traeger (data/policy_carrier_manifest_entity_gen1.json). Sonst Tessas Trainingsrezept (models/manifest_train_v35-b16_20261009_041044.json: lr 5e-5, cosine, 12 Epochen, nortv lambda 0,7, WDL, Brier-Auswahl, gleiche Env und gleicher Val-Pool). Monolith data/.cache_9aefa77e09bb.h5 (Trainingsanteil 1.850 Dateien laut tools/window_train_split.py, Liste data/window_entity_gen1_train.txt). Aufruf: python -X utf8 -u train.py --recipe models/entity_gen1_train.recipe.json --class gen1 --name entity-g1 --seed 1",
+  "description": "Erste Generation der Entity-Linie (evaluations/PREREG_ppo_entity_training.md par.2a): Warmstart vom Stufe-2-Sieger alphazero_g1-b02_best (PREREG_entity_attention_architecture.md par.11) auf dem Fenster data/window_entity_gen1.txt = window_v35_b09 (1.600 Dateien, v34-b01 @400) + Tessa-Korpus (400 Dateien selfplay_v35-b16-policy-s400_*), alle Dateien Policy-Traeger (data/policy_carrier_manifest_entity_gen1.json). Sonst Tessas Trainingsrezept (models/manifest_train_v35-b16_20261009_041044.json: lr 5e-5, cosine, 12 Epochen, nortv lambda 0,7, WDL, Brier-Auswahl, gleiche Env und gleicher Val-Pool). Monolith data/.cache_9aefa77e09bb.h5 (Trainingsanteil 1.850 Dateien laut tools/window_train_split.py, Liste data/window_entity_gen1_train.txt). Aufruf: python -X utf8 -u train.py --recipe models/entity_gen1_train.recipe.json --class gen1 --name g1-b03 --seed 1",
   "common": {
     "epochs": 12,
     "val_frac": 0.075,
@@ -34,7 +34,7 @@
       "entity_d_model": 48,
       "entity_layers": 2,
       "entity_heads": 4,
-      "load": "entity-s1-fs_entity-seed5_best"
+      "load": "g1-b02_best"
     }
   }
 }

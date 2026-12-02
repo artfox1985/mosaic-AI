@@ -64,7 +64,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-DEFAULT_MODEL = "models/alphazero_entity-g1k_brierbest.onnx"
+DEFAULT_MODEL = "models/alphazero_g1-b04_brierbest.onnx"
 VALUE_SCALE = 50.0          # engine/py/neural_net.py VALUE_SCALE, Ziel tanh(Punkte/50)
 ATANH_CLIP = 0.999          # tanh-Ausgaben an den Raendern begrenzen (atanh endlich)
 BLOCK_PAIRS = 5             # Blockgroesse der Arena (paired_gating.py, Regel "Blockgroesse 5")

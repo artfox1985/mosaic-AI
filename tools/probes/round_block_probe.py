@@ -3,7 +3,7 @@
 (evaluations/PREREG_entity_value_target.md par.4k, "Ergaenzungen zu A1" Punkte (2) und (3)).
 
 WAS: ein eingefrorener Margin-Checkpoint (Basis mixsub4, z.B.
-models/alphazero_entity-marginmixsub4-s1_ep2.pth) bekommt die vier Rundenbloecke R1-R4 in der
+models/alphazero_g1-b28_ep2.pth) bekommt die vier Rundenbloecke R1-R4 in der
 Bauform des Baus (`build_model_from_checkpoint(..., model_overrides={"margin_round_blocks":
 "leaf"})`, also dieselbe Klasse und `Mosaic2DNet._add_round_blocks`); ALLE anderen Parameter
 sind eingefroren, nur die Bloecke lernen. Danach Brier, U-Brier und E[u]-Steigung je Runde
@@ -56,7 +56,7 @@ mit Datei-Bootstrap (1000 Ziehungen, Seed 20261201, Block = Val-Datei der Pruefh
 
 Aufruf (je Seed; GPU oder CPU, laeuft EXKLUSIV wie jede netzgestuetzte Sonde):
     python -X utf8 -u tools/probes/round_block_probe.py \\
-        --checkpoint models/alphazero_entity-marginmixsub4-s1_ep2.pth \\
+        --checkpoint models/alphazero_g1-b28_ep2.pth \\
         --out evaluations/artifacts/round_block_probe_mixsub4_s1.json
 Optional --dump-dir: je Variante ein Dump im Format von checkpoint_val_eval (Felder fuer
 tools/round_seam_metric.py).

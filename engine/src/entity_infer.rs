@@ -1402,7 +1402,7 @@ mod tests {
     /// Werkzeug, kein Regressionstest (`--ignored`): schreibt die nativen Ausgaben
     /// (policy, value, points, opp_points) eines Modells BITGENAU (f32-Bits hex) in die
     /// Datei `MOSAIC_NATIVE_DUMP`, Modell `MOSAIC_NATIVE_DUMP_MODEL` (Default
-    /// `alphazero_entity-g1k_brierbest.onnx` unter models/). Zweck: Bitgleichheit des
+    /// `alphazero_g1-b04_brierbest.onnx` unter models/). Zweck: Bitgleichheit des
     /// WDL-Pfads vor und nach einem Umbau belegen (M2, 2026-12-02: einmal vor, einmal
     /// nach dem Einbau des Margin-Kopfs gelaufen, Dateien verglichen). 64 Zeilen, je
     /// einzeln und in Bloecken zu 8.
@@ -1413,7 +1413,7 @@ mod tests {
             panic!("MOSAIC_NATIVE_DUMP nicht gesetzt");
         };
         let model = std::env::var("MOSAIC_NATIVE_DUMP_MODEL")
-            .unwrap_or_else(|_| "alphazero_entity-g1k_brierbest.onnx".to_string());
+            .unwrap_or_else(|_| "alphazero_g1-b04_brierbest.onnx".to_string());
         let path = crate::net::test_model_path(&model);
         let net = crate::net::Net::load_auto_forcing_native(path.to_str().unwrap()).expect("laden");
         let rows = synthetic_rows(&net, 0x5eed_0001, &[None; 64]);
@@ -1494,9 +1494,9 @@ mod tests {
     /// weil die Dateien nicht zum Fixture-Bestand gehoeren; Aufruf mit `--ignored`
     /// (M2-Bau 2026-12-02 so gelaufen, siehe PREREG_entity_value_target.md "Bau M2").
     const MARGIN_TEST_NETS: [&str; 3] = [
-        "alphazero_entity-marginmixsub4-s1.onnx",
-        "alphazero_entity-marginrblocksleaf-s1.onnx",
-        "alphazero_entity-marginend-s1.onnx",
+        "alphazero_g1-b28.onnx",
+        "alphazero_g1-b37.onnx",
+        "alphazero_g1-b18.onnx",
     ];
 
     /// Zustand der Runde `r` mit Punktestaenden `scores` (Ego = Spieler 0 am Zug).
@@ -1563,7 +1563,7 @@ mod tests {
     #[test]
     #[ignore]
     fn s0_reads_the_round_block_of_the_leaf() {
-        let path = crate::net::test_model_path("alphazero_entity-marginrblocksleaf-s1.onnx");
+        let path = crate::net::test_model_path("alphazero_g1-b37.onnx");
         let net = crate::net::Net::load_auto_forcing_native(path.to_str().unwrap()).expect("laden");
         let nat = net.native().expect("nativ");
         assert!(nat.has_round_blocks());

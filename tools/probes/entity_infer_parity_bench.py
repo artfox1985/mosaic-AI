@@ -36,7 +36,7 @@ import mosaic_rust as mr  # noqa: E402
 from corpus_io import load_records  # noqa: E402
 
 TOLERANCE = 1e-3
-DEFAULT_MODEL = "models/alphazero_entity-g1k_best.onnx"
+DEFAULT_MODEL = "models/alphazero_g1-b04_best.onnx"
 CORPUS_GLOB = "data/selfplay_v35-b16-policy-s400_*.pkl"
 
 

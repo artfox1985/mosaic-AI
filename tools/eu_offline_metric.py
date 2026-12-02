@@ -208,7 +208,7 @@ def main() -> int:
     ap.add_argument("--old-dumps", default=None,
                     help="Dumps des frueheren Laufs (ohne Margin-Felder): Zeilengleichheit und "
                          "p_win-Gleichheit je Checkpoint pruefen")
-    ap.add_argument("--reference-g1", default="alphazero_entity-g1k_brierbest")
+    ap.add_argument("--reference-g1", default="alphazero_g1-b04_brierbest")
     ap.add_argument("--draws", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=20261201)
     ap.add_argument("--eu-tol", type=float, default=1e-4,

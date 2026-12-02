@@ -8,7 +8,7 @@ Verzeichnis von `--dump-predictions` (Kalibrierung).
 
 Gruppen (Checkpoint-Namen):
   * Arme: `alphazero_entity-margin<rest|end>-s<SEED>_ep<EPOCHE>.pth`, Seeds gepoolt;
-  * Referenz g1: `--reference-g1` (Default `alphazero_entity-g1k_brierbest.pth`), ein
+  * Referenz g1: `--reference-g1` (Default `alphazero_g1-b04_brierbest.pth`), ein
     Checkpoint, gilt fuer beide Epochen;
   * Vergleich Arm A aus par.4e: `alphazero_entity-lamA-s<SEED>_ep<EPOCHE>.pth`, Seeds gepoolt,
     gleiche Epoche (nicht Teil der Regel).
@@ -89,7 +89,7 @@ def main() -> int:
     ap.add_argument("--artifact", required=True)
     ap.add_argument("--dumps", default=None)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--reference-g1", default="alphazero_entity-g1k_brierbest.pth")
+    ap.add_argument("--reference-g1", default="alphazero_g1-b04_brierbest.pth")
     ap.add_argument("--draws", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=20261201)
     args = ap.parse_args()

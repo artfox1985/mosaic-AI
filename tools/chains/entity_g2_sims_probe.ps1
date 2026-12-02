@@ -21,10 +21,10 @@ $ErrorActionPreference = "Stop"
 $data = "data/probe_g2_sims"
 $env:MOSAIC_DATA_DIR = $data
 $recipe = "models/entity_g2_sims_probe.recipe.json"
-$ckpt = "models/alphazero_entity-marginlam03a1-s2.pth"
+$ckpt = "models/alphazero_g1-b54.pth"
 # lam03a1 hat kein eigenes Trainings-Manifest (Nachtraining der Bloecke ueber round_block_probe.py);
 # Umgebung und Cache-Rezept sind die des Basislaufs lam03-s2.
-$manifest = "models/manifest_train_entity-marginlam03-s2_20261202_063944.json"
+$manifest = "models/manifest_train_g1-b50_20261202_063944.json"
 $art = "evaluations/artifacts"
 
 function Invoke-Step([string]$label, [string[]]$cmd) {

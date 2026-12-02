@@ -46,8 +46,8 @@ Mehrere Dumps (Seeds): je Dump eine Auswertung, bei gleichen Zeilenfeldern zusae
 
 Aufruf (A1-Dumps, beide Seeds, gepoolt):
     python -X utf8 -u tools/round_seam_metric.py \\
-        --dumps evaluations/artifacts/<a1_dumps>/alphazero_entity-marginrblocksleaf-s1_ep2.npz \\
-                evaluations/artifacts/<a1_dumps>/alphazero_entity-marginrblocksleaf-s2_ep2.npz \\
+        --dumps evaluations/artifacts/<a1_dumps>/alphazero_g1-b37_ep2.npz \\
+                evaluations/artifacts/<a1_dumps>/alphazero_g1-b38_ep2.npz \\
         --out evaluations/artifacts/entity_margin_rblocksleaf_seam.json
 Rechenlast: reine numpy-Nachrechnung aus Dumps (Sekunden), kein Netz.
 """

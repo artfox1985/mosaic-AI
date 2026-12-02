@@ -139,7 +139,7 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_AGGR_SIDE_EPS` = ungesetzt (= Blend-Modus) (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5c/par.5c2)
 - `MOSAIC_AGGR_SIDE_LAMBDA` = ungesetzt (Pflicht bei MOSAIC_AGGR_SIDE=1 ohne MOSAIC_AGGR_SIDE_EPS) (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.3a FS2, par.5 S4)
 - `MOSAIC_NATIVE_DUMP` = ungesetzt (ENTSCHIEDEN, PREREG_entity_value_target.md Bau M2)
-- `MOSAIC_NATIVE_DUMP_MODEL` = alphazero_entity-g1k_brierbest.onnx (ENTSCHIEDEN, PREREG_entity_value_target.md Bau M2)
+- `MOSAIC_NATIVE_DUMP_MODEL` = alphazero_g1-b04_brierbest.onnx (ENTSCHIEDEN, PREREG_entity_value_target.md Bau M2)
 - `MOSAIC_DATA_DIR` = <repo>/data (ENTSCHIEDEN, PREREG_corpus_dose.md)
 - `MOSAIC_DOME_POOL_KNOWLEDGE` = an (=0 schaltet auf Vollmischung zurueck) (ENTSCHIEDEN, PREREG_dome_stack_information_sets.md par.15/par.15a)
 - `MOSAIC_START_SLOT_P0` = ungesetzt (= Bestandswahl) (ENTSCHIEDEN, PREREG_start_dome_choice.md par.4)
@@ -265,7 +265,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_ENTITY_NATIVE` | aus (nur =1) | diagnose | OFFEN | Eigene Vorwaerts-Inferenz fuer Entity-Netze statt tract (entity_infer.rs, net.rs entity_native_enabled); Lade-Selbstpruefung gegen tract, Fehler statt stillem Rueckfall | PREREG_entity_search_generations.md par.10.12 |
 | `MOSAIC_ENTITY_NATIVE_SCALAR` | aus (nur =1) | diagnose | OFFEN | Testhaken: erzwingt den skalaren Kernel der nativen Entity-Inferenz statt AVX2/FMA (entity_infer.rs avx2_available) | PREREG_entity_search_generations.md par.10.12 |
 | `MOSAIC_NATIVE_DUMP` | ungesetzt | diagnose | ENTSCHIEDEN | Testwerkzeug (nur cargo test --ignored): Zieldatei des bitgenauen Dumps nativer Entity-Ausgaben (entity_infer.rs dump_native_outputs_for_bit_comparison), Bitgleichheit vor/nach Umbau | PREREG_entity_value_target.md Bau M2 |
-| `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_entity-g1k_brierbest.onnx | diagnose | ENTSCHIEDEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
+| `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_g1-b04_brierbest.onnx | diagnose | ENTSCHIEDEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |
 | `MOSAIC_PROFILES_PATH` | player_profiles.json im Projektroot | aktiv | - | Profil-Datei-Override, Pflicht fuer Test-/Zweitinstanzen seit Vorfall 2026-08-02 (player_profiles.py:51) | - |
 | `MOSAIC_MEM_LOG_EVERY` | 2000 Batches (0 = aus) | diagnose | - | Abstand der [mem]-Zeilen im Training. Vorher fest 100, also 215 Zeilen je Epoche; der Epochen-Verlauf im Manifest deckt den Bedarf ab. Nicht ganz abschaltbar per Default, weil RAM Engpass 2 ist (train.py) | - |
