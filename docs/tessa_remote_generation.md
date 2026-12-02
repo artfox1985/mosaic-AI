@@ -95,38 +95,46 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --cla
 
 # Teil 2: Partien des g2-Erzeugers auf der zweiten Maschine
 
-**Achtung: Erzeuger wechselt auf `g1-b58` (Stammdatei par.6c Ergebnis, Strafleiste 0). Datei, sha256 und Referenz-Probedatei unten werden im Generationswechsel nachgezogen; bis dahin gilt dieser Teil nicht.**
+Stand 2026-12-02. Erzeuger: `g1-b58` (A1-Nachtraining auf `g1-b56`, Buchung der offenen Rundenabrechnung, Blattwert
+E[u]; Ergebnis der Buchungs-Arena und Entscheid in `PREREG_entity_search_generations.md` par.6c), Rezept
+`models/entity_g2_generation.recipe.json`, Spec `models/g1-b58.spec.json` (Sims je Knotenart 565/64/96/200/400, R5 400,
+S0, K6, Huelle 1,0, Strafleiste 0, Schwarm nach Knotenart mit main 400, chunk 50).
+Aufteilung NACH KLASSEN, damit keine Seeds doppelt laufen (Nutzer 2026-12-02: *"wir machen die value self plays auf
+der anderen maschine"*):
 
-Stand 2026-12-02. Erzeuger: Ast-M-Netz `g1-b54` (vorher `entity-marginlam03a1-s2`) mit Blattwert E[u] (`PREREG_entity_value_target.md` par.10.37),
-Rezept `models/entity_g2_generation.recipe.json`, Spec `models/entity_g2_generation.spec.json` (Sims je Knotenart
-565/64/96/200/400, R5 400, S0, K6, Huelle 1,0, Strafleiste 0,3, Schwarm nach Knotenart mit main 400, chunk 50).
-Aufteilung NACH KLASSEN, damit keine Seeds doppelt laufen; welche Klassen hier und welche dort laufen, legt der
-Nutzer fest (Vorschlag: Schwarm `value-deviate` und `value-excursion` dort, Sockel `policy` und `policy-dice-v2-r1`
-hier).
+| Klasse | Maschine | Version (Dateipraefix) | Seeds (chunk 50) | Partien |
+| --- | --- | --- | --- | --- |
+| `value-deviate` | zweite | `selfplay_g1-b58-value-deviate_*` | 20273000-20273079 | 4.000 (400 Dateien) |
+| `value-excursion` | zweite | `selfplay_g1-b58-value-excursion_*` | 20273500-20273579 | 4.000 Hauptpartien (400 Dateien) |
+| `policy`, `policy-dice-v2-r1` | Hauptmaschine | `selfplay_g1-b58-policy*_*` | 20272000 ff., 20272500 ff. | je 2.000 |
+
+Kosten auf der Hauptmaschine (Probe-Chunk, 20 Partien je Klasse, chunk 10, 10 Threads; Stammdatei par.6c Nr. 5):
+value-deviate 2,93 s, value-excursion 2,22 s je Partie, also rund 3,3 h bzw. 2,5 h je Klasse (HERLEITUNG). Auf der
+zweiten Maschine haengt es an deren Kernen.
 
 ## 2.1 Einrichten (zusaetzlich zu Teil 1)
 
-1. Repo auf den Stand mit den Engine-Bauten vom 2026-12-02 bringen (Pull bzw. neuer Klon; vorher muss die
-   Hauptmaschine gepusht haben). Noetig sind: Spec-Feld `pcr_cheap_node_kinds`, `root_win_p` aus `value_p`,
-   Record-Felder `played_action`/`teacher_action` (Knopf `MOSAIC_RECORD_PLAYED_ACTION`).
+1. Repo auf den aktuellen Stand bringen (`git pull` bzw. neuer Klon). Noetig sind u.a. die Buchung
+   (`engine/src/margin_booked.rs`), Spec-Feld `pcr_cheap_node_kinds`, `root_win_p` aus `value_p`, Record-Felder
+   `played_action`/`teacher_action` (Knopf `MOSAIC_RECORD_PLAYED_ACTION`) und `models/g1-b58.spec.json`.
 2. Wheel NEU bauen und installieren (wie Teil 1, Schritt 4). Ein altes Wheel bricht am Rezept-Waechter ab
-   (`record_played_action` fehlt) oder sucht im Schwarm falsch.
-3. Von Hand kopieren: `models/alphazero_g1-b54_leafeu.onnx` (9.715.881 Byte, sha256
-   `9a626df422edbf6eb520a19a3aed2179426737bdf4690aaed0eb55802023b922`) und als Referenz
-   `data/probe_g2_chunk/selfplay_lam03a1s2-value-deviate_20261202_1649_g10.pkl` nach `reference/`.
+   (`record_played_action` fehlt), oder sucht im Schwarm falsch; ohne die Buchung fehlt der Netzeingang der Breite 890.
+3. Von Hand kopieren (nicht im Repo): `models/alphazero_g1-b58_leafeu.onnx` (9.721.415 Byte, sha256
+   `04b3bd12775a6c54c356f84b332d404992af7d9a590ae7024426232d92183c57`) nach `models/`, und als Referenz
+   `data/probe_g2_ref/selfplay_g1-b58-value-deviate_20261202_2210_g10.pkl` (1.083.690 Byte) nach `reference/`.
 4. Eigene Inferenz: der Erzeuger laeuft mit `MOSAIC_ENTITY_NATIVE=1` (steht im Rezept). Beim Start muss die Zeile
    `[entity_infer] nativer Pfad aktiv: ... blatt=Eu rundenbloecke=true` erscheinen. Fehlt sie (CPU ohne AVX2), laeuft
    tract, rund 1,5-mal langsamer; dann melden, bevor die Erzeugung startet.
 
 ## 2.2 Reproduktionspruefung VOR der Erzeugung
 
-Die Referenzdatei ist Chunk 0 einer Probe mit Seed 20274000 und chunk 10:
+Die Referenzdatei ist Chunk 0 einer Probe mit Seed 20274000 und chunk 10 (Hauptmaschine, 10 Partien, 2.050 Zuege):
 
 ```
 $env:MOSAIC_DATA_DIR = "data/repro_check_g2"
 python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json --class value-deviate --games 10 --seed 20274000 --chunk 10
 Remove-Item Env:MOSAIC_DATA_DIR
-python -X utf8 -u tools/probes/generator_repro_probe.py --referenz reference/selfplay_lam03a1s2-value-deviate_20261202_1649_g10.pkl --neu <die neue Datei in data/repro_check_g2> --out evaluations/artifacts/g2_remote_repro.json
+python -X utf8 -u tools/probes/generator_repro_probe.py --referenz reference/selfplay_g1-b58-value-deviate_20261202_2210_g10.pkl --neu <die neue Datei in data/repro_check_g2> --out evaluations/artifacts/g2_remote_repro.json
 ```
 
 GRUEN = identisch (ausgenommen `game_id`, `state.log`, `state.dome_pool_view`). ROT: nicht erzeugen, Artefakt an die
@@ -134,7 +142,7 @@ Hauptmaschine.
 
 ## 2.3 Erzeugung und Ruecktransport
 
-Je zugeteilter Klasse ein Lauf, ohne Pipe, mit Fortschritt:
+Je Klasse ein Lauf, nacheinander, ohne Pipe, mit Fortschritt:
 
 ```
 python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json --class value-deviate
@@ -142,5 +150,5 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json 
 ```
 
 Abbruch: nur den Rest nachziehen, `--games <Rest>` und `--seed <Basis + Zahl der fertigen Chunks>` (chunk 50, also je
-Chunk 50 Partien). Danach alle `selfplay_g1-b54-<klasse>_*.pkl` und die Lauf-Manifeste ins `data/` der
+Chunk 50 Partien). Danach alle `selfplay_g1-b58-value-*_*.pkl` und die zwei Lauf-Manifeste ins `data/` der
 Hauptmaschine; Abnahmen dort. Nichts committen, nichts pushen, `player_profiles.json` nicht anfassen.
