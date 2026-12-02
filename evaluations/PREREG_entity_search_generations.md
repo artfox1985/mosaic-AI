@@ -478,7 +478,7 @@ helfen eigene Partien.
 | 5 | Probe-Chunk des Self-Plays mit Linien-Spec und Kandidat | die g2-Record-Felder (par.10.23) stehen in den Records; geklaert, ob S0-Records policy-frei sind (par.9c Nr. 3); Kosten je Partie im Artefakt | offen |
 | 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | offen |
 | 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen |
-| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | offen |
+| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft auf einer zweiten Maschine nach `docs/tessa_remote_generation.md` |
 | 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | offen |
 
 **Bewusst NICHT vor dem Self-Play:**
