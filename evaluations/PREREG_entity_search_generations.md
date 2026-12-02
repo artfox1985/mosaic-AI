@@ -683,6 +683,18 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   der beobachtete Bereich nebeneinander; auffaellig, wenn das Regelmaximum geteilt durch die Konstante unter 0,5 oder
   ueber 2 liegt (Buchung heute: 12/100 = 0,12). Eichpunkt vor dem Lesen: Punktestaende (Index 88/140) etwa 0 bis 0,6,
   Buchung in [-0,12; 0].
+  **ERGEBNIS (1) Eingangs-Inventur, 2026-12-02** (`input_range_survey_g1_booked_train.json`, Stichprobe 200.000 von
+  3.609.480 Zustaenden des gebuchten g1-Trainings-Caches `.cache_1d981c2d2904.h5`, Seed 0; Gegenlauf auf dem Val-Cache
+  `input_range_survey_g1_booked.json`; Einheit Rohwert des Netzeingangs nach Normierung). Eichpunkte stimmen (Runde
+  1/6-5/6, Punktestaende 0-0,91 mit p99 0,52, Buchung genau [-0,12; 0]). Von 470 nicht-binaeren, nicht konstanten
+  Flachspalten liegen NUR die zwei Buchungsspalten unter 0,25 im Betrag (Std 0,024); keine Spalte ist gross (Betrag
+  > 3 oder Std > 1,5). Ebenen: alle Kanaele binaer ausser 77 `special_yield` (0-6, Std 1,17) und 78
+  `special_unlock_distance` (0-3, Std 0,65), beide unnormiert. 23 Flachspalten sind im Korpus konstant 0 (12
+  Belegungsfelder der Kuppel-Auslage, 7 Phantom-Anteile: alle des Gegners und Reihe 0 eigen, 4 Phasen-Flags
+  Startaufstellung/Wertung/Ende/Final; Ursache vermutlich bauartbedingt, ungeprueft). Das Flag "klein" (p99-p1 < 0,1)
+  trifft ueberwiegend DUENN besetzte Spalten (Anteil != 0 unter 1 %), nicht klein skalierte; fuer die Skalenfrage
+  zaehlt der Betrag. Folge fuer den Korrektur-Umbau: Buchung `/12`; Kanaele 77/78 auf [0, 1] (`/6`, `/3`) als
+  Kandidat, Wirkung offen; die konstanten Spalten sind tote Eingaenge ohne Schaden, kein Umbau noetig.
   (2) **Residuen-Report des Wertkopfs** (Werkzeug zu bauen): Fehler E[u] minus u(M*) und P(Sieg) minus Ausgang je Zustand
   auf der Pruefhaelfte des Tessa-Val-Satzes, gruppiert nach belegter Strafleiste (0-4), Startspielerstein, Runde,
   vollen Spalten (0-5), Anzahl offener Plattenkriterien, Phase. Auffaellig: Gruppe mit mindestens 500 Zustaenden, deren
