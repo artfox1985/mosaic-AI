@@ -66,7 +66,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
 <header>
   <div class="eyebrow">Mosaic-AI · project close, 2026</div>
   <h1>How Tessa Thinks</h1>
-  <p class="lead">Tessa is a program that plays a tile-laying board game (a private re-creation of <em>Azul Duel</em>) against people, and nobody ever told it a single strategy. This page shows what happens inside the computer when Tessa makes a move, and how it learned to play. No formulas, but at the level where it actually runs.</p>
+  <p class="lead">Tessa is a program that plays a tile-laying board game (a private re-creation of <em>Azul Duel</em>) against people. To save some time, we created a simple heuristic model who is able to play the game on a basic level. This was also our baseline (Elo 1000). The Elo rating is widely known from chess. A difference of 100 Elo points means ~ 64 % win rate for the higher rated player. This page shows what happens inside the computer when Tessa makes a move, and how it learned to play. No formulas, but at the level where it actually runs.</p>
   <div class="legend"><span class="l-net">Network (the gut feeling)</span><span class="l-search">Search (the calculating)</span><span class="l-data">Games and data</span><span class="l-result">Result</span></div>
 </header>
 
@@ -76,8 +76,8 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <div class="step">
     <div>
       <p>Tessa is made of two parts that need each other.</p>
-      <p><strong>The network</strong> is an artificial neural network: a large table of numbers that settled into place during training. Show it a position and it answers at once with two things: <em>which moves look good?</em> and <em>how good is the game for me?</em> The network calculates nothing. It recognizes patterns, like an experienced player who looks at the board and has a feeling.</p>
-      <p><strong>The search</strong> actually tries moves out: play a move, play the opponent's reply, keep going, and at the end ask the network how the resulting position looks. It does that four hundred times per move. The search corrects the gut feeling; the gut feeling tells the search where trying is worth it.</p>
+      <p><strong>The network</strong> is an artificial neural network: a large table of numbers that settled into place during training. Show it a position and it answers at once with two things: <em>which moves look good?</em> and <em>how good is the game for me?</em> The network calculates nothing. It recognizes patterns, like an experienced player who looks at the board and has a feeling. ADD POLICY and VALUE Head Description here as a Deep DIVE INFO BOX.</p>
+      <p><strong>The search</strong> actually tries moves out: play a move, play the opponent's reply, keep going, and at the end ask the network how the resulting position looks. It does that many hundred times per move. We are calling it simulations. The search corrects the gut feeling; the gut feeling tells the search where trying is worth it.</p>
     </div>
     <figure>
       <svg viewBox="0 0 520 250" role="img" aria-label="Two parts: network and search exchange information">
@@ -176,7 +176,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
 
 <section>
   <div class="stepnum">Stage 2 · What the search does</div>
-  <h2>Four hundred times "what if"</h2>
+  <h2>Many hundred times "what if"</h2>
   <div class="step">
     <div>
       <p>Now the calculator. The search takes the network's suggestions and tries them out, but not all of them equally thoroughly. This is how one move runs:</p>
@@ -184,9 +184,8 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <li><strong>Pick candidates.</strong> Out of the 414 moves the search takes the 16 with the best network values, with a small pinch of randomness so it is not always the same ones.</li>
         <li><strong>Try.</strong> For one candidate it plays the move, then the most likely reply, then its own move again, a few moves deep. At the end it asks the network: "how good is it here?" That is one attempt.</li>
         <li><strong>Halve.</strong> After a round of attempts the weaker half of the candidates is dropped. The rest get more attempts. This repeats: 16, 8, 4, 2.</li>
-        <li><strong>Add up.</strong> After 400 attempts every candidate has an average evaluation of everything that was tried behind it. The best one is played.</li>
+        <li><strong>Add up.</strong> After many hundred attempts every candidate has an average evaluation of everything that was tried behind it. The best one is played.</li>
       </ol>
-      <p>All of this takes a fraction of a second per move. A full game with both sides playing at this level takes about 16 seconds on the project machine.</p>
     </div>
     <figure>
       <svg viewBox="0 0 520 330" role="img" aria-label="Search tree: 16 candidates are halved down to 2, the best is played">
@@ -219,12 +218,13 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <text x="120" y="278" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">played: move A</text>
         <text x="236" y="272" font-size="11" fill="var(--muted)">average of all attempts behind it: 0.64</text>
         <text x="236" y="288" font-size="11" fill="var(--muted)">move E reached 0.57, move C 0.51</text>
-        <text x="20" y="318" font-size="11" fill="var(--muted)">400 attempts in total; every attempt ends with a question to the network.</text>
+        <text x="20" y="318" font-size="11" fill="var(--muted)">Many hundred attempts in total; every attempt ends with a question to the network.</text>
       </svg>
-      <figcaption>The attempt counts are a schema, not a measurement. Real: 16 candidates, halving in stages, 400 attempts per move.</figcaption>
+      <figcaption>The attempt counts are a schema, not a measurement. Real: 16 candidates, halving in stages, many hundred attempts per move.</figcaption>
     </figure>
   </div>
   <div class="note" style="margin-top:22px"><strong>Why not just calculate everything?</strong> A game has dozens of moves with up to a hundred options each. The number of possible games is larger than the number of atoms in the universe. The search gets by with 400 attempts only because the network tells it beforehand where trying pays off.</div>
+  <div class="note" style="margin-top:22px">Short explanation of the sim amount impact</div>
 </section>
 
 <section>
@@ -232,12 +232,12 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <h2>The gap between feeling and calculation is the lesson</h2>
   <div class="step">
     <div>
-      <p>This is the part that makes the whole thing learn. Before the search starts, the network has already made its guess: "move A 0.38, move E 0.23, ...". After 400 attempts the search has its own verdict, from actually trying: "move A got 61 % of the attempts, move E 21 %, move C 9 %".</p>
+      <p>This is the part that makes the whole thing learn. Before the search starts, the network has already made its guess: "move A 0.38, move E 0.23, ...". After many hundred attempts the search has its own verdict, from actually trying: "move A got 61 % of the attempts, move E 21 %, move C 9 %".</p>
       <p>Put the two side by side and three things can happen:</p>
       <ol class="plain">
         <li><strong>They agree.</strong> The network guessed what the search confirmed. There is nothing to learn from this position; the correction is close to zero.</li>
         <li><strong>They disagree.</strong> The network liked move B, the search found it does nothing. The difference between the two is exactly the correction that training applies to the network: push B down, pull A up. The bigger the surprise, the bigger the step.</li>
-        <li><strong>The search is worse than the feeling.</strong> This can happen when the search gets too few attempts. Then the "lesson" is noise, and training makes the network worse. The project ran into exactly this: with 100 attempts per move the network's evaluation stopped improving at all. At 400 attempts it improved again.</li>
+        <li><strong>The search is worse than the feeling.</strong> This can happen when the search gets too few attempts. Then the "lesson" is noise, and training makes the network worse.</li>
       </ol>
       <p>The same idea holds for the evaluation. The network says "62 % win"; the game is then played to the end and either won or lost. The distance between the guess and the actual outcome is the second correction.</p>
     </div>
@@ -247,7 +247,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <text x="20" y="22" font-size="12" font-weight="600" fill="var(--fg)">One position, three candidate moves</text>
         <g font-size="11" fill="var(--muted)">
           <text x="150" y="52" text-anchor="middle">network guess</text>
-          <text x="370" y="52" text-anchor="middle">search verdict (share of 400 attempts)</text>
+          <text x="370" y="52" text-anchor="middle">search verdict (share of many hundred attempts)</text>
         </g>
         <g font-size="12" fill="var(--fg)">
           <text x="20" y="84">move A</text>
@@ -278,10 +278,10 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
           <text x="20" y="326">If the search is weaker than the guess (too few attempts), the arrows point the wrong way and training hurts.</text>
         </g>
       </svg>
-      <figcaption>Example values are made up. Real: the move target is the search's share of attempts, the evaluation target is the game outcome; the 100-versus-400 finding is in the project's records (window prereg, par.11b to par.12e).</figcaption>
+      <figcaption>Example values are made up. Real: the move target is the search's share of attempts, the evaluation target is the game outcome.</figcaption>
     </figure>
   </div>
-  <div class="note net" style="margin-top:22px"><strong>Why this never stops paying.</strong> Every time the network closes the gap, the search starts its 400 attempts from better suggestions, so its verdict gets better too, and the gap opens again at a higher level. Feeling and calculation pull each other up. The project measured where this stops: when the net's end-of-round guesses were checked against the exact result, the remaining surprise was close to zero. There was nothing left for a deeper search to correct.</div>
+  <div class="note net" style="margin-top:22px"><strong>Why this never stops paying.</strong> Every time the network closes the gap, the search starts its many hundred attempts from better suggestions, so its verdict gets better too, and the gap opens again at a higher level. Feeling and calculation pull each other up. The project measured where this stops: when the net's end-of-round guesses were checked against the exact result, the remaining surprise was close to zero. There was nothing left for a deeper search to correct.</div>
 </section>
 
 <section>
@@ -296,7 +296,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <li><strong>Adjust.</strong> In training, the numbers in the network are shifted step by step so that its move choice gets closer to the search's distribution and its win chance closer to the actual outcome. Twelve passes over all positions, about half an hour on the graphics card.</li>
         <li><strong>Prove it.</strong> The new network plays the reigning champion, 400 games per run, always both colors from the same starting conditions. Only if the lead is statistically certain does it become the new champion.</li>
       </ol>
-      <p>Then it all starts over, with the better network playing the self-play games. The project ran 35 such generations.</p>
+      <p>Then it all starts over, with the better network playing the self-play games.</p>
     </div>
     <figure>
       <svg viewBox="0 0 520 360" role="img" aria-label="Loop: self-play, data, training, proof, new champion">
@@ -344,7 +344,7 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
         <li>Games are counted in blocks of five pairs, and across the blocks it is calculated whether the lead is larger than what chance alone would explain.</li>
         <li>If the lead is clear early, the proof may stop. It is then repeated to the end with a fresh set of starting conditions.</li>
       </ol>
-      <p>Tessa beat its predecessor 289 games to 161 (64 percent) and confirmed it in the repeat with 249 to 151. On the project's Elo ladder it stands at 1660; a fixed rule-based reference player defines the 1000.</p>
+      <p>Tessa beat its predecessor 289 games to 161 (64 percent) and confirmed it in the repeat with 249 to 151. On the project's Elo ladder it stands at 1660; our fixed rule-based reference player, where all the learning started, defines the 1000.</p>
     </div>
     <figure>
       <svg viewBox="0 0 520 240" role="img" aria-label="Bar: Tessa's win rate against the predecessor, with the range chance explains">
@@ -381,14 +381,12 @@ svg text{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
   <div class="stepnum">What came out of it</div>
   <h2>Tessa in numbers</h2>
   <div class="facts">
-    <div class="fact"><b>35</b><span>generations, each with self-play, training and proof</span></div>
+    <div class="fact"><b>35+</b><span>generations, each with self-play, training and proof</span></div>
     <div class="fact"><b>400</b><span>attempts per move in which the search asks the network</span></div>
     <div class="fact"><b>16,000</b><span>games against itself as the last generation's teaching material</span></div>
     <div class="fact"><b>1660</b><span>Elo on the project ladder; the fixed reference player stands at 1000</span></div>
     <div class="fact"><b>64 %</b><span>win rate against the previous champion in the final duel</span></div>
-    <div class="fact"><b>0</b><span>strategy tips from humans in the network; everything comes from self-play</span></div>
   </div>
-  <div class="note data" style="margin-top:22px"><strong>The most surprising lesson of the last generation:</strong> the biggest step did not come from a smarter network or a deeper search, but from <em>which</em> games the network was allowed to learn its move choice from. When all self-play games were admitted as teaching material instead of a third of them, the win rate against the old champion rose from 57 to 64 percent.</div>
 </section>
 
 <footer>
