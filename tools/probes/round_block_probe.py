@@ -161,10 +161,18 @@ def forward_features(model, planes, states):
     return captured["shared"], named_outputs(model, out)
 
 
-def flat_columns():
-    """Die Stellen des Flachvektors, die die Margin-Auslesung liest (Runde, Ego-, Gegnerpunkte)."""
+def flat_columns(input_size: int):
+    """Die Stellen des Flachvektors, die die Margin-Auslesung liest: Runde, Ego-, Gegnerpunkte und,
+    an einer Buchungs-Breite (`margin_booked_features.MARGIN_BOOKED_WIDTHS`), die zwei Buchungsspalten
+    ganz hinten (`margin_now_from_flat` addiert sie zum Stand). Ohne sie rechnete die Kontrolle bei
+    Breite 890 mit dem angezeigten statt dem gebuchten Stand (Befund 2026-12-02,
+    `booked_paired_ubrier.json`: Abweichung 0,157 bzw. 0,131 in g1-b57/b58)."""
     from config import FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_ROUND_INDEX
-    return [FLAT_ROUND_INDEX, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX]
+    from margin_booked_features import MARGIN_BOOKED_VALUES, MARGIN_BOOKED_WIDTHS
+    cols = [FLAT_ROUND_INDEX, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX]
+    if input_size in MARGIN_BOOKED_WIDTHS:
+        cols += list(range(input_size - MARGIN_BOOKED_VALUES, input_size))
+    return cols
 
 
 def flat_from_columns(cols, input_size: int):
@@ -172,7 +180,7 @@ def flat_from_columns(cols, input_size: int):
     diese Stellen liest (`margin_now_from_flat`)."""
     import torch
     x = torch.zeros(cols.shape[0], input_size, dtype=torch.float32, device=cols.device)
-    x[:, flat_columns()] = cols.float()
+    x[:, flat_columns(input_size)] = cols.float()
     return x
 
 
@@ -399,7 +407,7 @@ def extract_features(model, ds, rows, device, batch_size, feat_dtype, label):
     m = int(rows.numel())
     hidden = int(model._round_block_dims[0])  # Eingangsbreite der Bloecke = Breite von shared
     feats = torch.empty((m, hidden), dtype=feat_dtype)
-    cols = torch.empty((m, 3), dtype=torch.float32)
+    cols = torch.empty((m, len(flat_columns(model.input_size))), dtype=torch.float32)
     p_main = torch.empty(m, dtype=torch.float32)
     eu_main = torch.empty(m, dtype=torch.float32)
     max_dev = 0.0
@@ -417,7 +425,7 @@ def extract_features(model, ds, rows, device, batch_size, feat_dtype, label):
             shared, heads = forward_features(model, planes, states)
             j = slice(a, a + idx.numel())
             feats[j] = shared.to("cpu", feat_dtype)
-            c = states[:, flat_columns()].float()
+            c = states[:, flat_columns(model.input_size)].float()
             cols[j] = c.cpu()
             p_main[j] = heads["value_p_main"].float().view(-1).cpu()
             eu_main[j] = heads["value_eu_main"].float().view(-1).cpu()
@@ -598,6 +606,14 @@ def main() -> int:
     all_rows_v = torch.arange(nv)
     va = extract_features(model, dsv, all_rows_v, device, args.feature_batch, torch.float32, "val")
     round_mismatch_val = int((va["round_flat"].numpy() != vrounds).sum())
+    # Harte Kontrolle: die Blockwerte aus den gespeicherten Spalten muessen die Netzausgaenge treffen
+    # (Toleranz fuer float16-Features im Training). Vorher nur berichtet; bei g1-b57/b58 stand 0,157 im
+    # Artefakt, ohne dass der Lauf abbrach (Befund 2026-12-02).
+    for lbl, dev, tol in (("train", tr["block_recompute_max_abs_dev"], 1e-3),
+                          ("val", va["block_recompute_max_abs_dev"], 1e-4)):
+        if dev > tol:
+            raise SystemExit(f"ABBRUCH: Block-Nachrechnung ({lbl}) weicht um {dev:.3g} vom Netzausgang ab "
+                             f"(Toleranz {tol}); gespeicherte Flachspalten unvollstaendig?")
     val = {"feats": va["feats"], "cols": va["cols"], "rounds_t": dsv.rounds.view(-1).long(),
            "rounds": vrounds, "outcome": voutcome, "p_main": va["p_main"].numpy().astype(np.float64),
            "eu_main": va["eu_main"].numpy().astype(np.float64)}

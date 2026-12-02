@@ -169,12 +169,20 @@ class Readout(unittest.TestCase):
             shared, heads = rbp.forward_features(model, planes, states)
             vp_full, veu_full = model.margin_round_values(heads["margin_round_logits"], states)
         pick = (rounds - 1).clamp(0, 3).view(-1, 1)
-        vp, veu = rbp.block_values(model, shared, states[:, rbp.flat_columns()], rounds)
+        vp, veu = rbp.block_values(model, shared, states[:, rbp.flat_columns(model.input_size)], rounds)
         self.assertTrue(torch.allclose(vp, vp_full.gather(1, pick).view(-1), atol=0, rtol=0))
         self.assertTrue(torch.allclose(veu, veu_full.gather(1, pick).view(-1), atol=1e-7))
         # und gleich der A1-Auslesung des Netzes selbst in R1-R4
         r14 = rounds <= 4
         self.assertTrue(torch.allclose(veu[r14], heads["value_eu"].view(-1)[r14], atol=1e-6))
+
+
+    def test_flat_columns_include_booking_columns(self):
+        # Buchungs-Breite: die zwei Spalten ganz hinten gehoeren dazu (margin_now_from_flat liest sie)
+        base = rbp.flat_columns(888)
+        self.assertEqual(len(base), 3)
+        self.assertEqual(rbp.flat_columns(890), base + [888, 889])
+        self.assertEqual(rbp.flat_columns(920)[-2:], [918, 919])
 
 
 class EarlyStop(unittest.TestCase):
