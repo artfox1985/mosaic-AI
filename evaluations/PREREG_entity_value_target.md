@@ -1257,4 +1257,13 @@ Pruefung "Rumpf unveraendert" in beiden gruen. Artefakte `round_block_posttrain_
   Fruehstopp je Block traegt also, wie in der Sonde (par.10.33).
 - Gleiche Groessenordnung wie die Sonde auf mixsub4 (R1 -0,00189 / -0,00375), d.h. die Blockwirkung addiert sich
   zur lambda-Verbesserung (par.10.35) und wird von ihr nicht aufgezehrt.
-- Offen fuer M3 (Fahrplan par.6c Nr. 2): Paritaet nativ gegen PyTorch auf diesem Checkpoint.
+- **Paritaet nativ gegen PyTorch (Fahrplan par.6c Nr. 2): BESTANDEN** (2026-12-02, `entity_native_margin_parity.py`,
+  Artefakt `entity_native_margin_parity_lam03a1.json`, 34,3 s, installiertes Wheel unveraendert seit der Anker-Pruefung
+  vom selben Tag). Grundmenge 600 Korpus-Zustaende (465 Drafting, 135 Tiling), Einheit Absolutabweichung je
+  Ausgabewert, Toleranz 1e-3: max. Abweichung `value` 2,1e-6 (s1) / 1,9e-6 (s2), `value_p`/`value_eu` und
+  `value_*_main` unter 1,1e-6, Policy unter 3,1e-5. Gelesener Block = Runde des Zustands auf allen Zeilen
+  (`block_falsch` 0; Zeilen je Block R1-R4 152 / 123 / 125 / 127, Hauptausgang 73). Berichtigung zu par.4j
+  "Nachgeholt": das Werkzeug schreibt die Runde je Zustand zwar nicht in `zustaende.runden`, prueft aber den Block je
+  Zeile aus dem Flachvektor (`entity_native_margin_parity.py:116-120`). Tiling: das Netz-Tiling S0 liest den Ausgang
+  `value` ueber den K7-Namensleser (Netz-Tiling par.10.21), also den A1-Wert; die 135 Tiling-Zustaende sind in der
+  Paritaet enthalten.
