@@ -95,7 +95,9 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --cla
 
 # Teil 2: Partien des g2-Erzeugers auf der zweiten Maschine
 
-Stand 2026-12-02. Erzeuger: Ast-M-Netz `lam03a1-s2` mit Blattwert E[u] (`PREREG_entity_value_target.md` par.10.37),
+**Achtung: Erzeuger wechselt auf `g1-b58` (Stammdatei par.6c Ergebnis, Strafleiste 0). Datei, sha256 und Referenz-Probedatei unten werden im Generationswechsel nachgezogen; bis dahin gilt dieser Teil nicht.**
+
+Stand 2026-12-02. Erzeuger: Ast-M-Netz `g1-b54` (vorher `entity-marginlam03a1-s2`) mit Blattwert E[u] (`PREREG_entity_value_target.md` par.10.37),
 Rezept `models/entity_g2_generation.recipe.json`, Spec `models/entity_g2_generation.spec.json` (Sims je Knotenart
 565/64/96/200/400, R5 400, S0, K6, Huelle 1,0, Strafleiste 0,3, Schwarm nach Knotenart mit main 400, chunk 50).
 Aufteilung NACH KLASSEN, damit keine Seeds doppelt laufen; welche Klassen hier und welche dort laufen, legt der
@@ -109,7 +111,7 @@ hier).
    Record-Felder `played_action`/`teacher_action` (Knopf `MOSAIC_RECORD_PLAYED_ACTION`).
 2. Wheel NEU bauen und installieren (wie Teil 1, Schritt 4). Ein altes Wheel bricht am Rezept-Waechter ab
    (`record_played_action` fehlt) oder sucht im Schwarm falsch.
-3. Von Hand kopieren: `models/alphazero_entity-marginlam03a1-s2_leafeu.onnx` (9.715.881 Byte, sha256
+3. Von Hand kopieren: `models/alphazero_g1-b54_leafeu.onnx` (9.715.881 Byte, sha256
    `9a626df422edbf6eb520a19a3aed2179426737bdf4690aaed0eb55802023b922`) und als Referenz
    `data/probe_g2_chunk/selfplay_lam03a1s2-value-deviate_20261202_1649_g10.pkl` nach `reference/`.
 4. Eigene Inferenz: der Erzeuger laeuft mit `MOSAIC_ENTITY_NATIVE=1` (steht im Rezept). Beim Start muss die Zeile
@@ -140,5 +142,5 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json 
 ```
 
 Abbruch: nur den Rest nachziehen, `--games <Rest>` und `--seed <Basis + Zahl der fertigen Chunks>` (chunk 50, also je
-Chunk 50 Partien). Danach alle `selfplay_lam03a1s2-<klasse>_*.pkl` und die Lauf-Manifeste ins `data/` der
+Chunk 50 Partien). Danach alle `selfplay_g1-b54-<klasse>_*.pkl` und die Lauf-Manifeste ins `data/` der
 Hauptmaschine; Abnahmen dort. Nichts committen, nichts pushen, `player_profiles.json` nicht anfassen.

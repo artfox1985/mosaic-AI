@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H mit dem g2-Erzeuger: Huelle und Strafleiste bleiben, ohne sie -8,6 bzw. -4,5 Punkte je Partie (par.4f); Ast T zurueckgestellt (par.4g). -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g). -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -209,7 +209,10 @@ Block-z -4,42 (13 Bloecke). 0:0-Anteil ueberall 0.
   Erzeuger-Spec von g2: `floor_shaping_w` 0,3 (Nutzer 2026-12-02: *"Regel streng, 0,3 ueberall"*), Huelle 1,0.
 - H2: ohne Korrektur nimmt der Margin-Kopf fast die doppelte Strafe (13,6 gegen 7,3) und holt sie nicht zurueck; er
   preist die offene Strafe nicht ein. Gegenmittel im Bau: offene Rundenabrechnung in den verbuchten Stand
-  (Stammdatei par.6c), danach H2 wiederholen.
+  (Stammdatei par.6c), danach H2 wiederholen. Fassung 2026-12-02: H2 laeuft dort zusammen mit der Buchung in einer
+  Arena (lam03a1 mit 0,3 gegen gebucht ohne Strafleiste), H2 rein mit dem gebuchten Netz nur als Rueckfall.
+  **Ergebnis 2026-12-02:** gebuchtes Netz ohne Strafleiste haelt mit und mehr (91:119, Block-z fuer B +2,32); die
+  Strafleisten-Korrektur FAELLT fuer das gebuchte Netz, g2-Erzeuger g1-b58 (Stammdatei par.6c, Ergebnis).
 - Huelle: ohne sie halbieren sich die vollen Spalten (1,02 -> 0,55; 0,94 -> 0,46) und es fehlen 8-10 Punkte je
   Partie; der Spaltenbau haengt beim Margin-Kopf noch an der Kruecke. Sechs Kennzahlen in den Artefakten; Reihen und
   Plattenpunkte je Kriterium dort.

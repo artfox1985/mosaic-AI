@@ -8,23 +8,26 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
-## 1. WAS GERADE LAEUFT (Stand 2026-12-02 nachmittags)
+## 1. WAS GERADE LAEUFT (Stand 2026-12-02 abends)
 
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
-**Erzeuger von g2 steht fest:** `entity-marginlam03a1-s2` mit Blattwert E[u] (Datei `alphazero_entity-marginlam03a1-s2_leafeu.onnx`)
-und Spec `models/entity_line_tiling_s0_k6_margin.spec.json`; M3 gegen g1 gespiegelt Margin +7,35 je Partie, Block-z +2,14
-(`PREREG_entity_value_target.md` par.10.37).
+**Namen:** jedes gespeicherte Modell heisst `g1-bXX` (`docs/generation_naming.md`, Zuordnungstabelle der Altnamen).
+**Erzeuger von g2 steht fest:** `g1-b58` (lam03 mit Buchung der offenen Rundenabrechnung, A1, Blattwert E[u], Datei
+`alphazero_g1-b58_leafeu.onnx`), Spec `models/g1-b58.spec.json` (Strafleiste 0, Huelle 1,0). Gegen den M3-Sieger
+`g1-b54` mit Strafleiste 0,3: 91:119 ueber zwei Seeds, Block-z fuer B +2,32; U-Brier in keiner Runde schlechter
+(Stammdatei par.6c Ergebnis).
 
 | Lauf | Wo | Stand |
 | --- | --- | --- |
-| Sims-Vorstufe des g2-Erzeugers (Stammdatei par.6b) | erledigt 2026-12-02 | Schwarm main 400 |
-| Tessa-Schwarm fuer g2, 8.000 Partien @400 (g2-Fenster par.4) | zweite Maschine, `docs/tessa_remote_generation.md` | value-deviate laeuft, danach value-excursion; Reproduktion GRUEN |
+| Tessa-Schwarm fuer g2, 8.000 Partien @400 (g2-Fenster par.4) | zweite Maschine | fertig; Dateien noch nicht hier, Abnahme (Vollstaendigkeit, Manifest gegen Rezept, Spiegelanteil) nach dem Ruebertragen |
 
-**Fahrplan bis zum g2-Self-Play** (Stammdatei par.6c): 1-3 erledigt (A1 nachtrainiert, M2-Paritaet, M3); offen:
-4 Sims-Vorstufe (erledigt: Schwarm main 400), 5 Probe-Chunk (erledigt: alle Felder da, chunk 50),
-6 Fenster-Entscheide (erledigt), 7 Generationswechsel, 8 Erzeugung (12.000 Partien: 4.000 Sockel, 8.000 Schwarm). Rezept `models/entity_g2_generation.recipe.json` steht (Schwarm main 400, chunk 50; Sockel 2.000 policy / 2.000 Wuerfel entschieden). Nach dem Start: M4 (P gegen E[u]), S1 parallel zum g2-Training, Wiedervorlagen
-fuers g2-Training (Stammdatei par.6c).
-
+**Fahrplan bis zum g2-Self-Play** (Stammdatei par.6c): 1-6 erledigt; Buchung entschieden. Offen in dieser Reihenfolge:
+(a) Sitzungswechsel (`/mosaic-handover`, Nutzer 2026-12-02); (b) Generationswechsel (Schritt 7): Erzeuger g1-b58
+einfrieren, neue Referenz-Probedatei (10 Partien) und Teil 2 von `docs/tessa_remote_generation.md` auf g1-b58 (Datei,
+sha256), Snapshot, Loeschlisten nur mit Freigabe; (c) Erzeugung (Schritt 8), Rezept `models/entity_g2_generation.recipe.json`
+steht auf g1-b58 (12.000 Partien: 4.000 Sockel, 8.000 Schwarm). Vor dem g2-Training (Wiedervorlagen par.6c):
+Eingangs-Inventur (`tools/probes/input_range_survey.py`, gebaut, nicht gelaufen), Residuen-Report, Zielpruefungen,
+Skalen-Umbau der Eingaenge (Buchung `/12`) in EINEM Umbau.
 
 ### 1a. Tessa gegen die Entity-Linie
 
@@ -34,9 +37,9 @@ Quelle der Status-Spalte: die genannten Preregs. Bei jedem Ergebnis hier nachzie
 | --- | --- | --- | --- |
 | Netz | 2D-Faltungsnetz | Entity-Netz (Aufmerksamkeit ueber 36 Zellen), d_model 48, 2 Bloecke | gebaut (g1) |
 | Inferenz | tract | eigene AVX2-Inferenz, Self-Play rund 1,5-mal schneller | gebaut |
-| Wertkopf | Sieg/Niederlage (WDL) | Margin-Verteilung (Rest-Margin, 111 Bereiche), Suchwert E[u]; Rundenbloecke R1-R4 (A1) | **Erzeuger von g2** (Wertziel par.10.37) |
+| Wertkopf | Sieg/Niederlage (WDL) | Margin-Verteilung (Rest-Margin, 111 Bereiche), Suchwert E[u]; Rundenbloecke R1-R4 (A1); offene Rundenabrechnung im verbuchten Stand | **Erzeuger von g2: g1-b58** (Stammdatei par.6c Ergebnis) |
 | Wertziel | lambda 0,7 mit root_q | lambda 0,3 Beimischung, Wert-Stichprobe q 1/4, Wertgewicht 0,2 | entschieden fuer g2; lambda auf g2-Daten nachpruefen |
-| Blattwert-Kruecken | Strafleiste 0,3 + Huelle 1,0 | beide bleiben fuer g2: ohne Strafleiste -4,5, ohne Huelle -8,6 Punkte je Partie und halb so viele Spalten | Suchknoepfe par.4f; Gegenmittel offene Rundenabrechnung im verbuchten Stand (Bau vor dem g2-Training), danach erneut messen |
+| Blattwert-Kruecken | Strafleiste 0,3 + Huelle 1,0 | Strafleiste faellt mit der Buchung (gebucht ohne Strafleiste gegen g1-b54 mit 0,3: 91:119); Huelle bleibt (ohne sie -8,6 Punkte je Partie, halb so viele Spalten) | Stammdatei par.6c; Suchknoepfe par.4f |
 | Punkte-Koepfe | eigene und gegnerische Punkte | fallen voraussichtlich weg | M6, nach dem Start |
 | Trainingsdaten | v22-v35 mit alten Sichtfehlern | korrigierte Korpora (K1-K12); g2-Fenster 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34) | Mengen entschieden (g2-Fenster par.4); Tessa-Teil laeuft |
 | Aktionsraum | 414 | 415 (K2), spaeter rund 467 fuer Netz-Tiling | 415 gebaut |
@@ -55,7 +58,7 @@ Quelle der Status-Spalte: die genannten Preregs. Bei jedem Ergebnis hier nachzie
 Nur was in der Linie wirkt (Linien-Spec, `knob_registry.rs` Status Aktiv, Konstanten). Bei jeder Aenderung nachziehen.
 
 - **Kruecken im Blattwert** (sollen weg, Ast H): Huelle `envelope_search_c` 1,0 mit Profil 1,0 / 0,92 / 0,67 / 0,33 / 0,
-  Form 2, Projektion 1, `special_row6_w` 1,0; Strafleiste `floor_shaping_w` 0,3 (Erzeuger-Spec g2, nach Ast H),
+  Form 2, Projektion 1, `special_row6_w` 1,0; Strafleiste `floor_shaping_w` 0 in der Erzeuger-Spec g2 (`models/g1-b58.spec.json`, Buchung ersetzt die Kruecke),
   `MOSAIC_FLOOR_SHAPING_OPP_BIAS` 1,0 prozessweit.
 - **Such-Parameter:** Sims je Knotenart (oben); Gumbel `c_visit` 50, `c_scale` 1,0, Breite clamp(sims/16, 4, 16); S0-Budgets
   512 Abschluesse / 20.000 Schritte; K6 C = 8.

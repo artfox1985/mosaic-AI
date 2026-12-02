@@ -1,11 +1,11 @@
 {
   "recipe_version": 1,
   "tool": "self_play",
-  "description": "Self-Play des Erzeugers lam03a1-s2 fuer das g2-Fenster (Dateien heissen nach dem ERZEUGER, lam03a1s2-*, nicht nach g2) (evaluations/PREREG_entity_g2_window.md par.4, Fahrplan PREREG_entity_search_generations.md par.6c Nr. 8). Erzeuger = Ast-M-Netz lam03a1-s2 mit Blattwert E[u] (models/alphazero_entity-marginlam03a1-s2_leafeu.onnx, M3 bestanden, PREREG_entity_value_target.md par.10.37), eigene Inferenz (MOSAIC_ENTITY_NATIVE=1). Spec models/entity_g2_generation.spec.json = Linien-Spec der Margin-Seite (Sims je Knotenart 565/64/96/200/400, S0, K6, Huelle 1,0, Strafleisten-Korrektur 0,3 nach Ast H, Suchknoepfe par.4f) plus r5_net_sims 400 und pcr_cheap_node_kinds 1 (der Wert-Schwarm sucht nach Knotenart, main = --sims). Mengen (Nutzer 2026-12-02): Sockel 4.000 Partien des Erzeugers, Schwarm 8.000 (value-deviate, value-excursion je 4.000). Sockel-Aufteilung policy / Wuerfel-Klasse W-v2 2.000 / 2.000 (ENTSCHIEDEN, Nutzer 2026-12-02: \"ja, 2000/2000 passt\"; Effekt wird im g2-Training gemessen). Schwarm main 400 aus der Sims-Vorstufe (Stammdatei par.6b). Chunk 50 (Probe-Chunk: -8,6 % Wanduhr gegen 10). OFFEN vor dem Start: Einfrieren des Erzeugers (Generationswechsel). Record-Felder played_action/teacher_action an (MOSAIC_RECORD_PLAYED_ACTION=1, additiv). Seeds: policy 20272000, dice 20272500, value-deviate 20273000, value-excursion 20273500 (Chunk-Seed = Basis + Chunk-Index; bei chunk 10 je 200-400 Chunks; Bereich 20272000-20273999 kam am 2026-12-02 im Baum nicht vor, grep). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json --class <klasse>",
+  "description": "Self-Play des Erzeugers g1-b58 fuer das g2-Fenster (Dateien heissen nach dem ERZEUGER, g1-b58-*, nicht nach g2) (evaluations/PREREG_entity_g2_window.md par.4, Fahrplan PREREG_entity_search_generations.md par.6c Nr. 8). Erzeuger = Ast-M-Netz g1-b58 mit Buchung der offenen Rundenabrechnung und Blattwert E[u] (models/alphazero_g1-b58_leafeu.onnx; schlaegt den M3-Sieger g1-b54 mit dessen Strafleiste 0,3 ohne eigene Strafleiste, 91:119 ueber zwei Seeds, PREREG_entity_search_generations.md par.6c Ergebnis), eigene Inferenz (MOSAIC_ENTITY_NATIVE=1). Spec models/g1-b58.spec.json = Linien-Spec der Margin-Seite (Sims je Knotenart 565/64/96/200/400, S0, K6, Huelle 1,0, Strafleisten-Korrektur 0, Suchknoepfe par.4f, Stammdatei par.6c) plus r5_net_sims 400 und pcr_cheap_node_kinds 1 (der Wert-Schwarm sucht nach Knotenart, main = --sims). Mengen (Nutzer 2026-12-02): Sockel 4.000 Partien des Erzeugers, Schwarm 8.000 (value-deviate, value-excursion je 4.000). Sockel-Aufteilung policy / Wuerfel-Klasse W-v2 2.000 / 2.000 (ENTSCHIEDEN, Nutzer 2026-12-02: \"ja, 2000/2000 passt\"; Effekt wird im g2-Training gemessen). Schwarm main 400 aus der Sims-Vorstufe (Stammdatei par.6b). Chunk 50 (Probe-Chunk: -8,6 % Wanduhr gegen 10). OFFEN vor dem Start: Einfrieren des Erzeugers (Generationswechsel). Record-Felder played_action/teacher_action an (MOSAIC_RECORD_PLAYED_ACTION=1, additiv). Seeds: policy 20272000, dice 20272500, value-deviate 20273000, value-excursion 20273500 (Chunk-Seed = Basis + Chunk-Index; bei chunk 10 je 200-400 Chunks; Bereich 20272000-20273999 kam am 2026-12-02 im Baum nicht vor, grep). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json --class <klasse>",
   "common": {
     "mode": "network",
-    "model": "models/alphazero_entity-marginlam03a1-s2_leafeu.onnx",
-    "spec": "models/entity_g2_generation.spec.json",
+    "model": "models/alphazero_g1-b58_leafeu.onnx",
+    "spec": "models/g1-b58.spec.json",
     "sims": 400,
     "tau_tiebreak_q": 2,
     "threads": 10,
@@ -28,7 +28,7 @@
   "classes": {
     "policy": {
       "description": "Sockel: Policy- und Wertziele, Weg C deviate_prob 1,0, Hauptentscheid 565 ueber die Spec (--sims 400 wirkt nur, wo kein Spec-Feld greift). 2.000 Partien.",
-      "version": "lam03a1s2-policy",
+      "version": "g1-b58-policy",
       "seed": 20272000,
       "games": 2000,
       "deviate_prob": 1.0,
@@ -42,7 +42,7 @@
     },
     "policy-dice-v2-r1": {
       "description": "Sockel-W: Eroeffnungs-Wuerfel nur Runde 1 wie policy-dice-v2-r1-s400 in models/v35_b02.recipe.json (Platzwahl eps 0,02, Platte aus dem Prior mit T 2, Platzsuche @600), Linien-Spec statt Tessa-Spec (g2-Fenster par.8 Nr. 5). Wertmaske der Wuerfelphase im Training (MOSAIC_MASK_DICE_PHASE_VALUE). 2.000 Partien.",
-      "version": "lam03a1s2-policy-dice-v2-r1",
+      "version": "g1-b58-policy-dice-v2-r1",
       "seed": 20272500,
       "games": 2000,
       "deviate_prob": 1.0,
@@ -66,7 +66,7 @@
     },
     "value-deviate": {
       "description": "Schwarm: value_only, Weg C; Billigzweig nach Knotenart (main = sims). sims 400 = main des Billigzweigs, aus der Sims-Vorstufe (Stammdatei par.6b, Ergebnis 2026-12-02). 4.000 Partien.",
-      "version": "lam03a1s2-value-deviate",
+      "version": "g1-b58-value-deviate",
       "seed": 20273000,
       "games": 4000,
       "sims": 400,
@@ -79,7 +79,7 @@
     },
     "value-excursion": {
       "description": "Schwarm: value_only, Ausflug (Weg B) mit KL-Abzweig wie value-excursion-s400 in models/v35_b02.recipe.json. sims 400 (Vorstufe, Stammdatei par.6b). 4.000 Hauptpartien.",
-      "version": "lam03a1s2-value-excursion",
+      "version": "g1-b58-value-excursion",
       "seed": 20273500,
       "games": 4000,
       "sims": 400,

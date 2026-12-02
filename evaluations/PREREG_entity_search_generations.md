@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25). Ast C Chip-Gedaechtnis im Netzeingang ab g2 vorregistriert (par.4m). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. -->
+<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25); g2-Erzeuger g1-b58 mit Buchung, Strafleiste 0 (par.6c). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -538,7 +538,8 @@ Policy-Gewicht 0 im Cache (`corpus_dataset.py:2003-2007`), gewollt. Kosten je Pa
 Wuerfel 3,15, value-deviate 2,93, value-excursion 2,22 s. Chunk 10 gegen 50 (policy, je 100 Partien): 3,235 gegen 2,957 s
 je Partie (-8,6 %, ein Lauf je Stufe) -> **chunk 50** ins Rezept ||
 | 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | ERLEDIGT 2026-12-02: Mengen 26.000 Partien, RAM begrenzt nicht, DAgger-Korpus bleibt draussen |
-| 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen |
+| 6b | Buchung der offenen Rundenabrechnung (Ast M, Abschnitt unten) mit Abbau der Strafleisten-Kruecke | Arena und U-Brier nach der registrierten Regel | ERLEDIGT 2026-12-02: uebernommen, Strafleiste faellt, Erzeuger `g1-b58` mit `models/g1-b58.spec.json` (Ergebnis unten) |
+| 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen; vorher Sitzungswechsel (Nutzer 2026-12-02). Mit g1-b58: neue Referenz-Probedatei und Teil 2 der Remote-Anleitung (Datei, sha256) |
 | 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
 | 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` und Spec `models/entity_g2_generation.spec.json` gebaut (2026-12-02); Schwarm-Sims 400 (Vorstufe par.6b); chunk 50 (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
 
@@ -609,6 +610,49 @@ Lauf):** Training mit gegen ohne Buchung, sonst gleiches Fenster und gleiche See
 schlechter ist (Regel wie Ast M) UND der U-Brier in keiner Runde signifikant schlechter. Bei Uebernahme wird H2 mit dem
 neuen Netz wiederholt (die Krucke sollte dann entbehrlich sein).
 **GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
+**Testfassung geaendert (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"Aller voraussicht uebernehmen wir die margin
+Korrektur sowieso. Die frage ist eigentlich nur mit oder ohne strafleisten shaping"*):** die getrennte Arena "mit gegen
+ohne Buchung" entfaellt; Buchung und Krueckenabbau werden in EINER Arena geprueft. Seite A = heutiger g2-Erzeuger
+(`alphazero_g1-b54_leafeu.onnx`, vorher `entity-marginlam03a1-s2`, Spec `models/entity_g2_generation.spec.json`, Strafleiste 0,3), Seite
+B = gebuchtes Netz nach A1, `alphazero_g1-b57_leafeu.onnx` (Seed 1) bzw. `g1-b58` (Seed 2; Basis-Trainings g1-b55/b56) mit eigener Spec `models/g1-b57.spec.json` bzw. `g1-b58.spec.json`
+(einzige Abweichung `floor_shaping_w` 0); je Netz ein Arena-Seed (b57: 20261883, b58: 20261884), @400,
+`MOSAIC_ENTITY_NATIVE=1`, Blockgroesse 5, Deckel 200 Paare, SPRT p0 0,50 gegen p1 0,65, `--log-games`, Kette
+`tools/chains/entity_margin_booked_arena.ps1`. **Regel (wie Suchknoepfe par.4f):** Erzeuger von g2 wird das gebuchte
+Netz ohne Strafleiste, AUSSER ein Seed endet auf H1 (A deutlich besser), der gepoolte Block-z ist <= -1,96 oder die
+gepaarte Margin-KI (Block-Ebene) liegt ganz unter -3. Zusaetzlich bleibt die Offline-Bedingung: U-Brier je Runde des
+gebuchten Netzes in keiner Runde signifikant schlechter als lam03a1 (Datei-Bootstrap; Vergleichbarkeit des Val-Satzes
+bei der Auswertung pruefen). **Rueckfall** (Regel verfehlt): `-Stage h2`, gebuchtes Netz mit 0,3 (A) gegen 0 (B), Seeds
+20261885/86, gleiche Regel; faellt die Krucke dort nicht, wird der Erzeuger das gebuchte Netz MIT 0,3. Welches der
+beiden gebuchten Netze Erzeuger wird, entscheidet die Margin B-A je Seed. Bericht: sechs Standard-Kennzahlen, besonders
+Strafpunkte je Seite.
+**ERGEBNIS (2026-12-02, Koordinator): Buchung uebernommen, Strafleisten-Korrektur FAELLT; Erzeuger von g2 wird
+`g1-b58` mit `models/g1-b58.spec.json` (Strafleiste 0).** Namen nach `docs/generation_naming.md` (Basis g1-b55/b56,
+A1 g1-b57/b58; Seite A g1-b54). Artefakte `paired_booked_main_s2026188{3,4}.json`, `arena_columns_booked_main_*`,
+`plate_points_booked_main_*`; Wanduhr 1.016 / 778 s (10 Threads, Maschine sonst frei). Grundmenge Paare (Block = 5
+Paare), Einheit Punkte je Partie, Margin B minus A auf Block-Ebene.
+
+| Seed (B-Netz) | Paare | Partien A : B | SPRT | Punkte A / B | Strafpunkte A / B | volle Spalten A / B | Margin B-A [KI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 20261883 (g1-b57) | 60 | 53 : 67 | H0 | 55,9 / 55,5 | 8,5 / 10,5 | 0,83 / 0,92 | -0,37 [-4,43; +3,70] |
+| 20261884 (g1-b58) | 45 | 38 : 52 | H0 | 55,0 / 57,1 | 8,4 / 8,6 | 0,74 / 0,91 | +2,18 [-1,60; +5,95] |
+
+Gepoolt 91 : 119, Block-z aus Sicht von B +2,32 (21 Bloecke; `tools/gating_block_z.py` meldet aus Sicht von A -2,32),
+Margin B-A +0,72 [-2,10; +3,54]; 0:0-Anteil 0. Regel: kein Seed auf H1 fuer A, Block-z nicht <= -1,96 gegen B (fuer B
+signifikant positiv), Margin-KI nicht ganz unter -3 -> B wird uebernommen. **Offline-Bedingung erfuellt:** gepaarter
+U-Brier gebucht minus ungebucht (g1-b57 gegen g1-b53, g1-b58 gegen g1-b54), Pruefhaelfte des Tessa-Val-Satzes (75
+Dateien; R1 28.520, R2 33.715, R3 32.918, R4 31.765 Zustaende), Datei-Bootstrap 1.000 Ziehungen: in keiner Runde und
+keinem Paar signifikant schlechter (gepoolt R1 +0,00016 [-0,00096; +0,00124], R2 -0,00010, R3 -0,00088, R4 -0,00160
+[-0,00364; +0,00049]; Brier gegen P(Sieg) ebenso), Artefakt `booked_paired_ubrier.json`, Werkzeug
+`tools/probes/booked_paired_ubrier.py`. Erzeuger nach "Margin B-A je Seed": g1-b58 (+2,18 gegen -0,37).
+- Strafleiste: ohne Buchung nahm der Margin-Kopf ohne Kruecke 13,6 gegen 7,3 Strafpunkte (Suchknoepfe par.4f); mit
+  Buchung +2,0 (Seed 1) bzw. +0,1 (Seed 2). B baut in beiden Seeds mehr volle Spalten.
+- **Befund im A1-Werkzeug:** `round_block_probe.flat_columns()` speicherte nur Runde und Punktestaende; an der
+  Buchungs-Breite 890 rechnete die Blockauswertung damit E[u] mit dem angezeigten statt dem gebuchten Stand
+  (Selbstkontrolle `block_recompute_max_abs_dev_val` 0,157 bzw. 0,131, bei lam03 0,0, ohne Abbruch). Das Training der
+  Bloecke war richtig (`ds.margin_now` = gebuchter Stand), aber die U-Brier-Zahlen von g1-b57/b58 in
+  `round_block_posttrain_g1-b5{7,8}.json` sind zu schlecht (um 0,0004 bis 0,0046) und der Fruehstopp je Block hat auf
+  dieser Groesse gewaehlt (Epochen R1 4, R2 2, R3 1, R4 1). Das benachteiligt die gebuchte Seite; das Ergebnis oben ist
+  damit konservativ. Behoben 2026-12-02 (Spalten nach Breite, harter Abbruch bei Abweichung).
 `margin_booked_values_from_json`, `pending_settlement_deductions_from_json`), Knopf `MOSAIC_MARGIN_NOW_BOOKED`, Block
 `[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine 1792/1840/1822/1870), Cache-Marker
 `|marginbooked_v1`/`+marginbooked_v1`, Auslese im Graphen und nativ. Buchung OHNE Klemmung. Abnahme: Rust-Tests gruen
@@ -840,10 +884,10 @@ NICHT am Code oder an den Artefakten nachgeprueft; jede Zeile nennt die Stelle, 
 | --- | --- | --- | --- |
 | 1 | ERLEDIGT 2026-12-01: K6 gebaut, K6b gemessen, geht in die Erzeugung | par.10.24, par.10.25 | erstem Self-Play |
 | 2 | S0 nicht in `py.rs` (GUI) und Referee verdrahtet | Netz-Tiling par.4i, par.10.21 | Promotion, GUI-Spiel |
-| 3 | S0 im Self-Play ungeprueft (Records waeren policy-frei) | Netz-Tiling par.10.21 | erstem Self-Play |
+| 3 | ERLEDIGT 2026-12-02 (Probe-Chunk, `g2_probe_chunk_check.json`: je Klasse 715-750 von 941-968 Tiling-Records mit Waehler s0): S0 im Self-Play ungeprueft (Records waeren policy-frei) | Netz-Tiling par.10.21 | erstem Self-Play |
 | 4 | ERLEDIGT 2026-12-02: Vorstufe mit dem g2-Erzeuger, Schwarm main 400 | par.6b | erstem Self-Play |
 | 5 | Zweite Validierung auf v34-b01-Dateien (Datenmangel gegen Verschiebung): kein Ergebnis in par.10 | par.6b | g2-Fenster |
-| 6 | F3: Record-Felder der schwebenden Wahl | par.10.4, `PREREG_entity_g2_window.md` par.7 | g2-Erzeugung |
+| 6 | ERLEDIGT 2026-12-02 (Probe-Chunk: `pending_stage` in 722-817 Records je Klasse): F3: Record-Felder der schwebenden Wahl | par.10.4, `PREREG_entity_g2_window.md` par.7 | g2-Erzeugung |
 | 7 | Differenz 1.120 zwischen B- und Rotations-Records im b09-Teil ungeklaert; Traeger-Manifest | par.10.5 | naechstem Training auf dem Fenster |
 | 8 | Ungeprueft: Replay neuer GUI-Logzeilen in `tools/analyze_game_log.py`; 414er-Checkpoint in 415er-Modell | par.10.3 | Warmstart von Altnetzen |
 | 9 | Ungeprueft: ORT-CUDA-Pfad nach K7 | par.10.6 | GPU-Inferenz |
