@@ -21,8 +21,8 @@ und Spec `models/entity_line_tiling_s0_k6_margin.spec.json`; M3 gegen g1 gespieg
 | Tessa-Schwarm fuer g2, 8.000 Partien @400 (g2-Fenster par.4) | zweite Maschine, `docs/tessa_remote_generation.md` | value-deviate laeuft, danach value-excursion; Reproduktion GRUEN |
 
 **Fahrplan bis zum g2-Self-Play** (Stammdatei par.6c): 1-3 erledigt (A1 nachtrainiert, M2-Paritaet, M3); offen:
-4 Sims-Vorstufe (erledigt: Schwarm main 400), 5 Probe-Chunk (Record-Felder inkl. `root_win_p` = P(Sieg), S0-Records, Kosten, Chunk 10 gegen 50),
-6 Fenster-Entscheide (erledigt), 7 Generationswechsel, 8 Erzeugung (12.000 Partien: 4.000 Sockel, 8.000 Schwarm). Rezept `models/entity_g2_generation.recipe.json` steht (Schwarm main 400; offen: Chunk-Groesse; Sockel 2.000 policy / 2.000 Wuerfel entschieden). Nach dem Start: M4 (P gegen E[u]), S1 parallel zum g2-Training, Wiedervorlagen
+4 Sims-Vorstufe (erledigt: Schwarm main 400), 5 Probe-Chunk (erledigt: alle Felder da, chunk 50),
+6 Fenster-Entscheide (erledigt), 7 Generationswechsel, 8 Erzeugung (12.000 Partien: 4.000 Sockel, 8.000 Schwarm). Rezept `models/entity_g2_generation.recipe.json` steht (Schwarm main 400, chunk 50; Sockel 2.000 policy / 2.000 Wuerfel entschieden). Nach dem Start: M4 (P gegen E[u]), S1 parallel zum g2-Training, Wiedervorlagen
 fuers g2-Training (Stammdatei par.6c).
 
 
