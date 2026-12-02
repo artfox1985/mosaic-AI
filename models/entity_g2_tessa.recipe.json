@@ -1,0 +1,103 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Tessa-Anteil des g2-Fensters (evaluations/PREREG_entity_g2_window.md par.4, Nutzer 2026-12-02: 8.000 Tessa-Schwarm; die 2.000 Tessa-Sockel deckt der Bestand v35-b16-policy-s400 mit 2.500 Trainingspartien). Einstellung wie models/entity_gen1_tessa.recipe.json (Erzeuger Tessa = models/alphazero_v35-b16_brierbest.onnx, Erzeugungs-Spec models/v35_generation.spec.json, Stichentscheid Modus 2, Env wie dort), Schwarm-Klassen wie value-deviate-s400 / value-excursion-s400 in models/v35_b02.recipe.json. ZUERST die Sims-Vorstufe (par.4b): Klassen sims-probe-s100/-s200/-s400, je 200 Partien, gleiche Seeds, Ausgabe nach MOSAIC_DATA_DIR=data/probe_tessa_sims (Kette tools/chains/entity_g2_tessa_sims_probe.ps1). Entscheid der Vorstufe (par.4b, 2026-12-02): keine Stufe erfuellt die Regel, Schwarm daher @400; Klassen value-deviate-s400 und value-excursion-s400 je 4.000 Partien. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --class <klasse> Seeds: Vorstufe 20268100 (alle Stufen gleich), Schwarm ab 20268500; belegt sind 20262100-20263899 (v35), 20264100-20264499 (Tessa-Korpus), 20267000-20267199 (DAgger).",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_v35-b16_brierbest.onnx",
+    "spec": "models/v35_generation.spec.json",
+    "games": 200,
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 10,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0"
+  },
+  "classes": {
+    "sims-probe-s100": {
+      "description": "Sims-Vorstufe @100: Einstellung wie Schwarm value-deviate (value_only, Weg C, deviate_prob 1.0), 200 Partien, Seed wie die anderen Stufen.",
+      "version": "v35-b16-simsprobe-s100",
+      "sims": 100,
+      "seed": 20268100,
+      "games": 200,
+      "value_only": true,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "sims-probe-s200": {
+      "description": "Sims-Vorstufe @200, sonst wie sims-probe-s100.",
+      "version": "v35-b16-simsprobe-s200",
+      "sims": 200,
+      "seed": 20268100,
+      "games": 200,
+      "value_only": true,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "sims-probe-s400": {
+      "description": "Sims-Vorstufe @400, sonst wie sims-probe-s100.",
+      "version": "v35-b16-simsprobe-s400",
+      "sims": 400,
+      "seed": 20268100,
+      "games": 200,
+      "value_only": true,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "value-deviate-s400": {
+      "description": "Tessa-Schwarm @400 (g2-Fenster par.4/par.4b): value_only, Weg C, deviate_prob 1,0; wie value-deviate-s400 in models/v35_b02.recipe.json mit Tessa als Erzeuger. 4.000 Partien, 400 Chunks, Seeds 20268500-20268899.",
+      "version": "v35-b16-value-deviate-s400",
+      "sims": 400,
+      "seed": 20268500,
+      "games": 4000,
+      "value_only": true,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "value-excursion-s400": {
+      "description": "Tessa-Schwarm @400 (g2-Fenster par.4/par.4b): value_only, Ausflug (Weg B) mit KL-Abzweig; wie value-excursion-s400 in models/v35_b02.recipe.json mit Tessa als Erzeuger. 4.000 Hauptpartien, 400 Chunks, Seeds 20269000-20269399.",
+      "version": "v35-b16-value-excursion-s400",
+      "sims": 400,
+      "seed": 20269000,
+      "games": 4000,
+      "value_only": true,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2
+      }
+    }
+  },
+  "expect_engine_config": {
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "single_pass_other_val": true,
+    "r5_net_solver": false
+  }
+}

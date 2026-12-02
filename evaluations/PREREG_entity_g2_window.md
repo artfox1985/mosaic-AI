@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, Verdopplungskurve als Messung (par.4); RAM begrenzt nicht (par.8 Nr. 2); nichts erzeugt; offen par.8 Nr. 1; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, Verdopplungskurve als Messung (par.4); RAM begrenzt nicht (par.8 Nr. 2); Tessa-Schwarm @400 nach der Sims-Vorstufe (par.4b); offen par.8 Nr. 1; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -84,6 +84,56 @@ bestaetigt):** (1) "g1" = der Erzeuger dieser Generation, also der M3-Kandidat `
 besteht; (2) die 4.000 v34-Partien kommen aus den bestehenden Schwarm-Klassen deviate/excursion (je 2.000); die
 v34-Policy-Klassen fallen damit aus dem Fenster; (3) die neuen Tessa-Partien werden mit dem korrigierten Motor
 (K1-K12) und der Tessa-Spec erzeugt; ihre Erzeugung haengt nicht an M3 und kann davor laufen.
+
+## par.4b Sims der Tessa-Erzeugung (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"ja bereit sie vor. muessen nur
+vorher checken welche sim anzahl sinn macht"*)
+
+**Frage:** mit wie vielen Sims spielt der Tessa-Schwarm (8.000 Partien, nur Wertziele)? Der Sockel bleibt beim Bestand
+@400 (`v35-b16-policy-s400`, 2.500 Trainingspartien decken die 2.000). Warum die Frage traegt: das Wertziel der Linie
+mischt den Wurzelwert der Erzeugersuche bei (lambda 0,3, Wertziel par.10.35); ist die Suche beim Wert schlechter als
+das rohe Netz, lernt der Kopf Rauschen. Praezedenz `PREREG_v35_window.md` par.11d (Erzeuger v34-b01, 2D): @100 war die
+Suche in R1 signifikant SCHLECHTER als das Netz und in R2/R3 nicht besser, @400 ab R2 klar vorn, R1 auch @400 nicht
+signifikant (-0,0002).
+
+**Lauf:** `models/entity_g2_tessa.recipe.json`, Klassen `sims-probe-s100/-s200/-s400`: Einstellung des Schwarms
+value-deviate (value_only, Weg C, deviate_prob 1,0), Erzeuger Tessa mit der Erzeugungs-Spec des Tessa-Korpus
+(`models/v35_generation.spec.json`), je 200 Partien (20 Dateien), gleiche Seeds 20268100, aktuelles Wheel (K1-K12),
+Ausgabe `data/probe_tessa_sims/`, Kette `tools/chains/entity_g2_tessa_sims_probe.ps1`. Auswertung
+`tools/checkpoint_val_eval.py` Block `root_q_compare` mit dem rohen Netz `alphazero_v35-b16_brierbest.pth` (Manifest
+`models/manifest_train_v35-b16_20261009_041044.json`), je Stufe als Klasse; Artefakt
+`evaluations/artifacts/tessa_sims_probe_rootq.json`.
+
+**Messgroesse:** je Stufe und Runde 1-4 diff = Brier(rohes Netz) minus Brier((root_q+1)/2) auf identischen Zustaenden,
+positiv = Suche besser; Grundmenge die Zustaende der Stufe mit root_q_mask > 0 und bekanntem Ausgang; Einheit Brier je
+Zustand; CI Datei-Bootstrap (20 Dateien je Stufe). Mitberichtet: Runde 5, Kosten je Partie je Stufe (Manifest).
+
+**Regel (vor dem Lauf):** gewaehlt wird die KLEINSTE Stufe, bei der R2, R3 und R4 je signifikant positiv sind und R1
+nicht signifikant negativ. Abweichung von der Regel der Stammdatei par.6b (dort alle Runden 1-4 positiv), weil nach
+der Praezedenz auch @400 in R1 nicht signifikant vorn lag und die strenge Fassung keine Stufe waehlen wuerde. Erfuellt
+keine Stufe die Regel: @400 (Praezedenz v35-b02). Liegt die gewaehlte Stufe unter 400, folgt vor der Massen-Erzeugung
+die Staerkepruefung par.7d Punkt 1 (kleine gepaarte Arena Schwarm-Stufe gegen @400, gleiches Netz; Start nur mit dem
+Nutzer).
+
+**Ergebnis (2026-12-02, Koordinator):** 3 x 200 Partien, je Stufe 20 Dateien, Wanduhr 421,6 / 614,3 / 977,7 s, also
+2,11 / 3,07 / 4,89 s je Partie @100 / @200 / @400 (10 Threads, Maschine sonst frei; Lauf-Manifeste in
+`data/probe_tessa_sims/`). Auswertung `tessa_sims_probe_rootq.json` (200,9 s; Exit 3 = Selbstpruefung FAIL, erwartet:
+anderer Val-Satz als im Training, Policy-Breite 414 gegen 415; das Netz laedt vollstaendig, 7 ueberzaehlige
+Schluessel = stillgelegte Koepfe). Grundmenge je Stufe die Zustaende mit root_q_mask > 0 und bekanntem Ausgang,
+Einheit Brier je Zustand, diff = Netz minus Suche (positiv = Suche besser), CI Datei-Bootstrap ueber 20 Dateien:
+
+| Stufe | R1 | R2 | R3 | R4 | R5 (Bericht) |
+| --- | --- | --- | --- | --- | --- |
+| @100 (n 6.233 / 6.535 / 6.291 / 5.756 / 4.105) | +0,0038 [-0,0054; +0,0115] | +0,0080 [-0,0020; +0,0156] | **+0,0133** [+0,0059; +0,0198] | **+0,0130** [+0,0074; +0,0188] | +0,0183 |
+| @200 (n 6.154 / 6.521 / 6.278 / 5.687 / 4.149) | +0,0014 [-0,0062; +0,0079] | +0,0044 [-0,0043; +0,0127] | **+0,0124** [+0,0059; +0,0181] | **+0,0140** [+0,0088; +0,0194] | +0,0180 |
+| @400 (n 6.217 / 6.448 / 6.244 / 5.655 / 4.128) | -0,0029 [-0,0100; +0,0032] | +0,0022 [-0,0060; +0,0102] | +0,0046 [-0,0011; +0,0106] | **+0,0164** [+0,0110; +0,0219] | +0,0280 |
+
+- **Nach der Regel erfuellt keine Stufe** (R2 nirgends signifikant positiv) -> **@400** (Praezedenz v35-b02).
+- Mitzulesen: die Praezedenz wiederholt sich fuer Tessa NICHT. @100 ist die Suche in R1 nicht schlechter als das Netz
+  (v34-b01 damals -0,0103 signifikant), und R3 ist @100/@200 signifikant vorn, @400 nicht. Die Stufen sind aber NICHT
+  gepaart: jede Stufe bewertet ihre eigenen Stellungen, und die @400-Partien haben schwerere (das rohe Netz liegt dort
+  in R4 bei 0,185 gegen 0,163 @100). Mit 20 Dateien je Stufe ist die Aufloesung gering (CI-Breite rund 0,015 in R2).
+  Der Befund spricht nicht gegen kleinere Sims beim Wert, belegt sie aber auch nicht; die Staerkepruefung par.7d
+  (spielt der Schwarm schwaecher?) ist dafuer nicht gelaufen.
 
 ## par.5 Training
 
