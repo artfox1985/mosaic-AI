@@ -30,6 +30,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset
 from file_cache_key import per_file_cache_key, _special_planes_off_key  # noqa: F401
+from sparse_policies import SparsePolicies, compact_policies  # duenne Policy-Ziele im RAM
 from trajectory_bootstrap import (confidence_bootstrap_value, format_margin_counts,
                                   format_trajectory_counts, margin_bootstrap_value,
                                   mixed_bootstrap_value, trajectory_bootstrap_values,
@@ -1253,7 +1254,9 @@ class MosaicDataset(Dataset):
             t0 = time.time()
             with h5py.File(cache_path_h5, 'r') as hf:
                 self.states             = torch.from_numpy(hf['states'][:])
-                self.policies           = torch.from_numpy(hf['policies'][:])
+                # Duenne Policy-Ziele im RAM (sparse_policies.py; Fahrplan Stammdatei par.6c), Datei
+                # unveraendert dicht; MOSAIC_POLICIES_DENSE=1 = Bestand.
+                self.policies           = compact_policies(hf['policies'])
                 self.values             = torch.from_numpy(hf['values'][:])
                 # Bitpacking (RAM-Optimierung v21): selbstbeschreibend ueber
                 # den Dataset-Namen (nicht ueber den aktuellen Env-Var-Stand)
@@ -2269,7 +2272,8 @@ class MosaicDataset(Dataset):
             del planes_np
 
             self.states             = torch.from_numpy(states_np)
-            self.policies           = torch.from_numpy(policies_np)
+            self.policies           = compact_policies(policies_np)
+            del policies_np
             self.values             = torch.from_numpy(values_np)
             self.masks              = torch.from_numpy(masks_np)
             self.moon_order_targets = torch.from_numpy(moon_np)
@@ -2633,7 +2637,7 @@ class MosaicDataset(Dataset):
         idx = torch.as_tensor(indices, dtype=torch.long)
 
         def take(field):
-            if torch.is_tensor(field):
+            if torch.is_tensor(field) or isinstance(field, SparsePolicies):
                 return field[idx]
             # Nicht-Tensor-Feld (sollte nicht vorkommen): exakt der Bestandsweg.
             return default_collate([field[int(i)] for i in idx.tolist()])
