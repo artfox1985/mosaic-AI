@@ -446,6 +446,24 @@ sind, kopiert die Suche das Netz. Nebenbei: Kandidat fuer eine spaetere adaptive
 (mehr Sims, wenn die ersten Sims vom Netz abweichen), nicht Teil dieser Vorstufe; als eigene
 Prereg `PREREG_adaptive_sims.md` registriert (Nutzer 2026-12-01, fuer spaetere Generationen).
 
+**Vorstufe mit dem g2-Erzeuger, Fassung vor dem Lauf (registriert 2026-12-02; Nutzer: *"bereite die sims-vorstufe
+mit lam03a1 schon vor"*, *"engine aendern. sonst haben wir keinen sauberen vergleich"*):** Erzeuger
+`alphazero_entity-marginlam03a1-s2_leafeu.onnx` (Wertziel par.10.37). Rezept `models/entity_g2_sims_probe.recipe.json`,
+Kette `tools/chains/entity_g2_sims_probe.ps1`, Ausgabe `data/probe_g2_sims/`. Teil A: Wert-Schwarm (value_only, Weg C)
+je 200 Partien, gleiche Seeds 20268400, Stufen ueber den Hauptentscheid 100 / 200 / 400 / 565 mit dem neuen Spec-Feld
+`pcr_cheap_node_kinds` 1 (Teilknoten nach R2, Runde 5 `r5_net_sims` 400; Spec
+`models/entity_line_tiling_s0_k6_margin_cheapkinds.spec.json`; ohne das Feld suchte der Schwarm jeden Knoten mit
+`--sims`, `self_play.rs:6355`). Teil B gepaart wie `PREREG_entity_g2_window.md` par.4d: Schueler main 100
+(`..._margin_main100.spec.json`), Lehrer main 400 und main 800 auf denselben Stellungen, je 100 Partien, Seeds 20268450.
+**Skala:** der Suchwert dieses Netzes ist 0,5 + E[u] (`root_q`); mit dem Rust-Bau vom 2026-12-02 traegt `root_win_p`
+bei Netzen mit Ausgang `value_p` P(Sieg). Gemessen wird deshalb `root_q` gegen E[u] des Netzes mit dem U-Brier gegen
+u_real (Wertziel par.4l), `root_win_p` gegen P(Sieg) des Netzes nur als Divergenz bzw. Brier gegen den Sieg (Laeufe
+mit Endung `_eu` bzw. `_p`). **Regel (vor dem Lauf, wie Tessa par.4b):** gewaehlt wird die KLEINSTE Stufe, bei der der
+U-Brier von `root_q` in R2, R3 und R4 signifikant besser ist als der des rohen Netzes und in R1 nicht signifikant
+schlechter (Datei-Bootstrap); erfuellt keine Stufe die Regel: main 565 wie die Linien-Spec. Mitberichtet: Divergenz je
+Stufe, @400 gegen @800 (Information oder Rauschen, Regel wie par.4d), Zugvergleich, Kosten je Partie. Die Wahl gilt
+fuer den Schwarm; der Sockel spielt mit der Linien-Spec (main 565).
+
 **Hintergrund 2D (nicht uebertragbar):** @100 war die Suche in Runde 1 schlechter als das Netz und
 bis Runde 3 nicht besser, @400 ab Runde 2 klar voraus; daraufhin b02 komplett @400 (par.11d/12).
 
@@ -473,12 +491,12 @@ helfen eigene Partien.
 | --- | --- | --- | --- |
 | 1 | A1 nachtrainiert auf lam03 ep2 (Wertziel par.10.36) | Regel par.10.36 ausgewertet. Besteht sie, ist der Kandidat `entity-marginlam03a1`, sonst lam03 ep2. Blockiert nichts: die Bloecke sitzen auf einem fertigen Checkpoint | ERLEDIGT 2026-12-02: Regel bestanden (R1 -0,00171 / -0,00378, keine Runde schlechter), Kandidat `entity-marginlam03a1` |
 | 2 | M2: nativer Margin-Pfad fuer den Kandidaten | Paritaet nativ gegen PyTorch auf dem Kandidaten-Checkpoint bestanden, Rundenbloecke auch im Tiling (Pflichtpunkte Wertziel par.4j), Anker-Invarianz gruen | ERLEDIGT 2026-12-02: Paritaet auf `entity-marginlam03a1` s1/s2 bestanden (max. 2,1e-6, Block je Runde korrekt, Wertziel par.10.36); Anker gruen seit dem Wheel-Bau vom selben Tag |
-| 3 | M3: EINE gespiegelte Arena Kandidat gegen g1 (par.7a; Uebernahmeregel Wertziel par.4j), mit genau dem Netz und der Spec, die erzeugen sollen; Strafleisten-Korrektur der Margin-Seite 0 | Regel ausgewertet, sechs Standard-Kennzahlen im Bericht. Start nur mit dem Nutzer | offen |
+| 3 | M3: EINE gespiegelte Arena Kandidat gegen g1 (par.7a; Uebernahmeregel Wertziel par.4j), mit genau dem Netz und der Spec, die erzeugen sollen; Strafleisten-Korrektur der Margin-Seite 0 | Regel ausgewertet, sechs Standard-Kennzahlen im Bericht. Start nur mit dem Nutzer | ERLEDIGT 2026-12-02: bestanden, lam03a1-s2/E[u] gegen g1 Margin +7,35 KI [+3,72; +10,98], Block-z +2,14 (Wertziel par.10.37); Erzeuger von g2 |
 | 4 | Vorstufe Sims-Zahl des Schwarms (par.6b) mit dem Kandidaten, Vergleich gegen den zweiten Wurzelwert `root_win_p` | kleinste Stufe gewaehlt, bei der die Suche in R1-R4 vor dem Netz liegt | offen |
-| 5 | Probe-Chunk des Self-Plays mit Linien-Spec und Kandidat | die g2-Record-Felder (par.10.23) stehen in den Records; geklaert, ob S0-Records policy-frei sind (par.9c Nr. 3); Kosten je Partie im Artefakt | offen |
-| 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | offen |
+| 5 | Probe-Chunk des Self-Plays mit Linien-Spec und Kandidat | die g2-Record-Felder (par.10.23) stehen in den Records, `root_win_p` ist P(Sieg); geklaert, ob S0-Records policy-frei sind (par.9c Nr. 3); Kosten je Partie im Artefakt; Chunk-Groesse 10 gegen 50 gemessen (par.9c Nr. 12, 10 Threads fest) | offen |
+| 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | ERLEDIGT 2026-12-02: Mengen 26.000 Partien, RAM begrenzt nicht, DAgger-Korpus bleibt draussen |
 | 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen |
-| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft auf einer zweiten Maschine nach `docs/tessa_remote_generation.md` |
+| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
 | 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | offen |
 
 **Bewusst NICHT vor dem Self-Play:**
@@ -488,7 +506,7 @@ helfen eigene Partien.
 - M4 (Blattwert P(Sieg) gegen E[u] als Vergleichsarm, Wertziel par.4j). **ENTSCHIEDEN (Nutzer
   2026-12-02: *"M4 nach dem Start"*):** nach dem Start der Erzeugung; es ist dasselbe Netz mit anderem
   Blattwert, und `root_win_p` steht ohnehin in den Records. STATUS nannte bisher "M0-M4" vor g2.
-- Ast W, Ast S, Ast H, Netz-Tiling S1 ff. (eine Generation mit sauberer Zuordnung, par.8, par.9b R3).
+- Ast W, Ast S, Ast H, Netz-Tiling S1 ff. (eine Generation mit sauberer Zuordnung, par.8, par.9b R3). S1 laeuft parallel zum g2-Training und darf das g2-Netz nach bestandenen Abnahmen begleiten (R3 fuer S1 geaendert 2026-12-02, par.9b).
 
 **Bau vor dem g2-Training (nicht vor dem Self-Play; Nutzer 2026-12-02: *"das darf nicht unser bottleneck
 sein wenn es dem value head hilft"*, Fenster `PREREG_entity_g2_window.md` par.8 Nr. 2):** Ladepfad, der ein
@@ -518,6 +536,18 @@ bei 14.099 Batches je Epoche rund +3 s je Epoche (HERLEITUNG). (b) und (c) nicht
   sich damit selbst bestaetigen.
 - A1-Bloecke auf dem g2-Checkpoint neu setzen (dieselbe nachtrainierte Form), unabhaengig davon, ob der
   Erzeuger sie trug.
+- Wertkopf zu gross oder Rumpf der Engpass? (Nutzer 2026-12-02: *"die frage ist ob der wertkopf dann an sich von
+  der architektur zu gross ist"*, dann *"trag beide tests als wiedervorlage fuers g2-training ein"*). Lage, gelesen:
+  der Margin-Kopf hat 40.047 Parameter (512 -> 64 -> 111; A1-Sonde: vier Bloecke 160.188), der Rest des Netzes
+  2.254.672; das Brier-Minimum liegt bei allen lambda-Armen in Epoche 2, der Policy-Fehler faellt bis Epoche 4 weiter
+  (Wertziel par.10.35); der Sweep zeigt, dass der Wert den Rumpf braucht, zu viel Wertsignal aber die Policy kostet
+  (par.10.34). Zwei Tests, je 2 Seeds, auf dem g2-Fenster, Messgroessen wie Wertziel par.10.33 (Brier und U-Brier
+  je Runde, Steigung, Policy-Fehler, Datei-Bootstrap):
+  (1) **Epochen entkoppeln:** Rumpf des Policy-besten Checkpoints (spaete Epoche) einfrieren und nur den Wertkopf
+  samt A1-Bloecken neu trainieren, je Block eigenes Minimum (Bauform `tools/probes/round_block_probe.py`, um den
+  Hauptkopf erweitert). Traegt es, gibt es Policy der spaeten Epoche mit dem Wert der fruehen.
+  (2) **Kleinerer Kopf als Gegenprobe:** Hauptkopf und Bloecke 512 -> 32 -> 111 statt 64. Gleich gut = der Kopf war
+  zu gross; schlechter = nicht. Regeln vor dem Lauf in `PREREG_entity_value_target.md` festlegen.
 - Offline nicht sichtbar (Wertziel par.4l Grenze (c)): ein kalibrierter R1-Wert ist weniger extrem, die
   Geschwister liegen enger, die Suche folgt in Runde 1 staerker dem Prior. Im M3-Bericht deshalb die
   Kennzahlen der Runde 1 (Plattenwahl, Platzierungspunkte) eigens ausweisen, falls der Kandidat A1 traegt.
@@ -693,6 +723,15 @@ Vorschlag an den Nutzer; die registrierten Regeln gelten unveraendert, bis er en
   **R3 ENTSCHIEDEN (Nutzer 2026-12-01: *"passt so"*):** je Generation hoechstens ein Ast-Wechsel. g2
   bekommt Ast M (falls M3 nach der Uebernahmeregel besteht), sonst S1; das jeweils andere kommt mit g3.
   Korrekturen (K6, K9-K11, Record-Felder ohne Netzwirkung) zaehlen nicht als Ast-Wechsel.
+  **R3 fuer S1 GEAENDERT (Nutzer 2026-12-02: *"Mittelweg fuer S1, so eintragen"*; Anlass: *"mir geht das netz
+  tiling in g2 ab"*):** S1 (Netz legt die Steine, Netz-Tiling par.4i) wird PARALLEL zum g2-Training als eigener Strang
+  trainiert, auf den g2-Records (Lehrer S0, Tiling-Felder par.10.23), Warmstart vom g2-Netz. Besteht S1 seine
+  Abnahmen, darf es schon das g2-Netz begleiten, statt bis g3 zu warten; R3 ist fuer genau diesen Fall ausgesetzt.
+  Abnahmen, vor dem Lauf in `PREREG_entity_net_tiling.md` zu registrieren: (1) offline Treffer gegen S0 auf einem
+  zurueckgehaltenen Val-Satz; (2) gespiegelte Arena nach par.7a, Referenz = g2-Netz mit S0 (Seite A), Kandidat =
+  g2-Netz mit S1 (Seite B), Regel "nicht deutlich schlechter" wie Ast M (kein Seed auf H1, gepoolter Block-z > -1,96,
+  Margin-KI nicht ganz unter -3). Besteht S1 nicht, bleibt es beim alten R3 (S1 mit g3). Damit die Zuordnung erhalten
+  bleibt, wird das g2-Netz zuerst MIT S0 gemessen (Ast M allein), S1 erst danach als eigener Schritt.
 
 ## par.9c Offene Punkte (Sammelliste, Durchsicht 2026-12-01)
 
@@ -712,7 +751,7 @@ NICHT am Code oder an den Artefakten nachgeprueft; jede Zeile nennt die Stelle, 
 | 9 | Ungeprueft: ORT-CUDA-Pfad nach K7 | par.10.6 | GPU-Inferenz |
 | 10 | Fortschrittsmarke g1: Reihen-, Spalten-, Plattenkennzahlen fehlen (n = 40) | par.10.9 | naechster Marke (V1) |
 | 11 | Rust-Tests, die vom Champion ownership/opp_points verlangen | par.6 | Promotion |
-| 12 | Beschleunigung: Chunk-Groesse, 12 Threads offen; 2D-Inferenz Nutzer-Entscheid | par.10.13, par.10.15 | Erzeugung |
+| 12 | Beschleunigung: ENTSCHIEDEN 2026-12-02 (Nutzer: *"bleib bei den 10 threads. chunk groesse kannst anpassen"*): 10 Threads bleiben; Chunk-Groesse waehlt der Koordinator, Messung im Probe-Chunk (chunk 10 gegen 50, gleiche Klasse, s je Partie im Manifest), Wahl ins g2-Rezept; 2D-Inferenz Nutzer-Entscheid | par.10.13, par.10.15 | Erzeugung |
 | 13 | Doc-Kommentar "Standardmaessig AUS" an `USE_GUMBEL_SEARCH` veraltet | par.2.1 | bei Gelegenheit |
 | 14 | Arenen bisher mit einem Seed statt der registrierten zwei (K6b mit zwei Seeds gefahren, par.10.25) | par.7a | Ast W, Ast S |
 

@@ -297,3 +297,7 @@ iso_datum,quelle,modell,gegner,sims,n_spiele,winrate,avg_score,avg_score_gegner,
 2026-12-01T14:03:49,paired_gating,g1k_tiling_s0,g1k_line_r2,400,400,0.51,48.225,47.288,10.188,9.887,0.0
 2026-12-01T18:58:49,paired_gating,g1k_line,g1k_k6,400,400,0.53,46.17,44.958,10.5,10.895,0.0
 2026-12-01T19:17:57,paired_gating,g1k_line,g1k_k6,400,140,0.4643,45.143,45.907,10.936,10.436,0.0
+2026-12-02T12:03:11,paired_gating,g1k_line,smoke,400,2,0.0,42.0,61.5,11.5,13.0,0.0
+2026-12-02T12:11:59,paired_gating,tessa_s400,tessa_s100,400,50,0.74,66.46,54.5,7.46,7.54,0.0
+2026-12-02T12:29:16,paired_gating,g1k_line,lam03a1s2_eu,400,120,0.45,47.492,53.542,9.4,12.983,0.0
+2026-12-02T12:37:54,paired_gating,g1k_line,lam03a1s2_eu,400,60,0.35,44.433,54.383,9.317,12.25,0.0

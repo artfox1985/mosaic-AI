@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut. -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; S1 parallel zum g2-Training, begleitet das g2-Netz nach bestandenen Abnahmen (Stammdatei par.9b R3, 2026-12-02). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -125,3 +125,10 @@ Loeser und verschiebt Chips von R2-R4 nach R5: Tiling-Punkte R2-R3 rund -0,9 je 
 bezahlt ihn aber mit fruehen Punkten, und netto bleibt am Ausgang nichts Messbares. Nicht geprueft:
 S0 im Self-Play (Records waeren policy-frei), S0 in `py.rs`, ein Bewertungsmix aus Wertkopf und
 Rundenpunkten.
+
+
+## par.12 Wiedervorlage: Orakel-Metriken (uebernommen 2026-12-02 aus `PREREG_entity_measurement_methods.md` par.4h)
+
+Die Orakel-Metriken (Policy-Metriken gegen ein Orakel aus tiefer Suche auf korrigierten Stellungen, im Tiling von
+Runde 5 mit terminalen Blaettern) sind nicht gebaut. Sie waren fuer die Zeit NACH dem Netz-Tiling vorgesehen; Wortlaut
+und Bauform stehen in `PREREG_entity_measurement_methods.md` par.4h. Wiedervorlage, sobald S1 steht.

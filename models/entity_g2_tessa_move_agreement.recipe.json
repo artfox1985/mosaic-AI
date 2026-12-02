@@ -1,0 +1,78 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Zugvergleich Tessa @100 gegen Tessa @400 auf den eigenen Self-Play-Stellungen (evaluations/PREREG_entity_g2_window.md par.4c Lesart des Nutzers, par.7d Punkt 2). Schueler = Lehrer = Tessa models/alphazero_v35-b16_brierbest.onnx. Klasse agree-s100: Self-Play @100, argmax ab Zug 1 mit Stichentscheid Modus 2, OHNE Wurzelrauschen, OHNE Weg C. Klasse agree-s100-t400: dieselben Seeds, zusaetzlich Lehrer Tessa @400 ueber den DAgger-Pfad (eigener Zufallsstrom, Zugverlauf laut self_play.rs gleich dem Lauf ohne Lehrer; die Auswertung prueft das). Schueler-Spec models/v35_generation_r5s100.spec.json = Erzeugungs-Spec mit r5_net_sims 100, weil der value_only-Schwarm Runde 5 mit --sims sucht (PCR-Billigzug umgeht r5_net_sims, self_play.rs NetSelfPlayAgent::decide; Beleg search_sims.budget 100 in R5 der sims-probe-s100-Records); Lehrer-Spec models/v35_generation.spec.json (R5 @400). value_only ist mit dem Lehrer nicht kombinierbar (teacher_conflict: PCR). Gestreute Zuege bleiben (Rueckgabe 0,81, Startslot 0,15, Spiegel 0,5); Records mit return_order_randomized schliesst die Auswertung aus. VORAUSSETZUNG: die Record-Felder played_action und teacher_action hinter MOSAIC_RECORD_PLAYED_ACTION=1 (gebaut 2026-12-02). Klasse agree-s100-t800 (Nachtrag par.4d): gleiche Stellungen, Lehrer @800. Ausgabe MOSAIC_DATA_DIR=data/probe_tessa_agreement (Kette tools/chains/entity_tessa_move_agreement.ps1), Auswertung tools/probes/swarm_move_agreement.py. Seed-Basis 20268300 (beide Klassen), Chunk-Seed = Basis + Chunk-Index, belegt 20268300-20268309; der Bereich kam am 2026-12-02 im Baum nicht vor (grep).",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_v35-b16_brierbest.onnx",
+    "spec": "models/v35_generation_r5s100.spec.json",
+    "games": 100,
+    "sims": 100,
+    "seed": 20268300,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 10,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "no_root_noise": true,
+    "deviate_prob": 0.0
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1"
+  },
+  "classes": {
+    "agree-s100": {
+      "description": "Tessa @100 ohne Lehrer, 100 Partien (10 Chunks zu 10), Seeds 20268300-20268309. Dient der Pruefung, dass der Lehrer den Zugverlauf nicht veraendert.",
+      "version": "v35-b16-agree-s100",
+      "expect_engine_config": {
+        "tau_tiebreak_q": 2
+      }
+    },
+    "agree-s100-t400": {
+      "description": "Tessa @100 mit Lehrer Tessa @400 (Erzeugungs-Spec), 100 Partien, gleiche Seeds. Records tragen Lehrer-policy, -root_q, -root_child_q, label_source, teacher_action, dazu played_action des Schuelers.",
+      "version": "v35-b16-agree-s100-t400",
+      "label_model": "models/alphazero_v35-b16_brierbest.onnx",
+      "label_spec": "models/v35_generation.spec.json",
+      "label_sims": 400,
+      "env": {
+        "MOSAIC_LABEL_DEFERRED": "1"
+      },
+      "expect_engine_config": {
+        "tau_tiebreak_q": 2,
+        "label_sims": 400,
+        "label_deferred": true
+      }
+    },
+    "agree-s100-t800": {
+      "description": "Tessa @100 mit Lehrer Tessa @800 (Erzeugungs-Spec), 100 Partien, gleiche Seeds wie agree-s100 und agree-s100-t400: gleiche Stellungen, Lehrer-Suche mit 800 statt 400 Sims (PREREG_entity_g2_window.md par.4d, Information oder Rauschen).",
+      "version": "v35-b16-agree-s100-t800",
+      "label_model": "models/alphazero_v35-b16_brierbest.onnx",
+      "label_spec": "models/v35_generation.spec.json",
+      "label_sims": 800,
+      "env": {
+        "MOSAIC_LABEL_DEFERRED": "1"
+      },
+      "expect_engine_config": {
+        "tau_tiebreak_q": 2,
+        "label_sims": 800,
+        "label_deferred": true
+      }
+    }
+  },
+  "expect_engine_config": {
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "single_pass_other_val": true,
+    "r5_net_solver": false,
+    "record_played_action": true
+  }
+}

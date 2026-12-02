@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). q je Runde, Selbstregelnd, A2 tragen nicht (par.10.31-10.33); Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab (par.10.35); A1 nachtrainiert auf lam03 besteht, Kandidat fuer M3 ist lam03a1, M3 vorregistriert (par.10.36, par.10.37); lam03 fuer diese Generation festgehalten (Stammdatei par.6c). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Verteilung mit E[u]: lam03a1 (lambda 0,3, q 1/4, A1-Bloecke nachtrainiert) schlaegt g1 gespiegelt, Margin +7,35 je Partie, Block-z +2,14, und wird Erzeuger von g2 (par.10.37); Weg dorthin par.10.26-10.36. Folgearbeiten M4-M6 und Wiedervorlagen im Fahrplan der Stammdatei par.6c (Abschluss 2026-12-02). -->
 # Entity-Linie: Wertziel (lambda je Runde, Ast M Margin-Verteilung)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1297,3 +1297,44 @@ besseren Policy-Fehler (+0,0700 gegen +0,0661, `entity_margin_lamvar_eval_eu.jso
 brachte s2 mehr (R1 -0,00378 gegen -0,00171, par.10.36). Die Huelle (`envelope_search_c` 1,0) bleibt auf BEIDEN
 Seiten wie in der Linien-Spec; ob sie mit dem Rest-Kopf doppelt zaehlt, ist nicht geprueft (par.4j "die Huelle
 entsprechend pruefen", Abbau nach Suchknoepfe par.4f).
+
+**Ergebnis M3 (2026-12-02, Koordinator), Kandidat Seed 2 (Nutzer: *"M3 mit seed 2"*):** Artefakte
+`paired_m3_g1k_vs_lam03a1s2_s2026187{1,2}.json`, Wanduhr 1.036 / 518 s (8,6 s je Partie, 10 Threads, Maschine sonst
+frei). Beide Seeds enden auf H0 (Referenz g1 NICHT deutlich besser): Seed 1 nach 60 Paaren 54:66 (LLR -3,27),
+Seed 2 nach 30 Paaren 21:39 (LLR -3,40). Gepoolt (18 Bloecke zu 5 Paaren, Einheit Punkte je Partie, B minus A):
+Margin **+7,35, KI [+3,72; +10,98]** (Seed 1 +6,05 SE 2,20; Seed 2 +9,95 SE 3,44), Siegquote des Kandidaten 58,3 %,
+Block-z **+2,14**. **Regel: keiner der Ausschlussfaelle (a)-(c) -> Ast M in der Form lam03a1/E[u] wird Erzeuger von
+g2.** Der Kandidat ist darueber hinaus signifikant besser als g1 (nicht Teil der Regel).
+
+Sechs Standard-Kennzahlen (`arena_column_probe.py`, `plate_points_from_arena.py --block 5`, Artefakte
+`arena_columns_paired_m3_*` und `plate_points_paired_m3_*`; je Modell, Seed 1 / Seed 2, n = 120 / 60 Partien):
+
+| Kennzahl | g1 | lam03a1/E[u] |
+|---|---|---|
+| eigene Punkte | 47,5 / 44,4 | 53,5 / 54,4 |
+| Margin | -6,05 / -9,95 | +6,05 / +9,95 |
+| volle Spalten je Partie | 0,68 / 0,73 | 0,96 / 1,03 |
+| Spalten >= 4, lange Reihen | 2,24 / 2,20; 3,12 / 3,25 | 2,36 / 2,43; 3,15 / 3,10 |
+| Strafpunkte je Partie | 9,40 / 9,32 | 12,98 / 12,25 |
+| Platzierungspunkte (gepaart, Kandidat minus g1) | | +5,29 KI [+2,44; +8,14] / +7,67 [+4,34; +11,00] |
+| Plattenpunkte (gepaart) | | +3,31 [+1,78; +4,83] / +2,77 [+1,03; +4,50] |
+
+Je Kriterium (gepaart, Kandidat minus g1) tragen vor allem Vertikale Reihen (+3,64 KI [+1,96; +5,31] / +5,69 [+2,27;
++9,10]) und in Seed 1 Spezialfelder (+2,67 [+0,84; +4,51]). Der Kandidat nimmt rund 3,6 / 2,9 Strafpunkte je Partie
+MEHR (gepaart signifikant); erwartete Richtung bei Strafleisten-Korrektur 0 (die offene Strafe steckt im Rest-Kopf),
+und er holt sie ueber Platzierung und Platten mehrfach zurueck. Wanderung der Reihenauslastung: lange Reihen gleich.
+
+Lesart und Grenzen: gemessen ist das PAKET (Margin-Kopf, lambda 0,3 mit q 1/4, A1-Bloecke, Blattwert E[u],
+Strafleisten-Korrektur 0) gegen g1 (WDL, Linien-Spec); welcher Teil wie viel bringt, sagt diese Arena nicht.
+Gepoolte Schaetzer nach SPRT-Fruehstopp sind nicht unverzerrt; beide Seeds zeigen dieselbe Richtung. Kennzahlen der
+Runde 1 eigens (Wiedervorlage A1): nicht ausgewertet, die vorhandenen Werkzeuge schluesseln nicht nach Runde auf.
+
+
+### par.11 Abschluss (2026-12-02, Nutzer: *"1 und 2 schliessen"*)
+
+Die Frage dieser Prereg ist beantwortet (par.10.37). Offene Folgearbeiten, verschoben in den Fahrplan der Stammdatei
+`PREREG_entity_search_generations.md` par.6c ("Bewusst NICHT vor dem Self-Play" und "Wiedervorlagen fuer das
+g2-Training"): M4 (Blattwert P(Sieg) gegen E[u], nach dem Start der Erzeugung, Nutzer-Entscheid), M5 (Beimischung
+als zerlegte Kreuzentropie gegen `root_win_p` statt `root_q`, sobald `root_win_p` P(Sieg) ist), M6 (Abbau der
+Punkte-Koepfe), lambda auf den g2-Daten (0,3 gegen 0,5), A1-Bloecke auf dem g2-Checkpoint, die zwei Kopf-Tests
+(Epochen entkoppeln, kleinerer Kopf). Ergebnisse dazu kommen in eine neue Prereg, nicht mehr hierher.

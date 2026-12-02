@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: **GANZE LEITER auf v30 VERTAGT** (par.13, Nutzer 2026-09-14: sonst wird auf ein Modell geeicht, das zum Schluss nicht spielt). Zuschnitt ENTSCHIEDEN und gueltig (par.4.1/4.1a): vier Stufen, Anfaenger hv3 @150, die drei oberen aus dem dann amtierenden Champion. Gebaut und bestandserhaltend liegen geblieben: Schritte 1, 2 und 1b des Umbaus Weg A plus models/levels/beginner.spec.json. Bestand par.2: Presets sind aus der GUI unerreichbar, alle 33 Mensch-Partien liefen @400. -->
+<!-- STATUS: UEBERHOLT | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: Leiter war auf v30 vertagt (par.13); v30 und Tessa sind durch, die Entity-Linie loest Tessa ab. UEBERHOLT (Nutzer 2026-12-02): die Leiter wird neu aufgesetzt, wenn das finale Entity-Netz steht; Zuschnitt und gebaute Schritte (par.4.1/4.1a, Weg A Schritte 1, 2, 1b, models/levels/beginner.spec.json) bleiben als Vorlage. -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1119,3 +1119,10 @@ Suche. Der Zuschnitt aus par.4.1/4.1a (vier Stufen, Anfaenger hv3 @150) ist davo
 "die drei oberen aus dem amtierenden Champion" dann Tessa oder ein Entity-Stand heisst, ist ein
 spaeterer Nutzer-Entscheid.
 
+
+
+## Abschluss (2026-12-02, Nutzer: *"Schwierigkeitsstufen UEBERHOLT"*)
+
+Die Leiter war auf v30 vertagt, damit nicht auf ein Modell geeicht wird, das am Ende nicht spielt (par.13). Mit der
+Entity-Linie gilt derselbe Grund fuer Tessa. Neu aufsetzen, wenn das finale Entity-Netz feststeht; Zuschnitt und
+gebaute Schritte dienen dann als Vorlage.

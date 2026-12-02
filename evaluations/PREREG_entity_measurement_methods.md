@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Metriken und Varianzreduktionen machen Such- und Wertknopf-Entscheide der Entity-Linie billiger als die Arena allein? | Beleg: Glueckskorrektur nach dem AIVAT-Muster spart keine Partien, Varianzverhaeltnis 1,01 und 1,18 (par.10.19). Orakel-Metriken nicht gebaut, Reihenfolge nach dem Netz-Tiling (par.4h). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Offline-Metriken und Varianzreduktionen machen Such- und Wertknopf-Entscheide der Entity-Linie billiger als die Arena allein? | Beleg: Glueckskorrektur nach dem AIVAT-Muster spart keine Partien, Varianzverhaeltnis 1,01 und 1,18 (par.10.19). Orakel-Metriken nicht gebaut, als Wiedervorlage in PREREG_entity_net_tiling.md verschoben (par.11, Abschluss 2026-12-02). -->
 # Entity-Linie: Messverfahren (Offline-Metriken, Varianzreduktion)
 
 ## par.0 Herkunft und Zaehlweise
@@ -107,3 +107,9 @@ aber diese Unterschiede sagen den Partieausgang nicht voraus; die Margin-Streuun
 Arenen aus dem Spielverlauf, nicht aus den einzelnen Ziehungen (die gepaarten Seeds nehmen den
 gemeinsamen Teil ohnehin heraus). Deckt sich mit `PREREG_luck_adjusted_value_targets.md` par.6/par.8: dort erklaerte das vom Netz gesehene Glueck an den Rundenuebergaengen R2_z = -0,017 der Ergebnisvarianz (OLS-beta 0,17); hier liegt der kreuzangepasste Koeffizient bei 0,14. Laufzeit gemessen, neben GPU-Training einer anderen Sitzung:
 37,0 s / 39,8 s Wanduhr, 10 Prozesse, 0,15 / 0,14 s je Partie (Tessa-Diagnose 36,5 s / 42,7 s).
+
+
+## par.11 Abschluss (2026-12-02, Nutzer: *"1 und 2 schliessen"*)
+
+AIVAT ist gemessen und spart nichts (par.10.19). Die Orakel-Metriken (par.4h, Punkte (1)-(4)) sind nicht gebaut und
+standen ausdruecklich NACH dem Netz-Tiling; sie gehen als Wiedervorlage nach `PREREG_entity_net_tiling.md` (par.12).

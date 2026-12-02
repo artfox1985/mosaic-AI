@@ -234,6 +234,10 @@ um die 100. Tor 2 ist deshalb als NICHT-FALLEN formuliert: ab der Saettigung
 ist "mehr Spalten" kein erreichbares Ziel mehr, und ein Tor, das dann eine
 Steigerung verlangt, wuerde umgangen.
 
+**Ueberholt fuer die Entity-Linie (Nutzer 2026-12-02: *"[Gegner stoeren] wird nicht mehr notwendig sein mit dem
+margin kopf"*):** der Wertkopf bewertet die Margin, also die gegnerischen Punkte direkt mit; Stoeren ist dort kein
+eigener Ast mehr. Der folgende Absatz bleibt als Begruendung der 2D-Aera stehen.
+
 **Was danach traegt:** ist der eigene Bau gesaettigt, wird das Netz vermutlich
 nur noch besser, indem es den Gegenspieler effektiv STOERT. **Rangfolge der
 Denial-Hebel nach Groesse (Nutzer 2026-09-05):** (1) Fliesen aus den
