@@ -652,7 +652,10 @@ keinem Paar signifikant schlechter (gepoolt R1 +0,00016 [-0,00096; +0,00124], R2
   Bloecke war richtig (`ds.margin_now` = gebuchter Stand), aber die U-Brier-Zahlen von g1-b57/b58 in
   `round_block_posttrain_g1-b5{7,8}.json` sind zu schlecht (um 0,0004 bis 0,0046) und der Fruehstopp je Block hat auf
   dieser Groesse gewaehlt (Epochen R1 4, R2 2, R3 1, R4 1). Das benachteiligt die gebuchte Seite; das Ergebnis oben ist
-  damit konservativ. Behoben 2026-12-02 (Spalten nach Breite, harter Abbruch bei Abweichung).
+  damit konservativ. Behoben 2026-12-02 (Spalten nach Breite, harter Abbruch bei Abweichung). **ENTSCHIEDEN (Nutzer
+  2026-12-02: *"b58 bleibt so. gut genug als erzeuger für g2."*):** kein A1-Neulauf mit dem reparierten Werkzeug;
+  g1-b58 bleibt Erzeuger. Begruendung: der gepaarte U-Brier mit richtigem Stand zeigt b58 nicht schlechter als b54
+  (oben), und der Skalen-Umbau vor dem g2-Training bringt ohnehin ein neues Training mit A1 auf dem reparierten Werkzeug.
 **GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
 `margin_booked_values_from_json`, `pending_settlement_deductions_from_json`), Knopf `MOSAIC_MARGIN_NOW_BOOKED`, Block
 `[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine 1792/1840/1822/1870), Cache-Marker

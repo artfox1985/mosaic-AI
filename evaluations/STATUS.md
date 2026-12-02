@@ -21,8 +21,9 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 **Zweite Maschine:** Tessa-Schwarm fuer g2 (8.000 Partien @400, `value-deviate-s400` und `value-excursion-s400`, g2-Fenster
 par.4) laut Nutzer FERTIG, aber noch nicht hierher uebertragen (`data/` traegt 0 Dateien `selfplay_v35-b16-value-*`).
 
-**ERSTE AUFGABEN DER NEUEN SITZUNG, in dieser Reihenfolge:**
-1. **Generationswechsel** (Fahrplan Nr. 7, Skill `/mosaic-generation-turnover`): Erzeuger g1-b58 einfrieren (Modell PLUS
+**OFFENE FAHRPLANPUNKTE, warten auf den Nutzer** (Nutzer 2026-12-02: *"wir machen noch keinen generationswechsel. es war
+nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):
+1. **Generationswechsel** (Fahrplan Nr. 7, Skill `/mosaic-generation-turnover`), offen: Erzeuger g1-b58 einfrieren (Modell PLUS
    Spec, sha256 ins Rezept/Manifest); neue Referenz-Probedatei mit g1-b58 (10 Partien, `--class value-deviate --games 10
    --seed 20274000 --chunk 10` wie bisher) und Teil 2 von `docs/tessa_remote_generation.md` auf g1-b58 nachziehen (Datei,
    Groesse, sha256, Referenzdatei; der Warnhinweis dort faellt dann weg); daily-Snapshot mit restic-Beleg; Loesch-
@@ -31,8 +32,8 @@ par.4) laut Nutzer FERTIG, aber noch nicht hierher uebertragen (`data/` traegt 0
    Diagnose-Knopf-Default umbenannt; vor dem naechsten Wheel-Bau trotzdem `/mosaic-anchor-invariance`.
 2. **Erzeugung g2** (Fahrplan Nr. 8): Rezept `models/entity_g2_generation.recipe.json` steht auf g1-b58 (Versionen
    `g1-b58-*`; Sockel policy 2.000 und Wuerfel 2.000, Schwarm value-deviate und value-excursion je 4.000, chunk 50,
-   10 Threads). Start NUR auf Freigabe des Nutzers; soll die zweite Maschine mit erzeugen, braucht sie vorher einen
-   Push (nur auf Anweisung).
+   10 Threads). Start NUR auf Freigabe des Nutzers. Aufteilung (Nutzer 2026-12-02): value-deviate und value-excursion auf der
+   zweiten Maschine nach `docs/tessa_remote_generation.md` Teil 2 (auf g1-b58 nachgezogen), policy und Wuerfel hier.
 3. **Tessa-Dateien abnehmen**, sobald der Nutzer sie uebertragen hat: Vollstaendigkeit (400 + 400 Dateien), Manifest
    gegen `models/entity_g2_tessa.recipe.json` (`cli_args` diffen), Spiegelanteil.
 4. **Netz-Audit vor dem g2-Training** (Fahrplan Nr. 9, genaue Fassung Stammdatei par.6c "Pruefkanaele"): (1)
@@ -41,20 +42,20 @@ par.4) laut Nutzer FERTIG, aber noch nicht hierher uebertragen (`data/` traegt 0
    danach EIN Korrektur-Umbau (Buchung `/12`, Kanaele 77/78 als Kandidat) mit Registrierung vor dem Lauf, (5)
    Wirkungs-Inventur als Vorher-Nachher.
 
-**Freigaben und Verbote (woertlich bzw. Projektregeln):** Generationswechsel erst in der neuen Sitzung (Nutzer: *"vor dem
-generationswechsel mach wir noch einen sitzungswechsel via skill"*). Erzeugung, Arenen und M-Stufen nur mit dem
+**Freigaben und Verbote (woertlich bzw. Projektregeln):** Generationswechsel erst auf Anweisung des Nutzers (der Sitzungswechsel
+am 2026-12-02 war nur ein Sitzungswechsel, siehe oben). Erzeugung, Arenen und M-Stufen nur mit dem
 Nutzer. Nie pushen ohne Anweisung; Push- und Commit-Stand stehen in keinem Dokument. Nie loeschen ohne pfadgenaue
 Freigabe. Den Projektordner nie verlassen. Atomare Commits (Nutzer: *"denk an die atomaren commits"*).
 
-**Parallele Sitzung:** "PREREG_entity_search_generations review" (idle) hat uncommittete Aenderungen im Baum:
-`evaluations/PREREG_entity_g2_window.md` par.8 Nr. 6 (Wiedervorlage value-deviate/value-excursion fuer das g2-Training),
-ein Verweis darauf in der Stammdatei par.6c, `docs/tessa_explained.html` geaendert, `docs/project_overview.md`
-GELOESCHT (im letzten Commit noch vorhanden). Nicht anfassen, nicht committen; den Nutzer fragen, ob das so gewollt ist.
+**Entschieden:** g1-b58 bleibt Erzeuger von g2, kein A1-Neulauf mit dem reparierten Werkzeug (Nutzer 2026-12-02: *"b58
+bleibt so. gut genug als erzeuger für g2."*; Stammdatei par.6c "Befund im A1-Werkzeug").
 
-**Offene Nutzer-Entscheide:** A1 von g1-b57/b58 lief mit fehlerhafter Fruehstopp-Auswahl (Werkzeug inzwischen
-repariert, Stammdatei par.6c "Befund im A1-Werkzeug"): b58 so lassen oder A1 mit dem reparierten Werkzeug neu
-(neue Nummer, wuerde eine neue Arena gegen b58 brauchen); harte Sperre der g2-Trainingskette ohne Audit-Artefakte
-(angeboten, nicht entschieden).
+**Offene Nutzer-Entscheide:** harte Sperre der g2-Trainingskette ohne Audit-Artefakte (angeboten, nicht entschieden).
+
+**Liegt schon vor (ohne Auftrag erzeugt, vor der Korrektur):** `data/probe_g2_ref/selfplay_g1-b58-value-deviate_20261202_2210_g10.pkl`
+samt Manifest, genau die Referenz-Probe aus Punkt 1 (`--class value-deviate --games 10 --seed 20274000 --chunk 10`,
+g1-b58, 38,3 s Wanduhr bei 10 Threads). Beim Generationswechsel weiterverwendbar; Teil 2 der Remote-Anleitung ist
+noch NICHT nachgezogen.
 
 ### 1a. Tessa gegen die Entity-Linie
 
