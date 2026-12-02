@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). q je Runde, Selbstregelnd, A2 tragen nicht (par.10.31-10.33); Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab (par.10.35); A1 nachtrainiert auf lam03 besteht, Kandidat fuer M3 ist lam03a1 (par.10.36); lam03 fuer diese Generation festgehalten (Stammdatei par.6c). -->
+<!-- STATUS: OFFEN | Frage: Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Beleg: Margin-Kopf kommt, offen ist die Form (par.4j); M1 nicht bestanden, M1b und M1c tragen (par.10.26-10.29). q je Runde, Selbstregelnd, A2 tragen nicht (par.10.31-10.33); Wertgewicht 0,2 bleibt (par.10.34); lambda 0,3 loest mixsub4 ab (par.10.35); A1 nachtrainiert auf lam03 besteht, Kandidat fuer M3 ist lam03a1, M3 vorregistriert (par.10.36, par.10.37); lam03 fuer diese Generation festgehalten (Stammdatei par.6c). -->
 # Entity-Linie: Wertziel (lambda je Runde, Ast M Margin-Verteilung)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1267,3 +1267,33 @@ Pruefung "Rumpf unveraendert" in beiden gruen. Artefakte `round_block_posttrain_
   Zeile aus dem Flachvektor (`entity_native_margin_parity.py:116-120`). Tiling: das Netz-Tiling S0 liest den Ausgang
   `value` ueber den K7-Namensleser (Netz-Tiling par.10.21), also den A1-Wert; die 135 Tiling-Zustaende sind in der
   Paritaet enthalten.
+
+### par.10.37 Ast M, Stufe M3: gespiegelte Arena lam03a1 gegen g1 (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"Ja, vorbereiten"*)
+
+**Aufbau (Stammdatei par.7a, Fahrplan par.6c Nr. 3):** Seite A = Referenz g1 = `alphazero_entity-g1k_brierbest.onnx`
+(WDL) mit der Linien-Spec `models/entity_line_tiling_s0_k6.spec.json` (Strafleisten-Korrektur aus dem Env-Default
+0,3). Seite B = Kandidat `entity-marginlam03a1` mit Blattwert E[u] (`export_onnx.py --margin-leaf-mode eu`, Datei
+`alphazero_entity-marginlam03a1-s<k>_leafeu.onnx`; Grundsatzentscheid par.4j (b): E[u] ist der Standard) und
+`models/entity_line_tiling_s0_k6_margin.spec.json` = Linien-Spec plus `floor_shaping_w` 0 (keine Doppelzaehlung
+der offenen Strafe, par.4j). Beide @400, c_puct 1,5, `MOSAIC_ENTITY_NATIVE=1`, Blockgroesse 5, Deckel 200 Paare je
+Seed, SPRT p0 0,50 gegen p1 0,65 (alpha = beta = 0,05), Seeds 20261871 und 20261872, `--log-games`, Kette
+`tools/chains/entity_m3_arena.ps1 -CandidateSeed <k>`.
+
+**Vorpruefung (2026-12-02):** der E[u]-Export gibt unter `value` 2 E[u] - 1 aus (ONNX-Lauf, beide Seeds); der native
+Pfad meldet `blatt=Eu` und weicht auf 200 Korpus-Zustaenden hoechstens 2,6e-6 von tract ab (max |value - (2
+value_eu - 1)| 3e-8, dagegen bis 0,15 von 2 value_p - 1, d.h. der Blattwert ist tatsaechlich umgestellt).
+
+**Regel (Uebernahmeregel par.4j, gespiegelt nach Stammdatei par.7a):** Ast M in der Form lam03a1/E[u] wird
+Erzeuger von g2, AUSSER (a) ein Seed endet auf H1 (Referenz deutlich besser), oder (b) der gepoolte Block-z der
+Siegquote ist <= -1,96, oder (c) die gepaarte Margin-KI (Block-Ebene, gepoolt) liegt ganz unter -3 Punkten je
+Partie. In diesen Faellen Nutzer-Entscheid; nach par.4j (c) wird dann die Form nachgebessert, nicht der Ast
+verworfen. Ende am Deckel ohne SPRT-Entscheid zaehlt wie H0. Bericht: die sechs Standard-Kennzahlen je Seite
+(`tools/probes/` Spaltenauswertung wie K6b, Plattenpunkte je Kriterium), dazu die Kennzahlen der Runde 1
+eigens (Fahrplan par.6c, Wiedervorlage A1).
+
+**Offen vor dem Start (Nutzer):** welcher Seed des Kandidaten (s1 oder s2) spielt. Lage: im Kaltstart hat lam03
+s1 den besseren gepoolten Val-Brier (Abstand zur Referenz des Laufs +0,00263 gegen +0,00176), s2 den leicht
+besseren Policy-Fehler (+0,0700 gegen +0,0661, `entity_margin_lamvar_eval_eu.json`); das Nachtraining der Bloecke
+brachte s2 mehr (R1 -0,00378 gegen -0,00171, par.10.36). Die Huelle (`envelope_search_c` 1,0) bleibt auf BEIDEN
+Seiten wie in der Linien-Spec; ob sie mit dem Rest-Kopf doppelt zaehlt, ist nicht geprueft (par.4j "die Huelle
+entsprechend pruefen", Abbau nach Suchknoepfe par.4f).
