@@ -337,7 +337,7 @@ nachgetragen. **Messung und Regel:** wie M1 (Brier je Runde gegen g1, Datei-Boot
 Arm traegt, wenn sein bestes Epochen-Checkpoint gegen den besten M1-Rest-Checkpoint in keiner Runde
 signifikant schlechter und in mindestens einer signifikant besser ist. Kombination mit M1b erst, wenn
 beide einzeln gemessen sind (eine Aenderung je Arm). Vorauswahl ohne Mehrfachkorrektur, wie M1.
-**Bau M1c (2026-12-01, Agent, nicht committet):** Partiegrenzen ohne Cache-Neubau aus der
+**Bau M1c (2026-12-01, Agent):** Partiegrenzen ohne Cache-Neubau aus der
 Zeilenreihenfolge rekonstruiert (`margin_dist.reconstruct_game_index`: neue Partie, wo `rounds` faellt
 oder abs(M*) wechselt; der Monolith legt Zeilen ungemischt in Datei- und Record-Reihenfolge ab, Code
 gelesen `corpus_dataset.py:1607`, `build_cache_parallel.py` merge). Eine seltene Verschmelzung zweier
@@ -410,7 +410,7 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   den Kopfgewicht-Arm weder im Policy-Fehler noch im Brier oder U-Brier einer Runde signifikant schlechter
   und in mindestens einer Runde signifikant besser ist; offline nur Vorauswahl, Uebernahme in die Linie
   per gespiegelter Arena (Stammdatei par.7a).
-- **Bau selbstregelnd (2026-12-01, Agent, nicht committet):** `engine/py/loss_weighting.py`, Flag
+- **Bau selbstregelnd (2026-12-01, Agent):** `engine/py/loss_weighting.py`, Flag
   `--loss-weighting {fixed,uncertainty_heads,uncertainty_heads_rounds}` (Default fixed, bitgleich: Unit-Test
   gegen die Handformel und einmaliger Vergleich mit dem train.py-Stand vor dem Bau, Parameter nach 3 Adam-Schritten
   torch.equal). Entscheide: (1) EINE Form fuer alle Koepfe, exp(-s) L + s/2. Fuer Kreuzentropie ist das die
@@ -462,7 +462,7 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   gemessen wird der Wert, den die Suche liest (A1: Bloecke in R1-R4, A2: Hauptausgang). Bestehen mehrere
   Arme der par.4k-Reihe, entscheidet der Vergleich untereinander, Kombination danach als eigener Arm.
   Offline nur Vorauswahl, Uebernahme per gespiegelter Arena (Stammdatei par.7a).
-  **Bau A1/A2 (2026-12-02, Agent, nicht committet):** Flag `--margin-round-blocks {none,leaf,feed}`
+  **Bau A1/A2 (2026-12-02, Agent):** Flag `--margin-round-blocks {none,leaf,feed}`
   (Default none, bitgleich: einmaliger Vergleich mit dem train.py/neural_net.py/margin_dist.py-Stand vor
   dem Bau, Mini-Entity-Netz, 3 Adam-Schritte, Margin-Kopf mit Beimischung, Stichprobe und Wertgewicht
   sowie WDL-Kopf, alle Parameter, Ausgaenge und Verluste gleich). Nur mit `--value-head margin`,
@@ -570,7 +570,7 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   Bloecke in ihrer Runde besser sind als der Hauptausgang (die schon registrierte Kennzahl). Bei A2
   zusaetzlich zu berichten: Policy-Fehler und Brier R5 gegen die Basis, weil ein Hauptkopf, der sich auf
   die Bloecke stuetzt, dem Rumpf weniger Wert-Gradienten gibt.
-  **Bau A1-probe und Naht-Werkzeug (2026-12-02, Agent, nicht committet; nur Unit-Tests, kein Lauf auf
+  **Bau A1-probe und Naht-Werkzeug (2026-12-02, Agent; nur Unit-Tests, kein Lauf auf
   echten Daten):** (2)+(3) `tools/probes/round_block_probe.py`: Bloecke ueber
   `build_model_from_checkpoint(..., model_overrides={"margin_round_blocks": "leaf"})` (neuer optionaler
   Parameter, Default None = Bestand), alles andere eingefroren (requires_grad aus, eval-Modus, nach dem
@@ -606,7 +606,7 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   Gebaut und getestet ist das nur im ONNX-Pfad. M2 muss deshalb (a) die Rundenbloecke im NATIVEN
   Entity-Pfad (`MOSAIC_ENTITY_NATIVE=1`, Linienpfad) fuer Suche UND S0 abbilden und (b) S0 dieselbe Groesse
   lesen lassen wie das Suchblatt (E[u] nach par.4j statt der Umrechnung von `value` in P(Sieg)).
-- **Bau M2 (2026-12-02, Agent, nicht committet):** Margin-Kopf im nativen Entity-Pfad
+- **Bau M2 (2026-12-02, Agent):** Margin-Kopf im nativen Entity-Pfad
   (`MOSAIC_ENTITY_NATIVE=1`). **Exportformat:** dem Bestand gefolgt, die Gewichte kommen weiter aus
   derselben ONNX-Datei, keine neuen Exportfelder. Die Puffer `margin_k_range`, `margin_residual`,
   `margin_leaf_mode` sind im ONNX zu Initializern gefaltet (am Graphen von mixsub4, rblocksleaf und
@@ -750,7 +750,7 @@ haetten mit der ungeklemmten Margin einen anderen Sieger: die geklemmte Quelle f
 Cache-Schluessel ohne Knopf unveraendert (Train 12336db4c86e, Val d2519008a1c3); mit
 `MOSAIC_CACHE_MARGIN_DIST=1` Train d4872bcafb95 (gebaut, 1.850 Bloecke plus Merge, 1.243,8 s, 6 Arbeiter;
 TEILWEISE NEBEN BUILD-LAST gemessen, ca. 14:57-15:00, keine Planungsgroesse), Val 838a7663841f (noch nicht
-gebaut). Code (nicht committet): Kopf `--value-head margin` mit `--margin-target rest|end` und
+gebaut). Code: Kopf `--value-head margin` mit `--margin-target rest|end` und
 `--margin-leaf-mode p|eu`, 17 Unit-Tests. M1-Ergebnis: par.10.26.
 
 ### par.10.26 Ast M: M1 nicht bestanden, Form muss sich aendern (2026-12-01; Koordinator)

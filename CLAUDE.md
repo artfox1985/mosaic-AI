@@ -458,6 +458,16 @@ wo er abzweigt (Rundenprofil × Aktionszahl, `PREREG_start_position_seeding.md`
 par.9g) — während seine Länge eine feste Zahl aus einer Analogie zu einem
 anderen Spiel war. Kein einzelner Absatz war falsch; die Linie war gebrochen.
 
+## Push- und Commit-Stand gehoeren nicht in Dokumente (Nutzer-Anweisung 2026-12-02)
+
+*"es interessiert keinen ob gepusht ist oder nicht. dass muss nirgends wo stehen"*, dann *"auch ob es committet
+ist braucht in keiner prereg oder sonstigen notizen stehen. im chat kannst mich darueber informieren"*:
+- **Push-Stand:** nirgends, auch nicht im Chat (kein "nicht gepusht", kein "N Commits vor origin"); nur auf
+  Nachfrage. Gepusht wird weiterhin nur auf ausdrueckliche Anweisung.
+- **Commit-Stand:** kein "nicht committet" / "committet als ..." in STATUS.md, Preregs, docs oder sonstigen
+  Notizen; im Chat darf ueber Commits informiert werden. Commit-Hashes als BELEG einer Bauform (z.B. "Bau: Commit
+  `abc123`") bleiben erlaubt, sie sind Fundstellen, kein Stand.
+
 ## Öffentliches Repo: keine Rechnerstruktur (Nutzer-Entscheid 2026-08-17)
 
 Das Repo ist öffentlich. **Neue Dateien enthalten keine absoluten Pfade und

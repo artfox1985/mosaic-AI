@@ -267,7 +267,7 @@ sechs Standard-Kennzahlen, dazu Chip-Komplettierungen je Partie und ungenutzte C
 S1, dazu C). Vertretbar, weil jede ihr eigenes Paar auf identischem Korpus hat und C ohnehin kommt; der
 g2-Kandidat traegt beide, die Zuordnung der Wirkung liefern die Paare.
 
-**Bau Ast C, Rust-Teil (2026-12-02, Agent, nicht committet):** neues Modul `engine/src/chip_memory.rs`
+**Bau Ast C, Rust-Teil (2026-12-02, Agent):** neues Modul `engine/src/chip_memory.rs`
 (30 Werte: 0-14 noch verdeckt je Chip-Art aus `serialize::hidden_bonus_chip_kind_counts`, 15-29
 ausgegeben beider Spieler summiert aus `spent_bonus_chips`; je Art durch die Zahl im vollen Vorrat,
 `full_pool_kind_counts` aus `dome::build_bonus_chip_pool`: 10 Arten je 2, 5 Paar-Arten 0, dort Wert
@@ -303,7 +303,7 @@ Gesamtlauf `cargo test --release`: 946 gruen, 0 rot, 27 ignoriert (Exit 0, examp
 **Offen:** Python-Teil (config.py INPUT_SIZE, beide Cache-Schluessel, Encoder, Tests) nach der
 laufenden Kette; Wheel-Bau, Anker-Invarianz, Paritaets-Fixture erst mit dem ersten 918er-Netz.
 
-**Bau Ast C, Python-Teil (2026-12-02, Agent, nicht committet):** Knopf `MOSAIC_CHIP_MEMORY_FEATURES`
+**Bau Ast C, Python-Teil (2026-12-02, Agent):** Knopf `MOSAIC_CHIP_MEMORY_FEATURES`
 (exakt "1") hebt `config.INPUT_SIZE` um 30 (`config.py` `_CHIP_MEMORY_EXTRA`: 888 -> 918, mit E4
 936 -> 966). Neues Modul `engine/py/chip_memory_features.py` (Muster `supply_demand_features.py`):
 Wheel-Aufruf `chip_memory_values_from_json` mit hasattr-Pruefung, Schaltstelle `append_chip_memory`
@@ -464,6 +464,39 @@ schlechter (Datei-Bootstrap); erfuellt keine Stufe die Regel: main 565 wie die L
 Stufe, @400 gegen @800 (Information oder Rauschen, Regel wie par.4d), Zugvergleich, Kosten je Partie. Die Wahl gilt
 fuer den Schwarm; der Sockel spielt mit der Linien-Spec (main 565).
 
+**Ergebnis Vorstufe mit dem g2-Erzeuger (2026-12-02, Koordinator):** Teil A je 200 Partien, Wanduhr 437 / 459 / 588 /
+786 s, also 2,19 / 2,30 / 2,94 / 3,93 s je Partie (main 100 / 200 / 400 / 565, 10 Threads, Maschine sonst frei); Teil B
+295 / 436 / 539 s (Schueler, Lehrer main 400, main 800). Suchform am Record geprueft (`search_sims`, je eine Datei @100
+und @400): main = Stufe, rotation 64, moon_order 96, stack_sub 200, Runde 5 400; `root_win_p` weicht von `root_q` ab
+(P(Sieg) gegen 0,5 + E[u], Rust-Bau vom selben Tag wirkt). Artefakte `evaluations/artifacts/g2_sims_probe_*.json`.
+
+U-Brier von `root_q` gegen E[u] des rohen Netzes (`g2_sims_probe_divergence_eu.json`, 391 s), diff = Netz minus Suche,
+positiv = Suche besser, Datei-Bootstrap ueber 20 Dateien je Stufe, Grundmenge die Such-Entscheide der Stufe (n rund
+5.600-6.800 je Runde), Einheit U-Brier je Entscheid; * = CI ganz ueber 0:
+
+| Stufe | R1 | R2 | R3 | R4 | R5 |
+| --- | --- | --- | --- | --- | --- |
+| main 100 | -0,0066 | +0,0016 | +0,0063 | +0,0122 * | +0,0117 * |
+| main 200 | -0,0037 | +0,0040 | +0,0059 | +0,0120 * | +0,0131 * |
+| main 400 | +0,0021 | **+0,0080 *** | **+0,0105 *** | **+0,0127 *** | +0,0117 * |
+| main 565 | +0,0035 | +0,0032 | +0,0063 * | +0,0127 * | +0,0159 * |
+
+- **Nach der Regel: main 400** (kleinste Stufe mit R2-R4 signifikant besser, R1 nicht signifikant schlechter). Der
+  Schwarm des g2-Erzeugers spielt main 400, Teilknoten nach R2, Runde 5 400. Kosten 2,94 s je Partie gegen 3,93 bei 565.
+- Die Stufen sind nicht gepaart (eigene Stellungen); 565 erfuellt R2 zufaellig nicht, das aendert die Regel nicht.
+- **Befund am Rand:** in Runde 1 schlaegt das rohe Netz die Konstante kaum (U-Brier Netz 0,162-0,178 gegen
+  Konstante 0,165-0,177); der Wertkopf traegt in R1 fast keine Information, die Suche dort auch nicht.
+- **@400 gegen @800 auf denselben Stellungen** (Teil B, n = 14.635): U-Brier von `root_q` mit 800 besser, gesamt
+  +0,00019 [+0,00010; +0,00028], R4 +0,00063 [+0,00013; +0,00108], R1-R3 klein bzw. nicht signifikant; Kontrolle R5
+  bitgleich; der Wert bewegt sich bei 0,2 % der Stellungen um mehr als 0,05, der Zug bei 13 %. Brier von `root_win_p`
+  gegen den Sieg: gesamt +0,00013 [-0,00001; +0,00025], nicht signifikant. Lesart wie bei Tessa (g2-Fenster par.4d):
+  Information, klein.
+- **Zugvergleich** (gespielter Zug des Schuelers main 100 gegen Lehrer, n = 14.575, Identitaet gruen auf 15.737 Zuegen):
+  gleich wie main 400 in 76,1 % (R1 77,5 / R4 71,2 / R5 92,3 %), wie main 800 in 72,3 %; Top-3 88,0 bzw. 86,5 %;
+  mittlerer Verlust 0,0050 bzw. 0,0065 (Suchwert-Skala). Das Entity-Netz aendert durch mehr Sims weniger Zuege als
+  Tessa (Tessa @100 gegen @400: 67,8 %).
+- Sechs Standard-Kennzahlen: entfallen (Sonde ueber Records, keine Arena; Staerke kommt aus der Arena der Erzeugung).
+
 **Hintergrund 2D (nicht uebertragbar):** @100 war die Suche in Runde 1 schlechter als das Netz und
 bis Runde 3 nicht besser, @400 ab Runde 2 klar voraus; daraufhin b02 komplett @400 (par.11d/12).
 
@@ -492,12 +525,12 @@ helfen eigene Partien.
 | 1 | A1 nachtrainiert auf lam03 ep2 (Wertziel par.10.36) | Regel par.10.36 ausgewertet. Besteht sie, ist der Kandidat `entity-marginlam03a1`, sonst lam03 ep2. Blockiert nichts: die Bloecke sitzen auf einem fertigen Checkpoint | ERLEDIGT 2026-12-02: Regel bestanden (R1 -0,00171 / -0,00378, keine Runde schlechter), Kandidat `entity-marginlam03a1` |
 | 2 | M2: nativer Margin-Pfad fuer den Kandidaten | Paritaet nativ gegen PyTorch auf dem Kandidaten-Checkpoint bestanden, Rundenbloecke auch im Tiling (Pflichtpunkte Wertziel par.4j), Anker-Invarianz gruen | ERLEDIGT 2026-12-02: Paritaet auf `entity-marginlam03a1` s1/s2 bestanden (max. 2,1e-6, Block je Runde korrekt, Wertziel par.10.36); Anker gruen seit dem Wheel-Bau vom selben Tag |
 | 3 | M3: EINE gespiegelte Arena Kandidat gegen g1 (par.7a; Uebernahmeregel Wertziel par.4j), mit genau dem Netz und der Spec, die erzeugen sollen; Strafleisten-Korrektur der Margin-Seite 0 | Regel ausgewertet, sechs Standard-Kennzahlen im Bericht. Start nur mit dem Nutzer | ERLEDIGT 2026-12-02: bestanden, lam03a1-s2/E[u] gegen g1 Margin +7,35 KI [+3,72; +10,98], Block-z +2,14 (Wertziel par.10.37); Erzeuger von g2 |
-| 4 | Vorstufe Sims-Zahl des Schwarms (par.6b) mit dem Kandidaten, Vergleich gegen den zweiten Wurzelwert `root_win_p` | kleinste Stufe gewaehlt, bei der die Suche in R1-R4 vor dem Netz liegt | offen |
+| 4 | Vorstufe Sims-Zahl des Schwarms (par.6b) mit dem Kandidaten, Vergleich gegen den zweiten Wurzelwert `root_win_p` | kleinste Stufe gewaehlt, bei der die Suche in R1-R4 vor dem Netz liegt | ERLEDIGT 2026-12-02: Schwarm main 400 (par.6b, Ergebnis) |
 | 5 | Probe-Chunk des Self-Plays mit Linien-Spec und Kandidat | die g2-Record-Felder (par.10.23) stehen in den Records, `root_win_p` ist P(Sieg); geklaert, ob S0-Records policy-frei sind (par.9c Nr. 3); Kosten je Partie im Artefakt; Chunk-Groesse 10 gegen 50 gemessen (par.9c Nr. 12, 10 Threads fest) | offen |
 | 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | ERLEDIGT 2026-12-02: Mengen 26.000 Partien, RAM begrenzt nicht, DAgger-Korpus bleibt draussen |
 | 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen |
 | 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
-| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | offen |
+| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` und Spec `models/entity_g2_generation.spec.json` gebaut (2026-12-02); Schwarm-Sims 400 (Vorstufe par.6b); offen: Chunk-Groesse (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
 
 **Bewusst NICHT vor dem Self-Play:**
 - Ein lambda unter 0,3. Die Reihe 0,7 / 0,5 / 0,3 ist monoton und am Rand offen, 0,3 bleibt VORLAEUFIG
@@ -506,6 +539,25 @@ helfen eigene Partien.
 - M4 (Blattwert P(Sieg) gegen E[u] als Vergleichsarm, Wertziel par.4j). **ENTSCHIEDEN (Nutzer
   2026-12-02: *"M4 nach dem Start"*):** nach dem Start der Erzeugung; es ist dasselbe Netz mit anderem
   Blattwert, und `root_win_p` steht ohnehin in den Records. STATUS nannte bisher "M0-M4" vor g2.
+- M6 (Abbau der Punkte-Koepfe), nach dem Start. **Befund dazu (Koordinator 2026-12-02, Nutzer: *"die frage ist nur wie
+  robust es ist. nicht dass wir dann wieder 0:0 spiele haben"*):** ungeklemmte Punkte (`scores_unclamped`) gehen heute
+  NUR noch ueber die Punkte-Koepfe ins Training ein (`corpus_dataset.py:1681`, `points_forecast` und Gegner-Punkteziel,
+  Gewicht 0,5); der Margin-Kopf liest die geklemmten `scores` (`effective_margin_of_step`, `corpus_dataset.py:446`), und
+  der Margin-Verlust liest weder `values` noch `values_wdl` (`train.py:1937-1940`, Aufruf `train.py:703-709` mit
+  `margin_eff_final`). Wie oft die Klemmung greift (Stichprobe 60 Dateien des g1-Trainingsfensters, 600 Partien, Endstand):
+  bei 2 von 1.200 Seiten liegt der ungeklemmte Endstand unter 0 (0,17 %, Werte -7 und -6), 0 Partien enden 0:0. Die
+  0:0-Partien der Fruehzeit (Stufe 2, rund 7 %, `archive/history.md` "Ursachensuche: 0:0-Partien") waren ein Effekt
+  der Klemmung bei schwachem Wertsignal. M3 hatte 0 % 0:0 (`zerozero_anteil` beider Seeds). **Pflicht fuer M6:**
+  `zerozero_anteil` und der Anteil Seiten mit ungeklemmtem Endstand unter 0 in der M6-Arena als Waechter berichten;
+  steigt einer davon deutlich, wird der Abbau nicht uebernommen. Nicht gemessen: wie oft der Stand WAEHREND der Partie
+  bei 0 klemmt (die Records tragen den Endstand; der Zwischenstand steckt im Zustand und ist nicht ausgezaehlt).
+  **M6 verschaerft (Nutzer 2026-12-02: *"M6 verschaerfen, eigene Punkte als Pflicht. weil wir muessen dann noch immer den
+  point weight autotunen"*):** der Punkte-Kopf faellt nur, wenn Siegquote, Margin UND eigene Punkte (Standard-Kennzahl 5)
+  nicht deutlich schlechter sind und die 0:0-Waechter ruhig bleiben. Begruendung des Nutzers: der Punkte-Kopf zieht das
+  Netz bewusst Richtung mehr eigener Punkte (Leitstern "Sieg mit vielen Punkten"); der Margin-Kopf belohnt nur den
+  Abstand. **Wiedervorlage dazu:** das Punktegewicht (heute `POINTS_WEIGHT` 0,5, von Hand) automatisch einstellen. Vorlage
+  und Warnung: die selbstregelnden Gewichte (Unsicherheitsgewichtung) trugen beim Wertgewicht nicht
+  (`PREREG_entity_value_target.md` par.10.32); die Form des Autotunes ist offen und vor dem Lauf zu registrieren.
 - Ast W, Ast S, Ast H, Netz-Tiling S1 ff. (eine Generation mit sauberer Zuordnung, par.8, par.9b R3). S1 laeuft parallel zum g2-Training und darf das g2-Netz nach bestandenen Abnahmen begleiten (R3 fuer S1 geaendert 2026-12-02, par.9b).
 
 **Bau vor dem g2-Training (nicht vor dem Self-Play; Nutzer 2026-12-02: *"das darf nicht unser bottleneck
@@ -530,6 +582,13 @@ gleich; Speicher 2.995.868.400 -> 71.100.368 Byte (2,4 Prozent), im Mittel 2,92 
 bei 14.099 Batches je Epoche rund +3 s je Epoche (HERLEITUNG). (b) und (c) nicht gebaut.
 
 **Wiedervorlagen fuer das g2-Training:**
+- Wuerfel-Klasse: Effekt messen (Nutzer 2026-12-02: *"bzgl. der aufteilung muss ich den effekt wissen"*; Zweck: das
+  Netz soll auf eine ungewohnte Eroeffnung des Gegners reagieren koennen, `PREREG_entity_g2_window.md` par.8 Nr. 5).
+  Gepaartes Training mit gegen ohne die Wuerfel-Klasse (sonst gleiches Fenster, 2 Seeds), gemessen (a) offline
+  Policy-Val und Brier auf dem festen Val-Satz ohne Wuerfelphase und (b) die Reaktion: beide Netze gegen DENSELBEN
+  Gegner, der mit Wuerfel-Eroeffnung spielt, Margin je Partie (Arena-Bau mit Wuerfel-Seite zu pruefen; heute nur im
+  Self-Play verdrahtet, UNGEPRUEFT fuer paired_gating). Danach Wuerfel-Anteil des Fensters festlegen; die erzeugten
+  Partien lassen sich herunterschneiden.
 - lambda auf den g2-Daten nachpruefen, kleines Paar 0,3 gegen 0,5, 2 Seeds. Grund (HERLEITUNG): ist
   lambda wie in Wertziel par.4e das Gewicht des Ausgangs, heisst 0,3 viel Gewicht auf dem Suchwert; auf
   dem Tessa-Korpus lehrte die Suche eines staerkeren Spielers, im Self-Play die eigene, und der Kopf kann
@@ -743,7 +802,7 @@ NICHT am Code oder an den Artefakten nachgeprueft; jede Zeile nennt die Stelle, 
 | 1 | ERLEDIGT 2026-12-01: K6 gebaut, K6b gemessen, geht in die Erzeugung | par.10.24, par.10.25 | erstem Self-Play |
 | 2 | S0 nicht in `py.rs` (GUI) und Referee verdrahtet | Netz-Tiling par.4i, par.10.21 | Promotion, GUI-Spiel |
 | 3 | S0 im Self-Play ungeprueft (Records waeren policy-frei) | Netz-Tiling par.10.21 | erstem Self-Play |
-| 4 | Vorstufe Sims-Zahl des Schwarms: kein Ergebnis in par.10 | par.6b | erstem Self-Play |
+| 4 | ERLEDIGT 2026-12-02: Vorstufe mit dem g2-Erzeuger, Schwarm main 400 | par.6b | erstem Self-Play |
 | 5 | Zweite Validierung auf v34-b01-Dateien (Datenmangel gegen Verschiebung): kein Ergebnis in par.10 | par.6b | g2-Fenster |
 | 6 | F3: Record-Felder der schwebenden Wahl | par.10.4, `PREREG_entity_g2_window.md` par.7 | g2-Erzeugung |
 | 7 | Differenz 1.120 zwischen B- und Rotations-Records im b09-Teil ungeklaert; Traeger-Manifest | par.10.5 | naechstem Training auf dem Fenster |
@@ -759,7 +818,7 @@ NICHT am Code oder an den Artefakten nachgeprueft; jede Zeile nennt die Stelle, 
 
 par.10.18-10.21 stehen in den Schwester-Preregs (Wegweiser par.4a).
 
-### par.10.1 K1 gebaut (2026-11-30, nicht committet)
+### par.10.1 K1 gebaut (2026-11-30)
 
 - `net_mcts.rs`: `start_placement_priors` rechnet aus der Ego-Sicht des Setzenden
   (`start_placement_ego_state`, gleiche Bauform wie `batch_env.rs`); `self_play.rs`:

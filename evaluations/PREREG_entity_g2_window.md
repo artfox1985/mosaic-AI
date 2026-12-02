@@ -393,6 +393,11 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
    Platte aus dem Prior mit T 2, Platzsuche @600; Linien-Spec statt Tessa-Spec), Wertmaske der
    Wuerfelphase im Training (`MOSAIC_MASK_DICE_PHASE_VALUE`, steht schon im g1-Rezept). Zweck
    Abdeckung, nicht Staerke; deshalb kein eigenes Tor, nur Bericht der sechs Kennzahlen.
+   **Zweck praezisiert (Nutzer 2026-12-02):** *"das netz kann sie von mir aus immer gerne auf die selbe position legen.
+   aber es soll auch darauf reagieren koennen wenn es sein gegner nicht tut"*. Gemeint ist also die REAKTION der normal
+   spielenden Seite auf eine ungewohnte Eroeffnung des Gegners (im v35-Vorlauf: KL der G-Seite +16 %, signifikant;
+   neue Stellungen nicht eindeutig, `PREREG_asymmetric_selfplay.md` par.5d3a/b). Aufteilung im Rezept 2.000 policy /
+   2.000 Wuerfel (ENTSCHIEDEN, Nutzer 2026-12-02: *"ja, 2000/2000 passt"*); der Effekt wird im g2-Training gemessen (Wiedervorlage Stammdatei par.6c).
 
 ## par.9 Entscheidungsmetrik der Generation
 

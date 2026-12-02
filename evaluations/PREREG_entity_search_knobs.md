@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W, S, H nicht gemessen; Ast T zurueckgestellt (par.4g). -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H (Huelle, Strafleiste H2) mit dem g2-Erzeuger vorregistriert (par.4f); Ast T zurueckgestellt (par.4g). -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -177,6 +177,20 @@ Strafleisten-Korrektur 0 gegen 0,3, sonst wie oben. Bau-Voraussetzung: `MOSAIC_F
 heute ein reiner Env-Knopf mit OnceLock (`net_mcts.rs` `floor_shaping_weight`, Default 0,3 laut
 `knob_registry.rs`), wirkt also prozessweit auf BEIDE Arena-Seiten; fuer das A/B braucht er ein
 optionales Spec-Feld je Seite (fehlt es, gilt der Env-Wert, bitgleich).
+
+**Fassung mit dem g2-Erzeuger (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"ja, H2 nach der Vorstufe aufsetzen.
+nimm die huelle auch dazu"*):** Anlass: die Strafleisten-Korrektur der Margin-Seite steht seit M3 auf 0, begruendet
+(Rest-Kopf schaetzt die offene Strafe mit, `PREREG_entity_value_target.md` par.4j), aber nicht einzeln gemessen; die
+Huelle steht unveraendert auf 1,0. Netz beidseits `alphazero_entity-marginlam03a1-s2_leafeu.onnx` (Erzeuger von g2),
+@400, `MOSAIC_ENTITY_NATIVE=1`, gespiegelt nach Stammdatei par.7a (Seite A = mit Kruecke, Seite B = ohne), Blockgroesse 5,
+Deckel 200 Paare je Seed, SPRT p0 0,50 gegen p1 0,65, `--log-games`, Kette `tools/chains/entity_g2_crutch_arenas.ps1`.
+(1) **H2:** A `models/entity_g2_generation_floor03.spec.json` (`floor_shaping_w` 0,3) gegen B
+`models/entity_g2_generation.spec.json` (0), Seeds 20261881/82. (2) **Huelle:** A `entity_g2_generation.spec.json`
+(`envelope_search_c` 1,0) gegen B `models/entity_g2_generation_nohull.spec.json` (0), Strafleiste beidseits 0, Seeds
+20261891/92. **Regel je Arm (Abbau nach der Uebernahmeregel von Ast M):** die Kruecke faellt (Seite B wird Spec des
+Erzeugers), AUSSER ein Seed endet auf H1 (A deutlich besser), der gepoolte Block-z ist <= -1,96 oder die gepaarte
+Margin-KI (Block-Ebene) liegt ganz unter -3; dann bleibt sie bzw. kommt zurueck (H2: 0,3). Bericht: die sechs
+Standard-Kennzahlen, bei H2 besonders Strafpunkte, bei der Huelle besonders Spalten und Platten.
 
 ## par.4g Ast T: Knoepfe automatisch je Netz und Sims-Zahl (registriert 2026-12-01, nicht gebaut; ZURUECKGESTELLT)
 

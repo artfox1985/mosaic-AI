@@ -1,6 +1,6 @@
 ---
 name: mosaic-generation-turnover
-description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, STATUS-Neufassung mit Auslagerung nach archive/history.md, Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung.
+description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, STATUS-Neufassung mit Auslagerung nach archive/history.md, Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung, dazu die Vorab-Messungen von Sims-Zahl (Suche gegen Netz, Divergenz, Information oder Rauschen, Zugvergleich, Suchform des Schwarms) und Partienzahl (Mengen, Speicher, Dosispruefung, Probe-Chunk).
 ---
 
 # Generationswechsel: Aufraeumen und Uebergabe vor dem naechsten Self-Play
@@ -29,8 +29,8 @@ Laufzeiten im Artefakt, Regel 0 (geprueft oder markiert).
   ```
   Nichts davon darf laufen. Verwaiste Ketten (Parent weg) erst beenden,
   wenn ihre Artefakte da sind.
-- `git status --short` leer; `git rev-list --count origin/main..main` melden.
-  Push NUR auf Anweisung.
+- `git status --short` leer. Push NUR auf Anweisung; den Push-Stand nirgends
+  vermerken (CLAUDE.md, Push- und Commit-Stand).
 - Jedes Ergebnis der Generation steht in seiner Prereg (par.9-Tabelle der
   Fenster-Prereg: alle Arme, alle Tore, Generatorwahl), im Elo-Register
   (`tools/elo_tracker.py show`) und in der Chronik. Fehlt eines: erst
@@ -50,6 +50,46 @@ Laufzeiten im Artefakt, Regel 0 (geprueft oder markiert).
   Reparaturauftrag.
 - Champion-Wechsel steht an? Dann `/mosaic-champion-promotion` VOR diesem
   Ablauf, nicht nebenher.
+
+### 1b. Sims-Zahl und Partienzahl festlegen, MIT Messung (Nutzer 2026-12-02)
+
+Nutzer: *"nicht dass es dann im training ein boeses erwachen gibt"*. Beide Fragen ("welche Sims, wie viele
+Partien", `PREREG_entity_g2_window.md` par.7c) werden VOR dem Start beantwortet, mit dem Generator, der erzeugt.
+Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b, g2-Fenster par.4b-4d).
+
+**Sims (je Klasse, vor allem der Schwarm):**
+1. **Suche gegen Netz beim Wert**, je Sims-Stufe und Runde, auf identischen Zustaenden (Vorstufe, Stammdatei par.6b;
+   Werkzeuge `tools/checkpoint_val_eval.py` Block `root_q_compare` bzw. `tools/probes/net_search_divergence.py`).
+   **Skala pruefen:** spielt die Suche mit E[u] (Margin-Kopf), ist der Brier gegen den Sieg die falsche Groesse;
+   dann U-Brier fuer `root_q` und Brier gegen den Sieg fuer `root_win_p` (seit 2026-12-02 P(Sieg) bei Netzen mit
+   Ausgang `value_p`). Regel vor dem Lauf registrieren.
+2. **Divergenz Netz gegen Suche** (wie oft, wie weit; `net_search_divergence.py`): Saettigung je Stufe.
+3. **Information oder Rauschen** auf denselben Stellungen (Lehrer @N gegen @2N ueber den DAgger-Pfad,
+   `tools/probes/sims_information_check.py`; Kontrolle: eine Runde mit gleichen Sims muss bitgleich sein).
+4. **Spielt die kleinere Stufe gleichwertig?** Zugvergleich mit argmax auf den eigenen Stellungen
+   (`tools/probes/swarm_move_agreement.py`, Record-Felder `MOSAIC_RECORD_PLAYED_ACTION=1`) und, wenn die Stufe
+   kleiner als die Sockel-Stufe ist, die Staerkearena (g2-Fenster par.7d Punkt 1). Eine kleinere Stufe gewinnt
+   fast sicher weniger; entscheidend ist der Abstand gegen die vorab gesetzte Schwelle.
+5. **Stimmt die Suchform?** Der Wert-Schwarm (`--value-only`) sucht ohne `pcr_cheap_node_kinds` 1 in der Spec
+   JEDEN Knoten mit `--sims` (Sims je Knotenart und `r5_net_sims` greifen nicht, `self_play.rs` Billigzweig);
+   per Record-Feld `search_sims` (Knotenart, Budget) an einer Probe-Datei nachsehen.
+
+**Partienzahl (je Klasse):**
+1. Fenster-Mengen in der Fenster-Prereg ENTSCHIEDEN (Sockel mit Policy, Schwarm nur Wert, Altbestand), mit Bestand
+   gezaehlt (Dateien je Klasse in den Fensterlisten, Val-Satz ausgenommen).
+2. **Speicher:** Zustaende je Partie (g1-Fenster 195) mal Partien, Bytes je Zustand aus dem Cache messen (h5py,
+   Summe der Datensatzgroessen; duenne Policy-Ziele seit 2026-12-02). Der Speicher begrenzt das Fenster NICHT
+   (Nutzer-Entscheid, g2-Fenster par.8 Nr. 2); reicht er nicht, wird ausgelagert, und der Bau gehoert VOR das
+   Training.
+3. **Dosispruefung vorbereitet** (g2-Fenster par.7b): Verdopplungsstufen, Warmstart-Rezept, fester Val-Satz, zwei
+   Val-Saetze (Datenmangel gegen Verschiebung); die Stufen laufen waehrend der Erzeugung auf der GPU.
+4. **Policy-Ziele je Partie gegen Wert-Ziele je Partie** im Blick behalten (g1-Fenster: rund 141 Policy-Zustaende
+   je Partie, ein Ausgang): der Wertkopf ist der datenhungrige.
+
+**Probe-Chunk vor dem Start** (Fahrplan-Muster Stammdatei par.6c Nr. 5): alle Record-Felder vorhanden, Kosten je
+Partie im Manifest, Chunk-Groesse gemessen (10 Threads fest, Nutzer 2026-12-02).
+
+Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezept.
 
 ### 2. Daily-Snapshot ins restic-Repo, mit Beleg
 
@@ -130,7 +170,7 @@ Laufzeiten im Artefakt, Regel 0 (geprueft oder markiert).
   Erzeugung), Champion und Elo, Prereg-Bestand (Ziel rund 7 OFFEN,
   `project_open_preregs_target_seven`), Kostentabelle "Laufzeiten
   (gemessen)" aus den Artefakten der Generation nach `docs/measured_runtimes.md`
-  uebertragen, offene Nutzer-Entscheide, Push-Stand. Zahlen ohne Datum
+  uebertragen, offene Nutzer-Entscheide. Zahlen ohne Datum
   markieren. Prozesswissen NICHT in STATUS, sondern in `docs/`
   (`feedback_status_is_not_longterm_memory`).
 - Preregs: alle Koepfe der Generation nachgezogen, dann
@@ -163,7 +203,8 @@ Laufzeiten im Artefakt, Regel 0 (geprueft oder markiert).
 
 ## Was dieser Ablauf NICHT ist
 
-- Keine Messung: es wird nichts gefahren ausser Anker-Drift und Golden-Probe.
+- Keine Messung ausser Anker-Drift, Golden-Probe und den Vorab-Messungen aus Schritt 1b (Sims, Partienzahl,
+  Probe-Chunk); diese registrieren ihre Regel vor dem Lauf in der Fenster-Prereg.
 - Kein Champion-Wechsel (eigener Skill), keine Prereg-Verdikte im Vorbeigehen
   (`/mosaic-prereg`).
 - Keine Loeschung ohne restic-Beleg UND pfadgenaue Freigabe, auch nicht von
