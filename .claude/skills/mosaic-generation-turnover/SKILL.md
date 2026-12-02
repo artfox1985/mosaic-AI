@@ -1,6 +1,6 @@
 ---
 name: mosaic-generation-turnover
-description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, STATUS-Neufassung mit Auslagerung nach archive/history.md, Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung, dazu die Vorab-Messungen von Sims-Zahl (Suche gegen Netz, Divergenz, Information oder Rauschen, Zugvergleich, Suchform des Schwarms) und Partienzahl (Mengen, Speicher, Dosispruefung, Probe-Chunk).
+description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, STATUS-Neufassung mit Auslagerung nach archive/history.md, Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung, dazu die Vorab-Messungen von Sims-Zahl (Suche gegen Netz, Divergenz, Information oder Rauschen, Zugvergleich, Suchform des Schwarms) und Partienzahl (Mengen, Speicher, Dosispruefung, Probe-Chunk), dazu das Netz-Audit vor dem Training der naechsten Generation (Eingangs-Inventur, Residuen, Zielpruefungen, Perspektiv-Test, Wirkungs-Inventur).
 ---
 
 # Generationswechsel: Aufraeumen und Uebergabe vor dem naechsten Self-Play
@@ -200,6 +200,24 @@ Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezep
   Inhaltliche gehoert in die Prereg, der Stand in STATUS.md, die Chronik nach
   `archive/history.md`. Die frueheren `night_run_<Datum>.md` waren eine zweite
   Chronik neben `history.md` und sind dorthin aufgeloest worden.
+
+### 8. Netz-Audit VOR dem Training der naechsten Generation (Nutzer 2026-12-02)
+
+Pflicht, sobald das Fenster der naechsten Generation steht und BEVOR ihr erstes Training startet. Anlass: die
+Skala der Buchungs-Eingaenge (Abzug hoechstens -12, im Netz durch 100 geteilt) wurde zufaellig gefunden;
+symmetrische Defekte in Eingaengen und Zielen sieht keine Arena. Fuenf Pruefungen, jede mit Artefakt; die
+genaue Fassung (Gruppen, Schwellen, Stichproben) steht in `PREREG_entity_search_generations.md` par.6c,
+Wiedervorlage "Pruefkanaele" (Fahrplan Nr. 9):
+
+1. Eingangs-Inventur mit Konstanten-Abgleich (`tools/probes/input_range_survey.py`) auf dem neuen Cache.
+2. Residuen-Report des Wertkopfs des Erzeugers, gruppiert nach Spielmerkmalen.
+3. Zielpruefungen Z1-Z3 (M*/Ausgang/Gleichstand, m_now mit und ohne Buchung, Policy-Ziele) gegen die Engine.
+4. Perspektiv-Test des Kodierers (Rust, nur ohne laufende Messung bauen).
+5. Wirkungs-Inventur, sobald ein Checkpoint nach einem Korrektur-Umbau vorliegt (Vorher-Nachher).
+
+Befunde gehen in EINEN Korrektur-Umbau mit eigener Registrierung, nicht in Einzel-Reparaturen. Ergebnis in der
+Fenster-Prereg registrieren und den Fahrplan-Eintrag abhaken; ein Training ohne diese Artefakte ist ein
+Regelbruch, der im Chat gemeldet wird.
 
 ## Was dieser Ablauf NICHT ist
 

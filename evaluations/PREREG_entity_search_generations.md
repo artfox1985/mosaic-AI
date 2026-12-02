@@ -541,7 +541,8 @@ je Partie (-8,6 %, ein Lauf je Stufe) -> **chunk 50** ins Rezept ||
 | 6b | Buchung der offenen Rundenabrechnung (Ast M, Abschnitt unten) mit Abbau der Strafleisten-Kruecke | Arena und U-Brier nach der registrierten Regel | ERLEDIGT 2026-12-02: uebernommen, Strafleiste faellt, Erzeuger `g1-b58` mit `models/g1-b58.spec.json` (Ergebnis unten) |
 | 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen; vorher Sitzungswechsel (Nutzer 2026-12-02). Mit g1-b58: neue Referenz-Probedatei und Teil 2 der Remote-Anleitung (Datei, sha256) |
 | 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
-| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` und Spec `models/entity_g2_generation.spec.json` gebaut (2026-12-02); Schwarm-Sims 400 (Vorstufe par.6b); chunk 50 (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
+| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` gebaut (2026-12-02), seit dem Buchungs-Ergebnis auf g1-b58 mit `models/g1-b58.spec.json`; Schwarm-Sims 400 (Vorstufe par.6b); chunk 50 (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
+| 9 | **Netz-Audit vor dem g2-Training** (Wiedervorlage "Pruefkanaele" unten; Nutzer 2026-12-02: *"so eintakten und notieren"*) | Artefakte liegen vor und sind im Fenster-Prereg ausgewertet: `input_range_survey_<cache>.json` (Eingangs-Inventur mit Konstanten-Abgleich), `value_residual_report_<netz>.json` (Residuen-Report), `target_audit_<cache>.json` (Zielpruefungen Z1-Z3), Ergebnis des Perspektiv-Tests (Rust-Test gruen); Befunde gehen in EINEN Skalen-/Korrektur-Umbau | offen; Eingangs-Sonde gebaut, nicht gelaufen |
 
 **Bewusst NICHT vor dem Self-Play:**
 - Ein lambda unter 0,3. Die Reihe 0,7 / 0,5 / 0,3 ist monoton und am Rand offen, 0,3 bleibt VORLAEUFIG
@@ -609,7 +610,6 @@ Lauf):** Training mit gegen ohne Buchung, sonst gleiches Fenster und gleiche See
 (Datei-Bootstrap) und gespiegelte Arena (Referenz = ohne Buchung, Seite A); uebernommen, wenn die Arena nicht deutlich
 schlechter ist (Regel wie Ast M) UND der U-Brier in keiner Runde signifikant schlechter. Bei Uebernahme wird H2 mit dem
 neuen Netz wiederholt (die Krucke sollte dann entbehrlich sein).
-**GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
 **Testfassung geaendert (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"Aller voraussicht uebernehmen wir die margin
 Korrektur sowieso. Die frage ist eigentlich nur mit oder ohne strafleisten shaping"*):** die getrennte Arena "mit gegen
 ohne Buchung" entfaellt; Buchung und Krueckenabbau werden in EINER Arena geprueft. Seite A = heutiger g2-Erzeuger
@@ -653,6 +653,7 @@ keinem Paar signifikant schlechter (gepoolt R1 +0,00016 [-0,00096; +0,00124], R2
   `round_block_posttrain_g1-b5{7,8}.json` sind zu schlecht (um 0,0004 bis 0,0046) und der Fruehstopp je Block hat auf
   dieser Groesse gewaehlt (Epochen R1 4, R2 2, R3 1, R4 1). Das benachteiligt die gebuchte Seite; das Ergebnis oben ist
   damit konservativ. Behoben 2026-12-02 (Spalten nach Breite, harter Abbruch bei Abweichung).
+**GEBAUT (2026-12-02):** `engine/src/margin_booked.rs` (Abzug `pending_settlement_deduction`, Wheel-Exporte
 `margin_booked_values_from_json`, `pending_settlement_deductions_from_json`), Knopf `MOSAIC_MARGIN_NOW_BOOKED`, Block
 `[d_ego/100, d_opp/100]` ganz hinten im Flachvektor (Breiten 890/938/920/968, Engine 1792/1840/1822/1870), Cache-Marker
 `|marginbooked_v1`/`+marginbooked_v1`, Auslese im Graphen und nativ. Buchung OHNE Klemmung. Abnahme: Rust-Tests gruen
@@ -665,6 +666,43 @@ Tiling): offener Abzug bei 53 % (Median -2, Minimum -12); Stand plus Abzug unter
 Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Naeherung war richtig.
 
 **Wiedervorlagen fuer das g2-Training:**
+- Skalierung der Netzeingaenge (Nutzer 2026-12-02: *"ja, zusammenlegen mit den Ergebnissen der Sonde. dann wird es
+  relevant fuer g2 training"*): die Buchungs-Eingaenge liegen nach Regel fest in [-0,12; 0] (Abzug hoechstens -12:
+  Strafleiste 4 Plaetze -1..-4 plus Startspielerstein -2, `margin_booked.rs:159-164`), die Punkte-Spalten auf `/100`
+  seit dem ersten Commit ohne Herleitung (`dacf4b4e`, `agents/neural_net.py:53-54`). Die Sonde
+  `tools/probes/input_range_survey.py` misst die Bereiche aller Eingaenge; schlecht skalierte Eingaenge (Buchung
+  dann `/12`) werden in EINEM Umbau korrigiert (neuer Cache-Marker, Training, A1) und gegen den unveraenderten Stand
+  gemessen (U-Brier je Runde, Arena), Regel vor dem Lauf.
+- **Pruefkanaele fuer Eingaenge und Ziele des Netzes = Fahrplan Nr. 9 "Netz-Audit"** (Nutzer 2026-12-02: *"so
+  eintakten und notieren"*, *"spaeter: Invarianz-Tests und Konstanten-Abgleich ist mir zu unpraezise"*; Anlass: die
+  Buchungs-Skala wurde zufaellig gefunden, symmetrische Defekte sieht keine Arena). Alle Pruefungen laufen auf dem
+  g1-Cache (gebucht, Breite 890) bzw. dem Erzeuger g1-b58, VOR dem g2-Training; jede schreibt ein Artefakt.
+  (1) **Eingangs-Inventur mit Konstanten-Abgleich** (`tools/probes/input_range_survey.py`): je Flachspalte und
+  Ebenen-Kanal min/max/Std/p1/p99/Anteil != 0, Flags konstant/klein/gross/binaer. Konstanten-Abgleich als Teil davon:
+  je Normierungskonstante im Merkmalscode (`/100`, `/5`, `/10` ...) das Regelmaximum aus `docs/engine_manual.md` und
+  der beobachtete Bereich nebeneinander; auffaellig, wenn das Regelmaximum geteilt durch die Konstante unter 0,5 oder
+  ueber 2 liegt (Buchung heute: 12/100 = 0,12). Eichpunkt vor dem Lesen: Punktestaende (Index 88/140) etwa 0 bis 0,6,
+  Buchung in [-0,12; 0].
+  (2) **Residuen-Report des Wertkopfs** (Werkzeug zu bauen): Fehler E[u] minus u(M*) und P(Sieg) minus Ausgang je Zustand
+  auf der Pruefhaelfte des Tessa-Val-Satzes, gruppiert nach belegter Strafleiste (0-4), Startspielerstein, Runde,
+  vollen Spalten (0-5), Anzahl offener Plattenkriterien, Phase. Auffaellig: Gruppe mit mindestens 500 Zustaenden, deren
+  mittlerer Fehler per Datei-Bootstrap (1.000 Ziehungen) ganz auf einer Seite von 0 liegt.
+  (3) **Zielpruefungen** (Werkzeug zu bauen, Artefakt `target_audit_<cache>.json`), Stichprobe 200 Partien aus dem
+  Fenster, Ziele aus dem Spielverlauf neu gerechnet gegen den Cache: Z1 M* (`margin_eff_final`), `wdl_outcome` und die
+  Gleichstandsregel gegen die Engine-Endwertung; Z2 `m_now` mit und ohne Buchung gegen die Engine
+  (`pending_settlement_deductions_from_json`); Z3 Policy-Ziele: Summe 1 (Toleranz 1e-4), Masse auf illegalen Zuegen 0,
+  Entropie je Knotenart und Runde, Anteil `policy_target_valid` False je Klasse gegen das Rezept. Jede Abweichung
+  wird einzeln gelistet (Partie, Zug, Feld).
+  (4) **Perspektiv-Test des Kodierers** (Rust-Test, braucht einen Build ausserhalb einer Messung): fuer 200 Zufalls-
+  Stellungen (Muster `random_full_game_states`, `margin_booked.rs:245`) liefert `state_to_features_direct` bitgleiche Flachvektoren und Ebenen, wenn die
+  beiden Spielerbretter samt Punktestand und Startspielerstein getauscht und `current_player` umgedreht wird (der
+  Kodierer ist ego-relativ, `features.rs` Abschnitt 5); dazu die Buchungswerte (Ego/Gegner) vertauscht. Prueft den
+  Kodierer, nicht das Netz.
+  (5) **Wirkungs-Inventur** (Spaltennorm der ersten Schicht mal Std des Eingangs; Block-Ablation: Abschnitt auf seinen
+  Mittelwert, Aenderung von U-Brier und Policy-Verlust auf dem Val-Satz) mit dem ersten Checkpoint nach dem
+  Korrektur-Umbau, als Vorher-Nachher gegen g1-b58.
+  **Farb-Invarianz ENTFAELLT vorerst:** ob eine Farbvertauschung eine Regelsymmetrie ist, ist ungeprueft (Wandmuster
+  und Wertungsplatten koennen Farben unterscheiden); vor einem Bau erst in `docs/engine_manual.md` belegen.
 - Wuerfel-Klasse: Effekt messen (Nutzer 2026-12-02: *"bzgl. der aufteilung muss ich den effekt wissen"*; Zweck: das
   Netz soll auf eine ungewohnte Eroeffnung des Gegners reagieren koennen, `PREREG_entity_g2_window.md` par.8 Nr. 5).
   Gepaartes Training mit gegen ohne die Wuerfel-Klasse (sonst gleiches Fenster, 2 Seeds), gemessen (a) offline
