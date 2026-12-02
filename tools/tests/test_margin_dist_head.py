@@ -330,6 +330,24 @@ class ValueSubsample(unittest.TestCase):
                 truth.append(g)
         return torch.tensor(rounds), torch.tensor(m), torch.tensor(truth)
 
+    def test_subsample_by_round(self):
+        """q je Runde: R4/R5 mit q = 1 ganz, R1/R2 etwa 1/4, R3 etwa 1/2; deterministisch,
+        je Epoche verschieden; alle q = 1 ergibt ueberall 1."""
+        from margin_dist import reconstruct_game_index, value_subsample_mask_by_round
+        rounds, m, _ = self._games([200] * 200, seed=3)
+        gi = reconstruct_game_index(rounds, m)
+        qs = [0.25, 0.25, 0.5, 1.0, 1.0]
+        w = value_subsample_mask_by_round(gi, rounds, qs, epoch=0, seed=1)
+        for r, q in enumerate(qs, start=1):
+            frac = float(w[rounds == r].mean())
+            self.assertAlmostEqual(frac, q, delta=0.02, msg=f"R{r}")
+        self.assertTrue(torch.equal(w, value_subsample_mask_by_round(gi, rounds, qs, 0, 1)))
+        self.assertFalse(torch.equal(w, value_subsample_mask_by_round(gi, rounds, qs, 1, 1)))
+        ones = value_subsample_mask_by_round(gi, rounds, [1.0] * 5, 0, 1)
+        self.assertTrue(bool((ones == 1).all()))
+        with self.assertRaises(ValueError):
+            value_subsample_mask_by_round(gi, rounds, [0.5] * 4, 0, 1)
+
     def test_reconstruct_game_index(self):
         from margin_dist import reconstruct_game_index
         rounds, m, truth = self._games([30, 45, 2, 60, 31])
@@ -431,6 +449,226 @@ class ValueSubsample(unittest.TestCase):
         self.assertNotIn("rw = rw * s_value_sub", train)
 
 
+class LossWeighting(unittest.TestCase):
+    """par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte
+    (engine/py/loss_weighting.py, train.py `--loss-weighting`)."""
+
+    K_MIN, K_MAX = -5, 5
+    B = 24
+
+    # -- Hilfen: ein echter `_train_one_epoch`-Durchgang auf einem Mini-Netz ---------
+    def _batch(self, seed=0, side_mix=False, subsample=False, value_w=False,
+               rounds=None):
+        from config import INPUT_SIZE, NUM_ACTIONS
+        g = torch.Generator().manual_seed(seed)
+        b = self.B
+        net = _margin_net(k_min=self.K_MIN, k_max=self.K_MAX)
+        planes = torch.rand(b, net.planes_channels, 6, 6, generator=g)
+        states = torch.rand(b, INPUT_SIZE, generator=g) * 0.2
+        tp = torch.rand(b, NUM_ACTIONS, generator=g)
+        tp = tp / tp.sum(dim=1, keepdim=True)
+        r = (torch.arange(b) % 5 + 1) if rounds is None else rounds
+        m_star = torch.randint(-12, 13, (b,), generator=g).float()
+        m_star = torch.where(m_star == 0, torch.ones_like(m_star), m_star)
+        base = (planes, states, tp, torch.zeros(b, 1), torch.ones(b, NUM_ACTIONS),
+                torch.full((b, 3), -1.0), torch.ones(b), torch.rand(b, 1, generator=g),
+                r, torch.rand(b, 1, generator=g), torch.ones(b),
+                torch.rand(b, generator=g), (m_star > 0).float(),
+                torch.zeros(b, 4, dtype=torch.long), torch.zeros(b, 4), torch.zeros(b, 4))
+        base = base + (m_star, torch.randint(-6, 7, (b,), generator=g).float())
+        if side_mix:
+            base = base + (torch.stack([torch.full((b,), 0.5), torch.rand(b, generator=g)], 1),)
+        if subsample:
+            base = base + ((torch.arange(b) % 4 == 0).float(),)
+        if value_w:
+            base = base + (torch.rand(b, generator=g) + 0.5,)
+        return base
+
+    @staticmethod
+    def _dataset(side_mix=False, subsample=False, value_w=False):
+        class _Ds:
+            bitpacked = False
+            margin_eff_final = torch.zeros(1)
+        ds = _Ds()
+        ds.margin_side_mix = torch.zeros(1) if side_mix else None
+        ds.value_subsample_w = torch.zeros(1) if subsample else None
+        ds.value_weights = torch.zeros(1) if value_w else None
+        return ds
+
+    def _setup(self, loss_weights=None):
+        import train
+        return train.LossSetup(
+            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
+            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
+            exclude_round5=False, value_weight=0.2, points_weight=0.5, moon_loss_weight=1.0,
+            surprise_alpha=0.0, surprise_confidence_min=0.0, mse_loss=torch.nn.MSELoss(),
+            margin_dist=(self.K_MIN, self.K_MAX, True), loss_weights=loss_weights)
+
+    def _run(self, mode, batches, ds, net_seed=11, lr=1e-3, opt_cls=torch.optim.Adam):
+        """Ein Durchgang ueber `batches`; Rueckgabe (Netz, Gewichtsobjekt, Ergebnisdict)."""
+        import train
+        from loss_weighting import UncertaintyLossWeights
+        torch.manual_seed(net_seed)
+        net = _margin_net(k_min=self.K_MIN, k_max=self.K_MAX).train()
+        lw = None
+        if mode != "fixed":
+            lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5, "opp_points": 0.5},
+                                        per_round=(mode == "uncertainty_heads_rounds"))
+            opt = opt_cls([{"params": list(net.parameters())},
+                           {"params": lw.parameters(), "weight_decay": 0.0}], lr=lr)
+        else:
+            opt = opt_cls(net.parameters(), lr=lr)
+        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0, 0,
+                                     self._setup(lw))
+        return net, lw, out
+
+    # -- Tests -----------------------------------------------------------------------
+    def test_fixed_is_hand_weighted_sum_bit_exact(self):
+        """fixed: Gesamtverlust == p + 0,2 v + 0,5 Punkte + 0,5 Gegnerpunkte, in float32
+        Operation fuer Operation (bitgleich zur Bestandsformel)."""
+        _, _, out = self._run("fixed", [self._batch(1, side_mix=True, subsample=True)],
+                              self._dataset(side_mix=True, subsample=True))
+        f = lambda x: torch.tensor(x, dtype=torch.float32)  # noqa: E731
+        expect = (f(out["t_ploss"]) + 0.2 * f(out["t_vloss"]) + 0.5 * f(out["t_pointsloss"])
+                  + 0.5 * f(out["t_opp_pointsloss"]) + 0.0 * torch.zeros(()))
+        self.assertEqual(out["t_loss"], float(expect))
+
+    def test_fixed_source_is_unchanged_expression(self):
+        train = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn("        if _lw is None:\n"
+                      "            loss = (p_loss + loss_setup.value_weight * v_loss\n"
+                      "                    + loss_setup.points_weight * points_loss\n"
+                      "                    + loss_setup.points_weight * opp_loss\n"
+                      "                    + loss_setup.ranking_loss_weight * ranking_loss)", train)
+        self.assertIn("        optimizer = optim.Adam(model.parameters(), lr=effective_lr)", train)
+        self.assertIn('loss_weighting="fixed"', train)
+
+    def test_first_step_reproduces_hand_weights(self):
+        """Start s = -ln(Handgewicht), s_r = 0: nach dem ersten Schritt stimmt das Netz mit
+        fixed ueberein (bis auf float32-Rundung von exp(ln w)), fuer beide Arme. SGD statt Adam:
+        Adam normiert Parameter mit Gradient ~0 (z. B. Key-Bias der Attention) auf volle
+        Schrittweite und blaeht dort Rundungsrauschen auf."""
+        batches = [self._batch(2, side_mix=True, subsample=True)]
+        ds = self._dataset(side_mix=True, subsample=True)
+        sgd = dict(lr=0.1, opt_cls=torch.optim.SGD)
+        ref, _, _ = self._run("fixed", batches, ds, **sgd)
+        for mode in ("uncertainty_heads", "uncertainty_heads_rounds"):
+            net, _, _ = self._run(mode, batches, ds, **sgd)
+            for (k, a), b in zip(ref.state_dict().items(), net.state_dict().values()):
+                if a.is_floating_point():
+                    self.assertTrue(torch.allclose(a, b, rtol=0, atol=1e-6), f"{mode}: {k}")
+
+    def test_gradient_flows_into_s(self):
+        from loss_weighting import UncertaintyLossWeights
+        batches = [self._batch(s, side_mix=True, subsample=True) for s in range(3)]
+        ds = self._dataset(side_mix=True, subsample=True)
+        _, lw, out = self._run("uncertainty_heads_rounds", batches, ds)
+        start = UncertaintyLossWeights({"value": 0.2, "points": 0.5, "opp_points": 0.5},
+                                       per_round=True)
+        self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
+        self.assertFalse(torch.equal(lw.log_var.detach(), start.log_var.detach()))
+        self.assertTrue(bool((lw.round_log_var.detach() != 0).all()), "alle Runden im Batch")
+        w = lw.weights()
+        self.assertEqual(set(w), {"value", "points", "opp_points", "value_by_round"})
+        self.assertEqual(len(w["value_by_round"]), 5)
+
+    def test_round_without_rows_contributes_nothing(self):
+        """Batch ohne Runde 3: L_3 = 0, W_3 = 0, s_3 bekommt Gradient exakt 0 und bleibt 0."""
+        from loss_weighting import UncertaintyLossWeights
+        from margin_dist import margin_dist_loss_by_round, margin_dist_loss
+        rounds = torch.tensor([1, 2, 4, 5] * (self.B // 4))
+        b = self._batch(3, rounds=rounds)
+        torch.manual_seed(4)
+        logits = torch.randn(self.B, self.K_MAX - self.K_MIN + 1, requires_grad=True)
+        m_star, m_now, out = b[16], b[17], b[12]
+        l_r, w_r = margin_dist_loss_by_round(logits, m_star, m_now, out, self.K_MIN, self.K_MAX,
+                                             True, rounds)
+        self.assertEqual(float(w_r[2]), 0.0)
+        self.assertEqual(float(l_r[2]), 0.0)
+        lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
+        term = lw.value_rounds_term(l_r, w_r)
+        term.backward()
+        self.assertEqual(float(lw.round_log_var.grad[2]), 0.0)
+        self.assertTrue(bool((lw.round_log_var.grad[[0, 1, 3, 4]] != 0).all()))
+        # s_r = 0: Rundenterm == Kopfterm auf dem Gesamtmittel.
+        mean, _ = margin_dist_loss(logits, m_star, m_now, out, self.K_MIN, self.K_MAX, True)
+        head = lw.head_term("value", mean)
+        self.assertAlmostEqual(float(term), float(head), places=5)
+        # Batch ganz ohne gewichtete Zeile: Term 0, kein NaN.
+        z = lw.value_rounds_term(torch.zeros(5), torch.zeros(5))
+        self.assertEqual(float(z), 0.0)
+
+    def test_by_round_matches_mean_with_side_mix_and_subsample(self):
+        """Verlust je Runde mit Beimischung (M1b) und Stichprobenmaske in rw (M1c):
+        sum W_r L_r / sum W_r == margin_dist_loss mit denselben Argumenten; maskierte Zeilen
+        zaehlen in W_r nicht."""
+        from margin_dist import margin_dist_loss_by_round, margin_dist_loss
+        b = self._batch(5, side_mix=True, subsample=True)
+        torch.manual_seed(6)
+        logits = torch.randn(self.B, self.K_MAX - self.K_MIN + 1)
+        m_star, m_now, out, rounds, mix, sub = b[16], b[17], b[12], b[8], b[18], b[19]
+        rw = (torch.rand(self.B) + 0.5) * sub
+        l_r, w_r = margin_dist_loss_by_round(logits, m_star, m_now, out, self.K_MIN, self.K_MAX,
+                                             True, rounds, rw, side_mix=mix)
+        ref, w_ref = margin_dist_loss(logits, m_star, m_now, out, self.K_MIN, self.K_MAX, True,
+                                      rw, side_mix=mix)
+        self.assertAlmostEqual(float((l_r * w_r).sum() / w_r.sum()), float(ref), places=5)
+        self.assertAlmostEqual(float(w_r.sum()), w_ref, places=4)
+        for r in range(1, 6):
+            self.assertAlmostEqual(float(w_r[r - 1]), float(rw[rounds == r].sum()), places=5)
+
+    def test_train_step_with_side_mix_subsample_and_value_weight(self):
+        """Beide Arme laufen durch `_train_one_epoch` mit allen drei angehaengten Feldern
+        (Beimischung, Stichprobe, Wertgewicht par.5d)."""
+        kw = dict(side_mix=True, subsample=True, value_w=True)
+        batches = [self._batch(7, **kw), self._batch(8, **kw)]
+        for mode in ("uncertainty_heads", "uncertainty_heads_rounds"):
+            net, lw, out = self._run(mode, batches, self._dataset(**kw))
+            self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])), mode)
+            self.assertTrue(all(torch.isfinite(p).all() for p in net.parameters()), mode)
+
+    def test_equilibrium_is_one_over_two_l(self):
+        """Form exp(-s) L + s/2: Minimum bei exp(-s) = 1 / (2 L) (Kendall et al. 2018)."""
+        from loss_weighting import UncertaintyLossWeights
+        lw = UncertaintyLossWeights({"value": 1.0})
+        opt = torch.optim.SGD(lw.parameters(), lr=0.5)
+        for _ in range(500):
+            opt.zero_grad()
+            lw.head_term("value", torch.tensor(4.0)).backward()
+            opt.step()
+        self.assertAlmostEqual(lw.weights()["value"], 1.0 / 8.0, places=4)
+
+    def test_init_weights_state_round_trip_and_guards(self):
+        from loss_weighting import UncertaintyLossWeights
+        lw = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
+        w = lw.weights()
+        self.assertAlmostEqual(w["value"], 0.2, places=6)
+        self.assertAlmostEqual(w["points"], 0.5, places=6)
+        self.assertEqual([round(x, 6) for x in w["value_by_round"]], [0.2] * 5)
+        with torch.no_grad():
+            lw.log_var += 0.3
+            lw.round_log_var -= 0.1
+        other = UncertaintyLossWeights({"value": 0.2, "points": 0.5}, per_round=True)
+        other.load_state_dict(lw.state_dict())
+        self.assertTrue(torch.equal(other.log_var, lw.log_var))
+        self.assertTrue(torch.equal(other.round_log_var, lw.round_log_var))
+        with self.assertRaises(ValueError):
+            UncertaintyLossWeights({"value": 0.2, "points": 0.5}).load_state_dict(lw.state_dict())
+        with self.assertRaises(ValueError):
+            UncertaintyLossWeights({"value": 0.0})
+
+    def test_train_validation_and_wiring(self):
+        train = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn('if loss_weighting == "uncertainty_heads_rounds" and value_head != "margin":', train)
+        self.assertIn('_resume_fingerprint["loss_weighting"] = loss_weighting', train)
+        self.assertIn('_rs["loss_weights"] = loss_weights.state_dict()', train)
+        self.assertIn('_epoch_entry["loss_weights"] = _lw_now', train)
+        self.assertIn('checkpoint["loss_weighting"] = {', train)
+        # Gegnerpunkte nur mit Kopf (sonst L = 0 und s ohne Untergrenze).
+        self.assertIn('        if opp_points_head:\n            _lw_init["opp_points"] = _lw_init["points"]',
+                      train)
+
+
 def _margin_net(target="rest", leaf="p", k_min=-3, k_max=3):
     from neural_net import MosaicEntityNet
     from config import INPUT_SIZE
@@ -506,6 +744,384 @@ class Head(unittest.TestCase):
         state = {"value_head.2.weight": torch.zeros(2, 64)}
         self.assertEqual(value_head_variant_from_state(state), "wdl")
         self.assertEqual(margin_head_kwargs_from_state(state), {})
+
+
+def _rb_net(mode, k_min=-5, k_max=5, leaf="p"):
+    from neural_net import MosaicEntityNet
+    from config import INPUT_SIZE
+    return MosaicEntityNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
+                           opp_points_head=True, value_head_variant="margin",
+                           margin_k_min=k_min, margin_k_max=k_max, margin_target="rest",
+                           margin_leaf_mode=leaf, margin_round_blocks=mode)
+
+
+class RoundBlocks(unittest.TestCase):
+    """Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k): Rundenbloecke R1..R4 des
+    Margin-Kopfs (`--margin-round-blocks leaf|feed`)."""
+
+    K_MIN, K_MAX = -5, 5
+
+    def setUp(self):
+        # Batch-Hilfen der LossWeighting-Tests (gleiches Mini-Netz, gleiches Batch-Tupel).
+        self.lw = LossWeighting("test_fixed_is_hand_weighted_sum_bit_exact")
+
+    @staticmethod
+    def _is_block(name):
+        return name.startswith("margin_round_heads.")
+
+    def _inputs(self, rounds, seed=0):
+        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        b = self.lw._batch(seed, rounds=rounds)
+        planes, states = b[0], b[1].clone()
+        states[:, FLAT_ROUND_INDEX] = rounds.float() / FLAT_ROUND_SCALE
+        return b, planes, states
+
+    def _setup(self, mode):
+        import train
+        return train.LossSetup(
+            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
+            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
+            exclude_round5=False, value_weight=0.2, points_weight=0.5, moon_loss_weight=1.0,
+            surprise_alpha=0.0, surprise_confidence_min=0.0, mse_loss=torch.nn.MSELoss(),
+            margin_dist=(self.K_MIN, self.K_MAX, True), margin_round_blocks=mode)
+
+    def _batches(self, n=3, **kw):
+        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        out = []
+        for s in range(n):
+            b = list(self.lw._batch(20 + s, **kw))
+            b[1] = b[1].clone()
+            b[1][:, FLAT_ROUND_INDEX] = b[8].float() / FLAT_ROUND_SCALE
+            out.append(tuple(b))
+        return out
+
+    def _train(self, mode, batches, ds, net_seed=11, lr=1e-3):
+        import train
+        torch.manual_seed(net_seed)
+        net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
+        opt = torch.optim.Adam(net.parameters(), lr=lr)
+        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0, 0,
+                                     self._setup(mode))
+        return net, out
+
+    # -- Bauform und Ausgaenge -------------------------------------------------------
+    def test_output_names_are_additive(self):
+        base = _rb_net("none").output_names()
+        self.assertEqual(_rb_net("leaf").output_names(),
+                         base + ["margin_round_logits", "margin_leaf_logits", "value_p_main",
+                                 "value_eu_main"])
+        self.assertEqual(_rb_net("feed").output_names(), base + ["margin_round_logits"])
+        self.assertNotIn("margin_round_mode", _rb_net("none").state_dict())
+        with self.assertRaises(ValueError):
+            _rb_net("both")
+        from neural_net import MosaicEntityNet
+        from config import INPUT_SIZE
+        with self.assertRaises(ValueError):
+            MosaicEntityNet(input_size=INPUT_SIZE, d_model=16, entity_layers=1, entity_heads=2,
+                            value_head_variant="wdl", margin_round_blocks="leaf")
+
+    def test_leaf_init_of_shared_modules_equals_none(self):
+        """Bloecke werden zuletzt angelegt: bei gleichem Seed starten Rumpf und alle Koepfe
+        von A1 genau wie ohne Bloecke."""
+        torch.manual_seed(3)
+        a = _rb_net("none").state_dict()
+        torch.manual_seed(3)
+        b = _rb_net("leaf").state_dict()
+        for k, v in a.items():
+            self.assertTrue(torch.equal(v, b[k]), k)
+
+    def test_leaf_routing_by_round(self):
+        """A1: `value`/`value_p`/`value_eu` lesen in R1..R4 den Block der Runde, in R5 den
+        Hauptausgang; *_main ist immer der Hauptausgang; Runde aus dem Flachvektor."""
+        from neural_net import named_outputs
+        rounds = torch.arange(24) % 5 + 1
+        torch.manual_seed(5)
+        net = _rb_net("leaf", self.K_MIN, self.K_MAX).eval()
+        _, planes, states = self._inputs(rounds)
+        with torch.no_grad():
+            h = named_outputs(net, net(planes, states))
+            bp, beu = net.margin_round_values(h["margin_round_logits"], states)
+            _, main = net._margin_value(h["margin_logits"], states)
+        self.assertTrue(torch.equal(net.round_from_flat(states).view(-1).long(), rounds))
+        for i, r in enumerate(rounds.tolist()):
+            if r <= 4:
+                self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_round_logits"][i, r - 1]))
+                self.assertAlmostEqual(float(h["value_p"][i]), float(bp[i, r - 1]), places=6)
+                self.assertAlmostEqual(float(h["value_eu"][i]), float(beu[i, r - 1]), places=6)
+            else:
+                self.assertTrue(torch.equal(h["margin_leaf_logits"][i], h["margin_logits"][i]))
+            self.assertAlmostEqual(float(h["value"][i]), 2.0 * float(h["value_p"][i]) - 1.0, places=6)
+        self.assertTrue(torch.equal(h["value_p_main"], main["value_p"]))
+        self.assertTrue(torch.equal(h["value_eu_main"], main["value_eu"]))
+        # Blattwert eu: `value` = 2 V_EU - 1 des gewaehlten Logits.
+        net_eu = _rb_net("leaf", self.K_MIN, self.K_MAX, leaf="eu").eval()
+        with torch.no_grad():
+            he = named_outputs(net_eu, net_eu(planes, states))
+        self.assertTrue(torch.allclose(he["value"], 2.0 * he["value_eu"] - 1.0, atol=1e-6))
+
+    def test_feed_value_reads_main_head(self):
+        from neural_net import named_outputs
+        rounds = torch.arange(24) % 5 + 1
+        net = _rb_net("feed", self.K_MIN, self.K_MAX).eval()
+        _, planes, states = self._inputs(rounds)
+        with torch.no_grad():
+            h = named_outputs(net, net(planes, states))
+            v, main = net._margin_value(h["margin_logits"], states)
+        self.assertTrue(torch.equal(h["value"], v))
+        self.assertTrue(torch.equal(h["value_p"], main["value_p"]))
+        self.assertEqual(net.value_head[0].in_features, 512 + 4 * (self.K_MAX - self.K_MIN + 1))
+
+    # -- Gradientenfluss ---------------------------------------------------------------
+    def _block_loss(self, net, rounds, seed=0):
+        from margin_dist import margin_round_block_loss
+        from neural_net import named_outputs
+        b, planes, states = self._inputs(rounds, seed)
+        h = named_outputs(net, net(planes, states))
+        l_r, w_r = margin_round_block_loss(h["margin_round_logits"], b[16], b[17], b[12],
+                                           self.K_MIN, self.K_MAX, True, rounds)
+        return l_r, w_r, h, b
+
+    def test_blocks_give_no_gradient_to_trunk(self):
+        """A1 und A2: der Blockverlust allein erreicht keinen Parameter ausserhalb der Bloecke
+        (Rumpf, Hauptausgang, andere Koepfe: Gradient None oder exakt 0)."""
+        rounds = torch.arange(24) % 5 + 1
+        for mode in ("leaf", "feed"):
+            net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
+            net.zero_grad()
+            l_r, _, _, _ = self._block_loss(net, rounds)
+            l_r.sum().backward()
+            n_block = 0
+            for name, p in net.named_parameters():
+                if self._is_block(name):
+                    n_block += int(p.grad is not None and bool((p.grad != 0).any()))
+                else:
+                    self.assertTrue(p.grad is None or bool((p.grad == 0).all()), f"{mode}: {name}")
+            self.assertGreater(n_block, 0, mode)
+
+    def test_feed_main_head_gives_no_gradient_to_blocks(self):
+        """A2: der Verlust des Hauptausgangs (der die Rundenverteilungen liest) erreicht die
+        Bloecke nicht, wohl aber Rumpf und Hauptausgang."""
+        from margin_dist import margin_dist_loss
+        rounds = torch.arange(24) % 5 + 1
+        net = _rb_net("feed", self.K_MIN, self.K_MAX).train()
+        net.zero_grad()
+        _, _, h, b = self._block_loss(net, rounds)
+        loss, _ = margin_dist_loss(h["margin_logits"], b[16], b[17], b[12], self.K_MIN,
+                                   self.K_MAX, True)
+        loss.backward()
+        for name, p in net.named_parameters():
+            if self._is_block(name):
+                self.assertTrue(p.grad is None or bool((p.grad == 0).all()), name)
+        self.assertTrue(bool((net.value_head[0].weight.grad != 0).any()))
+        self.assertTrue(bool((net.conv.embed.weight.grad != 0).any()))
+
+    def test_block_r_learns_only_from_round_r(self):
+        """Nur Zeilen der Runde 2 und 5 im Batch: Gradient nur in Block 2 (Index 1); R5
+        erreicht keinen Block."""
+        rounds = torch.tensor([2, 5] * 12)
+        net = _rb_net("leaf", self.K_MIN, self.K_MAX).train()
+        net.zero_grad()
+        l_r, w_r, _, _ = self._block_loss(net, rounds)
+        self.assertEqual([float(x) > 0 for x in w_r], [False, True, False, False])
+        l_r.sum().backward()
+        for i, blk in enumerate(net.margin_round_heads):
+            has = any(p.grad is not None and bool((p.grad != 0).any()) for p in blk.parameters())
+            self.assertEqual(has, i == 1, f"Block {i + 1}")
+
+    def test_block_loss_matches_per_round_hand_computation(self):
+        """L_r == margin_dist_loss auf den Zeilen der Runde r mit den Logits von Block r,
+        mit Beimischung und Stichprobenmaske (gleiche Argumente wie der Hauptausgang)."""
+        from margin_dist import margin_round_block_loss, margin_dist_loss
+        b = self.lw._batch(9, side_mix=True, subsample=True)
+        torch.manual_seed(2)
+        logits = torch.randn(self.lw.B, 4, self.K_MAX - self.K_MIN + 1)
+        rounds, mix, sub = b[8], b[18], b[19]
+        rw = (torch.rand(self.lw.B) + 0.5) * sub
+        l_r, w_r = margin_round_block_loss(logits, b[16], b[17], b[12], self.K_MIN, self.K_MAX,
+                                           True, rounds, rw, side_mix=mix)
+        for r in range(1, 5):
+            sel = rounds == r
+            ref, w_ref = margin_dist_loss(logits[sel, r - 1], b[16][sel], b[17][sel], b[12][sel],
+                                          self.K_MIN, self.K_MAX, True, rw[sel], side_mix=mix[sel])
+            if w_ref > 0:
+                self.assertAlmostEqual(float(l_r[r - 1]), float(ref), places=5)
+            self.assertAlmostEqual(float(w_r[r - 1]), w_ref, places=4)
+
+    # -- Trainingsschleife -------------------------------------------------------------
+    def test_leaf_training_leaves_trunk_and_main_bit_identical(self):
+        """A1 durch `_train_one_epoch` (Beimischung, Stichprobe, Wertgewicht): nach drei
+        Adam-Schritten sind ALLE Parameter ausserhalb der Bloecke torch.equal zum Lauf
+        ohne Bloecke -- die Bloecke aendern am Rumpf und am Hauptausgang nichts."""
+        kw = dict(side_mix=True, subsample=True, value_w=True)
+        batches = self._batches(3, **kw)
+        ds = self.lw._dataset(**kw)
+        ref, out_ref = self._train("none", batches, ds)
+        net, out = self._train("leaf", batches, ds)
+        ref_sd = ref.state_dict()
+        for k, v in net.state_dict().items():
+            if k.startswith("margin_round_"):
+                continue
+            self.assertTrue(torch.equal(v, ref_sd[k]), k)
+        self.assertEqual(out_ref["t_round_block_loss"], 0)
+        self.assertGreater(out["t_round_block_loss"], 0.0)
+        self.assertEqual(out["t_ploss"], out_ref["t_ploss"])
+        self.assertEqual(out["t_vloss"], out_ref["t_vloss"])
+
+    def test_feed_trains_and_blocks_move(self):
+        kw = dict(side_mix=True, subsample=True, value_w=True)
+        batches = self._batches(2, **kw)
+        torch.manual_seed(11)
+        start = {k: v.clone() for k, v in _rb_net("feed", self.K_MIN, self.K_MAX).state_dict().items()}
+        net, out = self._train("feed", batches, self.lw._dataset(**kw))
+        self.assertTrue(torch.isfinite(torch.tensor(out["t_loss"])))
+        moved = [k for k, v in net.state_dict().items()
+                 if k.startswith("margin_round_heads.") and not torch.equal(v, start[k])]
+        self.assertTrue(moved)
+
+    def test_validation_reports_block_brier_per_round(self):
+        import train
+        kw = dict(side_mix=True)
+        batches = self._batches(2, **kw)
+        ds = self.lw._dataset(**kw)
+        for mode in ("leaf", "feed"):
+            torch.manual_seed(1)
+            net = _rb_net(mode, self.K_MIN, self.K_MAX)
+            v = train._validate_one_epoch(net, batches, ds, "cpu", "2d", self._setup(mode))
+            rb = v["epoch_val_round_blocks"]
+            self.assertEqual(rb["rounds"], [1, 2, 3, 4])
+            self.assertTrue(all(x is not None and x >= 0.0 for x in rb["brier_block"]), mode)
+            self.assertTrue(all(x is not None for x in rb["brier_main"]), mode)
+            self.assertTrue(all(n > 0 for n in rb["n_brier"]), mode)
+            self.assertTrue(all(x is not None for x in rb["val_loss_block"]), mode)
+        none = train._validate_one_epoch(_rb_net("none", self.K_MIN, self.K_MAX), batches, ds,
+                                         "cpu", "2d", self._setup("none"))
+        self.assertIsNone(none["epoch_val_round_blocks"])
+
+    # -- Checkpoint, Export, Pruefungen -----------------------------------------------
+    def test_checkpoint_round_trip(self):
+        from neural_net import build_model_from_checkpoint, margin_head_kwargs_from_state
+        from config import INPUT_SIZE
+        rounds = torch.tensor([1, 2, 3, 4, 5] * 2)
+        for mode in ("leaf", "feed"):
+            net = _rb_net(mode).eval()
+            state = net.state_dict()
+            self.assertEqual(margin_head_kwargs_from_state(state)["margin_round_blocks"], mode)
+            model, _ = build_model_from_checkpoint({"model_state": state, "hidden_size": 512})
+            model.eval()
+            torch.manual_seed(1)
+            planes = torch.rand(10, net.planes_channels, 6, 6)
+            flat = torch.rand(10, INPUT_SIZE)
+            flat[:, 0] = rounds.float() / 6.0
+            with torch.no_grad():
+                for ta, tb in zip(net(planes, flat), model(planes, flat)):
+                    self.assertTrue(torch.equal(ta, tb), mode)
+
+    def test_onnx_export_names_and_values(self):
+        """Export ueber export_onnx._export_2d_graph-Muster (Namen aus output_names, Batch
+        dynamisch); onnxruntime liest `value` gleich dem Torch-Wert, auch im Batch."""
+        try:
+            import onnxruntime as ort
+        except ImportError:
+            self.skipTest("kein onnxruntime")
+        import tempfile
+        from config import INPUT_SIZE
+        rounds = torch.tensor([1, 2, 3, 4, 5, 3])
+        net = _rb_net("leaf").eval()
+        names = net.output_names()
+        torch.manual_seed(4)
+        planes = torch.rand(6, net.planes_channels, 6, 6)
+        flat = torch.rand(6, INPUT_SIZE) * 0.2
+        flat[:, 0] = rounds.float() / 6.0
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "rb.onnx")
+            dyn = {"planes": {0: "batch"}, "state": {0: "batch"}}
+            dyn.update({n: {0: "batch"} for n in names})
+            torch.onnx.export(net, (planes[:1], flat[:1]), path, input_names=["planes", "state"],
+                              output_names=names, dynamic_axes=dyn, opset_version=13,
+                              dynamo=False)
+            sess = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+            self.assertEqual([o.name for o in sess.get_outputs()], names)
+            res = sess.run(None, {"planes": planes.numpy(), "state": flat.numpy()})
+        with torch.no_grad():
+            ref = net(planes, flat)
+        for n, a, b in zip(names, res, ref):
+            self.assertTrue(torch.allclose(torch.from_numpy(a), b, atol=1e-5), n)
+
+    def test_check_round_fields_aborts_on_mismatch(self):
+        import train
+        from config import INPUT_SIZE
+
+        class _Ds:
+            pass
+        ds = _Ds()
+        ds.rounds = torch.tensor([1, 2, 3, 4, 5], dtype=torch.int8)
+        ds.states = torch.zeros(5, INPUT_SIZE, dtype=torch.float16)
+        ds.states[:, 0] = (ds.rounds.float() / 6.0).half()
+        train.check_round_fields(ds, None)          # fp16-Rundung wie im Cache: kein Abbruch
+        ds.states[2, 0] = torch.tensor(4.0 / 6.0).half()
+        with self.assertRaises(SystemExit):
+            train.check_round_fields(ds, None)
+        ds.states[2, 0] = torch.tensor(3.0 / 6.0).half()
+        ds.rounds[0] = 0
+        with self.assertRaises(SystemExit):
+            train.check_round_fields(ds, None)
+
+    def test_train_aborts_on_incompatible_flags(self):
+        """Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, mit --loss-weighting != fixed, mit
+        Warmstart, mit unbekanntem Modus."""
+        import train
+        name = "zz-unittest-rblocks-never-written"
+        cases = [dict(value_head="wdl", margin_round_blocks="leaf"),
+                 dict(value_head="margin", margin_round_blocks="feed",
+                      loss_weighting="uncertainty_heads"),
+                 dict(value_head="margin", margin_round_blocks="leaf", load_version="x"),
+                 dict(value_head="margin", margin_round_blocks="both")]
+        for kw in cases:
+            env = "1" if kw["value_head"] == "margin" else None
+            with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
+                train.train(name, input_epoch=1, **kw)
+            self.assertIn("margin-round-blocks", str(cm.exception), kw)
+
+    def test_train_wiring_source(self):
+        text = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn('    if margin_round_blocks != "none":\n'
+                      '        _cli_args["margin_round_blocks"] = margin_round_blocks', text)
+        self.assertIn('_resume_fingerprint["margin_round_blocks"] = margin_round_blocks', text)
+        self.assertIn('checkpoint["margin_dist"]["round_blocks"] = margin_round_blocks', text)
+        self.assertIn('_epoch_entry["round_blocks_val"] = epoch_val_round_blocks', text)
+        self.assertIn('margin_round_blocks=args.margin_round_blocks', text)
+
+
+class FlatRoundIndex(unittest.TestCase):
+    """Stelle der Runde im Flachvektor (`config.FLAT_ROUND_INDEX`) an echten Records."""
+
+    VAL_LIST = REPO / "data" / "window_entity_g1_k12_val.txt"
+
+    def test_index_matches_state_round(self):
+        try:
+            import mosaic_rust  # noqa: F401
+        except ImportError:
+            self.skipTest("kein Wheel")
+        if not self.VAL_LIST.exists():
+            self.skipTest("keine Val-Liste")
+        name = self.VAL_LIST.read_text(encoding="utf-8").split()[0]
+        path = REPO / "data" / name
+        if not path.exists():
+            self.skipTest("Korpusdatei fehlt")
+        from corpus_io import load_records_fh
+        from neural_net import state_to_tensor_rust
+        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        with open(path, "rb") as fh:
+            records = load_records_fh(fh)
+        seen = set()
+        for step in records[::7]:
+            st = step["state"]
+            x = state_to_tensor_rust(st)
+            # fp16 wie im Cache
+            v = float(torch.tensor(float(x[FLAT_ROUND_INDEX])).half())
+            self.assertEqual(round(v * FLAT_ROUND_SCALE), int(st.get("round", 0)))
+            seen.add(int(st.get("round", 0)))
+        self.assertEqual(seen, {1, 2, 3, 4, 5})
 
 
 class FlatScoreIndex(unittest.TestCase):

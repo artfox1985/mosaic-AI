@@ -53,11 +53,13 @@ def supply_demand_key() -> bool:
     `config.py` ohne den E4-Patch), truege ein Schluessel mit E4-Marker
     888er-Vektoren -- oder umgekehrt. Das ist ein harter Fehler, kein stiller
     Schluessel. Erwartet wird: Knopf an <=> `config.INPUT_SIZE` == 936, Knopf
-    aus <=> 888.
+    aus <=> 888; mit dem Chip-Gedaechtnis (Ast C) je 30 mehr. Die Rechnung steht
+    EINMAL in `chip_memory_features.expected_input_size`.
     """
     active = supply_demand_features_active()
     from config import INPUT_SIZE
-    expected = LEN_WITH_SUPPLY_DEMAND if active else SUPPLY_DEMAND_OFFSET
+    from chip_memory_features import expected_input_size
+    expected = expected_input_size()
     if INPUT_SIZE != expected:
         raise RuntimeError(
             "MOSAIC_SUPPLY_DEMAND_FEATURES=%s, aber config.INPUT_SIZE=%d (erwartet %d). "

@@ -57,7 +57,16 @@ MODELS_DIR.mkdir(parents=True, exist_ok=True)
 # Pruefung supply_demand_features.supply_demand_key bricht ab, wenn beide auseinanderlaufen.
 # Der Knopf muss VOR dem Prozessstart gesetzt sein: die Breite wird HIER beim Import gebunden.
 _SUPPLY_DEMAND_EXTRA = 48 if os.environ.get("MOSAIC_SUPPLY_DEMAND_FEATURES") == "1" else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+# Ast C (Chip-Gedaechtnis, PREREG_entity_search_generations.md par.4m, Bau 2026-12-02): mit
+# MOSAIC_CHIP_MEMORY_FEATURES=1 haengt der Python-Encoder 30 Werte GANZ HINTEN an, hinter
+# Basis und (falls an) E4 (engine/src/chip_memory.rs, engine/py/chip_memory_features.py).
+# Breiten: 888 + 30 = 918, mit E4 936 + 30 = 966. Der Basisvertrag bleibt 888; die Engine
+# erkennt ein Chip-Modell an seiner Flach-Breite (chip_memory.rs::chip_memory_wanted), nicht
+# an diesem Knopf. Dieselbe Semantik wie chip_memory_features.chip_memory_features_active
+# (exakt "1"); die Gleichlauf-Pruefung chip_memory_features.chip_memory_key bricht ab, wenn
+# Knopf und Breite auseinanderlaufen. Auch dieser Knopf muss VOR dem Prozessstart stehen.
+_CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" else 0
+INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755
@@ -159,3 +168,12 @@ MARGIN_K_MAX = 55
 # Feste Margin-Utility u(x) = sigmoid(MARGIN_UTILITY_K * x) - 0,5 (par.4j, ENTSCHIEDEN
 # 2026-12-01, k = 0,25); nur fuer den Zusatzausgang `value_eu`.
 MARGIN_UTILITY_K = 0.25
+# Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k, `--margin-round-blocks`): die
+# Rundenbloecke lesen die Runde des Zustands im Graphen aus dem Flachvektor, Abschnitt 1
+# "Globale Infos", erster Wert `round_number / 6` (features.rs:1299 im Direktpfad, :759 im
+# JSON-Pfad). Festgenagelt gegen `state.round` und das Cache-Feld `rounds` in
+# tools/tests/test_margin_dist_head.py.
+FLAT_ROUND_INDEX = 0
+FLAT_ROUND_SCALE = 6.0
+# Zahl der Rundenbloecke: R1..R4 (R5 liest in A1 den Hauptausgang).
+MARGIN_ROUND_BLOCKS = 4

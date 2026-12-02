@@ -31,6 +31,9 @@ EXCEPTIONS = {
     "margin-target": "Ast M: nur bei --value-head margin per _cli_args.update ins Manifest (train.py), damit Manifeste ohne Margin-Kopf unveraendert bleiben",
     "margin-leaf-mode": "Ast M: wie margin-target, per _cli_args.update nur bei --value-head margin",
     "margin-value-subsample-q": "M1c: wie margin-target, per _cli_args.update nur bei --value-head margin",
+    "margin-value-subsample-q-by-round": "q je Runde: per _cli_args nur bei --value-head margin und gesetzt",
+    "loss-weighting": "par.4k: per _cli_args nur, wenn != fixed (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "margin-round-blocks": "par.4k A1/A2: per _cli_args nur, wenn != none (Manifeste der Bestandslaeufe bleiben unveraendert)",
 }
 
 
@@ -69,6 +72,18 @@ class TrainManifestFlags(unittest.TestCase):
             m = re.search(r"Schluessel '([a-z_]+)'", reason)
             if m:
                 self.assertIn(m.group(1), keys, f"{flag}: Zielschluessel '{m.group(1)}' fehlt in _cli_args")
+
+    def test_loss_weighting_written_when_set(self):
+        """par.4k: --loss-weighting steht nicht im Dict-Literal, sondern wird bei != fixed
+        nachgetragen (Muster margin-value-subsample-q-by-round)."""
+        self.assertIn('if loss_weighting != "fixed":\n        _cli_args["loss_weighting"] = loss_weighting',
+                      self.text)
+
+    def test_margin_round_blocks_written_when_set(self):
+        """par.4k A1/A2: --margin-round-blocks wird bei != none nachgetragen (Muster loss-weighting)."""
+        self.assertIn('if margin_round_blocks != "none":\n'
+                      '        _cli_args["margin_round_blocks"] = margin_round_blocks',
+                      self.text)
 
 
 if __name__ == "__main__":

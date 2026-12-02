@@ -41,7 +41,7 @@ ROUNDS = ["R1", "R2", "R3", "R4", "R5"]
 RULE_BETTER_ROUNDS = ["R3", "R4", "R5"]
 # M1b (mixflat, mixE) und M1c (sub4, sub16) sind weitere Arme derselben Form; sie werden zusaetzlich
 # gegen den M1-Rest-Arm derselben Epoche verglichen (par.4j, M1b-/M1c-Regel).
-ARM_RE = re.compile(r"alphazero_entity-margin(rest|end|mixflat|mixE|sub4|sub16)-s(\d+)_ep(\d+)\.pth$")
+ARM_RE = re.compile(r"alphazero_entity-margin(rest|end|mixflat|mixE|sub4|sub16|mixsub4|mixqr|selfregheads|selfregrounds|rblocksleaf|rblocksfeed|vw005|vw01|vw05|vw10|lam03|lam07)-s(\d+)_ep(\d+)\.pth$")
 A_RE = re.compile(r"alphazero_entity-lamA-s(\d+)_ep(\d+)\.pth$")
 
 

@@ -65,7 +65,7 @@ from margin_m1_analysis import ci95, reliability  # noqa: E402
 ROUNDS = ["R1", "R2", "R3", "R4", "R5"]
 POOLED = "R1-5"
 # M1b (mixflat, mixE) und M1c (sub4, sub16): weitere Arme derselben Form (par.4j)
-ARM_RE = re.compile(r"alphazero_entity-margin(rest|end|mixflat|mixE|sub4|sub16)-s(\d+)_ep(\d+)$")
+ARM_RE = re.compile(r"alphazero_entity-margin(rest|end|mixflat|mixE|sub4|sub16|mixsub4|mixqr|selfregheads|selfregrounds|rblocksleaf|rblocksfeed|vw005|vw01|vw05|vw10|lam03|lam07)-s(\d+)_ep(\d+)$")
 A_RE = re.compile(r"alphazero_entity-lamA-s(\d+)_ep(\d+)$")
 COMMON_FIELDS = ("outcome", "round", "mask_vw", "file_index", "margin_eff_final", "margin_now")
 

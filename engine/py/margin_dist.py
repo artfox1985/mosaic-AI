@@ -57,6 +57,35 @@ def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: i
     return (ce * w).sum() / w_sum.clamp(min=1e-6), float(w_sum.item())
 
 
+def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
+                              k_max: int, residual: bool, rounds, rw=None, side_mix=None,
+                              num_rounds: int = 5):
+    """par.4k "selbstregelnd je Runde" (PREREG_entity_value_target.md): Verlust je Runde.
+
+    Rueckgabe (L_r [R], W_r [R]): L_r = Mittel des Zeilenverlusts (gleiche Kreuzentropie,
+    Maske und Gewichtung wie `margin_dist_loss`, also auch mit `side_mix` und einer
+    Stichprobenmaske in `rw`) ueber die Zeilen der Runde r = 1..R, W_r = deren
+    Gewichtssumme. Runden ohne gewichtete Zeile haben W_r = 0 und L_r = 0. Zeilen mit
+    Runde ausserhalb 1..R fallen heraus (train.py prueft vor dem Lauf, dass es keine gibt).
+    Das Gesamtmittel von `margin_dist_loss` ist sum_r W_r L_r / sum_r W_r."""
+    idx, valid = margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min, k_max,
+                                    residual)
+    idx = idx.to(logits.device)
+    valid = valid.to(logits.device)
+    if side_mix is None:
+        ce = F.cross_entropy(logits, idx, reduction="none")
+    else:
+        ce = margin_dist_decomposed_ce(logits, idx, margin_now, k_min, k_max, residual,
+                                       side_mix.to(logits.device))
+    w = valid if rw is None else valid * rw.reshape(-1).to(logits.device).float()
+    r = torch.as_tensor(rounds).reshape(-1).to(logits.device).long()
+    ks = torch.arange(1, num_rounds + 1, device=logits.device).view(1, -1)
+    onehot = (r.view(-1, 1) == ks).to(ce.dtype)                       # [N, R]
+    w_r = (w.view(-1, 1) * onehot).sum(dim=0)
+    l_r = ((ce * w).view(-1, 1) * onehot).sum(dim=0) / w_r.clamp(min=1e-6)
+    return l_r, w_r
+
+
 def margin_side_positive(margin_now, k_min: int, k_max: int, residual: bool, n: int, device,
                          dtype=torch.float32):
     """[N, K] bool: Bereich k liegt auf der Siegseite, x_k > 0 mit x_k = m_now + k
@@ -197,3 +226,71 @@ def value_subsample_mask(game_index, q: float, epoch: int, seed: int):
     rank[order] = np.arange(n) - np.repeat(starts, sizes)
     take = rank < np.repeat(k_g, sizes)
     return torch.from_numpy(take.astype(np.float32))
+
+
+def value_subsample_mask_by_round(game_index, rounds, q_by_round, epoch: int, seed: int):
+    """Maske [N] float32 wie `value_subsample_mask`, aber mit einem q je Runde
+    (PREREG_entity_value_target.md par.4j, "q je Runde", Nutzer 2026-12-01).
+
+    Gezogen wird je Gruppe (Partie, Runde): k = floor(q_r * n_(g,r) + u), u aus
+    (Gruppe, Epoche, Seed); Zeilen einer Runde mit q_r = 1 zaehlen alle. Die Gruppen
+    muessen zusammenhaengen: innerhalb einer Partie steigen die Runden nicht ab
+    (Zeilen in Record-Reihenfolge). Runden ausserhalb 1..5 -> Fehler."""
+    import numpy as np
+    qs = [float(x) for x in q_by_round]
+    if len(qs) != 5:
+        raise ValueError(f"q je Runde braucht 5 Werte (R1..R5), nicht {len(qs)}")
+    for x in qs:
+        if not (0.0 < x <= 1.0):
+            raise ValueError(f"q je Runde: {x!r} ausserhalb (0, 1]")
+    g = torch.as_tensor(game_index).reshape(-1).long().numpy()
+    r = torch.as_tensor(rounds).reshape(-1).long().numpy()
+    n = g.size
+    if n != r.size:
+        raise ValueError("game_index und rounds verschieden lang")
+    if n == 0:
+        return torch.ones(0, dtype=torch.float32)
+    if bool(((r < 1) | (r > 5)).any()):
+        raise ValueError("q je Runde: Runden ausserhalb 1..5")
+    grp = g * 8 + r
+    if n > 1 and bool((grp[1:] < grp[:-1]).any()):
+        raise ValueError("(Partie, Runde) muss nicht fallend sein (zusammenhaengende Gruppen)")
+    starts = np.flatnonzero(np.r_[True, grp[1:] != grp[:-1]])
+    sizes = np.diff(np.r_[starts, n])
+    pos = np.arange(n) - np.repeat(starts, sizes)
+    q_grp = np.asarray(qs, dtype=np.float64)[r[starts] - 1]
+    salt_k, salt_row = 0x6B6752, 0x726F7752
+    u_grp = _hash_u01(grp[starts], int(epoch), int(seed), salt_k)
+    k_grp = np.where(q_grp >= 1.0, sizes, np.floor(q_grp * sizes + u_grp)).astype(np.int64)
+    key = _hash_u01(grp, pos, int(epoch), int(seed), salt_row)
+    order = np.lexsort((key, grp))
+    rank = np.empty(n, dtype=np.int64)
+    rank[order] = np.arange(n) - np.repeat(starts, sizes)
+    take = rank < np.repeat(k_grp, sizes)
+    return torch.from_numpy(take.astype(np.float32))
+
+
+# ---------------------------------------------------------------------------
+# Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k): Rundenbloecke R1..R4 des
+# Margin-Kopfs (`Mosaic2DNet` mit `margin_round_blocks` != "none").
+# ---------------------------------------------------------------------------
+
+def margin_round_block_loss(round_logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
+                            k_max: int, residual: bool, rounds, rw=None, side_mix=None):
+    """Verlust der Rundenbloecke. `round_logits` [N, B, K] (B = Zahl der Bloecke, Block b
+    gehoert zu Runde b + 1).
+
+    Rueckgabe (L_b [B], W_b [B]): Block b sieht NUR Zeilen seiner Runde; L_b = Mittel des
+    Zeilenverlusts dort, mit derselben Kreuzentropie, Maske, Beimischung (`side_mix`) und
+    Gewichtung (`rw`, also auch Wertgewicht und Stichprobenmaske) wie der Hauptausgang
+    (`margin_dist_loss_by_round`). Zeilen anderer Runden (R5) tragen nichts bei; ein Block
+    ohne Zeile im Batch hat L_b = 0 und W_b = 0. Je Zeile wird der Block ihrer Runde
+    ausgewaehlt, damit die Kreuzentropie nur einmal je Zeile gerechnet wird; Gradient
+    bekommt nur dieser Block."""
+    n, nb, _ = round_logits.shape
+    r = torch.as_tensor(rounds).reshape(-1).to(round_logits.device).long()
+    pick = (r - 1).clamp(0, nb - 1)
+    logits = round_logits[torch.arange(n, device=round_logits.device), pick]
+    return margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min,
+                                     k_max, residual, r, rw=rw, side_mix=side_mix,
+                                     num_rounds=nb)

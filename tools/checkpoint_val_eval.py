@@ -368,6 +368,11 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
     m_now aus dem DATENSATZ (Rest: Summe p_k u(m_now + k), End: Summe p_k u(k)),
     `margin_nll` = -log p am Zielbereich (`margin_dist.margin_target_bins`), und
     `margin_dist` = Softmax der margin_logits als float16 (nur Margin-Netze).
+    Rundenbloecke (PREREG_entity_value_target.md par.4k, A1/A2): `p_win`, `value_*`,
+    `margin_dist`, `eu_calc` und `margin_nll` gelten fuer den Wert, den die Suche liest
+    (A1: `margin_leaf_logits`, Block der Runde in R1-R4; A2: Hauptausgang); dazu
+    `value_p_main`/`value_eu_main` (Hauptausgang) und `value_p_block`/`value_eu_block`
+    (Block der Zeilen-Runde aus `ds.rounds`, NaN in R5) als Kontrollfelder.
     Kontrollen landen in `dump["_checks"]`.
     """
     import numpy as np
@@ -466,7 +471,11 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                     dump["margin_now"].append(m_now_np)
                     if is_margin_net:
                         heads = named_outputs(model, outp)
-                        logits = heads["margin_logits"].float()
+                        # par.4k A1: `margin_leaf_logits` sind die Logits, die `value`/
+                        # `value_p`/`value_eu` lesen (Block der Runde in R1-R4); damit gelten
+                        # margin_dist, eu_calc und margin_nll fuer den Wert der SUCHE.
+                        # Ohne Rundenbloecke (und in A2) der Hauptausgang wie bisher.
+                        logits = heads.get("margin_leaf_logits", heads["margin_logits"]).float()
                         probs = torch.softmax(logits, dim=-1)
                         ks = model.margin_k_range.to(device).float().view(1, -1)
                         resid = bool(int(model.margin_residual.item()))
@@ -474,6 +483,31 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                         dump["value_eu"].append(v_eu_net.cpu().numpy())
                         dump["value_p"].append(heads["value_p"].float().view(-1).cpu().numpy())
                         dump["margin_dist"].append(probs.cpu().numpy().astype(np.float16))
+                        if "margin_round_logits" in heads:
+                            # par.4k A1/A2, Kontrollfelder: Hauptausgang (A1 unter *_main, A2
+                            # ist er selbst `value_p`/`value_eu`) und der Block der Zeilen-Runde
+                            # (Runde aus dem Datensatz, `ds.rounds`; NaN in R5).
+                            vp_main = heads.get("value_p_main", heads["value_p"]).float().view(-1)
+                            veu_main = heads.get("value_eu_main", heads["value_eu"]).float().view(-1)
+                            dump["value_p_main"].append(vp_main.cpu().numpy())
+                            dump["value_eu_main"].append(veu_main.cpu().numpy())
+                            bp, beu = model.margin_round_values(heads["margin_round_logits"].float(),
+                                                                states)
+                            nbk = bp.shape[1]
+                            rr = rounds.long()
+                            in_blk = (rr >= 1) & (rr <= nbk)
+                            pick = (rr - 1).clamp(0, nbk - 1).view(-1, 1)
+                            nan_t = torch.full((n_b,), float("nan"), device=device)
+                            dump["value_p_block"].append(torch.where(
+                                in_blk, bp.gather(1, pick).view(-1), nan_t).cpu().numpy())
+                            dump["value_eu_block"].append(torch.where(
+                                in_blk, beu.gather(1, pick).view(-1), nan_t).cpu().numpy())
+                            chk = dump["_checks"]
+                            r_flat = model.round_from_flat(states).view(-1).long()
+                            chk["round_flat_vs_dataset_mismatch"] = chk.get(
+                                "round_flat_vs_dataset_mismatch", 0) + int((r_flat != rr).sum().item())
+                            chk["round_flat_vs_dataset_compared"] = chk.get(
+                                "round_flat_vs_dataset_compared", 0) + n_b
                         if b_m_now is not None:
                             m_now_d = b_m_now.reshape(-1, 1).to(device).float()
                             x = ks + m_now_d if resid else ks.expand(n_b, -1)
@@ -958,7 +992,11 @@ def main() -> int:
         # 7b. Datei-Durchgang
         dump = ({k: [] for k in ("p_win", "outcome", "round", "mask_vw", "file_index",
                                  "margin_eff_final", "margin_now", "value_eu", "value_p",
-                                 "eu_calc", "margin_nll", "margin_dist")}
+                                 "eu_calc", "margin_nll", "margin_dist",
+                                 # par.4k A1/A2, nur bei Netzen mit Rundenbloecken befuellt
+                                 # (leere Listen werden nicht gespeichert):
+                                 "value_p_main", "value_eu_main", "value_p_block",
+                                 "value_eu_block")}
                 if args.dump_predictions else None)
         pf = per_file_pass(train_mod, model, ds, ranges, enc, device, recipe, args.batch_size,
                            label, dump=dump)
@@ -980,6 +1018,10 @@ def main() -> int:
                       f"{dump_checks['eu_net_vs_calc_max_abs']:.2e}, m_now Flachvektor != "
                       f"Datensatz {dump_checks['m_now_flat_vs_dataset_mismatch']} von "
                       f"{dump_checks['m_now_flat_vs_dataset_compared']}", flush=True)
+            if dump_checks.get("round_flat_vs_dataset_compared"):
+                print(f"   [{label}] Rundenbloecke: Runde Flachvektor != Datensatz "
+                      f"{dump_checks['round_flat_vs_dataset_mismatch']} von "
+                      f"{dump_checks['round_flat_vs_dataset_compared']}", flush=True)
         per_file_all[str(cp)] = pf
         for lname, names in lists.items():
             pl = pooled(pf, names)

@@ -203,6 +203,7 @@ from neural_net import (
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
+    MARGIN_ROUND_BLOCK_MODES,
 )
 # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
 # Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
@@ -210,8 +211,13 @@ from margin_thresholds import MARGIN_THRESHOLDS, initial_log_scale, margin_thres
 from file_cache_key import _final_margin_key
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
 from file_cache_key import _margin_dist_key
-from margin_dist import margin_dist_loss
-from config import MARGIN_K_MIN, MARGIN_K_MAX
+from margin_dist import margin_dist_loss, margin_dist_loss_by_round, margin_round_block_loss
+from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_INDEX,
+                    FLAT_ROUND_SCALE)
+# par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
+from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
+# Literal im argparse-Block (tools/tests/source_parser.py baut den Parser ohne Importe).
+assert LOSS_WEIGHTING_MODES == ("fixed", "uncertainty_heads", "uncertainty_heads_rounds")
 
 
 # ── Lauf-Manifest + Korpus-Log (#64 Teil 2, Phase 2b, 2026-07-22) ───────────
@@ -430,6 +436,14 @@ class LossSetup:
     # `final_margin`, vor dem Wertgewicht), und der Wertverlust ist die
     # Kreuzentropie ueber die Margin-Bereiche.
     margin_dist: object = None
+    # par.4k (`--loss-weighting`, loss_weighting.py): `UncertaintyLossWeights` oder
+    # None = fixed. Bei None bleibt die Verlustsumme Operation fuer Operation die
+    # bisherige (Handgewichte value_weight/points_weight).
+    loss_weights: object = None
+    # Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k, `--margin-round-blocks`):
+    # "none" = Bestand (kein Blockverlust, Summe Operation fuer Operation die bisherige),
+    # sonst Verlust der vier abgekoppelten Rundenbloecke mit Gewicht `value_weight` je Block.
+    margin_round_blocks: str = "none"
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup) -> dict:
@@ -445,6 +459,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
     t_opp_pointsloss = 0  # Task #28: nur != 0 relevant, wenn opp_points_head aktiv
     t_rankingloss = 0  # Task #35b: nur != 0 relevant, wenn ranking_loss_weight>0
     t_marginloss = 0  # E2-Arm: nur != 0 relevant, wenn --margin-thresholds aktiv
+    t_round_block_loss = 0  # A1/A2: nur != 0 relevant, wenn --margin-round-blocks aktiv
 
     for _batch_idx, _batch in enumerate(dataloader):
         if mem_log_every and _batch_idx % mem_log_every == 0:
@@ -682,9 +697,26 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             _rw_m = rw
             if s_value_sub is not None:
                 _rw_m = s_value_sub if rw is None else rw * s_value_sub
-            v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
-                                         s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
-                                         side_mix=s_margin_mix)
+            if loss_setup.loss_weights is not None and loss_setup.loss_weights.per_round:
+                # par.4k selbstregelnd je Runde: Verlust je Runde (gleiche Maske, Beimischung
+                # und Stichprobe); `v_loss` ist das Gesamtmittel daraus, nur fuers Logging.
+                v_loss_r, v_w_r = margin_dist_loss_by_round(
+                    _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
+                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix)
+                v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
+            else:
+                v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
+                                             s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
+                                             side_mix=s_margin_mix)
+            # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
+            # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
+            # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
+            # rechnen auf `shared.detach()` -- kein Gradient in den Rumpf.
+            if loss_setup.margin_round_blocks != "none":
+                rb_loss_r, _ = margin_round_block_loss(
+                    _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
+                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix)
+                rb_loss = rb_loss_r.sum()
         elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
             # Task #34 Audit 2026-08-05 (`--wdl-hard-only`): `values_wdl`
@@ -788,16 +820,33 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             ranking_loss, _rk_acc, _rk_n = _pairwise_ranking_loss(
                 pred_p, s_rank_ids, s_rank_q, s_rank_mask)
 
-        loss = (p_loss + loss_setup.value_weight * v_loss
-                + loss_setup.points_weight * points_loss
-                + loss_setup.points_weight * opp_loss
-                + loss_setup.ranking_loss_weight * ranking_loss)
+        _lw = loss_setup.loss_weights
+        if _lw is None:
+            loss = (p_loss + loss_setup.value_weight * v_loss
+                    + loss_setup.points_weight * points_loss
+                    + loss_setup.points_weight * opp_loss
+                    + loss_setup.ranking_loss_weight * ranking_loss)
+        else:
+            # par.4k selbstregelnd: je Kopf exp(-s) L + s/2 (loss_weighting.py), Policy
+            # und Ranking (Policy-Hilfsterm) mit festem Gewicht. Gegnerpunkte nur, wenn der
+            # Kopf existiert (sonst zoege L = 0 das s ohne Grenze nach unten).
+            if _lw.per_round:
+                _v_term = _lw.value_rounds_term(v_loss_r, v_w_r)
+            else:
+                _v_term = _lw.head_term("value", v_loss)
+            loss = (p_loss + _v_term + _lw.head_term("points", points_loss)
+                    + loss_setup.ranking_loss_weight * ranking_loss)
+            if "opp_points" in _lw.head_names:
+                loss = loss + _lw.head_term("opp_points", opp_loss)
         # E2-Arm: Gewicht relativ zum Wertverlust (value_weight *
         # margin_threshold_weight), damit 1.0 heisst "so schwer wie der
         # bestehende Wertterm". Nur mit Knopf addiert -- ohne bleibt die
         # Summe Operation fuer Operation die bisherige.
         if loss_setup.margin_log_scale is not None:
             loss = loss + (loss_setup.value_weight * loss_setup.margin_threshold_weight) * margin_loss
+        # A1/A2: Blockverlust nur mit Knopf addiert (ohne bleibt die Summe die bisherige).
+        if loss_setup.margin_round_blocks != "none":
+            loss = loss + loss_setup.value_weight * rb_loss
         loss.backward()
         optimizer.step()
 
@@ -811,8 +860,10 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             t_rankingloss += ranking_loss.item()
         if loss_setup.margin_log_scale is not None:
             t_marginloss += margin_loss.item()
+        if loss_setup.margin_round_blocks != "none":
+            t_round_block_loss += rb_loss.item()
 
-    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_rankingloss": t_rankingloss, "t_marginloss": t_marginloss}
+    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_rankingloss": t_rankingloss, "t_marginloss": t_marginloss, "t_round_block_loss": t_round_block_loss}
 
 
 def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tuple:
@@ -854,6 +905,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
     epoch_val_ranking_acc = None  # Task #35b: rein deskriptiv, siehe val_ranking_acc_history
     epoch_val_brier = None  # Task #34: arm-uebergreifend vergleichbare Kalibrierungskennzahl
     epoch_val_margin_loss = None  # E2-Arm: rein deskriptiv, NICHT Teil von val_combined
+    epoch_val_round_blocks = None  # A1/A2 (par.4k): rein deskriptiv, nur mit Knopf
     if val_dataloader is not None:
         model.eval()
         val_margin_loss_sum, val_margin_w = 0.0, 0.0  # E2-Arm, nur mit Knopf befuellt
@@ -864,6 +916,11 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
         pts_sum, pts_sumsq, pts_sqerr_sum, n_pts = 0.0, 0.0, 0.0, 0
         opp_sum, opp_sumsq, opp_sqerr_sum, n_opp = 0.0, 0.0, 0.0, 0
         brier_sqerr_sum, n_brier = 0.0, 0  # Task #34
+        # A1/A2 (par.4k): Summen je Block (R1..R4), nur mit --margin-round-blocks befuellt.
+        _nb = MARGIN_ROUND_BLOCKS
+        rb_val_loss_sum = torch.zeros(_nb, dtype=torch.float64)
+        rb_val_w = torch.zeros(_nb, dtype=torch.float64)
+        rb_brier_block, rb_brier_main, rb_brier_n = [0.0] * _nb, [0.0] * _nb, [0] * _nb
         with torch.no_grad():
             for _v_batch in val_dataloader:
                 # E2-Arm: Endmarge als letztes Element abtrennen (wie im
@@ -970,6 +1027,36 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                     v_v_loss, _ = margin_dist_loss(_vheads["margin_logits"], v_margin_eff,
                                                    v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
                                                    _m_resid, v_rw, side_mix=v_margin_mix)
+                    # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
+                    # val_combined): Val-Verlust wie im Training und Brier des Blocks
+                    # gegen den Hauptausgang derselben Runde. Brier-Maske wie
+                    # `epoch_val_brier` (wdl_outcome >= 0, ohne Wertgewicht), Blattwert
+                    # nach `margin_leaf_mode` wie `value`.
+                    if loss_setup.margin_round_blocks != "none":
+                        _rb_l, _rb_w = margin_round_block_loss(
+                            _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
+                            v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
+                            side_mix=v_margin_mix)
+                        rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
+                        rb_val_w += _rb_w.double().cpu()
+                        _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
+                                                             v_states)
+                        _leaf_p = int(model.margin_leaf_mode) == 0
+                        _bv = _bp if _leaf_p else _be                              # [B, 4]
+                        # Hauptausgang: in A1 unter *_main (value_p/value_eu lesen dort
+                        # die Bloecke), in A2 unter value_p/value_eu selbst.
+                        _key = "value_p" if _leaf_p else "value_eu"
+                        _mv = _vheads.get(_key + "_main", _vheads[_key])
+                        _out = v_wdl_outcome.view(-1)
+                        _okm = (_out >= 0.0)
+                        _rr = v_rounds.to(device).view(-1).long()
+                        for _i in range(_bv.shape[1]):
+                            _sel = _okm & (_rr == _i + 1)
+                            if bool(_sel.any()):
+                                _y = _out[_sel].clamp(min=0.0)
+                                rb_brier_block[_i] += float(((_bv[_sel, _i] - _y) ** 2).double().sum())
+                                rb_brier_main[_i] += float(((_mv.view(-1)[_sel] - _y) ** 2).double().sum())
+                                rb_brier_n[_i] += int(_sel.sum())
                 elif v_pred_value_wdl_logits is not None:
                     v_logit_diff = v_pred_value_wdl_logits[:, 1] - v_pred_value_wdl_logits[:, 0]
                     v_wdl_target = v_targets_v_wdl.view(-1)
@@ -1121,8 +1208,39 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
         epoch_val_points_r2 = _r2(pts_sum, pts_sumsq, pts_sqerr_sum, n_pts)
         epoch_val_opp_points_r2 = _r2(opp_sum, opp_sumsq, opp_sqerr_sum, n_opp)
         epoch_val_brier = brier_sqerr_sum / n_brier if n_brier > 0 else None
+        if loss_setup.margin_round_blocks != "none":
+            # Je Block r = Runde r: n = Zeilen der Runde mit wdl_outcome >= 0, Einheit
+            # mittlerer quadratischer Fehler je Zustand; None ohne Zeile.
+            epoch_val_round_blocks = {
+                "rounds": [i + 1 for i in range(_nb)],
+                "brier_block": [rb_brier_block[i] / rb_brier_n[i] if rb_brier_n[i] else None
+                                for i in range(_nb)],
+                "brier_main": [rb_brier_main[i] / rb_brier_n[i] if rb_brier_n[i] else None
+                               for i in range(_nb)],
+                "n_brier": list(rb_brier_n),
+                "val_loss_block": [float(rb_val_loss_sum[i] / rb_val_w[i]) if rb_val_w[i] > 0
+                                   else None for i in range(_nb)],
+            }
 
-    return {"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_margin_loss": epoch_val_margin_loss}
+    return {"epoch_val_round_blocks": epoch_val_round_blocks,"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_margin_loss": epoch_val_margin_loss}
+
+
+def check_round_fields(dataset, val_dataset=None):
+    """par.4k A1/A2: Block r lernt aus Zeilen mit `rounds` == r; in A1 waehlt der Graph den
+    Block ueber die Runde im Flachvektor (`config.FLAT_ROUND_INDEX`). Beide muessen
+    uebereinstimmen, und es darf keine Zeile ausserhalb 1..5 geben (sie fiele still aus
+    jedem Block heraus). Abbruch mit Meldung, sonst None."""
+    for ds_name, ds in (("Trainingssatz", dataset), ("Val-Satz", val_dataset)):
+        if ds is None:
+            continue
+        r_all = ds.rounds.view(-1).long()
+        if bool(((r_all < 1) | (r_all > 5)).any()):
+            sys.exit(f"❌ --margin-round-blocks: Runden ausserhalb 1..5 im {ds_name}.")
+        r_flat = torch.round(ds.states[:, FLAT_ROUND_INDEX].float() * FLAT_ROUND_SCALE).long()
+        n_bad = int((r_flat != r_all).sum())
+        if n_bad:
+            sys.exit(f"❌ --margin-round-blocks: Runde im Flachvektor != Feld rounds in {n_bad:,} "
+                     f"Zeilen ({ds_name}; config.FLAT_ROUND_INDEX pruefen).")
 
 
 def parse_lambda_by_round(spec):
@@ -1242,6 +1360,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           overwrite_model=False, recipe_info=None,
           margin_thresholds=False, margin_threshold_weight=1.0,
           margin_target="rest", margin_leaf_mode="p", margin_value_subsample_q=1.0,
+          margin_value_subsample_q_by_round=None, loss_weighting="fixed",
+          margin_round_blocks="none",
           weight_average="none", weight_average_decay=0.75,
           weight_average_from_epoch=2, weight_average_select="final",
           entity_d_model=48, entity_layers=2, entity_heads=4):
@@ -1343,6 +1463,28 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                  "sie ein Fehler.")
     if value_head != "margin" and float(margin_value_subsample_q) != 1.0:
         sys.exit("❌ --margin-value-subsample-q gilt nur mit --value-head margin (M1c, par.4j).")
+    # q je Runde (par.4j, Nutzer 2026-12-01): "R1..R5" als Komma-Liste, schliesst ein skalares q < 1 aus.
+    if margin_value_subsample_q_by_round is not None:
+        if isinstance(margin_value_subsample_q_by_round, str):
+            margin_value_subsample_q_by_round = [float(x) for x in margin_value_subsample_q_by_round.split(",")]
+        margin_value_subsample_q_by_round = [float(x) for x in margin_value_subsample_q_by_round]
+        if value_head != "margin":
+            sys.exit("❌ --margin-value-subsample-q-by-round gilt nur mit --value-head margin.")
+        if float(margin_value_subsample_q) != 1.0:
+            sys.exit("❌ --margin-value-subsample-q und --margin-value-subsample-q-by-round schliessen sich aus.")
+        if len(margin_value_subsample_q_by_round) != 5 or not all(
+                0.0 < x <= 1.0 for x in margin_value_subsample_q_by_round):
+            sys.exit(f"❌ --margin-value-subsample-q-by-round braucht 5 Werte in (0, 1], nicht "
+                     f"{margin_value_subsample_q_by_round!r}.")
+    # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte. Je Runde nur
+    # mit Margin-Kopf (dort liegt der Wertverlust je Zeile vor); E2 haengt mit festem
+    # Faktor am Wertgewicht und bleibt darum beim Bestand.
+    if loss_weighting not in LOSS_WEIGHTING_MODES:
+        sys.exit(f"❌ --loss-weighting {loss_weighting!r} unbekannt (erlaubt: {LOSS_WEIGHTING_MODES}).")
+    if loss_weighting == "uncertainty_heads_rounds" and value_head != "margin":
+        sys.exit("❌ --loss-weighting uncertainty_heads_rounds gilt nur mit --value-head margin (par.4k).")
+    if loss_weighting != "fixed" and margin_thresholds:
+        sys.exit("❌ --loss-weighting und --margin-thresholds schliessen sich aus.")
     if value_head == "margin":
         if margin_thresholds:
             sys.exit("❌ --value-head margin und --margin-thresholds schliessen sich aus.")
@@ -1351,6 +1493,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if margin_target not in ("rest", "end") or margin_leaf_mode not in ("p", "eu"):
             sys.exit(f"❌ --margin-target {margin_target!r} / --margin-leaf-mode "
                      f"{margin_leaf_mode!r} ungueltig.")
+    # Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k): Rundenbloecke des Margin-Kopfs.
+    # Nur mit Margin-Kopf; nur mit --loss-weighting fixed (eine Aenderung je Arm, "NICHT auf
+    # 'selbstregelnd je Runde' gestapelt"; die Bloecke haetten dort kein eigenes s, ihr
+    # Gewicht hinge am festen value_weight neben einem gelernten Hauptgewicht -- nicht
+    # gebaut und nicht geprueft); Kaltstart (par.4k), bei 'feed' passte der Eingang des
+    # Hauptausgangs ohnehin nicht zu einem Checkpoint ohne Bloecke.
+    if margin_round_blocks not in MARGIN_ROUND_BLOCK_MODES:
+        sys.exit(f"❌ --margin-round-blocks {margin_round_blocks!r} unbekannt (erlaubt: "
+                 f"{MARGIN_ROUND_BLOCK_MODES}).")
+    if margin_round_blocks != "none":
+        if value_head != "margin":
+            sys.exit("❌ --margin-round-blocks gilt nur mit --value-head margin (par.4k A1/A2).")
+        if loss_weighting != "fixed":
+            sys.exit("❌ --margin-round-blocks laeuft nur mit --loss-weighting fixed (par.4k: A1/A2 "
+                     "je gegen die Basis, nicht auf 'selbstregelnd' gestapelt; Kombination nicht gebaut).")
+        if load_version:
+            sys.exit("❌ --margin-round-blocks: Warmstart (--load) nicht vorgesehen (par.4k: Kaltstart; "
+                     "bei 'feed' passt der Eingang des Hauptausgangs ohnehin nicht).")
     # PREREG_ownership_corpus.md §3.4: additiver Datei-Zugang, hart validiert
     # WIE die anderen CLI-Args oben -- ein Tippfehler im Pfad soll sofort
     # abbrechen, nicht still 0 zusaetzliche Dateien finden.
@@ -1637,6 +1797,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _cli_args.update({"margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode,
                           "margin_k_range": [MARGIN_K_MIN, MARGIN_K_MAX],
                           "margin_value_subsample_q": float(margin_value_subsample_q)})
+        if margin_value_subsample_q_by_round is not None:
+            _cli_args["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+    # par.4k: nur wenn gesetzt (fixed laesst die Manifest-Schluessel aller Laeufe unveraendert).
+    if loss_weighting != "fixed":
+        _cli_args["loss_weighting"] = loss_weighting
+    # par.4k A1/A2: nur wenn gesetzt (none laesst die Manifest-Schluessel aller Laeufe unveraendert).
+    if margin_round_blocks != "none":
+        _cli_args["margin_round_blocks"] = margin_round_blocks
     write_train_manifest(version_name, _cli_args, corpus_composition(_manifest_files), _run_timestamp,
                           policy_carriers=policy_carrier_report(_manifest_files, _SELFPLAY_FILENAME_RE),
                           recipe=_recipe_block)
@@ -1943,6 +2111,16 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _margin_kwargs = ({"margin_k_min": MARGIN_K_MIN, "margin_k_max": MARGIN_K_MAX,
                        "margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode}
                       if value_head == "margin" else {})
+    # par.4k A1/A2: nur mit Knopf (ohne bleibt der Konstruktoraufruf der bisherige).
+    if margin_round_blocks != "none":
+        _margin_kwargs["margin_round_blocks"] = margin_round_blocks
+        check_round_fields(dataset, val_dataset)
+        _rb_desc = ("A1: Suche liest in R1-R4 den Block der Runde, in R5 den Hauptausgang"
+                    if margin_round_blocks == "leaf" else
+                    "A2: Hauptausgang liest die vier Rundenverteilungen")
+        print(f"🧪 par.4k: Rundenbloecke R1..R4 '{margin_round_blocks}' ({_rb_desc}), Bloecke auf "
+              f"abgekoppelten Rumpf-Features, Gewicht value_weight je Block; Runde im "
+              f"Flachvektor == rounds geprueft.", flush=True)
     if model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
@@ -2053,10 +2231,35 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # desselben Adam mit derselben LR (und damit demselben Scheduler). Ohne
     # Knopf: exakt der bisherige Aufruf.
     margin_log_scale = None
+    # par.4k (`--loss-weighting`): die s je Kopf (und je Runde) sind ebenfalls kein
+    # Modellteil, sondern eine eigene Parametergruppe desselben Adam, ohne weight
+    # decay (Adam hier ohnehin ohne), mit derselben LR und damit demselben Scheduler
+    # (Muster E2). Start: s = -ln(Handgewicht), s_r = 0 (loss_weighting.py).
+    loss_weights = None
+    if loss_weighting != "fixed":
+        _lw_init = {"value": float(value_weight if value_weight is not None else VALUE_WEIGHT),
+                    "points": float(points_weight if points_weight is not None else POINTS_WEIGHT)}
+        if opp_points_head:
+            _lw_init["opp_points"] = _lw_init["points"]
+        loss_weights = UncertaintyLossWeights(
+            _lw_init, per_round=(loss_weighting == "uncertainty_heads_rounds"), device=device)
+        if loss_weights.per_round:
+            # Der Verlust je Runde zaehlt nur Runden 1..5; andere Zeilen fielen still heraus.
+            _r_all = dataset.rounds.view(-1).long()
+            if bool(((_r_all < 1) | (_r_all > 5)).any()):
+                sys.exit("❌ --loss-weighting uncertainty_heads_rounds: Runden ausserhalb 1..5 im "
+                         "Trainingssatz.")
+        print(f"   Verlustgewichte: {loss_weighting} (par.4k), Start exp(-s) = "
+              f"{ {k: round(v, 4) for k, v in _lw_init.items()} }"
+              + (", je Runde s_r = 0" if loss_weights.per_round else ""), flush=True)
     if margin_thresholds:
         margin_log_scale = initial_log_scale(device)
         optimizer = optim.Adam([{"params": list(model.parameters())},
                                 {"params": [margin_log_scale]}], lr=effective_lr)
+    elif loss_weights is not None:
+        optimizer = optim.Adam([{"params": list(model.parameters())},
+                                {"params": loss_weights.parameters(), "weight_decay": 0.0}],
+                               lr=effective_lr)
     else:
         optimizer = optim.Adam(model.parameters(), lr=effective_lr)
 
@@ -2263,6 +2466,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_threshold_weight=(margin_threshold_weight if margin_thresholds else 0.0),
         margin_dist=((MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
                      if value_head == "margin" else None),
+        loss_weights=loss_weights,
+        margin_round_blocks=margin_round_blocks,
     )
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
     # Alles, was die Schleife von Epoche zu Epoche traegt, steht in diesen
@@ -2310,7 +2515,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _resume_fingerprint["margin_leaf_mode"] = margin_leaf_mode
         if float(margin_value_subsample_q) != 1.0:  # M1c; q = 1 laesst den Abdruck wie bisher
             _resume_fingerprint["margin_value_subsample_q"] = float(margin_value_subsample_q)
+        if margin_value_subsample_q_by_round is not None:
+            _resume_fingerprint["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
         _resume_fingerprint["margin_k_range"] = [MARGIN_K_MIN, MARGIN_K_MAX]
+    # par.4k: nur mit Knopf im Fingerabdruck (Muster E2), Zwischenstaende von fixed-Laeufen passen.
+    if loss_weighting != "fixed":
+        _resume_fingerprint["loss_weighting"] = loss_weighting
+    # par.4k A1/A2: nur mit Knopf (Muster E2), Zwischenstaende ohne Bloecke bleiben fortsetzbar.
+    if margin_round_blocks != "none":
+        _resume_fingerprint["margin_round_blocks"] = margin_round_blocks
     # Code-Review 2 (2026-10-02) Befund 6: diese Knoepfe aendern Verlust oder Kopfform, standen aber
     # nicht im Fingerabdruck -- ein Resume mit geaenderten Verlust-Knoepfen blieb unbemerkt. Nach dem
     # E2-Muster nur, wenn sie vom Default abweichen: Zwischenstaende von Laeufen mit Defaults bleiben
@@ -2352,6 +2565,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             # dass der Zwischenstand aus einem E2-Lauf stammt.
             with torch.no_grad():
                 margin_log_scale.copy_(_resume["margin_log_scale"].to(device))
+        if loss_weights is not None:
+            # par.4k: Stand der s; der Fingerabdruck garantiert denselben Arm.
+            loss_weights.load_state_dict(_resume["loss_weights"])
         if lr_scheduler is not None and _resume.get("lr_scheduler_state") is not None:
             lr_scheduler.load_state_dict(_resume["lr_scheduler_state"])
         for _k, _lst in _resume_lists.items():
@@ -2391,7 +2607,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # M1c (par.4j): Stichprobe der Zustaende je Partie fuer den Margin-Wertverlust,
         # je Epoche neu aus (Partie, Epoche, Seed). Bei q = 1 kein Aufruf: Batch-Tupel
         # und Verlust bleiben bitgleich zum Bestand.
-        if value_head == "margin" and float(margin_value_subsample_q) < 1.0:
+        if value_head == "margin" and margin_value_subsample_q_by_round is not None:
+            _sub_frac = dataset.set_value_subsample_epoch_by_round(
+                margin_value_subsample_q_by_round, epoch, 0 if seed is None else int(seed))
+            print(f"🧪 q je Runde: Epoche {epoch + 1}, Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
+                  f"Trainingszeilen (R1..R5 = {margin_value_subsample_q_by_round}, "
+                  f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
+        elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:
             _sub_frac = dataset.set_value_subsample_epoch(
                 float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))
             print(f"🧪 M1c: Epoche {epoch + 1}, Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
@@ -2442,6 +2664,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_val_ranking_acc = _v["epoch_val_ranking_acc"]
         epoch_val_brier = _v["epoch_val_brier"]
         epoch_val_margin_loss = _v["epoch_val_margin_loss"]  # E2-Arm, None ohne Knopf
+        epoch_val_round_blocks = _v["epoch_val_round_blocks"]  # A1/A2, None ohne Knopf
         val_ploss_history.append(epoch_val_ploss)
         val_vloss_history.append(epoch_val_vloss)
         val_pointsloss_history.append(epoch_val_pointsloss)
@@ -2660,6 +2883,28 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _epoch_entry["margin_scale_points"] = _scales
             _vm_s = f"{epoch_val_margin_loss:.4f}" if epoch_val_margin_loss is not None else "n/a"
             margin_str = f" | Margen: {epoch_marginloss:.4f} / Val {_vm_s} / Skala {_scales}"
+        # par.4k: gelernte Gewichte exp(-s) am Epochenende, NUR mit Knopf (sonst bleibt der
+        # Eintrag der bisherige); dazu die rohen s. Je Runde: wirksames Wertgewicht
+        # exp(-(s_v + s_r)) unter `value_by_round`.
+        if loss_weights is not None:
+            _lw_now = loss_weights.weights()
+            _epoch_entry["loss_weights"] = _lw_now
+            _epoch_entry["loss_log_vars"] = loss_weights.log_vars()
+            print(f"⚖️  Epoche {epoch + 1}: gelernte Verlustgewichte exp(-s) = "
+                  + ", ".join(f"{k}={[round(x, 4) for x in v] if isinstance(v, list) else round(v, 4)}"
+                              for k, v in _lw_now.items()), flush=True)
+        # par.4k A1/A2: Trainingsverlust der Bloecke (Summe der vier Rundenmittel, je Batch
+        # gemittelt) und Val-Brier/-Verlust je Block gegen den Hauptausgang derselben Runde,
+        # NUR mit Knopf (sonst bleibt der Eintrag der bisherige).
+        if margin_round_blocks != "none":
+            _epoch_entry["round_block_loss"] = _t["t_round_block_loss"] / n_batches
+            _epoch_entry["round_blocks_val"] = epoch_val_round_blocks
+            if epoch_val_round_blocks is not None:
+                def _fmt(xs):
+                    return [round(x, 5) if x is not None else None for x in xs]
+                print(f"🧩 Epoche {epoch + 1}: Val-Brier je Runde R1-R4 Block "
+                      f"{_fmt(epoch_val_round_blocks['brier_block'])} / Hauptausgang "
+                      f"{_fmt(epoch_val_round_blocks['brier_main'])}", flush=True)
         # par.16: drei Zusatzfelder NUR mit Knopf; vor --weight-average-from-epoch None.
         avg_str = ""
         if weight_averager is not None:
@@ -2750,6 +2995,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if margin_log_scale is not None:
                 # E2-Arm: Rundenskalen gehoeren nicht zum Modell, also eigens sichern.
                 _rs["margin_log_scale"] = margin_log_scale.detach().cpu().clone()
+            if loss_weights is not None:
+                # par.4k: die s gehoeren nicht zum Modell, also eigens sichern.
+                _rs["loss_weights"] = loss_weights.state_dict()
             if weight_averager is not None:
                 # par.16: das Mittel ist Zustand des Laufs, nicht des Modells.
                 _rs["weight_average"] = weight_averager.state()
@@ -3091,6 +3339,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # bisherige). Die Skalen sind der Endstand; `_best`/`_brierbest` erben das
     # Feld per dict(checkpoint) -- ihr Epochenstand steht im Manifest
     # (epoch_history, margin_scale_points).
+    if loss_weights is not None:
+        # par.4k: Endstand der s und Gewichte exp(-s), nur mit Knopf (Dokumentationsfeld;
+        # `_best`/`_brierbest` erben es per dict(checkpoint), ihr Epochenstand steht im
+        # Manifest unter epoch_history[].loss_weights).
+        checkpoint["loss_weighting"] = {"mode": loss_weighting,
+                                        "log_vars": loss_weights.log_vars(),
+                                        "weights": loss_weights.weights()}
     if value_head == "margin":
         # Ast M: Dokumentationsfeld; massgeblich sind die Puffer im state_dict
         # (`neural_net.margin_head_kwargs_from_state`).
@@ -3098,6 +3353,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                      "k_range": [MARGIN_K_MIN, MARGIN_K_MAX]}
         if float(margin_value_subsample_q) != 1.0:
             checkpoint["margin_dist"]["value_subsample_q"] = float(margin_value_subsample_q)
+        if margin_value_subsample_q_by_round is not None:
+            checkpoint["margin_dist"]["value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        # par.4k A1/A2: Dokumentationsfeld; massgeblich ist der Puffer `margin_round_mode`.
+        if margin_round_blocks != "none":
+            checkpoint["margin_dist"]["round_blocks"] = margin_round_blocks
     if margin_log_scale is not None:
         checkpoint["margin_thresholds"] = {
             "thresholds_points": list(MARGIN_THRESHOLDS),
@@ -3751,6 +4011,30 @@ if __name__ == "__main__":
                              "deterministisch aus (Partie, Epoche, Seed), jede Epoche neu; Partien aus "
                              "der Zeilenreihenfolge rekonstruiert (margin_dist.reconstruct_game_index). "
                              "Keine Hochskalierung der Gewichte. 1.0 = Bestand (bitgleich).")
+    parser.add_argument("--margin-value-subsample-q-by-round", dest="margin_value_subsample_q_by_round",
+                        type=str, default=None,
+                        help="q je Runde (par.4j), Komma-Liste R1..R5 in (0, 1], z. B. "
+                             "'0.25,0.25,0.5,1,1'; gezogen je (Partie, Runde). Schliesst "
+                             "--margin-value-subsample-q < 1 aus. Ungesetzt = Bestand.")
+    parser.add_argument("--loss-weighting", dest="loss_weighting", type=str, default="fixed",
+                        choices=["fixed", "uncertainty_heads", "uncertainty_heads_rounds"],
+                        help="par.4k (PREREG_entity_value_target.md): 'fixed' = Handgewichte "
+                             "(Bestand, bitgleich); 'uncertainty_heads' = je Kopf (Wert, Punkte, "
+                             "Gegnerpunkte) ein lernbares s, Term exp(-s) L + s/2 (Kendall et al. "
+                             "2018), Start s = -ln(Handgewicht), Policy fest 1; "
+                             "'uncertainty_heads_rounds' = zusaetzlich je Runde 1..5 ein s_r fuer den "
+                             "Margin-Wertverlust (nur --value-head margin), Start 0. Gelernte "
+                             "Gewichte je Epoche in epoch_history[].loss_weights.")
+    parser.add_argument("--margin-round-blocks", dest="margin_round_blocks", type=str, default="none",
+                        choices=["none", "leaf", "feed"],
+                        help="Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k), nur mit "
+                             "--value-head margin und --loss-weighting fixed: vier vom Rumpf "
+                             "abgekoppelte Ausgabebloecke des Margin-Kopfs fuer R1..R4, Block r "
+                             "lernt nur aus Zeilen der Runde r (Ziel, Maske, Beimischung, Stichprobe "
+                             "wie der Hauptausgang, Gewicht value_weight). 'leaf' (A1): `value` liest "
+                             "in R1-R4 den Block der Runde, in R5 den Hauptausgang; 'feed' (A2): der "
+                             "Hauptausgang bekommt die vier Rundenverteilungen (abgekoppelt) als "
+                             "Eingabe, `value` liest ihn ueberall. 'none' = Bestand (bitgleich).")
     parser.add_argument("--margin-leaf-mode", dest="margin_leaf_mode", type=str, default="p",
                         choices=["p", "eu"],
                         help="Ast M, nur mit --value-head margin: welcher Wert unter `value` "
@@ -3858,6 +4142,9 @@ if __name__ == "__main__":
           margin_threshold_weight=args.margin_threshold_weight,
           margin_target=args.margin_target, margin_leaf_mode=args.margin_leaf_mode,
           margin_value_subsample_q=args.margin_value_subsample_q,
+          margin_value_subsample_q_by_round=args.margin_value_subsample_q_by_round,
+          loss_weighting=args.loss_weighting,
+          margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,
           weight_average_decay=args.weight_average_decay,
           weight_average_from_epoch=args.weight_average_from_epoch,

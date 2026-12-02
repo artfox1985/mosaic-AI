@@ -134,6 +134,39 @@ class TestCacheKeyKnobsAreEnvCoupled(unittest.TestCase):
                             "'played' und der Bestand teilen sich einen "
                             "Schluessel -- zwei Datensaetze unter einem Namen.")
 
+    def test_chip_memory_knob_is_env_coupled_without_parameter(self):
+        """Ast C (par.4m), Weg (a): `MOSAIC_CHIP_MEMORY_FEATURES` hat KEINEN
+        Parameter in `window_cache_key`; die Funktion holt ihn selbst
+        (`file_cache_key._chip_memory_key`). Ein Aufrufer kann ihn also nicht
+        vergessen. `config` bindet die Breite beim Import und wird darum fuer
+        den Knopf-Fall neu geladen."""
+        import importlib
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+        import config
+        sig = inspect.signature(corpus_dataset.window_cache_key)
+        self.assertFalse([n for n in sig.parameters if "chip" in n.lower()],
+                         "Chip-Knopf als Parameter: Bringschuld statt Holschuld")
+        files = ["selfplay_test_a.pkl", "selfplay_test_b.pkl"]
+        kw = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
+        knobs = ("MOSAIC_CHIP_MEMORY_FEATURES", "MOSAIC_SUPPLY_DEMAND_FEATURES")
+        previous = {k: os.environ.get(k) for k in knobs}
+        try:
+            for k in knobs:
+                os.environ.pop(k, None)
+            importlib.reload(config)
+            without_env = corpus_dataset.window_cache_key("data", files, **kw).key
+            os.environ["MOSAIC_CHIP_MEMORY_FEATURES"] = "1"
+            importlib.reload(config)
+            with_env = corpus_dataset.window_cache_key("data", files, **kw).key
+        finally:
+            for k, v in previous.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+            importlib.reload(config)
+        self.assertNotEqual(without_env, with_env,
+                            "Chip-Knopf aendert den Fenster-Schluessel nicht")
+
 
 if __name__ == "__main__":
     unittest.main()

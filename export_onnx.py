@@ -15,6 +15,12 @@ Netzen (kein Mondkopf), `ownership` und `endgame_margin` gibt es nicht mehr --
 Alt-Checkpoints mit diesen Gewichten exportieren ohne sie (Hinweis beim Laden,
 `neural_net.drop_retired_head_keys`). Der flache Zweig (`MosaicNet`) ist
 entfernt; ein Flach-Checkpoint bricht mit Meldung ab.
+
+Ast M (PREREG_entity_value_target.md, Bau M2): `--margin-leaf-mode p|eu` stellt beim
+Margin-Kopf den Auslese-Puffer `margin_leaf_mode` vor dem Export um (`value` = 2 V - 1 mit
+V = P(x > 0) bzw. 0,5 + E[u], neural_net.py `_margin_value`). Der Puffer waehlt nur die
+Auslesung, die Gewichte bleiben unberuehrt. Ausgabe dann unter
+models/alphazero_<version>_leaf<mode>.onnx, das Bestands-ONNX bleibt liegen.
 """
 import sys
 import argparse
@@ -25,7 +31,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent / "engine" / "py"))
 from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         is_entity_state_dict, entity_hparams_from_state, MosaicEntityNet,
-                        checkpoint_model_kwargs, drop_retired_head_keys)
+                        checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES)
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -86,7 +92,8 @@ def load_state_checked(model, state: dict, allow_partial: bool, label: str) -> N
     model.load_state_dict(loadable, strict=False)
 
 
-def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = False) -> Path:
+def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = False,
+               margin_leaf_mode: str | None = None) -> Path:
     """Task #11 Phase 2 (M2.1): 2D-Zweig (`Mosaic2DNet`) -- ZWEI ONNX-Graph-
     Inputs (`planes` [batch,76,6,6], `state` [batch,708]), Reihenfolge Planes
     ZUERST (muss zu `net.rs::InputLayout::PlanesPlusFlat`/`detect_layout`
@@ -111,6 +118,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
                                 policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
         load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
         model.eval()
+        version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
         return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                                 in_size, hs, opset)
     planes_channels = state["conv.0.weight"].shape[1]
@@ -127,8 +135,24 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.
     load_state_checked(model, state, allow_partial_load, f"{version} (2d)")
     model.eval()
+    version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
     return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                             in_size, hs, opset)
+
+
+def _apply_margin_leaf_mode(model, version: str, margin_leaf_mode: str | None) -> str:
+    """Stellt den Auslese-Puffer des Margin-Kopfs um und gibt den Ausgabenamen zurueck.
+    None = Bestand (Name und Puffer unveraendert). Netz ohne Margin-Kopf: Abbruch."""
+    if margin_leaf_mode is None:
+        return version
+    if margin_leaf_mode not in MARGIN_LEAF_MODES:
+        raise SystemExit(f"❌ --margin-leaf-mode {margin_leaf_mode!r}, erlaubt: {MARGIN_LEAF_MODES}")
+    if not hasattr(model, "margin_leaf_mode"):
+        raise SystemExit(f"❌ {version}: kein Margin-Kopf, --margin-leaf-mode passt nicht.")
+    old = MARGIN_LEAF_MODES[int(model.margin_leaf_mode)]
+    model.margin_leaf_mode.fill_(MARGIN_LEAF_MODES.index(margin_leaf_mode))
+    print(f"🔁 Margin-Blattwert {old!r} -> {margin_leaf_mode!r} (nur Auslesung)")
+    return f"{version}_leaf{margin_leaf_mode}"
 
 
 def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers, in_size, hs,
@@ -182,7 +206,8 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
     return out
 
 
-def export(version: str, opset: int = 13, allow_partial_load: bool = False) -> Path:
+def export(version: str, opset: int = 13, allow_partial_load: bool = False,
+           margin_leaf_mode: str | None = None) -> Path:
     """`allow_partial_load` (Code-Review #18): Default False = ein Checkpoint,
     der nicht vollstaendig auf das Modell passt, wirft `PartialLoadError`
     statt mit Zufallskopf zu exportieren (siehe `load_state_checked`)."""
@@ -195,7 +220,7 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False) -> P
     if encoder != "2d":
         raise SystemExit(f"❌ {pth.name} ist ein Flach-Checkpoint (MosaicNet) -- der flache "
                          f"Encoder ist seit K7 (2026-11-30) entfernt.")
-    return _export_2d(version, ckpt, opset, allow_partial_load)
+    return _export_2d(version, ckpt, opset, allow_partial_load, margin_leaf_mode)
 
 
 if __name__ == "__main__":
@@ -208,8 +233,13 @@ if __name__ == "__main__":
                          "ueberzaehlige Schluessel) -- betroffene Teile starten dann ZUFAELLIG. "
                          "Nur fuer Alt-Checkpoints mit bekannt fehlenden Koepfen. Ohne das Flag: "
                          "Abbruch mit vollstaendiger Liste.")
+    ap.add_argument("--margin-leaf-mode", choices=list(MARGIN_LEAF_MODES), default=None,
+                    help="Margin-Kopf: Auslesung von `value` beim Export umstellen (p = P(x > 0), "
+                         "eu = 0,5 + E[u]); Ausgabe alphazero_<version>_leaf<mode>.onnx. "
+                         "Default: Bestand.")
     args = ap.parse_args()
     try:
-        export(args.version, args.opset, allow_partial_load=args.allow_partial_load)
+        export(args.version, args.opset, allow_partial_load=args.allow_partial_load,
+               margin_leaf_mode=args.margin_leaf_mode)
     except PartialLoadError as e:
         raise SystemExit(f"❌ {e}")

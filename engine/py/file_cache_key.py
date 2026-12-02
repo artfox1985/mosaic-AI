@@ -140,6 +140,20 @@ def _supply_demand_key() -> bool:
     return supply_demand_key()
 
 
+def _chip_memory_key() -> bool:
+    """Liest `MOSAIC_CHIP_MEMORY_FEATURES` fuer BEIDE Cache-Schluessel (Ast C).
+
+    `PREREG_entity_search_generations.md` par.4m: mit dem Knopf traegt jeder
+    Block 30 Flachwerte mehr (Chip-Gedaechtnis, `engine/src/chip_memory.rs`).
+    Muster `_supply_demand_key`: Marker versioniert die FORMEL (`_v1`), die
+    Gleichlauf-Pruefung `chip_memory_features.chip_memory_key` bricht ab, wenn
+    Knopf und `config.INPUT_SIZE` auseinanderlaufen. Nur ANGEHAENGT, wenn
+    gesetzt: alle vorhandenen Bloecke behalten ihren Schluessel.
+    """
+    from chip_memory_features import chip_memory_key
+    return chip_memory_key()
+
+
 def _aggr_own_q_eps_key() -> str | None:
     """Liest `MOSAIC_AGGR_OWN_Q_EPS` fuer BEIDE Cache-Schluessel (Klasse S).
 
@@ -618,6 +632,10 @@ def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _supply_demand_key():
         material += "|supplydemand_v1"
+    # Ast C (par.4m): Chip-Gedaechtnis im Flachvektor (`_chip_memory_key`). Nur
+    # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
+    if _chip_memory_key():
+        material += "|chipmemory_v1"
     # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
     # asymmetrischen Records. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
     # vorhandenen Blocks bleibt.

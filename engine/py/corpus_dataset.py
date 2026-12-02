@@ -789,6 +789,12 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _supply_demand_key
     if _supply_demand_key():
         cache_key_material += "+supplydemand_v1"
+    # Ast C (PREREG_entity_search_generations.md par.4m): Chip-Gedaechtnis, 30 Werte
+    # ganz hinten im Flachvektor. Steht auch im BLOCK-Schluessel
+    # (`file_cache_key._chip_memory_key`). Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _chip_memory_key
+    if _chip_memory_key():
+        cache_key_material += "+chipmemory_v1"
     # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
     # asymmetrischen Records (`asymmetric_policy_masked`). Stehen auch im
     # BLOCK-Schluessel (`file_cache_key._aggr_own_q_eps_key`,
@@ -2480,6 +2486,19 @@ class MosaicDataset(Dataset):
         p_root = torch.where(has_q, p_root, torch.zeros_like(p_root))
         self.margin_side_mix = torch.stack([lam, p_root], dim=1).contiguous()
         return float(has_q.float().mean().item())
+
+    def set_value_subsample_epoch_by_round(self, q_by_round, epoch: int, seed: int) -> float:
+        """Wie `set_value_subsample_epoch`, aber mit einem q je Runde
+        (`margin_dist.value_subsample_mask_by_round`, Gruppen (Partie, Runde))."""
+        from margin_dist import reconstruct_game_index, value_subsample_mask_by_round
+        if getattr(self, "margin_eff_final", None) is None:
+            raise ValueError("value subsample ohne Feld 'margin_eff_final' (MOSAIC_CACHE_MARGIN_DIST)")
+        if self.game_index is None:
+            self.game_index = reconstruct_game_index(self.rounds, self.margin_eff_final)
+        self.value_subsample_w = value_subsample_mask_by_round(
+            self.game_index, self.rounds, q_by_round, epoch, seed)
+        n = len(self.value_subsample_w)
+        return float(self.value_subsample_w.mean().item()) if n else 0.0
 
     def set_value_subsample_epoch(self, q: float, epoch: int, seed: int) -> float:
         """M1c: Maske des Margin-Wertverlusts fuer EINE Epoche anlegen (je Epoche neu).

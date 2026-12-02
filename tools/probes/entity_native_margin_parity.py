@@ -1,0 +1,176 @@
+"""Ast M, Stufe M2: native Entity-Inferenz gegen PyTorch, Margin- und WDL-Kopf.
+
+Auftrag 2026-12-02 (PREREG_entity_value_target.md, "Bau M2"). Je Checkpoint:
+
+1. PyTorch-Modell aus dem `.pth` (`build_model_from_checkpoint`, eval-Modus).
+2. ONNX-Export in ein temporaeres Verzeichnis mit denselben Argumenten wie
+   `export_onnx._export_2d_graph` (Eingaenge `planes`/`state`, Ausgangsnamen aus
+   `model.output_names()`, dynamische Batch-Achse, opset 13, dynamo=False). Kein Aufruf
+   von export_onnx selbst: der schreibt fest nach models/.
+3. Zustaende aus ECHTEN Partien (Korpus wie `entity_infer_parity_bench.py`), Merkmale
+   ueber die Rust-JSON-Route.
+4. Native Ausgaben ueber `mosaic_rust.entity_native_eval_json` (erzwungen nativ, mit
+   Lade-Selbstpruefung gegen tract), PyTorch auf denselben Merkmalen.
+
+Verglichen je Zeile: `value`, beim Margin-Kopf `value_p`, `value_eu` und bei A1
+`value_p_main`, `value_eu_main` (PyTorch-Ausgaenge gleichen Namens), dazu policy, points,
+opp_points und der tract-Wert `value`. A1: der gelesene Block muss der Runde des
+Zustands entsprechen (R1..R4 Block r, sonst Hauptausgang).
+
+Toleranz VOR der Messung: 1e-3 absolut je Ausgabewert, dieselbe wie die
+Lade-Selbstpruefung (`net.rs` ENTITY_NATIVE_SELFCHECK_TOL) und die Paritaet in
+`PREREG_entity_search_generations.md` par.10.12. Begruendung: der native Pfad rechnet
+mit anderer Summationsreihenfolge, eingefalteter BatchNorm und eigener exp-Naeherung in
+der Attention (entity_infer.rs Modulkopf); ein Fehler im Margin-Teil (falscher Bereich,
+falsches m_now, falscher Block) verschiebt V um Groessenordnungen mehr (ein Punkt
+Verschiebung von m_now aendert V_EU um bis zu 0,0625).
+
+Braucht ein Wheel MIT `entity_native_eval_json` (Bau M2). Aufruf (exklusiv, keine
+Nebenlast):
+    python -X utf8 -u tools/probes/entity_native_margin_parity.py
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "engine" / "py"))
+sys.path.insert(0, str(ROOT / "tools" / "probes"))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+import mosaic_rust as mr  # noqa: E402
+from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE  # noqa: E402
+from entity_infer_parity_bench import collect_states, features_for  # noqa: E402
+from neural_net import build_model_from_checkpoint, named_outputs  # noqa: E402
+
+TOLERANCE = 1e-3
+DEFAULT_CHECKPOINTS = [
+    "models/alphazero_entity-marginmixsub4-s1_ep2.pth",
+    "models/alphazero_entity-marginrblocksleaf-s1_ep3.pth",
+    "models/alphazero_entity-g1k_brierbest.pth",
+]
+
+
+def export_temp_onnx(model, out_path: Path) -> None:
+    """Export wie `export_onnx._export_2d_graph` (ohne Referenzdatei)."""
+    planes_channels = model.conv.in_channels
+    out_names = model.output_names()
+    dyn_axes = {"planes": {0: "batch"}, "state": {0: "batch"}}
+    dyn_axes.update({n: {0: "batch"} for n in out_names})
+    dummy_planes = torch.zeros(1, planes_channels, 6, 6, dtype=torch.float32)
+    dummy_flat = torch.zeros(1, model.input_size, dtype=torch.float32)
+    torch.onnx.export(model, (dummy_planes, dummy_flat), str(out_path), input_names=["planes", "state"],
+                      output_names=out_names, dynamic_axes=dyn_axes, opset_version=13, dynamo=False)
+
+
+def max_abs(a, b) -> float:
+    a = np.asarray(a, np.float64)
+    b = np.asarray(b, np.float64)
+    if a.shape != b.shape:
+        return float("inf")
+    d = np.abs(a - b)
+    return float(np.nanmax(np.where(np.isnan(d), np.inf, d))) if d.size else 0.0
+
+
+def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tmp: Path) -> dict:
+    ckpt = torch.load(str(ROOT / ckpt_path), map_location="cpu", weights_only=False)
+    model, _enc = build_model_from_checkpoint(ckpt)
+    model.eval()
+    onnx_path = tmp / (Path(ckpt_path).stem + ".onnx")
+    export_temp_onnx(model, onnx_path)
+    c = model.conv.in_channels
+    planes = torch.from_numpy(feats[:, : c * 36].reshape(-1, c, 6, 6).copy())
+    flats = torch.from_numpy(feats[:, n_planes_values: n_planes_values + model.input_size].copy())
+    with torch.no_grad():
+        heads = named_outputs(model, model(planes, flats))
+    heads = {k: v.numpy() for k, v in heads.items()}
+    nat = json.loads(mr.entity_native_eval_json(str(onnx_path), feats.reshape(-1).tolist(), feats.shape[0]))
+    rows = nat["rows"]
+    res: dict = {"checkpoint": ckpt_path, "native": nat["native"], "n_rows": len(rows), "max_abs": {}}
+    res["max_abs"]["value"] = max_abs([r["value"] for r in rows], heads["value"].reshape(-1))
+    res["max_abs"]["tract_value"] = max_abs([r["tract_value"] for r in rows], heads["value"].reshape(-1))
+    res["max_abs"]["policy"] = max_abs([r["policy"] for r in rows], heads["policy"])
+    res["max_abs"]["points"] = max_abs([r["points"] for r in rows], heads["points"].reshape(-1))
+    if "opp_points" in heads:
+        res["max_abs"]["opp_points"] = max_abs([r["opp_points"] for r in rows], heads["opp_points"].reshape(-1))
+    is_margin = "margin_logits" in heads
+    res["margin_head"] = is_margin
+    if is_margin:
+        if any(r["margin"] is None for r in rows):
+            res["fehler"] = "nativ ohne Margin-Wertgroessen bei Margin-Netz"
+        else:
+            for f in ("value_p", "value_eu"):
+                res["max_abs"][f] = max_abs([r["margin"][f] for r in rows], heads[f].reshape(-1))
+            if "value_p_main" in heads:
+                for f in ("value_p_main", "value_eu_main"):
+                    res["max_abs"][f] = max_abs([r["margin"][f] for r in rows], heads[f].reshape(-1))
+                rounds = np.round(flats[:, FLAT_ROUND_INDEX].numpy() * FLAT_ROUND_SCALE).astype(int)
+                want_block = [int(r) if 1 <= r <= 4 else None for r in rounds]
+                got_block = [r["margin"]["round_block"] for r in rows]
+                res["block_falsch"] = int(sum(1 for a, b in zip(want_block, got_block) if a != b))
+                res["zeilen_je_block"] = {str(k): int(sum(1 for b in got_block if b == k))
+                                          for k in (1, 2, 3, 4, None)}
+    elif any(r["margin"] is not None for r in rows):
+        res["fehler"] = "nativ meldet Margin-Wertgroessen bei Nicht-Margin-Netz"
+    worst = max(res["max_abs"].values())
+    res["max_abs_gesamt"] = worst
+    res["bestanden"] = bool(worst <= TOLERANCE and "fehler" not in res and res.get("block_falsch", 0) == 0)
+    return res
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--checkpoints", nargs="+", default=DEFAULT_CHECKPOINTS)
+    ap.add_argument("--n-states", type=int, default=600)
+    ap.add_argument("--per-file", type=int, default=12)
+    ap.add_argument("--out", default="evaluations/artifacts/entity_native_margin_parity.json")
+    args = ap.parse_args()
+    t_wall = time.time()
+    t_cpu = time.process_time()
+    print(f"Zustaende sammeln ({args.n_states}) ...", flush=True)
+    states = collect_states(args.n_states, args.per_file)
+    feats, phases = features_for(states)
+    n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
+    rounds = {}
+    for st in states:
+        rounds[str(st.get("round_number"))] = rounds.get(str(st.get("round_number")), 0) + 1
+    print(f"  {feats.shape[0]} Zustaende, Phasen {phases}, Runden {rounds}", flush=True)
+    results = []
+    with tempfile.TemporaryDirectory() as td:
+        for i, ck in enumerate(args.checkpoints, 1):
+            print(f"[{i}/{len(args.checkpoints)}] {ck} ...", flush=True)
+            r = check_checkpoint(ck, feats, n_planes_values, Path(td))
+            print(f"  {r['native']}", flush=True)
+            print(f"  max_abs {json.dumps(r['max_abs'])} -> {'BESTANDEN' if r['bestanden'] else 'GERISSEN'}",
+                  flush=True)
+            results.append(r)
+    wall = time.time() - t_wall
+    out = {
+        "auftrag": "PREREG_entity_value_target.md, Bau M2: native Margin-Inferenz gegen PyTorch",
+        "zustaende": {"n": int(feats.shape[0]), "phasen": phases, "runden": rounds,
+                      "grundmenge": "Records des Korpus aus entity_infer_parity_bench.CORPUS_GLOB, "
+                                    f"hoechstens {args.per_file} je Datei, alle Phasen"},
+        "toleranz_abs": TOLERANCE,
+        "einheit": "absolute Abweichung je Ausgabewert (value: 2V-1; value_p/value_eu: V in [0,1]; policy: Logit)",
+        "ergebnisse": results,
+        "bestanden": bool(all(r["bestanden"] for r in results)),
+        "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(time.process_time() - t_cpu, 1),
+                     "threads": torch.get_num_threads(), "s_je_partie": None,
+                     "hinweis": "keine Partien; Export, PyTorch- und native Auswertung je Checkpoint"},
+    }
+    Path(ROOT / args.out).write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Paritaet {'BESTANDEN' if out['bestanden'] else 'GERISSEN'}, Artefakt {args.out}", flush=True)
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    main()

@@ -25,13 +25,17 @@ from file_cache_key import td_lambda_from_env as _td_lambda_from_env
 # E4-Arm: gemeinsame Schaltstelle fuer beide Bauer (Rust und Zwilling), damit sie
 # nicht auseinanderlaufen. Die Regel selbst steckt in engine/src/supply_demand.rs.
 from supply_demand_features import append_supply_demand
+# Ast C (par.4m): Chip-Gedaechtnis, GANZ HINTEN, direkt nach E4 (Reihenfolge der
+# Engine, features.rs). Regel in engine/src/chip_memory.rs.
+from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
                           reach_target_k1_active, reach_buffer_mode)
 from config import (INPUT_SIZE, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX,
-                    FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K)
+                    FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K,
+                    FLAT_ROUND_INDEX, FLAT_ROUND_SCALE, MARGIN_ROUND_BLOCKS)
 
 
 def _special_planes_off() -> bool:
@@ -152,6 +156,9 @@ def state_to_tensor_rust(data):
     # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
     # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
     _v = append_supply_demand(_v, data, INPUT_SIZE)
+    # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
+    # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
+    _v = append_chip_memory(_v, data, INPUT_SIZE)
     # SCHARFSCHALTUNG, dieselbe Schaltstelle wie im Python-Zwilling: liefert
     # das Wheel mehr Werte als `config.INPUT_SIZE` deklariert, wird auf die
     # deklarierte Breite GEKUERZT -- nie aufgefuellt. Das ist genau, was
@@ -712,6 +719,9 @@ def state_to_tensor_python(data):
     # Ueberlauf) ist eine Spielregel und kommt aus dem Wheel
     # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
     features = append_supply_demand(features, data, INPUT_SIZE)
+    # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
+    # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
+    features = append_chip_memory(features, data, INPUT_SIZE)
 
     return torch.tensor(features, dtype=torch.float32)
 
@@ -1510,6 +1520,13 @@ MARGIN_TARGETS = ("rest", "end")
 # Ast M: welcher Blattwert unter dem Namen `value` ausgegeben wird. "p" =
 # P(x > 0) + 0,5 P(x = 0), "eu" = 0,5 + E[u(x)] (par.4j "Option E[u]").
 MARGIN_LEAF_MODES = ("p", "eu")
+# Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k): vier vom Rumpf abgekoppelte
+# Ausgabebloecke des Margin-Kopfs fuer R1..R4. "none" = Bestand (keine Bloecke, state_dict
+# und Ausgaenge unveraendert); "leaf" (A1) = die Suche liest in R1..R4 den Block der Runde,
+# in R5 den Hauptausgang; "feed" (A2) = der Hauptausgang bekommt die vier
+# Rundenverteilungen als Eingabe, die Suche liest ueberall den Hauptausgang. Index in
+# dieser Liste = Puffer `margin_round_mode` (nur bei != "none" vorhanden).
+MARGIN_ROUND_BLOCK_MODES = ("none", "leaf", "feed")
 
 # rtv-Ablation Phase 1 (Task #84, 2026-07-24): Trainings-Varianten, die den
 # `round_transition_value`-Override beim Target-Bau ignorieren -- OHNE neues
@@ -1716,9 +1733,14 @@ def margin_head_kwargs_from_state(state: dict) -> dict:
     if "margin_k_range" not in state:
         return {}
     ks = state["margin_k_range"]
-    return {"margin_k_min": int(ks[0]), "margin_k_max": int(ks[-1]),
-            "margin_target": "rest" if bool(int(state["margin_residual"])) else "end",
-            "margin_leaf_mode": MARGIN_LEAF_MODES[int(state["margin_leaf_mode"])]}
+    kw = {"margin_k_min": int(ks[0]), "margin_k_max": int(ks[-1]),
+          "margin_target": "rest" if bool(int(state["margin_residual"])) else "end",
+          "margin_leaf_mode": MARGIN_LEAF_MODES[int(state["margin_leaf_mode"])]}
+    # A1/A2 (par.4k): nur Checkpoints MIT Rundenbloecken tragen den Puffer; alle anderen
+    # bekommen dieselben kwargs wie vor dem Einbau.
+    if "margin_round_mode" in state:
+        kw["margin_round_blocks"] = MARGIN_ROUND_BLOCK_MODES[int(state["margin_round_mode"])]
+    return kw
 
 
 def encoder_from_state_dict(state: dict) -> str:
@@ -1766,13 +1788,19 @@ class Mosaic2DNet(nn.Module):
                  opp_points_head=False, moon_head=False,
                  value_head_variant="tanh",
                  margin_k_min=MARGIN_K_MIN, margin_k_max=MARGIN_K_MAX,
-                 margin_target="rest", margin_leaf_mode="p"):
+                 margin_target="rest", margin_leaf_mode="p", margin_round_blocks="none"):
         super().__init__()
         if value_head_variant not in VALUE_HEAD_VARIANTS:
             raise ValueError(
                 f"Unbekannter value_head_variant={value_head_variant!r} -- "
                 f"erlaubt: {VALUE_HEAD_VARIANTS}"
             )
+        if margin_round_blocks not in MARGIN_ROUND_BLOCK_MODES:
+            raise ValueError(f"margin_round_blocks={margin_round_blocks!r}, "
+                             f"erlaubt: {MARGIN_ROUND_BLOCK_MODES}")
+        if margin_round_blocks != "none" and value_head_variant != "margin":
+            raise ValueError("margin_round_blocks gilt nur mit value_head_variant='margin'")
+        self.margin_round_blocks = margin_round_blocks
         if value_head_variant == "margin":
             if margin_target not in MARGIN_TARGETS:
                 raise ValueError(f"margin_target={margin_target!r}, erlaubt: {MARGIN_TARGETS}")
@@ -1856,8 +1884,12 @@ class Mosaic2DNet(nn.Module):
             # (`margin_head_kwargs_from_state`): Bereiche, Zielgroesse (Rest oder
             # Endmargin) und welcher Blattwert unter `value` ausgegeben wird.
             ks = torch.arange(int(margin_k_min), int(margin_k_max) + 1, dtype=torch.float32)
+            # A2 (par.4k): der Hauptausgang liest neben den Rumpf-Features die vier
+            # Rundenverteilungen (je K Bereiche, abgekoppelt), daher breiterer Eingang.
+            value_in = hidden_size + (MARGIN_ROUND_BLOCKS * int(ks.numel())
+                                      if margin_round_blocks == "feed" else 0)
             self.value_head = nn.Sequential(
-                nn.Linear(hidden_size, value_hidden),
+                nn.Linear(value_in, value_hidden),
                 nn.ReLU(),
                 nn.Linear(value_hidden, int(ks.numel())),
             )
@@ -1902,6 +1934,43 @@ class Mosaic2DNet(nn.Module):
                 nn.Linear(value_hidden, 1),
                 nn.Tanh(),
             )
+
+        # Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k): vier Ausgabebloecke des
+        # Margin-Kopfs fuer R1..R4, gerechnet auf den vom Rumpf ABGEKOPPELTEN Features
+        # (`shared.detach()` in `forward`). Bauform je Block wie der Hauptausgang
+        # (Linear hidden -> value_hidden, ReLU, Linear -> K): klein (je Block ~40k
+        # Parameter bei 512/64/111) und ohne neue Breiten-Entscheidung. EIGENER
+        # Parametersatz je Block statt eines geteilten Blocks mit Rundenauswahl: Block r
+        # soll nur aus Zeilen der Runde r lernen (Nutzer: "jeder nur trainiert auf Runde
+        # 1, 2, 3 oder 4"); eine geteilte Zwischenschicht koppelte die Runden wieder, und
+        # genau diese Kopplung hat in par.10.31 die Schaerfe von R4/R5 in die fruehen
+        # Runden getragen. Angelegt ZULETZT, damit alle anderen Module dieselbe
+        # Initialisierung bekommen wie ohne Bloecke (bei "leaf" ist damit der Start von
+        # Rumpf und Hauptausgang gleich dem Basislauf desselben Seeds). `MosaicEntityNet`
+        # ersetzt den Raum-Zweig erst NACH diesem Konstruktor und legt die Bloecke darum
+        # selbst danach an (`_defer_round_blocks`).
+        self._round_block_dims = (hidden_size, value_hidden)
+        if not self._defer_round_blocks:
+            self._add_round_blocks()
+
+    # Unterklassen, die nach `Mosaic2DNet.__init__` noch Module anlegen, setzen das und
+    # rufen `_add_round_blocks()` am Ende ihres eigenen Konstruktors.
+    _defer_round_blocks = False
+
+    def _add_round_blocks(self):
+        """A1/A2 (par.4k): die vier Rundenbloecke und der Puffer `margin_round_mode`; bei
+        "none" nichts (state_dict und Initialisierungsfolge wie vor dem Einbau)."""
+        if self.margin_round_blocks == "none":
+            return
+        hidden_size, value_hidden = self._round_block_dims
+        k_bins = int(self.margin_k_range.numel())
+        self.margin_round_heads = nn.ModuleList([
+            nn.Sequential(nn.Linear(hidden_size, value_hidden), nn.ReLU(),
+                          nn.Linear(value_hidden, k_bins))
+            for _ in range(MARGIN_ROUND_BLOCKS)])
+        self.register_buffer("margin_round_mode", torch.tensor(
+            MARGIN_ROUND_BLOCK_MODES.index(self.margin_round_blocks), dtype=torch.long))
+
     def output_names(self) -> list[str]:
         """ONNX-/Tupel-Reihenfolge der Ausgaenge (K7). Einzige Quelle fuer
         `forward`, `named_outputs` und `export_onnx.py`."""
@@ -1917,6 +1986,16 @@ class Mosaic2DNet(nn.Module):
             names += ["margin_logits", "value_p", "value_eu"]
         if self.has_opp_points_head:
             names.append("opp_points")
+        # A1/A2 (par.4k): Zusatzausgaenge ADDITIV hinten, bestehende Namen und ihre
+        # Reihenfolge bleiben (K7: die Engine liest nach Namen).
+        #   margin_round_logits [B, 4, K]: Logits der Bloecke R1..R4 (beide Arme).
+        #   A1 zusaetzlich: margin_leaf_logits [B, K] = die Logits, die `value`/`value_p`/
+        #   `value_eu` lesen (Block der Runde in R1..R4, Hauptausgang sonst), und
+        #   value_p_main/value_eu_main = V_P/V_EU des Hauptausgangs zur Kontrolle.
+        if self.margin_round_blocks != "none":
+            names.append("margin_round_logits")
+        if self.margin_round_blocks == "leaf":
+            names += ["margin_leaf_logits", "value_p_main", "value_eu_main"]
         return names
 
     def analyze_capacity(self, x_planes, x_flat):
@@ -2009,13 +2088,35 @@ class Mosaic2DNet(nn.Module):
         # Task #34: "wdl" -> Softmax -> P(Sieg), an derselben Position/Skala
         # wie der Tanh-Kopf als `2*P(Sieg)-1`; die rohen Logits gehen zusaetzlich
         # raus (`value_wdl_logits`), fuer die Kreuzentropie in train.py.
-        value_raw = self.value_head(shared)
+        # A1/A2 (par.4k): Rundenbloecke auf den abgekoppelten Rumpf-Features; kein
+        # Gradient aus den Bloecken in den Rumpf.
+        round_logits = None
+        if self.margin_round_blocks != "none":
+            shared_d = shared.detach()
+            round_logits = torch.stack([blk(shared_d) for blk in self.margin_round_heads], dim=1)
+        if self.margin_round_blocks == "feed":
+            # A2: die vier Rundenverteilungen als weitere Eingabe des Hauptausgangs,
+            # abgekoppelt (kein Gradient vom Hauptausgang zurueck in die Bloecke).
+            feed = torch.softmax(round_logits.detach(), dim=-1).flatten(1)
+            value_raw = self.value_head(torch.cat([shared, feed], dim=1))
+        else:
+            value_raw = self.value_head(shared)
         value_wdl_logits = None
         margin_heads = None
         if self.value_head_variant == "wdl":
             value_wdl_logits = value_raw
             p_win = torch.softmax(value_wdl_logits, dim=-1)[:, 1:2]
             value_out = 2.0 * p_win - 1.0
+        elif self.value_head_variant == "margin" and self.margin_round_blocks == "leaf":
+            # A1: `value`/`value_p`/`value_eu` lesen den Block der Runde (R1..R4) bzw. den
+            # Hauptausgang (sonst); `margin_logits` bleibt der Hauptausgang (sein
+            # Trainingsziel), der Hauptausgang steht zusaetzlich als *_main im Netz.
+            leaf_logits = self.margin_leaf_logits(value_raw, round_logits, x_flat)
+            value_out, margin_heads = self._margin_value(leaf_logits, x_flat)
+            _, main_heads = self._margin_value(value_raw, x_flat)
+            margin_heads.update({"margin_logits": value_raw, "margin_leaf_logits": leaf_logits,
+                                 "value_p_main": main_heads["value_p"],
+                                 "value_eu_main": main_heads["value_eu"]})
         elif self.value_head_variant == "margin":
             value_out, margin_heads = self._margin_value(value_raw, x_flat)
         else:
@@ -2033,7 +2134,37 @@ class Mosaic2DNet(nn.Module):
             heads.update(margin_heads)
         if self.has_opp_points_head:
             heads["opp_points"] = self.opp_points_head(shared)
+        if round_logits is not None:
+            heads["margin_round_logits"] = round_logits
         return tuple(heads[n] for n in self.output_names())
+
+    def round_from_flat(self, x_flat):
+        """A1/A2 (par.4k): Runde des Zustands aus dem Flachvektor (`config.FLAT_ROUND_INDEX`,
+        Skala `FLAT_ROUND_SCALE`), gerundet wie `margin_now_from_flat` (fp16-Cache).
+        Ergebnis [B, 1] float; ohne Flachvektor (Nullen) 0, also "keine Runde 1..4"."""
+        return torch.round(x_flat[:, FLAT_ROUND_INDEX:FLAT_ROUND_INDEX + 1] * FLAT_ROUND_SCALE)
+
+    def margin_leaf_logits(self, main_logits, round_logits, x_flat):
+        """A1 (par.4k): die Logits, die die Suche liest -- Block r in Runde r = 1..4, sonst
+        (R5, oder Runde nicht lesbar) der Hauptausgang. Auswahl per `where`, damit der
+        ONNX-Graph sie ohne Gather traegt."""
+        r = self.round_from_flat(x_flat).to(main_logits.dtype)
+        out = main_logits
+        for i in range(MARGIN_ROUND_BLOCKS):
+            out = torch.where(r == float(i + 1), round_logits[:, i, :], out)
+        return out
+
+    def margin_round_values(self, round_logits, x_flat):
+        """A1/A2 (par.4k): V_P und V_EU jedes Blocks, je [B, 4] (Formel `_margin_value`
+        mit dem m_now der Zeile). Fuer die Auswertung der Bloecke selbst je Runde."""
+        probs = torch.softmax(round_logits, dim=-1)                       # [B, 4, K]
+        ks = self.margin_k_range.to(probs.dtype).view(1, 1, -1)
+        m_now = self.margin_now_from_flat(x_flat).to(probs.dtype).view(-1, 1, 1)
+        x = ks + m_now * self.margin_residual.to(probs.dtype)
+        win = (x > 0).to(probs.dtype) + 0.5 * (x == 0).to(probs.dtype)
+        v_p = (probs * win).sum(dim=-1)
+        v_eu = (probs * torch.sigmoid(MARGIN_UTILITY_K * x)).sum(dim=-1)
+        return v_p, v_eu
 
     def margin_now_from_flat(self, x_flat):
         """Ast M: verbuchte Margin m_now = Punktestand Ego minus Gegner, aus dem
@@ -2165,6 +2296,11 @@ class MosaicEntityNet(Mosaic2DNet):
                          planes_channels=planes_channels, conv_channels=d_model, conv_layers=1,
                          **kwargs)
         self.conv = EntityCellTrunk(planes_channels, d_model, entity_layers, entity_heads)
+        # A1/A2 (par.4k): Rundenbloecke erst nach dem Token-Trunk, damit alle anderen
+        # Module bei gleichem Seed so initialisiert werden wie ohne Bloecke.
+        self._add_round_blocks()
+
+    _defer_round_blocks = True
 
     def analyze_capacity(self, x_planes, x_flat):
         """Auslastung wie beim Elternteil, ohne Conv-Ebenen: Flach-Zweig und Fusion."""
@@ -2222,7 +2358,7 @@ def checkpoint_model_kwargs(state: dict) -> dict:
 
 
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
-                                hidden_override: int | None = None):
+                                hidden_override: int | None = None, model_overrides: dict | None = None):
     """Baut ein `Mosaic2DNet` bzw. `MosaicEntityNet` passend zu `ckpt` (ein
     bereits geladenes `.pth`-Dict) und lädt die Gewichte -- gemeinsame Stelle
     für die Auswertungswerkzeuge. Bauform und Koepfe kommen aus dem
@@ -2232,6 +2368,13 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     (ValueError); Gewichte stillgelegter Koepfe (ownership, endgame) werden mit
     Hinweis ignoriert (`drop_retired_head_keys`); der Mondkopf wird gebaut,
     wenn der Checkpoint ihn traegt.
+
+    `model_overrides` (Default None = Bestand): Konstruktorargumente, die die aus dem
+    state_dict abgeleiteten ersetzen, z.B. `{"margin_round_blocks": "leaf"}` fuer die
+    A1-Sonde (tools/probes/round_block_probe.py, PREREG_entity_value_target.md par.4k):
+    Rumpf und Koepfe aus dem Checkpoint, die Bloecke neu in der Bauform des Baus.
+    Teile, die der Checkpoint nicht traegt, behalten ihre Zufalls-Initialisierung
+    (strict=False); der Aufrufer prueft die fehlenden Schluessel.
 
     Gibt `(model, encoder)` zurück, `encoder` ist immer "2d". Das Modell wird
     NICHT automatisch in `.eval()`-Modus versetzt -- das bleibt beim Aufrufer."""
@@ -2254,6 +2397,8 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     kw = checkpoint_model_kwargs(state)
+    if model_overrides:
+        kw.update(model_overrides)
     if is_entity_state_dict(state):
         model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                 policy_hidden=ph, **kw, **entity_hparams_from_state(state))
@@ -2282,6 +2427,41 @@ def model_input_widths(model, encoder: str) -> tuple[int, int | None]:
     return int(model.flat_branch[0].in_features), int(pc)
 
 
+# Blockgrenzen der Flach-Breiten JENSEITS der Basis 888, die der Python-Encoder
+# baut: E4 (supply_demand_features) und Chip-Gedaechtnis (chip_memory_features,
+# Ast C par.4m), in der Reihenfolge der Engine. Ein Vorderschnitt ist nur an
+# einer dieser Grenzen ein gueltiger Vektor eines anderen Modells.
+_FLAT_BLOCK_BOUNDARIES = {
+    888: (888,),
+    936: (888, 936),
+    CHIP_MEMORY_PY_WIDTHS[0]: (888, CHIP_MEMORY_PY_WIDTHS[0]),
+    CHIP_MEMORY_PY_WIDTHS[1]: (888, 936, CHIP_MEMORY_PY_WIDTHS[1]),
+}
+
+
+def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
+    """Lehnt einen Vorderschnitt ab, der einen Anhang-Block anschneidet oder
+    einen FALSCHEN Block liefern wuerde (Koordinator-Entscheid Ast C, 2026-12-02).
+
+    Erlaubt: Modellbreite <= 888 (Alt-Modelle sehen ihren alten Basis-Praefix,
+    wie bisher), Modellbreite == gelieferte Breite, oder Modellbreite liegt auf
+    einer Blockgrenze der gelieferten Breite (936 aus 966: Basis + E4, richtig).
+    Abgelehnt, Beispiel: ein 918er-Netz aus 966 bekaeme Basis + 30 E4-Werte statt
+    des Chip-Blocks -- still falsch, darum harter Fehler.
+    """
+    if model_width <= 888 or model_width == delivered:
+        return
+    boundaries = _FLAT_BLOCK_BOUNDARIES.get(delivered)
+    if boundaries is None or model_width not in boundaries:
+        raise RuntimeError(
+            f"Modell verlangt {model_width} Flachwerte, geliefert werden {delivered} "
+            f"(config.INPUT_SIZE={INPUT_SIZE}). Ein Vorderschnitt auf {model_width} "
+            f"schnitte einen Anhang-Block (E4 / Chip-Gedaechtnis) an oder lieferte den "
+            f"falschen Block. Knoepfe MOSAIC_SUPPLY_DEMAND_FEATURES / "
+            f"MOSAIC_CHIP_MEMORY_FEATURES passend zum Modell setzen."
+        )
+
+
 def crop_features_to_model(model, encoder: str, flats, planes=None):
     """Kuerzt einen HEUTE gebauten Merkmals-/Planes-Batch auf die Breite, die
     `model` deklariert -- und fuellt NIE auf.
@@ -2307,6 +2487,7 @@ def crop_features_to_model(model, encoder: str, flats, planes=None):
             f"(config.INPUT_SIZE={INPUT_SIZE}). Aufgefuellt wird NIE -- Wheel neu bauen "
             f"bzw. config.INPUT_SIZE nachziehen."
         )
+    _check_flat_crop_keeps_blocks(int(flats.shape[1]), flat_in)
     flats = flats[:, :flat_in]
     if encoder != "2d" or planes is None:
         return flats, planes
