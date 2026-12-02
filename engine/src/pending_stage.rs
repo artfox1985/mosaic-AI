@@ -300,6 +300,8 @@ impl EnvStage {
 pub struct FlatBlocks {
     pub supply_demand: bool,
     pub pending_stage: bool,
+    /// Ast C, Chip-Gedaechtnis (`chip_memory.rs`, 30 Werte, ganz hinten).
+    pub chip_memory: bool,
 }
 
 impl FlatBlocks {
@@ -308,6 +310,7 @@ impl FlatBlocks {
         crate::features::INPUT_SIZE
             + if self.supply_demand { crate::supply_demand::SUPPLY_DEMAND_VALUES } else { 0 }
             + if self.pending_stage { PENDING_STAGE_VALUES } else { 0 }
+            + if self.chip_memory { crate::chip_memory::CHIP_MEMORY_VALUES } else { 0 }
     }
 }
 
@@ -319,11 +322,20 @@ pub fn pending_stage_wanted(flat_width: usize) -> bool {
 }
 
 /// Zusatzbloecke einer Modell-Flachbreite (Reihenfolge im Puffer: Basis, E4,
-/// dieser Block).
+/// dieser Block, Chip-Gedaechtnis).
+///
+/// Ast C (`chip_memory.rs`): an den vier Breiten mit Chip-Gedaechtnis wird
+/// dessen Breite (30) erst abgezogen und die uebrigen Bloecke an der Restbreite
+/// bestimmt. Ohne diesen Schritt hielte `supply_demand_wanted` (">= 936")
+/// etwa 1820 (Basis + dieser Block + Chips) faelschlich fuer ein E4-Modell.
+/// Fuer jede Breite ohne Chip-Gedaechtnis ist das Ergebnis unveraendert.
 pub fn flat_blocks(flat_width: usize) -> FlatBlocks {
+    let chip_memory = crate::chip_memory::chip_memory_wanted(flat_width);
+    let rest = if chip_memory { flat_width - crate::chip_memory::CHIP_MEMORY_VALUES } else { flat_width };
     FlatBlocks {
-        supply_demand: crate::supply_demand::supply_demand_wanted(flat_width),
-        pending_stage: pending_stage_wanted(flat_width),
+        supply_demand: crate::supply_demand::supply_demand_wanted(rest),
+        pending_stage: pending_stage_wanted(rest),
+        chip_memory,
     }
 }
 
@@ -513,13 +525,21 @@ mod tests {
         assert_eq!(STACK_DRAWN_PLATES_OFFSET, 152);
         assert_eq!(KNOWN_DRAWN_PLATES_OFFSET, 516);
         assert_eq!(REST_PLATE_POSITIONS, crate::self_play::RETURN_ORDER_MAX_PERMUTED);
-        let none = FlatBlocks { supply_demand: false, pending_stage: false };
+        let none = FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: false };
         assert_eq!(flat_blocks(crate::features::INPUT_SIZE), none);
         assert_eq!(flat_blocks(884), none);
-        assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false });
-        assert_eq!(flat_blocks(1790), FlatBlocks { supply_demand: false, pending_stage: true });
-        assert_eq!(flat_blocks(1838), FlatBlocks { supply_demand: true, pending_stage: true });
+        assert_eq!(flat_blocks(936), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: false });
+        assert_eq!(flat_blocks(1790), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: false });
+        assert_eq!(flat_blocks(1838), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: false });
         for w in [888usize, 936, 1790, 1838] {
+            assert_eq!(flat_blocks(w).built_width(), w);
+        }
+        // Ast C: die vier Breiten mit Chip-Gedaechtnis (chip_memory.rs).
+        assert_eq!(flat_blocks(918), FlatBlocks { supply_demand: false, pending_stage: false, chip_memory: true });
+        assert_eq!(flat_blocks(966), FlatBlocks { supply_demand: true, pending_stage: false, chip_memory: true });
+        assert_eq!(flat_blocks(1820), FlatBlocks { supply_demand: false, pending_stage: true, chip_memory: true });
+        assert_eq!(flat_blocks(1868), FlatBlocks { supply_demand: true, pending_stage: true, chip_memory: true });
+        for w in [918usize, 966, 1820, 1868] {
             assert_eq!(flat_blocks(w).built_width(), w);
         }
         // Die alten Block-Breiten (151er-, 516er- und 880er-Block) sind keine

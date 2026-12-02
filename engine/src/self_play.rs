@@ -2843,6 +2843,15 @@ pub(crate) fn resolve_tiling_step_with_variant(
 /// Bewusst OHNE den Punkte-Kopf-Blend von [`net_tiling_tiebreak_value`]
 /// (`MOSAIC_TILING_PUNKTE_W`): S0 soll den Wertkopf allein pruefen.
 ///
+/// Margin-Kopf (Ast M, Stufe M2, `PREREG_entity_value_target.md` par.4k (6) und
+/// "Pflichtpunkte fuer M2"): dort ist `value` = 2 V - 1 mit V nach dem im Netz
+/// eingebackenen Blattwert (`margin_leaf_mode`: P(x > 0) oder 0,5 + E[u]), bei A1 aus
+/// dem Block der Runde (R1..R4) bzw. dem Hauptausgang (R5); `(v + 1) / 2` ist dann
+/// genau V, KEINE Umrechnung in P(Sieg). Das ist dieselbe Groesse, die das Suchblatt
+/// liest (`net_mcts.rs` `value_to_win_prob`, vor Kalibrierung und Blend), in tract
+/// (der Graph waehlt Block und Blattwert) wie nativ (`entity_infer.rs`
+/// `margin_forward`). Test: `entity_infer::tests::s0_reads_the_round_block_of_the_leaf`.
+///
 /// WELCHER ZUSTAND bewertet wird: das Brett NACH dem eigenen Abschluss, noch in
 /// der Tiling-Phase, `current_player == pi`, VOR `EndTiling` (also vor der
 /// Abrechnung unplatzierbarer Reihen und der Strafleiste) und, falls `pi`

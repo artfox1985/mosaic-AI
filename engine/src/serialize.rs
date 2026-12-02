@@ -1259,7 +1259,7 @@ fn dome_tile_opt_from_json(v: &Value) -> Result<Option<DomeTile>, String> {
     }
 }
 
-fn bonus_chip_from_json(v: &Value) -> Result<BonusChip, String> {
+pub(crate) fn bonus_chip_from_json(v: &Value) -> Result<BonusChip, String> {
     let chip_id = get_u64(v, "id")? as usize;
     let colors = colors_from_json_array(v.get("colors").ok_or_else(|| json_err("colors"))?)?;
     Ok(BonusChip { chip_id, colors })

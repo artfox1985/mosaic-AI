@@ -925,6 +925,24 @@ pub(crate) fn native_rows_for(
     layout: InputLayout,
     feats: &[&[f32]],
 ) -> TractResult<Vec<ExRow>> {
+    let has_opp = nat.has_opp_head();
+    Ok(native_outputs_for(nat, layout, feats)?
+        .into_iter()
+        .map(|o| {
+            let opp = if has_opp { vec![o.opp_points.unwrap_or(0.0)] } else { Vec::new() };
+            (o.policy, vec![o.value], Vec::new(), vec![o.points], opp, Vec::new())
+        })
+        .collect())
+}
+
+/// Wie [`native_rows_for`], aber die vollen nativen Ausgaben je Zeile (inklusive der
+/// Wertgroessen des Margin-Kopfs, `EntityOutput::margin`) -- fuer Paritaets-Werkzeuge
+/// (Ast M, Stufe M2).
+pub(crate) fn native_outputs_for(
+    nat: &crate::entity_infer::EntityNet,
+    layout: InputLayout,
+    feats: &[&[f32]],
+) -> TractResult<Vec<crate::entity_infer::EntityOutput>> {
     let InputLayout::PlanesPlusFlat { c, h, w, flat } = layout else {
         return Err(TractError::msg("native Entity-Inferenz: Layout ist nicht PlanesPlusFlat"));
     };
@@ -943,15 +961,7 @@ pub(crate) fn native_rows_for(
         planes.push(&s[..planes_len]);
         flats.push(&s[src..src + flat]);
     }
-    let has_opp = nat.has_opp_head();
-    Ok(nat
-        .forward(&planes, &flats)
-        .into_iter()
-        .map(|o| {
-            let opp = if has_opp { vec![o.opp_points.unwrap_or(0.0)] } else { Vec::new() };
-            (o.policy, vec![o.value], Vec::new(), vec![o.points], opp, Vec::new())
-        })
-        .collect())
+    Ok(nat.forward(&planes, &flats))
 }
 
 /// Baut die native Entity-Inferenz, wenn das ONNX ein Entity-Netz ist, und
@@ -996,7 +1006,27 @@ fn build_entity_native(
     let refs: Vec<&[f32]> = samples.iter().map(|v| v.as_slice()).collect();
     let want = eval_batch_ex_tract_with(model_batch, layout, core, opp_head_index, None, &refs)?;
     let got = native_rows_for(&nat, layout, &refs)?;
-    let worst = max_abs_diff_rows(&want, &got);
+    let mut worst = max_abs_diff_rows(&want, &got);
+    // Ast M, A1 (M2): mit Rundenbloecken zusaetzlich zwei Bloecke zu vier Eingaben, deren
+    // Rundenwert (Flachindex 0, `round_number / 6`) jede Runde 1..5 abdeckt -- die
+    // Zufallseingaben oben treffen nicht sicher jeden Block. Ohne Bloecke unveraendert.
+    if nat.has_round_blocks() {
+        for rounds in [[1u32, 2, 3, 4], [5, 4, 3, 2]] {
+            let extra: Vec<Vec<f32>> = samples
+                .iter()
+                .zip(rounds)
+                .map(|(s, r)| {
+                    let mut s = s.clone();
+                    s[src] = r as f32 / 6.0;
+                    s
+                })
+                .collect();
+            let refs: Vec<&[f32]> = extra.iter().map(|v| v.as_slice()).collect();
+            let want = eval_batch_ex_tract_with(model_batch, layout, core, opp_head_index, None, &refs)?;
+            let got = native_rows_for(&nat, layout, &refs)?;
+            worst = worst.max(max_abs_diff_rows(&want, &got));
+        }
+    }
     if !(worst <= ENTITY_NATIVE_SELFCHECK_TOL) {
         return Err(TractError::msg(format!(
             "MOSAIC_ENTITY_NATIVE=1: Selbstpruefung gegen tract gescheitert (max. Abweichung {worst} > \
@@ -1444,6 +1474,24 @@ pub(crate) fn test_model_path(name: &str) -> std::path::PathBuf {
             models.join("frozen_champions").join(stem).join("model.onnx"),
         )
     })
+}
+
+/// Testhilfe (Ast M, M2): ALLE Ausgaenge eines tract-Laufs nach Namen, je Ausgang die
+/// Werte aller Zeilen hintereinander. Namen am rohen Graphen bestimmt, gelesen am
+/// optimierten Plan per Index -- dieselbe Annahme wie `detect_core_outputs`.
+#[cfg(test)]
+pub(crate) fn tract_named_outputs_for_test(path: &str, feats: &[&[f32]]) -> TractResult<Vec<(String, Vec<f32>)>> {
+    let base: RawModel = tract_onnx::onnx().model_for_path(path)?;
+    let layout = detect_layout(&base)?;
+    let names: Vec<String> =
+        base.output_outlets()?.iter().map(|&o| base.outlet_label(o).unwrap_or("").to_string()).collect();
+    let plan = layout.apply_input_facts(base, feats.len())?.into_optimized()?.into_runnable()?;
+    let out = plan.run(build_inputs_for(layout, feats)?)?;
+    let mut res = Vec::with_capacity(names.len());
+    for (i, name) in names.into_iter().enumerate() {
+        res.push((name, read_head(&out, i)?));
+    }
+    Ok(res)
 }
 
 /// Name des AMTIERENDEN Champions aus `models/champion.txt` (ohne

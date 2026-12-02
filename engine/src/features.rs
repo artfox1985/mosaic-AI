@@ -2054,7 +2054,7 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
 
 /// Haengt die Zusatzbloecke an, die eine Modell-Flachbreite verlangt
 /// (`pending_stage::flat_blocks`): erst E4 (`supply_demand.rs`), dann den
-/// Zwischenstufen-Block. Gemeinsame Stelle fuer Suchpfad
+/// Zwischenstufen-Block, zuletzt das Chip-Gedaechtnis (`chip_memory.rs`). Gemeinsame Stelle fuer Suchpfad
 /// ([`features_for_layout`], `EnvStage::default()`) und `BatchEnv` (dort mit
 /// Startsetzungs- und Stapel-Stufe aus `GameSlot`).
 pub fn append_flat_blocks(
@@ -2069,6 +2069,11 @@ pub fn append_flat_blocks(
     }
     if blocks.pending_stage {
         f.extend(crate::pending_stage::pending_stage_values(state, stage));
+    }
+    // Ast C (`chip_memory.rs`, PREREG_entity_search_generations.md par.4m):
+    // ganz hinten, nur an den vier Breiten mit Chip-Gedaechtnis.
+    if blocks.chip_memory {
+        f.extend(crate::chip_memory::chip_memory_values_direct(state));
     }
 }
 
@@ -3612,6 +3617,70 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Ast C (`chip_memory.rs`, PREREG_entity_search_generations.md par.4m),
+    /// "Knopf aus = bitgleich": jede bisherige Flach-Breite (888, 936, 1790,
+    /// 1838, flach und 2D) bekommt Wert fuer Wert den Puffer, den der Bauer
+    /// VOR Ast C gebaut hat (hier unabhaengig von `flat_blocks` aus den
+    /// Einzelbloecken zusammengesetzt). Und jede Chip-Breite W + 30 bekommt
+    /// genau den Puffer von W plus den Chip-Block ganz hinten.
+    #[test]
+    fn flat_blocks_without_chip_memory_are_unchanged() {
+        use crate::chip_memory::{chip_memory_values_direct, CHIP_MEMORY_VALUES};
+        use crate::pending_stage::{
+            pending_stage_values, EnvStage, PENDING_STAGE_ONLY_INPUT_SIZE,
+            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+        };
+        use crate::supply_demand::{supply_demand_values_direct, SUPPLY_DEMAND_INPUT_SIZE};
+        // (Breite, E4, Zwischenstufen-Block) laut Breitentabelle in pending_stage.rs.
+        let old_widths = [
+            (INPUT_SIZE, false, false),
+            (SUPPLY_DEMAND_INPUT_SIZE, true, false),
+            (PENDING_STAGE_ONLY_INPUT_SIZE, false, true),
+            (PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE, true, true),
+        ];
+        let mut checked = 0usize;
+        for seed in 0..3u64 {
+            for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
+                let ctx = format!("seed={seed} step={i}");
+                let chips = chip_memory_values_direct(&s);
+                assert_eq!(chips.len(), CHIP_MEMORY_VALUES, "{ctx}: Chip-Blocklaenge");
+                for (w, sd, ps) in old_widths {
+                    let mut tail = Vec::new();
+                    if sd {
+                        tail.extend(supply_demand_values_direct(&s));
+                    }
+                    if ps {
+                        tail.extend(pending_stage_values(&s, EnvStage::from_state(&s)));
+                    }
+                    let mut want_flat = state_to_features_direct(&s);
+                    want_flat.extend(tail.iter().copied());
+                    let mut want_2d = state_to_features_2d_direct(&s);
+                    want_2d.extend(tail.iter().copied());
+                    let flat = crate::net::InputLayout::Flat(w);
+                    let two_d = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: w };
+                    let got_flat = features_for_layout(flat, &s);
+                    let got_2d = features_for_layout(two_d, &s);
+                    assert_eq!(got_flat, want_flat, "{ctx}: Breite {w} flach nicht mehr bitgleich");
+                    assert_eq!(got_2d, want_2d, "{ctx}: Breite {w} 2D nicht mehr bitgleich");
+                    assert_eq!(got_flat.len(), w, "{ctx}: Breite {w} flach");
+
+                    // Chip-Breite: derselbe Puffer plus Chip-Block ganz hinten.
+                    let wc = w + CHIP_MEMORY_VALUES;
+                    let mut want_flat_c = want_flat.clone();
+                    want_flat_c.extend(chips.iter().copied());
+                    let mut want_2d_c = want_2d.clone();
+                    want_2d_c.extend(chips.iter().copied());
+                    let flat_c = crate::net::InputLayout::Flat(wc);
+                    let two_d_c = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: wc };
+                    assert_eq!(features_for_layout(flat_c, &s), want_flat_c, "{ctx}: Chip-Breite {wc} flach");
+                    assert_eq!(features_for_layout(two_d_c, &s), want_2d_c, "{ctx}: Chip-Breite {wc} 2D");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100, "zu wenige Faelle: {checked}");
     }
 
     // ── Spezialfeld-Kanaele 77/78 (PREREG_special_tile_yield.md par.4a) ──

@@ -28,8 +28,18 @@
 //! 2. `L` Pre-LN-Bloecke: x += Attn(LN1(x)); x += FFN(LN2(x)), FFN d -> 2d -> d mit ReLU.
 //!    Attention mit `H` Koepfen, dk = d/H, Skala dk^-0.5 (aus dem Graphen gelesen).
 //! 3. Abschluss-LN, abgeflacht Token-major ([36*d], wie `flatten(1)` in torch).
-//! 4. Flach-Zweig 888 -> 512 (BN eingefaltet) ReLU; Fusion [36d + 512] -> 512
+//! 4. Flach-Zweig flat_in -> 512 (BN eingefaltet) ReLU; flat_in ist die Flach-Breite
+//!    des Modells (`net.rs::build_entity_native` reicht sie aus dem ONNX-Eingang,
+//!    `EntityNet::load` prueft sie gegen `flat_branch.0`; Bestand 888, mit Ast C 918);
+//!    Fusion [36d + 512] -> 512
 //!    (BN eingefaltet) ReLU -> 512 ReLU; Koepfe policy / value / points / opp_points.
+//! 5. Wertkopf: WDL (2 Logits), tanh (1) oder Margin-Verteilung (Ast M, K Bereiche,
+//!    Stufe M2 2026-12-02): `value` = 2 V - 1 mit V = P(x > 0) bzw. 0,5 + E[u] nach dem
+//!    im ONNX eingebackenen Blattwert, x = k + m_now (Rest-Kopf) mit m_now aus dem
+//!    Flachvektor; A1-Rundenbloecke: Runde r = 1..4 liest Block r, sonst der
+//!    Hauptausgang (`Mosaic2DNet._margin_value` / `margin_leaf_logits`). Bereichswerte,
+//!    Rest/End und Blattwert liest `MarginHead::from_weights` aus den gefalteten
+//!    Puffern des Graphen; A2 ("feed") wird abgelehnt.
 //!
 //! LayerNorm-eps ist 1e-5 (nn.LayerNorm-Default; im g1-ONNX als Konstante
 //! 9.9999997e-06 je Norm, geprueft 2026-11-30). BatchNorm-eps aus dem Attribut.
@@ -54,6 +64,26 @@ const PANEL: usize = 16;
 const LN_EPS: f32 = 1e-5;
 /// Zellen des 6x6-Rasters = Tokens.
 const TOKENS: usize = 36;
+
+// Ast M (PREREG_entity_value_target.md par.4j, Stufe M2): Konstanten des Margin-Kopfs,
+// gespiegelt aus config.py (FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_SCORE_SCALE,
+// FLAT_ROUND_INDEX, FLAT_ROUND_SCALE, MARGIN_UTILITY_K, MARGIN_ROUND_BLOCKS). Im ONNX
+// stehen sie als Graph-Konstanten; eine Abweichung faellt in der Lade-Selbstpruefung
+// gegen tract auf (net.rs `build_entity_native`), nicht still.
+/// Stelle des angezeigten Ego-Punktestands im Flachvektor (`score / 100`).
+const MARGIN_FLAT_EGO_SCORE_INDEX: usize = 88;
+/// Stelle des angezeigten Gegner-Punktestands im Flachvektor.
+const MARGIN_FLAT_OPP_SCORE_INDEX: usize = 88 + 52;
+/// Skala des Punktestands im Flachvektor.
+const MARGIN_FLAT_SCORE_SCALE: f32 = 100.0;
+/// Stelle der Runde im Flachvektor (`round_number / 6`).
+const MARGIN_FLAT_ROUND_INDEX: usize = 0;
+/// Skala der Runde im Flachvektor.
+const MARGIN_FLAT_ROUND_SCALE: f32 = 6.0;
+/// Steigung der Margin-Utility u(x) = sigmoid(k x) - 0,5 (par.4j, k = 0,25).
+const MARGIN_UTILITY_K: f32 = 0.25;
+/// Zahl der Rundenbloecke (A1: R1..R4, R5 liest den Hauptausgang).
+const MARGIN_ROUND_BLOCKS: usize = 4;
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -465,6 +495,47 @@ enum ValueKind {
     Wdl,
     /// Ein Ausgang mit tanh.
     Tanh,
+    /// Ast M: Margin-Verteilung ueber K ganze Punkte (`Mosaic2DNet._margin_value`),
+    /// value = 2 V - 1 mit V nach dem im ONNX eingebackenen Blattwert.
+    Margin,
+}
+
+/// Welcher Blattwert unter `value` ausgegeben wird (Puffer `margin_leaf_mode`,
+/// neural_net.py `MARGIN_LEAF_MODES`; im ONNX als Bool-Bedingung des `Where` vor `value`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MarginLeaf {
+    /// V = P(x > 0) + 0,5 P(x = 0).
+    P,
+    /// V = 0,5 + E[u(x)], u(x) = sigmoid(0,25 x) - 0,5.
+    Eu,
+}
+
+/// Margin-Kopf (Ast M), aus dem ONNX gelesen.
+#[derive(Clone, Debug)]
+struct MarginHead {
+    /// Bereichswerte k (gefalteter Puffer `margin_k_range`, Form [1, K]).
+    k_values: Vec<f32>,
+    /// 1 = Rest-Kopf (x = m_now + k), 0 = Endmargin-Kopf (x = k); gefalteter Puffer
+    /// `margin_residual`.
+    residual: f32,
+    leaf: MarginLeaf,
+    /// A1 (par.4k): Bloecke R1..R4 (`margin_round_heads.<r>`); ein Blatt in Runde
+    /// r = 1..4 liest Block r, sonst den Hauptausgang. `None` = keine Bloecke.
+    round_blocks: Option<Vec<Head2>>,
+}
+
+/// Wertgroessen des Margin-Kopfs je Stichprobe (Namen wie die ONNX-Ausgaenge).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MarginValues {
+    /// V_P der Logits, die `value` liest (A1: Block der Runde bzw. Hauptausgang).
+    pub value_p: f32,
+    /// V_EU = 0,5 + E[u] derselben Logits.
+    pub value_eu: f32,
+    /// V_P / V_EU des Hauptausgangs (`margin_logits`); ohne Bloecke gleich den obigen.
+    pub value_p_main: f32,
+    pub value_eu_main: f32,
+    /// Gelesener Block (1..4) oder `None` = Hauptausgang.
+    pub round_block: Option<u8>,
 }
 
 /// Ausgaenge einer Stichprobe (Vertrag wie `net.rs`: moon/ownership fehlen).
@@ -475,6 +546,8 @@ pub struct EntityOutput {
     pub points: f32,
     /// `None`, wenn das Netz keinen `opp_points`-Kopf hat.
     pub opp_points: Option<f32>,
+    /// Nur beim Margin-Kopf (Ast M) gesetzt.
+    pub margin: Option<MarginValues>,
 }
 
 /// Geladenes Entity-Netz fuer den nativen Vorwaertslauf.
@@ -497,6 +570,8 @@ pub struct EntityNet {
     policy: Vec<Linear>,
     value: Head2,
     value_kind: ValueKind,
+    /// Nur bei `ValueKind::Margin` gesetzt.
+    margin: Option<MarginHead>,
     points: Head2,
     opp_points: Option<Head2>,
 }
@@ -522,6 +597,34 @@ fn tensor_to_f32(t: &tract_onnx::pb::TensorProto) -> Result<Vec<f32>, String> {
     }
 }
 
+/// ONNX TensorProto.DataType BOOL.
+const ONNX_BOOL: i32 = 9;
+
+/// Bool-Initializer (nur skalare Bedingungen, z.B. der gefaltete Vergleich
+/// `margin_leaf_mode == 0` des Margin-Kopfs).
+fn tensor_to_bool(t: &tract_onnx::pb::TensorProto) -> Vec<bool> {
+    if !t.raw_data.is_empty() {
+        t.raw_data.iter().map(|&b| b != 0).collect()
+    } else {
+        t.int32_data.iter().map(|&v| v != 0).collect()
+    }
+}
+
+/// Graph-Fakten des Margin-Kopfs (Ast M), beim Laden aus Knoten und gefalteten
+/// Puffern gelesen. Bauform `Mosaic2DNet._margin_value` (neural_net.py), geprueft am
+/// ONNX von mixsub4, rblocksleaf und marginend (2026-12-02):
+/// `x = Add(k_init[1, K], Mul(Cast(m_now), r_init[]))`, `value = 2 Where(c_init, value_p,
+/// value_eu) - 1`.
+#[derive(Clone, Debug, Default)]
+struct MarginGraph {
+    /// (k-Werte, Faktor r) je gefundenem `Add`; alle muessen gleich sein.
+    k_and_residual: Vec<(Vec<f32>, f32)>,
+    /// Bedingung des `Where(c, value_p, value_eu)`: true = P, false = E[u].
+    leaf_is_p: Option<bool>,
+    /// Ausgangsnamen des Graphen.
+    outputs: Vec<String>,
+}
+
 /// Liest Initializer und Knoten des ONNX und loest die Rollen der Gewichte auf.
 struct OnnxWeights {
     named: HashMap<String, RawTensor>,
@@ -529,6 +632,7 @@ struct OnnxWeights {
     in_out: HashMap<String, RawTensor>,
     bn_eps: HashMap<String, f32>,
     attn_scale: Option<f32>,
+    margin_graph: MarginGraph,
 }
 
 impl OnnxWeights {
@@ -538,7 +642,14 @@ impl OnnxWeights {
             .map_err(|e| format!("{path}: ONNX-Protobuf nicht lesbar: {e}"))?;
         let graph = proto.graph.as_ref().ok_or_else(|| format!("{path}: ONNX ohne Graph"))?;
         let mut named: HashMap<String, RawTensor> = HashMap::new();
+        // Bool-Initializer gibt es nur im Margin-Kopf (WDL-/tanh-Netze tragen keine;
+        // fuer sie aendert sich nichts, jeder andere Nicht-FLOAT-Typ bleibt ein Fehler).
+        let mut bools: HashMap<String, Vec<bool>> = HashMap::new();
         for t in &graph.initializer {
+            if t.data_type == ONNX_BOOL {
+                bools.insert(t.name.clone(), tensor_to_bool(t));
+                continue;
+            }
             let dims: Vec<usize> = t.dims.iter().map(|&d| d as usize).collect();
             let data = tensor_to_f32(t)?;
             if dims.iter().product::<usize>() != data.len() {
@@ -618,7 +729,43 @@ impl OnnxWeights {
                 _ => {}
             }
         }
-        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale })
+        // Margin-Kopf (Ast M): nur Lesen, Pruefung in `MarginHead::from_weights`.
+        let mut margin_graph = MarginGraph {
+            outputs: graph.output.iter().map(|o| o.name.clone()).collect(),
+            ..Default::default()
+        };
+        for n in &graph.node {
+            match n.op_type.as_str() {
+                "Where" if n.input.len() == 3 && n.input[1] == "value_p" && n.input[2] == "value_eu" => {
+                    if let Some(c) = bools.get(&n.input[0]) {
+                        if c.len() == 1 {
+                            margin_graph.leaf_is_p = Some(c[0]);
+                        }
+                    }
+                }
+                "Add" if n.input.len() == 2 => {
+                    for (ki, other) in [(0usize, 1usize), (1, 0)] {
+                        let Some(k) = named.get(&n.input[ki]) else { continue };
+                        if k.dims.len() != 2 || k.dims[0] != 1 || k.dims[1] < 3 {
+                            continue;
+                        }
+                        let Some(mul) = producer.get(n.input[other].as_str()) else { continue };
+                        if mul.op_type != "Mul" {
+                            continue;
+                        }
+                        let r = mul
+                            .input
+                            .iter()
+                            .find_map(|i| named.get(i).filter(|t| t.data.len() == 1 && t.dims.is_empty()));
+                        if let Some(r) = r {
+                            margin_graph.k_and_residual.push((k.data.clone(), r.data[0]));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph })
     }
 
     fn vec(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
@@ -677,6 +824,98 @@ impl OnnxWeights {
     fn head2(&self, prefix: &str) -> Result<Head2, String> {
         Ok(Head2 { l1: self.linear_gemm(&format!("{prefix}.0"))?, l2: self.linear_gemm(&format!("{prefix}.2"))? })
     }
+}
+
+impl MarginHead {
+    /// Liest den Margin-Kopf: `k_bins` Bereiche (`value_head.2`), `shared` = Breite der
+    /// Rumpf-Features, `value_in` = Eingangsbreite von `value_head.0`.
+    fn from_weights(w: &OnnxWeights, k_bins: usize, shared: usize, value_in: usize) -> Result<MarginHead, String> {
+        let g = &w.margin_graph;
+        if !g.outputs.iter().any(|o| o == "margin_logits") {
+            return Err(format!("value_head.2: {k_bins} Ausgaenge, aber kein Ausgang `margin_logits` (erwartet 1, 2 oder Margin-Kopf)"));
+        }
+        let leaf = match g.leaf_is_p {
+            Some(true) => MarginLeaf::P,
+            Some(false) => MarginLeaf::Eu,
+            None => return Err("Margin-Kopf: Blattwert-Bedingung Where(c, value_p, value_eu) nicht gefunden".into()),
+        };
+        let Some((k_values, residual)) = g.k_and_residual.first().cloned() else {
+            return Err("Margin-Kopf: Bereichswerte Add(k[1,K], Mul(m_now, r)) nicht gefunden".into());
+        };
+        if g.k_and_residual.iter().any(|(k, r)| *k != k_values || *r != residual) {
+            return Err("Margin-Kopf: uneinheitliche Bereichswerte im Graphen".into());
+        }
+        if k_values.len() != k_bins {
+            return Err(format!("Margin-Kopf: {} Bereichswerte, value_head.2 hat {k_bins} Ausgaenge", k_values.len()));
+        }
+        if !(residual == 0.0 || residual == 1.0) {
+            return Err(format!("Margin-Kopf: Faktor margin_residual {residual} (erwartet 0 oder 1)"));
+        }
+        let has_blocks = w.named.contains_key("margin_round_heads.0.0.weight");
+        let round_blocks = if has_blocks {
+            // A2 ("feed", Hauptausgang liest die Bloecke) ist nicht gebaut: lauter Fehler
+            // statt einer Auslesung, die nicht der des Graphen entspricht.
+            if value_in != shared || !g.outputs.iter().any(|o| o == "margin_leaf_logits") {
+                return Err("Margin-Kopf mit Rundenbloecken ohne `margin_leaf_logits` (A2/feed) -- nativ nicht unterstuetzt".into());
+            }
+            let mut blocks = Vec::with_capacity(MARGIN_ROUND_BLOCKS);
+            for r in 0..MARGIN_ROUND_BLOCKS {
+                let h = w.head2(&format!("margin_round_heads.{r}"))?;
+                if h.l1.k != shared || h.l2.n_out != k_bins {
+                    return Err(format!("margin_round_heads.{r}: Form {}->{} statt {shared}->{k_bins}", h.l1.k, h.l2.n_out));
+                }
+                blocks.push(h);
+            }
+            if w.named.contains_key(&format!("margin_round_heads.{MARGIN_ROUND_BLOCKS}.0.weight")) {
+                return Err(format!("mehr als {MARGIN_ROUND_BLOCKS} Rundenbloecke"));
+            }
+            Some(blocks)
+        } else {
+            if value_in != shared {
+                return Err(format!("value_head.0: Eingang {value_in} statt {shared}"));
+            }
+            None
+        };
+        Ok(MarginHead { k_values, residual, leaf, round_blocks })
+    }
+}
+
+/// Ganzzahl-Rundung wie ONNX `Round` / `torch.round` (Gleichstand zur geraden Zahl).
+fn round_half_even(x: f32) -> f32 {
+    x.round_ties_even()
+}
+
+/// Verbuchte Margin m_now = Punktestand Ego minus Gegner aus dem Flachvektor
+/// (`Mosaic2DNet.margin_now_from_flat`).
+fn margin_now_from_flat(flat: &[f32]) -> f32 {
+    let ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
+    let opp = round_half_even(flat[MARGIN_FLAT_OPP_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
+    ego - opp
+}
+
+/// Runde aus dem Flachvektor (`Mosaic2DNet.round_from_flat`).
+fn round_from_flat(flat: &[f32]) -> f32 {
+    round_half_even(flat[MARGIN_FLAT_ROUND_INDEX] * MARGIN_FLAT_ROUND_SCALE)
+}
+
+/// (V_P, V_EU) aus Logits je Bereich (`Mosaic2DNet._margin_value`):
+/// x_k = k + m_now * r; V_P = Summe p_k (1[x_k > 0] + 0,5 1[x_k = 0]);
+/// V_EU = Summe p_k sigmoid(0,25 x_k) = 0,5 + E[u].
+fn margin_values(logits: &[f32], k_values: &[f32], m_now: f32, residual: f32) -> (f32, f32) {
+    let mx = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let mut total = 0.0f32;
+    let mut sum_p = 0.0f32;
+    let mut sum_eu = 0.0f32;
+    let shift = m_now * residual;
+    for (&l, &k) in logits.iter().zip(k_values.iter()) {
+        let e = (l - mx).exp();
+        total += e;
+        let x = k + shift;
+        let win = if x > 0.0 { 1.0 } else if x == 0.0 { 0.5 } else { 0.0 };
+        sum_p += e * win;
+        sum_eu += e * (1.0 / (1.0 + (-(x * MARGIN_UTILITY_K)).exp()));
+    }
+    (sum_p / total, sum_eu / total)
 }
 
 impl EntityNet {
@@ -751,10 +990,10 @@ impl EntityNet {
             vec![w.linear_gemm("policy_head.0")?]
         };
         let value = w.head2("value_head")?;
-        let value_kind = match value.l2.n_out {
-            2 => ValueKind::Wdl,
-            1 => ValueKind::Tanh,
-            n => return Err(format!("value_head.2: {n} Ausgaenge (erwartet 1 oder 2)")),
+        let (value_kind, margin) = match value.l2.n_out {
+            2 => (ValueKind::Wdl, None),
+            1 => (ValueKind::Tanh, None),
+            n => (ValueKind::Margin, Some(MarginHead::from_weights(&w, n, fusion3.n_out, value.l1.k)?)),
         };
         let points = w.head2("points_head")?;
         if points.l2.n_out != 1 {
@@ -780,6 +1019,7 @@ impl EntityNet {
             policy,
             value,
             value_kind,
+            margin,
             points,
             opp_points,
         })
@@ -789,9 +1029,24 @@ impl EntityNet {
         self.opp_points.is_some()
     }
 
-    /// Kurzbeschreibung fuer Logs.
+    /// `true` beim Margin-Kopf (Ast M).
+    pub fn has_margin_head(&self) -> bool {
+        self.margin.is_some()
+    }
+
+    /// `true`, wenn der Margin-Kopf Rundenbloecke traegt (A1).
+    pub fn has_round_blocks(&self) -> bool {
+        self.margin.as_ref().is_some_and(|m| m.round_blocks.is_some())
+    }
+
+    /// Eingebackener Blattwert des Margin-Kopfs (`None` ohne Margin-Kopf).
+    pub fn margin_leaf(&self) -> Option<MarginLeaf> {
+        self.margin.as_ref().map(|m| m.leaf)
+    }
+
+    /// Kurzbeschreibung fuer Logs. Ohne Margin-Kopf unveraendert.
     pub fn describe(&self) -> String {
-        format!(
+        let base = format!(
             "Entity C={} d={} Bloecke={} Koepfe={} dk={} flach={} policy={} value={:?} opp={}",
             self.channels,
             self.d,
@@ -802,7 +1057,19 @@ impl EntityNet {
             self.policy.last().map(|l| l.n_out).unwrap_or(0),
             self.value_kind,
             self.opp_points.is_some()
-        )
+        );
+        match &self.margin {
+            None => base,
+            Some(m) => format!(
+                "{base} margin(K={} k={}..{} {} blatt={:?} rundenbloecke={})",
+                m.k_values.len(),
+                m.k_values.first().copied().unwrap_or(0.0),
+                m.k_values.last().copied().unwrap_or(0.0),
+                if m.residual != 0.0 { "rest" } else { "end" },
+                m.leaf,
+                m.round_blocks.is_some()
+            ),
+        }
     }
 
     /// Vorwaertslauf fuer `planes.len()` Stichproben. `planes[i]` hat
@@ -901,23 +1168,96 @@ impl EntityNet {
         let v_raw = head(&self.value);
         let p_raw = head(&self.points);
         let o_raw = self.opp_points.as_ref().map(head);
+        let margin = self.margin.as_ref().map(|m| self.margin_forward(m, &shared, &v_raw, flats));
         (0..n)
             .map(|s| {
-                let value = match self.value_kind {
+                let (value, margin_s) = match self.value_kind {
                     ValueKind::Wdl => {
                         let (a, b) = (v_raw[2 * s], v_raw[2 * s + 1]);
                         let m = a.max(b);
                         let (ea, eb) = ((a - m).exp(), (b - m).exp());
-                        2.0 * (eb / (ea + eb)) - 1.0
+                        (2.0 * (eb / (ea + eb)) - 1.0, None)
                     }
-                    ValueKind::Tanh => v_raw[s].tanh(),
+                    ValueKind::Tanh => (v_raw[s].tanh(), None),
+                    ValueKind::Margin => {
+                        let (v, mv) = margin.as_ref().expect("Margin-Kopf")[s];
+                        (v, Some(mv))
+                    }
                 };
                 EntityOutput {
                     policy: policy[s * n_pol..(s + 1) * n_pol].to_vec(),
                     value,
                     points: p_raw[s].tanh(),
                     opp_points: o_raw.as_ref().map(|o| o[s].tanh()),
+                    margin: margin_s,
                 }
+            })
+            .collect()
+    }
+
+    /// Margin-Kopf je Stichprobe: (`value`, Wertgroessen). `main_logits` [n][K] sind
+    /// die Logits des Hauptausgangs. A1: Zeilen der Runde r = 1..4 lesen Block r (nur
+    /// diese Zeilen werden durch den Block gerechnet), alle anderen den Hauptausgang
+    /// (`Mosaic2DNet.margin_leaf_logits`).
+    fn margin_forward(
+        &self,
+        m: &MarginHead,
+        shared: &[f32],
+        main_logits: &[f32],
+        flats: &[&[f32]],
+    ) -> Vec<(f32, MarginValues)> {
+        let n = flats.len();
+        let k = m.k_values.len();
+        let hs = self.fusion3.n_out;
+        // Block-Logits je Zeile (nur fuer Zeilen mit Block), sonst leer.
+        let mut block_of_row: Vec<Option<u8>> = vec![None; n];
+        let mut block_logits: Vec<f32> = Vec::new();
+        if let Some(blocks) = &m.round_blocks {
+            let rounds: Vec<f32> = flats.iter().map(|f| round_from_flat(f)).collect();
+            block_logits = vec![0.0f32; n * k];
+            for (bi, blk) in blocks.iter().enumerate() {
+                let r = (bi + 1) as f32;
+                let rows: Vec<usize> = (0..n).filter(|&s| rounds[s] == r).collect();
+                if rows.is_empty() {
+                    continue;
+                }
+                let mut sub = vec![0.0f32; rows.len() * hs];
+                for (j, &s) in rows.iter().enumerate() {
+                    sub[j * hs..(j + 1) * hs].copy_from_slice(&shared[s * hs..(s + 1) * hs]);
+                }
+                let mut a = vec![0.0f32; rows.len() * blk.l1.n_out];
+                blk.l1.forward(&sub, rows.len(), &mut a, Act::Relu);
+                let mut o = vec![0.0f32; rows.len() * k];
+                blk.l2.forward(&a, rows.len(), &mut o, Act::None);
+                for (j, &s) in rows.iter().enumerate() {
+                    block_of_row[s] = Some((bi + 1) as u8);
+                    block_logits[s * k..(s + 1) * k].copy_from_slice(&o[j * k..(j + 1) * k]);
+                }
+            }
+        }
+        (0..n)
+            .map(|s| {
+                let m_now = margin_now_from_flat(flats[s]);
+                let main = &main_logits[s * k..(s + 1) * k];
+                let (p_main, eu_main) = margin_values(main, &m.k_values, m_now, m.residual);
+                let (p_leaf, eu_leaf) = match block_of_row[s] {
+                    Some(_) => margin_values(&block_logits[s * k..(s + 1) * k], &m.k_values, m_now, m.residual),
+                    None => (p_main, eu_main),
+                };
+                let v = match m.leaf {
+                    MarginLeaf::P => p_leaf,
+                    MarginLeaf::Eu => eu_leaf,
+                };
+                (
+                    2.0 * v - 1.0,
+                    MarginValues {
+                        value_p: p_leaf,
+                        value_eu: eu_leaf,
+                        value_p_main: p_main,
+                        value_eu_main: eu_main,
+                        round_block: block_of_row[s],
+                    },
+                )
             })
             .collect()
     }
@@ -1026,6 +1366,199 @@ mod tests {
             x += 0.08;
         }
         assert!(worst < 1e-6, "relativer Fehler {worst}");
+    }
+
+    /// Synthetische Merkmalszeilen (Planes-Teil mit `NUM_PLANES_VALUES` Werten, dann der
+    /// Flachteil) in [0, 1), deterministisch; `rounds[i]` setzt, falls `Some`, den
+    /// Rundenwert im Flachvektor (Index 0, `round_number / 6`, features.rs:1299).
+    fn synthetic_rows(net: &crate::net::Net, seed: u64, rounds: &[Option<u32>]) -> Vec<Vec<f32>> {
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else {
+            panic!("kein Entity-Layout");
+        };
+        let src = crate::features::NUM_PLANES_VALUES;
+        let mut s = seed;
+        rounds
+            .iter()
+            .map(|r| {
+                let mut row: Vec<f32> = (0..src + flat).map(|_| (rnd(&mut s) + 1.0) * 0.5).collect();
+                if let Some(r) = r {
+                    row[src + MARGIN_FLAT_ROUND_INDEX] = *r as f32 / MARGIN_FLAT_ROUND_SCALE;
+                }
+                row
+            })
+            .collect()
+    }
+
+    /// Werkzeug, kein Regressionstest (`--ignored`): schreibt die nativen Ausgaben
+    /// (policy, value, points, opp_points) eines Modells BITGENAU (f32-Bits hex) in die
+    /// Datei `MOSAIC_NATIVE_DUMP`, Modell `MOSAIC_NATIVE_DUMP_MODEL` (Default
+    /// `alphazero_entity-g1k_brierbest.onnx` unter models/). Zweck: Bitgleichheit des
+    /// WDL-Pfads vor und nach einem Umbau belegen (M2, 2026-12-02: einmal vor, einmal
+    /// nach dem Einbau des Margin-Kopfs gelaufen, Dateien verglichen). 64 Zeilen, je
+    /// einzeln und in Bloecken zu 8.
+    #[test]
+    #[ignore]
+    fn dump_native_outputs_for_bit_comparison() {
+        let Ok(out_path) = std::env::var("MOSAIC_NATIVE_DUMP") else {
+            panic!("MOSAIC_NATIVE_DUMP nicht gesetzt");
+        };
+        let model = std::env::var("MOSAIC_NATIVE_DUMP_MODEL")
+            .unwrap_or_else(|_| "alphazero_entity-g1k_brierbest.onnx".to_string());
+        let path = crate::net::test_model_path(&model);
+        let net = crate::net::Net::load_auto_forcing_native(path.to_str().unwrap()).expect("laden");
+        let rows = synthetic_rows(&net, 0x5eed_0001, &[None; 64]);
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let mut text = String::new();
+        let mut emit = |r: &crate::net::ExRow| {
+            for part in [&r.0, &r.1, &r.3, &r.4] {
+                for v in part.iter() {
+                    text.push_str(&format!("{:08x} ", v.to_bits()));
+                }
+                text.push('|');
+            }
+            text.push('\n');
+        };
+        for r in &refs {
+            emit(&net.eval_batch_ex(&[r]).expect("eval").remove(0));
+        }
+        for chunk in refs.chunks(8) {
+            for r in net.eval_batch_ex(chunk).expect("eval") {
+                emit(&r);
+            }
+        }
+        std::fs::write(&out_path, text).expect("schreiben");
+    }
+
+    // ── Ast M, Stufe M2: Margin-Kopf ────────────────────────────────────────
+
+    #[test]
+    fn margin_values_match_hand_computation() {
+        // Drei Bereiche k = -1, 0, 1, Logits so, dass p = (0,2, 0,3, 0,5).
+        let k = [-1.0f32, 0.0, 1.0];
+        let p = [0.2f32, 0.3, 0.5];
+        let logits: Vec<f32> = p.iter().map(|v| v.ln() + 3.0).collect();
+        let sig = |x: f32| 1.0 / (1.0 + (-0.25 * x).exp());
+        // Endmargin-Kopf (r = 0): x = k; Gleichstand x = 0 zaehlt halb.
+        let (vp, veu) = margin_values(&logits, &k, 7.0, 0.0);
+        assert!((vp - (0.5 + 0.5 * 0.3)).abs() < 1e-6, "{vp}");
+        let want_eu: f32 = p.iter().zip(k.iter()).map(|(p, x)| p * sig(*x)).sum();
+        assert!((veu - want_eu).abs() < 1e-6, "{veu} vs {want_eu}");
+        // Rest-Kopf (r = 1): x = m_now + k, m_now = -1 -> x = -2, -1, 0.
+        let (vp, veu) = margin_values(&logits, &k, -1.0, 1.0);
+        assert!((vp - 0.5 * 0.5).abs() < 1e-6, "{vp}");
+        let want_eu: f32 = p.iter().zip(k.iter()).map(|(p, x)| p * sig(*x - 1.0)).sum();
+        assert!((veu - want_eu).abs() < 1e-6);
+    }
+
+    #[test]
+    fn flat_readers_round_like_torch() {
+        let mut flat = vec![0.0f32; 200];
+        flat[MARGIN_FLAT_ROUND_INDEX] = 3.0 / 6.0;
+        flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+        flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+        assert_eq!(round_from_flat(&flat), 3.0);
+        assert_eq!(margin_now_from_flat(&flat), -12.0);
+        // Gleichstand zur geraden Zahl wie ONNX Round / torch.round.
+        assert_eq!(round_half_even(2.5), 2.0);
+        assert_eq!(round_half_even(-0.5), 0.0);
+        assert_eq!(round_half_even(3.5), 4.0);
+    }
+
+    /// Margin-Netze im Baum (models/, nicht getrackt), Paritaet gegen tract. Ignoriert,
+    /// weil die Dateien nicht zum Fixture-Bestand gehoeren; Aufruf mit `--ignored`
+    /// (M2-Bau 2026-12-02 so gelaufen, siehe PREREG_entity_value_target.md "Bau M2").
+    const MARGIN_TEST_NETS: [&str; 3] = [
+        "alphazero_entity-marginmixsub4-s1.onnx",
+        "alphazero_entity-marginrblocksleaf-s1.onnx",
+        "alphazero_entity-marginend-s1.onnx",
+    ];
+
+    /// Zustand der Runde `r` mit Punktestaenden `scores` (Ego = Spieler 0 am Zug).
+    fn state_in_round(r: u32, scores: [i32; 2], seed: u64) -> crate::state::GameState {
+        use rand::SeedableRng;
+        let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
+        let mut st = crate::state::setup_new_game(["A".into(), "B".into()], 0, &mut rng);
+        st.round_number = r;
+        st.players[0].score = scores[0];
+        st.players[1].score = scores[1];
+        st
+    }
+
+    /// Native Wertgroessen gegen die gleichnamigen tract-Ausgaenge (value, value_p,
+    /// value_eu, bei A1 value_p_main/value_eu_main) auf synthetischen Zeilen (Runden 0..6)
+    /// und auf Spielzustaenden der Runden 1..5. Toleranz 1e-3 absolut wie die
+    /// Lade-Selbstpruefung (`ENTITY_NATIVE_SELFCHECK_TOL`, net.rs).
+    #[test]
+    #[ignore]
+    fn margin_native_matches_tract_on_real_nets() {
+        for name in MARGIN_TEST_NETS {
+            let path = crate::net::test_model_path(name);
+            let path = path.to_str().unwrap();
+            let net = crate::net::Net::load_auto_forcing_native(path).expect("laden");
+            let nat = net.native().expect("nativ");
+            assert!(nat.has_margin_head(), "{name}: kein Margin-Kopf erkannt");
+            let mut rows = synthetic_rows(&net, 0x5eed_0002, &[Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), None]);
+            for (i, r) in (1..=5u32).enumerate() {
+                let st = state_in_round(r, [12 + i as i32, 7], 40 + r as u64);
+                rows.push(crate::features::features_for_net(&net, &st));
+            }
+            let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+            let mut worst: Vec<(&str, f32)> = Vec::new();
+            for chunk in refs.chunks(4) {
+                let want = crate::net::tract_named_outputs_for_test(path, chunk).expect("tract");
+                let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
+                let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+                let mut cmp = |field: &'static str, native: Vec<f32>| {
+                    let t = get(field).unwrap_or_else(|| panic!("{name}: Ausgang {field} fehlt"));
+                    assert_eq!(t.len(), native.len(), "{name} {field}");
+                    for (a, b) in t.iter().zip(native.iter()) {
+                        assert!((a - b).abs() <= 1e-3, "{name} {field}: tract {a} nativ {b}");
+                        match worst.iter_mut().find(|(f, _)| *f == field) {
+                            Some(w) => w.1 = w.1.max((a - b).abs()),
+                            None => worst.push((field, (a - b).abs())),
+                        }
+                    }
+                };
+                cmp("value", got.iter().map(|o| o.value).collect());
+                cmp("value_p", got.iter().map(|o| o.margin.unwrap().value_p).collect());
+                cmp("value_eu", got.iter().map(|o| o.margin.unwrap().value_eu).collect());
+                if nat.has_round_blocks() {
+                    cmp("value_p_main", got.iter().map(|o| o.margin.unwrap().value_p_main).collect());
+                    cmp("value_eu_main", got.iter().map(|o| o.margin.unwrap().value_eu_main).collect());
+                }
+            }
+            eprintln!("[M2-Paritaet] {name}: {} -- max. Abweichung {worst:?}", nat.describe());
+        }
+    }
+
+    /// S0 (par.4k (6), Pflichtpunkte M2): `value_select_win_prob` liest bei einem
+    /// A1-Netz in Runde r = 1..4 Block r und in R5 den Hauptausgang, also dieselbe
+    /// Groesse wie das Suchblatt (`(value + 1) / 2`, net_mcts.rs `value_to_win_prob`).
+    #[test]
+    #[ignore]
+    fn s0_reads_the_round_block_of_the_leaf() {
+        let path = crate::net::test_model_path("alphazero_entity-marginrblocksleaf-s1.onnx");
+        let net = crate::net::Net::load_auto_forcing_native(path.to_str().unwrap()).expect("laden");
+        let nat = net.native().expect("nativ");
+        assert!(nat.has_round_blocks());
+        let mut block_differs = false;
+        for r in 1..=5u32 {
+            let st = state_in_round(r, [15, 9], 70 + r as u64);
+            let feats = crate::features::features_for_net(&net, &st);
+            let o = crate::net::native_outputs_for(nat, net.layout(), &[&feats]).expect("nativ").remove(0);
+            let m = o.margin.expect("Margin");
+            assert_eq!(m.round_block, if r <= 4 { Some(r as u8) } else { None }, "Runde {r}");
+            let leaf_v = match nat.margin_leaf().unwrap() {
+                MarginLeaf::P => m.value_p,
+                MarginLeaf::Eu => m.value_eu,
+            } as f64;
+            let s0 = crate::self_play::value_select_win_prob(&net, &st, st.current_player);
+            assert!((s0 - leaf_v).abs() < 1e-6, "Runde {r}: S0 {s0} gegen Blatt {leaf_v}");
+            if r <= 4 && (m.value_p - m.value_p_main).abs() > 1e-4 {
+                block_differs = true;
+            }
+        }
+        assert!(block_differs, "kein Block weicht vom Hauptausgang ab -- liest S0 wirklich den Block?");
     }
 
     #[test]

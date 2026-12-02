@@ -16,6 +16,7 @@ use serde_json::json;
 // Reiner Rust-Kern (PyO3-frei, mit `cargo test` testbar).
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
 pub mod board;
+pub mod chip_memory;
 pub mod dome;
 pub mod entity_infer;
 pub mod envelope;
@@ -774,6 +775,59 @@ fn entity_infer_compare_json(
                 "bench_single_thread": bench,
             })
             .to_string(),
+        )
+    })
+    .map_err(PyValueError::new_err)
+}
+
+/// Ast M, Stufe M2 (`PREREG_entity_value_target.md`): native Entity-Ausgaben je Zeile,
+/// inklusive der Wertgroessen des Margin-Kopfs, fuer die Paritaet gegen PyTorch
+/// (`tools/probes/entity_native_margin_parity.py`). Laedt mit erzwungener nativer
+/// Inferenz (`Net::load_auto_forcing_native`, mit Lade-Selbstpruefung gegen tract).
+/// `features` wie bei [`entity_infer_compare_json`]. Rueckgabe JSON: `native` (Beschreibung),
+/// `rows` je Zeile `policy`, `value`, `points`, `opp_points` (oder null), `margin` (null oder
+/// `value_p`, `value_eu`, `value_p_main`, `value_eu_main`, `round_block`) und `tract_value`
+/// (derselbe Ausgang `value` aus tract, Batch 1).
+#[pyfunction]
+#[pyo3(signature = (model_path, features, n_rows))]
+fn entity_native_eval_json(py: Python<'_>, model_path: String, features: Vec<f32>, n_rows: usize) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    let net = crate::net::Net::load_auto_forcing_native(&model_path).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let len = net.input_size().max(crate::features::NUM_PLANES_VALUES + crate::features::INPUT_SIZE);
+    if n_rows == 0 || features.len() != n_rows * len {
+        return Err(PyValueError::new_err(format!(
+            "features: {} Werte, erwartet n_rows * {len} = {}",
+            features.len(),
+            n_rows * len
+        )));
+    }
+    py.detach(move || {
+        let rows: Vec<&[f32]> = features.chunks_exact(len).collect();
+        let nat = net.native().expect("erzwungen nativ");
+        let mut out_rows = Vec::with_capacity(rows.len());
+        for r in &rows {
+            let o = crate::net::native_outputs_for(nat, net.layout(), &[r]).map_err(|e| e.to_string())?.remove(0);
+            let tract = net.eval_batch_ex_tract(&[r]).map_err(|e| e.to_string())?.remove(0);
+            let margin = o.margin.map(|m| {
+                serde_json::json!({
+                    "value_p": m.value_p,
+                    "value_eu": m.value_eu,
+                    "value_p_main": m.value_p_main,
+                    "value_eu_main": m.value_eu_main,
+                    "round_block": m.round_block,
+                })
+            });
+            out_rows.push(serde_json::json!({
+                "policy": o.policy,
+                "value": o.value,
+                "points": o.points,
+                "opp_points": o.opp_points,
+                "margin": margin,
+                "tract_value": tract.1.first().copied(),
+            }));
+        }
+        Ok::<String, String>(
+            serde_json::json!({"model": model_path, "native": nat.describe(), "rows": out_rows}).to_string(),
         )
     })
     .map_err(PyValueError::new_err)
@@ -2213,6 +2267,29 @@ fn supply_demand_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
     Ok(f)
 }
 
+/// Ast C (Chip-Gedaechtnis, `chip_memory.rs`,
+/// `PREREG_entity_search_generations.md` par.4m) als EIGENER Block: 30 Werte
+/// (15 Chip-Arten noch verdeckt, 15 ausgegeben von beiden Spielern zusammen,
+/// je Art auf den vollen Vorrat normiert), die ein Modell mit Chip-Breite
+/// (918, 966, 1820, 1868) ganz hinten im Flachvektor erwartet.
+///
+/// Liest die Record-Felder `hidden_bonus_chip_kinds` und `spent_bonus_chips`
+/// (seit 3d3e0fcf); fehlt `hidden_bonus_chip_kinds`, ist der Record aelter
+/// und der Aufruf scheitert laut (ValueError) statt Nullen zu liefern.
+/// Bitgleich zum Suchpfad (`features::append_flat_blocks`), Test
+/// `chip_memory::tests::json_path_matches_direct_path`.
+///
+/// Rein additiv: kein Spielpfad liest diesen Export, er setzt keinen Knopf.
+/// `state_features_from_json` bleibt bei 888 Werten (Basisvertrag).
+#[pyfunction]
+fn chip_memory_values_from_json(state_json: String) -> PyResult<Vec<f32>> {
+    use pyo3::exceptions::PyValueError;
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    crate::chip_memory::chip_memory_values_from_json(&parsed)
+        .map_err(|e| PyValueError::new_err(format!("Chip-Gedaechtnis: {e}")))
+}
+
 /// Teil A der Rust-Datenschicht: der PLANES-Block aus einem Zustands-JSON,
 /// als flache Liste plus Form `(C, H, W)` -- C-Major/NCHW, also Kanal `c`,
 /// Zeile `r`, Spalte `w` bei Index `c*36 + r*6 + w` (dieselbe Linearisierung,
@@ -2809,6 +2886,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(state_features_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_planes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(not_deckel_diagnostics_json, m)?)?;
     m.add_function(wrap_pyfunction!(reset_not_deckel_diagnostics, m)?)?;
@@ -2857,6 +2935,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(selfplay_profile_reset, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(entity_infer_compare_json, m)?)?;
+    m.add_function(wrap_pyfunction!(entity_native_eval_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;
