@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Entwurf 2026-12-01, nichts erzeugt; offene Nutzer-Entscheide par.8; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, Verdopplungskurve als Messung (par.4); RAM begrenzt nicht (par.8 Nr. 2); nichts erzeugt; offen par.8 Nr. 1; Voraussetzungen Vorstufe Sims (PREREG_entity_search_generations.md par.6b) und Ast M (par.4j, M3). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -64,6 +64,26 @@ erstellen, gerne als prereg"*. Haupt-Prereg der Linie: `PREREG_entity_search_gen
 - Groesse (HERLEITUNG): 3,6 Mio. (g1-Fenster) + rund 0,75 Mio. (4.000 Partien zu rund 190 Zustaenden)
   + Schwarm; die RAM-Grenze von rund 5 Mio. Zustaenden erzwingt beim Schwarm entweder kleinere
   Mengen oder das Abtrennen eines Teils des Altbestands.
+
+**ENTSCHIEDEN 2026-12-02 (Nutzer), ersetzt die Mengen oben:** *"6000 sockel spiele -> 2000 tessa und 4000 g1,
+20000 schwarm spiele -> 8000 g1, 8000 tessa, 4000 v34. dann bekommt der value head 26k spiele"*, dazu *"du kannst
+die self plays so oder so machen. dann haben wir bereits puffer fuer die verdopplungskurven"*.
+
+| Quelle | Sockel (Policy + Wert) | Schwarm (nur Wert) | Bestand nutzbar | neu zu erzeugen |
+| --- | --- | --- | --- | --- |
+| Erzeuger der Generation ("g1" im Wortlaut) | 4.000 | 8.000 | 0 | 12.000 |
+| Tessa (v35-b16) | 2.000 | 8.000 | 2.500 (250 Trainingsdateien; die 1.500 Val-Partien bleiben draussen) | rund 7.500 |
+| v34-b01 | - | 4.000 | 16.000 (davon Schwarm deviate/excursion 8.000) | 0 |
+
+Bestand gezaehlt 2026-12-02 aus `data/window_entity_g1_k12_{train,val}.txt` (Dateien je Klasse, 10 Partien je
+Datei). Groesse (HERLEITUNG): 26.000 Partien zu rund 195 Zustaenden (g1-Fenster: 3.609.480 / 18.500) = rund
+5,1 Mio. Zustaende, mit duennen Policy-Zielen rund 2,37 KB je Zustand = rund 12 GB; Spitzenbedarf von train.py
+nicht gemessen. **Die Mengen werden voll erzeugt**; die Verdopplungskurve (par.7b) laeuft auf Teilmengen davon
+als MESSUNG mit (Puffer), nicht als Stopp-Regel der Erzeugung. **Offen, Lesart des Koordinators (nicht vom Nutzer
+bestaetigt):** (1) "g1" = der Erzeuger dieser Generation, also der M3-Kandidat `entity-marginlam03a1`, falls M3
+besteht; (2) die 4.000 v34-Partien kommen aus den bestehenden Schwarm-Klassen deviate/excursion (je 2.000); die
+v34-Policy-Klassen fallen damit aus dem Fenster; (3) die neuen Tessa-Partien werden mit dem korrigierten Motor
+(K1-K12) und der Tessa-Spec erzeugt; ihre Erzeugung haengt nicht an M3 und kann davor laufen.
 
 ## par.5 Training
 
@@ -185,7 +205,7 @@ ungeprueft.
    `policies` 3,00 GB (415 x float16, dicht, auch fuer Zeilen ohne Policy-Ziel); Rechner 31,9 GB.
    Der tatsaechliche Spitzenbedarf von train.py ist NICHT gemessen.
    Duenne Policy-Ziele seit 2026-12-02 gebaut (Haupt-Prereg par.6c): `policies` belegt im RAM 0,07 statt 3,00 GB.
-3. Mengen der Policy-Klasse und des Schwarms (nach par.6b).
+3. ~~Mengen der Policy-Klasse und des Schwarms (nach par.6b).~~ ENTSCHIEDEN 2026-12-02, siehe par.4 (26.000 Partien).
 4. ~~Ob g2 schon mit Netz-Tiling-Records erzeugt wird.~~ ENTSCHIEDEN (Nutzer 2026-12-01: *"ja,
    felder vor der g2-erzeugung bauen"*): die Tiling-Felder aus par.7 (volle Zelle mit
    `space_index`, verbrauchte Chips nach Farbsignatur, Marker fuer S0-Entscheide) werden vor der
