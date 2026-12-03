@@ -2077,7 +2077,10 @@ class Mosaic2DNet(nn.Module):
             x_flat = torch.zeros(
                 x_planes.shape[0], self.input_size, dtype=x_planes.dtype, device=x_planes.device
             )
-        elif x_flat.shape[-1] > self.input_size:
+        elif not torch.jit.is_tracing() and x_flat.shape[-1] > self.input_size:
+            # Beim ONNX-Export (Tracing) ist die Breite ein Tensor; der Vergleich loeste die
+            # TracerWarning "Converting a tensor to a Python boolean" aus. Der Export fuettert
+            # immer genau `input_size`, der Zweig ist dort stets False: der Graph bleibt gleich.
             # Additive Eingabe-Regel wie in der Engine (`net.rs::split_planes_flat_batch_src`
             # schneidet den Flachteil auf die MODELL-Breite): ein aelteres Netz bekommt von
             # einem breiteren Encoder nur seine ersten `input_size` Werte. Ohne diesen
