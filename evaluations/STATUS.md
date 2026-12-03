@@ -17,9 +17,16 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 `g1-b54` mit Strafleiste 0,3: 91:119 ueber zwei Seeds, Block-z fuer B +2,32; U-Brier in keiner Runde schlechter
 (Stammdatei par.6c Ergebnis).
 
-**LAEUFT auf dieser Maschine:** nichts. Maschine frei.
-**Zweite Maschine:** Tessa-Schwarm fuer g2 (8.000 Partien @400, `value-deviate-s400` und `value-excursion-s400`, g2-Fenster
-par.4) laut Nutzer FERTIG, aber noch nicht hierher uebertragen (`data/` traegt 0 Dateien `selfplay_v35-b16-value-*`).
+**Stand 2026-12-03 nachmittags (g2 laeuft, der Rest dieses Abschnitts ist der Stand vom 2026-12-02):**
+- g2-b01 beide Seeds fertig (s2 auf der zweiten Maschine; A1 in beiden abgenommen, keine Runde schlechter). Tor gegen g1-b58 GESPIEGELT (SPRT prueft
+  "g1-b58 besser"): H0 in beiden Seeds = g2-b01 nicht unterlegen; gepoolt 151:129 Siege, Block-z +1,43, Margin
+  +2,16 [+0,39; +3,91]. Tessa-Marke H0 in beiden Seeds. Zahlen: `PREREG_entity_g2_window.md` par.9 "Stand beider Seeds".
+- **Dosispruefung ausgewertet** (`PREREG_entity_g2_window.md` par.7b ERGEBNIS, Tessa-Val 150 Dateien): Policy *nicht
+  satt* und datenhungrig (Gegenprobe bestanden); Leseregel "Maske faellt" ERFUELLT (pdose2000 Policy-Val -0,069 in
+  beiden Seeds, Brier R3-R5 nicht schlechter) -> ab dem naechsten Arm kein Traeger-Manifest, g2-b25 freigegeben
+  (zweite Maschine, `tools/chains/entity_g2_b25_remote.md`). Wert-Kurve *offen* (letzte Verdopplung s1 signifikant
+  besser in R3-R5, s2 nicht); Stufe 4.000 Nutzer-Entscheid.
+- R5 x Ego 10+ gemessen: verbessert in beiden Seeds (Nebenbefund R3 x Ego 10+ schlechter, par.9).
 
 **OFFENE FAHRPLANPUNKTE, warten auf den Nutzer** (Nutzer 2026-12-02: *"wir machen noch keinen generationswechsel. es war
 nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):

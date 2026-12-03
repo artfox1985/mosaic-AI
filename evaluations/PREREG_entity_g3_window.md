@@ -1,0 +1,58 @@
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3) -->
+# Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
+
+## par.1 Auftrag
+
+Nutzer 2026-12-03: *"notiere es in einer g3 prereg. vermutlich finden wir in dieser generation noch ein paar
+andere themen die wir weiter schieben in g3"*. Haupt-Prereg der Linie: `PREREG_entity_search_generations.md`;
+Vorgaenger-Fenster: `PREREG_entity_g2_window.md`.
+
+Diese Datei ist zuerst eine **Sammelstelle**: Themen, die in g2 auffallen, aber bewusst nicht in g2 bearbeitet
+werden, kommen hierher (par.2), jeweils mit Herkunft, Stand und dem Schritt, mit dem sie wieder aufgenommen
+werden. Der Fensterentwurf fuer g3 (Erzeuger, Klassen, Mengen, Validierung) folgt in eigenen Absaetzen, sobald
+die Erzeugerwahl am Ende von g2 feststeht (Ablauf `/mosaic-generation-turnover`).
+
+## par.2 Aus g2 verschobene Themen
+
+| Nr. | Thema | Herkunft | Stand bei Verschiebung | Wiederaufnahme |
+|---|---|---|---|---|
+| 1 | Warum liegt das g2-Netz in Runde 3 ueber seinem eigenen Trainingsziel? | Haupt-Prereg, Pruefkanal (6), ERGEBNIS 2026-12-03 | gemessen, Ursache ungeprueft | erst Nachsehen an den Dosis-Armen, dann Ursachensuche |
+
+### Nr. 1: R3-Versatz des g2-Netzes ueber sein Ziel
+
+Nutzer 2026-12-03: *"schauen wir mal wie es ist nach dem dosisupdate. wir haben bereits genug offene baustellen.
+da koennen wir uns noch etwas fuer g3 und spaeter aufheben"*.
+
+- **Befund** (Zahlen und Herleitung in Haupt-Prereg Pruefkanal (6), Werkzeug `tools/probes/value_residual_report.py`,
+  Artefakte `value_residual_report_<netz>_cross.json` und `..._cross_g2val.json`; Einheit Wahrscheinlichkeit je
+  Zustand): Das Trainingsziel der Seite ist in R3 leicht pessimistisch (Ziel minus Ausgang Tessa-Val -0,0085,
+  n 32.918), das Netz g2-b01s1 liegt darueber (Netz minus Ziel +0,0159 gegen g1-b58 +0,0028), auch in den
+  Tiling-Zustaenden ohne root_q (n 8.309). Die Verschiebung betrifft fast alle Gruppen von R3, nicht eine Zelle.
+- **Kandidaten fuer die Ursache** (Herleitung, ungeprueft): Wertstichprobe q 1/4 mit ungleicher Gewichtung der
+  Runden, Schwarm-Anteil im g2-Fenster, Traeger-Maske.
+- **Wiederaufnahme, Schritt 1 (noch in g2):** nach der Dosispruefung (`PREREG_entity_g2_window.md` par.7b) den
+  R3-Versatz an den Armen g2-b19..b22 mit demselben Werkzeug nachsehen. Bewegt er sich mit der Policy- oder der
+  Wert-Dosis, ist das ein Hinweis auf den Kandidaten.
+- **Schritt 2 (fruehestens g3):** Ursachensuche, falls der Versatz bleibt; Messregel vor dem Lauf hier
+  registrieren.
+
+## par.3 Aeste fuer g3 (Vorschlag Nutzer 2026-12-03)
+
+Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
+
+- **Ast W** (mehrere Welten nur bei knappen Zuegen; Entwurf und Messplan in `PREREG_entity_search_knobs.md`
+  par.4b): ungemessen und ungebaut (Kopf dort). Entwurf: Zusatzwelten nur fuer die zwei Finalisten, Mittel der Q
+  je Finalist, k = 2, Schwelle aus einem Schattenlauf; Arme W1 (Zusatzbudget) und W2 (gleiches mittleres Budget).
+  Nach der Vormessung (`PREREG_ismcts_determinizations.md`, k = 4 signifikant schlechter) ist H0 oder ein Minus
+  plausibel (so dort vermerkt).
+- **Erweitertes Netz-Tiling** (Ast N, Stufen S1-S4, `PREREG_entity_net_tiling.md` par.4i): S0 ist Standard der
+  Linie; S1 (Netz legt die Steine) ist als Parallelstrang zum g2-Training vorgesehen (Stammdatei par.9b, R3 fuer
+  S1 geaendert 2026-12-02), S2 (Minisuche), S3 (Chips) und S4 (Self-Play mit Netz-Tiling, Loeser-Eingaben fallen
+  weg, neue Eingabebreite) sind nicht gebaut. **Ziel fuer g3: Netz-Tiling KOMPLETT** (Nutzer 2026-12-03: *"in g3 will ich es eigentlich schon komplett
+  implementiert haben"*), also S1 bis S4 gebaut, S4 heisst: die g3-Erzeugung spielt mit Netz-Tiling, die Records
+  tragen es, die Loeser-Eingaben fallen weg. Folge: S2 und S3 laufen noch in g2 als Arme g2-b23 und
+  g2-b24 (Nutzer 2026-12-03, `PREREG_entity_g2_window.md` par.5b), damit der g3-Erzeuger sie tragen kann.
+- **Zuordnung wie in g2:** jeder Ast bekommt einen eigenen Arm mit eigenem Paar gegen den Basisarm (g2 fuehrt
+  rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
+  C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
+  demselben Netz).

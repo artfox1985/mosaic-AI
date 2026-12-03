@@ -721,6 +721,54 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   (5) **Wirkungs-Inventur** (Spaltennorm der ersten Schicht mal Std des Eingangs; Block-Ablation: Abschnitt auf seinen
   Mittelwert, Aenderung von U-Brier und Policy-Verlust auf dem Val-Satz) mit dem ersten Checkpoint nach dem
   Korrektur-Umbau, als Vorher-Nachher gegen g1-b58.
+  (6) **Ueberschaetzung bei vielen offenen eigenen Kriterien in Runde 3** (eingetragen 2026-12-03, Nutzer: *"ja trag
+  es in die pruefkanaele ein"*; Befund aus `PREREG_entity_g2_window.md` par.9, Nebenbefund der Regel R5 x Ego 10+).
+  Gemessen (`value_residual_report_<netz>_cross.json`, Tessa-Val-Satz 150 Dateien, err_u in U-Einheiten je Zustand,
+  Gruppe `round_x_open_ego`): R3 x Ego 10+ (n 4.186) err_u g1-b58 0,0112, g2-b01s1 0,0286, g2-b01s2 0,0248, D gegen
+  g1-b58 in beiden Seeds mit KI ganz ueber 0. Innerhalb von Runde 3 (n 32.918) ist der Fehler NICHT gleichmaessig:
+  `g2-b01s1_p` (vor A1) R3 gesamt -0,0018, aber Ego 7/8 -0,0128 / -0,0123 (n 6.741 / 6.345) gegen Ego 9/10+
+  +0,0277 / +0,0222 (n 4.200 / 4.186). A1 verschiebt Runde 3 als Ganzes um rund +0,009 (R3 gesamt nach A1 +0,0069)
+  und jede Ego-Gruppe ungefaehr mit (Ego 7/8 -0,0042 / -0,0047, Ego 9/10+ +0,0364 / +0,0286): der Rundenblock
+  korrigiert einen Mittelwert je Runde und kann eine Neigung INNERHALB der Runde nicht beheben; hier vergroessert er
+  sie in den Gruppen, die schon ueber 0 lagen. Offene Fragen fuer den Korrektur-Umbau (alle HERLEITUNG, ungeprueft):
+  (a) Wertziel: bei lambda 0,3 ist der Suchwert der Wurzel ein grosser Teil des Ziels; ist die Suche in R3 bei vielen
+  offenen Kriterien zu optimistisch, lernt der Kopf das (pruefbar ueber `root_q` gegen Ausgang in derselben Zelle,
+  und ueber den lambda-Sweep g2-b08/b17/b18); (b) A1: Rundenblock ohne Bezug zu den offenen Kriterien (pruefbar:
+  Rest-Residuum je Ego-Gruppe vor gegen nach A1, wie oben, auf beiden Seeds; Bau einer kriterienbewussten
+  Kalibrierung erst nach (a)); (c) Eingaenge der Kriterien schlecht skaliert (Arm g2-b13); (d) Stellvertreter-
+  Effekt der Plattenkombination (Nutzer 2026-12-03: *"ja, ergaenz das als (d)"*): "offene Einheiten" zaehlt nur ueber
+  die drei aktiven Wertungsplatten (`open_units`, `tools/probes/value_residual_report.py:215`), und die Plattenarten
+  liefern sehr verschieden viele Einheiten (Reihe/Spalte bis 6, Diagonale bis 2, Rand und Wildfelder je hoechstens
+  1). Ego 10+ in R3 ist damit zum Teil ein Merkmal der Kombination (z.B. Reihe plus Spalte aktiv), nicht der
+  Spielweise. Pruefweg: die Zelle R3 x Ego 10+ (und zum Vergleich R3 x Ego 7-9) nach aktiver Plattenkombination
+  aufteilen (Abschnitt 2 One-Hot, Indizes 27-34, im Werkzeug schon dekodiert), gepaart gegen g1-b58; traegt eine
+  Kombination den Fehler, ist es eine Platten-, keine Mengenfrage. Groesse: ob 0,02 U-Einheiten in einem Teil von R3
+  Partien kosten, ist offen.
+  **ERGEBNIS (a) und uebrige Merkmale, 2026-12-03** (Nutzer: *"schau dir die anderen merkmale fuer r3 auch an"*,
+  *"bau den zielvergleich ein und miss mit"*; Werkzeug erweitert um Runde x Strafleiste/volle Spalten/Startspieler/
+  Phase und um das Trainingsziel der Seite t = 0,3 x Ausgang + 0,7 x p_root, ohne root_q t = Ausgang, wie
+  `corpus_dataset.prepare_margin_side_mix`; Artefakte `value_residual_report_<netz>_cross.json` (Tessa-Val,
+  Pruefhaelfte) und `..._cross_g2val.json` (Val-Split von g2-b01, 40 Erzeuger-Partien); Einheit Wahrscheinlichkeit
+  je Zustand, KI Datei-Bootstrap; die Regelzelle R5/10 reproduziert sich bitgleich):
+  - **(a) Das Trainingsziel ist NICHT die Quelle.** Ziel minus Ausgang in R3: Tessa-Val -0,0085 [-0,0099; -0,0069]
+    (n 32.918), g2-Val -0,0037 [-0,0068; -0,0007] (n 17.609), also leicht PESSIMISTISCH (p_root allein -0,018 bzw.
+    -0,007). In R3 x Ego 10+ nicht von 0 verschieden (Tessa +0,0089 [-0,013; +0,032], g2-Val -0,020 [-0,053;
+    +0,013]). Das Netz liegt UEBER seinem Ziel: Netz minus Ziel in R3 g2-b01s1 +0,0159 [+0,0127; +0,0192] (Tessa),
+    +0,0124 (g2-Val), s2 +0,0078 (g2-Val), dagegen g1-b58 +0,0028 [-0,0009; +0,0065] (Tessa). Gegenprobe ohne jedes
+    root_q: Tiling-Zustaende in R3 (n 8.309, Ziel = Ausgang) g2-b01s1 +0,0169 [+0,0113; +0,0223], g1-b58 -0,0080.
+    Die Ueberschaetzung entsteht also im Netz von g2, nicht in lambda oder root_q.
+  - **Uebrige Merkmale (err_u, gepaart gegen g1-b58, beide Seeds):** g2 liegt in Runde 3 in fast JEDER Gruppe hoeher
+    (D meist +0,006 bis +0,012): eine Verschiebung der ganzen Runde, keine Zelle. Verstaerkt: Phase Tiling (D s1
+    +0,0235, s2 +0,0183, n 8.309), eigene Strafleiste 2 und 3 (D +0,020 bis +0,023, n 2.230 / 568), Gegner mit einer
+    vollen Spalte (D +0,037 / +0,039, n 606). R3 x Ego 10+ (oben) ist damit ein Ausschnitt dieser Verschiebung.
+  - Folge (HERLEITUNG): (b) A1 traegt rund +0,006 bis +0,009 bei, der Rest liegt schon im Stand vor A1; (d) wird
+    damit weniger dringlich, weil die Verschiebung nicht an offenen Einheiten haengt. Offener Pruefweg: woher die
+    Verschiebung des Netzes ueber das eigene Ziel in R3 kommt (Kandidaten: Wertstichprobe q 1/4 mit ungleicher
+    Gewichtung der Runden, Schwarm-Anteil im g2-Fenster, Traeger-Maske), ungeprueft. **ZURUECKGESTELLT** (Nutzer
+    2026-12-03: *"schauen wir mal wie es ist nach dem dosisupdate. wir haben bereits genug offene baustellen. da
+    koennen wir uns noch etwas fuer g3 und spaeter aufheben"*): erst den R3-Versatz an den Dosis-Armen g2-b19..b22
+    nachsehen (gleiches Werkzeug), die Ursachensuche fruehestens in g3. Gefuehrt in `PREREG_entity_g3_window.md`
+    par.2 Nr. 1.
   **Farb-Invarianz ENTFAELLT vorerst:** ob eine Farbvertauschung eine Regelsymmetrie ist, ist ungeprueft (Wandmuster
   und Wertungsplatten koennen Farben unterscheiden); vor einem Bau erst in `docs/engine_manual.md` belegen.
 - Wuerfel-Klasse: Effekt messen (Nutzer 2026-12-02: *"bzgl. der aufteilung muss ich den effekt wissen"*; Zweck: das
@@ -749,6 +797,26 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Hauptkopf erweitert). Traegt es, gibt es Policy der spaeten Epoche mit dem Wert der fruehen.
   (2) **Kleinerer Kopf als Gegenprobe:** Hauptkopf und Bloecke 512 -> 32 -> 111 statt 64. Gleich gut = der Kopf war
   zu gross; schlechter = nicht. Regeln vor dem Lauf in `PREREG_entity_value_target.md` festlegen.
+  (3) **Braucht jeder Block einen eigenen 111er-Ausgang?** (Nutzer 2026-12-03: *"die frage ist ob jeder kopf einen
+  111er ausgang braucht. aber das koennen wir in der kopfgroessen prereg untersuchen"*). 111 = Margin-Bereiche
+  k = -55..55 (Ladezeile des nativen Pfads, `margin(K=111 k=-55..55 ...)`). Von den 40.047 Parametern je Block
+  entfallen nur 7.215 auf die Ausgangsschicht (64 x 111 + 111), 32.832 auf die erste Schicht (512 x 64 + 64);
+  HERLEITUNG aus den Schichtgroessen, die Summe trifft die gelesene Zahl 40.047 genau. Der 111er-Ausgang ist also
+  nicht der Parameter-Posten, sondern eine Frage der Freiheitsgrade: jeder Block kann eine ganz eigene Verteilung
+  ueber 111 Bereiche ausgeben. Varianten zur Pruefung, Form offen:
+  gemeinsame Ausgangsschicht fuer alle Bloecke mit rundeneigener Zwischenschicht, oder Bloecke, die nur eine
+  Korrektur (Verschiebung/Streckung) der Hauptverteilung lernen. Gehoert in dieselbe Registrierung wie (2).
+  **Gebrauchte Breite je Runde** (gemessen 2026-12-03, Tessa-Val-Cache `.cache_2867d7ca9ff7.h5`, Zustaende mit
+  Ausgang und endlichem M*, Einheit Punkte, Rest = M* - m_now wie `margin_target: "rest"`, `train.py:706`):
+  1./99. Perzentil des Rests R1 -50,5/+50 (n 57.147), R2 -51/+51 (n 67.540), R3 -49/+49 (n 65.846), R4 -45/+45
+  (n 63.659), R5 -36/+36 (n 48.803); Anteil |Rest| > 55: 1,05 / 1,32 / 0,91 / 0,36 / 0,06 %. R1-R3 brauchen den
+  Bereich +-55, erst ab R4 wird er schmaler; ein kleinerer Ausgang waere ein Thema der spaeten Bloecke.
+  **Auffaelligkeit M* bei +-50, geprueft (Nutzer 2026-12-03: *"schreib das rein in die prereg"*):** die Perzentile
+  1/99 von M* liegen in jeder Runde genau bei +-50, Verdacht war eine Kappung. Befund: KEINE Kappung. M* ist
+  ganzzahlig, reicht von -70 bis +70, |M*| = 50 traegt nur 0,26 % der Zustaende, und am Rand liegen je Wert rund 200
+  Zustaende (= einzelne Partien, z.B. |M*| = 70: 210), also keine Haeufung an einer Grenze. Die glatten +-50 sind ein
+  Zufall ganzzahliger, symmetrischer Werte (jede Partie liefert Zustaende beider Seiten). Offen fuer die Kopfgroessen-
+  Prereg: wie der Verlust Reste ausserhalb +-55 behandelt (Randbereich oder Ausschluss), im Code nicht nachgesehen.
 - Tragen Weg C im Sockel, value-deviate und value-excursion in der Entity-Linie? (Nutzer 2026-12-02: *"trag es zur
   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Eigene Prereg seit 2026-12-03:
   `PREREG_entity_deviation_excursion_benefit.md` (Nebenwirkung gemessen, Vergleichsklassen ohne Weg C entschieden,
