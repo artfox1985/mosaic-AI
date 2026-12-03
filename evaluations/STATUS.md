@@ -20,8 +20,8 @@ Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
 Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
-Dort LAEUFT: Nachspiel der Arena g2-b26s1 gegen g2-b25s1 auf 200 Paare ohne Stopp (`..._fixed200`); danach I fuer s1
-neu rechnen (je gemeinsamem Block, Paarung geprueft).
+Dort LAEUFT: Arena g2-b25 gegen g2-b01 (feste 200 Paare je Seed, par.5b). Vorbereitet: Paket g2-b13/g2-b14/g2-b29
+(`tools/chains/entity_g2_package_remote.md`).
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
@@ -38,12 +38,11 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   Arena-Stand Policy-Val besser als g2-b01 (-0,06 / -0,07), Brier schlechter (+0,009 / +0,007, g2-Val-Split); ohne Maske
   ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b, registriert, nicht gebaut).
 - **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
-  **2x2-Interaktion** s2 -0,85 (z -0,45, keine nachgewiesen); s1 vorlaeufig +4,40 (z +3,46) auf einem fruehgestoppten
-  Paar, Nachspiel laeuft. b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
+  **2x2-Interaktion** in keinem Seed nachgewiesen: s2 -0,85 (z -0,45), s1 nach Nachspiel auf 200 Paare +1,26 (z +1,28);
+  b26 gegen b25 s1 +1,39 (z +1,51). b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
-1. g2-b25 und g2-b26 ERLEDIGT (par.5b). Offen: das s1-Nachspiel `paired_g2-b25s1_vs_g2-b26s1_s20263101_fixed200.json`
-   abnehmen, I fuer s1 neu rechnen, par.5b-Lesart und Kopf nachziehen.
+1. g2-b25, g2-b26 und die 2x2-Diagnose ERLEDIGT (par.5b). Offen: Arena g2-b25 gegen g2-b01 abnehmen.
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
 3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
    gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte.

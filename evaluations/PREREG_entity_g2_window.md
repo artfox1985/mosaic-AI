@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02; Wertkopf-Nachtraining (b10/b26) ohne Arena-Signal, auf b25 offline wirkungslos, s1-Arena b26 gegen b25 im Nachspiel (par.5b). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02; Wertkopf-Nachtraining (b10/b26) ohne Arena-Signal, auf b25 offline wirkungslos, keine 2x2-Interaktion nachgewiesen (par.5b). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -543,7 +543,7 @@ der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-
 - Arena g2-b26 gegen g2-b25: gleiche Bauform wie die Arena g2-b10s2 (gespiegelt, @400, Blockgroesse 5, Deckel 200
   Paare, H1 0,65, Seed 20263101); Start nach Ruecksprache (b25-Anleitung, Schritt 3b).
 
-**ERGEBNIS g2-b26 und 2x2 (2026-12-03, zweite Maschine, Artefakte von dort uebernommen; s1-Arena ZWISCHENSTAND):**
+**ERGEBNIS g2-b26 und 2x2 (2026-12-03, zweite Maschine, Artefakte von dort uebernommen; s1-Arena mit Nachspiel auf 200 Paare):**
 - **Bau:** beide Seeds auf `alphazero_g2-b25sN_p_ep7.pth` (Kopplungsfall), Umgebung wie A1 von g2-b25 (eigenes
   b25-Manifest, Val-Cache `fc527bedb0b2`), 4 Epochen, Sonde 1.229 s bzw. 1.242 s Wanduhr, 16 Threads
   (`round_block_probe_g2-b26sN.json`). Fruehstopp des Hauptkopfs (Brier V_P, Auswahlhaelfte, R5): s1 Epoche 2,
@@ -559,16 +559,24 @@ der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-
   denselben `game_seed`, dieselbe Orientierung, dieselben Wertungsplatten und denselben Startspieler; I wird je
   gemeinsamem Block gebildet.
 - **Arena b26 gegen b25** (Grundmenge Paare der Arena, Einheit Punkte je Partie, B minus A, Block-SE aus Bloecken zu
-  5 Paaren): s1 SPRT **H0 nach 55 Paaren** (LLR -3,51), Siege 47 : 63, Margin **+3,72**, SE 1,31 (11 Bloecke),
-  z +2,84. Der SPRT prueft "A besser" und stoppt auf H0, wenn B gut aussieht: die Schaetzung ist nach oben verzerrt.
-  **Nachspiel s1 auf 200 Paare ohne Stopp laeuft** (`..._fixed200`). s2: Deckel 200 Paare, 200 : 200, alle 200 Paare
+  5 Paaren): s1 zuerst SPRT H0 nach 55 Paaren (LLR -3,51), Siege 47 : 63, Margin +3,72, SE 1,31 (11 Bloecke). Der
+  SPRT prueft "A besser" und stoppt auf H0, wenn B gut aussieht, die Schaetzung war nach oben verzerrt. **Nachspiel
+  auf feste 200 Paare** (`paired_g2-b25s1_vs_g2-b26s1_s20263101_fixed200.json`, die ersten 55 Paare bitgleich zum
+  gestoppten Lauf): Siege 186 : 214, Margin **+1,39, SE 0,93 (40 Bloecke), z +1,51**; die 145 Paare nach dem Stopp
+  allein +0,51. s2: Deckel 200 Paare, 200 : 200, alle 200 Paare
   geteilt, Margin -0,07, SE 0,05 (40 Bloecke); das ist die Nullkontrolle praktisch gleicher Netze.
 - **Interaktion I** (Punkte je Partie): s2 **I = -0,85, SE 1,89 (10 gemeinsame Bloecke), z -0,45**: keine
-  Interaktion nachgewiesen. s1 (Zwischenstand, auf dem fruehgestoppten Paar): I = +4,40, SE 1,27 (11 gemeinsame
-  Bloecke), z +3,46; formal ueberadditiv, gelesen wird erst nach dem Nachspiel.
-- **Lesart (vorlaeufig):** Offline bringt das Nachtraining auf g2-b25 nichts mehr (s2 kein Schritt, s1 nicht
+  Interaktion nachgewiesen. s1 (Nachspiel, Paarung an den Paaren 0, 7, 33, 150 geprueft): **I = +1,26, SE 0,98
+  (40 gemeinsame Bloecke), z +1,28**: keine Interaktion nachgewiesen. Der fruehgestoppte Stand (I +4,40, z +3,46) ist
+  damit ueberholt.
+- **Lesart:** Offline bringt das Nachtraining auf g2-b25 nichts mehr (s2 kein Schritt, s1 nicht
   signifikant). Dass die Wirkung "ohne Maske verschwindet", laesst sich in der Arena NICHT belegen: schon auf g2-b01
-  hatte b10 kein Arena-Signal (s1 +0,135, s2 +0,68, beide nicht signifikant). Offen ist allein der s1-Ausschlag.
+  hatte b10 kein Arena-Signal (s1 +0,135, s2 +0,68, beide nicht signifikant), und b26 gegen b25 bleibt in s1 nach dem
+  Nachspiel unter Signifikanz (+1,39, z +1,51). In keinem Seed eine nachgewiesene Interaktion. Sechs Kennzahlen des
+  Nachspiels (A = b25s1 / B = b26s1, n = 400 Bretter je Seite): Reihenfuellung 18,00 / 18,06, volle Zeilen
+  0,120 / 0,147; Spalten max. Hoehe 5,67 / 5,70, >= 4: 2,31 / 2,31, >= 3: 3,27 / 3,31; Strafleiste 10,34 / 9,39
+  (A minus B **+0,95 [+0,23; +1,68]**); Plattenpunkte A minus B -0,29 [-0,84; +0,25]; Punkte 54,33 / 55,72; Margin
+  -1,39 / +1,39. Einziger signifikanter Posten: b26 verliert weniger an der Strafleiste (Richtung wie b10 auf b01).
 - **Tor gegen g1-b58** (A = g1-b58): s1 H0 nach 75 Paaren, 69 : 81, Margin b26 +0,59, SE 1,76, z +0,33; s2 H0 nach
   130 Paaren, 131 : 129, +0,12, SE 1,55, z +0,08. **Fortschrittsmarke Tessa** (A = b26): s1 H0 nach 40 Paaren,
   33 : 47, Tessa +2,51, SE 0,87, z +2,89; s2 Deckel 50 Paare, 46 : 54, Tessa +3,34, SE 2,66, z +1,26.
@@ -579,7 +587,7 @@ der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-
   (Punkte 53,68 / 53,61, Strafleiste 10,30 / 10,31). Tor: b26 mit mehr Strafleiste (g1-b58 minus b26 s1
   -2,41 [-3,59; -1,22], s2 -1,28 [-2,28; -0,28]) und in s1 mehr Plattenpunkten (-1,69 [-2,85; -0,54]), Muster wie
   g2-b25.
-- Laufzeit (Wanduhr, 14 Threads): 2x2 s1 621 s (5,64 s je Partie), s2 2.258 s; Tor 850 s / 1.487 s; Tessa 659 s / 806 s.
+- Laufzeit (Wanduhr, 14 Threads): 2x2 s1 621 s (5,64 s je Partie), Nachspiel 2.287 s (5,72 s je Partie), s2 2.258 s; Tor 850 s / 1.487 s; Tessa 659 s / 806 s.
 
 **Arena g2-b25 gegen g2-b01 (Nutzer 2026-12-03, auf der zweiten Maschine vorbereitet; registriert VOR dem Lauf):**
 Anlass: gegen g1-b58 liegt b25 gepoolt bei -0,02, b01 bei +2,16; die Differenz (z etwa -1,9, HERLEITUNG aus zwei
