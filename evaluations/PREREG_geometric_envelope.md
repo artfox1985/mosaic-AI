@@ -1980,7 +1980,7 @@ b05-Abnahme; `cargo test` und Wheel im CPU-freien Fenster nach der b03-Abnahme):
   fahren koennen), Env-Default `MOSAIC_ENVELOPE_FLUSH_W` 0,0 fuer
   `SearchConfig::from_env`; Registry, `engine_config`, `knobs.md`,
   `freeze_heuristic.py`, `server.py`-Abbildung nachgezogen; Inline-Specs der
-  Tests und das Beispiel `kernbeweis_910002_probe.rs` tragen das Feld.
+  Tests und das Beispiel `rotation_divergence_910002_probe.rs` tragen das Feld.
 - **Offen, bewusst:** die lebenden `models/*.spec.json` bekommen das Feld ERST
   nach der b03-Abnahme (`tools/spec_add_field.py envelope_flush_w 0.0`) --
   die laufenden Ketten lesen die Specs bei jedem Start neu, und das alte

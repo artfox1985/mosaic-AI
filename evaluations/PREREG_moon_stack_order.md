@@ -309,7 +309,7 @@ Werte 0/1) nach par.4 gebaut. **Wirkort** `net_mcts.rs::build_untried_actions` (
 verdrahtet ueber `SearchConfig` in `node_from_net_outputs` -- damit in beiden Netz-Arenen,
 Netz-Self-Play, Referee (in-process und Worker ueber `resolve_search_config`) und GUI. Beruehrt:
 `net_mcts.rs` (Env-Leser, Spec-Feld, `KNOWN_FIELDS`, Fan-out-Zweig, Testhelfer, vier Tests),
-`lib.rs` (`engine_config`), `knob_registry.rs`, `engine/examples/kernbeweis_910002_probe.rs`
+`lib.rs` (`engine_config`), `knob_registry.rs`, `engine/examples/rotation_divergence_910002_probe.rs`
 (Struct-Literal), `server.py` und `tools/claude_play.py` (Spec-Abbildung). Aktionsraum bleibt
 406, Heuristik-Pfad unberuehrt.
 

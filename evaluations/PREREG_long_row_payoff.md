@@ -384,7 +384,7 @@ unten steht noch komplett aus.
   andere Alt-Spec faellt mit einer benannten Fehlermeldung auf, nicht
   still.
 - **`cargo build` war gruen, `cargo test` nicht.** Die Suite kompiliert
-  `engine/examples/` mit, und `kernbeweis_910002_probe.rs` konstruiert
+  `engine/examples/` mit, und `rotation_divergence_910002_probe.rs` konstruiert
   `SearchConfig` als Struct-Literal. Nachgezogen mit `0.0` -- jene Sonde
   ist ein Byte-Identitaets-Nachweis, ihr Suchverhalten MUSS unveraendert
   bleiben. (Genau die in CLAUDE.md dokumentierte Push-Blocker-Falle.)

@@ -176,7 +176,7 @@ Gelesen in dieser Sitzung; Zeilen nach dem Entwurf (net_mcts.rs ist dadurch gewa
 
 **Geaenderte Dateien (Entwurf, ungebaut):** `engine/src/net_mcts.rs` (Feld, Env-Leser, Spec, Rumpf-Parameter,
 Reuse-Block mit Abnahme-Kommentar), `engine/src/self_play.rs` (Agentenfeld, `net_arena_choose_action_with_tree`,
-Diagnosezeile), `engine/src/lib.rs` (Manifest), `engine/examples/kernbeweis_910002_probe.rs` (Literal),
+Diagnosezeile), `engine/src/lib.rs` (Manifest), `engine/examples/rotation_divergence_910002_probe.rs` (Literal),
 `engine/src/knob_registry.rs`, `docs/knobs.md` (von Hand im Generatorformat, `python
 tools/generate_knob_docs.py --check` steht aus), `spec_env.py`, `docs/architecture_reference.md`.
 

@@ -462,7 +462,7 @@ unberuehrt** (par.11: die Reihenfolge hat keine Policy-Dimension, der Zug bleibt
 
 **Keine oeffentliche Signatur beruehrt**, alle fuenf Aufrufstellen liegen in `engine/src`;
 `SearchConfig` wurde bewusst nicht angefasst, weil das Struct-Literal in
-`engine/examples/kernbeweis_910002_probe.rs` sonst E0063 wirft. Kontrakt-Hash und
+`engine/examples/rotation_divergence_910002_probe.rs` sonst E0063 wirft. Kontrakt-Hash und
 Netz-Paritaets-Fixture nach Code-Lage nicht betroffen (`lib.rs:684-701`; das Record-Feld entsteht
 nur bei `p > 0`, der Fixture-Lauf faehrt ungesetzt).
 

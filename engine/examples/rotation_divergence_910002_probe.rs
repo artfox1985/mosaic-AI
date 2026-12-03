@@ -1,5 +1,5 @@
 //! Gezielte Diagnose-Sonde (PREREG_agent_encapsulation.md par.8e-Folge,
-//! Kernbeweis seed 910002, Runde 2, Kachel 4 -> Slot (2,1), Rotations-
+//! "Kernbeweis" seed 910002, Runde 2, Kachel 4 -> Slot (2,1), Rotations-
 //! Divergenz): prueft am EXAKT isolierten Entscheidungspunkt (Zustand per
 //! Python/RefereeGame::state_json() eingefroren, siehe
 //! isolate_rotation_decision.py) zwei Dinge:
@@ -10,7 +10,7 @@
 //!     WIEDERHOLTEM Aufruf mit demselben (state, seed) -- Determinismus-
 //!     Selbstcheck der Suche auf dem rekonstruierten Zustand.
 //!
-//! Aufruf: cargo run --release --example kernbeweis_910002_probe -- \
+//! Aufruf: cargo run --release --example rotation_divergence_910002_probe -- \
 //!   <target_rotation_state.json> <model.onnx>
 
 use mosaic_rust::game::drafting_actions;
@@ -152,6 +152,8 @@ fn main() {
         pcr_cheap_node_kinds: false,
         // Netz-Tiling S0 (PREREG_entity_search_generations.md par.4i): Bestand = aus.
         tiling_value_select: false,
+        // Netz-Tiling S1 (PREREG_entity_net_tiling.md par.4i-b): Bestand = aus.
+        tiling_policy: false,
         // Strafleisten-Gewicht je Seite (PREREG_entity_search_generations.md par.4f
         // Arm H2): Bestand = der Env-Wert, wie frueher im Blattwert gelesen.
         floor_shaping_w: mosaic_rust::net_mcts::floor_shaping_weight(),

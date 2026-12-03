@@ -1482,7 +1482,7 @@ Neun neue Tests, `cargo test --release --lib`:
 `MOSAIC_MOON_TARGET_SOURCE` ohne Registratur-Eintrag; der Knopf steht seit Commit `6dd8cd47`
 in `engine/py/file_cache_key.py` (an HEAD nachgepruefte Fundstelle), gehoert zum
 Cache-Schluessel-Strang und wurde hier NICHT angefasst (fremde Spur). `cargo test --release
---no-run` gruen, Beispiele und Benches mitkompiliert (42,4 s) -- `kernbeweis_910002_probe.rs`
+--no-run` gruen, Beispiele und Benches mitkompiliert (42,4 s) -- `rotation_divergence_910002_probe.rs`
 braucht die zwei neuen Felder im Struct-Literal und hat sie bekommen.
 
 ### 17.4 Was NICHT gebaut wurde (und warum)
@@ -2033,7 +2033,7 @@ Koordinator baut.
 | `engine/src/py.rs` | :1151 | GUI-Sitzung aus `SearchConfig::from_env()` |
 | `engine/src/lib.rs` | :863 | Lauf-Manifest `net_tiling_tiebreak` |
 | `engine/src/knob_registry.rs` | :138 | `KnobEntry` (Waechter `all_mosaic_env_vars_in_code_are_registered`) |
-| `engine/examples/kernbeweis_910002_probe.rs` | :128 | Struct-Literal nachgezogen (sonst bricht der pre-push-Hook) |
+| `engine/examples/rotation_divergence_910002_probe.rs` | :128 | Struct-Literal nachgezogen (sonst bricht der pre-push-Hook) |
 | `docs/knobs.md` | generiert | `python -X utf8 tools/generate_knob_docs.py`, 128 Knoepfe |
 | `models/tiebreak_on.spec.json`, `models/tiebreak_off.spec.json` | neu | Champion-Spec plus `net_tiling_tiebreak: 1` bzw. `0` |
 | `tools/night_tiling_tiebreak_ab.sh` | neu | A/B-Kette, `bash -n` gruen |
@@ -2111,7 +2111,7 @@ strukturell ausgeschlossen.
 mehr (`best_first_step_exact_or_valued_envelope`, `best_first_step_envelope_valued`,
 `resolve_tiling_step_with_variant`, `tiling_step_with_variant`) und `SearchConfig` ein Feld; die
 einzige Aufrufstelle ausserhalb von `src/` ist das Struct-Literal in
-`engine/examples/kernbeweis_910002_probe.rs`, sie ist nachgezogen –
+`engine/examples/rotation_divergence_910002_probe.rs`, sie ist nachgezogen –
 `cargo test --release --no-run` bleibt die Pflichtpruefung vor dem Push. Die Netz-Paritaets-
 Fixture darf sich NICHT aendern (kein Record-Feld, keine Feature-Aenderung), und Anker-Drift wie
 -Konservierung muessen GRUEN sein; ist eines davon rot, liegt es nicht an der Polung des

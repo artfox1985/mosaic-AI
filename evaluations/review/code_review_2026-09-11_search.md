@@ -69,7 +69,7 @@ der Halbierungs-Rangfolge (4282) benutzte `g(a)`; mctx nimmt bei
 `gumbel_scale != 0` denselben Score inklusive `g`. Geprueft: alle heutigen
 Aufrufstellen von `net_search_drafting_action` uebergeben
 `add_root_noise = false` (`self_play.rs:2199, 3861, 5375, 5649, 5765`,
-`examples/kernbeweis_910002_probe.rs:114-142`, `examples/profile_clones.rs:42`);
+`examples/rotation_divergence_910002_probe.rs:114-142`, `examples/profile_clones.rs:42`);
 Self-Play spielt ueber die Besuchsverteilung aus
 `net_root_child_stats_and_policy` (4779), nicht ueber diese Funktion. **Heute
 kein Fehler**, aber eine Falle fuer den naechsten Aufrufer. Vorschlag:

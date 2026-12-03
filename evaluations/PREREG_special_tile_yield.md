@@ -1060,7 +1060,7 @@ fahrbar):
 | **Blatt-Additiv** | `net_mcts.rs:3683-3688`, in `node_from_net_outputs` (`:3477`), direkt hinter dem K4-Term, vor `apply_plate_shaping` |
 | Lauf-Manifest | `lib.rs:828-829` (`engine_config_json`) |
 | Registratur | `knob_registry.rs:113-114`, `docs/knobs.md` neu erzeugt (130 Knoepfe) |
-| Beispiel-Bauteil (sonst bricht der pre-push-Hook) | `engine/examples/kernbeweis_910002_probe.rs:104-105` |
+| Beispiel-Bauteil (sonst bricht der pre-push-Hook) | `engine/examples/rotation_divergence_910002_probe.rs:104-105` |
 
 **Nullsumme** wie bei K4 geloest: der Aufrufer addiert `shift` auf `today_value[0]` und
 subtrahiert ihn von `today_value[1]`, beide danach auf [0, 1] geklammert (`net_mcts.rs:3687-3688`).
