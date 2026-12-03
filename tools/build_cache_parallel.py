@@ -64,6 +64,9 @@ def _bau_teilmenge(args):
 CARRIER_MASKED_FIELDS = ("policy_weights", "ranking_mask")
 
 
+PROGRESS_EVERY = 500  # Teile je Fortschrittszeile im Merge
+
+
 def merge(parts, target, window_key=None, mask_parts=None):
     """Konkateniert die Teil-Caches in Blockreihenfolge zu einem Cache.
 
@@ -100,6 +103,7 @@ def merge(parts, target, window_key=None, mask_parts=None):
     # Schluessel; ohne diesen Filter braeche der Feld-Waechter unten den Merge
     # gemischter Bestaende ab. Gelesen werden die Felder nirgends mehr.
     from neural_net import RETIRED_CACHE_FIELDS
+    t_merge0 = time.time()
 
     def _live_keys(hf):
         return sorted(k for k in hf.keys() if k not in RETIRED_CACHE_FIELDS)
@@ -194,14 +198,20 @@ def merge(parts, target, window_key=None, mask_parts=None):
                 ]
                 raise SystemExit(chr(10).join(meldung))
     from corpus_dataset import CACHE_COMPRESSION  # lzf stuerzt unter h5py 3.16 ab (dort)
+    # Fortschritt (Nutzer 2026-12-03, CLAUDE.md "Lange Laeufe"): der Merge von 2.560 Bloecken lief rund zehn
+    # Minuten ohne jede Ausgabe und sah aus wie ein Haenger. Eine Zeile je Feld, bei grossen Feldern dazu alle
+    # PROGRESS_EVERY Teile.
+    t_start = time.time()
+    print(f"   Zusammenfuegen: {len(parts)} Teile, {len(felder)} Felder (Pruefungen fertig nach "
+          f"{time.time() - t_merge0:.0f}s)", flush=True)
     with h5py.File(target, "w") as out:
-        for k in felder:
+        for i_feld, k in enumerate(felder, 1):
             n_ges = sum(f[0][0] for f in formen[k])
             rest = formen[k][0][0][1:]
             dt = formen[k][0][1]
             d = out.create_dataset(k, shape=(n_ges,) + rest, dtype=dt, **CACHE_COMPRESSION)
             off = 0
-            for t in parts:
+            for i_part, t in enumerate(parts, 1):
                 with h5py.File(t, "r") as hf:
                     blk = np.array(hf[k])
                 if mask_parts and t in mask_parts and k in CARRIER_MASKED_FIELDS:
@@ -209,6 +219,11 @@ def merge(parts, target, window_key=None, mask_parts=None):
                 d[off:off + blk.shape[0]] = blk
                 off += blk.shape[0]
                 del blk
+                if i_part % PROGRESS_EVERY == 0 and i_part < len(parts):
+                    print(f"     Feld {i_feld}/{len(felder)} {k}: {i_part}/{len(parts)} Teile "
+                          f"({time.time() - t_start:.0f}s)", flush=True)
+            print(f"   Feld {i_feld}/{len(felder)} {k} fertig ({n_ges} Zeilen, {time.time() - t_start:.0f}s)",
+                  flush=True)
             for a, v in attrs[k].items():
                 d.attrs[a] = v
         if window_key is not None:
