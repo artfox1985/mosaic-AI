@@ -70,6 +70,9 @@ def export_temp_onnx(model, out_path: Path) -> None:
     dummy_flat = torch.zeros(1, model.input_size, dtype=torch.float32)
     torch.onnx.export(model, (dummy_planes, dummy_flat), str(out_path), input_names=["planes", "state"],
                       output_names=out_names, dynamic_axes=dyn_axes, opset_version=13, dynamo=False)
+    # g2-b13 Weg B: dieselbe Metadaten-Kennung wie export_onnx, sonst laedt Rust ein v1-Netz als Legacy.
+    from export_onnx import write_input_rescale_metadata
+    write_input_rescale_metadata(Path(out_path), model)
 
 
 def max_abs(a, b) -> float:

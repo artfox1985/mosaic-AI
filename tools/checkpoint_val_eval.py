@@ -718,6 +718,8 @@ def model_arch(model, encoder, ckpt_state) -> dict:
             "opp_points_head": bool(getattr(model, "has_opp_points_head", False)),
             "moon_head": bool(getattr(model, "has_moon_head", False)),
             "points_dist_bins": int(getattr(model, "points_dist_bins", 0) or 0),
+            # g2-b13 Weg B: Eingangsfassung des gebauten Modells (aus dem Checkpoint-Marker).
+            "input_rescale": "v1" if getattr(model, "input_rescale_v1", False) else "none",
             "missing_keys": sorted(mk - ck), "unexpected_keys": sorted(ck - mk)}
 
 

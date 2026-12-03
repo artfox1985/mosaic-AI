@@ -89,6 +89,10 @@
 //! Spielerblock (`features.rs` Abschnitt 5), Skala wie die Punkte-Spalten
 //! (`score / 100`). Werte in [-0,12, 0].
 //!
+//! Skalen-Umbau g2-b13 (`input_rescale.rs`): der Block bleibt hier IMMER
+//! `/100`. Ein Netz mit Kennung `v1` rechnet ihn in seinem Graphen auf `/12`
+//! um (Faktor 100/12); nur der native Pfad (`entity_infer.rs`) spiegelt das.
+//!
 //! | Flach-Breite | Inhalt |
 //! |---|---|
 //! | 888 + 2 = 890 | Basis + dieser Block |

@@ -27,6 +27,7 @@ pub mod game;
 /// hv3-Bewertung: das hv2-Rezept auf dem heutigen Motor (Port aus dem mit
 /// Commit 65b48af entfernten `heuristic_v2.rs`).
 pub mod heuristic_v3;
+pub mod input_rescale;
 pub mod knob_registry;
 pub mod margin_booked;
 pub mod mcts;

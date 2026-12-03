@@ -575,6 +575,10 @@ pub struct EntityNet {
     margin: Option<MarginHead>,
     points: Head2,
     opp_points: Option<Head2>,
+    /// Eingangsfassung (g2-b13, `input_rescale.rs`): bei `v1` rechnet
+    /// `forward` Kanal 77/78 und die Buchungsspalten um wie der Graph; m_now
+    /// bleibt roh.
+    input_scaling: crate::input_rescale::InputScaling,
 }
 
 /// Rohgewicht aus dem ONNX: Form und Werte.
@@ -634,6 +638,8 @@ struct OnnxWeights {
     bn_eps: HashMap<String, f32>,
     attn_scale: Option<f32>,
     margin_graph: MarginGraph,
+    /// Eingangsfassung aus `metadata_props` (g2-b13).
+    input_scaling: crate::input_rescale::InputScaling,
 }
 
 impl OnnxWeights {
@@ -766,7 +772,9 @@ impl OnnxWeights {
                 _ => {}
             }
         }
-        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph })
+        // g2-b13: Eingangsfassung aus demselben Protobuf (`input_rescale.rs`).
+        let input_scaling = crate::input_rescale::scaling_from_proto(&proto).map_err(|e| format!("{path}: {e}"))?;
+        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph, input_scaling })
     }
 
     fn vec(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
@@ -892,6 +900,8 @@ fn round_half_even(x: f32) -> f32 {
 /// Rundenabrechnung dazu: die beiden letzten Flachwerte `[d_ego/100, d_opp/100]`,
 /// je fuer sich gerundet wie die Punkte-Spalten. `flat_in` ist die Flach-Breite
 /// des Modells (der Puffer kann laenger sein, `forward` schneidet auf `flat_in`).
+/// g2-b13 (`input_rescale.rs`): gelesen werden IMMER die rohen Werte, vor der
+/// Umrechnung des Netzeingangs; die Skala ist darum auch unter `v1` 100.
 fn margin_now_from_flat(flat: &[f32], flat_in: usize) -> f32 {
     let mut ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
     let mut opp = round_half_even(flat[MARGIN_FLAT_OPP_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
@@ -1011,6 +1021,9 @@ impl EntityNet {
         }
         let opp_points =
             if w.named.contains_key("opp_points_head.0.weight") { Some(w.head2("opp_points_head")?) } else { None };
+        if w.input_scaling.is_rescaled() && channels <= crate::features::SPECIAL_UNLOCK_DISTANCE_CHANNEL {
+            return Err(format!("Kennung v1 (g2-b13), aber nur {channels} Ebenen-Kanaele: 77/78 fehlen"));
+        }
         Ok(EntityNet {
             channels,
             d,
@@ -1032,7 +1045,13 @@ impl EntityNet {
             margin,
             points,
             opp_points,
+            input_scaling: w.input_scaling,
         })
+    }
+
+    /// Eingangsfassung dieses Netzes (g2-b13).
+    pub fn input_scaling(&self) -> crate::input_rescale::InputScaling {
+        self.input_scaling
     }
 
     pub fn has_opp_head(&self) -> bool {
@@ -1068,6 +1087,12 @@ impl EntityNet {
             self.value_kind,
             self.opp_points.is_some()
         );
+        // g2-b13: nur bei umskalierten Eingaengen ein Zusatz (Bestand unveraendert).
+        let base = if self.input_scaling.is_rescaled() {
+            format!("{base} eingang={}", self.input_scaling.as_str())
+        } else {
+            base
+        };
         match &self.margin {
             None => base,
             Some(m) => format!(
@@ -1103,6 +1128,9 @@ impl EntityNet {
                 }
             }
         }
+        // g2-b13: Spiegel der Umrechnung am Anfang des Python-`forward`
+        // (Kanal 77 /6, Kanal 78 /3); bei `Legacy` ohne Wirkung.
+        crate::input_rescale::rescale_entity_tokens(&mut tok, c, self.input_scaling);
         // 2. Einbettung + Position
         let mut x = vec![0.0f32; rows * d];
         self.embed.forward(&tok, rows, &mut x, Act::None);
@@ -1142,7 +1170,11 @@ impl EntityNet {
         layer_norm(&x, rows, d, &self.norm_g, &self.norm_b, &mut z);
         let mut flat_in = vec![0.0f32; n * self.flat_in];
         for (s, f) in flats.iter().enumerate() {
-            flat_in[s * self.flat_in..(s + 1) * self.flat_in].copy_from_slice(&f[..self.flat_in]);
+            let row = &mut flat_in[s * self.flat_in..(s + 1) * self.flat_in];
+            row.copy_from_slice(&f[..self.flat_in]);
+            // g2-b13: Buchungsspalten mal 100/12, nur in dieser Kopie; der
+            // Margin-Kopf liest m_now aus den rohen `flats`.
+            crate::input_rescale::rescale_entity_flat(row, self.flat_in, self.input_scaling);
         }
         let mut fh_out = vec![0.0f32; n * fh];
         self.flat0.forward(&flat_in, n, &mut fh_out, Act::Relu);
@@ -1247,6 +1279,7 @@ impl EntityNet {
         }
         (0..n)
             .map(|s| {
+                // Rohe Flachwerte (`flats`, nicht die umgerechnete Kopie aus `forward`).
                 let m_now = margin_now_from_flat(flats[s], self.flat_in);
                 let main = &main_logits[s * k..(s + 1) * k];
                 let (p_main, eu_main) = margin_values(main, &m.k_values, m_now, m.residual);
@@ -1488,6 +1521,29 @@ mod tests {
         assert_eq!(round_half_even(2.5), 2.0);
         assert_eq!(round_half_even(-0.5), 0.0);
         assert_eq!(round_half_even(3.5), 4.0);
+    }
+
+    /// g2-b13: `forward` rechnet die Buchung nur in seiner Kopie des
+    /// Flachvektors um (`input_rescale::rescale_entity_flat`), m_now liest die
+    /// rohen `flats`. Unter `v1` bleibt m_now darum gleich dem Bestand; laese der
+    /// Kopf die umgerechnete Kopie, kaeme ein falscher Wert heraus (hier -45).
+    #[test]
+    fn margin_now_reads_raw_flats_under_rescale_v1() {
+        use crate::input_rescale::{rescale_entity_flat, InputScaling};
+        let mut raw = vec![0.0f32; 890];
+        raw[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+        raw[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+        raw[888] = -0.06;
+        raw[889] = -0.02;
+        let legacy = margin_now_from_flat(&raw, 890);
+        assert_eq!(legacy, -16.0);
+        // Kopie wie in `forward`: rohe Werte bleiben unberuehrt.
+        let mut copy = raw.clone();
+        rescale_entity_flat(&mut copy, 890, InputScaling::RescaleV1);
+        assert_eq!(margin_now_from_flat(&raw, 890), legacy, "m_now unter v1 = Bestand");
+        assert!((copy[888] - (-0.5)).abs() < 1e-6 && (copy[889] - (-2.0 / 12.0)).abs() < 1e-6);
+        // Die Falle: (17 - 50) - (29 - 17) = -45.
+        assert_eq!(margin_now_from_flat(&copy, 890), -45.0);
     }
 
     /// Margin-Netze im Baum (models/, nicht getrackt), Paritaet gegen tract. Ignoriert,

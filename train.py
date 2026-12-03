@@ -204,6 +204,7 @@ from neural_net import (
     named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
     MARGIN_ROUND_BLOCK_MODES,
+    INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
 )
 # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
 # Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
@@ -1329,6 +1330,46 @@ def save_checkpoint_atomic(obj, path: Path) -> None:
     os.replace(str(tmp), str(path))
 
 
+def input_rescale_load_error(ckpt: dict, input_rescale_v1: bool) -> str | None:
+    """g2-b13 Weg B, Warmstart-Regel (--load), Koordinator-Entscheid beim Einspielen
+    2026-12-03. None = erlaubt, sonst die Meldung fuer den Abbruch.
+
+    * gleiche Fassung: erlaubt;
+    * none -> v1: ERLAUBT (gewollt: Warmstart von g1-b58 in das v1-Netz). Nur der
+      Marker-Buffer kommt neu, die Gewichte bleiben; das Netz sieht ab dem ersten
+      Schritt die skalierten Eingaenge. Das Laden mit strict=False toleriert den
+      fehlenden Marker.
+    * v1 -> none: ABBRUCH, die Gewichte sind auf skalierte Eingaenge gelernt und
+      bekaemen im Bestandsnetz die rohen.
+    * Feld und Marker des Checkpoints widersprechen sich: ABBRUCH."""
+    try:
+        src = input_rescale_from_checkpoint(ckpt)
+    except ValueError as e:
+        return str(e)
+    if src == INPUT_RESCALE_V1 and not input_rescale_v1:
+        return ("input_rescale='v1'-Checkpoint, das neue Netz ohne --input-rescale-v1 waere 'none' -- "
+                "Warmstart v1 -> none nicht vorgesehen (Gewichte auf skalierte Eingaenge gelernt). Abbruch.")
+    return None
+
+
+def input_rescale_resume_error(resume_state: dict, input_rescale_v1: bool) -> str | None:
+    """g2-b13 Weg B: --resume nur in DERSELBEN Eingangsfassung (anders als --load, wo
+    none -> v1 erlaubt ist). Quelle ist der Marker im gespeicherten state_dict; ein
+    vorhandenes Feld "input_rescale" muss dazu passen. None = erlaubt."""
+    saved = (INPUT_RESCALE_V1 if INPUT_RESCALE_MARKER_KEY in resume_state["model_state"]
+             else INPUT_RESCALE_NONE)
+    field = resume_state.get("input_rescale", saved)
+    if field != saved:
+        return (f"Zwischenstand widerspruechlich (Feld input_rescale={field!r}, "
+                f"state_dict {saved!r}). Abbruch.")
+    now = INPUT_RESCALE_V1 if input_rescale_v1 else INPUT_RESCALE_NONE
+    if saved != now:
+        return (f"Zwischenstand hat input_rescale={saved!r}, dieser Lauf {now!r} (--input-rescale-v1 "
+                f"{'gesetzt' if input_rescale_v1 else 'fehlt'}). Fortsetzen nur in derselben "
+                f"Fassung -- Abbruch.")
+    return None
+
+
 def load_resume_state(path: Path) -> dict:
     """Laedt den Zwischenstand; harter Abbruch, wenn er fehlt (kein stiller
     Neustart von vorn -- Muster des --load-Waechters)."""
@@ -1379,7 +1420,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           weight_average="none", weight_average_decay=0.75,
           weight_average_from_epoch=2, weight_average_select="final",
           entity_d_model=48, entity_layers=2, entity_heads=4,
-          loader_threads=None, prefetch_batches=0):
+          loader_threads=None, prefetch_batches=0, input_rescale_v1=False):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1576,7 +1617,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # `value_head.*`-Keys, die load_state_dict(strict=False) klaglos
         # uebernehmen wuerde) wuerde den Conv-Zweig zufaellig lassen, OHNE
         # dass das auffiele -- harter Fehler statt stillem Teil-Load.
-        _load_ckpt_state = torch.load(str(load_path), map_location="cpu")["model_state"]
+        _load_ckpt = torch.load(str(load_path), map_location="cpu")
+        _load_ckpt_state = _load_ckpt["model_state"]
+        # g2-b13 Weg B, Warmstart-Regel (`input_rescale_load_error`): none -> v1 erlaubt,
+        # v1 -> none und Widerspruch Feld/Marker brechen ab.
+        _err = input_rescale_load_error(_load_ckpt, input_rescale_v1)
+        if _err is not None:
+            sys.exit(f"❌ --load '{load_version}': {_err}")
+        if input_rescale_v1 and input_rescale_from_checkpoint(_load_ckpt) == INPUT_RESCALE_NONE:
+            print(f"ℹ️  --input-rescale-v1 mit --load '{load_version}' (input_rescale='none'): "
+                  f"Warmstart none -> v1, Gewichte unveraendert, nur der Marker-Buffer kommt neu.")
+        del _load_ckpt
         _load_ckpt_encoder = encoder_from_state_dict(_load_ckpt_state)
         if _load_ckpt_encoder != encoder:
             sys.exit(
@@ -1825,6 +1876,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # par.4k A1/A2: nur wenn gesetzt (none laesst die Manifest-Schluessel aller Laeufe unveraendert).
     if margin_round_blocks != "none":
         _cli_args["margin_round_blocks"] = margin_round_blocks
+    # g2-b13 Weg B: nur wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert).
+    if input_rescale_v1:
+        _cli_args["input_rescale_v1"] = True
     # Lader-Knoepfe: nur wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert).
     # Bewusst NICHT im Resume-Fingerabdruck: sie aendern keine Zahl (batch_prefetch.py).
     if loader_threads is not None:
@@ -2153,7 +2207,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                 moon_head=moon_head,
                                 value_head_variant=value_head,
                                 d_model=entity_d_model, entity_layers=entity_layers,
-                                entity_heads=entity_heads, **_margin_kwargs)
+                                entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
+                                **_margin_kwargs)
         print(f"🧩 Encoder: 'entity' (MosaicEntityNet -- Attention ueber die 36 Zellen, "
               f"d_model={entity_d_model}, Schichten={entity_layers}, Koepfe={entity_heads}; "
               f"Daten wie '2d')")
@@ -2161,7 +2216,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         model = Mosaic2DNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                             points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
                             moon_head=moon_head,
-                            value_head_variant=value_head, **_margin_kwargs)
+                            value_head_variant=value_head, input_rescale_v1=input_rescale_v1,
+                            **_margin_kwargs)
+    # g2-b13: Feldwert fuer jeden Checkpoint dieses Laufs (Epochen-, Zwischen-, End-, Best-Stand).
+    _input_rescale_field = INPUT_RESCALE_V1 if input_rescale_v1 else INPUT_RESCALE_NONE
+    if input_rescale_v1:
+        print("🧪 g2-b13 Weg B: input_rescale='v1' -- Buchung x 100/12, Kanal 77 / 6, Kanal 78 / 3 "
+              "im Netz-Graphen (Trunk und Flach-Zweig); m_now und Runde lesen die rohen Werte.",
+              flush=True)
 
     # Warm Start? (Existenz von load_path wurde oben bereits hart validiert)
     if load_version:
@@ -2550,6 +2612,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # par.4k A1/A2: nur mit Knopf (Muster E2), Zwischenstaende ohne Bloecke bleiben fortsetzbar.
     if margin_round_blocks != "none":
         _resume_fingerprint["margin_round_blocks"] = margin_round_blocks
+    # g2-b13 Weg B: nur mit Knopf (Muster E2), Zwischenstaende ohne Knopf bleiben fortsetzbar.
+    if input_rescale_v1:
+        _resume_fingerprint["input_rescale"] = INPUT_RESCALE_V1
     # Code-Review 2 (2026-10-02) Befund 6: diese Knoepfe aendern Verlust oder Kopfform, standen aber
     # nicht im Fingerabdruck -- ein Resume mit geaenderten Verlust-Knoepfen blieb unbemerkt. Nach dem
     # E2-Muster nur, wenn sie vom Default abweichen: Zwischenstaende von Laeufen mit Defaults bleiben
@@ -2583,6 +2648,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                          weight_average_select)
     start_epoch = 0
     if _resume is not None:
+        # g2-b13: --resume mit abweichender Eingangsfassung bricht ab (anders als --load,
+        # wo none -> v1 erlaubt ist): ein Zwischenstand wird nur in DERSELBEN Fassung
+        # fortgesetzt. Quelle ist der Marker im gespeicherten state_dict, nicht nur das
+        # Feld; der Fingerabdruck unten prueft dasselbe noch einmal ueber das Rezept.
+        _err = input_rescale_resume_error(_resume, input_rescale_v1)
+        if _err is not None:
+            sys.exit(f"❌ --resume: {_err}")
         check_resume_fingerprint(_resume["fingerprint"], _resume_fingerprint)
         model.load_state_dict({k: v.to(device) for k, v in _resume["model_state"].items()})
         optimizer.load_state_dict(_resume["optimizer_state"])
@@ -3002,6 +3074,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 "num_val_games": len(val_dataset) if val_dataset is not None else 0,
                 "batch_size": BATCH_SIZE,
                 "timestamp": datetime.now().isoformat(timespec="seconds"),
+                "input_rescale": _input_rescale_field,
             }, _ep_path)
             print(f"💾 Epochen-Modell gespeichert ({_ep_path.name})", flush=True)
         if epoch_checkpoint or _pause_requested:
@@ -3011,6 +3084,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 "saved_at": datetime.now().isoformat(timespec="seconds"),
                 "epochs_done": epoch + 1,
                 "fingerprint": _resume_fingerprint,
+                "input_rescale": _input_rescale_field,
                 "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
                 "optimizer_state": optimizer.state_dict(),
                 "lr_scheduler_state": lr_scheduler.state_dict() if lr_scheduler is not None else None,
@@ -3304,6 +3378,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     actual_epochs = len(policy_history)
     checkpoint = {
         "model_state":       model.state_dict(),
+        # g2-b13 Weg B: Eingangsfassung, IMMER geschrieben ("none" fuer Bestand); muss zum
+        # Marker im state_dict passen (`input_rescale_from_checkpoint`). `_best`,
+        # `_brierbest` und `_avg` erben das Feld per dict(checkpoint).
+        "input_rescale":     _input_rescale_field,
         "version":           version_name,
         "timestamp":         __import__("datetime").datetime.now().isoformat(),
         "epochs":            actual_epochs,
@@ -4079,6 +4157,14 @@ if __name__ == "__main__":
                              "'uncertainty_heads_rounds' = zusaetzlich je Runde 1..5 ein s_r fuer den "
                              "Margin-Wertverlust (nur --value-head margin), Start 0. Gelernte "
                              "Gewichte je Epoche in epoch_history[].loss_weights.")
+    parser.add_argument("--input-rescale-v1", dest="input_rescale_v1", action="store_true",
+                        help="g2-b13 Weg B (PREREG_entity_g2_window.md Armtabelle g2-b13): das Netz "
+                             "skaliert drei Eingangsgruppen IM GRAPHEN (Buchung x 100/12, Kanal 77 / 6, "
+                             "Kanal 78 / 3); Merkmalsbau und Caches unveraendert. Rezeptfeld "
+                             "`input_rescale_v1: true`. Checkpoints tragen input_rescale='v1', der Export "
+                             "schreibt metadata_props mosaic.input_rescale=v1. --load von einem "
+                             "'none'-Checkpoint erlaubt, von 'v1' ohne Schalter Abbruch; --resume nur in "
+                             "derselben Fassung. Standard AUS = Bestand.")
     parser.add_argument("--margin-round-blocks", dest="margin_round_blocks", type=str, default="none",
                         choices=["none", "leaf", "feed"],
                         help="Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k), nur mit "
@@ -4205,4 +4291,5 @@ if __name__ == "__main__":
           weight_average_select=args.weight_average_select,
           entity_d_model=args.entity_d_model, entity_layers=args.entity_layers,
           entity_heads=args.entity_heads,
-          loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches)
+          loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
+          input_rescale_v1=args.input_rescale_v1)

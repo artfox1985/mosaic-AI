@@ -31,7 +31,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent / "engine" / "py"))
 from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         is_entity_state_dict, entity_hparams_from_state, MosaicEntityNet,
-                        checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES)
+                        checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
+                        input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1)
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -98,6 +99,14 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     Inputs (`planes` [batch,76,6,6], `state` [batch,708]), Reihenfolge Planes
     ZUERST (muss zu `net.rs::InputLayout::PlanesPlusFlat`/`detect_layout`
     passen: Input 0 = Rang 4/Planes, Input 1 = Rang 2/Flat)."""
+    # g2-b13 Weg B: Feld "input_rescale" (fehlt = "none") gegen den Marker im state_dict;
+    # ein Widerspruch bricht ab. Die Fassung selbst kommt ueber `checkpoint_model_kwargs`
+    # (Marker) in den Konstruktor, `load_state_checked` laedt danach streng genug, dass
+    # eine Mischung nicht durchrutscht (Marker fehlt bzw. faellt weg).
+    try:
+        input_rescale_from_checkpoint(ckpt)
+    except ValueError as e:
+        raise PartialLoadError(f"Export {version}: {e}") from e
     # K7: Gewichte stillgelegter Koepfe (ownership, endgame) fallen mit Hinweis
     # weg, BEVOR `load_state_checked` sie als "faellt weg" zum Abbruch zaehlt.
     state = drop_retired_head_keys(ckpt["model_state"], f"{version}")
@@ -155,6 +164,27 @@ def _apply_margin_leaf_mode(model, version: str, margin_leaf_mode: str | None) -
     return f"{version}_leaf{margin_leaf_mode}"
 
 
+def write_input_rescale_metadata(onnx_path: Path, model) -> bool:
+    """g2-b13 Weg B: Kennung der Eingangsfassung in `ModelProto.metadata_props`
+    (Lesestelle `engine/src/input_rescale.rs` `scaling_from_metadata`). Nur bei v1:
+    Eintrag `mosaic.input_rescale` = `v1`, Datei neu geschrieben. Ohne Flag NICHTS
+    (die Datei bleibt so, wie `torch.onnx.export` sie schrieb; Bestands-ONNX bleiben
+    byte-gleich). Gibt zurueck, ob geschrieben wurde."""
+    if not getattr(model, "input_rescale_v1", False):
+        return False
+    import onnx  # nur fuer v1-Netze gebraucht
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == INPUT_RESCALE_META_KEY for p in proto.metadata_props):
+        # Rust bricht bei doppeltem Schluessel ab; torch schreibt ihn nie, also Abbruch.
+        raise PartialLoadError(f"{onnx_path.name}: {INPUT_RESCALE_META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = INPUT_RESCALE_META_KEY
+    entry.value = INPUT_RESCALE_V1
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {INPUT_RESCALE_META_KEY}={INPUT_RESCALE_V1} geschrieben")
+    return True
+
+
 def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers, in_size, hs,
                      opset) -> Path:
     """Gemeinsamer Export-Teil fuer 2D- und Entity-Netze: Ausgangsnamen, ONNX-Graph mit den
@@ -178,6 +208,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
         opset_version=opset,
         dynamo=False,
     )
+    write_input_rescale_metadata(out, model)
     if isinstance(model, MosaicEntityNet):
         # Beim Entity-Netz tragen die Parameter d_model und Blockzahl (siehe Aufrufer).
         print(f"✅ Exportiert (entity): {out}  (planes_channels={planes_channels}, "

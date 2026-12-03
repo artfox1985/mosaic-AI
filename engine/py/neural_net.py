@@ -834,6 +834,23 @@ NUM_PLANES_CHANNELS = 2 * 16 + 19 + 25 + 1 + 2  # = 79
 # wertetragende dahinter -- sonst bricht die Zerlegung.
 NUM_BINARY_PLANES_CHANNELS = 2 * 16 + 19 + 25 + 1  # = 77
 
+# Kanaele des Spezialfelds (Spiegel: `features.rs` `SPECIAL_YIELD_CHANNEL`,
+# `SPECIAL_UNLOCK_DISTANCE_CHANNEL`).
+SPECIAL_YIELD_CHANNEL = NUM_BINARY_PLANES_CHANNELS          # = 77
+SPECIAL_UNLOCK_DISTANCE_CHANNEL = NUM_BINARY_PLANES_CHANNELS + 1  # = 78
+
+# g2-b13 Weg B, Skalierung im Netz-Graphen. Spiegel von `engine/src/input_rescale.rs`
+# (Konstanten, Metadaten-Schluessel und -Werte); beide Seiten muessen gleich rechnen.
+INPUT_RESCALE_META_KEY = "mosaic.input_rescale"
+INPUT_RESCALE_V1 = "v1"
+INPUT_RESCALE_NONE = "none"
+INPUT_RESCALE_VALUES = (INPUT_RESCALE_NONE, INPUT_RESCALE_V1)
+# Buffer-Name im state_dict, an dem ein v1-Checkpoint erkannt wird.
+INPUT_RESCALE_MARKER_KEY = "input_rescale_v1_marker"
+BOOKED_RESCALE_FACTOR_V1 = 100.0 / 12.0
+SPECIAL_YIELD_SCALE_V1 = 6.0
+SPECIAL_UNLOCK_DISTANCE_SCALE_V1 = 3.0
+
 
 def _board_channels(dome_grid) -> torch.Tensor:
     """16 Kanäle für EIN Spielerbrett (6x6) -- siehe Tabelle in
@@ -1798,7 +1815,8 @@ class Mosaic2DNet(nn.Module):
                  opp_points_head=False, moon_head=False,
                  value_head_variant="tanh",
                  margin_k_min=MARGIN_K_MIN, margin_k_max=MARGIN_K_MAX,
-                 margin_target="rest", margin_leaf_mode="p", margin_round_blocks="none"):
+                 margin_target="rest", margin_leaf_mode="p", margin_round_blocks="none",
+                 input_rescale_v1=False):
         super().__init__()
         if value_head_variant not in VALUE_HEAD_VARIANTS:
             raise ValueError(
@@ -1963,6 +1981,32 @@ class Mosaic2DNet(nn.Module):
         if not self._defer_round_blocks:
             self._add_round_blocks()
 
+        # g2-b13 Weg B (`engine/src/input_rescale.rs`): Skalierung IM GRAPHEN. Der
+        # Marker steht im state_dict, damit strenges Laden eine Mischung der Fassungen
+        # ablehnt; die beiden Teiler-/Faktorvektoren sind NICHT persistent (Konstanten
+        # des Graphen, kein Checkpoint-Inhalt). Registriert ohne Zufallszug, die
+        # Initialisierung aller Module bleibt gleich der ohne Flag.
+        self.input_rescale_v1 = bool(input_rescale_v1)
+        if self.input_rescale_v1:
+            if int(planes_channels) <= SPECIAL_UNLOCK_DISTANCE_CHANNEL:
+                raise ValueError(f"input_rescale_v1 braucht die Kanaele {SPECIAL_YIELD_CHANNEL}/"
+                                 f"{SPECIAL_UNLOCK_DISTANCE_CHANNEL}, Netz hat {planes_channels}")
+            self.register_buffer(INPUT_RESCALE_MARKER_KEY, torch.ones(1))
+            # Teiler je Kanal (1.0 = unveraendert, Division durch 1 ist exakt), wie
+            # `rescale_entity_tokens`: Kanal 77 / 6, Kanal 78 / 3.
+            div = torch.ones(1, int(planes_channels), 1, 1)
+            div[0, SPECIAL_YIELD_CHANNEL] = SPECIAL_YIELD_SCALE_V1
+            div[0, SPECIAL_UNLOCK_DISTANCE_CHANNEL] = SPECIAL_UNLOCK_DISTANCE_SCALE_V1
+            self.register_buffer("_planes_rescale_div", div, persistent=False)
+            # Faktor je Flachstelle, nur an Buchungs-Breiten (`margin_booked_wanted`,
+            # exakte Breite): die zwei letzten Werte mal 100/12.
+            if int(input_size) in MARGIN_BOOKED_WIDTHS:
+                mul = torch.ones(1, int(input_size))
+                mul[0, int(input_size) - MARGIN_BOOKED_VALUES:] = BOOKED_RESCALE_FACTOR_V1
+                self.register_buffer("_flat_rescale_mul", mul, persistent=False)
+            else:
+                self._flat_rescale_mul = None
+
     # Unterklassen, die nach `Mosaic2DNet.__init__` noch Module anlegen, setzen das und
     # rufen `_add_round_blocks()` am Ende ihres eigenen Konstruktors.
     _defer_round_blocks = False
@@ -2087,8 +2131,12 @@ class Mosaic2DNet(nn.Module):
             # Schnitt scheiterte `tools/platt_fit.py` am 2026-09-18 an "1x888 and 884x512"
             # (config.INPUT_SIZE 888, Champion b09 mit 884).
             x_flat = x_flat[..., : self.input_size]
-        c = self.conv(x_planes).flatten(1)
-        f = self.flat_branch(x_flat)
+        # g2-b13 (`input_rescale.rs`): Trunk und Flach-Zweig lesen skalierte KOPIEN,
+        # NACH dem Schnitt auf Modellbreite; m_now und Runde (`_margin_value`,
+        # `round_from_flat`) lesen unten weiter das ROHE `x_flat`.
+        x_planes_in, x_flat_in = self.rescale_inputs(x_planes, x_flat)
+        c = self.conv(x_planes_in).flatten(1)
+        f = self.flat_branch(x_flat_in)
         shared = self.fusion(torch.cat([c, f], dim=1))
 
         pts_out = self.points_head(shared)
@@ -2150,6 +2198,19 @@ class Mosaic2DNet(nn.Module):
         if round_logits is not None:
             heads["margin_round_logits"] = round_logits
         return tuple(heads[n] for n in self.output_names())
+
+    def rescale_inputs(self, x_planes, x_flat):
+        """g2-b13 Weg B: die Eingaben, die Trunk und Flach-Zweig sehen. Ohne Flag
+        unveraendert (dieselben Tensoren, Graph wie Bestand); mit Flag neue Tensoren:
+        Kanal 77 / 6, Kanal 78 / 3, an Buchungs-Breiten die zwei letzten Flachwerte
+        mal 100/12 (Spiegel: `engine/src/input_rescale.rs` `rescale_entity_tokens`,
+        `rescale_entity_flat`). Die Eingabetensoren bleiben unberuehrt."""
+        if not self.input_rescale_v1:
+            return x_planes, x_flat
+        x_planes = x_planes / self._planes_rescale_div.to(x_planes.dtype)
+        if self._flat_rescale_mul is not None:
+            x_flat = x_flat * self._flat_rescale_mul.to(x_flat.dtype)
+        return x_planes, x_flat
 
     def round_from_flat(self, x_flat):
         """A1/A2 (par.4k): Runde des Zustands aus dem Flachvektor (`config.FLAT_ROUND_INDEX`,
@@ -2378,7 +2439,29 @@ def checkpoint_model_kwargs(state: dict) -> dict:
                 opp_points_head=opp_points_head_present(state),
                 moon_head=moon_head_present(state),
                 value_head_variant=value_head_variant_from_state(state),
+                input_rescale_v1=input_rescale_from_state(state) == INPUT_RESCALE_V1,
                 **margin_head_kwargs_from_state(state))
+
+
+def input_rescale_from_state(state: dict) -> str:
+    """g2-b13: Eingangsfassung eines state_dict, "v1" mit Marker-Buffer, sonst "none"."""
+    return INPUT_RESCALE_V1 if INPUT_RESCALE_MARKER_KEY in state else INPUT_RESCALE_NONE
+
+
+def input_rescale_from_checkpoint(ckpt: dict) -> str:
+    """g2-b13: Eingangsfassung eines Checkpoint-Dicts. Feld "input_rescale" (fehlt =
+    "none", Bestand) und Marker im state_dict muessen uebereinstimmen; ein Widerspruch
+    oder ein unbekannter Wert ist ein Fehler (nie still Bestand, wie
+    `input_rescale.rs` `scaling_from_metadata`)."""
+    field = ckpt.get("input_rescale", INPUT_RESCALE_NONE)
+    if field not in INPUT_RESCALE_VALUES:
+        raise ValueError(f"Checkpoint-Feld input_rescale={field!r} unbekannt "
+                         f"(erwartet {INPUT_RESCALE_VALUES})")
+    from_state = input_rescale_from_state(ckpt["model_state"])
+    if field != from_state:
+        raise ValueError(f"Checkpoint widerspruechlich: Feld input_rescale={field!r}, "
+                         f"state_dict sagt {from_state!r} (Marker {INPUT_RESCALE_MARKER_KEY})")
+    return field
 
 
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
@@ -2407,6 +2490,9 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     if encoder != "2d":
         raise ValueError("Flach-Checkpoint (MosaicNet) -- der flache Encoder ist seit K7 "
                          "(2026-11-30) entfernt, nur 2D- und Entity-Checkpoints sind ladbar.")
+    # g2-b13: Feld und Marker muessen passen; die Fassung selbst kommt ueber
+    # `checkpoint_model_kwargs` aus dem Marker im state_dict.
+    input_rescale_from_checkpoint(ckpt)
     state = drop_retired_head_keys(state)
     hs = hidden_override if hidden_override is not None else ckpt.get("hidden_size", HIDDEN_SIZE)
     # Policy-Breite AUS DEM CHECKPOINT, nicht aus `config.NUM_ACTIONS` (gleiches

@@ -303,6 +303,12 @@ pub struct Net {
     /// ob eine Seite die beiden zusaetzlichen Entscheidungsknoten ueberhaupt
     /// bekommt (`net_mcts::net_supports_extended_action_nodes`).
     policy_width: Option<usize>,
+    /// Eingangsfassung (g2-b13, `input_rescale.rs`), beim Laden aus den
+    /// ONNX-Metadaten gelesen (`mosaic.input_rescale`). Fehlt die Kennung:
+    /// `Legacy`; unbekannter Wert: Ladefehler. Die Umrechnung selbst steht im
+    /// Graphen (Weg B); tract/ORT skalieren nichts, die Merkmalsbauer liefern
+    /// roh. Der native Pfad liest dieselbe Kennung (`entity_infer.rs`).
+    input_scaling: crate::input_rescale::InputScaling,
     /// Dateipfad, unter dem dieses Netz geladen wurde (Weg B, `net_ort.rs`
     /// braucht ihn, um AUSSERHALB von tract eine eigene ORT-CUDA-Session auf
     /// derselben `.onnx`-Datei aufzubauen -- tract selbst haelt den Pfad
@@ -418,6 +424,11 @@ impl Net {
         self.policy_width
     }
 
+    /// Eingangsfassung dieses Netzes (siehe Feld `input_scaling`).
+    pub fn input_scaling(&self) -> crate::input_rescale::InputScaling {
+        self.input_scaling
+    }
+
     /// Dateipfad, unter dem dieses Netz geladen wurde (siehe `onnx_path`-
     /// Feld-Doku). `pub(crate)` -- nur `net_ort.rs` braucht das ausserhalb
     /// dieser Datei, kein Grund, es weiter als das nach aussen zu tragen.
@@ -491,6 +502,10 @@ impl Net {
         let own_head_index = detect_own_head(&base)?;
         // K7: Kernausgaenge per Name, gleiche Stelle, gleiche Begruendung.
         let core = detect_core_outputs(&base)?;
+        // g2-b13: Eingangsfassung aus den ONNX-Metadaten (eigener Protobuf-Lauf,
+        // `model_for_path` reicht die Metadaten nicht weiter). Unbekannter Wert
+        // oder doppelter Schluessel: Ladefehler, nie stiller Bestand.
+        let input_scaling = crate::input_rescale::read_onnx_input_scaling(path).map_err(TractError::msg)?;
         let model = layout
             .apply_input_facts(base.clone(), 1)?
             .into_optimized()?
@@ -531,6 +546,7 @@ impl Net {
             own_head_index,
             core,
             policy_width,
+            input_scaling,
             onnx_path: path.to_string(),
             native,
             stats: Default::default(),
