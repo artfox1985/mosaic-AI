@@ -1,0 +1,74 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "lambda-Sweep ohne Traeger-Maske (evaluations/PREREG_entity_g2_window.md par.5b, Absatz 'Umstellung des Sweeps und Punkt 1,0', Nutzer 2026-12-03): Rezept von g2-b25 (models/entity_g2_b25.recipe.json; 8 Epochen, lr_t_max 12, Warmstart g1-b58, Val-Split gleich, Manifest pdose2000 = alle Dateien tragen Policy), geaendert NUR value_target_lambda_by_round je Klasse. Der Punkt 0,3 ist g2-b25 selbst. lambda ist das Gewicht des Ausgangs (engine/py/corpus_dataset.py, prepare_margin_side_mix); 1,0 = reiner Ausgang, als Liste gesetzt, damit derselbe Codepfad laeuft wie bei den anderen Punkten. Kette: tools/chains/entity_g2_lambda_sweep.ps1. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_lambda_sweep.recipe.json --class <lam015|lam05|lam07|lam10> --name <g2-b08|g2-b17|g2-b18|g2-b27>s<1|2>_p --seed <1|2>",
+  "common": {
+    "load": "g1-b58",
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "lam015": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "margin_value_subsample_q": 0.25,
+      "description": "g2-b08: wie g2-b25, lambda 0,15 in allen Runden.",
+      "value_target_lambda_by_round": "0.15,0.15,0.15,0.15,0.15"
+    },
+    "lam05": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "margin_value_subsample_q": 0.25,
+      "description": "g2-b17: wie g2-b25, lambda 0,5 in allen Runden.",
+      "value_target_lambda_by_round": "0.5,0.5,0.5,0.5,0.5"
+    },
+    "lam07": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "margin_value_subsample_q": 0.25,
+      "description": "g2-b18: wie g2-b25, lambda 0,7 in allen Runden.",
+      "value_target_lambda_by_round": "0.7,0.7,0.7,0.7,0.7"
+    },
+    "lam10": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "margin_value_subsample_q": 0.25,
+      "description": "g2-b27: wie g2-b25, lambda 1,0 in allen Runden.",
+      "value_target_lambda_by_round": "1.0,1.0,1.0,1.0,1.0"
+    }
+  }
+}

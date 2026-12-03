@@ -26,7 +26,11 @@ dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
-- g2-b01 beide Seeds: gegen g1-b58 nicht unterlegen, Margin +2,16; Tessa-Marke H0 (g2 par.9).
+- g2-b01 beide Seeds: gegen g1-b58 nicht unterlegen, Margin +2,16 (aus fruehgestoppten Toren, nach der Leseregel
+  vom 2026-12-03 nur HINWEIS auf Fortschritt, g2 par.9); Tessa-Marke H0 (g2 par.9).
+- **Regel 2026-12-03:** Tor = nicht schwaecher (Fruehstopp erlaubt); Fortschritt = eigene Aussage ueber die Margin bei
+  fester Laenge (KI-Untergrenze ueber 0); Arm-Vergleiche immer feste Laenge mit mitgeschriebenem SPRT
+  (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). Fortschritts-Lauf gegen g1-b58 fuer keinen Arm gespielt.
 - Dosispruefung: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (g2 par.7b).
 - **g2-b10** (Rumpf der Policy-Epoche eingefroren, Wert-Hauptkopf samt A1 neu, `round_block_probe.py --retrain-main-head`):
   s2 gegen das A1-Netz H0 nach 50 Paaren, 56:44, Margin +0,68 (z +0,37); s1 Deckel 200 Paare ohne Entscheid, 194:206,
@@ -37,7 +41,10 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   (56 Bloecke, SE 0,69); mehr Plattenpunkte, mehr Strafleiste (s2 je signifikant). Tessa s2 klar vorn (Margin
   Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b). Epochenverlauf: am
   Arena-Stand Policy-Val besser als g2-b01 (-0,06 / -0,07), Brier schlechter (+0,009 / +0,007, g2-Val-Split); ohne Maske
-  ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b, registriert, nicht gebaut).
+  ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b, registriert, nicht gebaut). **Auswahlregel des Arena-Stands** (par.5b, Nutzer 2026-12-03): Policy-beste
+  Epoche unter denen, deren Brier (Tessa-Val, R3-R5, gepaart) nicht schlechter ist als der Bezugspunkt; offline wird nur
+  ausgesiebt, jeder bestehende Sweep-Punkt geht in die Arena gegen g2-b28. Rezept und Kette des Sweeps liegen vor
+  (`models/entity_g2_lambda_sweep.recipe.json`, `tools/chains/entity_g2_lambda_sweep.ps1`), nichts gestartet.
 - **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
   **2x2-Interaktion** in keinem Seed nachgewiesen: s2 -0,85 (z -0,45), s1 nach Nachspiel auf 200 Paare +1,26 (z +1,28);
   b26 gegen b25 s1 +1,39 (z +1,51). b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.

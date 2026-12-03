@@ -61,6 +61,39 @@ Vorfalls-Herkunft steht in `pitfalls.md`.
   nur, dass X in diesem Zustand verliert. Es fehlt die Kontrollgruppe: ein
   Agent, der Y KANN. (Herkunft: STATUS-Strukturbefunde, Stand 2026-08-30.)
 
+### Fruehstopp oder feste Laenge in der Arena (Nutzer-Entscheid 2026-12-03)
+
+**Leitwert: Fruehstopp (SPRT) nur, wenn aus der Arena nichts ausser Ja oder Nein gebraucht wird. Sobald irgendeine
+Zahl daraus weiterverwendet wird, feste Laenge.**
+
+Der SPRT ist auf eine Frage geeicht (Siegquote der entschiedenen Paare, 0,5 gegen 0,65) und haelt genau dann an,
+wenn die bisherige Stichprobe in eine Richtung ausschlaegt. Margin, Siegquote und Kennzahlen, die man an diesem
+Punkt abliest, sind in diese Richtung verzerrt, und die Blockzahl ist je Lauf eine andere.
+
+| Fruehstopp erlaubt | Feste Laenge |
+| --- | --- |
+| Tor gegen den Erzeuger | Vergleich zweier Arme derselben Generation |
+| Fortschrittsmarke gegen den alten Champion | Entscheidungsmetrik ist die Margin |
+| Promotion | Ergebnis geht in eine Rechnung (Interaktion, Poolen ueber Seeds, gemeinsame Bloecke) |
+| grobes Aussieben klar schwaecherer Kandidaten | die sechs Kennzahlen sollen mit Intervall gelesen werden |
+| | erwarteter Effekt klein, oder "kein Unterschied" soll etwas heissen |
+
+- **Standard innerhalb einer Generation: feste Laenge mit mitgeschriebenem SPRT.** `tools/paired_gating.py
+  --fixed-length` spielt genau `--max-pairs` Paare und schreibt den SPRT nur mit (`sprt_first_crossing`,
+  `sprt_decision_at_end`). Damit gibt es die Ja-Nein-Antwort am ersten Kreuzen UND eine unverzerrte Margin. Der
+  Fruehstopp spart nur Zeit.
+- **Tor und Fortschritt sind zwei Aussagen.** Das Tor ist gespiegelt (Referenz Seite A, der SPRT prueft "Referenz
+  deutlich besser") und verlangt nur, dass der Kandidat NICHT SCHWAECHER ist; ein Netz ohne jeden Gewinn besteht es.
+  Fortschritt ist eine eigene Aussage ueber die Margin bei fester Laenge: untere Grenze des 95-%-KI der gepoolten
+  Margin (Block-Ebene, Kandidat minus Referenz) ueber 0. Eine Margin aus einem fruehgestoppten Tor belegt keinen
+  Fortschritt, sie ist ein Hinweis.
+- **Bestehen mehrere Arme das Tor,** entscheidet nicht das Tor zwischen ihnen, sondern der direkte Arm-Vergleich bei
+  fester Laenge.
+- Anlass (g2, `evaluations/PREREG_entity_g2_window.md` par.5b und par.9): die Interaktion der 2x2-Diagnose auf einem
+  fruehgestoppten Paar (+4,40, z +3,46) war nicht lesbar und wurde auf 200 Paare nachgespielt; die Tore von g2-b25
+  endeten nach 80 und 200 Paaren und gingen mit 16 und 40 Bloecken in denselben Pool; g2-b25 bestand das Tor mit
+  gepoolter Margin -0,02.
+
 ### Auslastung: GPU und CPU duerfen parallel laufen (Nutzer-Entscheid 2026-08-31)
 
 Nutzer: *"ich will eine auslastung von gpu und cpu und nicht alles seriell

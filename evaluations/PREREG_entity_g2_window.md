@@ -628,6 +628,48 @@ g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Ep
   vorhanden, Glob 2026-12-03). Fehlen sie, ist g2-b20sN (gleiches Rezept, 2 Epochen, Annahme par.7b: gleicher Stand
   bis auf GPU-Nichtdeterminismus) der Ersatz; das wird dann hier vermerkt.
 
+**Auswahlregel des Arena-Stands: eine Groesse besser, die andere gleich (Nutzer 2026-12-03: *"sprich eine kann klar
+besser sein, die andere sollte aber gleich bleiben"*, dann *"registrier die regel so in par.5b"*; registriert VOR dem
+lambda-Sweep und vor der Arena g2-b28):**
+Anlass: g2-b25 ging an der Policy-besten Epoche 7 in die Arena, mit Policy-Val -0,06 / -0,07 und Brier +0,009 / +0,007
+gegen g2-b01 (Nachtrag "Epochenverlauf gegen g2-b01"). Beide Zahlen standen im Manifest; es fehlte eine Regel, die
+verbietet, die eine gegen die andere zu tauschen. Nutzer dazu: *"offline metriken taugen nur wenig. zum schluss zaehlt
+die arena"*. Offline wird deshalb nur noch ausgesiebt, nicht gekroent.
+1. **Kandidaten:** je Arm und Seed alle Epochen-Checkpoints `_p_epE` (Hauptkopf, vor A1).
+2. **Wert bleibt gleich:** Brier je Runde gegen den reinen Ausgang auf dem festen Tessa-Val-Satz (150 Dateien,
+   `checkpoint_val_eval.py`, Block `round_brier`), gepaarte Differenz Kandidat minus Bezugspunkt mit Datei-Bootstrap
+   (1.000 Ziehungen, `dose_curve_pairs.py`). Eine Epoche besteht, wenn in keiner der Runden 3-5 das 95-%-KI ganz ueber
+   0 liegt (dieselbe Schwelle wie die Leseregel "Maske faellt", par.7b). R1, R2 und gesamt werden mitberichtet.
+3. **Policy darf gewinnen:** unter den Epochen, die Punkt 2 bestehen, ist der Arena-Stand die mit der kleinsten
+   `policy_val_loss` auf dem Val-Split der eigenen Partien (40 Dateien, `epoch_history`). Grund fuer die zwei Saetze:
+   der Brier rechnet gegen den Ausgang und ist auf dem festen Satz ueber Generationen vergleichbar (par.6); das
+   Policy-Ziel des Tessa-Satzes ist Tessas Besuchsverteilung und misst Aehnlichkeit zu Tessa, das des eigenen Splits
+   die Suche des eigenen Erzeugers.
+4. **Besteht keine Epoche Punkt 2,** hat der Arm keinen Arena-Stand und faellt heraus; das wird berichtet, nicht
+   umgangen. Liegt die gewaehlte Epoche bei der Policy nicht unter dem Bezugspunkt, geht der Arm ebenfalls nicht in
+   die Arena (nichts gewonnen).
+5. **Danach wie bisher:** A1 auf dem gewaehlten Checkpoint, A1-Abnahme (keine Runde R1-R4 schlechter als der
+   Hauptkopf), Paritaet, Arena. Die Regel misst den Hauptkopf; in der Arena lesen R1-R4 die A1-Bloecke, nur R5 den
+   Hauptkopf. Die A1-Abnahme ist deshalb der zweite Haltepunkt, kein Ersatz.
+6. **Bezugspunkte (Festlegung des Koordinators, vom Nutzer nicht einzeln bestaetigt):**
+   - g2-b25 gegen g2-b01: Bezugspunkt ist der Hauptkopf-Stand von g2-b01sN (Brier-beste Epoche, s1 Epoche 2, s2
+     Epoche 1). **g2-b28 bleibt wie registriert Epoche 2**; die Regel wird fuer g2-b25 nachgerechnet, sobald die
+     Epochen-Checkpoints dort ausgewertet sind, und eine abweichende Epoche wird gemeldet, nicht still getauscht.
+     Anhalt aus den Manifesten (g2-Val-Split, keine KIs, also NICHT die Regel selbst): Brier-Abstand zu g2-b01 in
+     Epoche 2 +0,0015 / +0,0003, Epoche 3 +0,0025 / +0,0018, Epoche 4 +0,0049 / +0,0029, Epoche 7 +0,0089 / +0,0065.
+   - lambda-Sweep (g2-b08, g2-b17, g2-b18, g2-b27): Bezugspunkt ist g2-b25sN an der Epoche von g2-b28 (lambda 0,3
+     ohne Maske, Hauptkopf vor A1). **Jeder Punkt, der besteht, geht in die Arena gegen g2-b28sN** (A = g2-b28sN,
+     Bauform wie g2-b28 gegen g2-b01: gespiegelt, @400, Blockgroesse 5, Basis-Seed 20263101, feste 200 Paare je Seed
+     ohne SPRT-Stopp; Margin B minus A, gepoolt ueber 80 Bloecke, z >= 2 / z <= -2 / dazwischen kein Unterschied
+     nachgewiesen). Gleiche Paarnummern und gleiche Seite A machen die Punkte untereinander je gemeinsamem Block
+     vergleichbar (Hinweis, kein direktes Paar).
+7. **Grenzen (HERLEITUNG):** "KI enthaelt 0" ist kein Nachweis von Gleichheit; die Breite des KI wird mitberichtet,
+   und ein Arm mit auffaellig breitem KI wird als "nicht pruefbar" gefuehrt statt als bestanden. Acht Epochen je Lauf
+   sind acht Tests in die milde Richtung (eine Epoche besteht leichter zufaellig). Die gespiegelte Form (Brier besser,
+   Policy gleich) ist hier nicht geregelt, weil `policy_val_loss` aus der `epoch_history` kein KI traegt; braucht sie
+   ein Arm, wird sie vorher registriert. Kosten: nur Rechenzeit (Val-Auswertung der Epochen-Checkpoints), keine
+   gemessene Dauer fuer diesen Aufbau.
+
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
   Wirkungs-Inventur; die Eingangs-Inventur ist erledigt.
@@ -697,7 +739,18 @@ ueberhaupt brauchen?"*, auf den Vorschlag des Koordinators *"Ja, aufnehmen"*; ni
   darunter; sonst nicht belegt. UNGEPRUEFT: gegen welches Ziel `value_val_brier` im Manifest rechnet (reiner Ausgang
   oder lambda-Mischung); der Tessa-Val-Brier gegen den reinen Ausgang ist deshalb die tragende Groesse zwischen den
   lambda-Punkten.
-- Arena erst nach dem Offline-Befund und nur fuer den besten Punkt gegen g2-b25 (Bauform wie b25 gegen b01).
+- ~~Arena erst nach dem Offline-Befund und nur fuer den besten Punkt gegen g2-b25.~~ ERSETZT 2026-12-03 durch die
+  Auswahlregel im Absatz "Auswahlregel des Arena-Stands" unten: offline wird nur ausgesiebt, in die Arena geht jeder
+  Punkt, der die Regel besteht. Die Leseregel oben bleibt als Diagnose der Hypothese.
+- **Vorbereitet 2026-12-03 (Nutzer: *"wir werden auf dieser maschine dem lambda sweep angehen"*), nichts gestartet:**
+  Rezept `models/entity_g2_lambda_sweep.recipe.json` (aus dem b25-Rezept abgeleitet, Klassen `lam015` / `lam05` /
+  `lam07` / `lam10`, geaendert nur `value_target_lambda_by_round`), Kette `tools/chains/entity_g2_lambda_sweep.ps1`
+  (Hauptmaschine; erst Seed 1 aller Punkte, dann Seed 2, innerhalb eines Seeds 1,0 zuerst; nur Training, 8 Laeufe).
+  Gelesen: lambda ist das Gewicht des Ausgangs (`engine/py/corpus_dataset.py`, `prepare_margin_side_mix`), 1,0 also
+  der reine Ausgang; der Punkt ist als Liste gesetzt, damit derselbe Codepfad laeuft wie bei den anderen. Monolith
+  `.cache_ff513b06368d.h5`, Val-Cache `.cache_caf6bcd32630.h5`, Manifest pdose2000 und `alphazero_g1-b58.pth` liegen
+  auf der Hauptmaschine vor. UNGEPRUEFT: dass lambda den Cache-Schluessel nicht aendert (Pruefung beim Start: Log
+  `Schluessel ff513b06368d bestaetigt`, sonst abbrechen und NICHT neu mergen).
 
 **Abhaengigkeiten, die die Reihenfolge festlegen (HERLEITUNG):** g2-b14 aendert den Cache, g2-b13 nur das Netz (Weg B); faellt einer
 positiv aus, laufen spaetere Arme auf dem neuen Cache, also zuerst. g2-b10 braucht den Checkpoint von
@@ -1103,6 +1156,25 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
 Wie Haupt-Prereg par.7: Tor gegen den Erzeuger @400 (gepaart, Blockgroesse 5, SPRT), Fortschrittsmarke
 gegen die ehrliche Live-Tessa mit ihrer eigenen Spec; dazu Brier je Runde auf dem festen Val-Satz und
 die sechs Standard-Kennzahlen.
+
+**Zweite Leseregel: Fortschritt ist eine eigene Aussage (Nutzer 2026-12-03: *"sollte der kandidat nicht staerker
+sein?"*, dann *"trag es so in die working rules und die leseregel ein"*).** Regel und Leitwert zum Fruehstopp:
+`docs/working_rules.md`, Abschnitt "Fruehstopp oder feste Laenge in der Arena".
+- **Tor (unveraendert):** Schutz gegen Rueckschritt. Gespiegelt, Referenz Seite A, der SPRT prueft "Referenz deutlich
+  besser"; bestanden bei H0 oder am Deckel, also *nicht unterlegen*. Fruehstopp erlaubt. Ein Kandidat ohne Gewinn
+  besteht es (g2-b25: gepoolt -0,02).
+- **Fortschritt (neu):** die Generation bzw. der Arm gilt als Fortschritt gegen den Erzeuger, wenn bei FESTER Laenge
+  (200 Paare je Seed, `--fixed-length`, sonst Bauform des Tors) die untere Grenze des 95-%-KI der gepoolten Margin
+  Kandidat minus Erzeuger (Block-Ebene, beide Seeds) ueber 0 liegt. Liegt das KI ganz unter 0, ist es ein Rueckschritt;
+  sonst "kein Fortschritt nachgewiesen".
+- **Erzeugerwahl fuer g3:** bestehen mehrere Arme das Tor, entscheidet der direkte Arm-Vergleich bei fester Laenge
+  (wie g2-b25 und g2-b28 gegen g2-b01), nicht das Tor.
+- **Folge fuer die schon registrierten Tore (gelesen im Abschnitt "Stand beider Seeds" unten und par.5b):** g2-b01
+  gepoolt +2,16 [+0,39; +3,91] stammt aus zwei FRUEHGESTOPPTEN Laeufen (H0 nach 105 und nach 35 Paaren, 28 Bloecke).
+  Der Stopp fiel zugunsten des Kandidaten, die Margin ist in diese Richtung verzerrt: nach der neuen Regel ein
+  HINWEIS auf Fortschritt, kein Beleg. g2-b25: s1 Stopp nach 80 Paaren, s2 am Deckel von 200; gepoolt -0,02, kein
+  Fortschritt nachgewiesen. Ein Fortschritts-Lauf fester Laenge gegen g1-b58 ist fuer keinen Arm gespielt; ob er
+  nachgeholt wird (fuer den Arm, der Erzeuger von g3 werden soll), ist Nutzer-Entscheid.
 
 **ENTSCHIEDEN (Nutzer 2026-12-03): das Entity-Netz spielt die Fortschrittsmarke mit SEINER Spec**, nicht mit der
 Tessa-Spec wie g1 (par.10.9 der Stammdatei): *"unsere seite hat nun eine andere aufteilung. auch das gehoert zum
