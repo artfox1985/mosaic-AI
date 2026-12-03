@@ -328,6 +328,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b23 | S2: Minisuche im Tiling (Gumbel ueber alle Kinder, Arme 8/16/32 Sims), Policy-Ziel completed-Q; aendert gegen g2-b16, nicht gegen g2-b01 | traegt eine Suche ueber den Tiling-Zuegen gegenueber der reinen Netz-Imitation? | g2-b16 bestanden | Netz-Tiling par.4i |
 | g2-b24 | S3: Chips zerlegt (Reihe, 15 Chip-Arten, Abschluss, Aufhoeren bei offener Chip-Option), Eingangsblock fuer offene Stufe und Restvorrat an Chips; aendert gegen g2-b23 | kann das Netz auch die Chips uebernehmen? | g2-b23 bestanden, neue Caches (Eingang und Aktionsraum) | Netz-Tiling par.4i |
 | g2-b25 | ohne Traeger-Maske (alle Dateien tragen Policy, wie g2-b20) UND 8 Epochen wie g2-b01; Arena-Checkpoint = Policy-val-beste Epoche | wo liegt das Policy-Minimum ohne Maske, und wie spielt dieser Stand? | Leseregel "Maske faellt" (par.7b) erfuellt | par.7b, Nutzer 2026-12-03 |
+| g2-b26 | Verfahren von g2-b10 (Rumpf eingefroren, Wert-Hauptkopf samt A1 neu) auf dem g2-b25-Checkpoint der Policy-val-besten Epoche | gleiche Frage wie b10, auf dem Netz ohne Traeger-Maske | Kopplung (Policy-Minimum von b25 spaeter als Brier-Minimum); eigene Nummer, weil g2-b10 auf g2-b01 sitzt (Nutzer 2026-12-03) | par.7b, Absatz Kopplung |
 | g2-b19 | Dosis Policy: Sockel plus 600 Schwarm-Dateien als Policy-Traeger, 2 Epochen | Policy-Kurve, untere Stufe | Traeger-Manifest `pdose600` | par.7b |
 | g2-b20 | Dosis Policy: alle 2.000 Schwarm-Dateien Policy-Traeger (= keine Maske, Rezept wie g1), 2 Epochen | Policy-Kurve, obere Stufe; Leseregel "Maske faellt" | Traeger-Manifest `pdose2000` | par.7b |
 | g2-b21 | Dosis Wert: Sockel plus 500 Schwarm-Dateien, 2 Epochen | Wert-Kurve, untere Stufe | Fensterliste `vdose500` | par.7b |
@@ -356,8 +357,8 @@ inhaltlich keine Maske, wie g2-b20); so wird der Trainings-Monolith von g2-b20 w
 Paritaet, Tessa (Seeds 20262513/20262523) und Tor (20262514/20262524).
 **Kopplung mit g2-b10 (Nutzer 2026-12-03: *"evtl. muessen wir b25 gleich mit b10 koppeln um ein ausgeglichenes netz
 zu bekommen"*), OFFEN bis zur epoch_history von g2-b25:** liegt das Policy-Minimum ohne Maske spaeter als das
-Brier-Minimum, baut g2-b10 auf den Epochen-Checkpoints von g2-b25 statt von g2-b01 auf (Rumpf der Policy-besten
-Epoche eingefroren, Wertkopf samt A1 neu). Liegen beide Minima in derselben Epoche, ist die Kopplung unnoetig.
+Brier-Minimum, laeuft dasselbe Verfahren auf den Epochen-Checkpoints von g2-b25 (Rumpf der Policy-besten
+Epoche eingefroren, Wertkopf samt A1 neu), unter eigener Nummer **g2-b26** (g2-b10 bleibt der Arm auf g2-b01). Liegen beide Minima in derselben Epoche, ist die Kopplung unnoetig.
 **Bau g2-b10 (2026-12-03, Nutzer: *"fuer den bau von b10 musst du nicht warten bis die kopplung entschieden ist"*):**
 `tools/probes/round_block_probe.py --retrain-main-head [--main-head-init checkpoint|random]`. Neu trainiert wird
 `value_head` (zwei Linear-Schichten auf `shared`, `neural_net.py` Margin-Zweig) mit `margin_dist_loss` wie in
@@ -365,7 +366,17 @@ train.py ueber R1-R5, dazu die Bloecke R1-R4 wie A1; Rumpf und uebrige Koepfe ei
 Hauptkopfs am Brier von R5 auf der Auswahlhaelfte (die Suche liest den Hauptkopf im A1-Netz nur in R5), die Bloecke
 je eigenes Minimum. Bausteine getestet (23 Tests der Sonde, Suite 848 gruen), ein ganzer Lauf steht aus. Hinweis:
 bei g2-b01s1 fallen Policy- und Brier-Minimum beide auf Epoche 2, b10 auf diesem Seed waere also derselbe Rumpf wie
-A1; bei s2 liegen sie auf Epoche 3 und 1. Auf der zweiten Maschine als Schritt 3b der b25-Anleitung (bei Kopplung).
+A1; bei s2 liegen sie auf Epoche 3 und 1. Auf der zweiten Maschine als g2-b26, Schritt 3b der b25-Anleitung (bei Kopplung).
+**Erstlauf g2-b10s2 (Nutzer 2026-12-03: *"ja lass b10 auf laufen g2-b01s2 e3"*; registriert VOR dem Lauf):** Basis
+`alphazero_g2-b01s2_p_ep3.pth` (Policy-Minimum von s2, 1,3366; Brier-Minimum dort Epoche 1), `--main-head-init
+checkpoint`, Seed 2, Daten wie A1 von g2-b01 (Rezept `entity_g2_train`, Klasse base, Trainingsliste
+`window_entity_g2_train.txt`, Tessa-Val-Satz). Zweck: (1) Funktionsprobe des Schalters im ganzen Lauf, (2)
+Offline-Bericht. Gelesen wird auf der Pruefhaelfte des Tessa-Val-Satzes (75 Dateien), Datei-Bootstrap der Sonde:
+Brier und U-Brier je Runde R1-R5 des neuen Hauptkopfs gegen den alten (gleicher Rumpf), dazu das b10-Netz als
+Ganzes (Bloecke R1-R4, Hauptkopf R5) gegen das A1-Netz `alphazero_g2-b01s2.pth` (Epoche 1). Lesart: b10 ist
+offline ein Kandidat, wenn es in keiner Runde R3-R5 signifikant schlechter ist als das A1-Netz; ueber eine Arena
+entscheidet der Nutzer danach. Policy unveraendert per Konstruktion (Rumpf und Policy-Kopf eingefroren). Danach
+Export (Blatt E[u]) und Paritaet wie die A1-Netze.
 
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
@@ -374,7 +385,7 @@ A1; bei s2 liegen sie auf Epoche 3 und 1. Auf der zweiten Maschine als Schritt 3
 - Tor gegen den Erzeuger und Fortschrittsmarke gegen Tessa (par.9); Arena "volle gegen halbe Menge" nur, wenn die
   Offline-Kurve knapp ist (par.7b Nr. 5).
 
-**Umfang (ZAEHLUNG aus der Tabelle, keine Zeitschaetzung):** 20 Arme (g2-b01 bis g2-b18 ohne das entfallene b15, dazu g2-b23, g2-b24 und g2-b25; die lambda-Punkte sind b08, b17, b18). Bei 2 Seeds je Arm sind
+**Umfang (ZAEHLUNG aus der Tabelle, keine Zeitschaetzung):** 21 Arme (g2-b01 bis g2-b18 ohne das entfallene b15, dazu g2-b23, g2-b24, g2-b25 und g2-b26 (b26 wie b10 ein Sondenlauf auf eingefrorenem Rumpf, kein volles Training); die lambda-Punkte sind b08, b17, b18). Bei 2 Seeds je Arm sind
 das 40 Trainings, jedes mit A1 als Standardschritt, davon g2-b16, g2-b23 und g2-b24 ein eigener Strang; dazu die Dosis-Arme g2-b19 bis g2-b22 (je 2 Seeds, 8 kurze Trainings ohne A1).
 Eine gemessene Dauer fuer ein Training der Entity-Linie auf einem Fenster dieser Groesse wurde in
 `docs/measured_runtimes.md` nicht gefunden; ohne sie gibt es hier keine Stundenzahl. Neue Partien brauchen g2-b02

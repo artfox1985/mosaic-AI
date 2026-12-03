@@ -50,28 +50,28 @@ Liest die Policy-val-beste Epoche aus dem Manifest (gibt alle Epochen mit Policy
 Export, Paritaet, Fortschrittsmarke gegen Tessa (Seed 20262513 bzw. 20262523, Deckel 50 Paare) und Tor gegen g1-b58
 (Seed 20262514 bzw. 20262524, Deckel 200 Paare), Arenen mit 14 Threads.
 
-## 3b. g2-b10 auf den b25-Checkpoints (nur bei Kopplung)
+## 3b. g2-b26 = Verfahren von g2-b10 auf den b25-Checkpoints (nur bei Kopplung)
 
-Arm g2-b10 (`PREREG_entity_g2_window.md` par.5b, Absatz "Kopplung mit g2-b10"): Rumpf der Policy-val-besten Epoche
+Arm g2-b26 (`PREREG_entity_g2_window.md` par.5b, Zeile g2-b26 und Absatz "Kopplung mit g2-b10"), Verfahren wie g2-b10: Rumpf der Policy-val-besten Epoche
 eingefroren, Wert-Hauptkopf samt A1-Bloecken neu (`tools/probes/round_block_probe.py --retrain-main-head`, Bau
 2026-12-03). **Kopplung:** liegt in der `epoch_history` von g2-b25sN die Epoche mit der kleinsten
-`policy_val_loss` SPAETER als die mit dem kleinsten `value_val_brier`, laeuft b10 auf dem b25-Checkpoint dieser
+`policy_val_loss` SPAETER als die mit dem kleinsten `value_val_brier`, laeuft b26 auf dem b25-Checkpoint dieser
 Policy-Epoche; liegen beide in derselben Epoche, entfaellt der Schritt (dann melden). Je Seed, nach der Folgekette:
 
 ```
-python -X utf8 -u tools/probes/round_block_probe.py --checkpoint models/alphazero_g2-b25sN_p_epE.pth --recipe models/entity_g2_train.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --retrain-main-head --main-head-init checkpoint --seed N --out evaluations/artifacts/round_block_probe_g2-b10sN.json --save-checkpoint models/alphazero_g2-b10sN.pth --save-version g2-b10sN --device cuda
-python -X utf8 export_onnx.py --version g2-b10sN --margin-leaf-mode eu
-python -X utf8 -u tools/probes/entity_native_margin_parity.py --checkpoints models/alphazero_g2-b10sN.pth --out evaluations/artifacts/entity_native_margin_parity_g2-b10sN.json
+python -X utf8 -u tools/probes/round_block_probe.py --checkpoint models/alphazero_g2-b25sN_p_epE.pth --recipe models/entity_g2_train.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --retrain-main-head --main-head-init checkpoint --seed N --out evaluations/artifacts/round_block_probe_g2-b26sN.json --save-checkpoint models/alphazero_g2-b26sN.pth --save-version g2-b26sN --device cuda
+python -X utf8 export_onnx.py --version g2-b26sN --margin-leaf-mode eu
+python -X utf8 -u tools/probes/entity_native_margin_parity.py --checkpoints models/alphazero_g2-b26sN.pth --out evaluations/artifacts/entity_native_margin_parity_g2-b26sN.json
 ```
 
 (`N` = Seed, `E` = Policy-val-beste Epoche, die die Folgekette ausgibt.) Erstlauf der Sonde mit dem neuen Schalter:
 bricht sie ab (etwa an der Nachrechnungskontrolle des Hauptkopfs, Toleranz 1e-4), NICHT reparieren, Log melden.
-Arenen fuer b10 erst nach Ruecksprache.
+Arenen fuer b26 erst nach Ruecksprache. Name NIE g2-b10sN: g2-b10 ist der Arm auf g2-b01 (Hauptmaschine).
 
 ## 4. Bericht an die Hauptsitzung (ueber den Nutzer)
 
 - `epoch_history` je Epoche (`policy_val_loss`, `value_val_brier`, `value_val_loss`, Train-Verluste), gewaehlte
   Epoche, Epoche des Brier-Minimums, `laufzeit` mit GPU-Name.
 - A1 (`round_block_posttrain_g2-b25sN.json`), Paritaet, beide Arenen (Endstand, SPRT, Punkte, Margin).
-- Falls 3b gelaufen: `round_block_probe_g2-b10sN.json` (Block `main_head`, beste Epochen) und die Paritaet von g2-b10sN.
+- Falls 3b gelaufen: `round_block_probe_g2-b26sN.json` (Block `main_head`, beste Epochen) und die Paritaet von g2-b26sN.
 - Alles bleibt lokal liegen; die Hauptmaschine holt es ueber die Freigabe dieser Maschine.
