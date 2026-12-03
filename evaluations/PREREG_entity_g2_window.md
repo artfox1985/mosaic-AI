@@ -755,8 +755,9 @@ Tessa-Val-Satz in allen geprueften 75 von 150 Dateien; der Record-Export bricht 
   Dateien sind die KIs breit; ihre Breite steht im Artefakt `arena_epoch_g2-b14sN.json` und wird nach Punkt 7 der
   Regel von Hand gelesen (das Werkzeug prueft nur die Seite des KI). Offline: Brier und U-Brier je Runde, Policy-Val, gepaart b29 gegen b14 mit Datei-Bootstrap
   (`dose_curve_pairs.py` ueber zwei Artefakte, je Arm in seiner Umgebung ausgewertet). Arena nach Stammdatei
-  par.4m: gespiegelt, A = g2-b29sN, B = g2-b14sN, 400 Sims, Blockgroesse 5, Deckel 200 Paare, SPRT mit Fruehstopp,
-  Seed 20261401 + 10 x Seed, sechs Kennzahlen, dazu Chip-Komplettierungen und ungenutzte Chips am Ende. Lesart wie
+  par.4m: gespiegelt, A = g2-b29sN, B = g2-b14sN, 400 Sims, Blockgroesse 5, **feste 200 Paare ohne SPRT-Stopp**
+  (`--fixed-length`, SPRT nur mitgeschrieben; Nutzer 2026-12-03 *"ja feste 200"*, Leitwert `docs/working_rules.md`:
+  Vergleich zweier Arme derselben Generation), Seed 20261401 + 10 x Seed, sechs Kennzahlen, dazu Chip-Komplettierungen und ungenutzte Chips am Ende. Lesart wie
   par.4m (Uebernahme steht fest; nur "signifikant schlechter" geht als Befund an den Nutzer).
 - Stand g2-b13: im Bau. **Bauform ENTSCHIEDEN: Skalierung im Netz-Graphen** (Nutzer 2026-12-03: *"Ja, Weg B"*). Anlass:
   die Kanaele 77/78 liegen im Cache roh als uint8 (`corpus_dataset.py:223-247` `_pack_planes`, geprueft), Werte wie 1/6

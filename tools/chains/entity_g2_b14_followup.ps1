@@ -7,8 +7,8 @@
 # g2-Val-Dateien nicht schlechter als b29, darunter die kleinste policy_val_loss). Faellt b14 durch (Exit 3), endet
 # die Kette nach b29; "nichts gewonnen" (Exit 4) laesst A1 und Offline-Vergleich laufen, die Arena nicht.
 # Je Arm: A1 mit eigenem Rezept und Manifest, Export, Paritaet (Korpus mit Chip-Feldern). Danach Offline-Vergleich b29 gegen b14 (je Arm eine Auswertung in SEINER Umgebung, gepaart ueber
-# beide Artefakte) und die gespiegelte Arena A = g2-b29sN, B = g2-b14sN (Stammdatei par.4m: 400 Sims, Deckel 200
-# Paare, SPRT mit Fruehstopp; Seed 20261401 + 10 x Seed).
+# beide Artefakte) und die gespiegelte Arena A = g2-b29sN, B = g2-b14sN (400 Sims, feste 200 Paare mit
+# mitgeschriebenem SPRT, --fixed-length, docs/working_rules.md: Vergleich zweier Arme; Seed 20261401 + 10 x Seed).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:  & .\tools\chains\entity_g2_b14_followup.ps1 -Seed 1
 param([Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed, [int]$Threads = 14, [switch]$SkipArena)
 $ErrorActionPreference = "Stop"
@@ -69,7 +69,7 @@ $seedArena = 20261401 + 10 * $Seed
 $a = "g2-b29s$Seed"; $b = "g2-b14s$Seed"
 $outA = "evaluations/artifacts/paired_$($a)_vs_$($b)_s$seedArena.json"
 Write-Host "=== $(Get-Date -Format s) Arena $a gegen $b Seed $seedArena"
-python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($a)_leafeu.onnx" --model-b "models/alphazero_$($b)_leafeu.onnx" --name-a $a --name-b $b --spec-a "models/$a.spec.json" --spec-b "models/$b.spec.json" --max-pairs 200 --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --log-games --out $outA
+python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($a)_leafeu.onnx" --model-b "models/alphazero_$($b)_leafeu.onnx" --name-a $a --name-b $b --spec-a "models/$a.spec.json" --spec-b "models/$b.spec.json" --max-pairs 200 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --log-games --out $outA
 Assert-Ok "Arena"
 python -X utf8 -u tools/probes/arena_column_probe.py --artifact $outA --out "evaluations/artifacts/arena_columns_b14_$($b)_s$seedArena.json"
 python -X utf8 -u tools/plate_points_from_arena.py $outA --block 5 --out "evaluations/artifacts/plate_points_b14_$($b)_s$seedArena.json"

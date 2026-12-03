@@ -75,7 +75,7 @@ Pruefungen gleich nach dem Start, je Lauf:
 
 Wenn beide Trainings eines Seeds durch sind, die Folgekette (Epochenwahl, beide A1, Exporte, Paritaet auf Records mit
 Chip-Feldern, Offline-Vergleich b29 gegen b14 auf den 40 g2-Val-Dateien, dann die gespiegelte Arena A = g2-b29sN,
-B = g2-b14sN, Seed 20261401 + 10 x Seed, Deckel 200 Paare, SPRT mit Fruehstopp, 14 Threads):
+B = g2-b14sN, Seed 20261401 + 10 x Seed, feste 200 Paare mit mitgeschriebenem SPRT (`--fixed-length`), 14 Threads):
 ```
 & .\tools\chains\entity_g2_b14_followup.ps1 -Seed 1
 ```
