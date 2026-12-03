@@ -13,21 +13,56 @@ par.4b (Sims-Vorstufe, Ergebnis @400). Rezept: `models/entity_g2_tessa.recipe.js
 Kosten auf der Hauptmaschine (gemessen, Vorstufe @400, 10 Threads): 4,89 s je Partie, also rund 5,4 h je
 Klasse (HERLEITUNG). Auf der zweiten Maschine haengt es an deren Kernen.
 
+## 0. Verbindung im Heimnetz (ohne GitHub, ohne SSH)
+
+Stand 2026-12-03. Beide Maschinen geben je einen Ordner im privaten Heimnetz frei, beide **nur zum Lesen** und
+nur fuer den eigenen Benutzer (nicht "Jeder": im Projektordner liegt `git-crypt-key`):
+
+| Freigabe | auf | Inhalt | wer liest |
+| --- | --- | --- | --- |
+| `\\HAUPTMASCHINE\mosaic-AI` | Hauptmaschine | Projektordner | zweite Maschine: diese Anleitung, Repo (Klon), Netze, Referenzdateien |
+| `\\ZWEITMASCHINE\mosaic-AI` | zweite Maschine | lokaler Klon (gelesen wird nur `data/`) | Hauptmaschine: erzeugte Partien und Manifeste |
+
+`HAUPTMASCHINE` und `ZWEITMASCHINE` sind Platzhalter fuer die Rechnernamen (`hostname`). Voraussetzung auf beiden:
+Netzwerkprofil "Privat", Netzwerkerkennung und Datei-/Druckerfreigabe an (Erweiterte Freigabeeinstellungen).
+
+Regeln dazu:
+- **Gerechnet wird NIE aus der Freigabe**, nur im lokalen Klon (`C:\mosaic-AI` o.ae.). Ueber die Freigabe wird
+  gelesen und kopiert, sonst nichts.
+- Nur-Lesen ist Absicht: laufende Laeufe der Hauptmaschine lesen ihre Dateilisten in `data/` neu ein; die zweite
+  Maschine darf dort nichts ablegen koennen.
+- UNGEPRUEFT: der Projektordner liegt unter OneDrive; Dateien im Zustand "nur online" lassen sich ueber die
+  Freigabe evtl. nicht lesen. Dann auf der Hauptmaschine "Immer auf diesem Geraet behalten" fuer `models/` setzen.
+- Eine Claude-Sitzung auf der zweiten Maschine braucht `\\HAUPTMASCHINE\mosaic-AI` als zusaetzliches Verzeichnis,
+  sonst darf sie dort nicht lesen.
+
 ## 1. Einrichten
 
-1. Flacher Klon (Hauptmaschine muss vorher gepusht haben):
+1. Klon direkt aus der Freigabe (statt GitHub; es kommt nur Committetes an):
 
    ```
-   git clone --depth 1 <URL des Repos, wie `git remote -v` auf der Hauptmaschine>
+   git clone \\HAUPTMASCHINE\mosaic-AI C:\mosaic-AI
    ```
+
+   Spaeter genuegt `git pull` im Klon (Remote `origin` zeigt dann auf die Freigabe). UNGEPRUEFT mit dieser
+   Freigabe: meldet git "dubious ownership", einmalig
+   `git config --global --add safe.directory '%(prefix)///HAUPTMASCHINE/mosaic-AI'` setzen. Faellt die Freigabe
+   aus, geht weiterhin der Klon von GitHub (dann muss die Hauptmaschine vorher gepusht haben).
 
    Die Datei `player_profiles.json` ist git-crypt-verschluesselt; ohne Schluessel steht dort Chiffretext.
    Fuer die Erzeugung egal, die Datei dort NIE bearbeiten oder committen.
-2. Von der Hauptmaschine von Hand kopieren (nicht im Repo):
+2. Netz und Referenz aus der Freigabe kopieren (nicht im Repo), im Klon:
+
+   ```
+   robocopy \\HAUPTMASCHINE\mosaic-AI\models models alphazero_v35-b16_brierbest.onnx
+   robocopy \\HAUPTMASCHINE\mosaic-AI\data\probe_tessa_sims reference selfplay_v35-b16-simsprobe-s100_20261202_1054_g10.pkl
+   Get-FileHash models\alphazero_v35-b16_brierbest.onnx
+   ```
+
    - `models/alphazero_v35-b16_brierbest.onnx` (11.521.684 Byte, sha256
-     `68f2e058511c7ffd75806bd2fa646f87c4d43699e3372378dcb569fa39e2b018`),
-   - Referenz fuer die Reproduktionspruefung: `data/probe_tessa_sims/selfplay_v35-b16-simsprobe-s100_20261202_1054_g10.pkl`
-     (erste Datei = Chunk 0 der Vorstufe @100) nach `reference/` im Klon.
+     `68f2e058511c7ffd75806bd2fa646f87c4d43699e3372378dcb569fa39e2b018`; der Hash muss passen),
+   - Referenz fuer die Reproduktionspruefung: `selfplay_v35-b16-simsprobe-s100_20261202_1054_g10.pkl`
+     (erste Datei = Chunk 0 der Vorstufe @100) in `reference/` im Klon.
 3. Python 3.14 (Hauptmaschine: 3.14.5) mit `numpy`, `h5py`, `onnx`, `onnxruntime`, `maturin`
    (Hauptmaschine: numpy 2.4.6, h5py 3.16.0, onnx 1.22.0, onnxruntime 1.27.0, maturin 1.14.1; torch wird fuer
    die Erzeugung nicht gebraucht, nur fuer Training und Auswertung).
@@ -76,16 +111,33 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_tessa.recipe.json --cla
 ## 4. Abschluss und Ruecktransport
 
 1. Vollstaendigkeit je Klasse: 400 Dateien, keine unvollstaendige Partie (Feld `completed`).
-2. Alle `selfplay_v35-b16-value-*-s400_*.pkl` und die zwei Lauf-Manifeste in das `data/` der Hauptmaschine
-   kopieren. Auf der Hauptmaschine dann: Abnahmen wie `PREREG_v35_window.md` par.8 (Manifest gegen Rezept,
+2. Auf der zweiten Maschine je Klasse eine Hashliste schreiben (im Klon):
+
+   ```
+   Get-FileHash data\selfplay_v35-b16-value-*-s400_*.pkl | Select-Object Hash, @{n="Name";e={Split-Path $_.Path -Leaf}} | Export-Csv data\hashes_tessa_s400.csv -NoTypeInformation
+   ```
+
+3. Die Hauptmaschine holt ab (Rechnername der zweiten Maschine einsetzen; `/Z` setzt abgebrochene Kopien fort) und
+   vergleicht die Hashes:
+
+   ```
+   robocopy \\ZWEITMASCHINE\mosaic-AI\data data "selfplay_v35-b16-value-*-s400_*.pkl" "manifest_v35-b16-value-*-s400_*.json" hashes_tessa_s400.csv /Z
+   Import-Csv data\hashes_tessa_s400.csv | Where-Object { (Get-FileHash (Join-Path data $_.Name)).Hash -ne $_.Hash }
+   ```
+
+   Die zweite Zeile muss LEER bleiben; jede ausgegebene Datei erneut abholen. Erst dann die Abnahmen. Abholen nur,
+   wenn auf der Hauptmaschine kein Lauf ueber `data/` iteriert (laufende Laeufe lesen ihre Dateilisten neu ein).
+4. Auf der Hauptmaschine dann: Abnahmen wie `PREREG_v35_window.md` par.8 (Manifest gegen Rezept,
    Waechter-Protokoll, `tie_mirrored`-Anteil, KL-Abnahme am Ausflug) und Eintrag in
    `PREREG_entity_g2_window.md`.
-3. Auf der zweiten Maschine nichts committen oder pushen; der Stand fuer das Repo entsteht auf der
+5. Auf der zweiten Maschine nichts committen oder pushen; der Stand fuer das Repo entsteht auf der
    Hauptmaschine.
 
 ## 5. Auftrag fuer eine Claude-Sitzung auf der zweiten Maschine
 
-> Lies `docs/tessa_remote_generation.md` und fuehre die Abschnitte 1 bis 4 aus. Regeln aus `CLAUDE.md`
+> Lies `\\HAUPTMASCHINE\mosaic-AI\docs\tessa_remote_generation.md` (Freigabe der Hauptmaschine, nur lesen) und
+> fuehre die Abschnitte 1 bis 4 aus (Teil 2: 2.1 bis 2.3), gerechnet wird nur im lokalen Klon, nie in der
+> Freigabe. Regeln aus `CLAUDE.md`
 > gelten; insbesondere: lange Laeufe ohne Pipe und ohne Umleitung, jeder Lauf mit einem Waechter auf sein
 > Ende, nichts committen, nichts pushen, `player_profiles.json` nicht anfassen. Halte nach Abschnitt 2 an
 > und melde das Ergebnis der Reproduktionspruefung, bevor du die Erzeugung startest. Melde danach je Klasse
@@ -119,9 +171,16 @@ zweiten Maschine haengt es an deren Kernen.
    `played_action`/`teacher_action` (Knopf `MOSAIC_RECORD_PLAYED_ACTION`) und `models/g1-b58.spec.json`.
 2. Wheel NEU bauen und installieren (wie Teil 1, Schritt 4). Ein altes Wheel bricht am Rezept-Waechter ab
    (`record_played_action` fehlt), oder sucht im Schwarm falsch; ohne die Buchung fehlt der Netzeingang der Breite 890.
-3. Von Hand kopieren (nicht im Repo): `models/alphazero_g1-b58_leafeu.onnx` (9.721.415 Byte, sha256
-   `04b3bd12775a6c54c356f84b332d404992af7d9a590ae7024426232d92183c57`) nach `models/`, und als Referenz
-   `data/probe_g2_ref/selfplay_g1-b58-value-deviate_20261202_2210_g10.pkl` (1.083.690 Byte) nach `reference/`.
+3. Aus der Freigabe kopieren (nicht im Repo), im Klon:
+
+   ```
+   robocopy \\HAUPTMASCHINE\mosaic-AI\models models alphazero_g1-b58_leafeu.onnx
+   robocopy \\HAUPTMASCHINE\mosaic-AI\data\probe_g2_ref reference selfplay_g1-b58-value-deviate_20261202_2210_g10.pkl
+   Get-FileHash models\alphazero_g1-b58_leafeu.onnx
+   ```
+
+   Soll: `alphazero_g1-b58_leafeu.onnx` 9.721.415 Byte, sha256
+   `04b3bd12775a6c54c356f84b332d404992af7d9a590ae7024426232d92183c57`; Referenz 1.083.690 Byte.
 4. Eigene Inferenz: der Erzeuger laeuft mit `MOSAIC_ENTITY_NATIVE=1` (steht im Rezept). Beim Start muss die Zeile
    `[entity_infer] nativer Pfad aktiv: ... blatt=Eu rundenbloecke=true` erscheinen. Fehlt sie (CPU ohne AVX2), laeuft
    tract, rund 1,5-mal langsamer; dann melden, bevor die Erzeugung startet.
@@ -150,5 +209,16 @@ python -X utf8 -u self_play.py --recipe models/entity_g2_generation.recipe.json 
 ```
 
 Abbruch: nur den Rest nachziehen, `--games <Rest>` und `--seed <Basis + Zahl der fertigen Chunks>` (chunk 50, also je
-Chunk 50 Partien). Danach alle `selfplay_g1-b58-value-*_*.pkl` und die zwei Lauf-Manifeste ins `data/` der
-Hauptmaschine; Abnahmen dort. Nichts committen, nichts pushen, `player_profiles.json` nicht anfassen.
+Chunk 50 Partien). Ruecktransport wie Teil 1, Abschnitt 4 (Hashliste auf der zweiten Maschine, Abholen und
+Vergleich auf der Hauptmaschine), mit diesen Mustern:
+
+```
+Get-FileHash data\selfplay_g1-b58-value-*_*.pkl | Select-Object Hash, @{n="Name";e={Split-Path $_.Path -Leaf}} | Export-Csv data\hashes_g1-b58_value.csv -NoTypeInformation
+```
+
+```
+robocopy \\ZWEITMASCHINE\mosaic-AI\data data "selfplay_g1-b58-value-*_*.pkl" "manifest_g1-b58-value-*.json" hashes_g1-b58_value.csv /Z
+Import-Csv data\hashes_g1-b58_value.csv | Where-Object { (Get-FileHash (Join-Path data $_.Name)).Hash -ne $_.Hash }
+```
+
+Abnahmen dort. Nichts committen, nichts pushen, `player_profiles.json` nicht anfassen.
