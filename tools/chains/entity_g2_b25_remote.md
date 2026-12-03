@@ -56,7 +56,7 @@ Arm g2-b26 (`PREREG_entity_g2_window.md` par.5b, Zeile g2-b26 und Absatz "Kopplu
 eingefroren, Wert-Hauptkopf samt A1-Bloecken neu (`tools/probes/round_block_probe.py --retrain-main-head`, Bau
 2026-12-03). **Kopplung:** liegt in der `epoch_history` von g2-b25sN die Epoche mit der kleinsten
 `policy_val_loss` SPAETER als die mit dem kleinsten `value_val_brier`, laeuft b26 auf dem b25-Checkpoint dieser
-Policy-Epoche. b26 laeuft auf BEIDEN Seeds (Nutzer 2026-12-03), auch wenn beide Minima in derselben Epoche liegen (dann gleicher Rumpf wie A1, neuer Hauptkopf; die 2x2-Diagnose in par.5b braucht die Zelle). **Rueckrichtung** (Policy-Minimum VOR dem Brier-Minimum, Schranke in par.5b): b26 laeuft trotzdem als Zelle der 2x2-Diagnose, aber auf dem Rumpf der Policy-Epoche wie im Befehl; beide Epochen und `epoch_history` mit zurueckmelden. **Umgebung:** `--train-manifest` zeigt auf das Manifest von g2-b01 DESSELBEN Seeds (beide liegen per git in `models/`), nicht auf das von g2-b25: mit dem b25-Manifest bricht die Sonde gegen das Rezept ab (Traeger-Manifest pdose2000), mit dem b25-Rezept fehlte der Tessa-Val-Cache. Das Traeger-Manifest setzt nur das Policy-Gewicht, b26 trainiert nur Wert; die Folgekette macht dasselbe fuer A1. Je Seed, nach der Folgekette, im Terminal-Tab ohne Pipe und ohne Umleitung:
+Policy-Epoche. b26 laeuft auf BEIDEN Seeds (Nutzer 2026-12-03), auch wenn beide Minima in derselben Epoche liegen (dann gleicher Rumpf wie A1, neuer Hauptkopf; die 2x2-Diagnose in par.5b braucht die Zelle). **Rueckrichtung** (Policy-Minimum VOR dem Brier-Minimum, Schranke in par.5b): b26 laeuft trotzdem als Zelle der 2x2-Diagnose, aber auf dem Rumpf der Policy-Epoche wie im Befehl; beide Epochen und `epoch_history` mit zurueckmelden. **Umgebung (berichtigt 2026-12-03 nach den A1-Artefakten):** b26 nimmt dieselbe Umgebung, mit der A1 von g2-b25 auf dieser Maschine tatsaechlich lief: Rezept `entity_g2_b25`, eigenes b25-Manifest (kein `--train-manifest`), Val-Cache `.cache_fc527bedb0b2.h5`, den A1 dabei gebaut hat. Die zuvor hier stehende Loesung mit dem b01-Manifest ist NICHT gelaufen. Je Seed, nach der Folgekette, im Terminal-Tab ohne Pipe und ohne Umleitung:
 
 ```
 & .\tools\chains\entity_g2_b26_remote.ps1 -Seed 1
@@ -64,7 +64,7 @@ Policy-Epoche. b26 laeuft auf BEIDEN Seeds (Nutzer 2026-12-03), auch wenn beide 
 
 Das Skript liest die Policy-val-beste Epoche aus dem Manifest von g2-b25sN (gibt alle Epochen und den Kopplungsfall
 aus; `-Epoch E` ueberschreibt), legt `models/g2-b26sN.spec.json` an, faehrt Sonde (`--retrain-main-head`,
-`--train-manifest` auf das b01-Manifest desselben Seeds), Export und Paritaet und danach den Offline-Vergleich gegen
+Umgebung wie A1 von g2-b25), Export und Paritaet und danach den Offline-Vergleich gegen
 das A1-Netz g2-b25sN auf dem Tessa-Val-Satz (`checkpoint_val_eval.py` mit `tools/chains/entity_g2_tessa_val_eval_env.json`,
 Paare auf der Pruefhaelfte und auf allen Dateien), wie bei g2-b10s1. Bricht die Sonde ab (etwa an der
 Nachrechnungskontrolle des Hauptkopfs, Toleranz 1e-4), NICHT reparieren, Log melden.

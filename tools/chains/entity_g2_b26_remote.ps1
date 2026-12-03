@@ -4,7 +4,9 @@
 # Muster tools/chains/entity_g2_b10s1.ps1, mit drei Unterschieden:
 #  - Basis ist der b25-Checkpoint der Epoche mit der KLEINSTEN policy_val_loss (wie entity_g2_b25_followup.ps1);
 #    ohne -Epoch liest das Skript sie aus dem Trainings-Manifest von g2-b25sN und meldet den Kopplungsfall;
-#  - --train-manifest zeigt auf das Manifest von g2-b01 DESSELBEN Seeds (Umgebungsloesung aus par.5b);
+#  - Umgebung wie A1 von g2-b25 TATSAECHLICH lief (round_block_posttrain_g2-b25sN.json: train_manifest = eigenes
+#    b25-Manifest, Rezept entity_g2_b25, Val-Cache .cache_fc527bedb0b2.h5): Rezept entity_g2_b25 und KEIN
+#    --train-manifest (die Sonde nimmt dann das juengste Manifest von g2-b25sN), nicht das b01-Manifest;
 #  - Offline-Vergleich gegen das A1-Netz g2-b25sN (aus der Folgekette), KEINE Arena: die startet erst nach
 #    Ruecksprache mit der Hauptsitzung. Die Spec g2-b26sN.spec.json wird fuer diese Arena schon angelegt.
 # Voraussetzung: die Folgekette von g2-b25sN ist durch (models/alphazero_g2-b25sN.pth liegt vor).
@@ -32,12 +34,11 @@ else { Write-Host "Fall: RUECKRICHTUNG (Policy-Minimum vor Brier-Minimum): b26 l
 $ckpt = "models/alphazero_$($b25)_p_ep$Epoch.pth"
 if (-not (Test-Path $ckpt)) { throw "fehlt: $ckpt" }
 if (-not (Test-Path "models/alphazero_$b25.pth")) { throw "fehlt: models/alphazero_$b25.pth (erst die Folgekette entity_g2_b25_followup.ps1 -Seed $Seed)" }
-$envManifest = Get-ChildItem "models/manifest_train_g2-b01s$($Seed)_p_*.json" | Sort-Object Name | Select-Object -First 1
-if (-not $envManifest) { throw "fehlt: models/manifest_train_g2-b01s$($Seed)_p_*.json (kommt per git)" }
+if (-not (Test-Path "data/.cache_fc527bedb0b2.h5")) { throw "fehlt: data/.cache_fc527bedb0b2.h5 (Val-Cache, den A1 von g2-b25 gebaut hat)" }
 if (-not (Test-Path "models/$v.spec.json")) { Copy-Item "models/$b25.spec.json" "models/$v.spec.json" }
 
-Write-Host "=== $(Get-Date -Format s) Bau $v auf $ckpt, Umgebung $($envManifest.Name)"
-python -X utf8 -u tools/probes/round_block_probe.py --checkpoint $ckpt --recipe models/entity_g2_train.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --retrain-main-head --main-head-init checkpoint --seed $Seed --train-manifest $envManifest.FullName --out "evaluations/artifacts/round_block_probe_$v.json" --save-checkpoint "models/alphazero_$v.pth" --save-version $v --device cuda
+Write-Host "=== $(Get-Date -Format s) Bau $v auf $ckpt, Umgebung $($man.Name) (wie A1 von $b25)"
+python -X utf8 -u tools/probes/round_block_probe.py --checkpoint $ckpt --recipe models/entity_g2_b25.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --retrain-main-head --main-head-init checkpoint --seed $Seed --out "evaluations/artifacts/round_block_probe_$v.json" --save-checkpoint "models/alphazero_$v.pth" --save-version $v --device cuda
 Assert-Ok "Sonde (bei Abbruch NICHT reparieren, Log melden)"
 python -X utf8 export_onnx.py --version $v --margin-leaf-mode eu
 Assert-Ok "Export"
