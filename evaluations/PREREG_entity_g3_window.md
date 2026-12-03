@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -56,3 +56,25 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
   demselben Netz).
+
+## par.4 Fenstergroesse: g3-b01 und g3-b02 (Nutzer 2026-12-03)
+
+Nutzer: *"notiere fuer g3-b01 das "normale" fenster von 26k spielen und fuer b02 52k spiele."*
+
+| Arm | Fenster | Bezug |
+|---|---|---|
+| g3-b01 | "normales" Fenster: 26.000 Partien, Gesamtgroesse wie g2 (dort noch 6.000 Sockel plus 20.000 Schwarm, `PREREG_entity_g2_window.md` par.4) | Basisarm |
+| g3-b02 | 52.000 Partien, doppelte Menge | Paar gegen g3-b01: Wirkung der Verdopplung |
+
+- Anlass (Lesart, nicht Teil des Nutzerzitats): die g2-Dosispruefung (`PREREG_entity_g2_window.md` par.7b ERGEBNIS)
+  fand die Policy *nicht satt* und datenhungrig, den Wert *offen*. Die Verdopplung prueft das am vollen Fenster
+  statt an Teilmengen.
+- **Keine Unterscheidung mehr zwischen Sockel und Schwarm** (Nutzer 2026-12-03: *"es wird keine unterscheidung
+  zwischen sockel und schwarm mehr geben."*): g3 erzeugt EINE Klasse, alle Partien tragen Policy- und Wertziel.
+  Passt zu "Maske faellt" (g2 par.7b ERGEBNIS: die Schwarm-Policy schadete nicht).
+- **Offen, vor der g3-Erzeugung zu entscheiden:** Sims und Suchform der einen Klasse (g2: Sockel mit Policy-Suche,
+  Schwarm @400 mit `--value-only`; welche davon g3 traegt, ist nicht entschieden), Altbestand im Fenster, ob das 26.000er-Fenster eine Teilmenge des 52.000er ist (verschachtelt
+  wie die Dosis-Stufen, `tools/build_dose_curve_g2.py`)
+  und Speicherbedarf des Monolithen (g2: `.cache_ff513b06368d.h5` 840 MB fuer 2.560 Trainingsdateien, bei 52.000
+  Partien rund das Doppelte; HERLEITUNG, nicht gemessen). Erzeugungskosten: die doppelte Partienzahl muss in die
+  Kostenplanung der g3-Erzeugung (`docs/measured_runtimes.md`).
