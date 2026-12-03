@@ -62,6 +62,64 @@ Aufruf (je Seed; GPU oder CPU, laeuft EXKLUSIV wie jede netzgestuetzte Sonde):
         --out evaluations/artifacts/round_block_probe_mixsub4_s1.json
 Optional --dump-dir: je Variante ein Dump im Format von checkpoint_val_eval (Felder fuer
 tools/round_seam_metric.py).
+
+ARM g2-b10 "Epochen entkoppeln" (PREREG_entity_search_generations.md, Wiedervorlage "Wertkopf zu
+gross oder Rumpf der Engpass?" Test (1); Armtabelle PREREG_entity_g2_window.md Zeile g2-b10):
+`--retrain-main-head` laesst ZUSAETZLICH zu den Bloecken den Wert-Hauptkopf neu lernen. Ohne den
+Schalter ist das Verhalten das obige, unveraendert (kein neues Feld im Artefakt, gleiche Grundmengen,
+gleiche Zufallsfolge).
+  * Was als "Wertkopf" gilt (engine/py/neural_net.py, `Mosaic2DNet.__init__`, Zweig
+    `value_head_variant == "margin"`): das Modul `value_head` = Linear(hidden -> value_hidden), ReLU,
+    Linear(value_hidden -> K), also die vier Parameter value_head.0.weight/.bias und
+    value_head.2.weight/.bias. Im `forward` liest es bei "leaf" NUR `shared` (`self.value_head(shared)`;
+    der breitere Eingang gehoert zu "feed", den die Sonde nie baut; `main_head_parameters` prueft die
+    Eingangsbreite). Rohe Flachwerte gehen NICHT in die Logits, nur in die Auslesung `_margin_value`
+    (m_now aus x_flat) und in den Verlust (m_now des Datensatzes, wie train.py); die Val-Auslesung
+    nutzt dafuer die gespeicherten Flachspalten (`flat_columns`). Puffer margin_k_range,
+    margin_residual, margin_leaf_mode sind keine Parameter und bleiben. Eingefroren bleiben Rumpf
+    (conv/Entity-Trunk, flat_branch, fusion), policy_head, points_head, opp_points_head (und ein
+    Mondkopf, falls vorhanden).
+  * Verlust: `margin_dist.margin_dist_loss` auf `value_head(shared)`, mit m_eff, m_now, Ausgang,
+    `rw` = value_weights mal Stichprobenmaske und `side_mix` (lambda je Runde) mal value_weight,
+    derselbe Aufruf wie train.py im Zweig ohne `--loss-weighting` (train.py, Block "Ast M (par.4j)",
+    `v_loss, _ = margin_dist_loss(_heads["margin_logits"], ...)`, Gesamtverlust `value_weight *
+    v_loss`). Rezepte mit `loss_weighting` != fixed oder `exclude_round5` werden abgewiesen
+    (`main_head_recipe_problems`; dort waere der Hauptkopf-Verlust ein anderer). Grundmenge wie die
+    Bloecke, aber R1-R5: M* endlich, wdl_outcome >= 0, value_weights > 0, Stichprobe q je Epoche;
+    der Merkmalscache haelt dafuer `shared` auch fuer R5. Eigener Adam und Cosine-Plan mit LR/T_max
+    des Rezepts (Adam ist je Parameter, der Blockpfad bleibt damit derselbe wie ohne Schalter); ein
+    Batch ohne Hauptkopf-Zeile macht einen Nullgradient-Schritt wie bei den Bloecken.
+  * Reihenfolge: die Bloecke haengen nicht vom Hauptkopf ab (`_add_round_blocks` legt sie mit
+    eigener Initialisierung an, `forward` rechnet sie auf `shared.detach()`); Bloecke und Hauptkopf
+    lernen im selben Batch-Takt, aber unabhaengig. Das gespeicherte Netz ist dasselbe, das der Bau
+    mit `margin_round_blocks="leaf"` laedt: dort liest die Suche in R1-R4 den Block, in R5 den
+    Hauptkopf (`margin_leaf_logits`).
+  * FRUEHSTOPP HAUPTKOPF (eigener Block, eigenes Minimum): Brier von V_P auf der Auswahlhaelfte,
+    Zeilen der RUNDE 5. Begruendung: im A1-Netz liest die Suche den Hauptkopf nur in R5 (und bei
+    unlesbarer Runde), in R1-R4 ersetzt ihn der Block (`margin_leaf_logits`); bei Init checkpoint
+    ist der Startstand Kandidat "Epoche 0" (bleibt stehen, wenn keine Epoche R5 verbessert); ein Minimum ueber
+    alle Runden waere von R1-R4 dominiert (Tessa-Val-Satz: 254.192 von 302.995 Zustaenden mit
+    Ausgang und endlichem M* liegen in R1-R4, n je Runde aus PREREG_entity_search_generations.md,
+    "Gebrauchte Breite je Runde"; HERLEITUNG, Summe dort nicht gelesen), Runden, in denen das
+    gespeicherte Netz den Hauptkopf gar nicht liest. Brier aller Runden und je Runde stehen trotzdem in der Historie.
+  * `--main-head-init checkpoint` (Default): Start vom Kopf des eingefrorenen Checkpoints;
+    `random`: `reset_parameters` der beiden Linear-Schichten (Standard-Init von nn.Linear, wie beim
+    Modellbau; neural_net.py setzt dort keine eigene Init), Seed = --seed + MAIN_HEAD_INIT_SEED_OFFSET,
+    in einem abgezweigten RNG (die Blockinit bleibt dieselbe). Der alte Kopf wird VOR dem Neusetzen
+    auf Val ausgelesen (Vergleichsbasis "alt").
+  * Bericht zusaetzlich: `result_check_half_main_head`, Hauptkopf neu gegen alt je Runde R1-R5
+    (gleiche Kennzahlen und Datei-Bootstrap wie Block gegen Hauptausgang), Varianten ohne Fruehstopp
+    und mit; `best_epoch_main_head`. Der Vergleich Block gegen Hauptausgang bleibt gegen den ALTEN
+    Hauptausgang (vergleichbar mit den A1-Artefakten). --save-checkpoint speichert Rumpf + neuen
+    Hauptkopf (Stand seines Minimums) + Bloecke; Checkpoint-Feld `main_head_posttrain`.
+  Aufruf g2-b10 (Rumpf der Policy-besten Epoche; Beispiel g2-b01s1, Epoche nach epoch_history):
+    python -X utf8 -u tools/probes/round_block_probe.py \\
+        --checkpoint models/alphazero_g2-b01s1_p_ep2.pth \\
+        --recipe models/entity_g2_train.recipe.json --recipe-class base \\
+        --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt \\
+        --retrain-main-head --main-head-init checkpoint --seed 1 \\
+        --out evaluations/artifacts/round_block_probe_g2-b10s1.json \\
+        --save-checkpoint models/alphazero_g2-b10s1.pth --save-version g2-b10s1 --device cuda
 """
 from __future__ import annotations
 
@@ -91,6 +149,12 @@ BOOTSTRAP_DRAWS = 1000
 N_BLOCKS = 4
 BLOCK_PREFIX = "margin_round_heads."
 SELECTION_FOLD, CHECK_FOLD = 0, 1
+# g2-b10 (--retrain-main-head): der Wert-Hauptkopf (neural_net.py, `self.value_head`)
+MAIN_HEAD_PREFIX = "value_head."
+N_ROUNDS = 5
+MAIN_HEAD_SELECT_ROUND = 5          # Fruehstopp des Hauptkopfs: Brier der Runde 5 (Modulkopf)
+MAIN_HEAD_INIT_SEED_OFFSET = 10007  # --main-head-init random: Seed = seed + Offset
+MAIN_HEAD_INIT_CHOICES = ("checkpoint", "random")
 
 
 # ---------------------------------------------------------------------------
@@ -133,11 +197,13 @@ def build_probe_model(ckpt: dict, seed: int):
                    "params_trainable": n_trainable, "params_frozen": n_frozen}
 
 
-def freeze_except_blocks(model):
-    """requires_grad nur fuer die Rundenbloecke; Rueckgabe (trainierbar, eingefroren) Parameter."""
+def freeze_except_blocks(model, extra_prefixes=()):
+    """requires_grad nur fuer die Rundenbloecke (und Parameter mit einem Praefix aus
+    `extra_prefixes`, g2-b10: `MAIN_HEAD_PREFIX`); Rueckgabe (trainierbar, eingefroren) Parameter."""
+    prefixes = (BLOCK_PREFIX,) + tuple(extra_prefixes)
     n_t = n_f = 0
     for name, p in model.named_parameters():
-        is_block = name.startswith(BLOCK_PREFIX)
+        is_block = name.startswith(prefixes)
         p.requires_grad_(is_block)
         if is_block:
             n_t += p.numel()
@@ -148,6 +214,78 @@ def freeze_except_blocks(model):
 
 def block_parameters(model):
     return [p for n, p in model.named_parameters() if n.startswith(BLOCK_PREFIX)]
+
+
+# ---------------------------------------------------------------------------
+# g2-b10 (--retrain-main-head): Wert-Hauptkopf auf eingefrorenem Rumpf
+# ---------------------------------------------------------------------------
+
+def main_head_parameter_names(model):
+    """Namen der Parameter des Wert-Hauptkopfs (`value_head.*`). Prueft die Bauform: zwei
+    Linear-Schichten, Eingang = Breite von `shared` (kein A2-"feed"-Eingang)."""
+    import torch
+    head = model.value_head
+    linears = [m for m in head if isinstance(m, torch.nn.Linear)]
+    if getattr(model, "value_head_variant", None) != "margin" or len(linears) != 2:
+        raise ValueError("Wert-Hauptkopf nicht in der Margin-Bauform (Linear, ReLU, Linear)")
+    if int(linears[0].in_features) != int(model._round_block_dims[0]):
+        raise ValueError(f"Wert-Hauptkopf liest {linears[0].in_features} Eingaenge, shared hat "
+                         f"{model._round_block_dims[0]} (A2-feed?)")
+    return [n for n, _ in model.named_parameters() if n.startswith(MAIN_HEAD_PREFIX)]
+
+
+def main_head_parameters(model):
+    names = set(main_head_parameter_names(model))
+    return [p for n, p in model.named_parameters() if n in names]
+
+
+def enable_main_head_training(model):
+    """Schaltet zusaetzlich zu den Bloecken den Wert-Hauptkopf trainierbar; Rueckgabe
+    (trainierbar, eingefroren, Namen der Hauptkopf-Parameter)."""
+    names = main_head_parameter_names(model)
+    n_t, n_f = freeze_except_blocks(model, extra_prefixes=(MAIN_HEAD_PREFIX,))
+    return n_t, n_f, names
+
+
+def reinit_main_head(model, seed: int):
+    """--main-head-init random: beide Linear-Schichten des Hauptkopfs mit `reset_parameters`
+    (Standard-Init von nn.Linear wie beim Modellbau) in einem abgezweigten RNG, Seed
+    seed + MAIN_HEAD_INIT_SEED_OFFSET; der globale RNG bleibt unberuehrt."""
+    import torch
+    main_head_parameter_names(model)  # Bauform pruefen
+    # Init auf der CPU (CPU-RNG), dann zurueck aufs Geraet: gleiches Ergebnis auf cuda und cpu.
+    dev = next(model.value_head.parameters()).device
+    model.value_head.to("cpu")
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(int(seed) + MAIN_HEAD_INIT_SEED_OFFSET)
+        for m in model.value_head:
+            if isinstance(m, torch.nn.Linear):
+                m.reset_parameters()
+    model.value_head.to(dev)
+
+
+def main_head_values(model, feats, cols):
+    """V_P und V_EU des Hauptkopfs je Zeile aus `shared` und den gespeicherten Flachspalten
+    (dieselbe Rechnung wie `forward`: `value_head(shared)`, dann `_margin_value`)."""
+    import torch
+    with torch.no_grad():
+        logits = model.value_head(feats.float())
+        _, heads = model._margin_value(logits, flat_from_columns(cols, model.input_size))
+        return heads["value_p"].view(-1), heads["value_eu"].view(-1)
+
+
+def main_head_recipe_problems(cli: dict) -> list:
+    """Rezeptschalter, unter denen der Hauptkopf-Verlust in train.py NICHT der hier nachgebaute
+    `margin_dist_loss`-Aufruf ist (Abbruch mit --retrain-main-head)."""
+    problems = []
+    lw = cli.get("loss_weighting")
+    if lw not in (None, "fixed"):
+        problems.append(f"loss_weighting={lw!r} (nur 'fixed' nachgebaut)")
+    if cli.get("exclude_round5"):
+        problems.append("exclude_round5 (R5 waere ohne Wertziel, Fruehstopp liest R5)")
+    if cli.get("margin_round_blocks") not in (None, "none"):
+        problems.append(f"margin_round_blocks={cli.get('margin_round_blocks')!r} im Basistraining")
+    return problems
 
 
 def forward_features(model, planes, states):
@@ -204,24 +342,49 @@ def block_values(model, feats, cols, rounds):
 
 
 def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, generator, device,
-                       value_weight, log_every=0, label=""):
+                       value_weight, log_every=0, label="", main_optimizer=None):
     """Eine Epoche nur der Bloecke. `cache`: feats [M, H] (CPU), row_to_cache [N] (-1 = keine
     Blockzeile), m_eff, m_now, outcome, rounds, side_mix [M, ...]. `rw_cache` [M] = Gewicht der
-    Epoche (value_weights mal Stichprobe). Batches ueber ALLE N Zeilen wie train.py."""
+    Epoche (value_weights mal Stichprobe). Batches ueber ALLE N Zeilen wie train.py.
+
+    g2-b10: mit `main_optimizer` (Optimierer ueber `main_head_parameters`) lernt im selben Batch
+    zusaetzlich der Wert-Hauptkopf auf allen Cache-Zeilen des Batches (der Cache traegt dann auch
+    R5), Verlust `margin_dist_loss` mal value_weight wie train.py; die Bloecke sehen weiter nur
+    ihre Runden R1-R4. Ohne `main_optimizer` ist der Pfad der bisherige."""
     import torch
-    from margin_dist import margin_round_block_loss
+    from margin_dist import margin_dist_loss, margin_round_block_loss
     k_min = int(model.margin_k_range[0].item())
     k_max = int(model.margin_k_range[-1].item())
     resid = bool(int(model.margin_residual.item()))
     params = block_parameters(model)
+    main_params = main_head_parameters(model) if main_optimizer is not None else None
     perm = torch.randperm(n_rows, generator=generator)
     n_batches = n_rows // batch_size
     loss_sum, w_sum, steps, empty = 0.0, 0.0, 0, 0
+    m_loss_sum, m_w_sum, m_empty = 0.0, 0.0, 0
     t_local = time.time()
     for b in range(n_batches):
         rows = perm[b * batch_size:(b + 1) * batch_size]
         pos = cache["row_to_cache"][rows]
         pos = pos[pos >= 0]
+        if main_optimizer is not None:
+            main_pos = pos
+            pos = pos[cache["rounds"][pos] <= N_BLOCKS]
+            main_optimizer.zero_grad()
+            if main_pos.numel():
+                mfeats = cache["feats"][main_pos].to(device).float()
+                m_l, m_w = margin_dist_loss(
+                    model.value_head(mfeats), cache["m_eff"][main_pos], cache["m_now"][main_pos],
+                    cache["outcome"][main_pos], k_min, k_max, resid, rw=rw_cache[main_pos],
+                    side_mix=cache["side_mix"][main_pos])
+                m_loss = value_weight * m_l
+                m_w_sum += m_w
+            else:
+                m_loss = sum(p.sum() for p in main_params) * 0.0
+                m_empty += 1
+            m_loss.backward()
+            main_optimizer.step()
+            m_loss_sum += float(m_loss.item())
         optimizer.zero_grad()
         if pos.numel():
             feats = cache["feats"][pos].to(device).float()
@@ -240,11 +403,18 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
         loss_sum += float(loss.item())
         steps += 1
         if log_every and (b + 1) % log_every == 0:
-            print(f"   [{label}] Batch {b + 1}/{n_batches}, Blockverlust {loss_sum / steps:.4f}, "
+            extra = (f", Hauptkopfverlust {m_loss_sum / steps:.4f}" if main_optimizer is not None
+                     else "")
+            print(f"   [{label}] Batch {b + 1}/{n_batches}, Blockverlust {loss_sum / steps:.4f}{extra}, "
                   f"{time.time() - t_local:.0f} s", flush=True)
-    return {"steps": steps, "batches_without_block_rows": empty,
-            "mean_block_loss": loss_sum / max(1, steps), "weight_sum": w_sum,
-            "seconds": round(time.time() - t_local, 1)}
+    out = {"steps": steps, "batches_without_block_rows": empty,
+           "mean_block_loss": loss_sum / max(1, steps), "weight_sum": w_sum,
+           "seconds": round(time.time() - t_local, 1)}
+    if main_optimizer is not None:
+        out.update({"batches_without_main_head_rows": m_empty,
+                    "mean_main_head_loss": m_loss_sum / max(1, steps),
+                    "main_head_weight_sum": m_w_sum})
+    return out
 
 
 class BestBlockTracker:
@@ -276,22 +446,25 @@ def _ratio_draws(num, den, idx):
         return np.where(s_den > 0, s_num / s_den, np.nan)
 
 
-def check_half_metrics(rows, n_files, idx, k=None):
+def check_half_metrics(rows, n_files, idx, k=None, rounds=None, sides=("block", "main"),
+                       diff_key="block_minus_main"):
     """Kennzahlen je Runde R1-R4 auf einer Zeilenmenge (der Pruefhaelfte).
 
     `rows`: numpy-Felder gleicher Laenge: round, outcome (0/1), m_eff (M*), file_pos (0..F-1),
-    p_block, eu_block, p_main, eu_main (eu = E[u] = value_eu - 0,5)."""
+    p_block, eu_block, p_main, eu_main (eu = E[u] = value_eu - 0,5).
+    g2-b10: `rounds` (Default R1-R4), `sides` (Default block/main, Felder p_<seite>/eu_<seite>)
+    und `diff_key` (erste minus zweite Seite) fuer den Vergleich Hauptkopf neu gegen alt, R1-R5."""
     from round_seam_metric import (boot_moments, ci95, diff_summary, moment_sums,
                                    ols_from_moments, utility)
     u_real = utility(rows["m_eff"], k)
     out = {}
-    for r in range(1, N_BLOCKS + 1):
+    for r in (range(1, N_BLOCKS + 1) if rounds is None else rounds):
         s = rows["round"] == r
         fp = rows["file_pos"][s]
         ones = np.bincount(fp, minlength=n_files).astype(np.float64)
         res = {"n_rows": int(s.sum()), "n_files_with_rows": int((ones > 0).sum())}
         point, draws = {}, {}
-        for side in ("block", "main"):
+        for side in sides:
             p = rows[f"p_{side}"][s].astype(np.float64)
             eu = rows[f"eu_{side}"][s].astype(np.float64)
             sq_b = np.bincount(fp, weights=(p - rows["outcome"][s]) ** 2, minlength=n_files)
@@ -308,18 +481,22 @@ def check_half_metrics(rows, n_files, idx, k=None):
                          "u_brier_ci95": ci95(draws[side]["u_brier"]),
                          "eu_slope": float(slope), "eu_intercept": float(icpt),
                          "eu_slope_ci95": ci95(slope_d)}
-        res["block_minus_main"] = {
-            m: diff_summary(point["block"][m] - point["main"][m], draws["block"][m] - draws["main"][m])
+        a, b = sides
+        res[diff_key] = {
+            m: diff_summary(point[a][m] - point[b][m], draws[a][m] - draws[b][m])
             for m in ("brier", "u_brier", "slope")}
         out[f"R{r}"] = res
     return out
 
 
-def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int) -> None:
+def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int,
+                                main_head_meta: dict | None = None) -> None:
     """A1 nachtrainiert (PREREG_entity_value_target.md par.10.36): Basis-Checkpoint mit dem
     vollstaendigen state_dict des Sondenmodells (Rumpf/Koepfe der Basis, Bloecke im Stand des
     Fruehstopps je Block, Puffer `margin_round_mode` = leaf). Optimierer-Zustaende der Basis
-    entfallen; ein Weitertrainieren aus diesem Checkpoint ist nicht vorgesehen."""
+    entfallen; ein Weitertrainieren aus diesem Checkpoint ist nicht vorgesehen.
+    g2-b10: mit `main_head_meta` traegt das state_dict den neuen Hauptkopf (Stand seines
+    Fruehstopps), das Feld `main_head_posttrain` haelt den Ursprung fest."""
     import torch
     from checkpoint_val_eval import rel
     out = {k: v for k, v in ckpt.items()
@@ -333,6 +510,10 @@ def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int) -> 
         "best_epoch_per_block": {f"R{i + 1}": e for i, e in enumerate(tracker.epoch)},
         "recipe": args.recipe, "recipe_class": args.recipe_class,
         "tool": "tools/probes/round_block_probe.py"}
+    if main_head_meta is not None:
+        out["main_head_posttrain"] = {"base_checkpoint": rel(args.checkpoint), "seed": int(seed),
+                                      "epochs": int(args.epochs), **main_head_meta,
+                                      "tool": "tools/probes/round_block_probe.py"}
     path = Path(args.save_checkpoint)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(str(path) + ".tmp")
@@ -475,6 +656,29 @@ def selection_briers(model, val, sel_rows, device):
     return blk, main
 
 
+def val_main_head_values(model, val, rows, device, batch_size=8192):
+    """g2-b10: V_P/V_EU des (neuen) Hauptkopfs fuer Val-Zeilen `rows` (numpy-Index)."""
+    import torch
+    vp = np.empty(rows.size, dtype=np.float64)
+    veu = np.empty(rows.size, dtype=np.float64)
+    for a in range(0, rows.size, batch_size):
+        r = torch.as_tensor(rows[a:a + batch_size], dtype=torch.long)
+        p, e = main_head_values(model, val["feats"][r].to(device), val["cols"][r].to(device))
+        vp[a:a + r.numel()] = p.cpu().numpy()
+        veu[a:a + r.numel()] = e.cpu().numpy()
+    return vp, veu
+
+
+def main_head_selection_briers(vp, y, rr):
+    """g2-b10: Brier des Hauptkopfs je Runde R1-R5 und ueber alle Zeilen (Auswahlhaelfte).
+    Rueckgabe (Liste je Runde, gesamt); Fruehstopp liest Runde MAIN_HEAD_SELECT_ROUND."""
+    per = []
+    for r in range(1, N_ROUNDS + 1):
+        s = rr == r
+        per.append(float(np.mean((vp[s] - y[s]) ** 2)) if s.any() else None)
+    return per, (float(np.mean((vp - y) ** 2)) if vp.size else None)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--checkpoint", required=True)
@@ -502,9 +706,18 @@ def main() -> int:
                          "Fruehstopps je Block speichern (Rumpf und Hauptausgang unveraendert)")
     ap.add_argument("--save-version", default=None,
                     help="Feld 'version' des gespeicherten Checkpoints (Pflicht mit --save-checkpoint)")
+    ap.add_argument("--retrain-main-head", action="store_true",
+                    help="g2-b10: zusaetzlich den Wert-Hauptkopf (value_head) auf R1-R5 neu lernen, "
+                         "eigener Fruehstopp (Brier R5, Auswahlhaelfte); Default aus = A1 wie bisher")
+    ap.add_argument("--main-head-init", default="checkpoint", choices=list(MAIN_HEAD_INIT_CHOICES),
+                    help="g2-b10: Start des Hauptkopfs, checkpoint = Kopf des Checkpoints, random = "
+                         "nn.Linear-Standardinit (Seed --seed + %d)" % MAIN_HEAD_INIT_SEED_OFFSET)
     args = ap.parse_args()
     if args.save_checkpoint and not args.save_version:
         raise SystemExit("ABBRUCH: --save-checkpoint braucht --save-version")
+    if args.main_head_init != "checkpoint" and not args.retrain_main_head:
+        raise SystemExit("ABBRUCH: --main-head-init gilt nur mit --retrain-main-head")
+    retrain_main = bool(args.retrain_main_head)
 
     t0, c0 = time.monotonic(), time.process_time()
     print(f"== round_block_probe ({PREREG}) Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
@@ -519,6 +732,11 @@ def main() -> int:
         SimpleNamespace(train_manifest=str(man_path), margin_fields=True))
     st = recipe_settings(args.recipe, args.recipe_class, manifest)
     seed = int(args.seed if args.seed is not None else (st["train_seed"] or 0))
+    if retrain_main:
+        problems = main_head_recipe_problems(manifest.get("cli_args") or {})
+        if problems:
+            raise SystemExit("ABBRUCH: --retrain-main-head, Hauptkopf-Verlust des Basistrainings "
+                             "nicht nachgebaut:\n   " + "\n   ".join(problems))
 
     import corpus_dataset
     from config import BATCH_SIZE, DATA_DIR, MARGIN_UTILITY_K, VALUE_WEIGHT
@@ -538,6 +756,16 @@ def main() -> int:
     model.to(device)
     print(f"   Modell: {load_report['params_trainable']:,} Blockparameter trainierbar, "
           f"{load_report['params_frozen']:,} eingefroren", flush=True)
+    main_names = []
+    if retrain_main:
+        n_t, n_f, main_names = enable_main_head_training(model)
+        load_report.update({"main_head_parameter_names": main_names,
+                            "params_trainable_with_main_head": n_t,
+                            "params_frozen_with_main_head": n_f,
+                            "main_head_init": args.main_head_init})
+        print(f"   g2-b10: Hauptkopf trainierbar ({', '.join(main_names)}), zusammen mit den Bloecken "
+              f"{n_t:,} trainierbar, {n_f:,} eingefroren; Init {args.main_head_init}", flush=True)
+    max_round = N_ROUNDS if retrain_main else N_BLOCKS
 
     # ---- Trainingsdaten ----
     t_data = time.monotonic()
@@ -559,10 +787,10 @@ def main() -> int:
     m_eff = ds.margin_eff_final.view(-1).float()
     vw = (ds.value_weights.view(-1).float() if ds.value_weights is not None
           else torch.ones(n_rows))
-    cache_mask = ((rounds >= 1) & (rounds <= N_BLOCKS) & torch.isfinite(m_eff) & (outcome >= 0)
+    cache_mask = ((rounds >= 1) & (rounds <= max_round) & torch.isfinite(m_eff) & (outcome >= 0)
                   & (vw > 0))
     cache_rows = torch.nonzero(cache_mask).view(-1)
-    print(f"   Trainings-Monolith {n_rows:,} Zeilen, Blockzeilen (R1-R4, gueltig, vw>0) "
+    print(f"   Trainings-Monolith {n_rows:,} Zeilen, Blockzeilen (R1-R{max_round}, gueltig, vw>0) "
           f"{cache_rows.numel():,}, root_q-Anteil {root_q_frac:.3f}", flush=True)
     tr = extract_features(model, ds, cache_rows, device, args.feature_batch, torch.float16, "train")
     round_mismatch_train = int((tr["round_flat"] != rounds[cache_rows]).sum())
@@ -625,6 +853,23 @@ def main() -> int:
            "eu_main": va["eu_main"].numpy().astype(np.float64)}
     sel_rows = np.flatnonzero(base & in_blocks & (fold == SELECTION_FOLD))
     chk_rows = np.flatnonzero(base & in_blocks & (fold == CHECK_FOLD))
+    main_check = None
+    if retrain_main:
+        in_rounds = (vrounds >= 1) & (vrounds <= N_ROUNDS)
+        sel_rows_main = np.flatnonzero(base & in_rounds & (fold == SELECTION_FOLD))
+        chk_rows_main = np.flatnonzero(base & in_rounds & (fold == CHECK_FOLD))
+        # Harte Kontrolle: Hauptkopf aus den gespeicherten Features/Spalten gegen den Netzausgang
+        # (alter Kopf, VOR einem Neusetzen), alle Val-Zeilen.
+        vp_old_chk, veu_old_chk = val_main_head_values(model, val, np.arange(nv), device)
+        main_check = float(max(np.abs(vp_old_chk - val["p_main"]).max(),
+                               np.abs(veu_old_chk - val["eu_main"]).max()))
+        if main_check > 1e-4:
+            raise SystemExit(f"ABBRUCH: Hauptkopf-Nachrechnung (val) weicht um {main_check:.3g} vom "
+                             f"Netzausgang ab (Toleranz 1e-4)")
+        if args.main_head_init == "random":
+            reinit_main_head(model, seed)
+        print(f"   g2-b10: Hauptkopf-Grundmenge R1-R5 Auswahl {sel_rows_main.size:,}, Pruefung "
+              f"{chk_rows_main.size:,} Zeilen; Nachrechnung max. Abweichung {main_check:.2e}", flush=True)
     data_s = time.monotonic() - t_data
     print(f"   Val {nv:,} Zeilen in {len(file_names)} Dateien; Grundmenge R1-R4: Auswahl "
           f"{sel_rows.size:,} Zeilen ({int((fold_of_file == 0).sum())} Dateien), Pruefung "
@@ -637,8 +882,21 @@ def main() -> int:
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=st["lr_t_max"])
     gen = torch.Generator().manual_seed(seed)
     tracker = BestBlockTracker()
+    main_optimizer = main_scheduler = main_tracker = None
+    trained_prefixes = (BLOCK_PREFIX,)
+    if retrain_main:
+        main_optimizer = torch.optim.Adam(main_head_parameters(model), lr=st["lr"])
+        main_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(main_optimizer, T_max=st["lr_t_max"])
+        main_tracker = BestBlockTracker(n_blocks=1)
+        trained_prefixes = (BLOCK_PREFIX, MAIN_HEAD_PREFIX)
+        if args.main_head_init == "checkpoint":
+            # Startstand = Kopf des Checkpoints ist Kandidat (Epoche 0): verbessert das Training R5
+            # nie, bleibt der alte Kopf stehen statt eines schlechteren.
+            per0, _ = main_head_selection_briers(val["p_main"][sel_rows_main], voutcome[sel_rows_main],
+                                                 vrounds[sel_rows_main])
+            main_tracker.update(0, [per0[MAIN_HEAD_SELECT_ROUND - 1]], [model.value_head])
     frozen_before = {n: p.detach().cpu().clone() for n, p in model.named_parameters()
-                     if not n.startswith(BLOCK_PREFIX)}
+                     if not n.startswith(trained_prefixes)}
     q = st["margin_value_subsample_q"]
     history = []
     n_train_games = None
@@ -654,7 +912,8 @@ def main() -> int:
         print(f"== Epoche {epoch + 1}/{args.epochs}: lr {lr_now:.3e}, Stichprobe {frac * 100:.2f}% "
               f"der Zeilen, Blockzeilen mit Gewicht {int((rw_cache > 0).sum()):,}", flush=True)
         stats = train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, BATCH_SIZE, gen, device,
-                                   value_weight, log_every=2000, label=f"ep{epoch + 1}")
+                                   value_weight, log_every=2000, label=f"ep{epoch + 1}",
+                                   main_optimizer=main_optimizer)
         scheduler.step()
         blk, main_b = selection_briers(model, val, sel_rows, device)
         tracker.update(epoch + 1, blk, model.margin_round_heads)
@@ -663,8 +922,18 @@ def main() -> int:
         print(f"   Auswahl-Brier je Block R1-R4: " + " ".join(f"{x:.5f}" for x in blk)
               + " | Hauptausgang " + " ".join(f"{x:.5f}" for x in main_b)
               + f" | {stats['seconds']:.0f} s", flush=True)
+        if retrain_main:
+            main_scheduler.step()
+            vp_sel, _ = val_main_head_values(model, val, sel_rows_main, device)
+            per_r, all_r = main_head_selection_briers(vp_sel, voutcome[sel_rows_main],
+                                                      vrounds[sel_rows_main])
+            main_tracker.update(epoch + 1, [per_r[MAIN_HEAD_SELECT_ROUND - 1]], [model.value_head])
+            history[-1].update({"selection_brier_main_head_new_per_round": per_r,
+                                "selection_brier_main_head_new_all": all_r})
+            print(f"   Auswahl-Brier Hauptkopf neu R1-R5: " + " ".join(f"{x:.5f}" for x in per_r)
+                  + f" | alle {all_r:.5f} | Fruehstopp liest R{MAIN_HEAD_SELECT_ROUND}", flush=True)
     frozen_unchanged = all(torch.equal(frozen_before[n], p.detach().cpu())
-                           for n, p in model.named_parameters() if not n.startswith(BLOCK_PREFIX))
+                           for n, p in model.named_parameters() if not n.startswith(trained_prefixes))
     if not frozen_unchanged:
         raise SystemExit("ABBRUCH: eingefrorene Parameter haben sich veraendert")
 
@@ -674,11 +943,47 @@ def main() -> int:
     idx = bootstrap_index(chk_files.size, BOOTSTRAP_DRAWS, BOOTSTRAP_SEED)
     variants = {}
     block_rows_all = np.flatnonzero(in_blocks)
+    variants_main = {}
+    main_head_meta = None
+    if retrain_main:
+        main_head_meta = {"retrain_main_head": True, "main_head_init": args.main_head_init,
+                          "main_head_init_seed": (seed + MAIN_HEAD_INIT_SEED_OFFSET
+                                                  if args.main_head_init == "random" else None),
+                          "main_head_parameters": main_names,
+                          "early_stop": f"Brier V_P, Auswahlhaelfte, Runde {MAIN_HEAD_SELECT_ROUND}",
+                          "best_epoch_main_head": main_tracker.epoch[0],
+                          "best_epoch_per_block": {f"R{i + 1}": e for i, e in enumerate(tracker.epoch)},
+                          "recipe": args.recipe, "recipe_class": args.recipe_class,
+                          "prereg": "PREREG_entity_search_generations.md Wertkopf-Wiedervorlage (1); "
+                                    "PREREG_entity_g2_window.md g2-b10"}
     for vname in ("ohne_fruehstopp", "fruehstopp_je_block"):
         if vname == "fruehstopp_je_block":
             tracker.load_into(model.margin_round_heads)
+            if retrain_main:
+                main_tracker.load_into([model.value_head])
             if args.save_checkpoint:
-                save_posttrained_checkpoint(ckpt, model, args, tracker, seed)
+                save_posttrained_checkpoint(ckpt, model, args, tracker, seed, main_head_meta=main_head_meta)
+        if retrain_main:
+            vp_new, veu_new = val_main_head_values(model, val, np.arange(nv), device)
+            rows_m = {"round": vrounds[chk_rows_main], "outcome": voutcome[chk_rows_main],
+                      "m_eff": vm_eff[chk_rows_main],
+                      "file_pos": np.array([chk_pos_of[int(p)] for p in file_pos[chk_rows_main]],
+                                           dtype=np.int64),
+                      "p_new": vp_new[chk_rows_main], "eu_new": veu_new[chk_rows_main] - 0.5,
+                      "p_old": val["p_main"][chk_rows_main], "eu_old": val["eu_main"][chk_rows_main] - 0.5}
+            variants_main[vname] = check_half_metrics(
+                rows_m, chk_files.size, idx, MARGIN_UTILITY_K, rounds=range(1, N_ROUNDS + 1),
+                sides=("new", "old"), diff_key="new_minus_old")
+            if vname == "fruehstopp_je_block":
+                variants_main[vname]["_epoch_main_head"] = main_tracker.epoch[0]
+            for r, m in variants_main[vname].items():
+                if r.startswith("_"):
+                    continue
+                d = m["new_minus_old"]
+                print(f"   [{vname}] Hauptkopf {r}: Brier neu {m['new']['brier']:.5f} alt "
+                      f"{m['old']['brier']:.5f} diff {d['brier']['diff']:+.5f} {d['brier']['ci95']}; "
+                      f"U-Brier diff {d['u_brier']['diff']:+.5f}; Steigung neu {m['new']['eu_slope']:.3f} "
+                      f"alt {m['old']['eu_slope']:.3f}", flush=True)
         vp_all, veu_all = val_block_values(model, val, block_rows_all, device)
         vp_full = np.full(nv, np.nan)
         veu_full = np.full(nv, np.nan)
@@ -701,8 +1006,14 @@ def main() -> int:
                   f"{m['main']['eu_slope']:.3f}", flush=True)
         if args.dump_dir:
             Path(args.dump_dir).mkdir(parents=True, exist_ok=True)
-            leaf_eu = np.where(in_blocks, veu_full, val["eu_main"])
-            leaf_p = np.where(in_blocks, vp_full, val["p_main"])
+            # g2-b10: Hauptausgang im Dump = NEUER Kopf (der, den das gespeicherte Netz als
+            # value_*_main ausgibt und in R5 liest); der alte steht unter *_main_old.
+            eu_main_d = veu_new if retrain_main else val["eu_main"]
+            p_main_d = vp_new if retrain_main else val["p_main"]
+            extra = ({"value_eu_main_old": val["eu_main"].astype(np.float32),
+                      "value_p_main_old": val["p_main"].astype(np.float32)} if retrain_main else {})
+            leaf_eu = np.where(in_blocks, veu_full, eu_main_d)
+            leaf_p = np.where(in_blocks, vp_full, p_main_d)
             np.savez_compressed(
                 Path(args.dump_dir) / f"{Path(args.checkpoint).stem}_probe_{vname}.npz",
                 round=vrounds.astype(np.int64), outcome=voutcome.astype(np.float32),
@@ -710,11 +1021,11 @@ def main() -> int:
                 file_names=np.array(file_names), margin_eff_final=vm_eff.astype(np.float32),
                 margin_now=dsv.margin_now.view(-1).float().numpy(),
                 value_eu=leaf_eu.astype(np.float32), value_p=leaf_p.astype(np.float32),
-                value_eu_main=val["eu_main"].astype(np.float32),
-                value_p_main=val["p_main"].astype(np.float32),
+                value_eu_main=eu_main_d.astype(np.float32),
+                value_p_main=p_main_d.astype(np.float32),
                 value_eu_block=veu_full.astype(np.float32), value_p_block=vp_full.astype(np.float32),
                 value_head_variant=np.array("margin"), margin_target=np.array(
-                    "rest" if bool(int(model.margin_residual.item())) else "end"))
+                    "rest" if bool(int(model.margin_residual.item())) else "end"), **extra)
 
     wall = time.monotonic() - t0
     out = {
@@ -776,6 +1087,28 @@ def main() -> int:
                      "s_je_partie_einheit": "Wanduhr / rekonstruierte Trainingspartien (eine Epoche "
                                             "sieht jede Partie einmal)"},
     }
+    if retrain_main:
+        old_per_r, old_all = main_head_selection_briers(
+            val["p_main"][sel_rows_main], voutcome[sel_rows_main], vrounds[sel_rows_main])
+        out["main_head"] = {
+            **main_head_meta,
+            "n": {"train_rows_r1_5": int(cache_rows.numel()),
+                  "selection_rows_r1_5": int(sel_rows_main.size),
+                  "check_rows_r1_5": int(chk_rows_main.size),
+                  "check_rows_per_round": {f"R{r}": int((vrounds[chk_rows_main] == r).sum())
+                                           for r in range(1, N_ROUNDS + 1)}},
+            "grundmenge": "wie Bloecke, aber Runden R1-R5 (Training: M* endlich, wdl_outcome >= 0, "
+                          "value_weights > 0, Stichprobe q je Epoche; Bericht: Pruefhaelfte, gepaart neu/alt "
+                          "auf denselben Zeilen)",
+            "loss": "margin_dist.margin_dist_loss(value_head(shared), m_eff, m_now, outcome, rw = "
+                    "value_weights * Stichprobe, side_mix) * value_weight, wie train.py ohne loss_weighting",
+            "old": "Hauptausgang des eingefrorenen Checkpoints (value_p_main/value_eu_main, vor dem Neusetzen)",
+            "selection_brier_main_head_old_per_round": old_per_r,
+            "selection_brier_main_head_old_all": old_all,
+            "check_main_head_recompute_max_abs_dev_val": main_check,
+        }
+        out["best_epoch_main_head"] = main_tracker.epoch[0]
+        out["result_check_half_main_head"] = variants_main
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(str(args.out) + ".tmp")
     tmp.write_text(json.dumps(out, indent=1, ensure_ascii=False, default=float) + "\n", encoding="utf-8")

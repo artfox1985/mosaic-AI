@@ -248,5 +248,225 @@ class Report(unittest.TestCase):
             self.assertTrue(res[r]["block_minus_main"]["brier"]["sig_neg"], r)
 
 
+
+# ---------------------------------------------------------------------------
+# g2-b10 (--retrain-main-head): Wert-Hauptkopf neu auf eingefrorenem Rumpf
+# ---------------------------------------------------------------------------
+
+def _cache_all_rounds(model, planes, states, rounds, m_eff, m_now, outcome, side_mix):
+    """Cache wie `_cache`, aber R1-R5 (Bauform mit --retrain-main-head)."""
+    with torch.no_grad():
+        shared, _ = rbp.forward_features(model, planes, states)
+    keep = torch.nonzero(rounds <= 5).view(-1)
+    r2c = torch.full((rounds.numel(),), -1, dtype=torch.long)
+    r2c[keep] = torch.arange(keep.numel())
+    return {"feats": shared[keep].to(torch.float16), "row_to_cache": r2c, "m_eff": m_eff[keep],
+            "m_now": m_now[keep], "outcome": outcome[keep], "rounds": rounds[keep],
+            "side_mix": side_mix[keep]}, keep
+
+
+def _is_trained(name):
+    return name.startswith(rbp.BLOCK_PREFIX) or name.startswith(rbp.MAIN_HEAD_PREFIX)
+
+
+class MainHeadBuild(unittest.TestCase):
+    def test_main_head_parameters_are_value_head_only(self):
+        ckpt, _ = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=3)
+        n_t, n_f, names = rbp.enable_main_head_training(model)
+        self.assertEqual(names, ["value_head.0.weight", "value_head.0.bias",
+                                 "value_head.2.weight", "value_head.2.bias"])
+        for n, p in model.named_parameters():
+            self.assertEqual(p.requires_grad, _is_trained(n), n)
+        n_exp = sum(p.numel() for n, p in model.named_parameters() if _is_trained(n))
+        self.assertEqual(n_t, n_exp)
+        self.assertEqual(n_t + n_f, sum(p.numel() for p in model.parameters()))
+
+    def test_main_head_values_equal_network_main_output(self):
+        ckpt, net = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=3)
+        planes, states, *_ = _rows(net, n=40)
+        with torch.no_grad():
+            shared, heads = rbp.forward_features(model, planes, states)
+        vp, veu = rbp.main_head_values(model, shared, states[:, rbp.flat_columns(model.input_size)])
+        self.assertTrue(torch.allclose(vp, heads["value_p_main"].view(-1), atol=1e-7))
+        self.assertTrue(torch.allclose(veu, heads["value_eu_main"].view(-1), atol=1e-7))
+
+    def test_init_checkpoint_keeps_head_random_reinitialises(self):
+        ckpt, _ = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=3)
+        state = ckpt["model_state"]
+        for k, v in model.value_head.state_dict().items():
+            self.assertTrue(torch.equal(v, state["value_head." + k]), k)  # checkpoint = Kopf des Checkpoints
+        torch.manual_seed(123)
+        rng_before = torch.get_rng_state()
+        rbp.reinit_main_head(model, seed=7)
+        self.assertTrue(torch.equal(rng_before, torch.get_rng_state()))  # globaler RNG unberuehrt
+        for k, v in model.value_head.state_dict().items():
+            self.assertFalse(torch.equal(v, state["value_head." + k]), k)
+        first = {k: v.clone() for k, v in model.value_head.state_dict().items()}
+        model2, _ = rbp.build_probe_model(ckpt, seed=3)
+        rbp.reinit_main_head(model2, seed=7)
+        for k, v in model2.value_head.state_dict().items():
+            self.assertTrue(torch.equal(v, first[k]), k)  # deterministisch je Seed
+        # Bloecke und alles andere unberuehrt
+        for (n, p), (_, p2) in zip(model.named_parameters(), model2.named_parameters()):
+            if not n.startswith(rbp.MAIN_HEAD_PREFIX):
+                self.assertTrue(torch.equal(p, p2), n)
+
+    def test_recipe_problems(self):
+        self.assertEqual(rbp.main_head_recipe_problems({}), [])
+        self.assertEqual(rbp.main_head_recipe_problems({"loss_weighting": "fixed"}), [])
+        self.assertEqual(len(rbp.main_head_recipe_problems({"loss_weighting": "uncertainty_heads"})), 1)
+        self.assertEqual(len(rbp.main_head_recipe_problems({"exclude_round5": True})), 1)
+        self.assertEqual(len(rbp.main_head_recipe_problems({"margin_round_blocks": "leaf"})), 1)
+
+
+class MainHeadTraining(unittest.TestCase):
+    def _epoch(self, with_main):
+        ckpt, net = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=5)
+        data = _rows(net)
+        rounds = data[2]
+        main_opt = None
+        if with_main:
+            rbp.enable_main_head_training(model)
+            cache, keep = _cache_all_rounds(model, *data)
+            main_opt = torch.optim.Adam(rbp.main_head_parameters(model), lr=1e-2)
+        else:
+            cache, keep = _cache(model, *data)
+        before = {n: p.detach().clone() for n, p in model.named_parameters()}
+        with torch.no_grad():
+            _, h0 = rbp.forward_features(model, data[0], data[1])
+        opt = torch.optim.Adam(rbp.block_parameters(model), lr=1e-2)
+        rw_full = torch.ones(rounds.numel())
+        rw_full[::3] = 0.0  # Gewicht je ZEILE, damit beide Cache-Formen dieselbe Stichprobe sehen
+        rw = rw_full[keep]
+        stats = rbp.train_blocks_epoch(model, opt, cache, rw, rounds.numel(), 64,
+                                       torch.Generator().manual_seed(0), torch.device("cpu"), 0.2,
+                                       main_optimizer=main_opt)
+        with torch.no_grad():
+            _, h1 = rbp.forward_features(model, data[0], data[1])
+        return model, before, h0, h1, stats, data
+
+    def test_only_value_head_and_blocks_change(self):
+        model, before, h0, h1, stats, data = self._epoch(with_main=True)
+        self.assertEqual(stats["steps"], data[2].numel() // 64)
+        self.assertIn("mean_main_head_loss", stats)
+        for n, p in model.named_parameters():
+            if _is_trained(n):
+                self.assertFalse(torch.equal(before[n], p.detach()), n)
+            else:
+                self.assertTrue(torch.equal(before[n], p.detach()), n)
+        for k in ("policy", "points", "opp_points"):
+            self.assertTrue(torch.equal(h0[k], h1[k]), k)
+        self.assertFalse(torch.equal(h0["value_p_main"], h1["value_p_main"]))
+        # A1-Auslesung in R5 = Hauptkopf: hat sich jetzt bewegt
+        r5 = data[2] == 5
+        self.assertFalse(torch.equal(h0["value_eu"][r5], h1["value_eu"][r5]))
+
+    def test_blocks_identical_with_and_without_main_head(self):
+        m_main, *_ = self._epoch(with_main=True)
+        m_base, *_ = self._epoch(with_main=False)
+        blocks_main = dict(m_main.margin_round_heads.named_parameters())
+        for n, p in m_base.margin_round_heads.named_parameters():
+            self.assertTrue(torch.equal(p, blocks_main[n]), n)
+
+    def test_main_head_loss_matches_margin_dist_loss(self):
+        # Verlustherkunft: ein Schritt mit Batch = alle Zeilen ist ein Gradientenschritt auf
+        # value_weight * margin_dist_loss (train.py ohne loss_weighting). SGD statt Adam, damit
+        # der Vergleich den Gradienten prueft (Adam normiert im ersten Schritt auf das Vorzeichen,
+        # Summationsrauschen nahe 0 kippte dort einzelne Eintraege).
+        from margin_dist import margin_dist_loss
+        ckpt, net = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=5)
+        rbp.enable_main_head_training(model)
+        data = _rows(net, n=128)
+        cache, keep = _cache_all_rounds(model, *data)
+        rw = torch.rand(keep.numel(), generator=torch.Generator().manual_seed(4))
+        ref = rbp.build_probe_model(ckpt, seed=5)[0]
+        rbp.enable_main_head_training(ref)
+        ref_params = [p for n, p in ref.named_parameters() if n.startswith(rbp.MAIN_HEAD_PREFIX)]
+        ref_opt = torch.optim.SGD(ref_params, lr=1.0)
+        logits = ref.value_head(cache["feats"].float())
+        l, _ = margin_dist_loss(logits, cache["m_eff"], cache["m_now"], cache["outcome"], K_MIN, K_MAX,
+                                True, rw=rw, side_mix=cache["side_mix"])
+        (0.2 * l).backward()
+        ref_opt.step()
+        opt = torch.optim.Adam(rbp.block_parameters(model), lr=1e-2)
+        main_opt = torch.optim.SGD(rbp.main_head_parameters(model), lr=1.0)
+        rbp.train_blocks_epoch(model, opt, cache, rw, 128, 128, torch.Generator().manual_seed(0),
+                               torch.device("cpu"), 0.2, main_optimizer=main_opt)
+        for (n, p), q in zip([(n, p) for n, p in model.named_parameters()
+                              if n.startswith(rbp.MAIN_HEAD_PREFIX)], ref_params):
+            self.assertTrue(torch.allclose(p, q, atol=1e-6), n)
+
+    def test_selection_briers_per_round(self):
+        vp = np.array([0.9, 0.1, 0.5, 0.5, 0.8])
+        y = np.array([1.0, 0.0, 1.0, 0.0, 0.0])
+        rr = np.array([1, 2, 3, 5, 5])
+        per, all_r = rbp.main_head_selection_briers(vp, y, rr)
+        self.assertAlmostEqual(per[0], 0.01)
+        self.assertIsNone(per[3])
+        self.assertAlmostEqual(per[4], (0.25 + 0.64) / 2)
+        self.assertAlmostEqual(all_r, float(np.mean((vp - y) ** 2)))
+
+
+class MainHeadSave(unittest.TestCase):
+    def test_saved_checkpoint_loads_strictly(self):
+        import tempfile
+        from types import SimpleNamespace
+        from neural_net import build_model_from_checkpoint
+        ckpt, net = _base_ckpt()
+        model, _ = rbp.build_probe_model(ckpt, seed=5)
+        rbp.enable_main_head_training(model)
+        rbp.reinit_main_head(model, seed=5)
+        tracker = rbp.BestBlockTracker()
+        tracker.epoch = [1, 2, 1, 1]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "alphazero_test-b10.pth"
+            args = SimpleNamespace(save_checkpoint=str(path), save_version="test-b10",
+                                   checkpoint=str(Path(td) / "base.pth"), epochs=2,
+                                   recipe="r.json", recipe_class="base")
+            rbp.save_posttrained_checkpoint(ckpt, model, args, tracker, 5,
+                                            main_head_meta={"retrain_main_head": True,
+                                                            "main_head_init": "random",
+                                                            "best_epoch_main_head": 2})
+            saved = torch.load(path, map_location="cpu")
+        self.assertEqual(saved["main_head_posttrain"]["main_head_init"], "random")
+        self.assertEqual(saved["main_head_posttrain"]["best_epoch_main_head"], 2)
+        self.assertIn("round_block_posttrain", saved)
+        loaded, _ = build_model_from_checkpoint(saved)
+        self.assertEqual(loaded.margin_round_blocks, "leaf")
+        res = loaded.load_state_dict(saved["model_state"], strict=True)
+        self.assertEqual((list(res.missing_keys), list(res.unexpected_keys)), ([], []))
+        loaded.eval()
+        planes, states, *_ = _rows(net, n=24)
+        from neural_net import named_outputs
+        with torch.no_grad():
+            a = named_outputs(loaded, loaded(planes, states))
+            b = named_outputs(model, model(planes, states))
+        for k in ("value", "value_p_main", "margin_logits", "margin_round_logits", "policy"):
+            self.assertTrue(torch.equal(a[k], b[k]), k)
+        for k, v in model.value_head.state_dict().items():
+            self.assertTrue(torch.equal(saved["model_state"]["value_head." + k], v), k)
+
+
+class MainHeadReport(Report):
+    def test_new_vs_old_over_five_rounds(self):
+        rows, nf = self._rows()
+        rows["round"] = np.random.default_rng(3).integers(1, 6, rows["outcome"].size)
+        rows["p_old"], rows["eu_old"] = rows["p_main"], rows["eu_main"]
+        rows["p_new"] = np.clip(rows["outcome"] * 0.8 + 0.1, 0, 1)
+        rows["eu_new"] = rows["eu_main"].copy()
+        res = rbp.check_half_metrics(rows, nf, np.random.default_rng(1).integers(0, nf, (200, nf)),
+                                     rounds=range(1, 6), sides=("new", "old"), diff_key="new_minus_old")
+        self.assertEqual(sorted(res), ["R1", "R2", "R3", "R4", "R5"])
+        for r in res:
+            self.assertTrue(res[r]["new_minus_old"]["brier"]["sig_neg"], r)
+            self.assertEqual(res[r]["new_minus_old"]["u_brier"]["diff"], 0.0)
+            self.assertNotIn("block_minus_main", res[r])
+
+
 if __name__ == "__main__":
     unittest.main()

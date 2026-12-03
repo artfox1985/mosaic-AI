@@ -358,6 +358,14 @@ Paritaet, Tessa (Seeds 20262513/20262523) und Tor (20262514/20262524).
 zu bekommen"*), OFFEN bis zur epoch_history von g2-b25:** liegt das Policy-Minimum ohne Maske spaeter als das
 Brier-Minimum, baut g2-b10 auf den Epochen-Checkpoints von g2-b25 statt von g2-b01 auf (Rumpf der Policy-besten
 Epoche eingefroren, Wertkopf samt A1 neu). Liegen beide Minima in derselben Epoche, ist die Kopplung unnoetig.
+**Bau g2-b10 (2026-12-03, Nutzer: *"fuer den bau von b10 musst du nicht warten bis die kopplung entschieden ist"*):**
+`tools/probes/round_block_probe.py --retrain-main-head [--main-head-init checkpoint|random]`. Neu trainiert wird
+`value_head` (zwei Linear-Schichten auf `shared`, `neural_net.py` Margin-Zweig) mit `margin_dist_loss` wie in
+train.py ueber R1-R5, dazu die Bloecke R1-R4 wie A1; Rumpf und uebrige Koepfe eingefroren. Fruehstopp des
+Hauptkopfs am Brier von R5 auf der Auswahlhaelfte (die Suche liest den Hauptkopf im A1-Netz nur in R5), die Bloecke
+je eigenes Minimum. Bausteine getestet (23 Tests der Sonde, Suite 848 gruen), ein ganzer Lauf steht aus. Hinweis:
+bei g2-b01s1 fallen Policy- und Brier-Minimum beide auf Epoche 2, b10 auf diesem Seed waere also derselbe Rumpf wie
+A1; bei s2 liegen sie auf Epoche 3 und 1. Auf der zweiten Maschine als Schritt 3b der b25-Anleitung (bei Kopplung).
 
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
