@@ -518,7 +518,7 @@ class LossWeighting(unittest.TestCase):
                            {"params": lw.parameters(), "weight_decay": 0.0}], lr=lr)
         else:
             opt = opt_cls(net.parameters(), lr=lr)
-        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0, 0,
+        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0,
                                      self._setup(lw))
         return net, lw, out
 
@@ -800,7 +800,7 @@ class RoundBlocks(unittest.TestCase):
         torch.manual_seed(net_seed)
         net = _rb_net(mode, self.K_MIN, self.K_MAX).train()
         opt = torch.optim.Adam(net.parameters(), lr=lr)
-        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0, 0,
+        out = train._train_one_epoch(net, batches, ds, opt, "cpu", "2d", len(batches), 0,
                                      self._setup(mode))
         return net, out
 

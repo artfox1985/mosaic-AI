@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 171 Knoepfe (75 aktiv, 93 diagnose, 3 tot, 0 geplant).
+Stand: 171 Knoepfe (75 aktiv, 92 diagnose, 4 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -268,7 +268,7 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_NATIVE_DUMP_MODEL` | alphazero_g1-b04_brierbest.onnx | diagnose | ENTSCHIEDEN | Testwerkzeug: Modell (unter models/) fuer MOSAIC_NATIVE_DUMP | PREREG_entity_value_target.md Bau M2 |
 | `MOSAIC_DATA_DIR` | <repo>/data | aktiv | ENTSCHIEDEN | Korpus-Ordner-Override fuer train/self_play/server (config.py:28; Kommentar-Erwaehnung net_mcts.rs:177) | PREREG_corpus_dose.md |
 | `MOSAIC_PROFILES_PATH` | player_profiles.json im Projektroot | aktiv | - | Profil-Datei-Override, Pflicht fuer Test-/Zweitinstanzen seit Vorfall 2026-08-02 (player_profiles.py:51) | - |
-| `MOSAIC_MEM_LOG_EVERY` | 2000 Batches (0 = aus) | diagnose | - | Abstand der [mem]-Zeilen im Training. Vorher fest 100, also 215 Zeilen je Epoche; der Epochen-Verlauf im Manifest deckt den Bedarf ab. Nicht ganz abschaltbar per Default, weil RAM Engpass 2 ist (train.py) | - |
+| `MOSAIC_MEM_LOG_EVERY` | - | tot | - | entfallen 2026-12-04: RSS/Commit stehen einmal je Epoche in der Zeitzeile des Trainings (train.py), die Batch-Position war ohne Nutzen | - |
 | `MOSAIC_SPALTENBAU` | aus | diagnose | ENTSCHIEDEN | Spaltenbauer-Vorzugsschicht (Kriterium 1), nie im Gating (column_build.rs:78) | PREREG_provocation.md par.11ff |
 | `MOSAIC_SPALTENBAU_SICHERHEITSNETZ` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | Baustein 1 Vollendbarkeits-Filter, seit par.15 default AUS (column_build.rs:134) | PREREG_provocation.md par.15 |
 | `MOSAIC_SPALTENBAU_JACKPOT` | aus (Opt-in =1) | diagnose | ENTSCHIEDEN | Baustein 3a dominante Jackpot-Gewichtung, seit par.15 default AUS (column_build.rs:151) | PREREG_provocation.md par.15 |

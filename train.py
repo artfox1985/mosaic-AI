@@ -447,7 +447,7 @@ class LossSetup:
     margin_round_blocks: str = "none"
 
 
-def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup,
+def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
                      prefetch_batches=0, loader_threads=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
@@ -477,11 +477,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                              pin=torch.device(device).type == "cuda", worker_threads=loader_threads)
 
     for _batch_idx, _batch in enumerate(_batches):
-        if mem_log_every and _batch_idx % mem_log_every == 0:
-            _mi = _mem_info_gb()
-            if _mi is not None:
-                print(f"  [mem] epoch={epoch+1} batch={_batch_idx}/{n_batches} "
-                      f"rss={_mi[0]:.2f}GB commit={_mi[1]:.2f}GB", flush=True)
         # E2-Arm: mit aktivem Knopf haengt das Dataset die Endmarge als LETZTES
         # Element an (corpus_dataset.py, `final_margin`); hier abgetrennt, damit
         # das Entpacken darunter unveraendert bleibt. Ohne Knopf: kein Zugriff.
@@ -1546,7 +1541,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                  "Variable selbst aus --value-head margin; von aussen gesetzt ohne den Kopf ist "
                  "sie ein Fehler.")
     if value_head != "margin" and float(margin_value_subsample_q) != 1.0:
-        sys.exit("❌ --margin-value-subsample-q gilt nur mit --value-head margin (M1c, par.4j).")
+        # M1c, PREREG_entity_value_target.md par.4j
+        sys.exit("❌ --margin-value-subsample-q gilt nur mit --value-head margin.")
     # q je Runde (par.4j, Nutzer 2026-12-01): "R1..R5" als Komma-Liste, schliesst ein skalares q < 1 aus.
     if margin_value_subsample_q_by_round is not None:
         if isinstance(margin_value_subsample_q_by_round, str):
@@ -1566,7 +1562,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if loss_weighting not in LOSS_WEIGHTING_MODES:
         sys.exit(f"❌ --loss-weighting {loss_weighting!r} unbekannt (erlaubt: {LOSS_WEIGHTING_MODES}).")
     if loss_weighting == "uncertainty_heads_rounds" and value_head != "margin":
-        sys.exit("❌ --loss-weighting uncertainty_heads_rounds gilt nur mit --value-head margin (par.4k).")
+        sys.exit("❌ --loss-weighting uncertainty_heads_rounds gilt nur mit --value-head margin.")
     if loss_weighting != "fixed" and margin_thresholds:
         sys.exit("❌ --loss-weighting und --margin-thresholds schliessen sich aus.")
     if value_head == "margin":
@@ -1588,12 +1584,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                  f"{MARGIN_ROUND_BLOCK_MODES}).")
     if margin_round_blocks != "none":
         if value_head != "margin":
-            sys.exit("❌ --margin-round-blocks gilt nur mit --value-head margin (par.4k A1/A2).")
+            sys.exit("❌ --margin-round-blocks gilt nur mit --value-head margin.")
         if loss_weighting != "fixed":
-            sys.exit("❌ --margin-round-blocks laeuft nur mit --loss-weighting fixed (par.4k: A1/A2 "
-                     "je gegen die Basis, nicht auf 'selbstregelnd' gestapelt; Kombination nicht gebaut).")
+            sys.exit("❌ --margin-round-blocks laeuft nur mit --loss-weighting fixed "
+                     "(Kombination mit selbstregelnden Gewichten nicht gebaut).")
         if load_version:
-            sys.exit("❌ --margin-round-blocks: Warmstart (--load) nicht vorgesehen (par.4k: Kaltstart; "
+            sys.exit("❌ --margin-round-blocks: Warmstart (--load) nicht vorgesehen (nur Kaltstart; "
                      "bei 'feed' passt der Eingang des Hauptausgangs ohnehin nicht).")
     # PREREG_ownership_corpus.md §3.4: additiver Datei-Zugang, hart validiert
     # WIE die anderen CLI-Args oben -- ein Tippfehler im Pfad soll sofort
@@ -1978,13 +1974,16 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         subsample_rng.shuffle(pool)
         orig_n = len(train_files)
         train_files = sorted(pool[:train_file_limit])
-        print(f"   Subsampling (Task #69): {len(train_files)} von {orig_n} Trainings-Dateien "
+        # Task #69 (Daten-Skalierungs-Ablation)
+        print(f"   Subsampling: {len(train_files)} von {orig_n} Trainings-Dateien "
               f"(Seed 20260708, Val-Split unveraendert)")
 
     if value_target_variant != "default":
-        print(f"🧪 Value-Target-Variante (Task #84, rtv-Ablation): '{value_target_variant}'")
+        # Task #84 (rtv-Ablation)
+        print(f"🧪 Value-Target-Variante: '{value_target_variant}'")
     if encoder == "2d" and model_encoder != "entity":
-        print(f"🧩 Encoder: '2d' (Task #11 Phase 2, Mosaic2DNet -- Conv-Zweig auf state_to_planes "
+        # Task #11 Phase 2
+        print(f"🧩 Encoder: '2d' (Mosaic2DNet -- Conv-Zweig auf state_to_planes "
               f"+ Flach-Zweig auf state_to_tensor)")
     # `--cache-file` gilt fuer den TRAININGS-Datensatz. Der Val-Split hat ein
     # anderes Fenster und damit einen anderen Schluessel -- er baut/laedt
@@ -2012,15 +2011,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             sys.exit("❌ --value-head margin: Trainings-Datensatz ohne Feld 'margin_eff_final'.")
         _md_ok = (torch.isfinite(dataset.margin_eff_final.reshape(-1))
                   & (dataset.wdl_outcome.reshape(-1) >= 0.0))
-        print(f"🧪 Ast M: Margin-Kopf, Ziel {margin_target!r}, Bereiche {MARGIN_K_MIN}..{MARGIN_K_MAX} "
-              f"(Raender offen), Blattwert {margin_leaf_mode!r} -- gueltiges M* auf "
-              f"{int(_md_ok.sum())} von {len(dataset)} Trainings-Zustaenden.", flush=True)
+        print(f"🧪 Margin-Kopf: Ziel {margin_target!r}, Bereiche {MARGIN_K_MIN}..{MARGIN_K_MAX} "
+              f"(Raender offen), Blattwert {margin_leaf_mode!r} -- gueltige Marge "
+              f"(margin_eff_final) auf {int(_md_ok.sum())} von {len(dataset)} "
+              f"Trainings-Zustaenden.", flush=True)
     if margin_thresholds:
         if dataset.final_margin is None:
             sys.exit("❌ --margin-thresholds: Trainings-Datensatz ohne Feld 'final_margin'.")
         _fm_ok = (torch.isfinite(dataset.final_margin.reshape(-1))
                   & (dataset.wdl_outcome.reshape(-1) >= 0.0))
-        print(f"🧪 E2 Margen-Schwellen {list(MARGIN_THRESHOLDS)} Punkte am WDL-Logit, Gewicht "
+        # Arm E2
+        print(f"🧪 Margen-Schwellen {list(MARGIN_THRESHOLDS)} Punkte am WDL-Logit, Gewicht "
               f"{margin_threshold_weight} x value_weight -- gueltige Endmarge auf "
               f"{int(_fm_ok.sum())} von {len(dataset)} Trainings-Zustaenden.", flush=True)
     # λ-Misch-Value-Target-Experiment: mischt das TATSAECHLICH trainierte
@@ -2044,13 +2045,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # Kreuzentropie gemischt (margin_dist.py); ohne das Flag der M1-Verlust.
     if value_head == "margin" and value_target_lambda_by_round is not None:
         train_root_q_frac = dataset.prepare_margin_side_mix(value_target_lambda_by_round)
-        print(f"🧪 Ast M / M1b: Seite der Margin-Kreuzentropie gegen root_q gemischt, λ je Runde "
+        print(f"🧪 Margin-Kopf, Ziel teils aus der Suche: Seiten-Term der Margin-Kreuzentropie "
+              f"gegen root_q gemischt, λ je Runde "
               f"R1..R5 = {value_target_lambda_by_round} (Zeilen ohne root_q: λ=1) -- "
               f"{train_root_q_frac*100:.1f}% der Trainings-Samples haben root_q.")
     elif value_head == "margin":
         train_root_q_frac = None
-        print(f"ℹ️  Ast M: Margin-Kopf ({margin_target}), --value-target-lambda "
-              f"{value_target_lambda} greift NICHT (kein Suchwert im Ziel, par.4j).")
+        print(f"ℹ️  Margin-Kopf ({margin_target}): --value-target-lambda "
+              f"{value_target_lambda} greift NICHT (kein Suchwert im Ziel).")
     elif value_target_lambda_by_round is not None:
         train_root_q_frac = dataset.apply_value_target_lambda_by_round(
             value_target_lambda_by_round, wdl=_lambda_mix_wdl)
@@ -2080,7 +2082,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if val_dataset.margin_eff_final is None:
                 sys.exit("❌ --value-head margin: Val-Datensatz ohne Feld 'margin_eff_final'.")
             val_root_q_frac = val_dataset.prepare_margin_side_mix(value_target_lambda_by_round)
-            print(f"   Val-root_q-Anteil (M1b, Seite gemischt): {val_root_q_frac*100:.1f}%")
+            print(f"   Val-root_q-Anteil (Seiten-Term gemischt): {val_root_q_frac*100:.1f}%")
         elif value_head == "margin":
             val_root_q_frac = None
         elif value_target_lambda_by_round is not None:
@@ -2178,12 +2180,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                   else POINTS_DIST_BINS)
     if effective_points_dist_bins > 0:
         print(f"   Punkte-Kopf   : VERTEILUNG ueber {effective_points_dist_bins} Bins "
-              f"(HL-Gauss sigma={POINTS_DIST_SIGMA} Bin-Breiten, Task #12) -- "
+              f"(HL-Gauss sigma={POINTS_DIST_SIGMA} Bin-Breiten) -- "
               f"Ausgabe bleibt der Erwartungswert")
     print(f"⚙️  Hyperparameter (config.py, ggf. per CLI überschrieben):")
     print(f"   Learning Rate : {effective_lr}" + (f"  (Default {LEARNING_RATE})" if lr is not None else ""))
     print(f"   LR-Schedule   : {lr_schedule}")
-    print(f"   Mondkopf      : {'AN (--moon-head)' if moon_head else 'AUS (K7-Default)'}"
+    print(f"   Mondkopf      : {'AN (--moon-head)' if moon_head else 'AUS (Default)'}"
           + (f", Gewicht {moon_loss_weight}" if moon_head else ""))
     print(f"   Batch Size    : {BATCH_SIZE}")
     print(f"   Value Weight  : {effective_value_weight}  (Sieg/Niederlage, Aux-Signal fuer den Trunk)"
@@ -2191,20 +2193,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     print(f"   Points Weight : {effective_points_weight}  (Punktestand-Prognose, Aux-Signal)"
           + (f"  (Default {POINTS_WEIGHT})" if points_weight is not None else ""))
     if opp_points_head:
-        print(f"   Opp-Punkte-Kopf: AN (Task #28, PREREG_task28_aggression.md) -- "
+        # Task #28, PREREG_task28_aggression.md
+        print(f"   Opp-Punkte-Kopf: AN -- "
               f"Gewicht={effective_points_weight} (=POINTS_WEIGHT-Override), NICHT Teil von val_combined")
     if ranking_loss_weight > 0.0:
-        print(f"   Ranking-Loss  : AN (Task #35b, Geschwister-Q) -- Gewicht={ranking_loss_weight}, "
+        # Task #35b
+        print(f"   Ranking-Loss  : AN (Geschwister-Q) -- Gewicht={ranking_loss_weight}, "
               f"Margin={RANKING_MARGIN}, Top-{RANKING_TOPK}-Geschwister/Zustand, "
               f"NICHT Teil von val_combined (rein additiv, kein neuer Modell-Kopf)")
     if value_head == "wdl":
-        print(f"   Value-Kopf    : WDL (Task #34) -- 2-Logit-Softmax-Klassifikation, "
+        # Task #34
+        print(f"   Value-Kopf    : WDL -- 2-Logit-Softmax-Klassifikation, "
               f"Kreuzentropie auf Sieg/Niederlage-Ziel (`values_wdl`). ACHTUNG: val_combined "
               f"ist damit NICHT gegen einen 'tanh'-Lauf vergleichbar (andere Loss-EINHEIT, "
               f"siehe Kommentar an der current_metric-Stelle) -- Value-Brier-Score (unten) "
               f"ist die arm-uebergreifend vergleichbare Kennzahl.")
     elif value_head == "margin":
-        print(f"   Value-Kopf    : margin (Ast M, par.4j) -- Verteilung ueber "
+        # Ast M, PREREG_entity_value_target.md par.4j
+        print(f"   Value-Kopf    : margin -- Verteilung ueber "
               f"{MARGIN_K_MAX - MARGIN_K_MIN + 1} Bereiche, Ziel {margin_target!r}, "
               f"`value` = 2*V-1 mit V nach Blattwert {margin_leaf_mode!r}; Brier wie beim WDL-Kopf.")
     else:
@@ -2218,10 +2224,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if margin_round_blocks != "none":
         _margin_kwargs["margin_round_blocks"] = margin_round_blocks
         check_round_fields(dataset, val_dataset)
-        _rb_desc = ("A1: Suche liest in R1-R4 den Block der Runde, in R5 den Hauptausgang"
+        # 'leaf' = Arm A1, 'feed' = Arm A2 (par.4k)
+        _rb_desc = ("Suche liest in R1-R4 den Block der Runde, in R5 den Hauptausgang"
                     if margin_round_blocks == "leaf" else
-                    "A2: Hauptausgang liest die vier Rundenverteilungen")
-        print(f"🧪 par.4k: Rundenbloecke R1..R4 '{margin_round_blocks}' ({_rb_desc}), Bloecke auf "
+                    "Hauptausgang liest die vier Rundenverteilungen")
+        print(f"🧪 Margin-Rundenbloecke R1..R4 '{margin_round_blocks}' ({_rb_desc}), Bloecke auf "
               f"abgekoppelten Rumpf-Features, Gewicht value_weight je Block; Runde im "
               f"Flachvektor == rounds geprueft.", flush=True)
     if model_encoder == "entity":
@@ -2244,7 +2251,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # g2-b13: Feldwert fuer jeden Checkpoint dieses Laufs (Epochen-, Zwischen-, End-, Best-Stand).
     _input_rescale_field = INPUT_RESCALE_V1 if input_rescale_v1 else INPUT_RESCALE_NONE
     if input_rescale_v1:
-        print("🧪 g2-b13 Weg B: input_rescale='v1' -- Buchung x 100/12, Kanal 77 / 6, Kanal 78 / 3 "
+        print("🧪 Eingangsskalierung input_rescale='v1' -- Buchung x 100/12, Kanal 77 / 6, Kanal 78 / 3 "
               "im Netz-Graphen (Trunk und Flach-Zweig); m_now und Runde lesen die rohen Werte.",
               flush=True)
 
@@ -2360,7 +2367,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if bool(((_r_all < 1) | (_r_all > 5)).any()):
                 sys.exit("❌ --loss-weighting uncertainty_heads_rounds: Runden ausserhalb 1..5 im "
                          "Trainingssatz.")
-        print(f"   Verlustgewichte: {loss_weighting} (par.4k), Start exp(-s) = "
+        print(f"   Verlustgewichte: {loss_weighting}, Start exp(-s) = "
               f"{ {k: round(v, 4) for k, v in _lw_init.items()} }"
               + (", je Runde s_r = 0" if loss_weights.per_round else ""), flush=True)
     if margin_thresholds:
@@ -2549,16 +2556,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"⚠️  Live-Plot deaktiviert (kein Display?): {e}")
             plot = None
 
-    # Diagnose-Instrumentierung (2026-07-31): alle 100 Batches eine RSS/Commit-
-    # Zeile, MIT flush=True -- falls der Prozess stirbt, bevor der naechste
-    # Puffer-Flush ohnehin faellig waere, steht die letzte Messung trotzdem
-    # in der Log-Datei. Absichtlich unabhaengig vom Encoder (auch im Flach-
-    # Pfad aktiv) fuer eine direkte Vergleichsbasis.
-    # Alle 100 Batches waren 215 Zeilen je Epoche und ueber einen Lauf rund 3.000 --
-    # der Epochen-Verlauf im Manifest deckt den Informationsbedarf jetzt ab
-    # (Nutzer 2026-08-17). Ganz abschalten waere trotzdem falsch: RAM ist in diesem
-    # Projekt Engpass 2, ein Lauf belegt 15-19 GB von 32. 0 = aus.
-    _mem_log_every = int(os.environ.get("MOSAIC_MEM_LOG_EVERY", "2000"))
+    # RSS/Commit stehen seit 2026-12-04 EINMAL je Epoche in der Zeitzeile nach der
+    # Epochenzeile (Nutzer: die Batch-Position interessiert nicht). Vorher je N Batches
+    # (MOSAIC_MEM_LOG_EVERY, entfallen). Ganz weglassen waere falsch: RAM ist in diesem
+    # Projekt Engpass 2, ein Lauf belegt 15-19 GB von 32.
 
     epoch_count_done = 0
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
@@ -2736,6 +2737,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if prefetch_batches:
         print(f"   Prefetch      : {prefetch_batches} Batches im Hintergrund-Thread (--prefetch-batches)")
 
+    # Startpunkt der Epochen DIESES Segments: nach --resume zaehlen nur die hier
+    # gelaufenen Epochen in den Mittelwert der ETA.
+    _t_epochs_start = time.time()
     for epoch in range(start_epoch, epochs):
         epoch_count_done = epoch + 1
         # M1c (par.4j): Stichprobe der Zustaende je Partie fuer den Margin-Wertverlust,
@@ -2744,18 +2748,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if value_head == "margin" and margin_value_subsample_q_by_round is not None:
             _sub_frac = dataset.set_value_subsample_epoch_by_round(
                 margin_value_subsample_q_by_round, epoch, 0 if seed is None else int(seed))
-            print(f"🧪 q je Runde: Epoche {epoch + 1}, Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
+            print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
                   f"Trainingszeilen (R1..R5 = {margin_value_subsample_q_by_round}, "
                   f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
         elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:
             _sub_frac = dataset.set_value_subsample_epoch(
                 float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))
-            print(f"🧪 M1c: Epoche {epoch + 1}, Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
+            print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
                   f"Trainingszeilen (q = {margin_value_subsample_q}, "
                   f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
-            n_batches, epoch, _mem_log_every, _loss_setup,
+            n_batches, epoch, _loss_setup,
             prefetch_batches=prefetch_batches, loader_threads=loader_threads,
         )
         t_loss = _t["t_loss"]
@@ -3052,6 +3056,19 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_history.append(_epoch_entry)
         print(f"Epoche {epoch+1:2d}/{epochs} | Policy Loss: {epoch_ploss:6.2f}{val_p_str} "
               f"| Value: {epoch_vloss:.3f} | Points: {epoch_pointsloss:.3f}{val_r2_str}{val_brier_str}{ranking_str}{margin_str}{avg_str}{plateau_marker}{lr_str}")
+        # Zeit- und Speicherzeile je Epoche. ETA = Restepochen x mittlere Epochendauer
+        # dieses Segments (Training + Validierung; das Speichern der Vorepoche faellt in
+        # die naechste Spanne). Obergrenze: Early Stopping kann frueher enden.
+        _ep_done_seg = epoch + 1 - start_epoch
+        _ep_mean_s = (time.time() - _t_epochs_start) / _ep_done_seg
+        _eta_s = _ep_mean_s * (epochs - (epoch + 1))
+        _eta_str = (f"ETA {_eta_s / 3600:.1f} h, Ende ca. "
+                    f"{datetime.fromtimestamp(time.time() + _eta_s):%d.%m. %H:%M}"
+                    if epoch + 1 < epochs else "letzte Epoche")
+        _mi = _mem_info_gb()
+        _mem_str = f" | RSS {_mi[0]:.2f} GB, Commit {_mi[1]:.2f} GB" if _mi is not None else ""
+        print(f"   ⏱️  Epochendauer {_ep_mean_s / 60:.1f} min (Mittel) | {_eta_str}{_mem_str}",
+              flush=True)
 
         # LR-Schedule-Schritt NACH der Epoche (Standard-PyTorch-Reihenfolge:
         # optimizer.step() viele Male innerhalb der Epoche, scheduler.step()
@@ -3232,17 +3249,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         r2_s = f"{final_value_r2:.4f}" if final_value_r2 is not None else "n/a"
         _head_label = "wdl/BCE, [0,1]-Skala" if value_head == "wdl" else "tanh/MSE, [-1,1]-Skala"
         print(f"  Value Val-Loss:  {final_val_vloss:.4f}  (Val-R²: {r2_s}, {_head_label} -- "
-              f"NUR armintern vergleichbar, Task #34)")
+              f"NUR armintern vergleichbar)")
     if final_value_brier is not None:
         print(f"  Value Brier:     {final_value_brier:.4f}  (P(Sieg) vs. echter Ausgang -- "
-              f"ARM-UEBERGREIFEND vergleichbar, Task #34)")
+              f"ARM-UEBERGREIFEND vergleichbar)")
     if final_val_pointsloss is not None:
         r2_s = f"{final_points_r2:.4f}" if final_points_r2 is not None else "n/a"
         print(f"  Points Val-Loss: {final_val_pointsloss:.4f}  (Val-R²: {r2_s})")
     if final_opp_points_val_loss is not None:
         r2_s = f"{final_opp_points_r2:.4f}" if final_opp_points_r2 is not None else "n/a"
         print(f"  Opp-Punkte Val-Loss: {final_opp_points_val_loss:.4f}  (Val-R²: {r2_s})  "
-              f"(Task #28, NICHT Teil von val_combined)")
+              f"(NICHT Teil von val_combined)")
     print(f"{'─'*55}")
     if stopped_early:
         print(f"  ⏹️  Early Stopping (Policy-Plateau) nach Epoche {len(policy_history)}/{epochs}")
