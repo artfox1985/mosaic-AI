@@ -8,29 +8,51 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
-## 1. UEBERGABE (2026-12-02 spaetabends, Sitzungswechsel vor dem Generationswechsel, Nutzer-Anweisung)
+## 1. UEBERGABE (2026-12-03 abends, Sitzungswechsel per /mosaic-handover, Kontext der Vorsitzung voll)
 
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
-**Namen:** jedes gespeicherte Modell heisst `g1-bXX` (`docs/generation_naming.md`, Zuordnungstabelle der Altnamen).
-**Erzeuger von g2 steht fest:** `g1-b58` (lam03 mit Buchung der offenen Rundenabrechnung, A1, Blattwert E[u], Datei
-`alphazero_g1-b58_leafeu.onnx`), Spec `models/g1-b58.spec.json` (Strafleiste 0, Huelle 1,0). Gegen den M3-Sieger
-`g1-b54` mit Strafleiste 0,3: 91:119 ueber zwei Seeds, Block-z fuer B +2,32; U-Brier in keiner Runde schlechter
-(Stammdatei par.6c Ergebnis).
+**Namen:** jedes gespeicherte Modell heisst `gN-bXX` (`docs/generation_naming.md`); Kennungen vor dem Vergeben greppen,
+nie doppelt (Ast T war vergeben, Tree Reuse heisst Ast U). **g2:** Erzeuger `g1-b58`, Basisarm `g2-b01` (beide Seeds),
+Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelstelle `PREREG_entity_g3_window.md`.
 
-**Stand 2026-12-03 nachmittags (g2 laeuft, der Rest dieses Abschnitts ist der Stand vom 2026-12-02):**
-- g2-b01 beide Seeds fertig (s2 auf der zweiten Maschine; A1 in beiden abgenommen, keine Runde schlechter). Tor gegen g1-b58 GESPIEGELT (SPRT prueft
-  "g1-b58 besser"): H0 in beiden Seeds = g2-b01 nicht unterlegen; gepoolt 151:129 Siege, Block-z +1,43, Margin
-  +2,16 [+0,39; +3,91]. Tessa-Marke H0 in beiden Seeds. Zahlen: `PREREG_entity_g2_window.md` par.9 "Stand beider Seeds".
-- **Dosispruefung ausgewertet** (`PREREG_entity_g2_window.md` par.7b ERGEBNIS, Tessa-Val 150 Dateien): Policy *nicht
-  satt* und datenhungrig (Gegenprobe bestanden); Leseregel "Maske faellt" ERFUELLT (pdose2000 Policy-Val -0,069 in
-  beiden Seeds, Brier R3-R5 nicht schlechter) -> ab dem naechsten Arm kein Traeger-Manifest, g2-b25 freigegeben
-  (zweite Maschine, `tools/chains/entity_g2_b25_remote.md`). Wert-Kurve *offen* (letzte Verdopplung s1 signifikant
-  besser in R3-R5, s2 nicht); Stufe 4.000 Nutzer-Entscheid.
-- R5 x Ego 10+ gemessen: verbessert in beiden Seeds (Nebenbefund R3 x Ego 10+ schlechter, par.9).
-- g2-b25s1 (zweite Maschine, Nutzer-Meldung): Policy-Minimum Epoche 7, Brier-Minimum Epoche 1 -> Kopplung greift,
-  g2-b26s1 auf `g2-b25s1_p_ep7` (Anleitung Schritt 3b), b26 auf beiden Seeds; 2x2-Diagnose Maske x Wertkopf (g2 par.5b) und Paket-Lesepunkt (g3 par.5) registriert. Arena g2-b10s2 gegen g2-b01s2: H0 nach 50 Paaren, 56:44 fuer b10, Block-z +1,41, Margin +0,68 (z +0,37), schwach positiv,
-  nicht signifikant (par.5b). g2-b10s1: unterscheidet sich vom A1-Netz nur im R5-Wert (offline +0,00074), Arena 200 Paare ohne
-  Entscheid, 194:206, Margin +0,135 (z +0,46): kein Signal.
+**LAEUFT auf der Hauptmaschine: NICHTS.** Keine Hintergrundlaeufe, keine Wecker, keine Waechter; die Terminal-Tabs der
+Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
+
+**Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25s1 ist trainiert
+(Policy-Minimum Epoche 7, Brier-Minimum Epoche 1, Nutzer-Meldung). Die Folgekette (A1, Export, Paritaet, Tessa, Tor)
+brach in A1 ab (Umgebungs-Konflikt, behoben in `tools/chains/entity_g2_b25_followup.ps1`, `--train-manifest` auf das
+b01-Manifest desselben Seeds; laut Nutzer hat sich die Maschine evtl. selbst geholfen, Loesung unbekannt). Danach
+Schritt 3b: g2-b26s1 auf `alphazero_g2-b25s1_p_ep7.pth`; b26 laeuft auf BEIDEN Seeds (`tools/chains/entity_g2_b25_remote.md`).
+Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
+
+**Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
+- g2-b01 beide Seeds: gegen g1-b58 nicht unterlegen, Margin +2,16; Tessa-Marke H0 (g2 par.9).
+- Dosispruefung: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (g2 par.7b).
+- **g2-b10** (Rumpf der Policy-Epoche eingefroren, Wert-Hauptkopf samt A1 neu, `round_block_probe.py --retrain-main-head`):
+  s2 gegen das A1-Netz H0 nach 50 Paaren, 56:44, Margin +0,68 (z +0,37); s1 Deckel 200 Paare ohne Entscheid, 194:206,
+  Margin +0,135 (z +0,46), b10s1 unterscheidet sich vom A1-Netz nur im R5-Wert. Beide nicht signifikant; s2 NICHT
+  nachgespielt (Nutzer: *"Nein, so lassen"*). Kosten: b10 ersetzt A1 und kostet je Arm rund 8-9 min mehr (1.065-1.102 s
+  gegen 580-665 s). Schranke fuer die Rueckrichtung (Policy-Minimum vor Brier-Minimum: kein b10) in par.5b.
+- **2x2-Diagnose Maske x Wertkopf-Nachtraining** (b01/b10/b25/b26) registriert, Interaktion in Margin, Diagnose kein
+  Tor (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
+
+**ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
+1. Auf Ergebnisse der zweiten Maschine warten bzw. sie abnehmen, sobald der Nutzer sie uebertraegt: Artefakt
+   `round_block_posttrain_g2-b25s1.json` (Felder `train_manifest`, `val_cache` zeigen die gewaehlte Umgebungsloesung;
+   b26 und s2 sollen dieselbe nehmen), Paritaet, Tessa-Marke und Tor von g2-b25s1, `round_block_probe_g2-b26s1.json`.
+   Eintragen in g2 par.5b (Kopf, Index, STATUS im selben Zug).
+2. Arena g2-b26 gegen g2-b25 (Bauform wie `tools/chains/entity_g2_b10s1.ps1`, Seed 20263101) NUR nach Ruecksprache mit
+   dem Nutzer; danach die Interaktion nach par.5b "2x2-Diagnose" (vorher an zwei Records pruefen, ob gleiche Paarnummer =
+   gleiche Startbedingung).
+3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
+   gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte.
+4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
+   R3-Wiederaufnahme an b19-b22 steht als g3 par.2 Nr. 1 ("noch in g2").
+5. Bestandsfehler, in der Vorsitzung bemerkt und NICHT behoben (vor dem Melden selbst nachpruefen):
+   `tools/booked_paired_ubrier.py:232`, Kommentar `engine/src/lib.rs:2320`, "ein Kern" in `docs/working_rules.md`,
+   Verweis `features.rs:1706`.
+
+**Stand 2026-12-02 (aus der Vorgaenger-Uebergabe, NICHT neu geprueft; Erzeugung g2 und Netz-Audit sind inzwischen gelaufen, g2 par.4 und par.5c):**
 
 **OFFENE FAHRPLANPUNKTE, warten auf den Nutzer** (Nutzer 2026-12-02: *"wir machen noch keinen generationswechsel. es war
 nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):
