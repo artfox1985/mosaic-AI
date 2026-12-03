@@ -65,6 +65,7 @@ pub mod column_build;
 pub mod state;
 pub mod supply;
 pub mod supply_demand;
+mod perspective_invariance;
 pub mod tie_mirror;
 pub mod tiling_solver;
 pub mod tile;
