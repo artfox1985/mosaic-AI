@@ -260,6 +260,119 @@ zwischen zwei Einstellungen; die Staerke steht in par.4c).
 Warmstart vom Erzeuger (nicht kalt; Grund par.2), Rezept wie g1 bis auf den Kopf (Ast M) und die
 Epochenzahl; Auswahl nach Brier, zusaetzlich Epochen-Checkpoints (`--save-epoch-models`).
 
+**Vorbereitet 2026-12-03 (Nutzer: *"bereite mal b01 vor, geh aber davon aus dass nicht alle self plays im data
+ordner dann zu verwenden sind"*), nichts gestartet:** Rezept `models/entity_g2_train.recipe.json` (Klasse `base`,
+wie `entity_margin_booked.recipe.json` lam03booked, geaendert nur Fenster, `--load g1-b58`, Val-Split) und
+Fensterliste per `tools/build_window_entity_g2.py` -> `data/window_entity_g2.txt`: explizite Liste mit Sollzahl je
+Klasse (Abbruch bei Abweichung), 2.600 Dateien = Erzeuger 1.200 (Sockel 400, Schwarm 800), Tessa 1.000 (Sockel 200
+von 250 ohne die 150 Val-Dateien, seed-gezogen, Schwarm 800), v34-b01 400 (je 200 aus value-deviate/value-excursion `-k12`, seed-gezogen).
+Nicht im Fenster: `*-nodev`, `value-plain`, DAgger, v34-Policy-Klassen. Gesetzt als VORSCHLAG, offen beim Nutzer:
+(a) ~~Tessa-Sockel voll 2.500~~ ENTSCHIEDEN (Nutzer 2026-12-03: *"wir nehmen nur 2000 tessa partien"*): 2.000, Fenster
+26.000 Partien; (c) ~~Epochen 4 wie g1~~ ENTSCHIEDEN (Nutzer 2026-12-03: *"g2-b01 mit 8 Epochen, alle anderen Arme mit der Zahl,
+die b01 zeigt (voraussichtlich 4), lr_t_max ueberall fest auf 12"*): g2-b01 trainiert 8 Epochen; die uebrigen Arme der
+Tabelle par.5b bekommen die Epochenzahl des Brier-Minimums von g2-b01 (Epochen-Checkpoints); `lr_t_max` 12 in allen
+Armen, damit die ersten Epochen jedes Arms dieselbe LR-Kurve haben wie g2-b01. Early Stopping (Patience 5, beide
+Koepfe, `train.py`) bleibt an und kann g2-b01 vor Epoche 8 beenden;
+(d) g2-b01 hat ohne A1-Nachtraining keine Rundenbloecke, der Erzeuger spielt mit ihnen (`_leafeu`), fuer das Tor
+par.9 also A1 vorher (A1 ist Standardschritt jedes Arms, Punkt e); (e) ~~Namensregel je Seed gegen Armtabelle~~ ENTSCHIEDEN (Nutzer
+2026-12-03: *"dann machen wir bei gleichem netz aber anderem seed g2-b01s1"*): die Nummern der Tabelle par.5b sind
+Arme, Seeds bekommen das Suffix `s1`/`s2` (`g2-b01s1`, `g2-b01s2`; `docs/generation_naming.md`); das
+A1-Nachtraining ist Standardschritt jedes Arms, `g2-bXXsN` ist das Modell nach A1, der Stand davor heisst
+`g2-bXXsN_p` (Nutzer 2026-12-03: *"ich dachte nachtraining mit a1 ist nun das standardrezept?"*, *"nenn in _p. das
+reicht"*; vorher kurz als eigener Arm g2-b15 gefuehrt, Nutzer ebenfalls 2026-12-03, ersetzt *"nachtraining wird dann g2-b01"*: *"jeder arm bekommt eine b nummer, das nachtraining mit
+den seeds bekommt dann den s suffix. dann bleibt es konsistent"*; `docs/generation_naming.md`). **ENTSCHIEDEN (Nutzer 2026-12-03: *"val split ueber die erzeuger
+partien"*):** Val-Split nach par.6 aus den Erzeuger-Partien, im Rezept 40 Dateien `selfplay_g1-b58-policy_` (val_frac 0,0154 von 2.600); die
+150 Tessa-Val-Dateien bleiben ausserhalb des Fensters als fester externer Val-Satz.
+**Policy-Maske auf dem Schwarm (ENTSCHIEDEN, Nutzer 2026-12-03: *"Ja, ueber Manifest maskieren"*):** das Rezept setzt
+`MOSAIC_IGNORE_POLICY_TARGET_VALID=1`, damit greift die value_only-Markierung `policy_target_valid=false` der
+Schwarm-Records nicht (`corpus_dataset.py:2061`), und die Policy lernte auf allen 26.000 Partien statt wie in par.4
+auf den 6.000 Sockel-Partien (g1 genauso: g1-b03 mit Manifest "jede Fensterdatei traegt", g1-b56 ohne Manifest).
+Korrektur ueber das Traeger-Manifest `data/policy_carrier_manifest_entity_g2.json` (Praefixe der drei Sockel-Klassen,
+`corpus_dataset._is_policy_carrier`); die Datei-Bloecke sind traegeragnostisch, die Maske kommt beim Zusammenfuegen
+(`build_cache_incremental.py:117`, `merge(..., mask_parts=...)`), schon gebaute Bloecke bleiben gueltig. Der Arm g2-b02
+(Sockel ohne Weg C) braucht ein eigenes Manifest mit den `-nodev`-Praefixen.
+**Gegenbefund und Pruefweg (Nutzer 2026-12-03: *"vielleicht war es absicht weil wir draufgekommen sind dass die
+policy nicht wirklich gesaettigt hat"*, dann *"aber das koennen wir uns ja noch immer ansehen mit der verdopplung"*):**
+das Unmaskieren war die b16-Lehre (`PREREG_v35_window.md` Tabelle Zeile 1195-1197: b10 Schwarm als Traeger +6,22,
+b16 alle 1.600 Dateien Traeger +6,63, beide SPRT-Stopp; Zeile 1219-1221: Policy-Val steigt monoton, der Kopf hat mehr
+Kapazitaet als die Traegerdateien fuellen; uebernommen in `PREREG_entity_search_generations.md` Zeile 353-354). Die
+Maske bleibt fuer g2-b01 vorerst gesetzt; ob die Policy auf 6.000 Sockel-Partien satt ist, liest die Verdopplungskurve
+par.7b (Policy getrennt vom Wert). Ist sie nicht satt, ist "Schwarm als Policy-Traeger" der naechste Arm (Rezept ohne
+`MOSAIC_CARRIER_MANIFEST`; nur neues Zusammenfuegen der Bloecke, kein Neubau).
+
+## par.5b Geplante Arme des g2-Trainings (angelegt 2026-12-03; Nutzer: *"leg mir mal bitte alle geplanten g2-b nummern an, damit wir bereits abschaetzen koennen was wir alles zu tun haben in g2"*)
+
+PLAN, nichts davon trainiert. Die Nummern sind eine Vergabe des Koordinators zur Uebersicht; Reihenfolge und Umfang
+entscheidet der Nutzer. Jeder Arm aendert EINE Sache gegen g2-b01 und bekommt seine Regel vor dem Lauf in der
+genannten Quelle. Gesammelt aus Stammdatei par.6c (Wiedervorlagen), par.4m, par.9b R3, Wertziel-Prereg (Schluss),
+diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg").
+
+| Arm | Was sich gegen g2-b01 aendert | Frage | Braucht vorher | Quelle |
+| --- | --- | --- | --- | --- |
+| **g2-b01** | Basis: Fenster par.4 (26.000 Partien), Warmstart vom Erzeuger g1-b58, Wertziel lam03, Epochen-Checkpoints | Kandidat der Generation; Tor und Fortschrittsmarke par.9 | Erzeugung, Netz-Audit (Stammdatei par.6c Nr. 9) | par.5 |
+| g2-b02 | Sockel des Erzeugers ohne Weg C (`policy-nodev`, `policy-dice-v2-r1-nodev`) | bringt Weg C im Sockel etwas (Policy, Wert, Arena)? | 4.000 Partien ohne Weg C | Weg-C-Prereg par.5 |
+| g2-b03 | `value-plain` an Stelle von value-excursion | bringt der Ausflug dem Wertkopf etwas? | Klasse `value-plain` (Arbeitsname; 4.000 Partien auf der zweiten Maschine eingetaktet, Nutzer 2026-12-03) | Weg-C-Prereg par.6 |
+| g2-b04 | `value-plain` an Stelle von value-deviate | bringt Weg C im Schwarm dem Wertkopf etwas? | wie g2-b03 | Weg-C-Prereg par.6 |
+| g2-b05 | Wertziele vor der Abweichstelle maskiert | faellt die gemessene Verschiebung (-3,84 Punkte) ins Gewicht? | Abweichstelle je Partie (Zaehlregel offen) | Weg-C-Prereg par.7 K2 |
+| g2-b06 | ohne die Wuerfel-Klasse | Effekt der Wuerfel-Klasse, auch die Reaktion auf eine ungewohnte Eroeffnung | Arena mit Wuerfel-Seite (ungeprueft) | Stammdatei par.6c, par.8 Nr. 5 |
+| g2-b07 | die aelteste Aera (4.000 Schwarm-Partien von v34-b01, par.4) ERSETZT durch gleich viele Schwarm-Partien des Erzeugers | traegt der Altbestand noch, bei gleicher Menge? | Ersatzpartien des Erzeugers (siehe unten) | par.3, par.8 Nr. 2 |
+| g2-b08, g2-b17, g2-b18 | lambda-Sweep: 0,15 (b08) / 0,5 (b17) / 0,7 (b18), der Punkt 0,3 ist g2-b01; je Stufe ein eigener Arm (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*), Nummern hinten angehaengt, damit b09 bis b16 bleiben | wo liegt das Optimum auf eigenen Partien, und gibt es einen Knick? | - | Stammdatei par.6c |
+| g2-b09 | Beimischung als zerlegte Kreuzentropie gegen `root_win_p` (M5) | besseres Beimischungs-Ziel als `root_q`? | `root_win_p` ist P(Sieg) in den g2-Records | Wertziel-Prereg, Schluss |
+| g2-b10 | Epochen entkoppeln: Rumpf der Policy-besten Epoche eingefroren, Wertkopf samt A1 neu | Policy der spaeten mit Wert der fruehen Epoche? | g2-b01 mit Epochen-Checkpoints | Stammdatei par.6c |
+| g2-b11 | kleinerer Kopf 512 -> 32 -> 111 | ist der Wertkopf zu gross? | - | Stammdatei par.6c |
+| g2-b12 | Abbau der Punkte-Koepfe (M6) | tragen die Punkte-Koepfe noch? | - | Wertziel-Prereg, Schluss |
+| g2-b13 | Skalen-Umbau der Eingaenge (Buchung `/12`, Kanaele 77/78 auf [0, 1]), neuer Cache | schaden schlecht skalierte Eingaenge? | Netz-Audit (1), Cache-Neubau | Stammdatei par.6c |
+| g2-b14 | Chip-Gedaechtnis C im Netzeingang (`MOSAIC_CHIP_MEMORY_FEATURES`) | hilft das Gedaechtnis ueber verdeckte und verbrauchte Chips? | Cache mit den Feldern | Stammdatei par.4m |
+| ~~g2-b15~~ | ENTFALLEN (Nutzer 2026-12-03): A1 ist Standardschritt jedes Arms (par.5 Punkt e). Die Frage "Rundenbloecke als Blattwert auch in g2" wird zur Abnahme innerhalb jedes Arms: `_p` gegen das Modell nach A1, Brier je Runde, Regel wie Wertziel par.10.36 (keine Runde schlechter). Nummer bleibt frei | - | - | Stammdatei par.6c |
+| g2-b16 | S1: Netz legt die Steine (rund 467 Aktionen), eigener Strang parallel | kann das Netz das Tiling uebernehmen? | Tiling-Felder der g2-Records, neue Caches | Netz-Tiling par.4i, Stammdatei par.9b R3 |
+
+**Ohne eigene Nummer, aber Arbeit in g2:**
+- Verdopplungskurve par.7b: Stufen 1.000 / 2.000 / 4.000 (ggf. 8.000) neue Partien, je 2 Epochen, je 2 Seeds, also
+  6 bis 8 kurze Trainings, getrennt gelesen fuer Policy und Wert.
+- Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
+  Wirkungs-Inventur; die Eingangs-Inventur ist erledigt.
+- M4: Blattwert P(Sieg) gegen E[u], eine Arena, kein Training (Stammdatei par.6c).
+- Tor gegen den Erzeuger und Fortschrittsmarke gegen Tessa (par.9); Arena "volle gegen halbe Menge" nur, wenn die
+  Offline-Kurve knapp ist (par.7b Nr. 5).
+
+**Umfang (ZAEHLUNG aus der Tabelle, keine Zeitschaetzung):** 17 Arme (g2-b01 bis g2-b18 ohne das entfallene b15; die lambda-Punkte sind b08, b17, b18). Bei 2 Seeds je Arm sind
+das 34 Trainings, jedes mit A1 als Standardschritt, davon g2-b16 ein eigener Strang; dazu 6 bis 8 kurze Trainings der Verdopplungskurve.
+Eine gemessene Dauer fuer ein Training der Entity-Linie auf einem Fenster dieser Groesse wurde in
+`docs/measured_runtimes.md` nicht gefunden; ohne sie gibt es hier keine Stundenzahl. Neue Partien brauchen g2-b02
+(4.000, entschieden) und g2-b03/b04 (`value-plain`, auf der zweiten Maschine eingetaktet). Nicht jeder Arm braucht eine Arena: offline entscheidbar
+sind nach heutigem Stand g2-b08 bis g2-b13, g2-b17 und g2-b18 (Brier, U-Brier, Policy-Fehler je Runde), eine Arena ist
+vorgesehen fuer g2-b01, g2-b02, g2-b06, g2-b14, g2-b16 und bei einem Unterschied fuer g2-b03 bis g2-b05 und g2-b07.
+
+**Seeds: ENTSCHIEDEN (Nutzer 2026-12-03: *"Ueberall 2 Seeds"*).** Jeder Arm der Tabelle laeuft mit 2
+Trainings-Seeds, auch die Punkte des lambda-Sweeps und die Kopf-Arme auf eingefrorenem Rumpf. Die vom Koordinator
+vorgeschlagene Staffelung (ein Seed zuerst, zweiter nach Regel) ist damit verworfen. Grund fuer 2 Seeds (gelesen):
+der Seed bewegt die Metrik 4- bis 6-mal staerker als jeder Knopf (CLAUDE.md, Abschnitt Irrtumskosten), die
+Seed-Streuung des Brier je Runde liegt bei 0,001 bis 0,0025 (Wertziel par.10.33).
+
+**Zu g2-b07 (Nutzer 2026-12-03: *"koennen wir sauber kompensieren, mit zusaetzlichen schwarm partien aus der
+erzeugung. die brauchen wir sowieso fuer die excursion frage"*):** der Arm laesst die v34-Partien nicht ersatzlos
+weg, sondern tauscht sie gegen gleich viele Schwarm-Partien des Erzeugers; damit misst er die Aera und nicht die
+Menge. Als Ersatz dienen die normalen Schwarm-Partien, die fuer g2-b03/b04 ohnehin erzeugt werden (Arbeitsname
+`value-plain`, zweite Maschine). Weil jeder Arm ein eigenes Training ist, koennen dieselben Partien in g2-b03,
+g2-b04 und g2-b07 jeweils einen anderen Block ersetzen; eigene Partien nur fuer g2-b07 braucht es nicht. Menge
+(Nutzer 2026-12-03: *"auf der zweiten maschine laufen alle g1 schwarm partien + 4000 plain schwarm partien"*):
+4.000, das reicht fuer jeden der drei Arme. Mitzulesen
+(HERLEITUNG): die v34-Partien sind value-deviate und value-excursion, je 2.000 (Lesart par.4), der Ersatz ist
+normales Spiel; g2-b07 aendert also Aera UND Klassenart. Trennen laesst sich das ueber g2-b03 und g2-b04: zeigen
+beide, dass die Klassenart nichts ausmacht, ist g2-b07 ein reiner Aera-Test. Die strenge Fassung (Ersatz durch je
+2.000 value-deviate und value-excursion des Erzeugers) wuerde 4.000 weitere Partien kosten und ist nicht geplant.
+
+**Zu g2-b08, g2-b17, g2-b18 (Nutzer 2026-12-03: *"b08 auch mit einem lambda sweep?"*, auf den Vorschlag des Koordinators *"ja"*):**
+vier Punkte 0,15 / 0,3 / 0,5 / 0,7 statt des Paars 0,3 gegen 0,5. Grund: die Reihe 0,7 / 0,5 / 0,3 war auf dem
+Tessa-Korpus monoton und am Rand offen (Stammdatei par.6c), auf eigenen Partien kann sich das Optimum in beide
+Richtungen verschieben, und zwei Punkte zeigen eine Richtung, aber keinen Knick. Drei zusaetzliche Arme, je 2
+Seeds. Offline entscheidbar (Brier und U-Brier je Runde gegen den reinen Ausgang). Kein Punkt bei 0 (HERLEITUNG:
+dort lernt der Kopf nur den eigenen Suchwert und kann sich selbst bestaetigen). Regel vor dem Lauf festzulegen.
+
+**Abhaengigkeiten, die die Reihenfolge festlegen (HERLEITUNG):** g2-b13 und g2-b14 aendern den Cache; faellt einer
+positiv aus, laufen spaetere Arme auf dem neuen Cache, also zuerst. g2-b10 braucht den Checkpoint von
+g2-b01. Die Fenster-Arme g2-b02 bis g2-b07 sind voneinander unabhaengig.
+
 ## par.6 Validierung
 
 - **Fester externer Val-Satz** fuer den Vergleich ueber Generationen: die 150 Tessa-Val-Dateien des
@@ -405,115 +518,12 @@ Abnahmen (Treffer gegen S0, gespiegelte Arena "nicht deutlich schlechter") begle
    spielenden Seite auf eine ungewohnte Eroeffnung des Gegners (im v35-Vorlauf: KL der G-Seite +16 %, signifikant;
    neue Stellungen nicht eindeutig, `PREREG_asymmetric_selfplay.md` par.5d3a/b). Aufteilung im Rezept 2.000 policy /
    2.000 Wuerfel (ENTSCHIEDEN, Nutzer 2026-12-02: *"ja, 2000/2000 passt"*); der Effekt wird im g2-Training gemessen (Wiedervorlage Stammdatei par.6c).
-6. **WIEDERVORLAGE g2-Training: tragen value-deviate und value-excursion fuer den Wertkopf der Entity-Linie?**
-   (Nutzer 2026-12-02: *"kannst du abschaetzen ob value-deviate und value-excursion gemessen nuetzlich sind fuer
-   unseren value head des entity netzes ... wenn nicht koennen wir sie auch weglassen"*, dann *"trag es zur
-   wiedervorlage in g2 ein. dort schauen wir es uns an"*). Nichts gebaut; die Erzeugung laeuft mit beiden Klassen
-   wie in par.4.
-   **NICHT ENTSCHIEDEN (Nutzer 2026-12-02, spaeter am Abend):** auf die Frage *"also weg c fuer den sockel ist gut
-   und exkurs fuer den schwarm nehmen wir auch gerne"* folgte *"ich hab nicht entschieden, es war eine frage. ich
-   wuerd den nutzen auch gerne irgendwo gemessen sehen"*. Die Wiedervorlage umfasst damit DREI Dinge: Weg C im
-   Sockel (`deviate_prob` 1,0 in den Klassen `policy` und `policy-dice-v2-r1`,
-   `models/entity_g2_generation.recipe.json`), value-deviate im Schwarm, value-excursion im Schwarm. Gemessen ist
-   davon nur (a) oben, in der 2D-Linie; fuer Weg C im Sockel wurde kein Arm mit gegen ohne gefunden (b10/b16 der
-   v35 aendern die Traegermenge, nicht Weg C).
-   **Zu Weg C im Sockel, ungemessen (HERLEITUNG):** bei Weg C in JEDER Sockel-Partie (KataGo: 5 % der Partien,
-   `PREREG_start_position_seeding.md` par.9c) gehoert der Ausgang zu einer Partie mit einem Nicht-Suchzug, die
-   Wertziele vor der Abweichstelle sind gegen die abweichende Seite verschoben. Am Bestand ist das NICHT ablesbar:
-   die abweichende Seite steht nur in der Log-Zeile `[deviate]` (`engine/src/self_play.rs`, eprintln im
-   Abweich-Zweig), nicht im Record, und gespeicherte Logs mit dieser Zeile wurden im Baum nicht gefunden.
-   **Seit 2026-12-02 23:39 werden die Zeilen der laufenden Sockel-Erzeugung gesichert:**
-   `logs/entity_g2_sockel_deviate_lines.txt` (aus dem Terminal-Tab der Erzeugung gelesen, Stichprobe, Stand beim
-   ersten Blick 774 Zeilen der Klasse `policy`). Zuordnung zur Partie geprueft an vier Werten der Datei:
-   Chunk-Seed = Klassen-Seed 20272000 + Chunk-Nummer, Partie-Seed = Chunk-Seed + g * 0x9E3779B97F4A7C15 modulo
-   2^64 (`engine/src/self_play.rs:8579`; gefunden: 20272000, 20272001, 11400714819343470485 = g 1,
-   4354685564957117354 = g 2). UNGEPRUEFT: dass die `game_id` der Records Chunk und g so traegt (Muster
-   `_c<chunk>_g<idx>` laut `tools/probes/swarm_move_agreement.py`), kein Record geoeffnet, weil die Erzeugung lief.
-   Nachtrag 23:50: ein Record geoeffnet (Nutzer: *"kannst auch parallel auswerten"*, *"das ist nur self play
-   erzeugung"*). Die `game_id` endet auf `_c<chunk>_g<nr>` mit g ab 1, der Partie-Index der Seed-Formel ist also
-   g - 1; Gegenprobe an Partie c0_g1 (Seed 20272000, Zeile `move=4 player=1 legal=93`): der vierte Drafting-Record
-   nach den zwei Startsetzungen hat Spieler 1 und 93 Aktionen.
-   **Messung (i), Fassung VOR dem Lauf (2026-12-02, Lesart des Koordinators, vom Nutzer nicht eigens bestaetigt):**
-   Sonde `tools/probes/deviate_side_margin_probe.py`, Artefakt
-   `evaluations/artifacts/g2_sockel_deviate_side_margin.json`. Grundmenge: Partien der Klasse `policy` der
-   laufenden g2-Erzeugung (`data/selfplay_g1-b58-policy_*.pkl`), die zum Zeitpunkt des Laufs fertig sind UND eine
-   gesicherte `[deviate]`-Zeile haben. Einheit Punkte je Partie, Endstand `scores_unclamped`. Messgroesse D =
-   Mittel von (Punkte der abweichenden Seite minus Punkte der anderen); weil die abweichende Seite mit dem Sitz
-   zusammenhaengen kann, entscheidet die sitzbereinigte Fassung D_adj = (Mittel(m0 | Brett 0 weicht ab) minus
-   Mittel(m0 | Brett 1 weicht ab)) / 2 mit m0 = Punkte Brett 0 minus Brett 1. CI: Datei-Bootstrap (10 Partien je
-   Datei). Mitberichtet: Siegquote der abweichenden Seite, D je Runde der Abweichung, Zuordnungskontrolle (Anteil
-   der Zeilen, bei denen Spieler und Aktionszahl am berechneten Record stimmen). **Leseregel:** CI von D_adj
-   schliesst 0 ein = keine messbare Verschiebung bei diesem n; CI ganz unter 0 = Verschiebung vorhanden, ihre
-   Groesse sind die Kosten EINES Abweichzugs; CI ganz unter -3 Punkte (Schwelle wie par.7d) = spricht fuer eine
-   kleinere Weg-C-Rate im Sockel oder das Maskieren der Wertziele vor der Abweichstelle (Nutzer-Entscheid). Die
-   Messung sagt nichts ueber den NUTZEN von Weg C, nur ueber diese eine Nebenwirkung.
-   **Ergebnis Messung (i) (2026-12-02, Koordinator; Artefakt `g2_sockel_deviate_side_margin.json`, 12 s neben
-   der laufenden Erzeugung):** n = 774 Partien (die ersten 800 fertigen der Klasse `policy`, 26 ohne gesicherte
-   Zeile), 80 Dateien, Einheit Punkte je Partie. Abweichende Seite Brett 0 in 390, Brett 1 in 384 Partien.
-   **D_adj = -3,84 [-5,27; -2,32]**, unbereinigt D = -3,84 [-5,27; -2,27]; Siegquote der abweichenden Seite
-   43,5 % [39,7; 47,4]. Je Runde der Abweichung (ohne CI): R1 -2,88 (n 348), R2 -4,99 (n 222), R3 -3,84 (n 139),
-   R4 -5,15 (n 65); mittlerer Halbzug der Abweichung 36,9. **Nach der Leseregel: Verschiebung vorhanden (CI ganz
-   unter 0), die scharfe Schwelle -3 ist nicht erreicht (obere Grenze -2,32).** Ein Abweichzug kostet die
-   abweichende Seite also rund 4 Punkte Endstand; die Wertziele aller Stellungen davor tragen das. Zuordnung: die
-   Kontrolle "Spieler und Aktionszahl am `move`-ten Drafting-Record" trifft 557 von 774; in drei nachgesehenen
-   Fehlfaellen steht der passende Record (Spieler, Aktionszahl) eine Position daneben, die Zaehlregel der Kontrolle
-   ist also ungenau, nicht die Seed-Zuordnung (die Seite kommt aus der Log-Zeile, nicht aus der Kontrolle).
-   Gemessen ist eine NEBENWIRKUNG, kein Nutzen.
-   **Massstab des Nutzers (2026-12-02): *"ziel waere wenn weg c oder eine abweichung von der normalen policy sockel
-   gefahren wird, auch nachweisbar einen nutzen bringt. nur weil es fancy ist brauchen wir es nicht einbauen"*.**
-   Der Nachweis steht aus; er braucht Messvorschlag (iii) unten (Sockel ohne Weg C als Vergleichsarm).
-   **ENTSCHIEDEN (Nutzer 2026-12-02: *"ok, also doch noch 4000 zusaetzlich, 2000 normale und 2000 wuerfel ohne
-   weg c. gut gut. dann haben wir wirklich genug puffer fuer die verdopplungsanalyse von policy und value head"*):**
-   zwei Vergleichsklassen ohne Weg C werden erzeugt, `policy-nodev` und `policy-dice-v2-r1-nodev`, je 2.000
-   Partien, Rezept `models/entity_g2_generation_no_deviate.recipe.json` (alles wie die Sockel-Klassen des
-   Ausgangsrezepts, einziger Unterschied `deviate_prob` 0,0; eigene Seeds 20275000 und 20275500, damit die Klassen
-   in den Verdopplungskurven par.7b auch GEMEINSAM mit dem Weg-C-Sockel im Fenster liegen koennen). Eigene
-   Rezeptdatei, weil die laufende Sockel-Kette das Ausgangsrezept je Klasse neu liest. Nicht gestartet; Start nach
-   dem Sockel und nur auf Freigabe des Nutzers. Kosten (HOCHRECHNUNG aus den Dateinamen der laufenden Klasse
-   `policy`: 800 Partien zwischen 23:03 und 23:40): rund anderthalb Stunden je 2.000 Partien fuer `policy-nodev`;
-   fuer die Wuerfel-Klasse liegt aus diesem Lauf noch keine Zahl vor. Die Auswertung (Fenster mit Weg-C-Sockel
-   gegen Fenster mit Sockel ohne Weg C, gleich gross, 2 Seeds; Policy-Fehler und Brier je Runde auf dem festen
-   Val-Satz, bei Unterschied eine Arena) bekommt ihre Regel VOR dem Training. Mitzulesen: die 2.000
-   Tessa-Sockel-Partien sind in beiden Armen dieselben und mit Weg C gespielt (`PREREG_v35_window.md` par.18); beim
-   Wertkopf ist der Tausch duenn (4.000 von 26.000 Partien mit Wertziel).
-   **Messvorschlaege fuer Weg C im Sockel (nicht gebaut, Regeln vor dem Lauf):** (i) Verschiebung: Margin der
-   abweichenden Seite gegen die andere, je Partie, aus den `[deviate]`-Zeilen einer Erzeugung plus den Records
-   (braucht die gesicherte Ausgabe des Laufs oder ein Record-Feld); (ii) Streuung, wofuer Weg C gebaut ist: Zahl
-   verschiedener (Runde, Brettmaske)-Zustaende mit gegen ohne Weg C, je 200 Partien gleicher Seeds (Bauform der
-   Vielfaltssonde in `PREREG_v33_window.md`); (iii) Nutzen: Sockel-Partien ohne Weg C nachliefern und gleich
-   grosse Fenster trainieren, wie beim Schwarm unten.
-   **Lage (gelesen 2026-12-02):** fuer die Entity-Linie keine Messung mit gegen ohne die Klassen gefunden (Suche
-   ueber die Entity-Preregs; das g1-Fenster enthaelt 8.000 v34-Schwarm-Partien, par.4, aber kein Training ohne sie).
-   Fuer die 2D-Linie: (a) Fenster ohne die Ausflug-Klasse, Arena gegen den Arm mit Klasse, Seed 1 77:83, Seed 2
-   26:44 (McNemar p 0,035), Verdikt dort "die Ausflug-Klasse traegt" (`PREREG_v28_window.md` par.10,
-   Arme v28-b03/b04); (b) mehr frischer Schwarm 411:389 gepoolt ueber 2 Seeds, "kein Hebel"
-   (`PREREG_v33_window.md` par.6d); (c) Lernzuwachs des Wertkopfs je Klasse, keine Klasse mit CI ueber 0,
-   Punktschaetzer excursion +0,0012, deviate +0,0008 (`PREREG_v35_window.md` par.11, Leseregel M2b); (d) fuer
-   value-deviate allein keine eigene Ablation gefunden (Suche ueber die Fenster-Preregs v25-v35; eine leere Suche
-   ist kein Abwesenheitsbeleg).
-   **Was sich seit der Entstehung der Klassen geaendert hat:** der Schwarm bleibt bei @400 (par.4c: @100 spielt
-   deutlich schwaecher), kostet je Partie also so viel wie eine normale Partie. Die Frage ist damit "abweichen oder
-   normal spielen", nicht "Schwarm oder nichts".
-   **Nutzer 2026-12-02 (nach dem Entscheid zu den Klassen ohne Weg C): *"dann koennen wir uns also sauber
-   anschauen was weg c wirklich in der arena bringt. aehnliches auch fuer die excursion klasse des value heads"*.**
-   Gewollt ist damit derselbe Nachweis fuer value-excursion: eine Vergleichsklasse normaler Schwarm-Partien
-   (value_only, main 400, keine Abweichung, kein Ausflug) und der Fenstervergleich mit Arena, nicht mehr nur
-   bedingt auf die Verdopplungskurve. VORSCHLAG des Koordinators, nicht bestaetigt: EINE Klasse `value-plain` mit
-   4.000 Partien des Erzeugers g1-b58 dient als Ersatz fuer value-excursion UND fuer value-deviate (je ein
-   Fenster, in dem sie eine der beiden Klassen ersetzt). Noch kein Rezept geschrieben: offen sind die Menge, die
-   Maschine (der Schwarm laeuft auf der zweiten) und die Seeds; die Klasse kommt in eine eigene Rezeptdatei, weil
-   die bestehenden von laufenden bzw. wartenden Ketten gelesen werden.
-   **Messvorschlag (HERLEITUNG, Regeln vor dem Lauf festzulegen):** an die Verdopplungskurve par.7b haengen. Ist
-   die Kurve satt: nichts tun, Klassen bleiben. Ist sie nicht satt: die Nachlieferung als NORMALE Schwarm-Partien
-   erzeugen (argmax, keine Abweichung, kein Ausflug, value_only), 4.000 je zu pruefender Klasse (die Klassen sind
-   je Quelle 4.000 Partien, `models/entity_g2_tessa.recipe.json`), und gleich grosse Fenster vergleichen: normale
-   Partien gegen value-deviate bzw. value-excursion an ihrer Stelle, je 2 Seeds, Brier und U-Brier je Runde auf dem
-   festen Val-Satz. Die Extra-Partien sind zugleich Volumen. Ein Arm, der eine Klasse nur weglaesst, misst Klasse
-   und Menge zugleich und taugt nicht. Aufloesung: Seed-Streuung des Brier je Runde 0,001 bis 0,0025 (Wertziel
-   par.10.33) gegen Klassen-Punktschaetzer um 0,001 in (c); ein Tausch von deutlich weniger als 4.000 Partien waere
-   vermutlich nicht aufloesbar. Variante ohne Extra-Partien: Fenster ohne value-deviate gegen Fenster ohne
-   value-excursion (gleich gross); sie sagt nur, welche der beiden mehr traegt, nicht, ob eine besser ist als
-   normales Spiel.
+6. **Weg C im Sockel, value-deviate und value-excursion: tragen sie?** AUSGELAGERT am 2026-12-03 (Nutzer: *"splitte
+   die weg c und excursion frage evtl. in eine eigene prereg"*) nach
+   `PREREG_entity_deviation_excursion_benefit.md`: dort Lage, die Messung der Nebenwirkung (abweichende Seite -3,84
+   Punkte je Partie, n 774), der Entscheid zu den Vergleichsklassen ohne Weg C (2 x 2.000 Partien, Rezept
+   `models/entity_g2_generation_no_deviate.recipe.json`) und die geplanten Fenstervergleiche. Nichts davon ist fuer
+   das Fenster entschieden; die Erzeugung laeuft mit dem Bestand aus par.4.
 
 ## par.9 Entscheidungsmetrik der Generation
 

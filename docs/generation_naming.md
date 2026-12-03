@@ -294,7 +294,7 @@ Nutzer, woertlich: *"Es wird jedes trainierte/gespeicherte Modell mit dem suffix
 
 * **Jedes trainierte oder gespeicherte Modell der Entity-Linie heisst `gN-bXX`**, fortlaufend in der
   Reihenfolge der Ausfuehrung, ohne Praefix und ohne Parameter im Namen (kein `entity-`, kein
-  `lam03`, kein `-s1`). Dateien `models/alphazero_gN-bXX*.pth/.onnx`, Manifest
+  `lam03`, kein `-s1`; ab g2 Seed-Suffix `sN`, Abschnitt unten). Dateien `models/alphazero_gN-bXX*.pth/.onnx`, Manifest
   `manifest_train_gN-bXX_*.json`. `gN` ist das Fenster, auf dem trainiert wurde (Regel oben: das
   g1-Fenster traegt Tessa- und v34-Partien, alles darauf Trainierte ist `g1-bXX`).
 * **Auch ein Nachtraining ist ein eigenes Modell** und bekommt eine eigene Nummer (A1 auf `g1-b55` =
@@ -350,3 +350,33 @@ Danach, ohne Altnamen (Buchung der offenen Rundenabrechnung, Stammdatei par.6c):
 
 Lesehilfe zu den alten Namen: `g1-b03` ist das Netz der ersten Entity-Generation ("g1"), `g1-b04`
 "g1k", `g1-b54` (vorher `lam03a1-s2`) der Erzeuger-Kandidat fuer g2 nach M3.
+
+## Self-Play-Klasse der Wuerfel-Eroeffnung heisst `-dice` (Nutzer-Anweisung 2026-12-03)
+
+Nutzer: *"kleine namenskonvention fuer das naechste selfplay: -dice-v2-r1 wird nur zu -dice-"*. Ab der naechsten
+Erzeugung heisst die Klasse mit der Wuerfel-Eroeffnung (`PREREG_asymmetric_selfplay.md` par.5d ff., Wuerfel nur
+Runde 1) `policy-dice` statt `policy-dice-v2-r1`, die Vergleichsklasse ohne Weg C entsprechend `policy-dice-nodev`;
+Dateien `selfplay_<Erzeuger>-policy-dice_*`. Der Code wertet den Klassennamen nicht aus (geprueft 2026-12-03, Grep
+ueber `*.py`, `*.rs`, `*.ps1`, `*.sh`: Treffer nur in Kommentaren, Ketten, Tests und Fensterlisten); das Verhalten
+steht in der Rezeptklasse. **Nicht umbenannt** werden schon erzeugte Partien und die Rezepte, aus denen sie stammen
+(`selfplay_g1-b58-policy-dice-v2-r1_*`, `models/entity_g2_generation*.recipe.json`), wie bei der Modell-Umbenennung
+oben.
+
+## Seeds desselben Arms: Suffix `sN` (Nutzer-Anweisung 2026-12-03, ab g2)
+
+Nutzer: *"dann machen wir bei gleichem netz aber anderem seed g2-b01s1"*. Ab g2 bekommt ein ARM (gleiches Netz,
+gleiches Rezept, gleiches Fenster) EINE Nummer `gN-bXX`; seine Trainings-Seeds unterscheiden sich nur am Suffix:
+`g2-b01s1`, `g2-b01s2` (Seed 1 bzw. 2, ohne Bindestrich). Die Nummern folgen damit der Armtabelle
+`PREREG_entity_g2_window.md` par.5b. Das ersetzt fuer Seeds die Regel "jedes gespeicherte Modell eine eigene
+fortlaufende Nummer" (in g1: Seed 1 = `g1-b55`, Seed 2 = `g1-b56`) und die Vorgabe "kein `-s1` im Namen"; g1 wird
+nicht umbenannt. **Neu gefasst am selben Tag** (Nutzer 2026-12-03: *"jeder arm bekommt eine b nummer, das
+nachtraining mit den seeds bekommt dann den s suffix. dann bleibt es konsistent"*; ersetzt *"nachtraining wird dann
+g2-b01"*): das A1-Nachtraining ist Teil des Standardrezepts jedes Arms (Training auf dem Fenster, dann A1), kein
+eigener Arm. `gN-bXXsN` ist das FERTIGE Modell nach A1; der Seed gilt fuer die ganze Kette. Der Checkpoint vor A1
+ist ein Zwischenstand mit Datei-Suffix `_p` (Nutzer 2026-12-03: *"nenn in _p. das reicht"*), z.B.
+`alphazero_g2-b01s1_p.pth`, wie `_epN` keine eigene Nummer. Jedes Modell traegt das Seed-Suffix, auch wenn ein Arm
+nur einen Seed hat; ein Name ohne `sN` bezeichnet den Arm als Ganzes, kein Modell. (Abweichung von g1: dort bekam
+A1 eine eigene Nummer, A1 auf `g1-b55` = `g1-b57`.) Stufen eines Sweeps sind eigene Arme mit
+eigener Nummer, keine Buchstaben (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*): lambda 0,15 /
+0,5 / 0,7 = `g2-b08` / `g2-b17` / `g2-b18`, hinten angehaengt, damit die schon vergebenen Nummern bleiben. Gepruefte Stelle: kein Regex in `tools/`, `engine/py/`, `train.py`, `self_play.py`,
+`server.py` zerlegt Modellnamen nach `bXX` (Grep 2026-12-03, nicht erschoepfend fuer Rust).

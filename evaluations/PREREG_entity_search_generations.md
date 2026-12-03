@@ -679,7 +679,8 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
 - **Pruefkanaele fuer Eingaenge und Ziele des Netzes = Fahrplan Nr. 9 "Netz-Audit"** (Nutzer 2026-12-02: *"so
   eintakten und notieren"*, *"spaeter: Invarianz-Tests und Konstanten-Abgleich ist mir zu unpraezise"*; Anlass: die
   Buchungs-Skala wurde zufaellig gefunden, symmetrische Defekte sieht keine Arena). Alle Pruefungen laufen auf dem
-  g1-Cache (gebucht, Breite 890) bzw. dem Erzeuger g1-b58, VOR dem g2-Training; jede schreibt ein Artefakt.
+  g1-Cache (gebucht, Breite 890) bzw. dem Erzeuger g1-b58, ausser (3) auf g2-Partien (unten), VOR dem g2-Training;
+  jede schreibt ein Artefakt.
   (1) **Eingangs-Inventur mit Konstanten-Abgleich** (`tools/probes/input_range_survey.py`): je Flachspalte und
   Ebenen-Kanal min/max/Std/p1/p99/Anteil != 0, Flags konstant/klein/gross/binaer. Konstanten-Abgleich als Teil davon:
   je Normierungskonstante im Merkmalscode (`/100`, `/5`, `/10` ...) das Regelmaximum aus `docs/engine_manual.md` und
@@ -708,6 +709,10 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   (`pending_settlement_deductions_from_json`); Z3 Policy-Ziele: Summe 1 (Toleranz 1e-4), Masse auf illegalen Zuegen 0,
   Entropie je Knotenart und Runde, Anteil `policy_target_valid` False je Klasse gegen das Rezept. Jede Abweichung
   wird einzeln gelistet (Partie, Zug, Feld).
+  **Grundmenge geaendert (Nutzer 2026-12-03: *"Ja, auf g2-Partien"*):** Z1-Z3 laufen NICHT auf dem g1-Cache, sondern
+  auf 200 Partien aus `data/window_entity_g2.txt` (Fenster von g2-b01, `tools/build_window_entity_g2.py`), denn
+  deren Records schreibt der neue Motor (Buchung, Tiling-Felder, Weg C), und auf ihnen trainiert g2-b01. Erst
+  moeglich, wenn das Fenster vollstaendig gebaut ist.
   (4) **Perspektiv-Test des Kodierers** (Rust-Test, braucht einen Build ausserhalb einer Messung): fuer 200 Zufalls-
   Stellungen (Muster `random_full_game_states`, `margin_booked.rs:245`) liefert `state_to_features_direct` bitgleiche Flachvektoren und Ebenen, wenn die
   beiden Spielerbretter samt Punktestand und Startspielerstein getauscht und `current_player` umgedreht wird (der
@@ -725,7 +730,8 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Gegner, der mit Wuerfel-Eroeffnung spielt, Margin je Partie (Arena-Bau mit Wuerfel-Seite zu pruefen; heute nur im
   Self-Play verdrahtet, UNGEPRUEFT fuer paired_gating). Danach Wuerfel-Anteil des Fensters festlegen; die erzeugten
   Partien lassen sich herunterschneiden.
-- lambda auf den g2-Daten nachpruefen, kleines Paar 0,3 gegen 0,5, 2 Seeds. Grund (HERLEITUNG): ist
+- lambda auf den g2-Daten nachpruefen, als Sweep 0,15 / 0,3 / 0,5 / 0,7, je 2 Seeds (Nutzer 2026-12-03, ersetzt
+  das kleine Paar 0,3 gegen 0,5; Arme g2-b08, g2-b17, g2-b18, `PREREG_entity_g2_window.md` par.5b). Grund (HERLEITUNG): ist
   lambda wie in Wertziel par.4e das Gewicht des Ausgangs, heisst 0,3 viel Gewicht auf dem Suchwert; auf
   dem Tessa-Korpus lehrte die Suche eines staerkeren Spielers, im Self-Play die eigene, und der Kopf kann
   sich damit selbst bestaetigen.
@@ -744,9 +750,12 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   (2) **Kleinerer Kopf als Gegenprobe:** Hauptkopf und Bloecke 512 -> 32 -> 111 statt 64. Gleich gut = der Kopf war
   zu gross; schlechter = nicht. Regeln vor dem Lauf in `PREREG_entity_value_target.md` festlegen.
 - Tragen Weg C im Sockel, value-deviate und value-excursion in der Entity-Linie? (Nutzer 2026-12-02: *"trag es zur
-  wiedervorlage in g2 ein. dort schauen wir es uns an"*). Lage und Messvorschlag: `PREREG_entity_g2_window.md`
-  par.8 Nr. 6. Erst nach der Verdopplungskurve (dort par.7b) ansehen. Nichts davon ist entschieden; der
-  Nutzer will den Nutzen gemessen sehen (dort auch Weg C im Sockel).
+  wiedervorlage in g2 ein. dort schauen wir es uns an"*). Eigene Prereg seit 2026-12-03:
+  `PREREG_entity_deviation_excursion_benefit.md` (Nebenwirkung gemessen, Vergleichsklassen ohne Weg C entschieden,
+  Fenstervergleiche g2-b02 bis g2-b05 geplant). Nichts davon ist fuer das Fenster entschieden; der Nutzer will den
+  Nutzen gemessen sehen.
+- Uebersicht aller geplanten Arme des g2-Trainings mit Nummern g2-b01 bis g2-b18: `PREREG_entity_g2_window.md`
+  par.5b.
 - Offline nicht sichtbar (Wertziel par.4l Grenze (c)): ein kalibrierter R1-Wert ist weniger extrem, die
   Geschwister liegen enger, die Suche folgt in Runde 1 staerker dem Prior. Im M3-Bericht deshalb die
   Kennzahlen der Runde 1 (Plattenwahl, Platzierungspunkte) eigens ausweisen, falls der Kandidat A1 traegt.
