@@ -319,6 +319,10 @@ def apply_train_env(recipe_path: Path) -> dict:
     gesetzter Wert ist ein harter Fehler (sonst prueft das Werkzeug eine andere Zieldefinition)."""
     d = json.loads(recipe_path.read_text(encoding="utf-8"))
     env = {str(k): str(v) for k, v in (d.get("env") or {}).items()}
+    # Das Traeger-Manifest ist keine Zieldefinition: es nullt beim Zusammenfuegen des Fenster-Caches das
+    # Policy-Gewicht ganzer Dateien (build_cache_parallel.merge, mask_parts), die Ziele selbst bleiben gleich.
+    # Es wird darum NICHT gesetzt und im Artefakt nur genannt (Feld env, Schluessel "_skipped").
+    skipped = env.pop("MOSAIC_CARRIER_MANIFEST", None)
     for k, v in env.items():
         cur = os.environ.get(k)
         if cur is not None and cur != v:
@@ -326,6 +330,8 @@ def apply_train_env(recipe_path: Path) -> dict:
         os.environ[k] = v
     if os.environ.get("MOSAIC_CARRIER_MANIFEST"):
         raise SystemExit("ABBRUCH: MOSAIC_CARRIER_MANIFEST gesetzt; Traeger-Manifest wird nicht nachgebildet.")
+    if skipped is not None:
+        env["_skipped"] = f"MOSAIC_CARRIER_MANIFEST={skipped} (keine Zieldefinition, nicht gesetzt)"
     return env
 
 

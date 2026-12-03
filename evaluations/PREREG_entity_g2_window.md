@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, (par.4); RAM begrenzt nicht (par.8 Nr. 2); Tessa-Schwarm @400 (par.4b, par.4c); @800 gegen @400 traegt Information, klein (par.4d); Nutzer-Entscheide par.8 alle getroffen; Vorstufe mit dem Erzeuger offen (Stammdatei par.6b). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, (par.4); RAM begrenzt nicht (par.8 Nr. 2); Tessa-Schwarm @400 (par.4b, par.4c); @800 gegen @400 traegt Information, klein (par.4d); Nutzer-Entscheide par.8 alle getroffen; Netz-Audit vor g2-b01 ohne Defekt (par.5c); Vorstufe mit dem Erzeuger offen (Stammdatei par.6b). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -372,6 +372,43 @@ dort lernt der Kopf nur den eigenen Suchwert und kann sich selbst bestaetigen). 
 **Abhaengigkeiten, die die Reihenfolge festlegen (HERLEITUNG):** g2-b13 und g2-b14 aendern den Cache; faellt einer
 positiv aus, laufen spaetere Arme auf dem neuen Cache, also zuerst. g2-b10 braucht den Checkpoint von
 g2-b01. Die Fenster-Arme g2-b02 bis g2-b07 sind voneinander unabhaengig.
+
+## par.5c Netz-Audit vor dem Training von g2-b01 (gelaufen 2026-12-03, Nutzer: *"Erst Audit"*)
+
+Pruefkanaele 1-4 der Stammdatei (`PREREG_entity_search_generations.md` Abschnitt "Pruefkanaele", Fahrplan Nr. 9),
+VOR dem Start von g2-b01. Pruefung 5 (Wirkungs-Inventur) gehoert zum ersten Checkpoint nach einem Korrektur-Umbau und
+entfaellt hier. **Verdikt: kein Defekt in Eingaengen, Zielen oder Kodierer; kein Korrektur-Umbau vor g2-b01 noetig.**
+Zwei Restbefunde des Wertkopfs (Punkt 2) sind Kalibrierung, keine Bauform-Fehler.
+
+1. **Eingangs-Inventur** auf dem Trainings-Monolithen von g2-b01 (`.cache_d8f5cca700e7.h5`; Stichprobe 200.000 von
+   4.916.099 Zustaenden, Seed 0; Einheit Rohwert nach Normierung; Artefakt `input_range_survey_g2_b01_train.json`,
+   40,3 s). Bild wie auf dem g1-Cache (Stammdatei, ERGEBNIS (1)): Punktestaende 0 bis 0,86/0,92 mit p99 0,52/0,54,
+   Buchung genau [-0,12; 0] (Std 0,024, 52 bzw. 54 % ungleich 0), Ebenen-Kanaele 77/78 unnormiert (0-6, Std 1,19;
+   0-3, Std 0,65). Flags: 420 binaer, 22 konstant (g1: 23), 32 klein (ueberwiegend duenn besetzt, nicht klein
+   skaliert), keine Spalte gross. Nichts Neues gegenueber dem bekannten Skalen-Befund (Buchung `/12`, Kanaele 77/78);
+   der Umbau bleibt der Arm g2-b13.
+2. **Residuen-Report** des Erzeugers g1-b58 (Pruefhaelfte des Tessa-Val-Satzes, n 151.358 Zustaende aus 75 Dateien,
+   Einheit u bzw. Wahrscheinlichkeit, Datei-Bootstrap 1.000; Artefakt `value_residual_report_g1-b58.json`, 79 s).
+   Gesamt ohne Bias: err_u +0,0009 [-0,0011; +0,0029], err_p -0,0000 [-0,0024; +0,0023]. Auffaellig nach der Regel
+   (KI ganz auf einer Seite, n >= 500), bei rund 30 Randgruppen je Fehlergroesse: **Runde 5** err_u +0,0132
+   [+0,0104; +0,0158], err_p +0,0139 [+0,0108; +0,0171] (n 24.440; der Wertkopf ueberschaetzt die eigene Lage in der
+   letzten Runde, robust); Gegner mit 3 Strafsteinen err_u +0,037 [+0,011; +0,063] (n 3.366, KI breit); Runden 1-4
+   und "Startspielerstein an der Fabrik" mit Betraegen unter 0,006. Die Gruppe "offene Plattenkriterien" fehlt, ihre
+   Definition ist ein offener Nutzer-Entscheid (Raster-Maxima statt Fliesenbudget, siehe Werkzeugkopf). Lesart
+   (HERLEITUNG): der R5-Befund ist eine Kalibrierfrage des Wertkopfs, Kandidat fuer die Abnahme von g2-b01 (U-Brier R5
+   gegen g1-b58).
+3. **Zielpruefungen Z1-Z3** auf 200 Partien des g2-Fensters (38.566 Records; Artefakt
+   `target_audit_window_entity_g2.json`, 195 s). Z1 (M*, `wdl_outcome`, Gleichstand) und Z2 (`m_now` mit und ohne
+   Buchung, Abrechnung gegen die Engine): **0 Abweichungen**. Z3: `policy_target_valid` ueberall wie im Rezept; alle
+   20.795 gelisteten Abweichungen sind `Z3.pol_w_value_only` (Policy-Gewicht des Laders auf Mehrfach-Zuegen der
+   Value-only-Klassen). Das ist die bekannte Wirkung von `MOSAIC_IGNORE_POLICY_TARGET_VALID=1` (Rezept) und im
+   Monolithen neutralisiert, weil alle Value-only-Klassen Nicht-Traeger sind (Traeger-Maske, 2.000 von 2.560
+   Bloecken). Werkzeug-Korrektur dazu: `target_audit.py` uebernimmt `MOSAIC_CARRIER_MANIFEST` nicht mehr aus dem
+   Trainingsrezept (keine Zieldefinition), statt abzubrechen.
+4. **Perspektiv-Test des Kodierers** (`engine/src/perspective_invariance.rs`, Rust-Test, gruen): 200 Stellungen aus
+   20 Zufallspartien; nach Tausch der Spielerbretter und aller am Spielerindex haengenden Felder (Liste im Modulkopf)
+   sind Flachvektor (888), Ebenen und Buchungswerte BITGLEICH. Gegenprobe (nur Bretter getauscht, `current_player`
+   stehen gelassen): mindestens 190 von 200 Vektoren aendern sich, der Test besteht also nicht trivial.
 
 ## par.6 Validierung
 
