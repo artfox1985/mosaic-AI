@@ -1,0 +1,44 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b25 (evaluations/PREREG_entity_g2_window.md par.5b, Nutzer 2026-12-03): Rezept von g2-b01 (models/entity_g2_train.recipe.json, 8 Epochen, lr_t_max 12, Warmstart g1-b58, Val-Split gleich) OHNE Traeger-Maske. Umgesetzt mit dem Manifest policy_carrier_manifest_entity_g2_pdose2000.json, das alle Fenster-Dateien als Traeger listet (= keine Maske, wie g2-b20); so wird der vorhandene Trainings-Monolith von g2-b20 wiederverwendet statt neu gemergt. Startet nur, wenn die Tessa-Auswertung der Policy-Kurve die Leseregel 'Maske faellt' (par.7b) erfuellt. Arena-Checkpoint = Epoche mit der kleinsten policy_val_loss. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_b25.recipe.json --class base --name g2-b25s<1|2>_p --seed <1|2>",
+  "common": {
+    "load": "g1-b58",
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "base": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "g2-b25: wie g2-b01, alle Dateien tragen Policy.",
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
+    }
+  }
+}
