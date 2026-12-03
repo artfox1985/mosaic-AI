@@ -446,7 +446,8 @@ class LossSetup:
     margin_round_blocks: str = "none"
 
 
-def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup) -> dict:
+def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, mem_log_every, loss_setup,
+                     prefetch_batches=0, loader_threads=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
@@ -461,7 +462,20 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
     t_marginloss = 0  # E2-Arm: nur != 0 relevant, wenn --margin-thresholds aktiv
     t_round_block_loss = 0  # A1/A2: nur != 0 relevant, wenn --margin-round-blocks aktiv
 
-    for _batch_idx, _batch in enumerate(dataloader):
+    # --prefetch-batches (Lader-Umbau 2026-12-03, engine/py/batch_prefetch.py): 0 = Bestand,
+    # der Batch wird im Hauptthread geholt. > 0: ein Hintergrund-Thread baut die naechsten
+    # Batches (get_batch, pin_memory, Entpacken von planes/masks), waehrend die GPU rechnet.
+    # Gleiche Batches, gleiche Reihenfolge, gleiche RNG-Zuege (Begruendung im Modulkopf);
+    # `_pre_unpacked` sagt dem Rumpf unten, dass das Entpacken schon geschehen ist.
+    _pre_unpacked = False
+    _batches = dataloader
+    if prefetch_batches and int(prefetch_batches) > 0:
+        from batch_prefetch import prefetch_batches as _prefetch
+        _pre_unpacked = bool(dataset.bitpacked) and encoder == "2d"
+        _batches = _prefetch(dataloader, int(prefetch_batches), unpack_bitpacked=_pre_unpacked,
+                             pin=torch.device(device).type == "cuda", worker_threads=loader_threads)
+
+    for _batch_idx, _batch in enumerate(_batches):
         if mem_log_every and _batch_idx % mem_log_every == 0:
             _mi = _mem_info_gb()
             if _mi is not None:
@@ -515,7 +529,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             # `unpack_planes_batch`-Kommentar). Alt-Cache/
             # MOSAIC_CACHE_NOPACK=1 -> `bitpacked=False`, `planes` ist
             # bereits [B,76,6,6] wie bisher, Aufruf entfaellt.
-            if dataset.bitpacked:
+            if dataset.bitpacked and not _pre_unpacked:
                 planes = unpack_planes_batch(planes)
             # RAM-Optimierung v20: Cache liefert kompakte Typen (planes
             # uint8, states/policies fp16, masks uint8) -- Cast auf
@@ -527,7 +541,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         # RAM-Optimierung v21 (Bitpacking): masks-Entpacken analog zu
         # planes oben, UNABHAENGIG vom Encoder (masks gehoeren zum
         # Basis-Tupel, siehe MosaicDataset.__getitem__).
-        if dataset.bitpacked:
+        if dataset.bitpacked and not _pre_unpacked:
             masks = unpack_masks_batch(masks)
         states    = states.to(device).float()
         targets_p = targets_p.to(device).float()
@@ -1364,7 +1378,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_round_blocks="none",
           weight_average="none", weight_average_decay=0.75,
           weight_average_from_epoch=2, weight_average_select="final",
-          entity_d_model=48, entity_layers=2, entity_heads=4):
+          entity_d_model=48, entity_layers=2, entity_heads=4,
+          loader_threads=None, prefetch_batches=0):
+    # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
+    if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
+        sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
+    if not isinstance(prefetch_batches, int) or prefetch_batches < 0:
+        sys.exit(f"❌ --prefetch-batches {prefetch_batches!r}: ganze Zahl >= 0 erwartet.")
     # Entity-Netz (PREREG_entity_attention_architecture.md, Arm `fs_entity`): gleiche Eingaenge
     # wie das 2D-Netz (planes + flat), darum laeuft ab hier jeder Daten-, Cache- und
     # Batch-Pfad als "2d". `model_encoder` haelt fest, welche Klasse gebaut und im Checkpoint
@@ -1805,6 +1825,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # par.4k A1/A2: nur wenn gesetzt (none laesst die Manifest-Schluessel aller Laeufe unveraendert).
     if margin_round_blocks != "none":
         _cli_args["margin_round_blocks"] = margin_round_blocks
+    # Lader-Knoepfe: nur wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert).
+    # Bewusst NICHT im Resume-Fingerabdruck: sie aendern keine Zahl (batch_prefetch.py).
+    if loader_threads is not None:
+        _cli_args["loader_threads"] = loader_threads
+    if prefetch_batches:
+        _cli_args["prefetch_batches"] = prefetch_batches
     write_train_manifest(version_name, _cli_args, corpus_composition(_manifest_files), _run_timestamp,
                           policy_carriers=policy_carrier_report(_manifest_files, _SELFPLAY_FILENAME_RE),
                           recipe=_recipe_block)
@@ -2602,6 +2628,19 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     epoch_ploss = policy_history[-1] if policy_history else None
     _segment_started = datetime.now().isoformat(timespec="seconds")
 
+    # --loader-threads (2026-12-03): Intra-Op-Pool der CPU erst HIER verkleinern, nach Daten-
+    # aufbau, Modellbau und Warmstart -- ab hier rechnet die CPU nur noch Kopier-/Index-
+    # Operationen des Laders (get_batch, SparsePolicies._rows_dense, pin_memory), deren Ergebnis
+    # nicht von der Thread-Zahl abhaengt. Anlass: `cpu_s / wanduhr_s` der fast-loader-Laeufe
+    # liegt bei rund 5 bis 6 (Manifeste, threads = 6), der Pool konkurriert mit dem CPU-Auftrag
+    # daneben. None = Bestand (torch-Default).
+    if loader_threads is not None:
+        _threads_before = torch.get_num_threads()
+        torch.set_num_threads(int(loader_threads))
+        print(f"   Lader-Threads : {_threads_before} -> {torch.get_num_threads()} (--loader-threads)")
+    if prefetch_batches:
+        print(f"   Prefetch      : {prefetch_batches} Batches im Hintergrund-Thread (--prefetch-batches)")
+
     for epoch in range(start_epoch, epochs):
         epoch_count_done = epoch + 1
         # M1c (par.4j): Stichprobe der Zustaende je Partie fuer den Margin-Wertverlust,
@@ -2622,6 +2661,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
             n_batches, epoch, _mem_log_every, _loss_setup,
+            prefetch_batches=prefetch_batches, loader_threads=loader_threads,
         )
         t_loss = _t["t_loss"]
         t_ploss = _t["t_ploss"]
@@ -3549,6 +3589,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "threads": torch.get_num_threads(),
         "device": str(device),
         "lader": "fast" if fast_loader else "standard",
+        # Lader-Umbau 2026-12-03: nur mit Knopf (Bestandsmanifeste unveraendert). `threads`
+        # darueber zeigt mit --loader-threads bereits den verkleinerten Pool.
+        **({"prefetch_batches": prefetch_batches} if prefetch_batches else {}),
         "epochen": epoch_count_done,
         "samples": len(dataset) if dataset is not None else None,
     })
@@ -3706,6 +3749,17 @@ if __name__ == "__main__":
                              "(Beleg: Fall E des Resume-Tests vom 2026-09-06, docs/working_rules.md); Default AUS, "
                              "bis der Beleg fuer das Vollfenster steht. Anlass 2026-09-05: GPU beim "
                              "b04-Training zur Haelfte arbeitslos, Datenpfad auf einem Kern.")
+    parser.add_argument("--loader-threads", type=int, default=None,
+                        help="torch-Intra-Op-Threads ab Beginn der Epochen-Schleife (nach Datenaufbau "
+                             "und Modellbau). Default: unveraendert (torch-Default). Der Lader rechnet "
+                             "dann nur Kopier-/Index-Operationen, deren Ergebnis nicht von der Thread-"
+                             "Zahl abhaengt. Anlass 2026-12-03: der Pool konkurriert mit dem CPU-Auftrag "
+                             "neben dem Training (docs/working_rules.md, GPU und CPU parallel).")
+    parser.add_argument("--prefetch-batches", type=int, default=0,
+                        help="Anzahl Trainings-Batches, die ein Hintergrund-Thread im Voraus baut "
+                             "(get_batch, pin_memory, Entpacken von planes/masks; engine/py/"
+                             "batch_prefetch.py). 0 = Bestand (Hauptthread). Gleiche Batches, gleiche "
+                             "Reihenfolge; Beleg tools/tests/test_batch_prefetch_parity.py.")
     parser.add_argument("--no-epoch-checkpoint", action="store_true",
                         help="Zwischenstand je Epoche NICHT schreiben (Default: schreiben, "
                              "rund 35 MB, atomar, nach erfolgreichem Ende geloescht). Aendert "
@@ -4150,4 +4204,5 @@ if __name__ == "__main__":
           weight_average_from_epoch=args.weight_average_from_epoch,
           weight_average_select=args.weight_average_select,
           entity_d_model=args.entity_d_model, entity_layers=args.entity_layers,
-          entity_heads=args.entity_heads)
+          entity_heads=args.entity_heads,
+          loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches)

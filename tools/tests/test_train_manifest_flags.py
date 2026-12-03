@@ -34,6 +34,8 @@ EXCEPTIONS = {
     "margin-value-subsample-q-by-round": "q je Runde: per _cli_args nur bei --value-head margin und gesetzt",
     "loss-weighting": "par.4k: per _cli_args nur, wenn != fixed (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "margin-round-blocks": "par.4k A1/A2: per _cli_args nur, wenn != none (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "loader-threads": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "prefetch-batches": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn > 0 (Manifeste der Bestandslaeufe bleiben unveraendert)",
 }
 
 
