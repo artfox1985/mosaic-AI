@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b10 gegen A1-Netz: s2 H0, Margin +0,68, s1 Deckel ohne Entscheid, Margin +0,14, beide nicht signifikant; g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02, Kopplung in beiden Seeds (par.5b). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02; Wertkopf-Nachtraining (b10/b26) ohne Arena-Signal, auf b25 offline wirkungslos, s1-Arena b26 gegen b25 im Nachspiel (par.5b). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -522,15 +522,52 @@ der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-
   Wurzel(SE1^2 + SE2^2) aus den Block-SEs beider Arenen.
 - **Seeds gleich in beiden Zeilen:** die Interaktion wird nur aus Zellen desselben Trainings-Seeds gebildet. g2-b26
   bekommt beide Seeds (Nutzer 2026-12-03: *"naja b26 wird auch beide seeds bekommen"*), damit ist s2 vollstaendig
-  (b01s2, b10s2, b25s2, b26s2). Fuer s1 fehlt g2-b10s1 (Verfahren auf `g2-b01s1_p_ep2`, gleicher Rumpf wie A1 von
-  s1, aber neuer Hauptkopf; Bau und Arena registriert, Absatz "Bau g2-b10s1 und Arena"); ohne ihn wird die
-  Interaktion auf s2 allein gelesen. Ein Paar aus verschiedenen Seeds
+  (b01s2, b10s2, b25s2, b26s2). s1 ist seit g2-b10s1 (Absatz "Bau g2-b10s1 und Arena") ebenfalls vollstaendig.
+  Ein Paar aus verschiedenen Seeds
   wird hoechstens als Hinweis berichtet, nie als Interaktion.
 - **Lesart (Diagnose, kein Tor):** |z(I)| < 2: keine Interaktion nachgewiesen (das ist KEIN Additivitaetsbeleg);
   z(I) >= 2: ueberadditiv (das Nachtraining traegt ohne Maske mehr); z(I) <= -2: unteradditiv. Die Entscheidung
   ueber jeden Arm bleibt bei seinem eigenen Paar.
 - Arena g2-b26 gegen g2-b25: gleiche Bauform wie die Arena g2-b10s2 (gespiegelt, @400, Blockgroesse 5, Deckel 200
   Paare, H1 0,65, Seed 20263101); Start nach Ruecksprache (b25-Anleitung, Schritt 3b).
+
+**ERGEBNIS g2-b26 und 2x2 (2026-12-03, zweite Maschine, Artefakte von dort uebernommen; s1-Arena ZWISCHENSTAND):**
+- **Bau:** beide Seeds auf `alphazero_g2-b25sN_p_ep7.pth` (Kopplungsfall), Umgebung wie A1 von g2-b25 (eigenes
+  b25-Manifest, Val-Cache `fc527bedb0b2`), 4 Epochen, Sonde 1.229 s bzw. 1.242 s Wanduhr, 16 Threads
+  (`round_block_probe_g2-b26sN.json`). Fruehstopp des Hauptkopfs (Brier V_P, Auswahlhaelfte, R5): s1 Epoche 2,
+  **s2 Epoche 0, der alte Kopf blieb also unveraendert**. Die Bloecke R1-R4 reproduzieren A1 (gleicher Rumpf, Seed,
+  Daten): Brier-Differenzen unter 1e-5. **g2-b26s2 ist damit praktisch g2-b25s2**, g2-b26s1 unterscheidet sich im
+  R5-Kopf. Paritaet bestanden (max. 4,6e-5 bzw. 4,2e-5).
+- **Offline gegen das A1-Netz** (Tessa-Val, Pruefhaelfte, n = 75 Dateien, Einheit Brier je Zustand gegen den reinen
+  Ausgang, positiv = b26 besser; `b26sN_vs_a1_pairs_checkhalf.json`): Policy bitgleich, R3/R4 unter 1e-4, **R5 s1
+  +0,00027 [-0,00031; +0,00081], s2 0**. Zum Vergleich g2-b10 auf g2-b01: R5 s1 +0,00074, s2 +0,0045, beide
+  signifikant. Offline schrumpft der Effekt des Nachtrainings ohne Maske also auf null (s2: kein Schritt gefunden).
+  Sondeninterner Nebenbefund s1: E[u]-Steigung R5 neu minus alt -0,015 (signifikant), Brier unveraendert.
+- **Paarung geprueft** (Vorbedingung oben): Paare 0, 7 und 33 tragen in der b10- und der b26-Arena beider Seeds
+  denselben `game_seed`, dieselbe Orientierung, dieselben Wertungsplatten und denselben Startspieler; I wird je
+  gemeinsamem Block gebildet.
+- **Arena b26 gegen b25** (Grundmenge Paare der Arena, Einheit Punkte je Partie, B minus A, Block-SE aus Bloecken zu
+  5 Paaren): s1 SPRT **H0 nach 55 Paaren** (LLR -3,51), Siege 47 : 63, Margin **+3,72**, SE 1,31 (11 Bloecke),
+  z +2,84. Der SPRT prueft "A besser" und stoppt auf H0, wenn B gut aussieht: die Schaetzung ist nach oben verzerrt.
+  **Nachspiel s1 auf 200 Paare ohne Stopp laeuft** (`..._fixed200`). s2: Deckel 200 Paare, 200 : 200, alle 200 Paare
+  geteilt, Margin -0,07, SE 0,05 (40 Bloecke); das ist die Nullkontrolle praktisch gleicher Netze.
+- **Interaktion I** (Punkte je Partie): s2 **I = -0,85, SE 1,89 (10 gemeinsame Bloecke), z -0,45**: keine
+  Interaktion nachgewiesen. s1 (Zwischenstand, auf dem fruehgestoppten Paar): I = +4,40, SE 1,27 (11 gemeinsame
+  Bloecke), z +3,46; formal ueberadditiv, gelesen wird erst nach dem Nachspiel.
+- **Lesart (vorlaeufig):** Offline bringt das Nachtraining auf g2-b25 nichts mehr (s2 kein Schritt, s1 nicht
+  signifikant). Dass die Wirkung "ohne Maske verschwindet", laesst sich in der Arena NICHT belegen: schon auf g2-b01
+  hatte b10 kein Arena-Signal (s1 +0,135, s2 +0,68, beide nicht signifikant). Offen ist allein der s1-Ausschlag.
+- **Tor gegen g1-b58** (A = g1-b58): s1 H0 nach 75 Paaren, 69 : 81, Margin b26 +0,59, SE 1,76, z +0,33; s2 H0 nach
+  130 Paaren, 131 : 129, +0,12, SE 1,55, z +0,08. **Fortschrittsmarke Tessa** (A = b26): s1 H0 nach 40 Paaren,
+  33 : 47, Tessa +2,51, SE 0,87, z +2,89; s2 Deckel 50 Paare, 46 : 54, Tessa +3,34, SE 2,66, z +1,26.
+- **Sechs Kennzahlen** (je Partie; `arena_columns_*_g2-b26sN_*.json`, `plate_points_*`), 2x2 s1, A = b25s1 / B = b26s1:
+  Reihenfuellung 17,98 / 18,05, volle Zeilen 0,136 / 0,145; Spalten max. Hoehe 5,54 / 5,72, >= 4: 2,34 / 2,25,
+  >= 3: 3,38 / 3,32; Strafleiste 10,77 / 9,65 (A minus B +1,13 [-0,50; +2,76]); Plattenpunkte A minus B
+  -1,15 [-2,21; -0,10]; Punkte 51,91 / 55,63; Margin -3,72 / +3,72. 2x2 s2: beide Seiten gleich bis auf Rundung
+  (Punkte 53,68 / 53,61, Strafleiste 10,30 / 10,31). Tor: b26 mit mehr Strafleiste (g1-b58 minus b26 s1
+  -2,41 [-3,59; -1,22], s2 -1,28 [-2,28; -0,28]) und in s1 mehr Plattenpunkten (-1,69 [-2,85; -0,54]), Muster wie
+  g2-b25.
+- Laufzeit (Wanduhr, 14 Threads): 2x2 s1 621 s (5,64 s je Partie), s2 2.258 s; Tor 850 s / 1.487 s; Tessa 659 s / 806 s.
 
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,

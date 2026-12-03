@@ -19,10 +19,9 @@ Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelst
 Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
-Seeds samt Folgekette durch und abgenommen (g2 par.5b "ERGEBNIS g2-b25"). A1 lief dort mit dem EIGENEN b25-Manifest
-und Rezept `entity_g2_b25` (Val-Cache `fc527bedb0b2`), nicht mit dem b01-Manifest. Als Naechstes dort g2-b26 auf
-beiden Seeds (je `_p_ep7`, Kopplung in beiden Seeds) mit `tools/chains/entity_g2_b26_remote.ps1 -Seed N`, Umgebung
-wie A1 von b25 (`tools/chains/entity_g2_b25_remote.md` Schritt 3b).
+Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
+Dort LAEUFT: Nachspiel der Arena g2-b26s1 gegen g2-b25s1 auf 200 Paare ohne Stopp (`..._fixed200`); danach I fuer s1
+neu rechnen (je gemeinsamem Block, Paarung geprueft).
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
@@ -36,15 +35,14 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
 - **g2-b25** (ohne Traeger-Maske, Epoche 7): gegen g1-b58 in beiden Seeds nicht unterlegen, gepoolt Margin -0,02
   (56 Bloecke, SE 0,69); mehr Plattenpunkte, mehr Strafleiste (s2 je signifikant). Tessa s2 klar vorn (Margin
   Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b).
-- **2x2-Diagnose Maske x Wertkopf-Nachtraining** (b01/b10/b25/b26) registriert, Interaktion in Margin, Diagnose kein
-  Tor (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
+- **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
+  **2x2-Interaktion** s2 -0,85 (z -0,45, keine nachgewiesen); s1 vorlaeufig +4,40 (z +3,46) auf einem fruehgestoppten
+  Paar, Nachspiel laeuft. b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
-1. g2-b25 ERLEDIGT (beide Seeds, par.5b). Offen: `round_block_probe_g2-b26sN.json`, Paritaet und Offline-Vergleich
-   (`b26sN_vs_a1_*`) von der zweiten Maschine abnehmen, eintragen in g2 par.5b (Kopf, Index, STATUS im selben Zug).
-2. Arena g2-b26 gegen g2-b25 (Bauform wie `tools/chains/entity_g2_b10s1.ps1`, Seed 20263101) NUR nach Ruecksprache mit
-   dem Nutzer; danach die Interaktion nach par.5b "2x2-Diagnose" (vorher an zwei Records pruefen, ob gleiche Paarnummer =
-   gleiche Startbedingung).
+1. g2-b25 und g2-b26 ERLEDIGT (par.5b). Offen: das s1-Nachspiel `paired_g2-b25s1_vs_g2-b26s1_s20263101_fixed200.json`
+   abnehmen, I fuer s1 neu rechnen, par.5b-Lesart und Kopf nachziehen.
+2. (entfaellt, Arena b26 gegen b25 gelaufen)
 3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
    gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte.
 4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
