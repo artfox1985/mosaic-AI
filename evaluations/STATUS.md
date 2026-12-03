@@ -18,11 +18,11 @@ Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelst
 **LAEUFT auf der Hauptmaschine: NICHTS.** Keine Hintergrundlaeufe, keine Wecker, keine Waechter; die Terminal-Tabs der
 Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
 
-**Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25s1 ist trainiert
-(Policy-Minimum Epoche 7, Brier-Minimum Epoche 1, Nutzer-Meldung). Die Folgekette (A1, Export, Paritaet, Tessa, Tor)
-brach in A1 ab (Umgebungs-Konflikt, behoben in `tools/chains/entity_g2_b25_followup.ps1`, `--train-manifest` auf das
-b01-Manifest desselben Seeds; laut Nutzer hat sich die Maschine evtl. selbst geholfen, Loesung unbekannt). Danach
-Schritt 3b: g2-b26s1 auf `alphazero_g2-b25s1_p_ep7.pth`; b26 laeuft auf BEIDEN Seeds (`tools/chains/entity_g2_b25_remote.md`).
+**Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
+Seeds samt Folgekette durch und abgenommen (g2 par.5b "ERGEBNIS g2-b25"). A1 lief dort mit dem EIGENEN b25-Manifest
+und Rezept `entity_g2_b25` (Val-Cache `fc527bedb0b2`), nicht mit dem b01-Manifest. Als Naechstes dort g2-b26 auf
+beiden Seeds (je `_p_ep7`, Kopplung in beiden Seeds) mit `tools/chains/entity_g2_b26_remote.ps1 -Seed N`, Umgebung
+wie A1 von b25 (`tools/chains/entity_g2_b25_remote.md` Schritt 3b).
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
@@ -33,14 +33,15 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   Margin +0,135 (z +0,46), b10s1 unterscheidet sich vom A1-Netz nur im R5-Wert. Beide nicht signifikant; s2 NICHT
   nachgespielt (Nutzer: *"Nein, so lassen"*). Kosten: b10 ersetzt A1 und kostet je Arm rund 8-9 min mehr (1.065-1.102 s
   gegen 580-665 s). Schranke fuer die Rueckrichtung (Policy-Minimum vor Brier-Minimum: kein b10) in par.5b.
+- **g2-b25** (ohne Traeger-Maske, Epoche 7): gegen g1-b58 in beiden Seeds nicht unterlegen, gepoolt Margin -0,02
+  (56 Bloecke, SE 0,69); mehr Plattenpunkte, mehr Strafleiste (s2 je signifikant). Tessa s2 klar vorn (Margin
+  Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b).
 - **2x2-Diagnose Maske x Wertkopf-Nachtraining** (b01/b10/b25/b26) registriert, Interaktion in Margin, Diagnose kein
   Tor (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
-1. Auf Ergebnisse der zweiten Maschine warten bzw. sie abnehmen, sobald der Nutzer sie uebertraegt: Artefakt
-   `round_block_posttrain_g2-b25s1.json` (Felder `train_manifest`, `val_cache` zeigen die gewaehlte Umgebungsloesung;
-   b26 und s2 sollen dieselbe nehmen), Paritaet, Tessa-Marke und Tor von g2-b25s1, `round_block_probe_g2-b26s1.json`.
-   Eintragen in g2 par.5b (Kopf, Index, STATUS im selben Zug).
+1. g2-b25 ERLEDIGT (beide Seeds, par.5b). Offen: `round_block_probe_g2-b26sN.json`, Paritaet und Offline-Vergleich
+   (`b26sN_vs_a1_*`) von der zweiten Maschine abnehmen, eintragen in g2 par.5b (Kopf, Index, STATUS im selben Zug).
 2. Arena g2-b26 gegen g2-b25 (Bauform wie `tools/chains/entity_g2_b10s1.ps1`, Seed 20263101) NUR nach Ruecksprache mit
    dem Nutzer; danach die Interaktion nach par.5b "2x2-Diagnose" (vorher an zwei Records pruefen, ob gleiche Paarnummer =
    gleiche Startbedingung).

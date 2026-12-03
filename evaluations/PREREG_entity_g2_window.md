@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b10 gegen A1-Netz: s2 H0, Margin +0,68, s1 Deckel ohne Entscheid, Margin +0,14, beide nicht signifikant (par.5b). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b10 gegen A1-Netz: s2 H0, Margin +0,68, s1 Deckel ohne Entscheid, Margin +0,14, beide nicht signifikant; g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02, Kopplung in beiden Seeds (par.5b). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -383,9 +383,48 @@ Traeger-Manifest setzt nur das Policy-Gewicht (`corpus_dataset.py`, `pol_w = 0.0
 trainieren nur Wert; die Manifeste von g2-b01 und g2-b20 (gleiche Umgebung wie g2-b25) unterscheiden sich in der
 Umgebung nur im Traeger-Manifest (geprueft an den s1-Manifesten). Folgen: vorhandene Caches (Monolith 6efe3bdace3a,
 Tessa-Val 2867d7ca9ff7), das Artefakt nennt das b01-Manifest als `train_manifest`.
-*Stand s1 (Nutzer-Meldung 2026-12-03 von der zweiten Maschine, epoch_history hier nicht selbst gelesen):* bei
-g2-b25s1 liegt das Policy-Minimum in Epoche 7, das Brier-Minimum in Epoche 1. Die Kopplung greift fuer s1: g2-b26s1
-laeuft auf `alphazero_g2-b25s1_p_ep7.pth` (Schritt 3b der b25-Anleitung, N=1, E=7). s2 steht aus.
+**Berichtigung (2026-12-03, aus `round_block_posttrain_g2-b25s{1,2}.json`):** die Loesung mit dem b01-Manifest ist
+auf der zweiten Maschine NICHT gelaufen. A1 lief in beiden Seeds mit dem eigenen b25-Manifest (`train_manifest`)
+und dem Rezept `entity_g2_b25`, der Val-Cache `.cache_fc527bedb0b2.h5` wurde dabei neu gebaut. Die Grundmengen
+stimmen mit A1 von g2-b01s1 ueberein (Feld `n`: 4.916.099 Trainingszeilen, Pruefhaelfte R1-R4 126.918 Zeilen,
+75 Dateien); die Umgebung unterscheidet sich nur im Traeger-Manifest (Feld `env`). g2-b26 nimmt dieselbe
+Umgebung (`tools/chains/entity_g2_b26_remote.ps1`, berichtigt).
+
+**ERGEBNIS g2-b25 (2026-12-03, zweite Maschine, Artefakte von dort uebernommen):**
+- **Epochen** (g2-Val-Split, 40 Dateien, `manifest_train_g2-b25s{1,2}_p_*.json`): s1 Policy-Minimum Epoche 7
+  (1,2761), Brier-Minimum Epoche 1 (0,18434); s2 Policy-Minimum Epoche 7 (1,2770), Brier-Minimum Epoche 1 (0,183985,
+  Epoche 2 0,183993). **Beide Seeds Fall 1 der Schranke (Kopplung):** g2-b26 laeuft auf `_p_ep7` beider Seeds.
+- **A1** auf Epoche 7 (Pruefhaelfte Tessa-Val, 75 Dateien, Brier je Zustand, Bloecke minus Hauptkopf, Fruehstopp je
+  Block, negativ = Block besser): s1 R1 -0,0010 [-0,0024; +0,0004], R2 -0,0051 [-0,0077; -0,0023], R3 -0,0045
+  [-0,0061; -0,0029], R4 -0,0019 [-0,0030; -0,0009]; s2 R1 -0,0017 [-0,0032; -0,0001], R2 -0,0060 [-0,0087; -0,0035],
+  R3 -0,0044 [-0,0062; -0,0029], R4 -0,0028 [-0,0039; -0,0016]. Keine Runde schlechter: abgenommen. Deutlich
+  groesser als bei g2-b01 (HERLEITUNG: der Hauptkopf steht in Epoche 7 weit hinter seinem Brier-Minimum; Runde 5
+  liest ihn unveraendert, genau das ist die Luecke, die g2-b26 schliessen soll). Paritaet beider Exporte bestanden.
+- **Tor gegen g1-b58** (gespiegelt, A = g1-b58, @400, Blockgroesse 5; Margin = b25 minus g1-b58, Punkte je
+  Partie, Block-SE ueber Bloecke a 5 Paare): s1 (Seed 20262514) SPRT H0 nach 80 Paaren (LLR -4,19), Siege 73:87,
+  Sweeps 18:25, McNemar p 0,36, Block-z fuer b25 +1,20 (16 Bloecke), **Margin +0,58** (SE 1,17, z +0,50). s2 (Seed
+  20262524) Deckel 200 Paare, LLR -3,03 (H0), Siege 205:195, Sweeps 51:46, McNemar p 0,69, Block-z -0,52 (40
+  Bloecke), **Margin -0,26** (SE 0,84, z -0,30). Gepoolt (56 Bloecke): Siegquote b25 50,4 %, Block-z +0,18, Margin
+  -0,02 (SE 0,69). **Lesart: in beiden Seeds nicht unterlegen, kein Hinweis auf Ueberlegenheit.** Neben g2-b01
+  (gepoolt +2,16 [+0,39; +3,91], par.9) nur als Hinweis lesbar (andere Arena-Seeds, kein gepaarter Vergleich).
+- **Fortschrittsmarke gegen Tessa** (A = g2-b25, Deckel 50 Paare; Margin Tessa minus b25): s1 H0 nach 50 Paaren
+  (LLR -3,61), Siege 42:58, Margin +1,11 (SE 2,59, 10 Bloecke); s2 H0 nach 20 Paaren (LLR -3,30), Siege 11:29,
+  McNemar p 0,012, Margin +10,12 (SE 3,68, 4 Bloecke). g2-b01 lag bei 3,20 und 0,55 hinter Tessa.
+- **Sechs Kennzahlen, Tor** (je Partie, A = g1-b58 / B = g2-b25; s1 n = 160, s2 n = 400 Bretter je Seite;
+  Differenzen A minus B mit 95-%-KI ueber die Paare; `arena_columns_gate_g2-b25s*`, `plate_points_gate_g2-b25s*`):
+  1. Reihen: Fuellung 18,02 / 17,89 und 18,10 / 17,81; volle Zeilen 0,08 / 0,10 und 0,06 / 0,12.
+  2. Spalten: voll 0,93 / 0,96 und 0,92 / 1,00; max. Hoehe 5,64 / 5,69 und 5,64 / 5,68; >= 4: 2,38 / 2,25 und
+     2,37 / 2,27; >= 3: 3,31 / 3,29 und 3,38 / 3,19.
+  3. Strafleiste: 8,97 / 10,19 (-1,23 [-2,51; +0,06]) und 8,52 / 10,48 (**-1,96 [-2,76; -1,17]**).
+  4. Plattenpunkte: 6,52 / 7,60 (-1,08 [-2,37; +0,20]) und 8,55 / 9,57 (**-1,02 [-1,80; -0,24]**); groesster Posten
+     s1 Mehrfarbige Felder 4,38 / 5,72 (n 58 Bretter mit aktivem Kriterium), s2 Vertikale Reihen 7,04 / 8,66 (n 160).
+  5. Eigene Punkte: 53,85 / 54,43 und 55,95 / 55,70.
+  6. Margin: -0,58 / +0,58 und +0,26 / -0,26.
+  Bild: b25 holt mehr auf den Platten und verliert mehr an der Strafleiste, in s2 beides signifikant, in der
+  Summe null. Gegen Tessa dieselbe Strafleisten-Luecke (b25 11,66 / 7,41 und 10,12 / 6,55).
+- **Laufzeit:** Training 2.608 s (s1) und 4.070 s (s2, parallel zu den Arenen von s1), A1 858 s und 526 s; Arenen
+  s1 1.317 s (Tessa) und 1.601 s (Tor) unter Nebenlast (GPU-Training s2, ab 18:32 A1 s2, im Artefakt markiert,
+  keine Planungsgroesse), s2 311 s und 2.253 s. Alle 700 Partien vollstaendig (`completed`), kein 0:0.
 **Bau g2-b10 (2026-12-03, Nutzer: *"fuer den bau von b10 musst du nicht warten bis die kopplung entschieden ist"*):**
 `tools/probes/round_block_probe.py --retrain-main-head [--main-head-init checkpoint|random]`. Neu trainiert wird
 `value_head` (zwei Linear-Schichten auf `shared`, `neural_net.py` Margin-Zweig) mit `margin_dist_loss` wie in
