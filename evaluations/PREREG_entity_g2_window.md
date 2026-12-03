@@ -434,6 +434,8 @@ Sechs Kennzahlen (je Partie, n = 100 je Seite, A = b01s2 / B = b10s2; `arena_col
 6. Margin: -0,68 / +0,68.
 Bild: b10 holt etwas weniger auf den Platten und verliert weniger an der Strafleiste; beides nicht signifikant.
 Laufzeit 966,5 s Wanduhr, 9,66 s je Partie, 10 Threads.
+Nicht bis zum Deckel nachgespielt (Nutzer 2026-12-03: *"Nein, so lassen"*): die s2-Zelle der 2x2-Diagnose geht mit
+Block-SE 1,83 (50 Paare) ein.
 
 **Bau g2-b10s1 und Arena (Nutzer 2026-12-03: *"bau b10s1 nach der arena"*, Arena dazu als Zelle der 2x2-Diagnose
 unten; registriert VOR dem Lauf):** Die Zeile oben ("kein b10 moeglich") gilt nur fuer einen ANDEREN Rumpf: auf s1
