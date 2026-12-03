@@ -1,0 +1,86 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Dosispruefung g2 (PREREG_entity_g2_window.md par.7b, Ausfuehrung 2026-12-03): Rezept von g2-b01 (models/entity_g2_train.recipe.json, Klasse base) mit 2 statt 8 Epochen; lr_t_max bleibt 12, die LR-Kurve der beiden Epochen ist damit die von g2-b01, und die volle Stufe jeder Kurve ist g2-b01 Epoche 2 selbst. Policy-Kurve pdose<N>: Traeger-Manifest mit N zusaetzlichen Schwarm-Traegern, Fenster und Val-Split wie g2-b01. Wert-Kurve vdose<N>: Fenster = Sockel plus N Schwarm-Dateien, val_frac = 40/Fenster, damit derselbe Val-Satz von 40 Dateien gezogen wird (Pool und Split-Seed unveraendert). Listen und Manifeste aus tools/build_dose_curve_g2.py. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_dose.recipe.json --class <klasse> --name g2-dose-<klasse>s<1|2> --seed <1|2>",
+  "common": {
+    "load": "g1-b58",
+    "epochs": 2,
+    "val_frac": 0.0154,
+    "lr": 5E-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "pdose600": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "Policy-Kurve: Sockel-Traeger plus 600 Schwarm-Traeger",
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+      "env": {
+        "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose600.json"
+      }
+    },
+    "pdose2000": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "Policy-Kurve: Sockel-Traeger plus alle 2000 Schwarm-Traeger (= keine Maske, Nutzer 2026-12-03)",
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+      "env": {
+        "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json"
+      }
+    },
+    "vdose500": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "Wert-Kurve: Sockel plus 500 Schwarm-Dateien; 5 Epochen, damit die Schrittzahl der von g2-b01 nach 2 Epochen nahekommt (Trainingsteil 1.060 statt 2.560 Dateien), Auswahl Brier-beste Epoche",
+      "epochs": 5,
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+      "file_list": "data/window_entity_g2_vdose500.txt",
+      "val_frac": 0.036364
+    },
+    "vdose1000": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "Wert-Kurve: Sockel plus 1000 Schwarm-Dateien; 3 Epochen, damit die Schrittzahl der von g2-b01 nach 2 Epochen nahekommt (Trainingsteil 1.560 statt 2.560 Dateien), Auswahl Brier-beste Epoche",
+      "epochs": 3,
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+      "file_list": "data/window_entity_g2_vdose1000.txt",
+      "val_frac": 0.025
+    }
+  }
+}
