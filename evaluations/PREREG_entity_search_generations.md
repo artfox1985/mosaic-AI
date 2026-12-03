@@ -920,6 +920,8 @@ Nutzer-Entscheide in drei Punkten ueberholt: Wertziel-Varianten laufen als Analy
 Ausgang `margin_logits`), also eine Ausnahme von "keine neuen Koepfe" per Nutzer-Entscheid
 2026-12-01; die Punkte-Utility kommt als Ast S (Suchknoepfe par.4c). Unveraendert ausgeschlossen:
 EMA, Tree Reuse, PPO-Bausteine, ISMCTS mit k > 1 auf allen Zuegen, Aktions-Encoder.
+Nachtrag 2026-12-03: Tree Reuse ist fuer g3 als eigener Such-Ast vorgesehen (Ast T,
+`PREREG_entity_g3_window.md` par.3), also nach einer Generation mit sauberer Zuordnung.
 
 ## par.9 Offene Nutzer-Entscheide
 

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast T Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -56,6 +56,29 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
   demselben Netz).
+
+- **Tree Reuse (Ast T, Nutzer 2026-12-03: *"nimm es so in die g3 prereg auf"*):** Teilbaum unter dem gespielten
+  Zug uebernehmen, Gumbel-Wurzel frisch (`PREREG_tree_reuse.md`). Gebaut (Spec-Felder `tree_reuse`,
+  `tree_reuse_round5`, `net_mcts.rs:1536/1548`; Env-Default aus, `knob_registry.rs:139`), in keiner Spec der
+  Entity-Linie gesetzt. In v35 gemessen: auf v34-b01 53,1 % (n = 1.200 Partien, Block-z +2,22, Punkte +1,1 bis
+  +2,1 je Seed; par.3c), auf dem staerksten Netz b16 51,0 % (n = 200, Block-z +0,29, "nicht spannend"; par.3e).
+  In der Haupt-Prereg par.8 bis g2 bewusst ausgeschlossen ("erst nach einer Generation mit sauberer Zuordnung").
+  Warum g3: kein Training noetig, gepaarte Arena auf demselben Netz wie bei Ast W, Zuordnung sauber. NICHT als
+  Begruendung taugt "das Entity-Netz ist schwaecher als Tessa" (Nutzer 2026-12-03: *"das enity netz allein ist
+  nicht schwaecher als das tessa netz"*): die Fortschrittsmarke `PREREG_entity_g2_window.md` par.9 vergleicht
+  Spieler (Netz plus Spec gegen `tessa_live` mit Tessas Spec), nicht die Netze. Nach der v35-Lesart (auf dem
+  staerksten Netz b16 "nicht spannend") ist darum eher eine kleine Kante oder keine zu erwarten (HERLEITUNG).
+  Vorgehen in drei Schritten:
+  1. **Smoke auf dem heutigen Suchpfad** (ungeprueft, ob der Knopf mit nativer Entity-Inferenz, Wuerfelknoten, S1
+     und S2 vertraeglich ist; gebaut 2026-10-08 auf Wheel `cd8995bf`): Logzeile `[tree_reuse]`, dazu die zwei
+     Fehltreffer-Zaehler aus `PREREG_tree_reuse.md` par.5.6 ("kein passender Knoten" gegen "sichtbar passend,
+     Welt falsch"), falls noch nicht gebaut.
+  2. **Arena auf dem g3-Basisnetz**, Knopf an gegen aus, gleiche Spec sonst; Lesart wie `PREREG_tree_reuse.md`
+     par.3 (vor dem Lauf hier festschreiben).
+  3. **Reuse in der Erzeugung** (`PREREG_tree_reuse.md` par.5.1, Leseregel Durchlaufzeit, Diversitaet,
+     Zielqualitaet) nur, wenn die Arena traegt.
+  Zusammenspiel mit Ast W: beide beruehren die geratene Welt (W rechnet Zusatzwelten bei knappen Zuegen, Reuse
+  uebernimmt Baeume aus einer geratenen Welt); getrennte Arme, Kombination erst danach.
 
 ## par.4 Fenstergroesse: g3-b01 und g3-b02 (Nutzer 2026-12-03)
 
