@@ -541,7 +541,8 @@ fn virtual_stop_logit_equals_old_choice_mass() {
 #[test]
 fn extended_nodes_threshold_is_frozen_at_414() {
     assert_eq!(crate::net_mcts::EXTENDED_NODES_MIN_POLICY_WIDTH, 414);
-    assert_eq!(crate::net_mcts::NUM_ACTIONS, 415);
+    // S1 (2026-12-03): 36 Zell-IDs angehaengt, das Tor oben bleibt bei 414.
+    assert_eq!(crate::net_mcts::NUM_ACTIONS, 451);
     let path = crate::net::test_champion_model_path();
     let net = crate::net::Net::load_auto(path.to_str().unwrap()).expect("Champion-Netz fehlt");
     assert!(net.policy_width().is_some_and(|w| w >= 414), "Testannahme: Champion hat >= 414 Ausgaenge");

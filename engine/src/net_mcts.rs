@@ -67,7 +67,13 @@ use crate::tile::TileColor;
 /// + 1 (dome_stack_stop, K2, `PREREG_entity_search_generations.md` par.3) =
 /// **415** (2026-11-30). Ein 414er-Netz (Tessa) hat fuer 414 keinen Eintrag;
 /// es bekommt dafuer ein virtuelles Logit ([`policy_logit_for_id`]).
-pub(crate) const NUM_ACTIONS: usize = 415;
+///
+/// + 36 Zell-IDs des Tilings (S1, `PREREG_entity_net_tiling.md` par.4i-b,
+/// [`crate::features::tiling_cell_action_id`]) = **451** (2026-12-03). Ein
+/// 415er-Netz hat fuer 415..450 keinen Eintrag und bekommt die Zellwahl nicht
+/// ([`net_supports_tiling_policy`]); die Suche fragt diese IDs nie ab (Tiling
+/// ist kein Suchknoten), also aendert sich fuer 415er-Netze nichts.
+pub(crate) const NUM_ACTIONS: usize = 451;
 
 /// Mindest-Policy-Breite fuer die Zusatzknoten Weg A / R3 (IDs 406..413).
 /// Seit K2 (2026-11-30) eine EIGENE Konstante: vorher hing das Tor an
@@ -98,6 +104,25 @@ pub(crate) fn net_supports_extended_action_nodes(net: &Net) -> bool {
 /// zusammengelegten Wahlzug (es kennt auch die Zusatzknoten nicht).
 pub(crate) fn net_supports_stack_stop_node(net: &Net) -> bool {
     net_supports_extended_action_nodes(net)
+}
+
+/// Mindest-Policy-Breite fuer die Zellwahl im Tiling (S1,
+/// `PREREG_entity_net_tiling.md` par.4i-b): die 36 Zell-IDs 415..450
+/// ([`crate::features::TILING_CELL_ACTION_ID_BASE`]). Eigene Konstante nach
+/// dem Muster von [`EXTENDED_NODES_MIN_POLICY_WIDTH`], damit ein spaeteres
+/// Anhaengen (S3-Chip-IDs) das Tor nicht still verschiebt.
+pub(crate) const TILING_POLICY_MIN_POLICY_WIDTH: usize =
+    crate::features::TILING_CELL_ACTION_ID_BASE + crate::features::TILING_CELL_ACTION_COUNT;
+const _: () = assert!(TILING_POLICY_MIN_POLICY_WIDTH <= NUM_ACTIONS);
+const _: () = assert!(TILING_POLICY_MIN_POLICY_WIDTH == 451);
+
+/// Tor der S1-Zellwahl an EINER Stelle: `true` genau dann, wenn das Netz
+/// einen Policy-Kopf mit mindestens [`TILING_POLICY_MIN_POLICY_WIDTH`]
+/// Ausgaengen hat. Ein 415er-Netz (oder eines mit unlesbarer Ausgangsform)
+/// bekommt die Zellwahl nicht, auch wenn die Spec `tiling_policy` setzt: es
+/// hat fuer 415..450 keine Logits und spielt den Bestand bitgleich weiter.
+pub(crate) fn net_supports_tiling_policy(net: &Net) -> bool {
+    net.policy_width().is_some_and(|w| w >= TILING_POLICY_MIN_POLICY_WIDTH)
 }
 
 /// Logit einer Aktions-ID fuer die Prior-Bildung, mit dem K2-Rueckfall fuer
@@ -1464,6 +1489,18 @@ pub struct SearchConfig {
     /// (`tiling_value_select`, OPTIONAL, 0 oder 1 als Zahl). OHNE Env-Knopf,
     /// Begruendung wie bei `r5_net_sims`.
     pub tiling_value_select: bool,
+    /// Netz-Tiling Stufe S1 DIESER SEITE (`PREREG_entity_net_tiling.md`
+    /// par.4i-b). `false` = Bestand. `true`: in Runde 1-4 bestimmt die
+    /// Netzseite den Tiling-Schritt erst wie bisher (S0 bzw. Bestand); ist er
+    /// eine Platzierung, waehlt das Netz die ZELLE per argmax seiner
+    /// Policy-Logits ueber die legalen Zell-IDs dieses Schritts
+    /// (`self_play::s1_choose_tiling_cell`). Chip- und Endschritte bleiben
+    /// unveraendert. Wirkt nur bei Netzen mit Policy-Breite >=
+    /// [`TILING_POLICY_MIN_POLICY_WIDTH`] ([`net_supports_tiling_policy`]);
+    /// schmalere Netze spielen bitgleich weiter. Nur Pfade der
+    /// vereinheitlichten Spielschleife, NICHT `py.rs` und Referee. Spec-Feld je
+    /// Seite (`tiling_policy`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub tiling_policy: bool,
     /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
     /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
     /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
@@ -1744,6 +1781,8 @@ impl SearchConfig {
             pcr_cheap_node_kinds: false,
             // KEIN Env-Knopf (par.4i S0): nur ueber das Spec-Feld.
             tiling_value_select: false,
+            // KEIN Env-Knopf (par.4i-b S1): nur ueber das Spec-Feld.
+            tiling_policy: false,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
@@ -1836,6 +1875,8 @@ impl SearchConfig {
             "pcr_cheap_node_kinds",
             // PREREG_entity_search_generations.md par.4i S0: Tiling-Abschluss per Netzwert.
             "tiling_value_select",
+            // PREREG_entity_net_tiling.md par.4i-b S1: Zellwahl per Netz-Policy.
+            "tiling_policy",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -2431,6 +2472,22 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4i-b S1: OPTIONAL, 0 oder 1 als ZAHL wie `tiling_value_select`;
+        // fehlt es, Bestand (`false`).
+        let tiling_policy = match obj.get("tiling_policy") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'tiling_policy' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_policy' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
         // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
         let floor_shaping_w = match obj.get("floor_shaping_w") {
@@ -2547,6 +2604,7 @@ impl SearchConfig {
             node_kind_net_sims,
             pcr_cheap_node_kinds,
             tiling_value_select,
+            tiling_policy,
             floor_shaping_w,
             stack_chance,
             tree_reuse,
@@ -12285,6 +12343,7 @@ mod tests {
             node_kind_net_sims: None,
             pcr_cheap_node_kinds: false,
             tiling_value_select: false,
+            tiling_policy: false,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,
@@ -12653,6 +12712,45 @@ mod tests {
             let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("tiling_value_select"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+    }
+
+    /// par.4i-b S1 (`PREREG_entity_net_tiling.md`): `tiling_policy` ist
+    /// optional, fehlt es, gilt der Bestand (`false`); `1` kommt an, `2`,
+    /// `0.5` und `"x"` sind harte Fehler. Unabhaengig von `tiling_value_select`.
+    #[test]
+    fn search_config_spec_tiling_policy_is_optional_and_validated() {
+        assert!(!SearchConfig::from_env().tiling_policy, "kein Env-Knopf, Bestand aus");
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_tpol_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert!(!cfg.tiling_policy, "ohne Feld Bestand");
+        let p_on = write("on", r#", "tiling_policy": 1"#);
+        let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
+        std::fs::remove_file(&p_on).ok();
+        assert!(cfg_on.tiling_policy);
+        assert!(!cfg_on.tiling_value_select, "S1-Feld setzt S0 nicht mit");
+        // Bis auf das Feld identisch zur Spec ohne Feld.
+        assert_eq!(SearchConfig { tiling_policy: false, ..cfg_on }, cfg, "sonst unveraendert");
+        let p_off = write("off", r#", "tiling_policy": 0"#);
+        let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
+        std::fs::remove_file(&p_off).ok();
+        assert!(!cfg_off.tiling_policy);
+        for (tag, extra) in [
+            ("zwei", r#", "tiling_policy": 2"#),
+            ("halb", r#", "tiling_policy": 0.5"#),
+            ("text", r#", "tiling_policy": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("tiling_policy"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
     }
 
@@ -15197,7 +15295,10 @@ mod tests {
         assert!(!net.has_moon_head(), "Fixture darf keinen moon-Ausgang haben");
         assert!(!net.has_own_head());
         assert!(net.has_opp_head());
-        assert_eq!(net.policy_width(), Some(NUM_ACTIONS));
+        // Die Fixture ist mit 415 Ausgaengen erzeugt (vor S1, 2026-12-03:
+        // NUM_ACTIONS 451); sie bleibt als schmales Netz gueltig.
+        const FIXTURE_POLICY_WIDTH: usize = 415;
+        assert_eq!(net.policy_width(), Some(FIXTURE_POLICY_WIDTH));
 
         let mut rng = StdRng::seed_from_u64(2026_11_30);
         let state = (0..20u64)
@@ -15205,7 +15306,7 @@ mod tests {
             .expect("Drafting-Stellung");
         let feats = crate::features::features_for_net(&net, &state);
         let (policy, value, moon, points) = net.eval(&feats).expect("eval");
-        assert_eq!(policy.len(), NUM_ACTIONS);
+        assert_eq!(policy.len(), FIXTURE_POLICY_WIDTH);
         assert_eq!(value.len(), 1);
         assert!(moon.is_empty(), "ohne Mondkopf ist der Mond-Vektor leer");
         assert_eq!(points.len(), 1, "points per Name gelesen, nicht der Ausgang auf Index 2");

@@ -84,6 +84,9 @@
 # aendert sich durch die 4 angehaengten Werte. Zugleich NUM_ACTIONS 406 -> 414 (Weg A + R3,
 # PREREG_moon_stack_order.md par.12.6/12.10) -- ohne Wirkung auf den Merkmalsvektor. Vertragshash-
 # Literal 6ef829e564c58bd5 (lib.rs).
+# 2026-12-03: NUM_ACTIONS 415 -> 451 (36 Zell-IDs des Tilings, S1,
+# evaluations/PREREG_entity_net_tiling.md par.4i-b) -- ohne Wirkung auf den Merkmalsvektor,
+# Hashzeilen unveraendert; nur der Vertragshash in lib.rs wechselt.
 # Format je Zeile: <label>	<fnv1a64_hex(quantisierte state_to_features_direct ++ state_to_planes_direct)>
 # Korpus: random_drafting_states(seed, 25) fuer seed in 0..5, je Seed zusaetzlich der
 # letzte Schritt mit Phase manuell auf Tiling umgeschaltet (Tiling-Feature-Zweig).

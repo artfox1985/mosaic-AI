@@ -977,4 +977,52 @@ mod tests {
         let actions = generate_tiling_actions(&s, 0);
         assert!(!actions.iter().any(|a| a.pattern_row == 0));
     }
+
+    /// S1 (`PREREG_entity_net_tiling.md` par.4i-b): ueber ALLE legalen
+    /// Platzierungen, die der Zugerzeuger liefert, ist die Zell-ID
+    /// (`features::tiling_cell_action_id`) je Schritt eindeutig, liegt in
+    /// 415..450 und ihre Zeile ist die Musterreihe. Kuppel voll belegt aus
+    /// verschiedenen Ausschnitten des Plattenpools, je Musterreihe und Farbe
+    /// ein eigener Zustand (nur diese Reihe voll).
+    #[test]
+    fn tiling_cell_ids_are_unique_over_legal_placements() {
+        use crate::features::{tiling_cell_action_id, TILING_CELL_ACTION_COUNT, TILING_CELL_ACTION_ID_BASE};
+        use std::collections::BTreeSet;
+        let pool = build_dome_tile_pool();
+        let mut union = BTreeSet::new();
+        let mut steps_with_choice = 0usize;
+        for offset in 0..pool.len() {
+            let mut base = game();
+            for k in 0..9 {
+                let tile = pool[(offset + k) % pool.len()].clone();
+                let _ = base.players[0].dome_grid.place_dome_tile(tile, k / 3, k % 3);
+            }
+            for pr in 0..6usize {
+                for color in crate::tile::TileColor::NORMAL {
+                    let mut s = base.clone();
+                    s.players[0].pattern_lines[pr].add_tiles(&vec![color; pr + 1]);
+                    let actions = generate_tiling_actions(&s, 0);
+                    let mut ids = BTreeSet::new();
+                    for a in &actions {
+                        assert!(validate_tiling_action(&s, 0, a).is_none(), "Zugerzeuger liefert legal");
+                        let id = tiling_cell_action_id(a.slot_row, a.slot_col, a.space_index);
+                        assert!(
+                            (TILING_CELL_ACTION_ID_BASE..TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT)
+                                .contains(&id),
+                            "Zell-ID {id} ausserhalb 415..450 fuer {a:?}"
+                        );
+                        assert_eq!((id - TILING_CELL_ACTION_ID_BASE) / 6, a.pattern_row, "row6 == pattern_row");
+                        assert!(ids.insert(id), "Zell-ID {id} doppelt in einem Schritt ({a:?})");
+                        union.insert(id);
+                    }
+                    if actions.len() > 1 {
+                        steps_with_choice += 1;
+                    }
+                }
+            }
+        }
+        // Mindestabdeckung, damit der Test nicht leer gruen ist.
+        assert!(steps_with_choice > 0, "kein Schritt mit echter Zellwahl erzeugt");
+        assert!(union.len() >= 18, "nur {} Zell-IDs abgedeckt", union.len());
+    }
 }

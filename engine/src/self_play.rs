@@ -3026,6 +3026,119 @@ pub(crate) fn format_tiling_s0_line(flags: [bool; 2], stats: &[[TilingRoundStats
     format!("[tiling_s0] {} | {}", side(0), side(1))
 }
 
+/// Ergebnis einer S1-Zellwahl (`PREREG_entity_net_tiling.md` par.4i-b) an
+/// einem Platzierungsschritt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct S1CellDecision {
+    /// Das Netz hat eine andere Zelle gewaehlt als der vorgelagerte Waehler
+    /// (S0 bzw. Bestand).
+    pub changed: bool,
+}
+
+/// Netz fuer die S1-Zellwahl dieser Seite, oder `None` (Bestand): nur mit
+/// gesetztem `tiling_policy`, in Runde 1-4 und bei einem Netz, das das Tor
+/// [`crate::net_mcts::net_supports_tiling_policy`] passiert (Policy-Breite
+/// >= 451). Ein schmaleres Netz spielt trotz gesetztem Feld bitgleich weiter.
+fn s1_tiling_net<'a>(net: Option<&'a Net>, tiling_policy: bool, state: &GameState) -> Option<&'a Net> {
+    net.filter(|n| {
+        tiling_policy
+            && (1..=4).contains(&state.round_number)
+            && crate::net_mcts::net_supports_tiling_policy(n)
+    })
+}
+
+/// Index der legalen Platzierung mit dem hoechsten Policy-Logit ihrer Zell-ID
+/// ([`crate::features::tiling_cell_action_id`]), oder `None`, wenn keine
+/// Platzierung ein (endliches, nicht-NaN) Logit hat. Bei Gleichstand gewinnt
+/// die ERSTE in der Reihenfolge von `legal` (deterministisch). Gewaehlt wird
+/// ausschliesslich aus `legal`: eine illegale Zelle mit hoeherem Logit kann
+/// nicht gewinnen, weil nur die IDs der legalen Platzierungen gelesen werden.
+pub(crate) fn argmax_tiling_cell(legal: &[crate::round_end::TilingAction], logits: &[f32]) -> Option<usize> {
+    let mut best: Option<(usize, f32)> = None;
+    for (i, a) in legal.iter().enumerate() {
+        let id = crate::features::tiling_cell_action_id(a.slot_row, a.slot_col, a.space_index);
+        let x = match logits.get(id) {
+            Some(&x) if !x.is_nan() => x,
+            _ => continue,
+        };
+        let better = match best {
+            None => true,
+            Some((_, b)) => x > b,
+        };
+        if better {
+            best = Some((i, x));
+        }
+    }
+    best.map(|(i, _)| i)
+}
+
+/// S1-Zellwahl: ersetzt die Zelle eines bereits bestimmten
+/// Platzierungsschritts durch das argmax der Netz-Policy ueber die legalen
+/// Platzierungen dieses Schritts (ein Forward-Pass auf dem aktuellen Zustand,
+/// Perspektive `current_player`). Die legalen Platzierungen liegen alle in
+/// derselben Musterreihe (`round_end::validate_tiling_action`: obere
+/// platzierbare Reihe zuerst), es geht also nur um Slot und Space.
+///
+/// Rueckfall auf `chosen` (Bestand) bei: `pi` ist nicht am Zug (Perspektive
+/// des Netzeingangs waere falsch), Netzfehler, kein lesbares Logit. Bei genau
+/// einer legalen Platzierung entfaellt der Forward-Pass.
+/// Rueckgabe: (Zelle, anders als `chosen`).
+pub(crate) fn s1_choose_tiling_cell(
+    state: &GameState,
+    pi: usize,
+    net: &Net,
+    chosen: crate::round_end::TilingAction,
+) -> (crate::round_end::TilingAction, bool) {
+    if state.current_player != pi {
+        return (chosen, false);
+    }
+    let legal = generate_tiling_actions(state, pi);
+    if legal.len() <= 1 {
+        return (chosen, false);
+    }
+    let feats = crate::features::features_for_net(net, state);
+    let logits = match net.eval(&feats) {
+        Ok((logits, _, _, _)) => logits,
+        Err(_) => return (chosen, false),
+    };
+    match argmax_tiling_cell(&legal, &logits) {
+        Some(i) => (legal[i], legal[i] != chosen),
+        None => (chosen, false),
+    }
+}
+
+/// Wendet S1 auf einen Tiling-Schritt an: nur `Place` wird angefasst, Chip-
+/// und Endschritte gehen unveraendert durch (Rueckgabe `None` = S1 hat nicht
+/// entschieden).
+fn apply_s1_to_step(
+    state: &GameState,
+    pi: usize,
+    net: &Net,
+    step: TilingStep,
+) -> (TilingStep, Option<S1CellDecision>) {
+    match step {
+        TilingStep::Place(ta) => {
+            let (cell, changed) = s1_choose_tiling_cell(state, pi, net, ta);
+            (TilingStep::Place(cell), Some(S1CellDecision { changed }))
+        }
+        other => (other, None),
+    }
+}
+
+/// Logzeile `[tiling_s1]` einer Partie (Arena-Pfad, nur wenn eine Seite die
+/// S1-Zellwahl wirklich hat): je Brett `p<i>` die Flagge `s1=0|1`, dann je
+/// Runde 1-4 `r<n>:dec,changed` (S1-Entscheide an Platzierungsschritten und
+/// davon die mit anderer Zelle als S0/Bestand). Getrennt von `[tiling_s0]`,
+/// damit dessen Format (Leser `tools/probes/tiling_s0_from_arena.py`) bleibt.
+pub(crate) fn format_tiling_s1_line(flags: [bool; 2], stats: &[[[u32; 2]; 4]; 2]) -> String {
+    let side = |p: usize| -> String {
+        let rounds: Vec<String> =
+            (0..4).map(|r| format!("r{}:{},{}", r + 1, stats[p][r][0], stats[p][r][1])).collect();
+        format!("p{p} s1={} {}", u8::from(flags[p]), rounds.join(" "))
+    };
+    format!("[tiling_s1] {} | {}", side(0), side(1))
+}
+
 /// Tiling-Zug per exaktem DFS-Solver (one-hot Policy auf den optimalen Schritt).
 /// `net`: siehe `resolve_tiling_step` -- `None` fuer alle Heuristik-Pfade
 /// (byte-identisch zum Vor-Task-#20-Verhalten), `Some(&Net)` nur fuer die
@@ -3048,14 +3161,17 @@ fn tiling_step_with<R: Rng + ?Sized>(
 ) -> Map<String, Value> {
     tiling_step_with_variant(
         game, net, rng, envelope, crate::mcts::HeuristicVariant::Hv1,
-        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false,
+        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false, false,
     )
 }
 
 /// Wie [`tiling_step_with`], mit ausdruecklicher Heuristik-Variante, dem
-/// Stichentscheid-Knopf dieser Seite (par.16.10) und S0 (par.4i,
+/// Stichentscheid-Knopf dieser Seite (par.16.10), S0 (par.4i,
 /// `tiling_value_select`: Runde 1-4 mit Netz per
-/// [`resolve_tiling_step_value_select`], dessen Zaehler hier verworfen werden).
+/// [`resolve_tiling_step_value_select`], dessen Zaehler hier verworfen werden)
+/// und S1 (`PREREG_entity_net_tiling.md` par.4i-b, `tiling_policy`: Runde 1-4,
+/// Netz mit Tor [`crate::net_mcts::net_supports_tiling_policy`], Zellwahl per
+/// [`s1_choose_tiling_cell`] auf einem Platzierungsschritt).
 #[allow(clippy::too_many_arguments)]
 fn tiling_step_with_variant<R: Rng + ?Sized>(
     game: &mut Game,
@@ -3065,6 +3181,7 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
     tiling_value_select: bool,
+    tiling_policy: bool,
 ) -> Map<String, Value> {
     let pi = game.state.current_player;
     let state_json = state_to_json(&game.state, true);
@@ -3078,7 +3195,12 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
         }
         None => (resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak), None),
     };
-    let tiling_choice = tiling_choice_field(&game.state.players[pi], &step, s0_diag.as_ref());
+    // par.4i-b S1: nur die ZELLE eines Platzierungsschritts kommt vom Netz.
+    let (step, s1) = match s1_tiling_net(net, tiling_policy, &game.state) {
+        Some(n) => apply_s1_to_step(&game.state, pi, n, step),
+        None => (step, None),
+    };
+    let tiling_choice = tiling_choice_field(&game.state.players[pi], &step, s0_diag.as_ref(), s1);
 
     let chosen_env: Value = match &step {
         TilingStep::Place(ta) => json!({
@@ -3126,7 +3248,11 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
 /// * `chooser`: `"s0"`, wenn der S0-Waehler (`tiling_value_select`, Runde 1-4,
 ///   Netzseite) den Schritt bestimmt hat, sonst `"solver"` (Bestand:
 ///   `resolve_tiling_step_with_variant`, auch der S0-Rueckfall bei leerer
-///   Abschlussmenge).
+///   Abschlussmenge). `"s1"` (Vorrang), wenn die S1-Zellwahl
+///   (`tiling_policy`, `PREREG_entity_net_tiling.md` par.4i-b) die Zelle eines
+///   Platzierungsschritts bestimmt hat; dazu `s1_changed` (andere Zelle als
+///   S0/Bestand). Die `s0_*`-Zaehler bleiben dabei stehen, sie beschreiben den
+///   vorgelagerten Schritt.
 /// * `s0_completions`, `s0_holds_usable_chips`, `s0_budget_exhausted`,
 ///   `s0_cap_hit`: nur bei S0 (Zaehler aus [`ValueSelectDecision`]).
 /// * `chips`: nur bei Chip-Schritten, je verbrauchtem Chip `chip_id`, `sig`
@@ -3139,10 +3265,23 @@ fn tiling_choice_field(
     player: &crate::board::PlayerBoard,
     step: &TilingStep,
     s0: Option<&ValueSelectDecision>,
+    s1: Option<S1CellDecision>,
 ) -> Value {
     let mut f = Map::new();
     let s0_decided = s0.is_some_and(|d| d.completions > 0);
-    f.insert("chooser".into(), json!(if s0_decided { "s0" } else { "solver" }));
+    // par.4i-b S1: hat das Netz die Zelle gewaehlt, ist der Schritt NICHT mehr
+    // S0-Lehrmaterial (das Training nimmt nur `chooser == "s0"`).
+    let chooser = if s1.is_some() {
+        "s1"
+    } else if s0_decided {
+        "s0"
+    } else {
+        "solver"
+    };
+    f.insert("chooser".into(), json!(chooser));
+    if let Some(d) = s1 {
+        f.insert("s1_changed".into(), json!(d.changed));
+    }
     if let Some(d) = s0.filter(|_| s0_decided) {
         f.insert("s0_completions".into(), json!(d.completions));
         f.insert("s0_holds_usable_chips".into(), json!(d.holds_usable_chips));
@@ -6654,6 +6793,12 @@ struct PlayerLoopConfig<'a> {
     /// nur mit `tiling_net`. Heuristik-Seiten und Pfade ohne Spec stehen auf
     /// `false`.
     tiling_value_select: bool,
+    /// `PREREG_entity_net_tiling.md` par.4i-b S1: Zellwahl DIESER SEITE per
+    /// Netz-Policy ([`s1_choose_tiling_cell`]) an Platzierungsschritten in
+    /// Runde 1-4, aus ihrer `SearchConfig::tiling_policy`. `false` = Bestand;
+    /// wirkt nur mit `tiling_net` UND Tor
+    /// [`crate::net_mcts::net_supports_tiling_policy`].
+    tiling_policy: bool,
 }
 
 impl PlayerLoopConfig<'_> {
@@ -6867,6 +7012,16 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let tiling_s0_flags = [cfg.players[0].tiling_value_select, cfg.players[1].tiling_value_select];
     let tiling_s0_any = tiling_s0_flags[0] || tiling_s0_flags[1];
     let mut tiling_s0_stats: [[TilingRoundStats; 5]; 2] = [[TilingRoundStats { chips_held: -1, ..Default::default() }; 5]; 2];
+    // par.4i-b S1: Zellwahl-Zaehler je Brett und Runde 1-4 (`[Entscheide,
+    // davon andere Zelle]`), am Ende als `[tiling_s1]` geloggt, nur wenn eine
+    // Seite die Zellwahl WIRKLICH hat (Feld gesetzt UND Netz mit Tor) -- sonst
+    // bleibt das Log bitgleich.
+    let tiling_s1_flags = [0usize, 1].map(|p| {
+        cfg.players[p].tiling_policy
+            && cfg.players[p].tiling_net.is_some_and(crate::net_mcts::net_supports_tiling_policy)
+    });
+    let tiling_s1_any = tiling_s1_flags[0] || tiling_s1_flags[1];
+    let mut tiling_s1_stats: [[[u32; 2]; 4]; 2] = [[[0; 2]; 4]; 2];
     let mut records: Vec<Map<String, Value>> = Vec::new();
     // Rundenübergangs-Trainingsziel (siehe round_transition.rs): je Runde N
     // ein per Chance-Node-Sampling gemitteltes Blattwert-Paar, gespeichert
@@ -7653,7 +7808,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     let mut rec = tiling_step_with_variant(
                         &mut game, pcfg.tiling_net, rng, &pcfg.envelope_params(),
                         pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
-                        pcfg.tiling_value_select,
+                        pcfg.tiling_value_select, pcfg.tiling_policy,
                     );
                     // Klasse W: Zaehler und ggf. die Kosten des letzten
                     // erzwungenen Zugs (er kann der letzte Drafting-Zug der
@@ -7710,6 +7865,21 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
                             pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
                         ),
+                    };
+                    // par.4i-b S1: nur die ZELLE eines Platzierungsschritts kommt
+                    // vom Netz (Runde 1-4, Feld gesetzt, Tor passiert).
+                    let step = match s1_tiling_net(pcfg.tiling_net, pcfg.tiling_policy, &game.state) {
+                        Some(n) => {
+                            let (step, d) = apply_s1_to_step(&game.state, pi, n, step);
+                            if let Some(d) = d {
+                                // Runde hier sicher 1-4 (s1_tiling_net), also round_idx < 4.
+                                let s = &mut tiling_s1_stats[pi][round_idx.min(3)];
+                                s[0] += 1;
+                                s[1] += u32::from(d.changed);
+                            }
+                            step
+                        }
+                        None => step,
                     };
                     if tiling_s0_any {
                         let s = &mut tiling_s0_stats[pi][round_idx];
@@ -7832,6 +8002,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // (ohne Aufzeichnung); Format siehe `format_tiling_s0_line`.
     if tiling_s0_any && !recording {
         game.state.log_event(format_tiling_s0_line(tiling_s0_flags, &tiling_s0_stats));
+    }
+    // par.4i-b S1: EINE Zeile je Partie, nur wenn eine Seite die Zellwahl
+    // wirklich hat (sonst bleibt das Log bitgleich); nur Arena-Pfad, der
+    // Self-Play-Record traegt `tiling_choice.chooser == "s1"` und `s1_changed`.
+    if tiling_s1_any && !recording {
+        game.state.log_event(format_tiling_s1_line(tiling_s1_flags, &tiling_s1_stats));
     }
 
     // Variante B (PREREG_round_transition_search_sampling.md par.5 Schritt 1):
@@ -8114,6 +8290,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         // ohnehin keinen Evaluator, der Zweig ist strukturell aus.
         net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
         tiling_value_select: false,
+        tiling_policy: false,
     };
     let cfg = GameLoopConfig {
         // Self-Play: Bestandswert als Haenger-Alarm (siehe `MAX_GAME_STEPS`-Abschnitt).
@@ -8646,6 +8823,7 @@ fn play_net_game<R: Rng + ?Sized>(
         // par.16.10: aus der Spec der NETZ-Seite.
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
         tiling_value_select: search_config.tiling_value_select,
+        tiling_policy: search_config.tiling_policy,
     };
     let heur_player = PlayerLoopConfig {
         agent: &heur_agent,
@@ -8667,6 +8845,7 @@ fn play_net_game<R: Rng + ?Sized>(
         // Tiling-Netz, der Zweig ist bei ihr strukturell aus (par.16.11).
         net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
         tiling_value_select: false,
+        tiling_policy: false,
     };
     // `net_board` waehlt das Brett der Netz-Seite (alle Aufrufer nutzen 0).
     let players = if net_board == 0 { [net_player, heur_player] } else { [heur_player, net_player] };
@@ -8863,6 +9042,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                 // Prozess, A/B `tools/night_tiling_tiebreak_ab.sh`).
                 net_tiling_tiebreak: search_config_a.net_tiling_tiebreak,
                 tiling_value_select: search_config_a.tiling_value_select,
+                tiling_policy: search_config_a.tiling_policy,
             },
             PlayerLoopConfig {
                 agent: &agent_b,
@@ -8878,6 +9058,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: search_config_b.net_tiling_tiebreak,
                 tiling_value_select: search_config_b.tiling_value_select,
+                tiling_policy: search_config_b.tiling_policy,
             },
         ],
         preference_hits: None,
@@ -10088,6 +10269,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         // spielt, erzeugt das Self-Play.
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
         tiling_value_select: search_config.tiling_value_select,
+        tiling_policy: search_config.tiling_policy,
     };
     let player1 = PlayerLoopConfig {
         agent: &agent1,
@@ -10103,6 +10285,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
         net_tiling_tiebreak: search_config.net_tiling_tiebreak,
         tiling_value_select: search_config.tiling_value_select,
+        tiling_policy: search_config.tiling_policy,
     };
     // par.5: Greif-Zaehler nur angelegt und verdrahtet, wenn der Knopf aktiv
     // ist -- sonst exakt dieselbe Nebenwirkungsfreiheit wie vorher.
@@ -12650,6 +12833,7 @@ pub(crate) mod tests {
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
                 tiling_value_select: false,
+                tiling_policy: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 600,
@@ -12711,6 +12895,7 @@ pub(crate) mod tests {
             heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
             net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
             tiling_value_select: false,
+            tiling_policy: false,
         };
         let cfg = GameLoopConfig {
             hang_alarm_secs,
@@ -12825,6 +13010,7 @@ pub(crate) mod tests {
                 heuristic_variant: crate::mcts::HeuristicVariant::Hv1,
                 net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
                 tiling_value_select: false,
+                tiling_policy: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 3_600,
@@ -19909,5 +20095,89 @@ mod dagger_teacher_tests {
         set_record_played_action_override_for_test(None);
         assert!(m.get("teacher_action").is_none());
         assert_eq!(m["label_source"], json!("teacher"));
+    }
+}
+
+#[cfg(test)]
+mod s1_tiling_tests {
+    use super::*;
+    use crate::features::{tiling_cell_action_id, TILING_CELL_ACTION_ID_BASE};
+    use crate::round_end::TilingAction;
+
+    fn place(pattern_row: usize, slot_col: usize, space_index: usize) -> TilingAction {
+        TilingAction { pattern_row, slot_row: pattern_row / 2, slot_col, space_index }
+    }
+
+    /// argmax liest NUR die Zell-IDs der legalen Platzierungen: eine illegale
+    /// Zelle mit hoeherem Logit gewinnt nie; Gleichstand -> erste; NaN und
+    /// fehlende Logits (schmales Netz) zaehlen nicht.
+    #[test]
+    fn argmax_tiling_cell_picks_only_legal_cells() {
+        let legal = vec![place(2, 0, 0), place(2, 1, 1), place(2, 2, 0)];
+        let mut logits = vec![0.0f32; crate::net_mcts::NUM_ACTIONS];
+        // Illegale Zelle (Reihe 2, Spalte 5) mit dem hoechsten Logit.
+        logits[TILING_CELL_ACTION_ID_BASE + 2 * 6 + 5] = 100.0;
+        logits[tiling_cell_action_id(1, 1, 1)] = 3.0;
+        logits[tiling_cell_action_id(1, 2, 0)] = 2.0;
+        assert_eq!(argmax_tiling_cell(&legal, &logits), Some(1));
+        // Auch die alte Tiling-ID (274..) wird nicht gelesen.
+        logits[274 + 2 * 9 + 3] = 1000.0;
+        assert_eq!(argmax_tiling_cell(&legal, &logits), Some(1));
+        // Gleichstand: erste in der Reihenfolge von `legal`.
+        let flat = vec![0.5f32; crate::net_mcts::NUM_ACTIONS];
+        assert_eq!(argmax_tiling_cell(&legal, &flat), Some(0));
+        // NaN wird uebersprungen.
+        let mut nan = flat.clone();
+        nan[tiling_cell_action_id(1, 0, 0)] = f32::NAN;
+        assert_eq!(argmax_tiling_cell(&legal, &nan), Some(1));
+        // 415er-Logits: keine Zell-ID lesbar -> None (Rueckfall auf den Bestand).
+        let narrow = vec![1.0f32; TILING_CELL_ACTION_ID_BASE];
+        assert_eq!(argmax_tiling_cell(&legal, &narrow), None);
+        assert_eq!(argmax_tiling_cell(&[], &logits), None);
+    }
+
+    /// Ohne Feld, in Runde 5 und mit einem Netz unter 451 Ausgaengen gibt es
+    /// KEINE S1-Zellwahl: der Schritt geht unveraendert durch (Bestand).
+    #[test]
+    fn s1_is_off_without_field_round5_or_narrow_net() {
+        let net = Net::load_auto(crate::net::test_champion_model_path().to_str().unwrap())
+            .expect("Champion-Netz fehlt (models/champion.txt)");
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut state = crate::state::setup_new_game(["A".into(), "B".into()], 0, &mut rng);
+        state.round_number = 2;
+        assert!(s1_tiling_net(Some(&net), false, &state).is_none(), "ohne Feld aus");
+        assert!(s1_tiling_net(None, true, &state).is_none(), "ohne Netz aus");
+        let wide = crate::net_mcts::net_supports_tiling_policy(&net);
+        assert_eq!(
+            s1_tiling_net(Some(&net), true, &state).is_some(),
+            wide,
+            "mit Feld genau dann an, wenn das Tor passiert"
+        );
+        if !wide {
+            // Bestandsnetz (415): trotz Feld kein S1.
+            assert!(net.policy_width().is_some_and(|w| w < crate::net_mcts::TILING_POLICY_MIN_POLICY_WIDTH));
+        }
+        state.round_number = 5;
+        assert!(s1_tiling_net(Some(&net), true, &state).is_none(), "Runde 5 bleibt Bestand");
+        // Chip- und Endschritte gehen unveraendert und ohne S1-Entscheid durch.
+        state.round_number = 2;
+        let (end, d) = apply_s1_to_step(&state, state.current_player, &net, TilingStep::End);
+        assert_eq!(end, TilingStep::End);
+        assert!(d.is_none());
+        let chips = TilingStep::Chips { row: 1, chips: vec![0] };
+        let (same, d) = apply_s1_to_step(&state, state.current_player, &net, chips.clone());
+        assert_eq!(same, chips);
+        assert!(d.is_none());
+    }
+
+    #[test]
+    fn tiling_s1_line_format() {
+        let mut stats = [[[0u32; 2]; 4]; 2];
+        stats[1][2] = [5, 2];
+        let line = format_tiling_s1_line([false, true], &stats);
+        assert_eq!(
+            line,
+            "[tiling_s1] p0 s1=0 r1:0,0 r2:0,0 r3:0,0 r4:0,0 | p1 s1=1 r1:0,0 r2:0,0 r3:5,2 r4:0,0"
+        );
     }
 }

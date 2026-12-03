@@ -3155,11 +3155,21 @@ mod contract_stamp_tests {
     /// ergibt `0977bda618894b9d`; Gegenprobe mit der alten Kopfliste
     /// reproduziert `b0a3c90f88afa9de`. Tessa liest bitgleich (alle ihre
     /// Ausgaenge tragen Namen, Indizes 0..3 unveraendert).
+    ///
+    /// **Neu gesetzt 2026-12-03** (vorher `0977bda618894b9d`), Anlass: S1 des
+    /// Netz-Tilings (`PREREG_entity_net_tiling.md` par.4i-b), `NUM_ACTIONS`
+    /// 415 -> 451 (36 Zell-IDs `features::tiling_cell_action_id` hinten
+    /// angehaengt), sonst nichts. Kanonische Zeichenkette:
+    /// `INPUT_SIZE=888;NUM_PLANES_CHANNELS=79;PLANES_H=6;PLANES_W=6;NUM_ACTIONS=451;HEADS=policy,value,moon?,points,opp_points,ownership`
+    /// (FNV-1a-64, Literal unten; Gegenprobe mit 415 reproduziert
+    /// `0977bda618894b9d`). 415er-Netze bleiben spielbar: die Suche fragt die
+    /// Zell-IDs nie ab, und die S1-Zellwahl haengt an
+    /// `net_mcts::TILING_POLICY_MIN_POLICY_WIDTH` (451).
     #[test]
     fn contract_hash_matches_pinned_literal() {
         assert_eq!(
             contract_hash(),
-            "0977bda618894b9d",
+            "38924f14344daf15",
             "A2-Vertragshash hat sich veraendert -- Bestandschampions bekommen \
              andere Eingaben (siehe Testdoku)"
         );

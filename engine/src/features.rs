@@ -2150,6 +2150,37 @@ pub const KNOWN_ACTION_TYPES: [&str; 14] = [
 /// phasenueberladenen ID 172; sie ist am 2026-11-30 mit der PPO-Linie entfernt.
 pub const DOME_STACK_STOP_ACTION_ID: usize = 414;
 
+/// Erste Zell-ID des Tilings (S1, `PREREG_entity_net_tiling.md` par.4i-b):
+/// die 36 Zellen des 6x6-Kuppelrasters, hinter dem 415er-Raum ANGEHAENGT
+/// (additive Regel), damit `NUM_ACTIONS` 415 -> 451 waechst.
+pub const TILING_CELL_ACTION_ID_BASE: usize = 415;
+/// Zahl der Zell-IDs (6x6).
+pub const TILING_CELL_ACTION_COUNT: usize = 36;
+
+/// Zell-ID einer Tiling-Platzierung: `415 + row6 * 6 + col6` mit
+/// `row6 = slot_row * 2 + space_index / 2`, `col6 = slot_col * 2 + space_index % 2`
+/// (dieselbe Zellabbildung wie `round_end::score_placed_tile`).
+///
+/// WARUM NEBEN [`action_to_id`] und nicht darin: die alte Tiling-ID
+/// `274 + pattern_row*9 + slot_row*3 + slot_col` kennt `space_index` nicht
+/// (die beiden Spaces einer Platte fallen zusammen) und steht in den Masken
+/// aller Bestandskorpora; sie bleibt deshalb unveraendert. Die Zell-ID ist
+/// eine ZWEITE Abbildung derselben Aktion, nur fuer die S1-Zellwahl
+/// (`self_play::s1_choose_tiling_cell`) und das Policy-Ziel der Tiling-Records
+/// (Python-Spiegel in `neural_net.py`).
+///
+/// Bijektiv auf den legalen Platzierungen: der Validator erzwingt
+/// `slot_row = pattern_row / 2` und `space_index` aus `{2*(pattern_row%2),
+/// 2*(pattern_row%2)+1}` (`round_end::validate_tiling_action`), damit ist
+/// `row6 == pattern_row`, und (`slot_col`, `space_index % 2`) bestimmt die
+/// Spalte. Werte ausserhalb des Rasters werden geklemmt (defensiv, eine
+/// legale Aktion erreicht das nie).
+pub fn tiling_cell_action_id(slot_row: usize, slot_col: usize, space_index: usize) -> usize {
+    let row6 = (slot_row * 2 + space_index / 2).min(5);
+    let col6 = (slot_col * 2 + space_index % 2).min(5);
+    TILING_CELL_ACTION_ID_BASE + row6 * 6 + col6
+}
+
 /// Waechter gegen stille Aktions-ID-Kollisionen: ein Aktionstyp ohne Zweig in
 /// [`action_to_id`] ist ein Defekt, kein Laufzeitfall.
 ///
@@ -3302,6 +3333,19 @@ mod tests {
         // K2 (2026-11-30): "aufhoeren zu ziehen", eine feste ID hinter 413.
         record("dome_stack_stop", vec![action_to_id(&json!({"type": "dome_stack_stop"}))]);
 
+        // S1 (2026-12-03, `PREREG_entity_net_tiling.md` par.4i-b): 36 Zell-IDs,
+        // ZWEITE Abbildung der Tiling-Platzierung (`tiling_cell_action_id`),
+        // hinter 414 angehaengt. Ueber alle Slot-/Space-Kombinationen.
+        let mut tiling_cell_ids = Vec::new();
+        for sr in 0..3 {
+            for sc in 0..3 {
+                for si in 0..4 {
+                    tiling_cell_ids.push(tiling_cell_action_id(sr, sc, si));
+                }
+            }
+        }
+        record("tiling_cell", tiling_cell_ids);
+
         for i in 0..ranges.len() {
             for j in (i + 1)..ranges.len() {
                 let (name_a, lo_a, hi_a) = ranges[i];
@@ -3321,6 +3365,41 @@ mod tests {
             crate::net_mcts::NUM_ACTIONS,
             global_max + 1
         );
+    }
+
+    /// S1 (`PREREG_entity_net_tiling.md` par.4i-b): die Zell-ID ist auf allen
+    /// regelkonformen Platzierungen (`slot_row = pattern_row / 2`, `space_index`
+    /// aus der passenden Teilreihe, `round_end::validate_tiling_action`)
+    /// bijektiv auf 415..450, und ihre Zeile ist die Musterreihe.
+    #[test]
+    fn tiling_cell_action_id_is_bijective_on_rule_conform_placements() {
+        use std::collections::BTreeSet;
+        let mut seen = BTreeSet::new();
+        for pr in 0..6usize {
+            let sr = pr / 2;
+            for sc in 0..3usize {
+                for si in [(pr % 2) * 2, (pr % 2) * 2 + 1] {
+                    let id = tiling_cell_action_id(sr, sc, si);
+                    assert!(
+                        (TILING_CELL_ACTION_ID_BASE..TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT)
+                            .contains(&id),
+                        "Zell-ID {id} ausserhalb 415..450"
+                    );
+                    assert_eq!((id - TILING_CELL_ACTION_ID_BASE) / 6, pr, "row6 == pattern_row");
+                    assert!(seen.insert(id), "Zell-ID {id} doppelt (pr {pr}, sc {sc}, si {si})");
+                }
+            }
+        }
+        assert_eq!(seen.len(), TILING_CELL_ACTION_COUNT);
+        assert_eq!(
+            TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT,
+            crate::net_mcts::NUM_ACTIONS
+        );
+        // Die alte Tiling-ID bleibt unveraendert (Masken der Bestandskorpora).
+        let old = action_to_id(&serde_json::json!({
+            "type": "tiling", "pattern_row": 3, "slot_row": 1, "slot_col": 2, "space_index": 3
+        }));
+        assert_eq!(old, 274 + 3 * 9 + 3 + 2);
     }
 
     /// Waechter gegen stille Aktions-ID-Kollisionen (Vorfall 2026-09-12:

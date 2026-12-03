@@ -1898,11 +1898,13 @@ mod tests {
             assert_eq!(id, 411 + pos);
             assert_eq!(Action::ChooseReturnFirst(id - 411), a);
         }
-        // Der Raum ist genau ausgefuellt: seit K2 (2026-11-30) ist 414
-        // (`dome_stack_stop`) die letzte ID.
+        // Seit K2 (2026-11-30) ist 414 (`dome_stack_stop`) die letzte ID einer
+        // Engine-Aktion; dahinter liegen seit S1 (2026-12-03) die 36 Zell-IDs
+        // des Tilings (415..450, `features::tiling_cell_action_id`).
         let stop = crate::self_play::action_to_id_direct(&game.state, &Action::StopDrawStack);
         assert_eq!(stop, 414);
-        assert_eq!(crate::net_mcts::NUM_ACTIONS, 415);
+        assert_eq!(crate::features::TILING_CELL_ACTION_ID_BASE, 415);
+        assert_eq!(crate::net_mcts::NUM_ACTIONS, 451);
     }
 
     #[test]
