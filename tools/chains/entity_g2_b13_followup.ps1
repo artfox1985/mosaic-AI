@@ -1,7 +1,8 @@
 # Zweite Maschine: g2-b13 (Eingangsskalierung v1 im Netz, Weg B; PREREG_entity_g2_window.md par.5b, Paket) nach dem
 # Training. Muster tools/chains/entity_g2_b01s2_followup.ps1 und entity_g2_b26_remote.ps1:
-#  - Epoche = Brier-Minimum der epoch_history (wie bei g2-b01: select_by_brier, gleiches Rezept bis auf das Netz);
-#    ohne -Epoch liest die Kette sie aus dem Manifest und gibt alle Epochen aus;
+#  - Epoche nach der Auswahlregel des Arena-Stands (par.5b; Nutzer 2026-12-03 "Ja, anpassen"): Kandidaten alle
+#    Epochen, Wert gleich wie der Bezugspunkt g2-b01sN (dessen Brier-beste Epoche) in R3-R5 auf dem Tessa-Val-Satz,
+#    darunter die kleinste policy_val_loss (tools/select_arena_epoch.py). -Epoch ueberschreibt;
 #  - A1 mit dem eigenen Rezept und dem eigenen Manifest; Merkmale und Caches sind die von g2-b01 (Weg B skaliert im
 #    Netz), der Tessa-Val-Cache von g2-b01 passt (HERLEITUNG aus gleicher Umgebung, nicht gemessen);
 #  - danach Offline-Vergleich gegen das A1-Netz g2-b01sN auf dem Tessa-Val-Satz (Pruefhaelfte und alle Dateien).
@@ -13,13 +14,15 @@ Set-Location (Join-Path $PSScriptRoot "..\..")
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen ($LASTEXITCODE)" } }
 $v = "g2-b13s$Seed"
 $ref = "g2-b01s$Seed"
-$man = Get-ChildItem "models/manifest_train_$($v)_p_*.json" | Sort-Object LastWriteTime | Select-Object -Last 1
-if (-not $man) { throw "kein Trainings-Manifest fuer $($v)_p" }
-$eh = (Get-Content $man.FullName -Raw -Encoding utf8 | ConvertFrom-Json).epoch_history
-foreach ($e in $eh) { Write-Host ("  Epoche {0}: policy_val {1:N4}  brier {2:N4}" -f $e.epoch, [double]$e.policy_val_loss, [double]$e.value_val_brier) }
-$brierBest = $eh | Sort-Object { [double]$_.value_val_brier } | Select-Object -First 1
-if ($Epoch -le 0) { $Epoch = [int]$brierBest.epoch }
-Write-Host "Manifest $($man.Name): Brier-Minimum Epoche $($brierBest.epoch); A1 auf Epoche $Epoch"
+if ($Epoch -le 0) {
+    python -X utf8 -u tools/select_arena_epoch.py --arm $v --reference-arm $ref --val-list data/window_entity_g1_k12_val.txt --candidate-env tools/chains/entity_g2_tessa_val_eval_env.json --out "evaluations/artifacts/arena_epoch_$v.json"
+    $code = $LASTEXITCODE
+    if ($code -eq 3) { throw "Auswahlregel: keine Epoche haelt den Wert von $ref (Artefakt arena_epoch_$v.json) -- melden, nicht umgehen" }
+    if ($code -ne 0 -and $code -ne 4) { throw "Auswahlregel fehlgeschlagen ($code)" }
+    if ($code -eq 4) { Write-Host "Auswahlregel: nichts gewonnen (Policy nicht unter $ref); b13 hat ohnehin keine Arena, A1 und Offline-Vergleich laufen auf der gewaehlten Epoche" }
+    $Epoch = [int](Get-Content "evaluations/artifacts/arena_epoch_$v.json" -Raw -Encoding utf8 | ConvertFrom-Json).chosen_epoch
+}
+Write-Host "A1 auf Epoche $Epoch"
 $ckpt = "models/alphazero_$($v)_p_ep$Epoch.pth"
 if (-not (Test-Path $ckpt)) { throw "fehlt: $ckpt" }
 if (-not (Test-Path "models/alphazero_$ref.pth")) { throw "fehlt: models/alphazero_$ref.pth (aus der Freigabe der Hauptmaschine holen)" }

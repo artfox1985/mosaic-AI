@@ -28,9 +28,10 @@ Arenen keine andere Last auf dieser Maschine. Alles im Terminal-Tab, ohne Pipe u
    ```
    Erwartet: `2600 Dateien im g2-Fenster, 600 ohne Chip-Felder weggelassen, 2000 bleiben`, Feldpruefung ohne Fund,
    `Val-Split nachgerechnet: dieselben 40 Dateien wie g2-b01`. Jeder Abbruch: melden, nicht umgehen.
-4. Modelle: `models/alphazero_g2-b01s1.pth` (A1-Netz, auf der Hauptmaschine gebaut) aus der Freigabe holen, falls er
-   fehlt; `alphazero_g2-b01s2.pth` liegt hier seit g2-b01s2. Die Specs `g2-b01sN.spec.json` und die Manifeste kommen
-   per git.
+4. Modelle: `models/alphazero_g2-b01s1.pth` (A1-Netz) und `models/alphazero_g2-b01s1_p_ep2.pth` (Bezugspunkt der
+   Auswahlregel fuer b13s1, Brier-beste Epoche) aus der Freigabe holen, falls sie fehlen; beide sind auf der
+   Hauptmaschine gebaut. `alphazero_g2-b01s2.pth` und `alphazero_g2-b01s2_p_ep1.pth` liegen hier seit g2-b01s2. Die
+   Specs `g2-b01sN.spec.json` und die Manifeste kommen per git.
 
 ## 2. g2-b13 (Eingangsskalierung im Netz), je Seed
 
@@ -45,8 +46,8 @@ Pruefungen gleich nach dem Start (sonst abbrechen und melden):
 3. Manifest gegen `models/manifest_train_g2-b01s1_p_20261203_110101.json` diffen: in `cli_args` duerfen sich nur
    `name`, `seed`, `recipe` und `input_rescale_v1` unterscheiden, `mosaic_env` gar nicht.
 
-Danach je Seed die Folgekette (A1 auf der Brier-besten Epoche, Export, Paritaet, Offline-Vergleich gegen g2-b01sN auf
-dem Tessa-Val-Satz; keine Arena, b13 ist offline entscheidbar):
+Danach je Seed die Folgekette (Epoche nach der Auswahlregel, A1, Export, Paritaet, Offline-Vergleich gegen g2-b01sN
+auf dem Tessa-Val-Satz; keine Arena, b13 ist offline entscheidbar):
 ```
 & .\tools\chains\entity_g2_b13_followup.ps1 -Seed 1
 ```
@@ -72,19 +73,31 @@ Pruefungen gleich nach dem Start, je Lauf:
 4. Manifeste der beiden Arme gegeneinander diffen: `cli_args` nur `name`, `recipe_class` und gleiche `seed`,
    `mosaic_env` nur `MOSAIC_CHIP_MEMORY_FEATURES`.
 
-Wenn beide Trainings eines Seeds durch sind, die Folgekette (beide A1, Exporte, Paritaet auf Records mit Chip-Feldern,
-Offline-Vergleich b29 gegen b14 auf den 40 g2-Val-Dateien, dann die gespiegelte Arena A = g2-b29sN, B = g2-b14sN,
-Seed 20261401 + 10 x Seed, Deckel 200 Paare, SPRT mit Fruehstopp, 14 Threads):
+Wenn beide Trainings eines Seeds durch sind, die Folgekette (Epochenwahl, beide A1, Exporte, Paritaet auf Records mit
+Chip-Feldern, Offline-Vergleich b29 gegen b14 auf den 40 g2-Val-Dateien, dann die gespiegelte Arena A = g2-b29sN,
+B = g2-b14sN, Seed 20261401 + 10 x Seed, Deckel 200 Paare, SPRT mit Fruehstopp, 14 Threads):
 ```
 & .\tools\chains\entity_g2_b14_followup.ps1 -Seed 1
 ```
+## Epochenwahl: Auswahlregel des Arena-Stands
+
+Beide Ketten waehlen die A1-Epoche nicht mehr nach dem Brier-Minimum, sondern nach der Auswahlregel in
+`PREREG_entity_g2_window.md` par.5b (`tools/select_arena_epoch.py`): alle Epochen, deren Wert in R3-R5 nicht
+signifikant schlechter ist als der Bezugspunkt, darunter die mit der kleinsten `policy_val_loss`.
+- b13: Bezugspunkt g2-b01sN (Brier-beste Epoche), Tessa-Val-Satz.
+- b14: Bezugspunkt g2-b29sN (Brier-beste Epoche), die 40 g2-Val-Dateien; b29 selbst geht mit seiner Brier-besten
+  Epoche.
+- Exit 3 ("keine Epoche haelt den Wert"): b13-Kette bricht ab, b14-Kette endet nach b29. Melden, nicht umgehen.
+- Exit 4 ("nichts gewonnen"): A1 und Offline laufen, die b14-Arena entfaellt (Kette endet mit Code 4).
+- Artefakt je Arm: `evaluations/artifacts/arena_epoch_<arm>.json` (Tabelle je Epoche mit KIs) in den Bericht.
+
 Mit `-SkipArena` laeuft sie ohne Arena (etwa, wenn die Maschine fuer etwas anderes gebraucht wird); die Arena dann
 spaeter einzeln nachholen.
 
 ## 4. Bericht an die Hauptsitzung (ueber den Nutzer)
 
-- Je Training: `epoch_history` (`policy_val_loss`, `value_val_brier`), gewaehlte Epoche, `laufzeit` mit GPU-Name,
-  Cache-Schluessel.
+- Je Training: `epoch_history` (`policy_val_loss`, `value_val_brier`), gewaehlte Epoche samt
+  `arena_epoch_<arm>.json` und Exit-Code der Auswahl, `laufzeit` mit GPU-Name, Cache-Schluessel.
 - b13: `round_block_posttrain_g2-b13sN.json`, Paritaet, `b13sN_vs_b01_tessa_eval.json`, `b13sN_vs_b01_pairs_*.json`.
 - b14/b29: `round_block_posttrain_g2-b{14,29}sN.json`, beide Paritaeten, `g2-b{14,29}sN_g2val_eval.json`,
   `b14sN_vs_b29_pairs_*.json`, Arena `paired_g2-b29sN_vs_g2-b14sN_s*.json` samt `arena_columns_b14_*` und

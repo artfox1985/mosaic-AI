@@ -730,6 +730,9 @@ wird erst nach dem Ende der Dosis-Kette (laufende Trainings importieren die Pyth
   `tools/tests/test_widen_flat_input_weight.py`, gleiche Ausgabe vor und nach dem Verbreitern).
 - **Anweisung fuer die zweite Maschine:** `tools/chains/entity_g2_package_remote.md` mit den Ketten
   `entity_g2_b13_followup.ps1` und `entity_g2_b14_followup.ps1`.
+- **g2-b13 und die Auswahlregel (Nutzer 2026-12-03 *"Ja, anpassen"*):** A1-Stand nach der Regel wie registriert
+  (Tessa-Val-Satz, Bezugspunkt g2-b01sN an seiner Brier-besten Epoche, s1 Epoche 2, s2 Epoche 1). b13 hat keine
+  Arena; "nichts gewonnen" bricht die Kette deshalb nicht ab, nur "keine Epoche besteht" (berichtet).
 
 **g2-b14 auf dem Teilfenster (Nutzer 2026-12-03: "Teilfenster + Kontrolle"; registriert VOR jedem Lauf):** Die
 Chip-Felder (`hidden_bonus_chip_kinds`, `spent_bonus_chips`) tragen erst Records ab 3d3e0fcf. Im g2-Fenster fehlen sie
@@ -741,8 +744,16 @@ Tessa-Val-Satz in allen geprueften 75 von 150 Dateien; der Record-Export bricht 
 - **Paar:** g2-b14 (Klasse `chipmem`, Knopf an, Eingang 920) gegen den Zwilling **g2-b29** (Klasse `twin`, Knopf aus),
   Rezept `models/entity_g2_b14.recipe.json` (sonst wie g2-b01: Traeger-Maske, Warmstart g1-b58, 8 Epochen), je
   2 Seeds. Das Paar aendert genau den Eingang; gegen g2-b01 waere zusaetzlich das Fenster anders.
-- **Abnahme:** A1 je Arm auf der Brier-besten Epoche, Val und A1 auf den 40 g2-Val-Dateien (Pruefhaelfte = 20
-  Dateien, duenn). Offline: Brier und U-Brier je Runde, Policy-Val, gepaart b29 gegen b14 mit Datei-Bootstrap
+- **Abnahme:** Val und A1 auf den 40 g2-Val-Dateien (Pruefhaelfte = 20 Dateien, duenn). **Epochen nach der
+  Auswahlregel des Arena-Stands** (Absatz oben; fuer b13/b14 uebernommen, Nutzer 2026-12-03 *"Ja, anpassen"*):
+  g2-b29 ist Bezugspunkt und geht mit seiner Brier-besten Epoche; g2-b14 waehlt per `tools/select_arena_epoch.py`.
+  Zwei Abweichungen von der Regel, beide erzwungen: der Wert wird auf den 40 g2-Val-Dateien gepaart statt auf dem
+  Tessa-Val-Satz (der traegt die Chip-Felder nicht), und Kandidat (920) und Bezugspunkt (890) werden je in ihrer
+  Umgebung ausgewertet. Besteht keine Epoche, faellt g2-b14 heraus (berichtet); "nichts gewonnen" heisst A1 und
+  Offline ja, Arena nein. Die Lesart "Uebernahme steht fest" (par.4m) gilt fuer b14 damit nur, wenn die Regel einen
+  Arena-Stand liefert (HERLEITUNG: die neuere, vom Nutzer fuer b14 uebernommene Regel geht vor). Grenze: bei 40
+  Dateien sind die KIs breit; ihre Breite steht im Artefakt `arena_epoch_g2-b14sN.json` und wird nach Punkt 7 der
+  Regel von Hand gelesen (das Werkzeug prueft nur die Seite des KI). Offline: Brier und U-Brier je Runde, Policy-Val, gepaart b29 gegen b14 mit Datei-Bootstrap
   (`dose_curve_pairs.py` ueber zwei Artefakte, je Arm in seiner Umgebung ausgewertet). Arena nach Stammdatei
   par.4m: gespiegelt, A = g2-b29sN, B = g2-b14sN, 400 Sims, Blockgroesse 5, Deckel 200 Paare, SPRT mit Fruehstopp,
   Seed 20261401 + 10 x Seed, sechs Kennzahlen, dazu Chip-Komplettierungen und ungenutzte Chips am Ende. Lesart wie
