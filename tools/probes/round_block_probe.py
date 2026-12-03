@@ -13,7 +13,8 @@ GLEICH WIE DIE BASIS (Werte aus dem Rezept models/entity_margin_m1bc.recipe.json
 mixsub4, gegen `cli_args`/`mosaic_env` des Trainings-Manifests des Checkpoints abgeglichen,
 Abweichung = Abbruch):
   * Daten: Trainings-Monolith ueber `MosaicDataset(..., cache_file=<rezept>)` mit der
-    Trainingsliste data/window_entity_g1_k12_train.txt (der Waechter `verify_cache_file`
+    Trainingsliste aus --train-list (Pflicht seit 2026-12-03; der g1-Lauf nutzte
+    data/window_entity_g1_k12_train.txt; der Waechter `verify_cache_file`
     prueft den Fenster-Schluessel), Umgebung aus `mosaic_env` des Manifests
     (`checkpoint_val_eval.resolve_env_and_recipe`).
   * Ziel und Verlust: `margin_dist.margin_round_block_loss` (Rest-Ziel, zerlegte Kreuzentropie
@@ -39,7 +40,7 @@ neu. Val-Features in float32 (exakte Auswertung). Abweichung zum Kaltstart-Arm: 
 Bloecke Features aus dem Trainingsmodus (BatchNorm mit Batch-Statistik), hier die
 eval-Features, die auch die Suche liest.
 
-VAL: data/window_entity_g1_k12_val.txt (Cache ueber den Fenster-Schluessel, Neubau = Abbruch),
+VAL: --val-list (Pflicht; bisher immer der Tessa-Val-Satz data/window_entity_g1_k12_val.txt) (Cache ueber den Fenster-Schluessel, Neubau = Abbruch),
 Datei je Zeile ueber `checkpoint_val_eval.file_row_ranges`. Haelften wie par.4l /
 tools/eu_offline_metric.py: sortierte Dateinamen, default_rng(20261201).permutation, Dateien an
 den Positionen perm[F//2:] = Haelfte 1. Hier: Haelfte 0 = AUSWAHL (Fruehstopp), Haelfte 1 =
@@ -57,6 +58,7 @@ mit Datei-Bootstrap (1000 Ziehungen, Seed 20261201, Block = Val-Datei der Pruefh
 Aufruf (je Seed; GPU oder CPU, laeuft EXKLUSIV wie jede netzgestuetzte Sonde):
     python -X utf8 -u tools/probes/round_block_probe.py \\
         --checkpoint models/alphazero_g1-b28_ep2.pth \\
+        --train-list data/window_entity_g1_k12_train.txt --val-list data/window_entity_g1_k12_val.txt \\
         --out evaluations/artifacts/round_block_probe_mixsub4_s1.json
 Optional --dump-dir: je Variante ein Dump im Format von checkpoint_val_eval (Felder fuer
 tools/round_seam_metric.py).
@@ -487,8 +489,12 @@ def main() -> int:
     ap.add_argument("--recipe-class", default="mixsub4")
     ap.add_argument("--train-manifest", default=None,
                     help="Default: juengstes models/manifest_train_<version>_*.json")
-    ap.add_argument("--train-list", default="data/window_entity_g1_k12_train.txt")
-    ap.add_argument("--val-list", default="data/window_entity_g1_k12_val.txt")
+    # Pflicht (Nutzer 2026-12-03): der fruehere Default war das g1-Fenster; die A1-Kette von g2-b01s1 lief
+    # ohne die Angabe 41 min auf dem falschen Fenster, ohne Fehlermeldung.
+    ap.add_argument("--train-list", required=True,
+                    help="Trainingsliste des Checkpoints (Fenster minus Val, wie fuer den Monolithen)")
+    ap.add_argument("--val-list", required=True,
+                    help="Val-Liste, bisher der feste Tessa-Val-Satz data/window_entity_g1_k12_val.txt")
     ap.add_argument("--feature-batch", type=int, default=4096)
     ap.add_argument("--dump-dir", default=None)
     ap.add_argument("--save-checkpoint", default=None,
