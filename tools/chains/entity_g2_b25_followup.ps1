@@ -23,9 +23,15 @@ if ($Epoch -le 0) {
 if (-not (Test-Path "models/alphazero_$($v)_p_ep$Epoch.pth")) { throw "fehlt: models/alphazero_$($v)_p_ep$Epoch.pth" }
 if (-not (Test-Path "models/$v.spec.json")) { Copy-Item models/g1-b58.spec.json "models/$v.spec.json" }
 $seedTessa = 20262503 + 10 * $Seed
+# Umgebung fuer A1: Trainings-Manifest von g2-b01 desselben Seeds (Nutzer-Hinweis 2026-12-03). round_block_probe liest
+# die Umgebung aus dem Manifest des Checkpoints; das von g2-b25 traegt das Manifest pdose2000 und bricht gegen das
+# Rezept von g2-b01 ab (recipe_settings), mit dem b25-Rezept fehlte der Tessa-Val-Cache. Das Traeger-Manifest setzt
+# nur das Policy-Gewicht (corpus_dataset.py, pol_w), A1 trainiert nur Wert: gleiche Wertdaten, vorhandene Caches.
+$envManifest = Get-ChildItem "models/manifest_train_g2-b01s$($Seed)_p_*.json" | Sort-Object Name | Select-Object -First 1
+if (-not $envManifest) { throw "fehlt: models/manifest_train_g2-b01s$($Seed)_p_*.json (kommt per git)" }
 $seedGate = 20262504 + 10 * $Seed
 Write-Host "=== $(Get-Date -Format s) Start A1 $($v)_p ep$Epoch -> $v"
-python -X utf8 -u tools/probes/round_block_probe.py --checkpoint "models/alphazero_$($v)_p_ep$Epoch.pth" --recipe models/entity_g2_train.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --out "evaluations/artifacts/round_block_posttrain_$v.json" --save-checkpoint "models/alphazero_$v.pth" --save-version $v --device cuda
+python -X utf8 -u tools/probes/round_block_probe.py --checkpoint "models/alphazero_$($v)_p_ep$Epoch.pth" --recipe models/entity_g2_train.recipe.json --recipe-class base --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt --train-manifest $envManifest.FullName --out "evaluations/artifacts/round_block_posttrain_$v.json" --save-checkpoint "models/alphazero_$v.pth" --save-version $v --device cuda
 if ($LASTEXITCODE -ne 0) { throw "A1 $v fehlgeschlagen ($LASTEXITCODE)" }
 python -X utf8 export_onnx.py --version $v --margin-leaf-mode eu
 if ($LASTEXITCODE -ne 0) { throw "Export $v fehlgeschlagen ($LASTEXITCODE)" }
