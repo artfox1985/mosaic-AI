@@ -1330,6 +1330,29 @@ def save_checkpoint_atomic(obj, path: Path) -> None:
     os.replace(str(tmp), str(path))
 
 
+def widen_flat_input_weight(old_weight, new_width: int):
+    """Erste Flach-Schicht beim Warmstart verbreitern: neue Eingangsspalten mit NULL, an der Stelle, an der der
+    neue Block im Vektor steht. Gibt (Gewicht, erste neue Spalte) zurueck.
+
+    Der Block der offenen Rundenabrechnung (`margin_booked_features`, 2 Werte) steht IMMER ganz hinten, hinter
+    E4 und Chip-Gedaechtnis (Reihenfolge der Python-Bauer und von `pending_stage::flat_blocks`). Tragen alte und
+    neue Breite diesen Block (890 -> 920 bei g2-b14), kommen die neuen Spalten VOR ihn; sonst haengten die
+    Buchungs-Gewichte an den ersten zwei Chip-Werten und die Buchung bekaeme Null (Fund 2026-12-03 beim Paket
+    fuer die zweite Maschine). Ohne Buchungs-Block bleibt das Anhaengen am Ende (Bestand)."""
+    from margin_booked_features import MARGIN_BOOKED_VALUES, width_without_margin_booked
+    old_width = old_weight.shape[1]
+    pad = torch.zeros(old_weight.shape[0], new_width - old_width, dtype=old_weight.dtype, device=old_weight.device)
+    old_booked = width_without_margin_booked(old_width) != old_width
+    new_booked = width_without_margin_booked(new_width) != new_width
+    if old_booked != new_booked:
+        raise SystemExit(f"ABBRUCH: Warmstart {old_width} -> {new_width} wechselt den Buchungs-Block "
+                         "(MOSAIC_MARGIN_NOW_BOOKED); additive Verbreiterung ist dafuer nicht gebaut")
+    if old_booked:
+        at = old_width - MARGIN_BOOKED_VALUES
+        return torch.cat([old_weight[:, :at], pad, old_weight[:, at:]], dim=1), at
+    return torch.cat([old_weight, pad], dim=1), old_width
+
+
 def input_rescale_load_error(ckpt: dict, input_rescale_v1: bool) -> str | None:
     """g2-b13 Weg B, Warmstart-Regel (--load), Koordinator-Entscheid beim Einspielen
     2026-12-03. None = erlaubt, sonst die Meldung fuer den Abbruch.
@@ -2270,10 +2293,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if _k in old_state and _k in new_state:
                 _o, _n = old_state[_k], new_state[_k]
                 if _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0] and _o.shape[1] < _n.shape[1]:
-                    _pad = torch.zeros(_n.shape[0], _n.shape[1] - _o.shape[1], dtype=_o.dtype, device=_o.device)
-                    old_state[_k] = torch.cat([_o, _pad], dim=1)
+                    old_state[_k], _at = widen_flat_input_weight(_o, _n.shape[1])
                     print(f"   ↔ {_k}: Eingangsbreite {_o.shape[1]} -> {_n.shape[1]}, "
-                          f"{_n.shape[1] - _o.shape[1]} neue Spalten null-initialisiert (additive Eingabe)")
+                          f"{_n.shape[1] - _o.shape[1]} neue Spalten null-initialisiert ab Spalte {_at} "
+                          f"(additive Eingabe)")
         # Additive AUSGABE-Erweiterung des Policy-Kopfs (Weg A / R3,
         # PREREG_moon_stack_order.md par.12.6 Bauvorgabe 1, 2026-09-18): ist die
         # letzte Linear-Schicht des Policy-Kopfs im Checkpoint SCHMALER als im

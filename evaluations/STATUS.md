@@ -20,8 +20,9 @@ Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
 Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
-Dort LAEUFT: Arena g2-b25 gegen g2-b01 (feste 200 Paare je Seed, par.5b). Vorbereitet: Paket g2-b13/g2-b14/g2-b29
-(`tools/chains/entity_g2_package_remote.md`).
+Dort LAEUFT: Arena g2-b25 gegen g2-b01 (feste 200 Paare je Seed, par.5b). Danach: Paket g2-b13 / g2-b14 mit Zwilling
+g2-b29 (Anweisung `tools/chains/entity_g2_package_remote.md`; Wheel, Anker-Invarianz und 920er-Paritaet gruen; b14 auf
+dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen Trainings.
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**

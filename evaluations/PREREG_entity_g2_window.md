@@ -322,7 +322,8 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b11 | kleinerer Kopf 512 -> 32 -> 111 | ist der Wertkopf zu gross? | - | Stammdatei par.6c |
 | g2-b12 | Abbau der Punkte-Koepfe (M6) | tragen die Punkte-Koepfe noch? | - | Wertziel-Prereg, Schluss |
 | g2-b13 | Skalen-Umbau der Eingaenge (Buchung `/12`, Kanaele 77/78 auf [0, 1]), im Netz-Graphen, Cache von g2-b01 (Bauform nach par.5b, "Paket") | schaden schlecht skalierte Eingaenge? | Netz-Audit (1), Netz-Flag und ONNX-Kennung | Stammdatei par.6c |
-| g2-b14 | Chip-Gedaechtnis C im Netzeingang (`MOSAIC_CHIP_MEMORY_FEATURES`) | hilft das Gedaechtnis ueber verdeckte und verbrauchte Chips? | Cache mit den Feldern | Stammdatei par.4m |
+| g2-b14 | Chip-Gedaechtnis C im Netzeingang (`MOSAIC_CHIP_MEMORY_FEATURES`), auf dem Teilfenster (Absatz "g2-b14 auf dem Teilfenster") | hilft das Gedaechtnis ueber verdeckte und verbrauchte Chips? | Cache mit den Feldern | Stammdatei par.4m |
+| g2-b29 | Zwilling von g2-b14 OHNE Chip-Gedaechtnis, gleiches Teilfenster und Rezept; Referenz von g2-b14 | - (Kontrolle) | Teilfenster | par.5b, Absatz "g2-b14 auf dem Teilfenster" |
 | ~~g2-b15~~ | ENTFALLEN (Nutzer 2026-12-03): A1 ist Standardschritt jedes Arms (par.5 Punkt e). Die Frage "Rundenbloecke als Blattwert auch in g2" wird zur Abnahme innerhalb jedes Arms: `_p` gegen das Modell nach A1, Brier je Runde, Regel wie Wertziel par.10.36 (keine Runde schlechter). Nummer bleibt frei | - | - | Stammdatei par.6c |
 | g2-b16 | S1: Netz legt die Steine (rund 467 Aktionen), eigener Strang parallel | kann das Netz das Tiling uebernehmen? | Tiling-Felder der g2-Records, neue Caches | Netz-Tiling par.4i, Stammdatei par.9b R3 |
 | g2-b23 | S2: Minisuche im Tiling (Gumbel ueber alle Kinder, Arme 8/16/32 Sims), Policy-Ziel completed-Q; aendert gegen g2-b16, nicht gegen g2-b01 | traegt eine Suche ueber den Tiling-Zuegen gegenueber der reinen Netz-Imitation? | g2-b16 bestanden | Netz-Tiling par.4i |
@@ -710,7 +711,42 @@ Cache von g2-b01); S2/S3 (g2-b23/b24) folgen dort
 als Kette. Reihenfolge auf der zweiten Maschine: b13 und b14 auf NUM_ACTIONS 415 (Cache und Training), erst danach der
 Python-Teil von S1 (NUM_ACTIONS 451) und der S1-Cache; so aendert jeder Arm gegen g2-b01 genau eine Sache. Hier gebaut
 wird erst nach dem Ende der Dosis-Kette (laufende Trainings importieren die Python-Module frisch).
-- Stand g2-b14: Rust- und Python-Teil gebaut (Stammdatei, "Bau Ast C"); offen Wheel, Anker-Invarianz, Fixture, Cache.
+- Stand g2-b14: Rust- und Python-Teil gebaut (Stammdatei, "Bau Ast C"); Teilfenster und Zwilling siehe unten.
+- **Bau- und Pruefdurchgang (2026-12-03, Stand Commit c6275b1f plus Warmstart-Fix):** Lib-Suite 976 gruen, 0 rot,
+  28 ignoriert; `cargo test --release --no-run` gruen; Wheel gebaut und installiert. Ein Lauf der Lib-Suite unter
+  Nebenlast (Feldpruefung ueber 2.000 Pickles parallel) war in `self_play::opponent_net_tests::role_swap_gives_the_same_game`
+  rot (Seed 21) und allein wie im lastfreien Gesamtlauf gruen: Lastabhaengigkeit, kein Befund der Aenderungen.
+  **Anker-Invarianz** gegen `hv4_anchor` in beiden Modi GRUEN, 1.763 Schritte Feld fuer Feld
+  (`anchor_v2_drift_live_wheel_20261203.json`, `anchor_v2_conservation_20261203.json`); neu sind nur additive
+  Record-Felder. **Paritaet eines 920er-Netzes** (Testnetz: A1-Netz g2-b01s1 mit verbreiterter erster Schicht und
+  zufaelligen Chip-Gewichten, n = 600 Zustaende aus `selfplay_g1-b58-policy_*`): nativ gegen PyTorch max. 3,8e-5,
+  bestanden (`entity_native_margin_parity_chiptest920.json`); Kurz-Arena desselben Netzes in der nativen Suche
+  (4 Partien, 20 Sims) vollstaendig. Die Paritaets-Fixture der Engine ist Teil der Lib-Suite. S1 ruht im Wheel
+  hinter dem Tor "Policy-Breite >= 451"; sein Python-Teil folgt nach den Trainings von b13, b14 und b29.
+- **Warmstart-Fund (2026-12-03, behoben):** `train.py` haengte bei verbreitertem Eingang die Nullspalten HINTEN an.
+  g1-b58 hat 890 = 888 + Buchungs-Block, g2-b14 920 = 888 + 30 Chip-Werte + Buchungs-Block; die Buchungs-Gewichte
+  waeren auf die ersten zwei Chip-Werte gefallen und die Buchung haette Null bekommen. Jetzt
+  `train.widen_flat_input_weight`: die neuen Spalten kommen vor den Buchungs-Block (Test
+  `tools/tests/test_widen_flat_input_weight.py`, gleiche Ausgabe vor und nach dem Verbreitern).
+- **Anweisung fuer die zweite Maschine:** `tools/chains/entity_g2_package_remote.md` mit den Ketten
+  `entity_g2_b13_followup.ps1` und `entity_g2_b14_followup.ps1`.
+
+**g2-b14 auf dem Teilfenster (Nutzer 2026-12-03: "Teilfenster + Kontrolle"; registriert VOR jedem Lauf):** Die
+Chip-Felder (`hidden_bonus_chip_kinds`, `spent_bonus_chips`) tragen erst Records ab 3d3e0fcf. Im g2-Fenster fehlen sie
+in 600 Dateien (Tessa-Sockel `v35-b16-policy-s400-k12` 200, v34-b01-Schwarm 400; Stichprobe je Klasse), im
+Tessa-Val-Satz in allen geprueften 75 von 150 Dateien; der Record-Export bricht dort bewusst ab.
+- **Teilfenster:** `data/window_entity_g2_chipmem.txt`, 2.000 Dateien = g2-Fenster ohne diese drei Klassen, gebaut mit
+  `tools/build_window_entity_g2_chipmem.py`; Feldpruefung jeder Datei: alle 2.000 tragen das Feld. Val-Split
+  val_frac 0,02 = dieselben 40 Dateien wie g2-b01 (nachgerechnet).
+- **Paar:** g2-b14 (Klasse `chipmem`, Knopf an, Eingang 920) gegen den Zwilling **g2-b29** (Klasse `twin`, Knopf aus),
+  Rezept `models/entity_g2_b14.recipe.json` (sonst wie g2-b01: Traeger-Maske, Warmstart g1-b58, 8 Epochen), je
+  2 Seeds. Das Paar aendert genau den Eingang; gegen g2-b01 waere zusaetzlich das Fenster anders.
+- **Abnahme:** A1 je Arm auf der Brier-besten Epoche, Val und A1 auf den 40 g2-Val-Dateien (Pruefhaelfte = 20
+  Dateien, duenn). Offline: Brier und U-Brier je Runde, Policy-Val, gepaart b29 gegen b14 mit Datei-Bootstrap
+  (`dose_curve_pairs.py` ueber zwei Artefakte, je Arm in seiner Umgebung ausgewertet). Arena nach Stammdatei
+  par.4m: gespiegelt, A = g2-b29sN, B = g2-b14sN, 400 Sims, Blockgroesse 5, Deckel 200 Paare, SPRT mit Fruehstopp,
+  Seed 20261401 + 10 x Seed, sechs Kennzahlen, dazu Chip-Komplettierungen und ungenutzte Chips am Ende. Lesart wie
+  par.4m (Uebernahme steht fest; nur "signifikant schlechter" geht als Befund an den Nutzer).
 - Stand g2-b13: im Bau. **Bauform ENTSCHIEDEN: Skalierung im Netz-Graphen** (Nutzer 2026-12-03: *"Ja, Weg B"*). Anlass:
   die Kanaele 77/78 liegen im Cache roh als uint8 (`corpus_dataset.py:223-247` `_pack_planes`, geprueft), Werte wie 1/6
   sind dort nicht speicherbar. Das Netz teilt deshalb selbst am Anfang des `forward` (Buchung x 100/12, Kanal 77 /6,
