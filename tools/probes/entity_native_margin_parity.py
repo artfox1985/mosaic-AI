@@ -49,7 +49,7 @@ import torch  # noqa: E402
 
 import mosaic_rust as mr  # noqa: E402
 from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE  # noqa: E402
-from entity_infer_parity_bench import collect_states, features_for  # noqa: E402
+from entity_infer_parity_bench import CORPUS_GLOB, collect_states, features_for  # noqa: E402
 from neural_net import build_model_from_checkpoint, named_outputs  # noqa: E402
 
 TOLERANCE = 1e-3
@@ -164,11 +164,14 @@ def main() -> None:
     ap.add_argument("--n-states", type=int, default=600)
     ap.add_argument("--per-file", type=int, default=12)
     ap.add_argument("--out", default="evaluations/artifacts/entity_native_margin_parity.json")
+    ap.add_argument("--corpus-glob", default=CORPUS_GLOB,
+                    help="Korpus der Zustaende; fuer Chip-Gedaechtnis-Netze (g2-b14) einer mit "
+                         "hidden_bonus_chip_kinds, etwa data/selfplay_g1-b58-policy_*.pkl")
     args = ap.parse_args()
     t_wall = time.time()
     t_cpu = time.process_time()
     print(f"Zustaende sammeln ({args.n_states}) ...", flush=True)
-    states = collect_states(args.n_states, args.per_file)
+    states = collect_states(args.n_states, args.per_file, args.corpus_glob)
     feats, phases = features_for(states)
     n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
     rounds = {}
@@ -188,7 +191,7 @@ def main() -> None:
     out = {
         "auftrag": "PREREG_entity_value_target.md, Bau M2: native Margin-Inferenz gegen PyTorch",
         "zustaende": {"n": int(feats.shape[0]), "phasen": phases, "runden": rounds,
-                      "grundmenge": "Records des Korpus aus entity_infer_parity_bench.CORPUS_GLOB, "
+                      "grundmenge": f"Records des Korpus {args.corpus_glob}, "
                                     f"hoechstens {args.per_file} je Datei, alle Phasen"},
         "toleranz_abs": TOLERANCE,
         "einheit": "absolute Abweichung je Ausgabewert (value: 2V-1; value_p/value_eu: V in [0,1]; policy: Logit)",

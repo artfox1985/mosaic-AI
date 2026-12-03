@@ -778,8 +778,9 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Gegner, der mit Wuerfel-Eroeffnung spielt, Margin je Partie (Arena-Bau mit Wuerfel-Seite zu pruefen; heute nur im
   Self-Play verdrahtet, UNGEPRUEFT fuer paired_gating). Danach Wuerfel-Anteil des Fensters festlegen; die erzeugten
   Partien lassen sich herunterschneiden.
-- lambda auf den g2-Daten nachpruefen, als Sweep 0,15 / 0,3 / 0,5 / 0,7, je 2 Seeds (Nutzer 2026-12-03, ersetzt
-  das kleine Paar 0,3 gegen 0,5; Arme g2-b08, g2-b17, g2-b18, `PREREG_entity_g2_window.md` par.5b). Grund (HERLEITUNG): ist
+- lambda auf den g2-Daten nachpruefen, als Sweep 0,15 / 0,3 / 0,5 / 0,7 / 1,0, je 2 Seeds (Nutzer 2026-12-03, ersetzt
+  das kleine Paar 0,3 gegen 0,5; Arme g2-b08, g2-b17, g2-b18, g2-b27, seit 2026-12-03 ohne Traeger-Maske gegen g2-b25,
+  `PREREG_entity_g2_window.md` par.5b "Umstellung des Sweeps"). Grund (HERLEITUNG): ist
   lambda wie in Wertziel par.4e das Gewicht des Ausgangs, heisst 0,3 viel Gewicht auf dem Suchwert; auf
   dem Tessa-Korpus lehrte die Suche eines staerkeren Spielers, im Self-Play die eigene, und der Kopf kann
   sich damit selbst bestaetigen.

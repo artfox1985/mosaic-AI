@@ -316,7 +316,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b05 | Wertziele vor der Abweichstelle maskiert | faellt die gemessene Verschiebung (-3,84 Punkte) ins Gewicht? | Abweichstelle je Partie (Zaehlregel offen) | Weg-C-Prereg par.7 K2 |
 | g2-b06 | ohne die Wuerfel-Klasse | Effekt der Wuerfel-Klasse, auch die Reaktion auf eine ungewohnte Eroeffnung | Arena mit Wuerfel-Seite (ungeprueft) | Stammdatei par.6c, par.8 Nr. 5 |
 | g2-b07 | die aelteste Aera (4.000 Schwarm-Partien von v34-b01, par.4) ERSETZT durch gleich viele Schwarm-Partien des Erzeugers | traegt der Altbestand noch, bei gleicher Menge? | Ersatzpartien des Erzeugers (siehe unten) | par.3, par.8 Nr. 2 |
-| g2-b08, g2-b17, g2-b18 | lambda-Sweep: 0,15 (b08) / 0,5 (b17) / 0,7 (b18), der Punkt 0,3 ist g2-b01; je Stufe ein eigener Arm (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*), Nummern hinten angehaengt, damit b09 bis b16 bleiben | wo liegt das Optimum auf eigenen Partien, und gibt es einen Knick? | - | Stammdatei par.6c |
+| g2-b08, g2-b17, g2-b18, g2-b27 | lambda-Sweep OHNE Traeger-Maske, 8 Epochen (umgestellt 2026-12-03, Absatz unten): 0,15 (b08) / 0,5 (b17) / 0,7 (b18) / 1,0 (b27, reiner Ausgang), der Punkt 0,3 ist g2-b25 (vorher g2-b01); je Stufe ein eigener Arm (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*), Nummern hinten angehaengt, damit b09 bis b16 bleiben | wo liegt das Optimum auf eigenen Partien, gibt es einen Knick, und braucht es die Beimischung des Suchwerts ueberhaupt? | Trainings-Monolith von g2-b20/g2-b25 | Stammdatei par.6c |
 | g2-b09 | Beimischung als zerlegte Kreuzentropie gegen `root_win_p` (M5) | besseres Beimischungs-Ziel als `root_q`? | `root_win_p` ist P(Sieg) in den g2-Records | Wertziel-Prereg, Schluss |
 | g2-b10 | Epochen entkoppeln: Rumpf der Policy-besten Epoche eingefroren, Wertkopf samt A1 neu | Policy der spaeten mit Wert der fruehen Epoche? | g2-b01 mit Epochen-Checkpoints | Stammdatei par.6c |
 | g2-b11 | kleinerer Kopf 512 -> 32 -> 111 | ist der Wertkopf zu gross? | - | Stammdatei par.6c |
@@ -328,6 +328,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b23 | S2: Minisuche im Tiling (Gumbel ueber alle Kinder, Arme 8/16/32 Sims), Policy-Ziel completed-Q; aendert gegen g2-b16, nicht gegen g2-b01 | traegt eine Suche ueber den Tiling-Zuegen gegenueber der reinen Netz-Imitation? | g2-b16 bestanden | Netz-Tiling par.4i |
 | g2-b24 | S3: Chips zerlegt (Reihe, 15 Chip-Arten, Abschluss, Aufhoeren bei offener Chip-Option), Eingangsblock fuer offene Stufe und Restvorrat an Chips; aendert gegen g2-b23 | kann das Netz auch die Chips uebernehmen? | g2-b23 bestanden, neue Caches (Eingang und Aktionsraum) | Netz-Tiling par.4i |
 | g2-b25 | ohne Traeger-Maske (alle Dateien tragen Policy, wie g2-b20) UND 8 Epochen wie g2-b01; Arena-Checkpoint = Policy-val-beste Epoche | wo liegt das Policy-Minimum ohne Maske, und wie spielt dieser Stand? | Leseregel "Maske faellt" (par.7b) erfuellt | par.7b, Nutzer 2026-12-03 |
+| g2-b28 | g2-b25 am Checkpoint der Epoche 2 (`_p_ep2`) mit A1 nachtrainiert; kein neues Rumpf-Training | traegt der Wegfall der Traeger-Maske ALLEIN in der Arena, an einem Stand ohne Wertverlust? | Epochen-Checkpoints von g2-b25 (zweite Maschine; lokal nicht vorhanden), A1 je Seed | par.5b, Absatz "Arena g2-b28 gegen g2-b01" |
 | g2-b26 | Verfahren von g2-b10 (Rumpf eingefroren, Wert-Hauptkopf samt A1 neu) auf dem g2-b25-Checkpoint der Policy-val-besten Epoche | gleiche Frage wie b10, auf dem Netz ohne Traeger-Maske | Kopplung (Policy-Minimum von b25 spaeter als Brier-Minimum); eigene Nummer, weil g2-b10 auf g2-b01 sitzt (Nutzer 2026-12-03) | par.7b, Absatz Kopplung |
 | g2-b19 | Dosis Policy: Sockel plus 600 Schwarm-Dateien als Policy-Traeger, 2 Epochen | Policy-Kurve, untere Stufe | Traeger-Manifest `pdose600` | par.7b |
 | g2-b20 | Dosis Policy: alle 2.000 Schwarm-Dateien Policy-Traeger (= keine Maske, Rezept wie g1), 2 Epochen | Policy-Kurve, obere Stufe; Leseregel "Maske faellt" | Traeger-Manifest `pdose2000` | par.7b |
@@ -394,6 +395,17 @@ Umgebung (`tools/chains/entity_g2_b26_remote.ps1`, berichtigt).
 - **Epochen** (g2-Val-Split, 40 Dateien, `manifest_train_g2-b25s{1,2}_p_*.json`): s1 Policy-Minimum Epoche 7
   (1,2761), Brier-Minimum Epoche 1 (0,18434); s2 Policy-Minimum Epoche 7 (1,2770), Brier-Minimum Epoche 1 (0,183985,
   Epoche 2 0,183993). **Beide Seeds Fall 1 der Schranke (Kopplung):** g2-b26 laeuft auf `_p_ep7` beider Seeds.
+- **Nachtrag Epochenverlauf gegen g2-b01 (2026-12-03, gelesen aus `manifest_train_g2-b{01,25}s{1,2}_p_*.json`,
+  `epoch_history`, g2-Val-Split 40 Dateien; Policy-Val-Verlust / `value_val_brier`, s1 und s2):** g2-b01 am
+  Arena-Stand (Brier-beste Epoche: s1 Ep. 2, s2 Ep. 1) 1,3379 / 0,18325 und 1,3493 / 0,18372; g2-b25 Ep. 2 1,2972 /
+  0,18474 und 1,2982 / 0,18399; Ep. 4 1,2816 / 0,18819 und 1,2817 / 0,18665; Ep. 7 (Arena-Stand) 1,2761 / 0,19217 und
+  1,2770 / 0,19018. Der Arena-Stand von b25 hat also die bessere Policy (-0,062 / -0,072) und den schlechteren Wert
+  (Brier +0,0089 / +0,0065); von Epoche 2 auf 7 gewinnt die Policy noch 0,021, von 4 auf 7 nur 0,005. Ohne Maske
+  steigt der Brier schneller als mit (Ep. 7: g2-b01 0,18585 / 0,18578), der Wert-Trainingsverlust faellt schneller
+  (3,946 / 3,945 gegen 4,036 / 4,035), `value_val_loss` steigt schneller (4,361 / 4,357 gegen 4,263 / 4,262).
+  Lesart (HERLEITUNG): b25 tauscht Policy gegen Wert, und die Auswahl nach Policy-Minimum liegt weit hinter dem
+  Brier-Minimum; das passt zum Tor-Bild (mehr Platten, mehr Strafleiste, Summe null). Folge: lambda-Sweep ohne Maske
+  (Absatz "Umstellung des Sweeps" unten).
 - **A1** auf Epoche 7 (Pruefhaelfte Tessa-Val, 75 Dateien, Brier je Zustand, Bloecke minus Hauptkopf, Fruehstopp je
   Block, negativ = Block besser): s1 R1 -0,0010 [-0,0024; +0,0004], R2 -0,0051 [-0,0077; -0,0023], R3 -0,0045
   [-0,0061; -0,0029], R4 -0,0019 [-0,0030; -0,0009]; s2 R1 -0,0017 [-0,0032; -0,0001], R2 -0,0060 [-0,0087; -0,0035],
@@ -583,6 +595,30 @@ Toren mit verschiedenen Arena-Seeds) ist nur ein Hinweis. Die Frage "bringt der 
   |z| < 2: kein Arena-Unterschied nachgewiesen, die Rezeptfrage entscheidet dann der Offline-Befund plus die
   Kosten. Dazu die sechs Kennzahlen, besonders Strafleiste und Plattenpunkte (Muster aus Tor und 2x2).
 
+**Arena g2-b28 gegen g2-b01 (Nutzer 2026-12-03: *"registrier auch die arena b25 epoche 2 gegen b01"*; registriert VOR
+dem Lauf, nichts gebaut):** Anlass ist der Nachtrag "Epochenverlauf gegen g2-b01" im Ergebnis von g2-b25: die Arena
+g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Epoche 7, an der der Brier um 0,007 bis
+0,009 ueber dem von g2-b01 liegt. In Epoche 2 hat g2-b25 schon rund zwei Drittel des Policy-Gewinns (Policy-Val
+1,2972 / 1,2982 gegen 1,3379 / 1,3493 am Arena-Stand von g2-b01) bei fast gleichem Brier (0,18474 / 0,18399 gegen
+0,18325 / 0,18372; g2-Val-Split, 40 Dateien).
+- **Netz:** `alphazero_g2-b25sN_p_ep2.pth` plus A1 wie bei g2-b25 (gleiche Umgebung, gleiche Abnahme: keine Runde
+  schlechter als der Hauptkopf, Paritaet des Exports). Eigene Nummer **g2-b28** (Vergabe des Koordinators), weil es
+  ein eigener gemessener Stand ist. Kein Rumpf-Training.
+- **Bauform wie g2-b25 gegen g2-b01:** je Seed A = g2-b01sN (A1-Netz), B = g2-b28sN, eigene Specs, gespiegelt, @400,
+  c_puct 1,5, Blockgroesse 5, Basis-Seed 20263101, `MOSAIC_ENTITY_NATIVE=1`, feste 200 Paare je Seed ohne SPRT-Stopp.
+- **Entscheidungsmetrik:** Margin B minus A (Punkte je Partie), Block-SE aus 40 Bloecken je Seed, gepoolt ueber beide
+  Seeds (80 Bloecke). Lesart: gepoolt z >= 2: die Maske faellt auch in der Arena, Arena-Stand ohne Maske ist die
+  fruehe Epoche; z <= -2: mehr Policy-Material schadet selbst ohne Wertverlust; |z| < 2: kein Arena-Unterschied
+  nachgewiesen. Zweite Lesung, weil gleiche Paarnummern und gleiche Seite A: Margin g2-b28 minus g2-b25 je
+  gemeinsamem Block aus den beiden Arenen gegen g2-b01 (Epoche 2 gegen Epoche 7 ohne Maske); nur als Hinweis, kein
+  direktes Paar.
+- Dazu die sechs Kennzahlen, besonders Strafleiste und Plattenpunkte: bleibt das Muster "mehr Platten, mehr
+  Strafleiste" auch in Epoche 2, haengt es an der Policy ohne Maske und nicht am ueberpassten Wert.
+- Reihenfolge: nach der Arena g2-b25 gegen g2-b01; unabhaengig vom lambda-Sweep.
+- UNGEPRUEFT: ob die `_p_ep2`-Checkpoints auf der zweiten Maschine noch liegen (lokal unter `models/` nicht
+  vorhanden, Glob 2026-12-03). Fehlen sie, ist g2-b20sN (gleiches Rezept, 2 Epochen, Annahme par.7b: gleicher Stand
+  bis auf GPU-Nichtdeterminismus) der Ersatz; das wird dann hier vermerkt.
+
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
   Wirkungs-Inventur; die Eingangs-Inventur ist erledigt.
@@ -590,13 +626,13 @@ Toren mit verschiedenen Arena-Seeds) ist nur ein Hinweis. Die Frage "bringt der 
 - Tor gegen den Erzeuger und Fortschrittsmarke gegen Tessa (par.9); Arena "volle gegen halbe Menge" nur, wenn die
   Offline-Kurve knapp ist (par.7b Nr. 5).
 
-**Umfang (ZAEHLUNG aus der Tabelle, keine Zeitschaetzung):** 21 Arme (g2-b01 bis g2-b18 ohne das entfallene b15, dazu g2-b23, g2-b24, g2-b25 und g2-b26 (b26 wie b10 ein Sondenlauf auf eingefrorenem Rumpf, kein volles Training); die lambda-Punkte sind b08, b17, b18). Bei 2 Seeds je Arm sind
-das 40 Trainings, jedes mit A1 als Standardschritt, davon g2-b16, g2-b23 und g2-b24 ein eigener Strang; dazu die Dosis-Arme g2-b19 bis g2-b22 (je 2 Seeds, 8 kurze Trainings ohne A1).
+**Umfang (ZAEHLUNG aus der Tabelle, keine Zeitschaetzung):** 23 Arme (g2-b01 bis g2-b18 ohne das entfallene b15, dazu g2-b23 bis g2-b28 (b26 wie b10 ein Sondenlauf auf eingefrorenem Rumpf, b28 nur A1 auf einem Checkpoint von b25, beide kein volles Training); die lambda-Punkte sind b08, b17, b18, b27). Bei 2 Seeds je Arm sind
+das 42 Trainings, jedes mit A1 als Standardschritt, davon g2-b16, g2-b23 und g2-b24 ein eigener Strang; dazu die Dosis-Arme g2-b19 bis g2-b22 (je 2 Seeds, 8 kurze Trainings ohne A1).
 Eine gemessene Dauer fuer ein Training der Entity-Linie auf einem Fenster dieser Groesse wurde in
 `docs/measured_runtimes.md` nicht gefunden; ohne sie gibt es hier keine Stundenzahl. Neue Partien brauchen g2-b02
 (4.000, entschieden) und g2-b03/b04 (`value-plain`, auf der zweiten Maschine eingetaktet). Nicht jeder Arm braucht eine Arena: offline entscheidbar
-sind nach heutigem Stand g2-b08 bis g2-b13, g2-b17 und g2-b18 (Brier, U-Brier, Policy-Fehler je Runde), eine Arena ist
-vorgesehen fuer g2-b01, g2-b02, g2-b06, g2-b14, g2-b16, g2-b23, g2-b24, g2-b25 und bei einem Unterschied fuer g2-b03 bis g2-b05 und g2-b07.
+sind nach heutigem Stand g2-b08 bis g2-b13, g2-b17, g2-b18 und g2-b27 (Brier, U-Brier, Policy-Fehler je Runde), eine Arena ist
+vorgesehen fuer g2-b01, g2-b02, g2-b06, g2-b14, g2-b16, g2-b23, g2-b24, g2-b25, g2-b28 und bei einem Unterschied fuer g2-b03 bis g2-b05 und g2-b07.
 
 **Seeds: ENTSCHIEDEN (Nutzer 2026-12-03: *"Ueberall 2 Seeds"*).** Jeder Arm der Tabelle laeuft mit 2
 Trainings-Seeds, auch die Punkte des lambda-Sweeps und die Kopf-Arme auf eingefrorenem Rumpf. Die vom Koordinator
@@ -623,6 +659,36 @@ Tessa-Korpus monoton und am Rand offen (Stammdatei par.6c), auf eigenen Partien 
 Richtungen verschieben, und zwei Punkte zeigen eine Richtung, aber keinen Knick. Drei zusaetzliche Arme, je 2
 Seeds. Offline entscheidbar (Brier und U-Brier je Runde gegen den reinen Ausgang). Kein Punkt bei 0 (HERLEITUNG:
 dort lernt der Kopf nur den eigenen Suchwert und kann sich selbst bestaetigen). Regel vor dem Lauf festzulegen.
+
+**Umstellung des Sweeps und Punkt 1,0 (Nutzer 2026-12-03: *"haben wir eigentlich schon einen beweis dass wir lambda
+ueberhaupt brauchen?"*, auf den Vorschlag des Koordinators *"Ja, aufnehmen"*; nichts davon trainiert):**
+- **Lage (gelesen, Wertziel par.10.35):** belegt ist nur die Reihe 0,7 / 0,5 / 0,3 auf dem Tessa-Korpus, Brier gepoolt
+  0,19621 / 0,19603 / 0,19559 (je 2 Seeds, beste Epoche 2), Abstand 0,3 gegen 0,5 je Runde 0,0004 bis 0,0006 und nur in
+  R1 signifikant. Ein Arm ohne Beimischung steht in Wertziel par.10.28 (nachgelesen 2026-12-03): M1b, Arm "rest" (ohne Beimischung)
+  gegen mixflat (lambda 0,5), Tessa-Val-Satz 150 Dateien, Seeds gepoolt: mixflat in Epoche 1 in keiner Runde
+  schlechter und in R1-R3 signifikant besser (R1 -0,00169 [-0,00259; -0,00074], R2 -0,00187, R3 -0,00132), in Epoche 2
+  in allen fuenf Runden besser; Verdikt dort "Die Beimischung traegt". Das ist ein Offline-Beleg auf dem Tessa-Korpus
+  (Lehrer Tessa; Start und Traeger-Stand der M1b-Laeufe hier NICHT nachgelesen), kein Beleg auf eigenen Partien ohne Maske;
+  g2-b27 ist die Wiederholung dieser Frage im neuen Aufbau. Keine Arena lambda gegen lambda.
+- **Neuer Punkt g2-b27: lambda 1,0** in allen Runden, sonst wie g2-b25.
+- **Der ganze Sweep laeuft ohne Traeger-Maske, 8 Epochen, Epochen-Checkpoints, lr_t_max 12** (Rezept wie g2-b25, nur
+  lambda geaendert; Monolith von g2-b20/g2-b25). Bezugspunkt 0,3 ist damit g2-b25, nicht mehr g2-b01. Grund: die Maske
+  ist nach par.7b gefallen, und die Hypothese unten ist mit Maske nicht sichtbar.
+- **Hypothese "Kopplung ueber die Suche" (HERLEITUNG, ungeprueft):** bei lambda 0,3 stammt der groessere Teil des
+  Wertziels aus dem Suchwert der Wurzel, das Policy-Ziel aus derselben Suche. Ohne Maske lernt der Rumpf auf allen
+  Schwarm-Partien die Suche nachzubilden, und der Wertkopf passt sich schneller ueber. Stuetze: Nachtrag zu g2-b25
+  ("Epochenverlauf gegen g2-b01", oben). Zweiter Kandidat fuer denselben Effekt, den lambda allein nicht trennt: 14.000
+  der 20.000 Schwarm-Partien stammen von Tessa und v34 (anderer Lehrer).
+- **Leseregel (vor dem Lauf):** je Arm und Seed aus `epoch_history` (g2-Val-Split) die Epoche des Brier-Minimums, die
+  Epoche des Policy-Minimums und der Brier-Anstieg vom Minimum bis zur Policy-Epoche; dazu Brier und U-Brier je Runde
+  auf dem Tessa-Val-Satz gegen den reinen Ausgang, gepaart gegen g2-b25 mit Datei-Bootstrap. Die Hypothese gilt als
+  gestuetzt, wenn der Brier-Anstieg bis zur Policy-Epoche in beiden Seeds monoton mit lambda faellt; als widerlegt,
+  wenn er bei 1,0 nicht kleiner ist als bei 0,3. "Beimischung noetig" gilt als belegt, wenn 1,0 am eigenen
+  Brier-Minimum in mindestens einer der Runden 3-5 in beiden Seeds signifikant schlechter ist als der beste Punkt
+  darunter; sonst nicht belegt. UNGEPRUEFT: gegen welches Ziel `value_val_brier` im Manifest rechnet (reiner Ausgang
+  oder lambda-Mischung); der Tessa-Val-Brier gegen den reinen Ausgang ist deshalb die tragende Groesse zwischen den
+  lambda-Punkten.
+- Arena erst nach dem Offline-Befund und nur fuer den besten Punkt gegen g2-b25 (Bauform wie b25 gegen b01).
 
 **Abhaengigkeiten, die die Reihenfolge festlegen (HERLEITUNG):** g2-b14 aendert den Cache, g2-b13 nur das Netz (Weg B); faellt einer
 positiv aus, laufen spaetere Arme auf dem neuen Cache, also zuerst. g2-b10 braucht den Checkpoint von

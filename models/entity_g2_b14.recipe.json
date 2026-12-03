@@ -1,0 +1,57 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b14 und Zwilling g2-b29 (evaluations/PREREG_entity_g2_window.md par.5b, Absatz 'g2-b14 auf dem Teilfenster', Nutzer 2026-12-03: 'Teilfenster + Kontrolle'): Rezept von g2-b01 (mit Traeger-Maske, Warmstart g1-b58, 8 Epochen), Fenster data/window_entity_g2_chipmem.txt (2.000 Dateien MIT hidden_bonus_chip_kinds, tools/build_window_entity_g2_chipmem.py), val_frac 0.02 = dieselben 40 Val-Dateien wie g2-b01. Klasse chipmem = g2-b14 (MOSAIC_CHIP_MEMORY_FEATURES=1, Eingang 918, Warmstart fuellt die 30 neuen Spalten mit Null), Klasse twin = g2-b29 (ohne Knopf). Das Paar aendert genau den Eingang. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_b14.recipe.json --class <chipmem|twin> --name <g2-b14|g2-b29>s<1|2>_p --seed <1|2>",
+  "common": {
+    "load": "g1-b58",
+    "epochs": 8,
+    "val_frac": 0.02,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2_chipmem.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "chipmem": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "g2-b14: Chip-Gedaechtnis im Netzeingang (30 Werte, Eingang 918).",
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    },
+    "twin": {
+      "encoder": "entity",
+      "entity_d_model": 48,
+      "entity_layers": 2,
+      "entity_heads": 4,
+      "margin_target": "rest",
+      "description": "g2-b29: Zwilling von g2-b14 ohne Chip-Gedaechtnis, gleiches Teilfenster.",
+      "margin_value_subsample_q": 0.25,
+      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
+    }
+  }
+}

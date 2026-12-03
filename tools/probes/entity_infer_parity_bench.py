@@ -40,11 +40,13 @@ DEFAULT_MODEL = "models/alphazero_g1-b04_best.onnx"
 CORPUS_GLOB = "data/selfplay_v35-b16-policy-s400_*.pkl"
 
 
-def collect_states(n_target: int, per_file: int) -> list[dict]:
-    """Je Datei hoechstens `per_file` Zustaende, gleichmaessig ueber die Records."""
-    files = sorted(glob.glob(str(ROOT / CORPUS_GLOB)))
+def collect_states(n_target: int, per_file: int, corpus_glob: str = CORPUS_GLOB) -> list[dict]:
+    """Je Datei hoechstens `per_file` Zustaende, gleichmaessig ueber die Records. `corpus_glob` anders als
+    der Default braucht g2-b14: Netze mit Chip-Gedaechtnis lesen `hidden_bonus_chip_kinds`, das erst Records
+    ab 3d3e0fcf tragen (der Tessa-Korpus des Defaults nicht)."""
+    files = sorted(glob.glob(str(ROOT / corpus_glob)))
     if not files:
-        raise SystemExit(f"ABBRUCH: kein Korpus unter {CORPUS_GLOB}")
+        raise SystemExit(f"ABBRUCH: kein Korpus unter {corpus_glob}")
     out: list[dict] = []
     for f in files:
         recs = load_records(f)

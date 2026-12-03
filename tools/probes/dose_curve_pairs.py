@@ -52,7 +52,9 @@ def ci(d):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--artifact", required=True)
+    ap.add_argument("--artifact", nargs="+", required=True,
+                    help="ein Artefakt oder mehrere auf derselben Val-Liste (je eigene Umgebung, etwa g2-b14 mit "
+                         "Chip-Eingang gegen g2-b29 ohne: ein Lauf von checkpoint_val_eval kennt nur EINE Umgebung)")
     ap.add_argument("--pairs", nargs="+", required=True, help="referenz:kandidat (Stamm ohne alphazero_/.pth)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--check-half", action="store_true",
@@ -60,16 +62,23 @@ def main():
                          "default_rng(20261201).permutation, Positionen perm[F//2:])")
     args = ap.parse_args()
     t0, c0 = time.time(), time.process_time()
-    art = json.load(open(args.artifact, encoding="utf-8"))
-    by = {stem(r["path"]): r for r in art[RESULTS_KEY]}
+    by = {}
+    for a in args.artifact:
+        for r in json.load(open(a, encoding="utf-8"))[RESULTS_KEY]:
+            if stem(r["path"]) in by:
+                raise SystemExit(f"ABBRUCH: {stem(r['path'])} steht in mehr als einem Artefakt")
+            by[stem(r["path"])] = r
     names = sorted(next(iter(by.values()))["per_file"].keys())
+    if any(sorted(r["per_file"].keys()) != names for r in by.values()):
+        raise SystemExit("ABBRUCH: die Artefakte rechnen auf verschiedenen Val-Dateien")
+    multi = len(args.artifact) > 1
     if args.check_half:
         perm = np.random.default_rng(CHECK_HALF_SEED).permutation(len(names))
         names = sorted(names[i] for i in perm[len(names) // 2:])
     idx = np.random.default_rng(SEED).integers(0, len(names), size=(DRAWS, len(names)))
     metrics = [("policy_val", "policy_ce_w_sum", "policy_w_sum")] + \
               [(f"brier_{rs}", f"rb_{rs}_sq_net", f"rb_{rs}_n") for rs, _ in ROUND_SETS]
-    out = {"artifact": args.artifact, "files": len(names), "check_half": bool(args.check_half), "draws": DRAWS, "seed": SEED,
+    out = {"artifact": args.artifact[0] if len(args.artifact) == 1 else args.artifact, "files": len(names), "check_half": bool(args.check_half), "draws": DRAWS, "seed": SEED,
            "convention": "diff = Referenz minus Kandidat, positiv = Kandidat besser; Einheit Policy-Val "
                          "Kreuzentropie je Policy-Zeile, Brier je Zustand gegen den reinen Ausgang",
            "levels": {}, "pairs": []}
@@ -83,7 +92,7 @@ def main():
         pr, pc = by[ref]["per_file"], by[cand]["per_file"]
         row = {"reference": ref, "candidate": cand}
         for m, a, b in metrics:
-            if m.startswith("brier_"):
+            if m.startswith("brier_") or multi:
                 i_b = PER_FILE_FIELDS.index(b)
                 if any(pr[n][i_b] != pc[n][i_b] for n in names):
                     raise SystemExit(f"ABBRUCH: Grundmenge {m} ungleich in {p}")

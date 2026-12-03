@@ -34,7 +34,9 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   gegen 580-665 s). Schranke fuer die Rueckrichtung (Policy-Minimum vor Brier-Minimum: kein b10) in par.5b.
 - **g2-b25** (ohne Traeger-Maske, Epoche 7): gegen g1-b58 in beiden Seeds nicht unterlegen, gepoolt Margin -0,02
   (56 Bloecke, SE 0,69); mehr Plattenpunkte, mehr Strafleiste (s2 je signifikant). Tessa s2 klar vorn (Margin
-  Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b).
+  Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b). Epochenverlauf: am
+  Arena-Stand Policy-Val besser als g2-b01 (-0,06 / -0,07), Brier schlechter (+0,009 / +0,007, g2-Val-Split); ohne Maske
+  ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b, registriert, nicht gebaut).
 - **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
   **2x2-Interaktion** s2 -0,85 (z -0,45, keine nachgewiesen); s1 vorlaeufig +4,40 (z +3,46) auf einem fruehgestoppten
   Paar, Nachspiel laeuft. b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
