@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -101,3 +101,27 @@ Nutzer: *"notiere fuer g3-b01 das "normale" fenster von 26k spielen und fuer b02
   und Speicherbedarf des Monolithen (g2: `.cache_ff513b06368d.h5` 840 MB fuer 2.560 Trainingsdateien, bei 52.000
   Partien rund das Doppelte; HERLEITUNG, nicht gemessen). Erzeugungskosten: die doppelte Partienzahl muss in die
   Kostenplanung der g3-Erzeugung (`docs/measured_runtimes.md`).
+
+## par.5 Additivitaet: Paket gegen die Summe der Einzeleffekte (Pflicht-Lesepunkt, Nutzer 2026-12-03)
+
+Nutzer: *"wir machen zwar schoen einfaktorielle tests. aber ob sich dann interaktionen ergeben wissen wir eigentlich
+nicht"*, dann *"ja, trag beides ein"*. Jeder Arm wird einfaktoriell gegen den Basisarm gemessen (par.3, Zuordnung
+wie in g2); das Rezept der naechsten Generation buendelt aber die angenommenen Knoepfe, und ob sie zusammen addieren,
+sagt kein Einzelpaar. Ein faktorieller Sweep bleibt ausgeschlossen (Begruendung `PREREG_minimal_strength_core.md`
+A.3: mehr Wechselwirkungen als Antworten bei gleicher Rechenzeit). Stattdessen ein fester Lesepunkt je Generation:
+
+1. **Paket-Arm:** sobald zwei oder mehr g3-Arme angenommen sind, ein Arm mit allen angenommenen Knoepfen zusammen,
+   gepaart gegen denselben Basisarm wie die Einzelarme (gleiche Bauform, gleicher Arena-Seed wie die Einzelpaare).
+   Eigene g3-bXX-Nummer, vor dem Lauf vergeben.
+2. **Groesse:** Abweichung D = M(Paket) - Summe M(Einzelarm), M = mittlere Margin von B minus A je Paar (Punkte je
+   Partie). Margin, nicht Siegquote (die Siegquote ist gestaucht und erzeugt Scheininteraktionen; HERLEITUNG).
+   Fehler auf Block-Ebene (Blockgroesse 5), SE(D) aus den Block-SEs aller beteiligten Arenen (Wurzel der
+   Quadratsumme), oder je gemeinsamem Block, wenn die Startbedingungen je Paarnummer nachweislich gleich sind.
+   Einzeleffekte nur aus demselben Trainings-Seed wie das Paket.
+3. **Lesart (Diagnose, kein Tor):** |z(D)| < 2: keine Abweichung von der Summe nachgewiesen (KEIN
+   Additivitaetsbeleg); z(D) <= -2: das Paket saettigt oder Knoepfe heben sich teilweise auf, dann die Paare
+   der Knoepfe zu zweit nachmessen, bevor das Rezept festgeschrieben wird; z(D) >= 2: ueberadditiv. Das Tor des
+   Pakets selbst bleibt die Entscheidungsmetrik der Generation.
+4. **Paare, die einander beruehren**, bekommen die volle 2x2-Form wie g2 (Maske x Wertkopf-Nachtraining,
+   `PREREG_entity_g2_window.md` par.5b, Absatz 2x2-Diagnose): in g3 vorgemerkt Ast W x Ast U (beide beruehren die
+   geratene Welt, par.3 "Kombination erst danach"); die Kombination ist dann die vierte Zelle, gelesen nach Nr. 3.
