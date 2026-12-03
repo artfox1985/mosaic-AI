@@ -569,6 +569,20 @@ der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-
   g2-b25.
 - Laufzeit (Wanduhr, 14 Threads): 2x2 s1 621 s (5,64 s je Partie), s2 2.258 s; Tor 850 s / 1.487 s; Tessa 659 s / 806 s.
 
+**Arena g2-b25 gegen g2-b01 (Nutzer 2026-12-03, auf der zweiten Maschine vorbereitet; registriert VOR dem Lauf):**
+Anlass: gegen g1-b58 liegt b25 gepoolt bei -0,02, b01 bei +2,16; die Differenz (z etwa -1,9, HERLEITUNG aus zwei
+Toren mit verschiedenen Arena-Seeds) ist nur ein Hinweis. Die Frage "bringt der Wegfall der Traeger-Maske (samt
+8 Epochen, Policy-Epoche 7) etwas in der Arena?" braucht das gepaarte Paar.
+- Bauform wie die 2x2-Arenen: je Seed A = g2-b01sN (A1-Netz), B = g2-b25sN (A1-Netz), eigene Specs, gespiegelt, @400,
+  c_puct 1,5, Blockgroesse 5, Basis-Seed 20263101 (damit gleiche Startbedingung je Paarnummer wie in den Arenen
+  b10/b01 und b26/b25, geprueft dort), `MOSAIC_ENTITY_NATIVE=1`.
+- **Feste 200 Paare je Seed ohne SPRT-Stopp** (Lehre aus der fruehgestoppten s1-Arena b26/b25: ein Stopp auf H0
+  verzerrt die Margin). Entscheidungsmetrik: Margin B minus A (Punkte je Partie), Block-SE aus 40 Bloecken je Seed,
+  gepoolt ueber beide Seeds (80 Bloecke).
+- Lesart: gepoolt z >= 2: b25 traegt (Maske faellt auch in der Arena); z <= -2: b25 schadet, die Maske bleibt;
+  |z| < 2: kein Arena-Unterschied nachgewiesen, die Rezeptfrage entscheidet dann der Offline-Befund plus die
+  Kosten. Dazu die sechs Kennzahlen, besonders Strafleiste und Plattenpunkte (Muster aus Tor und 2x2).
+
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
   Wirkungs-Inventur; die Eingangs-Inventur ist erledigt.
