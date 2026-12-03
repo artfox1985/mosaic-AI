@@ -12,7 +12,23 @@ Arenen keine andere Last auf dieser Maschine. Alles im Terminal-Tab, ohne Pipe u
 
 ## 1. Stand holen
 
-1. `git pull` aus der Freigabe.
+1. Den Stand der Hauptmaschine ueber das Netzwerk ziehen, kein `git pull` (Nutzer 2026-12-03). Aus der Freigabe in
+   den lokalen Klon kopieren (gleiche relativen Pfade; Grundlage: alle Dateien ausser `evaluations/`, die die
+   Paket-Commits 93d9c467, 049e44dc, 70837ae5, 9890b0b8, ecb02133, d262b984 und 3ce8ed0b beruehren):
+   - Engine: `engine/src/` (ganzer Ordner), `engine/py/neural_net.py`,
+     `engine/tests/fixtures/feature_contract_v1.txt`;
+   - Wurzel: `train.py`, `export_onnx.py`, `spec_env.py`;
+   - Werkzeuge: `tools/select_arena_epoch.py`, `tools/checkpoint_val_eval.py`, `tools/build_window_entity_g2_chipmem.py`,
+     `tools/probes/dose_curve_pairs.py`, `tools/probes/entity_infer_parity_bench.py`,
+     `tools/probes/entity_native_margin_parity.py`;
+   - Ketten und diese Datei: `tools/chains/entity_g2_b13_followup.ps1`, `tools/chains/entity_g2_b14_followup.ps1`,
+     `tools/chains/entity_g2_package_remote.md`;
+   - Rezepte: `models/entity_g2_b13.recipe.json`, `models/entity_g2_b14.recipe.json`;
+   - Tests (optional, zum Gegenpruefen): `tools/tests/test_input_rescale_v1.py`,
+     `tools/tests/test_widen_flat_input_weight.py`, `tools/tests/test_train_manifest_flags.py`.
+   Meldet ein Schritt einen fehlenden Import, eine unbekannte Option oder eine fehlende Funktion: die genannte Datei
+   ebenfalls aus der Freigabe holen und das im Bericht nennen (die Liste ist aus den Commits hergeleitet, der lokale
+   Stand der zweiten Maschine ist von hier aus UNGEPRUEFT).
 2. **Wheel neu bauen und installieren** (Engine-Aenderungen: Eingangsskalierung b13, Chip-Gedaechtnis b14, S1-Zellwahl
    ruhend hinter dem Tor "Policy-Breite >= 451"), wie `docs/tessa_remote_generation.md` Teil 1 Schritt 4:
    ```
@@ -30,8 +46,11 @@ Arenen keine andere Last auf dieser Maschine. Alles im Terminal-Tab, ohne Pipe u
    `Val-Split nachgerechnet: dieselben 40 Dateien wie g2-b01`. Jeder Abbruch: melden, nicht umgehen.
 4. Modelle: `models/alphazero_g2-b01s1.pth` (A1-Netz) und `models/alphazero_g2-b01s1_p_ep2.pth` (Bezugspunkt der
    Auswahlregel fuer b13s1, Brier-beste Epoche) aus der Freigabe holen, falls sie fehlen; beide sind auf der
-   Hauptmaschine gebaut. `alphazero_g2-b01s2.pth` und `alphazero_g2-b01s2_p_ep1.pth` liegen hier seit g2-b01s2. Die
-   Specs `g2-b01sN.spec.json` und die Manifeste kommen per git.
+   Hauptmaschine gebaut. `alphazero_g2-b01s2.pth` und `alphazero_g2-b01s2_p_ep1.pth` liegen hier seit g2-b01s2. Falls
+   sie fehlen, ebenfalls aus der Freigabe: `models/g2-b01sN.spec.json` und
+   `models/manifest_train_g2-b01s1_p_20261203_110101.json` (Bezugspunkt fuer die Auswahlregel und Diff-Vorlage fuer
+   b13). Die Auswahlregel nimmt je Arm das JUENGSTE Manifest `manifest_train_<arm>_p_*.json`; liegen zu g2-b01sN
+   mehrere, muss das juengste das des gueltigen Laufs sein.
 
 ## 2. g2-b13 (Eingangsskalierung im Netz), je Seed
 

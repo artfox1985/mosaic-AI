@@ -8,7 +8,7 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
-## 1. UEBERGABE (2026-12-03 abends, Sitzungswechsel per /mosaic-handover, Kontext der Vorsitzung voll)
+## 1. UEBERGABE (2026-12-03 spaet abends, Sitzungswechsel per /mosaic-handover; zweite Uebergabe des Tages, diesmal aus der Planungssitzung zu Weg C, lambda und den Arena-Regeln)
 
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
 **Namen:** jedes gespeicherte Modell heisst `gN-bXX` (`docs/generation_naming.md`); Kennungen vor dem Vergeben greppen,
@@ -16,7 +16,8 @@ nie doppelt (Ast T war vergeben, Tree Reuse heisst Ast U). **g2:** Erzeuger `g1-
 Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelstelle `PREREG_entity_g3_window.md`.
 
 **LAEUFT auf der Hauptmaschine: NICHTS.** Keine Hintergrundlaeufe, keine Wecker, keine Waechter; die Terminal-Tabs der
-Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei.
+Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei (bei der Uebergabe geprueft: kein `python.exe` in der
+Prozessliste, Arbeitsbaum sauber).
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
 Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
@@ -50,10 +51,32 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   b26 gegen b25 s1 +1,39 (z +1,51). b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
+0. **lambda-Sweep ohne Maske auf der Hauptmaschine** (Nutzer 2026-12-03: *"wir werden auf dieser maschine dem lambda
+   sweep angehen"*; ein Startbefehl ist NICHT erteilt, also erst fragen). Vorlage: g2 par.5b, Absaetze "Umstellung des
+   Sweeps und Punkt 1,0" und "Auswahlregel des Arena-Stands". Rezept `models/entity_g2_lambda_sweep.recipe.json`, Kette
+   `tools/chains/entity_g2_lambda_sweep.ps1` (8 Trainings: g2-b27 / b18 / b17 / b08, erst Seed 1, dann Seed 2; nur
+   syntaktisch geprueft, nie gelaufen). Start im Terminal-Tab mit Waechter, vorher `/mosaic-measurement-run`. Abbruch
+   statt Neumerge, wenn das Log nicht `Schluessel ff513b06368d bestaetigt` zeigt (UNGEPRUEFT, ob lambda den
+   Cache-Schluessel aendert). Keine gemessene Dauer auf dieser Maschine (zweite Maschine: g2-b25 2.608 s und 4.070 s).
+   Danach je Punkt die Auswahlregel (Tessa-Val-Auswertung der Epochen-Checkpoints, gepaart gegen g2-b25 an der Epoche
+   von g2-b28), A1, Arena gegen g2-b28; die Kette dafuer ist NICHT gebaut.
+0b. **g2-b28 auf der zweiten Maschine** (b25 Epoche 2 mit A1, Arena gegen g2-b01, feste 200 Paare): Anweisung
+   `tools/chains/entity_g2_b28_remote.md`, Skript `entity_g2_b28_remote.ps1` (nie gelaufen). Erst nach der Arena
+   g2-b25 gegen g2-b01. UNGEPRUEFT: ob die `_p_ep2`-Checkpoints dort noch liegen; Ersatz g2-b20 nur nach
+   Nutzer-Entscheid. Anweisungen fuer die zweite Maschine ohne `git pull`-Schritt schreiben (Nutzer 2026-12-03).
+0c. **Offene Frage des Nutzers, nur angefangen:** *"gibt es sonst im repo eigentlich validierungssaetz aus alten
+   generationen die keiner mehr braucht?"* Gezaehlt: in `data/` liegen 46 Val-Listen `window_v23..v35*_val.txt` (plus
+   `.valfrac`-Dateien) aus der 2D-Linie neben den Listen der Entity-Linie (`window_entity_g1_k12_val.txt` = fester
+   Tessa-Val-Satz, wird gebraucht; `window_entity_g1_dagger_val.txt`; sechs `window_entity_g2*_val.txt`). NICHT
+   geprueft: welche Listen noch von Rezepten, Ketten oder Werkzeugen gelesen werden, ob die gelisteten `.pkl` noch
+   liegen und welche Val-Caches dazugehoeren. Nichts loeschen ohne pfadgenaue Freigabe und restic-Beleg.
 1. g2-b25, g2-b26 und die 2x2-Diagnose ERLEDIGT (par.5b). Offen: Arena g2-b25 gegen g2-b01 abnehmen.
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
 3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
-   gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte.
+   gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte; Fortschritts-Lauf
+   fester Laenge gegen g1-b58 fuer den kuenftigen g3-Erzeuger (g2 par.9); die drei Festlegungen des Koordinators in der
+   Auswahlregel (b28 bleibt Epoche 2, Bezugspunkt des Sweeps, Runden 3-5; par.5b Punkt 6); pdose-Stufen auf 4 Epochen
+   (par.7b, nur bei knapper Gegenprobe; die Gegenprobe ist bestanden).
 4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
    R3-Wiederaufnahme an b19-b22 steht als g3 par.2 Nr. 1 ("noch in g2").
 5. Bestandsfehler, in der Vorsitzung bemerkt und NICHT behoben (vor dem Melden selbst nachpruefen):
