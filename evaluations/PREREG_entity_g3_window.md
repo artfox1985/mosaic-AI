@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast T Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -57,7 +57,7 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
   demselben Netz).
 
-- **Tree Reuse (Ast T, Nutzer 2026-12-03: *"nimm es so in die g3 prereg auf"*):** Teilbaum unter dem gespielten
+- **Tree Reuse (Ast U, Nutzer 2026-12-03: *"nimm es so in die g3 prereg auf"*):** Teilbaum unter dem gespielten
   Zug uebernehmen, Gumbel-Wurzel frisch (`PREREG_tree_reuse.md`). Gebaut (Spec-Felder `tree_reuse`,
   `tree_reuse_round5`, `net_mcts.rs:1536/1548`; Env-Default aus, `knob_registry.rs:139`), in keiner Spec der
   Entity-Linie gesetzt. In v35 gemessen: auf v34-b01 53,1 % (n = 1.200 Partien, Block-z +2,22, Punkte +1,1 bis
