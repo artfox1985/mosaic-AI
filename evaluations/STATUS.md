@@ -27,6 +27,10 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
   (zweite Maschine, `tools/chains/entity_g2_b25_remote.md`). Wert-Kurve *offen* (letzte Verdopplung s1 signifikant
   besser in R3-R5, s2 nicht); Stufe 4.000 Nutzer-Entscheid.
 - R5 x Ego 10+ gemessen: verbessert in beiden Seeds (Nebenbefund R3 x Ego 10+ schlechter, par.9).
+- g2-b25s1 (zweite Maschine, Nutzer-Meldung): Policy-Minimum Epoche 7, Brier-Minimum Epoche 1 -> Kopplung greift,
+  g2-b26s1 auf `g2-b25s1_p_ep7` (Anleitung Schritt 3b), b26 auf beiden Seeds; 2x2-Diagnose Maske x Wertkopf (g2 par.5b) und Paket-Lesepunkt (g3 par.5) registriert. Arena g2-b10s2 gegen g2-b01s2: H0 nach 50 Paaren, 56:44 fuer b10, Block-z +1,41, Margin +0,68 (z +0,37), schwach positiv,
+  nicht signifikant (par.5b). g2-b10s1: unterscheidet sich vom A1-Netz nur im R5-Wert (offline +0,00074), Arena 200 Paare ohne
+  Entscheid, 194:206, Margin +0,135 (z +0,46): kein Signal.
 
 **OFFENE FAHRPLANPUNKTE, warten auf den Nutzer** (Nutzer 2026-12-02: *"wir machen noch keinen generationswechsel. es war
 nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Mengen entschieden, 26.000 Partien mit Wertziel (6.000 Sockel, 20.000 Schwarm aus Erzeuger, Tessa, v34), voll erzeugt, (par.4); RAM begrenzt nicht (par.8 Nr. 2); Tessa-Schwarm @400 (par.4b, par.4c); @800 gegen @400 traegt Information, klein (par.4d); Nutzer-Entscheide par.8 alle getroffen; Netz-Audit vor g2-b01 ohne Defekt (par.5c); g2-b01 (2 Seeds) gegen g1-b58 nicht unterlegen, Margin +2,16, R5 x Ego 10+ verbessert, Tessa nicht eingeholt (par.9); Dosispruefung: Policy nicht satt und datenhungrig, Maske faellt (pdose2000 Policy-Val -0,069 in beiden Seeds, Brier R3-R5 nicht schlechter); Wert-Kurve offen (par.7b Ergebnis). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b10 gegen A1-Netz: s2 H0, Margin +0,68, s1 Deckel ohne Entscheid, Margin +0,14, beide nicht signifikant (par.5b). -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -358,7 +358,34 @@ Paritaet, Tessa (Seeds 20262513/20262523) und Tor (20262514/20262524).
 **Kopplung mit g2-b10 (Nutzer 2026-12-03: *"evtl. muessen wir b25 gleich mit b10 koppeln um ein ausgeglichenes netz
 zu bekommen"*), OFFEN bis zur epoch_history von g2-b25:** liegt das Policy-Minimum ohne Maske spaeter als das
 Brier-Minimum, laeuft dasselbe Verfahren auf den Epochen-Checkpoints von g2-b25 (Rumpf der Policy-besten
-Epoche eingefroren, Wertkopf samt A1 neu), unter eigener Nummer **g2-b26** (g2-b10 bleibt der Arm auf g2-b01). Liegen beide Minima in derselben Epoche, ist die Kopplung unnoetig.
+Epoche eingefroren, Wertkopf samt A1 neu), unter eigener Nummer **g2-b26** (g2-b10 bleibt der Arm auf g2-b01). Liegen beide Minima in derselben Epoche, laeuft b26 trotzdem (Nutzer 2026-12-03: beide Seeds, Zelle der 2x2-Diagnose unten).
+**Schranke Rueckrichtung (Nutzer 2026-12-03: *"wir brauchen aber noch eine schranke falls es mal in die andere
+richtung gehen sollte"*):** b10 setzt voraus, dass der Rumpf fuer die Policy noch lernt, waehrend der Wertkopf schon
+ueberanpasst (Policy-Epoche >= Brier-Epoche). Liegt das Policy-Minimum VOR dem Brier-Minimum, wuerde b10 den Wertkopf
+auf einem Rumpf neu trainieren, der fuer den Wert weniger gelernt hat (HERLEITUNG: hoechstens so gut wie im eigenen
+Brier-Minimum, eher schlechter). Regel fuer jeden Arm und jeden Seed:
+1. **Policy-Epoche >= Brier-Epoche:** b10-Verfahren auf dem Rumpf der Policy-Epoche (wie bisher).
+2. **Policy-Epoche < Brier-Epoche:** KEIN b10. Der Arm nimmt den Rumpf der Brier-Epoche mit A1 wie vor b10; im
+   Bericht stehen beide Epochen und die Policy-Luecke (Policy-Val der Brier-Epoche minus Policy-Minimum, Pruefhaelfte,
+   mit KI).
+3. **Gespiegelter Arm** (Rumpf der Brier-Epoche eingefroren, nur der Policy-Kopf neu; eigene Nummer, NICHT gebaut)
+   wird erst vorgeschlagen, wenn im Fall 2 die Policy-Luecke signifikant UND groesser als 0,0119 ist. 0,0119 ist die
+   Luecke von g2-b10s2 (Epoche 3 gegen 1), die in der Arena nur "nicht schlechter, Richtung positiv" ergab; die
+   Schwelle steht auf einem einzigen Punkt und ist VORLAEUFIG, Wiedervorlage nach den Arenen g2-b10s1 und g2-b26.
+4. **2x2-Diagnose:** faellt eine Zelle unter Fall 2 (etwa g2-b25s2), laeuft b26 dort trotzdem als Zelle, aber die
+   Interaktion dieses Seeds wird nur als Hinweis berichtet, weil das Nachtraining dann auf einem anderen Rumpftyp sitzt.
+**Umgebung von A1 und b26 auf g2-b25 (Nutzer-Hinweis 2026-12-03):** `round_block_probe.py` nimmt die Umgebung aus dem
+Trainings-Manifest des Checkpoints. Das von g2-b25 traegt das Traeger-Manifest pdose2000 und bricht gegen das Rezept
+von g2-b01 ab (`recipe_settings`, Vergleich der Rezept-Umgebung mit dem Manifest); mit dem b25-Rezept fehlte der
+Tessa-Val-Cache (der Traeger-Satz steht im Fenster-Schluessel, `corpus_dataset.py`, `+carriers:`). A1 und b26 laufen
+darum mit `--train-manifest` auf das Manifest von g2-b01 desselben Seeds. Das ist dieselbe Wertaufgabe: das
+Traeger-Manifest setzt nur das Policy-Gewicht (`corpus_dataset.py`, `pol_w = 0.0` fuer Nicht-Traeger), A1 und b26
+trainieren nur Wert; die Manifeste von g2-b01 und g2-b20 (gleiche Umgebung wie g2-b25) unterscheiden sich in der
+Umgebung nur im Traeger-Manifest (geprueft an den s1-Manifesten). Folgen: vorhandene Caches (Monolith 6efe3bdace3a,
+Tessa-Val 2867d7ca9ff7), das Artefakt nennt das b01-Manifest als `train_manifest`.
+*Stand s1 (Nutzer-Meldung 2026-12-03 von der zweiten Maschine, epoch_history hier nicht selbst gelesen):* bei
+g2-b25s1 liegt das Policy-Minimum in Epoche 7, das Brier-Minimum in Epoche 1. Die Kopplung greift fuer s1: g2-b26s1
+laeuft auf `alphazero_g2-b25s1_p_ep7.pth` (Schritt 3b der b25-Anleitung, N=1, E=7). s2 steht aus.
 **Bau g2-b10 (2026-12-03, Nutzer: *"fuer den bau von b10 musst du nicht warten bis die kopplung entschieden ist"*):**
 `tools/probes/round_block_probe.py --retrain-main-head [--main-head-init checkpoint|random]`. Neu trainiert wird
 `value_head` (zwei Linear-Schichten auf `shared`, `neural_net.py` Margin-Zweig) mit `margin_dist_loss` wie in
@@ -377,6 +404,92 @@ Ganzes (Bloecke R1-R4, Hauptkopf R5) gegen das A1-Netz `alphazero_g2-b01s2.pth` 
 offline ein Kandidat, wenn es in keiner Runde R3-R5 signifikant schlechter ist als das A1-Netz; ueber eine Arena
 entscheidet der Nutzer danach. Policy unveraendert per Konstruktion (Rumpf und Policy-Kopf eingefroren). Danach
 Export (Blatt E[u]) und Paritaet wie die A1-Netze.
+**ERGEBNIS offline (2026-12-03):** Sonde ohne Abbruch, 1.102 s Wanduhr (`round_block_probe_g2-b10s2.json`); Fruehstopp
+des Hauptkopfs gegen den alten Kopf derselben Epoche 3: R5-Brier -0,0012 [-0,0017; -0,0007] (negativ = neu besser).
+Registrierter Vergleich b10-Netz gegen A1-Netz `alphazero_g2-b01s2.pth` (`checkpoint_val_eval`, Blattwert je Runde,
+`b10s2_vs_a1_pairs_checkhalf.json`; Grundmenge Pruefhaelfte Tessa-Val, n = 75 Dateien, Einheit Brier je Zustand
+gegen den reinen Ausgang; positiv = b10 besser): R3 +0,0000 [-0,0021; +0,0022], R4 -0,0018 [-0,0043; +0,0006], R5
+**+0,0045 [+0,0019; +0,0069]**; Policy-Val +0,0119 [+0,0092; +0,0143] (Rumpf Epoche 3 statt 1). **Lesart erfuellt:
+keine Runde R3-R5 signifikant schlechter, b10 ist offline Kandidat.** Export und Paritaet bestanden (max. 3,1e-5).
+**Arena g2-b10s2 (Nutzer: *"schauen wir mal ob es in der arena was bringt"*; registriert VOR dem Lauf):** gespiegelt
+wie die g2-Tore, A = g2-b01s2 (A1-Netz), B = g2-b10s2, beide Spec `g2-b01s2.spec.json` (Kopie als
+`g2-b10s2.spec.json`), @400, c_puct 1,5, Blockgroesse 5, Deckel 200 Paare, H1 0,65 (SPRT prueft "A besser"), Seed
+20263101, 10 Threads, `MOSAIC_ENTITY_NATIVE=1`, Kette `tools/chains/entity_g2_b10s2_arena.ps1`. Lesart: H0 und
+Block-z > 0 und Margin > 0 = b10 traegt; H0 ohne positives Signal = kein Gewinn; H1 = b10 schadet. Ein Seed (auf s1
+fallen Policy- und Brier-Minimum zusammen, dort ist kein b10 moeglich).
+**ERGEBNIS Arena g2-b10s2 (2026-12-03):** SPRT **H0 nach 50 Paaren** (100 Partien, LLR -2,99), Siege g2-b01s2
+44 : 56 g2-b10s2 (Paare: 9 A beide, 15 B beide, 26 geteilt). Block-Ebene (10 Bloecke a 5 Paare, `tools/gating_block_z.py`):
+Siegquote von A 0,44, **Block-z -1,41** (fuer b10 +1,41). **Margin b10 +0,68 Punkte je Partie** (Punkte 53,68 gegen
+53,00; Grundmenge 50 Paare, Einheit Punktedifferenz je Partie, Block-SE 1,83, z +0,37). Nach der registrierten Lesart
+(H0, Block-z > 0, Margin > 0) **traegt b10**, aber schwach: weder Siegquote noch Margin sind signifikant, der SPRT
+hat frueh auf H0 gestoppt. Belegt ist "b10 nicht schlechter, Richtung positiv", kein gemessener Gewinn.
+Sechs Kennzahlen (je Partie, n = 100 je Seite, A = b01s2 / B = b10s2; `arena_columns_b10s2_s20263101.json`,
+`plate_points_b10s2_s20263101.json`, Differenzen A minus B mit 95-%-KI ueber die Paare):
+1. Reihen: Fuellung 17,99 / 17,59, volle Zeilen 0,09 / 0,05.
+2. Spalten: voll 1,03 / 1,01, max. Hoehe 5,66 / 5,67, >= 4: 2,41 / 2,28, >= 3: 3,21 / 3,26.
+3. Strafleiste: 10,44 / 9,06 (A minus B +1,38 [-0,15; +2,91]).
+4. Plattenpunkte: A minus B +0,82 [-0,85; +2,49]; je Kriterium alle KI ueber null, groesste Posten Vertikale Reihen
+   +2,47 [-0,68; +5,63] und Diagonale +1,05 [-0,15; +2,26] fuer A.
+5. Eigene Punkte: 53,00 / 53,68.
+6. Margin: -0,68 / +0,68.
+Bild: b10 holt etwas weniger auf den Platten und verliert weniger an der Strafleiste; beides nicht signifikant.
+Laufzeit 966,5 s Wanduhr, 9,66 s je Partie, 10 Threads.
+
+**Bau g2-b10s1 und Arena (Nutzer 2026-12-03: *"bau b10s1 nach der arena"*, Arena dazu als Zelle der 2x2-Diagnose
+unten; registriert VOR dem Lauf):** Die Zeile oben ("kein b10 moeglich") gilt nur fuer einen ANDEREN Rumpf: auf s1
+liegen Policy- und Brier-Minimum beide auf Epoche 2 (Manifest `manifest_train_g2-b01s1_p_20261203_110101.json`,
+8 Epochen: Policy-Val 1,3379, Brier 0,1833), b10s1 hat also den Rumpf und die Policy des A1-Netzes, neu sind
+Hauptkopf und Bloecke R1-R4. Erwartung (HERLEITUNG): kleiner als auf s2, weil der alte Kopf an seinem eigenen
+Minimum steht. Basis `alphazero_g2-b01s1_p_ep2.pth`, `--main-head-init checkpoint`, Seed 1, sonst wie der Erstlauf
+g2-b10s2; Offline-Vergleich gegen `alphazero_g2-b01s1.pth` auf der Pruefhaelfte (75 Dateien), Lesart wie dort
+(Kandidat, wenn keine Runde R3-R5 signifikant schlechter). Die Arena laeuft unabhaengig vom Offline-Ergebnis (die
+2x2-Zelle braucht die Zahl): Bauform und Seed wie die Arena g2-b10s2 (A = g2-b01s1, Spec `g2-b01s1.spec.json`,
+Kopie als `g2-b10s1.spec.json`). Kette `tools/chains/entity_g2_b10s1.ps1`, Val-Umgebung
+`tools/chains/entity_g2_tessa_val_eval_env.json` (Umgebung von g2-b01s1_p ohne Traeger-Manifest, wie beim Erstlauf).
+Start erst nach dem Ende der Arena g2-b10s2.
+**ERGEBNIS g2-b10s1 (2026-12-03):** Sonde 1.065 s, Hauptkopf-Fruehstopp Epoche 2. Offline gegen das A1-Netz
+(Pruefhaelfte, 75 Dateien, positiv = b10 besser): Policy-Val 0,0 (bitgleich), Brier R1-R4 Differenzen unter 1e-9 (die
+Bloecke trainieren auf gleichem Rumpf, gleichem Seed und gleichen Daten praktisch dasselbe), **R5 +0,00074 [+0,00024;
++0,00126]**. b10s1 unterscheidet sich vom A1-Netz also nur im R5-Wert. Arena: Deckel 200 Paare ohne SPRT-Entscheid
+(LLR +0,63), Siege g2-b01s1 206 : 194 g2-b10s1, **174 von 200 Paaren geteilt** (16 A beide, 10 B beide).
+Block-Ebene (40 Bloecke): Siegquote von A 0,515, Block-z fuer A +1,10 (fuer b10 -1,10); **Margin b10 +0,135 Punkte je
+Partie** (55,145 gegen 55,01; Block-SE 0,29, z +0,46). Lesart: weder H0 noch H1, kein Signal in eine Richtung; passt zur
+Erwartung (gleicher Rumpf, Kopf am eigenen Minimum). Sechs Kennzahlen (je Partie, n = 400 je Seite, A / B):
+Reihenfuellung 17,95 / 17,91, volle Zeilen 0,107 / 0,107; Spalten voll 0,918 / 0,903, max. Hoehe 5,67 / 5,63, >= 4:
+2,24 / 2,25, >= 3: 3,38 / 3,35; Strafleiste 9,38 / 9,08 (A minus B +0,30 [-0,03; +0,64]); Plattenpunkte A minus B
++0,23 [-0,06; +0,52]; Punkte 55,01 / 55,145; Margin -0,135 / +0,135 (`arena_columns_b10s1_s20263101.json`,
+`plate_points_b10s1_s20263101.json`). Richtung wie bei s2 (b10 etwas weniger Platten, etwas weniger Strafleiste),
+beides nicht signifikant. Laufzeit Arena 3.137 s, 7,84 s je Partie, 10 Threads.
+
+**2x2-Diagnose Maske x Wertkopf-Nachtraining (Nutzer 2026-12-03: *"wir machen zwar schoen einfaktorielle tests. aber
+ob sich dann interaktionen ergeben wissen wir eigentlich nicht"*, dann *"ja, trag beides ein"*; registriert VOR jeder
+der beiden Arenen ausser der laufenden g2-b10s2):** Die Arme g2-b01, g2-b10, g2-b25 und g2-b26 bilden einen vollen
+2x2-Versuch:
+
+| | Wertkopf bleibt | Wertkopf neu (Verfahren g2-b10) |
+|---|---|---|
+| mit Traeger-Maske | g2-b01 | g2-b10 |
+| ohne Maske | g2-b25 | g2-b26 |
+
+- **Groesse:** Interaktion I = (M(b26 gegen b25)) - (M(b10 gegen b01)), M = mittlere Margin von B minus A je Paar
+  (Punkte je Partie, gespiegelte Paare), aus den zwei gepaarten Arenen. Margin, NICHT Siegquote: die Siegquote ist
+  nach oben gestaucht, zwei je fuer sich wirksame Knoepfe saehen darauf auch bei Additivitaet in Punkten
+  unteradditiv aus (HERLEITUNG aus der Form der Skala).
+- **Fehler auf Block-Ebene** (Blockgroesse 5). Tragen beide Arenen denselben Basis-Seed (20263101) und spielt dieselbe
+  Paarnummer dieselbe Startbedingung (ANNAHME nach `PREREG_search_rng_split.md`, vor der Auswertung an zwei Records
+  pruefen), wird I je gemeinsamem Block gebildet und der Fehler aus diesen Blockdifferenzen; sonst SE(I) =
+  Wurzel(SE1^2 + SE2^2) aus den Block-SEs beider Arenen.
+- **Seeds gleich in beiden Zeilen:** die Interaktion wird nur aus Zellen desselben Trainings-Seeds gebildet. g2-b26
+  bekommt beide Seeds (Nutzer 2026-12-03: *"naja b26 wird auch beide seeds bekommen"*), damit ist s2 vollstaendig
+  (b01s2, b10s2, b25s2, b26s2). Fuer s1 fehlt g2-b10s1 (Verfahren auf `g2-b01s1_p_ep2`, gleicher Rumpf wie A1 von
+  s1, aber neuer Hauptkopf; Bau und Arena registriert, Absatz "Bau g2-b10s1 und Arena"); ohne ihn wird die
+  Interaktion auf s2 allein gelesen. Ein Paar aus verschiedenen Seeds
+  wird hoechstens als Hinweis berichtet, nie als Interaktion.
+- **Lesart (Diagnose, kein Tor):** |z(I)| < 2: keine Interaktion nachgewiesen (das ist KEIN Additivitaetsbeleg);
+  z(I) >= 2: ueberadditiv (das Nachtraining traegt ohne Maske mehr); z(I) <= -2: unteradditiv. Die Entscheidung
+  ueber jeden Arm bleibt bei seinem eigenen Paar.
+- Arena g2-b26 gegen g2-b25: gleiche Bauform wie die Arena g2-b10s2 (gespiegelt, @400, Blockgroesse 5, Deckel 200
+  Paare, H1 0,65, Seed 20263101); Start nach Ruecksprache (b25-Anleitung, Schritt 3b).
 
 **Ohne eigene Nummer, aber Arbeit in g2:**
 - Netz-Audit vor dem Training (Stammdatei par.6c Nr. 9): Residuen-Report, Zielpruefungen, Perspektiv-Test,
