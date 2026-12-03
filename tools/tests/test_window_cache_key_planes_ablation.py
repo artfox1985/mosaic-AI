@@ -47,13 +47,17 @@ FILES = [
 # par.9a/9b (Formelversion und Merkmalsquelle im Schluessel),
 # `PREREG_round_transition_search_sampling.md` par.18 (INPUT_SIZE 794 -> 884) und
 # `PREREG_dome_return_order.md` par.12.6-12.10 (884 -> 888); 41b98a5d3890 -> 90587c810fbd
-# mit NUM_ACTIONS 414 -> 415 (`PREREG_entity_search_generations.md` par.10.3, K2).
+# mit NUM_ACTIONS 414 -> 415 (`PREREG_entity_search_generations.md` par.10.3, K2); 90587c810fbd ->
+# 6004e388a335 am 2026-12-03: Dateiliste als Dateinamen statt voller Pfade (Nutzer-Entscheid, zweite
+# Maschine; docs/pitfalls.md, Bestand umgepraegt mit tools/migrate_cache_key_to_names.py).
 #
 # Hier steht bewusst nur der STAND, nicht die Chronik (gekuerzt 2026-09-21, par.8g
 # Punkt 5): der Block war auf 18 Zeilen Verlauf angewachsen -- dieselbe Bauform, die
 # CLAUDE.md beim Prereg-Statuskopf abgeschafft hat ("Der Kopf ist ein STATUS, keine
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
-KEY_WITH_SWITCH_OFF = "90587c810fbd"
+KEY_WITH_SWITCH_OFF = "6004e388a335"
+# Alter Schluessel derselben Eingabe; das Migrationswerkzeug muss ihn nachrechnen koennen.
+LEGACY_FULL_PATH_KEY = "90587c810fbd"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):
@@ -84,6 +88,13 @@ class WindowCacheKeyPlanesAblationTest(unittest.TestCase):
             self._key(), KEY_WITH_SWITCH_OFF,
             "der Default-Schluessel hat sich bewegt: jeder vorhandene Cache "
             "waere damit entwertet",
+        )
+
+    def test_legacy_mode_still_reproduces_the_old_key(self):
+        # tools/migrate_cache_key_to_names.py praegt nur um, wenn der ALTE Schluessel stimmt.
+        self.assertEqual(
+            corpus_dataset.window_cache_key("data", FILES, _legacy_full_paths=True).key,
+            LEGACY_FULL_PATH_KEY,
         )
 
     def test_zero_counts_as_off(self):

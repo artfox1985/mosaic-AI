@@ -25,9 +25,11 @@ Beispiel:
         --file-list data/window_v23_train.txt \\
         --merge-out <ABSOLUTER data-Pfad>/.cache_<KEY>.h5
 
-Der `--data-dir` muss beim Zusammenfuegen als ABSOLUTER Pfad uebergeben werden
-(derselbe wie `config.DATA_DIR`), weil der Schluessel die vollen Pfade der
-Dateiliste enthaelt. train.py laedt `.cache_<key>.h5` dann ohne `--cache-file`.
+Seit dem 2026-12-03 enthaelt der Schluessel nur die DATEINAMEN der Liste
+(corpus_dataset.window_cache_key); vorher musste `--data-dir` beim
+Zusammenfuegen ABSOLUT sein, weil die vollen Pfade eingingen, und derselbe
+Monolith hiess auf jeder Maschine anders. train.py laedt `.cache_<key>.h5`
+ohne `--cache-file`.
 """
 import argparse
 import glob

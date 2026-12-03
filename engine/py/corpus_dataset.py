@@ -489,7 +489,7 @@ def margin_now_of_step(step) -> float:
 
 def window_cache_key(data_dir="data", files=None, *, value_target_variant="default",
                      encoder="flat", conjunction_head=False,
-                     moon_target_source=None) -> WindowCacheKey:
+                     moon_target_source=None, _legacy_full_paths=None) -> WindowCacheKey:
     """Der FENSTER-Cache-Schluessel: welcher Datensatz-Cache zu dieser
     Dateiliste und dieser Konfiguration gehoert.
 
@@ -610,8 +610,15 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
                   f"{manifest_path} nicht gefunden -- Rueckfall: jede Datei traegt Policy",
                   flush=True)
 
+    # Dateiliste im Schluessel als DATEINAMEN, nicht als volle Pfade (Nutzer 2026-12-03, zweite Maschine:
+    # derselbe Monolith bekam dort unter C:\... einen anderen Namen als hier unter D:\...). Reihenfolge bleibt
+    # die der Liste (sortiert nach vollem Pfad), damit zwei Ordner mit anderer Sortierfolge (extra_data_dir)
+    # NICHT denselben Schluessel treffen: die Zeilenfolge im Cache haengt an dieser Reihenfolge. Die Block-
+    # Schluessel (`file_cache_key.per_file_cache_key`) waren schon immer dateinamenbasiert. Alt-Caches:
+    # `tools/migrate_cache_key_to_names.py` (prueft den alten Schluessel, praegt den neuen auf, benennt um).
+    key_files = list(files) if _legacy_full_paths else [os.path.basename(f) for f in files]
     cache_key_material = (
-        str(files) + str(INPUT_SIZE) + str(NUM_ACTIONS) + str(VALUE_SCHEMA_VERSION)
+        str(key_files) + str(INPUT_SIZE) + str(NUM_ACTIONS) + str(VALUE_SCHEMA_VERSION)
         + str(POLICY_TARGET_SHARPEN_EXPONENT) + str(TD_LAMBDA) + str(value_target_variant)
         + "+rounds_v1+own_v1"
         # "+bsnative_default_v1" (2026-08-27, PREREG_heuristic_v2_long_rows.md

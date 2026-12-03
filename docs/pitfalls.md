@@ -511,6 +511,14 @@ gegen das ARBEITSVERZEICHNIS auf, nicht gegen `data_dir`). Die
   (1,15 GB, Stempel 4dd9f020b232) liegt zur Loeschung; der Ersatz heisst
   `data/.cache_fd13f54061cd_b06.h5`.
 
+  **Behoben 2026-12-03 (Nutzer-Entscheid, Anlass zweite Maschine):** `window_cache_key` nimmt nur noch
+  die DATEINAMEN der Liste (Reihenfolge der Liste bleibt), derselbe Monolith heisst damit auf jeder
+  Maschine gleich. Bestands-Caches werden nicht neu gebaut, sondern mit
+  `tools/migrate_cache_key_to_names.py` umgepraegt: das Werkzeug rechnet den ALTEN Schluessel aus
+  Liste und Umgebung nach (`_legacy_full_paths=True`), praegt nur bei Uebereinstimmung den neuen auf
+  und benennt die Datei um. Caches ohne bekannte Liste sind unter dem neuen Schluessel nicht mehr
+  adressierbar (Kandidaten fuer `tools/cache_inventory.py --orphans`).
+
 ## Modell-Lader: Policy-Breite aus dem Checkpoint, nicht aus config (2026-09-18)
 
 Nach dem Kontraktwechsel NUM_ACTIONS 406 -> 414 (Weg A + R3) scheiterte `tools/platt_fit.py` am
