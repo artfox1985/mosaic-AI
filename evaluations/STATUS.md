@@ -15,13 +15,28 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 nie doppelt (Ast T war vergeben, Tree Reuse heisst Ast U). **g2:** Erzeuger `g1-b58`, Basisarm `g2-b01` (beide Seeds),
 Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelstelle `PREREG_entity_g3_window.md`.
 
-**LAEUFT auf der Hauptmaschine: NICHTS.** Keine Hintergrundlaeufe, keine Wecker, keine Waechter; die Terminal-Tabs der
-Arenen g2-b10s2/g2-b10s1 sind beendet. Die Maschine ist frei (bei der Uebergabe geprueft: kein `python.exe` in der
-Prozessliste, Arbeitsbaum sauber).
+**lambda-Sweep ohne Maske: ERGEBNIS 2026-12-04 (g2 par.5b "ERGEBNIS lambda-Sweep ohne Maske").** 8 Trainings (g2-b27 /
+b18 / b17 / b08, lambda 1,0 / 0,7 / 0,5 / 0,15, je 2 Seeds, 8 Epochen), Sweep 24.501 s, Auswertungskette 1.240 s.
+(1) Kopplungs-Hypothese WIDERLEGT: der Brier-Anstieg vom Minimum bis zur Policy-Epoche 7 waechst in beiden Seeds
+monoton mit lambda (0,15: +0,0063 / +0,0045; 0,3: +0,0078 / +0,0062; 1,0: +0,0279 / +0,0260; g2-Val-Split 40 Dateien,
+gepoolt, ohne KI). (2) "Beimischung noetig" BELEGT (Tessa-Val-Satz 150 Dateien, 1,0 gegen 0,7 und 0,5 an Epoche 1 in
+R3 und R4 in beiden Seeds signifikant schlechter). (3) Auswahlregel: 1,0 und 0,7 ohne Arena-Stand, 0,5 nur Seed 2
+(Epoche 3), 0,15 Seed 1 Epoche 2 und Seed 2 Epoche 3; keine Epoche ab 4 besteht in irgendeinem Lauf. (4) Rundentabelle:
+der Schaden hoeherer lambda ist in allen Runden gleich gerichtet, am groessten in R2 und R3, am kleinsten in R5; 0,15
+ist ab Epoche 3 in R3 (spaeter R4) signifikant besser als 0,3, der untere Rand ist offen. OFFEN (Nutzer): Punkt unter
+0,15; Bestaetigung der Leseregel "lambda je Runde" (trennt schlecht, Befund im Absatz). (5) Arenen der drei
+Arena-Staende gegen g2-b28sN (je 200 Paare fest, 40 Bloecke, Margin B minus A in Punkten je Partie; g2 par.5b "ERGEBNIS
+Arenen der Sweep-Punkte"): KEIN Punkt nachweisbar verschieden. g2-b08s1 (Epoche 2) -0,49 (z -0,51), g2-b08s2 (Epoche 3)
+-1,82 (z -1,93), lambda 0,15 gepoolt -1,16 (z -1,71, 80 Bloecke); g2-b17s2 (lambda 0,5, Epoche 3) +1,22 (z +1,82, ein
+Seed). A1-Abnahme und Paritaet in allen drei bestanden. Wiederkehrend nur: g2-b28 holt gegen lambda 0,15 in beiden Seeds
+mehr aus Vertikalen Reihen. Kette: `tools/chains/entity_g2_lambda_sweep_arena.ps1` (je Lauf rund 3.900 s).
+Mitlesepunkt der Trainings: `engine_config.num_actions` 451 im Manifest (Wheel dieser Maschine traegt S1,
+g2-b25 lief auf der zweiten Maschine mit 415), das Netz wird mit `config.py` NUM_ACTIONS 415 gebaut (`train.py:2228`);
+dass das Wheel im Training sonst nichts beruehrt, ist HERLEITUNG, dem Nutzer gemeldet.
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
 Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
-Dort LAEUFT: Arena g2-b25 gegen g2-b01 (feste 200 Paare je Seed, par.5b). Danach: Paket g2-b13 / g2-b14 mit Zwilling
+Arena g2-b25 gegen g2-b01 dort ERLEDIGT (2026-12-04, Artefakte in `evaluations/artifacts`, g2 par.5b). Danach: Paket g2-b13 / g2-b14 mit Zwilling
 g2-b29 (Anweisung `tools/chains/entity_g2_package_remote.md`; Wheel, Anker-Invarianz und 920er-Paritaet gruen; b14 auf
 dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen Trainings.
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
@@ -32,26 +47,48 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
 - **Regel 2026-12-03:** Tor = nicht schwaecher (Fruehstopp erlaubt); Fortschritt = eigene Aussage ueber die Margin bei
   fester Laenge (KI-Untergrenze ueber 0); Arm-Vergleiche immer feste Laenge mit mitgeschriebenem SPRT
   (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). Fortschritts-Lauf gegen g1-b58 fuer keinen Arm gespielt.
-- Dosispruefung: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (g2 par.7b).
+- Dosispruefung OFFLINE: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (g2 par.7b).
+  In der ARENA verliert der Stand g2-b25 (Epoche 7), g2-b28 (Epoche 2) zeigt keinen Unterschied zu g2-b01 (naechste
+  Punkte); ob die Maske damit faellt, ist ein offener Nutzer-Entscheid.
 - **g2-b10** (Rumpf der Policy-Epoche eingefroren, Wert-Hauptkopf samt A1 neu, `round_block_probe.py --retrain-main-head`):
   s2 gegen das A1-Netz H0 nach 50 Paaren, 56:44, Margin +0,68 (z +0,37); s1 Deckel 200 Paare ohne Entscheid, 194:206,
   Margin +0,135 (z +0,46), b10s1 unterscheidet sich vom A1-Netz nur im R5-Wert. Beide nicht signifikant; s2 NICHT
   nachgespielt (Nutzer: *"Nein, so lassen"*). Kosten: b10 ersetzt A1 und kostet je Arm rund 8-9 min mehr (1.065-1.102 s
   gegen 580-665 s). Schranke fuer die Rueckrichtung (Policy-Minimum vor Brier-Minimum: kein b10) in par.5b.
+- **g2-b25 gegen g2-b01, ERGEBNIS 2026-12-04 (g2 par.5b): b25 schadet, die Traeger-Maske bleibt.** Margin b25 minus
+  b01 (Punkte je Partie, feste 200 Paare je Seed, Block-SE): s1 -1,78 (z -1,84), s2 -2,60 (z -2,36), gepoolt -2,19,
+  SE 0,73 (80 Bloecke), z -3,00, KI [-3,62; -0,76]. Verlust beim Legen (Tiling-Punkte b01 +2,84 / +2,35) und an der
+  Strafleiste (b25 rund +1,0 / +0,9), Plattenpunkte gleich. s1-Nachspiel lief unter Nebenlast (Vermerk im Artefakt).
+  Geprueft ist "ohne Maske an Policy-Epoche 7" (Brier dort schlechter); "Maske allein" siehe naechster Punkt. b25 ist
+  damit durch.
+- **g2-b28 gegen g2-b01, ERGEBNIS 2026-12-04 (g2 par.5b): kein Arena-Unterschied nachgewiesen.** Margin b28 minus b01
+  (Punkte je Partie, feste 200 Paare je Seed, Block-SE): s1 +0,85 (z +0,97), s2 +1,19 (z +1,43), gepoolt +1,02,
+  SE 0,60 (80 Bloecke), z +1,70, KI [-0,16; +2,19]. Die Maske allein (Epoche 2, Brier wie g2-b01) schadet nicht
+  nachweisbar; der Verlust von b25 haengt an der spaeten Epoche (Hinweis, kein direktes Paar: b28 minus b25 je
+  gemeinsamem Block +3,20, SE 1,00, z +3,19). b28 mit mehr Rundenstrafen (beide Seeds signifikant), beim Legen eher
+  vorn (s1 signifikant); Plattenpunkte und `total_floor` nicht signifikant. **Masken-Entscheid ZURUECKGESTELLT (Nutzer 2026-12-04:
+  *"ich kann derzeit noch nicht entscheiden ob die maske faellt. die datenlage ist nicht signifikant."*):** die Maske
+  bleibt bis auf Weiteres im Rezept, der Vorbehalt in g3 par.4 steht weiter. g2-b28 bleibt Bezugspunkt und Seite A der Sweep-Arenen.
 - **g2-b25** (ohne Traeger-Maske, Epoche 7): gegen g1-b58 in beiden Seeds nicht unterlegen, gepoolt Margin -0,02
   (56 Bloecke, SE 0,69); mehr Plattenpunkte, mehr Strafleiste (s2 je signifikant). Tessa s2 klar vorn (Margin
   Tessa +10,1, 20 Paare). A1 auf Epoche 7 in R1-R4 deutlich besser als der Hauptkopf (par.5b). Epochenverlauf: am
   Arena-Stand Policy-Val besser als g2-b01 (-0,06 / -0,07), Brier schlechter (+0,009 / +0,007, g2-Val-Split); ohne Maske
-  ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b, registriert, nicht gebaut). **Auswahlregel des Arena-Stands** (par.5b, Nutzer 2026-12-03): Policy-beste
+  ueberpasst der Wert schneller. Folge (PLAN): lambda-Sweep ohne Maske mit neuem Punkt 1,0 = g2-b27, und Arena g2-b28 (b25 Epoche 2 mit A1) gegen g2-b01 als Test "Maske allein" (beides par.5b; die Arena g2-b28 ist gespielt, Ergebnis im Punkt oben). **Auswahlregel des Arena-Stands** (par.5b, Nutzer 2026-12-03): Policy-beste
   Epoche unter denen, deren Brier (Tessa-Val, R3-R5, gepaart) nicht schlechter ist als der Bezugspunkt; offline wird nur
   ausgesiebt, jeder bestehende Sweep-Punkt geht in die Arena gegen g2-b28. Rezept und Kette des Sweeps liegen vor
   (`models/entity_g2_lambda_sweep.recipe.json`, `tools/chains/entity_g2_lambda_sweep.ps1`), nichts gestartet.
 - **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
   **2x2-Interaktion** in keinem Seed nachgewiesen: s2 -0,85 (z -0,45), s1 nach Nachspiel auf 200 Paare +1,26 (z +1,28);
   b26 gegen b25 s1 +1,39 (z +1,51). b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
+- **Auslastungssonde des Entity-Netzes, ERGEBNIS 2026-12-04 (g2 par.5b, Diagnose ohne Verdikt ueber Spielstaerke):**
+  an g2-b25s{1,2} Epoche 2 und 7 (n = 20.000 Val-Zeilen je Netz, 4.000 je Runde) zeigen Rumpf und Fusion keinen
+  Hinweis auf ueberschuessige Breite (`n_pc_99` 0,58-0,94 der Einheiten an Epoche 7), Epoche 7 ist breiter als
+  Epoche 2; tot sind 23-33 % der 64 Einheiten der versteckten Wertkopf-Schicht. 83 % der Parameter sitzen in
+  Flach-Zweig und Fusion, 1,9 % im Attention-Rumpf. g2-b30 (Akteur/Kritiker): gebaut, Arenen gesperrt, bis die
+  b25-A1-Dateien da sind (par.5b).
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
-0. **lambda-Sweep ohne Maske auf der Hauptmaschine** (Nutzer 2026-12-03: *"wir werden auf dieser maschine dem lambda
+0. **ERLEDIGT 2026-12-04 (Trainings, Auswertung, A1 und Arenen der drei Arena-Staende, Ergebnis oben).** Urspruenglicher Auftrag: **lambda-Sweep ohne Maske auf der Hauptmaschine** (Nutzer 2026-12-03: *"wir werden auf dieser maschine dem lambda
    sweep angehen"*; ein Startbefehl ist NICHT erteilt, also erst fragen). Vorlage: g2 par.5b, Absaetze "Umstellung des
    Sweeps und Punkt 1,0" und "Auswahlregel des Arena-Stands". Rezept `models/entity_g2_lambda_sweep.recipe.json`, Kette
    `tools/chains/entity_g2_lambda_sweep.ps1` (8 Trainings: g2-b27 / b18 / b17 / b08, erst Seed 1, dann Seed 2; nur
@@ -59,18 +96,36 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
    statt Neumerge, wenn das Log nicht `Schluessel ff513b06368d bestaetigt` zeigt (UNGEPRUEFT, ob lambda den
    Cache-Schluessel aendert). Keine gemessene Dauer auf dieser Maschine (zweite Maschine: g2-b25 2.608 s und 4.070 s).
    Danach je Punkt die Auswahlregel (Tessa-Val-Auswertung der Epochen-Checkpoints, gepaart gegen g2-b25 an der Epoche
-   von g2-b28), A1, Arena gegen g2-b28; die Kette dafuer ist NICHT gebaut.
+   von g2-b28), A1, Arena gegen g2-b28. Auswertungskette gebaut, nie gelaufen:
+   `tools/chains/entity_g2_lambda_sweep_select.ps1` (Auswahlregel je Punkt und Seed, Diagnose
+   `tools/probes/lambda_sweep_readout.py`); A1 und Arena sind nicht gebaut; die Arenen der Sweep-Punkte gegen g2-b28
+   sind freigegeben (Nutzer 2026-12-04: *"arenen kannst fahren nach eigenem ermessen der sweep punkte gegen g2-b28"*),
+   Auswahl nach der Auswahlregel, Bauform wie in par.5b registriert.
+   Die Kette wertet zusaetzlich g2-b25 an allen acht Epochen aus, die Diagnose baut daraus die Rundentabelle
+   (Brier je Runde, Epoche und lambda, gepaart gegen 0,3 an derselben Epoche; g2 par.5b "Rundentabelle des Sweeps").
+   **Train/Val-Brier-Test: ERLEDIGT 2026-12-04** (g2 par.5b "Train/Val-Brier-Test nach dem Sweep", Artefakt
+   `evaluations/artifacts/train_val_brier_readout.json`, alle Pruefungen PASS). Beide Lesungen gestuetzt: bei lambda 1,0
+   faellt der Train-Brier von Epoche 1 bis 8 um -0,056/-0,057 (KI ganz unter 0), der Val-Brier steigt um +0,032/+0,028
+   (s1/s2); der Wertkopf lernt die Ausgaenge seiner Trainingspartien auswendig, keine Drift. Die Luecke Val minus Train
+   an Epoche 8 waechst in beiden Seeds streng mit lambda (0,15: 0,030/0,026; 1,0: 0,097/0,094; benachbarte KI
+   ueberlappen). Grundmenge je Checkpoint 82.413 Val- und 82.584 Train-Zustaende aus je 40 Dateien derselben Klasse,
+   Einheit mittlerer quadratischer Fehler je Zustand. Kosten: 833 s Wanduhr fuer 80 Checkpoints auf beiden Mengen.
+   Folgerungen fuer das Rezept sind nicht gezogen (Nutzer-Entscheid).
 0b. **g2-b28 auf der zweiten Maschine** (b25 Epoche 2 mit A1, Arena gegen g2-b01, feste 200 Paare): Anweisung
-   `tools/chains/entity_g2_b28_remote.md`, Skript `entity_g2_b28_remote.ps1` (nie gelaufen). Erst nach der Arena
-   g2-b25 gegen g2-b01. UNGEPRUEFT: ob die `_p_ep2`-Checkpoints dort noch liegen; Ersatz g2-b20 nur nach
-   Nutzer-Entscheid. Anweisungen fuer die zweite Maschine ohne `git pull`-Schritt schreiben (Nutzer 2026-12-03).
+   `tools/chains/entity_g2_b28_remote.md`, Skript `entity_g2_b28_remote.ps1`. **ERLEDIGT 2026-12-04:** A1, Paritaet
+   und Arena beider Seeds gelaufen, Ergebnis oben und in g2 par.5b; Artefakte und `g2-b28sN.spec.json` sind auf die
+   Hauptmaschine uebernommen (Hashes gleich), ebenso die Netze `alphazero_g2-b28sN.pth` und `_leafeu.onnx` samt
+   `.ref.txt` (SHA256 gleich, unter `models/`). Die `_p_ep2`-Checkpoints liegen dort (gelistet 2026-12-04, alle 16 Epochen-Checkpoints beider
+   Seeds); der Ersatz g2-b20 entfaellt. Beide `_p_ep2` liegen seit 2026-12-04 auch auf der Hauptmaschine unter
+   `models/` (SHA256 gleich), als Bezugspunkt der Auswahlregel des Sweeps. Anweisungen fuer die zweite Maschine ohne `git pull`-Schritt schreiben (Nutzer 2026-12-03).
 0c. **Offene Frage des Nutzers, nur angefangen:** *"gibt es sonst im repo eigentlich validierungssaetz aus alten
    generationen die keiner mehr braucht?"* Gezaehlt: in `data/` liegen 46 Val-Listen `window_v23..v35*_val.txt` (plus
    `.valfrac`-Dateien) aus der 2D-Linie neben den Listen der Entity-Linie (`window_entity_g1_k12_val.txt` = fester
    Tessa-Val-Satz, wird gebraucht; `window_entity_g1_dagger_val.txt`; sechs `window_entity_g2*_val.txt`). NICHT
    geprueft: welche Listen noch von Rezepten, Ketten oder Werkzeugen gelesen werden, ob die gelisteten `.pkl` noch
    liegen und welche Val-Caches dazugehoeren. Nichts loeschen ohne pfadgenaue Freigabe und restic-Beleg.
-1. g2-b25, g2-b26 und die 2x2-Diagnose ERLEDIGT (par.5b). Offen: Arena g2-b25 gegen g2-b01 abnehmen.
+1. g2-b25, g2-b26, die 2x2-Diagnose und die Arena g2-b25 gegen g2-b01 ERLEDIGT (par.5b). Erledigte Arme sind in der
+   Armtabelle von par.5b durchgestrichen (b01, b10, b19-b22, b25, b26).
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
 3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
    gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte; Fortschritts-Lauf

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Margin +2,16, Tessa nicht eingeholt (par.9); Dosispruefung: Maske faellt, Wert-Kurve offen (par.7b); g2-b25 (ohne Maske) gegen g1-b58 nicht unterlegen, gepoolt Margin -0,02; Wertkopf-Nachtraining (b10/b26) ohne Arena-Signal, auf b25 offline wirkungslos, keine 2x2-Interaktion nachgewiesen (par.5b). -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4-4d, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); ohne Maske haengt der Arena-Stand an der Epochenwahl: g2-b25 (Epoche 7) verliert gegen g2-b01, g2-b28 (Epoche 2) nicht; lambda-Sweep: Wertverfall waechst mit lambda, Beimischung noetig, kein Sweep-Punkt in der Arena von g2-b28 unterscheidbar (0,15 gepoolt z -1,71, 0,5 ein Seed z +1,82); Wertkopf lernt die Trainingspartien auswendig; Wert-Kurve und Auslastungssonde siehe par.5b, par.7b. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -309,7 +309,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 
 | Arm | Was sich gegen g2-b01 aendert | Frage | Braucht vorher | Quelle |
 | --- | --- | --- | --- | --- |
-| **g2-b01** | Basis: Fenster par.4 (26.000 Partien), Warmstart vom Erzeuger g1-b58, Wertziel lam03, Epochen-Checkpoints | Kandidat der Generation; Tor und Fortschrittsmarke par.9 | Erzeugung, Netz-Audit (Stammdatei par.6c Nr. 9) | par.5 |
+| ~~g2-b01~~ | Basis: Fenster par.4 (26.000 Partien), Warmstart vom Erzeuger g1-b58, Wertziel lam03, Epochen-Checkpoints | Kandidat der Generation; Tor und Fortschrittsmarke par.9 | Erzeugung, Netz-Audit (Stammdatei par.6c Nr. 9) | par.5 |
 | g2-b02 | Sockel des Erzeugers ohne Weg C (`policy-nodev`, `policy-dice-v2-r1-nodev`) | bringt Weg C im Sockel etwas (Policy, Wert, Arena)? | 4.000 Partien ohne Weg C | Weg-C-Prereg par.5 |
 | g2-b03 | `value-plain` an Stelle von value-excursion | bringt der Ausflug dem Wertkopf etwas? | Klasse `value-plain` (Arbeitsname; 4.000 Partien auf der zweiten Maschine eingetaktet, Nutzer 2026-12-03) | Weg-C-Prereg par.6 |
 | g2-b04 | `value-plain` an Stelle von value-deviate | bringt Weg C im Schwarm dem Wertkopf etwas? | wie g2-b03 | Weg-C-Prereg par.6 |
@@ -318,7 +318,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b07 | die aelteste Aera (4.000 Schwarm-Partien von v34-b01, par.4) ERSETZT durch gleich viele Schwarm-Partien des Erzeugers | traegt der Altbestand noch, bei gleicher Menge? | Ersatzpartien des Erzeugers (siehe unten) | par.3, par.8 Nr. 2 |
 | g2-b08, g2-b17, g2-b18, g2-b27 | lambda-Sweep OHNE Traeger-Maske, 8 Epochen (umgestellt 2026-12-03, Absatz unten): 0,15 (b08) / 0,5 (b17) / 0,7 (b18) / 1,0 (b27, reiner Ausgang), der Punkt 0,3 ist g2-b25 (vorher g2-b01); je Stufe ein eigener Arm (Nutzer 2026-12-03: *"die lambda stufen bekommen eigene b nummer"*), Nummern hinten angehaengt, damit b09 bis b16 bleiben | wo liegt das Optimum auf eigenen Partien, gibt es einen Knick, und braucht es die Beimischung des Suchwerts ueberhaupt? | Trainings-Monolith von g2-b20/g2-b25 | Stammdatei par.6c |
 | g2-b09 | Beimischung als zerlegte Kreuzentropie gegen `root_win_p` (M5) | besseres Beimischungs-Ziel als `root_q`? | `root_win_p` ist P(Sieg) in den g2-Records | Wertziel-Prereg, Schluss |
-| g2-b10 | Epochen entkoppeln: Rumpf der Policy-besten Epoche eingefroren, Wertkopf samt A1 neu | Policy der spaeten mit Wert der fruehen Epoche? | g2-b01 mit Epochen-Checkpoints | Stammdatei par.6c |
+| ~~g2-b10~~ | Epochen entkoppeln: Rumpf der Policy-besten Epoche eingefroren, Wertkopf samt A1 neu | Policy der spaeten mit Wert der fruehen Epoche? | g2-b01 mit Epochen-Checkpoints | Stammdatei par.6c |
 | g2-b11 | kleinerer Kopf 512 -> 32 -> 111 | ist der Wertkopf zu gross? | - | Stammdatei par.6c |
 | g2-b12 | Abbau der Punkte-Koepfe (M6) | tragen die Punkte-Koepfe noch? | - | Wertziel-Prereg, Schluss |
 | g2-b13 | Skalen-Umbau der Eingaenge (Buchung `/12`, Kanaele 77/78 auf [0, 1]), im Netz-Graphen, Cache von g2-b01 (Bauform nach par.5b, "Paket") | schaden schlecht skalierte Eingaenge? | Netz-Audit (1), Netz-Flag und ONNX-Kennung | Stammdatei par.6c |
@@ -328,13 +328,16 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b16 | S1: Netz legt die Steine (rund 467 Aktionen), eigener Strang parallel | kann das Netz das Tiling uebernehmen? | Tiling-Felder der g2-Records, neue Caches | Netz-Tiling par.4i, Stammdatei par.9b R3 |
 | g2-b23 | S2: Minisuche im Tiling (Gumbel ueber alle Kinder, Arme 8/16/32 Sims), Policy-Ziel completed-Q; aendert gegen g2-b16, nicht gegen g2-b01 | traegt eine Suche ueber den Tiling-Zuegen gegenueber der reinen Netz-Imitation? | g2-b16 bestanden | Netz-Tiling par.4i |
 | g2-b24 | S3: Chips zerlegt (Reihe, 15 Chip-Arten, Abschluss, Aufhoeren bei offener Chip-Option), Eingangsblock fuer offene Stufe und Restvorrat an Chips; aendert gegen g2-b23 | kann das Netz auch die Chips uebernehmen? | g2-b23 bestanden, neue Caches (Eingang und Aktionsraum) | Netz-Tiling par.4i |
-| g2-b25 | ohne Traeger-Maske (alle Dateien tragen Policy, wie g2-b20) UND 8 Epochen wie g2-b01; Arena-Checkpoint = Policy-val-beste Epoche | wo liegt das Policy-Minimum ohne Maske, und wie spielt dieser Stand? | Leseregel "Maske faellt" (par.7b) erfuellt | par.7b, Nutzer 2026-12-03 |
+| ~~g2-b25~~ | ohne Traeger-Maske (alle Dateien tragen Policy, wie g2-b20) UND 8 Epochen wie g2-b01; Arena-Checkpoint = Policy-val-beste Epoche | wo liegt das Policy-Minimum ohne Maske, und wie spielt dieser Stand? | Leseregel "Maske faellt" (par.7b) erfuellt | par.7b, Nutzer 2026-12-03 |
 | g2-b28 | g2-b25 am Checkpoint der Epoche 2 (`_p_ep2`) mit A1 nachtrainiert; kein neues Rumpf-Training | traegt der Wegfall der Traeger-Maske ALLEIN in der Arena, an einem Stand ohne Wertverlust? | Epochen-Checkpoints von g2-b25 (zweite Maschine; lokal nicht vorhanden), A1 je Seed | par.5b, Absatz "Arena g2-b28 gegen g2-b01" |
-| g2-b26 | Verfahren von g2-b10 (Rumpf eingefroren, Wert-Hauptkopf samt A1 neu) auf dem g2-b25-Checkpoint der Policy-val-besten Epoche | gleiche Frage wie b10, auf dem Netz ohne Traeger-Maske | Kopplung (Policy-Minimum von b25 spaeter als Brier-Minimum); eigene Nummer, weil g2-b10 auf g2-b01 sitzt (Nutzer 2026-12-03) | par.7b, Absatz Kopplung |
-| g2-b19 | Dosis Policy: Sockel plus 600 Schwarm-Dateien als Policy-Traeger, 2 Epochen | Policy-Kurve, untere Stufe | Traeger-Manifest `pdose600` | par.7b |
-| g2-b20 | Dosis Policy: alle 2.000 Schwarm-Dateien Policy-Traeger (= keine Maske, Rezept wie g1), 2 Epochen | Policy-Kurve, obere Stufe; Leseregel "Maske faellt" | Traeger-Manifest `pdose2000` | par.7b |
-| g2-b21 | Dosis Wert: Sockel plus 500 Schwarm-Dateien, 2 Epochen | Wert-Kurve, untere Stufe | Fensterliste `vdose500` | par.7b |
-| g2-b22 | Dosis Wert: Sockel plus 1.000 Schwarm-Dateien, 2 Epochen | Wert-Kurve, mittlere Stufe (volle Stufe = g2-b01) | Fensterliste `vdose1000` | par.7b |
+| g2-b30 | Akteur und Kritiker aus zwei fertigen Netzen, kein Training: policy von g2-b25sN (Policy-Epoche 7 mit A1), alle anderen Ausgaenge von g2-b28sN (Epoche 2 mit A1), doppelte Inferenz je Blatt | bringt es Spielstaerke, wenn Policy und Wert je ihren besten Stand haben? | Arena-Stand g2-b25sN mit A1 (`.pth`, `_leafeu.onnx`, Spec) auf der Hauptmaschine | par.5b, Absatz "g2-b30: Akteur und Kritiker aus zwei fertigen Netzen" |
+| ~~g2-b26~~ | Verfahren von g2-b10 (Rumpf eingefroren, Wert-Hauptkopf samt A1 neu) auf dem g2-b25-Checkpoint der Policy-val-besten Epoche | gleiche Frage wie b10, auf dem Netz ohne Traeger-Maske | Kopplung (Policy-Minimum von b25 spaeter als Brier-Minimum); eigene Nummer, weil g2-b10 auf g2-b01 sitzt (Nutzer 2026-12-03) | par.7b, Absatz Kopplung |
+| ~~g2-b19~~ | Dosis Policy: Sockel plus 600 Schwarm-Dateien als Policy-Traeger, 2 Epochen | Policy-Kurve, untere Stufe | Traeger-Manifest `pdose600` | par.7b |
+| ~~g2-b20~~ | Dosis Policy: alle 2.000 Schwarm-Dateien Policy-Traeger (= keine Maske, Rezept wie g1), 2 Epochen | Policy-Kurve, obere Stufe; Leseregel "Maske faellt" | Traeger-Manifest `pdose2000` | par.7b |
+| ~~g2-b21~~ | Dosis Wert: Sockel plus 500 Schwarm-Dateien, 2 Epochen | Wert-Kurve, untere Stufe | Fensterliste `vdose500` | par.7b |
+| ~~g2-b22~~ | Dosis Wert: Sockel plus 1.000 Schwarm-Dateien, 2 Epochen | Wert-Kurve, mittlere Stufe (volle Stufe = g2-b01) | Fensterliste `vdose1000` | par.7b |
+
+Durchgestrichen = ERLEDIGT, Stand 2026-12-04 (Nutzer: *"streiche in der tabelle ... jene durch die wir bereits erledigt haben"*): der Arm ist trainiert und sein Ergebnis registriert. g2-b01 (Basis; Tor und Fortschrittsmarke par.9), g2-b10 (kein Arena-Signal), g2-b25 (schadet gegen g2-b01, Maske bleibt), g2-b26 (offline wirkungslos), alle vier in par.5b unter ihrem ERGEBNIS-Absatz; g2-b19 bis g2-b22 (Dosis-Messpunkte, par.7b). g2-b15 ist durchgestrichen, weil ENTFALLEN. Offen bleiben alle uebrigen Zeilen; g2-b27 hat erst Seed 1 trainiert.
 
 Die Dosis-Arme g2-b19 bis g2-b22 (Nutzer 2026-12-03, Rueckfrage zur Namenskonvention; vorher kurz als
 `g2-dose-<stufe>s<seed>` angelegt, nie trainiert) sind Messpunkte: Modelle `g2-bXXsN_p`, OHNE A1, verglichen mit
@@ -604,6 +607,40 @@ Toren mit verschiedenen Arena-Seeds) ist nur ein Hinweis. Die Frage "bringt der 
   |z| < 2: kein Arena-Unterschied nachgewiesen, die Rezeptfrage entscheidet dann der Offline-Befund plus die
   Kosten. Dazu die sechs Kennzahlen, besonders Strafleiste und Plattenpunkte (Muster aus Tor und 2x2).
 
+**ERGEBNIS Arena g2-b25 gegen g2-b01 (2026-12-04, zweite Maschine, Artefakte von dort uebernommen, Hashes gleich):**
+- **Entscheidungsmetrik** (Grundmenge Paare der Arena, Einheit Punkte je Partie, B minus A = b25 minus b01, Block-SE
+  aus Bloecken zu 5 Paaren, aus `per_pair_scores` gerechnet): s1 200 Paare, **-1,78, SE 0,97 (40 Bloecke), z -1,84**,
+  KI [-3,67; +0,11], Siege b01 218 : 182 b25 (`paired_g2-b01s1_vs_g2-b25s1_s20263101_fixed200.json`); s2 200 Paare,
+  **-2,60, SE 1,10 (40 Bloecke), z -2,36**, KI [-4,75; -0,44], Siege 224 : 176
+  (`paired_g2-b01s2_vs_g2-b25s2_s20263101.json`); **gepoolt 400 Paare, -2,19, SE 0,73 (80 Bloecke), z -3,00**,
+  KI [-3,62; -0,76]. Block-z der Siegquote von b01 (`tools/gating_block_z.py`): s1 +1,76, s2 +2,50, gepoolt +3,01.
+- **Lesart: z <= -2, g2-b25 schadet, die Traeger-Maske bleibt.** Geprueft ist damit "ohne Maske an der Policy-Epoche
+  7", an der der Brier um 0,007 bis 0,009 ueber dem von g2-b01 liegt (Nachtrag "Epochenverlauf gegen g2-b01"). Ob
+  der Wegfall der Maske ALLEIN schadet, trennt erst g2-b28 gegen g2-b01 (Absatz unten). Dass der Brier-Anstieg die
+  Ursache ist, ist eine HERLEITUNG (passt zum Bild der beiden Koepfe, nicht gemessen).
+- **Laenge:** s1 lief zuerst mit SPRT und stoppte nach 50 Paaren auf H1 "b01 besser" (LLR +3,20, Margin -3,38, SE
+  1,00; `paired_g2-b01s1_vs_g2-b25s1_s20263101.json`); das Nachspiel auf feste 200 Paare traegt die ersten 50 Paare
+  bitgleich, die 150 Paare danach allein liegen bei -1,25 (SE 1,24, z -1,01). s2 lief ohne `--fixed-length` bis zum
+  Deckel 200 Paare ohne SPRT-Entscheid (LLR +2,43), ist also ungestoppt.
+- **Nebenlast s1:** das Artefakt des Nachspiels vermerkt ab 00:09 ein GPU-Training (rund 11 Kerne) parallel
+  (`laufzeit.unter_nebenlast`). Der Replay aller 400 Partien divergiert nicht (`arena_columns_*`, Verdikt GRUEN), die
+  ersten 50 Paare sind bitgleich zum Lauf ohne Nebenlast; fuer die Paare danach ist Kontamination damit nicht
+  ausgeschlossen. s2 traegt den Vermerk nicht und zeigt fuer sich dasselbe Bild.
+- **Sechs Kennzahlen** (je Partie, n = 400 Bretter je Seite und Seed, A = b01 / B = b25;
+  `arena_columns_b01_vs_b25sN_*.json`, `plate_points_b01_vs_b25sN_*.json`, Differenzen A minus B mit 95-%-KI ueber
+  die Paare): Reihenfuellung s1 18,14 / 17,59, s2 18,22 / 17,56; volle Zeilen 0,075 / 0,080 und 0,080 / 0,113; lange
+  Reihen vollendet 3,19 / 2,97 und 3,24 / 2,96. Spalten voll 0,905 / 0,915 und 1,013 / 0,890; max. Hoehe 5,64 / 5,62
+  und 5,70 / 5,64; >= 4: 2,37 / 2,27 und 2,40 / 2,24; >= 3: 3,38 / 3,21 und 3,40 / 3,15. Strafleiste 9,15 / 10,17
+  (A minus B **-1,02 [-1,78; -0,25]**) und 9,15 / 10,04 (**-0,90 [-1,73; -0,06]**). Plattenpunkte A minus B
+  -0,29 [-1,00; +0,42] und +0,06 [-0,71; +0,83]; je Kriterium in beiden Seeds alle KI ueber null (groesste Posten
+  Vertikale Reihen -0,63 / +0,57, Spezialfelder -0,30 / -0,44, Eckplatten +0,22 / +0,37). Eigene Punkte 55,12 / 53,34
+  und 55,71 / 53,11; Margin +1,78 / -1,78 und +2,60 / -2,60.
+- **Wo die Punkte liegen:** nicht auf den Platten, sondern beim Legen und an der Strafleiste. Tiling-Punkte A minus B
+  **+2,84 [+1,53; +4,14]** (s1) und **+2,35 [+0,94; +3,75]** (s2); Kuppel-Boni +0,28 [-0,13; +0,69] und
+  **+0,64 [+0,21; +1,07]**.
+- Laufzeit (Wanduhr, 14 Threads): s1 gestoppt 580 s (5,79 s je Partie), s1 Nachspiel 2.988 s (7,47 s je Partie, unter
+  Nebenlast, keine Planungsgroesse), s2 2.314 s (5,79 s je Partie).
+
 **Arena g2-b28 gegen g2-b01 (Nutzer 2026-12-03: *"registrier auch die arena b25 epoche 2 gegen b01"*; registriert VOR
 dem Lauf, nichts gebaut):** Anlass ist der Nachtrag "Epochenverlauf gegen g2-b01" im Ergebnis von g2-b25: die Arena
 g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Epoche 7, an der der Brier um 0,007 bis
@@ -624,9 +661,62 @@ g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Ep
 - Dazu die sechs Kennzahlen, besonders Strafleiste und Plattenpunkte: bleibt das Muster "mehr Platten, mehr
   Strafleiste" auch in Epoche 2, haengt es an der Policy ohne Maske und nicht am ueberpassten Wert.
 - Reihenfolge: nach der Arena g2-b25 gegen g2-b01; unabhaengig vom lambda-Sweep.
-- UNGEPRUEFT: ob die `_p_ep2`-Checkpoints auf der zweiten Maschine noch liegen (lokal unter `models/` nicht
-  vorhanden, Glob 2026-12-03). Fehlen sie, ist g2-b20sN (gleiches Rezept, 2 Epochen, Annahme par.7b: gleicher Stand
-  bis auf GPU-Nichtdeterminismus) der Ersatz; das wird dann hier vermerkt.
+- Geprueft 2026-12-04: die `_p_ep2`-Checkpoints liegen auf der zweiten Maschine (alle 16 Epochen-Checkpoints beider
+  Seeds gelistet); der Ersatz g2-b20sN entfaellt. Beide `_p_ep2` sind auf die Hauptmaschine kopiert (SHA256 gleich)
+  und dienen dort als Bezugspunkt der Auswahlregel des lambda-Sweeps.
+
+**ERGEBNIS Arena g2-b28 gegen g2-b01 (2026-12-04, zweite Maschine, Artefakte von dort uebernommen, Hashes gleich):**
+- **Entscheidungsmetrik** (Grundmenge Paare der Arena, Einheit Punkte je Partie, B minus A = b28 minus b01, Block-SE
+  aus Bloecken zu 5 Paaren, aus `per_pair_scores` gerechnet): s1 200 Paare, **+0,85, SE 0,87 (40 Bloecke), z +0,97**,
+  KI [-0,86; +2,55], Siege b01 189 : 211 b28 (`paired_g2-b01s1_vs_g2-b28s1_s20263101_fixed200.json`); s2 200 Paare,
+  **+1,19, SE 0,83 (40 Bloecke), z +1,43**, KI [-0,44; +2,81], Siege 188 : 212
+  (`paired_g2-b01s2_vs_g2-b28s2_s20263101_fixed200.json`); **gepoolt 400 Paare, +1,02, SE 0,60 (80 Bloecke),
+  z +1,70**, KI [-0,16; +2,19]. Block-z der Siegquote von b01 (`tools/gating_block_z.py`): s1 -1,19, s2 -1,43,
+  gepoolt -1,85.
+- **Lesart: |z| < 2, kein Arena-Unterschied nachgewiesen.** Der Wegfall der Maske allein, an Epoche 2 ohne
+  Wertverlust, schadet in der Arena nicht nachweisbar und traegt nicht nachweisbar; das Vorzeichen ist in beiden Seeds
+  positiv. "KI enthaelt 0" ist kein Nachweis von Gleichheit: das KI laesst bis rund +2,2 Punkte zugunsten von b28 und
+  bis rund -0,2 zugunsten von b01 zu. Der Verlust von g2-b25 (gepoolt -2,19, z -3,00) haengt damit an der spaeten
+  Epoche und nicht an der Maske allein (HERLEITUNG aus zwei Arenen gegen dieselbe Seite A, siehe zweite Lesung).
+- **Zweite Lesung (Hinweis, kein direktes Paar):** Margin b28 minus b25 je gemeinsamem Block aus den beiden Arenen
+  gegen g2-b01 (Einheit Punkte je Partie; alle 400 Partien je Seed stimmen in `game_seed`, `scoring_tile_ids`,
+  Startspieler, Paar und Orientierung mit der Arena g2-b25 ueberein): s1 +2,63, SE 1,49, z +1,76; s2 +3,78, SE 1,36,
+  z +2,79; gepoolt **+3,20, SE 1,00 (80 Bloecke), z +3,19**, KI [+1,24; +5,17]. Epoche 2 spielt ohne Maske besser
+  als Epoche 7.
+- **Bauform gegen die Vorregistrierung geprueft** (Artefakt-Felder): gespiegelt (je Paar beide Orientierungen), @400
+  beide Seiten, c_puct 1,5, 40 Bloecke zu 5 Paaren, Basis-Seed 20263101, `fixed_length` true, `MOSAIC_ENTITY_NATIVE=1`,
+  400 von 400 Partien beendet. Specs: `g2-b28sN.spec.json` hashgleich zu `g2-b25sN.spec.json`. Mitgeschriebener SPRT
+  (H1 = b01 gewinnt 0,65): erste Grenze auf H0 nach 80 (s1) und 60 Paaren (s2), am Ende H0 (LLR -7,79 / -7,77).
+  Replay aller 400 Partien je Seed ohne Divergenz (`arena_columns_b28sN_s20263101.json`, Verdikt GRUEN). Kein
+  Nebenlast-Vermerk in den Artefakten; ob nebenher etwas lief, ist von hier aus UNGEPRUEFT.
+- **A1-Abnahme und Offline** (`round_block_posttrain_g2-b28sN.json`, Pruefhaelfte 75 Dateien, 126.918 Zeilen R1-R4):
+  Basis `alphazero_g2-b25sN_p_ep2.pth`, in keiner Runde R1-R4 ist der Block schlechter als der Hauptkopf (kein
+  Brier-KI ganz ueber 0), s1 R1 signifikant besser. Paritaet des Exports bestanden (max. Abweichung 2,7e-05 bei
+  Toleranz 1e-03). Tessa-Val-Satz, 150 Dateien, gepaart mit Datei-Bootstrap (`b28sN_vs_b01_pairs_all.json`, Differenz
+  Referenz minus Kandidat, positiv = b28 besser): Policy-Val +0,069 / +0,076 (beide signifikant), Brier R1-R4
+  +0,0003 [-0,0005; +0,0010] / -0,0000 [-0,0012; +0,0011], in keiner Runde schlechter als g2-b01, s2 R5 besser
+  (+0,0036 [+0,0014; +0,0056]). Gegen g2-b25 (`b28sN_vs_b25_pairs_all.json`): Policy-Val -0,039 / -0,042 schlechter,
+  Brier R3 und R4 in beiden Seeds signifikant besser (+0,0064 / +0,0065 und +0,0066 / +0,0049).
+- **Sechs Kennzahlen** (je Partie, n = 400 Bretter je Seite und Seed, A = b01 / B = b28;
+  `arena_columns_b28sN_s20263101.json`, `plate_points_b28sN_s20263101.json`, Differenzen A minus B mit 95-%-KI ueber
+  200 Paare): Reihenfuellung s1 17,87 / 18,20 (**-0,33 [-0,55; -0,11]**), s2 17,85 / 18,05 (-0,20 [-0,41; +0,01]);
+  volle Zeilen 0,115 / 0,135 und 0,098 / 0,118; lange Reihen vollendet 3,04 / 3,11 und 3,14 / 3,15. Spalten voll
+  0,918 / 0,935 (-0,02 [-0,11; +0,08]) und 0,883 / 1,013 (**-0,13 [-0,23; -0,04]**); max. Hoehe 5,64 / 5,63 und
+  5,62 / 5,70; >= 4: 2,29 / 2,36 und 2,35 / 2,37; >= 3: 3,32 / 3,42 und 3,32 / 3,30. Strafleiste 8,88 / 9,34
+  (-0,46 [-1,20; +0,27]) und 8,47 / 9,20 (-0,73 [-1,46; +0,01]). Plattenpunkte 7,45 / 7,82 (-0,38 [-1,12; +0,37]) und
+  7,07 / 7,73 (-0,66 [-1,33; +0,01]); je Kriterium (nur Paare mit aktivem Kriterium, 61-89 Paare) enthalten alle KI
+  die Null bis auf Horizontale Reihen s2 (-0,28 [-0,56; -0,00]). Eigene Punkte 55,74 / 56,58 und 55,28 / 56,47;
+  Margin -0,85 / +0,85 und -1,19 / +1,19.
+- **Wo die Punkte liegen:** Tiling-Punkte A minus B **-1,47 [-2,79; -0,15]** (s1) und -0,94 [-2,21; +0,33] (s2);
+  Kuppel-Boni -0,36 [-0,74; +0,02] und **-0,60 [-0,97; -0,22]**; Rundenstrafen aus dem Log (inkl.
+  Startspieler-Marker, A minus B, negativ gezaehlt) **+1,01 [+0,11; +1,92]** und **+1,61 [+0,77; +2,44]**, b28 zahlt
+  also mehr Strafe. Zur registrierten Frage "mehr Platten, mehr Strafleiste auch in Epoche 2?": die Richtung ist in
+  beiden Seeds dieselbe wie bei g2-b25 (b28 mehr Plattenpunkte und mehr Strafleiste), `total_floor` und
+  Plattenpunkte sind aber in keinem Seed signifikant; anders als g2-b25 verliert b28 beim Legen nicht, sondern liegt
+  dort vorn.
+- Laufzeit (Wanduhr, 14 Threads): s1 2.330 s (5,82 s je Partie), s2 2.342 s (5,86 s je Partie).
+- **Rezeptfrage zurueckgestellt** (Nutzer 2026-12-04: *"ich kann derzeit noch nicht entscheiden ob die maske faellt.
+  die datenlage ist nicht signifikant."*): die Maske bleibt bis auf Weiteres, kein Entscheid aus dieser Arena.
 
 **Auswahlregel des Arena-Stands: eine Groesse besser, die andere gleich (Nutzer 2026-12-03: *"sprich eine kann klar
 besser sein, die andere sollte aber gleich bleiben"*, dann *"registrier die regel so in par.5b"*; registriert VOR dem
@@ -736,9 +826,10 @@ ueberhaupt brauchen?"*, auf den Vorschlag des Koordinators *"Ja, aufnehmen"*; ni
   gestuetzt, wenn der Brier-Anstieg bis zur Policy-Epoche in beiden Seeds monoton mit lambda faellt; als widerlegt,
   wenn er bei 1,0 nicht kleiner ist als bei 0,3. "Beimischung noetig" gilt als belegt, wenn 1,0 am eigenen
   Brier-Minimum in mindestens einer der Runden 3-5 in beiden Seeds signifikant schlechter ist als der beste Punkt
-  darunter; sonst nicht belegt. UNGEPRUEFT: gegen welches Ziel `value_val_brier` im Manifest rechnet (reiner Ausgang
-  oder lambda-Mischung); der Tessa-Val-Brier gegen den reinen Ausgang ist deshalb die tragende Groesse zwischen den
-  lambda-Punkten.
+  darunter; sonst nicht belegt. Geprueft 2026-12-04 (`train.py:1151-1167`): `value_val_brier` im Manifest rechnet
+  P(Sieg) = (pred_v + 1) / 2 gegen den rohen, ungeblendeten Ausgang (`wdl_outcome`), nicht gegen die lambda-Mischung;
+  die Zahl ist also zwischen den lambda-Punkten vergleichbar. Tragende Groesse fuer "Beimischung noetig" bleibt wie
+  registriert der Tessa-Val-Brier (150 Dateien, mit KI); der Val-Split der eigenen Partien hat 40 Dateien.
 - ~~Arena erst nach dem Offline-Befund und nur fuer den besten Punkt gegen g2-b25.~~ ERSETZT 2026-12-03 durch die
   Auswahlregel im Absatz "Auswahlregel des Arena-Stands" unten: offline wird nur ausgesiebt, in die Arena geht jeder
   Punkt, der die Regel besteht. Die Leseregel oben bleibt als Diagnose der Hypothese.
@@ -751,6 +842,321 @@ ueberhaupt brauchen?"*, auf den Vorschlag des Koordinators *"Ja, aufnehmen"*; ni
   `.cache_ff513b06368d.h5`, Val-Cache `.cache_caf6bcd32630.h5`, Manifest pdose2000 und `alphazero_g1-b58.pth` liegen
   auf der Hauptmaschine vor. UNGEPRUEFT: dass lambda den Cache-Schluessel nicht aendert (Pruefung beim Start: Log
   `Schluessel ff513b06368d bestaetigt`, sonst abbrechen und NICHT neu mergen).
+
+**Rundentabelle des Sweeps (Nutzer 2026-12-04: *"du siehst dir nur den gesamten wert kopf und policy an, aber nicht
+ueber die runden hinweg. es ist bekannt dass runde 1 staerker durch die partieausgang verzerrt wird als runde 5"*;
+registriert VOR dem Lauf, Diagnose):** `epoch_history` traegt nur einen gepoolten Brier und einen gepoolten
+Policy-Verlust je Epoche (geprueft am Manifest von g2-b27s1: keine Felder je Runde), die Kopplungs-Lesung oben ist
+also ueber alle Runden gemittelt. **Messung:** Brier je Runde R1-R5 gegen den reinen Ausgang auf dem Tessa-Val-Satz
+(150 Dateien, Einheit Brier je Zustand, Runde des Zustands) fuer jede der 8 Epochen jedes lambda-Punkts und beider
+Seeds, dazu je Runde der Brier des Suchwerts und der Konstanten; gepaart mit Datei-Bootstrap jeder Punkt gegen
+lambda 0,3 an DERSELBEN Epoche. Dafuer wertet die Auswertungskette g2-b25 an allen acht Epochen aus
+(`lambda_sweep_g2-b25sN_epochs_val_eval.json`, gleiche Val-Liste und Umgebung wie die Auswahlregel); die Tabelle baut
+`tools/probes/lambda_sweep_readout.py` (Block `rounds`). Die Policy gibt `checkpoint_val_eval.py` nur gepoolt aus
+(`policy_val_loss_pooled`), sie steht je Epoche, nicht je Runde. **Leseregel:** "lambda je Runde" ist gestuetzt, wenn
+in beiden Seeds ein hoeheres lambda in R1 oder R2 signifikant schlechter ist als 0,3 und in R5 an derselben Epoche
+nicht schlechter (oder besser); dann waere ein Arm mit rundenabhaengigem `value_target_lambda_by_round` (frueh tief,
+spaet hoch) der Folgekandidat, als eigener Arm nach Nutzer-Entscheid. Ist der Schaden in allen Runden gleich
+gerichtet, bleibt es bei der gepoolten Lesung. Die Auswahlregel des Arena-Stands (R3-R5) bleibt davon unberuehrt.
+
+**ERGEBNIS lambda-Sweep ohne Maske (2026-12-04; 8 Trainings, je 8 Epochen, Sweep 24.501 s, je Training 3.005 bis
+3.145 s; Auswertungskette `tools/chains/entity_g2_lambda_sweep_select.ps1` 1.240 s; Cache-Schluessel `ff513b06368d`
+bei jedem Lauf bestaetigt):**
+- **Kopplungs-Hypothese: WIDERLEGT nach der Leseregel, in beiden Seeds** (`lambda_sweep_readout.json`, Block
+  `coupling_verdict`; Grundmenge g2-Val-Split 40 Dateien, gepoolter Brier gegen den rohen Ausgang aus `epoch_history`,
+  ein Lauf je Zelle, ohne KI). Brier-Anstieg vom Minimum bis zur Policy-Epoche (in allen 10 Laeufen Epoche 7) fuer
+  lambda 0,15 / 0,3 / 0,5 / 0,7 / 1,0: Seed 1 +0,00626 / +0,00783 / +0,01110 / +0,01612 / +0,02786, Seed 2 +0,00451 /
+  +0,00619 / +0,00956 / +0,01339 / +0,02596. Der Anstieg WAECHST monoton mit lambda, er faellt nicht; mehr reiner
+  Ausgang macht das Ueberpassen des Werts staerker, nicht schwaecher. Policy-Minimum in derselben Reihenfolge: Seed 1
+  1,2758 / 1,2761 / 1,2766 / 1,2774 / 1,2797, Seed 2 1,2779 / 1,2770 / 1,2775 / 1,2789 / 1,2799.
+- **"Beimischung noetig": BELEGT** (`lambda_sweep_readout_admixture_pairs_s{1,2}.json`; Tessa-Val-Satz 150 Dateien,
+  302.995 Zustaende, Brier je Zustand, Datei-Bootstrap, Differenz Bezug minus 1,0). lambda 1,0 an Epoche 1 gegen 0,7 an
+  Epoche 1: R3 -0,00139 [-0,00202; -0,00071] (Seed 1), -0,00116 [-0,00173; -0,00066] (Seed 2), R4 in beiden Seeds
+  ebenfalls ganz unter 0; gegen 0,5 an Epoche 1 dasselbe Bild (R3 -0,00195 / -0,00151, beide KI unter 0). Die Paare
+  gegen 0,15 und 0,3 stehen im Artefakt, vergleichen aber in drei von vier Faellen Epoche 2 gegen Epoche 1 und tragen
+  das Urteil nicht.
+- **Auswahlregel des Arena-Stands** (`arena_epoch_g2-bNNsN.json`, Bezug g2-b25sN Epoche 2): g2-b27 (1,0) und g2-b18
+  (0,7) in beiden Seeds KEIN Arena-Stand (jede Epoche in R3 oder R4 schlechter); g2-b17 (0,5) Seed 1 kein Arena-Stand,
+  Seed 2 Epoche 3 (Policy 1,2907 gegen 1,2982; R2 dabei -0,00266 [-0,00462; -0,00088], R2 steht nicht in der Regel);
+  g2-b08 (0,15) Seed 1 Epoche 2 (Policy 1,29698 gegen 1,29718, praktisch gleich), Seed 2 Epoche 3 (Policy 1,2900 gegen
+  1,2982). In keinem Lauf besteht eine Epoche ab 4. Der Policy-Gewinn der gewaehlten Staende ist der einer Epoche mehr,
+  nicht der von lambda (HERLEITUNG: g2-b25 selbst hat an Epoche 3 Policy 1,2899 in Seed 2, `epoch_history`).
+- **Rundentabelle** (`lambda_sweep_readout_rounds_pairs_s{1,2}.json`, 32 Paare je Seed gegen lambda 0,3 an derselben
+  Epoche; Zellen ueber alle Zustaende der Runde, n R1 57.147, R2 67.540, R3 65.846, R4 63.659, R5 48.803): der Schaden
+  hoeherer lambda ist in ALLEN Runden gleich gerichtet und am groessten in R2 und R3, nicht in R1. An Epoche 8, lambda
+  1,0 gegen 0,3, Seed 1 / Seed 2: R1 0,2501 gegen 0,2415 / 0,2495 gegen 0,2409 (1,0 liegt damit auf der Konstanten
+  0,2500), R2 0,2656 gegen 0,2333 / 0,2658 gegen 0,2319, R3 0,2488 gegen 0,2168 / 0,2473 gegen 0,2154, R4 0,1952 gegen
+  0,1739 / 0,1966 gegen 0,1751, R5 0,1040 gegen 0,0963 / 0,1050 gegen 0,0979. R5 ist am wenigsten empfindlich: lambda
+  0,5 ist dort in Seed 2 an keiner Epoche signifikant schlechter, in Seed 1 nur an Epoche 4 und 5; signifikant BESSER
+  ist ein hoeheres lambda in R5 nur an Epoche 1 von Seed 1 (0,0992 gegen 0,0998). Nach dem Buchstaben der Leseregel ist
+  "lambda je Runde" damit gestuetzt (lambda 0,5 in R2 ab Epoche 3 in beiden Seeds signifikant schlechter, in R5 an
+  Epoche 3 nicht); die Regel trennt aber schlecht, denn zugleich ist der Schaden ueberall gleich gerichtet, und ein
+  hoeheres lambda bringt in R5 keinen Gewinn. Lesung des Koordinators (HERLEITUNG): ein rundenabhaengiges lambda mit
+  hohem R5 kostet in R5 wenig, gewinnt dort aber auch nichts; der Hebel liegt bei TIEFEREM lambda in R2 bis R4.
+- **lambda 0,15 gegen 0,3:** an Epoche 1 und 2 kein Unterschied; ab Epoche 3 ist 0,15 in R3 in beiden Seeds
+  signifikant besser (Epoche 7: +0,00231 [+0,00120; +0,00344] / +0,00265 [+0,00150; +0,00374]), in R4 ab Epoche 6
+  (Seed 1) bzw. 5 (Seed 2), in R5 nie; Policy an Epoche 7 +0,00056 [+0,00008; +0,00103] / +0,00054 [+0,00014;
+  +0,00095]. Die Reihe ist bis zum unteren Rand monoton, der Rand ist offen; ein Punkt unter 0,15 ist nicht gemessen
+  (Nutzer-Entscheid). 0,15 bremst den Verfall, hebt ihn aber nicht auf: auch dort besteht keine Epoche ab 4.
+- **Folge:** der reine Ausgang als Ziel verschlechtert den Kopf mit jeder Epoche. Zum Vergleich der Brier des
+  Suchwerts R1-R5: 0,2387 / 0,2221 / 0,1994 / 0,1615 / 0,0954, allerdings nur auf der Teilmenge mit Suchwert (n 43.479
+  / 44.306 / 44.026 / 42.638 / 30.936) und damit nicht zellengleich mit der Tabelle; in R1 bis R4 liegt er unter jedem
+  Netzstand der Tabelle, in R5 gleichauf. Arena-Kandidaten nach der Regel: g2-b08s1 Epoche 2, g2-b08s2 Epoche
+  3, g2-b17s2 Epoche 3, je gegen g2-b28sN (A1, Export, Paritaet vorher). Kette (VOR dem Lauf, nur syntaktisch
+  geprueft): `tools/chains/entity_g2_lambda_sweep_arena.ps1`; A1 mit der Rezeptklasse des Arms (seinem lambda) und
+  seinem eigenen Trainings-Manifest, Spec gleich g2-b28sN (die mit der von g2-b01sN identisch ist, geprueft per
+  Diff der s1-Dateien), Arena in der registrierten Bauform. Erwartung des Koordinators (HERLEITUNG, vor dem Lauf):
+  g2-b08s1 Epoche 2 ist offline von g2-b25s1 Epoche 2 nicht zu unterscheiden, dort ist kein Unterschied zu
+  erwarten; die beiden Epoche-3-Staende messen vor allem "eine Epoche mehr Policy bei gehaltenem Wert".
+
+**ERGEBNIS Arenen der Sweep-Punkte gegen g2-b28sN (2026-12-04; drei Ketten nacheinander, kein anderer Lauf dieser Sitzungsfamilie gemeldet):
+kein Punkt unterscheidet sich nachweisbar von g2-b28.** Bauform wie registriert (A = g2-b28sN, B = Sweep-Punkt,
+gespiegelt, @400, c_puct 1,5, Blockgroesse 5, Basis-Seed 20263101, feste 200 Paare, `MOSAIC_ENTITY_NATIVE=1`).
+Grundmenge je Zeile: 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren; Einheit Margin: Punkte je Partie, B minus
+A, Mittel und SE ueber die Blockmittel (aus `per_pair_scores` nachgerechnet).
+
+| B (lambda, Epoche) | A | Margin B minus A | SE | z | Siege B : A | Artefakt |
+|---|---|---|---|---|---|---|
+| g2-b08s1 (0,15, Ep. 2) | g2-b28s1 | -0,49 | 0,967 | -0,51 | 193 : 207 | `paired_g2-b28s1_vs_g2-b08s1_s20263101_fixed200.json` |
+| g2-b08s2 (0,15, Ep. 3) | g2-b28s2 | -1,82 | 0,945 | -1,93 | 190 : 210 | `paired_g2-b28s2_vs_g2-b08s2_s20263101_fixed200.json` |
+| g2-b08 gepoolt (80 Bloecke) | g2-b28 | -1,16 | 0,676 | -1,71 | 383 : 417 | beide |
+| g2-b17s2 (0,5, Ep. 3) | g2-b28s2 | +1,22 | 0,667 | +1,82 | 206 : 194 | `paired_g2-b28s2_vs_g2-b17s2_s20263101_fixed200.json` |
+
+- **Lesung:** keine Zeile erreicht z >= 2 oder z <= -2. lambda 0,15 liegt in beiden Seeds unter g2-b28, lambda 0,5
+  (ein Seed, weil Seed 1 keinen Arena-Stand hat) darueber; ein Ein-Seed-Wert mit z +1,82 ist kein Beleg fuer 0,5.
+  Die Erwartung "g2-b08s1 ohne Unterschied" ist eingetreten; die Epoche-3-Staende zeigen in entgegengesetzte
+  Richtungen und stuetzen damit "eine Epoche mehr Policy hilft" nicht.
+- **Abnahmen vor der Arena:** A1 in allen drei Laeufen ohne Runde R1-R4, deren Block im Brier signifikant schlechter
+  als der Hauptkopf ist (`round_block_posttrain_g2-b08s1.json`, `_g2-b08s2.json`, `_g2-b17s2.json`, Pruefhaelfte 75
+  Dateien, beide Lesarten mit und ohne Fruehstopp); Paritaet nativ gegen PyTorch bestanden, groesste Abweichung
+  3,1e-05 / 3,8e-05 / 3,4e-05 bei Toleranz 1e-03 (n = 600 Zustaende je Lauf).
+- **Standard-Kennzahlen** (Mittel je Partie, n = 400 Bretter je Seite; B / A; Quellen `arena_columns_<v>_vs_b28_`
+  und `plate_points_<v>_vs_b28_s20263101.json`):
+
+| Kennzahl | b08s1 / b28s1 | b08s2 / b28s2 | b17s2 / b28s2 |
+|---|---|---|---|
+| eigene Punkte | 56,60 / 57,09 | 55,82 / 57,65 | 57,01 / 55,80 |
+| volle Spalten | 0,943 / 1,033 | 0,915 / 1,063 | 1,018 / 1,003 |
+| Spalten >= 4 | 2,29 / 2,35 | 2,29 / 2,35 | 2,26 / 2,34 |
+| Spalten >= 3 | 3,31 / 3,35 | 3,27 / 3,33 | 3,23 / 3,42 |
+| Reihen: Fuellung Summe | 18,17 / 17,99 | 17,77 / 18,38 | 17,72 / 18,32 |
+| Reihen: lange vollendet | 3,13 / 3,12 | 3,10 / 3,19 | 3,01 / 3,15 |
+| Strafleiste | 9,19 / 8,91 | 8,77 / 9,37 | 8,78 / 9,76 |
+| Endwertung (Platten gesamt) | 7,59 / 7,88 | 7,50 / 8,31 | 8,04 / 7,65 |
+
+- **Plattenpunkte je Kriterium, gepaart A minus B** (Grundmenge: Paare mit aktivem Kriterium, 61 bis 89 Paare):
+  Vertikale Reihen sind das einzige Kriterium, das in beiden lambda-0,15-Arenen gleich gerichtet und mit KI ohne
+  Null ausfaellt: +1,89 [+0,67; +3,12] (Seed 1) und +1,43 [+0,25; +2,62] (Seed 2), je n = 61 Paare; gegen g2-b17s2
+  -0,69 [-1,80; +0,42]. Diagonale Reihen wechseln zwischen den Seeds das Vorzeichen (-0,48 / +0,54, beide KI ohne
+  Null), also kein Befund. Gegen g2-b17s2 schliesst kein Kriterium die Null aus; dort traegt die Strafleiste
+  (g2-b28s2 +0,98 Strafpunkte mehr, KI [+0,12; +1,85], n = 200 Paare).
+- **Laufzeit:** Ketten 3.870 / 3.948 / 3.863 s; davon Arena 3.162 / 3.206 / 3.174 s (7,90 / 8,02 / 7,93 s je
+  Partie, 14 Threads), A1 666 / 698 / 649 s.
+
+**Train/Val-Brier-Test nach dem Sweep (Nutzer 2026-12-04: *"nimm den train/val brier test nach dem sweep auf"*;
+registriert VOR dem Lauf; ERGEBNIS registriert 2026-12-04, beide Lesungen gestuetzt):**
+- **Anlass:** g2-b27s1 (lambda 1,0) hat das Brier-Minimum in Epoche 1 (0,18568) und steigt bis Epoche 8 auf 0,21760;
+  g2-b25s1 (lambda 0,3) steigt vom Minimum (Epoche 1, 0,18434) bis zur Policy-Epoche 7 um +0,0078, g2-b27s1 um
+  +0,0279 (`epoch_history`, Val-Split der eigenen Partien, 40 Dateien, ein Seed, ohne KI). Die Unterstichprobe
+  `margin_value_subsample_q` 0,25 zieht je Epoche neu, aber INNERHALB jeder Partie (`engine/py/margin_dist.py`,
+  `value_subsample_mask`): jede Partie ist in jeder Epoche mit rund einem Viertel ihrer Zeilen vertreten, und alle
+  tragen denselben Ausgang.
+- **Frage:** lernt der Wertkopf die Ausgaenge der Trainingspartien auswendig (Partie-Ebene), oder verschiebt sich
+  seine Vorhersage auch auf den Trainingspartien (Drift, keine Luecke)?
+- **Messung:** Brier gegen den reinen Ausgang je Runde und gesamt (`tools/checkpoint_val_eval.py`, Block
+  `round_brier`) fuer alle 8 Epochen-Checkpoints `_p_epE` der vier Sweep-Punkte, beide Seeds, auf zwei Dateimengen
+  derselben Klasse: (a) die 40 Val-Dateien des Laufs, (b) 40 Trainingsdateien, fest gezogen aus den uebrigen
+  `selfplay_g1-b58-policy_*`-Dateien des Val-Pools (gleicher Erzeuger, gleiche Klasse; der Unterschied ist nur die
+  Zugehoerigkeit zum Training). Grundmenge: Zustaende mit bekanntem Ausgang in je 40 Dateien; Einheit: mittlerer
+  quadratischer Fehler je Zustand. Luecke = Val minus Train je Epoche, KI per Datei-Bootstrap je Menge. g2-b25
+  (0,3) wird mitgemessen: seine Epochen-Checkpoints 1-8 beider Seeds liegen seit 2026-12-04 auf der Hauptmaschine
+  (von der zweiten Maschine kopiert, SHA256 gleich; Nutzer: *"hol dir die b25 epochen checkpoints auch"*).
+- **Leseregel:** "Auswendiglernen auf Partie-Ebene" gilt als gestuetzt, wenn bei lambda 1,0 in beiden Seeds der
+  Train-Brier von Epoche 1 bis 8 faellt (KI der Differenz ganz unter 0), waehrend der Val-Brier steigt; als
+  widerlegt, wenn der Train-Brier mit dem Val-Brier steigt. Zweite Lesung: waechst die Luecke an der letzten Epoche
+  in beiden Seeds monoton mit lambda, wirkt die Beimischung des Suchwerts als Regularisierung. Reine Diagnose, kein
+  Rezept-Entscheid; Folgerungen (etwa Unterstichprobe auf Partie-Ebene) werden eigens registriert.
+- **Bau (2026-12-04, VOR dem Lauf):** Dateimengen `tools/build_train_val_brier_file_sets.py`, Kette
+  `tools/chains/entity_g2_train_val_brier.ps1` (je Arm und Seed zwei Aufrufe von `checkpoint_val_eval.py`, Umgebung
+  `tools/chains/entity_g2_train_val_brier_env.json`), Auswertung `tools/probes/train_val_brier_readout.py` (Test
+  `tools/tests/test_train_val_brier_readout.py`, synthetisch).
+- **Dateimengen (geprueft, `evaluations/artifacts/train_val_brier_file_sets.json`):** der Val-Split steht in keinem
+  Manifest; nachgerechnet wie `train.py` (Block `MOSAIC_VAL_POOL`: Fenster 2.600 Dateien, val_frac 0,0154, Pool 200
+  Dateien, Split-Seed 20260707) ergibt er 40 Dateien, gleich `data/window_entity_g2_val.txt`. Die 40 Trainingsdateien
+  sind `random.Random(20261204).sample` aus den 160 Pooldateien ausserhalb des Splits; alle 40 stehen in
+  `data/window_entity_g2_train.txt`, und die vier vorliegenden Manifeste (g2-b27s1, g2-b18s1, g2-b25s1/s2) tragen
+  weder `train_file_limit` noch `MOSAIC_DATA_EXCLUDE`. Listen: `data/train_val_brier_g2_val.txt`,
+  `data/train_val_brier_g2_train.txt`. Der Beleg am Lauf selbst folgt mit der Messung: die Auswertung vergleicht den
+  Val-Brier jeder Epoche mit `epoch_history` (Toleranz 1e-4) und meldet eine Abweichung als rote Pruefung.
+- **Festlegungen beim Bau (VOR dem Lauf, Koordinator der Subsitzung):** gelesen wird an der Rundenmenge gesamt
+  (`all_rounds`, Zeilen mit bekanntem Ausgang und Wertgewicht > 0), R1-R5 werden mitberichtet. "Faellt" heisst wie
+  registriert KI der Differenz Epoche 8 minus Epoche 1 ganz unter 0; "steigt" heisst Punktschaetzer der Differenz
+  > 0, das KI steht daneben; alles andere ist "nicht entschieden". "Monoton" heisst streng steigend ueber lambda
+  0,15 / 0,3 / 0,5 / 0,7 / 1,0. Bootstrap 1.000 Ziehungen mit der Datei als Block; innerhalb einer Menge gepaart,
+  Val und Train unabhaengig gezogen (verschiedene Dateien).
+- **ERGEBNIS (2026-12-04, Lauf 07:06-07:20, `evaluations/artifacts/train_val_brier_readout.json`, Einzelartefakte
+  `train_val_brier_<arm>sN_<val|train>.json`):** Lesung 1 gestuetzt, Lesung 2 gestuetzt. Alle Pruefungen PASS: Val-Brier
+  jeder Epoche gleich `epoch_history` (Toleranz 1e-4, 80 Checkpoints), Version und Epoche im Checkpoint-Kopf, Dateinamen
+  gleich den Listen, Umgebung gleich der Umgebungsdatei; der Val-Cache `.cache_caf6bcd32630.h5` wurde gefunden.
+  Grundmenge je Checkpoint: 82.413 Zustaende (Val, 40 Dateien) und 82.584 Zustaende (Train, 40 Dateien), Rundenmenge
+  gesamt; Einheit mittlerer quadratischer Fehler je Zustand; KI 95 % per Datei-Bootstrap (1.000 Ziehungen).
+  - **Lesung 1 (lambda 1,0, g2-b27):** Epoche 8 minus Epoche 1, Train-Brier -0,0559 [-0,0630; -0,0491] (s1) und
+    -0,0567 [-0,0626; -0,0502] (s2), Val-Brier +0,0319 [+0,0254; +0,0388] und +0,0277 [+0,0217; +0,0340]. Der Wertkopf
+    wird auf seinen Trainingspartien besser (0,176 auf 0,120), auf den Val-Partien derselben Klasse schlechter (0,186 auf
+    0,218 bzw. 0,213): Auswendiglernen auf Partie-Ebene, keine Drift. Dasselbe Vorzeichenmuster (Train-KI ganz unter 0,
+    Val-Differenz > 0) zeigen alle 10 Laeufe, auch lambda 0,15 (Train -0,022/-0,020, Val +0,008/+0,006, s1/s2).
+  - **Lesung 2 (Luecke Val minus Train an Epoche 8):** s1 0,030 / 0,038 / 0,050 / 0,066 / 0,097, s2 0,026 / 0,034 /
+    0,045 / 0,061 / 0,094 bei lambda 0,15 / 0,3 / 0,5 / 0,7 / 1,0, in beiden Seeds streng steigend. Die KI benachbarter
+    lambda ueberlappen (etwa s1 0,15 [0,015; 0,045] gegen 0,3 [0,023; 0,052]); "monoton" ist wie festgelegt eine Aussage
+    ueber die Punktschaetzer, getrennt sind die Enden (0,15 und 1,0 in beiden Seeds disjunkt). An Epoche 1 ist die
+    Luecke in keinem Lauf von 0 getrennt (bei lambda 1,0 +0,010, KI schliesst 0 ein).
+  - **Laufzeit (gemessen):** Kette 833 s Wanduhr, davon Netzauswertung 817 s ueber 20 Aufrufe (0,128 s je Datei mal
+    Checkpoint, cuda, 6 Threads) und einmaliger Cache-Bau der Trainingsmenge 172,8 s.
+  - Reine Diagnose; Folgerungen fuer das Rezept zieht diese Messung nicht (siehe Leseregel).
+
+**g2-b30: Akteur und Kritiker aus zwei fertigen Netzen (Auftrag des Koordinators 2026-12-04 im Namen des Nutzers;
+registriert VOR dem Lauf; Werkzeuge gebaut 2026-12-04, nichts gemessen):**
+- **Anlass:** der Wert-Brier ist nach Epoche 1-2 am besten und verfaellt danach, die Policy erreicht ihr Minimum erst
+  in Epoche 7; beide teilen einen Rumpf. g2-b25 (Epoche 7) verlor gegen g2-b01, g2-b28 (Epoche 2) nicht (Absaetze
+  "ERGEBNIS Arena g2-b25 gegen g2-b01" und "ERGEBNIS Arena g2-b28 gegen g2-b01"); ein neuer Wertkopf auf dem spaeten
+  Rumpf (g2-b10, g2-b26) brachte in der Arena nichts. Geprueft wird hier ohne Training, ob die Trennung von Akteur
+  (Policy) und Kritiker (Wert) Spielstaerke bringt.
+- **Netz g2-b30sN:** ein ONNX mit zwei vollstaendigen Entity-Netzen nebeneinander, `policy` aus g2-b25sN, alle anderen
+  Ausgaenge (`value`, `value_p`, `value_eu`, Margin-Logits, A1-Bloecke, `points`, `opp_points`) aus g2-b28sN, Blattwert
+  `eu` wie bei den Einzelexporten. Export `tools/export_actor_critic_onnx.py` (nutzt den Exportweg von
+  `export_onnx.py`, Herkunft mit SHA256 in `.onnx.sources.json`), Spec = Spec von g2-b28sN (hashgleich zu g2-b25sN und
+  g2-b26sN, geprueft 2026-12-04 an g2-b28sN/g2-b26sN; die Kette prueft b25 gegen b28 vor dem Start). Geprueft
+  2026-12-04: beide Checkpoint-Familien haben Flachbreite 890, Planes 79 Kanaele, d_model 48, Policy 415; A1 aendert
+  nur die Rundenbloecke (g2-b28s1 gegen `alphazero_g2-b25s1_p_ep2.pth`: alle 65 gemeinsamen Tensoren bitgleich).
+- **Inferenzpfad: tract auf BEIDEN Seiten, nicht nativ.** Die native Entity-Inferenz erkennt ein Netz am Initializer
+  `conv.pos` (`engine/src/entity_infer.rs` `onnx_is_entity`) und liest benannte Gewichte eines einzigen Netzes; im
+  zusammengesetzten Graphen heissen sie `actor.*`/`critic.*` (HERLEITUNG aus der torch-Namensgebung, die Paritaet
+  prueft die Ablehnung). Mit `MOSAIC_ENTITY_NATIVE=1` fiele g2-b30 still auf tract zurueck (`engine/src/net.rs`
+  `build_entity_native` gibt `None`), die Einzelseite liefe nativ. Ein nativer Pfad fuer zwei Teilnetze waere eine
+  Engine-Aenderung (Wheel-Bau, Anker-Invarianz, Nutzer-Entscheid) und ist NICHT gebaut. Die Kette setzt
+  `MOSAIC_ENTITY_NATIVE=0`. Folge: diese Arenen sind mit den nativen Arenen der Linie nicht direkt gepaart; tract und
+  nativ duerfen je Ausgabewert bis 1e-3 abweichen (Lade-Selbstpruefung, `net.rs` ENTITY_NATIVE_SELFCHECK_TOL).
+- **Paritaet VOR der Arena** (`tools/probes/actor_critic_parity.py`, tract ueber `mosaic_rust.onnx_eval`, 120
+  Zustaende aus `data/selfplay_v35-b16-policy-s400_*.pkl`, Toleranz 1e-3 je Ausgabewert): Policy gleich dem
+  Arena-ONNX von g2-b25sN, Wertzeile und `points` gleich dem von g2-b28sN, tract gleich PyTorch; Gegenprobe, dass
+  Policy von g2-b28sN und Wert von g2-b25sN abweichen; die native Inferenz muss das ONNX ablehnen. Rot heisst: keine
+  Arena, Log melden.
+- **Bauform:** je Seed zwei gespiegelte Arenen, Kette `tools/chains/entity_g2_b30.ps1`: (1) A = g2-b28sN, B = g2-b30sN
+  (nur die Policy verschieden: Epoche 7 statt 2 bei gleichem Wert); (2) A = g2-b25sN, B = g2-b30sN (nur Wert, `points`
+  und `opp_points` verschieden). Je Arena feste 200 Paare mit mitgeschriebenem SPRT (`--fixed-length`, H1 0,65), @400
+  beide Seiten, c_puct 1,5, Blockgroesse 5 (40 Bloecke je Seed), Basis-Seed 20263101, eigene Specs,
+  `--log-games`, `--no-promote-winner`, 14 Threads.
+- **Entscheidungsmetrik:** je Arena Margin B minus A (Punkte je Partie; Grundmenge Paare der Arena; Block-SE aus
+  Bloecken zu 5 Paaren), je Seed (40 Bloecke) und gepoolt ueber beide Seeds (80 Bloecke), mit z und 95-%-KI. Siege und
+  Block-z der Siegquote werden mitberichtet, entscheiden aber nicht.
+- **Leseregel (gepoolt, je Arena):**
+  - **Gewinn:** gegen g2-b28 z >= 2 UND gegen g2-b25 z >= 2. Die Trennung bringt Staerke ueber beide Einzelstaende.
+    Folgefrage (Wert-Gradient vom Rumpf abklemmen, zwei Tuerme im Training) oeffnet sich NUR als Nutzer-Entscheid,
+    nichts davon wird aus diesem Ergebnis heraus gebaut oder gestartet.
+  - **Null:** gegen g2-b28 |z| < 2. Die spaete Policy bringt auf dem fruehen Wert keine nachweisbare Staerke; die Linie
+    "Akteur und Kritiker trennen" ist damit GESCHLOSSEN (neue Arme dieser Linie nur mit neuer Registrierung).
+  - **Schaden:** gegen g2-b28 z <= -2. Die Policy der Epoche 7 schadet selbst auf dem Wert der Epoche 2; Linie
+    geschlossen wie bei Null.
+  - **Gemischt:** gegen g2-b28 z >= 2, gegen g2-b25 aber z < 2: kein Gewinn, Befund an den Nutzer.
+  - Die Arena gegen g2-b25 allein beantwortet die Wertfrage bei fester spaeter Policy (traegt der fruehe Wert die
+    spaete Policy?); sie wird immer mitberichtet. "KI enthaelt 0" ist kein Nachweis von Gleichheit, die Breite des KI
+    steht dabei.
+- **Dazu die sechs Kennzahlen** (`CLAUDE.md`), je Seite und Seed, als Differenz A minus B mit 95-%-KI ueber die Paare:
+  Reihenfuellung, Spalten (voll, max. Hoehe, >= 3 / >= 4), Strafleiste, Plattenpunkte je Kriterium, eigene Punkte,
+  Margin (`arena_column_probe.py`, `plate_points_from_arena.py`, `per_pair_scores`), dazu Tiling-Punkte und
+  Rundenstrafen wie bei g2-b28. Hinweis ohne Entscheid: gleiche Paarnummern und Basis-Seed wie die Arenen gegen g2-b01
+  erlauben einen Blick je gemeinsamem Block, wegen des anderen Inferenzpfads aber schwaecher als dort.
+- **Voraussetzung, Stand 2026-12-04 (geprueft per Dateiliste `models/`):** `alphazero_g2-b28sN.pth`,
+  `alphazero_g2-b28sN_leafeu.onnx` und `g2-b28sN.spec.json` liegen auf der Hauptmaschine; von g2-b25 liegen nur die
+  Epochen-Checkpoints `_p_ep1..8`, NICHT der Arena-Stand mit A1 (`alphazero_g2-b25sN.pth`, `_leafeu.onnx`,
+  `g2-b25sN.spec.json`). Der liegt auf der zweiten Maschine (A1 dort gelaufen, `round_block_posttrain_g2-b25sN.json`,
+  Basis `_p_ep7`). Die Kette haelt ohne diese Dateien an; ein lokaler Nachbau per A1 waere nicht bitgleich (g2-b26:
+  Bloecke reproduzieren A1 nur bis Brier-Differenzen unter 1e-5) und ist nicht vorgesehen.
+- UNGEPRUEFT bis zum Lauf: dass tract den zusammengesetzten Graphen laedt und die Kernausgaenge per Name findet
+  (Paritaet); ob die Suche `points`/`opp_points` ueberhaupt liest (die Spec setzt `score_utility_c` 0); Dauer. Anhalt
+  (HERLEITUNG, keine Planungsgroesse): Netz-Aufruf Entity einthreadig tract 530 us gegen nativ 215 us bei Batch 1
+  (`docs/measured_runtimes.md`, Zeile g1k), g2-b30 rechnet zwei Netze je Blatt; die nativen Arenen g2-b28 gegen
+  g2-b01 brauchten 5,82 / 5,86 s je Partie bei 14 Threads. Die Arenen hier werden deutlich laenger dauern.
+
+**Auslastungssonde des Entity-Netzes (Nutzer 2026-12-04: *"die auslastungssonde als diagnos kannst der subsitzung fuer
+akteur/kritiker geben"*; registriert VOR dem Lauf; Werkzeug gebaut 2026-12-04; ERGEBNIS 2026-12-04 am Ende des Absatzes):**
+- **Frage:** ist das Entity-Netz fuer seine Aufgabe passend gross, oder traegt es ungenutzte Kapazitaet? Nutzniesser:
+  die Folgefragen "zwei Tuerme mit halber Breite" (g2-b30) und "kleinere Netze je Runde". Die Groesse ist gesetzt,
+  nicht gemessen: d_model 48, 2 Bloecke, 4 Koepfe = 2.864.201 Parameter als Abgleich zu Tessa
+  (`PREREG_entity_attention_architecture.md:332-333`). In den Dateikoerpern der Entity-Preregs (Grep nach Auslastung,
+  totem Anteil, effektivem Rang) und in `PREREG_capacity_sim_frontier.md` (2D-Linie, Frontier geparkt) steht kein
+  Auslastungstest des Entity-Netzes. Vorhanden ist `MosaicEntityNet.analyze_capacity` (`engine/py/neural_net.py`):
+  nur Flach-Zweig und Fusion, ohne Rumpf, Rang und Runden; train.py Schritt 5b liest dort `eff_rank`, den die
+  Entity-Fassung nicht liefert (HERLEITUNG: der Schritt endet fuer Entity-Netze in "uebersprungen").
+- **Werkzeug:** `tools/probes/entity_capacity_probe.py` (synthetischer Test `tools/tests/test_entity_capacity_probe.py`,
+  gruen auf CPU mit winzigem Netz). Umgebung und Val-Datensatz wie `checkpoint_val_eval.py` (Umgebung
+  `tools/chains/entity_g2_tessa_val_eval_env.json`, Val-Liste `data/window_entity_g1_k12_val.txt`, 150 Dateien;
+  Abbruch ohne Cache).
+- **Messung (Stufe 1, ohne Training):** (a) Parameter je Baugruppe am Checkpoint (Einbettung plus Position, Block 1,
+  Block 2, Abschluss-LN, Flach-Zweig, Fusion, Policy-, Wert-, Punkte-, Gegnerpunkte-Kopf, Rundenbloecke). (b) Je
+  Schicht und Runde R1-R5 und gesamt: tote Einheiten (nur ReLU; in keiner Stichprobe > 1e-6), nahezu konstante
+  Einheiten (Standardabweichung <= 1e-3 mal Median der Schicht), Teilnahmequote PR = (Summe lambda)^2 / Summe
+  lambda^2 der Kovarianz, Zahl der Hauptkomponenten fuer 90 und 99 % Varianz (`n_pc_90`, `n_pc_99`), dazu der
+  Entropie-Rang von `analyze_capacity` (`eff_rank_sv`). Schichten: Rumpf-Eingang, Ausgang beider Bloecke,
+  Abschluss-LN, FFN-Mitte (Grundmenge Token: Zeilen x 36), abgeflachter Rumpf-Ausgang (36 x 48 = 1.728 Einheiten),
+  Flach-Zweig, Fusion 1 und 2, versteckte Schicht der Koepfe und Rundenbloecke (Grundmenge Zeilen). Je Runde
+  hoechstens 4.000 Val-Zeilen, gleichverteilt gezogen mit Seed 20261204, dieselben Zeilen fuer alle Netze.
+- **Netze:** `alphazero_g2-b25s{1,2}_p_ep2.pth` (Wert-bester Stand, Rumpf von g2-b28) und `_p_ep7.pth` (Policy-bester
+  Stand, Rumpf von g2-b25), dazu der Erzeuger `alphazero_g1-b58.pth` als Bezug. Alle liegen lokal (Dateiliste
+  `models/`, 2026-12-04).
+- **Leseregel (Diagnose, beide Seeds muessen dieselbe Aussage tragen, sonst "nicht entschieden"):**
+  1. **Tote Kapazitaet:** eine ReLU-Schicht mit mehr als 20 % toten Einheiten (gesamt) an beiden Epochen.
+  2. **Halbe Breite traegt die Varianz:** `n_pc_99` hoechstens 50 % der Einheiten in Rumpf (Blockausgaenge,
+     Abschluss-LN, abgeflachter Ausgang) UND Fusion, an beiden Epochen. Liegt ein Teil darueber, gilt fuer ihn
+     "kein Hinweis auf ueberschuessige Breite".
+  3. **Rundenspezifisch schmaler:** je Schicht liegt `n_pc_99_frac` in JEDER Runde R1-R5 um mindestens 0,10 unter
+     dem Wert gesamt (die Runden nutzen verschiedene Unterraeume). Eine einzelne Runde darunter wird berichtet, traegt
+     aber keine Aussage.
+  4. Epoche 2 gegen Epoche 7 und gegen g1-b58: Richtung von PR und `n_pc_99` je Schicht wird berichtet, ohne Verdikt
+     (Hinweis, ob der spaete Rumpf schmaler oder breiter wird).
+- **Grenzen (vor dem Lauf festgehalten):** Varianz ist nicht Funktion. Kleine Varianzrichtungen koennen die
+  Entscheidung tragen (Policy-Logits haengen an Differenzen), Rang und tote Einheiten sind eine Diagnose und KEIN
+  Beleg, dass ein halbes Netz gleich stark spielt; das kann nur ein Groessen-Arm in der Arena zeigen, und der ist
+  nicht Teil dieses Auftrags (Nutzer-Entscheid). `n_pc_99` waechst mit der Stichprobe und ist zwischen Schichten
+  verschiedener Grundmenge (Token gegen Zeilen) nicht direkt vergleichbar; verglichen wird nur dieselbe Schicht
+  zwischen Netzen und Runden. Die Schwellen 20 % und 50 % sind gesetzt, nicht hergeleitet.
+- **Lauf:** Phase 2 nach Freigabe, VOR den Arenen von g2-b30, nicht parallel dazu; GPU, wenn frei, sonst CPU.
+  UNGEPRUEFT bis zum Lauf: dass der Val-Cache unter dieser Umgebung gefunden wird; Dauer (rund 20.000 Zeilen je
+  Netz, fuenf Netze; ungemessen).
+- **ERGEBNIS 2026-12-04 (Artefakt `evaluations/artifacts/entity_capacity_probe.json`; GPU, exklusiv nach Freigabe
+  der Koordinator-Sitzung; Wanduhr 76,3 s, CPU 432 s, 6 Torch-Threads, rund 14 s je Netz):** **Rumpf und Fusion
+  zeigen keinen Hinweis auf ueberschuessige Breite; tot ist nur ein Teil der versteckten Wertkopf-Schicht.**
+  Val: Cache `.cache_eb9c542319c1.h5` (Namensschluessel bestaetigt), 150 Dateien, 302.995 Zeilen, gezogen je Runde
+  R1-R5 je 4.000 (n = 20.000 Zeilen je Netz; Token-Schichten n = 720.000 Token). Die Konsole meldete einen
+  abweichenden MOSAIC_*-Fingerabdruck (`MOSAIC_VAL_POOL`, `MOSAIC_DATA_EXCLUDE` gegen den Cache-Eintrag);
+  HERLEITUNG, ungeprueft: beide waehlen Dateien aus, die Val-Liste ist hier explizit, die Zeilen aendern sich nicht.
+  - **Parameter (gemessen am Checkpoint, Einheit Gleitkomma-Parameter):** g2-b25 gesamt 2.255.696, davon Fusion
+    1.411.072 (63 %), Flach-Zweig 457.216 (20 %), Policy-Kopf 237.983, Wert-/Punkte-/Gegnerpunkte-Kopf 40.047 /
+    32.897 / 32.897, Token-Rumpf (Einbettung plus Position 5.568, zwei Bloecke je 18.960, LN 96) zusammen 43.584
+    (1,9 %). g1-b58 2.415.884 (zusaetzlich Rundenbloecke 160.188). Die oben aus der Architektur-Prereg zitierte Zahl
+    2.864.201 stimmt mit keinem der fuenf Checkpoints ueberein; sie stammt vom kalten Arm fs_entity am 2026-11-22
+    (Beschreibung in den Trainings-Manifesten, `train.py:4121`). UNGEPRUEFT, woran der Unterschied liegt (Vermutung:
+    andere Eingangsbreite des Flach-Zweigs oder der Fusion damals).
+  - **Regel 1 (tote Kapazitaet):** zutreffend nur fuer `value_head.relu` (64 Einheiten): tot s1 28 % / 30 %, s2 33 %
+    / 23 % (Epoche 2 / 7), beide Seeds gleich. Dort auch PR 1,8-1,9 und `n_pc_90` = 2. Rumpf-FFN, Flach-Zweig und
+    Fusion: 0 tote Einheiten (eine in s2 Epoche 2, Block-2-FFN). Policy-Kopf 12-15 %, Punkte-Koepfe 12-23 % (nicht
+    an beiden Epochen ueber 20 %). Bezug g1-b58: Wertkopf 28 %, Rundenbloecke 25-45 %.
+  - **Regel 2 (halbe Breite):** NICHT zutreffend. `n_pc_99_frac` an Epoche 2 / 7, beide Seeds gleich auf zwei
+    Stellen: Block 1 0,79 / 0,83, Block 2 0,69 / 0,81, LN 0,79 / 0,85, abgeflachter Ausgang 0,41 / 0,58, Fusion 1
+    0,91 / 0,94, Fusion 2 0,68 / 0,73. Unter 0,5 liegt nur der abgeflachte Ausgang an Epoche 2 (die Regel verlangt
+    beide Epochen); der Flach-Zweig (nicht Teil der Regel) liegt bei 0,93-0,94.
+  - **Regel 3 (rundenspezifisch schmaler):** in keiner Schicht in allen fuenf Runden. Einzelne Runden darunter
+    (ohne Aussage): R1 fast ueberall, im abgeflachten Ausgang R1-R2 (Epoche 2) bzw. R1-R3 (Epoche 7), in den
+    Punkte-Koepfen zusaetzlich R5. Im Wertkopf faellt `n_pc_99_frac` von R1 0,53 auf R5 0,05-0,06.
+  - **Punkt 4 (Richtung, ohne Verdikt):** Epoche 7 ist in jeder Rumpf- und Fusionsschicht breiter als Epoche 2
+    (abgeflachter Ausgang PR 150 auf 263, `n_pc_99` 703 auf 997; LN PR 12,5 auf 22,0; Fusion 1 PR 37-39 auf 60-63),
+    nur Fusion 2 bleibt bei PR rund 17. g1-b58 liegt nahe Epoche 2 (abgeflachter Ausgang PR 119, `n_pc_99` 630).
+  - **Lesart (HERLEITUNG, kein Beleg):** die Breite des Rumpfs und der Fusion wird genutzt und waechst mit dem
+    Training; die Leseregel gibt keinen Anlass fuer "halbe Breite". Ungenutzt ist ein Drittel der 64 Einheiten
+    im Wertkopf, dessen Varianz im Wesentlichen zweidimensional ist. Dass s1 und s2 an derselben Epoche bis auf die
+    zweite Stelle gleiche Werte tragen, spricht fuer gemeinsamen Ausgangspunkt (beide aus g1-b58), nicht fuer zwei
+    unabhaengige Messungen. Der Parameterhaushalt sitzt zu 83 % in Flach-Zweig und Fusion, nicht im
+    Attention-Rumpf. Grenzen wie oben: kein Beleg ueber Spielstaerke eines kleineren Netzes.
 
 **Abhaengigkeiten, die die Reihenfolge festlegen (HERLEITUNG):** g2-b14 aendert den Cache, g2-b13 nur das Netz (Weg B); faellt einer
 positiv aus, laufen spaetere Arme auf dem neuen Cache, also zuerst. g2-b10 braucht den Checkpoint von

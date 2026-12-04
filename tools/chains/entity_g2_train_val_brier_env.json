@@ -1,0 +1,33 @@
+{
+ "note": "Hilfsmanifest fuer tools/checkpoint_val_eval.py im Train/Val-Brier-Test (evaluations/PREREG_entity_g2_window.md par.5b): mosaic_env und die rezeptrelevanten cli_args der Sweep-Laeufe (abgeschrieben aus models/manifest_train_g2-b27s1_p_20261203_235508.json; g2-b25s1/s2 und g2-b18s1 tragen dieselbe Umgebung, cli_args weichen nur in name, seed und value_target_lambda_by_round ab). Absichtlich OHNE version und epoch_history: die eingebaute Selbstpruefung vergleicht auch value_val_loss, und der haengt am Seiten-Mix (prepare_margin_side_mix), den das Werkzeug nicht anlegt. Die Pruefung des Brier gegen epoch_history macht tools/probes/train_val_brier_readout.py selbst; dort wird auch je Lauf geprueft, dass sein Manifest diese Umgebung traegt.",
+ "mosaic_env": {
+  "MOSAIC_CACHE_MARGIN_DIST": "1",
+  "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+  "MOSAIC_FEATURES_FROM_RUST": "1",
+  "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+  "MOSAIC_MARGIN_NOW_BOOKED": "1",
+  "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+  "MOSAIC_MOON_TARGET_SOURCE": "label",
+  "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_"
+ },
+ "cli_args": {
+  "value_target_variant": "nortv",
+  "encoder": "entity",
+  "moon_target_source": "label",
+  "value_target_lambda": 1.0,
+  "value_head": "margin",
+  "wdl_hard_only": false,
+  "wdl_label_smooth": 0.0,
+  "wdl_bootstrap_destretch": false,
+  "destretch_a": 0.0051,
+  "destretch_b": 1.9269,
+  "exclude_round5": false,
+  "ranking_loss_weight": 0.0,
+  "margin_thresholds": false,
+  "moon_loss_weight": 1.0,
+  "surprise_alpha": 0.0,
+  "surprise_confidence_min": 0.0,
+  "value_weight": null,
+  "points_weight": null
+ }
+}

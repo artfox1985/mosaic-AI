@@ -95,6 +95,13 @@ Nutzer: *"notiere fuer g3-b01 das "normale" fenster von 26k spielen und fuer b02
 - **Keine Unterscheidung mehr zwischen Sockel und Schwarm** (Nutzer 2026-12-03: *"es wird keine unterscheidung
   zwischen sockel und schwarm mehr geben."*): g3 erzeugt EINE Klasse, alle Partien tragen Policy- und Wertziel.
   Passt zu "Maske faellt" (g2 par.7b ERGEBNIS: die Schwarm-Policy schadete nicht).
+  NACHTRAG 2026-12-04: das war der Offline-Befund. In der Arena verliert g2-b25 (ohne Maske, Policy-Epoche 7) gegen
+  g2-b01, gepoolt Margin -2,19 (z -3,00; g2 par.5b). Ob der Wegfall der Maske allein schadet oder die Epochenwahl,
+  trennt g2-b28; bis dahin steht dieser Punkt unter Vorbehalt (Wiedervorlage beim Nutzer, kein Entscheid geaendert).
+  NACHTRAG 2 2026-12-04: g2-b28 (ohne Maske, Epoche 2) gegen g2-b01 gepoolt Margin +1,02, SE 0,60 (80 Bloecke),
+  z +1,70: kein Arena-Unterschied nachgewiesen (g2 par.5b). Die Maske allein schadet nicht nachweisbar, der Verlust
+  von g2-b25 haengt an der Epochenwahl. Der Vorbehalt bleibt (Nutzer 2026-12-04: *"ich kann derzeit noch nicht entscheiden ob die maske
+  faellt. die datenlage ist nicht signifikant."*).
 - **Offen, vor der g3-Erzeugung zu entscheiden:** Sims und Suchform der einen Klasse (g2: Sockel mit Policy-Suche,
   Schwarm @400 mit `--value-only`; welche davon g3 traegt, ist nicht entschieden), Altbestand im Fenster, ob das 26.000er-Fenster eine Teilmenge des 52.000er ist (verschachtelt
   wie die Dosis-Stufen, `tools/build_dose_curve_g2.py`)
