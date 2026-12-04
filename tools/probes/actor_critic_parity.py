@@ -11,8 +11,9 @@ Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
 3. Zusammengesetztes ONNX in tract gleich dem PyTorch-Modell (`ActorCriticNet`).
 4. Gegenprobe, dass wirklich gemischt wurde: Policy unterscheidet sich von der des
    Kritiker-Arms, Wert von dem des Akteur-Arms (max. Abweichung ueber der Toleranz).
-5. Die native Inferenz lehnt das zusammengesetzte ONNX ab (sonst waere der Pfad offen und die
-   Bauform der Arena zu ueberdenken): `entity_native_eval_json` muss einen Fehler werfen.
+5. NUR BERICHT (bis 2026-12-04 Pflicht): ob die native Inferenz das zusammengesetzte ONNX
+   ablehnt. Seit dem Wheel vom 2026-12-04 laedt sie es; die native Paritaet prueft
+   `actor_critic_native_parity.py`. Die Arena dieses Arms laeuft weiter ueber tract.
 
 Toleranz VOR der Messung: 1e-3 absolut je Ausgabewert (wie `entity_native_margin_parity.py`
 und `net.rs` ENTITY_NATIVE_SELFCHECK_TOL). Erwartung (HERLEITUNG): Punkte 1 und 2 nahe 0, weil
@@ -128,13 +129,15 @@ def main() -> None:
         native = {"abgelehnt": True, "meldung": str(e)[:400]}
 
     passed = (all(v <= TOLERANCE for v in checks.values())
-              and all(v > TOLERANCE for v in contrast.values())
-              and native["abgelehnt"])
+              and all(v > TOLERANCE for v in contrast.values()))
+    # Seit dem Wheel vom 2026-12-04 laedt die native Entity-Inferenz das zusammengesetzte Netz
+    # (`engine/src/entity_infer.rs`, Akteur/Kritiker). Ob sie ablehnt, wird nur noch berichtet und
+    # entscheidet nicht; die native Paritaet prueft `actor_critic_native_parity.py`.
     for k, v in checks.items():
         print(f"  {k}: {v:.3e} {'ok' if v <= TOLERANCE else 'GERISSEN'}", flush=True)
     for k, v in contrast.items():
         print(f"  Gegenprobe {k}: {v:.3e} {'ok' if v > TOLERANCE else 'GERISSEN (nicht gemischt?)'}", flush=True)
-    print(f"  native Inferenz lehnt ab: {native['abgelehnt']} ({native['meldung']})", flush=True)
+    print(f"  native Inferenz lehnt ab (nur Bericht): {native['abgelehnt']} ({native['meldung']})", flush=True)
 
     wall = time.time() - t_wall
     out = {

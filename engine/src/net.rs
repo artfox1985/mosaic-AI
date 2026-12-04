@@ -319,7 +319,8 @@ pub struct Net {
     #[cfg_attr(not(feature = "ort_cuda_probe"), allow(dead_code))]
     onnx_path: String,
     /// Eigene Entity-Inferenz (`entity_infer.rs`), nur bei
-    /// `MOSAIC_ENTITY_NATIVE=1` UND einem Entity-ONNX gesetzt. `Some` ersetzt
+    /// `MOSAIC_ENTITY_NATIVE=1` UND einem Entity-ONNX (Einzelnetz, Akteur/Kritiker
+    /// oder Zwei-Tuerme, `build_entity_native`) gesetzt. `Some` ersetzt
     /// in allen `eval*`-Methoden den tract-Lauf (ORT-CUDA behaelt Vorrang).
     native: Option<crate::entity_infer::EntityNet>,
     /// Aufrufzaehler dieses Netzes (Diagnose, nur bei
@@ -994,8 +995,14 @@ pub(crate) fn native_outputs_for(
 
 /// Baut die native Entity-Inferenz, wenn das ONNX ein Entity-Netz ist, und
 /// prueft sie beim Laden gegen tract (vier synthetische Eingaben, Batch 4).
-/// Kein Entity-Netz -> `None` (tract bleibt). Entity-Netz, aber Laden oder
-/// Selbstpruefung scheitert -> Fehler: ein eingeschalteter Schalter, der still
+/// Erkannt werden das Einzelnetz (Initializer `conv.pos`, `EntityNet::load`) und
+/// seit 2026-12-04 das Akteur/Kritiker-ONNX aus tools/export_actor_critic_onnx.py
+/// (`actor.conv.pos` UND `critic.conv.pos`, `EntityNet::load_actor_critic`: Policy
+/// vom Akteur, alles andere vom Kritiker) und das Zwei-Tuerme-ONNX aus
+/// tools/export_towers_onnx.py (`towers.conv.pos`, `EntityNet::load_towers`, g2-b35). Die
+/// Selbstpruefung gegen tract laeuft fuer alle drei gleich (policy, value samt value_p,
+/// points, opp_points). Kein Entity-Netz -> `None` (tract bleibt). Entity-Netz, aber Laden
+/// oder Selbstpruefung scheitert -> Fehler: ein eingeschalteter Schalter, der still
 /// auf tract zurueckfiele, wuerde jede Messung mit ihm verfaelschen.
 fn build_entity_native(
     layout: InputLayout,
@@ -1007,11 +1014,22 @@ fn build_entity_native(
     let InputLayout::PlanesPlusFlat { c, h, w, flat } = layout else {
         return Ok(None);
     };
-    if h * w != 36 || core.moon.is_some() || !crate::entity_infer::EntityNet::onnx_is_entity(path) {
+    if h * w != 36 || core.moon.is_some() {
         return Ok(None);
     }
-    let nat = crate::entity_infer::EntityNet::load(path, c, flat)
-        .map_err(|e| TractError::msg(format!("MOSAIC_ENTITY_NATIVE=1: {path}: {e}")))?;
+    // Einzelnetz zuerst (Bestandsweg); das Akteur/Kritiker- und das Tuerme-ONNX tragen kein
+    // `conv.pos` (Praefix `actor.`/`critic.` bzw. `towers.`).
+    use crate::entity_infer::EntityNet;
+    let loaded = if EntityNet::onnx_is_entity(path) {
+        EntityNet::load(path, c, flat)
+    } else if EntityNet::onnx_is_actor_critic(path) {
+        EntityNet::load_actor_critic(path, c, flat)
+    } else if EntityNet::onnx_is_towers(path) {
+        EntityNet::load_towers(path, c, flat)
+    } else {
+        return Ok(None);
+    };
+    let nat = loaded.map_err(|e| TractError::msg(format!("MOSAIC_ENTITY_NATIVE=1: {path}: {e}")))?;
     if nat.has_opp_head() != opp_head_index.is_some() {
         return Err(TractError::msg("MOSAIC_ENTITY_NATIVE=1: opp_points-Kopf nativ und in tract uneinig"));
     }

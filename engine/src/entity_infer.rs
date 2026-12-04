@@ -21,6 +21,42 @@
 //! Graphen bestimmt: `MatMul(x, W) -> Add(bias, .)`, Rolle = Bias-Name mit
 //! `.bias` -> `.weight` (geprueft am g1-ONNX, 2026-11-30).
 //!
+//! ## Akteur/Kritiker-ONNX (g2-b30, 2026-12-04)
+//!
+//! `tools/export_actor_critic_onnx.py` legt zwei vollstaendige Entity-Netze in EIN
+//! ONNX: Initializer `actor.*` und `critic.*`, Knoten in den Scopes `/actor/...` und
+//! `/critic/...`; `policy` kommt aus dem Akteur, alle anderen Ausgaenge aus dem
+//! Kritiker. torch schneidet die toten Koepfe weg: im g2-b30s1-ONNX gibt es keine
+//! `actor.value_head.*` / `actor.points_head.*` und kein `critic.policy_head.*`
+//! (per grep auf die Datei, 2026-12-04). Erkennung `EntityNet::onnx_is_actor_critic`,
+//! Laden `EntityNet::load_actor_critic`: beide Netze aus demselben Protobuf mit
+//! Namens-Praefix (`OnnxWeights::from_proto`), Graph-Fakten ohne Namen (Attention-
+//! Skala, Bereichswerte des Margin-Kopfs) nur aus Knoten im Scope des Netzes. Der
+//! Kritiker ist das aeussere `EntityNet`, der Akteur haengt als `policy_net` daran;
+//! alle Abfragen (`has_margin_head`, `margin_leaf`, `input_scaling`, ...) beziehen sich
+//! auf den Kritiker. Eingangsform und Eingangsfassung muessen gleich sein, der
+//! Akteur muss einen Policy-Kopf tragen und der Kritiker darf keinen tragen, sonst
+//! Ladefehler; die Policy-Breite prueft die Lade-Selbstpruefung gegen tract
+//! (`net.rs` `build_entity_native`). Rechenkosten: zwei Rumpf-Durchlaeufe je Aufruf.
+//!
+//! ## Zwei-Tuerme-ONNX (g2-b35, 2026-12-04)
+//!
+//! `tools/export_towers_onnx.py` legt EIN `MosaicEntityTowersNet`
+//! (`engine/py/entity_towers_net.py`) in eine Huelle mit dem Attribut `towers`; alle
+//! Initializer heissen darum `towers.*` (Erkennung `EntityNet::onnx_is_towers`: Initializer
+//! `towers.conv.pos`). Bauform: geteilte Basis = Verkettung aus Token-Rumpf (abgeflacht) und
+//! Flach-Zweig, [36 d + flat_hidden]; darauf drei Leser: `fusion` + `policy_head`
+//! (Policy-Turm), `value_fusion` + `value_head` (+ Margin-Puffer, A1-Rundenbloecke; Wert-Turm)
+//! und `points_head` DIREKT auf der Verkettung. Kein `opp_points`, kein Mondkopf (ein Tuerme-
+//! ONNX mit `towers.opp_points_head.*` wird abgelehnt). Die Breiten der Wert-Fusion werden aus
+//! den Tensorformen gelesen (`value_fusion.0` / `value_fusion.3`), nicht angenommen; BatchNorm
+//! `value_fusion.1` wird wie `fusion.1` beim Laden eingefaltet (`linear_gemm_bn`). Graph-
+//! Fakten ohne Namen (Attention-Skala, Margin-Bereichswerte) werden OHNE Knoten-Filter
+//! gelesen: das ONNX traegt genau ein Netz, wie beim Einzelnetz. Laden
+//! `EntityNet::load_towers`, gerechnet in `towers_forward`: Basis einmal, dann beide Fusionen.
+//! Umgekehrt lehnt das Einzelnetz- und das Akteur/Kritiker-Laden ein Netz mit
+//! `value_fusion.*` ab: es wuerde den Wert sonst still aus dem Policy-Turm lesen.
+//!
 //! ## Rechenweg (je Stichprobe; Batch = Zeilen nebeneinander)
 //!
 //! 1. Planes [C,6,6] -> 36 Tokens mit C Merkmalen (Token t, Merkmal c =
@@ -469,6 +505,16 @@ fn layer_norm(x: &[f32], rows: usize, d: usize, g: &[f32], b: &[f32], out: &mut 
     }
 }
 
+/// Fusion [n][k] -> f0 (BN eingefaltet) ReLU -> f3 ReLU, wie die Fusionsschritte in
+/// `EntityNet::shared_features`. Nur vom Zwei-Tuerme-Weg benutzt (`towers_forward`).
+fn fusion_forward(f0: &Linear, f3: &Linear, x: &[f32], n: usize) -> Vec<f32> {
+    let mut h1 = vec![0.0f32; n * f0.n_out];
+    f0.forward(x, n, &mut h1, Act::Relu);
+    let mut out = vec![0.0f32; n * f3.n_out];
+    f3.forward(&h1, n, &mut out, Act::Relu);
+    out
+}
+
 /// Ein Pre-LN-Block.
 #[derive(Clone, Debug)]
 struct Block {
@@ -579,6 +625,58 @@ pub struct EntityNet {
     /// `forward` Kanal 77/78 und die Buchungsspalten um wie der Graph; m_now
     /// bleibt roh.
     input_scaling: crate::input_rescale::InputScaling,
+    /// Akteur/Kritiker-ONNX (g2-b30, `tools/export_actor_critic_onnx.py`): der Akteur,
+    /// geladen mit `HeadSet::PolicyOnly`. `Some` -> `forward` nimmt die Policy von hier,
+    /// alles andere von diesem (Kritiker-)Netz. Beim Einzelnetz `None`.
+    policy_net: Option<Box<EntityNet>>,
+    /// `true` nur beim Akteur innerhalb von `policy_net`: Wert-, Punkte- und
+    /// Gegnerkoepfe sind Platzhalter (im ONNX weggeschnitten), `forward` ist verboten,
+    /// gerechnet wird nur `policy_forward`.
+    policy_only: bool,
+    /// Zwei-Tuerme-ONNX (g2-b35, `tools/export_towers_onnx.py`): die Wert-Fusion. `Some` ->
+    /// `forward` rechnet ueber `towers_forward` (Wert-Seite auf `value_fusion`, `points` auf
+    /// der Verkettung). Beim Einzelnetz und beim Akteur/Kritiker `None`.
+    value_tower: Option<ValueTower>,
+}
+
+/// Wert-Fusion des Zwei-Tuerme-Netzes: [Basis] -> Linear+BN (eingefaltet) ReLU -> Linear ReLU,
+/// Bauform wie `fusion` (`MosaicEntityTowersNet.value_fusion`), Breiten aus dem ONNX.
+#[derive(Clone, Debug)]
+struct ValueTower {
+    fusion0: Linear,
+    fusion3: Linear,
+}
+
+/// Welche Koepfe `EntityNet::from_weights` laedt.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HeadSet {
+    /// Einzelnetz: alle Koepfe (Bestand).
+    All,
+    /// Akteur im Akteur/Kritiker-ONNX: nur Rumpf und Policy. torch schneidet beim Export
+    /// die toten Wertkoepfe des Akteurs weg (im g2-b30s1-ONNX kein Initializer
+    /// `actor.value_head.*`, nur `actor.policy_head.*`; 2026-12-04 per grep).
+    PolicyOnly,
+    /// Kritiker im Akteur/Kritiker-ONNX: alle Koepfe ausser der Policy (dort ebenso
+    /// weggeschnitten: kein `critic.policy_head.*`).
+    NoPolicy,
+    /// Zwei-Tuerme-Netz (g2-b35): alle Koepfe ausser `opp_points`, dazu `value_fusion`;
+    /// Wert-Seite auf der Wert-Fusion, `points` auf der Verkettung (Modulkopf).
+    Towers,
+}
+
+/// Initializer-Praefixe des Akteur/Kritiker-ONNX (Attributnamen in `ActorCriticNet`,
+/// tools/export_actor_critic_onnx.py).
+const ACTOR_PREFIX: &str = "actor.";
+const CRITIC_PREFIX: &str = "critic.";
+/// Initializer-Praefix des Zwei-Tuerme-ONNX (`EXPORT_PREFIX` in tools/export_towers_onnx.py,
+/// Attribut der Huelle `TowersExportWrapper`).
+const TOWERS_PREFIX: &str = "towers.";
+
+impl Head2 {
+    /// Leerer Kopf (0 -> 0) als Platzhalter fuer `HeadSet::PolicyOnly`; wird nie gerechnet.
+    fn placeholder() -> Head2 {
+        Head2 { l1: Linear::from_in_out(&[], 0, 0, &[]), l2: Linear::from_in_out(&[], 0, 0, &[]) }
+    }
 }
 
 /// Rohgewicht aus dem ONNX: Form und Werte.
@@ -642,11 +740,50 @@ struct OnnxWeights {
     input_scaling: crate::input_rescale::InputScaling,
 }
 
+/// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
+/// "/actor/". torch benennt die Knoten eines Untermoduls `/<attribut>/...`
+/// (im g2-b30s1-ONNX gesehen: `/actor/conv/blocks.0/attn/Softmax`,
+/// `/critic/Where`, `/critic/Add_3`; 2026-12-04, per grep auf die Datei).
+fn node_scope(prefix: &str) -> String {
+    if prefix.is_empty() {
+        String::new()
+    } else {
+        format!("/{}/", prefix.trim_end_matches('.'))
+    }
+}
+
+fn read_onnx_proto(path: &str) -> Result<tract_onnx::pb::ModelProto, String> {
+    tract_onnx::onnx()
+        .proto_model_for_path(path)
+        .map_err(|e| format!("{path}: ONNX-Protobuf nicht lesbar: {e}"))
+}
+
 impl OnnxWeights {
     fn load(path: &str) -> Result<OnnxWeights, String> {
-        let proto = tract_onnx::onnx()
-            .proto_model_for_path(path)
-            .map_err(|e| format!("{path}: ONNX-Protobuf nicht lesbar: {e}"))?;
+        let proto = read_onnx_proto(path)?;
+        OnnxWeights::from_proto(&proto, path, "")
+    }
+
+    /// Wie `load`, aber aus einem schon gelesenen Protobuf und fuer die Gewichte unter
+    /// `prefix` (Akteur/Kritiker-ONNX, `actor.` / `critic.`). Initializer-Namen tragen
+    /// den Praefix selbst, die Rollen der MatMul-Gewichte und die BN-eps erben ihn ueber
+    /// die benannten Bias-/BN-Initializer. Graph-Fakten OHNE Namen (Attention-Skala,
+    /// Bereichswerte des Margin-Kopfs) werden bei nichtleerem Praefix nur aus Knoten im
+    /// Scope `/<praefix>/` gelesen, sonst mischten sich Akteur und Kritiker. Bei
+    /// `prefix == ""` laeuft exakt der Bestandsweg (kein Filter).
+    fn from_proto(proto: &tract_onnx::pb::ModelProto, path: &str, prefix: &str) -> Result<OnnxWeights, String> {
+        OnnxWeights::from_proto_with_scope(proto, path, &node_scope(prefix))
+    }
+
+    /// Rumpf von `from_proto` mit ausdruecklichem Knoten-Scope (`""` = kein Filter). Das
+    /// Zwei-Tuerme-ONNX traegt nur ein Netz und liest ohne Filter, obwohl seine Initializer
+    /// einen Praefix haben (`load_towers`).
+    fn from_proto_with_scope(
+        proto: &tract_onnx::pb::ModelProto,
+        path: &str,
+        scope: &str,
+    ) -> Result<OnnxWeights, String> {
+        let in_scope = |n: &tract_onnx::pb::NodeProto| scope.is_empty() || n.name.starts_with(scope);
         let graph = proto.graph.as_ref().ok_or_else(|| format!("{path}: ONNX ohne Graph"))?;
         let mut named: HashMap<String, RawTensor> = HashMap::new();
         // Bool-Initializer gibt es nur im Margin-Kopf (WDL-/tanh-Netze tragen keine;
@@ -718,7 +855,7 @@ impl OnnxWeights {
                     let prefix = n.input[1].trim_end_matches(".weight").to_string();
                     bn_eps.insert(prefix, eps);
                 }
-                "Softmax" => {
+                "Softmax" if in_scope(n) => {
                     // Attention-Softmax: Eingang ist Mul(MatMul(q, k^T), Konstante).
                     if let Some(mul) = n.input.first().and_then(|i| producer.get(i.as_str())) {
                         if mul.op_type == "Mul" {
@@ -750,7 +887,7 @@ impl OnnxWeights {
                         }
                     }
                 }
-                "Add" if n.input.len() == 2 => {
+                "Add" if n.input.len() == 2 && in_scope(n) => {
                     for (ki, other) in [(0usize, 1usize), (1, 0)] {
                         let Some(k) = named.get(&n.input[ki]) else { continue };
                         if k.dims.len() != 2 || k.dims[0] != 1 || k.dims[1] < 3 {
@@ -773,7 +910,7 @@ impl OnnxWeights {
             }
         }
         // g2-b13: Eingangsfassung aus demselben Protobuf (`input_rescale.rs`).
-        let input_scaling = crate::input_rescale::scaling_from_proto(&proto).map_err(|e| format!("{path}: {e}"))?;
+        let input_scaling = crate::input_rescale::scaling_from_proto(proto).map_err(|e| format!("{path}: {e}"))?;
         Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph, input_scaling })
     }
 
@@ -837,8 +974,11 @@ impl OnnxWeights {
 
 impl MarginHead {
     /// Liest den Margin-Kopf: `k_bins` Bereiche (`value_head.2`), `shared` = Breite der
-    /// Rumpf-Features, `value_in` = Eingangsbreite von `value_head.0`.
-    fn from_weights(w: &OnnxWeights, k_bins: usize, shared: usize, value_in: usize) -> Result<MarginHead, String> {
+    /// Rumpf-Features, `value_in` = Eingangsbreite von `value_head.0`. `prefix` ist der
+    /// Initializer-Praefix (`""` beim Einzelnetz, `critic.` beim Akteur/Kritiker-ONNX);
+    /// die Ausgangsnamen (`margin_logits`, `margin_leaf_logits`) sind Graph-Ausgaenge
+    /// und tragen keinen Praefix.
+    fn from_weights(w: &OnnxWeights, prefix: &str, k_bins: usize, shared: usize, value_in: usize) -> Result<MarginHead, String> {
         let g = &w.margin_graph;
         if !g.outputs.iter().any(|o| o == "margin_logits") {
             return Err(format!("value_head.2: {k_bins} Ausgaenge, aber kein Ausgang `margin_logits` (erwartet 1, 2 oder Margin-Kopf)"));
@@ -860,7 +1000,7 @@ impl MarginHead {
         if !(residual == 0.0 || residual == 1.0) {
             return Err(format!("Margin-Kopf: Faktor margin_residual {residual} (erwartet 0 oder 1)"));
         }
-        let has_blocks = w.named.contains_key("margin_round_heads.0.0.weight");
+        let has_blocks = w.named.contains_key(&format!("{prefix}margin_round_heads.0.0.weight"));
         let round_blocks = if has_blocks {
             // A2 ("feed", Hauptausgang liest die Bloecke) ist nicht gebaut: lauter Fehler
             // statt einer Auslesung, die nicht der des Graphen entspricht.
@@ -869,13 +1009,13 @@ impl MarginHead {
             }
             let mut blocks = Vec::with_capacity(MARGIN_ROUND_BLOCKS);
             for r in 0..MARGIN_ROUND_BLOCKS {
-                let h = w.head2(&format!("margin_round_heads.{r}"))?;
+                let h = w.head2(&format!("{prefix}margin_round_heads.{r}"))?;
                 if h.l1.k != shared || h.l2.n_out != k_bins {
                     return Err(format!("margin_round_heads.{r}: Form {}->{} statt {shared}->{k_bins}", h.l1.k, h.l2.n_out));
                 }
                 blocks.push(h);
             }
-            if w.named.contains_key(&format!("margin_round_heads.{MARGIN_ROUND_BLOCKS}.0.weight")) {
+            if w.named.contains_key(&format!("{prefix}margin_round_heads.{MARGIN_ROUND_BLOCKS}.0.weight")) {
                 return Err(format!("mehr als {MARGIN_ROUND_BLOCKS} Rundenbloecke"));
             }
             Some(blocks)
@@ -948,17 +1088,123 @@ impl EntityNet {
         }
     }
 
+    /// `true`, wenn das ONNX ein Akteur/Kritiker-Netz ist (g2-b30,
+    /// tools/export_actor_critic_onnx.py): Initializer `actor.conv.pos` UND
+    /// `critic.conv.pos`. Liest nur die Initializer-Namen.
+    pub fn onnx_is_actor_critic(path: &str) -> bool {
+        match tract_onnx::onnx().proto_model_for_path(path) {
+            Ok(p) => p
+                .graph
+                .as_ref()
+                .map(|g| {
+                    let has = |name: &str| g.initializer.iter().any(|t| t.name == name);
+                    has(format!("{ACTOR_PREFIX}conv.pos").as_str()) && has(format!("{CRITIC_PREFIX}conv.pos").as_str())
+                })
+                .unwrap_or(false),
+            Err(_) => false,
+        }
+    }
+
+    /// `true`, wenn das ONNX ein Zwei-Tuerme-Netz ist (g2-b35, tools/export_towers_onnx.py):
+    /// Initializer `towers.conv.pos`. Liest nur die Initializer-Namen. Ob die Bauform
+    /// wirklich passt (`value_fusion.*`, kein `opp_points`), prueft erst `load_towers` und
+    /// bricht sonst mit Fehler ab, statt still zu rechnen.
+    pub fn onnx_is_towers(path: &str) -> bool {
+        match tract_onnx::onnx().proto_model_for_path(path) {
+            Ok(p) => p
+                .graph
+                .as_ref()
+                .map(|g| {
+                    let name = format!("{TOWERS_PREFIX}conv.pos");
+                    g.initializer.iter().any(|t| t.name == name)
+                })
+                .unwrap_or(false),
+            Err(_) => false,
+        }
+    }
+
+    /// Laedt ein Zwei-Tuerme-ONNX (`onnx_is_towers`). Gewichte unter `towers.*`, Graph-Fakten
+    /// ohne Knoten-Filter (ein Netz im Graphen). Eingangsbreiten wie bei `load`.
+    pub fn load_towers(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
+        let proto = read_onnx_proto(path)?;
+        let w = OnnxWeights::from_proto_with_scope(&proto, path, "")?;
+        EntityNet::from_weights(&w, TOWERS_PREFIX, channels, flat_in, HeadSet::Towers)
+            .map_err(|e| format!("Tuerme: {e}"))
+    }
+
     /// Laedt das Netz aus der ONNX-Datei. `channels`/`flat_in` sind die
     /// Eingangsbreiten, die tract fuer dasselbe ONNX erkannt hat
     /// (`InputLayout::PlanesPlusFlat`), und werden gegen die Gewichte geprueft.
     pub fn load(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
         let w = OnnxWeights::load(path)?;
-        if w.named.keys().any(|k| k.starts_with("moon_order_head.")) {
+        EntityNet::from_weights(&w, "", channels, flat_in, HeadSet::All)
+    }
+
+    /// Laedt ein Akteur/Kritiker-ONNX (`onnx_is_actor_critic`): der Kritiker
+    /// (`critic.*`) liefert value, value_p/value_eu, Margin, points, opp_points; die
+    /// Policy kommt aus dem Akteur (`actor.*`), wie im Graphen von `ActorCriticNet`.
+    /// Beide Netze muessen dieselben Eingangsbreiten und dieselbe Eingangsfassung
+    /// haben, sonst Ladefehler (`combine_actor_critic`).
+    pub fn load_actor_critic(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
+        let proto = read_onnx_proto(path)?;
+        let wa = OnnxWeights::from_proto(&proto, path, ACTOR_PREFIX)?;
+        let actor = EntityNet::from_weights(&wa, ACTOR_PREFIX, channels, flat_in, HeadSet::PolicyOnly)
+            .map_err(|e| format!("Akteur: {e}"))?;
+        drop(wa);
+        let wc = OnnxWeights::from_proto(&proto, path, CRITIC_PREFIX)?;
+        let critic = EntityNet::from_weights(&wc, CRITIC_PREFIX, channels, flat_in, HeadSet::NoPolicy)
+            .map_err(|e| format!("Kritiker: {e}"))?;
+        EntityNet::combine_actor_critic(actor, critic)
+    }
+
+    /// Steckt Akteur (Policy) und Kritiker (alles andere) zusammen und prueft, dass
+    /// beide dieselbe Eingabe gleich lesen. Kein stiller Rueckfall.
+    fn combine_actor_critic(actor: EntityNet, mut critic: EntityNet) -> Result<EntityNet, String> {
+        if actor.channels != critic.channels || actor.flat_in != critic.flat_in {
+            return Err(format!(
+                "Akteur/Kritiker: Eingangsform C={} flach={} gegen C={} flach={}",
+                actor.channels, actor.flat_in, critic.channels, critic.flat_in
+            ));
+        }
+        if actor.input_scaling != critic.input_scaling {
+            return Err(format!(
+                "Akteur/Kritiker: Eingangsfassung {} gegen {}",
+                actor.input_scaling.as_str(),
+                critic.input_scaling.as_str()
+            ));
+        }
+        if actor.policy.is_empty() {
+            return Err("Akteur/Kritiker: Akteur ohne Policy-Kopf".into());
+        }
+        if !critic.policy.is_empty() {
+            // Der Graph von `ActorCriticNet` liest die Policy des Kritikers nicht; ein
+            // geladener Kopf hiesse, dass das ONNX anders gebaut ist als angenommen.
+            return Err("Akteur/Kritiker: Kritiker traegt einen eigenen Policy-Kopf".into());
+        }
+        if actor.policy_net.is_some()
+            || critic.policy_net.is_some()
+            || critic.policy_only
+            || !actor.policy_only
+            || actor.value_tower.is_some()
+            || critic.value_tower.is_some()
+        {
+            return Err("Akteur/Kritiker: Rollen falsch zusammengesteckt".into());
+        }
+        critic.policy_net = Some(Box::new(actor));
+        Ok(critic)
+    }
+
+    /// Baut das Netz aus gelesenen Gewichten. `prefix` ist der Initializer-Praefix
+    /// (`""` = Einzelnetz, Bestand), `heads_set` die zu ladenden Koepfe.
+    fn from_weights(w: &OnnxWeights, prefix: &str, channels: usize, flat_in: usize, heads_set: HeadSet) -> Result<EntityNet, String> {
+        let p = |name: &str| format!("{prefix}{name}");
+        let moon_prefix = p("moon_order_head.");
+        if w.named.keys().any(|k| k.starts_with(moon_prefix.as_str())) {
             return Err("Mondkopf vorhanden -- vom nativen Pfad nicht unterstuetzt".into());
         }
-        let pos = w.named.get("conv.pos").ok_or("conv.pos fehlt (kein Entity-Netz)")?;
+        let pos = w.named.get(&p("conv.pos")).ok_or_else(|| format!("{} fehlt (kein Entity-Netz)", p("conv.pos")))?;
         if pos.dims.len() != 3 || pos.dims[1] != TOKENS {
-            return Err(format!("conv.pos: Form {:?} statt [1, 36, d]", pos.dims));
+            return Err(format!("{}: Form {:?} statt [1, 36, d]", p("conv.pos"), pos.dims));
         }
         let d = pos.dims[2];
         let scale = w.attn_scale.ok_or("Attention-Skala nicht im Graphen gefunden")?;
@@ -968,59 +1214,117 @@ impl EntityNet {
             return Err(format!("Attention-Skala {scale} ergibt kein ganzzahliges dk fuer d={d}"));
         }
         let heads = d / dk;
-        let embed = w.linear_matmul("conv.embed", channels, d)?;
+        let embed = w.linear_matmul(&p("conv.embed"), channels, d)?;
         let mut n_blocks = 0;
-        while w.named.contains_key(&format!("conv.blocks.{n_blocks}.norm1.weight")) {
+        while w.named.contains_key(&p(format!("conv.blocks.{n_blocks}.norm1.weight").as_str())) {
             n_blocks += 1;
         }
         if n_blocks == 0 {
-            return Err("keine conv.blocks.* gefunden".into());
+            return Err(format!("keine {prefix}conv.blocks.* gefunden"));
         }
         let mut blocks = Vec::with_capacity(n_blocks);
         for bi in 0..n_blocks {
-            let p = format!("conv.blocks.{bi}");
+            let bp = p(format!("conv.blocks.{bi}").as_str());
             let ffn_w = w
                 .in_out
-                .get(&format!("{p}.ffn.0.weight"))
-                .ok_or_else(|| format!("{p}.ffn.0.weight nicht gefunden"))?;
+                .get(&format!("{bp}.ffn.0.weight"))
+                .ok_or_else(|| format!("{bp}.ffn.0.weight nicht gefunden"))?;
             let hidden = ffn_w.dims.get(1).copied().unwrap_or(0);
             blocks.push(Block {
-                ln1_g: w.vec(&format!("{p}.norm1.weight"), d)?,
-                ln1_b: w.vec(&format!("{p}.norm1.bias"), d)?,
-                qkv: w.linear_matmul(&format!("{p}.attn.qkv"), d, 3 * d)?,
-                out: w.linear_matmul(&format!("{p}.attn.out"), d, d)?,
-                ln2_g: w.vec(&format!("{p}.norm2.weight"), d)?,
-                ln2_b: w.vec(&format!("{p}.norm2.bias"), d)?,
-                ffn1: w.linear_matmul(&format!("{p}.ffn.0"), d, hidden)?,
-                ffn2: w.linear_matmul(&format!("{p}.ffn.2"), hidden, d)?,
+                ln1_g: w.vec(&format!("{bp}.norm1.weight"), d)?,
+                ln1_b: w.vec(&format!("{bp}.norm1.bias"), d)?,
+                qkv: w.linear_matmul(&format!("{bp}.attn.qkv"), d, 3 * d)?,
+                out: w.linear_matmul(&format!("{bp}.attn.out"), d, d)?,
+                ln2_g: w.vec(&format!("{bp}.norm2.weight"), d)?,
+                ln2_b: w.vec(&format!("{bp}.norm2.bias"), d)?,
+                ffn1: w.linear_matmul(&format!("{bp}.ffn.0"), d, hidden)?,
+                ffn2: w.linear_matmul(&format!("{bp}.ffn.2"), hidden, d)?,
             });
         }
-        let flat0 = w.linear_gemm_bn("flat_branch.0", "flat_branch.1")?;
+        let flat0 = w.linear_gemm_bn(&p("flat_branch.0"), &p("flat_branch.1"))?;
         if flat0.k != flat_in {
-            return Err(format!("flat_branch.0: Eingang {} statt {flat_in}", flat0.k));
+            return Err(format!("{}: Eingang {} statt {flat_in}", p("flat_branch.0"), flat0.k));
         }
-        let fusion0 = w.linear_gemm_bn("fusion.0", "fusion.1")?;
+        let fusion0 = w.linear_gemm_bn(&p("fusion.0"), &p("fusion.1"))?;
         if fusion0.k != TOKENS * d + flat0.n_out {
-            return Err(format!("fusion.0: Eingang {} statt {}", fusion0.k, TOKENS * d + flat0.n_out));
+            return Err(format!("{}: Eingang {} statt {}", p("fusion.0"), fusion0.k, TOKENS * d + flat0.n_out));
         }
-        let fusion3 = w.linear_gemm("fusion.3")?;
-        let policy = if w.named.contains_key("policy_head.2.weight") {
-            vec![w.linear_gemm("policy_head.0")?, w.linear_gemm("policy_head.2")?]
+        let fusion3 = w.linear_gemm(&p("fusion.3"))?;
+        // Zwei-Tuerme-Netz (g2-b35): Wert-Fusion auf der Verkettung, Breiten aus dem ONNX.
+        // Jede andere Bauform darf keine `value_fusion.*` tragen: sie laese den Wert sonst
+        // still ueber `fusion` (den Policy-Turm). Fuer Bestandsnetze ohne `value_fusion.*`
+        // aendert sich nichts.
+        let base_width = TOKENS * d + flat0.n_out;
+        let value_tower = if heads_set == HeadSet::Towers {
+            let vf0 = w.linear_gemm_bn(&p("value_fusion.0"), &p("value_fusion.1"))?;
+            if vf0.k != base_width {
+                return Err(format!("{}: Eingang {} statt {base_width}", p("value_fusion.0"), vf0.k));
+            }
+            let vf3 = w.linear_gemm(&p("value_fusion.3"))?;
+            if vf3.k != vf0.n_out {
+                return Err(format!("{}: Eingang {} statt {}", p("value_fusion.3"), vf3.k, vf0.n_out));
+            }
+            if w.named.contains_key(&p("value_fusion.5.weight")) {
+                return Err(format!("{}: unerwartete weitere Schicht", p("value_fusion.5")));
+            }
+            Some(ValueTower { fusion0: vf0, fusion3: vf3 })
         } else {
-            vec![w.linear_gemm("policy_head.0")?]
+            if w.named.contains_key(&p("value_fusion.0.weight")) {
+                return Err(format!(
+                    "{} vorhanden: Zwei-Tuerme-Bauform, aber nicht als solche erkannt (erwartet Initializer-Praefix {TOWERS_PREFIX})",
+                    p("value_fusion.0.weight")
+                ));
+            }
+            None
         };
-        let value = w.head2("value_head")?;
-        let (value_kind, margin) = match value.l2.n_out {
-            2 => (ValueKind::Wdl, None),
-            1 => (ValueKind::Tanh, None),
-            n => (ValueKind::Margin, Some(MarginHead::from_weights(&w, n, fusion3.n_out, value.l1.k)?)),
+        // Breite der Features, die Wertkopf und Rundenbloecke lesen.
+        let value_feature_width = value_tower.as_ref().map(|vt| vt.fusion3.n_out).unwrap_or(fusion3.n_out);
+        let policy = if heads_set == HeadSet::NoPolicy {
+            // Kritiker im Akteur/Kritiker-ONNX: Policy kommt aus dem Akteur.
+            Vec::new()
+        } else if w.named.contains_key(&p("policy_head.2.weight")) {
+            vec![w.linear_gemm(&p("policy_head.0"))?, w.linear_gemm(&p("policy_head.2"))?]
+        } else {
+            vec![w.linear_gemm(&p("policy_head.0"))?]
         };
-        let points = w.head2("points_head")?;
-        if points.l2.n_out != 1 {
-            return Err(format!("points_head.2: {} Ausgaenge -- nur der tanh-Kopf (1) wird unterstuetzt", points.l2.n_out));
-        }
-        let opp_points =
-            if w.named.contains_key("opp_points_head.0.weight") { Some(w.head2("opp_points_head")?) } else { None };
+        let (value, value_kind, margin, points, opp_points) = if heads_set == HeadSet::PolicyOnly {
+            // Akteur: Wertkoepfe sind im ONNX weggeschnitten; Platzhalter, nie gerechnet.
+            (Head2::placeholder(), ValueKind::Tanh, None, Head2::placeholder(), None)
+        } else {
+            let value = w.head2(&p("value_head"))?;
+            let (value_kind, margin) = match value.l2.n_out {
+                2 => (ValueKind::Wdl, None),
+                1 => (ValueKind::Tanh, None),
+                n => (ValueKind::Margin, Some(MarginHead::from_weights(w, prefix, n, value_feature_width, value.l1.k)?)),
+            };
+            let points = w.head2(&p("points_head"))?;
+            if points.l2.n_out != 1 {
+                return Err(format!(
+                    "{}: {} Ausgaenge -- nur der tanh-Kopf (1) wird unterstuetzt",
+                    p("points_head.2"),
+                    points.l2.n_out
+                ));
+            }
+            if heads_set == HeadSet::Towers {
+                // Leser der Tuerme gegen ihre Quellen pruefen (Wertkopf auf der Wert-Fusion,
+                // points auf der Verkettung); beim Einzelnetz bleibt es beim Bestand.
+                if value.l1.k != value_feature_width {
+                    return Err(format!("{}: Eingang {} statt {value_feature_width}", p("value_head.0"), value.l1.k));
+                }
+                if points.l1.k != base_width {
+                    return Err(format!("{}: Eingang {} statt {base_width} (Verkettung)", p("points_head.0"), points.l1.k));
+                }
+                if w.named.contains_key(&p("opp_points_head.0.weight")) {
+                    return Err(format!("{} vorhanden: im Tuerme-Netz nicht vorgesehen", p("opp_points_head")));
+                }
+            }
+            let opp_points = if w.named.contains_key(&p("opp_points_head.0.weight")) {
+                Some(w.head2(&p("opp_points_head"))?)
+            } else {
+                None
+            };
+            (value, value_kind, margin, points, opp_points)
+        };
         if w.input_scaling.is_rescaled() && channels <= crate::features::SPECIAL_UNLOCK_DISTANCE_CHANNEL {
             return Err(format!("Kennung v1 (g2-b13), aber nur {channels} Ebenen-Kanaele: 77/78 fehlen"));
         }
@@ -1034,8 +1338,8 @@ impl EntityNet {
             embed,
             pos: pos.data.clone(),
             blocks,
-            norm_g: w.vec("conv.norm.weight", d)?,
-            norm_b: w.vec("conv.norm.bias", d)?,
+            norm_g: w.vec(&p("conv.norm.weight"), d)?,
+            norm_b: w.vec(&p("conv.norm.bias"), d)?,
             flat0,
             fusion0,
             fusion3,
@@ -1046,6 +1350,9 @@ impl EntityNet {
             points,
             opp_points,
             input_scaling: w.input_scaling,
+            policy_net: None,
+            policy_only: heads_set == HeadSet::PolicyOnly,
+            value_tower,
         })
     }
 
@@ -1073,7 +1380,27 @@ impl EntityNet {
         self.margin.as_ref().map(|m| m.leaf)
     }
 
-    /// Kurzbeschreibung fuer Logs. Ohne Margin-Kopf unveraendert.
+    /// `true` beim Akteur/Kritiker-Netz (Policy aus dem Akteur).
+    pub fn is_actor_critic(&self) -> bool {
+        self.policy_net.is_some()
+    }
+
+    /// `true` beim Zwei-Tuerme-Netz (g2-b35).
+    pub fn is_towers(&self) -> bool {
+        self.value_tower.is_some()
+    }
+
+    /// Breite des Policy-Ausgangs (beim Akteur/Kritiker die des Akteurs).
+    fn policy_width(&self) -> usize {
+        match &self.policy_net {
+            Some(a) => a.policy_width(),
+            None => self.policy.last().map(|l| l.n_out).unwrap_or(0),
+        }
+    }
+
+    /// Kurzbeschreibung fuer Logs. Ohne Margin-Kopf unveraendert. Beim
+    /// Akteur/Kritiker-Netz beschreibt der Hauptteil den Kritiker (policy= nennt die
+    /// Breite des Akteurs), angehaengt folgt der Rumpf des Akteurs.
     pub fn describe(&self) -> String {
         let base = format!(
             "Entity C={} d={} Bloecke={} Koepfe={} dk={} flach={} policy={} value={:?} opp={}",
@@ -1083,10 +1410,30 @@ impl EntityNet {
             self.heads,
             self.dk,
             self.flat_in,
-            self.policy.last().map(|l| l.n_out).unwrap_or(0),
+            self.policy_width(),
             self.value_kind,
             self.opp_points.is_some()
         );
+        let base = match &self.policy_net {
+            None => base,
+            Some(a) => format!(
+                "Akteur/Kritiker: Kritiker[{base}] Akteur[d={} Bloecke={} Koepfe={} dk={} policy={} policy_schichten={}]",
+                a.d,
+                a.blocks.len(),
+                a.heads,
+                a.dk,
+                a.policy_width(),
+                a.policy.len()
+            ),
+        };
+        // g2-b35: nur beim Tuerme-Netz ein Rahmen (Bestand unveraendert).
+        let base = match &self.value_tower {
+            None => base,
+            Some(vt) => format!(
+                "Tuerme[{base}] wert_fusion={}->{}->{} points_auf_basis={}",
+                vt.fusion0.k, vt.fusion0.n_out, vt.fusion3.n_out, self.points.l1.k
+            ),
+        };
         // g2-b13: nur bei umskalierten Eingaengen ein Zusatz (Bestand unveraendert).
         let base = if self.input_scaling.is_rescaled() {
             format!("{base} eingang={}", self.input_scaling.as_str())
@@ -1109,12 +1456,162 @@ impl EntityNet {
 
     /// Vorwaertslauf fuer `planes.len()` Stichproben. `planes[i]` hat
     /// `channels*36` Werte (Kanal-major wie das ONNX), `flats[i]` `flat_in` Werte.
+    ///
+    /// Akteur/Kritiker (`policy_net` gesetzt): Rumpf und alle Wertkoepfe aus diesem
+    /// (Kritiker-)Netz, `policy` aus dem Akteur (`policy_forward`, eigener Rumpf auf
+    /// denselben Eingaben).
     pub fn forward(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
+        assert!(!self.policy_only, "forward auf einem reinen Policy-Netz (Akteur ohne Wertkoepfe)");
         let n = planes.len();
         assert_eq!(n, flats.len());
         if n == 0 {
             return Vec::new();
         }
+        // g2-b35: Tuerme-Netz eigener Weg; beim Einzelnetz und Akteur/Kritiker `None`.
+        if let Some(vt) = &self.value_tower {
+            return self.towers_forward(vt, planes, flats);
+        }
+        let shared = self.shared_features(planes, flats);
+        // 5. Koepfe
+        let policy = match &self.policy_net {
+            None => self.policy_logits(&shared, n),
+            Some(actor) => actor.policy_forward(planes, flats),
+        };
+        let n_pol = self.policy_width();
+        debug_assert_eq!(policy.len(), n * n_pol);
+        let head = |h: &Head2| -> Vec<f32> {
+            let mut a = vec![0.0f32; n * h.l1.n_out];
+            h.l1.forward(&shared, n, &mut a, Act::Relu);
+            let mut o = vec![0.0f32; n * h.l2.n_out];
+            h.l2.forward(&a, n, &mut o, Act::None);
+            o
+        };
+        let v_raw = head(&self.value);
+        let p_raw = head(&self.points);
+        let o_raw = self.opp_points.as_ref().map(head);
+        let margin = self.margin.as_ref().map(|m| self.margin_forward(m, &shared, self.fusion3.n_out, &v_raw, flats));
+        (0..n)
+            .map(|s| {
+                let (value, margin_s) = match self.value_kind {
+                    ValueKind::Wdl => {
+                        let (a, b) = (v_raw[2 * s], v_raw[2 * s + 1]);
+                        let m = a.max(b);
+                        let (ea, eb) = ((a - m).exp(), (b - m).exp());
+                        (2.0 * (eb / (ea + eb)) - 1.0, None)
+                    }
+                    ValueKind::Tanh => (v_raw[s].tanh(), None),
+                    ValueKind::Margin => {
+                        let (v, mv) = margin.as_ref().expect("Margin-Kopf")[s];
+                        (v, Some(mv))
+                    }
+                };
+                EntityOutput {
+                    policy: policy[s * n_pol..(s + 1) * n_pol].to_vec(),
+                    value,
+                    points: p_raw[s].tanh(),
+                    opp_points: o_raw.as_ref().map(|o| o[s].tanh()),
+                    margin: margin_s,
+                }
+            })
+            .collect()
+    }
+
+    /// Vorwaertslauf des Zwei-Tuerme-Netzes (g2-b35, `MosaicEntityTowersNet.forward`): Basis
+    /// (Verkettung Rumpf + Flach-Zweig) EINMAL, darauf Policy-Fusion -> Policy-Kopf,
+    /// Wert-Fusion -> Wertkopf / Margin-Kopf / Rundenbloecke, und `points` direkt auf der
+    /// Basis. Die Zeilen-Auslesung (WDL, tanh, Margin) ist dieselbe wie in `forward`. `n >= 1`.
+    fn towers_forward(&self, vt: &ValueTower, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
+        let n = planes.len();
+        let base = self.base_features(planes, flats);
+        let shared = fusion_forward(&self.fusion0, &self.fusion3, &base, n);
+        let value_shared = fusion_forward(&vt.fusion0, &vt.fusion3, &base, n);
+        let policy = self.policy_logits(&shared, n);
+        let n_pol = self.policy_width();
+        debug_assert_eq!(policy.len(), n * n_pol);
+        let head = |h: &Head2, x: &[f32]| -> Vec<f32> {
+            let mut a = vec![0.0f32; n * h.l1.n_out];
+            h.l1.forward(x, n, &mut a, Act::Relu);
+            let mut o = vec![0.0f32; n * h.l2.n_out];
+            h.l2.forward(&a, n, &mut o, Act::None);
+            o
+        };
+        let v_raw = head(&self.value, &value_shared);
+        let p_raw = head(&self.points, &base);
+        let margin = self
+            .margin
+            .as_ref()
+            .map(|m| self.margin_forward(m, &value_shared, vt.fusion3.n_out, &v_raw, flats));
+        (0..n)
+            .map(|s| {
+                let (value, margin_s) = match self.value_kind {
+                    ValueKind::Wdl => {
+                        let (a, b) = (v_raw[2 * s], v_raw[2 * s + 1]);
+                        let m = a.max(b);
+                        let (ea, eb) = ((a - m).exp(), (b - m).exp());
+                        (2.0 * (eb / (ea + eb)) - 1.0, None)
+                    }
+                    ValueKind::Tanh => (v_raw[s].tanh(), None),
+                    ValueKind::Margin => {
+                        let (v, mv) = margin.as_ref().expect("Margin-Kopf")[s];
+                        (v, Some(mv))
+                    }
+                };
+                EntityOutput {
+                    policy: policy[s * n_pol..(s + 1) * n_pol].to_vec(),
+                    value,
+                    points: p_raw[s].tanh(),
+                    opp_points: None,
+                    margin: margin_s,
+                }
+            })
+            .collect()
+    }
+
+    /// Nur die Policy-Logits [n][policy_width] (Rumpf plus Policy-Kopf). Fuer den
+    /// Akteur im Akteur/Kritiker-Netz; dieselbe Arithmetik wie die Policy in `forward`.
+    fn policy_forward(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+        let n = planes.len();
+        assert_eq!(n, flats.len());
+        if n == 0 {
+            return Vec::new();
+        }
+        let shared = self.shared_features(planes, flats);
+        self.policy_logits(&shared, n)
+    }
+
+    /// Policy-Kopf auf den Rumpf-Features `shared` [n][fusion3.n_out].
+    fn policy_logits(&self, shared: &[f32], n: usize) -> Vec<f32> {
+        let mut cur = shared.to_vec();
+        for (li, l) in self.policy.iter().enumerate() {
+            let mut nxt = vec![0.0f32; n * l.n_out];
+            let act = if li + 1 < self.policy.len() { Act::Relu } else { Act::None };
+            l.forward(&cur, n, &mut nxt, act);
+            cur = nxt;
+        }
+        cur
+    }
+
+    /// Schritte 1-4 des Rechenwegs (Modulkopf): Rumpf-Features [n][fusion3.n_out]
+    /// nach Fusion und ReLU, Eingang der Koepfe. `n >= 1`.
+    ///
+    /// 2026-12-04 (g2-b35) in `base_features` (bis zur Verkettung) und die Fusion hier
+    /// zerlegt; dieselben Rechenschritte in derselben Reihenfolge auf denselben Puffern.
+    fn shared_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+        let n = planes.len();
+        let fusion_in = self.base_features(planes, flats);
+        let hs = self.fusion0.n_out;
+        let mut h1 = vec![0.0f32; n * hs];
+        self.fusion0.forward(&fusion_in, n, &mut h1, Act::Relu);
+        let mut shared = vec![0.0f32; n * self.fusion3.n_out];
+        self.fusion3.forward(&h1, n, &mut shared, Act::Relu);
+        shared
+    }
+
+    /// Schritte 1-4 bis VOR die Fusion: Verkettung [n][36 d + flat_hidden] aus Abschluss-LN
+    /// des Token-Rumpfs (Token-major) und Flach-Zweig nach ReLU. Eingang der Fusion, beim
+    /// Zwei-Tuerme-Netz auch der Wert-Fusion und des points-Kopfs. `n >= 1`.
+    fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+        let n = planes.len();
         let (c, d) = (self.channels, self.d);
         let rows = n * TOKENS;
         // 1. Tokens [n*36][C]
@@ -1183,74 +1680,26 @@ impl EntityNet {
             fusion_in[s * fin..s * fin + TOKENS * d].copy_from_slice(&z[s * TOKENS * d..(s + 1) * TOKENS * d]);
             fusion_in[s * fin + TOKENS * d..(s + 1) * fin].copy_from_slice(&fh_out[s * fh..(s + 1) * fh]);
         }
-        let hs = self.fusion0.n_out;
-        let mut h1 = vec![0.0f32; n * hs];
-        self.fusion0.forward(&fusion_in, n, &mut h1, Act::Relu);
-        let mut shared = vec![0.0f32; n * self.fusion3.n_out];
-        self.fusion3.forward(&h1, n, &mut shared, Act::Relu);
-        // 5. Koepfe
-        let policy = {
-            let mut cur = shared.clone();
-            for (li, l) in self.policy.iter().enumerate() {
-                let mut nxt = vec![0.0f32; n * l.n_out];
-                let act = if li + 1 < self.policy.len() { Act::Relu } else { Act::None };
-                l.forward(&cur, n, &mut nxt, act);
-                cur = nxt;
-            }
-            cur
-        };
-        let n_pol = self.policy.last().map(|l| l.n_out).unwrap_or(0);
-        let head = |h: &Head2| -> Vec<f32> {
-            let mut a = vec![0.0f32; n * h.l1.n_out];
-            h.l1.forward(&shared, n, &mut a, Act::Relu);
-            let mut o = vec![0.0f32; n * h.l2.n_out];
-            h.l2.forward(&a, n, &mut o, Act::None);
-            o
-        };
-        let v_raw = head(&self.value);
-        let p_raw = head(&self.points);
-        let o_raw = self.opp_points.as_ref().map(head);
-        let margin = self.margin.as_ref().map(|m| self.margin_forward(m, &shared, &v_raw, flats));
-        (0..n)
-            .map(|s| {
-                let (value, margin_s) = match self.value_kind {
-                    ValueKind::Wdl => {
-                        let (a, b) = (v_raw[2 * s], v_raw[2 * s + 1]);
-                        let m = a.max(b);
-                        let (ea, eb) = ((a - m).exp(), (b - m).exp());
-                        (2.0 * (eb / (ea + eb)) - 1.0, None)
-                    }
-                    ValueKind::Tanh => (v_raw[s].tanh(), None),
-                    ValueKind::Margin => {
-                        let (v, mv) = margin.as_ref().expect("Margin-Kopf")[s];
-                        (v, Some(mv))
-                    }
-                };
-                EntityOutput {
-                    policy: policy[s * n_pol..(s + 1) * n_pol].to_vec(),
-                    value,
-                    points: p_raw[s].tanh(),
-                    opp_points: o_raw.as_ref().map(|o| o[s].tanh()),
-                    margin: margin_s,
-                }
-            })
-            .collect()
+        fusion_in
     }
 
     /// Margin-Kopf je Stichprobe: (`value`, Wertgroessen). `main_logits` [n][K] sind
     /// die Logits des Hauptausgangs. A1: Zeilen der Runde r = 1..4 lesen Block r (nur
     /// diese Zeilen werden durch den Block gerechnet), alle anderen den Hauptausgang
-    /// (`Mosaic2DNet.margin_leaf_logits`).
+    /// (`Mosaic2DNet.margin_leaf_logits`). `shared` [n][hs] sind die Features, die die
+    /// Rundenbloecke lesen (Einzelnetz: Fusions-Ausgang, hs = fusion3.n_out; Tuerme:
+    /// Wert-Fusion).
     fn margin_forward(
         &self,
         m: &MarginHead,
         shared: &[f32],
+        hs: usize,
         main_logits: &[f32],
         flats: &[&[f32]],
     ) -> Vec<(f32, MarginValues)> {
         let n = flats.len();
         let k = m.k_values.len();
-        let hs = self.fusion3.n_out;
+        debug_assert_eq!(shared.len(), n * hs);
         // Block-Logits je Zeile (nur fuer Zeilen mit Block), sonst leer.
         let mut block_of_row: Vec<Option<u8>> = vec![None; n];
         let mut block_logits: Vec<f32> = Vec::new();
@@ -1656,5 +2105,291 @@ mod tests {
             let var: f32 = row.iter().map(|v| (v - mean) * (v - mean)).sum::<f32>() / 48.0;
             assert!(mean.abs() < 1e-5 && (var - 1.0).abs() < 1e-3, "mean {mean} var {var}");
         }
+    }
+
+    // ── Akteur/Kritiker (g2-b30) ────────────────────────────────────────────
+
+    fn rand_vec(seed: &mut u64, len: usize, scale: f32, offset: f32) -> Vec<f32> {
+        (0..len).map(|_| offset + scale * rnd(seed)).collect()
+    }
+
+    fn rand_linear(seed: &mut u64, k: usize, n: usize) -> Linear {
+        let w = rand_vec(seed, k * n, 0.3, 0.0);
+        let b = rand_vec(seed, n, 0.1, 0.0);
+        Linear::from_in_out(&w, k, n, &b)
+    }
+
+    fn rand_head2(seed: &mut u64, k: usize, hidden: usize, n_out: usize) -> Head2 {
+        Head2 { l1: rand_linear(seed, k, hidden), l2: rand_linear(seed, hidden, n_out) }
+    }
+
+    /// Kleines synthetisches Entity-Netz (C=3, d=8, 2 Koepfe, 1 Block, flach 5,
+    /// Policy 11, tanh-Wertkopf, opp_points-Kopf), ohne Modelldatei.
+    fn synthetic_entity_net(seed: u64) -> EntityNet {
+        synthetic_entity_net_with_flat(seed, 5)
+    }
+
+    /// Wie `synthetic_entity_net`, mit Flach-Breite `flat_in` (der Margin-Kopf liest
+    /// Flachindex 140, braucht also `flat_in > 140`).
+    fn synthetic_entity_net_with_flat(seed: u64, flat_in: usize) -> EntityNet {
+        let mut s = seed;
+        let (c, d, heads, fh, hs, n_pol) = (3usize, 8usize, 2usize, 6usize, 7usize, 11usize);
+        let dk = d / heads;
+        let block = Block {
+            ln1_g: rand_vec(&mut s, d, 0.1, 1.0),
+            ln1_b: rand_vec(&mut s, d, 0.1, 0.0),
+            qkv: rand_linear(&mut s, d, 3 * d),
+            out: rand_linear(&mut s, d, d),
+            ln2_g: rand_vec(&mut s, d, 0.1, 1.0),
+            ln2_b: rand_vec(&mut s, d, 0.1, 0.0),
+            ffn1: rand_linear(&mut s, d, 2 * d),
+            ffn2: rand_linear(&mut s, 2 * d, d),
+        };
+        EntityNet {
+            channels: c,
+            d,
+            heads,
+            dk,
+            scale: (dk as f32).powf(-0.5),
+            flat_in,
+            embed: rand_linear(&mut s, c, d),
+            pos: rand_vec(&mut s, TOKENS * d, 0.1, 0.0),
+            blocks: vec![block],
+            norm_g: rand_vec(&mut s, d, 0.1, 1.0),
+            norm_b: rand_vec(&mut s, d, 0.1, 0.0),
+            flat0: rand_linear(&mut s, flat_in, fh),
+            fusion0: rand_linear(&mut s, TOKENS * d + fh, hs),
+            fusion3: rand_linear(&mut s, hs, hs),
+            policy: vec![rand_linear(&mut s, hs, 9), rand_linear(&mut s, 9, n_pol)],
+            value: rand_head2(&mut s, hs, 4, 1),
+            value_kind: ValueKind::Tanh,
+            margin: None,
+            points: rand_head2(&mut s, hs, 4, 1),
+            opp_points: Some(rand_head2(&mut s, hs, 4, 1)),
+            input_scaling: crate::input_rescale::InputScaling::Legacy,
+            policy_net: None,
+            policy_only: false,
+            value_tower: None,
+        }
+    }
+
+    /// Akteur so, wie `load_actor_critic` ihn baut: nur Rumpf und Policy.
+    fn as_policy_only(mut net: EntityNet) -> EntityNet {
+        net.value = Head2::placeholder();
+        net.points = Head2::placeholder();
+        net.opp_points = None;
+        net.policy_only = true;
+        net
+    }
+
+    /// Kritiker so, wie `load_actor_critic` ihn baut: ohne eigenen Policy-Kopf.
+    fn without_policy(mut net: EntityNet) -> EntityNet {
+        net.policy = Vec::new();
+        net
+    }
+
+    #[test]
+    fn node_scope_maps_prefix_to_torch_module_scope() {
+        assert_eq!(node_scope(""), "");
+        assert_eq!(node_scope(ACTOR_PREFIX), "/actor/");
+        assert_eq!(node_scope(CRITIC_PREFIX), "/critic/");
+    }
+
+    /// Policy bitgleich zum Akteur allein, value/points/opp_points bitgleich zum
+    /// Kritiker allein (dieselbe Arithmetik, nur anders zusammengesteckt).
+    #[test]
+    fn actor_critic_forward_takes_policy_from_actor_and_rest_from_critic() {
+        let actor = synthetic_entity_net(0xa11c_e001);
+        let critic = synthetic_entity_net(0xc0de_c002);
+        let ac = EntityNet::combine_actor_critic(as_policy_only(actor.clone()), without_policy(critic.clone()))
+            .expect("zusammenstecken");
+        assert!(ac.is_actor_critic());
+        assert!(ac.has_opp_head());
+        assert!(ac.describe().starts_with("Akteur/Kritiker"), "{}", ac.describe());
+        let mut s = 0x5eed_ac01u64;
+        let planes: Vec<Vec<f32>> = (0..3).map(|_| rand_vec(&mut s, 3 * TOKENS, 0.5, 0.5)).collect();
+        let flats: Vec<Vec<f32>> = (0..3).map(|_| rand_vec(&mut s, 5, 0.5, 0.5)).collect();
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let got = ac.forward(&pr, &fr);
+        let want_a = actor.forward(&pr, &fr);
+        let want_c = critic.forward(&pr, &fr);
+        assert_eq!(got.len(), 3);
+        let mut policy_differs = false;
+        for i in 0..3 {
+            assert_eq!(got[i].policy, want_a[i].policy, "Zeile {i}: Policy nicht die des Akteurs");
+            assert_eq!(got[i].value.to_bits(), want_c[i].value.to_bits(), "Zeile {i}: value");
+            assert_eq!(got[i].points.to_bits(), want_c[i].points.to_bits(), "Zeile {i}: points");
+            assert_eq!(got[i].opp_points.map(f32::to_bits), want_c[i].opp_points.map(f32::to_bits), "Zeile {i}: opp_points");
+            assert_eq!(got[i].margin, None);
+            if got[i].policy != want_c[i].policy {
+                policy_differs = true;
+            }
+        }
+        assert!(policy_differs, "Akteur und Kritiker liefern dieselbe Policy -- Test ohne Aussage");
+        // Batch und Einzelzeile geben dieselbe Policy (Batch = Zeilen nebeneinander).
+        let one = ac.forward(&pr[1..2], &fr[1..2]);
+        for (a, b) in one[0].policy.iter().zip(got[1].policy.iter()) {
+            assert!((a - b).abs() < 1e-5, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn combine_actor_critic_rejects_mismatches() {
+        let actor = synthetic_entity_net(1);
+        let critic = synthetic_entity_net(2);
+        // Eingangsfassung verschieden.
+        let mut a = as_policy_only(actor.clone());
+        a.input_scaling = crate::input_rescale::InputScaling::RescaleV1;
+        assert!(EntityNet::combine_actor_critic(a, without_policy(critic.clone())).is_err());
+        // Flachbreite verschieden.
+        let mut a = as_policy_only(actor.clone());
+        a.flat_in += 1;
+        assert!(EntityNet::combine_actor_critic(a, without_policy(critic.clone())).is_err());
+        // Kritiker mit eigener Policy.
+        assert!(EntityNet::combine_actor_critic(as_policy_only(actor.clone()), critic.clone()).is_err());
+        // Akteur ohne Policy.
+        let a = without_policy(as_policy_only(actor.clone()));
+        assert!(EntityNet::combine_actor_critic(a, without_policy(critic.clone())).is_err());
+        // Rollen vertauscht (Akteur nicht als reines Policy-Netz geladen).
+        assert!(EntityNet::combine_actor_critic(actor.clone(), without_policy(critic.clone())).is_err());
+        // Passend.
+        assert!(EntityNet::combine_actor_critic(as_policy_only(actor), without_policy(critic)).is_ok());
+    }
+
+    #[test]
+    #[should_panic(expected = "reinen Policy-Netz")]
+    fn forward_on_policy_only_net_panics() {
+        let a = as_policy_only(synthetic_entity_net(3));
+        let planes = vec![0.5f32; 3 * TOKENS];
+        let flats = vec![0.5f32; 5];
+        let _ = a.forward(&[planes.as_slice()], &[flats.as_slice()]);
+    }
+
+    // ── Zwei-Tuerme-Netz (g2-b35) ───────────────────────────────────────────
+
+    /// Tuerme-Netz aus einem synthetischen Einzelnetz: Rumpf, Flach-Zweig, Policy-Fusion und
+    /// Policy-Kopf von `single`; eigene Wert-Fusion der Breite `vw` (absichtlich ungleich der
+    /// Policy-Fusion, 7), Wertkopf auf `vw` mit `value_out` Ausgaengen, points-Kopf auf der
+    /// Verkettung, kein opp_points.
+    fn towers_from(single: &EntityNet, seed: u64, vw: usize, value_out: usize) -> EntityNet {
+        let mut s = seed;
+        let bw = TOKENS * single.d + single.flat0.n_out;
+        let mut t = single.clone();
+        t.value_tower = Some(ValueTower { fusion0: rand_linear(&mut s, bw, vw), fusion3: rand_linear(&mut s, vw, vw) });
+        t.value = rand_head2(&mut s, vw, 4, value_out);
+        t.points = rand_head2(&mut s, bw, 4, 1);
+        t.opp_points = None;
+        t
+    }
+
+    /// Einzelnetz, das den Wert-Turm von `t` als seine Fusion traegt (Policy- und points-Kopf
+    /// nur passend verbreitert, nicht verglichen): seine Wert-Seite (value, Margin, Bloecke)
+    /// muss bitgleich zu der des Tuerme-Netzes sein.
+    fn value_reference(t: &EntityNet, seed: u64) -> EntityNet {
+        let vt = t.value_tower.clone().expect("Tuerme");
+        let vw = vt.fusion3.n_out;
+        let mut s = seed;
+        let mut r = t.clone();
+        let n_pol = r.policy_width();
+        r.fusion0 = vt.fusion0;
+        r.fusion3 = vt.fusion3;
+        r.policy = vec![rand_linear(&mut s, vw, n_pol)];
+        r.points = rand_head2(&mut s, vw, 4, 1);
+        r.value_tower = None;
+        r
+    }
+
+    fn towers_rows(seed: u64, n: usize, flat_in: usize, rounds: &[u32]) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
+        let mut s = seed;
+        let planes: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, 3 * TOKENS, 0.5, 0.5)).collect();
+        let mut flats: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, flat_in, 0.5, 0.5)).collect();
+        for (f, &r) in flats.iter_mut().zip(rounds.iter()) {
+            f[MARGIN_FLAT_ROUND_INDEX] = r as f32 / MARGIN_FLAT_ROUND_SCALE;
+        }
+        (planes, flats)
+    }
+
+    /// points-Kopf von `t` von Hand auf der Verkettung des Einzelnetzes `single`.
+    fn points_on_base(single: &EntityNet, t: &EntityNet, pr: &[&[f32]], fr: &[&[f32]]) -> Vec<f32> {
+        let n = pr.len();
+        let base = single.base_features(pr, fr);
+        let mut a = vec![0.0f32; n * t.points.l1.n_out];
+        t.points.l1.forward(&base, n, &mut a, Act::Relu);
+        let mut o = vec![0.0f32; n];
+        t.points.l2.forward(&a, n, &mut o, Act::None);
+        o.iter().map(|v| v.tanh()).collect()
+    }
+
+    /// Policy bitgleich zum Einzelnetz mit derselben Policy-Fusion, value bitgleich zum
+    /// Einzelnetz mit der Wert-Fusion als Fusion, points bitgleich zum Kopf auf der
+    /// Verkettung; opp_points fehlt.
+    #[test]
+    fn towers_forward_takes_each_head_from_its_tower() {
+        let single = synthetic_entity_net(0x70e5_0001);
+        let t = towers_from(&single, 0x70e5_0002, 5, 1);
+        assert!(t.is_towers() && !t.has_opp_head() && !single.is_towers());
+        assert!(t.describe().starts_with("Tuerme["), "{}", t.describe());
+        let vref = value_reference(&t, 0x70e5_0003);
+        let (planes, flats) = towers_rows(0x70e5_0004, 3, 5, &[]);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let got = t.forward(&pr, &fr);
+        let want_p = single.forward(&pr, &fr);
+        let want_v = vref.forward(&pr, &fr);
+        let want_pts = points_on_base(&single, &t, &pr, &fr);
+        assert_eq!(got.len(), 3);
+        for i in 0..3 {
+            assert_eq!(got[i].policy, want_p[i].policy, "Zeile {i}: Policy nicht aus dem Policy-Turm");
+            assert_eq!(got[i].value.to_bits(), want_v[i].value.to_bits(), "Zeile {i}: value nicht aus dem Wert-Turm");
+            assert_eq!(got[i].points.to_bits(), want_pts[i].to_bits(), "Zeile {i}: points nicht auf der Verkettung");
+            assert_eq!(got[i].opp_points, None);
+            assert_eq!(got[i].margin, None);
+        }
+        // Batch und Einzelzeile (Batch = Zeilen nebeneinander).
+        let one = t.forward(&pr[2..3], &fr[2..3]);
+        assert!((one[0].value - got[2].value).abs() < 1e-5 && (one[0].points - got[2].points).abs() < 1e-5);
+    }
+
+    /// Margin-Kopf mit A1-Rundenbloecken im Wert-Turm: Bloecke und Hauptausgang lesen die
+    /// Wert-Fusion (Breite 5), nicht die Policy-Fusion (Breite 7).
+    #[test]
+    fn towers_margin_blocks_read_the_value_tower() {
+        let flat_in = 150;
+        let single = synthetic_entity_net_with_flat(0x70e5_0101, flat_in);
+        let k_bins = 5;
+        let mut t = towers_from(&single, 0x70e5_0102, 5, k_bins);
+        let mut s = 0x70e5_0103u64;
+        t.value_kind = ValueKind::Margin;
+        t.margin = Some(MarginHead {
+            k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
+            residual: 1.0,
+            leaf: MarginLeaf::Eu,
+            round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
+        });
+        let vref = value_reference(&t, 0x70e5_0104);
+        let rounds = [1u32, 2, 3, 4, 5, 0];
+        let (planes, flats) = towers_rows(0x70e5_0105, rounds.len(), flat_in, &rounds);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let got = t.forward(&pr, &fr);
+        let want_v = vref.forward(&pr, &fr);
+        let want_p = single.forward(&pr, &fr);
+        for (i, &r) in rounds.iter().enumerate() {
+            let m = got[i].margin.expect("Margin");
+            assert_eq!(m.round_block, if (1..=4).contains(&r) { Some(r as u8) } else { None }, "Zeile {i}");
+            assert_eq!(got[i].margin, want_v[i].margin, "Zeile {i}: Margin nicht aus dem Wert-Turm");
+            assert_eq!(got[i].value.to_bits(), want_v[i].value.to_bits(), "Zeile {i}: value");
+            assert_eq!(got[i].policy, want_p[i].policy, "Zeile {i}: Policy");
+        }
+    }
+
+    /// Das Akteur/Kritiker-Zusammenstecken nimmt kein Tuerme-Netz an.
+    #[test]
+    fn combine_actor_critic_rejects_towers_parts() {
+        let single = synthetic_entity_net(0x70e5_0201);
+        let t = towers_from(&single, 0x70e5_0202, 5, 1);
+        let actor = as_policy_only(synthetic_entity_net(0x70e5_0203));
+        assert!(EntityNet::combine_actor_critic(actor, without_policy(t)).is_err());
     }
 }
