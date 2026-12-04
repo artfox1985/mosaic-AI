@@ -1,6 +1,6 @@
 """Auslastung des Entity-Netzes je Schicht und Runde (Diagnose, ohne Training).
 
-PREREG_entity_g2_window.md par.5b, Absatz "Auslastungssonde des Entity-Netzes". Frage: traegt das Netz
+PREREG_entity_capacity_probe.md par.1, Absatz "Auslastungssonde des Entity-Netzes". Frage: traegt das Netz
 (d_model 48, 2 Bloecke, 4 Koepfe; Groesse gesetzt als Abgleich zu Tessa,
 PREREG_entity_attention_architecture.md:332-333) ungenutzte Kapazitaet? Nutzniesser: die Folgefragen
 "zwei Tuerme mit halber Breite" und "kleinere Netze je Runde".
@@ -331,7 +331,7 @@ def main() -> int:
         print(f"  Parameter gesamt {params['total']:,}", flush=True)
 
     out = {
-        "auftrag": "PREREG_entity_g2_window.md par.5b, Auslastungssonde des Entity-Netzes (Diagnose)",
+        "auftrag": "PREREG_entity_capacity_probe.md par.1, Auslastungssonde des Entity-Netzes (Diagnose)",
         "val": {"liste": args.val_list, "dateien": len(val_files), "zeilen_gesamt": len(ds),
                 "cache": cache_path.name, "zeilen_je_runde": counts, "seed": args.seed},
         "umgebung": {"quelle": recipe_source, **env_report},

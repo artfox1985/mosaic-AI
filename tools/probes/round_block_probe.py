@@ -290,10 +290,16 @@ def main_head_recipe_problems(cli: dict) -> list:
 
 def forward_features(model, planes, states):
     """Ein unveraenderter `model.forward`; `shared` (Ausgang von `model.fusion`) per Hook.
-    Rueckgabe (shared, heads-dict)."""
+    Rueckgabe (shared, heads-dict).
+
+    Tuerme-Netz (g2-b35, `MosaicEntityTowersNet`): die Wert-Seite und die Rundenbloecke lesen den
+    Ausgang des Wert-Turms (`value_fusion`), nicht den der Policy-Fusion; das Netz nennt das Modul
+    selbst (`value_features_module`). Gemeinsame Netze haben die Methode nicht: Bestand."""
     from neural_net import named_outputs
     captured = {}
-    hook = model.fusion.register_forward_hook(lambda _m, _i, o: captured.__setitem__("shared", o))
+    feature_module = (model.value_features_module() if hasattr(model, "value_features_module")
+                      else model.fusion)
+    hook = feature_module.register_forward_hook(lambda _m, _i, o: captured.__setitem__("shared", o))
     try:
         out = model(planes, states)
     finally:
@@ -547,6 +553,14 @@ def recipe_settings(recipe_path, recipe_class, manifest) -> dict:
           "cache_file": (str(rargs["cache_file"]) if rargs.get("cache_file") else None),  # None: Cache ueber den Fenster-Schluessel (z.B. MOSAIC_MARGIN_NOW_BOOKED)
           "value_target_variant": rargs["value_target_variant"],
           "margin_target": rargs["margin_target"], "epochs": int(rargs["epochs"])}
+    # Die Sonde zieht die Stichprobe nur zeilenweise (`set_value_subsample_epoch`); eine Basis mit
+    # Partie-Einheit (g2-b31, --margin-value-subsample-unit game) wuerde sie still falsch
+    # nachbilden. Abbruch statt stiller Abweichung.
+    for _src, _unit in (("Rezept", rargs.get("margin_value_subsample_unit", "row")),
+                        ("Manifest", cli.get("margin_value_subsample_unit", "row"))):
+        if _unit != "row":
+            raise SystemExit(f"ABBRUCH: {_src} traegt margin_value_subsample_unit {_unit!r}; die "
+                             f"Sonde kennt nur die Zeilen-Stichprobe.")
     problems = []
     for key in st:
         want = cli.get(key)
