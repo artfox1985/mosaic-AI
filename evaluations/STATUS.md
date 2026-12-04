@@ -43,10 +43,18 @@ Partie): gegen g2-b28s1 (nur Policy verschieden) +0,74, z +0,98, kein Unterschie
 wieder eingeholt; gegen g2-b25s1 (nur Wert verschieden) +5,30, z +5,58, Vorsprung aus R3/R4 und aus dem Legen. Kette
 Seed 1 FERTIG 17:49. **Seed 2 GELAUFEN 2026-12-04 18:18-23:56** (`-Seed 2 -BoardCalls parallel`, tract,
 `MOSAIC_ENTITY_NATIVE=0`, neues Wheel; daneben das g2-b31-Training auf der GPU, Laufzeiten beider GEBREMST), beide
-Arenen samt Kennzahlen als Artefakte da; AUSWERTUNG und gepooltes Verdikt STEHEN AUS.
+Arenen samt Kennzahlen als Artefakte da. ERGEBNIS Seed 2: gegen g2-b28s2 +1,89 (z +2,12), gegen g2-b25s2 +6,69 (z +7,64).
+**VERDIKT g2-b30 gepoolt (80 Bloecke je Arena, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Seed 2 und VERDIKT"): GEWINN
+nach der Leseregel**, gegen g2-b28 Margin +1,31 (z +2,25), gegen g2-b25 +6,00 (z +9,27). Gegen g2-b28 knapp und zwischen
+den Seeds ungleich (Seed 1 z +0,98, Vorsprung bis R3; Seed 2 z +2,12, Vorsprung ab R4); gegen g2-b25 in beiden Seeds
+gleich gelagert (R3/R4, aus dem Legen). Die nach Seed 1 erwartete Richtung "Null" ist gepoolt nicht erfuellt.
 **g2-b31 Training beider Seeds FERTIG 2026-12-04 23:25.** Trainings-Val (`epoch_history` der Manifeste, eigener
 Val-Split, je ein Lauf): Brier in jeder Epoche ueber g2-b25 (bestes g2-b31 0,1926 / 0,1927 gegen g2-b25 0,1843 / 0,1840),
-Policy gleich (Epoche 8 je 1,279 gegen 1,277 / 1,278). Auswertung auf dem Tessa-Val-Satz und A1 STEHEN AUS.
+Policy gleich (Epoche 8 je 1,279 gegen 1,277 / 1,278). **ERGEBNIS g2-b31 (2026-12-05, `PREREG_entity_g2_window.md` Absatz
+"g2-b31", ERGEBNIS): keine Lesung erfuellt.** Tessa-Val-Satz, gepaart gegen g2-b25 an derselben Epoche: Brier R3-R5 in
+allen 8 Epochen und beiden Seeds signifikant schlechter (Epoche 7: R3 -0,0075 / -0,0052, R4 -0,0081 / -0,0070, R5
+-0,0052 / -0,0057); Luecke Val minus Train an Epoche 8 groesser statt kleiner (+0,044 / +0,039 gegen +0,038 / +0,034);
+keine Epoche besteht die Auswahlregel, also KEINE Arena und kein A1. Folge: g2-b35 Phase 2 mit Zeilen-Maske.
 **g2-b35 Phase 1 Seed 1 LAEUFT seit 2026-12-05 00:06** (`tools/chains/entity_g2_b35.ps1 -Seed 1 -Step train1`); der
 Nutzer hat am 2026-12-04 g2-b35 und die Folgearme zur selbststaendigen Eintaktung freigegeben, Phase 2 mit 8 Epochen
 (`PREREG_entity_shared_base_towers.md` par.5).

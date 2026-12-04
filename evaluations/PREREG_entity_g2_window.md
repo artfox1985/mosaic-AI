@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); offen sind die Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); g2-b31 (Partie-Maske) offline verloren, keine Arena (Absatz g2-b31); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -170,7 +170,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | ~~g2-b25~~ | ohne Traeger-Maske (alle Dateien tragen Policy, wie g2-b20) UND 8 Epochen wie g2-b01; Arena-Checkpoint = Policy-val-beste Epoche | wo liegt das Policy-Minimum ohne Maske, und wie spielt dieser Stand? | Leseregel "Maske faellt" (`PREREG_entity_g2_dose_curve.md` par.7b) erfuellt | `PREREG_entity_g2_dose_curve.md` par.7b, Nutzer 2026-12-03; Ergebnis `PREREG_entity_g2_carrier_mask_arena.md` |
 | g2-b28 | g2-b25 am Checkpoint der Epoche 2 (`_p_ep2`) mit A1 nachtrainiert; kein neues Rumpf-Training | traegt der Wegfall der Traeger-Maske ALLEIN in der Arena, an einem Stand ohne Wertverlust? | Epochen-Checkpoints von g2-b25 (zweite Maschine; lokal nicht vorhanden), A1 je Seed | `PREREG_entity_g2_carrier_mask_arena.md` par.4 |
 | g2-b30 | Akteur und Kritiker aus zwei fertigen Netzen, kein Training: policy von g2-b25sN (Policy-Epoche 7 mit A1), alle anderen Ausgaenge von g2-b28sN (Epoche 2 mit A1), doppelte Inferenz je Blatt | bringt es Spielstaerke, wenn Policy und Wert je ihren besten Stand haben? | Arena-Stand g2-b25sN mit A1 (`.pth`, `_leafeu.onnx`, Spec) auf der Hauptmaschine | par.5b, Absatz "g2-b30: Akteur und Kritiker aus zwei fertigen Netzen" |
-| g2-b31 | Rezept von g2-b25 (lambda 0,3, ohne Traeger-Maske, 8 Epochen), aber die Wert-Unterstichprobe zieht PARTIEN statt Zeilen: je Epoche traegt ein Viertel der Partien den Wertverlust mit allen Zeilen, jede Partie genau in jeder vierten Epoche | haelt der Wertkopf seinen Stand ueber die Epochen, wenn er jede Partie nur 2-mal statt 8-mal sieht (direkter Test auf Auswendiglernen)? | neuer Knopf in `train.py` (nicht gebaut), 2 Seeds | par.5b "g2-b31" |
+| ~~g2-b31~~ (ENTSCHIEDEN 2026-12-05: keine Lesung erfuellt, keine Arena; Absatz "g2-b31", ERGEBNIS) | Rezept von g2-b25 (lambda 0,3, ohne Traeger-Maske, 8 Epochen), aber die Wert-Unterstichprobe zieht PARTIEN statt Zeilen: je Epoche traegt ein Viertel der Partien den Wertverlust mit allen Zeilen, jede Partie genau in jeder vierten Epoche | haelt der Wertkopf seinen Stand ueber die Epochen, wenn er jede Partie nur 2-mal statt 8-mal sieht (direkter Test auf Auswendiglernen)? | neuer Knopf in `train.py` (nicht gebaut), 2 Seeds | par.5b "g2-b31" |
 | ~~g2-b32~~ (GESTRICHEN, Nutzer 2026-12-04) | AKTEUR-Turm: Rezept von g2-b25, aber der Rumpf lernt nur Policy (Wert-, `points`- und `opp_points`-Verlust mit Gewicht 0); Epoche = kleinste `policy_val_loss` | wird die Policy besser, wenn der Rumpf den Wert nicht mittragen muss? | neuer Knopf Verlustgewichte (nicht gebaut), 2 Seeds | `PREREG_entity_shared_base_towers.md` par.5 |
 | ~~g2-b33~~ (GESTRICHEN, Nutzer 2026-12-04) | KRITIKER-Turm: Rezept von g2-b25, aber der Rumpf lernt nur Wert, `points` und `opp_points` (Policy-Verlust mit Gewicht 0); Wert-Maske nach dem Ergebnis von g2-b31; danach A1 | haelt bzw. verbessert sich der Wert, wenn die Policy den Rumpf nicht mitzieht? | derselbe Knopf, 2 Seeds; NACH g2-b31 | `PREREG_entity_shared_base_towers.md` par.5 |
 | ~~g2-b34~~ (GESTRICHEN, Nutzer 2026-12-04) | zusammengesetztes Netz wie g2-b30, aber aus den eigens trainierten Tuermen: `policy` von g2-b32sN, alles andere von g2-b33sN; kein Training | tragen zwei eigens trainierte Tuerme in der Arena, gegen g2-b28 und gegen das zusammengestoppelte g2-b30? | `tools/export_actor_critic_onnx.py` (vorhanden), tract beide Seiten | `PREREG_entity_shared_base_towers.md` par.5 |
@@ -396,6 +396,46 @@ registriert VOR dem Lauf; Werkzeuge gebaut 2026-12-04, nichts gemessen):**
   - **Nebenlast:** waehrend Arena (2) lief einmal ein kurzes Python-Skript des Koordinators (Lesen des Artefakts
     von Arena (1), Dauer ungemessen, geschaetzt unter 1 s). Records nicht auf Auffaelligkeiten geprueft ueber die
     Bilanz-Waechter hinaus (Seitenzuordnung und Bilanz 400/400 in beiden Arenen).
+- **ERGEBNIS Seed 2 und VERDIKT gepoolt (2026-12-05).** Quellen: `paired_g2-b28s2_vs_g2-b30s2_s20263101_fixed200.json`,
+  `paired_g2-b25s2_vs_g2-b30s2_s20263101_fixed200.json`, `plate_points_b30_*s2*`, `arena_columns_b30_*s2*`, Rundenlesung
+  je Seed und gepoolt `arena_round_breakdown_b30_vs_b28_pooled.json` und `arena_round_breakdown_b30_vs_b25_pooled.json`
+  (alle unter `evaluations/artifacts/`). Je Arena n = 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren; gepoolt 400
+  Paare = 800 Partien = 80 Bloecke. Margin = Punkte B minus A je Partie, Mittel ueber Blockmittel, z aus der Block-SE
+  (`arena_round_breakdown.py`, Zeile "Endstand"). Seitenzuordnung und Bilanz in allen vier Arenen 400/400.
+  - **Seed 2, Arena (1), A = g2-b28s2:** Margin +1,89, z +2,12. Siege 224:176 fuer g2-b30s2 (Paare 40 / 64 / 96
+    geteilt, McNemar p = 0,024). Punkte 55,66 gegen 57,55, Strafleiste 8,89 gegen 8,89, volle Spalten 0,998 gegen
+    1,065, Spalten >= 4 je Partie 2,32 gegen 2,35, >= 3: 3,25 gegen 3,33, Reihenfuellung (Summe) 17,96 gegen 18,10. Je
+    Kriterium (A minus B, Paar-Mittel und SE, nur beidseitig aktive Paare): Vertikale Reihen -0,86 (SE 0,69, 61
+    Paare), Spezialfelder -0,37 (SE 0,40, 89 Paare), die uebrigen betragsmaessig unter 0,4; keines ueber 2 SE.
+    Je Runde: Margin kumuliert ohne Endwertung -0,10 / +0,12 / +0,22 / +0,84 / +1,44 (z +1,87), Endwertung +0,45
+    (z +1,25); anders als Seed 1 entsteht der Vorsprung hier in R4 und R5. Tiling-Punkte Summe +1,58 (z +2,23), davon
+    horizontal +1,12 (z +3,02).
+  - **Seed 2, Arena (2), A = g2-b25s2:** Margin +6,69, z +7,64. Siege 255:145 (Paare 29 / 84 / 87). Punkte 52,88 gegen
+    59,58, Strafleiste 10,36 gegen 9,06, volle Spalten 0,875 gegen 1,087, Spalten >= 4 je Partie 2,15 gegen 2,44,
+    Reihenfuellung 17,46 gegen 18,63. Je Kriterium: Vertikale Reihen -1,95 (SE 0,70, 61 Paare), Aeussere Felder -0,35
+    (SE 0,15, 89 Paare), die uebrigen unter 2 SE. Je Runde: Margin kumuliert -0,27 (z -2,03) / -0,22 / +2,29 / +5,22 /
+    +5,52 (z +7,64), Rundensaldo R3 +2,52 (z +5,74) und R4 +2,92 (z +4,87); Endwertung +1,17 (z +3,37).
+  - **Gepoolt gegen g2-b28 (80 Bloecke): Margin +1,31, z +2,25.** Margin kumuliert ohne Endwertung +0,06 / +0,36 (z
+    +1,97) / +0,76 (z +2,31) / +0,90 (z +1,81) / +0,88 (z +1,71), Endwertung +0,44 (z +1,74). Tiling-Punkte Summe
+    +1,23 (z +2,50), davon horizontal +0,84 (z +3,16); im Drafting weniger Zuege in Reihe 4-6 in R2 (-0,12, z -3,41).
+  - **Gepoolt gegen g2-b25 (80 Bloecke): Margin +6,00, z +9,27.** Margin kumuliert -0,25 (z -3,03) / -0,03 / +2,47 /
+    +5,22 / +5,00 (z +8,80), Rundensaldo R3 +2,51 (z +7,81), R4 +2,75 (z +6,61), Endwertung +1,00 (z +3,79);
+    Tiling-Punkte Summe +5,29 (z +10,61). In R1 liegt g2-b30 in beiden Seeds leicht zurueck.
+  - **VERDIKT nach der Leseregel: GEWINN** (gegen g2-b28 z +2,25 >= 2 UND gegen g2-b25 z +9,27 >= 2). Die Trennung
+    von spaeter Policy und fruehem Wert bringt Staerke ueber beide Einzelstaende.
+  - **Wie fest das ist:** die Schwelle gegen g2-b28 ist knapp genommen, und die Seeds tragen ungleich (Seed 1 +0,74,
+    z +0,98; Seed 2 +1,89, z +2,12); der Rundenverlauf des Vorsprungs ist zwischen den Seeds verschieden (Seed 1 bis
+    R3, Seed 2 ab R4). Gegen g2-b25 ist der Befund in beiden Seeds gleich gross und gleich gelagert (R3 und R4, aus
+    dem Legen). Die Leseregel "Null" (|z| < 2 gegen g2-b28), nach Seed 1 die erwartete Richtung, ist gepoolt NICHT
+    erfuellt.
+  - **Folge:** die in der Leseregel genannte Folgefrage (zwei Tuerme im Training) ist vom Nutzer schon entschieden und
+    freigegeben (`PREREG_entity_shared_base_towers.md` par.5, 2026-12-04); g2-b35 laeuft.
+  - **Laufzeit Seed 2:** Arena (1) 10.206,8 s Wanduhr, 84.896,5 s CPU; Arena (2) 9.974,0 s, 84.866,3 s CPU; je 14
+    Threads, `--board-calls parallel`, 25,52 bzw. 24,94 s je Partie; GEBREMST (daneben GPU-Training g2-b31 bis 23:25).
+  - **Nebenlast Seed 2:** neben den Arenen liefen mehrere kurze Python- und Grep-Aufrufe des Koordinators
+    (Manifest-Lesungen, Index-Generator) und durchgehend das GPU-Training. Bloecke 1 und 2 von Arena (1) sind danach
+    exklusiv und unter Build-Last Feld fuer Feld gleich reproduziert (`arena_load_bytecheck_*.json`); die uebrigen
+    Bloecke sind nicht einzeln nachgeprueft.
 
 **Auslastungssonde des Entity-Netzes: AUSGELAGERT nach `PREREG_entity_capacity_probe.md`.** Frage: ist das
 Entity-Netz passend gross, oder traegt es ungenutzte Kapazitaet? Verdikt: Rumpf und Fusion zeigen keinen Hinweis auf
@@ -453,6 +493,38 @@ dem Bau und VOR dem Lauf):**
 - **Bau:** neuer Knopf in `train.py` und Maske in `engine/py/margin_dist.py`, Test der Maske (jede Partie genau
   2-mal in 8 Epochen, Zeilenanteil je Epoche), eigene Rezeptklasse; Knopf in den Resume-Fingerabdruck und das
   Manifest. Bau freigegeben (Nutzer 2026-12-04: *"ja alles bauen"*), Lauf freigegeben (Nutzer 2026-12-04: *"Ja, b31 starten"*): beide Seeds auf der GPU, sobald die Tests der Partie-Maske gruen sind, parallel zur Arena g2-b30 Seed 2 auf der CPU; die Trainingslaufzeit ist dann als gebremst zu markieren. Nutzer dazu: der Arm ist die Basis fuer den Wert-Turm von g2-b35 (`PREREG_entity_shared_base_towers.md` par.2).
+- **ERGEBNIS g2-b31 (2026-12-05): KEINE der Lesungen erfuellt, der Hebel liegt nicht in der Wiederholung; keine
+  Arena.** Training beider Seeds 2026-12-04 18:00-23:25 (Seed 2: 10.569 s, GEBREMST durch die Arena g2-b30 Seed 2).
+  - **Lesung 1 (Verfall gebremst): NICHT gestuetzt.** Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, 302.995
+    Wert-Zeilen), g2-b25sN minus g2-b31sN an derselben Epoche, gepaarter Datei-Bootstrap, 95-%-KI, positiv = g2-b31
+    besser (`tools/probes/dose_curve_pairs.py`, Artefakte `evaluations/artifacts/b31_vs_b25_tessa_val_eval.json` und
+    `b31_vs_b25_tessa_pairs.json`). An Epoche 7: R3 -0,0075 [-0,0109; -0,0039] / -0,0052 [-0,0085; -0,0018], R4
+    -0,0081 [-0,0114; -0,0049] / -0,0070 [-0,0105; -0,0032], R5 -0,0052 [-0,0075; -0,0026] / -0,0057 [-0,0084;
+    -0,0029] (Seed 1 / Seed 2): g2-b31 ist in allen drei Runden und beiden Seeds signifikant SCHLECHTER. Dasselbe
+    Vorzeichen mit KI ganz unter 0 an allen 8 Epochen, in R3, R4, R5 und gesamt, in beiden Seeds (48 von 48 Zellen
+    R3-R5).
+  - **Lesung 3 (nichts verloren am Anfang): VERLETZT.** Epoche 1: R3 -0,0092 / -0,0107, R4 -0,0095 / -0,0089, R5
+    -0,0045 / -0,0029; Epoche 2: R3 -0,0100 / -0,0101, R4 -0,0097 / -0,0072, R5 -0,0043 / -0,0036; alle KI unter 0.
+  - **Lesung 2 (Luecke kleiner): NICHT erfuellt, die Luecke ist groesser.** Train/Val-Brier-Test auf denselben 40 + 40
+    Dateien (`train_val_brier_g2-b31sN_{val,train}.json`, Auswertung mit `train_val_brier_readout.evaluate_run`,
+    Artefakt `train_val_brier_b31_vs_b25_readout.json`; Rundenmenge all_rounds, Luecke = Val minus Train, zwei
+    unabhaengige Datei-Bootstraps): Epoche 8 g2-b31 +0,0439 [+0,0295; +0,0583] / +0,0393 [+0,0239; +0,0545] gegen
+    g2-b25 +0,0377 [+0,0231; +0,0522] / +0,0339 [+0,0198; +0,0474]. Train-Brier Epoche 8: 0,1542 / 0,1589 gegen
+    0,1559 / 0,1579; Val-Brier 0,1982 / 0,1982 gegen 0,1936 / 0,1917. Die Luecke steht bei g2-b31 schon an Epoche 2
+    offen (+0,0198 / +0,0184, KI ueber 0), bei g2-b25 erst an Epoche 4. Selbstpruefung gegen `epoch_history` in allen
+    vier Laeufen PASS (die Val-Liste ist der Val-Split der Laeufe).
+  - **Lesung 4 (Arena ueber die Auswahlregel): keine Epoche besteht.** Gegen g2-b25sN Epoche 2 sind die Epochen 4-8
+    in R3 um 0,014 bis 0,019 und in R4 um 0,012 bis 0,020 schlechter (alle KI unter 0), in R5 um 0,003 bis 0,006
+    (Seed 2 Epoche 5 und 7 mit 0 am KI-Rand). Keine Arena, kein A1; der Arm ist offline entschieden.
+  - **Policy (mitberichtet):** an derselben Epoche -0,0025 bis -0,0048 schlechter, alle KI unter 0, beide Seeds.
+  - **Lesung (HERLEITUNG):** seltenere Wiederholung derselben Partie macht den Wertkopf nicht besser, sondern
+    schlechter, bei unveraendert fallendem Train-Brier. Mit ganzen Partien je Schritt sieht der Wertkopf weniger
+    verschiedene Partien je Batch und je Epoche nur ein Viertel der Ausgaenge; ob der Schaden daher kommt, ist nicht
+    getrennt gemessen. Der Eindruck aus dem Trainings-Val von Seed 1 (Minimum bei Epoche 4) wiederholt sich in Seed 2
+    nicht und traegt auf dem Tessa-Val-Satz nicht.
+  - **Folge fuer g2-b35:** Phase 2 laeuft mit der Zeilen-Maske (`phase2_row`); `phase2_game` wird nicht gefahren.
+  - **Laufzeit der Auswertung:** Tessa-Val 32 Checkpoints 816,3 s Wanduhr (CUDA, neben dem Training g2-b35s1_p1,
+    GEBREMST).
 
 **Zwei Tuerme auf geteilter Basis (g2-b35) und die gestrichenen Arme g2-b32 bis g2-b34: AUSGELAGERT nach
 `evaluations/PREREG_entity_shared_base_towers.md`** (Nutzer 2026-12-04: *"mach eine eigene prereg daraus. die
