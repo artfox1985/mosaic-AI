@@ -337,8 +337,10 @@ class DefaultsAndGuards(unittest.TestCase):
         self.assertEqual(offenders, [])
 
     def test_original_optimizer_call_and_env_switch(self):
-        self.assertIn("        optimizer = optim.Adam(model.parameters(), lr=effective_lr)",  # K7: ohne Freeze-Modus
-                      self.text)
+        # K7: ohne Freeze-Modus. Seit g2-b35 laeuft der Aufruf ueber `_opt_params`, das ausserhalb
+        # von Phase 2 der Tuerme unveraendert alle Parameter traegt.
+        self.assertIn("else list(model.parameters()))", self.text)
+        self.assertIn("        optimizer = optim.Adam(_opt_params, lr=effective_lr)", self.text)
         self.assertIn('    if args.margin_thresholds:\n        os.environ["MOSAIC_CACHE_FINAL_MARGIN"] = "1"',
                       self.text)
         self.assertIn("    if margin_thresholds:\n        _resume_fingerprint[\"margin_thresholds\"] = True",

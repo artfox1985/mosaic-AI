@@ -36,7 +36,14 @@ EXCEPTIONS = {
     "margin-round-blocks": "par.4k A1/A2: per _cli_args nur, wenn != none (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "loader-threads": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "prefetch-batches": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn > 0 (Manifeste der Bestandslaeufe bleiben unveraendert)",
-    "input-rescale-v1": "g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "margin-value-subsample-unit": "g2-b31: per _cli_args nur bei --value-head margin und != row (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "policy-weight": "Tuerme g2-b32/g2-b33: per _cli_args nur, wenn != 1.0 (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "opp-points-weight": "Tuerme/g2-b35: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "entity-architecture": "g2-b35: per _cli_args nur bei towers (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    "towers-phase": "g2-b35: wie entity-architecture, per _cli_args nur bei towers",
+    "towers-value-width": "g2-b36..b38 (par.5b): per _cli_args nur bei towers, dann immer (wirksame Breite, auch ungesetzt)",
+    "towers-value-init": "g2-b36..b38 (par.5b): wie towers-value-width, per _cli_args nur bei towers",
+    "input-rescale-v1":"g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
 }
 
 
@@ -87,6 +94,46 @@ class TrainManifestFlags(unittest.TestCase):
         self.assertIn('if margin_round_blocks != "none":\n'
                       '        _cli_args["margin_round_blocks"] = margin_round_blocks',
                       self.text)
+
+    def test_role_weights_and_subsample_unit_written_when_set(self):
+        """Rollengewichte und Stichproben-Einheit (g2-b31..b35): nur abweichend vom Default
+        im Manifest, im Fingerabdruck und (Einheit) im Checkpoint-Feld."""
+        for snippet in (
+                'if float(policy_weight) != 1.0:\n        _cli_args["policy_weight"] = float(policy_weight)',
+                'if opp_points_weight is not None:\n        _cli_args["opp_points_weight"] = float(opp_points_weight)',
+                'if margin_value_subsample_unit != "row":\n'
+                '            _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit',
+                '_resume_fingerprint["policy_weight"] = float(policy_weight)',
+                '_resume_fingerprint["opp_points_weight"] = float(opp_points_weight)',
+                '_resume_fingerprint["margin_value_subsample_unit"] = margin_value_subsample_unit',
+                'checkpoint["margin_dist"]["value_subsample_unit"] = margin_value_subsample_unit'):
+            self.assertIn(snippet, self.text)
+
+    def test_towers_written_when_set(self):
+        """g2-b35: Bauform und Phase nur bei towers in Manifest, Fingerabdruck und Checkpoint."""
+        for snippet in (
+                'if towers:\n        _cli_args["entity_architecture"] = entity_architecture\n'
+                '        _cli_args["towers_phase"] = int(towers_phase)',
+                '_resume_fingerprint["entity_architecture"] = entity_architecture',
+                '_resume_fingerprint["towers_phase"] = int(towers_phase)',
+                'checkpoint["entity_architecture"] = entity_architecture',
+                'checkpoint["towers_phase"] = int(towers_phase)',
+                'entity_architecture=args.entity_architecture, towers_phase=args.towers_phase'):
+            self.assertIn(snippet, self.text)
+
+    def test_towers_value_width_and_init_written(self):
+        """par.5b: wirksame Breite der Wert-Fusion und Start des Wert-Turms bei towers in
+        Manifest, Fingerabdruck, Epochen- und End-Checkpoint; Weitergabe aus argparse."""
+        for snippet in (
+                '_cli_args["towers_value_width"] = _towers_value_width_eff',
+                '_cli_args["towers_value_init"] = towers_value_init',
+                '_resume_fingerprint["towers_value_width"] = _towers_value_width_eff',
+                '_resume_fingerprint["towers_value_init"] = towers_value_init',
+                'VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init',
+                'checkpoint[VALUE_WIDTH_FIELD] = int(model.value_width)',
+                'checkpoint["towers_value_init"] = towers_value_init',
+                'towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init'):
+            self.assertIn(snippet, self.text)
 
 
 if __name__ == "__main__":

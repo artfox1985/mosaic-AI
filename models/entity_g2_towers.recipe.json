@@ -1,0 +1,72 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "Zwei eigens trainierte Tuerme (evaluations/PREREG_entity_g2_window.md, Absatz 'Zwei eigens trainierte Tuerme: g2-b32 (Akteur), g2-b33 (Kritiker), g2-b34', Nutzer 2026-12-04): Rezept von g2-b25 (models/entity_g2_b25.recipe.json; 8 Epochen, lr_t_max 12, Warmstart g1-b58, Val-Split gleich, Manifest pdose2000, lambda 0,3 in allen Runden, q 0,25 wie im Trainings-Manifest von g2-b25sN), geaendert NUR die Verlustgewichte je Rolle (Gewicht 0 = kein Gradient, Verlust weiter gemessen) und beim Kritiker ggf. die Einheit der Wert-Stichprobe. actor = g2-b32 (nur Policy). critic_row / critic_game = g2-b33 (Wert, points, opp_points wie g2-b25, Policy 0), Zeilen- bzw. Partie-Maske je nach Ergebnis von g2-b31. actor_points, critic_no_opp_row, critic_no_opp_game: Kandidaten fuer g2-b35 (Nutzer entscheidet). Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_towers.recipe.json --class <actor|critic_row|critic_game|actor_points|critic_no_opp_row|critic_no_opp_game> --name <g2-b32|g2-b33|g2-b35>s<1|2>_p --seed <1|2>",
+  "common": {
+    "load": "g1-b58",
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "actor": {
+      "description": "g2-b32 Akteur: Rumpf lernt nur Policy; Wert, points, opp_points mit Gewicht 0. Epoche nach policy_val_loss.",
+      "value_weight": 0.0,
+      "points_weight": 0.0,
+      "opp_points_weight": 0.0
+    },
+    "critic_row": {
+      "description": "g2-b33 Kritiker mit Zeilen-Maske (falls g2-b31 Lesung 1 und 2 NICHT erfuellt): Policy mit Gewicht 0, Wert/points/opp_points wie g2-b25.",
+      "policy_weight": 0.0
+    },
+    "critic_game": {
+      "description": "g2-b33 Kritiker mit Partie-Maske von g2-b31 (falls dort Lesung 1 und 2 erfuellt): Policy mit Gewicht 0, Wert/points/opp_points wie g2-b25.",
+      "policy_weight": 0.0,
+      "margin_value_subsample_unit": "game"
+    },
+    "actor_points": {
+      "description": "g2-b35-Kandidat: Policy und points an, Wert und opp_points mit Gewicht 0.",
+      "value_weight": 0.0,
+      "opp_points_weight": 0.0
+    },
+    "critic_no_opp_row": {
+      "description": "g2-b35-Kandidat: Wert und points an, Policy und opp_points mit Gewicht 0, Zeilen-Maske.",
+      "policy_weight": 0.0,
+      "opp_points_weight": 0.0
+    },
+    "critic_no_opp_game": {
+      "description": "g2-b35-Kandidat: Wert und points an, Policy und opp_points mit Gewicht 0, Partie-Maske von g2-b31.",
+      "policy_weight": 0.0,
+      "opp_points_weight": 0.0,
+      "margin_value_subsample_unit": "game"
+    }
+  }
+}

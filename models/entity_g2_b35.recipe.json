@@ -1,0 +1,92 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): geteilte Basis S1 (Rumpf + Flach-Zweig + points-Kopf), Policy-Turm S2, Wert-Turm S3 (liest S1 abgeklemmt), opp_points entfaellt (--entity-architecture towers, engine/py/entity_towers_net.py). Daten, Fenster, Val-Split, lr und Plan wie g2-b25 (models/entity_g2_b25.recipe.json, gleicher Monolith ueber das Traeger-Manifest pdose2000). Phase 1 (Klasse phase1): Warmstart g1-b58 (Fusion nach S2 und S3 kopiert, points neu), trainiert S1, S2 und points; Wertgewicht 0, S3 ruht. Phase 2 (Klassen phase2_row, phase2_game): S1, S2 und points eingefroren, nur S3 lernt, Start = gewaehlter Phase-1-Epochenstand (--load auf der Kommandozeile, z.B. g2-b35s1_p1_ep7), Wert-Maske Zeile (wie g2-b25) oder Partie (wie g2-b31). Aufrufe: python -X utf8 -u train.py --recipe models/entity_g2_b35.recipe.json --class phase1 --name g2-b35s<1|2>_p1 --seed <1|2>; python -X utf8 -u train.py --recipe models/entity_g2_b35.recipe.json --class phase2_<row|game> --name g2-b35s<1|2>_p2<row|game> --load g2-b35s<1|2>_p1_ep<E> --seed <1|2>. Kette: tools/chains/entity_g2_b35.ps1. Breiten-Arme g2-b36/b37/b38 (par.5b, Klassen phase2_cold512, phase2_w256, phase2_w128): Phase 2 mit kaltem Wert-Turm der Breite 512/256/128, sonst wie phase2_row (Kette mit -Arm b36|b37|b38).",
+  "common": {
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+    "entity_architecture": "towers"
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "phase1": {
+      "description": "g2-b35 Phase 1: S1 + S2 + points ab g1-b58, 8 Epochen wie g2-b25; Wertgewicht 0 (S3 ruht, bleibt die Kopie der Fusion von g1-b58). Kein _brierbest (Wert unveraendert). Policy-Stand fuer Phase 2 = Epoche mit der kleinsten policy_val_loss (Wahl ausserhalb der Kette).",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "value_weight": 0.0,
+      "select_by_brier": false
+    },
+    "phase2_row": {
+      "description": "g2-b35 Phase 2, Zeilen-Maske (q 0,25 je Partie, jede Epoche neu, wie g2-b25): nur S3, Policy- und Punktegewicht 0, Wertgewicht wie g2-b25 (config.py). Epochenzahl 8 wie g2-b25 (Verlauf vergleichbar), je Epoche ein Checkpoint.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row"
+    },
+    "phase2_game": {
+      "description": "g2-b35 Phase 2, Partie-Maske (jede Partie mit allen Zeilen in genau jeder vierten Epoche, wie g2-b31): sonst wie phase2_row.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "game"
+    },
+    "phase2_cold512": {
+      "description": "g2-b36 (PREREG_entity_shared_base_towers.md par.5b): Phase 2 wie phase2_row, aber Wert-Turm KALT (value_fusion 512/512, value_head und Rundenbloecke neu mit dem Lauf-Seed; S1, S2 und points aus --load g2-b35sN_p1_epE). Kontrolle fuer den Start. Aufruf: --name g2-b36s<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 512,
+      "towers_value_init": "cold"
+    },
+    "phase2_w256": {
+      "description": "g2-b37 (par.5b): wie phase2_cold512, Wert-Fusion 256/256 (Wertkopf liest 256 Eingaenge), kalt. Aufruf: --name g2-b37s<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 256,
+      "towers_value_init": "cold"
+    },
+    "phase2_w128": {
+      "description": "g2-b38 (par.5b): wie phase2_cold512, Wert-Fusion 128/128 (Wertkopf liest 128 Eingaenge), kalt. Aufruf: --name g2-b38s<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold"
+    }
+  }
+}

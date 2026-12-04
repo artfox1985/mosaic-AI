@@ -1,0 +1,438 @@
+"""Entity-Netz mit geteilter Basis und zwei Tuermen (Arm g2-b35,
+evaluations/PREREG_entity_shared_base_towers.md par.3).
+
+EIN Netz, drei Teile:
+
+* **S1, geteilte Basis:** Token-Rumpf (`conv`, `EntityCellTrunk`) und Flach-Zweig
+  (`flat_branch`), also alles VOR der Fusion. Auf ihrer Verkettung sitzt der `points`-Kopf
+  (`points_head`, Eingang 36 * d_model + hidden_size).
+* **S2, Policy-Turm:** eigene Fusion (`fusion`, Name wie im gemeinsamen Netz) plus `policy_head`.
+* **S3, Wert-Turm:** eigene Fusion (`value_fusion`) plus Wert-Seite (`value_head`, beim
+  Margin-Kopf samt Puffern, dazu die A1/A2-Rundenbloecke `margin_round_heads`).
+
+`opp_points` gibt es nicht (Konstruktor lehnt `opp_points_head=True` ab), den Mondkopf auch
+nicht (K7: neue Netze ohne; seine Zuordnung zu S2 oder S3 waere ein eigener Entscheid).
+
+Gradient (par.3 Punkt 2, Variante c): `points` und Policy erreichen S1; S3 liest S1 ueber
+`base.detach()`, der Wert schreibt nichts in die Basis. Die Rundenbloecke lesen wie im
+gemeinsamen Netz die ABGEKOPPELTEN Rumpf-Features, hier den Ausgang der Wert-Fusion.
+
+Zwei Trainingsphasen (train.py `--towers-phase`): Phase 1 trainiert, was ein Verlustgewicht
+ungleich 0 hat (Rezept: Wertgewicht 0, S3 ruht); Phase 2 friert S1, S2 und den `points`-Kopf
+ein (`freeze_base_and_policy`: requires_grad aus, die eingefrorenen Module bleiben auch nach
+`model.train()` im eval-Modus, damit BatchNorm weder mit Batch-Statistik rechnet noch seine
+Laufstatistik verschiebt; LayerNorm des Rumpfs hat keine Laufstatistik, Dropout gibt es im
+Netz nicht).
+
+Warmstart aus einem gemeinsamen Entity-Checkpoint (par.3 Punkt 3): `towers_state_from_joint`
+kopiert dessen Fusion nach `fusion` UND `value_fusion` und laesst `points_head`/
+`opp_points_head` weg (der `points`-Kopf startet neu). Damit rechnet das Netz beim Start fuer
+Policy und Wert-Seite dasselbe wie der Ausgangs-Checkpoint
+(tools/tests/test_entity_towers_net.py).
+
+Erkennung im Checkpoint: Marker-Puffer `neural_net.TOWERS_MARKER_KEY`; `neural_net.
+build_model_from_checkpoint` baut damit diese Klasse. ADDITIV: `MosaicEntityNet` und alle
+alten Checkpoints/ONNX bleiben unveraendert.
+
+Breite der Wert-Fusion (g2-b36 bis g2-b38, PREREG_entity_shared_base_towers.md par.5b):
+Konstruktorargument `value_width` (None = hidden_size, Bestand bitgleich), beide Schichten der
+Wert-Fusion gleich breit; Wertkopf und Rundenbloecke lesen dann `value_width` Eingaenge. Die
+Breite steht in den Gewichten (`towers_value_width_from_state`) und als Dokumentationsfeld
+`towers_value_width` im Checkpoint (`towers_value_width_from_checkpoint` prueft beides
+gegeneinander). Kaltstart des Wert-Turms (train.py `--towers-value-init cold`): S3 faellt aus dem
+geladenen Zustand heraus (`towers_state_without_value_tower`) und behaelt die Initialisierung
+des Konstruktors, also die des Lauf-Seeds.
+"""
+from __future__ import annotations
+
+import torch
+import torch.nn as nn
+
+from config import HIDDEN_SIZE, MARGIN_ROUND_BLOCKS, NUM_ACTIONS, POINTS_DIST_BINS
+from neural_net import (MosaicEntityNet, NUM_PLANES_CHANNELS, TOWERS_MARKER_KEY,
+                        is_towers_state_dict)
+
+# Parameter-Praefixe je Teil (state_dict-Namen). "fusion." trifft NICHT "value_fusion.".
+BASE_PREFIXES = ("conv.", "flat_branch.", "points_head.")                     # S1
+POLICY_TOWER_PREFIXES = ("fusion.", "policy_head.")                           # S2
+VALUE_TOWER_PREFIXES = ("value_fusion.", "value_head.", "margin_round_heads.")  # S3
+FROZEN_IN_PHASE2_PREFIXES = BASE_PREFIXES + POLICY_TOWER_PREFIXES
+
+# Start des Wert-Turms in Phase 2 (train.py --towers-value-init): "copy" = aus dem geladenen
+# Checkpoint (Bestand), "cold" = S3 neu mit dem Seed des Laufs (par.5b).
+VALUE_INIT_COPY = "copy"
+VALUE_INIT_COLD = "cold"
+VALUE_INIT_MODES = (VALUE_INIT_COPY, VALUE_INIT_COLD)
+# Dokumentationsfeld im Checkpoint; massgeblich ist die Form von value_fusion.0.weight.
+VALUE_WIDTH_FIELD = "towers_value_width"
+
+
+class MosaicEntityTowersNet(MosaicEntityNet):
+    """Geteilte Basis (S1) plus Policy-Turm (S2) plus Wert-Turm (S3), Modulkopf.
+
+    Gleiche Eingaenge wie `MosaicEntityNet`, gleiche Ausgangsnamen und -reihenfolge
+    (`output_names()`), nur ohne `opp_points` und ohne `moon`."""
+
+    _frozen_base = False
+
+    # Sonden-Schalter (tools/probes/entity_role_ablation_probe.py, Nutzungskarte der Breite,
+    # PREREG_entity_g2_window.md): True = Bestand, der Wert-Turm liest `base.detach()`. Nur die
+    # Sonde setzt ihn VORUEBERGEHEND auf False, damit der Gradient des Werts die Basis erreicht
+    # und die Karte messen kann, was der Wert-Turm LIEST. Klassenattribut, kein Puffer: steht
+    # nicht im state_dict, der ONNX-Graph (Tracing mit True) und Training bleiben bitgleich; die
+    # Vorwaertswerte haengen nicht am Schalter (detach aendert keine Werte).
+    detach_value_base = True
+
+    def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
+                 d_model=48, entity_layers=2, entity_heads=4,
+                 planes_channels=NUM_PLANES_CHANNELS, value_hidden=64,
+                 points_dist_bins=POINTS_DIST_BINS, opp_points_head=False, moon_head=False,
+                 value_width=None, **kwargs):
+        if value_width is not None and int(value_width) < 1:
+            raise ValueError(f"MosaicEntityTowersNet: value_width={value_width!r}, erwartet >= 1")
+        if opp_points_head:
+            raise ValueError("MosaicEntityTowersNet: opp_points entfaellt (PREREG_entity_shared_base_"
+                             "towers.md par.3), opp_points_head=True ist nicht vorgesehen")
+        if moon_head:
+            raise ValueError("MosaicEntityTowersNet: kein Mondkopf (K7; Zuordnung zu S2/S3 nicht "
+                             "entschieden)")
+        super().__init__(input_size, num_actions=num_actions, hidden_size=hidden_size,
+                         d_model=d_model, entity_layers=entity_layers, entity_heads=entity_heads,
+                         planes_channels=planes_channels, value_hidden=value_hidden,
+                         points_dist_bins=points_dist_bins, opp_points_head=False,
+                         moon_head=False, **kwargs)
+        # Breite der Verkettung Token-Rumpf (36 Zellen x d_model) plus Flach-Zweig = Eingang
+        # der beiden Fusionen und des points-Kopfs.
+        self.base_width = 36 * int(d_model) + int(hidden_size)
+        # Breite der Wert-Fusion (par.5b); None = hidden_size, dann ist der Bau bitgleich zum
+        # Stand vor dem Knopf (gleiche Module, gleiche Initialisierungsfolge).
+        self.value_width = int(hidden_size) if value_width is None else int(value_width)
+        vw = self.value_width
+        # S3: eigene Fusion, Bauform Schicht fuer Schicht wie `fusion` (Mosaic2DNet.__init__),
+        # damit der Warmstart sie als Kopie der gemeinsamen Fusion laden kann (nur bei
+        # value_width == hidden_size; sonst Kaltstart).
+        self.value_fusion = nn.Sequential(
+            nn.Linear(self.base_width, vw),
+            nn.BatchNorm1d(vw),
+            nn.ReLU(),
+            nn.Linear(vw, vw),
+            nn.ReLU(),
+        )
+        # S1: points-Kopf auf der Verkettung statt auf dem Fusions-Ausgang; Bauform sonst wie
+        # im Elternteil (Skalar mit Tanh oder Verteilung mit points_dist_bins Logits). Ersetzt
+        # das vom Elternteil angelegte Modul (gleicher Name, andere Eingangsbreite).
+        if self.points_dist_bins > 0:
+            self.points_head = nn.Sequential(
+                nn.Linear(self.base_width, value_hidden), nn.ReLU(),
+                nn.Linear(value_hidden, self.points_dist_bins))
+        else:
+            self.points_head = nn.Sequential(
+                nn.Linear(self.base_width, value_hidden), nn.ReLU(),
+                nn.Linear(value_hidden, 1), nn.Tanh())
+        # Wert-Seite auf die Breite der Wert-Fusion: der Elternteil hat Wertkopf und
+        # Rundenbloecke mit hidden_size Eingaengen angelegt; bei abweichender Breite werden sie
+        # hier (nach value_fusion und points_head) in derselben Bauform neu angelegt. Gleiche
+        # Modulnamen, also gleiche state_dict-Schluessel, nur andere Formen.
+        if vw != int(hidden_size):
+            self._rebuild_value_side(int(value_hidden))
+        # Eingangsbreite der Rundenbloecke = Breite der Wert-Fusion; die A1-Sonde liest das
+        # (tools/probes/round_block_probe.py `_round_block_dims[0]`). Bei vw == hidden_size
+        # derselbe Wert wie im Elternteil.
+        self._round_block_dims = (vw, int(value_hidden))
+        self.register_buffer(TOWERS_MARKER_KEY, torch.ones(1))
+
+    def _rebuild_value_side(self, value_hidden: int):
+        """Wertkopf (und bei A1/A2 die Rundenbloecke) mit `value_width` Eingaengen, Bauform wie
+        in `Mosaic2DNet.__init__` bzw. `_add_round_blocks` (dort mit hidden_size). Die Puffer des
+        Margin-Kopfs (`margin_k_range`, `margin_residual`, `margin_leaf_mode`,
+        `margin_round_mode`) hat der Elternteil schon angelegt; sie haengen nicht an der Breite."""
+        vw = self.value_width
+        if self.value_head_variant == "wdl":
+            self.value_head = nn.Sequential(nn.Linear(vw, value_hidden), nn.ReLU(),
+                                            nn.Linear(value_hidden, 2))
+        elif self.value_head_variant == "margin":
+            k_bins = int(self.margin_k_range.numel())
+            value_in = vw + (MARGIN_ROUND_BLOCKS * k_bins if self.margin_round_blocks == "feed" else 0)
+            self.value_head = nn.Sequential(nn.Linear(value_in, value_hidden), nn.ReLU(),
+                                            nn.Linear(value_hidden, k_bins))
+        else:
+            self.value_head = nn.Sequential(nn.Linear(vw, value_hidden), nn.ReLU(),
+                                            nn.Linear(value_hidden, 1), nn.Tanh())
+        if self.margin_round_blocks != "none":
+            k_bins = int(self.margin_k_range.numel())
+            self.margin_round_heads = nn.ModuleList([
+                nn.Sequential(nn.Linear(vw, value_hidden), nn.ReLU(),
+                              nn.Linear(value_hidden, k_bins))
+                for _ in range(MARGIN_ROUND_BLOCKS)])
+
+    # ------------------------------------------------------------------ Vorwaerts
+    def shared_base(self, x_planes_in, x_flat_in):
+        """S1: Verkettung von Token-Rumpf (abgeflacht) und Flach-Zweig, [B, base_width]."""
+        c = self.conv(x_planes_in).flatten(1)
+        f = self.flat_branch(x_flat_in)
+        return torch.cat([c, f], dim=1)
+
+    def forward(self, x_planes, x_flat=None):
+        # Eingangsbehandlung wortgleich zu Mosaic2DNet.forward (Nullen ohne x_flat, Schnitt
+        # auf Modellbreite ausserhalb des Tracings, Skalierung nur fuer Rumpf und Flach-Zweig).
+        if x_flat is None:
+            x_flat = torch.zeros(
+                x_planes.shape[0], self.input_size, dtype=x_planes.dtype, device=x_planes.device
+            )
+        elif not torch.jit.is_tracing() and x_flat.shape[-1] > self.input_size:
+            x_flat = x_flat[..., : self.input_size]
+        x_planes_in, x_flat_in = self.rescale_inputs(x_planes, x_flat)
+        base = self.shared_base(x_planes_in, x_flat_in)
+        shared = self.fusion(base)                      # S2
+        # S3, abgeklemmt (par.3 Punkt 2c); ohne Abklemmung nur in der Sonde (`detach_value_base`).
+        value_shared = self.value_fusion(base.detach() if self.detach_value_base else base)
+
+        # Ab hier die Kopf-Logik von Mosaic2DNet.forward, mit `base` fuer points, `shared` fuer
+        # die Policy und `value_shared` fuer die Wert-Seite. Die Gleichheit mit dem Elternteil
+        # beim Warmstart prueft tools/tests/test_entity_towers_net.py.
+        pts_out = self.points_head(base)
+        pts_logits = None
+        if self.points_dist_bins > 0:
+            pts_logits = pts_out
+            probs = torch.softmax(pts_logits, dim=-1)
+            pts_out = (probs * self.points_bin_centers).sum(dim=-1, keepdim=True)
+
+        round_logits = None
+        if self.margin_round_blocks != "none":
+            value_shared_d = value_shared.detach()
+            round_logits = torch.stack([blk(value_shared_d) for blk in self.margin_round_heads], dim=1)
+        if self.margin_round_blocks == "feed":
+            feed = torch.softmax(round_logits.detach(), dim=-1).flatten(1)
+            value_raw = self.value_head(torch.cat([value_shared, feed], dim=1))
+        else:
+            value_raw = self.value_head(value_shared)
+        value_wdl_logits = None
+        margin_heads = None
+        if self.value_head_variant == "wdl":
+            value_wdl_logits = value_raw
+            p_win = torch.softmax(value_wdl_logits, dim=-1)[:, 1:2]
+            value_out = 2.0 * p_win - 1.0
+        elif self.value_head_variant == "margin" and self.margin_round_blocks == "leaf":
+            leaf_logits = self.margin_leaf_logits(value_raw, round_logits, x_flat)
+            value_out, margin_heads = self._margin_value(leaf_logits, x_flat)
+            _, main_heads = self._margin_value(value_raw, x_flat)
+            margin_heads.update({"margin_logits": value_raw, "margin_leaf_logits": leaf_logits,
+                                 "value_p_main": main_heads["value_p"],
+                                 "value_eu_main": main_heads["value_eu"]})
+        elif self.value_head_variant == "margin":
+            value_out, margin_heads = self._margin_value(value_raw, x_flat)
+        else:
+            value_out = value_raw
+
+        heads = {"policy": self.policy_head(shared), "value": value_out, "points": pts_out}
+        if pts_logits is not None:
+            heads["points_dist"] = pts_logits
+        if value_wdl_logits is not None:
+            heads["value_wdl_logits"] = value_wdl_logits
+        if margin_heads is not None:
+            heads.update(margin_heads)
+        if round_logits is not None:
+            heads["margin_round_logits"] = round_logits
+        return tuple(heads[n] for n in self.output_names())
+
+    def value_features_module(self):
+        """Das Modul, dessen Ausgang die Wert-Seite liest (A1-Sonde haengt hier ihren Hook ein,
+        tools/probes/round_block_probe.py `forward_features`)."""
+        return self.value_fusion
+
+    # ------------------------------------------------------------------ Phase 2
+    def freeze_base_and_policy(self) -> tuple[int, int]:
+        """Phase 2: S1 (Rumpf, Flach-Zweig, points-Kopf) und S2 (Policy-Fusion, Policy-Kopf)
+        einfrieren. requires_grad aus; die Module bleiben dauerhaft im eval-Modus (`train`
+        unten), damit BatchNorm in `flat_branch` und `fusion` mit der Laufstatistik rechnet und
+        sie nicht verschiebt. Rueckgabe (trainierbar, eingefroren) in Parametern. Ein
+        Parameter, der keinem der drei Teile gehoert, ist ein Bau-Fehler (ValueError)."""
+        n_train = n_frozen = 0
+        unknown = []
+        for name, p in self.named_parameters():
+            if name.startswith(FROZEN_IN_PHASE2_PREFIXES):
+                p.requires_grad_(False)
+                n_frozen += p.numel()
+            elif name.startswith(VALUE_TOWER_PREFIXES):
+                n_train += p.numel()
+            else:
+                unknown.append(name)
+        if unknown:
+            raise ValueError(f"freeze_base_and_policy: Parameter ohne Teil-Zuordnung: {unknown[:5]}")
+        self._frozen_base = True
+        self.train(self.training)
+        return n_train, n_frozen
+
+    def frozen_modules(self):
+        return (self.conv, self.flat_branch, self.points_head, self.fusion, self.policy_head)
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        if self._frozen_base:
+            for m in self.frozen_modules():
+                m.train(False)
+        return self
+
+    # ------------------------------------------------------------------ Auslastung
+    def analyze_capacity(self, x_planes, x_flat):
+        """Auslastung wie `MosaicEntityNet.analyze_capacity` (flat, fusion1/2 = Policy-Turm),
+        dazu die Wert-Fusion als value_fusion1/2."""
+        results = super().analyze_capacity(x_planes, x_flat)
+        self.eval()
+        acts = []
+        with torch.no_grad():
+            z = self.shared_base(x_planes, x_flat)
+            k = 0
+            for layer in self.value_fusion:
+                z = layer(z)
+                if isinstance(layer, nn.ReLU):
+                    k += 1
+                    acts.append((f"value_fusion{k}", z))
+        for name, a in acts:
+            per_unit_active = (a > 1e-6).any(dim=0)
+            n_units = a.shape[1]
+            dead = int((~per_unit_active).sum().item())
+            results[name] = {"n_neurons": n_units, "dead": dead,
+                             "dead_ratio": dead / n_units if n_units else 0.0,
+                             "active_rate": (a > 1e-6).float().mean().item()}
+        return results
+
+
+# ---------------------------------------------------------------------- Warmstart
+def towers_state_from_joint(joint_state: dict) -> dict:
+    """state_dict eines GEMEINSAMEN Entity-Netzes (z.B. g1-b58) -> Startzustand der Tuerme.
+
+    * `fusion.*` (Gewichte und BatchNorm-Puffer) bleibt als S2 und wird nach `value_fusion.*`
+      kopiert (S3, eigene Tensoren);
+    * `points_head.*` und `opp_points_head.*` fallen weg (points startet neu auf S1,
+      opp_points entfaellt);
+    * alles andere (Rumpf, Flach-Zweig, Policy- und Wert-Kopf, Margin-Puffer, Rundenbloecke)
+      wird unveraendert uebernommen.
+
+    Gibt ein NEUES Dict zurueck; das Original bleibt unberuehrt."""
+    if is_towers_state_dict(joint_state):
+        raise ValueError("towers_state_from_joint: Checkpoint ist schon ein Tuerme-Netz")
+    if "fusion.0.weight" not in joint_state or "conv.embed.weight" not in joint_state:
+        raise ValueError("towers_state_from_joint: kein gemeinsames Entity-Netz (fusion.0/conv.embed fehlt)")
+    out = {}
+    for k, v in joint_state.items():
+        if k.startswith(("points_head.", "opp_points_head.")):
+            continue
+        out[k] = v
+        if k.startswith("fusion."):
+            out["value_" + k] = v.detach().clone()
+    return out
+
+
+# Schluessel, die beim Warmstart aus einem gemeinsamen Netz NEU starten duerfen; beim Kaltstart
+# des Wert-Turms (value_cold) zusaetzlich alles unter S3.
+def _may_start_fresh(key: str, value_cold: bool = False) -> bool:
+    if value_cold and key.startswith(VALUE_TOWER_PREFIXES):
+        return True
+    return key.startswith("points_head.") or key == TOWERS_MARKER_KEY
+
+
+def towers_warmstart_uncovered(model_state: dict, loaded_state: dict, value_cold: bool = False) -> list:
+    """Schluessel des Tuerme-Modells, die der Warmstart NICHT abdeckt, ohne die erlaubten
+    Neustarts (points-Kopf, Marker; mit `value_cold` auch S3). Leer = S1 (ohne points), S2 und
+    (ohne `value_cold`) S3 kommen vollstaendig aus dem Ausgangs-Checkpoint."""
+    return sorted(k for k in model_state
+                  if k not in loaded_state and not _may_start_fresh(k, value_cold))
+
+
+# ---------------------------------------------------------------------- Breite, Kaltstart
+def towers_value_width_from_state(state: dict) -> int:
+    """Breite der Wert-Fusion aus den Gewichten (Ausgang der ersten Schicht). Prueft, dass die
+    zweite Schicht quadratisch in derselben Breite ist (par.5b: beide Schichten gleich breit)."""
+    if "value_fusion.0.weight" not in state:
+        raise ValueError("towers_value_width_from_state: value_fusion.0.weight fehlt (kein Tuerme-Netz)")
+    w = int(state["value_fusion.0.weight"].shape[0])
+    second = state.get("value_fusion.3.weight")
+    if second is not None and tuple(second.shape) != (w, w):
+        raise ValueError(f"towers_value_width_from_state: value_fusion.3.weight hat Form "
+                         f"{tuple(second.shape)}, erwartet ({w}, {w})")
+    return w
+
+
+def towers_value_width_from_checkpoint(ckpt: dict) -> int:
+    """Breite der Wert-Fusion eines Tuerme-Checkpoint-Dicts: Feld `towers_value_width` (fehlt =
+    aus den Gewichten, Bestand vor dem Knopf) gegen die Gewichte; Widerspruch -> ValueError
+    (Muster `neural_net.entity_architecture_from_checkpoint`)."""
+    from_state = towers_value_width_from_state(ckpt["model_state"])
+    field = ckpt.get(VALUE_WIDTH_FIELD, from_state)
+    if int(field) != from_state:
+        raise ValueError(f"Checkpoint widerspruechlich: Feld {VALUE_WIDTH_FIELD}={field!r}, "
+                         f"value_fusion.0.weight sagt {from_state}")
+    return from_state
+
+
+def towers_value_init_error(value_init: str, loaded_width: int, model_width: int) -> str | None:
+    """Pruefung des Wert-Turm-Starts gegen die Breiten; Rueckgabe Fehlertext oder None. Eine Kopie
+    (`copy`) setzt gleiche Breite voraus; bei abweichender Breite ist `cold` Pflicht."""
+    if value_init not in VALUE_INIT_MODES:
+        return f"--towers-value-init {value_init!r} unbekannt (erlaubt: {', '.join(VALUE_INIT_MODES)})."
+    if value_init == VALUE_INIT_COPY and int(loaded_width) != int(model_width):
+        return (f"Breite der Wert-Fusion im Start-Checkpoint {int(loaded_width)}, im Modell "
+                f"{int(model_width)} (--towers-value-width): eine Kopie ist nicht moeglich, "
+                f"--towers-value-init cold noetig.")
+    return None
+
+
+def towers_state_without_value_tower(state: dict) -> dict:
+    """Kaltstart von S3: neues Dict ohne `value_fusion.*`, `value_head.*`, `margin_round_heads.*`.
+    Alles andere (S1, S2, points-Kopf, Marker, Margin-Puffer) bleibt; das Original bleibt
+    unberuehrt."""
+    return {k: v for k, v in state.items() if not k.startswith(VALUE_TOWER_PREFIXES)}
+
+
+def load_towers_value_cold(model: MosaicEntityTowersNet, towers_state: dict) -> dict:
+    """Streng: laedt einen Tuerme-Zustand (Phase-1-Checkpoint) OHNE S3 in `model`; S3 behaelt die
+    Initialisierung des Konstruktors (Seed des Aufrufers). Abbruch (ValueError) bei Form-
+    Abweichung ausserhalb S3, ueberzaehligen Schluesseln oder einem nicht abgedeckten Teil
+    ausser S3 und Marker. Gleiche Bausteine wie der Ladeweg in train.py
+    (`towers_state_without_value_tower`, `towers_warmstart_uncovered(..., value_cold=True)`).
+    Rueckgabe: Bericht mit den neu gestarteten Schluesseln."""
+    if not is_towers_state_dict(towers_state):
+        raise ValueError("load_towers_value_cold: kein Tuerme-Checkpoint (Marker fehlt)")
+    state = towers_state_without_value_tower(towers_state)
+    own = model.state_dict()
+    shape = sorted(k for k in state if k in own and tuple(state[k].shape) != tuple(own[k].shape))
+    unexpected = sorted(k for k in state if k not in own)
+    # Anders als beim Warmstart aus einem gemeinsamen Netz muss hier auch der points-Kopf aus
+    # dem Checkpoint kommen (er ist in Phase 2 eingefroren).
+    uncovered = (towers_warmstart_uncovered(own, state, value_cold=True)
+                 + sorted(k for k in own if k.startswith("points_head.") and k not in state))
+    problems = []
+    if shape:
+        problems.append(f"Form-Abweichung: {shape[:5]}")
+    if unexpected:
+        problems.append(f"im Checkpoint, nicht im Modell: {unexpected[:5]}")
+    if uncovered:
+        problems.append(f"nicht abgedeckt: {uncovered[:5]}")
+    if problems:
+        raise ValueError("load_towers_value_cold: " + "; ".join(problems))
+    model.load_state_dict(state, strict=False)
+    return {"fresh": sorted(k for k in own if k not in state)}
+
+
+def load_towers_from_joint(model: MosaicEntityTowersNet, joint_state: dict) -> dict:
+    """Streng: laedt `towers_state_from_joint(joint_state)` in `model`. Abbruch (ValueError) bei
+    Form-Abweichung, ueberzaehligen Schluesseln oder einem nicht abgedeckten Teil ausser den
+    erlaubten Neustarts. Rueckgabe: Bericht mit den neu gestarteten Schluesseln."""
+    state = towers_state_from_joint(joint_state)
+    own = model.state_dict()
+    shape = sorted(k for k in state if k in own and tuple(state[k].shape) != tuple(own[k].shape))
+    unexpected = sorted(k for k in state if k not in own)
+    uncovered = towers_warmstart_uncovered(own, state)
+    problems = []
+    if shape:
+        problems.append(f"Form-Abweichung: {shape[:5]}")
+    if unexpected:
+        problems.append(f"im Ausgangs-Checkpoint, nicht im Tuerme-Modell: {unexpected[:5]}")
+    if uncovered:
+        problems.append(f"nicht abgedeckt: {uncovered[:5]}")
+    if problems:
+        raise ValueError("load_towers_from_joint: " + "; ".join(problems))
+    model.load_state_dict(state, strict=False)
+    return {"fresh": sorted(k for k in own if k not in state),
+            "copied_to_value_fusion": sorted(k for k in state if k.startswith("value_fusion."))}

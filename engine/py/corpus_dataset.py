@@ -2530,6 +2530,19 @@ class MosaicDataset(Dataset):
         n = len(self.value_subsample_w)
         return float(self.value_subsample_w.mean().item()) if n else 0.0
 
+    def set_value_subsample_epoch_by_game(self, period: int, epoch: int, seed: int) -> float:
+        """Wie `set_value_subsample_epoch`, aber auf Partie-Ebene (g2-b31,
+        `margin_dist.value_subsample_mask_by_game`): jede Partie zaehlt mit allen Zeilen in
+        genau jeder `period`-ten Epoche. Rueckgabe: Anteil der gezaehlten Zeilen."""
+        from margin_dist import reconstruct_game_index, value_subsample_mask_by_game
+        if getattr(self, "margin_eff_final", None) is None:
+            raise ValueError("value subsample ohne Feld 'margin_eff_final' (MOSAIC_CACHE_MARGIN_DIST)")
+        if self.game_index is None:
+            self.game_index = reconstruct_game_index(self.rounds, self.margin_eff_final)
+        self.value_subsample_w = value_subsample_mask_by_game(self.game_index, period, epoch, seed)
+        n = len(self.value_subsample_w)
+        return float(self.value_subsample_w.mean().item()) if n else 0.0
+
     def set_value_subsample_epoch(self, q: float, epoch: int, seed: int) -> float:
         """M1c: Maske des Margin-Wertverlusts fuer EINE Epoche anlegen (je Epoche neu).
 

@@ -1,0 +1,332 @@
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Code geschrieben, Unit-Tests und cargo test gruen, kein Lauf (par.5); Folgearme registriert (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Hilfskopf-Gewichte selbstregelnd (erst Kendall, dann Gradientennormen); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+# Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
+
+Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
+stammdatei ist viel zu gross"*). Die Armtabelle der Generation g2 bleibt dort und verweist hierher.
+
+## par.1 Anlass und Frage
+
+- Policy und Wert wollen verschiedene Trainingslaengen: im lambda-Sweep ohne Maske liegt das Policy-Minimum in allen
+  10 Laeufen bei Epoche 7, der Wert ist bei Epoche 1 bis 2 am besten und verfaellt danach (`PREREG_entity_g2_window.md`
+  par.5b "ERGEBNIS lambda-Sweep ohne Maske").
+- Kein Knopf am gemeinsamen Netz hat das aufgeloest: lambda bremst den Verfall nur; das Wertkopf-Nachtraining auf
+  eingefrorenem Rumpf (g2-b10, g2-b26) blieb ohne Arena-Signal; kein Sweep-Punkt war in der Arena von g2-b28
+  unterscheidbar (ebenda, "ERGEBNIS Arenen der Sweep-Punkte").
+- Der Wertkopf lernt die Trainingspartien auswendig (ebenda, "Train/Val-Brier-Test").
+- Nutzer 2026-12-04: *"momentan sieht es meiner einschaetzung nach wirklich nach zwei tuermen aus damit wir den wert
+  kopf in den griff bekommen"*, dann *"wir haben mehr moeglichkeiten policy und value getrennt voneinander zu
+  optimieren. waere meiner einschaetzung nach der saubere weg"*.
+- **Frage:** traegt ein Netz mit geteilter Basis und zwei getrennten Tuermen (Policy, Wert) besser als das gemeinsame
+  Netz, offline je Turm und in der Arena?
+
+## par.2 Verwandte Stuecke (bleiben in `PREREG_entity_g2_window.md` par.5b)
+
+- **g2-b30** (zwei fertige, gemeinsam trainierte Netze zusammengesetzt): nur eine untere Schranke, Lesegrenze dort.
+  Ein Ergebnis von g2-b30 entscheidet diese Prereg nicht.
+- **g2-b31** (Wert-Unterstichprobe auf Partie-Ebene): prueft das Auswendiglernen direkt am gemeinsamen Netz. Traegt
+  die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35.
+- **Rollenbezogene Auslastungssonde:** sagt, ob Policy und Wert verschiedene Einheiten nutzen und ob eine Rolle mit
+  halber Breite auskommt; Hinweis fuer die Breite der Tuerme, kein Ersatz fuer diesen Arm.
+
+## par.3 Bauform von g2-b35
+
+**g2-b35: geteilte Basis mit `points`, Policy-Turm, Wert-Turm (Nutzer 2026-12-04: *"mach auch gleich b35 wo points
+im gemeinsamen rumpf sitzen, opp_points koennen dort dann raus"*, dann *"wir haben eine geteilte schicht (S1) als
+basis, dann den ersten turm fuer die policy (S2) und als zweiten turm eine schicht fuer den Wert (S3). in die geteilte
+schicht kommen die points"*; frueher am Tag zu `points`: *"das ist nur damit gelernt wird wie punkte gemacht
+werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten entschieden):**
+- **Herkunft der Bauform (Nutzer 2026-12-04: *"naja das hast du mir so gezeigt, als grafik"*):** der Entwurf stammt
+  aus der Skizze des Koordinators vom selben Tag (Chat, "Zwei Tuerme auf gemeinsamem Sockel"): Block 1 geteilt, mit
+  Points am geteilten Block (Nutzer: *"points wuerde in block 1 kommen"*), Block 2a fuer die Policy, Block 2b fuer
+  den Wert samt Margin R1-R4; Block 1 bekam dort Gradienten von BEIDEN Tuermen, das Abklemmen war als Zusatz
+  genannt. g2-b35 IST dieser Entwurf. **Die Skizze war gegenueber dem echten Netz vereinfacht:** sie zeigte nur die
+  zwei Attention-Bloecke und liess Flach-Zweig und Fusion weg, in denen laut Auslastungssonde 83 % der Parameter
+  sitzen. Deshalb ist der Schnitt (offener Punkt 1) nicht aus der Skizze ablesbar, und der Vorschlag des
+  Koordinators zum Gradientenfluss (offener Punkt 2, nur `points`) weicht von der Skizze ab.
+- **Abgrenzung:** g2-b32 bis g2-b34 sind zwei GANZE Netze (jeder Turm mit eigenem Token-Rumpf, Flach-Zweig und
+  Fusion, doppelte Inferenz). g2-b35 ist EIN Netz: S1 wird einmal gerechnet, nur S2 und S3 sind getrennt.
+- **Heutiger Aufbau, auf den S1/S2/S3 abgebildet werden muss (gelesen `engine/py/neural_net.py`):** Token-Rumpf
+  (`EntityCellTrunk`, :2333, Einbettung, zwei Attention-Bloecke, LN) und Flach-Zweig (`flat_branch`, :1862) laufen
+  nebeneinander, werden verkettet und gehen durch die Fusion (`fusion`, :1868, zwei Schichten zu 512); ALLE Koepfe
+  sitzen auf dem Fusions-Ausgang. Parameter laut Auslastungssonde (dort gemessen, hier nicht nachgerechnet): Fusion
+  63 %, Flach-Zweig 20 %, Token-Rumpf 1,9 %.
+- **Fest (Nutzer):** S1 geteilt und traegt den `points`-Kopf; S2 traegt die Policy; S3 traegt den Wert (Margin-Kopf,
+  dazu die A1-Rundenbloecke, HERLEITUNG aus dem Bestand); `opp_points` entfaellt. Die Engine verlangt den Ausgang
+  nicht zwingend (`opp_head_index` ist `Option`, `engine/src/net.rs:272`); welche Knoepfe ihn lesen (Treffer in
+  `net_mcts.rs`, `shaping.rs`, `self_play.rs`), ist VOR dem Bau zu pruefen, ebenso ob die Specs der Linie ihn nutzen.
+- **Die drei Bauform-Punkte (alle vom Nutzer entschieden, 2026-12-04):**
+  1. **Schnitt: ENTSCHIEDEN (Nutzer 2026-12-04: *"dein vorschlag"*).** S1 = Token-Rumpf plus Flach-Zweig (alles vor
+     der Fusion), `points`-Kopf auf der Verkettung; S2 und S3 = je eine eigene Fusion mit ihren Koepfen. Die Fusion
+     ist der groesste Block und der, in dem laut Sonde die Breite waechst; teilt man sie, bleibt fuer die Tuerme
+     wenig Eigenes.
+  2. **Welche Verluste erreichen S1?** (a) nur `points` (Tuerme mit abgeschnittenem Gradienten): S1 lernt, wie
+     Punkte entstehen, und kann danach eingefroren werden; S2 und S3 sind dann voellig unabhaengig trainierbar
+     (eigene Epochenzahl, eigenes Rezept), Policy zieht den Wert nicht mehr mit. Risiko: eine Basis, die nur an
+     Punkten lernt, traegt vielleicht nicht alles, was die Policy braucht. (b) alle drei Verluste: mehr Signal fuer
+     S1, aber die Kopplung ueber die Epochen bleibt in abgeschwaechter Form. (c) `points` und Policy
+     erreichen S1, der Wert-Turm liest S1 mit abgeschnittenem Gradienten: die Seite, die lange trainiert werden will
+     und nicht ueberanpasst, formt die Basis; die Seite, die auswendig lernt, kann nichts in die Basis schreiben und
+     wird danach auf der fertigen, eingefrorenen Basis kurz trainiert (eigene Epochenzahl, eigene Maske). Risiko:
+     der Wert bekommt Merkmale, die nicht fuer ihn geformt sind (HERLEITUNG, ungemessen). Frueherer Vorschlag des
+     Koordinators war (a); Empfehlung seit der Rueckfrage des Nutzers vom 2026-12-04 ist (c), mit dem Oeffnen des
+     Wert-Gradienten (b, mit Partie-Maske) als Rueckfall, wenn der Wert-Turm offline gegen g2-b25sN Epoche 2
+     "schlechter" ist.
+     **ENTSCHIEDEN (Nutzer 2026-12-04: *"points + Policy"*): Variante (c).** Der Rueckfall (b) ist Vorschlag des
+     Koordinators und braucht, falls er eintritt, einen eigenen Nutzer-Entscheid.
+  3. **Start: ENTSCHIEDEN (Nutzer 2026-12-04: *"warmstart aus g1-b58 ist ok"*).** Warmstart aus g1-b58: S1 uebernimmt Token-Rumpf und Flach-Zweig, S2 und S3 starten als zwei
+     Kopien seiner Fusion mit den jeweiligen Koepfen (das Netz rechnet beim Start dasselbe wie g1-b58), der
+     `points`-Kopf auf S1 startet neu. Kaltstart waere eine andere, teurere Frage.
+
+## par.4 Entscheidungsmetrik
+
+- **Entscheidungsmetrik (vor dem Lauf, gilt fuer jede Bauform):** Stufe 1 offline wie bei den Tuermen: Policy gegen
+  g2-b25sN Epoche 7, Brier R3-R5 gegen g2-b25sN Epoche 2 (Tessa-Val-Satz, gepaart, je Runde berichtet), dazu der
+  Verlauf ueber die Epochen. Stufe 2 Arena nur, wenn mindestens ein Turm "besser" und der andere nicht "schlechter"
+  ist (Definitionen in par.6): gegen g2-b28sN (g2-b34 als zweiter Gegner entfaellt mit der Streichung, par.6); feste
+  200 Paare, je Runde ausgewertet. Mitberichtet: Inferenzkosten je Blatt gegen das Einzelnetz.
+
+## par.5 Bau und Reihenfolge
+
+- **Vorhandene Bausteine (2026-12-04 geschrieben, NICHT kompiliert, getestet oder gegengelesen):** einzeln
+  abschaltbare Verluste in `train.py` (`--policy-weight`, `--opp-points-weight`, dazu `--value-weight`,
+  `--points-weight`), Partie-Maske (`--margin-value-subsample-unit game`), native Inferenz fuer das zusammengesetzte
+  Netz von g2-b30 (deckt die Bauform von g2-b35 NICHT ab).
+- **Reihenfolge:** die Entscheide par.3 liegen vor; Bau, dann g2-b31 vor dem Wert-Turm (wegen der Maske).
+- **BAU GESCHRIEBEN 2026-12-04 (Subagent; NICHT ausgefuehrt, kein Test gelaufen, vom Koordinator nur `forward`
+  und das Rezept gegengelesen):** Netzklasse `MosaicEntityTowersNet` (`engine/py/entity_towers_net.py:53`): S3
+  liest `base.detach()` (:121), `points` liest `base` (:126), Policy ueber `fusion` (:120); Einfrieren
+  `freeze_base_and_policy` (:177), eingefrorene Module bleiben im eval-Modus (:202). Warmstart
+  `load_towers_from_joint` (:272). Training: `train.py` mit `--entity-architecture joint|towers` und
+  `--towers-phase 1|2`; Rezept `models/entity_g2_b35.recipe.json` (Klassen `phase1`, `phase2_row`, `phase2_game`);
+  Kette `tools/chains/entity_g2_b35.ps1` (Schritte train1, eval1, train2, eval2); Export
+  `tools/export_towers_onnx.py`; Paritaet `tools/probes/towers_parity.py`; Tests
+  `tools/tests/test_entity_towers_net.py`. Versionen `g2-b35sN_p1`, `_p2row`, `_p2game`.
+  - **Kopf-Zuordnung (Bericht des Subagenten):** S1 = Token-Rumpf, Flach-Zweig, `points` (samt `points_dist`);
+    S2 = `fusion`, `policy_head`; S3 = `value_fusion`, `value_head` (Margin), `margin_round_heads`. `opp_points`
+    entfaellt. **OFFEN: Mondkopf** (keinem Turm zugeordnet, der Konstruktor lehnt ihn ab, :69).
+  - **`opp_points` in der Engine (Bericht des Subagenten, vom Koordinator NICHT nachgelesen):** Pflicht-Ausgaenge
+    sind policy, value, points; der Ausgang ist optional, und alle Leser sind bei Gewicht 0 aus; die Spec von
+    g2-b28s1 setzt die betreffenden Gewichte auf 0. Ob tract das ONNX laedt, ist UNGEPRUEFT.
+  - **Freigabe der Laeufe ENTSCHIEDEN 2026-12-04 (Nutzer):** g2-b35 (Phase 1 und 2) und die Folgearme (g2-b36 bis
+    g2-b39, g2-b11, g2-b12) taktet der Koordinator selbststaendig ein, ohne auf weitere Entscheide zu warten
+    ("alles vorregistriert und sollte auch ohne meine Entscheide fahrbar sein"). Die Wahl der Basis-Epoche fuer
+    Phase 2 trifft der Koordinator nach der registrierten Regel und traegt sie mit Zahlen hier ein. Was ein Arm vor
+    dem Lauf noch an Festlegung braucht (Startwert und Leseregel der selbstregelnden Gewichte), wird VOR dem Lauf
+    hier nachgetragen, nicht danach.
+  - **Phase-2-Epochenzahl ENTSCHIEDEN 2026-12-04:** der Nutzer hat sie dem Koordinator ueberlassen ("Epochen nach
+    deinem Ermessen"). Festgelegt: 8 Epochen mit Epochen-Checkpoints, gelesen wird JE EPOCHE. Die 8 sind damit eine
+    Obergrenze des Verlaufs, kein Arbeitspunkt; Begruendung: gleiche Laenge wie g2-b25, dessen Brier-Minimum im
+    Trainings-Val bei Epoche 1 liegt (`epoch_history` im Manifest von g2-b25s1, Seed 1, eigener Val-Split, ein
+    Lauf), so dass ein Minimum des Wert-Turms innerhalb des Fensters sichtbar wird. Liegt das Minimum bei Epoche 8,
+    ist der Lauf zu kurz und wird so berichtet, nicht still verlaengert.
+  - **Festlegungen des Subagenten, nicht vom Nutzer entschieden:** Phase 2 mit 8 Epochen (wie g2-b25, siehe den
+    Entscheid darueber); Phase 1
+    mit Wertgewicht 0 (S3 ruht bis auf die BatchNorm-Laufstatistik der Wert-Fusion, HERLEITUNG); `--weight-average`
+    in Phase 2 verboten. Bezuege der Offline-Auswertung: Phase 1 gegen g2-b25sN Epoche 7, Phase 2 gegen g2-b25sN
+    Epoche 2, auf `data/window_entity_g1_k12_val.txt`.
+  - **Bekannte Grenzen:** Arenen nur ueber tract auf beiden Seiten (die native Inferenz ist fuer diese Bauform
+    nicht gebaut); A1 (`round_block_probe.py`) bricht bei Masken-Einheit `game` ab; `export_onnx.py` kann einen
+    Tuerme-Checkpoint nicht laden (dafuer `export_towers_onnx.py`). Kosten laut Subagent (HERLEITUNG, ungemessen):
+    rund 3,73 statt 2,24 Mio. Parameter, Inferenz rund +38 %.
+- **Native Inferenz fuer das Tuerme-Netz: GESCHRIEBEN 2026-12-04 (Subagent; NICHT kompiliert, kein Test
+  gelaufen, vom Koordinator nicht gegengelesen; Nutzer: *"kuemmere dich um die Inferenz in der arena. Das ist noch
+  optimierbar"*):** `engine/src/entity_infer.rs` (`onnx_is_towers`, `towers_forward`: Basis einmal, dann beide
+  Fusionen, `points` von der Verkettung, Breite der Wert-Fusion aus den Tensorformen), Weiche in
+  `engine/src/net.rs`; `tools/probes/towers_parity.py` prueft jetzt "nativ gleich PyTorch" statt "native lehnt ab".
+  Der gemeinsame Code des Einzelnetz-Pfads ist dabei umgestellt (Zerlegung `shared_features` in `base_features`
+  plus Fusion, zusaetzlicher Parameter in `margin_forward`): der Bitvergleich des Einzelnetzes gegen den alten
+  Stand und die Anker-Invarianz stehen AUS und sind Bedingung, bevor irgendein Lauf das neue Wheel benutzt. Damit
+  ist die Grenze "Arenen nur ueber tract" oben nur noch bis zu dieser Abnahme gueltig; die Angabe
+  `"inferenzpfad": "nur tract"` in `tools/export_towers_onnx.py` ist nachzuziehen.
+- **Urspruenglicher Bauplan (zum Vergleich):** neue Netzklasse und Laden aus dem Checkpoint, Trainingspfad mit Verlusten je Teil,
+  Export, Paritaet; Inferenz zuerst ueber tract (liest jedes ONNX mit den ueblichen Ausgangsnamen, UNGEPRUEFT fuer
+  ein Netz ohne `opp_points`), ein nativer Pfad waere eine weitere Engine-Aenderung.
+
+**Abnahme des Baus, 2026-12-04 abends (ausgefuehrt, Maschine frei):** `python -m unittest` ueber
+test_entity_towers_net, test_train_manifest_flags, test_train_recipe, test_margin_dist_head, dazu die beiden
+Sonden-Tests: 133 von 133 gruen (im Export-Test fehlte `dynamo=False`, berichtigt). `cargo test --release`: 983
+bestanden, 0 fehlgeschlagen, darin die neuen Tuerme-Tests der nativen Inferenz. Wheel neu gebaut; Bitvergleich des
+Einzelnetz-Pfads alt gegen neu BITGLEICH (g2-b28s1, g2-b25s1, g1-b58, je 64 Zustaende,
+`tools/probes/native_bit_snapshot.py`); Anker-Invarianz Drift-Modus GRUEN (1.763 Schritte). Damit ist die Bedingung
+aus dem Absatz "Native Inferenz fuer das Tuerme-Netz" fuer den BESTANDSPFAD erfuellt. NICHT geprueft, weil es noch
+keinen trainierten Tuerme-Stand gibt: `towers_parity.py` (PyTorch gegen tract und nativ), Export, tract-Laden.
+
+## par.5b Breite des Wert-Turms: g2-b36, g2-b37, g2-b38 (registriert 2026-12-04, VOR dem Bau)
+
+Nutzer 2026-12-04: *"Wuerde ein kleinerer Kopf nicht in die selbe kerbe des generalisierens schlagen und das
+auswendig lernen minimieren?"*, auf den Vorschlag des Koordinators hin: *"Ja mach das"*.
+
+- **Frage:** bremst ein schmalerer Wert-Turm das Auswendiglernen der Trainingspartien, ohne dass der Wert das
+  verliert, was er lernen soll? Im gemeinsamen Netz war das nicht pruefbar, weil die Fusion (63 % der Parameter laut
+  Auslastungssonde) Policy und Wert gemeinsam dient; bei g2-b35 hat der Wert eine eigene Fusion.
+- **Arme (alle Phase 2 auf der eingefrorenen Basis von `g2-b35sN_p1`, je 2 Seeds, Rezept sonst wie `phase2_row`):**
+
+| Arm | Wert-Fusion | Start von S3 |
+|---|---|---|
+| g2-b35 `_p2row` (Bezug) | 512 / 512 | Kopie der Fusion von g1-b58 (warm) |
+| g2-b36 | 512 / 512 | KALT (Kontrolle fuer den Start) |
+| g2-b37 | 256 / 256 | kalt |
+| g2-b38 | 128 / 128 | kalt |
+
+- **Warum die Kontrolle g2-b36:** ein schmaler Turm kann nicht als Kopie der Fusion von g1-b58 starten. Ohne
+  g2-b36 waeren Breite und Start vermengt. g2-b36 gegen `_p2row` misst den Start, g2-b37/b38 gegen g2-b36 die
+  Breite. Der Wertkopf und die A1-Rundenbloecke starten in allen drei Armen ebenfalls kalt (ihre Eingangsbreite
+  haengt an der Fusion; fuer g2-b36 HERLEITUNG, beim Bau festzulegen und hier nachzutragen).
+- **Entscheidungsmetrik (vor dem Lauf):** (1) Brier R3-R5 auf dem Tessa-Val-Satz je Epoche, gepaart mit
+  Datei-Bootstrap, je Runde berichtet; "besser"/"schlechter" nach par.6, Bezug g2-b36 an derselben Epoche und am
+  jeweils besten Stand. (2) Verfall: Differenz Brier Epoche 8 minus bester Stand, je Arm. (3) Train/Val-Luecke nach
+  dem Verfahren des Train/Val-Brier-Tests (`PREREG_entity_g2_lambda_sweep.md`). Die Hypothese ist gestuetzt, wenn
+  ein schmaler Arm in beiden Seeds die Luecke und den Verfall gegen g2-b36 verkleinert und am besten Stand nicht
+  "schlechter" ist. Arena nur fuer einen Arm, der das erfuellt, nach par.4 Stufe 2.
+- **Verhaeltnis zu g2-b31:** die Partie-Maske greift an, wie oft dieselbe Partie gesehen wird; die Breite daran,
+  wie viel sich der Turm merken kann. Beides kann zugleich tragen; die Kombination ist ein eigener Arm und hier
+  NICHT registriert.
+- **Epochenzahl:** 8 wie `phase2_row` (vom Nutzer am 2026-12-04 dem Koordinator ueberlassen, par.5); ob ein kalt
+  gestarteter Turm mehr braucht, zeigt der Verlauf (kein Minimum bis Epoche 8 = Lauf zu kurz, wird dann berichtet,
+  nicht still verlaengert).
+- **BAU GESCHRIEBEN 2026-12-04 (Subagent; NICHT ausgefuehrt, kein Test gelaufen, vom Koordinator nicht
+  gegengelesen):** Flags `--towers-value-width` (ungesetzt = 512) und `--towers-value-init copy|cold` in `train.py`;
+  die Breite steht im Checkpoint und wird beim Laden daraus gelesen (`engine/py/entity_towers_net.py`,
+  `towers_value_width_from_checkpoint`). Rezeptklassen `phase2_cold512` (g2-b36), `phase2_w256` (g2-b37),
+  `phase2_w128` (g2-b38) in `models/entity_g2_b35.recipe.json`; Kette `tools/chains/entity_g2_b35.ps1` mit
+  `-Arm b35|b36|b37|b38`, Versionen `g2-b3XsN`.
+  - **Festlegung Kaltstart (alle drei Arme, auch g2-b36):** `cold` verwirft Wert-Fusion, Wertkopf, Rundenbloecke
+    und die BatchNorm-Statistik der Wert-Fusion aus dem Phase-1-Stand; S1, S2 und der `points`-Kopf kommen aus
+    `g2-b35sN_p1` an der gewaehlten Epoche.
+  - **Parameter der Wert-Seite (HERLEITUNG des Subagenten, ungemessen):** 512: 1,45 Mio.; 256: 0,66 Mio.;
+    128: 0,32 Mio.
+  - **Luecke in der Kette:** `eval2` vergleicht gegen g2-b25sN Epoche 2; der gepaarte Vergleich gegen g2-b36,
+    den die Entscheidungsmetrik oben verlangt, laeuft ausserhalb der Kette und ist noch zu bauen oder von Hand zu
+    fahren.
+  - **Rundenbloecke (A1):** in Phase 2 nicht mittrainiert (`train.py` verbietet `--margin-round-blocks` zusammen
+    mit `--load`, Bericht des Subagenten); A1 bleibt ein Nachtrainings-Schritt wie bei den anderen Armen.
+  - **Neu als Pflicht in Phase 2:** der `points`-Kopf muss aus dem geladenen Stand kommen (auch bei `copy`).
+  - UNGEPRUEFT: ob tract ein Netz mit schmalem Wert-Turm laedt.
+
+**g2-b11 in der Tuerme-Bauform: kleinerer Wertkopf (Nutzer 2026-12-04: *"Ich denk wir haben auch noch einen ast
+registriert fuer einen kleineren value head. Nummer kannst dann weiter verwenden fuer den vergleich in der 2 tuerme
+Architektur"*; registriert VOR Bau und Lauf):**
+- **Herkunft:** g2-b11 war als "kleinerer Kopf 512 -> 32 -> 111" am gemeinsamen Netz registriert
+  (`PREREG_entity_search_generations.md` par.6c Punkt 2, g2-Fenster Armtabelle) und ist nie gebaut oder gelaufen. Die
+  Nummer bleibt, die Bauform wechselt auf das Tuerme-Netz; am gemeinsamen Netz laeuft g2-b11 nicht mehr.
+- **Arm:** Phase 2 auf `g2-b35sN_p1`, Wert-Fusion 512, versteckte Schicht des Wert-Hauptkopfs 32 statt 64 (Ausgang
+  111 unveraendert), Wert-Seite kalt gestartet. Abgrenzung zu g2-b36 bis g2-b38: dort aendert sich die Breite der
+  Wert-FUSION, hier die des KOPFS darauf. Anlass bleibt der Befund der Auslastungssonde (rund ein Drittel der 64
+  Einheiten im Wertkopf tot, `PREREG_entity_capacity_probe.md` par.1 Regel 1).
+- **Bezug und Leseregel:** wie par.5b, gepaart gegen g2-b36 (512 kalt, Kopf 64; einzige Aenderung ist die
+  Kopfbreite), 2 Seeds, dieselben Definitionen "besser" / "schlechter". Ist g2-b11 am besten Stand in beiden Seeds
+  nicht "schlechter", war der Kopf zu gross; verkleinert er zusaetzlich Train/Val-Luecke und Verfall, stuetzt das die
+  Lesart "Kapazitaet des Wert-Wegs treibt das Auswendiglernen".
+- **Festlegung des Koordinators (kein Nutzer-Wortlaut):** Kaltstart und Bezug g2-b36 statt `_p2row`, weil ein
+  schmalerer Kopf die Gewichte aus g1-b58 nicht uebernehmen kann und der Vergleich sonst warm gegen kalt mischte.
+- **Bau:** ein Knopf fuer die Kopfbreite im Tuerme-Netz fehlt in `train.py` (Grep nach `value_hidden` dort ohne
+  Treffer, 2026-12-04; `engine/py/entity_towers_net.py` kennt den Parameter `value_hidden`). Nicht gebaut. Die
+  Rundenbloecke haben dieselbe versteckte Breite und werden in Phase 2 nicht mittrainiert (oben); ob sie beim spaeteren
+  A1-Schritt 32 oder 64 bekommen, wird beim Bau festgelegt und hier nachgetragen.
+
+**Hilfskoepfe an der geteilten Basis: g2-b12 (ohne `points`) und g2-b39 (mit `opp_points`) (Nutzer 2026-12-04:
+*"Auch dafuer gibt es bereits eine registrierte b Nummer. Ich wuerd zusaetzlich noch den opp Kopf als Untersuchung in
+einem extra ast registrieren. Er dockt auch an geteilten block an, wie der point head. Hintergedanke ist dass das netz
+lernt wie die gegnerpunkte funktionieren. Aber nur im Training."*; registriert VOR Bau und Lauf):**
+- **Ausgangslage (gelesen 2026-12-04):** `points` und `opp_points` sind im Netz parallele Koepfe, die der Wertkopf
+  nicht liest (`engine/py/neural_net.py:2142-2197`); die Suche liest sie nur bei `MOSAIC_POINTS_UTILITY_W` > 0
+  (Standard 0, `engine/src/net_mcts.rs:283`, `:3948`) oder `score_utility_c` != 0 (`net_mcts.rs:4184`; Spec
+  `models/g2-b28s1.spec.json` setzt 0,0). Im Spiel der g2-Arenen sind beide ungenutzt, sie wirken nur ueber den
+  Gradienten im Training. UNGEPRUEFT: ob Anzeige, Server oder Auswertungswerkzeuge die Prognosen lesen.
+- **g2-b12, Herkunft:** registriert als "Abbau der Punkte-Koepfe (M6), tragen die Punkte-Koepfe noch?"
+  (`PREREG_entity_value_target.md` Schluss, g2-Fenster Armtabelle), nie gebaut oder gelaufen. Die Nummer bleibt, die
+  Bauform wechselt auf das Tuerme-Netz. **Arm:** g2-b35 mit `points`-Gewicht 0 in Phase 1 (die Basis lernt nur an
+  der Policy), Phase 2 unveraendert wie `_p2row`. Frage: braucht die geteilte Basis den `points`-Kopf?
+- **g2-b39 (neue Nummer; Grep nach g2-b39 ueber `evaluations/`, `docs/`, `tools/`, `models/` ohne Treffer):** g2-b35,
+  dazu ein `opp_points`-Kopf an der geteilten Basis, gleiche Andockstelle und Bauform wie `points`; er traegt in
+  Phase 1 Verlust in die Basis und ist in Phase 2 mit der Basis eingefroren. NUR IM TRAINING: der Export schreibt
+  keinen Ausgang `opp_points`, die Inferenz rechnet den Kopf nicht, die Suche liest ihn nicht. Frage: wird die Basis
+  besser, wenn sie auch die Gegnerpunkte vorhersagen muss? Verlustgewicht und Ziel wie im gemeinsamen Rezept von
+  g2-b25 (Wert beim Bau aus dem Rezept lesen und hier nachtragen; ungeprueft).
+- **Bezug und Leseregel (beide Arme, je 2 Seeds, gepaart gegen g2-b35sN auf dem Val-Satz mit Datei-Bootstrap,
+  Definitionen "besser" / "schlechter" wie par.6):** gelesen werden (1) `policy_val_loss` am Policy-besten Stand der
+  Phase 1 und (2) Brier R3-R5 des Wert-Turms am besten Stand der Phase 2 (`_p2row`), dazu je Runde berichtet.
+  - g2-b12: in keinem der beiden Masse "schlechter" bei beiden Seeds = `points` traegt nicht und kann aus der Basis
+    entfallen (Nutzer-Entscheid, kein Automatismus); in einem Mass "schlechter" bei beiden Seeds = `points` bleibt.
+  - g2-b39: in mindestens einem Mass "besser" und in keinem "schlechter", bei beiden Seeds = `opp_points` wird
+    Kandidat fuer die Basis (Nutzer-Entscheid); sonst bleibt g2-b35 ohne den Kopf.
+  - Ungleiche Aussage der Seeds = "nicht entschieden". Eine Arena gibt es fuer diese Arme nur auf eigene Anweisung.
+- **Bau:** nichts gebaut. g2-b12 braucht nur einen Rezept-Eintrag (`points_weight` 0 in Phase 1; ungeprueft, ob
+  Phase 2 dann am Pflichtpunkt "`points`-Kopf muss aus dem geladenen Stand kommen" haengt). g2-b39 braucht den Kopf in
+  `engine/py/entity_towers_net.py`, das Verlustgewicht in Phase 1 und einen Export ohne den Ausgang.
+- **Reihenfolge:** beide NACH g2-b35 (sie aendern genau einen Punkt gegen dessen Phase 1).
+- **Verlustgewichte der Hilfskoepfe werden selbst eingestellt (Nutzer 2026-12-04: *"Das verlustgewicht des point und
+  opp heads werden wir autotunen. Keine handgesetzten Werte wo auch immer moeglich."*).** Das ersetzt den Satz oben
+  "Verlustgewicht ... wie im gemeinsamen Rezept von g2-b25" und gilt fuer `points` in g2-b35 wie fuer `opp_points` in
+  g2-b39. **Methode ENTSCHIEDEN (Nutzer 2026-12-04: *"Wir probieren es zunaechst mit kendall und danach mit
+  gradientennormen."*): zuerst die Unsicherheits-Gewichtung, danach das Angleichen der Gradientennormen.**
+  Praezisierung des Grundsatzes (Nutzer, selber Tag): *"handgesetzt ist ok wenn es eine Messung bzw. Einen sweep dazu
+  gab"*; ein Gewicht aus einem Sweep ist also zulaessig. Vorgeschichte: vorhanden ist nur die Unsicherheits-Gewichtung
+  (`engine/py/loss_weighting.py`, `--loss-weighting uncertainty_heads`), und die hat am gemeinsamen Netz NICHT
+  getragen (`PREREG_entity_value_target.md` par.10.32: Punkte-Gewicht lief von 0,5 auf 7,03 in 4 Epochen, Wert-Brier
+  R4/R5 und Policy schlechter; Lesart dort: die Methode vergleicht Verlustbetraege verschiedener Einheiten). Dort als
+  einheitenfreie Ausweichform genannt, aber nicht gebaut: Angleichen der Gradientennormen an der geteilten Basis.
+  Nichts gebaut. Beim Bau zu klaeren und VOR dem Lauf hier nachzutragen: `train.py` laesst die selbstregelnden
+  Gewichte bisher nur ohne abweichende Rollengewichte zu (`train.py:520`), Phase 1 hat aber Wertgewicht 0; der
+  Startwert des gelernten Gewichts (bisher aus dem Handgewicht); woran "traegt" gelesen wird (Vorschlag des
+  Koordinators: dieselben zwei Masse wie bei g2-b12 / g2-b39, dazu der Verlauf des gelernten Gewichts je Epoche, damit
+  ein Weglaufen wie in par.10.32 sichtbar wird). Die Gradientennormen folgen nach dem Kendall-Ergebnis.
+
+## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
+
+Der Absatz steht als Beleg. Weiter gueltig sind daraus nur die Definitionen "besser" und "schlechter" je Turm
+(Stufe 1), auf die par.4 verweist ("Definitionen im Absatz der Tuerme" meint diesen Abschnitt).
+
+**GESTRICHEN (Nutzer 2026-12-04: *"Ja, streichen"*): g2-b32, g2-b33 und g2-b34 werden nicht gebaut und nicht gefahren. Der Koordinator hatte den Auftrag als "zwei ganze Netze" gelesen; gemeint war der Bau mit geteilter Basis, also g2-b35. Die Kennungen bleiben vergeben. Der Absatz unten steht nur noch als Beleg; die Definitionen "besser" und "schlechter" je Turm darin gelten fuer g2-b35 weiter.**
+
+**Zwei eigens trainierte Tuerme: g2-b32 (Akteur), g2-b33 (Kritiker), g2-b34 (beide zusammen) (Nutzer 2026-12-04:
+*"registriere einen eigenen arm fuer zwei eigens trainierte tuerme. spielt dann vermutlich mit b31 zusammen. und wir
+haben mehr moeglichkeiten policy und value getrennt voneinander zu optimieren. waere meiner einschaetzung nach der
+saubere weg"*; registriert VOR dem Bau und VOR jedem Lauf):**
+- **Anlass:** Policy und Wert wollen verschiedene Trainingslaengen (Policy-Minimum in allen 10 Sweep-Laeufen Epoche 7,
+  Wert-Minimum Epoche 1 bis 2), und kein Knopf am gemeinsamen Netz hat das aufgeloest (lambda-Sweep, g2-b10/g2-b26).
+  g2-b30 setzt zwei gemeinsam trainierte Netze zusammen und ist deshalb nur eine untere Schranke (Lesegrenze dort).
+- **Vorbefund, der dagegen spricht (gelesen im Sitzungsgedaechtnis, Eintrag vom 2026-07-15; die dort genannte Quelle
+  `evaluations/stage2_investigation.md` liegt nicht mehr im Baum, die Zahlen sind also NICHT an der Primaerquelle
+  geprueft):** auf dem damaligen flachen Netz (Kaltstart,
+  tanh-Wert, MC-Ziel) war ein Rumpf, der nur den Wertverlust sah, SCHLECHTER als der gemeinsam trainierte (Val-R2
+  0,19 gegen 0,27-0,34). Andere Architektur, anderes Ziel, Kaltstart; uebertragbar ist das nicht, aber es ist der
+  Grund, warum der Kritiker hier zuerst offline gegen sein gemeinsam trainiertes Gegenstueck antreten muss.
+- **Tuerme (Festlegungen des Koordinators, vom Nutzer zu bestaetigen):** beide in voller Breite des Entity-Netzes,
+  beide mit Warmstart von g1-b58 wie g2-b25 (kein Kaltstart), Fenster, Cache, lr und 8 Epochen wie g2-b25.
+  "Eigens trainiert" heisst: der Rumpf sieht nur den Verlust seiner Rolle.
+  - **g2-b32 Akteur:** Policy-Verlust wie g2-b25; Wert, `points`, `opp_points` mit Gewicht 0. Epoche nach
+    `policy_val_loss`.
+  - **g2-b33 Kritiker:** Wert (Margin-Kopf, lambda 0,3), `points`, `opp_points` wie g2-b25; Policy mit Gewicht 0.
+    Wert-Maske: die Partie-Maske von g2-b31, falls dort Lesung 1 und 2 erfuellt sind, sonst die Zeilen-Maske wie
+    bisher. Deshalb laeuft g2-b33 NACH g2-b31. Epoche nach dem Brier R3-R5 auf dem Tessa-Val-Satz; danach A1.
+  - **g2-b34:** `policy` von g2-b32sN, alle anderen Ausgaenge von g2-b33sN (mit A1), Export und Paritaet wie g2-b30.
+- **Stufe 1, offline, je Turm gegen sein gemeinsam trainiertes Gegenstueck (Tessa-Val-Satz, 150 Dateien, gepaart
+  mit Datei-Bootstrap, je Seed, je Runde berichtet):**
+  1. Akteur: `policy_val_loss` von g2-b32 an seiner besten Epoche gegen g2-b25sN Epoche 7. "Besser": KI ohne Null
+     in beiden Seeds. Die Policy steht bisher nur gepoolt zur Verfuegung (`policy_val_loss_pooled`); je Runde wird
+     sie berichtet, sobald das Auswertewerkzeug sie ausgibt (Bau, mit dem Knopf zusammen).
+  2. Kritiker: Brier R3-R5 von g2-b33 an seiner besten Epoche gegen g2-b25sN Epoche 2 (der Stand von g2-b28), R1 und
+     R2 mitberichtet. "Besser": in beiden Seeds in mindestens zwei der drei Runden signifikant besser, in keiner
+     schlechter. "Schlechter": in beiden Seeds in mindestens zwei der drei Runden signifikant schlechter.
+  3. Dazu der Verlauf: haelt der Kritiker seinen Brier ueber die Epochen (Anstieg Minimum bis Epoche 8 gegen den von
+     g2-b25), und wo liegt das Policy-Minimum des Akteurs.
+- **Stufe 2, Arena, nur wenn Stufe 1 sie traegt:** ist mindestens ein Turm "besser" und der andere nicht
+  "schlechter", wird g2-b34 gebaut und spielt je Seed zwei gespiegelte Arenen in der Bauform von g2-b30 (feste 200
+  Paare, @400, c_puct 1,5, Blockgroesse 5, Basis-Seed 20263101, tract auf beiden Seiten): (1) A = g2-b28sN, (2) A =
+  g2-b30sN. Entscheidungsmetrik: gepoolte Margin B minus A ueber 80 Bloecke, z >= 2 traegt, z <= -2 verliert;
+  ausgewertet je Runde (`tools/probes/arena_round_breakdown.py`) und mit den sechs Standard-Kennzahlen.
+  Ist kein Turm "besser", gibt es keine Arena: getrenntes Training bringt dann je Turm nichts ueber g2-b30 hinaus.
+  Ist der Kritiker "schlechter" und der Akteur "besser", wird statt g2-b33 der Kritiker von g2-b30 (g2-b28sN)
+  eingesetzt und das im Artefakt vermerkt.
+- **Lesung:** traegt g2-b34 gegen g2-b28, sind zwei Tuerme der Kandidat fuer den g3-Erzeuger (Nutzer-Entscheid, dazu
+  der Fortschritts-Lauf gegen g1-b58 und die Kostenfrage der doppelten Inferenz). Traegt es gegen g2-b30, aber nicht
+  gegen g2-b28, hilft das getrennte Training, reicht aber nicht. Die Breite je Turm ist eine Folgefrage nach der
+  rollenbezogenen Auslastungssonde.
+- **Kosten (HERLEITUNG):** vier Trainings zu je rund 3.000-3.150 s (Sweep-Laeufe), zwei A1 zu je rund 650-700 s; je
+  Arena rund 10.000 s (hochgerechnet aus den ersten 4 Bloecken der laufenden g2-b30-Arena, rund 255 s je Block,
+  KEINE Planungsgroesse, bis die Arena fertig ist), also bis zu vier Arenen.
+- **Bau:** Knopf fuer die Verlustgewichte in `train.py` (Policy-Gewicht neu; ob `--value-weight 0` und
+  `--points-weight 0` heute schon sauber wirken, ist UNGEPRUEFT), Eintrag in Manifest und Resume-Fingerabdruck,
+  Rezeptklassen, Test, dass der stillgelegte Verlust keinen Gradienten in den Rumpf schickt. Keine Engine-Aenderung.
+  Reihenfolge: g2-b31, dann g2-b32 und g2-b33, dann g2-b34. Bau und Lauf erst auf Anweisung des Nutzers.

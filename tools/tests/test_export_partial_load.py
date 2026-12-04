@@ -68,7 +68,10 @@ class LoadStateChecked(unittest.TestCase):
     def test_error_is_an_exception_for_the_train_autoexport(self):
         self.assertTrue(issubclass(PartialLoadError, Exception))
         text = (REPO / "train.py").read_text(encoding="utf-8")
-        auto = text[text.index("from export_onnx import export"):]
+        # Der Auto-Export holt seinen Exporter seit g2-b35 ueber `_onnx_exporter` (gemeinsames
+        # Netz oder Tuerme); die Fangstelle steht direkt hinter dem ersten Aufruf.
+        self.assertIn("from export_onnx import export", text)
+        auto = text[text.index("        export = _onnx_exporter(towers)"):]
         self.assertIn("except Exception as e:", auto[:400])
 
     def test_export_default_is_strict(self):

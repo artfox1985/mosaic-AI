@@ -1,0 +1,100 @@
+# g2-b35: geteilte Basis plus Policy- und Wert-Turm (evaluations/PREREG_entity_shared_base_towers.md par.3/par.4;
+# Rezept models/entity_g2_b35.recipe.json, Netz engine/py/entity_towers_net.py). Je Seed vier Schritte, einzeln startbar:
+#   -Step train1  Phase 1: S1 + S2 + points ab g1-b58 (Wertgewicht 0), 8 Epochen, je Epoche ein Checkpoint
+#                 models/alphazero_g2-b35sN_p1_epE.pth
+#   -Step eval1   Offline-Auswertung Phase 1 (par.4 Stufe 1, Policy): alle Phase-1-Epochen gegen g2-b25sN Epoche 7 auf dem
+#                 Tessa-Val-Satz (tools/checkpoint_val_eval.py, gepaart mit Datei-Bootstrap, je Runde)
+#   -Step train2  Phase 2: nur S3 auf der eingefrorenen Basis, Start = Phase-1-Epoche -BaseEpoch (Pflicht; die Wahl der
+#                 Epoche gehoert NICHT in die Kette), Wert-Maske -Mask row|game, 8 Epochen, je Epoche ein Checkpoint
+#                 models/alphazero_g2-b35sN_p2<mask>_epE.pth
+#   -Step eval2   Offline-Auswertung Phase 2 (par.4 Stufe 1, Brier R3-R5): alle Phase-2-Epochen gegen g2-b25sN Epoche 2
+# Epochenwahl, Export (tools/export_towers_onnx.py), Paritaet (tools/probes/towers_parity.py), A1 und Arenen sind NICHT Teil
+# dieser Kette. Ein Schritt, dessen Ergebnis schon liegt (End-Checkpoint bzw. Artefakt), bricht ab statt zu
+# ueberschreiben; ein abgebrochenes Training mit Zwischenstand wird mit --resume fortgesetzt.
+# Laeuft EXKLUSIV (GPU und CPU; CLAUDE.md "Messungen laufen EXKLUSIV").
+# Start im Terminal-Tab, ohne Pipe und ohne Umleitung, z.B.:
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train1
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Mask row
+# Breiten-Arme (par.5b): -Arm b36|b37|b38 (Default b35 = Bestand) mit -Step train2 bzw. eval2. Phase 2 auf der
+# eingefrorenen Basis g2-b35sN_p1_ep<BaseEpoch>, Wert-Turm KALT, Wert-Fusion 512 (b36), 256 (b37), 128 (b38),
+# Zeilen-Maske (Rezeptklassen phase2_cold512, phase2_w256, phase2_w128; -Mask game ist dort nicht vorgesehen).
+# Version g2-b3XsN, je Epoche models/alphazero_g2-b3XsN_epE.pth; eval2 gegen g2-b25sN Epoche 2 wie der Bestand.
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Arm b37
+param(
+    [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [Parameter(Mandatory = $true)][ValidateSet("train1", "eval1", "train2", "eval2")][string]$Step,
+    [ValidateSet("row", "game")][string]$Mask = "row",
+    [int]$BaseEpoch = 0,
+    [ValidateSet("b35", "b36", "b37", "b38")][string]$Arm = "b35"
+)
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..\..")
+$recipe = "models/entity_g2_b35.recipe.json"
+$valList = "data/window_entity_g1_k12_val.txt"
+$envFile = "tools/chains/entity_g2_tessa_val_eval_env.json"
+$p1 = "g2-b35s$($Seed)_p1"
+# Rezeptklasse und Version je Arm; b35 unveraendert (phase2_<Mask>, g2-b35sN_p2<Mask>).
+$widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128" }
+if ($Arm -eq "b35") {
+    $p2 = "g2-b35s$($Seed)_p2$Mask"
+    $p2Class = "phase2_$Mask"
+} else {
+    if ($Step -notin @("train2", "eval2")) { throw "-Arm $($Arm): nur -Step train2 oder eval2 (Phase 1 gehoert zu g2-b35)" }
+    if ($Mask -ne "row") { throw "-Arm $($Arm): nur Zeilen-Maske (Rezeptklasse $($widthArmClass[$Arm]), par.5b)" }
+    $p2 = "g2-$($Arm)s$($Seed)"
+    $p2Class = $widthArmClass[$Arm]
+}
+$t0 = Get-Date
+
+function Assert-Files([string[]]$files) {
+    foreach ($f in $files) { if (-not (Test-Path $f)) { throw "fehlt: $f" } }
+}
+
+function Invoke-Train([string]$name, [string]$class, [string[]]$extra) {
+    # Fertig heisst: der End-Checkpoint liegt (das Trainings-Manifest schreibt train.py schon beim Start,
+    # train.py:write_train_manifest vor dem Datenaufbau, es taugt darum nicht als Fertig-Marke).
+    if (Test-Path "models/alphazero_$name.pth") {
+        throw "$($name): End-Checkpoint liegt vor; Abbruch statt Ueberschreiben (anderen Namen waehlen oder Altlauf klaeren)"
+    }
+    $args2 = @("--recipe", $recipe, "--class", $class, "--name", $name, "--seed", "$Seed") + $extra
+    if (Test-Path "models/alphazero_$($name)_resume.pth") { $args2 += "--resume" }
+    Write-Host "=== $(Get-Date -Format s) Start $name (Klasse $class, Seed $Seed) $($extra -join ' ')"
+    python -X utf8 -u train.py @args2
+    if ($LASTEXITCODE -ne 0) { throw "Training $name fehlgeschlagen ($LASTEXITCODE); Kette haelt an" }
+}
+
+function Invoke-ValEval([string]$name, [string]$reference, [string]$out) {
+    if (Test-Path $out) { throw "Artefakt liegt vor: $out; Abbruch statt Ueberschreiben" }
+    $ckpts = @(Get-ChildItem "models/alphazero_$($name)_ep*.pth" | Sort-Object { [int]($_.BaseName -replace '^.*_ep', '') } |
+               ForEach-Object { "models/$($_.Name)" })
+    if ($ckpts.Count -eq 0) { throw "$($name): keine Epochen-Checkpoints" }
+    Write-Host "=== $(Get-Date -Format s) Val-Auswertung $name, $($ckpts.Count) Epochen, Bezug $reference"
+    python -X utf8 -u tools/checkpoint_val_eval.py --checkpoints $reference @ckpts --reference $reference --val-list $valList --train-manifest $envFile --device cuda --out $out
+    if ($LASTEXITCODE -ne 0) { throw "Val-Auswertung $name fehlgeschlagen ($LASTEXITCODE); Kette haelt an (nicht reparieren, melden)" }
+}
+
+switch ($Step) {
+    "train1" {
+        Assert-Files @($recipe, "models/alphazero_g1-b58.pth", "data/policy_carrier_manifest_entity_g2_pdose2000.json",
+                       "data/window_entity_g2.txt")
+        Invoke-Train $p1 "phase1" @()
+    }
+    "eval1" {
+        $ref = "models/alphazero_g2-b25s$($Seed)_p_ep7.pth"
+        Assert-Files @($valList, $envFile, $ref)
+        Invoke-ValEval $p1 $ref "evaluations/artifacts/towers_val_eval_$($p1).json"
+    }
+    "train2" {
+        if ($BaseEpoch -lt 1) { throw "-Step train2 braucht -BaseEpoch (gewaehlte Phase-1-Epoche, >= 1)" }
+        $base = "$($p1)_ep$BaseEpoch"
+        Assert-Files @($recipe, "models/alphazero_$base.pth", "data/policy_carrier_manifest_entity_g2_pdose2000.json",
+                       "data/window_entity_g2.txt")
+        Invoke-Train $p2 $p2Class @("--load", $base)
+    }
+    "eval2" {
+        $ref = "models/alphazero_g2-b25s$($Seed)_p_ep2.pth"
+        Assert-Files @($valList, $envFile, $ref)
+        Invoke-ValEval $p2 $ref "evaluations/artifacts/towers_val_eval_$($p2).json"
+    }
+}
+Write-Host ("=== {0} g2-{1} Seed {2} Schritt {3} fertig, {4:N0} s" -f (Get-Date -Format s), $Arm, $Seed, $Step, ((Get-Date) - $t0).TotalSeconds)

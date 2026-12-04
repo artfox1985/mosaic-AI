@@ -1,0 +1,176 @@
+"""Export eines Tuerme-Netzes (g2-b35, evaluations/PREREG_entity_shared_base_towers.md par.3/par.5)
+nach ONNX fuer die tract-Inferenz der Engine.
+
+Ein Graph mit den ueblichen Eingaengen `planes` und `state` und den Ausgaengen von
+`MosaicEntityTowersNet.output_names()`: policy, value, points, [points_dist],
+[value_wdl_logits], beim Margin-Kopf margin_logits/value_p/value_eu, bei A1 die Rundenausgaenge;
+KEIN `opp_points`, kein `moon`. Die Engine liest alle Ausgaenge per Name
+(`engine/src/net.rs` `output_core_indices`: policy, value, points Pflicht; `opp_points` optional,
+`detect_opp_head` gibt dann None).
+
+Inferenzpfad NUR tract. Das Netz steckt beim Export in einer Huelle (`TowersExportWrapper`,
+Attribut `towers`), damit alle Initializer `towers.*` heissen und keiner `conv.pos`: die native
+Entity-Inferenz erkennt ein Netz an genau diesem Initializer (`engine/src/entity_infer.rs`
+`onnx_is_entity`) und kennt die Tuerme-Bauform nicht (sie laese den Wert ueber `fusion`, den
+Policy-Turm, und den points-Kopf mit der falschen Eingangsbreite). Ohne `conv.pos` gibt
+`net.rs` `build_entity_native` None zurueck: unter `MOSAIC_ENTITY_NATIVE=1` laeuft dieses Netz
+STILL ueber tract, `Net::load_auto_forcing_native` lehnt es ab. Arenen mit diesem Netz laufen
+deshalb auf BEIDEN Seiten ohne den Schalter (Muster g2-b30). Die Annahme, dass torch.onnx die
+Initializer unter ihrem Modulpfad ablegt, ist dieselbe wie beim Akteur/Kritiker-Export
+(`net.rs` sucht dort `actor.conv.pos`); geprueft wird sie in tools/probes/towers_parity.py
+(Punkt "native lehnt ab") und im Test tools/tests/test_entity_towers_net.py (mit onnx).
+
+Der Exportweg ist der von `export_onnx.py` (`load_state_checked`, `_apply_margin_leaf_mode`,
+`_export_2d_graph`); `export_onnx.py` selbst bleibt unveraendert. train.py ruft `export` hier am
+Ende eines Tuerme-Trainings auf (`_onnx_exporter`).
+
+Aufruf (Rechenlast: CPU, Dauer ungemessen):
+    python -X utf8 tools/export_towers_onnx.py --version g2-b35s1_p2row_ep2 --margin-leaf-mode eu
+Ergebnis: models/alphazero_<version>[_leaf<mode>].onnx, .onnx.ref.txt und .onnx.sources.json.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "engine" / "py"))
+
+from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _export_2d_graph,  # noqa: E402
+                         load_state_checked)
+from neural_net import (checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
+                        entity_architecture_from_checkpoint, entity_hparams_from_state,
+                        input_rescale_from_checkpoint, ENTITY_ARCHITECTURE_TOWERS)
+from entity_towers_net import MosaicEntityTowersNet, towers_value_width_from_checkpoint  # noqa: E402
+from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
+
+# Praefix aller Initializer im Export; darf nicht leer sein (siehe Modulkopf).
+EXPORT_PREFIX = "towers"
+
+
+class TowersExportWrapper(torch.nn.Module):
+    """Huelle um ein `MosaicEntityTowersNet` fuer den Export: gleiche Ein- und Ausgaenge,
+    Parameter unter `towers.*`. Traegt die Attribute, die `_export_2d_graph` und
+    `write_input_rescale_metadata` lesen (`output_names`, `input_size`, `input_rescale_v1`)."""
+
+    def __init__(self, net: MosaicEntityTowersNet):
+        super().__init__()
+        if not isinstance(net, MosaicEntityTowersNet):
+            raise TypeError("TowersExportWrapper erwartet ein MosaicEntityTowersNet")
+        setattr(self, EXPORT_PREFIX, net)
+        self.input_size = net.input_size
+        self.input_rescale_v1 = bool(getattr(net, "input_rescale_v1", False))
+
+    @property
+    def net(self) -> MosaicEntityTowersNet:
+        return getattr(self, EXPORT_PREFIX)
+
+    def output_names(self) -> list[str]:
+        return self.net.output_names()
+
+    def forward(self, x_planes, x_flat=None):
+        return self.net(x_planes, x_flat)
+
+
+def build_towers_model(ckpt: dict, label: str, allow_partial_load: bool = False):
+    """Baut ein `MosaicEntityTowersNet` aus einem geladenen Checkpoint-Dict, mit derselben
+    strengen Ladepruefung wie `export_onnx._export_2d` (`load_state_checked`). Gibt (Modell,
+    Entity-Hyperparameter) zurueck, Modell im eval-Modus."""
+    try:
+        input_rescale_from_checkpoint(ckpt)
+        arch = entity_architecture_from_checkpoint(ckpt)
+    except ValueError as e:
+        raise PartialLoadError(f"{label}: {e}") from e
+    if arch != ENTITY_ARCHITECTURE_TOWERS:
+        raise PartialLoadError(f"{label}: kein Tuerme-Checkpoint (Bauform {arch!r}); "
+                               f"gemeinsame Netze exportiert export_onnx.py")
+    try:
+        # par.5b: Breite der Wert-Fusion aus dem Checkpoint (Gewichte gegen Feld).
+        value_width = towers_value_width_from_checkpoint(ckpt)
+    except ValueError as e:
+        raise PartialLoadError(f"{label}: {e}") from e
+    state = drop_retired_head_keys(ckpt["model_state"], label)
+    in_size = state["flat_branch.0.weight"].shape[1]
+    hs = state["flat_branch.0.weight"].shape[0]
+    ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
+    hp = entity_hparams_from_state(state)
+    model = MosaicEntityTowersNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+                                  policy_hidden=ph, value_width=value_width,
+                                  **checkpoint_model_kwargs(state), **hp)
+    load_state_checked(model, state, allow_partial_load, f"{label} (towers)")
+    model.eval()
+    return model, hp
+
+
+def load_towers_model(version: str, allow_partial_load: bool = False):
+    """models/alphazero_<version>.pth -> (Modell, Hyperparameter, Pfad)."""
+    pth = MODELS_DIR / f"alphazero_{version}.pth"
+    if not pth.exists():
+        raise SystemExit(f"ABBRUCH: Modell nicht gefunden: {pth}")
+    ckpt = torch.load(str(pth), map_location="cpu", weights_only=False)
+    model, hp = build_towers_model(ckpt, version, allow_partial_load)
+    return model, hp, pth
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def export(version: str, opset: int = 13, allow_partial_load: bool = False,
+           margin_leaf_mode: str | None = None) -> Path:
+    """Signatur wie `export_onnx.export` (train.py ruft `export(version)`)."""
+    model, hp, pth = load_towers_model(version, allow_partial_load)
+    out_version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
+    wrapper = TowersExportWrapper(model).eval()
+    out = _export_2d_graph(out_version, wrapper, hp["planes_channels"], hp["d_model"],
+                           hp["entity_layers"], model.input_size, model.flat_branch[0].out_features,
+                           opset)
+    print(f"   (Bauform towers, g2-b35: Initializer unter '{EXPORT_PREFIX}.*', Inferenz nur tract)",
+          flush=True)
+    sources = {
+        "bauform": "MosaicEntityTowersNet (g2-b35): S1 Rumpf + Flach-Zweig + points, S2 fusion + "
+                   "policy, S3 value_fusion + Wert-Seite",
+        "checkpoint": {"version": version, "pfad": pth.relative_to(ROOT).as_posix(),
+                       "sha256": sha256(pth)},
+        "margin_leaf_mode": margin_leaf_mode,
+        "wert_fusion_breite": int(model.value_width),
+        "ausgaenge": wrapper.output_names(),
+        "initializer_praefix": f"{EXPORT_PREFIX}.",
+        "inferenzpfad": "nur tract (kein Initializer conv.pos, native Inferenz nicht anwendbar)",
+        "onnx_sha256": sha256(out),
+    }
+    side = out.with_name(out.name + ".sources.json")
+    side.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Herkunft: {side}", flush=True)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Tuerme-Netz (g2-b35) .pth -> ONNX (tract)")
+    ap.add_argument("--version", required=True, help="z.B. g2-b35s1_p2row_ep2")
+    ap.add_argument("--opset", type=int, default=13)
+    ap.add_argument("--allow-partial-load", action="store_true",
+                    help="wie export_onnx.py: auch exportieren, wenn der Checkpoint nicht vollstaendig "
+                         "passt (betroffene Teile starten ZUFAELLIG). Fuer Tuerme-Netze nicht vorgesehen.")
+    ap.add_argument("--margin-leaf-mode", choices=["p", "eu"], default=None,
+                    help="Blattwert des Margin-Kopfs wie export_onnx.py --margin-leaf-mode")
+    args = ap.parse_args()
+    try:
+        export(args.version, args.opset, allow_partial_load=args.allow_partial_load,
+               margin_leaf_mode=args.margin_leaf_mode)
+    except PartialLoadError as e:
+        raise SystemExit(f"ABBRUCH: {e}")
+
+
+if __name__ == "__main__":
+    main()

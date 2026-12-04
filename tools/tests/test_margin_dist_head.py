@@ -448,6 +448,107 @@ class ValueSubsample(unittest.TestCase):
         self.assertEqual(set(lines), allowed)
         self.assertNotIn("rw = rw * s_value_sub", train)
 
+    # -- g2-b31: Stichprobe auf Partie-Ebene (`value_subsample_mask_by_game`) ------------
+    def test_by_game_each_game_exactly_8_over_period_times_in_8_epochs(self):
+        from margin_dist import value_subsample_mask_by_game
+        sizes = [((i * 37) % 90) + 10 for i in range(300)]
+        _, _, g = self._games(sizes, seed=4)
+        for period in (2, 4, 8):
+            hits = torch.zeros(len(sizes))
+            for epoch in range(8):
+                mask = value_subsample_mask_by_game(g, period, epoch, seed=1)
+                self.assertTrue(set(mask.unique().tolist()) <= {0.0, 1.0}, "keine Hochskalierung")
+                for gi in range(len(sizes)):
+                    rows = mask[g == gi]
+                    # alle oder keine Zeile der Partie
+                    self.assertIn(float(rows.sum()), (0.0, float(len(rows))), f"Partie {gi}")
+                    hits[gi] += float(rows[0])
+            self.assertTrue(bool((hits == 8 // period).all()),
+                            f"period {period}: Treffer je Partie {sorted(set(hits.tolist()))}")
+
+    def test_by_game_fraction_close_to_one_over_period(self):
+        from margin_dist import value_subsample_mask_by_game
+        _, _, g = self._games([20] * 4000, seed=5)
+        for period in (2, 4):
+            for epoch in range(period):
+                frac = float(value_subsample_mask_by_game(g, period, epoch, seed=2).mean())
+                self.assertAlmostEqual(frac, 1.0 / period, delta=0.03, msg=f"p={period} e={epoch}")
+
+    def test_by_game_deterministic_in_epoch_and_seed(self):
+        from margin_dist import value_subsample_mask_by_game
+        _, _, g = self._games([30] * 200, seed=6)
+        a = value_subsample_mask_by_game(g, 4, epoch=1, seed=1)
+        self.assertTrue(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=1, seed=1)))
+        # Versatz haengt nicht an der Epoche: Epoche e und e + period waehlen dieselben Partien.
+        self.assertTrue(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=5, seed=1)))
+        self.assertFalse(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=2, seed=1)))
+        self.assertFalse(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=1, seed=2)))
+        # Aufeinanderfolgende Epochen sind disjunkt.
+        self.assertEqual(float((a * value_subsample_mask_by_game(g, 4, 2, 1)).sum()), 0.0)
+
+    def test_by_game_period_one_and_guards(self):
+        from margin_dist import value_subsample_mask_by_game
+        _, _, g = self._games([10, 20], seed=7)
+        self.assertTrue(torch.equal(value_subsample_mask_by_game(g, 1, 3, 1), torch.ones(len(g))))
+        self.assertEqual(len(value_subsample_mask_by_game(torch.zeros(0, dtype=torch.long), 4, 0, 1)), 0)
+        for bad in (0, -2, 2.5, True):
+            with self.assertRaises(ValueError):
+                value_subsample_mask_by_game(g, bad, 0, 1)
+
+    def test_dataset_sets_game_mask_per_epoch(self):
+        from corpus_dataset import MosaicDataset
+        rounds, m, truth = self._games([40, 25, 60, 33, 18, 50, 41, 29], seed=8)
+        ds = MosaicDataset.__new__(MosaicDataset)
+        ds.rounds, ds.margin_eff_final = rounds, m
+        ds.game_index = None
+        frac = ds.set_value_subsample_epoch_by_game(4, 0, 1)
+        self.assertTrue(torch.equal(ds.game_index, truth))
+        self.assertAlmostEqual(frac, float(ds.value_subsample_w.mean()), places=6)
+        total = torch.zeros(len(truth))
+        for epoch in range(4):
+            ds.set_value_subsample_epoch_by_game(4, epoch, 1)
+            total += ds.value_subsample_w
+        self.assertTrue(torch.equal(total, torch.ones(len(truth))), "jede Zeile genau einmal in 4 Epochen")
+
+    def test_row_unit_unchanged(self):
+        """'row' bleibt der Bestand: dieselbe Funktion, derselbe Aufrufer, und train.py waehlt
+        die Partie-Maske nur ueber `margin_value_subsample_period` (gesetzt nur bei 'game')."""
+        train = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn('elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
+                      '            _sub_frac = dataset.set_value_subsample_epoch(\n'
+                      '                float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))',
+                      train)
+        self.assertIn('elif value_head == "margin" and margin_value_subsample_period is not None:', train)
+        self.assertIn('    margin_value_subsample_period = None\n', train)
+        ds_text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
+        self.assertIn("self.value_subsample_w = value_subsample_mask(self.game_index, q, epoch, seed)",
+                      ds_text)
+        # Funktionswerte der Zeilen-Maske wie im Bestand (Anteil, Zaehlung je Partie: oben).
+        from margin_dist import value_subsample_mask
+        _, _, g = self._games([50] * 40, seed=2)
+        self.assertTrue(torch.equal(value_subsample_mask(g, 0.25, 0, 1),
+                                    value_subsample_mask(g, 0.25, 0, 1)))
+
+    def test_train_aborts_on_invalid_game_unit(self):
+        """Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, kein Stammbruch, q = 1, zusammen mit
+        q je Runde, unbekannte Einheit."""
+        import train
+        name = "zz-unittest-game-unit-never-written"
+        cases = [(dict(value_head="tanh", margin_value_subsample_q=1.0), "gilt nur"),
+                 (dict(value_head="margin", margin_value_subsample_q=0.3), "Stammbruch"),
+                 (dict(value_head="margin", margin_value_subsample_q=1.0), "(0, 1)"),
+                 (dict(value_head="margin", margin_value_subsample_q=1.0,
+                       margin_value_subsample_q_by_round="0.25,0.25,0.25,0.25,0.25"), "schliessen"),
+                 ]
+        for kw, needle in cases:
+            env = "1" if kw["value_head"] == "margin" else None
+            with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
+                train.train(name, input_epoch=1, margin_value_subsample_unit="game", **kw)
+            self.assertIn(needle, str(cm.exception), kw)
+        with _Env(ENV, "1"), self.assertRaises(SystemExit) as cm:
+            train.train(name, input_epoch=1, value_head="margin", margin_value_subsample_unit="block")
+        self.assertIn("unbekannt", str(cm.exception))
+
 
 class LossWeighting(unittest.TestCase):
     """par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte
@@ -540,7 +641,10 @@ class LossWeighting(unittest.TestCase):
                       "                    + loss_setup.points_weight * points_loss\n"
                       "                    + loss_setup.points_weight * opp_loss\n"
                       "                    + loss_setup.ranking_loss_weight * ranking_loss)", train)
-        self.assertIn("        optimizer = optim.Adam(model.parameters(), lr=effective_lr)", train)
+        # g2-b35: der Optimierer bekommt `_opt_params`; ausserhalb von Tuerme-Phase 2 sind das
+        # unveraendert alle Parameter des Netzes.
+        self.assertIn("else list(model.parameters()))", train)
+        self.assertIn("        optimizer = optim.Adam(_opt_params, lr=effective_lr)", train)
         self.assertIn('loss_weighting="fixed"', train)
 
     def test_first_step_reproduces_hand_weights(self):
@@ -667,6 +771,175 @@ class LossWeighting(unittest.TestCase):
         # Gegnerpunkte nur mit Kopf (sonst L = 0 und s ohne Untergrenze).
         self.assertIn('        if opp_points_head:\n            _lw_init["opp_points"] = _lw_init["points"]',
                       train)
+
+
+class RoleWeightsTraining(unittest.TestCase):
+    """Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md "Zwei eigens
+    trainierte Tuerme"): ein Verlust mit Gewicht 0 schickt keinen Gradienten, weder in seinen
+    Kopf (grad None) noch in den Rumpf (Rumpf-Gradient unabhaengig von seinen Zielen), wird
+    aber weiter gemessen. Echter `_train_one_epoch`-Durchgang auf dem Mini-Netz."""
+
+    K_MIN, K_MAX = -5, 5
+    B = 24
+    TRUNK = ("conv.", "flat_branch.", "fusion.")
+    _batch = LossWeighting._batch
+    _dataset = staticmethod(LossWeighting._dataset)
+    # Stellen im Basis-Tupel (train.py `_train_one_epoch`, Entpacken bei encoder "2d"):
+    I_POLICY, I_POINTS, I_OPP, I_MSTAR = 2, 7, 9, 16
+
+    def _grads(self, role, batch):
+        """Ein Batch durch `_train_one_epoch` (SGD mit lr 0: Parameter bleiben, `.grad` bleibt
+        der des Batches); Rueckgabe (Gradienten je Parametername, Ergebnisdict)."""
+        import train
+        torch.manual_seed(11)
+        net = _margin_net(k_min=self.K_MIN, k_max=self.K_MAX).train()
+        opt = torch.optim.SGD(net.parameters(), lr=0.0)
+        setup = train.LossSetup(
+            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
+            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
+            exclude_round5=False,
+            value_weight=(0.2 if role is None else role.value),
+            points_weight=(0.5 if role is None else role.points), moon_loss_weight=1.0,
+            surprise_alpha=0.0, surprise_confidence_min=0.0, mse_loss=torch.nn.MSELoss(),
+            margin_dist=(self.K_MIN, self.K_MAX, True), role_weights=role)
+        out = train._train_one_epoch(net, [batch], self._dataset(), opt, "cpu", "2d", 1, 0, setup)
+        grads = {n: (None if p.grad is None else p.grad.detach().clone())
+                 for n, p in net.named_parameters()}
+        return grads, out
+
+    def _group(self, grads, prefixes):
+        return {n: g for n, g in grads.items() if n.startswith(prefixes)}
+
+    def _assert_dead(self, grads, prefix):
+        group = self._group(grads, (prefix,))
+        self.assertTrue(group, f"keine Parameter unter {prefix}")
+        self.assertTrue(all(g is None for g in group.values()), f"{prefix} bekommt Gradient")
+
+    def _assert_alive(self, grads, prefixes):
+        group = self._group(grads, prefixes)
+        self.assertTrue(group, f"keine Parameter unter {prefixes}")
+        self.assertTrue(any(g is not None and bool((g != 0).any()) for g in group.values()),
+                        f"{prefixes} bekommt keinen Gradienten")
+
+    def _trunk_equal(self, a, b):
+        ta, tb = self._group(a, self.TRUNK), self._group(b, self.TRUNK)
+        return all((x is None and y is None) or (x is not None and y is not None and torch.equal(x, y))
+                   for x, y in zip(ta.values(), tb.values()))
+
+    @staticmethod
+    def _perturb(batch, index, fn):
+        b = list(batch)
+        b[index] = fn(b[index])
+        return tuple(b)
+
+    def test_actor_points_policy_and_points_on_value_and_opp_off(self):
+        """Policy + points an, Wert + opp_points aus (Klasse actor_points)."""
+        import train
+        role = train.RoleWeights(policy=1.0, value=0.0, points=0.5, opp_points=0.0)
+        batch = self._batch(21)
+        grads, out = self._grads(role, batch)
+        self._assert_dead(grads, "value_head.")
+        self._assert_dead(grads, "opp_points_head.")
+        self._assert_alive(grads, ("policy_head.",))
+        self._assert_alive(grads, ("points_head.",))
+        self._assert_alive(grads, self.TRUNK)
+        # Stillgelegte Verluste werden weiter gemessen.
+        for k in ("t_vloss", "t_opp_pointsloss", "t_loss"):
+            self.assertTrue(math.isfinite(out[k]) and out[k] != 0.0, k)
+        # Rumpf-Gradient haengt nicht an den Zielen der stillgelegten Koepfe.
+        other = self._perturb(self._perturb(batch, self.I_MSTAR, lambda t: -t),
+                              self.I_OPP, lambda t: 1.0 - t)
+        grads2, _ = self._grads(role, other)
+        self.assertTrue(self._trunk_equal(grads, grads2))
+        # Gegenprobe im Bestand (role None): dieselbe Stoerung bewegt den Rumpf-Gradienten.
+        base, _ = self._grads(None, batch)
+        base2, _ = self._grads(None, other)
+        self.assertFalse(self._trunk_equal(base, base2))
+
+    def test_critic_no_opp_value_and_points_on_policy_and_opp_off(self):
+        """Wert + points an, Policy + opp_points aus (Klasse critic_no_opp_*)."""
+        import train
+        role = train.RoleWeights(policy=0.0, value=0.2, points=0.5, opp_points=0.0)
+        batch = self._batch(22)
+        grads, out = self._grads(role, batch)
+        self._assert_dead(grads, "policy_head.")
+        self._assert_dead(grads, "opp_points_head.")
+        self._assert_alive(grads, ("value_head.",))
+        self._assert_alive(grads, ("points_head.",))
+        self._assert_alive(grads, self.TRUNK)
+        self.assertTrue(math.isfinite(out["t_ploss"]) and out["t_ploss"] != 0.0)
+        other = self._perturb(self._perturb(batch, self.I_POLICY, lambda t: t.flip(1)),
+                              self.I_OPP, lambda t: 1.0 - t)
+        grads2, _ = self._grads(role, other)
+        self.assertTrue(self._trunk_equal(grads, grads2))
+        base, _ = self._grads(None, batch)
+        base2, _ = self._grads(None, other)
+        self.assertFalse(self._trunk_equal(base, base2))
+
+    def test_actor_and_critic(self):
+        """g2-b32 (nur Policy) und g2-b33 (Wert, points, opp_points; Policy aus)."""
+        import train
+        batch = self._batch(23)
+        grads, _ = self._grads(train.RoleWeights(1.0, 0.0, 0.0, 0.0), batch)
+        for prefix in ("value_head.", "points_head.", "opp_points_head."):
+            self._assert_dead(grads, prefix)
+        self._assert_alive(grads, ("policy_head.",) + self.TRUNK)
+        other = self._perturb(self._perturb(self._perturb(batch, self.I_MSTAR, lambda t: -t),
+                                            self.I_OPP, lambda t: 1.0 - t),
+                              self.I_POINTS, lambda t: 1.0 - t)
+        self.assertTrue(self._trunk_equal(grads, self._grads(train.RoleWeights(1.0, 0.0, 0.0, 0.0),
+                                                             other)[0]))
+        grads, _ = self._grads(train.RoleWeights(0.0, 0.2, 0.5, 0.5), batch)
+        self._assert_dead(grads, "policy_head.")
+        for prefix in ("value_head.", "points_head.", "opp_points_head."):
+            self._assert_alive(grads, (prefix,))
+
+    def test_role_weighted_loss_function(self):
+        import train
+        p, v, pts, opp, rk = (torch.tensor(x, requires_grad=True) for x in (1.5, 0.7, 0.3, 0.2, 0.9))
+        rw = train.RoleWeights(1.0, 0.2, 0.5, 0.5)
+        got = train.role_weighted_loss(p, v, pts, opp, rk, rw, 0.0)
+        self.assertAlmostEqual(float(got), 1.5 + 0.2 * 0.7 + 0.5 * 0.3 + 0.5 * 0.2, places=6)
+        got = train.role_weighted_loss(p, v, pts, opp, rk, train.RoleWeights(0.5, 0.0, 0.5, 0.0), 0.1)
+        self.assertAlmostEqual(float(got), 0.75 + 0.15 + 0.09, places=6)
+        got.backward()
+        self.assertIsNone(v.grad)
+        self.assertIsNone(opp.grad)
+        with self.assertRaises(ValueError):
+            train.role_weighted_loss(p, v, pts, opp, rk, train.RoleWeights(0.0, 0.0, 0.0, 0.0), 0.0)
+
+    def test_role_weights_error(self):
+        import train
+        ok = [(1.0, 0.0, 0.5, 0.0, True), (0.0, 0.2, 0.5, 0.0, True), (1.0, 0.0, 0.0, 0.0, True),
+              (0.0, 0.0, 0.0, 0.5, True), (1.0, 0.2, 0.5, None, True), (0.0, 0.2, 0.5, None, False)]
+        for pw, vw, ptw, ow, head in ok:
+            self.assertIsNone(train.role_weights_error(pw, vw, ptw, ow, head, "fixed", 0.0),
+                              (pw, vw, ptw, ow, head))
+        bad = [((0.0, 0.0, 0.0, 0.0, True, "fixed", 0.0), "alle"),
+               ((0.0, 0.0, 0.0, None, True, "fixed", 0.0), "alle"),
+               ((0.0, 0.0, 0.0, None, False, "fixed", 0.0), "alle"),
+               ((0.0, 0.2, 0.5, None, True, "fixed", 0.1), "ranking"),
+               ((1.0, 0.2, 0.5, 0.0, False, "fixed", 0.0), "opp-points-head"),
+               ((-1.0, 0.2, 0.5, None, True, "fixed", 0.0), ">= 0"),
+               ((1.0, 0.2, 0.5, -0.5, True, "fixed", 0.0), ">= 0"),
+               ((0.0, 0.2, 0.5, None, True, "uncertainty_heads", 0.0), "loss-weighting"),
+               ((1.0, 0.0, 0.5, None, True, "uncertainty_heads", 0.0), "loss-weighting")]
+        for args, needle in bad:
+            err = train.role_weights_error(*args)
+            self.assertIsNotNone(err, args)
+            self.assertIn(needle, err, args)
+        # Bestand (Defaults) unter selbstregelnden Gewichten bleibt erlaubt.
+        self.assertIsNone(train.role_weights_error(1.0, 0.2, 0.5, None, True, "uncertainty_heads", 0.0))
+
+    def test_train_wiring_source(self):
+        text = (REPO / "train.py").read_text(encoding="utf-8")
+        # Pruefung vor dem Datenaufbau (vor der RAM-Zeile, die direkt vor dem Laden steht).
+        self.assertLess(text.index("_rw_err = role_weights_error("),
+                        text.index("_sys_mem = _system_mem_info_gb()"))
+        self.assertIn("        role_weights=role_weights,\n    )", text)
+        self.assertIn("policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight", text)
+        self.assertIn("            if loss_setup.role_weights is not None:\n"
+                      "                loss = role_weighted_loss(", text)
 
 
 def _margin_net(target="rest", leaf="p", k_min=-3, k_max=3):

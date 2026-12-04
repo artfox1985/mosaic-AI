@@ -205,7 +205,16 @@ from neural_net import (
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
     MARGIN_ROUND_BLOCK_MODES,
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
+    ENTITY_ARCHITECTURES, ENTITY_ARCHITECTURE_TOWERS, TOWERS_MARKER_KEY, is_towers_state_dict,
+    entity_architecture_from_checkpoint,
 )
+# g2-b35 (PREREG_entity_shared_base_towers.md): geteilte Basis plus Policy- und Wert-Turm.
+from entity_towers_net import (MosaicEntityTowersNet, towers_state_from_joint,
+                               towers_warmstart_uncovered,
+                               # par.5b: Breite der Wert-Fusion, Kaltstart von S3
+                               VALUE_INIT_COLD, VALUE_INIT_COPY, VALUE_INIT_MODES, VALUE_WIDTH_FIELD,
+                               towers_state_without_value_tower, towers_value_init_error,
+                               towers_value_width_from_checkpoint)
 # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
 # Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
 from margin_thresholds import MARGIN_THRESHOLDS, initial_log_scale, margin_threshold_loss
@@ -445,6 +454,150 @@ class LossSetup:
     # "none" = Bestand (kein Blockverlust, Summe Operation fuer Operation die bisherige),
     # sonst Verlust der vier abgekoppelten Rundenbloecke mit Gewicht `value_weight` je Block.
     margin_round_blocks: str = "none"
+    # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
+    # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
+    # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
+    # `role_weighted_loss` die Summe, und ein Term mit Gewicht 0 wird NICHT addiert (kein
+    # Gradient, auch kein 0 * NaN), aber weiter berechnet und protokolliert.
+    role_weights: object = None
+
+
+@dataclass(frozen=True)
+class RoleWeights:
+    """Gewichte der vier Verluste, wie sie in die Summe eingehen (`role_weighted_loss`).
+
+    policy: Faktor auf den Policy-Verlust (einschliesslich Mondterm, der auf `p_loss`
+    addiert ist); value/points: die wirksamen Handgewichte (`--value-weight`/
+    `--points-weight` bzw. config.py); opp_points: `--opp-points-weight`, ungesetzt
+    gleich points (Bestand: Gegnerpunkte haengen am Punktegewicht)."""
+    policy: float
+    value: float
+    points: float
+    opp_points: float
+
+
+def role_weighted_loss(p_loss, v_loss, points_loss, opp_loss, ranking_loss, role_weights,
+                       ranking_loss_weight: float):
+    """Gesamtverlust mit Rollengewichten (nur mit --loss-weighting fixed; train() bricht
+    sonst ab). Ein Term mit Gewicht 0 wird uebersprungen: die Parameter, die nur er
+    erreicht, bekommen grad None, der Rumpf bekommt von ihm nichts. Gewicht 1,0 beim Policy-
+    Term multipliziert nicht (p_loss unveraendert). Der Ranking-Term (Policy-Logits) folgt
+    seinem eigenen Gewicht; train() verbietet ihn bei Policy-Gewicht 0. Alle Gewichte 0 ->
+    ValueError (train() faengt das vorher mit Meldung ab)."""
+    rw = role_weights
+    terms = []
+    if rw.policy != 0.0:
+        terms.append(p_loss if rw.policy == 1.0 else rw.policy * p_loss)
+    if rw.value != 0.0:
+        terms.append(rw.value * v_loss)
+    if rw.points != 0.0:
+        terms.append(rw.points * points_loss)
+    if rw.opp_points != 0.0:
+        terms.append(rw.opp_points * opp_loss)
+    if ranking_loss_weight > 0.0:
+        terms.append(ranking_loss_weight * ranking_loss)
+    if not terms:
+        raise ValueError("role_weighted_loss: alle Verlustgewichte 0, nichts zu lernen")
+    loss = terms[0]
+    for t in terms[1:]:
+        loss = loss + t
+    return loss
+
+
+def role_weights_error(policy_weight, value_weight, points_weight, opp_points_weight,
+                       opp_points_head: bool, loss_weighting: str, ranking_loss_weight: float):
+    """Pruefung der Rollengewichte VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
+    `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default),
+    `opp_points_weight` None = folgt points (Bestand)."""
+    for name, w in (("--policy-weight", policy_weight), ("--opp-points-weight", opp_points_weight)):
+        if w is not None and not (float(w) >= 0.0):
+            return f"{name} {w!r} ungueltig, erlaubt ist >= 0."
+    if opp_points_weight is not None and not opp_points_head:
+        return "--opp-points-weight ohne --opp-points-head (Knopf ohne Wirkung)."
+    opp_eff = float(points_weight) if opp_points_weight is None else float(opp_points_weight)
+    deviates = (float(policy_weight) != 1.0 or opp_points_weight is not None
+                or float(value_weight) == 0.0 or float(points_weight) == 0.0)
+    if loss_weighting != "fixed" and deviates:
+        return ("--policy-weight/--opp-points-weight bzw. Gewicht 0 bei Wert oder Punkten "
+                "laufen nur mit --loss-weighting fixed (die selbstregelnden Gewichte starten bei "
+                "-ln(Handgewicht) und kennen kein Policy-Gewicht).")
+    if float(policy_weight) == 0.0 and ranking_loss_weight > 0.0:
+        return ("--policy-weight 0 mit --ranking-loss-weight > 0: der Ranking-Term liest die "
+                "Policy-Logits und schickte weiter Policy-Gradient in den Rumpf.")
+    if (float(policy_weight) == 0.0 and float(value_weight) == 0.0 and float(points_weight) == 0.0
+            and (opp_eff == 0.0 or not opp_points_head)):
+        return "alle Verlustgewichte 0 (Policy, Wert, Punkte, Gegnerpunkte): nichts zu lernen."
+    return None
+
+
+def towers_config_error(entity_architecture, towers_phase, model_encoder, load_version,
+                        opp_points_head, moon_head, policy_weight, value_weight, points_weight,
+                        weight_average, towers_value_width=None, towers_value_init=VALUE_INIT_COPY):
+    """g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Pruefung von
+    --entity-architecture/--towers-phase VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
+    `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default).
+
+    Phase 1: trainiert alles mit Verlustgewicht != 0 (Rezept: Wertgewicht 0, S3 ruht; > 0 heisst
+    S3 trainiert abgeklemmt mit, ohne Gradient in die Basis). Phase 2: S1, S2 und points-Kopf
+    eingefroren, nur der Wert-Turm lernt; verlangt einen Tuerme-Checkpoint als --load (Pruefung
+    der Datei beim Laden), Policy- und Punktegewicht 0 und ein Wertgewicht > 0.
+
+    par.5b: --towers-value-width (None = hidden_size) und --towers-value-init (copy|cold) nur mit
+    towers; cold nur in Phase 2. Breite gegen Start-Checkpoint prueft der Ladeweg
+    (`towers_value_init_error`)."""
+    if entity_architecture not in ENTITY_ARCHITECTURES:
+        return (f"--entity-architecture {entity_architecture!r} unbekannt "
+                f"(erlaubt: {', '.join(ENTITY_ARCHITECTURES)}).")
+    if entity_architecture != ENTITY_ARCHITECTURE_TOWERS:
+        if towers_phase is not None:
+            return "--towers-phase nur mit --entity-architecture towers."
+        if towers_value_width is not None or towers_value_init != VALUE_INIT_COPY:
+            return "--towers-value-width/--towers-value-init nur mit --entity-architecture towers."
+        return None
+    if towers_value_init not in VALUE_INIT_MODES:
+        return (f"--towers-value-init {towers_value_init!r} unbekannt "
+                f"(erlaubt: {', '.join(VALUE_INIT_MODES)}).")
+    if towers_value_width is not None and (not isinstance(towers_value_width, int)
+                                           or towers_value_width < 1):
+        return f"--towers-value-width {towers_value_width!r}: ganze Zahl >= 1 erwartet."
+    if towers_value_init == VALUE_INIT_COLD and towers_phase != 2:
+        return ("--towers-value-init cold nur in Phase 2 (Kaltstart des Wert-Turms auf der fertigen "
+                "Basis, PREREG_entity_shared_base_towers.md par.5b).")
+    if model_encoder != "entity":
+        return "--entity-architecture towers nur mit --encoder entity."
+    if towers_phase not in (1, 2):
+        return f"--entity-architecture towers braucht --towers-phase 1 oder 2, nicht {towers_phase!r}."
+    if opp_points_head:
+        return "--entity-architecture towers: opp_points entfaellt (kein --opp-points-head)."
+    if moon_head:
+        return "--entity-architecture towers: kein Mondkopf (kein --moon-head)."
+    if towers_phase == 2:
+        if not load_version:
+            return "--towers-phase 2 braucht --load mit einem Tuerme-Checkpoint aus Phase 1."
+        if float(policy_weight) != 0.0 or float(points_weight) != 0.0:
+            return (f"--towers-phase 2: Policy und points sind eingefroren, --policy-weight und "
+                    f"--points-weight muessen 0 sein (sind {policy_weight}, {points_weight}).")
+        if not float(value_weight) > 0.0:
+            return f"--towers-phase 2: --value-weight muss > 0 sein (ist {value_weight})."
+        if weight_average != "none":
+            return ("--towers-phase 2 mit --weight-average: update_bn schaetzte die BatchNorm-"
+                    "Statistik der EINGEFRORENEN Teile neu; nicht vorgesehen.")
+    return None
+
+
+def _onnx_exporter(towers: bool):
+    """Exportfunktion `export(version)` fuer den Auto-Export am Ende von train(): Bestand
+    `export_onnx.export`; bei Tuermen (g2-b35) `tools/export_towers_onnx.py` `export`, per Pfad
+    geladen (tools/ steht nicht im Suchpfad und soll dort keine Module verschatten)."""
+    if not towers:
+        from export_onnx import export
+        return export
+    import importlib.util
+    path = Path(__file__).resolve().parent / "tools" / "export_towers_onnx.py"
+    spec = importlib.util.spec_from_file_location("export_towers_onnx", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.export
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
@@ -836,6 +989,12 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                     + loss_setup.points_weight * points_loss
                     + loss_setup.points_weight * opp_loss
                     + loss_setup.ranking_loss_weight * ranking_loss)
+            # Rollengewichte (g2-b32/g2-b33/g2-b35): ersetzen die Summe darueber, die damit
+            # Zeichen fuer Zeichen der Bestandsausdruck bleibt (Test
+            # test_fixed_source_is_unchanged_expression). Ohne Knopf (None) kein Eingriff.
+            if loss_setup.role_weights is not None:
+                loss = role_weighted_loss(p_loss, v_loss, points_loss, opp_loss, ranking_loss,
+                                          loss_setup.role_weights, loss_setup.ranking_loss_weight)
         else:
             # par.4k selbstregelnd: je Kopf exp(-s) L + s/2 (loss_weighting.py), Policy
             # und Ranking (Policy-Hilfsterm) mit festem Gewicht. Gegnerpunkte nur, wenn der
@@ -1438,7 +1597,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           weight_average="none", weight_average_decay=0.75,
           weight_average_from_epoch=2, weight_average_select="final",
           entity_d_model=48, entity_layers=2, entity_heads=4,
-          loader_threads=None, prefetch_batches=0, input_rescale_v1=False):
+          loader_threads=None, prefetch_batches=0, input_rescale_v1=False,
+          margin_value_subsample_unit="row", policy_weight=1.0, opp_points_weight=None,
+          entity_architecture="joint", towers_phase=None, towers_value_width=None,
+          towers_value_init="copy"):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1556,6 +1718,49 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 0.0 < x <= 1.0 for x in margin_value_subsample_q_by_round):
             sys.exit(f"❌ --margin-value-subsample-q-by-round braucht 5 Werte in (0, 1], nicht "
                      f"{margin_value_subsample_q_by_round!r}.")
+    # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
+    # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
+    # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
+    margin_value_subsample_period = None
+    if margin_value_subsample_unit not in ("row", "game"):
+        sys.exit(f"❌ --margin-value-subsample-unit {margin_value_subsample_unit!r} unbekannt "
+                 f"(erlaubt: row, game).")
+    if margin_value_subsample_unit == "game":
+        if value_head != "margin":
+            sys.exit("❌ --margin-value-subsample-unit game gilt nur mit --value-head margin.")
+        if margin_value_subsample_q_by_round is not None:
+            sys.exit("❌ --margin-value-subsample-unit game und --margin-value-subsample-q-by-round "
+                     "schliessen sich aus.")
+        _q_game = float(margin_value_subsample_q)
+        if not (0.0 < _q_game < 1.0):
+            sys.exit(f"❌ --margin-value-subsample-unit game braucht --margin-value-subsample-q in "
+                     f"(0, 1), nicht {_q_game!r} (q = 1 waere ein Knopf ohne Wirkung).")
+        _inv_q = 1.0 / _q_game
+        margin_value_subsample_period = int(round(_inv_q))
+        if margin_value_subsample_period < 2 or abs(_inv_q - margin_value_subsample_period) > 1e-9 * _inv_q:
+            sys.exit(f"❌ --margin-value-subsample-unit game braucht einen Stammbruch q = 1/k "
+                     f"(k ganz, >= 2); 1/q = {_inv_q!r} ist nicht ganzzahlig.")
+    # Rollengewichte (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md "Zwei eigens trainierte
+    # Tuerme"): Pruefung VOR dem Datenaufbau, auf den wirksamen Handgewichten.
+    _rw_err = role_weights_error(
+        policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
+        points_weight if points_weight is not None else POINTS_WEIGHT, opp_points_weight,
+        bool(opp_points_head), loss_weighting, ranking_loss_weight)
+    if _rw_err is not None:
+        sys.exit(f"❌ {_rw_err}")
+    # g2-b35 (PREREG_entity_shared_base_towers.md par.3): Bauform und Phase, VOR dem Datenaufbau.
+    _towers_err = towers_config_error(
+        entity_architecture, towers_phase, model_encoder, load_version, opp_points_head, moon_head,
+        policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
+        points_weight if points_weight is not None else POINTS_WEIGHT, weight_average,
+        towers_value_width=towers_value_width, towers_value_init=towers_value_init)
+    if _towers_err is not None:
+        sys.exit(f"❌ {_towers_err}")
+    towers = entity_architecture == ENTITY_ARCHITECTURE_TOWERS
+    # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
+    from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
+    _towers_value_width_eff = (int(towers_value_width) if towers_value_width is not None
+                               else int(hidden_size if hidden_size is not None else _CFG_HIDDEN_SIZE))
     # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte. Je Runde nur
     # mit Margin-Kopf (dort liegt der Wertverlust je Zeile vor); E2 haengt mit festem
     # Faktor am Wertgewicht und bleibt darum beim Bestand.
@@ -1646,6 +1851,32 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if input_rescale_v1 and input_rescale_from_checkpoint(_load_ckpt) == INPUT_RESCALE_NONE:
             print(f"ℹ️  --input-rescale-v1 mit --load '{load_version}' (input_rescale='none'): "
                   f"Warmstart none -> v1, Gewichte unveraendert, nur der Marker-Buffer kommt neu.")
+        # g2-b35: Bauform des Start-Checkpoints. Tuerme -> gemeinsames Netz brach still (Policy-
+        # Fusion als Wert-Rumpf geladen), Phase 2 braucht die fertige Basis aus Phase 1.
+        try:
+            _load_arch = entity_architecture_from_checkpoint(_load_ckpt)
+        except ValueError as _e:
+            sys.exit(f"❌ --load '{load_version}': {_e}")
+        if _load_arch == ENTITY_ARCHITECTURE_TOWERS and not towers:
+            sys.exit(f"❌ --load '{load_version}' ist ein Tuerme-Checkpoint (g2-b35), das Netz hier "
+                     f"ist gemeinsam (--entity-architecture joint) -- Abbruch statt stillem Teil-Load.")
+        if towers and towers_phase == 2 and _load_arch != ENTITY_ARCHITECTURE_TOWERS:
+            sys.exit(f"❌ --towers-phase 2: --load '{load_version}' ist kein Tuerme-Checkpoint; Phase 2 "
+                     f"setzt auf der fertigen Basis aus Phase 1 auf.")
+        # par.5b: Breite der Wert-Fusion im Start-Checkpoint (Tuerme: aus Gewichten und Feld;
+        # gemeinsames Netz: Breite der Fusion, die beim Warmstart nach S3 kopiert wuerde) gegen die
+        # des Modells. Abweichende Breite verlangt --towers-value-init cold.
+        if towers:
+            try:
+                _load_value_width = (towers_value_width_from_checkpoint(_load_ckpt)
+                                     if _load_arch == ENTITY_ARCHITECTURE_TOWERS
+                                     else int(_load_ckpt_state["fusion.0.weight"].shape[0]))
+            except (ValueError, KeyError) as _e:
+                sys.exit(f"❌ --load '{load_version}': Breite der Wert-Fusion nicht lesbar ({_e}).")
+            _vi_err = towers_value_init_error(towers_value_init, _load_value_width,
+                                              _towers_value_width_eff)
+            if _vi_err is not None:
+                sys.exit(f"❌ --load '{load_version}': {_vi_err}")
         del _load_ckpt
         _load_ckpt_encoder = encoder_from_state_dict(_load_ckpt_state)
         if _load_ckpt_encoder != encoder:
@@ -1889,6 +2120,22 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                           "margin_value_subsample_q": float(margin_value_subsample_q)})
         if margin_value_subsample_q_by_round is not None:
             _cli_args["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        # g2-b31: nur bei 'game' (Manifeste der Bestandslaeufe bleiben unveraendert).
+        if margin_value_subsample_unit != "row":
+            _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit
+    # Rollengewichte: nur wenn vom Default abweichend (Manifeste der Bestandslaeufe bleiben
+    # unveraendert; value_weight/points_weight stehen ohnehin im Dict-Literal).
+    if float(policy_weight) != 1.0:
+        _cli_args["policy_weight"] = float(policy_weight)
+    if opp_points_weight is not None:
+        _cli_args["opp_points_weight"] = float(opp_points_weight)
+    # g2-b35: Bauform und Phase nur bei Tuermen (Manifeste der Bestandslaeufe bleiben unveraendert).
+    if towers:
+        _cli_args["entity_architecture"] = entity_architecture
+        _cli_args["towers_phase"] = int(towers_phase)
+        # par.5b: wirksame Breite (auch ungesetzt, dann hidden_size) und Start des Wert-Turms.
+        _cli_args["towers_value_width"] = _towers_value_width_eff
+        _cli_args["towers_value_init"] = towers_value_init
     # par.4k: nur wenn gesetzt (fixed laesst die Manifest-Schluessel aller Laeufe unveraendert).
     if loss_weighting != "fixed":
         _cli_args["loss_weighting"] = loss_weighting
@@ -2196,6 +2443,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Task #28, PREREG_task28_aggression.md
         print(f"   Opp-Punkte-Kopf: AN -- "
               f"Gewicht={effective_points_weight} (=POINTS_WEIGHT-Override), NICHT Teil von val_combined")
+    # Rollengewichte (g2-b32/g2-b33/g2-b35): nur gesetzt, wenn ein Gewicht vom Bestand abweicht
+    # (Policy != 1, eigenes Gegnerpunkte-Gewicht, Wert oder Punkte 0); sonst None und die
+    # Verlustsumme bleibt die bisherige.
+    role_weights = None
+    if (float(policy_weight) != 1.0 or opp_points_weight is not None
+            or float(effective_value_weight) == 0.0 or float(effective_points_weight) == 0.0):
+        role_weights = RoleWeights(
+            policy=float(policy_weight), value=float(effective_value_weight),
+            points=float(effective_points_weight),
+            opp_points=(float(effective_points_weight) if opp_points_weight is None
+                        else float(opp_points_weight)))
+        _off = [k for k, w in (("policy", role_weights.policy), ("value", role_weights.value),
+                               ("points", role_weights.points),
+                               ("opp_points", role_weights.opp_points if opp_points_head else 0.0))
+                if w == 0.0]
+        print(f"   Rollengewichte: policy={role_weights.policy}, value={role_weights.value}, "
+              f"points={role_weights.points}, opp_points={role_weights.opp_points}; ohne Gradient "
+              f"(Gewicht 0, weiter gemessen): {', '.join(_off) if _off else '-'}", flush=True)
     if ranking_loss_weight > 0.0:
         # Task #35b
         print(f"   Ranking-Loss  : AN (Geschwister-Q) -- Gewicht={ranking_loss_weight}, "
@@ -2231,7 +2496,25 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"🧪 Margin-Rundenbloecke R1..R4 '{margin_round_blocks}' ({_rb_desc}), Bloecke auf "
               f"abgekoppelten Rumpf-Features, Gewicht value_weight je Block; Runde im "
               f"Flachvektor == rounds geprueft.", flush=True)
-    if model_encoder == "entity":
+    if towers:
+        # g2-b35: geteilte Basis (S1, mit points-Kopf), Policy-Turm (S2), Wert-Turm (S3);
+        # opp_points und moon sind oben (towers_config_error) ausgeschlossen.
+        model = MosaicEntityTowersNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+                                      points_dist_bins=effective_points_dist_bins,
+                                      value_head_variant=value_head,
+                                      d_model=entity_d_model, entity_layers=entity_layers,
+                                      entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
+                                      value_width=towers_value_width, **_margin_kwargs)
+        if int(model.value_width) != _towers_value_width_eff:  # Bau gegen Manifest-Wert
+            sys.exit(f"❌ Breite der Wert-Fusion: Modell {model.value_width}, erwartet "
+                     f"{_towers_value_width_eff} (hidden_size={hs}).")
+        print(f"🧩 Encoder: 'entity', Bauform 'towers' (MosaicEntityTowersNet, g2-b35): S1 = Rumpf + "
+              f"Flach-Zweig + points-Kopf, S2 = fusion + policy, S3 = value_fusion + Wert-Seite "
+              f"(liest S1 abgeklemmt); Phase {towers_phase}; d_model={entity_d_model}, "
+              f"Schichten={entity_layers}, Koepfe={entity_heads}; Wert-Fusion "
+              f"{model.value_width}/{model.value_width}, Start des Wert-Turms '{towers_value_init}'",
+              flush=True)
+    elif model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
                                 moon_head=moon_head,
@@ -2267,6 +2550,25 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   Hinweis (--load {load_version}): Mondkopf im Checkpoint, das neue Netz "
                   f"hat keinen (ohne --moon-head) -- moon_order_head wird ignoriert (K7).")
             old_state = {k: v for k, v in old_state.items() if not k.startswith("moon_order_head.")}
+        # g2-b35, Warmstart aus einem GEMEINSAMEN Entity-Netz (par.3 Punkt 3): Fusion nach S2 und
+        # als Kopie nach S3, points-Kopf und opp_points fallen weg (points startet neu auf S1).
+        # Danach laeuft der Bestandsweg (Polsterungen, Form-Filter); die Abdeckung wird unten
+        # nach dem Laden geprueft.
+        _towers_from_joint = towers and not is_towers_state_dict(old_state)
+        if _towers_from_joint:
+            old_state = towers_state_from_joint(old_state)
+            print(f"   ↳ Tuerme-Warmstart aus gemeinsamem Netz: fusion -> fusion (S2) und value_fusion "
+                  f"(S3, Kopie); points_head startet neu auf S1, opp_points entfaellt.", flush=True)
+        # par.5b, Kaltstart des Wert-Turms (nur Phase 2, towers_config_error): S3 faellt aus dem
+        # geladenen Zustand heraus und behaelt die Initialisierung des Konstruktors (Seed des
+        # Laufs, torch.manual_seed oben vor dem Netz-Bau); S1, S2 und points kommen aus --load.
+        _value_cold = towers and towers_value_init == VALUE_INIT_COLD
+        if _value_cold:
+            _n_before = len(old_state)
+            old_state = towers_state_without_value_tower(old_state)
+            print(f"   ❄ Kaltstart des Wert-Turms: {_n_before - len(old_state)} Tensoren (value_fusion, "
+                  f"value_head, margin_round_heads) aus --load verworfen, S3 neu mit dem Lauf-Seed "
+                  f"({seed!r}), Breite {_towers_value_width_eff}.", flush=True)
         new_state = model.state_dict()
         # strict=False allein reicht NICHT bei INPUT_SIZE-Änderungen: es
         # toleriert fehlende/zusätzliche Keys, aber KEINE Shape-Mismatches
@@ -2340,8 +2642,27 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   ⚠️  Shape-Mismatch, startet frisch: {', '.join(skipped)}")
             old_state = {k: v for k, v in old_state.items() if k not in skipped}
         model.load_state_dict(old_state, strict=False)
+        if towers:
+            # g2-b35: S1 (ohne points), S2 und S3 muessen vollstaendig aus dem Start-Checkpoint
+            # kommen; sonst rechnete das Netz beim Start NICHT dasselbe wie der Ausgangspunkt.
+            _uncovered = towers_warmstart_uncovered(new_state, old_state, value_cold=_value_cold)
+            # Phase 2: der points-Kopf ist eingefroren und muss darum aus --load kommen (der
+            # erlaubte Neustart gilt nur fuer den Warmstart aus einem gemeinsamen Netz).
+            if towers_phase == 2:
+                _uncovered += sorted(k for k in new_state
+                                     if k.startswith("points_head.") and k not in old_state)
+            if _uncovered:
+                sys.exit(f"❌ Tuerme-Warmstart aus --load {load_version}: nicht abgedeckt (startete "
+                         f"zufaellig): {', '.join(_uncovered[:8])}"
+                         + (f" (+{len(_uncovered) - 8})" if len(_uncovered) > 8 else ""))
 
     model.to(device)
+    # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
+    # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
+    if towers and towers_phase == 2:
+        _n_train, _n_frozen = model.freeze_base_and_policy()
+        print(f"🧊 Phase 2: S1 + S2 + points-Kopf eingefroren ({_n_frozen:,} Parameter, BatchNorm im "
+              f"eval-Modus); trainiert wird nur der Wert-Turm ({_n_train:,} Parameter).", flush=True)
 
     # 4. Training Parameter
     # E2-Arm: die fuenf Rundenskalen sind KEIN Modellteil (kein neuer Kopf,
@@ -2370,16 +2691,20 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"   Verlustgewichte: {loss_weighting}, Start exp(-s) = "
               f"{ {k: round(v, 4) for k, v in _lw_init.items()} }"
               + (", je Runde s_r = 0" if loss_weights.per_round else ""), flush=True)
+    # g2-b35 Phase 2: nur die trainierbaren Parameter (Wert-Turm) in den Optimierer; sonst
+    # unveraendert alle Parameter wie bisher.
+    _opt_params = ([p for p in model.parameters() if p.requires_grad]
+                   if towers and towers_phase == 2 else list(model.parameters()))
     if margin_thresholds:
         margin_log_scale = initial_log_scale(device)
-        optimizer = optim.Adam([{"params": list(model.parameters())},
+        optimizer = optim.Adam([{"params": _opt_params},
                                 {"params": [margin_log_scale]}], lr=effective_lr)
     elif loss_weights is not None:
-        optimizer = optim.Adam([{"params": list(model.parameters())},
+        optimizer = optim.Adam([{"params": _opt_params},
                                 {"params": loss_weights.parameters(), "weight_decay": 0.0}],
                                lr=effective_lr)
     else:
-        optimizer = optim.Adam(model.parameters(), lr=effective_lr)
+        optimizer = optim.Adam(_opt_params, lr=effective_lr)
 
     # Epochen-Anzahl ---
     epochs = input_epoch
@@ -2580,6 +2905,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                      if value_head == "margin" else None),
         loss_weights=loss_weights,
         margin_round_blocks=margin_round_blocks,
+        role_weights=role_weights,
     )
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
     # Alles, was die Schleife von Epoche zu Epoche traegt, steht in diesen
@@ -2629,7 +2955,20 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _resume_fingerprint["margin_value_subsample_q"] = float(margin_value_subsample_q)
         if margin_value_subsample_q_by_round is not None:
             _resume_fingerprint["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        if margin_value_subsample_unit != "row":  # g2-b31; 'row' laesst den Abdruck wie bisher
+            _resume_fingerprint["margin_value_subsample_unit"] = margin_value_subsample_unit
         _resume_fingerprint["margin_k_range"] = [MARGIN_K_MIN, MARGIN_K_MAX]
+    # Rollengewichte: nur abweichend vom Default im Fingerabdruck (Muster E2); value_weight und
+    # points_weight stehen schon drin.
+    if float(policy_weight) != 1.0:
+        _resume_fingerprint["policy_weight"] = float(policy_weight)
+    if opp_points_weight is not None:
+        _resume_fingerprint["opp_points_weight"] = float(opp_points_weight)
+    if towers:  # g2-b35, nur bei Tuermen (Zwischenstaende gemeinsamer Laeufe passen weiter)
+        _resume_fingerprint["entity_architecture"] = entity_architecture
+        _resume_fingerprint["towers_phase"] = int(towers_phase)
+        _resume_fingerprint["towers_value_width"] = _towers_value_width_eff
+        _resume_fingerprint["towers_value_init"] = towers_value_init
     # par.4k: nur mit Knopf im Fingerabdruck (Muster E2), Zwischenstaende von fixed-Laeufen passen.
     if loss_weighting != "fixed":
         _resume_fingerprint["loss_weighting"] = loss_weighting
@@ -2750,6 +3089,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 margin_value_subsample_q_by_round, epoch, 0 if seed is None else int(seed))
             print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
                   f"Trainingszeilen (R1..R5 = {margin_value_subsample_q_by_round}, "
+                  f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
+        elif value_head == "margin" and margin_value_subsample_period is not None:
+            # g2-b31: Partie-Ebene, jede Partie in genau jeder period-ten Epoche mit allen Zeilen.
+            _sub_frac = dataset.set_value_subsample_epoch_by_game(
+                margin_value_subsample_period, epoch, 0 if seed is None else int(seed))
+            print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
+                  f"Trainingszeilen (Einheit Partie, q = {margin_value_subsample_q}, jede Partie "
+                  f"in jeder {margin_value_subsample_period}. Epoche, "
                   f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
         elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:
             _sub_frac = dataset.set_value_subsample_epoch(
@@ -3115,6 +3462,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 "batch_size": BATCH_SIZE,
                 "timestamp": datetime.now().isoformat(timespec="seconds"),
                 "input_rescale": _input_rescale_field,
+                # g2-b35: Bauform nur bei Tuermen (massgeblich ist der Marker im state_dict).
+                **({"entity_architecture": entity_architecture, "towers_phase": int(towers_phase),
+                    VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
+                   if towers else {}),
             }, _ep_path)
             print(f"💾 Epochen-Modell gespeichert ({_ep_path.name})", flush=True)
         if epoch_checkpoint or _pause_requested:
@@ -3513,9 +3864,25 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             checkpoint["margin_dist"]["value_subsample_q"] = float(margin_value_subsample_q)
         if margin_value_subsample_q_by_round is not None:
             checkpoint["margin_dist"]["value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        if margin_value_subsample_unit != "row":  # g2-b31, Dokumentationsfeld nur bei 'game'
+            checkpoint["margin_dist"]["value_subsample_unit"] = margin_value_subsample_unit
         # par.4k A1/A2: Dokumentationsfeld; massgeblich ist der Puffer `margin_round_mode`.
         if margin_round_blocks != "none":
             checkpoint["margin_dist"]["round_blocks"] = margin_round_blocks
+    if role_weights is not None:
+        # Rollengewichte: Dokumentationsfeld NUR mit Knopf (`_best`/`_brierbest` erben es).
+        checkpoint["role_weights"] = {"policy": role_weights.policy, "value": role_weights.value,
+                                      "points": role_weights.points,
+                                      "opp_points": role_weights.opp_points}
+    if towers:
+        # g2-b35: Bauform und Phase, nur bei Tuermen; massgeblich ist der Marker im state_dict
+        # (`neural_net.entity_architecture_from_checkpoint` prueft beides gegeneinander).
+        checkpoint["entity_architecture"] = entity_architecture
+        checkpoint["towers_phase"] = int(towers_phase)
+        # par.5b: Dokumentationsfeld; massgeblich ist die Form von value_fusion.0.weight
+        # (`entity_towers_net.towers_value_width_from_checkpoint` prueft beides gegeneinander).
+        checkpoint[VALUE_WIDTH_FIELD] = int(model.value_width)
+        checkpoint["towers_value_init"] = towers_value_init
     if margin_log_scale is not None:
         checkpoint["margin_thresholds"] = {
             "thresholds_points": list(MARGIN_THRESHOLDS),
@@ -3649,29 +4016,31 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"⚠️  Loss-Plot konnte nicht gespeichert werden: {e}")
 
     # 7. ONNX direkt mitexportieren (Rust-Inferenz für Self-Play/Arena), damit
-    #    kein manueller export_onnx.py-Schritt nötig ist.
+    #    kein manueller export_onnx.py-Schritt nötig ist. g2-b35: Tuerme-Netze exportiert
+    #    tools/export_towers_onnx.py (export_onnx.py baut nur das gemeinsame Netz und bricht
+    #    an einem Tuerme-Checkpoint mit PartialLoadError ab).
     try:
-        from export_onnx import export
+        export = _onnx_exporter(towers)
         export(version_name)
     except Exception as e:
         print(f"⚠️  ONNX-Export übersprungen (manuell nachholbar: python export_onnx.py --version {version_name}): {e}")
     if best_version_name is not None:
         try:
-            from export_onnx import export
+            export = _onnx_exporter(towers)
             export(best_version_name)
         except Exception as e:
             print(f"⚠️  ONNX-Export (Best) übersprungen "
                   f"(manuell nachholbar: python export_onnx.py --version {best_version_name}): {e}")
     if brierbest_version_name is not None:
         try:
-            from export_onnx import export
+            export = _onnx_exporter(towers)
             export(brierbest_version_name)
         except Exception as e:
             print(f"⚠️  ONNX-Export (Brierbest) übersprungen "
                   f"(manuell nachholbar: python export_onnx.py --version {brierbest_version_name}): {e}")
     if avg_version_name is not None:
         try:
-            from export_onnx import export
+            export = _onnx_exporter(towers)
             export(avg_version_name)
         except Exception as e:
             print(f"⚠️  ONNX-Export (Avg) übersprungen "
@@ -4188,6 +4557,54 @@ if __name__ == "__main__":
                         help="q je Runde (par.4j), Komma-Liste R1..R5 in (0, 1], z. B. "
                              "'0.25,0.25,0.5,1,1'; gezogen je (Partie, Runde). Schliesst "
                              "--margin-value-subsample-q < 1 aus. Ungesetzt = Bestand.")
+    parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
+                        default="row", choices=["row", "game"],
+                        help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
+                             "Ebene'), nur mit --value-head margin: Einheit der Stichprobe von "
+                             "--margin-value-subsample-q. 'row' = Bestand (je Partie ein Anteil q der "
+                             "Zeilen, jede Epoche neu); 'game' = jede Partie zaehlt mit ALLEN Zeilen in "
+                             "genau jeder (1/q)-ten Epoche (Versatz aus hash(Partie, Seed)), sonst gar "
+                             "nicht; q muss ein Stammbruch < 1 sein. Nicht mit "
+                             "--margin-value-subsample-q-by-round.")
+    parser.add_argument("--policy-weight", dest="policy_weight", type=float, default=1.0,
+                        help="Tuerme g2-b32/g2-b33 (PREREG_entity_g2_window.md 'Zwei eigens "
+                             "trainierte Tuerme'): Faktor auf den Policy-Verlust (inkl. Mondterm). "
+                             "1.0 = Bestand. 0 = der Term wird nicht addiert (kein Gradient), aber "
+                             "weiter gemessen und protokolliert. Nur mit --loss-weighting fixed; "
+                             "nicht 0 zusammen mit --ranking-loss-weight > 0.")
+    parser.add_argument("--opp-points-weight", dest="opp_points_weight", type=float, default=None,
+                        help="Eigenes Gewicht des Gegnerpunkte-Verlusts (nur mit --opp-points-head). "
+                             "Ungesetzt = Bestand (folgt dem Punktegewicht). 0 = kein Gradient, "
+                             "weiter gemessen. Nur mit --loss-weighting fixed. Alle vier Gewichte "
+                             "(Policy, Wert, Punkte, Gegnerpunkte) 0 zugleich = Abbruch.")
+    parser.add_argument("--entity-architecture", dest="entity_architecture", type=str, default="joint",
+                        choices=["joint", "towers"],
+                        help="g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3), nur mit "
+                             "--encoder entity: 'joint' = Bestand (MosaicEntityNet, alle Koepfe auf einer "
+                             "Fusion); 'towers' = MosaicEntityTowersNet (engine/py/entity_towers_net.py): "
+                             "S1 = Rumpf + Flach-Zweig mit points-Kopf, S2 = eigene Fusion + Policy, S3 = "
+                             "eigene Fusion + Wert-Seite, liest S1 abgeklemmt; kein opp_points, kein Mond. "
+                             "Warmstart aus einem gemeinsamen Netz: Fusion nach S2 und S3 kopiert, points "
+                             "neu. Steht in Manifest, Checkpoint-Feld und Marker-Puffer.")
+    parser.add_argument("--towers-phase", dest="towers_phase", type=int, default=None, choices=[1, 2],
+                        help="g2-b35, Pflicht mit --entity-architecture towers: 1 = trainiert alles mit "
+                             "Verlustgewicht != 0 (Rezept: --value-weight 0, S3 ruht); 2 = S1, S2 und "
+                             "points-Kopf eingefroren (auch BatchNorm), nur der Wert-Turm lernt; braucht "
+                             "--load eines Tuerme-Checkpoints, --policy-weight 0, --points-weight 0.")
+    parser.add_argument("--towers-value-width", dest="towers_value_width", type=int, default=None,
+                        help="g2-b36..b38 (PREREG_entity_shared_base_towers.md par.5b), nur mit "
+                             "--entity-architecture towers: Breite beider Schichten der Wert-Fusion "
+                             "(S3); Wertkopf und Rundenbloecke lesen diese Breite. Ungesetzt = "
+                             "hidden_size (Bestand). Steht in Manifest, Checkpoint-Feld und in den "
+                             "Gewichten (beim Laden daraus gelesen). Abweichend vom Start-Checkpoint "
+                             "nur mit --towers-value-init cold.")
+    parser.add_argument("--towers-value-init", dest="towers_value_init", type=str, default="copy",
+                        choices=["copy", "cold"],
+                        help="g2-b36..b38 (par.5b), nur mit --entity-architecture towers: 'copy' = "
+                             "Wert-Turm aus --load (Bestand); 'cold' = nur Phase 2, S1, S2 und points "
+                             "aus --load, S3 (value_fusion, value_head, margin_round_heads) neu mit "
+                             "dem Seed des Laufs. Pflicht, wenn --towers-value-width von der Breite "
+                             "im Start-Checkpoint abweicht.")
     parser.add_argument("--loss-weighting", dest="loss_weighting", type=str, default="fixed",
                         choices=["fixed", "uncertainty_heads", "uncertainty_heads_rounds"],
                         help="par.4k (PREREG_entity_value_target.md): 'fixed' = Handgewichte "
@@ -4332,4 +4749,8 @@ if __name__ == "__main__":
           entity_d_model=args.entity_d_model, entity_layers=args.entity_layers,
           entity_heads=args.entity_heads,
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
-          input_rescale_v1=args.input_rescale_v1)
+          input_rescale_v1=args.input_rescale_v1,
+          margin_value_subsample_unit=args.margin_value_subsample_unit,
+          policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
+          entity_architecture=args.entity_architecture, towers_phase=args.towers_phase,
+          towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init)

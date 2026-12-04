@@ -1,0 +1,297 @@
+"""g2-b35: Paritaet eines Tuerme-Netzes (PyTorch gegen ONNX ueber tract, im bisherigen Inferenzpfad
+der Arena, und gegen die native Entity-Inferenz, Punkt 3).
+
+evaluations/PREREG_entity_shared_base_towers.md par.5 ("Export, Paritaet; Inferenz zuerst ueber
+tract"). Die Arena liest das ONNX aus tools/export_towers_onnx.py ueber tract (ohne
+`MOSAIC_ENTITY_NATIVE`); genau dieser Pfad wird hier geprueft, ueber `mosaic_rust.onnx_eval`
+(`Net::load_auto`, Kernausgaenge per Name). Vorbild: tools/probes/actor_critic_parity.py.
+
+Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
+1. tract gleich PyTorch (`MosaicEntityTowersNet`, Blattwert wie beim Export umgestellt):
+   policy, value, value_p (Margin-Netz), points.
+2. Gegenprobe, dass der Wert wirklich aus dem Wert-Turm kommt: derselbe Wert, gerechnet mit
+   der POLICY-Fusion statt `value_fusion` (PyTorch, Kopie des Netzes), weicht vom tract-Wert ueber
+   der Toleranz ab. Bei einem frisch warmgestarteten Netz (S2 = S3) schlaegt diese Gegenprobe
+   zwangslaeufig fehl; geprueft werden fertig trainierte Staende. Weicht die Breite der
+   Wert-Fusion von der Policy-Fusion ab (par.5b, g2-b37/g2-b38; Breite aus dem Checkpoint), passt
+   die Policy-Fusion nicht in den Wert-Turm; dann rechnet die Gegenprobe mit einer neu
+   initialisierten Wert-Fusion (`value_via_reset_value_fusion`), Name im Artefakt.
+3. Nativ gleich PyTorch (`mosaic_rust.entity_native_eval_json`, erzwungen nativ, mit der
+   Lade-Selbstpruefung gegen tract; seit 2026-12-04 kennt die native Entity-Inferenz die
+   Tuerme-Bauform, `engine/src/entity_infer.rs` `EntityNet::load_towers` / `towers_forward`):
+   policy, value, points, beim Margin-Kopf value_p/value_eu, bei A1 value_p_main/value_eu_main
+   und der gelesene Rundenblock; die native Beschreibung beginnt mit "Tuerme[", kein
+   opp_points. BIS 2026-12-04 stand hier die umgekehrte Pruefung "native lehnt ab"; sie ist mit
+   dem nativen Tuerme-Pfad hinfaellig. Ein Wheel ohne diesen Pfad faellt hier durch (Meldung im
+   Artefakt, Feld `native.fehler`). Die tract-Pruefungen 1/2 laufen weiter ohne den Schalter.
+4. Das ONNX traegt keinen Ausgang `opp_points` (tract: `detect_opp_head` None) -- geprueft an
+   den Ausgangsnamen der .sources.json des Exports.
+
+Toleranz VOR der Messung: 1e-3 absolut je Ausgabewert (wie `actor_critic_parity.py`,
+`entity_native_margin_parity.py` und `net.rs` ENTITY_NATIVE_SELFCHECK_TOL). Erwartung
+(HERLEITUNG, ungemessen): Punkt 1 nahe 0, weil dieselben Gewichte rechnen; tract darf den Graphen
+anders optimieren.
+
+Aufruf (exklusiv, CPU; Dauer ungemessen, tract laedt das Netz je Zustand neu, nativ je Stueck
+zu --chunk Zeilen):
+    python -X utf8 -u tools/probes/towers_parity.py --version g2-b35s1_p2row_ep2 --leaf eu
+Erwartet models/alphazero_<version>.pth und models/alphazero_<version>_leaf<leaf>.onnx
+(tools/export_towers_onnx.py --margin-leaf-mode <leaf>); ohne --leaf das ONNX ohne Suffix.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "engine" / "py"))
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "probes"))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+import mosaic_rust as mr  # noqa: E402
+from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE  # noqa: E402
+from entity_infer_parity_bench import CORPUS_GLOB, collect_states, features_for  # noqa: E402
+from entity_native_margin_parity import max_abs, widen_features  # noqa: E402
+from export_onnx import _apply_margin_leaf_mode  # noqa: E402
+from export_towers_onnx import load_towers_model  # noqa: E402
+from neural_net import named_outputs  # noqa: E402
+
+TOLERANCE = 1e-3
+MARGIN_FIELDS = ("value_p", "value_eu", "value_p_main", "value_eu_main")
+
+
+def native_rows(onnx_path: str, feats: np.ndarray, chunk: int) -> tuple[list, str]:
+    """`entity_native_eval_json` in Stuecken (erzwungen nativ, je Stueck Neuladen samt
+    Lade-Selbstpruefung gegen tract); gibt (Zeilen, Beschreibung des nativen Netzes)."""
+    rows: list = []
+    desc = ""
+    n = feats.shape[0]
+    for start in range(0, n, chunk):
+        part = feats[start:start + chunk]
+        res = json.loads(mr.entity_native_eval_json(onnx_path, part.reshape(-1).tolist(), part.shape[0]))
+        rows.extend(res["rows"])
+        desc = res["native"]
+        print(f"  nativ: {len(rows)}/{n}", flush=True)
+    return rows, desc
+
+
+def native_checks(rows: list, heads: dict, flats: torch.Tensor) -> tuple[dict, list, dict]:
+    """Punkt 3: native Zeilen gegen PyTorch. Gibt (Abweichungen, Fehler, A1-Bloecke)."""
+    errors: list = []
+    is_margin = "margin_logits" in heads
+    if is_margin and any(r["margin"] is None for r in rows):
+        errors.append("nativ ohne Margin-Wertgroessen bei Margin-Netz")
+    if not is_margin and any(r["margin"] is not None for r in rows):
+        errors.append("nativ meldet Margin-Wertgroessen bei Nicht-Margin-Netz")
+    if any(r["opp_points"] is not None for r in rows):
+        errors.append("nativ meldet opp_points, das Tuerme-Netz hat keinen solchen Kopf")
+    if errors:
+        return {}, errors, {}
+    checks = {
+        "nativ_gleich_torch_policy": max_abs([r["policy"] for r in rows], heads["policy"]),
+        "nativ_gleich_torch_value": max_abs([r["value"] for r in rows], heads["value"].reshape(-1)),
+        "nativ_gleich_torch_points": max_abs([r["points"] for r in rows], heads["points"].reshape(-1)),
+        "nativ_gleich_tract_value": max_abs([r["value"] for r in rows], [r["tract_value"] for r in rows]),
+    }
+    block: dict = {}
+    if is_margin:
+        for f in MARGIN_FIELDS:
+            if f in heads:
+                checks[f"nativ_gleich_torch_{f}"] = max_abs([r["margin"][f] for r in rows], heads[f].reshape(-1))
+        if "value_p_main" in heads:
+            rounds = np.round(flats[:, FLAT_ROUND_INDEX].numpy() * FLAT_ROUND_SCALE).astype(int)
+            want_block = [int(r) if 1 <= r <= 4 else None for r in rounds]
+            got_block = [r["margin"]["round_block"] for r in rows]
+            block = {"block_falsch": int(sum(1 for a, b in zip(want_block, got_block) if a != b)),
+                     "zeilen_je_block": {str(k): int(sum(1 for b in got_block if b == k))
+                                         for k in (1, 2, 3, 4, None)}}
+    return checks, errors, block
+
+
+def tract_rows(onnx_path: str, feats: np.ndarray) -> dict:
+    """Je Zeile `onnx_eval` (tract, MOSAIC_ENTITY_NATIVE nicht gesetzt): policy, Wertzeile
+    (bei Margin-Netzen `[value, value_p]`), points."""
+    pol, val, pts = [], [], []
+    n = feats.shape[0]
+    for i, row in enumerate(feats):
+        p, v, _m, pt = mr.onnx_eval(onnx_path, row.tolist())
+        pol.append(p)
+        val.append(v)
+        pts.append(pt)
+        if (i + 1) % 25 == 0 or i + 1 == n:
+            print(f"  tract: {i + 1}/{n}", flush=True)
+    return {"policy": np.asarray(pol, np.float64), "value": np.asarray(val, np.float64),
+            "points": np.asarray(pts, np.float64)}
+
+
+def value_via_policy_fusion(model, planes, flats) -> np.ndarray:
+    """Gegenprobe: `value` eines Netzes, dessen Wert-Turm die Gewichte der Policy-Fusion traegt."""
+    probe = copy.deepcopy(model).eval()
+    probe.value_fusion.load_state_dict(probe.fusion.state_dict())
+    with torch.no_grad():
+        return named_outputs(probe, probe(planes, flats))["value"].numpy().astype(np.float64).reshape(-1)
+
+
+# Seed der Ersatz-Gegenprobe (Wert-Fusion neu initialisiert), fest vor der Messung.
+CONTRAST_RESET_SEED = 0
+
+
+def value_via_reset_value_fusion(model, planes, flats) -> np.ndarray:
+    """Ersatz-Gegenprobe fuer eine Wert-Fusion, deren Breite von der Policy-Fusion abweicht
+    (par.5b, g2-b37/g2-b38: die Policy-Fusion passt dort nicht in den Wert-Turm): `value` eines
+    Netzes, dessen Wert-Fusion neu initialisiert ist (`reset_parameters`, BatchNorm-Statistik neu,
+    eigener RNG mit festem Seed, der globale bleibt unberuehrt). Liest tract den Wert-Turm, muss
+    der tract-Wert davon abweichen."""
+    probe = copy.deepcopy(model).eval()
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(CONTRAST_RESET_SEED)
+        for m in probe.value_fusion.modules():
+            if hasattr(m, "reset_parameters"):
+                m.reset_parameters()
+            if hasattr(m, "reset_running_stats"):
+                m.reset_running_stats()
+    with torch.no_grad():
+        return named_outputs(probe, probe(planes, flats))["value"].numpy().astype(np.float64).reshape(-1)
+
+
+def contrast_value(model, planes, flats) -> tuple[str, np.ndarray]:
+    """Gegenprobe je Breite: gleiche Breite wie die Policy-Fusion -> Bestand (Wert ueber die
+    Policy-Fusion); sonst die Ersatz-Gegenprobe. Rueckgabe (Name, Werte)."""
+    if int(model.value_width) == int(model.fusion[0].out_features):
+        return "wert_gegen_policy_fusion", value_via_policy_fusion(model, planes, flats)
+    return "wert_gegen_neu_initialisierte_wert_fusion", value_via_reset_value_fusion(model, planes, flats)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", required=True, help="Tuerme-Stand, z.B. g2-b35s1_p2row_ep2 (.pth)")
+    ap.add_argument("--leaf", default=None, choices=["p", "eu"],
+                    help="Blattwert wie beim Export (ONNX alphazero_<version>_leaf<leaf>.onnx)")
+    ap.add_argument("--n-states", type=int, default=120)
+    ap.add_argument("--per-file", type=int, default=12)
+    ap.add_argument("--corpus-glob", default=CORPUS_GLOB)
+    ap.add_argument("--chunk", type=int, default=40, help="Zeilen je Aufruf der nativen Auswertung (Punkt 3)")
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    if args.chunk < 1:
+        raise SystemExit("ABBRUCH: --chunk muss >= 1 sein")
+    if os.environ.get("MOSAIC_ENTITY_NATIVE", "").strip() == "1":
+        raise SystemExit("ABBRUCH: MOSAIC_ENTITY_NATIVE=1 gesetzt; die Arena dieses Arms laeuft ueber tract, "
+                         "die Paritaet muss denselben Pfad pruefen")
+    t_wall = time.time()
+    t_cpu = time.process_time()
+    onnx_version = f"{args.version}_leaf{args.leaf}" if args.leaf else args.version
+    onnx = f"models/alphazero_{onnx_version}.onnx"
+    if not (ROOT / onnx).exists():
+        raise SystemExit(f"ABBRUCH: fehlt {onnx} (tools/export_towers_onnx.py)")
+    sources_path = ROOT / (onnx + ".sources.json")
+    out_names = (json.loads(sources_path.read_text(encoding="utf-8")).get("ausgaenge")
+                 if sources_path.exists() else None)
+
+    model, _hp, _pth = load_towers_model(args.version)
+    _apply_margin_leaf_mode(model, args.version, args.leaf)
+    model.eval()
+
+    print(f"Zustaende sammeln ({args.n_states}) ...", flush=True)
+    states = collect_states(args.n_states, args.per_file, args.corpus_glob)
+    feats, phases = features_for(states)
+    n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
+    feats = widen_features(feats, states, n_planes_values, model.input_size)
+    print(f"  {feats.shape[0]} Zustaende, Phasen {phases}, Merkmalsbreite {feats.shape[1]}", flush=True)
+
+    c = model.conv.in_channels
+    planes = torch.from_numpy(feats[:, : c * 36].reshape(-1, c, 6, 6).copy())
+    flats = torch.from_numpy(feats[:, n_planes_values: n_planes_values + model.input_size].copy())
+    with torch.no_grad():
+        heads = {k: v.numpy().astype(np.float64) for k, v in named_outputs(model, model(planes, flats)).items()}
+
+    rows = tract_rows(onnx, feats)
+    torch_value = heads["value"].reshape(-1)
+    checks = {
+        "tract_gleich_torch_policy": max_abs(rows["policy"], heads["policy"]),
+        "tract_gleich_torch_value": max_abs(rows["value"][:, 0], torch_value),
+        "tract_gleich_torch_points": max_abs(rows["points"].reshape(-1), heads["points"].reshape(-1)),
+    }
+    if "value_p" in heads and rows["value"].shape[1] > 1:
+        checks["tract_gleich_torch_value_p"] = max_abs(rows["value"][:, 1], heads["value_p"].reshape(-1))
+    _contrast_name, _contrast_values = contrast_value(model, planes, flats)
+    contrast = {_contrast_name: max_abs(rows["value"][:, 0], _contrast_values)}
+    # Punkt 3: nativ gegen PyTorch (erzwungen nativ, unabhaengig von MOSAIC_ENTITY_NATIVE).
+    print(f"Native Auswertung {onnx} ...", flush=True)
+    try:
+        nrows, native_desc = native_rows(onnx, feats, args.chunk)
+        n_checks, n_errors, n_block = native_checks(nrows, heads, flats)
+        native = {"geladen": True, "beschreibung": native_desc, "fehler": n_errors,
+                  "pruefungen": n_checks, "a1_bloecke": n_block or None}
+    except Exception as e:  # noqa: BLE001 -- Ablehnung/Ladefehler: Meldung ins Artefakt, Punkt 3 gerissen
+        native = {"geladen": False, "beschreibung": None, "fehler": [str(e)[:400]],
+                  "pruefungen": {}, "a1_bloecke": None}
+    native_ok = (native["geladen"] and not native["fehler"]
+                 and (native["beschreibung"] or "").startswith("Tuerme[")
+                 and "opp=false" in (native["beschreibung"] or "")
+                 and all(v <= TOLERANCE for v in native["pruefungen"].values())
+                 and (native["a1_bloecke"] or {}).get("block_falsch", 0) == 0)
+    names_ok = out_names is not None and "opp_points" not in out_names and all(
+        n in out_names for n in ("policy", "value", "points"))
+
+    passed = (all(v <= TOLERANCE for v in checks.values())
+              and all(v > TOLERANCE for v in contrast.values())
+              and native_ok and names_ok)
+    for k, v in checks.items():
+        print(f"  {k}: {v:.3e} {'ok' if v <= TOLERANCE else 'GERISSEN'}", flush=True)
+    for k, v in contrast.items():
+        print(f"  Gegenprobe {k}: {v:.3e} {'ok' if v > TOLERANCE else 'GERISSEN (Wert aus dem Policy-Turm?)'}",
+              flush=True)
+    for k, v in native["pruefungen"].items():
+        print(f"  {k}: {v:.3e} {'ok' if v <= TOLERANCE else 'GERISSEN'}", flush=True)
+    if native["a1_bloecke"]:
+        print(f"  A1-Bloecke nativ: {json.dumps(native['a1_bloecke'])}", flush=True)
+    print(f"  native Inferenz: {'ok' if native_ok else 'GERISSEN'} ({native['beschreibung']})", flush=True)
+    for e in native["fehler"]:
+        print(f"  FEHLER nativ: {e}", flush=True)
+    print(f"  Ausgangsnamen ohne opp_points: {names_ok} ({out_names})", flush=True)
+
+    wall = time.time() - t_wall
+    out = {
+        "auftrag": "PREREG_entity_shared_base_towers.md par.5, g2-b35: Paritaet PyTorch gegen tract und nativ",
+        "stand": args.version,
+        "onnx": onnx,
+        "ausgaenge": out_names,
+        "wert_fusion_breite": int(model.value_width),
+        "inferenzpfad": "Punkte 1/2 tract (mosaic_rust.onnx_eval, MOSAIC_ENTITY_NATIVE nicht 1); Punkt 3 nativ "
+                        "(mosaic_rust.entity_native_eval_json, erzwungen, Batch 1 je Zeile)",
+        "zustaende": {"n": int(feats.shape[0]), "phasen": phases,
+                      "grundmenge": f"Records des Korpus {args.corpus_glob}, hoechstens {args.per_file} je Datei"},
+        "toleranz_abs": TOLERANCE,
+        "einheit": "max. absolute Abweichung je Ausgabewert ueber alle Zustaende "
+                   "(value: 2V-1, value_p: V in [0,1], policy: Logit, points: tanh-Skala)",
+        "pruefungen": checks,
+        "gegenproben": contrast,
+        "native": native,
+        "native_ok": bool(native_ok),
+        "ausgangsnamen_ok": bool(names_ok),
+        "bestanden": bool(passed),
+        "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(time.process_time() - t_cpu, 1),
+                     "threads": torch.get_num_threads(), "s_je_partie": None,
+                     "hinweis": "keine Partien; ein ONNX je Zustand in tract, dazu PyTorch, dazu nativ in "
+                                f"Stuecken zu {args.chunk} Zeilen mit Neuladen je Stueck"},
+    }
+    path = args.out or f"evaluations/artifacts/towers_parity_{onnx_version}.json"
+    Path(ROOT / path).write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Paritaet {'BESTANDEN' if passed else 'GERISSEN'}, Artefakt {path}", flush=True)
+    if not passed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    main()

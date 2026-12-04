@@ -2421,6 +2421,40 @@ def is_entity_state_dict(state: dict) -> bool:
     return "conv.embed.weight" in state
 
 
+# g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Entity-Netz mit geteilter
+# Basis und zwei Tuermen, Klasse `entity_towers_net.MosaicEntityTowersNet`. Der Marker-Puffer
+# macht den Checkpoint selbstbeschreibend (Muster `INPUT_RESCALE_MARKER_KEY`); das
+# Checkpoint-Feld `entity_architecture` ist Dokumentation und muss zum Marker passen.
+ENTITY_ARCHITECTURE_JOINT = "joint"
+ENTITY_ARCHITECTURE_TOWERS = "towers"
+ENTITY_ARCHITECTURES = (ENTITY_ARCHITECTURE_JOINT, ENTITY_ARCHITECTURE_TOWERS)
+TOWERS_MARKER_KEY = "towers_marker"
+
+
+def is_towers_state_dict(state: dict) -> bool:
+    """True fuer Checkpoints von `MosaicEntityTowersNet` (g2-b35). Solche Checkpoints sind
+    zugleich Entity-Checkpoints (`is_entity_state_dict`); wer sie als `MosaicEntityNet` baute,
+    bekaeme still die Policy-Fusion als Wert-Rumpf. Darum fragt `build_model_from_checkpoint`
+    diesen Marker ZUERST."""
+    return TOWERS_MARKER_KEY in state
+
+
+def entity_architecture_from_checkpoint(ckpt: dict) -> str:
+    """Bauform eines Checkpoint-Dicts: Feld "entity_architecture" (fehlt = "joint", Bestand)
+    gegen den Marker im state_dict. Widerspruch oder unbekannter Wert -> ValueError (Muster
+    `input_rescale_from_checkpoint`)."""
+    from_state = (ENTITY_ARCHITECTURE_TOWERS if is_towers_state_dict(ckpt["model_state"])
+                  else ENTITY_ARCHITECTURE_JOINT)
+    field = ckpt.get("entity_architecture", from_state)
+    if field not in ENTITY_ARCHITECTURES:
+        raise ValueError(f"Checkpoint-Feld entity_architecture={field!r} unbekannt "
+                         f"(erwartet {ENTITY_ARCHITECTURES})")
+    if field != from_state:
+        raise ValueError(f"Checkpoint widerspruechlich: Feld entity_architecture={field!r}, "
+                         f"state_dict sagt {from_state!r} (Marker {TOWERS_MARKER_KEY})")
+    return field
+
+
 def entity_hparams_from_state(state: dict) -> dict:
     """Bauform eines Entity-Checkpoints aus seinen Gewichten: d_model, Schichten, Koepfe,
     Planes-Kanaele."""
@@ -2509,6 +2543,15 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     kw = checkpoint_model_kwargs(state)
     if model_overrides:
         kw.update(model_overrides)
+    # g2-b35: Tuerme VOR dem Entity-Zweig (ein Tuerme-Checkpoint ist auch ein Entity-Checkpoint).
+    if entity_architecture_from_checkpoint(ckpt) == ENTITY_ARCHITECTURE_TOWERS:
+        from entity_towers_net import MosaicEntityTowersNet, towers_value_width_from_checkpoint
+        # par.5b: Breite der Wert-Fusion aus dem Checkpoint (Gewichte gegen Feld), nicht geraten.
+        kw.setdefault("value_width", towers_value_width_from_checkpoint(ckpt))
+        model = MosaicEntityTowersNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
+                                      policy_hidden=ph, **kw, **entity_hparams_from_state(state))
+        model.load_state_dict(state, strict=False)
+        return model, encoder
     if is_entity_state_dict(state):
         model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                 policy_hidden=ph, **kw, **entity_hparams_from_state(state))

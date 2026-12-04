@@ -228,6 +228,33 @@ def value_subsample_mask(game_index, q: float, epoch: int, seed: int):
     return torch.from_numpy(take.astype(np.float32))
 
 
+def value_subsample_mask_by_game(game_index, period: int, epoch: int, seed: int):
+    """Maske [N] float32 auf PARTIE-Ebene (g2-b31, evaluations/PREREG_entity_g2_window.md,
+    Absatz "g2-b31: Wert-Unterstichprobe auf Partie-Ebene").
+
+    Jede Partie g traegt den Margin-Wertverlust mit ALLEN ihren Zeilen in genau jeder
+    `period`-ten Epoche, sonst mit keiner: Zeile zaehlt, wenn
+    epoch % period == offset_g, offset_g = floor(hash(g, Seed) * period). Der Versatz haengt
+    NICHT an der Epoche, darum ist jede Partie in `period` aufeinanderfolgenden Epochen genau
+    einmal dran (in 8 Epochen bei period 4 genau 2-mal). `epoch` zaehlt wie in train.py
+    (0-basiert, `for epoch in range(start_epoch, epochs)`); die Zaehlung ist fuer die
+    Eigenschaft "genau einmal je period Epochen" gleichgueltig, sie legt nur fest, WELCHE
+    Partien in einer gegebenen Epoche dran sind. period = 1 ergibt ueberall 1."""
+    import numpy as np
+    if isinstance(period, bool) or int(period) != period or int(period) < 1:
+        raise ValueError(f"period={period!r}: ganze Zahl >= 1 erwartet")
+    period = int(period)
+    g = torch.as_tensor(game_index).reshape(-1).long().numpy()
+    n = g.size
+    if n == 0 or period == 1:
+        return torch.ones(n, dtype=torch.float32)
+    salt_game = 0x67616D65  # eigenes Salz, unabhaengig von den Zeilen-Masken
+    offset = np.floor(_hash_u01(g, int(seed), salt_game) * period).astype(np.int64)
+    offset = np.minimum(offset, period - 1)  # Schutz gegen u = 1 - eps bei Rundung
+    take = offset == (int(epoch) % period)
+    return torch.from_numpy(take.astype(np.float32))
+
+
 def value_subsample_mask_by_round(game_index, rounds, q_by_round, epoch: int, seed: int):
     """Maske [N] float32 wie `value_subsample_mask`, aber mit einem q je Runde
     (PREREG_entity_value_target.md par.4j, "q je Runde", Nutzer 2026-12-01).
