@@ -87,6 +87,59 @@
       "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold"
+    },
+    "phase2_b11": {
+      "description": "g2-b11 (PREREG_entity_shared_base_towers.md par.5b): wie phase2_cold512 (Wert-Fusion 512/512, Wert-Turm kalt), versteckte Schicht des Wert-Hauptkopfs 32 statt 64 (Ausgang 111 unveraendert); points-Kopf und Rundenbloecke bleiben bei 64. Bezug g2-b36. Aufruf: --name g2-b11s<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 512,
+      "towers_value_init": "cold",
+      "towers_value_head_hidden": 32
+    },
+    "phase1_b12": {
+      "description": "g2-b12 (par.5b): wie phase1, aber points-Gewicht 0 (die Basis lernt nur an der Policy; der points-Kopf bekommt keinen Gradienten und bleibt auf seiner Initialisierung, steht aber im Checkpoint, so dass Phase 2 ihn laden und einfrieren kann). Phase 2 unveraendert mit Klasse phase2_row. Aufruf: --name g2-b12s<N>_p1 --seed <N>.",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "value_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": false
+    },
+    "phase1_b39": {
+      "description": "g2-b39 (par.5b): wie phase1, dazu opp_points-Kopf an der geteilten Basis (nur Training, nicht im Export), Gewichte von points und opp_points selbstregelnd nach Kendall (--loss-weighting uncertainty_heads; Wert bleibt bei 0, Policy fest 1). Startwert exp(-s) = Punktegewicht config.py (0,5, Bestand loss_weighting.py); Startwert und Leseregel sind laut Prereg VOR dem Lauf nachzutragen. Aufruf: --name g2-b39s<N>_p1 --seed <N>.",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "value_weight": 0.0,
+      "select_by_brier": false,
+      "opp_points_head": true,
+      "loss_weighting": "uncertainty_heads"
+    },
+    "phase1_b39_fixed": {
+      "description": "Variante zu g2-b39 mit HANDgewichten (opp_points folgt dem Punktegewicht 0,5, wie im gemeinsamen Rezept von g2-b25), ohne Kendall: unterscheidet sich von phase1 (g2-b35, Handgewicht) nur im opp_points-Kopf. Ob diese oder phase1_b39 laeuft, entscheidet der Koordinator; nicht in der Kette.",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "value_weight": 0.0,
+      "select_by_brier": false,
+      "opp_points_head": true
+    },
+    "phase1_kendall": {
+      "description": "g2-b35 Phase 1 mit selbstregelndem points-Gewicht nach Kendall (--loss-weighting uncertainty_heads; Wert bleibt 0, Policy fest 1; Start exp(-s) = 0,5 aus config.py), sonst wie phase1. Bezug fuer phase1_b39 (Kendall gegen Kendall). Nummer und Lauf entscheidet der Koordinator; nicht in der Kette.",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "value_weight": 0.0,
+      "select_by_brier": false,
+      "loss_weighting": "uncertainty_heads"
+    },
+    "phase2_row_b39": {
+      "description": "g2-b39 Phase 2: wie phase2_row, das Modell traegt den opp_points-Kopf des Phase-1-Stands (eingefroren mit der Basis, Gewicht 0). Aufruf: --name g2-b39s<N>_p2row --load g2-b39s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "opp_points_head": true
     }
   }
 }

@@ -47,7 +47,8 @@ from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _export_2d_g
 from neural_net import (checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_architecture_from_checkpoint, entity_hparams_from_state,
                         input_rescale_from_checkpoint, ENTITY_ARCHITECTURE_TOWERS)
-from entity_towers_net import MosaicEntityTowersNet, towers_value_width_from_checkpoint  # noqa: E402
+from entity_towers_net import (MosaicEntityTowersNet, towers_state_without_training_only_heads,  # noqa: E402
+                               towers_value_head_hidden_from_state, towers_value_width_from_checkpoint)
 from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
 
 # Praefix aller Initializer im Export; darf nicht leer sein (siehe Modulkopf).
@@ -96,12 +97,21 @@ def build_towers_model(ckpt: dict, label: str, allow_partial_load: bool = False)
     except ValueError as e:
         raise PartialLoadError(f"{label}: {e}") from e
     state = drop_retired_head_keys(ckpt["model_state"], label)
+    # g2-b39 (par.5b): der opp_points-Kopf existiert NUR im Training; der Export baut das Netz
+    # ohne ihn (kein Ausgang `opp_points`, die Inferenz rechnet ihn nicht). Ohne solchen Kopf
+    # bleibt der Weg unveraendert.
+    state, dropped = towers_state_without_training_only_heads(state)
+    if dropped:
+        print(f"   {label}: Nur-Trainings-Kopf opp_points weggelassen ({len(dropped)} Tensoren, "
+              f"g2-b39), kein Ausgang opp_points im Export", flush=True)
     in_size = state["flat_branch.0.weight"].shape[1]
     hs = state["flat_branch.0.weight"].shape[0]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     hp = entity_hparams_from_state(state)
     model = MosaicEntityTowersNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                   policy_hidden=ph, value_width=value_width,
+                                  # g2-b11: Breite des Wert-Hauptkopfs aus den Gewichten (Bestand 64)
+                                  value_head_hidden=towers_value_head_hidden_from_state(state),
                                   **checkpoint_model_kwargs(state), **hp)
     load_state_checked(model, state, allow_partial_load, f"{label} (towers)")
     model.eval()

@@ -20,24 +20,47 @@
 # Zeilen-Maske (Rezeptklassen phase2_cold512, phase2_w256, phase2_w128; -Mask game ist dort nicht vorgesehen).
 # Version g2-b3XsN, je Epoche models/alphazero_g2-b3XsN_epE.pth; eval2 gegen g2-b25sN Epoche 2 wie der Bestand.
 #   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Arm b37
+# Kopfbreite g2-b11 (par.5b): -Arm b11 wie die Breiten-Arme (nur train2/eval2, Basis g2-b35sN_p1_ep<BaseEpoch>), Wert-
+# Fusion 512 kalt, versteckte Schicht des Wert-Hauptkopfs 32 (Rezeptklasse phase2_b11), Version g2-b11sN.
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Arm b11
+# Hilfskopf-Arme mit EIGENER Phase 1 (par.5b): -Arm b12 (points-Gewicht 0, Klasse phase1_b12) und -Arm b39 (opp_points
+# an der Basis, nur Training, Gewichte nach Kendall, Klasse phase1_b39). Alle vier Schritte; Phase 1 = g2-b12sN_p1 bzw.
+# g2-b39sN_p1 (eval1 gegen g2-b25sN Epoche 7 wie der Bestand), Phase 2 nur Zeilen-Maske auf der EIGENEN Basis
+# g2-b12sN_p1_ep<BaseEpoch> bzw. g2-b39sN_p1_ep<BaseEpoch>: b12 mit phase2_row, b39 mit phase2_row_b39; Version
+# g2-b12sN_p2row bzw. g2-b39sN_p2row. Der gepaarte Vergleich gegen g2-b35sN (Leseregel par.5b) laeuft ausserhalb.
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train1 -Arm b39
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Arm b39
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [Parameter(Mandatory = $true)][ValidateSet("train1", "eval1", "train2", "eval2")][string]$Step,
     [ValidateSet("row", "game")][string]$Mask = "row",
     [int]$BaseEpoch = 0,
-    [ValidateSet("b35", "b36", "b37", "b38")][string]$Arm = "b35"
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39")][string]$Arm = "b35"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $recipe = "models/entity_g2_b35.recipe.json"
 $valList = "data/window_entity_g1_k12_val.txt"
 $envFile = "tools/chains/entity_g2_tessa_val_eval_env.json"
-$p1 = "g2-b35s$($Seed)_p1"
+# Arme mit eigener Phase 1 (par.5b): Rezeptklasse Phase 1 und Phase 2; alle anderen Arme setzen auf g2-b35 auf.
+$ownPhase1Class = @{ "b12" = "phase1_b12"; "b39" = "phase1_b39" }
+$ownPhase2Class = @{ "b12" = "phase2_row"; "b39" = "phase2_row_b39" }
+if ($ownPhase1Class.ContainsKey($Arm)) {
+    $p1 = "g2-$($Arm)s$($Seed)_p1"
+    $p1Class = $ownPhase1Class[$Arm]
+} else {
+    $p1 = "g2-b35s$($Seed)_p1"
+    $p1Class = "phase1"
+}
 # Rezeptklasse und Version je Arm; b35 unveraendert (phase2_<Mask>, g2-b35sN_p2<Mask>).
-$widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128" }
+$widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"; "b11" = "phase2_b11" }
 if ($Arm -eq "b35") {
     $p2 = "g2-b35s$($Seed)_p2$Mask"
     $p2Class = "phase2_$Mask"
+} elseif ($ownPhase1Class.ContainsKey($Arm)) {
+    if ($Mask -ne "row") { throw "-Arm $($Arm): nur Zeilen-Maske (Rezeptklasse $($ownPhase2Class[$Arm]), par.5b liest _p2row)" }
+    $p2 = "g2-$($Arm)s$($Seed)_p2row"
+    $p2Class = $ownPhase2Class[$Arm]
 } else {
     if ($Step -notin @("train2", "eval2")) { throw "-Arm $($Arm): nur -Step train2 oder eval2 (Phase 1 gehoert zu g2-b35)" }
     if ($Mask -ne "row") { throw "-Arm $($Arm): nur Zeilen-Maske (Rezeptklasse $($widthArmClass[$Arm]), par.5b)" }
@@ -77,7 +100,7 @@ switch ($Step) {
     "train1" {
         Assert-Files @($recipe, "models/alphazero_g1-b58.pth", "data/policy_carrier_manifest_entity_g2_pdose2000.json",
                        "data/window_entity_g2.txt")
-        Invoke-Train $p1 "phase1" @()
+        Invoke-Train $p1 $p1Class @()
     }
     "eval1" {
         $ref = "models/alphazero_g2-b25s$($Seed)_p_ep7.pth"

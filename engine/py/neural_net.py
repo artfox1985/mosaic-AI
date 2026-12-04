@@ -2545,9 +2545,13 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
         kw.update(model_overrides)
     # g2-b35: Tuerme VOR dem Entity-Zweig (ein Tuerme-Checkpoint ist auch ein Entity-Checkpoint).
     if entity_architecture_from_checkpoint(ckpt) == ENTITY_ARCHITECTURE_TOWERS:
-        from entity_towers_net import MosaicEntityTowersNet, towers_value_width_from_checkpoint
+        from entity_towers_net import (MosaicEntityTowersNet, towers_value_head_hidden_from_state,
+                                       towers_value_width_from_checkpoint)
         # par.5b: Breite der Wert-Fusion aus dem Checkpoint (Gewichte gegen Feld), nicht geraten.
         kw.setdefault("value_width", towers_value_width_from_checkpoint(ckpt))
+        # g2-b11: versteckte Breite des Wert-Hauptkopfs aus den Gewichten (Bestand 64 = value_hidden,
+        # dann baut der Konstruktor nichts neu).
+        kw.setdefault("value_head_hidden", towers_value_head_hidden_from_state(state))
         model = MosaicEntityTowersNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                       policy_hidden=ph, **kw, **entity_hparams_from_state(state))
         model.load_state_dict(state, strict=False)

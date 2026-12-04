@@ -10,8 +10,14 @@ EIN Netz, drei Teile:
 * **S3, Wert-Turm:** eigene Fusion (`value_fusion`) plus Wert-Seite (`value_head`, beim
   Margin-Kopf samt Puffern, dazu die A1/A2-Rundenbloecke `margin_round_heads`).
 
-`opp_points` gibt es nicht (Konstruktor lehnt `opp_points_head=True` ab), den Mondkopf auch
-nicht (K7: neue Netze ohne; seine Zuordnung zu S2 oder S3 waere ein eigener Entscheid).
+`opp_points` gibt es im Bestand (g2-b35) nicht; nur der Arm g2-b39 (par.5b) legt ihn mit
+`opp_points_head=True` an der geteilten Basis an, NUR fuer das Training (der Export laesst ihn
+weg). Den Mondkopf gibt es nicht (K7: neue Netze ohne; seine Zuordnung zu S2 oder S3 waere ein
+eigener Entscheid).
+
+g2-b11 (par.5b): `value_head_hidden` (None = value_hidden = 64, Bestand bitgleich) setzt die
+versteckte Breite des Wert-HAUPTkopfs; points-Kopf und Rundenbloecke behalten value_hidden. Die
+Breite steht nur in den Gewichten (`towers_value_head_hidden_from_state`).
 
 Gradient (par.3 Punkt 2, Variante c): `points` und Policy erreichen S1; S3 liest S1 ueber
 `base.detach()`, der Wert schreibt nichts in die Basis. Die Rundenbloecke lesen wie im
@@ -53,7 +59,8 @@ from neural_net import (MosaicEntityNet, NUM_PLANES_CHANNELS, TOWERS_MARKER_KEY,
                         is_towers_state_dict)
 
 # Parameter-Praefixe je Teil (state_dict-Namen). "fusion." trifft NICHT "value_fusion.".
-BASE_PREFIXES = ("conv.", "flat_branch.", "points_head.")                     # S1
+# "opp_points_head." nur bei g2-b39 belegt (Kopf an der Basis); "points_head." trifft ihn nicht.
+BASE_PREFIXES = ("conv.", "flat_branch.", "points_head.", "opp_points_head.")  # S1
 POLICY_TOWER_PREFIXES = ("fusion.", "policy_head.")                           # S2
 VALUE_TOWER_PREFIXES = ("value_fusion.", "value_head.", "margin_round_heads.")  # S3
 FROZEN_IN_PHASE2_PREFIXES = BASE_PREFIXES + POLICY_TOWER_PREFIXES
@@ -71,7 +78,8 @@ class MosaicEntityTowersNet(MosaicEntityNet):
     """Geteilte Basis (S1) plus Policy-Turm (S2) plus Wert-Turm (S3), Modulkopf.
 
     Gleiche Eingaenge wie `MosaicEntityNet`, gleiche Ausgangsnamen und -reihenfolge
-    (`output_names()`), nur ohne `opp_points` und ohne `moon`."""
+    (`output_names()`), ohne `moon` und (ausser bei g2-b39, `opp_points_head=True`) ohne
+    `opp_points`."""
 
     _frozen_base = False
 
@@ -87,12 +95,12 @@ class MosaicEntityTowersNet(MosaicEntityNet):
                  d_model=48, entity_layers=2, entity_heads=4,
                  planes_channels=NUM_PLANES_CHANNELS, value_hidden=64,
                  points_dist_bins=POINTS_DIST_BINS, opp_points_head=False, moon_head=False,
-                 value_width=None, **kwargs):
+                 value_width=None, value_head_hidden=None, **kwargs):
         if value_width is not None and int(value_width) < 1:
             raise ValueError(f"MosaicEntityTowersNet: value_width={value_width!r}, erwartet >= 1")
-        if opp_points_head:
-            raise ValueError("MosaicEntityTowersNet: opp_points entfaellt (PREREG_entity_shared_base_"
-                             "towers.md par.3), opp_points_head=True ist nicht vorgesehen")
+        if value_head_hidden is not None and int(value_head_hidden) < 1:
+            raise ValueError(f"MosaicEntityTowersNet: value_head_hidden={value_head_hidden!r}, "
+                             f"erwartet >= 1")
         if moon_head:
             raise ValueError("MosaicEntityTowersNet: kein Mondkopf (K7; Zuordnung zu S2/S3 nicht "
                              "entschieden)")
@@ -139,7 +147,34 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         # (tools/probes/round_block_probe.py `_round_block_dims[0]`). Bei vw == hidden_size
         # derselbe Wert wie im Elternteil.
         self._round_block_dims = (vw, int(value_hidden))
+        # g2-b11 (par.5b): versteckte Breite des Wert-HAUPTkopfs. None oder gleich value_hidden =
+        # Bestand (kein Modul neu, Initialisierungsfolge unveraendert). Sonst wird nur `value_head`
+        # neu angelegt; points-Kopf und Rundenbloecke behalten value_hidden (`_round_block_dims`
+        # oben), die Eingangsbreite (Wert-Fusion, bei A2 plus Rundenverteilungen) bleibt.
+        self.value_head_hidden = int(value_hidden) if value_head_hidden is None else int(value_head_hidden)
+        if self.value_head_hidden != int(value_hidden):
+            self._rebuild_value_head_hidden(self.value_head_hidden)
+        # g2-b39 (par.5b): opp_points-Kopf an der geteilten Basis, NUR im Training (der Export
+        # laesst ihn weg, tools/export_towers_onnx.py). Bauform wie der skalare points-Kopf auf S1
+        # (Eingang base_width). Angelegt ZULETZT, damit alle anderen Module beim selben Seed so
+        # initialisiert werden wie ohne den Kopf (gepaarter Vergleich gegen g2-b35).
+        self.has_opp_points_head = bool(opp_points_head)
+        if self.has_opp_points_head:
+            self.opp_points_head = nn.Sequential(
+                nn.Linear(self.base_width, value_hidden), nn.ReLU(),
+                nn.Linear(value_hidden, 1), nn.Tanh())
         self.register_buffer(TOWERS_MARKER_KEY, torch.ones(1))
+
+    def _rebuild_value_head_hidden(self, head_hidden: int):
+        """g2-b11: `value_head` mit `head_hidden` versteckten Einheiten statt value_hidden; Eingang
+        und Ausgang wie das vorhandene Modul (Breite der Wert-Fusion bzw. bei A2 plus
+        Rundenverteilungen; 2 Logits, K Bereiche oder 1 mit Tanh)."""
+        in_features = int(self.value_head[0].in_features)
+        out_features = int(self.value_head[2].out_features)
+        layers = [nn.Linear(in_features, head_hidden), nn.ReLU(), nn.Linear(head_hidden, out_features)]
+        if self.value_head_variant not in ("wdl", "margin"):
+            layers.append(nn.Tanh())
+        self.value_head = nn.Sequential(*layers)
 
     def _rebuild_value_side(self, value_hidden: int):
         """Wertkopf (und bei A1/A2 die Rundenbloecke) mit `value_width` Eingaengen, Bauform wie
@@ -231,6 +266,8 @@ class MosaicEntityTowersNet(MosaicEntityNet):
             heads["value_wdl_logits"] = value_wdl_logits
         if margin_heads is not None:
             heads.update(margin_heads)
+        if self.has_opp_points_head:  # g2-b39: auf der Basis, Gradient in S1 wie points
+            heads["opp_points"] = self.opp_points_head(base)
         if round_logits is not None:
             heads["margin_round_logits"] = round_logits
         return tuple(heads[n] for n in self.output_names())
@@ -264,7 +301,8 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         return n_train, n_frozen
 
     def frozen_modules(self):
-        return (self.conv, self.flat_branch, self.points_head, self.fusion, self.policy_head)
+        mods = (self.conv, self.flat_branch, self.points_head, self.fusion, self.policy_head)
+        return mods + ((self.opp_points_head,) if self.has_opp_points_head else ())
 
     def train(self, mode: bool = True):
         super().train(mode)
@@ -326,10 +364,15 @@ def towers_state_from_joint(joint_state: dict) -> dict:
 
 # Schluessel, die beim Warmstart aus einem gemeinsamen Netz NEU starten duerfen; beim Kaltstart
 # des Wert-Turms (value_cold) zusaetzlich alles unter S3.
+# Kopf-Praefixe auf S1, die beim Warmstart aus einem gemeinsamen Netz neu starten und in Phase 2
+# (eingefroren) aus dem geladenen Stand kommen MUESSEN; opp_points nur bei g2-b39 vorhanden.
+BASE_HEAD_PREFIXES = ("points_head.", "opp_points_head.")
+
+
 def _may_start_fresh(key: str, value_cold: bool = False) -> bool:
     if value_cold and key.startswith(VALUE_TOWER_PREFIXES):
         return True
-    return key.startswith("points_head.") or key == TOWERS_MARKER_KEY
+    return key.startswith(BASE_HEAD_PREFIXES) or key == TOWERS_MARKER_KEY
 
 
 def towers_warmstart_uncovered(model_state: dict, loaded_state: dict, value_cold: bool = False) -> list:
@@ -398,10 +441,10 @@ def load_towers_value_cold(model: MosaicEntityTowersNet, towers_state: dict) -> 
     own = model.state_dict()
     shape = sorted(k for k in state if k in own and tuple(state[k].shape) != tuple(own[k].shape))
     unexpected = sorted(k for k in state if k not in own)
-    # Anders als beim Warmstart aus einem gemeinsamen Netz muss hier auch der points-Kopf aus
-    # dem Checkpoint kommen (er ist in Phase 2 eingefroren).
+    # Anders als beim Warmstart aus einem gemeinsamen Netz muessen hier auch die Koepfe auf S1
+    # (points, bei g2-b39 opp_points) aus dem Checkpoint kommen (in Phase 2 eingefroren).
     uncovered = (towers_warmstart_uncovered(own, state, value_cold=True)
-                 + sorted(k for k in own if k.startswith("points_head.") and k not in state))
+                 + sorted(k for k in own if k.startswith(BASE_HEAD_PREFIXES) and k not in state))
     problems = []
     if shape:
         problems.append(f"Form-Abweichung: {shape[:5]}")
@@ -413,6 +456,41 @@ def load_towers_value_cold(model: MosaicEntityTowersNet, towers_state: dict) -> 
         raise ValueError("load_towers_value_cold: " + "; ".join(problems))
     model.load_state_dict(state, strict=False)
     return {"fresh": sorted(k for k in own if k not in state)}
+
+
+# ---------------------------------------------------------------------- g2-b11, g2-b39
+def towers_value_head_hidden_from_state(state: dict) -> int:
+    """g2-b11: versteckte Breite des Wert-Hauptkopfs aus den Gewichten (Ausgang von
+    `value_head.0`). Bestand: 64 (= value_hidden)."""
+    if "value_head.0.weight" not in state:
+        raise ValueError("towers_value_head_hidden_from_state: value_head.0.weight fehlt")
+    return int(state["value_head.0.weight"].shape[0])
+
+
+def towers_opp_head_load_error(loaded_state: dict, opp_points_head: bool) -> str | None:
+    """g2-b39, Phase 2: der opp_points-Kopf ist mit der Basis eingefroren und muss darum genau
+    dann im Modell stehen, wenn der Phase-1-Stand ihn traegt (sonst fiele er still weg bzw.
+    startete zufaellig). Rueckgabe Fehlertext oder None."""
+    present = "opp_points_head.0.weight" in loaded_state
+    if present == bool(opp_points_head):
+        return None
+    if present:
+        return ("der Phase-1-Stand traegt einen opp_points-Kopf (g2-b39), das Modell hier nicht: "
+                "--opp-points-head setzen (Rezeptklasse phase2_row_b39).")
+    return "--opp-points-head gesetzt, der Phase-1-Stand traegt aber keinen opp_points-Kopf."
+
+
+# Koepfe, die nur im Training existieren und die der Export weglaesst (g2-b39, par.5b).
+TRAINING_ONLY_HEAD_PREFIXES = ("opp_points_head.",)
+
+
+def towers_state_without_training_only_heads(state: dict) -> tuple[dict, list]:
+    """Export: neues Dict ohne die Nur-Trainings-Koepfe (opp_points); Rueckgabe (Dict, Liste
+    der weggelassenen Schluessel). Ohne solche Schluessel dasselbe Dict, Liste leer."""
+    dropped = sorted(k for k in state if k.startswith(TRAINING_ONLY_HEAD_PREFIXES))
+    if not dropped:
+        return state, []
+    return {k: v for k, v in state.items() if k not in dropped}, dropped
 
 
 def load_towers_from_joint(model: MosaicEntityTowersNet, joint_state: dict) -> dict:

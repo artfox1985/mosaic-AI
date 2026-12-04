@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Code geschrieben, Unit-Tests und cargo test gruen, kein Lauf (par.5); Folgearme registriert (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Hilfskopf-Gewichte selbstregelnd (erst Kendall, dann Gradientennormen); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Laeufe vom Nutzer freigegeben, Phase 1 laeuft seit 2026-12-05, Phase 2 mit Zeilen-Maske (g2-b31 trug nicht), noch kein Ergebnis (par.5); Folgearme registriert und in Python gebaut (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Kendall-Bezug g2-b40 (Gradientennormen spaeter); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -24,7 +24,9 @@ stammdatei ist viel zu gross"*). Die Armtabelle der Generation g2 bleibt dort un
 - **g2-b30** (zwei fertige, gemeinsam trainierte Netze zusammengesetzt): nur eine untere Schranke, Lesegrenze dort.
   Ein Ergebnis von g2-b30 entscheidet diese Prereg nicht.
 - **g2-b31** (Wert-Unterstichprobe auf Partie-Ebene): prueft das Auswendiglernen direkt am gemeinsamen Netz. Traegt
-  die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35.
+  die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35. **ERGEBNIS 2026-12-05: keine
+  Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS); der Wert-Turm laeuft mit der
+  Zeilen-Maske (`phase2_row`), `phase2_game` wird nicht gefahren.
 - **Rollenbezogene Auslastungssonde:** sagt, ob Policy und Wert verschiedene Einheiten nutzen und ob eine Rolle mit
   halber Breite auskommt; Hinweis fuer die Breite der Tuerme, kein Ersatz fuer diesen Arm.
 
@@ -271,6 +273,44 @@ lernt wie die gegnerpunkte funktionieren. Aber nur im Training."*; registriert V
   Startwert des gelernten Gewichts (bisher aus dem Handgewicht); woran "traegt" gelesen wird (Vorschlag des
   Koordinators: dieselben zwei Masse wie bei g2-b12 / g2-b39, dazu der Verlauf des gelernten Gewichts je Epoche, damit
   ein Weglaufen wie in par.10.32 sichtbar wird). Die Gradientennormen folgen nach dem Kendall-Ergebnis.
+- **BAU 2026-12-05 (Subagent, reines Python; vom Koordinator gegengelesen ist das Diff von `train.py`, der Rest ist
+  BERICHT des Subagenten).** Tests laut Bericht 964 gruen, Konventions-Check gruen; der pre-commit-Haken faehrt die
+  Reihe beim Commit erneut. Gradientennormen NICHT gebaut.
+  - **g2-b11:** Knopf `--towers-value-head-hidden` (None = 64 = Bestand; nur mit `--towers-value-init cold`),
+    Rezeptklasse `phase2_b11` (wie `phase2_cold512`, dazu 32), Ketten-Arm `-Arm b11` (nur `train2`/`eval2`, Basis
+    `g2-b35sN_p1_ep<BaseEpoch>`, Version `g2-b11sN`). **Festlegung Rundenbloecke:** sie bleiben bei 64 versteckten
+    Einheiten, nur der Hauptkopf hat 32 (Zustand des Baus ohne Eingriff; in Phase 2 gibt es keine Rundenbloecke, die
+    Frage stellt sich erst bei einem spaeteren A1-Schritt und wird dort mitberichtet).
+  - **g2-b39:** `opp_points`-Kopf an der Basis (skalar mit Tanh wie `points`, startet in Phase 1 neu, ohne Kopie aus
+    g1-b58), in Phase 2 mit der Basis eingefroren und Pflicht im geladenen Stand; der Export laesst den Ausgang weg.
+    Rezeptklassen `phase1_b39` (Kendall), `phase1_b39_fixed` (Handgewicht, nicht in der Kette), `phase2_row_b39`;
+    Kette `-Arm b39` mit eigener Phase 1 (`g2-b39sN_p1`) und Phase 2 (`g2-b39sN_p2row`).
+  - **g2-b12:** Rezeptklasse `phase1_b12` (`points_weight` 0), Kette `-Arm b12` (`g2-b12sN_p1`, Phase 2
+    `phase2_row`). Der Pflichtpunkt ist kein Hindernis: bei Gewicht 0 bleibt der Kopf auf seiner Initialisierung und
+    steht im Checkpoint (Test `PointsWeightZero`, Bericht). UNGEPRUEFT: dass Suche, Anzeige und Server den
+    untrainierten `points`-Ausgang nicht lesen.
+  - **Kendall in Phase 1:** die Sperre `role_weights_error` (`train.py`, `towers_phase1_self_weighting`) hat genau
+    eine Ausnahme: Tuerme Phase 1, `uncertainty_heads`, Policy 1, Wert 0, Points > 0, kein eigenes
+    Gegnerpunkte-Gewicht; das s fuer den Wert entfaellt. Gelernte Gewichte je Epoche in `epoch_history[].loss_weights`.
+- **FESTLEGUNG des Koordinators VOR dem Lauf (2026-12-05, im Rahmen der Freigabe par.5; der Nutzer kann sie
+  streichen):**
+  - **Neuer Arm g2-b40 = g2-b35 Phase 1 mit Kendall fuer `points`, ohne `opp_points`** (Rezeptklasse
+    `phase1_kendall`, Phase 2 `phase2_row`). Grund: g2-b35 laeuft seit 2026-12-05 00:06 mit festem Punktegewicht 0,5
+    (Kendall war da nicht gebaut). Liefe g2-b39 mit Kendall gegen dieses g2-b35, aenderten sich zwei Dinge zugleich.
+    Paarungen: g2-b40 gegen g2-b35 (traegt Kendall?), g2-b39 gegen g2-b40 (traegt der `opp_points`-Kopf, beide mit
+    Kendall?), g2-b12 gegen g2-b35 (braucht die Basis `points`?, beide ohne Kendall). Die Kette kennt g2-b40 noch
+    nicht (Bau offen).
+  - **Startwert der gelernten Gewichte: 0,5** (s0 = ln 2, Bestand von `loss_weighting.py`). Damit gleicht der erste
+    Schritt dem Lauf mit Handgewicht (Test `TowersSelfWeighting.test_first_step_equals_hand_weights`, Bericht), der
+    Arm unterscheidet sich nur dadurch, dass s lernt. 0,5 ist das Gewicht des laufenden g2-b35 und damit der Bezug,
+    kein neuer Handwert.
+  - **Leseregel "Kendall traegt" (g2-b40 gegen g2-b35, je Seed, dieselben zwei Masse wie oben):** `policy_val_loss`
+    am Policy-besten Phase-1-Stand und Brier R3-R5 am besten Stand der Phase 2, gepaart mit Datei-Bootstrap auf dem
+    Tessa-Val-Satz, je Runde berichtet. Traegt: in beiden Seeds in keinem Mass schlechter und in mindestens einem
+    besser. Verliert: in beiden Seeds in mindestens einem Mass schlechter und in keinem besser. Sonst nicht
+    entschieden. Dazu wird der Verlauf des gelernten Gewichts je Epoche berichtet, neben 1/(2 x Punkteverlust)
+    derselben Epoche (Gleichgewicht der Methode); ein Gewicht, das dorthin laeuft (am gemeinsamen Netz rund 7,
+    par.10.32; fuer die Tuerme UNGEMESSEN), ist erwartetes Verhalten und kein Abbruchgrund.
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
 

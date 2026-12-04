@@ -237,7 +237,50 @@ class G2B35Recipe(unittest.TestCase):
         b35 = json.loads(self.B35.read_text(encoding="utf-8"))
         self.assertEqual(b35["env"], b25["env"])
         self.assertEqual(set(b35["classes"]), {"phase1", "phase2_row", "phase2_game", "phase2_cold512",
-                                               "phase2_w256", "phase2_w128"})
+                                               "phase2_w256", "phase2_w128",
+                                               # Folgearme par.5b (g2-b11, g2-b12, g2-b39, Kendall)
+                                               "phase2_b11", "phase1_b12", "phase1_b39",
+                                               "phase1_b39_fixed", "phase1_kendall", "phase2_row_b39"})
+
+    def test_followup_classes_change_exactly_their_point(self):
+        """par.5b: jede Folgeklasse weicht von ihrer Bezugsklasse nur in den Feldern ihres Arms ab
+        (Bezug g2-b11: phase2_cold512 = g2-b36; g2-b12/g2-b39/Kendall: phase1; g2-b39 Phase 2:
+        phase2_row)."""
+        meta = {"name", "recipe_class"}
+        cases = (("phase2_b11", "phase2_cold512", "g2-b11s1", {"towers_value_head_hidden": 32}),
+                 ("phase1_b12", "phase1", "g2-b12s1_p1", {"points_weight": 0.0}),
+                 ("phase1_b39", "phase1", "g2-b39s1_p1",
+                  {"opp_points_head": True, "loss_weighting": "uncertainty_heads"}),
+                 ("phase1_b39_fixed", "phase1", "g2-b39s1_p1", {"opp_points_head": True}),
+                 ("phase1_kendall", "phase1", "g2-bxxs1_p1", {"loss_weighting": "uncertainty_heads"}),
+                 ("phase2_row_b39", "phase2_row", "g2-b39s1_p2row", {"opp_points_head": True}))
+        for cls, ref_cls, name, want in cases:
+            ref = self._parse(self.B35, ref_cls, "ref")
+            ns = self._parse(self.B35, cls, name)
+            diff = {k for k in ref if ref[k] != ns[k]} - meta
+            self.assertEqual(diff, set(want), cls)
+            for k, v in want.items():
+                self.assertEqual(ns[k], v, (cls, k))
+        # Bestandsklassen tragen die neuen Knoepfe auf Default.
+        for cls in ("phase1", "phase2_row", "phase2_game", "phase2_cold512", "phase2_w256", "phase2_w128"):
+            ns = self._parse(self.B35, cls, "g2-b35s1_x")
+            self.assertEqual((ns["towers_value_head_hidden"], ns["opp_points_head"], ns["loss_weighting"]),
+                             (None, False, "fixed"), cls)
+
+    def test_chain_maps_arms_to_existing_classes(self):
+        """tools/chains/entity_g2_b35.ps1: jede Rezeptklasse, die die Kette nennt, steht im Rezept;
+        die Arme b35..b38 behalten ihre Klassen."""
+        import re
+        chain = (REPO / "tools" / "chains" / "entity_g2_b35.ps1").read_text(encoding="utf-8")
+        classes = set(json.loads(self.B35.read_text(encoding="utf-8"))["classes"])
+        named = set(re.findall(r'"b\d\d"\s*=\s*"([a-z0-9_]+)"', chain))
+        self.assertTrue(named)
+        self.assertEqual(named - classes, set())
+        for snippet in ('"b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"',
+                        '"b11" = "phase2_b11"', '"b12" = "phase1_b12"; "b39" = "phase1_b39"',
+                        '"b12" = "phase2_row"; "b39" = "phase2_row_b39"',
+                        '$p2Class = "phase2_$Mask"', '$p1Class = "phase1"'):
+            self.assertIn(snippet, chain)
 
     def test_width_classes_are_phase2_row_plus_cold_width(self):
         """par.5b (g2-b36/b37/b38): wie phase2_row, dazu Breite der Wert-Fusion und Kaltstart."""

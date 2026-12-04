@@ -16,7 +16,8 @@ Geprueft:
 4. Checkpoint-Rundweg (`build_model_from_checkpoint`), Bauform-Feld gegen Marker.
 5. Export-Huelle: Ausgangsnamen ohne opp_points, alle Parameter unter `towers.`, kein Initializer
    `conv.pos` im ONNX (nur mit installiertem `onnx`).
-6. train.py `towers_config_error`.
+6. train.py `towers_config_error` (opp_points ist seit g2-b39 erlaubt; Folgearme in
+   tools/tests/test_towers_followup_arms.py).
 7. Breite der Wert-Fusion (par.5b, g2-b36..b38): Default = explizit hidden_size (bitgleich),
    schmale Breite baut und rechnet (auch mit A1/A2-Bloecken), Checkpoint-Rundweg, Export und
    A1-Sonde lesen die Breite aus dem Checkpoint.
@@ -136,9 +137,9 @@ class WarmStart(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_towers_from_joint(_towers(), joint.state_dict())
 
-    def test_constructor_rejects_opp_and_moon(self):
-        with self.assertRaises(ValueError):
-            MosaicEntityTowersNet(opp_points_head=True, **SMALL)
+    def test_constructor_rejects_moon(self):
+        # opp_points ist seit g2-b39 (par.5b) als Nur-Trainings-Kopf an der Basis erlaubt
+        # (tools/tests/test_towers_followup_arms.py); der Mondkopf bleibt abgelehnt.
         with self.assertRaises(ValueError):
             MosaicEntityTowersNet(moon_head=True, **SMALL)
 
@@ -320,7 +321,6 @@ class ConfigError(unittest.TestCase):
                  dict(model_encoder="2d"),
                  dict(towers_phase=None),
                  dict(towers_phase=3),
-                 dict(opp_points_head=True),
                  dict(moon_head=True),
                  dict(towers_phase=2, load_version=None, policy_weight=0.0, points_weight=0.0, value_weight=0.2),
                  dict(towers_phase=2, policy_weight=1.0, points_weight=0.0, value_weight=0.2),

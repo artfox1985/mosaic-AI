@@ -43,6 +43,7 @@ EXCEPTIONS = {
     "towers-phase": "g2-b35: wie entity-architecture, per _cli_args nur bei towers",
     "towers-value-width": "g2-b36..b38 (par.5b): per _cli_args nur bei towers, dann immer (wirksame Breite, auch ungesetzt)",
     "towers-value-init": "g2-b36..b38 (par.5b): wie towers-value-width, per _cli_args nur bei towers",
+    "towers-value-head-hidden": "g2-b11 (par.5b): per _cli_args nur bei towers UND gesetzt (Manifeste von g2-b35..b38 bleiben unveraendert)",
     "input-rescale-v1":"g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
 }
 
@@ -134,6 +135,30 @@ class TrainManifestFlags(unittest.TestCase):
                 'checkpoint["towers_value_init"] = towers_value_init',
                 'towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init'):
             self.assertIn(snippet, self.text)
+
+    def test_towers_value_head_hidden_written_only_when_set(self):
+        """g2-b11 (par.5b): der Knopf erscheint in Manifest und Fingerabdruck NUR, wenn gesetzt
+        (Default None = Bestand: Manifest und Resume-Fingerabdruck von g2-b35..b38 bitgleich),
+        und kommt aus argparse in train()."""
+        for snippet in (
+                '        if towers_value_head_hidden is not None:\n'
+                '            _cli_args["towers_value_head_hidden"] = int(towers_value_head_hidden)',
+                '        if towers_value_head_hidden is not None:\n'
+                '            _resume_fingerprint["towers_value_head_hidden"] = int(towers_value_head_hidden)',
+                'towers_value_head_hidden=args.towers_value_head_hidden',
+                'towers_value_init="copy", towers_value_head_hidden=None):'):
+            self.assertIn(snippet, self.text)
+        # Keine unbedingte Zuweisung (sie aenderte Manifest/Fingerabdruck laufender Arme).
+        self.assertEqual(self.text.count('_cli_args["towers_value_head_hidden"]'), 1)
+        self.assertEqual(self.text.count('_resume_fingerprint["towers_value_head_hidden"]'), 1)
+        # Kein Checkpoint-Feld: die Breite steht nur in den Gewichten.
+        self.assertNotIn('checkpoint["towers_value_head_hidden"]', self.text)
+
+    def test_opp_points_head_with_towers_adds_no_new_manifest_key(self):
+        """g2-b39 benutzt das vorhandene --opp-points-head (Manifest-Schluessel immer im Literal,
+        Fingerabdruck nur bei True); fuer g2-b35..b38 (False) aendert sich nichts."""
+        self.assertIn('"opp_points_head": opp_points_head,', self.text)
+        self.assertIn('("opp_points_head", bool(opp_points_head), False),', self.text)
 
 
 if __name__ == "__main__":
