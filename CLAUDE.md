@@ -262,6 +262,36 @@ Orakel-Differential, Anomalie-Report), stehen in
 **Der Ablauf dazu: `/mosaic-measurement-run`** -- vor dem Start UND beim
 Auswerten. Die Regeln stehen HIER.
 
+**STAND 2026-12-05 (Nutzer-Auftrag, gemessen): Nebenlast VERFAELSCHT die
+Partien der Entity-Arenen nicht mehr, sie kostet nur Laufzeit.** Zweimal
+dieselben 20 Partien (10 Paare, 2 Bloecke, `paired_gating.py` @400 ueber tract,
+`--board-calls parallel`, 14 Threads) gegen das Artefakt des Originallaufs
+verglichen, das neben einem GPU-Training entstanden war: exklusiv GLEICH
+(23,8 s je Partie), neben sechs `cargo build --release` in Schleife plus
+GPU-Training GLEICH (31,4 s je Partie). Sonde
+`tools/probes/arena_load_bytecheck.py`, Artefakte
+`evaluations/artifacts/arena_load_bytecheck_{exclusive,cargo_build}.json`.
+Grund im Code: die Suche ist sim-budgetiert, der Runde-5-Loeser ist in den
+Specs aus (`r5_net_solver` 0), das 50-ms-Budget des Rundenuebergangs ist toter
+Code (`ROUND_TRANSITION_SAMPLING` false, net_mcts.rs:5145).
+
+Was daraus folgt, und was NICHT:
+
+- **Erlaubt neben einer Arena dieser Bauform:** Builds, Tests, Sonden,
+  Commits, Auswertungsskripte. Der Staffelstab entfaellt dafuer.
+- **Pflicht bleibt:** jede unter Nebenlast gemessene Laufzeit wird im Artefakt
+  bzw. in `docs/measured_runtimes.md` als GEBREMST markiert; Laufzeit-Messungen,
+  die als Planungsgroesse dienen sollen, laufen weiter exklusiv.
+- **Weiter exklusiv:** jede Konfiguration mit Wanduhr im Spielpfad (Loeser an:
+  `r5_net_solver` 1 mit Not-Deckel `round5::TIME_BUDGET`; jeder neue
+  Zeit-Cutoff). Wer so etwas einschaltet, wiederholt die Sonde vorher.
+- **Nicht gemessen:** native Inferenz (`MOSAIC_ENTITY_NATIVE` 1), Self-Play-
+  Erzeugung, Speicherdruck. Worker-Abstuerze durch `cargo` neben einer Arena
+  sind einmal vorgekommen (`docs/measured_runtimes.md`, Champion-2-Kante
+  v30-b02); ein Absturz ist sichtbar, kein stiller Messfehler.
+- Der Text darunter ist die HISTORIE der Regel (Stand 2026-08-25/31) und gilt
+  fuer die Faelle "weiter exklusiv".
+
 **PRAEZISIERT 2026-08-31 (Nutzer): GPU und CPU duerfen parallel ausgelastet
 werden** — ein Training auf der GPU und EIN CPU-Auftrag daneben (Arena, Sonde,
 Relabeling, Cache-Bau). Zwei CPU-Messungen gegeneinander bleiben verboten.

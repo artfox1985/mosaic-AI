@@ -173,6 +173,29 @@ Default AUS: Ergebnis-Artefakt, Zwischenstand und `--resume`-Pruefung sind ohne
 den Schalter Feld fuer Feld die bisherigen (der Schluessel `fixed_length`
 erscheint in der Zwischenstand-Konfiguration nur, wenn er an ist).
 
+## 2026-12-04: `--board-calls {sequential,parallel}` (beide Brett-Aufrufe gleichzeitig)
+
+In `run_net_vs_net_arena` ist die Partie die Parallel-Einheit
+(engine/src/self_play.rs:9135-9142); ein Aufruf spielt `n` = Blockgroesse
+Partien, also hoechstens 5 gleichzeitig, auch bei 14 Threads. `parallel` startet
+die zwei Aufrufe eines Blocks in zwei Python-Threads: `net_vs_net_arena_match`
+gibt die GIL waehrend des Spielens frei (`py.detach`, engine/src/lib.rs:409),
+und jeder Aufruf baut seinen EIGENEN rayon-Pool (`ThreadPlan::Pool`,
+self_play.rs:9138). Die eingestellte Thread-Zahl wird deshalb aufgeteilt
+(`split_board_threads`: 14 -> 7 + 7), die Summe bleibt die eingestellte Zahl;
+`0` (globaler rayon-Pool) bleibt fuer beide `0`, sie teilen sich dann den einen
+Pool. `--threads 1` ist mit `parallel` unzulaessig (das waeren 2 Threads).
+Die Partien haengen nur am Pro-Partie-Seed (self_play.rs:9117-9123), die
+Seiten-Specs werden je Aufruf als Wert uebergeben (lib.rs:407-412), und
+`raw1`/`raw2` werden ueber ihren Future zugeordnet, nicht ueber die
+Fertig-Reihenfolge. Default `sequential` = Bestandsverhalten; die Partien und
+alle Wertungsfelder sind in beiden Betriebsarten dieselben (Pruefwerkzeug:
+tools/probes/paired_gating_board_calls_bytecheck.py). Bei `parallel` traegt
+`laufzeit` additiv `board_calls: "parallel"`; ohne Schalter fehlt das Feld
+(Artefakt schluesselgleich zum Bestand, fehlend = `sequential`). `threads`
+bleibt die insgesamt eingestellte Zahl. Zwischenstand und `--resume`-Pruefung kennen den Schalter nicht (er
+aendert keine Partie, wie `threads`).
+
 WICHTIG (Phase A, 2026-07-23): dieses Skript ist reine Code-Lieferung.
 Es wird NICHT fuer eine echte Gating-Entscheidung ausgefuehrt, solange der
 aktuelle netcq2-Self-Play-Batch das installierte Wheel nutzt -- nur ein
@@ -191,6 +214,7 @@ import random
 import argparse
 from pathlib import Path
 from math import comb
+from concurrent.futures import ThreadPoolExecutor
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -343,11 +367,32 @@ def count_completed_field_missing(g1: list[dict], g2: list[dict]) -> int:
     return sum(1 for g in (*g1, *g2) if "completed" not in g)
 
 
+BOARD_CALL_MODES = ("sequential", "parallel")
+
+
+def split_board_threads(threads: int) -> tuple[int, int]:
+    """Thread-Zahlen der zwei gleichzeitigen Brett-Aufrufe (`--board-calls
+    parallel`). Jeder Aufruf mit `num_threads >= 2` baut einen EIGENEN
+    rayon-Pool dieser Groesse (engine/src/self_play.rs:8727-8733 und
+    9138-9139), `1` spielt sequenziell auf dem aufrufenden Thread, `0` nimmt
+    den globalen rayon-Pool. Aufgeteilt wird so, dass die Summe die
+    eingestellte Zahl nicht uebersteigt: `t >= 2` -> (ceil(t/2), floor(t/2));
+    `0` -> (0, 0), beide teilen sich den einen globalen Pool. `1` (und
+    Negatives) ist nicht aufteilbar und wirft ValueError."""
+    if threads == 0:
+        return 0, 0
+    if not isinstance(threads, int) or threads < 2:
+        raise ValueError(f"--board-calls parallel braucht --threads 0 oder >= 2 (war {threads!r}); "
+                         f"zwei Aufrufe mit je 1 Thread waeren 2 Threads statt {threads!r}")
+    return (threads + 1) // 2, threads // 2
+
+
 def play_pair_block(mr, model_a: str, model_b: str, sims_a: int, sims_b: int,
                      c_puct_a: float, c_puct_b: float, n: int, seed: int,
                      threads: int, spec_a: str | None = None,
                      spec_b: str | None = None,
-                     log_games: bool = False) -> tuple[list[dict], list[dict]]:
+                     log_games: bool = False,
+                     board_calls: str = "sequential") -> tuple[list[dict], list[dict]]:
     """Spielt EINEN Block von `n` gepaarten Seeds -- je Seed zwei Spiele mit
     getauschten Brettern (siehe Modul-Docstring). `g1[i]`/`g2[i]` teilen sich
     denselben abgeleiteten Pro-Spiel-Seed (identisches `seed`+`n_games`,
@@ -358,23 +403,58 @@ def play_pair_block(mr, model_a: str, model_b: str, sims_a: int, sims_b: int,
     Doku reine ZUSATZAUSGABE -- kein neuer Suchpfad, kein RNG-Verbrauch --,
     haengt also nur `game_seed`/`first_player`/`names`/`log` an jeden Record.
     Bei `False` wird das Argument GAR NICHT gesetzt: die Aufrufliste bleibt
-    dann die bisherige (und laeuft auch auf einem Wheel ohne den Parameter)."""
+    dann die bisherige (und laeuft auch auf einem Wheel ohne den Parameter).
+
+    `board_calls` (2026-12-04, Modul-Docstring): `"sequential"` (Default) ist
+    der Bestandspfad, Zeile fuer Zeile unveraendert. `"parallel"` startet beide
+    Aufrufe gleichzeitig in zwei Python-Threads, je mit der Haelfte der Threads
+    (`split_board_threads`), und ordnet `raw1`/`raw2` ueber ihren Future zu --
+    unabhaengig davon, welcher zuerst fertig wird. Eine Ausnahme eines der
+    beiden Aufrufe kommt beim Aufrufer an (bei zwei Ausnahmen die von Aufruf 1,
+    wie sequenziell); anders als sequenziell laeuft der andere Aufruf dabei zu
+    Ende, weil ein Rust-Aufruf nicht abbrechbar ist."""
+    if board_calls not in BOARD_CALL_MODES:
+        raise ValueError(f"board_calls muss einer von {BOARD_CALL_MODES} sein (war {board_calls!r})")
     # 2026-09-03 (Champion-Kante mit Such-Knopf, PREREG_saturating_score_utility
     # par.16): per-Seite SearchConfig-Spec, damit ein Env-Knopf NUR auf einer
     # Seite wirkt (ohne Spec lesen beide Seiten from_env -> Spiegelmatch).
     # `None` je Seite = Bestandsverhalten (byte-identisch).
     extra = {"log_games": True} if log_games else {}
     try:
-        raw1 = mr.net_vs_net_arena_match(
-            model_a, model_b, sims_a=sims_a, sims_b=sims_b, n_games=n, seed=seed,
-            num_threads=threads, c_puct_a=c_puct_a, c_puct_b=c_puct_b,
-            spec_a=spec_a, spec_b=spec_b, **extra,
-        )
-        raw2 = mr.net_vs_net_arena_match(
-            model_b, model_a, sims_a=sims_b, sims_b=sims_a, n_games=n, seed=seed,
-            num_threads=threads, c_puct_a=c_puct_b, c_puct_b=c_puct_a,
-            spec_a=spec_b, spec_b=spec_a, **extra,
-        )
+        if board_calls == "sequential":
+            raw1 = mr.net_vs_net_arena_match(
+                model_a, model_b, sims_a=sims_a, sims_b=sims_b, n_games=n, seed=seed,
+                num_threads=threads, c_puct_a=c_puct_a, c_puct_b=c_puct_b,
+                spec_a=spec_a, spec_b=spec_b, **extra,
+            )
+            raw2 = mr.net_vs_net_arena_match(
+                model_b, model_a, sims_a=sims_b, sims_b=sims_a, n_games=n, seed=seed,
+                num_threads=threads, c_puct_a=c_puct_b, c_puct_b=c_puct_a,
+                spec_a=spec_b, spec_b=spec_a, **extra,
+            )
+        else:
+            # Dieselben Argumente wie oben, nur `num_threads` je Aufruf halbiert.
+            # Die Specs gehen als Wert in den Aufruf (lib.rs:407-412), kein
+            # prozessweiter Zustand: zwei gleichzeitige Aufrufe mit vertauschten
+            # Seiten sehen je ihre eigene Spec.
+            threads_1, threads_2 = split_board_threads(threads)
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="board-call") as pool:
+                future1 = pool.submit(
+                    mr.net_vs_net_arena_match,
+                    model_a, model_b, sims_a=sims_a, sims_b=sims_b, n_games=n, seed=seed,
+                    num_threads=threads_1, c_puct_a=c_puct_a, c_puct_b=c_puct_b,
+                    spec_a=spec_a, spec_b=spec_b, **extra,
+                )
+                future2 = pool.submit(
+                    mr.net_vs_net_arena_match,
+                    model_b, model_a, sims_a=sims_b, sims_b=sims_a, n_games=n, seed=seed,
+                    num_threads=threads_2, c_puct_a=c_puct_b, c_puct_b=c_puct_a,
+                    spec_a=spec_b, spec_b=spec_a, **extra,
+                )
+                # `result()` wirft die Ausnahme des jeweiligen Threads erneut;
+                # der `with`-Ausgang wartet auf den anderen Aufruf.
+                raw1 = future1.result()
+                raw2 = future2.result()
     except TypeError as e:
         if not log_games:
             raise
@@ -720,7 +800,8 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
                        expected_engine_config: dict | None = None,
                        recipe_block: dict | None = None,
                        partial_path: str | Path | None = None,
-                       resume: bool = False, fixed_length: bool = False) -> dict:
+                       resume: bool = False, fixed_length: bool = False,
+                       board_calls: str = "sequential") -> dict:
     """Orchestriert das volle gepaarte Gating (siehe Modul-Docstring). Die
     STOPP-Entscheidung ist ein Wald-SPRT auf den informativen Paaren (b/c);
     bricht NACH einem VOLLSTAENDIGEN Block ab, sobald die LLR eine der beiden
@@ -762,8 +843,19 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
     Block fort. `partial_path=None` (Default fuer Bibliotheks-Aufrufer) =
     Bestandsverhalten ohne Zwischenstand. Das LOESCHEN nach dem fertigen
     Artefakt ist Sache des Aufrufers (`main`), weil erst er das Artefakt
-    schreibt."""
+    schreibt.
+
+    `board_calls` (2026-12-04, Modul-Docstring): Betriebsart der zwei
+    Brett-Aufrufe je Block. Wird nur bei `"parallel"` an `play_pair_block`
+    gereicht (der Default-Pfad ruft es mit der bisherigen Argumentliste) und
+    steht dann additiv als `laufzeit.board_calls` im Artefakt (ohne Schalter
+    fehlt das Feld, fehlend = `sequential`)."""
     validate_gating_params(block_size, max_pairs, sprt_p1, sprt_alpha, sprt_beta)
+    if board_calls not in BOARD_CALL_MODES:
+        raise ValueError(f"board_calls muss einer von {BOARD_CALL_MODES} sein (war {board_calls!r})")
+    if board_calls == "parallel":
+        split_board_threads(threads)   # wirft vor dem ersten Block, nicht erst darin
+    block_call_extra = {} if board_calls == "sequential" else {"board_calls": board_calls}
 
     name_a = name_a or os.path.basename(model_a)
     name_b = name_b or os.path.basename(model_b)
@@ -870,7 +962,7 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
         t0 = time.time()
         g1, g2 = play_pair_block(mr, model_a, model_b, sims_a, sims_b, c_puct_a, c_puct_b,
                                   n, seed, threads, spec_a=spec_a, spec_b=spec_b,
-                                  log_games=log_games)
+                                  log_games=log_games, **block_call_extra)
         dur = time.time() - t0
 
         # 2026-09-09: fruehestmoegliche Absicherung -- lieber nach dem ERSTEN
@@ -912,8 +1004,9 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
                 "incomplete_game_list": incomplete,
                 "completed_field_missing": tally.completed_field_missing + missing,
                 "blocks": tally.block_logs,
-                "laufzeit": laufzeit_block(t_wall0, cpu_start=t_cpu0, threads=threads,
-                                           n_games=done_pairs * 2 + 2 * n),
+                "laufzeit": {**laufzeit_block(t_wall0, cpu_start=t_cpu0, threads=threads,
+                                              n_games=done_pairs * 2 + 2 * n),
+                             **block_call_extra},
                 "recipe": recipe_block,
                 "mosaic_env": mosaic_env_snapshot(),
             }
@@ -1017,6 +1110,14 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
     else:
         runtime = laufzeit_block(t_wall0, cpu_start=t_cpu0, threads=threads,
                                   n_games=n_games_total)
+    # 2026-12-04: Betriebsart der Brett-Aufrufe (`threads` bleibt die insgesamt
+    # eingestellte Zahl; bei `parallel` bekommt jeder Aufruf die Haelfte). Nur
+    # bei `parallel` gesetzt: ohne Schalter bleibt der `laufzeit`-Block
+    # schluesselgleich zum Bestand (tools/tests/test_paired_gating_resume.py
+    # prueft das), ein fehlendes Feld heisst `sequential`. Bei `--resume` nennt
+    # das Feld die Betriebsart DIESES Segments.
+    if board_calls != "sequential":
+        runtime["board_calls"] = board_calls
     result = {
         "name_a": name_a, "name_b": name_b, "model_a": model_a, "model_b": model_b,
         "spec_a": spec_a, "spec_b": spec_b,
@@ -1127,6 +1228,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--spec-a", default=None, help="SearchConfig-Spec (JSON) fuer Modell A, alle Bretter")
     p.add_argument("--spec-b", default=None, help="SearchConfig-Spec (JSON) fuer Modell B, alle Bretter")
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS)
+    # 2026-12-04 (Modul-Docstring): Default `sequential` = Bestandsverhalten.
+    p.add_argument("--board-calls", dest="board_calls", choices=BOARD_CALL_MODES,
+                    default="sequential",
+                    help="sequential: die zwei Brett-Aufrufe eines Blocks nacheinander (Bestand). "
+                         "parallel: beide gleichzeitig, je mit der Haelfte von --threads "
+                         "(dieselben Partien, bis zu 2x Blockgroesse Partien gleichzeitig).")
     # 2026-09-09 (Tor 2b, docs/generation_loop.md Abschnitt Tor 2): Partie-Logs
     # ins Artefakt, damit `tools/probes/arena_column_probe.py` die vollen
     # Spalten aus DENSELBEN Partien rechnet wie die Tor-1-Siegquote. Default
@@ -1199,6 +1306,11 @@ def main(argv=None, recipe_pre=None) -> None:
         validate_gating_params(args.block_size, args.max_pairs, args.sprt_p1, args.sprt_alpha, args.sprt_beta)
     except ValueError as e:
         p.error(str(e))
+    if args.board_calls == "parallel":
+        try:
+            split_board_threads(args.threads)
+        except ValueError as e:
+            p.error(str(e))
 
     # Zielpfad VOR dem Lauf (2026-10-07): daneben liegt der Zwischenstand je
     # Block. Die Namen folgen derselben Ableitung wie in `run_paired_gating`.
@@ -1220,6 +1332,7 @@ def main(argv=None, recipe_pre=None) -> None:
             spec_a=args.spec_a, spec_b=args.spec_b, log_games=args.log_games,
             expected_engine_config=expected_engine_config, recipe_block=recipe_block,
             partial_path=partial_path, resume=args.resume, fixed_length=args.fixed_length,
+            board_calls=args.board_calls,
         )
     except IncompleteGamesError as e:
         # Abbruch-Artefakt statt Ergebnis: unter --out (bzw. dem Default-Pfad)

@@ -89,7 +89,7 @@ Punkt abliest, sind in diese Richtung verzerrt, und die Blockzahl ist je Lauf ei
   Fortschritt, sie ist ein Hinweis.
 - **Bestehen mehrere Arme das Tor,** entscheidet nicht das Tor zwischen ihnen, sondern der direkte Arm-Vergleich bei
   fester Laenge.
-- Anlass (g2, `evaluations/PREREG_entity_g2_window.md` par.5b und par.9): die Interaktion der 2x2-Diagnose auf einem
+- Anlass (g2, `evaluations/PREREG_entity_g2_value_head_retrain.md` par.3 und `evaluations/PREREG_entity_g2_window.md` par.9): die Interaktion der 2x2-Diagnose auf einem
   fruehgestoppten Paar (+4,40, z +3,46) war nicht lesbar und wurde auf 200 Paare nachgespielt; die Tore von g2-b25
   endeten nach 80 und 200 Paaren und gingen mit 16 und 40 Bloecken in denselben Pool; g2-b25 bestand das Tor mit
   gepoolter Margin -0,02.
@@ -109,7 +109,16 @@ differierten). Last bremst, sie verfaelscht nicht, solange die Suche
 sim-budgetiert und seed-getrieben ist -- und das ist sie ueberall im Baum
 (es gibt kein Zeitbudget in der Suche).
 
-**Was weiter EXKLUSIV bleibt:** zwei CPU-Messungen gegeneinander. Ein
+**Nachgemessen 2026-12-05 auf der Entity-Linie:** dieselben 20 Partien einer
+Paar-Arena (@400 ueber tract, 14 Threads) exklusiv und neben sechs
+`cargo build --release` plus GPU-Training wiederholt, beide Male Feld fuer Feld
+GLEICH mit dem Originallauf (`tools/probes/arena_load_bytecheck.py`;
+`CLAUDE.md`, "Messungen laufen EXKLUSIV", Stand 2026-12-05). Builds, Tests und
+Sonden duerfen seither neben einer Arena laufen; die Laufzeit gilt dann als
+GEBREMST (23,8 gegen 31,4 s je Partie).
+
+**Was weiter EXKLUSIV bleibt (wegen der LAUFZEIT, nicht wegen der Ergebnisse):**
+zwei CPU-Messungen gegeneinander. Ein
 Self-Play neben einer Arena, zwei Arenen nebeneinander, eine Sonde neben
 einem Self-Play -- das teilt dieselbe Ressource und macht beide Laufzeiten
 wertlos, ohne dass ein zweiter Kern frei wuerde.

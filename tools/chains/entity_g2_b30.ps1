@@ -5,11 +5,14 @@
 # Danach zwei gespiegelte Arenen je Seed, feste 200 Paare mit mitgeschriebenem SPRT (--fixed-length), @400, c_puct 1,5,
 # Blockgroesse 5, Basis-Seed 20263101:  A = g2-b28sN, B = g2-b30sN (nur die Policy verschieden), dann
 # A = g2-b25sN, B = g2-b30sN (nur Wert, points und opp_points verschieden).
-# INFERENZPFAD: tract auf BEIDEN Seiten. Das zusammengesetzte ONNX hat keinen Initializer conv.pos, die native
-# Entity-Inferenz nimmt es nicht (entity_infer.rs onnx_is_entity); mit MOSAIC_ENTITY_NATIVE=1 liefe nur die Einzelseite
-# nativ. Darum hier ausdruecklich "0" (net.rs entity_native_enabled schaltet nur bei exakt "1").
+# INFERENZPFAD: tract auf BEIDEN Seiten, wie registriert und wie Seed 1 gelaufen ist. Seit dem Wheel vom 2026-12-04
+# laedt die native Entity-Inferenz das zusammengesetzte ONNX; damit beide Seeds denselben Pfad haben, bleibt hier
+# ausdruecklich "0" (net.rs entity_native_enabled schaltet nur bei exakt "1").
+# -BoardCalls parallel: beide Brett-Aufrufe eines Blocks gleichzeitig (Records gleich, Byte-Vergleich 2026-12-04,
+# evaluations/paired_gating_board_calls_bytecheck.json); Seed 1 lief sequential.
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:  & .\tools\chains\entity_g2_b30.ps1 -Seed 1
-param([Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed, [int]$Threads = 14, [switch]$SkipArena)
+param([Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed, [int]$Threads = 14, [switch]$SkipArena,
+      [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential")
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen ($LASTEXITCODE)" } }
@@ -40,7 +43,7 @@ foreach ($a in @($critic, $actor)) {
     $outA = "evaluations/artifacts/paired_$($a)_vs_$($comb)_s$($seedArena)_fixed200.json"
     if (Test-Path $outA) { throw "Artefakt liegt schon: $outA (nicht ueberschreiben, melden)" }
     Write-Host "=== $(Get-Date -Format s) Arena $a gegen $comb Seed $seedArena (tract beide Seiten)"
-    python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($a)_leafeu.onnx" --model-b "models/alphazero_$($comb)_leafeu.onnx" --name-a $a --name-b $comb --spec-a "models/$a.spec.json" --spec-b "models/$comb.spec.json" --max-pairs 200 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --log-games --no-promote-winner --out $outA
+    python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($a)_leafeu.onnx" --model-b "models/alphazero_$($comb)_leafeu.onnx" --name-a $a --name-b $comb --spec-a "models/$a.spec.json" --spec-b "models/$comb.spec.json" --max-pairs 200 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --board-calls $BoardCalls --log-games --no-promote-winner --out $outA
     Assert-Ok "Arena $a gegen $comb"
     python -X utf8 -u tools/probes/arena_column_probe.py --artifact $outA --out "evaluations/artifacts/arena_columns_b30_$($a)_s$seedArena.json"
     Assert-Ok "Spalten-Sonde $a"

@@ -1,0 +1,50 @@
+{
+  "verdict": "GLEICH",
+  "first_difference": null,
+  "n_games_compared": 10,
+  "excluded_time_keys": [],
+  "config": {
+    "model_a": "models/alphazero_g2-b28s1_leafeu.onnx",
+    "model_b": "models/alphazero_g2-b30s1_leafeu.onnx",
+    "spec_a": "models/g2-b28s1.spec.json",
+    "spec_b": "models/g2-b30s1.spec.json",
+    "sims_a": 400,
+    "sims_b": 400,
+    "c_puct_a": 1.5,
+    "c_puct_b": 1.5,
+    "threads": 14,
+    "threads_per_call_parallel": [
+      7,
+      7
+    ],
+    "seed": 20263101,
+    "pairs": 5
+  },
+  "laufzeit_by_mode": {
+    "sequential": {
+      "wanduhr_s": 316.4,
+      "cpu_s": 1472.4,
+      "threads": 14,
+      "s_je_partie": 31.6399,
+      "cpu_per_wall": 4.65
+    },
+    "parallel": {
+      "wanduhr_s": 239.3,
+      "cpu_s": 2074.4,
+      "threads": 14,
+      "s_je_partie": 23.9258,
+      "board_calls": "parallel",
+      "cpu_per_wall": 8.67
+    }
+  },
+  "wall_ratio_parallel_to_sequential": 0.756,
+  "mosaic_env": {
+    "MOSAIC_ENTITY_NATIVE": "0"
+  },
+  "laufzeit": {
+    "wanduhr_s": 555.7,
+    "cpu_s": 3546.8,
+    "threads": 14,
+    "s_je_partie": 27.7835
+  }
+}

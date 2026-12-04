@@ -35,6 +35,11 @@ macht. Wer eine Falle ergaenzt, nennt Datum und Schaden.
   denselben Lastbedingungen wie die Messung.
   Regel dazu: `CLAUDE.md`, Abschnitt "Messungen laufen EXKLUSIV -- und ein
   Build ist Nebenlast".
+  **UEBERHOLT fuer die Entity-Arenen (2026-12-05):** 20 Partien exklusiv und
+  neben einer `cargo build`-Schleife wiederholt, beide Male GLEICH mit dem
+  Originallauf (`tools/probes/arena_load_bytecheck.py`). Die Ursache des
+  Vorfalls vom 2026-08-20 ist nicht nachtraeglich geklaert worden; der Befund
+  gilt fuer sim-budgetierte Suche ohne Runde-5-Loeser, nicht darueber hinaus.
 - **"Erste N je Datei" ist ein stiller Rundenfilter** (2026-08-25). Sonden,
   die je Datei die ersten N qualifizierenden Datensaetze nehmen, ziehen
   Fruehspiel-Stellungen -- Datensaetze stehen in Zugreihenfolge.
