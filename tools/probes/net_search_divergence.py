@@ -80,7 +80,7 @@ nachgebaut. Behandlung per --narrow-stop:
   * `zero`: Prior 0 fuer die fehlende ID (Logit -inf), Softmax ueber den Rest; KL dann
     nur dank Glaettung endlich und an diesen Knoten nach oben verzerrt.
 
-Aufruf Tessa-Vorstufe (PREREG_entity_g2_window.md par.4b), exklusiv wie jede netzgestuetzte
+Aufruf Tessa-Vorstufe (PREREG_entity_g2_generation_sims.md par.4b), exklusiv wie jede netzgestuetzte
 Sonde:
     python -X utf8 -u tools/probes/net_search_divergence.py \\
         --data-dir data/probe_tessa_sims --val-list data/probe_tessa_sims/val_all.txt \\

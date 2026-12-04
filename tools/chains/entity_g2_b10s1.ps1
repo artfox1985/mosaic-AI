@@ -1,5 +1,5 @@
 # g2-b10s1: Verfahren von g2-b10 auf g2-b01s1, danach Offline-Vergleich und Arena gegen das A1-Netz g2-b01s1
-# (PREREG_entity_g2_window.md par.5b, Absaetze "Bau g2-b10s1 und Arena" und "2x2-Diagnose"). Auf s1 fallen
+# (PREREG_entity_g2_value_head_retrain.md par.2-3, Absaetze "Bau g2-b10s1 und Arena" und "2x2-Diagnose"). Auf s1 fallen
 # Policy- und Brier-Minimum beide auf Epoche 2: gleicher Rumpf wie A1, neuer Hauptkopf und neue Bloecke R1-R4.
 # Arena GESPIEGELT wie bei g2-b10s2: A = Bestand (g2-b01s1), SPRT prueft "A besser", gleicher Arena-Seed.
 $ErrorActionPreference = "Stop"

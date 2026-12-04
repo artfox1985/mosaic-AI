@@ -1,5 +1,5 @@
 # lambda-Sweep ohne Traeger-Maske: g2-b27 (1,0), g2-b18 (0,7), g2-b17 (0,5), g2-b08 (0,15), je 2 Seeds
-# (PREREG_entity_g2_window.md par.5b, Absatz "Umstellung des Sweeps und Punkt 1,0"; Rezept
+# (PREREG_entity_g2_lambda_sweep.md par.1, Absatz "Umstellung des Sweeps und Punkt 1,0"; Rezept
 # models/entity_g2_lambda_sweep.recipe.json = Rezept von g2-b25, geaendert nur lambda). Bezugspunkt 0,3 ist g2-b25.
 # Reihenfolge: erst Seed 1 aller Punkte (dann steht die Kurve ueber lambda frueh), danach Seed 2; innerhalb eines
 # Seeds 1,0 zuerst (der neue Punkt). Ein fertiger Lauf (Trainings-Manifest liegt vor) wird uebersprungen; ein

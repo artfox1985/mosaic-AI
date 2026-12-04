@@ -453,7 +453,7 @@ Kette `tools/chains/entity_g2_sims_probe.ps1`, Ausgabe `data/probe_g2_sims/`. Te
 je 200 Partien, gleiche Seeds 20268400, Stufen ueber den Hauptentscheid 100 / 200 / 400 / 565 mit dem neuen Spec-Feld
 `pcr_cheap_node_kinds` 1 (Teilknoten nach R2, Runde 5 `r5_net_sims` 400; Spec
 `models/entity_line_tiling_s0_k6_margin_cheapkinds.spec.json`; ohne das Feld suchte der Schwarm jeden Knoten mit
-`--sims`, `self_play.rs:6355`). Teil B gepaart wie `PREREG_entity_g2_window.md` par.4d: Schueler main 100
+`--sims`, `self_play.rs:6355`). Teil B gepaart wie `PREREG_entity_g2_generation_sims.md` par.4d: Schueler main 100
 (`..._margin_main100.spec.json`), Lehrer main 400 und main 800 auf denselben Stellungen, je 100 Partien, Seeds 20268450.
 **Skala:** der Suchwert dieses Netzes ist 0,5 + E[u] (`root_q`); mit dem Rust-Bau vom 2026-12-02 traegt `root_win_p`
 bei Netzen mit Ausgang `value_p` P(Sieg). Gemessen wird deshalb `root_q` gegen E[u] des Netzes mit dem U-Brier gegen
@@ -491,7 +491,7 @@ positiv = Suche besser, Datei-Bootstrap ueber 20 Dateien je Stufe, Grundmenge di
 - **@400 gegen @800 auf denselben Stellungen** (Teil B, n = 14.635): U-Brier von `root_q` mit 800 besser, gesamt
   +0,00019 [+0,00010; +0,00028], R4 +0,00063 [+0,00013; +0,00108], R1-R3 klein bzw. nicht signifikant; Kontrolle R5
   bitgleich; der Wert bewegt sich bei 0,2 % der Stellungen um mehr als 0,05, der Zug bei 13 %. Brier von `root_win_p`
-  gegen den Sieg: gesamt +0,00013 [-0,00001; +0,00025], nicht signifikant. Lesart wie bei Tessa (g2-Fenster par.4d):
+  gegen den Sieg: gesamt +0,00013 [-0,00001; +0,00025], nicht signifikant. Lesart wie bei Tessa (`PREREG_entity_g2_generation_sims.md` par.4d):
   Information, klein.
 - **Zugvergleich** (gespielter Zug des Schuelers main 100 gegen Lehrer, n = 14.575, Identitaet gruen auf 15.737 Zuegen):
   gleich wie main 400 in 76,1 % (R1 77,5 / R4 71,2 / R5 92,3 %), wie main 800 in 72,3 %; Top-3 88,0 bzw. 86,5 %;
@@ -540,9 +540,9 @@ je Partie (-8,6 %, ein Lauf je Stufe) -> **chunk 50** ins Rezept ||
 | 6 | Offene Nutzer-Entscheide des Fensters (`PREREG_entity_g2_window.md` par.8) | entschieden und dort eingetragen | ERLEDIGT 2026-12-02: Mengen 26.000 Partien, RAM begrenzt nicht, DAgger-Korpus bleibt draussen |
 | 6b | Buchung der offenen Rundenabrechnung (Ast M, Abschnitt unten) mit Abbau der Strafleisten-Kruecke | Arena und U-Brier nach der registrierten Regel | ERLEDIGT 2026-12-02: uebernommen, Strafleiste faellt, Erzeuger `g1-b58` mit `models/g1-b58.spec.json` (Ergebnis unten) |
 | 7 | Generationswechsel nach `/mosaic-generation-turnover` | Maschine frei, Erzeuger eingefroren (Modell PLUS Spec), Snapshot belegt | offen; vorher Sitzungswechsel (Nutzer 2026-12-02). Mit g1-b58: neue Referenz-Probedatei und Teil 2 der Remote-Anleitung (Datei, sha256) |
-| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (Fenster par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
-| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_window.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` gebaut (2026-12-02), seit dem Buchungs-Ergebnis auf g1-b58 mit `models/g1-b58.spec.json`; Schwarm-Sims 400 (Vorstufe par.6b); chunk 50 (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
-| 9 | **Netz-Audit vor dem g2-Training** (Wiedervorlage "Pruefkanaele" unten; Nutzer 2026-12-02: *"so eintakten und notieren"*) | Artefakte liegen vor und sind im Fenster-Prereg ausgewertet: `input_range_survey_<cache>.json` (Eingangs-Inventur mit Konstanten-Abgleich), `value_residual_report_<netz>.json` (Residuen-Report), `target_audit_<cache>.json` (Zielpruefungen Z1-Z3), Ergebnis des Perspektiv-Tests (Rust-Test gruen); Befunde gehen in EINEN Skalen-/Korrektur-Umbau | ERLEDIGT 2026-12-03 vor g2-b01: Pruefungen 1-4 ohne Defekt, Restbefund R5-Kalibrierung des Wertkopfs (`PREREG_entity_g2_window.md` par.5c) |
+| 7b | Tessa-Erzeugung: rund 7.500 neue Partien (2.000 Sockel abzueglich Bestand, 8.000 Schwarm), korrigierter Motor, Tessa-Spec (`PREREG_entity_g2_window.md` par.4) | Partien erzeugt, Fortschritt sichtbar, Kosten im Artefakt. Haengt nicht an M3, kann vor Nr. 3 laufen; Start nur mit dem Nutzer | Sims-Vorstufe: @400 (`PREREG_entity_g2_generation_sims.md` par.4b); Rezept fertig; laeuft seit 2026-12-02 auf einer zweiten Maschine nach `docs/tessa_remote_generation.md`; Reproduktionspruefung GRUEN (`tessa_remote_repro.json`: 10 Partien, 2.055 Records Feld fuer Feld gleich, ausgenommen `game_id`, `state.log`, `state.dome_pool_view` als Anzeigefelder, Werkzeug-Standard); value-deviate laut Nutzer noch rund 3 h |
+| 8 | Start der Erzeugung mit Dosispruefung (`PREREG_entity_g2_dose_curve.md` par.7b) | Lauf gestartet, Fortschritt sichtbar | Rezept `models/entity_g2_generation.recipe.json` gebaut (2026-12-02), seit dem Buchungs-Ergebnis auf g1-b58 mit `models/g1-b58.spec.json`; Schwarm-Sims 400 (Vorstufe par.6b); chunk 50 (Probe-Chunk), Sockel-Aufteilung policy / Wuerfel 2.000 / 2.000 ENTSCHIEDEN |
+| 9 | **Netz-Audit vor dem g2-Training** (Wiedervorlage "Pruefkanaele" unten; Nutzer 2026-12-02: *"so eintakten und notieren"*) | Artefakte liegen vor und sind im Fenster-Prereg ausgewertet: `input_range_survey_<cache>.json` (Eingangs-Inventur mit Konstanten-Abgleich), `value_residual_report_<netz>.json` (Residuen-Report), `target_audit_<cache>.json` (Zielpruefungen Z1-Z3), Ergebnis des Perspektiv-Tests (Rust-Test gruen); Befunde gehen in EINEN Skalen-/Korrektur-Umbau | ERLEDIGT 2026-12-03 vor g2-b01: Pruefungen 1-4 ohne Defekt, Restbefund R5-Kalibrierung des Wertkopfs (`PREREG_entity_g2_net_audit.md` par.5c) |
 
 **Bewusst NICHT vor dem Self-Play:**
 - Ein lambda unter 0,3. Die Reihe 0,7 / 0,5 / 0,3 ist monoton und am Rand offen, 0,3 bleibt VORLAEUFIG
@@ -722,7 +722,7 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Mittelwert, Aenderung von U-Brier und Policy-Verlust auf dem Val-Satz) mit dem ersten Checkpoint nach dem
   Korrektur-Umbau, als Vorher-Nachher gegen g1-b58.
   (6) **Ueberschaetzung bei vielen offenen eigenen Kriterien in Runde 3** (eingetragen 2026-12-03, Nutzer: *"ja trag
-  es in die pruefkanaele ein"*; Befund aus `PREREG_entity_g2_window.md` par.9, Nebenbefund der Regel R5 x Ego 10+).
+  es in die pruefkanaele ein"*; Befund aus `PREREG_entity_g2_net_audit.md` par.9a, Nebenbefund der Regel R5 x Ego 10+).
   Gemessen (`value_residual_report_<netz>_cross.json`, Tessa-Val-Satz 150 Dateien, err_u in U-Einheiten je Zustand,
   Gruppe `round_x_open_ego`): R3 x Ego 10+ (n 4.186) err_u g1-b58 0,0112, g2-b01s1 0,0286, g2-b01s2 0,0248, D gegen
   g1-b58 in beiden Seeds mit KI ganz ueber 0. Innerhalb von Runde 3 (n 32.918) ist der Fehler NICHT gleichmaessig:
@@ -780,7 +780,7 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
   Partien lassen sich herunterschneiden.
 - lambda auf den g2-Daten nachpruefen, als Sweep 0,15 / 0,3 / 0,5 / 0,7 / 1,0, je 2 Seeds (Nutzer 2026-12-03, ersetzt
   das kleine Paar 0,3 gegen 0,5; Arme g2-b08, g2-b17, g2-b18, g2-b27, seit 2026-12-03 ohne Traeger-Maske gegen g2-b25,
-  `PREREG_entity_g2_window.md` par.5b "Umstellung des Sweeps"). Grund (HERLEITUNG): ist
+  `PREREG_entity_g2_lambda_sweep.md` par.1 "Umstellung des Sweeps"). Grund (HERLEITUNG): ist
   lambda wie in Wertziel par.4e das Gewicht des Ausgangs, heisst 0,3 viel Gewicht auf dem Suchwert; auf
   dem Tessa-Korpus lehrte die Suche eines staerkeren Spielers, im Self-Play die eigene, und der Kopf kann
   sich damit selbst bestaetigen.

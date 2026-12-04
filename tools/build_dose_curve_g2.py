@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Dosispruefung g2 (PREREG_entity_g2_window.md par.7b, Ausfuehrung 2026-12-03): Listen und Traeger-Manifeste
+"""Dosispruefung g2 (PREREG_entity_g2_dose_curve.md par.7b, Ausfuehrung 2026-12-03): Listen und Traeger-Manifeste
 der beiden Verdopplungskurven.
 
 Nutzer 2026-12-03: *"setz die verdopplungskurve auf und starte"*, Policy-Dosis ueber Schwarm-Dateien als Traeger
@@ -76,7 +76,7 @@ def main():
     for stage in POLICY_STAGES:
         m = dict(base)
         m["generator"] = f"tools/build_dose_curve_g2.py (Seed {SEED}), Policy-Kurve Stufe {stage}"
-        m["design"] = (f"Dosispruefung PREREG_entity_g2_window.md par.7b: Traeger wie {BASE_MANIFEST} (Praefixe der "
+        m["design"] = (f"Dosispruefung PREREG_entity_g2_dose_curve.md par.7b: Traeger wie {BASE_MANIFEST} (Praefixe der "
                        f"Sockel) PLUS {stage} von {SWARM_TOTAL} Schwarm-Dateien des g2-Trainingsteils "
                        "(policy_carrier_files, anteilig je Klasse, verschachtelt).")
         m["policy_carrier_files"] = take(order, stage)
@@ -89,7 +89,7 @@ def main():
         files = sorted(sockel_window + take(order, stage))
         path = f"data/window_entity_g2_vdose{stage}.txt"
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write(f"# Dosispruefung PREREG_entity_g2_window.md par.7b, Wert-Kurve: alle {len(sockel_window)} Sockel-"
+            fh.write(f"# Dosispruefung PREREG_entity_g2_dose_curve.md par.7b, Wert-Kurve: alle {len(sockel_window)} Sockel-"
                      f"Dateien des g2-Fensters plus {stage} von {SWARM_TOTAL} Schwarm-Dateien (anteilig je Klasse, "
                      f"verschachtelt, tools/build_dose_curve_g2.py Seed {SEED}). val_frac = 40/{len(files)}.\n")
             fh.writelines(f + "\n" for f in files)

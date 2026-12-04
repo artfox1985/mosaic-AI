@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Information oder Rauschen: bringt die doppelte Sims-Zahl einen BESSEREN Wurzelwert?
-(evaluations/PREREG_entity_g2_window.md par.4d)
+(evaluations/PREREG_entity_g2_generation_sims.md par.4d)
 
 Zwei Lehrer-Laeufe auf DENSELBEN Stellungen (gleicher Schueler, gleiche Seeds, Lehrer mit
 niedriger bzw. hoher Sims-Zahl, Rezept models/entity_g2_tessa_move_agreement.recipe.json).
@@ -246,7 +246,7 @@ def main(argv=None) -> int:
                  "eine Aktion, Ausgang bekannt (winner 0/1)")
         einheit = ("Brier je Stellung (Wert in [0,1] gegen Ausgang 0/1 aus Sicht des Ziehenden); abs_move = "
                    "|Wert hoch - Wert niedrig|; teacher_action_same = Anteil gleicher Lehrer-Zuege")
-    out = {"tool": "tools/probes/sims_information_check.py", "prereg": "PREREG_entity_g2_window.md par.4d",
+    out = {"tool": "tools/probes/sims_information_check.py", "prereg": "PREREG_entity_g2_generation_sims.md par.4d",
            "low_version": a.low_version, "high_version": a.high_version, "target": a.target,
            "margin_utility_k": k,
            "n": {"rows": len(rows), "games": len(gl), "files": len(files), "skipped": skipped},

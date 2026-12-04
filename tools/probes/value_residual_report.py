@@ -113,7 +113,7 @@ NETS = {
     "g1-b58": {"manifest": "models/manifest_train_g1-b56_20261202_200115.json",
                "recipe": "models/entity_margin_booked.recipe.json", "recipe_class": "lam03booked",
                "spec": "models/g1-b58.spec.json", "expected_input_size": 890},
-    # Abnahme-Regel Zelle R5 x Ego 10+ (PREREG_entity_g2_window.md par.9): g2-b01 je Seed nach A1, fuer s1
+    # Abnahme-Regel Zelle R5 x Ego 10+ (PREREG_entity_g2_net_audit.md par.9a): g2-b01 je Seed nach A1, fuer s1
     # zur Kontrolle auch der Stand vor A1 (Epoche 2, Brier-Minimum, Basis des A1).
     "g2-b01s1": {**G2_TRAIN, "manifest": "models/manifest_train_g2-b01s1_p_*.json",
                  "spec": "models/g2-b01s1.spec.json"},
@@ -790,7 +790,7 @@ def ensure_part(net: str, args, suffix: str, reuse: bool) -> dict:
     return json.load(open(pp, encoding="utf-8"))
 
 
-RULE_CELL = ("round_x_open_ego", "R5/10")  # PREREG_entity_g2_window.md par.9, Abnahme-Regel
+RULE_CELL = ("round_x_open_ego", "R5/10")  # PREREG_entity_g2_net_audit.md par.9a, Abnahme-Regel
 
 
 def write_paired(args, suffix: str, part: dict, idx: np.ndarray, t0: float, c0: float) -> int:
@@ -812,7 +812,7 @@ def write_paired(args, suffix: str, part: dict, idx: np.ndarray, t0: float, c0: 
     wall = time.monotonic() - t0
     out = {
         "tool": "tools/probes/value_residual_report.py --paired-against",
-        "prereg": "PREREG_entity_g2_window.md par.9, Abnahme-Regel Zelle R5 x Ego 10+",
+        "prereg": "PREREG_entity_g2_net_audit.md par.9a, Abnahme-Regel Zelle R5 x Ego 10+",
         "created": datetime.now().isoformat(timespec="seconds"),
         "net_a": {k: part.get(k) for k in ("version", "checkpoint", "a1", "train_manifest", "spec", "val_cache")},
         "net_b": {k: ref.get(k) for k in ("version", "checkpoint", "a1", "train_manifest", "spec", "val_cache")},

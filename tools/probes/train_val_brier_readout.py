@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/probes/train_val_brier_readout.py -- Auswertung des Train/Val-Brier-Tests nach der Leseregel in
-`evaluations/PREREG_entity_g2_window.md` par.5b, Absatz "Train/Val-Brier-Test nach dem Sweep".
+`evaluations/PREREG_entity_g2_lambda_sweep.md` par.5, Absatz "Train/Val-Brier-Test nach dem Sweep".
 
 Liest die Artefakte von `tools/checkpoint_val_eval.py`, die `tools/chains/entity_g2_train_val_brier.ps1` schreibt
 (`train_val_brier_<arm>s<seed>_<val|train>.json`, je 8 Epochen-Checkpoints), und rechnet nichts am Netz neu.
@@ -316,7 +316,7 @@ def main() -> int:
     n_evals = sum(r["n_files"][s] * len(epochs) for r in rows if "missing" not in r for s in SETS)
     out = {
         "tool": "tools/probes/train_val_brier_readout.py",
-        "rule": "PREREG_entity_g2_window.md par.5b, Train/Val-Brier-Test nach dem Sweep (Leseregel)",
+        "rule": "PREREG_entity_g2_lambda_sweep.md par.5, Train/Val-Brier-Test nach dem Sweep (Leseregel)",
         "grundmenge": "Zustaende mit bekanntem Ausgang (wdl_outcome >= 0) und value_weights > 0 in je 40 Dateien "
                       "der Klasse selfplay_g1-b58-policy_*: Val-Split der Laeufe und 40 fest gezogene "
                       "Trainingsdateien; Zeilenzahlen je Arm unter n_rows",

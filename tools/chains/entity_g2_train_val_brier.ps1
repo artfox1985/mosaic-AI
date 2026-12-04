@@ -1,4 +1,4 @@
-# Train/Val-Brier-Test nach dem lambda-Sweep (PREREG_entity_g2_window.md par.5b, Absatz "Train/Val-Brier-Test nach
+# Train/Val-Brier-Test nach dem lambda-Sweep (PREREG_entity_g2_lambda_sweep.md par.5, Absatz "Train/Val-Brier-Test nach
 # dem Sweep"; Nutzer 2026-12-04). Fuer alle 8 Epochen-Checkpoints _p_epE der Arme g2-b27 (lambda 1,0), g2-b18 (0,7),
 # g2-b17 (0,5), g2-b08 (0,15) und g2-b25 (0,3), beide Seeds: Brier gegen den reinen Ausgang je Runde und gesamt
 # (tools/checkpoint_val_eval.py, Block round_brier) auf zwei Dateimengen derselben Klasse selfplay_g1-b58-policy_*:

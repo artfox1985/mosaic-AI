@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/probes/dose_curve_pairs.py -- gepaarte Vergleiche der g2-Dosispruefung aus EINEM Artefakt von
-tools/checkpoint_val_eval.py (PREREG_entity_g2_window.md par.7b, Auswertung auf dem Tessa-Val-Satz).
+tools/checkpoint_val_eval.py (PREREG_entity_g2_dose_curve.md par.7b, Auswertung auf dem Tessa-Val-Satz).
 
 Liest je Checkpoint die Summen je Datei (`per_file`, Spalten `checkpoint_val_eval.PER_FILE_FIELDS`) und rechnet
 fuer frei waehlbare Paare (Referenz, Kandidat) die Differenz Referenz minus Kandidat, also positiv = Kandidat

@@ -1,7 +1,7 @@
 # Arbeitsanweisung: g2-b25 (ohne Traeger-Maske, 8 Epochen) auf der zweiten Maschine
 
 Auftrag der Hauptsitzung vom 2026-12-03 (Nutzer: *"bereit mir vor dem chip paket, b25 noch auf der zweiten maschine
-vor"*). Arm und Regeln: `evaluations/PREREG_entity_g2_window.md` par.5b (Zeile g2-b25 und Absatz darunter).
+vor"*). Arm und Regeln: `evaluations/PREREG_entity_g2_window.md` par.5b (Zeile g2-b25) und `evaluations/PREREG_entity_g2_carrier_mask_arena.md` par.1-2.
 **Freigegeben 2026-12-03:** die Tessa-Auswertung erfuellt die Leseregel "Maske faellt" (par.7b ERGEBNIS).
 **Vorher `git pull`:** der Cache-Schluessel nimmt seit Commit 085e6626 nur noch Dateinamen; ein aelterer Stand
 rechnet auf dieser Maschine einen anderen Schluessel und wuerde neu mergen. Danach folgt auf dieser Maschine das Paket g2-b13/b14/S1.
@@ -52,7 +52,7 @@ Export, Paritaet, Fortschrittsmarke gegen Tessa (Seed 20262513 bzw. 20262523, De
 
 ## 3b. g2-b26 = Verfahren von g2-b10 auf den b25-Checkpoints (beide Seeds)
 
-Arm g2-b26 (`PREREG_entity_g2_window.md` par.5b, Zeile g2-b26 und Absatz "Kopplung mit g2-b10"), Verfahren wie g2-b10: Rumpf der Policy-val-besten Epoche
+Arm g2-b26 (`PREREG_entity_g2_window.md` par.5b, Zeile g2-b26, und `PREREG_entity_g2_value_head_retrain.md` par.1, Absatz "Kopplung mit g2-b10"), Verfahren wie g2-b10: Rumpf der Policy-val-besten Epoche
 eingefroren, Wert-Hauptkopf samt A1-Bloecken neu (`tools/probes/round_block_probe.py --retrain-main-head`, Bau
 2026-12-03). **Kopplung:** liegt in der `epoch_history` von g2-b25sN die Epoche mit der kleinsten
 `policy_val_loss` SPAETER als die mit dem kleinsten `value_val_brier`, laeuft b26 auf dem b25-Checkpoint dieser

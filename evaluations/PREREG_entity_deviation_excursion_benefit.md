@@ -56,7 +56,7 @@ Herkunft: bis 2026-12-03 stand der Stoff in `PREREG_entity_g2_window.md` par.8 N
   ist kein Abwesenheitsbeleg).
 
 **Was sich seit der Entstehung der Klassen geaendert hat:** der Schwarm bleibt bei @400, weil @100 deutlich
-schwaecher spielt (`PREREG_entity_g2_window.md` par.4c: 37 von 50 fuer @400, SPRT-Ende nach 25 Paaren). Eine
+schwaecher spielt (`PREREG_entity_g2_generation_sims.md` par.4c: 37 von 50 fuer @400, SPRT-Ende nach 25 Paaren). Eine
 Schwarm-Partie kostet damit so viel wie eine normale. Die Frage ist "abweichen oder normal spielen", nicht mehr
 "Schwarm oder nichts".
 
@@ -114,7 +114,7 @@ wirklich genug puffer fuer die verdopplungsanalyse von policy und value head"*.
   `policy-dice-v2-r1-nodev`, je 2.000 Partien; alles wie die Sockel-Klassen des Ausgangsrezepts, einziger
   Unterschied `deviate_prob` 0,0.
 - Eigene Seeds 20275000 und 20275500 (nicht die der Weg-C-Klassen): gleiche Seeds gaeben gleiche Partieanfaenge,
-  und die Klassen sollen in den Verdopplungskurven (`PREREG_entity_g2_window.md` par.7b) auch GEMEINSAM mit dem
+  und die Klassen sollen in den Verdopplungskurven (`PREREG_entity_g2_dose_curve.md` par.7b) auch GEMEINSAM mit dem
   Weg-C-Sockel im Fenster liegen koennen.
 - Eigene Rezeptdatei, weil die Sockel-Kette das Ausgangsrezept je Klasse neu liest.
 - Start: Kette `tools/chains/entity_g2_sockel_nodev_generation.ps1` wartet auf das Ende des Sockels (im Kopf der

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/build_train_val_brier_file_sets.py -- die zwei Dateimengen des Train/Val-Brier-Tests
-(`evaluations/PREREG_entity_g2_window.md` par.5b, Absatz "Train/Val-Brier-Test nach dem Sweep").
+(`evaluations/PREREG_entity_g2_lambda_sweep.md` par.5, Absatz "Train/Val-Brier-Test nach dem Sweep").
 
 Menge (a): die Val-Dateien der Sweep-Laeufe. Sie stehen in keinem Manifest; das Werkzeug rechnet den Split von
 train.py nach (Block "MOSAIC_VAL_POOL": Fenster sortiert, Pool = Dateien, die der Regex trifft,
@@ -135,10 +135,10 @@ def main() -> int:
     if failed:
         raise SystemExit(f"ABBRUCH: Pruefungen rot: {failed}")
 
-    header_val = (f"# Train/Val-Brier-Test (PREREG_entity_g2_window.md par.5b): Val-Split der Sweep-Laeufe, "
+    header_val = (f"# Train/Val-Brier-Test (PREREG_entity_g2_lambda_sweep.md par.5): Val-Split der Sweep-Laeufe, "
                   f"nachgerechnet wie train.py (Fenster {first['file_list']}, val_frac {first['val_frac']}, "
                   f"Pool {first['val_pool']!r}, Split-Seed {SPLIT_SEED}); tools/build_train_val_brier_file_sets.py")
-    header_train = (f"# Train/Val-Brier-Test (PREREG_entity_g2_window.md par.5b): {len(train)} Trainingsdateien, "
+    header_train = (f"# Train/Val-Brier-Test (PREREG_entity_g2_lambda_sweep.md par.5): {len(train)} Trainingsdateien, "
                     f"random.Random({args.seed}).sample aus den {len(pool_rest)} Pooldateien ausserhalb des "
                     f"Val-Splits (sortiert); tools/build_train_val_brier_file_sets.py")
     for path, header, names in ((args.out_val, header_val, val), (args.out_train, header_train, train)):
@@ -146,7 +146,7 @@ def main() -> int:
 
     out = {
         "tool": "tools/build_train_val_brier_file_sets.py",
-        "prereg": "PREREG_entity_g2_window.md par.5b, Train/Val-Brier-Test nach dem Sweep",
+        "prereg": "PREREG_entity_g2_lambda_sweep.md par.5, Train/Val-Brier-Test nach dem Sweep",
         "split_rule": "train.py, Block MOSAIC_VAL_POOL: sorted(Fenster), Pool per Regex, "
                       f"random.Random({SPLIT_SEED}).shuffle, erste n_val sortiert = Val, Rest plus Nicht-Pool = Training",
         "window": {"path": first["file_list"], "sha256": sha256_of(window_path), "n_files": len(window)},

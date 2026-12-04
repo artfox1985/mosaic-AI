@@ -1,4 +1,4 @@
-# Dosispruefung g2 (PREREG_entity_g2_window.md par.7b, Ausfuehrung 2026-12-03; Nutzer: "setz die verdopplungskurve
+# Dosispruefung g2 (PREREG_entity_g2_dose_curve.md par.7b, Ausfuehrung 2026-12-03; Nutzer: "setz die verdopplungskurve
 # auf und starte", "selbes spiel dann mit dem value kopf", "lass laufen"). Rezept models/entity_g2_dose.recipe.json,
 # Listen/Manifeste aus tools/build_dose_curve_g2.py. Je Stufe: Split nachrechnen (Val-Satz muss der von g2-b01 sein),
 # Monolith aus den vorhandenen Bloecken zusammenfuegen (kein Neubau), dann 2 Seeds trainieren (GPU; Epochen aus dem Rezept: Policy-Stufen 2, vdose500 5, vdose1000 3).

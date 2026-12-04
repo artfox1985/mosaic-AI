@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Test der Leseregel in tools/probes/train_val_brier_readout.py auf synthetischen Artefakten: kein Modell, kein
-Cache, nur die Verdikt-Logik und die Pruefungen (PREREG_entity_g2_window.md par.5b, Train/Val-Brier-Test)."""
+Cache, nur die Verdikt-Logik und die Pruefungen (PREREG_entity_g2_lambda_sweep.md par.5, Train/Val-Brier-Test)."""
 import contextlib
 import io
 import json

@@ -1,5 +1,5 @@
 # Zweite Maschine: g2-b26 = Verfahren von g2-b10 auf dem g2-b25-Checkpoint der Policy-val-besten Epoche
-# (PREREG_entity_g2_window.md par.5b, Zeile g2-b26, Absaetze "Kopplung mit g2-b10", "Schranke Rueckrichtung",
+# (PREREG_entity_g2_window.md par.5b, Zeile g2-b26; PREREG_entity_g2_value_head_retrain.md, Absaetze "Kopplung mit g2-b10", "Schranke Rueckrichtung",
 # "Umgebung von A1 und b26 auf g2-b25", "2x2-Diagnose"; Anleitung tools/chains/entity_g2_b25_remote.md Schritt 3b).
 # Muster tools/chains/entity_g2_b10s1.ps1, mit drei Unterschieden:
 #  - Basis ist der b25-Checkpoint der Epoche mit der KLEINSTEN policy_val_loss (wie entity_g2_b25_followup.ps1);

@@ -1,5 +1,5 @@
 # Zweite Maschine: g2-b28 = g2-b25 am Checkpoint der Epoche 2 mit A1 nachtrainiert, danach Arena gegen g2-b01
-# (PREREG_entity_g2_window.md par.5b, Zeile g2-b28 und Absatz "Arena g2-b28 gegen g2-b01"; Anleitung
+# (PREREG_entity_g2_window.md par.5b, Zeile g2-b28; PREREG_entity_g2_carrier_mask_arena.md par.4, Absatz "Arena g2-b28 gegen g2-b01"; Anleitung
 # tools/chains/entity_g2_b28_remote.md). Frage: traegt der Wegfall der Traeger-Maske ALLEIN, an einem Stand ohne
 # Wertverlust? Kein Rumpf-Training.
 # Muster: A1 wie tools/chains/entity_g2_b25_followup.ps1, aber in der Umgebung, in der A1 von g2-b25 TATSAECHLICH lief

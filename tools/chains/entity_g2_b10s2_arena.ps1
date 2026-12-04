@@ -1,4 +1,4 @@
-# g2-b10s2 gegen das A1-Netz g2-b01s2 (PREREG_entity_g2_window.md par.5b, Absatz "Erstlauf g2-b10s2" und
+# g2-b10s2 gegen das A1-Netz g2-b01s2 (PREREG_entity_g2_value_head_retrain.md par.2, Absatz "Erstlauf g2-b10s2" und
 # "Arena g2-b10s2"). Gleicher Rumpf und gleiche Policy-Basis bis auf die Epoche (b10: Epoche 3, A1: Epoche 1),
 # gleiche Spec; GESPIEGELT wie die g2-Tore: A = Bestand (g2-b01s2), SPRT prueft "A besser".
 $ErrorActionPreference = "Stop"

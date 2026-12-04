@@ -1131,7 +1131,7 @@ fn engine_config_json() -> String {
         "label_sims": crate::self_play::teacher_sims().ok().flatten(),
         // par.10.15: Lehrer-Labels gesammelt nach den Partien (Records bytegleich).
         "label_deferred": crate::self_play::teacher_deferred_enabled(),
-        // PREREG_entity_g2_window.md par.4c: Record-Felder `played_action` und
+        // PREREG_entity_g2_generation_sims.md par.4c: Record-Felder `played_action` und
         // `teacher_action` (MOSAIC_RECORD_PLAYED_ACTION=1). Der Rezept-Waechter
         // des Zugvergleichs verlangt `true`; ein Wheel ohne den Schluessel
         // bricht dort vor dem ersten Spiel ab.

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/probes/lambda_sweep_readout.py -- Diagnose des lambda-Sweeps ohne Maske nach der Leseregel in
-`evaluations/PREREG_entity_g2_window.md` par.5b, Absatz "Umstellung des Sweeps und Punkt 1,0".
+`evaluations/PREREG_entity_g2_lambda_sweep.md` par.1, Absatz "Umstellung des Sweeps und Punkt 1,0".
 
 Zwei Lesungen, beide Diagnose (der Arena-Stand kommt aus `tools/select_arena_epoch.py`, nicht von hier):
 
@@ -223,7 +223,7 @@ def main() -> int:
             print(f"  {r['arm']} (lambda {r['lambda']}): Brier-Min Ep {r['brier_min_epoch']} {r['brier_min']:.5f}, "
                   f"Policy-Min Ep {r['policy_min_epoch']} {r['policy_min']:.4f}, "
                   f"Anstieg {r['brier_rise_to_policy_epoch']:+.5f}", flush=True)
-    out = {"rule": "PREREG_entity_g2_window.md par.5b, Umstellung des Sweeps und Punkt 1,0 (Leseregel)",
+    out = {"rule": "PREREG_entity_g2_lambda_sweep.md par.1, Umstellung des Sweeps und Punkt 1,0 (Leseregel)",
            "grundmenge": "epoch_history: Val-Split der eigenen Partien (40 Dateien); Paare: Tessa-Val-Satz, Datei-Bootstrap",
            "einheit": "Brier je Zustand; Anstieg = Brier an der Policy-Epoche minus Brier-Minimum",
            "coupling": rows, "coupling_verdict": coupling_verdict(rows)}

@@ -4950,7 +4950,7 @@ thread_local! {
     static RECORD_PLAYED_ACTION_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-/// `MOSAIC_RECORD_PLAYED_ACTION=1` (`PREREG_entity_g2_window.md` par.4c,
+/// `MOSAIC_RECORD_PLAYED_ACTION=1` (`PREREG_entity_g2_generation_sims.md` par.4c,
 /// Zugvergleich Tessa @100 gegen @400, `tools/probes/swarm_move_agreement.py`):
 /// zwei additive Record-Felder am Drafting-Record der Spielschleife,
 /// `played_action` (die tatsaechlich angewandte Aktion, env-dict des

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Zugvergleich Schwarm-Suche gegen Erzeuger-Suche auf denselben Stellungen.
 
-Frage (evaluations/PREREG_entity_g2_window.md par.4c, Lesart des Nutzers, und
+Frage (evaluations/PREREG_entity_g2_generation_sims.md par.4c, Lesart des Nutzers, und
 par.7d Punkt 2): waehlt Tessa @100 auf ihren eigenen Self-Play-Stellungen
 dieselben Zuege wie Tessa @400?
 

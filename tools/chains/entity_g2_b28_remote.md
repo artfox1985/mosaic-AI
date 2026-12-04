@@ -1,7 +1,7 @@
 # Arbeitsanweisung: g2-b28 (g2-b25 Epoche 2 mit A1) auf der zweiten Maschine
 
 Auftrag der Hauptsitzung vom 2026-12-03 (Nutzer: *"bereite mir die arbeitsanweisung fuer die zweite maschine fuer b28
-vor"*). Arm und Regeln: `evaluations/PREREG_entity_g2_window.md` par.5b, Zeile g2-b28 und Absatz "Arena g2-b28 gegen
+vor"*). Arm und Regeln: `evaluations/PREREG_entity_g2_window.md` par.5b, Zeile g2-b28, und `evaluations/PREREG_entity_g2_carrier_mask_arena.md` par.4, Absatz "Arena g2-b28 gegen
 g2-b01". Frage: traegt der Wegfall der Traeger-Maske ALLEIN in der Arena, an einem Stand ohne Wertverlust? Die Arena
 g2-b25 gegen g2-b01 vermengt die Maske mit der Policy-Epoche 7, an der der Brier 0,007 bis 0,009 ueber g2-b01 liegt.
 

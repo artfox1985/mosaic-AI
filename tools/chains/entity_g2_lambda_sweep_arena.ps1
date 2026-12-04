@@ -77,4 +77,6 @@ python -X utf8 -u tools/probes/arena_column_probe.py --artifact $out --out "eval
 Assert-Ok "Spalten-Kennzahlen"
 python -X utf8 -u tools/plate_points_from_arena.py $out --block 5 --out "evaluations/artifacts/plate_points_$($v)_vs_b28_s$arenaSeed.json"
 Assert-Ok "Plattenpunkte"
+python -X utf8 tools/probes/arena_round_breakdown.py $out --out "evaluations/artifacts/arena_rounds_$($v)_vs_b28_s$arenaSeed.json"
+Assert-Ok "Rundenauswertung"
 Write-Host ("=== {0} Kette {1} gegen {2} fertig, {3:N0} s gesamt" -f (Get-Date -Format s), $v, $ref, ((Get-Date) - $chainStart).TotalSeconds)
