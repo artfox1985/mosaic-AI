@@ -13,9 +13,9 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
 **Namen:** jedes gespeicherte Modell heisst `gN-bXX` (`docs/generation_naming.md`); Kennungen vor dem Vergeben greppen,
 nie doppelt (Ast T war vergeben, Tree Reuse heisst Ast U). **g2:** Erzeuger `g1-b58`, Basisarm `g2-b01` (beide Seeds),
-Armtabelle und alle Absaetze in `PREREG_entity_g2_window.md` par.5b; g3-Sammelstelle `PREREG_entity_g3_window.md`.
+Armtabelle und offene Absaetze in `PREREG_entity_g2_window.md` par.5b, abgeschlossene Themen in eigenen Dateien (Verweise dort); g3-Sammelstelle `PREREG_entity_g3_window.md`.
 
-**lambda-Sweep ohne Maske: ERGEBNIS 2026-12-04 (g2 par.5b "ERGEBNIS lambda-Sweep ohne Maske").** 8 Trainings (g2-b27 /
+**lambda-Sweep ohne Maske: ERGEBNIS 2026-12-04 (`PREREG_entity_g2_lambda_sweep.md` par.3 "ERGEBNIS lambda-Sweep ohne Maske").** 8 Trainings (g2-b27 /
 b18 / b17 / b08, lambda 1,0 / 0,7 / 0,5 / 0,15, je 2 Seeds, 8 Epochen), Sweep 24.501 s, Auswertungskette 1.240 s.
 (1) Kopplungs-Hypothese WIDERLEGT: der Brier-Anstieg vom Minimum bis zur Policy-Epoche 7 waechst in beiden Seeds
 monoton mit lambda (0,15: +0,0063 / +0,0045; 0,3: +0,0078 / +0,0062; 1,0: +0,0279 / +0,0260; g2-Val-Split 40 Dateien,
@@ -25,18 +25,96 @@ R3 und R4 in beiden Seeds signifikant schlechter). (3) Auswahlregel: 1,0 und 0,7
 der Schaden hoeherer lambda ist in allen Runden gleich gerichtet, am groessten in R2 und R3, am kleinsten in R5; 0,15
 ist ab Epoche 3 in R3 (spaeter R4) signifikant besser als 0,3, der untere Rand ist offen. OFFEN (Nutzer): Punkt unter
 0,15; Bestaetigung der Leseregel "lambda je Runde" (trennt schlecht, Befund im Absatz). (5) Arenen der drei
-Arena-Staende gegen g2-b28sN (je 200 Paare fest, 40 Bloecke, Margin B minus A in Punkten je Partie; g2 par.5b "ERGEBNIS
+Arena-Staende gegen g2-b28sN (je 200 Paare fest, 40 Bloecke, Margin B minus A in Punkten je Partie; `PREREG_entity_g2_lambda_sweep.md` par.4 "ERGEBNIS
 Arenen der Sweep-Punkte"): KEIN Punkt nachweisbar verschieden. g2-b08s1 (Epoche 2) -0,49 (z -0,51), g2-b08s2 (Epoche 3)
 -1,82 (z -1,93), lambda 0,15 gepoolt -1,16 (z -1,71, 80 Bloecke); g2-b17s2 (lambda 0,5, Epoche 3) +1,22 (z +1,82, ein
 Seed). A1-Abnahme und Paritaet in allen drei bestanden. Wiederkehrend nur: g2-b28 holt gegen lambda 0,15 in beiden Seeds
 mehr aus Vertikalen Reihen. Kette: `tools/chains/entity_g2_lambda_sweep_arena.ps1` (je Lauf rund 3.900 s).
+(6) Dieselben Arenen JE RUNDE (`tools/probes/arena_round_breakdown.py`, par.5b "Dieselben drei Arenen JE RUNDE gelesen",
+Diagnose): die Sweep-Punkte liegen nach R2 vorn (0,15 gepoolt +0,45, z +2,22; g2-b17s2 +1,04, z +3,46), lambda 0,15
+verliert danach in R4, R5 und der Endwertung. Die beiden Epoche-3-Staende spielen sparsamer als g2-b28 (weniger
+Tiling-Punkte, rund -2,5 bis -2,7 je Partie bei z um -4; weniger gezogene Kuppelplatten, Startspielersteine und
+Strafe), der Epoche-2-Stand g2-b08s1 nicht; Epoche und Seed sind dabei vermengt (HERLEITUNG).
+**Arbeitsregel (Nutzer 2026-12-04): Arenen werden je Runde gelesen, nicht nur als Partie-Mittel.**
+g2-b30 (Akteur/Kritiker) Seed 1 GELAUFEN 2026-12-04 12:00-17:49, Kette `tools/chains/entity_g2_b30.ps1` (tract beide Seiten),
+Seed 2 danach; die b25-A1-Dateien sind von der zweiten Maschine kopiert (Hash gleich). ERGEBNIS Seed 1 (2026-12-04, EIN Seed,
+`PREREG_entity_g2_window.md` par.5b "ERGEBNIS Seed 1"; je Arena 200 Paare, 40 Bloecke, Margin = Punkte B minus A je
+Partie): gegen g2-b28s1 (nur Policy verschieden) +0,74, z +0,98, kein Unterschied, g2-b30s1 bis R3 vorn und in R4/R5
+wieder eingeholt; gegen g2-b25s1 (nur Wert verschieden) +5,30, z +5,58, Vorsprung aus R3/R4 und aus dem Legen. Kette
+Seed 1 FERTIG 17:49. **Seed 2 GELAUFEN 2026-12-04 18:18-23:56** (`-Seed 2 -BoardCalls parallel`, tract,
+`MOSAIC_ENTITY_NATIVE=0`, neues Wheel; daneben das g2-b31-Training auf der GPU, Laufzeiten beider GEBREMST), beide
+Arenen samt Kennzahlen als Artefakte da; AUSWERTUNG und gepooltes Verdikt STEHEN AUS.
+**g2-b31 Training beider Seeds FERTIG 2026-12-04 23:25.** Trainings-Val (`epoch_history` der Manifeste, eigener
+Val-Split, je ein Lauf): Brier in jeder Epoche ueber g2-b25 (bestes g2-b31 0,1926 / 0,1927 gegen g2-b25 0,1843 / 0,1840),
+Policy gleich (Epoche 8 je 1,279 gegen 1,277 / 1,278). Auswertung auf dem Tessa-Val-Satz und A1 STEHEN AUS.
+**g2-b35 Phase 1 Seed 1 LAEUFT seit 2026-12-05 00:06** (`tools/chains/entity_g2_b35.ps1 -Seed 1 -Step train1`); der
+Nutzer hat am 2026-12-04 g2-b35 und die Folgearme zur selbststaendigen Eintaktung freigegeben, Phase 2 mit 8 Epochen
+(`PREREG_entity_shared_base_towers.md` par.5).
+**EXKLUSIV-REGEL NACHGEMESSEN 2026-12-05 (Nutzer-Auftrag):** dieselben 20 Partien (g2-b28s2 gegen g2-b30s2, Bloecke
+1-2, 14 Threads, parallel) exklusiv und neben sechs `cargo build --release` plus GPU-Training wiederholt, beide Male
+Feld fuer Feld GLEICH mit dem Originallauf; 23,8 gegen 31,4 s je Partie. Nebenlast kostet auf dieser Bauform nur
+Laufzeit. Regel umgeschrieben in `CLAUDE.md` ("Messungen laufen EXKLUSIV", Stand 2026-12-05), `docs/working_rules.md`,
+`docs/pitfalls.md`; Sonde `tools/probes/arena_load_bytecheck.py`. Der Skill `mosaic-measurement-run` traegt den alten
+Wortlaut noch (diese Sitzung darf `.claude/` nicht aendern).
+**Gleichzeitige Brett-Aufrufe GEBAUT und geprueft:** `tools/paired_gating.py --board-calls {sequential,parallel}`
+(Standard `sequential` = Bestand; `parallel` teilt die Threads 7+7 auf zwei eigene Pools). Byte-Vergleich
+(`tools/probes/paired_gating_board_calls_bytecheck.py`, Artefakt `evaluations/paired_gating_board_calls_bytecheck.json`):
+ein Block g2-b28s1 gegen g2-b30s1 (5 Paare = 10 Partien, tract, Seed 20263101) in beiden Betriebsarten GLEICH, alle
+Record-Felder. Wanduhr 316,4 s gegen 239,3 s (-24 %), CPU 1.472 s gegen 2.074 s (+41 %), beide neben dem
+GPU-Training gemessen (GEBREMST, keine Planungsgroesse). Block 1 stimmt im Ergebnis mit Block 1 von Seed 1 (altes
+Wheel) ueberein (7:3, Paare 2/0/3, LLR +0,525); Feld fuer Feld gegen Seed 1 NICHT verglichen. Grenze: EIN Block;
+Wanduhr-Notdeckel in `round_transition.rs` koennten unter Last anders feuern (Hinweis des Subagenten, ungeprueft).
+**ABNAHME DER BAUTEN, 2026-12-04 abends (alles in dieser Sitzung ausgefuehrt, Maschine war frei):** Python-Tests 133/133
+gruen (`python -m unittest` ueber test_entity_towers_net, test_entity_role_ablation_probe, test_entity_capacity_probe,
+test_train_manifest_flags, test_train_recipe, test_margin_dist_head; zwei Tests selbst berichtigt: `dynamo=False` im
+Export-Test, Quelltext-Pruefung der Optimierer-Zeile). `cargo test --release`: 983 bestanden, 0 fehlgeschlagen, 28
+ignoriert. Wheel neu gebaut und installiert. Bitvergleich des Einzelnetz-Pfads alt gegen neu: BITGLEICH (g2-b28s1,
+g2-b25s1, g1-b58, je 64 Zustaende, alle Ausgaenge; `tools/probes/native_bit_snapshot.py`, Schnappschuss
+`evaluations/artifacts/native_bit_snapshot.json`). Anker-Invarianz Drift-Modus: GRUEN, 1.763 Schritte
+(`frozen_verify_hv4_anchor.json`); Konservierungs-Modus nicht gelaufen. Native Paritaet des zusammengesetzten Netzes
+g2-b30s1: BESTANDEN, groesste Abweichung 5,7e-5 (Policy), A1-Bloecke 0 falsch (`actor_critic_native_parity_g2-b30s1.json`).
+NICHT geprueft: native Paritaet eines Tuerme-Netzes (es gibt noch keinen trainierten Stand), `towers_parity.py`,
+tract-Laden eines Tuerme-Netzes, die Sonden selbst auf echten Netzen. `actor_critic_parity.py` Pruefung 5 ist auf
+"nur Bericht" umgestellt (Folgearbeit 1 unten erledigt).
+**LAEUFT seit 2026-12-04 18:00: g2-b31 Training beider Seeds auf der GPU** (Terminal-Tab, Kette
+`tools/chains/entity_g2_b31.ps1`, Cache-Schluessel ff513b06368d bestaetigt). Folgearbeit 2 unten (Einheit `game` in
+`round_block_probe.py`) ist vor dem A1 auf g2-b31 noch offen.
+REGISTRIERT 2026-12-04 (Nutzer), nicht gebaut: g2-b11 (Wertkopf 32 statt 64) wechselt in die Tuerme-Bauform,
+Phase 2 auf `g2-b35sN_p1`, kalt, gegen g2-b36 (`PREREG_entity_shared_base_towers.md` par.5b); der Knopf fuer die
+Kopfbreite fehlt in `train.py`. Ebenso registriert, nicht gebaut, beide NACH g2-b35: g2-b12 (g2-b35 ohne
+`points`-Verlust in Phase 1) und g2-b39 (zusaetzlicher `opp_points`-Kopf an der geteilten Basis, nur im Training;
+selber Absatzblock par.5b "Hilfskoepfe an der geteilten Basis"). Der Zeile-1-Kopf der Prereg wird nach der Arena nachgezogen (Index-Generator ist Last).
+REGISTRIERT 2026-12-04, Code geschrieben, Unit-Tests gruen, auf echten Netzen nicht gelaufen: Nutzungskarte der Breite als Erweiterung der
+rollenbezogenen Sonde (welcher Anteil der Einheiten je Schicht traegt welchen Verbraucher, je Runde und Phase; par.5b
+"Nutzungskarte der Breite", Diagnose ohne Verdikt). GEPLANT danach: rollenbezogene
+Auslastungssonde (par.5b "Rollenbezogene Auslastungssonde", registriert, nicht gebaut).
+REGISTRIERT, Unit-Tests gruen, Training LAEUFT seit 18:00 (Nutzer 2026-12-04 *"Ja, b31 starten"*: beide Seeds auf der GPU nach gruenen Tests, parallel zur Arena g2-b30 Seed 2): g2-b31 (Wert-Unterstichprobe auf
+Partie-Ebene) (par.5b "g2-b31"). GESTRICHEN (Nutzer
+2026-12-04): g2-b32, g2-b33, g2-b34 (zwei ganze Netze; Fehllesung des Koordinators, gemeint war g2-b35). g2-b30 ist nur eine untere Schranke (zusammengesetztes Netz, Lesegrenze dort). Dazu g2-b35 (EIN Netz: geteilte Basis S1 mit `points`,
+Policy-Turm S2, Wert-Turm S3, ohne `opp_points`; eigene Prereg `PREREG_entity_shared_base_towers.md`): registriert, Schnitt entschieden (geteilt ist alles
+vor der Fusion, je Turm eine eigene Fusion), `points` und Policy erreichen S1, der Wert-Turm liest S1 abgeklemmt und wird danach auf der eingefrorenen Basis
+trainiert, Warmstart aus g1-b58 (Nutzer 2026-12-04); Bauform vollstaendig entschieden; Code geschrieben (Subagent), Unit-Tests gruen, kein Lauf (dort par.5). REGISTRIERT, Unit-Tests gruen, kein Lauf (Nutzer 2026-12-04 *"Ja mach das"*): g2-b36/b37/b38, Breite des Wert-Turms in Phase 2 (512 kalt als Kontrolle, 256, 128; dort par.5b).
+IN ARBEIT (drei Subagenten, nur Code, kein Build solange die Arena laeuft; Nutzer 2026-12-04 *"ja alles bauen"*, *"bau was
+eigenes als tract"*): (a) native Inferenz fuer das Akteur/Kritiker-ONNX (engine/src/entity_infer.rs, net.rs, neue Sonde
+`tools/probes/actor_critic_native_parity.py`), (b) Trainingsknoepfe fuer g2-b31 (Partie-Maske) und die Tuerme
+(Verlustgewichte je Rolle) samt Rezepten, (c) `tools/probes/entity_role_ablation_probe.py`. Im Fenster ohne Messlauf
+(nach der g2-b30-Kette Seed 1): cargo test, Wheel-Bau, Anker-Invarianz, Python-Tests, Paritaet, die zwei Nachrechnungen
+(Beimischung an Epoche 1, neue Leseregel) und die rollenbezogene Sonde; danach g2-b30 Seed 2 weiter ueber tract.
+STAND 2026-12-04 abends: alle drei Bauauftraege kompiliert und getestet (Block "ABNAHME DER BAUTEN" oben).
+Bekannte Folgearbeiten vor dem ersten Einsatz: (1) `tools/probes/actor_critic_parity.py` Pruefung 5 verlangt, dass die
+native Inferenz das zusammengesetzte ONNX ABLEHNT; nach dem Wheel-Neubau laedt sie es, die g2-b30-Kette Seed 2 hielte
+dort an: Pruefung vor dem Start von Seed 2 anpassen. (2) `tools/probes/round_block_probe.py` bricht bei der Einheit
+`game` ab (A1 bildet die Maske nur zeilenweise nach): vor einem A1 auf g2-b31 oder einem Kritiker mit Partie-Maske
+erweitern. (3) Docstring und `inferenzpfad`-Feld in `tools/export_actor_critic_onnx.py` sagen noch "nur tract".
+(4) Neue Flags `--margin-value-subsample-unit`, `--policy-weight`, `--opp-points-weight`; Rezepte
+`models/entity_g2_b31.recipe.json`, `models/entity_g2_towers.recipe.json` (Klassen fuer g2-b35 dort nur vorbereitet).
 Mitlesepunkt der Trainings: `engine_config.num_actions` 451 im Manifest (Wheel dieser Maschine traegt S1,
 g2-b25 lief auf der zweiten Maschine mit 415), das Netz wird mit `config.py` NUM_ACTIONS 415 gebaut (`train.py:2228`);
 dass das Wheel im Training sonst nichts beruehrt, ist HERLEITUNG, dem Nutzer gemeldet.
 
 **Auf der zweiten Maschine (vom Nutzer betrieben, nur lesend und nur auf Anweisung anfassen):** g2-b25 ist auf beiden
-Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (g2 par.5b "ERGEBNIS g2-b26 und 2x2").
-Arena g2-b25 gegen g2-b01 dort ERLEDIGT (2026-12-04, Artefakte in `evaluations/artifacts`, g2 par.5b). Danach: Paket g2-b13 / g2-b14 mit Zwilling
+Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (`PREREG_entity_g2_value_head_retrain.md` par.3 "ERGEBNIS g2-b26 und 2x2").
+Arena g2-b25 gegen g2-b01 dort ERLEDIGT (2026-12-04, Artefakte in `evaluations/artifacts`, `PREREG_entity_g2_carrier_mask_arena.md` par.3). Danach: Paket g2-b13 / g2-b14 mit Zwilling
 g2-b29 (Anweisung `tools/chains/entity_g2_package_remote.md`; Wheel, Anker-Invarianz und 920er-Paritaet gruen; b14 auf
 dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen Trainings.
 Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
@@ -47,7 +125,7 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
 - **Regel 2026-12-03:** Tor = nicht schwaecher (Fruehstopp erlaubt); Fortschritt = eigene Aussage ueber die Margin bei
   fester Laenge (KI-Untergrenze ueber 0); Arm-Vergleiche immer feste Laenge mit mitgeschriebenem SPRT
   (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). Fortschritts-Lauf gegen g1-b58 fuer keinen Arm gespielt.
-- Dosispruefung OFFLINE: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (g2 par.7b).
+- Dosispruefung OFFLINE: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (`PREREG_entity_g2_dose_curve.md` par.7b).
   In der ARENA verliert der Stand g2-b25 (Epoche 7), g2-b28 (Epoche 2) zeigt keinen Unterschied zu g2-b01 (naechste
   Punkte); ob die Maske damit faellt, ist ein offener Nutzer-Entscheid.
 - **g2-b10** (Rumpf der Policy-Epoche eingefroren, Wert-Hauptkopf samt A1 neu, `round_block_probe.py --retrain-main-head`):
@@ -55,13 +133,13 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   Margin +0,135 (z +0,46), b10s1 unterscheidet sich vom A1-Netz nur im R5-Wert. Beide nicht signifikant; s2 NICHT
   nachgespielt (Nutzer: *"Nein, so lassen"*). Kosten: b10 ersetzt A1 und kostet je Arm rund 8-9 min mehr (1.065-1.102 s
   gegen 580-665 s). Schranke fuer die Rueckrichtung (Policy-Minimum vor Brier-Minimum: kein b10) in par.5b.
-- **g2-b25 gegen g2-b01, ERGEBNIS 2026-12-04 (g2 par.5b): b25 schadet, die Traeger-Maske bleibt.** Margin b25 minus
+- **g2-b25 gegen g2-b01, ERGEBNIS 2026-12-04 (`PREREG_entity_g2_carrier_mask_arena.md` par.3): b25 schadet, die Traeger-Maske bleibt.** Margin b25 minus
   b01 (Punkte je Partie, feste 200 Paare je Seed, Block-SE): s1 -1,78 (z -1,84), s2 -2,60 (z -2,36), gepoolt -2,19,
   SE 0,73 (80 Bloecke), z -3,00, KI [-3,62; -0,76]. Verlust beim Legen (Tiling-Punkte b01 +2,84 / +2,35) und an der
   Strafleiste (b25 rund +1,0 / +0,9), Plattenpunkte gleich. s1-Nachspiel lief unter Nebenlast (Vermerk im Artefakt).
   Geprueft ist "ohne Maske an Policy-Epoche 7" (Brier dort schlechter); "Maske allein" siehe naechster Punkt. b25 ist
   damit durch.
-- **g2-b28 gegen g2-b01, ERGEBNIS 2026-12-04 (g2 par.5b): kein Arena-Unterschied nachgewiesen.** Margin b28 minus b01
+- **g2-b28 gegen g2-b01, ERGEBNIS 2026-12-04 (`PREREG_entity_g2_carrier_mask_arena.md` par.4): kein Arena-Unterschied nachgewiesen.** Margin b28 minus b01
   (Punkte je Partie, feste 200 Paare je Seed, Block-SE): s1 +0,85 (z +0,97), s2 +1,19 (z +1,43), gepoolt +1,02,
   SE 0,60 (80 Bloecke), z +1,70, KI [-0,16; +2,19]. Die Maske allein (Epoche 2, Brier wie g2-b01) schadet nicht
   nachweisbar; der Verlust von b25 haengt an der spaeten Epoche (Hinweis, kein direktes Paar: b28 minus b25 je
@@ -80,17 +158,16 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
 - **g2-b26** (b10-Verfahren auf b25): offline wirkungslos (s2 Fruehstopp Epoche 0, Netz = b25s2; s1 R5 n.s.).
   **2x2-Interaktion** in keinem Seed nachgewiesen: s2 -0,85 (z -0,45), s1 nach Nachspiel auf 200 Paare +1,26 (z +1,28);
   b26 gegen b25 s1 +1,39 (z +1,51). b10 hatte schon auf b01 kein Arena-Signal (par.5b). **g3 par.5:** Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte.
-- **Auslastungssonde des Entity-Netzes, ERGEBNIS 2026-12-04 (g2 par.5b, Diagnose ohne Verdikt ueber Spielstaerke):**
+- **Auslastungssonde des Entity-Netzes, ERGEBNIS 2026-12-04 (`PREREG_entity_capacity_probe.md`, Diagnose ohne Verdikt ueber Spielstaerke):**
   an g2-b25s{1,2} Epoche 2 und 7 (n = 20.000 Val-Zeilen je Netz, 4.000 je Runde) zeigen Rumpf und Fusion keinen
   Hinweis auf ueberschuessige Breite (`n_pc_99` 0,58-0,94 der Einheiten an Epoche 7), Epoche 7 ist breiter als
   Epoche 2; tot sind 23-33 % der 64 Einheiten der versteckten Wertkopf-Schicht. 83 % der Parameter sitzen in
-  Flach-Zweig und Fusion, 1,9 % im Attention-Rumpf. g2-b30 (Akteur/Kritiker): gebaut, Arenen gesperrt, bis die
-  b25-A1-Dateien da sind (par.5b).
+  Flach-Zweig und Fusion, 1,9 % im Attention-Rumpf. g2-b30 (Akteur/Kritiker): Arenen laufen (siehe oben).
 
 **ERSTE AUFGABE DER NEUEN SITZUNG (Reihenfolge):**
 0. **ERLEDIGT 2026-12-04 (Trainings, Auswertung, A1 und Arenen der drei Arena-Staende, Ergebnis oben).** Urspruenglicher Auftrag: **lambda-Sweep ohne Maske auf der Hauptmaschine** (Nutzer 2026-12-03: *"wir werden auf dieser maschine dem lambda
-   sweep angehen"*; ein Startbefehl ist NICHT erteilt, also erst fragen). Vorlage: g2 par.5b, Absaetze "Umstellung des
-   Sweeps und Punkt 1,0" und "Auswahlregel des Arena-Stands". Rezept `models/entity_g2_lambda_sweep.recipe.json`, Kette
+   sweep angehen"*; ein Startbefehl ist NICHT erteilt, also erst fragen). Vorlage: `PREREG_entity_g2_lambda_sweep.md` par.1, Absatz "Umstellung des
+   Sweeps und Punkt 1,0", und g2 par.5b "Auswahlregel des Arena-Stands". Rezept `models/entity_g2_lambda_sweep.recipe.json`, Kette
    `tools/chains/entity_g2_lambda_sweep.ps1` (8 Trainings: g2-b27 / b18 / b17 / b08, erst Seed 1, dann Seed 2; nur
    syntaktisch geprueft, nie gelaufen). Start im Terminal-Tab mit Waechter, vorher `/mosaic-measurement-run`. Abbruch
    statt Neumerge, wenn das Log nicht `Schluessel ff513b06368d bestaetigt` zeigt (UNGEPRUEFT, ob lambda den
@@ -102,8 +179,8 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
    sind freigegeben (Nutzer 2026-12-04: *"arenen kannst fahren nach eigenem ermessen der sweep punkte gegen g2-b28"*),
    Auswahl nach der Auswahlregel, Bauform wie in par.5b registriert.
    Die Kette wertet zusaetzlich g2-b25 an allen acht Epochen aus, die Diagnose baut daraus die Rundentabelle
-   (Brier je Runde, Epoche und lambda, gepaart gegen 0,3 an derselben Epoche; g2 par.5b "Rundentabelle des Sweeps").
-   **Train/Val-Brier-Test: ERLEDIGT 2026-12-04** (g2 par.5b "Train/Val-Brier-Test nach dem Sweep", Artefakt
+   (Brier je Runde, Epoche und lambda, gepaart gegen 0,3 an derselben Epoche; `PREREG_entity_g2_lambda_sweep.md` par.2 "Rundentabelle des Sweeps").
+   **Train/Val-Brier-Test: ERLEDIGT 2026-12-04** (`PREREG_entity_g2_lambda_sweep.md` par.5 "Train/Val-Brier-Test nach dem Sweep", Artefakt
    `evaluations/artifacts/train_val_brier_readout.json`, alle Pruefungen PASS). Beide Lesungen gestuetzt: bei lambda 1,0
    faellt der Train-Brier von Epoche 1 bis 8 um -0,056/-0,057 (KI ganz unter 0), der Val-Brier steigt um +0,032/+0,028
    (s1/s2); der Wertkopf lernt die Ausgaenge seiner Trainingspartien auswendig, keine Drift. Die Luecke Val minus Train
@@ -113,7 +190,7 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
    Folgerungen fuer das Rezept sind nicht gezogen (Nutzer-Entscheid).
 0b. **g2-b28 auf der zweiten Maschine** (b25 Epoche 2 mit A1, Arena gegen g2-b01, feste 200 Paare): Anweisung
    `tools/chains/entity_g2_b28_remote.md`, Skript `entity_g2_b28_remote.ps1`. **ERLEDIGT 2026-12-04:** A1, Paritaet
-   und Arena beider Seeds gelaufen, Ergebnis oben und in g2 par.5b; Artefakte und `g2-b28sN.spec.json` sind auf die
+   und Arena beider Seeds gelaufen, Ergebnis oben und in `PREREG_entity_g2_carrier_mask_arena.md` par.4; Artefakte und `g2-b28sN.spec.json` sind auf die
    Hauptmaschine uebernommen (Hashes gleich), ebenso die Netze `alphazero_g2-b28sN.pth` und `_leafeu.onnx` samt
    `.ref.txt` (SHA256 gleich, unter `models/`). Die `_p_ep2`-Checkpoints liegen dort (gelistet 2026-12-04, alle 16 Epochen-Checkpoints beider
    Seeds); der Ersatz g2-b20 entfaellt. Beide `_p_ep2` liegen seit 2026-12-04 auch auf der Hauptmaschine unter
@@ -127,18 +204,24 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
 1. g2-b25, g2-b26, die 2x2-Diagnose und die Arena g2-b25 gegen g2-b01 ERLEDIGT (par.5b). Erledigte Arme sind in der
    Armtabelle von par.5b durchgestrichen (b01, b10, b19-b22, b25, b26).
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
-3. Offene Nutzer-Entscheide vorlegen, nicht selbst entscheiden: b10 als Standard im Rezept (immer, nur bei Kopplung oder
-   gar nicht); Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte; Fortschritts-Lauf
-   fester Laenge gegen g1-b58 fuer den kuenftigen g3-Erzeuger (g2 par.9); die drei Festlegungen des Koordinators in der
-   Auswahlregel (b28 bleibt Epoche 2, Bezugspunkt des Sweeps, Runden 3-5; par.5b Punkt 6); pdose-Stufen auf 4 Epochen
-   (par.7b, nur bei knapper Gegenprobe; die Gegenprobe ist bestanden).
-4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
+3. Nutzer-Entscheide 2026-12-04 (g2 par.5b "Nutzer-Entscheide 2026-12-04"): kein Punkt unter lambda 0,15; Leseregel
+   "lambda je Runde" neu gefasst (Differenz der Differenzen, Nachrechnung steht aus); Arm g2-b31 (Wert-Unterstichprobe
+   auf Partie-Ebene) registriert, Bau und Lauf freigegeben; keine Diagnose-Arena Epoche gegen Seed; "Beimischung
+   noetig" an Epoche 1 nachrechnen (steht aus); pdose auf 4 Epochen gestrichen; die drei Festlegungen der Auswahlregel
+   bestaetigt. ENTSCHIEDEN (Nutzer 2026-12-04): g2-b10 und g2-b26 sind durch, b10 wird KEIN Rezept-Standard, abgeloest
+   durch die zwei Tuerme (g2-b35). FREIGEGEBEN, Bau nach der g2-b30-Kette Seed 1: die Paar-Arena spielt beide
+   Brett-Aufrufe eines Blocks gleichzeitig, Byte-Vergleich der Records vorab. NOCH OFFEN:
+   Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte; Fortschritts-Lauf fester Laenge
+   gegen g1-b58 fuer den kuenftigen g3-Erzeuger (g2 par.9). Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
+4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); die Tiling-Arme (g2-b16, g2-b23, g2-b24) laufen auf der zweiten
+   Maschine (Nutzer 2026-12-04). Hilfskopf-Gewichte der Tuerme (`points`, `opp_points`): selbst eingestellt, zuerst
+   Unsicherheits-Gewichtung, danach Gradientennormen (Nutzer 2026-12-04, `PREREG_entity_shared_base_towers.md` par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
    R3-Wiederaufnahme an b19-b22 steht als g3 par.2 Nr. 1 ("noch in g2").
 5. Bestandsfehler, in der Vorsitzung bemerkt und NICHT behoben (vor dem Melden selbst nachpruefen):
    `tools/booked_paired_ubrier.py:232`, Kommentar `engine/src/lib.rs:2320`, "ein Kern" in `docs/working_rules.md`,
    Verweis `features.rs:1706`.
 
-**Stand 2026-12-02 (aus der Vorgaenger-Uebergabe, NICHT neu geprueft; Erzeugung g2 und Netz-Audit sind inzwischen gelaufen, g2 par.4 und par.5c):**
+**Stand 2026-12-02 (aus der Vorgaenger-Uebergabe, NICHT neu geprueft; Erzeugung g2 und Netz-Audit sind inzwischen gelaufen, g2 par.4 und `PREREG_entity_g2_net_audit.md` par.5c):**
 
 **OFFENE FAHRPLANPUNKTE, warten auf den Nutzer** (Nutzer 2026-12-02: *"wir machen noch keinen generationswechsel. es war
 nur ein sitzungswechsel gedacht"*; keiner davon startet ohne seine Anweisung):
@@ -246,9 +329,9 @@ Planungsgroessen (exklusiv, 10 Threads, sofern nicht vermerkt):
 
 | Aufbau | Dauer | Quelle |
 | --- | --- | --- |
-| Tessa Self-Play, Schwarm value_only @100 / @200 / @400 | 2,11 / 3,07 / 4,89 s je Partie | g2-Fenster par.4b |
+| Tessa Self-Play, Schwarm value_only @100 / @200 / @400 | 2,11 / 3,07 / 4,89 s je Partie | `PREREG_entity_g2_generation_sims.md` par.4b |
 | Self-Play g1 nativ @400 (Tessa-Spec) | 3,31 s je Partie | Stammdatei par.10.12 |
-| Lehrer-Lauf Tessa @100 mit Lehrer @400 / @800, 100 Partien | 733 / 963 s | g2-Fenster par.4d |
+| Lehrer-Lauf Tessa @100 mit Lehrer @400 / @800, 100 Partien | 733 / 963 s | `PREREG_entity_g2_generation_sims.md` par.4d |
 | Arena Entity @400 nativ (M3), je Partie | 8,6 s | Wertziel par.10.37 |
 | Training Margin-Kopf, 4 Epochen, g1-Fenster, cuda | rund 25 min je Seed (HERLEITUNG aus den Zeitstempeln der Trainings-Manifeste lam03 s1/s2, nicht gemessen) | Wertziel par.10.35 |
 | A1-Nachtraining der Bloecke, 4 Epochen, cuda | 500-515 s je Seed | Wertziel par.10.36 |
