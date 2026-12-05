@@ -64,7 +64,12 @@ Nutzungskarte besteht ihre eigene Gegenprobe nur in 1 bis 2 von 6 Schichten je N
 Policy-Zeilen, `policy_val_loss` gepoolt) in beiden Seeds besser als g2-b25sN Epoche 7: an Epoche 8 +0,0077
 [+0,0061; +0,0092] und +0,0094 [+0,0079; +0,0110], ab Epoche 6 ohne Null im KI. Basis-Epoche fuer Phase 2: 8 in
 beiden Seeds (Auslegung: Minimum auf dem Tessa-Val-Satz; das Trainings-Val sieht es bei Epoche 6). Export und
-Paritaet auf trainiertem Stand bestanden. **Phase 2 LAEUFT** (`-Step train2 -BaseEpoch 8 -Mask row`), danach die
+Paritaet auf trainiertem Stand bestanden. **Phase 2 FERTIG (Zeilen-Maske):** der Wert-Turm ist gegen g2-b25sN
+Epoche 2 (Tessa-Val, n = 302.995 Wert-Zeilen, Brier R3-R5) in keiner Epoche besser; bester Stand Epoche 1 (Seed 1:
+R3 -0,0031, R4 -0,0043, R5 -0,0071, alle signifikant; Seed 2: -0,0019, -0,0027, -0,0048, nur R5 signifikant), danach
+Verfall bis rund -0,02 an Epoche 8. Nach dem Wortlaut der Leseregel knapp nicht "schlechter", also traegt Stufe 1
+die Arena gegen g2-b28sN (steht aus). **Breiten-Arme LAUFEN** (`entity_g2_b35_phase2_series.ps1 -BaseEpoch 8`:
+g2-b36, g2-b37, g2-b38), danach die
 Folgearme; die Kette kennt `-Arm b40`. Der
 Nutzer hat am 2026-12-04 g2-b35 und die Folgearme zur selbststaendigen Eintaktung freigegeben, Phase 2 mit 8 Epochen
 (`PREREG_entity_shared_base_towers.md` par.5).

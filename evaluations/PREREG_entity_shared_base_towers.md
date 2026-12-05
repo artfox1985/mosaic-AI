@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Laeufe vom Nutzer freigegeben, Phase 1 fertig: Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 policy_val_loss an Epoche 8, Tessa-Val), Basis-Epoche 8; Phase 2 mit Zeilen-Maske steht aus (par.5); Folgearme registriert und in Python gebaut (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Kendall-Bezug g2-b40 (Gradientennormen spaeter); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, nach Wortlaut knapp nicht schlechter, danach Verfall; Arena nach Stufe 2 steht aus; Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -149,6 +149,34 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
     auf trainiertem Stand: `towers_parity.py` BESTANDEN fuer g2-b35s1_p1_best (n = 120 Zustaende, tract und nativ
     gegen Torch, `evaluations/artifacts/towers_parity_g2-b35s1_p1_best.json`); der Auto-Export von Seed 1 war
     ausgefallen (Importfehler, weil der Exporter waehrend des Laufs geaendert wurde) und ist von Hand nachgeholt.
+  - **ERGEBNIS Phase 2 (Zeilen-Maske, Basis Epoche 8) 2026-12-05:** Stufe 1, Wert, gegen g2-b25sN Epoche 2.
+    Grundmenge Tessa-Val-Satz, 150 Dateien, n = 302.995 Wert-Zeilen (R3 65.846, R4 63.659, R5 48.803); Einheit
+    Brier je Runde; Differenz = Bezug minus Turm (positiv: Turm besser), KI 95 % aus dem Datei-Bootstrap. Artefakte
+    `evaluations/artifacts/towers_val_eval_g2-b35s{1,2}_p2row.json`.
+
+    | Epoche | Seed | R3 | R4 | R5 |
+    |---|---|---|---|---|
+    | 1 | 1 | -0,0031 [-0,0056; -0,0007] | -0,0043 [-0,0069; -0,0014] | -0,0071 [-0,0094; -0,0048] |
+    | 1 | 2 | -0,0019 [-0,0045; +0,0008] | -0,0027 [-0,0057; +0,0001] | -0,0048 [-0,0073; -0,0023] |
+    | 2 | 1 | -0,0074 [-0,0103; -0,0048] | -0,0081 [-0,0113; -0,0049] | -0,0091 [-0,0121; -0,0060] |
+    | 2 | 2 | -0,0074 [-0,0104; -0,0044] | -0,0072 [-0,0110; -0,0037] | -0,0053 [-0,0082; -0,0024] |
+    | 8 | 1 | -0,0215 [-0,0262; -0,0168] | -0,0233 [-0,0289; -0,0184] | -0,0200 [-0,0250; -0,0153] |
+    | 8 | 2 | -0,0201 [-0,0249; -0,0157] | -0,0243 [-0,0298; -0,0192] | -0,0195 [-0,0251; -0,0144] |
+
+    Bezug absolut: Seed 1 R3 0,2046, R4 0,1645, R5 0,0967; Seed 2 0,2056, 0,1661, 0,0971. Bester Stand ist in
+    beiden Seeds Epoche 1 (Fensterrand: ob ein Stand VOR dem Ende der ersten Epoche besser waere, ist nicht
+    gemessen); ab Epoche 2 ist der Turm in beiden Seeds in allen drei Runden signifikant schlechter, der Verfall
+    bis Epoche 8 betraegt 0,013 bis 0,022 Brier je Runde (Differenz der Tabellenzeilen 8 und 1). Im
+    Trainings-Val (eigener Split) steigt der Brier ebenfalls monoton, 0,1854 auf 0,1997 (Seed 1) und 0,1859 auf
+    0,2002 (Seed 2). R1 und R2 an Epoche 1: ohne Unterschied (alle vier KI mit Null).
+    **Lesung nach par.6 Punkt 2, am besten Stand (Epoche 1):** NICHT "besser" (keine Runde signifikant besser).
+    "Schlechter" verlangt in BEIDEN Seeds mindestens zwei von drei Runden signifikant schlechter: Seed 1 erfuellt
+    das (3 von 3), Seed 2 nicht (1 von 3; R4 verfehlt die Null um 0,0001). Nach dem Wortlaut ist der Wert-Turm also
+    weder besser noch schlechter, knapp. Zusammen mit dem Policy-Turm ("besser") traegt Stufe 1 damit die Arena
+    nach par.4 Stufe 2 (g2-b35sN Phase 2 Epoche 1 gegen g2-b28sN). Der Koordinator haelt fest, dass die Arena an
+    einem Rundungsabstand haengt und das Vorzeichen in allen sechs Zellen negativ ist.
+    Laufzeiten Training 2.062,1 s und 2.033,7 s (8 Epochen, 6 Threads, cuda, ohne Nebenlast), Auswertung 122,2 s
+    und 121,6 s.
   - **Festlegungen des Subagenten, nicht vom Nutzer entschieden:** Phase 2 mit 8 Epochen (wie g2-b25, siehe den
     Entscheid darueber); Phase 1
     mit Wertgewicht 0 (S3 ruht bis auf die BatchNorm-Laufstatistik der Wert-Fusion, HERLEITUNG); `--weight-average`
