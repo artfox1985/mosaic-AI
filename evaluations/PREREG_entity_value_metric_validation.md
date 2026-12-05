@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4). Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6). Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -26,6 +26,36 @@ gesamte Geschichte"*, und: *"Insbesondere wenn wir nun weiter mit einem verteilu
   - Ablauf `mosaic-measurement-run`: fuer Wert-Aenderungen gibt es keinen validierten Offline-Praediktor.
 - Folge fuer die Bauform: der Massstab ist das Spiel selbst, nicht ein zweites Offline-Mass. Erst wenn feststeht,
   welcher Offline-Unterschied in der Arena ankommt, wird eine Kennzahl zur Entscheidungsmetrik.
+
+## par.1a Bestand: was es neben dem Brier-Wert gibt (Stand 2026-12-05)
+
+Nutzer 2026-12-05: *"Sprich wir haben bis dato keine kennzahl ausser brier? Nichts was uns sonst Auskunft geben
+kann? Schwach"*, und: *"Schreib mir eine prereg fuer die Wert kennzahl. Dann haben wir es zumindest sauber
+dokumentiert"*. Diese Datei ist diese Vorregistrierung; der Absatz haelt den Bestand fest.
+
+| Kennzahl | misst | Rolle im Wert-Programm bisher | gegen die Arena geprueft (Entity-Linie) |
+|---|---|---|---|
+| Brier der Siegwahrscheinlichkeit (R3-R5) | Betrag der Siegchance gegen den Ausgang | Entscheidungsmetrik aller Arme (`PREREG_entity_shared_base_towers.md` par.6) | nein |
+| Verfall (Brier Epoche 8 minus bester Stand) | Verschlechterung ueber die Epochen | Pflicht-Kennzahl je Arm | nein |
+| Train/Val-Luecke | Auswendiglernen der Trainingspartien | Pflicht-Kennzahl je Arm | nein |
+| Kalibrierungs-Steigung | zu scharf / zu flach | mitberichtet seit g2-b48 | nein |
+| gelernte Streuung je Runde | Breite der Margin-Verteilung | einmal ausgezaehlt (g2-b25, fuer g2-b47) | nein |
+| U-Brier, Log-Verlust am Zielbereich | Blattwert `eu`, ganze Verteilung | Werkzeug vorhanden, in den Tuerme-Reihen nicht gelesen | nein |
+| CRPS, Trennschaerfe (AUC) | Abstand in Punkten, reine Ordnung | gebaut 2026-12-05 (`tools/probes/value_tower_metrics.py`) | nein |
+| Arena | Spielstaerke | einmal an den Tuermen: g2-b41 gegen g2-b28 | ist der Massstab |
+
+- **Gemeinsame Schwaeche aller Offline-Zeilen:** sie vergleichen mit dem Partie-Ausgang derselben Val-Zeilen und sind
+  darum Spielarten einer Frage (wie gut sagt das Netz das Endergebnis voraus). An W1 zeigen alle in dieselbe Richtung
+  (`evaluations/artifacts/value_tower_metrics_w1.json`: Brier, Log-Verlust, CRPS und beide AUC in R2-R5 in beiden
+  Seeds signifikant schlechter an Epoche 8). Keine davon fragt, ob das Netz der Suche bei der Zugwahl hilft.
+- **Warnsignal, das bisher nicht als solches gelesen wurde:** der einzige Arena-Befund der Tuerme widerspricht der
+  Offline-Lesung. g2-b41 war offline beim Wert "weder besser noch schlechter" und bei der Policy "besser" und hat
+  die Arena gegen g2-b28 verloren (`PREREG_entity_shared_base_towers.md` par.5, ERGEBNIS STUFE 2). Der Vergleich
+  ist nicht sauber (anderes Netz, A1 auf beiden Seiten), er haette aber gereicht, die Kennzahl vor weiteren Armen zu
+  pruefen.
+- **2D-Linie (Projektgedaechtnis 2026-07-28, in dieser Sitzung nicht nachgeprueft):** zwei POLICY-Kennzahlen gegen
+  ein Such-Orakel sagten die Arena 7 von 7 voraus; fuer den Wertkopf trug nichts. Die Werkzeuge liegen nicht mehr im
+  Baum und sind fuer die Entity-Linie nicht nachgebaut (`PREREG_entity_net_tiling.md` par.12, Wiedervorlage).
 
 ## par.2 Massstab: die Wert-Tausch-Arena
 
@@ -107,3 +137,22 @@ K1 und K4 zur Gegenprobe mit.
    R2-R4, W2 in R1 und R5). Das ist beschreibend; eine Zuordnung "Runde X traegt" braucht eine eigene Messung.
 4. **Nicht vermengen:** Ergebnisse gelten fuer Blatt `eu` ohne A1 bei @400 und fuer den Vergleich innerhalb
    derselben Basis. Aussagen ueber A1-Netze oder ueber andere Sims-Zahlen folgen daraus nicht.
+
+## par.6 K8: Kennzahlen auf der Suche (Entwurf, nicht gebaut)
+
+Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor den Ergebnissen feststeht.
+
+- **K8a Zugabweichung (Empfindlichkeit, ohne Richtung):** feste Stichprobe von Drafting-Stellungen aus Tessa-Val-
+  Partien, gleich viele je Runde. Auf jeder Stellung sucht dasselbe Netz einmal mit Wert-Turm A und einmal mit B,
+  @400, gleicher Seed. Kennzahl: Anteil der Stellungen mit verschiedenem gewaehltem Zug, je Runde (Grundmenge
+  Stellungen, Einheit Anteil). Sie sagt, wie oft der Wert-Turm die Entscheidung ueberhaupt aendert, nicht welcher
+  besser ist; ein Arm, der gegen seinen Bezug fast nie anders zieht, kann in der Arena nicht weit weg liegen.
+  Kontrolle: derselbe Turm gegen sich selbst mit zwei Seeds (Rauschboden der Suche).
+- **K8b Ausgang an den Abweichungen (Richtung):** nur auf den Stellungen, an denen A und B verschieden ziehen, beide
+  Zuege mit einem festen dritten Spieler unter gemeinsamen Zufallszahlen zu Ende spielen, mehrfach; Kennzahl: mittlere
+  Endmargin "Zug von A minus Zug von B" mit Stellung als Block. Das ist eine Arena, die nur dort spielt, wo sich die
+  Tuerme unterscheiden.
+- **Nicht vorgesehen:** Rangfolge gegen das Q einer tiefen Suche (par.1, durchgefallen und als Massstab instabil).
+- **UNGEPRUEFT vor dem Bau:** ob ein Such-Einstieg auf gespeicherten Stellungen ein Tuerme-ONNX annimmt
+  (`net_search_state_json` laedt ueber `Net::load_auto`), ob die Val-Records den vollen Zustand tragen, und was K8b
+  je Stellung kostet. Validiert wird K8 an denselben Paaren W1 bis W4 nach par.5 Punkt 2.
