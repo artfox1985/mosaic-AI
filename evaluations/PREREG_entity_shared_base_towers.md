@@ -801,9 +801,29 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
 
 - **Abgrenzung:** kein zweiter Kopf fuer die Unsicherheit. Die Skala IST die Unsicherheit, und die
   Siegwahrscheinlichkeit folgt aus Lage und Skala; zwei getrennte Koepfe koennten sich widersprechen. Kein
-  Regressionsverlust: der Verlust bleibt die Kreuzentropie ueber die Bereiche (zwei Annahmen dazu, "Regression
-  mit gelernter Streuung ist heikel" und "Klassifikation schlaegt Regression beim Wert-Lernen", stammen aus dem
-  Gedaechtnis des Koordinators; Literaturpruefung laeuft, Ergebnis wird hier nachgetragen).
+  Regressionsverlust im engen Sinn: der Verlust bleibt die Kreuzentropie ueber die Bereiche.
+- **Literaturpruefung (2026-12-05, Recherche-Agent, vom Koordinator NICHT an den Quellen nachgelesen; der Agent
+  hat die Volltexte von Seitzer, Farebrother, Imani und Wu gelesen, die uebrigen nur als Abstract):**
+  - **"Gelernte Streuung bremst das Mittel": gestuetzt.** Seitzer et al. 2022 (arxiv 2203.09168): der Gradient
+    des Mittels ist der Fehler geteilt durch die vorhergesagte Varianz, Zustaende mit hoher Varianz werden faktisch
+    unterabgetastet; Abhilfe dort beta-NLL (Verlust mit Varianz hoch beta gewichtet, Startwert 0,5). Gegenlesart
+    (Kendall und Gal 2017, ueber Seitzer): bei echtem Rauschen ist das Herabgewichten erwuenscht.
+  - **BERICHTIGUNG des Koordinators dazu:** die Kreuzentropie einer diskretisierten Logistik gegen einen
+    harten Zielpunkt IST die (diskretisierte) Likelihood mit gelernter Streuung. g2-b51 erbt dieses Risiko also,
+    anders als im Chat zunaechst dargestellt: in R1 und R2 (grosse Skala) bekommt die Lage weniger Gradient.
+    Pflicht-Kennzahl deshalb: Brier und Steigung in R1 / R2 gegen g2-b38sN; ein beta-gewichteter Verlust ist als
+    Abhilfe bekannt, hier NICHT als Stufe registriert.
+  - **"Klassifikation schlaegt Regression": nur teilweise.** Es gewinnt das GEGLAETTETE Ziel, nicht die
+    Klassifikation an sich. Farebrother et al. 2024 (arxiv 2403.03950): HL-Gauss schlaegt MSE, C51 und Two-Hot;
+    empfohlen Glockenbreite 0,75 Bereichsbreiten; der Vorteil waechst mit dem Rauschen im Ziel. Imani und White
+    2018 (arxiv 1806.04613): das harte Ein-Bereich-Ziel ist SCHLECHTER als der quadratische Fehler, die Glocke
+    besser. Das harte Ziel unseres Kopfs ist damit die schwache Variante; g2-b47 Stufe `a` (1,0 Punkte) liegt
+    nahe an der empfohlenen Breite.
+  - **Vorbilder:** diskretisierte Logistik als Ausgang: Salimans et al. 2017 (PixelCNN++, nur Abstract gelesen).
+    KataGo (Wu 2019, arxiv 1902.10565) nutzt KEINEN parametrischen Kopf, sondern eine freie Verteilung ueber rund
+    842 Punktestaende mit zwei Verlusten (Dichte gegen den harten Endstand und quadratischer Fehler der
+    kumulierten Verteilung) und leitet Mittel und Streuung als Hilfsgroessen daraus ab. Der Verlust auf der
+    KUMULIERTEN Verteilung traegt dort die Nachbarschaft; als Arm hier nicht registriert.
 - **Kombination mit dem weichen Ziel (g2-b47):** technisch frei, weil nur der Verlust-Eingang betroffen ist;
   NICHT als Arm registriert, erst wenn g2-b47 und g2-b51 einzeln gelesen sind.
 - **Entscheidungsmetrik (vor dem Lauf):** wie par.5d: (1) Brier R3-R5 auf dem Tessa-Val-Satz am besten Stand,
