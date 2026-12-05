@@ -575,6 +575,30 @@ ein"*; registriert VOR dem Bau und VOR dem Lauf, DIAGNOSE):**
   (Nutzer 2026-12-04: *"wann machst du die umfangreichere sonde fuers netz?"*), sonst nach beiden; Werkzeug als Erweiterung von
   `tools/probes/entity_capacity_probe.py`, mit `laufzeit`-Block und Fortschrittszeilen. UNGEPRUEFT bis zum Bau: ob
   sich die Schichten des Entity-Netzes ohne Eingriff in `train.py` per Hook abgreifen und ueberschreiben lassen.
+- **ERGEBNIS (2026-12-05, `evaluations/artifacts/entity_role_ablation_probe.json`; 4 Netze: g2-b25s1/s2 als Akteur,
+  g2-b28s1/s2 als Kritiker; je Netz 20.000 Zeilen Auswahl und 20.000 Pruefung, 4.000 je Runde und Haelfte, Policy-Rolle
+  14.476 bzw. 14.597 Zeilen mit Gewicht; KI 95 % per Datei-Bootstrap): KEINE Regel trifft zu.**
+  - **Regel 1 (halbe Breite reicht), Policy: nicht zutreffend, weit verfehlt.** 50 % Ablation nach eigener Rangfolge
+    in Rumpf und Fusion: Policy-Verlust +0,307 [0,296; 0,317] / +0,316 [0,306; 0,326] (Akteur) und +0,289 [0,279;
+    0,299] / +0,299 [0,288; 0,309] (Kritiker) gegen die Schwelle 0,005, in jeder Runde verfehlt.
+  - **Regel 1, Wert:** Brier R3-R5 +0,0061 [0,0021; 0,0100] / +0,0062 [0,0012; 0,0115] (Akteur: verfehlt / unklar =
+    nicht entschieden) und +0,0066 [0,0040; 0,0091] / +0,0077 [0,0049; 0,0104] (Kritiker: nicht zutreffend) gegen
+    die Schwelle 0,002. Der Schaden beim Wert ist klein gegen den bei der Policy, liegt aber ueber der Schwelle.
+  - **Regel 2 (getrennte Einheiten): nicht zutreffend.** Jaccard der oberen Haelften im Rumpf 0,41 bis 0,71 (Bloecke
+    0 und 1, alle vier Netze; Unabhaengigkeit waere 1/3), also UEBERLAPPEND; in der Fusion 0,16 bis 0,22 (erste
+    Schicht) und 0,27 bis 0,34 (zweite). Die Rollen teilen sich den Rumpf und trennen sich erst in der Fusion.
+  - **Nutzungskarte (Diagnose ohne Verdikt):** die Traegermenge (90 % der Wichtigkeit) umfasst fuer jeden
+    Verbraucher 70 bis 88 % der Breite jeder Schicht (g2-b25s1: Rumpf-Bloecke 81 bis 88 % fuer alle acht
+    Verbraucher; erste Fusionsschicht Policy 86 %, Wert 71 %, points 70 %, opp_points 70 %). Die Gegenprobe per
+    Ablation bestaetigt die Karte nur vereinzelt (je Netz 1 bis 2 von 6 Schichten, g2-b28s1 keine): die Klassen der
+    Karte sagen den Ablationsschaden meist nicht richtig voraus. Die Karte ist damit auf diesen Netzen als
+    Zuordnung "welche Einheit gehoert wem" NICHT belastbar; belastbar ist nur die Groessenaussage, dass kein
+    Verbraucher mit einem kleinen Teil der Breite auskommt.
+  - **Lesung (HERLEITUNG):** kein Hinweis, dass eine Rolle mit halber Breite auskaeme; ein schmalerer Akteur-Turm ist
+    aus dieser Sonde nicht zu begruenden. Der geteilte Rumpf stuetzt die Bauform von g2-b35 (eine Basis, Trennung
+    erst in den Tuermen). Die Sonde sagt nichts ueber ein schmaler TRAINIERTES Netz (Grenze oben); die Breiten-Arme
+    g2-b36 bis g2-b38 und g2-b11 bleiben die eigentliche Antwort fuer den Wert-Turm.
+  - **Laufzeit:** 685,2 s Wanduhr, 171,3 s je Netz, CUDA, GEBREMST (daneben Training g2-b35s1_p1).
 
 **Nutzungskarte der Breite (Erweiterung der rollenbezogenen Sonde; Nutzer 2026-12-04: *"Modifiziere die
 auslastungssonde, um zu messen wofuer die breite genutzt wird. Koennen wir in Zukunft sicher brauchen"*; registriert

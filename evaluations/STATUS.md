@@ -55,6 +55,11 @@ Policy gleich (Epoche 8 je 1,279 gegen 1,277 / 1,278). **ERGEBNIS g2-b31 (2026-1
 allen 8 Epochen und beiden Seeds signifikant schlechter (Epoche 7: R3 -0,0075 / -0,0052, R4 -0,0081 / -0,0070, R5
 -0,0052 / -0,0057); Luecke Val minus Train an Epoche 8 groesser statt kleiner (+0,044 / +0,039 gegen +0,038 / +0,034);
 keine Epoche besteht die Auswahlregel, also KEINE Arena und kein A1. Folge: g2-b35 Phase 2 mit Zeilen-Maske.
+**Rollenbezogene Sonde mit Nutzungskarte GELAUFEN 2026-12-05** (`PREREG_entity_g2_window.md`, Absatz "Rollenbezogene
+Auslastungssonde", ERGEBNIS; 4 Netze): keine Regel trifft zu. Halbe Breite reicht der Policy nicht (Policy-Verlust
++0,29 bis +0,32 gegen Schwelle 0,005), beim Wert liegt der Schaden bei +0,006 bis +0,008 Brier R3-R5 (Schwelle 0,002);
+die Rollen teilen sich den Rumpf (Jaccard 0,41 bis 0,71) und trennen sich erst in der Fusion (0,16 bis 0,34). Die
+Nutzungskarte besteht ihre eigene Gegenprobe nur in 1 bis 2 von 6 Schichten je Netz, als Zuordnung nicht belastbar.
 **g2-b35 Phase 1 Seed 1 LAEUFT seit 2026-12-05 00:06** (`tools/chains/entity_g2_b35.ps1 -Seed 1 -Step train1`); der
 Nutzer hat am 2026-12-04 g2-b35 und die Folgearme zur selbststaendigen Eintaktung freigegeben, Phase 2 mit 8 Epochen
 (`PREREG_entity_shared_base_towers.md` par.5).
