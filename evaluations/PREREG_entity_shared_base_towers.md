@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Laeufe vom Nutzer freigegeben, Phase 1 laeuft seit 2026-12-05, Phase 2 mit Zeilen-Maske (g2-b31 trug nicht), noch kein Ergebnis (par.5); Folgearme registriert und in Python gebaut (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Kendall-Bezug g2-b40 (Gradientennormen spaeter); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35, Bauform vom Nutzer entschieden (par.3), Laeufe vom Nutzer freigegeben, Phase 1 fertig: Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 policy_val_loss an Epoche 8, Tessa-Val), Basis-Epoche 8; Phase 2 mit Zeilen-Maske steht aus (par.5); Folgearme registriert und in Python gebaut (par.5b): Wert-Turm-Breite g2-b36 bis g2-b38, Wertkopf 32 g2-b11, Hilfskoepfe g2-b12 und g2-b39, Kendall-Bezug g2-b40 (Gradientennormen spaeter); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -121,6 +121,34 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
     Trainings-Val bei Epoche 1 liegt (`epoch_history` im Manifest von g2-b25s1, Seed 1, eigener Val-Split, ein
     Lauf), so dass ein Minimum des Wert-Turms innerhalb des Fensters sichtbar wird. Liegt das Minimum bei Epoche 8,
     ist der Lauf zu kurz und wird so berichtet, nicht still verlaengert.
+  - **ERGEBNIS Phase 1 und WAHL DER BASIS-EPOCHE 2026-12-05 (Koordinator):** Stufe 1, Policy, gegen g2-b25sN
+    Epoche 7. Grundmenge Tessa-Val-Satz, 150 Dateien, n = 220.061 Policy-Zeilen; Einheit `policy_val_loss` gepoolt;
+    Differenz = Bezug minus Turm (positiv: Turm besser), KI 95 % aus dem Datei-Bootstrap. Artefakte
+    `evaluations/artifacts/towers_val_eval_g2-b35s{1,2}_p1.json`.
+
+    | Epoche | Seed 1 (Bezug 1,2771) | Diff, KI | Seed 2 (Bezug 1,2770) | Diff, KI |
+    |---|---|---|---|---|
+    | 4 | 1,2818 | -0,0047 [-0,0062; -0,0033] | 1,2823 | -0,0053 [-0,0068; -0,0039] |
+    | 5 | 1,2759 | +0,0012 [-0,0003; +0,0028] | 1,2733 | +0,0037 [+0,0024; +0,0050] |
+    | 6 | 1,2702 | +0,0068 [+0,0053; +0,0082] | 1,2719 | +0,0051 [+0,0037; +0,0067] |
+    | 7 | 1,2702 | +0,0068 [+0,0054; +0,0083] | 1,2684 | +0,0086 [+0,0071; +0,0101] |
+    | 8 | 1,2694 | +0,0077 [+0,0061; +0,0092] | 1,2676 | +0,0094 [+0,0079; +0,0110] |
+
+    Epochen 1 bis 3 liegen in beiden Seeds unter dem Bezug (Epoche 1: -0,0600 und -0,0584). **Lesung nach par.6
+    Punkt 1: der Policy-Turm ist BESSER** (KI ohne Null in beiden Seeds, an der besten Epoche 8 und schon ab Epoche
+    6). **Basis-Epoche fuer Phase 2: Epoche 8 in beiden Seeds** (kleinste `policy_val_loss` auf dem Tessa-Val-Satz).
+    AUSLEGUNG des Koordinators: die Regel nennt den Val-Satz nicht; gelesen wird der Satz der registrierten
+    Auswertung. Im Trainings-Val (eigener Split, `epoch_history` der Manifeste) liegt das Minimum in beiden Seeds bei
+    Epoche 6 (1,2703 und 1,2704, Epoche 8: 1,2751 und 1,2728); die zwei Saetze widersprechen sich also in der Lage
+    des Minimums, nicht im Vorzeichen gegen den Bezug. Das Minimum am Fensterrand heisst: Phase 1 ist fuer die
+    Policy moeglicherweise zu kurz (nicht verlaengert, so berichtet). Der Wert-Brier faellt in Phase 1 von Epoche zu
+    Epoche (Seed 1, alle Runden, Epoche 8: -0,0095 [-0,0123; -0,0068] gegen g2-b25s1 Epoche 7), erwartet bei
+    ruhendem Wert-Turm auf bewegter Basis; ihn zu heilen ist Aufgabe von Phase 2. Laufzeiten: Training 3.823,3 s
+    (Seed 1, GEBREMST neben Sonde und Builds) und 2.859,7 s (Seed 2, daneben nur die Auswertung von Seed 1);
+    Auswertung 239,0 s (Seed 1, GEBREMST neben dem Training) und 123,6 s (Seed 2, exklusiv). Export und Paritaet
+    auf trainiertem Stand: `towers_parity.py` BESTANDEN fuer g2-b35s1_p1_best (n = 120 Zustaende, tract und nativ
+    gegen Torch, `evaluations/artifacts/towers_parity_g2-b35s1_p1_best.json`); der Auto-Export von Seed 1 war
+    ausgefallen (Importfehler, weil der Exporter waehrend des Laufs geaendert wurde) und ist von Hand nachgeholt.
   - **Festlegungen des Subagenten, nicht vom Nutzer entschieden:** Phase 2 mit 8 Epochen (wie g2-b25, siehe den
     Entscheid darueber); Phase 1
     mit Wertgewicht 0 (S3 ruht bis auf die BatchNorm-Laufstatistik der Wert-Fusion, HERLEITUNG); `--weight-average`

@@ -30,12 +30,15 @@
 # g2-b12sN_p2row bzw. g2-b39sN_p2row. Der gepaarte Vergleich gegen g2-b35sN (Leseregel par.5b) laeuft ausserhalb.
 #   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train1 -Arm b39
 #   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 7 -Arm b39
+# Kendall-Bezug g2-b40 (par.5b, Festlegung des Koordinators): -Arm b40, eigene Phase 1 mit selbstregelndem points-Gewicht
+# OHNE opp_points (Klasse phase1_kendall), Phase 2 mit phase2_row; Version g2-b40sN_p1 bzw. g2-b40sN_p2row. Bezug fuer
+# g2-b39 (Kendall gegen Kendall), selbst gelesen gegen g2-b35.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [Parameter(Mandatory = $true)][ValidateSet("train1", "eval1", "train2", "eval2")][string]$Step,
     [ValidateSet("row", "game")][string]$Mask = "row",
     [int]$BaseEpoch = 0,
-    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39")][string]$Arm = "b35"
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39", "b40")][string]$Arm = "b35"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
@@ -43,8 +46,8 @@ $recipe = "models/entity_g2_b35.recipe.json"
 $valList = "data/window_entity_g1_k12_val.txt"
 $envFile = "tools/chains/entity_g2_tessa_val_eval_env.json"
 # Arme mit eigener Phase 1 (par.5b): Rezeptklasse Phase 1 und Phase 2; alle anderen Arme setzen auf g2-b35 auf.
-$ownPhase1Class = @{ "b12" = "phase1_b12"; "b39" = "phase1_b39" }
-$ownPhase2Class = @{ "b12" = "phase2_row"; "b39" = "phase2_row_b39" }
+$ownPhase1Class = @{ "b12" = "phase1_b12"; "b39" = "phase1_b39"; "b40" = "phase1_kendall" }
+$ownPhase2Class = @{ "b12" = "phase2_row"; "b39" = "phase2_row_b39"; "b40" = "phase2_row" }
 if ($ownPhase1Class.ContainsKey($Arm)) {
     $p1 = "g2-$($Arm)s$($Seed)_p1"
     $p1Class = $ownPhase1Class[$Arm]
