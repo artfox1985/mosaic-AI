@@ -240,7 +240,9 @@ class G2B35Recipe(unittest.TestCase):
                                                "phase2_w256", "phase2_w128",
                                                # Folgearme par.5b (g2-b11, g2-b12, g2-b39, Kendall)
                                                "phase2_b11", "phase1_b12", "phase1_b39",
-                                               "phase1_b39_fixed", "phase1_kendall", "phase2_row_b39"})
+                                               "phase1_b39_fixed", "phase1_kendall", "phase2_row_b39",
+                                               # Ziel-Arm par.5d (g2-b48)
+                                               "phase2_b48a", "phase2_b48b"})
 
     def test_followup_classes_change_exactly_their_point(self):
         """par.5b: jede Folgeklasse weicht von ihrer Bezugsklasse nur in den Feldern ihres Arms ab

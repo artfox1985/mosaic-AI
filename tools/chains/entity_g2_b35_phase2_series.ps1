@@ -8,7 +8,7 @@
 #   & .\tools\chains\entity_g2_b35_phase2_series.ps1 -BaseEpoch 8 -Arms b36,b37
 param(
     [Parameter(Mandatory = $true)][int]$BaseEpoch,
-    [ValidateSet("b35", "b36", "b37", "b38", "b11")][string[]]$Arms = @("b35", "b36", "b37", "b38"),
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b48a", "b48b")][string[]]$Arms = @("b35", "b36", "b37", "b38"),
     [ValidateSet(1, 2)][int[]]$Seeds = @(1, 2)
 )
 $ErrorActionPreference = "Stop"

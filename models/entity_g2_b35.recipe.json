@@ -140,6 +140,26 @@
       "select_by_brier": true,
       "margin_value_subsample_unit": "row",
       "opp_points_head": true
+    },
+    "phase2_b48a": {
+      "description": "g2-b48 Stufe a (PREREG_entity_shared_base_towers.md par.5d): wie phase2_row (Wert-Fusion 512 warm), aber Stichprobenquote je Runde 0,0625 / 0,0625 / 0,25 / 0,25 / 0,25 statt gleichmaessig 0,25 (Runden 1 und 2 duenner). Das skalare q steht auf 1,0, weil es sich mit q je Runde ausschliesst (train.py).",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "margin_value_subsample_q": 1.0,
+      "margin_value_subsample_q_by_round": "0.0625,0.0625,0.25,0.25,0.25"
+    },
+    "phase2_b48b": {
+      "description": "g2-b48 Stufe b (par.5d): wie phase2_b48a mit Quote 0,015625 / 0,015625 / 0,25 / 0,25 / 0,25.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "margin_value_subsample_q": 1.0,
+      "margin_value_subsample_q_by_round": "0.015625,0.015625,0.25,0.25,0.25"
     }
   }
 }

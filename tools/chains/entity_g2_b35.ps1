@@ -33,12 +33,14 @@
 # Kendall-Bezug g2-b40 (par.5b, Festlegung des Koordinators): -Arm b40, eigene Phase 1 mit selbstregelndem points-Gewicht
 # OHNE opp_points (Klasse phase1_kendall), Phase 2 mit phase2_row; Version g2-b40sN_p1 bzw. g2-b40sN_p2row. Bezug fuer
 # g2-b39 (Kendall gegen Kendall), selbst gelesen gegen g2-b35.
+# Ziel-Arm g2-b48 (par.5d): -Arm b48a / b48b wie die Breiten-Arme (nur train2/eval2 auf g2-b35sN_p1_ep<BaseEpoch>),
+# Wert-Fusion 512 warm, Stichprobenquote je Runde (Klassen phase2_b48a, phase2_b48b); Version g2-b48asN, g2-b48bsN.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [Parameter(Mandatory = $true)][ValidateSet("train1", "eval1", "train2", "eval2")][string]$Step,
     [ValidateSet("row", "game")][string]$Mask = "row",
     [int]$BaseEpoch = 0,
-    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39", "b40")][string]$Arm = "b35"
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39", "b40", "b48a", "b48b")][string]$Arm = "b35"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
@@ -56,7 +58,8 @@ if ($ownPhase1Class.ContainsKey($Arm)) {
     $p1Class = "phase1"
 }
 # Rezeptklasse und Version je Arm; b35 unveraendert (phase2_<Mask>, g2-b35sN_p2<Mask>).
-$widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"; "b11" = "phase2_b11" }
+$widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"; "b11" = "phase2_b11";
+                    "b48a" = "phase2_b48a"; "b48b" = "phase2_b48b" }
 if ($Arm -eq "b35") {
     $p2 = "g2-b35s$($Seed)_p2$Mask"
     $p2Class = "phase2_$Mask"
