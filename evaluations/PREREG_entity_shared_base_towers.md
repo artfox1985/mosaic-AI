@@ -361,8 +361,12 @@ besten Stand nicht besser. Hypothese fuer g2-b38 (128) GESTUETZT, fuer g2-b37 (2
   ist g2-b38 von g2-b36 und damit von g2-b35 `_p2row` Epoche 1 nicht unterscheidbar, und dieser Stand hat als
   g2-b41 verloren. Der Gewinn der Breite liegt im Halten ueber die Epochen; er zaehlt in den Armen, in denen der
   Turm laenger lernen muss (g2-b44, g2-b46).
-- **OFFEN (Nutzer-Entscheid):** ob die Folgearme aus par.5c und par.5d auf Breite 128 (Bezug g2-b38) statt 512
-  (Bezug g2-b35 `_p2row`) laufen. Bis dahin gilt die registrierte Form (512 warm).
+- **ENTSCHIEDEN (Nutzer 2026-12-05: *"Ja, auf 128."*):** die Folgearme aus par.5c und par.5d laufen mit Wert-Fusion
+  128, kalt gestartet (Klasse `phase2_w128` als Grundform), Basis g2-b35sN_p1 Epoche 8. Bezug fuer den gepaarten
+  Vergleich ist g2-b38sN (an derselben Epoche und am besten Stand, Epoche 2) statt g2-b35sN `_p2row`; der zweite
+  Bezug g2-b25sN Epoche 2 bleibt. Wo par.5c und par.5d "wie g2-b35 `_p2row`" und "Wert-Fusion 512 warm" sagen,
+  gilt ab hier 128 kalt. AUSNAHME g2-b48: die Reihe lief beim Entscheid schon mit 512 warm und wird so gelesen
+  (Bezug g2-b35sN `_p2row`); ob sie auf 128 wiederholt wird, haengt an ihrem Ergebnis und wird dann eingetragen.
 
 **g2-b11 in der Tuerme-Bauform: kleinerer Wertkopf (Nutzer 2026-12-04: *"Ich denk wir haben auch noch einen ast
 registriert fuer einen kleineren value head. Nummer kannst dann weiter verwenden fuer den vergleich in der 2 tuerme
@@ -617,6 +621,12 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
     (`engine/py/corpus_dataset.py`); es gehoert zum Bau des g3-Arms.
   - **Bedingung fuer g3:** das ERZEUGER-Netz der g3-Partien muss mit den zwei Ausgaengen exportiert sein, sonst
     traegt der Korpus das Feld nicht (`PREREG_entity_g3_window.md` par.6).
+- **Zeilen OHNE Suchwert (geprueft 2026-12-05):** die Beimischung des Suchwerts in die Seite greift nur, wo der
+  Record ein `root_q` traegt; sonst ist lambda 1,0, das Seiten-Ziel also der reine Ausgang
+  (`engine/py/corpus_dataset.py:2512-2514`). Auf dem Tessa-Val-Satz tragen 67,8 Prozent der 302.995 Wert-Zeilen
+  ein `root_q` (`val_cache.root_q_frac` in `towers_val_eval_g2-b38s2.json`); rund ein Drittel der Zeilen hat damit
+  ein hartes Ziel in Seite UND Form. Welche Zeilen das sind (Tiling, Einzelzuege), ist NICHT ausgezaehlt, und der
+  Anteil im Trainingsfenster ebenso wenig.
 - **Kombinierbarkeit (Herleitung):** weiches Ziel und Form-Ziel sind beides Zielverteilungen ueber dieselben
   Bereiche; ihre Mischung ist wieder eine Verteilung, der Verlust bleibt eine Kreuzentropie. Der Bau von g2-b47
   (Verlust gegen eine Verteilung) ist die Voraussetzung fuer g2-b49; die Kombination ist ein Rezept-Schalter, kein
