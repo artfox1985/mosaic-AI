@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47 bis g2-b49 (par.5d), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) traegt nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47, g2-b49 (par.5d), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -663,6 +663,70 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
   Bau), g2-b49 `a` / `b` nach g2-b47. Neben den Armen aus par.5c, nicht statt ihrer.
 - **Kennungen:** g2-b47 bis g2-b50 waren am 2026-12-05 frei (`git grep` ueber `evaluations/`, `docs/`, `models/`,
   `tools/`).
+
+- **ERGEBNIS g2-b48 (registriert 2026-12-05): die Hypothese traegt NICHT; Runden 1 und 2 duenner macht R1 und R2
+  am besten Stand schlechter und den Verfall in R3 bis R5 nicht kleiner.** Vier Laeufe (Stufen `a` / `b`, Seeds
+  1 / 2), Breite 512 warm, Basis-Epoche 8; Quoten im Manifest bestaetigt (`models/manifest_train_g2-b48*`).
+  Grundmenge ueberall der Tessa-Val-Satz (150 Dateien, 302.995 Wert-Zeilen; R1 57.147, R2 67.540, R3 65.846,
+  R4 63.659, R5 48.803), Einheit Brier je Zeile, gepaart Bezug g2-b35sN `_p2row` minus Arm an DERSELBEN Epoche
+  (positiv = Arm besser), `*` = CI des Datei-Bootstraps (1000 Ziehungen) ohne 0. Artefakte
+  `towers_b48_pairs_s{1,2}_ep{1,2,8}.json`, Kette `tools/chains/entity_g2_b48_readout.ps1`.
+
+  | Seed | Epoche | Stufe | R1 | R2 | R3 | R4 | R5 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | 1 | `a` | -0,0056* | -0,0026* | -0,0006 | -0,0001 | +0,0011 |
+  | 1 | 1 | `b` | -0,0089* | -0,0065* | -0,0011 | -0,0003 | +0,0012 |
+  | 1 | 2 | `a` | -0,0002 | +0,0008 | -0,0014 | +0,0004 | +0,0023* |
+  | 1 | 2 | `b` | -0,0039* | -0,0029* | -0,0020 | +0,0002 | +0,0023* |
+  | 1 | 8 | `a` | +0,0013 | +0,0066* | -0,0030 | -0,0022 | -0,0024 |
+  | 1 | 8 | `b` | -0,0001 | +0,0050* | -0,0036 | -0,0042* | -0,0034 |
+  | 2 | 1 | `a` | -0,0038* | -0,0012 | +0,0005 | +0,0011 | +0,0007 |
+  | 2 | 1 | `b` | -0,0042* | -0,0030* | +0,0001 | +0,0012 | +0,0007 |
+  | 2 | 2 | `a` | -0,0025* | -0,0002 | +0,0003 | -0,0008 | -0,0002 |
+  | 2 | 2 | `b` | -0,0111* | -0,0062* | -0,0022 | -0,0008 | -0,0002 |
+  | 2 | 8 | `a` | +0,0008 | +0,0056* | -0,0050* | -0,0050* | -0,0017 |
+  | 2 | 8 | `b` | -0,0016 | +0,0036* | -0,0071* | -0,0058* | -0,0024 |
+
+  - **(1) Bester Stand R3-R5:** das Minimum liegt in R3 bis R5 bei Bezug und beiden Stufen in beiden Seeds an
+    Epoche 1 (`towers_val_eval_g2-b48{a,b}s{1,2}.json`), der Vergleich an Epoche 1 ist also bester Stand gegen
+    besten Stand: keine Runde signifikant, weder "besser" noch "schlechter".
+  - **(2) Verfall R3 / R4 / R5 (Epoche 8 minus Minimum):** Bezug 0,0183 / 0,0191 / 0,0129 (Seed 1) und 0,0182 /
+    0,0216 / 0,0147 (Seed 2); `a` 0,0208 / 0,0212 / 0,0164 und 0,0237 / 0,0278 / 0,0171; `b` 0,0208 / 0,0230 /
+    0,0175 und 0,0254 / 0,0286 / 0,0178. In allen zwoelf Zellen groesser als der Bezug. An Epoche 8 gepaart: Seed 2
+    in R3 und R4 bei beiden Stufen signifikant schlechter, Seed 1 nur `b` in R4; die Regel "schlechter" (beide
+    Seeds, 2 von 3 Runden) ist damit NICHT erfuellt, "besser" nirgends.
+  - **(3) Gegen g2-b25sN Epoche 2:** alle Punktdifferenzen R3-R5 am besten Stand negativ (ungepaart, aus den
+    Einzelartefakten): `a` -0,0037 / -0,0044 / -0,0060 (Seed 1), -0,0014 / -0,0016 / -0,0041 (Seed 2); `b`
+    als Summe Bezug plus Paar-Differenz (Herleitung, nicht eigens gerechnet) etwa -0,0042 / -0,0046 / -0,0059 und
+    -0,0018 / -0,0015 / -0,0041.
+  - **R1 und R2 (Trag-Bedingung):** am besten Stand ist R1 in beiden Seeds bei beiden Stufen signifikant
+    schlechter, R2 bei `b` in beiden Seeds und bei `a` in Seed 1. Die Bedingung "R1 und R2 in keinem Seed
+    signifikant schlechter" ist VERLETZT. Bis Epoche 8 holt R1 auf (kein Unterschied) und R2 ist dann besser
+    (+0,0036 bis +0,0066, alle vier signifikant), weil die duennen Runden spaeter verfallen: Minimum R1 an
+    Epoche 6 bis 8, R2 an Epoche 1 oder 2, Verfall R2 0,0032 bis 0,0056 gegen 0,0137 / 0,0122 beim Bezug.
+  - **Kalibrierungs-Steigung je Runde (Pflicht-Kennzahl):** OLS Ausgang auf P(Sieg), 1 = kalibriert, unter 1 =
+    zu scharf; Sonde `tools/probes/win_prob_calibration_slope.py` auf den Dumps derselben 18 Checkpoints, Artefakt
+    `towers_b48_calibration_slope.json` (Brier der Sonde gleich dem des Auswertungswerkzeugs, geprueft an
+    g2-b48bs2 Epoche 8). Epoche 1, R1 / R2 / R3 / R4 / R5: Bezug 0,870 / 0,855 / 0,870 / 0,943 / 1,029 (Seed 1),
+    0,862 / 0,857 / 0,871 / 0,932 / 1,031 (Seed 2); `a` 0,685 / 0,830 / 0,872 / 0,933 / 1,025 und 0,771 / 0,854 /
+    0,889 / 0,936 / 1,026; `b` 0,539 / 0,742 / 0,865 / 0,934 / 1,026 und 0,668 / 0,793 / 0,880 / 0,934 / 1,025.
+    Je duenner, desto SCHAERFER ist R1 an Epoche 1 (gepaart -0,185* / -0,091* bei `a`, -0,331* / -0,193* bei
+    `b`); R3 bis R5 unveraendert. An Epoche 8 kehrt es sich um: R1 0,877 / 0,889 (`a`) und 1,097 / 1,058 (`b`)
+    gegen 0,679 / 0,725 beim Bezug, dafuer R3 bis R5 um 0,015 bis 0,042 schaerfer als der Bezug (10 von 12 Zellen
+    signifikant).
+  - **Train/Val-Luecke (40 Val- gegen 40 Trainingsdateien, Verfahren `PREREG_entity_g2_lambda_sweep.md` par.5,
+    Artefakte `train_val_brier_towers_g2-b48{a,b}s{1,2}_{val,train}.json`), Epoche 8:** alle Runden 0,0483 /
+    0,0483 (Bezug), 0,0475 / 0,0464 (`a`), 0,0439 / 0,0456 (`b`). Der kleine Rueckgang kommt aus R1 (Luecke dort
+    0,0069 / 0,0033 beim Bezug, -0,0011 bis -0,0025 bei den Stufen); in R3 bleibt sie gleich (0,0885 / 0,0856
+    gegen 0,0929 / 0,0894 und 0,0866 / 0,0941), in R5 WAECHST sie (0,0189 / 0,0258 gegen 0,0327 / 0,0334 und
+    0,0302 / 0,0326).
+  - **Lesart (Herleitung):** die fruehen Runden ziehen den Turm nicht zum Auswendiglernen der spaeten; nimmt man
+    ihre Zeilen weg, lernt er R3 bis R5 eher SCHNELLER auswendig (groesserer Verfall, groessere Luecke in R5,
+    schaerfere Steigung). Das deckt sich mit dem Vorbefund `mixqr`. Die Zeilen aus R1 und R2 wirken auf dem
+    abgeklemmten Turm eher als Bremse denn als Last.
+  - **Folge (Koordinator):** g2-b48 wird NICHT auf Breite 128 wiederholt und bekommt keine Arena; beide Stufen
+    zeigen in dieselbe Richtung, die staerkere staerker. Die Quote je Runde bleibt gleichmaessig 0,25.
+  - **Laufzeit:** siehe `docs/measured_runtimes.md` (Training 2.049,9 bis 2.085,1 s je Lauf, Auswertung 574 s).
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
 
