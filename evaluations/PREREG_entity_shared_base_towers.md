@@ -583,6 +583,39 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
     `selfregrounds` par.10.32 in `PREREG_entity_value_target.md`); hier aendert sich nur die Form des Ziels, die
     Rundenmischung des Verlusts bleibt.
   - **Bau:** der von `a` / `b` plus eine Breite je Runde als Rezeptparameter (fuenf Werte).
+  - **sigma_r AUSGEZAEHLT (2026-12-05, vor Bau und Lauf):** R1 bis R5 **20,39 / 19,63 / 18,02 / 14,93 / 9,38
+    Punkte** (Mittel der zwei Seeds; Seed 1 20,38 / 19,63 / 18,01 / 14,92 / 9,39, Seed 2 20,39 / 19,63 / 18,03 /
+    14,95 / 9,37). Grundmenge Tessa-Val-Satz, Zeilen mit Wertgewicht und endlichem M* (n = 57.147 / 67.540 /
+    65.846 / 63.659 / 48.803), Netz g2-b25sN Epoche 2 (`models/alphazero_g2-b25sN_p_ep2.pth`), Sonde
+    `tools/probes/margin_round_spread.py`, Artefakt `margin_round_spread_g2-b25_ep2_tessa.json`. Daraus die
+    Glockenbreiten je Runde: `c` (0,1-fach) **2,04 / 1,96 / 1,80 / 1,49 / 0,94**, `d` (0,25-fach) **5,10 / 4,91 /
+    4,51 / 3,73 / 2,35** Punkte. Die feste Stufe `b` (3,0) liegt damit zwischen `c` und `d`.
+  - **Nebenbefund derselben Auszaehlung:** die unbedingte Streuung von M* ist in jeder Runde rund 20,8 Punkte
+    (20,75 / 20,84 / 20,74 / 20,73 / 20,86); in R1 nimmt das Netz davon also fast nichts weg (20,39 gegen 20,75),
+    in R5 mehr als die Haelfte. Die gelernte Streuung des Netzes selbst (Mittel der Standardabweichung seiner
+    Verteilung) liegt bei 19,4 / 17,9 / 15,8 / 13,1 / 9,4 (Seed 1) und 18,9 / 18,0 / 16,0 / 13,2 / 9,5 (Seed 2),
+    in R1 bis R4 also etwas UNTER sigma_r (zu schmal), in R5 gleich.
+- **STAND 2026-12-05, g2-b47 GEBAUT (vor dem Lauf):** Verlust `engine/py/margin_dist.py` (`soft_form_target`,
+  Parameter `form_sigma` in `margin_dist_decomposed_ce` und den drei Verlustfunktionen); ohne den Knopf laeuft der
+  alte Rechenweg. Knoepfe `--margin-form-sigma` und `--margin-form-sigma-by-round` in `train.py` (schliessen sich
+  aus, nur mit Margin-Kopf und Suchwert-Beimischung; stehen im Manifest, im Resume-Abdruck und im Checkpoint).
+  Rezeptklassen `phase2_b47a` bis `phase2_b47d` = `phase2_w128` (g2-b38) plus Breite; Kette `-Arm b47a..b47d`,
+  Versionen g2-b47asN bis g2-b47dsN. Tests `tools/tests/test_margin_form_soft.py` (17) gruen, volle Suite gruen
+  (Bericht des Bau-Agenten: 989 Tests; vom Koordinator nachgefahren: die 49 Tests der drei betroffenen Dateien
+  und die Zielverteilung von Hand an drei Zeilen).
+  - **Bauform genau:** Glocke um die MITTE des Zielbereichs, ueber die Bereichskanten integriert, auf die Seite
+    des Zielbereichs beschnitten, renormiert. Der Seiten-Term ist unveraendert. Training UND Validierungsverlust
+    nutzen das weiche Ziel; der Brier haengt nicht daran.
+  - **Zwei Eigenheiten der Bauform (gemeldet, nicht geaendert):** (1) die aeussersten Bereiche sind offen und
+    sammeln den Schwanz der Glocke; liegt ein Ziel wenige Breiten vor dem Rand (Rest-Margin nahe -55 oder +55),
+    traegt der Randbereich mehr Masse als der Zielbereich. Wie viele Zeilen das trifft, ist NICHT ausgezaehlt.
+    (2) Der Bereich x = 0 zaehlt zur Verlustseite (`margin_side_positive`), bekommt also bei einer Niederlage
+    Glockenmasse, bei einem Sieg nicht.
+  - **Werkzeuge, die weiter das harte Form-Ziel rechnen:** `tools/checkpoint_val_eval.py` (sein Wertverlust;
+    Brier unberuehrt), `tools/probes/entity_role_ablation_probe.py`; `tools/probes/round_block_probe.py` meldet
+    ein Rezept mit dem Knopf als Problem. Die Form-Kennzahl der Auswertung (gelernte Streuung je Runde gegen
+    g2-b38sN) kommt aus `tools/probes/margin_round_spread.py` auf Dumps (`net_std`).
+  - **Nicht geprueft vor dem Lauf:** der Pfad mit `towers_phase` 2 auf echten Daten; das zeigt der erste Lauf.
 - **Die Zahlen sind Sweep-Punkte, keine Arbeitspunkte:** je Arm zwei Stufen fuer eine Richtung. Breite bei g2-b47:
   eine Bereichsbreite und drei (der points-Kopf steht auf 0,75 Bereichsbreiten, `config.py:157`). Quoten bei g2-b48:
   ein Viertel und ein Sechzehntel des Bestands; 0 laesst der Knopf nicht zu (`train.py:1763`). mu bei g2-b49 wird

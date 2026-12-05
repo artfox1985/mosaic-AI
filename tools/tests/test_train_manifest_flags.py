@@ -32,6 +32,8 @@ EXCEPTIONS = {
     "margin-leaf-mode": "Ast M: wie margin-target, per _cli_args.update nur bei --value-head margin",
     "margin-value-subsample-q": "M1c: wie margin-target, per _cli_args.update nur bei --value-head margin",
     "margin-value-subsample-q-by-round": "q je Runde: per _cli_args nur bei --value-head margin und gesetzt",
+    "margin-form-sigma": "g2-b47 (par.5d): per _cli_args nur bei --value-head margin und gesetzt",
+    "margin-form-sigma-by-round": "g2-b47 (par.5d): per _cli_args nur bei --value-head margin und gesetzt",
     "loss-weighting": "par.4k: per _cli_args nur, wenn != fixed (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "margin-round-blocks": "par.4k A1/A2: per _cli_args nur, wenn != none (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "loader-threads": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
@@ -146,7 +148,7 @@ class TrainManifestFlags(unittest.TestCase):
                 '        if towers_value_head_hidden is not None:\n'
                 '            _resume_fingerprint["towers_value_head_hidden"] = int(towers_value_head_hidden)',
                 'towers_value_head_hidden=args.towers_value_head_hidden',
-                'towers_value_init="copy", towers_value_head_hidden=None):'):
+                'towers_value_init="copy", towers_value_head_hidden=None,'):
             self.assertIn(snippet, self.text)
         # Keine unbedingte Zuweisung (sie aenderte Manifest/Fingerabdruck laufender Arme).
         self.assertEqual(self.text.count('_cli_args["towers_value_head_hidden"]'), 1)

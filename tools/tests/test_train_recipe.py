@@ -241,8 +241,10 @@ class G2B35Recipe(unittest.TestCase):
                                                # Folgearme par.5b (g2-b11, g2-b12, g2-b39, Kendall)
                                                "phase2_b11", "phase1_b12", "phase1_b39",
                                                "phase1_b39_fixed", "phase1_kendall", "phase2_row_b39",
-                                               # Ziel-Arm par.5d (g2-b48)
-                                               "phase2_b48a", "phase2_b48b"})
+                                               # Ziel-Arme par.5d (g2-b48, g2-b47)
+                                               "phase2_b48a", "phase2_b48b",
+                                               "phase2_b47a", "phase2_b47b", "phase2_b47c",
+                                               "phase2_b47d"})
 
     def test_followup_classes_change_exactly_their_point(self):
         """par.5b: jede Folgeklasse weicht von ihrer Bezugsklasse nur in den Feldern ihres Arms ab
@@ -255,7 +257,14 @@ class G2B35Recipe(unittest.TestCase):
                   {"opp_points_head": True, "loss_weighting": "uncertainty_heads"}),
                  ("phase1_b39_fixed", "phase1", "g2-b39s1_p1", {"opp_points_head": True}),
                  ("phase1_kendall", "phase1", "g2-bxxs1_p1", {"loss_weighting": "uncertainty_heads"}),
-                 ("phase2_row_b39", "phase2_row", "g2-b39s1_p2row", {"opp_points_head": True}))
+                 ("phase2_row_b39", "phase2_row", "g2-b39s1_p2row", {"opp_points_head": True}),
+                 # g2-b47 (par.5d): Bezug g2-b38 (phase2_w128, 128 kalt), nur das weiche Form-Ziel.
+                 ("phase2_b47a", "phase2_w128", "g2-b47as1", {"margin_form_sigma": 1.0}),
+                 ("phase2_b47b", "phase2_w128", "g2-b47bs1", {"margin_form_sigma": 3.0}),
+                 ("phase2_b47c", "phase2_w128", "g2-b47cs1",
+                  {"margin_form_sigma_by_round": "2.04,1.96,1.80,1.49,0.94"}),
+                 ("phase2_b47d", "phase2_w128", "g2-b47ds1",
+                  {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}))
         for cls, ref_cls, name, want in cases:
             ref = self._parse(self.B35, ref_cls, "ref")
             ns = self._parse(self.B35, cls, name)
@@ -266,8 +275,9 @@ class G2B35Recipe(unittest.TestCase):
         # Bestandsklassen tragen die neuen Knoepfe auf Default.
         for cls in ("phase1", "phase2_row", "phase2_game", "phase2_cold512", "phase2_w256", "phase2_w128"):
             ns = self._parse(self.B35, cls, "g2-b35s1_x")
-            self.assertEqual((ns["towers_value_head_hidden"], ns["opp_points_head"], ns["loss_weighting"]),
-                             (None, False, "fixed"), cls)
+            self.assertEqual((ns["towers_value_head_hidden"], ns["opp_points_head"], ns["loss_weighting"],
+                              ns["margin_form_sigma"], ns["margin_form_sigma_by_round"]),
+                             (None, False, "fixed", None, None), cls)
 
     def test_chain_maps_arms_to_existing_classes(self):
         """tools/chains/entity_g2_b35.ps1: jede Rezeptklasse, die die Kette nennt, steht im Rezept;
@@ -275,10 +285,12 @@ class G2B35Recipe(unittest.TestCase):
         import re
         chain = (REPO / "tools" / "chains" / "entity_g2_b35.ps1").read_text(encoding="utf-8")
         classes = set(json.loads(self.B35.read_text(encoding="utf-8"))["classes"])
-        named = set(re.findall(r'"b\d\d"\s*=\s*"([a-z0-9_]+)"', chain))
+        named = set(re.findall(r'"b\d\d[a-z]?"\s*=\s*"([a-z0-9_]+)"', chain))
         self.assertTrue(named)
         self.assertEqual(named - classes, set())
         for snippet in ('"b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"',
+                        '"b47a" = "phase2_b47a"; "b47b" = "phase2_b47b"; "b47c" = "phase2_b47c"; '
+                        '"b47d" = "phase2_b47d"',
                         '"b11" = "phase2_b11"', '"b12" = "phase1_b12"; "b39" = "phase1_b39"',
                         '"b12" = "phase2_row"; "b39" = "phase2_row_b39"',
                         '$p2Class = "phase2_$Mask"', '$p1Class = "phase1"'):

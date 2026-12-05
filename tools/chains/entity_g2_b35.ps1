@@ -35,12 +35,17 @@
 # g2-b39 (Kendall gegen Kendall), selbst gelesen gegen g2-b35.
 # Ziel-Arm g2-b48 (par.5d): -Arm b48a / b48b wie die Breiten-Arme (nur train2/eval2 auf g2-b35sN_p1_ep<BaseEpoch>),
 # Wert-Fusion 512 warm, Stichprobenquote je Runde (Klassen phase2_b48a, phase2_b48b); Version g2-b48asN, g2-b48bsN.
+# Ziel-Arm g2-b47 (par.5d, weiches Form-Ziel): -Arm b47a / b47b / b47c / b47d wie die Breiten-Arme (nur train2/eval2
+# auf g2-b35sN_p1_ep<BaseEpoch>), Wert-Fusion 128 KALT wie g2-b38, Glockenbreite 1,0 / 3,0 Punkte bzw. je Runde 0,1- /
+# 0,25-fach der Runden-Streuung (Klassen phase2_b47a .. phase2_b47d); Version g2-b47asN .. g2-b47dsN. eval2 wie der
+# Bestand gegen g2-b25sN Epoche 2; der gepaarte Vergleich gegen den Bezug g2-b38sN laeuft ausserhalb.
+#   & .\tools\chains\entity_g2_b35.ps1 -Seed 1 -Step train2 -BaseEpoch 8 -Arm b47a
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [Parameter(Mandatory = $true)][ValidateSet("train1", "eval1", "train2", "eval2")][string]$Step,
     [ValidateSet("row", "game")][string]$Mask = "row",
     [int]$BaseEpoch = 0,
-    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39", "b40", "b48a", "b48b")][string]$Arm = "b35"
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b12", "b39", "b40", "b48a", "b48b", "b47a", "b47b", "b47c", "b47d")][string]$Arm = "b35"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
@@ -59,7 +64,8 @@ if ($ownPhase1Class.ContainsKey($Arm)) {
 }
 # Rezeptklasse und Version je Arm; b35 unveraendert (phase2_<Mask>, g2-b35sN_p2<Mask>).
 $widthArmClass = @{ "b36" = "phase2_cold512"; "b37" = "phase2_w256"; "b38" = "phase2_w128"; "b11" = "phase2_b11";
-                    "b48a" = "phase2_b48a"; "b48b" = "phase2_b48b" }
+                    "b48a" = "phase2_b48a"; "b48b" = "phase2_b48b";
+                    "b47a" = "phase2_b47a"; "b47b" = "phase2_b47b"; "b47c" = "phase2_b47c"; "b47d" = "phase2_b47d" }
 if ($Arm -eq "b35") {
     $p2 = "g2-b35s$($Seed)_p2$Mask"
     $p2Class = "phase2_$Mask"

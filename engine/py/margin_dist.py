@@ -19,6 +19,14 @@ train.py (Nenner = maskierte Gewichtssumme, Audit-F3).
 M1b (PREREG_entity_value_target.md par.4j, "Suchwert-Beimischung"): mit `side_mix`
 wird die Kreuzentropie zerlegt (Seite gegen root_q gemischt, Form am echten Ende),
 `margin_dist_decomposed_ce`. Ohne `side_mix` bleibt der M1-Pfad unveraendert.
+
+g2-b47 (PREREG_entity_shared_base_towers.md par.5d, "weiches Form-Ziel"): mit
+`form_sigma` (Glockenbreite je Zeile in Punkten) ist der Form-Term der Zerlegung eine
+Kreuzentropie gegen eine Zielverteilung statt gegen den einen Zielbereich: Glocke um die
+Mitte des Zielbereichs, ueber die Bereichskanten integriert (Gauss-CDF-Differenzen wie
+der points-Kopf in train.py, `points_dist_loss`), auf die realisierte Seite beschnitten
+und renormiert (`soft_form_target`). Der Seiten-Term bleibt unveraendert; das weiche
+Ziel gibt es nur mit `side_mix`. `form_sigma=None` ist der Bestandspfad, bitgleich.
 """
 import torch
 import torch.nn.functional as F
@@ -36,13 +44,23 @@ def margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min: int, k_
     return idx, valid.float()
 
 
+def _check_form_sigma(form_sigma, side_mix):
+    """g2-b47: das weiche Form-Ziel ist nur ueber die Zerlegung (M1b) definiert."""
+    if form_sigma is not None and side_mix is None:
+        raise ValueError("form_sigma (weiches Form-Ziel, g2-b47) braucht side_mix: das weiche "
+                         "Ziel ist nur ueber die zerlegte Kreuzentropie definiert "
+                         "(--value-target-lambda-by-round setzen).")
+
+
 def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: int, k_max: int,
-                     residual: bool, rw=None, side_mix=None):
+                     residual: bool, rw=None, side_mix=None, form_sigma=None):
     """(Verlust, Gewichtssumme). `rw` [N] oder None.
 
     `side_mix` [N, 2] = (lambda je Zeile, p_root = Wurzel-Siegwahrscheinlichkeit der
     Suche in [0,1]) oder None. None = Kreuzentropie wie in M1 (Bestandspfad, unveraendert).
-    Mit Wert: zerlegte Kreuzentropie nach M1b (`margin_dist_decomposed_ce`)."""
+    Mit Wert: zerlegte Kreuzentropie nach M1b (`margin_dist_decomposed_ce`).
+    `form_sigma` [N] (Punkte) oder None: weiches Form-Ziel (g2-b47), nur mit `side_mix`."""
+    _check_form_sigma(form_sigma, side_mix)
     idx, valid = margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min, k_max,
                                     residual)
     idx = idx.to(logits.device)
@@ -51,7 +69,7 @@ def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: i
         ce = F.cross_entropy(logits, idx, reduction="none")
     else:
         ce = margin_dist_decomposed_ce(logits, idx, margin_now, k_min, k_max, residual,
-                                       side_mix.to(logits.device))
+                                       side_mix.to(logits.device), form_sigma=form_sigma)
     w = valid if rw is None else valid * rw.reshape(-1).to(logits.device).float()
     w_sum = w.sum()
     return (ce * w).sum() / w_sum.clamp(min=1e-6), float(w_sum.item())
@@ -59,7 +77,7 @@ def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: i
 
 def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
                               k_max: int, residual: bool, rounds, rw=None, side_mix=None,
-                              num_rounds: int = 5):
+                              num_rounds: int = 5, form_sigma=None):
     """par.4k "selbstregelnd je Runde" (PREREG_entity_value_target.md): Verlust je Runde.
 
     Rueckgabe (L_r [R], W_r [R]): L_r = Mittel des Zeilenverlusts (gleiche Kreuzentropie,
@@ -67,7 +85,9 @@ def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome,
     Stichprobenmaske in `rw`) ueber die Zeilen der Runde r = 1..R, W_r = deren
     Gewichtssumme. Runden ohne gewichtete Zeile haben W_r = 0 und L_r = 0. Zeilen mit
     Runde ausserhalb 1..R fallen heraus (train.py prueft vor dem Lauf, dass es keine gibt).
-    Das Gesamtmittel von `margin_dist_loss` ist sum_r W_r L_r / sum_r W_r."""
+    Das Gesamtmittel von `margin_dist_loss` ist sum_r W_r L_r / sum_r W_r.
+    `form_sigma` wie bei `margin_dist_loss` (g2-b47, je Zeile, nur mit `side_mix`)."""
+    _check_form_sigma(form_sigma, side_mix)
     idx, valid = margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min, k_max,
                                     residual)
     idx = idx.to(logits.device)
@@ -76,7 +96,7 @@ def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome,
         ce = F.cross_entropy(logits, idx, reduction="none")
     else:
         ce = margin_dist_decomposed_ce(logits, idx, margin_now, k_min, k_max, residual,
-                                       side_mix.to(logits.device))
+                                       side_mix.to(logits.device), form_sigma=form_sigma)
     w = valid if rw is None else valid * rw.reshape(-1).to(logits.device).float()
     r = torch.as_tensor(rounds).reshape(-1).to(logits.device).long()
     ks = torch.arange(1, num_rounds + 1, device=logits.device).view(1, -1)
@@ -100,8 +120,46 @@ def margin_side_positive(margin_now, k_min: int, k_max: int, residual: bool, n: 
     return x > 0
 
 
+def soft_form_target(idx, side_mask, sigma):
+    """g2-b47 (PREREG_entity_shared_base_towers.md par.5d): weiches Form-Ziel q [N, K].
+
+    Bereich j (0..K-1) hat Breite 1 Punkt, Mitte j, Kanten j - 0,5 und j + 0,5; der unterste
+    Bereich ist nach unten, der oberste nach oben OFFEN (wie die Zielbereiche,
+    `margin_target_bins`). Roh: q_j = Phi((j + 0,5 - idx) / sigma) - Phi((j - 0,5 - idx) / sigma),
+    eine Glocke um die Mitte des (ggf. am Rand gekappten) Zielbereichs `idx`. Danach auf
+    `side_mask` beschnitten (die realisierte Seite des Zielbereichs) und auf Summe 1
+    renormiert: keine Masse ueber die Sieg-Grenze. Der Zielbereich liegt immer auf seiner
+    Seite, die Summe ist also > 0.
+    Zeilen mit sigma <= 0 bekommen das harte Ziel (One-hot auf idx).
+
+    `idx` [N] long, `side_mask` [N, K] bool, `sigma` [N] (Punkte). Gerechnet in float64;
+    rechts der Mitte ueber die gespiegelte CDF (Phi(-a) - Phi(-b)), damit die Differenz
+    zweier Werte nahe 1 nicht ausloescht. Rueckgabe float64, ohne Gradient (Ziel)."""
+    with torch.no_grad():
+        n, k = side_mask.shape
+        device = side_mask.device
+        dt = torch.float64
+        c = idx.reshape(-1, 1).to(device=device, dtype=dt)
+        s = torch.as_tensor(sigma).reshape(-1, 1).to(device=device, dtype=dt)
+        hard = s <= 0.0
+        s_safe = torch.where(hard, torch.ones_like(s), s)
+        j = torch.arange(k, device=device, dtype=dt).view(1, -1)
+        z_lo = (j - 0.5 - c) / s_safe
+        z_hi = (j + 0.5 - c) / s_safe
+        # Offene Raender: unterste Kante -inf, oberste +inf.
+        z_lo[:, 0] = -float("inf")
+        z_hi[:, -1] = float("inf")
+        ndtr = torch.special.ndtr
+        right = j > c
+        q = torch.where(right, ndtr(-z_lo) - ndtr(-z_hi), ndtr(z_hi) - ndtr(z_lo))
+        q = torch.where(side_mask.to(device), q.clamp(min=0.0), torch.zeros_like(q))
+        q = q / q.sum(dim=1, keepdim=True).clamp(min=1e-300)
+        onehot = F.one_hot(idx.reshape(-1).to(device).long(), k).to(dt)
+        return torch.where(hard, onehot, q)
+
+
 def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, residual: bool,
-                              side_mix):
+                              side_mix, form_sigma=None):
     """M1b (PREREG_entity_value_target.md par.4j, "Suchwert-Beimischung"): Verlust je Zeile [N].
 
     Die Kreuzentropie -log p_t zerfaellt exakt in
@@ -113,7 +171,13 @@ def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, r
     Zeilen, deren Bereichsraster nur EINE Seite hat (|m_now| jenseits des Rands), bekommen
     s = y: die andere Seite hat dort keine Masse, die das Ziel tragen koennte.
     y ist die Seite des (ggf. am Rand gekappten) Zielbereichs, damit die Zerlegung exakt
-    bleibt; ohne Kappung ist sie gleich dem Sieg (Vorzeichen von M*)."""
+    bleibt; ohne Kappung ist sie gleich dem Sieg (Vorzeichen von M*).
+
+    g2-b47: mit `form_sigma` [N] (Punkte) wird (ii) zur Kreuzentropie gegen das weiche Ziel
+    q = `soft_form_target(idx, Seite S_t, form_sigma)`:
+      (ii') -sum_k q_k * (log p_k - log P(S_t)),
+    q ist nur auf S_t positiv und summiert dort zu 1. Bei sigma <= 0 ist q One-hot und
+    (ii') gleich (ii). `form_sigma=None` = Bestandspfad."""
     n = logits.shape[0]
     pos = margin_side_positive(margin_now, k_min, k_max, residual, n, logits.device,
                                logits.dtype)
@@ -133,9 +197,17 @@ def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, r
     # Koeffizient 0 -> Term exakt 0 (kein 0 * Fuellwert).
     bce = -(torch.where(s > 0, s * log_pos, torch.zeros_like(s))
             + torch.where(s < 1, (1.0 - s) * log_neg, torch.zeros_like(s)))
-    log_pt = logits.gather(1, idx.view(-1, 1)).view(-1) - logz
     log_side = torch.where(y_bool, log_pos, log_neg)
-    return bce - (log_pt - log_side)
+    if form_sigma is None:
+        log_pt = logits.gather(1, idx.view(-1, 1)).view(-1) - logz
+        return bce - (log_pt - log_side)
+    # g2-b47: weiches Form-Ziel, beschnitten auf die realisierte Seite S_t.
+    side_t = torch.where(y_bool.view(-1, 1), pos, neg)
+    q = soft_form_target(idx, side_t, form_sigma).to(logits.dtype)
+    log_p = logits - logz.view(-1, 1)
+    # Koeffizient 0 -> Term exakt 0 (kein 0 * log p der Gegenseite).
+    terms = torch.where(q > 0, q * (log_p - log_side.view(-1, 1)), torch.zeros_like(log_p))
+    return bce - terms.sum(dim=1)
 
 
 # ---------------------------------------------------------------------------
@@ -303,7 +375,8 @@ def value_subsample_mask_by_round(game_index, rounds, q_by_round, epoch: int, se
 # ---------------------------------------------------------------------------
 
 def margin_round_block_loss(round_logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
-                            k_max: int, residual: bool, rounds, rw=None, side_mix=None):
+                            k_max: int, residual: bool, rounds, rw=None, side_mix=None,
+                            form_sigma=None):
     """Verlust der Rundenbloecke. `round_logits` [N, B, K] (B = Zahl der Bloecke, Block b
     gehoert zu Runde b + 1).
 
@@ -313,11 +386,11 @@ def margin_round_block_loss(round_logits, margin_eff_final, margin_now, wdl_outc
     (`margin_dist_loss_by_round`). Zeilen anderer Runden (R5) tragen nichts bei; ein Block
     ohne Zeile im Batch hat L_b = 0 und W_b = 0. Je Zeile wird der Block ihrer Runde
     ausgewaehlt, damit die Kreuzentropie nur einmal je Zeile gerechnet wird; Gradient
-    bekommt nur dieser Block."""
+    bekommt nur dieser Block. `form_sigma` je Zeile wie beim Hauptausgang (g2-b47)."""
     n, nb, _ = round_logits.shape
     r = torch.as_tensor(rounds).reshape(-1).to(round_logits.device).long()
     pick = (r - 1).clamp(0, nb - 1)
     logits = round_logits[torch.arange(n, device=round_logits.device), pick]
     return margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min,
                                      k_max, residual, r, rw=rw, side_mix=side_mix,
-                                     num_rounds=nb)
+                                     num_rounds=nb, form_sigma=form_sigma)

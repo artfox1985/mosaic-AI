@@ -456,6 +456,11 @@ class LossSetup:
     # "none" = Bestand (kein Blockverlust, Summe Operation fuer Operation die bisherige),
     # sonst Verlust der vier abgekoppelten Rundenbloecke mit Gewicht `value_weight` je Block.
     margin_round_blocks: str = "none"
+    # g2-b47 (PREREG_entity_shared_base_towers.md par.5d, `--margin-form-sigma` bzw.
+    # `--margin-form-sigma-by-round`): Glockenbreite des weichen Form-Ziels je Runde R1..R5
+    # (Tupel aus fuenf Werten in Punkten; eine feste Breite steht fuenfmal darin) oder
+    # None = hartes Form-Ziel, Bestand bitgleich (margin_dist.py bekommt `form_sigma=None`).
+    margin_form_sigma_by_round: object = None
     # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
     # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
     # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
@@ -636,6 +641,17 @@ def _onnx_exporter(towers: bool):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.export
+
+
+def _margin_form_sigma_rows(loss_setup, rounds, device):
+    """g2-b47: Glockenbreite je Zeile [N] aus der Runde der Zeile, oder None (hartes Form-Ziel,
+    Bestand). Runden ausserhalb 1..5 prueft train() vor dem Lauf (`--margin-form-sigma-by-round`);
+    bei fester Breite stehen alle fuenf Werte gleich, die Kappung ist dann wirkungslos."""
+    if loss_setup.margin_form_sigma_by_round is None:
+        return None
+    table = torch.tensor(loss_setup.margin_form_sigma_by_round, dtype=torch.float32, device=device)
+    r = torch.as_tensor(rounds).reshape(-1).to(device).long()
+    return table[(r - 1).clamp(0, table.numel() - 1)]
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
@@ -898,17 +914,20 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             _rw_m = rw
             if s_value_sub is not None:
                 _rw_m = s_value_sub if rw is None else rw * s_value_sub
+            # g2-b47: Glockenbreite des weichen Form-Ziels je Zeile (None = hartes Ziel, Bestand).
+            _form_sigma = _margin_form_sigma_rows(loss_setup, s_rounds, device)
             if loss_setup.loss_weights is not None and loss_setup.loss_weights.per_round:
                 # par.4k selbstregelnd je Runde: Verlust je Runde (gleiche Maske, Beimischung
                 # und Stichprobe); `v_loss` ist das Gesamtmittel daraus, nur fuers Logging.
                 v_loss_r, v_w_r = margin_dist_loss_by_round(
                     _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
-                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix)
+                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
+                    form_sigma=_form_sigma)
                 v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
             else:
                 v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
                                              s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
-                                             side_mix=s_margin_mix)
+                                             side_mix=s_margin_mix, form_sigma=_form_sigma)
             # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
             # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
             # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
@@ -916,7 +935,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             if loss_setup.margin_round_blocks != "none":
                 rb_loss_r, _ = margin_round_block_loss(
                     _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
-                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix)
+                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
+                    form_sigma=_form_sigma)
                 rb_loss = rb_loss_r.sum()
         elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
@@ -1239,9 +1259,12 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 if loss_setup.margin_dist is not None:
                     # Ast M: Val-Verlust = derselbe Verlust wie im Training.
                     _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
+                    # g2-b47: Glockenbreite je Zeile aus der Val-Runde, wie im Training.
+                    _v_form_sigma = _margin_form_sigma_rows(loss_setup, v_rounds, device)
                     v_v_loss, _ = margin_dist_loss(_vheads["margin_logits"], v_margin_eff,
                                                    v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
-                                                   _m_resid, v_rw, side_mix=v_margin_mix)
+                                                   _m_resid, v_rw, side_mix=v_margin_mix,
+                                                   form_sigma=_v_form_sigma)
                     # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
                     # val_combined): Val-Verlust wie im Training und Brier des Blocks
                     # gegen den Hauptausgang derselben Runde. Brier-Maske wie
@@ -1251,7 +1274,7 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                         _rb_l, _rb_w = margin_round_block_loss(
                             _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
                             v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
-                            side_mix=v_margin_mix)
+                            side_mix=v_margin_mix, form_sigma=_v_form_sigma)
                         rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
                         rb_val_w += _rb_w.double().cpu()
                         _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
@@ -1646,7 +1669,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           loader_threads=None, prefetch_batches=0, input_rescale_v1=False,
           margin_value_subsample_unit="row", policy_weight=1.0, opp_points_weight=None,
           entity_architecture="joint", towers_phase=None, towers_value_width=None,
-          towers_value_init="copy", towers_value_head_hidden=None):
+          towers_value_init="copy", towers_value_head_hidden=None,
+          margin_form_sigma=None, margin_form_sigma_by_round=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1764,6 +1788,41 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 0.0 < x <= 1.0 for x in margin_value_subsample_q_by_round):
             sys.exit(f"❌ --margin-value-subsample-q-by-round braucht 5 Werte in (0, 1], nicht "
                      f"{margin_value_subsample_q_by_round!r}.")
+    # g2-b47 (PREREG_entity_shared_base_towers.md par.5d): weiches Form-Ziel des Margin-Kopfs.
+    # Eine Breite fuer alle Runden ODER fuenf Werte R1..R5 (Punkte, je > 0); nur mit Margin-Kopf
+    # und Suchwert-Beimischung, weil das weiche Ziel nur ueber die Zerlegung definiert ist
+    # (margin_dist.margin_dist_decomposed_ce). `margin_form_sigma_rounds` ist das Tupel fuer
+    # LossSetup; None = hartes Ziel, Bestand bitgleich.
+    margin_form_sigma_rounds = None
+    if margin_form_sigma is not None and margin_form_sigma_by_round is not None:
+        sys.exit("❌ --margin-form-sigma und --margin-form-sigma-by-round schliessen sich aus.")
+    if margin_form_sigma is not None or margin_form_sigma_by_round is not None:
+        _fs_flag = ("--margin-form-sigma" if margin_form_sigma is not None
+                    else "--margin-form-sigma-by-round")
+        if value_head != "margin":
+            sys.exit(f"❌ {_fs_flag} gilt nur mit --value-head margin.")
+        if value_target_lambda_by_round is None:
+            sys.exit(f"❌ {_fs_flag} braucht --value-target-lambda-by-round: das weiche Form-Ziel "
+                     f"ist nur ueber die zerlegte Kreuzentropie (Suchwert-Beimischung, M1b) definiert.")
+        if margin_form_sigma is not None:
+            margin_form_sigma = float(margin_form_sigma)
+            if not (margin_form_sigma > 0.0 and math.isfinite(margin_form_sigma)):
+                sys.exit(f"❌ --margin-form-sigma braucht einen endlichen Wert > 0, nicht "
+                         f"{margin_form_sigma!r}.")
+            margin_form_sigma_rounds = (margin_form_sigma,) * 5
+        else:
+            try:
+                if isinstance(margin_form_sigma_by_round, str):
+                    margin_form_sigma_by_round = [float(x) for x in margin_form_sigma_by_round.split(",")]
+                margin_form_sigma_by_round = [float(x) for x in margin_form_sigma_by_round]
+            except (TypeError, ValueError):
+                sys.exit(f"❌ --margin-form-sigma-by-round: Zahlenliste R1..R5 erwartet, nicht "
+                         f"{margin_form_sigma_by_round!r}.")
+            if len(margin_form_sigma_by_round) != 5 or not all(
+                    x > 0.0 and math.isfinite(x) for x in margin_form_sigma_by_round):
+                sys.exit(f"❌ --margin-form-sigma-by-round braucht 5 endliche Werte > 0 (R1..R5), "
+                         f"nicht {margin_form_sigma_by_round!r}.")
+            margin_form_sigma_rounds = tuple(margin_form_sigma_by_round)
     # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
     # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
     # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
@@ -2174,6 +2233,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                           "margin_value_subsample_q": float(margin_value_subsample_q)})
         if margin_value_subsample_q_by_round is not None:
             _cli_args["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        # g2-b47: nur mit Knopf (Manifeste der Bestandslaeufe bleiben unveraendert).
+        if margin_form_sigma is not None:
+            _cli_args["margin_form_sigma"] = float(margin_form_sigma)
+        if margin_form_sigma_by_round is not None:
+            _cli_args["margin_form_sigma_by_round"] = list(margin_form_sigma_by_round)
         # g2-b31: nur bei 'game' (Manifeste der Bestandslaeufe bleiben unveraendert).
         if margin_value_subsample_unit != "row":
             _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit
@@ -2960,6 +3024,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # Projekt Engpass 2, ein Lauf belegt 15-19 GB von 32.
 
     epoch_count_done = 0
+    # g2-b47: die Breite je Runde wird ueber das Feld `rounds` gewaehlt; eine Zeile ausserhalb
+    # 1..5 bekaeme sonst still die Breite der naechsten Randrunde.
+    if margin_form_sigma_by_round is not None:
+        for _fs_name, _fs_ds in (("Trainingssatz", dataset), ("Val-Satz", val_dataset)):
+            if _fs_ds is None:
+                continue
+            _fs_r = _fs_ds.rounds.view(-1).long()
+            if bool(((_fs_r < 1) | (_fs_r > 5)).any()):
+                sys.exit(f"❌ --margin-form-sigma-by-round: Runden ausserhalb 1..5 im {_fs_name}.")
+    if margin_form_sigma_rounds is not None:
+        print(f"🧪 g2-b47: weiches Form-Ziel des Margin-Kopfs, Glockenbreite R1..R5 = "
+              f"{list(margin_form_sigma_rounds)} Punkte (Seite unveraendert).", flush=True)
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
     _loss_setup = LossSetup(
@@ -2978,6 +3054,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                      if value_head == "margin" else None),
         loss_weights=loss_weights,
         margin_round_blocks=margin_round_blocks,
+        margin_form_sigma_by_round=margin_form_sigma_rounds,
         role_weights=role_weights,
     )
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
@@ -3028,6 +3105,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _resume_fingerprint["margin_value_subsample_q"] = float(margin_value_subsample_q)
         if margin_value_subsample_q_by_round is not None:
             _resume_fingerprint["margin_value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        if margin_form_sigma is not None:  # g2-b47; ohne Knopf bleibt der Abdruck wie bisher
+            _resume_fingerprint["margin_form_sigma"] = float(margin_form_sigma)
+        if margin_form_sigma_by_round is not None:
+            _resume_fingerprint["margin_form_sigma_by_round"] = list(margin_form_sigma_by_round)
         if margin_value_subsample_unit != "row":  # g2-b31; 'row' laesst den Abdruck wie bisher
             _resume_fingerprint["margin_value_subsample_unit"] = margin_value_subsample_unit
         _resume_fingerprint["margin_k_range"] = [MARGIN_K_MIN, MARGIN_K_MAX]
@@ -3940,6 +4021,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             checkpoint["margin_dist"]["value_subsample_q"] = float(margin_value_subsample_q)
         if margin_value_subsample_q_by_round is not None:
             checkpoint["margin_dist"]["value_subsample_q_by_round"] = list(margin_value_subsample_q_by_round)
+        if margin_form_sigma is not None:  # g2-b47, Dokumentationsfeld nur mit Knopf
+            checkpoint["margin_dist"]["form_sigma"] = float(margin_form_sigma)
+        if margin_form_sigma_by_round is not None:
+            checkpoint["margin_dist"]["form_sigma_by_round"] = list(margin_form_sigma_by_round)
         if margin_value_subsample_unit != "row":  # g2-b31, Dokumentationsfeld nur bei 'game'
             checkpoint["margin_dist"]["value_subsample_unit"] = margin_value_subsample_unit
         # par.4k A1/A2: Dokumentationsfeld; massgeblich ist der Puffer `margin_round_mode`.
@@ -4633,6 +4718,17 @@ if __name__ == "__main__":
                         help="q je Runde (par.4j), Komma-Liste R1..R5 in (0, 1], z. B. "
                              "'0.25,0.25,0.5,1,1'; gezogen je (Partie, Runde). Schliesst "
                              "--margin-value-subsample-q < 1 aus. Ungesetzt = Bestand.")
+    parser.add_argument("--margin-form-sigma", dest="margin_form_sigma", type=float, default=None,
+                        help="g2-b47 (PREREG_entity_shared_base_towers.md par.5d), nur mit --value-head "
+                             "margin und --value-target-lambda-by-round: weiches Form-Ziel, Glocke der "
+                             "Breite sigma (Punkte, > 0) um den Zielbereich, auf die realisierte Seite "
+                             "beschnitten (margin_dist.soft_form_target); Seiten-Term unveraendert. "
+                             "Schliesst --margin-form-sigma-by-round aus. Ungesetzt = Bestand (bitgleich).")
+    parser.add_argument("--margin-form-sigma-by-round", dest="margin_form_sigma_by_round", type=str,
+                        default=None,
+                        help="g2-b47 Stufen c/d (par.5d): Glockenbreite je Runde, Komma-Liste R1..R5 "
+                             "(Punkte, je > 0), z. B. '2.04,1.96,1.80,1.49,0.94'. Sonst wie "
+                             "--margin-form-sigma (schliesst es aus). Ungesetzt = Bestand.")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -4824,6 +4920,8 @@ if __name__ == "__main__":
           margin_target=args.margin_target, margin_leaf_mode=args.margin_leaf_mode,
           margin_value_subsample_q=args.margin_value_subsample_q,
           margin_value_subsample_q_by_round=args.margin_value_subsample_q_by_round,
+          margin_form_sigma=args.margin_form_sigma,
+          margin_form_sigma_by_round=args.margin_form_sigma_by_round,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

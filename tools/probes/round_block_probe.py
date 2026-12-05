@@ -285,6 +285,10 @@ def main_head_recipe_problems(cli: dict) -> list:
         problems.append("exclude_round5 (R5 waere ohne Wertziel, Fruehstopp liest R5)")
     if cli.get("margin_round_blocks") not in (None, "none"):
         problems.append(f"margin_round_blocks={cli.get('margin_round_blocks')!r} im Basistraining")
+    # g2-b47: weiches Form-Ziel; der Nachbau hier rechnet das harte Form-Ziel.
+    for key in ("margin_form_sigma", "margin_form_sigma_by_round"):
+        if cli.get(key) is not None:
+            problems.append(f"{key}={cli.get(key)!r} (weiches Form-Ziel nicht nachgebaut)")
     return problems
 
 

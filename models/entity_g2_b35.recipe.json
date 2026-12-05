@@ -160,6 +160,50 @@
       "margin_value_subsample_unit": "row",
       "margin_value_subsample_q": 1.0,
       "margin_value_subsample_q_by_round": "0.015625,0.015625,0.25,0.25,0.25"
+    },
+    "phase2_b47a": {
+      "description": "g2-b47 Stufe a (PREREG_entity_shared_base_towers.md par.5d): wie phase2_w128 (g2-b38, Wert-Fusion 128/128, Wert-Turm kalt), aber WEICHES Form-Ziel: Glocke der Breite 1,0 Punkte um den Zielbereich, auf die realisierte Seite beschnitten und renormiert (margin_dist.soft_form_target); Seiten-Term unveraendert. Bezug g2-b38sN. Aufruf: --name g2-b47as<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "margin_form_sigma": 1.0
+    },
+    "phase2_b47b": {
+      "description": "g2-b47 Stufe b (par.5d): wie phase2_b47a mit Glockenbreite 3,0 Punkte.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "margin_form_sigma": 3.0
+    },
+    "phase2_b47c": {
+      "description": "g2-b47 Stufe c (par.5d): wie phase2_b47a, Glockenbreite je Runde = 0,1-fach der ausgezaehlten Runden-Streuung sigma_r (20,39 / 19,63 / 18,02 / 14,93 / 9,38 Punkte), also 2,04 / 1,96 / 1,80 / 1,49 / 0,94 Punkte fuer R1 bis R5.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "margin_form_sigma_by_round": "2.04,1.96,1.80,1.49,0.94"
+    },
+    "phase2_b47d": {
+      "description": "g2-b47 Stufe d (par.5d): wie phase2_b47c mit dem 0,25-fachen der Runden-Streuung, also 5,10 / 4,91 / 4,51 / 3,73 / 2,35 Punkte fuer R1 bis R5.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"
     }
   }
 }

@@ -6,9 +6,12 @@
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   & .\tools\chains\entity_g2_b35_phase2_series.ps1 -BaseEpoch 8
 #   & .\tools\chains\entity_g2_b35_phase2_series.ps1 -BaseEpoch 8 -Arms b36,b37
+# Ziel-Arme g2-b47 (weiches Form-Ziel, par.5d): wie g2-b38 mit Wert-Fusion 128 kalt (Rezeptklassen phase2_b47a ..
+# phase2_b47d), Version g2-b47asN .. g2-b47dsN:
+#   & .\tools\chains\entity_g2_b35_phase2_series.ps1 -BaseEpoch 8 -Arms b47a,b47b,b47c,b47d
 param(
     [Parameter(Mandatory = $true)][int]$BaseEpoch,
-    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b48a", "b48b")][string[]]$Arms = @("b35", "b36", "b37", "b38"),
+    [ValidateSet("b35", "b36", "b37", "b38", "b11", "b48a", "b48b", "b47a", "b47b", "b47c", "b47d")][string[]]$Arms = @("b35", "b36", "b37", "b38"),
     [ValidateSet(1, 2)][int[]]$Seeds = @(1, 2)
 )
 $ErrorActionPreference = "Stop"
