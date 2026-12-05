@@ -487,6 +487,36 @@ schwanken zwischen 14 und 22, weil nicht in jeder Runde eine Punktezeile je
 Spieler faellt. Die Groessenordnung traegt, die zweite Stelle nicht.
 
 
+### Wie viel vom Ausgang je Runde schon feststeht
+
+Gemessen am 2026-12-05 (`evaluations/PREREG_entity_shared_base_towers.md` par.5d, Sonde
+`tools/probes/margin_round_spread.py`, Artefakt `margin_round_spread_g2-b25_ep2_tessa.json`).
+Grundmenge: 302.995 Zustaende aus 150 Partiedateien des Tessa-Val-Satzes (Self-Play von
+g1-b58 bei 400 Sims), je Runde 57.147 / 67.540 / 65.846 / 63.659 / 48.803; Einheit Punkte
+Endmargin aus Sicht des Ziehenden. Vorhersage: Verteilungsmittel des Entity-Netzes g2-b25
+(Epoche 2, Mittel zweier Seeds).
+
+| Runde | Streuung der Endmargin um die Vorhersage | unerklaerter Anteil der Varianz |
+| --- | --- | --- |
+| 1 | 20,4 Punkte | 97 % |
+| 2 | 19,6 | 89 % |
+| 3 | 18,0 | 75 % |
+| 4 | 14,9 | 52 % |
+| 5 | 9,4 | 20 % |
+
+Ohne jedes Wissen ueber den Zustand streut die Endmargin in jeder Runde um rund 20,8
+Punkte (20,75 / 20,84 / 20,74 / 20,73 / 20,86). Der unerklaerte Anteil ist der Quotient
+der beiden Streuungen, quadriert (Herleitung aus den gemessenen Werten).
+
+Was daraus folgt:
+
+- In Runde 1 und 2 ist der Ausgang fast vollstaendig offen; erst in Runde 4 steht rund die
+  Haelfte fest, und selbst in Runde 5 bleibt ein Fuenftel.
+- Die Zahl ist eine OBERGRENZE fuer die echte Unsicherheit des Spiels: sie misst, was
+  DIESES Netz nicht erklaert. Ein besseres Netz laege tiefer; wie weit, ist nicht gemessen.
+- Grundmenge ist Self-Play eines Netzes gegen sich selbst. Fuer ungleich starke Gegner
+  gilt die Tabelle nicht.
+
 ## 6. Strafleiste
 
 **Regellage** (normativ in `engine_manual.md:38`, `:110-113`, `:161-163`,

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) traegt nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47, g2-b49 (par.5d), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) traegt nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47, g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -760,6 +760,68 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
   - **Folge (Koordinator):** g2-b48 wird NICHT auf Breite 128 wiederholt und bekommt keine Arena; beide Stufen
     zeigen in dieselbe Richtung, die staerkere staerker. Die Quote je Runde bleibt gleichmaessig 0,25.
   - **Laufzeit:** siehe `docs/measured_runtimes.md` (Training 2.049,9 bis 2.085,1 s je Lauf, Auswertung 574 s).
+
+## par.5e Parametrischer Wertkopf: g2-b51 (registriert 2026-12-05, VOR dem Bau)
+
+Nutzer 2026-12-05: *"was haelts allgemein von der idee von zwei gekoppelten wahrscheinlichkeiten fuer den value
+head: einer fuer die unsicherheit an sich (vorschau von 4 runden, und die ganzen zufallselemente) und der andere
+fuer die restmargin. [...] ich bin nicht vollkommen ueberzeugt von den 111 ausgaengen, das ist wieder diskretisiert
+und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach das."*
+
+- **Stand (geprueft 2026-12-05):** der Wertkopf endet in einer linearen Schicht mit einem freien Logit je Bereich
+  (111 Bereiche, `engine/py/entity_towers_net.py:188-193`, `config.py:174-175`); Siegwahrscheinlichkeit und
+  Blattwert werden aus der Softmax dieser Logits gerechnet (`engine/py/neural_net.py` `_margin_value`). Das Ziel
+  ist ganzzahlig und der Bereich einen Punkt breit: im ZIEL geht nur jenseits von -55 / +55 etwas verloren. Was
+  fehlt, ist die Nachbarschaft: 111 unabhaengige Ausgaenge gegen einen harten Zielpunkt je Partie.
+- **Anlass (gemessen, par.5d "sigma_r AUSGEZAEHLT"):** die Streuung der Endmargin um das Netz-Mittel faellt von
+  20,39 Punkten in R1 auf 9,38 in R5, bei unbedingt rund 20,8. Der unerklaerte Varianzanteil (Herleitung:
+  Quotient quadriert) ist damit 97 / 89 / 75 / 52 / 20 Prozent in R1 bis R5. Die Unsicherheit ist also vor allem
+  EINE Zahl je Zustand, die mit der Runde faellt.
+- **Hypothese:** ein Kopf, der nur Lage und Streuung der Rest-Margin ausgibt, kann keine partiespezifische Form
+  auswendig lernen; Verfall und Train/Val-Luecke werden kleiner. Gegenrisiko: die wahre Verteilung ist schief
+  oder mehrgipflig (vor allem R5), dann wird der beste Stand schlechter. Beides ist offen.
+- **Bauform (ein Kopf, kein neuer):** die letzte Schicht des Wertkopfs gibt statt 111 Logits wenige Parameter aus;
+  daraus werden die 111 Logits GERECHNET, als diskretisierte Logistik ueber die Bereichskanten:
+  logit_k = log(F(k + 0,5) - F(k - 0,5)), F die logistische Verteilungsfunktion mit Lage mu und Skala s in
+  Rest-Margin-Punkten, unterster und oberster Bereich offen (Schwanz zaehlt zum Randbereich), Differenz nach unten
+  begrenzt gegen log(0). Alles dahinter bleibt, wie es ist: Verlust (zerlegte Kreuzentropie, `margin_dist.py`),
+  Seiten-Beimischung, Stichprobe, Blattwert, Export, Suche (HERLEITUNG: der Ausgang `margin_logits` behaelt Form
+  und Bedeutung; zu pruefen mit der Paritaet ueber tract, weil der Graph neue Operatoren traegt).
+  - **Warum Logistik und nicht Gauss (Abwaegung des Koordinators):** geschlossene Verteilungsfunktion aus der
+    Sigmoide (im Export sicher vorhanden), schwerere Schwaenze. Ungemessen, welche Familie besser passt.
+  - **Start:** mu = 0, s so, dass die Streuung der unbedingten entspricht (20,8 Punkte, par.5d; Logistik:
+    s = Streuung mal Wurzel 3 durch pi, also rund 11,5). Kein Sweep-Wert, nur der Startpunkt.
+- **Stufen (je 2 Seeds; sonst wie g2-b38: Basis g2-b35sN_p1 Epoche 8, Wert-Fusion 128 kalt, nur S3 lernt,
+  8 Epochen, hartes Form-Ziel):**
+
+| Stufe | Parameter des Kopfs | Form |
+|---|---|---|
+| `a` | 2: Lage, Skala | symmetrische Logistik |
+| `b` | 3: Lage, Skala links, Skala rechts | zweiteilige Logistik (eigene Skala je Seite des Gipfels, stetig am Gipfel), traegt Schiefe |
+
+- **Abgrenzung:** kein zweiter Kopf fuer die Unsicherheit. Die Skala IST die Unsicherheit, und die
+  Siegwahrscheinlichkeit folgt aus Lage und Skala; zwei getrennte Koepfe koennten sich widersprechen. Kein
+  Regressionsverlust: der Verlust bleibt die Kreuzentropie ueber die Bereiche (zwei Annahmen dazu, "Regression
+  mit gelernter Streuung ist heikel" und "Klassifikation schlaegt Regression beim Wert-Lernen", stammen aus dem
+  Gedaechtnis des Koordinators; Literaturpruefung laeuft, Ergebnis wird hier nachgetragen).
+- **Kombination mit dem weichen Ziel (g2-b47):** technisch frei, weil nur der Verlust-Eingang betroffen ist;
+  NICHT als Arm registriert, erst wenn g2-b47 und g2-b51 einzeln gelesen sind.
+- **Entscheidungsmetrik (vor dem Lauf):** wie par.5d: (1) Brier R3-R5 auf dem Tessa-Val-Satz am besten Stand,
+  gepaart gegen g2-b38sN, "besser" / "schlechter" nach par.6 Punkt 2; (2) Verfall = Brier Epoche 8 minus bester
+  Stand; (3) gegen g2-b25sN Epoche 2. Trag-Bedingung R1 / R2 wie par.5d. Zusaetzlich berichtet:
+  Kalibrierungs-Steigung je Runde (`tools/probes/win_prob_calibration_slope.py`), Train/Val-Luecke, gelernte
+  Streuung je Runde gegen sigma_r (`tools/probes/margin_round_spread.py`), und die Verteilungs-NLL je Runde
+  (`margin_nll` im Dump von `checkpoint_val_eval.py`) gegen g2-b38sN als Mass dafuer, was die engere Form an
+  Passung kostet.
+- **Arena:** wie par.5c, eigene Kennung; nur wenn der Arm offline traegt. Die Rundenbloecke A1 lesen heute die
+  111 Logits; ob und wie sie mit dem parametrischen Kopf zusammengehen, ist UNGEPRUEFT und vor einer Arena zu
+  klaeren.
+- **Bau:** Schalter fuer die Kopfform im Netz (Default = freie Logits, Bestand bitgleich, alte Checkpoints
+  ladbar), im Checkpoint vermerkt; Rezeptklassen, Kettenarme `b51a` / `b51b`; Tests (Summe 1, Randbereiche,
+  Gradient endlich bei sehr kleiner und sehr grosser Skala, Export-Paritaet). Erst NACH der laufenden
+  g2-b47-Reihe, weil sie die Netz-Dateien bei jedem Schritt neu laedt.
+- **Kennung:** g2-b51 war am 2026-12-05 frei (`git grep` ueber `evaluations/`, `docs/`, `models/`, `tools/`;
+  `g1-b51` ist eine andere Generation).
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
 
