@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6). Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -156,3 +156,31 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
 - **UNGEPRUEFT vor dem Bau:** ob ein Such-Einstieg auf gespeicherten Stellungen ein Tuerme-ONNX annimmt
   (`net_search_state_json` laedt ueber `Net::load_auto`), ob die Val-Records den vollen Zustand tragen, und was K8b
   je Stellung kostet. Validiert wird K8 an denselben Paaren W1 bis W4 nach par.5 Punkt 2.
+
+## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
+
+Nutzer 2026-12-05: *"Dann kannst einen sweep mit diversen passenden Kennzahlen ueber die bisherigen Kandidaten
+fahren. Vielleicht finden wir was"*.
+
+- **Grundmenge:** alle Tuerme-Staende mit Epochen-Checkpoints, je 8 Epochen und 2 Seeds: g2-b35 Phase 1 und Phase 2,
+  g2-b36 / b37 / b38, g2-b47 a bis d, g2-b48 a und b (11 Familien, 176 Staende), auf dem Tessa-Val-Satz (150 Dateien,
+  302.995 Wert-Zeilen). Kette `tools/chains/entity_g2_value_metric_sweep.ps1`, Werkzeug
+  `tools/probes/value_tower_metric_sweep.py`.
+- **Kennzahlen je Stand und Runde** (Punktwerte, ohne Bootstrap): Brier, U-Brier, Log-Verlust, CRPS, mittlerer und
+  quadratischer Fehler des Verteilungsmittels, Trennschaerfe (AUC) fuer V_P und E[u], Kalibrierungs-Steigung fuer
+  beide, Breite der Verteilung gegen ihren Fehler (`spread_ratio`, Soll 1), Abdeckung des mittleren 50- und
+  90-Prozent-Bands (`cov50`, `cov90`, Soll 0,50 / 0,90), dazu beschreibend die gelernte Streuung und die Streuung von
+  V_P. Definitionen im Kopf des Werkzeugs.
+- **Was gesucht wird:** Kennzahlen, die die Staende ANDERS ordnen als der Brier-Wert. Eine Kennzahl, die ueberall
+  wie der Brier ordnet, traegt keine eigene Auskunft. Berichtet je Seed und Runde: Rangkorrelation jeder Kennzahl mit
+  dem Brier ueber die Staende; die Epoche, die jede Kennzahl je Familie als beste waehlt; die Zahl der Paare von
+  Staenden, die der Brier um mindestens 0,002 trennt und die die Kennzahl andersherum ordnet.
+- **Was daraus folgt und was nicht:** die Sichtung ist ERKUNDEND. Sie zeigt, wo Kennzahlen einander widersprechen,
+  nicht, welche recht hat. Gegenlaeufige Paare werden (1) gepaart mit Datei-Bootstrap nachgelesen
+  (`tools/probes/value_tower_metrics.py --pairs`) und sind (2) die Kandidaten fuer weitere Wert-Tausch-Arenen
+  nach par.2, weil nur ein Paar, an dem zwei Kennzahlen verschieden urteilen, zwischen ihnen entscheiden kann (W1
+  kann es nicht, par.1a). Welche Paare in die Arena gehen, legt der Koordinator nach der Sichtung fest und traegt es
+  hier ein, bevor die Arena laeuft. Aus der Sichtung allein wird kein Arm entschieden.
+- **Vortest des Werkzeugs** (18 Dumps aus der g2-b48-Auswertung, Epochen 1 / 2 / 8, kein Ergebnis der Sichtung): in
+  R3 und R4 ordnen alle Kennzahlen praktisch wie der Brier; Abweichungen zeigen sich in R1, R2 und R5 bei Log-Verlust,
+  Steigung, Breite und Abdeckung.
