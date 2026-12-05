@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, danach Verfall; Arena g2-b41 gegen g2-b28 VERLOREN (gepoolt -2,00 Punkte, z -2,55, 80 Bloecke); Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 registriert (par.5c); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, danach Verfall; Arena g2-b41 gegen g2-b28 VERLOREN (gepoolt -2,00 Punkte, z -2,55, 80 Bloecke); Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c) und Ziel-Arme g2-b47 bis g2-b49 (par.5d) registriert; Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -214,7 +214,7 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
     Rundenstrafe -0,92 (-2,45), die Tuerme kassieren also WENIGER; Steine auf der Strafleiste +0,03 (+0,09);
     Startspielerstein -0,47 je Partie (-5,92). (4) Punkte je Wertungsplatte: Endwertung -0,42 (-1,49); je Kriterium
     in `plate_points_b41_g2-b28s{1,2}_s20263101.json` (Seed 1, g2-b28 minus g2-b41: Vertikale Reihen +1,43 KI
-    [+0,09; +2,78], Spezialfelder -0,74 [-1,46; -0,02], uebrige mit Null im KI; Seed 2 nicht einzeln gelesen).
+    [+0,09; +2,78], Spezialfelder -0,74 [-1,46; -0,02], uebrige mit Null im KI; Seed 2: Vertikale Reihen +2,07 [+0,89; +3,24], Spezialfelder -1,38 [-2,05; -0,71], Mehrfarbige Felder +1,21 [+0,10; +2,33], uebrige mit Null im KI).
     (5) Eigene Punkte: Tabelle. (6) Margin: Tabelle. Dazu: Kosten gezogener Kuppelplatten +0,70 (+4,40),
     Spezial-Punkte -0,39 (-2,34), Tiling-Punkte -1,66 (-3,02).
     **Lesung:** die Tuerme verlieren im Legen (vor allem vertikal und in R4) und zahlen mehr fuer Kuppelplatten,
@@ -479,6 +479,60 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 - **Nicht registriert:** Kombinationen der Arme untereinander oder mit der Partie-Maske.
 - **Kennungen:** g2-b41 ist der Arena-Stand (par.5); g2-b42 bis g2-b46 waren am 2026-12-05 frei (grep ueber
   `evaluations/`, `docs/`, `models/`, `tools/chains/`).
+
+## par.5d Das ZIEL des Wert-Turms: g2-b47, g2-b48, g2-b49 (registriert 2026-12-05, VOR dem Bau)
+
+Nutzer 2026-12-05: *"Ich denk ein Problem ist wirklich die notwendige vorhersage von runde 1 und 2 auf den
+spielausgang. Die zwei runden tragen nicht wirklich viel zur margin bei. Und dann ist es fuer den wertkopf
+anscheinend sehr leicht auf die Spiele zu trainieren aber nicht zu generalisieren. [...] Vielleicht braucht es eine
+andere regressionsmethode"*; auf die Vorschlaege des Koordinators hin: *"Ja beide. Form ziel aus der Suche koennen
+wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen kombinieren?"*
+
+- **Stand des Ziels (geprueft 2026-12-05):** der Wertkopf ist ein Verteilungskopf, ein Bereich je ganzem Punkt
+  Rest-Margin, Ziel EIN Bereich (hart), Verlust Kreuzentropie (`engine/py/margin_dist.py:27-37`). Mit der
+  Beimischung (`value_target_lambda_by_round` 0,3 in allen Runden, `models/entity_g2_b35.recipe.json`) zerfaellt der
+  Verlust in SEITE (Sieg oder Niederlage, Ziel 0,3 echtes Ende plus 0,7 Wurzel-Suchwert) und FORM (Hoehe der Margin
+  innerhalb der Seite, zu 100 Prozent am echten Ende; `margin_dist.py:103-143`). Alle Zeilen einer Partie teilen
+  dieselbe Endmargin; die Form ist damit der Teil des Ziels, der je Partie konstant und hart ist.
+- **Arme (je 2 Seeds, sonst wie g2-b35 `_p2row`: Basis g2-b35sN_p1 Epoche 8, nur S3 lernt, 8 Epochen):**
+
+| Arm | Aenderung gegen g2-b35 `_p2row` | Bau |
+|---|---|---|
+| g2-b47 | WEICHES Form-Ziel: die Zielmasse der Form wird als Glocke ueber die Nachbarbereiche verteilt (Gauss-CDF-Differenzen ueber die Bereichskanten wie beim points-Kopf, `train.py:263-270`), abgeschnitten und renormiert auf die realisierte SEITE, damit keine Masse ueber die Sieg-Grenze laeuft; Seiten-Term unveraendert. Breite 1,0 Punkte (`a`) und 3,0 Punkte (`b`) | `margin_dist.py` (Kreuzentropie gegen eine Zielverteilung statt gegen einen Index), Rezeptklassen; Kopf, Export, Blattwert unveraendert (HERLEITUNG) |
+| g2-b48 | Runden 1 und 2 duenner: Stichprobenquote je Runde 0,0625 / 0,0625 / 0,25 / 0,25 / 0,25 (`a`) und 0,015625 / 0,015625 / 0,25 / 0,25 / 0,25 (`b`) statt gleichmaessig 0,25 | keiner (`margin_value_subsample_q_by_round`, `train.py:1755-1766`; ob der Pfad mit `towers_phase` 2 laeuft, ist UNGEPRUEFT), Rezeptklassen |
+| g2-b49 | FORM-Ziel aus einer zweiten Quelle statt allein vom Partie-Ende, als Mischung mu * Form(echtes Ende) + (1 - mu) * Form(Quelle). Quellen: `a` = Wert-Verteilung eines festen Lehrers (g2-b25sN Epoche 2) am SELBEN Zustand; `b` = dieselbe am ersten Zustand der FOLGENDEN Runde, um die bis dahin verbuchte Margin verschoben; `c` = Form aus der Suche selbst | `a`, `b`: Lehrer-Ausgaben als Cache-Feld, Mischung im Verlust (baut auf dem Pfad von g2-b47 auf); `c`: neues Record-Feld im Self-Play, s.u. |
+
+- **Die Zahlen sind Sweep-Punkte, keine Arbeitspunkte:** je Arm zwei Stufen fuer eine Richtung. Breite bei g2-b47:
+  eine Bereichsbreite und drei (der points-Kopf steht auf 0,75 Bereichsbreiten, `config.py:157`). Quoten bei g2-b48:
+  ein Viertel und ein Sechzehntel des Bestands; 0 laesst der Knopf nicht zu (`train.py:1763`). mu bei g2-b49 wird
+  beim Bau als Sweep festgelegt und hier eingetragen. Kein Wert ist gemessen.
+- **VORBEFUND zu g2-b48, gegen die Hypothese (par.10.31 in `PREREG_entity_value_target.md`, Arm `mixqr`,
+  gemeinsames Netz g1, 2 Seeds):** q je Runde 0,25/0,25/0,5/1/1 senkte den Anteil von R1+R2 am Wertverlust von
+  38,4 auf 16,1 Prozent; Folge: R1 bis R3 signifikant SCHLECHTER (+0,0038 / +0,0031 / +0,0014 Brier gegen mixflat),
+  nur R5 besser, Minimum frueher (Epoche 1), Kopf frueh ueberzuversichtlicher. Unterschied hier: keine Runde bekommt
+  MEHR Zeilen (R3 bis R5 bleiben bei 0,25), der Turm ist abgeklemmt. Ob das den Befund dreht, ist offen; die
+  Kalibrierungs-Steigung je Runde ist deshalb Pflicht-Kennzahl.
+- **Datenlage zu g2-b49 `c` (geprueft 2026-12-05):** die Records tragen von der Suche nur den Skalar `root_q`
+  (`engine/src/lib.rs:1488`, `engine/py/corpus_dataset.py:1659`); ein Feld mit der Margin-Verteilung der Wurzel
+  habe ich per grep in `engine/src/` nicht gefunden (kein Abwesenheitsbeleg). `c` braucht also ein neues Record-Feld
+  und wirkt erst auf einem Korpus, der NACH dem Bau erzeugt wurde (fruehestens g3). `a` und `b` sind auf dem
+  Bestand rechenbar und der Vorlauf dazu. Ob das Feld vor der g3-Erzeugung gebaut wird, ist ein Nutzer-Entscheid.
+- **Kombinierbarkeit (Herleitung):** weiches Ziel und Form-Ziel sind beides Zielverteilungen ueber dieselben
+  Bereiche; ihre Mischung ist wieder eine Verteilung, der Verlust bleibt eine Kreuzentropie. Der Bau von g2-b47
+  (Verlust gegen eine Verteilung) ist die Voraussetzung fuer g2-b49; die Kombination ist ein Rezept-Schalter, kein
+  eigener Bau. Registriert ist sie NICHT als Arm; sie folgt nur, wenn beide Einzelarme gelesen sind.
+- **Entscheidungsmetrik (vor dem Lauf):** wie par.5c: (1) Brier R3-R5 auf dem Tessa-Val-Satz am besten Stand,
+  gepaart gegen g2-b35sN `_p2row`, "besser" / "schlechter" nach par.6 Punkt 2; (2) Verfall = Brier Epoche 8 minus
+  bester Stand; (3) gegen g2-b25sN Epoche 2. Zusaetzlich berichtet: Brier R1 und R2, Kalibrierungs-Steigung je
+  Runde, Epoche des Minimums. Ein Arm traegt nur, wenn R1 und R2 dabei in keinem der beiden Seeds signifikant
+  schlechter werden (die Suche liest den Wert auch in Runde 1 und 2). Bei g2-b47 und g2-b49 aendert sich die FORM,
+  der Brier misst die SEITE: dort wird zusaetzlich eine Form-Kennzahl berichtet (E[u]-Metrik bzw. U-Brier aus
+  `checkpoint_val_eval.py --margin-fields`; ob die Tuerme-Auswertung sie liefert, ist UNGEPRUEFT, sonst ergaenzen).
+- **Arena:** wie par.5c, eigene Kennung.
+- **Reihenfolge (Koordinator):** g2-b48 zuerst (kein Bau, sobald die Breiten-Arme durch sind), dann g2-b47 (kleiner
+  Bau), g2-b49 `a` / `b` nach g2-b47. Neben den Armen aus par.5c, nicht statt ihrer.
+- **Kennungen:** g2-b47 bis g2-b50 waren am 2026-12-05 frei (`git grep` ueber `evaluations/`, `docs/`, `models/`,
+  `tools/`).
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
 
