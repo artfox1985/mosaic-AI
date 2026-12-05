@@ -901,3 +901,10 @@ saubere weg"*; registriert VOR dem Bau und VOR jedem Lauf):**
   `--points-weight 0` heute schon sauber wirken, ist UNGEPRUEFT), Eintrag in Manifest und Resume-Fingerabdruck,
   Rezeptklassen, Test, dass der stillgelegte Verlust keinen Gradienten in den Rumpf schickt. Keine Engine-Aenderung.
   Reihenfolge: g2-b31, dann g2-b32 und g2-b33, dann g2-b34. Bau und Lauf erst auf Anweisung des Nutzers.
+
+## par.7 Richtung nach dem Arena-Ergebnis von g2-b41 (Nutzer-Entscheid 2026-12-05)
+
+Nutzer 2026-12-05 abends, auf die Frage nach dem Erzeuger von g3: *"ich wuerd gerne bei den zwei tuermen bleiben. ich denk wir bekommen das soweit hin"*.
+Die Tuerme bleiben die Bauform, auf die g2 hinarbeitet, obwohl g2-b41 die Arena gegen g2-b28 verloren hat (par.5).
+Ziel ist ein Tuerme-Stand, der g2-b28 schlaegt; die Wert-Arme (par.5c bis par.5e) laufen weiter, ihre Lesung haengt an
+`PREREG_entity_value_metric_validation.md`. Eine Erzeuger-Abschaetzung fuer g3 ist damit nicht getroffen.
