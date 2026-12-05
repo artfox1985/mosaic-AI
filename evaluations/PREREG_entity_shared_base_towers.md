@@ -535,8 +535,18 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
     mit dem weichen Ziel.
   - **Zwei Teile:** (1) Rust (Leser, Suche, Records, native Inferenz), jetzt; (2) Python (Export der zwei Ausgaenge,
     Cache-Feld im Korpus-Leser) und der Wheel-Einbau erst NACH der laufenden Phase-2-Reihe, weil sie `train.py`,
-    `engine/py/` und das Wheel bei jedem Schritt neu laedt. Danach Anker-Invarianz und Paritaets-Fixture (ein
-    neues Record-Feld bricht deren Hash nur, wenn das Erzeuger-Netz die Ausgaenge traegt).
+    `engine/py/` und das Wheel bei jedem Schritt neu laedt. Danach Anker-Invarianz. Die Paritaets-Fixture
+    bleibt unberuehrt: die zwei Felder stehen wie `root_win_p` in `NET_PARITY_EXCLUDED_FIELDS`
+    (`engine/src/self_play.rs`), der Hash laeuft nicht ueber sie.
+  - **STAND 2026-12-05, Teil 1 (Rust) GEBAUT:** Leser `net.rs` (`CoreOutputs::value_moments`,
+    `interleave_value_p_moments`, `value_moments_of`; die zwei Ausgaenge nur als Paar und nur mit `value_p`, sonst
+    Ladefehler), ORT-Pfad `net_ort.rs`, Suche `net_mcts.rs` (`margin_leaf`, `margin_m1_sum`, `margin_m2_sum`,
+    `margin_n`, `take_last_root_margin`), Records `self_play.rs` (`set_root_margin_fields`), native Inferenz
+    `entity_infer.rs` (`margin_moments`, Schalter ist der Ausgangsname im ONNX). Das Wurzelmittel teilt durch die
+    Besuche MIT Beitrag (`margin_n`), nicht durch alle: Rundenuebergang, DFS-Blatt und Runde-5-Loeser tragen nichts
+    bei; ist der Zaehler 0, fehlen die Felder. UNGEPRUEFT bis Teil 2: der Weg gegen ein echtes ONNX mit den zwei
+    Ausgaengen (bisher nur synthetische Netze und reine Logik), und dass der Python-Export dieselben x benutzt wie
+    die native Rechnung (x = k + m_now); weicht er ab, scheitert die native Lade-Selbstpruefung laut.
   - **Bedingung fuer g3:** das ERZEUGER-Netz der g3-Partien muss mit den zwei Ausgaengen exportiert sein, sonst
     traegt der Korpus das Feld nicht (`PREREG_entity_g3_window.md` par.6).
 - **Kombinierbarkeit (Herleitung):** weiches Ziel und Form-Ziel sind beides Zielverteilungen ueber dieselben

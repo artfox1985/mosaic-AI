@@ -3603,6 +3603,23 @@ struct Node {
     /// Backprop wie `value` mitgefuehrt. An der Wurzel ist
     /// `win_p_sum / visits` das Feld `root_win_p` der Records.
     win_p_sum: f64,
+    /// Form-Feld (`PREREG_entity_shared_base_towers.md` par.5d): E[x] und
+    /// E[x^2] der Margin-Verteilung des Blatts JE SPIELER (x = Endmargin in
+    /// Punkten aus Sicht dieses Spielers), Quelle [`net_margin_leaf`]. `None`,
+    /// wo kein Netz-Blatt mit den Ausgaengen `value_m1`/`value_m2` vorliegt
+    /// (jedes Bestandsnetz, Rundenuebergangs-Zweige, DFS-Blatt, Wurzel von Hand);
+    /// ein solcher Besuch traegt nichts bei. Nur Buchhaltung wie `win_p_leaf`.
+    margin_leaf: Option<MarginMomentsLeaf>,
+    /// Summe von `margin_leaf.m1[player_who_acted]` ueber die Besuche MIT
+    /// Beitrag, im selben Backprop wie `win_p_sum`.
+    margin_m1_sum: f64,
+    /// Wie `margin_m1_sum`, fuer `margin_leaf.m2`.
+    margin_m2_sum: f64,
+    /// Anzahl der Besuche mit Beitrag (nicht `visits`: nicht jeder Besuch
+    /// traegt bei). An der Wurzel sind `margin_m1_sum / margin_n` und
+    /// `margin_m2_sum / margin_n` die Record-Felder `root_margin_mean` und
+    /// `root_margin_sq_mean`; bei 0 fehlen sie.
+    margin_n: u32,
     /// Klasse S, Modus B (`PREREG_asymmetric_selfplay.md` par.5c): prognostizierte
     /// END-Punkte des GEGNERS des Stoerers an diesem Knoten, in PUNKTEN, aus
     /// Sicht des Stoerers ([`disruptor_opp_points`]). `None` ausserhalb von
@@ -3933,6 +3950,66 @@ fn leaf_win_prob(value: &[f32]) -> f64 {
         Some(p) => p as f64,
         None => value_to_win_prob(value),
     }
+}
+
+/// Margin-Momente eines Netz-Blatts je Spieler (`Node::margin_leaf`): `m1[p]` =
+/// E[x], `m2[p]` = E[x^2], x = Endmargin in Punkten aus Sicht von Spieler `p`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct MarginMomentsLeaf {
+    pub(crate) m1: [f64; 2],
+    pub(crate) m2: [f64; 2],
+}
+
+/// (E[x], E[x^2]) einer `value`-Zeile aus Sicht des am Blatt Ziehenden, wenn das
+/// Netz `value_m1`/`value_m2` exportiert (`net::value_moments_of`); sonst `None`.
+/// Rohe Netzausgaenge, ohne jede Korrektur (wie [`leaf_win_prob`]).
+fn leaf_margin_moments(value: &[f32]) -> Option<(f64, f64)> {
+    crate::net::value_moments_of(value).map(|(m1, m2)| (m1 as f64, m2 as f64))
+}
+
+/// Belegung von [`Node::margin_leaf`] an einem Netz-Blatt, gleiche Fallunterscheidung
+/// wie `win_p_leaf` (`node_from_net_outputs`):
+///
+/// * `mover`: Momente des Mover-Passes; `None` (Netz ohne die Ausgaenge) -> kein
+///   Beitrag.
+/// * `other`: `Some(row)` = Momente des geflippten Passes (Gegner-Zeile); fehlen
+///   sie dort, kein Beitrag (kein Mischen zweier Quellen). `None` = ohne
+///   geflippten Pass (E1): Gegner aus der Mover-Zeile, E[x] mit negiertem
+///   Vorzeichen, E[x^2] derselbe Wert (x des Gegners = -x des Ziehenden).
+///
+/// Das Ergebnis ist nach Spielerindex geordnet wie `win_p_leaf`.
+fn net_margin_leaf(
+    mover: Option<(f64, f64)>,
+    other: Option<Option<(f64, f64)>>,
+    current_player: usize,
+) -> Option<MarginMomentsLeaf> {
+    let (mover_m1, mover_m2) = mover?;
+    let (other_m1, other_m2) = match other {
+        Some(row) => row?,
+        None => (-mover_m1, mover_m2),
+    };
+    Some(if current_player == 0 {
+        MarginMomentsLeaf { m1: [mover_m1, other_m1], m2: [mover_m2, other_m2] }
+    } else {
+        MarginMomentsLeaf { m1: [other_m1, mover_m1], m2: [other_m2, mover_m2] }
+    })
+}
+
+/// Bucht den Beitrag eines Blatts in `node` (Backprop-Schritt): mit
+/// `margin_leaf` die Momente aus Sicht von `node.player_who_acted` und ein
+/// Zaehlerschritt, ohne nichts.
+fn add_margin_contribution(node: &mut Node, leaf: Option<MarginMomentsLeaf>) {
+    if let Some(m) = leaf {
+        node.margin_m1_sum += m.m1[node.player_who_acted];
+        node.margin_m2_sum += m.m2[node.player_who_acted];
+        node.margin_n += 1;
+    }
+}
+
+/// Wurzelwerte (E[x], E[x^2]) aus Summen und Zaehler der Besuche mit Beitrag;
+/// Zaehler 0 -> `None`.
+fn root_margin_moments(m1_sum: f64, m2_sum: f64, n: u64) -> Option<(f64, f64)> {
+    (n > 0).then(|| (m1_sum / n as f64, m2_sum / n as f64))
 }
 
 /// KataGo-Stil geblendete Blattbewertung: mischt `value_head`s Sieg-Wahr-
@@ -4861,7 +4938,7 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
     // im `Aggressor`-Zweig unten belegt (dieselbe Quellenwahl wie `opp_s` des
     // Blends). Ausserhalb von Modus B wird er nie gelesen.
     let mut disruptor_opp_head: Option<f32> = None;
-    let (leaf_value, own_leaf_value, win_p_leaf) = match ACTIVE_LEAF {
+    let (leaf_value, own_leaf_value, win_p_leaf, margin_leaf) = match ACTIVE_LEAF {
         LeafEval::Net => {
             // Zweiter Wurzelwert: P(Sieg) je Spieler aus den rohen Ausgaengen,
             // VOR jeder Korrektur (siehe `leaf_win_prob`). Gegner-Perspektive aus
@@ -4872,6 +4949,17 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                 _ => 1.0 - mover_p,
             };
             let net_win_p = if state.current_player == 0 { [mover_p, other_p] } else { [other_p, mover_p] };
+            // Form-Feld (par.5d): Margin-Momente je Spieler, dieselbe Quellenwahl
+            // wie `net_win_p` (geflippter Pass, ohne ihn die Mover-Zeile mit
+            // negiertem E[x]). Ohne die Ausgaenge `None`.
+            let net_margin = net_margin_leaf(
+                leaf_margin_moments(&value),
+                match (&other_pass, search_config.single_pass_other_val) {
+                    (Some((o_value, _, _)), false) => Some(leaf_margin_moments(o_value)),
+                    _ => None,
+                },
+                state.current_player,
+            );
             let (today_value, own_today_value): ([f64; 2], Option<[f64; 2]>) = match leaf_blend {
                 LeafBlend::ProcessWide => {
                     let mover_val = blended_leaf_win_prob(&value, &points, &opp_points);
@@ -5149,8 +5237,9 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             {
                 // Rundenuebergangs-Blatt (Variante B, im Linien-Rezept aus): sein
                 // Wert gilt auch als P(Sieg) (benannte Naeherung, enthaelt die
-                // Korrekturen des Bewerters).
-                (v, v, v)
+                // Korrekturen des Bewerters). Margin-Momente: kein Netz-Blatt
+                // mit den Ausgaengen an diesem Knoten, also kein Beitrag.
+                (v, v, v, None)
             } else if terminal && ROUND_TRANSITION_SAMPLING {
                 let v = match crate::round_transition::resolve_to_pre_chance(&state) {
                     Some(pre) => crate::round_transition::sample_round_transition_value(
@@ -5171,17 +5260,19 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                     ),
                     None => today_value, // defensiv, sollte durch das `terminal`-Gating nie vorkommen
                 };
-                (v, v, v)
+                // Stichproben-Mittel ueber Uebergaenge: keine Margin-Momente.
+                (v, v, v, None)
             } else {
                 // Bestand: kein zweiter Wert, der Zweitakkumulator sieht denselben.
-                (today_value, own_today_value.unwrap_or(today_value), net_win_p)
+                (today_value, own_today_value.unwrap_or(today_value), net_win_p, net_margin)
             }
         }
         LeafEval::Dfs => {
             let v = crate::profiling::timed(crate::profiling::note_dfs_eval_ns, || {
                 crate::mcts::evaluate(&state, n_actions)
             });
-            (v, v, v)
+            // DFS-Blatt: kein Netz, keine Margin-Momente.
+            (v, v, v, None)
         }
     };
     // Klasse S, Modus B (par.5c): Gegnerpunkte dieses Knotens. Ersetzt ein
@@ -5225,6 +5316,10 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
         own_value_sum: 0.0,
         win_p_leaf,
         win_p_sum: 0.0,
+        margin_leaf,
+        margin_m1_sum: 0.0,
+        margin_m2_sum: 0.0,
+        margin_n: 0,
         aggr_opp_pts_leaf,
         aggr_opp_pts_sum: 0.0,
         aggr_opp_pts_n: 0,
@@ -5718,12 +5813,15 @@ fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
     let opp_pts = nodes[leaf_nid].aggr_opp_pts_leaf;
     // Zweiter Wurzelwert: P(Sieg) des Blatts, gleiche Perspektive wie `value`.
     let win_p = nodes[leaf_nid].win_p_leaf;
+    // Form-Feld (par.5d): Margin-Momente des Blatts, `None` = kein Beitrag.
+    let margin = nodes[leaf_nid].margin_leaf;
     let mut cur = Some(leaf_nid);
     while let Some(i) = cur {
         nodes[i].visits += 1;
         nodes[i].value += value[nodes[i].player_who_acted];
         nodes[i].own_value_sum += own[nodes[i].player_who_acted];
         nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
+        add_margin_contribution(&mut nodes[i], margin);
         if let Some(x) = opp_pts {
             nodes[i].aggr_opp_pts_sum += x;
             nodes[i].aggr_opp_pts_n += 1;
@@ -7009,6 +7107,11 @@ fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: 
         own_value_sum: 0.0,
         win_p_leaf: p.win_p_leaf,
         win_p_sum: 0.0,
+        // Wie `win_p_leaf` die Momente des Elternknotens; nie Backprop-Quelle.
+        margin_leaf: p.margin_leaf,
+        margin_m1_sum: 0.0,
+        margin_m2_sum: 0.0,
+        margin_n: 0,
         // Klasse S, Modus B: wie `own_leaf_value` die Gegnerpunkte des
         // Elternknotens (gleicher Zustand, gleiche Koepfe); nie Backprop-Quelle
         // (siehe Funktionskommentar), der Akkumulator fuellt sich ueber die
@@ -8392,6 +8495,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
         // Klasse S, Modus B: Gegnerpunkte wie in `backprop_path`.
         let opp_pts = nodes[nid].aggr_opp_pts_leaf;
         let win_p = nodes[nid].win_p_leaf;
+        let margin = nodes[nid].margin_leaf;
         logln!(
             "  EVAL   #{nid} ({}) win[{}]={:.3} win[{}]={:.3}",
             if ACTIVE_LEAF == LeafEval::Net { "Netz-Value" } else { "DFS-Solver" },
@@ -8407,6 +8511,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
             nodes[i].value += delta;
             nodes[i].own_value_sum += own[nodes[i].player_who_acted];
             nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
+            add_margin_contribution(&mut nodes[i], margin);
             if let Some(x) = opp_pts {
                 nodes[i].aggr_opp_pts_sum += x;
                 nodes[i].aggr_opp_pts_n += 1;
@@ -9793,9 +9898,10 @@ pub(crate) fn net_root_child_stats_policy_prior_and_own<R: Rng + ?Sized>(
     Vec<(Action, f64)>,
     Option<RootOwnStats>,
 ) {
-    let (out, root_win_p) =
+    let (out, root_win_p, root_margin) =
         net_root_stats_with_win_p(net, state, sims, c_puct, add_root_noise, rng, search_config);
     LAST_ROOT_WIN_P.with(|c| c.set(root_win_p));
+    LAST_ROOT_MARGIN.with(|c| c.set(root_margin));
     out
 }
 
@@ -9810,11 +9916,24 @@ thread_local! {
     /// setzen ihn vorher zurueck. Gesetzt am ENDE der Funktion, also nach jeder
     /// darin geschachtelten Suche.
     static LAST_ROOT_WIN_P: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+    /// Form-Feld (`PREREG_entity_shared_base_towers.md` par.5d): (E[x], E[x^2])
+    /// der Margin-Verteilung an der Wurzel der LETZTEN Suche ueber
+    /// [`net_root_child_stats_policy_prior_and_own`], Mittel ueber die Besuche
+    /// mit Beitrag (`Node::margin_n`). Gleiche Bauform und Lebensdauer wie
+    /// [`LAST_ROOT_WIN_P`]; `None` ohne Beitrag (jedes Bestandsnetz,
+    /// Runde-5-Loeser-Zweig).
+    static LAST_ROOT_MARGIN: std::cell::Cell<Option<(f64, f64)>> = const { std::cell::Cell::new(None) };
 }
 
 /// Liest [`LAST_ROOT_WIN_P`] und setzt ihn zurueck.
 pub(crate) fn take_last_root_win_p() -> Option<f64> {
     LAST_ROOT_WIN_P.with(|c| c.take())
+}
+
+/// Liest [`LAST_ROOT_MARGIN`] = (`root_margin_mean`, `root_margin_sq_mean`) und
+/// setzt ihn zurueck. Abholung wie [`take_last_root_win_p`].
+pub(crate) fn take_last_root_margin() -> Option<(f64, f64)> {
+    LAST_ROOT_MARGIN.with(|c| c.take())
 }
 
 /// Rumpf von [`net_root_child_stats_policy_prior_and_own`], zusaetzlich mit dem
@@ -9823,6 +9942,10 @@ pub(crate) fn take_last_root_win_p() -> Option<f64> {
 /// Im Runde-5-Loeser-Zweig gibt es keinen Baum; dort ist `root_win_p` =
 /// `root_q` (die tanh-Margin-Skala des Loesers, benannte Grenze; in der
 /// Linien-Spec spielt das Netz Runde 5, `r5_net_solver` 0).
+///
+/// Drittes Element (par.5d): (E[x], E[x^2]) an der Wurzel, Summe / Zaehler der
+/// Besuche mit Beitrag (Einzelbaum `margin_*_sum / margin_n`, Wald Summe/Summe);
+/// `None` bei Zaehler 0 und im Runde-5-Loeser-Zweig (kein Netz-Blatt).
 #[allow(clippy::type_complexity)]
 fn net_root_stats_with_win_p<R: Rng + ?Sized>(
     net: &Net,
@@ -9842,9 +9965,10 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
         Option<RootOwnStats>,
     ),
     Option<f64>,
+    Option<(f64, f64)>,
 ) {
     if state.phase != Phase::Drafting {
-        return ((Vec::new(), Vec::new(), None, Vec::new(), Vec::new(), None), None);
+        return ((Vec::new(), Vec::new(), None, Vec::new(), Vec::new(), None), None, None);
     }
     if r5_solver_takes_over(state, search_config) {
         // Zug und Wurzel-Q in EINEM Helfer (par.5a), Bestandspfad mit derselben
@@ -9885,7 +10009,8 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
         let root_child_q: Vec<(Action, f64)> =
             stats.iter().map(|(a, _, _)| (a.clone(), root_q.unwrap_or(0.5))).collect();
         // PREREG_targeted_branching.md par.7: kein Netz-Prior im Loeser-Zweig.
-        return ((stats, policy, root_q, root_child_q, Vec::new(), None), root_q);
+        // par.5d: kein Baum, kein Netz-Blatt -> keine Margin-Momente.
+        return ((stats, policy, root_q, root_child_q, Vec::new(), None), root_q, None);
     }
     let k = num_determinizations();
     if k <= 1 {
@@ -9894,6 +10019,8 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
         let root_visits = nodes[0].visits.max(1) as f64;
         let root_q = Some(nodes[0].value / root_visits);
         let root_win_p = Some(nodes[0].win_p_sum / root_visits);
+        let root_margin =
+            root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n));
         // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
         // Ueberlebenden auch OHNE Seiten-Blend. Reines Auslesen; die Aufrufer
         // geben `own_q_gap` und die Stoerer-Wahl weiter nur bei gesetztem
@@ -9911,6 +10038,7 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
                 own,
             ),
             root_win_p,
+            root_margin,
         );
     }
     // ISMCTS-Mehrfach-Determinisierung: Stats über die Welten-SUMME der
@@ -9928,6 +10056,12 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
     let root_q = if visits_sum > 0.0 { Some(value_sum / visits_sum) } else { None };
     let win_p_sum: f64 = forest.iter().map(|nodes| nodes[0].win_p_sum).sum();
     let root_win_p = if visits_sum > 0.0 { Some(win_p_sum / visits_sum) } else { None };
+    // par.5d: Summe/Summe ueber den Wald wie `root_win_p`, aber durch den Zaehler
+    // der Besuche mit Beitrag.
+    let (m1_sum, m2_sum, margin_n) = forest.iter().fold((0.0f64, 0.0f64, 0u64), |(a, b, n), nodes| {
+        (a + nodes[0].margin_m1_sum, b + nodes[0].margin_m2_sum, n + u64::from(nodes[0].margin_n))
+    });
+    let root_margin = root_margin_moments(m1_sum, m2_sum, margin_n);
     (
         (
             aggregate_root_child_stats(&forest),
@@ -9939,6 +10073,7 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
             None,
         ),
         root_win_p,
+        root_margin,
     )
 }
 
@@ -10937,6 +11072,11 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         own_value_sum: 0.0,
         win_p_leaf: [0.5, 0.5],
         win_p_sum: 0.0,
+        // Kein Netzaufruf an dieser Wurzel: keine Margin-Momente.
+        margin_leaf: None,
+        margin_m1_sum: 0.0,
+        margin_m2_sum: 0.0,
+        margin_n: 0,
         // Klasse S, Modus B: kein Netzaufruf an dieser Wurzel, also kein Wert
         // (`None` statt Null); die Startsetzungs-Suche laeuft ohnehin ohne
         // Stoerer-Felder (FS4, `SearchConfig::without_aggr`).
@@ -11602,6 +11742,10 @@ mod tests {
             own_value_sum: value,
             win_p_leaf: [0.0, 0.0],
             win_p_sum: value,
+            margin_leaf: None,
+            margin_m1_sum: 0.0,
+            margin_m2_sum: 0.0,
+            margin_n: 0,
             aggr_opp_pts_leaf: None,
             aggr_opp_pts_sum: 0.0,
             aggr_opp_pts_n: 0,
@@ -13486,6 +13630,8 @@ mod tests {
                 margin.eval_ex(&crate::features::features_for_net(&margin, st)).expect("eval_ex");
             assert_eq!(value.len(), 2, "Margin-Zeile [value, value_p]");
             let node = make_node(&margin, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut rng, &cfg);
+            // par.5d: beide Netze ohne `value_m1`/`value_m2` -> keine Margin-Momente.
+            assert_eq!(node.margin_leaf, None, "Bestandsnetz ohne Momente");
             let got = node.win_p_leaf[mover];
             assert!((got - value[1] as f64).abs() < 1e-5, "win_p_leaf {got} gegen value_p {}", value[1]);
             let eu = value_to_win_prob(&[node.raw_value.expect("raw_value")]);
@@ -13494,6 +13640,108 @@ mod tests {
             }
         }
         assert!(differs > 0, "value_p und 0,5 + E[u] nie verschieden -- liest win_p_leaf wirklich value_p?");
+    }
+
+    // ── Form-Feld: Margin-Momente (PREREG_entity_shared_base_towers.md par.5d) ──
+
+    /// `leaf_margin_moments`: nur eine vierbreite Zeile `[value, value_p,
+    /// value_m1, value_m2]` traegt Momente; `[value]` und `[value, value_p]`
+    /// (jedes Bestandsnetz) -> `None`. `leaf_win_prob` und der Suchwert lesen
+    /// die vierbreite Zeile wie die zweibreite.
+    #[test]
+    fn leaf_margin_moments_read_only_when_present() {
+        assert_eq!(leaf_margin_moments(&[]), None);
+        assert_eq!(leaf_margin_moments(&[0.2]), None);
+        assert_eq!(leaf_margin_moments(&[0.2, 0.83]), None);
+        let row = [0.2f32, 0.83, 4.5, 61.25];
+        assert_eq!(leaf_margin_moments(&row), Some((4.5, 61.25)));
+        assert_eq!(leaf_win_prob(&row).to_bits(), leaf_win_prob(&[0.2, 0.83]).to_bits(), "value_p unberuehrt");
+        assert_eq!(value_to_win_prob(&row).to_bits(), value_to_win_prob(&[0.2]).to_bits(), "Suchwert liest value[0]");
+        assert_eq!(
+            blended_leaf_win_prob_with(&row, &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            blended_leaf_win_prob_with(&[0.2], &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            "Blattwert der Suche unberuehrt"
+        );
+    }
+
+    /// Perspektive von `net_margin_leaf`: ohne geflippten Pass ist der Gegner
+    /// E[x] mit negiertem Vorzeichen und E[x^2] derselbe Wert; mit geflipptem
+    /// Pass dessen Zeile. Ordnung nach Spielerindex wie `win_p_leaf`. Fehlen die
+    /// Momente im Mover- ODER im geflippten Pass: kein Beitrag.
+    #[test]
+    fn net_margin_leaf_sign_and_perspective() {
+        let mover = Some((3.0, 40.0));
+        // E1 (kein geflippter Pass), Ziehender 0 bzw. 1.
+        assert_eq!(
+            net_margin_leaf(mover, None, 0),
+            Some(MarginMomentsLeaf { m1: [3.0, -3.0], m2: [40.0, 40.0] })
+        );
+        assert_eq!(
+            net_margin_leaf(mover, None, 1),
+            Some(MarginMomentsLeaf { m1: [-3.0, 3.0], m2: [40.0, 40.0] })
+        );
+        // Geflippter Pass: Gegner-Zeile unveraendert uebernommen.
+        assert_eq!(
+            net_margin_leaf(mover, Some(Some((-2.5, 38.0))), 0),
+            Some(MarginMomentsLeaf { m1: [3.0, -2.5], m2: [40.0, 38.0] })
+        );
+        assert_eq!(
+            net_margin_leaf(mover, Some(Some((-2.5, 38.0))), 1),
+            Some(MarginMomentsLeaf { m1: [-2.5, 3.0], m2: [38.0, 40.0] })
+        );
+        // Kein Beitrag ohne Momente.
+        assert_eq!(net_margin_leaf(None, None, 0), None);
+        assert_eq!(net_margin_leaf(None, Some(Some((1.0, 2.0))), 0), None);
+        assert_eq!(net_margin_leaf(mover, Some(None), 1), None);
+    }
+
+    /// Wurzelmittel mit Zaehler: Besuche ohne Beitrag (Blatt ohne Momente)
+    /// zaehlen in `visits`, aber nicht in `margin_n`; das Mittel ist Summe /
+    /// Zaehler, nicht Summe / visits. Perspektive je Knoten ueber
+    /// `player_who_acted`. `win_p_sum` und `value` laufen unveraendert. Ohne
+    /// jeden Beitrag `None`.
+    #[test]
+    fn root_margin_mean_divides_by_contributing_visits() {
+        let leaf = MarginMomentsLeaf { m1: [5.0, -5.0], m2: [30.0, 30.0] };
+        let mut root = gumbel_test_node(0.0, 0, 0.0, 0);
+        root.player_who_acted = 1;
+        root.win_p_sum = 0.0;
+        let mut with = gumbel_test_node(0.5, 0, 0.0, 1);
+        with.parent = Some(0);
+        with.player_who_acted = 0;
+        with.win_p_sum = 0.0;
+        with.win_p_leaf = [0.7, 0.3];
+        with.margin_leaf = Some(leaf);
+        let mut without = gumbel_test_node(0.5, 0, 0.0, 1);
+        without.parent = Some(0);
+        without.player_who_acted = 0;
+        without.win_p_sum = 0.0;
+        without.win_p_leaf = [0.4, 0.6];
+        let mut nodes = vec![root, with, without];
+        nodes[0].children = vec![1, 2];
+        backprop_path(&mut nodes, 1);
+        backprop_path(&mut nodes, 1);
+        backprop_path(&mut nodes, 2);
+        assert_eq!(nodes[0].visits, 3);
+        assert_eq!(nodes[0].margin_n, 2, "nur Besuche mit Beitrag");
+        assert_eq!(nodes[1].margin_n, 2);
+        assert_eq!(nodes[2].margin_n, 0);
+        // Wurzel: Sicht von Spieler 1 (player_who_acted), Kind 1: Spieler 0.
+        assert_eq!(
+            root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n)),
+            Some((-5.0, 30.0))
+        );
+        assert_eq!(
+            root_margin_moments(nodes[1].margin_m1_sum, nodes[1].margin_m2_sum, u64::from(nodes[1].margin_n)),
+            Some((5.0, 30.0))
+        );
+        assert_eq!(
+            root_margin_moments(nodes[2].margin_m1_sum, nodes[2].margin_m2_sum, u64::from(nodes[2].margin_n)),
+            None
+        );
+        // Bestandsakkumulator unveraendert: alle drei Besuche.
+        assert!((nodes[0].win_p_sum - (0.3 + 0.3 + 0.6)).abs() < 1e-12);
+        assert_eq!(root_margin_moments(0.0, 0.0, 0), None);
     }
 
     /// par.4d: `round_net_sims` ist OPTIONAL (fehlt es, `None` = Bestand),
@@ -19228,6 +19476,8 @@ mod tests {
                         assert_eq!(x.value.to_bits(), y.value.to_bits(), "Spiel {gi}: Modus B mischt nicht");
                         assert_eq!(x.action, y.action);
                         assert_eq!((x.aggr_opp_pts_leaf, x.aggr_opp_pts_n), (None, 0), "Bestand ohne Gegnerpunkte");
+                        // par.5d: Champion ohne `value_m1`/`value_m2` -> kein Knoten traegt Momente.
+                        assert_eq!((x.margin_leaf, x.margin_n, y.margin_n), (None, 0, 0), "Bestandsnetz ohne Momente");
                         assert!(y.aggr_opp_pts_leaf.is_some(), "Spiel {gi}: Modus-B-Knoten ohne Wert");
                         assert_eq!(y.aggr_opp_pts_n, y.visits, "Spiel {gi}: jeder Besuch belegt");
                     }
@@ -19796,6 +20046,10 @@ mod dome_dice_chance_tests {
             own_value_sum: 0.0,
             win_p_leaf: [0.5, 0.5],
             win_p_sum: 0.0,
+            margin_leaf: None,
+            margin_m1_sum: 0.0,
+            margin_m2_sum: 0.0,
+            margin_n: 0,
             aggr_opp_pts_leaf: None,
             aggr_opp_pts_sum: 0.0,
             aggr_opp_pts_n: 0,

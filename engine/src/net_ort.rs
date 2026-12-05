@@ -364,9 +364,14 @@ pub(crate) fn eval_batch_ex_via_ort_cuda(
     let value = required(core.value)?;
     // Ast M V2: mit `value_p` je Zeile `[value, value_p]`, exakt wie der
     // tract-Pfad (`net.rs` `CoreOutputs::read`).
-    let value = match core.value_p {
-        None => value,
-        Some(i) => crate::net::interleave_value_p(value, required(i)?)?,
+    // par.5d: mit `value_m1`/`value_m2` je Zeile `[value, value_p, value_m1,
+    // value_m2]`, ebenfalls exakt wie der tract-Pfad.
+    let value = match (core.value_p, core.value_moments) {
+        (None, _) => value,
+        (Some(i), None) => crate::net::interleave_value_p(value, required(i)?)?,
+        (Some(i), Some((i1, i2))) => {
+            crate::net::interleave_value_p_moments(value, required(i)?, required(i1)?, required(i2)?)?
+        }
     };
     let moon = aux(core.moon)?;
     let points = required(core.points)?;

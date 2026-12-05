@@ -3928,8 +3928,23 @@ fn classify_drawn_positions(state: &GameState, player: usize, depth: usize) -> (
 }
 
 /// Ausgaben einer Suche des erzwungenen Zugs, die der Platzwahl-Record (par.3c)
-/// braucht: Policy-Ziel, Wurzel-Q, completed-Q je Kandidat, Rueckfall-Flagge.
-type DiceSearchTargets = (Vec<Value>, Option<f64>, Vec<f64>, bool, Option<f64>);
+/// braucht: Policy-Ziel, Wurzel-Q, completed-Q je Kandidat, Rueckfall-Flagge,
+/// `root_win_p` und die Margin-Momente der Wurzel (par.5d, `root_margin_mean`,
+/// `root_margin_sq_mean`).
+type DiceSearchTargets = (Vec<Value>, Option<f64>, Vec<f64>, bool, Option<f64>, Option<(f64, f64)>);
+
+/// Form-Feld (`PREREG_entity_shared_base_towers.md` par.5d): schreibt
+/// `root_margin_mean` und `root_margin_sq_mean` an den Stellen von `root_win_p`.
+/// Vorher entfernt (Lehrer-Ueberschreibung wie bei `root_win_p`); ohne Momente
+/// (jedes Bestandsnetz) fehlen beide Felder.
+fn set_root_margin_fields(m: &mut Map<String, Value>, root_margin: Option<(f64, f64)>) {
+    m.remove("root_margin_mean");
+    m.remove("root_margin_sq_mean");
+    if let Some((mean, sq_mean)) = root_margin {
+        m.insert("root_margin_mean".into(), json!(mean));
+        m.insert("root_margin_sq_mean".into(), json!(sq_mean));
+    }
+}
 
 /// Eine Suche ueber `drafting_actions(state)` (schon vom Pin gefiltert),
 /// deterministisch und ohne Root-Noise (F6). Bei nur einer Aktion keine Suche
@@ -3949,6 +3964,7 @@ fn dice_search_choice(
     }
     let mut rng = StdRng::seed_from_u64(seed);
     let _ = crate::net_mcts::take_last_root_win_p();
+    let _ = crate::net_mcts::take_last_root_margin();
     // par.5d3 Punkt 1: derselbe Rumpf wie `net_drafting_policy_with_fallback_flag`
     // (gleiche Suche, gleicher RNG-Verbrauch), zusaetzlich die Wurzelstatistik
     // (Aktion, Besuche, Q) fuer das eps-Fenster der Platzwahl.
@@ -3966,7 +3982,8 @@ fn dice_search_choice(
         &cfg.search_config,
     );
     let root_win_p = crate::net_mcts::take_last_root_win_p();
-    (chosen, actions.len(), Some((policy, root_q, child_q, fallback, root_win_p)), stats)
+    let root_margin = crate::net_mcts::take_last_root_margin();
+    (chosen, actions.len(), Some((policy, root_q, child_q, fallback, root_win_p, root_margin)), stats)
 }
 
 /// par.3c: der Platzwahl-Record der gewuerfelten Platte. `state` ist der
@@ -3979,7 +3996,7 @@ fn dice_search_choice(
 /// Drafting-Record der Schleife (`root_q`, `root_child_q`, Rueckfall-Flagge);
 /// Wertziele stempelt die Schleife am Partieende wie bei jedem Record.
 fn dice_place_record(state: &GameState, targets: &DiceSearchTargets) -> Map<String, Value> {
-    let (policy, root_q, child_q, fallback, root_win_p) = targets;
+    let (policy, root_q, child_q, fallback, root_win_p, root_margin) = targets;
     let actions = drafting_actions(state);
     let mut ids: Vec<usize> = actions.iter().map(|a| action_to_id_direct(state, a)).collect();
     ids.sort_unstable();
@@ -3996,6 +4013,7 @@ fn dice_place_record(state: &GameState, targets: &DiceSearchTargets) -> Map<Stri
     if let Some(p) = root_win_p {
         m.insert("root_win_p".into(), json!(p));
     }
+    set_root_margin_fields(&mut m, *root_margin);
     if let Some(v) = root_child_q_field(child_q) {
         m.insert("root_child_q".into(), v);
     }
@@ -5141,6 +5159,9 @@ pub(crate) struct TeacherLabel {
     /// Zweiter Wurzelwert des Lehrers (`root_win_p`, siehe
     /// `net_mcts::take_last_root_win_p`).
     pub root_win_p: Option<f64>,
+    /// Margin-Momente der Lehrer-Wurzel (`root_margin_mean`,
+    /// `root_margin_sq_mean`; `net_mcts::take_last_root_margin`, par.5d).
+    pub root_margin: Option<(f64, f64)>,
     pub root_child_q: Vec<f64>,
     /// Such-Rueckfall des Lehrers (Ziel = Eins auf Zufallszug).
     pub fallback: bool,
@@ -5185,6 +5206,7 @@ pub(crate) fn teacher_drafting_label(
             policy: vec![json!({ "action": action_to_env_dict(state, a), "prob": 1.0 })],
             root_q: None,
             root_win_p: None,
+            root_margin: None,
             root_child_q: Vec::new(),
             fallback: false,
             chosen: None,
@@ -5195,19 +5217,20 @@ pub(crate) fn teacher_drafting_label(
         move_number,
     ));
     let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
-    let ((chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p) =
+    let ((chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p, root_margin) =
         crate::net_mcts::with_search_diagnostics_isolated(|| {
             let _ = crate::net_mcts::take_last_root_win_p();
+            let _ = crate::net_mcts::take_last_root_margin();
             let out = net_drafting_policy_with_own_gap(
                 t.net, &st, actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
                 move_number, None, &t.search_config,
             );
-            (out, crate::net_mcts::take_last_root_win_p())
+            (out, crate::net_mcts::take_last_root_win_p(), crate::net_mcts::take_last_root_margin())
         });
     // `chosen` wird immer mitgegeben (eine env-dict-Umwandlung je Entscheid,
     // kein RNG-Zug); ob es im Record landet, entscheidet `apply_teacher_label`.
     let chosen = Some(action_to_env_dict(state, &chosen));
-    TeacherLabel { policy, root_q, root_win_p, root_child_q, fallback, chosen }
+    TeacherLabel { policy, root_q, root_win_p, root_margin, root_child_q, fallback, chosen }
 }
 
 /// Lehrer-Ziel in einen Drafting-Record schreiben: Policy, `root_q`,
@@ -5228,6 +5251,7 @@ fn apply_teacher_label(m: &mut Map<String, Value>, label: TeacherLabel) {
     if let Some(p) = label.root_win_p {
         m.insert("root_win_p".into(), json!(p));
     }
+    set_root_margin_fields(m, label.root_margin);
     m.remove("root_child_q");
     if let Some(v) = root_child_q_field(&label.root_child_q) {
         m.insert("root_child_q".into(), v);
@@ -6079,6 +6103,10 @@ struct DraftingDecision {
     /// `net_mcts::take_last_root_win_p`); `Some` genau dann, wenn `root_q`
     /// aus einer Suche ueber `net_root_child_stats_policy_prior_and_own` kommt.
     root_win_p: Option<f64>,
+    /// Margin-Momente der Wurzel derselben Suche (`root_margin_mean`,
+    /// `root_margin_sq_mean`; `net_mcts::take_last_root_margin`, par.5d).
+    /// `Some` nur bei einem Netz mit den Ausgaengen `value_m1`/`value_m2`.
+    root_margin: Option<(f64, f64)>,
     /// Sims-Beleg dieser Suche (`PREREG_entity_g2_window.md` par.7):
     /// Knotenart (`net_mcts::node_kind_of`), Budget, gelaufene
     /// Wurzel-Simulationen. Nur `NetSelfPlayAgent` mit echter Suche.
@@ -6136,6 +6164,7 @@ impl DraftingDecision {
             policy: None,
             root_q: None,
             root_win_p: None,
+            root_margin: None,
             search_sims: None,
             root_child_q: Vec::new(),
             policy_target_valid: None,
@@ -6508,6 +6537,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         // Siebter Wert (Klasse S): `own_q_gap`, nur bei Seiten-Blend und echter Suche.
         // Achter Wert (Klasse S, Modus B, par.5c): die lexikografische Wurzelwahl.
         let mut root_win_p = None;
+        let mut root_margin = None;
         let mut search_sims = None;
         let (chosen, policy, root_q, root_child_q, fallback, policy_kl, own_q_gap, disruptor) = if actions.len() == 1 {
             let a = actions[0].clone();
@@ -6521,6 +6551,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             // Wurzelwert und Sims-Beleg je Knotenart. Reines Auslesen, kein
             // RNG-Zug, kein Einfluss auf Zug oder Ziel.
             let _ = crate::net_mcts::take_last_root_win_p();
+            let _ = crate::net_mcts::take_last_root_margin();
             let sims_before = crate::net_mcts::search_simulations_executed();
             // Task #80/#81: Kostenprofil-Kategorie (a) -- Gumbel-Suche der
             // tatsaechlich gespielten Zuege; `timed()` ist ohne
@@ -6535,6 +6566,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
                 })
             });
             root_win_p = crate::net_mcts::take_last_root_win_p();
+            root_margin = crate::net_mcts::take_last_root_margin();
             search_sims = Some((
                 crate::net_mcts::node_kind_of(actions),
                 net_effective_sims(effective_sims, actions.len()),
@@ -6547,6 +6579,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             policy: Some(policy),
             root_q,
             root_win_p,
+            root_margin,
             search_sims,
             root_child_q,
             // #16: beim Such-Rueckfall ist das Ziel ungueltig, unabhaengig vom
@@ -7692,6 +7725,9 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         if let Some(p) = d.root_win_p {
                             m.insert("root_win_p".into(), json!(p));
                         }
+                        // par.5d: Margin-Momente der Wurzel, nur bei einem Netz
+                        // mit `value_m1`/`value_m2`.
+                        set_root_margin_fields(&mut m, d.root_margin);
                         if let Some((kind, budget, executed)) = d.search_sims {
                             m.insert(
                                 "search_sims".into(),
@@ -13538,8 +13574,15 @@ pub(crate) mod tests {
     /// sonst waere der Test flatterhaft statt scharf. Sie beeinflussen den
     /// gespielten Zug nicht (Praezedenz: derselbe Schnitt in
     /// `sync_only_repeatability_after_rng_split` weiter unten).
-    const NET_PARITY_EXCLUDED_FIELDS: [&str; 5] =
-        ["round_transition_value", "bootstrap_value", "root_win_p", "search_sims", "tiling_choice"];
+    const NET_PARITY_EXCLUDED_FIELDS: [&str; 7] = [
+        "round_transition_value",
+        "bootstrap_value",
+        "root_win_p",
+        "root_margin_mean",
+        "root_margin_sq_mean",
+        "search_sims",
+        "tiling_choice",
+    ];
 
     /// K2, Entscheidung 9 (`PREREG_entity_search_generations.md` par.3): eine
     /// Netz-Seite mit Tor schreibt fuer den Zustand VOR dem Aufhoeren einen
@@ -19714,10 +19757,12 @@ mod dagger_teacher_tests {
         records
     }
 
-    const LABEL_FIELDS: [&str; 8] = [
+    const LABEL_FIELDS: [&str; 10] = [
         "policy",
         "root_q",
         "root_win_p",
+        "root_margin_mean",
+        "root_margin_sq_mean",
         "root_child_q",
         "policy_target_valid",
         "fallback_random_action",
@@ -20085,6 +20130,7 @@ mod dagger_teacher_tests {
             policy: vec![json!({ "action": { "type": "pass" }, "prob": 1.0 })],
             root_q: None,
             root_win_p: None,
+            root_margin: None,
             root_child_q: Vec::new(),
             fallback: false,
             chosen: None,
@@ -20095,6 +20141,34 @@ mod dagger_teacher_tests {
         set_record_played_action_override_for_test(None);
         assert!(m.get("teacher_action").is_none());
         assert_eq!(m["label_source"], json!("teacher"));
+    }
+
+    /// par.5d: der Lehrer ueberschreibt die Margin-Momente des Schuelers wie
+    /// `root_win_p` (entfernen, dann nur bei `Some` setzen); ohne Momente fehlen
+    /// beide Felder, mit Momenten stehen beide.
+    #[test]
+    fn teacher_label_replaces_root_margin_fields() {
+        let label = |root_margin| TeacherLabel {
+            policy: vec![json!({ "action": { "type": "pass" }, "prob": 1.0 })],
+            root_q: Some(0.6),
+            root_win_p: Some(0.55),
+            root_margin,
+            root_child_q: Vec::new(),
+            fallback: false,
+            chosen: None,
+        };
+        let mut m = Map::new();
+        m.insert("root_margin_mean".into(), json!(9.0));
+        m.insert("root_margin_sq_mean".into(), json!(90.0));
+        apply_teacher_label(&mut m, label(None));
+        assert!(m.get("root_margin_mean").is_none() && m.get("root_margin_sq_mean").is_none());
+        assert_eq!(m["root_win_p"], json!(0.55));
+        apply_teacher_label(&mut m, label(Some((-3.5, 20.25))));
+        assert_eq!(m["root_margin_mean"], json!(-3.5));
+        assert_eq!(m["root_margin_sq_mean"], json!(20.25));
+        let mut fresh = Map::new();
+        set_root_margin_fields(&mut fresh, None);
+        assert!(fresh.is_empty(), "ohne Momente kein Feld");
     }
 }
 

@@ -569,6 +569,13 @@ struct MarginHead {
     /// A1 (par.4k): Bloecke R1..R4 (`margin_round_heads.<r>`); ein Blatt in Runde
     /// r = 1..4 liest Block r, sonst den Hauptausgang. `None` = keine Bloecke.
     round_blocks: Option<Vec<Head2>>,
+    /// `true`, wenn der Graph die Ausgaenge `value_m1` UND `value_m2` traegt
+    /// (`PREREG_entity_shared_base_towers.md` par.5d): dann rechnet
+    /// `margin_forward` zusaetzlich E[x] und E[x^2] derselben Verteilung, die
+    /// `value_p` liest. Der Schalter ist der Ausgangsname im ONNX, wie bei tract
+    /// (`net::output_core_indices`); jedes Bestandsnetz hat `false` und rechnet
+    /// bitgleich wie vorher.
+    moments: bool,
 }
 
 /// Wertgroessen des Margin-Kopfs je Stichprobe (Namen wie die ONNX-Ausgaenge).
@@ -583,6 +590,10 @@ pub struct MarginValues {
     pub value_eu_main: f32,
     /// Gelesener Block (1..4) oder `None` = Hauptausgang.
     pub round_block: Option<u8>,
+    /// (`value_m1`, `value_m2`) = (E[x], E[x^2]) derselben Logits wie `value_p`,
+    /// x = k + m_now * r in Punkten aus Sicht des Ziehenden. Nur gesetzt, wenn
+    /// der Graph beide Ausgaenge traegt (`MarginHead::moments`).
+    pub moments: Option<(f32, f32)>,
 }
 
 /// Ausgaenge einer Stichprobe (Vertrag wie `net.rs`: moon/ownership fehlen).
@@ -1025,7 +1036,14 @@ impl MarginHead {
             }
             None
         };
-        Ok(MarginHead { k_values, residual, leaf, round_blocks })
+        // par.5d: Momente nur als Paar (wie `net::output_core_indices`).
+        let has = |name: &str| g.outputs.iter().any(|o| o == name);
+        let moments = match (has("value_m1"), has("value_m2")) {
+            (false, false) => false,
+            (true, true) => true,
+            _ => return Err("Margin-Kopf: Ausgang `value_m1` oder `value_m2` allein -- beide oder keiner".into()),
+        };
+        Ok(MarginHead { k_values, residual, leaf, round_blocks, moments })
     }
 }
 
@@ -1076,6 +1094,26 @@ fn margin_values(logits: &[f32], k_values: &[f32], m_now: f32, residual: f32) ->
         sum_eu += e * (1.0 / (1.0 + (-(x * MARGIN_UTILITY_K)).exp()));
     }
     (sum_p / total, sum_eu / total)
+}
+
+/// (E[x], E[x^2]) aus denselben Logits und Bereichswerten wie [`margin_values`]
+/// (x_k = k + m_now * r, Softmax wie dort). Eigene Funktion, damit
+/// `margin_values` und damit `value`/`value_p` jedes Bestandsnetzes bitgleich
+/// bleiben (par.5d, Form-Feld).
+fn margin_moments(logits: &[f32], k_values: &[f32], m_now: f32, residual: f32) -> (f32, f32) {
+    let mx = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let mut total = 0.0f32;
+    let mut sum_m1 = 0.0f32;
+    let mut sum_m2 = 0.0f32;
+    let shift = m_now * residual;
+    for (&l, &k) in logits.iter().zip(k_values.iter()) {
+        let e = (l - mx).exp();
+        total += e;
+        let x = k + shift;
+        sum_m1 += e * x;
+        sum_m2 += e * x * x;
+    }
+    (sum_m1 / total, sum_m2 / total)
 }
 
 impl EntityNet {
@@ -1736,6 +1774,16 @@ impl EntityNet {
                     Some(_) => margin_values(&block_logits[s * k..(s + 1) * k], &m.k_values, m_now, m.residual),
                     None => (p_main, eu_main),
                 };
+                // par.5d: Momente aus genau den Logits, die `value_p` liest (A1:
+                // Block der Runde, sonst Hauptausgang). Ohne die Ausgaenge im
+                // Graphen keine Rechnung.
+                let moments = m.moments.then(|| {
+                    let leaf_logits = match block_of_row[s] {
+                        Some(_) => &block_logits[s * k..(s + 1) * k],
+                        None => main,
+                    };
+                    margin_moments(leaf_logits, &m.k_values, m_now, m.residual)
+                });
                 let v = match m.leaf {
                     MarginLeaf::P => p_leaf,
                     MarginLeaf::Eu => eu_leaf,
@@ -1748,6 +1796,7 @@ impl EntityNet {
                         value_p_main: p_main,
                         value_eu_main: eu_main,
                         round_block: block_of_row[s],
+                        moments,
                     },
                 )
             })
@@ -1940,6 +1989,72 @@ mod tests {
         assert!((vp - 0.5 * 0.5).abs() < 1e-6, "{vp}");
         let want_eu: f32 = p.iter().zip(k.iter()).map(|(p, x)| p * sig(*x - 1.0)).sum();
         assert!((veu - want_eu).abs() < 1e-6);
+    }
+
+    /// par.5d: E[x] und E[x^2] mit denselben x_k wie `margin_values` (Endmargin-
+    /// und Rest-Kopf), von Hand nachgerechnet.
+    #[test]
+    fn margin_moments_match_hand_computation() {
+        let k = [-1.0f32, 0.0, 1.0];
+        let p = [0.2f32, 0.3, 0.5];
+        let logits: Vec<f32> = p.iter().map(|v| v.ln() + 3.0).collect();
+        // Endmargin-Kopf (r = 0): x = k, m_now wirkt nicht.
+        let (m1, m2) = margin_moments(&logits, &k, 7.0, 0.0);
+        assert!((m1 - 0.3).abs() < 1e-6, "{m1}");
+        assert!((m2 - 0.7).abs() < 1e-6, "{m2}");
+        // Rest-Kopf (r = 1): x = m_now + k = 9, 10, 11.
+        let (m1, m2) = margin_moments(&logits, &k, 10.0, 1.0);
+        assert!((m1 - (0.2 * 9.0 + 0.3 * 10.0 + 0.5 * 11.0)).abs() < 1e-5, "{m1}");
+        assert!((m2 - (0.2 * 81.0 + 0.3 * 100.0 + 0.5 * 121.0)).abs() < 1e-4, "{m2}");
+    }
+
+    /// par.5d: mit `moments` traegt jede Zeile (E[x], E[x^2]) der Logits, die
+    /// `value_p` liest; alle uebrigen Ausgaben bleiben BITGLEICH zum Lauf ohne
+    /// Momente (Bestandsnetz). Gleiches Netz wie
+    /// `towers_margin_blocks_read_the_value_tower` (Bloecke R1..R4 plus Hauptausgang).
+    #[test]
+    fn margin_moments_leave_other_outputs_bit_identical() {
+        let flat_in = 150;
+        let single = synthetic_entity_net_with_flat(0x70e5_0101, flat_in);
+        let k_bins = 5;
+        let mut t = towers_from(&single, 0x70e5_0102, 5, k_bins);
+        let mut s = 0x70e5_0103u64;
+        t.value_kind = ValueKind::Margin;
+        t.margin = Some(MarginHead {
+            k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
+            residual: 1.0,
+            leaf: MarginLeaf::P,
+            round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
+            moments: false,
+        });
+        let mut with = t.clone();
+        with.margin.as_mut().unwrap().moments = true;
+        let rounds = [1u32, 2, 3, 4, 5, 0];
+        let (planes, flats) = towers_rows(0x70e5_0105, rounds.len(), flat_in, &rounds);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let base = t.forward(&pr, &fr);
+        let got = with.forward(&pr, &fr);
+        for i in 0..rounds.len() {
+            let (mb, mg) = (base[i].margin.unwrap(), got[i].margin.unwrap());
+            assert_eq!(mb.moments, None, "Zeile {i}: ohne Ausgaenge keine Momente");
+            let (m1, m2) = mg.moments.expect("Momente");
+            assert_eq!(MarginValues { moments: None, ..mg }, mb, "Zeile {i}: Wertgroessen bitgleich");
+            assert_eq!(got[i].value.to_bits(), base[i].value.to_bits(), "Zeile {i}: value bitgleich");
+            assert_eq!(got[i].policy, base[i].policy);
+            assert_eq!(got[i].points.to_bits(), base[i].points.to_bits());
+            // Varianz nicht negativ; E[x] liegt im Wertebereich m_now + [-2, 2].
+            assert!(m2 + 1e-4 >= m1 * m1, "Zeile {i}: E[x^2] {m2} < E[x]^2 {}", m1 * m1);
+            let m_now = margin_now_from_flat(fr[i], flat_in);
+            assert!(m1 >= m_now - 2.0 - 1e-4 && m1 <= m_now + 2.0 + 1e-4, "Zeile {i}: E[x] {m1}, m_now {m_now}");
+            // V_P = P(x > 0) + 0,5 P(x = 0) und E[x] aus derselben Verteilung: bei
+            // x_k alle > 0 ist V_P = 1 und E[x] > 0, bei allen < 0 umgekehrt.
+            if m_now - 2.0 > 0.0 {
+                assert!(m1 > 0.0 && (mg.value_p - 1.0).abs() < 1e-6);
+            } else if m_now + 2.0 < 0.0 {
+                assert!(m1 < 0.0 && mg.value_p.abs() < 1e-6);
+            }
+        }
     }
 
     #[test]
@@ -2366,6 +2481,7 @@ mod tests {
             residual: 1.0,
             leaf: MarginLeaf::Eu,
             round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
+            moments: false,
         });
         let vref = value_reference(&t, 0x70e5_0104);
         let rounds = [1u32, 2, 3, 4, 5, 0];

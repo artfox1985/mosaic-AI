@@ -954,9 +954,14 @@ pub(crate) fn native_rows_for(
             let opp = if has_opp { vec![o.opp_points.unwrap_or(0.0)] } else { Vec::new() };
             // Margin-Kopf: Zeile `[value, value_p]` wie im tract-Pfad
             // (`CoreOutputs::read` mit `value_p`); die Lade-Selbstpruefung
-            // vergleicht beide Laengen und bricht bei Uneinigkeit ab.
+            // vergleicht beide Laengen und bricht bei Uneinigkeit ab. Mit den
+            // Graph-Ausgaengen `value_m1`/`value_m2` (par.5d) zusaetzlich
+            // `[.., value_m1, value_m2]`.
             let value = match o.margin {
-                Some(m) => vec![o.value, m.value_p],
+                Some(m) => match m.moments {
+                    Some((m1, m2)) => vec![o.value, m.value_p, m1, m2],
+                    None => vec![o.value, m.value_p],
+                },
                 None => vec![o.value],
             };
             (o.policy, value, Vec::new(), vec![o.points], opp, Vec::new())
@@ -1086,18 +1091,27 @@ fn build_entity_native(
 
 /// Maximale absolute Abweichung ueber policy, value, points, opp_points zweier
 /// Zeilenlisten (NaN zaehlt als unendlich).
+///
+/// Ausnahme (par.5d): die Margin-Momente auf den Plaetzen 2 und 3 der
+/// `value`-Zeile (`value_m1`, `value_m2`, in Punkten bzw. Punkten^2, Betrag bis
+/// in die Tausende) gehen RELATIV ein, `|p - q| / max(1, |p|)`; absolut waere
+/// die f32-Rundung allein schon ueber der Toleranz der Selbstpruefung. Zeilen
+/// ohne Momente (jedes Bestandsnetz, hoechstens zwei Werte) rechnen unveraendert.
 pub(crate) fn max_abs_diff_rows(a: &[ExRow], b: &[ExRow]) -> f32 {
     let mut worst = 0.0f32;
     if a.len() != b.len() {
         return f32::INFINITY;
     }
     for (x, y) in a.iter().zip(b.iter()) {
-        for (u, v) in [(&x.0, &y.0), (&x.1, &y.1), (&x.3, &y.3), (&x.4, &y.4)] {
+        for (slot, (u, v)) in [(&x.0, &y.0), (&x.1, &y.1), (&x.3, &y.3), (&x.4, &y.4)].into_iter().enumerate() {
             if u.len() != v.len() {
                 return f32::INFINITY;
             }
-            for (p, q) in u.iter().zip(v.iter()) {
-                let d = (p - q).abs();
+            for (j, (p, q)) in u.iter().zip(v.iter()).enumerate() {
+                let mut d = (p - q).abs();
+                if slot == 1 && j >= 2 {
+                    d /= p.abs().max(1.0);
+                }
                 worst = if d.is_nan() { f32::INFINITY } else { worst.max(d) };
             }
         }
@@ -1214,16 +1228,30 @@ pub(crate) struct CoreOutputs {
     /// Suchwerts lesen weiter `value[0]`, nur der zweite Wurzelwert liest
     /// [`value_p_of`].
     pub(crate) value_p: Option<usize>,
+    /// Zusatzausgaenge `value_m1` = E[x] und `value_m2` = E[x^2] der
+    /// Margin-Verteilung des Blatts (x = Endmargin in Punkten aus Sicht des
+    /// Ziehenden; `PREREG_entity_shared_base_towers.md` par.5d, "BAUFORM des
+    /// Record-Felds"). Nur GEMEINSAM und nur zusammen mit `value_p` gueltig
+    /// ([`output_core_indices`] prueft das beim Laden). Sind sie da, traegt die
+    /// `value`-Zeile vier Werte `[value, value_p, value_m1, value_m2]` (siehe
+    /// [`interleave_value_p_moments`]); Leser: [`value_moments_of`]. `value[0]`
+    /// und [`value_p_of`] lesen unveraendert dieselben Stellen.
+    pub(crate) value_moments: Option<(usize, usize)>,
 }
 
 impl CoreOutputs {
     /// Die vier Kernausgaenge eines Laufs, `moon` LEER, wenn der Kopf fehlt.
-    /// Mit `value_p` sind die `value`-Werte zeilenweise mit ihm verschraenkt.
+    /// Mit `value_p` sind die `value`-Werte zeilenweise mit ihm verschraenkt,
+    /// mit `value_moments` zusaetzlich mit E[x] und E[x^2].
     fn read(&self, out: &TVec<TValue>) -> TractResult<(Vec<f32>, Vec<f32>, Vec<f32>, Vec<f32>)> {
         let value = read_head(out, self.value)?;
-        let value = match self.value_p {
-            None => value,
-            Some(i) => interleave_value_p(value, read_head(out, i)?).map_err(TractError::msg)?,
+        let value = match (self.value_p, self.value_moments) {
+            (None, _) => value,
+            (Some(i), None) => interleave_value_p(value, read_head(out, i)?).map_err(TractError::msg)?,
+            (Some(i), Some((i1, i2))) => {
+                interleave_value_p_moments(value, read_head(out, i)?, read_head(out, i1)?, read_head(out, i2)?)
+                    .map_err(TractError::msg)?
+            }
         };
         Ok((
             read_head(out, self.policy)?,
@@ -1254,6 +1282,45 @@ pub(crate) fn interleave_value_p(value: Vec<f32>, value_p: Vec<f32>) -> Result<V
 /// `None` bei jedem anderen Netz (Zeile `[value]`).
 pub(crate) fn value_p_of(value_row: &[f32]) -> Option<f32> {
     value_row.get(1).copied()
+}
+
+/// Wie [`interleave_value_p`], zusaetzlich mit den Margin-Momenten `value_m1`
+/// (E[x]) und `value_m2` (E[x^2]): `[v0, p0, a0, b0, v1, p1, a1, b1, ...]`,
+/// damit die Zeilen-Splitter je Zeile `[v_i, p_i, a_i, b_i]` liefern. Alle vier
+/// Ausgaenge muessen gleich lang sein (kein stilles Abschneiden).
+pub(crate) fn interleave_value_p_moments(
+    value: Vec<f32>,
+    value_p: Vec<f32>,
+    value_m1: Vec<f32>,
+    value_m2: Vec<f32>,
+) -> Result<Vec<f32>, String> {
+    let n = value.len();
+    if value_p.len() != n || value_m1.len() != n || value_m2.len() != n {
+        return Err(format!(
+            "value/value_p/value_m1/value_m2: {}/{}/{}/{} Werte -- erwartet je Zeile genau einen Wert in allen vier",
+            n,
+            value_p.len(),
+            value_m1.len(),
+            value_m2.len()
+        ));
+    }
+    let mut out = Vec::with_capacity(4 * n);
+    for i in 0..n {
+        out.extend_from_slice(&[value[i], value_p[i], value_m1[i], value_m2[i]]);
+    }
+    Ok(out)
+}
+
+/// (E[x], E[x^2]) der Margin-Verteilung einer `value`-Zeile, wenn das Netz die
+/// Zusatzausgaenge `value_m1`/`value_m2` hat (Zeile `[value, value_p,
+/// value_m1, value_m2]`, siehe [`CoreOutputs::value_moments`]); `None` bei
+/// jeder kuerzeren Zeile. x = Endmargin in Punkten aus Sicht des am Blatt
+/// Ziehenden.
+pub(crate) fn value_moments_of(value_row: &[f32]) -> Option<(f32, f32)> {
+    match value_row {
+        [_, _, m1, m2, ..] => Some((*m1, *m2)),
+        _ => None,
+    }
 }
 
 /// Einen Pflicht-Ausgang lesen; ein fehlender Index ist ein Fehler, kein Panic.
@@ -1290,7 +1357,7 @@ fn output_core_indices(names: &[Option<&str>]) -> Result<CoreOutputs, String> {
                 names.len()
             ));
         }
-        return Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None });
+        return Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None });
     }
     let find = |want: &str| names.iter().position(|n| *n == Some(want));
     let required = |want: &str| {
@@ -1298,14 +1365,36 @@ fn output_core_indices(names: &[Option<&str>]) -> Result<CoreOutputs, String> {
             format!("ONNX-Ausgang {want:?} fehlt (Pflicht: policy, value, points); vorhanden: {names:?}")
         })
     };
+    // Ast M V2: nur der exakte Name; `value_p_main` (A1-Kontrollausgang)
+    // ist ein anderer Ausgang.
+    let value_p = find("value_p");
+    // par.5d (Form-Feld): `value_m1`/`value_m2` nur per exaktem Namen, nur als
+    // Paar und nur mit `value_p` -- ein halber Satz ist ein Ladefehler, kein
+    // stilles Ignorieren.
+    let value_moments = match (find("value_m1"), find("value_m2")) {
+        (None, None) => None,
+        (Some(i1), Some(i2)) => {
+            if value_p.is_none() {
+                return Err(format!(
+                    "ONNX-Ausgaenge \"value_m1\"/\"value_m2\" ohne \"value_p\" -- die Momente gelten nur \
+                     zusammen mit value_p; vorhanden: {names:?}"
+                ));
+            }
+            Some((i1, i2))
+        }
+        _ => {
+            return Err(format!(
+                "ONNX-Ausgang \"value_m1\" oder \"value_m2\" allein -- beide oder keiner; vorhanden: {names:?}"
+            ));
+        }
+    };
     Ok(CoreOutputs {
         policy: required("policy")?,
         value: required("value")?,
         moon: find("moon"),
         points: required("points")?,
-        // Ast M V2: nur der exakte Name; `value_p_main` (A1-Kontrollausgang)
-        // ist ein anderer Ausgang.
-        value_p: find("value_p"),
+        value_p,
+        value_moments,
     })
 }
 
@@ -1893,7 +1982,7 @@ mod tests {
                          Some("ownership"), Some("value_wdl_logits"), Some("opp_points")];
         assert_eq!(
             output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None })
         );
     }
 
@@ -1905,7 +1994,7 @@ mod tests {
                          Some("value_wdl_logits"), Some("opp_points")];
         assert_eq!(
             output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2, value_p: None })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2, value_p: None, value_moments: None })
         );
     }
 
@@ -1921,7 +2010,7 @@ mod tests {
         let unnamed: Vec<Option<&str>> = vec![None, None, None, None, None];
         assert_eq!(
             output_core_indices(&unnamed),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None })
+            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None })
         );
         let too_short: Vec<Option<&str>> = vec![None, None, None];
         assert!(output_core_indices(&too_short).is_err());
@@ -1957,6 +2046,63 @@ mod tests {
         assert_eq!((a, b), (vec![0.2, 0.7], vec![-0.4, 0.1]));
         assert_eq!(value_p_of(&[0.2]), None, "Zeile ohne value_p");
         assert!(interleave_value_p(vec![0.2, 0.3], vec![0.7]).is_err());
+    }
+
+    /// par.5d (Form-Feld): `value_m1`/`value_m2` nur per exaktem Namen, nur als
+    /// Paar und nur mit `value_p`; ohne beide (jedes Bestandsnetz) `None`.
+    #[test]
+    fn output_core_indices_finds_value_moments_only_as_pair_with_value_p() {
+        let full = vec![Some("policy"), Some("value"), Some("points"), Some("margin_logits"),
+                        Some("value_p"), Some("value_eu"), Some("value_m1"), Some("value_m2")];
+        let c = output_core_indices(&full).unwrap();
+        assert_eq!((c.value_p, c.value_moments), (Some(4), Some((6, 7))));
+        // Reihenfolge der Ausgaenge egal, nur der Name zaehlt.
+        let swapped = vec![Some("value_m2"), Some("policy"), Some("value"), Some("points"),
+                           Some("value_m1"), Some("value_p")];
+        assert_eq!(output_core_indices(&swapped).unwrap().value_moments, Some((4, 0)));
+        // Bestand ohne Momente: None, value_p unberuehrt.
+        let margin = vec![Some("policy"), Some("value"), Some("points"), Some("value_p")];
+        assert_eq!(output_core_indices(&margin).unwrap().value_moments, None);
+        // Aehnliche Namen zaehlen nicht.
+        let similar = vec![Some("policy"), Some("value"), Some("points"), Some("value_p"),
+                           Some("value_m1_main"), Some("value_m2_main")];
+        assert_eq!(output_core_indices(&similar).unwrap().value_moments, None);
+        // Einer allein: Ladefehler.
+        let only_m1 = vec![Some("policy"), Some("value"), Some("points"), Some("value_p"), Some("value_m1")];
+        assert!(output_core_indices(&only_m1).is_err());
+        let only_m2 = vec![Some("policy"), Some("value"), Some("points"), Some("value_p"), Some("value_m2")];
+        assert!(output_core_indices(&only_m2).is_err());
+        // Paar ohne value_p: Ladefehler.
+        let no_p = vec![Some("policy"), Some("value"), Some("points"), Some("value_m1"), Some("value_m2")];
+        assert!(output_core_indices(&no_p).is_err());
+    }
+
+    /// Verschraenkung mit Momenten: je Zeile `[v, p, m1, m2]`; die Bestandsleser
+    /// `value[0]` und `value_p_of` lesen unveraendert, `value_moments_of` liest
+    /// die Plaetze 2 und 3 und gibt bei kuerzeren Zeilen `None`.
+    #[test]
+    fn interleave_value_p_moments_yields_rows_of_four() {
+        let flat = interleave_value_p_moments(
+            vec![0.2, -0.4],
+            vec![0.7, 0.1],
+            vec![3.5, -6.0],
+            vec![40.0, 52.0],
+        )
+        .unwrap();
+        assert_eq!(flat, vec![0.2, 0.7, 3.5, 40.0, -0.4, 0.1, -6.0, 52.0]);
+        let rows = split_batch_n(flat.clone(), 2);
+        assert_eq!(rows, vec![vec![0.2, 0.7, 3.5, 40.0], vec![-0.4, 0.1, -6.0, 52.0]]);
+        let (a, b) = split_batch2(flat);
+        assert_eq!(a, rows[0]);
+        assert_eq!(b, rows[1]);
+        assert_eq!(rows[1][0], -0.4);
+        assert_eq!(value_p_of(&rows[1]), Some(0.1));
+        assert_eq!(value_moments_of(&rows[1]), Some((-6.0, 52.0)));
+        assert_eq!(value_moments_of(&[0.2, 0.7]), None, "Zeile [value, value_p]");
+        assert_eq!(value_moments_of(&[0.2]), None, "Zeile [value]");
+        assert_eq!(value_moments_of(&[]), None);
+        assert!(interleave_value_p_moments(vec![0.2, 0.3], vec![0.7, 0.1], vec![1.0], vec![1.0, 2.0]).is_err());
+        assert!(interleave_value_p_moments(vec![0.2], vec![0.7], vec![1.0], vec![]).is_err());
     }
 
     #[test]
