@@ -559,10 +559,30 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
 
 | Arm | Aenderung gegen g2-b35 `_p2row` | Bau |
 |---|---|---|
-| g2-b47 | WEICHES Form-Ziel: die Zielmasse der Form wird als Glocke ueber die Nachbarbereiche verteilt (Gauss-CDF-Differenzen ueber die Bereichskanten wie beim points-Kopf, `train.py:263-270`), abgeschnitten und renormiert auf die realisierte SEITE, damit keine Masse ueber die Sieg-Grenze laeuft; Seiten-Term unveraendert. Breite 1,0 Punkte (`a`) und 3,0 Punkte (`b`) | `margin_dist.py` (Kreuzentropie gegen eine Zielverteilung statt gegen einen Index), Rezeptklassen; Kopf, Export, Blattwert unveraendert (HERLEITUNG) |
+| g2-b47 | WEICHES Form-Ziel: die Zielmasse der Form wird als Glocke ueber die Nachbarbereiche verteilt (Gauss-CDF-Differenzen ueber die Bereichskanten wie beim points-Kopf, `train.py:263-270`), abgeschnitten und renormiert auf die realisierte SEITE, damit keine Masse ueber die Sieg-Grenze laeuft; Seiten-Term unveraendert. Breite 1,0 Punkte (`a`) und 3,0 Punkte (`b`), dazu je Runde das 0,1-fache (`c`) und 0,25-fache (`d`) der Runden-Streuung (Absatz unten) | `margin_dist.py` (Kreuzentropie gegen eine Zielverteilung statt gegen einen Index), Rezeptklassen; Kopf, Export, Blattwert unveraendert (HERLEITUNG) |
 | g2-b48 | Runden 1 und 2 duenner: Stichprobenquote je Runde 0,0625 / 0,0625 / 0,25 / 0,25 / 0,25 (`a`) und 0,015625 / 0,015625 / 0,25 / 0,25 / 0,25 (`b`) statt gleichmaessig 0,25 | keiner (`margin_value_subsample_q_by_round`, `train.py:1755-1766`; ob der Pfad mit `towers_phase` 2 laeuft, ist UNGEPRUEFT), Rezeptklassen |
 | g2-b49 | FORM-Ziel aus einer zweiten Quelle statt allein vom Partie-Ende, als Mischung mu * Form(echtes Ende) + (1 - mu) * Form(Quelle). Quellen: `a` = Wert-Verteilung eines festen Lehrers (g2-b25sN Epoche 2) am SELBEN Zustand; `b` = dieselbe am ersten Zustand der FOLGENDEN Runde, um die bis dahin verbuchte Margin verschoben; `c` = Form aus der Suche selbst | `a`, `b`: Lehrer-Ausgaben als Cache-Feld, Mischung im Verlust (baut auf dem Pfad von g2-b47 auf); `c`: neues Record-Feld im Self-Play, s.u. |
 
+- **g2-b47 Stufen `c` und `d`: Glockenbreite je RUNDE (registriert 2026-12-05, VOR Bau und Lauf).** Nutzer:
+  *"Vielleicht laesst sich diese bekannte groessere Varianz rundenabhaengig in den value head integrieren"*, auf den
+  Vorschlag des Koordinators hin: *"Ja, ergaenzen"*.
+  - **Anlass (gemessen, kleine Stichprobe):** der Kopf selbst ist in fruehen Runden breiter; an der Probe des
+    Such-Felds (4 Partien, 593 Suchschritte, g2-b35s1 Phase 2 Epoche 1 bei 50 Sims,
+    `data/probe_margin_moments/moments_native1/`) betraegt die mittlere Streuung der Margin an der Wurzel in R1 bis
+    R5 19,2 / 18,3 / 17,0 / 14,4 / 10,8 Punkte (n = 132 / 147 / 119 / 115 / 80 Schritte). Das Ziel ist dagegen in
+    jeder Runde ein einzelner 1-Punkt-Bereich, relativ zur Unsicherheit in R1 also fast doppelt so scharf wie in R5.
+  - **Form:** wie `a` / `b` (Glocke auf die realisierte Seite beschnitten), aber Breite = f mal sigma_r, mit
+    f = 0,1 (`c`) und f = 0,25 (`d`). sigma_r ist die bedingte Streuung der Runde r: Wurzel aus dem mittleren
+    quadratischen Abstand der echten Endmargin vom Verteilungsmittel E[x] des Bezugsnetzes g2-b25sN Epoche 2,
+    je Runde auf dem Tessa-Val-Satz, Mittel der zwei Seeds. Die fuenf Werte werden VOR dem Training ausgezaehlt und
+    hier eingetragen; die Probe oben ist nur der Anlass, kein Eichwert.
+  - **Warum ein Anteil und nicht die volle Streuung (Herleitung):** eine Glocke von der Breite der Unsicherheit
+    selbst liesse den Kopf eine zu breite Verteilung lernen und verschoebe den Blattwert E[u], der aus der ganzen
+    Verteilung gerechnet wird. Pflicht-Kennzahl deshalb zusaetzlich: gelernte Streuung je Runde gegen g2-b38sN.
+  - **Abgrenzung:** kein Gewicht je Runde im Verlust. Das ist zweimal negativ gemessen (`mixqr` par.10.31,
+    `selfregrounds` par.10.32 in `PREREG_entity_value_target.md`); hier aendert sich nur die Form des Ziels, die
+    Rundenmischung des Verlusts bleibt.
+  - **Bau:** der von `a` / `b` plus eine Breite je Runde als Rezeptparameter (fuenf Werte).
 - **Die Zahlen sind Sweep-Punkte, keine Arbeitspunkte:** je Arm zwei Stufen fuer eine Richtung. Breite bei g2-b47:
   eine Bereichsbreite und drei (der points-Kopf steht auf 0,75 Bereichsbreiten, `config.py:157`). Quoten bei g2-b48:
   ein Viertel und ein Sechzehntel des Bestands; 0 laesst der Knopf nicht zu (`train.py:1763`). mu bei g2-b49 wird
