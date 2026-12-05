@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -132,3 +132,18 @@ A.3: mehr Wechselwirkungen als Antworten bei gleicher Rechenzeit). Stattdessen e
 4. **Paare, die einander beruehren**, bekommen die volle 2x2-Form wie g2 (Maske x Wertkopf-Nachtraining,
    `PREREG_entity_g2_value_head_retrain.md` par.3, Absatz 2x2-Diagnose): in g3 vorgemerkt Ast W x Ast U (beide beruehren die
    geratene Welt, par.3 "Kombination erst danach"); die Kombination ist dann die vierte Zelle, gelesen nach Nr. 3.
+
+## par.6 Form-Ziel des Wertkopfs aus der Suche (Nutzer 2026-12-05, vorgemerkt)
+
+Nutzer 2026-12-05: *"Ja bau es und notier den arm fuer g3."* Herkunft und Bauform:
+`PREREG_entity_shared_base_towers.md` par.5d, Arm g2-b49 Stufe `c`.
+
+- **Arm (Kennung bei der g3-Planung vergeben):** das Form-Ziel des Margin-Kopfs (Hoehe der Margin innerhalb der
+  Seite) kommt nicht mehr allein vom Partie-Ende, sondern als Mischung mit einer Glocke, deren Mittel und Streuung
+  die Suche des Erzeugers an der Wurzel hinterlaesst (Record-Felder `root_margin_mean`, `root_margin_sq_mean`).
+  Mischgewicht und Vergleichsarm werden vor dem Lauf festgelegt, nach dem Ergebnis von g2-b47 und g2-b49 `a` / `b`.
+- **PFLICHT VOR DER g3-ERZEUGUNG:** (1) das Wheel der Erzeugung traegt die Felder; (2) das Erzeuger-Netz ist mit
+  den Ausgaengen `value_m1` und `value_m2` exportiert; (3) ein Probe-Chunk wird geoeffnet und die zwei Felder
+  werden im Record GEZAEHLT, bevor die Erzeugung laeuft. Ohne (2) schreibt die Suche die Felder nicht, und der Arm
+  faellt eine Generation zurueck.
+- **Stand des Baus:** siehe par.5d dort.

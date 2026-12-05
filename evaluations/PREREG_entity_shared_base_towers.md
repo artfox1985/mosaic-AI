@@ -517,6 +517,28 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
   habe ich per grep in `engine/src/` nicht gefunden (kein Abwesenheitsbeleg). `c` braucht also ein neues Record-Feld
   und wirkt erst auf einem Korpus, der NACH dem Bau erzeugt wurde (fruehestens g3). `a` und `b` sind auf dem
   Bestand rechenbar und der Vorlauf dazu. Ob das Feld vor der g3-Erzeugung gebaut wird, ist ein Nutzer-Entscheid.
+- **BAUFORM des Record-Felds fuer `c` (Nutzer 2026-12-05: *"Ja bau es und notier den arm fuer g3."*; festgelegt
+  VOR dem Bau):** die Suche fuehrt heute schon einen zweiten Blattwert bis zur Wurzel mit (`value_p`, Zeile
+  `[value, value_p]`, `engine/src/net.rs:1205-1257`; Knotenfeld `win_p_leaf` / `win_p_sum`,
+  `engine/src/net_mcts.rs:3596-3605`, Backprop `net_mcts.rs:5726`; Record-Feld `root_win_p`,
+  `engine/src/self_play.rs:3996`). Das Form-Feld folgt genau diesem Weg mit ZWEI weiteren Blattwerten: `value_m1` =
+  E[x] und `value_m2` = E[x^2] der Margin-Verteilung des Blatts (x = Endmargin in Punkten aus Sicht des Ziehenden,
+  dieselbe Verteilung, die `value_p` liest). Zeile `[value, value_p, value_m1, value_m2]`; an der Wurzel das
+  Besuchsmittel, im Record `root_margin_mean` und `root_margin_sq_mean`. Perspektive: E[x] wechselt das Vorzeichen,
+  E[x^2] nicht. Reine Buchhaltung: keine Zugwahl, kein Policy-Ziel; ein Netz OHNE die zwei Ausgaenge (jedes
+  Bestandsnetz) behaelt Suche und Records bitgleich, die Felder fehlen dann.
+  - **Warum zwei Momente statt der ganzen Verteilung (Abwaegung des Koordinators):** die ganze Verteilung braeuchte
+    je Blatt K Werte im Auswertungs-Cache, eine Verschiebung je Blatt um die verbuchte Margin und einen eigenen
+    Pfad fuer Endknoten; die Momente gehen den vorhandenen Weg von `value_p` ohne neue Bauform. Verloren gehen
+    Schiefe und Mehrgipfligkeit. Das Ziel in g3 ist dann eine Glocke mit Mittel und Streuung AUS DER SUCHE, auf
+    die Bereiche gelegt wie bei g2-b47 und auf die Seite beschnitten; damit ist `c` von Haus aus die Kombination
+    mit dem weichen Ziel.
+  - **Zwei Teile:** (1) Rust (Leser, Suche, Records, native Inferenz), jetzt; (2) Python (Export der zwei Ausgaenge,
+    Cache-Feld im Korpus-Leser) und der Wheel-Einbau erst NACH der laufenden Phase-2-Reihe, weil sie `train.py`,
+    `engine/py/` und das Wheel bei jedem Schritt neu laedt. Danach Anker-Invarianz und Paritaets-Fixture (ein
+    neues Record-Feld bricht deren Hash nur, wenn das Erzeuger-Netz die Ausgaenge traegt).
+  - **Bedingung fuer g3:** das ERZEUGER-Netz der g3-Partien muss mit den zwei Ausgaengen exportiert sein, sonst
+    traegt der Korpus das Feld nicht (`PREREG_entity_g3_window.md` par.6).
 - **Kombinierbarkeit (Herleitung):** weiches Ziel und Form-Ziel sind beides Zielverteilungen ueber dieselben
   Bereiche; ihre Mischung ist wieder eine Verteilung, der Verlust bleibt eine Kreuzentropie. Der Bau von g2-b47
   (Verlust gegen eine Verteilung) ist die Voraussetzung fuer g2-b49; die Kombination ist ein Rezept-Schalter, kein
