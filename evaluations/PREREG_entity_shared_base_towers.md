@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, danach Verfall; Arena g2-b41 gegen g2-b28 VERLOREN (gepoolt -2,00 Punkte, z -2,55, 80 Bloecke); Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c) und Ziel-Arme g2-b47 bis g2-b49 (par.5d) registriert; Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47 bis g2-b49 (par.5d), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -306,6 +306,63 @@ auswendig lernen minimieren?"*, auf den Vorschlag des Koordinators hin: *"Ja mac
     mit `--load`, Bericht des Subagenten); A1 bleibt ein Nachtrainings-Schritt wie bei den anderen Armen.
   - **Neu als Pflicht in Phase 2:** der `points`-Kopf muss aus dem geladenen Stand kommen (auch bei `copy`).
   - UNGEPRUEFT: ob tract ein Netz mit schmalem Wert-Turm laedt.
+
+**ERGEBNIS g2-b36, g2-b37, g2-b38 (2026-12-05; Koordinator): der schmale Turm verfaellt weniger, wird aber am
+besten Stand nicht besser. Hypothese fuer g2-b38 (128) GESTUETZT, fuer g2-b37 (256) nach Wortlaut nicht.**
+- **Laeufe:** Reihe `tools/chains/entity_g2_b35_phase2_series.ps1 -BaseEpoch 8`, je Arm 2 Seeds, 8 Epochen;
+  Auswertung `tools/chains/entity_g2_b36_width_readout.ps1` (901 s auf der GPU, 22 Aufrufe von
+  `checkpoint_val_eval.py`). Artefakte `towers_width_pairs_s{1,2}_ep{1,2,8}.json` (Teil A) und
+  `train_val_brier_towers_<version>_{val,train}.json` (Teil B), dazu `towers_val_eval_g2-b3{6,7,8}s{1,2}.json`.
+- **Teil A, gepaart gegen g2-b36sN an derselben Epoche** (Tessa-Val-Satz, 150 Dateien, 302.995 Wert-Zeilen; Brier
+  je Zustand, Bezug minus Arm, positiv = Arm besser; `*` = KI 95 Prozent aus 1000 Datei-Ziehungen ohne Null), je
+  Zelle R3 / R4 / R5:
+
+| Arm | Seed | Epoche 1 | Epoche 2 | Epoche 8 |
+|---|---|---|---|---|
+| g2-b35 `_p2row` (warm) | 1 | +0,0002 / +0,0004 / +0,0007 | -0,0009 / +0,0009 / +0,0002 | +0,0002 / +0,0008 / +0,0013 |
+| g2-b35 `_p2row` (warm) | 2 | +0,0003 / +0,0005 / +0,0017* | -0,0014 / -0,0004 / +0,0011 | -0,0004 / +0,0012 / +0,0013 |
+| g2-b37 (256) | 1 | -0,0005 / -0,0015* / -0,0022* | -0,0006 / +0,0006 / +0,0009 | +0,0027 / +0,0002 / +0,0023 |
+| g2-b37 (256) | 2 | -0,0017* / -0,0008 / -0,0026* | +0,0007 / +0,0012 / -0,0005 | +0,0026 / +0,0064* / +0,0043* |
+| g2-b38 (128) | 1 | -0,0000 / -0,0015 / -0,0038* | +0,0021 / +0,0034* / +0,0013 | +0,0074* / +0,0073* / +0,0076* |
+| g2-b38 (128) | 2 | -0,0007 / -0,0020* / -0,0035* | +0,0028* / +0,0018 / +0,0000 | +0,0041 / +0,0116* / +0,0094* |
+
+- **Bester Stand gegen besten Stand** (R3-R5 gemittelt, gegen g2-b25sN Epoche 2 gelesen): g2-b36 und g2-b37
+  Epoche 1, g2-b38 Epoche 2 in beiden Seeds. g2-b38 Epoche 2 gegen g2-b36 Epoche 1: Seed 1 -0,0011 / -0,0010 /
+  -0,0002, Seed 2 -0,0011 / -0,0017 / +0,0002, keine Runde signifikant: nicht "schlechter". In R1 / R2 dabei Seed 1
+  -0,0019* / -0,0025*, Seed 2 -0,0010 / -0,0016. g2-b37 Epoche 1 gegen g2-b36 Epoche 1: in beiden Seeds zwei von
+  drei Runden signifikant schlechter (Tabelle), also "schlechter" nach par.6 Punkt 2.
+- **Verfall** (Brier Epoche 8 minus bester Stand, je Lauf gegen g2-b25sN Epoche 2 gelesen, R3 / R4 / R5): g2-b36
+  0,0184 / 0,0195 / 0,0135 (Seed 1) und 0,0176 / 0,0223 / 0,0143 (Seed 2); g2-b37 0,0152 / 0,0178 / 0,0090 und
+  0,0132 / 0,0151 / 0,0074; g2-b38 0,0099 / 0,0111 / 0,0057 und 0,0124 / 0,0090 / 0,0051. Monoton mit der Breite,
+  in beiden Seeds, bei 128 rund die Haelfte von 512.
+- **Teil B, Train/Val-Luecke** (40 Val-Dateien der Laeufe, 82.413 Zustaende, gegen 40 Trainingsdateien, 82.584
+  Zustaende; Brier ueber alle Runden, Val / Train / Luecke; ohne KI auf der Luecke):
+
+| Arm | Seed | Epoche 1 | Epoche 2 | Epoche 8 |
+|---|---|---|---|---|
+| g2-b35 `_p2row` | 1 | 0,1854 / 0,1824 / +0,0031 | 0,1890 / 0,1741 / +0,0149 | 0,1997 / 0,1514 / +0,0483 |
+| g2-b36 | 1 | 0,1856 / 0,1856 / -0,0000 | 0,1894 / 0,1742 / +0,0153 | 0,1998 / 0,1520 / +0,0478 |
+| g2-b37 | 1 | 0,1848 / 0,1866 / -0,0018 | 0,1870 / 0,1797 / +0,0074 | 0,1990 / 0,1618 / +0,0372 |
+| g2-b38 | 1 | 0,1862 / 0,1882 / -0,0020 | 0,1864 / 0,1825 / +0,0039 | 0,1996 / 0,1705 / +0,0291 |
+| g2-b35 `_p2row` | 2 | 0,1859 / 0,1812 / +0,0046 | 0,1886 / 0,1737 / +0,0150 | 0,2002 / 0,1519 / +0,0483 |
+| g2-b36 | 2 | 0,1873 / 0,1846 / +0,0027 | 0,1924 / 0,1758 / +0,0166 | 0,2043 / 0,1535 / +0,0508 |
+| g2-b37 | 2 | 0,1876 / 0,1873 / +0,0004 | 0,1894 / 0,1785 / +0,0109 | 0,2004 / 0,1598 / +0,0406 |
+| g2-b38 | 2 | 0,1861 / 0,1880 / -0,0019 | 0,1869 / 0,1827 / +0,0042 | 0,1987 / 0,1692 / +0,0295 |
+
+- **Lesung nach der Regel oben:** g2-b38 verkleinert in beiden Seeds Luecke (0,029 gegen 0,048 / 0,051) und
+  Verfall und ist am besten Stand nicht "schlechter": gestuetzt. g2-b37 verkleinert beides ebenfalls, ist aber an
+  Epoche 1 "schlechter" als g2-b36. Der Start (g2-b36 gegen `_p2row`) aendert nichts: 17 von 18 Zellen ohne
+  Signifikanz.
+- **Was NICHT erreicht ist:** das Niveau. Auf dem eigenen Val-Split endet jeder Arm an Epoche 8 bei 0,199 bis
+  0,204, und der Val-Brier an Epoche 1 ist ueber alle Breiten gleich (0,185 bis 0,188). Der schmale Turm lernt die
+  Trainingspartien LANGSAMER auswendig (Train-Brier Epoche 8: 0,152 / 0,160 / 0,170), er generalisiert nicht
+  besser. Gegen g2-b25sN Epoche 2 bleibt jeder Arm an jedem Stand in R3-R5 im Minus.
+- **Arena:** nach der Regel waere g2-b38 zugelassen. Nicht angesetzt (Abwaegung des Koordinators): am besten Stand
+  ist g2-b38 von g2-b36 und damit von g2-b35 `_p2row` Epoche 1 nicht unterscheidbar, und dieser Stand hat als
+  g2-b41 verloren. Der Gewinn der Breite liegt im Halten ueber die Epochen; er zaehlt in den Armen, in denen der
+  Turm laenger lernen muss (g2-b44, g2-b46).
+- **OFFEN (Nutzer-Entscheid):** ob die Folgearme aus par.5c und par.5d auf Breite 128 (Bezug g2-b38) statt 512
+  (Bezug g2-b35 `_p2row`) laufen. Bis dahin gilt die registrierte Form (512 warm).
 
 **g2-b11 in der Tuerme-Bauform: kleinerer Wertkopf (Nutzer 2026-12-04: *"Ich denk wir haben auch noch einen ast
 registriert fuer einen kleineren value head. Nummer kannst dann weiter verwenden fuer den vergleich in der 2 tuerme
