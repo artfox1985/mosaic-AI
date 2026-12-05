@@ -177,6 +177,19 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
     einem Rundungsabstand haengt und das Vorzeichen in allen sechs Zellen negativ ist.
     Laufzeiten Training 2.062,1 s und 2.033,7 s (8 Epochen, 6 Threads, cuda, ohne Nebenlast), Auswertung 122,2 s
     und 121,6 s.
+  - **STUFE 2, FESTLEGUNG VOR DEM LAUF 2026-12-05 (Koordinator): g2-b41 = g2-b35sN Phase 2 Epoche 1 plus A1.**
+    Der Gegner g2-b28sN traegt die A1-Rundenbloecke (g2-b25sN Epoche 2 plus A1) und spielt mit dem Blatt `eu`; ohne
+    A1 auf der Tuerme-Seite waere die Arena um genau diesen Schritt vermengt. Darum bekommt der Arena-Stand eine
+    eigene Kennung: `g2-b41sN` = `g2-b35sN_p2row_ep1` nach `tools/probes/round_block_probe.py` (Rezept
+    `models/entity_g2_b35.recipe.json`, Klasse `phase2_row`, Trainingsliste `data/window_entity_g2_train.txt`, Val
+    Tessa-Val-Satz, sonst die Voreinstellungen wie bei g2-b28), Export `tools/export_towers_onnx.py
+    --margin-leaf-mode eu`, Paritaet `tools/probes/towers_parity.py --leaf eu`, Spec = Kopie von
+    `models/g2-b28sN.spec.json`. Arena je Seed: A = g2-b28sN, B = g2-b41sN, feste 200 Paare, @400, c_puct 1,5,
+    Blockgroesse 5, h1 0,65, Basis-Seed 20263101, tract auf beiden Seiten, `--board-calls parallel`.
+    Entscheidungsmetrik wie par.6 Stufe 2: gepoolte Margin B minus A ueber 80 Bloecke, z >= 2 traegt, z <= -2
+    verliert; je Runde und mit den sechs Standard-Kennzahlen berichtet. Die Arenen laufen auf der CPU neben den
+    Trainings der Breiten-Arme, ihre Laufzeiten sind GEBREMST. UNGEPRUEFT vor dem Lauf: ob die A1-Sonde einen
+    Tuerme-Stand der Phase 2 annimmt (der Pfad ist geschrieben, `round_block_probe.py:295`, nie ausgefuehrt).
   - **Festlegungen des Subagenten, nicht vom Nutzer entschieden:** Phase 2 mit 8 Epochen (wie g2-b25, siehe den
     Entscheid darueber); Phase 1
     mit Wertgewicht 0 (S3 ruht bis auf die BatchNorm-Laufstatistik der Wert-Fusion, HERLEITUNG); `--weight-average`
