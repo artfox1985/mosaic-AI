@@ -3,7 +3,8 @@ nach ONNX fuer die tract-Inferenz der Engine.
 
 Ein Graph mit den ueblichen Eingaengen `planes` und `state` und den Ausgaengen von
 `MosaicEntityTowersNet.output_names()`: policy, value, points, [points_dist],
-[value_wdl_logits], beim Margin-Kopf margin_logits/value_p/value_eu, bei A1 die Rundenausgaenge;
+[value_wdl_logits], beim Margin-Kopf margin_logits/value_p/value_eu, bei A1 die Rundenausgaenge,
+mit `--margin-moments` (par.5d) zuletzt value_m1/value_m2;
 KEIN `opp_points`, kein `moon`. Die Engine liest alle Ausgaenge per Name
 (`engine/src/net.rs` `output_core_indices`: policy, value, points Pflicht; `opp_points` optional,
 `detect_opp_head` gibt dann None).
@@ -42,8 +43,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "engine" / "py"))
 
-from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _export_2d_graph,  # noqa: E402
-                         load_state_checked)
+from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margin_moments,  # noqa: E402
+                         _export_2d_graph, load_state_checked)
 from neural_net import (checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_architecture_from_checkpoint, entity_hparams_from_state,
                         input_rescale_from_checkpoint, ENTITY_ARCHITECTURE_TOWERS)
@@ -137,10 +138,13 @@ def sha256(path: Path) -> str:
 
 
 def export(version: str, opset: int = 13, allow_partial_load: bool = False,
-           margin_leaf_mode: str | None = None) -> Path:
-    """Signatur wie `export_onnx.export` (train.py ruft `export(version)`)."""
+           margin_leaf_mode: str | None = None, margin_moments: bool = False) -> Path:
+    """Signatur wie `export_onnx.export` (train.py ruft `export(version)`). `margin_moments`
+    (par.5d): Ausgaenge `value_m1`/`value_m2` anhaengen, Name `<version>_moments[_leaf<mode>]`;
+    Default aus = Export bitgleich zum Bestand."""
     model, hp, pth = load_towers_model(version, allow_partial_load)
-    out_version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
+    out_version = _apply_margin_moments(model, version, margin_moments)
+    out_version = _apply_margin_leaf_mode(model, out_version, margin_leaf_mode)
     wrapper = TowersExportWrapper(model).eval()
     out = _export_2d_graph(out_version, wrapper, hp["planes_channels"], hp["d_model"],
                            hp["entity_layers"], model.input_size, model.flat_branch[0].out_features,
@@ -159,6 +163,8 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
         "inferenzpfad": "nur tract (kein Initializer conv.pos, native Inferenz nicht anwendbar)",
         "onnx_sha256": sha256(out),
     }
+    if margin_moments:  # nur mit Schalter, die Herkunftsdatei des Bestands bleibt gleich
+        sources["margin_moments"] = "value_m1 = E[x], value_m2 = E[x^2] (par.5d)"
     side = out.with_name(out.name + ".sources.json")
     side.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Herkunft: {side}", flush=True)
@@ -174,10 +180,13 @@ def main() -> None:
                          "passt (betroffene Teile starten ZUFAELLIG). Fuer Tuerme-Netze nicht vorgesehen.")
     ap.add_argument("--margin-leaf-mode", choices=["p", "eu"], default=None,
                     help="Blattwert des Margin-Kopfs wie export_onnx.py --margin-leaf-mode")
+    ap.add_argument("--margin-moments", action="store_true",
+                    help="wie export_onnx.py --margin-moments: Ausgaenge value_m1/value_m2 anhaengen "
+                         "(par.5d), Name alphazero_<version>_moments[_leaf<mode>].onnx; Default aus")
     args = ap.parse_args()
     try:
         export(args.version, args.opset, allow_partial_load=args.allow_partial_load,
-               margin_leaf_mode=args.margin_leaf_mode)
+               margin_leaf_mode=args.margin_leaf_mode, margin_moments=args.margin_moments)
     except PartialLoadError as e:
         raise SystemExit(f"ABBRUCH: {e}")
 

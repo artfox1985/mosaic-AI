@@ -146,4 +146,6 @@ Nutzer 2026-12-05: *"Ja bau es und notier den arm fuer g3."* Herkunft und Baufor
   den Ausgaengen `value_m1` und `value_m2` exportiert; (3) ein Probe-Chunk wird geoeffnet und die zwei Felder
   werden im Record GEZAEHLT, bevor die Erzeugung laeuft. Ohne (2) schreibt die Suche die Felder nicht, und der Arm
   faellt eine Generation zurueck.
-- **Stand des Baus:** siehe par.5d dort.
+- **Stand des Baus (2026-12-05):** Suche, Records und Export sind gebaut und an einer Probe gezaehlt (par.5d dort).
+  Der Erzeuger wird mit `--margin-moments` exportiert (Dateiname traegt `_moments`). Offen fuer den Arm selbst: das
+  Cache-Feld im Korpus-Leser und der Verlust gegen die Glocke aus der Suche.

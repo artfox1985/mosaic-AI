@@ -21,6 +21,10 @@ Margin-Kopf den Auslese-Puffer `margin_leaf_mode` vor dem Export um (`value` = 2
 V = P(x > 0) bzw. 0,5 + E[u], neural_net.py `_margin_value`). Der Puffer waehlt nur die
 Auslesung, die Gewichte bleiben unberuehrt. Ausgabe dann unter
 models/alphazero_<version>_leaf<mode>.onnx, das Bestands-ONNX bleibt liegen.
+
+par.5d (PREREG_entity_shared_base_towers.md, Form-Feld): `--margin-moments` haengt beim
+Margin-Kopf die Ausgaenge `value_m1` = E[x] und `value_m2` = E[x^2] hinten an (Name
+alphazero_<version>_moments[_leaf<mode>].onnx). Ohne den Schalter bleibt der Export bitgleich.
 """
 import sys
 import argparse
@@ -94,7 +98,7 @@ def load_state_checked(model, state: dict, allow_partial: bool, label: str) -> N
 
 
 def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = False,
-               margin_leaf_mode: str | None = None) -> Path:
+               margin_leaf_mode: str | None = None, margin_moments: bool = False) -> Path:
     """Task #11 Phase 2 (M2.1): 2D-Zweig (`Mosaic2DNet`) -- ZWEI ONNX-Graph-
     Inputs (`planes` [batch,76,6,6], `state` [batch,708]), Reihenfolge Planes
     ZUERST (muss zu `net.rs::InputLayout::PlanesPlusFlat`/`detect_layout`
@@ -127,6 +131,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
                                 policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
         load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
         model.eval()
+        version = _apply_margin_moments(model, version, margin_moments)
         version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
         return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                                 in_size, hs, opset)
@@ -144,6 +149,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.
     load_state_checked(model, state, allow_partial_load, f"{version} (2d)")
     model.eval()
+    version = _apply_margin_moments(model, version, margin_moments)
     version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
     return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                             in_size, hs, opset)
@@ -162,6 +168,20 @@ def _apply_margin_leaf_mode(model, version: str, margin_leaf_mode: str | None) -
     model.margin_leaf_mode.fill_(MARGIN_LEAF_MODES.index(margin_leaf_mode))
     print(f"🔁 Margin-Blattwert {old!r} -> {margin_leaf_mode!r} (nur Auslesung)")
     return f"{version}_leaf{margin_leaf_mode}"
+
+
+def _apply_margin_moments(model, version: str, margin_moments: bool) -> str:
+    """par.5d (Form-Feld, PREREG_entity_shared_base_towers.md): schaltet beim Margin-Kopf die zwei
+    Ausgaenge `value_m1`/`value_m2` (E[x], E[x^2] der Verteilung von `value_p`) fuer den Export
+    ein und gibt den Ausgabenamen mit Suffix `_moments` zurueck (vor einem `_leaf<mode>`).
+    False = Bestand (Name, Ausgaenge und Graph unveraendert). Netz ohne Margin-Kopf: Abbruch."""
+    if not margin_moments:
+        return version
+    if getattr(model, "value_head_variant", None) != "margin":
+        raise SystemExit(f"❌ {version}: kein Margin-Kopf, --margin-moments passt nicht.")
+    model.export_margin_moments = True  # Instanzattribut, das Klassen-Default bleibt False
+    print("🔁 Margin-Momente value_m1/value_m2 als Zusatzausgaenge (par.5d)")
+    return f"{version}_moments"
 
 
 def write_input_rescale_metadata(onnx_path: Path, model) -> bool:
@@ -238,7 +258,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
 
 
 def export(version: str, opset: int = 13, allow_partial_load: bool = False,
-           margin_leaf_mode: str | None = None) -> Path:
+           margin_leaf_mode: str | None = None, margin_moments: bool = False) -> Path:
     """`allow_partial_load` (Code-Review #18): Default False = ein Checkpoint,
     der nicht vollstaendig auf das Modell passt, wirft `PartialLoadError`
     statt mit Zufallskopf zu exportieren (siehe `load_state_checked`)."""
@@ -251,7 +271,7 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
     if encoder != "2d":
         raise SystemExit(f"❌ {pth.name} ist ein Flach-Checkpoint (MosaicNet) -- der flache "
                          f"Encoder ist seit K7 (2026-11-30) entfernt.")
-    return _export_2d(version, ckpt, opset, allow_partial_load, margin_leaf_mode)
+    return _export_2d(version, ckpt, opset, allow_partial_load, margin_leaf_mode, margin_moments)
 
 
 if __name__ == "__main__":
@@ -268,9 +288,14 @@ if __name__ == "__main__":
                     help="Margin-Kopf: Auslesung von `value` beim Export umstellen (p = P(x > 0), "
                          "eu = 0,5 + E[u]); Ausgabe alphazero_<version>_leaf<mode>.onnx. "
                          "Default: Bestand.")
+    ap.add_argument("--margin-moments", action="store_true",
+                    help="par.5d: Margin-Kopf zusaetzlich mit den Ausgaengen value_m1 = E[x] und "
+                         "value_m2 = E[x^2] (x = Endmargin in Punkten aus Sicht des Ziehenden); "
+                         "Ausgabe alphazero_<version>_moments[_leaf<mode>].onnx. Default aus: Export "
+                         "bitgleich zum Bestand.")
     args = ap.parse_args()
     try:
         export(args.version, args.opset, allow_partial_load=args.allow_partial_load,
-               margin_leaf_mode=args.margin_leaf_mode)
+               margin_leaf_mode=args.margin_leaf_mode, margin_moments=args.margin_moments)
     except PartialLoadError as e:
         raise SystemExit(f"❌ {e}")

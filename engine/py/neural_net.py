@@ -2011,6 +2011,13 @@ class Mosaic2DNet(nn.Module):
     # rufen `_add_round_blocks()` am Ende ihres eigenen Konstruktors.
     _defer_round_blocks = False
 
+    # par.5d (Form-Feld, PREREG_entity_shared_base_towers.md): Export-Schalter fuer die zwei
+    # Margin-Momente `value_m1` = E[x] und `value_m2` = E[x^2] (x = Endmargin in Punkten aus
+    # Sicht des Ziehenden, dieselbe Verteilung und x-Achse wie `value_p`). Klassenattribut,
+    # kein Puffer: steht nicht im state_dict; nur der Export setzt es je Instanz auf True.
+    # Aus (Default) = Ausgaenge, Graph und Training bitgleich zum Stand vor dem Schalter.
+    export_margin_moments = False
+
     def _add_round_blocks(self):
         """A1/A2 (par.4k): die vier Rundenbloecke und der Puffer `margin_round_mode`; bei
         "none" nichts (state_dict und Initialisierungsfolge wie vor dem Einbau)."""
@@ -2050,6 +2057,10 @@ class Mosaic2DNet(nn.Module):
             names.append("margin_round_logits")
         if self.margin_round_blocks == "leaf":
             names += ["margin_leaf_logits", "value_p_main", "value_eu_main"]
+        # par.5d: die zwei Momente ganz hinten, nur mit Schalter und nur beim Margin-Kopf
+        # (die Engine liest sie per exaktem Namen und nur zusammen mit `value_p`).
+        if self.export_margin_moments and self.value_head_variant == "margin":
+            names += ["value_m1", "value_m2"]
         return names
 
     def analyze_capacity(self, x_planes, x_flat):
@@ -2173,13 +2184,16 @@ class Mosaic2DNet(nn.Module):
             # Hauptausgang (sonst); `margin_logits` bleibt der Hauptausgang (sein
             # Trainingsziel), der Hauptausgang steht zusaetzlich als *_main im Netz.
             leaf_logits = self.margin_leaf_logits(value_raw, round_logits, x_flat)
-            value_out, margin_heads = self._margin_value(leaf_logits, x_flat)
+            # par.5d: Momente aus den Blatt-Logits (dieselben wie `value_p`), nicht vom Hauptausgang.
+            value_out, margin_heads = self._margin_value(leaf_logits, x_flat,
+                                                         with_moments=self.export_margin_moments)
             _, main_heads = self._margin_value(value_raw, x_flat)
             margin_heads.update({"margin_logits": value_raw, "margin_leaf_logits": leaf_logits,
                                  "value_p_main": main_heads["value_p"],
                                  "value_eu_main": main_heads["value_eu"]})
         elif self.value_head_variant == "margin":
-            value_out, margin_heads = self._margin_value(value_raw, x_flat)
+            value_out, margin_heads = self._margin_value(value_raw, x_flat,
+                                                         with_moments=self.export_margin_moments)
         else:
             value_out = value_raw
 
@@ -2261,14 +2275,19 @@ class Mosaic2DNet(nn.Module):
             opp = opp + torch.round(x_flat[:, off + 1:off + 2] * FLAT_SCORE_SCALE)
         return ego - opp
 
-    def _margin_value(self, logits, x_flat):
+    def _margin_value(self, logits, x_flat, with_moments=False):
         """Ast M (par.4j): aus den Logits je Bereich k die Siegwahrscheinlichkeit.
 
         x_k = m_now + k (Rest-Kopf) bzw. x_k = k (Endmargin-Kopf);
         V_P = Summe p_k (1[x_k > 0] + 0,5 1[x_k = 0]),
         V_EU = Summe p_k sigmoid(MARGIN_UTILITY_K x_k) = 0,5 + E[u(x)].
         `value` = 2 V - 1 mit V nach `margin_leaf_mode`, dieselbe Skala wie der
-        WDL-Kopf (`(v+1)/2` liest P(Sieg))."""
+        WDL-Kopf (`(v+1)/2` liest P(Sieg)).
+
+        par.5d (Form-Feld): mit `with_moments` zusaetzlich `value_m1` = Summe p_k x_k und
+        `value_m2` = Summe p_k x_k^2, [B, 1], auf DENSELBEN p_k und x_k. Die Randbereiche
+        zaehlen mit ihrem Bereichswert k wie bei V_P (Spiegel `engine/src/entity_infer.rs`
+        `margin_moments`). Ohne den Schalter entsteht kein zusaetzlicher Rechenschritt."""
         probs = torch.softmax(logits, dim=-1)
         ks = self.margin_k_range.to(probs.dtype).view(1, -1)
         m_now = self.margin_now_from_flat(x_flat).to(probs.dtype)
@@ -2277,7 +2296,11 @@ class Mosaic2DNet(nn.Module):
         v_p = (probs * win).sum(dim=-1, keepdim=True)
         v_eu = (probs * torch.sigmoid(MARGIN_UTILITY_K * x)).sum(dim=-1, keepdim=True)
         v = torch.where(self.margin_leaf_mode == 0, v_p, v_eu)
-        return 2.0 * v - 1.0, {"margin_logits": logits, "value_p": v_p, "value_eu": v_eu}
+        heads = {"margin_logits": logits, "value_p": v_p, "value_eu": v_eu}
+        if with_moments:
+            heads["value_m1"] = (probs * x).sum(dim=-1, keepdim=True)
+            heads["value_m2"] = (probs * x * x).sum(dim=-1, keepdim=True)
+        return 2.0 * v - 1.0, heads
 
 
 def named_outputs(model, out) -> dict:

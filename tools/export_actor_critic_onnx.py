@@ -38,8 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "engine" / "py"))
 
-from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _export_2d_graph,  # noqa: E402
-                         load_state_checked)
+from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margin_moments,  # noqa: E402
+                         _export_2d_graph, load_state_checked)
 from neural_net import (MosaicEntityNet, checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_hparams_from_state, input_rescale_from_checkpoint,
                         is_entity_state_dict, named_outputs)
@@ -115,12 +115,15 @@ def load_entity_model(version: str, allow_partial_load: bool = False):
     return model, hp, pth
 
 
-def build_actor_critic(actor_version: str, critic_version: str, margin_leaf_mode: str | None):
+def build_actor_critic(actor_version: str, critic_version: str, margin_leaf_mode: str | None,
+                       margin_moments: bool = False):
     """Akteur und Kritiker laden, Blattwert des Kritikers umstellen (wie `--margin-leaf-mode`
-    beim Einzelexport), zusammenstecken. Gibt (Netz, Hyperparameter des Kritikers, Pfade)."""
+    beim Einzelexport), zusammenstecken. Gibt (Netz, Hyperparameter des Kritikers, Pfade).
+    `margin_moments` (par.5d): Ausgaenge value_m1/value_m2 des Kritikers; Default aus."""
     actor, _hp_a, actor_pth = load_entity_model(actor_version)
     critic, hp_c, critic_pth = load_entity_model(critic_version)
     # Nur der Kritiker liefert Werte; der Puffer des Akteurs bleibt, er wird nicht gelesen.
+    _apply_margin_moments(critic, critic_version, margin_moments)
     _apply_margin_leaf_mode(critic, critic_version, margin_leaf_mode)
     net = ActorCriticNet(actor, critic)
     net.eval()
@@ -136,9 +139,11 @@ def sha256(path: Path) -> str:
 
 
 def export(actor_version: str, critic_version: str, version: str, margin_leaf_mode: str | None,
-           opset: int = 13) -> Path:
-    net, hp, actor_pth, critic_pth = build_actor_critic(actor_version, critic_version, margin_leaf_mode)
-    out_version = f"{version}_leaf{margin_leaf_mode}" if margin_leaf_mode else version
+           opset: int = 13, margin_moments: bool = False) -> Path:
+    net, hp, actor_pth, critic_pth = build_actor_critic(actor_version, critic_version, margin_leaf_mode,
+                                                        margin_moments)
+    out_version = f"{version}_moments" if margin_moments else version
+    out_version = f"{out_version}_leaf{margin_leaf_mode}" if margin_leaf_mode else out_version
     out = _export_2d_graph(out_version, net, hp["planes_channels"], hp["d_model"], hp["entity_layers"],
                            net.input_size, net.critic.flat_branch[0].out_features, opset)
     sources = {
@@ -165,9 +170,12 @@ def main() -> None:
     ap.add_argument("--margin-leaf-mode", choices=["p", "eu"], default=None,
                     help="Blattwert des Kritikers wie export_onnx.py --margin-leaf-mode")
     ap.add_argument("--opset", type=int, default=13)
+    ap.add_argument("--margin-moments", action="store_true",
+                    help="wie export_onnx.py --margin-moments (Kritiker, par.5d); Default aus")
     args = ap.parse_args()
     try:
-        export(args.actor, args.critic, args.version, args.margin_leaf_mode, args.opset)
+        export(args.actor, args.critic, args.version, args.margin_leaf_mode, args.opset,
+               margin_moments=args.margin_moments)
     except PartialLoadError as e:
         raise SystemExit(f"ABBRUCH: {e}")
 

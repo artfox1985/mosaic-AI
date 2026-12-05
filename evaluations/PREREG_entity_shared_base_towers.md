@@ -601,9 +601,20 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
     `margin_n`, `take_last_root_margin`), Records `self_play.rs` (`set_root_margin_fields`), native Inferenz
     `entity_infer.rs` (`margin_moments`, Schalter ist der Ausgangsname im ONNX). Das Wurzelmittel teilt durch die
     Besuche MIT Beitrag (`margin_n`), nicht durch alle: Rundenuebergang, DFS-Blatt und Runde-5-Loeser tragen nichts
-    bei; ist der Zaehler 0, fehlen die Felder. UNGEPRUEFT bis Teil 2: der Weg gegen ein echtes ONNX mit den zwei
-    Ausgaengen (bisher nur synthetische Netze und reine Logik), und dass der Python-Export dieselben x benutzt wie
-    die native Rechnung (x = k + m_now); weicht er ab, scheitert die native Lade-Selbstpruefung laut.
+    bei; ist der Zaehler 0, fehlen die Felder. Wheel neu gebaut und installiert; Anker-Drift GRUEN
+    (1.763 Schritte, `anchor_drift_live_wheel_20261205_margin_moments.json`; Konservierung nicht gefahren).
+  - **STAND 2026-12-05, Teil 2 (Export) GEBAUT und Ende zu Ende geprueft:** Schalter `--margin-moments` (Default
+    aus) in `export_onnx.py`, `tools/export_towers_onnx.py`, `tools/export_actor_critic_onnx.py`; Rechnung in
+    `engine/py/neural_net.py` `_margin_value` (dieselben p_k und x_k wie `value_p`, bei A1 die Blatt-Logits).
+    Ohne Schalter ist der Export bitgleich: SHA256 von drei Exporten vor und nach dem Bau gleich
+    (`data/probe_margin_moments/export_check/`), zwei davon gleich den liegenden `models/*_leafeu.onnx`.
+    Paritaet `towers_parity.py --moments` auf g2-b35s1 Phase 2 Epoche 1 bestanden (n = 120 Zustaende, Momente
+    relativ bis 3,3e-5). Probe `tools/probes/margin_moments_record_probe.py` (4 Partien, 50 Sims, native Inferenz,
+    Artefakt `margin_moments_record_probe.json`): von 828 Schritten tragen 593 `root_q`, dieselben 593 beide neuen
+    Felder; Varianz in keinem Schritt negativ; Korrelation `root_margin_mean` gegen `root_win_p - 0,5` 0,979;
+    Gegenprobe mit einem Export ohne Schalter: 0 von 832 Schritten tragen die Felder. NICHT gefahren: ein
+    Self-Play ueber tract (dort nur Paritaet und Laden). NICHT gebaut: das Cache-Feld im Korpus-Leser
+    (`engine/py/corpus_dataset.py`); es gehoert zum Bau des g3-Arms.
   - **Bedingung fuer g3:** das ERZEUGER-Netz der g3-Partien muss mit den zwei Ausgaengen exportiert sein, sonst
     traegt der Korpus das Feld nicht (`PREREG_entity_g3_window.md` par.6).
 - **Kombinierbarkeit (Herleitung):** weiches Ziel und Form-Ziel sind beides Zielverteilungen ueber dieselben

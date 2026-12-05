@@ -249,13 +249,17 @@ class MosaicEntityTowersNet(MosaicEntityNet):
             value_out = 2.0 * p_win - 1.0
         elif self.value_head_variant == "margin" and self.margin_round_blocks == "leaf":
             leaf_logits = self.margin_leaf_logits(value_raw, round_logits, x_flat)
-            value_out, margin_heads = self._margin_value(leaf_logits, x_flat)
+            # par.5d: Momente (Export-Schalter `export_margin_moments`) aus den Blatt-Logits,
+            # also aus derselben Verteilung wie `value_p`.
+            value_out, margin_heads = self._margin_value(leaf_logits, x_flat,
+                                                         with_moments=self.export_margin_moments)
             _, main_heads = self._margin_value(value_raw, x_flat)
             margin_heads.update({"margin_logits": value_raw, "margin_leaf_logits": leaf_logits,
                                  "value_p_main": main_heads["value_p"],
                                  "value_eu_main": main_heads["value_eu"]})
         elif self.value_head_variant == "margin":
-            value_out, margin_heads = self._margin_value(value_raw, x_flat)
+            value_out, margin_heads = self._margin_value(value_raw, x_flat,
+                                                         with_moments=self.export_margin_moments)
         else:
             value_out = value_raw
 

@@ -24,6 +24,10 @@ Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
    opp_points. BIS 2026-12-04 stand hier die umgekehrte Pruefung "native lehnt ab"; sie ist mit
    dem nativen Tuerme-Pfad hinfaellig. Ein Wheel ohne diesen Pfad faellt hier durch (Meldung im
    Artefakt, Feld `native.fehler`). Die tract-Pruefungen 1/2 laufen weiter ohne den Schalter.
+1b. par.5d (Form-Feld): traegt der Export `value_m1`/`value_m2` (`--margin-moments`), werden sie
+   gegen PyTorch verglichen, RELATIV `|a - b| / max(1, |a|)` (Punkte^2 bis in die Tausende).
+   Nativ stehen die Momente nicht in `entity_native_eval_json`; dort prueft sie die
+   Lade-Selbstpruefung gegen tract (`net.rs` `max_abs_diff_rows`), die bei jedem Stueck laeuft.
 4. Das ONNX traegt keinen Ausgang `opp_points` (tract: `detect_opp_head` None) -- geprueft an
    den Ausgangsnamen der .sources.json des Exports.
 
@@ -67,6 +71,21 @@ from neural_net import named_outputs  # noqa: E402
 
 TOLERANCE = 1e-3
 MARGIN_FIELDS = ("value_p", "value_eu", "value_p_main", "value_eu_main")
+# par.5d (Form-Feld): die zwei Margin-Momente, Plaetze 2 und 3 der tract-Wertzeile
+# `[value, value_p, value_m1, value_m2]` (engine/src/net.rs `interleave_value_p_moments`).
+MOMENT_FIELDS = ("value_m1", "value_m2")
+
+
+def max_rel(a, b) -> float:
+    """Wie `max_abs`, aber relativ `|a - b| / max(1, |a|)`, a = Referenz (PyTorch); dieselbe
+    Form wie die native Lade-Selbstpruefung fuer die Momente (`net.rs` `max_abs_diff_rows`):
+    Punkte^2 bis in die Tausende, absolut laege schon die f32-Rundung ueber 1e-3."""
+    a = np.asarray(a, np.float64).reshape(-1)
+    b = np.asarray(b, np.float64).reshape(-1)
+    if a.shape != b.shape:
+        return float("inf")
+    d = np.abs(a - b) / np.maximum(1.0, np.abs(a))
+    return float("inf") if np.isnan(d).any() else float(d.max())
 
 
 def native_rows(onnx_path: str, feats: np.ndarray, chunk: int) -> tuple[list, str]:
@@ -180,6 +199,10 @@ def main() -> None:
     ap.add_argument("--per-file", type=int, default=12)
     ap.add_argument("--corpus-glob", default=CORPUS_GLOB)
     ap.add_argument("--chunk", type=int, default=40, help="Zeilen je Aufruf der nativen Auswertung (Punkt 3)")
+    ap.add_argument("--moments", action="store_true",
+                    help="par.5d: ONNX mit den Margin-Momenten (alphazero_<version>_moments[_leaf<leaf>].onnx, "
+                         "tools/export_towers_onnx.py --margin-moments). Die Momente werden verglichen, "
+                         "sobald die Ausgangsnamen des Exports sie tragen, auch ohne diesen Schalter.")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.chunk < 1:
@@ -189,16 +212,23 @@ def main() -> None:
                          "die Paritaet muss denselben Pfad pruefen")
     t_wall = time.time()
     t_cpu = time.process_time()
-    onnx_version = f"{args.version}_leaf{args.leaf}" if args.leaf else args.version
+    onnx_version = f"{args.version}_moments" if args.moments else args.version
+    onnx_version = f"{onnx_version}_leaf{args.leaf}" if args.leaf else onnx_version
     onnx = f"models/alphazero_{onnx_version}.onnx"
     if not (ROOT / onnx).exists():
         raise SystemExit(f"ABBRUCH: fehlt {onnx} (tools/export_towers_onnx.py)")
     sources_path = ROOT / (onnx + ".sources.json")
     out_names = (json.loads(sources_path.read_text(encoding="utf-8")).get("ausgaenge")
                  if sources_path.exists() else None)
+    # par.5d: Momente vergleichen, wenn der Export sie traegt (Ausgangsnamen der .sources.json).
+    has_moments = out_names is not None and all(n in out_names for n in MOMENT_FIELDS)
+    if args.moments and not has_moments:
+        raise SystemExit(f"ABBRUCH: --moments, aber {onnx} traegt laut .sources.json nicht "
+                         f"{MOMENT_FIELDS} ({out_names})")
 
     model, _hp, _pth = load_towers_model(args.version)
     _apply_margin_leaf_mode(model, args.version, args.leaf)
+    model.export_margin_moments = has_moments  # PyTorch liefert die Momente wie der Export
     model.eval()
 
     print(f"Zustaende sammeln ({args.n_states}) ...", flush=True)
@@ -223,6 +253,24 @@ def main() -> None:
     }
     if "value_p" in heads and rows["value"].shape[1] > 1:
         checks["tract_gleich_torch_value_p"] = max_abs(rows["value"][:, 1], heads["value_p"].reshape(-1))
+    # par.5d: Momente auf den Plaetzen 2/3 der tract-Wertzeile, relativ (siehe `max_rel`).
+    moments_info = None
+    if has_moments:
+        if rows["value"].shape[1] != 4:
+            checks["tract_wertzeile_mit_momenten_breite_4"] = float("inf")
+        else:
+            for j, f in enumerate(MOMENT_FIELDS, start=2):
+                checks[f"tract_gleich_torch_{f}_rel"] = max_rel(heads[f].reshape(-1), rows["value"][:, j])
+            m1 = heads["value_m1"].reshape(-1)
+            m2 = heads["value_m2"].reshape(-1)
+            moments_info = {
+                "value_m1_torch": {"min": float(m1.min()), "max": float(m1.max()), "mittel": float(m1.mean())},
+                "value_m2_torch": {"min": float(m2.min()), "max": float(m2.max()), "mittel": float(m2.mean())},
+                "varianz_negativ_zeilen": int(np.sum(m2 - m1 * m1 < -1e-6 * np.maximum(1.0, m2))),
+                "einheit": "value_m1 Punkte, value_m2 Punkte^2; x = Endmargin aus Sicht des Ziehenden",
+            }
+    elif rows["value"].shape[1] > 2:
+        checks["tract_wertzeile_ohne_momenten_namen_breiter_als_2"] = float("inf")
     _contrast_name, _contrast_values = contrast_value(model, planes, flats)
     contrast = {_contrast_name: max_abs(rows["value"][:, 0], _contrast_values)}
     # Punkt 3: nativ gegen PyTorch (erzwungen nativ, unabhaengig von MOSAIC_ENTITY_NATIVE).
@@ -275,6 +323,7 @@ def main() -> None:
         "einheit": "max. absolute Abweichung je Ausgabewert ueber alle Zustaende "
                    "(value: 2V-1, value_p: V in [0,1], policy: Logit, points: tanh-Skala)",
         "pruefungen": checks,
+        "momente": moments_info,
         "gegenproben": contrast,
         "native": native,
         "native_ok": bool(native_ok),
