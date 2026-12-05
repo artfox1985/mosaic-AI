@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, nach Wortlaut knapp nicht schlechter, danach Verfall; Arena nach Stufe 2 steht aus; Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 registriert (par.5c); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, danach Verfall; Arena g2-b41 gegen g2-b28 VERLOREN (gepoolt -2,00 Punkte, z -2,55, 80 Bloecke); Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 registriert (par.5c); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -190,6 +190,39 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
     verliert; je Runde und mit den sechs Standard-Kennzahlen berichtet. Die Arenen laufen auf der CPU neben den
     Trainings der Breiten-Arme, ihre Laufzeiten sind GEBREMST. UNGEPRUEFT vor dem Lauf: ob die A1-Sonde einen
     Tuerme-Stand der Phase 2 annimmt (der Pfad ist geschrieben, `round_block_probe.py:295`, nie ausgefuehrt).
+  - **ERGEBNIS STUFE 2 und VERDIKT 2026-12-05: g2-b41 VERLIERT gegen g2-b28.** Je Seed 200 Paare, 400 Partien, 40
+    Bloecke zu 5 Paaren, @400, tract beide Seiten; A = g2-b28sN, B = g2-b41sN; Margin in Punkten B minus A, Mittel
+    ueber Blockmittel. Artefakte `evaluations/artifacts/paired_g2-b28s{1,2}_vs_g2-b41s{1,2}_s20263101_fixed200.json`,
+    `arena_round_breakdown_b41_s{1,2}.json`, `arena_round_breakdown_b41_vs_b28_pooled.json`.
+
+    | | Siege B : A | Endstand B minus A | z | eigene Punkte B / A |
+    |---|---|---|---|---|
+    | Seed 1 | 177 : 223 | -2,66 | -2,50 | 54,16 / 56,83 |
+    | Seed 2 | 185 : 215 | -1,34 | -1,16 | 55,11 / 56,45 |
+    | gepoolt, 80 Bloecke | 362 : 438 | -2,00 | -2,55 | |
+
+    Nach der Leseregel (z <= -2 verliert) ist das Verdikt VERLIERT. Die Seeds sind im Vorzeichen einig, im Betrag
+    nicht; Seed 2 allein waere unentschieden. A1 trug auf der Tuerme-Seite kaum (nur R1 signifikant, -0,0010 und
+    -0,0008 Brier gegen den Hauptausgang, `round_block_posttrain_g2-b41s{1,2}.json`).
+    **Je Runde, gepoolt (B minus A, z):** Rundensaldo R1 -0,42 (-4,93), R2 -0,36 (-1,76), R3 -0,23 (-0,78), R4
+    -0,84 (-2,58), R5 +0,27 (+0,73), Summe -1,58 (-2,48); Endwertung der Platten -0,42 (-1,49).
+    **Die sechs Standard-Kennzahlen (gepoolt, sofern nicht anders gesagt):** (1) Reihen: Drafting-Zuege in Reihe 4-6
+    -0,49 je Partie (z -4,64), in Reihe 1-3 -0,16 (-1,84), direkt auf die Strafleiste +0,20 (+2,85); im Drafting
+    vollgemachte Musterreihen -0,11 (-1,45). (2) Spalten, je Seed als Partie-Mittel ohne Block-Statistik: volle
+    Spalten 0,89 gegen 1,03 (Seed 1) und 0,88 gegen 1,06 (Seed 2), Teilspalten >= 4 2,33 gegen 2,37 und 2,30 gegen
+    2,34, maximale Hoehe 5,62 gegen 5,70 in beiden Seeds; vertikaler Tiling-Anteil -1,28 (-3,20). (3) Strafleiste:
+    Rundenstrafe -0,92 (-2,45), die Tuerme kassieren also WENIGER; Steine auf der Strafleiste +0,03 (+0,09);
+    Startspielerstein -0,47 je Partie (-5,92). (4) Punkte je Wertungsplatte: Endwertung -0,42 (-1,49); je Kriterium
+    in `plate_points_b41_g2-b28s{1,2}_s20263101.json` (Seed 1, g2-b28 minus g2-b41: Vertikale Reihen +1,43 KI
+    [+0,09; +2,78], Spezialfelder -0,74 [-1,46; -0,02], uebrige mit Null im KI; Seed 2 nicht einzeln gelesen).
+    (5) Eigene Punkte: Tabelle. (6) Margin: Tabelle. Dazu: Kosten gezogener Kuppelplatten +0,70 (+4,40),
+    Spezial-Punkte -0,39 (-2,34), Tiling-Punkte -1,66 (-3,02).
+    **Lesung:** die Tuerme verlieren im Legen (vor allem vertikal und in R4) und zahlen mehr fuer Kuppelplatten,
+    sparen dafuer Strafe und lassen den Startspielerstein liegen. Welcher Turm das verursacht, trennt die Arena
+    nicht (bessere Policy und schwaecherer Wert spielen zusammen); der offline schwaechere Wert-Turm ist die
+    naheliegende Ursache (HERLEITUNG). Folgearme par.5c.
+    Laufzeiten: 9.174,7 s und 9.047,9 s (22,9 und 22,6 s je Partie, 14 Threads, parallel), GEBREMST neben den
+    Trainings der Breiten-Arme; A1 1.068 s und 2.237 s, GEBREMST.
   - **Festlegungen des Subagenten, nicht vom Nutzer entschieden:** Phase 2 mit 8 Epochen (wie g2-b25, siehe den
     Entscheid darueber); Phase 1
     mit Wertgewicht 0 (S3 ruht bis auf die BatchNorm-Laufstatistik der Wert-Fusion, HERLEITUNG); `--weight-average`
