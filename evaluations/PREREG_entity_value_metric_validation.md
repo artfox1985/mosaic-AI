@@ -1,0 +1,109 @@
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4). Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
+# Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
+
+Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
+die wir uns zuverlaessig stuetzen koennen. Brier ist schon korrekt (und schnell berechnet), erzaehlt aber nicht die
+gesamte Geschichte"*, und: *"Insbesondere wenn wir nun weiter mit einem verteilungskopf rechnen"*.
+
+## par.1 Anlass und Vorgeschichte
+
+- Das Wert-Programm an den Tuermen (`PREREG_entity_shared_base_towers.md` par.5b bis par.5e) entscheidet seine Arme
+  mit dem Brier-Wert der Siegwahrscheinlichkeit in R3-R5. Die Arme unterscheiden sich darin am besten Stand um
+  hoechstens rund 0,001 (g2-b47, g2-b48 gegen ihren Bezug; Artefakte `towers_val_eval_g2-b4{7,8}*.json`), waehrend
+  der Verfall ueber die Epochen 0,01 bis 0,02 betraegt. Ob einer dieser Betraege das Spiel bewegt, ist nicht gemessen.
+- Was der Brier-Wert nicht sieht (Herleitung, nicht gemessen): (a) er bewertet den Betrag der Siegwahrscheinlichkeit
+  ueber ganze Partien, die Suche braucht die Ordnung von Geschwister-Stellungen; (b) er liest aus der Verteilung des
+  Margin-Kopfs (111 Bereiche) eine einzige Zahl, die Suche liest mit Blatt `eu` den Nutzen-Erwartungswert derselben
+  Verteilung; (c) er ist in R1 zu rund 97 Prozent Rauschen des Ausgangs (`brier_const` 0,2500 gegen Netz 0,2420).
+- Vorgeschichte, die dieser Entwurf beachtet:
+  - `PREREG_value_rank_metric.md` (2D-Linie, 2026-08): Kendall-Tau der Wertkopf-Rangfolge gegen das Q einer tiefen
+    Suche, NICHT validiert (2 von 6 Richtungen). Eine Rangfolge-Kennzahl gegen ein Such-Orakel ist also kein
+    Selbstlaeufer.
+  - `PREREG_deep_search_disagreement_precheck.md`: die tiefe Suche ist ueber Determinisierungen selbst instabil; als
+    Massstab fuer einzelne Zuege taugt sie nicht ohne Weiteres.
+  - `PREREG_entity_g2_lambda_sweep.md` par.4: kein Sweep-Punkt des Wertziels war in der Arena von g2-b28
+    unterscheidbar.
+  - Ablauf `mosaic-measurement-run`: fuer Wert-Aenderungen gibt es keinen validierten Offline-Praediktor.
+- Folge fuer die Bauform: der Massstab ist das Spiel selbst, nicht ein zweites Offline-Mass. Erst wenn feststeht,
+  welcher Offline-Unterschied in der Arena ankommt, wird eine Kennzahl zur Entscheidungsmetrik.
+
+## par.2 Massstab: die Wert-Tausch-Arena
+
+- Phase 2 der Tuerme trainiert nur den Wert-Turm (S3); Basis (S1) und Policy-Turm (S2) sind eingefroren. Zwei
+  Staende derselben Basis unterscheiden sich darum nur im Wert-Turm, und eine Arena zwischen ihnen misst den
+  Wert-Turm allein, ohne Kopftausch-Sonderweg.
+- **Voraussetzung, geprueft 2026-12-05** mit `tools/probes/towers_value_swap_check.py` (Grundmenge Tensoren aus
+  `model_state`): je Seed g2-b35sN_p2row_ep1 gegen _ep8, g2-b35sN_p1_ep8 gegen g2-b35sN_p2row_ep1, g2-b38sN_ep1 gegen
+  g2-b35sN_p2row_ep1: 58 Tensoren ausserhalb S3 bitgleich, 13 in S3 verschieden. Die Kette wiederholt die Pruefung
+  vor jeder Arena.
+- **Aufbau** (Kette `tools/chains/entity_g2_value_swap_arena.ps1`): Export beider Staende mit Blatt `eu` OHNE A1.
+  Ohne A1 liest die Suche in allen Runden den Hauptkopf, also genau die Groesse, auf der die Offline-Kennzahlen
+  gerechnet werden (g2-b41 lief MIT A1, dort liest die Suche in R1-R4 die Rundenbloecke; die Ergebnisse sind darum
+  nicht mit g2-b41 vermengbar). Paritaet je Export (`tools/probes/towers_parity.py --leaf eu`). Arena je Seed: feste
+  200 Paare (400 Partien, 40 Bloecke zu 5 Paaren), @400, c_puct 1,5, h1 0,65, Basis-Seed 20263101, tract auf beiden
+  Seiten, Spec beider Seiten `models/g2-b28sN.spec.json`, `--board-calls parallel`.
+- **Entscheidungsmetrik der Arena:** Margin B minus A in Punkten, Mittel ueber Blockmittel, gepoolt ueber beide Seeds
+  (80 Bloecke). z <= -2: B spielt schlechter; z >= 2: B spielt besser; sonst nicht unterscheidbar. Dazu je Seed,
+  je Runde (`arena_round_breakdown.py`) und die sechs Standard-Kennzahlen.
+- **Kosten** (Planungsgroesse aus g2-b41, `docs/measured_runtimes.md`): rund 9.100 s je Seed, je Paar also rund 5 h;
+  neben einem Training GEBREMST.
+
+## par.3 Paare (festgelegt vor der ersten Arena)
+
+A ist jeweils der Stand mit dem besseren Brier. Brier-Abstand B minus A auf dem Tessa-Val-Satz (302.995
+Wert-Zeilen, 150 Dateien, Einheit Brier der Siegwahrscheinlichkeit, R1 / R2 / R3 / R4 / R5, ungepaart aus
+`towers_val_eval_g2-b35sN_{p1,p2row}.json` und `towers_val_eval_g2-b38sN.json`):
+
+| Paar | A | B | Seed 1 | Seed 2 | Was es prueft |
+|---|---|---|---|---|---|
+| W1 | g2-b35sN_p2row_ep1 | g2-b35sN_p2row_ep8 | +0,0018 / +0,0137 / +0,0183 / +0,0191 / +0,0129 | +0,0015 / +0,0122 / +0,0182 / +0,0216 / +0,0147 | Verfall ueber die Epochen (Breite 512), groesster Abstand in R2-R4 |
+| W2 | g2-b35sN_p2row_ep1 | g2-b35sN_p1_ep8 | +0,0107 / +0,0087 / +0,0099 / +0,0126 / +0,0196 | +0,0093 / +0,0089 / +0,0102 / +0,0125 / +0,0193 | Wert-Turm aus Phase 1, Abstand in allen Runden, am groessten in R5 |
+| W3 | g2-b38sN_ep1 | g2-b38sN_ep8 | +0,0022 / +0,0083 / +0,0110 / +0,0106 / +0,0021 | +0,0003 / +0,0080 / +0,0128 / +0,0088 / +0,0014 | Verfall auf Breite 128 (Bezug der Folgearme), mittlerer Abstand |
+| W4 | g2-b35sN_p2row_ep1 | g2-b38sN_ep2 | +0,0017 / +0,0032 / +0,0013 / +0,0014 / +0,0008 | nicht gelesen | Abstand in der Groesse der Arm-Unterschiede (Kontrolle der Aufloesung) |
+
+- **Reihenfolge:** W1, dann W2 (Pflicht). W3 und W4 legt der Koordinator nach W1 und W2 fest; W4 ist nur sinnvoll,
+  wenn mindestens W1 oder W2 entschieden ist.
+- Die Abstaende von W1 und W2 sind das Zehn- bis Zwanzigfache der Unterschiede zwischen den Armen des
+  Wert-Programms. Sie sind die Positivkontrolle: zeigt die Arena hier nichts, dann erst recht nicht bei 0,001.
+
+## par.4 Kandidaten-Kennzahlen
+
+Alle Kandidaten werden fuer die Staende der Paare aus par.3 auf dem Tessa-Val-Satz gerechnet, je Runde, gepaart
+mit Datei-Bootstrap (1000 Ziehungen), aus den Dumps von `tools/checkpoint_val_eval.py --dump-predictions`.
+
+| Nr. | Kennzahl | liest | Werkzeug |
+|---|---|---|---|
+| K1 | Brier der Siegwahrscheinlichkeit | V_P | Bestand (`checkpoint_val_eval.py`) |
+| K2 | Kalibrierungs-Steigung | V_P und E[u] | Bestand (`tools/probes/win_prob_calibration_slope.py`) |
+| K3 | U-Brier: quadratischer Fehler von E[u] gegen u(M*) | den Blattwert der Suche bei Blatt `eu` | Bestand (`tools/eu_offline_metric.py`) |
+| K4 | Log-Verlust der Verteilung am Zielbereich (`margin_nll`) | alle 111 Bereiche | Bestand (Dump-Feld) |
+| K5 | CRPS der Margin-Verteilung gegen M* (Punkte) | alle 111 Bereiche, mit Abstand zwischen den Bereichen | Neubau |
+| K6 | Trennschaerfe (AUC): Anteil der Paare aus gewonnener und verlorener Stellung derselben Runde, in denen die gewonnene den hoeheren Wert hat; fuer V_P und E[u] | nur die Ordnung, nicht den Betrag | Neubau |
+| K7 | gelernte Streuung der Verteilung gegen die tatsaechliche Streuung (`net_std`, `sigma`) | die Breite der Verteilung | Bestand (`tools/probes/margin_round_spread.py`) |
+| K8 | Geschwister-Kennzahlen auf der Suche (Zugabweichung der Suche mit Turm A gegen Turm B; Rangfolge der Folgestellungen) | was die Suche tatsaechlich verbraucht | NICHT gebaut; Bauform wird erst nach W1 und W2 festgelegt (Vorgeschichte par.1) |
+
+K5 und K6 kommen in ein neues Werkzeug `tools/probes/value_tower_metrics.py`; es liest dieselben Dumps und rechnet
+K1 und K4 zur Gegenprobe mit.
+
+## par.5 Leseregeln (vor dem Ergebnis festgelegt)
+
+1. **Sieht die Arena den Wert-Turm ueberhaupt?** W1 und W2, je gepoolt.
+   - Beide nicht unterscheidbar (|z| < 2): Brier-Abstaende bis 0,02 im Wert-Turm bewegen das Spiel bei @400 nicht
+     messbar (Aufloesung der Arena: das gepoolte Intervall wird berichtet). Dann traegt kein Arm des Wert-Programms
+     seine Entscheidung aus einem Brier-Unterschied von 0,001; die Leseregel "besser / schlechter nach Brier" in
+     `PREREG_entity_shared_base_towers.md` par.6 verliert ihre Torfunktion fuer Wert-Arme, und der Nutzer entscheidet,
+     ob das Wert-Programm an anderer Stelle weitergeht (Suchseite, Policy, Daten).
+   - Mindestens eines entschieden in Richtung des Brier (B schlechter): der Brier-Wert ist bei grossem Abstand in der
+     Richtung bestaetigt. Aus W1 bis W3 wird die Umrechnung "Margin-Punkte je 0,01 Brier" berichtet (drei Punkte,
+     als Groessenordnung, kein Fit mit Fehlerbalken). Daraus folgt die kleinste Brier-Differenz, die eine Arena mit
+     400 Partien je Seed sehen kann; Arm-Unterschiede darunter heissen "gleich".
+   - Eines entschieden GEGEN den Brier (B besser): der Brier-Wert fuehrt in die Irre; das Wert-Programm haelt an, bis
+     ein Kandidat aus par.4 die Richtung erklaert.
+2. **Welcher Kandidat traegt?** Je Paar und Kandidat das Vorzeichen des gepaarten Offline-Unterschieds gegen das
+   Vorzeichen der Arena. Ein Kandidat, der einer ENTSCHIEDENEN Arena widerspricht, scheidet aus. Mit hoechstens vier
+   Paaren ist p < 0,05 nicht erreichbar (ab 6 von 6); das Ergebnis ist eine Sichtung, keine Validierung, und wird
+   so benannt. Zusaetzlich berichtet: Rangfolge der Paare nach Kandidat gegen Rangfolge nach Arena-Margin.
+3. **Runden:** die Arena-Aufschluesselung je Runde wird neben die Kennzahl je Runde gelegt (W1 hat seinen Abstand in
+   R2-R4, W2 in R1 und R5). Das ist beschreibend; eine Zuordnung "Runde X traegt" braucht eine eigene Messung.
+4. **Nicht vermengen:** Ergebnisse gelten fuer Blatt `eu` ohne A1 bei @400 und fuer den Vergleich innerhalb
+   derselben Basis. Aussagen ueber A1-Netze oder ueber andere Sims-Zahlen folgen daraus nicht.
