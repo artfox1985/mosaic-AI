@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine, Abnahmen registriert (Stammdatei par.9b, par.4i-a). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; Runde 5 als eigene Stufe SR5 registriert (Aufzaehlung mit echtem Endstand, g2-b50, par.4i-c); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine, Abnahmen registriert (Stammdatei par.9b, par.4i-a). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -146,6 +146,49 @@ S1 bis S3 laufen als eigener Strang auf der zweiten Maschine; die Exklusivitaets
    Chip-Komplettierungen je Runde.
 3. Besteht S3, ist das Netz-Tiling fuer Runde 1-4 vollstaendig (Steine, Abschluss, Chips); S4 (Self-Play mit
    Netz-Tiling, Loeser-Eingaben fallen weg) ist dann der g3-Schritt (`PREREG_entity_g3_window.md` par.3).
+
+## par.4i-c Stufe SR5: Tiling in Runde 5 mit echten Endblaettern (g2-b50) (registriert 2026-12-05, VOR Bau und Lauf)
+
+Nutzer 2026-12-05, auf den Hinweis, dass Runde 5 in par.4i nur als Absicht steht und in der Zaehlung S1 bis S4
+des g3-Ziels fehlt: *"Ja, registrieren."* Die Stufe heisst SR5 (nicht S5: das Kuerzel ist in `docs/` anders belegt).
+
+- **Frage:** waehlt eine Aufzaehlung ALLER Abschluesse des eigenen Tilings in Runde 5, bewertet am echten Endstand,
+  besser als der Bestand, der nur die nach Rundenpunkten vorsortierten Top-400 ansieht?
+- **Stand (geprueft 2026-12-05):** Bestand ist `best_first_step_round5` (`engine/src/tiling_solver.rs:1317`) ueber
+  `MAX_TILING_LEAVES` = 400 (`tiling_solver.rs:920`), abgeschnitten, nicht exakt. Fuer S0 gibt es bereits eine
+  Aufzaehlung aller Abschluesse einschliesslich "aufhoeren mit uebrigen Chips" (`CompletionEnumeration`,
+  `tiling_solver.rs:1187-1195`), mit Budget (`VALUE_SELECT_NODE_BUDGET` 20.000 Schritte,
+  `VALUE_SELECT_MAX_COMPLETIONS` 512 Abschluesse) und zwei Marken, die sagen, ob die Menge vollstaendig ist
+  (`budget_exhausted`, `cap_hit`).
+- **Bauform:** Spec-Knopf je Seite, Default aus (Bestand und Anker unberuehrt). In Runde 5 zaehlt die Stufe die
+  Abschluesse mit der S0-Aufzaehlung auf und waehlt den mit dem hoechsten eigenen ENDSTAND (Rundenpunkte plus
+  Endwertung, dieselbe Rechnung wie das Spielende). Kein Netz, kein Wertkopf. Die Wahl ist genau dann exakt, wenn
+  keine der zwei Marken gesetzt ist; sonst ist sie die beste unter den gefundenen, und der Fall wird gezaehlt. Ob
+  die Deckel fuer Runde 5 angehoben werden, entscheidet Schritt 1.
+- **Annahme, beim Bau am Regelwerk zu pruefen (`docs/engine_manual.md`, nicht ableiten):** der eigene Endstand
+  genuegt als Blattwert fuer die Margin, weil das Tiling des Gegners vom eigenen Abschluss nicht abhaengt (getrennte
+  Bretter; so begruendet fuer S0 in `engine/src/self_play.rs`, Doc-Kommentar von `value_select_win_prob`, Zeile 2871). Gibt es in der
+  Endwertung eine Groesse, die beide Spieler koppelt, muss das Blatt die Margin selbst rechnen.
+- **Schritte:**
+  1. **Offline, ohne Arena:** auf den Tiling-Stellungen der Runde 5 aus vorhandenen Arena-Logs (z.B. die 800
+     Partien der Arena g2-b41) je Stellung Bestand gegen Aufzaehlung. Berichtet: Anteil der Stellungen mit
+     vollstaendiger Aufzaehlung, Anteil mit anderer Wahl als der Bestand, mittlerer Endstand-Gewinn in Punkten je
+     Stellung und je Partie, Kosten (Schritte, Wanduhr je Stellung). Grundmenge: eigene Tiling-Entscheide in Runde
+     5; Einheit Punkte Endstand. Ist der Gewinn je Partie kleiner als 0,2 Punkte und die Aufzaehlung nicht billiger
+     als der Bestand, endet die Stufe hier als Nullbefund (Schwelle = rund ein Viertel des Block-SE der S0-Arena,
+     0,87 Punkte, par.10.21).
+  2. **Arena** nur nach Schritt 1: gepaart auf demselben Netz und derselben Linien-Spec bis auf den Knopf, Bestand
+     Seite A, SR5 Seite B, 400 Sims, Blockgroesse 5, 2 Seeds, feste 200 Paare je Seed, `--log-games`.
+     **Uebernommen wird SR5**, wenn es nach der Regel aus par.4i-a "nicht deutlich schlechter" ist (kein Seed auf
+     H1 der Gegenrichtung, gepoolter Block-z > -1,96, Margin-KI nicht ganz unter -3 Punkten): eine exakte Wahl
+     ersetzt eine abgeschnittene auch ohne messbaren Vorteil, solange sie nichts kostet. Pflichtberichte wie
+     par.4i-a (Tiling-Punkte je Runde, Chips eingesetzt und am Ende ungenutzt, Wanduhr je Partie) plus die sechs
+     Standard-Kennzahlen.
+- **Verhaeltnis zu S1 bis S4:** SR5 braucht kein Training und haengt nicht an der Kette; es kann vor S1 gemessen
+  werden. In S4 (Self-Play mit Netz-Tiling) spielt Runde 5 mit SR5, wenn es uebernommen ist. Ob Tiling-Zeilen der
+  Runde 5 dann ein Policy-Ziel bekommen (One-hot auf die exakte Wahl), ist NICHT Teil dieser Stufe.
+- **Kennung:** g2-b50 (Arena-Arm ohne Training; am 2026-12-05 frei, `git grep` ueber `evaluations/`, `docs/`,
+  `models/`, `tools/`).
 
 ## par.10 Ergebnis
 

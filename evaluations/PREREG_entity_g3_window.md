@@ -52,6 +52,9 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   implementiert haben"*), also S1 bis S4 gebaut, S4 heisst: die g3-Erzeugung spielt mit Netz-Tiling, die Records
   tragen es, die Loeser-Eingaben fallen weg. Folge: S2 und S3 laufen noch in g2 als Arme g2-b23 und
   g2-b24 (Nutzer 2026-12-03, `PREREG_entity_g2_window.md` par.5b), damit der g3-Erzeuger sie tragen kann.
+  **Dazu Runde 5 (Nutzer 2026-12-05):** das Tiling in Runde 5 ist als eigene Stufe SR5 registriert (Aufzaehlung
+  aller Abschluesse mit echtem Endstand, Arm g2-b50, `PREREG_entity_net_tiling.md` par.4i-c) und gehoert zum Ziel
+  "Netz-Tiling komplett": S1 bis S4 UND SR5.
 - **Zuordnung wie in g2:** jeder Ast bekommt einen eigenen Arm mit eigenem Paar gegen den Basisarm (g2 fuehrt
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf

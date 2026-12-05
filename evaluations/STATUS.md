@@ -297,7 +297,7 @@ Quelle der Status-Spalte: die genannten Preregs. Bei jedem Ergebnis hier nachzie
 | Aktionsraum | 414 | 415 (K2), spaeter rund 467 fuer Netz-Tiling | 415 gebaut |
 | Sims | gleichmaessig 400 | Sockel nach Knotenart 565 / 64 / 96 / 200 / 400, R5 400; Schwarm main 400, sonst gleich (`pcr_cheap_node_kinds`) | Schwarm-Stufe entschieden (Stammdatei par.6b) |
 | Tiling Runde 1-4 | Loeser plus Kruecken | Netz waehlt den Abschluss (S0); Netz legt selbst (S1) | S0 Standard; S1 parallel zum g2-Training, begleitet g2 nach Abnahme (Stammdatei par.9b R3) |
-| Tiling Runde 5 | Loeser ueber Top-400 (abgeschnitten) | eigene Stufe mit echten Endblaettern | geplant (Netz-Tiling par.4i) |
+| Tiling Runde 5 | Loeser ueber Top-400 (abgeschnitten) | Stufe SR5: Aufzaehlung aller Abschluesse, echter Endstand | registriert als g2-b50 (Netz-Tiling par.4i-c), nicht gebaut |
 | Bonuschips | eingeloest, sobald es nicht schadet | ueber Runden gespart (S0), spaeter eigene Entscheidung (S3) | S0 Standard; S3 geplant |
 | Chip-Gedaechtnis | nur gehaltene und offene Chips | verdeckte Arten und verbrauchte Chips im Netzeingang | gebaut hinter `MOSAIC_CHIP_MEMORY_FEATURES`, ab g2-Training (par.4m) |
 | Blindes Ziehen | eine Welt | Zufallsknoten (K6) | in der Erzeugung (par.10.25) |
