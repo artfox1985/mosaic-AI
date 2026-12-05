@@ -906,5 +906,7 @@ saubere weg"*; registriert VOR dem Bau und VOR jedem Lauf):**
 
 Nutzer 2026-12-05 abends, auf die Frage nach dem Erzeuger von g3: *"ich wuerd gerne bei den zwei tuermen bleiben. ich denk wir bekommen das soweit hin"*.
 Die Tuerme bleiben die Bauform, auf die g2 hinarbeitet, obwohl g2-b41 die Arena gegen g2-b28 verloren hat (par.5).
-Ziel ist ein Tuerme-Stand, der g2-b28 schlaegt; die Wert-Arme (par.5c bis par.5e) laufen weiter, ihre Lesung haengt an
+Die Wert-Arme (par.5c bis par.5e) laufen weiter, ihre Lesung haengt an
 `PREREG_entity_value_metric_validation.md`. Eine Erzeuger-Abschaetzung fuer g3 ist damit nicht getroffen.
+Praezisiert am selben Abend (Nutzer, auf die Frage, ob g2-b30 als Messlatte dazugehoert): *"nein ist nicht wirklich relevant. ziel fuer g2 waere es eine konfiguration/ast zu finden der besser ist als g1-b58."* Messlatte der Generation ist damit der Erzeuger g1-b58, nicht g2-b28 oder g2-b30; der Fortschritts-Lauf gegen g1-b58 ist fuer keinen Arm mit fester Laenge gespielt.
+Die Arenen gegen g2-b28 bleiben als Vergleich innerhalb der Generation gueltig, entscheiden aber nicht ueber das Ziel.

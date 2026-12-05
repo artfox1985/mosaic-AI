@@ -19,8 +19,9 @@ param(
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
-# Inferenz auf beiden Seiten gleich: native = eigene Tuerme-Inferenz (Default), tract = wie W1 Seed 1.
-$env:MOSAIC_ENTITY_NATIVE = $(if ($Inference -eq "native") { "1" } else { "0" })
+# Export und Paritaet laufen ohne den Schalter (towers_parity.py verlangt das und prueft tract UND nativ selbst);
+# der Schalter fuer die Arena wird erst unmittelbar vor ihr gesetzt.
+$env:MOSAIC_ENTITY_NATIVE = "0"
 $seedArena = 20263101
 $spec = "models/g2-b28s$Seed.spec.json"
 $t0 = Get-Date
@@ -50,6 +51,8 @@ foreach ($v in @($A, $B)) {
         Assert-Ok "Paritaet $v"
     }
 }
+# Inferenz der Arena, auf beiden Seiten gleich: native = eigene Tuerme-Inferenz (Default), tract = wie W1 Seed 1.
+$env:MOSAIC_ENTITY_NATIVE = $(if ($Inference -eq "native") { "1" } else { "0" })
 Write-Host "=== $(Get-Date -Format s) Arena $Tag Seed $($Seed): A = $A gegen B = $B, Seed $seedArena ($Inference, $Threads Threads, $BoardCalls)"
 python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($A)_leafeu.onnx" --model-b "models/alphazero_$($B)_leafeu.onnx" --name-a $A --name-b $B --spec-a $spec --spec-b $spec --max-pairs 200 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --board-calls $BoardCalls --log-games --no-promote-winner --out $out
 Assert-Ok "Arena $A gegen $B"
