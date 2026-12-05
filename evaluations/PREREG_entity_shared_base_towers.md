@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, nach Wortlaut knapp nicht schlechter, danach Verfall; Arena nach Stufe 2 steht aus; Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b45 registriert (par.5c); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis (samt points-Kopf) und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Arm g2-b35 (par.3), Stufe 1 gelesen (par.5): Policy-Turm in beiden Seeds besser als g2-b25 Epoche 7 (+0,0077 und +0,0094 an Epoche 8); Wert-Turm am besten Stand (Epoche 1) nicht besser, nach Wortlaut knapp nicht schlechter, danach Verfall; Arena nach Stufe 2 steht aus; Folgearme g2-b36 bis g2-b40, g2-b11, g2-b12 gebaut, Breiten-Arme laufen (par.5b); Wert-Turm-Arme g2-b42 bis g2-b46 registriert (par.5c); Metrik in zwei Stufen (par.4); g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -381,7 +381,7 @@ lernt wie die gegnerpunkte funktionieren. Aber nur im Training."*; registriert V
     derselben Epoche (Gleichgewicht der Methode); ein Gewicht, das dorthin laeuft (am gemeinsamen Netz rund 7,
     par.10.32; fuer die Tuerme UNGEMESSEN), ist erwartetes Verhalten und kein Abbruchgrund.
 
-## par.5c Folgearme am Wert-Turm: g2-b42 bis g2-b45 (registriert 2026-12-05, VOR dem Bau)
+## par.5c Folgearme am Wert-Turm: g2-b42 bis g2-b46 (registriert 2026-12-05, VOR dem Bau)
 
 Nutzer 2026-12-05, nach dem Ergebnis der Phase 2 und der Arena von Seed 1: *"Ich finde dennoch dass die zwei
 Tuerme die bessere Architektur sind. Jetzt gilt es zu modifizieren und optimieren. Bei den tuermen kannst es besser
@@ -416,8 +416,35 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 - **Reihenfolge (Koordinator):** g2-b43 zuerst (kein Bau), dann g2-b42 (kleiner Bau, mit jedem anderen Arm
   kombinierbar), dann g2-b45, dann g2-b44. Nach den Breiten-Armen (par.5b), auf deren Ergebnis die Breite der
   Wert-Fusion hier ggf. nachgezogen wird (dann hier eintragen, nicht still aendern).
+- **g2-b46, Wert einfrieren, Policy weiterlernen (registriert 2026-12-05, VOR dem Bau).** Nutzer: *"Gibt es eine
+  Moeglichkeit den Wert Kopf nach dem minimum einzufrieren und die policy dann weiter lernen zu lassen (und der
+  Wert Kopf zieht mit diesem eingefroren Wert an der policy). Aber prinzipiell bin ich bei dir der Wert Kopf lernt
+  zu schnell und generalisiert nicht."*; auf die drei Spielarten des Koordinators hin: *"Ja registrier das. Dann
+  haben wir ein umfassendes value head Programm mit Messwerten"*.
+  - **Bauform:** Tuerme-Netz wie g2-b35 (geteilte Basis S1 mit `points`, Policy-Turm S2, Wert-Turm S3), aber die
+    Reihenfolge ist umgekehrt. Abschnitt A: ALLE Teile lernen gemeinsam ab g1-b58, der Wert-Gradient laeuft in die
+    Basis (kein `detach`), Gewichte und Maske wie g2-b25. Abschnitt B ab der Einfrier-Epoche E: die Parameter von S3
+    (Wert-Fusion, Wertkopf) sind fest, Policy und Basis lernen weiter bis Epoche 8.
+  - **Stufen (je 2 Seeds):** `a` = in Abschnitt B bleibt der Wert-Verlust AN, sein Gradient laeuft durch den festen
+    Turm in die Basis (Variante des Nutzers). `b` = der Wert-Verlust ist in Abschnitt B AUS (Kontrolle: was der
+    feste Turm auf wandernder Basis verliert; Vorbefund par.5, Phase 1 von g2-b35: -0,0095 Brier bis Epoche 8,
+    Seed 1). `c` = Rueckfall, nur wenn bei `a` der Brier R3-R5 in beiden Seeds von E bis Epoche 8 signifikant
+    steigt: statt des Partieausgangs ist das Wert-Ziel in Abschnitt B die eigene Ausgabe des Netzes am Stand E.
+  - **Einfrier-Epoche E, nicht von Hand:** Abschnitt A laeuft 3 Epochen mit Epochen-Checkpoints; E ist je Seed die
+    Epoche mit dem kleinsten mittleren Brier R3-R5 auf dem Tessa-Val-Satz. Liegt sie bei Epoche 1, gilt die
+    Fensterrand-Anmerkung von g2-b35 (Zwischenstaende wie g2-b42, sobald der Knopf gebaut ist).
+  - **Entscheidungsmetrik (vor dem Lauf):** am Endstand (Epoche 8, bzw. Policy-bester Stand ab E): (1) Brier R3-R5
+    gegen g2-b25sN Epoche 2 und gepaart gegen g2-b35sN `_p2row` Epoche 1, "besser" / "schlechter" nach par.6
+    Punkt 2; (2) `policy_val_loss` gegen g2-b25sN Epoche 7 und gegen g2-b35sN_p1 Epoche 8; (3) Halten: Brier am
+    Endstand minus Brier am Stand E, je Runde. Der Arm traegt, wenn in beiden Seeds der Wert gegen g2-b25sN Epoche
+    2 nicht "schlechter" und die Policy gegen g2-b25sN Epoche 7 "besser" ist; `a` gegen `b` misst, ob der
+    laufende Verlust den Wert haelt. Arena wie im Absatz darueber.
+  - **Bau:** Schalter in `train.py` (Parameter von S3 fest bei laufendem oder abgeschaltetem Wert-Verlust, Start
+    aus einem Checkpoint), eine gemeinsame Phase der Tuerme-Klasse ohne `detach` (ueberschneidet sich mit g2-b44),
+    Rezeptklassen, Kette. Export und Inferenz unveraendert (HERLEITUNG: dieselbe Bauform wie g2-b35).
+  - **Reihenfolge:** nach g2-b43 und g2-b42, zusammen mit dem Bau von g2-b44 (gemeinsamer Code).
 - **Nicht registriert:** Kombinationen der Arme untereinander oder mit der Partie-Maske.
-- **Kennungen:** g2-b41 ist der Arena-Stand (par.5); g2-b42 bis g2-b45 waren am 2026-12-05 frei (grep ueber
+- **Kennungen:** g2-b41 ist der Arena-Stand (par.5); g2-b42 bis g2-b46 waren am 2026-12-05 frei (grep ueber
   `evaluations/`, `docs/`, `models/`, `tools/chains/`).
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
