@@ -3,7 +3,7 @@
 # Schritte: (1) tools/probes/towers_value_swap_check.py (ausserhalb S3 bitgleich, sonst Abbruch), (2) Export beider
 # Staende mit Blatt eu OHNE A1 (tools/export_towers_onnx.py; die Suche liest damit in allen Runden den Hauptkopf, also
 # die Groesse, auf der die Offline-Kennzahlen gerechnet sind), (3) Paritaet (tools/probes/towers_parity.py --leaf eu),
-# (4) Arena: feste 200 Paare, @400, c_puct 1,5, Blockgroesse 5, h1 0,65, Basis-Seed 20263101, tract auf beiden Seiten,
+# (4) Arena: feste 200 Paare, @400, c_puct 1,5, Blockgroesse 5, h1 0,65, Basis-Seed 20263101, Inferenz nach -Inference,
 # Spec beider Seiten = models/g2-b28sN.spec.json (wie g2-b41), (5) Runden-, Spalten- und Platten-Auswertung.
 # Vorhandene Exporte und Paritaeten werden wiederverwendet; ein vorhandenes Arena-Artefakt haelt die Kette an.
 # Laeuft auf der CPU; neben einem Training ist die Laufzeit GEBREMST. Start im Terminal-Tab, ohne Pipe:
@@ -13,12 +13,14 @@ param(
     [Parameter(Mandatory = $true)][string]$A,
     [Parameter(Mandatory = $true)][string]$B,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
     [ValidateSet("sequential", "parallel")][string]$BoardCalls = "parallel"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
-$env:MOSAIC_ENTITY_NATIVE = "0"
+# Inferenz auf beiden Seiten gleich: native = eigene Tuerme-Inferenz (Default), tract = wie W1 Seed 1.
+$env:MOSAIC_ENTITY_NATIVE = $(if ($Inference -eq "native") { "1" } else { "0" })
 $seedArena = 20263101
 $spec = "models/g2-b28s$Seed.spec.json"
 $t0 = Get-Date
@@ -48,7 +50,7 @@ foreach ($v in @($A, $B)) {
         Assert-Ok "Paritaet $v"
     }
 }
-Write-Host "=== $(Get-Date -Format s) Arena $Tag Seed $($Seed): A = $A gegen B = $B, Seed $seedArena (tract, $Threads Threads, $BoardCalls)"
+Write-Host "=== $(Get-Date -Format s) Arena $Tag Seed $($Seed): A = $A gegen B = $B, Seed $seedArena ($Inference, $Threads Threads, $BoardCalls)"
 python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($A)_leafeu.onnx" --model-b "models/alphazero_$($B)_leafeu.onnx" --name-a $A --name-b $B --spec-a $spec --spec-b $spec --max-pairs 200 --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --board-calls $BoardCalls --log-games --no-promote-winner --out $out
 Assert-Ok "Arena $A gegen $B"
 python -X utf8 tools/probes/arena_round_breakdown.py $out --out "evaluations/artifacts/value_swap_$($Tag)_s$($Seed)_rounds.json"

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. Noch kein Arena-Ergebnis. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 Seed 1: Epoche 8 verliert mit -17,29 Punkten Margin (z -21,7), 52:348 Siege (par.8.1); Seed 2 laeuft. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -184,3 +184,36 @@ fahren. Vielleicht finden wir was"*.
 - **Vortest des Werkzeugs** (18 Dumps aus der g2-b48-Auswertung, Epochen 1 / 2 / 8, kein Ergebnis der Sichtung): in
   R3 und R4 ordnen alle Kennzahlen praktisch wie der Brier; Abweichungen zeigen sich in R1, R2 und R5 bei Log-Verlust,
   Steigung, Breite und Abdeckung.
+
+## par.8 Ergebnisse
+
+### par.8.1 W1 Seed 1 (2026-12-05, EIN Seed, Verdikt erst gepoolt mit Seed 2)
+
+A = g2-b35s1_p2row_ep1, B = g2-b35s1_p2row_ep8, 200 Paare = 400 Partien, 40 Bloecke, @400, tract beide Seiten.
+Artefakte `evaluations/artifacts/value_swap_w1_s1_*.json`. Laufzeit 10.678,7 s Wanduhr (26,7 s je Partie, 14
+Threads), GEBREMST (GPU-Training g2-b47ds2 und zeitweise die Sichtung daneben).
+
+- **Endstand:** Siege A 348, B 52. Margin B minus A -17,29 Punkte je Partie (Mittel ueber 40 Blockmittel, SE 0,80,
+  z -21,7); eigene Punkte A 58,11, B 40,82 je Partie; Steine auf der Strafleiste A 8,50, B 12,96 je Partie.
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w1_s1_rounds.json`):
+  R1 -0,35 (z -2,2), R2 -2,91 (z -9,6), R3 -5,40 (z -14,4), R4 -5,20 (z -10,3), R5 -1,14 (z -1,9), Summe -15,01
+  (z -21,5). Davon Tiling-Punkte -11,26 (z -15,9), Strafe +4,49 (z +9,9), Spezial-Punkte -1,62 (z -6,9).
+- **Gegen den Brier gelesen (beschreibend):** der Brier-Abstand dieses Paars ist in R1 klein (+0,0018) und in R2-R4
+  gross (+0,014 bis +0,019); die Arena verliert in derselben Lage, kaum in R1, am meisten in R3 und R4. In R5 ist
+  der Brier-Abstand +0,013, der Rundensaldo aber nicht nachweisbar verschieden.
+- **Noch offen aus den sechs Standard-Kennzahlen:** Reihen- und Spaltenauslastung und Punkte je Wertungsplatte
+  liegen als Artefakte vor (`value_swap_w1_s1_columns.json`, `_plate_points.json`) und werden mit dem gepoolten
+  Verdikt berichtet.
+
+### par.8.2 Aenderung des Aufbaus ab W1 Seed 2: native Inferenz (festgelegt 2026-12-05, vor dem Lauf)
+
+Nutzer 2026-12-05: *"hast noch keine native inferenz fuer die tuerme gebaut?"*. Sie ist gebaut und abgenommen
+(`PREREG_entity_shared_base_towers.md` par.5, "Native Inferenz fuer das Tuerme-Netz" und "Abnahme des Baus"), und
+die Paritaet der beiden W1-Staende von Seed 1 meldet "nativ gleich PyTorch" (`towers_parity_g2-b35s1_p2row_ep{1,8}_leafeu.json`,
+groesste Abweichung des Werts rund 7e-6). Die Arenen liefen trotzdem ueber tract, weil der Vermerk "nur tract" im
+Exporter und in den Ketten nie nachgezogen wurde; Kosten rund das Dreifache (`docs/measured_runtimes.md`: nativ
+rund 8 s, tract rund 23 bis 26 s je Partie).
+Ab W1 Seed 2 laufen die Wert-Tausch-Arenen mit `-Inference native` auf BEIDEN Seiten. Die Seiten bleiben
+untereinander gleich behandelt; die Partien von Seed 1 (tract) und Seed 2 (nativ) sind nicht zugweise vergleichbar,
+das gepoolte Verdikt bleibt davon unberuehrt (verschiedene Netze je Seed ohnehin). UNGEPRUEFT: eine Tuerme-Arena
+ueber den nativen Pfad ist noch nie gelaufen; die Laufzeit des ersten Laufs wird als Messwert eingetragen.
