@@ -1224,3 +1224,18 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   4. Nach der Arena: Wheel-Bau, Anker-Invarianz, dann A1 fuer g2-b55 / g2-b56 und, wenn g2-b52 liegt, g2-b57;
      Arenen gegen g2-b53, soweit die Nacht reicht. Was am Morgen nicht fertig ist, laeuft ab dem Nachmittag auf
      beiden Maschinen weiter; Arenen sind ueber ihr Teilartefakt fortsetzbar.
+- **AENDERUNG der Paarungen (Nutzer 2026-12-06, VOR dem ersten Lauf):** *"Gegen g2-b28. g2-b53 kannst registrieren
+  fuer den lauf auf der zweiten maschine. dann laesst sich sauber trennen was der parametrische kopf bzw. die
+  weichen ziele bringen."* Und zur Rangfolge: *"die wichtigsten sachen die ich haben moechte bis morgen sind: b51
+  mit a1 und weiche ziele mit a1."*
+  - **Gegner der Arenen ist g2-b28sN** (gemeinsames Netz, g2-b25sN Epoche 2 plus A1; staerkster Stand von g2:
+    gegen g1-b58 gepoolt +4,33 Punkte, z +7,51; g2-b41 gegen g1-b58 +2,72, z +4,56, gegen g2-b28 -2,00, z -2,55;
+    je 80 Bloecke). Seite A = g2-b28sN, Seite B = Kandidat, jede Seite mit ihrer Spec, Entscheidungsmetrik wie oben.
+  - **Diese Nacht, in dieser Reihenfolge:** g2-b55 (g2-b51a mit parametrischen Bloecken) gegen g2-b28, dann
+    g2-b57 (g2-b52 mit weichen Bloecken) gegen g2-b28. g2-b56 danach.
+  - **g2-b53 (Grundform nach A1) laeuft ab dem 2026-12-07 auf der zweiten Maschine**, ebenfalls gegen g2-b28; die
+    Differenz g2-b55 bzw. g2-b57 gegen g2-b53 trennt, was der parametrische Kopf und das weiche Ziel selbst
+    bringen. g2-b54 ist zurueckgestellt: A1 nimmt die Lernrate des Rezepts (`round_block_probe.py:556`), bei
+    g2-b54 also 1,5e-05 auch fuer die Bloecke; eine Arena gegen g2-b53 vermengte Turm- und Block-Lernrate.
+  - Die Paarungen "gegen g2-b53" im Absatz Entscheidungsmetrik und die Punkte 2 und 4 des Nachtprogramms sind
+    damit ersetzt.
