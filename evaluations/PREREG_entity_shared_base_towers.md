@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); kleine Lernrate g2-b42a nimmt den Verfall weg, VERLIERT aber die Arena gegen g2-b38 Epoche 2 (-2,89 Punkte, z -4,06, 80 Bloecke; par.5e); Stand der Aeste par.8; offen: Wert-Turm-Arme g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (vorgezogen, mit kleiner Lernrate) und g2-b52 (weiches Ziel plus kleine Lernrate), beide mit Arena auch ohne Brier-Vorsprung (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1190,3 +1190,37 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   auf die rundenergbnisse trainieren koennen. dann kannst auf jeden rundenkopf sauber rundenbasiert ein
   parametrischen kopf setzen"*. Heute bleiben die A1-Rundenbloecke bei g2-b51 freie Logits (par.5e); ein
   parametrischer Kopf JE Rundenblock ist damit als Richtung benannt, aber NICHT registriert und nicht gebaut.
+
+## par.10 Staende nach A1: g2-b53 bis g2-b57, und Nachtprogramm 2026-12-06/07 (registriert VOR Bau und Lauf)
+
+- **Nutzer 2026-12-06:** *"der parametrische kopf und die weichen ziele sollen auch in die rundenbloecke kommen"*
+  und, zu den Kennungen, *"ja es sind neue nummern, aber du kannst die vorhandenen ohne a1 kopf entsprechend
+  schliessen bzw. auf obsolet setzen"*.
+- **Folge fuer die Staende ohne A1:** g2-b38, g2-b42, g2-b51 und g2-b52 sind als ARENA-Kandidaten obsolet; sie
+  bleiben die Wert-Tuerme, auf denen die Staende nach A1 sitzen, und ihre Offline-Lesungen bleiben gueltig. Eine
+  Arena ohne A1 wird fuer keinen Ast mehr angesetzt (par.9).
+- **Neue Kennungen (je 2 Seeds; vor der Vergabe gegriffen, g2-b53 ff. waren frei):**
+
+  | Kennung | Stand, auf dem A1 sitzt | Rundenbloecke (Runden 1 bis 4) | Bau |
+  | --- | --- | --- | --- |
+  | g2-b53 | g2-b38sN Epoche 2 (Grundform 128 kalt, 5e-05) | freie Logits, hartes Ziel (A1 wie bisher) | nur Kette |
+  | g2-b54 | g2-b42asN am besten Stand (Epoche 6 / 7; 1,5e-05) | freie Logits, hartes Ziel | nur Kette |
+  | g2-b55 | g2-b51asN Epoche 3 (parametrisch `logistic`) | parametrischer Kopf `logistic` JE Block | A1-Werkzeug, Export, native Inferenz |
+  | g2-b56 | g2-b51bsN am besten Stand (parametrisch `logistic2`) | parametrischer Kopf `logistic2` JE Block | wie g2-b55 |
+  | g2-b57 | g2-b52sN am besten Stand (weiches Form-Ziel, Stufe d, 1,5e-05) | freie Logits, WEICHES Form-Ziel je Block (Breite der jeweiligen Runde) | A1-Werkzeug |
+
+- **Entscheidungsmetrik (vor dem Lauf):** Arena nach par.9, gepoolte Margin ueber beide Seeds auf Block-Ebene
+  (80 Bloecke), z >= 2 traegt, z <= -2 verliert; je Runde und mit den sechs Standard-Kennzahlen berichtet.
+  Paarungen: g2-b54 gegen g2-b53 (traegt die kleine Lernrate MIT A1?), dann g2-b55, g2-b56 und g2-b57 je gegen
+  g2-b53 (Grundform nach A1). Offline dazu: Brier je Runde des Blattwerts nach A1 auf dem Tessa-Val-Satz, gepaart
+  gegen g2-b53. Der Stand, der g2-b53 schlaegt, geht in den Fortschritts-Lauf gegen g1-b58 (Messlatte der
+  Generation, par.7).
+- **Nachtprogramm (PLAN; die Maschine wird am Vormittag des 2026-12-07 abgestellt):**
+  1. GPU: g2-b51b laeuft zu Ende (2 Seeds, Val-Auswertung). CPU: Ketten fuer A1 und A1-Arena wuerden gebaut
+     (keine Datei, die das Training neu liest).
+  2. GPU: A1 fuer g2-b53 und g2-b54, beide Seeds. CPU: danach Arena g2-b54 gegen g2-b53, Seeds nacheinander.
+  3. Waehrend dieser Arena: Bau der parametrischen und der weichen Rundenbloecke (Python und Rust, Tests), OHNE
+     Wheel-Bau. GPU: Training g2-b52, sobald kein Bau mehr Dateien anfasst, die das Training liest.
+  4. Nach der Arena: Wheel-Bau, Anker-Invarianz, dann A1 fuer g2-b55 / g2-b56 und, wenn g2-b52 liegt, g2-b57;
+     Arenen gegen g2-b53, soweit die Nacht reicht. Was am Morgen nicht fertig ist, laeuft ab dem Nachmittag auf
+     beiden Maschinen weiter; Arenen sind ueber ihr Teilartefakt fortsetzbar.
