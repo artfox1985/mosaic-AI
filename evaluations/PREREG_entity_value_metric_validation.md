@@ -495,4 +495,5 @@ je Seed OK. Artefakte `evaluations/artifacts/value_swap_w3_s{1,2}_*.json`. Laufz
   - Margin: Tabelle oben.
 - **Folge (Koordinator):** der beste Stand eines Arms wird gelesen und gespielt, nie der letzte; ein Arm ohne
   Verfall (g2-b42) ist deshalb auch bei gleichem bestem Brier ein Kandidat fuer die Arena
-  (`PREREG_entity_shared_base_towers.md` par.5e, "Arena fuer g2-b42").
+  (`PREREG_entity_shared_base_towers.md` par.5e, "Arena fuer g2-b42"); ERGEBNIS dort 2026-12-06: g2-b42a verliert
+  gegen g2-b38sN Epoche 2 mit -2,89 Punkten (z -4,06, 80 Bloecke) bei Brier-Abstand 0,0001 / 0,0011.

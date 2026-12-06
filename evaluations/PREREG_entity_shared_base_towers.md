@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); offen: Wert-Turm-Arme g2-b42, g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (vorgezogen, mit kleiner Lernrate) und g2-b52 (weiches Ziel plus kleine Lernrate), beide mit Arena auch ohne Brier-Vorsprung (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); kleine Lernrate g2-b42a nimmt den Verfall weg, VERLIERT aber die Arena gegen g2-b38 Epoche 2 (-2,89 Punkte, z -4,06, 80 Bloecke; par.5e); Stand der Aeste par.8; offen: Wert-Turm-Arme g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (vorgezogen, mit kleiner Lernrate) und g2-b52 (weiches Ziel plus kleine Lernrate), beide mit Arena auch ohne Brier-Vorsprung (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1007,6 +1007,49 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
   Wert-Tausch-Arena der gewaehlten Stufe am besten Stand gegen g2-b38sN Epoche 2, beide Seeds, Bauform wie oben.
   Die Stufe wird festgelegt, sobald g2-b42b gelesen ist. Frage der Arena: spielt ein Turm mit gleichem Brier, aber
   ohne Verfall, anders als die Grundform?
+- **ERGEBNIS Arena g2-b42a (registriert 2026-12-06, Tag w5): VERLOREN gegen die Grundform, Seeds einig im
+  Vorzeichen.** A = g2-b38sN Epoche 2, B = g2-b42asN am besten Stand (Seed 1 Epoche 6, Seed 2 Epoche 7); je Seed
+  200 Paare = 400 Partien, 40 Bloecke, @400, Blatt eu ohne A1, NATIV, `--board-calls sequential`, Spec
+  `models/g2-b28sN.spec.json`. Wert-Tausch-Pruefung und Paritaet je Seed bestanden. Artefakte
+  `evaluations/artifacts/value_swap_w5_s{1,2}_*.json`. Laufzeit 5.233,3 und 4.922,3 s Wanduhr (13,1 und 12,3 s je
+  Partie, 14 Threads, `cpu_s` 23.612 und 22.158), GEBREMST (GPU-Training g2-b51a daneben, dazu drei Commits).
+  - **Brier der beiden Seiten (R3-R5, Tessa-Val-Satz, n = 178.308 Zeilen, zeilengewichtet,
+    `towers_val_eval_g2-b{38,42a}s{1,2}.json`):** A 0,1666 / 0,1665, B 0,1667 / 0,1676. Abstand 0,0001 und 0,0011.
+  - **Margin B minus A, Punkte je Partie, aus den Blockmitteln (`per_pair_scores`):**
+
+    | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | Seed 1 | 40 | -1,93 | 1,01 | -1,91 | 218 : 182 | 52,88 / 50,95 |
+    | Seed 2 | 40 | -3,85 | 0,99 | -3,89 | 233 : 167 | 53,51 / 49,65 |
+    | gepoolt | 80 | **-2,89** | 0,71 | -4,06 | 451 : 349 | |
+
+  - **Lesung:** die kleine Lernrate nimmt den Verfall weg, der Turm spielt am besten Stand aber schwaecher als die
+    Grundform an Epoche 2, bei praktisch gleichem Brier. Der fehlende Verfall ist damit kein Staerke-Beleg. Fuer
+    `PREREG_entity_value_metric_validation.md` ist das ein weiteres Paar, bei dem ein Brier-Abstand um 0,001 die
+    Margin nicht vorhersagt (dort par.8.4, W4).
+  - **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `_rounds.json`), Seed 1; Seed 2:
+    R1 +0,06 (z +0,5); -0,44 (z -4,1). R2 +0,06 (z +0,2); -1,10 (z -2,8). R3 -0,83 (z -1,9); -1,28 (z -3,5).
+    R4 -0,34 (z -0,6); -0,23 (z -0,5). R5 -0,15 (z -0,3); +0,02 (z +0,0). Summe -1,20 (z -1,4); -3,04 (z -3,7).
+    Beschreibend; in beiden Seeds gleich ist nur das Vorzeichen in R3.
+  - **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+    - Reihen: vollgemachte Musterreihen -0,42 (z -3,5); -0,32 (z -2,7). Drafting-Zuege in Reihe 1-3 -0,53
+      (z -6,6); -0,37 (z -2,8), in Reihe 4-6 -0,11 (z -0,8); -0,23 (z -1,6), direkt auf die Strafleiste -0,20
+      (z -2,5); +0,12 (z +1,2). Gelegte Steine im Tiling -0,37 (z -2,8); -0,27 (z -2,9).
+    - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,83 / 0,76; 0,90 / 0,75. Groesste
+      Spaltenhoehe 5,57 / 5,55; 5,62 / 5,49. Spalten mit mindestens 4 Steinen 2,31 / 2,29; 2,35 / 2,29, mit
+      mindestens 3 Steinen 3,39 / 3,30; 3,33 / 3,26.
+    - Strafleiste: Strafpunkte je Partie A / B 10,21 / 9,24; 10,06 / 10,06. Steine B minus A -0,96 (z -2,6); 0,00
+      (z 0,0). Rundenstrafe -1,02 Punkte (z -2,2); +0,29 (z +0,7). B verliert also NICHT ueber die Strafleiste.
+    - Wertungsplatten (`_plate_points.json`): Endwertung A / B 7,32 / 6,59; 7,29 / 6,47 (gepaart A minus B +0,73,
+      KI +0,03 bis +1,42; +0,82, KI +0,05 bis +1,58). Je Kriterium A minus B ist in keinem Kriterium in BEIDEN
+      Seeds nachweisbar; einzeln: Horizontale Reihen Seed 1 (+0,24, KI +0,01 bis +0,46, 70 Paare), Diagonale Reihen
+      (+0,54, KI +0,10 bis +0,98, 84 Paare) und Aeussere Felder (+0,38, KI +0,08 bis +0,69, 89 Paare) Seed 2.
+      Vertikale Reihen +0,98 (KI -0,09 bis +2,04); +1,09 (KI -0,18 bis +2,36), 61 Paare, nicht nachweisbar.
+    - Eigene Punkte: Tabelle oben. Tiling-Punkte B minus A -2,56 (z -3,1); -1,88 (z -2,3), davon vertikal -0,65
+      (z -1,2); -0,94 (z -1,6). Spezial-Punkte -0,39 (z -1,8); -0,89 (z -4,2).
+    - Margin: Tabelle oben.
+  - **Nicht gemessen:** g2-b42a an einer frueheren Epoche (2 bis 4), g2-b42b, und die Stufe `a` in Verbindung mit
+    einem anderen Ziel (g2-b51, g2-b52); das Ergebnis gilt fuer den besten Stand dieses einen Arms.
 - **Stufe der Lernrate: `a` (1,5e-05), angewandt nach der vorab festgehaltenen Regel (2026-12-06, VOR dem Lauf von
   g2-b51).** Brier R3-R5 an Epoche 8 (Mittel der Rundenwerte, Tessa-Val-Satz, `towers_val_eval_g2-b42{a,b}s{1,2}.json`,
   ungepaart): g2-b42a 0,1619 / 0,1624 (Mittel 0,1622), g2-b42b 0,1631 / 0,1636 (Mittel 0,1634). Abstand 0,0012, ueber
