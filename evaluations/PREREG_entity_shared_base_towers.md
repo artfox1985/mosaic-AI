@@ -1001,6 +1001,10 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
     "schlechter" ist, bekommt keine. Inferenz tract, solange die native Inferenz der neuen Bauteile fehlt.
     Gelesen wird die gepoolte Margin auf Block-Ebene UND die Einigkeit der Seeds; ein gepooltes Verdikt bei
     uneinigen Seeds gilt als nicht entschieden.
+- **Arena fuer g2-b42 (Nutzer 2026-12-06: *"Ja gehoert in die Arena. Frage ist nur ob b42a oder b42b."*).**
+  Wert-Tausch-Arena der gewaehlten Stufe am besten Stand gegen g2-b38sN Epoche 2, beide Seeds, Bauform wie oben.
+  Die Stufe wird festgelegt, sobald g2-b42b gelesen ist. Frage der Arena: spielt ein Turm mit gleichem Brier, aber
+  ohne Verfall, anders als die Grundform?
 - **g2-b52, weiches Form-Ziel MIT kleiner Lernrate (registriert 2026-12-06, VOR dem Bau).** Nutzer: *"b47 alleine
   traegt nicht. Ob es mit der verringerten lernrate zusammen besser in der arena ist wissen wir nicht."*
   - **Bauform:** wie g2-b47 Stufe `d` (Glockenbreite 0,25-fache Runden-Streuung; die einzige Stufe mit
