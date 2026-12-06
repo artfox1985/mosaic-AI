@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); Ort der Hilfskoepfe g2-b39/b58/b12 (par.11); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1239,3 +1239,46 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     g2-b54 also 1,5e-05 auch fuer die Bloecke; eine Arena gegen g2-b53 vermengte Turm- und Block-Lernrate.
   - Die Paarungen "gegen g2-b53" im Absatz Entscheidungsmetrik und die Punkte 2 und 4 des Nachtprogramms sind
     damit ersetzt.
+
+## par.11 Ort der Hilfskoepfe, ausgehend von g2-b53: g2-b39 und g2-b12 NEU GEFASST, dazu g2-b58 (registriert 2026-12-06, VOR Bau und Lauf)
+
+- **Anlass (Nutzer 2026-12-06, nach der Frage, wo `points` und `opp_points` bei den Tuermen haengen):** *"dann
+  formulieren wir b39 etwas um bzw. machen eine prereg daraus wenn nicht schon vorhanden. wir gehen von b53 aus:
+  einmal point und opp head direkt an der basis, dann einmal beide am wert turm und als vergleich halt ohne alle
+  diese hilfskoepfe. waere gute beschaeftigung fuer die zweitmaschine"*.
+- **Ausgangslage (gelesen):** `points` sitzt an der geteilten Basis S1 vor beiden Fusionen
+  (`engine/py/entity_towers_net.py:7-8`, `:242-250`), lernt in Phase 1 mit und ist in Phase 2 eingefroren (`:27`);
+  `opp_points` gibt es im Bestand nicht (`:13`). Der Wert-Turm hat damit, anders als der Wert-Rumpf des gemeinsamen
+  Netzes g2-b28, kein eigenes Punkte-Signal. Die Suche liest beide Koepfe in den g2-Arenen nicht (par.5b,
+  "Ausgangslage"); sie wirken nur ueber den Gradienten.
+- **Bezug: g2-b53** = g2-b35-Basis (`points` an der Basis, kein `opp_points`), Wert-Turm 128 kalt, 5e-05, bester
+  Stand, nach A1 (par.10).
+- **Drei Arme, je 2 Seeds, jeder mit eigener Phase 1, Phase 2 wie die Grundform (128 kalt, 5e-05), bester Stand,
+  danach A1:**
+
+  | Turm-Stand | nach A1 | Hilfskoepfe | Phase 1 | Bau |
+  | --- | --- | --- | --- | --- |
+  | g2-b39 (neu gefasst) | g2-b59 | `points` UND `opp_points` an der Basis | mit beiden Koepfen | gebaut (par.5b, Klasse `phase1_b39` / `phase1_b39_fixed`); Phase 2 auf 128 kalt umzustellen |
+  | g2-b58 (neu) | g2-b60 | `points` UND `opp_points` am WERT-TURM (auf der Wert-Fusion), Basis ohne Hilfskoepfe | wie g2-b12 (dieselbe Phase 1 wird geteilt) | NICHT gebaut: Koepfe am Turm, Verlust in Phase 2, Export ohne die Ausgaenge |
+  | g2-b12 (neu gefasst) | g2-b61 | KEINE (Basis lernt nur an der Policy) | `points_weight` 0 | gebaut (par.5b, Klasse `phase1_b12`); Phase 2 auf 128 kalt umzustellen |
+
+  Kennungen g2-b58 bis g2-b61 vor der Vergabe gegriffen, ohne Treffer. Die fruehere Fassung von g2-b39 und g2-b12
+  (Phase 2 `_p2row` auf Breite 512, Lesung gegen g2-b35, keine Arena; par.5b) ist damit ERSETZT; g2-b40 (Kendall
+  allein) bleibt, wie es ist.
+- **Paarungen und was sie trennen:** g2-b59 gegen g2-b61 = Hilfskoepfe an der Basis gegen keine; g2-b60 gegen
+  g2-b61 = Hilfskoepfe am Wert-Turm gegen keine (gleiche Phase 1, also gleiche Basis und gleicher Policy-Turm);
+  g2-b59 gegen g2-b53 = der `opp_points`-Kopf allein; g2-b61 gegen g2-b53 = der `points`-Kopf allein.
+- **Entscheidungsmetrik (vor dem Lauf):** (1) Arena nach par.9 und par.10 gegen g2-b28sN, gepoolte Margin ueber
+  80 Bloecke, z >= 2 traegt, z <= -2 verliert, je Runde und mit den sechs Standard-Kennzahlen; (2) offline
+  gepaart auf dem Tessa-Val-Satz: Brier R3-R5 des Wert-Turms am besten Stand und Brier je Runde des Blattwerts nach
+  A1; (3) `policy_val_loss` am Policy-besten Stand der Phase 1 gegen g2-b35, weil sich bei g2-b59 und g2-b61 die
+  Basis und damit der Policy-Turm mitbewegt. Ein Arm, dessen Policy "schlechter" wird, traegt nicht, auch wenn der
+  Wert gewinnt (wie par.5c).
+- **OFFEN, vor dem Lauf zu entscheiden:**
+  - Verlustgewichte der Hilfskoepfe. Der Bezug g2-b53 sitzt auf g2-b35 mit FESTEM Punktegewicht 0,5; `phase1_b39`
+    ist mit Kendall gebaut. Mit Kendall aenderten sich gegen g2-b53 zwei Dinge. Vorschlag des Koordinators: festes
+    Gewicht 0,5 fuer beide Koepfe (Klasse `phase1_b39_fixed`), am Wert-Turm ebenso; das ist ein Handwert ohne
+    eigene Messung fuer `opp_points` und braucht den Nutzer-Entscheid (par.5b, "Verlustgewichte").
+  - Ob die Rundenbloecke von g2-b60 die Hilfskoepfe am Turm mitlesen (Vorschlag: nein, A1 unveraendert).
+- **Ort des Laufs:** zweite Maschine, ab dem 2026-12-07 (Nutzer). Je Arm zwei Phasen-1-Trainings (g2-b58 teilt die
+  von g2-b12), zwei Phasen-2-Trainings, zwei A1, eine Arena mit zwei Seeds.
