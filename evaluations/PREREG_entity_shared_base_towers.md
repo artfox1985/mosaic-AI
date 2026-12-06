@@ -1309,3 +1309,18 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 - **Verworfen fuer jetzt (nicht registriert):** die Naht in der Suche (Block sagt nur das Rundenergebnis, das
   Blatt faltet es mit einem Rest-Kopf; neuer Blattwert, Korrelation beider Teile bleibt unberuecksichtigt) und die
   Bloecke als reines Hilfssignal fuer den Hauptkopf (Bauform A2).
+- **Vierte Quelle `d` fuer g2-b49 / g2-b62 (Nutzer 2026-12-06, nach der Erklaerung der Quellen `a` bis `c`):**
+  *"und eine vierte quelle waere sozusagen der rundenmargin aus den rundenbloecken. wobei der rundenmargin dann
+  aller voraussicht nach ein weiches ziel oder eine verteilung ist. wobei die verteilung dann nicht mehr so eng
+  ist, da sie ja wirklich nur die margins aus der jeweiligen runde beruecksichtigt. aber unsicherheit kommt hinzu,
+  also runde 1 am breitestent"*.
+  - **Lesung des Koordinators (vom Nutzer NICHT bestaetigt):** die Rundenbloecke lernen die Margin IHRER Runde als
+    Verteilung; die Quelle `d` setzt die Rest-Margin aus diesen Rundenverteilungen zusammen statt aus dem einen
+    beobachteten Rundenergebnis (Quelle `b`). Der Unterschied zu `b`: der Rundenanteil ist eine vorhergesagte
+    Verteilung, kein einzelner beobachteter Wert, das Ziel also von selbst weich; seine Breite waechst mit der
+    Zahl der noch offenen Runden und ist in Runde 1 am groessten.
+  - **Dazu gemessen (par.5d, g2-b47):** die ausgezaehlte Streuung der Rest-Margin je Runde betraegt 20,39 / 19,63 /
+    18,02 / 14,93 / 9,38 Punkte fuer R1 bis R5, faellt also in dieselbe Richtung.
+  - **OFFEN:** wie die Rundenverteilungen der noch offenen Runden vom aktuellen Zustand aus gewonnen werden (die
+    Bloecke sind nur auf Zeilen ihrer eigenen Runde trainiert; das ist dieselbe Naht wie oben), und ob sie als
+    unabhaengig gefaltet werden duerfen. Nicht gebaut, keine eigene Kennung, bis die Lesung bestaetigt ist.
