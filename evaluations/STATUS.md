@@ -148,7 +148,7 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   vom 2026-12-03 nur HINWEIS auf Fortschritt, g2 par.9); Tessa-Marke H0 (g2 par.9).
 - **Regel 2026-12-03:** Tor = nicht schwaecher (Fruehstopp erlaubt); Fortschritt = eigene Aussage ueber die Margin bei
   fester Laenge (KI-Untergrenze ueber 0); Arm-Vergleiche immer feste Laenge mit mitgeschriebenem SPRT
-  (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). Fortschritts-Lauf gegen g1-b58 fuer keinen Arm gespielt.
+  (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). **Fortschritts-Lauf g2-b28 gegen g1-b58 (2026-12-06, je 200 Paare fest, beide Seeds): FORTSCHRITT**, Margin Kandidat minus g1-b58 gepoolt +4,33 Punkte je Partie (SE 0,58, z +7,51, 95-%-KI +3,20 bis +5,46, 80 Bloecke; s1 +4,86, s2 +3,80), Siege 482:318; mehr volle Spalten (rund 1,08 gegen 0,85), mehr Plattenpunkte (+1,88 / +1,29), mehr Strafe, Runde 1 geht an g1-b58 (g2 par.9 "ERGEBNIS (a)"). Der Lauf fuer g2-b41 (Tuerme) steht aus.
 - Dosispruefung OFFLINE: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (`PREREG_entity_g2_dose_curve.md` par.7b).
   In der ARENA verliert der Stand g2-b25 (Epoche 7), g2-b28 (Epoche 2) zeigt keinen Unterschied zu g2-b01 (naechste
   Punkte); ob die Maske damit faellt, ist ein offener Nutzer-Entscheid.
@@ -235,8 +235,8 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
    bestaetigt. ENTSCHIEDEN (Nutzer 2026-12-04): g2-b10 und g2-b26 sind durch, b10 wird KEIN Rezept-Standard, abgeloest
    durch die zwei Tuerme (g2-b35). FREIGEGEBEN, Bau nach der g2-b30-Kette Seed 1: die Paar-Arena spielt beide
    Brett-Aufrufe eines Blocks gleichzeitig, Byte-Vergleich der Records vorab. NOCH OFFEN:
-   Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte; Fortschritts-Lauf fester Laenge
-   gegen g1-b58 fuer den kuenftigen g3-Erzeuger (g2 par.9). Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
+   Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte. Der Fortschritts-Lauf fester Laenge
+   gegen g1-b58 ist fuer g2-b28 gespielt (Fortschritt, g2 par.9), fuer g2-b41 angesetzt. Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
 4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); die Tiling-Arme (g2-b16, g2-b23, g2-b24) laufen auf der zweiten
    Maschine (Nutzer 2026-12-04). Hilfskopf-Gewichte der Tuerme (`points`, `opp_points`): selbst eingestellt, zuerst
    Unsicherheits-Gewichtung, danach Gradientennormen (Nutzer 2026-12-04, `PREREG_entity_shared_base_towers.md` par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
