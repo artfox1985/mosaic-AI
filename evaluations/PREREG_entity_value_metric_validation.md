@@ -443,5 +443,5 @@ GEBREMST (GPU-Training g2-b43 / g2-b42 und Val-Auswertungen daneben).
   - Lage in Seed 1: B verliert ueber Strafe (+2,81) und vertikales Legen (-1,48), nicht ueber die Platten. In Seed 2
     gleicht B dieselbe Schwaeche nicht aus, sie tritt gar nicht auf.
 - **Folge (Koordinator):** die Grundform der Folgearme (128 kalt, g2-b38 Epoche 2) ist im Spiel in einem Seed klar
-  schwaecher als 512 warm an Epoche 1 und im anderen gleich. Ob die Folgearme auf 128 kalt bleiben, ist damit eine
-  offene Frage an den Nutzer (`PREREG_entity_shared_base_towers.md` par.5b / par.5c); geaendert wird hier nichts.
+  schwaecher als 512 warm an Epoche 1 und im anderen gleich. Nutzer-Entscheid 2026-12-06: *"128 kalt bleibt"*; die Folgearme laufen weiter auf der Grundform g2-b38
+  (`PREREG_entity_shared_base_towers.md` par.5b / par.5c).
