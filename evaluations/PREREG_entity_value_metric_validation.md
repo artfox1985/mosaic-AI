@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: an W1 Seed 1 ziehen die Tuerme an 0,540 der Stellungen verschieden, Rauschboden 0,178 (par.6). Offen: K8a an W4, W4-Arena, W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; nicht proportional zum Brier, ohne Richtung, bleibt Zusatzgroesse (par.6). Offen: W4-Arena, W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -206,6 +206,31 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
     Rekonstruktion von der Stellung der Partie abweicht. Angesetzt: W1 Seed 2 und W4 beide Seeds
     (`value_move_divergence_w1_s2.json`, `_w4_s{1,2}.json`); W4 ist die Gegenprobe an einem Paar mit kleinem
     Brier-Abstand.
+- **K8a an W1 Seed 2 und an W4 beide Seeds (registriert 2026-12-06).** Gleiche Bauform wie oben: je Lauf n 500
+  Stellungen (100 je Runde), Grundmenge Stellungen des Tessa-Val-Satzes, Einheit Anteil der Stellungen mit
+  verschiedenem gewaehltem Zug, @400, Spec `models/g2-b28sN.spec.json`. Zahlen aus dem Feld `kennzahlen` der vier
+  Artefakte `evaluations/artifacts/value_move_divergence_{w1,w4}_s{1,2}.json` gelesen. Der Rauschboden ist je Seed
+  derselbe Lauf A gegen A (A ist in W1 und W4 derselbe Stand g2-b35sN_p2row_ep1).
+
+  | Lauf | A gegen B gesamt (SE) | R1 / R2 / R3 / R4 / R5 | Rauschboden gesamt (SE) | Rauschboden R1 bis R5 | Wurzelwert, mittlere Betragsdifferenz A-B / A-A |
+  | --- | --- | --- | --- | --- | --- |
+  | W1 Seed 1 | 0,540 (0,022) | 0,53 / 0,62 / 0,61 / 0,55 / 0,39 | 0,178 (0,017) | 0,24 / 0,22 / 0,14 / 0,17 / 0,12 | 0,0867 / 0,0076 |
+  | W1 Seed 2 | 0,580 (0,021) | 0,58 / 0,67 / 0,59 / 0,62 / 0,44 | 0,200 (0,018) | 0,24 / 0,20 / 0,26 / 0,18 / 0,12 | 0,0878 / 0,0072 |
+  | W4 Seed 1 | 0,434 (0,022) | 0,43 / 0,54 / 0,48 / 0,40 / 0,32 | 0,178 (0,017) | wie W1 Seed 1 | 0,0482 / 0,0076 |
+  | W4 Seed 2 | 0,440 (0,022) | 0,52 / 0,52 / 0,48 / 0,37 / 0,31 | 0,200 (0,018) | wie W1 Seed 2 | 0,0493 / 0,0072 |
+
+  - **Befund:** die Seeds stimmen an beiden Paaren ueberein (W1 0,540 / 0,580, W4 0,434 / 0,440). W4 liegt unter W1,
+    aber weit ueber dem Rauschboden: Ueberschuss ueber den Rauschboden 0,36 / 0,38 an W1 gegen 0,26 / 0,24 an W4.
+  - **Lesart (Koordinator, HERLEITUNG):** der Brier-Abstand von W4 ist in R2 bis R5 rund ein Zehntel dessen von W1
+    (par.3, Seed 1: 0,0008 bis 0,0032 gegen 0,0129 bis 0,0191), der Ueberschuss von K8a faellt aber nur um rund ein
+    Drittel. K8a laeuft also NICHT proportional zum Brier-Abstand. Zwei Erklaerungen sind moeglich und hier nicht
+    trennbar: (a) K8a loest feiner auf als der Brier; (b) K8a misst vor allem, dass zwei verschieden trainierte
+    Tuerme (W4: Breite 512 warm gegen 128 kalt) verschieden ziehen, unabhaengig davon, ob einer besser ist. Fuer (b)
+    spricht, dass K8a keine Richtung hat. Entscheiden kann das nur die Arena an W4 (par.2) oder K8b.
+  - **Folge:** K8a bleibt Zusatzgroesse (Nutzer 2026-12-06: *"Zusatzgroesse bis wir sie verifiziert haben"*,
+    Leseregel in `PREREG_entity_shared_base_towers.md` par.5c). Als naechstes die W4-Arena, dann K8b.
+  - **Kosten:** 1.055,5 s (W1 Seed 2), 967,2 s und 952,3 s (W4) je 500 Stellungen, alle GEBREMST neben einem
+    GPU-Training (Feld `laufzeit`).
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 

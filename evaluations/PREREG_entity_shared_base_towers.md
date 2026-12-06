@@ -524,7 +524,8 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
   aus dem Tessa-Val-Satz), @400 mit der Spec des W1-Laufs (`models/g2-b28sN.spec.json`, Feld `konfiguration.spec` im Artefakt), dazu der Rauschboden (derselbe Stand, zweiter Such-Seed).
   - K8a entscheidet NICHTS: weder die Arena-Zulassung noch "besser" / "schlechter". Sie hat keine Richtung (welcher
     Turm die besseren Zuege macht, sagt erst K8b, nicht gebaut) und ist erst an EINEM Paar gegen die Arena gehalten
-    (W1). Ob sie ein Tor wird, ist Nutzer-Entscheid und steht aus.
+    (W1). Nutzer-Entscheid 2026-12-06: *"Zusatzgroesse bis wir sie verifiziert haben"*; ueber eine Torfunktion wird
+    erst nach der Validierung (`PREREG_entity_value_metric_validation.md`) neu entschieden.
   - Berichtet wird je Arm: Abweichung gesamt und je Runde, Rauschboden, und ob die Abweichung um mehr als 2 SE ueber
     dem Rauschboden liegt. Zweck ist die Reihe (Brier-Abstand, K8a, wo vorhanden Arena-Margin) fuer die Validierung
     der Kennzahl, nicht die Wahl des Arms.
