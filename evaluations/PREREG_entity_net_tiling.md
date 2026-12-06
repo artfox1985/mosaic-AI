@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; Runde 5 als eigene Stufe SR5 registriert (Aufzaehlung mit echtem Endstand, g2-b50, par.4i-c); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine, Abnahmen registriert (Stammdatei par.9b, par.4i-a). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; Runde 5 als eigene Stufe SR5 registriert (Aufzaehlung mit echtem Endstand, par.4i-c), am 2026-12-06 nach g3 verschoben; S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine, Abnahmen registriert (Stammdatei par.9b, par.4i-a). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -148,6 +148,9 @@ S1 bis S3 laufen als eigener Strang auf der zweiten Maschine; die Exklusivitaets
    Netz-Tiling, Loeser-Eingaben fallen weg) ist dann der g3-Schritt (`PREREG_entity_g3_window.md` par.3).
 
 ## par.4i-c Stufe SR5: Tiling in Runde 5 mit echten Endblaettern (g2-b50) (registriert 2026-12-05, VOR Bau und Lauf)
+
+**VERSCHOBEN NACH g3 (Nutzer 2026-12-06: *"Schieb g2-50 nach g3"*):** in g2 weder Bau noch Lauf; Wiederaufnahme
+`PREREG_entity_g3_window.md` par.2 Nr. 2, dort mit neuer g3-Kennung. Der Text unten gilt als Bauform weiter.
 
 Nutzer 2026-12-05, auf den Hinweis, dass Runde 5 in par.4i nur als Absicht steht und in der Zaehlung S1 bis S4
 des g3-Ziels fehlt: *"Ja, registrieren."* Die Stufe heisst SR5 (nicht S5: das Kuerzel ist in `docs/` anders belegt).

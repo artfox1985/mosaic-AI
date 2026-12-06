@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1), Tiling Runde 5 SR5 (bisher g2-b50, Nr. 2), Record-Felder exakter Zustand fuer K8 (Nr. 3, par.7); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -17,6 +17,8 @@ die Erzeugerwahl am Ende von g2 feststeht (Ablauf `/mosaic-generation-turnover`)
 | Nr. | Thema | Herkunft | Stand bei Verschiebung | Wiederaufnahme |
 |---|---|---|---|---|
 | 1 | Warum liegt das g2-Netz in Runde 3 ueber seinem eigenen Trainingsziel? | Haupt-Prereg, Pruefkanal (6), ERGEBNIS 2026-12-03 | gemessen, Ursache ungeprueft | erst Nachsehen an den Dosis-Armen, dann Ursachensuche |
+| 2 | Tiling in Runde 5 mit echten Endblaettern (Stufe SR5, bisher Arm g2-b50) | `PREREG_entity_net_tiling.md` par.4i-c | registriert, nicht gebaut, nicht gelaufen | Arm der g3 (Kennung bei der g3-Planung vergeben); Bauform und Leseregel bleiben par.4i-c |
+| 3 | Exakter Zustand und Zug-Seed je Record (fuer die Wert-Kennzahl K8 auf echten Partie-Stellungen) | `PREREG_entity_value_metric_validation.md` par.6 | Auftrag 2026-12-06, Bau siehe par.7 | Pflichtfeld VOR der g3-Erzeugung |
 
 ### Nr. 1: R3-Versatz des g2-Netzes ueber sein Ziel
 
@@ -53,7 +55,7 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   tragen es, die Loeser-Eingaben fallen weg. Folge: S2 und S3 laufen noch in g2 als Arme g2-b23 und
   g2-b24 (Nutzer 2026-12-03, `PREREG_entity_g2_window.md` par.5b), damit der g3-Erzeuger sie tragen kann.
   **Dazu Runde 5 (Nutzer 2026-12-05):** das Tiling in Runde 5 ist als eigene Stufe SR5 registriert (Aufzaehlung
-  aller Abschluesse mit echtem Endstand, Arm g2-b50, `PREREG_entity_net_tiling.md` par.4i-c) und gehoert zum Ziel
+  aller Abschluesse mit echtem Endstand, bisher Arm g2-b50, am 2026-12-06 nach g3 verschoben, par.2 Nr. 2; `PREREG_entity_net_tiling.md` par.4i-c) und gehoert zum Ziel
   "Netz-Tiling komplett": S1 bis S4 UND SR5.
 - **Zuordnung wie in g2:** jeder Ast bekommt einen eigenen Arm mit eigenem Paar gegen den Basisarm (g2 fuehrt
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
@@ -152,3 +154,27 @@ Nutzer 2026-12-05: *"Ja bau es und notier den arm fuer g3."* Herkunft und Baufor
 - **Stand des Baus (2026-12-05):** Suche, Records und Export sind gebaut und an einer Probe gezaehlt (par.5d dort).
   Der Erzeuger wird mit `--margin-moments` exportiert (Dateiname traegt `_moments`). Offen fuer den Arm selbst: das
   Cache-Feld im Korpus-Leser und der Verlust gegen die Glocke aus der Suche.
+
+### Nr. 2: Tiling in Runde 5 (SR5), verschoben am 2026-12-06
+
+Nutzer 2026-12-06: *"Schieb g2-50 nach g3"*. Die Stufe SR5 (`PREREG_entity_net_tiling.md` par.4i-c) wird in g2 nicht
+mehr gebaut und nicht gespielt; g2 konzentriert sich auf Wert-Kopf und Tuerme. Die Kennung g2-b50 bleibt vergeben
+und wird nicht neu belegt; der Arm bekommt bei der g3-Planung eine g3-Kennung. Bauform, Abnahme und Leseregel aus
+par.4i-c gelten unveraendert weiter.
+
+## par.7 Record-Felder fuer K8: exakter Zustand und Zug-Seed (Nutzer 2026-12-06)
+
+Nutzer 2026-12-06, auf den Befund, dass die Val-Records nur den einfachen Zustand tragen
+(`PREREG_entity_value_metric_validation.md` par.6, Voraussetzung 2): *"Mach die record Felder fuer k8. Brauchen wir
+sowieso."*
+
+- **Zweck:** die Wert-Kennzahl K8 (Suche mit Wert-Turm A gegen B auf gespeicherten Stellungen) soll auf der Stellung
+  der Partie rechnen, nicht auf einer Rekonstruktion mit neu gemischten verdeckten Bestaenden; dazu muss der
+  arena-gleiche Einzelentscheid `net_arena_choice_state_json` (engine/src/lib.rs:1643) auf Records laufen koennen.
+  Er verlangt die `*_exact`-Felder von `serialize::state_to_json_exact` (engine/src/serialize.rs:1808).
+- **PLAN (nicht gebaut):** die Self-Play-Records wuerden additiv den exakten Zustand und den Seed der Suche des Zugs
+  tragen. Bauform, Feldnamen, Groesse je Record und die Pruefung "Bestandsfelder bytegleich" werden vor dem Bau hier
+  eingetragen.
+- **PFLICHT VOR DER g3-ERZEUGUNG** (wie par.6): das Wheel der Erzeugung traegt die Felder, und an einem Probe-Chunk
+  werden sie im Record GEZAEHLT, bevor die Erzeugung laeuft.
+

@@ -156,6 +156,20 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
 - **UNGEPRUEFT vor dem Bau:** ob ein Such-Einstieg auf gespeicherten Stellungen ein Tuerme-ONNX annimmt
   (`net_search_state_json` laedt ueber `Net::load_auto`), ob die Val-Records den vollen Zustand tragen, und was K8b
   je Stellung kostet. Validiert wird K8 an denselben Paaren W1 bis W4 nach par.5 Punkt 2.
+- **Voraussetzungen GELESEN 2026-12-06 (Code und ein Val-Record, nichts gebaut):**
+  1. Tuerme-ONNX im Such-Einstieg: ja. `net_search_states_json_batch` (engine/src/lib.rs:1428) laedt wie die Arena
+     ueber `Net::load_auto` (lib.rs:1391 im Einzel-Einstieg, self_play.rs `run_net_vs_net_arena`), einmal fuer viele
+     Stellungen. Grenze: der Einstieg sucht ueber `net_search_with_tree` mit `SearchConfig::from_env()`
+     (net_mcts.rs:10249-10262), nicht mit einer Spec-Datei. Damit K8a die Suche der Arena misst, muss die Spec ueber
+     die Umgebung gesetzt oder ein Einstieg mit Spec-Parameter ergaenzt werden (Bauentscheid, offen).
+  2. Zustand in den Val-Records: nur der einfache Zustand. Ein Record aus
+     `selfplay_v35-b16-policy-s400-k12_20261122_0250_g30.pkl` (n = 1 Record von 2.010 angesehen) traegt `state` ohne
+     ein einziges `*_exact`-Feld und keinen Zug-Seed. Folge: der arena-gleiche Einzelentscheid
+     `net_arena_choice_state_json` (lib.rs:1643, verlangt die exakten Felder) ist auf Val-Records nicht nutzbar; der
+     Stapel-Einstieg mischt die verdeckten Bestaende aus dem Seed neu (`json_to_state`). Fuer K8a reicht das, weil
+     beide Tuerme dieselbe Rekonstruktion mit demselben Seed sehen; es ist aber nicht die Stellung der Partie.
+  3. Kosten von K8b: nicht gemessen. Ein Ausspiel-Einstieg ab gespeicherter Stellung mit gesetztem ersten Zug ist
+     nicht gesucht worden; das ist der eigentliche Bauaufwand von K8b.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
