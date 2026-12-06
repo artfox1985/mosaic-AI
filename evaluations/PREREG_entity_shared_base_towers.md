@@ -517,6 +517,22 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
   bewegte Basis geprueft werden (er ist eingefroren, seine Eingabe nicht).
 - **Arena:** nur fuer einen Arm, der in beiden Seeds gegen g2-b35 "besser" und gegen g2-b25sN Epoche 2 nicht
   "schlechter" ist; dann wie g2-b41 (A1, Blatt eu, gegen g2-b28sN, feste 200 Paare), eigene Kennung.
+- **K8a als ZUSATZGROESSE, kein Tor (eingetragen 2026-12-06, VOR dem ersten gelesenen Arm; gilt fuer par.5c, fuer
+  g2-b49 in par.5d und fuer g2-b51 in par.5e).** Werkzeug `tools/probes/value_tower_move_divergence.py`
+  (`PREREG_entity_value_metric_validation.md` par.6). Je Arm und Seed wird der beste Stand nach (1) gegen die
+  Grundform g2-b38sN Epoche 2 gemessen: Anteil der Stellungen mit verschiedenem gewaehltem Zug, n 500 (100 je Runde
+  aus dem Tessa-Val-Satz), @400 mit der Spec des W1-Laufs (`models/g2-b28sN.spec.json`, Feld `konfiguration.spec` im Artefakt), dazu der Rauschboden (derselbe Stand, zweiter Such-Seed).
+  - K8a entscheidet NICHTS: weder die Arena-Zulassung noch "besser" / "schlechter". Sie hat keine Richtung (welcher
+    Turm die besseren Zuege macht, sagt erst K8b, nicht gebaut) und ist erst an EINEM Paar gegen die Arena gehalten
+    (W1). Ob sie ein Tor wird, ist Nutzer-Entscheid und steht aus.
+  - Berichtet wird je Arm: Abweichung gesamt und je Runde, Rauschboden, und ob die Abweichung um mehr als 2 SE ueber
+    dem Rauschboden liegt. Zweck ist die Reihe (Brier-Abstand, K8a, wo vorhanden Arena-Margin) fuer die Validierung
+    der Kennzahl, nicht die Wahl des Arms.
+  - Bei g2-b43, g2-b44 und g2-b46 bewegt sich die Policy-Seite mit; dort mischt K8a Policy- und Wert-Wirkung und
+    wird so beschriftet. Bei g2-b45 und g2-b51 fehlt die native Inferenz der neuen Bauteile; K8a laeuft dort mit
+    tract oder entfaellt mit Begruendung im Bericht.
+  - Kosten (gemessen, gebremst neben GPU-Training): 1.051 s je 500 Stellungen samt Rauschboden; dazu Export und
+    Paritaet des Stands.
 - **Reihenfolge (Koordinator):** g2-b43 zuerst (kein Bau), dann g2-b42 (kleiner Bau, mit jedem anderen Arm
   kombinierbar), dann g2-b45, dann g2-b44. Nach den Breiten-Armen (par.5b), auf deren Ergebnis die Breite der
   Wert-Fusion hier ggf. nachgezogen wird (dann hier eintragen, nicht still aendern).
