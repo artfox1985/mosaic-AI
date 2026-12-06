@@ -1011,8 +1011,8 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
   g2-b51).** Brier R3-R5 an Epoche 8 (Mittel der Rundenwerte, Tessa-Val-Satz, `towers_val_eval_g2-b42{a,b}s{1,2}.json`,
   ungepaart): g2-b42a 0,1619 / 0,1624 (Mittel 0,1622), g2-b42b 0,1631 / 0,1636 (Mittel 0,1634). Abstand 0,0012, ueber
   der Schwelle 0,0005: Stufe `a`. g2-b42b faellt bis Epoche 8 noch in jedem Schritt und ist in 8 Epochen nicht
-  angekommen; g2-b42a ist ab Epoche 4 flach (bester Stand Epoche 6 / 7: 0,1614 / 0,1621). Die Bestaetigung durch den
-  Nutzer steht aus; waehlt er Stufe `b`, werden die bis dahin gestarteten Laeufe angehalten und so vermerkt.
+  angekommen; g2-b42a ist ab Epoche 4 flach (bester Stand Epoche 6 / 7: 0,1614 / 0,1621). Vom Nutzer
+  bestaetigt (2026-12-06, nach dem Start von g2-b51a: *"Stufe a passt"*); sie gilt damit fuer g2-b51 und g2-b52.
 - **Bau der Arme (2026-12-06):** Kette `tools/chains/entity_g2_value_arms.ps1` mit `-LrStage a|b` (Pflicht fuer
   `b51a`, `b51b`, `b52`; die Lernrate kommt aus `models/entity_g2_b42.recipe.json` und geht als `--lr` an
   `train.py`), neuer Arm `b52` mit Rezept `models/entity_g2_b52.recipe.json` (Klasse = Kopie von `phase2_b47d`),
