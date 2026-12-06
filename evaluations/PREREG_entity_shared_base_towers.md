@@ -1235,10 +1235,34 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     g2-b57 (g2-b52 mit weichen Bloecken) gegen g2-b28. g2-b56 danach.
   - **g2-b53 (Grundform nach A1) laeuft ab dem 2026-12-07 auf der zweiten Maschine**, ebenfalls gegen g2-b28; die
     Differenz g2-b55 bzw. g2-b57 gegen g2-b53 trennt, was der parametrische Kopf und das weiche Ziel selbst
-    bringen. g2-b54 ist zurueckgestellt: A1 nimmt die Lernrate des Rezepts (`round_block_probe.py:556`), bei
+    bringen. g2-b54 war zurueckgestellt (FREIGEGEBEN am selben Tag, siehe "REIHENFOLGE" unten): A1 nimmt die Lernrate des Rezepts (`round_block_probe.py:556`), bei
     g2-b54 also 1,5e-05 auch fuer die Bloecke; eine Arena gegen g2-b53 vermengte Turm- und Block-Lernrate.
   - Die Paarungen "gegen g2-b53" im Absatz Entscheidungsmetrik und die Punkte 2 und 4 des Nachtprogramms sind
     damit ersetzt.
+
+- **REIHENFOLGE ab dem 2026-12-07 und g2-b54 FREIGEGEBEN (Vorschlag des Koordinators, Nutzer 2026-12-06: *"ja mach
+  wie du es vorgeschlagen hast."*; VOR den Laeufen):**
+  - **g2-b54 kommt aus der Zurueckstellung** (g2-b42asN am besten Stand plus A1, freie Logits, hartes Ziel). Grund:
+    g2-b55 und g2-b57 sitzen auf Staenden mit Lernrate 1,5e-05, g2-b53 auf 5e-05; die Differenz gegen g2-b53
+    vermengte Kopf bzw. Ziel mit der Lernrate. g2-b54 ist der Bezug mit GLEICHER Turm-Lernrate: g2-b55 gegen
+    g2-b54 = der parametrische Kopf allein, g2-b57 gegen g2-b54 = das weiche Ziel allein, g2-b54 gegen g2-b53 = die
+    Lernrate MIT A1. Der Zurueckstellungs-Grund ist behoben: die Bloecke bekommen wie bei g2-b55 die Lernrate
+    5e-05 ueber `--block-lr` (`tools/chains/entity_g2_towers_a1.ps1 -BlockLr`), nicht die des Rezepts. Arena wie
+    die anderen gegen g2-b28sN; die Trennung wird als Differenz der Arena-Margins gelesen (kein direktes Duell).
+  - **Die Arena A1 gegen ohne A1** (g2-b53 gegen g2-b38 Epoche 2, `PREREG_entity_round_result_heads.md` par.1b)
+    laeuft direkt nach g2-b53. Traegt A1 im Spiel nicht (z < 2), werden g2-b56, g2-b62 und die vierte Zielquelle
+    dem Nutzer zur Zurueckstellung vorgelegt, bevor ihr Cache-Feld gebaut wird.
+  - **g2-b44 vor g2-b45**; der Bau von g2-b45 laeuft waehrend des Trainings von g2-b44. **Zusatz zur
+    Entscheidungsmetrik von g2-b44 (vor dem Lauf):** bei g2-b44 bewegt sich die Basis, der Policy-Turm ist
+    eingefroren (Armtabelle par.5c); `policy_val_loss` des fertigen Standes wird deshalb gepaart gegen g2-b35sN
+    gelesen, und ein Stand, dessen Policy "schlechter" ist, traegt nicht, auch wenn der Wert gewinnt (wie par.5c
+    bei den Hilfskoepfen). Eine Arena fuer g2-b44 ist noch NICHT registriert.
+  - **g2-b56 erst nach dem Ergebnis von g2-b55:** verliert g2-b55 gegen g2-b28 mit z <= -2, wird g2-b56 dem Nutzer
+    zur Streichung vorgelegt (kein Automatismus).
+  - **Danach** die Hilfskopf-Arme (`PREREG_entity_tower_aux_heads.md` par.5) auf der dann gueltigen Grundform, und
+    g2-b49 / g2-b62. g2-b46 ist in dieser Reihenfolge nicht eingeordnet (nicht nachgelesen).
+  - **Verteilung (PLAN):** zweite Maschine g2-b53, Arena A1 gegen ohne A1, g2-b44, g2-b45; erste Maschine der Rest
+    von g2-b55 / g2-b57, g2-b54, Bau g2-b45, dann g2-b56.
 
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
