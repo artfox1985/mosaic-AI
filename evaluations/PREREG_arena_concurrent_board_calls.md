@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06, nichts gebaut; Befund par.2: parallel 1,20- bis 1,50-mal langsamer bei mehr als doppelter CPU-Zeit, auch mit 3+3 Threads (par.2); Untersuchung ab g3 oder spaeter (Nutzer, par.1); bis dahin laufen native Arenen `sequential`. -->
+<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06; Einzeltest par.6: auch zwei getrennte PROZESSE sind 1,16- bis 1,20-mal langsamer als nacheinander, Ursache liegt also auf Maschinen-Ebene, nicht im Prozess; Befund par.2: parallel 1,20- bis 1,50-mal langsamer bei mehr als doppelter CPU-Zeit, auch mit 3+3 Threads (par.2); Untersuchung ab g3 oder spaeter (Nutzer, par.1); bis dahin laufen native Arenen `sequential`. -->
 # Gleichzeitige Brett-Aufrufe der Paar-Arena: warum stoeren sie sich?
 
 ## par.1 Auftrag und Zeitpunkt
@@ -96,4 +96,25 @@ Aufrufe in einem Prozess. Traegt das, laufen die zwei Seeds einer festen Arena g
 
 ## par.6 Ergebnis
 
-Noch keines.
+**Einzeltest par.5a (2026-12-06): zwei PROZESSE stoeren sich wie zwei Aufrufe in einem Prozess.** Zwei Laeufe von
+`tools/probes/arena_two_process_check.py`, je Auftrag 10 Partien (die zwei W4-Paare, @400, nativ, `sequential`,
+7 Threads je Prozess), Grundmenge 20 Partien, Einheit Sekunden Wanduhr der Kindprozesse samt Start; beide GEBREMST
+(GPU-Training g2-b42bs2 daneben).
+
+| Lauf | allein (Auftrag 1 + 2) | gleichzeitig | Verhaeltnis | Prozess-CPU allein | Prozess-CPU gleichzeitig | Partien |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (Artefakt verloren, Zahlen aus der Terminal-Ausgabe) | 161,8 + 158,7 = 320,5 s | 383,5 s | 1,20 | nicht erfasst | nicht erfasst | Siegstaende gleich (8:2, 3:7), Feldvergleich fehlt |
+| 2 (`evaluations/artifacts/arena_two_process_check_w4.json`) | 175,8 + 165,0 = 340,8 s | 393,8 s | 1,16 | 812 + 763 s | 1.599 + 1.570 s | Feld fuer Feld GLEICH (2 x 10) |
+
+- **Lesung nach par.5a:** Verhaeltnis ueber 0,85, kein Wechsel; die Seeds fester Arenen laufen in g2 weiter
+  nacheinander.
+- **Fuer die Ursachenfrage (par.3):** die Kandidaten 3 (zwei rayon-Pools in einem Prozess), 4 (geteilter Zustand
+  in der Engine) und 5 (Python-Seite, GIL) fallen weg, denn getrennte Prozesse teilen nichts davon und stoeren
+  sich trotzdem (1,16 bis 1,20, im Bereich von par.2). Die CPU-Zeit je Prozess verdoppelt sich bei gleicher Arbeit
+  (Lauf 2). Uebrig bleiben die Kandidaten auf Maschinen-Ebene: 1 (geteilte Kerne unter AVX2) und 2 (Speicher und
+  Cache); 6 (Nebenlast) ist nicht ausgeraeumt, beide Laeufe liefen neben dem Training.
+- **Folge fuer die Planung:** fuenf gleichzeitige Partien lasten die Maschine fuer diese Arbeit bereits aus; mehr
+  Gleichzeitigkeit kauft keine Wanduhr. Schritt 5 aus par.4 (ein Pool mit 10 Partien) ist damit ebenfalls
+  fraglich (HERLEITUNG), bevor die Ursache geklaert ist.
+- **Fehler im ersten Lauf:** das Werkzeug raeumte vor dem Schreiben des Artefakts auf und brach an einem gesperrten
+  Verzeichnis ab; behoben (erst schreiben, dann aufraeumen).

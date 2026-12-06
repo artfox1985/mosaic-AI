@@ -166,12 +166,17 @@ def main(argv=None) -> int:
         "laufzeit": laufzeit_block(t_wall0, cpu_start=t_cpu0, threads=args.threads,
                                    n_games=n_total * 2),
     }
-    for f in list(tmp.iterdir()):
-        f.unlink()
-    tmp.rmdir()
+    # Erst das Artefakt, dann aufraeumen: ein gesperrtes Verzeichnis (Dateisynchronisation)
+    # darf das Ergebnis nicht kosten. Beim ersten Lauf am 2026-12-06 ist genau das passiert.
     out_path = Path(args.out) if args.out else (
         BASE_DIR / "evaluations" / "artifacts" / "arena_two_process_check.json")
     out_path.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    try:
+        for f in list(tmp.iterdir()):
+            f.unlink()
+        tmp.rmdir()
+    except OSError as exc:
+        print(f"Hinweis: Zwischenverzeichnis {tmp.name} nicht entfernt ({exc})", flush=True)
     print(f"Partien: {verdict}; allein {solo_wall} = {solo_sum} s, gleichzeitig {both_wall} s, "
           f"Verhaeltnis {report['verhaeltnis_gleichzeitig_zu_summe_allein']}", flush=True)
     print(f"Artefakt: {out_path}", flush=True)
