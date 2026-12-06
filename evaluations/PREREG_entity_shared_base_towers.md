@@ -1102,3 +1102,19 @@ Die Wert-Arme (par.5c bis par.5e) laufen weiter, ihre Lesung haengt an
 `PREREG_entity_value_metric_validation.md`. Eine Erzeuger-Abschaetzung fuer g3 ist damit nicht getroffen.
 Praezisiert am selben Abend (Nutzer, auf die Frage, ob g2-b30 als Messlatte dazugehoert): *"nein ist nicht wirklich relevant. ziel fuer g2 waere es eine konfiguration/ast zu finden der besser ist als g1-b58."* Messlatte der Generation ist damit der Erzeuger g1-b58, nicht g2-b28 oder g2-b30; der Fortschritts-Lauf gegen g1-b58 ist fuer keinen Arm mit fester Laenge gespielt.
 Die Arenen gegen g2-b28 bleiben als Vergleich innerhalb der Generation gueltig, entscheiden aber nicht ueber das Ziel.
+
+## par.8 Stand der Aeste nach dem Lernraten-Fund von g2-b42 (Nutzer 2026-12-06)
+
+Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, keiner ist gegen die kleine Lernrate
+(1,5e-05) gegengeprueft. Der Nutzer hat auf dieser Grundlage festgelegt, was keine Wiedervorlage bekommt
+(*"gut dann halte das so fest. b48 und b43 machen wir mal zu. da gibt es bessere kandidaten"*):
+
+- **Abgeschlossen, keine Wiedervorlage:** g2-b41 (Arena der Urform g2-b35 gegen g2-b28, verloren; par.5), der
+  lambda-Sweep g2-b08/b17/b18/b27 (`PREREG_entity_g2_lambda_sweep.md`; geht in den Tuermen auf, die Frage nach dem
+  Mischziel lebt in g2-b49 weiter) und g2-b31 (Partie-Maske, `PREREG_entity_g2_window.md` Absatz "g2-b31";
+  schlechter schon an Epoche 1 und 2, also vor dem Verfall).
+- **Zugemacht durch Nutzer-Entscheid, UNGEPRUEFT gegen die kleine Lernrate:** g2-b43 (fruehere Basis, par.5c) und
+  g2-b48 (Runden 1 und 2 duenner, par.5d). Kein Lauf mit kleiner Lernrate, keine Arena, kein K8a-Nachtrag.
+- **Offen wegen der Lernrate:** die Breiten g2-b36/g2-b37 (par.5b; Breite und Lernrate bremsen denselben Verfall,
+  die Grundform 128 kalt bleibt nach Nutzer-Entscheid) und g2-b47, das als g2-b52 mit kleiner Lernrate laeuft
+  (par.5e).
