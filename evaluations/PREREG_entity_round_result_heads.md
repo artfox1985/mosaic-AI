@@ -24,6 +24,36 @@ par.5d). Die Quelle `b` und das Cache-Feld teilen sich g2-b49 und g2-b62 (par.7)
 - Eine fruehere Notiz zu einem Rundenergebnis-Ziel der Wert-Bloecke wurde per Stichwortsuche in `evaluations/`,
   `docs/`, `archive/` NICHT gefunden (eine leere Suche ist kein Abwesenheitsbeleg).
 
+## par.1b A1 gegen ohne A1: was gemessen ist (nachgelesen 2026-12-06)
+
+Gemessen ist A1 bisher nur OFFLINE und gepaart: Block r minus Hauptausgang DESSELBEN Netzes auf denselben Zeilen.
+Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Zeilen R1 bis R4, n = 28.520 /
+33.715 / 32.918 / 31.765 Zustaende; Einheit Brier je Zustand, Zeile "fruehstopp_je_block", Datei-Bootstrap;
+* = 95-Prozent-Intervall ganz unter 0 (A1 besser).
+
+| Runde | g1-Linie lam03 s1 | g1-Linie lam03 s2 | Tuerme g2-b41 s1 | Tuerme g2-b41 s2 |
+|---|---|---|---|---|
+| R1 | -0,00171 | -0,00378 * | -0,0010 * | -0,0008 * |
+| R2 | -0,00030 | -0,00157 * | -0,0000 | -0,0003 |
+| R3 | -0,00072 | -0,00111 | -0,0001 | -0,0005 |
+| R4 | -0,00015 | -0,00034 | -0,0002 | -0,0003 |
+
+- **Quellen:** g1-Linie `PREREG_entity_value_target.md` par.10.36 (Tabelle dort; dazu E[u]-Steigung in R1 von
+  0,609 auf 0,854 und von 0,611 auf 0,935); Tuerme `evaluations/artifacts/round_block_posttrain_g2-b41s{1,2}.json`
+  (Feld `result_check_half.fruehstopp_je_block`, Intervalle R1: [-0,0018; -0,0003] und [-0,0014; -0,0003]).
+- **Lesung:** alle sechzehn Punktschaetzer sind negativ, signifikant ist A1 in Runde 1 (drei von vier Laeufen)
+  und einmal in Runde 2. Die Wirkung sitzt vorn und ist klein; an den Tuermen ist sie etwa halb so gross wie an
+  der g1-Linie.
+- **NICHT gemessen: A1 allein in einer Arena.** Die Arena lam03a1 gegen g1 (Margin +7,35 je Partie, Block-z
+  +2,14, `PREREG_entity_value_target.md` Zeile-1-Kopf und par.10.37) vergleicht das neue Wertziel SAMT A1 gegen
+  g1, sie trennt A1 nicht ab; eine Arena desselben Netzes mit und ohne Bloecke wurde per Stichwortsuche in
+  dieser Prereg und der Stammdatei nicht gefunden (leere Suche, kein Abwesenheitsbeleg). Die Arenen w1 bis w5 der
+  Tuerme liefen ohne A1 auf beiden Seiten.
+- **Wo die Trennung herkaeme (PLAN, nicht registriert):** g2-b53 (g2-b38 Epoche 2 plus A1, Tuerme-Prereg par.10)
+  gegen g2-b38 Epoche 2 ohne Bloecke waere dieselbe Paarung mit und ohne A1; registriert ist fuer g2-b53 bisher
+  nur die Arena gegen g2-b28. Eine solche Arena waere zugleich der Bezug, gegen den ein Rundenergebnis-Arm
+  (par.3) seinen Mehrwert zeigen muesste.
+
 ## par.2 Nutzer-Linie (2026-12-06)
 
 - Der Nutzer hatte die Bloecke als Koepfe verstanden, die auf die Rundenergebnisse lernen: *"deshalb haben wir sie
