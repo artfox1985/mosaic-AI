@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 steht aus (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); g2-b31 (Partie-Maske) offline verloren, keine Arena (Absatz g2-b31); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 (Tuerme) +2,72 [+1,55; +3,89], FORTSCHRITT (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); g2-b31 (Partie-Maske) offline verloren, keine Arena (Absatz g2-b31); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -936,7 +936,43 @@ Standard-Kennzahlen (je Seed s1 / s2; Kandidat gegen g1-b58, je Seite 400 Brette
 
 Laufzeit, nativ, 14 Threads, `--board-calls parallel`: Seed 1 6.411,2 s (16,0 s je Partie, GEBREMST neben
 GPU-Auswertungen), Seed 2 5.241,0 s (13,1 s je Partie; in den ersten rund 3 Minuten lief ein Commit-Haken, sonst
-keine eigene Nebenlast; keine Planungsgroesse). (b) g2-b41 steht noch aus.
+keine eigene Nebenlast; keine Planungsgroesse).
+
+**ERGEBNIS (b) g2-b41 (Tuerme) gegen g1-b58: FORTSCHRITT (2026-12-06).** Gelesen wie (a) aus
+`progress_g1-b58_vs_g2-b41s{1,2}_s20263101_fixed200.json`; Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke,
+Einheit Punkte je Partie, Kandidat minus g1-b58.
+
+| | Margin | SE (Block) | z | 95-%-KI | Siege Kandidat : g1-b58 |
+| --- | --- | --- | --- | --- | --- |
+| Seed 1 (40 Bloecke) | +2,64 | 0,75 | +3,50 | +1,16 bis +4,12 | 223 : 177 |
+| Seed 2 (40 Bloecke) | +2,80 | 0,94 | +2,99 | +0,97 bis +4,64 | 221 : 179 |
+| **gepoolt (80 Bloecke)** | **+2,72** | 0,60 | +4,56 | **+1,55 bis +3,89** | 444 : 356 |
+
+Die untere KI-Grenze liegt ueber 0: auch der Tuerme-Stand ist ein Fortschritt gegen den Erzeuger. Er liegt mit +2,72
+unter g2-b28 (+4,33); der Abstand von 1,61 passt zur direkten Arena g2-b41 gegen g2-b28 (-2,00,
+`PREREG_entity_shared_base_towers.md` par.5), ist hier aber nicht als eigener Test gelesen (zwei getrennte Laeufe,
+gleiche Seeds der Bloecke). SPRT am Ende in beiden Seeds H0.
+
+Standard-Kennzahlen (s1 / s2; Kandidat gegen g1-b58, je Seite 400 Bretter; `progress_g2-b41sN_*.json`):
+1. Reihenauslastung: Summe der Zeilenfuellung 18,15 gegen 17,63 / 18,11 gegen 17,63; volle Zeilen 0,117 gegen 0,058 /
+   0,140 gegen 0,072; im Drafting vollgemachte Musterreihen +0,40 (z +3,3) in beiden Seeds, davon Runde 1 +0,26 /
+   +0,27; lange Reihen vollendet 3,17 gegen 3,15 / 3,02 gegen 3,18.
+2. Spaltenauslastung: volle Spalten 0,958 gegen 0,892 / 0,925 gegen 0,865 (SE je Seite 0,035 bis 0,037, also kein
+   klarer Unterschied; bei g2-b28 waren es rund 1,08 gegen 0,85); maximale Hoehe 5,66 gegen 5,64 / 5,62 gegen 5,66;
+   Spalten >= 4: 2,36 gegen 2,31 / 2,37 gegen 2,36; >= 3: 3,35 gegen 3,26 / 3,29 gegen 3,27.
+3. Strafleiste: Strafpunkte 9,12 gegen 9,02 / 10,20 gegen 8,96 (gepaart +0,10, SE 0,38 / +1,23, SE 0,45);
+   Rundenstrafen inklusive Startspielerstein +0,89 (z +2,0) / +2,16 (z +3,8), fast ganz aus Runde 1 (+0,92 / +1,01).
+4. Punkte je Wertungsplatte: Summe 7,99 gegen 6,34 (+1,65, SE 0,37) / 7,76 gegen 6,96 (+0,81, SE 0,37; je 200
+   Paare). Je Kriterium (beidseitig aktiv): Spezialfelder +1,75 (SE 0,39) / +1,31 (SE 0,33; 89 Paare) in beiden
+   Seeds; Eckplatten +0,78 (0,38) / +0,07 (0,40; 68 Paare); Aeussere Felder +0,46 (0,12) / -0,05 (0,14; 89 Paare);
+   Vertikale Reihen +0,29 (0,63) / -0,17 (0,61; 61 Paare), also anders als g2-b28 KEIN Gewinn bei den Vertikalen;
+   uebrige innerhalb 2 SE.
+5. Eigene Punkte: 55,29 gegen 52,65 / 55,49 gegen 52,69; Tiling-Punkte +2,29 (z +4,1) / +4,60 (z +6,6).
+6. Margin: Tabelle oben. Je Runde (Rundensaldo): R1 -0,97 (z -7,5) / -0,70 (z -5,3), R2 -0,48 / -0,47, R3 -0,80
+   (z -2,5) / +0,57, R4 +2,06 (z +4,0) / +1,21 (z +2,3), R5 +1,19 (z +2,2) / +1,39 (z +2,5).
+
+Laufzeit, nativ, 14 Threads, `--board-calls parallel`: Seed 1 7.532,5 s (18,8 s je Partie, ohne eigene Nebenlast),
+Seed 2 8.567,1 s (21,4 s je Partie, GEBREMST: Bau, `cargo test` und ab 09:04 ein GPU-Training daneben).
 
 **ENTSCHIEDEN (Nutzer 2026-12-03): das Entity-Netz spielt die Fortschrittsmarke mit SEINER Spec**, nicht mit der
 Tessa-Spec wie g1 (par.10.9 der Stammdatei): *"unsere seite hat nun eine andere aufteilung. auch das gehoert zum

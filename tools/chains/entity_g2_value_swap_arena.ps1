@@ -8,6 +8,9 @@
 # Vorhandene Exporte und Paritaeten werden wiederverwendet; ein vorhandenes Arena-Artefakt haelt die Kette an.
 # Laeuft auf der CPU; neben einem Training ist die Laufzeit GEBREMST. Start im Terminal-Tab, ohne Pipe:
 #   & .\tools\chains\entity_g2_value_swap_arena.ps1 -Tag w1 -A g2-b35s1_p2row_ep1 -B g2-b35s1_p2row_ep8 -Seed 1
+# -BoardCalls: Standard sequential. Mit nativer Inferenz ist parallel LANGSAMER (gemessen 2026-12-06, je 10 Partien,
+# neben einem GPU-Training: Einzelnetze 12,2 gegen 10,2 s je Partie, Tuerme 20,6 gegen 15,2 s, bei mehr als doppelter
+# CPU-Zeit; evaluations/artifacts/board_calls_native_*.json). parallel lohnt nur mit tract (-24 % Wanduhr beim Bau).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^w[0-9]+$')][string]$Tag,
     [Parameter(Mandatory = $true)][string]$A,
@@ -15,7 +18,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
-    [ValidateSet("sequential", "parallel")][string]$BoardCalls = "parallel"
+    [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")

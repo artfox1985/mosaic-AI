@@ -88,6 +88,7 @@ Record-Felder. Wanduhr 316,4 s gegen 239,3 s (-24 %), CPU 1.472 s gegen 2.074 s 
 GPU-Training gemessen (GEBREMST, keine Planungsgroesse). Block 1 stimmt im Ergebnis mit Block 1 von Seed 1 (altes
 Wheel) ueberein (7:3, Paare 2/0/3, LLR +0,525); Feld fuer Feld gegen Seed 1 NICHT verglichen. Grenze: EIN Block;
 Wanduhr-Notdeckel in `round_transition.rs` koennten unter Last anders feuern (Hinweis des Subagenten, ungeprueft).
+**Mit NATIVER Inferenz ist `parallel` langsamer (gemessen 2026-12-06, Nutzer-Auftrag: die langsamen festen Arenen untersuchen):** derselbe Block von 10 Partien @400, 14 Threads, neben einem GPU-Training (GEBREMST, das Verhaeltnis zaehlt): Einzelnetze g1-b58 gegen g2-b28s1 nacheinander 10,2 s je Partie (454 s CPU), parallel 12,2 s (995 s CPU); Tuerme g2-b41s1 gegen g1-b58 15,2 s (698 s CPU) gegen 20,6 s (1.722 s CPU); auch mit 3+3 und 4+4 Threads bleibt parallel langsamer (14,1 bzw. 15,0 gegen 10,1 bzw. 10,0 s). Partien in allen vier Vergleichen GLEICH. Artefakte `evaluations/artifacts/board_calls_native_*.json`. Folge: die Ketten `entity_g2_progress_arena.ps1` und `entity_g2_value_swap_arena.ps1` stehen auf `sequential`; die Fortschritts-Laeufe und W1 Seed 2 liefen noch mit `parallel` (13 bis 28 s je Partie). Ursache nicht untersucht (Maschine: 6 Kerne, 12 logische Prozessoren, ausgelesen).
 **ABNAHME DER BAUTEN, 2026-12-04 abends (alles in dieser Sitzung ausgefuehrt, Maschine war frei):** Python-Tests 133/133
 gruen (`python -m unittest` ueber test_entity_towers_net, test_entity_role_ablation_probe, test_entity_capacity_probe,
 test_train_manifest_flags, test_train_recipe, test_margin_dist_head; zwei Tests selbst berichtigt: `dynamo=False` im
@@ -148,7 +149,7 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
   vom 2026-12-03 nur HINWEIS auf Fortschritt, g2 par.9); Tessa-Marke H0 (g2 par.9).
 - **Regel 2026-12-03:** Tor = nicht schwaecher (Fruehstopp erlaubt); Fortschritt = eigene Aussage ueber die Margin bei
   fester Laenge (KI-Untergrenze ueber 0); Arm-Vergleiche immer feste Laenge mit mitgeschriebenem SPRT
-  (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). **Fortschritts-Lauf g2-b28 gegen g1-b58 (2026-12-06, je 200 Paare fest, beide Seeds): FORTSCHRITT**, Margin Kandidat minus g1-b58 gepoolt +4,33 Punkte je Partie (SE 0,58, z +7,51, 95-%-KI +3,20 bis +5,46, 80 Bloecke; s1 +4,86, s2 +3,80), Siege 482:318; mehr volle Spalten (rund 1,08 gegen 0,85), mehr Plattenpunkte (+1,88 / +1,29), mehr Strafe, Runde 1 geht an g1-b58 (g2 par.9 "ERGEBNIS (a)"). Der Lauf fuer g2-b41 (Tuerme) steht aus.
+  (`docs/working_rules.md`, "Fruehstopp oder feste Laenge in der Arena"). **Fortschritts-Lauf g2-b28 gegen g1-b58 (2026-12-06, je 200 Paare fest, beide Seeds): FORTSCHRITT**, Margin Kandidat minus g1-b58 gepoolt +4,33 Punkte je Partie (SE 0,58, z +7,51, 95-%-KI +3,20 bis +5,46, 80 Bloecke; s1 +4,86, s2 +3,80), Siege 482:318; mehr volle Spalten (rund 1,08 gegen 0,85), mehr Plattenpunkte (+1,88 / +1,29), mehr Strafe, Runde 1 geht an g1-b58 (g2 par.9 "ERGEBNIS (a)"). **g2-b41 (Tuerme) gegen g1-b58: ebenfalls FORTSCHRITT**, gepoolt +2,72 (SE 0,60, z +4,56, KI +1,55 bis +3,89, 80 Bloecke; s1 +2,64, s2 +2,80), Siege 444:356; Gewinn bei Spezialfeldern und Tiling ab R4, kein klarer Spaltenvorsprung, R1 bis R2 gehen an g1-b58 (g2 par.9 "ERGEBNIS (b)").
 - Dosispruefung OFFLINE: Maske faellt (Policy datenhungrig), Wert-Kurve offen, Stufe 4.000 Nutzer-Entscheid (`PREREG_entity_g2_dose_curve.md` par.7b).
   In der ARENA verliert der Stand g2-b25 (Epoche 7), g2-b28 (Epoche 2) zeigt keinen Unterschied zu g2-b01 (naechste
   Punkte); ob die Maske damit faellt, ist ein offener Nutzer-Entscheid.
@@ -236,7 +237,7 @@ Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Ged
    durch die zwei Tuerme (g2-b35). FREIGEGEBEN, Bau nach der g2-b30-Kette Seed 1: die Paar-Arena spielt beide
    Brett-Aufrufe eines Blocks gleichzeitig, Byte-Vergleich der Records vorab. NOCH OFFEN:
    Stufe 4.000 der Wert-Kurve; harte Sperre der g2-Trainingskette ohne Audit-Artefakte. Der Fortschritts-Lauf fester Laenge
-   gegen g1-b58 ist fuer g2-b28 gespielt (Fortschritt, g2 par.9), fuer g2-b41 angesetzt. Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
+   gegen g1-b58 ist fuer g2-b28 und g2-b41 gespielt (beide Fortschritt, g2 par.9). Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
 4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); die Tiling-Arme (g2-b16, g2-b23, g2-b24) laufen auf der zweiten
    Maschine (Nutzer 2026-12-04). Hilfskopf-Gewichte der Tuerme (`points`, `opp_points`): selbst eingestellt, zuerst
    Unsicherheits-Gewichtung, danach Gradientennormen (Nutzer 2026-12-04, `PREREG_entity_shared_base_towers.md` par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;

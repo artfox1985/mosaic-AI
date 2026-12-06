@@ -494,6 +494,16 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 | g2-b44 | der Wert darf an die Basis: `base.detach()` wird durch einen gedaempften Gradienten ersetzt (Faktor 0,1 als `a`, 0,01 als `b`), Basis in Phase 2 NICHT eingefroren, Policy-Turm eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse und `train.py` |
 | g2-b45 | eigener oberster Rumpf-Block fuer den Wert: der letzte Entity-Block wird fuer S3 dupliziert (Start als Kopie) und in Phase 2 mittrainiert; Basis und Policy-Turm bleiben eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse, Export, native Inferenz |
 
+- **g2-b44, Bauform GEAENDERT vor dem ersten Lauf (Nutzer 2026-12-06: *"Mach eine eigene kleinere lernrate fuer
+  b44"*).** Anlass: der Optimierer ist Adam (`train.py:3060`), und in Phase 2 ist der Wert-Verlust der einzige
+  Gradient der Basis; ein konstanter Faktor auf diesem Gradienten wird von Adam bis auf eps ausgeglichen
+  (HERLEITUNG, nicht gemessen), die Stufen 0,1 und 0,01 waeren praktisch gleich und ungedaempft. Neue Bauform:
+  der Wert-Gradient laeuft UNGEDAEMPFT in die Basis (Faktor 1,0), die Basis-Parameter bekommen eine eigene
+  Parametergruppe mit kleinerer Lernrate: 0,1 mal (`a`) bzw. 0,01 mal (`b`) die Lernrate des Wert-Turms, gleicher
+  Cosine-Plan. Sonst wie in der Tabelle (Basis nicht eingefroren, Policy-Turm eingefroren, Grundform 128 kalt nach
+  par.7); Entscheidungsmetrik unveraendert. PLAN: der Knopf wuerde gebaut, sobald die laufende Trainingskette
+  (g2-b43, g2-b42) `train.py` nicht mehr liest; die am 2026-12-06 gebauten Rezeptklassen `phase2_b44a/b` mit
+  Gradientenfaktor laufen NICHT.
 - **Die Zahlen in der Tabelle sind Sweep-Punkte, keine Arbeitspunkte:** je Arm zwei Stufen, damit eine Richtung
   lesbar wird; gewaehlt als grobe Dekaden unter dem Bestand (Lernrate, Gradientenfaktor) bzw. an den zwei
   vorhandenen Marken der Phase 1 (Basis-Epoche). Kein Wert davon ist gemessen.

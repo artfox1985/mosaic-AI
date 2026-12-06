@@ -8,11 +8,14 @@
 # Laeuft auf der CPU; neben einem Training oder einer Auswertung ist die Laufzeit GEBREMST. Start ohne Pipe:
 # Mehrere Kandidaten laufen nacheinander.
 #   & .\tools\chains\entity_g2_progress_arena.ps1 -Candidates g2-b28s1,g2-b28s2
+# -BoardCalls: Standard sequential. Mit nativer Inferenz ist parallel LANGSAMER (gemessen 2026-12-06, je 10 Partien,
+# neben einem GPU-Training: Einzelnetze 12,2 gegen 10,2 s je Partie, Tuerme 20,6 gegen 15,2 s, bei mehr als doppelter
+# CPU-Zeit; evaluations/artifacts/board_calls_native_*.json). parallel lohnt nur mit tract (-24 % Wanduhr beim Bau).
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+[a-d]?s[12]$')][string[]]$Candidates,
     [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
-    [ValidateSet("sequential", "parallel")][string]$BoardCalls = "parallel"
+    [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential"
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
