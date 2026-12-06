@@ -1321,6 +1321,22 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     Zahl der noch offenen Runden und ist in Runde 1 am groessten.
   - **Dazu gemessen (par.5d, g2-b47):** die ausgezaehlte Streuung der Rest-Margin je Runde betraegt 20,39 / 19,63 /
     18,02 / 14,93 / 9,38 Punkte fuer R1 bis R5, faellt also in dieselbe Richtung.
-  - **OFFEN:** wie die Rundenverteilungen der noch offenen Runden vom aktuellen Zustand aus gewonnen werden (die
-    Bloecke sind nur auf Zeilen ihrer eigenen Runde trainiert; das ist dieselbe Naht wie oben), und ob sie als
-    unabhaengig gefaltet werden duerfen. Nicht gebaut, keine eigene Kennung, bis die Lesung bestaetigt ist.
+  - **Die Naht (Nutzer 2026-12-06 auf die Frage, wie der Rest der offenen Runden gewonnen wird):** *"die frage geb
+    ich an dich. bei der naht brauch ich eine empfehlung von deiner seite"*. Die Lesung oben ist damit weder
+    bestaetigt noch verworfen.
+  - **EMPFEHLUNG des Koordinators (Herleitung, nichts davon gemessen):** der Rest kommt vom Lehrer am ersten
+    Zustand der Folgerunde, wie bei Quelle `b`. Quelle `d` waere dann: Rundenverteilung des Blocks r am aktuellen
+    Zustand, gefaltet mit der Lehrer-Verteilung am tatsaechlich erreichten Start der Runde r+1. Gruende:
+    (1) jeder Block wird nur dort gefragt, wo er trainiert ist (Zeilen seiner Runde), kein Block muss von einem
+    fremden Zustand aus vorhersagen; (2) es wird genau EINE Faltung gebraucht statt bis zu vier, die Annahme
+    "Rundenergebnis und Rest unabhaengig" geht also nur einmal ein und nur in die FORM, die Lage bleibt
+    Erwartung des Blocks plus Erwartung des Lehrers; (3) die Naht bleibt im ZIEL, Blattwert und Suche sind
+    unveraendert wie bei g2-b62, die Sorge um die Nahtstelle im Spiel entsteht nicht; (4) der Bau ist das
+    Cache-Feld von g2-b62 plus eine Faltung. Die Alternative (jeder Block sagt alle noch offenen Runden vorher)
+    wird NICHT empfohlen: die Bloecke muessten auf Zeilen fremder Runden lernen, und die Faltung mehrerer Runden
+    setzt Unabhaengigkeit der Rundenergebnisse voraus, die im Baum nicht gemessen ist.
+  - **Reihenfolge (PLAN):** `d` waere eine zweite Stufe NACH g2-b62, weil sie Bloecke braucht, die das
+    Rundenergebnis als Verteilung ausgeben; die gibt es erst mit einem eigenen Rundenergebnis-Ausgang, den g2-b62
+    in der registrierten Form nicht hat (dort gibt der Block die ganze Rest-Margin aus). Vor dem Bau waere billig
+    auszuzaehlen: die Korrelation zwischen Rundenergebnis r und Rest-Margin ab r+1 je Partie im Val-Satz; sie sagt,
+    wie viel Breite die eine Faltung falsch setzt. Nicht gebaut, keine eigene Kennung.
