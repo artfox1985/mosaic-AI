@@ -120,6 +120,31 @@ gleiche Zufallsfolge).
         --retrain-main-head --main-head-init checkpoint --seed 1 \\
         --out evaluations/artifacts/round_block_probe_g2-b10s1.json \\
         --save-checkpoint models/alphazero_g2-b10s1.pth --save-version g2-b10s1 --device cuda
+
+FORM DER BLOECKE (PREREG_entity_shared_base_towers.md par.9/par.10, g2-b55 bis g2-b57; Bausteine in
+tools/round_block_forms.py). Zwei unabhaengige Optionen, Default jeweils der Bestand (bitgleich):
+  * `--block-head free|logistic|logistic2`: bei logistic/logistic2 gibt jeder Block 2 bzw. 3
+    Parameter aus, die K Logits rechnet `ParametricMarginLogits` (dieselbe Klasse wie der
+    Hauptkopf von g2-b51). Der Block liefert weiter K Logits; Verlust, Auslesung und Export
+    unveraendert. Form im state_dict (Puffer `margin_round_heads.<r>.3.param_mode`).
+  * `--block-target hard|soft_form`: soft_form = weiches Form-Ziel wie der Hauptkopf von
+    g2-b47/g2-b52 (`soft_form_target` ueber `margin_round_block_loss(form_sigma=...)`), Breite der
+    Runde des Blocks: `--block-form-sigma-by-round "s1,s2,s3,s4"` oder, ohne Flag, die ersten vier
+    Werte von `margin_form_sigma_by_round` der Rezeptklasse (--recipe/--recipe-class).
+  Ziel der Bloecke (beide Formen): die Rest-Margin bis PARTIE-Ende, M* - m_now (M* =
+  `margin_eff_final` des Datensatzes, `margin_dist.margin_target_bins`), nicht das Rundenergebnis.
+  Die gewaehlte Form steht im Artefakt (`block_form`) und im Checkpoint
+  (`round_block_posttrain.block_form`).
+  Aufruf g2-b55 (parametrisch logistic auf g2-b51a, Beispiel Seed 1, Epoche 3):
+    python -X utf8 -u tools/probes/round_block_probe.py \\
+        --checkpoint models/alphazero_g2-b51as1_ep3.pth \\
+        --recipe <Rezept von g2-b51> --recipe-class phase2_b51a \\
+        --train-list data/window_entity_g2_train.txt --val-list data/window_entity_g1_k12_val.txt \\
+        --block-head logistic --seed 1 --out evaluations/artifacts/round_block_probe_g2-b55s1.json \\
+        --save-checkpoint models/alphazero_g2-b55s1.pth --save-version g2-b55s1 --device cuda
+  Aufruf g2-b57 (weiches Ziel auf g2-b52, Breiten aus dem Rezept):
+    ... --checkpoint models/alphazero_g2-b52s1_<stand>.pth \\
+        --recipe models/entity_g2_b52.recipe.json --recipe-class phase2_b52 --block-target soft_form ...
 """
 from __future__ import annotations
 
@@ -173,9 +198,12 @@ def file_halves(sorted_names, seed: int = HALVES_SEED) -> np.ndarray:
     return fold
 
 
-def build_probe_model(ckpt: dict, seed: int):
+def build_probe_model(ckpt: dict, seed: int, block_head: str = "free"):
     """Checkpoint plus vier neue Rundenbloecke ("leaf", Bauform des Baus); alles ausser den
-    Bloecken eingefroren, eval-Modus. Rueckgabe (Modell, Lade-Bericht)."""
+    Bloecken eingefroren, eval-Modus. Rueckgabe (Modell, Lade-Bericht).
+    `block_head` (par.10): "free" = Bestand; "logistic"/"logistic2" baut die Bloecke danach in
+    die parametrische Form um (`round_block_forms.make_round_blocks_parametric`, ohne Zugriff
+    auf den globalen RNG)."""
     import torch
     from neural_net import build_model_from_checkpoint, value_head_variant_from_state
     state = ckpt["model_state"]
@@ -191,6 +219,9 @@ def build_probe_model(ckpt: dict, seed: int):
     bad = [k for k in missing if not (k.startswith(BLOCK_PREFIX) or k == "margin_round_mode")]
     if bad:
         raise ValueError(f"Checkpoint deckt Nicht-Block-Teile nicht ab: {bad[:5]}")
+    if block_head != "free":
+        from round_block_forms import make_round_blocks_parametric
+        make_round_blocks_parametric(model, block_head)
     n_trainable, n_frozen = freeze_except_blocks(model)
     model.eval()
     return model, {"encoder": encoder, "missing_keys": missing, "unexpected_keys": unexpected,
@@ -360,7 +391,11 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
     g2-b10: mit `main_optimizer` (Optimierer ueber `main_head_parameters`) lernt im selben Batch
     zusaetzlich der Wert-Hauptkopf auf allen Cache-Zeilen des Batches (der Cache traegt dann auch
     R5), Verlust `margin_dist_loss` mal value_weight wie train.py; die Bloecke sehen weiter nur
-    ihre Runden R1-R4. Ohne `main_optimizer` ist der Pfad der bisherige."""
+    ihre Runden R1-R4. Ohne `main_optimizer` ist der Pfad der bisherige.
+
+    par.10 (weiches Form-Ziel der Bloecke): traegt `cache` den Schluessel "block_form_sigma" [M]
+    (Breite je Cache-Zeile aus ihrer Runde, `round_block_forms.block_form_sigma_rows`), geht sie
+    als `form_sigma` in `margin_round_block_loss`; ohne den Schluessel der Bestandsaufruf."""
     import torch
     from margin_dist import margin_dist_loss, margin_round_block_loss
     k_min = int(model.margin_k_range[0].item())
@@ -368,6 +403,7 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
     resid = bool(int(model.margin_residual.item()))
     params = block_parameters(model)
     main_params = main_head_parameters(model) if main_optimizer is not None else None
+    block_sigma = cache.get("block_form_sigma")
     perm = torch.randperm(n_rows, generator=generator)
     n_batches = n_rows // batch_size
     loss_sum, w_sum, steps, empty = 0.0, 0.0, 0, 0
@@ -399,9 +435,15 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
         if pos.numel():
             feats = cache["feats"][pos].to(device).float()
             rl = round_logits_of(model, feats)
-            l_r, w_r = margin_round_block_loss(
-                rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
-                resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos])
+            if block_sigma is None:
+                l_r, w_r = margin_round_block_loss(
+                    rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
+                    resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos])
+            else:
+                l_r, w_r = margin_round_block_loss(
+                    rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
+                    resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos],
+                    form_sigma=block_sigma[pos])
             loss = value_weight * l_r.sum()
             w_sum += float(w_r.sum().item())
         else:
@@ -499,8 +541,22 @@ def check_half_metrics(rows, n_files, idx, k=None, rounds=None, sides=("block", 
     return out
 
 
+def block_form_record(block_head: str = "free", block_target: str = "hard", sigmas=None,
+                      sigma_source=None) -> dict:
+    """par.10: Form der Bloecke fuer Artefakt und Checkpoint. Massgeblich fuer Laden und Export
+    ist der Puffer im state_dict (`round_block_forms.round_block_param_from_state`); dieses Feld
+    haelt zusaetzlich das Ziel fest, das im Netz nicht steht."""
+    return {"block_head": block_head, "block_target": block_target,
+            "block_form_sigma_by_round": (None if sigmas is None else [float(s) for s in sigmas]),
+            "block_form_sigma_source": sigma_source,
+            "target": "Rest-Margin bis Partie-Ende M* - m_now (margin_eff_final), nicht das "
+                      "Rundenergebnis",
+            "tool": "tools/round_block_forms.py"}
+
+
 def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int,
-                                main_head_meta: dict | None = None) -> None:
+                                main_head_meta: dict | None = None,
+                                block_form: dict | None = None) -> None:
     """A1 nachtrainiert (PREREG_entity_value_target.md par.10.36): Basis-Checkpoint mit dem
     vollstaendigen state_dict des Sondenmodells (Rumpf/Koepfe der Basis, Bloecke im Stand des
     Fruehstopps je Block, Puffer `margin_round_mode` = leaf). Optimierer-Zustaende der Basis
@@ -519,6 +575,7 @@ def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int,
         "base_checkpoint": rel(args.checkpoint), "seed": int(seed), "epochs": int(args.epochs),
         "best_epoch_per_block": {f"R{i + 1}": e for i, e in enumerate(tracker.epoch)},
         "recipe": args.recipe, "recipe_class": args.recipe_class,
+        "block_form": block_form if block_form is not None else block_form_record(),
         "tool": "tools/probes/round_block_probe.py"}
     if main_head_meta is not None:
         out["main_head_posttrain"] = {"base_checkpoint": rel(args.checkpoint), "seed": int(seed),
@@ -545,8 +602,11 @@ def _lams(v):
     return [float(x) for x in v]
 
 
-def recipe_settings(recipe_path, recipe_class, manifest) -> dict:
-    """Rezeptwerte der Basis lesen und gegen das Trainings-Manifest des Checkpoints abgleichen."""
+def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None) -> dict:
+    """Rezeptwerte der Basis lesen und gegen das Trainings-Manifest des Checkpoints abgleichen.
+    `block_lr` (g2-b55 ff.): Lernrate der Bloecke ausdruecklich gesetzt. Noetig, wenn die Kette die
+    Lernrate der Phase 2 ueberschrieben hat (Rezept 5e-05, Manifest 1,5e-05): der Abgleich von `lr`
+    entfaellt dann, alle anderen Schluessel werden weiter geprueft."""
     from recipe_config import load_recipe, resolve
     rargs, renv = resolve(load_recipe(recipe_path), recipe_class)
     cli = manifest.get("cli_args") or {}
@@ -571,6 +631,8 @@ def recipe_settings(recipe_path, recipe_class, manifest) -> dict:
         have = st[key]
         if key == "value_target_lambda_by_round":
             want = None if want is None else _lams(want)
+        if key == "lr" and block_lr is not None:
+            continue
         if want is not None and want != have:
             problems.append(f"{key}: Rezept {have!r}, Manifest {want!r}")
     for k, v in renv.items():
@@ -579,6 +641,8 @@ def recipe_settings(recipe_path, recipe_class, manifest) -> dict:
     if problems:
         raise SystemExit("ABBRUCH: Rezept und Trainings-Manifest des Checkpoints weichen ab:\n   "
                          + "\n   ".join(problems))
+    if block_lr is not None:
+        st["lr"] = float(block_lr)
     st["value_weight"] = cli.get("value_weight")
     st["moon_target_source"] = cli.get("moon_target_source")
     st["train_seed"] = cli.get("seed")
@@ -730,12 +794,47 @@ def main() -> int:
     ap.add_argument("--main-head-init", default="checkpoint", choices=list(MAIN_HEAD_INIT_CHOICES),
                     help="g2-b10: Start des Hauptkopfs, checkpoint = Kopf des Checkpoints, random = "
                          "nn.Linear-Standardinit (Seed --seed + %d)" % MAIN_HEAD_INIT_SEED_OFFSET)
+    # round_block_forms importiert auf Modulebene nichts aus dem Projekt (neural_net erst nach der
+    # Umgebung, siehe unten).
+    from round_block_forms import (BLOCK_HEAD_CHOICES, BLOCK_TARGET_CHOICES, BLOCK_TARGET_SOFT_FORM,
+                                   block_sigmas_from_recipe, parse_block_sigmas)
+    ap.add_argument("--block-lr", type=float, default=None,
+                    help="Lernrate der Bloecke ausdruecklich (Default: lr des Rezepts, das dann zum "
+                         "Manifest passen muss)")
+    ap.add_argument("--block-head", default="free", choices=list(BLOCK_HEAD_CHOICES),
+                    help="par.10: Form der Rundenbloecke; free = freie K Logits (Bestand), logistic/"
+                         "logistic2 = parametrischer Kopf wie der Hauptkopf von g2-b51")
+    ap.add_argument("--block-target", default="hard", choices=list(BLOCK_TARGET_CHOICES),
+                    help="par.10: Form-Ziel der Bloecke; hard = Bestand, soft_form = weiches Form-Ziel "
+                         "wie g2-b47/g2-b52 mit der Breite der Runde des Blocks")
+    ap.add_argument("--block-form-sigma-by-round", default=None,
+                    help="par.10: vier Breiten 's1,s2,s3,s4' (Punkte, R1-R4) fuer --block-target "
+                         "soft_form; ohne Angabe die ersten vier Werte von margin_form_sigma_by_round "
+                         "der Rezeptklasse")
     args = ap.parse_args()
     if args.save_checkpoint and not args.save_version:
         raise SystemExit("ABBRUCH: --save-checkpoint braucht --save-version")
     if args.main_head_init != "checkpoint" and not args.retrain_main_head:
         raise SystemExit("ABBRUCH: --main-head-init gilt nur mit --retrain-main-head")
     retrain_main = bool(args.retrain_main_head)
+    block_sigmas, sigma_source = None, None
+    if args.block_target == BLOCK_TARGET_SOFT_FORM:
+        try:
+            if args.block_form_sigma_by_round is not None:
+                block_sigmas = parse_block_sigmas(args.block_form_sigma_by_round)
+                sigma_source = "--block-form-sigma-by-round"
+            else:
+                block_sigmas = block_sigmas_from_recipe(args.recipe, args.recipe_class)
+                sigma_source = (f"{args.recipe} Klasse {args.recipe_class}, margin_form_sigma_by_round "
+                                f"R1-R4")
+        except ValueError as e:
+            raise SystemExit(f"ABBRUCH: {e}")
+        if block_sigmas is None:
+            raise SystemExit("ABBRUCH: --block-target soft_form ohne Breiten: weder "
+                             "--block-form-sigma-by-round noch margin_form_sigma_by_round im Rezept")
+    elif args.block_form_sigma_by_round is not None:
+        raise SystemExit("ABBRUCH: --block-form-sigma-by-round gilt nur mit --block-target soft_form")
+    block_form = block_form_record(args.block_head, args.block_target, block_sigmas, sigma_source)
 
     t0, c0 = time.monotonic(), time.process_time()
     print(f"== round_block_probe ({PREREG}) Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
@@ -748,7 +847,7 @@ def main() -> int:
     from checkpoint_val_eval import file_row_ranges, rel, resolve_env_and_recipe
     env_report, _, _, manifest = resolve_env_and_recipe(
         SimpleNamespace(train_manifest=str(man_path), margin_fields=True))
-    st = recipe_settings(args.recipe, args.recipe_class, manifest)
+    st = recipe_settings(args.recipe, args.recipe_class, manifest, block_lr=args.block_lr)
     seed = int(args.seed if args.seed is not None else (st["train_seed"] or 0))
     if retrain_main:
         problems = main_head_recipe_problems(manifest.get("cli_args") or {})
@@ -770,10 +869,12 @@ def main() -> int:
           f"q {st['margin_value_subsample_q']}, lr {st['lr']}, T_max {st['lr_t_max']}, "
           f"value_weight {value_weight}, Batch {BATCH_SIZE}", flush=True)
 
-    model, load_report = build_probe_model(ckpt, seed)
+    model, load_report = build_probe_model(ckpt, seed, block_head=args.block_head)
     model.to(device)
     print(f"   Modell: {load_report['params_trainable']:,} Blockparameter trainierbar, "
           f"{load_report['params_frozen']:,} eingefroren", flush=True)
+    print(f"   Bloecke: Kopf {args.block_head}, Ziel {args.block_target}"
+          + (f", Breiten R1-R4 {block_sigmas} ({sigma_source})" if block_sigmas else ""), flush=True)
     main_names = []
     if retrain_main:
         n_t, n_f, main_names = enable_main_head_training(model)
@@ -817,6 +918,10 @@ def main() -> int:
     cache = {"feats": tr["feats"], "row_to_cache": row_to_cache, "m_eff": m_eff[cache_rows],
              "m_now": ds.margin_now.view(-1).float()[cache_rows], "outcome": outcome[cache_rows],
              "rounds": rounds[cache_rows], "side_mix": ds.margin_side_mix[cache_rows]}
+    if block_sigmas is not None:
+        # par.10: Breite je Cache-Zeile aus ihrer Runde; ohne soft_form kein Schluessel (Bestand).
+        from round_block_forms import block_form_sigma_rows
+        cache["block_form_sigma"] = block_form_sigma_rows(cache["rounds"], block_sigmas)
 
     # ---- Val ---- (Cache ueber den Fenster-Schluessel; fehlt er, Abbruch statt seriellem Neubau,
     # Bauform checkpoint_val_eval.py)
@@ -980,7 +1085,8 @@ def main() -> int:
             if retrain_main:
                 main_tracker.load_into([model.value_head])
             if args.save_checkpoint:
-                save_posttrained_checkpoint(ckpt, model, args, tracker, seed, main_head_meta=main_head_meta)
+                save_posttrained_checkpoint(ckpt, model, args, tracker, seed, main_head_meta=main_head_meta,
+                                            block_form=block_form)
         if retrain_main:
             vp_new, veu_new = val_main_head_values(model, val, np.arange(nv), device)
             rows_m = {"round": vrounds[chk_rows_main], "outcome": voutcome[chk_rows_main],
@@ -1061,6 +1167,7 @@ def main() -> int:
         "batch_size": BATCH_SIZE,
         "env": env_report,
         "load_report": load_report,
+        "block_form": block_form,
         "n": {"train_rows": n_rows, "train_block_rows": int(cache_rows.numel()),
               "train_games_reconstructed": n_train_games,
               "val_rows": nv, "val_files": len(file_names),

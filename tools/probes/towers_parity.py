@@ -33,6 +33,12 @@ Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
    dazu muss die native Beschreibung `kopf=<logistic|logistic2>` tragen (beim freien Kopf
    keinen solchen Zusatz). Ein Export ohne Kennung `mosaic.value_head_param` wird nativ am
    Graphen erkannt (entity_infer.rs `value_head_form`).
+3c. par.10 (parametrische A1-Rundenbloecke, g2-b55/g2-b56, tools/round_block_forms.py): jeder Block
+   gibt 2 bzw. 3 Parameter aus, die K Logits rechnen Graph (tract) und native Inferenz. Geprueft
+   ueber value/value_p/value_eu in den Runden 1-4 wie bei Punkt 1/3 (dort liest das Blatt den
+   Block); die native Beschreibung muss `bloecke=<logistic|logistic2>` tragen (bei freien
+   Bloecken keinen solchen Zusatz). Ohne Kennung `mosaic.round_block_param` erkennt die native
+   Seite die Form an der Ausgangsbreite (entity_infer.rs `round_block_form`).
 4. Das ONNX traegt keinen Ausgang `opp_points` (tract: `detect_opp_head` None) -- geprueft an
    den Ausgangsnamen der .sources.json des Exports.
 
@@ -294,7 +300,15 @@ def main() -> None:
     head_param = getattr(model, "value_head_param", None)
     desc = native["beschreibung"] or ""
     head_form_ok = (f"kopf={head_param}" in desc) if head_param else ("kopf=" not in desc)
-    native_ok = (native["geladen"] and not native["fehler"] and head_form_ok
+    # par.10: parametrische Rundenbloecke (`round_block_forms`, gesetzt beim Laden aus dem
+    # state_dict); die native Beschreibung nennt sie als `bloecke=<mode>`.
+    block_param = getattr(model, "round_block_param", None)
+    # Ganze Woerter vergleichen: "rundenbloecke=true" steht in jeder A1-Beschreibung und enthaelt
+    # "bloecke=" als Teilstring; "bloecke=logistic" waere Teilstring von "bloecke=logistic2".
+    desc_tokens = desc.replace("(", " ").replace(")", " ").split()
+    block_form_ok = ((f"bloecke={block_param}" in desc_tokens) if block_param
+                     else not any(t.startswith("bloecke=") for t in desc_tokens))
+    native_ok = (native["geladen"] and not native["fehler"] and head_form_ok and block_form_ok
                  and (native["beschreibung"] or "").startswith("Tuerme[")
                  and "opp=false" in (native["beschreibung"] or "")
                  and all(v <= TOLERANCE for v in native["pruefungen"].values())
@@ -315,6 +329,7 @@ def main() -> None:
     if native["a1_bloecke"]:
         print(f"  A1-Bloecke nativ: {json.dumps(native['a1_bloecke'])}", flush=True)
     print(f"  Kopfform: {head_param or 'frei'}, nativ erkannt: {head_form_ok}", flush=True)
+    print(f"  Blockform: {block_param or 'frei'}, nativ erkannt: {block_form_ok}", flush=True)
     print(f"  native Inferenz: {'ok' if native_ok else 'GERISSEN'} ({native['beschreibung']})", flush=True)
     for e in native["fehler"]:
         print(f"  FEHLER nativ: {e}", flush=True)
@@ -330,6 +345,9 @@ def main() -> None:
         # g2-b51: Kopfform aus dem Checkpoint (None = freie Logits) und ob nativ erkannt.
         "value_head_param": head_param,
         "kopfform_nativ_erkannt": bool(head_form_ok),
+        # par.10: Form der Rundenbloecke aus dem Checkpoint (None = freie Logits oder keine Bloecke).
+        "round_block_param": block_param,
+        "blockform_nativ_erkannt": bool(block_form_ok),
         "inferenzpfad": "Punkte 1/2 tract (mosaic_rust.onnx_eval, MOSAIC_ENTITY_NATIVE nicht 1); Punkt 3 nativ "
                         "(mosaic_rust.entity_native_eval_json, erzwungen, Batch 1 je Zeile)",
         "zustaende": {"n": int(feats.shape[0]), "phasen": phases,

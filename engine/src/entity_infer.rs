@@ -81,6 +81,10 @@
 //!    3 (logistic2) Parameter aus, die K Logits rechnet `parametric_margin_logits` wie
 //!    `ParametricMarginLogits` in entity_towers_net.py. Erkennung `value_head_form`
 //!    (Metadaten `mosaic.value_head_param`, sonst Graph); alles dahinter unveraendert.
+//!    par.10 (PREREG_entity_shared_base_towers.md, g2-b55/g2-b56): dasselbe fuer die
+//!    A1-Rundenbloecke, `margin_round_heads.<r>.2` gibt 2 bzw. 3 Parameter aus, die K
+//!    Logits rechnet dieselbe Funktion. Erkennung `round_block_form` (Metadaten
+//!    `mosaic.round_block_param`, sonst Ausgangsbreite); Haupt- und Blockform unabhaengig.
 //!
 //! LayerNorm-eps ist 1e-5 (nn.LayerNorm-Default; im g1-ONNX als Konstante
 //! 9.9999997e-06 je Norm, geprueft 2026-11-30). BatchNorm-eps aus dem Attribut.
@@ -139,6 +143,9 @@ const SOFTPLUS_THRESHOLD: f32 = 20.0;
 /// Kennung der Kopfform in `ModelProto.metadata_props` (tools/export_towers_onnx.py schreibt
 /// sie nur fuer den parametrischen Kopf; Bestands-ONNX tragen keinen Eintrag).
 pub const VALUE_HEAD_PARAM_META_KEY: &str = "mosaic.value_head_param";
+/// par.10: Kennung der Form der A1-Rundenbloecke in `metadata_props` (tools/export_towers_onnx.py
+/// schreibt sie nur bei parametrischen Bloecken; erlaubt auch "free").
+pub const ROUND_BLOCK_PARAM_META_KEY: &str = "mosaic.round_block_param";
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -615,6 +622,14 @@ impl ValueHeadForm {
             _ => None,
         }
     }
+
+    /// par.10: Wert der Kennung `mosaic.round_block_param` -> Form; dazu "free".
+    fn from_block_meta(s: &str) -> Option<ValueHeadForm> {
+        match s {
+            "free" => Some(ValueHeadForm::Free),
+            _ => ValueHeadForm::from_meta(s),
+        }
+    }
 }
 
 /// torch `F.softplus` (beta 1, threshold 20): x > 20 -> x, sonst ln(1 + e^x).
@@ -679,9 +694,11 @@ fn parametric_margin_logits(params: &[f32], form: ValueHeadForm, k_values: &[f32
 struct MarginHead {
     /// Bereichswerte k (gefalteter Puffer `margin_k_range`, Form [1, K]).
     k_values: Vec<f32>,
-    /// g2-b51: Form des Hauptausgangs (`Free` = Bestand, K Logits direkt). Die A1-Bloecke
-    /// geben immer K freie Logits aus (entity_towers_net.py baut nur `value_head` um).
+    /// g2-b51: Form des Hauptausgangs (`Free` = Bestand, K Logits direkt).
     form: ValueHeadForm,
+    /// par.10: Form der A1-Bloecke (`Free` = Bestand, K Logits direkt; sonst P Parameter je
+    /// Block, tools/round_block_forms.py). Ohne Bloecke `Free`.
+    block_form: ValueHeadForm,
     /// 1 = Rest-Kopf (x = m_now + k), 0 = Endmargin-Kopf (x = k); gefalteter Puffer
     /// `margin_residual`.
     residual: f32,
@@ -871,6 +888,8 @@ struct OnnxWeights {
     input_scaling: crate::input_rescale::InputScaling,
     /// g2-b51: Wert von `mosaic.value_head_param` aus `metadata_props`, `None` ohne Eintrag.
     value_head_param: Option<String>,
+    /// par.10: Wert von `mosaic.round_block_param` aus `metadata_props`, `None` ohne Eintrag.
+    round_block_param: Option<String>,
 }
 
 /// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
@@ -1052,7 +1071,24 @@ impl OnnxWeights {
             }
             value_head_param = Some(p.value.clone());
         }
-        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph, input_scaling, value_head_param })
+        // par.10: Kennung der Blockform; doppelt = Ladefehler.
+        let mut round_block_param: Option<String> = None;
+        for p in proto.metadata_props.iter().filter(|p| p.key == ROUND_BLOCK_PARAM_META_KEY) {
+            if round_block_param.is_some() {
+                return Err(format!("{path}: {ROUND_BLOCK_PARAM_META_KEY} doppelt in metadata_props"));
+            }
+            round_block_param = Some(p.value.clone());
+        }
+        Ok(OnnxWeights {
+            named,
+            in_out,
+            bn_eps,
+            attn_scale,
+            margin_graph,
+            input_scaling,
+            value_head_param,
+            round_block_param,
+        })
     }
 
     fn vec(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
@@ -1146,6 +1182,9 @@ impl MarginHead {
             return Err("Margin-Kopf: uneinheitliche Bereichswerte im Graphen".into());
         }
         let k_bins = k_values.len();
+        // Bereichswerte lueckenlos ganzzahlig: Voraussetzung jeder parametrischen Form (torch
+        // rechnet ueber `arange(k_min, k_max + 1)`; dieselben Kanten nur dann).
+        let contiguous = k_bins >= 2 && k_values.iter().enumerate().all(|(i, &k)| k == k_values[0] + i as f32);
         match form.n_params() {
             None => {
                 if k_bins != out_width {
@@ -1159,9 +1198,7 @@ impl MarginHead {
                         form.as_str()
                     ));
                 }
-                // torch rechnet ueber `arange(k_min, k_max + 1)`; dieselben Kanten nur bei
-                // lueckenlosen ganzen Bereichswerten.
-                if k_bins < 2 || k_values.iter().enumerate().any(|(i, &k)| k != k_values[0] + i as f32) {
+                if !contiguous {
                     return Err(format!("Margin-Kopf {}: Bereichswerte nicht lueckenlos ganzzahlig", form.as_str()));
                 }
             }
@@ -1170,7 +1207,7 @@ impl MarginHead {
             return Err(format!("Margin-Kopf: Faktor margin_residual {residual} (erwartet 0 oder 1)"));
         }
         let has_blocks = w.named.contains_key(&format!("{prefix}margin_round_heads.0.0.weight"));
-        let round_blocks = if has_blocks {
+        let (round_blocks, block_form) = if has_blocks {
             // A2 ("feed", Hauptausgang liest die Bloecke) ist nicht gebaut: lauter Fehler
             // statt einer Auslesung, die nicht der des Graphen entspricht.
             if value_in != shared || !g.outputs.iter().any(|o| o == "margin_leaf_logits") {
@@ -1178,21 +1215,34 @@ impl MarginHead {
             }
             let mut blocks = Vec::with_capacity(MARGIN_ROUND_BLOCKS);
             for r in 0..MARGIN_ROUND_BLOCKS {
-                let h = w.head2(&format!("{prefix}margin_round_heads.{r}"))?;
-                if h.l1.k != shared || h.l2.n_out != k_bins {
-                    return Err(format!("margin_round_heads.{r}: Form {}->{} statt {shared}->{k_bins}", h.l1.k, h.l2.n_out));
-                }
-                blocks.push(h);
+                blocks.push(w.head2(&format!("{prefix}margin_round_heads.{r}"))?);
             }
             if w.named.contains_key(&format!("{prefix}margin_round_heads.{MARGIN_ROUND_BLOCKS}.0.weight")) {
                 return Err(format!("mehr als {MARGIN_ROUND_BLOCKS} Rundenbloecke"));
             }
-            Some(blocks)
+            // par.10: Blockform aus Kennung bzw. Ausgangsbreite des ersten Blocks; alle Bloecke
+            // muessen dieselbe Breite haben (P bzw. K).
+            let block_form = round_block_form(w, blocks[0].l2.n_out, k_bins)?;
+            let want = block_form.n_params().unwrap_or(k_bins);
+            for (r, h) in blocks.iter().enumerate() {
+                if h.l1.k != shared || h.l2.n_out != want {
+                    return Err(format!("margin_round_heads.{r}: Form {}->{} statt {shared}->{want}", h.l1.k, h.l2.n_out));
+                }
+            }
+            if block_form != ValueHeadForm::Free && !contiguous {
+                return Err(format!("Rundenbloecke {}: Bereichswerte nicht lueckenlos ganzzahlig", block_form.as_str()));
+            }
+            (Some(blocks), block_form)
         } else {
             if value_in != shared {
                 return Err(format!("value_head.0: Eingang {value_in} statt {shared}"));
             }
-            None
+            if let Some(s) = w.round_block_param.as_deref() {
+                if s != "free" {
+                    return Err(format!("{ROUND_BLOCK_PARAM_META_KEY}={s}, aber keine Rundenbloecke im Graphen"));
+                }
+            }
+            (None, ValueHeadForm::Free)
         };
         // par.5d: Momente nur als Paar (wie `net::output_core_indices`).
         let has = |name: &str| g.outputs.iter().any(|o| o == name);
@@ -1201,7 +1251,7 @@ impl MarginHead {
             (true, true) => true,
             _ => return Err("Margin-Kopf: Ausgang `value_m1` oder `value_m2` allein -- beide oder keiner".into()),
         };
-        Ok(MarginHead { k_values, form, residual, leaf, round_blocks, moments })
+        Ok(MarginHead { k_values, form, block_form, residual, leaf, round_blocks, moments })
     }
 
     /// Logits des Hauptausgangs [n][K] aus der Rohausgabe von `value_head.2`: bei `Free`
@@ -1252,6 +1302,31 @@ fn value_head_form(w: &OnnxWeights, out_width: usize) -> Result<ValueHeadForm, S
                 _ => ValueHeadForm::Free,
             })
         }
+    }
+}
+
+/// par.10: Form der A1-Rundenbloecke. `out_width` ist die Ausgangsbreite von
+/// `margin_round_heads.0.2`, `k_bins` die Zahl der Bereichswerte des Graphen.
+/// - Kennung `mosaic.round_block_param` vorhanden: massgeblich ("free", "logistic",
+///   "logistic2"); sie muss zur Ausgangsbreite passen (P bzw. K), sonst Ladefehler.
+/// - Ohne Kennung (jedes Bestands-ONNX): `out_width` 2 oder 3 und K != `out_width` ->
+///   parametrisch nach `out_width` (ein freier Block hat `out_width` == K); sonst `Free`,
+///   also exakt der Bestandsweg.
+fn round_block_form(w: &OnnxWeights, out_width: usize, k_bins: usize) -> Result<ValueHeadForm, String> {
+    match w.round_block_param.as_deref() {
+        Some(s) => {
+            let form = ValueHeadForm::from_block_meta(s)
+                .ok_or_else(|| format!("{ROUND_BLOCK_PARAM_META_KEY}={s:?} unbekannt (erlaubt free, logistic, logistic2)"))?;
+            if form.n_params().unwrap_or(k_bins) != out_width {
+                return Err(format!("{ROUND_BLOCK_PARAM_META_KEY}={s}, aber margin_round_heads.0.2 hat {out_width} Ausgaenge"));
+            }
+            Ok(form)
+        }
+        None => Ok(match out_width {
+            2 if k_bins != 2 => ValueHeadForm::Logistic,
+            3 if k_bins != 3 => ValueHeadForm::Logistic2,
+            _ => ValueHeadForm::Free,
+        }),
     }
 }
 
@@ -1627,6 +1702,11 @@ impl EntityNet {
     }
 
     /// `true`, wenn der Margin-Kopf Rundenbloecke traegt (A1).
+    /// par.10: Form der A1-Rundenbloecke; `None` ohne Margin-Kopf oder ohne Bloecke.
+    pub fn round_block_form(&self) -> Option<ValueHeadForm> {
+        self.margin.as_ref().filter(|m| m.round_blocks.is_some()).map(|m| m.block_form)
+    }
+
     pub fn has_round_blocks(&self) -> bool {
         self.margin.as_ref().is_some_and(|m| m.round_blocks.is_some())
     }
@@ -1706,10 +1786,13 @@ impl EntityNet {
                 if m.residual != 0.0 { "rest" } else { "end" },
                 m.leaf,
                 m.round_blocks.is_some(),
-                // g2-b51: nur beim parametrischen Kopf ein Zusatz (Bestand unveraendert).
-                match m.form {
-                    ValueHeadForm::Free => String::new(),
-                    f => format!(" kopf={}", f.as_str()),
+                // g2-b51 / par.10: nur bei parametrischem Kopf bzw. parametrischen Bloecken ein
+                // Zusatz (Bestand unveraendert).
+                match (m.form, m.block_form) {
+                    (ValueHeadForm::Free, ValueHeadForm::Free) => String::new(),
+                    (f, ValueHeadForm::Free) => format!(" kopf={}", f.as_str()),
+                    (ValueHeadForm::Free, b) => format!(" bloecke={}", b.as_str()),
+                    (f, b) => format!(" kopf={} bloecke={}", f.as_str(), b.as_str()),
                 }
             ),
         }
@@ -1982,11 +2065,17 @@ impl EntityNet {
                 }
                 let mut a = vec![0.0f32; rows.len() * blk.l1.n_out];
                 blk.l1.forward(&sub, rows.len(), &mut a, Act::Relu);
-                let mut o = vec![0.0f32; rows.len() * k];
+                // Rohausgabe: K Logits (frei) bzw. P Parameter je Zeile (par.10).
+                let width = blk.l2.n_out;
+                let mut o = vec![0.0f32; rows.len() * width];
                 blk.l2.forward(&a, rows.len(), &mut o, Act::None);
                 for (j, &s) in rows.iter().enumerate() {
                     block_of_row[s] = Some((bi + 1) as u8);
-                    block_logits[s * k..(s + 1) * k].copy_from_slice(&o[j * k..(j + 1) * k]);
+                    let dst = &mut block_logits[s * k..(s + 1) * k];
+                    match m.block_form.n_params() {
+                        None => dst.copy_from_slice(&o[j * k..(j + 1) * k]),
+                        Some(p) => parametric_margin_logits(&o[j * p..(j + 1) * p], m.block_form, &m.k_values, dst),
+                    }
                 }
             }
         }
@@ -2249,6 +2338,7 @@ mod tests {
         t.margin = Some(MarginHead {
             k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
             form: ValueHeadForm::Free,
+            block_form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::P,
             round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
@@ -2706,6 +2796,7 @@ mod tests {
         t.margin = Some(MarginHead {
             k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
             form: ValueHeadForm::Free,
+            block_form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::Eu,
             round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
@@ -2839,6 +2930,7 @@ mod tests {
                 t.margin = Some(MarginHead {
                     k_values: k_values.clone(),
                     form,
+                    block_form: ValueHeadForm::Free,
                     residual: 1.0,
                     leaf: MarginLeaf::P,
                     round_blocks: with_blocks
@@ -2881,6 +2973,7 @@ mod tests {
         let m = MarginHead {
             k_values: k_values.clone(),
             form: ValueHeadForm::Free,
+            block_form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::P,
             round_blocks: None,
@@ -2906,6 +2999,7 @@ mod tests {
             },
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             value_head_param: meta.map(|s| s.to_string()),
+            round_block_param: None,
         }
     }
 
@@ -2933,6 +3027,130 @@ mod tests {
         assert!(f(&margin, Some(111), Some("logistic2"), 111).is_err());
         assert!(f(&margin, Some(111), Some("gauss"), 2).is_err());
         assert!(f(&wdl, None, Some("logistic"), 2).is_err());
+    }
+
+    /// par.10: Erkennung der Blockform. Ohne Kennung frei bei Breite K (auch K = 2/3),
+    /// parametrisch bei Breite 2/3 != K; Kennung massgeblich und gegen die Breite geprueft.
+    #[test]
+    fn round_block_form_detection() {
+        let margin = ["policy", "value", "points", "margin_logits", "margin_leaf_logits", "value_p", "value_eu"];
+        let f = |meta: Option<&str>, n: usize, k: usize| {
+            let mut w = weights_for_form_test(&margin, Some(k), None);
+            w.round_block_param = meta.map(|s| s.to_string());
+            round_block_form(&w, n, k)
+        };
+        assert_eq!(f(None, 111, 111), Ok(ValueHeadForm::Free));
+        assert_eq!(f(None, 3, 3), Ok(ValueHeadForm::Free));
+        assert_eq!(f(None, 2, 2), Ok(ValueHeadForm::Free));
+        assert_eq!(f(None, 2, 111), Ok(ValueHeadForm::Logistic));
+        assert_eq!(f(None, 3, 111), Ok(ValueHeadForm::Logistic2));
+        assert_eq!(f(Some("free"), 111, 111), Ok(ValueHeadForm::Free));
+        assert_eq!(f(Some("logistic"), 2, 111), Ok(ValueHeadForm::Logistic));
+        assert_eq!(f(Some("logistic2"), 3, 111), Ok(ValueHeadForm::Logistic2));
+        assert!(f(Some("logistic"), 3, 111).is_err());
+        assert!(f(Some("logistic2"), 111, 111).is_err());
+        assert!(f(Some("free"), 2, 111).is_err());
+        assert!(f(Some("gauss"), 2, 111).is_err());
+    }
+
+    /// par.10: Tuerme-Netz mit parametrischen Rundenbloecken, Hauptkopf frei oder parametrisch.
+    /// Referenz von Hand: Blockparameter auf der Wert-Fusion (gleiche Zeilengruppen wie
+    /// `margin_forward`), Logits mit `parametric_margin_logits`, Wertgroessen mit
+    /// `margin_values` / `margin_moments`; Hauptausgang ebenso. Erwartet bitgleich.
+    #[test]
+    fn towers_parametric_blocks_match_hand_computation() {
+        let flat_in = 150;
+        let single = synthetic_entity_net_with_flat(0x70e5_0401, flat_in);
+        let k_values: Vec<f32> = (-5..=5).map(|v| v as f32).collect();
+        let kb = k_values.len();
+        let rounds = [1u32, 2, 3, 4, 5, 0, 2, 4, 1];
+        let (planes, flats) = towers_rows(0x70e5_0405, rounds.len(), flat_in, &rounds);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let n = pr.len();
+        let mains = [(ValueHeadForm::Free, kb), (ValueHeadForm::Logistic, 2), (ValueHeadForm::Logistic2, 3)];
+        let blocks = [(ValueHeadForm::Logistic, 2usize), (ValueHeadForm::Logistic2, 3)];
+        for &(main_form, main_out) in &mains {
+            for &(block_form, bp) in &blocks {
+                for leaf in [MarginLeaf::P, MarginLeaf::Eu] {
+                    let mut t = towers_from(&single, 0x70e5_0402, 5, main_out);
+                    let mut s = 0x70e5_0403u64;
+                    t.value_kind = ValueKind::Margin;
+                    t.margin = Some(MarginHead {
+                        k_values: k_values.clone(),
+                        form: main_form,
+                        block_form,
+                        residual: 1.0,
+                        leaf,
+                        round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, bp)).collect()),
+                        moments: true,
+                    });
+                    assert_eq!(t.round_block_form(), Some(block_form));
+                    let d = t.describe();
+                    assert!(d.contains(&format!("bloecke={}", block_form.as_str())), "{d}");
+                    assert_eq!(d.contains("kopf="), main_form != ValueHeadForm::Free, "{d}");
+                    let got = t.forward(&pr, &fr);
+                    let m = t.margin.clone().unwrap();
+                    let vt = t.value_tower.clone().unwrap();
+                    let vs = fusion_forward(&vt.fusion0, &vt.fusion3, &t.base_features(&pr, &fr), n);
+                    let hs = vt.fusion3.n_out;
+                    // Hauptausgang von Hand.
+                    let mut a = vec![0.0f32; n * t.value.l1.n_out];
+                    t.value.l1.forward(&vs, n, &mut a, Act::Relu);
+                    let mut raw = vec![0.0f32; n * main_out];
+                    t.value.l2.forward(&a, n, &mut raw, Act::None);
+                    let mut main = vec![0.0f32; n * kb];
+                    for r in 0..n {
+                        match main_form.n_params() {
+                            None => main[r * kb..(r + 1) * kb].copy_from_slice(&raw[r * kb..(r + 1) * kb]),
+                            Some(p) => parametric_margin_logits(&raw[r * p..(r + 1) * p], main_form, &k_values, &mut main[r * kb..(r + 1) * kb]),
+                        }
+                    }
+                    // Bloecke von Hand, je Block nur die Zeilen seiner Runde (wie `margin_forward`).
+                    let mut blk_logits: Vec<Option<Vec<f32>>> = vec![None; n];
+                    for (bi, blk) in m.round_blocks.as_ref().unwrap().iter().enumerate() {
+                        let rows: Vec<usize> = (0..n).filter(|&i| rounds[i] == bi as u32 + 1).collect();
+                        if rows.is_empty() {
+                            continue;
+                        }
+                        let sub: Vec<f32> = rows.iter().flat_map(|&i| vs[i * hs..(i + 1) * hs].iter().copied()).collect();
+                        let mut h = vec![0.0f32; rows.len() * blk.l1.n_out];
+                        blk.l1.forward(&sub, rows.len(), &mut h, Act::Relu);
+                        let mut o = vec![0.0f32; rows.len() * bp];
+                        blk.l2.forward(&h, rows.len(), &mut o, Act::None);
+                        for (j, &i) in rows.iter().enumerate() {
+                            let mut lg = vec![0.0f32; kb];
+                            parametric_margin_logits(&o[j * bp..(j + 1) * bp], block_form, &k_values, &mut lg);
+                            blk_logits[i] = Some(lg);
+                        }
+                    }
+                    for i in 0..n {
+                        let m_now = margin_now_from_flat(fr[i], flat_in);
+                        let mrow = &main[i * kb..(i + 1) * kb];
+                        let (pm, em) = margin_values(mrow, &k_values, m_now, 1.0);
+                        let leaf_logits: &[f32] = blk_logits[i].as_deref().unwrap_or(mrow);
+                        let (pl, el) = margin_values(leaf_logits, &k_values, m_now, 1.0);
+                        let mv = got[i].margin.expect("Margin");
+                        let tag = format!("{main_form:?}/{block_form:?}/{leaf:?} Zeile {i}");
+                        let want_block = if (1..=4).contains(&rounds[i]) { Some(rounds[i] as u8) } else { None };
+                        assert_eq!(mv.round_block, want_block, "{tag}");
+                        assert_eq!(mv.value_p.to_bits(), pl.to_bits(), "{tag}: value_p");
+                        assert_eq!(mv.value_eu.to_bits(), el.to_bits(), "{tag}: value_eu");
+                        assert_eq!(mv.value_p_main.to_bits(), pm.to_bits(), "{tag}: value_p_main");
+                        assert_eq!(mv.value_eu_main.to_bits(), em.to_bits(), "{tag}: value_eu_main");
+                        assert_eq!(mv.moments, Some(margin_moments(leaf_logits, &k_values, m_now, 1.0)), "{tag}: Momente");
+                        let v = match leaf {
+                            MarginLeaf::P => pl,
+                            MarginLeaf::Eu => el,
+                        };
+                        assert_eq!(got[i].value.to_bits(), (2.0 * v - 1.0).to_bits(), "{tag}: value");
+                    }
+                    // Batch und Einzelzeile (andere Gruppengroesse im Kernel).
+                    let one = t.forward(&pr[2..3], &fr[2..3]);
+                    assert!((one[0].value - got[2].value).abs() < 1e-5);
+                }
+            }
+        }
     }
 
     /// Optionaler End-zu-End-Test an einem exportierten Mini-g2-b51-ONNX (Pfad in
@@ -2987,6 +3205,58 @@ mod tests {
         }
         eprintln!("max. Abweichung value/value_p/value_eu nativ gegen tract: {worst:.2e}, ungesaettigt {unsaturated}/10");
         assert!(unsaturated > 0, "alle Zeilen gesaettigt -- Vergleich ohne Aussage");
+        eprintln!("{desc}");
+    }
+
+    /// par.10: End-zu-End-Test an einem exportierten Mini-Tuerme-ONNX mit parametrischen
+    /// Rundenbloecken (Pfad in `TEST_A1_PARAM_MINI_ONNX`, erwartete Teile der nativen
+    /// Beschreibung kommagetrennt in `TEST_A1_PARAM_MINI_DESC`, z.B. "bloecke=logistic"): Laden
+    /// erzwungen nativ samt Lade-Selbstpruefung gegen tract, dann value/value_p/value_eu gegen
+    /// tract auf 10 Zeilen der Runden 1..5 (Runden 1..4 lesen den Block).
+    #[test]
+    #[ignore = "braucht ein exportiertes Mini-ONNX (TEST_A1_PARAM_MINI_ONNX)"]
+    fn parametric_blocks_onnx_load_native_with_selfcheck() {
+        let path = std::env::var("TEST_A1_PARAM_MINI_ONNX").expect("TEST_A1_PARAM_MINI_ONNX nicht gesetzt");
+        let parts = std::env::var("TEST_A1_PARAM_MINI_DESC").unwrap_or_default();
+        let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
+        let nat = net.native().expect("nativ");
+        let desc = nat.describe();
+        for part in parts.split(',').filter(|p| !p.is_empty()) {
+            assert!(desc.contains(part), "{part} fehlt in {desc}");
+        }
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        let src = crate::features::NUM_PLANES_VALUES;
+        let mut seed = 0x0a1b_0001u64;
+        let rows: Vec<Vec<f32>> = (0..10)
+            .map(|i| {
+                let mut r: Vec<f32> = (0..src + flat).map(|_| 0.5 + 0.5 * rnd(&mut seed)).collect();
+                r[src + MARGIN_FLAT_ROUND_INDEX] = (1 + i % 5) as f32 / MARGIN_FLAT_ROUND_SCALE;
+                r[src + MARGIN_FLAT_EGO_SCORE_INDEX] = 0.30;
+                r[src + MARGIN_FLAT_OPP_SCORE_INDEX] = 0.30 - (i as f32 - 5.0) / MARGIN_FLAT_SCORE_SCALE;
+                r
+            })
+            .collect();
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let (mut worst, mut blocks_read) = (0.0f32, 0usize);
+        for chunk in refs.chunks(5) {
+            let want = crate::net::tract_named_outputs_for_test(&path, chunk).expect("tract");
+            let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+            let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).expect(n);
+            let fields: [(&str, Vec<f32>); 3] = [
+                ("value", got.iter().map(|o| o.value).collect()),
+                ("value_p", got.iter().map(|o| o.margin.unwrap().value_p).collect()),
+                ("value_eu", got.iter().map(|o| o.margin.unwrap().value_eu).collect()),
+            ];
+            for (field, native) in fields {
+                for (a, b) in get(field).iter().zip(native.iter()) {
+                    assert!((a - b).abs() <= 1e-3, "{field}: tract {a} nativ {b}");
+                    worst = worst.max((a - b).abs());
+                }
+            }
+            blocks_read += got.iter().filter(|o| o.margin.unwrap().round_block.is_some()).count();
+        }
+        eprintln!("max. Abweichung value/value_p/value_eu nativ gegen tract: {worst:.2e}, Blockzeilen {blocks_read}/10");
+        assert_eq!(blocks_read, 8, "Runden 1..4 muessen den Block lesen");
         eprintln!("{desc}");
     }
 }

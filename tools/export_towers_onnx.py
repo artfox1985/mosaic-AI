@@ -59,6 +59,40 @@ EXPORT_PREFIX = "towers"
 # engine/src/entity_infer.rs `VALUE_HEAD_PARAM_META_KEY` / `value_head_form`. Der Puffer
 # `value_head.3.param_mode` erreicht das ONNX nicht (im Graphen ungenutzt).
 VALUE_HEAD_PARAM_META_KEY = "mosaic.value_head_param"
+# par.10 (PREREG_entity_shared_base_towers.md, g2-b55/g2-b56): Kennung der Form der A1-Rundenbloecke
+# (`round_block_forms.ROUND_BLOCK_PARAM_META_KEY`); Lesestelle engine/src/entity_infer.rs
+# `ROUND_BLOCK_PARAM_META_KEY` / `round_block_form`. Geschrieben NUR bei parametrischen Bloecken.
+# Per Dateipfad geladen wie dieses Modul selbst in train.py (`_onnx_exporter`): tools/ kommt nicht in
+# den Suchpfad des Trainingsprozesses.
+
+
+def _load_round_block_forms():
+    if "round_block_forms" in sys.modules:
+        return sys.modules["round_block_forms"]
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("round_block_forms",
+                                                  Path(__file__).resolve().parent / "round_block_forms.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_round_block_forms = _load_round_block_forms()
+ROUND_BLOCK_PARAM_META_KEY = _round_block_forms.ROUND_BLOCK_PARAM_META_KEY
+apply_round_block_form_from_state = _round_block_forms.apply_round_block_form_from_state
+
+
+def _add_metadata_entry(onnx_path: Path, key: str, value: str) -> None:
+    """Einen Eintrag in `metadata_props` anhaengen; ein schon vorhandener Schluessel ist ein
+    Abbruch (Rust bricht bei doppeltem Schluessel ab, torch schreibt ihn nie)."""
+    import onnx  # nur fuer g2-b51/par.10-Netze gebraucht
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == key for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {key} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = key
+    entry.value = str(value)
+    onnx.save(proto, str(onnx_path))
 
 
 def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
@@ -68,16 +102,23 @@ def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
     mode = getattr(model, "value_head_param", None)
     if mode is None:
         return False
-    import onnx  # nur fuer g2-b51-Netze gebraucht
-    proto = onnx.load(str(onnx_path))
-    if any(p.key == VALUE_HEAD_PARAM_META_KEY for p in proto.metadata_props):
-        # Rust bricht bei doppeltem Schluessel ab; torch schreibt ihn nie, also Abbruch.
-        raise PartialLoadError(f"{onnx_path.name}: {VALUE_HEAD_PARAM_META_KEY} steht schon im Export")
-    entry = proto.metadata_props.add()
-    entry.key = VALUE_HEAD_PARAM_META_KEY
-    entry.value = str(mode)
-    onnx.save(proto, str(onnx_path))
+    _add_metadata_entry(onnx_path, VALUE_HEAD_PARAM_META_KEY, mode)
     print(f"   metadata_props {VALUE_HEAD_PARAM_META_KEY}={mode} geschrieben (g2-b51)", flush=True)
+    return True
+
+
+def write_round_block_param_metadata(onnx_path: Path, model) -> bool:
+    """par.10: Eintrag `mosaic.round_block_param` = "logistic" / "logistic2", NUR bei
+    parametrischen Rundenbloecken (`model.round_block_param`, gesetzt von
+    `round_block_forms.make_round_blocks_parametric`). Freie Bloecke: NICHTS (Bestands-ONNX bleiben
+    byte-gleich). Der Graph liefert in beiden Faellen K Logits je Block (`margin_round_logits`);
+    die Kennung braucht nur die native Inferenz, die die Blockgewichte selbst rechnet. Gibt
+    zurueck, ob geschrieben wurde."""
+    mode = getattr(model, "round_block_param", None)
+    if mode is None:
+        return False
+    _add_metadata_entry(onnx_path, ROUND_BLOCK_PARAM_META_KEY, mode)
+    print(f"   metadata_props {ROUND_BLOCK_PARAM_META_KEY}={mode} geschrieben (par.10)", flush=True)
     return True
 
 
@@ -141,6 +182,12 @@ def build_towers_model(ckpt: dict, label: str, allow_partial_load: bool = False)
                                   # g2-b45/g2-b51: aus den Gewichten, fuer den Bestand leer
                                   **towers_model_kwargs_from_state(state),
                                   **checkpoint_model_kwargs(state), **hp)
+    # par.10: parametrische Rundenbloecke aus den Puffern `margin_round_heads.<r>.3.param_mode`;
+    # bei freien Bloecken (Bestand) unveraendert.
+    try:
+        apply_round_block_form_from_state(model, state)
+    except ValueError as e:
+        raise PartialLoadError(f"{label}: {e}") from e
     load_state_checked(model, state, allow_partial_load, f"{label} (towers)")
     model.eval()
     return model, hp
@@ -177,6 +224,7 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
                            hp["entity_layers"], model.input_size, model.flat_branch[0].out_features,
                            opset)
     head_param_written = write_value_head_param_metadata(out, model)
+    block_param_written = write_round_block_param_metadata(out, model)
     print(f"   (Bauform towers, g2-b35: Initializer unter '{EXPORT_PREFIX}.*', Inferenz nur tract)",
           flush=True)
     sources = {
@@ -195,6 +243,8 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
         sources["margin_moments"] = "value_m1 = E[x], value_m2 = E[x^2] (par.5d)"
     if head_param_written:  # nur g2-b51, die Herkunftsdatei des Bestands bleibt gleich
         sources["value_head_param"] = str(model.value_head_param)
+    if block_param_written:  # nur par.10, die Herkunftsdatei des Bestands bleibt gleich
+        sources["round_block_param"] = str(model.round_block_param)
     side = out.with_name(out.name + ".sources.json")
     side.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Herkunft: {side}", flush=True)

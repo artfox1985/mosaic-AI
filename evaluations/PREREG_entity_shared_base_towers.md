@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); Ort der Hilfskoepfe g2-b39/b58/b12 (par.11); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); Ort der Hilfskoepfe g2-b39/b58/b12 (par.11), Rundenergebnis-Ziel g2-b62 (par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1282,3 +1282,30 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   - Ob die Rundenbloecke von g2-b60 die Hilfskoepfe am Turm mitlesen (Vorschlag: nein, A1 unveraendert).
 - **Ort des Laufs:** zweite Maschine, ab dem 2026-12-07 (Nutzer). Je Arm zwei Phasen-1-Trainings (g2-b58 teilt die
   von g2-b12), zwei Phasen-2-Trainings, zwei A1, eine Arena mit zwei Seeds.
+
+## par.12 Rundenbloecke lernen das Rundenergebnis, Naht im Ziel: g2-b62 (registriert 2026-12-06, VOR dem Bau; ENTWURF)
+
+- **Anlass:** die Rundenbloecke lernen heute dasselbe Ziel wie der Hauptkopf, die Rest-Margin bis zum Partie-Ende
+  (`engine/py/margin_dist.py:39-41`; so registriert in `PREREG_entity_value_target.md`, Arm A1: "dieselbe
+  Kreuzentropie ... wie der Hauptausgang"), nur auf den Zeilen ihrer Runde. Der Nutzer hatte sie als Koepfe
+  verstanden, die auf die Rundenergebnisse lernen; fuer die laufenden Arme entschieden: *"Partie-Ende lassen. ich
+  denk sonst wird es knackig mit der nahtstelle zwischen den runden."* Eine fruehere Notiz zu einem
+  Rundenergebnis-Ziel der Wert-Bloecke wurde per Stichwortsuche in `evaluations/`, `docs/`, `archive/` NICHT
+  gefunden. Auf den Vorschlag des Koordinators, die Naht ins Ziel zu legen: *"ja trag es ein."*
+- **Arm g2-b62 (Kennung gegriffen, frei):** Block r gibt weiter die ganze Rest-Margin aus (Blattwert und Suche
+  unveraendert), lernt sie aber gegen `mu * Form(echtes Ende) + (1 - mu) * Form(Quelle)` mit Quelle = beobachtetes
+  Ergebnis der Runde r plus die Wert-Verteilung eines festen Lehrers am ersten Zustand der Runde r+1, um das
+  Rundenergebnis verschoben. Das ist die Quelle `b` von g2-b49 (par.5d), angewandt JE RUNDENBLOCK statt am
+  Hauptkopf. Rueckwaerts gebaut: Runde 5 (Hauptkopf) lernt gegen das echte Ende, Block 4 gegen Rundenergebnis 4
+  plus den Runde-5-Wert, und so fort.
+- **Vor dem Bau festzulegen (OFFEN):** der Lehrer (Vorschlag: der Stand selbst vor A1, oder g2-b25sN Epoche 2 wie
+  bei g2-b49); mu (bei g2-b49 0,5 und 0,8 vorgesehen); auf welchem Stand der Arm sitzt (Vorschlag: der bessere aus
+  g2-b53, g2-b55, g2-b57); ob das Rundenergebnis die Rundenstrafe enthaelt (Vorschlag: ja); die Perspektive am
+  Rundenwechsel (Margin aus Sicht desselben Spielers verschieben, der Startspieler kann wechseln).
+- **Bau (PLAN):** je Zeile das Rundenergebnis und der Verweis auf den ersten Zustand der Folgerunde, dazu die
+  Lehrer-Ausgabe dort als Cache-Feld; dasselbe Feld braucht g2-b49 `b`, beide wuerden zusammen gebaut.
+- **Entscheidungsmetrik:** wie par.10 (Arena gegen g2-b28sN nach par.9, dazu Brier je Runde des Blattwerts gegen
+  den Stand mit Partie-Ende-Bloecken).
+- **Verworfen fuer jetzt (nicht registriert):** die Naht in der Suche (Block sagt nur das Rundenergebnis, das
+  Blatt faltet es mit einem Rest-Kopf; neuer Blattwert, Korrelation beider Teile bleibt unberuecksichtigt) und die
+  Bloecke als reines Hilfssignal fuer den Hauptkopf (Bauform A2).

@@ -26,6 +26,12 @@ param(
     [Parameter(Mandatory = $true)][string]$RecipeClass,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
+    # Form der Rundenbloecke (par.10): parametrischer Kopf je Block bzw. weiches Form-Ziel je Block.
+    [ValidateSet("free", "logistic", "logistic2")][string]$BlockHead = "free",
+    [ValidateSet("hard", "soft_form")][string]$BlockTarget = "hard",
+    # Lernrate der Bloecke ausdruecklich; noetig, wenn die Phase 2 mit einer ueberschriebenen Lernrate lief
+    # (g2-b51, g2-b52: Rezept 5e-05, Manifest 1,5e-05). 0 = Lernrate des Rezepts.
+    [double]$BlockLr = 0.0,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -80,6 +86,9 @@ $a1Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoi
             "--recipe-class", $RecipeClass, "--train-list", $trainList, "--val-list", $valList,
             "--train-manifest", $manifest, "--seed", "$Seed", "--out", $a1Out, "--save-checkpoint", $target,
             "--save-version", $Version, "--device", $Device)
+if ($BlockHead -ne "free") { $a1Args += @("--block-head", $BlockHead) }
+if ($BlockTarget -ne "hard") { $a1Args += @("--block-target", $BlockTarget) }
+if ($BlockLr -gt 0.0) { $a1Args += @("--block-lr", $BlockLr.ToString([cultureinfo]::InvariantCulture)) }
 if ($DryRun) {
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
     Write-Host "[DryRun] $(Format-Cmd $a1Args)"
