@@ -1,0 +1,84 @@
+<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06, nichts gebaut; Befund par.2: parallel 1,20- bis 1,50-mal langsamer bei mehr als doppelter CPU-Zeit, auch mit 3+3 Threads (par.2); Untersuchung ab g3 oder spaeter (Nutzer, par.1); bis dahin laufen native Arenen `sequential`. -->
+# Gleichzeitige Brett-Aufrufe der Paar-Arena: warum stoeren sie sich?
+
+## par.1 Auftrag und Zeitpunkt
+
+Nutzer 2026-12-06, auf den Befund, dass der Parallel-Schalter die native Arena bremst: *"Untersuchen warum zwei
+gleichzeitig aufrufe sich so stark stoeren. Gerne eigene prereg und erst ab g3 oder spaeter"*.
+
+- **Zeitpunkt:** nicht in g2. Wiederaufnahme fruehestens in g3 (`PREREG_entity_g3_window.md` par.2 Nr. 4).
+- **Bis dahin gilt:** native Arenen laufen mit `--board-calls sequential` (Ketten
+  `tools/chains/entity_g2_progress_arena.ps1` und `entity_g2_value_swap_arena.ps1`, umgestellt 2026-12-06).
+- **Nutzniesser (Regel "Infrastruktur bewerten"):** jede feste Arena der Linie. Ein Fortschritts-Lauf mit beiden
+  Seeds kostet heute 3 bis 4 Stunden Wanduhr; nacheinander laufen nur 5 Partien gleichzeitig auf 6 Kernen. Jeder
+  Faktor auf die Arena-Wanduhr macht einen Arm-Vergleich im selben Mass billiger. Kein Staerke-Effekt, keine
+  Elo-Frage.
+
+## par.2 Befund (gemessen 2026-12-06)
+
+Werkzeug `tools/probes/paired_gating_board_calls_bytecheck.py`: derselbe Block (5 Paare = 10 Partien, @400, c_puct
+1,5, Seed 20263101, `MOSAIC_ENTITY_NATIVE` 1) einmal `sequential`, einmal `parallel`. Grundmenge je Zelle 10 Partien,
+Einheit Sekunden Wanduhr je Partie bzw. Sekunden CPU fuer den Block. Alle Laeufe GEBREMST (GPU-Training g2-b43
+daneben); belastbar ist das Verhaeltnis, nicht die absolute Zeit. Artefakte
+`evaluations/artifacts/board_calls_native_*.json`.
+
+| Paarung | Threads | sequential s je Partie | parallel s je Partie | Verhaeltnis | CPU sequential | CPU parallel |
+| --- | --- | --- | --- | --- | --- | --- |
+| g1-b58 gegen g2-b28s1 (Einzelnetze) | 14 (7+7) | 10,2 | 12,2 | 1,20 | 454 | 995 |
+| g1-b58 gegen g2-b28s1 | 8 (4+4) | 10,0 | 15,0 | 1,50 | 448 | 924 |
+| g1-b58 gegen g2-b28s1 | 6 (3+3) | 10,1 | 14,1 | 1,40 | 448 | 686 |
+| g1-b58 gegen g2-b41s1 (Tuerme) | 14 (7+7) | 15,2 | 20,6 | 1,35 | 698 | 1.722 |
+
+- Die Partien sind in allen vier Vergleichen Feld fuer Feld GLEICH (Verdikt des Werkzeugs).
+- `sequential` nutzt rund 4,5 Kerne (CPU je Wanduhr 4,46 bis 4,58): die Partie ist die Parallel-Einheit, ein Aufruf
+  spielt 5 Partien (`tools/paired_gating.py` Modul-Docstring, Abschnitt 2026-12-04).
+- Die Maschine hat 6 Kerne und 12 logische Prozessoren (ausgelesen 2026-12-06).
+- Mit 3+3 Threads laufen hoechstens 6 Partien gleichzeitig, also nicht mehr als Kerne, und `parallel` ist trotzdem
+  1,40-mal langsamer. Die Kernzahl allein erklaert den Befund nicht.
+- Mit tract war `parallel` beim Bau schneller (316,4 gegen 239,3 s fuer 10 Partien, g2-b28s1 gegen g2-b30s1,
+  STATUS, Abschnitt "Gleichzeitige Brett-Aufrufe"). Der Effekt haengt also an der nativen Inferenz oder am
+  Verhaeltnis von Inferenz zu Suche.
+- Archivbeleg: native Einzelnetz-Arenen ohne Schalter 5,6 bis 8,0 s je Partie bei 26 bis 37 s CPU je Partie
+  (2026-12-03/04, Feld `laufzeit` der Artefakte); mit Schalter 13,1 bis 16,0 s bei 119 bis 135 s CPU
+  (`progress_g1-b58_vs_g2-b28s{1,2}`).
+
+## par.3 Kandidaten fuer die Ursache (HERLEITUNG, alle ungeprueft)
+
+1. **Geteilte Kerne unter AVX2:** zwei logische Prozessoren eines Kerns teilen die Vektoreinheit; die native
+   Inferenz ist AVX2/FMA-lastig (`engine/src/entity_infer.rs`, Modul `avx2`). Spricht dagegen: der Befund bei 3+3.
+2. **Speicher und Cache:** zwei Aufrufe laden die Netze je selbst (`Net::load_auto` je Aufruf,
+   `engine/src/self_play.rs`, `run_net_vs_net_arena`), dazu 10 statt 5 Suchbaeume; L3 und Speicherbandbreite.
+3. **Zwei rayon-Pools:** jeder Aufruf baut einen eigenen Pool; wartende Arbeiter drehen, bevor sie schlafen. Das
+   wuerde die CPU-Zeit ohne Nutzen erhoehen (passt zur verdoppelten CPU-Zeit).
+4. **Geteilter Zustand in der Engine:** eine Sperre oder ein Zaehler, den beide Aufrufe anfassen (Statistik,
+   Profiling, Allokator). Nicht gesucht.
+5. **Python-Seite:** zwei Threads, die GIL wird im Aufruf freigegeben (`py.detach`, lib.rs); Rueckweg und
+   JSON-Bau der Records liegen ausserhalb der Messung des Verdachts, sind aber nicht ausgeschlossen.
+6. **Nebenlast der Messung:** das GPU-Training belegt eigene Lade-Threads. Der Befund muss auf freier Maschine
+   wiederholt werden, bevor ein Kandidat geprueft wird.
+
+## par.4 Vorgehen (PLAN, nichts gebaut)
+
+1. **Wiederholung exklusiv:** die vier Zellen aus par.2 auf freier Maschine, dazu `sequential` mit 5 und mit 6
+   Threads. Erst wenn das Verhaeltnis dort ueber 1 bleibt, geht es weiter.
+2. **Trennen von Suche und Inferenz:** dieselbe Messung mit tract auf denselben Netzen und mit einer Suche ohne
+   Netz (Heuristik-Arena), je `sequential` und `parallel`.
+3. **Ein Pool statt zwei:** beide Aufrufe mit `num_threads` 0 (geteilter globaler Pool) gegen 7+7.
+4. **Profil:** CPU-Zeit je Funktion fuer einen Block in beiden Betriebsarten (`engine/src/profiling.rs` pruefen,
+   sonst ein Abtast-Profiler), Blick auf Wartezeit in Sperren und im Pool.
+5. **Ziel-Bauform, falls die Ursache behebbar ist:** ein Arena-Einstieg, der beide Orientierungen eines Blocks als
+   EINE Partienliste in EINEM Pool spielt (10 Partien, Thread-Zahl frei), statt zwei Aufrufe in zwei Pools.
+
+## par.5 Entscheidungsmetrik (vor dem Lauf)
+
+- Gelesen wird die Wanduhr je Partie eines Blocks auf FREIER Maschine, je Zelle mindestens 3 Wiederholungen
+  (Grundmenge Bloecke, Einheit Sekunden je Partie), dazu CPU-Zeit je Partie.
+- Eine Ursache gilt als gefunden, wenn ein gezielter Eingriff (Schritt 2 bis 4) das Verhaeltnis parallel zu
+  sequential in allen Wiederholungen unter 1,05 bringt oder die Mehr-CPU-Zeit einer Funktion zuordnet.
+- Eine neue Bauform (Schritt 5) wird nur uebernommen, wenn sie die Partien Feld fuer Feld GLEICH laesst (dasselbe
+  Byte-Werkzeug) und die Wanduhr je Partie gegen `sequential` um mindestens 15 % senkt.
+- Laufzeiten gehen ins Artefakt (`laufzeit`) und als Planungsgroesse nach `docs/measured_runtimes.md`.
+
+## par.6 Ergebnis
+
+Noch keines.
