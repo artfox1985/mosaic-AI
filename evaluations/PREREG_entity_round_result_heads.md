@@ -6,7 +6,7 @@
 Ausgelagert am 2026-12-06 aus `PREREG_entity_shared_base_towers.md` par.12 (Nutzer: *"mach mir eine eigen prereg
 fuer die 4 hilfskoepfe, dann koennen wir es sauber dokumentieren"*). Lesung des Koordinators, vom Nutzer nicht
 eigens bestaetigt: gemeint sind die vier Rundenbloecke R1 bis R4 (A1), nicht die Hilfskoepfe `points` und
-`opp_points`; deren Ort ist in der Tuerme-Prereg par.11 registriert (g2-b59, g2-b60, g2-b61) und bleibt dort.
+`opp_points`; deren Ort ist in `PREREG_entity_tower_aux_heads.md` registriert (g2-b59, g2-b60, g2-b61).
 
 Nicht Gegenstand dieser Datei: die laufenden A1-Staende mit Partie-Ende-Ziel (g2-b53, g2-b55, g2-b56, g2-b57,
 Tuerme-Prereg par.10) und das Form-Ziel des HAUPTKOPFS (g2-b49 mit den Quellen `a` bis `c`, Tuerme-Prereg

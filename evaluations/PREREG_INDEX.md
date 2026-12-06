@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 170 Dateien = 13 OFFEN + 137 ENTSCHIEDEN + 20 UEBERHOLT.**
+**Stand (automatisch generiert): 171 Dateien = 14 OFFEN + 137 ENTSCHIEDEN + 20 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (13)
+## OFFEN (14)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -98,6 +98,7 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25); g2-Erzeuger g1-b58 mit Buchung, Strafleiste 0 (par.6c). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. |
 | `PREREG_entity_search_knobs.md` | Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g). |
 | `PREREG_entity_shared_base_towers.md` | Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); Ort der Hilfskoepfe g2-b39/b58/b12 (par.11), Rundenergebnis-Ziel g2-b62 (par.12); offen: g2-b44 bis g2-b46, g2-b49. |
+| `PREREG_entity_tower_aux_heads.md` | Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); offen vor dem Lauf: Verlustgewichte (par.4). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). |
 | `PREREG_entity_value_metric_validation.md` | Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; bleibt Zusatzgroesse (par.6). W4-Arena gepoolt -2,46 (z -3,12), aber Seeds uneinig (-5,40 / +0,47), waehrend Brier und K8a die Seeds nicht unterscheiden: bei Brier-Abstand 0,001 bis 0,002 sagt keine Kennzahl die Margin voraus (par.8.4). W3 (Verfall auf Breite 128) gepoolt -12,04 (z -18,1), Seeds einig; Umrechnung je Paar 12 bis 21 Punkte je 0,01 Brier, nicht konstant (par.8.5). Offen: W2, K8b. |
 
 ## ENTSCHIEDEN (137)
