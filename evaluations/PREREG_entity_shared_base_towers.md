@@ -998,7 +998,9 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
     bekommen je eine Wert-Tausch-Arena gegen g2-b42 derselben Stufe am jeweils besten Stand (Bauform
     `PREREG_entity_value_metric_validation.md` par.2: feste 200 Paare je Seed, @400, Blatt eu ohne A1), AUCH wenn
     der Brier weder "besser" noch "schlechter" sagt. Grund: par.8.4. Nur ein Arm, der nach Brier in beiden Seeds
-    "schlechter" ist, bekommt keine. Inferenz tract, solange die native Inferenz der neuen Bauteile fehlt.
+    "schlechter" ist, bekommt keine. Inferenz NATIV: die Arena von g2-b51 wartet auf die native Inferenz des
+    parametrischen Kopfs und laeuft nicht mit tract (Nutzer 2026-12-06: *"Arena fuer b51 braucht nicht laufen auf
+    tract. Das kostet nur unnoetig zeit"*).
     Gelesen wird die gepoolte Margin auf Block-Ebene UND die Einigkeit der Seeds; ein gepooltes Verdikt bei
     uneinigen Seeds gilt als nicht entschieden.
 - **Arena fuer g2-b42 (Nutzer 2026-12-06: *"Ja gehoert in die Arena. Frage ist nur ob b42a oder b42b."*).**

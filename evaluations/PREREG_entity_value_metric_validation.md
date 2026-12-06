@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; bleibt Zusatzgroesse (par.6). W4-Arena gepoolt -2,46 (z -3,12), aber Seeds uneinig (-5,40 / +0,47), waehrend Brier und K8a die Seeds nicht unterscheiden: bei Brier-Abstand 0,001 bis 0,002 sagt keine Kennzahl die Margin voraus (par.8.4). Offen: W2, W3, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; bleibt Zusatzgroesse (par.6). W4-Arena gepoolt -2,46 (z -3,12), aber Seeds uneinig (-5,40 / +0,47), waehrend Brier und K8a die Seeds nicht unterscheiden: bei Brier-Abstand 0,001 bis 0,002 sagt keine Kennzahl die Margin voraus (par.8.4). W3 (Verfall auf Breite 128) gepoolt -12,04 (z -18,1), Seeds einig; Umrechnung je Paar 12 bis 21 Punkte je 0,01 Brier, nicht konstant (par.8.5). Offen: W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -445,3 +445,54 @@ GEBREMST (GPU-Training g2-b43 / g2-b42 und Val-Auswertungen daneben).
 - **Folge (Koordinator):** die Grundform der Folgearme (128 kalt, g2-b38 Epoche 2) ist im Spiel in einem Seed klar
   schwaecher als 512 warm an Epoche 1 und im anderen gleich. Nutzer-Entscheid 2026-12-06: *"128 kalt bleibt"*; die Folgearme laufen weiter auf der Grundform g2-b38
   (`PREREG_entity_shared_base_towers.md` par.5b / par.5c).
+
+### par.8.5 W3, beide Seeds (2026-12-06): ENTSCHIEDEN in Richtung des Brier, Seeds einig
+
+A = g2-b38sN_ep1, B = g2-b38sN_ep8 (Wert-Fusion 128 kalt, Verfall ueber die Epochen), je Seed 200 Paare = 400
+Partien, 40 Bloecke, @400, NATIV, `--board-calls sequential`, Spec `models/g2-b28sN.spec.json`. Wert-Tausch-Pruefung
+je Seed OK. Artefakte `evaluations/artifacts/value_swap_w3_s{1,2}_*.json`. Laufzeit 4.937,2 s und 5.106,7 s Wanduhr
+(12,3 und 12,8 s je Partie, 14 Threads, `cpu_s` 22.283 und 22.566), GEBREMST (GPU-Training g2-b42 daneben, bei Seed
+2 zeitweise ein `cargo`-Bau).
+
+- **Margin B minus A, Punkte je Partie, aus den Blockmitteln (`per_pair_scores`):**
+
+  | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | 40 | -11,09 | 0,82 | -13,60 | 295 : 105 | 56,37 / 45,28 |
+  | Seed 2 | 40 | -12,99 | 1,04 | -12,52 | 298 : 102 | 56,89 / 43,90 |
+  | gepoolt | 80 | **-12,04** | 0,66 | -18,13 | 593 : 207 | |
+
+  95-%-Intervall gepoolt -13,34 bis -10,74. Die Seeds sind einig (Abstand 1,90 bei SE 1,32, HERLEITUNG).
+- **Lesung nach par.5 Punkt 1:** entschieden in Richtung des Brier. Der Verfall ueber die Epochen kostet auch auf
+  Breite 128 kalt rund 12 Punkte je Partie; gegen W1 (Breite 512, -16,71) ist er kleiner, nicht weg.
+- **Groessenordnung der Umrechnung (HERLEITUNG, dritter Punkt nach par.5):** Brier-Abstand im ungewichteten Mittel
+  ueber R1-R5 aus par.3 0,0068 (Seed 1) und 0,0063 (Seed 2); gegen -11,09 und -12,99 sind das rund 16 und 21
+  Margin-Punkte je 0,01 Brier, gegen 12 bis 13 bei W1. Die Umrechnung ist also NICHT konstant: sie liegt je nach
+  Paar zwischen 12 und 21, und bei W4 (par.8.4) gibt derselbe Brier-Abstand in einem Seed 5 Punkte und im anderen
+  keinen. Als Planungsgroesse taugt nur die Groessenordnung "gut 10 bis 20 Punkte je 0,01 Brier bei Abstaenden ab
+  rund 0,006"; darunter traegt sie nicht.
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w3_s{1,2}_rounds.json`),
+  Seed 1; Seed 2: R1 -0,09 (z -0,5); -0,07 (z -0,4). R2 -2,39 (z -8,8); -3,02 (z -9,2). R3 -3,88 (z -9,6); -4,49
+  (z -11,0). R4 -4,11 (z -7,8); -4,70 (z -8,6). R5 +0,21 (z +0,4); +0,43 (z +0,9). Summe -10,26 (z -14,1); -11,85
+  (z -13,3). Endwertung -0,84 (z -2,4); -1,19 (z -3,5). Das Bild folgt dem Brier-Abstand je Runde (par.3: gross in
+  R2 bis R4, klein in R1 und R5); beschreibend, nach par.5 Punkt 3 keine Zuordnung.
+- **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+  - Reihen: vollgemachte Musterreihen -1,42 (z -13,3); -1,15 (z -11,0). Drafting-Zuege in Reihe 4-6 -0,74 (z -5,7);
+    -1,20 (z -7,4), in Reihe 1-3 -0,98 (z -8,1); -0,80 (z -6,9), direkt auf die Strafleiste +0,35 (z +3,6); +0,84
+    (z +8,3). Gelegte Steine im Tiling -1,56 (z -16,3); -1,34 (z -13,5).
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,93 / 0,69; 0,97 / 0,69. Groesste
+    Spaltenhoehe 5,63 / 5,46; 5,66 / 5,46. Spalten mit mindestens 4 Steinen 2,43 / 2,11; 2,47 / 2,10, mit
+    mindestens 3 Steinen 3,49 / 3,09; 3,42 / 3,12.
+  - Strafleiste: Strafpunkte je Partie A / B 9,01 / 11,18; 8,70 / 12,51. Steine B minus A +2,17 (z +5,1); +3,80
+    (z +8,4). Rundenstrafe +1,38 Punkte (z +2,8); +3,75 (z +6,2).
+  - Wertungsplatten (`_plate_points.json`): Endwertung A / B 7,39 / 6,55; 7,46 / 6,28 (gepaart A minus B +0,84,
+    KI +0,12 bis +1,56; +1,19, KI +0,46 bis +1,92). Je Kriterium A minus B, in beiden Seeds nachweisbar: Vertikale
+    Reihen +1,55 (KI +0,30 bis +2,80, 61 Paare); +1,78 (KI +0,54 bis +3,02). Aeussere Felder +0,48 (KI +0,18 bis
+    +0,79, 89 Paare); +0,70 (KI +0,42 bis +0,98). Eckplatten nur in Seed 2 (+0,85, KI +0,09 bis +1,61). Diagonale,
+    Farbenreiche, Horizontale Reihen, Mehrfarbige Felder, Spezialfelder: in keinem Seed nachweisbar.
+  - Eigene Punkte: Tabelle oben. Tiling-Punkte A / B 56,86 / 46,48; 56,30 / 47,41 (B minus A -10,38, z -14,7;
+    -8,89, z -10,5), davon vertikal -4,62 (z -9,8); -4,70 (z -9,4).
+  - Margin: Tabelle oben.
+- **Folge (Koordinator):** der beste Stand eines Arms wird gelesen und gespielt, nie der letzte; ein Arm ohne
+  Verfall (g2-b42) ist deshalb auch bei gleichem bestem Brier ein Kandidat fuer die Arena
+  (`PREREG_entity_shared_base_towers.md` par.5e, "Arena fuer g2-b42").
