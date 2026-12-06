@@ -1,0 +1,69 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b46 (par.5c): Wert einfrieren, Policy weiterlernen. Abschnitt A (Klasse phase_a) 3 Epochen gemeinsam ab g1-b58; E = Epoche mit dem kleinsten mittleren Brier R3-R5 auf dem Tessa-Val-Satz (tools/towers_freeze_epoch.py); Abschnitt B (Klassen phase_b_a, phase_b_b) ab --load g2-b46sN_a_epE, S3 fest, 8 - E Epochen (--epochs von der Kette). Stufe c (Selbst-Destillation) ist bedingt und hier nicht enthalten. common und env wie g2-b35. Kette tools/chains/entity_g2_value_arms.ps1 -Arm b46a|b46b.",
+  "common": {
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+    "entity_architecture": "towers"
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "phase_a": {
+      "description": "g2-b46 Abschnitt A: alle Teile lernen gemeinsam ab g1-b58 (Tuerme-Warmstart aus dem gemeinsamen Netz), Wert-Gradient in die Basis ohne Daempfung (Faktor 1), Gewichte wie g2-b25 (Wert und Punkte aus config.py, Policy 1), Zeilen-Maske; Wert-Fusion 128 kalt (par.7), 3 Epochen mit Epochen-Checkpoints und Zwischenstaenden in Epoche 1 (fuer den Fall E = 1, Fensterrand-Anmerkung). Aufruf: --name g2-b46s<N>_a --seed <N>.",
+      "load": "g1-b58",
+      "towers_phase": 1,
+      "epochs": 3,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "towers_value_base_grad_scale": 1.0,
+      "first_epoch_snapshots": "0.25,0.5,0.75"
+    },
+    "phase_b_a": {
+      "description": "g2-b46 Abschnitt B Stufe a: Wert-Verlust AN (Gewicht config.py), sein Gradient laeuft durch den festen Turm in die Basis (Faktor 1). Aufruf: --name g2-b46as<N> --load g2-b46s<N>_a_ep<E> --epochs <8-E> --seed <N>.",
+      "towers_phase": 1,
+      "select_by_brier": false,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_freeze_value_tower": true,
+      "towers_value_base_grad_scale": 1.0
+    },
+    "phase_b_b": {
+      "description": "g2-b46 Abschnitt B Stufe b: Wert-Verlust AUS (Gewicht 0, Kontrolle). Aufruf: --name g2-b46bs<N> --load g2-b46s<N>_a_ep<E> --epochs <8-E> --seed <N>.",
+      "towers_phase": 1,
+      "select_by_brier": false,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_freeze_value_tower": true,
+      "value_weight": 0.0
+    }
+  }
+}

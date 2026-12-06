@@ -1155,6 +1155,11 @@ class MosaicDataset(Dataset):
         # `set_value_subsample_epoch`; None = Tupel-Form unveraendert.
         self.game_index = None
         self.value_subsample_w = None
+        # g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Verweis je Zeile [N, 2] int64 =
+        # (Zeile der Lehrer-Tabelle oder -1, Verschiebung in ganzen Bereichen), gesetzt NUR durch
+        # `margin_form_teacher.attach_teacher_form` (train.py --margin-form-teacher); None =
+        # Tupel-Form unveraendert.
+        self.margin_form_teacher_ref = None
         from file_cache_key import _margin_dist_key
         _margin_dist_active = _margin_dist_key()
         # Klasse S/W: Policy-Masken der asymmetrischen Records, EINMAL je Bau
@@ -2637,6 +2642,9 @@ class MosaicDataset(Dataset):
         # M1c: NUR nach `set_value_subsample_epoch`, hinter `margin_side_mix`.
         if getattr(self, 'value_subsample_w', None) is not None:
             base = base + (self.value_subsample_w[idx],)
+        # g2-b49: NUR mit Lehrer-Form-Ziel, hinter `value_subsample_w`, vor `value_weights`.
+        if getattr(self, 'margin_form_teacher_ref', None) is not None:
+            base = base + (self.margin_form_teacher_ref[idx],)
         # par.5d: Wertgewicht NUR mit aktivem Feld, als allerletztes Element
         # (hinter `final_margin`); train.py trennt es zuerst ab.
         if self.value_weights is not None:
@@ -2694,6 +2702,9 @@ class MosaicDataset(Dataset):
         # M1c: wie in `__getitem__`.
         if getattr(self, 'value_subsample_w', None) is not None:
             base = base + (take(self.value_subsample_w),)
+        # g2-b49: wie in `__getitem__`.
+        if getattr(self, 'margin_form_teacher_ref', None) is not None:
+            base = base + (take(self.margin_form_teacher_ref),)
         # par.5d: wie in `__getitem__`, als allerletztes Element.
         if self.value_weights is not None:
             base = base + (take(self.value_weights),)

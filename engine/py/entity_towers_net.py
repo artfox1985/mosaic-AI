@@ -48,11 +48,31 @@ Breite steht in den Gewichten (`towers_value_width_from_state`) und als Dokument
 gegeneinander). Kaltstart des Wert-Turms (train.py `--towers-value-init cold`): S3 faellt aus dem
 geladenen Zustand heraus (`towers_state_without_value_tower`) und behaelt die Initialisierung
 des Konstruktors, also die des Lauf-Seeds.
+
+Folgearme par.5c/par.5e (alle Schalter mit Default = Bestand, bitgleich):
+* g2-b44/g2-b46: Klassenattribut `value_base_grad_scale` (None = `base.detach()`, Bestand). Mit
+  einem Faktor s in (0, 1] liest S3 die Basis mit Gradient mal s (`_GradScale`); die Vorwaerts-
+  werte bleiben gleich. Kein Puffer, steht nicht im state_dict (Trainings-Einstellung, train.py
+  `--towers-value-base-grad-scale`). Phase 2 friert dann nur S2 und die Koepfe auf S1 ein
+  (`freeze_base_and_policy(freeze_base=False)`), die Basis lernt mit.
+* g2-b46 Abschnitt B: `freeze_value_tower()` friert S3 ein (requires_grad aus, eval-Modus).
+* g2-b45: `value_block=True` legt eine Kopie des LETZTEN Entity-Blocks samt Schluss-LayerNorm
+  fuer S3 an (`value_conv_block`, `value_conv_norm`); S3 liest dann die Tokens dieser Kopie
+  (auf dem Ausgang der vorderen Bloecke) statt der Basis-Tokens, der Flach-Zweig bleibt geteilt.
+  Start als Kopie: `towers_state_with_value_block_copy`.
+* g2-b51: `value_head_param` ("logistic" = Lage und Skala, "logistic2" = Lage und zwei Skalen)
+  ersetzt die 111 freien Logits durch eine diskretisierte Logistik (`ParametricMarginLogits`);
+  der Ausgang `margin_logits` behaelt Form und Bedeutung.
+Erkennung im Checkpoint fuer beide Bauformen: `towers_model_kwargs_from_state`.
 """
 from __future__ import annotations
 
+import copy
+import math
+
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from config import HIDDEN_SIZE, MARGIN_ROUND_BLOCKS, NUM_ACTIONS, POINTS_DIST_BINS
 from neural_net import (MosaicEntityNet, NUM_PLANES_CHANNELS, TOWERS_MARKER_KEY,
@@ -60,10 +80,94 @@ from neural_net import (MosaicEntityNet, NUM_PLANES_CHANNELS, TOWERS_MARKER_KEY,
 
 # Parameter-Praefixe je Teil (state_dict-Namen). "fusion." trifft NICHT "value_fusion.".
 # "opp_points_head." nur bei g2-b39 belegt (Kopf an der Basis); "points_head." trifft ihn nicht.
+# "value_conv_block."/"value_conv_norm." nur bei g2-b45 belegt (eigener Rumpf-Block des Werts).
 BASE_PREFIXES = ("conv.", "flat_branch.", "points_head.", "opp_points_head.")  # S1
 POLICY_TOWER_PREFIXES = ("fusion.", "policy_head.")                           # S2
-VALUE_TOWER_PREFIXES = ("value_fusion.", "value_head.", "margin_round_heads.")  # S3
+VALUE_TOWER_PREFIXES = ("value_fusion.", "value_head.", "margin_round_heads.",
+                        "value_conv_block.", "value_conv_norm.")              # S3
 FROZEN_IN_PHASE2_PREFIXES = BASE_PREFIXES + POLICY_TOWER_PREFIXES
+# g2-b44: in Phase 2 mit lernender Basis eingefroren: S2 und die Koepfe auf S1 (ihr Gewicht ist
+# in Phase 2 ohnehin 0, sie bekaemen keinen Gradienten).
+FROZEN_WITH_TRAINABLE_BASE_PREFIXES = ("points_head.", "opp_points_head.") + POLICY_TOWER_PREFIXES
+
+# g2-b51 (par.5e): Kopfformen; Code im Puffer `value_head.3.param_mode`.
+VALUE_HEAD_PARAM_MODES = ("logistic", "logistic2")
+# Untergrenze der Skala in Punkten (Schutz gegen s -> 0; Festlegung des Baus, kein Messwert).
+PARAM_SCALE_MIN = 0.1
+# Start: Streuung der unbedingten Rest-Margin, 20,8 Punkte (par.5d/par.5e); Logistik s = sd*sqrt(3)/pi.
+PARAM_START_SD = 20.8
+# Untergrenze der Bereichsmasse vor dem Logarithmus (gegen log(0)).
+PARAM_MASS_MIN = 1e-30
+
+
+class _GradScale(torch.autograd.Function):
+    """Identitaet vorwaerts, Gradient mal `scale` rueckwaerts (g2-b44)."""
+
+    @staticmethod
+    def forward(ctx, x, scale):
+        ctx.scale = float(scale)
+        return x.view_as(x)
+
+    @staticmethod
+    def backward(ctx, grad):
+        return grad * ctx.scale, None
+
+
+def _inv_softplus(y: float) -> float:
+    return float(y + math.log(-math.expm1(-y)))
+
+
+class ParametricMarginLogits(nn.Module):
+    """g2-b51 (PREREG_entity_shared_base_towers.md par.5e): Parameter [B, P] -> Logits [B, K].
+
+    logit_k = log(F(k + 0,5) - F(k - 0,5)), F die (zweiteilige) logistische Verteilungs-
+    funktion mit Lage mu (Rest-Margin-Punkte) und Skala s = softplus(roh) + PARAM_SCALE_MIN;
+    unterster und oberster Bereich offen. "logistic": P = 2 (mu, s). "logistic2": P = 3 (mu,
+    s_links, s_rechts), Dichte A g((x-mu)/s_Seite) mit A = 2/(s_l+s_r), stetig am Gipfel.
+    Masse links des Gipfels a*sigmoid(z_l), rechts ueber die Gegenseite b*sigmoid(-z_r)
+    (a = 2 s_l/(s_l+s_r), b = 2 s_r/(s_l+s_r)), damit Schwaenze nicht ausloeschen. Alle
+    Zwischenwerte endlich (offene Raender per `torch.where`, nicht per inf)."""
+
+    def __init__(self, k_min: int, k_max: int, mode: str):
+        super().__init__()
+        if mode not in VALUE_HEAD_PARAM_MODES:
+            raise ValueError(f"value_head_param {mode!r} unbekannt (erlaubt: {VALUE_HEAD_PARAM_MODES})")
+        self.mode = mode
+        self.n_params = 2 if mode == "logistic" else 3
+        self.register_buffer("param_mode", torch.tensor(VALUE_HEAD_PARAM_MODES.index(mode) + 1,
+                                                        dtype=torch.long))
+        self.register_buffer("bin_centers", torch.arange(int(k_min), int(k_max) + 1,
+                                                         dtype=torch.float32), persistent=False)
+
+    def scales(self, params):
+        s_l = F.softplus(params[:, 1:2]) + PARAM_SCALE_MIN
+        s_r = s_l if self.n_params == 2 else F.softplus(params[:, 2:3]) + PARAM_SCALE_MIN
+        return s_l, s_r
+
+    def forward(self, params):
+        mu = params[:, 0:1]
+        s_l, s_r = self.scales(params)
+        k = self.bin_centers.view(1, -1).to(params.dtype)
+        lo, hi = k - 0.5, k + 0.5
+        tot = s_l + s_r
+        a, b = 2.0 * s_l / tot, 2.0 * s_r / tot
+        n_bins = k.shape[1]
+        idx = torch.arange(n_bins, device=params.device).view(1, -1)
+        first, last = idx == 0, idx == n_bins - 1
+        zero = torch.zeros_like(lo + mu)
+        # F(lo) links des Gipfels, G(hi) = 1 - F(hi) rechts des Gipfels; offene Raender: 0.
+        f_lo_left = torch.where(first, zero, a * torch.sigmoid((lo - mu) / s_l))
+        f_hi_left = a * torch.sigmoid((hi - mu) / s_l)
+        g_lo_right = b * torch.sigmoid(-(lo - mu) / s_r)
+        g_hi_right = torch.where(last, zero, b * torch.sigmoid(-(hi - mu) / s_r))
+        left = f_hi_left - f_lo_left               # Bereich ganz links des Gipfels
+        right = g_lo_right - g_hi_right            # Bereich ganz rechts des Gipfels
+        straddle = 1.0 - f_lo_left - g_hi_right    # Gipfel liegt im Bereich
+        mass = torch.where(hi <= mu, torch.where(last, 1.0 - f_lo_left, left),
+                           torch.where(lo >= mu, torch.where(first, 1.0 - g_hi_right, right),
+                                       straddle))
+        return torch.log(mass.clamp(min=PARAM_MASS_MIN))
+
 
 # Start des Wert-Turms in Phase 2 (train.py --towers-value-init): "copy" = aus dem geladenen
 # Checkpoint (Bestand), "cold" = S3 neu mit dem Seed des Laufs (par.5b).
@@ -90,12 +194,21 @@ class MosaicEntityTowersNet(MosaicEntityNet):
     # nicht im state_dict, der ONNX-Graph (Tracing mit True) und Training bleiben bitgleich; die
     # Vorwaertswerte haengen nicht am Schalter (detach aendert keine Werte).
     detach_value_base = True
+    # g2-b44/g2-b46: Gradient des Werts in die Basis mal diesem Faktor; None = Bestand (detach).
+    # Klassenattribut, train.py setzt es am Objekt; kein Puffer, Export und state_dict unberuehrt.
+    value_base_grad_scale = None
+    _frozen_policy_only = False   # g2-b44: Phase 2 mit lernender Basis
+    _frozen_value = False         # g2-b46 Abschnitt B: S3 fest
 
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  d_model=48, entity_layers=2, entity_heads=4,
                  planes_channels=NUM_PLANES_CHANNELS, value_hidden=64,
                  points_dist_bins=POINTS_DIST_BINS, opp_points_head=False, moon_head=False,
-                 value_width=None, value_head_hidden=None, **kwargs):
+                 value_width=None, value_head_hidden=None, value_block=False,
+                 value_head_param=None, **kwargs):
+        if value_head_param is not None and value_head_param not in VALUE_HEAD_PARAM_MODES:
+            raise ValueError(f"MosaicEntityTowersNet: value_head_param={value_head_param!r}, "
+                             f"erlaubt None oder {VALUE_HEAD_PARAM_MODES}")
         if value_width is not None and int(value_width) < 1:
             raise ValueError(f"MosaicEntityTowersNet: value_width={value_width!r}, erwartet >= 1")
         if value_head_hidden is not None and int(value_head_hidden) < 1:
@@ -154,6 +267,13 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         self.value_head_hidden = int(value_hidden) if value_head_hidden is None else int(value_head_hidden)
         if self.value_head_hidden != int(value_hidden):
             self._rebuild_value_head_hidden(self.value_head_hidden)
+        # g2-b51 (par.5e): parametrischer Wertkopf. None = Bestand (nichts neu angelegt). Sonst
+        # wird nur `value_head` neu gebaut (Eingang und versteckte Breite wie vorher, Ausgang P
+        # Parameter, dahinter die gerechneten K Logits); angelegt NACH der Wert-Fusion, damit
+        # diese beim selben Seed wie bei g2-b38 initialisiert wird (Paarung).
+        self.value_head_param = value_head_param
+        if value_head_param is not None:
+            self._rebuild_value_head_param(value_head_param)
         # g2-b39 (par.5b): opp_points-Kopf an der geteilten Basis, NUR im Training (der Export
         # laesst ihn weg, tools/export_towers_onnx.py). Bauform wie der skalare points-Kopf auf S1
         # (Eingang base_width). Angelegt ZULETZT, damit alle anderen Module beim selben Seed so
@@ -163,7 +283,65 @@ class MosaicEntityTowersNet(MosaicEntityNet):
             self.opp_points_head = nn.Sequential(
                 nn.Linear(self.base_width, value_hidden), nn.ReLU(),
                 nn.Linear(value_hidden, 1), nn.Tanh())
+        # g2-b45 (par.5c): eigener oberster Rumpf-Block fuer S3, Bauform = Kopie des letzten
+        # Entity-Blocks samt Schluss-LayerNorm (deepcopy zieht keine Zufallszahlen, alle anderen
+        # Module bleiben beim selben Seed gepaart). Die Gewichte kommen beim Start aus dem
+        # Checkpoint (`towers_state_with_value_block_copy`).
+        self.has_value_block = bool(value_block)
+        if self.has_value_block:
+            self.value_conv_block = copy.deepcopy(self.conv.blocks[-1])
+            self.value_conv_norm = copy.deepcopy(self.conv.norm)
         self.register_buffer(TOWERS_MARKER_KEY, torch.ones(1))
+
+    def _rebuild_value_head_param(self, mode: str):
+        """g2-b51: `value_head` = Linear(Eingang, versteckt), ReLU, Linear(versteckt, P),
+        ParametricMarginLogits. Start mu = 0, s = PARAM_START_SD * sqrt(3) / pi fuer jede Eingabe
+        (letzte Schicht Gewicht 0, Bias auf den Startwert)."""
+        if self.value_head_variant != "margin":
+            raise ValueError("value_head_param (g2-b51) nur mit dem Margin-Kopf")
+        ks = self.margin_k_range
+        logits = ParametricMarginLogits(int(ks[0]), int(ks[-1]), mode)
+        in_features = int(self.value_head[0].in_features)
+        hidden = int(self.value_head[0].out_features)
+        last = nn.Linear(hidden, logits.n_params)
+        s0 = PARAM_START_SD * math.sqrt(3.0) / math.pi
+        with torch.no_grad():
+            last.weight.zero_()
+            last.bias.zero_()
+            last.bias[1:] = _inv_softplus(s0 - PARAM_SCALE_MIN)
+        self.value_head = nn.Sequential(nn.Linear(in_features, hidden), nn.ReLU(), last, logits)
+
+    def _value_input(self, t):
+        """Was S3 von der Basis liest: Bestand `t.detach()` (bzw. `t` in der Sonde); mit
+        `value_base_grad_scale` s derselbe Wert mit Gradient mal s (g2-b44/g2-b46)."""
+        s = self.value_base_grad_scale
+        if s is None:
+            return t.detach() if self.detach_value_base else t
+        if float(s) == 1.0 or torch.jit.is_tracing() or not torch.is_grad_enabled():
+            return t
+        return _GradScale.apply(t, float(s))
+
+    def _trunk_tokens_with_prefix(self, x_planes_in):
+        """g2-b45: Token-Rumpf wie `EntityCellTrunk.forward`, gibt zusaetzlich den Eingang des
+        letzten Blocks zurueck. (Basis-Tokens [B, 36, d], Prefix [B, 36, d])."""
+        t = self.conv
+        b = x_planes_in.shape[0]
+        x = x_planes_in.reshape(b, t.in_channels, 36).transpose(1, 2)
+        x = t.embed(x) + t.pos
+        for blk in t.blocks[:-1]:
+            x = blk(x)
+        return t.norm(t.blocks[-1](x)), x
+
+    def _base_and_value_input(self, x_planes_in, x_flat_in):
+        """(base, value_in): base = S1-Verkettung; value_in = was die Wert-Fusion liest."""
+        if not self.has_value_block:
+            base = self.shared_base(x_planes_in, x_flat_in)
+            return base, self._value_input(base)
+        tok, prefix = self._trunk_tokens_with_prefix(x_planes_in)
+        f = self.flat_branch(x_flat_in)
+        base = torch.cat([tok.flatten(1), f], dim=1)
+        v_tok = self.value_conv_norm(self.value_conv_block(self._value_input(prefix)))
+        return base, torch.cat([v_tok.flatten(1), self._value_input(f)], dim=1)
 
     def _rebuild_value_head_hidden(self, head_hidden: int):
         """g2-b11: `value_head` mit `head_hidden` versteckten Einheiten statt value_hidden; Eingang
@@ -217,10 +395,16 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         elif not torch.jit.is_tracing() and x_flat.shape[-1] > self.input_size:
             x_flat = x_flat[..., : self.input_size]
         x_planes_in, x_flat_in = self.rescale_inputs(x_planes, x_flat)
-        base = self.shared_base(x_planes_in, x_flat_in)
+        if (self.value_base_grad_scale is None and not self.has_value_block):
+            # Bestand, Zeile fuer Zeile wie vor den Folgearmen (par.5c).
+            base = self.shared_base(x_planes_in, x_flat_in)
+            value_in = base.detach() if self.detach_value_base else base
+        else:
+            # g2-b44/g2-b46 (Gradientenfaktor) bzw. g2-b45 (eigener Rumpf-Block des Werts).
+            base, value_in = self._base_and_value_input(x_planes_in, x_flat_in)
         shared = self.fusion(base)                      # S2
         # S3, abgeklemmt (par.3 Punkt 2c); ohne Abklemmung nur in der Sonde (`detach_value_base`).
-        value_shared = self.value_fusion(base.detach() if self.detach_value_base else base)
+        value_shared = self.value_fusion(value_in)
 
         # Ab hier die Kopf-Logik von Mosaic2DNet.forward, mit `base` fuer points, `shared` fuer
         # die Policy und `value_shared` fuer die Wert-Seite. Die Gleichheit mit dem Elternteil
@@ -282,35 +466,79 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         return self.value_fusion
 
     # ------------------------------------------------------------------ Phase 2
-    def freeze_base_and_policy(self) -> tuple[int, int]:
+    def freeze_base_and_policy(self, freeze_base: bool = True) -> tuple[int, int]:
         """Phase 2: S1 (Rumpf, Flach-Zweig, points-Kopf) und S2 (Policy-Fusion, Policy-Kopf)
         einfrieren. requires_grad aus; die Module bleiben dauerhaft im eval-Modus (`train`
         unten), damit BatchNorm in `flat_branch` und `fusion` mit der Laufstatistik rechnet und
         sie nicht verschiebt. Rueckgabe (trainierbar, eingefroren) in Parametern. Ein
-        Parameter, der keinem der drei Teile gehoert, ist ein Bau-Fehler (ValueError)."""
+        Parameter, der keinem der drei Teile gehoert, ist ein Bau-Fehler (ValueError).
+
+        g2-b44 (`freeze_base=False`): nur S2 und die Koepfe auf S1 (points, opp_points) fest;
+        Rumpf und Flach-Zweig bleiben trainierbar und im Trainingsmodus (BatchNorm des
+        Flach-Zweigs rechnet dann mit Batch-Statistik)."""
+        frozen_prefixes = (FROZEN_IN_PHASE2_PREFIXES if freeze_base
+                           else FROZEN_WITH_TRAINABLE_BASE_PREFIXES)
+        trainable_prefixes = (VALUE_TOWER_PREFIXES if freeze_base
+                              else VALUE_TOWER_PREFIXES + ("conv.", "flat_branch."))
         n_train = n_frozen = 0
         unknown = []
         for name, p in self.named_parameters():
-            if name.startswith(FROZEN_IN_PHASE2_PREFIXES):
+            if name.startswith(frozen_prefixes):
                 p.requires_grad_(False)
                 n_frozen += p.numel()
-            elif name.startswith(VALUE_TOWER_PREFIXES):
+            elif name.startswith(trainable_prefixes):
                 n_train += p.numel()
             else:
                 unknown.append(name)
         if unknown:
             raise ValueError(f"freeze_base_and_policy: Parameter ohne Teil-Zuordnung: {unknown[:5]}")
-        self._frozen_base = True
+        if freeze_base:
+            self._frozen_base = True
+        else:
+            self._frozen_policy_only = True
         self.train(self.training)
         return n_train, n_frozen
 
+    def freeze_value_tower(self) -> tuple[int, int]:
+        """g2-b46 Abschnitt B (par.5c): S3 (Wert-Fusion, Wertkopf, Rundenbloecke, bei g2-b45 der
+        eigene Rumpf-Block) fest: requires_grad aus, dauerhaft eval-Modus (BatchNorm der
+        Wert-Fusion rechnet mit der Laufstatistik und verschiebt sie nicht). Rueckgabe
+        (trainierbar, eingefroren) in Parametern."""
+        n_train = n_frozen = 0
+        for name, p in self.named_parameters():
+            if name.startswith(VALUE_TOWER_PREFIXES):
+                p.requires_grad_(False)
+                n_frozen += p.numel()
+            elif p.requires_grad:
+                n_train += p.numel()
+        self._frozen_value = True
+        self.train(self.training)
+        return n_train, n_frozen
+
+    def value_tower_modules(self):
+        mods = (self.value_fusion, self.value_head)
+        if self.margin_round_blocks != "none":
+            mods += (self.margin_round_heads,)
+        if self.has_value_block:
+            mods += (self.value_conv_block, self.value_conv_norm)
+        return mods
+
     def frozen_modules(self):
-        mods = (self.conv, self.flat_branch, self.points_head, self.fusion, self.policy_head)
-        return mods + ((self.opp_points_head,) if self.has_opp_points_head else ())
+        opp = (self.opp_points_head,) if self.has_opp_points_head else ()
+        if self._frozen_policy_only:
+            mods = (self.points_head, self.fusion, self.policy_head) + opp
+        elif self._frozen_base or not self._frozen_value:
+            # Bestand (auch ohne Flag die Liste von Phase 2, wie vor den Folgearmen).
+            mods = (self.conv, self.flat_branch, self.points_head, self.fusion, self.policy_head) + opp
+        else:
+            mods = ()
+        if self._frozen_value:
+            mods = mods + self.value_tower_modules()
+        return mods
 
     def train(self, mode: bool = True):
         super().train(mode)
-        if self._frozen_base:
+        if self._frozen_base or self._frozen_policy_only or self._frozen_value:
             for m in self.frozen_modules():
                 m.train(False)
         return self
@@ -323,7 +551,9 @@ class MosaicEntityTowersNet(MosaicEntityNet):
         self.eval()
         acts = []
         with torch.no_grad():
-            z = self.shared_base(x_planes, x_flat)
+            # g2-b45: Eingang der Wert-Fusion ueber den eigenen Rumpf-Block; sonst wie bisher.
+            z = (self._base_and_value_input(x_planes, x_flat)[1] if self.has_value_block
+                 else self.shared_base(x_planes, x_flat))
             k = 0
             for layer in self.value_fusion:
                 z = layer(z)
@@ -495,6 +725,47 @@ def towers_state_without_training_only_heads(state: dict) -> tuple[dict, list]:
     if not dropped:
         return state, []
     return {k: v for k, v in state.items() if k not in dropped}, dropped
+
+
+# ---------------------------------------------------------------------- g2-b45, g2-b51
+VALUE_BLOCK_KEY_PREFIX = "value_conv_block."
+VALUE_HEAD_PARAM_KEY = "value_head.3.param_mode"
+
+
+def towers_model_kwargs_from_state(state: dict) -> dict:
+    """Konstruktorargumente der Folgearme AUS DEN GEWICHTEN: `value_block=True` (g2-b45), wenn
+    der Checkpoint `value_conv_block.*` traegt; `value_head_param` (g2-b51) aus dem Puffer
+    `value_head.3.param_mode`. Leer fuer jeden Bestands-Checkpoint (dann baut der Aufrufer wie
+    bisher)."""
+    kw = {}
+    if any(k.startswith(VALUE_BLOCK_KEY_PREFIX) for k in state):
+        kw["value_block"] = True
+    if VALUE_HEAD_PARAM_KEY in state:
+        code = int(state[VALUE_HEAD_PARAM_KEY])
+        if not 1 <= code <= len(VALUE_HEAD_PARAM_MODES):
+            raise ValueError(f"{VALUE_HEAD_PARAM_KEY}={code} unbekannt")
+        kw["value_head_param"] = VALUE_HEAD_PARAM_MODES[code - 1]
+    return kw
+
+
+def towers_state_with_value_block_copy(state: dict) -> dict:
+    """g2-b45, Start als Kopie: neues Dict, in dem `value_conv_block.*` die Gewichte des LETZTEN
+    Entity-Blocks (`conv.blocks.<L-1>.*`) und `value_conv_norm.*` die der Schluss-LayerNorm
+    (`conv.norm.*`) als eigene Tensoren tragen. Traegt der Zustand den Block schon (Fortsetzung
+    eines g2-b45-Stands), bleibt er unveraendert. Das Original bleibt unberuehrt."""
+    if any(k.startswith(VALUE_BLOCK_KEY_PREFIX) for k in state):
+        return dict(state)
+    layers = sorted({int(k.split(".")[2]) for k in state if k.startswith("conv.blocks.")})
+    if not layers:
+        raise ValueError("towers_state_with_value_block_copy: keine conv.blocks.* im Zustand")
+    last = f"conv.blocks.{layers[-1]}."
+    out = dict(state)
+    for k, v in state.items():
+        if k.startswith(last):
+            out[VALUE_BLOCK_KEY_PREFIX + k[len(last):]] = v.detach().clone()
+        elif k.startswith("conv.norm."):
+            out["value_conv_norm." + k[len("conv.norm."):]] = v.detach().clone()
+    return out
 
 
 def load_towers_from_joint(model: MosaicEntityTowersNet, joint_state: dict) -> dict:

@@ -216,7 +216,9 @@ from entity_towers_net import (MosaicEntityTowersNet, towers_state_from_joint,
                                towers_state_without_value_tower, towers_value_init_error,
                                towers_value_width_from_checkpoint,
                                # par.5b, g2-b39: opp_points-Kopf in Phase 2 nur mit Phase-1-Kopf
-                               towers_opp_head_load_error)
+                               towers_opp_head_load_error,
+                               # par.5c g2-b45: Wert-Block startet als Kopie
+                               towers_state_with_value_block_copy)
 # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
 # Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
 from margin_thresholds import MARGIN_THRESHOLDS, initial_log_scale, margin_threshold_loss
@@ -461,6 +463,11 @@ class LossSetup:
     # (Tupel aus fuenf Werten in Punkten; eine feste Breite steht fuenfmal darin) oder
     # None = hartes Form-Ziel, Bestand bitgleich (margin_dist.py bekommt `form_sigma=None`).
     margin_form_sigma_by_round: object = None
+    # g2-b49 (PREREG_entity_shared_base_towers.md par.5d, `--margin-form-teacher`): (Tabelle der
+    # Lehrer-Verteilungen [M, K] float16, mu) oder None = hartes Form-Ziel, Bestand bitgleich.
+    # Die Tabelle gilt fuer den Datensatz, dessen `margin_form_teacher_ref` auf sie zeigt; die
+    # Validierung bekommt deshalb ein eigenes Setup (`val_loss_setup`).
+    margin_form_teacher: object = None
     # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
     # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
     # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
@@ -559,7 +566,9 @@ def role_weights_error(policy_weight, value_weight, points_weight, opp_points_we
 def towers_config_error(entity_architecture, towers_phase, model_encoder, load_version,
                         opp_points_head, moon_head, policy_weight, value_weight, points_weight,
                         weight_average, towers_value_width=None, towers_value_init=VALUE_INIT_COPY,
-                        opp_points_weight=None, towers_value_head_hidden=None):
+                        opp_points_weight=None, towers_value_head_hidden=None,
+                        towers_value_base_grad_scale=None, towers_freeze_value_tower=False,
+                        towers_value_block=False, towers_value_head_param=None):
     """g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Pruefung von
     --entity-architecture/--towers-phase VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
     `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default).
@@ -578,7 +587,16 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
     par.5b g2-b39: --opp-points-head ist mit towers erlaubt (Kopf an der Basis, nur im Training);
     in Phase 2 eingefroren, also kein eigenes Gewicht ungleich 0 (`opp_points_weight`, None =
     folgt points = 0). Ob der Phase-1-Stand den Kopf traegt, prueft der Ladeweg
-    (`towers_opp_head_load_error`)."""
+    (`towers_opp_head_load_error`).
+
+    Folgearme par.5c/par.5e (alle Defaults = Bestand):
+    * g2-b44/g2-b46 `--towers-value-base-grad-scale` s in (0, 1]: S3 liest die Basis mit Gradient
+      mal s statt abgeklemmt. In Phase 2 lernt die Basis dann mit (nur S2 und die Koepfe auf S1
+      eingefroren); in Phase 1 laeuft der Wert-Gradient in die Basis (g2-b46 Abschnitt A/B).
+    * g2-b46 `--towers-freeze-value-tower`: nur Phase 1, S3 fest.
+    * g2-b46 Abschnitt A: `--towers-value-init cold` auch in Phase 1, aber nur mit Wertgewicht > 0
+      (sonst ruhte ein zufaelliger Turm).
+    * g2-b45 `--towers-value-block`, g2-b51 `--towers-value-head-param` (nur mit cold)."""
     if entity_architecture not in ENTITY_ARCHITECTURES:
         return (f"--entity-architecture {entity_architecture!r} unbekannt "
                 f"(erlaubt: {', '.join(ENTITY_ARCHITECTURES)}).")
@@ -589,7 +607,26 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
             return "--towers-value-width/--towers-value-init nur mit --entity-architecture towers."
         if towers_value_head_hidden is not None:
             return "--towers-value-head-hidden nur mit --entity-architecture towers."
+        if (towers_value_base_grad_scale is not None or towers_freeze_value_tower
+                or towers_value_block or towers_value_head_param is not None):
+            return ("--towers-value-base-grad-scale/--towers-freeze-value-tower/--towers-value-block/"
+                    "--towers-value-head-param nur mit --entity-architecture towers.")
         return None
+    if towers_value_base_grad_scale is not None:
+        _s = towers_value_base_grad_scale
+        if isinstance(_s, bool) or not isinstance(_s, (int, float)) or not (0.0 < float(_s) <= 1.0):
+            return (f"--towers-value-base-grad-scale {_s!r}: Zahl in (0, 1] erwartet "
+                    f"(ungesetzt = abgeklemmt, Bestand).")
+    if towers_freeze_value_tower and towers_phase != 1:
+        return ("--towers-freeze-value-tower nur in Phase 1 (g2-b46 Abschnitt B; in Phase 2 lernt "
+                "nur der Wert-Turm).")
+    if towers_value_head_param is not None:
+        if towers_value_head_param not in ("logistic", "logistic2"):
+            return (f"--towers-value-head-param {towers_value_head_param!r} unbekannt "
+                    f"(erlaubt: logistic, logistic2).")
+        if towers_value_init != VALUE_INIT_COLD:
+            return ("--towers-value-head-param nur mit --towers-value-init cold (g2-b51: der "
+                    "parametrische Kopf kann die freien Logits nicht uebernehmen).")
     if towers_value_head_hidden is not None:
         if not isinstance(towers_value_head_hidden, int) or towers_value_head_hidden < 1:
             return f"--towers-value-head-hidden {towers_value_head_hidden!r}: ganze Zahl >= 1 erwartet."
@@ -602,9 +639,11 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
     if towers_value_width is not None and (not isinstance(towers_value_width, int)
                                            or towers_value_width < 1):
         return f"--towers-value-width {towers_value_width!r}: ganze Zahl >= 1 erwartet."
-    if towers_value_init == VALUE_INIT_COLD and towers_phase != 2:
+    if (towers_value_init == VALUE_INIT_COLD and towers_phase != 2
+            and not (towers_phase == 1 and float(value_weight) > 0.0)):
         return ("--towers-value-init cold nur in Phase 2 (Kaltstart des Wert-Turms auf der fertigen "
-                "Basis, PREREG_entity_shared_base_towers.md par.5b).")
+                "Basis, PREREG_entity_shared_base_towers.md par.5b) oder in Phase 1 mit Wertgewicht "
+                "> 0 (g2-b46 Abschnitt A, par.5c).")
     if model_encoder != "entity":
         return "--entity-architecture towers nur mit --encoder entity."
     if towers_phase not in (1, 2):
@@ -626,6 +665,72 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
             return ("--towers-phase 2 mit --weight-average: update_bn schaetzte die BatchNorm-"
                     "Statistik der EINGEFRORENEN Teile neu; nicht vorgesehen.")
     return None
+
+
+def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lambda_by_round,
+                              margin_form_sigma_rounds):
+    """g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Pruefung der Lehrer-Knoepfe VOR dem
+    Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu und
+    eine abweichende Quelle nicht gesetzt sein)."""
+    if teacher is None:
+        if mu is not None or source not in (None, "same"):
+            return "--margin-form-teacher-mu/--margin-form-teacher-source ohne --margin-form-teacher."
+        return None
+    if source not in ("same", "next_round"):
+        return f"--margin-form-teacher-source {source!r} unbekannt (erlaubt: same, next_round)."
+    if mu is None:
+        return ("--margin-form-teacher braucht --margin-form-teacher-mu (Prereg par.5d: mu wird "
+                "beim Bau als Sweep festgelegt; kein Default).")
+    if isinstance(mu, bool) or not isinstance(mu, (int, float)) or not (0.0 <= float(mu) <= 1.0):
+        return f"--margin-form-teacher-mu {mu!r}: Zahl in [0, 1] erwartet."
+    if value_head != "margin":
+        return "--margin-form-teacher gilt nur mit --value-head margin."
+    if value_target_lambda_by_round is None:
+        return ("--margin-form-teacher braucht --value-target-lambda-by-round: das Form-Ziel ist "
+                "nur ueber die zerlegte Kreuzentropie (M1b) definiert.")
+    if margin_form_sigma_rounds is not None:
+        return "--margin-form-teacher und --margin-form-sigma(-by-round) schliessen sich aus."
+    return None
+
+
+def first_epoch_snapshots_error(fracs):
+    """g2-b42 (par.5c): Anteile in (0, 1), aufsteigend, ohne Doppel; None = Bestand."""
+    if fracs is None:
+        return None
+    try:
+        vals = parse_first_epoch_snapshots(fracs)
+    except (TypeError, ValueError):
+        return f"--first-epoch-snapshots: Zahlenliste erwartet, nicht {fracs!r}."
+    if not vals:
+        return "--first-epoch-snapshots: leere Liste."
+    if not all(0.0 < v < 1.0 for v in vals):
+        return f"--first-epoch-snapshots: Anteile in (0, 1) erwartet, nicht {vals!r}."
+    if any(b <= a for a, b in zip(vals, vals[1:])):
+        return f"--first-epoch-snapshots: streng aufsteigend erwartet, nicht {vals!r}."
+    return None
+
+
+def parse_first_epoch_snapshots(fracs) -> list:
+    """'0.25,0.5,0.75' oder Liste -> [0.25, 0.5, 0.75]."""
+    if isinstance(fracs, str):
+        fracs = [x for x in fracs.split(",") if x.strip()]
+    return [float(x) for x in fracs]
+
+
+def first_epoch_snapshot_steps(fracs, n_batches: int) -> dict:
+    """{Batchzahl: Anteil}: Zwischenstand nach round(f * n_batches) Batches der ersten Epoche
+    (mindestens 1, hoechstens n_batches - 1; doppelte Schritte fallen zusammen)."""
+    steps = {}
+    for f in fracs:
+        s = min(max(1, int(round(float(f) * n_batches))), max(1, n_batches - 1))
+        steps.setdefault(s, float(f))
+    return steps
+
+
+def first_epoch_snapshot_name(version_name: str, frac: float) -> str:
+    """Dateiname des Zwischenstands: alphazero_<name>_e1p25.pth fuer 0,25. Bewusst NICHT
+    `_ep<E>`, damit Globs auf die Epochenstaende (`_ep*`) ihn nicht mitnehmen."""
+    return f"alphazero_{version_name}_e1p{int(round(float(frac) * 100)):02d}.pth"
 
 
 def _onnx_exporter(towers: bool):
@@ -654,9 +759,22 @@ def _margin_form_sigma_rows(loss_setup, rounds, device):
     return table[(r - 1).clamp(0, table.numel() - 1)]
 
 
+def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
+    """g2-b49: (Quellverteilung [B, K], mu [B], gueltig [B]) fuer `margin_dist` oder None
+    (hartes Form-Ziel, Bestand). `teacher_ref` ist der Verweis aus dem Batch-Tupel."""
+    if loss_setup.margin_form_teacher is None or teacher_ref is None:
+        return None
+    from margin_form_teacher import form_teacher_for_batch
+    table, mu = loss_setup.margin_form_teacher
+    return form_teacher_for_batch(table, teacher_ref, mu, device)
+
+
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
-                     prefetch_batches=0, loader_threads=None) -> dict:
+                     prefetch_batches=0, loader_threads=None, after_step=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
+
+    `after_step` (g2-b42, `--first-epoch-snapshots`): None = Bestand; sonst nach jedem
+    Optimiererschritt mit der Zahl der fertigen Batches dieser Epoche aufgerufen.
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
     ausgerueckt und mit `loss.` vor den Verlust-Knoepfen. Keine
@@ -692,6 +810,12 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         s_value_w = None
         if getattr(dataset, "value_weights", None) is not None:
             s_value_w = _batch[-1]
+            _batch = _batch[:-1]
+        # g2-b49: Verweis auf die Lehrer-Verteilung, hinter der Stichprobenmaske, vor dem
+        # Wertgewicht (corpus_dataset.py). Ohne Lehrer kein Zugriff (Bestand).
+        s_teacher_ref = None
+        if getattr(dataset, "margin_form_teacher_ref", None) is not None:
+            s_teacher_ref = _batch[-1]
             _batch = _batch[:-1]
         # M1b: (lambda, p_root) steht hinter m_now, vor dem Wertgewicht; nur nach
         # `prepare_margin_side_mix` (--value-head margin mit --value-target-lambda-by-round).
@@ -916,18 +1040,21 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 _rw_m = s_value_sub if rw is None else rw * s_value_sub
             # g2-b47: Glockenbreite des weichen Form-Ziels je Zeile (None = hartes Ziel, Bestand).
             _form_sigma = _margin_form_sigma_rows(loss_setup, s_rounds, device)
+            # g2-b49: Form-Ziel aus dem Lehrer (None = Bestand).
+            _form_teacher = _margin_form_teacher_rows(loss_setup, s_teacher_ref, device)
             if loss_setup.loss_weights is not None and loss_setup.loss_weights.per_round:
                 # par.4k selbstregelnd je Runde: Verlust je Runde (gleiche Maske, Beimischung
                 # und Stichprobe); `v_loss` ist das Gesamtmittel daraus, nur fuers Logging.
                 v_loss_r, v_w_r = margin_dist_loss_by_round(
                     _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher)
                 v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
             else:
                 v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
                                              s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
-                                             side_mix=s_margin_mix, form_sigma=_form_sigma)
+                                             side_mix=s_margin_mix, form_sigma=_form_sigma,
+                                             form_teacher=_form_teacher)
             # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
             # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
             # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
@@ -936,7 +1063,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 rb_loss_r, _ = margin_round_block_loss(
                     _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher)
                 rb_loss = rb_loss_r.sum()
         elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
@@ -1084,6 +1211,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             loss = loss + loss_setup.value_weight * rb_loss
         loss.backward()
         optimizer.step()
+        if after_step is not None:
+            after_step(_batch_idx + 1)
 
         t_loss       += loss.item()
         t_ploss      += p_loss.item()
@@ -1107,6 +1236,8 @@ def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tup
     `_train_one_epoch`: Wertgewicht (par.5d) und Endmarge (E2-Arm) haengen hinten,
     `planes` kommt bei 2D voran und ggf. bitgepackt."""
     if getattr(dataset, "value_weights", None) is not None:
+        batch = batch[:-1]
+    if getattr(dataset, "margin_form_teacher_ref", None) is not None:  # g2-b49
         batch = batch[:-1]
     if getattr(dataset, "value_subsample_w", None) is not None:  # M1c
         batch = batch[:-1]
@@ -1165,6 +1296,10 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                 v_value_w = None
                 if getattr(val_dataset, "value_weights", None) is not None:
                     v_value_w = _v_batch[-1]
+                    _v_batch = _v_batch[:-1]
+                v_teacher_ref = None  # g2-b49, wie im Trainingsdurchgang
+                if getattr(val_dataset, "margin_form_teacher_ref", None) is not None:
+                    v_teacher_ref = _v_batch[-1]
                     _v_batch = _v_batch[:-1]
                 # M1b und Ast M: wie im Trainingsdurchgang.
                 if getattr(val_dataset, "value_subsample_w", None) is not None:  # M1c, nie gesetzt
@@ -1261,10 +1396,12 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                     _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
                     # g2-b47: Glockenbreite je Zeile aus der Val-Runde, wie im Training.
                     _v_form_sigma = _margin_form_sigma_rows(loss_setup, v_rounds, device)
+                    _v_form_teacher = _margin_form_teacher_rows(loss_setup, v_teacher_ref, device)
                     v_v_loss, _ = margin_dist_loss(_vheads["margin_logits"], v_margin_eff,
                                                    v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
                                                    _m_resid, v_rw, side_mix=v_margin_mix,
-                                                   form_sigma=_v_form_sigma)
+                                                   form_sigma=_v_form_sigma,
+                                                   form_teacher=_v_form_teacher)
                     # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
                     # val_combined): Val-Verlust wie im Training und Brier des Blocks
                     # gegen den Hauptausgang derselben Runde. Brier-Maske wie
@@ -1274,7 +1411,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                         _rb_l, _rb_w = margin_round_block_loss(
                             _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
                             v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
-                            side_mix=v_margin_mix, form_sigma=_v_form_sigma)
+                            side_mix=v_margin_mix, form_sigma=_v_form_sigma,
+                            form_teacher=_v_form_teacher)
                         rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
                         rb_val_w += _rb_w.double().cpu()
                         _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
@@ -1670,7 +1808,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_value_subsample_unit="row", policy_weight=1.0, opp_points_weight=None,
           entity_architecture="joint", towers_phase=None, towers_value_width=None,
           towers_value_init="copy", towers_value_head_hidden=None,
-          margin_form_sigma=None, margin_form_sigma_by_round=None):
+          margin_form_sigma=None, margin_form_sigma_by_round=None,
+          first_epoch_snapshots=None, towers_value_base_grad_scale=None,
+          towers_freeze_value_tower=False, towers_value_block=False,
+          towers_value_head_param=None, margin_form_teacher=None,
+          margin_form_teacher_mu=None, margin_form_teacher_source="same"):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1823,6 +1965,32 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 sys.exit(f"❌ --margin-form-sigma-by-round braucht 5 endliche Werte > 0 (R1..R5), "
                          f"nicht {margin_form_sigma_by_round!r}.")
             margin_form_sigma_rounds = tuple(margin_form_sigma_by_round)
+    # g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Form-Ziel aus einem festen Lehrer,
+    # mu * Form(echtes Ende) + (1 - mu) * Form(Lehrer). Wie g2-b47 nur ueber die Zerlegung
+    # definiert; mit g2-b47 nicht kombinierbar (nicht registriert). Pruefung VOR dem Datenaufbau.
+    _teacher_err = margin_form_teacher_error(
+        margin_form_teacher, margin_form_teacher_mu, margin_form_teacher_source, value_head,
+        value_target_lambda_by_round, margin_form_sigma_rounds)
+    if _teacher_err is not None:
+        sys.exit(f"❌ {_teacher_err}")
+    _teacher_path = None
+    if margin_form_teacher is not None:
+        _teacher_path = MODELS_DIR / f"alphazero_{margin_form_teacher}.pth"
+        if not _teacher_path.exists():
+            sys.exit(f"❌ --margin-form-teacher: Lehrer-Checkpoint fehlt: {_teacher_path.name}")
+    # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche.
+    _snap_err = first_epoch_snapshots_error(first_epoch_snapshots)
+    if _snap_err is not None:
+        sys.exit(f"❌ {_snap_err}")
+    if first_epoch_snapshots is not None:
+        first_epoch_snapshots = parse_first_epoch_snapshots(first_epoch_snapshots)
+        if not resume and not overwrite_model:
+            _snap_existing = [n for n in (first_epoch_snapshot_name(version_name, f)
+                                          for f in first_epoch_snapshots)
+                              if (MODELS_DIR / n).exists()]
+            if _snap_existing:
+                sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
+                         + " -- Abbruch, kein Ueberschreiben.")
     # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
     # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
     # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
@@ -1860,9 +2028,31 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
         points_weight if points_weight is not None else POINTS_WEIGHT, weight_average,
         towers_value_width=towers_value_width, towers_value_init=towers_value_init,
-        opp_points_weight=opp_points_weight, towers_value_head_hidden=towers_value_head_hidden)
+        opp_points_weight=opp_points_weight, towers_value_head_hidden=towers_value_head_hidden,
+        towers_value_base_grad_scale=towers_value_base_grad_scale,
+        towers_freeze_value_tower=towers_freeze_value_tower, towers_value_block=towers_value_block,
+        towers_value_head_param=towers_value_head_param)
     if _towers_err is not None:
         sys.exit(f"❌ {_towers_err}")
+    if towers_value_head_param is not None and value_head != "margin":
+        sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
+    # Folgearme par.5c-par.5e: nur gesetzte Knoepfe, fuer Manifest, Fingerabdruck und Checkpoint
+    # (leer = Bestand; Manifeste, Zwischenstaende und Checkpoints bleiben unveraendert).
+    _followup_knobs = {}
+    if first_epoch_snapshots is not None:
+        _followup_knobs["first_epoch_snapshots"] = list(first_epoch_snapshots)
+    if towers_value_base_grad_scale is not None:
+        _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
+    if towers_freeze_value_tower:
+        _followup_knobs["towers_freeze_value_tower"] = True
+    if towers_value_block:
+        _followup_knobs["towers_value_block"] = True
+    if towers_value_head_param is not None:
+        _followup_knobs["towers_value_head_param"] = towers_value_head_param
+    if margin_form_teacher is not None:
+        _followup_knobs["margin_form_teacher"] = margin_form_teacher
+        _followup_knobs["margin_form_teacher_mu"] = float(margin_form_teacher_mu)
+        _followup_knobs["margin_form_teacher_source"] = margin_form_teacher_source
     towers = entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
@@ -2241,6 +2431,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b31: nur bei 'game' (Manifeste der Bestandslaeufe bleiben unveraendert).
         if margin_value_subsample_unit != "row":
             _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit
+    _cli_args.update(_followup_knobs)  # par.5c-par.5e, leer ohne Knopf
     # Rollengewichte: nur wenn vom Default abweichend (Manifeste der Bestandslaeufe bleiben
     # unveraendert; value_weight/points_weight stehen ohnehin im Dict-Literal).
     if float(policy_weight) != 1.0:
@@ -2627,7 +2818,21 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                       d_model=entity_d_model, entity_layers=entity_layers,
                                       entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
                                       value_width=towers_value_width, opp_points_head=opp_points_head,
-                                      value_head_hidden=towers_value_head_hidden, **_margin_kwargs)
+                                      value_head_hidden=towers_value_head_hidden,
+                                      # g2-b45/g2-b51 (par.5c/par.5e): Defaults bauen wie bisher
+                                      value_block=bool(towers_value_block),
+                                      value_head_param=towers_value_head_param, **_margin_kwargs)
+        # g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s (None = abgeklemmt, Bestand).
+        if towers_value_base_grad_scale is not None:
+            model.value_base_grad_scale = float(towers_value_base_grad_scale)
+            print(f"🧪 Wert-Gradient in die Basis mal {float(towers_value_base_grad_scale):g} "
+                  f"(g2-b44/g2-b46, par.5c)", flush=True)
+        if towers_value_block:
+            print("🧪 Eigener oberster Rumpfblock fuer den Wert (g2-b45, par.5c): Kopie des letzten "
+                  "Entity-Blocks samt Abschluss-Norm, lernt mit S3.", flush=True)
+        if towers_value_head_param is not None:
+            print(f"🧪 Parametrischer Wertkopf '{towers_value_head_param}' (g2-b51, par.5e): 111 "
+                  f"Logits als diskretisierte Logistik mit offenen Raendern.", flush=True)
         # g2-b11: Bau gegen den Knopf (None = 64, Bestand).
         if (towers_value_head_hidden is not None
                 and int(model.value_head_hidden) != int(towers_value_head_hidden)):
@@ -2700,6 +2905,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   ❄ Kaltstart des Wert-Turms: {_n_before - len(old_state)} Tensoren (value_fusion, "
                   f"value_head, margin_round_heads) aus --load verworfen, S3 neu mit dem Lauf-Seed "
                   f"({seed!r}), Breite {_towers_value_width_eff}.", flush=True)
+        # g2-b45 (par.5c): der Wert-Block startet als Kopie des letzten Entity-Blocks (und der
+        # Abschluss-Norm) aus --load; traegt der Stand ihn schon, bleibt er (kein Ueberschreiben).
+        if towers and towers_value_block:
+            old_state = towers_state_with_value_block_copy(old_state)
         new_state = model.state_dict()
         # strict=False allein reicht NICHT bei INPUT_SIZE-Änderungen: es
         # toleriert fehlende/zusätzliche Keys, aber KEINE Shape-Mismatches
@@ -2792,10 +3001,22 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     model.to(device)
     # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
     # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
-    if towers and towers_phase == 2:
+    if towers and towers_phase == 2 and towers_value_base_grad_scale is not None:
+        # g2-b44 (par.5c): die Basis lernt mit (gedaempfter Wert-Gradient); eingefroren sind nur
+        # S2 und die Koepfe auf S1.
+        _n_train, _n_frozen = model.freeze_base_and_policy(freeze_base=False)
+        print(f"🧊 Phase 2 mit lernender Basis (g2-b44): S2 + points-Kopf eingefroren "
+              f"({_n_frozen:,} Parameter); trainiert werden S1-Rumpf und Wert-Turm "
+              f"({_n_train:,} Parameter).", flush=True)
+    elif towers and towers_phase == 2:
         _n_train, _n_frozen = model.freeze_base_and_policy()
         print(f"🧊 Phase 2: S1 + S2 + points-Kopf eingefroren ({_n_frozen:,} Parameter, BatchNorm im "
               f"eval-Modus); trainiert wird nur der Wert-Turm ({_n_train:,} Parameter).", flush=True)
+    if towers and towers_freeze_value_tower:
+        # g2-b46 Abschnitt B (par.5c): S3 fest, Policy und Basis lernen weiter.
+        _n_train, _n_frozen = model.freeze_value_tower()
+        print(f"🧊 Wert-Turm eingefroren (g2-b46 Abschnitt B): {_n_frozen:,} Parameter fest, "
+              f"{_n_train:,} trainierbar.", flush=True)
 
     # 4. Training Parameter
     # E2-Arm: die fuenf Rundenskalen sind KEIN Modellteil (kein neuer Kopf,
@@ -2830,8 +3051,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               + (", je Runde s_r = 0" if loss_weights.per_round else ""), flush=True)
     # g2-b35 Phase 2: nur die trainierbaren Parameter (Wert-Turm) in den Optimierer; sonst
     # unveraendert alle Parameter wie bisher.
+    # g2-b46 Abschnitt B: mit festem Wert-Turm ebenso nur die trainierbaren Parameter.
     _opt_params = ([p for p in model.parameters() if p.requires_grad]
-                   if towers and towers_phase == 2 else list(model.parameters()))
+                   if towers and (towers_phase == 2 or towers_freeze_value_tower)
+                   else list(model.parameters()))
     if margin_thresholds:
         margin_log_scale = initial_log_scale(device)
         optimizer = optim.Adam([{"params": _opt_params},
@@ -3036,6 +3259,34 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if margin_form_sigma_rounds is not None:
         print(f"🧪 g2-b47: weiches Form-Ziel des Margin-Kopfs, Glockenbreite R1..R5 = "
               f"{list(margin_form_sigma_rounds)} Punkte (Seite unveraendert).", flush=True)
+    # g2-b49 (par.5d): Lehrer-Verteilungen einmal vorab rechnen, fuer Trainings- und Val-Satz
+    # (beide Verluste lesen das Lehrer-Ziel, wie g2-b47 das weiche Ziel). Ohne Knopf kein Zugriff.
+    _teacher_table = _teacher_val_table = None
+    if margin_form_teacher is not None:
+        from margin_form_teacher import attach_teacher_form, check_teacher_compatible
+        from neural_net import build_model_from_checkpoint
+        _t_ckpt = torch.load(str(_teacher_path), map_location=device, weights_only=False)
+        _teacher, _ = build_model_from_checkpoint(_t_ckpt)
+        _teacher.to(device)
+        _t_err = check_teacher_compatible(_teacher, MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+        if _t_err is not None:
+            sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: {_t_err}")
+        if int(_teacher.input_size) != int(dataset.input_size):
+            sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: Eingangsbreite "
+                     f"{_teacher.input_size}, Datensatz {dataset.input_size}.")
+        _t0_teacher = time.time()
+        _teacher_table, _t_frac = attach_teacher_form(dataset, _teacher, margin_form_teacher_source,
+                                                      device, progress_every=100)
+        print(f"🧪 g2-b49: Lehrer {margin_form_teacher}, Quelle '{margin_form_teacher_source}', "
+              f"mu {float(margin_form_teacher_mu):g}; Trainingssatz {_teacher_table.shape[0]:,} "
+              f"Verteilungen, Anteil Zeilen mit Quelle {_t_frac:.4f} "
+              f"({time.time() - _t0_teacher:.0f} s)", flush=True)
+        if val_dataset is not None:
+            _teacher_val_table, _tv_frac = attach_teacher_form(
+                val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100)
+            print(f"   Val-Satz: {_teacher_val_table.shape[0]:,} Verteilungen, Anteil mit Quelle "
+                  f"{_tv_frac:.4f}", flush=True)
+        del _teacher, _t_ckpt
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
     _loss_setup = LossSetup(
@@ -3055,8 +3306,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         loss_weights=loss_weights,
         margin_round_blocks=margin_round_blocks,
         margin_form_sigma_by_round=margin_form_sigma_rounds,
+        margin_form_teacher=((_teacher_table, float(margin_form_teacher_mu))
+                             if _teacher_table is not None else None),
         role_weights=role_weights,
     )
+    # g2-b49: die Validierung liest die Tabelle des Val-Satzes; ohne Lehrer dasselbe Objekt.
+    _val_loss_setup = _loss_setup
+    if _teacher_table is not None:
+        import dataclasses as _dc
+        _val_loss_setup = _dc.replace(
+            _loss_setup, margin_form_teacher=((_teacher_val_table, float(margin_form_teacher_mu))
+                                              if _teacher_val_table is not None else None))
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
     # Alles, was die Schleife von Epoche zu Epoche traegt, steht in diesen
     # Listen und Skalaren. Die Listen werden IN PLACE befuellt (lst[:] = ...),
@@ -3126,6 +3386,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b11: nur wenn gesetzt (Zwischenstaende von g2-b35..b38 bleiben fortsetzbar).
         if towers_value_head_hidden is not None:
             _resume_fingerprint["towers_value_head_hidden"] = int(towers_value_head_hidden)
+    _resume_fingerprint.update(_followup_knobs)  # par.5c-par.5e, nur gesetzte Knoepfe
     # par.4k: nur mit Knopf im Fingerabdruck (Muster E2), Zwischenstaende von fixed-Laeufen passen.
     if loss_weighting != "fixed":
         _resume_fingerprint["loss_weighting"] = loss_weighting
@@ -3261,10 +3522,40 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
                   f"Trainingszeilen (q = {margin_value_subsample_q}, "
                   f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
+        # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche (nur Epochenindex 0; nach
+        # --resume ab Epoche 2 also nicht mehr). Gleiche Felder wie die Epochenstaende darunter,
+        # Speichern ohne Zufallszug: die Epochen selbst bleiben bitgleich zum Lauf ohne Knopf.
+        _after_step = None
+        if first_epoch_snapshots is not None and epoch == 0:
+            _snap_steps = first_epoch_snapshot_steps(first_epoch_snapshots, n_batches)
+
+            def _after_step(done, _steps=_snap_steps):
+                _f = _steps.get(done)
+                if _f is None:
+                    return
+                _sp = MODELS_DIR / first_epoch_snapshot_name(version_name, _f)
+                if _sp.exists() and not overwrite_model:
+                    sys.exit(f"❌ Zwischenstand {_sp.name} liegt schon vor -- Abbruch (kein Ueberschreiben).")
+                save_checkpoint_atomic({
+                    "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+                    "version": version_name, "epochs": 0, "is_epoch_snapshot": True,
+                    "first_epoch_fraction": float(_f), "batches_done": int(done),
+                    "input_size": dataset.input_size, "num_actions": NUM_ACTIONS, "hidden_size": hs,
+                    "num_val_games": len(val_dataset) if val_dataset is not None else 0,
+                    "batch_size": BATCH_SIZE,
+                    "timestamp": datetime.now().isoformat(timespec="seconds"),
+                    "input_rescale": _input_rescale_field,
+                    **({"entity_architecture": entity_architecture, "towers_phase": int(towers_phase),
+                        VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
+                       if towers else {}),
+                }, _sp)
+                print(f"💾 Zwischenstand Epoche 1 bei {_f:g} ({done:,}/{n_batches:,} Batches): "
+                      f"{_sp.name}", flush=True)
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
             n_batches, epoch, _loss_setup,
             prefetch_batches=prefetch_batches, loader_threads=loader_threads,
+            after_step=_after_step,
         )
         t_loss = _t["t_loss"]
         t_ploss = _t["t_ploss"]
@@ -3295,7 +3586,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # laufende Summen über alle Batches akkumuliert, R² erst danach
         # einmalig berechnet.
         _v = _validate_one_epoch(
-            model, val_dataloader, val_dataset, device, encoder, _loss_setup,
+            model, val_dataloader, val_dataset, device, encoder, _val_loss_setup,
         )
         epoch_val_ploss = _v["epoch_val_ploss"]
         epoch_val_vloss = _v["epoch_val_vloss"]
@@ -3398,7 +3689,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if weight_averager is not None and weight_averager.update(model, epoch + 1):
             with preserved_rng():
                 _avg_val = _validate_one_epoch(
-                    weight_averager.model, val_dataloader, val_dataset, device, encoder, _loss_setup,
+                    weight_averager.model, val_dataloader, val_dataset, device, encoder, _val_loss_setup,
                 )
                 # par.16b: Brier mitschreiben; bei --weight-average-select brierbest den Stand
                 # festhalten, wenn er streng besser ist (CPU-Kopie, kein RNG-Zug).
@@ -3876,7 +4167,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 print(f"  ⚠️  BN-Neuschaetzung des gemittelten Stands gescheitert ({e!r}) -- "
                       f"BN-Statistik des letzten Epochenstands uebernommen (bn_stats=last_epoch).")
             weight_average_final_val = _validate_one_epoch(
-                weight_averager.model, val_dataloader, val_dataset, device, encoder, _loss_setup)
+                weight_averager.model, val_dataloader, val_dataset, device, encoder, _val_loss_setup)
             _wf = weight_average_final_val
             if _wf["epoch_val_ploss"] is not None:
                 _wf_value_term = (_wf["epoch_val_brier"]
@@ -4044,6 +4335,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # (`entity_towers_net.towers_value_width_from_checkpoint` prueft beides gegeneinander).
         checkpoint[VALUE_WIDTH_FIELD] = int(model.value_width)
         checkpoint["towers_value_init"] = towers_value_init
+    if _followup_knobs:
+        # par.5c-par.5e: Dokumentationsfeld nur mit Knopf; massgeblich fuer die Bauform (g2-b45,
+        # g2-b51) sind die Gewichte (`towers_model_kwargs_from_state`).
+        checkpoint["followup_knobs"] = dict(_followup_knobs)
     if margin_log_scale is not None:
         checkpoint["margin_thresholds"] = {
             "thresholds_points": list(MARGIN_THRESHOLDS),
@@ -4729,6 +5024,35 @@ if __name__ == "__main__":
                         help="g2-b47 Stufen c/d (par.5d): Glockenbreite je Runde, Komma-Liste R1..R5 "
                              "(Punkte, je > 0), z. B. '2.04,1.96,1.80,1.49,0.94'. Sonst wie "
                              "--margin-form-sigma (schliesst es aus). Ungesetzt = Bestand.")
+    # Folgearme der Tuerme (PREREG_entity_shared_base_towers.md par.5c-par.5e); alle Defaults = Bestand.
+    parser.add_argument("--first-epoch-snapshots", dest="first_epoch_snapshots", type=str, default=None,
+                        help="g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche, Anteile als "
+                             "Komma-Liste in (0, 1), z. B. '0.25,0.5,0.75'; Dateien "
+                             "alphazero_<name>_e1p25.pth usw. Ungesetzt = Bestand.")
+    parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
+                        type=float, default=None,
+                        help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
+                             "statt abgeklemmt; in Phase 2 lernt die Basis dann mit (S2 und die "
+                             "S1-Koepfe bleiben eingefroren). Ungesetzt = abgeklemmt (Bestand).")
+    parser.add_argument("--towers-freeze-value-tower", dest="towers_freeze_value_tower",
+                        action="store_true",
+                        help="g2-b46 Abschnitt B (par.5c): nur Phase 1, S3 fest; Basis und Policy lernen.")
+    parser.add_argument("--towers-value-block", dest="towers_value_block", action="store_true",
+                        help="g2-b45 (par.5c): eigener oberster Rumpfblock fuer den Wert, Kopie des "
+                             "letzten Entity-Blocks samt Abschluss-Norm, lernt mit S3.")
+    parser.add_argument("--towers-value-head-param", dest="towers_value_head_param", type=str,
+                        default=None, choices=["logistic", "logistic2"],
+                        help="g2-b51 (par.5e): parametrischer Wertkopf (logistic: Lage, Skala; "
+                             "logistic2: Lage, zwei Skalen); nur mit --towers-value-init cold.")
+    parser.add_argument("--margin-form-teacher", dest="margin_form_teacher", type=str, default=None,
+                        help="g2-b49 (par.5d): Lehrer-Version (models/alphazero_<v>.pth) fuer das "
+                             "Form-Ziel mu * Form(Ende) + (1 - mu) * Form(Lehrer). Ungesetzt = Bestand.")
+    parser.add_argument("--margin-form-teacher-mu", dest="margin_form_teacher_mu", type=float,
+                        default=None, help="g2-b49: mu in [0, 1], Pflicht mit --margin-form-teacher.")
+    parser.add_argument("--margin-form-teacher-source", dest="margin_form_teacher_source", type=str,
+                        default="same", choices=["same", "next_round"],
+                        help="g2-b49: 'same' (Stufe a, Lehrer am selben Zustand) oder 'next_round' "
+                             "(Stufe b, erster Zustand der Folgerunde, um die verbuchte Margin verschoben).")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -4922,6 +5246,14 @@ if __name__ == "__main__":
           margin_value_subsample_q_by_round=args.margin_value_subsample_q_by_round,
           margin_form_sigma=args.margin_form_sigma,
           margin_form_sigma_by_round=args.margin_form_sigma_by_round,
+          first_epoch_snapshots=args.first_epoch_snapshots,
+          towers_value_base_grad_scale=args.towers_value_base_grad_scale,
+          towers_freeze_value_tower=args.towers_freeze_value_tower,
+          towers_value_block=args.towers_value_block,
+          towers_value_head_param=args.towers_value_head_param,
+          margin_form_teacher=args.margin_form_teacher,
+          margin_form_teacher_mu=args.margin_form_teacher_mu,
+          margin_form_teacher_source=args.margin_form_teacher_source,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

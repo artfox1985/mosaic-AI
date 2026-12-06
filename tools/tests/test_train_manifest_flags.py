@@ -47,6 +47,15 @@ EXCEPTIONS = {
     "towers-value-init": "g2-b36..b38 (par.5b): wie towers-value-width, per _cli_args nur bei towers",
     "towers-value-head-hidden": "g2-b11 (par.5b): per _cli_args nur bei towers UND gesetzt (Manifeste von g2-b35..b38 bleiben unveraendert)",
     "input-rescale-v1":"g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
+    # Folgearme der Tuerme (par.5c-par.5e): per _cli_args.update(_followup_knobs) nur, wenn gesetzt
+    "first-epoch-snapshots": "g2-b42: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "towers-value-base-grad-scale": "g2-b44/g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "towers-freeze-value-tower": "g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "towers-value-block": "g2-b45: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "towers-value-head-param": "g2-b51: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "margin-form-teacher": "g2-b49: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "margin-form-teacher-mu": "g2-b49: wie margin-form-teacher",
+    "margin-form-teacher-source": "g2-b49: wie margin-form-teacher (mit Lehrer immer, auch 'same')",
 }
 
 
@@ -155,6 +164,15 @@ class TrainManifestFlags(unittest.TestCase):
         self.assertEqual(self.text.count('_resume_fingerprint["towers_value_head_hidden"]'), 1)
         # Kein Checkpoint-Feld: die Breite steht nur in den Gewichten.
         self.assertNotIn('checkpoint["towers_value_head_hidden"]', self.text)
+
+    def test_followup_knobs_written_only_when_set(self):
+        """par.5c-par.5e: die Folgearm-Knoepfe gehen nur gesetzt in Manifest, Fingerabdruck und
+        Checkpoint (ein leeres Dict laesst alle drei bitgleich zum Bestand)."""
+        for snippet in ('_cli_args.update(_followup_knobs)',
+                        '_resume_fingerprint.update(_followup_knobs)',
+                        'if _followup_knobs:\n',
+                        '_followup_knobs = {}\n'):
+            self.assertIn(snippet, self.text)
 
     def test_opp_points_head_with_towers_adds_no_new_manifest_key(self):
         """g2-b39 benutzt das vorhandene --opp-points-head (Manifest-Schluessel immer im Literal,

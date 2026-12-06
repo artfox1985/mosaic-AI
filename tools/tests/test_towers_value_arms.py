@@ -1,0 +1,583 @@
+"""Folgearme am Wert-Turm (evaluations/PREREG_entity_shared_base_towers.md par.5c, par.5d, par.5e):
+g2-b42, g2-b43, g2-b44, g2-b45, g2-b46, g2-b49, g2-b51. Mini-Netz, CPU, ohne Daten, ohne Training
+ueber mehr als einen Mini-Batch.
+
+Geprueft je Knopf: Default = Bestand (bitgleich), Ausgabeformen, eingefrorene Parameter ohne
+Gradient, Pruefungen vor dem Datenaufbau (train.py), Rezepte gegen den echten Parser, Hilfen der
+Kette (Einfrier-Epoche, Namen der Zwischenstaende).
+
+Aufruf: python -X utf8 -m unittest tools.tests.test_towers_value_arms
+"""
+from __future__ import annotations
+
+import math
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "engine" / "py"))
+sys.path.insert(0, str(REPO / "tools"))
+sys.path.append(str(REPO / "tools" / "tests"))
+
+import torch  # noqa: E402
+
+import test_towers_followup_arms as fa  # noqa: E402
+from neural_net import build_model_from_checkpoint, named_outputs  # noqa: E402
+from entity_towers_net import (POLICY_TOWER_PREFIXES, VALUE_TOWER_PREFIXES,  # noqa: E402
+                               MosaicEntityTowersNet, ParametricMarginLogits, PARAM_START_SD,
+                               towers_model_kwargs_from_state, towers_state_with_value_block_copy,
+                               towers_state_without_value_tower)
+import margin_dist  # noqa: E402
+import margin_form_teacher as mft  # noqa: E402
+
+SMALL = fa.SMALL
+K = SMALL["margin_k_max"] - SMALL["margin_k_min"] + 1
+S1 = ("conv.", "flat_branch.")
+
+
+def _net(seed=7, **kw):
+    return fa._net(seed=seed, **kw)
+
+
+def _value_loss(net, planes, flat):
+    """Ein Verlust, der nur am Margin-Ausgang haengt (Kreuzentropie gegen Bereich 0)."""
+    lg = named_outputs(net, net(planes, flat))["margin_logits"]
+    return (lg.logsumexp(-1) - lg[:, 0]).sum()
+
+
+def _grads(net):
+    return {n: (None if p.grad is None else p.grad.detach().clone()) for n, p in net.named_parameters()}
+
+
+# ------------------------------------------------------------------ Defaults
+class DefaultsAreExisting(unittest.TestCase):
+    def test_new_kwargs_default_build_bit_identical(self):
+        a, b = _net(), _net(value_block=False, value_head_param=None)
+        sa, sb = a.state_dict(), b.state_dict()
+        self.assertEqual(list(sa), list(sb))
+        self.assertTrue(fa._states_equal(sa, sb))
+        self.assertIsNone(a.value_base_grad_scale)
+        self.assertFalse(a.has_value_block)
+        planes, flat = fa._inputs(a)
+        a.eval(), b.eval()
+        with torch.no_grad():
+            for x, y in zip(a(planes, flat), b(planes, flat)):
+                self.assertTrue(torch.equal(x, y))
+
+    def test_kwargs_from_existing_state_empty(self):
+        self.assertEqual(towers_model_kwargs_from_state(_net().state_dict()), {})
+
+    def test_default_value_tower_gets_no_base_gradient(self):
+        net = _net().train()
+        planes, flat = fa._inputs(net)
+        _value_loss(net, planes, flat).backward()
+        g = _grads(net)
+        self.assertTrue(all(g[n] is None or not g[n].any() for n in g if n.startswith(S1)))
+
+    def test_default_freeze_unchanged(self):
+        net = _net()
+        n_train, n_frozen = net.freeze_base_and_policy()
+        self.assertTrue(all(not p.requires_grad for n, p in net.named_parameters()
+                            if not n.startswith(VALUE_TOWER_PREFIXES)))
+        self.assertTrue(all(p.requires_grad for n, p in net.named_parameters()
+                            if n.startswith(VALUE_TOWER_PREFIXES)))
+        self.assertGreater(n_train, 0)
+        self.assertGreater(n_frozen, 0)
+
+
+# ------------------------------------------------------------------ g2-b44 / g2-b46
+class ValueBaseGradScale(unittest.TestCase):
+    def _grad_s1(self, scale):
+        net = _net().train()
+        net.value_base_grad_scale = scale
+        planes, flat = fa._inputs(net)
+        _value_loss(net, planes, flat).backward()
+        return {n: p.grad.detach().clone() for n, p in net.named_parameters()
+                if n.startswith(S1) and p.grad is not None}
+
+    def test_forward_unchanged(self):
+        a, b = _net().eval(), _net().eval()
+        b.value_base_grad_scale = 0.1
+        planes, flat = fa._inputs(a)
+        with torch.no_grad():
+            for x, y in zip(a(planes, flat), b(planes, flat)):
+                self.assertTrue(torch.equal(x, y))
+
+    def test_gradient_scaled(self):
+        g1, g01 = self._grad_s1(1.0), self._grad_s1(0.1)
+        self.assertTrue(g1)
+        self.assertEqual(set(g1), set(g01))
+        for n in g1:
+            self.assertTrue(torch.allclose(g01[n], 0.1 * g1[n], rtol=1e-4, atol=1e-8), n)
+        self.assertTrue(any(g1[n].abs().sum() > 0 for n in g1))
+
+    def test_phase2_trainable_base_freezes_policy_and_heads(self):
+        net = _net()
+        net.value_base_grad_scale = 0.01
+        n_train, n_frozen = net.freeze_base_and_policy(freeze_base=False)
+        for n, p in net.named_parameters():
+            if n.startswith(POLICY_TOWER_PREFIXES + ("points_head.",)):
+                self.assertFalse(p.requires_grad, n)
+            elif n.startswith(S1 + VALUE_TOWER_PREFIXES):
+                self.assertTrue(p.requires_grad, n)
+        net.train()
+        frozen = net.frozen_modules()
+        self.assertTrue(frozen)
+        self.assertTrue(all(not m.training for m in frozen))
+        self.assertTrue(net.flat_branch.training)
+        planes, flat = fa._inputs(net)
+        _value_loss(net, planes, flat).backward()
+        g = _grads(net)
+        self.assertTrue(all(g[n] is None for n in g if n.startswith(POLICY_TOWER_PREFIXES)))
+        self.assertTrue(any(g[n] is not None and g[n].abs().sum() > 0 for n in g if n.startswith(S1)))
+
+    def test_freeze_value_tower(self):
+        net = _net()
+        net.value_base_grad_scale = 1.0
+        n_train, n_frozen = net.freeze_value_tower()
+        self.assertGreater(n_frozen, 0)
+        self.assertTrue(all(not p.requires_grad for n, p in net.named_parameters()
+                            if n.startswith(VALUE_TOWER_PREFIXES)))
+        net.train()
+        self.assertFalse(net.value_fusion.training)
+        self.assertTrue(net.fusion.training)
+        planes, flat = fa._inputs(net)
+        _value_loss(net, planes, flat).backward()
+        g = _grads(net)
+        self.assertTrue(all(g[n] is None for n in g if n.startswith(VALUE_TOWER_PREFIXES)))
+        # Stufe a: der Wert-Gradient laeuft durch den festen Turm in die Basis.
+        self.assertTrue(any(g[n] is not None and g[n].abs().sum() > 0 for n in g if n.startswith(S1)))
+
+
+# ------------------------------------------------------------------ g2-b45
+class ValueBlock(unittest.TestCase):
+    def test_copy_from_state_is_identical_to_base_net(self):
+        base = _net()
+        state = towers_state_with_value_block_copy(base.state_dict())
+        torch.manual_seed(99)
+        net = MosaicEntityTowersNet(**dict(SMALL, value_block=True))
+        net.load_state_dict(state, strict=True)
+        base.eval(), net.eval()
+        planes, flat = fa._inputs(base)
+        with torch.no_grad():
+            for x, y in zip(base(planes, flat), net(planes, flat)):
+                self.assertTrue(torch.allclose(x, y, atol=1e-6))
+        self.assertEqual(towers_model_kwargs_from_state(state), {"value_block": True})
+        # Ein Zustand, der den Block schon traegt, bleibt unveraendert.
+        state2 = towers_state_with_value_block_copy(state)
+        self.assertTrue(fa._states_equal(state, state2))
+
+    def test_other_modules_paired_with_default_build(self):
+        a, b = _net().state_dict(), _net(value_block=True).state_dict()
+        self.assertTrue(fa._states_equal(a, b, list(a)))
+        self.assertTrue(any(k.startswith("value_conv_block.") for k in b))
+
+    def test_phase2_trains_block_not_base(self):
+        net = _net(value_block=True)
+        net.freeze_base_and_policy()
+        self.assertTrue(all(p.requires_grad for n, p in net.named_parameters()
+                            if n.startswith(("value_conv_block.", "value_conv_norm."))))
+        net.train()
+        planes, flat = fa._inputs(net)
+        _value_loss(net, planes, flat).backward()
+        g = _grads(net)
+        self.assertTrue(all(g[n] is None for n in g if n.startswith(S1 + POLICY_TOWER_PREFIXES)))
+        self.assertTrue(any(g[n] is not None and g[n].abs().sum() > 0
+                            for n in g if n.startswith("value_conv_block.")))
+
+    def test_cold_drop_then_copy(self):
+        state = towers_state_with_value_block_copy(towers_state_without_value_tower(
+            _net(value_block=True).state_dict()))
+        self.assertTrue(any(k.startswith("value_conv_block.") for k in state))
+        self.assertFalse(any(k.startswith("value_fusion.") for k in state))
+
+    def test_checkpoint_round_trip(self):
+        net = _net(value_block=True).eval()
+        model, _ = build_model_from_checkpoint(fa._ckpt(net))
+        model.eval()
+        self.assertTrue(model.has_value_block)
+        planes, flat = fa._inputs(net)
+        with torch.no_grad():
+            for x, y in zip(net(planes, flat), model(planes, flat)):
+                self.assertTrue(torch.equal(x, y))
+
+
+# ------------------------------------------------------------------ g2-b51
+class ParametricHead(unittest.TestCase):
+    def test_shape_and_sum(self):
+        for mode in ("logistic", "logistic2"):
+            net = _net(value_head_param=mode).eval()
+            planes, flat = fa._inputs(net)
+            with torch.no_grad():
+                lg = named_outputs(net, net(planes, flat))["margin_logits"]
+            self.assertEqual(tuple(lg.shape), (planes.shape[0], K), mode)
+            self.assertTrue(torch.allclose(lg.exp().sum(-1), torch.ones(planes.shape[0]), atol=1e-5), mode)
+
+    def test_start_location_zero_symmetric(self):
+        net = _net(value_head_param="logistic").eval()
+        planes, flat = fa._inputs(net)
+        with torch.no_grad():
+            p = named_outputs(net, net(planes, flat))["margin_logits"].exp()
+        self.assertTrue(torch.allclose(p, p.flip(-1), atol=1e-6))
+        s0 = PARAM_START_SD * math.sqrt(3.0) / math.pi
+        self.assertAlmostEqual(s0, 11.47, places=2)
+
+    def test_open_edges_and_finite_gradient(self):
+        for mode, extra in (("logistic", []), ("logistic2", [0.0])):
+            head = ParametricMarginLogits(-55, 55, mode)
+            for mu, raw_s in ((0.0, -30.0), (0.0, 40.0), (200.0, 0.0), (-200.0, 0.0), (0.3, -5.0)):
+                params = torch.tensor([[mu, raw_s] + [raw_s + e for e in extra]], requires_grad=True)
+                lg = head(params)
+                self.assertTrue(torch.isfinite(lg).all(), (mode, mu, raw_s))
+                self.assertAlmostEqual(float(lg.detach().exp().sum()), 1.0, places=4)
+                lg[0, 10].backward()
+                self.assertTrue(torch.isfinite(params.grad).all(), (mode, mu, raw_s))
+            # Lage weit jenseits des Rands: die Masse sammelt sich im Randbereich.
+            p = head(torch.tensor([[200.0, 0.0] + extra])).exp()
+            self.assertGreater(float(p[0, -1]), 0.99)
+
+    def test_two_piece_with_equal_scales_equals_logistic(self):
+        h1, h2 = ParametricMarginLogits(-55, 55, "logistic"), ParametricMarginLogits(-55, 55, "logistic2")
+        params = torch.tensor([[3.7, 1.2], [-20.0, 3.0]])
+        p3 = torch.cat([params, params[:, 1:2]], dim=1)
+        self.assertTrue(torch.allclose(h1(params).exp(), h2(p3).exp(), atol=1e-6))
+
+    def test_skew(self):
+        h2 = ParametricMarginLogits(-55, 55, "logistic2")
+        p = h2(torch.tensor([[0.0, 0.5, 3.0]])).exp()[0]
+        c = torch.arange(-55, 56, dtype=torch.float32)
+        self.assertGreater(float((p * c).sum()), 0.0)  # rechte Skala groesser: Masse nach rechts
+
+    def test_rest_of_net_paired_and_round_trip(self):
+        a = _net().state_dict()
+        for mode in ("logistic", "logistic2"):
+            net = _net(value_head_param=mode)
+            s = net.state_dict()
+            same = [k for k in a if not k.startswith("value_head.")]
+            self.assertTrue(fa._states_equal(a, s, same), mode)
+            self.assertEqual(towers_model_kwargs_from_state(s), {"value_head_param": mode})
+            net.eval()
+            model, _ = build_model_from_checkpoint(fa._ckpt(net))
+            model.eval()
+            planes, flat = fa._inputs(net)
+            with torch.no_grad():
+                for x, y in zip(net(planes, flat), model(planes, flat)):
+                    self.assertTrue(torch.equal(x, y), mode)
+
+    def test_onnx_export_parity_onnxruntime(self):
+        """Export-Paritaet ueber onnxruntime (NICHT tract; die tract-Paritaet braucht die Engine,
+        tools/probes/towers_parity.py, hier nicht gelaufen). Gilt fuer g2-b51 und g2-b45."""
+        try:
+            import onnxruntime as ort
+        except ImportError:
+            self.skipTest("onnxruntime nicht installiert")
+        import tempfile
+        from export_towers_onnx import TowersExportWrapper
+        for kw in ({"value_head_param": "logistic"}, {"value_head_param": "logistic2"}, {"value_block": True}):
+            net = _net(**kw).eval()
+            w = TowersExportWrapper(net).eval()
+            planes, flat = fa._inputs(net, b=3)
+            names = w.output_names()
+            with tempfile.TemporaryDirectory() as d:
+                path = str(Path(d) / "t.onnx")
+                torch.onnx.export(w, (planes, flat), path, input_names=["planes", "state"],
+                                  output_names=names, opset_version=13, dynamo=False,
+                                  dynamic_axes={"planes": {0: "b"}, "state": {0: "b"}})
+                sess = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+                got = sess.run(None, {"planes": planes.numpy(), "state": flat.numpy()})
+            with torch.no_grad():
+                want = w(planes, flat)
+            for n, g, t in zip(names, got, want):
+                self.assertTrue(torch.allclose(torch.from_numpy(g), t, atol=1e-4), (kw, n))
+
+    def test_rejects_unknown_and_non_margin(self):
+        with self.assertRaises(ValueError):
+            _net(value_head_param="gauss")
+        with self.assertRaises(ValueError):
+            MosaicEntityTowersNet(**dict(SMALL, value_head_variant="wdl", value_head_param="logistic"))
+
+
+# ------------------------------------------------------------------ g2-b49
+class TeacherForm(unittest.TestCase):
+    def test_target_mu_one_is_hard_and_mu_zero_is_cropped_teacher(self):
+        idx = torch.tensor([2, 7])
+        side = torch.zeros(2, K, dtype=torch.bool)
+        side[0, :5] = True
+        side[1, 6:] = True
+        t = torch.rand(2, K)
+        hard = torch.nn.functional.one_hot(idx, K).double()
+        q1 = margin_dist.teacher_form_target(idx, side, t, torch.ones(2), torch.ones(2, dtype=torch.bool))
+        self.assertTrue(torch.equal(q1, hard))
+        q0 = margin_dist.teacher_form_target(idx, side, t, torch.zeros(2), torch.ones(2, dtype=torch.bool))
+        self.assertTrue(torch.allclose(q0.sum(-1), torch.ones(2, dtype=torch.float64)))
+        self.assertTrue(bool((q0[~side] == 0).all()))
+        qi = margin_dist.teacher_form_target(idx, side, t, torch.zeros(2), torch.zeros(2, dtype=torch.bool))
+        self.assertTrue(torch.equal(qi, hard))
+
+    def test_shift(self):
+        p = torch.zeros(1, K)
+        p[0, 3] = 0.6
+        p[0, K - 1] = 0.4
+        out = margin_dist.shift_teacher_probs(p, torch.tensor([2]))
+        self.assertAlmostEqual(float(out[0, 5]), 0.6, places=6)
+        self.assertAlmostEqual(float(out[0, K - 1]), 0.4, places=6)
+        self.assertTrue(torch.equal(margin_dist.shift_teacher_probs(p, torch.tensor([0])), p))
+        down = margin_dist.shift_teacher_probs(p, torch.tensor([-5]))
+        self.assertAlmostEqual(float(down[0, 0]), 0.6, places=6)       # 3 - 5 kappt am unteren Rand
+        self.assertAlmostEqual(float(down[0, K - 6]), 0.4, places=6)
+        self.assertAlmostEqual(float(down.sum()), 1.0, places=6)
+
+    def test_decomposed_ce_mu_one_equals_hard(self):
+        g = torch.Generator().manual_seed(3)
+        n = 12
+        logits = torch.randn(n, K, generator=g)
+        m_star = torch.randint(-6, 7, (n,), generator=g).float()
+        m_now = torch.randint(-3, 4, (n,), generator=g).float()
+        wdl = (m_star > 0).float()
+        mix = torch.stack([torch.full((n,), 0.3), torch.rand(n, generator=g)], 1)
+        k0, k1 = SMALL["margin_k_min"], SMALL["margin_k_max"]
+        base, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix)
+        teach = (torch.rand(n, K, generator=g), torch.ones(n), torch.ones(n, dtype=torch.bool))
+        same, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix,
+                                               form_teacher=teach)
+        self.assertAlmostEqual(float(base), float(same), places=5)
+        teach0 = (teach[0], torch.zeros(n), teach[2])
+        other, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix,
+                                                form_teacher=teach0)
+        self.assertNotAlmostEqual(float(base), float(other), places=4)
+        with self.assertRaises(ValueError):
+            margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, form_teacher=teach)
+
+    def test_next_round_rows(self):
+        g = torch.tensor([0, 0, 0, 0, 1, 1, 1, 2])
+        r = torch.tensor([1, 1, 2, 4, 1, 2, 2, 5])
+        self.assertEqual(mft.next_round_rows(g, r).tolist(), [2, 2, -1, -1, 5, -1, -1, -1])
+        with self.assertRaises(ValueError):
+            mft.next_round_rows(torch.tensor([0, 0]), torch.tensor([2, 1]))
+
+    def test_reference_and_batch(self):
+        class _Ds:
+            rounds = torch.tensor([1, 1, 2, 2, 3, 1, 2])
+            margin_eff_final = torch.tensor([5., 5., 5., 5., 5., -3., -3.])
+            margin_now = torch.tensor([0., 1., 2., 3., 6., 0., -2.])
+            game_index = torch.tensor([0, 0, 0, 0, 0, 1, 1])
+        ds = _Ds()
+        rows, ref = mft.teacher_reference(ds, "next_round")
+        self.assertEqual(rows.tolist(), [2, 4, 6])
+        self.assertEqual(ref[:, 0].tolist(), [0, 0, 1, 1, -1, 2, -1])
+        self.assertEqual(ref[:, 1].tolist(), [2, 1, 4, 3, 0, -2, 0])
+        rows_s, ref_s = mft.teacher_reference(ds, "same")
+        self.assertEqual(rows_s.tolist(), list(range(7)))
+        table = torch.rand(3, K).half()
+        probs, mu, valid = mft.form_teacher_for_batch(table, ref, 0.5, "cpu")
+        self.assertEqual(tuple(probs.shape), (7, K))
+        self.assertEqual(valid.tolist(), [True, True, True, True, False, True, False])
+        self.assertTrue(torch.allclose(probs[0], margin_dist.shift_teacher_probs(table[0:1].float(),
+                                                                                 torch.tensor([2]))[0]))
+        self.assertTrue(bool((probs[4] == 0).all()))
+        self.assertTrue(torch.equal(mu, torch.full((7,), 0.5)))
+
+    def test_teacher_compatibility(self):
+        net = _net()
+        self.assertIsNone(mft.check_teacher_compatible(net, SMALL["margin_k_min"], SMALL["margin_k_max"], True))
+        self.assertIsNotNone(mft.check_teacher_compatible(net, -55, 55, True))
+        self.assertIsNotNone(mft.check_teacher_compatible(net, SMALL["margin_k_min"], SMALL["margin_k_max"], False))
+
+
+# ------------------------------------------------------------------ train.py
+class TrainLoop(fa._EpochRun, unittest.TestCase):
+    """Ein `_train_one_epoch`-Durchgang mit dem Lehrer-Feld im Batch und dem Schritt-Haken."""
+
+    def _setup_mix(self, teacher=None):
+        import train
+        return train.LossSetup(
+            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
+            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
+            exclude_round5=False, value_weight=0.2, points_weight=0.5,
+            moon_loss_weight=1.0, surprise_alpha=0.0, surprise_confidence_min=0.0,
+            mse_loss=torch.nn.MSELoss(), margin_dist=(self.K_MIN, self.K_MAX, True),
+            margin_form_teacher=teacher)
+
+    def _epoch(self, setup, with_ref, steps=None):
+        import train
+        net = _net(seed=11).train()
+        opt = torch.optim.SGD(net.parameters(), lr=0.0)
+        batch = self._batch(1, side_mix=True)
+        ds = self._dataset(side_mix=True)
+        if with_ref:
+            b = batch[0].shape[0]
+            batch = batch + (torch.stack([torch.arange(b), torch.zeros(b, dtype=torch.long)], 1),)
+            ds.margin_form_teacher_ref = torch.zeros(1)
+        else:
+            ds.margin_form_teacher_ref = None
+        cb = None if steps is None else steps.append
+        return train._train_one_epoch(net, [batch, batch], ds, opt, "cpu", "2d", 2, 0, setup, after_step=cb)
+
+    def test_teacher_mu_one_equals_hard_and_field_is_stripped(self):
+        base = self._epoch(self._setup_mix(), with_ref=False)
+        table = torch.rand(self.B, self.K_MAX - self.K_MIN + 1).half()
+        same = self._epoch(self._setup_mix(teacher=(table, 1.0)), with_ref=True)
+        self.assertAlmostEqual(base["t_vloss"], same["t_vloss"], places=4)
+        self.assertEqual(base["t_ploss"], same["t_ploss"])
+        mixed = self._epoch(self._setup_mix(teacher=(table, 0.0)), with_ref=True)
+        self.assertNotAlmostEqual(base["t_vloss"], mixed["t_vloss"], places=3)
+
+    def test_after_step_called_per_batch(self):
+        steps = []
+        self._epoch(self._setup_mix(), with_ref=False, steps=steps)
+        self.assertEqual(steps, [1, 2])
+
+    def test_model_inputs_strip_teacher_field(self):
+        import train
+        batch = self._batch(1, side_mix=True)
+        b = batch[0].shape[0]
+        ds = self._dataset(side_mix=True)
+        ds.margin_form_teacher_ref = torch.zeros(1)
+        withref = batch + (torch.zeros(b, 2, dtype=torch.long),)
+        planes, states = train._model_inputs_from_batch(withref, ds, "cpu", "2d", self._setup_mix())
+        self.assertTrue(torch.equal(planes, batch[0].float()))
+        self.assertTrue(torch.equal(states, batch[1].float()))
+
+
+class TrainChecks(unittest.TestCase):
+    def test_towers_config_error(self):
+        ce = fa._config_error
+        self.assertIsNone(ce())
+        self.assertIsNone(ce(towers_value_base_grad_scale=0.1))
+        self.assertIsNone(ce(towers_value_base_grad_scale=1.0))
+        for bad in (0.0, 1.5, -0.1, True, "0.1"):
+            self.assertIsNotNone(ce(towers_value_base_grad_scale=bad), bad)
+        self.assertIsNotNone(ce(towers_freeze_value_tower=True))           # Phase 2
+        p1 = dict(towers_phase=1, policy_weight=1.0, points_weight=0.5, load_version="g1-b58")
+        self.assertIsNone(ce(towers_freeze_value_tower=True, **p1))
+        self.assertIsNone(ce(towers_value_block=True))
+        self.assertIsNotNone(ce(towers_value_head_param="logistic"))       # ohne cold
+        self.assertIsNone(ce(towers_value_head_param="logistic", towers_value_init="cold"))
+        self.assertIsNotNone(ce(towers_value_head_param="gauss", towers_value_init="cold"))
+        # g2-b46 Abschnitt A: cold in Phase 1 nur mit Wertgewicht > 0.
+        self.assertIsNone(ce(towers_value_init="cold", value_weight=0.2, **p1))
+        self.assertIsNotNone(ce(towers_value_init="cold", value_weight=0.0, **p1))
+        for kw in ({"towers_value_base_grad_scale": 0.1}, {"towers_freeze_value_tower": True},
+                   {"towers_value_block": True}, {"towers_value_head_param": "logistic"}):
+            self.assertIsNotNone(ce(entity_architecture="joint", towers_phase=None, **kw), kw)
+
+    def test_teacher_error(self):
+        import train
+        lam = "0.3,0.3,0.3,0.3,0.3"
+        e = train.margin_form_teacher_error
+        self.assertIsNone(e(None, None, "same", "margin", None, None))
+        self.assertIsNotNone(e(None, 0.5, "same", "margin", lam, None))
+        self.assertIsNotNone(e(None, None, "next_round", "margin", lam, None))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "next_round", "margin", lam, None))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", None, "same", "margin", lam, None))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 1.5, "same", "margin", lam, None))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "wdl", lam, None))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None, None))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, (1.0,) * 5))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "other", "margin", lam, None))
+
+    def test_first_epoch_snapshots(self):
+        import train
+        self.assertIsNone(train.first_epoch_snapshots_error(None))
+        self.assertIsNone(train.first_epoch_snapshots_error("0.25,0.5,0.75"))
+        for bad in ("0.5,0.25", "0,0.5", "0.5,1.0", "", "x", "0.5,0.5"):
+            self.assertIsNotNone(train.first_epoch_snapshots_error(bad), bad)
+        self.assertEqual(train.parse_first_epoch_snapshots("0.25,0.5,0.75"), [0.25, 0.5, 0.75])
+        self.assertEqual(train.first_epoch_snapshot_steps([0.25, 0.5, 0.75], 19203),
+                         {4801: 0.25, 9602: 0.5, 14402: 0.75})
+        self.assertEqual(train.first_epoch_snapshot_steps([0.25, 0.5, 0.75], 2), {1: 0.25})
+        name = train.first_epoch_snapshot_name("g2-b42as1", 0.25)
+        self.assertEqual(name, "alphazero_g2-b42as1_e1p25.pth")
+        self.assertNotIn("_ep", name)
+
+
+# ------------------------------------------------------------------ Rezepte und Kette
+class Recipes(unittest.TestCase):
+    B35 = REPO / "models" / "entity_g2_b35.recipe.json"
+    META = {"name", "recipe", "recipe_class"}
+
+    def _parse(self, path, cls, name="x"):
+        import test_train_recipe as trr
+        from tools.recipe_config import apply_to_parser
+        argv = ["--recipe", str(path), "--class", cls, "--name", name, "--seed", "1"]
+        ns, overrides = apply_to_parser(trr.fresh_parser(), argv, str(path), cls, tool="train")
+        self.assertEqual(overrides, {})
+        return vars(ns)
+
+    def test_phase2_classes_change_exactly_their_point(self):
+        snaps = {"first_epoch_snapshots": "0.25,0.5,0.75"}
+        cases = (("b42", "phase2_b42a", dict(lr=1.5e-05, **snaps)),
+                 ("b42", "phase2_b42b", dict(lr=5e-06, **snaps)),
+                 ("b43", "phase2_b43", {}),
+                 ("b44", "phase2_b44a", {"towers_value_base_grad_scale": 0.1}),
+                 ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 0.01}),
+                 ("b45", "phase2_b45", {"towers_value_block": True}),
+                 ("b49", "phase2_b49a", {}),  # Quelle 'same' ist der Default
+                 ("b49", "phase2_b49b", {"margin_form_teacher_source": "next_round"}),
+                 ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
+                 ("b51", "phase2_b51b", {"towers_value_head_param": "logistic2"}))
+        ref = self._parse(self.B35, "phase2_w128")
+        for arm, cls, want in cases:
+            ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
+            diff = {k for k in ref if ref[k] != ns[k]} - self.META
+            self.assertEqual(diff, set(want), cls)
+            for k, v in want.items():
+                self.assertEqual(ns[k], v, (cls, k))
+
+    def test_b46_classes(self):
+        path = REPO / "models" / "entity_g2_b46.recipe.json"
+        a = self._parse(path, "phase_a")
+        self.assertEqual((a["towers_phase"], a["load"], a["epochs"], a["value_weight"], a["towers_value_width"],
+                          a["towers_value_init"], a["towers_value_base_grad_scale"], a["select_by_brier"]),
+                         (1, "g1-b58", 3, None, 128, "cold", 1.0, True))
+        ba, bb = self._parse(path, "phase_b_a"), self._parse(path, "phase_b_b")
+        self.assertTrue(ba["towers_freeze_value_tower"] and bb["towers_freeze_value_tower"])
+        self.assertEqual((ba["value_weight"], ba["towers_value_base_grad_scale"]), (None, 1.0))
+        self.assertEqual((bb["value_weight"], bb["towers_value_base_grad_scale"]), (0.0, None))
+        self.assertIsNone(ba["load"])
+        diff = {k for k in ba if ba[k] != bb[k]} - self.META
+        self.assertEqual(diff, {"value_weight", "towers_value_base_grad_scale"})
+
+    def test_env_and_common_equal_b35(self):
+        import json
+        b35 = json.loads(self.B35.read_text(encoding="utf-8"))
+        for arm in ("b42", "b43", "b44", "b45", "b46", "b49", "b51"):
+            r = json.loads((REPO / "models" / f"entity_g2_{arm}.recipe.json").read_text(encoding="utf-8"))
+            self.assertEqual(r["env"], b35["env"], arm)
+            self.assertEqual(r["common"], b35["common"], arm)
+
+    def test_chain_and_files_have_no_em_dash_or_user_path(self):
+        files = [REPO / "tools" / "chains" / "entity_g2_value_arms.ps1", REPO / "tools" / "towers_freeze_epoch.py",
+                 REPO / "engine" / "py" / "margin_form_teacher.py"]
+        files += [REPO / "models" / f"entity_g2_{a}.recipe.json" for a in ("b42", "b43", "b44", "b45", "b46",
+                                                                         "b49", "b51")]
+        for f in files:
+            text = f.read_text(encoding="utf-8")
+            self.assertNotIn(chr(0x2014), text, f.name)
+            self.assertNotIn("OneDrive", text, f.name)
+
+
+class FreezeEpoch(unittest.TestCase):
+    def test_min_mean_brier(self):
+        import towers_freeze_epoch as tfe
+
+        def entry(path, b3, b4, b5):
+            return {"path": path, "round_brier": {"all": {"R3": {"brier_net": b3}, "R4": {"brier_net": b4},
+                                                          "R5": {"brier_net": b5}}}}
+        art = {"checkpoints": [entry("models/alphazero_g2-b25s1_p_ep2.pth", 0.1, 0.1, 0.1),
+                               entry("models/alphazero_g2-b46s1_a_e1p25.pth", 0.1, 0.1, 0.1),
+                               entry("models/alphazero_g2-b46s1_a_ep1.pth", 0.5, 0.25, 0.125),
+                               entry("models/alphazero_g2-b46s1_a_ep2.pth", 0.25, 0.25, 0.125),
+                               entry("models/alphazero_g2-b46s1_a_ep3.pth", 0.375, 0.125, 0.125)]}
+        e, rows = tfe.freeze_epoch(art, "g2-b46s1_a")
+        self.assertEqual(e, 2)  # Gleichstand 2 gegen 3 (Summe 0,625 exakt): die fruehere
+        self.assertEqual([r[0] for r in rows], [1, 2, 3])
+        with self.assertRaises(ValueError):
+            tfe.freeze_epoch(art, "g2-b46s2_a")
+
+
+if __name__ == "__main__":
+    unittest.main()

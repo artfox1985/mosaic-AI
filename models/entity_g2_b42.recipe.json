@@ -1,0 +1,63 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b42 (evaluations/PREREG_entity_shared_base_towers.md par.5c): kleinere Lernrate der Phase 2 und Zwischenstaende innerhalb der ersten Epoche bei 1/4, 1/2, 3/4 (alphazero_<name>_e1p25/_e1p50/_e1p75.pth). Grundform = Klasse phase2_w128 aus models/entity_g2_b35.recipe.json (g2-b38: Phase 2, Wert-Fusion 128/128 kalt, nur S3 lernt; Nutzer-Entscheid par.7 'Ja, auf 128.'), common und env unveraendert von g2-b35. Seed-unabhaengig: Name, Seed und --load kommen von der Kette tools/chains/entity_g2_value_arms.ps1. Basis g2-b35sN_p1 Epoche 8. Aufruf: --name g2-b42<a|b>s<N> --load g2-b35s<N>_p1_ep8 --seed <N>.",
+  "common": {
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+    "entity_architecture": "towers"
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "phase2_b42a": {
+      "description": "g2-b42 Stufe a: lr 1,5e-05 statt 5e-05 (Cosinus-Plan unveraendert).",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "lr": 1.5e-05,
+      "first_epoch_snapshots": "0.25,0.5,0.75"
+    },
+    "phase2_b42b": {
+      "description": "g2-b42 Stufe b: lr 5e-06.",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "lr": 5e-06,
+      "first_epoch_snapshots": "0.25,0.5,0.75"
+    }
+  }
+}

@@ -48,7 +48,8 @@ from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margi
 from neural_net import (checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_architecture_from_checkpoint, entity_hparams_from_state,
                         input_rescale_from_checkpoint, ENTITY_ARCHITECTURE_TOWERS)
-from entity_towers_net import (MosaicEntityTowersNet, towers_state_without_training_only_heads,  # noqa: E402
+from entity_towers_net import (MosaicEntityTowersNet, towers_model_kwargs_from_state,  # noqa: E402
+                               towers_state_without_training_only_heads,
                                towers_value_head_hidden_from_state, towers_value_width_from_checkpoint)
 from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
 
@@ -113,6 +114,8 @@ def build_towers_model(ckpt: dict, label: str, allow_partial_load: bool = False)
                                   policy_hidden=ph, value_width=value_width,
                                   # g2-b11: Breite des Wert-Hauptkopfs aus den Gewichten (Bestand 64)
                                   value_head_hidden=towers_value_head_hidden_from_state(state),
+                                  # g2-b45/g2-b51: aus den Gewichten, fuer den Bestand leer
+                                  **towers_model_kwargs_from_state(state),
                                   **checkpoint_model_kwargs(state), **hp)
     load_state_checked(model, state, allow_partial_load, f"{label} (towers)")
     model.eval()
