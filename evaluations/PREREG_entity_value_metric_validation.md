@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. Offen: W4 (Aufloesung), W2, K8. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: an W1 Seed 1 ziehen die Tuerme an 0,540 der Stellungen verschieden, Rauschboden 0,178 (par.6). Offen: K8a an W4, W4-Arena, W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -170,6 +170,42 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
      beide Tuerme dieselbe Rekonstruktion mit demselben Seed sehen; es ist aber nicht die Stellung der Partie.
   3. Kosten von K8b: nicht gemessen. Ein Ausspiel-Einstieg ab gespeicherter Stellung mit gesetztem ersten Zug ist
      nicht gesucht worden; das ist der eigentliche Bauaufwand von K8b.
+
+- **K8a GEBAUT, erster Lauf an W1 Seed 1 (2026-12-06).** Werkzeug `tools/probes/value_tower_move_divergence.py`,
+  Artefakt `evaluations/artifacts/value_move_divergence_w1_s1.json` (Zahlen dort nachgelesen).
+  - **Suchweg, abweichend vom Entwurf:** die Spec laesst sich NICHT ganz ueber die Umgebung setzen
+    (`node_kind_net_sims`, `stack_chance` und der Bauer-Vorzug haben keinen Umgebungs-Knopf; Befund des
+    Bau-Agenten mit Fundstellen im Artefakt, Feld `spec_uebertragung`, vom Koordinator nicht im Code nachgelesen).
+    Der Zug wird deshalb ueber `FrozenWorkerEngine(modell, spec).choose(...)` gewaehlt, also ueber die
+    Auswahl-Funktion der Arena mit Spec-Datei; der Val-Zustand wird je Stellung EINMAL mit
+    `state_json_to_exact_json(state, recon_seed)` determinisiert, A, B und die Kontrolle sehen dieselbe Welt.
+  - **Stichprobe:** 500 Drafting-Stellungen (100 je Runde) aus 438 Partien des Tessa-Val-Satzes, mehr als eine
+    legale Aktion, hoechstens eine Stellung je Partie und Runde; die Rotationsstufe FEHLT (der einfache Zustand
+    traegt die schwebende Kuppelwahl nicht; 24.000 Records ausgeschlossen).
+  - **Ergebnis** (A = `g2-b35s1_p2row_ep1`, B = `_ep8`, Spec `g2-b28s1`, @400 Basis, nativ; Grundmenge Stellungen,
+    Einheit Anteil mit verschiedenem Zug, SE mit Partie als Block; Rauschboden = A gegen A mit zweitem Such-Seed):
+
+    | Runde | n | A gegen B | Rauschboden | mittl. Abstand Wurzelwert A/B |
+    | --- | --- | --- | --- | --- |
+    | R1 | 100 | 0,530 (SE 0,050) | 0,240 (0,043) | 0,050 |
+    | R2 | 100 | 0,620 (0,049) | 0,220 (0,042) | 0,092 |
+    | R3 | 100 | 0,610 (0,049) | 0,140 (0,035) | 0,100 |
+    | R4 | 100 | 0,550 (0,050) | 0,170 (0,038) | 0,111 |
+    | R5 | 100 | 0,390 (0,049) | 0,120 (0,033) | 0,082 |
+    | gesamt | 500 | 0,540 (0,022) | 0,178 (0,017) | 0,087 |
+
+    Von den 270 verschiedenen Zuegen unterscheiden sich 33 nur in der Mond-Reihenfolge (Kontrolle: 9 von 89). Der
+    Wurzelwert stammt vom Stapel-Einstieg (ohne `stack_chance` und Vorzug), er ist Nebengroesse.
+  - **Lesart (Koordinator):** am Paar W1, das in der Arena mit -16,71 Punkten entschieden ist (par.8.3), zieht die
+    Suche an gut der Haelfte der Stellungen anders, dreimal so oft wie der Rauschboden. K8a ist an diesem Paar also
+    EMPFINDLICH. Mehr folgt daraus nicht: ein einzelnes, sehr weit auseinanderliegendes Paar zeigt nicht, ob K8a
+    feiner aufloest als der Brier, und die Richtung liefert sie nicht (dafuer K8b).
+  - **Kosten:** 1.051,3 s Wanduhr fuer 500 Stellungen (2,10 s je Stellung, 6 Prozesse, GEBREMST neben einem
+    GPU-Training), davon rund 116 s Lesen der 150 Val-Dateien.
+  - **Ungeprueft:** ob die Knotenart aus `valid_actions` der rekonstruierten Stellung entspricht; wie weit die
+    Rekonstruktion von der Stellung der Partie abweicht. Angesetzt: W1 Seed 2 und W4 beide Seeds
+    (`value_move_divergence_w1_s2.json`, `_w4_s{1,2}.json`); W4 ist die Gegenprobe an einem Paar mit kleinem
+    Brier-Abstand.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
