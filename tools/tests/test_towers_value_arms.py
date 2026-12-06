@@ -463,6 +463,19 @@ class TrainChecks(unittest.TestCase):
                    {"towers_value_block": True}, {"towers_value_head_param": "logistic"}):
             self.assertIsNotNone(ce(entity_architecture="joint", towers_phase=None, **kw), kw)
 
+    def test_base_lr_scale_config_error(self):
+        """g2-b44 (Bauform GEAENDERT 2026-12-06): nur Phase 2 mit lernender Basis, f in (0, 1]."""
+        ce = fa._config_error
+        self.assertIsNone(ce(towers_value_base_lr_scale=None))
+        self.assertIsNone(ce(towers_value_base_grad_scale=1.0, towers_value_base_lr_scale=0.1))
+        self.assertIsNone(ce(towers_value_base_grad_scale=1.0, towers_value_base_lr_scale=1.0))
+        for bad in (0.0, 1.5, -0.1, True, "0.1"):
+            self.assertIsNotNone(ce(towers_value_base_grad_scale=1.0, towers_value_base_lr_scale=bad), bad)
+        self.assertIsNotNone(ce(towers_value_base_lr_scale=0.1))          # Basis eingefroren
+        p1 = dict(towers_phase=1, policy_weight=1.0, points_weight=0.5, load_version="g1-b58")
+        self.assertIsNotNone(ce(towers_value_base_grad_scale=1.0, towers_value_base_lr_scale=0.1, **p1))
+        self.assertIsNotNone(ce(entity_architecture="joint", towers_phase=None, towers_value_base_lr_scale=0.1))
+
     def test_teacher_error(self):
         import train
         lam = "0.3,0.3,0.3,0.3,0.3"
@@ -494,6 +507,53 @@ class TrainChecks(unittest.TestCase):
         self.assertNotIn("_ep", name)
 
 
+# ------------------------------------------------------------------ g2-b44 Parametergruppen
+class BaseLrGroups(unittest.TestCase):
+    LR = 5e-06
+
+    def _trainable(self, freeze_base):
+        net = _net()
+        net.value_base_grad_scale = None if freeze_base else 1.0
+        net.freeze_base_and_policy(freeze_base=freeze_base)
+        return net, [p for p in net.parameters() if p.requires_grad]
+
+    def test_default_unchanged(self):
+        import train
+        for fb in (True, False):
+            net, params = self._trainable(fb)
+            main, extra = train.towers_base_lr_groups(net, params, self.LR, None)
+            self.assertEqual(extra, [])
+            self.assertEqual([id(p) for p in main], [id(p) for p in params])
+
+    def test_groups_and_lrs_follow_same_cosine(self):
+        import train
+        net, params = self._trainable(False)
+        names = {id(p): n for n, p in net.named_parameters()}
+        for f in (0.1, 0.01):
+            main, extra = train.towers_base_lr_groups(net, params, self.LR, f)
+            self.assertEqual(len(extra), 1)
+            base = extra[0]["params"]
+            self.assertAlmostEqual(extra[0]["lr"], self.LR * f, places=15)
+            self.assertEqual(len(main) + len(base), len(params))
+            self.assertTrue(base and all(names[id(p)].startswith(("conv.", "flat_branch.")) for p in base))
+            self.assertTrue(main and all(names[id(p)].startswith(VALUE_TOWER_PREFIXES) for p in main))
+            opt = torch.optim.Adam([{"params": main}] + extra, lr=self.LR)
+            self.assertEqual([g["lr"] for g in opt.param_groups], [self.LR, self.LR * f])
+            sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=12)
+            for _ in range(5):
+                opt.step()
+                sched.step()
+                lr0, lr1 = (g["lr"] for g in opt.param_groups)
+                self.assertAlmostEqual(lr1 / lr0, f, places=9)
+            self.assertAlmostEqual(lr0, self.LR * (1 + math.cos(math.pi * 5 / 12)) / 2, places=15)
+
+    def test_frozen_base_rejected(self):
+        import train
+        net, params = self._trainable(True)
+        with self.assertRaises(ValueError):
+            train.towers_base_lr_groups(net, params, self.LR, 0.1)
+
+
 # ------------------------------------------------------------------ Rezepte und Kette
 class Recipes(unittest.TestCase):
     B35 = REPO / "models" / "entity_g2_b35.recipe.json"
@@ -512,13 +572,14 @@ class Recipes(unittest.TestCase):
         cases = (("b42", "phase2_b42a", dict(lr=1.5e-05, **snaps)),
                  ("b42", "phase2_b42b", dict(lr=5e-06, **snaps)),
                  ("b43", "phase2_b43", {}),
-                 ("b44", "phase2_b44a", {"towers_value_base_grad_scale": 0.1}),
-                 ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 0.01}),
+                 ("b44", "phase2_b44a", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.1}),
+                 ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.01}),
                  ("b45", "phase2_b45", {"towers_value_block": True}),
                  ("b49", "phase2_b49a", {}),  # Quelle 'same' ist der Default
                  ("b49", "phase2_b49b", {"margin_form_teacher_source": "next_round"}),
                  ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
-                 ("b51", "phase2_b51b", {"towers_value_head_param": "logistic2"}))
+                 ("b51", "phase2_b51b", {"towers_value_head_param": "logistic2"}),
+                 ("b52", "phase2_b52", {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}))
         ref = self._parse(self.B35, "phase2_w128")
         for arm, cls, want in cases:
             ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
@@ -544,20 +605,81 @@ class Recipes(unittest.TestCase):
     def test_env_and_common_equal_b35(self):
         import json
         b35 = json.loads(self.B35.read_text(encoding="utf-8"))
-        for arm in ("b42", "b43", "b44", "b45", "b46", "b49", "b51"):
+        for arm in ("b42", "b43", "b44", "b45", "b46", "b49", "b51", "b52"):
             r = json.loads((REPO / "models" / f"entity_g2_{arm}.recipe.json").read_text(encoding="utf-8"))
             self.assertEqual(r["env"], b35["env"], arm)
             self.assertEqual(r["common"], b35["common"], arm)
+
+    def test_b52_equals_b47d(self):
+        """g2-b52 (par.5e): Knoepfe exakt wie g2-b47 Stufe d; die Lernrate kommt von der Kette."""
+        a = self._parse(self.B35, "phase2_b47d")
+        b = self._parse(REPO / "models" / "entity_g2_b52.recipe.json", "phase2_b52")
+        self.assertEqual({k for k in a if a[k] != b[k]} - self.META, set())
+
+    def test_lr_from_chain_overrides_recipe_and_is_recorded(self):
+        """-LrStage gibt --lr an train.py; der Wert gewinnt gegen common.lr und steht in den overrides
+        (Manifest-Block recipe.overrides) sowie in cli_args.lr."""
+        import json
+        import test_train_recipe as trr
+        from tools.recipe_config import apply_to_parser
+        b42 = json.loads((REPO / "models" / "entity_g2_b42.recipe.json").read_text(encoding="utf-8"))
+        for arm, cls in (("b51", "phase2_b51a"), ("b52", "phase2_b52")):
+            path = str(REPO / "models" / f"entity_g2_{arm}.recipe.json")
+            for stage, want in (("a", 1.5e-05), ("b", 5e-06)):
+                self.assertEqual(b42["classes"][f"phase2_b42{stage}"]["lr"], want)
+                argv = ["--recipe", path, "--class", cls, "--name", "x", "--seed", "1", "--lr", repr(want).upper()]
+                ns, ov = apply_to_parser(trr.fresh_parser(), argv, path, cls, tool="train")
+                self.assertEqual(ns.lr, want)
+                self.assertEqual(ov["lr"]["cli"], want)
+                self.assertEqual((ns.lr_schedule, ns.lr_t_max, ns.epochs), ("cosine", 12, 8))
 
     def test_chain_and_files_have_no_em_dash_or_user_path(self):
         files = [REPO / "tools" / "chains" / "entity_g2_value_arms.ps1", REPO / "tools" / "towers_freeze_epoch.py",
                  REPO / "engine" / "py" / "margin_form_teacher.py"]
         files += [REPO / "models" / f"entity_g2_{a}.recipe.json" for a in ("b42", "b43", "b44", "b45", "b46",
-                                                                         "b49", "b51")]
+                                                                         "b49", "b51", "b52")]
         for f in files:
             text = f.read_text(encoding="utf-8")
             self.assertNotIn(chr(0x2014), text, f.name)
             self.assertNotIn("OneDrive", text, f.name)
+
+
+class ChainDryRun(unittest.TestCase):
+    """Trockenlauf der Kette (-DryRun): nur Befehle drucken, nichts starten."""
+    CHAIN = REPO / "tools" / "chains" / "entity_g2_value_arms.ps1"
+
+    def _run(self, *args):
+        import shutil
+        import subprocess
+        exe = shutil.which("pwsh") or shutil.which("powershell")
+        if exe is None:
+            self.skipTest("keine PowerShell")
+        r = subprocess.run([exe, "-NoProfile", "-File", str(self.CHAIN), *args, "-DryRun"], cwd=str(REPO),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_lr_stage_arms(self):
+        for arm, stage, lr, recipe, name in (("b51a", "a", "1.5E-05", "b51", "g2-b51as1"),
+                                             ("b51b", "b", "5E-06", "b51", "g2-b51bs1"),
+                                             ("b52", "a", "1.5E-05", "b52", "g2-b52s1"),
+                                             ("b52", "b", "5E-06", "b52", "g2-b52s1")):
+            if Path(REPO / "models" / f"alphazero_{name}.pth").exists():
+                continue  # Ergebnis liegt schon: die Kette bricht absichtlich ab
+            code, out = self._run("-Arm", arm, "-LrStage", stage, "-Seeds", "1", "-Step", "train")
+            self.assertEqual(code, 0, out)
+            line = [x for x in out.splitlines() if x.startswith("DRYRUN python -X utf8 -u train.py")]
+            self.assertEqual(len(line), 1, out)
+            self.assertIn(f"--recipe models/entity_g2_{recipe}.recipe.json", line[0])
+            self.assertIn(f"--name {name} --seed 1 --load g2-b35s1_p1_ep8 --lr {lr}", line[0])
+
+    def test_lr_stage_required_and_exclusive(self):
+        for arm in ("b51a", "b51b", "b52"):
+            code, out = self._run("-Arm", arm, "-Seeds", "1", "-Step", "train")
+            self.assertNotEqual(code, 0, arm)
+            self.assertIn("-LrStage a|b ist Pflicht", out)
+        code, out = self._run("-Arm", "b42a", "-LrStage", "a", "-Seeds", "1", "-Step", "train")
+        self.assertNotEqual(code, 0)
+        self.assertIn("-LrStage gilt nur", out)
 
 
 class FreezeEpoch(unittest.TestCase):

@@ -1,0 +1,50 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g2-b52 (evaluations/PREREG_entity_shared_base_towers.md par.5e): weiches Form-Ziel wie g2-b47 Stufe d MIT der Lernrate der Phase 2 aus g2-b42 (Stufe a 1,5e-05 oder b 5e-06). Die Lernrate kommt NUR von der Kette tools/chains/entity_g2_value_arms.ps1 (-Arm b52 -LrStage a|b, liest sie aus models/entity_g2_b42.recipe.json und gibt --lr); common.lr 5e-05 ist der Bestand von g2-b35 und laeuft so nie (die Kette verweigert b52 ohne -LrStage). Grundform = Klasse phase2_w128 aus models/entity_g2_b35.recipe.json, common und env unveraendert von g2-b35. Seed-unabhaengig: Name, Seed, --load und --lr kommen von der Kette. Basis g2-b35sN_p1 Epoche 8. Aufruf: --name g2-b52s<N> --load g2-b35s<N>_p1_ep8 --seed <N> --lr <Stufe>.",
+  "common": {
+    "epochs": 8,
+    "val_frac": 0.0154,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "file_list": "data/window_entity_g2.txt",
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3",
+    "entity_architecture": "towers"
+  },
+  "env": {
+    "MOSAIC_CARRIER_MANIFEST": "policy_carrier_manifest_entity_g2_pdose2000.json",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1"
+  },
+  "classes": {
+    "phase2_b52": {
+      "description": "g2-b52 (par.5e 'g2-b52'): wie phase2_b47d aus models/entity_g2_b35.recipe.json (weiches Form-Ziel, Glockenbreite je Runde 0,25-fach der Runden-Streuung: 5,10 / 4,91 / 4,51 / 3,73 / 2,35 Punkte fuer R1 bis R5), freie 111 Logits, Wert-Fusion 128 kalt. Einzige Aenderung gegen g2-b47d: die Lernrate der Phase 2 aus g2-b42, die NICHT hier steht, sondern von der Kette als --lr kommt (-LrStage a|b).",
+      "towers_phase": 2,
+      "policy_weight": 0.0,
+      "points_weight": 0.0,
+      "select_by_brier": true,
+      "margin_value_subsample_unit": "row",
+      "towers_value_width": 128,
+      "towers_value_init": "cold",
+      "margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"
+    }
+  }
+}

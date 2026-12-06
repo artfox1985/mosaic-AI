@@ -50,6 +50,7 @@ EXCEPTIONS = {
     # Folgearme der Tuerme (par.5c-par.5e): per _cli_args.update(_followup_knobs) nur, wenn gesetzt
     "first-epoch-snapshots": "g2-b42: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-base-grad-scale": "g2-b44/g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "towers-value-base-lr-scale": "g2-b44: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-freeze-value-tower": "g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-block": "g2-b45: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-head-param": "g2-b51: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",

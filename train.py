@@ -563,12 +563,38 @@ def role_weights_error(policy_weight, value_weight, points_weight, opp_points_we
     return None
 
 
+# g2-b44 (par.5c, Bauform GEAENDERT 2026-12-06): Parameter der Basis, die in Phase 2 mit lernender
+# Basis trainierbar sind (S1-Rumpf und Flach-Zweig; die S1-Koepfe bleiben eingefroren,
+# entity_towers_net.freeze_base_and_policy).
+TOWERS_TRAINABLE_BASE_PREFIXES = ("conv.", "flat_branch.")
+
+
+def towers_base_lr_groups(model, opt_params, effective_lr, base_lr_scale):
+    """g2-b44: teilt die trainierbaren Parameter in (Hauptgruppe, Zusatzgruppen). Ungesetzt
+    (None): Hauptgruppe = `opt_params` unveraendert, keine Zusatzgruppe (Bestand bitgleich).
+    Gesetzt: die Basis-Parameter (TOWERS_TRAINABLE_BASE_PREFIXES) wandern in eine eigene Gruppe
+    mit lr = effective_lr * base_lr_scale. Der Scheduler (Cosine) skaliert jede Gruppe ab ihrer
+    eigenen Start-LR, der Plan ist damit derselbe. Reihenfolge der Parameter in beiden Gruppen
+    wie in `opt_params`. ValueError, wenn keine Basis-Parameter trainierbar sind."""
+    if base_lr_scale is None:
+        return list(opt_params), []
+    base_ids = {id(p) for n, p in model.named_parameters()
+                if n.startswith(TOWERS_TRAINABLE_BASE_PREFIXES)}
+    base = [p for p in opt_params if id(p) in base_ids]
+    main = [p for p in opt_params if id(p) not in base_ids]
+    if not base:
+        raise ValueError("--towers-value-base-lr-scale: keine trainierbaren Basis-Parameter "
+                         "(Basis eingefroren?)")
+    return main, [{"params": base, "lr": float(effective_lr) * float(base_lr_scale)}]
+
+
 def towers_config_error(entity_architecture, towers_phase, model_encoder, load_version,
                         opp_points_head, moon_head, policy_weight, value_weight, points_weight,
                         weight_average, towers_value_width=None, towers_value_init=VALUE_INIT_COPY,
                         opp_points_weight=None, towers_value_head_hidden=None,
                         towers_value_base_grad_scale=None, towers_freeze_value_tower=False,
-                        towers_value_block=False, towers_value_head_param=None):
+                        towers_value_block=False, towers_value_head_param=None,
+                        towers_value_base_lr_scale=None):
     """g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Pruefung von
     --entity-architecture/--towers-phase VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
     `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default).
@@ -596,7 +622,11 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
     * g2-b46 `--towers-freeze-value-tower`: nur Phase 1, S3 fest.
     * g2-b46 Abschnitt A: `--towers-value-init cold` auch in Phase 1, aber nur mit Wertgewicht > 0
       (sonst ruhte ein zufaelliger Turm).
-    * g2-b45 `--towers-value-block`, g2-b51 `--towers-value-head-param` (nur mit cold)."""
+    * g2-b45 `--towers-value-block`, g2-b51 `--towers-value-head-param` (nur mit cold).
+    * g2-b44 (Bauform GEAENDERT 2026-12-06) `--towers-value-base-lr-scale` f in (0, 1]: die Basis
+      (S1-Rumpf und Flach-Zweig) bekommt eine eigene Parametergruppe mit Lernrate f mal der des
+      Wert-Turms, gleicher Plan. Nur Phase 2 und nur mit lernender Basis
+      (`--towers-value-base-grad-scale` gesetzt)."""
     if entity_architecture not in ENTITY_ARCHITECTURES:
         return (f"--entity-architecture {entity_architecture!r} unbekannt "
                 f"(erlaubt: {', '.join(ENTITY_ARCHITECTURES)}).")
@@ -608,15 +638,25 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
         if towers_value_head_hidden is not None:
             return "--towers-value-head-hidden nur mit --entity-architecture towers."
         if (towers_value_base_grad_scale is not None or towers_freeze_value_tower
-                or towers_value_block or towers_value_head_param is not None):
+                or towers_value_block or towers_value_head_param is not None
+                or towers_value_base_lr_scale is not None):
             return ("--towers-value-base-grad-scale/--towers-freeze-value-tower/--towers-value-block/"
-                    "--towers-value-head-param nur mit --entity-architecture towers.")
+                    "--towers-value-head-param/--towers-value-base-lr-scale nur mit "
+                    "--entity-architecture towers.")
         return None
     if towers_value_base_grad_scale is not None:
         _s = towers_value_base_grad_scale
         if isinstance(_s, bool) or not isinstance(_s, (int, float)) or not (0.0 < float(_s) <= 1.0):
             return (f"--towers-value-base-grad-scale {_s!r}: Zahl in (0, 1] erwartet "
                     f"(ungesetzt = abgeklemmt, Bestand).")
+    if towers_value_base_lr_scale is not None:
+        _f = towers_value_base_lr_scale
+        if isinstance(_f, bool) or not isinstance(_f, (int, float)) or not (0.0 < float(_f) <= 1.0):
+            return (f"--towers-value-base-lr-scale {_f!r}: Zahl in (0, 1] erwartet "
+                    f"(ungesetzt = eine Parametergruppe, Bestand).")
+        if towers_phase != 2 or towers_value_base_grad_scale is None:
+            return ("--towers-value-base-lr-scale nur in Phase 2 mit lernender Basis "
+                    "(--towers-value-base-grad-scale gesetzt; g2-b44, par.5c).")
     if towers_freeze_value_tower and towers_phase != 1:
         return ("--towers-freeze-value-tower nur in Phase 1 (g2-b46 Abschnitt B; in Phase 2 lernt "
                 "nur der Wert-Turm).")
@@ -1812,7 +1852,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           first_epoch_snapshots=None, towers_value_base_grad_scale=None,
           towers_freeze_value_tower=False, towers_value_block=False,
           towers_value_head_param=None, margin_form_teacher=None,
-          margin_form_teacher_mu=None, margin_form_teacher_source="same"):
+          margin_form_teacher_mu=None, margin_form_teacher_source="same",
+          towers_value_base_lr_scale=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2031,7 +2072,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         opp_points_weight=opp_points_weight, towers_value_head_hidden=towers_value_head_hidden,
         towers_value_base_grad_scale=towers_value_base_grad_scale,
         towers_freeze_value_tower=towers_freeze_value_tower, towers_value_block=towers_value_block,
-        towers_value_head_param=towers_value_head_param)
+        towers_value_head_param=towers_value_head_param,
+        towers_value_base_lr_scale=towers_value_base_lr_scale)
     if _towers_err is not None:
         sys.exit(f"❌ {_towers_err}")
     if towers_value_head_param is not None and value_head != "margin":
@@ -2043,6 +2085,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["first_epoch_snapshots"] = list(first_epoch_snapshots)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
+    if towers_value_base_lr_scale is not None:
+        _followup_knobs["towers_value_base_lr_scale"] = float(towers_value_base_lr_scale)
     if towers_freeze_value_tower:
         _followup_knobs["towers_freeze_value_tower"] = True
     if towers_value_block:
@@ -3055,14 +3099,28 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _opt_params = ([p for p in model.parameters() if p.requires_grad]
                    if towers and (towers_phase == 2 or towers_freeze_value_tower)
                    else list(model.parameters()))
+    # g2-b44: eigene Gruppe der Basis mit kleinerer LR (ungesetzt: keine Zusatzgruppe, Bestand).
+    # Zusatzgruppen stehen HINTER den bestehenden, damit param_groups[0] (LR-Anzeige, Historie)
+    # weiter die Gruppe des Wert-Turms ist.
+    try:
+        _opt_params, _extra_groups = towers_base_lr_groups(
+            model, _opt_params, effective_lr, towers_value_base_lr_scale if towers else None)
+    except ValueError as _e:
+        sys.exit(f"❌ {_e}")
+    if _extra_groups:
+        print(f"🧪 Basis mit eigener Lernrate (g2-b44): {sum(p.numel() for p in _extra_groups[0]['params']):,} "
+              f"Parameter, lr {_extra_groups[0]['lr']:.3g} = {float(towers_value_base_lr_scale):g} x "
+              f"{effective_lr:.3g}; Wert-Turm {sum(p.numel() for p in _opt_params):,} Parameter.", flush=True)
     if margin_thresholds:
         margin_log_scale = initial_log_scale(device)
         optimizer = optim.Adam([{"params": _opt_params},
-                                {"params": [margin_log_scale]}], lr=effective_lr)
+                                {"params": [margin_log_scale]}] + _extra_groups, lr=effective_lr)
     elif loss_weights is not None:
         optimizer = optim.Adam([{"params": _opt_params},
-                                {"params": loss_weights.parameters(), "weight_decay": 0.0}],
-                               lr=effective_lr)
+                                {"params": loss_weights.parameters(), "weight_decay": 0.0}]
+                               + _extra_groups, lr=effective_lr)
+    elif _extra_groups:
+        optimizer = optim.Adam([{"params": _opt_params}] + _extra_groups, lr=effective_lr)
     else:
         optimizer = optim.Adam(_opt_params, lr=effective_lr)
 
@@ -5034,6 +5092,12 @@ if __name__ == "__main__":
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
                              "statt abgeklemmt; in Phase 2 lernt die Basis dann mit (S2 und die "
                              "S1-Koepfe bleiben eingefroren). Ungesetzt = abgeklemmt (Bestand).")
+    parser.add_argument("--towers-value-base-lr-scale", dest="towers_value_base_lr_scale",
+                        type=float, default=None,
+                        help="g2-b44 (par.5c, Bauform GEAENDERT 2026-12-06): eigene Parametergruppe der "
+                             "Basis (S1-Rumpf, Flach-Zweig) mit Lernrate f mal der des Wert-Turms, f in "
+                             "(0, 1], gleicher Plan. Nur Phase 2 mit --towers-value-base-grad-scale. "
+                             "Ungesetzt = eine Gruppe (Bestand).")
     parser.add_argument("--towers-freeze-value-tower", dest="towers_freeze_value_tower",
                         action="store_true",
                         help="g2-b46 Abschnitt B (par.5c): nur Phase 1, S3 fest; Basis und Policy lernen.")
@@ -5248,6 +5312,7 @@ if __name__ == "__main__":
           margin_form_sigma_by_round=args.margin_form_sigma_by_round,
           first_epoch_snapshots=args.first_epoch_snapshots,
           towers_value_base_grad_scale=args.towers_value_base_grad_scale,
+          towers_value_base_lr_scale=args.towers_value_base_lr_scale,
           towers_freeze_value_tower=args.towers_freeze_value_tower,
           towers_value_block=args.towers_value_block,
           towers_value_head_param=args.towers_value_head_param,
