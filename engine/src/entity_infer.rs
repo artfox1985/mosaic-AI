@@ -77,6 +77,10 @@
 //!    Hauptausgang (`Mosaic2DNet._margin_value` / `margin_leaf_logits`). Bereichswerte,
 //!    Rest/End und Blattwert liest `MarginHead::from_weights` aus den gefalteten
 //!    Puffern des Graphen; A2 ("feed") wird abgelehnt.
+//!    g2-b51 (par.5e): parametrischer Hauptausgang, `value_head.2` gibt 2 (logistic) bzw.
+//!    3 (logistic2) Parameter aus, die K Logits rechnet `parametric_margin_logits` wie
+//!    `ParametricMarginLogits` in entity_towers_net.py. Erkennung `value_head_form`
+//!    (Metadaten `mosaic.value_head_param`, sonst Graph); alles dahinter unveraendert.
 //!
 //! LayerNorm-eps ist 1e-5 (nn.LayerNorm-Default; im g1-ONNX als Konstante
 //! 9.9999997e-06 je Norm, geprueft 2026-11-30). BatchNorm-eps aus dem Attribut.
@@ -121,6 +125,20 @@ const MARGIN_FLAT_ROUND_SCALE: f32 = 6.0;
 const MARGIN_UTILITY_K: f32 = 0.25;
 /// Zahl der Rundenbloecke (A1: R1..R4, R5 liest den Hauptausgang).
 const MARGIN_ROUND_BLOCKS: usize = 4;
+
+// g2-b51 (PREREG_entity_shared_base_towers.md par.5e): parametrischer Wertkopf. Konstanten
+// gespiegelt aus engine/py/entity_towers_net.py (PARAM_SCALE_MIN, PARAM_MASS_MIN); im ONNX
+// stehen sie als Graph-Konstanten, eine Abweichung faellt in der Lade-Selbstpruefung gegen
+// tract auf (net.rs `build_entity_native`), nicht still.
+/// Untergrenze der Skala in Punkten: s = softplus(roh) + PARAM_SCALE_MIN.
+const PARAM_SCALE_MIN: f32 = 0.1;
+/// Untergrenze der Bereichsmasse vor dem Logarithmus (`clamp(min=...)`, im Graphen `Clip`).
+const PARAM_MASS_MIN: f32 = 1e-30;
+/// Schwelle der torch-Softplus (`F.softplus`, beta 1, threshold 20): darueber Identitaet.
+const SOFTPLUS_THRESHOLD: f32 = 20.0;
+/// Kennung der Kopfform in `ModelProto.metadata_props` (tools/export_towers_onnx.py schreibt
+/// sie nur fuer den parametrischen Kopf; Bestands-ONNX tragen keinen Eintrag).
+pub const VALUE_HEAD_PARAM_META_KEY: &str = "mosaic.value_head_param";
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -557,11 +575,113 @@ pub enum MarginLeaf {
     Eu,
 }
 
+/// Form des Margin-Hauptausgangs (g2-b51, par.5e). `Free` = Bestand: die letzte Schicht des
+/// Wertkopfs gibt die K Logits direkt aus. Sonst gibt sie P Parameter aus, aus denen die K
+/// Logits gerechnet werden (`parametric_margin_logits`, Spiegel von
+/// `ParametricMarginLogits.forward` in engine/py/entity_towers_net.py).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ValueHeadForm {
+    Free,
+    /// P = 2: Lage mu, Skala s (symmetrische Logistik).
+    Logistic,
+    /// P = 3: Lage mu, Skala links, Skala rechts (zweiteilige Logistik).
+    Logistic2,
+}
+
+impl ValueHeadForm {
+    /// Zahl der Parameter je Zeile (`ParametricMarginLogits.n_params`); `None` bei `Free`.
+    fn n_params(self) -> Option<usize> {
+        match self {
+            ValueHeadForm::Free => None,
+            ValueHeadForm::Logistic => Some(2),
+            ValueHeadForm::Logistic2 => Some(3),
+        }
+    }
+
+    /// Name wie `VALUE_HEAD_PARAM_MODES` in entity_towers_net.py.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ValueHeadForm::Free => "free",
+            ValueHeadForm::Logistic => "logistic",
+            ValueHeadForm::Logistic2 => "logistic2",
+        }
+    }
+
+    /// Wert der Metadaten-Kennung -> Form; nur die zwei parametrischen Namen.
+    fn from_meta(s: &str) -> Option<ValueHeadForm> {
+        match s {
+            "logistic" => Some(ValueHeadForm::Logistic),
+            "logistic2" => Some(ValueHeadForm::Logistic2),
+            _ => None,
+        }
+    }
+}
+
+/// torch `F.softplus` (beta 1, threshold 20): x > 20 -> x, sonst ln(1 + e^x).
+fn softplus_torch(x: f32) -> f32 {
+    if x > SOFTPLUS_THRESHOLD {
+        x
+    } else {
+        x.exp().ln_1p()
+    }
+}
+
+/// Logistische Funktion 1 / (1 + e^-x); fuer grosse |x| endlich (0 bzw. 1).
+fn sigmoid(x: f32) -> f32 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+/// g2-b51: Parameter einer Zeile -> K Logits, Rechnung wie `ParametricMarginLogits.forward`
+/// (engine/py/entity_towers_net.py): logit_k = log(max(Masse_k, PARAM_MASS_MIN)), Masse ueber
+/// [k - 0,5, k + 0,5] der (zweiteiligen) Logistik mit Lage mu = params[0] und Skalen
+/// s = softplus(roh) + PARAM_SCALE_MIN (bei `Logistic` s_r = s_l). Unterster und oberster
+/// Bereich offen. Links des Gipfels F(x) = a sigmoid((x - mu)/s_l), rechts 1 - F(x) =
+/// b sigmoid(-(x - mu)/s_r), a = 2 s_l/(s_l + s_r), b = 2 s_r/(s_l + s_r). Gleiche
+/// Fallunterscheidung und Operationsreihenfolge wie torch (f32).
+fn parametric_margin_logits(params: &[f32], form: ValueHeadForm, k_values: &[f32], out: &mut [f32]) {
+    let n_bins = k_values.len();
+    debug_assert_eq!(out.len(), n_bins);
+    debug_assert_eq!(Some(params.len()), form.n_params());
+    let mu = params[0];
+    let s_l = softplus_torch(params[1]) + PARAM_SCALE_MIN;
+    let s_r = if form == ValueHeadForm::Logistic { s_l } else { softplus_torch(params[2]) + PARAM_SCALE_MIN };
+    let tot = s_l + s_r;
+    let (a, b) = (2.0 * s_l / tot, 2.0 * s_r / tot);
+    for (i, (&k, o)) in k_values.iter().zip(out.iter_mut()).enumerate() {
+        let (lo, hi) = (k - 0.5, k + 0.5);
+        let (first, last) = (i == 0, i + 1 == n_bins);
+        // F(lo) links des Gipfels, G(hi) = 1 - F(hi) rechts des Gipfels; offene Raender: 0.
+        let f_lo_left = if first { 0.0 } else { a * sigmoid((lo - mu) / s_l) };
+        let g_hi_right = if last { 0.0 } else { b * sigmoid(-(hi - mu) / s_r) };
+        let mass = if hi <= mu {
+            if last {
+                1.0 - f_lo_left
+            } else {
+                a * sigmoid((hi - mu) / s_l) - f_lo_left
+            }
+        } else if lo >= mu {
+            if first {
+                1.0 - g_hi_right
+            } else {
+                b * sigmoid(-(lo - mu) / s_r) - g_hi_right
+            }
+        } else {
+            1.0 - f_lo_left - g_hi_right
+        };
+        // torch `clamp(min=...)`; f32::max gibt bei NaN die Untergrenze (torch: NaN). NaN
+        // entsteht hier nur aus NaN-Parametern, die schon die Lade-Selbstpruefung faengt.
+        *o = mass.max(PARAM_MASS_MIN).ln();
+    }
+}
+
 /// Margin-Kopf (Ast M), aus dem ONNX gelesen.
 #[derive(Clone, Debug)]
 struct MarginHead {
     /// Bereichswerte k (gefalteter Puffer `margin_k_range`, Form [1, K]).
     k_values: Vec<f32>,
+    /// g2-b51: Form des Hauptausgangs (`Free` = Bestand, K Logits direkt). Die A1-Bloecke
+    /// geben immer K freie Logits aus (entity_towers_net.py baut nur `value_head` um).
+    form: ValueHeadForm,
     /// 1 = Rest-Kopf (x = m_now + k), 0 = Endmargin-Kopf (x = k); gefalteter Puffer
     /// `margin_residual`.
     residual: f32,
@@ -749,6 +869,8 @@ struct OnnxWeights {
     margin_graph: MarginGraph,
     /// Eingangsfassung aus `metadata_props` (g2-b13).
     input_scaling: crate::input_rescale::InputScaling,
+    /// g2-b51: Wert von `mosaic.value_head_param` aus `metadata_props`, `None` ohne Eintrag.
+    value_head_param: Option<String>,
 }
 
 /// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
@@ -922,7 +1044,15 @@ impl OnnxWeights {
         }
         // g2-b13: Eingangsfassung aus demselben Protobuf (`input_rescale.rs`).
         let input_scaling = crate::input_rescale::scaling_from_proto(proto).map_err(|e| format!("{path}: {e}"))?;
-        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph, input_scaling })
+        // g2-b51: Kennung der Kopfform; doppelt = Ladefehler (wie `mosaic.input_rescale`).
+        let mut value_head_param: Option<String> = None;
+        for p in proto.metadata_props.iter().filter(|p| p.key == VALUE_HEAD_PARAM_META_KEY) {
+            if value_head_param.is_some() {
+                return Err(format!("{path}: {VALUE_HEAD_PARAM_META_KEY} doppelt in metadata_props"));
+            }
+            value_head_param = Some(p.value.clone());
+        }
+        Ok(OnnxWeights { named, in_out, bn_eps, attn_scale, margin_graph, input_scaling, value_head_param })
     }
 
     fn vec(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
@@ -989,10 +1119,20 @@ impl MarginHead {
     /// Initializer-Praefix (`""` beim Einzelnetz, `critic.` beim Akteur/Kritiker-ONNX);
     /// die Ausgangsnamen (`margin_logits`, `margin_leaf_logits`) sind Graph-Ausgaenge
     /// und tragen keinen Praefix.
-    fn from_weights(w: &OnnxWeights, prefix: &str, k_bins: usize, shared: usize, value_in: usize) -> Result<MarginHead, String> {
+    ///
+    /// g2-b51: `out_width` ist die Ausgangsbreite von `value_head.2`; bei `Free` gleich K,
+    /// beim parametrischen Kopf die Parameterzahl P, K kommt dann aus den Bereichswerten.
+    fn from_weights(
+        w: &OnnxWeights,
+        prefix: &str,
+        out_width: usize,
+        shared: usize,
+        value_in: usize,
+        form: ValueHeadForm,
+    ) -> Result<MarginHead, String> {
         let g = &w.margin_graph;
         if !g.outputs.iter().any(|o| o == "margin_logits") {
-            return Err(format!("value_head.2: {k_bins} Ausgaenge, aber kein Ausgang `margin_logits` (erwartet 1, 2 oder Margin-Kopf)"));
+            return Err(format!("value_head.2: {out_width} Ausgaenge, aber kein Ausgang `margin_logits` (erwartet 1, 2 oder Margin-Kopf)"));
         }
         let leaf = match g.leaf_is_p {
             Some(true) => MarginLeaf::P,
@@ -1005,8 +1145,26 @@ impl MarginHead {
         if g.k_and_residual.iter().any(|(k, r)| *k != k_values || *r != residual) {
             return Err("Margin-Kopf: uneinheitliche Bereichswerte im Graphen".into());
         }
-        if k_values.len() != k_bins {
-            return Err(format!("Margin-Kopf: {} Bereichswerte, value_head.2 hat {k_bins} Ausgaenge", k_values.len()));
+        let k_bins = k_values.len();
+        match form.n_params() {
+            None => {
+                if k_bins != out_width {
+                    return Err(format!("Margin-Kopf: {k_bins} Bereichswerte, value_head.2 hat {out_width} Ausgaenge"));
+                }
+            }
+            Some(p) => {
+                if out_width != p {
+                    return Err(format!(
+                        "Margin-Kopf {}: value_head.2 hat {out_width} Ausgaenge statt {p} Parameter",
+                        form.as_str()
+                    ));
+                }
+                // torch rechnet ueber `arange(k_min, k_max + 1)`; dieselben Kanten nur bei
+                // lueckenlosen ganzen Bereichswerten.
+                if k_bins < 2 || k_values.iter().enumerate().any(|(i, &k)| k != k_values[0] + i as f32) {
+                    return Err(format!("Margin-Kopf {}: Bereichswerte nicht lueckenlos ganzzahlig", form.as_str()));
+                }
+            }
         }
         if !(residual == 0.0 || residual == 1.0) {
             return Err(format!("Margin-Kopf: Faktor margin_residual {residual} (erwartet 0 oder 1)"));
@@ -1043,7 +1201,57 @@ impl MarginHead {
             (true, true) => true,
             _ => return Err("Margin-Kopf: Ausgang `value_m1` oder `value_m2` allein -- beide oder keiner".into()),
         };
-        Ok(MarginHead { k_values, residual, leaf, round_blocks, moments })
+        Ok(MarginHead { k_values, form, residual, leaf, round_blocks, moments })
+    }
+
+    /// Logits des Hauptausgangs [n][K] aus der Rohausgabe von `value_head.2`: bei `Free`
+    /// unveraendert dieselbe Scheibe (Bestand bitgleich), sonst je Zeile aus den P Parametern
+    /// gerechnet (`parametric_margin_logits`).
+    fn main_logits<'a>(&self, raw: &'a [f32], n: usize) -> std::borrow::Cow<'a, [f32]> {
+        let Some(p) = self.form.n_params() else {
+            return std::borrow::Cow::Borrowed(raw);
+        };
+        let k = self.k_values.len();
+        debug_assert_eq!(raw.len(), n * p);
+        let mut out = vec![0.0f32; n * k];
+        for s in 0..n {
+            parametric_margin_logits(&raw[s * p..(s + 1) * p], self.form, &self.k_values, &mut out[s * k..(s + 1) * k]);
+        }
+        std::borrow::Cow::Owned(out)
+    }
+}
+
+/// g2-b51: Form des Margin-Hauptausgangs aus Metadaten und Graph. `out_width` ist die
+/// Ausgangsbreite von `value_head.2`.
+/// - Kennung `mosaic.value_head_param` vorhanden: massgeblich; sie muss zu einem Graphen mit
+///   `margin_logits` und zur Parameterzahl passen, sonst Ladefehler (Rueckfall auf tract).
+/// - Ohne Kennung (jedes Bestands-ONNX, auch ein g2-b51-Export von vor der Kennung): Graph mit
+///   `margin_logits`, `out_width` 2 oder 3 und gefundenen Bereichswerten K != `out_width` ->
+///   parametrisch nach `out_width` (ein freier Margin-Kopf hat `out_width` == K >= 3). Alles
+///   andere -> `Free`, also exakt der Bestandsweg.
+fn value_head_form(w: &OnnxWeights, out_width: usize) -> Result<ValueHeadForm, String> {
+    let g = &w.margin_graph;
+    let has_margin_out = g.outputs.iter().any(|o| o == "margin_logits");
+    match w.value_head_param.as_deref() {
+        Some(s) => {
+            let form = ValueHeadForm::from_meta(s)
+                .ok_or_else(|| format!("{VALUE_HEAD_PARAM_META_KEY}={s:?} unbekannt (erlaubt logistic, logistic2)"))?;
+            if !has_margin_out {
+                return Err(format!("{VALUE_HEAD_PARAM_META_KEY}={s}, aber kein Ausgang `margin_logits`"));
+            }
+            if form.n_params() != Some(out_width) {
+                return Err(format!("{VALUE_HEAD_PARAM_META_KEY}={s}, aber value_head.2 hat {out_width} Ausgaenge"));
+            }
+            Ok(form)
+        }
+        None => {
+            let k_len = g.k_and_residual.first().map(|(k, _)| k.len());
+            Ok(match (has_margin_out, out_width, k_len) {
+                (true, 2, Some(k)) if k != 2 => ValueHeadForm::Logistic,
+                (true, 3, Some(k)) if k != 3 => ValueHeadForm::Logistic2,
+                _ => ValueHeadForm::Free,
+            })
+        }
     }
 }
 
@@ -1330,10 +1538,15 @@ impl EntityNet {
             (Head2::placeholder(), ValueKind::Tanh, None, Head2::placeholder(), None)
         } else {
             let value = w.head2(&p("value_head"))?;
-            let (value_kind, margin) = match value.l2.n_out {
-                2 => (ValueKind::Wdl, None),
-                1 => (ValueKind::Tanh, None),
-                n => (ValueKind::Margin, Some(MarginHead::from_weights(w, prefix, n, value_feature_width, value.l1.k)?)),
+            // g2-b51: parametrischer Kopf vor der Breiten-Weiche (P = 2 waere sonst WDL).
+            let form = value_head_form(w, value.l2.n_out)?;
+            let (value_kind, margin) = match (form, value.l2.n_out) {
+                (ValueHeadForm::Free, 2) => (ValueKind::Wdl, None),
+                (ValueHeadForm::Free, 1) => (ValueKind::Tanh, None),
+                (form, n) => (
+                    ValueKind::Margin,
+                    Some(MarginHead::from_weights(w, prefix, n, value_feature_width, value.l1.k, form)?),
+                ),
             };
             let points = w.head2(&p("points_head"))?;
             if points.l2.n_out != 1 {
@@ -1406,6 +1619,11 @@ impl EntityNet {
     /// `true` beim Margin-Kopf (Ast M).
     pub fn has_margin_head(&self) -> bool {
         self.margin.is_some()
+    }
+
+    /// g2-b51: Form des Margin-Hauptausgangs (`None` ohne Margin-Kopf).
+    pub fn value_head_form(&self) -> Option<ValueHeadForm> {
+        self.margin.as_ref().map(|m| m.form)
     }
 
     /// `true`, wenn der Margin-Kopf Rundenbloecke traegt (A1).
@@ -1481,13 +1699,18 @@ impl EntityNet {
         match &self.margin {
             None => base,
             Some(m) => format!(
-                "{base} margin(K={} k={}..{} {} blatt={:?} rundenbloecke={})",
+                "{base} margin(K={} k={}..{} {} blatt={:?} rundenbloecke={}{})",
                 m.k_values.len(),
                 m.k_values.first().copied().unwrap_or(0.0),
                 m.k_values.last().copied().unwrap_or(0.0),
                 if m.residual != 0.0 { "rest" } else { "end" },
                 m.leaf,
-                m.round_blocks.is_some()
+                m.round_blocks.is_some(),
+                // g2-b51: nur beim parametrischen Kopf ein Zusatz (Bestand unveraendert).
+                match m.form {
+                    ValueHeadForm::Free => String::new(),
+                    f => format!(" kopf={}", f.as_str()),
+                }
             ),
         }
     }
@@ -1527,7 +1750,10 @@ impl EntityNet {
         let v_raw = head(&self.value);
         let p_raw = head(&self.points);
         let o_raw = self.opp_points.as_ref().map(head);
-        let margin = self.margin.as_ref().map(|m| self.margin_forward(m, &shared, self.fusion3.n_out, &v_raw, flats));
+        let margin = self
+            .margin
+            .as_ref()
+            .map(|m| self.margin_forward(m, &shared, self.fusion3.n_out, &m.main_logits(&v_raw, n), flats));
         (0..n)
             .map(|s| {
                 let (value, margin_s) = match self.value_kind {
@@ -1578,7 +1804,7 @@ impl EntityNet {
         let margin = self
             .margin
             .as_ref()
-            .map(|m| self.margin_forward(m, &value_shared, vt.fusion3.n_out, &v_raw, flats));
+            .map(|m| self.margin_forward(m, &value_shared, vt.fusion3.n_out, &m.main_logits(&v_raw, n), flats));
         (0..n)
             .map(|s| {
                 let (value, margin_s) = match self.value_kind {
@@ -2022,6 +2248,7 @@ mod tests {
         t.value_kind = ValueKind::Margin;
         t.margin = Some(MarginHead {
             k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
+            form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::P,
             round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
@@ -2478,6 +2705,7 @@ mod tests {
         t.value_kind = ValueKind::Margin;
         t.margin = Some(MarginHead {
             k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
+            form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::Eu,
             round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
@@ -2507,5 +2735,258 @@ mod tests {
         let t = towers_from(&single, 0x70e5_0202, 5, 1);
         let actor = as_policy_only(synthetic_entity_net(0x70e5_0203));
         assert!(EntityNet::combine_actor_critic(actor, without_policy(t)).is_err());
+    }
+
+    // ── Parametrischer Wertkopf (g2-b51, par.5e) ────────────────────────────
+
+    /// Referenzfaelle (Name, Parameter, k_min, k_max, Logits f32-Ref, Logits f64-Ref). Erzeugt mit
+    /// einem numpy-Skript ohne Wheel: f32-Ref in der Operationsreihenfolge von
+    /// `ParametricMarginLogits.forward`, f64-Ref direkt aus Verteilungs- bzw.
+    /// Ueberlebensfunktion der (zweiteiligen) Logistik. Abdeckung: Startwert (mu 0,
+    /// s = 20,8 sqrt(3)/pi), schmale Skala neben der Mitte, Skala am Boden 0,1 mit Gipfel im
+    /// Bereich bzw. auf einer Kante, Skala 1000 (softplus-Schwelle), Lage weit jenseits beider
+    /// Raender (Randbereiche offen, Rest an der Massen-Untergrenze), zweiteilig schief, zweiteilig
+    /// mit Boden-Skala links und Riesen-Skala rechts, zweiteilig jenseits des Rands, K = 111.
+    #[allow(clippy::type_complexity)]
+    const PARAM_HEAD_CASES: &[(&str, &[f32], i32, i32, &[f32], &[f32])] = &[
+        ("logistic_start", &[0.0000000e+00, 1.1367629e+01], -5, 5, &[-9.0847731e-01, -3.8562326e+00, -3.8430338e+00, -3.8335726e+00, -3.8278811e+00, -3.8259842e+00, -3.8278811e+00, -3.8335726e+00, -3.8430338e+00, -3.8562326e+00, -9.0847731e-01], &[-9.0847725e-01, -3.8562316e+00, -3.8430348e+00, -3.8335730e+00, -3.8278815e+00, -3.8259820e+00, -3.8278815e+00, -3.8335730e+00, -3.8430348e+00, -3.8562316e+00, -9.0847725e-01]),
+        ("logistic_narrow_offcenter", &[3.7000000e+00, -1.0000000e+00], -5, 5, &[-1.9842150e+01, -1.7515524e+01, -1.5095750e+01, -1.2675978e+01, -1.0256242e+01, -7.8368988e+00, -5.4219494e+00, -3.0551100e+00, -1.1106369e+00, -7.0811170e-01, -2.0706177e+00], &[-1.9842149e+01, -1.7515523e+01, -1.5095749e+01, -1.2675978e+01, -1.0256242e+01, -7.8368982e+00, -5.4219491e+00, -3.0551099e+00, -1.1106368e+00, -7.0811166e-01, -2.0706177e+00]),
+        ("logistic_tiny_scale_straddle", &[2.3000000e+00, -3.0000000e+01], -5, 5, &[-6.8000000e+01, -5.8000046e+01, -4.8000046e+01, -3.8000046e+01, -2.8000046e+01, -1.8000046e+01, -8.0003805e+00, -1.2730873e-01, -2.1269801e+00, -1.2000051e+01, -2.2000000e+01], &[-6.8000000e+01, -5.8000045e+01, -4.8000045e+01, -3.8000045e+01, -2.8000045e+01, -1.8000045e+01, -8.0003808e+00, -1.2730882e-01, -2.1269796e+00, -1.2000052e+01, -2.2000000e+01]),
+        ("logistic_tiny_scale_on_edge", &[5.0000000e-01, -3.0000000e+01], -5, 5, &[-5.0000000e+01, -4.0000046e+01, -3.0000046e+01, -2.0000046e+01, -1.0000091e+01, -6.9323796e-01, -6.9323796e-01, -1.0000091e+01, -2.0000046e+01, -3.0000046e+01, -4.0000000e+01], &[-5.0000000e+01, -4.0000045e+01, -3.0000045e+01, -2.0000045e+01, -1.0000091e+01, -6.9323798e-01, -6.9323798e-01, -1.0000091e+01, -2.0000045e+01, -3.0000045e+01, -4.0000000e+01]),
+        ("logistic_huge_scale", &[-2.0000000e+01, 1.0000000e+03], -5, 5, &[-6.8542796e-01, -8.2941217e+00, -8.2944803e+00, -8.2942410e+00, -8.2940025e+00, -8.2943602e+00, -8.2944803e+00, -8.2941217e+00, -8.2941217e+00, -8.2944803e+00, -7.0547098e-01], &[-6.8542798e-01, -8.2942136e+00, -8.2942219e+00, -8.2942306e+00, -8.2942399e+00, -8.2942496e+00, -8.2942599e+00, -8.2942706e+00, -8.2942819e+00, -8.2942936e+00, -7.0547097e-01]),
+        ("logistic_mu_far_right", &[8.0000000e+01, 3.0000000e-01], -5, 5, &[-6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, 0.0000000e+00], &[-6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, 0.0000000e+00]),
+        ("logistic_mu_far_left", &[-2.0000000e+02, 2.0000000e+00], -5, 5, &[0.0000000e+00, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01], &[0.0000000e+00, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01, -6.9077553e+01]),
+        ("logistic2_skewed", &[-4.2000000e+00, 5.0000000e-01, 3.0000000e+00], -5, 5, &[-1.5183797e+00, -2.1384292e+00, -2.1715853e+00, -2.2546532e+00, -2.3821597e+00, -2.5488887e+00, -2.7489152e+00, -2.9762836e+00, -3.2254956e+00, -3.4917705e+00, -2.4246922e+00], &[-1.5183796e+00, -2.1384294e+00, -2.1715853e+00, -2.2546532e+00, -2.3821600e+00, -2.5488886e+00, -2.7489148e+00, -2.9762839e+00, -3.2254951e+00, -3.4917713e+00, -2.4246918e+00]),
+        ("logistic2_tiny_left_huge_right", &[1.2000000e+00, -4.0000000e+01, 5.0000000e+01], -5, 5, &[-6.2525448e+01, -5.2525494e+01, -4.2525497e+01, -3.2525497e+01, -2.2525497e+01, -1.2526410e+01, -5.3030500e+00, -4.6092443e+00, -4.6094837e+00, -4.6099448e+00, -3.5470393e-02], &[-6.2525453e+01, -5.2525498e+01, -4.2525498e+01, -3.2525498e+01, -2.2525498e+01, -1.2526410e+01, -5.3030403e+00, -4.6092342e+00, -4.6094932e+00, -4.6099513e+00, -3.5470381e-02]),
+        ("logistic2_mu_far_right", &[6.0000000e+01, 1.0000000e+00, -2.0000000e+00], -5, 5, &[-4.5094868e+01, -4.5066200e+01, -4.4358624e+01, -4.3651031e+01, -4.2943459e+01, -4.2235870e+01, -4.1528286e+01, -4.0820705e+01, -4.0113121e+01, -3.9405537e+01, 0.0000000e+00], &[-4.5094870e+01, -4.5066204e+01, -4.4358621e+01, -4.3651038e+01, -4.2943455e+01, -4.2235872e+01, -4.1528289e+01, -4.0820706e+01, -4.0113123e+01, -3.9405540e+01, 0.0000000e+00]),
+        ("logistic2_k111", &[7.3000000e+00, 2.0000000e+00, 2.6000000e+00], -55, 55, &[-2.7866619e+01, -2.8434330e+01, -2.7985281e+01, -2.7536232e+01, -2.7087183e+01, -2.6638134e+01, -2.6189083e+01, -2.5740036e+01, -2.5290987e+01, -2.4841938e+01, -2.4392887e+01, -2.3943840e+01, -2.3494785e+01, -2.3045740e+01, -2.2596691e+01, -2.2147642e+01, -2.1698593e+01, -2.1249544e+01, -2.0800495e+01, -2.0351446e+01, -1.9902397e+01, -1.9453348e+01, -1.9004297e+01, -1.8555250e+01, -1.8106201e+01, -1.7657146e+01, -1.7208101e+01, -1.6759054e+01, -1.6310001e+01, -1.5860954e+01, -1.5411905e+01, -1.4962857e+01, -1.4513809e+01, -1.4064761e+01, -1.3615715e+01, -1.3166667e+01, -1.2717625e+01, -1.2268584e+01, -1.1819550e+01, -1.1370521e+01, -1.0921506e+01, -1.0472506e+01, -1.0023540e+01, -9.5746183e+00, -9.1257696e+00, -8.6770344e+00, -8.2284765e+00, -7.7801976e+00, -7.3323522e+00, -6.8851886e+00, -6.4390922e+00, -5.9946580e+00, -5.5528173e+00, -5.1150098e+00, -4.6834412e+00, -4.2614632e+00, -3.8540745e+00, -3.4685318e+00, -3.1149495e+00, -2.8065817e+00, -2.5592682e+00, -2.3894925e+00, -2.3109176e+00, -2.3207829e+00, -2.3969028e+00, -2.5317676e+00, -2.7181551e+00, -2.9474857e+00, -3.2111104e+00, -3.5011847e+00, -3.8111162e+00, -4.1356487e+00, -4.4707594e+00, -4.8134465e+00, -5.1615181e+00, -5.5133934e+00, -5.8679476e+00, -6.2243800e+00, -6.5821271e+00, -6.9407964e+00, -7.3001094e+00, -7.6598706e+00, -8.0199442e+00, -8.3802376e+00, -8.7406826e+00, -9.1012363e+00, -9.4618587e+00, -9.8225365e+00, -1.0183253e+01, -1.0543989e+01, -1.0904746e+01, -1.1265517e+01, -1.1626291e+01, -1.1987074e+01, -1.2347864e+01, -1.2708652e+01, -1.3069443e+01, -1.3430240e+01, -1.3791031e+01, -1.4151826e+01, -1.4512622e+01, -1.4873421e+01, -1.5234213e+01, -1.5595011e+01, -1.5955809e+01, -1.6316603e+01, -1.6677399e+01, -1.7038197e+01, -1.7398994e+01, -1.7759792e+01, -1.6926165e+01], &[-2.7866616e+01, -2.8434327e+01, -2.7985278e+01, -2.7536229e+01, -2.7087179e+01, -2.6638130e+01, -2.6189081e+01, -2.5740032e+01, -2.5290983e+01, -2.4841934e+01, -2.4392885e+01, -2.3943836e+01, -2.3494787e+01, -2.3045738e+01, -2.2596689e+01, -2.2147639e+01, -2.1698590e+01, -2.1249541e+01, -2.0800492e+01, -2.0351443e+01, -1.9902394e+01, -1.9453345e+01, -1.9004296e+01, -1.8555247e+01, -1.8106198e+01, -1.7657149e+01, -1.7208100e+01, -1.6759051e+01, -1.6310002e+01, -1.5860953e+01, -1.5411904e+01, -1.4962856e+01, -1.4513807e+01, -1.4064760e+01, -1.3615713e+01, -1.3166667e+01, -1.2717624e+01, -1.2268583e+01, -1.1819548e+01, -1.1370520e+01, -1.0921504e+01, -1.0472507e+01, -1.0023539e+01, -9.5746180e+00, -9.1257691e+00, -8.6770336e+00, -8.2284757e+00, -7.7801959e+00, -7.3323516e+00, -6.8851887e+00, -6.4390911e+00, -5.9946574e+00, -5.5528174e+00, -5.1150092e+00, -4.6834406e+00, -4.2614628e+00, -3.8540741e+00, -3.4685318e+00, -3.1149496e+00, -2.8065813e+00, -2.5592684e+00, -2.3894928e+00, -2.3109173e+00, -2.3207829e+00, -2.3969029e+00, -2.5317682e+00, -2.7181544e+00, -2.9474858e+00, -3.2111104e+00, -3.5011852e+00, -3.8111158e+00, -4.1356491e+00, -4.4707594e+00, -4.8134464e+00, -5.1615177e+00, -5.5133936e+00, -5.8679471e+00, -6.2243795e+00, -6.5821280e+00, -6.9407968e+00, -7.3001087e+00, -7.6598696e+00, -8.0199439e+00, -8.3802368e+00, -8.7406822e+00, -9.1012339e+00, -9.4618598e+00, -9.8225374e+00, -1.0183251e+01, -1.0543990e+01, -1.0904746e+01, -1.1265515e+01, -1.1626292e+01, -1.1987074e+01, -1.2347862e+01, -1.2708652e+01, -1.3069443e+01, -1.3430237e+01, -1.3791031e+01, -1.4151826e+01, -1.4512622e+01, -1.4873418e+01, -1.5234214e+01, -1.5595010e+01, -1.5955806e+01, -1.6316603e+01, -1.6677399e+01, -1.7038196e+01, -1.7398992e+01, -1.7759789e+01, -1.6926164e+01]),
+    ];
+
+    #[test]
+    fn parametric_margin_logits_match_reference() {
+        for &(name, params, kmin, kmax, want32, want64) in PARAM_HEAD_CASES {
+            let form = if params.len() == 2 { ValueHeadForm::Logistic } else { ValueHeadForm::Logistic2 };
+            let k: Vec<f32> = (kmin..=kmax).map(|v| v as f32).collect();
+            assert_eq!(k.len(), want32.len(), "{name}");
+            let mut got = vec![0.0f32; k.len()];
+            parametric_margin_logits(params, form, &k, &mut got);
+            // Skala 1000: Differenzen naher Sigmoidwerte in f32 (f32- gegen f64-Ref 2,6e-4).
+            let s_max = params[1..].iter().map(|&r| softplus_torch(r) + PARAM_SCALE_MIN).fold(0.0f32, f32::max);
+            let tol = if s_max > 100.0 { 1e-3 } else { 5e-5 };
+            for i in 0..k.len() {
+                assert!(got[i].is_finite(), "{name} k={}: {}", k[i], got[i]);
+                assert!((got[i] - want32[i]).abs() <= tol, "{name} k={}: {} gegen f32-Ref {}", k[i], got[i], want32[i]);
+                assert!((got[i] - want64[i]).abs() <= tol, "{name} k={}: {} gegen f64-Ref {}", k[i], got[i], want64[i]);
+                assert!(got[i] >= PARAM_MASS_MIN.ln() - 1e-4, "{name}: unter der Massen-Untergrenze");
+            }
+            // Massen summieren zu 1 (offene Raender).
+            let sum: f64 = got.iter().map(|&v| (v as f64).exp()).sum();
+            assert!((sum - 1.0).abs() < 1e-5, "{name}: Summe {sum}");
+        }
+    }
+
+    /// Randbereiche: Lage weit rechts -> oberster Bereich traegt alles (Logit 0), Lage weit
+    /// links -> unterster; symmetrische Logistik um eine Bereichsmitte ist spiegelsymmetrisch;
+    /// zweiteilig mit gleichen Skalen ist bitgleich zur symmetrischen.
+    #[test]
+    fn parametric_margin_logits_edges_and_symmetry() {
+        let k: Vec<f32> = (-5..=5).map(|v| v as f32).collect();
+        let mut o = vec![0.0f32; 11];
+        parametric_margin_logits(&[1e4, 0.0], ValueHeadForm::Logistic, &k, &mut o);
+        assert_eq!(o[10], 0.0);
+        assert!(o[..10].iter().all(|&v| v == PARAM_MASS_MIN.ln()), "{o:?}");
+        parametric_margin_logits(&[-1e4, 0.0], ValueHeadForm::Logistic, &k, &mut o);
+        assert_eq!(o[0], 0.0);
+        assert!(o[1..].iter().all(|&v| v == PARAM_MASS_MIN.ln()), "{o:?}");
+        parametric_margin_logits(&[0.0, 1.3], ValueHeadForm::Logistic, &k, &mut o);
+        for i in 0..11 {
+            assert!((o[i] - o[10 - i]).abs() < 1e-6, "Spiegel {i}: {} {}", o[i], o[10 - i]);
+        }
+        let mut o2 = vec![0.0f32; 11];
+        parametric_margin_logits(&[0.7, 1.3, 1.3], ValueHeadForm::Logistic2, &k, &mut o2);
+        parametric_margin_logits(&[0.7, 1.3], ValueHeadForm::Logistic, &k, &mut o);
+        assert_eq!(o, o2);
+        // Schiefe: groessere rechte Skala -> mehr Masse rechts der Lage.
+        parametric_margin_logits(&[0.0, 0.0, 3.0], ValueHeadForm::Logistic2, &k, &mut o2);
+        let right: f32 = o2[6..].iter().map(|v| v.exp()).sum();
+        let left: f32 = o2[..5].iter().map(|v| v.exp()).sum();
+        assert!(right > left, "rechts {right} links {left}");
+        // Extreme Rohwerte bleiben endlich.
+        for raw in [-1e6f32, -80.0, 0.0, 19.9, 20.1, 1e6] {
+            parametric_margin_logits(&[0.3, raw, -raw], ValueHeadForm::Logistic2, &k, &mut o2);
+            assert!(o2.iter().all(|v| v.is_finite()), "roh {raw}: {o2:?}");
+        }
+    }
+
+    /// Tuerme-Netz mit parametrischem Margin-Kopf: der Hauptausgang ist exakt das, was ein
+    /// freier Kopf mit den GERECHNETEN Logits ausgaebe (Wertgroessen und value bitgleich), die
+    /// A1-Bloecke bleiben freie Logits; ein freier Kopf rechnet bitgleich wie vor dem Umbau
+    /// (`main_logits` gibt dieselbe Scheibe zurueck).
+    #[test]
+    fn towers_parametric_head_feeds_unchanged_margin_path() {
+        let flat_in = 150;
+        let single = synthetic_entity_net_with_flat(0x70e5_0301, flat_in);
+        let k_values: Vec<f32> = (-5..=5).map(|v| v as f32).collect();
+        let rounds = [1u32, 2, 3, 4, 5, 0];
+        let (planes, flats) = towers_rows(0x70e5_0305, rounds.len(), flat_in, &rounds);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        for (form, p) in [(ValueHeadForm::Logistic, 2usize), (ValueHeadForm::Logistic2, 3)] {
+            for with_blocks in [false, true] {
+                let mut t = towers_from(&single, 0x70e5_0302, 5, p);
+                let mut s = 0x70e5_0303u64;
+                t.value_kind = ValueKind::Margin;
+                t.margin = Some(MarginHead {
+                    k_values: k_values.clone(),
+                    form,
+                    residual: 1.0,
+                    leaf: MarginLeaf::P,
+                    round_blocks: with_blocks
+                        .then(|| (0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_values.len())).collect()),
+                    moments: true,
+                });
+                assert!(t.describe().contains(&format!("kopf={}", form.as_str())), "{}", t.describe());
+                assert_eq!(t.value_head_form(), Some(form));
+                let got = t.forward(&pr, &fr);
+                // Referenz: Parameter von Hand, Logits gerechnet, durch den FREIEN Margin-Weg.
+                let vt = t.value_tower.clone().unwrap();
+                let n = pr.len();
+                let base = t.base_features(&pr, &fr);
+                let vs = fusion_forward(&vt.fusion0, &vt.fusion3, &base, n);
+                let mut a = vec![0.0f32; n * t.value.l1.n_out];
+                t.value.l1.forward(&vs, n, &mut a, Act::Relu);
+                let mut raw = vec![0.0f32; n * p];
+                t.value.l2.forward(&a, n, &mut raw, Act::None);
+                let mut logits = vec![0.0f32; n * k_values.len()];
+                for r in 0..n {
+                    parametric_margin_logits(&raw[r * p..(r + 1) * p], form, &k_values, &mut logits[r * 11..(r + 1) * 11]);
+                }
+                let mut free = t.clone();
+                free.margin.as_mut().unwrap().form = ValueHeadForm::Free;
+                assert!(!free.describe().contains("kopf="), "{}", free.describe());
+                let want = free.margin_forward(free.margin.as_ref().unwrap(), &vs, vt.fusion3.n_out, &logits, &fr);
+                for i in 0..n {
+                    let (v, mv) = want[i];
+                    assert_eq!(got[i].margin, Some(mv), "{form:?} Bloecke={with_blocks} Zeile {i}");
+                    assert_eq!(got[i].value.to_bits(), v.to_bits(), "{form:?} Zeile {i}");
+                    let b = if with_blocks && (1..=4).contains(&rounds[i]) { Some(rounds[i] as u8) } else { None };
+                    assert_eq!(mv.round_block, b);
+                }
+                // Batch und Einzelzeile.
+                let one = t.forward(&pr[4..5], &fr[4..5]);
+                assert!((one[0].value - got[4].value).abs() < 1e-5);
+            }
+        }
+        // Freier Kopf: `main_logits` ist dieselbe Scheibe (Bestand bitgleich).
+        let m = MarginHead {
+            k_values: k_values.clone(),
+            form: ValueHeadForm::Free,
+            residual: 1.0,
+            leaf: MarginLeaf::P,
+            round_blocks: None,
+            moments: false,
+        };
+        let raw: Vec<f32> = (0..22).map(|i| i as f32 * 0.37 - 3.0).collect();
+        match m.main_logits(&raw, 2) {
+            std::borrow::Cow::Borrowed(b) => assert!(std::ptr::eq(b, raw.as_slice())),
+            std::borrow::Cow::Owned(_) => panic!("freier Kopf kopiert/rechnet die Logits"),
+        }
+    }
+
+    fn weights_for_form_test(outputs: &[&str], k_len: Option<usize>, meta: Option<&str>) -> OnnxWeights {
+        OnnxWeights {
+            named: HashMap::new(),
+            in_out: HashMap::new(),
+            bn_eps: HashMap::new(),
+            attn_scale: None,
+            margin_graph: MarginGraph {
+                k_and_residual: k_len.map(|k| vec![((0..k).map(|v| v as f32).collect(), 1.0)]).unwrap_or_default(),
+                leaf_is_p: Some(true),
+                outputs: outputs.iter().map(|s| s.to_string()).collect(),
+            },
+            input_scaling: crate::input_rescale::InputScaling::Legacy,
+            value_head_param: meta.map(|s| s.to_string()),
+        }
+    }
+
+    /// Erkennung der Kopfform: Bestand (WDL, tanh, freier Margin-Kopf, auch K = 2/3) bleibt
+    /// `Free`; Kennung massgeblich und gegen den Graphen geprueft; ohne Kennung parametrisch
+    /// nur bei `margin_logits` und Parameterzahl != K.
+    #[test]
+    fn value_head_form_detection() {
+        let margin = ["policy", "value", "points", "margin_logits", "value_p", "value_eu"];
+        let wdl = ["policy", "value", "points"];
+        let f = |o: &[&str], k: Option<usize>, meta: Option<&str>, n: usize| value_head_form(&weights_for_form_test(o, k, meta), n);
+        // Bestand ohne Kennung.
+        assert_eq!(f(&wdl, None, None, 2), Ok(ValueHeadForm::Free));
+        assert_eq!(f(&wdl, None, None, 1), Ok(ValueHeadForm::Free));
+        assert_eq!(f(&margin, Some(111), None, 111), Ok(ValueHeadForm::Free));
+        assert_eq!(f(&margin, Some(3), None, 3), Ok(ValueHeadForm::Free));
+        assert_eq!(f(&margin, None, None, 2), Ok(ValueHeadForm::Free));
+        // g2-b51 ohne Kennung (Export von vor der Kennung).
+        assert_eq!(f(&margin, Some(111), None, 2), Ok(ValueHeadForm::Logistic));
+        assert_eq!(f(&margin, Some(111), None, 3), Ok(ValueHeadForm::Logistic2));
+        // Mit Kennung.
+        assert_eq!(f(&margin, Some(111), Some("logistic"), 2), Ok(ValueHeadForm::Logistic));
+        assert_eq!(f(&margin, Some(111), Some("logistic2"), 3), Ok(ValueHeadForm::Logistic2));
+        assert!(f(&margin, Some(111), Some("logistic"), 3).is_err());
+        assert!(f(&margin, Some(111), Some("logistic2"), 111).is_err());
+        assert!(f(&margin, Some(111), Some("gauss"), 2).is_err());
+        assert!(f(&wdl, None, Some("logistic"), 2).is_err());
+    }
+
+    /// Optionaler End-zu-End-Test an einem exportierten Mini-g2-b51-ONNX (Pfad in
+    /// `TEST_B51_MINI_ONNX`): Laden erzwungen nativ, also MIT der Lade-Selbstpruefung gegen
+    /// tract (net.rs `build_entity_native`, Toleranz ENTITY_NATIVE_SELFCHECK_TOL), und die
+    /// native Beschreibung nennt die Kopfform. Ohne Variable ohne Aussage.
+    #[test]
+    #[ignore]
+    fn parametric_head_onnx_loads_native_with_selfcheck() {
+        let Ok(path) = std::env::var("TEST_B51_MINI_ONNX") else {
+            eprintln!("TEST_B51_MINI_ONNX nicht gesetzt -- uebersprungen");
+            return;
+        };
+        let want = std::env::var("TEST_B51_MINI_FORM").unwrap_or_else(|_| "logistic".into());
+        let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
+        let nat = net.native().expect("nativ");
+        let desc = nat.describe();
+        assert!(desc.contains(&format!("kopf={want}")), "{desc}");
+        // Zusaetzlich zur Selbstpruefung (deren Zufallszeilen haben |m_now| bis 100, der Wert
+        // ist dort meist gesaettigt): value/value_p/value_eu gegen tract auf 10 Zeilen mit
+        // Runden 1..5 und verbuchter Margin m_now = -5..4 (Punktefelder fest gesetzt).
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        let src = crate::features::NUM_PLANES_VALUES;
+        let mut seed = 0x0b51_0001u64;
+        let rows: Vec<Vec<f32>> = (0..10)
+            .map(|i| {
+                let mut r: Vec<f32> = (0..src + flat).map(|_| 0.5 + 0.5 * rnd(&mut seed)).collect();
+                r[src + MARGIN_FLAT_ROUND_INDEX] = (1 + i % 5) as f32 / MARGIN_FLAT_ROUND_SCALE;
+                r[src + MARGIN_FLAT_EGO_SCORE_INDEX] = 0.30;
+                r[src + MARGIN_FLAT_OPP_SCORE_INDEX] = 0.30 - (i as f32 - 5.0) / MARGIN_FLAT_SCORE_SCALE;
+                r
+            })
+            .collect();
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let (mut worst, mut unsaturated) = (0.0f32, 0usize);
+        for chunk in refs.chunks(5) {
+            let want = crate::net::tract_named_outputs_for_test(&path, chunk).expect("tract");
+            let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+            let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).expect(n);
+            let fields: [(&str, Vec<f32>); 3] = [
+                ("value", got.iter().map(|o| o.value).collect()),
+                ("value_p", got.iter().map(|o| o.margin.unwrap().value_p).collect()),
+                ("value_eu", got.iter().map(|o| o.margin.unwrap().value_eu).collect()),
+            ];
+            for (field, native) in fields {
+                for (a, b) in get(field).iter().zip(native.iter()) {
+                    assert!((a - b).abs() <= 1e-3, "{field}: tract {a} nativ {b}");
+                    worst = worst.max((a - b).abs());
+                }
+            }
+            unsaturated += got.iter().filter(|o| (0.01..0.99).contains(&o.margin.unwrap().value_p)).count();
+        }
+        eprintln!("max. Abweichung value/value_p/value_eu nativ gegen tract: {worst:.2e}, ungesaettigt {unsaturated}/10");
+        assert!(unsaturated > 0, "alle Zeilen gesaettigt -- Vergleich ohne Aussage");
+        eprintln!("{desc}");
     }
 }

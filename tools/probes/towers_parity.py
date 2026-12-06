@@ -28,6 +28,11 @@ Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
    gegen PyTorch verglichen, RELATIV `|a - b| / max(1, |a|)` (Punkte^2 bis in die Tausende).
    Nativ stehen die Momente nicht in `entity_native_eval_json`; dort prueft sie die
    Lade-Selbstpruefung gegen tract (`net.rs` `max_abs_diff_rows`), die bei jedem Stueck laeuft.
+3b. g2-b51 (par.5e, parametrischer Wertkopf): die 111 Logits rechnen Graph (tract) und native
+   Inferenz aus 2 bzw. 3 Parametern; geprueft ueber value/value_p/value_eu wie bei Punkt 1/3,
+   dazu muss die native Beschreibung `kopf=<logistic|logistic2>` tragen (beim freien Kopf
+   keinen solchen Zusatz). Ein Export ohne Kennung `mosaic.value_head_param` wird nativ am
+   Graphen erkannt (entity_infer.rs `value_head_form`).
 4. Das ONNX traegt keinen Ausgang `opp_points` (tract: `detect_opp_head` None) -- geprueft an
    den Ausgangsnamen der .sources.json des Exports.
 
@@ -283,7 +288,13 @@ def main() -> None:
     except Exception as e:  # noqa: BLE001 -- Ablehnung/Ladefehler: Meldung ins Artefakt, Punkt 3 gerissen
         native = {"geladen": False, "beschreibung": None, "fehler": [str(e)[:400]],
                   "pruefungen": {}, "a1_bloecke": None}
-    native_ok = (native["geladen"] and not native["fehler"]
+    # g2-b51 (par.5e): parametrischer Wertkopf. Die native Beschreibung muss die Kopfform nennen
+    # (`kopf=<mode>`, engine/src/entity_infer.rs `describe`); beim freien Kopf darf sie keine
+    # nennen. Die Logits selbst prueft value/value_p/value_eu oben (nativ und tract gegen torch).
+    head_param = getattr(model, "value_head_param", None)
+    desc = native["beschreibung"] or ""
+    head_form_ok = (f"kopf={head_param}" in desc) if head_param else ("kopf=" not in desc)
+    native_ok = (native["geladen"] and not native["fehler"] and head_form_ok
                  and (native["beschreibung"] or "").startswith("Tuerme[")
                  and "opp=false" in (native["beschreibung"] or "")
                  and all(v <= TOLERANCE for v in native["pruefungen"].values())
@@ -303,6 +314,7 @@ def main() -> None:
         print(f"  {k}: {v:.3e} {'ok' if v <= TOLERANCE else 'GERISSEN'}", flush=True)
     if native["a1_bloecke"]:
         print(f"  A1-Bloecke nativ: {json.dumps(native['a1_bloecke'])}", flush=True)
+    print(f"  Kopfform: {head_param or 'frei'}, nativ erkannt: {head_form_ok}", flush=True)
     print(f"  native Inferenz: {'ok' if native_ok else 'GERISSEN'} ({native['beschreibung']})", flush=True)
     for e in native["fehler"]:
         print(f"  FEHLER nativ: {e}", flush=True)
@@ -315,6 +327,9 @@ def main() -> None:
         "onnx": onnx,
         "ausgaenge": out_names,
         "wert_fusion_breite": int(model.value_width),
+        # g2-b51: Kopfform aus dem Checkpoint (None = freie Logits) und ob nativ erkannt.
+        "value_head_param": head_param,
+        "kopfform_nativ_erkannt": bool(head_form_ok),
         "inferenzpfad": "Punkte 1/2 tract (mosaic_rust.onnx_eval, MOSAIC_ENTITY_NATIVE nicht 1); Punkt 3 nativ "
                         "(mosaic_rust.entity_native_eval_json, erzwungen, Batch 1 je Zeile)",
         "zustaende": {"n": int(feats.shape[0]), "phasen": phases,

@@ -55,6 +55,30 @@ from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
 
 # Praefix aller Initializer im Export; darf nicht leer sein (siehe Modulkopf).
 EXPORT_PREFIX = "towers"
+# g2-b51 (par.5e): Kennung der Kopfform in `ModelProto.metadata_props`; Lesestelle
+# engine/src/entity_infer.rs `VALUE_HEAD_PARAM_META_KEY` / `value_head_form`. Der Puffer
+# `value_head.3.param_mode` erreicht das ONNX nicht (im Graphen ungenutzt).
+VALUE_HEAD_PARAM_META_KEY = "mosaic.value_head_param"
+
+
+def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
+    """g2-b51: Eintrag `mosaic.value_head_param` = "logistic" / "logistic2", NUR beim
+    parametrischen Wertkopf (`model.value_head_param`). Ohne ihn NICHTS (Bestands-ONNX bleiben
+    byte-gleich). Gibt zurueck, ob geschrieben wurde."""
+    mode = getattr(model, "value_head_param", None)
+    if mode is None:
+        return False
+    import onnx  # nur fuer g2-b51-Netze gebraucht
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == VALUE_HEAD_PARAM_META_KEY for p in proto.metadata_props):
+        # Rust bricht bei doppeltem Schluessel ab; torch schreibt ihn nie, also Abbruch.
+        raise PartialLoadError(f"{onnx_path.name}: {VALUE_HEAD_PARAM_META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = VALUE_HEAD_PARAM_META_KEY
+    entry.value = str(mode)
+    onnx.save(proto, str(onnx_path))
+    print(f"   metadata_props {VALUE_HEAD_PARAM_META_KEY}={mode} geschrieben (g2-b51)", flush=True)
+    return True
 
 
 class TowersExportWrapper(torch.nn.Module):
@@ -152,6 +176,7 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
     out = _export_2d_graph(out_version, wrapper, hp["planes_channels"], hp["d_model"],
                            hp["entity_layers"], model.input_size, model.flat_branch[0].out_features,
                            opset)
+    head_param_written = write_value_head_param_metadata(out, model)
     print(f"   (Bauform towers, g2-b35: Initializer unter '{EXPORT_PREFIX}.*', Inferenz nur tract)",
           flush=True)
     sources = {
@@ -168,6 +193,8 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
     }
     if margin_moments:  # nur mit Schalter, die Herkunftsdatei des Bestands bleibt gleich
         sources["margin_moments"] = "value_m1 = E[x], value_m2 = E[x^2] (par.5d)"
+    if head_param_written:  # nur g2-b51, die Herkunftsdatei des Bestands bleibt gleich
+        sources["value_head_param"] = str(model.value_head_param)
     side = out.with_name(out.name + ".sources.json")
     side.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Herkunft: {side}", flush=True)
