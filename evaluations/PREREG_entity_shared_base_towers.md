@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); offen: Wert-Turm-Arme g2-b42, g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); offen: Wert-Turm-Arme g2-b42, g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (vorgezogen, mit kleiner Lernrate) und g2-b52 (weiches Ziel plus kleine Lernrate), beide mit Arena auch ohne Brier-Vorsprung (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -982,6 +982,36 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
   g2-b47-Reihe, weil sie die Netz-Dateien bei jedem Schritt neu laedt.
 - **Kennung:** g2-b51 war am 2026-12-05 frei (`git grep` ueber `evaluations/`, `docs/`, `models/`, `tools/`;
   `g1-b51` ist eine andere Generation).
+- **AENDERUNG vor dem ersten Lauf (Nutzer 2026-12-06: *"Zieh g2-b51 vor, dann b52"*; *"Lass g2 b42b noch laufen,
+  dann koennen wir die Stufe festlegen"*).** Anlass: g2-b42a (Lernrate 1,5e-05) verfaellt nicht mehr, der beste
+  Stand liegt in Epoche 6 / 7 statt 2 (Erstblick, par.5c); und die W4-Arena zeigt, dass ein Brier-Abstand von 0,001
+  bis 0,002 nichts ueber das Spiel sagt (`PREREG_entity_value_metric_validation.md` par.8.4). Nutzer dazu: *"Bin
+  noch immer kein Fan der harten Ziele und der diskreten 111 ausgaenge"*.
+  - **Reihenfolge:** nach g2-b42 kommt g2-b51, dann g2-b52; g2-b44, g2-b45, g2-b46 und g2-b49 danach.
+  - **Lernrate:** g2-b51 laeuft NICHT mit 5e-05, sondern mit der Stufe aus g2-b42 (1,5e-05 oder 5e-06). Die Stufe
+    legt der Nutzer fest, sobald g2-b42b gelesen ist; sie wird hier VOR dem Lauf eingetragen. Vorschlag des
+    Koordinators, vor dem Lesen von g2-b42b festgehalten: die Stufe mit dem niedrigeren Brier R3-R5 an Epoche 8 im
+    Mittel der zwei Seeds; liegen beide naeher als 0,0005 beieinander, Stufe `a`.
+  - **Bezug:** gepaart gegen g2-b42 derselben Stufe und desselben Seeds am besten Stand, zusaetzlich gegen g2-b38sN
+    Epoche 2; sonst die Entscheidungsmetrik oben.
+  - **Arena (Festlegung des Koordinators, Abweichung von "nur wenn der Arm offline traegt"):** g2-b51 und g2-b52
+    bekommen je eine Wert-Tausch-Arena gegen g2-b42 derselben Stufe am jeweils besten Stand (Bauform
+    `PREREG_entity_value_metric_validation.md` par.2: feste 200 Paare je Seed, @400, Blatt eu ohne A1), AUCH wenn
+    der Brier weder "besser" noch "schlechter" sagt. Grund: par.8.4. Nur ein Arm, der nach Brier in beiden Seeds
+    "schlechter" ist, bekommt keine. Inferenz tract, solange die native Inferenz der neuen Bauteile fehlt.
+    Gelesen wird die gepoolte Margin auf Block-Ebene UND die Einigkeit der Seeds; ein gepooltes Verdikt bei
+    uneinigen Seeds gilt als nicht entschieden.
+- **g2-b52, weiches Form-Ziel MIT kleiner Lernrate (registriert 2026-12-06, VOR dem Bau).** Nutzer: *"b47 alleine
+  traegt nicht. Ob es mit der verringerten lernrate zusammen besser in der arena ist wissen wir nicht."*
+  - **Bauform:** wie g2-b47 Stufe `d` (Glockenbreite 0,25-fache Runden-Streuung; die einzige Stufe mit
+    durchgehendem Vorzeichen, par.5d Folge), freie 111 Logits, Wert-Fusion 128 kalt, Basis g2-b35sN_p1 Epoche 8,
+    8 Epochen, je 2 Seeds; einzige Aenderung gegen g2-b47d ist die Lernrate der Phase 2 (Stufe aus g2-b42).
+  - **Bezug, Metrik, Arena:** wie g2-b51 oben (gepaart gegen g2-b42 derselben Stufe; Arena auch ohne
+    Brier-Vorsprung).
+  - **Bau:** Rezeptklasse und Kettenarm; kein neuer Code erwartet (UNGEPRUEFT, beide Knoepfe liegen einzeln vor).
+    Erst wenn die laufende Kette g2-b42 die Kettendatei nicht mehr liest.
+  - **Nicht registriert:** die Kombination parametrischer Kopf plus weiches Ziel; erst nach g2-b51 und g2-b52.
+  - **Kennung:** g2-b52 war am 2026-12-06 frei (`git grep` ueber `evaluations/`, `docs/`, `models/`, `tools/`).
 
 ## par.6 Gestrichen: zwei ganze Netze (g2-b32, g2-b33, g2-b34)
 

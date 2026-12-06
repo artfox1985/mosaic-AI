@@ -79,6 +79,21 @@ daneben); belastbar ist das Verhaeltnis, nicht die absolute Zeit. Artefakte
   Byte-Werkzeug) und die Wanduhr je Partie gegen `sequential` um mindestens 15 % senkt.
 - Laufzeiten gehen ins Artefakt (`laufzeit`) und als Planungsgroesse nach `docs/measured_runtimes.md`.
 
+## par.5a Vorgezogener Einzeltest: zwei PROZESSE statt zwei Aufrufe (Nutzer 2026-12-06: *"Mach den test jetzt."*)
+
+Ungemessen war, ob sich zwei getrennte Prozesse (je eigener Interpreter, Pool und Netze) so stoeren wie zwei
+Aufrufe in einem Prozess. Traegt das, laufen die zwei Seeds einer festen Arena gleichzeitig.
+
+- **Werkzeug:** `tools/probes/arena_two_process_check.py`: je Auftrag ein Block (5 Paare = 10 Partien, @400,
+  `sequential`, nativ), erst beide Auftraege allein nacheinander, dann beide gleichzeitig.
+- **Auftraege:** die zwei W4-Paare (g2-b35sN_p2row Epoche 1 gegen g2-b38sN Epoche 2, Spec g2-b28sN), Seed 20263101,
+  7 Threads je Prozess.
+- **Gelesen wird (vor dem Lauf):** Wanduhr gleichzeitig geteilt durch Summe der zwei Einzellaeufe (Grundmenge
+  20 Partien, Einheit Sekunden Wanduhr der Kindprozesse samt Start); unter 0,85 und Partien Feld fuer Feld GLEICH:
+  die Seeds fester Arenen laufen kuenftig als zwei Prozesse. Zwischen 0,85 und 1: kein Wechsel. Der Lauf ist
+  GEBREMST (GPU-Training daneben) und EIN Block je Zelle, also unter der Messregel aus par.5 (3 Wiederholungen,
+  freie Maschine); er entscheidet nur die Betriebsart in g2, nicht die Ursachenfrage.
+
 ## par.6 Ergebnis
 
 Noch keines.
