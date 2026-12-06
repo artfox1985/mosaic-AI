@@ -1018,8 +1018,11 @@ und datenvernichtend."*; auf den Bauvorschlag des Koordinators hin: *"ja mach da
   `train.py`), neuer Arm `b52` mit Rezept `models/entity_g2_b52.recipe.json` (Klasse = Kopie von `phase2_b47d`),
   Schalter `-DryRun`. Der Knopf fuer g2-b44 ist gebaut (`--towers-value-base-lr-scale`, eigene Adam-Gruppe fuer
   die Basis; Rezeptklassen `phase2_b44a/b` ersetzt). Tests `tools/tests/test_towers_value_arms.py` 46 gruen.
-  OFFEN fuer g2-b44: die Lernrate des Wert-Turms ist dort die alte (5e-05); ob g2-b44 ebenfalls mit der Stufe aus
-  g2-b42 laeuft, ist Nutzer-Entscheid vor dem Lauf. UNGEPRUEFT: ein echter Trainingsstart mit zwei Gruppen.
+  **g2-b44 laeuft mit Stufe `a` (Nutzer-Entscheid 2026-12-06, VOR dem Lauf):** auf die Frage, ob der Wert-Turm in
+  g2-b44 statt 5e-05 ebenfalls die Stufe aus g2-b42 bekommt, *"ja"*. Wert-Turm 1,5e-05, Basis 0,1 mal (`a`) bzw.
+  0,01 mal (`b`) davon, also 1,5e-06 bzw. 1,5e-07. PLAN: die Kette wuerde `-LrStage` dafuer auch bei b44a/b44b
+  zulassen; der Umbau wartet, bis die laufende Kette (g2-b51) die Datei nicht mehr neu liest.
+  UNGEPRUEFT: ein echter Trainingsstart mit zwei Gruppen.
 - **g2-b52, weiches Form-Ziel MIT kleiner Lernrate (registriert 2026-12-06, VOR dem Bau).** Nutzer: *"b47 alleine
   traegt nicht. Ob es mit der verringerten lernrate zusammen besser in der arena ist wissen wir nicht."*
   - **Bauform:** wie g2-b47 Stufe `d` (Glockenbreite 0,25-fache Runden-Streuung; die einzige Stufe mit
