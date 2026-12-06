@@ -1,0 +1,124 @@
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: nichts gebaut, nichts gemessen. Registriert: Arm g2-b62 (Rundenergebnis plus Lehrer am Start der Folgerunde, par.3) und die vierte Zielquelle d (Rundenverteilung des Blocks, par.4, ohne Kennung); Naht-Empfehlung par.5; offene Festlegungen par.6. -->
+# Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
+
+## par.0 Herkunft und Abgrenzung
+
+Ausgelagert am 2026-12-06 aus `PREREG_entity_shared_base_towers.md` par.12 (Nutzer: *"mach mir eine eigen prereg
+fuer die 4 hilfskoepfe, dann koennen wir es sauber dokumentieren"*). Lesung des Koordinators, vom Nutzer nicht
+eigens bestaetigt: gemeint sind die vier Rundenbloecke R1 bis R4 (A1), nicht die Hilfskoepfe `points` und
+`opp_points`; deren Ort ist in der Tuerme-Prereg par.11 registriert (g2-b59, g2-b60, g2-b61) und bleibt dort.
+
+Nicht Gegenstand dieser Datei: die laufenden A1-Staende mit Partie-Ende-Ziel (g2-b53, g2-b55, g2-b56, g2-b57,
+Tuerme-Prereg par.10) und das Form-Ziel des HAUPTKOPFS (g2-b49 mit den Quellen `a` bis `c`, Tuerme-Prereg
+par.5d). Die Quelle `b` und das Cache-Feld teilen sich g2-b49 und g2-b62 (par.7).
+
+## par.1 Ausgangslage (geprueft 2026-12-06)
+
+- Es gibt vier Rundenbloecke, R1 bis R4 (`MARGIN_ROUND_BLOCKS = 4`, `engine/src/entity_infer.rs:127`). In der
+  Inferenz ERSETZT der Block seiner Runde den Hauptkopf (`engine/src/entity_infer.rs:1999-2002`); der Hauptkopf
+  spielt nur Runde 5.
+- Die Bloecke lernen heute dasselbe Ziel wie der Hauptkopf, die Rest-Margin bis zum PARTIE-ENDE
+  (`engine/py/margin_dist.py:39-41`; so registriert in `PREREG_entity_value_target.md`, Arm A1: "dieselbe
+  Kreuzentropie ... wie der Hauptausgang"), nur auf den Zeilen ihrer Runde. Nachtrainiert werden sie auf
+  eingefrorenem Rumpf (`tools/probes/round_block_probe.py`).
+- Eine fruehere Notiz zu einem Rundenergebnis-Ziel der Wert-Bloecke wurde per Stichwortsuche in `evaluations/`,
+  `docs/`, `archive/` NICHT gefunden (eine leere Suche ist kein Abwesenheitsbeleg).
+
+## par.2 Nutzer-Linie (2026-12-06)
+
+- Der Nutzer hatte die Bloecke als Koepfe verstanden, die auf die Rundenergebnisse lernen: *"deshalb haben wir sie
+  ja eingefuehrt. weil sie dann wirklich auf die rundenergbnisse trainieren koennen."*
+- Fuer die laufenden Arme entschieden: *"Partie-Ende lassen. ich denk sonst wird es knackig mit der nahtstelle
+  zwischen den runden."*
+- Auf den Vorschlag des Koordinators, die Naht ins Ziel zu legen (par.3): *"ja trag es ein."*
+- Zur Naht der vierten Quelle (par.4): *"die frage geb ich an dich. bei der naht brauch ich eine empfehlung von
+  deiner seite"*.
+
+## par.3 Arm g2-b62: Rundenergebnis plus Lehrer am Start der Folgerunde (ENTWURF, nicht gebaut)
+
+- **Bauform (PLAN):** Block r gaebe weiter die ganze Rest-Margin aus (Blattwert und Suche unveraendert), wuerde
+  sie aber gegen `mu * Form(echtes Ende) + (1 - mu) * Form(Quelle)` lernen. Quelle = beobachtetes Ergebnis der
+  Runde r plus die Wert-Verteilung eines festen Lehrers am ersten Zustand der Runde r+1, um das Rundenergebnis
+  verschoben. Das ist die Quelle `b` von g2-b49, angewandt JE RUNDENBLOCK statt am Hauptkopf.
+- **Rueckwaerts gebaut:** Runde 5 (Hauptkopf) lernt gegen das echte Ende, Block 4 gegen Rundenergebnis 4 plus den
+  Runde-5-Wert, und so fort.
+- **Die Naht liegt damit im ZIEL, nicht im Spiel:** kein neuer Blattwert, keine Faltung in der Suche.
+
+## par.4 Vierte Zielquelle `d`: die Rundenverteilung des Blocks (keine Kennung, nicht gebaut)
+
+- **Nutzer (2026-12-06, nach der Erklaerung der Quellen `a` bis `c`):** *"und eine vierte quelle waere sozusagen
+  der rundenmargin aus den rundenbloecken. wobei der rundenmargin dann aller voraussicht nach ein weiches ziel oder
+  eine verteilung ist. wobei die verteilung dann nicht mehr so eng ist, da sie ja wirklich nur die margins aus der
+  jeweiligen runde beruecksichtigt. aber unsicherheit kommt hinzu, also runde 1 am breitestent"*.
+- **Lesung des Koordinators (vom Nutzer weder bestaetigt noch verworfen):** die Rundenbloecke lernen die Margin
+  IHRER Runde als Verteilung; die Quelle `d` setzt die Rest-Margin aus dieser Rundenverteilung zusammen statt aus
+  dem einen beobachteten Rundenergebnis (Quelle `b`). Der Rundenanteil ist dann eine vorhergesagte Verteilung,
+  das Ziel also von selbst weich; seine Breite waechst mit der Zahl der noch offenen Runden und ist in Runde 1 am
+  groessten.
+- **Dazu gemessen (Tuerme-Prereg par.5d, bei g2-b47 ausgezaehlt):** die Streuung der Rest-Margin je Runde betraegt
+  20,39 / 19,63 / 18,02 / 14,93 / 9,38 Punkte fuer R1 bis R5, faellt also in dieselbe Richtung. Das ist die
+  Streuung der REST-Margin, nicht die der einzelnen Rundenmargin; die ist nicht ausgezaehlt.
+
+## par.5 Die Naht: Empfehlung des Koordinators (Herleitung, nichts davon gemessen)
+
+- **Empfehlung:** der Rest kommt vom Lehrer am ersten Zustand der Folgerunde, wie bei Quelle `b`. Quelle `d` waere
+  dann: Rundenverteilung des Blocks r am aktuellen Zustand, gefaltet mit der Lehrer-Verteilung am tatsaechlich
+  erreichten Start der Runde r+1.
+- **Gruende:** (1) jeder Block wird nur dort gefragt, wo er trainiert ist (Zeilen seiner Runde), kein Block muss
+  von einem fremden Zustand aus vorhersagen; (2) es wird genau EINE Faltung gebraucht statt bis zu vier, die
+  Annahme "Rundenergebnis und Rest unabhaengig" geht also nur einmal ein und nur in die FORM, die Lage bleibt
+  Erwartung des Blocks plus Erwartung des Lehrers; (3) die Naht bleibt im Ziel, Blattwert und Suche sind
+  unveraendert wie bei g2-b62; (4) der Bau waere das Cache-Feld von g2-b62 plus eine Faltung.
+- **Nicht empfohlen:** jeder Block sagt alle noch offenen Runden vorher. Die Bloecke muessten auf Zeilen fremder
+  Runden lernen. Der zweite Grund des Koordinators (die Rundenergebnisse seien abhaengig, "wer vorne liegt,
+  gewinnt eher auch die naechste Runde") war eine ungemessene Vermutung; der Nutzer hat ihr widersprochen (*"da
+  wuerd ich insbesondere in runde 1 und 2 (evtl. sogar 3) nicht darauf wetten"*), und die Vorab-Auszaehlung
+  unten gibt ihm recht.
+- **Vorab-Auszaehlung (2026-12-06, ad hoc, KEIN Artefakt):** n = 800 Partien, Grundmenge die zwei Arenen w5
+  (`evaluations/artifacts/value_swap_w5_s{1,2}_*_fixed200.json`, Tuerme-Netze @200, OHNE A1), Einheit
+  Pearson-Korrelation je Partie aus Sicht einer festen Seite; Rundensaldo aus `arena_round_breakdown.parse_game`
+  (Bilanz Rundensalden plus Endwertung = Endstand in 800 von 800). Rundenmargin r gegen den ganzen Rest danach:
+  R1 -0,094, R2 -0,010, R3 -0,040, R4 -0,036. Rundenmargin gegen die Folgerunde allein: R1 -0,003, R2 +0,019,
+  R3 -0,006, R4 -0,153. Stand nach R4 gegen Margin R5 -0,198; Margin R5 gegen Endwertung +0,218. Streuung der
+  Rundenmargin 3,32 / 6,13 / 8,59 / 10,28 / 10,59 Punkte (R1 bis R5), der Endwertung 7,87. Der Standardfehler
+  einer Korrelation waere bei unabhaengigen Partien rund 0,035 (Partien sind gepaart, also eher groesser).
+  Lesung: bis Runde 3 kein Zusammenhang, keine Fuehrung, die sich fortsetzt; zwischen R4 und R5 ein NEGATIVER
+  Zusammenhang, zwischen R5 und Endwertung ein positiver. Fuer die eine Faltung der Empfehlung ist der Fehler in
+  der Breite klein (R4: Streuung 17,5 mit Kovarianz gegen 17,8 ohne, aus den Zahlen oben gerechnet). Grenzen: es
+  ist die Korrelation UEBER Partien, nicht bedingt auf den Zustand, und nicht der Val-Satz; die Auszaehlung dort
+  (Reihenfolge unten) bleibt offen.
+- **Verworfen fuer jetzt (nicht registriert):** die Naht in der Suche (Block sagt nur das Rundenergebnis, das Blatt
+  faltet es mit einem Rest-Kopf; neuer Blattwert, die Korrelation beider Teile bliebe unberuecksichtigt) und die
+  Bloecke als reines Hilfssignal fuer den Hauptkopf (Bauform A2).
+- **Reihenfolge (PLAN):** `d` waere eine zweite Stufe NACH g2-b62, weil sie Bloecke braucht, die das
+  Rundenergebnis als eigene Verteilung ausgeben; in der Form von par.3 gibt der Block die ganze Rest-Margin aus.
+  Vor dem Bau waere billig auszuzaehlen: die Korrelation zwischen Rundenergebnis r und Rest-Margin ab r+1 je
+  Partie im Val-Satz; sie sagt, wie viel Breite die eine Faltung falsch setzt.
+
+## par.6 Vor dem Bau festzulegen (OFFEN)
+
+- Der Lehrer (Vorschlag: der Stand selbst vor A1, oder g2-b25sN Epoche 2 wie bei g2-b49).
+- mu (bei g2-b49 sind 0,5 und 0,8 vorgesehen).
+- Der Stand, auf dem der Arm sitzt (Vorschlag: der bessere aus g2-b53, g2-b55, g2-b57).
+- Ob das Rundenergebnis die Rundenstrafe enthaelt (Vorschlag: ja).
+- Die Perspektive am Rundenwechsel: die Margin wird aus Sicht desselben Spielers verschoben, der Startspieler kann
+  wechseln.
+- Ob die Lesung der Quelle `d` (par.4) stimmt, und ob sie eine eigene Kennung bekommt.
+
+## par.7 Bau (PLAN)
+
+Je Zeile das Rundenergebnis und der Verweis auf den ersten Zustand der Folgerunde, dazu die Lehrer-Ausgabe dort
+als Cache-Feld. Dasselbe Feld braucht g2-b49 `b`; beide wuerden zusammen gebaut. Das Feld ist ein Cache-Feld,
+kein Record-Feld, es braucht also keine neue Erzeugung (ungeprueft, ob der Val-Cache denselben Schluessel
+mitfuehren muss).
+
+## par.8 Entscheidungsmetrik (vor dem Lauf)
+
+Wie Tuerme-Prereg par.10: Arena MIT A1 gegen g2-b28sN, Seite A = g2-b28, zwei Seeds, gepoolte Margin ueber 80
+Bloecke auf Block-Ebene, z >= 2 traegt, z <= -2 verliert; je Runde gelesen und mit den sechs Standard-Kennzahlen.
+Dazu offline der Brier je Runde des Blattwerts gegen denselben Stand mit Partie-Ende-Bloecken (gepaart auf dem
+Tessa-Val-Satz).
+
+## par.9 Ergebnisse
+
+Keine.

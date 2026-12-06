@@ -1283,60 +1283,8 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 - **Ort des Laufs:** zweite Maschine, ab dem 2026-12-07 (Nutzer). Je Arm zwei Phasen-1-Trainings (g2-b58 teilt die
   von g2-b12), zwei Phasen-2-Trainings, zwei A1, eine Arena mit zwei Seeds.
 
-## par.12 Rundenbloecke lernen das Rundenergebnis, Naht im Ziel: g2-b62 (registriert 2026-12-06, VOR dem Bau; ENTWURF)
+## par.12 Rundenbloecke lernen das Rundenergebnis: ausgelagert (2026-12-06)
 
-- **Anlass:** die Rundenbloecke lernen heute dasselbe Ziel wie der Hauptkopf, die Rest-Margin bis zum Partie-Ende
-  (`engine/py/margin_dist.py:39-41`; so registriert in `PREREG_entity_value_target.md`, Arm A1: "dieselbe
-  Kreuzentropie ... wie der Hauptausgang"), nur auf den Zeilen ihrer Runde. Der Nutzer hatte sie als Koepfe
-  verstanden, die auf die Rundenergebnisse lernen; fuer die laufenden Arme entschieden: *"Partie-Ende lassen. ich
-  denk sonst wird es knackig mit der nahtstelle zwischen den runden."* Eine fruehere Notiz zu einem
-  Rundenergebnis-Ziel der Wert-Bloecke wurde per Stichwortsuche in `evaluations/`, `docs/`, `archive/` NICHT
-  gefunden. Auf den Vorschlag des Koordinators, die Naht ins Ziel zu legen: *"ja trag es ein."*
-- **Arm g2-b62 (Kennung gegriffen, frei):** Block r gibt weiter die ganze Rest-Margin aus (Blattwert und Suche
-  unveraendert), lernt sie aber gegen `mu * Form(echtes Ende) + (1 - mu) * Form(Quelle)` mit Quelle = beobachtetes
-  Ergebnis der Runde r plus die Wert-Verteilung eines festen Lehrers am ersten Zustand der Runde r+1, um das
-  Rundenergebnis verschoben. Das ist die Quelle `b` von g2-b49 (par.5d), angewandt JE RUNDENBLOCK statt am
-  Hauptkopf. Rueckwaerts gebaut: Runde 5 (Hauptkopf) lernt gegen das echte Ende, Block 4 gegen Rundenergebnis 4
-  plus den Runde-5-Wert, und so fort.
-- **Vor dem Bau festzulegen (OFFEN):** der Lehrer (Vorschlag: der Stand selbst vor A1, oder g2-b25sN Epoche 2 wie
-  bei g2-b49); mu (bei g2-b49 0,5 und 0,8 vorgesehen); auf welchem Stand der Arm sitzt (Vorschlag: der bessere aus
-  g2-b53, g2-b55, g2-b57); ob das Rundenergebnis die Rundenstrafe enthaelt (Vorschlag: ja); die Perspektive am
-  Rundenwechsel (Margin aus Sicht desselben Spielers verschieben, der Startspieler kann wechseln).
-- **Bau (PLAN):** je Zeile das Rundenergebnis und der Verweis auf den ersten Zustand der Folgerunde, dazu die
-  Lehrer-Ausgabe dort als Cache-Feld; dasselbe Feld braucht g2-b49 `b`, beide wuerden zusammen gebaut.
-- **Entscheidungsmetrik:** wie par.10 (Arena gegen g2-b28sN nach par.9, dazu Brier je Runde des Blattwerts gegen
-  den Stand mit Partie-Ende-Bloecken).
-- **Verworfen fuer jetzt (nicht registriert):** die Naht in der Suche (Block sagt nur das Rundenergebnis, das
-  Blatt faltet es mit einem Rest-Kopf; neuer Blattwert, Korrelation beider Teile bleibt unberuecksichtigt) und die
-  Bloecke als reines Hilfssignal fuer den Hauptkopf (Bauform A2).
-- **Vierte Quelle `d` fuer g2-b49 / g2-b62 (Nutzer 2026-12-06, nach der Erklaerung der Quellen `a` bis `c`):**
-  *"und eine vierte quelle waere sozusagen der rundenmargin aus den rundenbloecken. wobei der rundenmargin dann
-  aller voraussicht nach ein weiches ziel oder eine verteilung ist. wobei die verteilung dann nicht mehr so eng
-  ist, da sie ja wirklich nur die margins aus der jeweiligen runde beruecksichtigt. aber unsicherheit kommt hinzu,
-  also runde 1 am breitestent"*.
-  - **Lesung des Koordinators (vom Nutzer NICHT bestaetigt):** die Rundenbloecke lernen die Margin IHRER Runde als
-    Verteilung; die Quelle `d` setzt die Rest-Margin aus diesen Rundenverteilungen zusammen statt aus dem einen
-    beobachteten Rundenergebnis (Quelle `b`). Der Unterschied zu `b`: der Rundenanteil ist eine vorhergesagte
-    Verteilung, kein einzelner beobachteter Wert, das Ziel also von selbst weich; seine Breite waechst mit der
-    Zahl der noch offenen Runden und ist in Runde 1 am groessten.
-  - **Dazu gemessen (par.5d, g2-b47):** die ausgezaehlte Streuung der Rest-Margin je Runde betraegt 20,39 / 19,63 /
-    18,02 / 14,93 / 9,38 Punkte fuer R1 bis R5, faellt also in dieselbe Richtung.
-  - **Die Naht (Nutzer 2026-12-06 auf die Frage, wie der Rest der offenen Runden gewonnen wird):** *"die frage geb
-    ich an dich. bei der naht brauch ich eine empfehlung von deiner seite"*. Die Lesung oben ist damit weder
-    bestaetigt noch verworfen.
-  - **EMPFEHLUNG des Koordinators (Herleitung, nichts davon gemessen):** der Rest kommt vom Lehrer am ersten
-    Zustand der Folgerunde, wie bei Quelle `b`. Quelle `d` waere dann: Rundenverteilung des Blocks r am aktuellen
-    Zustand, gefaltet mit der Lehrer-Verteilung am tatsaechlich erreichten Start der Runde r+1. Gruende:
-    (1) jeder Block wird nur dort gefragt, wo er trainiert ist (Zeilen seiner Runde), kein Block muss von einem
-    fremden Zustand aus vorhersagen; (2) es wird genau EINE Faltung gebraucht statt bis zu vier, die Annahme
-    "Rundenergebnis und Rest unabhaengig" geht also nur einmal ein und nur in die FORM, die Lage bleibt
-    Erwartung des Blocks plus Erwartung des Lehrers; (3) die Naht bleibt im ZIEL, Blattwert und Suche sind
-    unveraendert wie bei g2-b62, die Sorge um die Nahtstelle im Spiel entsteht nicht; (4) der Bau ist das
-    Cache-Feld von g2-b62 plus eine Faltung. Die Alternative (jeder Block sagt alle noch offenen Runden vorher)
-    wird NICHT empfohlen: die Bloecke muessten auf Zeilen fremder Runden lernen, und die Faltung mehrerer Runden
-    setzt Unabhaengigkeit der Rundenergebnisse voraus, die im Baum nicht gemessen ist.
-  - **Reihenfolge (PLAN):** `d` waere eine zweite Stufe NACH g2-b62, weil sie Bloecke braucht, die das
-    Rundenergebnis als Verteilung ausgeben; die gibt es erst mit einem eigenen Rundenergebnis-Ausgang, den g2-b62
-    in der registrierten Form nicht hat (dort gibt der Block die ganze Rest-Margin aus). Vor dem Bau waere billig
-    auszuzaehlen: die Korrelation zwischen Rundenergebnis r und Rest-Margin ab r+1 je Partie im Val-Satz; sie sagt,
-    wie viel Breite die eine Faltung falsch setzt. Nicht gebaut, keine eigene Kennung.
+Der Arm g2-b62, die vierte Zielquelle `d` und die Empfehlung zur Naht stehen seit dem 2026-12-06 in
+`PREREG_entity_round_result_heads.md` (Nutzer-Auftrag: eigene Prereg). Hier bleibt nur der Verweis; g2-b49
+(Form-Ziel des Hauptkopfs, Quellen `a` bis `c`) bleibt in par.5d.
