@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: nichts gebaut, nichts gemessen. Registriert: Arm g2-b62 (Rundenergebnis plus Lehrer am Start der Folgerunde, par.3) und die vierte Zielquelle d (Rundenverteilung des Blocks, par.4, ohne Kennung); Naht-Empfehlung par.5; offene Festlegungen par.6. -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: nichts gebaut, nichts gemessen. Registriert: Arm g2-b62 (Rundenergebnis plus Lehrer am Start der Folgerunde, par.3) und die vierte Zielquelle d (Rundenverteilung des Blocks, par.4, ohne Kennung); Naht-Empfehlung par.5; offene Festlegungen par.6. A1 gegen ohne A1: offline nur in Runde 1 signifikant, Arena g2-b53 gegen g2-b38 registriert, nicht gelaufen (par.1b). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -49,10 +49,18 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
   g1, sie trennt A1 nicht ab; eine Arena desselben Netzes mit und ohne Bloecke wurde per Stichwortsuche in
   dieser Prereg und der Stammdatei nicht gefunden (leere Suche, kein Abwesenheitsbeleg). Die Arenen w1 bis w5 der
   Tuerme liefen ohne A1 auf beiden Seiten.
-- **Wo die Trennung herkaeme (PLAN, nicht registriert):** g2-b53 (g2-b38 Epoche 2 plus A1, Tuerme-Prereg par.10)
-  gegen g2-b38 Epoche 2 ohne Bloecke waere dieselbe Paarung mit und ohne A1; registriert ist fuer g2-b53 bisher
-  nur die Arena gegen g2-b28. Eine solche Arena waere zugleich der Bezug, gegen den ein Rundenergebnis-Arm
-  (par.3) seinen Mehrwert zeigen muesste.
+- **REGISTRIERT 2026-12-06, VOR dem Lauf (Nutzer auf den Vorschlag des Koordinators: *"ja registrieren"*): Arena
+  A1 gegen ohne A1.** Seite A = g2-b38sN Epoche 2 OHNE Bloecke (der Hauptkopf liest alle Runden, Export wie in
+  der Arena w5), Seite B = g2-b53sN (derselbe Stand plus A1, Tuerme-Prereg par.10); beide Seiten haben damit
+  dieselbe Basis, denselben Policy-Turm und denselben Hauptkopf, der Unterschied sind allein die Bloecke in
+  R1 bis R4. Bauform wie Tuerme-Prereg par.9: @400, feste Laenge, 200 Paare je Seed, Seeds 1 und 2, Blockgroesse
+  5, Spec von g2-b28sN auf beiden Seiten, nativ, `--log-games`. **Entscheidungsmetrik:** gepoolte Margin B minus A
+  ueber 80 Bloecke auf Block-Ebene; z >= 2 = A1 traegt im Spiel, z <= -2 = A1 schadet, dazwischen = nicht
+  entschieden. Mitberichtet: je Runde (die Bloecke wirken nur in R1 bis R4, ein Effekt allein in R5 waere ein
+  Warnzeichen) und die sechs Standard-Kennzahlen. Der Lauf haengt an g2-b53 (A1 noch nicht gelaufen, zweite
+  Maschine ab 2026-12-07); der Tag `t<N>` wird beim Start vergeben. UNGEPRUEFT: ob
+  `tools/chains/entity_g2_towers_a1_arena.ps1` eine Seite ohne A1 annimmt (sie verlangt die Paritaet "bestanden").
+  Die Arena ist zugleich der Bezug, gegen den ein Rundenergebnis-Arm (par.3) seinen Mehrwert zeigen muesste.
 
 ## par.2 Nutzer-Linie (2026-12-06)
 
