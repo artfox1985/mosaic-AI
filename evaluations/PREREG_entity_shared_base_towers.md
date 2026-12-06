@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d), g2-b43 (fruehere Basis) auch nicht (par.5c); offen: Wert-Turm-Arme g2-b42, g2-b44 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -567,6 +567,38 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 - **Nicht registriert:** Kombinationen der Arme untereinander oder mit der Partie-Maske.
 - **Kennungen:** g2-b41 ist der Arena-Stand (par.5); g2-b42 bis g2-b46 waren am 2026-12-05 frei (grep ueber
   `evaluations/`, `docs/`, `models/`, `tools/chains/`).
+
+- **ERGEBNIS g2-b43 (registriert 2026-12-06): die fruehere Basis traegt NICHT.** Beide Stufen, je 2 Seeds, Wert-Turm
+  128 kalt, Phase 2 ueber 8 Epochen auf der Basis aus Phase-1-Epoche 6 (`a`) bzw. 4 (`b`). Grundmenge Tessa-Val-Satz
+  (150 Dateien, 302.995 Zeilen), Einheit Brier der Siegwahrscheinlichkeit je Runde bzw. `policy_val_loss` (gepoolt);
+  Differenz = Bezug minus Arm (positiv: Arm besser), KI 95 % gepaart aus dem Datei-Bootstrap. Artefakte
+  `towers_val_eval_g2-b43{a,b}s{1,2}.json`, `towers_b43_pairs_s{1,2}.json` (Bezug g2-b35sN_p2row Epoche 1),
+  `towers_b43_policyref_s{1,2}.json` (Bezug g2-b25sN Epoche 7).
+  - **Bester Stand** (Mittel der Rundenwerte R3 bis R5; Seed 1 / Seed 2): g2-b43a 0,1606 / 0,1610, g2-b43b
+    0,1611 / 0,1604, je an Epoche 2; Grundform g2-b38 0,1613 / 0,1611 (Epoche 2); g2-b35 0,1601 / 0,1594 (Epoche 1).
+  - **(1) gepaart gegen g2-b35sN_p2row Epoche 1, je Arm an Epoche 2, R3 / R4 / R5:**
+
+    | Arm | Seed 1 | Seed 2 |
+    | --- | --- | --- |
+    | g2-b43a | -0,0001 / -0,0008 / -0,0004 | -0,0013 / -0,0021 / -0,0015 |
+    | g2-b43b | -0,0009 / -0,0016 / -0,0003 | -0,0007 / -0,0017 / -0,0006 |
+    | g2-b38 (Grundform, zum Vergleich) | -0,0013 / -0,0014 / -0,0009 | -0,0014 / -0,0022 (sig.) / -0,0015 |
+
+    Bei g2-b43a und g2-b43b schliesst jedes der zwoelf KI die 0 ein. Lesung nach par.6 Punkt 2: weder "besser" noch
+    "schlechter"; die Vorzeichen sind durchgehend negativ.
+  - **(2) Verfall** Epoche 8 minus bester Stand: g2-b43a +0,0085 / +0,0070, g2-b43b +0,0072 / +0,0072; Grundform
+    +0,0089 / +0,0088; g2-b35 +0,0168 / +0,0182. Der kleinere Verfall kommt also von der Breite 128, nicht von der
+    Basis-Epoche.
+  - **(3) gegen g2-b25sN Epoche 2** (`towers_val_eval_g2-b43*`, alle Runden zusammen, bester Stand): der Arm bleibt
+    in beiden Stufen und Seeds signifikant schlechter (g2-b43a Epoche 2: -0,0042 [-0,0057; -0,0028] /
+    -0,0037 [-0,0054; -0,0021]).
+  - **Policy gegen g2-b25sN Epoche 7:** g2-b43a +0,0068 [+0,0053; +0,0082] / +0,0051 [+0,0037; +0,0067] (besser als
+    das gemeinsame Netz, aber gegen den Turm auf Basis-Epoche 8 um 0,0009 / 0,0043 zurueck, in Seed 2 signifikant);
+    g2-b43b -0,0047 [-0,0062; -0,0033] / -0,0053 [-0,0068; -0,0039], also "schlechter".
+  - **Verdikt:** g2-b43b traegt nicht (Policy schlechter); g2-b43a traegt nicht (Wert nicht "besser", Policy gegen
+    den Turm-Bestand nicht besser). Keine Arena fuer g2-b43. Die Basis-Epoche ist am Wert-Turm kein Hebel.
+  - **Nicht gemessen:** K8a fuer g2-b43 (Leseregel oben) steht aus; Laufzeiten der Trainings im Manifest, GEBREMST
+    (K8a-Laeufe und W4-Arena daneben).
 
 ## par.5d Das ZIEL des Wert-Turms: g2-b47, g2-b48, g2-b49 (registriert 2026-12-05, VOR dem Bau)
 
