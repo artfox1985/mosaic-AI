@@ -38,7 +38,8 @@ sys.path.insert(0, _ROOT)
 import corpus_dataset  # noqa: E402
 from corpus_io import dump_records  # noqa: E402
 
-NEW_RECORD_FIELDS = ("tiling_choice", "root_win_p", "search_sims", "played_action", "teacher_action")
+NEW_RECORD_FIELDS = ("tiling_choice", "root_win_p", "search_sims", "played_action", "teacher_action",
+                     "state_exact_fields")
 NEW_STATE_FIELDS = ("pending_stage", "hidden_bonus_chip_kinds")
 NEW_PLAYER_FIELDS = ("spent_bonus_chips",)
 FILE_NAME = "selfplay_g2fields_test_20261201_0000_g1.pkl"

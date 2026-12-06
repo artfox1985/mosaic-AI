@@ -1808,6 +1808,24 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
 pub fn state_to_json_exact(state: &GameState, scoring_confirmed: bool) -> Value {
     let mut v = state_to_json(state, scoring_confirmed);
     let obj = v.as_object_mut().expect("state_to_json liefert immer ein JSON-Objekt");
+    // Einfuegen in derselben Reihenfolge wie die Hilfsfunktion sie baut: so
+    // bleibt das Ergebnis byte-gleich zum frueheren Inline-Bau, auch falls
+    // serde_json je mit `preserve_order` gebaut wird.
+    for (k, val) in state_exact_fields_to_json(state) {
+        obj.insert(k, val);
+    }
+    v
+}
+
+/// NUR die Zusatzfelder, die [`state_to_json_exact`] ueber [`state_to_json`]
+/// hinaus schreibt (alle `*_exact`-Schluessel, die bedingten nur wenn
+/// gesetzt). Einzige Quelle der Feldliste. Zweiter Verbraucher: das
+/// Self-Play-Record-Feld `state_exact_fields`, das NEBEN `state` steht und
+/// nie darin (verdeckte Ordnung darf den Feature-Bau ueber `state` nicht
+/// erreichen). `state` vereinigt mit diesem Objekt ist ein gueltiges
+/// Eingabe-JSON fuer [`json_to_state_exact`].
+pub fn state_exact_fields_to_json(state: &GameState) -> serde_json::Map<String, Value> {
+    let mut obj = serde_json::Map::new();
     obj.insert(
         "bag_order_exact".to_string(),
         json!(state.bag.tiles.iter().map(|c| c.value()).collect::<Vec<_>>()),
@@ -1973,7 +1991,7 @@ pub fn state_to_json_exact(state: &GameState, scoring_confirmed: bool) -> Value 
         "dome_tiles_placed_this_round_exact".to_string(),
         json!(state.players.iter().map(|p| p.dome_tiles_placed_this_round).collect::<Vec<_>>()),
     );
-    v
+    obj
 }
 
 /// `state.pending_dome_choice` -> JSON (par.8d, fünftes exact-Feld). `null`
