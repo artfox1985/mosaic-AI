@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Offen: W2, Sichtung, K8. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. Offen: W4 (Aufloesung), W2, K8. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -184,6 +184,52 @@ fahren. Vielleicht finden wir was"*.
 - **Vortest des Werkzeugs** (18 Dumps aus der g2-b48-Auswertung, Epochen 1 / 2 / 8, kein Ergebnis der Sichtung): in
   R3 und R4 ordnen alle Kennzahlen praktisch wie der Brier; Abweichungen zeigen sich in R1, R2 und R5 bei Log-Verlust,
   Steigung, Breite und Abdeckung.
+- **ERGEBNIS der Sichtung (2026-12-06): in R3 und R4 traegt keine Kennzahl eine eigene Auskunft neben dem Brier;
+  abweichende Urteile gibt es in R1, R2 und R5, und dort vor allem bei den Kalibrierungs-Kennzahlen.** Grundmenge
+  176 Staende (11 Familien, 8 Epochen, 2 Seeds), Tessa-Val-Satz, Punktwerte ohne Bootstrap; Artefakt
+  `evaluations/artifacts/value_tower_metric_sweep.json`, Dumps aus 22 Laeufen `value_sweep_eval_<version>.json`.
+  Laufzeit: 22 Auswertungen zusammen 21.507 s (GEBREMST, neben Arena und zweiter Auswertung), Sichtung selbst 490 s.
+  - **Rangkorrelation mit dem Brier** (Spearman ueber 88 Staende je Seed, Seed 1 / Seed 2):
+
+    | Kennzahl | R1 | R2 | R3 | R4 | R5 |
+    | --- | --- | --- | --- | --- | --- |
+    | U-Brier | +0,98 / +0,95 | +0,99 / +0,99 | +1,00 / +1,00 | +0,99 / +1,00 | +0,99 / +0,99 |
+    | Log-Verlust | +0,49 / +0,58 | +0,84 / +0,80 | +0,96 / +0,96 | +0,95 / +0,94 | +0,92 / +0,91 |
+    | CRPS | +0,64 / +0,64 | +0,95 / +0,91 | +0,96 / +0,98 | +0,98 / +0,99 | +0,98 / +0,99 |
+    | Fehler des Mittels (RMSE) | +0,79 / +0,64 | +0,96 / +0,90 | +0,93 / +0,92 | +0,92 / +0,95 | +0,98 / +0,98 |
+    | Trennschaerfe V_P | +0,78 / +0,87 | +0,86 / +0,85 | +0,98 / +0,95 | +0,98 / +0,98 | +1,00 / +1,00 |
+    | Steigung V_P | +0,62 / +0,44 | +0,91 / +0,90 | +0,98 / +0,97 | +0,98 / +0,95 | +0,74 / +0,72 |
+    | `spread_ratio` | +0,40 / +0,36 | +0,76 / +0,76 | +0,95 / +0,95 | +0,90 / +0,89 | +0,63 / +0,65 |
+    | `cov50` | +0,04 / +0,33 | +0,63 / +0,64 | +0,96 / +0,94 | +0,91 / +0,90 | +0,71 / +0,71 |
+
+  - **Gegenlaeufige Paare** (Brier-Abstand mindestens 0,002, Kennzahl ordnet andersherum; getrennte Paare je Runde
+    1.294 / 2.599 / 3.097 / 3.144 / 2.907 in Seed 1 und 1.140 / 2.423 / 3.027 / 3.100 / 3.004 in Seed 2): U-Brier
+    hoechstens 2; Trennschaerfe V_P 129 / 188 / 22 / 22 / 2 und 94 / 167 / 69 / 7 / 3; CRPS 147 / 35 / 52 / 26 / 11
+    und 163 / 84 / 22 / 9 / 7; Log-Verlust 304 / 183 / 63 / 100 / 195 und 321 / 218 / 77 / 104 / 215; Steigung V_P
+    163 / 91 / 7 / 36 / 461 und 241 / 84 / 20 / 73 / 517; `spread_ratio` 255 / 316 / 85 / 210 / 567 und 274 / 274 /
+    98 / 194 / 559. Der U-Brier ist damit praktisch der Brier und scheidet als EIGENE Kennzahl aus.
+  - **Beste Epoche je Familie** (110 Zellen = 11 Familien x 5 Runden x 2 Seeds): abweichend vom Brier waehlen
+    Log-Verlust 10, CRPS 9, Trennschaerfe V_P 18 (davon 13 eine spaetere Epoche), Steigung V_P 27 (19 spaeter),
+    `spread_ratio` 34 (21 spaeter), `cov50` 36 (30 spaeter). Wo eine Kennzahl anders waehlt, waehlt sie meist spaeter.
+  - **Paare W1 bis W4 (Punktwerte):** an W1, W2 und W3 urteilen alle gerichteten Kennzahlen in R2 bis R5 beider
+    Seeds wie der Brier (einzelne Abweichungen nur in R1 und in R5 von W3 Seed 2). Diese Paare koennen zwischen den
+    Kennzahlen NICHT entscheiden, auch W2 nicht. An W4 (Brier-Abstand 0,001 bis 0,003) widersprechen in Seed 1
+    Breite und Abdeckung, in Seed 2 nicht.
+  - **Suche nach einem entscheidenden Paar** (Mittel R2-R4, Brier-Abstand mindestens 0,002 in BEIDEN Seeds, Kennzahl
+    in mindestens 2 der 3 Runden beider Seeds andersherum; 81 Staende je Seed, Phase 1 nur Epoche 8; 2.346 so
+    getrennte Paare): Trennschaerfe V_P 4, CRPS 2, Log-Verlust 7, Steigung V_P 1, `spread_ratio` 14, `cov50` 16,
+    RMSE 27. Die Faelle sind schwach: beim staerksten Paar fuer die Breite (g2-b35sN_p2row Epoche 2 gegen
+    g2-b35sN_p1 Epoche 8, Brier-Abstand 0,006 bis 0,007) unterscheidet sich `spread_ratio` in R3 um 0,01 (0,695
+    gegen 0,706); beim staerksten fuer die Trennschaerfe (g2-b47asN Epoche 8 gegen g2-b35sN_p2row Epoche 5, Abstand
+    0,003) liegt die AUC in R2 bis R4 um hoechstens 0,007 auseinander und in jedem Seed in einer der drei Runden andersherum.
+  - **Folge (Koordinator):** aus der Sichtung wird KEIN zusaetzliches Arena-Paar angesetzt; ein Paar, an dem eine
+    Kennzahl dem Brier in den spielentscheidenden Runden deutlich widerspricht, gibt es in diesem Bestand nicht.
+    Innerhalb dieser Bauform (gleiche Basis, nur der Wert-Turm verschieden) bleibt der Brier je Runde die
+    Arbeitskennzahl fuer die RICHTUNG. Offen bleiben zwei andere Fragen, die keine dieser Kennzahlen beantwortet:
+    (1) ab welcher Groesse ein Abstand im Spiel sichtbar ist (W4, danach W3), und (2) warum g2-b41 gegen g2-b28
+    verliert, obwohl die Wert-Kennzahlen das nicht anzeigen (par.1a); dafuer ist K8 (Kennzahl auf der Suche) der
+    Kandidat. Reihenfolge der Arenen deshalb: W4 vor W2. W2 bleibt registriert, bringt nach dieser Sichtung aber
+    nur eine zweite Bestaetigung der Richtung und ist nachrangig; ob es noch gespielt wird, ist Nutzer-Entscheid.
 
 ## par.8 Ergebnisse
 

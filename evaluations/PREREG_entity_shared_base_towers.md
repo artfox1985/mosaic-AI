@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) traegt nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arme g2-b47, g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: g2-b35 (par.3, par.5): Policy-Turm in beiden Seeds besser als g2-b25 (+0,0077 / +0,0094), Wert-Turm nicht besser, Verfall ab Epoche 2; Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55, 80 Bloecke); Breite 128 halbiert Verfall und Luecke, bester Stand nicht besser (par.5b); g2-b48 (R1/R2 duenner) und g2-b47 (weiches Form-Ziel) tragen nicht (par.5d); offen: Wert-Turm-Arme g2-b42 bis g2-b46 (par.5c), Ziel-Arm g2-b49 (par.5d), parametrischer Wertkopf g2-b51 (par.5e), g2-b39, g2-b40, g2-b11, g2-b12; g2-b32 bis g2-b34 gestrichen (par.6). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -760,6 +760,87 @@ wir vorregistrieren. Laesst sich das dann bei Bedarf auch mit den weichen Zielen
   - **Folge (Koordinator):** g2-b48 wird NICHT auf Breite 128 wiederholt und bekommt keine Arena; beide Stufen
     zeigen in dieselbe Richtung, die staerkere staerker. Die Quote je Runde bleibt gleichmaessig 0,25.
   - **Laufzeit:** siehe `docs/measured_runtimes.md` (Training 2.049,9 bis 2.085,1 s je Lauf, Auswertung 574 s).
+
+- **ERGEBNIS g2-b47 (registriert 2026-12-06): das weiche Form-Ziel traegt NICHT nach der Entscheidungsmetrik; am
+  besten Stand ist keine Stufe besser als der Bezug, der Turm erreicht sein Minimum nur frueher.** Acht Laeufe
+  (Stufen `a` bis `d`, Seeds 1 / 2), Breite 128 kalt, Basis-Epoche 8; Knoepfe im Manifest bestaetigt
+  (`margin_form_sigma` 1,0 / 3,0; `margin_form_sigma_by_round` 2,04 / 1,96 / 1,80 / 1,49 / 0,94 und 5,10 / 4,91 /
+  4,51 / 3,73 / 2,35). Bezug ist g2-b38sN (dasselbe Rezept ohne den Knopf), nicht g2-b35sN `_p2row` wie im Text
+  der Metrik oben: die Folgearme laufen nach dem Nutzer-Entscheid vom 2026-12-05 auf Breite 128 kalt. Grundmenge
+  der Tessa-Val-Satz (150 Dateien, 302.995 Wert-Zeilen), Einheit Brier je Zeile, gepaart Bezug minus Arm (positiv =
+  Arm besser), `*` = CI des Datei-Bootstraps (1000 Ziehungen) ohne 0. Artefakte
+  `towers_b47_pairs_s{1,2}_ep{1,2,8}.json`, `towers_val_eval_g2-b47{a..d}s{1,2}.json`,
+  `towers_b47_best_state_pairs.json`, Kette `tools/chains/entity_g2_b47_readout.ps1`.
+
+  | Seed | Epoche | Stufe | R1 | R2 | R3 | R4 | R5 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | 1 | `a` | -0,0002 | +0,0001 | +0,0006 | +0,0008* | +0,0018* |
+  | 1 | 1 | `b` | +0,0004 | +0,0009 | +0,0006 | +0,0010 | +0,0027* |
+  | 1 | 1 | `c` | -0,0001 | +0,0004 | +0,0006 | +0,0007 | +0,0020* |
+  | 1 | 1 | `d` | +0,0005 | +0,0010* | +0,0008 | +0,0012* | +0,0028* |
+  | 1 | 2 | `a` | -0,0000 | +0,0002 | -0,0001 | -0,0009 | +0,0007 |
+  | 1 | 2 | `b` | +0,0012* | +0,0007 | -0,0009 | -0,0014* | +0,0009 |
+  | 1 | 2 | `c` | -0,0002 | +0,0003 | -0,0005 | -0,0010 | +0,0010 |
+  | 1 | 2 | `d` | +0,0009* | +0,0008 | -0,0006 | -0,0012 | +0,0004 |
+  | 1 | 8 | `a` | +0,0003 | -0,0004 | +0,0008 | -0,0017 | -0,0014 |
+  | 1 | 8 | `b` | +0,0014 | +0,0019 | +0,0014 | -0,0004 | -0,0003 |
+  | 1 | 8 | `c` | +0,0010 | +0,0008 | +0,0001 | -0,0012 | +0,0002 |
+  | 1 | 8 | `d` | +0,0013 | +0,0024 | +0,0014 | -0,0008 | -0,0014 |
+  | 2 | 1 | `a` | +0,0003 | -0,0003 | -0,0004 | +0,0002 | +0,0016* |
+  | 2 | 1 | `b` | +0,0005 | +0,0003 | +0,0001 | +0,0012* | +0,0020* |
+  | 2 | 1 | `c` | +0,0002 | -0,0000 | +0,0001 | +0,0007 | +0,0017* |
+  | 2 | 1 | `d` | +0,0005 | +0,0004 | +0,0003 | +0,0010* | +0,0026* |
+  | 2 | 2 | `a` | -0,0001 | -0,0006 | -0,0016* | -0,0004 | +0,0007 |
+  | 2 | 2 | `b` | +0,0002 | -0,0002 | -0,0015* | -0,0003 | +0,0002 |
+  | 2 | 2 | `c` | +0,0002 | +0,0001 | -0,0005 | -0,0000 | +0,0009 |
+  | 2 | 2 | `d` | +0,0006 | -0,0003 | -0,0006 | -0,0001 | +0,0013* |
+  | 2 | 8 | `a` | -0,0008 | -0,0006 | +0,0009 | +0,0016 | -0,0020 |
+  | 2 | 8 | `b` | -0,0007 | +0,0017 | +0,0021 | -0,0008 | -0,0034* |
+  | 2 | 8 | `c` | -0,0004 | -0,0002 | +0,0019 | +0,0007 | -0,0017 |
+  | 2 | 8 | `d` | +0,0003 | +0,0033* | +0,0030* | -0,0004 | -0,0012 |
+
+  - **(1) Bester Stand R3-R5:** das Minimum liegt beim Bezug in R3 an Epoche 1, in R4 an Epoche 2, in R5 an
+    Epoche 3; bei allen acht Laeufen in R3 und R4 an Epoche 1, in R5 an Epoche 2. Bester Stand gegen besten Stand
+    je Runde, gepaart (`towers_b47_best_state_pairs.json`: Arm Epoche 1 gegen Bezug Epoche 1 fuer R3, Arm Epoche 1
+    gegen Bezug Epoche 2 fuer R4, Arm Epoche 2 gegen Bezug Epoche 3 fuer R5): in KEINER der 24 Zellen signifikant
+    (R3 -0,0004 bis +0,0008, R4 -0,0001 bis +0,0009, R5 -0,0000 bis +0,0011). Weder "besser" noch "schlechter".
+    Die signifikanten Vorteile der Tabelle an Epoche 1 (R5 in allen acht Laeufen, R4 bei `d` in beiden Seeds)
+    sind ein Vorsprung in der ZEIT: an Epoche 2 sind sie weg, der Bezug holt sie mit einer Epoche Verzug ein.
+  - **(2) Verfall R3 / R4 / R5 (Epoche 8 minus Minimum, Einheit 0,0001):** Bezug 110 / 111 / 58 (Seed 1) und 128 /
+    90 / 54 (Seed 2); Stufen 102 bis 115 / 121 bis 132 / 65 bis 78 und 101 bis 115 / 73 bis 107 / 76 bis 87. In R5
+    in allen acht Laeufen groesser als der Bezug, in R4 in Seed 1 groesser, in R3 gleich bis etwas kleiner. An
+    Epoche 8 gepaart ohne Muster (2 von 24 Zellen R3-R5 signifikant, eine in jede Richtung). Nicht kleiner.
+  - **(3) Gegen g2-b25sN Epoche 2:** NICHT eigens gerechnet. Der Bezug g2-b38 liegt am besten Stand unter g2-b25
+    Epoche 2 (par.5b); die Stufen liegen innerhalb von 0,0011 am Bezug.
+  - **R1 und R2 (Trag-Bedingung):** an Epoche 1 in keinem Lauf signifikant schlechter; `d` in Seed 1 in R2
+    signifikant besser. Bedingung erfuellt.
+  - **Kalibrierungs-Steigung je Runde** (`towers_b47_calibration_slope.json`, Sonde wie bei g2-b48; 1 =
+    kalibriert, unter 1 = zu scharf), Epoche 1, R1 / R2 / R3 / R4 / R5: Bezug 0,809 / 0,847 / 0,899 / 0,949 /
+    1,033 (Seed 1) und 0,848 / 0,855 / 0,901 / 0,947 / 1,041 (Seed 2); `d` 0,875* / 0,888* / 0,913* / 0,958* /
+    1,031 und 0,883* / 0,884* / 0,916* / 0,958* / 1,038*; `b` 0,853* / 0,868* / 0,901 / 0,953 / 1,036* und 0,872 /
+    0,870* / 0,901 / 0,954* / 1,041; `a` und `c` am Bezug (Abstand hoechstens 0,03, uneinheitlich). Die BREITEN
+    Stufen sind in R1 bis R4 etwas weniger scharf, um 0,01 bis 0,07. An Epoche 8 bleibt davon ein Rest in R1 und
+    R2 (`d` 0,779* / 0,725* gegen 0,701 / 0,666 in Seed 1; 0,803 / 0,727* gegen 0,787 / 0,664 in Seed 2); R3 bis R5
+    verfallen wie beim Bezug (0,71 bis 0,75 in R3).
+  - **Form-Kennzahl: gelernte Streuung je Runde** (`towers_b47_round_spread.json`, `net_std` in Punkten gegen den
+    Fehler `sigma`): Epoche 1 beim Bezug 20,0 / 18,7 / 17,0 / 14,3 / 10,7 (Seed 1) gegen sigma 20,4 / 19,7 / 18,2 /
+    15,4 / 10,4; Stufen innerhalb von 0,8 Punkten daran (`d` am breitesten: 20,7 / 19,3 / 17,3 / 14,4 / 10,4).
+    An Epoche 8 schrumpft die Streuung bei Bezug UND Stufen gleich (R3 14,0 gegen sigma 19,0 beim Bezug; Stufen
+    13,9 bis 14,8): das weiche Ziel haelt die Verteilung NICHT breit, der Kopf wird ueber die Epochen genauso zu
+    schmal. Seed 2 gleich.
+  - **Train/Val-Luecke, Epoche 8** (40 Val- gegen 40 Trainingsdateien, Artefakte
+    `train_val_brier_towers_g2-b47{a..d}s{1,2}_{val,train}.json`): alle Runden 0,0291 / 0,0295 (Bezug), Stufen
+    0,0252 bis 0,0281 und 0,0259 bis 0,0285; R3 0,0544 / 0,0595 gegen 0,0517 bis 0,0553 und 0,0532 bis 0,0567; in
+    R5 groesser bei `b` und `d` (0,0091 / 0,0117 und 0,0107 / 0,0115 gegen 0,0051 / 0,0029). Praktisch unveraendert.
+  - **Lesart (Herleitung):** das harte Ziel ist nicht die Ursache des Verfalls. Ein um 1 bis 5 Punkte verschmiertes
+    Ziel gibt dem Turm einen schnelleren Start in den spaeten Runden und macht ihn in den fruehen eine Spur
+    weniger scharf, aendert aber weder den besten Stand noch das Auswendiglernen danach. Die Breiten sind klein
+    gegen die Streuung der Rest-Margin (9 bis 20 Punkte); ob ein viel breiteres Ziel anders wirkt, ist nicht
+    gemessen.
+  - **Folge (Koordinator):** keine Arena fuer g2-b47, keine weitere Stufe. Der Bau bleibt als Voraussetzung fuer
+    g2-b49 liegen; Stufe `d` (0,25-fache Runden-Streuung) ist die einzige mit einem durchgehenden, wenn auch
+    kleinen Effekt und waere der Wert, falls das weiche Ziel spaeter mit einem anderen Arm kombiniert wird.
+  - **Laufzeit:** siehe `docs/measured_runtimes.md`.
 
 ## par.5e Parametrischer Wertkopf: g2-b51 (registriert 2026-12-05, VOR dem Bau)
 
