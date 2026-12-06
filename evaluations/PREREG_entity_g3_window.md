@@ -176,6 +176,13 @@ sowieso."*
 - **PLAN (nicht gebaut):** die Self-Play-Records wuerden additiv den exakten Zustand und den Seed der Suche des Zugs
   tragen. Bauform, Feldnamen, Groesse je Record und die Pruefung "Bestandsfelder bytegleich" werden vor dem Bau hier
   eingetragen.
+- **GEBAUT 2026-12-06 (Commit `9a42ac89`), Wheel neu gebaut am selben Tag:** das Feld heisst `state_exact_fields`
+  (`engine/src/self_play.rs`, `STATE_EXACT_FIELDS_KEY`), steht neben `state` an Start-, Tiling-, Wuerfelplatz-
+  und Drafting-Records und traegt den exakten Zustand ohne das Log. Die Anker-Pruefung auf dem neuen Wheel ist
+  GRUEN (1.763 Schritte Feld fuer Feld gleich, das Feld als additiv gemeldet;
+  `evaluations/artifacts/anchor_drift_live_wheel_20261206.json`), `tools/tests/test_g2_record_fields_tolerated.py`
+  laeuft durch (2 Tests). Der Absatz "PLAN" oben ist damit ueberholt. NICHT gebaut ist der Seed der Suche des
+  Zugs als eigenes Feld; ob K8 ihn braucht, wird mit K8b entschieden.
 - **PFLICHT VOR DER g3-ERZEUGUNG** (wie par.6): das Wheel der Erzeugung traegt die Felder, und an einem Probe-Chunk
   werden sie im Record GEZAEHLT, bevor die Erzeugung laeuft.
 
