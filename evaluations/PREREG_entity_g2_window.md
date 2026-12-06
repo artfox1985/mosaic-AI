@@ -883,6 +883,20 @@ sein?"*, dann *"trag es so in die working rules und die leseregel ein"*).** Rege
   Fortschritt nachgewiesen. Ein Fortschritts-Lauf fester Laenge gegen g1-b58 ist fuer keinen Arm gespielt; ob er
   nachgeholt wird (fuer den Arm, der Erzeuger von g3 werden soll), ist Nutzer-Entscheid.
 
+**Fortschritts-Laeufe gegen g1-b58 ANGESETZT (2026-12-06, vor dem ersten Lauf).** Nutzer 2026-12-05: *"ziel fuer g2
+waere es eine konfiguration/ast zu finden der besser ist als g1-b58"*; g2-b30 gegen g1-b58 braucht es nicht
+(*"g2-b30 gegen b1-b58 brauchst nicht."*). Gespielt werden nach der Fortschritts-Regel oben, je 200 Paare fest und
+beide Seeds: (a) **g2-b28sN** (staerkstes Einzelnetz, Bezug aller festen Arm-Arenen) und (b) **g2-b41sN** (der
+Tuerme-Stand, wie er gegen g2-b28 gespielt hat: g2-b35 Phase 2 Epoche 1 plus A1). Bauform wie das Tor: g1-b58 Seite A,
+Kandidat Seite B, jede Seite mit ihrer Spec (alle drei Spec-Dateien sind inhaltsgleich, nachgelesen 2026-12-06), @400,
+c_puct 1,5, Blockgroesse 5, Basis-Seed 20263101, native Inferenz auf beiden Seiten (wie die Tore). Kette
+`tools/chains/entity_g2_progress_arena.ps1`, Artefakte `progress_g1-b58_vs_<kandidat>_s20263101_fixed200.json` plus
+`progress_<kandidat>_{rounds,columns,plate_points}.json`. Gelesen wird je Kandidat die gepoolte Margin Kandidat minus
+g1-b58 ueber 80 Bloecke: Fortschritt / Rueckschritt / "kein Fortschritt nachgewiesen" nach der Regel oben; je Seed
+einzeln nur berichtet. Erwartung fuer (b) aus dem Bestand (keine Leseregel): g2-b41 verlor gegen g2-b28 gepoolt mit
+-2,00 Punkten (`PREREG_entity_shared_base_towers.md` par.5). Eine Erzeugerwahl fuer g3 folgt aus den Laeufen nicht
+von selbst; sie bleibt Nutzer-Entscheid.
+
 **ENTSCHIEDEN (Nutzer 2026-12-03): das Entity-Netz spielt die Fortschrittsmarke mit SEINER Spec**, nicht mit der
 Tessa-Spec wie g1 (par.10.9 der Stammdatei): *"unsere seite hat nun eine andere aufteilung. auch das gehoert zum
 entity netz"*. Fuer g2-b01s1 heisst das `models/g2-b01s1.spec.json` (= `g1-b58.spec.json`): Drafting R1-4 je

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 Seed 1: Epoche 8 verliert mit -17,29 Punkten Margin (z -21,7), 52:348 Siege (par.8.1); Seed 2 laeuft. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Offen: W2, Sichtung, K8. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -217,3 +217,49 @@ Ab W1 Seed 2 laufen die Wert-Tausch-Arenen mit `-Inference native` auf BEIDEN Se
 untereinander gleich behandelt; die Partien von Seed 1 (tract) und Seed 2 (nativ) sind nicht zugweise vergleichbar,
 das gepoolte Verdikt bleibt davon unberuehrt (verschiedene Netze je Seed ohnehin). UNGEPRUEFT: eine Tuerme-Arena
 ueber den nativen Pfad ist noch nie gelaufen; die Laufzeit des ersten Laufs wird als Messwert eingetragen.
+
+### par.8.3 W1 Seed 2 und gepooltes Verdikt W1 (2026-12-06): ENTSCHIEDEN in Richtung des Brier
+
+A = g2-b35s2_p2row_ep1, B = g2-b35s2_p2row_ep8, 200 Paare = 400 Partien, 40 Bloecke, @400, NATIV beide Seiten
+(`mosaic_env` im Artefakt: `MOSAIC_ENTITY_NATIVE` 1). Artefakte `evaluations/artifacts/value_swap_w1_s2_*.json`.
+Laufzeit 11.299,3 s Wanduhr (28,2 s je Partie, 14 Threads, `cpu_s` 80.305), GEBREMST (GPU-Training g2-b47ds2 bis
+00:18, danach Sichtung und g2-b47-Auswertung daneben).
+
+- **Endstand Seed 2:** Siege A 314, B 86. Margin B minus A -16,12 Punkte je Partie (40 Blockmittel, SE 0,81,
+  z -19,8); eigene Punkte A 58,39, B 42,27; Steine auf der Strafleiste A 9,12, B 12,79 je Partie.
+- **Gepoolt W1 (80 Bloecke, 800 Partien, beide Seeds):** Margin B minus A **-16,71 Punkte je Partie** (SE 0,57,
+  z -29,3, 95-%-Intervall -17,82 bis -15,59); Siege A 662, B 138. Nach par.5 Punkt 1: die Arena SIEHT den Wert-Turm,
+  und zwar in der Richtung des Brier. Der Stand mit dem um 0,013 bis 0,022 schlechteren Brier in R2-R5 verliert
+  deutlich; der Brier-Wert ist bei grossem Abstand als Richtungsanzeige bestaetigt. Ueber Abstaende von 0,001
+  (Groesse der Arm-Unterschiede) sagt W1 nichts; dafuer sind W3 / W4 da.
+- **Groessenordnung der Umrechnung (HERLEITUNG, erster von drei Punkten nach par.5):** Brier-Abstand im
+  ungewichteten Mittel ueber R1-R5 0,0132 (Seed 1) und 0,0136 (Seed 2) aus par.3; gegen -17,29 und -16,12 Punkte
+  sind das rund 12 bis 13 Margin-Punkte je 0,01 Brier. Das Mittel ueber die Runden ist eine Wahl, keine Messung
+  (die Suche gewichtet die Runden nicht gleich); als Planungsgroesse erst mit W2 und W3 lesen.
+- **Je Runde Seed 2** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w1_s2_rounds.json`):
+  R1 +0,01 (z +0,0), R2 -1,83 (z -6,7), R3 -4,72 (z -13,7), R4 -5,64 (z -10,4), R5 -1,56 (z -3,4), Summe -13,74
+  (z -19,9). Davon Tiling-Punkte -10,59 (z -16,8), Strafe +4,17 (z +8,3), Spezial-Punkte -1,20 (z -5,8). Gleiche
+  Lage wie Seed 1: kaum etwas in R1, das meiste in R3 und R4, in R5 wenig trotz Brier-Abstand +0,015.
+- **Kandidaten (par.5 Punkt 2):** an W1 urteilen alle gepaart gelesenen Kennzahlen (Brier, Log-Verlust, CRPS,
+  Trennschaerfe V_P und E[u]; `value_tower_metrics_w1.json`) in R2-R5 beider Seeds wie die Arena. Keine scheidet
+  aus, und W1 trennt sie nicht voneinander (par.1a); das leisten erst gegenlaeufige Paare aus der Sichtung (par.7).
+- **Die sechs Standard-Kennzahlen, je Partie, A / B (Seed 1; Seed 2):**
+  - Reihen: im Drafting vollgemachte Musterreihen B minus A -1,47 (z -11,9); -1,15 (z -11,3). Drafting-Zuege in
+    Reihe 4-6 -1,66 (z -12,8); -0,64 (z -4,4), in Reihe 1-3 -0,89 (z -7,1); -1,04 (z -8,9), direkt auf die Strafleiste
+    +0,87 (z +10,4); +0,69 (z +5,7). Gelegte Steine im Tiling -1,61 (z -16,4); -1,33 (z -14,9).
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite): volle Spalten 1,07 / 0,60; 1,01 / 0,76. Groesste
+    Spaltenhoehe 5,75 / 5,40; 5,68 / 5,51. Spalten mit mindestens 4 Steinen 2,41 / 2,06; 2,39 / 2,08, mit mindestens
+    3 Steinen 3,44 / 3,02; 3,37 / 2,99.
+  - Strafleiste: Steine 8,49 / 12,96; 9,12 / 12,79; Rundenstrafe B minus A +4,49; +4,17 Punkte.
+  - Wertungsplatten (`_plate_points.json`): Endwertung 8,04 / 5,75; 8,28 / 5,83 (gepaart A minus B +2,29, z +5,6;
+    +2,46, z +6,6). Je Kriterium A minus B, nur Partien mit aktivem Kriterium: Vertikale Reihen +2,81 (z +4,5,
+    61 Paare); +1,84 (z +3,1). Eckplatten +1,43 (z +3,3, 68 Paare); +1,69 (z +4,6). Aeussere Felder +0,93 (z +6,1,
+    89 Paare); +0,83 (z +5,2). Spezialfelder +0,51 (z +1,2, 89 Paare); +1,50 (z +4,2). Diagonale, Horizontale,
+    Farbenreiche Reihen und Mehrfarbige Felder: in mindestens einem Seed nicht nachweisbar (|z| < 2).
+  - Eigene Punkte 58,11 / 40,82; 58,39 / 42,27. Tiling-Punkte 56,53 / 45,27; 57,38 / 46,78.
+  - Margin: siehe oben.
+- **Native Inferenz, erster Messwert (par.8.2):** nativ 28,2 s je Partie gegen tract 26,7 s je Partie in Seed 1,
+  beide GEBREMST mit verschiedener Nebenlast. Der erwartete Faktor 3 ist NICHT eingetreten; ob der native
+  Tuerme-Pfad in der Arena ueberhaupt schneller ist, ist damit offen und braucht einen kurzen Vergleich auf freier
+  Maschine (gleiche Paare, beide Schalterstellungen). Bis dahin ist "nativ rund 8 s" fuer Tuerme-Arenen keine
+  Planungsgroesse.
