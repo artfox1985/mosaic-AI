@@ -1178,9 +1178,15 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   `PREREG_entity_value_metric_validation.md` (sagt der Brier des Hauptkopfs die Staerke DESSELBEN Kopfs voraus?),
   nicht die Frage, welcher Ast der bessere Kandidat ist. Das gilt fuer w5 (g2-b42a gegen g2-b38, par.5e): der
   Anteil der Runde 5 war dort in beiden Seeds null (-0,15 und +0,02 Punkte je Brett). w6 (g2-b51a gegen g2-b42a,
-  ohne A1, gestartet vor diesem Entscheid) ist ein reiner Hauptkopf-Vergleich und entscheidet nichts ueber g2-b51.
+  ohne A1, gestartet vor diesem Entscheid) ist auf Nutzer-Anweisung ABGEBROCHEN (*"w6 kannst abbrechen"*), Seed 1 bei 75 von
+  200 Paaren (Zwischenstand 87:63 Siege fuer g2-b51a, gepaarte Differenz +0,320, Intervall -0,021 bis +0,661, nicht
+  signifikant; Teilartefakt `value_swap_w6_s1_*.partial.json`). Kein Ergebnis, keine Lesung.
 - **ANNAHME, nicht gemessen:** ein besserer Wert-Turm gibt bessere Rundenbloecke. Bei g2-b41 trug A1 auf der
   Tuerme-Seite kaum (par.5, Breite 512).
 - **PLAN:** eine Kette wuerde A1, Export, Paritaet und Arena fuer einen Tuerme-Stand zusammenfassen; die Kennung
   des Stands nach A1 ist vor dem ersten Lauf festzulegen (g2-b41 hatte eine eigene Nummer bekommen). Erste Paarung
   waere g2-b38sN Epoche 2 gegen g2-b42asN am besten Stand, beide nach A1.
+- **Nutzer zur Rolle der Rundenkoepfe (2026-12-06):** *"deshalb haben wir sie ja eingefuehrt. weil sie dann wirklich
+  auf die rundenergbnisse trainieren koennen. dann kannst auf jeden rundenkopf sauber rundenbasiert ein
+  parametrischen kopf setzen"*. Heute bleiben die A1-Rundenbloecke bei g2-b51 freie Logits (par.5e); ein
+  parametrischer Kopf JE Rundenblock ist damit als Richtung benannt, aber NICHT registriert und nicht gebaut.
