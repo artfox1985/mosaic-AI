@@ -1161,3 +1161,26 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 - **Offen wegen der Lernrate:** die Breiten g2-b36/g2-b37 (par.5b; Breite und Lernrate bremsen denselben Verfall,
   die Grundform 128 kalt bleibt nach Nutzer-Entscheid) und g2-b47, das als g2-b52 mit kleiner Lernrate laeuft
   (par.5e).
+
+## par.9 AENDERUNG der Arena-Bauform fuer Aeste: gespielt wird MIT A1 (Nutzer 2026-12-06)
+
+- **Anlass:** die Wert-Tausch-Arena spielt ohne A1, die Suche liest dann in allen fuenf Runden den Hauptkopf. Im
+  fertigen Arm ersetzt in den Runden 1 bis 4 der Rundenblock den Hauptkopf (`MARGIN_ROUND_BLOCKS = 4`,
+  `engine/src/entity_infer.rs:127`; Block statt Hauptausgang `entity_infer.rs:1999-2002`), der Hauptkopf spielt
+  nur Runde 5. Nutzer: *"ich denk mir der vergleich hinkt allgemein wenn nur der hauptkopf verglichen wird wenn der
+  dann 'nur' in runde 5 zum zug kommt"*, dann *"das gilt allgemein. weiche ziele wie auch parametrisch sollten mit
+  a1 spielen."*
+- **Neue Bauform (gilt fuer alle Aeste, auch g2-b47/g2-b52 und g2-b51):** jede Arena, die ueber einen Ast
+  entscheidet, spielt beide Seiten am besten Stand NACH A1 (`tools/probes/round_block_probe.py`, Export mit A1,
+  Paritaet), sonst wie bisher (feste 200 Paare je Seed, @400, Blatt eu, nativ, Blockgroesse 5, beide Seeds).
+  Das ersetzt in par.5e die Saetze "je eine Wert-Tausch-Arena gegen g2-b42" fuer g2-b51 und g2-b52.
+- **Was die bisherigen Arenen ohne A1 noch sagen:** sie beantworten die Frage von
+  `PREREG_entity_value_metric_validation.md` (sagt der Brier des Hauptkopfs die Staerke DESSELBEN Kopfs voraus?),
+  nicht die Frage, welcher Ast der bessere Kandidat ist. Das gilt fuer w5 (g2-b42a gegen g2-b38, par.5e): der
+  Anteil der Runde 5 war dort in beiden Seeds null (-0,15 und +0,02 Punkte je Brett). w6 (g2-b51a gegen g2-b42a,
+  ohne A1, gestartet vor diesem Entscheid) ist ein reiner Hauptkopf-Vergleich und entscheidet nichts ueber g2-b51.
+- **ANNAHME, nicht gemessen:** ein besserer Wert-Turm gibt bessere Rundenbloecke. Bei g2-b41 trug A1 auf der
+  Tuerme-Seite kaum (par.5, Breite 512).
+- **PLAN:** eine Kette wuerde A1, Export, Paritaet und Arena fuer einen Tuerme-Stand zusammenfassen; die Kennung
+  des Stands nach A1 ist vor dem ersten Lauf festzulegen (g2-b41 hatte eine eigene Nummer bekommen). Erste Paarung
+  waere g2-b38sN Epoche 2 gegen g2-b42asN am besten Stand, beide nach A1.
