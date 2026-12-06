@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); offen vor dem Lauf: Verlustgewichte (par.4). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); offen vor dem Lauf: Verlustgewichte (par.4); Reihenfolge: erst nach g2-b44 und g2-b45 (par.5). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` am Tuerme-Netz
 
 ## par.0 Herkunft und Abgrenzung
@@ -78,6 +78,14 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
 
 - **Ort des Laufs:** zweite Maschine, ab dem 2026-12-07 (Nutzer). Je Arm zwei Phasen-1-Trainings (g2-b58 teilt die
   von g2-b12), zwei Phasen-2-Trainings, zwei A1, eine Arena mit zwei Seeds.
+
+- **REIHENFOLGE (Nutzer 2026-12-06, nach der Liste der offenen Nummern):** *"bevor wir die points und opps machen
+  sollten wir b44 und b45 naeher anschauen. sonst bekommen wir evtl. andere ergebnisse"*. Die drei Arme laufen
+  also NACH g2-b44 (der Wert darf gedaempft an die Basis) und g2-b45 (eigener oberster Rumpf-Block fuer den Wert,
+  beide Tuerme-Prereg par.5c). Lesung des Koordinators: beide Arme aendern, was die Basis bzw. der Wert-Turm vom
+  Wert-Verlust sieht; traegt einer davon, waere er die neue Grundform, und die Frage nach den Hilfskoepfen
+  wuerde auf ihr gestellt statt auf g2-b53. Der Bezug in par.2 (g2-b53) ist damit VORLAEUFIG und wird nach den
+  Ergebnissen von g2-b44 und g2-b45 bestaetigt oder ersetzt.
 
 ## par.6 Ergebnisse
 
