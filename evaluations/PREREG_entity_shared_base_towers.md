@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d); kleine Lernrate g2-b42a ohne Verfall, aber ohne A1 in der Arena schwaecher (par.5e); Stand der Aeste par.8; Aeste spielen kuenftig MIT A1: g2-b53 bis g2-b57 (par.9, par.10); Ort der Hilfskoepfe g2-b39/b58/b12 (par.11), Rundenergebnis-Ziel g2-b62 (par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; Aeste spielen MIT A1 gegen g2-b28 (par.9, par.10): g2-b55 (parametrisch) VERLIERT, -3,31, z -4,71; g2-b53, g2-b54, g2-b56, g2-b57 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1263,6 +1263,36 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     g2-b49 / g2-b62. g2-b46 ist in dieser Reihenfolge nicht eingeordnet (nicht nachgelesen).
   - **Verteilung (PLAN):** zweite Maschine g2-b53, Arena A1 gegen ohne A1, g2-b44, g2-b45; erste Maschine der Rest
     von g2-b55 / g2-b57, g2-b54, Bau g2-b45, dann g2-b56.
+
+- **ERGEBNIS g2-b55 (2026-12-07, Koordinator): VERLIERT gegen g2-b28.** A1 auf g2-b51asN Epoche 3 mit Bloecken
+  `logistic`, Block-Lernrate 5e-05 (Festlegung des Koordinators, `--block-lr`), 4 Epochen; Paritaet nativ gegen
+  PyTorch in beiden Seeds bestanden (`towers_parity_g2-b55s{1,2}_leafeu.json`, Kopf- und Blockform nativ erkannt).
+  - **A1 offline** (`round_block_posttrain_g2-b55s{1,2}.json`, Pruefhaelfte, n = 28.520 / 33.715 / 32.918 / 31.765
+    Zustaende R1-R4, Brier je Zustand, Block minus Hauptausgang, Zeile "fruehstopp_je_block"): Seed 1 -0,0010
+    [-0,0016; -0,0003] / -0,0001 / +0,0001 / -0,0001; Seed 2 -0,0008 [-0,0015; +0,0000] / +0,0001 / +0,0001 /
+    -0,0002 [-0,0004; -0,0000]. Gleiche Groessenordnung wie die freien Bloecke an g2-b41 (R1 -0,0010 / -0,0008).
+  - **Arena t1** (`towers_a1_t1_s{1,2}_g2-b28s{N}_vs_g2-b55s{N}_s20263101_fixed200.json`; @400, nativ, je Seed 200
+    Paare = 400 Partien = 40 Bloecke; Einheit Margin je Partie, Kandidat minus g2-b28, Block-Ebene): Seed 1 -3,68
+    (SE 1,13, z -3,26), Seed 2 -2,94 (SE 0,85, z -3,46), **gepoolt -3,31 (SE 0,70, z -4,71, 80 Bloecke)**. Nach
+    der Regel (z <= -2) verliert g2-b55. Zum Vergleich: g2-b41 gegen g2-b28 -2,00 (z -2,55).
+  - **Je Runde** (Rundensaldo je Brett, Kandidat minus g2-b28, 40 Bloecke je Seed; Seed 1 / Seed 2): R1 -0,53
+    (z -3,21) / -0,35 (z -2,13); R2 -0,61 (z -2,35) / +0,24 (z +1,00); R3 -0,21 / +0,18; R4 -0,16 (z -0,22) / -1,44
+    (z -2,65); R5 -1,22 (z -2,39) / -1,14 (z -2,15). In beiden Seeds gleich gerichtet und fuer sich ueber z 2:
+    Runde 1 und Runde 5; in Runde 5 spielt der Hauptkopf, kein Block.
+  - **Sechs Kennzahlen (je Brett, g2-b28 / g2-b55, Seed 1; Seed 2), aus `towers_a1_t1_s{N}_columns.json`,
+    `_rounds.json`, `_plate_points.json`:** Reihen: Fuellung 17,97 / 17,81; 18,01 / 17,91, volle Zeilen 0,11 /
+    0,05; 0,14 / 0,07. Spalten: volle 0,93 / 0,84; 1,04 / 0,82, max. Hoehe 5,67 / 5,56; 5,71 / 5,58, Teilspalten
+    >= 4 2,31 / 2,36; 2,32 / 2,33, >= 3 3,35 / 3,34; 3,23 / 3,35; vertikale Tiling-Punkte Kandidat minus g2-b28
+    -1,66 (z -3,22); -1,65 (z -3,78). Strafleiste: gesamt 8,64 / 9,47; 8,85 / 9,59 (Differenz der Steine +0,83,
+    z 1,63; +0,74, z 1,41). Platten: Endwertung g2-b28 minus g2-b55 +0,96 [0,21; 1,71]; +0,42 [-0,26; 1,10];
+    Spezialpunkte Kandidat minus g2-b28 -0,89 (z -3,97); -0,92 (z -5,05), belegte Spezialfelder 1,41 / 1,18;
+    1,49 / 1,18. Eigene Punkte 56,62 / 52,94; 56,60 / 53,66. Margin siehe oben.
+  - **Lesung:** der Stand mit parametrischem Kopf UND parametrischen Bloecken spielt schlechter als das gemeinsame
+    Netz, vor allem bei vertikalen Punkten und Spezialfeldern. Was davon der Kopfform, den Bloecken oder der
+    kleinen Lernrate gehoert, trennt diese Arena NICHT; dafuer fehlen g2-b53 und g2-b54. g2-b56 wird dem Nutzer
+    nach der registrierten Reihenfolge zur Streichung vorgelegt.
+  - **Laufzeit:** Arena 4.625,1 / 4.661,3 s (11,56 / 11,65 s je Partie, 14 Threads, GEBREMST: A1 bzw. Training
+    g2-b52 daneben); A1 2.067,8 / 2.741,1 s (Seed 2 GEBREMST neben der Arena).
 
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
