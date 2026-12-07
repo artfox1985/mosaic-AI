@@ -31,6 +31,10 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
   Kennung g2-b65.
+- **g2-b44 auf die Urform umgestellt (Nutzer 2026-12-07):** Wert-Fusion 512 warm statt 128 kalt, Rezept geaendert,
+  kein Lauf; OFFEN die Lernrate (Vorschlag 5e-05 wie der Bezug g2-b35 `_p2row`). Die W4-Arena (ohne A1) zeigte schon
+  am 2026-12-06 gepoolt -2,46 (z -3,12) fuer 128 kalt gegen die Urform (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT").
+  Der parametrische Kopf laeuft nur mit kaltem Start, auf der Urform also nicht ohne Bau.
 - **Ungeprueft / liegen geblieben:** gepaarte Offline-Tests g2-b52, g2-b51a, g2-b42 gegen g2-b38;
   `checkpoint_val_eval.py` laedt parametrische Bloecke nicht; Konservierungs-Pruefung des Ankers; leeres Verzeichnis
   `evaluations/artifacts/two_proc_ofrx62ff` und zwei Manifeste abgebrochener Starts

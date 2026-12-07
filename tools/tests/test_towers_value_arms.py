@@ -580,8 +580,11 @@ class Recipes(unittest.TestCase):
                  ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
                  ("b51", "phase2_b51b", {"towers_value_head_param": "logistic2"}),
                  ("b52", "phase2_b52", {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}))
-        ref = self._parse(self.B35, "phase2_w128")
+        # g2-b44 sitzt seit 2026-12-07 auf der Urform (Wert-Fusion 512 warm, Klasse phase2_row), alle anderen
+        # Arme auf der Grundform 128 kalt (phase2_w128).
+        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row"}
         for arm, cls, want in cases:
+            ref = self._parse(self.B35, base_class.get(cls, "phase2_w128"))
             ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
             diff = {k for k in ref if ref[k] != ns[k]} - self.META
             self.assertEqual(diff, set(want), cls)

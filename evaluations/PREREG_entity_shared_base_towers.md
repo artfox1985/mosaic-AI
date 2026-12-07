@@ -600,6 +600,29 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
   - **Nicht gemessen:** K8a fuer g2-b43 (Leseregel oben) steht aus; Laufzeiten der Trainings im Manifest, GEBREMST
     (K8a-Laeufe und W4-Arena daneben).
 
+**g2-b44: GRUNDFORM UMGESTELLT auf die Urform (Nutzer 2026-12-07, VOR dem ersten Lauf: *"Stell g2-b44 auf die
+Urform um."*).**
+- **Anlass:** die Arena t3 (par.10, "ERGEBNIS g2-b53"): die Grundform 128 kalt plus A1 verliert gegen g2-b28 mit
+  -5,67 (z -8,64), die Urform g2-b41 (Wert-Fusion 512 warm, `_p2row` Epoche 1, plus A1) mit -2,00 (z -2,55).
+- **Dazu schon gemessen und bisher nur als Kennzahl-Pruefung gelesen (Arena W4, OHNE A1,
+  `value_swap_w4_s{1,2}_g2-b35sN_p2row_ep1_vs_g2-b38sN_ep2_s20263101_fixed200.json`, 2026-12-06; nachgerechnet
+  2026-12-07 auf Block-Ebene, Einheit Margin je Partie, 128 kalt minus Urform):** Seed 1 -5,40 (SE 1,07, z -5,03),
+  Seed 2 +0,48 (SE 0,96, z +0,49), gepoolt -2,46 (SE 0,79, z -3,12, 80 Bloecke). Die Seeds stimmen nicht ueberein;
+  gepoolt lag die Grundform 128 kalt schon OHNE A1 hinter der Urform, obwohl sie im Brier vorn war. Dieser Befund
+  haette am 2026-12-06 zur Frage nach der Grundform fuehren muessen und ist damals nur als "ein Brier-Abstand von
+  0,001 sagt die Margin nicht vorher" verbucht worden (par.5e).
+- **Bau:** `models/entity_g2_b44.recipe.json`, Klassen `phase2_b44a` / `phase2_b44b` ohne `towers_value_width` und
+  `towers_value_init` (damit 512 warm wie `phase2_row`); Test `test_towers_value_arms.py` angepasst (46 gruen).
+  `train.py` laesst die offene Basis mit warmem Start zu (keine Sperre in der Pruefung ab `train.py:647`); ein
+  echter Trainingsstart ist NICHT gelaufen.
+- **Bezug ist damit g2-b35sN `_p2row`** (Basis eingefroren, 512 warm, Lernrate 5e-05; mit A1 = g2-b41).
+- **OFFEN, vor dem Lauf zu entscheiden: die Lernrate.** Fuer g2-b44 war Stufe `a` bestaetigt (Wert-Turm 1,5e-05),
+  als die Grundform noch 128 kalt war. Die Urform ist nur mit 5e-05 gelaufen; mit 1,5e-05 aenderten sich gegen den
+  Bezug zwei Dinge zugleich. Vorschlag des Koordinators: Wert-Turm 5e-05 wie der Bezug, Basis mit dem 0,1- bzw.
+  0,01-fachen. Die Kette kennt eine Lernraten-Stufe fuer b44 noch nicht.
+- **Folge fuer den parametrischen Kopf:** `--towers-value-head-param` gibt es nur mit kaltem Start
+  (`train.py:625`); auf der Urform (warm) laeuft er nicht ohne Bau oder einen kalten 512er Start (g2-b36).
+
 **Zusatz zu g2-b44: wiegt lambda die fehlende Wert-Rueckwirkung auf die Basis schwerer? g2-b63 und g2-b64
 (registriert 2026-12-07, VOR Bau und Lauf).**
 - **Anlass (Nutzer 2026-12-07):** *"kollidiert unser lambda wert nicht mit der ganzen value head Thematik. Wenn da
@@ -620,8 +643,11 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 
   | | lambda 0,3 (Bestand) | lambda 1,0 je Runde |
   | --- | --- | --- |
-  | Basis eingefroren (Phase 2 wie g2-b42a, 1,5e-05) | g2-b42a (gelaufen) | g2-b63 (neu) |
-  | Wert gedaempft an die Basis (wie g2-b44) | g2-b44 | g2-b64 (neu) |
+  | Basis eingefroren (Urform, Phase 2 wie g2-b35 `_p2row`) | g2-b35sN `_p2row` (gelaufen) | g2-b63 (neu) |
+  | Wert an die Basis (wie g2-b44, Urform) | g2-b44 | g2-b64 (neu) |
+
+  (Tabelle am 2026-12-07 mit g2-b44 auf die Urform umgestellt; vorher stand g2-b42a als eingefrorener Bezug.
+  Die Lernrate aller vier Felder ist dieselbe und haengt am offenen Entscheid oben.)
 
   g2-b63 und g2-b64 aendern gegen ihren Nachbarn in der Zeile genau einen Punkt, das lambda; die Stufe von
   g2-b44 (Lernraten der Basis) ist dieselbe, die fuer g2-b44 gefahren wird.
