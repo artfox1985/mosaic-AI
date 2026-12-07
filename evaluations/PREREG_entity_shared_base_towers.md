@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; Aeste spielen MIT A1 gegen g2-b28 (par.9, par.10): g2-b55 (parametrisch) VERLIERT, -3,31, z -4,71; g2-b53, g2-b54, g2-b56, g2-b57 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; Aeste spielen MIT A1 gegen g2-b28 (par.9, par.10): g2-b55 (parametrisch) VERLIERT -3,31 (z -4,71), g2-b57 (weiches Ziel) VERLIERT -4,97 (z -6,97); g2-b53, g2-b54, g2-b56 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1302,6 +1302,42 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   0,1645, g2-b25 Epoche 2 0,1608 / 0,1618. Danach steigt der Brier wieder (Epoche 8: 0,1698 / 0,1703), der Verfall
   ist also auch mit der kleinen Lernrate da, nur flacher. Ein gepaarter Test gegen g2-b38 steht aus; ohne ihn ist
   "gleichauf mit der Grundform" eine Lesung, kein Befund. g2-b57 sitzt auf `g2-b52sN_ep3`.
+
+- **ERGEBNIS g2-b57 (2026-12-07, Koordinator): VERLIERT gegen g2-b28, deutlicher als g2-b55.** A1 auf g2-b52sN
+  Epoche 3 mit freien Bloecken und WEICHEM Form-Ziel je Block (Breiten R1-R4 5,10 / 4,91 / 4,51 / 3,73 aus dem
+  Rezept), Block-Lernrate 5e-05, Paritaet in beiden Seeds bestanden.
+  - **Arena t2** (`towers_a1_t2_s{1,2}_g2-b28s{N}_vs_g2-b57s{N}_s20263101_fixed200.json`; Bauform und Einheit wie
+    t1): Seed 1 -5,79 (SE 1,08, z -5,35), Seed 2 -4,14 (SE 0,92, z -4,50), **gepoolt -4,97 (SE 0,71, z -6,97,
+    80 Bloecke)**.
+  - **Je Runde** (Rundensaldo je Brett, Kandidat minus g2-b28; Seed 1 / Seed 2): R1 -0,66 (z -5,69) / -0,74
+    (z -4,92); R2 -1,08 (z -2,97) / -0,74 (z -2,57); R3 -0,82 (z -2,21) / -0,17; R4 -0,07 / -1,11 (z -2,16); R5 -1,34
+    (z -2,29) / -0,64 (z -1,21). In beiden Seeds ueber z 2: Runde 1 und Runde 2, also zwei Blockrunden.
+  - **Sechs Kennzahlen (je Brett, g2-b28 / g2-b57, Seed 1; Seed 2):** Reihen: Fuellung 18,35 / 17,61; 17,88 / 17,99,
+    volle Zeilen 0,14 / 0,08; 0,09 / 0,09. Spalten: volle 1,02 / 0,78; 0,99 / 0,81, max. Hoehe 5,69 / 5,52; 5,68 /
+    5,59, Teilspalten >= 4 2,40 / 2,23; 2,30 / 2,34, >= 3 3,40 / 3,28; 3,25 / 3,32; vertikale Tiling-Punkte Kandidat
+    minus g2-b28 -2,53 (z -4,70); -1,21 (z -2,61), horizontale -1,94 (z -4,61); -0,22. Strafleiste: gesamt 9,09 /
+    8,83; 9,09 / 10,04 (Differenz der Steine -0,26; +0,96, z 2,14). Platten: Endwertung g2-b28 minus g2-b57 +1,84
+    [1,05; 2,64]; +0,74 [-0,01; 1,48]; Spezialpunkte -1,38 (z -9,11); -0,72 (z -3,52), belegte Spezialfelder 1,51 /
+    1,15; 1,41 / 1,28. Eigene Punkte 58,12 / 52,33; 56,19 / 52,04.
+  - **Lesung:** das weiche Form-Ziel (am Hauptkopf UND je Block) verliert in der Arena klar, obwohl g2-b52 offline
+    mit der Grundform gleichauf lag. Der Rueckstand in Runde 1 und 2 faellt in die Runden, in denen die Bloecke
+    lesen; ob das weiche Ziel der Bloecke oder der Rumpf darunter der Grund ist, trennt die Arena nicht.
+  - **Laufzeit:** Arena 4.569,8 / 4.324,3 s (11,42 / 10,81 s je Partie, 14 Threads, GEBREMST: A1-Laeufe auf der GPU
+    daneben); A1 791,9 / 1.294,4 s (Seed 2 GEBREMST neben der Arena).
+- **A1 OFFLINE fuer die Bezugsstaende und g2-b57 (2026-12-07; `round_block_posttrain_<Version>.json`, Pruefhaelfte,
+  n = 28.520 / 33.715 / 32.918 / 31.765 Zustaende R1-R4, Brier je Zustand, Block minus Hauptausgang, Zeile
+  "fruehstopp_je_block"; * = Intervall ganz unter 0), alle Paritaeten bestanden:**
+
+  | Stand | R1 | R2 | R3 | R4 |
+  | --- | --- | --- | --- | --- |
+  | g2-b53 s1 / s2 (Grundform, freie Bloecke) | -0,0016 * / -0,0011 * | -0,0009 * / -0,0014 * | -0,0001 / -0,0005 | +0,0002 / +0,0004 |
+  | g2-b54 s1 / s2 (1,5e-05, freie Bloecke, Block-Lernrate 5e-05) | -0,0022 * / -0,0017 * | -0,0020 * / -0,0023 * | +0,0001 / -0,0007 * | +0,0003 / +0,0002 |
+  | g2-b57 s1 / s2 (weiches Ziel je Block) | -0,0011 * / -0,0009 * | -0,0004 / -0,0006 * | -0,0001 / -0,0001 | +0,0003 / -0,0000 |
+
+  An der Grundform und am Stand mit kleiner Lernrate bringen die Bloecke offline mehr als an g2-b55 und g2-b57
+  (Runde 1 und 2 in allen vier Laeufen signifikant). A1-Laufzeit 1.123,8 bis 1.271,5 s je Lauf (GEBREMST neben der
+  Arena t2). Die Arenen t3 (g2-b53) und t4 (g2-b54) gegen g2-b28 laufen aus
+  `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`.
 
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
