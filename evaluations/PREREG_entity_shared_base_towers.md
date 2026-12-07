@@ -616,10 +616,16 @@ Urform um."*).**
   `train.py` laesst die offene Basis mit warmem Start zu (keine Sperre in der Pruefung ab `train.py:647`); ein
   echter Trainingsstart ist NICHT gelaufen.
 - **Bezug ist damit g2-b35sN `_p2row`** (Basis eingefroren, 512 warm, Lernrate 5e-05; mit A1 = g2-b41).
-- **OFFEN, vor dem Lauf zu entscheiden: die Lernrate.** Fuer g2-b44 war Stufe `a` bestaetigt (Wert-Turm 1,5e-05),
-  als die Grundform noch 128 kalt war. Die Urform ist nur mit 5e-05 gelaufen; mit 1,5e-05 aenderten sich gegen den
-  Bezug zwei Dinge zugleich. Vorschlag des Koordinators: Wert-Turm 5e-05 wie der Bezug, Basis mit dem 0,1- bzw.
-  0,01-fachen. Die Kette kennt eine Lernraten-Stufe fuer b44 noch nicht.
+- **LERNRATE ENTSCHIEDEN, Bezug g2-b65 REGISTRIERT (Nutzer 2026-12-07, VOR dem Lauf: *"Ja registrier es so."*).**
+  g2-b44 bleibt bei Stufe `a` (Wert-Turm 1,5e-05, Basis mit dem 0,1- bzw. 0,01-fachen). Grund des Nutzers gegen
+  5e-05: *"dann haben wir das minimum wieder irgendwo in Epoche 1"* (der Bezug g2-b35 `_p2row` ist der Stand von
+  Epoche 1). Damit sich gegen den Bezug nur EIN Punkt aendert, wird der Bezug nachgezogen:
+  **g2-b65sN = Urform (Wert-Fusion 512 warm), Basis eingefroren, Wert-Turm 1,5e-05, Seeds 1 und 2**, sonst wie
+  `phase2_row`. g2-b44 minus g2-b65 = die offene Basis allein. Nebenlesung: liegt das Brier-Minimum der Urform mit
+  1,5e-05 spaeter als Epoche 1? UNGEMESSEN, ob das fruehe Minimum an der Lernrate oder am warmen Start haengt;
+  bleibt es in Epoche 1, ist das der Befund. g2-b42a taugt nicht als Bezug (128 kalt). Bau: eine Rezeptklasse fuer
+  g2-b65 und der Arm in `tools/chains/entity_g2_value_arms.ps1` (beides NICHT gebaut). Kosten: reine Phase 2,
+  gemessen 34 min je Seed allein (g2-b38-Bauform; fuer die 512er Breite nicht eigens gemessen).
 - **Folge fuer den parametrischen Kopf:** `--towers-value-head-param` gibt es nur mit kaltem Start
   (`train.py:625`); auf der Urform (warm) laeuft er nicht ohne Bau oder einen kalten 512er Start (g2-b36).
 
@@ -643,11 +649,11 @@ Urform um."*).**
 
   | | lambda 0,3 (Bestand) | lambda 1,0 je Runde |
   | --- | --- | --- |
-  | Basis eingefroren (Urform, Phase 2 wie g2-b35 `_p2row`) | g2-b35sN `_p2row` (gelaufen) | g2-b63 (neu) |
+  | Basis eingefroren (Urform, Phase 2 wie g2-b35 `_p2row`) | g2-b65 (neu, 1,5e-05) | g2-b63 (neu) |
   | Wert an die Basis (wie g2-b44, Urform) | g2-b44 | g2-b64 (neu) |
 
   (Tabelle am 2026-12-07 mit g2-b44 auf die Urform umgestellt; vorher stand g2-b42a als eingefrorener Bezug.
-  Die Lernrate aller vier Felder ist dieselbe und haengt am offenen Entscheid oben.)
+  Die Lernrate aller vier Felder ist 1,5e-05 am Wert-Turm; das eingefrorene Feld mit lambda 0,3 ist g2-b65.)
 
   g2-b63 und g2-b64 aendern gegen ihren Nachbarn in der Zeile genau einen Punkt, das lambda; die Stufe von
   g2-b44 (Lernraten der Basis) ist dieselbe, die fuer g2-b44 gefahren wird.

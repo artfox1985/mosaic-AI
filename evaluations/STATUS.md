@@ -49,11 +49,11 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
     die Wert-Tausch-Arenen (`value_swap_w4_*`, `value_swap_w5_*`); deren Kette ist vor dem Bau zu suchen (ungeprueft,
     ob sie die Seite mit Bloecken annimmt). Nach dem Bau: Trockenlauf, dann beide Seeds, Auswertung mit
     `--base g2-b38` (das Muster der Dateinamen im Skript ist dann zu pruefen).
-  - **Schritt 3, g2-b44 (offene Basis, Urform): BRAUCHT NUTZER-ENTSCHEID und kleinen Bau.** Offen ist die
-    Lernrate (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT"). Danach: `entity_g2_value_arms.ps1 -Arm b44a|b44b`
+  - **Schritt 3, g2-b65 und g2-b44 (Urform, 1,5e-05; eingefrorene gegen offene Basis): BRAUCHT kleinen Bau.**
+    Entschieden in der Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT". Fuer g2-b65 fehlen Rezeptklasse und Arm; `entity_g2_value_arms.ps1 -Arm b44a|b44b`
     kennt eine Lernraten-Stufe fuer b44 nicht (nachziehen), `-DryRun` lesen, dann `-Step train`, dann `-Step eval`.
     Entscheidungsmetrik offline: Brier R3-R5 zeilengewichtet UND `policy_val_loss`, beide gepaart gegen
-    g2-b35sN `_p2row`; schlechtere Policy heisst "traegt nicht". UNGEPRUEFT: ein echter Start mit offener Basis und
+    g2-b65sN; schlechtere Policy heisst "traegt nicht". UNGEPRUEFT: ein echter Start mit offener Basis und
     warmem 512er Kopf. Die Arena fuer g2-b44 ist NICHT registriert (vorher A1 fuer den Stand, Kennung vergeben).
   - **Schritt 4, g2-b63 / g2-b64 (lambda 1,0): BRAUCHT BAU.** Rezeptklasse fehlt; vor dem Lauf nachlesen, ob lambda
     im Cache-Schluessel steht (Tuerme-Prereg par.5c, "Zusatz zu g2-b44").
@@ -68,9 +68,9 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
   nicht, Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
-  Kennung g2-b65.
+  Kennung g2-b66.
 - **g2-b44 auf die Urform umgestellt (Nutzer 2026-12-07):** Wert-Fusion 512 warm statt 128 kalt, Rezept geaendert,
-  kein Lauf; OFFEN die Lernrate (Vorschlag 5e-05 wie der Bezug g2-b35 `_p2row`). Die W4-Arena (ohne A1) zeigte schon
+  kein Lauf; Lernrate ENTSCHIEDEN 1,5e-05, Bezug ist der neue g2-b65 (Urform, Basis eingefroren, 1,5e-05; nicht gebaut). Die W4-Arena (ohne A1) zeigte schon
   am 2026-12-06 gepoolt -2,46 (z -3,12) fuer 128 kalt gegen die Urform (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT").
   Der parametrische Kopf laeuft nur mit kaltem Start, auf der Urform also nicht ohne Bau.
 - **Ungeprueft / liegen geblieben:** gepaarte Offline-Tests g2-b52, g2-b51a, g2-b42 gegen g2-b38;
