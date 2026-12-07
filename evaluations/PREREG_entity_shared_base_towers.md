@@ -600,6 +600,43 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
   - **Nicht gemessen:** K8a fuer g2-b43 (Leseregel oben) steht aus; Laufzeiten der Trainings im Manifest, GEBREMST
     (K8a-Laeufe und W4-Arena daneben).
 
+**Zusatz zu g2-b44: wiegt lambda die fehlende Wert-Rueckwirkung auf die Basis schwerer? g2-b63 und g2-b64
+(registriert 2026-12-07, VOR Bau und Lauf).**
+- **Anlass (Nutzer 2026-12-07):** *"kollidiert unser lambda wert nicht mit der ganzen value head Thematik. Wenn da
+  policy mit Wert gemischt wird ist ja mehr oder weniger klar dass die Basis einen gradienten vom Wert Turm
+  braucht"*; auf den Vorschlag des Koordinators, das an g2-b44 mitzupruefen: *"Ja trag es ein."*
+- **Am Code nachgesehen:** lambda mischt NICHT Policy mit Wert, sondern zwei Wert-Ziele: mit `side_mix` wird die
+  Kreuzentropie zerlegt, die Siegseite gegen den Suchwert `root_q` gemischt, die Form bleibt am echten Ende
+  (`engine/py/margin_dist.py:19-21`); alle Tuerme-Rezepte tragen `value_target_lambda_by_round` 0,3 je Runde
+  (`models/entity_g2_b42.recipe.json`, `common`). 1,0 ist der reine Ausgang (lambda-Sweep, g2-b27). Das Ziel
+  landet nur im Wert-Turm.
+- **Vermutung des Koordinators (Herleitung, NICHT gemessen):** `root_q` stammt aus der Suche eines Erzeugers mit
+  gemeinsamem Rumpf; der Wert-Turm soll ihn zu 70 Prozent nachbilden, auf einer Basis, die nur an Policy und
+  `points` gelernt hat. Fehlen ihr Merkmale, die der Erzeuger fuer seinen Wert hatte, wiegt das bei kleinem lambda
+  schwerer als bei einem reinen Partie-Ende-Ziel. Dafuer spricht nur, dass g2-b28 (gemeinsamer Rumpf, gleiches
+  lambda) jeden Tuerme-Stand schlaegt; das ist kein Beleg fuer lambda als Ursache.
+- **Zwei neue Arme, je 2 Seeds, ein 2x2 mit den vorhandenen** (Kennungen g2-b63, g2-b64 vor der Vergabe
+  gegriffen, ohne Treffer):
+
+  | | lambda 0,3 (Bestand) | lambda 1,0 je Runde |
+  | --- | --- | --- |
+  | Basis eingefroren (Phase 2 wie g2-b42a, 1,5e-05) | g2-b42a (gelaufen) | g2-b63 (neu) |
+  | Wert gedaempft an die Basis (wie g2-b44) | g2-b44 | g2-b64 (neu) |
+
+  g2-b63 und g2-b64 aendern gegen ihren Nachbarn in der Zeile genau einen Punkt, das lambda; die Stufe von
+  g2-b44 (Lernraten der Basis) ist dieselbe, die fuer g2-b44 gefahren wird.
+- **Gelesen wird die WECHSELWIRKUNG, nicht der Haupteffekt:** (g2-b44 minus g2-b42a) gegen (g2-b64 minus g2-b63).
+  Die Vermutung sagt: die offene Basis hilft bei lambda 0,3 MEHR als bei lambda 1,0. Mass offline: Brier R3-R5
+  des Wert-Turms am besten Stand und Brier je Runde, gepaart auf dem Tessa-Val-Satz mit Datei-Bootstrap; der Brier
+  misst gegen das echte Ende und ist damit ueber beide lambda vergleichbar. Dazu `policy_val_loss` der Arme mit
+  offener Basis gegen g2-b35sN (par.10, "REIHENFOLGE"). Die Nacht vom 2026-12-06/07 hat gezeigt, dass ein
+  Brier-Gleichstand die Arena nicht vorhersagt (g2-b52 / g2-b57); entscheiden kann deshalb nur die Arena nach
+  par.9 (mit A1, gegen g2-b28sN). Die Arenen werden erst registriert, wenn die Offline-Lesung liegt.
+- **Bau:** fuer g2-b63 nur eine Rezeptklasse (lambda je Runde 1,0). UNGEPRUEFT: ob der Cache-Schluessel das lambda
+  traegt oder das Ziel zur Laufzeit gemischt wird, also ob ein neuer Cache noetig ist; vor dem Lauf nachzulesen.
+- **Reihenfolge:** g2-b44 zuerst (par.10); g2-b63 kann parallel dazu laufen, g2-b64 nach dem ersten Blick auf
+  g2-b44.
+
 ## par.5d Das ZIEL des Wert-Turms: g2-b47, g2-b48, g2-b49 (registriert 2026-12-05, VOR dem Bau)
 
 Nutzer 2026-12-05: *"Ich denk ein Problem ist wirklich die notwendige vorhersage von runde 1 und 2 auf den

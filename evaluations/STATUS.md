@@ -28,6 +28,9 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
   g2-b38; die Arena-Kette nimmt eine Seite ohne Bloecke noch nicht an), g2-b44 (Kette kennt `-LrStage` fuer b44
   nicht, Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
+- **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
+  g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
+  Kennung g2-b65.
 - **Ungeprueft / liegen geblieben:** gepaarte Offline-Tests g2-b52, g2-b51a, g2-b42 gegen g2-b38;
   `checkpoint_val_eval.py` laedt parametrische Bloecke nicht; Konservierungs-Pruefung des Ankers; leeres Verzeichnis
   `evaluations/artifacts/two_proc_ofrx62ff` und zwei Manifeste abgebrochener Starts
