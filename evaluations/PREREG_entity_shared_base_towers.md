@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; Aeste spielen MIT A1 gegen g2-b28 (par.9, par.10): g2-b55 (parametrisch) VERLIERT -3,31 (z -4,71), g2-b57 (weiches Ziel) -4,97 (z -6,97), der Bezug g2-b53 (Grundform 128 kalt) -5,67 (z -8,64); g2-b54, g2-b56 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; alle vier Aeste auf 128 kalt VERLIEREN mit A1 gegen g2-b28 (par.10: g2-b55 -3,31, g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95); g2-b56 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1408,6 +1408,32 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   Arena t2). Die Arenen t3 (g2-b53) und t4 (g2-b54) gegen g2-b28 laufen aus
   `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`.
 
+- **ERGEBNIS g2-b54 (2026-12-07, Koordinator): die kleine Lernrate VERLIERT gegen g2-b28 am deutlichsten.**
+  g2-b42asN am besten Stand (128 kalt, Wert-Turm 1,5e-05) plus A1 (freie Bloecke, hartes Ziel, Block-Lernrate
+  5e-05), Arena t4, @400, 200 Paare je Seed, Blockgroesse 5, nativ; Auswertung
+  `tools/probes/towers_arena_block_summary.py t4 g2-b54`. Einheit Margin je Partie, g2-b54 minus g2-b28, Grundmenge
+  Bloecke zu 5 Paaren:
+  - Seed 1 (n = 40 Bloecke): -7,02, SE 1,09, z -6,47. Seed 2 (n = 40): -6,88, SE 1,00, z -6,87.
+    **Gepoolt (n = 80): -6,95, SE 0,73, z -9,47: VERLIERT** nach der Regel par.9.
+  - Netto je Runde (Seed 1 / Seed 2): R1 -0,39 / -0,43, R2 -0,87 / -1,27, R3 -2,64 / -2,06, R4 -1,03 / -1,10,
+    R5 -1,13 / -1,66. Ueber alle Runden: vertikal -2,90 / -3,28, horizontal -2,80 / -2,25, Spezialpunkte
+    -1,55 / -1,47, Strafleisten-Steine +0,35 / +1,00.
+  - Kennzahlen je Partie, g2-b54 gegen g2-b28 (Seed 1; Seed 2): volle Spalten 0,81 gegen 1,06; 0,79 gegen 1,09.
+    Maximale Spaltenhoehe 5,59 gegen 5,76; 5,56 gegen 5,70. Spalten >= 4: 2,27 gegen 2,49; 2,24 gegen 2,46.
+    Spalten >= 3: 3,25 gegen 3,38; 3,19 gegen 3,42. Volle Zeilen 0,06 gegen 0,13; 0,10 gegen 0,15. Zeilenfuellung
+    17,61 gegen 18,55; 17,54 gegen 18,52. Belegte Spezialfelder 1,15 gegen 1,57; 1,16 gegen 1,64. Eigene Punkte
+    52,55 gegen 59,56; 51,67 gegen 58,56. Strafleiste gesamt 9,17 gegen 8,81; 9,89 gegen 8,89. Plattenpunkte
+    g2-b28 minus g2-b54: +0,96 [0,27; 1,66]; +0,35 [-0,39; 1,10].
+  - **Trennungen als Differenz der Arena-Margins (ungepaart gerechnet, SE aus beiden Arenen; dieselben Gegner und
+    Startseeds, die Rechnung ist damit eher vorsichtig):** g2-b54 minus g2-b53 = -1,28 (SE 0,98, z -1,3): die
+    kleine Lernrate traegt MIT A1 nicht, wie schon ohne A1 (par.5e). g2-b55 minus g2-b54 = +3,64 (SE 1,01,
+    z +3,6): der parametrische Kopf allein, bei gleicher Turm-Lernrate, ist der einzige Arm mit klarem Vorsprung
+    vor seinem Bezug. g2-b57 minus g2-b54 = +1,98 (SE 1,02, z +1,9): das weiche Ziel allein, knapp unter der
+    Schwelle.
+  - **Lesung:** alle vier Staende auf der Grundform 128 kalt verlieren gegen g2-b28 deutlicher als die Urform
+    g2-b41 (-2,00). Der parametrische Kopf holt davon am meisten zurueck, erreicht die Urform aber nicht.
+  - Laufzeit: 4.123,3 / 4.249,6 s Wanduhr, 10,31 / 10,62 s je Partie, 14 Threads, GPU frei, daneben Commits.
+
 - **ERGEBNIS g2-b53 (2026-12-07, Koordinator): der Bezug selbst VERLIERT gegen g2-b28 am deutlichsten.** Grundform
   g2-b38sN Epoche 2 (128 kalt, 5e-05) plus A1 mit freien Bloecken, Paritaet bestanden.
   - **Arena t3** (`towers_a1_t3_s{1,2}_g2-b28s{N}_vs_g2-b53s{N}_s20263101_fixed200.json`; Bauform und Einheit wie
@@ -1427,7 +1453,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     quadratisch, je 80 Bloecke):** g2-b55 minus g2-b53 = +2,36 (SE 0,96, z +2,5): der parametrische Kopf mit
     parametrischen Bloecken und kleiner Lernrate ist besser als die Grundform. g2-b57 minus g2-b53 = +0,70 (SE 0,97,
     z +0,7): das weiche Ziel ist von der Grundform nicht zu unterscheiden. Welcher Teil davon der Lernrate gehoert,
-    sagt erst g2-b54 (Arena t4 laeuft).
+    sagt erst g2-b54 (Arena t4, siehe "ERGEBNIS g2-b54": g2-b55 minus g2-b54 +3,64, z +3,6).
   - **Lesung:** die Arme der Nacht sind nicht schlechter als ihr Bezug, der Bezug ist schlecht. Alle drei Staende
     mit Wert-Fusion 128 kalt liegen weit hinter g2-b28 und hinter der Urform g2-b41 (512 warm, -2,00, z -2,55);
     der Wechsel auf 128 kalt (par.7, nach den Breiten-Armen par.5b offline entschieden) ist damit in der Arena MIT

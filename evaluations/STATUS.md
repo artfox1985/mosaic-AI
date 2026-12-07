@@ -16,9 +16,10 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
   (512 warm): -2,00 (z -2,55). Die Arme sind also nicht schlechter als ihr Bezug, der Bezug ist schlecht; g2-b55 liegt
   +2,36 (z +2,5, ungepaart) ueber g2-b53. Die Grundform 128 kalt ist in der Arena mit A1 nicht bestaetigt.
 - **Liegt bereit:** A1 fuer g2-b53 (Grundform) und g2-b54 (kleine Lernrate), beide Seeds, Paritaet bestanden.
-- **Laeuft beim Abstellen (CPU):** `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`, t3 (g2-b53) ist fertig, es laeuft t4
-  (g2-b54) gegen g2-b28, Start 07:52, rund 70 min je Seed. Fertig ist ein Seed, wenn
-  `evaluations/artifacts/towers_a1_<Tag>_s<Seed>_plate_points.json` liegt.
+- **Arena t4 FERTIG (2026-12-07): g2-b54 (kleine Lernrate plus A1) VERLIERT gegen g2-b28 mit -6,95 (SE 0,73, z -9,47,
+  80 Bloecke; Seeds -7,02 / -6,88).** Gegen die Bezuege (ungepaart): g2-b54 minus g2-b53 -1,28 (z -1,3), g2-b55 minus
+  g2-b54 +3,64 (z +3,6), g2-b57 minus g2-b54 +1,98 (z +1,9). Der parametrische Kopf ist der einzige Arm mit klarem
+  Vorsprung vor seinem Bezug (Tuerme-Prereg par.10, "ERGEBNIS g2-b54"). Es laeuft KEINE Arena mehr; CPU und GPU frei.
 - **Fortsetzen eines abgebrochenen Seeds:** liegt `<Arena-Artefakt>.partial.json`, dann
   `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
   OHNE `-Resume` verwirft `paired_gating` den Zwischenstand und beginnt bei Paar 1. Der Schalter ist gebaut und
@@ -37,7 +38,7 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
     von "ERGEBNIS g2-b53" (Zahlen mit n, Grundmenge, Einheit; Seeds einzeln; Kennzahlen), Zeile-1-Kopf ERSETZEN,
     `python tools/generate_prereg_index.py`, diesen Abschnitt nachziehen, Laufzeit nach
     `docs/measured_runtimes.md` (GEBREMST markieren, wenn ein Training daneben lief), Konsumenten der Zahl greppen.
-  - **Schritt 1, Arena t4 (g2-b54 gegen g2-b28): AUSFUEHRBAR.** Seed 1 liegt. Seed 2: liegt nur
+  - **Schritt 1 ist ERLEDIGT (Ergebnis oben); der Text bleibt als Muster fuer die naechste Arena.** Arena t4: Seed 1 liegt. Seed 2: liegt nur
     `towers_a1_t4_s2_..._fixed200.json.partial.json`, dann
     `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t4 -A g2-b28s2 -B g2-b54s2 -Seed 2 -Resume`. Fertig, wenn
     `evaluations/artifacts/towers_a1_t4_s2_plate_points.json` liegt. Auswertung: `... t4 g2-b54`. Zu lesen ist
@@ -59,7 +60,7 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
     im Cache-Schluessel steht (Tuerme-Prereg par.5c, "Zusatz zu g2-b44").
   - **Schritt 5, g2-b45; Schritt 6, Hilfskoepfe g2-b59 bis g2-b61; Schritt 7, g2-b49 / g2-b62: BRAUCHEN BAU bzw.
     NUTZER-ENTSCHEID** (Verlustgewichte, Lesung der vierten Zielquelle; siehe "Offen beim Nutzer").
-  - **Ohne Rueckfrage laeuft also nur Schritt 1.** Schritt 2 ist ein reiner Bau ohne offenen Entscheid und damit
+  - **Ohne Rueckfrage und ohne Bau laeuft damit nichts mehr.** Schritt 2 ist ein reiner Bau ohne offenen Entscheid und damit
     der naechste Auftrag, den ein Agent allein abschliessen kann.
 - **Offen beim Nutzer:** g2-b56 streichen oder zurueckstellen; Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
