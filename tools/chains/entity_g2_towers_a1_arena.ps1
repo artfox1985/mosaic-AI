@@ -7,6 +7,7 @@
 # Laeuft auf der CPU; neben einem Training ist die Laufzeit GEBREMST. Start im Terminal-Tab, ohne Pipe:
 #   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t1 -A g2-b53s1 -B g2-b54s1 -Seed 1
 # -BoardCalls: Standard sequential (mit nativer Inferenz ist parallel langsamer, siehe Kopf der Wert-Tausch-Kette).
+# -Resume setzt einen abgebrochenen Lauf am Zwischenstand <Artefakt>.partial.json fort (paired_gating --resume).
 # -DryRun prueft die Vorbedingungen und druckt nur die Befehle.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^t[0-9]+$')][string]$Tag,
@@ -16,6 +17,7 @@ param(
     [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
     [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential",
+    [switch]$Resume,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -70,6 +72,12 @@ $arenaArgs = @("-X", "utf8", "-u", "tools/paired_gating.py", "--model-a", "model
                "--spec-b", $specB, "--max-pairs", "200", "--fixed-length", "--sims", "400", "--c-puct", "1.5",
                "--block-size", "5", "--h1", "0.65", "--seed", "$seedArena", "--threads", "$Threads",
                "--board-calls", $BoardCalls, "--log-games", "--no-promote-winner", "--out", $out)
+# -Resume: nach einem Abbruch (Maschine abgestellt) den Zwischenstand <out>.partial.json fortsetzen; ohne den Schalter
+# verwirft paired_gating einen liegenden Zwischenstand und beginnt bei Paar 1.
+if ($Resume) {
+    if (-not (Test-Path "$out.partial.json")) { throw "-Resume ohne Zwischenstand: $out.partial.json fehlt" }
+    $arenaArgs += "--resume"
+}
 $roundsArgs = @("-X", "utf8", "tools/probes/arena_round_breakdown.py", $out, "--out", "$($prefix)_rounds.json")
 $columnsArgs = @("-X", "utf8", "-u", "tools/probes/arena_column_probe.py", "--artifact", $out, "--out", "$($prefix)_columns.json")
 $plateArgs = @("-X", "utf8", "-u", "tools/plate_points_from_arena.py", $out, "--block", "5", "--out", "$($prefix)_plate_points.json")

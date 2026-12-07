@@ -8,6 +8,32 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
+## 0. STAND AM MORGEN DES 2026-12-07 (Wert-Kopf-Programm an den Tuermen; die Maschine wird am Vormittag abgestellt)
+
+- **Gemessen in der Nacht, je gegen g2-b28sN, 80 Bloecke (Tuerme-Prereg par.10):** g2-b55 (parametrischer Kopf plus
+  parametrische Bloecke) VERLIERT -3,31 (z -4,71); g2-b57 (weiches Form-Ziel plus weiche Bloecke) VERLIERT -4,97
+  (z -6,97). Zum Vergleich die Urform g2-b41: -2,00 (z -2,55). Beide Arme sitzen auf der kleinen Lernrate.
+- **Liegt bereit:** A1 fuer g2-b53 (Grundform) und g2-b54 (kleine Lernrate), beide Seeds, Paritaet bestanden.
+- **Laeuft beim Abstellen (CPU):** `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`, Arenen t3 (g2-b53) und t4
+  (g2-b54) gegen g2-b28, Start 05:35, rund 75 min je Seed. Fertig ist ein Seed, wenn
+  `evaluations/artifacts/towers_a1_<Tag>_s<Seed>_plate_points.json` liegt.
+- **Fortsetzen eines abgebrochenen Seeds:** liegt `<Arena-Artefakt>.partial.json`, dann
+  `& .	ools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
+  OHNE `-Resume` verwirft `paired_gating` den Zwischenstand und beginnt bei Paar 1. Der Schalter ist gebaut und
+  per Trockenlauf geprueft, ein echter Fortsetzlauf ueber diese Kette ist NICHT gelaufen.
+- **Offen beim Nutzer:** g2-b56 streichen oder zurueckstellen; Verlustgewichte der Hilfskoepfe
+  (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
+- **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
+  g2-b38; die Arena-Kette nimmt eine Seite ohne Bloecke noch nicht an), g2-b44 (Kette kennt `-LrStage` fuer b44
+  nicht, Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
+- **Ungeprueft / liegen geblieben:** gepaarte Offline-Tests g2-b52, g2-b51a, g2-b42 gegen g2-b38;
+  `checkpoint_val_eval.py` laedt parametrische Bloecke nicht; Konservierungs-Pruefung des Ankers; leeres Verzeichnis
+  `evaluations/artifacts/two_proc_ofrx62ff` und zwei Manifeste abgebrochener Starts
+  (`models/manifest_train_g2-b51bs2_20261206_231405.json`, `models/manifest_train_g2-b52s1_20261206_231525.json`)
+  warten auf eine Loesch-Freigabe.
+
+---
+
 ## 1. UEBERGABE (2026-12-03 spaet abends, Sitzungswechsel per /mosaic-handover; zweite Uebergabe des Tages, diesmal aus der Planungssitzung zu Weg C, lambda und den Arena-Regeln)
 
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
