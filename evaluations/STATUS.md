@@ -12,10 +12,12 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 - **Gemessen in der Nacht, je gegen g2-b28sN, 80 Bloecke (Tuerme-Prereg par.10):** g2-b55 (parametrischer Kopf plus
   parametrische Bloecke) VERLIERT -3,31 (z -4,71); g2-b57 (weiches Form-Ziel plus weiche Bloecke) VERLIERT -4,97
-  (z -6,97). Zum Vergleich die Urform g2-b41: -2,00 (z -2,55). Beide Arme sitzen auf der kleinen Lernrate.
+  (z -6,97); der BEZUG g2-b53 (Grundform 128 kalt plus A1) VERLIERT -5,67 (z -8,64). Zum Vergleich die Urform g2-b41
+  (512 warm): -2,00 (z -2,55). Die Arme sind also nicht schlechter als ihr Bezug, der Bezug ist schlecht; g2-b55 liegt
+  +2,36 (z +2,5, ungepaart) ueber g2-b53. Die Grundform 128 kalt ist in der Arena mit A1 nicht bestaetigt.
 - **Liegt bereit:** A1 fuer g2-b53 (Grundform) und g2-b54 (kleine Lernrate), beide Seeds, Paritaet bestanden.
-- **Laeuft beim Abstellen (CPU):** `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`, Arenen t3 (g2-b53) und t4
-  (g2-b54) gegen g2-b28, Start 05:35, rund 75 min je Seed. Fertig ist ein Seed, wenn
+- **Laeuft beim Abstellen (CPU):** `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`, t3 (g2-b53) ist fertig, es laeuft t4
+  (g2-b54) gegen g2-b28, Start 07:52, rund 70 min je Seed. Fertig ist ein Seed, wenn
   `evaluations/artifacts/towers_a1_<Tag>_s<Seed>_plate_points.json` liegt.
 - **Fortsetzen eines abgebrochenen Seeds:** liegt `<Arena-Artefakt>.partial.json`, dann
   `& .	ools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
