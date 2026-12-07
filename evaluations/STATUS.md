@@ -10,8 +10,20 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ## 0. UEBERGABE 2026-12-07 vormittags (Sitzungswechsel per /mosaic-handover; Wert-Kopf-Programm an den Tuermen)
 
-**LAEUFT:** nichts. Keine Arena, kein Training, kein Waechter; CPU und GPU frei. Die Maschine wird am Vormittag
-abgestellt, ab Nachmittag stehen erste und zweite Maschine zur Verfuegung.
+**LAEUFT (Start 2026-12-07 16:51, Nutzer: *"starte g2-b65 und g2-b44"*):** Training in EINEM Terminal-Tab, der Reihe
+nach `entity_g2_value_arms.ps1 -Arm b44a`, `-Arm b44b`, `-Arm b65` (je 2 Seeds, je Arm erst Training, dann
+Val-Auswertung). GPU belegt; daneben ist EIN CPU-Lauf erlaubt, aber kein A1 (Speicher). Der Start mit offener Basis
+und warmem 512er Kopf LAEUFT (g2-b44as1: Wert-Fusion 512/512, Start 'copy', Wert-Turm 1,5e-05, Basis 1,5e-06,
+Cosine-T_max 12; Manifest `models/manifest_train_g2-b44as1_20261207_165121.json` weicht in `cli_args` vom Bezug
+`manifest_train_g2-b35s1_p2row_20261205_020522.json` nur in `lr`, `name` und den zwei Basis-Knoepfen ab, env gleich).
+Fertig, wenn `evaluations/artifacts/towers_val_eval_g2-b65s2.json` liegt. Nach einem Abbruch: denselben Arm mit
+`-Seeds` und `-Step` neu starten (Kettenkopf), ein Zwischenstand wird mit `--resume` fortgesetzt.
+**FERTIG (19:54): Arena t5 (A1 gegen ohne A1): A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin je Partie (z +2,28,
+80 Bloecke; Seed 1 +1,88 z 2,38, Seed 2 +1,17 z 1,08).** Je Runde einzeln signifikant nur R1 von Seed 1. K8a vorab:
+Bloecke aendern den Zug an 13 bis 17 Prozent der Stellungen. `PREREG_entity_round_result_heads.md` par.9.1. Der
+CPU-Platz neben dem Training ist frei; die Subsitzung w7 kompiliert und testet ihren Bau.
+**IM BAU (Subagent, eigener Worktree, nicht im Hauptordner):** warmer Start fuer den parametrischen Wertkopf
+(Nutzer 2026-12-07: *"dann lass es bauen fuer den warmstart"*); Kennung und Registrierung stehen aus.
 
 **BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
 /mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
@@ -24,19 +36,18 @@ par.5c, "GEBAUT 2026-12-07".
    auf der Kommandozeile.
 3. **Abnahme gelaufen:** `python -X utf8 tools/tests/test_towers_value_arms.py` 48 gruen; `-DryRun` fuer `b65`,
    `b44a`, `b44b` druckt je Seed einen Trainingsbefehl; `python tools/check_conventions.py` gruen.
-4. **UNGEPRUEFT:** ein echter Start mit offener Basis und warmem 512er Kopf (durch Lesen keine Sperre:
-   `train.py:647-659`, `train.py:2217`, `train.py:3048-3051`). Laufzeit fuer die 512er Breite nicht gemessen
-   (128er Bauform: 34 min je Seed allein).
-5. **Naechster Schritt, erst auf Nutzer-Anweisung:** Training g2-b65 und g2-b44a / g2-b44b (je 2 Seeds),
-   Auswertung nach der Liste unten ("AUSFUEHRBARKEIT", Schritt 3).
+4. **Start mit offener Basis und warmem 512er Kopf:** laeuft (siehe LAEUFT). Laufzeit fuer die 512er Breite noch
+   nicht gemessen (128er Bauform: 34 min je Seed allein); sie steht nach dem Lauf im Manifest.
+5. **Naechster Schritt nach der Kette:** Auswertung nach der Liste unten ("AUSFUEHRBARKEIT", Schritt 3), gepaart
+   gegen g2-b65sN; Ergebnis in die Tuerme-Prereg par.5c.
 
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
 fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
-greppen (naechste freie g2-b66; Arena-Tag t5; Wert-Tausch-Tag w7). *"warte die urform ab, weiches Ziel plus
+greppen (naechste freie g2-b71; Arena-Tag t8; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
 parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 
-**Offene Nutzer-Entscheide:** g2-b56 streichen oder zurueckstellen; ob die weichen Ziele als geschlossen gelten
+**Offene Nutzer-Entscheide:** ob die weichen Ziele als geschlossen gelten
 (g2-b57 liegt gegen den Bezug gleicher Lernrate bei +1,98, z +1,9); Verlustgewichte der Hilfskoepfe
 (`PREREG_entity_tower_aux_heads.md` par.4); Lesung und Kopfform der vierten Zielquelle
 (`PREREG_entity_round_result_heads.md` par.4).
@@ -82,33 +93,60 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
     `evaluations/artifacts/towers_a1_t4_s2_plate_points.json` liegt. Auswertung: `... t4 g2-b54`. Zu lesen ist
     ausser dem Urteil die Differenz gegen g2-b53 (-5,67), g2-b55 (-3,31), g2-b57 (-4,97), ungepaart, als Differenz
     der Arena-Margins (Tuerme-Prereg par.10, "REIHENFOLGE").
-  - **Schritt 2, Arena A1 gegen ohne A1 (g2-b53 gegen g2-b38 Epoche 2, Tag t5): BRAUCHT BAU.** Registriert in
-    `PREREG_entity_round_result_heads.md` par.1b. `entity_g2_towers_a1_arena.ps1` verlangt fuer jede Seite Bloecke
-    bzw. das gemeinsame Netz; eine Tuerme-Seite OHNE Bloecke nimmt sie nicht an. Vorbild fuer eine solche Seite sind
-    die Wert-Tausch-Arenen (`value_swap_w4_*`, `value_swap_w5_*`); deren Kette ist vor dem Bau zu suchen (ungeprueft,
-    ob sie die Seite mit Bloecken annimmt). Nach dem Bau: Trockenlauf, dann beide Seeds, Auswertung mit
-    `--base g2-b38` (das Muster der Dateinamen im Skript ist dann zu pruefen).
-  - **Schritt 3, g2-b65 und g2-b44 (Urform, 1,5e-05; eingefrorene gegen offene Basis): GEBAUT, BRAUCHT
-    NUTZER-FREIGABE zum Start.** Entschieden in der Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT"; Bau dort unter
+  - **Schritt 2, Arena A1 gegen ohne A1 (g2-b53 gegen g2-b38 Epoche 2, Tag t5): GELAUFEN, A1 TRAEGT (+1,52, z +2,28; Start 2026-12-07
+    17:07, neben dem Training, Laufzeit GEBREMST).** Registriert in `PREREG_entity_round_result_heads.md` par.1b.
+    `entity_g2_towers_a1_arena.ps1` nimmt mit `-NoBlocksSide A|B` eine Tuerme-Seite ohne Bloecke an (Suffix `_epN`
+    erlaubt, Spec der Seite = `models/g2-b28sN.spec.json`, Abbruch bei ungleichen Specs oder wenn der Export doch
+    Bloecke traegt). Start je Seed:
+    `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t5 -A g2-b38s<N>_ep2 -B g2-b53s<N> -Seed <N> -NoBlocksSide A`
+    (nach einem Abbruch mit `-Resume`). Fertig, wenn `evaluations/artifacts/towers_a1_t5_s2_plate_points.json` liegt.
+    Auswertung: `python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2`
+    (`--base-suffix` ist neu, Default leer). Arena-Parameter wie t3 / t4 (200 Paare, @400, Blockgroesse 5, nativ,
+    14 Threads, sequential); die Checkpoints beider Seiten sind laut Bau-Agent bis auf die Block-Tensoren bitgleich
+    (vom Koordinator NICHT nachgeprueft; nachgeprueft sind Trockenlauf und Spec-Gleichheit beider Seeds).
+  - **Schritt 3, g2-b65 und g2-b44 (Urform, 1,5e-05; eingefrorene gegen offene Basis): GEBAUT UND GESTARTET (siehe
+    LAEUFT).** Entschieden in der Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT"; Bau dort unter
     "GEBAUT 2026-12-07". `entity_g2_value_arms.ps1 -Arm b65`, `-Arm b44a`, `-Arm b44b` (Lernrate fest im Rezept):
     `-DryRun` lesen, dann `-Step train`, dann `-Step eval`.
     Entscheidungsmetrik offline: Brier R3-R5 zeilengewichtet UND `policy_val_loss`, beide gepaart gegen
     g2-b65sN; schlechtere Policy heisst "traegt nicht". UNGEPRUEFT: ein echter Start mit offener Basis und
-    warmem 512er Kopf. Die Arena fuer g2-b44 ist NICHT registriert (vorher A1 fuer den Stand, Kennung vergeben).
+    warmem 512er Kopf. Die Arena ist registriert: g2-b67 / g2-b68, Tags t6 / t7 (Tuerme-Prereg par.10). Nutzer 2026-12-07: t7 laeuft auch bei schlechterer Policy, die Arena entscheidet (befristet bis zur eigenen Kennzahl in g3); K8a (Zugabweichung) wuerde als Vorstufe vor t6 / t7 mitlaufen, Kandidat gegen g2-b28sN, Zusatzgroesse (PLAN, Pruefpunkte dort). Zweite Maschine (Nutzer 2026-12-07): Anweisung `tools/chains/entity_g2_b65_remote.md` fuer g2-b65 beide Seeds, A1 als g2-b67, K8a und Arena t6; vor der Arena dort eine Gleichheitspruefung gegen t3 Seed 1 (`arena_load_bytecheck.py`). Die Kette hier laeuft g2-b65 am Ende trotzdem (Maschinenvergleich).
   - **Schritt 4, g2-b63 / g2-b64 (lambda 1,0): BRAUCHT BAU.** Rezeptklasse fehlt; vor dem Lauf nachlesen, ob lambda
     im Cache-Schluessel steht (Tuerme-Prereg par.5c, "Zusatz zu g2-b44").
   - **Schritt 5, g2-b45; Schritt 6, Hilfskoepfe g2-b59 bis g2-b61; Schritt 7, g2-b49 / g2-b62: BRAUCHEN BAU bzw.
     NUTZER-ENTSCHEID** (Verlustgewichte, Lesung der vierten Zielquelle; siehe "Offen beim Nutzer").
-  - **Ohne Rueckfrage und ohne Bau laeuft damit nichts mehr.** Schritt 2 ist ein reiner Bau ohne offenen Entscheid und damit
-    der naechste Auftrag, den ein Agent allein abschliessen kann.
-- **Offen beim Nutzer:** g2-b56 streichen oder zurueckstellen; Verlustgewichte der Hilfskoepfe
+  - **Stand:** Schritt 2 und 3 laufen; alles Weitere braucht Bau oder Nutzer-Entscheid.
+- **g2-b56 ZURUECKGESTELLT (Nutzer 2026-12-07):** der Ast auf 128 kalt macht in der Form keinen Sinn; die zweiteilige
+  Logistik kommt mit dem Warmstart-Bau auf der Urform wieder (Tuerme-Prereg par.10).
+- **Registriert 2026-12-07, nach der Trainingskette faellig:** Kalibrierungs-Sichtung je Runde ueber g2-b65, g2-b44a/b,
+  g2-b42a, g2-b51a (`PREREG_entity_value_metric_validation.md` par.7b; dort auch die aus dem Bestand nachgelesenen
+  Zahlen: Siegchance in R1 bis R3 zu extrem, `slope_p` rund 0,86).
+- **Registriert 2026-12-07, braucht Engine-Bau:** Kalibrierungs-Arena g2-b66, Tag w7 (ueberangepasster Stand g2-b35
+  `_p2row` Epoche 8 roh gegen je Runde kalibriert; `PREREG_entity_value_metric_validation.md` par.7c). Quelle `d` ruht
+  bis zum Ergebnis.
+- **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
+  Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
+  ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).
+- **AUSGELAGERT an die Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07), arbeitet im Projektordner:**
+  Spec-Feld fuer die Blattwert-Kalibrierung je Seite und Runde, Fit, Wheel, Anker-Invarianz, Arena w7 (par.7c).
+  Sie kompiliert erst nach t5 und fragt den Koordinator vor Wheel-Installation und Arena-Start.
+- **Offen beim Nutzer:** Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
-  g2-b38; die Arena-Kette nimmt eine Seite ohne Bloecke noch nicht an), g2-b65 / g2-b44 (gebaut, Start braucht
-  Freigabe; Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
+  g2-b38; t5 FERTIG, A1 traegt), g2-b65 / g2-b44 (Training laeuft;
+  danach A1 und Arenen t6 / t7 gegen g2-b28 als g2-b67 / g2-b68, Tuerme-Prereg par.10 "URFORM-STAENDE NACH A1"), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
+  **t6 FERTIG (Zweitmaschine, Gleichheitspruefung GLEICH): g2-b67 VERLIERT gegen g2-b28, gepoolt -1,52 Punkte
+  Margin, z -2,44, 80 Bloecke; Rueckstand bei vertikalen Punkten und Spezialfeldern (Tuerme-Prereg par.10,
+  "ERGEBNIS t6").** A1 zu g2-b67 und t6 werden auf der Hauptmaschine NICHT wiederholt; offen ist g2-b68 / t7.
+  g2-b68 sitzt auf Stufe a (Brier R3-R5 im Mittel 0,16353 gegen 0,16470, Quellen `g2-b44as1_ep2` / `g2-b44as2_ep1`);
+  Trainingskette g2-b44 / g2-b65 FERTIG (22:50). Offline am besten Stand gegen g2-b65: Brier R3-R5 a -0,0015, b -0,0004
+  (besser), `policy_val_loss` a +0,054 / +0,018, b +0,006 (schlechter), Punktwerte ohne KI (Tuerme-Prereg par.10).
+  A1, K8a und t7 sind fuer die Zweitmaschine angewiesen (`tools/chains/entity_g2_b68_remote.md`), noch nicht gestartet.
+  g2-b62 bleibt im Plan (Nutzer 2026-12-07 *"Ja, bleibt"*, `PREREG_entity_round_result_heads.md` par.9.1).
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
-  Kennung g2-b66.
+  Kennung g2-b71 (g2-b66 Kalibrierungs-Arena, g2-b67 / g2-b68 Urform-Staende nach A1, g2-b69 / g2-b70 die
+  huellenlosen Seiten der Arena w8 zu g2-b66, `PREREG_entity_value_metric_validation.md` par.7c).
 - **g2-b44 auf die Urform umgestellt (Nutzer 2026-12-07):** Wert-Fusion 512 warm statt 128 kalt, Rezept geaendert,
   kein Lauf; Lernrate ENTSCHIEDEN 1,5e-05, Bezug ist der neue g2-b65 (Urform, Basis eingefroren, 1,5e-05; Rezept und Arm gebaut). Die W4-Arena (ohne A1) zeigte schon
   am 2026-12-06 gepoolt -2,46 (z -3,12) fuer 128 kalt gegen die Urform (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT").
@@ -255,7 +293,7 @@ Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (`PREREG_e
 Arena g2-b25 gegen g2-b01 dort ERLEDIGT (2026-12-04, Artefakte in `evaluations/artifacts`, `PREREG_entity_g2_carrier_mask_arena.md` par.3). Danach: Paket g2-b13 / g2-b14 mit Zwilling
 g2-b29 (Anweisung `tools/chains/entity_g2_package_remote.md`; Wheel, Anker-Invarianz und 920er-Paritaet gruen; b14 auf
 dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen Trainings.
-Ausserdem dort im Paket: g2-b13 (Weg B, Eingangsskalierung) und g2-b14 (Chip-Gedaechtnis), par.5b "Paket fuer die zweite Maschine".
+**Paket g2-b13 / g2-b14 / g2-b29 FERTIG und registriert (2026-12-07, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Paket"):** g2-b13 (Eingangsskalierung) offline neutral, in g2 nicht uebernommen, Standard der g3-Netze (`PREREG_entity_g3_window.md` par.8); g2-b14 (Chip-Gedaechtnis) verliert gegen den Zwilling g2-b29 (Margin -2,07, z -2,63, 80 Bloecke) und wird in g3 als eigener Ast wiederholt.
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
 - g2-b01 beide Seeds: gegen g1-b58 nicht unterlegen, Margin +2,16 (aus fruehgestoppten Toren, nach der Leseregel

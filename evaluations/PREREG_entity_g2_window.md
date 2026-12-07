@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 (Tuerme) +2,72 [+1,55; +3,89], FORTSCHRITT (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); g2-b31 (Partie-Maske) offline verloren, keine Arena (Absatz g2-b31); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 (Tuerme) +2,72 [+1,55; +3,89], FORTSCHRITT (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); Paket zweite Maschine: g2-b13 (Skalierung) offline neutral, Standard erst in g3; g2-b14 verliert gegen Zwilling g2-b29 (-2,07, z -2,63), in g3 wiederholt (par.5b); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -717,12 +717,53 @@ Tessa-Val-Satz in allen geprueften 75 von 150 Dateien; der Record-Export bricht 
   (`--fixed-length`, SPRT nur mitgeschrieben; Nutzer 2026-12-03 *"ja feste 200"*, Leitwert `docs/working_rules.md`:
   Vergleich zweier Arme derselben Generation), Seed 20261401 + 10 x Seed, sechs Kennzahlen, dazu Chip-Komplettierungen und ungenutzte Chips am Ende. Lesart wie
   par.4m (Uebernahme steht fest; nur "signifikant schlechter" geht als Befund an den Nutzer).
-- Stand g2-b13: im Bau. **Bauform ENTSCHIEDEN: Skalierung im Netz-Graphen** (Nutzer 2026-12-03: *"Ja, Weg B"*). Anlass:
+- Stand g2-b13: gelaufen, Ergebnis unten ("ERGEBNIS Paket"). **Bauform ENTSCHIEDEN: Skalierung im Netz-Graphen** (Nutzer 2026-12-03: *"Ja, Weg B"*). Anlass:
   die Kanaele 77/78 liegen im Cache roh als uint8 (`corpus_dataset.py:223-247` `_pack_planes`, geprueft), Werte wie 1/6
   sind dort nicht speicherbar. Das Netz teilt deshalb selbst am Anfang des `forward` (Buchung x 100/12, Kanal 77 /6,
   Kanal 78 /3); Merkmalsbau und Caches bleiben unveraendert, **g2-b13 trainiert auf dem Cache von g2-b01** und aendert
   gegen g2-b01 nur das Netz. Kennung `mosaic.input_rescale` in den ONNX-`metadata_props`; gebraucht nur vom nativen
   Rust-Pfad, der das Netz selbst nachrechnet (`entity_infer.rs`). m_now liest weiter die rohen Buchungswerte mit /100.
+
+**ERGEBNIS Paket der zweiten Maschine: g2-b13, g2-b14 mit Zwilling g2-b29 (registriert 2026-12-07).** Gerechnet auf der
+zweiten Maschine (2026-12-04 bis 2026-12-07), Bericht `tools/chains/entity_g2_package_report.md` (Agenten-Befund; die
+Zahlen unten sind vom Koordinator am Artefakt nachgelesen bzw. nachgerechnet, der Rest des Berichts nicht).
+- **g2-b13 (Eingangsskalierung, Weg B) gegen g2-b01: offline NEUTRAL.** Artefakte
+  `evaluations/artifacts/b13s{1,2}_vs_b01_pairs_all.json`; n 150 Tessa-Val-Dateien, Datei-Bootstrap mit 1.000
+  Ziehungen, diff = Referenz minus Kandidat (positiv = g2-b13 besser), Einheit Kreuzentropie je Policy-Zeile bzw.
+  Brier je Zustand:
+
+  | Seed | Policy-Val | Brier R5 | Brier R1-4 |
+  | --- | --- | --- | --- |
+  | 1 | +0,0000 [-0,0004; +0,0003] n.s. | -0,0002 [-0,0007; +0,0003] n.s. | -0,0002, n.s. |
+  | 2 | +0,0125 [+0,0109; +0,0143] signifikant | +0,0030 [+0,0012; +0,0046] signifikant | -0,0001, n.s. |
+
+  Seed 1 vergleicht Epoche 2 gegen Epoche 2 und zeigt null. Seed 2 vergleicht laut Bericht g2-b13 Epoche 3 gegen
+  g2-b01 Epoche 1 (Epochenangabe nicht am Artefakt nachgelesen); der Vorsprung dort kann am spaeteren Stand liegen.
+  Eine Arena hat g2-b13 nicht (offline entscheidbar, par.5b). Antwort auf die registrierte Frage "schaden schlecht
+  skalierte Eingaenge?": nicht messbar.
+- **ENTSCHIEDEN (Nutzer 2026-12-07, auf den Vorschlag "neutral, fuer g3 vorgemerkt, in g2 nicht uebernommen": *"ja
+  trag es so ein"*, dazu *"ich wuerd es auch gleich in g3 prereg PREREG_entity_g3_window uebernehmen"*):** in g2
+  aendert sich nichts (g2-b28 bleibt Bezug, alle laufenden Aeste sitzen auf unskalierten Eingaengen); fuer g3 ist die
+  Skalierung Standard (`PREREG_entity_g3_window.md` par.8).
+- **Warmstart unskaliert -> skaliert: GEPRUEFT, erlaubt.** `train.py:1757-1776` (`input_rescale_load_error`): none ->
+  v1 laedt, nur der Marker-Buffer kommt neu, die Gewichte bleiben; v1 -> none bricht ab. Genau so ist g2-b13
+  entstanden (`cli_args` beider Manifeste `models/manifest_train_g2-b13s{1,2}_p_*.json`: `load` g1-b58,
+  `input_rescale_v1` true; g2-b01 mit demselben `load` ohne Flag). Der neutrale Befund schliesst die Umstellung beim
+  Warmstart also schon ein. `--resume` geht nur in derselben Fassung (`train.py:1779-1794`). UNGEPRUEFT: ob das
+  Tuerme-Netz das Flag durchreicht (`entity_towers_net.py:397` ruft `rescale_inputs`, der Konstruktor ist nicht
+  nachgelesen).
+- **g2-b14 (Chip-Gedaechtnis) gegen den Zwilling g2-b29: VERLIERT in der Arena.** Artefakte
+  `paired_g2-b29s{1,2}_vs_g2-b14s{1,2}_s202614{11,21}.json`, A = g2-b29, B = g2-b14, 200 Paare je Seed, @400. Siege A:B
+  232:168 (Seed 1) und 204:196 (Seed 2). Margin je Partie A minus B, nachgerechnet auf Block-Ebene (40 Bloecke zu 5
+  Paaren je Seed): Seed 1 +2,43 (SE 1,07, z 2,27), Seed 2 +1,72 (SE 1,17, z 1,47), gepoolt +2,07 (SE 0,79, z 2,63,
+  80 Bloecke); Punkte A : B 57,34 : 54,91 und 55,31 : 53,60. Offline uneinheitlich (Bericht Abschnitt 4, nicht
+  nachgelesen). Die sechs Standard-Kennzahlen stehen im Bericht Abschnitt 5b (nicht nachgelesen). Laufzeit Arena
+  3.733,4 s (Seed 1, zwei Segmente, GEBREMST) und 2.320,2 s (Seed 2), 14 Threads, zweite Maschine (Angabe des Berichts).
+- **g2-b14 wird in g3 als eigener Ast wiederholt (Nutzer 2026-12-07 laut Bericht Abschnitt 7, vom Koordinator nicht
+  selbst gehoert):** auf Daten des Erzeugers g1-b58 (Lehrer ohne Chip-Block) ist die Frage "hilft das Gedaechtnis"
+  nicht beantwortbar.
+- **Nicht uebernommen:** `models/entity_g2_b13.recipe.json` und `models/entity_g2_b14.recipe.json` der zweiten Maschine
+  sind nicht bytegleich mit hier (Angabe der Verbindungssitzung; ob nur Zeilenenden, ungeprueft).
 
 ## par.5c Netz-Audit vor dem Training von g2-b01: AUSGELAGERT
 

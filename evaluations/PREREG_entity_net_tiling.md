@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1-S4 nicht gebaut; Runde 5 als eigene Stufe SR5 registriert (Aufzaehlung mit echtem Endstand, par.4i-c), am 2026-12-06 nach g3 verschoben; S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine, Abnahmen registriert (Stammdatei par.9b, par.4i-a). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1 Rust-Teil gebaut, Python-Teil und Training g2-b16 offen, S2-S4 nicht gebaut, Bau parallel freigegeben (par.4i-e); SR5 (Runde 5, par.4i-c) nach g3 verschoben; Stufe ST (Drafting-Suche laeuft ins eigene Tiling, nach S3, fuer g3) registriert, nicht gebaut (par.4i-d); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine (Stammdatei par.9b, par.4i-a). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -192,6 +192,110 @@ des g3-Ziels fehlt: *"Ja, registrieren."* Die Stufe heisst SR5 (nicht S5: das Ku
   Runde 5 dann ein Policy-Ziel bekommen (One-hot auf die exakte Wahl), ist NICHT Teil dieser Stufe.
 - **Kennung:** g2-b50 (Arena-Arm ohne Training; am 2026-12-05 frei, `git grep` ueber `evaluations/`, `docs/`,
   `models/`, `tools/`).
+
+## par.4i-d Stufe ST: Drafting-Suche laeuft ins eigene Tiling weiter (registriert 2026-12-07, VOR Bau und Lauf; fuer g3)
+
+Nutzer-Thema vom 2026-12-07 (zuerst notiert in `tools/chains/entity_g2_package_report.md` Abschnitt 7), Zuschnitt
+abgestimmt und freigegeben am selben Tag (Nutzer: *"ja kannst registrieren"*). Kuerzel ST: am 2026-12-07 in den
+`PREREG_entity*.md` frei (Grep).
+
+- **Frage:** spielt die Linie besser, wenn die Drafting-Suche an der Tiling-Grenze der laufenden Runde nicht endet,
+  sondern das EIGENE Tiling im Baum weiterlegt?
+- **Stand (geprueft 2026-12-07):** jeder Knoten ausserhalb des Draftings ist heute Blatt
+  (`engine/src/net_mcts.rs:4840`, `terminal = state.phase != Phase::Drafting`) und bekommt einen Netzwert auf dem
+  Zustand VOR dem Tiling; kein Stein wird im Baum gelegt (`docs/architecture_reference.md`, Leitsatz Drafting und
+  Tiling). Das Tiling erreicht die Suche nur ueber die Loeser-Eingaben des Netzes, und genau die fallen mit S4 weg
+  (par.4i).
+- **Regelgrundlage (`docs/engine_manual.md`, "Phase 2: Tiling"):** Reihen strikt von oben nach unten, Pflicht geht
+  vor, Chips freiwillig, jeder Spieler legt auf dem eigenen Brett. Ein Zufallselement nennt das Handbuch in dieser
+  Phase nicht. Beim Bau am Code gegenzupruefen: dass das eigene Tiling das des Gegners nicht beeinflusst (so
+  begruendet fuer S0, `self_play.rs` Doc-Kommentar von `value_select_win_prob`).
+- **Bauform:** Spec-Knopf je Seite, Default aus, ohne Feld bitgleich (Bestand und Anker unberuehrt). Ist er an, ist
+  ein Drafting-Knoten an der Tiling-Grenze nicht terminal: die Sim legt das eigene Tiling mit den Netz-Priors ueber
+  die Tiling-Zuege weiter (Zell-IDs aus S1, Chip-, Abschluss- und Aufhoer-IDs aus S3). Blatt ist der Zustand nach
+  dem eigenen Abschluss, dort EIN Netzwert. Das Tiling des Gegners wird nicht aufgefaechert; es zaehlt nur ueber
+  dessen Wert.
+- **Reihenfolge: nach S3, vor S4** (Kette S1, S2, S3, ST, S4). S1 waehlt nur die Zelle (par.4i-b Nr. 2); Chips und
+  Aufhoeren entscheidet bis S3 die S0-Aufzaehlung (Budget bis 20.000 Schritte je Entscheid, par.4i-c). Dass sie je
+  Sim zu teuer ist, ist HERLEITUNG, nicht gemessen. Erst mit S3 bildet der Baum das ganze Tiling ab, und erst dann
+  stimmen Vorhersage und gespieltes Tiling auch bei den Chips ueberein.
+- **Kopplung an Tree Reuse (Ast U, `PREREG_entity_g3_window.md` par.3):** die Minisuche S2 uebernimmt beim echten
+  Tiling-Beginn den Teilbaum aus dem Drafting als Startstand. ST wird mit und ohne Uebernahme gemessen.
+- **Schritte:**
+  1. **Kostentor, ohne Arena:** Anteil der Sims, die die Tiling-Grenze erreichen (Grundmenge: Sims der
+     Drafting-Suchen in Runde 1-4, je Runde), zusaetzliche Netzauswertungen je Suche, Wanduhr je Partie gegen den
+     Bestand. Keine vorab gesetzte Kostenschwelle (es gibt keine Messung dafuer); der Nutzer entscheidet nach dem
+     Bericht, ob die Arena laeuft.
+  2. **Arena** nur nach Schritt 1: gepaart auf dem S3-Netz und derselben Linien-Spec bis auf den Knopf, Bestand
+     Seite A, ST Seite B, 400 Sims, Blockgroesse 5, 2 Seeds, feste 200 Paare je Seed, `--log-games`. Uebernommen
+     wird ST nach der Regel "nicht deutlich schlechter" (par.4i-a). Pflichtberichte wie par.4i-a plus die sechs
+     Standard-Kennzahlen.
+- **Nach dem Bau:** Anker-Invarianz (`/mosaic-anchor-invariance`); `docs/architecture_reference.md` nachziehen
+  (Leitsatz "kein Stein wird im Baum gelegt").
+- **Abgrenzung:** nicht Variante B (`PREREG_round_transition_search_sampling.md` par.17.9, negativ). Variante B
+  loeste an jedem pseudo-terminalen Blatt das Tiling beider Seiten einmal (dort Zeile 644); ST sucht nur das
+  eigene Tiling mit dem Netz.
+- **Kennung:** Arm der g3, vergeben bei der g3-Planung (wie SR5).
+
+## par.4i-e Bau und Lauf von S1 bis S4 (Nutzer 2026-12-07)
+
+Nutzer 2026-12-07: *"parallel würd ich auch s2 s3 und s4 von einem subagenten bauen lassen. b23 und b24 wäre der
+plan das wir auf die zweitmaschine schieben"*.
+
+- **Stand S1 (geprueft 2026-12-07):** Rust-Teil gebaut (Commit `049e44dc`: Zell-IDs 415-450, Tor bei Policy-Breite
+  451 `net_mcts.rs:114-125`, Spec-Feld `tiling_policy`, Zellwahl `self_play.rs:3069`). Der Python-Teil (P2 aus
+  par.4i-b) steht nicht im Baum: `config.py:85` traegt `NUM_ACTIONS = 415`, und kein `pol_w`-Knopf fuer
+  Tiling-Zeilen ist in den `*.py` zu finden (Grep nach `tiling_pol`, 2026-12-07). Keine Spec in `models/` setzt
+  `tiling_policy`; ein Training g2-b16 liegt hier nicht. Stand der zweiten Maschine: ungeprueft.
+- **Warmstart g2-b16: g2-b28** (Nutzer 2026-12-07: *"nimm g2-b28"*). Die Registrierung nannte bisher nur "das
+  g2-Netz" (par.4i-b P4, Stammdatei par.9b). g2-b28 ist Bezugspunkt und Seite A der Sweep-Arenen; die Abnahme-Arena
+  ist damit g2-b28 mit S0 (Seite A) gegen g2-b16 mit S1 (Seite B). Vorbehalt: g2-b28 ist ohne Traeger-Maske
+  trainiert, der Masken-Entscheid ist zurueckgestellt (`PREREG_entity_g2_carrier_mask_arena.md`); S1 erbt das.
+- **Baustart S2 (Nutzer 2026-12-07: *"starte den bau von s2 über den koordinator"*):** der Koordinator stoesst den
+  Bau von S2 an (Subagent); S3 und S4 folgen im selben Strang.
+- **S2 und P2 GEBAUT, in Worktrees, nicht zusammengefuehrt (2026-12-07, Subagenten; Berichte, vom Koordinator nur
+  Umfang und Basisstand nachgesehen):** S2 in `.claude/worktrees/agent-acbfba07d86f7efe3` (6 Dateien, neues Modul
+  `engine/src/tiling_search.rs`, Spec-Feld `tiling_search_sims`, 0 oder fehlend = Bestand; 9 neue Tests gruen, volle
+  Suite 999 gruen und 1 lastabhaengig rot). P2 von S1 in `.claude/worktrees/agent-a0d9a1a784ab7325d` (16 Dateien,
+  `NUM_ACTIONS` 451, Knopf `MOSAIC_TILING_CELL_POLICY` in beiden Cache-Schluesseln, Export-Breite aus dem Checkpoint;
+  18 neue Tests gruen). Beide zweigen von Commit `ab70189c` ab, `main` ist 52 Commits weiter
+  (`git rev-list --count ab70189c..main`); gegen den heutigen Stand ist keiner der Bauten getestet. NICHT geprueft:
+  S2 eingeschaltet in einer ganzen Partie (es gibt kein Netz mit 451 Ausgaengen), Laufzeit je Tiling-Schritt, Wheel,
+  Anker; bei P2 das Laden des echten g2-b28-Stands und ein Trainingsstart.
+- **Entwurf S2 ENTSCHIEDEN (Nutzer 2026-12-07 auf die drei vorgelegten Punkte: *"ja mach das so"*):** (1) Tiefe: die
+  Minisuche laeuft durch die eigenen Folgeplatzierungen, bis keine Platzierung mehr offen ist; Chips und `EndTiling`
+  sind nicht im Baum (S3), das Blatt ist der Netzwert davor. (2) Breite: alle legalen Zellen, kein Vorab-Schnitt auf
+  die besten Kinder. (3) Vorrang: ist S2 aktiv, wird `tiling_policy` (S1) nicht gelesen; liefert die Suche nichts,
+  spielt S0 bzw. der Bestand, nicht S1. Vom Subagenten gewaehlt und nicht eigens vorgelegt: Blattwert (v+1)/2 wie
+  S0 ohne Kalibrierung, finale Zugwahl deterministisch auch im Self-Play, eigener Zufallsstrom je Tiling-Schritt,
+  gespielte Zelle als erster Eintrag in `policy`.
+- **Zusammenfuehren (Nutzer 2026-12-07 zum Vorschlag, beide Bauten per Subagent auf den heutigen Stand von `main` zu
+  heben und dort zu testen: *"ja mach das so"*):** laeuft als Subagent in einem frischen Worktree. Offen bleibt danach
+  die Konfliktrunde mit dem nicht eingecheckten Bau der Kalibrierungs-Arena in `net_mcts.rs`.
+- **ZUSAMMENGEFUEHRT auf den Stand von `main` (2026-12-08, Subagent; Bericht, vom Koordinator nicht nachgeprueft):**
+  Worktree `.claude/worktrees/agent-a90956a82d6850859`, Basis `7f0497bc`, Baum des Index `9cc6530f` (25 Dateien,
+  +1706/-62), nur gestaged. Rust: `cargo test --release --no-run` gruen, Lib-Suite 1010 gruen, 0 rot. Python: 1091
+  Tests, 4 Fehler, davon 3 wegen im Worktree fehlender Dateien (Artefakte, ein Modell) und 1 behoben (feste
+  Toleranz eines Gradienten-Tests, die bei Breite 451 am Rundungsrauschen scheiterte); die volle Python-Suite lief
+  danach nicht noch einmal. Dazu gebaut: S2-Records (`chooser "s2"`) bekommen unter `MOSAIC_TILING_CELL_POLICY`
+  `pol_w` 1 und werden als volle Verteilung ueber die legalen Zell-IDs gelesen (`tiling_cell_policy_distribution`);
+  der Knopf steht in `knob_registry.rs` und `docs/knobs.md`. Cache-Marker bleibt `tilingcellpolicy_v1`, weil er in
+  keinem Stand von `main` vorkommt. NICHT geprueft: S2 eingeschaltet in einer ganzen Partie, Wheel,
+  Paritaets-Fixture, Anker.
+- **ENTSCHIEDEN (Nutzer 2026-12-08: *"schaerfung so lassen. bau bleibt vorerst im worktree"*):** (1) das S2-Ziel wird
+  wie jedes andere Policy-Ziel des Datensatzbaus mit `POLICY_TARGET_SHARPEN_EXPONENT` (2,0) geschaerft, keine
+  Sonderregel. (2) Der zusammengefuehrte Bau wird vorerst NICHT in den Hauptarbeitsbaum gespielt: der Umstieg auf
+  `NUM_ACTIONS` 451 macht alle vorhandenen Monolithen und Datei-Bloecke unbrauchbar, und in g2 stehen noch
+  Trainings auf dem 415er-Stand an. Wiedervorlage: Einspielen, sobald der Nutzer es freigibt; davor die
+  Konfliktrunde mit dem Bau der Kalibrierungs-Arena in `net_mcts.rs` (sechs benannte Stellen plus eine Zeile im
+  Beispielprogramm).
+- **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
+  par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
+- **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).
+- **Offen, vor dem Baustart zu klaeren (Koordinator):** `engine/src/net_mcts.rs` traegt am 2026-12-07 einen fremden,
+  nicht eingecheckten Bau; S2 beruehrt dieselbe Datei. Und `NUM_ACTIONS` bzw. die Eingabebreite (S4) duerfen in
+  einem Arbeitsbaum nicht wechseln, solange dort eine Trainingskette laeuft (laufende Trainings importieren
+  `config.py` frisch, `PREREG_entity_g2_window.md` Zeile 669-671).
 
 ## par.10 Ergebnis
 

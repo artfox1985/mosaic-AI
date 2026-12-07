@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: nichts gebaut, nichts gemessen. Registriert: Arm g2-b62 (Rundenergebnis plus Lehrer am Start der Folgerunde, par.3) und die vierte Zielquelle d (Rundenverteilung des Blocks, par.4, ohne Kennung); Naht-Empfehlung par.5; offene Festlegungen par.6. A1 gegen ohne A1: offline nur in Runde 1 signifikant, Arena g2-b53 gegen g2-b38 registriert, nicht gelaufen (par.1b). -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: Arm g2-b62 (par.3) und Zielquelle d (par.4) registriert, nicht gebaut; g2-b62 bleibt im Plan (Nutzer 2026-12-07, par.9.1). Arena t5: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, par.9.1). Naht par.5, offene Festlegungen par.6. -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -44,7 +44,7 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
 - **Lesung:** alle sechzehn Punktschaetzer sind negativ, signifikant ist A1 in Runde 1 (drei von vier Laeufen)
   und einmal in Runde 2. Die Wirkung sitzt vorn und ist klein; an den Tuermen ist sie etwa halb so gross wie an
   der g1-Linie.
-- **NICHT gemessen: A1 allein in einer Arena.** Die Arena lam03a1 gegen g1 (Margin +7,35 je Partie, Block-z
+- **Bis 2026-12-07 nicht gemessen (jetzt: Arena t5, par.9.1): A1 allein in einer Arena.** Die Arena lam03a1 gegen g1 (Margin +7,35 je Partie, Block-z
   +2,14, `PREREG_entity_value_target.md` Zeile-1-Kopf und par.10.37) vergleicht das neue Wertziel SAMT A1 gegen
   g1, sie trennt A1 nicht ab; eine Arena desselben Netzes mit und ohne Bloecke wurde per Stichwortsuche in
   dieser Prereg und der Stammdatei nicht gefunden (leere Suche, kein Abwesenheitsbeleg). Die Arenen w1 bis w5 der
@@ -159,4 +159,61 @@ Tessa-Val-Satz).
 
 ## par.9 Ergebnisse
 
-Keine.
+### par.9.1 Arena t5: A1 gegen ohne A1 (2026-12-07): A1 TRAEGT im Spiel, knapp
+
+Registrierung par.1b. Seite A = g2-b38sN Epoche 2 ohne Bloecke, Seite B = g2-b53sN (derselbe Stand plus A1),
+Spec von g2-b28sN auf beiden Seiten, @400, c_puct 1,5, je Seed 200 Paare fester Laenge = 40 Bloecke zu 5 Paaren,
+nativ, 14 Threads, `sequential`. Zahlen aus der Ausgabe von
+`python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2`
+(Artefakte `evaluations/artifacts/towers_a1_t5_s{1,2}_*`). Grundmenge Partien der Arena, Einheit Punkte Margin je
+Partie B minus A, SE und z auf Block-Ebene.
+
+| | n Bloecke | Margin B-A | SE | z |
+| --- | --- | --- | --- | --- |
+| Seed 1 | 40 | +1,88 | 0,79 | +2,38 |
+| Seed 2 | 40 | +1,17 | 1,08 | +1,08 |
+| gepoolt | 80 | **+1,52** | 0,67 | **+2,28** |
+
+- **Verdikt nach der vorab festgelegten Metrik (z >= 2): A1 traegt im Spiel.** Die Seeds stimmen im Vorzeichen
+  ueberein, einzeln entscheidet nur Seed 1. Der Abstand zur Schwelle ist klein (z 2,28).
+- **Je Runde (Netto-Punkte B minus A, z in Klammern):** Seed 1 R1 +0,59 (3,88), R2 +0,17 (0,60), R3 -0,32 (-0,90),
+  R4 +0,55 (0,88), R5 +0,53 (1,10); Seed 2 R1 +0,25 (1,62), R2 -0,06 (-0,16), R3 +0,02 (0,04), R4 +0,65 (1,36),
+  R5 +0,32 (0,61). Einzeln signifikant ist nur Runde 1 von Seed 1; das passt zur Offline-Lesung (par.1b: Wirkung
+  vorn). Kein Effekt allein in R5 (das registrierte Warnzeichen tritt nicht auf).
+- **Standard-Kennzahlen, Seite A / Seite B je Partie (Seed 1; Seed 2):** eigene Punkte 51,81 / 53,69; 51,11 / 52,28.
+  Volle Spalten 0,80 / 0,84; 0,83 / 0,94. Spalten >= 4: 2,33 / 2,33; 2,29 / 2,32. Spalten >= 3: 3,35 / 3,33;
+  3,27 / 3,25. Maximale Spaltenhoehe 5,56 / 5,61; 5,60 / 5,66. Volle Zeilen 0,13 / 0,13; 0,09 / 0,07.
+  Zeilenfuellung (Summe) 17,93 / 17,86; 17,66 / 17,79. Strafleiste gesamt 9,88 / 9,13; 9,85 / 9,53. Spezialfelder
+  belegt 1,25 / 1,30; 1,33 / 1,28. Plattenpunkte A minus B -0,36 [-1,10; 0,37]; +0,01 [-0,71; 0,73]. Posten
+  B minus A ueber alle Runden: Strafleiste -0,76 (z -1,97) und -0,32 (z -0,82), vertikal +0,12 (0,23) und +0,97
+  (2,23), horizontal +0,07 und +0,28, Spezialpunkte +0,12 und -0,10. Der Gewinn kommt also nicht aus den Platten,
+  sondern aus weniger Strafleiste (Seed 1) und vertikalen Punkten (Seed 2); die Reihen- und Spaltenauslastung ist
+  praktisch gleich.
+- **Vorstufe K8a, VOR dem Lesen der Arena gelaufen** (`tools/probes/value_tower_move_divergence.py`, A = g2-b38sN
+  Epoche 2, B = g2-b53sN, Spec g2-b28sN, n 500 Drafting-Stellungen je Seed (100 je Runde), Grundmenge Stellungen des
+  Tessa-Val-Satzes, Einheit Anteil der Stellungen mit verschiedenem gewaehltem Zug; Artefakte
+  `evaluations/artifacts/value_move_divergence_t5_s{1,2}.json`):
+
+  | | R1 | R2 | R3 | R4 | R5 | gesamt (SE) |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1, A gegen B | 0,28 | 0,24 | 0,16 | 0,15 | 0,00 | 0,166 (0,017) |
+  | Seed 1, A gegen A (zweiter Such-Seed) | 0,31 | 0,24 | 0,24 | 0,22 | 0,04 | 0,210 (0,018) |
+  | Seed 2, A gegen B | 0,17 | 0,22 | 0,17 | 0,07 | 0,00 | 0,126 (0,015) |
+  | Seed 2, A gegen A (zweiter Such-Seed) | 0,30 | 0,30 | 0,29 | 0,17 | 0,11 | 0,234 (0,019) |
+
+  Der Anteil A gegen B liegt UNTER dem Wert A gegen A. Das ist kein Widerspruch: A und B suchen mit DEMSELBEN
+  Such-Seed, der Vergleich A gegen A mit einem ZWEITEN; der zweite ist hier also kein Boden, sondern die
+  Streuung durch den Seed. Lesbar ist: die Bloecke aendern bei gleichem Seed den Zug an 13 bis 17 Prozent der
+  Stellungen, in R5 nie (dort wirken sie nicht), und ein Seed-Wechsel aendert mehr Zuege als A1. Mittlere
+  Betragsdifferenz des Wurzelwerts A-B 0,0173 / 0,0179 gegen A-A 0,0088 / 0,0074. **Lesart (Koordinator):** K8a
+  haette aus diesen Zahlen einen kleinen Abstand vorhergesagt, und die Arena findet einen kleinen (+1,52). Mehr
+  traegt ein Punkt nicht; die Richtung liefert K8a nicht.
+- **Laufzeit:** Arena 5.292,1 s (Seed 1, 13,23 s je Partie) und 4.729,3 s (Seed 2, 11,82 s je Partie), 14 Threads,
+  GEBREMST (GPU-Training g2-b44 daneben; t3 allein 4.088,8 s). K8a 853,8 s und 678,7 s, 6 Prozesse, GEBREMST
+  (GPU-Training, zeitweise `cargo test` einer Parallelsitzung).
+- **Folge fuer den Plan:** die Bedingung "traegt A1 im Spiel nicht, dann g2-b62 und die vierte Zielquelle zur
+  Zurueckstellung vorlegen" (Tuerme-Prereg par.10) ist NICHT eingetreten. t5 ist damit der Bezug, gegen den ein
+  Rundenergebnis-Arm (par.3) seinen Mehrwert zeigen muesste: +1,52 Punkte je Partie.
+- **ENTSCHIEDEN (Nutzer 2026-12-07):** auf die Frage "Bleibt g2-b62 (Rundenergebnis-Ziel) damit im Plan?" die
+  Antwort *"Ja, bleibt"*. g2-b62 bleibt an seiner Stelle in der registrierten Reihenfolge (Tuerme-Prereg par.10,
+  Schritt 7, zusammen mit g2-b49); am Stand "ENTWURF, nicht gebaut" aendert das nichts.

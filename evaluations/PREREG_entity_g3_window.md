@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1), Tiling Runde 5 SR5 (bisher g2-b50, Nr. 2), Record-Felder exakter Zustand fuer K8 (Nr. 3, par.7), Arena-Parallelitaet (Nr. 4); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1), Tiling Runde 5 SR5 (bisher g2-b50, Nr. 2), Record-Felder exakter Zustand fuer K8 (Nr. 3, par.7), Arena-Parallelitaet (Nr. 4); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6); Eingangsskalierung aus g2-b13 Standard der g3-Netze, g2-b14 als eigener Ast wiederholt (par.8) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -58,6 +58,8 @@ Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
   **Dazu Runde 5 (Nutzer 2026-12-05):** das Tiling in Runde 5 ist als eigene Stufe SR5 registriert (Aufzaehlung
   aller Abschluesse mit echtem Endstand, bisher Arm g2-b50, am 2026-12-06 nach g3 verschoben, par.2 Nr. 2; `PREREG_entity_net_tiling.md` par.4i-c) und gehoert zum Ziel
   "Netz-Tiling komplett": S1 bis S4 UND SR5.
+  **Dazu Stufe ST (Nutzer 2026-12-07):** die Drafting-Suche laeuft an der Tiling-Grenze ins eigene Tiling weiter,
+  nach S3 und vor S4, gekoppelt an Ast U; registriert in `PREREG_entity_net_tiling.md` par.4i-d, nicht gebaut.
 - **Zuordnung wie in g2:** jeder Ast bekommt einen eigenen Arm mit eigenem Paar gegen den Basisarm (g2 fuehrt
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
@@ -186,3 +188,20 @@ sowieso."*
 - **PFLICHT VOR DER g3-ERZEUGUNG** (wie par.6): das Wheel der Erzeugung traegt die Felder, und an einem Probe-Chunk
   werden sie im Record GEZAEHLT, bevor die Erzeugung laeuft.
 
+## par.8 Eingangsskalierung ist Standard der g3-Netze (Nutzer 2026-12-07)
+
+Nutzer 2026-12-07: *"ich wuerd es auch gleich in g3 prereg PREREG_entity_g3_window uebernehmen"*.
+
+- **Was:** die Skalierung im Netz-Graphen aus g2-b13 (Buchung x 100/12, Kanal 77 /6, Kanal 78 /3; Flag
+  `--input-rescale-v1`, ONNX-Kennung `mosaic.input_rescale`; Bauform `PREREG_entity_g2_window.md` par.5b). Jedes
+  g3-Training wuerde mit dem Flag laufen; Merkmalsbau und Caches bleiben unveraendert.
+- **Grundlage:** g2-b13 gegen g2-b01 offline neutral (Seed 1 null, Seed 2 besser mit Epochen-Vorbehalt), keine Arena
+  (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket"). Die Uebernahme ist eine Hygiene-Entscheidung, kein
+  gemessener Gewinn.
+- **Warmstart:** von einem unskalierten Stand (g2-b28) erlaubt und in g2-b13 schon so gelaufen (`train.py:1757-1776`).
+  Ein skalierter Stand laedt nicht mehr in ein unskaliertes Netz; die Umstellung ist damit eine Einbahnstrasse fuer
+  alle Staende, die von einem g3-Netz erben.
+- **Vor dem ersten g3-Training zu pruefen:** ob das Tuerme-Netz das Flag durchreicht (ungeprueft), und dass Rezepte
+  und Ketten das Flag FEST tragen (kein Parameter-Default), damit kein Arm versehentlich unskaliert laeuft.
+- **Dazu vorgemerkt:** g2-b14 (Chip-Gedaechtnis) wird in g3 als eigener Ast wiederholt, weil die Frage auf Daten
+  eines Erzeugers ohne Chip-Block nicht beantwortbar ist (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket").

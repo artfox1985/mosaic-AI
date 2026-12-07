@@ -232,6 +232,10 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
   - **Kosten:** 1.055,5 s (W1 Seed 2), 967,2 s und 952,3 s (W4) je 500 Stellungen, alle GEBREMST neben einem
     GPU-Training (Feld `laufzeit`).
 
+- **K8a als Vorstufe an den Urform-Staenden (Nutzer 2026-12-07, PLAN):** bis K8b auf Records mit vollem Zustand
+  steht (g3), wuerde K8a vor den Arenen t6 und t7 mitlaufen, Kandidat gegen den Arena-Gegner g2-b28sN.
+  Festlegung und offene Pruefpunkte: `PREREG_entity_shared_base_towers.md` par.10, "URFORM-STAENDE NACH A1".
+
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
 Nutzer 2026-12-05: *"Dann kannst einen sweep mit diversen passenden Kennzahlen ueber die bisherigen Kandidaten
@@ -305,6 +309,177 @@ fahren. Vielleicht finden wir was"*.
     verliert, obwohl die Wert-Kennzahlen das nicht anzeigen (par.1a); dafuer ist K8 (Kennzahl auf der Suche) der
     Kandidat. Reihenfolge der Arenen deshalb: W4 vor W2. W2 bleibt registriert, bringt nach dieser Sichtung aber
     nur eine zweite Bestaetigung der Richtung und ist nachrangig; ob es noch gespielt wird, ist Nutzer-Entscheid.
+
+## par.7b Nachtrag: Kalibrierung je Runde an den Urform-Staenden (registriert 2026-12-07, VOR dem Lauf)
+
+Nutzer 2026-12-07 (zur Frage, ob die Ueberkonfidenz in den fruehen Runden sitzt): *"schau mal wie gut das in die
+value head kennzahl prereg passt"*, dann *"ja trag es so ein"*.
+
+- **Anlass (Nutzer-Linie, nicht gemessen):** Hauptproblem des Wert-Kopfs sei die Ueberkonfidenz in den ersten Runden,
+  daneben die Ueberanpassung an die Trainingsdaten.
+- **Aus dem Bestand nachgelesen (2026-12-07, `evaluations/artifacts/value_tower_metric_sweep.json`, Tessa-Val-Satz,
+  n je Runde 57.147 / 67.540 / 65.846 / 63.659 / 48.803 Val-Zeilen, Punktwerte OHNE Bootstrap, Seed 1 / Seed 2):**
+
+  | Stand | Kennzahl (Soll 1) | R1 | R2 | R3 | R4 | R5 |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | g2-b35sN `_p2row` Epoche 1 (Urform) | `slope_p` | 0,870 / 0,862 | 0,855 / 0,857 | 0,870 / 0,871 | 0,943 / 0,932 | 1,029 / 1,031 |
+  | g2-b35sN `_p2row` Epoche 1 (Urform) | `spread_ratio` | 0,835 / 0,983 | 0,806 / 0,940 | 0,785 / 0,846 | 0,784 / 0,806 | 0,976 / 0,995 |
+  | g2-b38sN Epoche 2 (128 kalt) | `slope_p` | 0,750 / 0,823 | 0,796 / 0,812 | 0,858 / 0,860 | 0,934 / 0,924 | 1,025 / 1,030 |
+  | g2-b47dsN Epoche 2 (weiches Ziel) | `slope_p` | 0,831 / 0,870 | 0,845 / 0,826 | 0,862 / 0,865 | 0,929 / 0,930 | 1,014 / 1,024 |
+  | g2-b47dsN Epoche 2 (weiches Ziel) | `spread_ratio` | 1,054 / 1,004 | 0,952 / 0,907 | 0,835 / 0,833 | 0,796 / 0,813 | 0,951 / 1,009 |
+  | g2-b35s1 `_p2row` Epoche 8 (nur Seed 1) | `slope_p` | 0,679 | 0,587 | 0,645 | 0,756 | 0,907 |
+  | g2-b35s1 `_p2row` Epoche 8 (nur Seed 1) | `spread_ratio` | 0,947 | 0,585 | 0,406 | 0,348 | 0,381 |
+
+  Lesung des Koordinators (Hinweis, kein Befund, da ohne Bootstrap): die Siegchance ist in R1 bis R3 zu extrem
+  (`slope_p` rund 0,86), in R5 passt sie; der Verfall ueber die Epochen ist der groessere Effekt; das weiche Ziel
+  hebt die Breite in R1 / R2 auf rund 1, die Steigung der Siegchance aber kaum. Breite der Margin-Verteilung und
+  Ueberkonfidenz der Siegchance sind zwei verschiedene Groessen. Brier R1 liegt bei allen sieben Staenden bei
+  0,241 bis 0,244.
+- **Was fehlt:** der parametrische Kopf (g2-b51) und alle Staende mit Turm-Lernrate 1,5e-05 waren nicht in der
+  Grundmenge von par.7.
+- **Lauf (PLAN, nach der Trainingskette g2-b44 / g2-b65):** dieselbe Sichtung (`value_tower_metric_sweep.py`, Dumps
+  aus `checkpoint_val_eval.py --dump-predictions`) ueber g2-b65, g2-b44a, g2-b44b, g2-b42a und g2-b51a, je 2 Seeds,
+  alle Epochen (10 Auswertungen). Kein neues Werkzeug. UNGEPRUEFT: ob die Val-Auswertung der Kette
+  `entity_g2_value_arms.ps1` die Dumps schon schreibt (der Trockenlauf-Befehl traegt `--dump-predictions` nicht) und
+  ob `checkpoint_val_eval.py` den parametrischen Hauptkopf von g2-b51a ohne Bloecke laedt. Kosten: beim letzten
+  Mal 21.507 s fuer 22 Auswertungen, GEBREMST gemessen.
+- **Gelesen wird (vor dem Lauf festgelegt):** `slope_p` und `spread_ratio` in R1 bis R3 am Brier-besten Stand und
+  ueber die Epochen, je Seed, gegen g2-b65sN. Fragen: (1) mindert die parametrische Form die Ueberkonfidenz der
+  Siegchance (g2-b51a gegen g2-b42a, beide 128 kalt, 1,5e-05); (2) aendert die offene Basis sie (g2-b44 gegen
+  g2-b65); (3) verschiebt 1,5e-05 den Verfall nach hinten (g2-b65 gegen g2-b35 `_p2row`). Die Lesung ist ERKUNDEND
+  wie par.7: Punktwerte, kein Verdikt ueber einen Arm; ein Unterschied, der tragen soll, wird gepaart mit
+  Datei-Bootstrap nachgelesen (`value_tower_metrics.py --pairs`).
+
+## par.7c Kalibrierungs-Arena g2-b66: kostet die Ueberkonfidenz im SPIEL? (registriert 2026-12-07, VOR Bau und Lauf)
+
+Nutzer 2026-12-07, auf den Vorschlag des Koordinators (gleiches Netz, Siegchance je Runde entschaerft, gegeneinander
+in der Arena): *"Ja, registrieren"*.
+
+- **Frage:** die Offline-Zahlen zeigen eine zu extreme Siegchance (par.7b). Ob das die Suche schlechter macht, ist
+  nie gemessen; darauf wuerden die Ziel-Arme g2-b62 und Quelle `d` (`PREREG_entity_round_result_heads.md`) bauen.
+- **Praezedenz, nachgelesen 2026-12-07 (`PREREG_value_scale_correction.md`, Kopf und Design-Absatz):** eine GLOBALE
+  monotone Skalen-Korrektur (`MOSAIC_VALUE_CAL_A/B`, Streckung B = 1,93, 2D-Netz v19 gegen die Heuristik) hatte im
+  Erstlauf +6 Prozentpunkte n.s. und in der Replikation KEINEN Effekt. Die Richtung war damals umgekehrt (Kopf
+  gestaucht), das Netz ein anderes, die Korrektur nicht je Runde. Folge fuer diesen Entwurf: eine Korrektur um den
+  Faktor 0,86 am BESTEN Stand (Epoche 1) waere fast dasselbe Experiment mit kleinerem Faktor; erwartet wird dort
+  nichts Messbares (Erwartung des Koordinators, keine Messung). Deshalb der Zuschnitt unten.
+- **Zuschnitt: am UEBERANGEPASSTEN Stand messen, wo die Ueberkonfidenz gross und der Spielschaden bekannt ist.**
+  g2-b35sN `_p2row` Epoche 8 verliert gegen Epoche 1 desselben Laufs gepoolt mit -16,71 Punkten Margin je Partie
+  (z -29,3, 80 Bloecke, par.8.3). An diesem Stand (par.7-Sichtung, Punktwerte, Seed 1 / Seed 2): `slope_eu`
+  0,625 / 0,678 (R1), 0,554 / 0,586 (R2), 0,629 / 0,634 (R3), 0,754 / 0,746 (R4), 0,921 / 0,917 (R5);
+  `spread_ratio` 0,947 / 0,760, 0,585 / 0,498, 0,406 / 0,391, 0,348 / 0,347, 0,381 / 0,382.
+- **Kennung und Seiten:** **g2-b66sN = g2-b35sN `_p2row` Epoche 8 mit Kalibrierung je Runde**, sonst bitgleich
+  (gleiche Gewichte, gleiche Suche, gleiche Spec bis auf die Kalibrierung). Arena-Tag **w7**: A = g2-b35sN `_p2row`
+  Epoche 8 (roh), B = g2-b66sN, Seeds 1 und 2, Aufbau wie W1 (200 Paare je Seed, @400, Blockgroesse 5, nativ,
+  ohne A1). Kennung g2-b66 und Tag w7 vor der Vergabe gegriffen, ohne Treffer; naechste freie damals g2-b67 und w8 (inzwischen vergeben, Stand in STATUS).
+- **Kalibrierung (PLAN):** je Runde R1 bis R5 eine lineare Stauchung des Blattwerts um 0,5,
+  `E[u]' = 0,5 + s_r * (E[u] - 0,5)`, mit s_r = `slope_eu` der Runde, gefittet auf einer HAELFTE der Val-Dateien
+  und auf der anderen nachgeprueft (Datei-Split, vor der Arena im Artefakt festgehalten). Korrigiert wird die
+  Groesse, die die Suche liest (Blattwert `eu`), nicht `p_win`.
+- **Bau (GEBAUT 2026-12-07, vor dem Lauf):** Spec-Feld `leaf_value_round_scale` je Seite (5 Zahlen, Runde 1 bis 5;
+  `SearchConfig::leaf_value_round_scale`, `engine/src/net_mcts.rs:1562`; Leser `parse_leaf_value_round_scale`,
+  `net_mcts.rs:2694`: genau 5 endliche Zahlen in (0, 4], schliesst `round_transition_leaf` 1 aus). Kein Env-Knopf.
+  Formel `v' = 0,5 + s_r * (v - 0,5)`, geklemmt auf [0, 1], Runde des BEWERTETEN Zustands
+  (`scale_leaf_value_for_round`, `net_mcts.rs:2737`); fehlt das Feld oder sind alle Faktoren 1, gibt die Funktion
+  den Wert unveraendert zurueck (Bestand bitgleich durch fruehen Ausstieg). Der prozessweite Knopf
+  `MOSAIC_VALUE_CAL_A/B` bleibt unberuehrt.
+  - **Wirkstelle, genau eine:** `node_from_net_outputs` (`net_mcts.rs:5321`), auf den Blattwert des Netzes direkt
+    VOR den Zustands-Korrekturen (`shape_leaf`). Die fruehere offene Frage ist damit beantwortet: der
+    Entity-Blattwert `eu` geht ueber `blended_leaf_win_prob` (`net_mcts.rs:4162`) in den Knoten.
+  - **Bewusst NICHT skaliert:** `win_p_leaf` (Buchhaltung, keine Zugwahl); die Tiling-Wahl S0
+    (`self_play::value_select_win_prob`, `self_play.rs:2898`: argmax innerhalb EINER Runde, eine monotone
+    Stauchung aendert die Wahl nicht); die Zustands-Korrekturen in `shape_leaf` (unter der Spec von w7 das
+    Huellen-Potential, `envelope_search_c` 1,0).
+  - **Pruefstand:** `cargo test --release --no-run` gruen; Lib-Suite 1002 gruen, 1 rot, 31 ignoriert, rot war
+    `self_play::opponent_net_tests::role_swap_gives_the_same_game` (Seed 21) neben einem GPU-Training, allein
+    wiederholt gruen (dieselbe Lastabhaengigkeit wie in `PREREG_entity_g2_window.md`, Bau- und Pruefdurchgang
+    2026-12-03); ein lastfreier Gesamtlauf fehlt. Drei neue Tests, einer davon auf dem Champion-Netz.
+- **Faktoren (FEST vor der Arena, 2026-12-07):** Werkzeug `tools/probes/leaf_value_round_scale_fit.py`, Artefakt
+  `evaluations/artifacts/leaf_value_round_scale_fit_g2-b66.json`; Dump mit `tools/checkpoint_val_eval.py
+  --dump-predictions` ueber `data/window_entity_g1_k12_val.txt` (150 Val-Dateien, Datei-Split 75 / 75 nach
+  Position der sortierten Namen). Grundmenge wie `slope_eu` (mask_vw > 0, endliches M*, margin_nll, value_eu),
+  Einheit Val-Zeile, je Runde n = 24.476 bis 33.899 auf Haelfte A und 24.327 bis 33.641 auf Haelfte B.
+  - Seed 1 (`models/g2-b66s1.spec.json`): 0,6071 / 0,5172 / 0,6177 / 0,7365 / 0,9094 (R1 bis R5).
+  - Seed 2 (`models/g2-b66s2.spec.json`): 0,6071 / 0,5416 / 0,6036 / 0,7228 / 0,9030.
+  - Beide Specs gleichen `models/g2-b28sN.spec.json` bis auf dieses Feld.
+  - Pruefung auf Haelfte B: der quadratische Fehler sinkt in allen 10 Zellen (z.B. R2 Seed 1 0,1690 auf 0,1616);
+    die Steigung nach der Korrektur liegt aber in allen 10 Zellen UEBER 1 (1,02 bis 1,23, am hoechsten R1 Seed 2).
+    Haelfte A ist durchweg extremer als Haelfte B, die Faktoren stauchen also etwas staerker, als es Haelfte B
+    oder alle Zeilen verlangten (alle Zeilen: 0,625 / 0,678 in R1, deckungsgleich mit der Sichtung oben). Die
+    Faktoren bleiben wie registriert die von Haelfte A; nichts nachgestellt.
+  - Die Steigungen je Haelfte und ueber alle Zeilen sind unabhaengig vom Werkzeug nachgerechnet (np.polyfit auf
+    denselben Dumps, auf 4 Stellen gleich).
+- **Leseregel (vor dem Lauf):** gepoolte Margin je Partie B minus A auf Block-Ebene, 80 Bloecke, je Runde und mit
+  den sechs Standard-Kennzahlen.
+  - z >= 2: die Ueberkonfidenz kostet im Spiel. Der zurueckgewonnene Anteil der 16,71 Punkte wird berichtet; der
+    Rest gehoert der schlechteren ORDNUNG der Stellungen.
+  - |z| < 2: bei einem Stand, dessen Siegchance um den Faktor 0,55 bis 0,75 zu extrem ist, kostet die Skala im
+    Spiel nichts Messbares; der Schaden der Ueberanpassung sitzt in der Ordnung. Dann tragen Arme, die NUR die
+    Breite oder die Skala des Ziels aendern, keine Begruendung aus der Ueberkonfidenz mehr; g2-b62 und Quelle `d`
+    werden dem Nutzer mit diesem Befund vorgelegt (kein Automatismus).
+  - z <= -2: die Korrektur schadet; ebenfalls vorlegen.
+- **Was die Arena NICHT trennt:** die Stauchung ist je Runde einheitlich. Ein Fehler, der von der Stellung abhaengt
+  (in manchen Stellungen zu sicher, in anderen nicht), wird damit nicht behoben; ein Nullbefund sagt nur etwas
+  ueber die SKALA.
+  Zweitens (beim Bau gefunden, vor dem Lauf eingetragen): das Huellen-Potential der Spec (`envelope_search_c`
+  1,0) wird NACH der Stauchung unskaliert addiert. Mit s_r < 1 in R1 bis R4 steigt sein relatives Gewicht gegen
+  den Netzwert. w7 misst also Skala UND Gewichtung Netz gegen Huelle zusammen und trennt die beiden nicht.
+- **Zusatz-Arena w8 OHNE Huelle (registriert 2026-12-07, vor dem Ende von w7 Seed 1; Nutzer: *"dann ist die frage
+  ob wir irgendwie einen sauberen vergleich ohne huelle bekommen"*):** dieselbe Frage wie w7, aber mit
+  `envelope_search_c` 0 auf BEIDEN Seiten, damit die Seiten sich nur in der Skala des Netzwerts unterscheiden.
+  - **Seiten:** A = **g2-b69sN** = g2-b35sN `_p2row` Epoche 8 mit Spec `models/g2-b69sN.spec.json`
+    (= `g2-b28sN.spec.json` mit `envelope_search_c` 0); B = **g2-b70sN** = derselbe Stand mit Spec
+    `models/g2-b70sN.spec.json` (= `g2-b66sN.spec.json` mit `envelope_search_c` 0, also dieselben, schon festen
+    Faktoren; kein neuer Fit). Sonst Aufbau wie w7. Kennungen g2-b69, g2-b70 und Tag w8 vor der Vergabe
+    gegriffen, ohne Treffer.
+  - **Leseregel (vor dem Lauf):** je Arena dieselbe Regel wie oben (z >= 2 / |z| < 2 / z <= -2 auf 80 Bloecken).
+    Zusammen gelesen: ist die Margin in w8 aehnlich gross wie in w7 (Differenz der beiden gepoolten Margins
+    innerhalb von 2 SE der Differenz), traegt die SKALA den Effekt; ist sie in w8 um mehr als 2 SE kleiner, kam
+    ein Teil des w7-Effekts aus dem gestiegenen relativen Gewicht der Huelle; ist sie groesser, hat die Huelle
+    einen Teil der Ueberkonfidenz bereits abgefangen.
+  - **Grenze:** w8 misst in einer Suche OHNE Huelle, also nicht in der Bauform, in der die Netze sonst spielen;
+    die absoluten Punktzahlen sind mit w7 nicht vergleichbar, nur die Margins B minus A.
+  - **Stand zum Zeitpunkt der Registrierung (Offenlegung):** von w7 Seed 1 war ein Zwischenstand bekannt
+    (30 Paare, Margin +4,75, SE 3,00, z 1,58 auf 6 Bloecken). Faktoren, Seiten und Leseregel von w8 haengen
+    davon nicht ab.
+  - Wie g2-b66 NUR Messinstrument; g2-b69 und g2-b70 sind keine Kandidaten.
+- **Reihenfolge:** nach t5 und der Trainingskette g2-b44 / g2-b65; Quelle `d` ruht bis zum Ergebnis.
+- **NUR Messinstrument, kein Rezept:** der Nutzer hat am 2026-12-01 eine nachtraegliche Temperatur je Runde als
+  Weg abgelehnt (*"das waer wieder handcrafted. von dem wollen wir ja weg"*, `PREREG_entity_value_target.md`
+  par.4j, "Notiert, nicht geplant"); Kalibrierung soll aus dem Training kommen. g2-b66 beantwortet allein, ob
+  Ueberkonfidenz im Spiel kostet, und ist kein Kandidat fuer den Spieler.
+- **Vorab gesucht (2026-12-07, Subagent ueber 22 Entity-Preregs, STATUS, `docs/`, Knopf-Register, Spec-Felder;
+  `archive/history.md` vom Koordinator nachgegriffen):** in der Entity-Reihe gibt es keine Arena, deren Seiten sich
+  nur in Skala, Kalibrierung oder Schaerfe des Werts unterscheiden. Geplant und ohne gefundenes Ergebnis: M4
+  (Blattwert Siegchance gegen Erwartungsnutzen, `PREREG_entity_search_generations.md`); kein Suchknopf, der den
+  Wert gegen den Prior gewichtet, ist dort als A/B gemessen (Befund des Agenten, vom Koordinator nicht Zeile fuer
+  Zeile nachgeprueft).
+
+## par.7d Kriterium "robust" fuer den Wert-Kopf (Nutzer 2026-12-07)
+
+Nutzer 2026-12-07, zu "in R1 gibt es fast nichts zu holen, robust heisst dort nur, ehrlich 'weiss ich nicht' zu
+sagen": *"das wuerde mir schon reichen"*, dann zum Vorschlag des Koordinators: *"ja schreib das kriterium fuer
+robust so rein"*.
+
+Ein Wert-Kopf gilt als robust, wenn alle drei Punkte erfuellt sind:
+
+1. **Spiel:** in der Arena nicht schlechter als das gemeinsame Netz g2-b28 (gepoolte Margin, 80 Bloecke, nicht
+   z <= -2).
+2. **Ehrlichkeit je Runde:** die Steigung der Siegchance (`slope_p`, fuer den Blattwert `slope_eu`) liegt in R1 bis
+   R3 nahe 1. **In R1 wird KEINE bessere Vorhersage verlangt, nur eine ehrliche:** Steigung nahe 1 bei einem Brier
+   nicht ueber 0,25 (Muenzwurf). Gemessen daran fehlt der Urform in R1 nicht die Trefferquote, sondern die
+   Zurueckhaltung (`slope_p` 0,870 / 0,862 bei Brier 0,242 / 0,241, par.7b).
+3. **Kein Einbruch ueber die Epochen:** der Kopf haengt nicht daran, dass man die richtige Epoche erwischt (Bestand:
+   `slope_p` in R2 faellt von 0,855 auf 0,587 zwischen Epoche 1 und 8, par.7b).
+
+- **OFFEN, vor der ersten Anwendung als Verdikt festzulegen:** was "nahe 1" und "kein Einbruch" in Zahlen heisst.
+  Eine Schwelle ohne Messung waere ein Handwert; sie braucht die Streuung von `slope_p` zwischen den Seeds und
+  einen Datei-Bootstrap (bisher nur Punktwerte, Seed-Abstand in R1 bis 0,07 bei g2-b38). Bis dahin ist das Kriterium
+  die Linie, an der Aeste gelesen werden, kein Tor.
+- **Stand des Wissens (nicht gemessen):** Punkt 2 soll aus dem TRAINING kommen, nicht aus einer nachtraeglichen
+  Stauchung je Runde (vom Nutzer am 2026-12-01 als handgemacht abgelehnt, siehe par.7c); ob die Ueberkonfidenz im
+  Spiel ueberhaupt kostet, misst par.7c. Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
+  2026-12-07: *"bis dato haben wir auch keinen weg gefunden sie zu beheben"*).
 
 ## par.8 Ergebnisse
 
