@@ -8,7 +8,44 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
-## 0. STAND AM MORGEN DES 2026-12-07 (Wert-Kopf-Programm an den Tuermen; die Maschine wird am Vormittag abgestellt)
+## 0. UEBERGABE 2026-12-07 vormittags (Sitzungswechsel per /mosaic-handover; Wert-Kopf-Programm an den Tuermen)
+
+**LAEUFT:** nichts. Keine Arena, kein Training, kein Waechter; CPU und GPU frei. Die Maschine wird am Vormittag
+abgestellt, ab Nachmittag stehen erste und zweite Maschine zur Verfuegung.
+
+**ERSTE AUFGABE DER NEUEN SITZUNG (Nutzer 2026-12-07: *"ja kannst bauen lassen, aber erst im /mosaic-handover"*):
+NUR Bau und Trockenlauf fuer g2-b65 und g2-b44, KEIN Trainingsstart.**
+1. **Rezeptklasse fuer g2-b65** (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT" und "LERNRATE ENTSCHIEDEN"): Urform
+   wie `phase2_row` in `models/entity_g2_b35.recipe.json` (Wert-Fusion 512 warm, Basis eingefroren), einzige
+   Abweichung die Lernrate 1,5e-05 (= Stufe `a`, `phase2_b42a` in `models/entity_g2_b42.recipe.json`, samt deren
+   `lr_t_max`-Regel; nachlesen, nicht raten). Test in `tools/tests/test_towers_value_arms.py` ergaenzen: die Klasse
+   aendert gegen `phase2_row` GENAU die Lernraten-Felder.
+2. **Kette `tools/chains/entity_g2_value_arms.ps1`:** Arm `b65` aufnehmen; fuer `b44a` / `b44b` (und `b65`) die
+   Lernrate 1,5e-05 herstellen. Heute ist `-LrStage` nur fuer b51a, b51b, b52 erlaubt (Zeile 14-17, 64-69), die
+   b44-Klassen tragen keine eigene Lernrate. Ob die Stufe ueber `-LrStage` oder fest im Rezept kommt, entscheidet
+   der Bau; das Rezept von g2-b44 (`models/entity_g2_b44.recipe.json`) ist am 2026-12-07 auf die Urform umgestellt.
+3. **Abnahme:** `python -X utf8 tools/tests/test_towers_value_arms.py` gruen (pytest ist nicht installiert);
+   `-DryRun` fuer `b65`, `b44a`, `b44b` zeigt je Seed den Trainingsbefehl mit Breite 512, warmem Start, Lernrate
+   1,5e-05 und (b44) der Basis-Lernraten-Skala 0,1 bzw. 0,01; `python tools/check_conventions.py` gruen.
+4. **Melden statt starten:** die Trockenlauf-Befehle und die Kostenschaetzung dem Nutzer vorlegen. UNGEPRUEFT ist,
+   ob ein echter Start mit offener Basis und warmem 512er Kopf laeuft (`train.py:595-663`, keine Sperre gefunden).
+5. Danach, erst auf Nutzer-Anweisung: Training g2-b65 und g2-b44 (je 2 Seeds), Auswertung nach der Liste unten
+   ("AUSFUEHRBARKEIT", Schritt 3).
+
+**Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
+pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
+fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
+greppen (naechste freie g2-b66; Arena-Tag t5; Wert-Tausch-Tag w7). *"warte die urform ab, weiches Ziel plus
+parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
+
+**Offene Nutzer-Entscheide:** g2-b56 streichen oder zurueckstellen; ob die weichen Ziele als geschlossen gelten
+(g2-b57 liegt gegen den Bezug gleicher Lernrate bei +1,98, z +1,9); Verlustgewichte der Hilfskoepfe
+(`PREREG_entity_tower_aux_heads.md` par.4); Lesung und Kopfform der vierten Zielquelle
+(`PREREG_entity_round_result_heads.md` par.4).
+
+**Eine Chronik-Datei (`night_run_*.md`) fuehrt diese Kampagne nicht;** der Verlauf steht in den Preregs.
+
+### Stand im Einzelnen (Morgen des 2026-12-07)
 
 - **Gemessen in der Nacht, je gegen g2-b28sN, 80 Bloecke (Tuerme-Prereg par.10):** g2-b55 (parametrischer Kopf plus
   parametrische Bloecke) VERLIERT -3,31 (z -4,71); g2-b57 (weiches Form-Ziel plus weiche Bloecke) VERLIERT -4,97
