@@ -1522,6 +1522,44 @@ pub struct SearchConfig {
     /// [`stack_chance_step`]). Spec-Feld je Seite (`stack_chance`, OPTIONAL, 0
     /// oder 1 als Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
     pub stack_chance: bool,
+    /// Lineare Stauchung/Streckung des NETZ-Blattwerts DIESER SEITE je Runde
+    /// (`PREREG_entity_value_metric_validation.md` par.7c, Messinstrument der
+    /// Kalibrierungs-Arena g2-b66; KEIN Rezept-Knopf). `None` = Bestand: der
+    /// Blattpfad steigt in [`scale_leaf_value_for_round`] VOR jeder Rechnung
+    /// aus, bitgleich. `Some(s)`: der Netzwert `v` in [0, 1] beider
+    /// Perspektiven wird `0,5 + s[r-1] * (v - 0,5)`, auf [0, 1] geklemmt, mit
+    /// `r` = Runde des BEWERTETEN Zustands (`state.round_number`), direkt
+    /// hinter dem Lesen des Netzwerts und VOR allen Zustands-Korrekturen
+    /// (`node_from_net_outputs`).
+    ///
+    /// Spec-Feld je Seite (`leaf_value_round_scale`, OPTIONAL, genau 5
+    /// endliche Zahlen in (0, 4], Runde 1..5). Fehlt es oder sind alle fuenf
+    /// genau 1,0, steht hier `None`. OHNE Env-Knopf, Begruendung wie bei
+    /// `r5_net_sims`: ein prozessweiter Wert gaelte fuer beide Seiten. Der
+    /// prozessweite Knopf `MOSAIC_VALUE_CAL_A/B` bleibt davon unberuehrt.
+    ///
+    /// NICHT skaliert (siehe par.7c, "Bau"): der zweite Wurzelwert
+    /// `win_p_leaf` (Buchhaltung, keine Zugwahl), die Tiling-Wahl S0
+    /// (`self_play::value_select_win_prob`: argmax ueber Kandidaten derselben
+    /// Runde, eine streng monotone Abbildung aendert ihn nicht) und die
+    /// `SearchConfig`-freien Leser von [`net_leaf_eval`] (Labels,
+    /// Rueckgabe-Reihenfolge). Mit `round_transition_leaf` 1 lehnt der
+    /// Spec-Leser das Feld ab (dieser Blattpfad ist nicht skaliert).
+    ///
+    /// Wirkstelle genauer (`node_from_net_outputs`): skaliert wird der Wert
+    /// NACH [`blended_leaf_win_prob`] (Zweig `LeafBlend::ProcessWide`) bzw.
+    /// NACH dem Stoerer-Blend `aggressor_blend` (Zweig `LeafBlend::Aggressor`,
+    /// dort auch der unvermischte Zweitwert), mit `points_utility_w` ungleich
+    /// 0 oder einer Stoerer-Seite also EINSCHLIESSLICH des Punkteanteils. Die
+    /// Zustands-Korrekturen der Kette `shape_leaf` laufen danach und bleiben
+    /// unskaliert (u.a. `score_utility_c`, Floor-Shaping, das Huellen-Potential
+    /// `envelope_search_c`, `round_est_c`, `special_unlock_w`); bei s < 1
+    /// steigt ihr relatives Gewicht gegen den Netzwert. Mit `r5_net_solver` an
+    /// gibt jeder Netz-Sucheinstieg den Drafting-Zug in Runde 5 an den Loeser
+    /// ab ([`r5_solver_takes_over`]), und Blaetter einer Suche in Runde 1-4
+    /// bleiben in ihrer Runde (Blatt = Phase nicht mehr Drafting); der fuenfte
+    /// Faktor ist dann wirkungslos.
+    pub leaf_value_round_scale: Option<[f64; 5]>,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1787,6 +1825,8 @@ impl SearchConfig {
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
+            // KEIN Env-Knopf (Kalibrierungs-Arena par.7c): nur ueber das Spec-Feld.
+            leaf_value_round_scale: None,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1881,6 +1921,8 @@ impl SearchConfig {
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
             "stack_chance",
+            // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
+            "leaf_value_round_scale",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2517,6 +2559,15 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
+        // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
+        let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
+        if leaf_value_round_scale.is_some() && round_transition_leaf == ROUND_TRANSITION_LEAF_ON {
+            return Err(format!(
+                "Spec-Datei {path}: 'leaf_value_round_scale' und 'round_transition_leaf' 1 schliessen sich aus \
+                 (das Rundenuebergangs-Blatt ist nicht skaliert)"
+            ));
+        }
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2607,6 +2658,7 @@ impl SearchConfig {
             tiling_policy,
             floor_shaping_w,
             stack_chance,
+            leaf_value_round_scale,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -2627,6 +2679,74 @@ impl SearchConfig {
             dome_dice_last_round: None,
         })
     }
+}
+
+/// Obergrenze je Faktor von `leaf_value_round_scale` (Spec-Leser). Schutz
+/// gegen Tippfehler, keine gemessene Groesse: ab 2 klemmt schon jeder Wert
+/// ausserhalb [0,25, 0,75].
+pub const LEAF_VALUE_ROUND_SCALE_MAX: f64 = 4.0;
+
+/// Liest das Spec-Feld `leaf_value_round_scale`
+/// ([`SearchConfig::leaf_value_round_scale`]): genau 5 endliche Zahlen in
+/// (0, [`LEAF_VALUE_ROUND_SCALE_MAX`]]. Fehlt das Feld oder sind alle fuenf
+/// genau 1,0, kommt `None` zurueck (Bestand, frueher Ausstieg im Blattpfad).
+/// Alles andere ist ein harter Fehler beim Laden, kein stiller Default.
+pub(crate) fn parse_leaf_value_round_scale(
+    path: &str,
+    field: Option<&Value>,
+) -> Result<Option<[f64; 5]>, String> {
+    let Some(v) = field else {
+        return Ok(None);
+    };
+    let arr = v.as_array().ok_or_else(|| {
+        format!("Spec-Datei {path}: 'leaf_value_round_scale' ist keine Liste (erwartet 5 Zahlen, Runde 1..5)")
+    })?;
+    if arr.len() != 5 {
+        return Err(format!(
+            "Spec-Datei {path}: 'leaf_value_round_scale' braucht genau 5 Zahlen (Runde 1..5), hat {}",
+            arr.len()
+        ));
+    }
+    let mut scale = [1.0f64; 5];
+    for (i, item) in arr.iter().enumerate() {
+        let x = item.as_f64().ok_or_else(|| {
+            format!("Spec-Datei {path}: 'leaf_value_round_scale'[{i}] ist keine Zahl")
+        })?;
+        if !x.is_finite() || !(x > 0.0) || x > LEAF_VALUE_ROUND_SCALE_MAX {
+            return Err(format!(
+                "Spec-Datei {path}: 'leaf_value_round_scale'[{i}] muss endlich und in (0, {LEAF_VALUE_ROUND_SCALE_MAX}] sein, ist {x}"
+            ));
+        }
+        scale[i] = x;
+    }
+    if scale.iter().all(|&x| x == 1.0) {
+        return Ok(None);
+    }
+    Ok(Some(scale))
+}
+
+/// Blattwert-Skala je Runde ([`SearchConfig::leaf_value_round_scale`],
+/// `PREREG_entity_value_metric_validation.md` par.7c). `value` = Netzwert
+/// beider Perspektiven in [0, 1], `round_number` = Runde des bewerteten
+/// Zustands (1..5; ausserhalb wird auf den Rand geklemmt, defensiv).
+///
+/// `None` (Bestand) gibt `value` UNVERAENDERT zurueck, ohne Rechnung: das ist
+/// die Bitgleichheits-Zusage, nicht "mal 1,0". Sonst je Perspektive
+/// `0,5 + s_r * (v - 0,5)`, auf [0, 1] geklemmt. Fuer `s_r > 0` streng monoton
+/// in `v`, solange nicht geklemmt wird (bei `s_r <= 1` nie).
+pub(crate) fn scale_leaf_value_for_round(
+    value: [f64; 2],
+    round_number: u32,
+    scale: Option<[f64; 5]>,
+) -> [f64; 2] {
+    let Some(scale) = scale else {
+        return value;
+    };
+    let s_r = scale[(round_number.clamp(1, 5) - 1) as usize];
+    [
+        (0.5 + s_r * (value[0] - 0.5)).clamp(0.0, 1.0),
+        (0.5 + s_r * (value[1] - 0.5)).clamp(0.0, 1.0),
+    ]
 }
 
 /// Clamp-Epsilon fuer die Logit-Transformation -- verhindert `ln(0/1)` bzw.
@@ -5195,8 +5315,14 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             today_value = apply_ownership_shaping(today_value, &state, &ownership);
             today_value
             };
-            let today_value = shape_leaf(today_value);
-            let own_today_value = own_today_value.map(shape_leaf);
+            // Blattwert-Skala je Runde (par.7c der Wert-Kennzahl-Prereg): auf den
+            // NETZ-Wert, VOR den Zustands-Korrekturen. Ohne Spec-Feld `None`:
+            // `scale_leaf_value_for_round` gibt den Wert unveraendert zurueck.
+            let round_scale = search_config.leaf_value_round_scale;
+            let today_value =
+                shape_leaf(scale_leaf_value_for_round(today_value, state.round_number, round_scale));
+            let own_today_value = own_today_value
+                .map(|v| shape_leaf(scale_leaf_value_for_round(v, state.round_number, round_scale)));
 
             // KEIN separates Freischalt-Shaping mehr (2026-08-11): der
             // Spezialfeld-Anteil (Kriterium 6 samt ungegatetem ⭐-Bonus) steckt
@@ -12491,6 +12617,7 @@ mod tests {
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,
+            leaf_value_round_scale: None,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -12857,6 +12984,157 @@ mod tests {
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("tiling_value_select"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
+    }
+
+    /// par.7c (`PREREG_entity_value_metric_validation.md`): `leaf_value_round_scale`
+    /// ist optional. Fehlt es oder sind alle fuenf Faktoren 1,0, steht `None` im
+    /// Feld und die Konfiguration ist GLEICH der ohne Feld (Bestand); echte
+    /// Faktoren kommen an; falsche Laenge, 0, negativ, zu gross, Text, keine
+    /// Liste und die Kombination mit `round_transition_leaf` 1 sind harte Fehler.
+    #[test]
+    fn search_config_spec_leaf_value_round_scale_is_optional_and_validated() {
+        assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
+        assert_eq!(search_config_off().leaf_value_round_scale, None);
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_lvrs_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert_eq!(cfg.leaf_value_round_scale, None, "ohne Feld Bestand");
+        let p_ones = write("ones", r#", "leaf_value_round_scale": [1, 1.0, 1, 1.0, 1]"#);
+        let cfg_ones = SearchConfig::from_spec_file(p_ones.to_str().unwrap()).expect("lauter Einsen laden");
+        std::fs::remove_file(&p_ones).ok();
+        assert_eq!(cfg_ones, cfg, "lauter Einsen = Konfiguration ohne Feld");
+        let p_set = write("set", r#", "leaf_value_round_scale": [0.625, 0.554, 0.629, 0.754, 0.921]"#);
+        let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltige Faktoren");
+        std::fs::remove_file(&p_set).ok();
+        assert_eq!(cfg_set.leaf_value_round_scale, Some([0.625, 0.554, 0.629, 0.754, 0.921]));
+        assert_eq!(SearchConfig { leaf_value_round_scale: None, ..cfg_set }, cfg, "sonst unveraendert");
+        for (tag, extra) in [
+            ("vier", r#", "leaf_value_round_scale": [1, 1, 1, 1]"#),
+            ("sechs", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1, 1]"#),
+            ("null", r#", "leaf_value_round_scale": [1, 0, 1, 1, 1]"#),
+            ("negativ", r#", "leaf_value_round_scale": [1, -0.5, 1, 1, 1]"#),
+            ("gross", r#", "leaf_value_round_scale": [1, 4.5, 1, 1, 1]"#),
+            ("text", r#", "leaf_value_round_scale": [1, "x", 1, 1, 1]"#),
+            ("zahl", r#", "leaf_value_round_scale": 0.8"#),
+            ("rtleaf", r#", "leaf_value_round_scale": [0.8, 1, 1, 1, 1], "round_transition_leaf": 1"#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("leaf_value_round_scale"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+        // Lauter Einsen plus Variante B ist KEIN Konflikt (Feld wirkt nicht).
+        let p_ok = write("rtleaf_ones", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1], "round_transition_leaf": 1"#);
+        let cfg_ok = SearchConfig::from_spec_file(p_ok.to_str().unwrap()).expect("Einsen plus Variante B laden");
+        std::fs::remove_file(&p_ok).ok();
+        assert_eq!(cfg_ok.leaf_value_round_scale, None);
+    }
+
+    /// Kern der Blattwert-Skala: `None` gibt die Eingabe BITGLEICH zurueck
+    /// (auch Werte ausserhalb [0, 1] und NaN-freie Randwerte, also wirklich kein
+    /// Rechenschritt); Formel fuer s = 0,5 und s = 2,0 samt Klemmung; die Runde
+    /// waehlt den Faktor (ausserhalb 1..5 der Rand); innerhalb einer Runde bleibt
+    /// die Ordnung erhalten.
+    #[test]
+    fn scale_leaf_value_for_round_default_formula_round_choice_and_order() {
+        // Default: bitgleich, fuer jede Runde.
+        for v in [[0.0, 1.0], [0.123456789, 0.87654321], [0.5, 0.5], [1.5, -0.25], [f64::MIN_POSITIVE, 1.0 - f64::EPSILON]] {
+            for r in 0..=7u32 {
+                let out = scale_leaf_value_for_round(v, r, None);
+                assert_eq!(out[0].to_bits(), v[0].to_bits());
+                assert_eq!(out[1].to_bits(), v[1].to_bits());
+            }
+        }
+        // Formel: s = 0,5 staucht um 0,5, s = 2,0 streckt und klemmt.
+        let half = Some([0.5; 5]);
+        assert_eq!(scale_leaf_value_for_round([0.9, 0.1], 1, half), [0.5 + 0.5 * (0.9 - 0.5), 0.5 + 0.5 * (0.1 - 0.5)]);
+        assert_eq!(scale_leaf_value_for_round([0.5, 1.0], 3, half), [0.5, 0.75]);
+        assert_eq!(scale_leaf_value_for_round([0.0, 0.5], 5, half), [0.25, 0.5]);
+        let double = Some([2.0; 5]);
+        assert_eq!(scale_leaf_value_for_round([0.6, 0.4], 2, double), [0.5 + 2.0 * (0.6 - 0.5), 0.5 + 2.0 * (0.4 - 0.5)]);
+        assert_eq!(scale_leaf_value_for_round([0.9, 0.1], 2, double), [1.0, 0.0], "geklemmt");
+        assert_eq!(scale_leaf_value_for_round([0.75, 0.25], 2, double), [1.0, 0.0], "genau am Rand");
+        // Rundenwahl: jede Runde ihren Faktor, 0 und > 5 den Rand.
+        let per_round = Some([0.5, 0.6, 0.7, 0.8, 0.9]);
+        for (r, s) in [(1u32, 0.5), (2, 0.6), (3, 0.7), (4, 0.8), (5, 0.9), (0, 0.5), (6, 0.9), (99, 0.9)] {
+            let out = scale_leaf_value_for_round([0.8, 0.3], r, per_round);
+            assert_eq!(out, [0.5 + s * (0.8 - 0.5), 0.5 + s * (0.3 - 0.5)], "Runde {r}");
+        }
+        // Ordnung innerhalb einer Runde: streng monoton ohne Klemmung (s <= 1),
+        // schwach monoton mit Klemmung (s > 1).
+        let mut rng = StdRng::seed_from_u64(2026_12_07);
+        for _ in 0..2000 {
+            let a: f64 = rng.random();
+            let b: f64 = rng.random();
+            let r: u32 = rng.random_range(1..=5);
+            let s_small: f64 = rng.random_range(0.05..=1.0);
+            let s_big: f64 = rng.random_range(1.0..=4.0);
+            let small = scale_leaf_value_for_round([a, b], r, Some([s_small; 5]));
+            let big = scale_leaf_value_for_round([a, b], r, Some([s_big; 5]));
+            if a < b {
+                assert!(small[0] < small[1], "streng monoton: {a} {b} s {s_small}");
+                assert!(big[0] <= big[1], "schwach monoton: {a} {b} s {s_big}");
+            }
+            for x in small.iter().chain(big.iter()) {
+                assert!((0.0..=1.0).contains(x));
+            }
+        }
+    }
+
+    /// Wirkort am echten Netz: mit dem Feld ist der Blattwert des Knotens genau
+    /// `scale_leaf_value_for_round(Blattwert ohne Feld)`, wenn keine
+    /// Zustands-Korrektur dazwischenliegt (`floor_shaping_w` 0, sonst
+    /// `search_config_off`); der zweite Wurzelwert `win_p_leaf` und `raw_value`
+    /// bleiben unberuehrt; `None` und eine zweite Konstruktion ohne Feld sind
+    /// bitgleich. Braucht das Champion-Modell, darum `#[ignore]` wie die anderen
+    /// Netz-Tests.
+    #[test]
+    #[ignore]
+    fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
+        let off = SearchConfig { floor_shaping_w: 0.0, ..search_config_off() };
+        let scale = [0.625, 0.554, 0.629, 0.754, 0.921];
+        let on = SearchConfig { leaf_value_round_scale: Some(scale), ..off };
+        let mut rng = StdRng::seed_from_u64(2026_12_07);
+        let mut states = Vec::new();
+        for t in 0..400u64 {
+            if states.len() >= 12 {
+                break;
+            }
+            if let Some(st) = random_drafting_state(t, (t % 25) as u32, &mut rng) {
+                states.push(st);
+            }
+        }
+        assert!(states.len() >= 8, "zu wenige Stellungen: {}", states.len());
+        let path = crate::net::test_champion_model_path();
+        let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        let mut moved = 0usize;
+        for st in &states {
+            let mover = st.current_player;
+            let mut r1 = StdRng::seed_from_u64(7);
+            let mut r2 = StdRng::seed_from_u64(7);
+            let mut r3 = StdRng::seed_from_u64(7);
+            let base = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r1, &off);
+            let again = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r2, &off);
+            let scaled = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r3, &on);
+            for p in 0..2 {
+                assert_eq!(base.leaf_value[p].to_bits(), again.leaf_value[p].to_bits(), "Bestand deterministisch");
+                assert_eq!(base.win_p_leaf[p].to_bits(), scaled.win_p_leaf[p].to_bits(), "win_p_leaf unberuehrt");
+            }
+            assert_eq!(base.raw_value, scaled.raw_value, "raw_value unberuehrt");
+            let expected = scale_leaf_value_for_round(base.leaf_value, st.round_number, Some(scale));
+            assert_eq!(scaled.leaf_value, expected, "Runde {}", st.round_number);
+            assert_eq!(scaled.own_leaf_value, expected, "Zweitakkumulator sieht denselben Wert");
+            if scaled.leaf_value != base.leaf_value {
+                moved += 1;
+            }
+        }
+        assert!(moved >= states.len() / 2, "die Skala muss den Blattwert sichtbar bewegen: {moved}");
     }
 
     /// par.4i-b S1 (`PREREG_entity_net_tiling.md`): `tiling_policy` ist

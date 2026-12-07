@@ -153,6 +153,10 @@ UNMAPPED_ON_PURPOSE = {
     # in Runde 1-4, je Seite, ohne Env-Knopf aus demselben Grund.
     "tiling_value_select": "Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser",
     "stack_chance": "Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_value_metric_validation.md par.7c (2026-12-07): Blattwert-Skala je Runde, je Seite, nur
+    # Messinstrument der Kalibrierungs-Arena g2-b66. Ohne Env-Knopf: ein prozessweiter Wert gaelte fuer beide
+    # Seiten (genau der Mangel von MOSAIC_VALUE_CAL_A/B in einer Arena Netz gegen Netz).
+    "leaf_value_round_scale": "Seiten-Feld ohne Env-Knopf (Messinstrument par.7c); wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

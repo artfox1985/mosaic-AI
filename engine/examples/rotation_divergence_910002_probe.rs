@@ -159,6 +159,8 @@ fn main() {
         floor_shaping_w: mosaic_rust::net_mcts::floor_shaping_weight(),
         // K6 (PREREG_entity_search_generations.md par.4 K6b): Bestand = aus.
         stack_chance: false,
+        // Blattwert-Skala je Runde (Kalibrierungs-Arena par.7c): aus, Bestand.
+        leaf_value_round_scale: None,
         // Teilbaum-Wiederverwendung (PREREG_tree_reuse.md par.2): Bestand = aus.
         tree_reuse: false,
         // Runde 5 im Reuse (PREREG_tree_reuse.md par.5.4): Default an, bei
