@@ -1408,6 +1408,25 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   Arena t2). Die Arenen t3 (g2-b53) und t4 (g2-b54) gegen g2-b28 laufen aus
   `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1`.
 
+- **FUER g3 VORGEMERKT: weiches Ziel PLUS parametrischer Kopf (Nutzer 2026-12-07: *"warte die urform ab, weiches
+  Ziel plus parametrischen Kopf kannst als ast in g3 registrieren"*; VOR jedem Bau, keine g2-Kennung, g2-b66
+  bleibt frei).**
+  - **Frage:** addieren sich die zwei Achsen? Gemessen sind drei der vier Felder, je mit A1 gegen g2-b28, 80
+    Bloecke, alle auf der Grundform 128 kalt: frei / hart g2-b54 -6,95; frei / weich g2-b57 -4,97; parametrisch /
+    hart g2-b55 -3,31. Gegen den Bezug gleicher Lernrate (g2-b54, ungepaart): Kopf allein +3,64 (z +3,6), Ziel
+    allein +1,98 (z +1,9). Das vierte Feld, parametrisch / weich, ist nie gelaufen.
+  - **Reihenfolge:** erst die Urform-Laeufe g2-b65 / g2-b44 (par.5c). Der Ast gehoert auf die Grundform, die dann
+    traegt, nicht auf 128 kalt; die Kennung wird in g3 vergeben.
+  - **Vorbehalt (Herleitung, nicht gemessen):** der parametrische Kopf gibt nur eine glatte logistische Kurve aus
+    und glaettet damit selbst; der Zusatznutzen des weichen Ziels koennte deshalb kleiner sein als die Summe.
+  - **Bau, Stand der Pruefung:** bei den Bloecken sind `--block-head` und `--block-target` getrennte Schalter
+    (`tools/probes/round_block_probe.py:126-131`), in den Abbruch-Pruefungen (`:816-836`) steht keine Sperre der
+    Kombination; ein Lauf damit hat nie stattgefunden. UNGEPRUEFT fuer den Hauptkopf (`train.py`). Der
+    parametrische Hauptkopf laeuft nur mit kaltem Start (`train.py:625`), auf einer warmen Urform also nicht ohne
+    Bau.
+  - **Metrik:** wie par.9 (Arena mit A1 gegen den dann gueltigen Bezug, Bloecke zu 5 Paaren, z >= 2 traegt);
+    gelesen wird die WECHSELWIRKUNG gegen die drei Einzelfelder auf derselben Grundform, nicht der Stand allein.
+
 - **ERGEBNIS g2-b54 (2026-12-07, Koordinator): die kleine Lernrate VERLIERT gegen g2-b28 am deutlichsten.**
   g2-b42asN am besten Stand (128 kalt, Wert-Turm 1,5e-05) plus A1 (freie Bloecke, hartes Ziel, Block-Lernrate
   5e-05), Arena t4, @400, 200 Paare je Seed, Blockgroesse 5, nativ; Auswertung

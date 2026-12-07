@@ -20,6 +20,9 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
   80 Bloecke; Seeds -7,02 / -6,88).** Gegen die Bezuege (ungepaart): g2-b54 minus g2-b53 -1,28 (z -1,3), g2-b55 minus
   g2-b54 +3,64 (z +3,6), g2-b57 minus g2-b54 +1,98 (z +1,9). Der parametrische Kopf ist der einzige Arm mit klarem
   Vorsprung vor seinem Bezug (Tuerme-Prereg par.10, "ERGEBNIS g2-b54"). Es laeuft KEINE Arena mehr; CPU und GPU frei.
+- **Fuer g3 vorgemerkt (Nutzer 2026-12-07):** weiches Ziel plus parametrischer Kopf, das vierte Feld des 2x2
+  Kopf mal Ziel; erst nach den Urform-Laeufen g2-b65 / g2-b44, keine g2-Kennung (Tuerme-Prereg par.10,
+  "FUER g3 VORGEMERKT").
 - **Fortsetzen eines abgebrochenen Seeds:** liegt `<Arena-Artefakt>.partial.json`, dann
   `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
   OHNE `-Resume` verwirft `paired_gating` den Zwischenstand und beginnt bei Paar 1. Der Schalter ist gebaut und
