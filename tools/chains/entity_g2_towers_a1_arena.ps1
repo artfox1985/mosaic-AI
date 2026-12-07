@@ -9,11 +9,22 @@
 # -BoardCalls: Standard sequential (mit nativer Inferenz ist parallel langsamer, siehe Kopf der Wert-Tausch-Kette).
 # -Resume setzt einen abgebrochenen Lauf am Zwischenstand <Artefakt>.partial.json fort (paired_gating --resume).
 # -DryRun prueft die Vorbedingungen und druckt nur die Befehle.
+# -NoBlocksSide A|B (2026-12-07, Arena "A1 gegen ohne A1", PREREG_entity_round_result_heads.md par.1b, Tag t5): die
+# genannte Seite ist ein Tuerme-Stand OHNE Rundenbloecke, exportiert wie in den Wert-Tausch-Arenen
+# (tools/chains/entity_g2_value_swap_arena.ps1, Blatt eu ohne A1; Name darf ein Epochen-Suffix _epN tragen). Die Kette
+# verlangt dann fuer diese Seite Export, Quellen-Datei und bestandene Paritaet, prueft, dass der Export KEINE
+# Rundenbloecke traegt, nimmt als Spec models/g2-b28sN.spec.json (wie die Wert-Tausch-Kette) und bricht ab, wenn die
+# Specs beider Seiten nicht byte-gleich sind (die Seiten sollen sich nur in den Bloecken unterscheiden). Ohne den
+# Schalter erzeugt die Kette dieselben Befehle wie vorher. Aufruf fuer t5:
+#   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t5 -A g2-b38s1_ep2 -B g2-b53s1 -Seed 1 -NoBlocksSide A
+#   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t5 -A g2-b38s2_ep2 -B g2-b53s2 -Seed 2 -NoBlocksSide A
+# Auswertung: python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^t[0-9]+$')][string]$Tag,
-    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12]$')][string]$A,
-    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12]$')][string]$B,
+    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12](_ep[0-9]+)?$')][string]$A,
+    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12](_ep[0-9]+)?$')][string]$B,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [ValidateSet("A", "B")][string]$NoBlocksSide,
     [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
     [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential",
@@ -31,26 +42,42 @@ function Assert-Ok([string]$what) {
 function Format-Cmd([string[]]$pyArgs) { return "python " + ($pyArgs -join " ") }
 
 if ($A -eq $B) { throw "A und B gleich ($A)" }
+$noBlocksName = $(if ($NoBlocksSide -eq "A") { $A } elseif ($NoBlocksSide -eq "B") { $B } else { $null })
 foreach ($v in @($A, $B)) {
-    if (-not ($v -match "s$($Seed)$")) { Write-Host "WARNUNG: $v endet nicht auf s$Seed (-Seed dient nur Dateinamen und Anzeige)" }
+    if (-not ($v -match "s$($Seed)(_ep[0-9]+)?$")) { Write-Host "WARNUNG: $v endet nicht auf s$Seed (-Seed dient nur Dateinamen und Anzeige)" }
     $onnx = "models/alphazero_$($v)_leafeu.onnx"
     $parity = "evaluations/artifacts/towers_parity_$($v)_leafeu.json"
+    $noBlocks = ($v -eq $noBlocksName)
+    if (-not $noBlocks -and -not ($v -match "s[12]$")) { throw "$v traegt ein Epochen-Suffix; das geht nur fuer die Seite -NoBlocksSide" }
     # Gegner kann das gemeinsame Netz sein (par.10: g2-b28sN, g2-b25 Epoche 2 plus A1): kein Tuerme-Export, also keine
     # Quellen-Datei; seine native Paritaet liegt als entity_native_margin_parity_<Version>.json (Werkzeug der g1-Linie).
     $singleParity = "evaluations/artifacts/entity_native_margin_parity_$($v).json"
-    if (-not (Test-Path "$onnx.sources.json") -and (Test-Path $singleParity)) {
+    if (-not $noBlocks -and -not (Test-Path "$onnx.sources.json") -and (Test-Path $singleParity)) {
         foreach ($f in @($onnx, "models/$v.spec.json")) { if (-not (Test-Path $f)) { throw "fehlt: $f" } }
         $parSingle = Get-Content $singleParity -Raw -Encoding utf8 | ConvertFrom-Json
         if (-not $parSingle.bestanden) { throw "$($singleParity): Paritaet nicht bestanden" }
         Write-Host "$v ist ein gemeinsames Netz (keine Tuerme-Quellen): Paritaet aus $singleParity"
         continue
     }
-    foreach ($f in @($onnx, "$onnx.sources.json", "models/$v.spec.json", $parity)) {
-        if (-not (Test-Path $f)) { throw "fehlt: $f (erst tools/chains/entity_g2_towers_a1.ps1)" }
+    if ($noBlocks) {
+        # Seite OHNE Rundenbloecke: Tuerme-Export und Paritaet wie in der Wert-Tausch-Kette; Spec siehe unten.
+        foreach ($f in @($onnx, "$onnx.sources.json", $parity)) {
+            if (-not (Test-Path $f)) { throw "fehlt: $f (Export/Paritaet wie tools/chains/entity_g2_value_swap_arena.ps1 Schritte 2 und 3)" }
+        }
+        $sources = Get-Content "$onnx.sources.json" -Raw -Encoding utf8 | ConvertFrom-Json
+        if ($sources.ausgaenge -contains "margin_round_logits" -or $sources.ausgaenge -contains "margin_leaf_logits") {
+            throw "$onnx traegt Rundenbloecke, ist aber mit -NoBlocksSide $NoBlocksSide als Seite ohne Bloecke angegeben"
+        }
+        Write-Host "$v ist die Seite OHNE Rundenbloecke (Ausgaenge $($sources.ausgaenge -join ', '))"
     }
-    $sources = Get-Content "$onnx.sources.json" -Raw -Encoding utf8 | ConvertFrom-Json
-    if (-not ($sources.ausgaenge -contains "margin_round_logits" -and $sources.ausgaenge -contains "margin_leaf_logits")) {
-        throw "$onnx traegt keine Rundenbloecke (Ausgaenge $($sources.ausgaenge -join ', '))"
+    else {
+        foreach ($f in @($onnx, "$onnx.sources.json", "models/$v.spec.json", $parity)) {
+            if (-not (Test-Path $f)) { throw "fehlt: $f (erst tools/chains/entity_g2_towers_a1.ps1)" }
+        }
+        $sources = Get-Content "$onnx.sources.json" -Raw -Encoding utf8 | ConvertFrom-Json
+        if (-not ($sources.ausgaenge -contains "margin_round_logits" -and $sources.ausgaenge -contains "margin_leaf_logits")) {
+            throw "$onnx traegt keine Rundenbloecke (Ausgaenge $($sources.ausgaenge -join ', '))"
+        }
     }
     # Paritaet muss bestanden sein (towers_parity.py schreibt das Artefakt auch beim Reissen) und juenger als der Export.
     $par = Get-Content $parity -Raw -Encoding utf8 | ConvertFrom-Json
@@ -61,8 +88,14 @@ foreach ($v in @($A, $B)) {
 }
 $specA = "models/$A.spec.json"
 $specB = "models/$B.spec.json"
+# Seite ohne Bloecke: Spec von g2-b28sN wie in der Wert-Tausch-Kette (PREREG_entity_round_result_heads.md par.1b).
+$specNoBlocks = "models/g2-b28s$Seed.spec.json"
+if ($NoBlocksSide -eq "A") { $specA = $specNoBlocks }
+if ($NoBlocksSide -eq "B") { $specB = $specNoBlocks }
+if (-not (Test-Path $specNoBlocks) -and $NoBlocksSide) { throw "fehlt: $specNoBlocks" }
 $sameSpec = (Get-FileHash $specA -Algorithm SHA256).Hash -eq (Get-FileHash $specB -Algorithm SHA256).Hash
 Write-Host "Specs: $specA, $specB ($(if ($sameSpec) { 'gleich' } else { 'VERSCHIEDEN' }))"
+if ($NoBlocksSide -and -not $sameSpec) { throw "-NoBlocksSide verlangt byte-gleiche Specs (die Seiten sollen sich nur in den Bloecken unterscheiden)" }
 $prefix = "evaluations/artifacts/towers_a1_$($Tag)_s$($Seed)"
 $out = "$($prefix)_$($A)_vs_$($B)_s$($seedArena)_fixed200.json"
 if (Test-Path $out) { throw "Artefakt liegt schon: $out (nicht ueberschreiben, melden)" }
