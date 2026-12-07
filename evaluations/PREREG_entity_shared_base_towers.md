@@ -1294,6 +1294,15 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   - **Laufzeit:** Arena 4.625,1 / 4.661,3 s (11,56 / 11,65 s je Partie, 14 Threads, GEBREMST: A1 bzw. Training
     g2-b52 daneben); A1 2.067,8 / 2.741,1 s (Seed 2 GEBREMST neben der Arena).
 
+- **STAND g2-b52 (2026-12-07, Vorstufe von g2-b57; nur offline, UNGEPAART):** Phase 2 mit weichem Form-Ziel
+  (Stufe d) und Lernrate 1,5e-05, 8 Epochen, beide Seeds. `towers_val_eval_g2-b52s{1,2}.json`, Grundmenge
+  Tessa-Val-Satz, Zeilen R3-R5 (n = 178.308), Einheit Brier je Zustand. Bester Stand in beiden Seeds Epoche 3:
+  Mittel der drei Rundenwerte 0,1613 / 0,1619, zeilengewichtet 0,1665 / 0,1673 (Seed 1: Epoche 2 mit 0,1614 /
+  0,1664 praktisch gleich). Zum Vergleich zeilengewichtet: g2-b38 0,1666 / 0,1665, g2-b51a Epoche 3 0,1647 /
+  0,1645, g2-b25 Epoche 2 0,1608 / 0,1618. Danach steigt der Brier wieder (Epoche 8: 0,1698 / 0,1703), der Verfall
+  ist also auch mit der kleinen Lernrate da, nur flacher. Ein gepaarter Test gegen g2-b38 steht aus; ohne ihn ist
+  "gleichauf mit der Grundform" eine Lesung, kein Befund. g2-b57 sitzt auf `g2-b52sN_ep3`.
+
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
 Die Arme g2-b39 / g2-b58 / g2-b12 (nach A1: g2-b59, g2-b60, g2-b61), ihre Paarungen, die Entscheidungsmetrik und
