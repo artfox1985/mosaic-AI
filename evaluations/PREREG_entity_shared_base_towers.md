@@ -494,6 +494,23 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 | g2-b44 | der Wert darf an die Basis: `base.detach()` wird durch einen gedaempften Gradienten ersetzt (Faktor 0,1 als `a`, 0,01 als `b`), Basis in Phase 2 NICHT eingefroren, Policy-Turm eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse und `train.py` |
 | g2-b45 | eigener oberster Rumpf-Block fuer den Wert: der letzte Entity-Block wird fuer S3 dupliziert (Start als Kopie) und in Phase 2 mittrainiert; Basis und Policy-Turm bleiben eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse, Export, native Inferenz |
 
+- **g2-b45 AUF DER URFORM, vor dem ersten Lauf (Nutzer 2026-12-08: *"wieder auf die urform."*).** Die Klasse
+  `phase2_b45` (`models/entity_g2_b45.recipe.json`) stand seit dem Breiten-Entscheid auf 128 kalt; sie ist jetzt
+  `phase2_row` plus Wert-Block mit Lernrate 1,5e-05, also der Bezug g2-b65 plus genau ein Punkt (Wert-Fusion 512
+  warm, Basis und Policy-Turm eingefroren, `lr_t_max` 12). Geprueft: der Wert-Block ist nicht an den Kaltstart
+  gebunden (`train.py` `towers_config_error`: die Bedingung "nur mit cold" gilt fuer `--towers-value-head-param` und
+  `--towers-value-head-hidden`, nicht fuer `--towers-value-block`; Test
+  `tools/tests/test_towers_value_arms.py:455`), die Kopie des letzten Entity-Blocks kommt bei jeder Startart aus
+  `--load` (`train.py:2952-2955`). Test der Rezeptklassen angepasst und gruen (48 Tests); Trockenlauf der Kette
+  `-Arm b45 -DryRun` druckt je Seed einen Trainingsbefehl mit `--load g2-b35sN_p1_ep8`. NICHT gelaufen: ein echter
+  Trainingsstart mit 512 warm plus Wert-Block.
+  - **Gelesen wird (vor dem Lauf):** gepaart gegen g2-b65sN derselben Maschine, je Seed am Stand mit dem kleinsten
+    zeilengewichteten Brier R3 bis R5 (Tessa-Val-Satz, wie bei g2-b44); `policy_val_loss` entfaellt als Sorge, weil
+    Basis und Policy-Turm eingefroren bleiben. Das Spielurteil braucht A1 und eine Arena gegen g2-b28sN; beides
+    setzt die native Inferenz des Wert-Blocks voraus (im Bau, Nutzer 2026-12-08: *"lass es bauen"*) und wird mit
+    eigener Kennung und eigenem Arena-Tag registriert, sobald der Bau abgenommen ist. UNGEPRUEFT: ob A1
+    (`tools/probes/round_block_probe.py`) einen Stand mit Wert-Block laedt.
+  - **Ort:** zweite Maschine, Anweisung `tools/chains/entity_g2_b45_remote.md`.
 - **g2-b44, Bauform GEAENDERT vor dem ersten Lauf (Nutzer 2026-12-06: *"Mach eine eigene kleinere lernrate fuer
   b44"*).** Anlass: der Optimierer ist Adam (`train.py:3060`), und in Phase 2 ist der Wert-Verlust der einzige
   Gradient der Basis; ein konstanter Faktor auf diesem Gradienten wird von Adam bis auf eps ausgeglichen
@@ -685,6 +702,13 @@ Urform um."*).**
   par.9 (mit A1, gegen g2-b28sN). Die Arenen werden erst registriert, wenn die Offline-Lesung liegt.
 - **Bau:** fuer g2-b63 nur eine Rezeptklasse (lambda je Runde 1,0). UNGEPRUEFT: ob der Cache-Schluessel das lambda
   traegt oder das Ziel zur Laufzeit gemischt wird, also ob ein neuer Cache noetig ist; vor dem Lauf nachzulesen.
+- **GEPRUEFT 2026-12-08 (Nutzer: *"dann pruef das."*): fuer g2-b63 ist KEIN neuer Cache noetig.** Mit dem Kopf
+  `margin` (Rezept `models/entity_g2_b65.recipe.json`, `common`) wird das lambda je Runde zur Laufzeit angelegt:
+  `train.py:2649-2650` ruft `prepare_margin_side_mix`, das aus `rounds` und `root_q` des geladenen Datensatzes das
+  Feld `margin_side_mix` baut und die Zielfelder unberuehrt laesst (`engine/py/corpus_dataset.py:2491-2523`); der
+  Fenster-Schluessel hat keinen lambda-Parameter (`corpus_dataset.py:490-492`), `engine/py/file_cache_key.py` nennt
+  `value_target_lambda` nicht (Grep, 0 Treffer). Der Val-Satz geht denselben Weg (`train.py:2684-2687`).
+  Ungeprueft: ein Trockenlauf der Klasse; die Rezeptklasse fuer g2-b63 ist noch nicht angelegt.
 - **Reihenfolge:** g2-b44 zuerst (par.10); g2-b63 kann parallel dazu laufen, g2-b64 nach dem ersten Blick auf
   g2-b44.
 

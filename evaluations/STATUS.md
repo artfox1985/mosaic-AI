@@ -25,6 +25,15 @@ CPU-Platz neben dem Training ist frei; die Subsitzung w7 kompiliert und testet i
 **IM BAU (Subagent, eigener Worktree, nicht im Hauptordner):** warmer Start fuer den parametrischen Wertkopf
 (Nutzer 2026-12-07: *"dann lass es bauen fuer den warmstart"*); Kennung und Registrierung stehen aus.
 
+**NUTZER-ENTSCHEIDE 2026-12-08 (Nacht):** g2-b45 laeuft auf der URFORM (Klasse `phase2_b45` = g2-b65 plus
+Wert-Block; Tuerme-Prereg par.5c), als naechster Auftrag der zweiten Maschine nach g2-b68 / t7
+(`tools/chains/entity_g2_b45_remote.md`, nur Training und Val-Auswertung). Hilfskopf-Gewichte: gelernt nach
+Kendall (`PREREG_entity_tower_aux_heads.md` par.4). g2-b63 braucht keinen neuen Cache (Tuerme-Prereg par.5c,
+"GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. IM BAU in eigenen Worktrees (Subagenten): native Inferenz
+des Wert-Blocks (`.claude/worktrees/native-value-block-b45`) und das gemeinsame Cache-Feld von g2-b49 `b` /
+g2-b62 (`.claude/worktrees/cache-field-b49-b62`). Arena-Wanduhr: Messung `--parallel-blocks` K 1 gegen 2 und zwei
+Sonden zum Inferenz-Anteil laufen exklusiv nach w7, vor w8.
+
 **BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
 /mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
 par.5c, "GEBAUT 2026-12-07".

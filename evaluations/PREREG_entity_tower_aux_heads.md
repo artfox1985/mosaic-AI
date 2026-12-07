@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); offen vor dem Lauf: Verlustgewichte (par.4); Reihenfolge: erst nach g2-b44 und g2-b45 (par.5). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); Verlustgewichte entschieden: gelernt nach Kendall (Nutzer 2026-12-08, par.4); Reihenfolge: erst nach g2-b44 und g2-b45 (par.5). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` am Tuerme-Netz
 
 ## par.0 Herkunft und Abgrenzung
@@ -73,6 +73,13 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
     Gewicht 0,5 fuer beide Koepfe (Klasse `phase1_b39_fixed`), am Wert-Turm ebenso; das ist ein Handwert ohne
     eigene Messung fuer `opp_points` und braucht den Nutzer-Entscheid (par.5b, "Verlustgewichte").
   - Ob die Rundenbloecke von g2-b60 die Hilfskoepfe am Turm mitlesen (Vorschlag: nein, A1 unveraendert).
+- **ENTSCHIEDEN (Nutzer 2026-12-08, auf "Dein Entscheid zu den Verlustgewichten ist offen"): *"ich wuerd hier
+  autotunen."*** Die Hilfskoepfe bekommen gelernte Gewichte nach Kendall (im Training gebaut, `train.py:5180`,
+  Rezeptklasse `phase1_b39`), kein festes 0,5; die Klasse `phase1_b39_fixed` entfaellt. Folge fuer die Lesung: gegen
+  g2-b53 (festes Punktegewicht 0,5) aendern sich bei g2-b59 und g2-b60 zwei Dinge, Ort der Koepfe und
+  Gewichtung; der saubere Vergleich laeuft deshalb zwischen den drei Armen (g2-b59, g2-b60, g2-b61), die gelernten
+  Gewichte (`loss_log_vars` im Trainings-Log) werden mitberichtet. Offen bleibt der zweite Punkt (Rundenbloecke
+  von g2-b60).
 
 ## par.5 Ort und Umfang des Laufs
 

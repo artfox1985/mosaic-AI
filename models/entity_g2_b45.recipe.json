@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "train",
-  "description": "g2-b45 (par.5c): eigener oberster Rumpfblock fuer den Wert (--towers-value-block): letzter Entity-Block samt Abschluss-Norm als Kopie aus --load, lernt mit S3; Basis und Policy-Turm eingefroren. Grundform = Klasse phase2_w128 aus models/entity_g2_b35.recipe.json (g2-b38: Phase 2, Wert-Fusion 128/128 kalt, nur S3 lernt; Nutzer-Entscheid par.7 'Ja, auf 128.'), common und env unveraendert von g2-b35. Seed-unabhaengig: Name, Seed und --load kommen von der Kette tools/chains/entity_g2_value_arms.ps1. Basis g2-b35sN_p1 Epoche 8. Aufruf: --name g2-b45s<N> --load g2-b35s<N>_p1_ep8 --seed <N>.",
+  "description": "g2-b45 (par.5c): eigener oberster Rumpfblock fuer den Wert (--towers-value-block): letzter Entity-Block samt Abschluss-Norm als Kopie aus --load, lernt mit S3; Basis und Policy-Turm eingefroren. Grundform seit 2026-12-08 die Urform (Nutzer: 'wieder auf die urform'): Klasse phase2_row aus models/entity_g2_b35.recipe.json mit lr 1,5e-05 wie der Bezug g2-b65 (Phase 2, Wert-Fusion 512 warm, nur S3 und der Wert-Block lernen); vorher phase2_w128, common und env unveraendert von g2-b35. Seed-unabhaengig: Name, Seed und --load kommen von der Kette tools/chains/entity_g2_value_arms.ps1. Basis g2-b35sN_p1 Epoche 8. Aufruf: --name g2-b45s<N> --load g2-b35s<N>_p1_ep8 --seed <N>.",
   "common": {
     "epochs": 8,
     "val_frac": 0.0154,
@@ -36,15 +36,14 @@
   },
   "classes": {
     "phase2_b45": {
-      "description": "g2-b45: phase2_w128 plus Wert-Block.",
+      "description": "g2-b45 auf der Urform (Nutzer 2026-12-08): wie phase2_b65 (Wert-Fusion 512 warm, Basis eingefroren, Zeilen-Maske, lr 1,5e-05, lr_t_max 12) plus Wert-Block. Keine Breiten- oder Start-Angabe (damit 512 warm).",
       "towers_phase": 2,
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
       "margin_value_subsample_unit": "row",
-      "towers_value_width": 128,
-      "towers_value_init": "cold",
-      "towers_value_block": true
+      "towers_value_block": true,
+      "lr": 1.5e-05
     }
   }
 }

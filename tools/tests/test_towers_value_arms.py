@@ -576,7 +576,7 @@ class Recipes(unittest.TestCase):
                                          "lr": 1.5e-05}),
                  ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.01,
                                          "lr": 1.5e-05}),
-                 ("b45", "phase2_b45", {"towers_value_block": True}),
+                 ("b45", "phase2_b45", {"towers_value_block": True, "lr": 1.5e-05}),
                  ("b49", "phase2_b49a", {}),  # Quelle 'same' ist der Default
                  ("b49", "phase2_b49b", {"margin_form_teacher_source": "next_round"}),
                  ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
@@ -585,7 +585,8 @@ class Recipes(unittest.TestCase):
                  ("b65", "phase2_b65", {"lr": 1.5e-05}))
         # g2-b44 und sein Bezug g2-b65 sitzen seit 2026-12-07 auf der Urform (Wert-Fusion 512 warm, Klasse
         # phase2_row) mit Lernrate 1,5e-05, alle anderen Arme auf der Grundform 128 kalt (phase2_w128).
-        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row", "phase2_b65": "phase2_row"}
+        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row", "phase2_b65": "phase2_row",
+                      "phase2_b45": "phase2_row"}  # g2-b45 seit 2026-12-08 ebenfalls auf der Urform
         for arm, cls, want in cases:
             ref = self._parse(self.B35, base_class.get(cls, "phase2_w128"))
             ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
