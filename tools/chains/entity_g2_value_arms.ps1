@@ -1,20 +1,24 @@
 # Folgearme am Wert-Turm der Tuerme (evaluations/PREREG_entity_shared_base_towers.md par.5c, par.5d, par.5e; Grundform
-# par.7 "Ja, auf 128.": Wert-Fusion 128 kalt wie g2-b38, Klasse phase2_w128). Ein Arm je Aufruf (-Arm), beide Seeds
+# par.7 "Ja, auf 128.": Wert-Fusion 128 kalt wie g2-b38, Klasse phase2_w128; AUSNAHME g2-b44 und g2-b65: Urform, Wert-
+# Fusion 512 warm wie g2-b35 _p2row, Klasse phase2_row, par.5c "GRUNDFORM UMGESTELLT"). Ein Arm je Aufruf (-Arm), beide Seeds
 # nacheinander: erst die Trainings, dann die Val-Auswertung aller Epochen auf dem Tessa-Val-Satz wie bei g2-b38/g2-b47
 # (tools/checkpoint_val_eval.py gegen g2-b25sN Epoche 2). Kein Export, keine Arena.
 #   b42a / b42b  lr 1,5e-05 / 5e-06, Zwischenstaende in Epoche 1 (1/4, 1/2, 3/4)  Basis g2-b35sN_p1_ep8   models/entity_g2_b42.recipe.json
 #   b43a / b43b  fruehere Basis g2-b35sN_p1_ep6 / _ep4, sonst phase2_w128                                  models/entity_g2_b43.recipe.json
-#   b44a / b44b  Wert-Gradient ungedaempft, Basis-LR 0,1 / 0,01 mal Wert-LR        Basis g2-b35sN_p1_ep8   models/entity_g2_b44.recipe.json
+#   b44a / b44b  Urform, lr 1,5e-05; Wert-Gradient ungedaempft, Basis-LR 0,1 / 0,01 mal Wert-LR   Basis g2-b35sN_p1_ep8   models/entity_g2_b44.recipe.json
 #   b45          eigener Wert-Block (Kopie des letzten Entity-Blocks)              Basis g2-b35sN_p1_ep8   models/entity_g2_b45.recipe.json
 #   b46a / b46b  Abschnitt A (3 Epochen gemeinsam ab g1-b58), E aus der Val-Auswertung, Abschnitt B mit festem S3
 #                (Wert-Verlust an / aus), 8 - E Epochen                                                    models/entity_g2_b46.recipe.json
 #   b49a / b49b  Form-Ziel mit Lehrer g2-b25sN_p_ep2 (selber Zustand / Folgerunde), -Mu Pflicht           models/entity_g2_b49.recipe.json
 #   b51a / b51b  parametrischer Wertkopf (Logistik / zweiteilige Logistik)          Basis g2-b35sN_p1_ep8   models/entity_g2_b51.recipe.json
 #   b52          weiches Form-Ziel wie g2-b47d (0,25-fache Runden-Streuung)         Basis g2-b35sN_p1_ep8   models/entity_g2_b52.recipe.json
+#   b65          Urform, Basis eingefroren, lr 1,5e-05 (Bezug fuer g2-b44)          Basis g2-b35sN_p1_ep8   models/entity_g2_b65.recipe.json
 # -LrStage a|b (Pflicht fuer b51a, b51b, b52; par.5e "AENDERUNG vor dem ersten Lauf"): Lernrate der Phase 2 aus g2-b42
 #   Stufe a bzw. b, gelesen aus models/entity_g2_b42.recipe.json (Klasse phase2_b42a/b, Feld lr) und als --lr an train.py
 #   gegeben (landet im Manifest unter cli_args.lr und recipe.overrides). Cosine-Plan unveraendert aus dem Rezept
 #   (lr_t_max 12). Der Versionsname traegt die Stufe NICHT. Fuer alle anderen Arme ist -LrStage verboten.
+#   b44a, b44b und b65 tragen ihre Lernrate (1,5e-05) FEST im Rezept statt ueber -LrStage: sie ist entschieden (par.5c
+#   "LERNRATE ENTSCHIEDEN"), kein Sweep, und ein vergessener Schalter kann so keinen Lauf mit 5e-05 erzeugen.
 # -DryRun: druckt die Befehle (Training, Val-Auswertung) statt sie auszufuehren; Dateipruefungen laufen mit.
 # Versionen: g2-b42as1 usw.; b49 mit mu im Namen (g2-b49as1_mu050 fuer mu 0,5); b46 Abschnitt A g2-b46sN_a (von b46a und
 # b46b GETEILT: liegt sein End-Checkpoint schon, wird er weiterverwendet statt neu trainiert), Abschnitt B g2-b46asN /
@@ -26,9 +30,10 @@
 #   & .\tools\chains\entity_g2_value_arms.ps1 -Arm b49a -Mu 0.5
 #   & .\tools\chains\entity_g2_value_arms.ps1 -Arm b46a -Seeds 2 -Step eval
 #   & .\tools\chains\entity_g2_value_arms.ps1 -Arm b51a -LrStage a
+#   & .\tools\chains\entity_g2_value_arms.ps1 -Arm b65
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("b42a", "b42b", "b43a", "b43b", "b44a", "b44b", "b45", "b46a", "b46b", "b49a", "b49b", "b51a", "b51b", "b52")]
+    [ValidateSet("b42a", "b42b", "b43a", "b43b", "b44a", "b44b", "b45", "b46a", "b46b", "b49a", "b49b", "b51a", "b51b", "b52", "b65")]
     [string]$Arm,
     [int[]]$Seeds = @(1, 2),
     [ValidateSet("all", "train", "eval")][string]$Step = "all",
@@ -43,13 +48,13 @@ $envFile = "tools/chains/entity_g2_tessa_val_eval_env.json"
 $t0 = Get-Date
 foreach ($s in $Seeds) { if ($s -notin @(1, 2)) { throw "-Seeds: nur 1 und 2 (Lehrer und Basen gibt es je Seed)" } }
 
-$num = $Arm.Substring(1, 2)                  # "42" .. "52"
-$stage = $Arm.Substring(3)                   # "a", "b" oder "" (b45, b52)
+$num = $Arm.Substring(1, 2)                  # "42" .. "65"
+$stage = $Arm.Substring(3)                   # "a", "b" oder "" (b45, b52, b65)
 $recipe = "models/entity_g2_b$num.recipe.json"
 $classOf = @{ "b42a" = "phase2_b42a"; "b42b" = "phase2_b42b"; "b43a" = "phase2_b43"; "b43b" = "phase2_b43";
               "b44a" = "phase2_b44a"; "b44b" = "phase2_b44b"; "b45" = "phase2_b45";
               "b46a" = "phase_b_a"; "b46b" = "phase_b_b"; "b49a" = "phase2_b49a"; "b49b" = "phase2_b49b";
-              "b51a" = "phase2_b51a"; "b51b" = "phase2_b51b"; "b52" = "phase2_b52" }
+              "b51a" = "phase2_b51a"; "b51b" = "phase2_b51b"; "b52" = "phase2_b52"; "b65" = "phase2_b65" }
 $baseEpochOf = @{ "b43a" = 6; "b43b" = 4 }
 $snapArms = @("b42a", "b42b")                # Zwischenstaende in Epoche 1 mit auswerten
 $policyRefArms = @("b44a", "b44b", "b46a", "b46b")

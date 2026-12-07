@@ -36,24 +36,26 @@
   },
   "classes": {
     "phase2_b44a": {
-      "description": "g2-b44 Stufe a (Bauform GEAENDERT 2026-12-06, par.5c): Wert-Gradient UNGEDAEMPFT in die Basis (Faktor 1,0, kein detach), Basis (S1-Rumpf, Flach-Zweig) in eigener Parametergruppe mit 0,1-facher Lernrate, gleicher Cosine-Plan; Policy-Turm und S1-Koepfe eingefroren. Ersetzt die Gradientenfaktor-Stufe vom 2026-12-06. Grundform seit 2026-12-07 die Urform (Wert-Fusion 512 warm, wie phase2_row), keine Breiten- oder Start-Angabe mehr.",
+      "description": "g2-b44 Stufe a (Bauform GEAENDERT 2026-12-06, par.5c): Wert-Gradient UNGEDAEMPFT in die Basis (Faktor 1,0, kein detach), Basis (S1-Rumpf, Flach-Zweig) in eigener Parametergruppe mit 0,1-facher Lernrate, gleicher Cosine-Plan; Policy-Turm und S1-Koepfe eingefroren. Ersetzt die Gradientenfaktor-Stufe vom 2026-12-06. Grundform seit 2026-12-07 die Urform (Wert-Fusion 512 warm, wie phase2_row), keine Breiten- oder Start-Angabe mehr. Lernrate des Wert-Turms 1,5e-05 fest im Rezept (par.5c 'LERNRATE ENTSCHIEDEN', Stufe a von g2-b42; Cosine-Plan unveraendert, lr_t_max 12); Bezug g2-b65 (models/entity_g2_b65.recipe.json).",
       "towers_phase": 2,
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
       "margin_value_subsample_unit": "row",
       "towers_value_base_grad_scale": 1.0,
-      "towers_value_base_lr_scale": 0.1
+      "towers_value_base_lr_scale": 0.1,
+      "lr": 1.5e-05
     },
     "phase2_b44b": {
-      "description": "g2-b44 Stufe b (Bauform GEAENDERT 2026-12-06, par.5c): Wert-Gradient UNGEDAEMPFT in die Basis (Faktor 1,0, kein detach), Basis (S1-Rumpf, Flach-Zweig) in eigener Parametergruppe mit 0,01-facher Lernrate, gleicher Cosine-Plan; Policy-Turm und S1-Koepfe eingefroren. Ersetzt die Gradientenfaktor-Stufe vom 2026-12-06. Grundform seit 2026-12-07 die Urform (Wert-Fusion 512 warm, wie phase2_row), keine Breiten- oder Start-Angabe mehr.",
+      "description": "g2-b44 Stufe b (Bauform GEAENDERT 2026-12-06, par.5c): Wert-Gradient UNGEDAEMPFT in die Basis (Faktor 1,0, kein detach), Basis (S1-Rumpf, Flach-Zweig) in eigener Parametergruppe mit 0,01-facher Lernrate, gleicher Cosine-Plan; Policy-Turm und S1-Koepfe eingefroren. Ersetzt die Gradientenfaktor-Stufe vom 2026-12-06. Grundform seit 2026-12-07 die Urform (Wert-Fusion 512 warm, wie phase2_row), keine Breiten- oder Start-Angabe mehr. Lernrate des Wert-Turms 1,5e-05 fest im Rezept (par.5c 'LERNRATE ENTSCHIEDEN', Stufe a von g2-b42; Cosine-Plan unveraendert, lr_t_max 12); Bezug g2-b65 (models/entity_g2_b65.recipe.json).",
       "towers_phase": 2,
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
       "margin_value_subsample_unit": "row",
       "towers_value_base_grad_scale": 1.0,
-      "towers_value_base_lr_scale": 0.01
+      "towers_value_base_lr_scale": 0.01,
+      "lr": 1.5e-05
     }
   }
 }

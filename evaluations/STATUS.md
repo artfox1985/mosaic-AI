@@ -13,24 +13,22 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 **LAEUFT:** nichts. Keine Arena, kein Training, kein Waechter; CPU und GPU frei. Die Maschine wird am Vormittag
 abgestellt, ab Nachmittag stehen erste und zweite Maschine zur Verfuegung.
 
-**ERSTE AUFGABE DER NEUEN SITZUNG (Nutzer 2026-12-07: *"ja kannst bauen lassen, aber erst im /mosaic-handover"*):
-NUR Bau und Trockenlauf fuer g2-b65 und g2-b44, KEIN Trainingsstart.**
-1. **Rezeptklasse fuer g2-b65** (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT" und "LERNRATE ENTSCHIEDEN"): Urform
-   wie `phase2_row` in `models/entity_g2_b35.recipe.json` (Wert-Fusion 512 warm, Basis eingefroren), einzige
-   Abweichung die Lernrate 1,5e-05 (= Stufe `a`, `phase2_b42a` in `models/entity_g2_b42.recipe.json`, samt deren
-   `lr_t_max`-Regel; nachlesen, nicht raten). Test in `tools/tests/test_towers_value_arms.py` ergaenzen: die Klasse
-   aendert gegen `phase2_row` GENAU die Lernraten-Felder.
-2. **Kette `tools/chains/entity_g2_value_arms.ps1`:** Arm `b65` aufnehmen; fuer `b44a` / `b44b` (und `b65`) die
-   Lernrate 1,5e-05 herstellen. Heute ist `-LrStage` nur fuer b51a, b51b, b52 erlaubt (Zeile 14-17, 64-69), die
-   b44-Klassen tragen keine eigene Lernrate. Ob die Stufe ueber `-LrStage` oder fest im Rezept kommt, entscheidet
-   der Bau; das Rezept von g2-b44 (`models/entity_g2_b44.recipe.json`) ist am 2026-12-07 auf die Urform umgestellt.
-3. **Abnahme:** `python -X utf8 tools/tests/test_towers_value_arms.py` gruen (pytest ist nicht installiert);
-   `-DryRun` fuer `b65`, `b44a`, `b44b` zeigt je Seed den Trainingsbefehl mit Breite 512, warmem Start, Lernrate
-   1,5e-05 und (b44) der Basis-Lernraten-Skala 0,1 bzw. 0,01; `python tools/check_conventions.py` gruen.
-4. **Melden statt starten:** die Trockenlauf-Befehle und die Kostenschaetzung dem Nutzer vorlegen. UNGEPRUEFT ist,
-   ob ein echter Start mit offener Basis und warmem 512er Kopf laeuft (`train.py:595-663`, keine Sperre gefunden).
-5. Danach, erst auf Nutzer-Anweisung: Training g2-b65 und g2-b44 (je 2 Seeds), Auswertung nach der Liste unten
-   ("AUSFUEHRBARKEIT", Schritt 3).
+**BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
+/mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
+par.5c, "GEBAUT 2026-12-07".
+1. **Rezepte:** `models/entity_g2_b65.recipe.json` Klasse `phase2_b65` (= `phase2_row` plus `lr` 1,5e-05,
+   `lr_t_max` 12 aus `common` wie bei `phase2_b42a`); `models/entity_g2_b44.recipe.json` Klassen `phase2_b44a` /
+   `phase2_b44b` mit `lr` 1,5e-05 fest im Rezept (kein `-LrStage`).
+2. **Kette:** `& .\tools\chains\entity_g2_value_arms.ps1 -Arm b65|b44a|b44b` (je 2 Seeds, erst Training, dann
+   Val-Auswertung; mit `-DryRun` nur die Befehle). Breite 512, warmer Start und Lernrate stehen im Rezept, nicht
+   auf der Kommandozeile.
+3. **Abnahme gelaufen:** `python -X utf8 tools/tests/test_towers_value_arms.py` 48 gruen; `-DryRun` fuer `b65`,
+   `b44a`, `b44b` druckt je Seed einen Trainingsbefehl; `python tools/check_conventions.py` gruen.
+4. **UNGEPRUEFT:** ein echter Start mit offener Basis und warmem 512er Kopf (durch Lesen keine Sperre:
+   `train.py:647-659`, `train.py:2217`, `train.py:3048-3051`). Laufzeit fuer die 512er Breite nicht gemessen
+   (128er Bauform: 34 min je Seed allein).
+5. **Naechster Schritt, erst auf Nutzer-Anweisung:** Training g2-b65 und g2-b44a / g2-b44b (je 2 Seeds),
+   Auswertung nach der Liste unten ("AUSFUEHRBARKEIT", Schritt 3).
 
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
@@ -90,9 +88,10 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
     die Wert-Tausch-Arenen (`value_swap_w4_*`, `value_swap_w5_*`); deren Kette ist vor dem Bau zu suchen (ungeprueft,
     ob sie die Seite mit Bloecken annimmt). Nach dem Bau: Trockenlauf, dann beide Seeds, Auswertung mit
     `--base g2-b38` (das Muster der Dateinamen im Skript ist dann zu pruefen).
-  - **Schritt 3, g2-b65 und g2-b44 (Urform, 1,5e-05; eingefrorene gegen offene Basis): BRAUCHT kleinen Bau.**
-    Entschieden in der Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT". Fuer g2-b65 fehlen Rezeptklasse und Arm; `entity_g2_value_arms.ps1 -Arm b44a|b44b`
-    kennt eine Lernraten-Stufe fuer b44 nicht (nachziehen), `-DryRun` lesen, dann `-Step train`, dann `-Step eval`.
+  - **Schritt 3, g2-b65 und g2-b44 (Urform, 1,5e-05; eingefrorene gegen offene Basis): GEBAUT, BRAUCHT
+    NUTZER-FREIGABE zum Start.** Entschieden in der Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT"; Bau dort unter
+    "GEBAUT 2026-12-07". `entity_g2_value_arms.ps1 -Arm b65`, `-Arm b44a`, `-Arm b44b` (Lernrate fest im Rezept):
+    `-DryRun` lesen, dann `-Step train`, dann `-Step eval`.
     Entscheidungsmetrik offline: Brier R3-R5 zeilengewichtet UND `policy_val_loss`, beide gepaart gegen
     g2-b65sN; schlechtere Policy heisst "traegt nicht". UNGEPRUEFT: ein echter Start mit offener Basis und
     warmem 512er Kopf. Die Arena fuer g2-b44 ist NICHT registriert (vorher A1 fuer den Stand, Kennung vergeben).
@@ -105,13 +104,13 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 - **Offen beim Nutzer:** g2-b56 streichen oder zurueckstellen; Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
-  g2-b38; die Arena-Kette nimmt eine Seite ohne Bloecke noch nicht an), g2-b44 (Kette kennt `-LrStage` fuer b44
-  nicht, Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
+  g2-b38; die Arena-Kette nimmt eine Seite ohne Bloecke noch nicht an), g2-b65 / g2-b44 (gebaut, Start braucht
+  Freigabe; Arena nicht registriert), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
   Kennung g2-b66.
 - **g2-b44 auf die Urform umgestellt (Nutzer 2026-12-07):** Wert-Fusion 512 warm statt 128 kalt, Rezept geaendert,
-  kein Lauf; Lernrate ENTSCHIEDEN 1,5e-05, Bezug ist der neue g2-b65 (Urform, Basis eingefroren, 1,5e-05; nicht gebaut). Die W4-Arena (ohne A1) zeigte schon
+  kein Lauf; Lernrate ENTSCHIEDEN 1,5e-05, Bezug ist der neue g2-b65 (Urform, Basis eingefroren, 1,5e-05; Rezept und Arm gebaut). Die W4-Arena (ohne A1) zeigte schon
   am 2026-12-06 gepoolt -2,46 (z -3,12) fuer 128 kalt gegen die Urform (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT").
   Der parametrische Kopf laeuft nur mit kaltem Start, auf der Urform also nicht ohne Bau.
 - **Ungeprueft / liegen geblieben:** gepaarte Offline-Tests g2-b52, g2-b51a, g2-b42 gegen g2-b38;

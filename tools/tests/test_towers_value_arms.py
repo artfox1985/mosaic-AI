@@ -1,5 +1,5 @@
 """Folgearme am Wert-Turm (evaluations/PREREG_entity_shared_base_towers.md par.5c, par.5d, par.5e):
-g2-b42, g2-b43, g2-b44, g2-b45, g2-b46, g2-b49, g2-b51. Mini-Netz, CPU, ohne Daten, ohne Training
+g2-b42, g2-b43, g2-b44, g2-b45, g2-b46, g2-b49, g2-b51, g2-b65. Mini-Netz, CPU, ohne Daten, ohne Training
 ueber mehr als einen Mini-Batch.
 
 Geprueft je Knopf: Default = Bestand (bitgleich), Ausgabeformen, eingefrorene Parameter ohne
@@ -572,17 +572,20 @@ class Recipes(unittest.TestCase):
         cases = (("b42", "phase2_b42a", dict(lr=1.5e-05, **snaps)),
                  ("b42", "phase2_b42b", dict(lr=5e-06, **snaps)),
                  ("b43", "phase2_b43", {}),
-                 ("b44", "phase2_b44a", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.1}),
-                 ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.01}),
+                 ("b44", "phase2_b44a", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.1,
+                                         "lr": 1.5e-05}),
+                 ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.01,
+                                         "lr": 1.5e-05}),
                  ("b45", "phase2_b45", {"towers_value_block": True}),
                  ("b49", "phase2_b49a", {}),  # Quelle 'same' ist der Default
                  ("b49", "phase2_b49b", {"margin_form_teacher_source": "next_round"}),
                  ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
                  ("b51", "phase2_b51b", {"towers_value_head_param": "logistic2"}),
-                 ("b52", "phase2_b52", {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}))
-        # g2-b44 sitzt seit 2026-12-07 auf der Urform (Wert-Fusion 512 warm, Klasse phase2_row), alle anderen
-        # Arme auf der Grundform 128 kalt (phase2_w128).
-        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row"}
+                 ("b52", "phase2_b52", {"margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"}),
+                 ("b65", "phase2_b65", {"lr": 1.5e-05}))
+        # g2-b44 und sein Bezug g2-b65 sitzen seit 2026-12-07 auf der Urform (Wert-Fusion 512 warm, Klasse
+        # phase2_row) mit Lernrate 1,5e-05, alle anderen Arme auf der Grundform 128 kalt (phase2_w128).
+        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row", "phase2_b65": "phase2_row"}
         for arm, cls, want in cases:
             ref = self._parse(self.B35, base_class.get(cls, "phase2_w128"))
             ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
@@ -608,7 +611,7 @@ class Recipes(unittest.TestCase):
     def test_env_and_common_equal_b35(self):
         import json
         b35 = json.loads(self.B35.read_text(encoding="utf-8"))
-        for arm in ("b42", "b43", "b44", "b45", "b46", "b49", "b51", "b52"):
+        for arm in ("b42", "b43", "b44", "b45", "b46", "b49", "b51", "b52", "b65"):
             r = json.loads((REPO / "models" / f"entity_g2_{arm}.recipe.json").read_text(encoding="utf-8"))
             self.assertEqual(r["env"], b35["env"], arm)
             self.assertEqual(r["common"], b35["common"], arm)
@@ -618,6 +621,26 @@ class Recipes(unittest.TestCase):
         a = self._parse(self.B35, "phase2_b47d")
         b = self._parse(REPO / "models" / "entity_g2_b52.recipe.json", "phase2_b52")
         self.assertEqual({k for k in a if a[k] != b[k]} - self.META, set())
+
+    def test_original_form_arms_lr_and_warm_512(self):
+        """g2-b65 und g2-b44 (par.5c 'LERNRATE ENTSCHIEDEN'): Lernrate fest im Rezept = Stufe a von g2-b42,
+        Cosine-Plan wie dort (lr_t_max 12 aus common), keine Breiten- und keine Start-Angabe (also die Breite
+        des geladenen Stands, 512, und Start 'copy' = warm). g2-b44 minus g2-b65 = nur die offene Basis."""
+        b42a = self._parse(REPO / "models" / "entity_g2_b42.recipe.json", "phase2_b42a")
+        b65 = self._parse(REPO / "models" / "entity_g2_b65.recipe.json", "phase2_b65")
+        for arm, cls in (("b65", "phase2_b65"), ("b44", "phase2_b44a"), ("b44", "phase2_b44b")):
+            ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)
+            self.assertEqual(ns["lr"], 1.5e-05, cls)
+            self.assertEqual(ns["lr"], b42a["lr"], cls)
+            self.assertEqual((ns["lr_schedule"], ns["lr_t_max"], ns["epochs"]),
+                             (b42a["lr_schedule"], b42a["lr_t_max"], b42a["epochs"]), cls)
+            self.assertEqual((ns["lr_schedule"], ns["lr_t_max"], ns["epochs"]), ("cosine", 12, 8), cls)
+            self.assertEqual((ns["towers_value_width"], ns["towers_value_init"]), (None, "copy"), cls)
+            self.assertIsNone(ns["first_epoch_snapshots"], cls)
+            diff = {k for k in b65 if b65[k] != ns[k]} - self.META
+            want = set() if arm == "b65" else {"towers_value_base_grad_scale", "towers_value_base_lr_scale"}
+            self.assertEqual(diff, want, cls)
+        self.assertIsNone(b65["towers_value_base_grad_scale"])     # Basis eingefroren
 
     def test_lr_from_chain_overrides_recipe_and_is_recorded(self):
         """-LrStage gibt --lr an train.py; der Wert gewinnt gegen common.lr und steht in den overrides
@@ -640,7 +663,7 @@ class Recipes(unittest.TestCase):
         files = [REPO / "tools" / "chains" / "entity_g2_value_arms.ps1", REPO / "tools" / "towers_freeze_epoch.py",
                  REPO / "engine" / "py" / "margin_form_teacher.py"]
         files += [REPO / "models" / f"entity_g2_{a}.recipe.json" for a in ("b42", "b43", "b44", "b45", "b46",
-                                                                         "b49", "b51", "b52")]
+                                                                         "b49", "b51", "b52", "b65")]
         for f in files:
             text = f.read_text(encoding="utf-8")
             self.assertNotIn(chr(0x2014), text, f.name)
@@ -674,6 +697,25 @@ class ChainDryRun(unittest.TestCase):
             self.assertEqual(len(line), 1, out)
             self.assertIn(f"--recipe models/entity_g2_{recipe}.recipe.json", line[0])
             self.assertIn(f"--name {name} --seed 1 --load g2-b35s1_p1_ep8 --lr {lr}", line[0])
+
+    def test_original_form_arms(self):
+        """b65, b44a, b44b: ein Trainingsbefehl je Seed, Lernrate aus dem Rezept (kein --lr, keine Breiten-
+        oder Start-Angabe auf der Kommandozeile), -LrStage verboten."""
+        for arm, recipe, cls in (("b65", "b65", "phase2_b65"), ("b44a", "b44", "phase2_b44a"),
+                                 ("b44b", "b44", "phase2_b44b")):
+            if any(Path(REPO / "models" / f"alphazero_g2-{arm}s{s}.pth").exists() for s in (1, 2)):
+                continue  # Ergebnis liegt schon: die Kette bricht absichtlich ab
+            code, out = self._run("-Arm", arm, "-Step", "train")
+            self.assertEqual(code, 0, out)
+            lines = [x for x in out.splitlines() if x.startswith("DRYRUN python -X utf8 -u train.py")]
+            self.assertEqual(len(lines), 2, out)
+            for seed, line in zip((1, 2), lines):
+                self.assertTrue(line.endswith(
+                    f"--recipe models/entity_g2_{recipe}.recipe.json --class {cls} --name g2-{arm}s{seed} "
+                    f"--seed {seed} --load g2-b35s{seed}_p1_ep8"), line)
+            code, out = self._run("-Arm", arm, "-LrStage", "a", "-Seeds", "1", "-Step", "train")
+            self.assertNotEqual(code, 0, arm)
+            self.assertIn("-LrStage gilt nur", out)
 
     def test_lr_stage_required_and_exclusive(self):
         for arm in ("b51a", "b51b", "b52"):

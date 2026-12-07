@@ -623,9 +623,28 @@ Urform um."*).**
   **g2-b65sN = Urform (Wert-Fusion 512 warm), Basis eingefroren, Wert-Turm 1,5e-05, Seeds 1 und 2**, sonst wie
   `phase2_row`. g2-b44 minus g2-b65 = die offene Basis allein. Nebenlesung: liegt das Brier-Minimum der Urform mit
   1,5e-05 spaeter als Epoche 1? UNGEMESSEN, ob das fruehe Minimum an der Lernrate oder am warmen Start haengt;
-  bleibt es in Epoche 1, ist das der Befund. g2-b42a taugt nicht als Bezug (128 kalt). Bau: eine Rezeptklasse fuer
-  g2-b65 und der Arm in `tools/chains/entity_g2_value_arms.ps1` (beides NICHT gebaut). Kosten: reine Phase 2,
+  bleibt es in Epoche 1, ist das der Befund. g2-b42a taugt nicht als Bezug (128 kalt). Kosten: reine Phase 2,
   gemessen 34 min je Seed allein (g2-b38-Bauform; fuer die 512er Breite nicht eigens gemessen).
+- **GEBAUT 2026-12-07 (Bau und Trockenlauf, KEIN Trainingsstart):**
+  - Rezept `models/entity_g2_b65.recipe.json`, Klasse `phase2_b65`: Felder von `phase2_row` plus `lr` 1,5e-05,
+    sonst nichts (keine Breiten- und keine Start-Angabe, also 512 warm; keine Zwischenstaende in Epoche 1).
+    Cosine-Plan wie Stufe `a` von g2-b42: `phase2_b42a` setzt nur `lr`, `lr_t_max` 12 kommt aus `common`
+    (`models/entity_g2_b42.recipe.json`), hier genauso.
+  - `models/entity_g2_b44.recipe.json`: `phase2_b44a` / `phase2_b44b` tragen `lr` 1,5e-05 FEST im Rezept. Nicht
+    ueber `-LrStage`, weil die Lernrate entschieden ist (kein Sweep) und ein vergessener Schalter sonst einen Lauf
+    mit 5e-05 erzeugte; `-LrStage` bleibt fuer b44 und b65 verboten.
+  - Kette `tools/chains/entity_g2_value_arms.ps1`: Arm `b65` (Versionen g2-b65s1 / g2-b65s2, Basis
+    g2-b35sN_p1_ep8, Val-Auswertung gegen g2-b25sN Epoche 2; keine Policy-Auswertung gegen Epoche 7, die laeuft
+    nur fuer b44 und b46).
+  - Test `tools/tests/test_towers_value_arms.py` (48 gruen): `phase2_b65` aendert gegen `phase2_row` genau `lr`;
+    b44a / b44b aendern gegen `phase2_row` genau `lr` und die zwei Basis-Knoepfe, gegen `phase2_b65` genau die
+    zwei Basis-Knoepfe; der Trockenlauf druckt je Arm zwei Trainingsbefehle. Breite, Start und Lernrate stehen im
+    Rezept, nicht auf der Kommandozeile.
+  - Durch LESEN geprueft, nicht durch einen Lauf: `towers_config_error` koppelt die offene Basis nicht an den
+    Start des Wert-Turms (`train.py:647-659`; `cold` verlangen nur der parametrische Kopf `train.py:667` und die
+    Kopfbreite `train.py:673`); die Breitenpruefung des Ladewegs (`train.py:2217`) ist dieselbe wie beim gelaufenen
+    `_p2row`; eingefroren wird mit `freeze_base=False` (`train.py:3048-3051`). Ein echter Start mit offener Basis
+    und warmem 512er Kopf ist UNGEPRUEFT.
 - **Folge fuer den parametrischen Kopf:** `--towers-value-head-param` gibt es nur mit kaltem Start
   (`train.py:625`); auf der Urform (warm) laeuft er nicht ohne Bau oder einen kalten 512er Start (g2-b36).
 
