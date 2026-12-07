@@ -20,9 +20,47 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
   (g2-b54) gegen g2-b28, Start 07:52, rund 70 min je Seed. Fertig ist ein Seed, wenn
   `evaluations/artifacts/towers_a1_<Tag>_s<Seed>_plate_points.json` liegt.
 - **Fortsetzen eines abgebrochenen Seeds:** liegt `<Arena-Artefakt>.partial.json`, dann
-  `& .	ools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
+  `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t3|t4> -A g2-b28s<N> -B <g2-b53|g2-b54>s<N> -Seed <N> -Resume`.
   OHNE `-Resume` verwirft `paired_gating` den Zwischenstand und beginnt bei Paar 1. Der Schalter ist gebaut und
   per Trockenlauf geprueft, ein echter Fortsetzlauf ueber diese Kette ist NICHT gelaufen.
+- **AUSFUEHRBARKEIT FUER EINEN AGENTEN (Pruefung 2026-12-07, Nutzer-Auftrag: das Programm muss ohne das
+  Sitzungswissen des Koordinators ausfuehrbar und auswertbar sein).** Je Schritt: Stand, Befehl, Fertig-Kriterium,
+  Auswertung, Registrierung. Alles, was hier "braucht" traegt, wird NICHT eigenmaechtig entschieden.
+  - **Regeln, die jeder Lauf einhaelt:** `CLAUDE.md` (Regel 0, keine Pipe, Blockgroesse 5), Skills
+    `/mosaic-measurement-run` und `/mosaic-prereg`. Ketten im Terminal-Tab starten, dazu ein Waechter. Training
+    (GPU) plus EIN CPU-Lauf zugleich; Training und A1 zugleich sprengen den Speicher, A1 plus Arena geht.
+  - **Auswertung jeder Arena dieser Bauform (AUSFUEHRBAR):**
+    `python -X utf8 tools/probes/towers_arena_block_summary.py <Tag> <Kandidat> [--base <Seite A>]`. Druckt Margin
+    je Partie B minus A auf Block-Ebene je Seed und gepoolt (80 Bloecke), Runden, die Standard-Kennzahlen und das
+    Urteil nach der Regel z >= 2 TRAEGT, z <= -2 VERLIERT. Gegengeprueft an t3: -5,67, SE 0,66, z -8,64.
+  - **Registrierung jedes Ergebnisses:** Absatz "ERGEBNIS <Kennung>" in der Tuerme-Prereg par.10 nach dem Muster
+    von "ERGEBNIS g2-b53" (Zahlen mit n, Grundmenge, Einheit; Seeds einzeln; Kennzahlen), Zeile-1-Kopf ERSETZEN,
+    `python tools/generate_prereg_index.py`, diesen Abschnitt nachziehen, Laufzeit nach
+    `docs/measured_runtimes.md` (GEBREMST markieren, wenn ein Training daneben lief), Konsumenten der Zahl greppen.
+  - **Schritt 1, Arena t4 (g2-b54 gegen g2-b28): AUSFUEHRBAR.** Seed 1 liegt. Seed 2: liegt nur
+    `towers_a1_t4_s2_..._fixed200.json.partial.json`, dann
+    `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t4 -A g2-b28s2 -B g2-b54s2 -Seed 2 -Resume`. Fertig, wenn
+    `evaluations/artifacts/towers_a1_t4_s2_plate_points.json` liegt. Auswertung: `... t4 g2-b54`. Zu lesen ist
+    ausser dem Urteil die Differenz gegen g2-b53 (-5,67), g2-b55 (-3,31), g2-b57 (-4,97), ungepaart, als Differenz
+    der Arena-Margins (Tuerme-Prereg par.10, "REIHENFOLGE").
+  - **Schritt 2, Arena A1 gegen ohne A1 (g2-b53 gegen g2-b38 Epoche 2, Tag t5): BRAUCHT BAU.** Registriert in
+    `PREREG_entity_round_result_heads.md` par.1b. `entity_g2_towers_a1_arena.ps1` verlangt fuer jede Seite Bloecke
+    bzw. das gemeinsame Netz; eine Tuerme-Seite OHNE Bloecke nimmt sie nicht an. Vorbild fuer eine solche Seite sind
+    die Wert-Tausch-Arenen (`value_swap_w4_*`, `value_swap_w5_*`); deren Kette ist vor dem Bau zu suchen (ungeprueft,
+    ob sie die Seite mit Bloecken annimmt). Nach dem Bau: Trockenlauf, dann beide Seeds, Auswertung mit
+    `--base g2-b38` (das Muster der Dateinamen im Skript ist dann zu pruefen).
+  - **Schritt 3, g2-b44 (offene Basis, Urform): BRAUCHT NUTZER-ENTSCHEID und kleinen Bau.** Offen ist die
+    Lernrate (Tuerme-Prereg par.5c, "GRUNDFORM UMGESTELLT"). Danach: `entity_g2_value_arms.ps1 -Arm b44a|b44b`
+    kennt eine Lernraten-Stufe fuer b44 nicht (nachziehen), `-DryRun` lesen, dann `-Step train`, dann `-Step eval`.
+    Entscheidungsmetrik offline: Brier R3-R5 zeilengewichtet UND `policy_val_loss`, beide gepaart gegen
+    g2-b35sN `_p2row`; schlechtere Policy heisst "traegt nicht". UNGEPRUEFT: ein echter Start mit offener Basis und
+    warmem 512er Kopf. Die Arena fuer g2-b44 ist NICHT registriert (vorher A1 fuer den Stand, Kennung vergeben).
+  - **Schritt 4, g2-b63 / g2-b64 (lambda 1,0): BRAUCHT BAU.** Rezeptklasse fehlt; vor dem Lauf nachlesen, ob lambda
+    im Cache-Schluessel steht (Tuerme-Prereg par.5c, "Zusatz zu g2-b44").
+  - **Schritt 5, g2-b45; Schritt 6, Hilfskoepfe g2-b59 bis g2-b61; Schritt 7, g2-b49 / g2-b62: BRAUCHEN BAU bzw.
+    NUTZER-ENTSCHEID** (Verlustgewichte, Lesung der vierten Zielquelle; siehe "Offen beim Nutzer").
+  - **Ohne Rueckfrage laeuft also nur Schritt 1.** Schritt 2 ist ein reiner Bau ohne offenen Entscheid und damit
+    der naechste Auftrag, den ein Agent allein abschliessen kann.
 - **Offen beim Nutzer:** g2-b56 streichen oder zurueckstellen; Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
