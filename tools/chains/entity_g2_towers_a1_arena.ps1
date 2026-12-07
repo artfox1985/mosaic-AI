@@ -33,6 +33,16 @@ foreach ($v in @($A, $B)) {
     if (-not ($v -match "s$($Seed)$")) { Write-Host "WARNUNG: $v endet nicht auf s$Seed (-Seed dient nur Dateinamen und Anzeige)" }
     $onnx = "models/alphazero_$($v)_leafeu.onnx"
     $parity = "evaluations/artifacts/towers_parity_$($v)_leafeu.json"
+    # Gegner kann das gemeinsame Netz sein (par.10: g2-b28sN, g2-b25 Epoche 2 plus A1): kein Tuerme-Export, also keine
+    # Quellen-Datei; seine native Paritaet liegt als entity_native_margin_parity_<Version>.json (Werkzeug der g1-Linie).
+    $singleParity = "evaluations/artifacts/entity_native_margin_parity_$($v).json"
+    if (-not (Test-Path "$onnx.sources.json") -and (Test-Path $singleParity)) {
+        foreach ($f in @($onnx, "models/$v.spec.json")) { if (-not (Test-Path $f)) { throw "fehlt: $f" } }
+        $parSingle = Get-Content $singleParity -Raw -Encoding utf8 | ConvertFrom-Json
+        if (-not $parSingle.bestanden) { throw "$($singleParity): Paritaet nicht bestanden" }
+        Write-Host "$v ist ein gemeinsames Netz (keine Tuerme-Quellen): Paritaet aus $singleParity"
+        continue
+    }
     foreach ($f in @($onnx, "$onnx.sources.json", "models/$v.spec.json", $parity)) {
         if (-not (Test-Path $f)) { throw "fehlt: $f (erst tools/chains/entity_g2_towers_a1.ps1)" }
     }
