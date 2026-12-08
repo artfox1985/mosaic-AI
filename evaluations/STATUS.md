@@ -25,6 +25,12 @@ CPU-Platz neben dem Training ist frei; die Subsitzung w7 kompiliert und testet i
 **IM BAU (Subagent, eigener Worktree, nicht im Hauptordner):** warmer Start fuer den parametrischen Wertkopf
 (Nutzer 2026-12-07: *"dann lass es bauen fuer den warmstart"*); Kennung und Registrierung stehen aus.
 
+**FERTIG (2026-12-08, Zweitmaschine): Arena t7, g2-b68 (Urform, Basis OFFEN, A1) gegen g2-b28: OFFEN bei +0,87
+Punkten Margin je Partie (SE 0,72, z +1,21, 80 Bloecke; Seed 1 +0,66, Seed 2 +1,09).** Erster Tuerme-Stand, der
+gegen g2-b28 nicht verliert; gegen t6 (Basis eingefroren, -1,52) sind das +2,39 Punkte (Herleitung, ungepaart,
+z rund 2,5). K8a trennt die zwei Staende nicht (0,53 / 0,48 gegen 0,51 / 0,50). Tuerme-Prereg par.10,
+"ERGEBNIS t7".
+
 **NUTZER-ENTSCHEIDE 2026-12-08 (Nacht):** g2-b45 laeuft auf der URFORM (Klasse `phase2_b45` = g2-b65 plus
 Wert-Block; Tuerme-Prereg par.5c), als naechster Auftrag der zweiten Maschine nach g2-b68 / t7
 (`tools/chains/entity_g2_b45_remote.md`, nur Training und Val-Auswertung). Hilfskopf-Gewichte: gelernt nach
@@ -146,11 +152,11 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
   danach A1 und Arenen t6 / t7 gegen g2-b28 als g2-b67 / g2-b68, Tuerme-Prereg par.10 "URFORM-STAENDE NACH A1"), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
   **t6 FERTIG (Zweitmaschine, Gleichheitspruefung GLEICH): g2-b67 VERLIERT gegen g2-b28, gepoolt -1,52 Punkte
   Margin, z -2,44, 80 Bloecke; Rueckstand bei vertikalen Punkten und Spezialfeldern (Tuerme-Prereg par.10,
-  "ERGEBNIS t6").** A1 zu g2-b67 und t6 werden auf der Hauptmaschine NICHT wiederholt; offen ist g2-b68 / t7.
+  "ERGEBNIS t6").** A1 zu g2-b67 und t6 werden auf der Hauptmaschine NICHT wiederholt; g2-b68 / t7 ist FERTIG (Abschnitt 0 oben).
   g2-b68 sitzt auf Stufe a (Brier R3-R5 im Mittel 0,16353 gegen 0,16470, Quellen `g2-b44as1_ep2` / `g2-b44as2_ep1`);
   Trainingskette g2-b44 / g2-b65 FERTIG (22:50). Offline am besten Stand gegen g2-b65: Brier R3-R5 a -0,0015, b -0,0004
   (besser), `policy_val_loss` a +0,054 / +0,018, b +0,006 (schlechter), Punktwerte ohne KI (Tuerme-Prereg par.10).
-  A1, K8a und t7 sind fuer die Zweitmaschine angewiesen (`tools/chains/entity_g2_b68_remote.md`), noch nicht gestartet.
+  A1, K8a und t7 sind auf der Zweitmaschine gelaufen (`tools/chains/entity_g2_b68_report.md`), Ergebnis in Abschnitt 0 oben.
   g2-b62 bleibt im Plan (Nutzer 2026-12-07 *"Ja, bleibt"*, `PREREG_entity_round_result_heads.md` par.9.1).
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie

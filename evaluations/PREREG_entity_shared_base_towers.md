@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; alle vier Aeste auf 128 kalt VERLIEREN mit A1 gegen g2-b28 (par.10: g2-b55 -3,31, g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95); Urform mit 1,5e-05 und A1 (g2-b67, t6) VERLIERT ebenfalls (-1,52, z -2,44); g2-b56 zurueckgestellt; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; alle vier Aeste auf 128 kalt VERLIEREN mit A1 gegen g2-b28 (par.10: g2-b55 -3,31, g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95); Urform mit 1,5e-05 und A1 (g2-b67, t6) VERLIERT ebenfalls (-1,52, z -2,44); mit offener Basis (g2-b68, t7) OFFEN bei +0,87 (z +1,21), erster Stand ohne Niederlage; g2-b56 zurueckgestellt; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1584,6 +1584,53 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     Epoche 2, nicht in Epoche 1 (Epoche 1 0,16601 / 0,16539). **Maschinenvergleich:** g2-b65 der Zweitmaschine
     hat am selben Stand 0,16479 / 0,16530 (Angabe der Verbindungssitzung), hier 0,16480 / 0,16534; die beiden
     Laeufe desselben Arms liegen 0,00001 bis 0,00004 auseinander.
+  - **ERGEBNIS t7 (2026-12-08, gerechnet auf der ZWEITMASCHINE): g2-b68 gegen g2-b28 OFFEN, Vorzeichen positiv.**
+    Auswertung `tools/probes/towers_arena_block_summary.py t7 g2-b68` auf der Hauptmaschine, Artefakte
+    `evaluations/artifacts/towers_a1_t7_s{1,2}_*`, Bericht der Zweitmaschine
+    `tools/chains/entity_g2_b68_report.md`. Margin je Partie B minus A, Grundmenge Arena-Partien, Einheit Punkte,
+    SE ueber Bloecke zu 5 Paaren:
+
+    | Seed | n | Margin | SE | z | Punkte A : B |
+    | --- | --- | --- | --- | --- | --- |
+    | 1 | 200 Paare, 40 Bloecke | +0,66 | 0,87 | +0,75 | 56,97 : 57,63 |
+    | 2 | 200 Paare, 40 Bloecke | +1,09 | 1,16 | +0,94 | 56,23 : 57,32 |
+    | gepoolt | 80 Bloecke | **+0,87** | 0,72 | **+1,21** | |
+
+    - **Lesung:** die Schwelle z >= 2 ist nicht erreicht, g2-b68 TRAEGT nicht nachweisbar; es ist aber der erste
+      Tuerme-Stand der Reihe, der gegen g2-b28 nicht verliert (gepoolt bisher: g2-b41 -2,00, g2-b55 -3,31,
+      g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95, g2-b67 -1,52; Zahlen aus dem Kopf dieser Datei). **Offene Basis im Spiel (HERLEITUNG, ungepaart):** t7 minus t6 = +0,87 - (-1,52) =
+      +2,39 Punkte; mit den zwei gepoolten SE (0,72 und 0,62) als unabhaengig gerechnet SE 0,95, z rund 2,5.
+      Beide Arenen liefen auf derselben Maschine gegen denselben Gegner mit denselben Seeds, ein direktes Duell
+      g2-b68 gegen g2-b67 gibt es nicht. Die Offline-Lesung oben (Wert leicht besser, Policy schlechter) hat das
+      Spielergebnis NICHT vorhergesagt: die Sorge "Policy schlechter, traegt nicht" (par.10, Zusatz zur
+      Entscheidungsmetrik von g2-b44) ist im Spiel nicht eingetreten.
+    - **Stand und A1:** Quellen `g2-b44as1_ep2` und `g2-b44as2_ep1` (Feld `checkpoint` der Artefakte
+      `round_block_posttrain_g2-b68s{1,2}.json`, Angabe der Verbindungssitzung); Paritaet bestanden, nativ in
+      Ordnung, Wert-Fusion 512 (`towers_parity_g2-b68s{1,2}_leafeu.json`, hier nachgelesen); Specs g2-b68sN
+      bytegleich g2-b28sN (Angabe der Verbindungssitzung). Fruehstopp je Block (Brier Block minus Haupt,
+      Val-Pruefhaelfte, n 28.520 bis 33.715 Zeilen je Runde): signifikant nur R1, beide Seeds (-0,00141 und
+      -0,00129); Angabe der Verbindungssitzung, nicht nachgelesen.
+    - **Je Runde (Netto, B minus A):** Seed 1 R1 -0,12, R2 -0,17, R3 -0,33, R4 +0,53, R5 +0,87 (z +1,43); Seed 2
+      R1 -0,26 (z -1,78), R2 +0,26, R3 +0,25, R4 +0,23, R5 +0,93 (z +1,77). R5 positiv in beiden Seeds, einzeln
+      nicht signifikant; R1 negativ in beiden Seeds.
+    - **Standard-Kennzahlen (Seed 1 / Seed 2, B minus A bzw. A : B):** horizontale Punkte -0,17 / +1,44 (z +3,34);
+      vertikale Punkte -0,42 / -0,07; Spezialpunkte -0,12 / -0,03; Strafleisten-Posten -0,22 / +0,42; volle Spalten
+      0,99 : 0,96 / 1,03 : 0,99; Spalten >= 4 2,31 : 2,32 / 2,31 : 2,37; Spalten >= 3 3,38 : 3,40 / 3,23 : 3,35;
+      maximale Spaltenhoehe 5,70 : 5,68 / 5,70 : 5,65; volle Zeilen 0,12 : 0,12 / 0,10 : 0,11; Zeilenfuellung
+      18,21 : 18,09 / 17,93 : 18,26; Spezialfelder belegt 1,50 : 1,36 / 1,40 : 1,38; Strafleiste gesamt
+      8,97 : 8,76 / 8,70 : 9,12; Plattenpunkte A minus B +0,12 [-0,59; +0,83] / +0,32 [-0,44; +1,07]. Der
+      Spalten-Rueckstand von t6 (volle Spalten 1,02 : 0,85) ist weg. Punkte je Kriterium: Artefakte `*_plate_points*`,
+      hier nicht einzeln gelesen.
+    - **K8a vorab (n 500 Stellungen je Seed, 100 je Runde, Einheit Anteil anderer Zug):** gesamt 0,532 / 0,476,
+      Rauschboden A gegen A 0,200 / 0,168 (Angabe der Verbindungssitzung; R1 am Artefakt nachgelesen: 0,54 gegen
+      0,27 und 0,43 gegen 0,16). Praktisch gleich t6 (0,514 / 0,500): K8a trennt die zwei Staende NICHT, die Arena
+      trennt sie um +2,39. Das ist ein weiterer Punkt fuer die Validierung der Kennzahl
+      (`PREREG_entity_value_metric_validation.md`).
+    - **Laufzeit:** Arena 3.174,5 / 3.270,0 s, 14 Threads, 7,94 / 8,17 s je Partie; K8a 731,9 / 711,8 s; exklusiv
+      laut Bericht. Das Feld `gebremst` der K8a-Artefakte von t6 und t7 ist FALSCH true: die Sonde setzt es auf
+      `bool(args.nebenlast)` (`tools/probes/value_tower_move_divergence.py:570`), jeder nicht leere Text ergibt
+      true, auch "keine". Ebenso veraltet: `tools/export_towers_onnx.py:239` traegt fest "native Inferenz nicht
+      anwendbar" in die `.sources.json`. Beides nicht korrigiert.
   - **Reihenfolge und Last:** nach der Trainingskette (A1 und Training zugleich sprengen den Speicher). A1 fuer
     g2-b67 beider Seeds, Arena t6, dann A1 fuer g2-b68, Arena t7. Immer nur EINE CPU-Arena zugleich; die
     Kalibrierungs-Arena w7 (eigene Sitzung) reiht sich dazwischen ein. Kosten aus `docs/measured_runtimes.md` laut
