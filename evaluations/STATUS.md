@@ -48,6 +48,15 @@ exklusiv gemessen und VERWORFEN (K 1: 18,98 s je Partie, K 2: 25,53 s, je 40 Par
 `PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Das Buendeln der Blattanfragen ueber Partien ist GESCHLOSSEN (Nutzer 2026-12-08; Inferenz-Anteil 0,88,
 aber ein Sammel-Faden waere langsamer als fuenf gleichzeitige Partien, par.7).
 
+**RICHTUNGSWECHSEL 2026-12-08 (Nutzer): ALLE TUERME-AESTE ZURUECKGESTELLT, g3 wird mit dem gemeinsamen Netz
+geplant** (Tuerme-Prereg par.13; betrifft g2-b45 / g2-b71 / t8, g2-b44b, g2-b46, g2-b49, g2-b56, g2-b63 / g2-b64,
+Hilfskoepfe g2-b59 bis g2-b61; die Anweisung `tools/chains/entity_g2_b71_remote.md` ist zurueckgezogen). Weiter
+laeuft das Nachtrainieren der Rundenbloecke mit seinen Derivaten am GEMEINSAMEN Netz
+(`PREREG_entity_round_result_heads.md` par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel (mu 0,5 / 0,8),
+g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
+`tools/chains/entity_g2_block_arms_remote.md`. Offen beim Nutzer: Lehrer und mu von g2-b73 / g2-b74. Der Absatz
+darunter zu g2-b45 ist damit UEBERHOLT, soweit er A1 und Arena t8 ankuendigt.
+
 **g2-b45 TRAINIERT, A1 UND ARENA t8 ANGEWIESEN (2026-12-08):** laut Bericht der zweiten Maschine liegt g2-b45
 offline auf beiden Seeds hinter dem Bezug g2-b65 (Brier R3 bis R5 0,16605 / 0,16555 gegen 0,16479 / 0,16530, Angabe
 des Berichts `tools/chains/entity_g2_b45_report.md`). Naechster Auftrag der zweiten Maschine: A1 als g2-b71sN, K8a,
@@ -73,7 +82,7 @@ par.5c, "GEBAUT 2026-12-07".
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
 fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
-greppen (naechste freie g2-b72; Arena-Tag t9; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
+greppen (naechste freie g2-b78; Arena-Tag t15; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
 parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 
 **Offene Nutzer-Entscheide:** ob die weichen Ziele als geschlossen gelten

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: Arm g2-b62 (par.3) und Zielquelle d (par.4) registriert, nicht gebaut; g2-b62 bleibt im Plan (Nutzer 2026-12-07, par.9.1). Arena t5: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, par.9.1). Naht par.5, offene Festlegungen par.6. -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je gegen g2-b28; nichts gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). Offene Festlegungen par.6. -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -232,3 +232,56 @@ Partie B minus A, SE und z auf Block-Ebene.
 - **ENTSCHIEDEN (Nutzer 2026-12-07):** auf die Frage "Bleibt g2-b62 (Rundenergebnis-Ziel) damit im Plan?" die
   Antwort *"Ja, bleibt"*. g2-b62 bleibt an seiner Stelle in der registrierten Reihenfolge (Tuerme-Prereg par.10,
   Schritt 7, zusammen mit g2-b49); am Stand "ENTWURF, nicht gebaut" aendert das nichts.
+
+## par.10 Programm: Rundenkopf-Derivate am GEMEINSAMEN Netz (registriert 2026-12-08, VOR Bau und Lauf)
+
+- **Nutzer 2026-12-08:** *"ich denk das nachtrainieren der rundenkoepfe ist ein guter weg (mit all den derivaten)"*,
+  zur zu kurzen Liste des Koordinators *"wir haben ein paar mehr derivate fuer die rundenkoepfe. die verschwinden
+  nicht einfach"*, dann *"ja pruef das und registrier es und stell alle zwei tuerme aeste zurueck. gib mir dann auch
+  gleich eine auftragskette fuer die zweitmaschine"*. Die Tuerme-Aeste sind zurueckgestellt
+  (`PREREG_entity_shared_base_towers.md` par.13); die Tuerme-Fassung von g2-b62 ebenso.
+- **Grundform:** das gemeinsame Netz g2-b25sN Epoche 2, dieselbe Basis wie g2-b28sN. Jeder Arm ist A1 wie bei
+  g2-b28 (`tools/chains/entity_g2_b28_remote.ps1:36`: Rezept `models/entity_g2_b25.recipe.json`, Klasse `base`,
+  4 Epochen, Lernrate des Rezepts, kein `--train-manifest`, kein `--seed`) plus genau der Schalter des Derivats. Der
+  Stand unterscheidet sich von g2-b28sN damit NUR in den Rundenbloecken R1 bis R4; Hauptkopf, Rumpf und Policy sind
+  dieselben.
+- **Bestand, auf dem das steht (alles an Tuerme-Staenden auf 128 kalt gemessen, Tuerme-Prereg par.10):** freie
+  Logits mit hartem Ziel g2-b53 -5,67 gegen g2-b28; parametrisch `logistic` g2-b55 -3,31, gegen den Bezug gleicher
+  Lernrate g2-b54 +3,64 (z +3,6, Differenz zweier Arenen); weiches Form-Ziel g2-b57 -4,97; `logistic2` g2-b56 ohne
+  Lauf zurueckgestellt. Am gemeinsamen Netz ist bisher nur die Grundform gemessen (g2-b28 selbst).
+- **Arme (je 2 Seeds; g2-b72 bis g2-b77 und t9 bis t14 vor der Vergabe gegriffen, ohne Treffer; naechste freie
+  g2-b78, Tag t15):**
+
+  | Kennung | Derivat | Schalter von `round_block_probe.py` | Tag | Bau |
+  | --- | --- | --- | --- | --- |
+  | g2-b72 | weiches Form-Ziel je Block, freie Logits | `--block-target soft_form --block-form-sigma-by-round 5.10,4.91,4.51,3.73` | t9 | keiner |
+  | g2-b73 | Lehrer-Ziel der Folgerunde, mu 0,5 | `--block-target teacher_next_round --block-form-teacher models/alphazero_g2-b28sN.pth --block-form-teacher-mu 0.5 --block-form-teacher-output round_blocks` | t10 | keiner |
+  | g2-b74 | dasselbe, mu 0,8 | wie g2-b73 mit `0.8` | t11 | keiner |
+  | g2-b75 | parametrischer Kopf `logistic` je Block | `--block-head logistic` | t12 | Export und Paritaet |
+  | g2-b76 | parametrischer Kopf `logistic2` je Block | `--block-head logistic2` | t13 | Export und Paritaet |
+  | g2-b77 | weiches Ziel plus `logistic` | beide Schalter | t14 | Export und Paritaet |
+
+  Die vierte Zielquelle `d` (par.4) bekommt keine Kennung, solange sie nicht gebaut ist.
+- **Festlegungen, und woher sie kommen:** die Breiten des weichen Ziels sind die ersten vier Werte von
+  `margin_form_sigma_by_round` aus `models/entity_g2_b52.recipe.json:47` (Bauform von g2-b52 / g2-b57). Lehrer und
+  mu von g2-b73 / g2-b74 sind VORSCHLAG des Koordinators und vor dem Lauf vom Nutzer zu bestaetigen (par.6): Lehrer
+  g2-b28sN mit Ausgang Rundenbloecke (Ausgang entschieden am 2026-12-08, par.6), mu 0,5 und 0,8 wie bei g2-b49
+  vorgesehen. Der Lehrer hat denselben Rumpf wie der Schueler.
+- **Entscheidungsmetrik (vor dem Lauf):** Arena wie Tuerme-Prereg par.10, Seite A = g2-b28sN, Seite B = Kandidat,
+  je Seed 200 Paare fester Laenge @400, Blockgroesse 5, nativ, `sequential`, Spec von g2-b28sN auf beiden Seiten;
+  gepoolte Margin B minus A ueber 80 Bloecke, z >= 2 traegt, z <= -2 verliert; je Runde gelesen, mit den sechs
+  Standard-Kennzahlen. Offline dazu `slope_p` / `slope_eu` und Brier je Runde gegen g2-b28sN auf dem Tessa-Val-Satz
+  (Kriterium "robust", `PREREG_entity_value_metric_validation.md` par.7d). Ein Arm, der traegt, wird Grundform fuer
+  die Kombinationen; g2-b77 laeuft nur, wenn g2-b72 oder g2-b75 nicht verliert.
+- **Ausfuehrbarkeit (Code gelesen 2026-12-08, Subagent, tragende Stellen vom Koordinator nachgelesen; KEIN Lauf):**
+  A1-Training, native Inferenz und Arena-Kette tragen das gemeinsame Netz ohne Umbau (die Arena-Kette hat dafuer
+  einen eigenen Zweig, `tools/chains/entity_g2_towers_a1_arena.ps1:52-60`). `export_onnx.py` kennt die parametrischen
+  Bloecke NICHT (kein Treffer fuer `round_block`), `tools/probes/entity_native_margin_parity.py` ebenso (Angabe des
+  Subagenten, Zeile 115); g2-b75 bis g2-b77 brauchen deshalb einen kleinen Umbau beider Werkzeuge (Schaetzung des
+  Subagenten: rund 25 Zeilen, nur Python, kein Wheel). UNGEPRUEFT: ein echter Lauf mit Lehrer-Ziel, und ein ONNX
+  des gemeinsamen Netzes mit parametrischen Bloecken durch die native Inferenz.
+- **Kette und Anweisung:** `tools/chains/entity_g2_single_net_block_arm.ps1` (A1, Export, Paritaet, Spec),
+  `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74).
+- **Schon gemessen und deshalb NICHT Teil des Programms** (`PREREG_entity_value_target.md` par.10.29 bis 10.31):
+  weniger Stellungen je Partie (q = 1/4 und 1/16, auch je Runde gestaffelt) und die lambda-Mischung; q = 1/4 und
+  lambda 0,3 stehen im Rezept von g2-b25.

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: nichts gelaufen. Registriert: drei Arme ausgehend von g2-b53, nach A1 g2-b59 (beide an der Basis), g2-b60 (beide am Wert-Turm, nicht gebaut), g2-b61 (keine), Arena gegen g2-b28 (par.2, par.3); Verlustgewichte entschieden: gelernt nach Kendall (Nutzer 2026-12-08, par.4); Reihenfolge: erst nach g2-b44 und g2-b45 (par.5). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: ZURUECKGESTELLT mit allen Tuerme-Aesten (Nutzer 2026-12-08, par.6; Tuerme-Prereg par.13). Nichts gelaufen. Registriert waren drei Arme ausgehend von g2-b53, nach A1 g2-b59, g2-b60 (nicht gebaut), g2-b61 (par.2, par.3); Verlustgewichte: gelernt nach Kendall (par.4). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` am Tuerme-Netz
 
 ## par.0 Herkunft und Abgrenzung
@@ -97,3 +97,7 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
 ## par.6 Ergebnisse
 
 Keine.
+
+**ZURUECKGESTELLT (Nutzer 2026-12-08: *"stell alle zwei tuerme aeste zurueck"*).** Die Arme g2-b59 bis g2-b61
+laufen nicht; Begruendung und Umfang in `PREREG_entity_shared_base_towers.md` par.13. Nichts gestrichen, nichts
+geloescht.

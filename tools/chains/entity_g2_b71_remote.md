@@ -1,5 +1,9 @@
 # Arbeitsanweisung: A1 als g2-b71 (beide Seeds), K8a und Arena t8 auf der zweiten Maschine
 
+**ZURUECKGEZOGEN am 2026-12-08 (Nutzer: alle Tuerme-Aeste zurueckgestellt,
+`evaluations/PREREG_entity_shared_base_towers.md` par.13). NICHT ausfuehren.** Der Text bleibt als Vorlage fuer eine
+spaetere Wiederaufnahme stehen.
+
 Auftrag der Hauptsitzung vom 2026-12-08 (Nutzer: *"schau sie dir an und schreib dann die anweisung fuer a1 und
 arena"*). g2-b45 (Urform mit eigenem Wert-Rumpfblock, Basis eingefroren) ist von dir trainiert und berichtet
 (`tools/chains/entity_g2_b45_report.md`). Jetzt wird daraus per A1 g2-b71sN; danach K8a und die Arena t8 gegen

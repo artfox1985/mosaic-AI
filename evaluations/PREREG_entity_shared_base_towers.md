@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; alle vier Aeste auf 128 kalt VERLIEREN mit A1 gegen g2-b28 (par.10: g2-b55 -3,31, g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95); Urform mit 1,5e-05 und A1 (g2-b67, t6) VERLIERT ebenfalls (-1,52, z -2,44); mit offener Basis (g2-b68, t7) OFFEN bei +0,87 (z +1,21), erster Stand ohne Niederlage; g2-b56 zurueckgestellt; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: ALLE AESTE ZURUECKGESTELLT (Nutzer 2026-12-08, par.13): kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28. Policy-Turm offline besser, Wert-Turm nicht (par.3, par.5); mit A1 verlieren alle Staende auf eingefrorener Basis (g2-b41 -2,00, g2-b67 -1,52, 128 kalt -3,31 bis -6,95; par.10), nur die offene Basis g2-b68 steht OFFEN bei +0,87 (z +1,21, t7). g2-b45 trainiert, offline hinter g2-b65, A1 und Arena t8 nicht gefahren (par.5c). Die Rundenkopf-Derivate laufen am gemeinsamen Netz weiter (`PREREG_entity_round_result_heads.md` par.10). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -1731,3 +1731,31 @@ eigene Prereg). Die Vorgeschichte (erste Fassung von g2-b12 und g2-b39, Bau, Ken
 Der Arm g2-b62, die vierte Zielquelle `d` und die Empfehlung zur Naht stehen seit dem 2026-12-06 in
 `PREREG_entity_round_result_heads.md` (Nutzer-Auftrag: eigene Prereg). Hier bleibt nur der Verweis; g2-b49
 (Form-Ziel des Hauptkopfs, Quellen `a` bis `c`) bleibt in par.5d.
+
+## par.13 ZURUECKSTELLUNG aller Tuerme-Aeste (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08, nach dem Kosten-Nutzen-Bericht einer Subsitzung und den Ergebnissen t7, w7 / w8 und g2-b45:
+*"so wie ich es seh haben die tuerme ihren auftrag nicht erfuellt und es ist auch nicht absehbar dass sie ihn
+erfuellen koennen. wir haben noch immer keine ahnung wie wir den value kopf in den griff bekommen. und dann kostet
+der turm im self play exorbitant mehr"*, dann *"ich denk das nachtrainieren der rundenkoepfe ist ein guter weg (mit
+all den derivaten)"* und als Auftrag: *"stell alle zwei tuerme aeste zurueck"*.
+
+- **Zurueckgestellt (nicht gestrichen, nichts geloescht):** g2-b45 samt A1 als g2-b71 und Arena t8 (par.5c; die
+  Anweisung `tools/chains/entity_g2_b71_remote.md` ist ZURUECKGEZOGEN, Kennung g2-b71 und Tag t8 bleiben vergeben),
+  g2-b44 Stufe b und jede Wiederholung von g2-b68 / t7, g2-b46, g2-b49 (Form-Ziel des Hauptkopfs, alle Quellen),
+  g2-b63 / g2-b64 (lambda 1,0), g2-b56 (schon vorher), der g3-Ast "weiches Ziel plus parametrischer Kopf" in seiner
+  Tuerme-Fassung, und die Hilfskopf-Arme g2-b59 bis g2-b61 (`PREREG_entity_tower_aux_heads.md`).
+- **Stand der Messungen, auf dem der Entscheid steht:** sechs Tuerme-Staende verlieren mit A1 gegen g2-b28
+  (par.10), g2-b68 mit offener Basis ist offen bei +0,87 (z +1,21, 80 Bloecke). Kosten: eine Arena-Partie mit einer
+  Tuerme-Seite ist 1,44- bis 1,49-mal so teuer wie mit zwei gemeinsamen Netzen (Angabe des Kosten-Nutzen-Berichts
+  aus `docs/measured_runtimes.md`, vom Koordinator nicht nachgerechnet); die Kosten im Self-Play sind NICHT
+  gemessen.
+- **Was weiterlaeuft, und wo:** die Derivate der Rundenbloecke (parametrischer Kopf, weiches Ziel, Lehrer-Ziel der
+  Folgerunde, vierte Zielquelle) am GEMEINSAMEN Netz, registriert in `PREREG_entity_round_result_heads.md` par.10.
+  Der Skalen-Befund aus w7 / w8 bleibt in `PREREG_entity_value_metric_validation.md`.
+- **g3 wird mit dem gemeinsamen Netz geplant** (Vorschlag des Koordinators: "die Tuerme als Architektur schliessen
+  und g3 mit dem Einzelnetz planen", dazu die Stauchungs-Arena am besten Stand von g2-b28 als naechste Messung;
+  Nutzer 2026-12-08: *"ja mach das"*). Der Wortlaut des Nutzers fuer die Aeste ist "zurueckstellen", nicht
+  "streichen"; so ist es hier eingetragen.
+- **Code und Werkzeuge der Tuerme bleiben im Baum** (Netz, Export, native Inferenz samt Wert-Block, Ketten). Eine
+  Wiederaufnahme braucht einen neuen Nutzer-Entscheid.
