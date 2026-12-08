@@ -171,7 +171,9 @@ Starts (Dateien `selfplay_g2-b28s1-arenaform_20261208_1008_*` und `_1014_*`, See
 die ersten 40 Dateien nach Name nahm (`files_used` im Artefakt: je 5 Dateien 1008 und 1014, 30 Dateien ab 1116).
 Das sind Partien desselben Netzes in derselben Arena-Form, aber nicht aus dem registrierten Lauf (par.4). Die
 Zahlen gelten damit fuer "400 Partien von g2-b28s1 in Arena-Form, davon 100 ausserhalb der registrierten Basis".
-Der volle Runde-1-Blick (par.5) schliesst diese Dateien per `--exclude` aus.
+Der volle Runde-1-Blick (par.5) schliesst diese Dateien per `--exclude` aus. Die 10 Dateien sind am 2026-12-08 mit
+Nutzer-Freigabe geloescht (samt den Kurzlauf-Dateien `*-leafcost_*`); par.6.2 ist damit nicht mehr nachrechenbar und
+durch par.6.7 abgeloest.
 
 ### par.6.3 Verschiebung statt Stauchung: Herkunft und Code-Pruefung (2026-12-08)
 

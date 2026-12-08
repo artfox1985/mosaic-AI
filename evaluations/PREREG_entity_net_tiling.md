@@ -289,6 +289,11 @@ plan das wir auf die zweitmaschine schieben"*.
   Trainings auf dem 415er-Stand an. Wiedervorlage: Einspielen, sobald der Nutzer es freigibt; davor die
   Konfliktrunde mit dem Bau der Kalibrierungs-Arena in `net_mcts.rs` (sechs benannte Stellen plus eine Zeile im
   Beispielprogramm).
+- **Fundstelle des Baus seit 2026-12-08:** die oben genannten Worktrees sind geloescht; der Code liegt in den
+  Zweigen `parked/net-tiling` (`1bd0620c`, S2 plus P2 zusammengefuehrt, 25 Dateien, Basis `7f0497bc`),
+  `parked/net-tiling-engine-part` (`da5947de`) und `parked/net-tiling-python-part` (`d0215f66`). Zweige und Hashes
+  geprueft (`git branch --list "parked/*"`), Inhalt nicht nachgelesen. Weiterarbeit nur in einem neuen Worktree aus
+  `parked/net-tiling`, nach Abgleich mit `main`.
 - **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
   par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
 - **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).

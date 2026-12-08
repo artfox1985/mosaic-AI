@@ -279,9 +279,14 @@ Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
   Epochenstand der Stufe 2, Export, Paritaet, Spec; UNGELAUFEN), Arenen t15 / t16. Vorbedingung drueben: der Klon
   enthaelt `01c7e0b5`, das Wheel bleibt `f93cfbe4` (ob Training, A1 und Paritaet des neuen Git-Stands mit diesem
   Wheel laufen, ist UNGEPRUEFT). Festlegungen des Koordinators dazu, VOR dem Lauf, Widerspruch des Nutzers moeglich:
-  - **WIDERSPROCHEN (Nutzer 2026-12-08: *"machen wir auch nicht"*): g2-b82s1_p laeuft NICHT von vorn.** Die
-    Anweisung `tools/chains/entity_g2_stage2_stage3_remote.md` ist angehalten; wie Seed 1 der Stufe 2 weitergeht,
-    ist beim Nutzer offen. Der folgende Punkt ist die ueberholte Festlegung.
+  - **NEUSTART VON g2-b82s1 NICHT FREIGEGEBEN (Nutzer 2026-12-08: *"ich hab den neustart weder hier noch auf der
+    zweitmaschine freigegeben"*; zuvor *"machen wir auch nicht"*).** Der folgende Punkt war eine Festlegung des
+    Koordinators ohne Nutzer-Bestaetigung. Die zweite Maschine hat sie trotzdem ausgefuehrt: laut
+    Verbindungssitzung laeuft g2-b82s1_p dort seit 22:54 von vorn (Epoche 3 um 23:13; aus Dateizeiten, nicht aus
+    dem Log). Zur Reihenfolge sagte der Nutzer *"stufe 2/3 und b07 laeuft schon in der kette. danach kommt b87s3"*;
+    das ist KEINE Freigabe des Neustarts. NACHTRAEGLICH HINGENOMMEN (Nutzer, uebermittelt von der
+    Verbindungssitzung: *"lass ihn durchlaufen."*): der Lauf laeuft weiter, die Kette bleibt wie in den Anweisungen. Zwei Zwischenvermerke des Koordinators ("angehalten" in Commit `be26f1cb`, danach "bestaetigt") waren
+    Fehllesungen.
   - **g2-b82s1_p laeuft drueben von vorn** (par.5 (b): "ein abgebrochener Stufe-2-Lauf startet von vorn"); der
     abgebrochene Lauf der Hauptmaschine (4 Epochen) wird damit nicht fortgesetzt und nicht ausgewertet. Seine Dateien
     bleiben liegen, bis der Nutzer sie pfadgenau zum Loeschen freigibt; vor dem Holen der neuen Staende gleichen

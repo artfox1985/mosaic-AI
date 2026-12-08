@@ -34,9 +34,10 @@ und 4 unten sind ERLEDIGT.
 
 **REIHENFOLGE DRUEBEN (Nutzer 2026-12-08: *"stufe 2/3 und b07 laeuft schon in der kette. danach kommt b87s3"*):**
 Stufe 2 / 3 mit t15 / t16, dann g2-b07, DANACH der dritte Seed von g2-b87. Auf der Hauptmaschine laeuft Stufe 2
-vorerst nicht (*"nur hier derweilen nicht"*). **OFFEN BEIM NUTZER: der Neustart von g2-b82s1 ist NICHT freigegeben
-(*"ich hab den neustart weder hier noch auf der zweitmaschine freigegeben"*), laeuft drueben aber seit 22:54 (laut
-Verbindungssitzung, aus Dateizeiten); er stand als unbestaetigte Festlegung des Koordinators in der Anweisung.** Den Klon drueben erst NACH Ende der laufenden Kette auf `be26f1cb`
+vorerst nicht (*"nur hier derweilen nicht"*). Der Neustart von g2-b82s1 drueben war NICHT freigegeben
+(*"ich hab den neustart weder hier noch auf der zweitmaschine freigegeben"*; er stand als unbestaetigte Festlegung
+des Koordinators in der Anweisung) und ist nachtraeglich hingenommen (Nutzer, uebermittelt von der
+Verbindungssitzung: *"lass ihn durchlaufen."*); er laeuft seit 22:54 (aus Dateizeiten). Den Klon drueben erst NACH Ende der laufenden Kette auf `be26f1cb`
 ziehen: der Commit aendert `entity_g2_towers_a1_arena.ps1`, das t15 / t16 benutzen.
 
 **BEREIT fuer die zweite Maschine (2026-12-08 nachts vorbereitet, hier NICHTS gelaufen, alles uncommittet; Nutzer:

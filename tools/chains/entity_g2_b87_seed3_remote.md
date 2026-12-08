@@ -17,11 +17,25 @@ Grundnetz g2-b25s3, Bestandsform g2-b28s3, neue Form g2-b87s3, dann Arena g2-b28
 
 ## 2. Vorbedingungen
 
-1. Der Klon enthaelt Commit `01c7e0b5` (Code von g2-b87). Falls nicht: `git fetch` aus der Freigabe, dann
-   `git merge --ff-only 01c7e0b5`. Kein `git pull`.
-2. Vier Dateien sind NACH diesem Commit geaendert und muessen in der Fassung der Hauptmaschine vorliegen. Nennt die
-   Hauptsitzung dazu einen Commit, per `git merge --ff-only <Commit>`; sonst die vier Dateien direkt aus der Freigabe
-   kopieren (gleiche relative Pfade):
+1. Git-Stand: der Klon braucht Commit `be26f1cb` (enthaelt `01c7e0b5`, den Code von g2-b87, und die vier Dateien
+   unter Punkt 2). Erst vorspulen, wenn die Kette davor (Stufe 2/3 und g2-b07, siehe Abschnitt 8) FERTIG ist:
+   `be26f1cb` aendert `tools/chains/entity_g2_towers_a1_arena.ps1`, das t15 und t16 benutzen, und einer laufenden
+   Kette werden ihre Dateien nicht unter ihr getauscht. Dann `git fetch` aus der Freigabe der Hauptmaschine (dasselbe
+   Laufwerk wie beim letzten Vorspulen, nur lesen) und gezielt vorspulen, kein `git pull`:
+
+   ```
+   git merge --ff-only be26f1cb
+   git rev-parse --short HEAD
+   ```
+
+   Erwartet `be26f1c`. Die drei lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
+   `models/entity_g2_generation.recipe.json`, `tools/checkpoint_val_eval.py`) beruehrt der Bereich
+   `0946d3cb..be26f1cb` nicht; sie bleiben stehen. Scheitert das Vorspulen: nichts zuruecksetzen, nichts stashen,
+   anhalten, melden. Wheel bleibt `f93cfbe4`, NICHT neu bauen. Der Engine-Code im Bereich betrifft nur die
+   Blatt-Stichprobe des Self-Plays (`MOSAIC_LEAF_SAMPLE_K`, Default aus); ob Training und A1 mit dem alten Wheel
+   laufen, ist trotzdem UNGEPRUEFT: faellt etwas auf, anhalten und melden.
+2. Diese vier Dateien sind NACH `01c7e0b5` geaendert und kommen mit `be26f1cb` (nur kopieren, falls das Vorspulen
+   nicht ging und der Nutzer das ausdruecklich so will; gleiche relative Pfade):
    - `tools/chains/entity_g2_b28_remote.ps1` (Seed 3, Schalter `-NoOffline`)
    - `tools/chains/entity_g2_b87.ps1` (Seed 3)
    - `tools/chains/entity_g2_towers_a1_arena.ps1` (Seed 3)
@@ -114,3 +128,10 @@ Zurueck an die Hauptmaschine (nur auf Nutzer-Anweisung, nur lesend geholt): der 
 `towers_a1_t18_s3_*`, `value_move_divergence_t18_s3.json`, `round_block_posttrain_g2-b28s3.json`,
 `round_block_posttrain_g2-b87s3*.json`, das Manifest von g2-b25s3, dazu `alphazero_g2-b28s3*` und
 `alphazero_g2-b87s3*` samt Specs.
+
+## 8. Danach
+
+Reihenfolge auf dieser Maschine (Nutzer 2026-12-08): erst `tools/chains/entity_g2_stage2_stage3_remote.md`, dann
+`tools/chains/entity_g2_b07_remote.md`, DANACH dieser Auftrag (beginnend mit dem Vorspulen aus Abschnitt 2.1).
+Nach dem Bericht dieses Auftrags: STOPP. Hinweis: die Kette `entity_g2_b87.ps1` lief auf dieser Maschine noch nie
+(Seed 1 und 2 entstanden auf der Hauptmaschine); erst `-DryRun`, dann der Lauf.

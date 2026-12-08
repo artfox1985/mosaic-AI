@@ -189,13 +189,12 @@ Das ist beabsichtigt (siehe Design-Dok): ein Haken, der bei jedem
 Fehlalarm eine Debatte erzwingt, wird irgendwann pauschal umgangen. Diese
 Haken sind ein Werkzeug gegen VERSEHEN, nicht gegen Absicht.
 
-## Python-Tests im pre-commit (seit 2026-09-06)
+## Python-Tests im pre-push (seit 2026-12-08)
 
-Nach dem Konventions-Check faehrt `pre-commit` `python -m unittest discover -s
-tools/tests -p "test_*.py"` (rund 0,3 s, rot blockiert). Dort liegen nur Tests
-ohne Wheel, Korpus oder Netz: `test_train_manifest_flags.py` (jedes argparse-Flag
-von train.py mit Verhaltenswirkung steht in `_cli_args`, Ausnahmen namentlich),
-`test_tiling_geometry_probe.py` (Reihen-Alter-Sonde, reine Logik),
-`test_spec_add_field.py`. Der Shell-Test `train_resume_pause_test.sh` (GPU,
-Minuten, Handstart) ist am 2026-09-20 entfallen -- seine Fixtures waren tot
-(`PREREG_code_cleanup_closeout.md` par.8f/8g).
+Bis 2026-12-08 liefen sie im `pre-commit` (damals "rund 0,3 s"). Gemessen am
+2026-12-08: 85 s fuer 1118 Tests (`python -X utf8 -m unittest discover -s
+tools/tests -p "test_*.py"`), zu viel fuer jeden Commit. Sie laufen jetzt im
+`pre-push`, vor dem Rechnerstruktur-Urteil und dem Engine-Test, und nur wenn der
+Push `tools/`, `engine/py/`, `train.py`, `config.py` oder `self_play.py` beruehrt
+(oder die Basis unbekannt ist); rot blockiert. Dort liegen nur Tests ohne Wheel,
+Korpus oder Netz.

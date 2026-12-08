@@ -95,3 +95,7 @@ gegen g2-b01sN, gepaart je Zustand, auf der Hauptmaschine.
 
 STOPP. Alles bleibt lokal liegen; geholt werden `models/alphazero_g2-b07s*`, `models/manifest_train_g2-b07s*`, die
 drei Listen `data/window_entity_g2_b07*.txt` und der Bericht. Kein weiterer Arm ohne neue Anweisung der Hauptsitzung.
+
+Nachtrag 2026-12-08 (Nutzer: Reihenfolge Stufe 2/3, g2-b07, dann g2-b87s3): nach dem Bericht von g2-b07 die
+Anweisung `tools/chains/entity_g2_b87_seed3_remote.md` aus der Freigabe der Hauptmaschine lesen und abarbeiten,
+beginnend mit dem Vorspulen auf `be26f1cb` (dort Abschnitt 2.1).
