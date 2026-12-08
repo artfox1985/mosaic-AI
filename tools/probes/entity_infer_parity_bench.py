@@ -75,6 +75,16 @@ def features_for(states: list[dict]) -> tuple[np.ndarray, dict]:
     return np.stack(rows), phases
 
 
+def onnx_flat_width(model: str) -> int:
+    """Breite des Flach-Eingangs `state` laut ONNX-Graph (ohne Gewichte zu laden)."""
+    import onnx
+    m = onnx.load(str(ROOT / model), load_external_data=False)
+    for i in m.graph.input:
+        if i.name == "state":
+            return int(i.type.tensor_type.shape.dim[1].dim_value)
+    raise SystemExit(f"ABBRUCH: {model} hat keinen Eingang 'state'")
+
+
 def ort_bench(model: str, feats: np.ndarray, n_planes_values: int, batch_sizes: list[int],
               min_seconds: float) -> dict:
     try:
@@ -116,14 +126,29 @@ def main() -> None:
     ap.add_argument("--per-file", type=int, default=12)
     ap.add_argument("--min-seconds", type=float, default=3.0)
     ap.add_argument("--out", default="evaluations/artifacts/entity_infer_parity_bench.json")
+    # 2026-12-08 (Buendel-Kurve des Tuerme-Netzes): Defaults sind der Bestand.
+    ap.add_argument("--batch-sizes", default="1,8,32",
+                    help="Batchgroessen der Durchsatzmessung, kommagetrennt")
+    ap.add_argument("--corpus-glob", default=CORPUS_GLOB,
+                    help="Korpus der Zustaende (Netze mit Chip-Gedaechtnis brauchen juengere Records)")
+    ap.add_argument("--skip-ort", action="store_true", help="ORT-CPU-Messung auslassen")
     args = ap.parse_args()
     t_wall = time.time()
     t_cpu = time.process_time()
-    batch_sizes = [1, 8, 32]
+    batch_sizes = [int(b) for b in args.batch_sizes.split(",") if b.strip()]
+    if not batch_sizes or min(batch_sizes) < 1:
+        raise SystemExit(f"ABBRUCH: --batch-sizes {args.batch_sizes!r} ungueltig")
 
     print(f"Zustaende sammeln ({args.n_states}) ...", flush=True)
-    states = collect_states(args.n_states, args.per_file)
+    states = collect_states(args.n_states, args.per_file, args.corpus_glob)
     feats, phases = features_for(states)
+    # 2026-12-08: Netze mit breiterem Flachvektor (Chip-Gedaechtnis, offene Rundenabrechnung) bekommen die
+    # Zusatzbloecke wie in tools/probes/towers_parity.py; Basisbreite = Bestand, dann unveraendert.
+    n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
+    input_size = onnx_flat_width(args.model)
+    if input_size != feats.shape[1] - n_planes_values:
+        from entity_native_margin_parity import widen_features
+        feats = widen_features(feats, states, n_planes_values, input_size)
     print(f"  {feats.shape[0]} Zustaende, Phasen {phases}, Zeilenbreite {feats.shape[1]}", flush=True)
 
     print("Paritaet und Durchsatz nativ/tract ...", flush=True)
@@ -141,14 +166,14 @@ def main() -> None:
               f"Faktor {p['native']['evals_per_s'] / p['tract']['evals_per_s']:.2f}", flush=True)
 
     print("ORT CPU ...", flush=True)
-    n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
-    ort_res = ort_bench(args.model, feats, n_planes_values, batch_sizes, args.min_seconds)
+    ort_res = ({"verfuegbar": False, "hinweis": "--skip-ort"} if args.skip_ort
+               else ort_bench(args.model, feats, n_planes_values, batch_sizes, args.min_seconds))
 
     wall = time.time() - t_wall
     out = {
         "auftrag": "PREREG_entity_search_generations.md par.10.12, eigene Entity-Inferenz",
         "modell": args.model,
-        "zustaende": {"n": int(feats.shape[0]), "grundmenge": f"Records aus {CORPUS_GLOB}, "
+        "zustaende": {"n": int(feats.shape[0]), "grundmenge": f"Records aus {args.corpus_glob}, "
                       f"hoechstens {args.per_file} je Datei, alle Phasen", "phasen": phases},
         "toleranz_abs": TOLERANCE,
         "paritaet": {"batch1_je_kopf": par, "batch32_max_abs": rust["parity_batch32_max_abs"],

@@ -45,9 +45,8 @@ Wheel neu gebaut und installiert, Anker-Drift GRUEN (1.763 Schritte,
 Lehrer-Form und ein echter g2-b45-Stand durch die native Inferenz (nur die Mini-Fixture). Der Netz-Tiling-Bau
 liegt weiter nur im Worktree. Arena-Wanduhr: `--parallel-blocks` ist
 exklusiv gemessen und VERWORFEN (K 1: 18,98 s je Partie, K 2: 25,53 s, je 40 Partien in der Bauform von w8 Seed 1;
-`PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Die zwei Sonden zum Buendeln der
-Blattanfragen sind gelaufen (`entity_infer_batch_curve_g2-b35s1_p2row_ep8.json`, `arena_inference_share_w8_s1.json`),
-ihre Auswertung steht aus.
+`PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Das Buendeln der Blattanfragen ueber Partien ist GESCHLOSSEN (Nutzer 2026-12-08; Inferenz-Anteil 0,88,
+aber ein Sammel-Faden waere langsamer als fuenf gleichzeitige Partien, par.7).
 
 **BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
 /mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
