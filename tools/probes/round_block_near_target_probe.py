@@ -3,8 +3,8 @@
 (Kontext evaluations/PREREG_entity_round_result_heads.md par.3, g2-b62/`teacher_next_round`).
 NUR Messinstrument: keine Partie wird gespielt, nur Vorwaertspaesse.
 
-Je Netz (Default g2-b28s1 = hartes Blockziel, g2-b73s1 = `teacher_next_round` mu 0,5 mit Lehrer
-g2-b28s1) und je Runde r = 1..4:
+Je Netz (`--nets`; Default je Seed siehe unten, erster Lauf 2026-12-08 mit g2-b28s1 = hartes
+Blockziel und g2-b73s1 = `teacher_next_round` mu 0,5 mit Lehrer g2-b28s1) und je Runde r = 1..4:
   * Grundmenge: Zeilen der Runde r aus den Partien der festen Dateiliste mit endlichem M*,
     Ausgang >= 0, Wertgewicht > 0 (Wuerfelphasen-Maske, wie `cache_mask` in
     tools/probes/round_block_probe.py) UND mit Lehrer-Quelle (erste Zeile der Runde r+1 derselben
@@ -36,17 +36,48 @@ g2-b28s1) und je Runde r = 1..4:
   * Runde 5 hat keinen Block (A1: vier Bloecke R1-R4, `margin_leaf_logits` liest in R5 den
     Hauptkopf) und keine Folgerunde: weggelassen.
 
-Daten: die Dateiliste wird EINMAL beim Start gezogen (sortiert) und ins Artefakt geschrieben;
-gelesen werden nur die ersten `--max-files`. Der Datensatz-Cache (`MosaicDataset`) liegt unter
-`--cache-dir` (Default data/leafsample/round_block_near_target), nie direkt in data/.
+Runde-1-Blick fuer mehrere Netze (2026-12-08, PREREG_entity_leaf_value_calibration.md par.5,
+PREREG_entity_round_result_heads.md par.11):
+  * `--seed N` setzt alle Defaults je Seed: Netze g2-b28sN (Referenz), g2-b74sN, g2-b87sN
+    (`models/alphazero_<arm>sN.pth`), Lehrer g2-b28sN (Ausgang Rundenbloecke, Quelle next_round,
+    wie im Bestand), Manifest `models/manifest_train_g2-b25sN_p_*.json` (genau eines), Muster
+    `selfplay_g2-b28sN-arenaform_*.pkl`, Stufe-1-Bloecke `models/round_margin_blocks_g2-b87sN_r.pth`.
+    Jeder Default ist einzeln ueberschreibbar (`--nets`, `--teacher`, ...).
+  * Stufe-1-Bloecke von g2-b87 (`round_block_forms.round_margin_checkpoint`, nur Bloecke, kein
+    Netz): darunter liegt das gemeinsame Netz, auf dem sie gelernt wurden (`base_checkpoint` im
+    Stufe-1-Checkpoint, per SHA256 geprueft in `round_block_forms.load_round_margin_blocks`;
+    Default; `--stage1-base` ueberschreibt, muss aber denselben SHA256 haben). Features =
+    `shared` des unveraenderten Vorwaertspasses (`round_block_probe.forward_features`), Verteilung
+    = `round_block_forms.round_margin_probs` (Softmax des Blocks der Runde, Klassen -b..b), in
+    float32 wie auf der Val-Haelfte des Trainings (dort `extract_features(..., torch.float32)`;
+    das Training selbst las float16-Features).
+  * Ziel der Stufe 1 = das Trainingsziel: Spalte 1 (`shift`) von
+    `margin_form_teacher.teacher_reference(ds, "next_round")` = s * round(m_now_j) - round(m_now_i),
+    j = erster Record der Runde r+1 derselben Partie, s = Vorzeichen am Spielerwechsel; also der
+    Rest der RUNDE ab der Zeile, Sicht des Spielers der Zeile, Einheit Punkte. Hier ungeklemmt
+    fuer Fehler und Steigung, auf -b..b geklemmt fuer NLL und PIT (wie
+    `round_block_forms.round_margin_targets`).
+  * Kennzahlen je Runde 1..4: E[X] gegen y (Steigung y auf E[X], Achsenabschnitt, mittlerer
+    Fehler E[X] - y, mittlerer Betragsfehler, MSE, konstante Prognose = Varianz von y, erklaerter
+    Anteil), NLL gegen die konstante Verteilung (empirische Randverteilung derselben Zeilen,
+    in-sample, also zugunsten der Konstanten), Kalibrierung ueber den randomisierten PIT
+    u = F(y-1) + V p(y), V ~ U(0, 1) mit festem Seed: Anteil u im zentralen 50- und 90-Prozent-
+    Bereich (bei kalibrierter Verteilung 0,50 und 0,90) plus PIT-Dezile. Intervalle 95 Prozent,
+    Bootstrap ueber Partien (dieselben Ziehungen wie fuer die Netze).
 
-Aufruf:
-    python -X utf8 -u tools/probes/round_block_near_target_probe.py --max-files 40 \\
-        --out evaluations/artifacts/round_block_near_target_g2-b28s1_games.json
+Daten: die Dateiliste wird EINMAL beim Start gezogen (sortiert), mit `--exclude` (fnmatch-Muster
+auf den Dateinamen, mehrfach) bereinigt und ins Artefakt geschrieben (vorhanden, ausgeschlossen,
+gelesen); gelesen werden alle bzw. die ersten `--max-files`. Der Datensatz-Cache (`MosaicDataset`)
+liegt unter `--cache-dir` (Default data/leafsample/round_block_near_target), nie direkt in data/.
+
+Aufruf (Seed 1, alle gueltigen Dateien; 1008/1014 = gestoppter Lauf mit anderem Seed-Bereich):
+    python -X utf8 -u tools/probes/round_block_near_target_probe.py --seed 1 \\
+        --exclude "*_20261208_1008_*" "*_20261208_1014_*"
 """
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import glob
 import json
 import os
@@ -62,9 +93,12 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_ROOT / "engine" / "py"))
 sys.path.insert(0, str(_ROOT / "tools"))
+sys.path.insert(0, str(_ROOT / "tools" / "probes"))
 
 N_BLOCKS = 4
 TARGETS = ("A", "B", "B_side", "C", "C_side")
+DEFAULT_ARMS = ("g2-b28", "g2-b74", "g2-b87")  # g2-b28 = Referenz
+PIT_SEED = 20261208
 
 
 def _f(v):
@@ -165,37 +199,194 @@ def forward_value_eu(model, ds, rows, device, batch_size, label):
     return veu, rflat, mnow, max_dev
 
 
+def select_files(all_files, exclude, max_files):
+    """(benutzt, ausgeschlossen): `exclude` = fnmatch-Muster auf den Dateinamen; danach die ersten
+    `max_files` (None = alle) in sortierter Reihenfolge."""
+    excluded = [f for f in all_files if any(fnmatch.fnmatch(os.path.basename(f), p) for p in exclude)]
+    kept = [f for f in all_files if f not in set(excluded)]
+    return (kept if max_files is None else kept[:max_files]), excluded
+
+
+def draw_weights(idx, n_blocks):
+    """Ziehungen [D, G] als Gewichte (wie oft Partie g in Ziehung d vorkommt); W @ Summen je Partie
+    = Summen je Ziehung, gleich `boot_moments` (m[:, idx].sum)."""
+    return np.stack([np.bincount(row, minlength=n_blocks) for row in idx]).astype(np.float64)
+
+
+def boot_mean(v, block, n_blocks, w):
+    """(Mittel, Intervall 95 Prozent) einer Zeilengroesse, Block = Partie."""
+    from round_seam_metric import ci95
+    v = np.asarray(v, dtype=np.float64)
+    s = np.bincount(block, weights=v, minlength=n_blocks)
+    c = np.bincount(block, minlength=n_blocks).astype(np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return _f(s.sum() / c.sum()), ci95((w @ s) / (w @ c))
+
+
+def forward_round_margin(base_model, heads, ds, rows, rounds_sel, y_idx, bound, device, batch_size, label):
+    """Stufe-1-Verteilung je Zeile, verdichtet: E[X], Streuung, NLL am geklemmten Ziel und
+    randomisierter PIT. `rounds_sel` (Runde 1..4 je Zeile, Cache) waehlt den Block; Kontrollen:
+    Breite von `shared`, Runde aus dem Flachvektor, NLL gegen `round_margin_metrics` (erster Batch)."""
+    import torch
+    from neural_net import unpack_planes_batch
+    from round_block_forms import round_margin_metrics, round_margin_probs
+    from round_block_probe import forward_features
+    m = int(rows.numel())
+    out = {k: np.empty(m, dtype=np.float64) for k in ("ex", "sd", "nll", "pit")}
+    rflat = np.empty(m, dtype=np.int64)
+    v_rand = np.random.default_rng(PIT_SEED).random(m)
+    vals = torch.arange(-bound, bound + 1, dtype=torch.float64, device=device).view(1, -1)
+    ce_check = None
+    width = None
+    t_local = time.time()
+    n_b = (m + batch_size - 1) // batch_size
+    base_model.eval()
+    with torch.no_grad():
+        for bi, a in enumerate(range(0, m, batch_size)):
+            idx = rows[a:a + batch_size]
+            batch = ds.get_batch(idx)
+            planes, states = batch[0], batch[1]
+            if ds.bitpacked:
+                planes = unpack_planes_batch(planes)
+            planes = planes.to(device).float()
+            states = states.to(device).float()
+            shared, _ = forward_features(base_model, planes, states)
+            width = int(shared.shape[-1])
+            j = slice(a, a + idx.numel())
+            r = torch.as_tensor(rounds_sel[j], device=device).long()
+            p = round_margin_probs(heads, shared.float(), r).double()
+            yi = torch.as_tensor(y_idx[j], device=device).long().view(-1, 1)
+            ex = (p * vals).sum(1)
+            sd = (p * (vals - ex.view(-1, 1)) ** 2).sum(1).clamp(min=0).sqrt()
+            py = p.gather(1, yi).view(-1)
+            below = p.cumsum(1).gather(1, yi).view(-1) - py
+            nll = -torch.log(py.clamp(min=1e-300))
+            pit = below + torch.as_tensor(v_rand[j], device=device) * py
+            if bi == 0:
+                ce_check = abs(round_margin_metrics(p, yi.view(-1), bound)["ce"] - float(nll.mean()))
+            out["ex"][j] = ex.cpu().numpy()
+            out["sd"][j] = sd.cpu().numpy()
+            out["nll"][j] = nll.cpu().numpy()
+            out["pit"][j] = pit.clamp(0.0, 1.0).cpu().numpy()
+            rflat[j] = base_model.round_from_flat(states).view(-1).long().cpu().numpy()
+            if (bi + 1) % 20 == 0 or bi + 1 == n_b:
+                print(f"   [{label}] Vorwaertspaesse {min(a + batch_size, m):,}/{m:,} Zeilen, "
+                      f"{time.time() - t_local:.0f} s", flush=True)
+    return out, rflat, width, ce_check
+
+
+def round_margin_stats(pred, y, y_idx, n_classes, block, n_blocks, idx, w):
+    """Kennzahlen der Stufe-1-Vorhersage einer Runde (Einheit Punkte), Block = Partie."""
+    from round_seam_metric import ci95
+    ex, nll, pit = pred["ex"], pred["nll"], pred["pit"]
+    n = int(y.size)
+    if n < 2:
+        return {"n_positions": n}
+    res = {"n_positions": n, "n_games": int(np.unique(block).size),
+           "mean_pred": _f(np.mean(ex)), "mean_target": _f(np.mean(y)),
+           "sd_target": _f(np.std(y)), "sd_pred_mean": _f(np.mean(pred["sd"])),
+           "frac_target_clamped": _f(np.mean((y_idx == 0) | (y_idx == n_classes - 1)))}
+    res["pair"] = pair_stats(ex, y, block, n_blocks, idx)
+    for key, v in (("bias_pred_minus_target", ex - y), ("mae", np.abs(ex - y)), ("nll", nll),
+                   ("pit_central50", (pit >= 0.25) & (pit <= 0.75)),
+                   ("pit_central90", (pit >= 0.05) & (pit <= 0.95))):
+        res[key], res[key + "_ci95"] = boot_mean(v, block, n_blocks, w)
+    # Konstante Verteilung: empirische Randverteilung derselben Zeilen (je Ziehung neu geschaetzt)
+    counts_g = np.zeros((n_blocks, n_classes), dtype=np.float64)
+    np.add.at(counts_g, (block, y_idx), 1.0)
+    nll_g = np.bincount(block, weights=nll, minlength=n_blocks)
+    n_g = np.bincount(block, minlength=n_blocks).astype(np.float64)
+
+    def const_nll(c):
+        tot = c.sum(axis=-1, keepdims=True)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = np.where(c > 0, c * np.log(c / tot), 0.0)
+        return -t.sum(axis=-1) / tot[..., 0]
+    c_point = float(const_nll(counts_g.sum(axis=0)))
+    c_draws = const_nll(w @ counts_g)
+    m_draws = (w @ nll_g) / (w @ n_g)
+    res["nll_constant_insample"] = _f(c_point)
+    res["nll_constant_insample_ci95"] = ci95(c_draws)
+    res["nll_gain_vs_constant"] = _f(c_point - res["nll"])
+    res["nll_gain_vs_constant_ci95"] = ci95(c_draws - m_draws)
+    hist, _ = np.histogram(pit, bins=10, range=(0.0, 1.0))
+    res["pit_deciles"] = [round(float(h) / n, 5) for h in hist]
+    return res
+
+
+def resolve_seed_defaults(args):
+    """Defaults je Seed (Modulkopf) in `args` eintragen; explizite Angaben bleiben."""
+    s = int(args.seed)
+    if not args.nets:
+        args.nets = [f"{a}s{s}=models/alphazero_{a}s{s}.pth" for a in DEFAULT_ARMS]
+    if args.teacher is None:
+        args.teacher = f"models/alphazero_g2-b28s{s}.pth"
+    if args.train_manifest is None:
+        found = sorted(glob.glob(str(_ROOT / "models" / f"manifest_train_g2-b25s{s}_p_*.json")))
+        if len(found) != 1:
+            raise SystemExit(f"Manifest g2-b25s{s}_p: {len(found)} Treffer, --train-manifest angeben")
+        args.train_manifest = rel(found[0])
+    if args.pattern is None:
+        args.pattern = f"selfplay_g2-b28s{s}-arenaform_*.pkl"
+    if args.stage1 is None and not args.no_stage1:
+        args.stage1 = f"models/round_margin_blocks_g2-b87s{s}_r.pth"
+    if args.no_stage1:
+        args.stage1 = None
+    if args.out is None:
+        args.out = f"evaluations/artifacts/round_block_near_target_g2-b28s{s}_r1view.json"
+    return args
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--nets", nargs="+",
-                    default=["g2-b28s1=models/alphazero_g2-b28s1.pth",
-                             "g2-b73s1=models/alphazero_g2-b73s1.pth"],
-                    help="<name>=<checkpoint>")
-    ap.add_argument("--teacher", default="models/alphazero_g2-b28s1.pth")
+    ap.add_argument("--seed", type=int, default=1,
+                    help="setzt die Defaults von --nets/--teacher/--train-manifest/--pattern/--stage1/--out")
+    ap.add_argument("--nets", nargs="+", default=None,
+                    help="<name>=<checkpoint>; Default g2-b28sN, g2-b74sN, g2-b87sN")
+    ap.add_argument("--teacher", default=None, help="Default models/alphazero_g2-b28sN.pth")
     ap.add_argument("--teacher-output", default="round_blocks", choices=["main", "round_blocks"])
     ap.add_argument("--mu", type=float, default=0.5)
-    ap.add_argument("--train-manifest", default="models/manifest_train_g2-b25s1_p_20261203_163844.json",
-                    help="Manifest des gemeinsamen Basistrainings (Umgebung, Zielvariante)")
-    ap.add_argument("--pattern", default="selfplay_g2-b28s1-arenaform_*.pkl")
-    ap.add_argument("--max-files", type=int, default=40)
+    ap.add_argument("--train-manifest", default=None,
+                    help="Manifest des gemeinsamen Basistrainings (Umgebung, Zielvariante); Default "
+                         "models/manifest_train_g2-b25sN_p_*.json")
+    ap.add_argument("--pattern", default=None, help="Default selfplay_g2-b28sN-arenaform_*.pkl")
+    ap.add_argument("--exclude", nargs="*", default=[],
+                    help="fnmatch-Muster auf den Dateinamen, die NICHT gelesen werden")
+    ap.add_argument("--max-files", type=int, default=None, help="Default alle (nach --exclude)")
+    ap.add_argument("--stage1", default=None,
+                    help="Stufe-1-Bloecke (round_margin_checkpoint); Default "
+                         "models/round_margin_blocks_g2-b87sN_r.pth")
+    ap.add_argument("--stage1-base", default=None,
+                    help="gemeinsames Netz unter den Stufe-1-Bloecken; Default base_checkpoint des "
+                         "Stufe-1-Checkpoints (SHA256 wird in jedem Fall geprueft)")
+    ap.add_argument("--no-stage1", action="store_true")
     ap.add_argument("--cache-dir", default="data/leafsample/round_block_near_target")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--batch", type=int, default=4096)
-    ap.add_argument("--note", default="GEBREMST: neben laufendem Self-Play (10 CPU-Threads)")
-    ap.add_argument("--out", default="evaluations/artifacts/round_block_near_target_g2-b28s1_games.json")
-    args = ap.parse_args()
+    ap.add_argument("--note", default="Nebenlast nicht angegeben (--note setzen: exklusiv oder GEBREMST neben ...)")
+    ap.add_argument("--out", default=None,
+                    help="Default evaluations/artifacts/round_block_near_target_g2-b28sN_r1view.json")
+    args = resolve_seed_defaults(ap.parse_args())
     t0, c0 = time.monotonic(), time.process_time()
     print(f"== round_block_near_target_probe Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
+    print(f"   Seed {args.seed}, Netze {args.nets}, Lehrer {args.teacher}, Stufe 1 {args.stage1}", flush=True)
+    for item in args.nets:
+        if "=" not in item or not Path(item.split("=", 1)[1]).is_file():
+            raise SystemExit(f"--nets {item!r}: <name>=<checkpoint> mit vorhandener Datei erwartet")
+    if args.stage1 is not None and not Path(args.stage1).is_file():
+        raise SystemExit(f"Stufe-1-Checkpoint fehlt: {args.stage1} (--no-stage1 zum Weglassen)")
 
     # Feste Dateiliste, EINMAL gezogen (ein Self-Play schreibt weitere Dateien dazu).
     data_dir = _ROOT / "data"
     all_files = sorted(glob.glob(str(data_dir / args.pattern)))
     if not all_files:
         raise SystemExit(f"keine Datei zu {args.pattern}")
-    files = all_files[:args.max_files]
-    print(f"   Dateiliste: {len(all_files)} vorhanden, gelesen {len(files)} (die ersten nach Name)",
-          flush=True)
+    files, excluded = select_files(all_files, args.exclude, args.max_files)
+    if not files:
+        raise SystemExit("nach --exclude/--max-files keine Datei uebrig")
+    print(f"   Dateiliste: {len(all_files)} vorhanden, {len(excluded)} ausgeschlossen, gelesen "
+          f"{len(files)} ({os.path.basename(files[0])} .. {os.path.basename(files[-1])})", flush=True)
 
     # Umgebung VOR jedem Projekt-Import (neural_net liest MOSAIC_* beim Import).
     from checkpoint_val_eval import resolve_env_and_recipe
@@ -313,6 +504,7 @@ def main() -> int:
     rr = rounds[rows].numpy()
     blk = game_of_row[rows.numpy()]
     boot_idx = bootstrap_index(n_games)
+    boot_w = draw_weights(boot_idx, n_games)
 
     # ---- Netze ----
     results, checks = {}, {}
@@ -351,23 +543,104 @@ def main() -> int:
                   f"{pb['slope']:.3f} {pb['slope_ci95']}, 1-V {pb['skill_1_minus_ratio']:.3f}", flush=True)
         results[name] = per_round
 
+    # ---- Stufe-1-Bloecke von g2-b87: Rundenverteilung gegen das echte Rundenergebnis ----
+    stage1_out = None
+    if args.stage1 is not None:
+        from neural_net import build_model_from_checkpoint
+        from round_block_forms import load_round_margin_blocks
+        s1_ckpt = torch.load(args.stage1, map_location="cpu", weights_only=False)
+        base_path = args.stage1_base or s1_ckpt.get("base_checkpoint")
+        if not base_path or not Path(base_path).is_file():
+            raise SystemExit(f"Stufe 1: gemeinsames Netz {base_path!r} fehlt (--stage1-base)")
+        base_sha = file_sha256(base_path)
+        try:
+            heads, bound = load_round_margin_blocks(s1_ckpt, base_sha, int(s1_ckpt.get("hidden", -1)))
+        except (ValueError, KeyError, RuntimeError) as e:
+            raise SystemExit(f"Stufe 1 {args.stage1}: {e}")
+        n_cls = 2 * bound + 1
+        b_ckpt = torch.load(base_path, map_location="cpu", weights_only=False)
+        with torch.random.fork_rng(devices=[]):
+            base_model, _ = build_model_from_checkpoint(b_ckpt)
+        if int(base_model.input_size) != int(ds.input_size):
+            raise SystemExit(f"Stufe 1: Basis-Eingangsbreite {base_model.input_size}, Datensatz {ds.input_size}")
+        base_model.to(device)
+        heads.to(device)
+        y_shift = t_ref[rows, 1].numpy().astype(np.float64)  # Rest der Runde ab der Zeile, Punkte
+        y_idx = (np.clip(y_shift, -bound, bound) + bound).astype(np.int64)
+        s1_name = str(s1_ckpt.get("version") or Path(args.stage1).stem)
+        pred, rflat_s1, width, ce_check = forward_round_margin(
+            base_model, heads, ds, rows, rr, y_idx, bound, device, args.batch, s1_name)
+        del base_model
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+        if width != int(s1_ckpt["hidden"]):
+            raise SystemExit(f"Stufe 1: shared hat Breite {width}, Bloecke lesen {s1_ckpt['hidden']}")
+        per_round = {}
+        for r in range(1, N_BLOCKS + 1):
+            s = rr == r
+            st = round_margin_stats({k: v[s] for k, v in pred.items()}, y_shift[s], y_idx[s], n_cls,
+                                    blk[s], n_games, boot_idx, boot_w)
+            per_round[f"R{r}"] = st
+            pa = st.get("pair", {})
+            print(f"   {s1_name} R{r}: n {st['n_positions']:,} | Steigung {pa.get('slope', float('nan')):.3f} "
+                  f"{pa.get('slope_ci95')}, 1-V {pa.get('skill_1_minus_ratio', float('nan')):.3f}, Fehler "
+                  f"{st['bias_pred_minus_target']:.3f}, NLL {st['nll']:.3f} (konstant "
+                  f"{st['nll_constant_insample']:.3f}), PIT50 {st['pit_central50']:.3f}, PIT90 "
+                  f"{st['pit_central90']:.3f}", flush=True)
+        stage1_out = {
+            "checkpoint": rel(args.stage1), "sha256": file_sha256(args.stage1),
+            "version": s1_name, "kind": s1_ckpt.get("kind"), "playable": s1_ckpt.get("playable"),
+            "round_margin_bound": bound, "n_classes": n_cls,
+            "base_checkpoint": rel(base_path), "base_sha256": base_sha,
+            "base_source": ("--stage1-base" if args.stage1_base else
+                            "base_checkpoint des Stufe-1-Checkpoints"),
+            "base_sha256_matches_stage1": True,  # sonst Abbruch in load_round_margin_blocks
+            "best_epoch_per_block": s1_ckpt.get("best_epoch_per_block"),
+            "checks": {"round_flat_vs_cache_mismatch": int((rflat_s1 != rr).sum()),
+                       "shared_width": width,
+                       "nll_vs_round_margin_metrics_first_batch_abs": ce_check},
+            "units": {
+                "grundmenge": "dieselben Zeilen wie fuer die Netze (Zeilen mit erster Zeile der Folgerunde)",
+                "einheit": "Stellung (Datensatzzeile); Rundenmargin in Punkten",
+                "x": ("E[X] der Stufe-1-Verteilung (Klassen -b..b) des Blocks der Runde auf `shared` des "
+                      "gemeinsamen Netzes (float32)"),
+                "y": ("Trainingsziel der Stufe 1: shift = s * round(m_now_j) - round(m_now_i) aus "
+                      "margin_form_teacher.teacher_reference(next_round), j = erster Record der Runde r+1, "
+                      "Sicht der Zeile; Rest der Runde ab der Zeile, ungeklemmt"),
+                "pair": "OLS y auf E[X], MSE in Punkten^2, konstante Prognose = Varianz von y",
+                "bias_pred_minus_target": "Mittel E[X] - y (Punkte)",
+                "mae": "Mittel |E[X] - y| (Punkte)",
+                "nll": "Mittel -ln p(y geklemmt auf -b..b), nats",
+                "nll_constant_insample": ("NLL der empirischen Randverteilung von y derselben Zeilen (in-sample, "
+                                          "je Bootstrap-Ziehung neu geschaetzt)"),
+                "pit": (f"randomisierter PIT u = F(y-1) + V p(y), V ~ U(0,1), Seed {PIT_SEED}; central50 = "
+                        "Anteil 0,25 <= u <= 0,75 (kalibriert 0,50), central90 = 0,05 <= u <= 0,95 (0,90)"),
+            },
+            "results": per_round,
+        }
+
     n_games_used = n_games
     out = {
         "tool": "tools/probes/round_block_near_target_probe.py",
-        "context": "evaluations/PREREG_entity_round_result_heads.md par.3 (g2-b62 teacher_next_round); nur gelesen",
+        "context": ("evaluations/PREREG_entity_round_result_heads.md par.3 (g2-b62 teacher_next_round) und par.11 "
+                    "(g2-b87 Stufe 1); PREREG_entity_leaf_value_calibration.md par.5 (Runde-1-Blick); nur gelesen"),
         "created": datetime.now().isoformat(timespec="seconds"),
         "note": args.note,
         "args": vars(args),
         "files_available_at_start": [os.path.basename(f) for f in all_files],
+        "files_excluded": [os.path.basename(f) for f in excluded],
         "files_used": [os.path.basename(f) for f in files],
-        "files_used_note": (f"die ersten {len(files)} von {len(all_files)} Dateien nach Name (Teilmenge, damit der "
-                            "einkernige Cache-Bau neben dem Self-Play kurz bleibt)"),
+        "files_used_note": (f"{len(files)} von {len(all_files)} Dateien nach Name; {len(excluded)} per --exclude "
+                            f"{args.exclude} ausgeschlossen, danach "
+                            + ("alle" if args.max_files is None else f"die ersten {args.max_files}")),
         "records_per_file": dict(zip([os.path.basename(f) for f in files], per_file)),
         "env": env_report,
         "dataset": {"cache": rel(ds.cache_path_h5), "rows": n_rows, "seconds": ds_seconds,
                     "round_records_vs_cache_mismatch": round_mismatch,
                     "mstar_records_vs_cache_mismatch": mstar_mismatch},
-        "teacher": {"checkpoint": rel(args.teacher), "sha256": file_sha256(args.teacher),
+        "teacher": {"role": ("Lehrer des NAHEN Ziels B (fuer alle Netze derselbe): Verteilung am ersten Zustand "
+                             "der Folgerunde, verschoben um das Rundenergebnis; nicht fuer die Stufe 1"),
+                    "checkpoint": rel(args.teacher), "sha256": file_sha256(args.teacher),
                     "output": args.teacher_output, "source": "next_round", "mu": args.mu,
                     "table_rows": int(t_table.shape[0]), "frac_all_rows_with_source": t_frac,
                     "base_rows_without_source_by_round": n_base_no_source,
@@ -397,10 +670,13 @@ def main() -> int:
                    "und R5 hat keine Folgerunde, also kein Ziel B"),
         "checks": checks,
         "results": results,
+        "stage1_round_margin": stage1_out,
         "laufzeit": laufzeit_block(t0, cpu_start=c0, threads=int(args.threads), n_games=n_games_used),
     }
     out["laufzeit"]["gebremst"] = args.note
     out["laufzeit"]["einheit_s_je_partie"] = "Partien der gelesenen Dateien (nichts gespielt, nur ausgewertet)"
+    out["laufzeit"]["s_je_datei"] = round(out["laufzeit"]["wanduhr_s"] / len(files), 2)
+    out["laufzeit"]["dataset_build_s"] = ds_seconds
     Path(args.out).write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"=== geschrieben: {args.out} ({out['laufzeit']['wanduhr_s']} s)", flush=True)
     return 0

@@ -664,7 +664,9 @@ brich die arena ab, mach die self plays und bau was du brauchst fuer die tiefen 
 - **Kennungen:** Self-Play-Dateien heissen nach dem Erzeuger und brauchen keine eigene Kennung. Fuer die Seiten
   spaeterer Arenen sind g2-b79 (Faktoren aus eigenen Partien) und g2-b80 (Faktoren aus Suchblaettern) sowie die
   Tags w10 / w11 vorgemerkt (gegriffen 2026-12-08, ohne Treffer); vergeben werden sie erst mit der Registrierung
-  der jeweiligen Arena.
+  der jeweiligen Arena. NICHT VERFOLGT seit 2026-12-08 (Nutzer): keine Stauchungs-Arena auf g2-b28, die Stauchung
+  laeuft als bedingter Schritt am Gewinner von g2-b81 und folgenden
+  (`PREREG_entity_leaf_value_calibration.md` par.7); die vier Kennungen bleiben unvergeben.
 
 ## par.8 Ergebnisse
 

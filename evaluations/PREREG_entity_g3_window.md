@@ -259,6 +259,23 @@ und Zahlen in `PREREG_entity_leaf_value_calibration.md` par.6.2 / par.6.3.
 - **Nicht entschieden:** ob eine wirksame Korrektur auch fuer den Erzeuger gilt (dann eigene Identitaet wie in
   par.9) und in welcher Reihenfolge Versatz und Stauchung gefittet werden.
 
+- **NACHTRAG 2026-12-08 (Kalibrierungs-Sitzung), ueberholt zwei Punkte oben:**
+  - Die Vorbedingung ist am Zwischenstand gemessen (`PREREG_entity_leaf_value_calibration.md` par.6.4, 720
+    Blaetter, ein Seed): BEIDE Sichten sind etwa gleich optimistisch, kein reiner Tempo-Fehler. Der Versatz wirkt
+    damit ueber Unterschiede zwischen Runden und, in R4 / R5, zwischen den Seiten.
+  - Der Versatz haengt am fehlenden Rauschen, nicht am Spieler (par.6.5 dort: g2-b28s1 auf verrauschtem Self-Play
+    der eigenen Linie in R1 bis R4 ohne Versatz, auf sauberen eigenen Partien mit). Die Erwartung oben, er schrumpfe
+    mit g3 an der Quelle, ist damit NICHT gestuetzt: g3 lernt an eigenen, aber verrauschten Partien. Das
+    Nachmessen auf dem g3-Netz bleibt der erste Schritt, gemessen wird auf Partien in Arena-Form (Nutzer
+    2026-12-08: *"also kalibrieren auf nicht verrauschtem spiel"*).
+  - **Reihenfolge (Vorschlag der Sitzung, vom Nutzer am 2026-12-08 nachgefragt, wo sie steht):** (1) messen, ob
+    der Versatz Punkte kostet: die Arena dieses Asts, Seite B gegen A; (2) wenn ja, bleibt Seite B die Korrektur
+    (Versatz je Runde beim LESEN, Spec-Feld, kein Eingriff in Training und Rauschen); (3) nur wenn das nicht
+    reicht, ein kleiner Anteil sauberer Partien ZUSAETZLICH im Fenster, nie statt der verrauschten (das Rauschen
+    dient der Abdeckung). (3) ist nicht registriert und nicht gebaut und braeuchte einen eigenen Arm.
+  - Seite B' (halbe Differenz) ist nach dem Zwischenstand der schwaechere Kandidat: sie setzt voraus, dass die
+    Sichten sich widersprechen. Entscheid nach dem Endstand von Seed 2.
+
 ## par.11 Aus g2 noch offen (uebernommen 2026-12-08 aus `PREREG_entity_g2_window.md`)
 
 Nutzer 2026-12-08, zur Liste dessen, was in `PREREG_entity_g2_window.md` noch offen gefuehrt wurde: *"schieb das in

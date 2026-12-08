@@ -28,13 +28,16 @@ Stellungen je Seed). **FOLGE (Nutzer 2026-12-08): dritter Seed, registriert in p
 g2-b28s3, g2-b87s3, Arena t18 auf der zweiten Maschine (`tools/chains/entity_g2_b87_seed3_remote.md`); traegt
 g2-b87 gepoolt ueber drei Seeds (120 Bloecke, z >= 2), wird es die neue Form der Rundenbloecke. Achtung: die Latte
 liegt niedrig, schon rund +0,1 Punkte in Seed 3 reichen (Herleitung, par.12). Die Zweitmaschine hat den
-Abschnitt 6 der Anweisung (Fast-Forward, Stufe 2 / 3, g2-b07) laut Verbindungssitzung NICHT begonnen. Aufgaben 3
+Abschnitt 6 der Anweisung (Fast-Forward, Stufe 2 / 3, g2-b07) laut Nutzer inzwischen in der Kette laufen (hier
+nicht nachgeprueft). Aufgaben 3
 und 4 unten sind ERLEDIGT.
 
-**NACHTRAG 2026-12-08: g2-b82s1 laeuft NICHT von vorn (Nutzer: *"machen wir auch nicht"*).
-`tools/chains/entity_g2_stage2_stage3_remote.md` ist ANGEHALTEN (Vermerk im Kopf der Datei), der folgende Absatz
-ist in Punkt (1) ueberholt; wie Seed 1 der Stufe 2 weitergeht, ist beim Nutzer offen. Vorrang drueben hat der dritte
-Seed von g2-b87.**
+**REIHENFOLGE DRUEBEN (Nutzer 2026-12-08: *"stufe 2/3 und b07 laeuft schon in der kette. danach kommt b87s3"*):**
+Stufe 2 / 3 mit t15 / t16, dann g2-b07, DANACH der dritte Seed von g2-b87. Auf der Hauptmaschine laeuft Stufe 2
+vorerst nicht (*"nur hier derweilen nicht"*). **OFFEN BEIM NUTZER: der Neustart von g2-b82s1 ist NICHT freigegeben
+(*"ich hab den neustart weder hier noch auf der zweitmaschine freigegeben"*), laeuft drueben aber seit 22:54 (laut
+Verbindungssitzung, aus Dateizeiten); er stand als unbestaetigte Festlegung des Koordinators in der Anweisung.** Den Klon drueben erst NACH Ende der laufenden Kette auf `be26f1cb`
+ziehen: der Commit aendert `entity_g2_towers_a1_arena.ps1`, das t15 / t16 benutzen.
 
 **BEREIT fuer die zweite Maschine (2026-12-08 nachts vorbereitet, hier NICHTS gelaufen, alles uncommittet; Nutzer:
 *"mach stufe 2 und g2-b07 bereit fuer die zweitmaschine"*, dann Stufe 3 und Arenen dazu):** Reihenfolge nach t17:
@@ -279,12 +282,11 @@ ENTSCHIEDEN (par.14). Der Text darunter bleibt als Stand vom 2026-12-07.
   2026-12-08 in der eigenen Prereg `PREREG_entity_leaf_value_calibration.md`), beide Stufen in EINEM Lauf je Seed
   (Rezept `models/entity_g2_b28_calibration.recipe.json`): Stufe 1 = 1.500 Partien von g2-b28sN in Arena-Form (Dateien
   `selfplay_g2-b28sN-arenaform_*`, KEIN Fenster-Material); Stufe 2 = 2 Suchblaetter je Partie, jedes bis zum
-  Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). **Stand 2026-12-08 20:35:** Seed 1 FERTIG
-  (1.500 Partien, 3.000 Blaetter); Seed 2 auf Nutzer-Anweisung ANGEHALTEN bei 38 von 50 Chunks (1.140 Partien, 2.280
-  Blaetter, aus der venv `engine/target/venv_leafsample`, weil ihre Records den zweiten Blattwert tragen); Rest 12 Chunks
-  per Chunk-Seed nachziehbar. Ebenfalls angehalten: Auswertung von g2-b28s1 auf verrauschtem Self-Play der eigenen Linie
-  (`data/selfplay_g1-b58-*`, Frage Spieler gegen Rauschen, Prereg par.6.4), kein Ergebnis. Zwischenstaende par.6.1 bis par.6.4.
-  Danach: Fit je Stufe, Vergleich der drei Basen. g2-b78 und w9
+  Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). **Stand 2026-12-08 Abend: beide Seeds FERTIG** (je 1.500 Partien, 3.000 Blaetter), Methodentest an g2-b28 abgeschlossen:
+  Fit-Basis sind gespielte Partien in Arena-Form, die Blatt-Stichprobe braucht es dafuer nicht (Nutzer-Entscheid, par.6.6);
+  Steigung R4/R5 bei 1, R2 0,74 bis 0,84; Versatz der Seite am Zug in jeder Runde, haengt am fehlenden Rauschen, nicht am
+  Spieler (par.6.5); Stufe-1-Bloecke von g2-b87 treffen das Rundenergebnis auch in R1 mit Steigung 1 (par.6.7). Naechster
+  Schritt: Fit und Stauchungs-Arena an g2-b84 / g2-b85, sobald die Netze vorliegen (par.7). g2-b78 und w9
   vergeben; g2-b79 / g2-b80 und w10 / w11 waren fuer Folge-Arenen vorgemerkt und werden nicht verfolgt (Stauchung laeuft am Gewinner von g2-b81 ff., Kalibrierungs-Prereg par.7); unvergeben.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch

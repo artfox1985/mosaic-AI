@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liest die Suche den Blattwert des Netzes je Runde auf der richtigen Skala, und wird eine gemessene Korrektur je Runde (Spec-Feld leaf_value_round_scale) Teil des Rezepts? | Beleg: Ueberkonfidenz kostet im Spiel (w7 +3,42, w8 +2,43 Punkte je Partie, PREREG_entity_value_metric_validation.md par.8.6 / par.8.7). Fit-Basis eigene Partien und Suchblaetter von g2-b28: Seed 1 fertig, Seed 2 LAEUFT (par.4). Zwischenstaende: Blatt-Steigung in R3 bis R5 mit 1 vertraeglich, R1 nicht aufloesbar (par.6.1); beide Sichten am Blatt gleich optimistisch, Summe 1,09 bis 1,19 (par.6.4). Offen: Endstand Seed 2, Verdikt. -->
+<!-- STATUS: OFFEN | Frage: Liest die Suche den Blattwert des Netzes je Runde auf der richtigen Skala, und wie wird eine Korrektur je Runde gefittet? | Beleg: Methodentest an g2-b28 fertig (2 Seeds, je 1.500 Partien in Arena-Form): Fit-Basis sind gespielte Partien in Arena-Form, Blaetter nicht noetig (par.6.6); Steigung R4/R5 bei 1, R2 0,74 bis 0,84; Versatz in jeder Runde, haengt am fehlenden Rauschen (par.6.5); Stufe-1-Bloecke treffen das Rundenergebnis in R1 mit Steigung 1 (par.6.7). Offen: Fit und Stauchungs-Arena an g2-b84/g2-b85 (par.7). -->
 # Entity-Linie: Kalibrierung des Blattwerts je Runde
 
 ## par.0 Herkunft und Abgrenzung
@@ -75,9 +75,19 @@
 - **Nicht verfolgt:** gezielt mehr Runde-1-Blaetter ziehen. Jedes Runde-1-Blatt muss bis zum Partieende
   ausgespielt werden und ist damit das teuerste; fuer ein Intervall von rund +-0,1 waeren grob 10.000 Blaetter je
   Seed noetig (Herleitung, nicht gemessen).
-- **Stattdessen (Vorschlag der Sitzung):** der Faktor fuer Runde 1 kommt aus den eigenen Partien (Stufe 1, rund
-  60.000 Stellungen in Runde 1 je Seed, Herleitung), sofern Runde 2 bis 5 zeigen, dass Blatt- und Partie-Faktoren
-  zusammenpassen; sonst bleibt Runde 1 auf 1.
+- **KORRIGIERT 2026-12-08:** der fruehere Vorschlag, den Faktor fuer Runde 1 aus rund 60.000 Stellungen der
+  eigenen Partien zu nehmen, rechnete mit der Zeilenzahl statt mit Partien (Block = Partie). Gemessen auf allen
+  1.500 Partien von Seed 1 gegen das Partieende: Steigung 0,80 [0,60; 0,99] (par.6.5, Intervall ueber Partien);
+  enger als die Blaetter (1,04 [0,59; 1,46]), aber kein enges Intervall.
+- **Runde 1 wird anders angesehen (Nutzer 2026-12-08: *"r1 koennen wir uns ja anders ansehen"*, *"wollten wir
+  dafuer nicht einen ast der rundenergebnisse ausgibt?"*).** Geplant nach dem Ende von Seed 2, NICHT gelaufen:
+  (1) fertige Bloecke von g2-b87 (Zielquelle `d`, `PREREG_entity_round_result_heads.md` par.11) und g2-b28 als
+  Referenz, beide Seeds, auf den Partien in Arena-Form, gegen fernes und nahes Ziel (Sonde wie par.6.2, alle
+  1.500 Partien je Seed statt 400); (2) die Stufe-1-Bloecke von g2-b87
+  (`models/round_margin_blocks_g2-b87sN_r.pth`, geben das Ergebnis ihrer Runde als Verteilung aus) gegen das
+  echte Rundenergebnis, ohne Lehrer an der Naht; (3) g2-b74 im selben Durchgang. UNGEPRUEFT: ob die Sonde die
+  Stufe-1-Bloecke laden kann (laut par.11 dort nicht exportierbar). Die Offline-Zahlen zu g2-b87 dort stammen vom
+  Tessa-Val-Satz (verrauscht): R1-Steigung 0,78 / 0,82, nicht besser als g2-b28 (0,84 / 0,90).
 - **Runde-1-Blick an g2-b73 (Nutzer 2026-12-08: *"wir sollten uns hier nach dem kalibrierungsrun b73 oder b74 im
   detail runde 1 ansehen"*, dann *"mach den ersten blick auf den b28 partien. bei bedarf koennen wir mit b87
   fortfahren"*):** ein Block, der das Rundenergebnis plus die Naht zur Folgerunde lernt, hat in Runde 1 ein viel
@@ -155,6 +165,13 @@
   -0,025), in R2 -0,069 (-0,083 bis -0,054). Die Ueberschaetzung der Seite am Zug aus par.6.1 ist damit keine
   Eigenheit der Blatt-Stichprobe.
 - **Grenzen:** ein Seed, 400 Partien, Stellungen von g2-b28 auch fuer g2-b73.
+
+**Nachtrag 2026-12-08 zur Grundmenge von par.6.2:** die 400 Partien enthalten 100 Partien des gestoppten ersten
+Starts (Dateien `selfplay_g2-b28s1-arenaform_20261208_1008_*` und `_1014_*`, Seed-Basis 20276000), weil die Sonde
+die ersten 40 Dateien nach Name nahm (`files_used` im Artefakt: je 5 Dateien 1008 und 1014, 30 Dateien ab 1116).
+Das sind Partien desselben Netzes in derselben Arena-Form, aber nicht aus dem registrierten Lauf (par.4). Die
+Zahlen gelten damit fuer "400 Partien von g2-b28s1 in Arena-Form, davon 100 ausserhalb der registrierten Basis".
+Der volle Runde-1-Blick (par.5) schliesst diese Dateien per `--exclude` aus.
 
 ### par.6.3 Verschiebung statt Stauchung: Herkunft und Code-Pruefung (2026-12-08)
 
@@ -267,3 +284,214 @@ Niveau.
 Rundenunterschied; den Seitenunterschied in R4 und R5 nur, wenn der Versatz je Runde UND Seite getrennt abgezogen
 wird. Arm B' (halbe Differenz) setzt voraus, dass die Sichten sich widersprechen, und das tun sie hier kaum.
 Entscheid erst mit dem Endstand von Seed 2: die Seitenunterschiede stehen auf 97 bis 173 Blaettern je Runde.
+
+### par.6.5 Spieler oder Rauschen: g2-b28s1 auf verrauschtem Self-Play der eigenen Linie (2026-12-08)
+
+**Frage** (aus par.6.4, Vier-Felder-Tabelle): liegt der Versatz am anderen Spieler oder am fehlenden Rauschen?
+
+**Aufbau.** Netz g2-b28s1, Korpus `data/selfplay_g1-b58-value-plain_*`: 150 von 400 Dateien gleichmaessig
+gezogen, 1.500 Partien, 310.533 Stellungen. Erzeugt mit Wurzel-Rauschen an, nicht deterministisch,
+`start_slot_random_p` 0,15, `return_order_random_p` 0,81, `tie_mirror_p` 0,5, ohne Weg C und ohne Ausflug
+(`data/manifest_g1-b58-value-plain_20261203_043456.json`, `cli_args`). Der Korpus lag nicht im Fenster von g2-b25 /
+g2-b28 (`data/window_entity_g2.txt` Zeile 1 nennt ihn unter "Nicht im Fenster"; vom Agenten zusaetzlich je Datei
+geprueft). Kontrolle im selben Skript: die 1.500 Arena-Form-Partien von g2-b28s1 (305.310 Stellungen).
+Einheit: Stellung aus Sicht der Seite am Zug; x = Blattwert minus 0,5, y = u(M*); OLS je Runde; Intervalle 95
+Prozent, Bootstrap ueber PARTIEN (1.000 Ziehungen). Werkzeug `tools/probes/value_offset_game_bootstrap.py`,
+Artefakt `evaluations/artifacts/value_offset_g2-b28s1_on_g1-b58_selfplay.json`.
+
+| Runde | Achsenabschnitt verrauscht (g1-b58) | Achsenabschnitt sauber (Arena-Form) | Steigung verrauscht | Steigung sauber |
+| --- | --- | --- | --- | --- |
+| R1 | -0,001 [-0,004; +0,002] | -0,027 [-0,034; -0,020] | 0,65 [0,47; 0,81] | 0,80 [0,60; 0,99] |
+| R2 | +0,001 [-0,002; +0,004] | -0,063 [-0,071; -0,055] | 0,72 [0,63; 0,81] | 0,79 [0,69; 0,87] |
+| R3 | -0,001 [-0,004; +0,002] | -0,096 [-0,102; -0,089] | 0,85 [0,78; 0,91] | 0,95 [0,89; 1,01] |
+| R4 | -0,001 [-0,004; +0,002] | -0,084 [-0,088; -0,080] | 0,93 [0,89; 0,97] | 0,97 [0,94; 1,01] |
+| R5 | -0,010 [-0,013; -0,008] | -0,052 [-0,055; -0,050] | 1,03 [1,02; 1,05] | 1,01 [0,99; 1,02] |
+
+Mittel der Vorhersage minus 0,5: verrauscht +0,001 / -0,005 / +0,001 / +0,003 / +0,012, sauber +0,037 / +0,078 /
++0,096 / +0,090 / +0,053; Mittel des Ziels in beiden Korpora unter 0,004 im Betrag.
+
+**Befund.** Auf verrauschtem Self-Play der eigenen Linie ist der Blattwert in R1 bis R4 NICHT verschoben (jedes
+Intervall schliesst 0 ein), in R5 um ein Hundertstel. Auf den sauberen Partien desselben Netzes ist er es in
+jeder Runde. Damit sind drei der vier Felder aus par.6.4 gemessen: verrauscht passt (Tessa und eigene Linie),
+sauber nicht (eigene Linie). Der Versatz haengt am fehlenden Rauschen, nicht am Spieler.
+
+**Vorbehalte.** (1) Der verrauschte Korpus stammt vom Vorgaenger g1-b58, nicht von g2-b28s1 selbst. (2) "Rauschen"
+ist hier ein Buendel: Wurzel-Rauschen, nicht deterministische Zugwahl, Startslot-, Rueckgabe- und
+Spiegel-Streuung. Welcher Teil den Unterschied macht, ist nicht gemessen. (3) Das Feld "Tessa sauber" fehlt
+weiter. (4) Ein Seed des Netzes.
+
+**Nebenbefund.** Auf verrauschten Stellungen ist die Steigung in R1 bis R3 flacher (0,65 / 0,72 / 0,85) als auf
+sauberen: dort ist der Wert zu scharf, nicht verschoben. Stauchung und Versatz sind also zwei Fehlerbilder auf
+zwei Verteilungen; die Arena spielt auf der sauberen.
+
+**Folgen (Herleitung).**
+
+- Die Hoffnung aus par.6.3, eigene Partien im Fenster wuerden den Versatz an der Quelle beheben, traegt nicht:
+  g3 lernt an eigenen, aber verrauschten Partien, und genau dort ist das Netz schon kalibriert. In der Arena
+  bleibt der Versatz voraussichtlich bestehen.
+- Das Rauschen im Trainings-Self-Play bleibt (Nutzer 2026-12-08: *"ich dachte es soll verrauscht sein und keine
+  argmax spiele damit viele verschiedene spielsituationen abgedeckt sind"*). Es dient der Abdeckung, und auf
+  diesen Stellungen ist das Netz kalibriert. Der Versatz ist die Kehrseite: gelernt wird verrauscht, eingesetzt
+  wird sauber.
+- **Kalibriert wird auf nicht verrauschtem Spiel (Nutzer-Entscheid 2026-12-08: *"also kalibrieren auf nicht
+  verrauschtem spiel"*).** Fit-Basis fuer Stauchung und Versatz sind eigene Partien in Arena-Form, nicht das
+  Trainings-Self-Play. Faktoren aus verrauschtem Self-Play (Tessa-Basis, par.3) korrigieren ein Fehlerbild, das im
+  sauberen Spiel schwaecher ist.
+- **Reihenfolge fuer den Versatz (Vorschlag der Sitzung):** (1) erst messen, ob er Punkte kostet: Versatz-Arm in
+  `PREREG_entity_g3_window.md` par.10; (2) wenn ja, beim LESEN korrigieren, mit einem gemessenen Versatz je Runde
+  in der Spec, ohne Aenderung an Training und Rauschen; (3) nur wenn das nicht reicht, ein kleiner Anteil sauberer
+  Partien ZUSAETZLICH im Fenster, nie statt der verrauschten. (2) und (3) sind nicht registriert und nicht gebaut.
+
+Laufzeit (GEBREMST, neben Self-Play Seed 2 und fremden Laeufen): Dump 2.096,1 s Wanduhr (2 Threads), Bootstrap
+ueber beide Dumps 574,2 s (1 Thread).
+
+### par.6.6 ENDSTAND beider Seeds und Vergleich der Fit-Basen (2026-12-08)
+
+**Umfang.** Je Seed 1.500 Partien in Arena-Form und 3.000 Suchblaetter. Seed 2 in zwei Laeufen (Chunk-Seeds
+20277500 + 0..37 und + 38..49, Manifeste `data/manifest_g2-b28s2-arenaform_20261208_161228.json` und
+`_213204.json`; 1.500 eindeutige game_ids, vom Agenten geprueft); angehalten 20:35 bis 21:32 auf Nutzer-Anweisung.
+Laufzeit Seed 1 18.809,5 s (12,54 s je Partie samt Blaettern, GEBREMST); Rest von Seed 2 4.857,7 s fuer 360
+Partien (13,49 s je Partie, teils GEBREMST durch Auswertungen daneben). Seed 1 traegt den zweiten Blattwert nicht.
+
+**Steigung je Runde, Seite am Zug** (Einheit Nutzen; Intervalle 95 Prozent ueber Partien bzw. Quellpartien;
+gespielte Stellungen: `value_offset_g2-b28s1_on_g1-b58_selfplay.json` Seite `g2-b28s1_arenaform` und
+`value_offset_g2-b28s2_arenaform.json`; Blaetter: `leaf_sample_scale_fit_g2-b28sN.json`):
+
+| Runde | gespielt s1 | Blaetter s1 | gespielt s2 | Blaetter s2 |
+| --- | --- | --- | --- | --- |
+| R1 | 0,80 [0,60; 0,99] | 1,04 [0,59; 1,46] | 0,79 [0,60; 0,98] | 1,15 [0,72; 1,55] |
+| R2 | 0,79 [0,69; 0,87] | 0,80 [0,59; 0,98] | 0,74 [0,65; 0,84] | 0,84 [0,66; 1,02] |
+| R3 | 0,95 [0,89; 1,01] | 1,04 [0,93; 1,15] | 0,88 [0,81; 0,94] | 0,83 [0,71; 0,96] |
+| R4 | 0,97 [0,94; 1,01] | 0,94 [0,87; 1,02] | 0,94 [0,90; 0,98] | 1,03 [0,96; 1,11] |
+| R5 | 1,01 [0,99; 1,02] | 1,00 [0,95; 1,06] | 1,01 [0,99; 1,03] | 0,99 [0,94; 1,04] |
+
+n: gespielte Stellungen je Runde 50.356 bis 66.218 (s1) und 50.510 bis 66.060 (s2) aus je 1.500 Partien; Blaetter
+je Runde 379 bis 695 (s1) und 385 bis 686 (s2).
+
+**Achsenabschnitt je Runde:** gespielt s1 -0,027 / -0,063 / -0,096 / -0,084 / -0,052, s2 -0,026 / -0,064 /
+-0,075 / -0,075 / -0,048 (jedes Intervall schliesst 0 aus); Blaetter s1 -0,015 / -0,049 / -0,078 / -0,089 /
+-0,058, s2 -0,066 / -0,066 / -0,030 / -0,080 / -0,021.
+
+**Fit-Werkzeug, gespielte Stellungen, Haelften nach Dateien** (`leaf_value_round_scale_fit_g2-b28sN_arenaform.json`):
+Faktor Haelfte A s1 0,956 / 0,832 / 1,005 / 1,023 / 1,032, s2 0,922 / 0,791 / 0,915 / 0,935 / 1,010; Steigung
+Haelfte B s1 0,638 / 0,733 / 0,897 / 0,909 / 0,976, s2 0,654 / 0,693 / 0,842 / 0,951 / 1,010 (Haelfte B von s2:
+Angabe des Agenten, nicht nachgelesen). Brier je Runde s2 0,2478 / 0,2433 / 0,2169 / 0,1764 / 0,1084 (ebenso).
+
+**Zweiter Blattwert, Endstand Seed 2 (3.000 Blaetter):** Summe minus 1 je Runde +0,090 [0,085; 0,096] / +0,155
+[0,148; 0,164] / +0,158 [0,148; 0,168] / +0,161 [0,150; 0,172] / +0,097 [0,084; 0,109]; gepoolt Seite am Zug
++0,070, andere +0,065, Korrelation -0,853. Je Runde Seite am Zug / andere: +0,037 / +0,053, +0,077 / +0,078,
++0,100 / +0,058, +0,095 / +0,066, +0,027 / +0,070. Der Befund aus par.6.4 haelt; der Seitenunterschied in R5 ist
+kleiner als am Zwischenstand von 19:48 (dort +0,002 / +0,096 auf 239 Blaettern).
+
+**Registrierte Leseregel (par.7f der Metrik-Validierung), woertlich angewendet:** Blatt-Faktor ausserhalb der
+Spanne zwischen den Fit-Haelften der gespielten Stellungen in s1 in R1 und R3, in s2 in allen fuenf Runden; also
+in mindestens zwei Runden und beiden Seeds. Nach dem Wortlaut hiesse das "die Kalibrierung der Suche sitzt
+woanders als die der gespielten Linie".
+
+**ENTSCHIEDEN (Nutzer 2026-12-08, auf die Vorlage beider Lesungen: *"Ja, Partien reichen"*): kuenftige Fits laufen auf gespielten Partien in Arena-Form, ohne Blatt-Stichprobe als Fit-Basis.** Die woertliche Lesung der Regel wird nicht uebernommen. Begruendung der Sitzung: der Massstab der Regel
+taugt nicht. Die Spanne zwischen zwei Haelften ist selbst eine Zufallsgroesse und in s2 R5 gleich 0,000; daran
+gemessen liegt jeder Wert "ausserhalb". Mit Intervallen ueber Partien ueberlappen gespielte und Blatt-Steigung in
+jeder Runde und beiden Seeds (Tabelle oben), und die Abweichung hat ueber die Seeds kein einheitliches Vorzeichen
+(R3: Blaetter hoeher in s1, tiefer in s2; R4 umgekehrt). Die Blatt-Intervalle sind bei gleicher Partienzahl 2-
+bis 5-mal so breit wie die der gespielten Stellungen. Lesung der Sitzung: kein Hinweis, dass die Suche anders
+kalibriert ist als die gespielte Linie; die Blatt-Stichprobe loest bei diesem Umfang nichts auf, was die
+gespielten Partien nicht schaerfer zeigen. Fuer kuenftige Fits (g2-b84 / g2-b85, par.7) reichen danach die
+gespielten Partien in Arena-Form; der zweite Blattwert braucht die Stichprobe weiter, aber mit kleinem Umfang.
+
+**Befund Stauchung an g2-b28 (Methodentest, par.7):** R4 und R5 mit 1 vertraeglich; R2 in beiden Seeds und beiden
+Basen bei 0,74 bis 0,84; R3 0,88 bis 0,95 gespielt; R1 0,8 mit breitem Intervall. Der Versatz ist in jeder Runde
+und beiden Seeds da.
+
+### par.6.7 Runde-1-Blick: g2-b28, g2-b74, g2-b87 und die Stufe-1-Bloecke von g2-b87 (2026-12-08)
+
+**Aufbau.** Sonde `tools/probes/round_block_near_target_probe.py`, nur Vorwaertspaesse, je Seed alle 1.500
+Partien des registrierten Laufs in Arena-Form (Seed 1 ohne die 10 Dateien `_1008_*` / `_1014_*`), Netze g2-b28sN,
+g2-b74sN, g2-b87sN, Lehrer des nahen Ziels g2-b28sN; dazu die Stufe-1-Bloecke
+`models/round_margin_blocks_g2-b87sN_r.pth` auf `g2-b25sN_p_ep2` (Pruefsumme von der Sonde gegen den Block
+geprueft). n je Runde 58.676 bis 66.218 (s1) und 58.831 bis 66.060 (s2) Stellungen, Intervalle 95 Prozent ueber
+Partien. Artefakte `evaluations/artifacts/round_block_near_target_g2-b28s{1,2}_r1view.json`. Laufzeit 808,6 s /
+783,9 s (2 Threads, davon Datenaufbau 673,6 s / 659,4 s); das Feld `gebremst` in beiden Artefakten nennt
+faelschlich ein laufendes Self-Play (alter Vorgabetext der Sonde, behoben): Seed 1 lief neben einer anderen
+Auswertung, Seed 2 ueberwiegend allein.
+
+**(1) Stufe-1-Bloecke gegen das echte Rundenergebnis** (Ziel: Rest der Runde ab der Stellung, Punkte, Sicht der
+Zeile; so gebildet wie im Training, Angabe des Agenten mit Pruefstelle `engine/py/margin_form_teacher.py:108-122`,
+von der Sitzung nicht nachgelesen):
+
+| Runde | Steigung s1 | Steigung s2 | Vorhersage minus Ziel s1 / s2 (Punkte) | erklaert s1 / s2 |
+| --- | --- | --- | --- | --- |
+| R1 | 1,03 [0,98; 1,09] | 1,02 [0,97; 1,07] | +0,30 / +0,22 | 0,14 / 0,13 |
+| R2 | 1,05 [1,01; 1,10] | 1,02 [0,98; 1,07] | +1,05 / +0,93 | 0,22 / 0,24 |
+| R3 | 1,10 [1,06; 1,14] | 1,09 [1,04; 1,13] | +1,88 / +1,93 | 0,33 / 0,31 |
+| R4 | 1,04 [1,01; 1,08] | 1,00 [0,96; 1,04] | +1,81 / +2,26 | 0,40 / 0,38 |
+
+Die Intervalle des Fehlers schliessen 0 in jeder Runde aus (z.B. R1 s1 [0,286; 0,315]). Zentraler
+50-Prozent-Bereich trifft 0,57 / 0,51 / 0,48 / 0,48 (s1) und 0,54 / 0,53 / 0,46 / 0,47 (s2), 90-Prozent-Bereich
+0,94 / 0,91 / 0,87 / 0,88 und 0,93 / 0,92 / 0,87 / 0,87.
+
+**(2) Fertige Bloecke gegen fernes Ziel (Partieende), Steigung s1 / s2:**
+
+| Runde | g2-b28 | g2-b74 | g2-b87 |
+| --- | --- | --- | --- |
+| R1 | 0,80 [0,60; 1,00] / 0,79 [0,60; 0,98] | 0,73 [0,55; 0,91] / 0,73 [0,55; 0,90] | 0,77 [0,59; 0,95] / 0,71 [0,55; 0,88] |
+| R2 | 0,78 [0,69; 0,88] / 0,74 [0,65; 0,83] | 0,78 [0,69; 0,87] / 0,80 [0,70; 0,89] | 0,86 [0,76; 0,96] / 0,81 [0,71; 0,91] |
+| R3 | 0,95 [0,89; 1,01] / 0,88 [0,81; 0,94] | 0,94 [0,88; 1,00] / 0,87 [0,81; 0,93] | 1,01 [0,94; 1,08] / 0,96 [0,88; 1,02] |
+| R4 | 0,97 [0,93; 1,00] / 0,94 [0,90; 0,98] | 0,95 [0,92; 0,99] / 0,95 [0,90; 0,98] | 1,07 [1,03; 1,11] / 1,05 [1,00; 1,09] |
+
+**(3) Fertige Bloecke gegen nahes Ziel, Steigung und erklaerter Anteil in R1 und R2, s1 / s2:** g2-b28 R1 0,86
+[0,80; 0,93] / 0,76 [0,70; 0,83], erklaert 0,117 / 0,064; g2-b87 R1 0,87 [0,81; 0,92] / 0,77 [0,72; 0,82],
+erklaert 0,164 / 0,133; g2-b74 R1 0,82 / 0,73, erklaert 0,111 / 0,047. R2: g2-b28 0,82 / 0,84 (erklaert 0,196 /
+0,224), g2-b87 0,91 / 0,91 (0,267 / 0,309), g2-b74 0,82 / 0,90 (0,184 / 0,295).
+
+**(4) Versatz:** das Mittel des Blockwerts minus 0,5 liegt bei allen drei Netzen gleich: R1 +0,03 bis +0,04, R2
++0,065 bis +0,083, R3 +0,082 bis +0,103, R4 +0,081 bis +0,090.
+
+**Befund.**
+
+- Die Information fuer Runde 1 ist da: ein Block, der das Ergebnis seiner Runde lernt, trifft es auf sauberem
+  Spiel mit Steigung 1 in beiden Seeds, mit engem Intervall. "Runde 1 nicht aufloesbar" galt fuer das ferne Ziel,
+  nicht fuer die Runde selbst.
+- Der Versatz steckt schon im Rundenergebnis: die Stufe-1-Bloecke sagen der Seite am Zug in jeder Runde mehr
+  Punkte voraus, als sie auf sauberem Spiel holt (+0,2 bis +0,3 in R1, rund +1 in R2, rund +2 in R3 / R4). Er ist
+  also kein Effekt der Naht oder der Rest-Margin. Ursache UNGEPRUEFT.
+- Die Blockform von g2-b87 bringt die Steigung der fertigen Bloecke in R2 bis R4 naeher an 1 (R4 leicht darueber),
+  in Runde 1 nicht: dort bleiben alle drei Netze bei 0,7 bis 0,8 gegen das ferne und 0,76 bis 0,87 gegen das nahe
+  Ziel. Im erklaerten Anteil gegen das nahe Ziel ist g2-b87 in R1 und R2 in beiden Seeds der beste.
+- g2-b74 ist von g2-b28 nicht unterscheidbar (s1) bzw. uneinheitlich (s2).
+- Der Versatz ist von der Blockform unabhaengig.
+- KORREKTUR zu par.6.2: die Steigung von g2-b28s1 gegen das nahe Ziel in R1 ist auf allen 1.500 Partien 0,86
+  [0,80; 0,93], nicht 0,96 [0,84; 1,08] wie auf den 400 Partien des ersten Blicks.
+
+**Grenzen.** Das nahe Ziel traegt den Fehler des Lehrers (g2-b28) an der Naht. Die Stufe-1-Bloecke liegen auf dem
+Rumpf g2-b25, nicht auf einem Stufe-2-Stand (par.7). Ein Netz-Seed je Zeile, zwei Seeds.
+
+## par.7 Wohin die Korrektur geht (Nutzer 2026-12-08)
+
+- **Keine Stauchungs-Arena auf g2-b28.** Die in `PREREG_entity_value_metric_validation.md` par.7f vorgemerkten
+  Kennungen g2-b79 / g2-b80 und w10 / w11 werden NICHT verfolgt und bleiben unvergeben (Nutzer 2026-12-08: *"die
+  haben wir ja schon bei b81+ drinnen"*). Die Stauchung ist bei g2-b81 und folgenden als bedingter eigener Schritt
+  registriert: Faktoren je Netz neu gefittet, gestauchte Seite des Gewinners
+  (`PREREG_entity_brier_minimum_teacher.md` par.3, Absatz "Stauchung"). Gebaut ist sie dort noch nicht: von den
+  vorliegenden Specs traegt nur g2-b78 das Feld `leaf_value_round_scale` (2026-12-08 an `models/g2-b7*`,
+  `g2-b87*` nachgelesen; Specs zu g2-b81 bis g2-b86 liegen nicht vor).
+- **Was diese Prereg dorthin liefert:** die Fit-Basis. Kalibriert wird auf eigenen Partien in Arena-Form
+  (par.6.5); ob die Blatt-Stichprobe noetig ist oder die gespielten Partien reichen, beantwortet der Vergleich
+  nach dem Endstand von Seed 2 (par.4).
+- **Die Frage "wird eine Korrektur je Runde Teil des Rezepts?"** wird damit nicht hier entschieden, sondern am
+  Gewinner von g2-b81 und folgenden. Diese Prereg schliesst mit der Fit-Basis.
+- **Einordnung (Nutzer 2026-12-08: *"die rundenbloecke werden wir daraus nehmen. aber schau dir die b81+ reihe an.
+  dann weisst du wo die reise hingeht"*, dann *"ich denk b84/b85 lohnt sich dann eher als naechsten schritt
+  hier"*).** Kalibriert wird am Ende ein zusammengesetztes Netz: Rumpf, Policy und Hauptkopf aus Stufe 2
+  (g2-b82 / g2-b83), Rundenbloecke darauf (Stufe 3, g2-b84 / g2-b85; die Blockform von g2-b87 waere dort ein
+  eigener, eigens zu registrierender Schritt), Stauchung zuletzt (`PREREG_entity_brier_minimum_teacher.md` par.3).
+  g2-b28 und g2-b87 sind beide nicht dieses Netz: die Faktoren und Versatz-Zahlen aus par.6 sind METHODENTEST,
+  keine Rezeptwerte.
+- **Naechster Schritt dieser Prereg: g2-b84 / g2-b85, sobald sie vorliegen (NICHT gelaufen, Netze existieren am
+  2026-12-08 nicht).** Je Arm und Seed Partien in Arena-Form wie par.4 (Umfang und ob mit Blatt-Stichprobe: nach
+  dem Vergleich der Fit-Basen an g2-b28), Fit von Steigung und Achsenabschnitt je Runde mit Intervall ueber
+  Partien, zweiter Blattwert. Die Arena gestaucht gegen ungestaucht laeuft an diesem Netz; offen aus par.6: der
+  Fit liegt auf sauberem Spiel naeher an 1 als die Faktoren von g2-b78, w8 hat mit diesen staerkeren Faktoren
+  aber +2,43 Punkte je Partie gebracht (Zahl aus `PREREG_entity_value_metric_validation.md` par.8.7). Ob die
+  Stauchung als Kalibrierung wirkt oder als Gewichtsverschiebung vom Wert zur Policy, ist UNGEPRUEFT; eine Seite
+  mit den staerkeren Faktoren neben der gefitteten wuerde das trennen. Arme und Kennungen dafuer sind nicht
+  registriert.
