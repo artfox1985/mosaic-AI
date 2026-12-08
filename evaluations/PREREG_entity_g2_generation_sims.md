@@ -5,6 +5,8 @@ Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.4b, par.4c und pa
 Ueberschriften und Querverweise. Bezeichnungen wie im Herkunftstext: "Stammdatei" und "Haupt-Prereg" meinen
 `PREREG_entity_search_generations.md`; Verweise auf Absaetze, die im Fenster geblieben sind, lauten "g2-Fenster
 par.X" (`PREREG_entity_g2_window.md`). Die Absatznummern sind die des Fensters, damit bestehende Verweise gueltig bleiben.
+(Stand 2026-12-08: der Text von "g2-Fenster par.7d" steht woertlich in `PREREG_entity_g3_window.md` par.11 D, samt
+Befund, welche Punkte hier gelaufen sind; im g2-Fenster bleibt die Ueberschrift mit Zeiger.)
 
 ## par.4b Sims der Tessa-Erzeugung (registriert 2026-12-02, VOR dem Lauf; Nutzer: *"ja bereit sie vor. muessen nur
 vorher checken welche sim anzahl sinn macht"*)

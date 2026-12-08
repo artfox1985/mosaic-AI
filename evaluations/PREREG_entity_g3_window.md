@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle angelegt 2026-12-03, Fenster noch nicht entworfen; verschoben: R3-Versatz des g2-Netzes ueber sein Ziel (par.2 Nr. 1), Tiling Runde 5 SR5 (bisher g2-b50, Nr. 2), Record-Felder exakter Zustand fuer K8 (Nr. 3, par.7), Arena-Parallelitaet (Nr. 4); Aeste vorgeschlagen: Ast W und Netz-Tiling komplett (S1-S4), je als eigener Arm (par.3); Ast U Tree Reuse als Suchknopf (par.3); Fenster g3-b01 26.000 Partien, g3-b02 52.000, eine Klasse ohne Sockel/Schwarm (par.4); Pflicht-Lesepunkt Paket gegen Summe der Einzeleffekte in Margin (par.5); Form-Ziel des Wertkopfs aus der Suche vorgemerkt, Record-Felder VOR der Erzeugung Pflicht (par.6); Eingangsskalierung aus g2-b13 Standard der g3-Netze, g2-b14 als eigener Ast wiederholt (par.8) -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle, Fenster noch nicht entworfen; verschobene Themen par.2; Aeste W, N (Netz-Tiling komplett), U (par.3) und Versatz-Korrektur (par.10); g3-b01 26.000 / g3-b02 52.000 Partien, eine Klasse (par.4); Pflichten vor der Erzeugung par.6, par.7; Eingangsskalierung Standard (par.8); eigene Stauchung des Erzeugers (par.9); aus g2 noch offen: g2-b07, lambda-Nachrechnungen, Wert-Kurve, Schwarm-Pruefung, Erzeugerwahl (par.11). -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -196,7 +196,7 @@ Nutzer 2026-12-07: *"ich wuerd es auch gleich in g3 prereg PREREG_entity_g3_wind
   `--input-rescale-v1`, ONNX-Kennung `mosaic.input_rescale`; Bauform `PREREG_entity_g2_window.md` par.5b). Jedes
   g3-Training wuerde mit dem Flag laufen; Merkmalsbau und Caches bleiben unveraendert.
 - **Grundlage:** g2-b13 gegen g2-b01 offline neutral (Seed 1 null, Seed 2 besser mit Epochen-Vorbehalt), keine Arena
-  (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket"). Die Uebernahme ist eine Hygiene-Entscheidung, kein
+  (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket"; seit 2026-12-08 `PREREG_entity_g2_input_package.md` par.2). Die Uebernahme ist eine Hygiene-Entscheidung, kein
   gemessener Gewinn.
 - **Warmstart:** von einem unskalierten Stand (g2-b28) erlaubt und in g2-b13 schon so gelaufen (`train.py:1757-1776`).
   Ein skalierter Stand laedt nicht mehr in ein unskaliertes Netz; die Umstellung ist damit eine Einbahnstrasse fuer
@@ -204,4 +204,229 @@ Nutzer 2026-12-07: *"ich wuerd es auch gleich in g3 prereg PREREG_entity_g3_wind
 - **Vor dem ersten g3-Training zu pruefen:** ob das Tuerme-Netz das Flag durchreicht (ungeprueft), und dass Rezepte
   und Ketten das Flag FEST tragen (kein Parameter-Default), damit kein Arm versehentlich unskaliert laeuft.
 - **Dazu vorgemerkt:** g2-b14 (Chip-Gedaechtnis) wird in g3 als eigener Ast wiederholt, weil die Frage auf Daten
-  eines Erzeugers ohne Chip-Block nicht beantwortbar ist (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket").
+  eines Erzeugers ohne Chip-Block nicht beantwortbar ist (`PREREG_entity_g2_window.md` par.5b, "ERGEBNIS Paket"; seit 2026-12-08 `PREREG_entity_g2_input_package.md` par.2).
+
+## par.9 Der Erzeuger von g3 spielt mit angepasster Stauchung (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08: *"die angepasste stauchung werden wir also machen fuer den erzeuger von g3 (welcher ast auch
+immer das sein wird)"*.
+
+- **Entscheid:** welcher g2-Stand auch immer Erzeuger von g3 wird, er bekommt vor der Erzeugung eine eigene
+  Stauchung der Blattwerte je Runde (Spec-Feld `leaf_value_round_scale`), gefittet auf SEINEN Daten. Die Faktoren
+  eines anderen Netzes werden nicht uebernommen.
+- **Fit-Basis und Werkzeug:** nach `PREREG_entity_value_metric_validation.md` par.7f (dort am 2026-12-08 noch
+  offen: eigene Partien allein oder mit Suchblaettern). Werkzeuge laut Kalibrierungs-Sitzung:
+  `tools/checkpoint_val_eval.py --dump-predictions` plus `tools/probes/leaf_value_round_scale_fit.py` (eigene
+  Partien), `tools/probes/leaf_sample_scale_fit.py` (Suchblaetter); vom Koordinator nicht nachgelesen.
+- **Im selben Zug mitgelesen:** aus dem Dump der eigenen Partien je Runde n, Brier, Brier der konstanten Prognose
+  und der erklaerte Anteil (Definition wie `PREREG_entity_brier_minimum_teacher.md` par.4, "STANDWAHL ERSETZT").
+- **Folge fuer die Spec:** die gestauchte Spec ist Teil der Identitaet des Erzeugers (eigene Kennung, nicht die des
+  ungestauchten Stands); Einfrieren und Anker-Pruefung wie bei jedem Erzeuger. Ob die Stauchung auch in der
+  Promotions-Arena des Stands gilt, ist NICHT entschieden.
+
+## par.10 Ast: Versatz des Blattwerts fuer die Seite am Zug, Arena mit Korrektur (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08, auf den Satz der Kalibrierungs-Sitzung "Ob der Tempo-Fehler im Spiel etwas kostet, entscheidet
+erst eine Arena mit Korrektur": *"schreib das in einen g3 ast"*. Eingetragen von der Kalibrierungs-Sitzung; Herkunft
+und Zahlen in `PREREG_entity_leaf_value_calibration.md` par.6.2 / par.6.3.
+
+- **Befund, auf dem der Ast steht (g2-b28s1, 400 eigene Partien in Arena-Form, Einheit Stellung):** der Rundenblock
+  sagt im Mittel +0,04 / +0,08 / +0,10 / +0,09 Nutzen fuer die Seite am Zug (R1 bis R4), der mittlere Ausgang liegt
+  bei 0. Auf Tessas Stellungen (Trainingsverteilung) fehlt der Versatz. Die Suche fuehrt je Blatt zwei getrennte
+  Werte und verrechnet sie nicht (`engine/src/net_mcts.rs:4723`, `:5106-5107`).
+- **Frage des Asts:** kostet dieser Versatz im Spiel Punkte, und hebt eine Korrektur ihn auf?
+- **Vorbedingung (laeuft in g2, kein Teil des Asts):** die Messung des zweiten Passes mit Vorzeichen (Zusatzfeld im
+  Blatt-Record, `PREREG_entity_leaf_value_calibration.md` par.6.3). Sie sagt, welcher Fall vorliegt: gleicher
+  Aufschlag fuer beide Spieler (dann wirkt der Versatz nur ueber Vergleiche zwischen Runden) oder Tempo-Fehler
+  (Blaetter mit eigenem Zugrecht zu hoch, mit gegnerischem zu niedrig).
+- **Zuerst nachmessen, dann bauen:** dieselbe Auswertung (nur Vorwaertspaesse, Sonde
+  `tools/probes/round_block_near_target_probe.py`) auf dem g3-Erzeuger und auf dem ersten g3-Netz. Mit g3 wandert
+  Tessa aus dem Fenster (Nutzer 2026-12-08: *"mit g3 wandert tessa wieder mehr hinaus"*); kommt der Versatz vom
+  Unterschied zwischen verrauschtem und sauberem Spiel (Vermutung, nicht belegt), schrumpft er an der Quelle. Ist
+  er auf dem g3-Netz in jeder Runde innerhalb seines Intervalls bei 0, entfaellt die Arena und der Ast schliesst
+  mit diesem Befund.
+- **Arme, falls der Versatz bleibt (Kennungen bei der g3-Armtabelle, hier keine vergeben):**
+  - Seite A: der Stand mit seiner Spec wie gespielt (mit der Stauchung aus par.9, falls sie gilt).
+  - Seite B, Versatz je Runde: `v' = 0,5 + a_r + s_r * (v - 0,5)`, a_r aus demselben Fit wie s_r (Achsenabschnitt
+    auf der Fit-Haelfte, geprueft auf der anderen), zweites Spec-Feld. NICHT GEBAUT.
+  - Seite B', halbe Differenz der zwei Sichten statt gefitteter Zahl: nur, wenn die Messung des zweiten Passes
+    zeigt, dass er brauchbar ist. NICHT GEBAUT.
+- **Arena und Leseregel (wie w7 / w8, `PREREG_entity_value_metric_validation.md` par.7c):** gleiches Netz auf
+  beiden Seiten, nur die Spec verschieden, fest 200 Paare je Seed, Blockgroesse 5, zwei Seeds, gepoolt 80 Bloecke,
+  Margin B minus A; entschieden ab |z| >= 2 gepoolt (Regel von w7). Zusaetzlich hier, neu gegenueber w7: die
+  Seeds muessen im Vorzeichen einig sein, sonst gilt das Ergebnis als offen. Dazu die sechs
+  Standard-Kennzahlen und die Lesung je Runde.
+- **Nicht entschieden:** ob eine wirksame Korrektur auch fuer den Erzeuger gilt (dann eigene Identitaet wie in
+  par.9) und in welcher Reihenfolge Versatz und Stauchung gefittet werden.
+
+## par.11 Aus g2 noch offen (uebernommen 2026-12-08 aus `PREREG_entity_g2_window.md`)
+
+Nutzer 2026-12-08, zur Liste dessen, was in `PREREG_entity_g2_window.md` noch offen gefuehrt wurde: *"schieb das in
+das g3 window. dort sollte festgelegt werden was fuer g3 zu tun ist und was in g2 noch offen ist"*.
+
+Die mit "Wortlaut" bezeichneten Bloecke sind woertlich aus dem g2-Fenster verschoben; dort steht je Stelle ein Zeiger
+hierher. In diesen Bloecken meinen Absatzverweise ohne Dateinamen ("par.3", "par.4", "par.8 Nr. 2", "Lesart par.4",
+"Absatz ... unten") das g2-Fenster `PREREG_entity_g2_window.md`, "Stammdatei" meint
+`PREREG_entity_search_generations.md`. Alles ausserhalb der Wortlaut-Bloecke ist Zusatz vom 2026-12-08 und als
+geprueft (mit Fundstelle) oder ungeprueft markiert. Was hier steht, ist noch offen; was in g2 entschieden ist, ist
+im g2-Fenster an Ort und Stelle als entschieden markiert.
+
+### A: Arm g2-b07, Austausch der aeltesten Aera (aus g2-Fenster par.5b)
+
+Wortlaut der Tabellenzeile:
+
+| Arm | Was sich gegen g2-b01 aendert | Frage | Braucht vorher | Quelle |
+| --- | --- | --- | --- | --- |
+| g2-b07 | die aelteste Aera (4.000 Schwarm-Partien von v34-b01, par.4) ERSETZT durch gleich viele Schwarm-Partien des Erzeugers | traegt der Altbestand noch, bei gleicher Menge? | Ersatzpartien des Erzeugers (siehe unten) | par.3, par.8 Nr. 2 |
+
+Wortlaut des Absatzes "Zu g2-b07" ("siehe unten" in der Zeile meint ihn):
+
+**Zu g2-b07 (Nutzer 2026-12-03: *"koennen wir sauber kompensieren, mit zusaetzlichen schwarm partien aus der
+erzeugung. die brauchen wir sowieso fuer die excursion frage"*):** der Arm laesst die v34-Partien nicht ersatzlos
+weg, sondern tauscht sie gegen gleich viele Schwarm-Partien des Erzeugers; damit misst er die Aera und nicht die
+Menge. Als Ersatz dienen die normalen Schwarm-Partien, die fuer g2-b03/b04 ohnehin erzeugt werden (Arbeitsname
+`value-plain`, zweite Maschine). Weil jeder Arm ein eigenes Training ist, koennen dieselben Partien in g2-b03,
+g2-b04 und g2-b07 jeweils einen anderen Block ersetzen; eigene Partien nur fuer g2-b07 braucht es nicht. Menge
+(Nutzer 2026-12-03: *"auf der zweiten maschine laufen alle g1 schwarm partien + 4000 plain schwarm partien"*):
+4.000, das reicht fuer jeden der drei Arme. Mitzulesen
+(HERLEITUNG): die v34-Partien sind value-deviate und value-excursion, je 2.000 (Lesart par.4), der Ersatz ist
+normales Spiel; g2-b07 aendert also Aera UND Klassenart. Trennen laesst sich das ueber g2-b03 und g2-b04: zeigen
+beide, dass die Klassenart nichts ausmacht, ist g2-b07 ein reiner Aera-Test. Die strenge Fassung (Ersatz durch je
+2.000 value-deviate und value-excursion des Erzeugers) wuerde 4.000 weitere Partien kosten und ist nicht geplant.
+
+Zusatz 2026-12-08:
+- Stand (geprueft per `ls`): kein Lauf; in `models/` und `evaluations/artifacts/` liegt keine Datei mit `g2-b07` im
+  Namen. Die Ersatzpartien liegen: 400 Dateien `data/selfplay_g1-b58-value-plain*.pkl` (gezaehlt 2026-12-08; 4.000
+  Partien bei 10 Partien je Datei, Dateigroesse je Datei ungeprueft). Die Lesart par.4 (2) ist in der Fensterliste
+  umgesetzt (g2-Fenster par.4, Stand-Vermerk 2026-12-08).
+- Anschluss an g3: der Altbestand im g3-Fenster ist offen (par.4 oben, "Offen, vor der g3-Erzeugung zu entscheiden");
+  mit g3 wandert Tessa aus dem Fenster (Nutzerzitat in par.10). Ob g2-b07 noch in g2 laeuft oder als Aera-Frage des
+  g3-Fensters neu gestellt wird, ist Nutzer-Entscheid.
+
+### B: Offene Nachrechnungen zum lambda-Sweep (aus g2-Fenster par.8)
+
+Wortlaut:
+
+**Offene Nachrechnungen aus den Nutzer-Entscheiden 2026-12-04** (verblieben am 2026-12-08; die erledigten Punkte
+samt Wortlaut des Nutzers stehen in `PREREG_entity_g2_lambda_sweep.md` par.6). Begruendung fuer den Verbleib hier: die
+thematisch passende Prereg `PREREG_entity_g2_lambda_sweep.md` ist ENTSCHIEDEN und wird nicht wieder geoeffnet, und
+keine OFFENE Prereg traegt lambda-Leseregel oder Beimischung; beide Punkte sind Nachrechnungen ohne neuen Lauf.
+Wortlaut, Nummern der Vorlage des Koordinators:
+2. **Leseregel "lambda je Runde" neu gefasst** (Wortlaut Koordinator, im Auftrag): ein rundenabhaengiges lambda ist
+   nur gestuetzt, wenn sich die WIRKUNG zwischen den Runden unterscheidet, nicht schon, wenn sie in einer fruehen
+   Runde signifikant ist. Gemessen wird die Differenz der Differenzen: (Brier lambda hoch minus Brier 0,3) in der
+   fruehen Runde (R1 bzw. R2) minus dieselbe Differenz in R5, an derselben Epoche, gepaart mit Datei-Bootstrap ueber
+   den Tessa-Val-Satz. Gestuetzt, wenn deren KI in beiden Seeds die Null ausschliesst UND die Differenz in R5 selbst
+   nicht signifikant schlechter ist. Ist der Schaden in allen Runden gleich gerichtet und nur verschieden gross,
+   gilt "nicht gestuetzt". Die Anwendung auf den Sweep steht aus (Nachrechnung ohne neuen Lauf, zusammen mit
+   Punkt 5); bis dahin traegt der Sweep KEINE Aussage fuer einen Arm mit rundenabhaengigem lambda.
+5. **"Beimischung noetig" wird an Epoche 1 statt 2 gegen g2-b25 nachgerechnet** (ohne neuen Lauf; steht aus).
+
+Zusatz 2026-12-08:
+- "Verbleib hier" im Wortlaut meinte das g2-Fenster; seit dem Nutzer-Auftrag oben stehen die zwei Punkte hier.
+- Stand (geprueft per `ls`): alle neun Artefakte `evaluations/artifacts/lambda_sweep_readout*.json` tragen den
+  Zeitstempel 2026-12-04 07:05, stammen also aus der Auswertung des Sweeps selbst; ein Artefakt einer der beiden
+  Nachrechnungen wurde nicht gefunden (leere Suche, kein Abwesenheitsbeleg). Das registrierte "Beimischung noetig:
+  BELEGT" (`PREREG_entity_g2_lambda_sweep.md` par.3) vergleicht lambda 1,0 an Epoche 1 mit 0,7 und 0,5 an Epoche 1;
+  die Paare gegen 0,3 (g2-b25) vergleichen dort in drei von vier Faellen Epoche 2 gegen Epoche 1 und tragen das
+  Urteil nicht; genau diese Luecke schliesst Nr. 5.
+
+### C: Wert-Kurve der Dosispruefung (aus g2-Fenster par.7b)
+
+Wortlaut (Teil des Verdikt-Satzes im g2-Fenster par.7b; der Rest des Satzes, Policy *nicht satt* und Leseregel
+"Maske faellt" erfuellt, ist entschieden und steht dort): der Wert ist offen, die Stufe 4.000 ist nicht ausgeloest
+(Nutzer-Entscheid bei Bedarf).
+
+Zusatz 2026-12-08 (Kontext, gelesen in `PREREG_entity_g2_dose_curve.md` par.7b, nicht verschoben; die Dosis-Prereg ist
+OFFEN und fuehrt den Punkt selbst): die letzte Verdopplung der Wert-Kurve verbessert in Seed 1 die Runden 3-5 mit KI
+ohne 0, in Seed 2 keine (weder *satt* noch *nicht satt*); offen ist dort auch, welche Klasse die Stufe 4.000 fuellen
+wuerde (neue Erzeugung, v34 oder `value-plain`). Anschluss an g3: g3-b02 (52.000 Partien gegen 26.000, par.4) prueft
+die Verdopplung am vollen Fenster.
+
+### D: Werden die Schwarm-Partien sinnvoll gespielt? (aus g2-Fenster par.7d)
+
+Wortlaut (Ueberschrift im g2-Fenster: "par.7d Werden die Schwarm-Partien sinnvoll gespielt? (Nutzer 2026-12-01:
+*"wie ueberpruefst ob die partien sinnvoll gespielt werden?"*)"; die Ueberschrift bleibt dort mit Zeiger):
+
+Das Risiko ist nicht nur Rauschen: der Wertkopf lernt den erwarteten Ausgang UNTER DER POLITIK, die
+die Partie zu Ende spielt. Spielt der Schwarm schwaecher als der Erzeuger, lernt der Kopf den Wert
+einer Stellung fuer einen schwaecheren Spieler (verzerrtes Ziel). Pruefung je Kandidaten-Sims-Zahl
+des Schwarms, vor der Massen-Erzeugung:
+1. **Staerkeabstand:** kleine gepaarte Arena Schwarm-Einstellung gegen Erzeuger-Einstellung (gleiches
+   Netz), z.B. 100 Partien, Margin je Partie auf Block-Ebene. Schwelle vor dem Lauf festlegen
+   (Vorschlag: Margin-Abstand hoechstens rund 3 Punkte je Partie, Groessenordnung von Ast R).
+2. **Zugqualitaet:** eine Stichprobe von rund 500 Schwarm-Entscheiden mit der Erzeuger-Suche neu
+   suchen: Anteil der Schwarm-Zuege, die dort unter den Top-3 liegen, und Wertverlust (Q des
+   gewaehlten Kinds minus Q des besten) in Siegwahrscheinlichkeit; je Runde und Knotenart.
+3. **Stellungsverteilung:** die sechs Standard-Kennzahlen, Partielaenge, Haeufigkeit der Knotenarten
+   je Runde des Schwarms gegen die Policy-Klasse; grosse Abweichungen heissen, der Schwarm erzeugt
+   Stellungen, die der Erzeuger nie erreicht.
+4. **Wirkung auf den Wert:** im Rahmen der Dosispruefung (`PREREG_entity_g2_dose_curve.md` par.7b) ein Training mit gegen ohne
+   Schwarm, gemessen auf dem Val-Split der POLICY-Klasse und dem festen Tessa-Val-Satz: hilft der
+   Schwarm dort nicht oder schadet, ist er zu schwach oder zu verschoben.
+Gewaehlt wird die kleinste Schwarm-Sims-Zahl, die 1 und 2 besteht; 3 und 4 entscheiden, ob der
+Schwarm ueberhaupt ins Fenster kommt.
+
+**Abgrenzung zu Weg C und Ausfluegen:** beide verschieben die Stellungsverteilung ABSICHTLICH (ein
+oder wenige Zuege abseits der eigenen Politik, danach spielt der Erzeuger-Einstellung weiter); das
+ist gewollte Abdeckung, kein Fehler. Punkt 3 wird deshalb getrennt gelesen: (a) Stellungen VOR dem
+Abzweig gegen die Policy-Klasse (muessen gleich verteilt sein), (b) Stellungen NACH dem Abzweig nur
+als Bericht. Die Punkte 1 und 2 pruefen die Spielweise NACH dem Abzweig, denn deren Staerke bestimmt
+das Wertziel. Laenge des Ausflugs und Abzweigpunkt wie in v35 (Weg B,
+`PREREG_targeted_branching.md` par.7); ob die dortigen Einstellungen fuer das Entity-Netz passen, ist
+ungeprueft.
+
+Zusatz 2026-12-08, Befund der Suche (Absatz selbst und seine Verweise gelesen; grep nach "par.7d", "sinnvoll
+gespielt", "Stellungsverteilung" ueber `evaluations/`, `docs/`, `tools/`; `ls` von `tools/probes/` und
+`evaluations/artifacts/`):
+- **Punkte 1 und 2, Tessa-Schwarm: GELAUFEN und registriert (geprueft).** Punkt 1 als Staerkearena Tessa @100 gegen
+  @400 (`PREREG_entity_g2_generation_sims.md` par.4c, Artefakt `paired_tessa_s400_vs_s100_s20268200.json`: -11,96
+  Punkte je Partie, 25 Paare, KI ganz unter -3, der Schwarm bleibt @400); Punkt 2 als Zugvergleich @100 gegen @400 und
+  @800 (par.4d dort, `tools/probes/swarm_move_agreement.py`, Artefakte `tessa_move_agreement_s100_vs_s{400,800}.json`:
+  gleicher Zug in 67,8 % bzw. 62,8 % von n = 14.265 Entscheiden). Weil keine kleinere Stufe gewaehlt wurde, spielt der
+  Tessa-Schwarm mit `sims` 400 (`models/entity_g2_tessa.recipe.json`, Klassen des Tessa-Schwarms).
+- **Schwarm des Erzeugers g1-b58: keine eigene Pruefung gefunden (ungeprueft, leere Suche).** Am Rezept geprueft:
+  `models/entity_g2_generation.recipe.json` gibt den Schwarm-Klassen `sims` 400 im Billigzweig nach Knotenart (Zeile
+  68, 72, 81, 85), dem Sockel den Hauptentscheid 565 ueber die Spec (Zeile 30). Ob dieser Unterschied die Spielstaerke
+  des Schwarms gegen die Erzeuger-Einstellung senkt, ist nicht gemessen. Nebenbefund aus
+  `PREREG_entity_g2_generation_sims.md` par.4c: der Wert-Schwarm sucht auch Runde 5 nur mit den Basis-Sims.
+- **Punkt 3 (Stellungsverteilung): kein Lauf gefunden (ungeprueft, leere Suche).** "Stellungsverteilung" steht nur
+  in der Definition oben und in `PREREG_entity_g2_generation_sims.md` par.4c als ausdruecklich NICHT gemessen.
+- **Punkt 4 (Wirkung auf den Wert): nur teilweise.** Die Wert-Kurve der Dosispruefung (g2-b21, g2-b22 gegen g2-b01:
+  Sockel plus 500 / 1.000 / 2.000 Schwarm-Dateien) misst auf dem Tessa-Val-Satz, hat aber keine Stufe OHNE Schwarm
+  und keine Lesung auf dem Val-Split der Policy-Klasse (`PREREG_entity_g2_dose_curve.md` par.7b, Wert-Kurve und
+  ERGEBNIS; geprueft).
+- Folge (HERLEITUNG): fuer g2 ist die Pruefung durch die Erzeugung ueberholt (der Schwarm ist erzeugt und trainiert).
+  Fuer g3 gibt es keine Trennung Sockel/Schwarm mehr (par.4); die Frage wandert damit zu "Sims und Suchform der
+  einen Klasse" (par.4, offen vor der g3-Erzeugung): wird dort eine billigere Einstellung als die des Erzeugers
+  erwogen, gelten die Punkte 1 bis 4 vor der Massen-Erzeugung.
+
+### E: Erzeugerwahl fuer g3 und Nachholen von Fortschritts-Laeufen (aus g2-Fenster par.9)
+
+Wortlaut (drei Stellen aus g2-Fenster par.9, in der Reihenfolge dort):
+
+- **Erzeugerwahl fuer g3:** bestehen mehrere Arme das Tor, entscheidet der direkte Arm-Vergleich bei fester Laenge
+  (wie g2-b25 und g2-b28 gegen g2-b01), nicht das Tor.
+
+Ein Fortschritts-Lauf fester Laenge gegen g1-b58 war bis 2026-12-05 fuer keinen Arm gespielt (seit 2026-12-06: g2-b28, Absatz "ERGEBNIS (a)" unten); ob er
+nachgeholt wird (fuer den Arm, der Erzeuger von g3 werden soll), ist Nutzer-Entscheid.
+
+Eine Erzeugerwahl fuer g3 folgt aus den Laeufen nicht von selbst; sie bleibt Nutzer-Entscheid.
+
+Zusatz 2026-12-08:
+- Stand (geprueft, g2-Fenster par.9): Fortschritt fester Laenge gegen g1-b58 ist gespielt fuer g2-b28 (gepoolt
+  +4,33, KI +3,20 bis +5,46, 80 Bloecke) und g2-b41 (+2,72, KI +1,55 bis +3,89, 80 Bloecke); g2-b30 gegen g1-b58
+  braucht es laut Nutzer 2026-12-05 nicht (Zitat dort). Offen bleibt das Nachholen fuer jeden ANDEREN Arm, der
+  Erzeuger von g3 werden soll.
+- Anschluss im g3-Fenster (geprueft): par.1 stellt den Fensterentwurf hinter die Erzeugerwahl am Ende von g2, par.9
+  regelt die eigene Stauchung des Erzeugers "welcher Ast auch immer das sein wird"; eine Regel fuer die Wahl selbst
+  fuehrte das g3-Fenster bis hierher nicht. Sie steht damit nur hier.
+
+### F: Nicht hierher verschoben (im g2-Fenster als entschieden oder ausgelagert markiert, 2026-12-08)
+
+- g2-Fenster par.3 (Wuerfel-Klasse), par.4 (DAgger-Korpus; Lesart (1) bis (3) des Koordinators), par.5 (Punkt d):
+  entschieden bzw. umgesetzt, Fundstellen je Vermerk dort.
+- Rezeptfrage Traeger-Maske: offen, aber schon gefuehrt in par.4 oben (Vorbehalt) und in
+  `PREREG_entity_g2_carrier_mask_arena.md` par.4; hier nicht doppelt.
+- Armtabelle g2-Fenster par.5b, Zeile g2-b28: ENTSCHIEDEN (`PREREG_entity_g2_carrier_mask_arena.md` par.4 "ERGEBNIS").
+

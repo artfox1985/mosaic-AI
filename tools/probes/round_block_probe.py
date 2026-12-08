@@ -160,6 +160,26 @@ Trainings-Monolithen (`.teacher_form_<hash16>.pt`) und wird beim naechsten Lauf 
 SHA256, mu und die Anteile stehen im Artefakt und im Checkpoint unter
 `block_form.block_form_teacher`. Val-Auswahl und Bericht lesen den Brier, kein Lehrer noetig.
 mu = 1 ist das harte Ziel (Test). Ohne die Schalter unveraendert.
+
+ARM g2-b87 (PREREG_entity_round_result_heads.md par.11, Zielquelle `d`, Bausteine
+tools/round_block_forms.py Punkt 4), zwei Laeufe auf derselben Basis:
+  * Stufe 1 `--block-target round_margin [--block-round-margin-bound b]`: die letzte Schicht jedes
+    Blocks wird (nach der Feature-Kontrolle) auf 2b+1 Klassen umgebaut; Ziel = Rest-Margin der
+    Runde ab der Zeile (Verschiebung des next_round-Verweises), Kreuzentropie; Fruehstopp je
+    Block auf der Kreuzentropie der Auswahlhaelfte; Bericht `result_check_half_round_margin`
+    statt des Brier-Berichts. `--save-checkpoint` schreibt NUR die Bloecke (kein `model_state`,
+    `playable` False). Default b aus evaluations/artifacts/round_margin_distribution_count.json.
+  * Stufe 2 `--block-target round_dist_convolved --block-round-dist-source <Stufe 1>
+    --block-form-teacher <Lehrer> [--block-form-teacher-output round_blocks]`: Bloecke in
+    Bestandsform, Verlust = Kreuzentropie ueber ALLE Bereiche gegen die Faltung Q
+    (`round_dist_full_block_loss`, ohne Seiten-Zerlegung, ohne side_mix, ohne Beschneidung;
+    Zeilen ohne Quelle ausmaskiert; Gewicht value_weights * Stichprobe wie der Bestand);
+    `--block-form-teacher-mu` entfaellt (nur 0 zulaessig). Lehrer-Tabelle wie
+    teacher_next_round. Fruehstopp und Bericht wie der Bestand (Brier von V_P = P(Rest-Margin
+    + m_now > 0) aus den Blocklogits, `model.margin_round_values`, gegen den Ausgang).
+    Vergleichsvariante `round_dist_convolved_side_clipped` (Pflicht --block-form-teacher-mu):
+    Bestandsverlust mit form_teacher, Q nur als Form auf der eingetretenen Seite.
+  Aufruf (Seed 1): tools/chains/entity_g2_b87.ps1 -Seed 1.
 """
 from __future__ import annotations
 
@@ -424,10 +444,26 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
     main_params = main_head_parameters(model) if main_optimizer is not None else None
     block_sigma = cache.get("block_form_sigma")
     block_teacher = cache.get("block_form_teacher")
+    # g2-b87 Stufe 1: "block_round_margin" ({"idx", "valid"} je Cache-Zeile), die Bloecke (Stufe-1-
+    # Form, 2b+1 Klassen) lernen das Rundenergebnis (`round_block_forms.round_margin_block_loss`).
+    # Stufe 2: "block_round_dist" (`round_block_forms.block_round_dist_cache_entry`), die Faltung
+    # geht als `form_teacher` in `margin_round_block_loss`. Beide schliessen die anderen aus.
+    block_round_margin = cache.get("block_round_margin")
+    block_round_dist = cache.get("block_round_dist")
     if block_teacher is not None and block_sigma is not None:
         raise ValueError("block_form_teacher und block_form_sigma schliessen sich aus")
+    if sum(x is not None for x in (block_sigma, block_teacher, block_round_margin, block_round_dist)) > 1:
+        raise ValueError("block_form_sigma, block_form_teacher, block_round_margin und "
+                         "block_round_dist schliessen sich aus")
+    if (block_round_margin is not None or block_round_dist is not None) and main_optimizer is not None:
+        raise ValueError("g2-b87-Ziele nicht mit --retrain-main-head")
     if block_teacher is not None:
         from round_block_forms import block_teacher_for_rows
+    if block_round_margin is not None:
+        from round_block_forms import round_margin_block_loss
+    if block_round_dist is not None:
+        from round_block_forms import (LOSS_FORM_FULL, block_round_dist_for_rows,
+                                       round_dist_full_block_loss)
     perm = torch.randperm(n_rows, generator=generator)
     n_batches = n_rows // batch_size
     loss_sum, w_sum, steps, empty = 0.0, 0.0, 0, 0
@@ -459,7 +495,24 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
         if pos.numel():
             feats = cache["feats"][pos].to(device).float()
             rl = round_logits_of(model, feats)
-            if block_teacher is not None:
+            if block_round_margin is not None:
+                l_r, w_r = round_margin_block_loss(
+                    rl, block_round_margin["idx"][pos], block_round_margin["valid"][pos],
+                    cache["rounds"][pos], rw=rw_cache[pos])
+            elif block_round_dist is not None and block_round_dist["loss_form"] == LOSS_FORM_FULL:
+                # g2-b87: volle Kreuzentropie gegen Q, Gewicht wie die Bestands-Blockzeilen (rw =
+                # value_weights * Stichprobe; Cache-Zeilen tragen nur M* endlich und wdl >= 0).
+                q_b, _, ok_b = block_round_dist_for_rows(block_round_dist, pos, feats,
+                                                         cache["rounds"][pos], device)
+                l_r, w_r = round_dist_full_block_loss(rl, q_b, ok_b, cache["rounds"][pos],
+                                                      rw=rw_cache[pos])
+            elif block_round_dist is not None:
+                l_r, w_r = margin_round_block_loss(
+                    rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
+                    resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos],
+                    form_teacher=block_round_dist_for_rows(block_round_dist, pos, feats,
+                                                           cache["rounds"][pos], device))
+            elif block_teacher is not None:
                 l_r, w_r = margin_round_block_loss(
                     rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
                     resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos],
@@ -571,7 +624,8 @@ def check_half_metrics(rows, n_files, idx, k=None, rounds=None, sides=("block", 
 
 
 def block_form_record(block_head: str = "free", block_target: str = "hard", sigmas=None,
-                      sigma_source=None, teacher: dict | None = None) -> dict:
+                      sigma_source=None, teacher: dict | None = None,
+                      round_margin: dict | None = None, round_dist: dict | None = None) -> dict:
     """par.10: Form der Bloecke fuer Artefakt und Checkpoint. Massgeblich fuer Laden und Export
     ist der Puffer im state_dict (`round_block_forms.round_block_param_from_state`); dieses Feld
     haelt zusaetzlich das Ziel fest, das im Netz nicht steht.
@@ -588,7 +642,72 @@ def block_form_record(block_head: str = "free", block_target: str = "hard", sigm
         rec["target"] = ("Rest-Margin bis Partie-Ende M* - m_now; Form-Ziel mu * Form(echtes Ende) "
                          "+ (1 - mu) * Form(Lehrer am ersten Zustand der Runde r+1, um das "
                          "verbuchte Rundenergebnis verschoben, am Spielerwechsel gespiegelt)")
+    if round_margin is not None:
+        rec["block_round_margin"] = dict(round_margin)
+        rec["playable"] = False
+        rec["target"] = ("g2-b87 Stufe 1: Rest-Margin der RUNDE ab dem Zustand, s * round(m_now_j) - "
+                         "round(m_now_i) (j = erster Record der Runde r+1, Sicht der Zeile), "
+                         "geklemmt auf -b..b, 2b+1 Klassen; NICHT spielbar")
+    if round_dist is not None:
+        rec["block_round_dist"] = dict(round_dist)
+        rec["loss_form"] = round_dist.get("loss_form")
+        q_txt = ("Faltung(Stufe-1-Verteilung des Rundenrests am Zustand, Lehrer-Verteilung am ersten "
+                 "Zustand der Runde r+1, am Spielerwechsel gespiegelt), Masse jenseits des Rasters am "
+                 "Rand")
+        if round_dist.get("loss_form") == "full_distribution":
+            rec["target"] = ("g2-b87 Stufe 2: Rest-Margin bis Partie-Ende; Ziel = volle Verteilung Q = "
+                             + q_txt + "; Kreuzentropie ueber alle Bereiche")
+        else:
+            rec["target"] = ("Stufe 2 seitenbeschnitten: Rest-Margin bis Partie-Ende; Form-Ziel mu * "
+                             "Form(echtes Ende) + (1 - mu) * Q auf der eingetretenen Seite, Q = " + q_txt)
     return rec
+
+
+def round_margin_selection_ce(model, val, rows, v_idx, device, batch_size=8192):
+    """g2-b87 Stufe 1, Fruehstopp: mittlere Kreuzentropie je Block auf den Zeilen `rows` (numpy,
+    Auswahlhaelfte, Zeilen mit Folgerunde) seiner Runde. Rueckgabe Liste R1-R4 (None ohne Zeile)."""
+    import torch
+    from round_block_forms import round_margin_probs
+    ce = np.empty(rows.size, dtype=np.float64)
+    with torch.no_grad():
+        for a in range(0, rows.size, batch_size):
+            r = torch.as_tensor(rows[a:a + batch_size], dtype=torch.long)
+            p = round_margin_probs(model.margin_round_heads, val["feats"][r].to(device),
+                                   val["rounds_t"][r].to(device))
+            y = v_idx[r].to(device).view(-1, 1)
+            ce[a:a + r.numel()] = (-torch.log(p.gather(1, y).clamp(min=1e-30))).view(-1).cpu().numpy()
+    rr = val["rounds"][rows]
+    return [float(ce[rr == r].mean()) if (rr == r).any() else None for r in range(1, N_BLOCKS + 1)]
+
+
+def round_margin_check_report(model, val, rows, v_idx, bound, device, marginal_rows=None,
+                              batch_size=8192):
+    """g2-b87 Stufe 1, Bericht je Runde auf `rows` (Pruefhaelfte): `round_margin_metrics` des
+    Blocks; dazu die Kreuzentropie der Randverteilung (Klassenhaeufigkeit je Runde auf
+    `marginal_rows`, Auswahlhaelfte, Laplace +1) als Vergleich ohne Zustand."""
+    import torch
+    from round_block_forms import round_margin_metrics, round_margin_probs
+    k1 = 2 * int(bound) + 1
+    out = {}
+    rr = val["rounds"][rows]
+    for r in range(1, N_BLOCKS + 1):
+        rows_r = rows[rr == r]
+        parts = []
+        with torch.no_grad():
+            for a in range(0, rows_r.size, batch_size):
+                ix = torch.as_tensor(rows_r[a:a + batch_size], dtype=torch.long)
+                parts.append(round_margin_probs(model.margin_round_heads, val["feats"][ix].to(device),
+                                                val["rounds_t"][ix].to(device)).cpu())
+        probs = torch.cat(parts) if parts else torch.zeros(0, k1)
+        y = v_idx[torch.as_tensor(rows_r, dtype=torch.long)]
+        res = round_margin_metrics(probs, y, bound)
+        if marginal_rows is not None and rows_r.size:
+            m_r = marginal_rows[val["rounds"][marginal_rows] == r]
+            cnt = torch.bincount(v_idx[torch.as_tensor(m_r, dtype=torch.long)], minlength=k1).double() + 1.0
+            pm = cnt / cnt.sum()
+            res["ce_marginal_selection_half"] = float(-torch.log(pm[y]).mean())
+        out[f"R{r}"] = res
+    return out
 
 
 def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int,
@@ -833,9 +952,13 @@ def main() -> int:
                          "nn.Linear-Standardinit (Seed --seed + %d)" % MAIN_HEAD_INIT_SEED_OFFSET)
     # round_block_forms importiert auf Modulebene nichts aus dem Projekt (neural_net erst nach der
     # Umgebung, siehe unten).
-    from round_block_forms import (BLOCK_HEAD_CHOICES, BLOCK_TARGET_CHOICES, BLOCK_TARGET_SOFT_FORM,
-                                   BLOCK_TARGET_TEACHER_NEXT_ROUND, block_sigmas_from_recipe,
-                                   check_block_teacher_mu, parse_block_sigmas)
+    from round_block_forms import (BLOCK_HEAD_CHOICES, BLOCK_TARGET_CHOICES,
+                                   BLOCK_TARGET_ROUND_DIST_CONVOLVED, BLOCK_TARGET_ROUND_MARGIN,
+                                   BLOCK_TARGET_SOFT_FORM, BLOCK_TARGET_TEACHER_NEXT_ROUND,
+                                   BLOCK_TARGETS_WITH_TEACHER, DEFAULT_ROUND_MARGIN_BOUND,
+                                   LOSS_FORM_FULL, STAGE2_TARGET_LOSS_FORM,
+                                   block_sigmas_from_recipe, check_block_teacher_mu,
+                                   check_round_margin_bound, check_stage2_mu, parse_block_sigmas)
     ap.add_argument("--block-lr", type=float, default=None,
                     help="Lernrate der Bloecke ausdruecklich (Default: lr des Rezepts, das dann zum "
                          "Manifest passen muss)")
@@ -861,6 +984,13 @@ def main() -> int:
                     help="par.10: vier Breiten 's1,s2,s3,s4' (Punkte, R1-R4) fuer --block-target "
                          "soft_form; ohne Angabe die ersten vier Werte von margin_form_sigma_by_round "
                          "der Rezeptklasse")
+    ap.add_argument("--block-round-margin-bound", type=int, default=None,
+                    help="g2-b87 Stufe 1 (--block-target round_margin): Klassen -b..b (2b+1), Default "
+                         "%d (evaluations/artifacts/round_margin_distribution_count.json)"
+                         % DEFAULT_ROUND_MARGIN_BOUND)
+    ap.add_argument("--block-round-dist-source", default=None,
+                    help="g2-b87 Stufe 2 (--block-target round_dist_convolved): Stufe-1-Checkpoint "
+                         "(--save-checkpoint eines round_margin-Laufs auf DERSELBEN Basis)")
     args = ap.parse_args()
     if args.save_checkpoint and not args.save_version:
         raise SystemExit("ABBRUCH: --save-checkpoint braucht --save-version")
@@ -885,12 +1015,44 @@ def main() -> int:
     elif args.block_form_sigma_by_round is not None:
         raise SystemExit("ABBRUCH: --block-form-sigma-by-round gilt nur mit --block-target soft_form")
     teacher_mu = None
-    if args.block_target == BLOCK_TARGET_TEACHER_NEXT_ROUND:
-        if not args.block_form_teacher or args.block_form_teacher_mu is None:
-            raise SystemExit("ABBRUCH: --block-target teacher_next_round braucht --block-form-teacher "
-                             "und --block-form-teacher-mu")
+    stage1 = args.block_target == BLOCK_TARGET_ROUND_MARGIN
+    stage2 = args.block_target in STAGE2_TARGET_LOSS_FORM
+    stage2_loss_form = STAGE2_TARGET_LOSS_FORM.get(args.block_target)
+    round_bound = None
+    if stage1:
         try:
-            teacher_mu = check_block_teacher_mu(args.block_form_teacher_mu)
+            round_bound = check_round_margin_bound(DEFAULT_ROUND_MARGIN_BOUND
+                                                   if args.block_round_margin_bound is None
+                                                   else args.block_round_margin_bound)
+        except ValueError as e:
+            raise SystemExit(f"ABBRUCH: {e}")
+        if args.block_head != "free":
+            raise SystemExit("ABBRUCH: --block-target round_margin nur mit --block-head free")
+        if args.dump_dir:
+            raise SystemExit("ABBRUCH: --dump-dir nicht mit --block-target round_margin (keine "
+                             "Margin-Bereiche in den Bloecken)")
+    elif args.block_round_margin_bound is not None:
+        raise SystemExit("ABBRUCH: --block-round-margin-bound gilt nur mit --block-target round_margin")
+    if (stage1 or stage2) and retrain_main:
+        raise SystemExit("ABBRUCH: g2-b87-Ziele nicht mit --retrain-main-head")
+    if stage2:
+        if not args.block_round_dist_source:
+            raise SystemExit(f"ABBRUCH: --block-target {args.block_target} braucht "
+                             "--block-round-dist-source")
+        if not Path(args.block_round_dist_source).is_file():
+            raise SystemExit(f"ABBRUCH: Stufe-1-Checkpoint fehlt: {args.block_round_dist_source}")
+    elif args.block_round_dist_source is not None:
+        raise SystemExit("ABBRUCH: --block-round-dist-source gilt nur mit --block-target "
+                         "round_dist_convolved oder round_dist_convolved_side_clipped")
+    if args.block_target in BLOCK_TARGETS_WITH_TEACHER:
+        # Voller Verlust (g2-b87): mu bedeutungslos, nicht verlangt, nur 0 zulaessig.
+        mu_required = stage2_loss_form != LOSS_FORM_FULL
+        if not args.block_form_teacher or (mu_required and args.block_form_teacher_mu is None):
+            raise SystemExit(f"ABBRUCH: --block-target {args.block_target} braucht --block-form-teacher"
+                             + (" und --block-form-teacher-mu" if mu_required else ""))
+        try:
+            teacher_mu = (check_stage2_mu(args.block_form_teacher_mu, stage2_loss_form) if stage2
+                          else check_block_teacher_mu(args.block_form_teacher_mu))
         except ValueError as e:
             raise SystemExit(f"ABBRUCH: {e}")
         if not Path(args.block_form_teacher).is_file():
@@ -898,13 +1060,38 @@ def main() -> int:
     elif (args.block_form_teacher is not None or args.block_form_teacher_mu is not None
           or args.block_form_teacher_output != "main"):
         raise SystemExit("ABBRUCH: --block-form-teacher/--block-form-teacher-mu/"
-                         "--block-form-teacher-output gelten nur mit --block-target teacher_next_round")
+                         "--block-form-teacher-output gelten nur mit --block-target teacher_next_round "
+                         "oder round_dist_convolved(_side_clipped)")
     block_form = block_form_record(args.block_head, args.block_target, block_sigmas, sigma_source)
+    if stage1:
+        block_form = block_form_record(args.block_head, args.block_target, round_margin={
+            "bound": round_bound, "n_classes": 2 * round_bound + 1,
+            "values": f"-{round_bound}..{round_bound} Punkte, Raender offen",
+            "source": "margin_form_teacher.teacher_reference(next_round) Spalte 1 (shift)",
+            "loss": "Kreuzentropie gegen die geklemmte Klasse, Gewicht value_weights * Stichprobe",
+            "early_stop": "mittlere Kreuzentropie je Block, Auswahlhaelfte, Zeilen mit Folgerunde",
+            "prereg": "PREREG_entity_round_result_heads.md par.11 (g2-b87 Stufe 1)"})
 
     t0, c0 = time.monotonic(), time.process_time()
     print(f"== round_block_probe ({PREREG}) Start {datetime.now():%Y-%m-%d %H:%M:%S}", flush=True)
     import torch
     ckpt = torch.load(args.checkpoint, map_location="cpu")
+    base_sha = None
+    stage1_heads = stage1_ckpt = None
+    if stage1 or stage2:
+        from margin_form_teacher import file_sha256 as _sha
+        base_sha = _sha(args.checkpoint)
+    if stage2:
+        # Frueh pruefen (vor Daten und Features): Stufe 1 muss auf DERSELBEN Basis gelernt sein.
+        from round_block_forms import load_round_margin_blocks
+        stage1_ckpt = torch.load(args.block_round_dist_source, map_location="cpu", weights_only=False)
+        try:
+            # Breite: hier die des Checkpoints selbst; gegen die Bloecke des Modells geprueft, sobald
+            # es gebaut ist (unten).
+            stage1_heads, round_bound = load_round_margin_blocks(
+                stage1_ckpt, base_sha, int(stage1_ckpt.get("hidden", -1)) if isinstance(stage1_ckpt, dict) else -1)
+        except (ValueError, KeyError, RuntimeError) as e:
+            raise SystemExit(f"ABBRUCH: --block-round-dist-source {args.block_round_dist_source}: {e}")
     version = ckpt.get("version") or re.sub(r"^alphazero_|_(ep\d+|best|brierbest)$", "",
                                              Path(args.checkpoint).stem)
     man_path = Path(args.train_manifest) if args.train_manifest else find_train_manifest(version)
@@ -939,7 +1126,13 @@ def main() -> int:
     print(f"   Modell: {load_report['params_trainable']:,} Blockparameter trainierbar, "
           f"{load_report['params_frozen']:,} eingefroren", flush=True)
     print(f"   Bloecke: Kopf {args.block_head}, Ziel {args.block_target}"
-          + (f", Breiten R1-R4 {block_sigmas} ({sigma_source})" if block_sigmas else ""), flush=True)
+          + (f", Breiten R1-R4 {block_sigmas} ({sigma_source})" if block_sigmas else "")
+          + (f", Stufe-1-Klassen -{round_bound}..{round_bound}" if (stage1 or stage2) else ""), flush=True)
+    if stage2:
+        if int(stage1_ckpt["hidden"]) != int(model._round_block_dims[0]):
+            raise SystemExit(f"ABBRUCH: Stufe-1-Bloecke lesen {stage1_ckpt['hidden']} Eingaenge, die "
+                             f"Bloecke dieses Modells {model._round_block_dims[0]}")
+        stage1_heads.to(device)
     main_names = []
     if retrain_main:
         n_t, n_f, main_names = enable_main_head_training(model)
@@ -987,6 +1180,23 @@ def main() -> int:
         # par.10: Breite je Cache-Zeile aus ihrer Runde; ohne soft_form kein Schluessel (Bestand).
         from round_block_forms import block_form_sigma_rows
         cache["block_form_sigma"] = block_form_sigma_rows(cache["rounds"], block_sigmas)
+    if stage1:
+        # g2-b87 Stufe 1: Rest-Margin der Runde ab der Zeile = Verschiebung des next_round-Verweises
+        # (dieselbe Definition und Perspektive wie teacher_next_round), geklemmt auf -b..b.
+        from margin_form_teacher import teacher_reference
+        from round_block_forms import round_margin_targets
+        _, rm_ref = teacher_reference(ds, "next_round")
+        rm_ref_c = rm_ref[cache_rows]
+        rm_idx, rm_ok = round_margin_targets(rm_ref_c[:, 1], rm_ref_c[:, 0] >= 0, round_bound)
+        cache["block_round_margin"] = {"idx": rm_idx, "valid": rm_ok}
+        rm_shift_ok = rm_ref_c[rm_ok, 1]
+        block_form["block_round_margin"].update({
+            "frac_block_rows_with_source": float(rm_ok.float().mean()) if rm_ok.numel() else 0.0,
+            "frac_targets_clamped_train": (float((rm_shift_ok.abs() > round_bound).float().mean())
+                                           if rm_shift_ok.numel() else 0.0)})
+        print(f"   g2-b87 Stufe 1: Blockzeilen mit Folgerunde "
+              f"{block_form['block_round_margin']['frac_block_rows_with_source']:.4f}, Ziele am Rand "
+              f"geklemmt {block_form['block_round_margin']['frac_targets_clamped_train']:.5f}", flush=True)
     if teacher_mu is not None:
         # g2-b62: Lehrer-Verteilung am ersten Zustand der Folgerunde (Quelle next_round von
         # g2-b49), Tabelle neben dem Cache des Trainings-Monolithen gespeichert bzw. von dort
@@ -1021,7 +1231,17 @@ def main() -> int:
         ds.margin_form_teacher_ref = None
         del teacher, t_ckpt
         t_ref_cache = t_ref[cache_rows]
-        cache["block_form_teacher"] = block_teacher_cache_entry(t_table, t_ref_cache, teacher_mu, t_k_min)
+        if stage2:
+            # g2-b87 Stufe 2: Lehrer-Tabelle und Verweis wie teacher_next_round (dieselbe Datei
+            # `.teacher_form_<hash16>.pt` bei gleichem Lehrer, Ausgang und Fenster), aber statt der
+            # Verschiebung um das beobachtete Rundenergebnis die Faltung mit Stufe 1.
+            from round_block_forms import block_round_dist_cache_entry
+            cache["block_round_dist"] = block_round_dist_cache_entry(
+                t_table, t_ref_cache, teacher_mu, t_k_min, t_k_max, stage1_heads, round_bound,
+                loss_form=stage2_loss_form)
+        else:
+            cache["block_form_teacher"] = block_teacher_cache_entry(t_table, t_ref_cache, teacher_mu,
+                                                                    t_k_min)
         t_block_frac = float((t_ref_cache[:, 0] >= 0).float().mean().item()) if cache_rows.numel() else 0.0
         t_flip_frac = (float(((t_ref_cache[:, 0] >= 0) & (t_ref_cache[:, 2] < 0)).float().mean().item())
                        if cache_rows.numel() else 0.0)
@@ -1041,8 +1261,37 @@ def main() -> int:
                                                 "frac_train_rows_with_source": t_frac,
                                                 "frac_block_rows_with_source": t_block_frac,
                                                 "frac_block_rows_player_switch": t_flip_frac,
-                                                "seconds": round(time.monotonic() - t_t0, 1)})
-        print(f"   g2-b62: Lehrer {rel(args.block_form_teacher)} (Ausgang {t_out}), mu {teacher_mu:g}; Tabelle "
+                                                "seconds": round(time.monotonic() - t_t0, 1)},
+                                       round_dist=(None if not stage2 else {
+                                           "source_checkpoint": rel(args.block_round_dist_source),
+                                           "source_sha256": file_sha256(args.block_round_dist_source),
+                                           "source_bound": round_bound,
+                                           "source_n_classes": 2 * round_bound + 1,
+                                           "source_base_checkpoint": stage1_ckpt.get("base_checkpoint"),
+                                           "source_best_epoch_per_block": stage1_ckpt.get(
+                                               "best_epoch_per_block"),
+                                           "loss_form": stage2_loss_form,
+                                           "loss": ("Kreuzentropie ueber alle Bereiche gegen Q, ohne "
+                                                    "Seiten-Zerlegung, ohne side_mix, ohne Beschneidung "
+                                                    "(round_block_forms.round_dist_full_block_loss)"
+                                                    if stage2_loss_form == LOSS_FORM_FULL else
+                                                    "Bestandsverlust margin_round_block_loss mit "
+                                                    "form_teacher: Seite gegen hartes Ergebnis mit "
+                                                    "p_root-Beimischung, Q nur als Form auf der "
+                                                    "eingetretenen Seite"),
+                                           "mu": (None if stage2_loss_form == LOSS_FORM_FULL
+                                                  else teacher_mu),
+                                           "teacher_shift_used": False,
+                                           "teacher_sign_used": True,
+                                           "clamp": f"Masse jenseits {t_k_min}..{t_k_max} am Rand",
+                                           "rows_without_source": (
+                                               "ausmaskiert (Gewicht 0)" if stage2_loss_form == LOSS_FORM_FULL
+                                               else "hartes Ziel (teacher_form_target, wie "
+                                                    "teacher_next_round)"),
+                                           "frac_block_rows_without_source": 1.0 - t_block_frac,
+                                           "prereg": "PREREG_entity_round_result_heads.md par.11 "
+                                                     "(g2-b87 Stufe 2)"}))
+        print(f"   {('g2-b87 Stufe 2, Verlust ' + stage2_loss_form) if stage2 else 'g2-b62'}: Lehrer {rel(args.block_form_teacher)} (Ausgang {t_out}), mu {teacher_mu:g}; Tabelle "
               f"{t_info['status']} ({os.path.basename(t_info['path'])}, {t_table.shape[0]:,} Zeilen); "
               f"Blockzeilen mit Quelle {t_block_frac:.4f}, davon mit Spielerwechsel (Anteil an allen "
               f"Blockzeilen) {t_flip_frac:.4f}", flush=True)
@@ -1122,6 +1371,27 @@ def main() -> int:
           f"{sel_rows.size:,} Zeilen ({int((fold_of_file == 0).sum())} Dateien), Pruefung "
           f"{chk_rows.size:,} ({int((fold_of_file == 1).sum())} Dateien); Datenaufbau {data_s:.0f} s",
           flush=True)
+    v_rm_idx = None
+    if stage1:
+        # g2-b87 Stufe 1: Val-Ziel wie im Training; Auswahl/Pruefung nur Zeilen mit Folgerunde.
+        # Erst NACH der Feature-Kontrolle oben (die liest die Bloecke in Bestandsform) wird die
+        # letzte Blockschicht auf 2b+1 Klassen umgebaut.
+        from margin_form_teacher import teacher_reference
+        from round_block_forms import make_round_blocks_round_margin, round_margin_targets
+        _, v_rm_ref = teacher_reference(dsv, "next_round")
+        v_rm_idx, v_rm_ok = round_margin_targets(v_rm_ref[:, 1], v_rm_ref[:, 0] >= 0, round_bound)
+        v_ok_np = v_rm_ok.numpy()
+        n_sel_before, n_chk_before = sel_rows.size, chk_rows.size
+        sel_rows = sel_rows[v_ok_np[sel_rows]]
+        chk_rows = chk_rows[v_ok_np[chk_rows]]
+        make_round_blocks_round_margin(model, round_bound, seed)
+        model.margin_round_heads.to(device)
+        block_form["block_round_margin"].update({
+            "val_selection_rows_without_source": int(n_sel_before - sel_rows.size),
+            "val_check_rows_without_source": int(n_chk_before - chk_rows.size)})
+        print(f"   g2-b87 Stufe 1: Bloecke auf {2 * round_bound + 1} Klassen umgebaut; Val ohne "
+              f"Folgerunde: Auswahl {n_sel_before - sel_rows.size}, Pruefung {n_chk_before - chk_rows.size} "
+              f"Zeilen", flush=True)
 
     # ---- Training der Bloecke ----
     params = block_parameters(model)
@@ -1162,6 +1432,16 @@ def main() -> int:
                                    value_weight, log_every=2000, label=f"ep{epoch + 1}",
                                    main_optimizer=main_optimizer)
         scheduler.step()
+        if stage1:
+            # g2-b87 Stufe 1: Fruehstopp auf der Kreuzentropie des eigenen Ziels (kein Brier: die
+            # Bloecke sagen das Rundenergebnis, keine Siegwahrscheinlichkeit).
+            blk = round_margin_selection_ce(model, val, sel_rows, v_rm_idx, device)
+            tracker.update(epoch + 1, blk, model.margin_round_heads)
+            history.append({"epoch": epoch + 1, "lr": lr_now, "subsample_frac": frac, **stats,
+                            "selection_ce_round_margin_block": blk})
+            print(f"   Auswahl-Kreuzentropie je Block R1-R4: " + " ".join(f"{x:.5f}" for x in blk)
+                  + f" | {stats['seconds']:.0f} s", flush=True)
+            continue
         blk, main_b = selection_briers(model, val, sel_rows, device)
         tracker.update(epoch + 1, blk, model.margin_round_heads)
         history.append({"epoch": epoch + 1, "lr": lr_now, "subsample_frac": frac, **stats,
@@ -1203,7 +1483,43 @@ def main() -> int:
                           "recipe": args.recipe, "recipe_class": args.recipe_class,
                           "prereg": "PREREG_entity_search_generations.md Wertkopf-Wiedervorlage (1); "
                                     "PREREG_entity_g2_window.md g2-b10"}
-    for vname in ("ohne_fruehstopp", "fruehstopp_je_block"):
+    round_margin_result = None
+    if stage1:
+        # g2-b87 Stufe 1: Bericht auf der Pruefhaelfte (Kreuzentropie, Lage, Breite je Runde), dann
+        # Stufe-1-Checkpoint (nur Bloecke, nicht spielbar). Der Brier-Bericht unten entfaellt: die
+        # Bloecke geben keine Margin-Bereiche aus.
+        from round_block_forms import round_margin_blocks_state, round_margin_checkpoint
+        round_margin_result = {"ohne_fruehstopp": round_margin_check_report(
+            model, val, chk_rows, v_rm_idx, round_bound, device, marginal_rows=sel_rows)}
+        tracker.load_into(model.margin_round_heads)
+        round_margin_result["fruehstopp_je_block"] = round_margin_check_report(
+            model, val, chk_rows, v_rm_idx, round_bound, device, marginal_rows=sel_rows)
+        round_margin_result["fruehstopp_je_block"]["_epoch_per_block"] = {
+            f"R{i + 1}": e for i, e in enumerate(tracker.epoch)}
+        for vname, res in round_margin_result.items():
+            for r, m in res.items():
+                if r.startswith("_"):
+                    continue
+                print(f"   [{vname}] {r}: CE {m['ce']:.4f} (Randverteilung "
+                      f"{m.get('ce_marginal_selection_half', float('nan')):.4f}), E[X] {m['mean_pred']:+.2f} "
+                      f"Ziel {m['mean_target']:+.2f}, SD vorhergesagt {m['sd_pred_mean']:.2f} Ziel "
+                      f"{m['sd_target']:.2f}, Steigung {m['slope_target_on_pred']:.3f}", flush=True)
+        if args.save_checkpoint:
+            s1 = round_margin_checkpoint(
+                round_margin_blocks_state(model), round_bound, rel(args.checkpoint), base_sha,
+                int(model._round_block_dims[0]),
+                {"version": args.save_version, "seed": int(seed), "epochs": int(args.epochs),
+                 "best_epoch_per_block": {f"R{i + 1}": e for i, e in enumerate(tracker.epoch)},
+                 "recipe": args.recipe, "recipe_class": args.recipe_class, "block_form": block_form,
+                 "timestamp": datetime.now().isoformat(timespec="seconds"),
+                 "tool": "tools/probes/round_block_probe.py"})
+            path = Path(args.save_checkpoint)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(str(path) + ".tmp")
+            torch.save(s1, tmp)
+            tmp.replace(path)
+            print(f"   Stufe-1-Checkpoint gespeichert (NICHT spielbar): {path}", flush=True)
+    for vname in (() if stage1 else ("ohne_fruehstopp", "fruehstopp_je_block")):
         if vname == "fruehstopp_je_block":
             tracker.load_into(model.margin_round_heads)
             if retrain_main:
@@ -1336,6 +1652,12 @@ def main() -> int:
                      "s_je_partie_einheit": "Wanduhr / rekonstruierte Trainingspartien (eine Epoche "
                                             "sieht jede Partie einmal)"},
     }
+    if round_margin_result is not None:
+        out["playable"] = False
+        out["result_check_half_round_margin"] = round_margin_result
+        out["einheit"]["round_margin"] = ("ce: mittlere Kreuzentropie in nats je Zustand; mean/sd: "
+                                          "Punkte (Rundenrest ab dem Zustand, geklemmt auf -b..b); "
+                                          "Steigung: OLS Ziel auf E[X], dimensionslos")
     if retrain_main:
         old_per_r, old_all = main_head_selection_briers(
             val["p_main"][sel_rows_main], voutcome[sel_rows_main], vrounds[sel_rows_main])

@@ -59,6 +59,16 @@ def _check_form_sigma(form_sigma, side_mix, form_teacher=None):
             raise ValueError("form_teacher (g2-b49) und form_sigma (g2-b47) schliessen sich aus.")
 
 
+FORM_TEACHER_SCOPES = ("form", "full")
+
+
+def _check_form_teacher_scope(scope):
+    """Geltungsbereich des Lehrer-Ziels (PREREG_entity_g2_window.md par.5b): "form" = Bestand,
+    "full" = ganze Lehrer-Verteilung (`margin_dist_decomposed_ce`)."""
+    if scope not in FORM_TEACHER_SCOPES:
+        raise ValueError(f"form_teacher_scope {scope!r} unbekannt (erlaubt: {FORM_TEACHER_SCOPES}).")
+
+
 def teacher_form_target(idx, side_mask, teacher_probs, mu, valid):
     """g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Form-Ziel q [N, K] als Mischung
     mu * Form(echtes Ende) + (1 - mu) * Form(Quelle).
@@ -115,14 +125,16 @@ def shift_teacher_probs(probs, shift, sign=None, k_min=None):
 
 
 def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: int, k_max: int,
-                     residual: bool, rw=None, side_mix=None, form_sigma=None, form_teacher=None):
+                     residual: bool, rw=None, side_mix=None, form_sigma=None, form_teacher=None,
+                     form_teacher_scope="form"):
     """(Verlust, Gewichtssumme). `rw` [N] oder None.
 
     `side_mix` [N, 2] = (lambda je Zeile, p_root = Wurzel-Siegwahrscheinlichkeit der
     Suche in [0,1]) oder None. None = Kreuzentropie wie in M1 (Bestandspfad, unveraendert).
     Mit Wert: zerlegte Kreuzentropie nach M1b (`margin_dist_decomposed_ce`).
     `form_sigma` [N] (Punkte) oder None: weiches Form-Ziel (g2-b47), nur mit `side_mix`.
-    `form_teacher` = (Quellverteilung [N, K], mu [N], gueltig [N]) oder None (g2-b49)."""
+    `form_teacher` = (Quellverteilung [N, K], mu [N], gueltig [N]) oder None (g2-b49).
+    `form_teacher_scope` "form" (Bestand) oder "full" (`margin_dist_decomposed_ce`)."""
     _check_form_sigma(form_sigma, side_mix, form_teacher)
     idx, valid = margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min, k_max,
                                     residual)
@@ -133,7 +145,8 @@ def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: i
     else:
         ce = margin_dist_decomposed_ce(logits, idx, margin_now, k_min, k_max, residual,
                                        side_mix.to(logits.device), form_sigma=form_sigma,
-                                       form_teacher=form_teacher)
+                                       form_teacher=form_teacher,
+                                       form_teacher_scope=form_teacher_scope)
     w = valid if rw is None else valid * rw.reshape(-1).to(logits.device).float()
     w_sum = w.sum()
     return (ce * w).sum() / w_sum.clamp(min=1e-6), float(w_sum.item())
@@ -141,7 +154,8 @@ def margin_dist_loss(logits, margin_eff_final, margin_now, wdl_outcome, k_min: i
 
 def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
                               k_max: int, residual: bool, rounds, rw=None, side_mix=None,
-                              num_rounds: int = 5, form_sigma=None, form_teacher=None):
+                              num_rounds: int = 5, form_sigma=None, form_teacher=None,
+                              form_teacher_scope="form"):
     """par.4k "selbstregelnd je Runde" (PREREG_entity_value_target.md): Verlust je Runde.
 
     Rueckgabe (L_r [R], W_r [R]): L_r = Mittel des Zeilenverlusts (gleiche Kreuzentropie,
@@ -151,7 +165,7 @@ def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome,
     Runde ausserhalb 1..R fallen heraus (train.py prueft vor dem Lauf, dass es keine gibt).
     Das Gesamtmittel von `margin_dist_loss` ist sum_r W_r L_r / sum_r W_r.
     `form_sigma` wie bei `margin_dist_loss` (g2-b47, je Zeile, nur mit `side_mix`);
-    `form_teacher` ebenso (g2-b49)."""
+    `form_teacher` und `form_teacher_scope` ebenso (g2-b49, par.5b)."""
     _check_form_sigma(form_sigma, side_mix, form_teacher)
     idx, valid = margin_target_bins(margin_eff_final, margin_now, wdl_outcome, k_min, k_max,
                                     residual)
@@ -162,7 +176,8 @@ def margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome,
     else:
         ce = margin_dist_decomposed_ce(logits, idx, margin_now, k_min, k_max, residual,
                                        side_mix.to(logits.device), form_sigma=form_sigma,
-                                       form_teacher=form_teacher)
+                                       form_teacher=form_teacher,
+                                       form_teacher_scope=form_teacher_scope)
     w = valid if rw is None else valid * rw.reshape(-1).to(logits.device).float()
     r = torch.as_tensor(rounds).reshape(-1).to(logits.device).long()
     ks = torch.arange(1, num_rounds + 1, device=logits.device).view(1, -1)
@@ -225,7 +240,8 @@ def soft_form_target(idx, side_mask, sigma):
 
 
 def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, residual: bool,
-                              side_mix, form_sigma=None, form_teacher=None):
+                              side_mix, form_sigma=None, form_teacher=None,
+                              form_teacher_scope="form"):
     """M1b (PREREG_entity_value_target.md par.4j, "Suchwert-Beimischung"): Verlust je Zeile [N].
 
     Die Kreuzentropie -log p_t zerfaellt exakt in
@@ -246,7 +262,17 @@ def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, r
     (ii') gleich (ii). `form_sigma=None` = Bestandspfad.
 
     g2-b49: mit `form_teacher` = (Quellverteilung [N, K], mu [N], gueltig [N]) ist q =
-    `teacher_form_target` (mu * One-hot + (1 - mu) * Quelle auf S_t); sonst wie g2-b47."""
+    `teacher_form_target` (mu * One-hot + (1 - mu) * Quelle auf S_t); sonst wie g2-b47.
+
+    `form_teacher_scope` (PREREG_entity_g2_window.md par.5b, ENTSCHEID 2026-12-08): "form" =
+    Bestand wie oben (Lehrer nur in der Form, Rechenweg unveraendert). "full" (nur mit
+    `form_teacher` wirksam): je Zeile
+      mu * L_bestand + (1 - mu) * CE_T,
+    L_bestand = zerlegter Verlust OHNE Lehrer (Seiten-Term gegen s plus Form-Term gegen das harte
+    Ziel), CE_T = -sum_k T_k * log p_k ueber ALLE Bereiche gegen die unbeschnittene
+    Lehrer-Verteilung T (keine Seiten-Maske, keine Renormierung; T_k = 0 -> Term exakt 0).
+    Zeilen ohne gueltigen Lehrer-Eintrag bekommen L_bestand."""
+    _check_form_teacher_scope(form_teacher_scope)
     n = logits.shape[0]
     pos = margin_side_positive(margin_now, k_min, k_max, residual, n, logits.device,
                                logits.dtype)
@@ -267,6 +293,20 @@ def margin_dist_decomposed_ce(logits, idx, margin_now, k_min: int, k_max: int, r
     bce = -(torch.where(s > 0, s * log_pos, torch.zeros_like(s))
             + torch.where(s < 1, (1.0 - s) * log_neg, torch.zeros_like(s)))
     log_side = torch.where(y_bool, log_pos, log_neg)
+    if form_teacher is not None and form_teacher_scope == "full":
+        # par.5b ENTSCHEID 2026-12-08: Lehrer ueber die GANZE Verteilung, nicht nur die Form.
+        log_pt = logits.gather(1, idx.view(-1, 1)).view(-1) - logz
+        base = bce - (log_pt - log_side)
+        _t_probs, _t_mu, _t_valid = form_teacher
+        t = _t_probs.to(device=logits.device, dtype=logits.dtype).clamp(min=0.0)
+        log_p = logits - logz.view(-1, 1)
+        # Koeffizient 0 -> Term exakt 0 (kein 0 * log p).
+        ce_t = -torch.where(t > 0, t * log_p, torch.zeros_like(log_p)).sum(dim=1)
+        mu = torch.as_tensor(_t_mu, dtype=logits.dtype, device=logits.device).reshape(-1)
+        mu = mu.expand(n) if mu.numel() == 1 else mu
+        mixed = mu * base + (1.0 - mu) * ce_t
+        ok = torch.as_tensor(_t_valid, device=logits.device).reshape(-1).bool()
+        return torch.where(ok, mixed, base)
     if form_sigma is None and form_teacher is None:
         log_pt = logits.gather(1, idx.view(-1, 1)).view(-1) - logz
         return bce - (log_pt - log_side)
@@ -449,7 +489,7 @@ def value_subsample_mask_by_round(game_index, rounds, q_by_round, epoch: int, se
 
 def margin_round_block_loss(round_logits, margin_eff_final, margin_now, wdl_outcome, k_min: int,
                             k_max: int, residual: bool, rounds, rw=None, side_mix=None,
-                            form_sigma=None, form_teacher=None):
+                            form_sigma=None, form_teacher=None, form_teacher_scope="form"):
     """Verlust der Rundenbloecke. `round_logits` [N, B, K] (B = Zahl der Bloecke, Block b
     gehoert zu Runde b + 1).
 
@@ -467,4 +507,5 @@ def margin_round_block_loss(round_logits, margin_eff_final, margin_now, wdl_outc
     return margin_dist_loss_by_round(logits, margin_eff_final, margin_now, wdl_outcome, k_min,
                                      k_max, residual, r, rw=rw, side_mix=side_mix,
                                      num_rounds=nb, form_sigma=form_sigma,
-                                     form_teacher=form_teacher)
+                                     form_teacher=form_teacher,
+                                     form_teacher_scope=form_teacher_scope)

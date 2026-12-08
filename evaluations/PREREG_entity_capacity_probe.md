@@ -1,10 +1,11 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Ist das Entity-Netz fuer seine Aufgabe passend gross, oder traegt es ungenutzte Kapazitaet (Stufe 1, ohne Training)? | Beleg: Rumpf und Fusion ohne Hinweis auf ueberschuessige Breite (Regel 2 nicht zutreffend); tot ist nur ein Teil der versteckten Wertkopf-Schicht (par.1, ERGEBNIS 2026-12-04). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Ist das Entity-Netz fuer seine Aufgabe passend gross, oder traegt es ungenutzte Kapazitaet (Stufe 1, ohne Training)? | Beleg: Rumpf und Fusion ohne Hinweis auf ueberschuessige Breite (Regel 2 nicht zutreffend); tot ist nur ein Teil der versteckten Wertkopf-Schicht (par.1, ERGEBNIS 2026-12-04). Folgesonde je Rolle: keine Regel trifft zu, keine Rolle kommt mit halber Breite aus (par.2); Nutzungskarte als Zuordnung nicht belastbar (par.3). -->
 # Auslastungssonde des Entity-Netzes (Stufe 1)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Absatz "Auslastungssonde des Entity-Netzes") (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur
 Ueberschriften und Querverweise. Bezeichnungen wie im Herkunftstext: "Stammdatei" und "Haupt-Prereg" meinen
 `PREREG_entity_search_generations.md`; Verweise auf Absaetze, die im Fenster geblieben sind, lauten "g2-Fenster
-par.X" (`PREREG_entity_g2_window.md`). Die rollenbezogene Auslastungssonde (Folgesonde) und g2-b30 bleiben im Fenster par.5b.
+par.X" (`PREREG_entity_g2_window.md`). Die rollenbezogene Auslastungssonde (Folgesonde) und g2-b30 bleiben im Fenster par.5b. (Stand 2026-12-08: die
+rollenbezogene Sonde und die Nutzungskarte stehen jetzt hier in par.2 und par.3, g2-b30 in `PREREG_entity_g2_actor_critic.md`.)
 
 ## par.1 Auslastungssonde des Entity-Netzes
 
@@ -88,3 +89,139 @@ akteur/kritiker geben"*; registriert VOR dem Lauf; Werkzeug gebaut 2026-12-04; E
     unabhaengige Messungen. Der Parameterhaushalt sitzt zu 83 % in Flach-Zweig und Fusion, nicht im
     Attention-Rumpf. Grenzen wie oben: kein Beleg ueber Spielstaerke eines kleineren Netzes.
 
+## par.2 Rollenbezogene Auslastungssonde (Folgesonde)
+
+Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Nutzer 2026-12-08: *"ja, lagere die grossbloecke auch aus"*), woertlich, samt "Festlegungen beim
+Bau", "ERGEBNIS" und "Laufzeit". Bezeichnungen wie im Herkunftstext: "Stammdatei" und "Haupt-Prereg" meinen `PREREG_entity_search_generations.md`;
+Absatzverweise ohne Dateinamen ("par.5b", "par.9", "Absatz oben", "Absatz ... unten") meinen das g2-Fenster
+`PREREG_entity_g2_window.md`, soweit der Absatz nicht in dieser Datei steht.
+
+**Rollenbezogene Auslastungssonde (Nutzer 2026-12-04: *"ja, plane die rollenbezogene sonde nach den b30 arenen
+ein"*; registriert VOR dem Bau und VOR dem Lauf, DIAGNOSE):**
+- **Frage:** braucht die Policy im Akteur-Turm bzw. der Wert im Kritiker-Turm von g2-b30 nur einen Teil der Breite
+  von Rumpf und Fusion, und nutzen beide Koepfe dieselben oder verschiedene Einheiten? Die Auslastungssonde (`PREREG_entity_capacity_probe.md`)
+  misst nur die Varianz der Aktivierungen, nicht, welcher Kopf sie verwendet.
+- **Netze:** Akteur `alphazero_g2-b25s{1,2}.pth` (Policy-Epoche 7 mit A1), Kritiker `alphazero_g2-b28s{1,2}.pth`
+  (Epoche 2 mit A1); an JEDEM Netz beide Rollen, damit "Rolle" und "Netzstand" getrennt lesbar sind.
+- **Daten:** Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, 150 Dateien), Auswahl- und Pruefhaelfte wie bei
+  A1 (Seed 20261201, je 75 Dateien); je Runde R1-R5 gleich viele Zeilen, Ziehung mit festem Seed, dieselben Zeilen
+  fuer alle Netze. Die Zeilenzahl je Runde wird beim Bau festgelegt und VOR dem Lauf hier nachgetragen.
+- **Verfahren (geplant, nicht gebaut):** je Schicht (Rumpf-Bloecke, abgeflachter Ausgang, Flach-Zweig, Fusion 1 und
+  2) bekommt jede Einheit auf der Auswahlhaelfte je Rolle eine Wichtigkeit (Betrag von Gradient mal zentrierter
+  Aktivierung; Policy: Kreuzentropie gegen das Policy-Ziel, Wert: Verlust des Wert-Hauptkopfs). Auf der Pruefhaelfte
+  werden die 25 / 50 / 75 % unwichtigsten Einheiten der Schicht auf ihren Mittelwert gesetzt (ohne Nachtraining) und
+  gemessen: Policy-Verlust und KL zum unveraenderten Policy-Ausgang, Brier des Wert-Hauptkopfs, alles je Runde.
+  Dazu die Kreuzprobe (Rangfolge der einen Rolle, Schaden der anderen) und die Ueberlappung der wichtigsten 50 %
+  beider Rangfolgen je Schicht (Jaccard; bei Unabhaengigkeit 1/3).
+- **Leseregel (beide Seeds muessen dieselbe Aussage tragen, sonst "nicht entschieden"; Schwellen GESETZT, nicht
+  hergeleitet):**
+  1. **Rolle kommt mit halber Breite aus:** bei 50 % Ablation nach eigener Rangfolge in Rumpf UND Fusion steigt der
+     Policy-Verlust um hoechstens 0,005 (Einheit wie `policy_val_loss`) bzw. der Brier R3-R5 um hoechstens 0,002,
+     gepaart auf der Pruefhaelfte mit Datei-Bootstrap.
+  2. **Rollen nutzen getrennte Einheiten:** Jaccard der oberen Haelften hoechstens 0,25 in Rumpf UND Fusion, UND die
+     Kreuzprobe schadet der jeweils anderen Rolle bei 50 % staerker als deren eigene Rangfolge.
+  3. Runden werden einzeln berichtet; eine Aussage "Runde r braucht weniger" verlangt Regel 1 in dieser Runde bei
+     beiden Seeds.
+- **Festlegungen beim Bau (2026-12-04, VOR dem Lauf; Bericht des Subagenten, Code vom Koordinator noch nicht
+  gegengelesen, nichts ausgefuehrt):** eigenes Werkzeug `tools/probes/entity_role_ablation_probe.py` statt Erweiterung
+  der ersten Sonde (importiert deren Abgriffe). 4.000 Zeilen je Runde UND Haelfte (20.000 Auswahl, 20.000 Pruefung),
+  Ziehungs-Seeds 20261205 / 20261206. Abgriffe `trunk.block{i}.out`, `trunk.flat`, `flat_branch.relu`,
+  `fusion.relu1`, `fusion.relu2`; "Rumpf und Fusion gemeinsam" = alle Block-Ausgaenge plus Fusion 1 und 2, OHNE
+  abgeflachten Ausgang und OHNE Flach-Zweig. Einheit bei Token-Schichten: der Kanal (in allen 36 Token stillgelegt).
+  Policy-Verlust gepoolt wie `policy_val_loss_pooled`, nur Zeilen mit Policy-Gewicht; Wert-Rolle = Verlust des
+  Hauptkopfs mit lambda 0,3, ohne die Trainings-Unterstichprobe. Stufe je Netz: "erfuellt", wenn die obere KI-Grenze
+  unter der Schwelle liegt, "verfehlt", wenn die untere darueber liegt, sonst "unklar"; ueber die Seeds nur bei
+  gleichem Urteil eine Aussage.
+- **Grenzen (vor dem Lauf):** Mittelwert-Ablation ohne Nachtraining ueberschaetzt den Schaden gegenueber einem
+  schmaler TRAINIERTEN Netz und sagt nichts ueber Spielstaerke; besteht eine Rolle Regel 1, ist das ein Hinweis fuer
+  einen Groessen-Arm, kein Ersatz dafuer (Nutzer-Entscheid). Eine Wichtigkeit erster Ordnung uebersieht Einheiten,
+  die nur gemeinsam tragen.
+- **Lauf:** exklusiv, GPU, in einem Fenster ohne Arena: fruehestens zwischen den g2-b30-Ketten von Seed 1 und Seed 2
+  (Nutzer 2026-12-04: *"wann machst du die umfangreichere sonde fuers netz?"*), sonst nach beiden; Werkzeug als Erweiterung von
+  `tools/probes/entity_capacity_probe.py`, mit `laufzeit`-Block und Fortschrittszeilen. UNGEPRUEFT bis zum Bau: ob
+  sich die Schichten des Entity-Netzes ohne Eingriff in `train.py` per Hook abgreifen und ueberschreiben lassen.
+- **ERGEBNIS (2026-12-05, `evaluations/artifacts/entity_role_ablation_probe.json`; 4 Netze: g2-b25s1/s2 als Akteur,
+  g2-b28s1/s2 als Kritiker; je Netz 20.000 Zeilen Auswahl und 20.000 Pruefung, 4.000 je Runde und Haelfte, Policy-Rolle
+  14.476 bzw. 14.597 Zeilen mit Gewicht; KI 95 % per Datei-Bootstrap): KEINE Regel trifft zu.**
+  - **Regel 1 (halbe Breite reicht), Policy: nicht zutreffend, weit verfehlt.** 50 % Ablation nach eigener Rangfolge
+    in Rumpf und Fusion: Policy-Verlust +0,307 [0,296; 0,317] / +0,316 [0,306; 0,326] (Akteur) und +0,289 [0,279;
+    0,299] / +0,299 [0,288; 0,309] (Kritiker) gegen die Schwelle 0,005, in jeder Runde verfehlt.
+  - **Regel 1, Wert:** Brier R3-R5 +0,0061 [0,0021; 0,0100] / +0,0062 [0,0012; 0,0115] (Akteur: verfehlt / unklar =
+    nicht entschieden) und +0,0066 [0,0040; 0,0091] / +0,0077 [0,0049; 0,0104] (Kritiker: nicht zutreffend) gegen
+    die Schwelle 0,002. Der Schaden beim Wert ist klein gegen den bei der Policy, liegt aber ueber der Schwelle.
+  - **Regel 2 (getrennte Einheiten): nicht zutreffend.** Jaccard der oberen Haelften im Rumpf 0,41 bis 0,71 (Bloecke
+    0 und 1, alle vier Netze; Unabhaengigkeit waere 1/3), also UEBERLAPPEND; in der Fusion 0,16 bis 0,22 (erste
+    Schicht) und 0,27 bis 0,34 (zweite). Die Rollen teilen sich den Rumpf und trennen sich erst in der Fusion.
+  - **Nutzungskarte (Diagnose ohne Verdikt):** die Traegermenge (90 % der Wichtigkeit) umfasst fuer jeden
+    Verbraucher 70 bis 88 % der Breite jeder Schicht (g2-b25s1: Rumpf-Bloecke 81 bis 88 % fuer alle acht
+    Verbraucher; erste Fusionsschicht Policy 86 %, Wert 71 %, points 70 %, opp_points 70 %). Die Gegenprobe per
+    Ablation bestaetigt die Karte nur vereinzelt (je Netz 1 bis 2 von 6 Schichten, g2-b28s1 keine): die Klassen der
+    Karte sagen den Ablationsschaden meist nicht richtig voraus. Die Karte ist damit auf diesen Netzen als
+    Zuordnung "welche Einheit gehoert wem" NICHT belastbar; belastbar ist nur die Groessenaussage, dass kein
+    Verbraucher mit einem kleinen Teil der Breite auskommt.
+  - **Lesung (HERLEITUNG):** kein Hinweis, dass eine Rolle mit halber Breite auskaeme; ein schmalerer Akteur-Turm ist
+    aus dieser Sonde nicht zu begruenden. Der geteilte Rumpf stuetzt die Bauform von g2-b35 (eine Basis, Trennung
+    erst in den Tuermen). Die Sonde sagt nichts ueber ein schmaler TRAINIERTES Netz (Grenze oben); die Breiten-Arme
+    g2-b36 bis g2-b38 und g2-b11 bleiben die eigentliche Antwort fuer den Wert-Turm.
+  - **Laufzeit:** 685,2 s Wanduhr, 171,3 s je Netz, CUDA, GEBREMST (daneben Training g2-b35s1_p1).
+
+## par.3 Nutzungskarte der Breite (Erweiterung der rollenbezogenen Sonde)
+
+Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b, woertlich, mit par.2.
+
+**Nutzungskarte der Breite (Erweiterung der rollenbezogenen Sonde; Nutzer 2026-12-04: *"Modifiziere die
+auslastungssonde, um zu messen wofuer die breite genutzt wird. Koennen wir in Zukunft sicher brauchen"*; registriert
+VOR dem Bau und VOR dem Lauf, DIAGNOSE OHNE VERDIKT, die Leseregel der rollenbezogenen Sonde bleibt unveraendert):**
+- **Frage:** welcher Anteil der Einheiten je Schicht traegt welchen Verbraucher, und in welcher Runde und Phase?
+  Die rollenbezogene Sonde beantwortet nur "halbe Breite?" und "getrennt?" fuer Policy und Wert; die Karte soll fuer
+  jedes Entity-Netz (gemeinsam und Tuerme, g2-b35 ff.) wiederverwendbar sagen, WOFUER die Breite steht.
+  Nutzniesser: die Breiten-Arme g2-b36 bis g2-b38 (`PREREG_entity_shared_base_towers.md` par.5b) und jede spaetere
+  Groessenfrage.
+- **Verbraucher:** Policy, Wert-Hauptkopf, `points`, `opp_points` (falls vorhanden), Rundenbloecke (falls vorhanden,
+  je Block die Zeilen seiner Runde). Wichtigkeit je Einheit und Verbraucher wie in der rollenbezogenen Sonde
+  (|Gradient mal zentrierte Aktivierung| auf der Auswahlhaelfte), zusaetzlich aufgeteilt je Runde R1-R5 und, soweit
+  die Daten die Phase tragen, je Phase (Drafting, Tiling).
+- **Groessen je Schicht (Schwellen GESETZT, nicht hergeleitet):** (a) Traegermenge je Verbraucher = kleinste Menge von
+  Einheiten, die 90 % seiner Wichtigkeit in der Schicht traegt, als Anteil der Breite; dazu die effektive
+  Einheitenzahl (Teilnahmequote des Wichtigkeitsvektors). (b) Klassen je Einheit nach Zugehoerigkeit zu den
+  Traegermengen: von keinem getragen, genau ein Verbraucher (je Verbraucher), mehrere (je Kombination); Anteil der
+  Breite je Klasse. (c) Ueberlappung je Verbraucherpaar (Jaccard der Traegermengen, Rangkorrelation). (d) Je
+  Verbraucher die Traegermenge je Runde und Phase, Jaccard zwischen den Runden, Anteil der Einheiten, die nur in
+  einer Runde tragen.
+- **Gegenprobe auf der Pruefhaelfte:** jede Klasse aus (b) mit mindestens 2 % der Breite wird per Mittelwert
+  stillgelegt und der Schaden je Verbraucher gemessen (gepaart, Datei-Bootstrap wie in der rollenbezogenen Sonde).
+  Die Karte gilt fuer eine Schicht als bestaetigt, wenn das Stilllegen der Klasse "nur Verbraucher X" X staerker
+  schadet als jedem anderen Verbraucher (in seiner eigenen Einheit, relativ zum Schaden bei Stilllegen der ganzen
+  Traegermenge); sonst steht im Artefakt "Karte nicht bestaetigt", und die Anteile werden nicht zitiert.
+- **Grenzen (vor dem Lauf):** wie bei der rollenbezogenen Sonde (erste Ordnung, kein Nachtraining, keine Aussage
+  ueber Spielstaerke). Die 90-%-Schwelle bestimmt die Anteile mit; verglichen wird dieselbe Schicht zwischen Netzen,
+  Runden und Verbrauchern, nicht der absolute Anteil. Beim Tuerme-Netz liest der Wert die Basis abgeklemmt: ein
+  Gradient des Werts in die Basis existiert im Training nicht, die Karte misst dort, was der Wert-Turm LIEST, nicht
+  was er formt.
+- **Bau und Lauf:** in `tools/probes/entity_role_ablation_probe.py` (dort liegt die Gradienten-Maschinerie), Lauf im
+  selben Fenster wie die rollenbezogene Sonde. BAU GESCHRIEBEN 2026-12-04, NICHTS AUSGEFUEHRT (weder Sonde noch
+  Tests; Bericht des Subagenten, vom Koordinator gegengelesen sind nur `compute_grouped_importance` und
+  `carrier_set`). Karte unter dem Artefakt-Schluessel `usage_map`, abschaltbar mit `--no-usage-map`; die Ausgaben
+  der Regeln 1-3 bleiben laut Bericht unveraendert (ungeprueft bis zum Testlauf).
+- **Festlegungen beim Bau (VOR dem Lauf):**
+  1. **Phase** aus dem Sicht-One-Hot P.7 des Flachvektors (Spalten 758-763, Indextabelle aus
+     `tools/probes/value_residual_report.py`): Drafting, Tiling, sonstige. Fehlt das Bit oder ist es nicht eindeutig,
+     meldet die Sonde "nicht verfuegbar" und teilt nicht auf. UNGEPRUEFT, ob der Tessa-Val-Cache P.7 traegt. Die
+     Policy hat im Tiling keine Zeilen mit Gewicht, dort gibt es keine Traegermenge.
+  2. **Verluste:** `points` und `opp_points` wie im Training (`train.py`, HL-Gauss-Kreuzentropie bzw. Quadratfehler,
+     Gewichte wie dort), Rundenbloecke mit der zerlegten Kreuzentropie auf den Zeilen ihrer Runde; ohne die
+     Trainings-Unterstichprobe.
+  3. **Rundenbloecke:** das Netz rechnet sie auf abgeklemmten Features, ihre Wichtigkeit vor dem Lesepunkt waere
+     sonst null. Die Sonde rechnet sie auf dem abgegriffenen Lesepunkt neu (Fusion, beim Tuerme-Netz Wert-Fusion),
+     prueft die Gleichheit mit dem Netzausgang und bricht sonst ab. Auch hier misst die Karte, was die Bloecke LESEN.
+  4. **Traegermenge:** absteigend, Gleichstand nach Index; genau 90 % zaehlt als erreicht; Summe 0 heisst keine
+     Traegermenge. Keine Mindestzeilenzahl je Runde oder Phase.
+  5. **Gegenprobe:** stillgelegt werden jede Klasse ab 2 % der Breite (auch "von keinem getragen") und je Verbraucher
+     seine ganze Traegermenge (Nenner des relativen Schadens). Das Urteil vergleicht PUNKTSCHAETZER, nicht KI-Grenzen;
+     ohne Klasse "nur X" ab 2 % oder bei nicht positivem Nenner lautet es "Karte nicht bestaetigt".
+  6. **Tuerme-Netz:** additiver Schalter `detach_value_base` (Standard an, kein Puffer, nicht im Checkpoint) in
+     `engine/py/entity_towers_net.py`; die Sonde schaltet ihn nur fuer die Wichtigkeit der Karte aus. Im Rollenteil
+     bleibt die Wert-Wichtigkeit in der Basis null; die Wert-Fusion erscheint dort als Einzelschicht. Ein Lauf auf
+     einem Tuerme-Netz braucht `--checkpoints`, `--net-roles` und `--net-seeds` (Standard sind g2-b25 / g2-b28).
+  7. Karte ueber alle Ablationsschichten, auch den abgeflachten Rumpf-Ausgang und den Flach-Zweig. Im Artefakt stehen
+     die Gesamt-Wichtigkeitsvektoren und die Indizes der Traegermengen, je Runde und Phase nur die Anteile.

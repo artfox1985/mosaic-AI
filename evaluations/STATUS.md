@@ -8,7 +8,68 @@ in `../docs/` (`generation_loop.md`, `promotion_checklist.md`, `working_rules.md
 
 ---
 
-## 0. UEBERGABE 2026-12-07 vormittags (Sitzungswechsel per /mosaic-handover; Wert-Kopf-Programm an den Tuermen)
+## 0. UEBERGABE 2026-12-08 abends (Sitzungswechsel per /mosaic-handover; Wert-Kopf-Programm am gemeinsamen Netz)
+
+**LAEUFT auf der Hauptmaschine: NICHTS.** Der Nutzer braucht die Maschine (2026-12-08: *"halte bei naechster
+gelegenheit an, ich brauch die maschine."*); alle Laeufe sind gestoppt. **Nichts von selbst starten**, auch keinen
+Build und keine Sonde, bis der Nutzer die Maschine freigibt.
+
+**LAEUFT auf der zweiten Maschine (Angaben der Verbindungssitzung, hier nicht nachgerechnet):** Teil 2 von
+`tools/chains/entity_g2_block_arms_remote.md`, Arena t13 (g2-b76 gegen g2-b28). Gemeldet: t11 g2-b74 gepoolt -0,51
+Punkte (SE 0,60, z -0,85) OFFEN; t12 g2-b75 -1,05 (SE 0,58, z -1,79) OFFEN, t12 auffaellig langsam (12 bis 16 s je
+Partie, Ursache offen). Danach liegt als naechster Auftrag bereit: `tools/chains/entity_g2_b87_arena_remote.md`
+(Arena t17, g2-b87 gegen g2-b28, beide Seeds; nur Arena, kein Bau). g2-b77 / t14 ist NICHT freigegeben.
+
+**GESTOPPT, mit Stand (gezaehlt an den Dateien unter `models/`):**
+- g2-b82s1_p (Stufe 2, mu 0,0, Verlust ueber die ganze Lehrer-Verteilung): 4 von 6 Epochen, Staende `_ep1` bis
+  `_ep4` plus `_resume.pth`. g2-b83s1_p und Stufe 2 von Seed 2 (Start g2-b81s2_p_ep3) sind nicht gestartet.
+- g2-b86s2_p (Nebenarm kleine Lernrate): abgebrochen, Staende `_ep1` bis `_ep3`. Seed 1 ist fertig und NICHT BESSER
+  als g2-b81 (`PREREG_entity_brier_minimum_teacher.md` par.7); Seed 2 ist nur noch ein Nachtrag.
+
+**ERSTE AUFGABEN DER NEUEN SITZUNG (in dieser Reihenfolge; alles mit Rechenlast erst nach Freigabe der Maschine):**
+1. **Fortsetzen von Stufe 2 moeglich machen (Baufehler der alten Sitzung).** `--resume` zusammen mit
+   `--lr-schedule-start-epoch` wird abgelehnt (`lr_schedule_start_epoch_error`, train.py:839-841); ohne das Flag
+   bricht `check_resume_fingerprint` ab (train.py:1917), weil der Knopf im Fingerabdruck steht (train.py:2227-2228,
+   3623). Der Resume-Stand traegt den Plan-Zustand (`lr_scheduler_state`, train.py:4174, geladen 3684-3685). Bau:
+   Sperre aufheben, Test fuer die Reihenfolge Optimierer- / Plan-Zustand; UNGEPRUEFT ist, ob der `full`-Verlust unter
+   Resume bitgleich weiterlaeuft. Zeilennummern vor dem Bau neu greppen. Bauvorlage:
+   `PREREG_entity_brier_minimum_teacher.md` par.8 / par.9.
+2. **g2-b82s1_p fortsetzen** (Epochen 5 und 6), dann g2-b83s1_p, dann Seed 2:
+   `& .\tools\chains\entity_g2_b82_b83_stage2.ps1 -Seed 2 -StartEpoch 3`. Die Kette bricht ab, wenn schon Staende
+   liegen; fuer die Fortsetzung von g2-b82s1 also den Befehl aus `-DryRun` mit `--resume` von Hand fahren. Kosten
+   gemessen, GEBREMST: rund 34 min je Epoche. Danach Stufe 3 (g2-b84 / g2-b85, A1) und Arenen t15 / t16 gegen
+   g2-b28 (Prereg par.3 bis par.5).
+3. **t11 / t12 selbst nachrechnen** (`python -X utf8 tools/probes/towers_arena_block_summary.py t11 g2-b74`, ebenso
+   t12 g2-b75; die Artefakte `towers_a1_t11_*`, `towers_a1_t12_*` liegen hier) und in
+   `PREREG_entity_round_result_heads.md` par.10 eintragen, Kopf und Index nachziehen; t13 und t17 nach Eingang
+   ebenso (Holen aus der Freigabe der zweiten Maschine nur auf ausdrueckliche Nutzer-Anweisung, nur lesend).
+4. **Stand nachziehen** in `PREREG_entity_brier_minimum_teacher.md` par.9: g2-b82s1 nach Epoche 4 gestoppt
+   (Wert-Brier eigener Val-Satz je Epoche 0,1849 / nicht gelesen / 0,1854 / 0,1850, Lehrer 0,18475), Resume-Befund,
+   g2-b86s2 abgebrochen; dazu, dass die registrierte "Verlaengerung um eine Epoche" nicht ausfuehrbar ist
+   (train.py entfernt den Resume-Stand am regulaeren Laufende).
+
+**Preregs entflochten (2026-12-08):** die Stammdatei `PREREG_entity_g2_window.md` traegt nur noch das Fenster selbst;
+was aus g2 offen ist, steht in `PREREG_entity_g3_window.md` par.11. Eigene Dateien: Brier-Minimum-Lehrer (g2-b81 bis
+g2-b86), `PREREG_entity_dice_opening_class.md`, `PREREG_entity_root_win_p_blend.md`,
+`PREREG_entity_g2_actor_critic.md`, `PREREG_entity_g2_input_package.md`. Hilfskopf-Frage verallgemeinert
+(`PREREG_entity_aux_heads.md`, par.7 Vorschlag ohne Kennung), Tuerme-Prereg ENTSCHIEDEN. Rund 20 Verweise in Code und
+Ketten auf "g2_window par.5b" loesen sich nur ueber die Zeiger in der Stammdatei auf.
+
+**Freigaben und Verbote:** wie im Absatz "Freigaben und Verbote" der vorigen Uebergabe unten, dazu: die
+Uebergabe-Notiz `evaluations/handover_value_head_program_20261207.md` liegt gestaged im Index und wartet auf einen
+Nutzer-Entscheid (deshalb `git commit --only ... -- <Dateien>`); `tools/chains/entity_g2_b45_extra_local.ps1`,
+`models/manifest_train_g2-b45*.json`, `tools/chains/entity_g2_block_arms_remote.md` und
+`tools/chains/entity_g2_block_arms_report.md` gehoeren anderen Sitzungen; `PREREG_entity_net_tiling.md` und das
+Netz-Tiling nicht anfassen; Wheel-Tausch nur nach Absprache, danach Anker-Invarianz; die zweite Maschine bleibt auf
+Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste freie Kennungen: g2-b88, Arena-Tag t18.
+
+**Offene Nutzer-Entscheide:** ob die g2-Stammdatei geschlossen wird (keine offene Frage steht mehr nur dort; die
+Zeilen "Ohne eigene Nummer, aber Arbeit in g2" tragen noch keine Stand-Vermerke); ob die Uebergabe-Notiz vom
+2026-12-07 ins Repo soll; Freigabe des Netz-Tilings; ein Arm fuer die Hilfskoepfe am gemeinsamen Netz
+(`PREREG_entity_aux_heads.md` par.7); ob die Stauchung auch in der Promotions-Arena gilt
+(`PREREG_entity_g3_window.md` par.9); g2-b77 / t14.
+
+## 0a. VORIGE UEBERGABE 2026-12-07 vormittags (Wert-Kopf-Programm an den Tuermen; LAEUFT-Angaben dort UEBERHOLT)
 
 **LAEUFT (Start 2026-12-07 16:51, Nutzer: *"starte g2-b65 und g2-b44"*):** Training in EINEM Terminal-Tab, der Reihe
 nach `entity_g2_value_arms.ps1 -Arm b44a`, `-Arm b44b`, `-Arm b65` (je 2 Seeds, je Arm erst Training, dann
@@ -235,7 +296,7 @@ ENTSCHIEDEN (par.14). Der Text darunter bleibt als Stand vom 2026-12-07.
 **Linie:** Entity-Netz unter der Gumbel-Suche, Generationen bis Tessa (`PREREG_entity_search_generations.md`, Stammdatei).
 **Namen:** jedes gespeicherte Modell heisst `gN-bXX` (`docs/generation_naming.md`); Kennungen vor dem Vergeben greppen,
 nie doppelt (Ast T war vergeben, Tree Reuse heisst Ast U). **g2:** Erzeuger `g1-b58`, Basisarm `g2-b01` (beide Seeds),
-Armtabelle und offene Absaetze in `PREREG_entity_g2_window.md` par.5b, abgeschlossene Themen in eigenen Dateien (Verweise dort); g3-Sammelstelle `PREREG_entity_g3_window.md`.
+Armtabelle in `PREREG_entity_g2_window.md` par.5b, abgeschlossene Themen in eigenen Dateien (Verweise dort); die aus g2 noch offenen Reste (g2-b07, lambda-Nachrechnungen, Wert-Kurve, Schwarm-Pruefung, Erzeugerwahl) seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11; g3-Sammelstelle ebenda.
 
 **lambda-Sweep ohne Maske: ERGEBNIS 2026-12-04 (`PREREG_entity_g2_lambda_sweep.md` par.3 "ERGEBNIS lambda-Sweep ohne Maske").** 8 Trainings (g2-b27 /
 b18 / b17 / b08, lambda 1,0 / 0,7 / 0,5 / 0,15, je 2 Seeds, 8 Epochen), Sweep 24.501 s, Auswertungskette 1.240 s.
@@ -346,7 +407,7 @@ eigenes als tract"*): (a) native Inferenz fuer das Akteur/Kritiker-ONNX (engine/
 `tools/probes/actor_critic_native_parity.py`), (b) Trainingsknoepfe fuer g2-b31 (Partie-Maske) und die Tuerme
 (Verlustgewichte je Rolle) samt Rezepten, (c) `tools/probes/entity_role_ablation_probe.py`. Im Fenster ohne Messlauf
 (nach der g2-b30-Kette Seed 1): cargo test, Wheel-Bau, Anker-Invarianz, Python-Tests, Paritaet, die zwei Nachrechnungen
-(Beimischung an Epoche 1, neue Leseregel) und die rollenbezogene Sonde; danach g2-b30 Seed 2 weiter ueber tract.
+(Beimischung an Epoche 1, neue Leseregel; Stand 2026-12-08 noch offen, `PREREG_entity_g3_window.md` par.11 B) und die rollenbezogene Sonde; danach g2-b30 Seed 2 weiter ueber tract.
 STAND 2026-12-04 abends: alle drei Bauauftraege kompiliert und getestet (Block "ABNAHME DER BAUTEN" oben).
 Bekannte Folgearbeiten vor dem ersten Einsatz: (1) `tools/probes/actor_critic_parity.py` Pruefung 5 verlangt, dass die
 native Inferenz das zusammengesetzte ONNX ABLEHNT; nach dem Wheel-Neubau laedt sie es, die g2-b30-Kette Seed 2 hielte
@@ -451,7 +512,7 @@ dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen
 1. g2-b25, g2-b26, die 2x2-Diagnose und die Arena g2-b25 gegen g2-b01 ERLEDIGT (par.5b). Erledigte Arme sind in der
    Armtabelle von par.5b durchgestrichen (b01, b10, b19-b22, b25, b26).
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
-3. Nutzer-Entscheide 2026-12-04 (g2 par.5b "Nutzer-Entscheide 2026-12-04"; seit 2026-12-08 erledigte Punkte in `PREREG_entity_g2_lambda_sweep.md` par.6, offene Nr. 2 und Nr. 5 im g2-Fenster par.8): kein Punkt unter lambda 0,15; Leseregel
+3. Nutzer-Entscheide 2026-12-04 (g2 par.5b "Nutzer-Entscheide 2026-12-04"; seit 2026-12-08 erledigte Punkte in `PREREG_entity_g2_lambda_sweep.md` par.6, offene Nr. 2 und Nr. 5 seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11 B): kein Punkt unter lambda 0,15; Leseregel
    "lambda je Runde" neu gefasst (Differenz der Differenzen, Nachrechnung steht aus); Arm g2-b31 (Wert-Unterstichprobe
    auf Partie-Ebene) registriert, Bau und Lauf freigegeben; keine Diagnose-Arena Epoche gegen Seed; "Beimischung
    noetig" an Epoche 1 nachrechnen (steht aus); pdose auf 4 Epochen gestrichen; die drei Festlegungen der Auswahlregel

@@ -468,6 +468,10 @@ class LossSetup:
     # Die Tabelle gilt fuer den Datensatz, dessen `margin_form_teacher_ref` auf sie zeigt; die
     # Validierung bekommt deshalb ein eigenes Setup (`val_loss_setup`).
     margin_form_teacher: object = None
+    # Geltungsbereich des Lehrer-Ziels (PREREG_entity_g2_window.md par.5b, ENTSCHEID 2026-12-08,
+    # `--margin-form-teacher-scope`): "form" = Bestand (Lehrer nur in der Form, bitgleich),
+    # "full" = mu * Bestandsverlust + (1 - mu) * Kreuzentropie gegen die ganze Lehrer-Verteilung.
+    margin_form_teacher_scope: str = "form"
     # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
     # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
     # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
@@ -708,16 +712,21 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
 
 
 def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lambda_by_round,
-                              margin_form_sigma_rounds, output="main"):
+                              margin_form_sigma_rounds, output="main", scope="form"):
     """g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Pruefung der Lehrer-Knoepfe VOR dem
     Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu, eine
-    abweichende Quelle und ein abweichender Ausgang nicht gesetzt sein). Ob der Lehrer zum Ausgang
-    `round_blocks` passt (A1-Bloecke), prueft train() nach dem Laden des Lehrers."""
+    abweichende Quelle, ein abweichender Ausgang und ein Geltungsbereich != form nicht gesetzt
+    sein). Ob der Lehrer zum Ausgang `round_blocks` passt (A1-Bloecke), prueft train() nach dem
+    Laden des Lehrers. `scope` (par.5b, ENTSCHEID 2026-12-08): "form" oder "full"."""
     if teacher is None:
-        if mu is not None or source not in (None, "same") or output not in (None, "main"):
+        if (mu is not None or source not in (None, "same") or output not in (None, "main")
+                or scope not in (None, "form")):
             return ("--margin-form-teacher-mu/--margin-form-teacher-source/"
-                    "--margin-form-teacher-output ohne --margin-form-teacher.")
+                    "--margin-form-teacher-output/--margin-form-teacher-scope ohne "
+                    "--margin-form-teacher.")
         return None
+    if scope not in ("form", "full"):
+        return f"--margin-form-teacher-scope {scope!r} unbekannt (erlaubt: form, full)."
     if source not in ("same", "next_round"):
         return f"--margin-form-teacher-source {source!r} unbekannt (erlaubt: same, next_round)."
     if output not in ("main", "round_blocks"):
@@ -1180,13 +1189,15 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 v_loss_r, v_w_r = margin_dist_loss_by_round(
                     _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher,
+                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
                 v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
             else:
                 v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
                                              s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
                                              side_mix=s_margin_mix, form_sigma=_form_sigma,
-                                             form_teacher=_form_teacher)
+                                             form_teacher=_form_teacher,
+                                             form_teacher_scope=loss_setup.margin_form_teacher_scope)
             # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
             # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
             # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
@@ -1195,7 +1206,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 rb_loss_r, _ = margin_round_block_loss(
                     _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher,
+                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
                 rb_loss = rb_loss_r.sum()
         elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
@@ -1533,7 +1545,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                                                    v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
                                                    _m_resid, v_rw, side_mix=v_margin_mix,
                                                    form_sigma=_v_form_sigma,
-                                                   form_teacher=_v_form_teacher)
+                                                   form_teacher=_v_form_teacher,
+                                                   form_teacher_scope=loss_setup.margin_form_teacher_scope)
                     # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
                     # val_combined): Val-Verlust wie im Training und Brier des Blocks
                     # gegen den Hauptausgang derselben Runde. Brier-Maske wie
@@ -1544,7 +1557,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                             _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
                             v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
                             side_mix=v_margin_mix, form_sigma=_v_form_sigma,
-                            form_teacher=_v_form_teacher)
+                            form_teacher=_v_form_teacher,
+                            form_teacher_scope=loss_setup.margin_form_teacher_scope)
                         rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
                         rb_val_w += _rb_w.double().cpu()
                         _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
@@ -1945,7 +1959,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           towers_freeze_value_tower=False, towers_value_block=False,
           towers_value_head_param=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
-          margin_form_teacher_output="main",
+          margin_form_teacher_output="main", margin_form_teacher_scope="form",
           towers_value_base_lr_scale=None, epoch_snapshots=None,
           lr_schedule_start_epoch=0):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
@@ -2105,7 +2119,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # definiert; mit g2-b47 nicht kombinierbar (nicht registriert). Pruefung VOR dem Datenaufbau.
     _teacher_err = margin_form_teacher_error(
         margin_form_teacher, margin_form_teacher_mu, margin_form_teacher_source, value_head,
-        value_target_lambda_by_round, margin_form_sigma_rounds, margin_form_teacher_output)
+        value_target_lambda_by_round, margin_form_sigma_rounds, margin_form_teacher_output,
+        margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
     _teacher_path = None
@@ -2227,6 +2242,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["margin_form_teacher_source"] = margin_form_teacher_source
         _followup_knobs["margin_form_teacher_sha256"] = _teacher_sha256
         _followup_knobs["margin_form_teacher_output"] = margin_form_teacher_output
+        # par.5b (ENTSCHEID 2026-12-08): nur bei "full", damit Manifest, Fingerabdruck und
+        # Checkpoint der Bestandslaeufe mit Lehrer bitgleich bleiben.
+        if margin_form_teacher_scope != "form":
+            _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope
     towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
@@ -3486,6 +3505,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               f"Verteilungen, Anteil Zeilen mit Quelle {_t_frac:.4f} "
               f"({time.time() - _t0_teacher:.0f} s); Tabelle {_t_info['status']}: "
               f"{os.path.basename(_t_info['path'])}", flush=True)
+        if margin_form_teacher_scope == "full":
+            print("   Geltungsbereich 'full' (par.5b): Verlust je Zeile mu * Bestand (Seite + Form, "
+                  "ohne Lehrer) + (1 - mu) * Kreuzentropie gegen die GANZE Lehrer-Verteilung.",
+                  flush=True)
+        else:
+            print("   Geltungsbereich 'form' (Bestand): Lehrer nur im Form-Term, auf die "
+                  "eingetretene Seite beschnitten.", flush=True)
         if val_dataset is not None:
             _teacher_val_table, _tv_frac, _tv_info = attach_teacher_form(
                 val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100,
@@ -3515,6 +3541,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_sigma_by_round=margin_form_sigma_rounds,
         margin_form_teacher=((_teacher_table, float(margin_form_teacher_mu))
                              if _teacher_table is not None else None),
+        margin_form_teacher_scope=margin_form_teacher_scope,
         role_weights=role_weights,
     )
     # g2-b49: die Validierung liest die Tabelle des Val-Satzes; ohne Lehrer dasselbe Objekt.
@@ -5295,6 +5322,12 @@ if __name__ == "__main__":
                         help="g2-b49: Lehrer-Ausgang; 'main' = Hauptkopf margin_logits (Bestand), "
                              "'round_blocks' = margin_leaf_logits wie im Spiel am Blatt (Block der "
                              "Runde der Tabellenzeile in R1-R4, Hauptkopf in R5); verlangt A1-Bloecke.")
+    parser.add_argument("--margin-form-teacher-scope", dest="margin_form_teacher_scope", type=str,
+                        default="form", choices=["form", "full"],
+                        help="par.5b (ENTSCHEID 2026-12-08): 'form' = Bestand (Lehrer nur im "
+                             "Form-Term, auf die eingetretene Seite beschnitten); 'full' = je Zeile "
+                             "mu * Bestandsverlust ohne Lehrer + (1 - mu) * Kreuzentropie gegen die "
+                             "ganze Lehrer-Verteilung. Nur mit --margin-form-teacher.")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -5500,6 +5533,7 @@ if __name__ == "__main__":
           margin_form_teacher_mu=args.margin_form_teacher_mu,
           margin_form_teacher_source=args.margin_form_teacher_source,
           margin_form_teacher_output=args.margin_form_teacher_output,
+          margin_form_teacher_scope=args.margin_form_teacher_scope,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

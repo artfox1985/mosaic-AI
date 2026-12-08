@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: ALLE AESTE ZURUECKGESTELLT (Nutzer 2026-12-08, par.13): kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28. Policy-Turm offline besser, Wert-Turm nicht (par.3, par.5); mit A1 verlieren alle Staende auf eingefrorener Basis (g2-b41 -2,00, g2-b67 -1,52, 128 kalt -3,31 bis -6,95; par.10), nur die offene Basis g2-b68 steht OFFEN bei +0,87 (z +1,21, t7). g2-b45 trainiert, offline hinter g2-b65, A1 und Arena t8 nicht gefahren (par.5c). Die Rundenkopf-Derivate laufen am gemeinsamen Netz weiter (`PREREG_entity_round_result_heads.md` par.10). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: NEIN, GESCHLOSSEN (Nutzer 2026-12-08, par.14): kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28. Mit A1 verlieren alle Staende auf eingefrorener Basis (-1,52 bis -6,95, par.10), die offene Basis g2-b68 blieb offen bei +0,87 (z +1,21, t7); dazu rund 1,45-fache Arena-Kosten (par.13). Aeste zurueckgestellt, nicht gestrichen (par.13); Rundenkopf-Derivate laufen am gemeinsamen Netz (`PREREG_entity_round_result_heads.md` par.10). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -25,7 +25,7 @@ stammdatei ist viel zu gross"*). Die Armtabelle der Generation g2 bleibt dort un
   Ein Ergebnis von g2-b30 entscheidet diese Prereg nicht.
 - **g2-b31** (Wert-Unterstichprobe auf Partie-Ebene): prueft das Auswendiglernen direkt am gemeinsamen Netz. Traegt
   die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35. **ERGEBNIS 2026-12-05: keine
-  Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS); der Wert-Turm laeuft mit der
+  Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS; seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7); der Wert-Turm laeuft mit der
   Zeilen-Maske (`phase2_row`), `phase2_game` wird nicht gefahren.
 - **Rollenbezogene Auslastungssonde:** sagt, ob Policy und Wert verschiedene Einheiten nutzen und ob eine Rolle mit
   halber Breite auskommt; Hinweis fuer die Breite der Tuerme, kein Ersatz fuer diesen Arm.
@@ -1294,7 +1294,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 
 - **Abgeschlossen, keine Wiedervorlage:** g2-b41 (Arena der Urform g2-b35 gegen g2-b28, verloren; par.5), der
   lambda-Sweep g2-b08/b17/b18/b27 (`PREREG_entity_g2_lambda_sweep.md`; geht in den Tuermen auf, die Frage nach dem
-  Mischziel lebt in g2-b49 weiter) und g2-b31 (Partie-Maske, `PREREG_entity_g2_window.md` Absatz "g2-b31";
+  Mischziel lebt in g2-b49 weiter) und g2-b31 (Partie-Maske, `PREREG_entity_g2_window.md` Absatz "g2-b31", seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7;
   schlechter schon an Epoche 1 und 2, also vor dem Verfall).
 - **Zugemacht durch Nutzer-Entscheid, UNGEPRUEFT gegen die kleine Lernrate:** g2-b43 (fruehere Basis, par.5c) und
   g2-b48 (Runden 1 und 2 duenner, par.5d). Kein Lauf mit kleiner Lernrate, keine Arena, kein K8a-Nachtrag.
@@ -1401,7 +1401,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     bei den Hilfskoepfen). Eine Arena fuer g2-b44 ist noch NICHT registriert.
   - **g2-b56 erst nach dem Ergebnis von g2-b55:** verliert g2-b55 gegen g2-b28 mit z <= -2, wird g2-b56 dem Nutzer
     zur Streichung vorgelegt (kein Automatismus).
-  - **Danach** die Hilfskopf-Arme (`PREREG_entity_tower_aux_heads.md` par.5) auf der dann gueltigen Grundform, und
+  - **Danach** die Hilfskopf-Arme (`PREREG_entity_aux_heads.md` par.5) auf der dann gueltigen Grundform, und
     g2-b49 / g2-b62. g2-b46 ist in dieser Reihenfolge nicht eingeordnet (nicht nachgelesen).
   - **Verteilung (PLAN):** zweite Maschine g2-b53, Arena A1 gegen ohne A1, g2-b44, g2-b45; erste Maschine der Rest
     von g2-b55 / g2-b57, g2-b54, Bau g2-b45, dann g2-b56.
@@ -1723,8 +1723,8 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
 Die Arme g2-b39 / g2-b58 / g2-b12 (nach A1: g2-b59, g2-b60, g2-b61), ihre Paarungen, die Entscheidungsmetrik und
-die offenen Festlegungen stehen seit dem 2026-12-06 in `PREREG_entity_tower_aux_heads.md` (Nutzer-Auftrag:
-eigene Prereg). Die Vorgeschichte (erste Fassung von g2-b12 und g2-b39, Bau, Kendall, g2-b40) bleibt in par.5b.
+die offenen Festlegungen stehen seit dem 2026-12-06 in `PREREG_entity_aux_heads.md` (bis 2026-12-08
+`PREREG_entity_tower_aux_heads.md`; Nutzer-Auftrag: eigene Prereg). Die Vorgeschichte (erste Fassung von g2-b12 und g2-b39, Bau, Kendall, g2-b40) bleibt in par.5b.
 
 ## par.12 Rundenbloecke lernen das Rundenergebnis: ausgelagert (2026-12-06)
 
@@ -1744,7 +1744,7 @@ all den derivaten)"* und als Auftrag: *"stell alle zwei tuerme aeste zurueck"*.
   Anweisung `tools/chains/entity_g2_b71_remote.md` ist ZURUECKGEZOGEN, Kennung g2-b71 und Tag t8 bleiben vergeben),
   g2-b44 Stufe b und jede Wiederholung von g2-b68 / t7, g2-b46, g2-b49 (Form-Ziel des Hauptkopfs, alle Quellen),
   g2-b63 / g2-b64 (lambda 1,0), g2-b56 (schon vorher), der g3-Ast "weiches Ziel plus parametrischer Kopf" in seiner
-  Tuerme-Fassung, und die Hilfskopf-Arme g2-b59 bis g2-b61 (`PREREG_entity_tower_aux_heads.md`).
+  Tuerme-Fassung, und die Hilfskopf-Arme g2-b59 bis g2-b61 (`PREREG_entity_aux_heads.md`).
 - **Stand der Messungen, auf dem der Entscheid steht:** sechs Tuerme-Staende verlieren mit A1 gegen g2-b28
   (par.10), g2-b68 mit offener Basis ist offen bei +0,87 (z +1,21, 80 Bloecke). Kosten: eine Arena-Partie mit einer
   Tuerme-Seite ist 1,44- bis 1,49-mal so teuer wie mit zwei gemeinsamen Netzen (Angabe des Kosten-Nutzen-Berichts
@@ -1759,3 +1759,20 @@ all den derivaten)"* und als Auftrag: *"stell alle zwei tuerme aeste zurueck"*.
   "streichen"; so ist es hier eingetragen.
 - **Code und Werkzeuge der Tuerme bleiben im Baum** (Netz, Export, native Inferenz samt Wert-Block, Ketten). Eine
   Wiederaufnahme braucht einen neuen Nutzer-Entscheid.
+
+## par.14 ABSCHLUSS (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08: *"PREREG_entity_shared_base_towers damit sind wir durch denk ich."* Die Datei wechselt von OFFEN
+auf ENTSCHIEDEN; das Verdikt ist das von par.13: kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28, g3 wird mit
+dem gemeinsamen Netz geplant.
+
+- **Was damit NICHT beantwortet ist und offen bleibt, ohne dass hier noch etwas laeuft:** g2-b68 (offene Basis)
+  steht bei +0,87 (z +1,21, 80 Bloecke, t7), also weder Gewinn noch Verlust; g2-b45 ist trainiert, A1 (g2-b71) und
+  Arena t8 sind nie gefahren (par.5c); die Kosten der Tuerme im Self-Play sind nicht gemessen (par.13).
+- **Zurueckgestellte Aeste bleiben zurueckgestellt, nicht gestrichen** (Liste in par.13); eine Wiederaufnahme
+  braucht einen neuen Nutzer-Entscheid und dann eine neue Prereg, diese Datei wird nicht wieder geoeffnet.
+- **Die allgemeine Frage der Hilfskoepfe lebt weiter** (Nutzer 2026-12-08: *"die prereg
+  PREREG_entity_tower_aux_heads ist obsolet in der form, aber nicht als generelle frage"*; Datei seit 2026-12-08
+  umbenannt in `PREREG_entity_aux_heads.md`), ebenso die
+  Rundenkopf-Derivate (`PREREG_entity_round_result_heads.md`) und der Skalen-Befund
+  (`PREREG_entity_value_metric_validation.md`).

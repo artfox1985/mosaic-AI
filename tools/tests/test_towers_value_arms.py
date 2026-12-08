@@ -407,6 +407,138 @@ class TeacherForm(unittest.TestCase):
         with self.assertRaises(ValueError):
             margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, form_teacher=teach)
 
+    # ---- par.5b (PREREG_entity_g2_window.md, ENTSCHEID 2026-12-08): --margin-form-teacher-scope
+    def _scope_data(self, n=12, seed=5):
+        g = torch.Generator().manual_seed(seed)
+        logits = torch.randn(n, K, generator=g, dtype=torch.float64)
+        m_star = torch.randint(-6, 7, (n,), generator=g).double()
+        m_star = torch.where(m_star == 0, torch.ones_like(m_star), m_star)
+        m_now = torch.randint(-3, 4, (n,), generator=g).double()
+        wdl = (m_star > 0).double()
+        mix = torch.stack([torch.rand(n, generator=g, dtype=torch.float64),
+                           torch.rand(n, generator=g, dtype=torch.float64)], 1)
+        t = torch.softmax(torch.randn(n, K, generator=g, dtype=torch.float64) * 2.0, -1)
+        k0, k1 = SMALL["margin_k_min"], SMALL["margin_k_max"]
+        idx, _ = margin_dist.margin_target_bins(m_star, m_now, wdl, k0, k1, True)
+        return logits, m_star, m_now, wdl, mix, t, idx, k0, k1
+
+    def _ce(self, logits, idx, m_now, mix, k0, k1, teach=None, **kw):
+        return margin_dist.margin_dist_decomposed_ce(logits, idx, m_now, k0, k1, True, mix,
+                                                     form_teacher=teach, **kw)
+
+    def test_scope_form_is_bit_identical_to_existing(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.full((n,), 0.3), torch.ones(n, dtype=torch.bool))
+        old = self._ce(logits, idx, m_now, mix, k0, k1, teach)
+        new = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="form")
+        self.assertTrue(torch.equal(old, new))
+        # Ohne Lehrer aendert der Schalter ebenfalls nichts.
+        self.assertTrue(torch.equal(self._ce(logits, idx, m_now, mix, k0, k1),
+                                    self._ce(logits, idx, m_now, mix, k0, k1,
+                                             form_teacher_scope="full")))
+        with self.assertRaises(ValueError):
+            self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="side")
+
+    def test_scope_full_mu_one_equals_existing_without_teacher(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.ones(n), torch.ones(n, dtype=torch.bool))
+        base = self._ce(logits, idx, m_now, mix, k0, k1)
+        full = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(base, full))
+        # Skalares mu wie in einer Zeile mit Rundfunk.
+        full_s = self._ce(logits, idx, m_now, mix, k0, k1, (t, torch.ones(1), teach[2]),
+                          form_teacher_scope="full")
+        self.assertTrue(torch.equal(base, full_s))
+        # Auf Verlust-Ebene (Hauptausgang, je Runde, Bloecke) ebenso.
+        l_base, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix)
+        l_full, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix,
+                                                 form_teacher=teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(l_base, l_full))
+        rounds = torch.arange(n) % 5 + 1
+        blk = logits.unsqueeze(1).expand(n, 4, K)
+        b0, w0 = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                     side_mix=mix)
+        b1, w1 = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                     side_mix=mix, form_teacher=teach,
+                                                     form_teacher_scope="full")
+        self.assertTrue(torch.equal(b0, b1))
+        self.assertTrue(torch.equal(w0, w1))
+
+    def test_scope_full_mu_zero_student_equal_teacher_has_zero_grad_and_ignores_outcome(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.zeros(n), torch.ones(n, dtype=torch.bool))
+        student = t.log().clone().requires_grad_(True)  # softmax(student) = T
+        loss = self._ce(student, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        loss.sum().backward()
+        self.assertLess(float(student.grad.abs().max()), 1e-12)
+        # Wert = Entropie von T, unabhaengig von side_mix und vom Partie-Ergebnis.
+        ent = -(t * t.log()).sum(-1)
+        self.assertTrue(torch.allclose(loss.detach(), ent, atol=1e-12))
+        mix2 = torch.stack([1.0 - mix[:, 0], 1.0 - mix[:, 1]], 1)
+        idx2 = (K - 1) - idx  # anderes Ergebnis, andere Seite
+        other = self._ce(t.log(), idx2, m_now, mix2, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(loss.detach(), other))
+        # Ausgang: Bloecke mit denselben Logits ergeben dieselben Zeilenverluste wie der Hauptausgang.
+        rounds = torch.arange(n) % 4 + 1
+        blk = t.log().unsqueeze(1).expand(n, 4, K)
+        b, w = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                   side_mix=mix, form_teacher=teach,
+                                                   form_teacher_scope="full")
+        m, mw = margin_dist.margin_dist_loss_by_round(t.log(), m_star, m_now, wdl, k0, k1, True, rounds,
+                                                      side_mix=mix2, num_rounds=4, form_teacher=teach,
+                                                      form_teacher_scope="full")
+        self.assertTrue(torch.allclose(b, m, atol=1e-12))
+        self.assertTrue(torch.equal(w, mw))
+
+    def test_scope_full_moves_side_mass_toward_teacher_form_does_not(self):
+        """Lehrer mit 70 % Masse auf der NICHT eingetretenen Seite; mu = 0, lambda = 1."""
+        k0, k1 = SMALL["margin_k_min"], SMALL["margin_k_max"]
+        m_star, m_now, wdl = torch.tensor([3.0]), torch.tensor([0.0]), torch.tensor([1.0])
+        idx, _ = margin_dist.margin_target_bins(m_star, m_now, wdl, k0, k1, False)
+        pos = margin_dist.margin_side_positive(m_now, k0, k1, False, 1, "cpu", torch.float64)[0]
+        t = torch.zeros(1, K, dtype=torch.float64)
+        t[0, ~pos] = 0.7 / float((~pos).sum())
+        t[0, pos] = 0.3 / float(pos.sum())
+        mix = torch.tensor([[1.0, 0.5]], dtype=torch.float64)
+        teach = (t, torch.zeros(1), torch.ones(1, dtype=torch.bool))
+
+        def neg_mass_after_step(scope):
+            lg = torch.zeros(1, K, dtype=torch.float64, requires_grad=True)
+            loss = margin_dist.margin_dist_decomposed_ce(lg, idx, m_now, k0, k1, False, mix,
+                                                         form_teacher=teach, form_teacher_scope=scope)
+            loss.sum().backward()
+            with torch.no_grad():
+                before = float(torch.softmax(lg, -1)[0, ~pos].sum())
+                after = float(torch.softmax(lg - 0.5 * lg.grad, -1)[0, ~pos].sum())
+            return before, after
+
+        b_full, a_full = neg_mass_after_step("full")
+        b_form, a_form = neg_mass_after_step("form")
+        self.assertGreater(a_full, b_full)   # Richtung Lehrer (0,7 auf der Verlustseite)
+        self.assertLess(a_form, b_form)      # Bestand: Seite folgt dem Ergebnis, nicht dem Lehrer
+
+    def test_scope_full_invalid_rows_get_existing_loss(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        valid = torch.arange(n) % 3 != 0
+        teach = (t, torch.full((n,), 0.25), valid)
+        base = self._ce(logits, idx, m_now, mix, k0, k1)
+        full = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(full[~valid], base[~valid]))
+        self.assertFalse(torch.allclose(full[valid], base[valid]))
+        ce_t = -(t * torch.log_softmax(logits, -1)).sum(-1)
+        want = 0.25 * base + 0.75 * ce_t
+        self.assertTrue(torch.allclose(full[valid], want[valid], atol=1e-12))
+        # T = 0 in einer gueltigen Zeile: Lehrer-Term exakt 0.
+        t0 = t.clone()
+        t0[1] = 0.0
+        z = self._ce(logits, idx, m_now, mix, k0, k1, (t0, torch.zeros(n), torch.ones(n, dtype=torch.bool)),
+                     form_teacher_scope="full")
+        self.assertEqual(float(z[1]), 0.0)
+
     def test_next_round_rows(self):
         g = torch.tensor([0, 0, 0, 0, 1, 1, 1, 2])
         r = torch.tensor([1, 1, 2, 4, 1, 2, 2, 5])
@@ -658,6 +790,20 @@ class TrainLoop(fa._EpochRun, unittest.TestCase):
         mixed = self._epoch(self._setup_mix(teacher=(table, 0.0)), with_ref=True)
         self.assertNotAlmostEqual(base["t_vloss"], mixed["t_vloss"], places=3)
 
+    def test_teacher_scope_full_reaches_loss(self):
+        """par.5b: der Geltungsbereich aus LossSetup kommt im Trainingsverlust an
+        (full, mu = 1 = Bestand ohne Lehrer; full, mu = 0 != form, mu = 0)."""
+        import dataclasses
+        base = self._epoch(self._setup_mix(), with_ref=False)
+        table = torch.rand(self.B, self.K_MAX - self.K_MIN + 1).half()
+        full1 = self._epoch(dataclasses.replace(self._setup_mix(teacher=(table, 1.0)),
+                                                margin_form_teacher_scope="full"), with_ref=True)
+        self.assertAlmostEqual(base["t_vloss"], full1["t_vloss"], places=4)
+        form0 = self._epoch(self._setup_mix(teacher=(table, 0.0)), with_ref=True)
+        full0 = self._epoch(dataclasses.replace(self._setup_mix(teacher=(table, 0.0)),
+                                                margin_form_teacher_scope="full"), with_ref=True)
+        self.assertNotAlmostEqual(form0["t_vloss"], full0["t_vloss"], places=3)
+
     def test_after_step_called_per_batch(self):
         steps = []
         self._epoch(self._setup_mix(), with_ref=False, steps=steps)
@@ -729,6 +875,27 @@ class TrainChecks(unittest.TestCase):
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, (1.0,) * 5))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "other", "margin", lam, None))
+
+    def test_teacher_scope_error(self):
+        """par.5b (ENTSCHEID 2026-12-08): --margin-form-teacher-scope full nur mit Lehrer."""
+        import train
+        lam = "0.3,0.3,0.3,0.3,0.3"
+        e = train.margin_form_teacher_error
+        self.assertIsNone(e(None, None, "same", "margin", None, None, "main", "form"))
+        self.assertIsNotNone(e(None, None, "same", "margin", lam, None, "main", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "same", "margin", lam, None, "main", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "round_blocks", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "form"))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "side"))
+        self.assertEqual(train.LossSetup.__dataclass_fields__["margin_form_teacher_scope"].default, "form")
+
+    def test_teacher_scope_parser(self):
+        import train
+        src = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn('"--margin-form-teacher-scope", dest="margin_form_teacher_scope"', src)
+        self.assertIn('default="form", choices=["form", "full"]', src)
+        self.assertIn('margin_form_teacher_scope="form"', src)
+        self.assertTrue(hasattr(train, "train"))
 
     def test_first_epoch_snapshots(self):
         import train

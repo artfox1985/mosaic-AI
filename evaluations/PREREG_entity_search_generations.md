@@ -771,13 +771,8 @@ Buchung betrifft also einen nennenswerten Teil; die Wahl gegen die geklemmte Nae
     par.2 Nr. 1.
   **Farb-Invarianz ENTFAELLT vorerst:** ob eine Farbvertauschung eine Regelsymmetrie ist, ist ungeprueft (Wandmuster
   und Wertungsplatten koennen Farben unterscheiden); vor einem Bau erst in `docs/engine_manual.md` belegen.
-- Wuerfel-Klasse: Effekt messen (Nutzer 2026-12-02: *"bzgl. der aufteilung muss ich den effekt wissen"*; Zweck: das
-  Netz soll auf eine ungewohnte Eroeffnung des Gegners reagieren koennen, `PREREG_entity_g2_window.md` par.8 Nr. 5).
-  Gepaartes Training mit gegen ohne die Wuerfel-Klasse (sonst gleiches Fenster, 2 Seeds), gemessen (a) offline
-  Policy-Val und Brier auf dem festen Val-Satz ohne Wuerfelphase und (b) die Reaktion: beide Netze gegen DENSELBEN
-  Gegner, der mit Wuerfel-Eroeffnung spielt, Margin je Partie (Arena-Bau mit Wuerfel-Seite zu pruefen; heute nur im
-  Self-Play verdrahtet, UNGEPRUEFT fuer paired_gating). Danach Wuerfel-Anteil des Fensters festlegen; die erzeugten
-  Partien lassen sich herunterschneiden.
+- Wuerfel-Klasse: Effekt messen. AUSGELAGERT am 2026-12-08 (woertlich, samt Arm g2-b06) nach
+  `PREREG_entity_dice_opening_class.md` par.2.
 - lambda auf den g2-Daten nachpruefen, als Sweep 0,15 / 0,3 / 0,5 / 0,7 / 1,0, je 2 Seeds (Nutzer 2026-12-03, ersetzt
   das kleine Paar 0,3 gegen 0,5; Arme g2-b08, g2-b17, g2-b18, g2-b27, seit 2026-12-03 ohne Traeger-Maske gegen g2-b25,
   `PREREG_entity_g2_lambda_sweep.md` par.1 "Umstellung des Sweeps"). Grund (HERLEITUNG): ist

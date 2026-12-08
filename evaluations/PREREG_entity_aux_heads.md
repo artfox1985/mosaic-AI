@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` am Tuerme-Netz, und wo: an der geteilten Basis, am Wert-Turm oder gar nicht? | Beleg: ZURUECKGESTELLT mit allen Tuerme-Aesten (Nutzer 2026-12-08, par.6; Tuerme-Prereg par.13). Nichts gelaufen. Registriert waren drei Arme ausgehend von g2-b53, nach A1 g2-b59, g2-b60 (nicht gebaut), g2-b61 (par.2, par.3); Verlustgewichte: gelernt nach Kendall (par.4). Bisher gemessen ist nur Kendall am gemeinsamen Netz, nicht getragen (par.1). -->
-# Entity-Linie: Hilfskoepfe `points` und `opp_points` am Tuerme-Netz
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: nie gemessen; am gemeinsamen Netz nur Kendall (nicht getragen), ein Lauf ohne die Koepfe nie gebaut (par.1). Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). Kein Arm registriert; Vorschlag ohne Nutzer-Entscheid in par.7. -->
+# Entity-Linie: Hilfskoepfe `points` und `opp_points` (allgemeine Frage; Tuerme-Arme zurueckgestellt)
 
 ## par.0 Herkunft und Abgrenzung
 
@@ -10,6 +10,13 @@ Absatzverweise ohne Dateinamen (par.5b, par.5c, par.9, par.10) meinen darin die 
 (erste Fassung von g2-b12 und g2-b39 auf Breite 512, Bau der Koepfe und Rezeptklassen, Kendall, Arm g2-b40) bleibt
 in der Tuerme-Prereg par.5b, Absatzblock "Hilfskoepfe an der geteilten Basis". Die vier Rundenbloecke (A1) sind
 kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
+
+**Umwidmung 2026-12-08.** Nutzer: *"die prereg PREREG_entity_tower_aux_heads ist obsolet in der form, aber nicht als
+generelle frage"*, dann zum Vorschlag "Frage verallgemeinern ... Datei umbenennen auf PREREG_entity_aux_heads.md, die
+Tuerme-Arme bleiben darin als zurueckgestellte Historie, Verweise per Grep nachziehen": *"mach das"*. Die Datei hiess
+bis dahin `PREREG_entity_tower_aux_heads.md` und fragte nur nach dem Tuerme-Netz; die Frage gilt jetzt fuer jede
+Bauform ("tragen die Koepfe im Training, oder sind sie Beiwerk?"). par.2 bis par.5 sind die Tuerme-Arme, unveraendert
+und zurueckgestellt (par.6); ein moeglicher Weg am gemeinsamen Netz steht als nicht registrierter Vorschlag in par.7.
 
 ## par.1 Was ueber den Nutzen der Koepfe gemessen ist (nachgelesen 2026-12-06)
 
@@ -27,7 +34,7 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
   nur ueber den Gradienten im Training wirken. Die Frage "nuetzlich oder Beiwerk" ist damit eine reine
   Trainingsfrage, und die drei Arme in par.2 sind ihre erste Messung.
 
-## par.2 Die drei Arme, ausgehend von g2-b53 (registriert 2026-12-06, VOR Bau und Lauf)
+## par.2 Die drei Arme, ausgehend von g2-b53 (registriert 2026-12-06, VOR Bau und Lauf; ZURUECKGESTELLT, Tuerme-Form)
 
 - **Anlass (Nutzer 2026-12-06, nach der Frage, wo `points` und `opp_points` bei den Tuermen haengen):** *"dann
   formulieren wir b39 etwas um bzw. machen eine prereg daraus wenn nicht schon vorhanden. wir gehen von b53 aus:
@@ -56,7 +63,7 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
   g2-b61 = Hilfskoepfe am Wert-Turm gegen keine (gleiche Phase 1, also gleiche Basis und gleicher Policy-Turm);
   g2-b59 gegen g2-b53 = der `opp_points`-Kopf allein; g2-b61 gegen g2-b53 = der `points`-Kopf allein.
 
-## par.3 Entscheidungsmetrik
+## par.3 Entscheidungsmetrik (ZURUECKGESTELLT, Tuerme-Form)
 
 - **Entscheidungsmetrik (vor dem Lauf):** (1) Arena nach par.9 und par.10 gegen g2-b28sN, gepoolte Margin ueber
   80 Bloecke, z >= 2 traegt, z <= -2 verliert, je Runde und mit den sechs Standard-Kennzahlen; (2) offline
@@ -65,7 +72,7 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
   Basis und damit der Policy-Turm mitbewegt. Ein Arm, dessen Policy "schlechter" wird, traegt nicht, auch wenn der
   Wert gewinnt (wie par.5c).
 
-## par.4 Vor dem Lauf zu entscheiden (OFFEN)
+## par.4 Vor dem Lauf zu entscheiden (OFFEN; ZURUECKGESTELLT, Tuerme-Form)
 
 - **OFFEN, vor dem Lauf zu entscheiden:**
   - Verlustgewichte der Hilfskoepfe. Der Bezug g2-b53 sitzt auf g2-b35 mit FESTEM Punktegewicht 0,5; `phase1_b39`
@@ -81,7 +88,7 @@ kein Thema dieser Datei, sie stehen in `PREREG_entity_round_result_heads.md`.
   Gewichte (`loss_log_vars` im Trainings-Log) werden mitberichtet. Offen bleibt der zweite Punkt (Rundenbloecke
   von g2-b60).
 
-## par.5 Ort und Umfang des Laufs
+## par.5 Ort und Umfang des Laufs (ZURUECKGESTELLT, Tuerme-Form)
 
 - **Ort des Laufs:** zweite Maschine, ab dem 2026-12-07 (Nutzer). Je Arm zwei Phasen-1-Trainings (g2-b58 teilt die
   von g2-b12), zwei Phasen-2-Trainings, zwei A1, eine Arena mit zwei Seeds.
@@ -101,3 +108,11 @@ Keine.
 **ZURUECKGESTELLT (Nutzer 2026-12-08: *"stell alle zwei tuerme aeste zurueck"*).** Die Arme g2-b59 bis g2-b61
 laufen nicht; Begruendung und Umfang in `PREREG_entity_shared_base_towers.md` par.13. Nichts gestrichen, nichts
 geloescht.
+
+## par.7 Offen: Messung am gemeinsamen Netz (NICHT registriert)
+
+VORSCHLAG des Koordinators (2026-12-08), ausdruecklich OHNE Nutzer-Entscheid, ohne Kennung, nichts registriert,
+nichts gebaut: Rezept von g2-b25 ohne die beiden Hilfskoepfe `points` und `opp_points` (Verlust beider Koepfe aus),
+je 2 Seeds; offline gepaart gegen g2-b25 (Tessa-Val-Satz, Brier je Runde und `policy_val_loss`), Arena gegen g2-b28
+(Bauform der festen Arm-Arenen gegen g2-b28sN). Kennung, Leseregel und Entscheidungsmetrik werden erst vergeben bzw.
+registriert, wenn der Nutzer den Arm will.

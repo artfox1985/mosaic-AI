@@ -24,7 +24,17 @@ Massstab (Nutzer): eine Abweichung vom normalen Spiel bleibt nur, wenn ihr Nutze
 nichts entschieden; die laufende g2-Erzeugung faehrt den Bestand (Weg C in jeder Sockel-Partie, beide
 Schwarm-Klassen).
 
-Herkunft: bis 2026-12-03 stand der Stoff in `PREREG_entity_g2_window.md` par.8 Nr. 6; dort bleibt ein Zeiger.
+Herkunft: bis 2026-12-03 stand der Stoff in `PREREG_entity_g2_window.md` par.8 Nr. 6; dort bleibt ein Zeiger. Seit
+2026-12-08 sind die Zeilen g2-b02 bis g2-b05 der Armtabelle dort (par.5b) nur noch eine Kurzzeile mit Verweis hierher.
+Wortlaut der vier Zeilen vor der Kuerzung (unveraendert uebernommen):
+
+| Arm | Was sich gegen g2-b01 aendert | Frage | Braucht vorher | Quelle |
+| --- | --- | --- | --- | --- |
+| g2-b02 | Sockel des Erzeugers ohne Weg C (`policy-nodev`, `policy-dice-v2-r1-nodev`) | bringt Weg C im Sockel etwas (Policy, Wert, Arena)? | 4.000 Partien ohne Weg C | Weg-C-Prereg par.5 |
+| g2-b03 | `value-plain` an Stelle von value-excursion | bringt der Ausflug dem Wertkopf etwas? | Klasse `value-plain` (Arbeitsname; 4.000 Partien auf der zweiten Maschine eingetaktet, Nutzer 2026-12-03) | Weg-C-Prereg par.6 |
+| g2-b04 | `value-plain` an Stelle von value-deviate | bringt Weg C im Schwarm dem Wertkopf etwas? | wie g2-b03 | Weg-C-Prereg par.6 |
+| g2-b05 | Wertziele vor der Abweichstelle maskiert | faellt die gemessene Verschiebung (-3,84 Punkte) ins Gewicht? | Abweichstelle je Partie (Zaehlregel offen) | Weg-C-Prereg par.7 K2 |
+
 
 ## par.2 Ausgangslage (gelesen 2026-12-02)
 
@@ -172,7 +182,7 @@ stehen Stellungen der Hauptlinie. Sein Zweck sind Stellungen NACH einem nicht be
 Messgroessen: (R1) Policy-Fehler auf zurueckgehaltenen Stellungen nach einer Abweichung (Val-Teil der
 Weg-C-Klassen, nur Records hinter der Abweichstelle) fuer die Netze g2-b01 und g2-b02; (R2) beide Netze gegen
 DENSELBEN Gegner, der abweicht, Margin je Partie (selbe Bauform wie der Reaktionstest der Wuerfel-Klasse, Stammdatei
-par.6c; Arena mit abweichender Seite ist UNGEPRUEFT, heute nur im Self-Play verdrahtet).
+par.6c, seit 2026-12-08 `PREREG_entity_dice_opening_class.md` par.2; Arena mit abweichender Seite ist UNGEPRUEFT, heute nur im Self-Play verdrahtet).
 
 **Kandidaten fuer eine Aenderung, nach Kosten geordnet:**
 

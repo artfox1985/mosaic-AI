@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen), je gegen g2-b28; noch keine Arena gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen), je gegen g2-b28. Arenen: g2-b72 VERLIERT (t9, z -2,41, Seeds uneinig), g2-b73 OFFEN (t10, +0,40, z +0,56); t11 bis t13 stehen aus. Zielquelle d (g2-b87) gebaut, offline in R2/R3 bester Brier und weniger scharf, R4 nicht besser; Arena t17 steht aus (par.11). Tuerme-Fassung g2-b62 zurueckgestellt. -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -6,7 +6,7 @@
 Ausgelagert am 2026-12-06 aus `PREREG_entity_shared_base_towers.md` par.12 (Nutzer: *"mach mir eine eigen prereg
 fuer die 4 hilfskoepfe, dann koennen wir es sauber dokumentieren"*). Lesung des Koordinators, vom Nutzer nicht
 eigens bestaetigt: gemeint sind die vier Rundenbloecke R1 bis R4 (A1), nicht die Hilfskoepfe `points` und
-`opp_points`; deren Ort ist in `PREREG_entity_tower_aux_heads.md` registriert (g2-b59, g2-b60, g2-b61).
+`opp_points`; deren Ort ist in `PREREG_entity_aux_heads.md` registriert (g2-b59, g2-b60, g2-b61).
 
 Nicht Gegenstand dieser Datei: die laufenden A1-Staende mit Partie-Ende-Ziel (g2-b53, g2-b55, g2-b56, g2-b57,
 Tuerme-Prereg par.10) und das Form-Ziel des HAUPTKOPFS (g2-b49 mit den Quellen `a` bis `c`, Tuerme-Prereg
@@ -82,13 +82,13 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
   Runde-5-Wert, und so fort.
 - **Die Naht liegt damit im ZIEL, nicht im Spiel:** kein neuer Blattwert, keine Faltung in der Suche.
 
-## par.4 Vierte Zielquelle `d`: die Rundenverteilung des Blocks (keine Kennung, nicht gebaut)
+## par.4 Vierte Zielquelle `d`: die Rundenverteilung des Blocks (g2-b87, registriert in par.11, nicht gebaut)
 
 - **Nutzer (2026-12-06, nach der Erklaerung der Quellen `a` bis `c`):** *"und eine vierte quelle waere sozusagen
   der rundenmargin aus den rundenbloecken. wobei der rundenmargin dann aller voraussicht nach ein weiches ziel oder
   eine verteilung ist. wobei die verteilung dann nicht mehr so eng ist, da sie ja wirklich nur die margins aus der
   jeweiligen runde beruecksichtigt. aber unsicherheit kommt hinzu, also runde 1 am breitestent"*.
-- **Lesung des Koordinators (vom Nutzer weder bestaetigt noch verworfen):** die Rundenbloecke lernen die Margin
+- **Lesung des Koordinators (BESTAETIGT, Nutzer 2026-12-08: *"ja die lesung stimmt, registriere d als b87"*):** die Rundenbloecke lernen die Margin
   IHRER Runde als Verteilung; die Quelle `d` setzt die Rest-Margin aus dieser Rundenverteilung zusammen statt aus
   dem einen beobachteten Rundenergebnis (Quelle `b`). Der Rundenanteil ist dann eine vorhergesagte Verteilung,
   das Ziel also von selbst weich; seine Breite waechst mit der Zahl der noch offenen Runden und ist in Runde 1 am
@@ -142,7 +142,8 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
 - Ob das Rundenergebnis die Rundenstrafe enthaelt (Vorschlag: ja).
 - Die Perspektive am Rundenwechsel: die Margin wird aus Sicht desselben Spielers verschoben, der Startspieler kann
   wechseln.
-- Ob die Lesung der Quelle `d` (par.4) stimmt, und ob sie eine eigene Kennung bekommt.
+- ~~Ob die Lesung der Quelle `d` (par.4) stimmt, und ob sie eine eigene Kennung bekommt.~~ ENTSCHIEDEN
+  2026-12-08: Lesung bestaetigt, Kennung g2-b87 (par.11).
 - **ENTSCHIEDEN (Nutzer 2026-12-08), Ausgang des Lehrers:** auf den Befund, dass ein A1-Stand als Lehrer in R2 bis
   R4 seinen Hauptkopf liefern wuerde und nicht die Rundenbloecke: *"macht dann nicht soviel sinn schaetz ich.
   sollten schon die rundenbloecke sein"*. Ein Lehrer mit Rundenbloecken liefert die Verteilung aus dem Block, so
@@ -262,7 +263,7 @@ Partie B minus A, SE und z auf Block-Ebene.
   | g2-b76 | parametrischer Kopf `logistic2` je Block | `--block-head logistic2` | t13 | Export und Paritaet |
   | g2-b77 | weiches Ziel plus `logistic` | beide Schalter | t14 | Export und Paritaet |
 
-  Die vierte Zielquelle `d` (par.4) bekommt keine Kennung, solange sie nicht gebaut ist.
+  Die vierte Zielquelle `d` (par.4) ist seit 2026-12-08 als g2-b87 registriert (par.11).
 - **Festlegungen, und woher sie kommen:** die Breiten des weichen Ziels sind die ersten vier Werte von
   `margin_form_sigma_by_round` aus `models/entity_g2_b52.recipe.json:47` (Bauform von g2-b52 / g2-b57). Lehrer und
   mu von g2-b73 / g2-b74 sind BESTAETIGT (Nutzer 2026-12-08, auf "Lehrer g2-b28 mit mu 0,5 und 0,8 fuer g2-b73
@@ -292,6 +293,158 @@ Partie B minus A, SE und z auf Block-Ebene.
 - **Kette und Anweisung:** `tools/chains/entity_g2_single_net_block_arm.ps1` (A1, Export, Paritaet, Spec),
   `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74,
   Teil 2 in Abschnitt 7: g2-b75 bis g2-b77).
+- **ERGEBNIS g2-b72 / Arena t9 (2026-12-08, zweite Maschine, laut Bericht exklusiv, 14 Threads): VERLIERT.** Gepoolt
+  Margin B minus A -1,69 Punkte je Partie (SE 0,70, z -2,41; n = 80 Bloecke zu 5 Paaren, Grundmenge 400 Partien
+  je Seed @400). Je Seed: s1 -3,31 (SE 0,99, z -3,34), s2 -0,06 (SE 0,93, z -0,07); die Seeds sind uneinig, den
+  Verlust traegt Seed 1. Je Runde (Netto-Punkte B minus A, s1 / s2): R1 -0,53 (z -4,10) / -0,55 (z -4,98), R2 -0,92
+  (z -3,33) / -0,36 (z -1,20), R3 -1,06 (z -2,61) / -0,64 (z -1,44), R4 -0,55 / +0,37, R5 -0,35 / +0,98 (z +1,79).
+  Runde 1 kostet in beiden Seeds. Kennzahlen je Seite (A / B, Mittel je Partie; s1, dann s2): eigene Punkte
+  59,12 / 55,80 und 56,27 / 56,21; volle Spalten 1,00 / 0,92 und 0,99 / 1,00; Spalten >= 4 2,46 / 2,32 und
+  2,33 / 2,33; Spalten >= 3 3,38 / 3,29 und 3,28 / 3,29; Zeilenfuellung (Summe) 18,36 / 17,96 und 18,06 / 18,14;
+  volle Zeilen 0,13 / 0,07 und 0,09 / 0,11; Strafleiste gesamt 8,79 / 8,62 und 9,08 / 9,27; Plattenpunkte A minus
+  B -0,10 [-0,82; 0,62] und -0,13 [-0,91; 0,65] (nicht je Kriterium aufgeschluesselt gelesen; liegt in
+  `towers_a1_t9_s{1,2}_plate_points.json`). Komponenten s1 gesamt: horizontal -1,77 (z -4,24), vertikal -0,94
+  (z -2,47). Vom Koordinator nachgerechnet mit `tools/probes/towers_arena_block_summary.py t9 g2-b72` an den
+  geholten Artefakten `towers_a1_t9_s{1,2}_*`. Laufzeit 2.256,9 / 2.285,5 s, 5,64 / 5,71 s je Partie. Bau: A1
+  573,4 / 572,0 s, bester Stand je Block s1 4 / 4 / 3 / 4, s2 4 / 4 / 4 / 4, Paritaet bestanden (Bericht der
+  Verbindungssitzung, `tools/chains/entity_g2_block_arms_report.md`). ABWEICHUNG: das Wheel der zweiten Maschine
+  steht auf Engine-Commit `f93cfbe4` statt `b7189a85`; Gleichheitspruefung GLEICH und Anker-Drift GRUEN dafuer laut
+  Verbindungssitzung (`arena_load_bytecheck_second_machine_f93cfbe4.json`,
+  `anchor_drift_second_machine_f93cfbe4.json`), vom Koordinator nicht nachgeprueft. FOLGE: g2-b72 erfuellt die
+  Bedingung fuer g2-b77 nicht; sie haengt an g2-b75 (t12). Offline-Groessen (`slope_p`, Brier je Runde gegen
+  g2-b28) fuer g2-b72 sind nicht gelesen.
+- **ERGEBNIS g2-b73 / Arena t10 (2026-12-08, zweite Maschine, laut Bericht ohne Nebenlast, 14 Threads, Wheel
+  `f93cfbe4` wie bei t9): OFFEN.** Gepoolt Margin B minus A +0,40 Punkte je Partie (SE 0,72, z +0,56; n = 80
+  Bloecke zu 5 Paaren, Grundmenge 400 Partien je Seed @400). Je Seed: s1 -0,33 (SE 0,98, z -0,34), s2 +1,14
+  (SE 1,05, z +1,08). Je Runde (Netto-Punkte B minus A, s1 / s2): R1 -0,19 (z -1,54) / -0,20 (z -1,44), R2 +0,08 /
+  +0,93 (z +3,34), R3 -1,43 (z -3,52) / -0,36, R4 -0,30 / +0,92 (z +1,86), R5 +0,85 / -0,22. Kein Rundenbefund
+  steht in beiden Seeds; R1 ist in beiden leicht negativ, schwaecher als bei g2-b72. Kennzahlen je Seite (A / B,
+  Mittel je Partie; s1, dann s2): eigene Punkte 57,15 / 56,82 und 56,35 / 57,49; volle Spalten 1,00 / 0,97 und
+  1,05 / 1,03; Spalten >= 4 2,34 / 2,31 und 2,35 / 2,34; Spalten >= 3 3,32 / 3,27 und 3,24 / 3,31;
+  Zeilenfuellung (Summe) 18,17 / 17,96 und 18,11 / 18,09; Strafleiste gesamt 8,86 / 8,78 und 9,13 / 8,63;
+  Plattenpunkte A minus B -0,66 [-1,38; 0,06] und -0,07 [-0,79; 0,66] (nicht je Kriterium gelesen). Vom
+  Koordinator nachgerechnet mit `towers_arena_block_summary.py t10 g2-b73` an den geholten Artefakten. Laufzeit
+  2.253,8 / 2.336,7 s. Bau (Bericht der Verbindungssitzung): Lehrer `g2-b28sN`, mu 0,5, Quelle `next_round`,
+  Ausgang `round_blocks`, kein Abbruch; bester Stand je Block 4 / 4 / 3 / 4 in beiden Seeds; A1 567,7 / 562,1 s;
+  Paritaet bestanden. Damit ist der Lehrer-Pfad an den Bloecken einmal echt gelaufen. FOLGE: g2-b73 traegt nicht
+  und verliert nicht; keine Grundform. t11 (mu 0,8) folgt.
 - **Schon gemessen und deshalb NICHT Teil des Programms** (`PREREG_entity_value_target.md` par.10.29 bis 10.31):
   weniger Stellungen je Partie (q = 1/4 und 1/16, auch je Runde gestaffelt) und die lambda-Mischung; q = 1/4 und
   lambda 0,3 stehen im Rezept von g2-b25.
+
+## par.11 g2-b87: Zielquelle `d` am gemeinsamen Netz (registriert 2026-12-08, VOR dem Bau)
+
+Nutzer 2026-12-08, ueber die Kalibrierungs-Sitzung: *"gib das dem koordinator weiter. wir sollten uns hier nach dem
+kalibrierungsrun b73 oder b74 im detail runde 1 ansehen. das sollte recht flott gehen"*; dann auf die vorgelegte
+Lesung: *"ja die lesung stimmt, registriere d als b87"*.
+
+- **Frage:** tragen die Rundenbloecke besser, wenn ihr Ziel fuer die Rest-Margin aus der VORHERGESAGTEN Verteilung
+  des Rundenergebnisses zusammengesetzt wird statt aus dem einen beobachteten Rundenergebnis (Quelle `b`,
+  g2-b73 / g2-b74)? Anlass: Runde 1 ist bei g2-b72 und g2-b73 in beiden Seeds negativ (par.10, t9: -0,53 / -0,55;
+  t10: -0,19 / -0,20 Punkte), und der Blatt-Fit der Stauchung loest Runde 1 nicht auf (Zwischenstand g2-b28s1:
+  n = 286 Blaetter in R1, Steigung 0,81, Intervall 0,17 bis 1,44; Angabe der Kalibrierungs-Sitzung, nicht
+  nachgeprueft), weil das Ziel dort die ganze Restpartie traegt.
+- **Bestaetigte Lesung (par.4, par.5):** (1) jeder Block lernt die Margin SEINER Runde als Verteilung; (2) das
+  Ziel fuer die Rest-Margin ist die Rundenverteilung des Blocks am aktuellen Zustand, gefaltet mit der Verteilung
+  des Lehrers am tatsaechlich erreichten Start der Folgerunde (EINE Faltung, nicht alle offenen Runden aus
+  Bloecken); (3) das Ziel ist von selbst weich, in Runde 1 am breitesten; (4) Blattwert und Suche bleiben
+  unveraendert, die Naht liegt nur im Trainingsziel.
+- **Aufbau in zwei Stufen, je 2 Seeds, auf `g2-b25sN_p_ep2` wie g2-b28 und g2-b72 bis g2-b77:**
+  - Stufe 1: Bloecke R1 bis R4, die das Rundenergebnis ihrer Runde als Verteilung ausgeben (Ziel: beobachtete
+    Rundenmargin; Ausgangsbereich und Zahl der Bereiche werden beim Bau aus der ausgezaehlten Verteilung der
+    Rundenmargin festgelegt und hier nachgetragen, bevor trainiert wird). Diese Bloecke spielen nicht.
+  - Stufe 2: Bloecke in der Bauform von g2-b28 (Rest-Margin, 111 Bereiche), Ziel = Faltung aus Stufe-1-Verteilung
+    und Lehrer `g2-b28sN` (Ausgang Rundenbloecke, Quelle Folgerunde, wie g2-b73); fuer R4 ist der Lehrer der
+    Hauptkopf in R5. **mu = 0,0** (GEAENDERT 2026-12-08 vor dem Bau, Nutzer: *"starte mit mu = 0. sonst haben
+    wir wieder handgecraftete terme"*): das Ziel ist die reine Faltung, ohne Beimischung der Form des echten
+    Partie-Endes. Zuerst registriert war mu 0,5 wie bei g2-b73. Hinweis fuer den Vergleich: g2-b73 mischt mit
+    mu 0,5 (Ziel = mu mal Form des Partie-Endes plus (1 - mu) mal verschobene Lehrer-Form,
+    `tools/round_block_forms.py:27-33`, gelesen von der Kalibrierungs-Sitzung); g2-b87 gegen g2-b73 unterscheidet
+    sich damit in ZWEI Dingen, Quelle des Rundenanteils und mu. Ein weiterer mu-Wert nur auf Nutzer-Entscheid.
+- **Entscheidungsmetrik (vor dem Lauf):** Arena t17 wie par.10: Seite A = g2-b28sN, Seite B = g2-b87sN, je Seed
+  200 Paare fester Laenge @400, Blockgroesse 5, nativ, `sequential`, Spec von g2-b28sN; gepoolte Margin B minus A
+  ueber 80 Bloecke, z >= 2 traegt, z <= -2 verliert. Pflicht-Lesepunkt: Margin in Runde 1 je Seed, verglichen mit
+  g2-b73 (t10). Offline dazu Brier je Runde der Bloecke gegen g2-b28sN und g2-b73sN auf dem Tessa-Val-Satz.
+- **Vor dem Bau billig auszuzaehlen (aus par.5 uebernommen, weiter offen):** Korrelation zwischen Rundenergebnis r
+  und Rest-Margin ab r+1 je Partie im Val-Satz; sie sagt, wie viel Breite die eine Faltung falsch setzt.
+- **AUSZAEHLUNG (2026-12-08, `tools/probes/round_margin_distribution_count.py`, Artefakt
+  `evaluations/artifacts/round_margin_distribution_count.json`, Laufzeit 14,2 s GEBREMST):** Grundmenge
+  Tessa-Val-Satz, 150 Dateien, 302.995 Zeilen, 1.500 Partien; Einheit Punkte. Definition wie im Bestand von
+  `teacher_next_round` (`engine/py/margin_form_teacher.py:90-123`, Angabe des Subagenten): Ziel der Stufe 1 ist der
+  REST DER RUNDE AB DER ZEILE, shift_i = s mal round(m_now_j) minus round(m_now_i), j = erster Record der
+  Folgerunde, s = Vorzeichen am Spielerwechsel. Teleskop-Probe laut Artefakt in 1.500 von 1.500 Partien
+  (`telescoping_games_ok`, vom Koordinator am Artefakt gelesen). Rest der Runde ab der Zeile, n Zeilen R1 bis R4
+  57.147 / 67.540 / 65.846 / 63.659: Streuung 2,30 / 5,64 / 8,16 / 10,63, min / max -11 / 11, -24 / 24, -36 / 36,
+  -39 / 39; ausserhalb von [-30, 30]: 0 / 0 / 0,014 % / 0,41 % (Bericht des Subagenten; am Artefakt vom
+  Koordinator gelesen sind die Partie-Werte R1 bis R3: Streuung 2,96 / 5,92 / 7,84). Korrelation Rundenergebnis
+  gegen Rest ab der Folgerunde je Partie (n = 1.500): R1 -0,057, R2 -0,011, R3 -0,015, R4 +0,053; Streuung der
+  Summe mit Kovarianz gegen bei Unabhaengigkeit 20,74 / 20,91, 20,70 / 20,76, 19,90 / 20,00, 18,40 / 17,96. Die eine
+  Faltung setzt die Breite also nur in R4 um rund 2,5 Prozent zu schmal. Die Vorab-Auszaehlung in par.5 (andere
+  Grundmenge, Arenen w5) hatte fuer R4 -0,036; der Unterschied ist nicht untersucht.
+- **FESTLEGUNG VOR DEM TRAINING (Koordinator, 2026-12-08): Grenze b = 30, also 61 Klassen (-30..30, ganze
+  Punkte), fuer alle vier Bloecke gleich.** Geklemmt wuerden 0 / 0 / 0,014 % / 0,41 % der Ziele. Gruende: eine
+  Bauform ohne Rundenschalter; Grenzen je Runde waeren an den Raendern einer Stichprobe von 1.500 Partien
+  festgezurrt. Fruehstopp der Stufe 1 auf der Kreuzentropie dieses Ziels je Block (Auswahlhaelfte), Stufe 2 auf
+  Brier wie der Bestand.
+- **Bau: GEBAUT am 2026-12-08, kein echter Lauf.** `tools/round_block_forms.py` (`round_margin_targets`,
+  `make_round_blocks_round_margin`, `round_margin_block_loss`, `round_margin_checkpoint` ohne `model_state` und mit
+  `playable: False`, `convolve_round_with_rest`, `round_dist_convolved_target`), `tools/probes/round_block_probe.py`
+  (`--block-target round_margin` / `round_dist_convolved`, `--block-round-margin-bound`,
+  `--block-round-dist-source`), Kette `tools/chains/entity_g2_b87.ps1` (nur Trockenlauf). Stufe-1-Datei
+  `models/round_margin_blocks_g2-b87s<Seed>_r.pth` (nicht exportierbar). Vom Koordinator geprueft: Faltung an
+  einer Handrechnung mit Randklemmung (Ergebnis 0,12 / 0,38 / 0,50 wie erwartet), `test_round_dist_convolved`
+  16 Tests OK (selbst gelaufen). Laut Subagent dazu OK: `test_round_block_forms` 24, `test_round_block_probe` 23,
+  `test_entity_towers_net` 33, `test_towers_value_arms` 62. UNGEPRUEFT: ein Lauf auf echten Daten (Laufzeit und
+  Speicher der Faltung je Batch, Stufe-1-Stand mit echten Gewichten laden); die Lehrer-Tabelle
+  `data/.teacher_form_*.pt` liegt auf der Hauptmaschine nicht und wird beim ersten Lauf neu gerechnet. Die Kette
+  bricht ab, wenn Zieldateien schon liegen (kein Neustart ohne Aufraeumen).
+- **KORREKTUR DES VERLUSTS VOR DEM ERSTEN LAUF (Koordinator, 2026-12-08; dem Nutzer gemeldet, Widerspruch
+  moeglich):** der erste Bau haengte das gefaltete Ziel in den Bestandsverlust (`margin_round_block_loss` mit
+  `form_teacher`). Der zerlegt in einen Seiten-Term gegen s = lambda mal y plus (1 - lambda) mal p_root und einen
+  Form-Term, in dem das Ziel auf die EINGETRETENE Seite beschnitten wird (`engine/py/margin_dist.py`, ca. Zeile
+  250 bis 283, vom Koordinator gelesen; Hinweis der Kalibrierungs-Sitzung). Bei mu = 0 truege die Faltung damit
+  nur die Form innerhalb der eingetretenen Seite, die Seite lernte weiter gegen das harte Ergebnis mit
+  p_root-Beimischung. Das widerspricht der bestaetigten Lesung (Ziel = die Faltung) und dem Entscheid mu = 0
+  (*"sonst haben wir wieder handgecraftete terme"*). FESTLEGUNG: Stufe 2 von g2-b87 lernt mit schlichter
+  Kreuzentropie ueber alle 111 Bereiche gegen die gefaltete Verteilung, ohne Seiten-Zerlegung und ohne
+  Beimischung. Die beschnittene Variante bleibt als Schalter erhalten, ist aber KEIN registrierter Arm. Der
+  gestartete Lauf (Seed 1, Stufe 1) wurde nach rund einer Minute abgebrochen, bevor er etwas schrieb (geprueft:
+  keine Dateien `g2-b87` unter `models/` und `evaluations/artifacts/`). Stufe 1 ist vom Befund nicht betroffen
+  (eigene Kreuzentropie auf dem Rundenrest).
+- **Dazu gemessen von der Kalibrierungs-Sitzung (nicht nachgeprueft; `tools/probes/round_block_near_target_probe.py`,
+  `evaluations/artifacts/round_block_near_target_g2-b28s1_games.json`, n = 400 Partien von g2-b28s1 in Arena-Form,
+  15.651 Stellungen in R1, Einheit Stellung, Block Partie):** bei g2-b73 korreliert der beschnittene Lehrer-Anteil
+  mit dem echten Partie-Ende zu 0,951 / 0,954 / 0,959 / 0,961 (R1 bis R4), der unbeschnittene nur zu 0,287 /
+  0,393 / 0,576 / 0,729. Die Bloecke von g2-b73s1 und g2-b28s1 sind dort in keiner Runde ueber die Intervalle
+  hinaus zu unterscheiden. Lesart: g2-b73 / g2-b74 pruefen das nahe Ziel nur in der Form, nicht in der Seite; t10
+  (OFFEN) ist damit kein Urteil ueber ein Rundenergebnis-Ziel, das auch die Seite traegt.
+- **Lesepunkt NAHT R4 / R5 (Nutzer 2026-12-08: *"ich sag nicht das es schlecht ist, nur will ich
+  sensibilisieren"*, zur Mischung aus weichem Ziel in R1 bis R4 und hartem Ziel des Hauptkopfs in R5):** bei
+  g2-b87 und jedem Arm, dessen Bloecke Form oder Ziel vom Hauptkopf abweichen, werden die Margin in Runde 4 und
+  Runde 5 je Seed getrennt gegen g2-b28 gelesen; offline dazu Steigung und Breite der Verteilung von Block R4
+  gegen den Hauptkopf in R5 auf dem Tessa-Val-Satz.
+- **OFFLINE-ERGEBNIS g2-b87 (2026-12-08, beide Seeds gebaut, Paritaet bestanden; Arena t17 steht aus):** Bloecke mit
+  Fruehstopp auf der Pruefhaelfte des Tessa-Val-Satzes (75 Dateien; n je Runde 28.520 / 33.715 / 32.918 / 31.765,
+  Einheit Zustand), je Zelle Brier / Steigung (1 = kalibriert, unter 1 = zu scharf), Quelle
+  `evaluations/artifacts/round_block_posttrain_<Arm>sN.json`, Feld `result_check_half.fruehstopp_je_block`:
+
+  | Arm | R1 | R2 | R3 | R4 |
+  |---|---|---|---|---|
+  | g2-b28s1 | 0,2419 / 0,840 | 0,2336 / 0,710 | 0,2101 / 0,844 | 0,1669 / 0,929 |
+  | g2-b73s1 | 0,2417 / 0,779 | 0,2334 / 0,716 | 0,2101 / 0,839 | 0,1664 / 0,933 |
+  | g2-b87s1 | 0,2415 / 0,778 | 0,2321 / 0,782 | 0,2093 / 0,906 | 0,1672 / 1,023 |
+  | g2-b28s2 | 0,2417 / 0,903 | 0,2322 / 0,736 | 0,2097 / 0,848 | 0,1683 / 0,926 |
+  | g2-b73s2 | 0,2414 / 0,808 | 0,2321 / 0,744 | 0,2092 / 0,852 | 0,1678 / 0,933 |
+  | g2-b87s2 | 0,2411 / 0,817 | 0,2306 / 0,806 | 0,2086 / 0,918 | 0,1687 / 1,026 |
+
+  Lesung: in R2 und R3 hat g2-b87 in beiden Seeds den kleinsten Brier und die hoechste Steigung; gegen den eigenen
+  Hauptausgang (gepaart, Intervall ohne Null) traegt R2 in beiden Seeds (-0,0017 / -0,0027), R3 nur in Seed 1
+  (-0,0017; Seed 2 -0,0019 mit Null im Intervall). R4: Steigung 1,02 / 1,03 (kalibriert statt zu scharf), Brier
+  nicht besser als der Hauptausgang (+0,0005 / +0,0007, nicht signifikant) und in beiden Seeds der hoechste der
+  drei Arme. R1 wie die anderen Arme. Der Vergleich ZWISCHEN den Armen ist ein Nebeneinander von Punktwerten, NICHT
+  gepaart gerechnet. Pflicht-Lesepunkt Naht R4/R5 steht damit offline als Warnzeichen (R4 nicht besser), entschieden
+  wird in der Arena. Gewaehlte Epochen Stufe 2: s1 R1 4 / R2 2 / R3 1 / R4 4, s2 3 / 2 / 3 / 4. Laufzeit je Seed
+  Stufe 1 2.683 s (s1), Stufe 2 3.833 s / 3.905 s, 6 Threads, GEBREMST (GPU geteilt mit zwei bis drei Laeufen).
+- **Kennungen:** g2-b87 und t17 am 2026-12-08 gegriffen (`evaluations/`, `docs/`, `tools/`, `models/`), Treffer nur
+  der Vermerk "naechste freie" in STATUS. Naechste freie danach: g2-b88, t18.
+- **Runde 1 von g2-b73 / g2-b74 im Detail:** macht die Kalibrierungs-Sitzung nach ihrem Lauf; Ergebnis hierher.

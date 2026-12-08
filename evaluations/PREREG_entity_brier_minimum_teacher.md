@@ -1,0 +1,258 @@
+<!-- STATUS: OFFEN | Frage: Bremst ein Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Stufe 1 g2-b81, Stufe 2 g2-b82/g2-b83, Stufe 3 A1 g2-b84/g2-b85, Arenen t15/t16 gegen g2-b28) den Verfall des Werts, waehrend die Policy weiterlernt? | Beleg: Stufe 1 gewaehlt: g2-b81 Seed 1 Epoche 2, Seed 2 Epoche 3 (par.6); g2-b86 (kleine Lernrate) NICHT BESSER, Seed 1 0,18157 gegen 0,18112 (par.7); Stufe 2 laeuft mit Verlust ueber die ganze Lehrer-Verteilung, erster Lauf nur Zwischenstand (par.8); Stufe 3 und Arenen offen (par.9). -->
+# Vorregistrierung: Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Entity-Linie, Arme g2-b81 bis g2-b86)
+
+Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Absatz "g2-b81 bis g2-b85" samt g2-b86, Bau,
+Standwahl, Befund und Entscheid, dazu die Zeile der Armtabelle); Praezedenz `PREREG_entity_shared_base_towers.md`
+(Nutzer 2026-12-04: *"mach eine eigene prereg daraus. die stammdatei ist viel zu gross"*). Der Text ist woertlich
+verschoben und nur in Absaetze gegliedert; neu sind dieser Vorspann, die Ueberschriften, der Nachtrag "GEBAUT" in
+par.8 und par.9. Bezeichnungen wie im Herkunftstext: Absatzverweise ohne Datei ("Absatz "g2-b30"", "unten") meinen
+`PREREG_entity_g2_window.md` par.5b bzw. diese Datei; "Tuerme-Prereg" ist `PREREG_entity_shared_base_towers.md`,
+"Stammdatei" ist `PREREG_entity_search_generations.md`. Verweise in Code und Ketten auf "PREREG_entity_g2_window.md
+par.5b" zu diesen Armen (z.B. "Bau (b)", "STANDWAHL ERSETZT", "g2-b86", "ENTSCHEID 2026-12-08") loesen sich ueber den
+Zeiger dort hierher auf.
+
+Nebenfrage (g2-b86, par.7): liegt das Brier-Minimum tiefer, wenn Stufe 1 mit kleiner Lernrate laeuft?
+
+## par.1 Frage und Anlass
+
+**g2-b81 bis g2-b85: Policy lernt weiter, der Wert haelt sich am Lehrer (registriert 2026-12-08, VOR Bau und Lauf).**
+Nutzer 2026-12-08: *"die allgemeine frage ist wie wir nun den value head und die policy gemeinsam trainieren"*; auf
+den Vorschlag des Koordinators (Lehrer-Ziel ab dem Brier-Minimum): *"dann waere es aber wirklich sinnvoll auch
+zwischenstaende zu haben damit wir wirklich brierbest erwischen. das dann gepaart mit dem rundenbloecken und der
+stauchung."*, dann *"Ja, registrieren"*.
+- **Anlass (gemessen):** die Policy faellt bis Epoche 7, der Wert hat sein Brier-Minimum in Epoche 1 oder 2 und
+  verfaellt danach (`PREREG_entity_g2_lambda_sweep.md` par.5: Auswendiglernen auf Partie-Ebene gestuetzt). g2-b28
+  haelt deshalb BEIDE Koepfe auf Epoche 2. g2-b30 (Policy Epoche 7 auf Wert Epoche 2, zwei Netze, doppelte Inferenz)
+  schlaegt g2-b28 gepoolt mit z +2,25 (Absatz "g2-b30", seit 2026-12-08 `PREREG_entity_g2_actor_critic.md`). Ausgeschieden sind: jede Partie seltener zeigen (g2-b31),
+  mehr Suchwert im Ziel (lambda-Sweep), neuer Wertkopf auf spaetem Rumpf (g2-b10, g2-b26), getrennte Tuerme
+  (zurueckgestellt 2026-12-08).
+- **Frage:** laesst sich der Gewinn von g2-b30 in EIN Netz mit einfacher Inferenz holen, wenn der Wert-Hauptkopf ab
+  seinem Brier-Minimum gegen einen festen Lehrer lernt statt gegen das harte Partie-Ende? HYPOTHESE, nicht
+  gemessen: der Verfall haengt am FORM-Teil des Ziels (je Partie konstant und hart, Tuerme-Prereg par.5d); der
+  Lehrer ersetzt nur diesen Teil, der Seiten-Teil (0,3 Ende plus 0,7 Suchwert) bleibt. Der Wert wird damit nicht
+  besser als sein Lehrer; geprueft wird, ob er seinen Stand haelt, waehrend die Policy weiterlernt.
+
+## par.2 Zeile der Armtabelle (aus `PREREG_entity_g2_window.md` par.5b)
+
+| Arm | Was sich gegen g2-b01 aendert | Frage | Braucht vorher | Quelle |
+| --- | --- | --- | --- | --- |
+| g2-b81 bis g2-b85 | EIN gemeinsames Netz in drei Stufen: (1) g2-b81 = Rezept von g2-b25 ueber die ersten 3 Epochen mit Zwischenstaenden je Viertel-Epoche, (2) g2-b82 / g2-b83 = vom Brier-besten Zwischenstand weiter bis Epoche 8, Policy normal, Form-Ziel des Wert-Hauptkopfs vom Lehrer (derselbe Zwischenstand), mu 0,0 / 0,5, (3) g2-b84 / g2-b85 = A1 darauf | kann die Policy weiterlernen, ohne dass der Wert verfaellt, in EINEM Netz mit einfacher Inferenz (g2-b30 destilliert)? | beide Schalter gebaut (`--epoch-snapshots`, `--lr-schedule-start-epoch`), echter Lauf ungeprueft, 2 Seeds | par.5b, Absatz "g2-b81 bis g2-b85" |
+
+## par.3 Registrierung der Stufen, Entscheidungsmetrik, Kosten
+
+- **Stufe 1, g2-b81sN_p:** Rezept `models/entity_g2_b25.recipe.json` Klasse `base` (Warmstart g1-b58, lambda 0,3,
+  q 0,25, ohne Traeger-Maske, Lernrate 5e-05, Cosine `lr_t_max` 12), aber nur 3 Epochen und mit Zwischenstaenden
+  bei 1/4, 1/2 und 3/4 JEDER Epoche; mit den drei Epochenstaenden 12 Staende je Seed. Der Lauf ist ein neues
+  Training, kein Nachlesen von g2-b25sN (ob das Training bei gleichem Seed bitgleich wiederholt, ist UNGEPRUEFT).
+- **Stufe 2, g2-b82sN (mu 0,0) und g2-b83sN (mu 0,5):** Start am gewaehlten Stand, weiter bis zum Ende von Epoche 8
+  im SELBEN Lernraten-Plan (kein Neustart bei 5e-05). Policy, `points`, `opp_points` und der Seiten-Teil des
+  Wertziels unveraendert; Form-Ziel des Wert-Hauptkopfs = mu * Form(echtes Ende) + (1 - mu) * Form(Lehrer am selben
+  Zustand), Lehrer = der gewaehlte Stand desselben Seeds (`--margin-form-teacher`, Quelle `same`, Ausgang `main`;
+  Tuerme-Prereg par.5d, g2-b49 Quelle `a`). mu als zwei Stufen statt eines gesetzten Werts. Je Seed alle
+  Epochenstaende sichern; gelesen wird der Verlauf von Policy-Val und Brier R3 bis R5 je Epoche gegen g2-b25sN.
+- **Stufe 3, g2-b84sN (auf g2-b82sN) und g2-b85sN (auf g2-b83sN):** A1 wie bei g2-b28 (`round_block_probe.py`,
+  Rezept `entity_g2_b25` Klasse `base`, 4 Epochen, Lernrate 5e-05), Export `--margin-leaf-mode eu`, native Paritaet,
+  Spec = Kopie von `models/g2-b28sN.spec.json`. Ausgangsstand je Seed: die Epoche mit der kleinsten
+  `policy_val_loss`, SOFERN ihr Brier R3 bis R5 den des Lehrers um hoechstens 0,0005 uebersteigt (Schwelle wie beim
+  Stufen-Entscheid g2-b42, Tuerme-Prereg par.5e; hier GESETZT, nicht fuer diese Frage gemessen); sonst die spaeteste
+  Epoche, die das erfuellt. Erfuellt keine Epoche nach dem Start die Schwelle, ist das der Befund und der Arm geht
+  nicht in die Arena.
+- **Entscheidungsmetrik:** gepaarte Arena gegen g2-b28sN in der Bauform der Tags t9 ff. (200 Paare je Seed, @400,
+  Blockgroesse 5, nativ; Kandidat Seite B, Margin B minus A), Tags t15 (g2-b84) und t16 (g2-b85); gepoolt 80 Bloecke
+  ueber beide Seeds, GEWINN bei z >= 2, VERLUST bei z <= -2, sonst kein Unterschied nachgewiesen. Obermarke zum
+  Einordnen ist g2-b30 gegen g2-b28 (z +2,25); eine eigene Arena gegen g2-b30 nur bei GEWINN und auf Nutzer-Entscheid
+  (g2-b30 laeuft nur ueber tract). Geht nur eine mu-Stufe in die Arena, entfaellt der andere Tag.
+- **Kombinierter Ast (Nutzer 2026-12-08: *"b81 ueberlappt sich dann aber mit den rundenbloecken derivaten. aber das
+  ist ok, es ist mal ein kombinierter ast."*):** Stufe 3 nimmt die Rundenbloecke in der Form von g2-b28 (freie
+  Logits, hartes Ziel), damit sich der Arm von g2-b28 nur in Rumpf, Policy und Hauptkopf unterscheidet. Die Derivate
+  der Bloecke laufen getrennt (`PREREG_entity_round_result_heads.md` par.10, g2-b72 bis g2-b77); gewinnt dort eines,
+  wird es hier als eigener Schritt auf den Stand der Stufe 2 gesetzt und eigens registriert.
+- **Stauchung (BEDINGT, eigener Schritt):** das Spec-Feld `leaf_value_round_scale` wirkt nach dem Netz und laesst
+  sich mit jedem Stand kombinieren. Die Faktoren werden je Netz neu gefittet; die Fit-Basis ist offen
+  (`PREREG_entity_value_metric_validation.md` par.7f). Eine gestauchte Seite des Gewinners wird dort registriert,
+  sobald par.7f entschieden ist und der Arm hier nicht verliert.
+- **Kosten (HERLEITUNG aus Epochenzahlen, keine Laufzeit):** je Seed 3 Epochen Stufe 1 plus je mu-Stufe rund 5 bis
+  7 Epochen Stufe 2, dazu je Stand ein A1 (g2-b75s1: 3.292 s, GEBREMST) und je Tag zwei Arenen.
+- **Kennungen:** g2-b81 bis g2-b85, t15, t16 am 2026-12-08 frei (grep ueber `evaluations/`, `docs/`, `tools/`,
+  `models/`; vergeben waren g2-b79, g2-b80, w10, w11).
+
+## par.4 Standwahl-Regel der Stufe 1
+
+- **Standwahl (Regel VOR dem Lauf):** je Seed der Stand mit dem kleinsten zeilengewichteten Brier ueber R3 bis R5
+  auf dem Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, n = 302.995 Wert-Zeilen ueber alle Runden,
+  Grundmenge der Regel die Zeilen R3 bis R5, Einheit Brier des Hauptkopfs gegen den reinen Ausgang), dieselbe Regel
+  wie bei g2-b67 / g2-b68 / g2-b45 (`tools/chains/entity_g2_b65_remote_pick.py`, `weighted_late_brier`). Liegt das
+  Minimum am letzten Stand (Epoche 3), wird Stufe 1 um eine Epoche verlaengert, bevor gewaehlt wird.
+- **STANDWAHL ERSETZT am 2026-12-08, bevor ein Stand von g2-b81 ausgewertet war** (Nutzer: *"kannst die briers
+  ja auch gewichten nach der unsicherheit der runden"*, dann *"ja ersetze sie und verwende r3 bis r5 in der
+  nebenspalte"*). Neue Regel fuer g2-b81 und g2-b86: je Seed der Stand mit der kleinsten Kennzahl
+  Summe ueber R1 bis R5 von w_r mal Brier_r, mit w_r = 1 minus unerklaerter Varianzanteil der Runde r
+  = 1 minus Brier_r(Referenz) / Brier_const_r. Brier_const_r ist der Brier der konstanten Prognose "mittlerer
+  Ausgang der Runde" (`brier_const` aus `tools/checkpoint_val_eval.py`, `round_brier`). Die Gewichte sind FEST
+  (nicht je Stand), Referenz ist der Hauptkopf von `g2-b25sN_p_ep2` je Seed auf dem Tessa-Val-Satz. Gelesen aus
+  `evaluations/artifacts/b31_vs_b25_tessa_val_eval.json` (n je Runde 57.147 / 67.540 / 65.846 / 63.659 / 48.803
+  Val-Zeilen, Einheit Brier, `brier_const` in jeder Runde 0,25): Brier s1 0,2424 / 0,2268 / 0,2046 / 0,1645 /
+  0,0967, s2 0,2412 / 0,2265 / 0,2056 / 0,1661 / 0,0971; daraus w s1 0,030 / 0,093 / 0,182 / 0,342 / 0,613, w s2
+  0,035 / 0,094 / 0,178 / 0,336 / 0,611 (Gewichte ohne Zeilenzahl, wie vom Nutzer angegeben). Die alte Regel
+  (zeilengewichteter Brier R3 bis R5) wird als NEBENSPALTE berichtet, dazu der Brier je Runde und der Stand, den
+  "alle Runden" und "nur R5" waehlen wuerden. Grenzen: die Regel gewichtet nach Vorhersagbarkeit, nicht nach
+  Bedeutung im Spiel; als Auswahlregel ist sie nicht gegen die Arena geprueft, und bei Abstaenden von 0,001 bis
+  0,002 sagt keine Kennzahl die Margin voraus (`PREREG_entity_value_metric_validation.md` par.7). Der Lesepunkt
+  von g2-b86 gegen g2-b81 (unten) nutzt dieselbe Kennzahl, gepaart je Zustand mit denselben Gewichten. Rechnung
+  im Auswahl-Werkzeug: GEBAUT, `tools/chains/entity_g2_stage1_pick.py` (druckt Gewichte, Brier je Runde, Regel und
+  Nebenspalten). Probe an den acht Epochenstaenden von g2-b25s1
+  (`evaluations/artifacts/lambda_sweep_g2-b25s1_epochs_val_eval.json`, Tessa-Val-Satz): Regel, R3 bis R5 und
+  "alle Runden" waehlen Epoche 2 (gewichtet 0,18107), "nur R5" waehlt Epoche 4. Dabei gelesen: der Brier in R5
+  bleibt ueber alle acht Epochen bei 0,0960 bis 0,0998 (kein Verfall), der Verfall sitzt in R2 bis R4 (R3 von
+  0,2046 auf 0,2168, R4 von 0,1645 auf 0,1739, Epoche 2 gegen 8; ein Seed, Punktwerte ohne Intervall).
+
+## par.5 Bau der Schalter (a) bis (c)
+
+- **Bau, Stand 2026-12-08 (VOR dem Lauf):**
+  - **(a) Zwischenstaende je Epoche: GEBAUT.** Neuer Schalter `--epoch-snapshots` in `train.py` (Anteile in (0, 1);
+    Dateien `alphazero_<name>_e<E>p<NN>.pth`, fuer Epoche 1 dieselben Namen wie `--first-epoch-snapshots`, beide
+    Schalter schliessen sich aus; zusaetzliches Feld `snapshot_epoch`; ueber Rezept setzbar, steht in Manifest und
+    Fingerabdruck). Ohne den Schalter ist der Bestandspfad unveraendert (Diff vom Koordinator gelesen). Tests
+    `test_epoch_snapshots` und `test_epoch_snapshots_parser_and_train_signature` in
+    `tools/tests/test_towers_value_arms.py`; gelaufen 58 Tests OK (Bericht des Subagenten). UNGEPRUEFT: ein echter
+    Trainingslauf mit dem Schalter (Schreiben der Staende, Bitgleichheit der Epochen, Verhalten nach `--resume`).
+  - **Auswertung der Staende:** `tools/checkpoint_val_eval.py` nimmt eine ausdrueckliche Checkpoint-Liste und kann
+    sie lesen; die Ketten globben nur `_e1p*` (`tools/chains/entity_g2_value_arms.ps1`) und finden `_e2p*` nicht.
+    Fuer Stufe 1 wird die Liste von Hand bzw. in einer eigenen Kette uebergeben (Angabe des Subagenten, nicht
+    nachgelesen).
+  - **(b) Startweg der Stufe 2: GEBAUT am 2026-12-08 (Nutzer: *"Ja, bauen"*), Schalter
+    `--lr-schedule-start-epoch K`** (`lr_schedule_start_epoch_error`, `cosine_lr_factor`, `build_cosine_scheduler` in
+    `train.py`; Default 0 = Bestandsaufruf). Epoche 1 des Laufs bekommt in jeder Parametergruppe die Lernrate der
+    Epoche K + 1 eines durchgehenden Laufs mit gleichem T_max. Verlangt `--lr-schedule cosine`, ein ausdrueckliches
+    `--lr-t-max` und K plus `--epochs` <= T_max; schliesst `--resume` aus (ein abgebrochener Stufe-2-Lauf startet
+    von vorn). Der Wert steht nur bei K > 0 im Manifest. Vom Koordinator nachgerechnet: K = 2, T_max 8, 6 Epochen
+    gegen einen durchgehenden Plan, Abweichung 0, Startfaktor 0,8536 (eine Parametergruppe). Tests
+    `LrScheduleStartEpoch` in `tools/tests/test_towers_value_arms.py` (62 Tests OK, Bericht des Subagenten),
+    `tools/tests/test_train_manifest_flags.py` (12 Tests OK, selbst gelaufen). UNGEPRUEFT: ein echter Lauf von
+    `train()` mit K > 0 (Druckzeile, Manifest, Lernraten im Log). Befund aus dem Code, der den Schalter noetig
+    machte: der Cosine-Plan schreitet einmal je Epoche fort, die Lernrate ist innerhalb einer Epoche konstant. `--load` laedt einen
+    Zwischenstand als reinen Gewichts-Warmstart (Optimierer frisch, Plan beginnt bei Schritt 0); `--resume` greift
+    nur an Epochengrenzen und verlangt dasselbe Rezept, ein geaendertes Wertziel bricht dort ab; der Zwischenstand
+    traegt weder Optimierer- noch Zufallszustand (Angaben des Subagenten mit Fundstellen, vom Koordinator nur der
+    Plan nachgelesen). FOLGE fuer die Registrierung: Stufe 2 startet am gewaehlten Stand als Warmstart und laeuft
+    in GANZEN Epochen; der Rest der angefangenen Epoche wird nicht in derselben Batch-Reihenfolge nachgeholt.
+    K = Zahl der im Ursprungslauf fertigen Epochen. Der Optimierer startet frisch; ob das eine Rolle spielt,
+    ist UNGEPRUEFT. Epochenzahl der Stufe 2 = 8 minus K, damit der Plan dort endet, wo der von g2-b25 endet.
+  - **(c)** Das Lehrer-Ziel am Hauptkopf des gemeinsamen Netzes ist nie gelaufen; die Eingangspruefung verlangt
+    keine Tuerme (`margin_form_teacher_error`, `train.py`), und `--margin-form-teacher` nimmt einen Zwischenstand
+    als Namen an (Angabe des Subagenten). Ein Lauf ist UNGEPRUEFT.
+
+## par.6 Ergebnisse Stufe 1: Standwahl g2-b81
+
+- **Standwahl g2-b81 Seed 1 (2026-12-08):** gewaehlt Epoche 2 (K = 2), gewichtete Kennzahl 0,18112; Nachbarn
+  e2p25 0,18231, e2p75 0,18239, ep3 0,18186, ep1 0,18374. Die Nebenspalten R3 bis R5 (0,16087) und alle Runden
+  (0,19079) waehlen denselben Stand, nur R5 allein waehlt ep3 (0,09614). Grundmenge: 12 Staende von g2-b81s1_p auf
+  dem Tessa-Val-Satz, Einheit Brier; Artefakt `evaluations/artifacts/stage1_val_eval_g2-b81s1.json`, Rechnung
+  `tools/chains/entity_g2_stage1_pick.py`.
+- **Standwahl g2-b81 Seed 2 (2026-12-08): NICHT EINDEUTIG; ENTSCHIEDEN vom Nutzer am selben Tag: *"Epoche 3"* (K = 3, Stufe 2 mit 5 Epochen).** Die Regel waehlt e3p75
+  (Epoche 3 bei 0,75; 0,18068), dicht gefolgt von ep3 0,18077, e3p25 0,18082, ep2 0,18141, ep1 0,18214. Nebenspalten:
+  R3 bis R5 waehlt e3p25 (0,16123), alle Runden ep3 (0,19099), nur R5 e3p75 (0,09562). Gleiche Grundmenge und
+  Einheit wie Seed 1, Artefakt `evaluations/artifacts/stage1_val_eval_g2-b81s2.json`. Drei Punkte, die die
+  Registrierung nicht deckt: (1) das Minimum liegt am vorletzten Stand, 0,00009 vor dem letzten, also praktisch am
+  Ende, ohne dass die Verlaengerungsregel woertlich greift; (2) ein Bruchteil-Stand passt nicht zu
+  `--lr-schedule-start-epoch K` (ganzzahlig); (3) die Seeds waehlen verschiedene Staende (Seed 1 Epoche 2). Die
+  Unterschiede zwischen den Staenden ab Epoche 1 liegen unter 0,0015; ein Konfidenzintervall dazu ist NICHT
+  gerechnet. Die registrierte Verlaengerung um eine Epoche ist so, wie gebaut, NICHT ausfuehrbar: `train.py`
+  entfernt den Resume-Stand am Laufende (`--resume --epochs 4` brach am 2026-12-08 mit "kein Zwischenstand" ab,
+  nichts geschrieben). Das trifft auch die Verlaengerungsregel von g2-b86.
+- **Dieselbe Kennzahl auf EIGENEN Partien (2026-12-08, Kalibrierungs-Sitzung, am Artefakt nachgelesen):**
+  g2-b28s1 auf den 1.500 Partien seines Self-Plays in Arena-Form (305.310 Zeilen, n je Runde 58.676 / 66.019 /
+  66.218 / 64.041 / 50.356, Einheit Zeile): Brier R1 bis R5 0,2480 / 0,2409 / 0,2150 / 0,1758 / 0,1136, Konstante
+  0,2500 je Runde, erklaerter Anteil 0,008 / 0,036 / 0,140 / 0,297 / 0,545. Gegen die Tessa-Gewichte von Seed 1
+  (0,030 / 0,093 / 0,182 / 0,342 / 0,613) in jeder Runde kleiner, gleiche Reihenfolge. Artefakt
+  `evaluations/artifacts/leaf_value_round_scale_dump_eval_g2-b28s1_arenaform.json` (2.251 s GEBREMST, 2 Threads).
+  Die Standwahl-Gewichte bleiben die registrierten vom Tessa-Val-Satz; Seed 2 folgt.
+
+## par.7 Nebenarm g2-b86: Stufe 1 mit kleiner Lernrate
+
+- **g2-b86: Stufe 1 mit kleiner Lernrate (registriert 2026-12-08 VOR dem Lauf; Nutzer: *"eigentlich wuerd ich
+  die kleinere lernrate bis zum brier minimum verwenden und dann weiter mit der normalen lernrate"*, dann *"ja,
+  b86 registrieren und nach b81 starten"*).** Frage: liegt das Brier-Minimum des Wert-Hauptkopfs TIEFER, wenn das
+  Netz bis dorthin langsamer lernt, oder kommt es nur spaeter? Aufbau: wie g2-b81sN_p (Rezept
+  `models/entity_g2_b25.recipe.json` Klasse `base`, ohne Traeger-Maske, Warmstart g1-b58), aber `--lr 1.5e-05
+  --lr-schedule none` (konstant) und 4 Epochen, Zwischenstaende `--epoch-snapshots 0.25,0.5,0.75` (16 Staende je
+  Seed), 2 Seeds, Name `g2-b86sN_p`. Die 1,5e-05 sind aus der Tuerme-Bauform uebernommen (g2-b65 / g2-b44), fuer
+  das gemeinsame Netz NICHT gemessen; ein Lernraten-Vergleich am gemeinsamen Netz ist in g2-Fenster, lambda-Sweep,
+  Wertziel-Prereg und Stammdatei nicht zu finden (Grep nach "Lernrate", 2026-12-08). Lesepunkt (vor dem Lauf
+  festgelegt): je Seed der Stand mit dem kleinsten zeilengewichteten Brier R3 bis R5 auf dem Tessa-Val-Satz
+  (dieselbe Regel und derselbe Satz wie bei g2-b81, n 302.995 Wert-Zeilen gesamt), gepaart gegen den besten Stand
+  von g2-b81sN, Brier je Zustand, KI 95 Prozent aus 1.000 Datei-Ziehungen. BESSER = Differenz in beiden Seeds mit
+  KI ohne Null zugunsten g2-b86; dann wird g2-b86 Ausgangsstand und Lehrer der Stufen 2 und 3 (normaler Plan ab
+  dort, Lehrer-Ziel, A1, Arena gegen g2-b28; Kennungen bei der Registrierung dieser Stufen). Sonst bleibt g2-b81
+  der Ausgangsstand. Liegt das Minimum von g2-b86 am letzten Stand, wird der Lauf um eine Epoche verlaengert (wie
+  bei g2-b81). Mitgelesen ohne Verdikt: `policy_val_loss` am gewaehlten Stand gegen g2-b81 (die Policy lernt in
+  Stufe 1 langsamer). UNGEPRUEFT: wie der Sprung von 1,5e-05 auf den normalen Plan in Stufe 2 auf den Wert wirkt.
+  Kennung g2-b86 am 2026-12-08 gegriffen, ohne Treffer ausser dem Vermerk "naechste freie" in STATUS.
+  NACHTRAG 2026-12-08 (nach der Registrierung nachgelesen): in der Tuerme-Bauform war die kleine Lernrate der
+  schlechteste Arm der Reihe (g2-b54: Wert-Turm durchgehend 1,5e-05, plus A1, Arena t4 gegen g2-b28 gepoolt -6,95,
+  SE 0,73, z -9,47, 80 Bloecke; Bezug g2-b53 -5,67; `PREREG_entity_shared_base_towers.md`, "ERGEBNIS g2-b54").
+  Andere Frage (dort nur der Wert-Turm und ueber den ganzen Lauf, hier das ganze Netz bis zum Brier-Minimum),
+  aber ein Signal GEGEN die Hypothese. Dem Nutzer am selben Tag gemeldet; der Arm laeuft, weil er am
+  Offline-Lesepunkt endet.
+- **g2-b86 Seed 1 (2026-12-08): NICHT BESSER, damit ist der Lesepunkt entschieden.** Bester Stand e4p50 mit
+  gewichteter Kennzahl 0,18157 gegen 0,18112 am besten Stand von g2-b81s1 (ep2); gleiche Grundmenge (16 bzw. 12
+  Staende auf dem Tessa-Val-Satz, dieselben Zeilen, feste Gewichte von Seed 1), Einheit Brier. Die Punktdifferenz
+  (+0,00045) zeigt GEGEN g2-b86; ein Intervall ohne Null zugunsten von g2-b86 ist damit in Seed 1 ausgeschlossen,
+  und die Regel verlangt es in beiden Seeds. g2-b81 bleibt Ausgangsstand. `policy_val_loss` am gewaehlten Stand
+  1,3257 (g2-b86) gegen 1,3166 (g2-b81). Das Minimum von g2-b86 liegt nicht am letzten Stand (ep4 0,18197).
+  Artefakt `evaluations/artifacts/stage1_val_eval_g2-b86s1.json`. Seed 2 laeuft zu Ende und wird nur noch
+  nachgetragen; das gepaarte Intervall ist NICHT gerechnet.
+
+## par.8 Befund und Entscheid: Verlust ueber die ganze Lehrer-Verteilung
+
+- **STUFE 2 ANGEHALTEN, BEFUND am 2026-12-08 vor dem Start von g2-b82/g2-b83:** das Lehrer-Ziel am Hauptkopf
+  traegt nur die FORM innerhalb der eingetretenen Seite, nicht die Seite selbst. Pruefstelle: der Verlust zerlegt
+  in einen Seiten-Term gegen s = lam * y + (1 - lam) * p_root (`engine/py/margin_dist.py:263-268`) und einen
+  Form-Term, dessen Ziel `teacher_form_target` auf die realisierte Seite beschnitten ist
+  (`engine/py/margin_dist.py:273-283`); `train.py:1183-1198` reicht `form_teacher=` in genau diesen Verlust. Die
+  Wahrscheinlichkeit, mit der der Lehrer die andere Seite sieht, kommt beim Schueler also nicht an; die Seite
+  lernt er weiter gegen das harte Ergebnis mit p_root. Der Brier haengt aber an der Seite. Der Arm wie registriert
+  prueft die Hypothese (Lehrer bremst den Brier-Verfall) darum nur ueber die Form. Offen, Nutzer-Entscheid: Stufe 2
+  wie registriert laufen lassen, oder vorher einen Verlust ueber die ganze Lehrer-Verteilung bauen (Aenderung in
+  `train.py` und `engine/py`, erst nach dem letzten Trainingsstart der Kette g2-b86). Dieselbe Beschneidung war
+  der Grund fuer die Korrektur an g2-b87 (`PREREG_entity_round_result_heads.md` par.11).
+  **ENTSCHEID (Nutzer 2026-12-08: *"Ja, erst bauen"*), registriert VOR dem Bau:** g2-b82/g2-b83 laufen mit einem
+  Verlust ueber die GANZE Lehrer-Verteilung. Bauform (Wahl des Koordinators, nicht des Nutzers): neuer Schalter
+  `--margin-form-teacher-scope full` (Default `form` = Bestand, bitgleich); bei `full` ist der Verlust je Zeile
+  mu * Bestandsverlust (Seiten-Term plus Form-Term ohne Lehrer) + (1 - mu) * Kreuzentropie ueber alle Bereiche
+  gegen die unbeschnittene Lehrer-Verteilung. mu = 1 ist damit der Bestand, mu = 0 reine Lehrer-Verteilung ohne
+  Partie-Ergebnis und ohne p_root. Zeilen ohne gueltigen Lehrer-Eintrag bekommen den Bestandsverlust. Sonst
+  bleibt alles wie registriert (mu 0,0 fuer g2-b82, 0,5 fuer g2-b83, Lehrer = gewaehlter Stand, Quelle `same`,
+  Ausgang `main`, Epochen 8 minus K). Gebaut wird erst, wenn die Kette g2-b86 ihr letztes Training gestartet hat
+  (sie importiert den Arbeitsbaum frisch). Pflicht-Tests: `form` bitgleich zum Bestand; `full` mit mu = 1 gleich
+  dem Bestand; `full` mit mu = 0 hat Gradient 0, wenn der Schueler die Lehrer-Verteilung ausgibt.
+- **GEBAUT: `--margin-form-teacher-scope` (Nachtrag bei der Auslagerung; Fundstellen per grep geprueft am
+  2026-12-08):** `engine/py/margin_dist.py` (`FORM_TEACHER_SCOPES = ("form", "full")` Zeile 62,
+  `_check_form_teacher_scope` Zeile 65, Zweig `form_teacher_scope == "full"` in `margin_dist_decomposed_ce` Zeile
+  296), `train.py` (Flag `--margin-form-teacher-scope` Zeile 5325, in den Verlust gereicht Zeile 1193-1210), Tests in
+  `tools/tests/test_towers_value_arms.py` (Abschnitt ab Zeile 410); 83 Tests in beiden Modulen gruen (Angabe des
+  Koordinators, bei der Auslagerung nicht selbst gelaufen). Kette `tools/chains/entity_g2_b82_b83_stage2.ps1` (setzt
+  `--margin-form-teacher-scope full`).
+- **Erster echter Lauf, ZWISCHENSTAND, kein Ergebnis:** g2-b82s1_p gestartet 2026-12-08. Manifest
+  `models/manifest_train_g2-b82s1_p_20261208_181353.json` (nachgelesen): `load` und `margin_form_teacher`
+  g2-b81s1_p_ep2, `margin_form_teacher_mu` 0,0, `margin_form_teacher_scope` full, `lr_schedule_start_epoch` 2,
+  `epochs` 6, `lr_t_max` 12, `lr` 5e-05. Epoche 1 des Laufs (= Epoche 3 des Plans): Start-LR 4,665e-05 (nachgerechnet:
+  5e-05 mal 0,5 mal (1 + cos(pi mal 2 / 12)) = 4,665e-05), Wert-Brier auf dem eigenen Val-Satz 0,1849 (Lehrer 0,18475,
+  ungebremst nach Epoche 3 0,18591), 36,7 min je Epoche, GEBREMST. Brier und Laufzeit: Angabe des Koordinators, Log
+  bei der Auslagerung nicht nachgelesen.
+
+## par.9 Stand
+
+Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
+
+- **Stufe 1 entschieden:** Ausgangsstand und Lehrer je Seed g2-b81s1 Epoche 2 (K = 2) und g2-b81s2 Epoche 3 (K = 3,
+  Nutzer-Entscheid), par.6.
+- **g2-b86:** Lesepunkt mit Seed 1 entschieden (NICHT BESSER, g2-b81 bleibt Ausgangsstand); Seed 2 wird nur
+  nachgetragen, das gepaarte Intervall ist nicht gerechnet (par.7).
+- **Stufe 2 laeuft** mit Verlust ueber die ganze Lehrer-Verteilung (par.8); g2-b82s1_p ist gestartet, nur
+  Zwischenstand. Fuer g2-b83 und Seed 2 steht hier noch kein Stand.
+- **Offen:** Stufe 3 (A1, g2-b84/g2-b85) und die Arenen t15/t16 gegen g2-b28 (par.3); Stauchung bedingt auf
+  `PREREG_entity_value_metric_validation.md` par.7f (par.3); dieselbe Kennzahl auf eigenen Partien fuer Seed 2
+  (par.6). Die registrierte Verlaengerungsregel ist wie gebaut nicht ausfuehrbar (par.6, Seed 2).
+- **UNGEPRUEFT laut Text:** Bitgleichheit der Wiederholung von g2-b25 (par.3), ob der frisch startende Optimierer in
+  Stufe 2 eine Rolle spielt (par.5), Wirkung des Lernraten-Sprungs nach g2-b86 (par.7).
