@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je gegen g2-b28; nichts gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). Offene Festlegungen par.6. -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je gegen g2-b28; nichts gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -135,8 +135,9 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
 
 ## par.6 Vor dem Bau festzulegen (OFFEN)
 
-- Der Lehrer (Vorschlag: der Stand selbst vor A1, oder g2-b25sN Epoche 2 wie bei g2-b49).
-- mu (bei g2-b49 sind 0,5 und 0,8 vorgesehen).
+- Der Lehrer und mu: ENTSCHIEDEN fuer das Programm am gemeinsamen Netz (Nutzer 2026-12-08, par.10): Lehrer
+  g2-b28sN, mu 0,5 (g2-b73) und 0,8 (g2-b74). (Frueherer Vorschlag: der Stand selbst vor A1, oder g2-b25sN
+  Epoche 2 wie bei g2-b49.)
 - Der Stand, auf dem der Arm sitzt (Vorschlag: der bessere aus g2-b53, g2-b55, g2-b57).
 - Ob das Rundenergebnis die Rundenstrafe enthaelt (Vorschlag: ja).
 - Die Perspektive am Rundenwechsel: die Margin wird aus Sicht desselben Spielers verschoben, der Startspieler kann
@@ -264,7 +265,8 @@ Partie B minus A, SE und z auf Block-Ebene.
   Die vierte Zielquelle `d` (par.4) bekommt keine Kennung, solange sie nicht gebaut ist.
 - **Festlegungen, und woher sie kommen:** die Breiten des weichen Ziels sind die ersten vier Werte von
   `margin_form_sigma_by_round` aus `models/entity_g2_b52.recipe.json:47` (Bauform von g2-b52 / g2-b57). Lehrer und
-  mu von g2-b73 / g2-b74 sind VORSCHLAG des Koordinators und vor dem Lauf vom Nutzer zu bestaetigen (par.6): Lehrer
+  mu von g2-b73 / g2-b74 sind BESTAETIGT (Nutzer 2026-12-08, auf "Lehrer g2-b28 mit mu 0,5 und 0,8 fuer g2-b73
+  und g2-b74 bestaetigen?": *"Ja, so"*; par.6): Lehrer
   g2-b28sN mit Ausgang Rundenbloecke (Ausgang entschieden am 2026-12-08, par.6), mu 0,5 und 0,8 wie bei g2-b49
   vorgesehen. Der Lehrer hat denselben Rumpf wie der Schueler.
 - **Entscheidungsmetrik (vor dem Lauf):** Arena wie Tuerme-Prereg par.10, Seite A = g2-b28sN, Seite B = Kandidat,

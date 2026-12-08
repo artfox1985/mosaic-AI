@@ -54,7 +54,7 @@ Hilfskoepfe g2-b59 bis g2-b61; die Anweisung `tools/chains/entity_g2_b71_remote.
 laeuft das Nachtrainieren der Rundenbloecke mit seinen Derivaten am GEMEINSAMEN Netz
 (`PREREG_entity_round_result_heads.md` par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel (mu 0,5 / 0,8),
 g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
-`tools/chains/entity_g2_block_arms_remote.md`. Offen beim Nutzer: Lehrer und mu von g2-b73 / g2-b74. Der Absatz
+`tools/chains/entity_g2_block_arms_remote.md`. Lehrer g2-b28 und mu 0,5 / 0,8 sind bestaetigt. Der Absatz
 darunter zu g2-b45 ist damit UEBERHOLT, soweit er A1 und Arena t8 ankuendigt.
 
 **g2-b45 TRAINIERT, A1 UND ARENA t8 ANGEWIESEN (2026-12-08):** laut Bericht der zweiten Maschine liegt g2-b45

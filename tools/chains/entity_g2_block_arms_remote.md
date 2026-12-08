@@ -41,8 +41,8 @@ Pfad) und melden, was es war. Gebraucht werden je Seed N:
 ## 3. Reihenfolge
 
 Ein Arm nach dem anderen, je Arm erst beide Seeds bauen, dann beide Arenen. Reihenfolge: g2-b72, g2-b73, g2-b74.
-**g2-b73 und g2-b74 erst starten, wenn die Hauptsitzung Lehrer und mu bestaetigt hat** (Vorschlag: Lehrer
-g2-b28sN, mu 0,5 und 0,8; Nutzer-Entscheid steht aus). g2-b72 darf sofort laufen.
+Lehrer und mu von g2-b73 / g2-b74 sind vom Nutzer bestaetigt (2026-12-08: Lehrer g2-b28sN, mu 0,5 und 0,8);
+alle drei Arme duerfen ohne Rueckfrage nacheinander laufen.
 
 ## 4. Bau je Arm (A1, Export, Paritaet, Spec)
 
