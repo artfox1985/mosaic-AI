@@ -46,8 +46,8 @@ Val-Zeilen, Tessa-Val-Satz).
 | 1 | `g2-b45s1_ep2` | 0,16605 (Epoche 1: 0,16606) | 0,16479 |
 | 2 | `g2-b45s2_ep1` | 0,16555 | 0,16530 |
 
-Die Zahlen sind Angaben deines Berichts; auf der Hauptmaschine lagen die Artefakte beim Schreiben noch nicht vor.
-Vor dem Start an `evaluations/artifacts/towers_val_eval_g2-b45s{1,2}.json` nachlesen, dass diese zwei Epochen das
+Standwahl und Werte von g2-b45 sind auf der Hauptmaschine an den geholten Artefakten nachgelesen (2026-12-08).
+Vor dem Start trotzdem an `evaluations/artifacts/towers_val_eval_g2-b45s{1,2}.json` nachlesen, dass diese zwei Epochen das
 Minimum tragen. Weicht es ab: nicht starten, melden.
 
 ## 3. Dateien

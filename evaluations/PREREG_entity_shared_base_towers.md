@@ -520,8 +520,8 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
     g2-b64 nichts umgestellt und nichts gestrichen.
   - **g2-b45 NACH A1: g2-b71 / t8 (registriert 2026-12-08, VOR A1 und Arena; Nutzer: *"schau sie dir an und
     schreib dann die anweisung fuer a1 und arena"*).** Training beider Seeds ist auf der zweiten Maschine gelaufen
-    (Bericht `tools/chains/entity_g2_b45_report.md`, Zahlen dort ANGABE DES BERICHTS, die Artefakte lagen beim
-    Registrieren hier noch nicht vor): bester Stand nach Brier R3 bis R5 (n 178.308 Val-Zeilen, Tessa-Val-Satz)
+    (Bericht `tools/chains/entity_g2_b45_report.md`; nach dem Rueckweg am selben Tag an
+    `evaluations/artifacts/towers_val_eval_g2-b45s{1,2}.json` nachgelesen, Standwahl und Werte stimmen): bester Stand nach Brier R3 bis R5 (n 178.308 Val-Zeilen, Tessa-Val-Satz)
     Seed 1 Epoche 2 mit 0,16605, Seed 2 Epoche 1 mit 0,16555; Bezug g2-b65sN 0,16479 / 0,16530, g2-b45 liegt also
     offline auf beiden Seeds HINTER dem Bezug (+0,00126 / +0,00025) und kippt schneller (Epoche 8: 0,18279 /
     0,18234 gegen 0,17178 / 0,17158). Der Bezug g2-b65 hat nach A1 als g2-b67 die Arena t6 verloren (par.10).
