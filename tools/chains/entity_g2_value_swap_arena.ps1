@@ -15,6 +15,10 @@
 # Checkpoint -ModelB unter dem Namen -B mit der Spec -SpecB. Ohne die beiden Schalter Bestand (Checkpoint = -B, Spec
 # beider Seiten gleich). Ist -ModelB derselbe Stand wie -A, entfaellt die Wert-Tausch-Pruefung (nichts zu vergleichen).
 #   & .\tools\chains\entity_g2_value_swap_arena.ps1 -Tag w7 -A g2-b35s1_p2row_ep8 -B g2-b66s1 -ModelB g2-b35s1_p2row_ep8 -SpecB models/g2-b66s1.spec.json -Seed 1
+# -ModelA / -SpecA (Zusatz-Arena w8 ohne Huelle, PREREG_entity_value_metric_validation.md par.7c), symmetrisch zu B:
+# Seite A spielt den Checkpoint -ModelA unter dem Namen -A mit der Spec -SpecA. Ohne die beiden Schalter Bestand
+# (Checkpoint = -A, Spec = models/g2-b28sN.spec.json). -A bleibt der Name (--name-a, Artefaktname).
+#   & .\tools\chains\entity_g2_value_swap_arena.ps1 -Tag w8 -A g2-b69s1 -ModelA g2-b35s1_p2row_ep8 -SpecA models/g2-b69s1.spec.json -B g2-b70s1 -ModelB g2-b35s1_p2row_ep8 -SpecB models/g2-b70s1.spec.json -Seed 1
 # -MaxPairs: Standard 200 (registrierter Aufbau). Kleiner nur fuer einen Kurzbeleg, dann mit eigenem -Tag.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^w[0-9]+$')][string]$Tag,
@@ -26,6 +30,8 @@ param(
     [ValidateSet("sequential", "parallel")][string]$BoardCalls = "sequential",
     [string]$ModelB = "",
     [string]$SpecB = "",
+    [string]$ModelA = "",
+    [string]$SpecA = "",
     [ValidateRange(1, 200)][int]$MaxPairs = 200
 )
 $ErrorActionPreference = "Stop"
@@ -35,6 +41,8 @@ Set-Location (Join-Path $PSScriptRoot "..\..")
 $env:MOSAIC_ENTITY_NATIVE = "0"
 $seedArena = 20263101
 $spec = "models/g2-b28s$Seed.spec.json"
+$modelA = $(if ($ModelA) { $ModelA } else { $A })
+$specA = $(if ($SpecA) { $SpecA } else { $spec })
 $modelB = $(if ($ModelB) { $ModelB } else { $B })
 $specB = $(if ($SpecB) { $SpecB } else { $spec })
 $t0 = Get-Date
@@ -43,19 +51,19 @@ function Assert-Ok([string]$what) {
     if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen ($LASTEXITCODE); Kette haelt an (nicht reparieren, melden)" }
 }
 
-foreach ($f in @("models/alphazero_$A.pth", "models/alphazero_$modelB.pth", $spec, $specB)) {
+foreach ($f in @("models/alphazero_$modelA.pth", "models/alphazero_$modelB.pth", $specA, $specB)) {
     if (-not (Test-Path $f)) { throw "fehlt: $f" }
 }
 $out = "evaluations/artifacts/value_swap_$($Tag)_s$($Seed)_$($A)_vs_$($B)_s$($seedArena)_fixed$($MaxPairs).json"
 if (Test-Path $out) { throw "Artefakt liegt schon: $out (nicht ueberschreiben, melden)" }
 
-if ($modelB -ne $A) {
-    python -X utf8 tools/probes/towers_value_swap_check.py --a $A --b $modelB --out "evaluations/artifacts/value_swap_$($Tag)_s$($Seed)_check.json"
+if ($modelB -ne $modelA) {
+    python -X utf8 tools/probes/towers_value_swap_check.py --a $modelA --b $modelB --out "evaluations/artifacts/value_swap_$($Tag)_s$($Seed)_check.json"
     Assert-Ok "Wert-Tausch-Pruefung"
 } else {
-    Write-Host "=== Seite B spielt denselben Checkpoint wie A ($A); Wert-Tausch-Pruefung entfaellt, Unterschied nur in der Spec ($specB)"
+    Write-Host "=== Seite B spielt denselben Checkpoint wie A ($modelA); Wert-Tausch-Pruefung entfaellt, Unterschied nur in der Spec ($specA gegen $specB)"
 }
-foreach ($v in @($A, $modelB) | Select-Object -Unique) {
+foreach ($v in @($modelA, $modelB) | Select-Object -Unique) {
     if (-not (Test-Path "models/alphazero_$($v)_leafeu.onnx")) {
         Write-Host "=== $(Get-Date -Format s) Export $v (Blatt eu, ohne A1)"
         python -X utf8 tools/export_towers_onnx.py --version $v --margin-leaf-mode eu
@@ -70,8 +78,8 @@ foreach ($v in @($A, $modelB) | Select-Object -Unique) {
 }
 # Inferenz der Arena, auf beiden Seiten gleich: native = eigene Tuerme-Inferenz (Default), tract = wie W1 Seed 1.
 $env:MOSAIC_ENTITY_NATIVE = $(if ($Inference -eq "native") { "1" } else { "0" })
-Write-Host "=== $(Get-Date -Format s) Arena $Tag Seed $($Seed): A = $A ($spec) gegen B = $B (Checkpoint $modelB, $specB), Seed $seedArena, $MaxPairs Paare ($Inference, $Threads Threads, $BoardCalls)"
-python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($A)_leafeu.onnx" --model-b "models/alphazero_$($modelB)_leafeu.onnx" --name-a $A --name-b $B --spec-a $spec --spec-b $specB --max-pairs $MaxPairs --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --board-calls $BoardCalls --log-games --no-promote-winner --out $out
+Write-Host "=== $(Get-Date -Format s) Arena $Tag Seed $($Seed): A = $A (Checkpoint $modelA, $specA) gegen B = $B (Checkpoint $modelB, $specB), Seed $seedArena, $MaxPairs Paare ($Inference, $Threads Threads, $BoardCalls)"
+python -X utf8 -u tools/paired_gating.py --model-a "models/alphazero_$($modelA)_leafeu.onnx" --model-b "models/alphazero_$($modelB)_leafeu.onnx" --name-a $A --name-b $B --spec-a $specA --spec-b $specB --max-pairs $MaxPairs --fixed-length --sims 400 --c-puct 1.5 --block-size 5 --h1 0.65 --seed $seedArena --threads $Threads --board-calls $BoardCalls --log-games --no-promote-winner --out $out
 Assert-Ok "Arena $A gegen $B"
 python -X utf8 tools/probes/arena_round_breakdown.py $out --out "evaluations/artifacts/value_swap_$($Tag)_s$($Seed)_rounds.json"
 Assert-Ok "Runden-Auswertung"
