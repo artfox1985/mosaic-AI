@@ -744,6 +744,61 @@ class TrainChecks(unittest.TestCase):
         self.assertEqual(name, "alphazero_g2-b42as1_e1p25.pth")
         self.assertNotIn("_ep", name)
 
+    def test_epoch_snapshots(self):
+        """g2-b81 bis g2-b85, Bau (a): --epoch-snapshots in jeder Epoche."""
+        import train
+        e = train.epoch_snapshots_error
+        self.assertIsNone(e(None))
+        self.assertIsNone(e(None, "0.25,0.5"))              # Bestandsschalter allein: kein Fehler hier
+        self.assertIsNone(e("0.25,0.5,0.75"))
+        self.assertIsNone(e([0.5]))
+        for bad in ("0.5,0.25", "0,0.5", "0.5,1.0", "", "x", "0.5,0.5", "0.251,0.254"):
+            msg = e(bad)
+            self.assertIsNotNone(msg, bad)
+            self.assertIn("--epoch-snapshots", msg, bad)
+        both = e("0.25,0.5", "0.25,0.5")
+        self.assertIsNotNone(both)
+        self.assertIn("--first-epoch-snapshots", both)
+        # Namen: Epoche 1 gleich dem Bestand, sonst _e<E>p<NN>, nie _ep<E>.
+        for f in (0.25, 0.5, 0.75, 0.05):
+            self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 1, f),
+                             train.first_epoch_snapshot_name("g2-b81s1", f))
+        self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 2, 0.25), "alphazero_g2-b81s1_e2p25.pth")
+        self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 12, 0.5), "alphazero_g2-b81s1_e12p50.pth")
+        self.assertNotIn("_ep", train.epoch_snapshot_name("g2-b81s1", 3, 0.75))
+        # Epochen dieses Segments: ohne Resume alle, nach Resume ab der ersten nicht fertigen.
+        self.assertEqual(train.epoch_snapshot_epochs(3), [1, 2, 3])
+        self.assertEqual(train.epoch_snapshot_epochs(8, 2), [3, 4, 5, 6, 7, 8])
+        self.assertEqual(train.epoch_snapshot_epochs(3, 3), [])
+        # Schritte: je Epoche dieselben (n_batches ist je Epoche gleich), wie beim Bestand.
+        self.assertEqual(train.first_epoch_snapshot_steps(train.parse_first_epoch_snapshots("0.25,0.5,0.75"),
+                                                          19203),
+                         {4801: 0.25, 9602: 0.5, 14402: 0.75})
+
+    def test_epoch_snapshots_parser_and_train_signature(self):
+        """Der Schalter steht im Parser (also auch im Rezept setzbar) und in train()."""
+        import inspect
+        import test_train_recipe as trr
+        import train
+        ns = trr.fresh_parser().parse_args(["--name", "x"])
+        self.assertIsNone(ns.epoch_snapshots)
+        self.assertIsNone(ns.first_epoch_snapshots)
+        ns = trr.fresh_parser().parse_args(["--name", "x", "--epoch-snapshots", "0.25,0.5"])
+        self.assertEqual(ns.epoch_snapshots, "0.25,0.5")
+        self.assertIsNone(inspect.signature(train.train).parameters["epoch_snapshots"].default)
+        # Ueber die Rezeptdatei: Schluessel = dest, Wert wie auf der Kommandozeile.
+        import json
+        import tempfile
+        from tools.recipe_config import apply_to_parser
+        recipe = json.loads(json.dumps(trr.ARM_RECIPE))
+        recipe["classes"]["b03"]["epoch_snapshots"] = "0.25,0.5,0.75"
+        with tempfile.TemporaryDirectory() as d:
+            path = trr.write_recipe(Path(d), recipe)
+            ns, overrides = apply_to_parser(trr.fresh_parser(), ["--recipe", str(path), "--class", "b03"],
+                                            str(path), "b03", tool="train")
+        self.assertEqual(overrides, {})
+        self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
+
 
 # ------------------------------------------------------------------ g2-b44 Parametergruppen
 class BaseLrGroups(unittest.TestCase):

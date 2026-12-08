@@ -49,6 +49,7 @@ EXCEPTIONS = {
     "input-rescale-v1":"g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
     # Folgearme der Tuerme (par.5c-par.5e): per _cli_args.update(_followup_knobs) nur, wenn gesetzt
     "first-epoch-snapshots": "g2-b42: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "epoch-snapshots": "g2-b81: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-base-grad-scale": "g2-b44/g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-base-lr-scale": "g2-b44: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-freeze-value-tower": "g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",

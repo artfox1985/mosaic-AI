@@ -777,6 +777,39 @@ def first_epoch_snapshot_name(version_name: str, frac: float) -> str:
     return f"alphazero_{version_name}_e1p{int(round(float(frac) * 100)):02d}.pth"
 
 
+def epoch_snapshots_error(fracs, first_epoch_fracs=None):
+    """g2-b81 bis g2-b85, Bau (a) (PREREG_entity_g2_window.md par.5b): `--epoch-snapshots`,
+    Anteile wie beim Bestand (in (0, 1), streng aufsteigend), dazu: schliesst
+    `--first-epoch-snapshots` aus, und zwei Anteile duerfen nicht auf denselben Dateinamen
+    (`p<NN>`, ganze Prozent) fallen. None = Bestand."""
+    if fracs is None:
+        return None
+    if first_epoch_fracs is not None:
+        return ("--epoch-snapshots und --first-epoch-snapshots schliessen sich aus "
+                "(--epoch-snapshots schreibt Epoche 1 schon unter denselben Namen _e1p<NN>).")
+    err = first_epoch_snapshots_error(fracs)
+    if err is not None:
+        return err.replace("--first-epoch-snapshots", "--epoch-snapshots")
+    vals = parse_first_epoch_snapshots(fracs)
+    pcts = [int(round(v * 100)) for v in vals]
+    if len(set(pcts)) != len(pcts):
+        return (f"--epoch-snapshots: Anteile {vals!r} fallen auf denselben Dateinamen "
+                f"(ganze Prozent {pcts!r}).")
+    return None
+
+
+def epoch_snapshot_name(version_name: str, epoch: int, frac: float) -> str:
+    """`--epoch-snapshots`: alphazero_<name>_e<E>p<NN>.pth, E 1-basiert. Fuer E = 1 gleich
+    `first_epoch_snapshot_name` (gleiche Begruendung: nicht `_ep<E>`)."""
+    return f"alphazero_{version_name}_e{int(epoch)}p{int(round(float(frac) * 100)):02d}.pth"
+
+
+def epoch_snapshot_epochs(epochs: int, epochs_done: int = 0) -> list:
+    """Epochen (1-basiert), fuer die `--epoch-snapshots` in diesem Segment schreibt: die noch
+    laufenden, also epochs_done + 1 .. epochs (nach --resume ab der ersten nicht fertigen)."""
+    return list(range(int(epochs_done) + 1, int(epochs) + 1))
+
+
 def _onnx_exporter(towers: bool):
     """Exportfunktion `export(version)` fuer den Auto-Export am Ende von train(): Bestand
     `export_onnx.export`; bei Tuermen (g2-b35) `tools/export_towers_onnx.py` `export`, per Pfad
@@ -818,7 +851,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                      prefetch_batches=0, loader_threads=None, after_step=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
-    `after_step` (g2-b42, `--first-epoch-snapshots`): None = Bestand; sonst nach jedem
+    `after_step` (g2-b42, `--first-epoch-snapshots`; `--epoch-snapshots`): None = Bestand; sonst nach jedem
     Optimiererschritt mit der Zahl der fertigen Batches dieser Epoche aufgerufen.
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
@@ -1859,7 +1892,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           towers_value_head_param=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main",
-          towers_value_base_lr_scale=None):
+          towers_value_base_lr_scale=None, epoch_snapshots=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2041,6 +2074,28 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if _snap_existing:
                 sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
                          + " -- Abbruch, kein Ueberschreiben.")
+    # g2-b81 bis g2-b85, Bau (a) (PREREG_entity_g2_window.md par.5b): Zwischenstaende in JEDER
+    # Epoche. Vorab-Pruefung ueber alle Epochen, die in DIESEM Segment noch laufen
+    # (epoch_snapshot_epochs): ohne --resume alle 1..epochs; nach --resume nur die ab
+    # epochs_done + 1 -- die Staende fertiger Epochen stammen aus frueheren Segmenten desselben
+    # Laufs und bleiben unberuehrt. Anders als beim Bestand prueft auch --resume: die erste
+    # wiederholte Epoche kann aus dem abgebrochenen Segment schon Zwischenstaende tragen; die
+    # Fortsetzung wuerde sie neu erzeugen, also Abbruch VOR dem Datenaufbau statt mitten im
+    # Lauf (Haken unten). Ausweg: Dateien sichten und entfernen oder --overwrite-model.
+    _snap_err = epoch_snapshots_error(epoch_snapshots, first_epoch_snapshots)
+    if _snap_err is not None:
+        sys.exit(f"❌ {_snap_err}")
+    if epoch_snapshots is not None:
+        epoch_snapshots = parse_first_epoch_snapshots(epoch_snapshots)
+        if not overwrite_model:
+            _snap_epochs = epoch_snapshot_epochs(
+                input_epoch, int(_resume["epochs_done"]) if _resume is not None else 0)
+            _snap_existing = [n for n in (epoch_snapshot_name(version_name, e, f)
+                                          for e in _snap_epochs for f in epoch_snapshots)
+                              if (MODELS_DIR / n).exists()]
+            if _snap_existing:
+                sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
+                         + " -- Abbruch, kein Ueberschreiben (--overwrite-model erlaubt es).")
     # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
     # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
     # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
@@ -2092,6 +2147,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _followup_knobs = {}
     if first_epoch_snapshots is not None:
         _followup_knobs["first_epoch_snapshots"] = list(first_epoch_snapshots)
+    if epoch_snapshots is not None:
+        _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
     if towers_value_base_lr_scale is not None:
@@ -3606,21 +3663,32 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche (nur Epochenindex 0; nach
         # --resume ab Epoche 2 also nicht mehr). Gleiche Felder wie die Epochenstaende darunter,
         # Speichern ohne Zufallszug: die Epochen selbst bleiben bitgleich zum Lauf ohne Knopf.
+        # g2-b81 bis g2-b85, Bau (a): `--epoch-snapshots` haengt denselben Haken in JEDE Epoche.
+        # Felder wie beim Bestand: "epochs" = fertige Epochen davor (Epoche 1 -> 0, wie bisher),
+        # "first_epoch_fraction" = Anteil INNERHALB der Epoche "snapshot_epoch" (1-basiert; das
+        # Feld kommt nur mit dem neuen Schalter dazu, die Bestandsstaende bleiben feldgleich).
         _after_step = None
+        _snap_fracs = None
         if first_epoch_snapshots is not None and epoch == 0:
-            _snap_steps = first_epoch_snapshot_steps(first_epoch_snapshots, n_batches)
+            _snap_fracs = first_epoch_snapshots
+            _snap_extra = {}
+        elif epoch_snapshots is not None:
+            _snap_fracs = epoch_snapshots
+            _snap_extra = {"snapshot_epoch": int(epoch + 1)}
+        if _snap_fracs is not None:
+            _snap_steps = first_epoch_snapshot_steps(_snap_fracs, n_batches)
 
-            def _after_step(done, _steps=_snap_steps):
+            def _after_step(done, _steps=_snap_steps, _extra=_snap_extra, _ep=epoch):
                 _f = _steps.get(done)
                 if _f is None:
                     return
-                _sp = MODELS_DIR / first_epoch_snapshot_name(version_name, _f)
+                _sp = MODELS_DIR / epoch_snapshot_name(version_name, _ep + 1, _f)
                 if _sp.exists() and not overwrite_model:
                     sys.exit(f"❌ Zwischenstand {_sp.name} liegt schon vor -- Abbruch (kein Ueberschreiben).")
                 save_checkpoint_atomic({
                     "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
-                    "version": version_name, "epochs": 0, "is_epoch_snapshot": True,
-                    "first_epoch_fraction": float(_f), "batches_done": int(done),
+                    "version": version_name, "epochs": int(_ep), "is_epoch_snapshot": True,
+                    "first_epoch_fraction": float(_f), "batches_done": int(done), **_extra,
                     "input_size": dataset.input_size, "num_actions": NUM_ACTIONS, "hidden_size": hs,
                     "num_val_games": len(val_dataset) if val_dataset is not None else 0,
                     "batch_size": BATCH_SIZE,
@@ -3630,7 +3698,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                         VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
                        if towers else {}),
                 }, _sp)
-                print(f"💾 Zwischenstand Epoche 1 bei {_f:g} ({done:,}/{n_batches:,} Batches): "
+                print(f"💾 Zwischenstand Epoche {_ep + 1} bei {_f:g} ({done:,}/{n_batches:,} Batches): "
                       f"{_sp.name}", flush=True)
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
@@ -5110,6 +5178,11 @@ if __name__ == "__main__":
                         help="g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche, Anteile als "
                              "Komma-Liste in (0, 1), z. B. '0.25,0.5,0.75'; Dateien "
                              "alphazero_<name>_e1p25.pth usw. Ungesetzt = Bestand.")
+    parser.add_argument("--epoch-snapshots", dest="epoch_snapshots", type=str, default=None,
+                        help="g2-b81 bis g2-b85 (PREREG_entity_g2_window.md par.5b): wie "
+                             "--first-epoch-snapshots, aber in JEDER Epoche E; Dateien "
+                             "alphazero_<name>_e<E>p25.pth usw. (Epoche 1 = gleiche Namen). Schliesst "
+                             "--first-epoch-snapshots aus. Ungesetzt = Bestand.")
     parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
                         type=float, default=None,
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
@@ -5339,6 +5412,7 @@ if __name__ == "__main__":
           margin_form_sigma=args.margin_form_sigma,
           margin_form_sigma_by_round=args.margin_form_sigma_by_round,
           first_epoch_snapshots=args.first_epoch_snapshots,
+          epoch_snapshots=args.epoch_snapshots,
           towers_value_base_grad_scale=args.towers_value_base_grad_scale,
           towers_value_base_lr_scale=args.towers_value_base_lr_scale,
           towers_freeze_value_tower=args.towers_freeze_value_tower,

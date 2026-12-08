@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 (Tuerme) +2,72 [+1,55; +3,89], FORTSCHRITT (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); Paket zweite Maschine: g2-b13 (Skalierung) offline neutral, Standard erst in g3; g2-b14 verliert gegen Zwilling g2-b29 (-2,07, z -2,63), in g3 wiederholt (par.5b); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritts-Lauf fester Laenge: g2-b28 gegen g1-b58 gepoolt +4,33 [+3,20; +5,46], 80 Bloecke, FORTSCHRITT, g2-b41 (Tuerme) +2,72 [+1,55; +3,89], FORTSCHRITT (par.9); g2-b30 (Policy g2-b25 auf Wert g2-b28) gepoolt GEWINN: gegen g2-b28 z +2,25, gegen g2-b25 z +9,27 (par.5b); Paket zweite Maschine: g2-b13 (Skalierung) offline neutral, Standard erst in g3; g2-b14 verliert gegen Zwilling g2-b29 (-2,07, z -2,63), in g3 wiederholt (par.5b); g2-b81 bis g2-b85 registriert (Lehrer-Ziel ab Brier-Minimum; Zwischenstands-Schalter gebaut, Startweg der Stufe 2 offen, par.5b); offen sind die uebrigen Arme der Tabelle par.5b und die Nutzer-Entscheide 2026-12-04. Abgeschlossene Themen ausgelagert (par.4b-4d, par.5b, par.5c, par.7b): Dateien PREREG_entity_g2_* und PREREG_entity_capacity_probe. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -171,6 +171,7 @@ diesem Fenster und `PREREG_entity_deviation_excursion_benefit.md` ("Weg-C-Prereg
 | g2-b28 | g2-b25 am Checkpoint der Epoche 2 (`_p_ep2`) mit A1 nachtrainiert; kein neues Rumpf-Training | traegt der Wegfall der Traeger-Maske ALLEIN in der Arena, an einem Stand ohne Wertverlust? | Epochen-Checkpoints von g2-b25 (zweite Maschine; lokal nicht vorhanden), A1 je Seed | `PREREG_entity_g2_carrier_mask_arena.md` par.4 |
 | g2-b30 | Akteur und Kritiker aus zwei fertigen Netzen, kein Training: policy von g2-b25sN (Policy-Epoche 7 mit A1), alle anderen Ausgaenge von g2-b28sN (Epoche 2 mit A1), doppelte Inferenz je Blatt | bringt es Spielstaerke, wenn Policy und Wert je ihren besten Stand haben? | Arena-Stand g2-b25sN mit A1 (`.pth`, `_leafeu.onnx`, Spec) auf der Hauptmaschine | par.5b, Absatz "g2-b30: Akteur und Kritiker aus zwei fertigen Netzen" |
 | ~~g2-b31~~ (ENTSCHIEDEN 2026-12-05: keine Lesung erfuellt, keine Arena; Absatz "g2-b31", ERGEBNIS) | Rezept von g2-b25 (lambda 0,3, ohne Traeger-Maske, 8 Epochen), aber die Wert-Unterstichprobe zieht PARTIEN statt Zeilen: je Epoche traegt ein Viertel der Partien den Wertverlust mit allen Zeilen, jede Partie genau in jeder vierten Epoche | haelt der Wertkopf seinen Stand ueber die Epochen, wenn er jede Partie nur 2-mal statt 8-mal sieht (direkter Test auf Auswendiglernen)? | neuer Knopf in `train.py` (nicht gebaut), 2 Seeds | par.5b "g2-b31" |
+| g2-b81 bis g2-b85 | EIN gemeinsames Netz in drei Stufen: (1) g2-b81 = Rezept von g2-b25 ueber die ersten 3 Epochen mit Zwischenstaenden je Viertel-Epoche, (2) g2-b82 / g2-b83 = vom Brier-besten Zwischenstand weiter bis Epoche 8, Policy normal, Form-Ziel des Wert-Hauptkopfs vom Lehrer (derselbe Zwischenstand), mu 0,0 / 0,5, (3) g2-b84 / g2-b85 = A1 darauf | kann die Policy weiterlernen, ohne dass der Wert verfaellt, in EINEM Netz mit einfacher Inferenz (g2-b30 destilliert)? | Zwischenstands-Schalter fuer beliebige Epochen (nicht gebaut), Startweg der Stufe 2 (ungeklaert), 2 Seeds | par.5b, Absatz "g2-b81 bis g2-b85" |
 | ~~g2-b32~~ (GESTRICHEN, Nutzer 2026-12-04) | AKTEUR-Turm: Rezept von g2-b25, aber der Rumpf lernt nur Policy (Wert-, `points`- und `opp_points`-Verlust mit Gewicht 0); Epoche = kleinste `policy_val_loss` | wird die Policy besser, wenn der Rumpf den Wert nicht mittragen muss? | neuer Knopf Verlustgewichte (nicht gebaut), 2 Seeds | `PREREG_entity_shared_base_towers.md` par.5 |
 | ~~g2-b33~~ (GESTRICHEN, Nutzer 2026-12-04) | KRITIKER-Turm: Rezept von g2-b25, aber der Rumpf lernt nur Wert, `points` und `opp_points` (Policy-Verlust mit Gewicht 0); Wert-Maske nach dem Ergebnis von g2-b31; danach A1 | haelt bzw. verbessert sich der Wert, wenn die Policy den Rumpf nicht mitzieht? | derselbe Knopf, 2 Seeds; NACH g2-b31 | `PREREG_entity_shared_base_towers.md` par.5 |
 | ~~g2-b34~~ (GESTRICHEN, Nutzer 2026-12-04) | zusammengesetztes Netz wie g2-b30, aber aus den eigens trainierten Tuermen: `policy` von g2-b32sN, alles andere von g2-b33sN; kein Training | tragen zwei eigens trainierte Tuerme in der Arena, gegen g2-b28 und gegen das zusammengestoppelte g2-b30? | `tools/export_actor_critic_onnx.py` (vorhanden), tract beide Seiten | `PREREG_entity_shared_base_towers.md` par.5 |
@@ -525,6 +526,88 @@ dem Bau und VOR dem Lauf):**
   - **Folge fuer g2-b35:** Phase 2 laeuft mit der Zeilen-Maske (`phase2_row`); `phase2_game` wird nicht gefahren.
   - **Laufzeit der Auswertung:** Tessa-Val 32 Checkpoints 816,3 s Wanduhr (CUDA, neben dem Training g2-b35s1_p1,
     GEBREMST).
+
+**g2-b81 bis g2-b85: Policy lernt weiter, der Wert haelt sich am Lehrer (registriert 2026-12-08, VOR Bau und Lauf).**
+Nutzer 2026-12-08: *"die allgemeine frage ist wie wir nun den value head und die policy gemeinsam trainieren"*; auf
+den Vorschlag des Koordinators (Lehrer-Ziel ab dem Brier-Minimum): *"dann waere es aber wirklich sinnvoll auch
+zwischenstaende zu haben damit wir wirklich brierbest erwischen. das dann gepaart mit dem rundenbloecken und der
+stauchung."*, dann *"Ja, registrieren"*.
+- **Anlass (gemessen):** die Policy faellt bis Epoche 7, der Wert hat sein Brier-Minimum in Epoche 1 oder 2 und
+  verfaellt danach (`PREREG_entity_g2_lambda_sweep.md` par.5: Auswendiglernen auf Partie-Ebene gestuetzt). g2-b28
+  haelt deshalb BEIDE Koepfe auf Epoche 2. g2-b30 (Policy Epoche 7 auf Wert Epoche 2, zwei Netze, doppelte Inferenz)
+  schlaegt g2-b28 gepoolt mit z +2,25 (Absatz "g2-b30"). Ausgeschieden sind: jede Partie seltener zeigen (g2-b31),
+  mehr Suchwert im Ziel (lambda-Sweep), neuer Wertkopf auf spaetem Rumpf (g2-b10, g2-b26), getrennte Tuerme
+  (zurueckgestellt 2026-12-08).
+- **Frage:** laesst sich der Gewinn von g2-b30 in EIN Netz mit einfacher Inferenz holen, wenn der Wert-Hauptkopf ab
+  seinem Brier-Minimum gegen einen festen Lehrer lernt statt gegen das harte Partie-Ende? HYPOTHESE, nicht
+  gemessen: der Verfall haengt am FORM-Teil des Ziels (je Partie konstant und hart, Tuerme-Prereg par.5d); der
+  Lehrer ersetzt nur diesen Teil, der Seiten-Teil (0,3 Ende plus 0,7 Suchwert) bleibt. Der Wert wird damit nicht
+  besser als sein Lehrer; geprueft wird, ob er seinen Stand haelt, waehrend die Policy weiterlernt.
+- **Stufe 1, g2-b81sN_p:** Rezept `models/entity_g2_b25.recipe.json` Klasse `base` (Warmstart g1-b58, lambda 0,3,
+  q 0,25, ohne Traeger-Maske, Lernrate 5e-05, Cosine `lr_t_max` 12), aber nur 3 Epochen und mit Zwischenstaenden
+  bei 1/4, 1/2 und 3/4 JEDER Epoche; mit den drei Epochenstaenden 12 Staende je Seed. Der Lauf ist ein neues
+  Training, kein Nachlesen von g2-b25sN (ob das Training bei gleichem Seed bitgleich wiederholt, ist UNGEPRUEFT).
+- **Standwahl (Regel VOR dem Lauf):** je Seed der Stand mit dem kleinsten zeilengewichteten Brier ueber R3 bis R5
+  auf dem Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, n = 302.995 Wert-Zeilen ueber alle Runden,
+  Grundmenge der Regel die Zeilen R3 bis R5, Einheit Brier des Hauptkopfs gegen den reinen Ausgang), dieselbe Regel
+  wie bei g2-b67 / g2-b68 / g2-b45 (`tools/chains/entity_g2_b65_remote_pick.py`, `weighted_late_brier`). Liegt das
+  Minimum am letzten Stand (Epoche 3), wird Stufe 1 um eine Epoche verlaengert, bevor gewaehlt wird.
+- **Stufe 2, g2-b82sN (mu 0,0) und g2-b83sN (mu 0,5):** Start am gewaehlten Stand, weiter bis zum Ende von Epoche 8
+  im SELBEN Lernraten-Plan (kein Neustart bei 5e-05). Policy, `points`, `opp_points` und der Seiten-Teil des
+  Wertziels unveraendert; Form-Ziel des Wert-Hauptkopfs = mu * Form(echtes Ende) + (1 - mu) * Form(Lehrer am selben
+  Zustand), Lehrer = der gewaehlte Stand desselben Seeds (`--margin-form-teacher`, Quelle `same`, Ausgang `main`;
+  Tuerme-Prereg par.5d, g2-b49 Quelle `a`). mu als zwei Stufen statt eines gesetzten Werts. Je Seed alle
+  Epochenstaende sichern; gelesen wird der Verlauf von Policy-Val und Brier R3 bis R5 je Epoche gegen g2-b25sN.
+- **Stufe 3, g2-b84sN (auf g2-b82sN) und g2-b85sN (auf g2-b83sN):** A1 wie bei g2-b28 (`round_block_probe.py`,
+  Rezept `entity_g2_b25` Klasse `base`, 4 Epochen, Lernrate 5e-05), Export `--margin-leaf-mode eu`, native Paritaet,
+  Spec = Kopie von `models/g2-b28sN.spec.json`. Ausgangsstand je Seed: die Epoche mit der kleinsten
+  `policy_val_loss`, SOFERN ihr Brier R3 bis R5 den des Lehrers um hoechstens 0,0005 uebersteigt (Schwelle wie beim
+  Stufen-Entscheid g2-b42, Tuerme-Prereg par.5e; hier GESETZT, nicht fuer diese Frage gemessen); sonst die spaeteste
+  Epoche, die das erfuellt. Erfuellt keine Epoche nach dem Start die Schwelle, ist das der Befund und der Arm geht
+  nicht in die Arena.
+- **Entscheidungsmetrik:** gepaarte Arena gegen g2-b28sN in der Bauform der Tags t9 ff. (200 Paare je Seed, @400,
+  Blockgroesse 5, nativ; Kandidat Seite B, Margin B minus A), Tags t15 (g2-b84) und t16 (g2-b85); gepoolt 80 Bloecke
+  ueber beide Seeds, GEWINN bei z >= 2, VERLUST bei z <= -2, sonst kein Unterschied nachgewiesen. Obermarke zum
+  Einordnen ist g2-b30 gegen g2-b28 (z +2,25); eine eigene Arena gegen g2-b30 nur bei GEWINN und auf Nutzer-Entscheid
+  (g2-b30 laeuft nur ueber tract). Geht nur eine mu-Stufe in die Arena, entfaellt der andere Tag.
+- **Kombinierter Ast (Nutzer 2026-12-08: *"b81 ueberlappt sich dann aber mit den rundenbloecken derivaten. aber das
+  ist ok, es ist mal ein kombinierter ast."*):** Stufe 3 nimmt die Rundenbloecke in der Form von g2-b28 (freie
+  Logits, hartes Ziel), damit sich der Arm von g2-b28 nur in Rumpf, Policy und Hauptkopf unterscheidet. Die Derivate
+  der Bloecke laufen getrennt (`PREREG_entity_round_result_heads.md` par.10, g2-b72 bis g2-b77); gewinnt dort eines,
+  wird es hier als eigener Schritt auf den Stand der Stufe 2 gesetzt und eigens registriert.
+- **Stauchung (BEDINGT, eigener Schritt):** das Spec-Feld `leaf_value_round_scale` wirkt nach dem Netz und laesst
+  sich mit jedem Stand kombinieren. Die Faktoren werden je Netz neu gefittet; die Fit-Basis ist offen
+  (`PREREG_entity_value_metric_validation.md` par.7f). Eine gestauchte Seite des Gewinners wird dort registriert,
+  sobald par.7f entschieden ist und der Arm hier nicht verliert.
+- **Bau, Stand 2026-12-08 (VOR dem Lauf):**
+  - **(a) Zwischenstaende je Epoche: GEBAUT.** Neuer Schalter `--epoch-snapshots` in `train.py` (Anteile in (0, 1);
+    Dateien `alphazero_<name>_e<E>p<NN>.pth`, fuer Epoche 1 dieselben Namen wie `--first-epoch-snapshots`, beide
+    Schalter schliessen sich aus; zusaetzliches Feld `snapshot_epoch`; ueber Rezept setzbar, steht in Manifest und
+    Fingerabdruck). Ohne den Schalter ist der Bestandspfad unveraendert (Diff vom Koordinator gelesen). Tests
+    `test_epoch_snapshots` und `test_epoch_snapshots_parser_and_train_signature` in
+    `tools/tests/test_towers_value_arms.py`; gelaufen 58 Tests OK (Bericht des Subagenten). UNGEPRUEFT: ein echter
+    Trainingslauf mit dem Schalter (Schreiben der Staende, Bitgleichheit der Epochen, Verhalten nach `--resume`).
+  - **Auswertung der Staende:** `tools/checkpoint_val_eval.py` nimmt eine ausdrueckliche Checkpoint-Liste und kann
+    sie lesen; die Ketten globben nur `_e1p*` (`tools/chains/entity_g2_value_arms.ps1`) und finden `_e2p*` nicht.
+    Fuer Stufe 1 wird die Liste von Hand bzw. in einer eigenen Kette uebergeben (Angabe des Subagenten, nicht
+    nachgelesen).
+  - **(b) Startweg der Stufe 2: NICHT gebaut, Befund aus dem Code.** Der Cosine-Plan schreitet einmal je Epoche
+    fort (`train.py:3229` und `:4026`), die Lernrate ist innerhalb einer Epoche konstant. `--load` laedt einen
+    Zwischenstand als reinen Gewichts-Warmstart (Optimierer frisch, Plan beginnt bei Schritt 0); `--resume` greift
+    nur an Epochengrenzen und verlangt dasselbe Rezept, ein geaendertes Wertziel bricht dort ab; der Zwischenstand
+    traegt weder Optimierer- noch Zufallszustand (Angaben des Subagenten mit Fundstellen, vom Koordinator nur der
+    Plan nachgelesen). FOLGE fuer die Registrierung: Stufe 2 startet am gewaehlten Stand als Warmstart und laeuft
+    in GANZEN Epochen; der Rest der angefangenen Epoche wird nicht in derselben Batch-Reihenfolge nachgeholt.
+    Gebraucht wird ein Schalter, der den Plan versetzt beginnt (Vorschlag `--lr-schedule-start-epoch K`, K = Zahl
+    der im Ursprungslauf fertigen Epochen; nicht gebaut). Der Optimierer startet frisch; ob das eine Rolle spielt,
+    ist UNGEPRUEFT. Epochenzahl der Stufe 2 = 8 minus K, damit der Plan dort endet, wo der von g2-b25 endet.
+  - **(c)** Das Lehrer-Ziel am Hauptkopf des gemeinsamen Netzes ist nie gelaufen; die Eingangspruefung verlangt
+    keine Tuerme (`margin_form_teacher_error`, `train.py`), und `--margin-form-teacher` nimmt einen Zwischenstand
+    als Namen an (Angabe des Subagenten). Ein Lauf ist UNGEPRUEFT.
+- **Kosten (HERLEITUNG aus Epochenzahlen, keine Laufzeit):** je Seed 3 Epochen Stufe 1 plus je mu-Stufe rund 5 bis
+  7 Epochen Stufe 2, dazu je Stand ein A1 (g2-b75s1: 3.292 s, GEBREMST) und je Tag zwei Arenen.
+- **Kennungen:** g2-b81 bis g2-b85, t15, t16 am 2026-12-08 frei (grep ueber `evaluations/`, `docs/`, `tools/`,
+  `models/`; vergeben waren g2-b79, g2-b80, w10, w11).
 
 **Zwei Tuerme auf geteilter Basis (g2-b35) und die gestrichenen Arme g2-b32 bis g2-b34: AUSGELAGERT nach
 `evaluations/PREREG_entity_shared_base_towers.md`** (Nutzer 2026-12-04: *"mach eine eigene prereg daraus. die
