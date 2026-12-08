@@ -511,6 +511,13 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
     eigener Kennung und eigenem Arena-Tag registriert, sobald der Bau abgenommen ist. UNGEPRUEFT: ob A1
     (`tools/probes/round_block_probe.py`) einen Stand mit Wert-Block laedt.
   - **Ort:** zweite Maschine, Anweisung `tools/chains/entity_g2_b45_remote.md`.
+  - **BESTAETIGT nach t7 (Nutzer 2026-12-08, auf die Frage, ob nach dem Ergebnis der offenen Basis zuerst ein Arm
+    auf der offenen Basis laufen soll): *"g2-b45 wie geplant"*.** g2-b45 bleibt auf der eingefrorenen Basis mit
+    Bezug g2-b65 und laeuft als naechster Auftrag der zweiten Maschine.
+  - **Grundform der uebrigen Arme (Nutzer 2026-12-08, auf den Vorschlag, die offenen Arme nur noch auf der offenen
+    Basis zu fahren): *"schauen wir mal was b45 bringt. je nachdem passen wir dann die anderen an."*** Bis das
+    Ergebnis von g2-b45 liegt, wird an der Grundform der Hilfskopf-Arme, von g2-b49 / g2-b62 und von g2-b63 /
+    g2-b64 nichts umgestellt und nichts gestrichen.
 - **g2-b44, Bauform GEAENDERT vor dem ersten Lauf (Nutzer 2026-12-06: *"Mach eine eigene kleinere lernrate fuer
   b44"*).** Anlass: der Optimierer ist Adam (`train.py:3060`), und in Phase 2 ist der Wert-Verlust der einzige
   Gradient der Basis; ein konstanter Faktor auf diesem Gradienten wird von Adam bis auf eps ausgeglichen

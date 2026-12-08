@@ -142,6 +142,21 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
 - Die Perspektive am Rundenwechsel: die Margin wird aus Sicht desselben Spielers verschoben, der Startspieler kann
   wechseln.
 - Ob die Lesung der Quelle `d` (par.4) stimmt, und ob sie eine eigene Kennung bekommt.
+- **ENTSCHIEDEN (Nutzer 2026-12-08), Ausgang des Lehrers:** auf den Befund, dass ein A1-Stand als Lehrer in R2 bis
+  R4 seinen Hauptkopf liefern wuerde und nicht die Rundenbloecke: *"macht dann nicht soviel sinn schaetz ich.
+  sollten schon die rundenbloecke sein"*. Ein Lehrer mit Rundenbloecken liefert die Verteilung aus dem Block, so
+  wie der Stand im Spiel am Blatt liest; ein Lehrer ohne Bloecke (g2-b25sN) bleibt beim Hauptkopf. Gebaut im
+  Worktree (Schalter `--margin-form-teacher-output` / `--block-form-teacher-output` / `-BlockFormTeacherOutput`,
+  Werte `main` und `round_blocks`, Standard `main`), nicht in `main` uebernommen, kein Lauf auf echten Daten.
+  **Uebergang R4 nach R5:** R5 hat keinen Block (`engine/py/neural_net.py:2235-2243`, Angabe des Bau-Subagenten),
+  Lehrer ist dort der Hauptkopf des Lehrers; fuer Zeilen in R1 bis R3 ist es der Block der Folgerunde. Ein Lehrer
+  ohne Bloecke bricht bei `round_blocks` ab.
+- **Perspektive am Rundenwechsel, BEFUND 2026-12-08 (Angabe des Bau-Subagenten, vom Koordinator NICHT
+  nachgezaehlt):** die vorhandene Quelle `next_round` (g2-b49 `b`) uebernahm die Lehrer-Verteilung ohne
+  Seitenwechsel; an 8 zufaelligen Dateien des g2-Fensters (80 Partien) ist bei 6.459 von 12.826 Zeilen mit
+  Folgerunde (50,4 Prozent; Grundmenge Zeilen mit Folgerunde, Einheit Record-Zeilen) am ersten Zustand der
+  Folgerunde der andere Spieler am Zug. Korrektur im selben Bau (Vorzeichen aus den zwei Endmargins, erst spiegeln,
+  dann verschieben). Mit der alten Quelle ist kein Training gelaufen.
 
 ## par.7 Bau (PLAN)
 
