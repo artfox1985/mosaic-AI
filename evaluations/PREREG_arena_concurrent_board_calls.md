@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06; Einzeltest par.6: auch zwei getrennte PROZESSE sind 1,16- bis 1,20-mal langsamer als nacheinander, Ursache liegt also auf Maschinen-Ebene, nicht im Prozess; Befund par.2: parallel 1,20- bis 1,50-mal langsamer bei mehr als doppelter CPU-Zeit, auch mit 3+3 Threads (par.2); Untersuchung ab g3 oder spaeter (Nutzer, par.1); bis dahin laufen native Arenen `sequential`. -->
+<!-- STATUS: OFFEN | Frage: Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Paar-Arena mit nativer Inferenz so stark, dass `--board-calls parallel` langsamer ist als nacheinander, und laesst sich die Arena auf dieser Maschine ueber 5 gleichzeitige Partien hinaus beschleunigen? | Beleg: registriert 2026-12-06; Einzeltest par.6: auch zwei getrennte PROZESSE sind 1,16- bis 1,20-mal langsamer als nacheinander, Ursache liegt also auf Maschinen-Ebene, nicht im Prozess; Befund par.2: parallel 1,20- bis 1,50-mal langsamer bei mehr als doppelter CPU-Zeit, auch mit 3+3 Threads (par.2); exklusiv nachgemessen 2026-12-08: zwei Bloecke gleichzeitig 1,35-mal langsamer bei 2,6-facher CPU-Zeit, Nebenlast als Ursache ausgeraeumt (par.6); Untersuchung ab g3 oder spaeter (Nutzer, par.1); bis dahin laufen native Arenen `sequential`. -->
 # Gleichzeitige Brett-Aufrufe der Paar-Arena: warum stoeren sie sich?
 
 ## par.1 Auftrag und Zeitpunkt
@@ -118,3 +118,32 @@ Aufrufe in einem Prozess. Traegt das, laufen die zwei Seeds einer festen Arena g
   fraglich (HERLEITUNG), bevor die Ursache geklaert ist.
 - **Fehler im ersten Lauf:** das Werkzeug raeumte vor dem Schreiben des Artefakts auf und brach an einem gesperrten
   Verzeichnis ab; behoben (erst schreiben, dann aufraeumen).
+
+**Exklusive Messung 2026-12-08: zwei Bloecke gleichzeitig (`--parallel-blocks 2`) sind auch OHNE Nebenlast
+langsamer.** Nutzer 2026-12-08 (ueber die Kalibrierungs-Sitzung): *"ja lass die messung kurz laufen"*. Werkzeug:
+`tools/paired_gating.py` aus dem Worktree des Umbaus (Schalter `--parallel-blocks K`, nicht in `main`), Bauform
+der Arena w8 Seed 1: Tuerme-Stand `g2-b35s1_p2row_ep8` gegen sich selbst (Specs g2-b69s1 / g2-b70s1), @400, nativ,
+`sequential`, Blockgroesse 5, 14 Threads, Seed 20263101, feste Laenge 20 Paare = 40 Partien = 4 Bloecke je Zelle.
+GPU frei (2 Prozent Auslastung vor dem Start), keine andere Arena, kein Build. Grundmenge je Zelle 40 Partien,
+Einheit Sekunden Wanduhr. Artefakte `evaluations/artifacts/parallel_blocks_exclusive_w8form_k{1,2}.json`.
+
+| K | Wanduhr | CPU | s je Partie | Bloecke (Wanduhr je Block, s) |
+| --- | --- | --- | --- | --- |
+| 1 | 759,1 s | 3.540,9 s | 18,98 | 197,7 / 199,1 / 181,0 / 181,2 |
+| 2 | 1.021,0 s | 9.174,0 s | 25,53 | 511,7 / 505,5 / 508,1 / 509,2 (je zwei gleichzeitig) |
+
+- **Verhaeltnis K 2 zu K 1: 1,35** (1.021,0 / 759,1), bei 2,59-facher CPU-Zeit. Gegen die zwei ungestoerten
+  Bloecke von K 1 (181 s) gerechnet: zwei Bloecke brauchen zusammen rund 510 s statt 362 s, Verhaeltnis 1,41
+  (n 2 Bloecke, Herleitung aus den Blockdauern).
+- **Stoerung, gemeldet von der Kalibrierungs-Sitzung:** zwischen 03:46:30 und 03:53 liefen dort kurze
+  Einzelprozesse (Auswertungswerkzeug, Leseskripte, Index-Generator), nach ihrer Schaetzung unter 1 Minute CPU
+  auf einem Kern. Das trifft die Bloecke 1 und 2 von K 1 (Start 03:47:47), die 17 bis 18 s langsamer sind als
+  Block 3 und 4. Die Stoerung liegt in der Zelle K 1 und wirkt also GEGEN den Befund.
+- **Partien:** alle Felder der zwei Artefakte ausser `laufzeit` und der Blockdauer sind gleich (20 von 20 Paaren
+  samt Protokoll, Stand 20:20 in beiden Zellen); die Thread-Aufteilung 7 + 7 aendert die Partien nicht.
+- **Lesung:** unter der Messregel von par.5 (mindestens 3 Wiederholungen, freie Maschine) ist die Uebernahme-
+  Schwelle (mindestens 15 Prozent WENIGER Wanduhr) klar verfehlt; der Schalter wird nicht uebernommen, w8 laeuft
+  auf dem Bestandspfad. **Kandidat 6 aus par.3 (Nebenlast des GPU-Trainings) ist damit ausgeraeumt**; uebrig
+  bleiben 1 (geteilte Kerne unter AVX2) und 2 (Speicher und Cache).
+- **Planungsgroesse:** die Bauform w8 kostet exklusiv rund 18 bis 19 s je Partie (w7 Seed 1 lief neben anderer
+  Last mit 24,4 s, Angabe der Kalibrierungs-Sitzung).

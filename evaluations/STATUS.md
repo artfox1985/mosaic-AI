@@ -21,7 +21,7 @@ Fertig, wenn `evaluations/artifacts/towers_val_eval_g2-b65s2.json` liegt. Nach e
 **FERTIG (19:54): Arena t5 (A1 gegen ohne A1): A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin je Partie (z +2,28,
 80 Bloecke; Seed 1 +1,88 z 2,38, Seed 2 +1,17 z 1,08).** Je Runde einzeln signifikant nur R1 von Seed 1. K8a vorab:
 Bloecke aendern den Zug an 13 bis 17 Prozent der Stellungen. `PREREG_entity_round_result_heads.md` par.9.1. Der
-CPU-Platz neben dem Training ist frei; die Subsitzung w7 kompiliert und testet ihren Bau.
+CPU-Platz neben dem Training ist frei; Arena w7 ist FERTIG (Ergebnis unten, "Kalibrierungs-Arena g2-b66 / w7").
 **IM BAU (Subagent, eigener Worktree, nicht im Hauptordner):** warmer Start fuer den parametrischen Wertkopf
 (Nutzer 2026-12-07: *"dann lass es bauen fuer den warmstart"*); Kennung und Registrierung stehen aus.
 
@@ -35,10 +35,14 @@ z rund 2,5). K8a trennt die zwei Staende nicht (0,53 / 0,48 gegen 0,51 / 0,50). 
 Wert-Block; Tuerme-Prereg par.5c), als naechster Auftrag der zweiten Maschine nach g2-b68 / t7
 (`tools/chains/entity_g2_b45_remote.md`, nur Training und Val-Auswertung). Hilfskopf-Gewichte: gelernt nach
 Kendall (`PREREG_entity_tower_aux_heads.md` par.4). g2-b63 braucht keinen neuen Cache (Tuerme-Prereg par.5c,
-"GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. IM BAU in eigenen Worktrees (Subagenten): native Inferenz
-des Wert-Blocks (`.claude/worktrees/native-value-block-b45`) und das gemeinsame Cache-Feld von g2-b49 `b` /
-g2-b62 (`.claude/worktrees/cache-field-b49-b62`). Arena-Wanduhr: Messung `--parallel-blocks` K 1 gegen 2 und zwei
-Sonden zum Inferenz-Anteil laufen exklusiv nach w7, vor w8.
+"GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. GEBAUT in eigenen Worktrees (Subagenten), noch NICHT im
+Hauptarbeitsbaum: native Inferenz des Wert-Blocks (`.claude/worktrees/agent-ab9d6731bc65d52dc`) und das gemeinsame
+Cache-Feld von g2-b49 `b` / g2-b62 samt Lehrer-Ausgang (`.claude/worktrees/agent-aa1f21d2252fdd6be`); die Uebernahme
+wuerde nach w8 in einer Runde mit Wheel-Neubau und Anker-Invarianz laufen. Arena-Wanduhr: `--parallel-blocks` ist
+exklusiv gemessen und VERWORFEN (K 1: 18,98 s je Partie, K 2: 25,53 s, je 40 Partien in der Bauform von w8 Seed 1;
+`PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Die zwei Sonden zum Buendeln der
+Blattanfragen sind gelaufen (`entity_infer_batch_curve_g2-b35s1_p2row_ep8.json`, `arena_inference_share_w8_s1.json`),
+ihre Auswertung steht aus.
 
 **BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
 /mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
@@ -136,15 +140,18 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 - **Registriert 2026-12-07, nach der Trainingskette faellig:** Kalibrierungs-Sichtung je Runde ueber g2-b65, g2-b44a/b,
   g2-b42a, g2-b51a (`PREREG_entity_value_metric_validation.md` par.7b; dort auch die aus dem Bestand nachgelesenen
   Zahlen: Siegchance in R1 bis R3 zu extrem, `slope_p` rund 0,86).
-- **Registriert 2026-12-07, braucht Engine-Bau:** Kalibrierungs-Arena g2-b66, Tag w7 (ueberangepasster Stand g2-b35
-  `_p2row` Epoche 8 roh gegen je Runde kalibriert; `PREREG_entity_value_metric_validation.md` par.7c). Quelle `d` ruht
-  bis zum Ergebnis.
+- **Kalibrierungs-Arena g2-b66 / w7 FERTIG (2026-12-08): die Ueberkonfidenz kostet im Spiel.** g2-b35 `_p2row`
+  Epoche 8 je Runde gestaucht gegen roh: gepoolt +3,42 Punkte Margin je Partie (SE 0,80, z +4,29, 80 Bloecke; Seed 1
+  +2,83, Seed 2 +4,00), rund ein Fuenftel der 16,71 Punkte aus W1; Runde 1 in beiden Seeds NEGATIV. Skala und
+  Huellen-Gewicht nicht getrennt; g2-b66 nur Messinstrument; Befund geht an den Nutzer
+  (`PREREG_entity_value_metric_validation.md` par.8.6).
+- **w8 (g2-b69 gegen g2-b70, beide ohne Huelle) GEPLANT:** Specs liegen, noch kein Artefakt; trennt Skala von
+  Huellen-Gewicht (par.7c). Quelle `d` ruht bis zum Ergebnis.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).
-- **AUSGELAGERT an die Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07), arbeitet im Projektordner:**
-  Spec-Feld fuer die Blattwert-Kalibrierung je Seite und Runde, Fit, Wheel, Anker-Invarianz, Arena w7 (par.7c).
-  Sie kompiliert erst nach t5 und fragt den Koordinator vor Wheel-Installation und Arena-Start.
+- **Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07):** Bau, Fit und Arena w7 erledigt (par.7c,
+  par.8.6); w8 steht aus.
 - **Offen beim Nutzer:** Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen

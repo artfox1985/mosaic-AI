@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; bleibt Zusatzgroesse (par.6). W4-Arena gepoolt -2,46 (z -3,12), aber Seeds uneinig (-5,40 / +0,47), waehrend Brier und K8a die Seeds nicht unterscheiden: bei Brier-Abstand 0,001 bis 0,002 sagt keine Kennzahl die Margin voraus (par.8.4). W3 (Verfall auf Breite 128) gepoolt -12,04 (z -18,1), Seeds einig; Umrechnung je Paar 12 bis 21 Punkte je 0,01 Brier, nicht konstant (par.8.5). Offen: W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6). Offen: w8 (par.7c), W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -355,6 +355,8 @@ value head kennzahl prereg passt"*, dann *"ja trag es so ein"*.
 Nutzer 2026-12-07, auf den Vorschlag des Koordinators (gleiches Netz, Siegchance je Runde entschaerft, gegeneinander
 in der Arena): *"Ja, registrieren"*.
 
+- **ERGEBNIS w7 (2026-12-08): par.8.6.** Gepoolt +3,42 Punkte je Partie fuer B (z +4,29, 80 Bloecke), Leseregel
+  "kostet im Spiel"; Skala und Huellen-Gewicht dabei nicht getrennt, w8 steht aus.
 - **Frage:** die Offline-Zahlen zeigen eine zu extreme Siegchance (par.7b). Ob das die Suche schlechter macht, ist
   nie gemessen; darauf wuerden die Ziel-Arme g2-b62 und Quelle `d` (`PREREG_entity_round_result_heads.md`) bauen.
 - **Praezedenz, nachgelesen 2026-12-07 (`PREREG_value_scale_correction.md`, Kopf und Design-Absatz):** eine GLOBALE
@@ -672,3 +674,98 @@ je Seed OK. Artefakte `evaluations/artifacts/value_swap_w3_s{1,2}_*.json`. Laufz
   Verfall (g2-b42) ist deshalb auch bei gleichem bestem Brier ein Kandidat fuer die Arena
   (`PREREG_entity_shared_base_towers.md` par.5e, "Arena fuer g2-b42"); ERGEBNIS dort 2026-12-06: g2-b42a verliert
   gegen g2-b38sN Epoche 2 mit -2,89 Punkten (z -4,06, 80 Bloecke) bei Brier-Abstand 0,0001 / 0,0011.
+
+### par.8.6 ERGEBNIS g2-b66 / w7, beide Seeds (2026-12-08): die Ueberkonfidenz kostet im Spiel, rund ein Fuenftel des W1-Verlusts
+
+A = g2-b35sN_p2row_ep8 roh (Spec `models/g2-b28sN.spec.json`), B = g2-b66sN (derselbe Checkpoint
+`models/alphazero_g2-b35sN_p2row_ep8_leafeu.onnx`, Spec `models/g2-b66sN.spec.json` mit `leaf_value_round_scale`,
+Faktoren par.7c), je Seed n = 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren, @400, c_puct 1,5, feste Laenge,
+NATIV beide Seiten (`mosaic_env` im Artefakt: `MOSAIC_ENTITY_NATIVE` 1), 14 Threads, `--board-calls sequential`
+(Default der Kette `tools/chains/entity_g2_value_swap_arena.ps1`; das Artefakt protokolliert den Schalter nicht);
+W1 lief mit `parallel`. Einheit der Margin: Punkte je Partie, B minus A, aus den Blockmitteln (`per_pair_scores`,
+(b_score - a_score) / 2). Wert-Tausch-Pruefung entfaellt (beide Seiten derselbe Checkpoint, Unterschied nur in der
+Spec). Auswertung `python -X utf8 tools/probes/value_swap_block_summary.py w7 --reference-loss 16.71`.
+Artefakte `evaluations/artifacts/value_swap_w7_s{1,2}_g2-b35sN_p2row_ep8_vs_g2-b66sN_s20263101_fixed200.json`,
+dazu `value_swap_w7_s{1,2}_rounds.json`, `_columns.json`, `_plate_points.json`.
+Laufzeit Seed 1 9.743,0 s Wanduhr, 40.337,7 s CPU, 24,36 s je Partie, GEBREMST (`cargo` aus einem anderen
+Worktree, restic-Snapshot ab 23:19, pre-commit-Haken mehrerer Commits); Seed 2 6.956,9 s Wanduhr, 32.585,0 s CPU,
+17,39 s je Partie (Nebenlast in diesem Fenster nicht beobachtet; damit nicht als exklusiv belegt).
+
+- **Margin B minus A, Punkte je Partie:**
+
+  | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | 40 | +2,83 | 1,10 | +2,58 | 178 : 222 | 46,09 / 48,92 |
+  | Seed 2 | 40 | +4,00 | 1,16 | +3,45 | 162 : 238 | 45,59 / 49,59 |
+  | gepoolt | 80 | **+3,42** | 0,80 | +4,29 | 340 : 460 | |
+
+  95-%-Intervall gepoolt +1,86 bis +4,98. Die Seeds sind einig (Abstand 1,17 bei SE 1,60, HERLEITUNG aus den zwei
+  SE, z rund 0,7).
+- **Zurueckgewonnener Anteil der W1-Bezugsgroesse** (16,71 Punkte je Partie, par.8.3, gleiche Einheit und Richtung):
+  **0,205** (Intervall 0,111 bis 0,298), also rund ein Fuenftel.
+- **LESUNG nach der Leseregel par.7c:** z = 4,29 >= 2, also **die Ueberkonfidenz kostet im Spiel**. B gewinnt rund
+  ein Fuenftel des W1-Verlusts zurueck; der Rest (HERLEITUNG: 16,71 - 3,42 = 13,29 Punkte je Partie) gehoert nach
+  derselben Regel der schlechteren ORDNUNG der Stellungen. Dazu zaehlt nach par.7c ("Was die Arena NICHT trennt")
+  auch jeder stellungsabhaengige Kalibrierfehler, den eine je Runde einheitliche Stauchung nicht erreicht.
+  Zwei Vorbehalte, ausdruecklich:
+  - **(a)** w7 trennt Skala und Gewichtung Netz gegen Huellen-Potential nicht (`envelope_search_c` 1,0 wird nach
+    der Stauchung unskaliert addiert, par.7c). Deshalb w8 (beide Seiten ohne Huelle, par.7c); **das Ergebnis von
+    w8 steht noch aus.**
+  - **(b)** Die Faktoren stammen von Haelfte A; auf Haelfte B liegt die Steigung nach der Korrektur bei 1,02 bis
+    1,23 (par.7c, "Faktoren"), die Stauchung ist also etwas staerker als noetig.
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w7_s{1,2}_rounds.json`),
+  Seed 1; Seed 2:
+
+  | | R1 | R2 | R3 | R4 | R5 | Summe R1-R5 | Endwertung |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | **-0,72 (z -4,15)** | -0,43 (z -1,21) | +1,13 (z +2,51) | +2,16 (z +3,07) | +0,37 (z +0,59) | +2,50 (z +2,79) | +0,34 (z +0,87) |
+  | Seed 2 | **-0,52 (z -3,24)** | +0,23 (z +0,72) | +0,23 (z +0,49) | +1,52 (z +2,82) | +1,57 (z +3,07) | +3,04 (z +3,10) | +1,00 (z +2,62) |
+
+  - **Runde 1 ist in BEIDEN Seeds NEGATIV** (z -4,15 / -3,24): dort kostet die Stauchung Punkte, der Gewinn
+    entsteht in R3 bis R5. Zusammensetzung in R1 (B minus A, Seed 1; Seed 2): Rundenstrafe inkl. Startspielerstein
+    +0,28 (z +2,9); +0,23 (z +2,0), Startspielerstein genommen +0,11 (z +2,9); +0,11 (z +2,1), Drafting-Zuege in
+    Reihe 4-6 +0,21 (z +3,9); +0,20 (z +3,5), Kosten gezogener Kuppelplatten +0,57 (z +3,5); +0,14 (z +1,4),
+    Tiling-Punkte -0,04 (z -0,5); -0,17 (z -2,4). Ob das an der Skala selbst oder am gestiegenen relativen Gewicht
+    der Huelle liegt, trennt w7 nicht (Vorbehalt a); beschreibend, keine Zuordnung.
+  - Ueber alle Runden (Seed 1; Seed 2): Tiling-Punkte +3,77 (z +5,13); +4,55 (z +5,33), davon horizontal +1,59
+    (z +4,45); +2,09 (z +3,94), vertikal +2,26 (z +4,40); +2,61 (z +5,35). Spezial-Punkte +0,70 (z +3,90); +0,38
+    (z +2,05). Rundenstrafe (positiv gezaehlt, B zahlt mehr) +1,56 (z +2,87); +1,23 (z +2,10). Kosten gezogener
+    Kuppelplatten +1,16 (z +3,75); +0,74 (z +3,34).
+  - Gegen W1 gelesen (beschreibend): Epoche 8 verlor dort vor allem Tiling-Punkte (-11,26 / -10,59) und zahlte mehr
+    Strafe (+4,49 / +4,17, par.8.1 / par.8.3). Die Stauchung holt einen Teil der Tiling-Punkte zurueck, die Strafe
+    holt sie nicht zurueck, sie steigt weiter.
+- **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+  - Reihen (`_rounds.json`, Anzahl je Brett, z ueber 40 Bloecke): vollgemachte Musterreihen +0,47 (z +3,91); +0,54
+    (z +4,01). Drafting-Zuege in Reihe 4-6 +0,45 (z +3,42); +0,30 (z +2,01), in Reihe 1-3 +0,29 (z +2,26); +0,40
+    (z +3,00), direkt auf die Strafleiste -0,17 (z -1,73); -0,26 (z -2,23). Gelegte Steine im Tiling +0,47
+    (z +4,38); +0,54 (z +3,98). Brett-Zeilen (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Zeilen 0,10 /
+    0,10; 0,07 / 0,07, Summe der Zeilenfuellung 17,20 / 17,83; 17,12 / 17,74.
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,72 / 0,90; 0,81 / 0,95. Groesste
+    Spaltenhoehe 5,48 / 5,59; 5,51 / 5,65. Spalten mit mindestens 4 Steinen 2,12 / 2,31; 2,09 / 2,28, mit mindestens
+    3 Steinen 3,13 / 3,20; 3,06 / 3,21. Belegte Spezialfelder 1,22 / 1,38; 1,27 / 1,35.
+  - Strafleiste: Strafpunkte der Strafleiste je Partie (`total_floor`, positiv; `engine/src/round_end.rs:447-451`)
+    A / B 11,41 / 12,51; 11,59 / 12,28, gepaart B minus A +1,10 (KI +0,15 bis +2,05); +0,70 (KI -0,23 bis +1,62).
+    Dieselbe Groesse je Runde summiert (`floor_tiles`, Record `floor_per_round`): +1,10 (z +2,42); +0,70 (z +1,52).
+    Hinweis: `arena_round_breakdown.py` beschriftet `floor_tiles` als "Steine auf der Strafleiste"; das Record-Feld
+    `floor_per_round` traegt aber die Strafpunkte der Runde (`round_end.rs:449-451`), keine Steinzahl. Rundenstrafe
+    inkl. Startspielerstein siehe "Je Runde".
+  - Wertungsplatten (`_plate_points.json`): Endwertung A / B 7,14 / 7,48; 6,55 / 7,55, gepaart B minus A +0,34
+    (KI -0,39 bis +1,07); +1,00 (KI +0,29 bis +1,72). Je Kriterium, B minus A, Punkte je Partie, nur Partien mit
+    beidseitig aktivem Kriterium, 95-%-KI (das Artefakt rechnet A minus B; Vorzeichen hier umgedreht):
+
+    | Kriterium | Paare | Seed 1 | Seed 2 |
+    | --- | --- | --- | --- |
+    | Diagonale Reihen | 84 | 0,00 (-0,62 bis +0,62) | +0,24 (-0,26 bis +0,73) |
+    | Eckplatten | 68 | +0,59 (-0,25 bis +1,43) | 0,00 (-0,71 bis +0,71) |
+    | Farbenreiche Reihen | 78 | +0,03 (-0,11 bis +0,16) | 0,00 (-0,16 bis +0,16) |
+    | Horizontale Reihen | 70 | +0,06 (-0,17 bis +0,30) | +0,11 (-0,10 bis +0,32) |
+    | Mehrfarbige Felder | 61 | -0,25 (-1,30 bis +0,81) | +0,33 (-0,84 bis +1,50) |
+    | Spezialfelder | 89 | -0,17 (-0,86 bis +0,52) | +0,56 (-0,17 bis +1,28) |
+    | Vertikale Reihen | 61 | +0,75 (-0,63 bis +2,12) | +0,98 (-0,16 bis +2,11) |
+    | Aeussere Felder | 89 | +0,07 (-0,22 bis +0,37) | **+0,49 (+0,18 bis +0,80)** |
+
+    Nachweisbar ist nur Aeussere Felder in Seed 2; die Plattenpunkte tragen den Gewinn kaum, er sitzt im Tiling.
+  - Eigene Punkte: Tabelle oben. Tiling-Punkte aus dem Log A / B 47,94 / 51,72; 47,45 / 52,00, Kuppel-Boni 5,22 /
+    5,92; 5,50 / 5,88.
+  - Margin: Tabelle oben.
+- **Folge:** g2-b66 bleibt NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem Nutzer vorgelegt.
