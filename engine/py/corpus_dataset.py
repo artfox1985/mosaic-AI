@@ -1155,8 +1155,9 @@ class MosaicDataset(Dataset):
         # `set_value_subsample_epoch`; None = Tupel-Form unveraendert.
         self.game_index = None
         self.value_subsample_w = None
-        # g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Verweis je Zeile [N, 2] int64 =
-        # (Zeile der Lehrer-Tabelle oder -1, Verschiebung in ganzen Bereichen), gesetzt NUR durch
+        # g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Verweis je Zeile [N, 3] int64 =
+        # (Zeile der Lehrer-Tabelle oder -1, Verschiebung in ganzen Bereichen, Vorzeichen +-1 fuer
+        # den Spielerwechsel am Folgezustand), gesetzt NUR durch
         # `margin_form_teacher.attach_teacher_form` (train.py --margin-form-teacher); None =
         # Tupel-Form unveraendert.
         self.margin_form_teacher_ref = None
@@ -1206,6 +1207,10 @@ class MosaicDataset(Dataset):
         carrier_prefixes = _wk.carrier_prefixes
         cache_nopack = _wk.cache_nopack
         cache_key = _wk.key
+        # g2-b49/g2-b62: voller Fenster-Schluessel nach aussen sichtbar, fuer die gespeicherte
+        # Lehrer-Tabelle (margin_form_teacher.attach_teacher_form). Reine Zuweisung; der
+        # Schluessel selbst und alle Pfade bleiben unveraendert.
+        self.window_cache_key_full = _wk.key_full
         cache_path_h5 = os.path.join(data_dir, f".cache_{cache_key}.h5")
         cache_path_pt = os.path.join(data_dir, f".cache_{cache_key}.pt")
         # `cache_path_override` (Hebel 4, PREREG_cache_build_time.md par.6):

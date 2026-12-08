@@ -35,10 +35,15 @@ z rund 2,5). K8a trennt die zwei Staende nicht (0,53 / 0,48 gegen 0,51 / 0,50). 
 Wert-Block; Tuerme-Prereg par.5c), als naechster Auftrag der zweiten Maschine nach g2-b68 / t7
 (`tools/chains/entity_g2_b45_remote.md`, nur Training und Val-Auswertung). Hilfskopf-Gewichte: gelernt nach
 Kendall (`PREREG_entity_tower_aux_heads.md` par.4). g2-b63 braucht keinen neuen Cache (Tuerme-Prereg par.5c,
-"GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. GEBAUT in eigenen Worktrees (Subagenten), noch NICHT im
-Hauptarbeitsbaum: native Inferenz des Wert-Blocks (`.claude/worktrees/agent-ab9d6731bc65d52dc`) und das gemeinsame
-Cache-Feld von g2-b49 `b` / g2-b62 samt Lehrer-Ausgang (`.claude/worktrees/agent-aa1f21d2252fdd6be`); die Uebernahme
-wuerde nach w8 in einer Runde mit Wheel-Neubau und Anker-Invarianz laufen. Arena-Wanduhr: `--parallel-blocks` ist
+"GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. GEBAUT und am 2026-12-08 in den
+Hauptarbeitsbaum uebernommen: native Inferenz des Wert-Blocks (`engine/src/entity_infer.rs`, Kennung
+`mosaic.value_block`, Fixture `engine/tests/fixtures/towers_value_block_mini.onnx`) und das gemeinsame Cache-Feld
+von g2-b49 `b` / g2-b62 samt Lehrer-Ausgang (`engine/py/margin_form_teacher.py`, `tools/round_block_forms.py`,
+`train.py`). Geprueft: `cargo test --release` 1.007 bestanden, 90 Python-Tests der drei betroffenen Testdateien,
+Wheel neu gebaut und installiert, Anker-Drift GRUEN (1.763 Schritte,
+`evaluations/artifacts/anchor_drift_live_wheel_20261208.json`). NICHT geprueft: ein echter Trainingslauf mit
+Lehrer-Form und ein echter g2-b45-Stand durch die native Inferenz (nur die Mini-Fixture). Der Netz-Tiling-Bau
+liegt weiter nur im Worktree. Arena-Wanduhr: `--parallel-blocks` ist
 exklusiv gemessen und VERWORFEN (K 1: 18,98 s je Partie, K 2: 25,53 s, je 40 Partien in der Bauform von w8 Seed 1;
 `PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Die zwei Sonden zum Buendeln der
 Blattanfragen sind gelaufen (`entity_infer_batch_curve_g2-b35s1_p2row_ep8.json`, `arena_inference_share_w8_s1.json`),

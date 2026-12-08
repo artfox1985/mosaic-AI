@@ -252,6 +252,92 @@ class SoftTarget(unittest.TestCase):
                             model.margin_round_heads.named_parameters()))
 
 
+def _teacher_extra(mu, seed=31):
+    """Sonden-Cache-Eintrag "block_form_teacher" mit zufaelliger Lehrer-Tabelle und Verweisen
+    (Zeilen mit und ohne Quelle, Verschiebungen, beide Vorzeichen)."""
+    def extra(c):
+        g = torch.Generator().manual_seed(seed)
+        n = c["rounds"].numel()
+        m = 9
+        table = torch.softmax(torch.randn(m, K, generator=g), dim=-1).half()
+        pos = torch.randint(-1, m, (n,), generator=g)
+        shift = torch.randint(-3, 4, (n,), generator=g)
+        sign = torch.where(torch.rand(n, generator=g) < 0.5, -1, 1).long()
+        ref = torch.stack([pos, shift, sign], dim=1)
+        return {"block_form_teacher": rbf.block_teacher_cache_entry(table, ref, mu, K_MIN)}
+    return extra
+
+
+class TeacherNextRound(unittest.TestCase):
+    """g2-b62 (PREREG_entity_round_result_heads.md par.3): Lehrer am Start der Folgerunde."""
+
+    def test_choices_and_record(self):
+        self.assertIn("teacher_next_round", rbf.BLOCK_TARGET_CHOICES)
+        self.assertEqual(rbf.BLOCK_TARGET_CHOICES[:2], ("hard", "soft_form"))
+        rec = rbp.block_form_record()
+        self.assertNotIn("block_form_teacher", rec)
+        t = {"checkpoint": "models/x.pth", "sha256": "0" * 64, "mu": 0.5, "source": "next_round"}
+        rec_t = rbp.block_form_record("free", "teacher_next_round", teacher=t)
+        self.assertEqual(rec_t["block_form_teacher"], t)
+        self.assertEqual(rec_t["block_target"], "teacher_next_round")
+
+    def test_mu_check(self):
+        self.assertEqual(rbf.check_block_teacher_mu(0.5), 0.5)
+        self.assertEqual(rbf.check_block_teacher_mu(1), 1.0)
+        for bad in (-0.1, 1.1, True, "0.5", None):
+            with self.assertRaises(ValueError):
+                rbf.check_block_teacher_mu(bad)
+        with self.assertRaises(ValueError):
+            rbf.block_teacher_cache_entry(torch.zeros(1, K), torch.zeros(3, 2, dtype=torch.long), 0.5, K_MIN)
+
+    def test_mu_one_equals_hard_and_mu_zero_differs(self):
+        ckpt, net = trp._base_ckpt()
+        data = trp._rows(net, n=128)
+        t1, _ = rbp.build_probe_model(ckpt, seed=5)
+        t0, _ = rbp.build_probe_model(ckpt, seed=5)
+        hard, _ = rbp.build_probe_model(ckpt, seed=5)
+        _epoch(t1, data, cache_extra=_teacher_extra(1.0), lr=1.0, optimizer="sgd")
+        _epoch(t0, data, cache_extra=_teacher_extra(0.0), lr=1.0, optimizer="sgd")
+        _epoch(hard, data, lr=1.0, optimizer="sgd")
+        any_diff = False
+        for (n, p1), p0, h in zip(t1.margin_round_heads.named_parameters(),
+                                  t0.margin_round_heads.parameters(), hard.margin_round_heads.parameters()):
+            self.assertTrue(torch.allclose(p1, h, atol=1e-6), n)
+            any_diff |= not torch.allclose(p0, h, atol=1e-6)
+        self.assertTrue(any_diff, "Lehrer-Ziel mit mu 0 aendert nichts gegen hart")
+
+    def test_epoch_is_form_teacher_loss(self):
+        ckpt, net = trp._base_ckpt()
+        data = trp._rows(net, n=128)
+        model, _ = rbp.build_probe_model(ckpt, seed=5)
+        ref, _ = rbp.build_probe_model(ckpt, seed=5)
+        cache, rw, _ = _epoch(model, data, cache_extra=_teacher_extra(0.3), lr=1.0, optimizer="sgd")
+        opt = torch.optim.SGD(rbp.block_parameters(ref), lr=1.0)
+        rl = rbp.round_logits_of(ref, cache["feats"].float())
+        e = cache["block_form_teacher"]
+        from margin_form_teacher import form_teacher_for_batch
+        ft = form_teacher_for_batch(e["table"], e["ref"], 0.3, "cpu", k_min=K_MIN)
+        l_r, _ = margin_round_block_loss(rl, cache["m_eff"], cache["m_now"], cache["outcome"], K_MIN,
+                                         K_MAX, True, cache["rounds"], rw=rw, side_mix=cache["side_mix"],
+                                         form_teacher=ft)
+        (0.2 * l_r.sum()).backward()
+        opt.step()
+        for (n, p), q in zip(model.margin_round_heads.named_parameters(), ref.margin_round_heads.parameters()):
+            self.assertTrue(torch.allclose(p, q, atol=1e-6), n)
+
+    def test_teacher_and_sigma_exclusive(self):
+        ckpt, net = trp._base_ckpt()
+        data = trp._rows(net, n=64)
+        model, _ = rbp.build_probe_model(ckpt, seed=5)
+
+        def both(c):
+            out = _teacher_extra(0.5)(c)
+            out["block_form_sigma"] = rbf.block_form_sigma_rows(c["rounds"], SIGMAS)
+            return out
+        with self.assertRaises(ValueError):
+            _epoch(model, data, cache_extra=both)
+
+
 def _towers_ckpt(value_head_param=None, block_head="free", seed=7):
     """Tuerme-Mini-Netz mit A1-Bloecken (Bauform der Sonde), BatchNorm-Statistik nicht trivial."""
     torch.manual_seed(seed)

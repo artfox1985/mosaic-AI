@@ -57,6 +57,7 @@ EXCEPTIONS = {
     "margin-form-teacher": "g2-b49: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "margin-form-teacher-mu": "g2-b49: wie margin-form-teacher",
     "margin-form-teacher-source": "g2-b49: wie margin-form-teacher (mit Lehrer immer, auch 'same')",
+    "margin-form-teacher-output": "g2-b49/g2-b62: wie margin-form-teacher (mit Lehrer immer, auch 'main')",
 }
 
 

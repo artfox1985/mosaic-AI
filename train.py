@@ -708,16 +708,20 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
 
 
 def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lambda_by_round,
-                              margin_form_sigma_rounds):
+                              margin_form_sigma_rounds, output="main"):
     """g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Pruefung der Lehrer-Knoepfe VOR dem
-    Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu und
-    eine abweichende Quelle nicht gesetzt sein)."""
+    Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu, eine
+    abweichende Quelle und ein abweichender Ausgang nicht gesetzt sein). Ob der Lehrer zum Ausgang
+    `round_blocks` passt (A1-Bloecke), prueft train() nach dem Laden des Lehrers."""
     if teacher is None:
-        if mu is not None or source not in (None, "same"):
-            return "--margin-form-teacher-mu/--margin-form-teacher-source ohne --margin-form-teacher."
+        if mu is not None or source not in (None, "same") or output not in (None, "main"):
+            return ("--margin-form-teacher-mu/--margin-form-teacher-source/"
+                    "--margin-form-teacher-output ohne --margin-form-teacher.")
         return None
     if source not in ("same", "next_round"):
         return f"--margin-form-teacher-source {source!r} unbekannt (erlaubt: same, next_round)."
+    if output not in ("main", "round_blocks"):
+        return f"--margin-form-teacher-output {output!r} unbekannt (erlaubt: main, round_blocks)."
     if mu is None:
         return ("--margin-form-teacher braucht --margin-form-teacher-mu (Prereg par.5d: mu wird "
                 "beim Bau als Sweep festgelegt; kein Default).")
@@ -806,7 +810,8 @@ def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
         return None
     from margin_form_teacher import form_teacher_for_batch
     table, mu = loss_setup.margin_form_teacher
-    return form_teacher_for_batch(table, teacher_ref, mu, device)
+    # k_min fuer die Spiegelung am Spielerwechsel (Quelle next_round, margin_form_teacher.py).
+    return form_teacher_for_batch(table, teacher_ref, mu, device, k_min=loss_setup.margin_dist[0])
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
@@ -1853,6 +1858,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           towers_freeze_value_tower=False, towers_value_block=False,
           towers_value_head_param=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
+          margin_form_teacher_output="main",
           towers_value_base_lr_scale=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
@@ -2011,14 +2017,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # definiert; mit g2-b47 nicht kombinierbar (nicht registriert). Pruefung VOR dem Datenaufbau.
     _teacher_err = margin_form_teacher_error(
         margin_form_teacher, margin_form_teacher_mu, margin_form_teacher_source, value_head,
-        value_target_lambda_by_round, margin_form_sigma_rounds)
+        value_target_lambda_by_round, margin_form_sigma_rounds, margin_form_teacher_output)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
     _teacher_path = None
+    _teacher_sha256 = None
     if margin_form_teacher is not None:
         _teacher_path = MODELS_DIR / f"alphazero_{margin_form_teacher}.pth"
         if not _teacher_path.exists():
             sys.exit(f"❌ --margin-form-teacher: Lehrer-Checkpoint fehlt: {_teacher_path.name}")
+        from margin_form_teacher import file_sha256 as _file_sha256
+        _teacher_sha256 = _file_sha256(_teacher_path)
     # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche.
     _snap_err = first_epoch_snapshots_error(first_epoch_snapshots)
     if _snap_err is not None:
@@ -2097,7 +2106,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["margin_form_teacher"] = margin_form_teacher
         _followup_knobs["margin_form_teacher_mu"] = float(margin_form_teacher_mu)
         _followup_knobs["margin_form_teacher_source"] = margin_form_teacher_source
-    towers = entity_architecture == ENTITY_ARCHITECTURE_TOWERS
+        _followup_knobs["margin_form_teacher_sha256"] = _teacher_sha256
+        _followup_knobs["margin_form_teacher_output"] = margin_form_teacher_output
+    towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
     _towers_value_width_eff = (int(towers_value_width) if towers_value_width is not None
@@ -3327,23 +3338,35 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _teacher, _ = build_model_from_checkpoint(_t_ckpt)
         _teacher.to(device)
         _t_err = check_teacher_compatible(_teacher, MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+        if _t_err is None:
+            from margin_form_teacher import check_teacher_output
+            _t_err = check_teacher_output(_teacher, margin_form_teacher_output)
         if _t_err is not None:
             sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: {_t_err}")
         if int(_teacher.input_size) != int(dataset.input_size):
             sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: Eingangsbreite "
                      f"{_teacher.input_size}, Datensatz {dataset.input_size}.")
         _t0_teacher = time.time()
-        _teacher_table, _t_frac = attach_teacher_form(dataset, _teacher, margin_form_teacher_source,
-                                                      device, progress_every=100)
-        print(f"🧪 g2-b49: Lehrer {margin_form_teacher}, Quelle '{margin_form_teacher_source}', "
+        # Gespeichertes Feld (PREREG_entity_round_result_heads.md par.7): Tabelle neben dem Cache
+        # des jeweiligen Datensatzes, Schluessel u.a. ueber den SHA256 des Lehrer-Checkpoints.
+        _teacher_store = {"teacher_sha256": _teacher_sha256, "k_min": MARGIN_K_MIN,
+                          "k_max": MARGIN_K_MAX, "residual": margin_target == "rest"}
+        _teacher_table, _t_frac, _t_info = attach_teacher_form(
+            dataset, _teacher, margin_form_teacher_source, device, progress_every=100,
+            store=_teacher_store, output=margin_form_teacher_output)
+        print(f"🧪 g2-b49: Lehrer {margin_form_teacher} (Ausgang {margin_form_teacher_output}), "
+              f"Quelle '{margin_form_teacher_source}', "
               f"mu {float(margin_form_teacher_mu):g}; Trainingssatz {_teacher_table.shape[0]:,} "
               f"Verteilungen, Anteil Zeilen mit Quelle {_t_frac:.4f} "
-              f"({time.time() - _t0_teacher:.0f} s)", flush=True)
+              f"({time.time() - _t0_teacher:.0f} s); Tabelle {_t_info['status']}: "
+              f"{os.path.basename(_t_info['path'])}", flush=True)
         if val_dataset is not None:
-            _teacher_val_table, _tv_frac = attach_teacher_form(
-                val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100)
+            _teacher_val_table, _tv_frac, _tv_info = attach_teacher_form(
+                val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100,
+                store=_teacher_store, output=margin_form_teacher_output)
             print(f"   Val-Satz: {_teacher_val_table.shape[0]:,} Verteilungen, Anteil mit Quelle "
-                  f"{_tv_frac:.4f}", flush=True)
+                  f"{_tv_frac:.4f}; Tabelle {_tv_info['status']}: "
+                  f"{os.path.basename(_tv_info['path'])}", flush=True)
         del _teacher, _t_ckpt
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
@@ -5117,6 +5140,11 @@ if __name__ == "__main__":
                         default="same", choices=["same", "next_round"],
                         help="g2-b49: 'same' (Stufe a, Lehrer am selben Zustand) oder 'next_round' "
                              "(Stufe b, erster Zustand der Folgerunde, um die verbuchte Margin verschoben).")
+    parser.add_argument("--margin-form-teacher-output", dest="margin_form_teacher_output", type=str,
+                        default="main", choices=["main", "round_blocks"],
+                        help="g2-b49: Lehrer-Ausgang; 'main' = Hauptkopf margin_logits (Bestand), "
+                             "'round_blocks' = margin_leaf_logits wie im Spiel am Blatt (Block der "
+                             "Runde der Tabellenzeile in R1-R4, Hauptkopf in R5); verlangt A1-Bloecke.")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -5319,6 +5347,7 @@ if __name__ == "__main__":
           margin_form_teacher=args.margin_form_teacher,
           margin_form_teacher_mu=args.margin_form_teacher_mu,
           margin_form_teacher_source=args.margin_form_teacher_source,
+          margin_form_teacher_output=args.margin_form_teacher_output,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

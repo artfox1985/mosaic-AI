@@ -24,6 +24,13 @@ engine/py/entity_towers_net.py), gelernt gegen das harte Form-Ziel.
    `margin_dist.margin_round_block_loss` (dort `soft_form_target`, g2-b47). Das weiche Ziel ist
    nur ueber die zerlegte Kreuzentropie (`side_mix`) definiert; die A1-Sonde gibt `side_mix`
    immer mit.
+3. Lehrer am Start der Folgerunde (`teacher_next_round`, g2-b62,
+   evaluations/PREREG_entity_round_result_heads.md par.3): Form-Ziel des Blocks r =
+   mu * Form(echtes Ende) + (1 - mu) * Form(Lehrer am ersten Zustand der Runde r+1, um das bis
+   dahin verbuchte Rundenergebnis verschoben, am Spielerwechsel gespiegelt). Quelle `next_round`
+   von g2-b49 (`engine/py/margin_form_teacher.py`), Mischung `margin_dist.teacher_form_target`,
+   gegeben als `form_teacher` an `margin_round_block_loss`. Der Block gibt weiter die ganze
+   Rest-Margin aus; mu = 1 ist das harte Ziel.
 
 Engine-seitig: tools/export_towers_onnx.py schreibt die Kennung `mosaic.round_block_param`
 (`ROUND_BLOCK_PARAM_META_KEY`), engine/src/entity_infer.rs `round_block_form` liest sie.
@@ -46,7 +53,11 @@ BLOCK_HEAD_FREE = "free"
 BLOCK_HEAD_CHOICES = (BLOCK_HEAD_FREE, "logistic", "logistic2")
 BLOCK_TARGET_HARD = "hard"
 BLOCK_TARGET_SOFT_FORM = "soft_form"
-BLOCK_TARGET_CHOICES = (BLOCK_TARGET_HARD, BLOCK_TARGET_SOFT_FORM)
+# g2-b62 (PREREG_entity_round_result_heads.md par.3): Form-Ziel mu * Form(echtes Ende) +
+# (1 - mu) * Form(Lehrer am ersten Zustand der Folgerunde, um das Rundenergebnis verschoben),
+# Quelle `next_round` von g2-b49 (engine/py/margin_form_teacher.py) je Rundenblock.
+BLOCK_TARGET_TEACHER_NEXT_ROUND = "teacher_next_round"
+BLOCK_TARGET_CHOICES = (BLOCK_TARGET_HARD, BLOCK_TARGET_SOFT_FORM, BLOCK_TARGET_TEACHER_NEXT_ROUND)
 ROUND_BLOCK_PREFIX = "margin_round_heads."
 # Kennung in `ModelProto.metadata_props` (engine/src/entity_infer.rs `ROUND_BLOCK_PARAM_META_KEY`).
 ROUND_BLOCK_PARAM_META_KEY = "mosaic.round_block_param"
@@ -181,3 +192,31 @@ def block_form_sigma_rows(rounds, sigmas):
     table = torch.tensor([float(s) for s in sigmas], dtype=torch.float32)
     r = torch.as_tensor(rounds).reshape(-1).long()
     return table[(r - 1).clamp(0, table.numel() - 1)]
+
+
+# ------------------------------------------------------------------ Lehrer am Start der Folgerunde
+def check_block_teacher_mu(mu) -> float:
+    """g2-b62: mu in [0, 1] (kein Default, Nutzer-Entscheid par.6)."""
+    if isinstance(mu, bool) or not isinstance(mu, (int, float)) or not 0.0 <= float(mu) <= 1.0:
+        raise ValueError(f"--block-form-teacher-mu {mu!r}: Zahl in [0, 1] erwartet")
+    return float(mu)
+
+
+def block_teacher_cache_entry(table, ref_rows, mu: float, k_min: int) -> dict:
+    """Eintrag "block_form_teacher" im Sonden-Cache: Lehrer-Tabelle [M, K], Verweis je Cache-Zeile
+    [C, 3] (`margin_form_teacher.teacher_reference`, auf die Cache-Zeilen eingeschraenkt), mu und
+    der unterste Bereich des Rasters (Spiegelung am Spielerwechsel)."""
+    import torch
+    ref_rows = torch.as_tensor(ref_rows).long()
+    if ref_rows.dim() != 2 or ref_rows.shape[1] != 3:
+        raise ValueError(f"Verweis [C, 3] erwartet, nicht {tuple(ref_rows.shape)}")
+    return {"table": table, "ref": ref_rows.contiguous(), "mu": check_block_teacher_mu(mu),
+            "k_min": int(k_min)}
+
+
+def block_teacher_for_rows(entry: dict, pos, device):
+    """(Verteilung [B, K], mu [B], gueltig [B]) fuer `margin_round_block_loss(form_teacher=...)`
+    auf den Cache-Zeilen `pos`."""
+    from margin_form_teacher import form_teacher_for_batch
+    return form_teacher_for_batch(entry["table"], entry["ref"][pos.cpu()], entry["mu"], device,
+                                  k_min=entry["k_min"])

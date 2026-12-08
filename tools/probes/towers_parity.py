@@ -39,6 +39,11 @@ Je Zustand (echte Partien, Korpus wie `entity_native_margin_parity.py`):
    Block); die native Beschreibung muss `bloecke=<logistic|logistic2>` tragen (bei freien
    Bloecken keinen solchen Zusatz). Ohne Kennung `mosaic.round_block_param` erkennt die native
    Seite die Form an der Ausgangsbreite (entity_infer.rs `round_block_form`).
+3d. g2-b45 (par.5c, eigener Rumpf-Block des Wert-Turms): die native Beschreibung muss
+   `wert_block=...` tragen (ohne Block keinen solchen Zusatz; Kennung `mosaic.value_block` und
+   Initializer `towers.value_conv_*` verlangt entity_infer.rs zusammen), und eine zweite
+   Gegenprobe "ohne Wert-Block" (Wert-Fusion auf der Basis, PyTorch) muss vom tract-Wert ueber der
+   Toleranz abweichen.
 4. Das ONNX traegt keinen Ausgang `opp_points` (tract: `detect_opp_head` None) -- geprueft an
    den Ausgangsnamen der .sources.json des Exports.
 
@@ -193,6 +198,16 @@ def value_via_reset_value_fusion(model, planes, flats) -> np.ndarray:
         return named_outputs(probe, probe(planes, flats))["value"].numpy().astype(np.float64).reshape(-1)
 
 
+def value_without_value_block(model, planes, flats) -> np.ndarray:
+    """g2-b45, Gegenprobe zum Wert-Block: `value` desselben Netzes, dessen Wert-Fusion die Basis
+    liest statt der Tokens des Wert-Blocks (`has_value_block` aus, Kopie). Rechnet tract den Block,
+    muss der tract-Wert davon abweichen."""
+    probe = copy.deepcopy(model).eval()
+    probe.has_value_block = False
+    with torch.no_grad():
+        return named_outputs(probe, probe(planes, flats))["value"].numpy().astype(np.float64).reshape(-1)
+
+
 def contrast_value(model, planes, flats) -> tuple[str, np.ndarray]:
     """Gegenprobe je Breite: gleiche Breite wie die Policy-Fusion -> Bestand (Wert ueber die
     Policy-Fusion); sonst die Ersatz-Gegenprobe. Rueckgabe (Name, Werte)."""
@@ -284,6 +299,11 @@ def main() -> None:
         checks["tract_wertzeile_ohne_momenten_namen_breiter_als_2"] = float("inf")
     _contrast_name, _contrast_values = contrast_value(model, planes, flats)
     contrast = {_contrast_name: max_abs(rows["value"][:, 0], _contrast_values)}
+    # g2-b45: mit Wert-Block zusaetzlich die Gegenprobe "ohne Block" (tract muss den Block rechnen).
+    has_value_block = bool(getattr(model, "has_value_block", False))
+    if has_value_block:
+        contrast["wert_gegen_basis_ohne_wert_block"] = max_abs(rows["value"][:, 0],
+                                                               value_without_value_block(model, planes, flats))
     # Punkt 3: nativ gegen PyTorch (erzwungen nativ, unabhaengig von MOSAIC_ENTITY_NATIVE).
     print(f"Native Auswertung {onnx} ...", flush=True)
     try:
@@ -308,7 +328,11 @@ def main() -> None:
     desc_tokens = desc.replace("(", " ").replace(")", " ").split()
     block_form_ok = ((f"bloecke={block_param}" in desc_tokens) if block_param
                      else not any(t.startswith("bloecke=") for t in desc_tokens))
+    # g2-b45: die native Beschreibung nennt den Wert-Block (`wert_block=...`, entity_infer.rs
+    # `describe`) genau bei Netzen mit Block.
+    value_block_ok = any(t.startswith("wert_block=") for t in desc_tokens) == has_value_block
     native_ok = (native["geladen"] and not native["fehler"] and head_form_ok and block_form_ok
+                 and value_block_ok
                  and (native["beschreibung"] or "").startswith("Tuerme[")
                  and "opp=false" in (native["beschreibung"] or "")
                  and all(v <= TOLERANCE for v in native["pruefungen"].values())
@@ -330,6 +354,7 @@ def main() -> None:
         print(f"  A1-Bloecke nativ: {json.dumps(native['a1_bloecke'])}", flush=True)
     print(f"  Kopfform: {head_param or 'frei'}, nativ erkannt: {head_form_ok}", flush=True)
     print(f"  Blockform: {block_param or 'frei'}, nativ erkannt: {block_form_ok}", flush=True)
+    print(f"  Wert-Block (g2-b45): {has_value_block}, nativ erkannt: {value_block_ok}", flush=True)
     print(f"  native Inferenz: {'ok' if native_ok else 'GERISSEN'} ({native['beschreibung']})", flush=True)
     for e in native["fehler"]:
         print(f"  FEHLER nativ: {e}", flush=True)
@@ -348,6 +373,9 @@ def main() -> None:
         # par.10: Form der Rundenbloecke aus dem Checkpoint (None = freie Logits oder keine Bloecke).
         "round_block_param": block_param,
         "blockform_nativ_erkannt": bool(block_form_ok),
+        # g2-b45: eigener Rumpf-Block des Wert-Turms und ob nativ erkannt.
+        "value_block": has_value_block,
+        "wert_block_nativ_erkannt": bool(value_block_ok),
         "inferenzpfad": "Punkte 1/2 tract (mosaic_rust.onnx_eval, MOSAIC_ENTITY_NATIVE nicht 1); Punkt 3 nativ "
                         "(mosaic_rust.entity_native_eval_json, erzwungen, Batch 1 je Zeile)",
         "zustaende": {"n": int(feats.shape[0]), "phasen": phases,

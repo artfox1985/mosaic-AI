@@ -57,6 +57,14 @@
 //! Umgekehrt lehnt das Einzelnetz- und das Akteur/Kritiker-Laden ein Netz mit
 //! `value_fusion.*` ab: es wuerde den Wert sonst still aus dem Policy-Turm lesen.
 //!
+//! g2-b45 (par.5c, Schalter `--towers-value-block`): der Wert-Turm kann einen eigenen obersten
+//! Rumpf-Block samt Abschluss-Norm tragen (`towers.value_conv_block.*`,
+//! `towers.value_conv_norm.*`, Kennung `mosaic.value_block` = "1" in `metadata_props`). Er liest
+//! die Tokens VOR dem letzten Rumpf-Block; seine normierten Tokens ersetzen in der Eingabe der
+//! Wert-Fusion den Token-Teil der Verkettung, der Flach-Teil bleibt geteilt
+//! (`MosaicEntityTowersNet._base_and_value_input`). Policy, points und die Basis bleiben
+//! unberuehrt. Initializer und Kennung muessen zusammen auftreten, sonst Ladefehler.
+//!
 //! ## Rechenweg (je Stichprobe; Batch = Zeilen nebeneinander)
 //!
 //! 1. Planes [C,6,6] -> 36 Tokens mit C Merkmalen (Token t, Merkmal c =
@@ -146,6 +154,16 @@ pub const VALUE_HEAD_PARAM_META_KEY: &str = "mosaic.value_head_param";
 /// par.10: Kennung der Form der A1-Rundenbloecke in `metadata_props` (tools/export_towers_onnx.py
 /// schreibt sie nur bei parametrischen Bloecken; erlaubt auch "free").
 pub const ROUND_BLOCK_PARAM_META_KEY: &str = "mosaic.round_block_param";
+/// g2-b45 (par.5c): Kennung des eigenen Rumpf-Blocks des Wert-Turms in `metadata_props`
+/// (tools/export_towers_onnx.py `write_value_block_metadata`, nur bei Netzen mit Block; einziger
+/// erlaubter Wert `VALUE_BLOCK_META_VALUE`).
+pub const VALUE_BLOCK_META_KEY: &str = "mosaic.value_block";
+/// Einziger erlaubter Wert von `VALUE_BLOCK_META_KEY`.
+pub const VALUE_BLOCK_META_VALUE: &str = "1";
+/// Initializer-Namen (nach dem Praefix) des Wert-Blocks und seiner Abschluss-Norm
+/// (`MosaicEntityTowersNet.value_conv_block` / `.value_conv_norm`).
+const VALUE_BLOCK_NAME: &str = "value_conv_block";
+const VALUE_BLOCK_NORM_NAME: &str = "value_conv_norm";
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -793,6 +811,39 @@ pub struct EntityNet {
 struct ValueTower {
     fusion0: Linear,
     fusion3: Linear,
+    /// g2-b45: eigener oberster Rumpf-Block des Wert-Turms; `None` = Bestand (die Wert-Fusion
+    /// liest die Basis, bitgleich zum Stand vor dem Block).
+    block: Option<ValueBlock>,
+}
+
+/// g2-b45 (par.5c): Rumpf-Block des Wert-Turms samt Abschluss-Norm (`value_conv_block`,
+/// `value_conv_norm`). Liest die Tokens vor dem letzten Rumpf-Block.
+#[derive(Clone, Debug)]
+struct ValueBlock {
+    block: Block,
+    norm_g: Vec<f32>,
+    norm_b: Vec<f32>,
+}
+
+/// Arbeitspuffer eines Block-Durchlaufs ueber `rows` Tokens (`EntityNet::block_forward`).
+struct BlockScratch {
+    z: Vec<f32>,
+    qkv: Vec<f32>,
+    att: Vec<f32>,
+    tmp: Vec<f32>,
+    hid: Vec<f32>,
+}
+
+impl BlockScratch {
+    fn new(rows: usize, d: usize, ffn_hidden: usize) -> BlockScratch {
+        BlockScratch {
+            z: vec![0.0f32; rows * d],
+            qkv: vec![0.0f32; rows * 3 * d],
+            att: vec![0.0f32; rows * d],
+            tmp: vec![0.0f32; rows * d],
+            hid: vec![0.0f32; rows * ffn_hidden],
+        }
+    }
 }
 
 /// Welche Koepfe `EntityNet::from_weights` laedt.
@@ -890,6 +941,8 @@ struct OnnxWeights {
     value_head_param: Option<String>,
     /// par.10: Wert von `mosaic.round_block_param` aus `metadata_props`, `None` ohne Eintrag.
     round_block_param: Option<String>,
+    /// g2-b45: Wert von `mosaic.value_block` aus `metadata_props`, `None` ohne Eintrag.
+    value_block: Option<String>,
 }
 
 /// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
@@ -1079,6 +1132,14 @@ impl OnnxWeights {
             }
             round_block_param = Some(p.value.clone());
         }
+        // g2-b45: Kennung des Wert-Blocks; doppelt = Ladefehler.
+        let mut value_block: Option<String> = None;
+        for p in proto.metadata_props.iter().filter(|p| p.key == VALUE_BLOCK_META_KEY) {
+            if value_block.is_some() {
+                return Err(format!("{path}: {VALUE_BLOCK_META_KEY} doppelt in metadata_props"));
+            }
+            value_block = Some(p.value.clone());
+        }
         Ok(OnnxWeights {
             named,
             in_out,
@@ -1088,6 +1149,7 @@ impl OnnxWeights {
             input_scaling,
             value_head_param,
             round_block_param,
+            value_block,
         })
     }
 
@@ -1146,6 +1208,27 @@ impl OnnxWeights {
 
     fn head2(&self, prefix: &str) -> Result<Head2, String> {
         Ok(Head2 { l1: self.linear_gemm(&format!("{prefix}.0"))?, l2: self.linear_gemm(&format!("{prefix}.2"))? })
+    }
+
+    /// Ein Pre-LN-Block unter `bp` (z.B. "conv.blocks.1", g2-b45 "towers.value_conv_block") mit
+    /// Breite `d`; die FFN-Breite kommt aus dem Gewicht. 2026-12-08 aus der Rumpf-Schleife von
+    /// `EntityNet::from_weights` herausgezogen (dieselben Lesezugriffe in derselben Folge).
+    fn block(&self, bp: &str, d: usize) -> Result<Block, String> {
+        let ffn_w = self
+            .in_out
+            .get(&format!("{bp}.ffn.0.weight"))
+            .ok_or_else(|| format!("{bp}.ffn.0.weight nicht gefunden"))?;
+        let hidden = ffn_w.dims.get(1).copied().unwrap_or(0);
+        Ok(Block {
+            ln1_g: self.vec(&format!("{bp}.norm1.weight"), d)?,
+            ln1_b: self.vec(&format!("{bp}.norm1.bias"), d)?,
+            qkv: self.linear_matmul(&format!("{bp}.attn.qkv"), d, 3 * d)?,
+            out: self.linear_matmul(&format!("{bp}.attn.out"), d, d)?,
+            ln2_g: self.vec(&format!("{bp}.norm2.weight"), d)?,
+            ln2_b: self.vec(&format!("{bp}.norm2.bias"), d)?,
+            ffn1: self.linear_matmul(&format!("{bp}.ffn.0"), d, hidden)?,
+            ffn2: self.linear_matmul(&format!("{bp}.ffn.2"), hidden, d)?,
+        })
     }
 }
 
@@ -1545,22 +1628,7 @@ impl EntityNet {
         }
         let mut blocks = Vec::with_capacity(n_blocks);
         for bi in 0..n_blocks {
-            let bp = p(format!("conv.blocks.{bi}").as_str());
-            let ffn_w = w
-                .in_out
-                .get(&format!("{bp}.ffn.0.weight"))
-                .ok_or_else(|| format!("{bp}.ffn.0.weight nicht gefunden"))?;
-            let hidden = ffn_w.dims.get(1).copied().unwrap_or(0);
-            blocks.push(Block {
-                ln1_g: w.vec(&format!("{bp}.norm1.weight"), d)?,
-                ln1_b: w.vec(&format!("{bp}.norm1.bias"), d)?,
-                qkv: w.linear_matmul(&format!("{bp}.attn.qkv"), d, 3 * d)?,
-                out: w.linear_matmul(&format!("{bp}.attn.out"), d, d)?,
-                ln2_g: w.vec(&format!("{bp}.norm2.weight"), d)?,
-                ln2_b: w.vec(&format!("{bp}.norm2.bias"), d)?,
-                ffn1: w.linear_matmul(&format!("{bp}.ffn.0"), d, hidden)?,
-                ffn2: w.linear_matmul(&format!("{bp}.ffn.2"), hidden, d)?,
-            });
+            blocks.push(w.block(&p(format!("conv.blocks.{bi}").as_str()), d)?);
         }
         let flat0 = w.linear_gemm_bn(&p("flat_branch.0"), &p("flat_branch.1"))?;
         if flat0.k != flat_in {
@@ -1576,6 +1644,11 @@ impl EntityNet {
         // still ueber `fusion` (den Policy-Turm). Fuer Bestandsnetze ohne `value_fusion.*`
         // aendert sich nichts.
         let base_width = TOKENS * d + flat0.n_out;
+        // g2-b45: Initializer des Wert-Blocks (Block oder Abschluss-Norm) unter diesem Praefix.
+        let vb_prefix = p(&format!("{VALUE_BLOCK_NAME}."));
+        let vn_prefix = p(&format!("{VALUE_BLOCK_NORM_NAME}."));
+        let has_value_block_init =
+            w.named.keys().any(|k| k.starts_with(vb_prefix.as_str()) || k.starts_with(vn_prefix.as_str()));
         let value_tower = if heads_set == HeadSet::Towers {
             let vf0 = w.linear_gemm_bn(&p("value_fusion.0"), &p("value_fusion.1"))?;
             if vf0.k != base_width {
@@ -1588,12 +1661,48 @@ impl EntityNet {
             if w.named.contains_key(&p("value_fusion.5.weight")) {
                 return Err(format!("{}: unerwartete weitere Schicht", p("value_fusion.5")));
             }
-            Some(ValueTower { fusion0: vf0, fusion3: vf3 })
+            // g2-b45: Kennung und Initializer nur zusammen; ein teilweise vorhandener Block
+            // scheitert beim Lesen (`OnnxWeights::block` bzw. `vec`), nie still ohne Block.
+            let block = match (w.value_block.as_deref(), has_value_block_init) {
+                (None, false) => None,
+                (Some(VALUE_BLOCK_META_VALUE), true) => {
+                    let block = w.block(vb_prefix.trim_end_matches('.'), d)?;
+                    if block.ffn2.n_out != d {
+                        return Err(format!("{}: Ausgang {} statt d={d}", p(VALUE_BLOCK_NAME), block.ffn2.n_out));
+                    }
+                    Some(ValueBlock {
+                        block,
+                        norm_g: w.vec(&format!("{vn_prefix}weight"), d)?,
+                        norm_b: w.vec(&format!("{vn_prefix}bias"), d)?,
+                    })
+                }
+                (Some(VALUE_BLOCK_META_VALUE), false) => {
+                    return Err(format!(
+                        "{VALUE_BLOCK_META_KEY}={VALUE_BLOCK_META_VALUE}, aber keine Initializer {vb_prefix}* / {vn_prefix}*"
+                    ));
+                }
+                (Some(other), _) => {
+                    return Err(format!("{VALUE_BLOCK_META_KEY}={other:?} unbekannt (erlaubt {VALUE_BLOCK_META_VALUE:?})"));
+                }
+                (None, true) => {
+                    return Err(format!(
+                        "Initializer {vb_prefix}* / {vn_prefix}* ohne Kennung {VALUE_BLOCK_META_KEY} \
+                         (Export vor dem nativen Wert-Block? neu exportieren)"
+                    ));
+                }
+            };
+            Some(ValueTower { fusion0: vf0, fusion3: vf3, block })
         } else {
             if w.named.contains_key(&p("value_fusion.0.weight")) {
                 return Err(format!(
                     "{} vorhanden: Zwei-Tuerme-Bauform, aber nicht als solche erkannt (erwartet Initializer-Praefix {TOWERS_PREFIX})",
                     p("value_fusion.0.weight")
+                ));
+            }
+            // g2-b45: der Wert-Block gibt es nur im Tuerme-Netz.
+            if has_value_block_init || w.value_block.is_some() {
+                return Err(format!(
+                    "Wert-Block ({vb_prefix}* / {VALUE_BLOCK_META_KEY}) ausserhalb des Tuerme-Netzes nicht vorgesehen"
                 ));
             }
             None
@@ -1766,8 +1875,16 @@ impl EntityNet {
         let base = match &self.value_tower {
             None => base,
             Some(vt) => format!(
-                "Tuerme[{base}] wert_fusion={}->{}->{} points_auf_basis={}",
-                vt.fusion0.k, vt.fusion0.n_out, vt.fusion3.n_out, self.points.l1.k
+                "Tuerme[{base}] wert_fusion={}->{}->{} points_auf_basis={}{}",
+                vt.fusion0.k,
+                vt.fusion0.n_out,
+                vt.fusion3.n_out,
+                self.points.l1.k,
+                // g2-b45: nur bei Netzen mit Wert-Block ein Zusatz (Bestand unveraendert).
+                match &vt.block {
+                    None => String::new(),
+                    Some(vb) => format!(" wert_block=ffn{}", vb.block.ffn1.n_out),
+                }
             ),
         };
         // g2-b13: nur bei umskalierten Eingaengen ein Zusatz (Bestand unveraendert).
@@ -1869,9 +1986,16 @@ impl EntityNet {
     /// Basis. Die Zeilen-Auslesung (WDL, tanh, Margin) ist dieselbe wie in `forward`. `n >= 1`.
     fn towers_forward(&self, vt: &ValueTower, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
         let n = planes.len();
-        let base = self.base_features(planes, flats);
+        let (base, prefix) = self.base_features_with_prefix(planes, flats, vt.block.is_some());
         let shared = fusion_forward(&self.fusion0, &self.fusion3, &base, n);
-        let value_shared = fusion_forward(&vt.fusion0, &vt.fusion3, &base, n);
+        // g2-b45: mit Wert-Block liest die Wert-Fusion dessen normierte Tokens plus den geteilten
+        // Flach-Teil der Basis; ohne Block die Basis selbst (Bestand, derselbe Puffer).
+        let value_in: std::borrow::Cow<[f32]> = match (&vt.block, prefix) {
+            (Some(vb), Some(x)) => std::borrow::Cow::Owned(self.value_block_input(vb, x, &base, n)),
+            (None, None) => std::borrow::Cow::Borrowed(&base),
+            _ => unreachable!("Prefix genau dann, wenn ein Wert-Block da ist"),
+        };
+        let value_shared = fusion_forward(&vt.fusion0, &vt.fusion3, &value_in, n);
         let policy = self.policy_logits(&shared, n);
         let n_pol = self.policy_width();
         debug_assert_eq!(policy.len(), n * n_pol);
@@ -1958,6 +2082,59 @@ impl EntityNet {
     /// des Token-Rumpfs (Token-major) und Flach-Zweig nach ReLU. Eingang der Fusion, beim
     /// Zwei-Tuerme-Netz auch der Wert-Fusion und des points-Kopfs. `n >= 1`.
     fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
+        self.base_features_with_prefix(planes, flats, false).0
+    }
+
+    /// Ein Pre-LN-Block auf `x` [n*36][d] an Ort und Stelle: x += Attn(LN1(x)); x += FFN(LN2(x)).
+    /// 2026-12-08 (g2-b45) aus der Block-Schleife von `base_features` herausgezogen; dieselben
+    /// Rechenschritte in derselben Reihenfolge.
+    fn block_forward(&self, b: &Block, x: &mut [f32], n: usize, s: &mut BlockScratch) {
+        let (d, rows) = (self.d, n * TOKENS);
+        layer_norm(x, rows, d, &b.ln1_g, &b.ln1_b, &mut s.z);
+        b.qkv.forward(&s.z, rows, &mut s.qkv, Act::None);
+        for smp in 0..n {
+            let q = &s.qkv[smp * TOKENS * 3 * d..(smp + 1) * TOKENS * 3 * d];
+            let o = &mut s.att[smp * TOKENS * d..(smp + 1) * TOKENS * d];
+            for h in 0..self.heads {
+                attention_head(q, d, h, self.dk, self.scale, o);
+            }
+        }
+        b.out.forward(&s.att, rows, &mut s.tmp, Act::None);
+        x.iter_mut().zip(s.tmp.iter()).for_each(|(a, t)| *a += *t);
+        layer_norm(x, rows, d, &b.ln2_g, &b.ln2_b, &mut s.z);
+        let fh = b.ffn1.n_out;
+        b.ffn1.forward(&s.z, rows, &mut s.hid[..rows * fh], Act::Relu);
+        b.ffn2.forward(&s.hid[..rows * fh], rows, &mut s.tmp, Act::None);
+        x.iter_mut().zip(s.tmp.iter()).for_each(|(a, t)| *a += *t);
+    }
+
+    /// g2-b45: Eingang der Wert-Fusion bei einem Netz mit Wert-Block: Wert-Block und seine
+    /// Abschluss-Norm auf den Tokens `x` vor dem letzten Rumpf-Block [n*36][d], Token-Teil
+    /// [36 d] je Zeile daraus, Flach-Teil aus der Basis `base` [n][36 d + flat_hidden]
+    /// (`MosaicEntityTowersNet._base_and_value_input`).
+    fn value_block_input(&self, vb: &ValueBlock, mut x: Vec<f32>, base: &[f32], n: usize) -> Vec<f32> {
+        let (d, rows) = (self.d, n * TOKENS);
+        let mut s = BlockScratch::new(rows, d, vb.block.ffn1.n_out);
+        self.block_forward(&vb.block, &mut x, n, &mut s);
+        layer_norm(&x, rows, d, &vb.norm_g, &vb.norm_b, &mut s.z);
+        let fin = TOKENS * d + self.flat0.n_out;
+        debug_assert_eq!(base.len(), n * fin);
+        let mut out = base.to_vec();
+        for smp in 0..n {
+            out[smp * fin..smp * fin + TOKENS * d].copy_from_slice(&s.z[smp * TOKENS * d..(smp + 1) * TOKENS * d]);
+        }
+        out
+    }
+
+    /// `base_features` plus, mit `keep_prefix`, die Tokens VOR dem letzten Rumpf-Block
+    /// [n*36][d] (Eingang des Wert-Blocks, g2-b45). Ohne `keep_prefix` `None` und dieselbe
+    /// Arithmetik wie zuvor.
+    fn base_features_with_prefix(
+        &self,
+        planes: &[&[f32]],
+        flats: &[&[f32]],
+        keep_prefix: bool,
+    ) -> (Vec<f32>, Option<Vec<f32>>) {
         let n = planes.len();
         let (c, d) = (self.channels, self.d);
         let rows = n * TOKENS;
@@ -1983,35 +2160,22 @@ impl EntityNet {
                 *xv += *pv;
             }
         }
-        // 3. Bloecke
-        let mut z = vec![0.0f32; rows * d];
-        let mut qkv = vec![0.0f32; rows * 3 * d];
-        let mut att = vec![0.0f32; rows * d];
-        let mut tmp = vec![0.0f32; rows * d];
+        // 3. Bloecke (g2-b45: mit `keep_prefix` vor dem letzten Block eine Kopie der Tokens)
         let ffn_hidden = self.blocks.iter().map(|b| b.ffn1.n_out).max().unwrap_or(0);
-        let mut hid = vec![0.0f32; rows * ffn_hidden];
-        for b in &self.blocks {
-            layer_norm(&x, rows, d, &b.ln1_g, &b.ln1_b, &mut z);
-            b.qkv.forward(&z, rows, &mut qkv, Act::None);
-            for s in 0..n {
-                let q = &qkv[s * TOKENS * 3 * d..(s + 1) * TOKENS * 3 * d];
-                let o = &mut att[s * TOKENS * d..(s + 1) * TOKENS * d];
-                for h in 0..self.heads {
-                    attention_head(q, d, h, self.dk, self.scale, o);
-                }
+        let mut scratch = BlockScratch::new(rows, d, ffn_hidden);
+        let mut prefix: Option<Vec<f32>> = None;
+        let last = self.blocks.len().saturating_sub(1);
+        for (bi, b) in self.blocks.iter().enumerate() {
+            if keep_prefix && bi == last {
+                prefix = Some(x.clone());
             }
-            b.out.forward(&att, rows, &mut tmp, Act::None);
-            x.iter_mut().zip(tmp.iter()).for_each(|(a, t)| *a += *t);
-            layer_norm(&x, rows, d, &b.ln2_g, &b.ln2_b, &mut z);
-            let fh = b.ffn1.n_out;
-            b.ffn1.forward(&z, rows, &mut hid[..rows * fh], Act::Relu);
-            b.ffn2.forward(&hid[..rows * fh], rows, &mut tmp, Act::None);
-            x.iter_mut().zip(tmp.iter()).for_each(|(a, t)| *a += *t);
+            self.block_forward(b, &mut x, n, &mut scratch);
         }
         // 4. Abschluss-LN, direkt in den Fusions-Eingang [n][36d + flat_hidden]
         let fh = self.flat0.n_out;
         let fin = TOKENS * d + fh;
-        layer_norm(&x, rows, d, &self.norm_g, &self.norm_b, &mut z);
+        let z = &mut scratch.z;
+        layer_norm(&x, rows, d, &self.norm_g, &self.norm_b, z);
         let mut flat_in = vec![0.0f32; n * self.flat_in];
         for (s, f) in flats.iter().enumerate() {
             let row = &mut flat_in[s * self.flat_in..(s + 1) * self.flat_in];
@@ -2027,7 +2191,7 @@ impl EntityNet {
             fusion_in[s * fin..s * fin + TOKENS * d].copy_from_slice(&z[s * TOKENS * d..(s + 1) * TOKENS * d]);
             fusion_in[s * fin + TOKENS * d..(s + 1) * fin].copy_from_slice(&fh_out[s * fh..(s + 1) * fh]);
         }
-        fusion_in
+        (fusion_in, prefix)
     }
 
     /// Margin-Kopf je Stichprobe: (`value`, Wertgroessen). `main_logits` [n][K] sind
@@ -2555,6 +2719,21 @@ mod tests {
         Head2 { l1: rand_linear(seed, k, hidden), l2: rand_linear(seed, hidden, n_out) }
     }
 
+    /// Zufaelliger Pre-LN-Block der Breite `d` (FFN 2 d); Ziehfolge wie frueher inline in
+    /// `synthetic_entity_net_with_flat`.
+    fn rand_block(s: &mut u64, d: usize) -> Block {
+        Block {
+            ln1_g: rand_vec(s, d, 0.1, 1.0),
+            ln1_b: rand_vec(s, d, 0.1, 0.0),
+            qkv: rand_linear(s, d, 3 * d),
+            out: rand_linear(s, d, d),
+            ln2_g: rand_vec(s, d, 0.1, 1.0),
+            ln2_b: rand_vec(s, d, 0.1, 0.0),
+            ffn1: rand_linear(s, d, 2 * d),
+            ffn2: rand_linear(s, 2 * d, d),
+        }
+    }
+
     /// Kleines synthetisches Entity-Netz (C=3, d=8, 2 Koepfe, 1 Block, flach 5,
     /// Policy 11, tanh-Wertkopf, opp_points-Kopf), ohne Modelldatei.
     fn synthetic_entity_net(seed: u64) -> EntityNet {
@@ -2567,16 +2746,7 @@ mod tests {
         let mut s = seed;
         let (c, d, heads, fh, hs, n_pol) = (3usize, 8usize, 2usize, 6usize, 7usize, 11usize);
         let dk = d / heads;
-        let block = Block {
-            ln1_g: rand_vec(&mut s, d, 0.1, 1.0),
-            ln1_b: rand_vec(&mut s, d, 0.1, 0.0),
-            qkv: rand_linear(&mut s, d, 3 * d),
-            out: rand_linear(&mut s, d, d),
-            ln2_g: rand_vec(&mut s, d, 0.1, 1.0),
-            ln2_b: rand_vec(&mut s, d, 0.1, 0.0),
-            ffn1: rand_linear(&mut s, d, 2 * d),
-            ffn2: rand_linear(&mut s, 2 * d, d),
-        };
+        let block = rand_block(&mut s, d);
         EntityNet {
             channels: c,
             d,
@@ -2708,7 +2878,8 @@ mod tests {
         let mut s = seed;
         let bw = TOKENS * single.d + single.flat0.n_out;
         let mut t = single.clone();
-        t.value_tower = Some(ValueTower { fusion0: rand_linear(&mut s, bw, vw), fusion3: rand_linear(&mut s, vw, vw) });
+        t.value_tower =
+            Some(ValueTower { fusion0: rand_linear(&mut s, bw, vw), fusion3: rand_linear(&mut s, vw, vw), block: None });
         t.value = rand_head2(&mut s, vw, 4, value_out);
         t.points = rand_head2(&mut s, bw, 4, 1);
         t.opp_points = None;
@@ -2826,6 +2997,213 @@ mod tests {
         let t = towers_from(&single, 0x70e5_0202, 5, 1);
         let actor = as_policy_only(synthetic_entity_net(0x70e5_0203));
         assert!(EntityNet::combine_actor_critic(actor, without_policy(t)).is_err());
+    }
+
+    // ── Wert-Block des Wert-Turms (g2-b45) ──────────────────────────────────
+
+    /// Einzelnetz mit ZWEI Rumpf-Bloecken (der Wert-Block liest dann Tokens nach einem echten
+    /// Block, nicht die Einbettung).
+    fn two_block_single(seed: u64, flat_in: usize) -> EntityNet {
+        let mut single = synthetic_entity_net_with_flat(seed, flat_in);
+        let mut s = seed ^ 0x5eed_b10c;
+        let d = single.d;
+        single.blocks.push(rand_block(&mut s, d));
+        single
+    }
+
+    fn rand_value_block(seed: u64, d: usize) -> ValueBlock {
+        let mut s = seed;
+        ValueBlock { block: rand_block(&mut s, d), norm_g: rand_vec(&mut s, d, 0.1, 1.0), norm_b: rand_vec(&mut s, d, 0.1, 0.0) }
+    }
+
+    /// Wert-Block gleich dem letzten Rumpf-Block samt gleicher Abschluss-Norm: alle Ausgaben
+    /// bitgleich zum Tuerme-Netz ohne Block (die Wert-Fusion liest dieselben Zahlen).
+    #[test]
+    fn towers_value_block_equal_to_last_block_is_bit_identical() {
+        let single = two_block_single(0x0b45_0001, 5);
+        let t = towers_from(&single, 0x0b45_0002, 5, 1);
+        let mut tb = t.clone();
+        tb.value_tower.as_mut().unwrap().block = Some(ValueBlock {
+            block: single.blocks.last().unwrap().clone(),
+            norm_g: single.norm_g.clone(),
+            norm_b: single.norm_b.clone(),
+        });
+        assert!(!t.describe().contains("wert_block"), "{}", t.describe());
+        assert!(tb.describe().contains("wert_block=ffn16"), "{}", tb.describe());
+        let (planes, flats) = towers_rows(0x0b45_0003, 4, 5, &[]);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let (a, b) = (t.forward(&pr, &fr), tb.forward(&pr, &fr));
+        for i in 0..4 {
+            assert_eq!(a[i].policy, b[i].policy, "Zeile {i}: Policy");
+            assert_eq!(a[i].value.to_bits(), b[i].value.to_bits(), "Zeile {i}: value");
+            assert_eq!(a[i].points.to_bits(), b[i].points.to_bits(), "Zeile {i}: points");
+        }
+    }
+
+    /// Abweichender Wert-Block: value (samt Margin, A1-Bloecke) gleich dem Tuerme-Netz, dessen
+    /// LETZTER Rumpf-Block und Abschluss-Norm durch den Wert-Block ersetzt sind; Policy und
+    /// points gleich dem Netz ohne Block. Alles bitgleich.
+    #[test]
+    fn towers_value_block_replaces_last_block_for_value_only() {
+        let flat_in = 150;
+        let single = two_block_single(0x0b45_0101, flat_in);
+        let k_bins = 5;
+        let mut t = towers_from(&single, 0x0b45_0102, 5, k_bins);
+        let mut s = 0x0b45_0103u64;
+        t.value_kind = ValueKind::Margin;
+        t.margin = Some(MarginHead {
+            k_values: vec![-2.0, -1.0, 0.0, 1.0, 2.0],
+            form: ValueHeadForm::Free,
+            block_form: ValueHeadForm::Free,
+            residual: 1.0,
+            leaf: MarginLeaf::Eu,
+            round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
+            moments: false,
+        });
+        let vb = rand_value_block(0x0b45_0104, single.d);
+        let mut tb = t.clone();
+        tb.value_tower.as_mut().unwrap().block = Some(vb.clone());
+        // Referenz: Rumpf-Ende durch den Wert-Block ersetzt, ohne Block.
+        let mut tref = t.clone();
+        *tref.blocks.last_mut().unwrap() = vb.block.clone();
+        tref.norm_g = vb.norm_g.clone();
+        tref.norm_b = vb.norm_b.clone();
+        let rounds = [1u32, 2, 3, 4, 5, 0];
+        let (planes, flats) = towers_rows(0x0b45_0105, rounds.len(), flat_in, &rounds);
+        let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
+        let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
+        let got = tb.forward(&pr, &fr);
+        let want_v = tref.forward(&pr, &fr);
+        let want_p = t.forward(&pr, &fr);
+        let mut value_moved = 0;
+        for i in 0..rounds.len() {
+            assert_eq!(got[i].value.to_bits(), want_v[i].value.to_bits(), "Zeile {i}: value");
+            assert_eq!(got[i].margin, want_v[i].margin, "Zeile {i}: Margin");
+            assert_eq!(got[i].policy, want_p[i].policy, "Zeile {i}: Policy");
+            assert_eq!(got[i].points.to_bits(), want_p[i].points.to_bits(), "Zeile {i}: points");
+            value_moved += usize::from(got[i].value.to_bits() != want_p[i].value.to_bits());
+        }
+        assert!(value_moved > 0, "Wert-Block ohne Wirkung auf value -- Test ohne Aussage");
+    }
+
+    /// Kleines exportiertes Tuerme-ONNX mit Wert-Block (tools/build_towers_value_block_test_onnx.py).
+    fn value_block_fixture() -> String {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("towers_value_block_mini.onnx");
+        assert!(
+            p.exists(),
+            "Fixture {} fehlt (Erzeuger: python -X utf8 tools/build_towers_value_block_test_onnx.py)",
+            p.display()
+        );
+        p.to_string_lossy().into_owned()
+    }
+
+    fn value_block_fixture_weights() -> (OnnxWeights, usize, usize) {
+        let path = value_block_fixture();
+        let proto = read_onnx_proto(&path).expect("Protobuf");
+        let w = OnnxWeights::from_proto_with_scope(&proto, &path, "").expect("Gewichte");
+        let c = w.in_out.get("towers.conv.embed.weight").expect("Einbettung").dims[0];
+        let flat = w.named.get("towers.flat_branch.0.weight").expect("Flach-Zweig").dims[1];
+        (w, c, flat)
+    }
+
+    /// Fixture laedt mit Wert-Block; jede unvollstaendige oder widerspruechliche Lage ist ein
+    /// harter Ladefehler.
+    #[test]
+    fn value_block_load_errors_are_hard() {
+        let (w, c, flat) = value_block_fixture_weights();
+        let net = EntityNet::from_weights(&w, TOWERS_PREFIX, c, flat, HeadSet::Towers).expect("Fixture laedt");
+        assert!(net.value_tower.as_ref().unwrap().block.is_some());
+        let load = |w: &OnnxWeights, hs: HeadSet| EntityNet::from_weights(w, TOWERS_PREFIX, c, flat, hs).err();
+        // Initializer ohne Kennung.
+        let mut w1 = value_block_fixture_weights().0;
+        w1.value_block = None;
+        assert!(load(&w1, HeadSet::Towers).expect("Fehler erwartet").contains("ohne Kennung"));
+        // Unbekannter Kennungswert.
+        let mut w2 = value_block_fixture_weights().0;
+        w2.value_block = Some("2".into());
+        assert!(load(&w2, HeadSet::Towers).expect("Fehler erwartet").contains("unbekannt"));
+        // Kennung ohne Initializer.
+        let mut w3 = value_block_fixture_weights().0;
+        w3.named.retain(|k, _| !k.starts_with("towers.value_conv_"));
+        assert!(load(&w3, HeadSet::Towers).expect("Fehler erwartet").contains("keine Initializer"));
+        // Block nur teilweise: je ein fehlender Teil (Norm des Blocks, Abschluss-Norm, FFN-Bias).
+        for missing in [
+            "towers.value_conv_block.norm2.weight",
+            "towers.value_conv_norm.bias",
+            "towers.value_conv_block.ffn.2.bias",
+        ] {
+            let mut wp = value_block_fixture_weights().0;
+            assert!(wp.named.remove(missing).is_some(), "{missing} nicht im Fixture");
+            assert!(load(&wp, HeadSet::Towers).is_some(), "{missing} fehlt, trotzdem geladen");
+        }
+        // Wert-Block ausserhalb des Tuerme-Pfads (value_fusion entfernt, damit die eigene
+        // Pruefung greift und nicht die der Wert-Fusion).
+        let mut w4 = value_block_fixture_weights().0;
+        w4.named.retain(|k, _| !k.starts_with("towers.value_fusion."));
+        assert!(load(&w4, HeadSet::All).expect("Fehler erwartet").contains("ausserhalb des Tuerme-Netzes"));
+    }
+
+    /// Fixture nativ gegen tract: Laden erzwungen nativ samt Lade-Selbstpruefung, dann policy,
+    /// value, value_p, value_eu und points auf 10 Zeilen (Runden 1..5) gegen tract. Gegenprobe:
+    /// dasselbe Netz OHNE Wert-Block weicht im value von tract ab (der Block wirkt).
+    #[test]
+    fn value_block_onnx_native_matches_tract() {
+        let path = value_block_fixture();
+        let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
+        let nat = net.native().expect("nativ");
+        let desc = nat.describe();
+        assert!(desc.starts_with("Tuerme[") && desc.contains("wert_block="), "{desc}");
+        let mut no_block = nat.clone();
+        no_block.value_tower.as_mut().unwrap().block = None;
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        let src = crate::features::NUM_PLANES_VALUES;
+        let mut seed = 0x0b45_0201u64;
+        let rows: Vec<Vec<f32>> = (0..10)
+            .map(|i| {
+                let mut r: Vec<f32> = (0..src + flat).map(|_| 0.5 + 0.5 * rnd(&mut seed)).collect();
+                r[src + MARGIN_FLAT_ROUND_INDEX] = (1 + i % 5) as f32 / MARGIN_FLAT_ROUND_SCALE;
+                r[src + MARGIN_FLAT_EGO_SCORE_INDEX] = 0.30;
+                r[src + MARGIN_FLAT_OPP_SCORE_INDEX] = 0.30 - (i as f32 - 5.0) / MARGIN_FLAT_SCORE_SCALE;
+                r
+            })
+            .collect();
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let (mut worst, mut worst_no_block, mut n_values) = (0.0f32, 0.0f32, 0usize);
+        for chunk in refs.chunks(5) {
+            let want = crate::net::tract_named_outputs_for_test(&path, chunk).expect("tract");
+            let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+            let got_nb = crate::net::native_outputs_for(&no_block, net.layout(), chunk).expect("nativ ohne Block");
+            let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).expect(n);
+            let fields: [(&str, Vec<f32>); 5] = [
+                ("policy", got.iter().flat_map(|o| o.policy.clone()).collect()),
+                ("value", got.iter().map(|o| o.value).collect()),
+                ("value_p", got.iter().map(|o| o.margin.unwrap().value_p).collect()),
+                ("value_eu", got.iter().map(|o| o.margin.unwrap().value_eu).collect()),
+                ("points", got.iter().map(|o| o.points).collect()),
+            ];
+            for (field, native) in fields {
+                let t = get(field);
+                assert_eq!(t.len(), native.len(), "{field}: Laenge");
+                for (a, b) in t.iter().zip(native.iter()) {
+                    assert!((a - b).abs() <= 1e-3, "{field}: tract {a} nativ {b}");
+                    worst = worst.max((a - b).abs());
+                    n_values += 1;
+                }
+            }
+            for (a, o) in get("value").iter().zip(got_nb.iter()) {
+                worst_no_block = worst_no_block.max((a - o.value).abs());
+            }
+        }
+        eprintln!(
+            "Wert-Block-Fixture: max. Abweichung nativ gegen tract {worst:.2e} ueber {n_values} Ausgabewerte \
+             (policy, value, value_p, value_eu, points; 10 Zeilen); ohne Block value bis {worst_no_block:.2e}"
+        );
+        assert!(worst_no_block > 1e-2, "Gegenprobe: ohne Wert-Block weicht value nur {worst_no_block} ab -- Block ohne Wirkung?");
+        eprintln!("{desc}");
     }
 
     // ── Parametrischer Wertkopf (g2-b51, par.5e) ────────────────────────────
@@ -3000,6 +3378,7 @@ mod tests {
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             value_head_param: meta.map(|s| s.to_string()),
             round_block_param: None,
+            value_block: None,
         }
     }
 
@@ -3156,14 +3535,12 @@ mod tests {
     /// Optionaler End-zu-End-Test an einem exportierten Mini-g2-b51-ONNX (Pfad in
     /// `TEST_B51_MINI_ONNX`): Laden erzwungen nativ, also MIT der Lade-Selbstpruefung gegen
     /// tract (net.rs `build_entity_native`, Toleranz ENTITY_NATIVE_SELFCHECK_TOL), und die
-    /// native Beschreibung nennt die Kopfform. Ohne Variable ohne Aussage.
+    /// native Beschreibung nennt die Kopfform. Ohne Variable bricht der Test laut ab
+    /// (2026-12-08: vorher stilles `return`, Regel 5 von tools/check_conventions.py).
     #[test]
-    #[ignore]
+    #[ignore = "braucht ein exportiertes Mini-ONNX (TEST_B51_MINI_ONNX)"]
     fn parametric_head_onnx_loads_native_with_selfcheck() {
-        let Ok(path) = std::env::var("TEST_B51_MINI_ONNX") else {
-            eprintln!("TEST_B51_MINI_ONNX nicht gesetzt -- uebersprungen");
-            return;
-        };
+        let path = std::env::var("TEST_B51_MINI_ONNX").expect("TEST_B51_MINI_ONNX nicht gesetzt");
         let want = std::env::var("TEST_B51_MINI_FORM").unwrap_or_else(|_| "logistic".into());
         let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
         let nat = net.native().expect("nativ");

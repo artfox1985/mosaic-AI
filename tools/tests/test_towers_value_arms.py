@@ -193,6 +193,63 @@ class ValueBlock(unittest.TestCase):
         self.assertTrue(any(k.startswith("value_conv_block.") for k in state))
         self.assertFalse(any(k.startswith("value_fusion.") for k in state))
 
+    def test_export_writes_value_block_metadata_only_with_block(self):
+        """tools/export_towers_onnx.py: Kennung `mosaic.value_block` = "1" genau bei Netzen mit
+        Wert-Block (native Inferenz verlangt Kennung und Initializer zusammen); Bestand ohne
+        Eintrag. Baut das Modell ueber `build_towers_model` wie der echte Export."""
+        import tempfile
+        import onnx
+        from export_towers_onnx import (VALUE_BLOCK_META_KEY, VALUE_BLOCK_META_VALUE, TowersExportWrapper,
+                                        build_towers_model, write_value_block_metadata)
+        for with_block in (True, False):
+            model, _hp = build_towers_model(fa._ckpt(_net(value_block=with_block).eval()), "test_b45")
+            self.assertEqual(model.has_value_block, with_block)
+            w = TowersExportWrapper(model).eval()
+            planes, flat = fa._inputs(model, b=2)
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "t.onnx"
+                torch.onnx.export(w, (planes, flat), str(path), input_names=["planes", "state"],
+                                  output_names=w.output_names(), opset_version=13, dynamo=False)
+                self.assertEqual(write_value_block_metadata(path, model), with_block)
+                proto = onnx.load(str(path))
+            meta = {p.key: p.value for p in proto.metadata_props}
+            # torch legt identische Initializer zusammen (hier: Block = Kopie des letzten Rumpf-Blocks)
+            # und gibt die uebrigen Namen ueber Identity-Knoten aus; die native Inferenz liest beide
+            # (entity_infer.rs `from_proto_with_scope`, Aliase).
+            names = [t.name for t in proto.graph.initializer]
+            names += [o for n in proto.graph.node if n.op_type == "Identity" for o in n.output]
+            inits = [n for n in names if n.startswith("towers.value_conv_")]
+            if with_block:
+                self.assertEqual(meta.get(VALUE_BLOCK_META_KEY), VALUE_BLOCK_META_VALUE)
+                self.assertTrue(inits)
+            else:
+                self.assertNotIn(VALUE_BLOCK_META_KEY, meta)
+                self.assertFalse(inits)
+
+    def test_a1_probe_loads_value_block(self):
+        """tools/probes/round_block_probe.py (A1): ein Stand mit Wert-Block wird mit Block gebaut,
+        seine Gewichte kommen aus dem Checkpoint, nur die Rundenbloecke sind neu, und die Sonde
+        liest den Ausgang der Wert-Fusion hinter dem Block."""
+        if str(REPO / "tools" / "probes") not in sys.path:
+            sys.path.insert(0, str(REPO / "tools" / "probes"))
+        from round_block_probe import build_probe_model, forward_features
+        net = _net(value_block=True).eval()
+        state = net.state_dict()
+        model, report = build_probe_model(fa._ckpt(net), seed=1)
+        self.assertTrue(model.has_value_block)
+        own = model.state_dict()
+        for k in state:
+            if k.startswith(("value_conv_block.", "value_conv_norm.")):
+                self.assertTrue(torch.equal(own[k], state[k]), k)
+        self.assertTrue(all(k.startswith("margin_round_heads.") or k == "margin_round_mode"
+                            for k in report["missing_keys"]), report["missing_keys"])
+        planes, flat = fa._inputs(model, b=3)
+        with torch.no_grad():
+            shared, _ = forward_features(model, planes, flat)
+            p_in, f_in = model.rescale_inputs(planes, flat)
+            want = model.value_fusion(model._base_and_value_input(p_in, f_in)[1])
+        self.assertTrue(torch.equal(shared, want))
+
     def test_checkpoint_round_trip(self):
         net = _net(value_block=True).eval()
         model, _ = build_model_from_checkpoint(fa._ckpt(net))
@@ -379,6 +436,183 @@ class TeacherForm(unittest.TestCase):
         self.assertTrue(bool((probs[4] == 0).all()))
         self.assertTrue(torch.equal(mu, torch.full((7,), 0.5)))
 
+    def test_next_round_player_switch(self):
+        """Perspektive am Rundenwechsel: M* und m_now stehen aus Sicht des Spielers am Zug. Sagt
+        der Lehrer am Folgezustand j den WAHREN Rest (M*_j - m_now_j) voraus, muss der
+        transportierte Rest an jeder Zeile i der wahre Rest M*_i - m_now_i sein, auch wenn an j
+        der andere Spieler am Zug ist."""
+        class _Ds:
+            # Partie 0: Spieler 0, 1, 0 | 1, 0 | 1 (Runde 2 und 3 beginnt Spieler 1), Endmargin
+            # Spieler 0 = +4; verbuchter Stand aus Sicht von Spieler 0: 0, 0, 1 | 2, 2 | 3.
+            # Partie 1: Spieler 0, 1 | 0, Endmargin Spieler 0 = -3; Stand 0, 0 | -1.
+            rounds = torch.tensor([1, 1, 1, 2, 2, 3, 1, 1, 2])
+            margin_eff_final = torch.tensor([4., -4., 4., -4., 4., -4., -3., 3., -3.])
+            margin_now = torch.tensor([0., 0., 1., -2., 2., -3., 0., 0., -1.])
+            game_index = torch.tensor([0, 0, 0, 0, 0, 0, 1, 1, 1])
+        ds = _Ds()
+        k0 = SMALL["margin_k_min"]
+        true_rest = (ds.margin_eff_final - ds.margin_now).long()
+        rows, ref = mft.teacher_reference(ds, "next_round")
+        self.assertEqual(rows.tolist(), [3, 5, 8])
+        table = torch.nn.functional.one_hot(true_rest[rows] - k0, K).half()
+        probs, _, valid = mft.form_teacher_for_batch(table, ref, 0.5, "cpu", k_min=k0)
+        self.assertEqual(valid.tolist(), [True, True, True, True, True, False, True, True, False])
+        for i in range(9):
+            if not bool(valid[i]):
+                continue
+            want = torch.nn.functional.one_hot(true_rest[i] - k0, K).float()
+            self.assertTrue(torch.equal(probs[i], want), (i, probs[i].argmax().item() + k0,
+                                                          int(true_rest[i])))
+
+    def test_shift_with_sign(self):
+        k0 = SMALL["margin_k_min"]
+        p = torch.zeros(2, K)
+        p[:, 1 - k0] = 0.7        # Wert +1
+        p[:, 4 - k0] = 0.3        # Wert +4
+        same = margin_dist.shift_teacher_probs(p, torch.tensor([2, 2]))
+        self.assertTrue(torch.equal(margin_dist.shift_teacher_probs(p, torch.tensor([2, 2]),
+                                                                    sign=torch.tensor([1, 1]), k_min=k0), same))
+        flip = margin_dist.shift_teacher_probs(p, torch.tensor([2, 0]), sign=torch.tensor([-1, -1]), k_min=k0)
+        self.assertAlmostEqual(float(flip[0, 1 - k0]), 0.7, places=6)   # -1 + 2
+        self.assertAlmostEqual(float(flip[0, -2 - k0]), 0.3, places=6)  # -4 + 2
+        self.assertAlmostEqual(float(flip[1, -1 - k0]), 0.7, places=6)
+        self.assertAlmostEqual(float(flip[1, -4 - k0]), 0.3, places=6)
+        with self.assertRaises(ValueError):
+            margin_dist.shift_teacher_probs(p, torch.tensor([0, 0]), sign=torch.tensor([1, 1]))
+        with self.assertRaises(ValueError):
+            margin_dist.shift_teacher_probs(p, torch.tensor([0, 0]), sign=torch.tensor([0, 1]), k_min=k0)
+
+    def test_stored_table_roundtrip_and_guards(self):
+        """Gespeichertes Feld: erster Lauf rechnet und legt ab, zweiter liest (ohne Lehrer-Rechnung),
+        anderer Schluessel = andere Datei, verdorbene Datei = harter Fehler, ohne store keine Datei."""
+        import os
+        import tempfile
+
+        class _Ds:
+            rounds = torch.tensor([1, 1, 2, 2, 3])
+            margin_eff_final = torch.tensor([3., -3., 3., -3., 3.])
+            margin_now = torch.tensor([0., 0., 1., -1., 2.])
+            game_index = torch.tensor([0, 0, 0, 0, 0])
+            window_cache_key_full = "f" * 32
+
+        calls = []
+
+        def fake_probs(teacher, dataset, rows, device, batch_size=4096, progress_every=0, output="main"):
+            calls.append(rows.clone())
+            return (torch.arange(rows.numel() * K, dtype=torch.float32).view(-1, K) / 100.0).half()
+
+        orig = mft.teacher_probs_for_rows
+        mft.teacher_probs_for_rows = fake_probs
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                ds = _Ds()
+                ds.cache_path_h5 = os.path.join(d, ".cache_abc.h5")
+                store = {"teacher_sha256": "0" * 64, "k_min": SMALL["margin_k_min"],
+                         "k_max": SMALL["margin_k_max"], "residual": True}
+                t1, frac1, info1 = mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                self.assertEqual(info1["status"], "gerechnet und gespeichert")
+                self.assertTrue(os.path.basename(info1["path"]).startswith(".teacher_form_"))
+                self.assertEqual(os.path.dirname(info1["path"]), os.path.abspath(d))
+                ref1 = ds.margin_form_teacher_ref.clone()
+                t2, frac2, info2 = mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                self.assertEqual(info2["status"], "geladen")
+                self.assertEqual(len(calls), 1)
+                self.assertTrue(torch.equal(t1, t2))
+                self.assertTrue(torch.equal(ref1, ds.margin_form_teacher_ref))
+                self.assertEqual(frac1, frac2)
+                # Anderer Lehrer -> anderer Schluessel, eigene Datei.
+                _, _, info3 = mft.attach_teacher_form(ds, None, "next_round", "cpu",
+                                                      store=dict(store, teacher_sha256="1" * 64))
+                self.assertNotEqual(info3["path"], info1["path"])
+                self.assertEqual(len(calls), 2)
+                # Verdorbene Datei unter dem richtigen Namen: harter Fehler, kein Ueberschreiben.
+                bad = torch.load(info1["path"], weights_only=True)
+                bad["rows"] = bad["rows"] + 1
+                torch.save(bad, info1["path"])
+                with self.assertRaises(ValueError):
+                    mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                # Ohne store: keine neue Datei.
+                before = sorted(os.listdir(d))
+                mft.attach_teacher_form(ds, None, "same", "cpu")
+                self.assertEqual(sorted(os.listdir(d)), before)
+                # Ohne Fenster-Schluessel mit store: Fehler.
+                ds2 = _Ds()
+                ds2.window_cache_key_full = None
+                ds2.cache_path_h5 = ds.cache_path_h5
+                with self.assertRaises(ValueError):
+                    mft.attach_teacher_form(ds2, None, "next_round", "cpu", store=store)
+        finally:
+            mft.teacher_probs_for_rows = orig
+
+    def test_table_material_depends_on_every_field(self):
+        base = dict(window_key_full="a" * 32, n_rows=10, teacher_sha256="b" * 64, source="next_round",
+                    k_min=-55, k_max=55, residual=True, env_fingerprint="MOSAIC_X=1",
+                    teacher_output="main")
+        d0 = mft.teacher_table_digest(mft.teacher_table_material(**base))
+        for key, other in (("window_key_full", "c" * 32), ("n_rows", 11), ("teacher_sha256", "d" * 64),
+                           ("source", "same"), ("k_min", -54), ("k_max", 54), ("residual", False),
+                           ("env_fingerprint", ""), ("teacher_output", "round_blocks")):
+            d1 = mft.teacher_table_digest(mft.teacher_table_material(**dict(base, **{key: other})))
+            self.assertNotEqual(d0, d1, key)
+
+    def _round_dataset(self, net):
+        """Datensatz-Attrappe mit get_batch: je Zeile Runde 1..5 im Flachvektor."""
+        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        planes, flat = fa._inputs(net, b=10, seed=5)
+        flat = flat.clone()
+        rounds = torch.tensor([1, 2, 3, 4, 5, 1, 2, 3, 4, 5])
+        flat[:, FLAT_ROUND_INDEX] = rounds.float() / FLAT_ROUND_SCALE
+
+        class _Ds:
+            bitpacked = False
+
+            def get_batch(self, idx):
+                return planes[idx], flat[idx]
+        return _Ds(), planes, flat, rounds
+
+    def _a1_teacher(self):
+        """Lehrer mit A1-Bloecken, Haupt- und Blockkoepfe absichtlich verschieden."""
+        net = _net(seed=9, margin_round_blocks="leaf")
+        g = torch.Generator().manual_seed(41)
+        with torch.no_grad():
+            for i, blk in enumerate(net.margin_round_heads):
+                for p in blk.parameters():
+                    p.add_(torch.randn(p.shape, generator=g) * (0.5 + i))
+        return net.eval()
+
+    def test_output_main_is_margin_logits_and_round_blocks_is_block_of_row_round(self):
+        net = self._a1_teacher()
+        ds, planes, flat, rounds = self._round_dataset(net)
+        rows = torch.arange(10)
+        with torch.no_grad():
+            heads = named_outputs(net, net(planes, flat))
+        main = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4)
+        dflt = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4, output="main")
+        self.assertTrue(torch.equal(main, dflt))
+        self.assertTrue(torch.equal(main, torch.softmax(heads["margin_logits"].float(), -1).half()))
+        blk = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4, output="round_blocks")
+        rl = torch.softmax(heads["margin_round_logits"].float(), -1).half()
+        for i in range(10):
+            r = int(rounds[i])
+            want = main[i] if r == 5 else rl[i, r - 1]
+            self.assertTrue(torch.equal(blk[i], want), (i, r))
+            if r < 5:
+                self.assertFalse(torch.allclose(blk[i].float(), main[i].float(), atol=1e-3), (i, r))
+                other = rl[i, r % 4]  # Block einer anderen Runde
+                self.assertFalse(torch.allclose(blk[i].float(), other.float(), atol=1e-3), (i, r))
+
+    def test_round_blocks_without_blocks_aborts(self):
+        net = _net().eval()
+        self.assertIsNone(mft.check_teacher_output(net, "main"))
+        self.assertIsNotNone(mft.check_teacher_output(net, "round_blocks"))
+        self.assertIsNotNone(mft.check_teacher_output(net, "leaf"))
+        self.assertIsNone(mft.check_teacher_output(self._a1_teacher(), "round_blocks"))
+        ds, *_ = self._round_dataset(net)
+        with self.assertRaises(ValueError):
+            mft.teacher_probs_for_rows(net, ds, torch.arange(3), "cpu", output="round_blocks")
+        with self.assertRaises(ValueError):
+            mft.attach_teacher_form(ds, net, "same", "cpu", output="bogus")
+
     def test_teacher_compatibility(self):
         net = _net()
         self.assertIsNone(mft.check_teacher_compatible(net, SMALL["margin_k_min"], SMALL["margin_k_max"], True))
@@ -487,6 +721,10 @@ class TrainChecks(unittest.TestCase):
         self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "next_round", "margin", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", None, "same", "margin", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 1.5, "same", "margin", lam, None))
+        # Lehrer-Ausgang: Default main; round_blocks nur mit Lehrer; unbekannt = Fehler.
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "next_round", "margin", lam, None, "round_blocks"))
+        self.assertIsNotNone(e(None, None, "same", "margin", None, None, "round_blocks"))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "leaf"))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "wdl", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, (1.0,) * 5))

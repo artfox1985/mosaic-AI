@@ -145,6 +145,21 @@ tools/round_block_forms.py). Zwei unabhaengige Optionen, Default jeweils der Bes
   Aufruf g2-b57 (weiches Ziel auf g2-b52, Breiten aus dem Rezept):
     ... --checkpoint models/alphazero_g2-b52s1_<stand>.pth \\
         --recipe models/entity_g2_b52.recipe.json --recipe-class phase2_b52 --block-target soft_form ...
+
+ARM g2-b62 (evaluations/PREREG_entity_round_result_heads.md par.3, par.7): `--block-target
+teacher_next_round` mit `--block-form-teacher <Checkpoint>` und `--block-form-teacher-mu <mu>`
+(beide Pflicht, kein Default; Lehrer und mu sind Nutzer-Entscheide, par.6). Form-Ziel des Blocks
+r = mu * Form(echtes Ende) + (1 - mu) * Form(Lehrer am ersten Zustand der Runde r+1), Quelle
+`next_round` von g2-b49 (engine/py/margin_form_teacher.py: Verschiebung um das verbuchte
+Rundenergebnis, Spiegelung am Spielerwechsel). `--block-form-teacher-output main` (Default):
+der Lehrer liefert `margin_logits`, bei einem A1-Stand also den Hauptkopf; `round_blocks`:
+`margin_leaf_logits` wie im Spiel am Blatt, also an der Zeile j (erster Zustand der Runde r+1)
+der Block der Runde r+1, beim Uebergang R4 nach R5 der Hauptkopf (R5 hat keinen Block); ohne
+A1-Bloecke im Lehrer Abbruch. Die Lehrer-Tabelle liegt neben dem Cache des
+Trainings-Monolithen (`.teacher_form_<hash16>.pt`) und wird beim naechsten Lauf gelesen. Lehrer,
+SHA256, mu und die Anteile stehen im Artefakt und im Checkpoint unter
+`block_form.block_form_teacher`. Val-Auswahl und Bericht lesen den Brier, kein Lehrer noetig.
+mu = 1 ist das harte Ziel (Test). Ohne die Schalter unveraendert.
 """
 from __future__ import annotations
 
@@ -395,7 +410,11 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
 
     par.10 (weiches Form-Ziel der Bloecke): traegt `cache` den Schluessel "block_form_sigma" [M]
     (Breite je Cache-Zeile aus ihrer Runde, `round_block_forms.block_form_sigma_rows`), geht sie
-    als `form_sigma` in `margin_round_block_loss`; ohne den Schluessel der Bestandsaufruf."""
+    als `form_sigma` in `margin_round_block_loss`; ohne den Schluessel der Bestandsaufruf.
+
+    g2-b62 (Lehrer am Start der Folgerunde): traegt `cache` den Schluessel "block_form_teacher"
+    (`round_block_forms.block_teacher_cache_entry`), geht die Lehrer-Verteilung der Batch-Zeilen
+    als `form_teacher` in `margin_round_block_loss`. Schliesst "block_form_sigma" aus."""
     import torch
     from margin_dist import margin_dist_loss, margin_round_block_loss
     k_min = int(model.margin_k_range[0].item())
@@ -404,6 +423,11 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
     params = block_parameters(model)
     main_params = main_head_parameters(model) if main_optimizer is not None else None
     block_sigma = cache.get("block_form_sigma")
+    block_teacher = cache.get("block_form_teacher")
+    if block_teacher is not None and block_sigma is not None:
+        raise ValueError("block_form_teacher und block_form_sigma schliessen sich aus")
+    if block_teacher is not None:
+        from round_block_forms import block_teacher_for_rows
     perm = torch.randperm(n_rows, generator=generator)
     n_batches = n_rows // batch_size
     loss_sum, w_sum, steps, empty = 0.0, 0.0, 0, 0
@@ -435,7 +459,12 @@ def train_blocks_epoch(model, optimizer, cache, rw_cache, n_rows, batch_size, ge
         if pos.numel():
             feats = cache["feats"][pos].to(device).float()
             rl = round_logits_of(model, feats)
-            if block_sigma is None:
+            if block_teacher is not None:
+                l_r, w_r = margin_round_block_loss(
+                    rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
+                    resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos],
+                    form_teacher=block_teacher_for_rows(block_teacher, pos, device))
+            elif block_sigma is None:
                 l_r, w_r = margin_round_block_loss(
                     rl, cache["m_eff"][pos], cache["m_now"][pos], cache["outcome"][pos], k_min, k_max,
                     resid, cache["rounds"][pos], rw=rw_cache[pos], side_mix=cache["side_mix"][pos])
@@ -542,16 +571,24 @@ def check_half_metrics(rows, n_files, idx, k=None, rounds=None, sides=("block", 
 
 
 def block_form_record(block_head: str = "free", block_target: str = "hard", sigmas=None,
-                      sigma_source=None) -> dict:
+                      sigma_source=None, teacher: dict | None = None) -> dict:
     """par.10: Form der Bloecke fuer Artefakt und Checkpoint. Massgeblich fuer Laden und Export
     ist der Puffer im state_dict (`round_block_forms.round_block_param_from_state`); dieses Feld
-    haelt zusaetzlich das Ziel fest, das im Netz nicht steht."""
-    return {"block_head": block_head, "block_target": block_target,
-            "block_form_sigma_by_round": (None if sigmas is None else [float(s) for s in sigmas]),
-            "block_form_sigma_source": sigma_source,
-            "target": "Rest-Margin bis Partie-Ende M* - m_now (margin_eff_final), nicht das "
-                      "Rundenergebnis",
-            "tool": "tools/round_block_forms.py"}
+    haelt zusaetzlich das Ziel fest, das im Netz nicht steht.
+    g2-b62: `teacher` (Lehrer-Checkpoint, SHA256, mu, Quelle, ...) nur bei
+    --block-target teacher_next_round; ohne ihn ist der Datensatz der bisherige."""
+    rec = {"block_head": block_head, "block_target": block_target,
+           "block_form_sigma_by_round": (None if sigmas is None else [float(s) for s in sigmas]),
+           "block_form_sigma_source": sigma_source,
+           "target": "Rest-Margin bis Partie-Ende M* - m_now (margin_eff_final), nicht das "
+                     "Rundenergebnis",
+           "tool": "tools/round_block_forms.py"}
+    if teacher is not None:
+        rec["block_form_teacher"] = dict(teacher)
+        rec["target"] = ("Rest-Margin bis Partie-Ende M* - m_now; Form-Ziel mu * Form(echtes Ende) "
+                         "+ (1 - mu) * Form(Lehrer am ersten Zustand der Runde r+1, um das "
+                         "verbuchte Rundenergebnis verschoben, am Spielerwechsel gespiegelt)")
+    return rec
 
 
 def save_posttrained_checkpoint(ckpt: dict, model, args, tracker, seed: int,
@@ -797,7 +834,8 @@ def main() -> int:
     # round_block_forms importiert auf Modulebene nichts aus dem Projekt (neural_net erst nach der
     # Umgebung, siehe unten).
     from round_block_forms import (BLOCK_HEAD_CHOICES, BLOCK_TARGET_CHOICES, BLOCK_TARGET_SOFT_FORM,
-                                   block_sigmas_from_recipe, parse_block_sigmas)
+                                   BLOCK_TARGET_TEACHER_NEXT_ROUND, block_sigmas_from_recipe,
+                                   check_block_teacher_mu, parse_block_sigmas)
     ap.add_argument("--block-lr", type=float, default=None,
                     help="Lernrate der Bloecke ausdruecklich (Default: lr des Rezepts, das dann zum "
                          "Manifest passen muss)")
@@ -806,7 +844,19 @@ def main() -> int:
                          "logistic2 = parametrischer Kopf wie der Hauptkopf von g2-b51")
     ap.add_argument("--block-target", default="hard", choices=list(BLOCK_TARGET_CHOICES),
                     help="par.10: Form-Ziel der Bloecke; hard = Bestand, soft_form = weiches Form-Ziel "
-                         "wie g2-b47/g2-b52 mit der Breite der Runde des Blocks")
+                         "wie g2-b47/g2-b52 mit der Breite der Runde des Blocks; teacher_next_round = "
+                         "g2-b62 (PREREG_entity_round_result_heads.md par.3), braucht "
+                         "--block-form-teacher und --block-form-teacher-mu")
+    ap.add_argument("--block-form-teacher", default=None,
+                    help="g2-b62: Lehrer-Checkpoint (Pfad zur .pth); seine Margin-Verteilung "
+                         "(margin_logits = Hauptkopf) am ersten Zustand der Folgerunde")
+    ap.add_argument("--block-form-teacher-mu", type=float, default=None,
+                    help="g2-b62: Anteil des echten Endes im Form-Ziel, [0, 1]; kein Default "
+                         "(Nutzer-Entscheid); 1 = hartes Ziel")
+    ap.add_argument("--block-form-teacher-output", default="main", choices=["main", "round_blocks"],
+                    help="g2-b62: Lehrer-Ausgang; main = Hauptkopf margin_logits (Default), "
+                         "round_blocks = margin_leaf_logits wie im Spiel am Blatt (Block der Runde "
+                         "der Tabellenzeile, R5 Hauptkopf); verlangt einen Lehrer mit A1-Bloecken")
     ap.add_argument("--block-form-sigma-by-round", default=None,
                     help="par.10: vier Breiten 's1,s2,s3,s4' (Punkte, R1-R4) fuer --block-target "
                          "soft_form; ohne Angabe die ersten vier Werte von margin_form_sigma_by_round "
@@ -834,6 +884,21 @@ def main() -> int:
                              "--block-form-sigma-by-round noch margin_form_sigma_by_round im Rezept")
     elif args.block_form_sigma_by_round is not None:
         raise SystemExit("ABBRUCH: --block-form-sigma-by-round gilt nur mit --block-target soft_form")
+    teacher_mu = None
+    if args.block_target == BLOCK_TARGET_TEACHER_NEXT_ROUND:
+        if not args.block_form_teacher or args.block_form_teacher_mu is None:
+            raise SystemExit("ABBRUCH: --block-target teacher_next_round braucht --block-form-teacher "
+                             "und --block-form-teacher-mu")
+        try:
+            teacher_mu = check_block_teacher_mu(args.block_form_teacher_mu)
+        except ValueError as e:
+            raise SystemExit(f"ABBRUCH: {e}")
+        if not Path(args.block_form_teacher).is_file():
+            raise SystemExit(f"ABBRUCH: Lehrer-Checkpoint fehlt: {args.block_form_teacher}")
+    elif (args.block_form_teacher is not None or args.block_form_teacher_mu is not None
+          or args.block_form_teacher_output != "main"):
+        raise SystemExit("ABBRUCH: --block-form-teacher/--block-form-teacher-mu/"
+                         "--block-form-teacher-output gelten nur mit --block-target teacher_next_round")
     block_form = block_form_record(args.block_head, args.block_target, block_sigmas, sigma_source)
 
     t0, c0 = time.monotonic(), time.process_time()
@@ -922,6 +987,65 @@ def main() -> int:
         # par.10: Breite je Cache-Zeile aus ihrer Runde; ohne soft_form kein Schluessel (Bestand).
         from round_block_forms import block_form_sigma_rows
         cache["block_form_sigma"] = block_form_sigma_rows(cache["rounds"], block_sigmas)
+    if teacher_mu is not None:
+        # g2-b62: Lehrer-Verteilung am ersten Zustand der Folgerunde (Quelle next_round von
+        # g2-b49), Tabelle neben dem Cache des Trainings-Monolithen gespeichert bzw. von dort
+        # gelesen (margin_form_teacher.attach_teacher_form mit store).
+        from margin_form_teacher import (attach_teacher_form, check_teacher_compatible,
+                                         check_teacher_output, file_sha256)
+        from round_block_forms import (block_teacher_cache_entry,
+                                       build_model_from_checkpoint_with_round_blocks)
+        t_k_min = int(model.margin_k_range[0].item())
+        t_k_max = int(model.margin_k_range[-1].item())
+        t_resid = bool(int(model.margin_residual.item()))
+        t_ckpt = torch.load(args.block_form_teacher, map_location="cpu", weights_only=False)
+        with torch.random.fork_rng(devices=[]):  # Modellbau zieht Zufallszahlen; global unberuehrt
+            teacher, _ = build_model_from_checkpoint_with_round_blocks(t_ckpt)
+        t_out = args.block_form_teacher_output
+        t_err = check_teacher_compatible(teacher, t_k_min, t_k_max, t_resid)
+        if t_err is None:
+            t_err = check_teacher_output(teacher, t_out)  # round_blocks ohne Bloecke: Abbruch
+        if t_err is None and int(teacher.input_size) != int(ds.input_size):
+            t_err = f"Eingangsbreite {teacher.input_size}, Datensatz {ds.input_size}"
+        if t_err is not None:
+            raise SystemExit(f"ABBRUCH: --block-form-teacher {args.block_form_teacher}: {t_err}")
+        teacher.to(device)
+        t_sha = file_sha256(args.block_form_teacher)
+        t_t0 = time.monotonic()
+        t_table, t_frac, t_info = attach_teacher_form(
+            ds, teacher, "next_round", device, batch_size=args.feature_batch, progress_every=100,
+            store={"teacher_sha256": t_sha, "k_min": t_k_min, "k_max": t_k_max, "residual": t_resid},
+            output=t_out)
+        t_ref = ds.margin_form_teacher_ref
+        # Der Verweis gehoert in den Sonden-Cache, nicht ins Batch-Tupel des Datensatzes.
+        ds.margin_form_teacher_ref = None
+        del teacher, t_ckpt
+        t_ref_cache = t_ref[cache_rows]
+        cache["block_form_teacher"] = block_teacher_cache_entry(t_table, t_ref_cache, teacher_mu, t_k_min)
+        t_block_frac = float((t_ref_cache[:, 0] >= 0).float().mean().item()) if cache_rows.numel() else 0.0
+        t_flip_frac = (float(((t_ref_cache[:, 0] >= 0) & (t_ref_cache[:, 2] < 0)).float().mean().item())
+                       if cache_rows.numel() else 0.0)
+        block_form = block_form_record(args.block_head, args.block_target, block_sigmas, sigma_source,
+                                       teacher={"checkpoint": rel(args.block_form_teacher),
+                                                "sha256": t_sha, "mu": teacher_mu,
+                                                "source": "next_round",
+                                                "teacher_output": t_out,
+                                                "teacher_output_head": (
+                                                    "margin_logits (Hauptkopf)" if t_out == "main"
+                                                    else "margin_leaf_logits (Block der Runde der "
+                                                         "Tabellenzeile R1-R4, R5 Hauptkopf)"),
+                                                "table_file": os.path.basename(t_info["path"]),
+                                                "table_key": t_info["key"],
+                                                "table_status": t_info["status"],
+                                                "table_rows": int(t_table.shape[0]),
+                                                "frac_train_rows_with_source": t_frac,
+                                                "frac_block_rows_with_source": t_block_frac,
+                                                "frac_block_rows_player_switch": t_flip_frac,
+                                                "seconds": round(time.monotonic() - t_t0, 1)})
+        print(f"   g2-b62: Lehrer {rel(args.block_form_teacher)} (Ausgang {t_out}), mu {teacher_mu:g}; Tabelle "
+              f"{t_info['status']} ({os.path.basename(t_info['path'])}, {t_table.shape[0]:,} Zeilen); "
+              f"Blockzeilen mit Quelle {t_block_frac:.4f}, davon mit Spielerwechsel (Anteil an allen "
+              f"Blockzeilen) {t_flip_frac:.4f}", flush=True)
 
     # ---- Val ---- (Cache ueber den Fenster-Schluessel; fehlt er, Abbruch statt seriellem Neubau,
     # Bauform checkpoint_val_eval.py)

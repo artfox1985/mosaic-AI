@@ -59,6 +59,10 @@ EXPORT_PREFIX = "towers"
 # engine/src/entity_infer.rs `VALUE_HEAD_PARAM_META_KEY` / `value_head_form`. Der Puffer
 # `value_head.3.param_mode` erreicht das ONNX nicht (im Graphen ungenutzt).
 VALUE_HEAD_PARAM_META_KEY = "mosaic.value_head_param"
+# g2-b45 (par.5c): Kennung des eigenen Rumpf-Blocks des Wert-Turms; Lesestelle
+# engine/src/entity_infer.rs `VALUE_BLOCK_META_KEY` / `VALUE_BLOCK_META_VALUE`.
+VALUE_BLOCK_META_KEY = "mosaic.value_block"
+VALUE_BLOCK_META_VALUE = "1"
 # par.10 (PREREG_entity_shared_base_towers.md, g2-b55/g2-b56): Kennung der Form der A1-Rundenbloecke
 # (`round_block_forms.ROUND_BLOCK_PARAM_META_KEY`); Lesestelle engine/src/entity_infer.rs
 # `ROUND_BLOCK_PARAM_META_KEY` / `round_block_form`. Geschrieben NUR bei parametrischen Bloecken.
@@ -104,6 +108,19 @@ def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
         return False
     _add_metadata_entry(onnx_path, VALUE_HEAD_PARAM_META_KEY, mode)
     print(f"   metadata_props {VALUE_HEAD_PARAM_META_KEY}={mode} geschrieben (g2-b51)", flush=True)
+    return True
+
+
+def write_value_block_metadata(onnx_path: Path, model) -> bool:
+    """g2-b45 (par.5c): Eintrag `mosaic.value_block` = "1", NUR bei einem Netz mit eigenem
+    Rumpf-Block des Wert-Turms (`model.has_value_block`). Ohne Block NICHTS (Bestands-ONNX bleiben
+    byte-gleich). Die native Inferenz verlangt Kennung und Initializer `towers.value_conv_*`
+    zusammen (engine/src/entity_infer.rs `VALUE_BLOCK_META_KEY`). Gibt zurueck, ob geschrieben
+    wurde."""
+    if not getattr(model, "has_value_block", False):
+        return False
+    _add_metadata_entry(onnx_path, VALUE_BLOCK_META_KEY, VALUE_BLOCK_META_VALUE)
+    print(f"   metadata_props {VALUE_BLOCK_META_KEY}={VALUE_BLOCK_META_VALUE} geschrieben (g2-b45)", flush=True)
     return True
 
 
@@ -225,6 +242,7 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
                            opset)
     head_param_written = write_value_head_param_metadata(out, model)
     block_param_written = write_round_block_param_metadata(out, model)
+    value_block_written = write_value_block_metadata(out, model)
     print(f"   (Bauform towers, g2-b35: Initializer unter '{EXPORT_PREFIX}.*', Inferenz nur tract)",
           flush=True)
     sources = {
@@ -245,6 +263,10 @@ def export(version: str, opset: int = 13, allow_partial_load: bool = False,
         sources["value_head_param"] = str(model.value_head_param)
     if block_param_written:  # nur par.10, die Herkunftsdatei des Bestands bleibt gleich
         sources["round_block_param"] = str(model.round_block_param)
+    if value_block_written:  # nur g2-b45, die Herkunftsdatei des Bestands bleibt gleich
+        sources["value_block"] = ("eigener Rumpf-Block des Wert-Turms (value_conv_block + value_conv_norm, "
+                                  "liest die Tokens vor dem letzten Rumpf-Block), Kennung "
+                                  f"{VALUE_BLOCK_META_KEY}={VALUE_BLOCK_META_VALUE}")
     side = out.with_name(out.name + ".sources.json")
     side.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Herkunft: {side}", flush=True)

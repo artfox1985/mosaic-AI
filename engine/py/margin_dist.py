@@ -84,16 +84,31 @@ def teacher_form_target(idx, side_mask, teacher_probs, mu, valid):
         return torch.where(ok, mixed, onehot)
 
 
-def shift_teacher_probs(probs, shift):
+def shift_teacher_probs(probs, shift, sign=None, k_min=None):
     """g2-b49 Quelle `b`: Verteilung [N, K] um `shift` [N] ganze Bereiche nach oben schieben
     (Rest-Margin des Folgezustands plus die bis dahin verbuchte Margin = Rest-Margin des
     Zustands). Was ueber den Rand faellt, sammelt sich im Randbereich (Raender offen wie die
-    Zielbereiche). shift = 0 laesst die Zeile unveraendert."""
+    Zielbereiche). shift = 0 laesst die Zeile unveraendert.
+
+    `sign` [N] (+1/-1) oder None: Perspektivwechsel. Ist am Folgezustand der andere Spieler am
+    Zug, steht die Lehrer-Verteilung aus SEINER Sicht; Bereich j (Wert v = k_min + j) geht dann
+    nach -v + shift. Allgemein: Ziel-Wert = sign * v + shift, Ziel-Bereich = Ziel-Wert - k_min
+    (bei sign = +1 also j + shift wie ohne `sign`). Mit `sign` ist `k_min` Pflicht. None =
+    Rechenweg ohne Spiegelung, unveraendert."""
     probs = probs.float()
     n, k = probs.shape
     s = torch.as_tensor(shift).reshape(-1, 1).to(probs.device).long()
     j = torch.arange(k, device=probs.device).view(1, -1)
-    dest = (j + s).clamp(0, k - 1)
+    if sign is None:
+        dest = (j + s).clamp(0, k - 1)
+    else:
+        if k_min is None:
+            raise ValueError("shift_teacher_probs: sign braucht k_min")
+        sg = torch.as_tensor(sign).reshape(-1, 1).to(probs.device).long()
+        if bool(((sg != 1) & (sg != -1)).any()):
+            raise ValueError("shift_teacher_probs: sign nur +1 oder -1")
+        km = int(k_min)
+        dest = (sg * (j + km) + s - km).clamp(0, k - 1)
     out = torch.zeros_like(probs)
     out.scatter_add_(1, dest, probs)
     return out

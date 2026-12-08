@@ -18,17 +18,28 @@
 # A1 liest den Trainings-Monolithen und rechnet auf -Device (Default cuda wie g2-b41); neben einem GPU-Training
 # teilt es sich die GPU. Start im Terminal-Tab, ohne Pipe und ohne Umleitung:
 #   & .\tools\chains\entity_g2_towers_a1.ps1 -Source g2-b38s1_ep2 -Version g2-b53s1 -Recipe models/entity_g2_b35.recipe.json -RecipeClass phase2_w128 -Seed 1
+# g2-b62 (Lehrer am Start der Folgerunde, PREREG_entity_round_result_heads.md par.3): zusaetzlich
+#   -BlockTarget teacher_next_round -BlockFormTeacher <Lehrer-Version> -BlockFormTeacherMu <mu>; -Version darf dann
+#   den Zusatz _muNNN tragen (muss zu mu passen). -BlockFormTeacherOutput round_blocks nimmt die Rundenbloecke des
+#   Lehrers (Lehrer mit A1), Default main = Hauptkopf. Ohne diese Schalter ist die Kette unveraendert.
 # -DryRun prueft die Vorbedingungen und druckt nur die Befehle.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+[a-z]?s[12](_[A-Za-z0-9]+)*$')][string]$Source,
-    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12]$')][string]$Version,
+    # Optionaler Zusatz _muNNN nur fuer --block-target teacher_next_round (g2-b62, mu-Sweep wie g2-b49).
+    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12](_mu[0-9]{3})?$')][string]$Version,
     [Parameter(Mandatory = $true)][string]$Recipe,
     [Parameter(Mandatory = $true)][string]$RecipeClass,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     # Form der Rundenbloecke (par.10): parametrischer Kopf je Block bzw. weiches Form-Ziel je Block.
     [ValidateSet("free", "logistic", "logistic2")][string]$BlockHead = "free",
-    [ValidateSet("hard", "soft_form")][string]$BlockTarget = "hard",
+    [ValidateSet("hard", "soft_form", "teacher_next_round")][string]$BlockTarget = "hard",
+    # g2-b62 (PREREG_entity_round_result_heads.md par.3): Lehrer-Version (models/alphazero_<Lehrer>.pth) und mu,
+    # beide Pflicht mit -BlockTarget teacher_next_round und sonst verboten; kein Default (Nutzer-Entscheid par.6).
+    [string]$BlockFormTeacher = "",
+    [double]$BlockFormTeacherMu = -1.0,
+    # Lehrer-Ausgang: main = Hauptkopf (Default), round_blocks = Rundenbloecke wie im Spiel am Blatt (Lehrer mit A1).
+    [ValidateSet("main", "round_blocks")][string]$BlockFormTeacherOutput = "main",
     # Lernrate der Bloecke ausdruecklich; noetig, wenn die Phase 2 mit einer ueberschriebenen Lernrate lief
     # (g2-b51, g2-b52: Rezept 5e-05, Manifest 1,5e-05). 0 = Lernrate des Rezepts.
     [double]$BlockLr = 0.0,
@@ -45,7 +56,21 @@ function Format-Cmd([string[]]$pyArgs) { return "python " + ($pyArgs -join " ") 
 function ConvertTo-RepoPath([string]$p) { return (($p -replace '\\', '/') -replace '^\./', '') }
 
 # ---- (1) Vorbedingungen ----
-if (-not ($Version -match "s$($Seed)$")) { throw "-Version $Version passt nicht zu -Seed $Seed" }
+if (-not ($Version -match "s$($Seed)(_mu[0-9]{3})?$")) { throw "-Version $Version passt nicht zu -Seed $Seed" }
+$teacherCkpt = ""
+if ($BlockTarget -eq "teacher_next_round") {
+    if (-not $BlockFormTeacher) { throw "-BlockTarget teacher_next_round braucht -BlockFormTeacher" }
+    if ($BlockFormTeacherMu -lt 0.0 -or $BlockFormTeacherMu -gt 1.0) { throw "-BlockTarget teacher_next_round braucht -BlockFormTeacherMu in [0, 1]" }
+    $teacherCkpt = "models/alphazero_$BlockFormTeacher.pth"
+    if (-not (Test-Path $teacherCkpt)) { throw "fehlt: $teacherCkpt" }
+    if ($Version -match "_mu([0-9]{3})$") {
+        $muTag = "{0:D3}" -f [int][math]::Round($BlockFormTeacherMu * 100)
+        if ($Matches[1] -ne $muTag) { throw "-Version $Version traegt mu $($Matches[1]), -BlockFormTeacherMu ergibt $muTag" }
+    }
+} else {
+    if ($BlockFormTeacher -or $BlockFormTeacherMu -ge 0.0 -or $BlockFormTeacherOutput -ne "main") { throw "-BlockFormTeacher/-BlockFormTeacherMu/-BlockFormTeacherOutput gelten nur mit -BlockTarget teacher_next_round" }
+    if ($Version -match "_mu[0-9]{3}$") { throw "-Version $($Version): Zusatz _muNNN nur mit -BlockTarget teacher_next_round" }
+}
 $ckpt = "models/alphazero_$Source.pth"
 $target = "models/alphazero_$Version.pth"
 $a1Out = "evaluations/artifacts/round_block_posttrain_$Version.json"
@@ -88,6 +113,11 @@ $a1Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoi
             "--save-version", $Version, "--device", $Device)
 if ($BlockHead -ne "free") { $a1Args += @("--block-head", $BlockHead) }
 if ($BlockTarget -ne "hard") { $a1Args += @("--block-target", $BlockTarget) }
+if ($teacherCkpt) {
+    $a1Args += @("--block-form-teacher", $teacherCkpt, "--block-form-teacher-mu",
+                 $BlockFormTeacherMu.ToString([cultureinfo]::InvariantCulture))
+    if ($BlockFormTeacherOutput -ne "main") { $a1Args += @("--block-form-teacher-output", $BlockFormTeacherOutput) }
+}
 if ($BlockLr -gt 0.0) { $a1Args += @("--block-lr", $BlockLr.ToString([cultureinfo]::InvariantCulture)) }
 if ($DryRun) {
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
