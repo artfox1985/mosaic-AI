@@ -129,6 +129,13 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
         conv_layers = hp["entity_layers"]
         model = MosaicEntityNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
+        # Rundenkopf-Derivate am gemeinsamen Netz (PREREG_entity_round_result_heads.md par.10):
+        # parametrische Rundenbloecke aus den Puffern `margin_round_heads.<r>.3.param_mode`; bei
+        # freien Bloecken (Bestand) bleibt das Modell unveraendert und der Export byte-gleich.
+        try:
+            _round_block_forms().apply_round_block_form_from_state(model, state)
+        except ValueError as e:
+            raise PartialLoadError(f"Export {version}: {e}") from e
         load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
         model.eval()
         version = _apply_margin_moments(model, version, margin_moments)
@@ -205,6 +212,38 @@ def write_input_rescale_metadata(onnx_path: Path, model) -> bool:
     return True
 
 
+def _round_block_forms():
+    """`tools/round_block_forms.py` (Blockformen der Rundenbloecke), spaet geladen: der Export des
+    Bestands braucht das Modul nur fuer die Erkennung der Blockform."""
+    tools_dir = str(Path(__file__).resolve().parent / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import round_block_forms
+    return round_block_forms
+
+
+def write_round_block_param_metadata(onnx_path: Path, model) -> bool:
+    """Rundenkopf-Derivate am gemeinsamen Netz: Eintrag `mosaic.round_block_param` = "logistic" /
+    "logistic2" in `ModelProto.metadata_props`, NUR bei parametrischen Rundenbloecken
+    (`model.round_block_param`). Freie Bloecke: NICHTS, die Datei bleibt wie `torch.onnx.export`
+    sie schrieb. Lesestelle `engine/src/entity_infer.rs` (`ROUND_BLOCK_PARAM_META_KEY`). Gibt
+    zurueck, ob geschrieben wurde."""
+    mode = getattr(model, "round_block_param", None)
+    if mode is None:
+        return False
+    import onnx
+    key = _round_block_forms().ROUND_BLOCK_PARAM_META_KEY
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == key for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {key} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = key
+    entry.value = mode
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {key}={mode} geschrieben")
+    return True
+
+
 def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers, in_size, hs,
                      opset) -> Path:
     """Gemeinsamer Export-Teil fuer 2D- und Entity-Netze: Ausgangsnamen, ONNX-Graph mit den
@@ -229,6 +268,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
         dynamo=False,
     )
     write_input_rescale_metadata(out, model)
+    write_round_block_param_metadata(out, model)
     if isinstance(model, MosaicEntityNet):
         # Beim Entity-Netz tragen die Parameter d_model und Blockzahl (siehe Aufrufer).
         print(f"✅ Exportiert (entity): {out}  (planes_channels={planes_channels}, "

@@ -410,6 +410,36 @@ class SaveLoadExport(unittest.TestCase):
             for k in ("value", "margin_round_logits", "margin_logits", "policy"):
                 self.assertTrue(torch.equal(a[k], b[k]), (mode, k))
 
+    def test_single_net_export_carries_block_form(self):
+        """Gemeinsames Netz (PREREG_entity_round_result_heads.md par.10): `export_onnx._export_2d`
+        exportiert parametrische Rundenbloecke und schreibt die Kennung; freie Bloecke bleiben ohne."""
+        try:
+            import onnx
+        except ImportError:
+            self.skipTest("onnx nicht installiert")
+        import export_onnx
+        ckpt, _net = trp._base_ckpt()
+        for mode in ("free",) + tuple(VALUE_HEAD_PARAM_MODES):
+            model, _ = rbp.build_probe_model(ckpt, seed=5, block_head=mode)
+            tracker = rbp.BestBlockTracker()
+            tracker.epoch = [1, 1, 1, 1]
+            form = rbp.block_form_record(mode, "hard", None, "test")
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td) / "alphazero_test-a1s.pth"
+                args = SimpleNamespace(save_checkpoint=str(path), save_version="test-a1s",
+                                       checkpoint=str(Path(td) / "base.pth"), epochs=1,
+                                       recipe="r.json", recipe_class="c")
+                rbp.save_posttrained_checkpoint(ckpt, model, args, tracker, 5, block_form=form)
+                saved = torch.load(path, map_location="cpu")
+                old_dir = export_onnx.MODELS_DIR
+                export_onnx.MODELS_DIR = Path(td)
+                try:
+                    out = export_onnx._export_2d("test-a1s", saved, 13, margin_leaf_mode="eu")
+                finally:
+                    export_onnx.MODELS_DIR = old_dir
+                props = {p.key: p.value for p in onnx.load(str(out)).metadata_props}
+            self.assertEqual(props.get(rbf.ROUND_BLOCK_PARAM_META_KEY), None if mode == "free" else mode)
+
     def test_state_form_detection(self):
         ckpt, _ = _towers_ckpt()
         self.assertIsNone(rbf.round_block_param_from_state(ckpt["model_state"]))

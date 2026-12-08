@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je gegen g2-b28; nichts gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen), je gegen g2-b28; noch keine Arena gelaufen. Tuerme-Fassung g2-b62 zurueckgestellt; Zielquelle d nicht gebaut (par.4). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -275,15 +275,23 @@ Partie B minus A, SE und z auf Block-Ebene.
   Standard-Kennzahlen. Offline dazu `slope_p` / `slope_eu` und Brier je Runde gegen g2-b28sN auf dem Tessa-Val-Satz
   (Kriterium "robust", `PREREG_entity_value_metric_validation.md` par.7d). Ein Arm, der traegt, wird Grundform fuer
   die Kombinationen; g2-b77 laeuft nur, wenn g2-b72 oder g2-b75 nicht verliert.
-- **Ausfuehrbarkeit (Code gelesen 2026-12-08, Subagent, tragende Stellen vom Koordinator nachgelesen; KEIN Lauf):**
-  A1-Training, native Inferenz und Arena-Kette tragen das gemeinsame Netz ohne Umbau (die Arena-Kette hat dafuer
-  einen eigenen Zweig, `tools/chains/entity_g2_towers_a1_arena.ps1:52-60`). `export_onnx.py` kennt die parametrischen
-  Bloecke NICHT (kein Treffer fuer `round_block`), `tools/probes/entity_native_margin_parity.py` ebenso (Angabe des
-  Subagenten, Zeile 115); g2-b75 bis g2-b77 brauchen deshalb einen kleinen Umbau beider Werkzeuge (Schaetzung des
-  Subagenten: rund 25 Zeilen, nur Python, kein Wheel). UNGEPRUEFT: ein echter Lauf mit Lehrer-Ziel, und ein ONNX
-  des gemeinsamen Netzes mit parametrischen Bloecken durch die native Inferenz.
+- **Ausfuehrbarkeit (Stand 2026-12-08):** A1-Training, native Inferenz und Arena-Kette tragen das gemeinsame Netz
+  ohne Umbau (die Arena-Kette hat dafuer einen eigenen Zweig, `tools/chains/entity_g2_towers_a1_arena.ps1:52-60`).
+  Export und Paritaet kannten die parametrischen Bloecke am gemeinsamen Netz nicht; der Umbau ist GEBAUT
+  (`export_onnx.py`: `write_round_block_param_metadata`, Blockform aus dem Checkpoint vor dem Laden;
+  `tools/probes/entity_native_margin_parity.py`: Bau ueber `build_model_from_checkpoint_with_round_blocks`; Test
+  `test_single_net_export_carries_block_form` in `tools/tests/test_round_block_forms.py`) und an EINEM echten Stand
+  abgenommen: g2-b75s1 (`--block-head logistic`), Kette `entity_g2_single_net_block_arm.ps1` mit Exit 0, Export
+  schreibt `mosaic.round_block_param=logistic`, native Inferenz meldet `rundenbloecke=true bloecke=logistic`,
+  Paritaet BESTANDEN (n = 600 Zustaende, Grundmenge 465 Drafting / 135 Tiling, Einheit groesste absolute
+  Abweichung nativ gegen torch; groesster Wert 3,1e-05 in den Policy-Logits, Wert-Ausgaenge unter 5e-06;
+  `evaluations/artifacts/entity_native_margin_parity_g2-b75s1.json`). A1 von g2-b75s1: bester Stand je Block
+  Epoche 4 / 4 / 3 / 4, Laufzeit 3.292 s GEBREMST (`round_block_posttrain_g2-b75s1.json`). Das ist die Abnahme des
+  Werkzeugs, KEIN Ergebnis des Arms (das liefert die Arena t12). UNGEPRUEFT bleiben: ein echter Lauf mit
+  Lehrer-Ziel, ein Lauf mit `logistic2`, und alles auf der zweiten Maschine.
 - **Kette und Anweisung:** `tools/chains/entity_g2_single_net_block_arm.ps1` (A1, Export, Paritaet, Spec),
-  `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74).
+  `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74,
+  Teil 2 in Abschnitt 7: g2-b75 bis g2-b77).
 - **Schon gemessen und deshalb NICHT Teil des Programms** (`PREREG_entity_value_target.md` par.10.29 bis 10.31):
   weniger Stellungen je Partie (q = 1/4 und 1/16, auch je Runde gestaffelt) und die lambda-Mischung; q = 1/4 und
   lambda 0,3 stehen im Rezept von g2-b25.
