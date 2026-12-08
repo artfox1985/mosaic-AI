@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: w9 (par.7e), W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -492,6 +492,78 @@ Ein Wert-Kopf gilt als robust, wenn alle drei Punkte erfuellt sind:
   Spiel ueberhaupt kostet, misst par.7c (ERGEBNIS 2026-12-08: sie kostet, mit und ohne Huelle, par.8.6 / par.8.7).
   Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
   2026-12-07: *"bis dato haben wir auch keinen weg gefunden sie zu beheben"*).
+
+## par.7e Kalibrierungs-Arena am gemeinsamen Netz g2-b28: ist es selbst zu selbstsicher? (registriert 2026-12-08, VOR Dump, Fit und Lauf)
+
+Auftrag des Koordinators vom 2026-12-08 (laut ihm Nutzer: *"ja mach das"* auf seinen Vorschlag; das Zitat ist in
+dieser Sitzung nicht gefallen). Anlass: w7 und w8 (par.8.6, par.8.7) sind am ueberangepassten Tuerme-Stand
+g2-b35sN `_p2row` Epoche 8 gemessen; die Tuerme-Aeste sind zurueckgestellt, g3 wird mit dem gemeinsamen Netz
+geplant (Tuerme-Prereg par.13, vom Koordinator berichtet, hier nicht nachgelesen).
+
+- **Frage:** ist der beste Stand des gemeinsamen Netzes g2-b28sN im Spiel ebenfalls zu selbstsicher, und wie viel
+  Margin ist dort mit einer Stauchung je Runde zu holen?
+- **Seiten, Arena w9:** A = g2-b28sN (Export `models/alphazero_g2-b28sN_leafeu.onnx`, Spec
+  `models/g2-b28sN.spec.json`, also MIT Huelle, die Bauform, in der g2-b28 sonst spielt). B = g2-b78sN = derselbe
+  Export, Spec = `models/g2-b28sN.spec.json` plus `leaf_value_round_scale` mit den Faktoren aus dem Fit unten.
+  Einziger Unterschied der Seiten: das Spec-Feld.
+- **Worauf der Fit sitzt (geprueft 2026-12-08, vor dem Fit):** g2-b28sN traegt Rundenbloecke im Modus `leaf` (A1):
+  Puffer `margin_round_mode` = 1 in beiden Checkpoints (`models/alphazero_g2-b28sN.pth`, gelesen;
+  `engine/py/neural_net.py:1550-1556`). Im Export ist `value` = 2 x `value_eu` - 1 (Abweichung 0,0) und `value_eu`
+  weicht von `value_eu_main` ab (groesste Abweichung 0,446 / 0,393); Grundmenge dieser Pruefung: 64 Zufallseingaben
+  je Seed, onnxruntime, keine Spielstellungen. Die Suche liest damit in R1 bis R4 den Erwartungsnutzen des
+  BLOCKS der Runde und in R5 den des Hauptkopfs. Der Dump (`tools/checkpoint_val_eval.py --dump-predictions`)
+  schreibt unter `value_eu` dieselbe Groesse (Zeilen 474-483: `value_eu` aus den Blatt-Logits, Block der Runde in
+  R1 bis R4). Die Faktoren fuer R1 bis R4 kalibrieren also die Rundenbloecke, der Faktor fuer R5 den Hauptkopf.
+  Das Fit-Werkzeug laeuft dafuer mit `--allow-round-blocks`.
+- **Fit wie bei g2-b66 (par.7c):** `tools/probes/leaf_value_round_scale_fit.py`; 150 Val-Dateien aus
+  `data/window_entity_g1_k12_val.txt` (alle vom Erzeuger `selfplay_v35-b16-policy-s400-k12`, ausgezaehlt), Umgebung
+  `tools/chains/entity_g2_tessa_val_eval_env.json` (gegen das Trainingsmanifest von g2-b25s1_p verglichen: gleich
+  bis auf `MOSAIC_CARRIER_MANIFEST`, das nur das Policy-Gewicht betrifft). Datei-Split nach sortiertem Namen,
+  gerade Position = Fit-Haelfte A (75 Dateien), ungerade = Pruefhaelfte B. Faktor je Runde = OLS-Steigung von
+  u(M*) auf `value_eu` - 0,5 auf Haelfte A, Grundmenge Val-Zeilen mit mask_vw > 0 und endlichen Werten, auf 4
+  Stellen gerundet. Die Faktoren stehen damit VOR der Arena fest und werden nach dem Fit hier eingetragen.
+- **FAKTOREN FEST (2026-12-08, nach der Registrierung oben, vor der Arena;
+  `evaluations/artifacts/leaf_value_round_scale_fit_g2-b78.json`, Dump-Lauf
+  `leaf_value_round_scale_dump_eval_g2-b78.json`):** R1 bis R5, Fit-Haelfte A (75 Dateien, je Runde 24.476 bis
+  33.899 Val-Zeilen): g2-b78s1 **0,8419 / 0,7297 / 0,8425 / 0,9128 / 1,0135**, g2-b78s2 **0,8924 / 0,7539 / 0,8312 /
+  0,9067 / 1,0152** (Specs `models/g2-b78sN.spec.json`; gegen `models/g2-b28s1.spec.json` unterscheidet sich nur
+  das Feld, per Diff geprueft fuer Seed 1). Zum Vergleich g2-b66: 0,61 / 0,52 / 0,62 / 0,74 / 0,91 (par.7c);
+  g2-b28 ist nach diesem Fit deutlich weniger selbstsicher, in R5 gar nicht.
+  - **Vor der Arena offengelegt: die Pruefhaelfte B traegt die Faktoren nur schwach.** Steigung auf B VOR der
+    Korrektur (Seed 1 / Seed 2): R1 0,959 / 1,034, R2 0,870 / 0,876, R3 0,914 / 0,916, R4 0,956 / 0,955, R5 1,032 /
+    1,035; NACH der Korrektur 1,139 / 1,158, 1,193 / 1,162, 1,085 / 1,102, 1,047 / 1,053, 1,018 / 1,019 (Soll 1).
+    Der quadratische Fehler auf B faellt nicht: R1 0,16808 -> 0,16820 / 0,16813 -> 0,16828, R2 0,15469 -> 0,15478 /
+    0,15441 -> 0,15439. Die auf A gefitteten Faktoren stauchen auf B also ZU STARK; ueber alle 150 Dateien liegt
+    die Steigung bei 0,90 / 0,96 (R1), 0,80 / 0,81 (R2), 0,88 / 0,87 (R3), 0,93 / 0,93 (R4). Dieselbe Richtung
+    (Haelfte A selbstsicherer als B) zeigte der Fit von g2-b66 auf denselben Dateien; das spricht fuer einen
+    Unterschied der Datei-Haelften, nicht der Netze (Lesung, nicht gemessen). Die Faktoren bleiben wie registriert
+    die der Haelfte A; ein Ergebnis z <= -2 oder |z| < 2 waere mit "zu stark gestaucht" vertraeglich und wird dann
+    so gelesen, nicht als Beleg, dass g2-b28 ehrlich ist.
+- **Offenlegung zur Datenbasis:** die Bloecke von g2-b28 sind je Block nach bester Epoche gewaehlt
+  (`round_block_posttrain.best_epoch_per_block` im Checkpoint: R1 4, R2 2, R3 1, R4 1, beide Seeds). Auf welcher
+  Liste diese Wahl fiel, ist hier NICHT nachgelesen; fiel sie auf dieselbe Val-Liste, sind die Fit-Zeilen von der
+  Standwahl nicht unabhaengig. Und wie bei g2-b66: die Stellungen stammen aus Tessas Self-Play, nicht aus Partien
+  von g2-b28.
+- **Aufbau wie w7:** je Seed 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren, @400, c_puct 1,5, feste Laenge,
+  h1 0,65, Basis-Seed 20263101, native Inferenz, 14 Threads, `--board-calls sequential`, ein Block nach dem
+  anderen. Kette `tools/chains/entity_g2_value_swap_arena.ps1 -Tag w9 -A g2-b28sN -B g2-b78sN -ModelB g2-b28sN
+  -SpecB models/g2-b78sN.spec.json -Seed N`; die Kette nimmt fuer das gemeinsame Netz die vorhandene Paritaet
+  `entity_native_margin_parity_g2-b28sN.json` statt der Tuerme-Paritaet. Am Startlog wird geprueft, dass der native
+  Pfad `rundenbloecke=true` und Blatt eu meldet.
+- **Leseregel (vor Fit und Lauf):** gepoolte Margin je Partie B minus A auf Block-Ebene, 80 Bloecke, je Runde und
+  mit den sechs Standard-Kennzahlen.
+  - z >= 2: auch g2-b28 ist im Spiel zu selbstsicher; die Margin ist das, was dort mit der Stauchung zu holen ist.
+  - |z| < 2: am besten Stand des gemeinsamen Netzes kostet die Skala nichts Messbares. Aufloesung: bei einer SE
+    wie in w7 / w8 (0,80 / 0,77) bleiben Effekte unter rund 1,6 Punkten je Partie unerkannt.
+  - z <= -2: die Stauchung schadet dort.
+  - Die Arena laeuft unabhaengig von der Groesse der Faktoren. Liegen sie nahe 1, unterscheiden sich die Seiten
+    kaum, und ein Ergebnis |z| < 2 ist dann die erwartete Lesung, kein Befund ueber die Methode.
+  - Der Vergleich mit w7 (+3,42) ist arena-uebergreifend und beschreibend: anderes Netz, andere Faktoren, nicht
+    gepaart ausgewertet.
+- **Rolle der Seite B:** Messseite. Ob eine Stauchung mit gefitteten Faktoren Teil eines Rezepts wird, ist offen
+  (Klarstellung des Nutzers vom 2026-12-08, par.7c); diese Arena entscheidet das nicht.
+- **Kennungen:** g2-b78 und Tag w9 vor der Vergabe gegriffen (`evaluations/`, `docs/`, `models/`,
+  `evaluations/artifacts/`): nur als "naechste freie" genannt, keine Vergabe. Naechste freie danach g2-b79 und w10.
 
 ## par.8 Ergebnisse
 

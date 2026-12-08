@@ -172,6 +172,10 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 - **Stauchung als Weg OFFEN (Nutzer 2026-12-08):** *"ich hab nicht gesagt dass ich nicht stauchen moechte. das sind
   ja gemessene werte und keine handgesetzten."* Die Einstufung von g2-b66 als "nur Messinstrument" ist ueberholt
   (par.7c); ob gefittete Faktoren je Runde Teil eines Rezepts werden, ist nicht entschieden, nichts gebaut.
+- **w9 (g2-b28sN roh gegen g2-b78sN = dasselbe Netz je Runde gestaucht) REGISTRIERT, Fit und Lauf stehen aus:**
+  dieselbe Frage am besten Stand des gemeinsamen Netzes; der Fit sitzt in R1 bis R4 auf den Rundenbloecken, in R5
+  auf dem Hauptkopf (`PREREG_entity_value_metric_validation.md` par.7e). g2-b78 und w9 sind damit vergeben,
+  naechste freie g2-b79 und w10.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).

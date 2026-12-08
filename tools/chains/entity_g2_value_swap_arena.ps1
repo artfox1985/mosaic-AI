@@ -19,6 +19,7 @@
 # Seite A spielt den Checkpoint -ModelA unter dem Namen -A mit der Spec -SpecA. Ohne die beiden Schalter Bestand
 # (Checkpoint = -A, Spec = models/g2-b28sN.spec.json). -A bleibt der Name (--name-a, Artefaktname).
 #   & .\tools\chains\entity_g2_value_swap_arena.ps1 -Tag w8 -A g2-b69s1 -ModelA g2-b35s1_p2row_ep8 -SpecA models/g2-b69s1.spec.json -B g2-b70s1 -ModelB g2-b35s1_p2row_ep8 -SpecB models/g2-b70s1.spec.json -Seed 1
+# Arena w9 (par.7e) am gemeinsamen Netz mit Rundenbloecken: -A g2-b28sN -B g2-b78sN -ModelB g2-b28sN -SpecB models/g2-b78sN.spec.json
 # -MaxPairs: Standard 200 (registrierter Aufbau). Kleiner nur fuer einen Kurzbeleg, dann mit eigenem -Tag.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^w[0-9]+$')][string]$Tag,
@@ -64,6 +65,17 @@ if ($modelB -ne $modelA) {
     Write-Host "=== Seite B spielt denselben Checkpoint wie A ($modelA); Wert-Tausch-Pruefung entfaellt, Unterschied nur in der Spec ($specA gegen $specB)"
 }
 foreach ($v in @($modelA, $modelB) | Select-Object -Unique) {
+    # Gemeinsames Netz (Arena w9, g2-b28sN: kein Tuerme-Export, also keine Quellen-Datei): Export liegt vor, die native
+    # Paritaet als entity_native_margin_parity_<Version>.json (wie tools/chains/entity_g2_towers_a1_arena.ps1).
+    $onnxV = "models/alphazero_$($v)_leafeu.onnx"
+    $singleParity = "evaluations/artifacts/entity_native_margin_parity_$($v).json"
+    if ((Test-Path $onnxV) -and -not (Test-Path "$onnxV.sources.json") -and (Test-Path $singleParity)) {
+        $parSingle = Get-Content $singleParity -Raw -Encoding utf8 | ConvertFrom-Json
+        if (-not $parSingle.bestanden) { throw "$($singleParity): Paritaet nicht bestanden" }
+        if ((Get-Item $singleParity).LastWriteTime -lt (Get-Item $onnxV).LastWriteTime) { throw "$singleParity aelter als $onnxV" }
+        Write-Host "=== $v ist ein gemeinsames Netz (keine Tuerme-Quellen): Paritaet aus $singleParity"
+        continue
+    }
     if (-not (Test-Path "models/alphazero_$($v)_leafeu.onnx")) {
         Write-Host "=== $(Get-Date -Format s) Export $v (Blatt eu, ohne A1)"
         python -X utf8 tools/export_towers_onnx.py --version $v --margin-leaf-mode eu
