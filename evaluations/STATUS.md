@@ -143,15 +143,18 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 - **Kalibrierungs-Arena g2-b66 / w7 FERTIG (2026-12-08): die Ueberkonfidenz kostet im Spiel.** g2-b35 `_p2row`
   Epoche 8 je Runde gestaucht gegen roh: gepoolt +3,42 Punkte Margin je Partie (SE 0,80, z +4,29, 80 Bloecke; Seed 1
   +2,83, Seed 2 +4,00), rund ein Fuenftel der 16,71 Punkte aus W1; Runde 1 in beiden Seeds NEGATIV. Skala und
-  Huellen-Gewicht nicht getrennt; g2-b66 nur Messinstrument; Befund geht an den Nutzer
-  (`PREREG_entity_value_metric_validation.md` par.8.6).
-- **w8 (g2-b69 gegen g2-b70, beide ohne Huelle) GEPLANT:** Specs liegen, noch kein Artefakt; trennt Skala von
-  Huellen-Gewicht (par.7c). Quelle `d` ruht bis zum Ergebnis.
+  Huellen-Gewicht in w7 nicht getrennt (dafuer w8, naechster Punkt); g2-b66 nur Messinstrument; Befund geht an den
+  Nutzer (`PREREG_entity_value_metric_validation.md` par.8.6).
+- **w8 (g2-b69 gegen g2-b70, beide ohne Huelle) FERTIG (2026-12-08): die Skala traegt den Effekt.** Gepoolt +2,43
+  Punkte Margin je Partie (SE 0,77, z +3,14, 80 Bloecke; Seed 1 +2,90, Seed 2 +1,96); Differenz zu w7 -0,985 bei
+  SE 1,11, innerhalb 2 SE, ein Huellen-Anteil also nicht belegt (aber erst ab rund 2,2 Punkten erkennbar). Runde 1
+  wieder in beiden Seeds negativ. g2-b69 / g2-b70 nur Messinstrument; Quelle `d` ruhte bis zu diesem Ergebnis,
+  Entscheid beim Nutzer (`PREREG_entity_value_metric_validation.md` par.8.7).
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).
-- **Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07):** Bau, Fit und Arena w7 erledigt (par.7c,
-  par.8.6); w8 steht aus.
+- **Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07):** Bau, Fit, Arenen w7 und w8 erledigt
+  (par.7c, par.8.6, par.8.7).
 - **Offen beim Nutzer:** Verlustgewichte der Hilfskoepfe
   (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen

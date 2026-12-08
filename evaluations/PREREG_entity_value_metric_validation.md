@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6). Offen: w8 (par.7c), W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -356,7 +356,9 @@ Nutzer 2026-12-07, auf den Vorschlag des Koordinators (gleiches Netz, Siegchance
 in der Arena): *"Ja, registrieren"*.
 
 - **ERGEBNIS w7 (2026-12-08): par.8.6.** Gepoolt +3,42 Punkte je Partie fuer B (z +4,29, 80 Bloecke), Leseregel
-  "kostet im Spiel"; Skala und Huellen-Gewicht dabei nicht getrennt, w8 steht aus.
+  "kostet im Spiel"; Skala und Huellen-Gewicht dabei nicht getrennt.
+- **ERGEBNIS w8 (2026-12-08): par.8.7.** Ohne Huelle gepoolt +2,43 Punkte je Partie fuer B (z +3,14, 80 Bloecke);
+  Differenz zu w7 -0,985 bei SE 1,11, innerhalb 2 SE: nach der Leseregel unten traegt die SKALA den Effekt.
 - **Frage:** die Offline-Zahlen zeigen eine zu extreme Siegchance (par.7b). Ob das die Suche schlechter macht, ist
   nie gemessen; darauf wuerden die Ziel-Arme g2-b62 und Quelle `d` (`PREREG_entity_round_result_heads.md`) bauen.
 - **Praezedenz, nachgelesen 2026-12-07 (`PREREG_value_scale_correction.md`, Kopf und Design-Absatz):** eine GLOBALE
@@ -480,7 +482,8 @@ Ein Wert-Kopf gilt als robust, wenn alle drei Punkte erfuellt sind:
   die Linie, an der Aeste gelesen werden, kein Tor.
 - **Stand des Wissens (nicht gemessen):** Punkt 2 soll aus dem TRAINING kommen, nicht aus einer nachtraeglichen
   Stauchung je Runde (vom Nutzer am 2026-12-01 als handgemacht abgelehnt, siehe par.7c); ob die Ueberkonfidenz im
-  Spiel ueberhaupt kostet, misst par.7c. Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
+  Spiel ueberhaupt kostet, misst par.7c (ERGEBNIS 2026-12-08: sie kostet, mit und ohne Huelle, par.8.6 / par.8.7).
+  Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
   2026-12-07: *"bis dato haben wir auch keinen weg gefunden sie zu beheben"*).
 
 ## par.8 Ergebnisse
@@ -709,8 +712,8 @@ Worktree, restic-Snapshot ab 23:19, pre-commit-Haken mehrerer Commits); Seed 2 6
   auch jeder stellungsabhaengige Kalibrierfehler, den eine je Runde einheitliche Stauchung nicht erreicht.
   Zwei Vorbehalte, ausdruecklich:
   - **(a)** w7 trennt Skala und Gewichtung Netz gegen Huellen-Potential nicht (`envelope_search_c` 1,0 wird nach
-    der Stauchung unskaliert addiert, par.7c). Deshalb w8 (beide Seiten ohne Huelle, par.7c); **das Ergebnis von
-    w8 steht noch aus.**
+    der Stauchung unskaliert addiert, par.7c). Deshalb w8 (beide Seiten ohne Huelle, par.7c); **Ergebnis von w8:
+    par.8.7** (ohne Huelle +2,43, z +3,14; Differenz zu w7 innerhalb 2 SE, die Skala traegt den Effekt).
   - **(b)** Die Faktoren stammen von Haelfte A; auf Haelfte B liegt die Steigung nach der Korrektur bei 1,02 bis
     1,23 (par.7c, "Faktoren"), die Stauchung ist also etwas staerker als noetig.
 - **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w7_s{1,2}_rounds.json`),
@@ -769,3 +772,101 @@ Worktree, restic-Snapshot ab 23:19, pre-commit-Haken mehrerer Commits); Seed 2 6
     5,92; 5,50 / 5,88.
   - Margin: Tabelle oben.
 - **Folge:** g2-b66 bleibt NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem Nutzer vorgelegt.
+
+### par.8.7 ERGEBNIS g2-b69 / g2-b70 / w8, beide Seeds (2026-12-08): auch ohne Huelle kostet die Ueberkonfidenz, die Skala traegt den Effekt
+
+A = g2-b69sN (Spec `models/g2-b69sN.spec.json`, `envelope_search_c` 0, keine Stauchung), B = g2-b70sN (Spec
+`models/g2-b70sN.spec.json`, `envelope_search_c` 0, `leaf_value_round_scale` mit den Faktoren von g2-b66, par.7c);
+beide Seiten derselbe Checkpoint `models/alphazero_g2-b35sN_p2row_ep8_leafeu.onnx` (`model_a` = `model_b` im
+Artefakt, Specs im Artefakt `spec_a` / `spec_b` nachgelesen). Je Seed n = 200 Paare = 400 Partien = 40 Bloecke zu
+5 Paaren, @400, c_puct 1,5, feste Laenge, NATIV beide Seiten (`mosaic_env`: `MOSAIC_ENTITY_NATIVE` 1), 14 Threads,
+`--board-calls sequential` (Default der Kette `tools/chains/entity_g2_value_swap_arena.ps1`, Zeile 30; im Artefakt
+nicht protokolliert). Einheit der Margin: Punkte je Partie, B minus A, aus den Blockmitteln wie par.8.6.
+Auswertung `python -X utf8 tools/probes/value_swap_block_summary.py w8 --reference-loss 16.71`.
+Artefakte `evaluations/artifacts/value_swap_w8_s{1,2}_g2-b69sN_vs_g2-b70sN_s20263101_fixed200.json` (N = Seed),
+dazu `value_swap_w8_s{1,2}_rounds.json`, `_columns.json`, `_plate_points.json`.
+Laufzeit Seed 1 7.158,8 s Wanduhr, 33.227,3 s CPU, 17,90 s je Partie; der Start faellt mit dem Ende der Sonde
+`arena_inference_share_w8_s1.json` zusammen (359,0 s Wanduhr; Ueberlappung nach Dateizeiten hoechstens Sekunden,
+HERLEITUNG: mtime des Arena-Artefakts minus Wanduhr), daher nicht als exklusive Planungsgroesse. Seed 2 7.054,9 s
+Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als exklusiv belegt).
+
+- **Margin B minus A, Punkte je Partie:**
+
+  | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | 40 | +2,90 | 1,21 | +2,39 | 174 : 226 | 43,63 / 46,53 |
+  | Seed 2 | 40 | +1,96 | 0,97 | +2,03 | 193 : 207 | 44,44 / 46,40 |
+  | gepoolt | 80 | **+2,43** | 0,77 | +3,14 | 367 : 433 | |
+
+  95-%-Intervall gepoolt +0,92 bis +3,95. Anteil an der W1-Bezugsgroesse 16,71 Punkte je Partie: **0,146**
+  (Intervall 0,055 bis 0,236).
+- **LESUNG je Arena nach par.7c:** z = 3,14 >= 2, also **die Ueberkonfidenz kostet im Spiel auch in einer Suche
+  ohne Huelle**.
+- **LESUNG w8 gegen w7 nach der Zusatz-Leseregel par.7c:** Differenz der gepoolten Margins w8 minus w7
+  2,4325 - 3,4175 = **-0,985** Punkte je Partie; SE der Differenz bei unabhaengiger Behandlung
+  sqrt(0,77^2 + 0,80^2) = 1,11; |Differenz| < 2 SE (2,22). Damit **traegt die SKALA den Effekt**; ein Anteil des
+  gestiegenen relativen Huellen-Gewichts am w7-Effekt ist nicht belegt.
+  - Nebenrechnung, keine registrierte Auswertung: gepaart je Block (gleiche Block-Seeds in w7 und w8, 80
+    Blockpaare, aus `per_pair_scores` beider Artefakte) -0,985, SE 1,12, z -0,88; die Paarung verkleinert die SE
+    nicht.
+  - **Grenzen, ausdruecklich:** (1) Die Regel erkennt einen Huellen-Anteil erst ab rund 2,2 Punkten; das
+    95-%-Intervall der Differenz reicht von -3,16 bis +1,19 (HERLEITUNG: -0,985 +/- 1,96 x 1,11). Ein Anteil der
+    Huelle bis in diese Groesse ist also nicht ausgeschlossen; der Punktschaetzer von w8 liegt um 0,985 unter w7.
+    (2) w8 misst in einer Suche OHNE Huelle, also nicht in der Bauform, in der die Netze sonst spielen (par.7c,
+    "Grenze"). (3) Vorbehalt (b) aus par.8.6 gilt unveraendert (dieselben Faktoren, etwas zu starke Stauchung).
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w8_s{1,2}_rounds.json`),
+  Seed 1; Seed 2:
+
+  | | R1 | R2 | R3 | R4 | R5 | Summe R1-R5 | Endwertung |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | **-0,48 (z -2,89)** | +0,22 (z +0,68) | +0,52 (z +1,30) | +1,62 (z +2,73) | +0,20 (z +0,36) | +2,08 (z +2,01) | +0,86 (z +2,04) |
+  | Seed 2 | -0,28 (z -1,71) | +0,21 (z +0,81) | +0,94 (z +2,46) | +0,57 (z +1,06) | +0,30 (z +0,54) | +1,74 (z +2,02) | +0,24 (z +0,62) |
+
+  - Runde 1 ist wieder in beiden Seeds negativ, einzeln signifikant nur in Seed 1. Zusammensetzung in R1 (B minus
+    A, Seed 1; Seed 2): Rundenstrafe inkl. Startspielerstein +0,25 (z +2,12); +0,12 (z +1,14), Startspielerstein
+    genommen +0,11 (z +2,25); +0,04 (z +0,91), Drafting-Zuege in Reihe 4-6 +0,14 (z +2,36); +0,05 (z +0,67),
+    Kosten gezogener Kuppelplatten +0,64 (z +3,01); +0,10 (z +0,73), Tiling-Punkte +0,18 (z +2,13); +0,01
+    (z +0,12). Beschreibend: in w8 gibt es kein Huellen-Potential, das R1-Muster von Seed 1 kann dort also nicht
+    aus dessen Gewicht kommen; eine Zuordnung fuer w7 folgt daraus nicht.
+  - Ueber alle Runden (Seed 1; Seed 2): Tiling-Punkte +1,82 (z +2,24); +1,84 (z +2,53), davon horizontal +0,43
+    (z +0,88); +0,58 (z +1,26), vertikal +1,35 (z +2,78); +1,16 (z +2,85). Spezial-Punkte +0,62 (z +2,77); +0,01
+    (z +0,03). Rundenstrafe (positiv gezaehlt) -0,32 (z -0,59); -0,58 (z -1,15). Kosten gezogener Kuppelplatten
+    +1,47 (z +3,47); +0,50 (z +2,00).
+- **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+  - Reihen (`_rounds.json`, Anzahl je Brett, z ueber 40 Bloecke): vollgemachte Musterreihen +0,35 (z +2,87); +0,42
+    (z +3,37). Drafting-Zuege in Reihe 4-6 +0,42 (z +2,69); +0,35 (z +2,77), in Reihe 1-3 +0,30 (z +2,45); +0,30
+    (z +2,34), direkt auf die Strafleiste -0,36 (z -2,94); -0,40 (z -3,84). Gelegte Steine im Tiling +0,30
+    (z +2,71); +0,48 (z +4,41). Brett-Zeilen (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Zeilen 0,09 /
+    0,07; 0,09 / 0,05, Summe der Zeilenfuellung 17,14 / 17,55; 17,03 / 17,53.
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,66 / 0,79; 0,70 / 0,79. Groesste
+    Spaltenhoehe 5,38 / 5,50; 5,43 / 5,53. Spalten mit mindestens 4 Steinen 2,06 / 2,20; 2,10 / 2,19, mit mindestens
+    3 Steinen 3,15 / 3,17; 3,09 / 3,19. Belegte Spezialfelder 1,20 / 1,31; 1,20 / 1,22.
+  - Strafleiste: Strafpunkte der Strafleiste je Partie (`total_floor`, positiv; `engine/src/round_end.rs:447-451`)
+    A / B 12,43 / 11,56; 12,09 / 11,20, gepaart B minus A -0,87 (KI -1,90 bis +0,16); -0,89 (KI -1,91 bis +0,12).
+    Dieselbe Groesse je Runde summiert (`floor_tiles`, Record `floor_per_round`, Strafpunkte, keine Steine; siehe
+    Hinweis par.8.6): -0,87 (z -1,74); -0,89 (z -2,13). B zahlt in w8 also WENIGER Strafpunkte; in w7 zahlte B mehr
+    (+1,10 / +0,70, par.8.6). Arena-uebergreifend und beschreibend, keine Zuordnung.
+  - Wertungsplatten (`_plate_points.json`): Endwertung A / B 6,38 / 7,24; 6,49 / 6,72, gepaart B minus A +0,86
+    (KI +0,03 bis +1,68); +0,23 (KI -0,47 bis +0,94). Je Kriterium, B minus A, Punkte je Partie, nur Partien mit
+    beidseitig aktivem Kriterium, 95-%-KI (Vorzeichen gegen das Artefakt umgedreht):
+
+    | Kriterium | Paare | Seed 1 | Seed 2 |
+    | --- | --- | --- | --- |
+    | Diagonale Reihen | 84 | +0,36 (-0,08 bis +0,79) | +0,18 (-0,27 bis +0,63) |
+    | Eckplatten | 68 | +0,16 (-0,69 bis +1,01) | -0,73 (-1,53 bis +0,07) |
+    | Farbenreiche Reihen | 78 | -0,03 (-0,18 bis +0,13) | 0,00 (-0,14 bis +0,14) |
+    | Horizontale Reihen | 70 | -0,09 (-0,30 bis +0,13) | -0,06 (-0,27 bis +0,14) |
+    | Mehrfarbige Felder | 61 | +0,18 (-1,09 bis +1,45) | +0,48 (-0,61 bis +1,56) |
+    | Spezialfelder | 89 | +0,32 (-0,49 bis +1,13) | +0,24 (-0,46 bis +0,93) |
+    | Vertikale Reihen | 61 | +1,26 (-0,24 bis +2,77) | +0,46 (-0,86 bis +1,78) |
+    | Aeussere Felder | 89 | +0,25 (-0,04 bis +0,53) | +0,09 (-0,24 bis +0,42) |
+
+    Kein einzelnes Kriterium ist nachweisbar; nur die Summe der Endwertung in Seed 1.
+  - Eigene Punkte: Tabelle oben. Tiling-Punkte aus dem Log A / B 46,95 / 48,77; 46,92 / 48,76 (gepaart +1,81, KI
+    +0,24 bis +3,39; +1,84, KI +0,38 bis +3,29), Kuppel-Boni 4,975 / 5,59; 5,28 / 5,29.
+  - Margin: Tabelle oben.
+- **Nebenbefund, arena-uebergreifend und NICHT gepaart ausgewertet:** die A-Seiten punkten ohne Huelle niedriger
+  (43,63 / 44,44 in w8 gegen 46,09 / 45,59 in w7). Keine Deutung; die absoluten Punkte sind nach par.7c ("Grenze")
+  zwischen w7 und w8 nicht vergleichbar.
+- **Folge:** g2-b66, g2-b69 und g2-b70 bleiben NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem
+  Nutzer vorgelegt.
