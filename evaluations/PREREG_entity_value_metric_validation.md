@@ -580,20 +580,84 @@ brich die arena ab, mach die self plays und bau was du brauchst fuer die tiefen 
 - **Zwei Maengel der bisherigen Basis (par.7c, par.7e):** (1) die Val-Dateien sind Tessas Self-Play, also Stellungen
   eines anderen Spielers; (2) auch eigene Partien enthalten nur Stellungen der gespielten Linie, die Suche bewertet
   aber Blaetter unterhalb der Wurzel.
-- **Stufe 1, eigene Partien (GEPLANT, kein Bau noetig):** Self-Play von g2-b28s1 und g2-b28s2 gegen sich selbst,
-  Rezept `models/entity_g2_b28_calibration.recipe.json`, Klassen `s1` / `s2`: je 1.500 Partien = 150 Dateien, @400,
-  10 Threads, native Inferenz, Spec `models/g2-b28sN.spec.json`, Form wie Klasse policy-nodev des g2-Sockels
-  (`models/entity_g2_generation_no_deviate.recipe.json`: gleiche Felder `common` und `env`, ohne Weg C). Dateien
-  `data/selfplay_g2-b28sN-policy-nodev_*`. KEIN Fenster-Material. Hinweis zur Form: das Self-Play zieht mit den
-  Vielfalts-Knoepfen des Sockels (`start_slot_random_p` 0,15, `return_order_random_p` 0,81, `tie_mirror_p` 0,5), es
-  ist also nicht zugleich die Arena-Form.
+- **Stufe 1, eigene Partien in ARENA-FORM (Hauptlauf zusammen mit Stufe 2, Umfang und Seeds unten; kein Bau noetig):** Self-Play von g2-b28s1
+  und g2-b28s2 gegen sich selbst, Rezept `models/entity_g2_b28_calibration.recipe.json`, Klassen `s1` / `s2`: je
+  1.500 Partien = 150 Dateien, @400, 10 Threads, native Inferenz, Spec `models/g2-b28sN.spec.json`. Dateien
+  `data/selfplay_g2-b28sN-arenaform_*`. KEIN Fenster-Material.
+  - **Arena-Form (Nutzer 2026-12-08, *"Ja, neu starten"*):** `--deterministic` (meistbesuchter Zug, Gleichstand
+    nach Q; `engine/src/self_play.rs:9760-9767`, laut Kommentar dort dasselbe Muster wie
+    `net_mcts::best_root_child`), kein Wurzel-Rauschen, alle Erzeugungs-Knoepfe aus (Startslot-Streuung,
+    Rueckgabe-Streuung, Spiegelknopf, tau-Zweig, Weg C), Umgebung `MOSAIC_ENTITY_NATIVE` 1 und
+    `MOSAIC_R5_NET_SOLVER` 0 (wie das Spec-Feld). Insbesondere KEIN `MOSAIC_SINGLE_PASS_OTHER_VAL`: je Blatt zwei
+    Vorwaertspaesse wie in den Wert-Tausch-Arenen, deren Artefakte als Umgebung nur `MOSAIC_ENTITY_NATIVE` tragen.
+    Startzeile des Laufs: "Root-Noise AUS, Zugwahl ARGMAX (deterministisch), Startslot-Streuung AUS".
+    Nicht Zeile fuer Zeile gegen die Arena-Funktion verglichen: ob die Arena an weiteren Stellen anders spielt als
+    das Self-Play (Startspieler-Wechsel, Partie-Seed-Ableitung).
+  - **Vorgeschichte:** ein Erstlauf in der Sockel-Form (Wurzel-Rauschen an, `start_slot_random_p` 0,15,
+    `return_order_random_p` 0,81, `tie_mirror_p` 0,5, Einpass-Blattwert) lief 09:54 bis 10:00 und ist auf
+    Nutzer-Anweisung abgebrochen; seine 5 Dateien (50 Partien) sind auf Nutzer-Anweisung geloescht. Grund: der
+    Ausgang entsteht dort unter verrauschtem Spiel und auf Stellungen, die das Netz in der Arena so nicht erreicht.
   - Fit darauf wie par.7c / par.7e (Dump, Datei-Split gerade / ungerade, OLS je Runde), je Seed auf den EIGENEN
     Partien des Seeds. Berichtet wird neben den Faktoren der Vergleich mit den Faktoren aus Tessas Stellungen
     (par.7e) und die Steigung auf der Pruefhaelfte vor und nach der Korrektur.
-- **Stufe 2, Blaetter der Suche (ENTWURF, nichts gebaut; Kartierung des Codes laeuft):** eine Stichprobe von
-  Zustaenden, die die Suche unterhalb der Wurzel mit dem Netz bewertet, samt Tiefe, Runde und Netzwert; zu jedem
-  Blatt ein Ausgang durch Weiterspielen vom Blatt-Zustand aus mit demselben Netz. Bauform, Schalter (Default aus,
-  Bestand bitgleich), Stichprobenregel und Leseregel werden hier VOR dem Bau nachgetragen.
+- **Stufe 2, Blaetter der Suche (BAUFORM registriert 2026-12-08, vor dem Bau; GEBAUT, siehe "Bau" unten):**
+  - **Grundmenge:** alle Knoten unterhalb der Wurzel, die die Suche mit dem Netz bewertet (Entscheidungsknoten und
+    Ausgaenge von Zufallsknoten, auch Knoten mitten in einem Mehrschritt-Zug und Knoten, an denen das Drafting
+    endet), ueber alle Suchen einer Partie GLEICHVERTEILT. Begruendung: jeder solche Knoten wird genau einmal
+    bewertet und sein Wert geht einmal in die Rueckrechnung ein; gleichverteilt ueber die Bewertungen ist damit die
+    Menge der Zahlen, die die Suche verbraucht. Keine Schichtung nach Tiefe; die Tiefe (Baumkanten, zaehlt
+    Teilstufen und Zufallsknoten, keine Halbzuege) wird mitgeschrieben und der Fit zusaetzlich je Tiefenklasse
+    BERICHTET.
+  - **Stichprobe:** je Partie ein Reservoir von k Blaettern mit eigenem Zufallsstrom (abgeleitet, der Such- und
+    der Partie-Strom bleiben unberuehrt). Schalter im Self-Play, Default aus: ohne Schalter kein Feld, keine
+    Rechnung, kein Zufallsverbrauch, Bestand bitgleich (Netz-Paritaets-Fixture und Anker-Invarianz als Abnahme).
+  - **Je Blatt gespeichert:** Zustand, Runde des Blatts und der Wurzel, Tiefe, Knotenart, der ROHE Netzwert, den
+    die Suche gelesen hat (`value_eu` vor jeder Korrektur), Spieler am Zug, Besuche.
+  - **Ausgang:** vom Blatt-Zustand aus spielt dasselbe Netz mit derselben Spec @400 die Partie zu Ende, nach dem
+    Muster des Ausflugs (Weg B, `engine/src/self_play.rs`), mit neu gemischtem verdecktem Bestand, den keiner
+    kennt (`reshuffle_hidden_world_for_excursion`). M* = End-Margin aus Sicht des Spielers, der am Blatt am Zug
+    ist. Gefittet wird auf dem gespeicherten Suchwert, nicht auf einer Neuberechnung; die Neuberechnung dient nur
+    als Gegenprobe.
+  - **Benannte Grenzen:** (a) der Blatt-Zustand ist eine Welt, die die Suche aus Sicht des WURZELSPIELERS gezogen
+    hat; die Sicht des Gegners auf seinen eigenen Rueckgabe-Block ist darin gesampelt. (b) Kann die Spielschleife
+    eine Knotenart nicht fortsetzen (Start mitten in einer Stufe oder in der Tiling-Phase), wird diese Art
+    ausgeschlossen und ihr Anteil berichtet. (c) Das Ausspielen folgt der Form der Stufe 1 (Arena-Form: deterministisch,
+    ohne Wurzel-Rauschen).
+  - **Fit und Leseregel (vor Bau und Lauf):** je Runde OLS-Steigung von u(M*) auf den Suchwert minus 0,5, Block =
+    Quellpartie, Haelften nach Quellpartie geteilt; mindestens 100 Blaetter je Runde und Haelfte, sonst kein
+    Faktor fuer diese Runde. Gelesen wird der Vergleich der drei Basen je Runde (Tessas Stellungen par.7e, eigene
+    Partien Stufe 1, Suchblaetter Stufe 2): liegen die Blatt-Faktoren innerhalb der Streuung zwischen den
+    Fit-Haelften bei den gespielten Stellungen, ist die gespielte Linie als Basis gut genug; liegen sie in
+    mindestens zwei Runden und beiden Seeds ausserhalb, sitzt die Kalibrierung der Suche woanders als die der
+    gespielten Linie, und Faktoren fuer eine Arena kommen aus den Blaettern.
+  - **Bau (2026-12-08):** Schalter `--leaf-sample-k` / `MOSAIC_LEAF_SAMPLE_K` (Default 0), Reservoir in
+    `engine/src/net_mcts.rs` (`leaf_sampler_offer_tree`), Ausspielen und Record in `engine/src/self_play.rs`
+    (`leaf_sample_record`), Fit `tools/probes/leaf_sample_scale_fit.py`. Abnahme: Netz-Paritaets-Fixture gruen,
+    Anker hv4 in beiden Modi GRUEN (`evaluations/artifacts/anchor_drift_live_wheel_20261208_leafsample.json`,
+    `anchor_conservation_20261208_leafsample.json`). Die Blatt-Dateien liegen in `data/leafsample/`, nicht in
+    `data/`: `train.py` (`all_files`) sammelt jedes `data/*.pkl` ohne Praefixfilter ein. Die Gegenprobe per
+    Neuberechnung des Blattwerts ist NICHT gebaut.
+  - **Kosten-Kurzlauf (2026-12-08, g2-b28s1, Seed 20279000, 20 Partien, k 4, chunk 10, 10 Threads; GEBREMST,
+    daneben 96 s Testsuite eines Commits):** 844,4 s Wanduhr = 42,2 s je Partie samt 4 Blaettern (Manifest
+    `data/manifest_g2-b28s1-leafcost_20261208_104218.json`). Die Partien allein kosten bei 0,15 Spielen je
+    Sekunde (Fortschrittszeile des gestoppten Laufs, chunk 50) rund 133 s; Herleitung daraus: rund 9 s Wanduhr
+    je Blatt gegen rund 7 s je Partie, ein Blatt kostet also etwa eine Partie. n = 80 Blaetter, alle 80
+    ausgespielt, kein `skip_reason`. Verteilung (Grundmenge: die 80 Blaetter): Runde 1-5 = 15 / 21 / 23 / 7 / 14;
+    Tiefe 1 nur 2, Tiefe 2-4 37, Tiefe 5 und mehr 41; Knotenart main 53, moon_order 11, rotation 9, stack_sub 6,
+    drafting_end 1; Baumart decision 74, Zufallsausgaenge 6; Besuche 1 bei 49 von 80. Je Partie 40.474-51.048
+    Kandidaten aus 128-159 Suchen (n = 20 Partien).
+  - **UMFANG, festgelegt vor dem Hauptlauf (2026-12-08):** k = 2, 1.500 Partien je Seed, beide Stufen in EINEM
+    Lauf je Seed (Rezept `common.leaf_sample_k` 2, Kette `tools/chains/entity_g2_b28_leaf_sample.ps1`). Das gibt
+    3.000 Blaetter je Seed. Begruendung: die duennste Runde lag im Kurzlauf bei 7 von 80 (rund 9 %, n klein); bei
+    10 % waeren es 300 Blaetter, also 150 je Haelfte gegen die Mindestzahl 100. k klein haelt die Blaetter einer
+    Quellpartie wenige (Block = Quellpartie). Erwartete Kosten (Herleitung, nicht gemessen): 1.500 Partien plus
+    3.000 Blaetter zu je etwa einer Partie bei 0,15 Spielen je Sekunde = rund 8 Stunden je Seed. Seeds 20277000
+    (s1) und 20277500 (s2): die Basis 20276000 ist durch 100 Partien eines gestoppten Laufs verbraucht.
+  - **Hauptlauf LAEUFT seit 2026-12-08 10:58 (s1, danach s2):** chunk 30 statt 50, weil ein Chunk samt Blaettern
+    sonst rund 1.000 s gegen den Not-Deckel von 1.350 s braeuchte (ein Start mit chunk 50 nach Sekunden gestoppt,
+    nichts geschrieben). Chunk 1 (30 Partien, 60 Blaetter) 10:58 bis 11:17, GEBREMST durch eine Testsuite daneben;
+    Chunk 2 11:17 bis 11:22, rund 5 min ohne Nebenlast (Dateizeiten `data/leafsample/`), hochgerechnet gut 4 Stunden
+    je Seed statt der hergeleiteten 8. Die Laufzeit steht am Ende im Manifest des Laufs.
 - **Kennungen:** Self-Play-Dateien heissen nach dem Erzeuger und brauchen keine eigene Kennung. Fuer die Seiten
   spaeterer Arenen sind g2-b79 (Faktoren aus eigenen Partien) und g2-b80 (Faktoren aus Suchblaettern) sowie die
   Tags w10 / w11 vorgemerkt (gegriffen 2026-12-08, ohne Treffer); vergeben werden sie erst mit der Registrierung

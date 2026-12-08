@@ -53,8 +53,12 @@ geplant** (Tuerme-Prereg par.13; betrifft g2-b45 / g2-b71 / t8, g2-b44b, g2-b46,
 Hilfskoepfe g2-b59 bis g2-b61; die Anweisung `tools/chains/entity_g2_b71_remote.md` ist zurueckgezogen). Weiter
 laeuft das Nachtrainieren der Rundenbloecke mit seinen Derivaten am GEMEINSAMEN Netz
 (`PREREG_entity_round_result_heads.md` par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel (mu 0,5 / 0,8),
-g2-b75 bis g2-b77 parametrisch (Export-Umbau offen), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
-`tools/chains/entity_g2_block_arms_remote.md`. Lehrer g2-b28 und mu 0,5 / 0,8 sind bestaetigt. Der Absatz
+g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen: Paritaet BESTANDEN; g2-b75s1
+liegt auf der Hauptmaschine), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
+`tools/chains/entity_g2_block_arms_remote.md`. Lehrer g2-b28 und mu 0,5 / 0,8 sind bestaetigt. Dazu seit
+2026-12-08 registriert, gebaut nur der Zwischenstands-Schalter `--epoch-snapshots` (Startweg der Stufe 2 offen): g2-b81 bis g2-b85 (`PREREG_entity_g2_window.md` par.5b), EIN gemeinsames Netz,
+dessen Policy bis Epoche 8 weiterlernt, waehrend der Wert-Hauptkopf ab seinem Brier-Minimum (Zwischenstaende je
+Viertel-Epoche) gegen einen Lehrer lernt; danach A1, Arenen t15 / t16 gegen g2-b28, Stauchung bedingt. Der Absatz
 darunter zu g2-b45 ist damit UEBERHOLT, soweit er A1 und Arena t8 ankuendigt.
 
 **g2-b45 TRAINIERT, A1 UND ARENA t8 ANGEWIESEN (2026-12-08):** laut Bericht der zweiten Maschine liegt g2-b45
@@ -82,7 +86,7 @@ par.5c, "GEBAUT 2026-12-07".
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
 fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
-greppen (naechste freie g2-b78; Arena-Tag t15; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
+greppen (naechste freie g2-b86; Arena-Tag t17; Wert-Tausch-Tag w12). *"warte die urform ab, weiches Ziel plus
 parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 
 **Offene Nutzer-Entscheide:** ob die weichen Ziele als geschlossen gelten
@@ -173,9 +177,12 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
   ja gemessene werte und keine handgesetzten."* Die Einstufung von g2-b66 als "nur Messinstrument" ist ueberholt
   (par.7c); ob gefittete Faktoren je Runde Teil eines Rezepts werden, ist nicht entschieden, nichts gebaut.
 - **w9 (g2-b28sN roh gegen g2-b78sN) ABGEBROCHEN nach 15 Paaren (Nutzer 2026-12-08), kein Ergebnis.** Stattdessen neue
-  Fit-Basis (`PREREG_entity_value_metric_validation.md` par.7f): Stufe 1 Self-Play von g2-b28sN, je Seed 1.500
-  Partien (`models/entity_g2_b28_calibration.recipe.json`, Dateien `selfplay_g2-b28sN-policy-nodev_*`, KEIN
-  Fenster-Material); Stufe 2 Stichprobe von Suchblaettern mit Ausgang (Entwurf, nichts gebaut). g2-b78 und w9
+  Fit-Basis (`PREREG_entity_value_metric_validation.md` par.7f), beide Stufen in EINEM Lauf je Seed, LAEUFT seit
+  2026-12-08 10:58 im Terminal-Tab (Kette `tools/chains/entity_g2_b28_leaf_sample.ps1`, erst s1, dann s2; Rezept
+  `models/entity_g2_b28_calibration.recipe.json`): Stufe 1 = 1.500 Partien von g2-b28sN in Arena-Form (Dateien
+  `selfplay_g2-b28sN-arenaform_*`, KEIN Fenster-Material); Stufe 2 = 2 Suchblaetter je Partie, jedes bis zum
+  Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). Zweiter Chunk (30 Partien, 60 Blaetter) rund 5 min
+  ohne Nebenlast, hochgerechnet gut 4 Stunden je Seed (par.7f). Danach: Fit je Stufe, Vergleich der drei Basen. g2-b78 und w9
   vergeben; g2-b79 / g2-b80 und w10 / w11 fuer die Folge-Arenen vorgemerkt.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch

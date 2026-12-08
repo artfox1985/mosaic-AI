@@ -10062,6 +10062,265 @@ pub(crate) fn take_last_root_margin() -> Option<(f64, f64)> {
     LAST_ROOT_MARGIN.with(|c| c.take())
 }
 
+// ── Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md
+// par.7f, Stufe 2) ────────────────────────────────────────────────────────────
+//
+// Grundmenge: alle Knoten UNTERHALB der Wurzel, die die Suche mit dem Netz
+// bewertet hat (Entscheidungsknoten und Ausgaenge von Zufallsknoten, auch
+// Knoten mitten in einem Mehrschritt-Zug und Knoten, an denen das Drafting
+// endet), ueber alle Drafting-Suchen EINER Partie gleichverteilt. Einheit: Knoten.
+// Ausgeschlossen sind nur die Zufallsknoten selbst (`DiceNodeKind::Chance`,
+// `StackDrawChance`, `StackStopChance`): sie haben keinen eigenen Netzaufruf,
+// `push_dice_chance_node` kopiert `raw_value` des Elternknotens (sonst waere
+// derselbe Netzwert doppelt in der Grundmenge), sowie Knoten ohne `raw_value`
+// (fehlgeschlagener Netzaufruf).
+//
+// Ziehen: Reservoir-Stichprobe der Groesse k (Algorithmus R) mit EIGENEM
+// Strom (der Aufrufer leitet den Seed aus dem Partie-Seed ab). Such- und
+// Partie-Strom werden nicht beruehrt. Geklont wird ein Zustand nur, wenn das
+// Reservoir den Kandidaten aufnimmt.
+//
+// Wirkort: NUR der Einzelbaum-Zweig von `net_root_stats_with_win_p` (k <= 1
+// Welten), und NUR waehrend der Sampler "scharf" ist. Scharf schaltet ihn
+// allein `self_play::NetSelfPlayAgent::decide` um die Suche des gespielten
+// Zugs; Lehrer-, Abweichungs-, Wuerfel- und Startsetzungs-Suchen bleiben
+// aussen vor. Wald (k > 1) und Runde-5-Loeser haben keinen einzelnen Baum:
+// dort keine Stichprobe.
+//
+// Ohne installierten Sampler (Schalter `MOSAIC_LEAF_SAMPLE_K` 0, Default) ist
+// der einzige Effekt ein Lesezugriff auf eine thread-lokale Zelle je Suche:
+// kein Feld, keine Rechnung am Baum, kein Zufallsverbrauch.
+//
+// SICHT des Rohwerts (geprueft an `make_node`/`node_from_net_outputs`):
+// `raw_value` ist `value.first()` des Mover-Passes, die Merkmale werden aus
+// `state` mit `state.current_player` als Ego gebaut (Kommentar an
+// `Node::raw_value`). Der Wert ist also aus Sicht des Spielers, der AM KNOTEN
+// am Zug ist (`LeafSample::leaf_player`), nicht aus Sicht des Wurzelspielers
+// und nicht aus Sicht von `player_who_acted`.
+
+/// Ein gezogenes Suchblatt (par.7f Stufe 2), alles roh aus dem Baum gelesen.
+#[derive(Clone, Debug)]
+pub(crate) struct LeafSample {
+    /// Zustand des Knotens, wie ihn das Netz bewertet hat (Welt der Suche,
+    /// aus Sicht des Wurzelspielers determinisiert).
+    pub(crate) state: GameState,
+    pub(crate) leaf_round: u32,
+    pub(crate) root_round: u32,
+    /// Tiefe in Baumkanten (Wurzel = 0); Zufallsknoten und Teilstufen zaehlen
+    /// je eine Kante.
+    pub(crate) depth: u32,
+    /// Art des Knotens im Zufallsknoten-Modell: "decision", "dice_outcome",
+    /// "stack_draw_outcome", "stack_stop_outcome".
+    pub(crate) tree_kind: &'static str,
+    /// `Node::terminal`: das Drafting endet an diesem Knoten (Phase != Drafting).
+    pub(crate) drafting_ended: bool,
+    /// Roher Netzwert (tanh-Skala, `value.first()`), vor jeder Korrektur.
+    pub(crate) raw_value: f32,
+    /// `value_to_win_prob(raw_value)` = (raw + 1) / 2, beim E[u]-Export
+    /// 0,5 + E[u]; vor Kalibrierung, Zustands-Korrekturen und
+    /// `scale_leaf_value_for_round`.
+    pub(crate) value_eu: f64,
+    /// Blattwert nach allen Korrekturen, wie ihn die Rueckrechnung benutzt
+    /// (`Node::leaf_value[leaf_player]`), nur zur Gegenprobe.
+    pub(crate) leaf_value_shaped: f64,
+    /// `state.current_player` am Knoten = Sicht von `raw_value`.
+    pub(crate) leaf_player: usize,
+    pub(crate) root_player: usize,
+    pub(crate) visits: u32,
+    /// Besuche der Wurzel dieser Suche.
+    pub(crate) search_root_visits: u32,
+    /// `move_number` der Partie (1-basierter Zaehler der Drafting-Entscheide
+    /// beider Spieler, `unified_game_loop`).
+    pub(crate) move_number: u64,
+    /// 1-basierter Index der scharfen Suche in der Partie.
+    pub(crate) search_index: u64,
+}
+
+/// Reservoir der Blatt-Stichprobe einer Partie (thread-lokal installiert).
+pub(crate) struct LeafSampler {
+    k: usize,
+    rng: rand::rngs::StdRng,
+    armed: bool,
+    move_number: u64,
+    searches: u64,
+    candidates_seen: u64,
+    reservoir: Vec<LeafSample>,
+}
+
+/// Ergebnis einer Partie: Reservoir plus die Zaehler fuer die Gewichte.
+pub(crate) struct LeafSampleOutcome {
+    pub(crate) samples: Vec<LeafSample>,
+    /// Zahl aller Kandidaten der Partie (Grundmenge, Einheit Knoten).
+    pub(crate) candidates_total: u64,
+    /// Zahl der scharfen Einzelbaum-Suchen der Partie.
+    pub(crate) searches_total: u64,
+}
+
+thread_local! {
+    static LEAF_SAMPLER: std::cell::RefCell<Option<LeafSampler>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Installiert auf DIESEM Faden ein Reservoir der Groesse `k` mit eigenem
+/// Strom `seed`. `k == 0` installiert nichts.
+pub(crate) fn leaf_sampler_install(k: usize, seed: u64) {
+    if k == 0 {
+        return;
+    }
+    use rand::SeedableRng as _;
+    LEAF_SAMPLER.with(|c| {
+        *c.borrow_mut() = Some(LeafSampler {
+            k,
+            rng: rand::rngs::StdRng::seed_from_u64(seed),
+            armed: false,
+            move_number: 0,
+            searches: 0,
+            candidates_seen: 0,
+            reservoir: Vec::with_capacity(k),
+        });
+    });
+}
+
+/// Nimmt das Reservoir dieses Fadens heraus (danach ist keiner installiert).
+pub(crate) fn leaf_sampler_take() -> Option<LeafSampleOutcome> {
+    LEAF_SAMPLER.with(|c| c.borrow_mut().take()).map(|s| LeafSampleOutcome {
+        samples: s.reservoir,
+        candidates_total: s.candidates_seen,
+        searches_total: s.searches,
+    })
+}
+
+/// Schaltet den installierten Sampler fuer die naechste(n) Suche(n) scharf
+/// (`move_number` geht in die Records). Ohne Sampler: nichts.
+pub(crate) fn leaf_sampler_arm(move_number: u64) {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            s.armed = true;
+            s.move_number = move_number;
+        }
+    });
+}
+
+/// Gegenstueck zu [`leaf_sampler_arm`].
+pub(crate) fn leaf_sampler_disarm() {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            s.armed = false;
+        }
+    });
+}
+
+/// Algorithmus R, ein Schritt: `filled` = aktuelle Reservoirfuellung, `seen` =
+/// Zahl der Kandidaten EINSCHLIESSLICH des aktuellen (1-basiert). Liefert den
+/// Platz, auf den der Kandidat kommt (`filled` = anhaengen), oder `None`.
+/// Zieht genau dann EINE Zufallszahl, wenn das Reservoir voll ist.
+fn reservoir_slot<R: Rng + ?Sized>(filled: usize, k: usize, seen: u64, rng: &mut R) -> Option<usize> {
+    if filled < k {
+        return Some(filled);
+    }
+    let j = rng.random_range(0..seen);
+    if j < k as u64 {
+        Some(j as usize)
+    } else {
+        None
+    }
+}
+
+/// Kandidat der Grundmenge (siehe Abschnittskopf)?
+fn is_leaf_sample_candidate(node: &Node) -> bool {
+    node.raw_value.is_some()
+        && !matches!(
+            node.dice,
+            DiceNodeKind::Chance | DiceNodeKind::StackDrawChance | DiceNodeKind::StackStopChance
+        )
+}
+
+/// Tiefe von `idx` in Baumkanten (Wurzel 0).
+fn node_depth(nodes: &[Node], idx: usize) -> u32 {
+    let mut depth = 0u32;
+    let mut cur = nodes[idx].parent;
+    while let Some(p) = cur {
+        depth += 1;
+        cur = nodes[p].parent;
+    }
+    depth
+}
+
+fn tree_kind_name(kind: &DiceNodeKind) -> &'static str {
+    match kind {
+        DiceNodeKind::Decision => "decision",
+        DiceNodeKind::Outcome(_) => "dice_outcome",
+        DiceNodeKind::StackDrawOutcome(_) => "stack_draw_outcome",
+        DiceNodeKind::StackStopOutcome(_) => "stack_stop_outcome",
+        DiceNodeKind::Chance => "dice_chance",
+        DiceNodeKind::StackDrawChance => "stack_draw_chance",
+        DiceNodeKind::StackStopChance => "stack_stop_chance",
+    }
+}
+
+/// Baut den Record-Kern eines Knotens (klont den Zustand). Nur fuer Kandidaten
+/// mit `raw_value` aufrufen.
+fn leaf_sample_of(nodes: &[Node], idx: usize, move_number: u64, search_index: u64) -> LeafSample {
+    let node = &nodes[idx];
+    let raw = node.raw_value.unwrap_or(0.0);
+    let leaf_player = node.state.current_player;
+    crate::profiling::note_gamestate_clone();
+    LeafSample {
+        state: node.state.clone(),
+        leaf_round: node.state.round_number,
+        root_round: nodes[0].state.round_number,
+        depth: node_depth(nodes, idx),
+        tree_kind: tree_kind_name(&node.dice),
+        drafting_ended: node.terminal,
+        raw_value: raw,
+        value_eu: value_to_win_prob(&[raw]),
+        leaf_value_shaped: node.leaf_value[leaf_player],
+        leaf_player,
+        root_player: nodes[0].state.current_player,
+        visits: node.visits,
+        search_root_visits: nodes[0].visits,
+        move_number,
+        search_index,
+    }
+}
+
+impl LeafSampler {
+    /// Bietet alle Kandidaten eines fertigen Baums dem Reservoir an, in
+    /// Knotenreihenfolge (deterministisch je Suche).
+    fn offer_tree(&mut self, nodes: &[Node]) {
+        if nodes.is_empty() {
+            return;
+        }
+        self.searches += 1;
+        let search_index = self.searches;
+        for idx in 1..nodes.len() {
+            if !is_leaf_sample_candidate(&nodes[idx]) {
+                continue;
+            }
+            self.candidates_seen += 1;
+            let filled = self.reservoir.len();
+            if let Some(slot) = reservoir_slot(filled, self.k, self.candidates_seen, &mut self.rng) {
+                let sample = leaf_sample_of(nodes, idx, self.move_number, search_index);
+                if slot == filled {
+                    self.reservoir.push(sample);
+                } else {
+                    self.reservoir[slot] = sample;
+                }
+            }
+        }
+    }
+}
+
+/// Wirkstelle im Einzelbaum-Zweig: nur bei installiertem UND scharfem Sampler.
+fn leaf_sampler_offer_tree(nodes: &[Node]) {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            if s.armed {
+                s.offer_tree(nodes);
+            }
+        }
+    });
+}
+
 /// Rumpf von [`net_root_child_stats_policy_prior_and_own`], zusaetzlich mit dem
 /// zweiten Wurzelwert `root_win_p`: Besuchsmittel von [`Node::win_p_leaf`] an
 /// der Wurzel (Einzelbaum `win_p_sum / visits`, Wald Summe/Summe wie `root_q`).
@@ -10142,6 +10401,9 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
     if k <= 1 {
         let nodes =
             build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
+        // Blatt-Stichprobe (par.7f Stufe 2): nur bei installiertem und scharfem
+        // Sampler; liest den Baum, beruehrt `rng` nicht.
+        leaf_sampler_offer_tree(&nodes);
         let root_visits = nodes[0].visits.max(1) as f64;
         let root_q = Some(nodes[0].value / root_visits);
         let root_win_p = Some(nodes[0].win_p_sum / root_visits);
@@ -11879,6 +12141,96 @@ mod tests {
             dice: DiceNodeKind::Decision,
             dice_members: None,
         }
+    }
+
+    // ── Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f) ──
+
+    /// Algorithmus R: bei bekannter Kandidatenzahl N >= k kommt genau k
+    /// heraus, bei N < k genau N; je Seed deterministisch.
+    #[test]
+    fn leaf_reservoir_slot_fills_k_and_is_deterministic() {
+        fn run(n: u64, k: usize, seed: u64) -> Vec<u64> {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut res: Vec<u64> = Vec::new();
+            for seen in 1..=n {
+                if let Some(slot) = reservoir_slot(res.len(), k, seen, &mut rng) {
+                    if slot == res.len() {
+                        res.push(seen);
+                    } else {
+                        res[slot] = seen;
+                    }
+                }
+            }
+            res
+        }
+        assert_eq!(run(1000, 10, 7).len(), 10);
+        assert_eq!(run(4, 10, 7).len(), 4, "weniger Kandidaten als k: alle");
+        assert_eq!(run(1000, 10, 7), run(1000, 10, 7), "gleicher Seed, gleiches Reservoir");
+        assert_ne!(run(1000, 10, 7), run(1000, 10, 8), "anderer Seed, anderes Reservoir");
+        // Grobe Gleichverteilung: Anteil der zweiten Haelfte nahe 1/2
+        // (2000 Wiederholungen x k = 10, Erwartung 10.000 von 20.000).
+        let mut late = 0u64;
+        for s in 0..2000u64 {
+            late += run(200, 10, 1000 + s).iter().filter(|&&c| c > 100).count() as u64;
+        }
+        assert!((9_000..=11_000).contains(&late), "zweite Haelfte {late} von 20000");
+    }
+
+    /// Ein kleiner Baum: Wurzel (Spieler 0) -> A (Spieler 1) -> Zufallsknoten
+    /// -> Ausgang B (Spieler 1). Kandidaten sind A und B (nicht die Wurzel,
+    /// nicht der Zufallsknoten); Tiefe in Kanten, Sicht = Spieler am Zug des
+    /// Knotens, value_eu = (raw + 1) / 2.
+    #[test]
+    fn leaf_sampler_depth_and_perspective_on_small_tree() {
+        let mut root = gumbel_test_node(1.0, 10, 5.0, 0);
+        root.raw_value = Some(0.9);
+        let mut a = gumbel_test_node(0.5, 6, 3.0, 1);
+        a.parent = Some(0);
+        a.raw_value = Some(-0.5);
+        a.leaf_value = [0.7, 0.3];
+        a.terminal = true;
+        let mut chance = gumbel_test_node(0.5, 3, 1.0, 1);
+        chance.parent = Some(1);
+        chance.raw_value = Some(-0.5); // Kopie des Elternwerts wie push_dice_chance_node
+        chance.dice = DiceNodeKind::Chance;
+        let mut b = gumbel_test_node(0.0, 2, 1.0, 1);
+        b.parent = Some(2);
+        b.raw_value = Some(0.2);
+        b.dice = DiceNodeKind::StackDrawOutcome(StackTop::Wild);
+        let mut no_net = gumbel_test_node(0.0, 1, 0.0, 0);
+        no_net.parent = Some(0);
+        let nodes = vec![root, a, chance, b, no_net];
+
+        leaf_sampler_install(10, 99);
+        leaf_sampler_offer_tree(&nodes); // nicht scharf: nichts
+        leaf_sampler_arm(17);
+        leaf_sampler_offer_tree(&nodes);
+        leaf_sampler_disarm();
+        let out = leaf_sampler_take().expect("installiert");
+        assert!(leaf_sampler_take().is_none(), "take entfernt den Sampler");
+        assert_eq!(out.searches_total, 1);
+        assert_eq!(out.candidates_total, 2, "nur A und B");
+        assert_eq!(out.samples.len(), 2);
+        let sa = &out.samples[0];
+        assert_eq!(sa.depth, 1);
+        assert_eq!(sa.leaf_player, 1);
+        assert_eq!(sa.root_player, 0);
+        assert_eq!(sa.tree_kind, "decision");
+        assert!(sa.drafting_ended);
+        assert!((sa.value_eu - 0.25).abs() < 1e-12);
+        assert!((sa.leaf_value_shaped - 0.3).abs() < 1e-12, "Blattwert aus Sicht des Spielers am Zug");
+        assert_eq!(sa.visits, 6);
+        assert_eq!(sa.search_root_visits, 10);
+        assert_eq!(sa.move_number, 17);
+        assert_eq!(sa.search_index, 1);
+        let sb = &out.samples[1];
+        assert_eq!(sb.depth, 3, "Zufallsknoten zaehlt als Kante");
+        assert_eq!(sb.tree_kind, "stack_draw_outcome");
+        assert!((sb.value_eu - 0.6).abs() < 1e-6);
+        // Ohne Installation: kein Sampler, kein Effekt.
+        leaf_sampler_arm(1);
+        leaf_sampler_offer_tree(&nodes);
+        assert!(leaf_sampler_take().is_none());
     }
 
     #[test]

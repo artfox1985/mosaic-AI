@@ -6048,6 +6048,195 @@ pub(crate) fn excursion_reshuffle_enabled() -> bool {
     *CELL.get_or_init(|| read_flag01_env("MOSAIC_EXCURSION_RESHUFFLE", false))
 }
 
+// ── Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md
+// par.7f, Stufe 2) ────────────────────────────────────────────────────────────
+//
+// Schalter `MOSAIC_LEAF_SAMPLE_K` (self_play.py `--leaf-sample-k`, Default 0 =
+// aus): je Partie ein Reservoir von k Suchblaettern
+// (`net_mcts::leaf_sampler_install`), nach der Hauptpartie jedes Blatt mit
+// neu gemischter verdeckter Welt zu Ende gespielt, je Blatt EIN schlanker
+// Record (`leaf_sample_record`). Die Blatt-Records gehen NICHT in den
+// Partie-Strom, sondern als ein Diagnose-Objekt `leaf_sample_records` ans
+// Ende der Rueckgabe; self_play.py schreibt sie in `data/leafsample/leafsample_*.pkl`.
+// Bei 0 wird nichts abgeleitet, nichts installiert, kein Feld geschrieben.
+
+/// Eigener Strom der Blatt-Stichprobe (Reservoir und Ausspielen). Gegen alle
+/// `*_SEED_DISTINGUISHER` im Baum gegrept (2026-12-08), bewacht von
+/// `leaf_sample_seed_distinguisher_is_unique`.
+const LEAF_SAMPLE_SEED_DISTINGUISHER: u64 = 0x1EAF_5A3B_5EED_C0DE;
+/// Zaehler des Reservoir-Stroms; das Ausspielen von Blatt i nimmt `1 + i`.
+const LEAF_SAMPLE_RESERVOIR_COUNTER: u64 = 0;
+/// Obergrenze fuer k (Schutz gegen Tippfehler; je Blatt eine ganze Partie).
+const LEAF_SAMPLE_K_MAX: usize = 1_000;
+
+/// Prueft einen Rohwert von `MOSAIC_LEAF_SAMPLE_K`: ungesetzt/leer = 0.
+fn parse_leaf_sample_k(raw: Option<&str>) -> Result<usize, String> {
+    let s = match raw.map(str::trim) {
+        None | Some("") => return Ok(0),
+        Some(s) => s,
+    };
+    match s.parse::<usize>() {
+        Ok(k) if k <= LEAF_SAMPLE_K_MAX => Ok(k),
+        _ => Err(format!(
+            "MOSAIC_LEAF_SAMPLE_K={s:?} ist keine ganze Zahl in 0..={LEAF_SAMPLE_K_MAX}"
+        )),
+    }
+}
+
+/// `MOSAIC_LEAF_SAMPLE_K` mit Pruefung (OnceLock, Variable VOR dem ersten
+/// Lesen setzen). `run_net_self_play` lehnt einen ungueltigen Wert ab.
+pub(crate) fn leaf_sample_k_checked() -> Result<usize, String> {
+    static CELL: std::sync::OnceLock<Result<usize, String>> = std::sync::OnceLock::new();
+    CELL.get_or_init(|| parse_leaf_sample_k(std::env::var("MOSAIC_LEAF_SAMPLE_K").ok().as_deref()))
+        .clone()
+}
+
+/// Wie [`leaf_sample_k_checked`], ungueltig = 0 (fuer `engine_config_json`).
+pub(crate) fn leaf_sample_k() -> usize {
+    leaf_sample_k_checked().unwrap_or(0)
+}
+
+/// Kombinationen, unter denen das Ausspielen nicht dieselbe Partieform haette
+/// wie die Hauptpartie (Seiten aus dem Partie-Seed, zweites Netz, Lehrer):
+/// abgelehnt VOR dem Lauf. `None` = erlaubt.
+fn leaf_sample_conflict(
+    k: usize,
+    opponent: bool,
+    dome_dice: bool,
+    aggr_side: bool,
+    tiebreak_side: bool,
+    teacher: bool,
+) -> Option<String> {
+    if k == 0 {
+        return None;
+    }
+    let mut bad: Vec<&str> = Vec::new();
+    if opponent {
+        bad.push("MOSAIC_OPPONENT_MODEL");
+    }
+    if dome_dice {
+        bad.push("MOSAIC_DOME_DICE");
+    }
+    if aggr_side {
+        bad.push("MOSAIC_AGGR_SIDE");
+    }
+    if tiebreak_side {
+        bad.push("MOSAIC_TAU_TIEBREAK_SIDE");
+    }
+    if teacher {
+        bad.push("MOSAIC_LABEL_MODEL");
+    }
+    if bad.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "MOSAIC_LEAF_SAMPLE_K={k} schliesst {} aus: das Ausspielen eines Blatts leitet Seiten \
+             und Netze nicht aus der Hauptpartie ab (PREREG_entity_value_metric_validation.md par.7f).",
+            bad.join(", ")
+        ))
+    }
+}
+
+/// Warum ein Blatt NICHT ausgespielt werden kann (`skip_reason`), `None` =
+/// ausspielbar. Grundlage: `unified_game_loop` setzt einen `start_state` ohne
+/// weiteres Setup ein und bedient die Phasen StartPlacement/Drafting
+/// (inklusive `pending_*`-Teilstufen ueber `drafting_actions`) und Tiling;
+/// alles andere endet die Schleife sofort (`_ => break`).
+fn leaf_playout_skip_reason(state: &GameState) -> Option<&'static str> {
+    match state.phase {
+        Phase::Drafting | Phase::Tiling => {}
+        _ => return Some("phase_not_playable"),
+    }
+    if state.players.iter().any(|p| p.start_tile_pending) {
+        return Some("start_tile_pending");
+    }
+    None
+}
+
+/// Ein Blatt-Record (par.7f Stufe 2). `outcome` = (scores, scores_unclamped,
+/// winner, completed) der Fortsetzung, `None` wenn sie kein Ergebnis hat;
+/// `skip_reason` nennt dann den Grund. `margin_final_for_player` wird hier
+/// bewusst NICHT geschrieben: einzige Quelle ist
+/// `engine/py/corpus_dataset.py::effective_margin_of_step` auf diesem Record
+/// (Felder `scores`, `winner`, `completed`, `player`).
+#[allow(clippy::too_many_arguments)]
+fn leaf_sample_record(
+    source_game_id: &str,
+    leaf_index: usize,
+    sample: &crate::net_mcts::LeafSample,
+    candidates_total: u64,
+    searches_total: u64,
+    source_game_completed: bool,
+    playout_seed: u64,
+    outcome: Option<([i32; 2], [i32; 2], Value, bool)>,
+    skip_reason: Option<&str>,
+) -> Value {
+    let node_kind = if sample.drafting_ended {
+        "drafting_end".to_string()
+    } else {
+        crate::net_mcts::node_kind_of(&drafting_actions(&sample.state)).name().to_string()
+    };
+    let mut m = Map::new();
+    m.insert("leaf_sample".into(), json!(true));
+    m.insert("source_game_id".into(), json!(source_game_id));
+    m.insert("leaf_index".into(), json!(leaf_index));
+    m.insert("game_id".into(), json!(format!("{source_game_id}_leaf{leaf_index}")));
+    m.insert("state".into(), state_to_json(&sample.state, true));
+    m.insert(STATE_EXACT_FIELDS_KEY.into(), state_exact_fields_json(&sample.state));
+    m.insert("leaf_round".into(), json!(sample.leaf_round));
+    m.insert("root_round".into(), json!(sample.root_round));
+    m.insert("depth".into(), json!(sample.depth));
+    m.insert("node_kind".into(), json!(node_kind));
+    m.insert("tree_kind".into(), json!(sample.tree_kind));
+    m.insert("drafting_ended".into(), json!(sample.drafting_ended));
+    m.insert("raw_value".into(), json!(f64::from(sample.raw_value)));
+    m.insert("value_eu".into(), json!(sample.value_eu));
+    m.insert("value_perspective".into(), json!("player_to_move_at_leaf"));
+    m.insert("leaf_value_shaped".into(), json!(sample.leaf_value_shaped));
+    m.insert("player".into(), json!(sample.leaf_player));
+    m.insert("root_player".into(), json!(sample.root_player));
+    m.insert("visits".into(), json!(sample.visits));
+    m.insert("search_root_visits".into(), json!(sample.search_root_visits));
+    m.insert("move_number".into(), json!(sample.move_number));
+    m.insert("search_index".into(), json!(sample.search_index));
+    m.insert("candidates_total".into(), json!(candidates_total));
+    m.insert("searches_total".into(), json!(searches_total));
+    m.insert("source_game_completed".into(), json!(source_game_completed));
+    m.insert("playout_seed".into(), json!(playout_seed));
+    match outcome {
+        Some((scores, scores_unclamped, winner, completed)) => {
+            m.insert("scores".into(), json!(scores));
+            m.insert("scores_unclamped".into(), json!(scores_unclamped));
+            m.insert("winner".into(), winner);
+            m.insert("completed".into(), json!(completed));
+            if !completed {
+                m.insert("skip_reason".into(), json!(skip_reason.unwrap_or("playout_incomplete")));
+            }
+        }
+        None => {
+            m.insert("completed".into(), json!(false));
+            m.insert("skip_reason".into(), json!(skip_reason.unwrap_or("no_outcome")));
+        }
+    }
+    Value::Object(m)
+}
+
+/// Liest (scores, scores_unclamped, winner, completed) aus dem letzten Record
+/// einer Fortsetzung; jeder Record einer Partie traegt dieselben Werte
+/// (`unified_game_loop`, Stempel-Schleife). `None` ohne Records.
+fn playout_outcome(records: &[Value]) -> Option<([i32; 2], [i32; 2], Value, bool)> {
+    let last = records.last()?;
+    let pair = |key: &str| -> Option<[i32; 2]> {
+        let a = last.get(key)?.as_array()?;
+        Some([a.first()?.as_i64()? as i32, a.get(1)?.as_i64()? as i32])
+    };
+    let scores = pair("scores")?;
+    let scores_unclamped = pair("scores_unclamped").unwrap_or(scores);
+    let winner = last.get("winner").cloned().unwrap_or(Value::Null);
+    let completed = last.get("completed").and_then(|c| c.as_bool()).unwrap_or(false);
+    Some((scores, scores_unclamped, winner, completed))
+}
+
 /// Mischt am Ausflug-Abzweig alles neu, was KEIN Spieler kennt (siehe
 /// Abschnittskopf #14). Reihenfolge der Ziehungen: Beutel, Stapel-Praefix,
 /// Chips -- fest, damit der Ausflug je `excursion_seed` reproduzierbar bleibt.
@@ -6585,6 +6774,11 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             let _ = crate::net_mcts::take_last_root_win_p();
             let _ = crate::net_mcts::take_last_root_margin();
             let sims_before = crate::net_mcts::search_simulations_executed();
+            // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f
+            // Stufe 2): NUR die Suche des gespielten Zugs ist scharf. Ohne
+            // installierten Sampler (Default) sind beide Aufrufe ein Zugriff auf
+            // eine leere thread-lokale Zelle, kein RNG, kein Feld.
+            crate::net_mcts::leaf_sampler_arm(move_number);
             // Task #80/#81: Kostenprofil-Kategorie (a) -- Gumbel-Suche der
             // tatsaechlich gespielten Zuege; `timed()` ist ohne
             // `clone_profiling`-Feature ein No-Op (siehe profiling.rs).
@@ -6597,6 +6791,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
                     )
                 })
             });
+            crate::net_mcts::leaf_sampler_disarm();
             root_win_p = crate::net_mcts::take_last_root_win_p();
             root_margin = crate::net_mcts::take_last_root_margin();
             search_sims = Some((
@@ -10704,6 +10899,19 @@ pub fn run_net_self_play(
     ) {
         return Err(msg);
     }
+    // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f Stufe 2):
+    // ungueltiger Wert und verbotene Kombinationen VOR dem Lauf.
+    let leaf_k = leaf_sample_k_checked()?;
+    if let Some(msg) = leaf_sample_conflict(
+        leaf_k,
+        opponent_path.is_some(),
+        dome_dice_enabled(),
+        aggr_side_enabled(),
+        tau_tiebreak_side_enabled(),
+        teacher_path.is_some(),
+    ) {
+        return Err(msg);
+    }
     let teacher_search_config: Option<crate::net_mcts::SearchConfig> = match (&teacher_path, &teacher_spec) {
         (None, _) => None,
         (Some(_), None) => Some(crate::net_mcts::SearchConfig::from_env()),
@@ -10815,6 +11023,9 @@ pub fn run_net_self_play(
     type DeferredGame = (u64, bool, Vec<TeacherJob>);
     let deferred_store: Mutex<std::collections::HashMap<usize, DeferredGame>> =
         Mutex::new(std::collections::HashMap::new());
+    // Blatt-Stichprobe (par.7f Stufe 2): Blatt-Records je Partie-Index, am Ende
+    // nach Index sortiert als EIN Diagnose-Objekt angehaengt. Bei k = 0 leer.
+    let leaf_store: Mutex<Vec<(usize, Vec<Value>)>> = Mutex::new(Vec::new());
     let play = |i: usize| -> Vec<Value> {
         let partie_seed = seed.wrapping_add((i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let mut rng = StdRng::seed_from_u64(partie_seed);
@@ -10863,6 +11074,8 @@ pub fn run_net_self_play(
         // also nicht mehr verfuegbar -- `net_ex` sichert den Ausflug-eigenen
         // Zugriff dagegen vorher ab.
         let net_ex = std::sync::Arc::clone(&net);
+        // Blatt-Stichprobe: eigener Klon fuer das Ausspielen (gleicher Grund).
+        let net_leaf = std::sync::Arc::clone(&net);
         // par.7: Klon des Gegner-Netzes fuer den Partie-Thread (Ausflug: keiner).
         let opponent_thread: Option<std::sync::Arc<Net>> = opponent_net.as_ref().map(std::sync::Arc::clone);
         // DAgger: Klon des Lehrer-Netzes fuer den Partie-Thread (Ausflug: keiner).
@@ -10923,6 +11136,17 @@ pub fn run_net_self_play(
             if defer_teacher_here {
                 DEFERRED_TEACHER_JOBS.with(|c| *c.borrow_mut() = Some(Vec::new()));
             }
+            // Blatt-Stichprobe (par.7f Stufe 2): Reservoir in DIESEM Partie-Faden,
+            // eigener Strom aus dem Partie-Seed. Bei k = 0 nichts abgeleitet.
+            if leaf_k > 0 {
+                crate::net_mcts::leaf_sampler_install(
+                    leaf_k,
+                    crate::net_mcts::derive_search_seed(
+                        partie_seed ^ LEAF_SAMPLE_SEED_DISTINGUISHER,
+                        LEAF_SAMPLE_RESERVOIR_COUNTER,
+                    ),
+                );
+            }
             // Task #32 (`profiling.rs`-Modulkopf "Task #32"): "total_selfplay"
             // -- die GANZE Spielschleife dieser einen Partie (einziger
             // Aufrufer von `play_net_self_play_game`).
@@ -10949,15 +11173,19 @@ pub fn run_net_self_play(
                 },
             );
             let jobs = DEFERRED_TEACHER_JOBS.with(|c| c.borrow_mut().take()).unwrap_or_default();
-            (played, jobs)
+            // `None` bei k = 0 (nichts installiert).
+            let leaves = crate::net_mcts::leaf_sampler_take();
+            (played, jobs, leaves)
         });
+        let mut leaf_outcome: Option<crate::net_mcts::LeafSampleOutcome> = None;
         let (mut steps, excursion_branch) = match result {
-            WatchdogOutcome::Done(((v, b, _), jobs)) => {
+            WatchdogOutcome::Done(((v, b, _), jobs, leaves)) => {
                 if !jobs.is_empty() {
                     if let Ok(mut store) = deferred_store.lock() {
                         store.insert(i, (partie_seed, tie_mirrored, jobs));
                     }
                 }
+                leaf_outcome = leaves;
                 (v, b)
             }
             WatchdogOutcome::Panicked(msg) => {
@@ -11116,6 +11344,125 @@ pub fn run_net_self_play(
                 }
             }
         }
+        // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f
+        // Stufe 2): NACH der Hauptpartie (und dem Ausflug), im selben rayon-
+        // Faden. Je Blatt: Klon, Neumischung dessen, was KEIN Spieler kennt
+        // (`reshuffle_hidden_world_for_excursion`, eigener Strom je Blatt),
+        // dann dieselbe Partieform wie die Hauptpartie: dasselbe Netz, dieselbe
+        // `search_config`, dieselben `base_sims`, `c_puct`, `add_root_noise`,
+        // `deterministic`, PCR-Werte; `excursion_run = false` (KEINE erzwungene
+        // Abweichung, anders als der Ausflug), kein Gegner, kein rtv-Label. Im
+        // Ausspiel-Faden ist kein Sampler installiert: keine Rekursion.
+        if leaf_k > 0 {
+            match leaf_outcome.take() {
+                None => {
+                    eprintln!(
+                        "⚠️  [leaf_sample] game_id={gid}: Hauptpartie ohne Reservoir (Panic oder \
+                         Watchdog), ihre Blaetter sind verloren."
+                    );
+                }
+                Some(outcome) => {
+                    let source_completed = steps
+                        .last()
+                        .and_then(|r| r.get("completed"))
+                        .and_then(|c| c.as_bool())
+                        .unwrap_or(false);
+                    let mut leaf_records: Vec<Value> = Vec::with_capacity(outcome.samples.len());
+                    for (li, sample) in outcome.samples.iter().enumerate() {
+                        let playout_seed = crate::net_mcts::derive_search_seed(
+                            partie_seed ^ LEAF_SAMPLE_SEED_DISTINGUISHER,
+                            1 + li as u64,
+                        );
+                        let mk = |res: Option<([i32; 2], [i32; 2], Value, bool)>, why: Option<&str>| {
+                            leaf_sample_record(
+                                &gid,
+                                li,
+                                sample,
+                                outcome.candidates_total,
+                                outcome.searches_total,
+                                source_completed,
+                                playout_seed,
+                                res,
+                                why,
+                            )
+                        };
+                        if let Some(why) = leaf_playout_skip_reason(&sample.state) {
+                            leaf_records.push(mk(None, Some(why)));
+                            continue;
+                        }
+                        let mut leaf_rng = StdRng::seed_from_u64(playout_seed);
+                        let mut leaf_state = sample.state.clone();
+                        reshuffle_hidden_world_for_excursion(&mut leaf_state, &mut leaf_rng);
+                        leaf_state.log.clear();
+                        let leaf_ids = leaf_state.scoring_tile_ids.clone();
+                        let leaf_first = leaf_state.current_player;
+                        let leaf_gid = format!("{gid}_leaf{li}");
+                        let net_leaf_thread = std::sync::Arc::clone(&net_leaf);
+                        let move_counter_leaf = Arc::clone(&move_counter);
+                        let leaf_result = run_with_watchdog(watchdog_deadline, move || {
+                            // Thread-lokales Setup wie beim Ausflug (frischer Faden).
+                            crate::tie_mirror::set_game_tie_mirror(tie_mirrored);
+                            let streuung_max = crate::net_mcts::scoring_scatter_max();
+                            crate::net_mcts::set_game_shaping_weight(if streuung_max > 0.0 {
+                                Some(crate::net_mcts::game_weight_from_seed(playout_seed, streuung_max))
+                            } else {
+                                None
+                            });
+                            crate::plate_builder::set_game_seed(Some(playout_seed));
+                            let (records, _branch, _deviated) = play_net_self_play_game(
+                                &net_leaf_thread,
+                                base_sims,
+                                c_puct,
+                                leaf_ids,
+                                ["Netz".to_string(), "Netz".to_string()],
+                                leaf_first,
+                                &leaf_gid,
+                                &mut leaf_rng,
+                                add_root_noise,
+                                deterministic,
+                                false, // record_rtv: nur der Ausgang wird gebraucht
+                                Some(&move_counter_leaf),
+                                pcr_full_prob,
+                                pcr_cheap_sims,
+                                playout_seed,
+                                Some(leaf_state),
+                                search_config,
+                                false, // excursion_run: Partieform der Hauptpartie
+                                None,  // kein Gegner (Kombination abgelehnt)
+                            );
+                            playout_outcome(&records)
+                        });
+                        let rec = match leaf_result {
+                            WatchdogOutcome::Done(Some(res)) => mk(Some(res), None),
+                            WatchdogOutcome::Done(None) => mk(None, Some("playout_without_records")),
+                            WatchdogOutcome::Panicked(msg) => {
+                                abort_counts.note_panic();
+                                eprintln!("⚠️  [leaf_sample] {gid} Blatt {li}: Panic im Ausspielen: {msg}");
+                                mk(None, Some("playout_panic"))
+                            }
+                            WatchdogOutcome::TimedOut => {
+                                abort_counts.note_timeout();
+                                eprintln!(
+                                    "⚠️  [leaf_sample] {gid} Blatt {li}: harte Deadline {watchdog_deadline:?} \
+                                     ueberschritten (verwaister Thread laeuft weiter)."
+                                );
+                                mk(None, Some("playout_watchdog_timeout"))
+                            }
+                        };
+                        leaf_records.push(rec);
+                    }
+                    eprintln!(
+                        "[leaf_sample] game_id={gid} leaves={} candidates={} searches={}",
+                        leaf_records.len(),
+                        outcome.candidates_total,
+                        outcome.searches_total
+                    );
+                    if let Ok(mut store) = leaf_store.lock() {
+                        store.push((i, leaf_records));
+                    }
+                }
+            }
+        }
         steps
     };
 
@@ -11208,6 +11555,20 @@ pub fn run_net_self_play(
         eprintln!("{line}");
     }
     let mut flat: Vec<Value> = all.into_iter().flatten().collect();
+    // Blatt-Stichprobe (par.7f Stufe 2): EIN Diagnose-Objekt mit allen
+    // Blatt-Records des Aufrufs, nach Partie-Index sortiert (deterministisch
+    // unabhaengig von der rayon-Reihenfolge). Nur bei k > 0; self_play.py
+    // filtert es aus dem Partie-Strom und schreibt `data/leafsample/leafsample_*.pkl`.
+    if leaf_k > 0 {
+        let mut per_game = leaf_store.into_inner().unwrap_or_default();
+        per_game.sort_by_key(|(gi, _)| *gi);
+        let records: Vec<Value> = per_game.into_iter().flat_map(|(_, recs)| recs).collect();
+        flat.push(json!({
+            "leaf_sample_records": true,
+            "leaf_sample_k": leaf_k,
+            "records": records,
+        }));
+    }
     // Audit-Objekt anhaengen -- gleiches Muster wie `stage3_diagnostics`
     // weiter unten (arena.py/self_play.py lesen es separat aus, kein
     // Einfluss auf die Trainingsdaten-Auswertung).
@@ -17641,6 +18002,112 @@ mod review_2026_09_26_tests {
         ];
         for (name, v) in others {
             assert_ne!(LABEL_SEED_DISTINGUISHER, v, "Label-Distinguisher kollidiert mit {name}");
+        }
+    }
+
+    // ── Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f) ──
+
+    /// Der Distinguisher der Blatt-Stichprobe kollidiert mit keinem anderen Strom.
+    #[test]
+    fn leaf_sample_seed_distinguisher_is_unique() {
+        let others: [(&str, u64); 15] = [
+            ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
+            ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
+            ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
+            ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
+            ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
+            ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
+            ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
+            ("TEACHER_SEED_DISTINGUISHER", TEACHER_SEED_DISTINGUISHER),
+            ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
+            ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
+            (
+                "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
+                crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
+            ),
+            ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
+            ("round_transition 0x5EED", 0x5EED),
+            ("round_transition 0xBEEF", 0xBEEF),
+            ("py.rs debug", 0xDEB0_6DEB_06DE_B06D),
+        ];
+        for (name, v) in others {
+            assert_ne!(LEAF_SAMPLE_SEED_DISTINGUISHER, v, "Blatt-Distinguisher kollidiert mit {name}");
+        }
+    }
+
+    /// Schalter: ungesetzt/leer = 0 (aus), Zahl bis zur Obergrenze, sonst Fehler.
+    #[test]
+    fn leaf_sample_k_parses_and_defaults_off() {
+        assert_eq!(parse_leaf_sample_k(None), Ok(0));
+        assert_eq!(parse_leaf_sample_k(Some("")), Ok(0));
+        assert_eq!(parse_leaf_sample_k(Some(" 8 ")), Ok(8));
+        assert!(parse_leaf_sample_k(Some("-1")).is_err());
+        assert!(parse_leaf_sample_k(Some("2.5")).is_err());
+        assert!(parse_leaf_sample_k(Some("1000000")).is_err());
+        assert!(leaf_sample_conflict(0, true, true, true, true, true).is_none(), "aus: nie ein Konflikt");
+        assert!(leaf_sample_conflict(4, false, false, false, false, false).is_none());
+        assert!(leaf_sample_conflict(4, true, false, false, false, false).is_some());
+        assert!(leaf_sample_conflict(4, false, false, false, false, true).is_some());
+    }
+
+    /// Schalter AN aendert die Hauptpartie nicht: dieselbe Partie mit und ohne
+    /// installiertem Sampler liefert bytegleiche Records, und das Reservoir ist
+    /// gefuellt (Kandidaten > 0, Groesse min(k, Kandidaten)). Aufbau wie
+    /// `net_parity_hash` (Champion-Netz, greedy, ohne Wurzelrauschen). Schalter
+    /// AUS deckt `net_parity_hash_matches_champion_fixture` ab (kein Sampler
+    /// installiert = Bestandspfad).
+    #[test]
+    fn leaf_sampler_does_not_change_main_game_records() {
+        let model_path = crate::net::test_champion_model_path();
+        let net = Net::load_auto(model_path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{model_path:?} nicht ladbar ({e}), Test darf nicht leer gruen bestehen"));
+        // Wie `net_parity_hash` im Modul `tests` (NET_PARITY_GAME_SEEDS[0], NET_PARITY_SIMS).
+        let seed = 4242u64;
+        let play = || {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let ids = sample_valid_scoring_ids(3, &mut rng);
+            let (records, _ex, _dev) = play_net_self_play_game(
+                &net,
+                8,
+                crate::net_mcts::DEFAULT_C_PUCT,
+                ids,
+                ["Netz".to_string(), "Netz".to_string()],
+                0,
+                "leaf_sample_parity",
+                &mut rng,
+                false,
+                true,
+                false,
+                None,
+                None,
+                0,
+                seed,
+                None,
+                crate::net_mcts::SearchConfig::from_env(),
+                false,
+                None,
+            );
+            records
+        };
+        let off = play();
+        assert!(!off.is_empty());
+        let k = 5usize;
+        crate::net_mcts::leaf_sampler_install(k, 12345);
+        let on = play();
+        let out = crate::net_mcts::leaf_sampler_take().expect("installiert");
+        assert_eq!(
+            Value::Array(off).to_string(),
+            Value::Array(on).to_string(),
+            "die Stichprobe darf den Verlauf der Hauptpartie nicht aendern"
+        );
+        assert!(out.searches_total > 0, "keine scharfe Suche gesehen");
+        assert!(out.candidates_total > 0, "keine Kandidaten gesehen");
+        assert_eq!(out.samples.len() as u64, (k as u64).min(out.candidates_total));
+        for s in &out.samples {
+            assert!(s.depth >= 1);
+            assert!((0.0..=1.0).contains(&s.value_eu));
+            assert_eq!(s.leaf_player, s.state.current_player);
+            assert!(s.search_index >= 1 && s.search_index <= out.searches_total);
         }
     }
 

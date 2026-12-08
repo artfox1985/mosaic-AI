@@ -92,6 +92,8 @@ RECIPE_RESERVED_ENV = {
     "MOSAIC_LABEL_MODEL": "label_model",
     "MOSAIC_LABEL_SPEC": "label_spec",
     "MOSAIC_LABEL_SIMS": "label_sims",
+    # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f).
+    "MOSAIC_LEAF_SAMPLE_K": "leaf_sample_k",
 }
 
 _RECIPE_PRE = None
@@ -245,6 +247,7 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
                       opponent_model=None, record_sides="both", opponent_sims=None,
                       dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
                       label_model=None, label_spec=None, label_sims=None,
+                      leaf_sample_k=0,
                       engine_config_only=False):
     """Läuft im Subprozess (siehe Modul-Kommentar oben) -- reine Rust-Aufruf-
     Weiterleitung, damit sie per multiprocessing.Process spawnbar ist.
@@ -346,6 +349,12 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     PREREG_entity_search_generations.md par.6): Lehrer-Netz, -Spec und -Sims;
     die drei Variablen IMMER gesetzt (leer = aus bzw. Default), Rust liest sie
     per OnceLock.
+    `leaf_sample_k` (Blatt-Stichprobe der Suche,
+    PREREG_entity_value_metric_validation.md par.7f): k Suchblaetter je Partie,
+    `MOSAIC_LEAF_SAMPLE_K` IMMER gesetzt (0 = aus, bitgleich zum Bestand), Rust
+    liest per OnceLock. Die Blatt-Records kommen als EIN Diagnoseobjekt
+    (`leaf_sample_records`) im Rueckgabe-Array und gehen in eine eigene Datei
+    `data/leafsample/leafsample_*.pkl`, nie in den Korpus.
     `engine_config_only` (Rezept-Waechter, `check_engine_config`): nach dem
     Setzen der Umgebung und dem Import NUR `engine_config_json()` melden und
     ohne Partie enden -- so sieht der Waechter genau die Konfiguration, die ein
@@ -401,6 +410,8 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     os.environ["MOSAIC_LABEL_MODEL"] = label_model or ""
     os.environ["MOSAIC_LABEL_SPEC"] = label_spec or ""
     os.environ["MOSAIC_LABEL_SIMS"] = "" if label_sims is None else str(int(label_sims))
+    # par.7f: immer gesetzt (0 = aus).
+    os.environ["MOSAIC_LEAF_SAMPLE_K"] = str(int(leaf_sample_k))
     try:
         import mosaic_rust as mr
         if engine_config_only:
@@ -520,7 +531,8 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
                           opponent_model=None, record_sides="both",
                           opponent_sims=None,
                           dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
-                          label_model=None, label_spec=None, label_sims=None) -> str | None:
+                          label_model=None, label_spec=None, label_sims=None,
+                          leaf_sample_k=0) -> str | None:
     """Führt einen Chunk in einem Subprozess aus. Task #71: der primäre
     Kill-Trigger ist jetzt der Fortschritts-HERZSCHLAG (`heartbeat_path`s
     mtime), nicht mehr ein starres Gesamt-Timeout -- unterscheidet "läuft
@@ -544,7 +556,7 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
               dome_dice_last_round, aggr_side, aggr_side_w, aggr_side_lambda, aggr_side_eps,
               tau_tiebreak_side, tau_tiebreak_q, opponent_model, record_sides, opponent_sims,
               dome_dice_place_eps, dome_dice_prior_temp,
-              label_model, label_spec, label_sims),
+              label_model, label_spec, label_sims, leaf_sample_k),
     )
     proc.start()
     t_start = time.time()
@@ -673,6 +685,7 @@ def _probe_worker_engine_config(mode, model, knobs: dict) -> dict:
             "label_model": knobs.get("label_model"),
             "label_spec": knobs.get("label_spec"),
             "label_sims": knobs.get("label_sims"),
+            "leaf_sample_k": knobs.get("leaf_sample_k", 0),
             "engine_config_only": True,
         },
     )
@@ -753,6 +766,25 @@ def _flush(steps: list[dict], version_name: str, tag: str, game_count: int) -> N
     print(f"💾 {len(steps)} Züge gespeichert in '{filename}'")
 
 
+def _flush_leaf_samples(records: list[dict], version_name: str, tag: str, game_count: int) -> None:
+    """Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md
+    par.7f): schreibt die Blatt-Records EINES Chunks nach
+    `data/leafsample/leafsample_*.pkl`. Eigener UNTERORDNER, nicht nur ein
+    eigenes Praefix: train.py und corpus_dataset.py sammeln jedes
+    `data/*.pkl` ohne Praefixfilter ein (train.py `all_files`), ein
+    Blatt-Record waere dort ein Spielschritt ohne Zug. Ein Record je Blatt.
+    Geht ein Chunk ueber die Fortschrittsdatei-Rettung, sind seine Blaetter
+    verloren (die Datei traegt nur Partien)."""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M")
+    file_tag = f"_{tag}" if tag else ""
+    leaf_dir = DATA_DIR / "leafsample"
+    leaf_dir.mkdir(parents=True, exist_ok=True)
+    filename = leaf_dir / f"leafsample_{version_name}{file_tag}_{timestamp}_g{game_count}.pkl"
+    dump_records(filename, records)
+    n_done = sum(1 for r in records if r.get("completed"))
+    print(f"🍃 {len(records)} Blatt-Records ({n_done} ausgespielt) gespeichert in '{filename}'")
+
+
 
 def generate_data(mode: str, num_games: int, simulations: int, version_name: str,
                   tag: str = None, threads: int = 0, chunk: int = 10, seed: int = None,
@@ -790,6 +822,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   label_model: str | None = None,
                   label_spec: str | None = None,
                   label_sims: int | None = None,
+                  leaf_sample_k: int = 0,
                   recipe_info: dict | None = None):
     # `recipe_info` (Rezeptdatei, docs/working_rules.md): None ohne Rezept,
     # sonst {"recipe": Recipe, "class": str|None, "overrides": dict} aus
@@ -1086,6 +1119,23 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         if _have is not None and _have != _want:
             raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
                              f"(--label-model/--label-spec/--label-sims -> {_want!r}); Variable entfernen.")
+    # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f):
+    # Bereich und Ausschluesse wie Rust (self_play.rs parse_leaf_sample_k,
+    # leaf_sample_conflict). Das Ausspielen eines Blatts leitet keine Seite ab
+    # (Gegner-Netz, Wuerfel, Stoerer, Stichentscheid) und ruft keinen Lehrer.
+    if not (0 <= leaf_sample_k <= 1000):
+        raise SystemExit(f"❌ --leaf-sample-k muss in 0..1000 liegen (0 = AUS), ist {leaf_sample_k}.")
+    if leaf_sample_k:
+        if mode != "network":
+            raise SystemExit("❌ --leaf-sample-k wirkt nur bei --mode network (die Blaetter kommen aus der Netzsuche).")
+        if opponent_model or dome_dice or aggr_side or tau_tiebreak_side or label_model:
+            raise SystemExit("❌ --leaf-sample-k schliesst --opponent-model, --dome-dice, --aggr-side, "
+                             "--tau-tiebreak-side und --label-model aus (par.7f): das Ausspielen erbte "
+                             "die Seite bzw. den Lehrer nicht.")
+    _have = os.environ.get("MOSAIC_LEAF_SAMPLE_K")
+    if _have is not None and _have != str(int(leaf_sample_k)):
+        raise SystemExit(f"❌ MOSAIC_LEAF_SAMPLE_K={_have!r} aus Kette/Shell widerspricht dem Flag "
+                         f"(--leaf-sample-k -> {int(leaf_sample_k)!r}); Variable entfernen.")
     if mode not in ("mcts", "network"):
         raise SystemExit(f"❌ Unbekannter Modus: {mode}. Verwende 'mcts' oder 'network'.")
     if mode == "network" and not model:
@@ -1145,6 +1195,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                 "dome_dice_prior_temp": dome_dice_prior_temp,
                 "label_model": label_model, "label_spec": label_spec,
                 "label_sims": label_sims,
+                "leaf_sample_k": leaf_sample_k,
             })
     if recipe_info is not None:
         if _expected:
@@ -1252,6 +1303,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         "label_model": label_model,
         "label_spec": label_spec,
         "label_sims": label_sims,
+        # par.7f: Blatt-Stichprobe (0 = aus); engine_config meldet `leaf_sample_k`.
+        "leaf_sample_k": leaf_sample_k,
     }, recipe=_recipe_block, engine_config=_worker_cfg)
 
     # Nur der Rust-Aufruf unterscheidet sich je Modus; Fortschritt/Gruppierung/
@@ -1262,6 +1315,12 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # DAgger: die Lehrer-Suchen laufen in derselben Partie, der Not-Deckel waechst mit.
     _timeout_sims = simulations + ((label_sims or simulations) if label_model else 0)
     timeout_secs = _chunk_timeout_secs(chunk, threads, _timeout_sims, has_model and mode == "mcts")
+    # par.7f: jedes Blatt spielt nach der Hauptpartie im SELBEN Worker-Faden eine
+    # weitere (Rest-)Partie; der Not-Deckel (hoechstens MAX_CHUNK_TIMEOUT_SECS)
+    # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
+    # (gemeinsamer Zugzaehler), der primaere Kill-Trigger bleibt unberuehrt.
+    if leaf_sample_k:
+        timeout_secs *= 1 + leaf_sample_k
     # Task #85 (rtv-Ablation Phase 2): rtv wirkt nur, wenn ueberhaupt ein
     # Netz beteiligt ist (--mode network oder --mode mcts --model) -- ohne
     # Modell wurde rtv nie berechnet, das Flag ist dort ein No-Op.
@@ -1344,6 +1403,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
               f"Gegner-Netz {(opponent_model + ' auf einer Seite je Partie') if opponent_model else 'AUS (Standard)'}, Records {record_sides}"
               f"{f', Gegner-Sims {opponent_sims}' if opponent_sims is not None else ''} | "
               f"DAgger-Lehrer {_label_status} | "
+              f"Blatt-Stichprobe {('k=' + str(leaf_sample_k) + ' je Partie -> data/leafsample/leafsample_*.pkl') if leaf_sample_k else 'AUS (Standard)'} | "
               f"rtv-Labels {rtv_status} | "
               f"Threads {threads or 'alle Kerne'} | Chunk {chunk} | {per_file} Spiele/Datei | "
               f"Chunk-Hänger-Timeout {timeout_secs}s")
@@ -1400,6 +1460,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             opponent_sims=opponent_sims,
             dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
             label_model=label_model, label_spec=label_spec, label_sims=label_sims,
+            leaf_sample_k=leaf_sample_k,
         )
         return raw, progress_path, heartbeat_path
 
@@ -1488,9 +1549,18 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                     print(f"  📊 [Batcher] batches={s.get('batches')} rows={s.get('rows')} "
                           f"mean_batch={s.get('mean_batch'):.2f} max_batch_seen={s.get('max_batch_seen')}")
             steps = [s for s in steps if "batcher_diagnostics" not in s]
+            # Blatt-Stichprobe (par.7f): EIN Diagnoseobjekt je Chunk mit allen
+            # Blatt-Records, nur bei --leaf-sample-k > 0 vorhanden. Kein
+            # Spielschritt -- vor dem Gruppieren heraus, sonst zaehlte es als
+            # Pseudo-Spiel und landete im Korpus.
+            leaf_records = [r for s in steps if s.get("leaf_sample_records")
+                            for r in s.get("records", [])]
+            steps = [s for s in steps if "leaf_sample_records" not in s]
 
             # Chunk in Spiele aufteilen und je `per_file` Spiele eine .pkl schreiben.
             _absorb_games(_group_by_game(steps))
+            if leaf_records:
+                _flush_leaf_samples(leaf_records, version_name, tag, done)
 
             elapsed = time.time() - t_start
             rate = done / elapsed if elapsed > 0 else 0.0
@@ -1870,6 +1940,13 @@ if __name__ == "__main__":
     parser.add_argument("--label-sims", dest="label_sims", type=int, default=None,
                         help="DAgger-Lehrer: Sims der Lehrer-Suchen (ohne Flag = --sims). Nur mit "
                              "--label-model. Setzt MOSAIC_LABEL_SIMS.")
+    parser.add_argument("--leaf-sample-k", dest="leaf_sample_k", type=int, default=0,
+                        help="PREREG_entity_value_metric_validation.md par.7f: Blatt-Stichprobe der "
+                             "Suche. Je Partie k Suchknoten (Reservoir ueber alle Drafting-Suchen), "
+                             "jeder nach der Hauptpartie mit neu gemischter verdeckter Welt und den "
+                             "Einstellungen der Hauptpartie ausgespielt; ein Record je Blatt nach "
+                             "data/leafsample/leafsample_*.pkl, nie in den Korpus. 0 = AUS (Standard, "
+                             "bitgleich). Nur --mode network. Setzt MOSAIC_LEAF_SAMPLE_K.")
     parser.add_argument("--tau-tiebreak-side", dest="tau_tiebreak_side", action="store_true",
                         help="PREREG_asymmetric_selfplay.md par.5e1 Frage 3: der Modus aus "
                              "--tau-tiebreak-q gilt je Partie nur fuer EINE Seite (Hash aus dem "
@@ -1972,6 +2049,7 @@ if __name__ == "__main__":
         label_model=args.label_model,
         label_spec=args.label_spec,
         label_sims=args.label_sims,
+        leaf_sample_k=args.leaf_sample_k,
         recipe_info=(None if _RECIPE_PRE is None else
                      {"recipe": _RECIPE_PRE["recipe"], "class": _RECIPE_PRE["class"],
                       "overrides": _recipe_overrides}),

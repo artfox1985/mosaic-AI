@@ -1090,6 +1090,10 @@ fn engine_config_json() -> String {
         // Code-Review 2026-09-26 #14: Neumischung der verdeckten Welt am
         // Ausflug-Abzweig (Weg B). Gleiche Begruendung und OnceLock-Regel.
         "excursion_reshuffle": crate::self_play::excursion_reshuffle_enabled(),
+        // PREREG_entity_value_metric_validation.md par.7f: Blatt-Stichprobe der
+        // Suche (k Blaetter je Partie, 0 = aus). Ungueltiger Wert -> 0 hier,
+        // run_net_self_play lehnt ihn ab.
+        "leaf_sample_k": crate::self_play::leaf_sample_k(),
         // PREREG_targeted_branching.md par.7: Abzweig-Gewicht des Ausflugs
         // (0 = Rundenprofil x Aktionszahl, Bestand; 1 = Rundenprofil x
         // KL(Ziel || Prior)). Aendert, WELCHE Stellen der Ausflug-Korpus
