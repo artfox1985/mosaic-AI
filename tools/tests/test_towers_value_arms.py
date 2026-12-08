@@ -800,6 +800,103 @@ class TrainChecks(unittest.TestCase):
         self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
 
 
+# ------------------------------------------------------- g2-b82/g2-b83 Stufe 2, Bau (b)
+class LrScheduleStartEpoch(unittest.TestCase):
+    """--lr-schedule-start-epoch (PREREG_entity_g2_window.md par.5b, Bau (b))."""
+    LRS = (5e-06, 5e-06, 5e-07)        # drei Gruppen, eine mit eigener LR (Muster g2-b44)
+
+    def _optimizer(self):
+        params = [torch.nn.Parameter(torch.zeros(2)) for _ in self.LRS]
+        return torch.optim.Adam([{"params": [p], "lr": lr} for p, lr in zip(params, self.LRS)],
+                                lr=self.LRS[0])
+
+    def _lr_sequence(self, make_scheduler, epochs):
+        """LR je Epoche und Gruppe; je Epoche ein optimizer.step(), dann scheduler.step(),
+        wie die Trainingsschleife. Liefert auch die aufgefangenen Warnungen."""
+        import warnings
+        opt = self._optimizer()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            sched = make_scheduler(opt)
+            seq = []
+            for _ in range(epochs):
+                seq.append([g["lr"] for g in opt.param_groups])
+                for p in opt.param_groups:
+                    p["params"][0].grad = torch.ones(2)
+                opt.step()
+                sched.step()
+        return seq, [str(w.message) for w in caught]
+
+    def test_error(self):
+        import train
+        e = train.lr_schedule_start_epoch_error
+        self.assertIsNone(e(0, "none", None, 15, False))           # Bestand, alles andere egal
+        self.assertIsNone(e(0, "cosine", None, 15, True))
+        self.assertIsNone(e(2, "cosine", 8, 6, False))
+        self.assertIsNone(e(2, "cosine", 8, 5, False))
+        for args in ((-1, "cosine", 8, 6, False),                 # K < 0
+                     (2, "none", 8, 6, False), (2, "plateau", 8, 6, False),
+                     (2, "cosine", None, 6, False),               # Horizont nicht ausdruecklich
+                     (2, "cosine", 8, 7, False),                  # K + epochs > T_max
+                     (2, "cosine", 8, 6, True),                   # mit --resume
+                     (True, "cosine", 8, 6, False), (1.5, "cosine", 8, 6, False)):
+            msg = e(*args)
+            self.assertIsNotNone(msg, args)
+            self.assertIn("--lr-schedule-start-epoch", msg, args)
+
+    def test_offset_matches_continuous_run(self):
+        """K = 2, T_max = 8, 6 Epochen = Epochen 3..8 eines durchgehenden Laufs, in jeder
+        Gruppe, und = geschlossene Form; keine PyTorch-Warnung."""
+        import train
+        cont, w_cont = self._lr_sequence(
+            lambda o: torch.optim.lr_scheduler.CosineAnnealingLR(o, T_max=8), 8)
+        off, w_off = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 2), 6)
+        self.assertEqual(w_off, [])
+        self.assertEqual(w_cont, [])
+        self.assertEqual(len(off), 6)
+        for i, (row_off, row_cont) in enumerate(zip(off, cont[2:])):
+            for g, (a, b, lr0) in enumerate(zip(row_off, row_cont, self.LRS)):
+                closed = lr0 * (1 + math.cos(math.pi * (2 + i) / 8)) / 2
+                self.assertLessEqual(abs(a - b), 1e-12 * abs(b), (i, g, a, b))
+                self.assertLessEqual(abs(a - closed), 1e-12 * closed, (i, g, a, closed))
+        # Erste Epoche ausdruecklich: lr0 * (1 + cos(pi * 2 / 8)) / 2.
+        self.assertAlmostEqual(off[0][0] / self.LRS[0], (1 + math.cos(math.pi / 4)) / 2, places=14)
+        self.assertAlmostEqual(train.cosine_lr_factor(2, 8), (1 + math.cos(math.pi / 4)) / 2, places=15)
+
+    def test_zero_is_existing_scheduler(self):
+        """K = 0: dieselbe Klasse, dieselbe Folge (bitgleich), derselbe Zustand."""
+        import train
+        cont, _ = self._lr_sequence(
+            lambda o: torch.optim.lr_scheduler.CosineAnnealingLR(o, T_max=8), 8)
+        zero, w = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 0), 8)
+        self.assertEqual(zero, cont)
+        self.assertEqual(w, [])
+        a = train.build_cosine_scheduler(self._optimizer(), 8, 0)
+        b = torch.optim.lr_scheduler.CosineAnnealingLR(self._optimizer(), T_max=8)
+        self.assertIs(type(a), type(b))
+        self.assertEqual(a.state_dict(), b.state_dict())
+
+    def test_parser_recipe_and_signature(self):
+        import inspect
+        import json
+        import tempfile
+        import test_train_recipe as trr
+        import train
+        from tools.recipe_config import apply_to_parser
+        self.assertEqual(trr.fresh_parser().parse_args(["--name", "x"]).lr_schedule_start_epoch, 0)
+        ns = trr.fresh_parser().parse_args(["--name", "x", "--lr-schedule-start-epoch", "2"])
+        self.assertEqual(ns.lr_schedule_start_epoch, 2)
+        self.assertEqual(inspect.signature(train.train).parameters["lr_schedule_start_epoch"].default, 0)
+        recipe = json.loads(json.dumps(trr.ARM_RECIPE))
+        recipe["classes"]["b03"]["lr_schedule_start_epoch"] = 2
+        with tempfile.TemporaryDirectory() as d:
+            path = trr.write_recipe(Path(d), recipe)
+            ns, overrides = apply_to_parser(trr.fresh_parser(), ["--recipe", str(path), "--class", "b03"],
+                                            str(path), "b03", tool="train")
+        self.assertEqual(overrides, {})
+        self.assertEqual(ns.lr_schedule_start_epoch, 2)
+
+
 # ------------------------------------------------------------------ g2-b44 Parametergruppen
 class BaseLrGroups(unittest.TestCase):
     LR = 5e-06

@@ -56,7 +56,7 @@ laeuft das Nachtrainieren der Rundenbloecke mit seinen Derivaten am GEMEINSAMEN 
 g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen: Paritaet BESTANDEN; g2-b75s1
 liegt auf der Hauptmaschine), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
 `tools/chains/entity_g2_block_arms_remote.md`. Lehrer g2-b28 und mu 0,5 / 0,8 sind bestaetigt. Dazu seit
-2026-12-08 registriert, gebaut nur der Zwischenstands-Schalter `--epoch-snapshots` (Startweg der Stufe 2 offen): g2-b81 bis g2-b85 (`PREREG_entity_g2_window.md` par.5b), EIN gemeinsames Netz,
+2026-12-08 registriert, gebaut die Schalter `--epoch-snapshots` und `--lr-schedule-start-epoch` (kein Lauf): g2-b81 bis g2-b85 (`PREREG_entity_g2_window.md` par.5b), EIN gemeinsames Netz,
 dessen Policy bis Epoche 8 weiterlernt, waehrend der Wert-Hauptkopf ab seinem Brier-Minimum (Zwischenstaende je
 Viertel-Epoche) gegen einen Lehrer lernt; danach A1, Arenen t15 / t16 gegen g2-b28, Stauchung bedingt. Der Absatz
 darunter zu g2-b45 ist damit UEBERHOLT, soweit er A1 und Arena t8 ankuendigt.

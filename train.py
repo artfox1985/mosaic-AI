@@ -810,6 +810,60 @@ def epoch_snapshot_epochs(epochs: int, epochs_done: int = 0) -> list:
     return list(range(int(epochs_done) + 1, int(epochs) + 1))
 
 
+def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, resume):
+    """g2-b82/g2-b83 Stufe 2, Bau (b) (PREREG_entity_g2_window.md par.5b):
+    `--lr-schedule-start-epoch K` setzt den Cosine-Plan eines Ursprungslaufs nach K fertigen
+    Epochen fort. 0 = Bestand (kein Fehler, unabhaengig von den anderen Schaltern).
+    Fehlermeldung oder None."""
+    if isinstance(start_epoch, bool) or not isinstance(start_epoch, int):
+        return f"--lr-schedule-start-epoch {start_epoch!r}: ganze Zahl >= 0 erwartet."
+    if start_epoch < 0:
+        return f"--lr-schedule-start-epoch {start_epoch}: ganze Zahl >= 0 erwartet."
+    if start_epoch == 0:
+        return None
+    if lr_schedule != "cosine":
+        return (f"--lr-schedule-start-epoch {start_epoch} gilt nur mit --lr-schedule cosine "
+                f"(gesetzt: {lr_schedule!r}).")
+    if lr_t_max is None:
+        return (f"--lr-schedule-start-epoch {start_epoch} verlangt ein ausdrueckliches --lr-t-max "
+                f"(der Horizont des Ursprungslaufs; Ersatz durch --epochs waere hier falsch).")
+    if resume:
+        return (f"--lr-schedule-start-epoch {start_epoch} und --resume schliessen sich aus "
+                f"(der Zwischenstand traegt den Plan selbst).")
+    if epochs is not None and start_epoch + int(epochs) > int(lr_t_max):
+        return (f"--lr-schedule-start-epoch {start_epoch} plus --epochs {epochs} liegt ueber "
+                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus.")
+    return None
+
+
+def cosine_lr_factor(epoch, t_max):
+    """Faktor der Cosine-Kurve (eta_min 0) nach `epoch` fertigen Plan-Epochen:
+    (1 + cos(pi * epoch / t_max)) / 2. Epoche E (1-basiert) eines durchgehenden Laufs hat
+    lr0 * cosine_lr_factor(E - 1, t_max)."""
+    return (1.0 + math.cos(math.pi * float(epoch) / float(t_max))) / 2.0
+
+
+def build_cosine_scheduler(optimizer, t_max, start_epoch=0):
+    """CosineAnnealingLR, bei start_epoch = K > 0 um K Epochen versetzt: die erste Epoche
+    dieses Laufs bekommt die Lernrate der Epoche K + 1 eines durchgehenden Laufs mit
+    demselben T_max, und zwar in JEDER Parametergruppe relativ zu ihrer eigenen Start-LR.
+
+    Weg: `initial_lr` = Start-LR der Gruppe (base_lr des Plans), `lr` = geschlossene Form an
+    Stelle K, dann der Scheduler mit last_epoch = K - 1. Der Bau-Schritt des Schedulers zaehlt
+    last_epoch auf K hoch und laesst die gesetzte lr stehen (torch 2.12: Zweig `_is_initial`;
+    aeltere torch-Versionen nehmen dort die geschlossene Form aus base_lrs, gleicher Wert).
+    Jedes weitere step() rechnet dieselbe Rekursion wie ein durchgehender Lauf. Kein step()
+    vor optimizer.step(), also keine PyTorch-Warnung. K = 0: exakt der Bestandsaufruf."""
+    if not start_epoch:
+        return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
+    factor = cosine_lr_factor(start_epoch, t_max)
+    for group in optimizer.param_groups:
+        group["initial_lr"] = group["lr"]
+        group["lr"] = group["initial_lr"] * factor
+    return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max,
+                                                last_epoch=int(start_epoch) - 1)
+
+
 def _onnx_exporter(towers: bool):
     """Exportfunktion `export(version)` fuer den Auto-Export am Ende von train(): Bestand
     `export_onnx.export`; bei Tuermen (g2-b35) `tools/export_towers_onnx.py` `export`, per Pfad
@@ -1892,7 +1946,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           towers_value_head_param=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main",
-          towers_value_base_lr_scale=None, epoch_snapshots=None):
+          towers_value_base_lr_scale=None, epoch_snapshots=None,
+          lr_schedule_start_epoch=0):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2096,6 +2151,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if _snap_existing:
                 sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
                          + " -- Abbruch, kein Ueberschreiben (--overwrite-model erlaubt es).")
+    # g2-b82/g2-b83 Stufe 2, Bau (b) (PREREG_entity_g2_window.md par.5b): versetzter Cosine-Plan.
+    _lr_start_err = lr_schedule_start_epoch_error(lr_schedule_start_epoch, lr_schedule, lr_t_max,
+                                                  input_epoch, resume)
+    if _lr_start_err is not None:
+        sys.exit(f"❌ {_lr_start_err}")
     # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
     # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
     # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
@@ -2149,6 +2209,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["first_epoch_snapshots"] = list(first_epoch_snapshots)
     if epoch_snapshots is not None:
         _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
+    if lr_schedule_start_epoch:
+        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
     if towers_value_base_lr_scale is not None:
@@ -3226,7 +3288,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                   f"noch {(1 + math.cos(math.pi * 15 / epochs)) / 2:.1%} der Start-LR; zum "
                   f"Vergleich T_max={COSINE_TMAX_WARN_EPOCHS}: 34,5%). Ausweg: --lr-t-max auf "
                   f"den erwarteten Stopp-Horizont setzen oder --lr-schedule plateau nehmen.")
-        lr_scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cosine_t_max)
+        # g2-b82/g2-b83 Stufe 2 (par.5b, Bau (b)): bei K > 0 versetzter Plan, K = 0 Bestand.
+        lr_scheduler = build_cosine_scheduler(optimizer, cosine_t_max, lr_schedule_start_epoch)
+        if lr_schedule_start_epoch:
+            print(f"   Cosine-Versatz: Plan ab Epoche {lr_schedule_start_epoch + 1} von T_max="
+                  f"{cosine_t_max} (--lr-schedule-start-epoch {lr_schedule_start_epoch}), Start-LR "
+                  f"{optimizer.param_groups[0]['lr']:.4g} = "
+                  f"{cosine_lr_factor(lr_schedule_start_epoch, cosine_t_max):.4f} x "
+                  f"{optimizer.param_groups[0]['initial_lr']:.4g}", flush=True)
     elif lr_schedule == "plateau":
         # Grob bis zum Plateau, dann feiner in der Zielregion (Nutzer-Anstoss
         # 2026-08-17). Adaptiv, braucht also den Horizont NICHT -- der Grund, warum
@@ -5183,6 +5252,14 @@ if __name__ == "__main__":
                              "--first-epoch-snapshots, aber in JEDER Epoche E; Dateien "
                              "alphazero_<name>_e<E>p25.pth usw. (Epoche 1 = gleiche Namen). Schliesst "
                              "--first-epoch-snapshots aus. Ungesetzt = Bestand.")
+    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=int,
+                        default=0,
+                        help="g2-b82/g2-b83 Stufe 2 (PREREG_entity_g2_window.md par.5b, Bau (b)): "
+                             "Cosine-Plan um K Epochen versetzt beginnen, K = im Ursprungslauf fertige "
+                             "Epochen. Epoche 1 dieses Laufs bekommt die LR der Epoche K+1 eines "
+                             "durchgehenden Laufs mit gleichem T_max (lr0 * (1+cos(pi*K/T_max))/2), in "
+                             "jeder Parametergruppe. Verlangt --lr-schedule cosine, --lr-t-max und "
+                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand.")
     parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
                         type=float, default=None,
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
@@ -5413,6 +5490,7 @@ if __name__ == "__main__":
           margin_form_sigma_by_round=args.margin_form_sigma_by_round,
           first_epoch_snapshots=args.first_epoch_snapshots,
           epoch_snapshots=args.epoch_snapshots,
+          lr_schedule_start_epoch=args.lr_schedule_start_epoch,
           towers_value_base_grad_scale=args.towers_value_base_grad_scale,
           towers_value_base_lr_scale=args.towers_value_base_lr_scale,
           towers_freeze_value_tower=args.towers_freeze_value_tower,
