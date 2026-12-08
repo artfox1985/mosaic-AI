@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Bremst ein Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Stufe 1 g2-b81, Stufe 2 g2-b82/g2-b83, Stufe 3 A1 g2-b84/g2-b85, Arenen t15/t16 gegen g2-b28) den Verfall des Werts, waehrend die Policy weiterlernt? | Beleg: Stufe 1 gewaehlt: g2-b81 Seed 1 Epoche 2, Seed 2 Epoche 3 (par.6); g2-b86 (kleine Lernrate) NICHT BESSER, Seed 1 0,18157 gegen 0,18112 (par.7); Stufe 2 laeuft mit Verlust ueber die ganze Lehrer-Verteilung, erster Lauf nur Zwischenstand (par.8); Stufe 3 und Arenen offen (par.9). -->
+<!-- STATUS: OFFEN | Frage: Bremst ein Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Stufe 1 g2-b81, Stufe 2 g2-b82/g2-b83, Stufe 3 A1 g2-b84/g2-b85, Arenen t15/t16 gegen g2-b28) den Verfall des Werts, waehrend die Policy weiterlernt? | Beleg: Stufe 1 gewaehlt: g2-b81 Seed 1 Epoche 2, Seed 2 Epoche 3 (par.6); g2-b86 (kleine Lernrate) NICHT BESSER, Seed 1 0,18157 gegen 0,18112 (par.7); Stufe 2 (Verlust ueber die ganze Lehrer-Verteilung, par.8) nach 4 Epochen von g2-b82s1 gestoppt, kein Ergebnis; Stufe 2, Stufe 3 und Arenen t15/t16 fuer die zweite Maschine vorbereitet, nichts gelaufen (par.9). -->
 # Vorregistrierung: Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Entity-Linie, Arme g2-b81 bis g2-b86)
 
 Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Absatz "g2-b81 bis g2-b85" samt g2-b86, Bau,
@@ -247,12 +247,52 @@ Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
 
 - **Stufe 1 entschieden:** Ausgangsstand und Lehrer je Seed g2-b81s1 Epoche 2 (K = 2) und g2-b81s2 Epoche 3 (K = 3,
   Nutzer-Entscheid), par.6.
-- **g2-b86:** Lesepunkt mit Seed 1 entschieden (NICHT BESSER, g2-b81 bleibt Ausgangsstand); Seed 2 wird nur
-  nachgetragen, das gepaarte Intervall ist nicht gerechnet (par.7).
-- **Stufe 2 laeuft** mit Verlust ueber die ganze Lehrer-Verteilung (par.8); g2-b82s1_p ist gestartet, nur
-  Zwischenstand. Fuer g2-b83 und Seed 2 steht hier noch kein Stand.
+- **g2-b86:** Lesepunkt mit Seed 1 entschieden (NICHT BESSER, g2-b81 bleibt Ausgangsstand); das gepaarte Intervall
+  ist nicht gerechnet (par.7). Seed 2 ist ABGEBROCHEN (2026-12-08 abends, in Epoche 4): unter `models/` liegen 15
+  von 16 Staenden (`_e1p25` bis `_e4p75`, darunter `_ep1` bis `_ep3`) und `alphazero_g2-b86s2_p_resume.pth`, `_ep4`
+  fehlt; nicht ausgewertet (kein `stage1_val_eval_g2-b86s2.json`). Seed 2 bleibt ein Nachtrag ohne Einfluss auf
+  den Lesepunkt.
+- **Stufe 2 GESTOPPT nach Epoche 4 von g2-b82s1_p (2026-12-08 abends, Maschine vom Nutzer gebraucht), kein
+  Ergebnis.** Verlust ueber die ganze Lehrer-Verteilung (par.8). Unter `models/` liegen
+  `alphazero_g2-b82s1_p_ep1.pth` bis `_ep4.pth` und `alphazero_g2-b82s1_p_resume.pth` (gezaehlt am 2026-12-08);
+  von 6 Epochen fehlen 5 und 6. g2-b83s1_p und Stufe 2 von Seed 2 sind nicht gestartet (keine Dateien `g2-b83*`,
+  `g2-b82s2*`). Wert-Brier auf dem eigenen Val-Satz je Epoche des Laufs 0,1849 / nicht gelesen / 0,1854 / 0,1850
+  gegen Lehrer 0,18475 (Angabe der Vorsitzung aus dem Lauf-Log; das Log liegt nicht im Baum, hier NICHT
+  nachgelesen; Einheit Brier, Grundmenge eigener Val-Satz des Laufs, n nicht genannt).
+- **RESUME-BEFUND (Baufehler, am Code gelesen 2026-12-08): Stufe 2 ist wie gebaut nicht fortsetzbar.** `--resume`
+  zusammen mit `--lr-schedule-start-epoch K` lehnt `lr_schedule_start_epoch_error` ab (`train.py:839-841`); ohne
+  das Flag bricht `check_resume_fingerprint` ab (`train.py:3673`), weil der Knopf bei K > 0 im Fingerabdruck steht
+  (`train.py:2227-2228`, `3623`). Der Resume-Stand traegt den Plan-Zustand selbst (`lr_scheduler_state`,
+  `train.py:4174`; geladen `3684-3685`, nach dem Optimierer-Zustand `3675`). Bau vor der Fortsetzung: Sperre
+  aufheben, Test fuer die Reihenfolge Optimierer- und Plan-Zustand (Lernrate der ersten Epoche nach dem Resume
+  gleich der eines durchgehenden Laufs). HERLEITUNG, nicht gelaufen: der mit Versatz gebaute Plan wird beim Resume
+  von beiden geladenen Zustaenden ueberschrieben, die Aufhebung der Sperre reicht dann aus. UNGEPRUEFT: ob der
+  Verlust mit `--margin-form-teacher-scope full` unter Resume bitgleich weiterlaeuft.
 - **Offen:** Stufe 3 (A1, g2-b84/g2-b85) und die Arenen t15/t16 gegen g2-b28 (par.3); Stauchung bedingt auf
   `PREREG_entity_value_metric_validation.md` par.7f (par.3); dieselbe Kennzahl auf eigenen Partien fuer Seed 2
-  (par.6). Die registrierte Verlaengerungsregel ist wie gebaut nicht ausfuehrbar (par.6, Seed 2).
+  (par.6).
+- **VERLAGERUNG AUF DIE ZWEITE MASCHINE, vorbereitet 2026-12-08, NICHTS gelaufen (Nutzer: *"mach stufe 2 und
+  g2-b07 bereit fuer die zweitmaschine"*, zu Stufe 3 und den Arenen: *"bereite das auch gleich vor in der
+  anweisung"*).** Anweisung `tools/chains/entity_g2_stage2_stage3_remote.md`: Stufe 2 beider Seeds ueber
+  `tools/chains/entity_g2_b82_b83_stage2.ps1`, Standwahl, Stufe 3 ueber die neue Kette
+  `tools/chains/entity_g2_stage3_a1.ps1` (A1 in der Bauform von `entity_g2_b28_remote.ps1:36` auf einem
+  Epochenstand der Stufe 2, Export, Paritaet, Spec; UNGELAUFEN), Arenen t15 / t16. Vorbedingung drueben: der Klon
+  enthaelt `01c7e0b5`, das Wheel bleibt `f93cfbe4` (ob Training, A1 und Paritaet des neuen Git-Stands mit diesem
+  Wheel laufen, ist UNGEPRUEFT). Festlegungen des Koordinators dazu, VOR dem Lauf, Widerspruch des Nutzers moeglich:
+  - **g2-b82s1_p laeuft drueben von vorn** (par.5 (b): "ein abgebrochener Stufe-2-Lauf startet von vorn"); der
+    abgebrochene Lauf der Hauptmaschine (4 Epochen) wird damit nicht fortgesetzt und nicht ausgewertet. Seine Dateien
+    bleiben liegen, bis der Nutzer sie pfadgenau zum Loeschen freigibt; vor dem Holen der neuen Staende gleichen
+    Namens muss das entschieden sein. Der Resume-Bau (oben) bleibt als Korrektur offen, haelt die Kette aber nicht auf.
+  - **Standwahl Stufe 3, Auslegung von par.3:** "Brier R3 bis R5" = zeilengewichteter Brier des Hauptkopfs ueber R3
+    bis R5 auf dem Tessa-Val-Satz (n = 178.308 Zeilen = 65.846 + 63.659 + 48.803, Grundmenge Val-Zeilen R3 bis R5,
+    Einheit Brier; Spalte "R3-R5" von `tools/chains/entity_g2_stage1_pick.py`), fuer Lehrer und Epochenstaende aus
+    DERSELBEN Auswertung. Lehrer-Werte: Seed 1 (`g2-b81s1_p_ep2`) 0,16087 (par.6), Seed 2 (`g2-b81s2_p_ep3`) 0,16141
+    (nachgerechnet am 2026-12-08 aus `evaluations/artifacts/stage1_val_eval_g2-b81s2.json`). "Kleinste
+    `policy_val_loss`" = aus der `epoch_history` des Stufe-2-Laufs (eigener Val-Split, 40 Dateien), wie bei der
+    Epochenwahl von g2-b25 (`tools/chains/entity_g2_b28_remote.ps1:23-26`).
+- **Verlaengerungsregel NICHT AUSFUEHRBAR:** die in par.4 und par.7 registrierte "Verlaengerung um eine Epoche"
+  setzt einen Resume-Stand nach dem regulaeren Laufende voraus; `train.py` loescht ihn dort (`train.py:4787-4793`,
+  Schritt "Zwischenstand loeschen"). Beobachtet in par.6, Seed 2. Ob die Regel ersetzt oder gestrichen wird, ist
+  nicht entschieden.
 - **UNGEPRUEFT laut Text:** Bitgleichheit der Wiederholung von g2-b25 (par.3), ob der frisch startende Optimierer in
   Stufe 2 eine Rolle spielt (par.5), Wirkung des Lernraten-Sprungs nach g2-b86 (par.7).

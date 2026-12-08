@@ -18,7 +18,24 @@ Build und keine Sonde, bis der Nutzer die Maschine freigibt.
 `tools/chains/entity_g2_block_arms_remote.md`, Arena t13 (g2-b76 gegen g2-b28). Gemeldet: t11 g2-b74 gepoolt -0,51
 Punkte (SE 0,60, z -0,85) OFFEN; t12 g2-b75 -1,05 (SE 0,58, z -1,79) OFFEN, t12 auffaellig langsam (12 bis 16 s je
 Partie, Ursache offen). Danach liegt als naechster Auftrag bereit: `tools/chains/entity_g2_b87_arena_remote.md`
-(Arena t17, g2-b87 gegen g2-b28, beide Seeds; nur Arena, kein Bau). g2-b77 / t14 ist NICHT freigegeben.
+(Arena t17, g2-b87 gegen g2-b28, beide Seeds; nur Arena, kein Bau). g2-b77 / t14 ist GESCHLOSSEN ohne Lauf (Nutzer 2026-12-08,
+`PREREG_entity_round_result_heads.md` par.10). Nachtrag: t11 bis t13 sind NACHGERECHNET und
+eingetragen (par.10: g2-b74 -0,51 OFFEN, g2-b75 -1,05 OFFEN, g2-b76 -1,13 z -2,11 VERLIERT; kein Derivat traegt). Die
+Zweitmaschine macht t17, danach den Zugvergleich K8a g2-b87 gegen g2-b28 (Anweisung Abschnitt 4b, registriert
+par.11). Aufgaben 3 (bis t13) und 4 unten sind ERLEDIGT; offen aus 3 bleibt t17.
+
+**BEREIT fuer die zweite Maschine (2026-12-08 nachts vorbereitet, hier NICHTS gelaufen, alles uncommittet; Nutzer:
+*"mach stufe 2 und g2-b07 bereit fuer die zweitmaschine"*, dann Stufe 3 und Arenen dazu):** Reihenfolge nach t17:
+(1) `tools/chains/entity_g2_stage2_stage3_remote.md`: Stufe 2 beider Seeds (g2-b82 / g2-b83, Seed 1 samt g2-b82s1
+VON VORN), Standwahl, Stufe 3 (neue Kette `tools/chains/entity_g2_stage3_a1.ps1`, ungelaufen), Arenen t15 / t16;
+(2) `tools/chains/entity_g2_b07_remote.md`: g2-b07 beide Seeds, nur Training (Werkzeug
+`tools/build_window_entity_g2_b07.py`, Rezept `models/entity_g2_b07.recipe.json`, beide ungelaufen). Vorbedingung
+drueben: der Klon enthaelt `01c7e0b5` (bringt der Nutzer hinueber, die Anweisungen tragen keinen Schritt dafuer),
+Wheel bleibt `f93cfbe4`. Festlegungen dazu in `PREREG_entity_brier_minimum_teacher.md` par.9 und
+`PREREG_entity_g3_window.md` par.11 A. Aufgabe 2 unten (Fortsetzen von g2-b82s1 hier) ENTFAELLT damit, solange der
+Nutzer nicht widerspricht; Aufgabe 1 (Resume-Bau) bleibt als Korrektur offen. Offen fuer den Nutzer: was mit den
+vier abgebrochenen Staenden `models/alphazero_g2-b82s1_p_ep1..4.pth` und `_resume.pth` hier geschieht, bevor die
+gleichnamigen Staende der zweiten Maschine geholt werden.
 
 **GESTOPPT, mit Stand (gezaehlt an den Dateien unter `models/`):**
 - g2-b82s1_p (Stufe 2, mu 0,0, Verlust ueber die ganze Lehrer-Verteilung): 4 von 6 Epochen, Staende `_ep1` bis
@@ -52,8 +69,8 @@ Partie, Ursache offen). Danach liegt als naechster Auftrag bereit: `tools/chains
 was aus g2 offen ist, steht in `PREREG_entity_g3_window.md` par.11. Eigene Dateien: Brier-Minimum-Lehrer (g2-b81 bis
 g2-b86), `PREREG_entity_dice_opening_class.md`, `PREREG_entity_root_win_p_blend.md`,
 `PREREG_entity_g2_actor_critic.md`, `PREREG_entity_g2_input_package.md`. Hilfskopf-Frage verallgemeinert
-(`PREREG_entity_aux_heads.md`, par.7 Vorschlag ohne Kennung), Tuerme-Prereg ENTSCHIEDEN. Rund 20 Verweise in Code und
-Ketten auf "g2_window par.5b" loesen sich nur ueber die Zeiger in der Stammdatei auf.
+(`PREREG_entity_aux_heads.md`, par.7 Vorschlag ohne Kennung), Tuerme-Prereg ENTSCHIEDEN. 30 Zeilen in 21 Dateien (grep "g2_window(.md)? par.5b"
+ueber `tools/`, `engine/`, `train.py`, 2026-12-08) verweisen in Code und Ketten auf "g2_window par.5b" und loesen sich nur ueber die Zeiger in der Stammdatei auf.
 
 **Freigaben und Verbote:** wie im Absatz "Freigaben und Verbote" der vorigen Uebergabe unten, dazu: die
 Uebergabe-Notiz `evaluations/handover_value_head_program_20261207.md` liegt gestaged im Index und wartet auf einen
@@ -67,7 +84,7 @@ Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste fr
 Zeilen "Ohne eigene Nummer, aber Arbeit in g2" tragen noch keine Stand-Vermerke); ob die Uebergabe-Notiz vom
 2026-12-07 ins Repo soll; Freigabe des Netz-Tilings; ein Arm fuer die Hilfskoepfe am gemeinsamen Netz
 (`PREREG_entity_aux_heads.md` par.7); ob die Stauchung auch in der Promotions-Arena gilt
-(`PREREG_entity_g3_window.md` par.9); g2-b77 / t14.
+(`PREREG_entity_g3_window.md` par.9).
 
 ## 0a. VORIGE UEBERGABE 2026-12-07 vormittags (Wert-Kopf-Programm an den Tuermen; LAEUFT-Angaben dort UEBERHOLT)
 

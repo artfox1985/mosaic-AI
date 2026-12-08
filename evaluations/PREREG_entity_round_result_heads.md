@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke, Arena t5, par.9.1). Seit 2026-12-08 laufen die Derivate der Rundenbloecke am GEMEINSAMEN Netz (par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel der Folgerunde (Lehrer g2-b28, mu 0,5 / 0,8), g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen), je gegen g2-b28. Arenen: g2-b72 VERLIERT (t9, z -2,41, Seeds uneinig), g2-b73 OFFEN (t10, +0,40, z +0,56); t11 bis t13 stehen aus. Zielquelle d (g2-b87) gebaut, offline in R2/R3 bester Brier und weniger scharf, R4 nicht besser; Arena t17 steht aus (par.11). Tuerme-Fassung g2-b62 zurueckgestellt. -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): keines traegt; g2-b72 und g2-b76 VERLIEREN (z -2,41 / -2,11), g2-b73, g2-b74, g2-b75 OFFEN (z +0,56 / -0,85 / -1,79), g2-b77 ohne Lauf geschlossen. Offen nur noch Zielquelle d, g2-b87: Arena t17 und Zugvergleich K8a stehen aus (par.11). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -328,6 +328,53 @@ Partie B minus A, SE und z auf Block-Ebene.
   Ausgang `round_blocks`, kein Abbruch; bester Stand je Block 4 / 4 / 3 / 4 in beiden Seeds; A1 567,7 / 562,1 s;
   Paritaet bestanden. Damit ist der Lehrer-Pfad an den Bloecken einmal echt gelaufen. FOLGE: g2-b73 traegt nicht
   und verliert nicht; keine Grundform. t11 (mu 0,8) folgt.
+- **ERGEBNISSE t11 bis t13 (2026-12-08, zweite Maschine, Wheel `f93cfbe4` wie t9; vom Koordinator nachgerechnet am
+  selben Tag mit `python -X utf8 tools/probes/towers_arena_block_summary.py <Tag> <Arm>` an den geholten Artefakten
+  `evaluations/artifacts/towers_a1_t1{1,2,3}_s{1,2}_*`).** Gemeinsam: je Seed 200 Paare = 40 Bloecke zu 5 Paaren,
+  Grundmenge 400 Partien je Seed @400, Einheit Punkte Margin je Partie B minus A, SE und z auf Block-Ebene; je Runde
+  Netto-Punkte B minus A, Kennzahlen als Mittel je Partie und Seite (A = g2-b28sN / B = Kandidat). Nebenlast und
+  Bau-Angaben nur laut Bericht der Verbindungssitzung, nicht nachgeprueft.
+  - **g2-b74 / t11 (Lehrer-Ziel der Folgerunde, mu 0,8): OFFEN.** Gepoolt -0,51 (SE 0,60, z -0,85; 80 Bloecke); s1
+    -0,65 (SE 0,75, z -0,86), s2 -0,37 (SE 0,93, z -0,39). Je Runde s1 / s2: R1 -0,05 / -0,35 (z -3,12), R2 -0,21 /
+    +0,73 (z +2,68), R3 +0,03 / -1,10 (z -2,49), R4 +0,56 / +0,05, R5 -1,01 (z -1,82) / +0,17; kein Rundenbefund
+    steht in beiden Seeds. Eigene Punkte 57,78 / 57,13 und 56,81 / 56,44; volle Spalten 1,02 / 0,97 und 1,06 / 1,00;
+    Spalten >= 4 2,32 / 2,29 und 2,34 / 2,32; Spalten >= 3 3,42 / 3,35 und 3,30 / 3,30; Zeilenfuellung (Summe)
+    18,17 / 17,95 und 18,05 / 18,07; Strafleiste gesamt 9,05 / 8,95 und 8,53 / 9,26; Plattenpunkte A minus B -0,03
+    [-0,68; 0,62] und -0,13 [-0,78; 0,52]. Posten s1: Spezialpunkte -0,49 (z -2,72). Laufzeit 2.239,2 / 2.276,1 s,
+    5,60 / 5,69 s je Partie. FOLGE: wie g2-b73 keine Grundform; mu 0,5 und 0,8 unterscheiden sich nicht erkennbar
+    (Nebeneinander zweier Arenen, nicht gepaart).
+  - **g2-b75 / t12 (parametrischer Kopf `logistic`): OFFEN, nahe an der Verlustschwelle.** Gepoolt -1,05 (SE 0,58,
+    z -1,79); s1 -0,39 (SE 0,78, z -0,50), s2 -1,70 (SE 0,87, z -1,97). Je Runde s1 / s2: R1 -0,12 / -0,18, R2
+    -0,17 / -0,31, R3 -0,10 / -0,15, R4 -0,09 / -0,45, R5 +0,44 / +0,18: R1 bis R4 in beiden Seeds negativ, keine
+    Runde einzeln signifikant. Eigene Punkte 57,82 / 57,43 und 57,29 / 55,59; volle Spalten 1,00 / 0,98 und 1,06 /
+    0,98; Spalten >= 4 2,37 / 2,35 und 2,33 / 2,29; Spalten >= 3 3,36 / 3,33 und 3,30 / 3,22; Zeilenfuellung 18,23 /
+    17,93 und 18,21 / 17,99; Strafleiste gesamt 9,06 / 8,38 und 9,53 / 8,76 (B in beiden Seeds niedriger);
+    Plattenpunkte A minus B +0,35 [-0,35; 1,05] und +0,78 [0,05; 1,51]. Posten s2: horizontal -0,92 (z -2,11).
+    Laufzeit 6.258,6 / 4.995,3 s, 15,65 / 12,49 s je Partie gegen rund 5,6 bis 5,7 s in t11 und t13: AUFFAELLIG,
+    Ursache ungeprueft (die Verbindungssitzung vermutet Fremdlast, weil t13 mit ebenfalls parametrischem Block
+    normal lief; Herleitung).
+  - **g2-b76 / t13 (parametrischer Kopf `logistic2`): VERLIERT.** Gepoolt -1,13 (SE 0,53, z -2,11); s1 -1,69
+    (SE 0,78, z -2,18), s2 -0,56 (SE 0,73, z -0,76); gleiche Richtung, den Verlust traegt Seed 1. Je Runde s1 / s2:
+    R1 +0,02 / -0,24 (z -1,85), R2 -0,75 (z -2,74) / -0,10, R3 -1,48 (z -3,19) / -1,02 (z -2,45), R4 0,00 / +0,41,
+    R5 +0,58 / +0,36: Runde 3 kostet in BEIDEN Seeds signifikant. Eigene Punkte 58,66 / 56,96 und 56,93 / 56,37;
+    volle Spalten 1,06 / 0,98 und 1,03 / 1,02; Spalten >= 4 2,41 / 2,26 und 2,33 / 2,25; Spalten >= 3 3,33 / 3,20
+    und 3,34 / 3,24; Zeilenfuellung 18,32 / 17,82 und 18,22 / 17,92; Strafleiste gesamt 9,17 / 8,35 und 9,56 / 8,58
+    (B niedriger, wie bei g2-b75); Plattenpunkte A minus B +0,07 [-0,70; 0,83] und -0,03 [-0,77; 0,71]. Posten s1:
+    horizontal -1,60 (z -3,66), vertikal -1,73 (z -4,00). Laufzeit 2.278,2 / 2.294,8 s, 5,70 / 5,74 s je Partie.
+  - **Gemeinsame Lesung der parametrischen Koepfe (g2-b75, g2-b76):** beide spielen mit weniger Strafleiste und
+    weniger Brettpunkten als g2-b28 (Zeilenfuellung und Spalten >= 3 in allen vier Laeufen unter Seite A); sie
+    bauen vorsichtiger und verlieren dabei mehr, als sie an der Strafleiste sparen. Plattenpunkte nicht je
+    Kriterium gelesen (liegt in `towers_a1_t1{1,2,3}_s{1,2}_plate_points.json`); Offline-Groessen (`slope_p`, Brier
+    je Runde gegen g2-b28) fuer g2-b74 bis g2-b76 nicht gelesen.
+  - **BILANZ des Programms vor t17:** sechs Varianten registriert, fuenf gelaufen: zwei verlieren (g2-b72, g2-b76),
+    drei offen (g2-b73 +0,40, g2-b74 -0,51, g2-b75 -1,05), keine traegt; g2-b77 geschlossen. Keine Grundform fuer
+    Kombinationen. Offen ist nur noch g2-b87 / t17 (par.11).
+- **g2-b77 / t14: GESCHLOSSEN OHNE LAUF (Nutzer 2026-12-08: *"Ja, g2-b77 schließen"*).** Nichts gebaut, nichts
+  gelaufen. Grund: beide Bausteine der Kombination sind negativ. g2-b72 (weiches Ziel) VERLIERT (t9, oben); g2-b75
+  (`logistic`) steht in t12 bei gepoolt -1,05 Punkten (SE 0,58, z -1,79, 80 Bloecke; beim Entscheid nur laut
+  Bericht der Verbindungssitzung, danach nachgerechnet, Eintrag oben). Die registrierte Bedingung
+  ("g2-b77 laeuft nur, wenn g2-b72 oder g2-b75 nicht verliert") waere ueber g2-b75 formal erfuellt gewesen; der
+  Schluss ist ein Nutzer-Entscheid, kein Ergebnis der Regel. Kennung g2-b77 und Tag t14 bleiben vergeben.
 - **Schon gemessen und deshalb NICHT Teil des Programms** (`PREREG_entity_value_target.md` par.10.29 bis 10.31):
   weniger Stellungen je Partie (q = 1/4 und 1/16, auch je Runde gestaffelt) und die lambda-Mischung; q = 1/4 und
   lambda 0,3 stehen im Rezept von g2-b25.
@@ -445,6 +492,20 @@ Lesung: *"ja die lesung stimmt, registriere d als b87"*.
   gepaart gerechnet. Pflicht-Lesepunkt Naht R4/R5 steht damit offline als Warnzeichen (R4 nicht besser), entschieden
   wird in der Arena. Gewaehlte Epochen Stufe 2: s1 R1 4 / R2 2 / R3 1 / R4 4, s2 3 / 2 / 3 / 4. Laufzeit je Seed
   Stufe 1 2.683 s (s1), Stufe 2 3.833 s / 3.905 s, 6 Threads, GEBREMST (GPU geteilt mit zwei bis drei Laeufen).
+- **ZUGVERGLEICH K8a zu t17, registriert 2026-12-08 VOR dem Lauf (Nutzer auf den Vorschlag des Koordinators:
+  *"ja schreib sie in den arbeitsauftrag fuer die zweitmaschine"*):** Diagnose OHNE Verdikt ueber den Arm; sie soll
+  erklaeren, was die Arena zeigt. `tools/probes/value_tower_move_divergence.py`, A = g2-b28sN, B = g2-b87sN, Spec
+  g2-b28sN, je Seed 500 Drafting-Stellungen des Tessa-Val-Satzes (100 je Runde; Grundmenge Stellungen, Einheit Anteil
+  der Stellungen mit verschiedenem gewaehltem Zug, Standardfehler mit Partie als Block), @400, Artefakte
+  `evaluations/artifacts/value_move_divergence_t17_s{1,2}.json`. Bezug im selben Artefakt: A gegen A mit zweitem
+  Such-Seed. Lesung (Festlegung des Koordinators): liegt der Anteil A gegen B in beiden Seeds nicht ueber dem Anteil
+  A gegen A, waehlt g2-b87 nicht haeufiger andere Zuege als ein Seed-Wechsel, und eine offene Arena t17 ist damit
+  erklaert; Vergleichswert ist t5 (Bloecke ja gegen nein: 0,166 / 0,126 gegen 0,210 / 0,234, par.9.1). Die Richtung
+  eines Unterschieds liefert K8a nicht. Auftrag: `tools/chains/entity_g2_b87_arena_remote.md` Abschnitt 4b; die
+  Sonde ist auf der zweiten Maschine mit g2-b28sN als Seite A in t6 und t7 gelaufen (Aufrufe in
+  `tools/chains/entity_g2_b65_remote.md:122-123`, `entity_g2_b68_remote.md:73-74`; t8 wurde laut Verbindungssitzung
+  vor der Sonde abgebrochen, nicht nachgeprueft), dort mit 14 Threads, so auch hier; mit einem gemeinsamen Netz auf
+  BEIDEN Seiten noch nicht (ungeprueft).
 - **Kennungen:** g2-b87 und t17 am 2026-12-08 gegriffen (`evaluations/`, `docs/`, `tools/`, `models/`), Treffer nur
   der Vermerk "naechste freie" in STATUS. Naechste freie danach: g2-b88, t18.
 - **Runde 1 von g2-b73 / g2-b74 im Detail:** macht die Kalibrierungs-Sitzung nach ihrem Lauf; Ergebnis hierher.

@@ -51,8 +51,17 @@ schon, NICHT ueberschreiben, sondern melden. Je Seed N (1 und 2):
 Der Gegner (g2-b28sN: ONNX, Spec, Paritaets-Beleg) liegt seit Teil 1 lokal. Die Paritaet wird hier NICHT neu
 gerechnet: das Paritaets-Werkzeug des lokalen Git-Stands kennt die neue Blockform des Checkpoints nicht
 (UNGEPRUEFT, deshalb gar nicht erst versuchen). Die Bloecke von g2-b87 haben im Export dieselbe Form wie die von
-g2-b28 (freier Kopf, 111 Bereiche), die native Inferenz nimmt also denselben Pfad (Herleitung aus der Bauform,
-nicht auf dieser Maschine gemessen).
+g2-b28 (freier Kopf, 111 Bereiche), die native Inferenz nimmt also denselben Pfad. Geprueft am 2026-12-08 auf der
+Hauptmaschine per `onnx.load`: die ONNX-Dateien von g2-b87sN und g2-b28sN tragen beide KEINE `metadata_props`
+(also kein `mosaic.round_block_param`), und die Margin-Ausgaenge haben dieselben Formen (`margin_logits` [batch,
+111], `margin_round_logits` [batch, 4, 111], `margin_leaf_logits` [batch, 111]). Auf DIESER Maschine mit dem Wheel
+`f93cfbe` ist die native Paritaet von g2-b87 nicht gemessen; der Beleg ist die gleiche Graphform wie g2-b28, das
+hier in t9 bis t13 nativ lief.
+
+Die Kette erkennt g2-b87 als gemeinsames Netz, weil neben dem ONNX keine `.sources.json` liegt und
+`entity_native_margin_parity_g2-b87sN.json` mit `bestanden` true vorhanden ist
+(`tools/chains/entity_g2_towers_a1_arena.ps1` Zeilen 54-59). Deshalb KEINE `.sources.json` zu g2-b87 anlegen oder
+holen.
 
 ## 4. Arena t17
 
@@ -71,6 +80,28 @@ python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87
 Bricht die Kette beim Laden einer Seite ab (zum Beispiel, weil sie die Seite nicht als gemeinsames Netz erkennt):
 Meldung woertlich festhalten, nicht improvisieren, anhalten.
 
+## 4b. Zugvergleich K8a nach der Arena (ergaenzt 2026-12-08, Nutzer: *"ja schreib sie in den arbeitsauftrag fuer die zweitmaschine"*)
+
+NACH beiden Arenen, nichts daneben, im Terminal-Tab, ohne Pipe und ohne Umleitung. Die Sonde sucht auf einer festen
+Stichprobe von Drafting-Stellungen des Tessa-Val-Satzes (100 je Runde, 500 je Seed) einmal mit g2-b28sN und einmal
+mit g2-b87sN, gleicher Such-Seed, und zaehlt, wie oft der gewaehlte Zug verschieden ist; dazu als Bezug g2-b28sN
+gegen sich selbst mit einem zweiten Such-Seed. Sie ist auf dieser Maschine mit g2-b28sN als Seite A schon gelaufen
+(t6, t7; t8 wurde vor der K8a abgebrochen); Git-Stand und Wheel bleiben unveraendert. Frage: waehlt g2-b87
+ueberhaupt andere Zuege als g2-b28?
+
+```
+python -X utf8 -u tools/probes/value_tower_move_divergence.py --model-a models/alphazero_g2-b28s1_leafeu.onnx --model-b models/alphazero_g2-b87s1_leafeu.onnx --spec models/g2-b28s1.spec.json --threads 14 --nebenlast "keine, zweite Maschine" --out evaluations/artifacts/value_move_divergence_t17_s1.json
+python -X utf8 -u tools/probes/value_tower_move_divergence.py --model-a models/alphazero_g2-b28s2_leafeu.onnx --model-b models/alphazero_g2-b87s2_leafeu.onnx --spec models/g2-b28s2.spec.json --threads 14 --nebenlast "keine, zweite Maschine" --out evaluations/artifacts/value_move_divergence_t17_s2.json
+```
+
+`--threads 14` wie bei t6 und t7 (Artefakte dort: `laufzeit.threads` 14; der Default der Sonde ist 6,
+`value_tower_move_divergence.py` Zeile 411), damit die Laufzeiten vergleichbar bleiben. Bekannter Schoenheitsfehler:
+die Sonde setzt `laufzeit.gebremst` true, sobald `--nebenlast` irgendeinen Text traegt (Zeile 570), auch bei
+"keine"; massgeblich ist der Text im Feld `nebenlast`, nicht `gebremst`.
+
+Lief doch etwas daneben, das in `--nebenlast` wahrheitsgemaess eintragen. Bricht die Sonde ab: Meldung woertlich
+festhalten, nicht reparieren; der Rest des Auftrags ist davon nicht betroffen.
+
 ## 5. Bericht
 
 In eine NEUE Datei `tools/chains/entity_g2_b87_arena_report.md` (den Bericht der Block-Arme nicht anfassen):
@@ -81,12 +112,37 @@ In eine NEUE Datei `tools/chains/entity_g2_b87_arena_report.md` (den Bericht der
   (eine Laufzeit unter Nebenlast als GEBREMST markieren);
 - Pflicht-Lesepunkte der Registrierung: die Margin in Runde 1 und an der Naht Runde 4 / Runde 5 je Seed
   (aus den `rounds`-Artefakten der Kette), dazu Spalten und Plattenpunkte aus den `columns`- und
-  `plate_points`-Artefakten, wie in den Berichten zu t9 bis t13.
+  `plate_points`-Artefakten, wie in den Berichten zu t9 bis t13;
+- aus Abschnitt 4b je Seed: Anteil verschiedener Zuege A gegen B und A gegen A (zweiter Such-Seed), je Runde und
+  gesamt mit Standardfehler, mittlere Betragsdifferenz des Wurzelwerts, Laufzeit (wie in den Berichten zu t6 und t7).
 
 Lesung (steht fest, nicht hier entscheiden): gepoolt ueber beide Seeds, 80 Bloecke; z >= 2 traegt, z <= -2
 verliert, dazwischen OFFEN.
 
 ## 6. Danach
 
-STOPP. Die Ergebnis-Dateien bleiben lokal liegen; geholt werden unter `evaluations/artifacts/` alles mit
-`towers_a1_t17_` und der Bericht aus Abschnitt 5. Kein weiterer Arm ohne neue Anweisung der Hauptsitzung.
+Die Ergebnis-Dateien bleiben lokal liegen; geholt werden unter `evaluations/artifacts/` alles mit
+`towers_a1_t17_`, `value_move_divergence_t17_` und der Bericht aus Abschnitt 5.
+
+Danach geht es in dieser Reihenfolge weiter, ohne Rueckfrage:
+
+1. **Arena t17 und K8a (Abschnitte 4 und 4b) mit dem jetzigen Git-Stand** (`0946d3cb` bis hoechstens `128f8a61`),
+   Bericht geschrieben. Erst wenn das fertig ist, weiter mit Schritt 2.
+2. **Git-Stand auf `01c7e0b5` anheben.** Wie beim letzten Mal: `git fetch` aus der Freigabe der Hauptmaschine (nur
+   lesen), dann gezielt vorspulen, kein `git pull`:
+
+   ```
+   git merge --ff-only 01c7e0b5
+   git rev-parse --short HEAD
+   ```
+
+   Erwartet: `01c7e0b`. Die lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
+   `models/entity_g2_generation.recipe.json`, `tools/checkpoint_val_eval.py`) bleiben stehen; keine davon aendert
+   sich bis `01c7e0b5`, der Fast-Forward geht ohne Konflikt. Scheitert er: nichts zuruecksetzen, nichts stashen,
+   Meldung woertlich festhalten, anhalten. **Wheel NICHT neu bauen**, auch wenn `git log -1 -- engine/src` danach
+   einen neueren Engine-Commit zeigt (es bleibt `f93cfbe`).
+3. **`tools/chains/entity_g2_stage2_stage3_remote.md`** aus der Freigabe der Hauptmaschine lesen und abarbeiten
+   (Stufe 2, Stufe 3, Arenen t15 / t16).
+4. **`tools/chains/entity_g2_b07_remote.md`** aus der Freigabe lesen und abarbeiten (g2-b07, nur Training).
+
+Danach STOPP. Kein weiterer Arm ohne neue Anweisung der Hauptsitzung.

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle, Fenster noch nicht entworfen; verschobene Themen par.2; Aeste W, N (Netz-Tiling komplett), U (par.3) und Versatz-Korrektur (par.10); g3-b01 26.000 / g3-b02 52.000 Partien, eine Klasse (par.4); Pflichten vor der Erzeugung par.6, par.7; Eingangsskalierung Standard (par.8); eigene Stauchung des Erzeugers (par.9); aus g2 noch offen: g2-b07, lambda-Nachrechnungen, Wert-Kurve, Schwarm-Pruefung, Erzeugerwahl (par.11). -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Sammelstelle, Fenster noch nicht entworfen; verschobene Themen par.2; Aeste W, N (Netz-Tiling komplett), U (par.3) und Versatz-Korrektur (par.10); g3-b01 26.000 / g3-b02 52.000 Partien, eine Klasse (par.4); Pflichten vor der Erzeugung par.6, par.7; Eingangsskalierung Standard (par.8); eigene Stauchung des Erzeugers (par.9); aus g2 noch offen: g2-b07 (laeuft noch in g2, fuer die zweite Maschine vorbereitet), lambda-Nachrechnungen, Wert-Kurve, Schwarm-Pruefung, Erzeugerwahl (par.11). -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -302,6 +302,31 @@ Zusatz 2026-12-08:
 - Anschluss an g3: der Altbestand im g3-Fenster ist offen (par.4 oben, "Offen, vor der g3-Erzeugung zu entscheiden");
   mit g3 wandert Tessa aus dem Fenster (Nutzerzitat in par.10). Ob g2-b07 noch in g2 laeuft oder als Aera-Frage des
   g3-Fensters neu gestellt wird, ist Nutzer-Entscheid.
+- **ENTSCHIEDEN 2026-12-08 (Nutzer: *"mach stufe 2 und g2-b07 bereit fuer die zweitmaschine"*): g2-b07 laeuft noch
+  in g2, auf der zweiten Maschine.** Vorbereitet, NICHTS gelaufen: Fensterwerkzeug
+  `tools/build_window_entity_g2_b07.py` (ersetzt im g2-Fenster die 400 v34-Dateien durch die 400 Dateien
+  `selfplay_g1-b58-value-plain`, rechnet den Val-Split gegen den von g2-b01 nach), Rezept
+  `models/entity_g2_b07.recipe.json` (Kopie von `models/entity_g2_train.recipe.json`, geaendert nur `file_list`),
+  Anweisung `tools/chains/entity_g2_b07_remote.md`. Geprueft am 2026-12-08: im g2-Fenster stehen 400 Zeilen
+  `selfplay_v34-b01-` (grep ueber `data/window_entity_g2.txt`), in `data/` liegen 400 Dateien zum Muster der
+  Ersatzklasse; das Traeger-Manifest `data/policy_carrier_manifest_entity_g2.json` fuehrt drei `carrier_prefixes`
+  (Sockel-Klassen), `value-plain` ist nicht darunter, die Ersatzklasse traegt also wie die ersetzte nur Wertziele.
+  UNGEPRUEFT: ein Lauf von Werkzeug und Rezept, Dauer des Cache-Neubaus auf der zweiten Maschine.
+- **Umfang und Leseregel (Festlegung des Koordinators am 2026-12-08, VOR dem Lauf; Widerspruch des Nutzers
+  moeglich):** je Seed ein Training `g2-b07sN_p`, 8 Epochen, Referenz `g2-b01sN_p` (gleiches Rezept, gleicher Seed,
+  gleicher Val-Split). Kein A1 und keine Arena vorab (g2-Fenster par.5b: Arena fuer g2-b07 nur "bei einem
+  Unterschied"). Verglichener Stand je Arm und Seed: die Epoche mit dem kleinsten `value_val_brier` der
+  `epoch_history` (eigener Val-Split, dieselben 40 Dateien in beiden Armen). Messgroesse: Brier des Hauptkopfs auf
+  dem Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, 150 Dateien, 302.995 Wert-Zeilen), zeilengewichtet ueber
+  R3 bis R5 (178.308 Zeilen), gepaart je Zustand g2-b07sN minus g2-b01sN, KI 95 Prozent aus 1.000 Datei-Ziehungen
+  (`tools/checkpoint_val_eval.py`, `tools/probes/dose_curve_pairs.py`; ob das Paar-Werkzeug die Summe ueber R3 bis
+  R5 direkt liefert, ist ungeprueft); dazu der Brier je Runde und
+  `policy_val_loss` als Bericht ohne Verdikt. UNTERSCHIED = das Intervall schliesst in BEIDEN Seeds die Null aus,
+  gleiche Richtung; dann entscheidet der Nutzer ueber A1 und Arena. Sonst lautet der Befund "bei diesem n nicht
+  aufloesbar", nicht "traegt nicht" (Aufloesung wie `PREREG_entity_deviation_excursion_benefit.md` par.6:
+  Seed-Streuung des Brier je Runde 0,001 bis 0,0025, getauscht werden 4.000 von 26.000 Partien). Mitzulesen wie im
+  Wortlaut oben: der Arm aendert Aera UND Klassenart; g2-b03 / g2-b04, die das trennen wuerden, sind nicht gelaufen
+  (ungeprueft, nur aus der Armtabelle des g2-Fensters gelesen).
 
 ### B: Offene Nachrechnungen zum lambda-Sweep (aus g2-Fenster par.8)
 
