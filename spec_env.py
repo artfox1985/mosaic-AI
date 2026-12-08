@@ -122,6 +122,9 @@ UNMAPPED_ON_PURPOSE = {
     # S1 (PREREG_entity_net_tiling.md par.4i-b): Zellwahl des Netzes im Tiling, je Seite nur ueber die Spec
     # (net_mcts.rs SearchConfig.tiling_policy, ausdruecklich OHNE Env-Knopf), wie tiling_value_select.
     "tiling_policy": "Seiten-Feld der Spec ohne Env-Knopf (S1-Zellwahl im Tiling)",
+    # S2 (PREREG_entity_net_tiling.md par.4i): Sims der Minisuche im Tiling, je Seite nur ueber die Spec
+    # (net_mcts.rs SearchConfig.tiling_search_sims, ausdruecklich OHNE Env-Knopf), wie tiling_policy.
+    "tiling_search_sims": "Seiten-Feld der Spec ohne Env-Knopf (S2-Minisuche im Tiling)",
     # Stilmittel der Erzeugung (par.4.2): sie stehen als CLI-Flag an
     # `self_play.py` bzw. kommen in der GUI aus der Schwierigkeitsstufe. Ein
     # Env-Knopf waere eine zweite Quelle fuer dieselbe Groesse.

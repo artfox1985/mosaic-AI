@@ -160,12 +160,16 @@ class ActionIdMirror(unittest.TestCase):
         )
         self.assertEqual(gedeckelt, 413)
 
-    def test_stop_draw_stack_is_414_and_closes_the_space(self):
+    def test_stop_draw_stack_is_414_and_cells_close_the_space(self):
         """K2 (PREREG_entity_search_generations.md par.3): "aufhoeren zu ziehen"
-        ist die ID 414, der Raum ist damit 415 breit."""
+        ist die ID 414, die hoechste ID von `action_to_id`. Dahinter liegen seit
+        S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b) die 36
+        Zell-IDs 415..450 (`tiling_cell_action_id`, Spiegeltest in
+        test_tiling_cell_policy.py), der Raum ist damit 451 breit."""
         self.assertEqual(neural_net.action_to_id({"type": "dome_stack_stop"}), 414)
-        self.assertEqual(neural_net.NUM_ACTIONS, 415,
-                         "config.NUM_ACTIONS muss zum Aktionsraum passen (415)")
+        self.assertEqual(neural_net.TILING_CELL_ACTION_ID_BASE, 415)
+        self.assertEqual(neural_net.NUM_ACTIONS, 451,
+                         "config.NUM_ACTIONS muss zum Aktionsraum passen (415 + 36 Zell-IDs)")
 
     def test_return_order_cap_matches_rust(self):
         """Der Deckel der Rueckgabe-Kandidaten steht in `self_play.rs`."""

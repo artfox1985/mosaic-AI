@@ -1501,6 +1501,17 @@ pub struct SearchConfig {
     /// vereinheitlichten Spielschleife, NICHT `py.rs` und Referee. Spec-Feld je
     /// Seite (`tiling_policy`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_policy: bool,
+    /// Netz-Tiling Stufe S2 DIESER SEITE (`PREREG_entity_net_tiling.md` par.4i,
+    /// par.4i-a, Arm g2-b23): Sims der Minisuche im Tiling. `0` = Bestand (aus).
+    /// `> 0`: in Runde 1-4 waehlt die Netzseite die ZELLE eines
+    /// Platzierungsschritts per Gumbel-Minisuche ueber ALLE legalen Zellen
+    /// (`crate::tiling_search`), statt per argmax wie S1; das Policy-Ziel des
+    /// Records ist completed-Q. Ob platziert wird, entscheidet weiter S0 bzw.
+    /// der Bestand. Wirkt nur mit dem S1-Tor ([`net_supports_tiling_policy`],
+    /// Policy-Breite >= 451) und hat dann Vorrang vor `tiling_policy`. Spec-Feld
+    /// je Seite (`tiling_search_sims`, OPTIONAL, ganze Zahl 0..=4096), OHNE
+    /// Env-Knopf, wie `tiling_policy`.
+    pub tiling_search_sims: u32,
     /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
     /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
     /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
@@ -1783,6 +1794,8 @@ impl SearchConfig {
             tiling_value_select: false,
             // KEIN Env-Knopf (par.4i-b S1): nur ueber das Spec-Feld.
             tiling_policy: false,
+            // KEIN Env-Knopf (par.4i S2): nur ueber das Spec-Feld.
+            tiling_search_sims: 0,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
@@ -1877,6 +1890,8 @@ impl SearchConfig {
             "tiling_value_select",
             // PREREG_entity_net_tiling.md par.4i-b S1: Zellwahl per Netz-Policy.
             "tiling_policy",
+            // PREREG_entity_net_tiling.md par.4i S2: Sims der Tiling-Minisuche.
+            "tiling_search_sims",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -2488,6 +2503,22 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4i S2: OPTIONAL, ganze Zahl 0..=MAX als ZAHL; fehlt es, Bestand (0).
+        let tiling_search_sims = match obj.get("tiling_search_sims") {
+            None => 0,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'tiling_search_sims' ist keine Zahl")
+                })?;
+                let max = crate::tiling_search::TILING_SEARCH_MAX_SIMS as f64;
+                if x.fract() != 0.0 || !(0.0..=max).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_search_sims' muss eine ganze Zahl 0..={max} sein, ist {x}"
+                    ));
+                }
+                x as u32
+            }
+        };
         // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
         // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
         let floor_shaping_w = match obj.get("floor_shaping_w") {
@@ -2605,6 +2636,7 @@ impl SearchConfig {
             pcr_cheap_node_kinds,
             tiling_value_select,
             tiling_policy,
+            tiling_search_sims,
             floor_shaping_w,
             stack_chance,
             tree_reuse,
@@ -5646,13 +5678,13 @@ pub fn net_effective_sims(base_sims: u32, num_actions: usize) -> u32 {
 
 /// Gumbel(0,1)-Ziehung: `-ln(-ln(U))`, `U ~ Uniform(0,1)` (offenes Intervall,
 /// `U=0` waere `ln(0)=-inf`).
-fn sample_gumbel<R: Rng + ?Sized>(rng: &mut R) -> f64 {
+pub(crate) fn sample_gumbel<R: Rng + ?Sized>(rng: &mut R) -> f64 {
     let u: f64 = rng.random_range(f64::MIN_POSITIVE..1.0);
     -(-u.ln()).ln()
 }
 
 /// `σ(q) = (c_visit + max_N) · c_scale · q` -- siehe Modul-Kommentar.
-fn gumbel_sigma(q: f64, max_n: u32) -> f64 {
+pub(crate) fn gumbel_sigma(q: f64, max_n: u32) -> f64 {
     (GUMBEL_C_VISIT + max_n as f64) * gumbel_c_scale() * q
 }
 
@@ -5874,7 +5906,7 @@ fn completed_q_per_candidate_mixed(nodes: &[Node], nid: usize, alpha: f64) -> Ve
 /// Softmax über `f64`-Scores (eigene Kopie statt `net::softmax`, das auf
 /// `f32` arbeitet -- Gumbel-Score-Summen (Log-Prior + σ(Q)) profitieren von
 /// der zusätzlichen Präzision).
-fn softmax_f64(scores: &[f64]) -> Vec<f64> {
+pub(crate) fn softmax_f64(scores: &[f64]) -> Vec<f64> {
     let m = scores.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     let exps: Vec<f64> = scores.iter().map(|&x| (x - m).exp()).collect();
     let sum: f64 = exps.iter().sum();
@@ -12488,6 +12520,7 @@ mod tests {
             pcr_cheap_node_kinds: false,
             tiling_value_select: false,
             tiling_policy: false,
+            tiling_search_sims: 0,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,

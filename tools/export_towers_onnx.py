@@ -47,11 +47,12 @@ from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margi
                          _export_2d_graph, load_state_checked)
 from neural_net import (checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_architecture_from_checkpoint, entity_hparams_from_state,
-                        input_rescale_from_checkpoint, ENTITY_ARCHITECTURE_TOWERS)
+                        input_rescale_from_checkpoint, policy_width_from_state,
+                        ENTITY_ARCHITECTURE_TOWERS)
 from entity_towers_net import (MosaicEntityTowersNet, towers_model_kwargs_from_state,  # noqa: E402
                                towers_state_without_training_only_heads,
                                towers_value_head_hidden_from_state, towers_value_width_from_checkpoint)
-from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
+from config import MODELS_DIR  # noqa: E402
 
 # Praefix aller Initializer im Export; darf nicht leer sein (siehe Modulkopf).
 EXPORT_PREFIX = "towers"
@@ -175,7 +176,7 @@ def build_towers_model(ckpt: dict, label: str, allow_partial_load: bool = False)
     hs = state["flat_branch.0.weight"].shape[0]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     hp = entity_hparams_from_state(state)
-    model = MosaicEntityTowersNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+    model = MosaicEntityTowersNet(input_size=in_size, num_actions=policy_width_from_state(state), hidden_size=hs,
                                   policy_hidden=ph, value_width=value_width,
                                   # g2-b11: Breite des Wert-Hauptkopfs aus den Gewichten (Bestand 64)
                                   value_head_hidden=towers_value_head_hidden_from_state(state),

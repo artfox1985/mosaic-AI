@@ -49,15 +49,19 @@ FILES = [
 # `PREREG_dome_return_order.md` par.12.6-12.10 (884 -> 888); 41b98a5d3890 -> 90587c810fbd
 # mit NUM_ACTIONS 414 -> 415 (`PREREG_entity_search_generations.md` par.10.3, K2); 90587c810fbd ->
 # 6004e388a335 am 2026-12-03: Dateiliste als Dateinamen statt voller Pfade (Nutzer-Entscheid, zweite
-# Maschine; docs/pitfalls.md, Bestand umgepraegt mit tools/migrate_cache_key_to_names.py).
+# Maschine; docs/pitfalls.md, Bestand umgepraegt mit tools/migrate_cache_key_to_names.py);
+# 6004e388a335 -> 484772bf96fb am 2026-12-07: NUM_ACTIONS 415 -> 451 (S1 des Netz-Tilings,
+# `PREREG_entity_net_tiling.md` par.4i-b), kein 415er-Monolith ist danach mehr adressierbar.
 #
 # Hier steht bewusst nur der STAND, nicht die Chronik (gekuerzt 2026-09-21, par.8g
 # Punkt 5): der Block war auf 18 Zeilen Verlauf angewachsen -- dieselbe Bauform, die
 # CLAUDE.md beim Prereg-Statuskopf abgeschafft hat ("Der Kopf ist ein STATUS, keine
 # Chronik"), und die den eigentlichen Satz darueber zu ueberdecken drohte.
-KEY_WITH_SWITCH_OFF = "6004e388a335"
-# Alter Schluessel derselben Eingabe; das Migrationswerkzeug muss ihn nachrechnen koennen.
-LEGACY_FULL_PATH_KEY = "90587c810fbd"
+KEY_WITH_SWITCH_OFF = "484772bf96fb"
+# Alter Schluessel derselben Eingabe (volle Pfade); das Migrationswerkzeug muss ihn nachrechnen koennen.
+# Seit 2026-12-07 unter NUM_ACTIONS 451 (vorher 90587c810fbd unter 415): die Umpraegung gilt nur fuer
+# Caches derselben Policy-Breite, und 415er-Caches sind nach dem Wechsel ohnehin neu zu bauen.
+LEGACY_FULL_PATH_KEY = "4186ffacccea"
 
 
 class WindowCacheKeyPlanesAblationTest(unittest.TestCase):

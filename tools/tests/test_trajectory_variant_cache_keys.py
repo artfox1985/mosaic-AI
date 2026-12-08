@@ -43,16 +43,18 @@ BOOTSTRAP_KNOBS = (
 # steht in beiden Schluesseln; alte Bloecke haben die schmalere Policy und sind zu Recht
 # nicht mehr adressierbar. Neu gesetzt 2026-12-03 (nur Fenster-Schluessel): Dateiliste als
 # Dateinamen statt voller Pfade (docs/pitfalls.md); die Block-Schluessel bleiben.
+# Neu gesetzt 2026-12-07 (beide Schluessel): NUM_ACTIONS 415 -> 451 (S1 des Netz-Tilings,
+# PREREG_entity_net_tiling.md par.4i-b); 415er-Bloecke und -Monolithe sind zu Recht nicht mehr adressierbar.
 LEGACY_KEYS = {
-    "stock": ({}, ("6f69a3c9133e", "d8be47197447")),
+    "stock": ({}, ("682dc9f8cf10", "07615f0ac249")),
     "b03_traj_k1": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "1"},
-                    ("de1c363f48e5", "5a003c747d41")),
+                    ("67721c624516", "a7aab43b7f31")),
     "b05_traj_k2": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "2"},
-                    ("0cee3cb4b339", "8449bb6f56fe")),
+                    ("a3e045098b18", "00c35d477d83")),
     "b06_traj_k3": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "3"},
-                    ("58d59e804be1", "a49205cde88b")),
+                    ("ef75563d642d", "8a3fe4aa85dc")),
     "b04_margin_20": ({"MOSAIC_BOOTSTRAP_SOURCE": "margin", "MOSAIC_BOOTSTRAP_MARGIN_SCALE": "20"},
-                      ("0c4a7263851f", "07944495a325")),
+                      ("5a06d9289102", "42276edd86a0")),
 }
 # Arm -> (Umgebung, Marker im Fenster-Material, Marker im Block-Material).
 VARIANTS = {
