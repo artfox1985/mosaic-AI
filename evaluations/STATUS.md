@@ -42,11 +42,17 @@ von g2-b49 `b` / g2-b62 samt Lehrer-Ausgang (`engine/py/margin_form_teacher.py`,
 `train.py`). Geprueft: `cargo test --release` 1.007 bestanden, 90 Python-Tests der drei betroffenen Testdateien,
 Wheel neu gebaut und installiert, Anker-Drift GRUEN (1.763 Schritte,
 `evaluations/artifacts/anchor_drift_live_wheel_20261208.json`). NICHT geprueft: ein echter Trainingslauf mit
-Lehrer-Form und ein echter g2-b45-Stand durch die native Inferenz (nur die Mini-Fixture). Der Netz-Tiling-Bau
+Lehrer-Form. Ein echter g2-b45-Stand besteht Export und Paritaet nativ (g2-b45e1s1 Epoche 2, n = 120 Zustaende). Der Netz-Tiling-Bau
 liegt weiter nur im Worktree. Arena-Wanduhr: `--parallel-blocks` ist
 exklusiv gemessen und VERWORFEN (K 1: 18,98 s je Partie, K 2: 25,53 s, je 40 Partien in der Bauform von w8 Seed 1;
 `PREREG_arena_concurrent_board_calls.md` par.6), w8 laeuft auf dem Bestandspfad. Das Buendeln der Blattanfragen ueber Partien ist GESCHLOSSEN (Nutzer 2026-12-08; Inferenz-Anteil 0,88,
 aber ein Sammel-Faden waere langsamer als fuenf gleichzeitige Partien, par.7).
+
+**g2-b45 TRAINIERT, A1 UND ARENA t8 ANGEWIESEN (2026-12-08):** laut Bericht der zweiten Maschine liegt g2-b45
+offline auf beiden Seeds hinter dem Bezug g2-b65 (Brier R3 bis R5 0,16605 / 0,16555 gegen 0,16479 / 0,16530, Angabe
+des Berichts `tools/chains/entity_g2_b45_report.md`). Naechster Auftrag der zweiten Maschine: A1 als g2-b71sN, K8a,
+Arena t8 gegen g2-b28sN (`tools/chains/entity_g2_b71_remote.md`; Tuerme-Prereg par.5c, "g2-b45 NACH A1"); braucht
+Engine-Commit `f93cfbe4`, Wheel-Neubau und die Gleichheitspruefung der Arena.
 
 **BAU FUER g2-b65 UND g2-b44 FERTIG (2026-12-07 nachmittags; Nutzer: *"ja kannst bauen lassen, aber erst im
 /mosaic-handover"*): Bau und Trockenlauf, KEIN Trainingsstart.** Einzelheiten und Pruefstellen: Tuerme-Prereg
@@ -67,7 +73,7 @@ par.5c, "GEBAUT 2026-12-07".
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
 fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
-greppen (naechste freie g2-b71; Arena-Tag t8; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
+greppen (naechste freie g2-b72; Arena-Tag t9; Wert-Tausch-Tag w9). *"warte die urform ab, weiches Ziel plus
 parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 
 **Offene Nutzer-Entscheide:** ob die weichen Ziele als geschlossen gelten
@@ -174,7 +180,7 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
   g2-b62 bleibt im Plan (Nutzer 2026-12-07 *"Ja, bleibt"*, `PREREG_entity_round_result_heads.md` par.9.1).
 - **Neu registriert 2026-12-07:** g2-b63 / g2-b64, lambda 1,0 mit eingefrorener bzw. offener Basis, als 2x2 mit
   g2-b42a und g2-b44 (Tuerme-Prereg par.5c, "Zusatz zu g2-b44"); gelesen wird die Wechselwirkung. Naechste freie
-  Kennung g2-b71 (g2-b66 Kalibrierungs-Arena, g2-b67 / g2-b68 Urform-Staende nach A1, g2-b69 / g2-b70 die
+  Kennung g2-b72 (g2-b71 = g2-b45 nach A1, g2-b66 Kalibrierungs-Arena, g2-b67 / g2-b68 Urform-Staende nach A1, g2-b69 / g2-b70 die
   huellenlosen Seiten der Arena w8 zu g2-b66, `PREREG_entity_value_metric_validation.md` par.7c).
 - **g2-b44 auf die Urform umgestellt (Nutzer 2026-12-07):** Wert-Fusion 512 warm statt 128 kalt, Rezept geaendert,
   kein Lauf; Lernrate ENTSCHIEDEN 1,5e-05, Bezug ist der neue g2-b65 (Urform, Basis eingefroren, 1,5e-05; Rezept und Arm gebaut). Die W4-Arena (ohne A1) zeigte schon

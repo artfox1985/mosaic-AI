@@ -518,6 +518,27 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
     Basis zu fahren): *"schauen wir mal was b45 bringt. je nachdem passen wir dann die anderen an."*** Bis das
     Ergebnis von g2-b45 liegt, wird an der Grundform der Hilfskopf-Arme, von g2-b49 / g2-b62 und von g2-b63 /
     g2-b64 nichts umgestellt und nichts gestrichen.
+  - **g2-b45 NACH A1: g2-b71 / t8 (registriert 2026-12-08, VOR A1 und Arena; Nutzer: *"schau sie dir an und
+    schreib dann die anweisung fuer a1 und arena"*).** Training beider Seeds ist auf der zweiten Maschine gelaufen
+    (Bericht `tools/chains/entity_g2_b45_report.md`, Zahlen dort ANGABE DES BERICHTS, die Artefakte lagen beim
+    Registrieren hier noch nicht vor): bester Stand nach Brier R3 bis R5 (n 178.308 Val-Zeilen, Tessa-Val-Satz)
+    Seed 1 Epoche 2 mit 0,16605, Seed 2 Epoche 1 mit 0,16555; Bezug g2-b65sN 0,16479 / 0,16530, g2-b45 liegt also
+    offline auf beiden Seeds HINTER dem Bezug (+0,00126 / +0,00025) und kippt schneller (Epoche 8: 0,18279 /
+    0,18234 gegen 0,17178 / 0,17158). Der Bezug g2-b65 hat nach A1 als g2-b67 die Arena t6 verloren (par.10).
+    Erwartung fuer t8 daher: kein Gewinn gegen g2-b28 (HERLEITUNG aus diesen zwei Befunden, keine Messung).
+    Bauform: Quellen `g2-b45s1_ep2` und `g2-b45s2_ep1`, A1 wie g2-b67 / g2-b68 (`-BlockLr 0.00005`, 4 Epochen),
+    Kennung g2-b71sN, K8a und Arena gegen g2-b28sN mit Tag t8 (200 Paare @400 je Seed, Blockgroesse 5, nativ,
+    `sequential`), Lesung wie par.10: gepoolte Margin B minus A auf Block-Ebene, z >= 2 traegt. Kennungen g2-b71
+    und t8 vor der Vergabe gegriffen, ohne Treffer; naechste freie g2-b72, Tag t9. Anweisung
+    `tools/chains/entity_g2_b71_remote.md`. Vorbedingung dort: Engine-Commit `f93cfbe4` (native Inferenz des
+    Wert-Blocks), Wheel-Neubau, Gleichheitspruefung der Arena. GEPRUEFT 2026-12-08 auf der Hauptmaschine: Export
+    und `tools/probes/towers_parity.py --leaf eu` eines echten g2-b45-Standes (g2-b45e1s1 Epoche 2, ohne A1)
+    bestehen, n = 120 Zustaende, groesste Abweichung nativ gegen torch 5,7e-05 (Policy-Logits), Wert-Block nativ
+    erkannt (`wert_block=ffn96`). UNGEPRUEFT: A1 auf einem Stand mit Wert-Block.
+    **Zusatzlaeufe der zweiten Maschine (Nutzer-Auftrag dort, NICHT registriert, Angabe des Berichts):**
+    `g2-b45e1sN` (Zwischenstaende in Epoche 1; Epochenstaende ziffernweise gleich g2-b45sN, Minimum liegt nicht
+    innerhalb von Epoche 1) und `g2-b45lr5sN` (Lernrate 5e-05; bester Stand 0,16701 / 0,16600, schlechter als
+    1,5e-05). Sie gehen in keine Arena.
 - **g2-b44, Bauform GEAENDERT vor dem ersten Lauf (Nutzer 2026-12-06: *"Mach eine eigene kleinere lernrate fuer
   b44"*).** Anlass: der Optimierer ist Adam (`train.py:3060`), und in Phase 2 ist der Wert-Verlust der einzige
   Gradient der Basis; ein konstanter Faktor auf diesem Gradienten wird von Adam bis auf eps ausgeglichen
