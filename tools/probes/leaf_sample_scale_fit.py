@@ -25,7 +25,14 @@ Neuberechnung.
     Baumkanten inkl. Teilstufen und Zufallsknoten) und je Knotenart (`node_kind`), jeweils ueber beide
     Haelften, mit Bootstrap-CI der Steigung ueber Quellpartien.
   * Bootstrap: Quellpartie als Block, Ziehungen und Seed wie `tools/round_seam_metric.py`
-    (`bootstrap_index`, 1000 Ziehungen, Seed 20261201).
+    (`bootstrap_index`, 1000 Ziehungen, Seed 20261201). Jeder Fit traegt CI von Steigung UND
+    Achsenabschnitt.
+  * Zweiter Blattwert (`other_side`, PREREG_entity_leaf_value_calibration.md par.6.3): je Runde auf
+    den Blaettern der Fit-Grundmenge mit `other_value_source` "flipped_pass" (geflippter Pass der Suche,
+    `other_value_eu` aus Sicht des Spielers NICHT am Zug): n, Mittel von value_eu - 0,5 und
+    other_value_eu - 0,5, Mittel der Summe value_eu + other_value_eu - 1 mit Bootstrap-CI,
+    Korrelation, OLS u(M* aus Sicht des anderen) auf other_value_eu - 0,5 mit CI beider Koeffizienten.
+    Dateien ohne die Felder laufen weiter; `other_side` ist dann null mit Grund.
 
 Aufruf:
     python -X utf8 -u tools/probes/leaf_sample_scale_fit.py \\
@@ -50,8 +57,8 @@ sys.path.insert(0, str(_ROOT / "engine" / "py"))
 
 from corpus_io import load_records  # noqa: E402
 from corpus_dataset import effective_margin_of_step  # noqa: E402
-from round_seam_metric import (boot_moments, bootstrap_index, ci95, moment_sums,  # noqa: E402
-                               ols_from_moments, utility)
+from round_seam_metric import (boot_moments, bootstrap_index, ci95, mean_from_sums,  # noqa: E402
+                               moment_sums, ols_from_moments, utility)
 
 ROUNDS = (1, 2, 3, 4, 5)
 DEPTH_CLASSES = (("1", 1, 1), ("2", 2, 2), ("3-4", 3, 4), ("5+", 5, 10**9))
@@ -90,14 +97,43 @@ def load_leaves(files):
 
 
 def slope_with_ci(x, y, block, n_blocks, idx):
-    """OLS-Steigung ueber die ganze Menge plus Bootstrap-CI mit Quellpartie als Block."""
+    """OLS-Steigung und Achsenabschnitt ueber die ganze Menge plus Bootstrap-CI beider mit
+    Quellpartie als Block."""
     if x.size < 2:
-        return {"n_leaves": int(x.size), "slope": None, "intercept": None, "slope_ci95": None}
+        return {"n_leaves": int(x.size), "slope": None, "intercept": None, "slope_ci95": None,
+                "intercept_ci95": None}
     m = moment_sums(x, y, block, n_blocks)
     slope, icpt = ols_from_moments(m.sum(axis=1))
-    bs, _ = ols_from_moments(boot_moments(m, idx))
+    bs, bi = ols_from_moments(boot_moments(m, idx))
     return {"n_leaves": int(x.size), "n_source_games": int(np.unique(block).size),
-            "slope": _f(slope), "intercept": _f(icpt), "slope_ci95": ci95(bs)}
+            "slope": _f(slope), "intercept": _f(icpt), "slope_ci95": ci95(bs), "intercept_ci95": ci95(bi)}
+
+
+def mean_with_ci(v, block, n_blocks, idx):
+    """Mittel von v plus Bootstrap-CI mit Quellpartie als Block (Summen je Partie)."""
+    if v.size == 0:
+        return {"mean": None, "ci95": None}
+    m = moment_sums(np.zeros_like(v), v, block, n_blocks)
+    bm = mean_from_sums(boot_moments(m, idx))
+    return {"mean": _f(float(v.mean())), "ci95": ci95(bm)}
+
+
+def other_side_entry(xm, xo, y_other, block, n_blocks, idx):
+    """Zweiter Blattwert (PREREG_entity_leaf_value_calibration.md par.6.3) auf einer Grundmenge:
+    xm = value_eu - 0,5 (Spieler am Zug), xo = other_value_eu - 0,5 (Spieler NICHT am Zug),
+    y_other = u(M*) aus Sicht des Spielers NICHT am Zug."""
+    n = int(xm.size)
+    if n == 0:
+        return {"n_leaves": 0, "no_value_reason": "keine Blaetter mit other_value_source flipped_pass"}
+    corr = None
+    if n >= 3 and np.std(xm) > 0 and np.std(xo) > 0:
+        corr = _f(float(np.corrcoef(xm, xo)[0, 1]))
+    return {"n_leaves": n, "n_source_games": int(np.unique(block).size),
+            "mean_mover_eu_minus_half": _f(float(xm.mean())),
+            "mean_other_eu_minus_half": _f(float(xo.mean())),
+            "mean_sum_minus_one": mean_with_ci(xm + xo, block, n_blocks, idx),
+            "corr_mover_other": corr,
+            "fit_u_mstar_other_on_other_eu": slope_with_ci(xo, y_other, block, n_blocks, idx)}
 
 
 def main() -> int:
@@ -186,6 +222,42 @@ def main() -> int:
         s = keep & (node_kind == k)
         per_kind[k] = slope_with_ci(x_all[s], y_all[s], block[s], n_blocks, idx)
 
+    # Zweiter Blattwert (PREREG_entity_leaf_value_calibration.md par.6.3). Grundmenge je Runde:
+    # Blaetter der Fit-Grundmenge (`keep`) mit other_value_source "flipped_pass" und endlichem
+    # other_value_eu. "one_minus_mover" ist per Konstruktion Nullsumme und nur gezaehlt. M* aus Sicht
+    # des Spielers NICHT am Zug: effective_margin_of_step mit player = 1 - player, direkt gerechnet
+    # (u ist ungerade, u(-x) = -u(x), tools/eu_offline_metric.py `utility`; beim Gleichstand traegt
+    # der Record +-1 nach `winner`, also ist auch dort M*_other = -M* bei winner in {0, 1}).
+    has_other_fields = any("other_value_source" in r for r in recs)
+    source = np.array([str(r.get("other_value_source")) for r in recs])
+    o_eu = np.array([np.nan if r.get("other_value_eu") is None else float(r["other_value_eu"]) for r in recs],
+                    dtype=np.float64)
+    m_star_other = np.array([effective_margin_of_step({**r, "player": 1 - int(r["player"])})
+                             if r.get("completed") is True else np.nan for r in recs], dtype=np.float64)
+    keep2 = keep & (source == "flipped_pass") & np.isfinite(o_eu) & np.isfinite(m_star_other)
+    xo_all = o_eu - 0.5
+    yo_all = utility(np.where(np.isfinite(m_star_other), m_star_other, 0.0))
+    if has_other_fields:
+        other_side = {
+            "source_counts_fit_set": dict(sorted(Counter(source[keep].tolist()).items())),
+            "pooled": other_side_entry(x_all[keep2], xo_all[keep2], yo_all[keep2], block[keep2], n_blocks, idx),
+            "rounds": {f"R{r}": other_side_entry(x_all[keep2 & (rounds == r)], xo_all[keep2 & (rounds == r)],
+                                                 yo_all[keep2 & (rounds == r)], block[keep2 & (rounds == r)],
+                                                 n_blocks, idx)
+                       for r in ROUNDS},
+        }
+        for r in ROUNDS:
+            e = other_side["rounds"][f"R{r}"]
+            if e["n_leaves"]:
+                s = e["mean_sum_minus_one"]
+                f = e["fit_u_mstar_other_on_other_eu"]
+                print(f"    R{r} anderer Spieler: n={e['n_leaves']} Summe-1 {s['mean']} {s['ci95']}  "
+                      f"corr {e['corr_mover_other']}  Steigung {f['slope']} {f['slope_ci95']}", flush=True)
+    else:
+        other_side = {"pooled": None, "rounds": {f"R{r}": None for r in ROUNDS},
+                      "no_value_reason": "Records ohne other_value_source (Blatt-Stichprobe vor dem Zusatzfeld "
+                                         "other_raw_value / other_value_eu gebaut)"}
+
     n_games_src = len(games)
     out = {
         "tool": "tools/probes/leaf_sample_scale_fit.py",
@@ -200,6 +272,9 @@ def main() -> int:
             "factor": "OLS-Steigung u(M*) auf E[u] = value_eu - 0,5 auf Haelfte A, je Runde des Blatts",
             "m_star": "corpus_dataset.effective_margin_of_step, Sicht des Spielers am Zug am Blatt",
             "bootstrap": "1000 Ziehungen ueber Quellpartien, Seed 20261201 (round_seam_metric.bootstrap_index)",
+            "other_side": "Grundmenge Fit-Grundmenge mit other_value_source flipped_pass; Einheit Blatt; "
+                          "mover = value_eu - 0,5, other = other_value_eu - 0,5 (Sicht des Spielers NICHT am "
+                          "Zug), Summe = value_eu + other_value_eu - 1; Fit u(M* aus Sicht des anderen) auf other",
         },
         "counts": {"n_leaves_total": len(recs), "n_leaves_fit_set": int(keep.sum()),
                    "n_source_games": n_games_src,
@@ -208,6 +283,7 @@ def main() -> int:
         "rounds": per_round,
         "by_depth_class": per_depth,
         "by_node_kind": per_kind,
+        "other_side": other_side,
         "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time() - c0, 1),
                      "threads": 1, "s_je_partie": None},
     }

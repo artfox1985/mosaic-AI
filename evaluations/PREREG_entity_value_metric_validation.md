@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: Fit-Basis par.7f (w9 abgebrochen), W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -572,6 +572,9 @@ geplant (Tuerme-Prereg par.13, vom Koordinator berichtet, hier nicht nachgelesen
   Stand stehen; ob w9 mit ihnen noch laeuft, ist offen.
 
 ## par.7f Fit-Basis: eigene Partien von g2-b28 und die Blaetter der Suche (registriert 2026-12-08, VOR Erzeugung und Bau)
+
+**FORTSETZUNG:** Ergebnisse, Lesart und alles Weitere zur Kalibrierung stehen seit 2026-12-08 in
+`PREREG_entity_leaf_value_calibration.md`. Dieser Absatz bleibt als Registrierung von Bauform und Umfang stehen.
 
 Nutzer 2026-12-08, auf die Frage nach der Datenbasis: *"kannst du auf partien von g2-b28 selbst fitten?"*, und auf
 den Hinweis, dass auch eigene Partien nur gespielte Stellungen sind, nicht die Blaetter tief in der Suche: *"dann

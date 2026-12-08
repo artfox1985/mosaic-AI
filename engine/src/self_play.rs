@@ -6193,6 +6193,21 @@ fn leaf_sample_record(
     m.insert("value_eu".into(), json!(sample.value_eu));
     m.insert("value_perspective".into(), json!("player_to_move_at_leaf"));
     m.insert("leaf_value_shaped".into(), json!(sample.leaf_value_shaped));
+    // Zweiter Blattwert (PREREG_entity_leaf_value_calibration.md par.6.3): Sicht
+    // des Spielers, der am Blatt NICHT am Zug ist (`1 - player`), dieselbe Stufe
+    // und Umrechnung wie `raw_value`/`value_eu`. Quelle "flipped_pass" (der beim
+    // Bewerten gelesene geflippte Pass), "one_minus_mover" (Einpass-Suche,
+    // abgeleitet, per Konstruktion Nullsumme) oder "flipped_pass_missing" (null).
+    m.insert("other_raw_value".into(), json!(sample.other_raw_value.map(f64::from)));
+    m.insert("other_value_eu".into(), json!(sample.other_value_eu));
+    m.insert("other_value_perspective".into(), json!("player_not_to_move_at_leaf"));
+    m.insert("other_value_source".into(), json!(sample.other_value_source));
+    m.insert(
+        "other_value_missing_reason".into(),
+        json!((sample.other_value_eu.is_none()).then_some(
+            "no flipped pass stored at this node although the search ran with two passes"
+        )),
+    );
     m.insert("player".into(), json!(sample.leaf_player));
     m.insert("root_player".into(), json!(sample.root_player));
     m.insert("visits".into(), json!(sample.visits));

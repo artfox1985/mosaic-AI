@@ -34,7 +34,7 @@ z rund 2,5). K8a trennt die zwei Staende nicht (0,53 / 0,48 gegen 0,51 / 0,50). 
 **NUTZER-ENTSCHEIDE 2026-12-08 (Nacht):** g2-b45 laeuft auf der URFORM (Klasse `phase2_b45` = g2-b65 plus
 Wert-Block; Tuerme-Prereg par.5c), als naechster Auftrag der zweiten Maschine nach g2-b68 / t7
 (`tools/chains/entity_g2_b45_remote.md`, nur Training und Val-Auswertung). Hilfskopf-Gewichte: gelernt nach
-Kendall (`PREREG_entity_tower_aux_heads.md` par.4). g2-b63 braucht keinen neuen Cache (Tuerme-Prereg par.5c,
+Kendall (`PREREG_entity_aux_heads.md` par.4). g2-b63 braucht keinen neuen Cache (Tuerme-Prereg par.5c,
 "GEPRUEFT 2026-12-08"); seine Rezeptklasse fehlt noch. GEBAUT und am 2026-12-08 in den
 Hauptarbeitsbaum uebernommen: native Inferenz des Wert-Blocks (`engine/src/entity_infer.rs`, Kennung
 `mosaic.value_block`, Fixture `engine/tests/fixtures/towers_value_block_mini.onnx`) und das gemeinsame Cache-Feld
@@ -50,13 +50,16 @@ aber ein Sammel-Faden waere langsamer als fuenf gleichzeitige Partien, par.7).
 
 **RICHTUNGSWECHSEL 2026-12-08 (Nutzer): ALLE TUERME-AESTE ZURUECKGESTELLT, g3 wird mit dem gemeinsamen Netz
 geplant** (Tuerme-Prereg par.13; betrifft g2-b45 / g2-b71 / t8, g2-b44b, g2-b46, g2-b49, g2-b56, g2-b63 / g2-b64,
-Hilfskoepfe g2-b59 bis g2-b61; die Anweisung `tools/chains/entity_g2_b71_remote.md` ist zurueckgezogen). Weiter
+Hilfskoepfe g2-b59 bis g2-b61; die Anweisung `tools/chains/entity_g2_b71_remote.md` ist zurueckgezogen).
+**ABGESCHLOSSEN 2026-12-08:** die Tuerme-Prereg steht auf ENTSCHIEDEN (`PREREG_entity_shared_base_towers.md` par.14,
+Nutzer: *"PREREG_entity_shared_base_towers damit sind wir durch denk ich."*): kein Tuerme-Stand schlaegt g2-b28; die
+zurueckgestellten Aeste bleiben zurueckgestellt, eine Wiederaufnahme braucht Nutzer-Entscheid und neue Prereg. Weiter
 laeuft das Nachtrainieren der Rundenbloecke mit seinen Derivaten am GEMEINSAMEN Netz
-(`PREREG_entity_round_result_heads.md` par.10): g2-b72 weiches Ziel, g2-b73 / g2-b74 Lehrer-Ziel (mu 0,5 / 0,8),
+(`PREREG_entity_round_result_heads.md` par.10): g2-b72 weiches Ziel (VERLIERT, Arena t9: -1,69 Punkte, z -2,41, Seeds uneinig), g2-b73 / g2-b74 Lehrer-Ziel (mu 0,5 / 0,8; g2-b73 OFFEN, Arena t10: +0,40 Punkte, z +0,56),
 g2-b75 bis g2-b77 parametrisch (Export-Umbau gebaut, an g2-b75s1 abgenommen: Paritaet BESTANDEN; g2-b75s1
 liegt auf der Hauptmaschine), je Arena gegen g2-b28. Auftragskette der zweiten Maschine:
 `tools/chains/entity_g2_block_arms_remote.md`. Lehrer g2-b28 und mu 0,5 / 0,8 sind bestaetigt. Dazu seit
-2026-12-08 registriert, gebaut die Schalter `--epoch-snapshots` und `--lr-schedule-start-epoch` (kein Lauf): g2-b81 bis g2-b85 (`PREREG_entity_g2_window.md` par.5b), EIN gemeinsames Netz,
+2026-12-08 registriert, gebaut die Schalter `--epoch-snapshots` und `--lr-schedule-start-epoch`: g2-b81 bis g2-b85 (`PREREG_entity_brier_minimum_teacher.md`; Stand dort par.9: Stufe 1 gelaufen, Staende gewaehlt, g2-b81s1 Epoche 2 und g2-b81s2 Epoche 3, par.6; Nebenarm g2-b86 mit kleiner Lernrate NICHT BESSER, par.7; Stufe 2 laeuft mit Verlust ueber die ganze Lehrer-Verteilung, g2-b82s1_p gestartet, nur Zwischenstand, par.8), EIN gemeinsames Netz,
 dessen Policy bis Epoche 8 weiterlernt, waehrend der Wert-Hauptkopf ab seinem Brier-Minimum (Zwischenstaende je
 Viertel-Epoche) gegen einen Lehrer lernt; danach A1, Arenen t15 / t16 gegen g2-b28, Stauchung bedingt. Der Absatz
 darunter zu g2-b45 ist damit UEBERHOLT, soweit er A1 und Arena t8 ankuendigt.
@@ -86,17 +89,22 @@ par.5c, "GEBAUT 2026-12-07".
 **Freigaben und Verbote (Nutzer, woertlich bzw. aus CLAUDE.md):** kein Push ohne Anweisung; nichts loeschen ohne
 pfadgenaue Freigabe; `.claude/`, `evaluations/arena_trends.csv` und `engine/src/round_transition_deep.rs` tragen
 fremde Aenderungen und werden weder geaendert noch committet; jeder Arm mit 2 Seeds; Kennungen vor der Vergabe
-greppen (naechste freie g2-b86; Arena-Tag t17; Wert-Tausch-Tag w12). *"warte die urform ab, weiches Ziel plus
+greppen (naechste freie g2-b88 (g2-b86 = Stufe 1 mit Lernrate 1,5e-05, `PREREG_entity_brier_minimum_teacher.md` par.7; g2-b87 = Zielquelle d, Lesung BESTAETIGT 2026-12-08, `PREREG_entity_round_result_heads.md` par.11; beide Seeds gebaut 2026-12-08, offline in R2/R3 bester Brier und weniger scharf, R4 nicht besser, Arena t17 steht aus; g2-b82/g2-b83 laufen mit Verlust ueber die ganze Lehrer-Verteilung, `PREREG_entity_brier_minimum_teacher.md` par.8); Arena-Tag t18; Wert-Tausch-Tag w12). *"warte die urform ab, weiches Ziel plus
 parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 
 **Offene Nutzer-Entscheide:** ob die weichen Ziele als geschlossen gelten
-(g2-b57 liegt gegen den Bezug gleicher Lernrate bei +1,98, z +1,9); Verlustgewichte der Hilfskoepfe
-(`PREREG_entity_tower_aux_heads.md` par.4); Lesung und Kopfform der vierten Zielquelle
-(`PREREG_entity_round_result_heads.md` par.4).
+(g2-b57 liegt gegen den Bezug gleicher Lernrate bei +1,98, z +1,9; als Tuerme-Stand mit der Tuerme-Prereg
+abgeschlossen, par.14); Verlustgewichte der Hilfskoepfe: ENTSCHIEDEN 2026-12-08, gelernt nach Kendall
+(`PREREG_entity_aux_heads.md` par.4; die Tuerme-Arme dazu zurueckgestellt, par.6); Kopfform der vierten Zielquelle (Lesung BESTAETIGT 2026-12-08, g2-b87,
+`PREREG_entity_round_result_heads.md` par.11).
 
 **Eine Chronik-Datei (`night_run_*.md`) fuehrt diese Kampagne nicht;** der Verlauf steht in den Preregs.
 
 ### Stand im Einzelnen (Morgen des 2026-12-07)
+
+**Seit 2026-12-08 ABGESCHLOSSEN:** alle Tuerme-Schritte dieses Abschnitts (Schritte 3 bis 7, "Danach, registrierte
+Reihenfolge", g2-b63 / g2-b64, Hilfskoepfe) sind zurueckgestellt (Tuerme-Prereg par.13), die Tuerme-Prereg ist
+ENTSCHIEDEN (par.14). Der Text darunter bleibt als Stand vom 2026-12-07.
 
 - **Gemessen in der Nacht, je gegen g2-b28sN, 80 Bloecke (Tuerme-Prereg par.10):** g2-b55 (parametrischer Kopf plus
   parametrische Bloecke) VERLIERT -3,31 (z -4,71); g2-b57 (weiches Form-Ziel plus weiche Bloecke) VERLIERT -4,97
@@ -156,7 +164,7 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
   - **Schritt 4, g2-b63 / g2-b64 (lambda 1,0): BRAUCHT BAU.** Rezeptklasse fehlt; vor dem Lauf nachlesen, ob lambda
     im Cache-Schluessel steht (Tuerme-Prereg par.5c, "Zusatz zu g2-b44").
   - **Schritt 5, g2-b45; Schritt 6, Hilfskoepfe g2-b59 bis g2-b61; Schritt 7, g2-b49 / g2-b62: BRAUCHEN BAU bzw.
-    NUTZER-ENTSCHEID** (Verlustgewichte, Lesung der vierten Zielquelle; siehe "Offen beim Nutzer").
+    NUTZER-ENTSCHEID** (Verlustgewichte; die Lesung der vierten Zielquelle ist seit 2026-12-08 bestaetigt, g2-b87; siehe "Offen beim Nutzer").
   - **Stand:** Schritt 2 und 3 laufen; alles Weitere braucht Bau oder Nutzer-Entscheid.
 - **g2-b56 ZURUECKGESTELLT (Nutzer 2026-12-07):** der Ast auf 128 kalt macht in der Form keinen Sinn; die zweiteilige
   Logistik kommt mit dem Warmstart-Bau auf der Urform wieder (Tuerme-Prereg par.10).
@@ -177,20 +185,24 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
   ja gemessene werte und keine handgesetzten."* Die Einstufung von g2-b66 als "nur Messinstrument" ist ueberholt
   (par.7c); ob gefittete Faktoren je Runde Teil eines Rezepts werden, ist nicht entschieden, nichts gebaut.
 - **w9 (g2-b28sN roh gegen g2-b78sN) ABGEBROCHEN nach 15 Paaren (Nutzer 2026-12-08), kein Ergebnis.** Stattdessen neue
-  Fit-Basis (`PREREG_entity_value_metric_validation.md` par.7f), beide Stufen in EINEM Lauf je Seed, LAEUFT seit
-  2026-12-08 10:58 im Terminal-Tab (Kette `tools/chains/entity_g2_b28_leaf_sample.ps1`, erst s1, dann s2; Rezept
-  `models/entity_g2_b28_calibration.recipe.json`): Stufe 1 = 1.500 Partien von g2-b28sN in Arena-Form (Dateien
+  Fit-Basis (Bauform `PREREG_entity_value_metric_validation.md` par.7f; Ergebnisse und alles Weitere seit
+  2026-12-08 in der eigenen Prereg `PREREG_entity_leaf_value_calibration.md`), beide Stufen in EINEM Lauf je Seed
+  (Rezept `models/entity_g2_b28_calibration.recipe.json`): Stufe 1 = 1.500 Partien von g2-b28sN in Arena-Form (Dateien
   `selfplay_g2-b28sN-arenaform_*`, KEIN Fenster-Material); Stufe 2 = 2 Suchblaetter je Partie, jedes bis zum
-  Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). Zweiter Chunk (30 Partien, 60 Blaetter) rund 5 min
-  ohne Nebenlast, hochgerechnet gut 4 Stunden je Seed (par.7f). Danach: Fit je Stufe, Vergleich der drei Basen. g2-b78 und w9
+  Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). **Stand 2026-12-08 20:35:** Seed 1 FERTIG
+  (1.500 Partien, 3.000 Blaetter); Seed 2 auf Nutzer-Anweisung ANGEHALTEN bei 38 von 50 Chunks (1.140 Partien, 2.280
+  Blaetter, aus der venv `engine/target/venv_leafsample`, weil ihre Records den zweiten Blattwert tragen); Rest 12 Chunks
+  per Chunk-Seed nachziehbar. Ebenfalls angehalten: Auswertung von g2-b28s1 auf verrauschtem Self-Play der eigenen Linie
+  (`data/selfplay_g1-b58-*`, Frage Spieler gegen Rauschen, Prereg par.6.4), kein Ergebnis. Zwischenstaende par.6.1 bis par.6.4.
+  Danach: Fit je Stufe, Vergleich der drei Basen. g2-b78 und w9
   vergeben; g2-b79 / g2-b80 und w10 / w11 fuer die Folge-Arenen vorgemerkt.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).
 - **Sitzung "Kalibrierungs-Arena g2-b66 (w7)" (Nutzer 2026-12-07):** Bau, Fit, Arenen w7 und w8 erledigt
   (par.7c, par.8.6, par.8.7).
-- **Offen beim Nutzer:** Verlustgewichte der Hilfskoepfe
-  (`PREREG_entity_tower_aux_heads.md` par.4); Lesung der vierten Zielquelle (`PREREG_entity_round_result_heads.md` par.4).
+- **Offen beim Nutzer:** Verlustgewichte der Hilfskoepfe (seit 2026-12-08 ENTSCHIEDEN: Kendall, Tuerme-Arme
+  zurueckgestellt; `PREREG_entity_aux_heads.md` par.4, par.6); vierte Zielquelle: ENTSCHIEDEN 2026-12-08, g2-b87 (`PREREG_entity_round_result_heads.md` par.11).
 - **Danach, registrierte Reihenfolge (Tuerme-Prereg par.10, "REIHENFOLGE"):** Arena A1 gegen ohne A1 (g2-b53 gegen
   g2-b38; t5 FERTIG, A1 traegt), g2-b65 / g2-b44 (Training laeuft;
   danach A1 und Arenen t6 / t7 gegen g2-b28 als g2-b67 / g2-b68, Tuerme-Prereg par.10 "URFORM-STAENDE NACH A1"), Bau g2-b45, dann Hilfskoepfe und g2-b49 / g2-b62.
@@ -254,19 +266,19 @@ wieder eingeholt; gegen g2-b25s1 (nur Wert verschieden) +5,30, z +5,58, Vorsprun
 Seed 1 FERTIG 17:49. **Seed 2 GELAUFEN 2026-12-04 18:18-23:56** (`-Seed 2 -BoardCalls parallel`, tract,
 `MOSAIC_ENTITY_NATIVE=0`, neues Wheel; daneben das g2-b31-Training auf der GPU, Laufzeiten beider GEBREMST), beide
 Arenen samt Kennzahlen als Artefakte da. ERGEBNIS Seed 2: gegen g2-b28s2 +1,89 (z +2,12), gegen g2-b25s2 +6,69 (z +7,64).
-**VERDIKT g2-b30 gepoolt (80 Bloecke je Arena, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Seed 2 und VERDIKT"): GEWINN
+**VERDIKT g2-b30 gepoolt (80 Bloecke je Arena, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Seed 2 und VERDIKT", seit 2026-12-08 `PREREG_entity_g2_actor_critic.md`): GEWINN
 nach der Leseregel**, gegen g2-b28 Margin +1,31 (z +2,25), gegen g2-b25 +6,00 (z +9,27). Gegen g2-b28 knapp und zwischen
 den Seeds ungleich (Seed 1 z +0,98, Vorsprung bis R3; Seed 2 z +2,12, Vorsprung ab R4); gegen g2-b25 in beiden Seeds
 gleich gelagert (R3/R4, aus dem Legen). Die nach Seed 1 erwartete Richtung "Null" ist gepoolt nicht erfuellt.
 **g2-b31 Training beider Seeds FERTIG 2026-12-04 23:25.** Trainings-Val (`epoch_history` der Manifeste, eigener
 Val-Split, je ein Lauf): Brier in jeder Epoche ueber g2-b25 (bestes g2-b31 0,1926 / 0,1927 gegen g2-b25 0,1843 / 0,1840),
 Policy gleich (Epoche 8 je 1,279 gegen 1,277 / 1,278). **ERGEBNIS g2-b31 (2026-12-05, `PREREG_entity_g2_window.md` Absatz
-"g2-b31", ERGEBNIS): keine Lesung erfuellt.** Tessa-Val-Satz, gepaart gegen g2-b25 an derselben Epoche: Brier R3-R5 in
+"g2-b31", ERGEBNIS; seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7): keine Lesung erfuellt.** Tessa-Val-Satz, gepaart gegen g2-b25 an derselben Epoche: Brier R3-R5 in
 allen 8 Epochen und beiden Seeds signifikant schlechter (Epoche 7: R3 -0,0075 / -0,0052, R4 -0,0081 / -0,0070, R5
 -0,0052 / -0,0057); Luecke Val minus Train an Epoche 8 groesser statt kleiner (+0,044 / +0,039 gegen +0,038 / +0,034);
 keine Epoche besteht die Auswahlregel, also KEINE Arena und kein A1. Folge: g2-b35 Phase 2 mit Zeilen-Maske.
 **Rollenbezogene Sonde mit Nutzungskarte GELAUFEN 2026-12-05** (`PREREG_entity_g2_window.md`, Absatz "Rollenbezogene
-Auslastungssonde", ERGEBNIS; 4 Netze): keine Regel trifft zu. Halbe Breite reicht der Policy nicht (Policy-Verlust
+Auslastungssonde", ERGEBNIS; seit 2026-12-08 `PREREG_entity_capacity_probe.md` par.2; 4 Netze): keine Regel trifft zu. Halbe Breite reicht der Policy nicht (Policy-Verlust
 +0,29 bis +0,32 gegen Schwelle 0,005), beim Wert liegt der Schaden bei +0,006 bis +0,008 Brier R3-R5 (Schwelle 0,002);
 die Rollen teilen sich den Rumpf (Jaccard 0,41 bis 0,71) und trennen sich erst in der Fusion (0,16 bis 0,34). Die
 Nutzungskarte besteht ihre eigene Gegenprobe nur in 1 bis 2 von 6 Schichten je Netz, als Zuordnung nicht belastbar.
@@ -282,7 +294,7 @@ die Arena gegen g2-b28sN (Ergebnis unten). **Breiten-Arme gelesen (par.5b):** de
 Folgearme; die Kette kennt `-Arm b40`. Der
 Nutzer hat am 2026-12-04 g2-b35 und die Folgearme zur selbststaendigen Eintaktung freigegeben, Phase 2 mit 8 Epochen
 (`PREREG_entity_shared_base_towers.md` par.5).
-**Richtung (Nutzer-Entscheid):** Nutzer 2026-12-05 abends, auf die Frage nach dem Erzeuger von g3: *"ich wuerd gerne bei den zwei tuermen bleiben. ich denk wir bekommen das soweit hin"*. Die Tuerme bleiben die Bauform, auf die g2 hinarbeitet; Bisher einziger Arena-Befund der Tuerme: g2-b41 verliert gegen g2-b28. Praezisiert am selben Abend (Nutzer, auf die Frage, ob g2-b30 als Messlatte dazugehoert): *"nein ist nicht wirklich relevant. ziel fuer g2 waere es eine konfiguration/ast zu finden der besser ist als g1-b58."* Messlatte der Generation ist damit der Erzeuger g1-b58, nicht g2-b28 oder g2-b30; der Fortschritts-Lauf gegen g1-b58 ist fuer keinen Arm mit fester Laenge gespielt. Eine Erzeuger-Abschaetzung fuer g3 steht noch aus.
+**Richtung (Nutzer-Entscheid):** Nutzer 2026-12-05 abends, auf die Frage nach dem Erzeuger von g3: *"ich wuerd gerne bei den zwei tuermen bleiben. ich denk wir bekommen das soweit hin"*. Die Tuerme bleiben die Bauform, auf die g2 hinarbeitet (UEBERHOLT 2026-12-08: Tuerme-Aeste zurueckgestellt, Tuerme-Prereg ENTSCHIEDEN, `PREREG_entity_shared_base_towers.md` par.13 und par.14; g3 mit dem gemeinsamen Netz); Bisher einziger Arena-Befund der Tuerme: g2-b41 verliert gegen g2-b28. Praezisiert am selben Abend (Nutzer, auf die Frage, ob g2-b30 als Messlatte dazugehoert): *"nein ist nicht wirklich relevant. ziel fuer g2 waere es eine konfiguration/ast zu finden der besser ist als g1-b58."* Messlatte der Generation ist damit der Erzeuger g1-b58, nicht g2-b28 oder g2-b30; der Fortschritts-Lauf gegen g1-b58 ist fuer keinen Arm mit fester Laenge gespielt. Eine Erzeuger-Abschaetzung fuer g3 steht noch aus.
 **Kennzahl-Pruefung des Wert-Turms (registriert 2026-12-05, `PREREG_entity_value_metric_validation.md`):** ob ein Brier-Unterschied im Wert-Turm das Spiel bewegt, war bis W1 nicht gemessen; die Arme des Wert-Programms unterscheiden sich um rund 0,001, der Verfall betraegt 0,01 bis 0,02. Massstab ist die Wert-Tausch-Arena (zwei Staende derselben Basis, nur der Wert-Turm verschieden, Blatt `eu` ohne A1, feste 200 Paare je Seed; Kette `tools/chains/entity_g2_value_swap_arena.ps1`). Paare W1 (g2-b35sN_p2row Epoche 1 gegen 8) und W2 (gegen den Wert-Turm aus Phase 1) sind Pflicht, W3 / W4 danach; Kandidaten K1 bis K8 (Brier, Steigung, U-Brier, Log-Verlust, CRPS, Trennschaerfe, Streuung, Geschwister-Kennzahlen auf der Suche). **W1 ist ENTSCHIEDEN in Richtung des Brier (2026-12-06, par.8.3):** Epoche 8 verliert gegen Epoche 1 desselben Netzes gepoolt mit -16,71 Punkten Margin je Partie (80 Bloecke, 800 Partien, z -29,3; Seed 1 -17,29, Seed 2 -16,12), Siege 138:662; der Verlust sitzt in R2-R4 (Tiling-Punkte, Strafleiste, weniger volle Spalten: rund 0,6 bis 0,8 gegen 1,0 bis 1,1 je Partie). Der Wert-Turm bewegt das Spiel also stark, und ein Brier-Abstand von 0,013 bis 0,022 zeigt in die richtige Richtung; Groessenordnung rund 12 bis 13 Margin-Punkte je 0,01 Brier (HERLEITUNG aus einem Paar). Ob Abstaende von 0,001 sichtbar sind und welche Kennzahl neben dem Brier traegt, ist weiter offen (W2, W3 / W4, Sichtung par.7, K8). **Sichtung gelesen (2026-12-06, par.7):** ueber 176 Staende ordnen in R3 und R4 alle Kennzahlen praktisch wie der Brier (Spearman 0,89 bis 1,00); Abweichungen nur in R1, R2 und R5, vor allem bei Steigung, Breite und Abdeckung, und kein Paar im Bestand, an dem eine Kennzahl dem Brier in R2-R4 deutlich widerspricht. Kein zusaetzliches Arena-Paar; der Brier je Runde bleibt innerhalb derselben Basis die Arbeitskennzahl fuer die Richtung. Reihenfolge jetzt W4 (Aufloesung bei 0,001 bis 0,003) vor W2; warum g2-b41 trotz unauffaelliger Wert-Kennzahlen verliert, beantwortet keine dieser Kennzahlen (Kandidat K8). Nebenbefund: die erste native Tuerme-Arena (Seed 2) war mit 28,2 s je Partie nicht schneller als tract (26,7 s), beide gebremst; Vergleich auf freier Maschine steht aus. **K8a (Zugabweichung) GEBAUT 2026-12-06** (`tools/probes/value_tower_move_divergence.py`, misst ueber die Auswahl-Funktion der Arena mit Spec): je 500 Stellungen ziehen die zwei Wert-Tuerme an W1 an 0,540 / 0,580 (Seed 1 / 2) verschieden, an W4 (Brier-Abstand rund ein Zehntel) an 0,434 / 0,440, Rauschboden der Suche 0,178 / 0,200. K8a laeuft also nicht proportional zum Brier-Abstand; **W4-Arena (2026-12-06, g2-b35 Epoche 1 gegen Grundform g2-b38 Epoche 2):** gepoolt -2,46 Punkte fuer die Grundform (z -3,12, 80 Bloecke), aber Seed 1 -5,40 (z -5,03) und Seed 2 +0,47 (z +0,49); Brier-Abstand (0,001 bis 0,002) und K8a sind in beiden Seeds gleich, unterscheiden die Seeds also nicht. Bei Abstaenden dieser Groesse sagt keine Offline-Kennzahl die Margin eines Netz-Paars voraus, K8a misst Verschiedenheit und taugt nicht als Tor (par.8.4); K8b nicht gebaut. Nutzer-Entscheid 2026-12-06: die Folgearme bleiben auf 128 kalt. **W3-Arena (g2-b38 Epoche 1 gegen Epoche 8):** gepoolt -12,04 Punkte (z -18,1, 80 Bloecke), Seeds einig (-11,09 / -12,99); der Verfall kostet auch auf Breite 128 rund 12 Punkte, die Umrechnung Brier zu Margin ist je Paar verschieden (12 bis 21 Punkte je 0,01), par.8.5. Nutzer 2026-12-06: K8a bleibt Zusatzgroesse, bis sie verifiziert ist (`PREREG_entity_value_metric_validation.md` par.6).
 **EXKLUSIV-REGEL NACHGEMESSEN 2026-12-05 (Nutzer-Auftrag):** dieselben 20 Partien (g2-b28s2 gegen g2-b30s2, Bloecke
 1-2, 14 Threads, parallel) exklusiv und neben sechs `cargo build --release` plus GPU-Training wiederholt, beide Male
@@ -318,13 +330,13 @@ REGISTRIERT 2026-12-04 (Nutzer), nicht gebaut: g2-b11 (Wertkopf 32 statt 64) wec
 Phase 2 auf `g2-b35sN_p1`, kalt, gegen g2-b36 (`PREREG_entity_shared_base_towers.md` par.5b); der Knopf fuer die
 Kopfbreite fehlt in `train.py`. Ebenso registriert, nicht gebaut, beide NACH g2-b35: g2-b12 (g2-b35 ohne
 `points`-Verlust in Phase 1) und g2-b39 (zusaetzlicher `opp_points`-Kopf an der geteilten Basis, nur im Training;
-selber Absatzblock par.5b "Hilfskoepfe an der geteilten Basis"). Der Zeile-1-Kopf der Prereg wird nach der Arena nachgezogen (Index-Generator ist Last). **Rundenkoepfe auf Rundenergebnis (2026-12-06):** eigene Prereg `PREREG_entity_round_result_heads.md` (Arm g2-b62, vierte Zielquelle `d`, Naht-Empfehlung: Rest vom Lehrer am Start der Folgerunde); nichts gebaut. Vorab-Auszaehlung dort par.5: Rundenmargin und Rest sind bis Runde 3 unkorreliert (n = 800 Arena-Partien), R4 gegen R5 negativ. **Hilfskoepfe `points` / `opp_points` (2026-12-06):** eigene Prereg `PREREG_entity_tower_aux_heads.md` (Arme g2-b59 / g2-b60 / g2-b61 ausgehend von g2-b53, zweite Maschine); nichts gelaufen, Verlustgewichte offen. Reihenfolge (Nutzer): erst g2-b44 und g2-b45, dann die Hilfskopf-Arme. **Reihenfolge ab 2026-12-07 (Tuerme-Prereg par.10, Absatz "REIHENFOLGE"):** zweite Maschine g2-b53, Arena A1 gegen ohne A1 (g2-b53 gegen g2-b38), g2-b44, g2-b45; erste Maschine Rest g2-b55 / g2-b57, g2-b54 (freigegeben, Bezug mit gleicher Lernrate, Bloecke mit `-BlockLr 0.00005`), Bau g2-b45, g2-b56 nur, wenn g2-b55 nicht verliert. **ERGEBNIS g2-b55 (2026-12-07, Arena t1):** g2-b51a mit parametrischem Kopf und parametrischen Bloecken VERLIERT gegen g2-b28, gepoolt -3,31 Margin je Partie (SE 0,70, z -4,71, 80 Bloecke; Seed 1 -3,68, Seed 2 -2,94), Rueckstand in Runde 1 und Runde 5, bei vertikalen Punkten und Spezialfeldern (Tuerme-Prereg par.10, "ERGEBNIS g2-b55"). Die Arena trennt Kopfform, Bloecke und Lernrate nicht (g2-b53, g2-b54 fehlen). g2-b56 liegt beim Nutzer zur Streichung. **ERGEBNIS g2-b57 (2026-12-07, Arena t2):** g2-b52 (weiches Form-Ziel) mit weichen Bloecken VERLIERT gegen g2-b28, gepoolt -4,97 (SE 0,71, z -6,97, 80 Bloecke; Seed 1 -5,79, Seed 2 -4,14), Rueckstand in Runde 1 und 2, bei Spezialfeldern und vertikalen Punkten. A1 fuer g2-b53 und g2-b54 ist gelaufen (Paritaet bestanden, offline in Runde 1 und 2 signifikant); ihre Arenen t3 / t4 gegen g2-b28 laufen aus `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1` und sind ueber das Teilartefakt fortsetzbar.
+selber Absatzblock par.5b "Hilfskoepfe an der geteilten Basis"). Der Zeile-1-Kopf der Prereg wird nach der Arena nachgezogen (Index-Generator ist Last). **Rundenkoepfe auf Rundenergebnis (2026-12-06):** eigene Prereg `PREREG_entity_round_result_heads.md` (Arm g2-b62, vierte Zielquelle `d`, Naht-Empfehlung: Rest vom Lehrer am Start der Folgerunde); nichts gebaut. Vorab-Auszaehlung dort par.5: Rundenmargin und Rest sind bis Runde 3 unkorreliert (n = 800 Arena-Partien), R4 gegen R5 negativ. **Hilfskoepfe `points` / `opp_points` (2026-12-06):** eigene Prereg `PREREG_entity_aux_heads.md` (Arme g2-b59 / g2-b60 / g2-b61 ausgehend von g2-b53, zweite Maschine); nichts gelaufen, Verlustgewichte offen. Reihenfolge (Nutzer): erst g2-b44 und g2-b45, dann die Hilfskopf-Arme. (Stand 2026-12-08: Verlustgewichte Kendall, Arme zurueckgestellt, Datei auf die allgemeine Frage umgewidmet; Tuerme-Prereg ENTSCHIEDEN, par.14.) **Reihenfolge ab 2026-12-07 (Tuerme-Prereg par.10, Absatz "REIHENFOLGE"):** zweite Maschine g2-b53, Arena A1 gegen ohne A1 (g2-b53 gegen g2-b38), g2-b44, g2-b45; erste Maschine Rest g2-b55 / g2-b57, g2-b54 (freigegeben, Bezug mit gleicher Lernrate, Bloecke mit `-BlockLr 0.00005`), Bau g2-b45, g2-b56 nur, wenn g2-b55 nicht verliert. **ERGEBNIS g2-b55 (2026-12-07, Arena t1):** g2-b51a mit parametrischem Kopf und parametrischen Bloecken VERLIERT gegen g2-b28, gepoolt -3,31 Margin je Partie (SE 0,70, z -4,71, 80 Bloecke; Seed 1 -3,68, Seed 2 -2,94), Rueckstand in Runde 1 und Runde 5, bei vertikalen Punkten und Spezialfeldern (Tuerme-Prereg par.10, "ERGEBNIS g2-b55"). Die Arena trennt Kopfform, Bloecke und Lernrate nicht (g2-b53, g2-b54 fehlen). g2-b56 liegt beim Nutzer zur Streichung. **ERGEBNIS g2-b57 (2026-12-07, Arena t2):** g2-b52 (weiches Form-Ziel) mit weichen Bloecken VERLIERT gegen g2-b28, gepoolt -4,97 (SE 0,71, z -6,97, 80 Bloecke; Seed 1 -5,79, Seed 2 -4,14), Rueckstand in Runde 1 und 2, bei Spezialfeldern und vertikalen Punkten. A1 fuer g2-b53 und g2-b54 ist gelaufen (Paritaet bestanden, offline in Runde 1 und 2 signifikant); ihre Arenen t3 / t4 gegen g2-b28 laufen aus `tools/chains/entity_g2_a1_arena_b53_b54_queue.ps1` und sind ueber das Teilartefakt fortsetzbar.
 REGISTRIERT 2026-12-04, Code geschrieben, Unit-Tests gruen, auf echten Netzen nicht gelaufen: Nutzungskarte der Breite als Erweiterung der
 rollenbezogenen Sonde (welcher Anteil der Einheiten je Schicht traegt welchen Verbraucher, je Runde und Phase; par.5b
 "Nutzungskarte der Breite", Diagnose ohne Verdikt). GEPLANT danach: rollenbezogene
-Auslastungssonde (par.5b "Rollenbezogene Auslastungssonde", registriert, nicht gebaut).
+Auslastungssonde (par.5b "Rollenbezogene Auslastungssonde", registriert, nicht gebaut; Sonde und Karte seit 2026-12-08 in `PREREG_entity_capacity_probe.md` par.2 und par.3).
 REGISTRIERT, Unit-Tests gruen, Training LAEUFT seit 18:00 (Nutzer 2026-12-04 *"Ja, b31 starten"*: beide Seeds auf der GPU nach gruenen Tests, parallel zur Arena g2-b30 Seed 2): g2-b31 (Wert-Unterstichprobe auf
-Partie-Ebene) (par.5b "g2-b31"). GESTRICHEN (Nutzer
+Partie-Ebene) (par.5b "g2-b31", seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7). GESTRICHEN (Nutzer
 2026-12-04): g2-b32, g2-b33, g2-b34 (zwei ganze Netze; Fehllesung des Koordinators, gemeint war g2-b35). g2-b30 ist nur eine untere Schranke (zusammengesetztes Netz, Lesegrenze dort). Dazu g2-b35 (EIN Netz: geteilte Basis S1 mit `points`,
 Policy-Turm S2, Wert-Turm S3, ohne `opp_points`; eigene Prereg `PREREG_entity_shared_base_towers.md`): registriert, Schnitt entschieden (geteilt ist alles
 vor der Fusion, je Turm eine eigene Fusion), `points` und Policy erreichen S1, der Wert-Turm liest S1 abgeklemmt und wird danach auf der eingefrorenen Basis
@@ -352,7 +364,7 @@ Seeds samt Folgekette durch und abgenommen, g2-b26 ebenso samt Arenen (`PREREG_e
 Arena g2-b25 gegen g2-b01 dort ERLEDIGT (2026-12-04, Artefakte in `evaluations/artifacts`, `PREREG_entity_g2_carrier_mask_arena.md` par.3). Danach: Paket g2-b13 / g2-b14 mit Zwilling
 g2-b29 (Anweisung `tools/chains/entity_g2_package_remote.md`; Wheel, Anker-Invarianz und 920er-Paritaet gruen; b14 auf
 dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen Trainings.
-**Paket g2-b13 / g2-b14 / g2-b29 FERTIG und registriert (2026-12-07, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Paket"):** g2-b13 (Eingangsskalierung) offline neutral, in g2 nicht uebernommen, Standard der g3-Netze (`PREREG_entity_g3_window.md` par.8); g2-b14 (Chip-Gedaechtnis) verliert gegen den Zwilling g2-b29 (Margin -2,07, z -2,63, 80 Bloecke) und wird in g3 als eigener Ast wiederholt.
+**Paket g2-b13 / g2-b14 / g2-b29 FERTIG und registriert (2026-12-07, `PREREG_entity_g2_window.md` par.5b "ERGEBNIS Paket", seit 2026-12-08 `PREREG_entity_g2_input_package.md` par.2):** g2-b13 (Eingangsskalierung) offline neutral, in g2 nicht uebernommen, Standard der g3-Netze (`PREREG_entity_g3_window.md` par.8); g2-b14 (Chip-Gedaechtnis) verliert gegen den Zwilling g2-b29 (Margin -2,07, z -2,63, 80 Bloecke) und wird in g3 als eigener Ast wiederholt.
 
 **Stand 2026-12-03 (Zahlen in den genannten Absaetzen):**
 - g2-b01 beide Seeds: gegen g1-b58 nicht unterlegen, Margin +2,16 (aus fruehgestoppten Toren, nach der Leseregel
@@ -439,7 +451,7 @@ dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen
 1. g2-b25, g2-b26, die 2x2-Diagnose und die Arena g2-b25 gegen g2-b01 ERLEDIGT (par.5b). Erledigte Arme sind in der
    Armtabelle von par.5b durchgestrichen (b01, b10, b19-b22, b25, b26).
 2. (entfaellt, Arena b26 gegen b25 gelaufen)
-3. Nutzer-Entscheide 2026-12-04 (g2 par.5b "Nutzer-Entscheide 2026-12-04"): kein Punkt unter lambda 0,15; Leseregel
+3. Nutzer-Entscheide 2026-12-04 (g2 par.5b "Nutzer-Entscheide 2026-12-04"; seit 2026-12-08 erledigte Punkte in `PREREG_entity_g2_lambda_sweep.md` par.6, offene Nr. 2 und Nr. 5 im g2-Fenster par.8): kein Punkt unter lambda 0,15; Leseregel
    "lambda je Runde" neu gefasst (Differenz der Differenzen, Nachrechnung steht aus); Arm g2-b31 (Wert-Unterstichprobe
    auf Partie-Ebene) registriert, Bau und Lauf freigegeben; keine Diagnose-Arena Epoche gegen Seed; "Beimischung
    noetig" an Epoche 1 nachrechnen (steht aus); pdose auf 4 Epochen gestrichen; die drei Festlegungen der Auswahlregel
@@ -450,7 +462,7 @@ dem Teilfenster mit Chip-Feldern, par.5b). S1-Python-Teil (451) erst nach diesen
    gegen g1-b58 ist fuer g2-b28 und g2-b41 gespielt (beide Fortschritt, g2 par.9). Empfehlungen des Koordinators dazu liegen dem Nutzer vor.
 4. Weitere g2-Arme nur auf Anweisung (Tabelle par.5b); die Tiling-Arme (g2-b16, g2-b23, g2-b24) laufen auf der zweiten
    Maschine (Nutzer 2026-12-04). Hilfskopf-Gewichte der Tuerme (`points`, `opp_points`): selbst eingestellt, zuerst
-   Unsicherheits-Gewichtung, danach Gradientennormen (Nutzer 2026-12-04, `PREREG_entity_shared_base_towers.md` par.5b); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
+   Unsicherheits-Gewichtung, danach Gradientennormen (Nutzer 2026-12-04, `PREREG_entity_shared_base_towers.md` par.5b; Tuerme-Prereg seit 2026-12-08 ENTSCHIEDEN, par.14); S1-P2-Python (config 451) erst nach b13/b14 der zweiten Maschine;
    R3-Wiederaufnahme an b19-b22 steht als g3 par.2 Nr. 1 ("noch in g2").
 5. Bestandsfehler, in der Vorsitzung bemerkt und NICHT behoben (vor dem Melden selbst nachpruefen):
    `tools/booked_paired_ubrier.py:232`, Kommentar `engine/src/lib.rs:2320`, "ein Kern" in `docs/working_rules.md`,
