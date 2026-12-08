@@ -153,13 +153,16 @@ parametrischen Kopf kannst als ast in g3 registrieren"* (erledigt, par.10).
 - **Kalibrierungs-Arena g2-b66 / w7 FERTIG (2026-12-08): die Ueberkonfidenz kostet im Spiel.** g2-b35 `_p2row`
   Epoche 8 je Runde gestaucht gegen roh: gepoolt +3,42 Punkte Margin je Partie (SE 0,80, z +4,29, 80 Bloecke; Seed 1
   +2,83, Seed 2 +4,00), rund ein Fuenftel der 16,71 Punkte aus W1; Runde 1 in beiden Seeds NEGATIV. Skala und
-  Huellen-Gewicht in w7 nicht getrennt (dafuer w8, naechster Punkt); g2-b66 nur Messinstrument; Befund geht an den
-  Nutzer (`PREREG_entity_value_metric_validation.md` par.8.6).
+  Huellen-Gewicht in w7 nicht getrennt (dafuer w8, naechster Punkt); Befund liegt dem Nutzer vor
+  (`PREREG_entity_value_metric_validation.md` par.8.6).
 - **w8 (g2-b69 gegen g2-b70, beide ohne Huelle) FERTIG (2026-12-08): die Skala traegt den Effekt.** Gepoolt +2,43
   Punkte Margin je Partie (SE 0,77, z +3,14, 80 Bloecke; Seed 1 +2,90, Seed 2 +1,96); Differenz zu w7 -0,985 bei
   SE 1,11, innerhalb 2 SE, ein Huellen-Anteil also nicht belegt (aber erst ab rund 2,2 Punkten erkennbar). Runde 1
-  wieder in beiden Seeds negativ. g2-b69 / g2-b70 nur Messinstrument; Quelle `d` ruhte bis zu diesem Ergebnis,
-  Entscheid beim Nutzer (`PREREG_entity_value_metric_validation.md` par.8.7).
+  wieder in beiden Seeds negativ. Quelle `d` ruhte bis zu diesem Ergebnis, Entscheid beim Nutzer
+  (`PREREG_entity_value_metric_validation.md` par.8.7).
+- **Stauchung als Weg OFFEN (Nutzer 2026-12-08):** *"ich hab nicht gesagt dass ich nicht stauchen moechte. das sind
+  ja gemessene werte und keine handgesetzten."* Die Einstufung von g2-b66 als "nur Messinstrument" ist ueberholt
+  (par.7c); ob gefittete Faktoren je Runde Teil eines Rezepts werden, ist nicht entschieden, nichts gebaut.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).

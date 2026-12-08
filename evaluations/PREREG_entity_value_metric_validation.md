@@ -452,6 +452,12 @@ in der Arena): *"Ja, registrieren"*.
   Weg abgelehnt (*"das waer wieder handcrafted. von dem wollen wir ja weg"*, `PREREG_entity_value_target.md`
   par.4j, "Notiert, nicht geplant"); Kalibrierung soll aus dem Training kommen. g2-b66 beantwortet allein, ob
   Ueberkonfidenz im Spiel kostet, und ist kein Kandidat fuer den Spieler.
+  - **UEBERHOLT durch Nutzer-Klarstellung 2026-12-08 (nach w7 und w8):** *"ich hab nicht gesagt dass ich nicht
+    stauchen moechte. das sind ja gemessene werte und keine handgesetzten."* Die Stauchung mit GEFITTETEN Faktoren
+    (Werkzeug `tools/probes/leaf_value_round_scale_fit.py`, Faktoren aus den Val-Dateien des jeweiligen Stands) ist
+    damit als Weg NICHT ausgeschlossen. Die Einstufung "nur Messinstrument" war die Lesung der Sitzungen aus dem
+    Zitat vom 2026-12-01, kein Nutzer-Entscheid ueber gemessene Faktoren. Ob und wie die Stauchung Teil eines
+    Rezepts wird (Fit je Stand, Datenbasis des Fits, Abnahme), ist NICHT entschieden und nichts davon gebaut.
 - **Vorab gesucht (2026-12-07, Subagent ueber 22 Entity-Preregs, STATUS, `docs/`, Knopf-Register, Spec-Felder;
   `archive/history.md` vom Koordinator nachgegriffen):** in der Entity-Reihe gibt es keine Arena, deren Seiten sich
   nur in Skala, Kalibrierung oder Schaerfe des Werts unterscheiden. Geplant und ohne gefundenes Ergebnis: M4
@@ -481,7 +487,8 @@ Ein Wert-Kopf gilt als robust, wenn alle drei Punkte erfuellt sind:
   einen Datei-Bootstrap (bisher nur Punktwerte, Seed-Abstand in R1 bis 0,07 bei g2-b38). Bis dahin ist das Kriterium
   die Linie, an der Aeste gelesen werden, kein Tor.
 - **Stand des Wissens (nicht gemessen):** Punkt 2 soll aus dem TRAINING kommen, nicht aus einer nachtraeglichen
-  Stauchung je Runde (vom Nutzer am 2026-12-01 als handgemacht abgelehnt, siehe par.7c); ob die Ueberkonfidenz im
+  Stauchung je Runde (am 2026-12-01 als handgemacht notiert, am 2026-12-08 vom Nutzer fuer GEMESSENE Faktoren
+  ausdruecklich nicht ausgeschlossen, siehe par.7c); ob die Ueberkonfidenz im
   Spiel ueberhaupt kostet, misst par.7c (ERGEBNIS 2026-12-08: sie kostet, mit und ohne Huelle, par.8.6 / par.8.7).
   Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
   2026-12-07: *"bis dato haben wir auch keinen weg gefunden sie zu beheben"*).
@@ -771,7 +778,7 @@ Worktree, restic-Snapshot ab 23:19, pre-commit-Haken mehrerer Commits); Seed 2 6
   - Eigene Punkte: Tabelle oben. Tiling-Punkte aus dem Log A / B 47,94 / 51,72; 47,45 / 52,00, Kuppel-Boni 5,22 /
     5,92; 5,50 / 5,88.
   - Margin: Tabelle oben.
-- **Folge:** g2-b66 bleibt NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem Nutzer vorgelegt.
+- **Folge:** g2-b66 bleibt NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem Nutzer vorgelegt. UEBERHOLT 2026-12-08: der Nutzer schliesst die Stauchung mit gemessenen Faktoren nicht aus (par.7c, Klarstellung; par.8.7 Folge).
 
 ### par.8.7 ERGEBNIS g2-b69 / g2-b70 / w8, beide Seeds (2026-12-08): auch ohne Huelle kostet die Ueberkonfidenz, die Skala traegt den Effekt
 
@@ -868,5 +875,8 @@ Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als 
 - **Nebenbefund, arena-uebergreifend und NICHT gepaart ausgewertet:** die A-Seiten punkten ohne Huelle niedriger
   (43,63 / 44,44 in w8 gegen 46,09 / 45,59 in w7). Keine Deutung; die absoluten Punkte sind nach par.7c ("Grenze")
   zwischen w7 und w8 nicht vergleichbar.
-- **Folge:** g2-b66, g2-b69 und g2-b70 bleiben NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem
-  Nutzer vorgelegt.
+- **Folge:** dem Nutzer vorgelegt (2026-12-08). Nutzer dazu: *"ich hab nicht gesagt dass ich nicht stauchen
+  moechte. das sind ja gemessene werte und keine handgesetzten."* Die Einstufung "nur Messinstrument" ist damit
+  ueberholt (par.7c, Klarstellung); die Stauchung mit gefitteten Faktoren ist als Weg offen, entschieden oder
+  gebaut ist dazu nichts. g2-b69 / g2-b70 (ohne Huelle) bleiben reine Messseiten, weil sie nicht in der
+  Spiel-Bauform suchen.
