@@ -1,0 +1,68 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Self-Play des gemeinsamen Netzes g2-b28sN als Fit-Basis fuer die Blattwert-Skala je Runde (evaluations/PREREG_entity_value_metric_validation.md par.7f; Nutzer 2026-12-08). KEIN Fenster-Material fuer ein Training. Form wie Klasse policy-nodev aus models/entity_g2_generation_no_deviate.recipe.json (common und env gleich, deviate_prob 0,0), nur Erzeuger und Spec je Klasse: models/alphazero_g2-b28sN_leafeu.onnx (Rundenbloecke, Blatt eu) mit models/g2-b28sN.spec.json (inhaltsgleich zu models/g1-b58.spec.json, per Diff geprueft 2026-12-08). Dateien heissen nach dem Erzeuger: selfplay_g2-b28sN-policy-nodev_*. Je Seed 1.500 Partien = 150 Dateien (so viele wie die bisherige Val-Liste). Seeds 20276000 (s1) und 20276500 (s2), Chunk-Seed = Basis + Chunk-Index, 30 Chunks bei chunk 50; der Bereich 202760xx bis 202765xx kam am 2026-12-08 im Baum nicht vor (grep). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_b28_calibration.recipe.json --class <s1|s2>",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1"
+  },
+  "classes": {
+    "s1": {
+      "description": "g2-b28s1 spielt gegen sich selbst, ohne Weg C. 1.500 Partien.",
+      "version": "g2-b28s1-policy-nodev",
+      "model": "models/alphazero_g2-b28s1_leafeu.onnx",
+      "spec": "models/g2-b28s1.spec.json",
+      "seed": 20276000,
+      "games": 1500,
+      "deviate_prob": 0.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "dome_dice": 0,
+        "aggr_side": 0,
+        "tau_tiebreak_side": 0,
+        "tau_tiebreak_q": 2
+      }
+    },
+    "s2": {
+      "description": "g2-b28s2 spielt gegen sich selbst, ohne Weg C. 1.500 Partien.",
+      "version": "g2-b28s2-policy-nodev",
+      "model": "models/alphazero_g2-b28s2_leafeu.onnx",
+      "spec": "models/g2-b28s2.spec.json",
+      "seed": 20276500,
+      "games": 1500,
+      "deviate_prob": 0.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "dome_dice": 0,
+        "aggr_side": 0,
+        "tau_tiebreak_side": 0,
+        "tau_tiebreak_q": 2
+      }
+    }
+  },
+  "expect_engine_config": {
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true,
+    "single_pass_other_val": true,
+    "r5_net_solver": false,
+    "record_played_action": true
+  }
+}

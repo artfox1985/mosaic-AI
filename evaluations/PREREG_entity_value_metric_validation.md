@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: w9 (par.7e), W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: Fit-Basis par.7f (w9 abgebrochen), W2, K8b. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -564,6 +564,40 @@ geplant (Tuerme-Prereg par.13, vom Koordinator berichtet, hier nicht nachgelesen
   (Klarstellung des Nutzers vom 2026-12-08, par.7c); diese Arena entscheidet das nicht.
 - **Kennungen:** g2-b78 und Tag w9 vor der Vergabe gegriffen (`evaluations/`, `docs/`, `models/`,
   `evaluations/artifacts/`): nur als "naechste freie" genannt, keine Vergabe. Naechste freie danach g2-b79 und w10.
+
+- **w9 ABGEBROCHEN (2026-12-08, 09:47, auf Nutzer-Anweisung):** nach 15 Paaren von Seed 1 (3 Bloecke; Teilartefakt
+  `evaluations/artifacts/value_swap_w9_s1_g2-b28s1_vs_g2-b78s1_s20263101_fixed200.json.partial.json` bleibt
+  liegen, wird nicht ausgewertet). Kein Ergebnis, keine Lesung. Grund: die Fit-Basis (fremde Stellungen aus Tessas
+  Self-Play, par.7f) soll erst ersetzt werden. Die Faktoren von g2-b78 und die Specs bleiben als registrierter
+  Stand stehen; ob w9 mit ihnen noch laeuft, ist offen.
+
+## par.7f Fit-Basis: eigene Partien von g2-b28 und die Blaetter der Suche (registriert 2026-12-08, VOR Erzeugung und Bau)
+
+Nutzer 2026-12-08, auf die Frage nach der Datenbasis: *"kannst du auf partien von g2-b28 selbst fitten?"*, und auf
+den Hinweis, dass auch eigene Partien nur gespielte Stellungen sind, nicht die Blaetter tief in der Suche: *"dann
+brich die arena ab, mach die self plays und bau was du brauchst fuer die tiefen blaetter der suche"*.
+
+- **Zwei Maengel der bisherigen Basis (par.7c, par.7e):** (1) die Val-Dateien sind Tessas Self-Play, also Stellungen
+  eines anderen Spielers; (2) auch eigene Partien enthalten nur Stellungen der gespielten Linie, die Suche bewertet
+  aber Blaetter unterhalb der Wurzel.
+- **Stufe 1, eigene Partien (GEPLANT, kein Bau noetig):** Self-Play von g2-b28s1 und g2-b28s2 gegen sich selbst,
+  Rezept `models/entity_g2_b28_calibration.recipe.json`, Klassen `s1` / `s2`: je 1.500 Partien = 150 Dateien, @400,
+  10 Threads, native Inferenz, Spec `models/g2-b28sN.spec.json`, Form wie Klasse policy-nodev des g2-Sockels
+  (`models/entity_g2_generation_no_deviate.recipe.json`: gleiche Felder `common` und `env`, ohne Weg C). Dateien
+  `data/selfplay_g2-b28sN-policy-nodev_*`. KEIN Fenster-Material. Hinweis zur Form: das Self-Play zieht mit den
+  Vielfalts-Knoepfen des Sockels (`start_slot_random_p` 0,15, `return_order_random_p` 0,81, `tie_mirror_p` 0,5), es
+  ist also nicht zugleich die Arena-Form.
+  - Fit darauf wie par.7c / par.7e (Dump, Datei-Split gerade / ungerade, OLS je Runde), je Seed auf den EIGENEN
+    Partien des Seeds. Berichtet wird neben den Faktoren der Vergleich mit den Faktoren aus Tessas Stellungen
+    (par.7e) und die Steigung auf der Pruefhaelfte vor und nach der Korrektur.
+- **Stufe 2, Blaetter der Suche (ENTWURF, nichts gebaut; Kartierung des Codes laeuft):** eine Stichprobe von
+  Zustaenden, die die Suche unterhalb der Wurzel mit dem Netz bewertet, samt Tiefe, Runde und Netzwert; zu jedem
+  Blatt ein Ausgang durch Weiterspielen vom Blatt-Zustand aus mit demselben Netz. Bauform, Schalter (Default aus,
+  Bestand bitgleich), Stichprobenregel und Leseregel werden hier VOR dem Bau nachgetragen.
+- **Kennungen:** Self-Play-Dateien heissen nach dem Erzeuger und brauchen keine eigene Kennung. Fuer die Seiten
+  spaeterer Arenen sind g2-b79 (Faktoren aus eigenen Partien) und g2-b80 (Faktoren aus Suchblaettern) sowie die
+  Tags w10 / w11 vorgemerkt (gegriffen 2026-12-08, ohne Treffer); vergeben werden sie erst mit der Registrierung
+  der jeweiligen Arena.
 
 ## par.8 Ergebnisse
 
