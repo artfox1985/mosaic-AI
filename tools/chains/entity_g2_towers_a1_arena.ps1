@@ -21,9 +21,9 @@
 # Auswertung: python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^t[0-9]+$')][string]$Tag,
-    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12](_ep[0-9]+)?$')][string]$A,
-    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[12](_ep[0-9]+)?$')][string]$B,
-    [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[123](_ep[0-9]+)?$')][string]$A,
+    [Parameter(Mandatory = $true)][ValidatePattern('^g2-b[0-9]+s[123](_ep[0-9]+)?$')][string]$B,
+    [Parameter(Mandatory = $true)][ValidateSet(1, 2, 3)][int]$Seed,
     [ValidateSet("A", "B")][string]$NoBlocksSide,
     [ValidateSet("native", "tract")][string]$Inference = "native",
     [int]$Threads = 14,
@@ -48,7 +48,7 @@ foreach ($v in @($A, $B)) {
     $onnx = "models/alphazero_$($v)_leafeu.onnx"
     $parity = "evaluations/artifacts/towers_parity_$($v)_leafeu.json"
     $noBlocks = ($v -eq $noBlocksName)
-    if (-not $noBlocks -and -not ($v -match "s[12]$")) { throw "$v traegt ein Epochen-Suffix; das geht nur fuer die Seite -NoBlocksSide" }
+    if (-not $noBlocks -and -not ($v -match "s[123]$")) { throw "$v traegt ein Epochen-Suffix; das geht nur fuer die Seite -NoBlocksSide" }
     # Gegner kann das gemeinsame Netz sein (par.10: g2-b28sN, g2-b25 Epoche 2 plus A1): kein Tuerme-Export, also keine
     # Quellen-Datei; seine native Paritaet liegt als entity_native_margin_parity_<Version>.json (Werkzeug der g1-Linie).
     $singleParity = "evaluations/artifacts/entity_native_margin_parity_$($v).json"

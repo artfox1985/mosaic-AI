@@ -279,6 +279,9 @@ Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
   Epochenstand der Stufe 2, Export, Paritaet, Spec; UNGELAUFEN), Arenen t15 / t16. Vorbedingung drueben: der Klon
   enthaelt `01c7e0b5`, das Wheel bleibt `f93cfbe4` (ob Training, A1 und Paritaet des neuen Git-Stands mit diesem
   Wheel laufen, ist UNGEPRUEFT). Festlegungen des Koordinators dazu, VOR dem Lauf, Widerspruch des Nutzers moeglich:
+  - **WIDERSPROCHEN (Nutzer 2026-12-08: *"machen wir auch nicht"*): g2-b82s1_p laeuft NICHT von vorn.** Die
+    Anweisung `tools/chains/entity_g2_stage2_stage3_remote.md` ist angehalten; wie Seed 1 der Stufe 2 weitergeht,
+    ist beim Nutzer offen. Der folgende Punkt ist die ueberholte Festlegung.
   - **g2-b82s1_p laeuft drueben von vorn** (par.5 (b): "ein abgebrochener Stufe-2-Lauf startet von vorn"); der
     abgebrochene Lauf der Hauptmaschine (4 Epochen) wird damit nicht fortgesetzt und nicht ausgewertet. Seine Dateien
     bleiben liegen, bis der Nutzer sie pfadgenau zum Loeschen freigibt; vor dem Holen der neuen Staende gleichen

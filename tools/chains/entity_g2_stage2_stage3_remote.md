@@ -7,6 +7,11 @@ par.6 Standwahl Stufe 1, par.8 Verlust ueber die ganze Lehrer-Verteilung, par.9 
 Verlagerung). Laeuft NACH der Arena t17 (`tools/chains/entity_g2_b87_arena_remote.md`). Danach folgt
 `tools/chains/entity_g2_b07_remote.md`.
 
+**ANGEHALTEN (2026-12-08): diese Anweisung NICHT starten.** Der Nutzer hat entschieden, dass g2-b82s1 NICHT von vorn
+laeuft (*"machen wir auch nicht"*); die Abschnitte zu Seed 1 sind damit ueberholt. Wie Seed 1 weitergeht (Fortsetzen
+nach dem Resume-Bau in `train.py` oder gar nicht), ist beim Nutzer offen. Vorrang auf der zweiten Maschine hat
+`tools/chains/entity_g2_b87_seed3_remote.md`.
+
 **Diese Anweisung aus der Freigabe der Hauptmaschine lesen** (`\\HAUPTMASCHINE\mosaic-AI`, echter Name beim Nutzer).
 Die Freigabe wird NUR gelesen; gerechnet und geschrieben wird ausschliesslich im lokalen Klon. Kein Commit, kein
 Push, kein Bau am Wheel. `player_profiles.json` nie anfassen. Bei jedem Abbruch: Meldung woertlich festhalten, nicht

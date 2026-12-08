@@ -13,7 +13,7 @@
 #   & .\tools\chains\entity_g2_b87.ps1 -Seed 1
 # -DryRun prueft die Vorbedingungen und druckt nur die Befehle.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
+    [Parameter(Mandatory = $true)][ValidateSet(1, 2, 3)][int]$Seed,
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$DryRun

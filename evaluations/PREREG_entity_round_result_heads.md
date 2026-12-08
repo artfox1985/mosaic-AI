@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): keines traegt; g2-b72 und g2-b76 VERLIEREN (z -2,41 / -2,11), g2-b73, g2-b74, g2-b75 OFFEN (z +0,56 / -0,85 / -1,79), g2-b77 ohne Lauf geschlossen. Offen nur noch Zielquelle d, g2-b87: Arena t17 und Zugvergleich K8a stehen aus (par.11). -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt in Arena t17: +1,34 Punkte (z 2,39), aber Seed 1 +0,13, Seed 2 +2,55 (par.11). Dritter Seed registriert, nichts gelaufen (Arena t18); traegt g2-b87 gepoolt ueber drei Seeds, wird es die neue Blockform (par.12). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -82,7 +82,7 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
   Runde-5-Wert, und so fort.
 - **Die Naht liegt damit im ZIEL, nicht im Spiel:** kein neuer Blattwert, keine Faltung in der Suche.
 
-## par.4 Vierte Zielquelle `d`: die Rundenverteilung des Blocks (g2-b87, registriert in par.11, nicht gebaut)
+## par.4 Vierte Zielquelle `d`: die Rundenverteilung des Blocks (g2-b87, registriert, gebaut und gemessen in par.11)
 
 - **Nutzer (2026-12-06, nach der Erklaerung der Quellen `a` bis `c`):** *"und eine vierte quelle waere sozusagen
   der rundenmargin aus den rundenbloecken. wobei der rundenmargin dann aller voraussicht nach ein weiches ziel oder
@@ -368,7 +368,8 @@ Partie B minus A, SE und z auf Block-Ebene.
     je Runde gegen g2-b28) fuer g2-b74 bis g2-b76 nicht gelesen.
   - **BILANZ des Programms vor t17:** sechs Varianten registriert, fuenf gelaufen: zwei verlieren (g2-b72, g2-b76),
     drei offen (g2-b73 +0,40, g2-b74 -0,51, g2-b75 -1,05), keine traegt; g2-b77 geschlossen. Keine Grundform fuer
-    Kombinationen. Offen ist nur noch g2-b87 / t17 (par.11).
+    Kombinationen. Offen war nur noch g2-b87 / t17; NACHTRAG: t17 ist gelaufen, g2-b87 TRAEGT gepoolt (+1,34,
+    z 2,39), getragen von Seed 2 allein (par.11).
 - **g2-b77 / t14: GESCHLOSSEN OHNE LAUF (Nutzer 2026-12-08: *"Ja, g2-b77 schließen"*).** Nichts gebaut, nichts
   gelaufen. Grund: beide Bausteine der Kombination sind negativ. g2-b72 (weiches Ziel) VERLIERT (t9, oben); g2-b75
   (`logistic`) steht in t12 bei gepoolt -1,05 Punkten (SE 0,58, z -1,79, 80 Bloecke; beim Entscheid nur laut
@@ -506,6 +507,101 @@ Lesung: *"ja die lesung stimmt, registriere d als b87"*.
   `tools/chains/entity_g2_b65_remote.md:122-123`, `entity_g2_b68_remote.md:73-74`; t8 wurde laut Verbindungssitzung
   vor der Sonde abgebrochen, nicht nachgeprueft), dort mit 14 Threads, so auch hier; mit einem gemeinsamen Netz auf
   BEIDEN Seiten noch nicht (ungeprueft).
+- **ERGEBNIS g2-b87 / Arena t17 (2026-12-08, zweite Maschine; vom Koordinator nachgerechnet mit
+  `python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87` auf den hierher geholten Artefakten
+  `evaluations/artifacts/towers_a1_t17_s{1,2}_*`): TRAEGT nach der registrierten Regel, aber nur ueber Seed 2.**
+  Grundmenge je Seed 400 Partien (200 Paare, 40 Bloecke zu 5 Paaren), Einheit Punkte Margin B minus A je Partie.
+  Gepoolt (80 Bloecke) **+1,34 (SE 0,56, z 2,39)**; s1 +0,13 (SE 0,83, z 0,16), s2 +2,55 (SE 0,71, z 3,58). Die
+  Seeds liegen 2,42 Punkte auseinander (SE der Differenz 1,09, z 2,2; Herleitung des Koordinators aus den beiden
+  Seed-Werten, nicht gepaart): das gepoolte Ergebnis ist das Mittel aus einem Null-Seed und einem starken Seed.
+  - **Je Runde s1 / s2:** R1 +0,30 (z 2,14) / +0,16 (z 1,14), R2 +0,52 (z 1,69) / +2,27 (z 8,42), R3 +0,53
+    (z 1,62) / +0,05, R4 -0,21 / +0,18, R5 -0,70 (z -1,23) / -0,51 (z -0,98). Der Gewinn von Seed 2 sitzt fast
+    ganz in Runde 2.
+  - **Pflicht-Lesepunkt Runde 1:** in beiden Seeds positiv (+0,30 / +0,16), gegen -0,19 / -0,20 bei g2-b73 (t10)
+    und -0,53 / -0,55 bei g2-b72 (t9); einzeln signifikant nur in Seed 1. Nebeneinander zweier Arenen, nicht
+    gepaart.
+  - **Pflicht-Lesepunkt Naht R4 / R5:** R4 ohne Richtung (-0,21 / +0,18), R5 in beiden Seeds negativ (-0,70 /
+    -0,51), keine der beiden Runden einzeln signifikant. In R5 spielt auf beiden Seiten der Hauptkopf, K8a zeigt
+    dort auf gleichen Stellungen 0 abweichende Zuege (unten); der R5-Rueckstand kann also nur aus den Stellungen
+    kommen, mit denen g2-b87 in die Runde geht (Herleitung, nicht gemessen). Das Offline-Warnzeichen (R4-Brier
+    nicht besser) findet in der Arena keine signifikante Entsprechung, ist aber nicht ausgeraeumt.
+  - **Posten:** s1 Spezialpunkte -0,62 (z -3,39), vertikal -0,59; s2 horizontal +1,49 (z 4,23), vertikal +0,76
+    (z 1,82).
+  - **Standard-Kennzahlen, je Seed A / B (s1 und s2):** eigene Punkte 57,63 / 57,77 und 55,87 / 58,42; volle
+    Spalten 1,03 / 0,90 und 1,05 / 0,97; Spalten >= 4 2,38 / 2,29 und 2,29 / 2,35; Spalten >= 3 3,28 / 3,31 und
+    3,35 / 3,37; Zeilenfuellung (Summe) 18,23 / 18,16 und 18,02 / 18,23; Spezialfelder 1,53 / 1,33 und 1,41 /
+    1,40; Strafleiste gesamt 9,37 / 8,98 und 9,05 / 9,10; Plattenpunkte A minus B +0,30 [-0,36; 0,96] und -0,39
+    [-1,06; 0,29]. Volle Spalten liegen in beiden Seeds UNTER g2-b28, der Gewinn von Seed 2 kommt aus den Zeilen.
+    Plattenpunkte je Kriterium nicht gelesen (`towers_a1_t17_s{1,2}_plate_points.json`).
+  - **Laufzeit:** 2.287,0 / 2.330,0 s, 5,72 / 5,83 s je Partie, 14 Threads (Nebenlast laut Bericht der zweiten
+    Maschine keine, nicht nachgeprueft).
+- **ERGEBNIS ZUGVERGLEICH K8a zu t17 (2026-12-08, vom Koordinator an den Artefakten
+  `evaluations/artifacts/value_move_divergence_t17_s{1,2}.json` gelesen):** je Seed 500 Drafting-Stellungen (100 je
+  Runde), Einheit Anteil der Stellungen mit verschiedenem gewaehltem Zug, in Klammern Standardfehler.
+
+  | | s1 A gegen B | s1 A gegen A | s2 A gegen B | s2 A gegen A |
+  |---|---|---|---|---|
+  | R1 | 0,280 (0,045) | 0,270 (0,045) | 0,390 (0,049) | 0,160 (0,037) |
+  | R2 | 0,360 (0,048) | 0,290 (0,046) | 0,330 (0,047) | 0,240 (0,043) |
+  | R3 | 0,220 (0,042) | 0,220 (0,042) | 0,230 (0,042) | 0,210 (0,041) |
+  | R4 | 0,280 (0,045) | 0,120 (0,033) | 0,230 (0,042) | 0,150 (0,036) |
+  | R5 | 0,000 | 0,100 (0,030) | 0,000 | 0,080 (0,027) |
+  | gesamt | 0,228 (0,019) | 0,200 (0,018) | 0,236 (0,019) | 0,168 (0,017) |
+
+  Betragsdifferenz des Wurzelwerts gesamt A-B 0,0190 / 0,0219 gegen A-A 0,0064 / 0,0068 (rund dreifach). Lesung
+  nach der Festlegung oben: A gegen B liegt in beiden Seeds UEBER A gegen A, in Seed 1 aber nur um 0,028 bei
+  Standardfehlern von je 0,019 (nicht vom Rauschboden zu trennen), in Seed 2 um 0,068. Der Fall "nicht ueber dem
+  Rauschboden" liegt also nicht vor, und die Arena ist auch nicht offen. Das Muster passt zur Arena: in Seed 2, der
+  den Gewinn traegt, waehlt g2-b87 klar haeufiger andere Zuege (am staerksten R1), in Seed 1 kaum. Die Wurzelwerte
+  verschieben sich in beiden Seeds gleich stark; nur in Seed 2 kippt das oft genug den Zug. R5: 0 abweichende Zuege
+  bei gleichem Such-Seed, also derselbe Hauptkopf auf beiden Seiten, wie gebaut. Laufzeit 577,8 / 580,7 s, 1,16 s
+  je Stellung, 14 Threads; das Artefakt traegt `gebremst: true` bei `nebenlast` "keine, zweite Maschine": das
+  Feld wird aus JEDEM nichtleeren Text gesetzt (`tools/probes/value_tower_move_divergence.py:570`), es ist hier also
+  kein Beleg fuer Nebenlast.
+- **VERDIKT UND GRENZE (Koordinator):** nach der vor dem Lauf registrierten Metrik TRAEGT g2-b87 (z 2,39), als
+  erstes Derivat des Programms. Belastbar ist das nur eingeschraenkt: ein Seed traegt allein, der andere ist null,
+  und z 2,39 liegt knapp ueber der Schwelle. Ob der Seed-Unterschied am Arm oder am Seed des Grundnetzes liegt, ist
+  aus zwei Seeds nicht zu trennen. FOLGE: dritter Seed, registriert in par.12 (Nutzer 2026-12-08).
 - **Kennungen:** g2-b87 und t17 am 2026-12-08 gegriffen (`evaluations/`, `docs/`, `tools/`, `models/`), Treffer nur
-  der Vermerk "naechste freie" in STATUS. Naechste freie danach: g2-b88, t18.
+  der Vermerk "naechste freie" in STATUS. Naechste freie danach: g2-b88, t18 (t18 seit par.12 vergeben).
 - **Runde 1 von g2-b73 / g2-b74 im Detail:** macht die Kalibrierungs-Sitzung nach ihrem Lauf; Ergebnis hierher.
+
+## par.12 Dritter Seed fuer g2-b87 (registriert 2026-12-08, VOR Bau und Lauf)
+
+Nutzer 2026-12-08 auf das Ergebnis von t17: *"wenn b87 in seed 3 gepoolt traegt wird das die neue form fuer die
+rundenbloecke. die frage ist gegen wenn b87s3 spielt. b28s1 oder s2?"*; auf den Vorschlag des Koordinators
+(g2-b25s3, g2-b28s3, g2-b87s3, Arena t18): *"ja mach das."*
+
+- **Warum ein eigener Gegner:** der Seed von g2-b87sN haengt an drei Stellen an Seed N: Rumpf `g2-b25sN_p_ep2`,
+  Lehrer `g2-b28sN`, Spec von g2-b28sN (`tools/chains/entity_g2_b87.ps1:32-40`). Das Block-Training selbst bekommt
+  keinen `--seed` (Kopfkommentar der Kette, Zeile 3). Ein "dritter Seed" auf dem Rumpf von Seed 1 oder 2 waere
+  deshalb keiner; gegen g2-b28s1 oder g2-b28s2 zu spielen vermischte Rumpf-Seed und Blockform.
+- **Bau, drei Schritte, alle NEU, nichts davon gelaufen:**
+  1. `g2-b25s3_p`: derselbe Aufruf wie Seed 1 und 2, nur `--seed 3` und Name
+     (`python -X utf8 -u train.py --recipe models/entity_g2_b25.recipe.json --class base --name g2-b25s3_p --seed 3`,
+     Vorbild `tools/chains/entity_g2_b25_remote.md` Abschnitt 2), volle 8 Epochen wie die anderen Seeds; gebraucht
+     wird der Stand der Epoche 2. Gemessene Laufzeit der Seeds 1 / 2: 2.607,6 / 4.069,8 s Wanduhr, 16 Threads
+     (`models/manifest_train_g2-b25s{1,2}_p_*.json`, Feld `laufzeit`; welche Nebenlast damals lief, nicht nachgelesen).
+  2. `g2-b28s3`: A1 auf `g2-b25s3_p_ep2`, Export `eu`, Paritaet, ueber
+     `tools/chains/entity_g2_b28_remote.ps1 -Seed 3 -NoArena -NoOffline` (Schalter `-NoOffline` 2026-12-08 ergaenzt:
+     der Offline-Vergleich der Kette braucht ein g2-b01s3, das es nicht gibt). Spec = Kopie von
+     `models/g2-b25s1.spec.json` (byte-gleich mit der von Seed 2 und mit `g2-b28s1.spec.json`, per `diff` geprueft).
+  3. `g2-b87s3`: `tools/chains/entity_g2_b87.ps1 -Seed 3` (Stufe 1 und 2 wie Seed 1 und 2, b = 30, mu 0).
+  Festgelegt bleibt Epoche 2 als Rumpfstand, OHNE Blick auf die `epoch_history` von Seed 3 (so sind Seed 1 und 2
+  gebaut, `entity_g2_b28_remote.ps1`, Parameter `-Epoch` Standard 2).
+- **Arena t18:** Seite A = g2-b28s3, Seite B = g2-b87s3, 200 Paare fester Laenge @400, Blockgroesse 5, nativ, 14
+  Threads, `sequential`, Arena-Seed 20263101 (`tools/chains/entity_g2_towers_a1_arena.ps1`, Seed-Pruefung auf 3
+  erweitert). Danach der Zugvergleich K8a wie in par.11 (Artefakt `value_move_divergence_t18_s3.json`).
+- **Entscheidungsmetrik (vor dem Lauf, Nutzer-Regel):** Margin B minus A gepoolt ueber ALLE DREI Seeds, 120 Bloecke
+  (t17 Seed 1 und 2, t18 Seed 3), `python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87 --extra
+  t18:3`. z >= 2: g2-b87 wird die neue Form der Rundenbloecke. Sonst: kein Formwechsel aus dieser Messung; was dann
+  folgt, ist nicht registriert (Nutzer-Entscheid).
+- **Wie hoch die Latte liegt (Herleitung des Koordinators aus t17, unter der Annahme gleicher Block-Streuung in
+  Seed 3; keine Messung):** die 80 Bloecke aus t17 tragen bereits +1,34 bei SE 0,56. Mit 120 Bloecken faellt der
+  Standardfehler auf rund 0,46; z >= 2 verlangt dann ein gepooltes Mittel von rund +0,91, und das ist schon
+  erreicht, wenn Seed 3 allein bei rund +0,1 Punkten liegt. Ein Seed 3 OHNE Effekt besteht die Regel also knapp;
+  nur ein klar negativer Seed 3 kippt sie. Pflicht-Lesepunkte deshalb zusaetzlich, ohne eigenes Verdikt: Margin
+  und z von Seed 3 ALLEIN, Runde 1, Runde 2 (traegt Seed 2), Naht R4 / R5, volle Spalten gegen g2-b28s3.
+- **Kennungen:** t18, g2-b25s3, g2-b28s3, g2-b87s3 am 2026-12-08 gegriffen (`evaluations/`, `docs/`, `tools/`,
+  `models/`): keine Treffer ausser dem Vermerk "naechste freie". Naechste freie danach: g2-b88, t19.
+- **Auftrag:** `tools/chains/entity_g2_b87_seed3_remote.md` (zweite Maschine).
