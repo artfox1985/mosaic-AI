@@ -28,7 +28,13 @@ Grundnetz g2-b25s3, Bestandsform g2-b28s3, neue Form g2-b87s3, dann Arena g2-b28
    git rev-parse --short HEAD
    ```
 
-   Erwartet `be26f1c`. Die drei lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
+   Erwartet `be26f1c`. Bricht das Vorspulen mit `untracked working tree files would be overwritten` ab: fuer jede
+   genannte Datei `git hash-object <pfad>` gegen `git rev-parse be26f1cb:<pfad>` vergleichen. Bytegleiche nach
+   Nutzer-Freigabe entfernen (wie beim letzten Vorspulen). `tools/chains/entity_g2_stage3_a1.ps1` ist dabei
+   erwartet NICHT bytegleich: sie traegt die Korrektur aus `entity_g2_stage2_stage3_remote.md` Abschnitt 6a und
+   wird nach Stufe 3 nicht mehr gebraucht; nach Nutzer-Freigabe in `entity_g2_stage3_a1.ps1.korrektur6a`
+   umbenennen (nicht loeschen), dann erneut vorspulen. `tools/probes/round_block_probe.py` (ebenfalls aus 6a,
+   lokal geaendert) blockiert nicht, `be26f1cb` aendert sie nicht; sie bleibt lokal geaendert stehen. Die drei lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
    `models/entity_g2_generation.recipe.json`, `tools/checkpoint_val_eval.py`) beruehrt der Bereich
    `0946d3cb..be26f1cb` nicht; sie bleiben stehen. Scheitert das Vorspulen: nichts zuruecksetzen, nichts stashen,
    anhalten, melden. Wheel bleibt `f93cfbe4`, NICHT neu bauen. Der Engine-Code im Bereich betrifft nur die
@@ -132,6 +138,7 @@ Zurueck an die Hauptmaschine (nur auf Nutzer-Anweisung, nur lesend geholt): der 
 ## 8. Danach
 
 Reihenfolge auf dieser Maschine (Nutzer 2026-12-08): erst `tools/chains/entity_g2_stage2_stage3_remote.md`, dann
-`tools/chains/entity_g2_b07_remote.md`, DANACH dieser Auftrag (beginnend mit dem Vorspulen aus Abschnitt 2.1).
+`tools/chains/entity_g2_b07_remote.md`, dann der Rest von Stufe 3 (`entity_g2_stage2_stage3_remote.md` Abschnitt
+6a), DANACH dieser Auftrag (beginnend mit dem Vorspulen aus Abschnitt 2.1).
 Nach dem Bericht dieses Auftrags: STOPP. Hinweis: die Kette `entity_g2_b87.ps1` lief auf dieser Maschine noch nie
 (Seed 1 und 2 entstanden auf der Hauptmaschine); erst `-DryRun`, dann der Lauf.

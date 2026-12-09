@@ -1001,15 +1001,53 @@ class LrScheduleStartEpoch(unittest.TestCase):
         self.assertIsNone(e(0, "cosine", None, 15, True))
         self.assertIsNone(e(2, "cosine", 8, 6, False))
         self.assertIsNone(e(2, "cosine", 8, 5, False))
+        self.assertIsNone(e(2, "cosine", 8, 6, True))             # mit --resume: seit 2026-12-09 erlaubt
+        self.assertIsNotNone(e(2, "cosine", 8, 7, True))          # die uebrigen Schranken gelten weiter
         for args in ((-1, "cosine", 8, 6, False),                 # K < 0
                      (2, "none", 8, 6, False), (2, "plateau", 8, 6, False),
                      (2, "cosine", None, 6, False),               # Horizont nicht ausdruecklich
                      (2, "cosine", 8, 7, False),                  # K + epochs > T_max
-                     (2, "cosine", 8, 6, True),                   # mit --resume
                      (True, "cosine", 8, 6, False), (1.5, "cosine", 8, 6, False)):
             msg = e(*args)
             self.assertIsNotNone(msg, args)
             self.assertIn("--lr-schedule-start-epoch", msg, args)
+
+    def test_resume_continues_offset_plan(self):
+        """K = 2, T_max = 8: nach 3 Epochen unterbrochen, Optimierer- und Scheduler-Zustand
+        gespeichert, mit demselben K neu gebaut und geladen (Reihenfolge wie in train():
+        erst bauen, dann optimizer.load_state_dict, dann lr_scheduler.load_state_dict). Die
+        restlichen 3 Epochen haben dieselben Lernraten wie der ununterbrochene versetzte Lauf."""
+        import copy
+        import train
+
+        def run(opt, sched, epochs):
+            seq = []
+            for _ in range(epochs):
+                seq.append([g["lr"] for g in opt.param_groups])
+                for group in opt.param_groups:
+                    group["params"][0].grad = torch.ones(2)
+                opt.step()
+                sched.step()
+            return seq
+
+        full, _ = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 2), 6)
+        opt_a = self._optimizer()
+        sched_a = train.build_cosine_scheduler(opt_a, 8, 2)
+        head = run(opt_a, sched_a, 3)
+        opt_state = copy.deepcopy(opt_a.state_dict())
+        sched_state = copy.deepcopy(sched_a.state_dict())
+
+        opt_b = self._optimizer()
+        sched_b = train.build_cosine_scheduler(opt_b, 8, 2)
+        opt_b.load_state_dict(opt_state)
+        sched_b.load_state_dict(sched_state)
+        tail = run(opt_b, sched_b, 3)
+
+        self.assertEqual(head, full[:3])
+        for i, (row_tail, row_full) in enumerate(zip(tail, full[3:])):
+            for g, (lr_tail, lr_full) in enumerate(zip(row_tail, row_full)):
+                self.assertLessEqual(abs(lr_tail - lr_full), 1e-12 * abs(lr_full), (i, g, lr_tail, lr_full))
+        self.assertEqual([g["initial_lr"] for g in opt_b.param_groups], list(self.LRS))
 
     def test_offset_matches_continuous_run(self):
         """K = 2, T_max = 8, 6 Epochen = Epochen 3..8 eines durchgehenden Laufs, in jeder

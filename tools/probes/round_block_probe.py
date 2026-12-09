@@ -758,11 +758,15 @@ def _lams(v):
     return [float(x) for x in v]
 
 
-def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None) -> dict:
+def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epochs=None) -> dict:
     """Rezeptwerte der Basis lesen und gegen das Trainings-Manifest des Checkpoints abgleichen.
     `block_lr` (g2-b55 ff.): Lernrate der Bloecke ausdruecklich gesetzt. Noetig, wenn die Kette die
     Lernrate der Phase 2 ueberschrieben hat (Rezept 5e-05, Manifest 1,5e-05): der Abgleich von `lr`
-    entfaellt dann, alle anderen Schluessel werden weiter geprueft."""
+    entfaellt dann, alle anderen Schluessel werden weiter geprueft.
+    `base_epochs` (Stufe 3, PREREG_entity_brier_minimum_teacher.md par.3): Epochenzahl, die das
+    Basistraining ABSICHTLICH abweichend vom Rezept trug (Stufe 2: 6 bzw. 5 statt 8). `epochs` wird
+    dann gegen diesen Wert statt gegen das Rezept geprueft; die Sonde selbst liest die Epochenzahl
+    der Basis nicht (sie steht nur in diesem Abgleich)."""
     from recipe_config import load_recipe, resolve
     rargs, renv = resolve(load_recipe(recipe_path), recipe_class)
     cli = manifest.get("cli_args") or {}
@@ -772,7 +776,8 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None) -> dict:
           "lr": float(rargs["lr"]), "lr_t_max": int(rargs["lr_t_max"]),
           "cache_file": (str(rargs["cache_file"]) if rargs.get("cache_file") else None),  # None: Cache ueber den Fenster-Schluessel (z.B. MOSAIC_MARGIN_NOW_BOOKED)
           "value_target_variant": rargs["value_target_variant"],
-          "margin_target": rargs["margin_target"], "epochs": int(rargs["epochs"])}
+          "margin_target": rargs["margin_target"],
+          "epochs": int(rargs["epochs"]) if base_epochs is None else int(base_epochs)}
     # Die Sonde zieht die Stichprobe nur zeilenweise (`set_value_subsample_epoch`); eine Basis mit
     # Partie-Einheit (g2-b31, --margin-value-subsample-unit game) wuerde sie still falsch
     # nachbilden. Abbruch statt stiller Abweichung.
@@ -790,7 +795,8 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None) -> dict:
         if key == "lr" and block_lr is not None:
             continue
         if want is not None and want != have:
-            problems.append(f"{key}: Rezept {have!r}, Manifest {want!r}")
+            src = "--base-epochs" if (key == "epochs" and base_epochs is not None) else "Rezept"
+            problems.append(f"{key}: {src} {have!r}, Manifest {want!r}")
     for k, v in renv.items():
         if str(menv.get(k)) != str(v):
             problems.append(f"env {k}: Rezept {v!r}, Manifest {menv.get(k)!r}")
@@ -959,6 +965,9 @@ def main() -> int:
                                    LOSS_FORM_FULL, STAGE2_TARGET_LOSS_FORM,
                                    block_sigmas_from_recipe, check_block_teacher_mu,
                                    check_round_margin_bound, check_stage2_mu, parse_block_sigmas)
+    ap.add_argument("--base-epochs", type=int, default=None,
+                    help="Epochenzahl des Basistrainings, wenn sie absichtlich vom Rezept abweicht "
+                         "(Stufe 3 auf Stufe-2-Staenden: 6 bzw. 5); Default: epochs des Rezepts")
     ap.add_argument("--block-lr", type=float, default=None,
                     help="Lernrate der Bloecke ausdruecklich (Default: lr des Rezepts, das dann zum "
                          "Manifest passen muss)")
@@ -1099,7 +1108,8 @@ def main() -> int:
     from checkpoint_val_eval import file_row_ranges, rel, resolve_env_and_recipe
     env_report, _, _, manifest = resolve_env_and_recipe(
         SimpleNamespace(train_manifest=str(man_path), margin_fields=True))
-    st = recipe_settings(args.recipe, args.recipe_class, manifest, block_lr=args.block_lr)
+    st = recipe_settings(args.recipe, args.recipe_class, manifest, block_lr=args.block_lr,
+                         base_epochs=args.base_epochs)
     seed = int(args.seed if args.seed is not None else (st["train_seed"] or 0))
     if retrain_main:
         problems = main_head_recipe_problems(manifest.get("cli_args") or {})

@@ -823,7 +823,14 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     """g2-b82/g2-b83 Stufe 2, Bau (b) (PREREG_entity_g2_window.md par.5b):
     `--lr-schedule-start-epoch K` setzt den Cosine-Plan eines Ursprungslaufs nach K fertigen
     Epochen fort. 0 = Bestand (kein Fehler, unabhaengig von den anderen Schaltern).
-    Fehlermeldung oder None."""
+    Fehlermeldung oder None.
+
+    `resume` sperrt NICHT mehr (2026-12-09, PREREG_entity_brier_minimum_teacher.md par.9,
+    Resume-Befund): ein unterbrochener Stufe-2-Lauf wird mit DEMSELBEN K fortgesetzt. Der
+    Scheduler wird dann zuerst versetzt gebaut und danach samt Optimierer aus dem
+    Zwischenstand geladen (lr, initial_lr, base_lrs, last_epoch), laeuft also dort weiter, wo
+    er stand; ein anderes K als im Zwischenstand faengt der Resume-Fingerabdruck ab
+    (`lr_schedule_start_epoch` in `_followup_knobs`). Der Parameter bleibt in der Signatur."""
     if isinstance(start_epoch, bool) or not isinstance(start_epoch, int):
         return f"--lr-schedule-start-epoch {start_epoch!r}: ganze Zahl >= 0 erwartet."
     if start_epoch < 0:
@@ -836,9 +843,6 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     if lr_t_max is None:
         return (f"--lr-schedule-start-epoch {start_epoch} verlangt ein ausdrueckliches --lr-t-max "
                 f"(der Horizont des Ursprungslaufs; Ersatz durch --epochs waere hier falsch).")
-    if resume:
-        return (f"--lr-schedule-start-epoch {start_epoch} und --resume schliessen sich aus "
-                f"(der Zwischenstand traegt den Plan selbst).")
     if epochs is not None and start_epoch + int(epochs) > int(lr_t_max):
         return (f"--lr-schedule-start-epoch {start_epoch} plus --epochs {epochs} liegt ueber "
                 f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus.")

@@ -268,6 +268,16 @@ Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
   gleich der eines durchgehenden Laufs). HERLEITUNG, nicht gelaufen: der mit Versatz gebaute Plan wird beim Resume
   von beiden geladenen Zustaenden ueberschrieben, die Aufhebung der Sperre reicht dann aus. UNGEPRUEFT: ob der
   Verlust mit `--margin-form-teacher-scope full` unter Resume bitgleich weiterlaeuft.
+  **GEBAUT 2026-12-09:** die Sperre in `lr_schedule_start_epoch_error` ist entfernt (`train.py`, Funktion ab Zeile
+  822; der Parameter `resume` bleibt in der Signatur). Test `test_resume_continues_offset_plan`
+  (`tools/tests/test_towers_value_arms.py`, Klasse `LrScheduleStartEpoch`): K = 2, T_max 8, nach 3 Epochen
+  Optimierer- und Plan-Zustand gespeichert, mit demselben K neu gebaut und in der Reihenfolge von `train()`
+  geladen; die restlichen 3 Epochen haben in allen drei Parametergruppen die Lernraten des ununterbrochenen
+  Laufs (relativ 1e-12). Gelaufen: `test_towers_value_arms` 71 Tests OK, `test_train_manifest_flags` 13 OK. Ein
+  abweichendes K beim Fortsetzen faengt weiter der Fingerabdruck ab (nicht eigens getestet). WEITER UNGEPRUEFT:
+  ein echter Lauf mit `--resume` (bitgleiche Fortsetzung des `full`-Verlusts); der abgebrochene g2-b82s1_p der
+  Hauptmaschine wird NICHT fortgesetzt, solange der Nutzer das nicht anweist. Die Verlaengerungsregel (unten)
+  bleibt davon unberuehrt nicht ausfuehrbar.
 - **Offen:** Stufe 3 (A1, g2-b84/g2-b85) und die Arenen t15/t16 gegen g2-b28 (par.3); Stauchung bedingt auf
   `PREREG_entity_value_metric_validation.md` par.7f (par.3); dieselbe Kennzahl auf eigenen Partien fuer Seed 2
   (par.6).

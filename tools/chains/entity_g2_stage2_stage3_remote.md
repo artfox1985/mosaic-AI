@@ -181,6 +181,39 @@ Die Kette ist NEU und auf der Hauptmaschine nicht gelaufen (dort ist die Maschin
 ihre Abnahme. Sie haelt an, wenn die Paritaet nicht besteht. Die Spec `models/g2-b84sN.spec.json` bzw.
 `g2-b85sN.spec.json` legt sie als Kopie von `models/g2-b28sN.spec.json` an; KEINE `.sources.json` anlegen.
 
+### 6a. Korrektur 2026-12-09: A1 auf Stufe-2-Staenden (Abbruch "epochs: Rezept 8, Manifest 6")
+
+Der erste A1 (g2-b85s1 auf `g2-b83s1_p_ep5`) brach ab, weil `tools/probes/round_block_probe.py` die Epochenzahl im
+Trainings-Manifest der Basis gegen das Rezept (8) prueft, Stufe 2 aber absichtlich 6 (Seed 1) bzw. 5 (Seed 2)
+Epochen trug. Behoben auf der Hauptmaschine, im Arbeitsbaum, noch in keinem Commit:
+
+- `round_block_probe.py`: neuer Schalter `--base-epochs N`; `epochs` wird dann gegen N statt gegen das Rezept
+  geprueft, alle anderen Schluessel unveraendert. Die Sonde liest die Epochenzahl der Basis sonst nirgends.
+  Gegengeprueft an den Manifesten von g2-b82s1_p, g2-b83s1_p (mit 6 OK, mit 5 Abbruch) und g2-b83s2_p (mit 5 OK);
+  `tools/tests/test_round_block_probe.py` 23 Tests OK.
+- `entity_g2_stage3_a1.ps1`: gibt `--base-epochs` fest mit, Seed 1 = 6, Seed 2 = 5.
+
+Ablauf, sobald g2-b07 fertig ist (nicht daneben):
+
+1. Die beiden Dateien aus der Freigabe der Hauptmaschine in den lokalen Klon kopieren (gleiche relative Pfade,
+   die lokalen Fassungen werden ersetzt) und per SHA256 gegen die Quelle pruefen:
+   `tools/probes/round_block_probe.py`, `tools/chains/entity_g2_stage3_a1.ps1`.
+2. Kein `git`-Schritt; der Git-Stand bleibt `01c7e0b5`.
+3. Die offenen Laeufe aus diesem Auftrag, sonst unveraendert:
+
+   ```
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b85s1 -Seed 1 -Base g2-b83s1_p_ep5 -DryRun
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b85s1 -Seed 1 -Base g2-b83s1_p_ep5
+   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t16 -A g2-b28s1 -B g2-b85s1 -Seed 1 -DryRun
+   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t16 -A g2-b28s1 -B g2-b85s1 -Seed 1
+   ```
+
+   Der `-DryRun` der A1-Kette muss im A1-Befehl `--base-epochs 6` zeigen. t15 und t16 Seed 2 entfallen (Abschnitt 5,
+   Fall 5). Die Auswertung `python -X utf8 tools/probes/towers_arena_block_summary.py t16 g2-b85` meldet fuer Seed 2
+   "Arena-Artefakt fehlt" und rechnet Seed 1 allein (Zeile 64-66); das Fehlen im Bericht nennen.
+4. Den bestehenden Bericht `tools/chains/entity_g2_stage2_stage3_report.md` um A1 g2-b85s1 und t16 Seed 1 ergaenzen.
+5. Danach weiter mit `tools/chains/entity_g2_b87_seed3_remote.md`.
+
 ## 7. Arenen t15 und t16
 
 Wie t9 bis t13 und t17: Seite A = g2-b28sN, Seite B = Kandidat, 200 Paare fester Laenge @400, Blockgroesse 5, nativ,

@@ -49,7 +49,7 @@ VON VORN), Standwahl, Stufe 3 (neue Kette `tools/chains/entity_g2_stage3_a1.ps1`
 drueben: der Klon enthaelt `01c7e0b5` (bringt der Nutzer hinueber, die Anweisungen tragen keinen Schritt dafuer),
 Wheel bleibt `f93cfbe4`. Festlegungen dazu in `PREREG_entity_brier_minimum_teacher.md` par.9 und
 `PREREG_entity_g3_window.md` par.11 A. Aufgabe 2 unten (Fortsetzen von g2-b82s1 hier) ENTFAELLT damit, solange der
-Nutzer nicht widerspricht; Aufgabe 1 (Resume-Bau) bleibt als Korrektur offen. Offen fuer den Nutzer: was mit den
+Nutzer nicht widerspricht; Aufgabe 1 (Resume-Bau) ist seit 2026-12-09 gebaut. Offen fuer den Nutzer: was mit den
 vier abgebrochenen Staenden `models/alphazero_g2-b82s1_p_ep1..4.pth` und `_resume.pth` hier geschieht, bevor die
 gleichnamigen Staende der zweiten Maschine geholt werden.
 
@@ -60,7 +60,9 @@ gleichnamigen Staende der zweiten Maschine geholt werden.
   als g2-b81 (`PREREG_entity_brier_minimum_teacher.md` par.7); Seed 2 ist nur noch ein Nachtrag.
 
 **ERSTE AUFGABEN DER NEUEN SITZUNG (in dieser Reihenfolge; alles mit Rechenlast erst nach Freigabe der Maschine):**
-1. **Fortsetzen von Stufe 2 moeglich machen (Baufehler der alten Sitzung).** `--resume` zusammen mit
+1. **ERLEDIGT 2026-12-09 (Sperre entfernt, Test `test_resume_continues_offset_plan`, 71 + 13 Tests OK; ein echter
+   Lauf mit `--resume` steht aus, `PREREG_entity_brier_minimum_teacher.md` par.9): Fortsetzen von Stufe 2 moeglich
+   machen (Baufehler der alten Sitzung).** `--resume` zusammen mit
    `--lr-schedule-start-epoch` wird abgelehnt (`lr_schedule_start_epoch_error`, train.py:839-841); ohne das Flag
    bricht `check_resume_fingerprint` ab (train.py:1917), weil der Knopf im Fingerabdruck steht (train.py:2227-2228,
    3623). Der Resume-Stand traegt den Plan-Zustand (`lr_scheduler_state`, train.py:4174, geladen 3684-3685). Bau:

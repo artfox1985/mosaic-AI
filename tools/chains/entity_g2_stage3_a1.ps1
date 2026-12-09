@@ -30,6 +30,10 @@ if (-not ($Version -match "s$Seed$")) { throw "-Version $Version passt nicht zu 
 # g2-b84 sitzt auf g2-b82 (mu 0,0), g2-b85 auf g2-b83 (mu 0,5), je derselbe Seed.
 $expectedBase = $(if ($Version -match '^g2-b84') { "g2-b82s$($Seed)_p_ep" } else { "g2-b83s$($Seed)_p_ep" })
 if (-not $Base.StartsWith($expectedBase)) { throw "-Base $Base passt nicht zu ${Version}: erwartet $expectedBase<E>" }
+# Stufe 2 trug absichtlich weniger Epochen als das Rezept (8): Seed 1 sechs (Stufe 1 K = 2), Seed 2 fuenf (K = 3),
+# PREREG_entity_brier_minimum_teacher.md par.9. Die Sonde prueft das Manifest der Basis gegen diesen Wert statt
+# gegen das Rezept (--base-epochs); ohne ihn bricht A1 mit "epochs: Rezept 8, Manifest 6" ab.
+$baseEpochs = $(if ($Seed -eq 1) { 6 } else { 5 })
 $ckpt = "models/alphazero_$Base.pth"
 $target = "models/alphazero_$Version.pth"
 $a1Out = "evaluations/artifacts/round_block_posttrain_$Version.json"
@@ -52,7 +56,8 @@ Write-Host "=== $(Get-Date -Format s) Stufe 3: $ckpt -> $Version ($Device)"
 $a1Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $ckpt,
             "--recipe", "models/entity_g2_b25.recipe.json", "--recipe-class", "base",
             "--train-list", "data/window_entity_g2_train.txt", "--val-list", "data/window_entity_g1_k12_val.txt",
-            "--out", $a1Out, "--save-checkpoint", $target, "--save-version", $Version, "--device", $Device)
+            "--out", $a1Out, "--save-checkpoint", $target, "--save-version", $Version, "--device", $Device,
+            "--base-epochs", "$baseEpochs")
 # ---- (3) Export, (4) Paritaet ----
 $exportArgs = @("-X", "utf8", "export_onnx.py", "--version", $Version, "--margin-leaf-mode", "eu")
 $parityArgs = @("-X", "utf8", "-u", "tools/probes/entity_native_margin_parity.py", "--checkpoints", $target, "--out", $parity)
