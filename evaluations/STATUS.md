@@ -32,6 +32,40 @@ Abschnitt 6 der Anweisung (Fast-Forward, Stufe 2 / 3, g2-b07) laut Nutzer inzwis
 nicht nachgeprueft). Aufgaben 3
 und 4 unten sind ERLEDIGT.
 
+**ERGEBNISSE 2026-12-10 (zweite Maschine fertig, alles nachgerechnet):**
+(1) **g2-b87 TRAEGT gepoolt ueber drei Seeds:** +1,62 Punkte je Partie (SE 0,48, z 3,34, 120 Bloecke); Seed 3 /
+Arena t18 allein +2,17 (z 2,34). Nach der Nutzer-Regel ist g2-b87 die neue Form der Rundenbloecke
+(`PREREG_entity_round_result_heads.md` par.12); was das fuer Ketten und Arena-Referenz heisst, ist NICHT entschieden.
+(2) **t15 / t16: kein Unterschied zu g2-b28:** g2-b84 -0,10 (z -0,16), g2-b85 +0,08 (z 0,10), je 80 Bloecke
+(`PREREG_entity_brier_minimum_teacher.md` par.11); die Linie g2-b81 bis g2-b86 ist GESCHLOSSEN (Nutzer
+2026-12-10: *"Ja, schließen"*), Stauchung und Kalibrierung an g2-b84 / g2-b85 entfallen.
+(2a) **Seed-Streuung (`PREREG_arena_seed_variance.md`, Nachmessung an 26 Arenen):** die gepoolten SE der Arenen
+enthalten keinen Anteil fuer die Streuung zwischen Trainings-Seeds. Sie ist klein und haengt fast ganz an w4 (ohne
+w4 tau^2 0,07, Bauform gegen g2-b28 0,34). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74), t6, t9; t5, t13 und t17
+allein fallen unter z 2. Ob die Arena-Regel einen Seed-Anteil bekommt: Nutzer-Entscheid.
+(3) **g2-b07 ABGESCHLOSSEN (Nutzer 2026-12-10), Lesung: nicht aufloesbar.** Brier R3 bis R5 auf dem Tessa-Val-Satz, g2-b07 minus g2-b01:
++0,0008 [-0,0003; +0,0020] / +0,0002 [-0,0013; +0,0018] (n = 178.308 Zeilen, zwei Seeds); kein A1, keine Arena
+(`PREREG_entity_g3_window.md` par.11 A, ERGEBNIS). Die Arena g2-b28 gegen Tessa steht in (4).
+(4) **Lagebericht g2** (`/mosaic-generation-gap-report`, 2026-12-10): `tools/chains/entity_gap_report_g2.md`. Dort
+nachgerechnet: g2-b28 gegen `tessa_live` gepoolt +2,69 Punkte je Partie (z 3,81, 80 Bloecke), Block-z der Siegquote
+1,93 / 3,02 / gepoolt 3,25; die Zahlenbedingung "Tessa geschlagen" (Stammdatei par.7) ist fuer g2-b28s2 erfuellt,
+in keiner Prereg registriert. **Promotion: vorerst NICHT** (Nutzer 2026-12-10: *"machen wir noch nicht"*); die
+Erzeugerwahl bleibt Nutzer-Entscheid (Bericht Abschnitt 8).
+(5) **BEREIT fuer die zweite Maschine, nichts gelaufen** (Nutzer 2026-12-10): g2-b87 gegen `tessa_live`, zwei Seeds
+zu je 200 Paaren fester Laenge (dritter nur, wenn es nicht klar ist, Nutzer), DANACH der Fortschritts-Lauf g2-b87 gegen g1-b58 (Seed 1 und 2, Bauform g2-Fenster
+par.9), Auftrag `tools/chains/entity_g2_b87_tessa_remote.md`.
+Die folgenden Absaetze zu Stufe 2 und zur Reihenfolge drueben sind damit Verlauf, kein Stand.
+
+**ERGEBNIS STUFE 2 (2026-12-09, zweite Maschine, Standwahl nachgerechnet; `PREREG_entity_brier_minimum_teacher.md`
+par.10):** in drei von vier Laeufen haelt KEINE Epoche die Brier-Schranke (R3 bis R5, Lehrer + 0,0005, n = 178.308
+Val-Zeilen); zulaessig nur g2-b83s1_p (mu 0,5), gewaehlt Epoche 5. NUTZER 2026-12-09: *"offline ist es nichts wert. insbesondere
+wenn die policy steigt. t15 und t16 laufen"*: die Schranke gilt nicht mehr, beide Arenen laufen mit beiden Seeds;
+Basis je Lauf ist die Epoche mit der kleinsten `policy_val_loss` (g2-b82s1 ep6, g2-b82s2 ep4, g2-b83s1 ep5,
+g2-b83s2 ep4; Nutzer: *"ja mach das"*, par.10). A1 braucht den Fix
+`--base-epochs` aus `68a7bac3`. Reihenfolge drueben jetzt: g2-b07, A1 g2-b85s1,
+t16 Seed 1, dritter Seed g2-b87 (Vorspulen dafuer auf `be26f1cb`, NICHT spaeter: `arena_trends.csv` blockiert).
+Die Kalibrierung plant auf g2-b84 / g2-b85 nichts ein.
+
 **REIHENFOLGE DRUEBEN (Nutzer 2026-12-08: *"stufe 2/3 und b07 laeuft schon in der kette. danach kommt b87s3"*):**
 Stufe 2 / 3 mit t15 / t16, dann g2-b07, DANACH der dritte Seed von g2-b87. Auf der Hauptmaschine laeuft Stufe 2
 vorerst nicht (*"nur hier derweilen nicht"*). Der Neustart von g2-b82s1 drueben war NICHT freigegeben
@@ -83,6 +117,17 @@ gleichnamigen Staende der zweiten Maschine geholt werden.
    g2-b86s2 abgebrochen; dazu, dass die registrierte "Verlaengerung um eine Epoche" nicht ausfuehrbar ist
    (train.py entfernt den Resume-Stand am regulaeren Laufende).
 
+**Versuchsplan g3 (2026-12-10, `PREREG_entity_g3_window.md` par.12; nichts gebaut, nichts gelaufen):** ein Lauf ist
+eine Zelle mit 2 Seeds (Nutzer 2026-12-10, auch in `CLAUDE.md`). Plan T 2^3 (Fenster 26.000 / 52.000, Form-Ziel aus
+der Suche, Chip-Gedaechtnis; g3-b01 bis g3-b08, je s1 / s2, 16 Trainings; Arenen ungestaucht gegen g2-b87) und Plan
+S 2^(4-1) auf g2-b87 VOR der Erzeugung (Stauchung, Einpass `single_pass_other_val`, Tree Reuse, Huellenprofil;
+sieben gespielte Laeufe). Der Wert-Kopf-Schwerpunkt liegt in Plan S. Der Vortest V0 (g2-b88 / g2-b89, saubere
+Partien) ist ZURUECKGEZOGEN: der Versatz haengt am zweiten Vorwaertspass, nicht am Rauschen
+(`PREREG_entity_leaf_value_calibration.md` par.8.2). **Erzeuger von g3 ist g2-b87 (Nutzer 2026-12-10, par.11 E), mit
+eigener Stauchung (par.9).** Sieben Nutzer-Entscheide offen (par.12.8), darunter Seed des Erzeugers, Fit-Basis seiner
+Stauchung (Einpass- statt Zwei-Pass-Partien) und der Vorbehalt "Lehrer ohne Chip-Block" beim Chip-Gedaechtnis.
+Erster Schritt: Fit-Partien von g2-b87 in beiden Pass-Einstellungen (par.12.9).
+
 **Preregs entflochten (2026-12-08):** die Stammdatei `PREREG_entity_g2_window.md` traegt nur noch das Fenster selbst;
 was aus g2 offen ist, steht in `PREREG_entity_g3_window.md` par.11. Eigene Dateien: Brier-Minimum-Lehrer (g2-b81 bis
 g2-b86), `PREREG_entity_dice_opening_class.md`, `PREREG_entity_root_win_p_blend.md`,
@@ -96,7 +141,7 @@ Nutzer-Entscheid (deshalb `git commit --only ... -- <Dateien>`); `tools/chains/e
 `models/manifest_train_g2-b45*.json`, `tools/chains/entity_g2_block_arms_remote.md` und
 `tools/chains/entity_g2_block_arms_report.md` gehoeren anderen Sitzungen; `PREREG_entity_net_tiling.md` und das
 Netz-Tiling nicht anfassen; Wheel-Tausch nur nach Absprache, danach Anker-Invarianz; die zweite Maschine bleibt auf
-Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste freie Kennungen: g2-b88, Arena-Tag t19 (t18 = g2-b87 Seed 3).
+Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste freie Kennungen: g2-b90 (g2-b88 / g2-b89 = Vortest V0, zurueckgezogen und unbenutzt, `PREREG_entity_g3_window.md` par.12.4), Arena-Tag t20 (t19 = Abnahme-Arena g2-b16 / S1, `PREREG_entity_net_tiling.md` par.4i-e; t18 = g2-b87 Seed 3).
 
 **Offene Nutzer-Entscheide:** ob die g2-Stammdatei geschlossen wird (keine offene Frage steht mehr nur dort; die
 Zeilen "Ohne eigene Nummer, aber Arbeit in g2" tragen noch keine Stand-Vermerke); ob die Uebergabe-Notiz vom
@@ -287,10 +332,14 @@ ENTSCHIEDEN (par.14). Der Text darunter bleibt als Stand vom 2026-12-07.
   `selfplay_g2-b28sN-arenaform_*`, KEIN Fenster-Material); Stufe 2 = 2 Suchblaetter je Partie, jedes bis zum
   Partieende ausgespielt (Schalter `--leaf-sample-k`, Dateien `data/leafsample/`). **Stand 2026-12-08 Abend: beide Seeds FERTIG** (je 1.500 Partien, 3.000 Blaetter), Methodentest an g2-b28 abgeschlossen:
   Fit-Basis sind gespielte Partien in Arena-Form, die Blatt-Stichprobe braucht es dafuer nicht (Nutzer-Entscheid, par.6.6);
-  Steigung R4/R5 bei 1, R2 0,74 bis 0,84; Versatz der Seite am Zug in jeder Runde, haengt am fehlenden Rauschen, nicht am
-  Spieler (par.6.5); Stufe-1-Bloecke von g2-b87 treffen das Rundenergebnis auch in R1 mit Steigung 1 (par.6.7). Naechster
-  Schritt: Fit und Stauchungs-Arena an g2-b84 / g2-b85, sobald die Netze vorliegen (par.7). g2-b78 und w9
-  vergeben; g2-b79 / g2-b80 und w10 / w11 waren fuer Folge-Arenen vorgemerkt und werden nicht verfolgt (Stauchung laeuft am Gewinner von g2-b81 ff., Kalibrierungs-Prereg par.7); unvergeben.
+  Steigung R4/R5 bei 1, R2 0,74 bis 0,84; Versatz der Seite am Zug in jeder Runde
+  (par.6.6); Stufe-1-Bloecke von g2-b87 treffen das Rundenergebnis auch in R1 mit Steigung 1 (par.6.7). Fit und
+  Stauchungs-Arena an g2-b84 / g2-b85 ENTFALLEN (Linie g2-b81 ff. geschlossen, par.7). Ursache des Versatzes
+  an g2-b28s1 gefunden (par.8.2, acht Klassen je 300 Partien): der zweite Vorwaertspass der Suche. Mit Einpass-Blattwert
+  faellt der Achsenabschnitt ueber alle Runden von -0,069 auf -0,018; Gumbel-Stichprobe, Auswahlregel, Rueckgabe-Streuung,
+  Startslot, Spiegel und Sparsuche tragen einzeln nicht. Was das im Spiel kostet, misst g3 (Arm vorgemerkt in `PREREG_entity_g3_window.md` par.10); Prereg ENTSCHIEDEN.
+  g2-b78 und w9
+  vergeben; g2-b79 / g2-b80 und w10 / w11 waren fuer Folge-Arenen vorgemerkt und werden nicht verfolgt (Kalibrierungs-Prereg par.7); unvergeben.
 - **Kriterium "robust" fuer den Wert-Kopf festgelegt (Nutzer 2026-12-07):** Arena nicht schlechter als g2-b28;
   Steigung der Siegchance in R1 bis R3 nahe 1 (in R1 nur Ehrlichkeit verlangt, Brier nicht ueber 0,25); kein Einbruch
   ueber die Epochen. Zahlenschwellen OFFEN (`PREREG_entity_value_metric_validation.md` par.7d).

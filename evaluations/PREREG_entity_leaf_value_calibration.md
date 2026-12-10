@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Liest die Suche den Blattwert des Netzes je Runde auf der richtigen Skala, und wie wird eine Korrektur je Runde gefittet? | Beleg: Methodentest an g2-b28 fertig (2 Seeds, je 1.500 Partien in Arena-Form): Fit-Basis sind gespielte Partien in Arena-Form, Blaetter nicht noetig (par.6.6); Steigung R4/R5 bei 1, R2 0,74 bis 0,84; Versatz in jeder Runde, haengt am fehlenden Rauschen (par.6.5); Stufe-1-Bloecke treffen das Rundenergebnis in R1 mit Steigung 1 (par.6.7). Offen: Fit und Stauchungs-Arena an g2-b84/g2-b85 (par.7). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Liest die Suche den Blattwert des Netzes je Runde auf der richtigen Skala, und wie wird eine Korrektur je Runde gefittet? | Beleg: Methodentest an g2-b28 fertig (2 Seeds, je 1.500 Partien in Arena-Form): Fit-Basis sind gespielte Partien in Arena-Form (par.6.6); Steigung R4/R5 bei 1, R2 0,74 bis 0,84. Fit an g2-b84/g2-b85 entfaellt (par.7). Ursache des Versatzes: der zweite Vorwaertspass; mit Einpass-Blattwert faellt er von -0,069 auf -0,018, sechs andere Erzeugungs-Knoepfe tragen nicht (par.8.2). Was er im Spiel kostet, misst g3 (Arena Einpass gegen zwei Paesse, `PREREG_entity_g3_window.md` par.10). -->
 # Entity-Linie: Kalibrierung des Blattwerts je Runde
 
 ## par.0 Herkunft und Abgrenzung
@@ -315,7 +315,8 @@ Mittel der Vorhersage minus 0,5: verrauscht +0,001 / -0,005 / +0,001 / +0,003 / 
 **Befund.** Auf verrauschtem Self-Play der eigenen Linie ist der Blattwert in R1 bis R4 NICHT verschoben (jedes
 Intervall schliesst 0 ein), in R5 um ein Hundertstel. Auf den sauberen Partien desselben Netzes ist er es in
 jeder Runde. Damit sind drei der vier Felder aus par.6.4 gemessen: verrauscht passt (Tessa und eigene Linie),
-sauber nicht (eigene Linie). Der Versatz haengt am fehlenden Rauschen, nicht am Spieler.
+sauber nicht (eigene Linie). Der Versatz haengt am fehlenden Rauschen, nicht am Spieler. (ERSETZT 2026-12-10 durch par.8.2: es ist
+der zweite Vorwaertspass der Suche, kein Rauschen.)
 
 **Vorbehalte.** (1) Der verrauschte Korpus stammt vom Vorgaenger g1-b58, nicht von g2-b28s1 selbst. (2) "Rauschen"
 ist hier ein Buendel: Wurzel-Rauschen, nicht deterministische Zugwahl, Startslot-, Rueckgabe- und
@@ -497,3 +498,165 @@ Rumpf g2-b25, nicht auf einem Stufe-2-Stand (par.7). Ein Netz-Seed je Zeile, zwe
   Stauchung als Kalibrierung wirkt oder als Gewichtsverschiebung vom Wert zur Policy, ist UNGEPRUEFT; eine Seite
   mit den staerkeren Faktoren neben der gefitteten wuerde das trennen. Arme und Kennungen dafuer sind nicht
   registriert.
+
+- **NACHTRAG 2026-12-10: es gibt KEINEN Gewinner von g2-b81 und folgenden.** Arenen t15 (g2-b84, mu 0,0) und t16
+  (g2-b85, mu 0,5) gegen g2-b28, je 80 Bloecke gepoolt, Margin B minus A: -0,10 (SE 0,64, z -0,16) und +0,08
+  (SE 0,77, z 0,10), beide "kein Unterschied" (`PREREG_entity_brier_minimum_teacher.md` par.11, Tabelle Zeilen
+  376-377, dort nachgelesen). Die Saetze oben, die die Stauchung und den naechsten Schritt an "den Gewinner"
+  bzw. an g2-b84 / g2-b85 haengen, haben damit keinen Adressaten mehr. Dazu: g2-b87 traegt gepoolt ueber drei Seeds
+  +1,62 (SE 0,48, z 3,34, 120 Bloecke; `PREREG_entity_round_result_heads.md` Zeile 612). An welchem Netz der Fit
+  und die Stauchungs-Arena dieser Prereg laufen, war damit offen.
+- **ENTSCHIEDEN 2026-12-10 (Nutzer, an den Koordinator: *"Ja, schliessen"*): die Linie g2-b81 bis g2-b86 ist
+  geschlossen (`PREREG_entity_brier_minimum_teacher.md` par.11, Zeile 408).** Fit und Stauchungs-Arena an g2-b84 /
+  g2-b85 ENTFALLEN; der Absatz "Naechster Schritt dieser Prereg" oben ist damit ueberholt. Offen in dieser Prereg
+  bleibt die Ursachenpruefung par.8 an g2-b28s1 und danach die Frage, wie viel der Versatz im Spiel kostet; an
+  welchem Netz das gemessen wird (g2-b87 ist die neue Form der Rundenbloecke), ist nicht registriert.
+
+## par.8 Ursache des Versatzes: ein Erzeugungs-Unterschied je Lauf (registriert 2026-12-08, VOR dem Lauf)
+
+**Frage** (Nutzer 2026-12-08: *"als erstes ursache finden und dann schauen wieviel einfluss es wirklich hat"*):
+par.6.5 zeigt, dass der Versatz auf verrauschtem Self-Play verschwindet. "Verrauscht" ist aber ein Buendel, und
+dort spielte der Vorgaenger g1-b58. Welcher einzelne Unterschied zwischen Erzeugung und Arena-Form traegt den
+Versatz, oder ist es der Erzeuger selbst?
+
+**Die Unterschiede** (gelesen 2026-12-08 an `data/manifest_g1-b58-value-plain_20261203_043456.json` gegen
+`data/manifest_g2-b28s1-arenaform_20261208_105824.json`, je `cli_args` und `mosaic_env`; die Specs `g1-b58` und
+`g2-b28s1` sind inhaltlich gleich):
+
+| Klasse | geaendert gegenueber Arena-Form | Seed |
+| --- | --- | --- |
+| `all` | KONTROLLE: alles unten zusammen, dazu `label_rng_split`, `excursion_reshuffle`, `MOSAIC_STACK_DRAW_RESEARCH` 1, `MOSAIC_RECORD_PLAYED_ACTION` 1 (volle Einstellung der Klasse value-plain) | 20281000 |
+| `gumbel` | Gumbel-Stichprobe an der Wurzel an (`add_root_noise`), Zugwahl weiter `deterministic` | 20281100 |
+| `tau` | Zugwahl-Zweig der Erzeugung: nicht `deterministic`, `tau_argmax_from_move` 1, `tau_tiebreak_q` 2 | 20281200 |
+| `return` | `return_order_random_p` 0,81 | 20281300 |
+| `start` | `start_slot_random_p` 0,15 | 20281400 |
+| `mirror` | `tie_mirror_p` 0,5 | 20281500 |
+| `single` | `MOSAIC_SINGLE_PASS_OTHER_VAL` 1 (ein Vorwaertspass, other = 1 - mover) | 20281600 |
+| `valueonly` | `value_only` (`pcr_full_prob` 0, `pcr_cheap_sims` 400 statt ohne PCR mit `pcr_cheap_sims` 150) | 20281700 |
+
+**Was die Klasse `tau` wirklich aendert (Code gelesen 2026-12-08, nach der Registrierung, vor jedem Lauf).** Die
+Erzeugung zieht ihre Drafting-Zuege NICHT zufaellig: der Halbzug-Zaehler wird vor dem Gebrauch erhoeht, der erste
+Entscheid ist Zug 1 (`engine/src/self_play.rs:7482-7485`), und mit `tau_argmax_from_move` 1 nimmt damit jeder
+Drafting-Entscheid den Argmax-Zweig statt `weighted_index` (`self_play.rs:9978-9981`, `:10037-10038`). Der
+Unterschied zur Arena-Form ist allein die Auswahlregel: Arena-Form meiste Besuche, dann Q (`visits_then_q_index`,
+`:9970-9977`); Erzeugung mit Modus 2 das hoechste Q unter den Halving-Ueberlebenden (Besuche > 0 und >= `n_min`),
+ohne Ueberlebende wie Arena-Form (`:599-627`, `:10006-10009`). Das ist eine andere Wahlregel und nicht nur ein
+Stichentscheid bei Gleichstand. Wie oft beide Regeln verschiedene Zuege waehlen: nicht gemessen.
+
+**Aufbau.** Netz g2-b28s1 gegen sich selbst, je Klasse 300 Partien, 400 Sims, 10 Threads, ohne Blatt-Stichprobe,
+Rezept `models/entity_g2_b28_offset_cause.recipe.json`, Kette `tools/chains/entity_g2_b28_offset_cause.ps1`.
+Kein Fenster-Material. Auswertung je Klasse wie par.6.5: `tools/checkpoint_val_eval.py --dump-predictions`, dann
+`tools/probes/value_offset_game_bootstrap.py`. Kosten ohne Blatt-Stichprobe nicht gemessen (mit Blatt-Stichprobe
+12,5 s je Partie, par.6.6); der Lauf misst sie.
+
+**Messgroesse.** Achsenabschnitt der OLS je Runde (x = Blattwert minus 0,5, y = u(M*), Sicht der Seite am Zug),
+Einheit Stellung, Grundmenge alle gespielten Stellungen der 300 Partien einer Klasse, Intervall 95 % ueber
+Partien (1.000 Ziehungen). Vergleichswert: Arena-Form von g2-b28s1 mit 1.500 Partien, Runden 2 bis 4
+-0,063 / -0,096 / -0,084 (par.6.6). Runde 1 und 5 werden berichtet, die Leseregel steht auf Runde 2 bis 4.
+
+**Leseregel.**
+- `all` zuerst. Liegt sein Achsenabschnitt in Runde 2 bis 4 bei 0 (Intervall schliesst 0 ein), ist der Befund aus
+  par.6.5 am selben Netz bestaetigt und die Einzelklassen sind lesbar. Zeigt `all` den Versatz der Arena-Form,
+  hing par.6.5 am ERZEUGER (g1-b58 statt g2-b28) und nicht an den Knoepfen; die Einzelklassen beantworten die
+  Frage dann nicht.
+- Eine Einzelklasse TRAEGT, wenn ihr Achsenabschnitt in mindestens zwei der Runden 2 bis 4 naeher an 0 als am
+  Vergleichswert liegt UND ihr Intervall den Vergleichswert ausschliesst. Sie traegt NICHT, wenn ihr Intervall den
+  Vergleichswert einschliesst. Dazwischen: Teilbeitrag, ohne Verdikt.
+- Traegt keine Einzelklasse, `all` aber schon, liegt es an einem Zusammenspiel; der Folgeschritt waere dann
+  "alles an, je einer aus" und ist hiermit NICHT registriert.
+- 300 Partien loesen kleine Beitraege nicht auf: bei 1.500 Partien reichte das Intervall in Runde 3 von -0,102 bis
+  -0,089 (`evaluations/artifacts/value_offset_g2-b28s1_on_g1-b58_selfplay.json`, Seite `g2-b28s1_arenaform`), also
+  rund +-0,007; bei 300 ist rund das 2,2-fache zu erwarten, rund +-0,015 (Herleitung aus Wurzel 5, nicht gemessen).
+
+**Was der Lauf NICHT beantwortet:** wie viel der Versatz im Spiel kostet (par.7, Arme B / B' nicht gebaut), und ob
+der Befund fuer g2-b84 / g2-b85 gilt.
+
+**Stand 2026-12-08 23:50: NICHT gelaufen.** Die Kette wurde um 23:39 gestartet und nach wenigen Minuten auf
+Nutzer-Anweisung gestoppt (Maschine geht in den Ruhezustand); es ist keine Partiedatei entstanden. Vom Start
+liegen `data/manifest_g2-b28s1-offsetcause-all_20261208_233948.json` sowie die zugehoerigen `.progress`- und
+`.heartbeat`-Dateien (`_c0`); sie gehoeren zu keinem Ergebnis. Rezept-Waechter der Klasse `all` war gruen. Neustart
+mit demselben Aufruf (`& .\tools\chains\entity_g2_b28_offset_cause.ps1`), Seeds unveraendert.
+
+**Stand 2026-12-09 09:35: TEILWEISE gelaufen, KEIN Ergebnis ausgewertet.** Neustart 07:45, auf Nutzer-Anweisung
+gegen 09:30 gestoppt (Maschine geht in den Ruhezustand). Fertig mit je 30 Dateien (300 Partien): `all`, `gumbel`,
+`tau`, `return`, `start` (gezaehlt per glob auf `data/selfplay_g2-b28s1-offsetcause-*`). `mirror` steht bei 9
+Dateien (90 Partien, drei Chunks; Laufkennung `_092211`), `single` und `valueonly` sind nicht gestartet. Offen:
+Rest von `mirror` (210 Partien, Seed 20281503 nach der Chunk-Regel Basis plus fertige Chunks), dann `single` und
+`valueonly`, dann die Auswertung aller Klassen. Laufzeit je Klasse aus den Manifest-Zeitstempeln: `all` rund 12 min,
+die Klassen in Arena-Form rund 21 min (Differenz der Startzeiten, nicht aus dem `laufzeit`-Block gelesen).
+
+### par.8.1 ZWISCHENSTAND: fuenf von acht Klassen (2026-12-09, KEIN Verdikt)
+
+Artefakt `evaluations/artifacts/value_offset_g2-b28s1_offsetcause_interim.json` (Dumps
+`data/value_dump_g2-b28s1_offsetcause_<Klasse>/`, je Klasse 300 Partien, 61.021 bis 62.253 Stellungen, Abgleich
+Runde und Ausgang je Klasse ohne Abweichung). Achsenabschnitt je Runde, Intervall 95 % ueber Partien; Vergleichswert
+Arena-Form mit 1.500 Partien aus par.6.6. Das Feld `gebremst` im `laufzeit`-Block steht auf true, weil das Werkzeug
+es bei jeder Notiz setzt; die Auswertung lief exklusiv.
+
+| Klasse | Runde 2 | Runde 3 | Runde 4 | Runden 1-5 |
+| --- | --- | --- | --- | --- |
+| Arena-Form (Vergleich) | -0,063 | -0,096 | -0,084 | -0,069 |
+| `all` | -0,021 [-0,028; -0,013] | -0,030 [-0,038; -0,022] | -0,014 [-0,021; -0,007] | -0,020 [-0,024; -0,016] |
+| `gumbel` | -0,064 [-0,082; -0,045] | -0,085 [-0,102; -0,065] | -0,086 [-0,095; -0,076] | -0,068 [-0,074; -0,061] |
+| `tau` | -0,065 [-0,086; -0,044] | -0,100 [-0,116; -0,081] | -0,088 [-0,098; -0,078] | -0,071 [-0,078; -0,065] |
+| `return` | -0,062 [-0,084; -0,042] | -0,097 [-0,111; -0,082] | -0,078 [-0,087; -0,070] | -0,066 [-0,072; -0,060] |
+| `start` | -0,074 [-0,091; -0,057] | -0,102 [-0,113; -0,089] | -0,083 [-0,094; -0,074] | -0,071 [-0,076; -0,066] |
+
+Lesung nach der Regel aus par.8, soweit sie schon greift:
+- **`all`:** der Versatz schrumpft mit der vollen Erzeugungs-Einstellung am selben Netz auf rund ein Viertel bis ein
+  Drittel des Arena-Form-Werts, verschwindet aber nicht: jedes Intervall schliesst 0 aus. Die Regel "liegt bei 0"
+  ist woertlich NICHT erfuellt. Der groessere Teil haengt an den Knoepfen, ein Rest von rund -0,02 bleibt; ob dieser
+  Rest am Erzeuger liegt (par.6.5 lief auf Partien von g1-b58 und zeigte dort rund 0), ist nicht getrennt.
+- **`gumbel`, `tau`, `return`, `start` tragen NICHT:** jedes Intervall der Runden 2 bis 4 schliesst den
+  Vergleichswert ein.
+- Offen bleiben `mirror` (90 von 300 Partien), `single` und `valueonly`. Traegt keine davon, greift der Fall
+  "Zusammenspiel" aus par.8.
+
+### par.8.2 ERGEBNIS: alle acht Klassen (2026-12-10)
+
+Artefakt `evaluations/artifacts/value_offset_g2-b28s1_offsetcause.json` (acht Dumps
+`data/value_dump_g2-b28s1_offsetcause_<Klasse>/`, je Klasse 300 Partien, 60.982 bis 62.466 Stellungen, Abgleich
+Runde und Ausgang ohne Abweichung). `mirror` besteht aus zwei Laeufen (90 Partien Seed 20281500, 210 Partien Seed
+20281503). Die fuenf Klassen aus par.8.1 sind unveraendert (gleiche Dumps, gleicher Bootstrap-Seed).
+
+| Klasse | Runde 2 | Runde 3 | Runde 4 | Runden 1-5 | Lesung |
+| --- | --- | --- | --- | --- | --- |
+| Arena-Form (Vergleich, par.6.6) | -0,063 | -0,096 | -0,084 | -0,069 | |
+| `all` | -0,021 [-0,028; -0,013] | -0,030 [-0,038; -0,022] | -0,014 [-0,021; -0,007] | -0,020 [-0,024; -0,016] | Rest von rund -0,02 |
+| `single` | -0,018 [-0,025; -0,010] | -0,021 [-0,028; -0,013] | -0,022 [-0,028; -0,015] | -0,018 [-0,022; -0,014] | **TRAEGT** |
+| `mirror` | -0,054 [-0,071; -0,033] | -0,090 [-0,107; -0,071] | -0,082 [-0,092; -0,072] | -0,067 [-0,073; -0,060] | traegt nicht |
+| `valueonly` | -0,066 [-0,084; -0,046] | -0,091 [-0,103; -0,078] | -0,079 [-0,088; -0,070] | -0,068 [-0,075; -0,062] | traegt nicht |
+| `gumbel`, `tau`, `return`, `start` | siehe par.8.1 | | | -0,066 bis -0,071 | tragen nicht |
+
+**Verdikt nach der Leseregel aus par.8.** Genau EINE Klasse traegt: `single`, der Einpass-Blattwert
+(`MOSAIC_SINGLE_PASS_OTHER_VAL` 1). Ihr Achsenabschnitt liegt in allen drei Runden naeher an 0 als am
+Vergleichswert, jedes Intervall schliesst den Vergleichswert aus, und sie erreicht allein den Stand der Kontrolle
+`all` (Runden 1-5: -0,018 gegen -0,020, Intervalle ueberlappen). Die sechs anderen Einzelklassen liegen auf dem
+Arena-Form-Wert. Der Versatz haengt damit NICHT am Rauschen der Erzeugung (die Lesung "haengt am fehlenden Rauschen"
+aus par.6.5 ist zu grob und hiermit ersetzt), sondern daran, ob die Suche den Wert der anderen Seite aus einem
+zweiten Vorwaertspass liest oder als 1 minus den Wert der Seite am Zug setzt.
+
+**Was bleibt.** Ein Rest von rund -0,02 in jeder Runde, auch bei `all` und `single` (Intervalle ohne 0). Woher er
+kommt, ist offen; par.6.5 zeigte auf Partien des Erzeugers g1-b58 rund 0.
+
+**Einordnung (Herleitung, nicht gemessen).** Das Netz hat nur Partien gesehen, die mit Einpass gespielt wurden
+(Erzeugungs-Rezept, `mosaic_env` im Manifest). In der Arena-Form liest die Suche zwei Sichten, deren Summe um
++0,09 bis +0,16 ueber 1 liegt (par.6.4). Vermutung: mit zwei optimistischen Sichten steuert jede Seite in
+Stellungen, die ihre eigene Sicht ueberschaetzt, und die Partie laeuft in einen Bereich, in dem der Wert der Seite
+am Zug zu hoch liegt; mit Einpass ist der Optimismus der einen Seite der Pessimismus der anderen und hebt sich
+ueber die Halbzuege auf. Ob das die Spielstaerke beruehrt, ist NICHT gemessen: die Tessa-Linie fand Einpass gleich
+stark und 39,4 % billiger (`PREREG_evaluator_pretests.md` par.8d, Kopfzeile), fuer das Entity-Netz gibt es keine
+Arena dazu. Alle Entity-Arenen und Champion-Specs dieser Linie laufen mit zwei Paessen.
+
+**Naechster Schritt (Nutzer 2026-12-10: *"kommt erst in g3"*; vorgemerkt in `PREREG_entity_g3_window.md` par.10,
+nicht registriert).** Die Frage "wie viel kostet der Versatz im Spiel" hat
+jetzt einen direkten Arm: dasselbe Netz mit Einpass gegen sich selbst mit zwei Paessen in der gepaarten Arena. Die
+Korrekturwege B und B' aus `PREREG_entity_g3_window.md` par.10 waeren danach nur noch fuer den Rest von -0,02 da.
+
+**Laufzeiten (aus dem `laufzeit`-Block der Manifeste, 10 Threads, Wanduhr je Partie):** `all` 2,41 s; `gumbel`
+4,26 s; `tau` 4,12 s; `return` 4,27 s; `start` 4,29 s; `mirror` (210 Partien) 4,72 s; `valueonly` 3,79 s;
+`single` 3,00 s, GEBREMST (rund 215 s fremde GPU-Auswertung daneben, Meldung des Koordinators). Die Klassen vom
+2026-12-10 (`mirror`-Rest, `single`, `valueonly`) liefen neben fremden Sitzungen; ob Nebenlast Self-Play-Partien
+veraendert, ist nicht gemessen (CLAUDE.md, "Nicht gemessen"), im Spielpfad dieser Laeufe steht keine Wanduhr
+(Sim-Budget, `r5_net_solver` 0). Der Hinweis "neben laufendem Self-Play" im `laufzeit`-Block des Artefakts ist der
+Vorgabetext des Werkzeugs und trifft nicht zu: das Self-Play war beim Bootstrap beendet.

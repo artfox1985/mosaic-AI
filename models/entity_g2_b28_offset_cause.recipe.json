@@ -1,0 +1,158 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Ursachenpruefung des Blattwert-Versatzes (evaluations/PREREG_entity_leaf_value_calibration.md par.8): g2-b28s1 spielt gegen sich selbst, Klasse `all` in der vollen Erzeugungs-Einstellung der Klasse value-plain, jede andere Klasse in Arena-Form mit GENAU EINEM Erzeugungs-Unterschied. KEIN Fenster-Material. Je Klasse 300 Partien, keine Blatt-Stichprobe. Seeds 20281000 + 100 je Klasse (Bereich am 2026-12-08 gegriffen, frei). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_b28_offset_cause.recipe.json --class <Klasse>",
+  "common": {
+    "mode": "network",
+    "model": "models/alphazero_g2-b28s1_leafeu.onnx",
+    "spec": "models/g2-b28s1.spec.json",
+    "sims": 400,
+    "threads": 10,
+    "chunk": 30,
+    "per_file": 10
+  },
+  "env": {
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_R5_NET_SOLVER": "0"
+  },
+  "classes": {
+    "all": {
+      "description": "KONTROLLE: volle Erzeugungs-Einstellung der Klasse value-plain (models/entity_g2_generation.recipe.json) mit g2-b28s1.",
+      "version": "g2-b28s1-offsetcause-all",
+      "seed": 20281000,
+      "games": 300,
+      "value_only": true,
+      "return_order_random_p": 0.81,
+      "tau_argmax_from_move": 1,
+      "tau_tiebreak_q": 2,
+      "start_slot_random_p": 0.15,
+      "tie_mirror_p": 0.5,
+      "label_rng_split": true,
+      "excursion_reshuffle": true,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": true,
+        "r5_net_solver": false
+      },
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+        "MOSAIC_STACK_DRAW_RESEARCH": "1",
+        "MOSAIC_RECORD_PLAYED_ACTION": "1"
+      }
+    },
+    "gumbel": {
+      "description": "Arena-Form, nur die Gumbel-Stichprobe an der Wurzel an (kein no_root_noise).",
+      "version": "g2-b28s1-offsetcause-gumbel",
+      "seed": 20281100,
+      "games": 300,
+      "deterministic": true,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "tau": {
+      "description": "Arena-Form, nur der Zugwahl-Zweig der Erzeugung: nicht deterministic, tau_argmax_from_move 1, tau_tiebreak_q 2.",
+      "version": "g2-b28s1-offsetcause-tau",
+      "seed": 20281200,
+      "games": 300,
+      "no_root_noise": true,
+      "tau_argmax_from_move": 1,
+      "tau_tiebreak_q": 2,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "return": {
+      "description": "Arena-Form, nur Rueckgabe-Streuung 0,81.",
+      "version": "g2-b28s1-offsetcause-return",
+      "seed": 20281300,
+      "games": 300,
+      "deterministic": true,
+      "no_root_noise": true,
+      "return_order_random_p": 0.81,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "start": {
+      "description": "Arena-Form, nur Startslot-Streuung 0,15.",
+      "version": "g2-b28s1-offsetcause-start",
+      "seed": 20281400,
+      "games": 300,
+      "deterministic": true,
+      "no_root_noise": true,
+      "start_slot_random_p": 0.15,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "mirror": {
+      "description": "Arena-Form, nur Spiegelknopf 0,5.",
+      "version": "g2-b28s1-offsetcause-mirror",
+      "seed": 20281500,
+      "games": 300,
+      "deterministic": true,
+      "no_root_noise": true,
+      "tie_mirror_p": 0.5,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "single": {
+      "description": "Arena-Form, nur Einpass-Blattwert (other = 1 - mover).",
+      "version": "g2-b28s1-offsetcause-single",
+      "seed": 20281600,
+      "games": 300,
+      "deterministic": true,
+      "no_root_noise": true,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": true,
+        "r5_net_solver": false
+      },
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      }
+    },
+    "valueonly": {
+      "description": "Arena-Form, nur value_only (Sparsuche fuer jeden Zug, pcr_full_prob 0, pcr_cheap_sims = sims).",
+      "version": "g2-b28s1-offsetcause-valueonly",
+      "seed": 20281700,
+      "games": 300,
+      "deterministic": true,
+      "no_root_noise": true,
+      "value_only": true,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    }
+  }
+}

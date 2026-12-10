@@ -667,6 +667,9 @@ brich die arena ab, mach die self plays und bau was du brauchst fuer die tiefen 
   der jeweiligen Arena. NICHT VERFOLGT seit 2026-12-08 (Nutzer): keine Stauchungs-Arena auf g2-b28, die Stauchung
   laeuft als bedingter Schritt am Gewinner von g2-b81 und folgenden
   (`PREREG_entity_leaf_value_calibration.md` par.7); die vier Kennungen bleiben unvergeben.
+  NACHTRAG 2026-12-10: t15 / t16 zeigen keinen Unterschied, es gibt keinen Gewinner
+  (`PREREG_entity_brier_minimum_teacher.md` par.11); die Linie ist auf Nutzer-Entscheid geschlossen, die
+  Stauchung an g2-b84 / g2-b85 entfaellt (`PREREG_entity_leaf_value_calibration.md` par.7).
 
 ## par.8 Ergebnisse
 
