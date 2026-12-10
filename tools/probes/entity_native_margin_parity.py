@@ -50,7 +50,11 @@ import torch  # noqa: E402
 import mosaic_rust as mr  # noqa: E402
 from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE  # noqa: E402
 from entity_infer_parity_bench import CORPUS_GLOB, collect_states, features_for  # noqa: E402
-from neural_net import build_model_from_checkpoint, named_outputs  # noqa: E402
+from neural_net import named_outputs  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+# Kennt parametrische Rundenbloecke (PREREG_entity_round_result_heads.md par.10); ohne sie derselbe Bau wie
+# `neural_net.build_model_from_checkpoint`.
+from round_block_forms import build_model_from_checkpoint_with_round_blocks  # noqa: E402
 
 TOLERANCE = 1e-3
 DEFAULT_CHECKPOINTS = [
@@ -71,8 +75,9 @@ def export_temp_onnx(model, out_path: Path) -> None:
     torch.onnx.export(model, (dummy_planes, dummy_flat), str(out_path), input_names=["planes", "state"],
                       output_names=out_names, dynamic_axes=dyn_axes, opset_version=13, dynamo=False)
     # g2-b13 Weg B: dieselbe Metadaten-Kennung wie export_onnx, sonst laedt Rust ein v1-Netz als Legacy.
-    from export_onnx import write_input_rescale_metadata
+    from export_onnx import write_input_rescale_metadata, write_round_block_param_metadata
     write_input_rescale_metadata(Path(out_path), model)
+    write_round_block_param_metadata(Path(out_path), model)
 
 
 def max_abs(a, b) -> float:
@@ -112,7 +117,7 @@ def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_
 def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tmp: Path,
                      states: list | None = None) -> dict:
     ckpt = torch.load(str(ROOT / ckpt_path), map_location="cpu", weights_only=False)
-    model, _enc = build_model_from_checkpoint(ckpt)
+    model, _enc = build_model_from_checkpoint_with_round_blocks(ckpt)
     model.eval()
     if states is not None and model.input_size != feats.shape[1] - n_planes_values:
         feats = widen_features(feats, states, n_planes_values, model.input_size)

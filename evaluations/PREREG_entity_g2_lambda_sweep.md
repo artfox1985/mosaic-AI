@@ -1,10 +1,10 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Wo liegt lambda ohne Traeger-Maske auf eigenen Partien, braucht es die Beimischung des Suchwerts, und lernt der Wertkopf die Trainingspartien auswendig? | Beleg: Wertverfall waechst mit lambda (Kopplungs-Hypothese widerlegt), Beimischung noetig (par.3); kein Sweep-Punkt in der Arena von g2-b28 unterscheidbar, 0,15 gepoolt z -1,71 (par.4); Auswendiglernen auf Partie-Ebene gestuetzt (par.5). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wo liegt lambda ohne Traeger-Maske auf eigenen Partien, braucht es die Beimischung des Suchwerts, und lernt der Wertkopf die Trainingspartien auswendig? | Beleg: Wertverfall waechst mit lambda (Kopplungs-Hypothese widerlegt), Beimischung noetig (par.3); kein Sweep-Punkt in der Arena von g2-b28 unterscheidbar, 0,15 gepoolt z -1,71 (par.4); Auswendiglernen auf Partie-Ebene gestuetzt (par.5); direkter Test g2-b31 (Partie-Maske): keine Lesung erfuellt, Wiederholung ist nicht der Hebel (par.7). -->
 # lambda-Sweep ohne Traeger-Maske (g2-b08, g2-b17, g2-b18, g2-b27) und Train/Val-Brier-Test
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Absaetze zum lambda-Sweep bis einschliesslich Train/Val-Brier-Test) (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur
 Ueberschriften und Querverweise. Bezeichnungen wie im Herkunftstext: "Stammdatei" und "Haupt-Prereg" meinen
 `PREREG_entity_search_generations.md`; Verweise auf Absaetze, die im Fenster geblieben sind, lauten "g2-Fenster
-par.X" (`PREREG_entity_g2_window.md`). Die Nutzer-Entscheide 2026-12-04 zum Sweep (Leseregel "lambda je Runde" neu gefasst, Nachrechnungen) und g2-b31 bleiben im Fenster par.5b.
+par.X" (`PREREG_entity_g2_window.md`). Die Nutzer-Entscheide 2026-12-04 zum Sweep (Leseregel "lambda je Runde" neu gefasst, Nachrechnungen) und g2-b31 bleiben im Fenster par.5b. (Stand 2026-12-08: die erledigten Nutzer-Entscheide stehen jetzt hier in par.6, g2-b31 in par.7; die offenen Punkte 2 und 5 im Fenster par.8; danach am selben Tag woertlich verschoben nach `PREREG_entity_g3_window.md` par.11 B.)
 
 ## par.1 Plan des Sweeps
 
@@ -74,7 +74,7 @@ in beiden Seeds ein hoeheres lambda in R1 oder R2 signifikant schlechter ist als
 nicht schlechter (oder besser); dann waere ein Arm mit rundenabhaengigem `value_target_lambda_by_round` (frueh tief,
 spaet hoch) der Folgekandidat, als eigener Arm nach Nutzer-Entscheid. Ist der Schaden in allen Runden gleich
 gerichtet, bleibt es bei der gepoolten Lesung. Die Auswahlregel des Arena-Stands (R3-R5) bleibt davon unberuehrt.
-**NEU GEFASST 2026-12-04 (Nutzer: *"2 neu fassen"*), siehe g2-Fenster par.5b, Absatz "Nutzer-Entscheide 2026-12-04"; die Fassung hier gilt nur noch fuer die schon registrierte Lesung des Sweeps.**
+**NEU GEFASST 2026-12-04 (Nutzer: *"2 neu fassen"*), siehe g2-Fenster par.5b, Absatz "Nutzer-Entscheide 2026-12-04" (seit 2026-12-08: Wortlaut der Neufassung im g2-Fenster par.8, "Offene Nachrechnungen"; danach am selben Tag verschoben nach `PREREG_entity_g3_window.md` par.11 B); die Fassung hier gilt nur noch fuer die schon registrierte Lesung des Sweeps.**
 
 ## par.3 ERGEBNIS lambda-Sweep ohne Maske
 
@@ -284,3 +284,92 @@ registriert VOR dem Lauf; ERGEBNIS registriert 2026-12-04, beide Lesungen gestue
     Checkpoint, cuda, 6 Threads) und einmaliger Cache-Bau der Trainingsmenge 172,8 s.
   - Reine Diagnose; Folgerungen fuer das Rezept zieht diese Messung nicht (siehe Leseregel).
 
+## par.6 Nutzer-Entscheide 2026-12-04 (erledigte Punkte)
+
+Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Nutzer 2026-12-08: *"ja, lagere die grossbloecke auch aus"*), woertlich; verschoben sind die
+erledigten Punkte 1, 3, 4, 6, 10 und 11. Die beiden offenen Punkte 2 (Leseregel "lambda je Runde" neu gefasst,
+Anwendung auf den Sweep steht aus) und 5 (Nachrechnung "Beimischung noetig" an Epoche 1) stehen woertlich in
+`PREREG_entity_g2_window.md` par.8, weil diese Datei ENTSCHIEDEN ist und keine offene Prereg die Nachrechnungen
+traegt. (Seit 2026-12-08 stehen sie woertlich in `PREREG_entity_g3_window.md` par.11 B, Nutzer-Auftrag dort.) Absatzverweise ohne Dateinamen meinen das g2-Fenster, soweit der Absatz nicht hier steht; "Absatz g2-b31
+unten" ist par.7.
+
+**Nutzer-Entscheide 2026-12-04 nach Sweep, Arenen und Train/Val-Brier-Test** (Wortlaut: *"1 nicht, 2 neu fassen, 3
+direkter test registrieren, 4 nein, 5 nachziehen, 11 streichen, 10 bestaetigt, 6 wird eventuell abgeloest durch die
+zwei tuerme"*; die Nummern sind die der Vorlage des Koordinators):
+1. **Kein Punkt unter lambda 0,15.** Der untere Rand des Sweeps bleibt offen und wird nicht gemessen.
+3. **Direkter Test auf Auswendiglernen: Arm g2-b31, registriert, nicht gebaut** (Absatz "g2-b31" unten).
+4. **Keine Diagnose-Arena zur Trennung von Epoche und Seed** bei lambda 0,15; die Lesung "der Stil haengt an der
+   Epoche" bleibt eine Herleitung.
+6. g2-b10 als Standard im Rezept: ENTSCHIEDEN, NEIN (Nutzer 2026-12-04: *"Somit sind b10 und b26 durch bzw. werden
+   von den zwei tuermen abgeloest"*). g2-b10 und g2-b26 (Wertkopf-Nachtraining auf eingefrorenem Rumpf) sind
+   abgeschlossen und werden kein Rezept-Standard; die Frage "Wert getrennt von der Policy trainieren" traegt ab hier
+   g2-b35 (`PREREG_entity_shared_base_towers.md`). Keine Wiedervorlage.
+10. Die drei Festlegungen der Auswahlregel sind BESTAETIGT (g2-b28 bleibt Epoche 2; Bezugspunkt des Sweeps g2-b25sN an
+   Epoche 2; Runden 3-5).
+11. pdose-Stufen auf 4 Epochen: GESTRICHEN (`PREREG_entity_g2_dose_curve.md` par.7b).
+
+## par.7 g2-b31: Wert-Unterstichprobe auf Partie-Ebene (direkter Test auf Auswendiglernen)
+
+Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Absatz "g2-b31"), woertlich. Anlass ist der
+Train/Val-Brier-Test dieser Datei (par.5).
+
+**g2-b31: Wert-Unterstichprobe auf Partie-Ebene (Nutzer 2026-12-04: *"3 direkter test registrieren"*; registriert VOR
+dem Bau und VOR dem Lauf):**
+- **Anlass:** der Train/Val-Brier-Test (`PREREG_entity_g2_lambda_sweep.md` par.5) stuetzt "Auswendiglernen auf Partie-Ebene" in allen 10 Laeufen. Heute zieht
+  `value_subsample_mask` (`engine/py/margin_dist.py:200`) je Partie rund ein Viertel der ZEILEN, in jeder Epoche neu:
+  jede Partie ist in jeder der 8 Epochen vertreten und zeigt dem Wertkopf achtmal denselben Ausgang.
+- **Eingriff (einziger Unterschied zu g2-b25):** die Maske waehlt Partien statt Zeilen. Jede Partie traegt den
+  Wertverlust mit ALLEN ihren Zeilen in genau jeder vierten Epoche (Versatz aus hash(Partie, Seed)), in den anderen
+  drei gar nicht. Zahl der Wert-Zeilen je Epoche im Erwartungswert wie bisher (ein Viertel), jede Partie wird in 8
+  Epochen 2-mal statt 8-mal gesehen. Policy, `points`, lambda 0,3, Fenster, Cache und Epochenzahl wie g2-b25.
+- **Bezug:** g2-b25sN (dieselben Seeds), Epochen-Checkpoints 1-8 liegen lokal.
+- **Entscheidungsmetrik (vor dem Lauf, je Runde gelesen):**
+  1. **Verfall gebremst:** Brier R3-R5 auf dem Tessa-Val-Satz, g2-b31 gegen g2-b25 an derselben Epoche, gepaart mit
+     Datei-Bootstrap; gestuetzt, wenn g2-b31 an Epoche 7 in beiden Seeds in mindestens zwei der drei Runden
+     signifikant besser und in keiner signifikant schlechter ist. R1 und R2 werden mitberichtet.
+  2. **Luecke kleiner:** Val minus Train an Epoche 8 (Verfahren des Train/Val-Brier-Tests, dieselben 40 + 40
+     Dateien) in beiden Seeds unter der von g2-b25 (0,038 / 0,034), mit disjunkten KI.
+  3. **Nichts verloren am Anfang:** an Epoche 1 und 2 in R3-R5 nicht signifikant schlechter als g2-b25 (die Maske
+     aendert, welche Zeilen zusammen im Batch stehen: weniger verschiedene Partien je Schritt).
+  4. **Arena nur ueber die Auswahlregel:** besteht eine Epoche ab 4 die Regel (Bezug g2-b25sN Epoche 2), geht sie mit
+     A1 gegen g2-b28sN in die Arena (Bauform wie die Sweep-Punkte), ausgewertet je Runde. Besteht keine, gibt es
+     keine Arena, und der Arm ist offline entschieden.
+- **Lesung:** 1 und 2 erfuellt: das Auswendiglernen haengt an der Wiederholung der Partie, die Maske wird
+  Rezept-Kandidat (Nutzer-Entscheid). 2 erfuellt, 1 nicht: die Luecke schrumpft, aber der Val-Verfall hat eine
+  andere Ursache. Keines: der Hebel liegt nicht in der Wiederholung.
+- **Kosten (HERLEITUNG aus den Sweep-Laeufen):** zwei Trainings zu je rund 3.000-3.150 s, Auswertung rund 20 min.
+- **Bau:** neuer Knopf in `train.py` und Maske in `engine/py/margin_dist.py`, Test der Maske (jede Partie genau
+  2-mal in 8 Epochen, Zeilenanteil je Epoche), eigene Rezeptklasse; Knopf in den Resume-Fingerabdruck und das
+  Manifest. Bau freigegeben (Nutzer 2026-12-04: *"ja alles bauen"*), Lauf freigegeben (Nutzer 2026-12-04: *"Ja, b31 starten"*): beide Seeds auf der GPU, sobald die Tests der Partie-Maske gruen sind, parallel zur Arena g2-b30 Seed 2 auf der CPU; die Trainingslaufzeit ist dann als gebremst zu markieren. Nutzer dazu: der Arm ist die Basis fuer den Wert-Turm von g2-b35 (`PREREG_entity_shared_base_towers.md` par.2).
+- **ERGEBNIS g2-b31 (2026-12-05): KEINE der Lesungen erfuellt, der Hebel liegt nicht in der Wiederholung; keine
+  Arena.** Training beider Seeds 2026-12-04 18:00-23:25 (Seed 2: 10.569 s, GEBREMST durch die Arena g2-b30 Seed 2).
+  - **Lesung 1 (Verfall gebremst): NICHT gestuetzt.** Tessa-Val-Satz (`data/window_entity_g1_k12_val.txt`, 302.995
+    Wert-Zeilen), g2-b25sN minus g2-b31sN an derselben Epoche, gepaarter Datei-Bootstrap, 95-%-KI, positiv = g2-b31
+    besser (`tools/probes/dose_curve_pairs.py`, Artefakte `evaluations/artifacts/b31_vs_b25_tessa_val_eval.json` und
+    `b31_vs_b25_tessa_pairs.json`). An Epoche 7: R3 -0,0075 [-0,0109; -0,0039] / -0,0052 [-0,0085; -0,0018], R4
+    -0,0081 [-0,0114; -0,0049] / -0,0070 [-0,0105; -0,0032], R5 -0,0052 [-0,0075; -0,0026] / -0,0057 [-0,0084;
+    -0,0029] (Seed 1 / Seed 2): g2-b31 ist in allen drei Runden und beiden Seeds signifikant SCHLECHTER. Dasselbe
+    Vorzeichen mit KI ganz unter 0 an allen 8 Epochen, in R3, R4, R5 und gesamt, in beiden Seeds (48 von 48 Zellen
+    R3-R5).
+  - **Lesung 3 (nichts verloren am Anfang): VERLETZT.** Epoche 1: R3 -0,0092 / -0,0107, R4 -0,0095 / -0,0089, R5
+    -0,0045 / -0,0029; Epoche 2: R3 -0,0100 / -0,0101, R4 -0,0097 / -0,0072, R5 -0,0043 / -0,0036; alle KI unter 0.
+  - **Lesung 2 (Luecke kleiner): NICHT erfuellt, die Luecke ist groesser.** Train/Val-Brier-Test auf denselben 40 + 40
+    Dateien (`train_val_brier_g2-b31sN_{val,train}.json`, Auswertung mit `train_val_brier_readout.evaluate_run`,
+    Artefakt `train_val_brier_b31_vs_b25_readout.json`; Rundenmenge all_rounds, Luecke = Val minus Train, zwei
+    unabhaengige Datei-Bootstraps): Epoche 8 g2-b31 +0,0439 [+0,0295; +0,0583] / +0,0393 [+0,0239; +0,0545] gegen
+    g2-b25 +0,0377 [+0,0231; +0,0522] / +0,0339 [+0,0198; +0,0474]. Train-Brier Epoche 8: 0,1542 / 0,1589 gegen
+    0,1559 / 0,1579; Val-Brier 0,1982 / 0,1982 gegen 0,1936 / 0,1917. Die Luecke steht bei g2-b31 schon an Epoche 2
+    offen (+0,0198 / +0,0184, KI ueber 0), bei g2-b25 erst an Epoche 4. Selbstpruefung gegen `epoch_history` in allen
+    vier Laeufen PASS (die Val-Liste ist der Val-Split der Laeufe).
+  - **Lesung 4 (Arena ueber die Auswahlregel): keine Epoche besteht.** Gegen g2-b25sN Epoche 2 sind die Epochen 4-8
+    in R3 um 0,014 bis 0,019 und in R4 um 0,012 bis 0,020 schlechter (alle KI unter 0), in R5 um 0,003 bis 0,006
+    (Seed 2 Epoche 5 und 7 mit 0 am KI-Rand). Keine Arena, kein A1; der Arm ist offline entschieden.
+  - **Policy (mitberichtet):** an derselben Epoche -0,0025 bis -0,0048 schlechter, alle KI unter 0, beide Seeds.
+  - **Lesung (HERLEITUNG):** seltenere Wiederholung derselben Partie macht den Wertkopf nicht besser, sondern
+    schlechter, bei unveraendert fallendem Train-Brier. Mit ganzen Partien je Schritt sieht der Wertkopf weniger
+    verschiedene Partien je Batch und je Epoche nur ein Viertel der Ausgaenge; ob der Schaden daher kommt, ist nicht
+    getrennt gemessen. Der Eindruck aus dem Trainings-Val von Seed 1 (Minimum bei Epoche 4) wiederholt sich in Seed 2
+    nicht und traegt auf dem Tessa-Val-Satz nicht.
+  - **Folge fuer g2-b35:** Phase 2 laeuft mit der Zeilen-Maske (`phase2_row`); `phase2_game` wird nicht gefahren.
+  - **Laufzeit der Auswertung:** Tessa-Val 32 Checkpoints 816,3 s Wanduhr (CUDA, neben dem Training g2-b35s1_p1,
+    GEBREMST).

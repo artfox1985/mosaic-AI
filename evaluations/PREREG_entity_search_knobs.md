@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g). -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
 ## par.0 Herkunft und Zaehlweise
@@ -239,6 +239,18 @@ je Stunde; Black-Box-Verfahren brauchen bei engen Gegnern Partien bis in die Zeh
 Tage fuer 3-5 Zahlen. Deshalb vorher par.4h. Reihenfolge: nach Ast H (zeigt erst, ob die Knoepfe
 fuer g1 etwas bewegen). Wird ein Knopf Generation fuer Generation gegen 0 getrieben, ist das
 zugleich der Beleg fuer den Endzustand.
+
+## Offener Punkt M4: Blattwert P(Sieg) gegen E[u] (geparkt 2026-12-08, NICHT registriert)
+
+Geparkt am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b, Liste "Ohne eigene Nummer, aber Arbeit in g2"
+(Nutzer: *"schau ob du offene themen in andere passende preregs parken kannst. wenn nicht erstell preregs."*). Der
+Punkt ist ein Suchknopf am Blattwert ohne Training und gehoert damit zur Frage dieser Datei. Woertlich verschoben:
+
+- M4: Blattwert P(Sieg) gegen E[u], eine Arena, kein Training (Stammdatei par.6c).
+
+Herkunft und Entscheid zum Zeitpunkt stehen in der Stammdatei par.6c ("Bewusst NICHT vor dem Self-Play": M4 als
+Vergleichsarm, Wertziel par.4j; Nutzer 2026-12-02: *"M4 nach dem Start"*). Keine Kennung, keine Leseregel, kein Lauf;
+beides wird vor einem Lauf hier registriert.
 
 ## par.10 Ergebnis
 

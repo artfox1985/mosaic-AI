@@ -49,6 +49,8 @@ EXCEPTIONS = {
     "input-rescale-v1":"g2-b13 Weg B: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
     # Folgearme der Tuerme (par.5c-par.5e): per _cli_args.update(_followup_knobs) nur, wenn gesetzt
     "first-epoch-snapshots": "g2-b42: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "epoch-snapshots": "g2-b81: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "lr-schedule-start-epoch": "g2-b82/g2-b83 Stufe 2: per _cli_args.update(_followup_knobs) nur, wenn > 0",
     "towers-value-base-grad-scale": "g2-b44/g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-base-lr-scale": "g2-b44: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-freeze-value-tower": "g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
@@ -57,6 +59,8 @@ EXCEPTIONS = {
     "margin-form-teacher": "g2-b49: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "margin-form-teacher-mu": "g2-b49: wie margin-form-teacher",
     "margin-form-teacher-source": "g2-b49: wie margin-form-teacher (mit Lehrer immer, auch 'same')",
+    "margin-form-teacher-output": "g2-b49/g2-b62: wie margin-form-teacher (mit Lehrer immer, auch 'main')",
+    "margin-form-teacher-scope": "par.5b g2-b82/g2-b83: per _cli_args.update(_followup_knobs) nur, wenn != form",
 }
 
 
@@ -174,6 +178,23 @@ class TrainManifestFlags(unittest.TestCase):
                         'if _followup_knobs:\n',
                         '_followup_knobs = {}\n'):
             self.assertIn(snippet, self.text)
+
+    def test_lr_schedule_start_epoch_written_only_when_set(self):
+        """g2-b82/g2-b83 Stufe 2: der Versatz geht nur bei K > 0 in die Folgearm-Knoepfe
+        (K = 0: Manifest, Fingerabdruck und Checkpoint bitgleich zum Bestand)."""
+        self.assertIn('    if lr_schedule_start_epoch:\n'
+                      '        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)',
+                      self.text)
+        self.assertEqual(self.text.count('_followup_knobs["lr_schedule_start_epoch"]'), 1)
+
+    def test_margin_form_teacher_scope_written_only_when_full(self):
+        """par.5b (ENTSCHEID 2026-12-08): der Geltungsbereich geht nur bei != form in die
+        Folgearm-Knoepfe (form: Manifest, Fingerabdruck und Checkpoint bitgleich zum Bestand)."""
+        self.assertIn('        if margin_form_teacher_scope != "form":\n'
+                      '            _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope',
+                      self.text)
+        self.assertEqual(self.text.count('_followup_knobs["margin_form_teacher_scope"]'), 1)
+        self.assertIn('margin_form_teacher_scope=args.margin_form_teacher_scope', self.text)
 
     def test_opp_points_head_with_towers_adds_no_new_manifest_key(self):
         """g2-b39 benutzt das vorhandene --opp-points-head (Manifest-Schluessel immer im Literal,

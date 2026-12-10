@@ -10,7 +10,8 @@ Liest je Seed das Arena-Artefakt und die drei Begleitartefakte (rounds, columns,
 
 Aufruf (aus dem Projektordner):
     python -X utf8 tools/probes/towers_arena_block_summary.py t4 g2-b54
-    python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38
+    python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2
+    python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87 --extra t18:3
 
 Reine Auswertung vorhandener Artefakte, kein Messlauf; schreibt nichts.
 """
@@ -42,15 +43,29 @@ def main():
     parser.add_argument("tag", help="Arena-Tag, z.B. t4")
     parser.add_argument("candidate", help="Seite B ohne Seed-Suffix, z.B. g2-b54")
     parser.add_argument("--base", default="g2-b28", help="Seite A ohne Seed-Suffix")
+    parser.add_argument("--base-suffix", default="",
+                        help="Suffix der Seite A hinter dem Seed, z.B. _ep2 (Seite ohne Bloecke, -NoBlocksSide A)")
+    parser.add_argument("--extra", action="append", default=[], metavar="TAG:SEED",
+                        help="weiterer Lauf desselben Vergleichs, der mitgepoolt wird, z.B. t18:3 (dritter Seed)")
     args = parser.parse_args()
 
+    runs = [(args.tag, 1), (args.tag, 2)]
+    for item in args.extra:
+        extra_tag, _, extra_seed = item.partition(":")
+        if not extra_tag or not extra_seed.isdigit():
+            raise SystemExit(f"--extra erwartet TAG:SEED, bekam {item!r}")
+        runs.append((extra_tag, int(extra_seed)))
+
     pooled = []
-    for seed in (1, 2):
-        prefix = f"evaluations/artifacts/towers_a1_{args.tag}_s{seed}"
-        matches = glob.glob(f"{prefix}_{args.base}s{seed}_vs_{args.candidate}s{seed}_*fixed200.json")
+    for run_tag, seed in runs:
+        prefix = f"evaluations/artifacts/towers_a1_{run_tag}_s{seed}"
+        pattern = f"{prefix}_{args.base}s{seed}{args.base_suffix}_vs_{args.candidate}s{seed}_*fixed200.json"
+        matches = glob.glob(pattern)
         if not matches:
-            print(f"Seed {seed}: Arena-Artefakt fehlt (noch nicht fertig oder nur .partial.json)")
+            print(f"Seed {seed}: Arena-Artefakt fehlt (noch nicht fertig oder nur .partial.json): {pattern}")
             continue
+        if len(matches) > 1:
+            raise SystemExit(f"Seed {seed}: mehrere Arena-Artefakte passen auf {pattern}: {matches}")
         arena = load(matches[0])
         pairs = arena["per_pair_scores"]
         if len(pairs) % BLOCK_SIZE:

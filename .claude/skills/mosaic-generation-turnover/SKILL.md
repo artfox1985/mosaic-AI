@@ -55,7 +55,7 @@ Laufzeiten im Artefakt, Regel 0 (geprueft oder markiert).
 
 Nutzer: *"nicht dass es dann im training ein boeses erwachen gibt"*. Beide Fragen ("welche Sims, wie viele
 Partien", `PREREG_entity_g2_window.md` par.7c) werden VOR dem Start beantwortet, mit dem Generator, der erzeugt.
-Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b, g2-Fenster par.4b-4d).
+Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b, `PREREG_entity_g2_generation_sims.md` par.4b-4d).
 
 **Sims (je Klasse, vor allem der Schwarm):**
 1. **Suche gegen Netz beim Wert**, je Sims-Stufe und Runde, auf identischen Zustaenden (Vorstufe, Stammdatei par.6b;
@@ -81,7 +81,7 @@ Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b,
    Summe der Datensatzgroessen; duenne Policy-Ziele seit 2026-12-02). Der Speicher begrenzt das Fenster NICHT
    (Nutzer-Entscheid, g2-Fenster par.8 Nr. 2); reicht er nicht, wird ausgelagert, und der Bau gehoert VOR das
    Training.
-3. **Dosispruefung vorbereitet** (g2-Fenster par.7b): Verdopplungsstufen, Warmstart-Rezept, fester Val-Satz, zwei
+3. **Dosispruefung vorbereitet** (`PREREG_entity_g2_dose_curve.md` par.7b): Verdopplungsstufen, Warmstart-Rezept, fester Val-Satz, zwei
    Val-Saetze (Datenmangel gegen Verschiebung); die Stufen laufen waehrend der Erzeugung auf der GPU.
 4. **Policy-Ziele je Partie gegen Wert-Ziele je Partie** im Blick behalten (g1-Fenster: rund 141 Policy-Zustaende
    je Partie, ein Ausgang): der Wertkopf ist der datenhungrige.

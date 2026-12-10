@@ -9,8 +9,10 @@
 #   & .\tools\chains\entity_g2_b28_remote.ps1 -Seed 1            (Bau, Offline-Vergleich, Arena)
 #   & .\tools\chains\entity_g2_b28_remote.ps1 -Seed 1 -NoArena   (nur Bau und Offline-Vergleich)
 #   & .\tools\chains\entity_g2_b28_remote.ps1 -Seed 1 -ArenaOnly (Netz liegt schon vor)
-param([Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed, [int]$Epoch = 2, [int]$Threads = 14,
-      [switch]$NoArena, [switch]$ArenaOnly)
+#   & .\tools\chains\entity_g2_b28_remote.ps1 -Seed 3 -NoArena -NoOffline
+#     (dritter Seed, PREREG_entity_round_result_heads.md par.12: nur A1, Export, Paritaet; ein g2-b01s3 gibt es nicht)
+param([Parameter(Mandatory = $true)][ValidateSet(1, 2, 3)][int]$Seed, [int]$Epoch = 2, [int]$Threads = 14,
+      [switch]$NoArena, [switch]$ArenaOnly, [switch]$NoOffline)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what fehlgeschlagen ($LASTEXITCODE)" } }
@@ -29,7 +31,8 @@ if (-not $ArenaOnly) {
     $ckpt = "models/alphazero_$($b25)_p_ep$Epoch.pth"
     if (-not (Test-Path $ckpt)) { throw "fehlt: $ckpt (NICHT neu trainieren, melden; Ersatz laut Prereg waere g2-b20s$Seed)" }
     if (-not (Test-Path "data/.cache_fc527bedb0b2.h5")) { throw "fehlt: data/.cache_fc527bedb0b2.h5 (Val-Cache, den A1 von g2-b25 gebaut hat)" }
-    foreach ($f in @("models/alphazero_$b01.pth", "models/alphazero_$b25.pth")) { if (-not (Test-Path $f)) { throw "fehlt: $f (Offline-Vergleich)" } }
+    if (-not $NoOffline) { foreach ($f in @("models/alphazero_$b01.pth", "models/alphazero_$b25.pth")) { if (-not (Test-Path $f)) { throw "fehlt: $f (Offline-Vergleich)" } } }
+    if (-not (Test-Path "models/$b25.spec.json")) { throw "fehlt: models/$b25.spec.json" }
     if (-not (Test-Path "models/$v.spec.json")) { Copy-Item "models/$b25.spec.json" "models/$v.spec.json" }
 
     Write-Host "=== $(Get-Date -Format s) Start A1 $ckpt -> $v"
@@ -40,6 +43,7 @@ if (-not $ArenaOnly) {
     python -X utf8 -u tools/probes/entity_native_margin_parity.py --checkpoints "models/alphazero_$v.pth" --out "evaluations/artifacts/entity_native_margin_parity_$v.json"
     Assert-Ok "Paritaet"
 
+    if ($NoOffline) { Write-Host "=== $(Get-Date -Format s) Bau $v fertig (Offline-Vergleich uebersprungen, -NoOffline)"; exit 0 }
     Write-Host "=== $(Get-Date -Format s) Offline-Vergleich gegen die A1-Netze $b01 und $b25 (Tessa-Val-Satz)"
     $eval = "evaluations/artifacts/b28s$($Seed)_vs_b01_b25_tessa_eval.json"
     python -X utf8 -u tools/checkpoint_val_eval.py --checkpoints "models/alphazero_$b01.pth" "models/alphazero_$b25.pth" "models/alphazero_$v.pth" --val-list data/window_entity_g1_k12_val.txt --train-manifest tools/chains/entity_g2_tessa_val_eval_env.json --device cuda --out $eval

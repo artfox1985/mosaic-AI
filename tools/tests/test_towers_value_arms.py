@@ -198,6 +198,63 @@ class ValueBlock(unittest.TestCase):
         self.assertTrue(any(k.startswith("value_conv_block.") for k in state))
         self.assertFalse(any(k.startswith("value_fusion.") for k in state))
 
+    def test_export_writes_value_block_metadata_only_with_block(self):
+        """tools/export_towers_onnx.py: Kennung `mosaic.value_block` = "1" genau bei Netzen mit
+        Wert-Block (native Inferenz verlangt Kennung und Initializer zusammen); Bestand ohne
+        Eintrag. Baut das Modell ueber `build_towers_model` wie der echte Export."""
+        import tempfile
+        import onnx
+        from export_towers_onnx import (VALUE_BLOCK_META_KEY, VALUE_BLOCK_META_VALUE, TowersExportWrapper,
+                                        build_towers_model, write_value_block_metadata)
+        for with_block in (True, False):
+            model, _hp = build_towers_model(fa._ckpt(_net(value_block=with_block).eval()), "test_b45")
+            self.assertEqual(model.has_value_block, with_block)
+            w = TowersExportWrapper(model).eval()
+            planes, flat = fa._inputs(model, b=2)
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "t.onnx"
+                torch.onnx.export(w, (planes, flat), str(path), input_names=["planes", "state"],
+                                  output_names=w.output_names(), opset_version=13, dynamo=False)
+                self.assertEqual(write_value_block_metadata(path, model), with_block)
+                proto = onnx.load(str(path))
+            meta = {p.key: p.value for p in proto.metadata_props}
+            # torch legt identische Initializer zusammen (hier: Block = Kopie des letzten Rumpf-Blocks)
+            # und gibt die uebrigen Namen ueber Identity-Knoten aus; die native Inferenz liest beide
+            # (entity_infer.rs `from_proto_with_scope`, Aliase).
+            names = [t.name for t in proto.graph.initializer]
+            names += [o for n in proto.graph.node if n.op_type == "Identity" for o in n.output]
+            inits = [n for n in names if n.startswith("towers.value_conv_")]
+            if with_block:
+                self.assertEqual(meta.get(VALUE_BLOCK_META_KEY), VALUE_BLOCK_META_VALUE)
+                self.assertTrue(inits)
+            else:
+                self.assertNotIn(VALUE_BLOCK_META_KEY, meta)
+                self.assertFalse(inits)
+
+    def test_a1_probe_loads_value_block(self):
+        """tools/probes/round_block_probe.py (A1): ein Stand mit Wert-Block wird mit Block gebaut,
+        seine Gewichte kommen aus dem Checkpoint, nur die Rundenbloecke sind neu, und die Sonde
+        liest den Ausgang der Wert-Fusion hinter dem Block."""
+        if str(REPO / "tools" / "probes") not in sys.path:
+            sys.path.insert(0, str(REPO / "tools" / "probes"))
+        from round_block_probe import build_probe_model, forward_features
+        net = _net(value_block=True).eval()
+        state = net.state_dict()
+        model, report = build_probe_model(fa._ckpt(net), seed=1)
+        self.assertTrue(model.has_value_block)
+        own = model.state_dict()
+        for k in state:
+            if k.startswith(("value_conv_block.", "value_conv_norm.")):
+                self.assertTrue(torch.equal(own[k], state[k]), k)
+        self.assertTrue(all(k.startswith("margin_round_heads.") or k == "margin_round_mode"
+                            for k in report["missing_keys"]), report["missing_keys"])
+        planes, flat = fa._inputs(model, b=3)
+        with torch.no_grad():
+            shared, _ = forward_features(model, planes, flat)
+            p_in, f_in = model.rescale_inputs(planes, flat)
+            want = model.value_fusion(model._base_and_value_input(p_in, f_in)[1])
+        self.assertTrue(torch.equal(shared, want))
+
     def test_checkpoint_round_trip(self):
         net = _net(value_block=True).eval()
         model, _ = build_model_from_checkpoint(fa._ckpt(net))
@@ -355,6 +412,138 @@ class TeacherForm(unittest.TestCase):
         with self.assertRaises(ValueError):
             margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, form_teacher=teach)
 
+    # ---- par.5b (PREREG_entity_g2_window.md, ENTSCHEID 2026-12-08): --margin-form-teacher-scope
+    def _scope_data(self, n=12, seed=5):
+        g = torch.Generator().manual_seed(seed)
+        logits = torch.randn(n, K, generator=g, dtype=torch.float64)
+        m_star = torch.randint(-6, 7, (n,), generator=g).double()
+        m_star = torch.where(m_star == 0, torch.ones_like(m_star), m_star)
+        m_now = torch.randint(-3, 4, (n,), generator=g).double()
+        wdl = (m_star > 0).double()
+        mix = torch.stack([torch.rand(n, generator=g, dtype=torch.float64),
+                           torch.rand(n, generator=g, dtype=torch.float64)], 1)
+        t = torch.softmax(torch.randn(n, K, generator=g, dtype=torch.float64) * 2.0, -1)
+        k0, k1 = SMALL["margin_k_min"], SMALL["margin_k_max"]
+        idx, _ = margin_dist.margin_target_bins(m_star, m_now, wdl, k0, k1, True)
+        return logits, m_star, m_now, wdl, mix, t, idx, k0, k1
+
+    def _ce(self, logits, idx, m_now, mix, k0, k1, teach=None, **kw):
+        return margin_dist.margin_dist_decomposed_ce(logits, idx, m_now, k0, k1, True, mix,
+                                                     form_teacher=teach, **kw)
+
+    def test_scope_form_is_bit_identical_to_existing(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.full((n,), 0.3), torch.ones(n, dtype=torch.bool))
+        old = self._ce(logits, idx, m_now, mix, k0, k1, teach)
+        new = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="form")
+        self.assertTrue(torch.equal(old, new))
+        # Ohne Lehrer aendert der Schalter ebenfalls nichts.
+        self.assertTrue(torch.equal(self._ce(logits, idx, m_now, mix, k0, k1),
+                                    self._ce(logits, idx, m_now, mix, k0, k1,
+                                             form_teacher_scope="full")))
+        with self.assertRaises(ValueError):
+            self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="side")
+
+    def test_scope_full_mu_one_equals_existing_without_teacher(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.ones(n), torch.ones(n, dtype=torch.bool))
+        base = self._ce(logits, idx, m_now, mix, k0, k1)
+        full = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(base, full))
+        # Skalares mu wie in einer Zeile mit Rundfunk.
+        full_s = self._ce(logits, idx, m_now, mix, k0, k1, (t, torch.ones(1), teach[2]),
+                          form_teacher_scope="full")
+        self.assertTrue(torch.equal(base, full_s))
+        # Auf Verlust-Ebene (Hauptausgang, je Runde, Bloecke) ebenso.
+        l_base, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix)
+        l_full, _ = margin_dist.margin_dist_loss(logits, m_star, m_now, wdl, k0, k1, True, side_mix=mix,
+                                                 form_teacher=teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(l_base, l_full))
+        rounds = torch.arange(n) % 5 + 1
+        blk = logits.unsqueeze(1).expand(n, 4, K)
+        b0, w0 = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                     side_mix=mix)
+        b1, w1 = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                     side_mix=mix, form_teacher=teach,
+                                                     form_teacher_scope="full")
+        self.assertTrue(torch.equal(b0, b1))
+        self.assertTrue(torch.equal(w0, w1))
+
+    def test_scope_full_mu_zero_student_equal_teacher_has_zero_grad_and_ignores_outcome(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        teach = (t, torch.zeros(n), torch.ones(n, dtype=torch.bool))
+        student = t.log().clone().requires_grad_(True)  # softmax(student) = T
+        loss = self._ce(student, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        loss.sum().backward()
+        self.assertLess(float(student.grad.abs().max()), 1e-12)
+        # Wert = Entropie von T, unabhaengig von side_mix und vom Partie-Ergebnis.
+        ent = -(t * t.log()).sum(-1)
+        self.assertTrue(torch.allclose(loss.detach(), ent, atol=1e-12))
+        mix2 = torch.stack([1.0 - mix[:, 0], 1.0 - mix[:, 1]], 1)
+        idx2 = (K - 1) - idx  # anderes Ergebnis, andere Seite
+        other = self._ce(t.log(), idx2, m_now, mix2, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(loss.detach(), other))
+        # Ausgang: Bloecke mit denselben Logits ergeben dieselben Zeilenverluste wie der Hauptausgang.
+        rounds = torch.arange(n) % 4 + 1
+        blk = t.log().unsqueeze(1).expand(n, 4, K)
+        b, w = margin_dist.margin_round_block_loss(blk, m_star, m_now, wdl, k0, k1, True, rounds,
+                                                   side_mix=mix, form_teacher=teach,
+                                                   form_teacher_scope="full")
+        m, mw = margin_dist.margin_dist_loss_by_round(t.log(), m_star, m_now, wdl, k0, k1, True, rounds,
+                                                      side_mix=mix2, num_rounds=4, form_teacher=teach,
+                                                      form_teacher_scope="full")
+        self.assertTrue(torch.allclose(b, m, atol=1e-12))
+        self.assertTrue(torch.equal(w, mw))
+
+    def test_scope_full_moves_side_mass_toward_teacher_form_does_not(self):
+        """Lehrer mit 70 % Masse auf der NICHT eingetretenen Seite; mu = 0, lambda = 1."""
+        k0, k1 = SMALL["margin_k_min"], SMALL["margin_k_max"]
+        m_star, m_now, wdl = torch.tensor([3.0]), torch.tensor([0.0]), torch.tensor([1.0])
+        idx, _ = margin_dist.margin_target_bins(m_star, m_now, wdl, k0, k1, False)
+        pos = margin_dist.margin_side_positive(m_now, k0, k1, False, 1, "cpu", torch.float64)[0]
+        t = torch.zeros(1, K, dtype=torch.float64)
+        t[0, ~pos] = 0.7 / float((~pos).sum())
+        t[0, pos] = 0.3 / float(pos.sum())
+        mix = torch.tensor([[1.0, 0.5]], dtype=torch.float64)
+        teach = (t, torch.zeros(1), torch.ones(1, dtype=torch.bool))
+
+        def neg_mass_after_step(scope):
+            lg = torch.zeros(1, K, dtype=torch.float64, requires_grad=True)
+            loss = margin_dist.margin_dist_decomposed_ce(lg, idx, m_now, k0, k1, False, mix,
+                                                         form_teacher=teach, form_teacher_scope=scope)
+            loss.sum().backward()
+            with torch.no_grad():
+                before = float(torch.softmax(lg, -1)[0, ~pos].sum())
+                after = float(torch.softmax(lg - 0.5 * lg.grad, -1)[0, ~pos].sum())
+            return before, after
+
+        b_full, a_full = neg_mass_after_step("full")
+        b_form, a_form = neg_mass_after_step("form")
+        self.assertGreater(a_full, b_full)   # Richtung Lehrer (0,7 auf der Verlustseite)
+        self.assertLess(a_form, b_form)      # Bestand: Seite folgt dem Ergebnis, nicht dem Lehrer
+
+    def test_scope_full_invalid_rows_get_existing_loss(self):
+        logits, m_star, m_now, wdl, mix, t, idx, k0, k1 = self._scope_data()
+        n = logits.shape[0]
+        valid = torch.arange(n) % 3 != 0
+        teach = (t, torch.full((n,), 0.25), valid)
+        base = self._ce(logits, idx, m_now, mix, k0, k1)
+        full = self._ce(logits, idx, m_now, mix, k0, k1, teach, form_teacher_scope="full")
+        self.assertTrue(torch.equal(full[~valid], base[~valid]))
+        self.assertFalse(torch.allclose(full[valid], base[valid]))
+        ce_t = -(t * torch.log_softmax(logits, -1)).sum(-1)
+        want = 0.25 * base + 0.75 * ce_t
+        self.assertTrue(torch.allclose(full[valid], want[valid], atol=1e-12))
+        # T = 0 in einer gueltigen Zeile: Lehrer-Term exakt 0.
+        t0 = t.clone()
+        t0[1] = 0.0
+        z = self._ce(logits, idx, m_now, mix, k0, k1, (t0, torch.zeros(n), torch.ones(n, dtype=torch.bool)),
+                     form_teacher_scope="full")
+        self.assertEqual(float(z[1]), 0.0)
+
     def test_next_round_rows(self):
         g = torch.tensor([0, 0, 0, 0, 1, 1, 1, 2])
         r = torch.tensor([1, 1, 2, 4, 1, 2, 2, 5])
@@ -383,6 +572,183 @@ class TeacherForm(unittest.TestCase):
                                                                                  torch.tensor([2]))[0]))
         self.assertTrue(bool((probs[4] == 0).all()))
         self.assertTrue(torch.equal(mu, torch.full((7,), 0.5)))
+
+    def test_next_round_player_switch(self):
+        """Perspektive am Rundenwechsel: M* und m_now stehen aus Sicht des Spielers am Zug. Sagt
+        der Lehrer am Folgezustand j den WAHREN Rest (M*_j - m_now_j) voraus, muss der
+        transportierte Rest an jeder Zeile i der wahre Rest M*_i - m_now_i sein, auch wenn an j
+        der andere Spieler am Zug ist."""
+        class _Ds:
+            # Partie 0: Spieler 0, 1, 0 | 1, 0 | 1 (Runde 2 und 3 beginnt Spieler 1), Endmargin
+            # Spieler 0 = +4; verbuchter Stand aus Sicht von Spieler 0: 0, 0, 1 | 2, 2 | 3.
+            # Partie 1: Spieler 0, 1 | 0, Endmargin Spieler 0 = -3; Stand 0, 0 | -1.
+            rounds = torch.tensor([1, 1, 1, 2, 2, 3, 1, 1, 2])
+            margin_eff_final = torch.tensor([4., -4., 4., -4., 4., -4., -3., 3., -3.])
+            margin_now = torch.tensor([0., 0., 1., -2., 2., -3., 0., 0., -1.])
+            game_index = torch.tensor([0, 0, 0, 0, 0, 0, 1, 1, 1])
+        ds = _Ds()
+        k0 = SMALL["margin_k_min"]
+        true_rest = (ds.margin_eff_final - ds.margin_now).long()
+        rows, ref = mft.teacher_reference(ds, "next_round")
+        self.assertEqual(rows.tolist(), [3, 5, 8])
+        table = torch.nn.functional.one_hot(true_rest[rows] - k0, K).half()
+        probs, _, valid = mft.form_teacher_for_batch(table, ref, 0.5, "cpu", k_min=k0)
+        self.assertEqual(valid.tolist(), [True, True, True, True, True, False, True, True, False])
+        for i in range(9):
+            if not bool(valid[i]):
+                continue
+            want = torch.nn.functional.one_hot(true_rest[i] - k0, K).float()
+            self.assertTrue(torch.equal(probs[i], want), (i, probs[i].argmax().item() + k0,
+                                                          int(true_rest[i])))
+
+    def test_shift_with_sign(self):
+        k0 = SMALL["margin_k_min"]
+        p = torch.zeros(2, K)
+        p[:, 1 - k0] = 0.7        # Wert +1
+        p[:, 4 - k0] = 0.3        # Wert +4
+        same = margin_dist.shift_teacher_probs(p, torch.tensor([2, 2]))
+        self.assertTrue(torch.equal(margin_dist.shift_teacher_probs(p, torch.tensor([2, 2]),
+                                                                    sign=torch.tensor([1, 1]), k_min=k0), same))
+        flip = margin_dist.shift_teacher_probs(p, torch.tensor([2, 0]), sign=torch.tensor([-1, -1]), k_min=k0)
+        self.assertAlmostEqual(float(flip[0, 1 - k0]), 0.7, places=6)   # -1 + 2
+        self.assertAlmostEqual(float(flip[0, -2 - k0]), 0.3, places=6)  # -4 + 2
+        self.assertAlmostEqual(float(flip[1, -1 - k0]), 0.7, places=6)
+        self.assertAlmostEqual(float(flip[1, -4 - k0]), 0.3, places=6)
+        with self.assertRaises(ValueError):
+            margin_dist.shift_teacher_probs(p, torch.tensor([0, 0]), sign=torch.tensor([1, 1]))
+        with self.assertRaises(ValueError):
+            margin_dist.shift_teacher_probs(p, torch.tensor([0, 0]), sign=torch.tensor([0, 1]), k_min=k0)
+
+    def test_stored_table_roundtrip_and_guards(self):
+        """Gespeichertes Feld: erster Lauf rechnet und legt ab, zweiter liest (ohne Lehrer-Rechnung),
+        anderer Schluessel = andere Datei, verdorbene Datei = harter Fehler, ohne store keine Datei."""
+        import os
+        import tempfile
+
+        class _Ds:
+            rounds = torch.tensor([1, 1, 2, 2, 3])
+            margin_eff_final = torch.tensor([3., -3., 3., -3., 3.])
+            margin_now = torch.tensor([0., 0., 1., -1., 2.])
+            game_index = torch.tensor([0, 0, 0, 0, 0])
+            window_cache_key_full = "f" * 32
+
+        calls = []
+
+        def fake_probs(teacher, dataset, rows, device, batch_size=4096, progress_every=0, output="main"):
+            calls.append(rows.clone())
+            return (torch.arange(rows.numel() * K, dtype=torch.float32).view(-1, K) / 100.0).half()
+
+        orig = mft.teacher_probs_for_rows
+        mft.teacher_probs_for_rows = fake_probs
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                ds = _Ds()
+                ds.cache_path_h5 = os.path.join(d, ".cache_abc.h5")
+                store = {"teacher_sha256": "0" * 64, "k_min": SMALL["margin_k_min"],
+                         "k_max": SMALL["margin_k_max"], "residual": True}
+                t1, frac1, info1 = mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                self.assertEqual(info1["status"], "gerechnet und gespeichert")
+                self.assertTrue(os.path.basename(info1["path"]).startswith(".teacher_form_"))
+                self.assertEqual(os.path.dirname(info1["path"]), os.path.abspath(d))
+                ref1 = ds.margin_form_teacher_ref.clone()
+                t2, frac2, info2 = mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                self.assertEqual(info2["status"], "geladen")
+                self.assertEqual(len(calls), 1)
+                self.assertTrue(torch.equal(t1, t2))
+                self.assertTrue(torch.equal(ref1, ds.margin_form_teacher_ref))
+                self.assertEqual(frac1, frac2)
+                # Anderer Lehrer -> anderer Schluessel, eigene Datei.
+                _, _, info3 = mft.attach_teacher_form(ds, None, "next_round", "cpu",
+                                                      store=dict(store, teacher_sha256="1" * 64))
+                self.assertNotEqual(info3["path"], info1["path"])
+                self.assertEqual(len(calls), 2)
+                # Verdorbene Datei unter dem richtigen Namen: harter Fehler, kein Ueberschreiben.
+                bad = torch.load(info1["path"], weights_only=True)
+                bad["rows"] = bad["rows"] + 1
+                torch.save(bad, info1["path"])
+                with self.assertRaises(ValueError):
+                    mft.attach_teacher_form(ds, None, "next_round", "cpu", store=store)
+                # Ohne store: keine neue Datei.
+                before = sorted(os.listdir(d))
+                mft.attach_teacher_form(ds, None, "same", "cpu")
+                self.assertEqual(sorted(os.listdir(d)), before)
+                # Ohne Fenster-Schluessel mit store: Fehler.
+                ds2 = _Ds()
+                ds2.window_cache_key_full = None
+                ds2.cache_path_h5 = ds.cache_path_h5
+                with self.assertRaises(ValueError):
+                    mft.attach_teacher_form(ds2, None, "next_round", "cpu", store=store)
+        finally:
+            mft.teacher_probs_for_rows = orig
+
+    def test_table_material_depends_on_every_field(self):
+        base = dict(window_key_full="a" * 32, n_rows=10, teacher_sha256="b" * 64, source="next_round",
+                    k_min=-55, k_max=55, residual=True, env_fingerprint="MOSAIC_X=1",
+                    teacher_output="main")
+        d0 = mft.teacher_table_digest(mft.teacher_table_material(**base))
+        for key, other in (("window_key_full", "c" * 32), ("n_rows", 11), ("teacher_sha256", "d" * 64),
+                           ("source", "same"), ("k_min", -54), ("k_max", 54), ("residual", False),
+                           ("env_fingerprint", ""), ("teacher_output", "round_blocks")):
+            d1 = mft.teacher_table_digest(mft.teacher_table_material(**dict(base, **{key: other})))
+            self.assertNotEqual(d0, d1, key)
+
+    def _round_dataset(self, net):
+        """Datensatz-Attrappe mit get_batch: je Zeile Runde 1..5 im Flachvektor."""
+        from config import FLAT_ROUND_INDEX, FLAT_ROUND_SCALE
+        planes, flat = fa._inputs(net, b=10, seed=5)
+        flat = flat.clone()
+        rounds = torch.tensor([1, 2, 3, 4, 5, 1, 2, 3, 4, 5])
+        flat[:, FLAT_ROUND_INDEX] = rounds.float() / FLAT_ROUND_SCALE
+
+        class _Ds:
+            bitpacked = False
+
+            def get_batch(self, idx):
+                return planes[idx], flat[idx]
+        return _Ds(), planes, flat, rounds
+
+    def _a1_teacher(self):
+        """Lehrer mit A1-Bloecken, Haupt- und Blockkoepfe absichtlich verschieden."""
+        net = _net(seed=9, margin_round_blocks="leaf")
+        g = torch.Generator().manual_seed(41)
+        with torch.no_grad():
+            for i, blk in enumerate(net.margin_round_heads):
+                for p in blk.parameters():
+                    p.add_(torch.randn(p.shape, generator=g) * (0.5 + i))
+        return net.eval()
+
+    def test_output_main_is_margin_logits_and_round_blocks_is_block_of_row_round(self):
+        net = self._a1_teacher()
+        ds, planes, flat, rounds = self._round_dataset(net)
+        rows = torch.arange(10)
+        with torch.no_grad():
+            heads = named_outputs(net, net(planes, flat))
+        main = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4)
+        dflt = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4, output="main")
+        self.assertTrue(torch.equal(main, dflt))
+        self.assertTrue(torch.equal(main, torch.softmax(heads["margin_logits"].float(), -1).half()))
+        blk = mft.teacher_probs_for_rows(net, ds, rows, "cpu", batch_size=4, output="round_blocks")
+        rl = torch.softmax(heads["margin_round_logits"].float(), -1).half()
+        for i in range(10):
+            r = int(rounds[i])
+            want = main[i] if r == 5 else rl[i, r - 1]
+            self.assertTrue(torch.equal(blk[i], want), (i, r))
+            if r < 5:
+                self.assertFalse(torch.allclose(blk[i].float(), main[i].float(), atol=1e-3), (i, r))
+                other = rl[i, r % 4]  # Block einer anderen Runde
+                self.assertFalse(torch.allclose(blk[i].float(), other.float(), atol=1e-3), (i, r))
+
+    def test_round_blocks_without_blocks_aborts(self):
+        net = _net().eval()
+        self.assertIsNone(mft.check_teacher_output(net, "main"))
+        self.assertIsNotNone(mft.check_teacher_output(net, "round_blocks"))
+        self.assertIsNotNone(mft.check_teacher_output(net, "leaf"))
+        self.assertIsNone(mft.check_teacher_output(self._a1_teacher(), "round_blocks"))
+        ds, *_ = self._round_dataset(net)
+        with self.assertRaises(ValueError):
+            mft.teacher_probs_for_rows(net, ds, torch.arange(3), "cpu", output="round_blocks")
+        with self.assertRaises(ValueError):
+            mft.attach_teacher_form(ds, net, "same", "cpu", output="bogus")
 
     def test_teacher_compatibility(self):
         net = _net()
@@ -428,6 +794,20 @@ class TrainLoop(fa._EpochRun, unittest.TestCase):
         self.assertEqual(base["t_ploss"], same["t_ploss"])
         mixed = self._epoch(self._setup_mix(teacher=(table, 0.0)), with_ref=True)
         self.assertNotAlmostEqual(base["t_vloss"], mixed["t_vloss"], places=3)
+
+    def test_teacher_scope_full_reaches_loss(self):
+        """par.5b: der Geltungsbereich aus LossSetup kommt im Trainingsverlust an
+        (full, mu = 1 = Bestand ohne Lehrer; full, mu = 0 != form, mu = 0)."""
+        import dataclasses
+        base = self._epoch(self._setup_mix(), with_ref=False)
+        table = torch.rand(self.B, self.K_MAX - self.K_MIN + 1).half()
+        full1 = self._epoch(dataclasses.replace(self._setup_mix(teacher=(table, 1.0)),
+                                                margin_form_teacher_scope="full"), with_ref=True)
+        self.assertAlmostEqual(base["t_vloss"], full1["t_vloss"], places=4)
+        form0 = self._epoch(self._setup_mix(teacher=(table, 0.0)), with_ref=True)
+        full0 = self._epoch(dataclasses.replace(self._setup_mix(teacher=(table, 0.0)),
+                                                margin_form_teacher_scope="full"), with_ref=True)
+        self.assertNotAlmostEqual(form0["t_vloss"], full0["t_vloss"], places=3)
 
     def test_after_step_called_per_batch(self):
         steps = []
@@ -492,10 +872,35 @@ class TrainChecks(unittest.TestCase):
         self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "next_round", "margin", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", None, "same", "margin", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 1.5, "same", "margin", lam, None))
+        # Lehrer-Ausgang: Default main; round_blocks nur mit Lehrer; unbekannt = Fehler.
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "next_round", "margin", lam, None, "round_blocks"))
+        self.assertIsNotNone(e(None, None, "same", "margin", None, None, "round_blocks"))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "leaf"))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "wdl", lam, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", None, None))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, (1.0,) * 5))
         self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "other", "margin", lam, None))
+
+    def test_teacher_scope_error(self):
+        """par.5b (ENTSCHEID 2026-12-08): --margin-form-teacher-scope full nur mit Lehrer."""
+        import train
+        lam = "0.3,0.3,0.3,0.3,0.3"
+        e = train.margin_form_teacher_error
+        self.assertIsNone(e(None, None, "same", "margin", None, None, "main", "form"))
+        self.assertIsNotNone(e(None, None, "same", "margin", lam, None, "main", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.0, "same", "margin", lam, None, "main", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "round_blocks", "full"))
+        self.assertIsNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "form"))
+        self.assertIsNotNone(e("g2-b25s1_p_ep2", 0.5, "same", "margin", lam, None, "main", "side"))
+        self.assertEqual(train.LossSetup.__dataclass_fields__["margin_form_teacher_scope"].default, "form")
+
+    def test_teacher_scope_parser(self):
+        import train
+        src = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertIn('"--margin-form-teacher-scope", dest="margin_form_teacher_scope"', src)
+        self.assertIn('default="form", choices=["form", "full"]', src)
+        self.assertIn('margin_form_teacher_scope="form"', src)
+        self.assertTrue(hasattr(train, "train"))
 
     def test_first_epoch_snapshots(self):
         import train
@@ -510,6 +915,196 @@ class TrainChecks(unittest.TestCase):
         name = train.first_epoch_snapshot_name("g2-b42as1", 0.25)
         self.assertEqual(name, "alphazero_g2-b42as1_e1p25.pth")
         self.assertNotIn("_ep", name)
+
+    def test_epoch_snapshots(self):
+        """g2-b81 bis g2-b85, Bau (a): --epoch-snapshots in jeder Epoche."""
+        import train
+        e = train.epoch_snapshots_error
+        self.assertIsNone(e(None))
+        self.assertIsNone(e(None, "0.25,0.5"))              # Bestandsschalter allein: kein Fehler hier
+        self.assertIsNone(e("0.25,0.5,0.75"))
+        self.assertIsNone(e([0.5]))
+        for bad in ("0.5,0.25", "0,0.5", "0.5,1.0", "", "x", "0.5,0.5", "0.251,0.254"):
+            msg = e(bad)
+            self.assertIsNotNone(msg, bad)
+            self.assertIn("--epoch-snapshots", msg, bad)
+        both = e("0.25,0.5", "0.25,0.5")
+        self.assertIsNotNone(both)
+        self.assertIn("--first-epoch-snapshots", both)
+        # Namen: Epoche 1 gleich dem Bestand, sonst _e<E>p<NN>, nie _ep<E>.
+        for f in (0.25, 0.5, 0.75, 0.05):
+            self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 1, f),
+                             train.first_epoch_snapshot_name("g2-b81s1", f))
+        self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 2, 0.25), "alphazero_g2-b81s1_e2p25.pth")
+        self.assertEqual(train.epoch_snapshot_name("g2-b81s1", 12, 0.5), "alphazero_g2-b81s1_e12p50.pth")
+        self.assertNotIn("_ep", train.epoch_snapshot_name("g2-b81s1", 3, 0.75))
+        # Epochen dieses Segments: ohne Resume alle, nach Resume ab der ersten nicht fertigen.
+        self.assertEqual(train.epoch_snapshot_epochs(3), [1, 2, 3])
+        self.assertEqual(train.epoch_snapshot_epochs(8, 2), [3, 4, 5, 6, 7, 8])
+        self.assertEqual(train.epoch_snapshot_epochs(3, 3), [])
+        # Schritte: je Epoche dieselben (n_batches ist je Epoche gleich), wie beim Bestand.
+        self.assertEqual(train.first_epoch_snapshot_steps(train.parse_first_epoch_snapshots("0.25,0.5,0.75"),
+                                                          19203),
+                         {4801: 0.25, 9602: 0.5, 14402: 0.75})
+
+    def test_epoch_snapshots_parser_and_train_signature(self):
+        """Der Schalter steht im Parser (also auch im Rezept setzbar) und in train()."""
+        import inspect
+        import test_train_recipe as trr
+        import train
+        ns = trr.fresh_parser().parse_args(["--name", "x"])
+        self.assertIsNone(ns.epoch_snapshots)
+        self.assertIsNone(ns.first_epoch_snapshots)
+        ns = trr.fresh_parser().parse_args(["--name", "x", "--epoch-snapshots", "0.25,0.5"])
+        self.assertEqual(ns.epoch_snapshots, "0.25,0.5")
+        self.assertIsNone(inspect.signature(train.train).parameters["epoch_snapshots"].default)
+        # Ueber die Rezeptdatei: Schluessel = dest, Wert wie auf der Kommandozeile.
+        import json
+        import tempfile
+        from tools.recipe_config import apply_to_parser
+        recipe = json.loads(json.dumps(trr.ARM_RECIPE))
+        recipe["classes"]["b03"]["epoch_snapshots"] = "0.25,0.5,0.75"
+        with tempfile.TemporaryDirectory() as d:
+            path = trr.write_recipe(Path(d), recipe)
+            ns, overrides = apply_to_parser(trr.fresh_parser(), ["--recipe", str(path), "--class", "b03"],
+                                            str(path), "b03", tool="train")
+        self.assertEqual(overrides, {})
+        self.assertEqual(ns.epoch_snapshots, "0.25,0.5,0.75")
+
+
+# ------------------------------------------------------- g2-b82/g2-b83 Stufe 2, Bau (b)
+class LrScheduleStartEpoch(unittest.TestCase):
+    """--lr-schedule-start-epoch (PREREG_entity_g2_window.md par.5b, Bau (b))."""
+    LRS = (5e-06, 5e-06, 5e-07)        # drei Gruppen, eine mit eigener LR (Muster g2-b44)
+
+    def _optimizer(self):
+        params = [torch.nn.Parameter(torch.zeros(2)) for _ in self.LRS]
+        return torch.optim.Adam([{"params": [p], "lr": lr} for p, lr in zip(params, self.LRS)],
+                                lr=self.LRS[0])
+
+    def _lr_sequence(self, make_scheduler, epochs):
+        """LR je Epoche und Gruppe; je Epoche ein optimizer.step(), dann scheduler.step(),
+        wie die Trainingsschleife. Liefert auch die aufgefangenen Warnungen."""
+        import warnings
+        opt = self._optimizer()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            sched = make_scheduler(opt)
+            seq = []
+            for _ in range(epochs):
+                seq.append([g["lr"] for g in opt.param_groups])
+                for p in opt.param_groups:
+                    p["params"][0].grad = torch.ones(2)
+                opt.step()
+                sched.step()
+        return seq, [str(w.message) for w in caught]
+
+    def test_error(self):
+        import train
+        e = train.lr_schedule_start_epoch_error
+        self.assertIsNone(e(0, "none", None, 15, False))           # Bestand, alles andere egal
+        self.assertIsNone(e(0, "cosine", None, 15, True))
+        self.assertIsNone(e(2, "cosine", 8, 6, False))
+        self.assertIsNone(e(2, "cosine", 8, 5, False))
+        self.assertIsNone(e(2, "cosine", 8, 6, True))             # mit --resume: seit 2026-12-09 erlaubt
+        self.assertIsNotNone(e(2, "cosine", 8, 7, True))          # die uebrigen Schranken gelten weiter
+        for args in ((-1, "cosine", 8, 6, False),                 # K < 0
+                     (2, "none", 8, 6, False), (2, "plateau", 8, 6, False),
+                     (2, "cosine", None, 6, False),               # Horizont nicht ausdruecklich
+                     (2, "cosine", 8, 7, False),                  # K + epochs > T_max
+                     (True, "cosine", 8, 6, False), (1.5, "cosine", 8, 6, False)):
+            msg = e(*args)
+            self.assertIsNotNone(msg, args)
+            self.assertIn("--lr-schedule-start-epoch", msg, args)
+
+    def test_resume_continues_offset_plan(self):
+        """K = 2, T_max = 8: nach 3 Epochen unterbrochen, Optimierer- und Scheduler-Zustand
+        gespeichert, mit demselben K neu gebaut und geladen (Reihenfolge wie in train():
+        erst bauen, dann optimizer.load_state_dict, dann lr_scheduler.load_state_dict). Die
+        restlichen 3 Epochen haben dieselben Lernraten wie der ununterbrochene versetzte Lauf."""
+        import copy
+        import train
+
+        def run(opt, sched, epochs):
+            seq = []
+            for _ in range(epochs):
+                seq.append([g["lr"] for g in opt.param_groups])
+                for group in opt.param_groups:
+                    group["params"][0].grad = torch.ones(2)
+                opt.step()
+                sched.step()
+            return seq
+
+        full, _ = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 2), 6)
+        opt_a = self._optimizer()
+        sched_a = train.build_cosine_scheduler(opt_a, 8, 2)
+        head = run(opt_a, sched_a, 3)
+        opt_state = copy.deepcopy(opt_a.state_dict())
+        sched_state = copy.deepcopy(sched_a.state_dict())
+
+        opt_b = self._optimizer()
+        sched_b = train.build_cosine_scheduler(opt_b, 8, 2)
+        opt_b.load_state_dict(opt_state)
+        sched_b.load_state_dict(sched_state)
+        tail = run(opt_b, sched_b, 3)
+
+        self.assertEqual(head, full[:3])
+        for i, (row_tail, row_full) in enumerate(zip(tail, full[3:])):
+            for g, (lr_tail, lr_full) in enumerate(zip(row_tail, row_full)):
+                self.assertLessEqual(abs(lr_tail - lr_full), 1e-12 * abs(lr_full), (i, g, lr_tail, lr_full))
+        self.assertEqual([g["initial_lr"] for g in opt_b.param_groups], list(self.LRS))
+
+    def test_offset_matches_continuous_run(self):
+        """K = 2, T_max = 8, 6 Epochen = Epochen 3..8 eines durchgehenden Laufs, in jeder
+        Gruppe, und = geschlossene Form; keine PyTorch-Warnung."""
+        import train
+        cont, w_cont = self._lr_sequence(
+            lambda o: torch.optim.lr_scheduler.CosineAnnealingLR(o, T_max=8), 8)
+        off, w_off = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 2), 6)
+        self.assertEqual(w_off, [])
+        self.assertEqual(w_cont, [])
+        self.assertEqual(len(off), 6)
+        for i, (row_off, row_cont) in enumerate(zip(off, cont[2:])):
+            for g, (a, b, lr0) in enumerate(zip(row_off, row_cont, self.LRS)):
+                closed = lr0 * (1 + math.cos(math.pi * (2 + i) / 8)) / 2
+                self.assertLessEqual(abs(a - b), 1e-12 * abs(b), (i, g, a, b))
+                self.assertLessEqual(abs(a - closed), 1e-12 * closed, (i, g, a, closed))
+        # Erste Epoche ausdruecklich: lr0 * (1 + cos(pi * 2 / 8)) / 2.
+        self.assertAlmostEqual(off[0][0] / self.LRS[0], (1 + math.cos(math.pi / 4)) / 2, places=14)
+        self.assertAlmostEqual(train.cosine_lr_factor(2, 8), (1 + math.cos(math.pi / 4)) / 2, places=15)
+
+    def test_zero_is_existing_scheduler(self):
+        """K = 0: dieselbe Klasse, dieselbe Folge (bitgleich), derselbe Zustand."""
+        import train
+        cont, _ = self._lr_sequence(
+            lambda o: torch.optim.lr_scheduler.CosineAnnealingLR(o, T_max=8), 8)
+        zero, w = self._lr_sequence(lambda o: train.build_cosine_scheduler(o, 8, 0), 8)
+        self.assertEqual(zero, cont)
+        self.assertEqual(w, [])
+        a = train.build_cosine_scheduler(self._optimizer(), 8, 0)
+        b = torch.optim.lr_scheduler.CosineAnnealingLR(self._optimizer(), T_max=8)
+        self.assertIs(type(a), type(b))
+        self.assertEqual(a.state_dict(), b.state_dict())
+
+    def test_parser_recipe_and_signature(self):
+        import inspect
+        import json
+        import tempfile
+        import test_train_recipe as trr
+        import train
+        from tools.recipe_config import apply_to_parser
+        self.assertEqual(trr.fresh_parser().parse_args(["--name", "x"]).lr_schedule_start_epoch, 0)
+        ns = trr.fresh_parser().parse_args(["--name", "x", "--lr-schedule-start-epoch", "2"])
+        self.assertEqual(ns.lr_schedule_start_epoch, 2)
+        self.assertEqual(inspect.signature(train.train).parameters["lr_schedule_start_epoch"].default, 0)
+        recipe = json.loads(json.dumps(trr.ARM_RECIPE))
+        recipe["classes"]["b03"]["lr_schedule_start_epoch"] = 2
+        with tempfile.TemporaryDirectory() as d:
+            path = trr.write_recipe(Path(d), recipe)
+            ns, overrides = apply_to_parser(trr.fresh_parser(), ["--recipe", str(path), "--class", "b03"],
+                                            str(path), "b03", tool="train")
+        self.assertEqual(overrides, {})
+        self.assertEqual(ns.lr_schedule_start_epoch, 2)
 
 
 # ------------------------------------------------------------------ g2-b44 Parametergruppen
@@ -581,7 +1176,7 @@ class Recipes(unittest.TestCase):
                                          "lr": 1.5e-05}),
                  ("b44", "phase2_b44b", {"towers_value_base_grad_scale": 1.0, "towers_value_base_lr_scale": 0.01,
                                          "lr": 1.5e-05}),
-                 ("b45", "phase2_b45", {"towers_value_block": True}),
+                 ("b45", "phase2_b45", {"towers_value_block": True, "lr": 1.5e-05}),
                  ("b49", "phase2_b49a", {}),  # Quelle 'same' ist der Default
                  ("b49", "phase2_b49b", {"margin_form_teacher_source": "next_round"}),
                  ("b51", "phase2_b51a", {"towers_value_head_param": "logistic"}),
@@ -590,7 +1185,8 @@ class Recipes(unittest.TestCase):
                  ("b65", "phase2_b65", {"lr": 1.5e-05}))
         # g2-b44 und sein Bezug g2-b65 sitzen seit 2026-12-07 auf der Urform (Wert-Fusion 512 warm, Klasse
         # phase2_row) mit Lernrate 1,5e-05, alle anderen Arme auf der Grundform 128 kalt (phase2_w128).
-        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row", "phase2_b65": "phase2_row"}
+        base_class = {"phase2_b44a": "phase2_row", "phase2_b44b": "phase2_row", "phase2_b65": "phase2_row",
+                      "phase2_b45": "phase2_row"}  # g2-b45 seit 2026-12-08 ebenfalls auf der Urform
         for arm, cls, want in cases:
             ref = self._parse(self.B35, base_class.get(cls, "phase2_w128"))
             ns = self._parse(REPO / "models" / f"entity_g2_{arm}.recipe.json", cls)

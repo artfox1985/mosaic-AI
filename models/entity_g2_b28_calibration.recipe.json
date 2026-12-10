@@ -1,0 +1,51 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Self-Play des gemeinsamen Netzes g2-b28sN in ARENA-FORM als Fit-Basis fuer die Blattwert-Skala je Runde (evaluations/PREREG_entity_value_metric_validation.md par.7f; Nutzer 2026-12-08: \"Ja, neu starten\"). KEIN Fenster-Material fuer ein Training. Arena-Form heisst: --deterministic (meistbesuchter Zug, Gleichstand nach Q, dieselbe Ordnung wie die Arena, self_play.rs visits_then_q_index), kein Wurzel-Rauschen, KEINE Erzeugungs-Knoepfe (Startslot-Streuung, Rueckgabe-Streuung, Spiegelknopf, tau-Zweig, Weg C alle aus) und als Umgebung MOSAIC_ENTITY_NATIVE=1 wie in den Wert-Tausch-Arenen plus MOSAIC_R5_NET_SOLVER=0 (derselbe Wert wie das Spec-Feld r5_net_solver 0, das in der Arena je Seite gilt; ohne die Variable meldet der Rezept-Waechter den Env-Default 1) (also auch KEIN MOSAIC_SINGLE_PASS_OTHER_VAL: zwei Vorwaertspaesse je Blatt wie in der Arena). Erzeuger und Spec je Klasse: models/alphazero_g2-b28sN_leafeu.onnx (Rundenbloecke, Blatt eu) mit models/g2-b28sN.spec.json. Dateien heissen nach dem Erzeuger: selfplay_g2-b28sN-arenaform_*. Je Seed 1.500 Partien = 150 Dateien, dazu die Blatt-Stichprobe der Suche mit leaf_sample_k 2 (par.7f Stufe 2: 2 Blaetter je Partie, je Blatt bis zum Partieende ausgespielt, Dateien data/leafsample/leafsample_g2-b28sN-arenaform_*; Umfang nach dem Kosten-Kurzlauf festgelegt, par.7f). Seeds 20277000 (s1) und 20277500 (s2), Chunk-Seed = Basis + Chunk-Index, 50 Chunks bei chunk 30 (Bereich am 2026-12-08 gegriffen, frei; chunk 30 statt 50, weil ein Chunk samt Blaettern sonst rund 1.000 s gegen den Not-Deckel von 1.350 s braucht). Die Basis 20276000 / 20276500 ist verbraucht: ein gestoppter Lauf in Arena-Form hat darauf 100 Partien von s1 hinterlassen (selfplay_g2-b28s1-arenaform_20261208_1008 / _1014), dieselbe Basis wuerde sie bitgleich doppeln. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_b28_calibration.recipe.json --class <s1|s2>",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "threads": 10,
+    "chunk": 30,
+    "per_file": 10,
+    "deterministic": true,
+    "no_root_noise": true,
+    "leaf_sample_k": 2
+  },
+  "env": {
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_R5_NET_SOLVER": "0"
+  },
+  "classes": {
+    "s1": {
+      "description": "g2-b28s1 spielt in Arena-Form gegen sich selbst. 1.500 Partien.",
+      "version": "g2-b28s1-arenaform",
+      "model": "models/alphazero_g2-b28s1_leafeu.onnx",
+      "spec": "models/g2-b28s1.spec.json",
+      "seed": 20277000,
+      "games": 1500,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0
+      }
+    },
+    "s2": {
+      "description": "g2-b28s2 spielt in Arena-Form gegen sich selbst. 1.500 Partien.",
+      "version": "g2-b28s2-arenaform",
+      "model": "models/alphazero_g2-b28s2_leafeu.onnx",
+      "spec": "models/g2-b28s2.spec.json",
+      "seed": 20277500,
+      "games": 1500,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0
+      }
+    }
+  },
+  "expect_engine_config": {
+    "single_pass_other_val": false,
+    "r5_net_solver": false
+  }
+}

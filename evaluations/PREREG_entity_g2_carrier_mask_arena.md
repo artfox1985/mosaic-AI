@@ -14,7 +14,7 @@ der Policy-Kurve die Leseregel "Maske faellt" erfuellt. Rezept wie g2-b01 (8 Epo
 Epochen-Checkpoints, 2 Seeds), nur ohne `MOSAIC_CARRIER_MANIFEST`; A1 als Standardschritt auf dem Arena-Checkpoint.
 Gewaehlt wird die Epoche mit der kleinsten Policy-Val auf dem g2-Val-Split (nicht die Brier-beste); mitberichtet
 Brier je Epoche, weil der Wertkopf bei g2-b01 sein Minimum frueher hatte (s1 Epoche 2, s2 Epoche 1, `PREREG_entity_g2_dose_curve.md` par.7b). Arena wie
-bei g2-b01: Tor gegen g1-b58 und Fortschrittsmarke gegen Tessa (g2-Fenster par.9). Fuer das Paket der zweiten Maschine (g2-Fenster par.5b)
+bei g2-b01: Tor gegen g1-b58 und Fortschrittsmarke gegen Tessa (g2-Fenster par.9). Fuer das Paket der zweiten Maschine (g2-Fenster par.5b; seit 2026-12-08 `PREREG_entity_g2_input_package.md`)
 heisst "Maske faellt": die Arme trainieren ohne Traeger-Manifest.
 Umsetzung (2026-12-03, vorbereitet fuer die zweite Maschine, `tools/chains/entity_g2_b25_remote.md`): Rezept
 `models/entity_g2_b25.recipe.json` = g2-b01-Rezept mit dem Manifest `pdose2000` (alle Fenster-Dateien tragen Policy,

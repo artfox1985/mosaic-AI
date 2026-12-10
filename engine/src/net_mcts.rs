@@ -1533,6 +1533,44 @@ pub struct SearchConfig {
     /// [`stack_chance_step`]). Spec-Feld je Seite (`stack_chance`, OPTIONAL, 0
     /// oder 1 als Zahl). OHNE Env-Knopf, Begruendung wie bei `r5_net_sims`.
     pub stack_chance: bool,
+    /// Lineare Stauchung/Streckung des NETZ-Blattwerts DIESER SEITE je Runde
+    /// (`PREREG_entity_value_metric_validation.md` par.7c, Messinstrument der
+    /// Kalibrierungs-Arena g2-b66; KEIN Rezept-Knopf). `None` = Bestand: der
+    /// Blattpfad steigt in [`scale_leaf_value_for_round`] VOR jeder Rechnung
+    /// aus, bitgleich. `Some(s)`: der Netzwert `v` in [0, 1] beider
+    /// Perspektiven wird `0,5 + s[r-1] * (v - 0,5)`, auf [0, 1] geklemmt, mit
+    /// `r` = Runde des BEWERTETEN Zustands (`state.round_number`), direkt
+    /// hinter dem Lesen des Netzwerts und VOR allen Zustands-Korrekturen
+    /// (`node_from_net_outputs`).
+    ///
+    /// Spec-Feld je Seite (`leaf_value_round_scale`, OPTIONAL, genau 5
+    /// endliche Zahlen in (0, 4], Runde 1..5). Fehlt es oder sind alle fuenf
+    /// genau 1,0, steht hier `None`. OHNE Env-Knopf, Begruendung wie bei
+    /// `r5_net_sims`: ein prozessweiter Wert gaelte fuer beide Seiten. Der
+    /// prozessweite Knopf `MOSAIC_VALUE_CAL_A/B` bleibt davon unberuehrt.
+    ///
+    /// NICHT skaliert (siehe par.7c, "Bau"): der zweite Wurzelwert
+    /// `win_p_leaf` (Buchhaltung, keine Zugwahl), die Tiling-Wahl S0
+    /// (`self_play::value_select_win_prob`: argmax ueber Kandidaten derselben
+    /// Runde, eine streng monotone Abbildung aendert ihn nicht) und die
+    /// `SearchConfig`-freien Leser von [`net_leaf_eval`] (Labels,
+    /// Rueckgabe-Reihenfolge). Mit `round_transition_leaf` 1 lehnt der
+    /// Spec-Leser das Feld ab (dieser Blattpfad ist nicht skaliert).
+    ///
+    /// Wirkstelle genauer (`node_from_net_outputs`): skaliert wird der Wert
+    /// NACH [`blended_leaf_win_prob`] (Zweig `LeafBlend::ProcessWide`) bzw.
+    /// NACH dem Stoerer-Blend `aggressor_blend` (Zweig `LeafBlend::Aggressor`,
+    /// dort auch der unvermischte Zweitwert), mit `points_utility_w` ungleich
+    /// 0 oder einer Stoerer-Seite also EINSCHLIESSLICH des Punkteanteils. Die
+    /// Zustands-Korrekturen der Kette `shape_leaf` laufen danach und bleiben
+    /// unskaliert (u.a. `score_utility_c`, Floor-Shaping, das Huellen-Potential
+    /// `envelope_search_c`, `round_est_c`, `special_unlock_w`); bei s < 1
+    /// steigt ihr relatives Gewicht gegen den Netzwert. Mit `r5_net_solver` an
+    /// gibt jeder Netz-Sucheinstieg den Drafting-Zug in Runde 5 an den Loeser
+    /// ab ([`r5_solver_takes_over`]), und Blaetter einer Suche in Runde 1-4
+    /// bleiben in ihrer Runde (Blatt = Phase nicht mehr Drafting); der fuenfte
+    /// Faktor ist dann wirkungslos.
+    pub leaf_value_round_scale: Option<[f64; 5]>,
     /// Teilbaum-Wiederverwendung DIESER SEITE zwischen ihren Zuegen
     /// (`PREREG_tree_reuse.md` par.2, ENTWURF 2026-10-05, ungebaut). `false` =
     /// Bestand: jede Suche baut ihren Baum frisch, und dieser Wert wird von
@@ -1800,6 +1838,8 @@ impl SearchConfig {
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
             stack_chance: false,
+            // KEIN Env-Knopf (Kalibrierungs-Arena par.7c): nur ueber das Spec-Feld.
+            leaf_value_round_scale: None,
             tree_reuse: read_tree_reuse_env(),
             tree_reuse_round5: read_tree_reuse_round5_env(),
             // KEIN Env-Knopf: die Variante kommt aus der Spec oder gar nicht.
@@ -1896,6 +1936,8 @@ impl SearchConfig {
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
             "stack_chance",
+            // PREREG_entity_value_metric_validation.md par.7c: Blattwert-Skala je Runde.
+            "leaf_value_round_scale",
             // PREREG_tree_reuse.md par.2: Teilbaum-Wiederverwendung je Seite.
             "tree_reuse",
             // PREREG_tree_reuse.md par.2/par.5.4: Runde 5 im Reuse mitnehmen (Default an).
@@ -2548,6 +2590,15 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.7c (Kalibrierungs-Arena): OPTIONAL; fehlt es oder sind alle fuenf
+        // Faktoren genau 1,0, Bestand (`None`, frueher Ausstieg im Blattpfad).
+        let leaf_value_round_scale = parse_leaf_value_round_scale(path, obj.get("leaf_value_round_scale"))?;
+        if leaf_value_round_scale.is_some() && round_transition_leaf == ROUND_TRANSITION_LEAF_ON {
+            return Err(format!(
+                "Spec-Datei {path}: 'leaf_value_round_scale' und 'round_transition_leaf' 1 schliessen sich aus \
+                 (das Rundenuebergangs-Blatt ist nicht skaliert)"
+            ));
+        }
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2639,6 +2690,7 @@ impl SearchConfig {
             tiling_search_sims,
             floor_shaping_w,
             stack_chance,
+            leaf_value_round_scale,
             tree_reuse,
             tree_reuse_round5,
             heuristic_variant,
@@ -2659,6 +2711,74 @@ impl SearchConfig {
             dome_dice_last_round: None,
         })
     }
+}
+
+/// Obergrenze je Faktor von `leaf_value_round_scale` (Spec-Leser). Schutz
+/// gegen Tippfehler, keine gemessene Groesse: ab 2 klemmt schon jeder Wert
+/// ausserhalb [0,25, 0,75].
+pub const LEAF_VALUE_ROUND_SCALE_MAX: f64 = 4.0;
+
+/// Liest das Spec-Feld `leaf_value_round_scale`
+/// ([`SearchConfig::leaf_value_round_scale`]): genau 5 endliche Zahlen in
+/// (0, [`LEAF_VALUE_ROUND_SCALE_MAX`]]. Fehlt das Feld oder sind alle fuenf
+/// genau 1,0, kommt `None` zurueck (Bestand, frueher Ausstieg im Blattpfad).
+/// Alles andere ist ein harter Fehler beim Laden, kein stiller Default.
+pub(crate) fn parse_leaf_value_round_scale(
+    path: &str,
+    field: Option<&Value>,
+) -> Result<Option<[f64; 5]>, String> {
+    let Some(v) = field else {
+        return Ok(None);
+    };
+    let arr = v.as_array().ok_or_else(|| {
+        format!("Spec-Datei {path}: 'leaf_value_round_scale' ist keine Liste (erwartet 5 Zahlen, Runde 1..5)")
+    })?;
+    if arr.len() != 5 {
+        return Err(format!(
+            "Spec-Datei {path}: 'leaf_value_round_scale' braucht genau 5 Zahlen (Runde 1..5), hat {}",
+            arr.len()
+        ));
+    }
+    let mut scale = [1.0f64; 5];
+    for (i, item) in arr.iter().enumerate() {
+        let x = item.as_f64().ok_or_else(|| {
+            format!("Spec-Datei {path}: 'leaf_value_round_scale'[{i}] ist keine Zahl")
+        })?;
+        if !x.is_finite() || !(x > 0.0) || x > LEAF_VALUE_ROUND_SCALE_MAX {
+            return Err(format!(
+                "Spec-Datei {path}: 'leaf_value_round_scale'[{i}] muss endlich und in (0, {LEAF_VALUE_ROUND_SCALE_MAX}] sein, ist {x}"
+            ));
+        }
+        scale[i] = x;
+    }
+    if scale.iter().all(|&x| x == 1.0) {
+        return Ok(None);
+    }
+    Ok(Some(scale))
+}
+
+/// Blattwert-Skala je Runde ([`SearchConfig::leaf_value_round_scale`],
+/// `PREREG_entity_value_metric_validation.md` par.7c). `value` = Netzwert
+/// beider Perspektiven in [0, 1], `round_number` = Runde des bewerteten
+/// Zustands (1..5; ausserhalb wird auf den Rand geklemmt, defensiv).
+///
+/// `None` (Bestand) gibt `value` UNVERAENDERT zurueck, ohne Rechnung: das ist
+/// die Bitgleichheits-Zusage, nicht "mal 1,0". Sonst je Perspektive
+/// `0,5 + s_r * (v - 0,5)`, auf [0, 1] geklemmt. Fuer `s_r > 0` streng monoton
+/// in `v`, solange nicht geklemmt wird (bei `s_r <= 1` nie).
+pub(crate) fn scale_leaf_value_for_round(
+    value: [f64; 2],
+    round_number: u32,
+    scale: Option<[f64; 5]>,
+) -> [f64; 2] {
+    let Some(scale) = scale else {
+        return value;
+    };
+    let s_r = scale[(round_number.clamp(1, 5) - 1) as usize];
+    [
+        (0.5 + s_r * (value[0] - 0.5)).clamp(0.0, 1.0),
+        (0.5 + s_r * (value[1] - 0.5)).clamp(0.0, 1.0),
+    ]
 }
 
 /// Clamp-Epsilon fuer die Logit-Transformation -- verhindert `ln(0/1)` bzw.
@@ -3602,6 +3722,16 @@ struct Node {
     /// nur, wenn der Netz-Aufruf selbst keinen Value zurückgab (Fallback-Pfad
     /// bei Eval-Fehler).
     raw_value: Option<f32>,
+    /// Gegenstueck zu [`Node::raw_value`] aus dem GEFLIPPTEN Pass
+    /// (`other_pass`, `current_player` gedreht): roher `value.first()` aus
+    /// Sicht des Spielers, der am Knoten NICHT am Zug ist, dieselbe
+    /// Verarbeitungsstufe (vor Blend, Kalibrierung, Shrink und
+    /// Zustands-Korrekturen). Abgelegt beim Bewerten, kein Zusatz-Pass.
+    /// `None`, wo die Suche keinen geflippten Pass gelesen hat
+    /// (`single_pass_other_val`, DFS-Blatt, Testknoten). Nur Buchhaltung fuer
+    /// die Blatt-Stichprobe (par.7f, `PREREG_entity_leaf_value_calibration.md`
+    /// par.6.3); beeinflusst keine Zugwahl. 8 Byte je Knoten.
+    other_raw_value: Option<f32>,
     /// PREREG_implicit_minimax_backup.md par.1 (Baier/Winands Implicit
     /// Minimax Backups): implizit-minimax-propagierter Wert JE SPIELER
     /// (gleiche Indizierung wie `leaf_value`, NICHT dieselbe Perspektiv-
@@ -4970,6 +5100,14 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
     // im `Aggressor`-Zweig unten belegt (dieselbe Quellenwahl wie `opp_s` des
     // Blends). Ausserhalb von Modus B wird er nie gelesen.
     let mut disruptor_opp_head: Option<f32> = None;
+    // Blatt-Stichprobe ([`Node::other_raw_value`]): roher Wert des geflippten
+    // Passes, dieselbe Quellenwahl wie `other_p` unten (geflippter Pass nur bei
+    // `single_pass_other_val = false`). Vor dem `match`, weil der
+    // `ProcessWide`-Zweig `other_pass` verbraucht. Reines Auslesen.
+    let other_raw_value = match (&other_pass, search_config.single_pass_other_val) {
+        (Some((o_value, _, _)), false) => o_value.first().copied(),
+        _ => None,
+    };
     let (leaf_value, own_leaf_value, win_p_leaf, margin_leaf) = match ACTIVE_LEAF {
         LeafEval::Net => {
             // Zweiter Wurzelwert: P(Sieg) je Spieler aus den rohen Ausgaengen,
@@ -5227,8 +5365,14 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             today_value = apply_ownership_shaping(today_value, &state, &ownership);
             today_value
             };
-            let today_value = shape_leaf(today_value);
-            let own_today_value = own_today_value.map(shape_leaf);
+            // Blattwert-Skala je Runde (par.7c der Wert-Kennzahl-Prereg): auf den
+            // NETZ-Wert, VOR den Zustands-Korrekturen. Ohne Spec-Feld `None`:
+            // `scale_leaf_value_for_round` gibt den Wert unveraendert zurueck.
+            let round_scale = search_config.leaf_value_round_scale;
+            let today_value =
+                shape_leaf(scale_leaf_value_for_round(today_value, state.round_number, round_scale));
+            let own_today_value = own_today_value
+                .map(|v| shape_leaf(scale_leaf_value_for_round(v, state.round_number, round_scale)));
 
             // KEIN separates Freischalt-Shaping mehr (2026-08-11): der
             // Spezialfeld-Anteil (Kriterium 6 samt ungegatetem ⭐-Bonus) steckt
@@ -5338,6 +5482,7 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
         // hier zusätzlich abgelegt statt verworfen, exakt dasselbe Muster wie
         // `points_forecast`/`opp_points_forecast` (kein Zusatz-Forward-Pass).
         raw_value: value.first().copied(),
+        other_raw_value,
         // PREREG_implicit_minimax_backup.md par.1: Blatt/Neuexpansion-Fall
         // ("v_IM = Netz-Value des Knotens") -- exakt derselbe Wert wie
         // `leaf_value`, spaeter per Backprop von `update_im_value_backup`
@@ -7134,6 +7279,8 @@ fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: 
         points_forecast: p.points_forecast,
         opp_points_forecast: p.opp_points_forecast,
         raw_value: p.raw_value,
+        // Kopie wie `raw_value`; Zufallsknoten sind keine Stichproben-Kandidaten.
+        other_raw_value: p.other_raw_value,
         im_value: p.leaf_value,
         own_leaf_value: p.own_leaf_value,
         own_value_sum: 0.0,
@@ -9968,6 +10115,303 @@ pub(crate) fn take_last_root_margin() -> Option<(f64, f64)> {
     LAST_ROOT_MARGIN.with(|c| c.take())
 }
 
+// ── Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md
+// par.7f, Stufe 2) ────────────────────────────────────────────────────────────
+//
+// Grundmenge: alle Knoten UNTERHALB der Wurzel, die die Suche mit dem Netz
+// bewertet hat (Entscheidungsknoten und Ausgaenge von Zufallsknoten, auch
+// Knoten mitten in einem Mehrschritt-Zug und Knoten, an denen das Drafting
+// endet), ueber alle Drafting-Suchen EINER Partie gleichverteilt. Einheit: Knoten.
+// Ausgeschlossen sind nur die Zufallsknoten selbst (`DiceNodeKind::Chance`,
+// `StackDrawChance`, `StackStopChance`): sie haben keinen eigenen Netzaufruf,
+// `push_dice_chance_node` kopiert `raw_value` des Elternknotens (sonst waere
+// derselbe Netzwert doppelt in der Grundmenge), sowie Knoten ohne `raw_value`
+// (fehlgeschlagener Netzaufruf).
+//
+// Ziehen: Reservoir-Stichprobe der Groesse k (Algorithmus R) mit EIGENEM
+// Strom (der Aufrufer leitet den Seed aus dem Partie-Seed ab). Such- und
+// Partie-Strom werden nicht beruehrt. Geklont wird ein Zustand nur, wenn das
+// Reservoir den Kandidaten aufnimmt.
+//
+// Wirkort: NUR der Einzelbaum-Zweig von `net_root_stats_with_win_p` (k <= 1
+// Welten), und NUR waehrend der Sampler "scharf" ist. Scharf schaltet ihn
+// allein `self_play::NetSelfPlayAgent::decide` um die Suche des gespielten
+// Zugs; Lehrer-, Abweichungs-, Wuerfel- und Startsetzungs-Suchen bleiben
+// aussen vor. Wald (k > 1) und Runde-5-Loeser haben keinen einzelnen Baum:
+// dort keine Stichprobe.
+//
+// Ohne installierten Sampler (Schalter `MOSAIC_LEAF_SAMPLE_K` 0, Default) ist
+// der einzige Effekt ein Lesezugriff auf eine thread-lokale Zelle je Suche:
+// kein Feld, keine Rechnung am Baum, kein Zufallsverbrauch.
+//
+// SICHT des Rohwerts (geprueft an `make_node`/`node_from_net_outputs`):
+// `raw_value` ist `value.first()` des Mover-Passes, die Merkmale werden aus
+// `state` mit `state.current_player` als Ego gebaut (Kommentar an
+// `Node::raw_value`). Der Wert ist also aus Sicht des Spielers, der AM KNOTEN
+// am Zug ist (`LeafSample::leaf_player`), nicht aus Sicht des Wurzelspielers
+// und nicht aus Sicht von `player_who_acted`.
+
+/// Ein gezogenes Suchblatt (par.7f Stufe 2), alles roh aus dem Baum gelesen.
+#[derive(Clone, Debug)]
+pub(crate) struct LeafSample {
+    /// Zustand des Knotens, wie ihn das Netz bewertet hat (Welt der Suche,
+    /// aus Sicht des Wurzelspielers determinisiert).
+    pub(crate) state: GameState,
+    pub(crate) leaf_round: u32,
+    pub(crate) root_round: u32,
+    /// Tiefe in Baumkanten (Wurzel = 0); Zufallsknoten und Teilstufen zaehlen
+    /// je eine Kante.
+    pub(crate) depth: u32,
+    /// Art des Knotens im Zufallsknoten-Modell: "decision", "dice_outcome",
+    /// "stack_draw_outcome", "stack_stop_outcome".
+    pub(crate) tree_kind: &'static str,
+    /// `Node::terminal`: das Drafting endet an diesem Knoten (Phase != Drafting).
+    pub(crate) drafting_ended: bool,
+    /// Roher Netzwert (tanh-Skala, `value.first()`), vor jeder Korrektur.
+    pub(crate) raw_value: f32,
+    /// `value_to_win_prob(raw_value)` = (raw + 1) / 2, beim E[u]-Export
+    /// 0,5 + E[u]; vor Kalibrierung, Zustands-Korrekturen und
+    /// `scale_leaf_value_for_round`.
+    pub(crate) value_eu: f64,
+    /// Blattwert nach allen Korrekturen, wie ihn die Rueckrechnung benutzt
+    /// (`Node::leaf_value[leaf_player]`), nur zur Gegenprobe.
+    pub(crate) leaf_value_shaped: f64,
+    /// Zweiter Wert am Blatt aus Sicht des Spielers, der dort NICHT am Zug
+    /// ist (`1 - leaf_player`), dieselbe Stufe wie `raw_value`. Quelle siehe
+    /// `other_value_source`: bei "flipped_pass" `Node::other_raw_value` (der
+    /// beim Bewerten gelesene geflippte Pass), bei "one_minus_mover" die
+    /// Einpass-Naeherung der Suche (`-raw_value`, also `1 - value_eu`),
+    /// bei "flipped_pass_missing" `None`.
+    pub(crate) other_raw_value: Option<f32>,
+    /// `value_to_win_prob(other_raw_value)`, dieselbe Umrechnung wie `value_eu`.
+    pub(crate) other_value_eu: Option<f64>,
+    /// "flipped_pass", "one_minus_mover" oder "flipped_pass_missing".
+    pub(crate) other_value_source: &'static str,
+    /// `state.current_player` am Knoten = Sicht von `raw_value`.
+    pub(crate) leaf_player: usize,
+    pub(crate) root_player: usize,
+    pub(crate) visits: u32,
+    /// Besuche der Wurzel dieser Suche.
+    pub(crate) search_root_visits: u32,
+    /// `move_number` der Partie (1-basierter Zaehler der Drafting-Entscheide
+    /// beider Spieler, `unified_game_loop`).
+    pub(crate) move_number: u64,
+    /// 1-basierter Index der scharfen Suche in der Partie.
+    pub(crate) search_index: u64,
+}
+
+/// Reservoir der Blatt-Stichprobe einer Partie (thread-lokal installiert).
+pub(crate) struct LeafSampler {
+    k: usize,
+    rng: rand::rngs::StdRng,
+    armed: bool,
+    move_number: u64,
+    searches: u64,
+    candidates_seen: u64,
+    reservoir: Vec<LeafSample>,
+}
+
+/// Ergebnis einer Partie: Reservoir plus die Zaehler fuer die Gewichte.
+pub(crate) struct LeafSampleOutcome {
+    pub(crate) samples: Vec<LeafSample>,
+    /// Zahl aller Kandidaten der Partie (Grundmenge, Einheit Knoten).
+    pub(crate) candidates_total: u64,
+    /// Zahl der scharfen Einzelbaum-Suchen der Partie.
+    pub(crate) searches_total: u64,
+}
+
+thread_local! {
+    static LEAF_SAMPLER: std::cell::RefCell<Option<LeafSampler>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Installiert auf DIESEM Faden ein Reservoir der Groesse `k` mit eigenem
+/// Strom `seed`. `k == 0` installiert nichts.
+pub(crate) fn leaf_sampler_install(k: usize, seed: u64) {
+    if k == 0 {
+        return;
+    }
+    use rand::SeedableRng as _;
+    LEAF_SAMPLER.with(|c| {
+        *c.borrow_mut() = Some(LeafSampler {
+            k,
+            rng: rand::rngs::StdRng::seed_from_u64(seed),
+            armed: false,
+            move_number: 0,
+            searches: 0,
+            candidates_seen: 0,
+            reservoir: Vec::with_capacity(k),
+        });
+    });
+}
+
+/// Nimmt das Reservoir dieses Fadens heraus (danach ist keiner installiert).
+pub(crate) fn leaf_sampler_take() -> Option<LeafSampleOutcome> {
+    LEAF_SAMPLER.with(|c| c.borrow_mut().take()).map(|s| LeafSampleOutcome {
+        samples: s.reservoir,
+        candidates_total: s.candidates_seen,
+        searches_total: s.searches,
+    })
+}
+
+/// Schaltet den installierten Sampler fuer die naechste(n) Suche(n) scharf
+/// (`move_number` geht in die Records). Ohne Sampler: nichts.
+pub(crate) fn leaf_sampler_arm(move_number: u64) {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            s.armed = true;
+            s.move_number = move_number;
+        }
+    });
+}
+
+/// Gegenstueck zu [`leaf_sampler_arm`].
+pub(crate) fn leaf_sampler_disarm() {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            s.armed = false;
+        }
+    });
+}
+
+/// Algorithmus R, ein Schritt: `filled` = aktuelle Reservoirfuellung, `seen` =
+/// Zahl der Kandidaten EINSCHLIESSLICH des aktuellen (1-basiert). Liefert den
+/// Platz, auf den der Kandidat kommt (`filled` = anhaengen), oder `None`.
+/// Zieht genau dann EINE Zufallszahl, wenn das Reservoir voll ist.
+fn reservoir_slot<R: Rng + ?Sized>(filled: usize, k: usize, seen: u64, rng: &mut R) -> Option<usize> {
+    if filled < k {
+        return Some(filled);
+    }
+    let j = rng.random_range(0..seen);
+    if j < k as u64 {
+        Some(j as usize)
+    } else {
+        None
+    }
+}
+
+/// Kandidat der Grundmenge (siehe Abschnittskopf)?
+fn is_leaf_sample_candidate(node: &Node) -> bool {
+    node.raw_value.is_some()
+        && !matches!(
+            node.dice,
+            DiceNodeKind::Chance | DiceNodeKind::StackDrawChance | DiceNodeKind::StackStopChance
+        )
+}
+
+/// Tiefe von `idx` in Baumkanten (Wurzel 0).
+fn node_depth(nodes: &[Node], idx: usize) -> u32 {
+    let mut depth = 0u32;
+    let mut cur = nodes[idx].parent;
+    while let Some(p) = cur {
+        depth += 1;
+        cur = nodes[p].parent;
+    }
+    depth
+}
+
+fn tree_kind_name(kind: &DiceNodeKind) -> &'static str {
+    match kind {
+        DiceNodeKind::Decision => "decision",
+        DiceNodeKind::Outcome(_) => "dice_outcome",
+        DiceNodeKind::StackDrawOutcome(_) => "stack_draw_outcome",
+        DiceNodeKind::StackStopOutcome(_) => "stack_stop_outcome",
+        DiceNodeKind::Chance => "dice_chance",
+        DiceNodeKind::StackDrawChance => "stack_draw_chance",
+        DiceNodeKind::StackStopChance => "stack_stop_chance",
+    }
+}
+
+/// Zweiter Blattwert (Sicht des Spielers, der NICHT am Zug ist) und seine
+/// Quelle, gelesen wie die Suche ihn gelesen hat: `single_pass_other_val` ist
+/// der Knopf der suchenden Seite (`SearchConfig`, derselbe, mit dem der Baum
+/// gebaut wurde).
+fn leaf_other_value(node: &Node, raw: f32, single_pass_other_val: bool) -> (Option<f32>, &'static str) {
+    match (single_pass_other_val, node.other_raw_value) {
+        (false, Some(o)) => (Some(o), "flipped_pass"),
+        (false, None) => (None, "flipped_pass_missing"),
+        // Einpass: die Suche fuehrt `1 - mover`; auf der Rohstufe ist das `-raw`
+        // (value_to_win_prob(-raw) = 1 - value_to_win_prob(raw)).
+        (true, _) => (Some(-raw), "one_minus_mover"),
+    }
+}
+
+/// Baut den Record-Kern eines Knotens (klont den Zustand). Nur fuer Kandidaten
+/// mit `raw_value` aufrufen.
+fn leaf_sample_of(
+    nodes: &[Node],
+    idx: usize,
+    move_number: u64,
+    search_index: u64,
+    single_pass_other_val: bool,
+) -> LeafSample {
+    let node = &nodes[idx];
+    let raw = node.raw_value.unwrap_or(0.0);
+    let (other_raw_value, other_value_source) = leaf_other_value(node, raw, single_pass_other_val);
+    let leaf_player = node.state.current_player;
+    crate::profiling::note_gamestate_clone();
+    LeafSample {
+        state: node.state.clone(),
+        leaf_round: node.state.round_number,
+        root_round: nodes[0].state.round_number,
+        depth: node_depth(nodes, idx),
+        tree_kind: tree_kind_name(&node.dice),
+        drafting_ended: node.terminal,
+        raw_value: raw,
+        value_eu: value_to_win_prob(&[raw]),
+        leaf_value_shaped: node.leaf_value[leaf_player],
+        other_raw_value,
+        other_value_eu: other_raw_value.map(|o| value_to_win_prob(&[o])),
+        other_value_source,
+        leaf_player,
+        root_player: nodes[0].state.current_player,
+        visits: node.visits,
+        search_root_visits: nodes[0].visits,
+        move_number,
+        search_index,
+    }
+}
+
+impl LeafSampler {
+    /// Bietet alle Kandidaten eines fertigen Baums dem Reservoir an, in
+    /// Knotenreihenfolge (deterministisch je Suche). `single_pass_other_val`
+    /// = Knopf der `SearchConfig`, mit der der Baum gebaut wurde (Quelle des
+    /// zweiten Blattwerts, [`leaf_other_value`]); er beruehrt weder Auswahl
+    /// noch Zufallsverbrauch.
+    fn offer_tree(&mut self, nodes: &[Node], single_pass_other_val: bool) {
+        if nodes.is_empty() {
+            return;
+        }
+        self.searches += 1;
+        let search_index = self.searches;
+        for idx in 1..nodes.len() {
+            if !is_leaf_sample_candidate(&nodes[idx]) {
+                continue;
+            }
+            self.candidates_seen += 1;
+            let filled = self.reservoir.len();
+            if let Some(slot) = reservoir_slot(filled, self.k, self.candidates_seen, &mut self.rng) {
+                let sample = leaf_sample_of(nodes, idx, self.move_number, search_index, single_pass_other_val);
+                if slot == filled {
+                    self.reservoir.push(sample);
+                } else {
+                    self.reservoir[slot] = sample;
+                }
+            }
+        }
+    }
+}
+
+/// Wirkstelle im Einzelbaum-Zweig: nur bei installiertem UND scharfem Sampler.
+fn leaf_sampler_offer_tree(nodes: &[Node], single_pass_other_val: bool) {
+    LEAF_SAMPLER.with(|c| {
+        if let Some(s) = c.borrow_mut().as_mut() {
+            if s.armed {
+                s.offer_tree(nodes, single_pass_other_val);
+            }
+        }
+    });
+}
+
 /// Rumpf von [`net_root_child_stats_policy_prior_and_own`], zusaetzlich mit dem
 /// zweiten Wurzelwert `root_win_p`: Besuchsmittel von [`Node::win_p_leaf`] an
 /// der Wurzel (Einzelbaum `win_p_sum / visits`, Wald Summe/Summe wie `root_q`).
@@ -10048,6 +10492,9 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
     if k <= 1 {
         let nodes =
             build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
+        // Blatt-Stichprobe (par.7f Stufe 2): nur bei installiertem und scharfem
+        // Sampler; liest den Baum, beruehrt `rng` nicht.
+        leaf_sampler_offer_tree(&nodes, search_config.single_pass_other_val);
         let root_visits = nodes[0].visits.max(1) as f64;
         let root_q = Some(nodes[0].value / root_visits);
         let root_win_p = Some(nodes[0].win_p_sum / root_visits);
@@ -11098,6 +11545,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         points_forecast: None,
         opp_points_forecast: None,
         raw_value: None,
+        other_raw_value: None,
         im_value: [0.5, 0.5],
         // Klasse S: Wurzel von Hand, dieselben Startwerte wie `leaf_value`.
         own_leaf_value: [0.5, 0.5],
@@ -11767,6 +12215,7 @@ mod tests {
             points_forecast: None,
             opp_points_forecast: None,
             raw_value: None,
+            other_raw_value: None,
             // Default deckungsgleich mit `leaf_value` (Blatt-Fall) -- Tests,
             // die `im_value` explizit brauchen, setzen es nach dem Aufruf.
             im_value: [0.0, 0.0],
@@ -11785,6 +12234,166 @@ mod tests {
             dice: DiceNodeKind::Decision,
             dice_members: None,
         }
+    }
+
+    // ── Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f) ──
+
+    /// Algorithmus R: bei bekannter Kandidatenzahl N >= k kommt genau k
+    /// heraus, bei N < k genau N; je Seed deterministisch.
+    #[test]
+    fn leaf_reservoir_slot_fills_k_and_is_deterministic() {
+        fn run(n: u64, k: usize, seed: u64) -> Vec<u64> {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut res: Vec<u64> = Vec::new();
+            for seen in 1..=n {
+                if let Some(slot) = reservoir_slot(res.len(), k, seen, &mut rng) {
+                    if slot == res.len() {
+                        res.push(seen);
+                    } else {
+                        res[slot] = seen;
+                    }
+                }
+            }
+            res
+        }
+        assert_eq!(run(1000, 10, 7).len(), 10);
+        assert_eq!(run(4, 10, 7).len(), 4, "weniger Kandidaten als k: alle");
+        assert_eq!(run(1000, 10, 7), run(1000, 10, 7), "gleicher Seed, gleiches Reservoir");
+        assert_ne!(run(1000, 10, 7), run(1000, 10, 8), "anderer Seed, anderes Reservoir");
+        // Grobe Gleichverteilung: Anteil der zweiten Haelfte nahe 1/2
+        // (2000 Wiederholungen x k = 10, Erwartung 10.000 von 20.000).
+        let mut late = 0u64;
+        for s in 0..2000u64 {
+            late += run(200, 10, 1000 + s).iter().filter(|&&c| c > 100).count() as u64;
+        }
+        assert!((9_000..=11_000).contains(&late), "zweite Haelfte {late} von 20000");
+    }
+
+    /// Ein kleiner Baum: Wurzel (Spieler 0) -> A (Spieler 1) -> Zufallsknoten
+    /// -> Ausgang B (Spieler 1). Kandidaten sind A und B (nicht die Wurzel,
+    /// nicht der Zufallsknoten); Tiefe in Kanten, Sicht = Spieler am Zug des
+    /// Knotens, value_eu = (raw + 1) / 2.
+    #[test]
+    fn leaf_sampler_depth_and_perspective_on_small_tree() {
+        let mut root = gumbel_test_node(1.0, 10, 5.0, 0);
+        root.raw_value = Some(0.9);
+        let mut a = gumbel_test_node(0.5, 6, 3.0, 1);
+        a.parent = Some(0);
+        a.raw_value = Some(-0.5);
+        a.other_raw_value = Some(0.4);
+        a.leaf_value = [0.7, 0.3];
+        a.terminal = true;
+        let mut chance = gumbel_test_node(0.5, 3, 1.0, 1);
+        chance.parent = Some(1);
+        chance.raw_value = Some(-0.5); // Kopie des Elternwerts wie push_dice_chance_node
+        chance.dice = DiceNodeKind::Chance;
+        let mut b = gumbel_test_node(0.0, 2, 1.0, 1);
+        b.parent = Some(2);
+        b.raw_value = Some(0.2);
+        b.dice = DiceNodeKind::StackDrawOutcome(StackTop::Wild);
+        let mut no_net = gumbel_test_node(0.0, 1, 0.0, 0);
+        no_net.parent = Some(0);
+        let nodes = vec![root, a, chance, b, no_net];
+
+        leaf_sampler_install(10, 99);
+        leaf_sampler_offer_tree(&nodes, false); // nicht scharf: nichts
+        leaf_sampler_arm(17);
+        leaf_sampler_offer_tree(&nodes, false);
+        leaf_sampler_disarm();
+        let out = leaf_sampler_take().expect("installiert");
+        assert!(leaf_sampler_take().is_none(), "take entfernt den Sampler");
+        assert_eq!(out.searches_total, 1);
+        assert_eq!(out.candidates_total, 2, "nur A und B");
+        assert_eq!(out.samples.len(), 2);
+        let sa = &out.samples[0];
+        assert_eq!(sa.depth, 1);
+        assert_eq!(sa.leaf_player, 1);
+        assert_eq!(sa.root_player, 0);
+        assert_eq!(sa.tree_kind, "decision");
+        assert!(sa.drafting_ended);
+        assert!((sa.value_eu - 0.25).abs() < 1e-12);
+        assert!((sa.leaf_value_shaped - 0.3).abs() < 1e-12, "Blattwert aus Sicht des Spielers am Zug");
+        assert_eq!(sa.other_value_source, "flipped_pass");
+        assert_eq!(sa.other_raw_value, Some(0.4));
+        assert!((sa.other_value_eu.expect("Zweipass") - 0.7).abs() < 1e-6);
+        assert_eq!(sa.visits, 6);
+        assert_eq!(sa.search_root_visits, 10);
+        assert_eq!(sa.move_number, 17);
+        assert_eq!(sa.search_index, 1);
+        let sb = &out.samples[1];
+        assert_eq!(sb.depth, 3, "Zufallsknoten zaehlt als Kante");
+        assert_eq!(sb.tree_kind, "stack_draw_outcome");
+        assert!((sb.value_eu - 0.6).abs() < 1e-6);
+        // Knoten ohne abgelegten geflippten Pass im Zweipass-Fall: kein Wert, Grund.
+        assert_eq!(sb.other_value_source, "flipped_pass_missing");
+        assert_eq!(sb.other_raw_value, None);
+        assert_eq!(sb.other_value_eu, None);
+        // Ohne Installation: kein Sampler, kein Effekt.
+        leaf_sampler_arm(1);
+        leaf_sampler_offer_tree(&nodes, false);
+        assert!(leaf_sampler_take().is_none());
+    }
+
+    /// Zweiter Blattwert an einem echten Baum (`PREREG_entity_leaf_value_calibration.md`
+    /// par.6.3): im Zweipass-Fall (`single_pass_other_val = false`) ist die Quelle
+    /// "flipped_pass" und `other_value_eu` bitgleich zu dem, was die Suche am
+    /// Knoten fuer den anderen Spieler fuehrt (`win_p_leaf[1 - leaf_player]` =
+    /// `leaf_win_prob` des geflippten Passes; das Testnetz hat kein `value_p`,
+    /// geprueft), und mindestens ein Blatt ist KEINE Nullsumme (echter zweiter
+    /// Pass). Im Einpass-Fall "one_minus_mover" mit `other = 1 - mover`.
+    /// Die Partie-unabhaengigen Felder (`raw_value`, `value_eu`) sind in beiden
+    /// Modi aus demselben Mover-Pass.
+    #[test]
+    fn leaf_sampler_other_value_source_and_value_on_real_tree() {
+        let net = load_test_net();
+        let mut rng = StdRng::seed_from_u64(2026_12_08);
+        let off = search_config_off();
+        let on = SearchConfig { single_pass_other_val: true, ..search_config_off() };
+        let mut checked_two = 0usize;
+        let mut non_zero_sum = 0usize;
+        let mut checked_one = 0usize;
+        for gi in 0..6u64 {
+            let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
+            for (cfg, single) in [(&off, false), (&on, true)] {
+                let mut t = StdRng::seed_from_u64(300 + gi);
+                let nodes = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut t, None, true, cfg);
+                assert!(nodes.len() > 1, "Spiel {gi}: Testaufbau, der Baum muss expandieren");
+                // Reservoir groesser als jeder Baum: alle Kandidaten in Knotenreihenfolge.
+                leaf_sampler_install(100_000, 1);
+                leaf_sampler_arm(1);
+                leaf_sampler_offer_tree(&nodes, single);
+                let out = leaf_sampler_take().expect("installiert");
+                let cand: Vec<usize> = (1..nodes.len()).filter(|&i| is_leaf_sample_candidate(&nodes[i])).collect();
+                assert_eq!(out.samples.len(), cand.len(), "Spiel {gi}: alle Kandidaten gezogen");
+                for (s, &i) in out.samples.iter().zip(cand.iter()) {
+                    let node = &nodes[i];
+                    let other = 1 - s.leaf_player;
+                    assert_eq!(s.raw_value.to_bits(), node.raw_value.unwrap().to_bits());
+                    let o_eu = s.other_value_eu.expect("Netzblatt hat einen zweiten Wert");
+                    if single {
+                        assert_eq!(s.other_value_source, "one_minus_mover", "Spiel {gi} Knoten {i}");
+                        assert!((s.value_eu + o_eu - 1.0).abs() < 1e-12, "Spiel {gi} Knoten {i}: Einpass ist Nullsumme");
+                        assert!(node.other_raw_value.is_none(), "Einpass legt keinen geflippten Pass ab");
+                        checked_one += 1;
+                    } else {
+                        assert_eq!(s.other_value_source, "flipped_pass", "Spiel {gi} Knoten {i}");
+                        assert_eq!(s.other_raw_value, node.other_raw_value);
+                        assert_eq!(
+                            o_eu.to_bits(),
+                            node.win_p_leaf[other].to_bits(),
+                            "Spiel {gi} Knoten {i}: Wert der Suche fuer den anderen Spieler"
+                        );
+                        assert_eq!(s.value_eu.to_bits(), node.win_p_leaf[s.leaf_player].to_bits());
+                        if (s.value_eu + o_eu - 1.0).abs() > 1e-6 {
+                            non_zero_sum += 1;
+                        }
+                        checked_two += 1;
+                    }
+                }
+            }
+        }
+        assert!(checked_two >= 20 && checked_one >= 20, "zu wenige Blaetter ({checked_two}, {checked_one})");
+        assert!(non_zero_sum > 0, "Zweipass: kein Blatt mit echtem zweiten Pass (alle Nullsumme)");
     }
 
     #[test]
@@ -12524,6 +13133,7 @@ mod tests {
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,
+            leaf_value_round_scale: None,
             // PREREG_tree_reuse.md: Bestand = kein Halten des Baums.
             tree_reuse: false,
             // Default (an) als Konstante statt Env-Getter, gleiche Begruendung
@@ -12890,6 +13500,157 @@ mod tests {
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("tiling_value_select"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
+    }
+
+    /// par.7c (`PREREG_entity_value_metric_validation.md`): `leaf_value_round_scale`
+    /// ist optional. Fehlt es oder sind alle fuenf Faktoren 1,0, steht `None` im
+    /// Feld und die Konfiguration ist GLEICH der ohne Feld (Bestand); echte
+    /// Faktoren kommen an; falsche Laenge, 0, negativ, zu gross, Text, keine
+    /// Liste und die Kombination mit `round_transition_leaf` 1 sind harte Fehler.
+    #[test]
+    fn search_config_spec_leaf_value_round_scale_is_optional_and_validated() {
+        assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
+        assert_eq!(search_config_off().leaf_value_round_scale, None);
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_lvrs_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert_eq!(cfg.leaf_value_round_scale, None, "ohne Feld Bestand");
+        let p_ones = write("ones", r#", "leaf_value_round_scale": [1, 1.0, 1, 1.0, 1]"#);
+        let cfg_ones = SearchConfig::from_spec_file(p_ones.to_str().unwrap()).expect("lauter Einsen laden");
+        std::fs::remove_file(&p_ones).ok();
+        assert_eq!(cfg_ones, cfg, "lauter Einsen = Konfiguration ohne Feld");
+        let p_set = write("set", r#", "leaf_value_round_scale": [0.625, 0.554, 0.629, 0.754, 0.921]"#);
+        let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltige Faktoren");
+        std::fs::remove_file(&p_set).ok();
+        assert_eq!(cfg_set.leaf_value_round_scale, Some([0.625, 0.554, 0.629, 0.754, 0.921]));
+        assert_eq!(SearchConfig { leaf_value_round_scale: None, ..cfg_set }, cfg, "sonst unveraendert");
+        for (tag, extra) in [
+            ("vier", r#", "leaf_value_round_scale": [1, 1, 1, 1]"#),
+            ("sechs", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1, 1]"#),
+            ("null", r#", "leaf_value_round_scale": [1, 0, 1, 1, 1]"#),
+            ("negativ", r#", "leaf_value_round_scale": [1, -0.5, 1, 1, 1]"#),
+            ("gross", r#", "leaf_value_round_scale": [1, 4.5, 1, 1, 1]"#),
+            ("text", r#", "leaf_value_round_scale": [1, "x", 1, 1, 1]"#),
+            ("zahl", r#", "leaf_value_round_scale": 0.8"#),
+            ("rtleaf", r#", "leaf_value_round_scale": [0.8, 1, 1, 1, 1], "round_transition_leaf": 1"#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("leaf_value_round_scale"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+        // Lauter Einsen plus Variante B ist KEIN Konflikt (Feld wirkt nicht).
+        let p_ok = write("rtleaf_ones", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1], "round_transition_leaf": 1"#);
+        let cfg_ok = SearchConfig::from_spec_file(p_ok.to_str().unwrap()).expect("Einsen plus Variante B laden");
+        std::fs::remove_file(&p_ok).ok();
+        assert_eq!(cfg_ok.leaf_value_round_scale, None);
+    }
+
+    /// Kern der Blattwert-Skala: `None` gibt die Eingabe BITGLEICH zurueck
+    /// (auch Werte ausserhalb [0, 1] und NaN-freie Randwerte, also wirklich kein
+    /// Rechenschritt); Formel fuer s = 0,5 und s = 2,0 samt Klemmung; die Runde
+    /// waehlt den Faktor (ausserhalb 1..5 der Rand); innerhalb einer Runde bleibt
+    /// die Ordnung erhalten.
+    #[test]
+    fn scale_leaf_value_for_round_default_formula_round_choice_and_order() {
+        // Default: bitgleich, fuer jede Runde.
+        for v in [[0.0, 1.0], [0.123456789, 0.87654321], [0.5, 0.5], [1.5, -0.25], [f64::MIN_POSITIVE, 1.0 - f64::EPSILON]] {
+            for r in 0..=7u32 {
+                let out = scale_leaf_value_for_round(v, r, None);
+                assert_eq!(out[0].to_bits(), v[0].to_bits());
+                assert_eq!(out[1].to_bits(), v[1].to_bits());
+            }
+        }
+        // Formel: s = 0,5 staucht um 0,5, s = 2,0 streckt und klemmt.
+        let half = Some([0.5; 5]);
+        assert_eq!(scale_leaf_value_for_round([0.9, 0.1], 1, half), [0.5 + 0.5 * (0.9 - 0.5), 0.5 + 0.5 * (0.1 - 0.5)]);
+        assert_eq!(scale_leaf_value_for_round([0.5, 1.0], 3, half), [0.5, 0.75]);
+        assert_eq!(scale_leaf_value_for_round([0.0, 0.5], 5, half), [0.25, 0.5]);
+        let double = Some([2.0; 5]);
+        assert_eq!(scale_leaf_value_for_round([0.6, 0.4], 2, double), [0.5 + 2.0 * (0.6 - 0.5), 0.5 + 2.0 * (0.4 - 0.5)]);
+        assert_eq!(scale_leaf_value_for_round([0.9, 0.1], 2, double), [1.0, 0.0], "geklemmt");
+        assert_eq!(scale_leaf_value_for_round([0.75, 0.25], 2, double), [1.0, 0.0], "genau am Rand");
+        // Rundenwahl: jede Runde ihren Faktor, 0 und > 5 den Rand.
+        let per_round = Some([0.5, 0.6, 0.7, 0.8, 0.9]);
+        for (r, s) in [(1u32, 0.5), (2, 0.6), (3, 0.7), (4, 0.8), (5, 0.9), (0, 0.5), (6, 0.9), (99, 0.9)] {
+            let out = scale_leaf_value_for_round([0.8, 0.3], r, per_round);
+            assert_eq!(out, [0.5 + s * (0.8 - 0.5), 0.5 + s * (0.3 - 0.5)], "Runde {r}");
+        }
+        // Ordnung innerhalb einer Runde: streng monoton ohne Klemmung (s <= 1),
+        // schwach monoton mit Klemmung (s > 1).
+        let mut rng = StdRng::seed_from_u64(2026_12_07);
+        for _ in 0..2000 {
+            let a: f64 = rng.random();
+            let b: f64 = rng.random();
+            let r: u32 = rng.random_range(1..=5);
+            let s_small: f64 = rng.random_range(0.05..=1.0);
+            let s_big: f64 = rng.random_range(1.0..=4.0);
+            let small = scale_leaf_value_for_round([a, b], r, Some([s_small; 5]));
+            let big = scale_leaf_value_for_round([a, b], r, Some([s_big; 5]));
+            if a < b {
+                assert!(small[0] < small[1], "streng monoton: {a} {b} s {s_small}");
+                assert!(big[0] <= big[1], "schwach monoton: {a} {b} s {s_big}");
+            }
+            for x in small.iter().chain(big.iter()) {
+                assert!((0.0..=1.0).contains(x));
+            }
+        }
+    }
+
+    /// Wirkort am echten Netz: mit dem Feld ist der Blattwert des Knotens genau
+    /// `scale_leaf_value_for_round(Blattwert ohne Feld)`, wenn keine
+    /// Zustands-Korrektur dazwischenliegt (`floor_shaping_w` 0, sonst
+    /// `search_config_off`); der zweite Wurzelwert `win_p_leaf` und `raw_value`
+    /// bleiben unberuehrt; `None` und eine zweite Konstruktion ohne Feld sind
+    /// bitgleich. Braucht das Champion-Modell, darum `#[ignore]` wie die anderen
+    /// Netz-Tests.
+    #[test]
+    #[ignore]
+    fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
+        let off = SearchConfig { floor_shaping_w: 0.0, ..search_config_off() };
+        let scale = [0.625, 0.554, 0.629, 0.754, 0.921];
+        let on = SearchConfig { leaf_value_round_scale: Some(scale), ..off };
+        let mut rng = StdRng::seed_from_u64(2026_12_07);
+        let mut states = Vec::new();
+        for t in 0..400u64 {
+            if states.len() >= 12 {
+                break;
+            }
+            if let Some(st) = random_drafting_state(t, (t % 25) as u32, &mut rng) {
+                states.push(st);
+            }
+        }
+        assert!(states.len() >= 8, "zu wenige Stellungen: {}", states.len());
+        let path = crate::net::test_champion_model_path();
+        let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        let mut moved = 0usize;
+        for st in &states {
+            let mover = st.current_player;
+            let mut r1 = StdRng::seed_from_u64(7);
+            let mut r2 = StdRng::seed_from_u64(7);
+            let mut r3 = StdRng::seed_from_u64(7);
+            let base = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r1, &off);
+            let again = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r2, &off);
+            let scaled = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r3, &on);
+            for p in 0..2 {
+                assert_eq!(base.leaf_value[p].to_bits(), again.leaf_value[p].to_bits(), "Bestand deterministisch");
+                assert_eq!(base.win_p_leaf[p].to_bits(), scaled.win_p_leaf[p].to_bits(), "win_p_leaf unberuehrt");
+            }
+            assert_eq!(base.raw_value, scaled.raw_value, "raw_value unberuehrt");
+            let expected = scale_leaf_value_for_round(base.leaf_value, st.round_number, Some(scale));
+            assert_eq!(scaled.leaf_value, expected, "Runde {}", st.round_number);
+            assert_eq!(scaled.own_leaf_value, expected, "Zweitakkumulator sieht denselben Wert");
+            if scaled.leaf_value != base.leaf_value {
+                moved += 1;
+            }
+        }
+        assert!(moved >= states.len() / 2, "die Skala muss den Blattwert sichtbar bewegen: {moved}");
     }
 
     /// par.4i-b S1 (`PREREG_entity_net_tiling.md`): `tiling_policy` ist
@@ -20074,6 +20835,7 @@ mod dome_dice_chance_tests {
             points_forecast: None,
             opp_points_forecast: None,
             raw_value: None,
+            other_raw_value: None,
             im_value: [0.5, 0.5],
             own_leaf_value: [0.5, 0.5],
             own_value_sum: 0.0,

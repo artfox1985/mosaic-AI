@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: registriert 2026-12-05 (par.1 bis par.5). Massstab ist die Wert-Tausch-Arena (par.2), Bestand par.1a, Paare W1 bis W4 (par.3), Kandidaten K1 bis K8 (par.4, par.6), Sichtung ueber alle Staende par.7. Voraussetzung geprueft: Staende ausserhalb S3 bitgleich. W1 ENTSCHIEDEN in Richtung des Brier: Epoche 8 verliert gepoolt mit -16,71 Punkten Margin (z -29,3, 80 Bloecke), 138:662 Siege (par.8.3). Sichtung (par.7): in R3/R4 ordnet jede Kennzahl wie der Brier, kein entscheidendes Paar im Bestand. K8a gebaut: Zugabweichung an W1 0,540 / 0,580, an W4 (kleiner Brier-Abstand) 0,434 / 0,440, Rauschboden 0,178 / 0,200; bleibt Zusatzgroesse (par.6). W4-Arena gepoolt -2,46 (z -3,12), aber Seeds uneinig (-5,40 / +0,47), waehrend Brier und K8a die Seeds nicht unterscheiden: bei Brier-Abstand 0,001 bis 0,002 sagt keine Kennzahl die Margin voraus (par.8.4). W3 (Verfall auf Breite 128) gepoolt -12,04 (z -18,1), Seeds einig; Umrechnung je Paar 12 bis 21 Punkte je 0,01 Brier, nicht konstant (par.8.5). Offen: W2, K8b. -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -232,6 +232,10 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
   - **Kosten:** 1.055,5 s (W1 Seed 2), 967,2 s und 952,3 s (W4) je 500 Stellungen, alle GEBREMST neben einem
     GPU-Training (Feld `laufzeit`).
 
+- **K8a als Vorstufe an den Urform-Staenden (Nutzer 2026-12-07, PLAN):** bis K8b auf Records mit vollem Zustand
+  steht (g3), wuerde K8a vor den Arenen t6 und t7 mitlaufen, Kandidat gegen den Arena-Gegner g2-b28sN.
+  Festlegung und offene Pruefpunkte: `PREREG_entity_shared_base_towers.md` par.10, "URFORM-STAENDE NACH A1".
+
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
 Nutzer 2026-12-05: *"Dann kannst einen sweep mit diversen passenden Kennzahlen ueber die bisherigen Kandidaten
@@ -305,6 +309,364 @@ fahren. Vielleicht finden wir was"*.
     verliert, obwohl die Wert-Kennzahlen das nicht anzeigen (par.1a); dafuer ist K8 (Kennzahl auf der Suche) der
     Kandidat. Reihenfolge der Arenen deshalb: W4 vor W2. W2 bleibt registriert, bringt nach dieser Sichtung aber
     nur eine zweite Bestaetigung der Richtung und ist nachrangig; ob es noch gespielt wird, ist Nutzer-Entscheid.
+
+## par.7b Nachtrag: Kalibrierung je Runde an den Urform-Staenden (registriert 2026-12-07, VOR dem Lauf)
+
+Nutzer 2026-12-07 (zur Frage, ob die Ueberkonfidenz in den fruehen Runden sitzt): *"schau mal wie gut das in die
+value head kennzahl prereg passt"*, dann *"ja trag es so ein"*.
+
+- **Anlass (Nutzer-Linie, nicht gemessen):** Hauptproblem des Wert-Kopfs sei die Ueberkonfidenz in den ersten Runden,
+  daneben die Ueberanpassung an die Trainingsdaten.
+- **Aus dem Bestand nachgelesen (2026-12-07, `evaluations/artifacts/value_tower_metric_sweep.json`, Tessa-Val-Satz,
+  n je Runde 57.147 / 67.540 / 65.846 / 63.659 / 48.803 Val-Zeilen, Punktwerte OHNE Bootstrap, Seed 1 / Seed 2):**
+
+  | Stand | Kennzahl (Soll 1) | R1 | R2 | R3 | R4 | R5 |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | g2-b35sN `_p2row` Epoche 1 (Urform) | `slope_p` | 0,870 / 0,862 | 0,855 / 0,857 | 0,870 / 0,871 | 0,943 / 0,932 | 1,029 / 1,031 |
+  | g2-b35sN `_p2row` Epoche 1 (Urform) | `spread_ratio` | 0,835 / 0,983 | 0,806 / 0,940 | 0,785 / 0,846 | 0,784 / 0,806 | 0,976 / 0,995 |
+  | g2-b38sN Epoche 2 (128 kalt) | `slope_p` | 0,750 / 0,823 | 0,796 / 0,812 | 0,858 / 0,860 | 0,934 / 0,924 | 1,025 / 1,030 |
+  | g2-b47dsN Epoche 2 (weiches Ziel) | `slope_p` | 0,831 / 0,870 | 0,845 / 0,826 | 0,862 / 0,865 | 0,929 / 0,930 | 1,014 / 1,024 |
+  | g2-b47dsN Epoche 2 (weiches Ziel) | `spread_ratio` | 1,054 / 1,004 | 0,952 / 0,907 | 0,835 / 0,833 | 0,796 / 0,813 | 0,951 / 1,009 |
+  | g2-b35s1 `_p2row` Epoche 8 (nur Seed 1) | `slope_p` | 0,679 | 0,587 | 0,645 | 0,756 | 0,907 |
+  | g2-b35s1 `_p2row` Epoche 8 (nur Seed 1) | `spread_ratio` | 0,947 | 0,585 | 0,406 | 0,348 | 0,381 |
+
+  Lesung des Koordinators (Hinweis, kein Befund, da ohne Bootstrap): die Siegchance ist in R1 bis R3 zu extrem
+  (`slope_p` rund 0,86), in R5 passt sie; der Verfall ueber die Epochen ist der groessere Effekt; das weiche Ziel
+  hebt die Breite in R1 / R2 auf rund 1, die Steigung der Siegchance aber kaum. Breite der Margin-Verteilung und
+  Ueberkonfidenz der Siegchance sind zwei verschiedene Groessen. Brier R1 liegt bei allen sieben Staenden bei
+  0,241 bis 0,244.
+- **Was fehlt:** der parametrische Kopf (g2-b51) und alle Staende mit Turm-Lernrate 1,5e-05 waren nicht in der
+  Grundmenge von par.7.
+- **Lauf (PLAN, nach der Trainingskette g2-b44 / g2-b65):** dieselbe Sichtung (`value_tower_metric_sweep.py`, Dumps
+  aus `checkpoint_val_eval.py --dump-predictions`) ueber g2-b65, g2-b44a, g2-b44b, g2-b42a und g2-b51a, je 2 Seeds,
+  alle Epochen (10 Auswertungen). Kein neues Werkzeug. UNGEPRUEFT: ob die Val-Auswertung der Kette
+  `entity_g2_value_arms.ps1` die Dumps schon schreibt (der Trockenlauf-Befehl traegt `--dump-predictions` nicht) und
+  ob `checkpoint_val_eval.py` den parametrischen Hauptkopf von g2-b51a ohne Bloecke laedt. Kosten: beim letzten
+  Mal 21.507 s fuer 22 Auswertungen, GEBREMST gemessen.
+- **Gelesen wird (vor dem Lauf festgelegt):** `slope_p` und `spread_ratio` in R1 bis R3 am Brier-besten Stand und
+  ueber die Epochen, je Seed, gegen g2-b65sN. Fragen: (1) mindert die parametrische Form die Ueberkonfidenz der
+  Siegchance (g2-b51a gegen g2-b42a, beide 128 kalt, 1,5e-05); (2) aendert die offene Basis sie (g2-b44 gegen
+  g2-b65); (3) verschiebt 1,5e-05 den Verfall nach hinten (g2-b65 gegen g2-b35 `_p2row`). Die Lesung ist ERKUNDEND
+  wie par.7: Punktwerte, kein Verdikt ueber einen Arm; ein Unterschied, der tragen soll, wird gepaart mit
+  Datei-Bootstrap nachgelesen (`value_tower_metrics.py --pairs`).
+
+## par.7c Kalibrierungs-Arena g2-b66: kostet die Ueberkonfidenz im SPIEL? (registriert 2026-12-07, VOR Bau und Lauf)
+
+Nutzer 2026-12-07, auf den Vorschlag des Koordinators (gleiches Netz, Siegchance je Runde entschaerft, gegeneinander
+in der Arena): *"Ja, registrieren"*.
+
+- **ERGEBNIS w7 (2026-12-08): par.8.6.** Gepoolt +3,42 Punkte je Partie fuer B (z +4,29, 80 Bloecke), Leseregel
+  "kostet im Spiel"; Skala und Huellen-Gewicht dabei nicht getrennt.
+- **ERGEBNIS w8 (2026-12-08): par.8.7.** Ohne Huelle gepoolt +2,43 Punkte je Partie fuer B (z +3,14, 80 Bloecke);
+  Differenz zu w7 -0,985 bei SE 1,11, innerhalb 2 SE: nach der Leseregel unten traegt die SKALA den Effekt.
+- **Frage:** die Offline-Zahlen zeigen eine zu extreme Siegchance (par.7b). Ob das die Suche schlechter macht, ist
+  nie gemessen; darauf wuerden die Ziel-Arme g2-b62 und Quelle `d` (`PREREG_entity_round_result_heads.md`) bauen.
+- **Praezedenz, nachgelesen 2026-12-07 (`PREREG_value_scale_correction.md`, Kopf und Design-Absatz):** eine GLOBALE
+  monotone Skalen-Korrektur (`MOSAIC_VALUE_CAL_A/B`, Streckung B = 1,93, 2D-Netz v19 gegen die Heuristik) hatte im
+  Erstlauf +6 Prozentpunkte n.s. und in der Replikation KEINEN Effekt. Die Richtung war damals umgekehrt (Kopf
+  gestaucht), das Netz ein anderes, die Korrektur nicht je Runde. Folge fuer diesen Entwurf: eine Korrektur um den
+  Faktor 0,86 am BESTEN Stand (Epoche 1) waere fast dasselbe Experiment mit kleinerem Faktor; erwartet wird dort
+  nichts Messbares (Erwartung des Koordinators, keine Messung). Deshalb der Zuschnitt unten.
+- **Zuschnitt: am UEBERANGEPASSTEN Stand messen, wo die Ueberkonfidenz gross und der Spielschaden bekannt ist.**
+  g2-b35sN `_p2row` Epoche 8 verliert gegen Epoche 1 desselben Laufs gepoolt mit -16,71 Punkten Margin je Partie
+  (z -29,3, 80 Bloecke, par.8.3). An diesem Stand (par.7-Sichtung, Punktwerte, Seed 1 / Seed 2): `slope_eu`
+  0,625 / 0,678 (R1), 0,554 / 0,586 (R2), 0,629 / 0,634 (R3), 0,754 / 0,746 (R4), 0,921 / 0,917 (R5);
+  `spread_ratio` 0,947 / 0,760, 0,585 / 0,498, 0,406 / 0,391, 0,348 / 0,347, 0,381 / 0,382.
+- **Kennung und Seiten:** **g2-b66sN = g2-b35sN `_p2row` Epoche 8 mit Kalibrierung je Runde**, sonst bitgleich
+  (gleiche Gewichte, gleiche Suche, gleiche Spec bis auf die Kalibrierung). Arena-Tag **w7**: A = g2-b35sN `_p2row`
+  Epoche 8 (roh), B = g2-b66sN, Seeds 1 und 2, Aufbau wie W1 (200 Paare je Seed, @400, Blockgroesse 5, nativ,
+  ohne A1). Kennung g2-b66 und Tag w7 vor der Vergabe gegriffen, ohne Treffer; naechste freie damals g2-b67 und w8 (inzwischen vergeben, Stand in STATUS).
+- **Kalibrierung (PLAN):** je Runde R1 bis R5 eine lineare Stauchung des Blattwerts um 0,5,
+  `E[u]' = 0,5 + s_r * (E[u] - 0,5)`, mit s_r = `slope_eu` der Runde, gefittet auf einer HAELFTE der Val-Dateien
+  und auf der anderen nachgeprueft (Datei-Split, vor der Arena im Artefakt festgehalten). Korrigiert wird die
+  Groesse, die die Suche liest (Blattwert `eu`), nicht `p_win`.
+- **Bau (GEBAUT 2026-12-07, vor dem Lauf):** Spec-Feld `leaf_value_round_scale` je Seite (5 Zahlen, Runde 1 bis 5;
+  `SearchConfig::leaf_value_round_scale`, `engine/src/net_mcts.rs:1562`; Leser `parse_leaf_value_round_scale`,
+  `net_mcts.rs:2694`: genau 5 endliche Zahlen in (0, 4], schliesst `round_transition_leaf` 1 aus). Kein Env-Knopf.
+  Formel `v' = 0,5 + s_r * (v - 0,5)`, geklemmt auf [0, 1], Runde des BEWERTETEN Zustands
+  (`scale_leaf_value_for_round`, `net_mcts.rs:2737`); fehlt das Feld oder sind alle Faktoren 1, gibt die Funktion
+  den Wert unveraendert zurueck (Bestand bitgleich durch fruehen Ausstieg). Der prozessweite Knopf
+  `MOSAIC_VALUE_CAL_A/B` bleibt unberuehrt.
+  - **Wirkstelle, genau eine:** `node_from_net_outputs` (`net_mcts.rs:5321`), auf den Blattwert des Netzes direkt
+    VOR den Zustands-Korrekturen (`shape_leaf`). Die fruehere offene Frage ist damit beantwortet: der
+    Entity-Blattwert `eu` geht ueber `blended_leaf_win_prob` (`net_mcts.rs:4162`) in den Knoten.
+  - **Bewusst NICHT skaliert:** `win_p_leaf` (Buchhaltung, keine Zugwahl); die Tiling-Wahl S0
+    (`self_play::value_select_win_prob`, `self_play.rs:2898`: argmax innerhalb EINER Runde, eine monotone
+    Stauchung aendert die Wahl nicht); die Zustands-Korrekturen in `shape_leaf` (unter der Spec von w7 das
+    Huellen-Potential, `envelope_search_c` 1,0).
+  - **Pruefstand:** `cargo test --release --no-run` gruen; Lib-Suite 1002 gruen, 1 rot, 31 ignoriert, rot war
+    `self_play::opponent_net_tests::role_swap_gives_the_same_game` (Seed 21) neben einem GPU-Training, allein
+    wiederholt gruen (dieselbe Lastabhaengigkeit wie in `PREREG_entity_g2_window.md`, Bau- und Pruefdurchgang
+    2026-12-03); ein lastfreier Gesamtlauf fehlt. Drei neue Tests, einer davon auf dem Champion-Netz.
+- **Faktoren (FEST vor der Arena, 2026-12-07):** Werkzeug `tools/probes/leaf_value_round_scale_fit.py`, Artefakt
+  `evaluations/artifacts/leaf_value_round_scale_fit_g2-b66.json`; Dump mit `tools/checkpoint_val_eval.py
+  --dump-predictions` ueber `data/window_entity_g1_k12_val.txt` (150 Val-Dateien, Datei-Split 75 / 75 nach
+  Position der sortierten Namen). Grundmenge wie `slope_eu` (mask_vw > 0, endliches M*, margin_nll, value_eu),
+  Einheit Val-Zeile, je Runde n = 24.476 bis 33.899 auf Haelfte A und 24.327 bis 33.641 auf Haelfte B.
+  - Seed 1 (`models/g2-b66s1.spec.json`): 0,6071 / 0,5172 / 0,6177 / 0,7365 / 0,9094 (R1 bis R5).
+  - Seed 2 (`models/g2-b66s2.spec.json`): 0,6071 / 0,5416 / 0,6036 / 0,7228 / 0,9030.
+  - Beide Specs gleichen `models/g2-b28sN.spec.json` bis auf dieses Feld.
+  - Pruefung auf Haelfte B: der quadratische Fehler sinkt in allen 10 Zellen (z.B. R2 Seed 1 0,1690 auf 0,1616);
+    die Steigung nach der Korrektur liegt aber in allen 10 Zellen UEBER 1 (1,02 bis 1,23, am hoechsten R1 Seed 2).
+    Haelfte A ist durchweg extremer als Haelfte B, die Faktoren stauchen also etwas staerker, als es Haelfte B
+    oder alle Zeilen verlangten (alle Zeilen: 0,625 / 0,678 in R1, deckungsgleich mit der Sichtung oben). Die
+    Faktoren bleiben wie registriert die von Haelfte A; nichts nachgestellt.
+  - Die Steigungen je Haelfte und ueber alle Zeilen sind unabhaengig vom Werkzeug nachgerechnet (np.polyfit auf
+    denselben Dumps, auf 4 Stellen gleich).
+- **Leseregel (vor dem Lauf):** gepoolte Margin je Partie B minus A auf Block-Ebene, 80 Bloecke, je Runde und mit
+  den sechs Standard-Kennzahlen.
+  - z >= 2: die Ueberkonfidenz kostet im Spiel. Der zurueckgewonnene Anteil der 16,71 Punkte wird berichtet; der
+    Rest gehoert der schlechteren ORDNUNG der Stellungen.
+  - |z| < 2: bei einem Stand, dessen Siegchance um den Faktor 0,55 bis 0,75 zu extrem ist, kostet die Skala im
+    Spiel nichts Messbares; der Schaden der Ueberanpassung sitzt in der Ordnung. Dann tragen Arme, die NUR die
+    Breite oder die Skala des Ziels aendern, keine Begruendung aus der Ueberkonfidenz mehr; g2-b62 und Quelle `d`
+    werden dem Nutzer mit diesem Befund vorgelegt (kein Automatismus).
+  - z <= -2: die Korrektur schadet; ebenfalls vorlegen.
+- **Was die Arena NICHT trennt:** die Stauchung ist je Runde einheitlich. Ein Fehler, der von der Stellung abhaengt
+  (in manchen Stellungen zu sicher, in anderen nicht), wird damit nicht behoben; ein Nullbefund sagt nur etwas
+  ueber die SKALA.
+  Zweitens (beim Bau gefunden, vor dem Lauf eingetragen): das Huellen-Potential der Spec (`envelope_search_c`
+  1,0) wird NACH der Stauchung unskaliert addiert. Mit s_r < 1 in R1 bis R4 steigt sein relatives Gewicht gegen
+  den Netzwert. w7 misst also Skala UND Gewichtung Netz gegen Huelle zusammen und trennt die beiden nicht.
+- **Zusatz-Arena w8 OHNE Huelle (registriert 2026-12-07, vor dem Ende von w7 Seed 1; Nutzer: *"dann ist die frage
+  ob wir irgendwie einen sauberen vergleich ohne huelle bekommen"*):** dieselbe Frage wie w7, aber mit
+  `envelope_search_c` 0 auf BEIDEN Seiten, damit die Seiten sich nur in der Skala des Netzwerts unterscheiden.
+  - **Seiten:** A = **g2-b69sN** = g2-b35sN `_p2row` Epoche 8 mit Spec `models/g2-b69sN.spec.json`
+    (= `g2-b28sN.spec.json` mit `envelope_search_c` 0); B = **g2-b70sN** = derselbe Stand mit Spec
+    `models/g2-b70sN.spec.json` (= `g2-b66sN.spec.json` mit `envelope_search_c` 0, also dieselben, schon festen
+    Faktoren; kein neuer Fit). Sonst Aufbau wie w7. Kennungen g2-b69, g2-b70 und Tag w8 vor der Vergabe
+    gegriffen, ohne Treffer.
+  - **Leseregel (vor dem Lauf):** je Arena dieselbe Regel wie oben (z >= 2 / |z| < 2 / z <= -2 auf 80 Bloecken).
+    Zusammen gelesen: ist die Margin in w8 aehnlich gross wie in w7 (Differenz der beiden gepoolten Margins
+    innerhalb von 2 SE der Differenz), traegt die SKALA den Effekt; ist sie in w8 um mehr als 2 SE kleiner, kam
+    ein Teil des w7-Effekts aus dem gestiegenen relativen Gewicht der Huelle; ist sie groesser, hat die Huelle
+    einen Teil der Ueberkonfidenz bereits abgefangen.
+  - **Grenze:** w8 misst in einer Suche OHNE Huelle, also nicht in der Bauform, in der die Netze sonst spielen;
+    die absoluten Punktzahlen sind mit w7 nicht vergleichbar, nur die Margins B minus A.
+  - **Stand zum Zeitpunkt der Registrierung (Offenlegung):** von w7 Seed 1 war ein Zwischenstand bekannt
+    (30 Paare, Margin +4,75, SE 3,00, z 1,58 auf 6 Bloecken). Faktoren, Seiten und Leseregel von w8 haengen
+    davon nicht ab.
+  - Wie g2-b66 NUR Messinstrument; g2-b69 und g2-b70 sind keine Kandidaten.
+- **Reihenfolge:** nach t5 und der Trainingskette g2-b44 / g2-b65; Quelle `d` ruht bis zum Ergebnis.
+- **NUR Messinstrument, kein Rezept:** der Nutzer hat am 2026-12-01 eine nachtraegliche Temperatur je Runde als
+  Weg abgelehnt (*"das waer wieder handcrafted. von dem wollen wir ja weg"*, `PREREG_entity_value_target.md`
+  par.4j, "Notiert, nicht geplant"); Kalibrierung soll aus dem Training kommen. g2-b66 beantwortet allein, ob
+  Ueberkonfidenz im Spiel kostet, und ist kein Kandidat fuer den Spieler.
+  - **UEBERHOLT durch Nutzer-Klarstellung 2026-12-08 (nach w7 und w8):** *"ich hab nicht gesagt dass ich nicht
+    stauchen moechte. das sind ja gemessene werte und keine handgesetzten."* Die Stauchung mit GEFITTETEN Faktoren
+    (Werkzeug `tools/probes/leaf_value_round_scale_fit.py`, Faktoren aus den Val-Dateien des jeweiligen Stands) ist
+    damit als Weg NICHT ausgeschlossen. Die Einstufung "nur Messinstrument" war die Lesung der Sitzungen aus dem
+    Zitat vom 2026-12-01, kein Nutzer-Entscheid ueber gemessene Faktoren. Ob und wie die Stauchung Teil eines
+    Rezepts wird (Fit je Stand, Datenbasis des Fits, Abnahme), ist NICHT entschieden und nichts davon gebaut.
+- **Vorab gesucht (2026-12-07, Subagent ueber 22 Entity-Preregs, STATUS, `docs/`, Knopf-Register, Spec-Felder;
+  `archive/history.md` vom Koordinator nachgegriffen):** in der Entity-Reihe gibt es keine Arena, deren Seiten sich
+  nur in Skala, Kalibrierung oder Schaerfe des Werts unterscheiden. Geplant und ohne gefundenes Ergebnis: M4
+  (Blattwert Siegchance gegen Erwartungsnutzen, `PREREG_entity_search_generations.md`); kein Suchknopf, der den
+  Wert gegen den Prior gewichtet, ist dort als A/B gemessen (Befund des Agenten, vom Koordinator nicht Zeile fuer
+  Zeile nachgeprueft).
+
+## par.7d Kriterium "robust" fuer den Wert-Kopf (Nutzer 2026-12-07)
+
+Nutzer 2026-12-07, zu "in R1 gibt es fast nichts zu holen, robust heisst dort nur, ehrlich 'weiss ich nicht' zu
+sagen": *"das wuerde mir schon reichen"*, dann zum Vorschlag des Koordinators: *"ja schreib das kriterium fuer
+robust so rein"*.
+
+Ein Wert-Kopf gilt als robust, wenn alle drei Punkte erfuellt sind:
+
+1. **Spiel:** in der Arena nicht schlechter als das gemeinsame Netz g2-b28 (gepoolte Margin, 80 Bloecke, nicht
+   z <= -2).
+2. **Ehrlichkeit je Runde:** die Steigung der Siegchance (`slope_p`, fuer den Blattwert `slope_eu`) liegt in R1 bis
+   R3 nahe 1. **In R1 wird KEINE bessere Vorhersage verlangt, nur eine ehrliche:** Steigung nahe 1 bei einem Brier
+   nicht ueber 0,25 (Muenzwurf). Gemessen daran fehlt der Urform in R1 nicht die Trefferquote, sondern die
+   Zurueckhaltung (`slope_p` 0,870 / 0,862 bei Brier 0,242 / 0,241, par.7b).
+3. **Kein Einbruch ueber die Epochen:** der Kopf haengt nicht daran, dass man die richtige Epoche erwischt (Bestand:
+   `slope_p` in R2 faellt von 0,855 auf 0,587 zwischen Epoche 1 und 8, par.7b).
+
+- **OFFEN, vor der ersten Anwendung als Verdikt festzulegen:** was "nahe 1" und "kein Einbruch" in Zahlen heisst.
+  Eine Schwelle ohne Messung waere ein Handwert; sie braucht die Streuung von `slope_p` zwischen den Seeds und
+  einen Datei-Bootstrap (bisher nur Punktwerte, Seed-Abstand in R1 bis 0,07 bei g2-b38). Bis dahin ist das Kriterium
+  die Linie, an der Aeste gelesen werden, kein Tor.
+- **Stand des Wissens (nicht gemessen):** Punkt 2 soll aus dem TRAINING kommen, nicht aus einer nachtraeglichen
+  Stauchung je Runde (am 2026-12-01 als handgemacht notiert, am 2026-12-08 vom Nutzer fuer GEMESSENE Faktoren
+  ausdruecklich nicht ausgeschlossen, siehe par.7c); ob die Ueberkonfidenz im
+  Spiel ueberhaupt kostet, misst par.7c (ERGEBNIS 2026-12-08: sie kostet, mit und ohne Huelle, par.8.6 / par.8.7).
+  Fuer Punkt 3 ist bisher kein Weg gefunden (Nutzer
+  2026-12-07: *"bis dato haben wir auch keinen weg gefunden sie zu beheben"*).
+
+## par.7e Kalibrierungs-Arena am gemeinsamen Netz g2-b28: ist es selbst zu selbstsicher? (registriert 2026-12-08, VOR Dump, Fit und Lauf)
+
+Auftrag des Koordinators vom 2026-12-08 (laut ihm Nutzer: *"ja mach das"* auf seinen Vorschlag; das Zitat ist in
+dieser Sitzung nicht gefallen). Anlass: w7 und w8 (par.8.6, par.8.7) sind am ueberangepassten Tuerme-Stand
+g2-b35sN `_p2row` Epoche 8 gemessen; die Tuerme-Aeste sind zurueckgestellt, g3 wird mit dem gemeinsamen Netz
+geplant (Tuerme-Prereg par.13, vom Koordinator berichtet, hier nicht nachgelesen).
+
+- **Frage:** ist der beste Stand des gemeinsamen Netzes g2-b28sN im Spiel ebenfalls zu selbstsicher, und wie viel
+  Margin ist dort mit einer Stauchung je Runde zu holen?
+- **Seiten, Arena w9:** A = g2-b28sN (Export `models/alphazero_g2-b28sN_leafeu.onnx`, Spec
+  `models/g2-b28sN.spec.json`, also MIT Huelle, die Bauform, in der g2-b28 sonst spielt). B = g2-b78sN = derselbe
+  Export, Spec = `models/g2-b28sN.spec.json` plus `leaf_value_round_scale` mit den Faktoren aus dem Fit unten.
+  Einziger Unterschied der Seiten: das Spec-Feld.
+- **Worauf der Fit sitzt (geprueft 2026-12-08, vor dem Fit):** g2-b28sN traegt Rundenbloecke im Modus `leaf` (A1):
+  Puffer `margin_round_mode` = 1 in beiden Checkpoints (`models/alphazero_g2-b28sN.pth`, gelesen;
+  `engine/py/neural_net.py:1550-1556`). Im Export ist `value` = 2 x `value_eu` - 1 (Abweichung 0,0) und `value_eu`
+  weicht von `value_eu_main` ab (groesste Abweichung 0,446 / 0,393); Grundmenge dieser Pruefung: 64 Zufallseingaben
+  je Seed, onnxruntime, keine Spielstellungen. Die Suche liest damit in R1 bis R4 den Erwartungsnutzen des
+  BLOCKS der Runde und in R5 den des Hauptkopfs. Der Dump (`tools/checkpoint_val_eval.py --dump-predictions`)
+  schreibt unter `value_eu` dieselbe Groesse (Zeilen 474-483: `value_eu` aus den Blatt-Logits, Block der Runde in
+  R1 bis R4). Die Faktoren fuer R1 bis R4 kalibrieren also die Rundenbloecke, der Faktor fuer R5 den Hauptkopf.
+  Das Fit-Werkzeug laeuft dafuer mit `--allow-round-blocks`.
+- **Fit wie bei g2-b66 (par.7c):** `tools/probes/leaf_value_round_scale_fit.py`; 150 Val-Dateien aus
+  `data/window_entity_g1_k12_val.txt` (alle vom Erzeuger `selfplay_v35-b16-policy-s400-k12`, ausgezaehlt), Umgebung
+  `tools/chains/entity_g2_tessa_val_eval_env.json` (gegen das Trainingsmanifest von g2-b25s1_p verglichen: gleich
+  bis auf `MOSAIC_CARRIER_MANIFEST`, das nur das Policy-Gewicht betrifft). Datei-Split nach sortiertem Namen,
+  gerade Position = Fit-Haelfte A (75 Dateien), ungerade = Pruefhaelfte B. Faktor je Runde = OLS-Steigung von
+  u(M*) auf `value_eu` - 0,5 auf Haelfte A, Grundmenge Val-Zeilen mit mask_vw > 0 und endlichen Werten, auf 4
+  Stellen gerundet. Die Faktoren stehen damit VOR der Arena fest und werden nach dem Fit hier eingetragen.
+- **FAKTOREN FEST (2026-12-08, nach der Registrierung oben, vor der Arena;
+  `evaluations/artifacts/leaf_value_round_scale_fit_g2-b78.json`, Dump-Lauf
+  `leaf_value_round_scale_dump_eval_g2-b78.json`):** R1 bis R5, Fit-Haelfte A (75 Dateien, je Runde 24.476 bis
+  33.899 Val-Zeilen): g2-b78s1 **0,8419 / 0,7297 / 0,8425 / 0,9128 / 1,0135**, g2-b78s2 **0,8924 / 0,7539 / 0,8312 /
+  0,9067 / 1,0152** (Specs `models/g2-b78sN.spec.json`; gegen `models/g2-b28s1.spec.json` unterscheidet sich nur
+  das Feld, per Diff geprueft fuer Seed 1). Zum Vergleich g2-b66: 0,61 / 0,52 / 0,62 / 0,74 / 0,91 (par.7c);
+  g2-b28 ist nach diesem Fit deutlich weniger selbstsicher, in R5 gar nicht.
+  - **Vor der Arena offengelegt: die Pruefhaelfte B traegt die Faktoren nur schwach.** Steigung auf B VOR der
+    Korrektur (Seed 1 / Seed 2): R1 0,959 / 1,034, R2 0,870 / 0,876, R3 0,914 / 0,916, R4 0,956 / 0,955, R5 1,032 /
+    1,035; NACH der Korrektur 1,139 / 1,158, 1,193 / 1,162, 1,085 / 1,102, 1,047 / 1,053, 1,018 / 1,019 (Soll 1).
+    Der quadratische Fehler auf B faellt nicht: R1 0,16808 -> 0,16820 / 0,16813 -> 0,16828, R2 0,15469 -> 0,15478 /
+    0,15441 -> 0,15439. Die auf A gefitteten Faktoren stauchen auf B also ZU STARK; ueber alle 150 Dateien liegt
+    die Steigung bei 0,90 / 0,96 (R1), 0,80 / 0,81 (R2), 0,88 / 0,87 (R3), 0,93 / 0,93 (R4). Dieselbe Richtung
+    (Haelfte A selbstsicherer als B) zeigte der Fit von g2-b66 auf denselben Dateien; das spricht fuer einen
+    Unterschied der Datei-Haelften, nicht der Netze (Lesung, nicht gemessen). Die Faktoren bleiben wie registriert
+    die der Haelfte A; ein Ergebnis z <= -2 oder |z| < 2 waere mit "zu stark gestaucht" vertraeglich und wird dann
+    so gelesen, nicht als Beleg, dass g2-b28 ehrlich ist.
+- **Offenlegung zur Datenbasis:** die Bloecke von g2-b28 sind je Block nach bester Epoche gewaehlt
+  (`round_block_posttrain.best_epoch_per_block` im Checkpoint: R1 4, R2 2, R3 1, R4 1, beide Seeds). Auf welcher
+  Liste diese Wahl fiel, ist hier NICHT nachgelesen; fiel sie auf dieselbe Val-Liste, sind die Fit-Zeilen von der
+  Standwahl nicht unabhaengig. Und wie bei g2-b66: die Stellungen stammen aus Tessas Self-Play, nicht aus Partien
+  von g2-b28.
+- **Aufbau wie w7:** je Seed 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren, @400, c_puct 1,5, feste Laenge,
+  h1 0,65, Basis-Seed 20263101, native Inferenz, 14 Threads, `--board-calls sequential`, ein Block nach dem
+  anderen. Kette `tools/chains/entity_g2_value_swap_arena.ps1 -Tag w9 -A g2-b28sN -B g2-b78sN -ModelB g2-b28sN
+  -SpecB models/g2-b78sN.spec.json -Seed N`; die Kette nimmt fuer das gemeinsame Netz die vorhandene Paritaet
+  `entity_native_margin_parity_g2-b28sN.json` statt der Tuerme-Paritaet. Am Startlog wird geprueft, dass der native
+  Pfad `rundenbloecke=true` und Blatt eu meldet.
+- **Leseregel (vor Fit und Lauf):** gepoolte Margin je Partie B minus A auf Block-Ebene, 80 Bloecke, je Runde und
+  mit den sechs Standard-Kennzahlen.
+  - z >= 2: auch g2-b28 ist im Spiel zu selbstsicher; die Margin ist das, was dort mit der Stauchung zu holen ist.
+  - |z| < 2: am besten Stand des gemeinsamen Netzes kostet die Skala nichts Messbares. Aufloesung: bei einer SE
+    wie in w7 / w8 (0,80 / 0,77) bleiben Effekte unter rund 1,6 Punkten je Partie unerkannt.
+  - z <= -2: die Stauchung schadet dort.
+  - Die Arena laeuft unabhaengig von der Groesse der Faktoren. Liegen sie nahe 1, unterscheiden sich die Seiten
+    kaum, und ein Ergebnis |z| < 2 ist dann die erwartete Lesung, kein Befund ueber die Methode.
+  - Der Vergleich mit w7 (+3,42) ist arena-uebergreifend und beschreibend: anderes Netz, andere Faktoren, nicht
+    gepaart ausgewertet.
+- **Rolle der Seite B:** Messseite. Ob eine Stauchung mit gefitteten Faktoren Teil eines Rezepts wird, ist offen
+  (Klarstellung des Nutzers vom 2026-12-08, par.7c); diese Arena entscheidet das nicht.
+- **Kennungen:** g2-b78 und Tag w9 vor der Vergabe gegriffen (`evaluations/`, `docs/`, `models/`,
+  `evaluations/artifacts/`): nur als "naechste freie" genannt, keine Vergabe. Naechste freie danach g2-b79 und w10.
+
+- **w9 ABGEBROCHEN (2026-12-08, 09:47, auf Nutzer-Anweisung):** nach 15 Paaren von Seed 1 (3 Bloecke; Teilartefakt
+  `evaluations/artifacts/value_swap_w9_s1_g2-b28s1_vs_g2-b78s1_s20263101_fixed200.json.partial.json` bleibt
+  liegen, wird nicht ausgewertet). Kein Ergebnis, keine Lesung. Grund: die Fit-Basis (fremde Stellungen aus Tessas
+  Self-Play, par.7f) soll erst ersetzt werden. Die Faktoren von g2-b78 und die Specs bleiben als registrierter
+  Stand stehen; ob w9 mit ihnen noch laeuft, ist offen.
+
+## par.7f Fit-Basis: eigene Partien von g2-b28 und die Blaetter der Suche (registriert 2026-12-08, VOR Erzeugung und Bau)
+
+**FORTSETZUNG:** Ergebnisse, Lesart und alles Weitere zur Kalibrierung stehen seit 2026-12-08 in
+`PREREG_entity_leaf_value_calibration.md`. Dieser Absatz bleibt als Registrierung von Bauform und Umfang stehen.
+
+Nutzer 2026-12-08, auf die Frage nach der Datenbasis: *"kannst du auf partien von g2-b28 selbst fitten?"*, und auf
+den Hinweis, dass auch eigene Partien nur gespielte Stellungen sind, nicht die Blaetter tief in der Suche: *"dann
+brich die arena ab, mach die self plays und bau was du brauchst fuer die tiefen blaetter der suche"*.
+
+- **Zwei Maengel der bisherigen Basis (par.7c, par.7e):** (1) die Val-Dateien sind Tessas Self-Play, also Stellungen
+  eines anderen Spielers; (2) auch eigene Partien enthalten nur Stellungen der gespielten Linie, die Suche bewertet
+  aber Blaetter unterhalb der Wurzel.
+- **Stufe 1, eigene Partien in ARENA-FORM (Hauptlauf zusammen mit Stufe 2, Umfang und Seeds unten; kein Bau noetig):** Self-Play von g2-b28s1
+  und g2-b28s2 gegen sich selbst, Rezept `models/entity_g2_b28_calibration.recipe.json`, Klassen `s1` / `s2`: je
+  1.500 Partien = 150 Dateien, @400, 10 Threads, native Inferenz, Spec `models/g2-b28sN.spec.json`. Dateien
+  `data/selfplay_g2-b28sN-arenaform_*`. KEIN Fenster-Material.
+  - **Arena-Form (Nutzer 2026-12-08, *"Ja, neu starten"*):** `--deterministic` (meistbesuchter Zug, Gleichstand
+    nach Q; `engine/src/self_play.rs:9760-9767`, laut Kommentar dort dasselbe Muster wie
+    `net_mcts::best_root_child`), kein Wurzel-Rauschen, alle Erzeugungs-Knoepfe aus (Startslot-Streuung,
+    Rueckgabe-Streuung, Spiegelknopf, tau-Zweig, Weg C), Umgebung `MOSAIC_ENTITY_NATIVE` 1 und
+    `MOSAIC_R5_NET_SOLVER` 0 (wie das Spec-Feld). Insbesondere KEIN `MOSAIC_SINGLE_PASS_OTHER_VAL`: je Blatt zwei
+    Vorwaertspaesse wie in den Wert-Tausch-Arenen, deren Artefakte als Umgebung nur `MOSAIC_ENTITY_NATIVE` tragen.
+    Startzeile des Laufs: "Root-Noise AUS, Zugwahl ARGMAX (deterministisch), Startslot-Streuung AUS".
+    Nicht Zeile fuer Zeile gegen die Arena-Funktion verglichen: ob die Arena an weiteren Stellen anders spielt als
+    das Self-Play (Startspieler-Wechsel, Partie-Seed-Ableitung).
+  - **Vorgeschichte:** ein Erstlauf in der Sockel-Form (Wurzel-Rauschen an, `start_slot_random_p` 0,15,
+    `return_order_random_p` 0,81, `tie_mirror_p` 0,5, Einpass-Blattwert) lief 09:54 bis 10:00 und ist auf
+    Nutzer-Anweisung abgebrochen; seine 5 Dateien (50 Partien) sind auf Nutzer-Anweisung geloescht. Grund: der
+    Ausgang entsteht dort unter verrauschtem Spiel und auf Stellungen, die das Netz in der Arena so nicht erreicht.
+  - Fit darauf wie par.7c / par.7e (Dump, Datei-Split gerade / ungerade, OLS je Runde), je Seed auf den EIGENEN
+    Partien des Seeds. Berichtet wird neben den Faktoren der Vergleich mit den Faktoren aus Tessas Stellungen
+    (par.7e) und die Steigung auf der Pruefhaelfte vor und nach der Korrektur.
+- **Stufe 2, Blaetter der Suche (BAUFORM registriert 2026-12-08, vor dem Bau; GEBAUT, siehe "Bau" unten):**
+  - **Grundmenge:** alle Knoten unterhalb der Wurzel, die die Suche mit dem Netz bewertet (Entscheidungsknoten und
+    Ausgaenge von Zufallsknoten, auch Knoten mitten in einem Mehrschritt-Zug und Knoten, an denen das Drafting
+    endet), ueber alle Suchen einer Partie GLEICHVERTEILT. Begruendung: jeder solche Knoten wird genau einmal
+    bewertet und sein Wert geht einmal in die Rueckrechnung ein; gleichverteilt ueber die Bewertungen ist damit die
+    Menge der Zahlen, die die Suche verbraucht. Keine Schichtung nach Tiefe; die Tiefe (Baumkanten, zaehlt
+    Teilstufen und Zufallsknoten, keine Halbzuege) wird mitgeschrieben und der Fit zusaetzlich je Tiefenklasse
+    BERICHTET.
+  - **Stichprobe:** je Partie ein Reservoir von k Blaettern mit eigenem Zufallsstrom (abgeleitet, der Such- und
+    der Partie-Strom bleiben unberuehrt). Schalter im Self-Play, Default aus: ohne Schalter kein Feld, keine
+    Rechnung, kein Zufallsverbrauch, Bestand bitgleich (Netz-Paritaets-Fixture und Anker-Invarianz als Abnahme).
+  - **Je Blatt gespeichert:** Zustand, Runde des Blatts und der Wurzel, Tiefe, Knotenart, der ROHE Netzwert, den
+    die Suche gelesen hat (`value_eu` vor jeder Korrektur), Spieler am Zug, Besuche.
+  - **Ausgang:** vom Blatt-Zustand aus spielt dasselbe Netz mit derselben Spec @400 die Partie zu Ende, nach dem
+    Muster des Ausflugs (Weg B, `engine/src/self_play.rs`), mit neu gemischtem verdecktem Bestand, den keiner
+    kennt (`reshuffle_hidden_world_for_excursion`). M* = End-Margin aus Sicht des Spielers, der am Blatt am Zug
+    ist. Gefittet wird auf dem gespeicherten Suchwert, nicht auf einer Neuberechnung; die Neuberechnung dient nur
+    als Gegenprobe.
+  - **Benannte Grenzen:** (a) der Blatt-Zustand ist eine Welt, die die Suche aus Sicht des WURZELSPIELERS gezogen
+    hat; die Sicht des Gegners auf seinen eigenen Rueckgabe-Block ist darin gesampelt. (b) Kann die Spielschleife
+    eine Knotenart nicht fortsetzen (Start mitten in einer Stufe oder in der Tiling-Phase), wird diese Art
+    ausgeschlossen und ihr Anteil berichtet. (c) Das Ausspielen folgt der Form der Stufe 1 (Arena-Form: deterministisch,
+    ohne Wurzel-Rauschen).
+  - **Fit und Leseregel (vor Bau und Lauf):** je Runde OLS-Steigung von u(M*) auf den Suchwert minus 0,5, Block =
+    Quellpartie, Haelften nach Quellpartie geteilt; mindestens 100 Blaetter je Runde und Haelfte, sonst kein
+    Faktor fuer diese Runde. Gelesen wird der Vergleich der drei Basen je Runde (Tessas Stellungen par.7e, eigene
+    Partien Stufe 1, Suchblaetter Stufe 2): liegen die Blatt-Faktoren innerhalb der Streuung zwischen den
+    Fit-Haelften bei den gespielten Stellungen, ist die gespielte Linie als Basis gut genug; liegen sie in
+    mindestens zwei Runden und beiden Seeds ausserhalb, sitzt die Kalibrierung der Suche woanders als die der
+    gespielten Linie, und Faktoren fuer eine Arena kommen aus den Blaettern.
+  - **Bau (2026-12-08):** Schalter `--leaf-sample-k` / `MOSAIC_LEAF_SAMPLE_K` (Default 0), Reservoir in
+    `engine/src/net_mcts.rs` (`leaf_sampler_offer_tree`), Ausspielen und Record in `engine/src/self_play.rs`
+    (`leaf_sample_record`), Fit `tools/probes/leaf_sample_scale_fit.py`. Abnahme: Netz-Paritaets-Fixture gruen,
+    Anker hv4 in beiden Modi GRUEN (`evaluations/artifacts/anchor_drift_live_wheel_20261208_leafsample.json`,
+    `anchor_conservation_20261208_leafsample.json`). Die Blatt-Dateien liegen in `data/leafsample/`, nicht in
+    `data/`: `train.py` (`all_files`) sammelt jedes `data/*.pkl` ohne Praefixfilter ein. Die Gegenprobe per
+    Neuberechnung des Blattwerts ist NICHT gebaut.
+  - **Kosten-Kurzlauf (2026-12-08, g2-b28s1, Seed 20279000, 20 Partien, k 4, chunk 10, 10 Threads; GEBREMST,
+    daneben 96 s Testsuite eines Commits):** 844,4 s Wanduhr = 42,2 s je Partie samt 4 Blaettern (Manifest
+    `data/manifest_g2-b28s1-leafcost_20261208_104218.json`). Die Partien allein kosten bei 0,15 Spielen je
+    Sekunde (Fortschrittszeile des gestoppten Laufs, chunk 50) rund 133 s; Herleitung daraus: rund 9 s Wanduhr
+    je Blatt gegen rund 7 s je Partie, ein Blatt kostet also etwa eine Partie. n = 80 Blaetter, alle 80
+    ausgespielt, kein `skip_reason`. Verteilung (Grundmenge: die 80 Blaetter): Runde 1-5 = 15 / 21 / 23 / 7 / 14;
+    Tiefe 1 nur 2, Tiefe 2-4 37, Tiefe 5 und mehr 41; Knotenart main 53, moon_order 11, rotation 9, stack_sub 6,
+    drafting_end 1; Baumart decision 74, Zufallsausgaenge 6; Besuche 1 bei 49 von 80. Je Partie 40.474-51.048
+    Kandidaten aus 128-159 Suchen (n = 20 Partien).
+  - **UMFANG, festgelegt vor dem Hauptlauf (2026-12-08):** k = 2, 1.500 Partien je Seed, beide Stufen in EINEM
+    Lauf je Seed (Rezept `common.leaf_sample_k` 2, Kette `tools/chains/entity_g2_b28_leaf_sample.ps1`). Das gibt
+    3.000 Blaetter je Seed. Begruendung: die duennste Runde lag im Kurzlauf bei 7 von 80 (rund 9 %, n klein); bei
+    10 % waeren es 300 Blaetter, also 150 je Haelfte gegen die Mindestzahl 100. k klein haelt die Blaetter einer
+    Quellpartie wenige (Block = Quellpartie). Erwartete Kosten (Herleitung, nicht gemessen): 1.500 Partien plus
+    3.000 Blaetter zu je etwa einer Partie bei 0,15 Spielen je Sekunde = rund 8 Stunden je Seed. Seeds 20277000
+    (s1) und 20277500 (s2): die Basis 20276000 ist durch 100 Partien eines gestoppten Laufs verbraucht.
+  - **Hauptlauf LAEUFT seit 2026-12-08 10:58 (s1, danach s2):** chunk 30 statt 50, weil ein Chunk samt Blaettern
+    sonst rund 1.000 s gegen den Not-Deckel von 1.350 s braeuchte (ein Start mit chunk 50 nach Sekunden gestoppt,
+    nichts geschrieben). Chunk 1 (30 Partien, 60 Blaetter) 10:58 bis 11:17, GEBREMST durch eine Testsuite daneben;
+    Chunk 2 11:17 bis 11:22, rund 5 min ohne Nebenlast (Dateizeiten `data/leafsample/`), hochgerechnet gut 4 Stunden
+    je Seed statt der hergeleiteten 8. Die Laufzeit steht am Ende im Manifest des Laufs.
+- **Kennungen:** Self-Play-Dateien heissen nach dem Erzeuger und brauchen keine eigene Kennung. Fuer die Seiten
+  spaeterer Arenen sind g2-b79 (Faktoren aus eigenen Partien) und g2-b80 (Faktoren aus Suchblaettern) sowie die
+  Tags w10 / w11 vorgemerkt (gegriffen 2026-12-08, ohne Treffer); vergeben werden sie erst mit der Registrierung
+  der jeweiligen Arena. NICHT VERFOLGT seit 2026-12-08 (Nutzer): keine Stauchungs-Arena auf g2-b28, die Stauchung
+  laeuft als bedingter Schritt am Gewinner von g2-b81 und folgenden
+  (`PREREG_entity_leaf_value_calibration.md` par.7); die vier Kennungen bleiben unvergeben.
 
 ## par.8 Ergebnisse
 
@@ -497,3 +859,199 @@ je Seed OK. Artefakte `evaluations/artifacts/value_swap_w3_s{1,2}_*.json`. Laufz
   Verfall (g2-b42) ist deshalb auch bei gleichem bestem Brier ein Kandidat fuer die Arena
   (`PREREG_entity_shared_base_towers.md` par.5e, "Arena fuer g2-b42"); ERGEBNIS dort 2026-12-06: g2-b42a verliert
   gegen g2-b38sN Epoche 2 mit -2,89 Punkten (z -4,06, 80 Bloecke) bei Brier-Abstand 0,0001 / 0,0011.
+
+### par.8.6 ERGEBNIS g2-b66 / w7, beide Seeds (2026-12-08): die Ueberkonfidenz kostet im Spiel, rund ein Fuenftel des W1-Verlusts
+
+A = g2-b35sN_p2row_ep8 roh (Spec `models/g2-b28sN.spec.json`), B = g2-b66sN (derselbe Checkpoint
+`models/alphazero_g2-b35sN_p2row_ep8_leafeu.onnx`, Spec `models/g2-b66sN.spec.json` mit `leaf_value_round_scale`,
+Faktoren par.7c), je Seed n = 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren, @400, c_puct 1,5, feste Laenge,
+NATIV beide Seiten (`mosaic_env` im Artefakt: `MOSAIC_ENTITY_NATIVE` 1), 14 Threads, `--board-calls sequential`
+(Default der Kette `tools/chains/entity_g2_value_swap_arena.ps1`; das Artefakt protokolliert den Schalter nicht);
+W1 lief mit `parallel`. Einheit der Margin: Punkte je Partie, B minus A, aus den Blockmitteln (`per_pair_scores`,
+(b_score - a_score) / 2). Wert-Tausch-Pruefung entfaellt (beide Seiten derselbe Checkpoint, Unterschied nur in der
+Spec). Auswertung `python -X utf8 tools/probes/value_swap_block_summary.py w7 --reference-loss 16.71`.
+Artefakte `evaluations/artifacts/value_swap_w7_s{1,2}_g2-b35sN_p2row_ep8_vs_g2-b66sN_s20263101_fixed200.json`,
+dazu `value_swap_w7_s{1,2}_rounds.json`, `_columns.json`, `_plate_points.json`.
+Laufzeit Seed 1 9.743,0 s Wanduhr, 40.337,7 s CPU, 24,36 s je Partie, GEBREMST (`cargo` aus einem anderen
+Worktree, restic-Snapshot ab 23:19, pre-commit-Haken mehrerer Commits); Seed 2 6.956,9 s Wanduhr, 32.585,0 s CPU,
+17,39 s je Partie (Nebenlast in diesem Fenster nicht beobachtet; damit nicht als exklusiv belegt).
+
+- **Margin B minus A, Punkte je Partie:**
+
+  | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | 40 | +2,83 | 1,10 | +2,58 | 178 : 222 | 46,09 / 48,92 |
+  | Seed 2 | 40 | +4,00 | 1,16 | +3,45 | 162 : 238 | 45,59 / 49,59 |
+  | gepoolt | 80 | **+3,42** | 0,80 | +4,29 | 340 : 460 | |
+
+  95-%-Intervall gepoolt +1,86 bis +4,98. Die Seeds sind einig (Abstand 1,17 bei SE 1,60, HERLEITUNG aus den zwei
+  SE, z rund 0,7).
+- **Zurueckgewonnener Anteil der W1-Bezugsgroesse** (16,71 Punkte je Partie, par.8.3, gleiche Einheit und Richtung):
+  **0,205** (Intervall 0,111 bis 0,298), also rund ein Fuenftel.
+- **LESUNG nach der Leseregel par.7c:** z = 4,29 >= 2, also **die Ueberkonfidenz kostet im Spiel**. B gewinnt rund
+  ein Fuenftel des W1-Verlusts zurueck; der Rest (HERLEITUNG: 16,71 - 3,42 = 13,29 Punkte je Partie) gehoert nach
+  derselben Regel der schlechteren ORDNUNG der Stellungen. Dazu zaehlt nach par.7c ("Was die Arena NICHT trennt")
+  auch jeder stellungsabhaengige Kalibrierfehler, den eine je Runde einheitliche Stauchung nicht erreicht.
+  Zwei Vorbehalte, ausdruecklich:
+  - **(a)** w7 trennt Skala und Gewichtung Netz gegen Huellen-Potential nicht (`envelope_search_c` 1,0 wird nach
+    der Stauchung unskaliert addiert, par.7c). Deshalb w8 (beide Seiten ohne Huelle, par.7c); **Ergebnis von w8:
+    par.8.7** (ohne Huelle +2,43, z +3,14; Differenz zu w7 innerhalb 2 SE, die Skala traegt den Effekt).
+  - **(b)** Die Faktoren stammen von Haelfte A; auf Haelfte B liegt die Steigung nach der Korrektur bei 1,02 bis
+    1,23 (par.7c, "Faktoren"), die Stauchung ist also etwas staerker als noetig.
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w7_s{1,2}_rounds.json`),
+  Seed 1; Seed 2:
+
+  | | R1 | R2 | R3 | R4 | R5 | Summe R1-R5 | Endwertung |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | **-0,72 (z -4,15)** | -0,43 (z -1,21) | +1,13 (z +2,51) | +2,16 (z +3,07) | +0,37 (z +0,59) | +2,50 (z +2,79) | +0,34 (z +0,87) |
+  | Seed 2 | **-0,52 (z -3,24)** | +0,23 (z +0,72) | +0,23 (z +0,49) | +1,52 (z +2,82) | +1,57 (z +3,07) | +3,04 (z +3,10) | +1,00 (z +2,62) |
+
+  - **Runde 1 ist in BEIDEN Seeds NEGATIV** (z -4,15 / -3,24): dort kostet die Stauchung Punkte, der Gewinn
+    entsteht in R3 bis R5. Zusammensetzung in R1 (B minus A, Seed 1; Seed 2): Rundenstrafe inkl. Startspielerstein
+    +0,28 (z +2,9); +0,23 (z +2,0), Startspielerstein genommen +0,11 (z +2,9); +0,11 (z +2,1), Drafting-Zuege in
+    Reihe 4-6 +0,21 (z +3,9); +0,20 (z +3,5), Kosten gezogener Kuppelplatten +0,57 (z +3,5); +0,14 (z +1,4),
+    Tiling-Punkte -0,04 (z -0,5); -0,17 (z -2,4). Ob das an der Skala selbst oder am gestiegenen relativen Gewicht
+    der Huelle liegt, trennt w7 nicht (Vorbehalt a); beschreibend, keine Zuordnung.
+  - Ueber alle Runden (Seed 1; Seed 2): Tiling-Punkte +3,77 (z +5,13); +4,55 (z +5,33), davon horizontal +1,59
+    (z +4,45); +2,09 (z +3,94), vertikal +2,26 (z +4,40); +2,61 (z +5,35). Spezial-Punkte +0,70 (z +3,90); +0,38
+    (z +2,05). Rundenstrafe (positiv gezaehlt, B zahlt mehr) +1,56 (z +2,87); +1,23 (z +2,10). Kosten gezogener
+    Kuppelplatten +1,16 (z +3,75); +0,74 (z +3,34).
+  - Gegen W1 gelesen (beschreibend): Epoche 8 verlor dort vor allem Tiling-Punkte (-11,26 / -10,59) und zahlte mehr
+    Strafe (+4,49 / +4,17, par.8.1 / par.8.3). Die Stauchung holt einen Teil der Tiling-Punkte zurueck, die Strafe
+    holt sie nicht zurueck, sie steigt weiter.
+- **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+  - Reihen (`_rounds.json`, Anzahl je Brett, z ueber 40 Bloecke): vollgemachte Musterreihen +0,47 (z +3,91); +0,54
+    (z +4,01). Drafting-Zuege in Reihe 4-6 +0,45 (z +3,42); +0,30 (z +2,01), in Reihe 1-3 +0,29 (z +2,26); +0,40
+    (z +3,00), direkt auf die Strafleiste -0,17 (z -1,73); -0,26 (z -2,23). Gelegte Steine im Tiling +0,47
+    (z +4,38); +0,54 (z +3,98). Brett-Zeilen (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Zeilen 0,10 /
+    0,10; 0,07 / 0,07, Summe der Zeilenfuellung 17,20 / 17,83; 17,12 / 17,74.
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,72 / 0,90; 0,81 / 0,95. Groesste
+    Spaltenhoehe 5,48 / 5,59; 5,51 / 5,65. Spalten mit mindestens 4 Steinen 2,12 / 2,31; 2,09 / 2,28, mit mindestens
+    3 Steinen 3,13 / 3,20; 3,06 / 3,21. Belegte Spezialfelder 1,22 / 1,38; 1,27 / 1,35.
+  - Strafleiste: Strafpunkte der Strafleiste je Partie (`total_floor`, positiv; `engine/src/round_end.rs:447-451`)
+    A / B 11,41 / 12,51; 11,59 / 12,28, gepaart B minus A +1,10 (KI +0,15 bis +2,05); +0,70 (KI -0,23 bis +1,62).
+    Dieselbe Groesse je Runde summiert (`floor_tiles`, Record `floor_per_round`): +1,10 (z +2,42); +0,70 (z +1,52).
+    Hinweis: `arena_round_breakdown.py` beschriftet `floor_tiles` als "Steine auf der Strafleiste"; das Record-Feld
+    `floor_per_round` traegt aber die Strafpunkte der Runde (`round_end.rs:449-451`), keine Steinzahl. Rundenstrafe
+    inkl. Startspielerstein siehe "Je Runde".
+  - Wertungsplatten (`_plate_points.json`): Endwertung A / B 7,14 / 7,48; 6,55 / 7,55, gepaart B minus A +0,34
+    (KI -0,39 bis +1,07); +1,00 (KI +0,29 bis +1,72). Je Kriterium, B minus A, Punkte je Partie, nur Partien mit
+    beidseitig aktivem Kriterium, 95-%-KI (das Artefakt rechnet A minus B; Vorzeichen hier umgedreht):
+
+    | Kriterium | Paare | Seed 1 | Seed 2 |
+    | --- | --- | --- | --- |
+    | Diagonale Reihen | 84 | 0,00 (-0,62 bis +0,62) | +0,24 (-0,26 bis +0,73) |
+    | Eckplatten | 68 | +0,59 (-0,25 bis +1,43) | 0,00 (-0,71 bis +0,71) |
+    | Farbenreiche Reihen | 78 | +0,03 (-0,11 bis +0,16) | 0,00 (-0,16 bis +0,16) |
+    | Horizontale Reihen | 70 | +0,06 (-0,17 bis +0,30) | +0,11 (-0,10 bis +0,32) |
+    | Mehrfarbige Felder | 61 | -0,25 (-1,30 bis +0,81) | +0,33 (-0,84 bis +1,50) |
+    | Spezialfelder | 89 | -0,17 (-0,86 bis +0,52) | +0,56 (-0,17 bis +1,28) |
+    | Vertikale Reihen | 61 | +0,75 (-0,63 bis +2,12) | +0,98 (-0,16 bis +2,11) |
+    | Aeussere Felder | 89 | +0,07 (-0,22 bis +0,37) | **+0,49 (+0,18 bis +0,80)** |
+
+    Nachweisbar ist nur Aeussere Felder in Seed 2; die Plattenpunkte tragen den Gewinn kaum, er sitzt im Tiling.
+  - Eigene Punkte: Tabelle oben. Tiling-Punkte aus dem Log A / B 47,94 / 51,72; 47,45 / 52,00, Kuppel-Boni 5,22 /
+    5,92; 5,50 / 5,88.
+  - Margin: Tabelle oben.
+- **Folge:** g2-b66 bleibt NUR Messinstrument (par.7c, Nutzer 2026-12-01); der Befund wird dem Nutzer vorgelegt. UEBERHOLT 2026-12-08: der Nutzer schliesst die Stauchung mit gemessenen Faktoren nicht aus (par.7c, Klarstellung; par.8.7 Folge).
+
+### par.8.7 ERGEBNIS g2-b69 / g2-b70 / w8, beide Seeds (2026-12-08): auch ohne Huelle kostet die Ueberkonfidenz, die Skala traegt den Effekt
+
+A = g2-b69sN (Spec `models/g2-b69sN.spec.json`, `envelope_search_c` 0, keine Stauchung), B = g2-b70sN (Spec
+`models/g2-b70sN.spec.json`, `envelope_search_c` 0, `leaf_value_round_scale` mit den Faktoren von g2-b66, par.7c);
+beide Seiten derselbe Checkpoint `models/alphazero_g2-b35sN_p2row_ep8_leafeu.onnx` (`model_a` = `model_b` im
+Artefakt, Specs im Artefakt `spec_a` / `spec_b` nachgelesen). Je Seed n = 200 Paare = 400 Partien = 40 Bloecke zu
+5 Paaren, @400, c_puct 1,5, feste Laenge, NATIV beide Seiten (`mosaic_env`: `MOSAIC_ENTITY_NATIVE` 1), 14 Threads,
+`--board-calls sequential` (Default der Kette `tools/chains/entity_g2_value_swap_arena.ps1`, Zeile 30; im Artefakt
+nicht protokolliert). Einheit der Margin: Punkte je Partie, B minus A, aus den Blockmitteln wie par.8.6.
+Auswertung `python -X utf8 tools/probes/value_swap_block_summary.py w8 --reference-loss 16.71`.
+Artefakte `evaluations/artifacts/value_swap_w8_s{1,2}_g2-b69sN_vs_g2-b70sN_s20263101_fixed200.json` (N = Seed),
+dazu `value_swap_w8_s{1,2}_rounds.json`, `_columns.json`, `_plate_points.json`.
+Laufzeit Seed 1 7.158,8 s Wanduhr, 33.227,3 s CPU, 17,90 s je Partie; der Start faellt mit dem Ende der Sonde
+`arena_inference_share_w8_s1.json` zusammen (359,0 s Wanduhr; Ueberlappung nach Dateizeiten hoechstens Sekunden,
+HERLEITUNG: mtime des Arena-Artefakts minus Wanduhr), daher nicht als exklusive Planungsgroesse. Seed 2 7.054,9 s
+Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als exklusiv belegt).
+
+- **Margin B minus A, Punkte je Partie:**
+
+  | | Bloecke | Margin | SE | z | Siege A : B | eigene Punkte A / B |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | 40 | +2,90 | 1,21 | +2,39 | 174 : 226 | 43,63 / 46,53 |
+  | Seed 2 | 40 | +1,96 | 0,97 | +2,03 | 193 : 207 | 44,44 / 46,40 |
+  | gepoolt | 80 | **+2,43** | 0,77 | +3,14 | 367 : 433 | |
+
+  95-%-Intervall gepoolt +0,92 bis +3,95. Anteil an der W1-Bezugsgroesse 16,71 Punkte je Partie: **0,146**
+  (Intervall 0,055 bis 0,236).
+- **LESUNG je Arena nach par.7c:** z = 3,14 >= 2, also **die Ueberkonfidenz kostet im Spiel auch in einer Suche
+  ohne Huelle**.
+- **LESUNG w8 gegen w7 nach der Zusatz-Leseregel par.7c:** Differenz der gepoolten Margins w8 minus w7
+  2,4325 - 3,4175 = **-0,985** Punkte je Partie; SE der Differenz bei unabhaengiger Behandlung
+  sqrt(0,77^2 + 0,80^2) = 1,11; |Differenz| < 2 SE (2,22). Damit **traegt die SKALA den Effekt**; ein Anteil des
+  gestiegenen relativen Huellen-Gewichts am w7-Effekt ist nicht belegt.
+  - Nebenrechnung, keine registrierte Auswertung: gepaart je Block (gleiche Block-Seeds in w7 und w8, 80
+    Blockpaare, aus `per_pair_scores` beider Artefakte) -0,985, SE 1,12, z -0,88; die Paarung verkleinert die SE
+    nicht.
+  - **Grenzen, ausdruecklich:** (1) Die Regel erkennt einen Huellen-Anteil erst ab rund 2,2 Punkten; das
+    95-%-Intervall der Differenz reicht von -3,16 bis +1,19 (HERLEITUNG: -0,985 +/- 1,96 x 1,11). Ein Anteil der
+    Huelle bis in diese Groesse ist also nicht ausgeschlossen; der Punktschaetzer von w8 liegt um 0,985 unter w7.
+    (2) w8 misst in einer Suche OHNE Huelle, also nicht in der Bauform, in der die Netze sonst spielen (par.7c,
+    "Grenze"). (3) Vorbehalt (b) aus par.8.6 gilt unveraendert (dieselben Faktoren, etwas zu starke Stauchung).
+- **Je Runde** (Rundensaldo B minus A, Punkte je Brett, z ueber 40 Bloecke; `value_swap_w8_s{1,2}_rounds.json`),
+  Seed 1; Seed 2:
+
+  | | R1 | R2 | R3 | R4 | R5 | Summe R1-R5 | Endwertung |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Seed 1 | **-0,48 (z -2,89)** | +0,22 (z +0,68) | +0,52 (z +1,30) | +1,62 (z +2,73) | +0,20 (z +0,36) | +2,08 (z +2,01) | +0,86 (z +2,04) |
+  | Seed 2 | -0,28 (z -1,71) | +0,21 (z +0,81) | +0,94 (z +2,46) | +0,57 (z +1,06) | +0,30 (z +0,54) | +1,74 (z +2,02) | +0,24 (z +0,62) |
+
+  - Runde 1 ist wieder in beiden Seeds negativ, einzeln signifikant nur in Seed 1. Zusammensetzung in R1 (B minus
+    A, Seed 1; Seed 2): Rundenstrafe inkl. Startspielerstein +0,25 (z +2,12); +0,12 (z +1,14), Startspielerstein
+    genommen +0,11 (z +2,25); +0,04 (z +0,91), Drafting-Zuege in Reihe 4-6 +0,14 (z +2,36); +0,05 (z +0,67),
+    Kosten gezogener Kuppelplatten +0,64 (z +3,01); +0,10 (z +0,73), Tiling-Punkte +0,18 (z +2,13); +0,01
+    (z +0,12). Beschreibend: in w8 gibt es kein Huellen-Potential, das R1-Muster von Seed 1 kann dort also nicht
+    aus dessen Gewicht kommen; eine Zuordnung fuer w7 folgt daraus nicht.
+  - Ueber alle Runden (Seed 1; Seed 2): Tiling-Punkte +1,82 (z +2,24); +1,84 (z +2,53), davon horizontal +0,43
+    (z +0,88); +0,58 (z +1,26), vertikal +1,35 (z +2,78); +1,16 (z +2,85). Spezial-Punkte +0,62 (z +2,77); +0,01
+    (z +0,03). Rundenstrafe (positiv gezaehlt) -0,32 (z -0,59); -0,58 (z -1,15). Kosten gezogener Kuppelplatten
+    +1,47 (z +3,47); +0,50 (z +2,00).
+- **Die sechs Standard-Kennzahlen (Seed 1; Seed 2), B minus A, wo nicht anders gesagt:**
+  - Reihen (`_rounds.json`, Anzahl je Brett, z ueber 40 Bloecke): vollgemachte Musterreihen +0,35 (z +2,87); +0,42
+    (z +3,37). Drafting-Zuege in Reihe 4-6 +0,42 (z +2,69); +0,35 (z +2,77), in Reihe 1-3 +0,30 (z +2,45); +0,30
+    (z +2,34), direkt auf die Strafleiste -0,36 (z -2,94); -0,40 (z -3,84). Gelegte Steine im Tiling +0,30
+    (z +2,71); +0,48 (z +4,41). Brett-Zeilen (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Zeilen 0,09 /
+    0,07; 0,09 / 0,05, Summe der Zeilenfuellung 17,14 / 17,55; 17,03 / 17,53.
+  - Spalten (`_columns.json`, n = 400 Bretter je Seite, A / B): volle Spalten 0,66 / 0,79; 0,70 / 0,79. Groesste
+    Spaltenhoehe 5,38 / 5,50; 5,43 / 5,53. Spalten mit mindestens 4 Steinen 2,06 / 2,20; 2,10 / 2,19, mit mindestens
+    3 Steinen 3,15 / 3,17; 3,09 / 3,19. Belegte Spezialfelder 1,20 / 1,31; 1,20 / 1,22.
+  - Strafleiste: Strafpunkte der Strafleiste je Partie (`total_floor`, positiv; `engine/src/round_end.rs:447-451`)
+    A / B 12,43 / 11,56; 12,09 / 11,20, gepaart B minus A -0,87 (KI -1,90 bis +0,16); -0,89 (KI -1,91 bis +0,12).
+    Dieselbe Groesse je Runde summiert (`floor_tiles`, Record `floor_per_round`, Strafpunkte, keine Steine; siehe
+    Hinweis par.8.6): -0,87 (z -1,74); -0,89 (z -2,13). B zahlt in w8 also WENIGER Strafpunkte; in w7 zahlte B mehr
+    (+1,10 / +0,70, par.8.6). Arena-uebergreifend und beschreibend, keine Zuordnung.
+  - Wertungsplatten (`_plate_points.json`): Endwertung A / B 6,38 / 7,24; 6,49 / 6,72, gepaart B minus A +0,86
+    (KI +0,03 bis +1,68); +0,23 (KI -0,47 bis +0,94). Je Kriterium, B minus A, Punkte je Partie, nur Partien mit
+    beidseitig aktivem Kriterium, 95-%-KI (Vorzeichen gegen das Artefakt umgedreht):
+
+    | Kriterium | Paare | Seed 1 | Seed 2 |
+    | --- | --- | --- | --- |
+    | Diagonale Reihen | 84 | +0,36 (-0,08 bis +0,79) | +0,18 (-0,27 bis +0,63) |
+    | Eckplatten | 68 | +0,16 (-0,69 bis +1,01) | -0,73 (-1,53 bis +0,07) |
+    | Farbenreiche Reihen | 78 | -0,03 (-0,18 bis +0,13) | 0,00 (-0,14 bis +0,14) |
+    | Horizontale Reihen | 70 | -0,09 (-0,30 bis +0,13) | -0,06 (-0,27 bis +0,14) |
+    | Mehrfarbige Felder | 61 | +0,18 (-1,09 bis +1,45) | +0,48 (-0,61 bis +1,56) |
+    | Spezialfelder | 89 | +0,32 (-0,49 bis +1,13) | +0,24 (-0,46 bis +0,93) |
+    | Vertikale Reihen | 61 | +1,26 (-0,24 bis +2,77) | +0,46 (-0,86 bis +1,78) |
+    | Aeussere Felder | 89 | +0,25 (-0,04 bis +0,53) | +0,09 (-0,24 bis +0,42) |
+
+    Kein einzelnes Kriterium ist nachweisbar; nur die Summe der Endwertung in Seed 1.
+  - Eigene Punkte: Tabelle oben. Tiling-Punkte aus dem Log A / B 46,95 / 48,77; 46,92 / 48,76 (gepaart +1,81, KI
+    +0,24 bis +3,39; +1,84, KI +0,38 bis +3,29), Kuppel-Boni 4,975 / 5,59; 5,28 / 5,29.
+  - Margin: Tabelle oben.
+- **Nebenbefund, arena-uebergreifend und NICHT gepaart ausgewertet:** die A-Seiten punkten ohne Huelle niedriger
+  (43,63 / 44,44 in w8 gegen 46,09 / 45,59 in w7). Keine Deutung; die absoluten Punkte sind nach par.7c ("Grenze")
+  zwischen w7 und w8 nicht vergleichbar.
+- **Folge:** dem Nutzer vorgelegt (2026-12-08). Nutzer dazu: *"ich hab nicht gesagt dass ich nicht stauchen
+  moechte. das sind ja gemessene werte und keine handgesetzten."* Die Einstufung "nur Messinstrument" ist damit
+  ueberholt (par.7c, Klarstellung); die Stauchung mit gefitteten Faktoren ist als Weg offen, entschieden oder
+  gebaut ist dazu nichts. g2-b69 / g2-b70 (ohne Huelle) bleiben reine Messseiten, weil sie nicht in der
+  Spiel-Bauform suchen.

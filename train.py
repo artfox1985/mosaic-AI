@@ -468,6 +468,10 @@ class LossSetup:
     # Die Tabelle gilt fuer den Datensatz, dessen `margin_form_teacher_ref` auf sie zeigt; die
     # Validierung bekommt deshalb ein eigenes Setup (`val_loss_setup`).
     margin_form_teacher: object = None
+    # Geltungsbereich des Lehrer-Ziels (PREREG_entity_g2_window.md par.5b, ENTSCHEID 2026-12-08,
+    # `--margin-form-teacher-scope`): "form" = Bestand (Lehrer nur in der Form, bitgleich),
+    # "full" = mu * Bestandsverlust + (1 - mu) * Kreuzentropie gegen die ganze Lehrer-Verteilung.
+    margin_form_teacher_scope: str = "form"
     # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
     # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
     # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
@@ -708,16 +712,25 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
 
 
 def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lambda_by_round,
-                              margin_form_sigma_rounds):
+                              margin_form_sigma_rounds, output="main", scope="form"):
     """g2-b49 (PREREG_entity_shared_base_towers.md par.5d): Pruefung der Lehrer-Knoepfe VOR dem
-    Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu und
-    eine abweichende Quelle nicht gesetzt sein)."""
+    Datenaufbau; Rueckgabe Fehlertext oder None. `teacher` None = Bestand (dann duerfen mu, eine
+    abweichende Quelle, ein abweichender Ausgang und ein Geltungsbereich != form nicht gesetzt
+    sein). Ob der Lehrer zum Ausgang `round_blocks` passt (A1-Bloecke), prueft train() nach dem
+    Laden des Lehrers. `scope` (par.5b, ENTSCHEID 2026-12-08): "form" oder "full"."""
     if teacher is None:
-        if mu is not None or source not in (None, "same"):
-            return "--margin-form-teacher-mu/--margin-form-teacher-source ohne --margin-form-teacher."
+        if (mu is not None or source not in (None, "same") or output not in (None, "main")
+                or scope not in (None, "form")):
+            return ("--margin-form-teacher-mu/--margin-form-teacher-source/"
+                    "--margin-form-teacher-output/--margin-form-teacher-scope ohne "
+                    "--margin-form-teacher.")
         return None
+    if scope not in ("form", "full"):
+        return f"--margin-form-teacher-scope {scope!r} unbekannt (erlaubt: form, full)."
     if source not in ("same", "next_round"):
         return f"--margin-form-teacher-source {source!r} unbekannt (erlaubt: same, next_round)."
+    if output not in ("main", "round_blocks"):
+        return f"--margin-form-teacher-output {output!r} unbekannt (erlaubt: main, round_blocks)."
     if mu is None:
         return ("--margin-form-teacher braucht --margin-form-teacher-mu (Prereg par.5d: mu wird "
                 "beim Bau als Sweep festgelegt; kein Default).")
@@ -773,6 +786,97 @@ def first_epoch_snapshot_name(version_name: str, frac: float) -> str:
     return f"alphazero_{version_name}_e1p{int(round(float(frac) * 100)):02d}.pth"
 
 
+def epoch_snapshots_error(fracs, first_epoch_fracs=None):
+    """g2-b81 bis g2-b85, Bau (a) (PREREG_entity_g2_window.md par.5b): `--epoch-snapshots`,
+    Anteile wie beim Bestand (in (0, 1), streng aufsteigend), dazu: schliesst
+    `--first-epoch-snapshots` aus, und zwei Anteile duerfen nicht auf denselben Dateinamen
+    (`p<NN>`, ganze Prozent) fallen. None = Bestand."""
+    if fracs is None:
+        return None
+    if first_epoch_fracs is not None:
+        return ("--epoch-snapshots und --first-epoch-snapshots schliessen sich aus "
+                "(--epoch-snapshots schreibt Epoche 1 schon unter denselben Namen _e1p<NN>).")
+    err = first_epoch_snapshots_error(fracs)
+    if err is not None:
+        return err.replace("--first-epoch-snapshots", "--epoch-snapshots")
+    vals = parse_first_epoch_snapshots(fracs)
+    pcts = [int(round(v * 100)) for v in vals]
+    if len(set(pcts)) != len(pcts):
+        return (f"--epoch-snapshots: Anteile {vals!r} fallen auf denselben Dateinamen "
+                f"(ganze Prozent {pcts!r}).")
+    return None
+
+
+def epoch_snapshot_name(version_name: str, epoch: int, frac: float) -> str:
+    """`--epoch-snapshots`: alphazero_<name>_e<E>p<NN>.pth, E 1-basiert. Fuer E = 1 gleich
+    `first_epoch_snapshot_name` (gleiche Begruendung: nicht `_ep<E>`)."""
+    return f"alphazero_{version_name}_e{int(epoch)}p{int(round(float(frac) * 100)):02d}.pth"
+
+
+def epoch_snapshot_epochs(epochs: int, epochs_done: int = 0) -> list:
+    """Epochen (1-basiert), fuer die `--epoch-snapshots` in diesem Segment schreibt: die noch
+    laufenden, also epochs_done + 1 .. epochs (nach --resume ab der ersten nicht fertigen)."""
+    return list(range(int(epochs_done) + 1, int(epochs) + 1))
+
+
+def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, resume):
+    """g2-b82/g2-b83 Stufe 2, Bau (b) (PREREG_entity_g2_window.md par.5b):
+    `--lr-schedule-start-epoch K` setzt den Cosine-Plan eines Ursprungslaufs nach K fertigen
+    Epochen fort. 0 = Bestand (kein Fehler, unabhaengig von den anderen Schaltern).
+    Fehlermeldung oder None.
+
+    `resume` sperrt NICHT mehr (2026-12-09, PREREG_entity_brier_minimum_teacher.md par.9,
+    Resume-Befund): ein unterbrochener Stufe-2-Lauf wird mit DEMSELBEN K fortgesetzt. Der
+    Scheduler wird dann zuerst versetzt gebaut und danach samt Optimierer aus dem
+    Zwischenstand geladen (lr, initial_lr, base_lrs, last_epoch), laeuft also dort weiter, wo
+    er stand; ein anderes K als im Zwischenstand faengt der Resume-Fingerabdruck ab
+    (`lr_schedule_start_epoch` in `_followup_knobs`). Der Parameter bleibt in der Signatur."""
+    if isinstance(start_epoch, bool) or not isinstance(start_epoch, int):
+        return f"--lr-schedule-start-epoch {start_epoch!r}: ganze Zahl >= 0 erwartet."
+    if start_epoch < 0:
+        return f"--lr-schedule-start-epoch {start_epoch}: ganze Zahl >= 0 erwartet."
+    if start_epoch == 0:
+        return None
+    if lr_schedule != "cosine":
+        return (f"--lr-schedule-start-epoch {start_epoch} gilt nur mit --lr-schedule cosine "
+                f"(gesetzt: {lr_schedule!r}).")
+    if lr_t_max is None:
+        return (f"--lr-schedule-start-epoch {start_epoch} verlangt ein ausdrueckliches --lr-t-max "
+                f"(der Horizont des Ursprungslaufs; Ersatz durch --epochs waere hier falsch).")
+    if epochs is not None and start_epoch + int(epochs) > int(lr_t_max):
+        return (f"--lr-schedule-start-epoch {start_epoch} plus --epochs {epochs} liegt ueber "
+                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus.")
+    return None
+
+
+def cosine_lr_factor(epoch, t_max):
+    """Faktor der Cosine-Kurve (eta_min 0) nach `epoch` fertigen Plan-Epochen:
+    (1 + cos(pi * epoch / t_max)) / 2. Epoche E (1-basiert) eines durchgehenden Laufs hat
+    lr0 * cosine_lr_factor(E - 1, t_max)."""
+    return (1.0 + math.cos(math.pi * float(epoch) / float(t_max))) / 2.0
+
+
+def build_cosine_scheduler(optimizer, t_max, start_epoch=0):
+    """CosineAnnealingLR, bei start_epoch = K > 0 um K Epochen versetzt: die erste Epoche
+    dieses Laufs bekommt die Lernrate der Epoche K + 1 eines durchgehenden Laufs mit
+    demselben T_max, und zwar in JEDER Parametergruppe relativ zu ihrer eigenen Start-LR.
+
+    Weg: `initial_lr` = Start-LR der Gruppe (base_lr des Plans), `lr` = geschlossene Form an
+    Stelle K, dann der Scheduler mit last_epoch = K - 1. Der Bau-Schritt des Schedulers zaehlt
+    last_epoch auf K hoch und laesst die gesetzte lr stehen (torch 2.12: Zweig `_is_initial`;
+    aeltere torch-Versionen nehmen dort die geschlossene Form aus base_lrs, gleicher Wert).
+    Jedes weitere step() rechnet dieselbe Rekursion wie ein durchgehender Lauf. Kein step()
+    vor optimizer.step(), also keine PyTorch-Warnung. K = 0: exakt der Bestandsaufruf."""
+    if not start_epoch:
+        return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
+    factor = cosine_lr_factor(start_epoch, t_max)
+    for group in optimizer.param_groups:
+        group["initial_lr"] = group["lr"]
+        group["lr"] = group["initial_lr"] * factor
+    return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max,
+                                                last_epoch=int(start_epoch) - 1)
+
+
 def _onnx_exporter(towers: bool):
     """Exportfunktion `export(version)` fuer den Auto-Export am Ende von train(): Bestand
     `export_onnx.export`; bei Tuermen (g2-b35) `tools/export_towers_onnx.py` `export`, per Pfad
@@ -806,14 +910,15 @@ def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
         return None
     from margin_form_teacher import form_teacher_for_batch
     table, mu = loss_setup.margin_form_teacher
-    return form_teacher_for_batch(table, teacher_ref, mu, device)
+    # k_min fuer die Spiegelung am Spielerwechsel (Quelle next_round, margin_form_teacher.py).
+    return form_teacher_for_batch(table, teacher_ref, mu, device, k_min=loss_setup.margin_dist[0])
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
                      prefetch_batches=0, loader_threads=None, after_step=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
-    `after_step` (g2-b42, `--first-epoch-snapshots`): None = Bestand; sonst nach jedem
+    `after_step` (g2-b42, `--first-epoch-snapshots`; `--epoch-snapshots`): None = Bestand; sonst nach jedem
     Optimiererschritt mit der Zahl der fertigen Batches dieser Epoche aufgerufen.
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
@@ -1088,13 +1193,15 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 v_loss_r, v_w_r = margin_dist_loss_by_round(
                     _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher,
+                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
                 v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
             else:
                 v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
                                              s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
                                              side_mix=s_margin_mix, form_sigma=_form_sigma,
-                                             form_teacher=_form_teacher)
+                                             form_teacher=_form_teacher,
+                                             form_teacher_scope=loss_setup.margin_form_teacher_scope)
             # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
             # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
             # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
@@ -1103,7 +1210,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
                 rb_loss_r, _ = margin_round_block_loss(
                     _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
                     _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher)
+                    form_sigma=_form_sigma, form_teacher=_form_teacher,
+                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
                 rb_loss = rb_loss_r.sum()
         elif pred_value_wdl_logits is not None:
             logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
@@ -1441,7 +1549,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                                                    v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
                                                    _m_resid, v_rw, side_mix=v_margin_mix,
                                                    form_sigma=_v_form_sigma,
-                                                   form_teacher=_v_form_teacher)
+                                                   form_teacher=_v_form_teacher,
+                                                   form_teacher_scope=loss_setup.margin_form_teacher_scope)
                     # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
                     # val_combined): Val-Verlust wie im Training und Brier des Blocks
                     # gegen den Hauptausgang derselben Runde. Brier-Maske wie
@@ -1452,7 +1561,8 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                             _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
                             v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
                             side_mix=v_margin_mix, form_sigma=_v_form_sigma,
-                            form_teacher=_v_form_teacher)
+                            form_teacher=_v_form_teacher,
+                            form_teacher_scope=loss_setup.margin_form_teacher_scope)
                         rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
                         rb_val_w += _rb_w.double().cpu()
                         _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
@@ -1882,7 +1992,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           towers_freeze_value_tower=False, towers_value_block=False,
           towers_value_head_param=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
-          towers_value_base_lr_scale=None):
+          margin_form_teacher_output="main", margin_form_teacher_scope="form",
+          towers_value_base_lr_scale=None, epoch_snapshots=None,
+          lr_schedule_start_epoch=0):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2040,14 +2152,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # definiert; mit g2-b47 nicht kombinierbar (nicht registriert). Pruefung VOR dem Datenaufbau.
     _teacher_err = margin_form_teacher_error(
         margin_form_teacher, margin_form_teacher_mu, margin_form_teacher_source, value_head,
-        value_target_lambda_by_round, margin_form_sigma_rounds)
+        value_target_lambda_by_round, margin_form_sigma_rounds, margin_form_teacher_output,
+        margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
     _teacher_path = None
+    _teacher_sha256 = None
     if margin_form_teacher is not None:
         _teacher_path = MODELS_DIR / f"alphazero_{margin_form_teacher}.pth"
         if not _teacher_path.exists():
             sys.exit(f"❌ --margin-form-teacher: Lehrer-Checkpoint fehlt: {_teacher_path.name}")
+        from margin_form_teacher import file_sha256 as _file_sha256
+        _teacher_sha256 = _file_sha256(_teacher_path)
     # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche.
     _snap_err = first_epoch_snapshots_error(first_epoch_snapshots)
     if _snap_err is not None:
@@ -2061,6 +2177,33 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if _snap_existing:
                 sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
                          + " -- Abbruch, kein Ueberschreiben.")
+    # g2-b81 bis g2-b85, Bau (a) (PREREG_entity_g2_window.md par.5b): Zwischenstaende in JEDER
+    # Epoche. Vorab-Pruefung ueber alle Epochen, die in DIESEM Segment noch laufen
+    # (epoch_snapshot_epochs): ohne --resume alle 1..epochs; nach --resume nur die ab
+    # epochs_done + 1 -- die Staende fertiger Epochen stammen aus frueheren Segmenten desselben
+    # Laufs und bleiben unberuehrt. Anders als beim Bestand prueft auch --resume: die erste
+    # wiederholte Epoche kann aus dem abgebrochenen Segment schon Zwischenstaende tragen; die
+    # Fortsetzung wuerde sie neu erzeugen, also Abbruch VOR dem Datenaufbau statt mitten im
+    # Lauf (Haken unten). Ausweg: Dateien sichten und entfernen oder --overwrite-model.
+    _snap_err = epoch_snapshots_error(epoch_snapshots, first_epoch_snapshots)
+    if _snap_err is not None:
+        sys.exit(f"❌ {_snap_err}")
+    if epoch_snapshots is not None:
+        epoch_snapshots = parse_first_epoch_snapshots(epoch_snapshots)
+        if not overwrite_model:
+            _snap_epochs = epoch_snapshot_epochs(
+                input_epoch, int(_resume["epochs_done"]) if _resume is not None else 0)
+            _snap_existing = [n for n in (epoch_snapshot_name(version_name, e, f)
+                                          for e in _snap_epochs for f in epoch_snapshots)
+                              if (MODELS_DIR / n).exists()]
+            if _snap_existing:
+                sys.exit("❌ Zwischenstaende liegen schon vor: " + ", ".join(_snap_existing)
+                         + " -- Abbruch, kein Ueberschreiben (--overwrite-model erlaubt es).")
+    # g2-b82/g2-b83 Stufe 2, Bau (b) (PREREG_entity_g2_window.md par.5b): versetzter Cosine-Plan.
+    _lr_start_err = lr_schedule_start_epoch_error(lr_schedule_start_epoch, lr_schedule, lr_t_max,
+                                                  input_epoch, resume)
+    if _lr_start_err is not None:
+        sys.exit(f"❌ {_lr_start_err}")
     # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
     # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
     # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
@@ -2112,6 +2255,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _followup_knobs = {}
     if first_epoch_snapshots is not None:
         _followup_knobs["first_epoch_snapshots"] = list(first_epoch_snapshots)
+    if epoch_snapshots is not None:
+        _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
+    if lr_schedule_start_epoch:
+        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
     if towers_value_base_lr_scale is not None:
@@ -2126,7 +2273,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["margin_form_teacher"] = margin_form_teacher
         _followup_knobs["margin_form_teacher_mu"] = float(margin_form_teacher_mu)
         _followup_knobs["margin_form_teacher_source"] = margin_form_teacher_source
-    towers = entity_architecture == ENTITY_ARCHITECTURE_TOWERS
+        _followup_knobs["margin_form_teacher_sha256"] = _teacher_sha256
+        _followup_knobs["margin_form_teacher_output"] = margin_form_teacher_output
+        # par.5b (ENTSCHEID 2026-12-08): nur bei "full", damit Manifest, Fingerabdruck und
+        # Checkpoint der Bestandslaeufe mit Lehrer bitgleich bleiben.
+        if margin_form_teacher_scope != "form":
+            _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope
+    towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
     _towers_value_width_eff = (int(towers_value_width) if towers_value_width is not None
@@ -3177,7 +3330,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                   f"noch {(1 + math.cos(math.pi * 15 / epochs)) / 2:.1%} der Start-LR; zum "
                   f"Vergleich T_max={COSINE_TMAX_WARN_EPOCHS}: 34,5%). Ausweg: --lr-t-max auf "
                   f"den erwarteten Stopp-Horizont setzen oder --lr-schedule plateau nehmen.")
-        lr_scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cosine_t_max)
+        # g2-b82/g2-b83 Stufe 2 (par.5b, Bau (b)): bei K > 0 versetzter Plan, K = 0 Bestand.
+        lr_scheduler = build_cosine_scheduler(optimizer, cosine_t_max, lr_schedule_start_epoch)
+        if lr_schedule_start_epoch:
+            print(f"   Cosine-Versatz: Plan ab Epoche {lr_schedule_start_epoch + 1} von T_max="
+                  f"{cosine_t_max} (--lr-schedule-start-epoch {lr_schedule_start_epoch}), Start-LR "
+                  f"{optimizer.param_groups[0]['lr']:.4g} = "
+                  f"{cosine_lr_factor(lr_schedule_start_epoch, cosine_t_max):.4f} x "
+                  f"{optimizer.param_groups[0]['initial_lr']:.4g}", flush=True)
     elif lr_schedule == "plateau":
         # Grob bis zum Plateau, dann feiner in der Zielregion (Nutzer-Anstoss
         # 2026-08-17). Adaptiv, braucht also den Horizont NICHT -- der Grund, warum
@@ -3346,23 +3506,42 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _teacher, _ = build_model_from_checkpoint(_t_ckpt)
         _teacher.to(device)
         _t_err = check_teacher_compatible(_teacher, MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+        if _t_err is None:
+            from margin_form_teacher import check_teacher_output
+            _t_err = check_teacher_output(_teacher, margin_form_teacher_output)
         if _t_err is not None:
             sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: {_t_err}")
         if int(_teacher.input_size) != int(dataset.input_size):
             sys.exit(f"❌ --margin-form-teacher {margin_form_teacher}: Eingangsbreite "
                      f"{_teacher.input_size}, Datensatz {dataset.input_size}.")
         _t0_teacher = time.time()
-        _teacher_table, _t_frac = attach_teacher_form(dataset, _teacher, margin_form_teacher_source,
-                                                      device, progress_every=100)
-        print(f"🧪 g2-b49: Lehrer {margin_form_teacher}, Quelle '{margin_form_teacher_source}', "
+        # Gespeichertes Feld (PREREG_entity_round_result_heads.md par.7): Tabelle neben dem Cache
+        # des jeweiligen Datensatzes, Schluessel u.a. ueber den SHA256 des Lehrer-Checkpoints.
+        _teacher_store = {"teacher_sha256": _teacher_sha256, "k_min": MARGIN_K_MIN,
+                          "k_max": MARGIN_K_MAX, "residual": margin_target == "rest"}
+        _teacher_table, _t_frac, _t_info = attach_teacher_form(
+            dataset, _teacher, margin_form_teacher_source, device, progress_every=100,
+            store=_teacher_store, output=margin_form_teacher_output)
+        print(f"🧪 g2-b49: Lehrer {margin_form_teacher} (Ausgang {margin_form_teacher_output}), "
+              f"Quelle '{margin_form_teacher_source}', "
               f"mu {float(margin_form_teacher_mu):g}; Trainingssatz {_teacher_table.shape[0]:,} "
               f"Verteilungen, Anteil Zeilen mit Quelle {_t_frac:.4f} "
-              f"({time.time() - _t0_teacher:.0f} s)", flush=True)
+              f"({time.time() - _t0_teacher:.0f} s); Tabelle {_t_info['status']}: "
+              f"{os.path.basename(_t_info['path'])}", flush=True)
+        if margin_form_teacher_scope == "full":
+            print("   Geltungsbereich 'full' (par.5b): Verlust je Zeile mu * Bestand (Seite + Form, "
+                  "ohne Lehrer) + (1 - mu) * Kreuzentropie gegen die GANZE Lehrer-Verteilung.",
+                  flush=True)
+        else:
+            print("   Geltungsbereich 'form' (Bestand): Lehrer nur im Form-Term, auf die "
+                  "eingetretene Seite beschnitten.", flush=True)
         if val_dataset is not None:
-            _teacher_val_table, _tv_frac = attach_teacher_form(
-                val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100)
+            _teacher_val_table, _tv_frac, _tv_info = attach_teacher_form(
+                val_dataset, _teacher, margin_form_teacher_source, device, progress_every=100,
+                store=_teacher_store, output=margin_form_teacher_output)
             print(f"   Val-Satz: {_teacher_val_table.shape[0]:,} Verteilungen, Anteil mit Quelle "
-                  f"{_tv_frac:.4f}", flush=True)
+                  f"{_tv_frac:.4f}; Tabelle {_tv_info['status']}: "
+                  f"{os.path.basename(_tv_info['path'])}", flush=True)
         del _teacher, _t_ckpt
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
@@ -3385,6 +3564,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_sigma_by_round=margin_form_sigma_rounds,
         margin_form_teacher=((_teacher_table, float(margin_form_teacher_mu))
                              if _teacher_table is not None else None),
+        margin_form_teacher_scope=margin_form_teacher_scope,
         role_weights=role_weights,
     )
     # g2-b49: die Validierung liest die Tabelle des Val-Satzes; ohne Lehrer dasselbe Objekt.
@@ -3602,21 +3782,32 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche (nur Epochenindex 0; nach
         # --resume ab Epoche 2 also nicht mehr). Gleiche Felder wie die Epochenstaende darunter,
         # Speichern ohne Zufallszug: die Epochen selbst bleiben bitgleich zum Lauf ohne Knopf.
+        # g2-b81 bis g2-b85, Bau (a): `--epoch-snapshots` haengt denselben Haken in JEDE Epoche.
+        # Felder wie beim Bestand: "epochs" = fertige Epochen davor (Epoche 1 -> 0, wie bisher),
+        # "first_epoch_fraction" = Anteil INNERHALB der Epoche "snapshot_epoch" (1-basiert; das
+        # Feld kommt nur mit dem neuen Schalter dazu, die Bestandsstaende bleiben feldgleich).
         _after_step = None
+        _snap_fracs = None
         if first_epoch_snapshots is not None and epoch == 0:
-            _snap_steps = first_epoch_snapshot_steps(first_epoch_snapshots, n_batches)
+            _snap_fracs = first_epoch_snapshots
+            _snap_extra = {}
+        elif epoch_snapshots is not None:
+            _snap_fracs = epoch_snapshots
+            _snap_extra = {"snapshot_epoch": int(epoch + 1)}
+        if _snap_fracs is not None:
+            _snap_steps = first_epoch_snapshot_steps(_snap_fracs, n_batches)
 
-            def _after_step(done, _steps=_snap_steps):
+            def _after_step(done, _steps=_snap_steps, _extra=_snap_extra, _ep=epoch):
                 _f = _steps.get(done)
                 if _f is None:
                     return
-                _sp = MODELS_DIR / first_epoch_snapshot_name(version_name, _f)
+                _sp = MODELS_DIR / epoch_snapshot_name(version_name, _ep + 1, _f)
                 if _sp.exists() and not overwrite_model:
                     sys.exit(f"❌ Zwischenstand {_sp.name} liegt schon vor -- Abbruch (kein Ueberschreiben).")
                 save_checkpoint_atomic({
                     "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
-                    "version": version_name, "epochs": 0, "is_epoch_snapshot": True,
-                    "first_epoch_fraction": float(_f), "batches_done": int(done),
+                    "version": version_name, "epochs": int(_ep), "is_epoch_snapshot": True,
+                    "first_epoch_fraction": float(_f), "batches_done": int(done), **_extra,
                     "input_size": dataset.input_size, "num_actions": NUM_ACTIONS, "hidden_size": hs,
                     "num_val_games": len(val_dataset) if val_dataset is not None else 0,
                     "batch_size": BATCH_SIZE,
@@ -3626,7 +3817,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                         VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
                        if towers else {}),
                 }, _sp)
-                print(f"💾 Zwischenstand Epoche 1 bei {_f:g} ({done:,}/{n_batches:,} Batches): "
+                print(f"💾 Zwischenstand Epoche {_ep + 1} bei {_f:g} ({done:,}/{n_batches:,} Batches): "
                       f"{_sp.name}", flush=True)
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
@@ -5106,6 +5297,19 @@ if __name__ == "__main__":
                         help="g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche, Anteile als "
                              "Komma-Liste in (0, 1), z. B. '0.25,0.5,0.75'; Dateien "
                              "alphazero_<name>_e1p25.pth usw. Ungesetzt = Bestand.")
+    parser.add_argument("--epoch-snapshots", dest="epoch_snapshots", type=str, default=None,
+                        help="g2-b81 bis g2-b85 (PREREG_entity_g2_window.md par.5b): wie "
+                             "--first-epoch-snapshots, aber in JEDER Epoche E; Dateien "
+                             "alphazero_<name>_e<E>p25.pth usw. (Epoche 1 = gleiche Namen). Schliesst "
+                             "--first-epoch-snapshots aus. Ungesetzt = Bestand.")
+    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=int,
+                        default=0,
+                        help="g2-b82/g2-b83 Stufe 2 (PREREG_entity_g2_window.md par.5b, Bau (b)): "
+                             "Cosine-Plan um K Epochen versetzt beginnen, K = im Ursprungslauf fertige "
+                             "Epochen. Epoche 1 dieses Laufs bekommt die LR der Epoche K+1 eines "
+                             "durchgehenden Laufs mit gleichem T_max (lr0 * (1+cos(pi*K/T_max))/2), in "
+                             "jeder Parametergruppe. Verlangt --lr-schedule cosine, --lr-t-max und "
+                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand.")
     parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
                         type=float, default=None,
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
@@ -5136,6 +5340,17 @@ if __name__ == "__main__":
                         default="same", choices=["same", "next_round"],
                         help="g2-b49: 'same' (Stufe a, Lehrer am selben Zustand) oder 'next_round' "
                              "(Stufe b, erster Zustand der Folgerunde, um die verbuchte Margin verschoben).")
+    parser.add_argument("--margin-form-teacher-output", dest="margin_form_teacher_output", type=str,
+                        default="main", choices=["main", "round_blocks"],
+                        help="g2-b49: Lehrer-Ausgang; 'main' = Hauptkopf margin_logits (Bestand), "
+                             "'round_blocks' = margin_leaf_logits wie im Spiel am Blatt (Block der "
+                             "Runde der Tabellenzeile in R1-R4, Hauptkopf in R5); verlangt A1-Bloecke.")
+    parser.add_argument("--margin-form-teacher-scope", dest="margin_form_teacher_scope", type=str,
+                        default="form", choices=["form", "full"],
+                        help="par.5b (ENTSCHEID 2026-12-08): 'form' = Bestand (Lehrer nur im "
+                             "Form-Term, auf die eingetretene Seite beschnitten); 'full' = je Zeile "
+                             "mu * Bestandsverlust ohne Lehrer + (1 - mu) * Kreuzentropie gegen die "
+                             "ganze Lehrer-Verteilung. Nur mit --margin-form-teacher.")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -5330,6 +5545,8 @@ if __name__ == "__main__":
           margin_form_sigma=args.margin_form_sigma,
           margin_form_sigma_by_round=args.margin_form_sigma_by_round,
           first_epoch_snapshots=args.first_epoch_snapshots,
+          epoch_snapshots=args.epoch_snapshots,
+          lr_schedule_start_epoch=args.lr_schedule_start_epoch,
           towers_value_base_grad_scale=args.towers_value_base_grad_scale,
           towers_value_base_lr_scale=args.towers_value_base_lr_scale,
           towers_freeze_value_tower=args.towers_freeze_value_tower,
@@ -5338,6 +5555,8 @@ if __name__ == "__main__":
           margin_form_teacher=args.margin_form_teacher,
           margin_form_teacher_mu=args.margin_form_teacher_mu,
           margin_form_teacher_source=args.margin_form_teacher_source,
+          margin_form_teacher_output=args.margin_form_teacher_output,
+          margin_form_teacher_scope=args.margin_form_teacher_scope,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

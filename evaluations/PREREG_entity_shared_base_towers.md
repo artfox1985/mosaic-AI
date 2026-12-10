@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: Policy-Turm besser als g2-b25, Wert-Turm nicht (par.3, par.5); Arena g2-b41 gegen g2-b28 VERLOREN (-2,00 Punkte, z -2,55); Breiten, g2-b43, g2-b47, g2-b48 tragen nicht (par.5b-5d), kleine Lernrate ohne A1 schwaecher (par.5e), Stand par.8; alle vier Aeste auf 128 kalt VERLIEREN mit A1 gegen g2-b28 (par.10: g2-b55 -3,31, g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95); g2-b56 offen; Hilfskoepfe und Rundenergebnis-Ziel ausgelagert (par.11, par.12); offen: g2-b44 bis g2-b46, g2-b49. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | Beleg: NEIN, GESCHLOSSEN (Nutzer 2026-12-08, par.14): kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28. Mit A1 verlieren alle Staende auf eingefrorener Basis (-1,52 bis -6,95, par.10), die offene Basis g2-b68 blieb offen bei +0,87 (z +1,21, t7); dazu rund 1,45-fache Arena-Kosten (par.13). Aeste zurueckgestellt, nicht gestrichen (par.13); Rundenkopf-Derivate laufen am gemeinsamen Netz (`PREREG_entity_round_result_heads.md` par.10). -->
 # Vorregistrierung: zwei Tuerme auf geteilter Basis (Entity-Linie, Arm g2-b35)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Nutzer: *"mach eine eigene prereg daraus. die
@@ -25,7 +25,7 @@ stammdatei ist viel zu gross"*). Die Armtabelle der Generation g2 bleibt dort un
   Ein Ergebnis von g2-b30 entscheidet diese Prereg nicht.
 - **g2-b31** (Wert-Unterstichprobe auf Partie-Ebene): prueft das Auswendiglernen direkt am gemeinsamen Netz. Traegt
   die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35. **ERGEBNIS 2026-12-05: keine
-  Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS); der Wert-Turm laeuft mit der
+  Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS; seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7); der Wert-Turm laeuft mit der
   Zeilen-Maske (`phase2_row`), `phase2_game` wird nicht gefahren.
 - **Rollenbezogene Auslastungssonde:** sagt, ob Policy und Wert verschiedene Einheiten nutzen und ob eine Rolle mit
   halber Breite auskommt; Hinweis fuer die Breite der Tuerme, kein Ersatz fuer diesen Arm.
@@ -494,6 +494,51 @@ denk kleinere lernrate nur fuer den Wert kopf ist ein guter Schritt. Bei punkt 4
 | g2-b44 | der Wert darf an die Basis: `base.detach()` wird durch einen gedaempften Gradienten ersetzt (Faktor 0,1 als `a`, 0,01 als `b`), Basis in Phase 2 NICHT eingefroren, Policy-Turm eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse und `train.py` |
 | g2-b45 | eigener oberster Rumpf-Block fuer den Wert: der letzte Entity-Block wird fuer S3 dupliziert (Start als Kopie) und in Phase 2 mittrainiert; Basis und Policy-Turm bleiben eingefroren | g2-b35sN_p1 Epoche 8 | Netzklasse, Export, native Inferenz |
 
+- **g2-b45 AUF DER URFORM, vor dem ersten Lauf (Nutzer 2026-12-08: *"wieder auf die urform."*).** Die Klasse
+  `phase2_b45` (`models/entity_g2_b45.recipe.json`) stand seit dem Breiten-Entscheid auf 128 kalt; sie ist jetzt
+  `phase2_row` plus Wert-Block mit Lernrate 1,5e-05, also der Bezug g2-b65 plus genau ein Punkt (Wert-Fusion 512
+  warm, Basis und Policy-Turm eingefroren, `lr_t_max` 12). Geprueft: der Wert-Block ist nicht an den Kaltstart
+  gebunden (`train.py` `towers_config_error`: die Bedingung "nur mit cold" gilt fuer `--towers-value-head-param` und
+  `--towers-value-head-hidden`, nicht fuer `--towers-value-block`; Test
+  `tools/tests/test_towers_value_arms.py:455`), die Kopie des letzten Entity-Blocks kommt bei jeder Startart aus
+  `--load` (`train.py:2952-2955`). Test der Rezeptklassen angepasst und gruen (48 Tests); Trockenlauf der Kette
+  `-Arm b45 -DryRun` druckt je Seed einen Trainingsbefehl mit `--load g2-b35sN_p1_ep8`. NICHT gelaufen: ein echter
+  Trainingsstart mit 512 warm plus Wert-Block.
+  - **Gelesen wird (vor dem Lauf):** gepaart gegen g2-b65sN derselben Maschine, je Seed am Stand mit dem kleinsten
+    zeilengewichteten Brier R3 bis R5 (Tessa-Val-Satz, wie bei g2-b44); `policy_val_loss` entfaellt als Sorge, weil
+    Basis und Policy-Turm eingefroren bleiben. Das Spielurteil braucht A1 und eine Arena gegen g2-b28sN; beides
+    setzt die native Inferenz des Wert-Blocks voraus (im Bau, Nutzer 2026-12-08: *"lass es bauen"*) und wird mit
+    eigener Kennung und eigenem Arena-Tag registriert, sobald der Bau abgenommen ist. UNGEPRUEFT: ob A1
+    (`tools/probes/round_block_probe.py`) einen Stand mit Wert-Block laedt.
+  - **Ort:** zweite Maschine, Anweisung `tools/chains/entity_g2_b45_remote.md`.
+  - **BESTAETIGT nach t7 (Nutzer 2026-12-08, auf die Frage, ob nach dem Ergebnis der offenen Basis zuerst ein Arm
+    auf der offenen Basis laufen soll): *"g2-b45 wie geplant"*.** g2-b45 bleibt auf der eingefrorenen Basis mit
+    Bezug g2-b65 und laeuft als naechster Auftrag der zweiten Maschine.
+  - **Grundform der uebrigen Arme (Nutzer 2026-12-08, auf den Vorschlag, die offenen Arme nur noch auf der offenen
+    Basis zu fahren): *"schauen wir mal was b45 bringt. je nachdem passen wir dann die anderen an."*** Bis das
+    Ergebnis von g2-b45 liegt, wird an der Grundform der Hilfskopf-Arme, von g2-b49 / g2-b62 und von g2-b63 /
+    g2-b64 nichts umgestellt und nichts gestrichen.
+  - **g2-b45 NACH A1: g2-b71 / t8 (registriert 2026-12-08, VOR A1 und Arena; Nutzer: *"schau sie dir an und
+    schreib dann die anweisung fuer a1 und arena"*).** Training beider Seeds ist auf der zweiten Maschine gelaufen
+    (Bericht `tools/chains/entity_g2_b45_report.md`; nach dem Rueckweg am selben Tag an
+    `evaluations/artifacts/towers_val_eval_g2-b45s{1,2}.json` nachgelesen, Standwahl und Werte stimmen): bester Stand nach Brier R3 bis R5 (n 178.308 Val-Zeilen, Tessa-Val-Satz)
+    Seed 1 Epoche 2 mit 0,16605, Seed 2 Epoche 1 mit 0,16555; Bezug g2-b65sN 0,16479 / 0,16530, g2-b45 liegt also
+    offline auf beiden Seeds HINTER dem Bezug (+0,00126 / +0,00025) und kippt schneller (Epoche 8: 0,18279 /
+    0,18234 gegen 0,17178 / 0,17158). Der Bezug g2-b65 hat nach A1 als g2-b67 die Arena t6 verloren (par.10).
+    Erwartung fuer t8 daher: kein Gewinn gegen g2-b28 (HERLEITUNG aus diesen zwei Befunden, keine Messung).
+    Bauform: Quellen `g2-b45s1_ep2` und `g2-b45s2_ep1`, A1 wie g2-b67 / g2-b68 (`-BlockLr 0.00005`, 4 Epochen),
+    Kennung g2-b71sN, K8a und Arena gegen g2-b28sN mit Tag t8 (200 Paare @400 je Seed, Blockgroesse 5, nativ,
+    `sequential`), Lesung wie par.10: gepoolte Margin B minus A auf Block-Ebene, z >= 2 traegt. Kennungen g2-b71
+    und t8 vor der Vergabe gegriffen, ohne Treffer; naechste freie g2-b72, Tag t9. Anweisung
+    `tools/chains/entity_g2_b71_remote.md`. Vorbedingung dort: Engine-Commit `f93cfbe4` (native Inferenz des
+    Wert-Blocks), Wheel-Neubau, Gleichheitspruefung der Arena. GEPRUEFT 2026-12-08 auf der Hauptmaschine: Export
+    und `tools/probes/towers_parity.py --leaf eu` eines echten g2-b45-Standes (g2-b45e1s1 Epoche 2, ohne A1)
+    bestehen, n = 120 Zustaende, groesste Abweichung nativ gegen torch 5,7e-05 (Policy-Logits), Wert-Block nativ
+    erkannt (`wert_block=ffn96`). UNGEPRUEFT: A1 auf einem Stand mit Wert-Block.
+    **Zusatzlaeufe der zweiten Maschine (Nutzer-Auftrag dort, NICHT registriert, Angabe des Berichts):**
+    `g2-b45e1sN` (Zwischenstaende in Epoche 1; Epochenstaende ziffernweise gleich g2-b45sN, Minimum liegt nicht
+    innerhalb von Epoche 1) und `g2-b45lr5sN` (Lernrate 5e-05; bester Stand 0,16701 / 0,16600, schlechter als
+    1,5e-05). Sie gehen in keine Arena.
 - **g2-b44, Bauform GEAENDERT vor dem ersten Lauf (Nutzer 2026-12-06: *"Mach eine eigene kleinere lernrate fuer
   b44"*).** Anlass: der Optimierer ist Adam (`train.py:3060`), und in Phase 2 ist der Wert-Verlust der einzige
   Gradient der Basis; ein konstanter Faktor auf diesem Gradienten wird von Adam bis auf eps ausgeglichen
@@ -685,6 +730,13 @@ Urform um."*).**
   par.9 (mit A1, gegen g2-b28sN). Die Arenen werden erst registriert, wenn die Offline-Lesung liegt.
 - **Bau:** fuer g2-b63 nur eine Rezeptklasse (lambda je Runde 1,0). UNGEPRUEFT: ob der Cache-Schluessel das lambda
   traegt oder das Ziel zur Laufzeit gemischt wird, also ob ein neuer Cache noetig ist; vor dem Lauf nachzulesen.
+- **GEPRUEFT 2026-12-08 (Nutzer: *"dann pruef das."*): fuer g2-b63 ist KEIN neuer Cache noetig.** Mit dem Kopf
+  `margin` (Rezept `models/entity_g2_b65.recipe.json`, `common`) wird das lambda je Runde zur Laufzeit angelegt:
+  `train.py:2649-2650` ruft `prepare_margin_side_mix`, das aus `rounds` und `root_q` des geladenen Datensatzes das
+  Feld `margin_side_mix` baut und die Zielfelder unberuehrt laesst (`engine/py/corpus_dataset.py:2491-2523`); der
+  Fenster-Schluessel hat keinen lambda-Parameter (`corpus_dataset.py:490-492`), `engine/py/file_cache_key.py` nennt
+  `value_target_lambda` nicht (Grep, 0 Treffer). Der Val-Satz geht denselben Weg (`train.py:2684-2687`).
+  Ungeprueft: ein Trockenlauf der Klasse; die Rezeptklasse fuer g2-b63 ist noch nicht angelegt.
 - **Reihenfolge:** g2-b44 zuerst (par.10); g2-b63 kann parallel dazu laufen, g2-b64 nach dem ersten Blick auf
   g2-b44.
 
@@ -1242,7 +1294,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 
 - **Abgeschlossen, keine Wiedervorlage:** g2-b41 (Arena der Urform g2-b35 gegen g2-b28, verloren; par.5), der
   lambda-Sweep g2-b08/b17/b18/b27 (`PREREG_entity_g2_lambda_sweep.md`; geht in den Tuermen auf, die Frage nach dem
-  Mischziel lebt in g2-b49 weiter) und g2-b31 (Partie-Maske, `PREREG_entity_g2_window.md` Absatz "g2-b31";
+  Mischziel lebt in g2-b49 weiter) und g2-b31 (Partie-Maske, `PREREG_entity_g2_window.md` Absatz "g2-b31", seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7;
   schlechter schon an Epoche 1 und 2, also vor dem Verfall).
 - **Zugemacht durch Nutzer-Entscheid, UNGEPRUEFT gegen die kleine Lernrate:** g2-b43 (fruehere Basis, par.5c) und
   g2-b48 (Runden 1 und 2 duenner, par.5d). Kein Lauf mit kleiner Lernrate, keine Arena, kein K8a-Nachtrag.
@@ -1339,7 +1391,9 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     die anderen gegen g2-b28sN; die Trennung wird als Differenz der Arena-Margins gelesen (kein direktes Duell).
   - **Die Arena A1 gegen ohne A1** (g2-b53 gegen g2-b38 Epoche 2, `PREREG_entity_round_result_heads.md` par.1b)
     laeuft direkt nach g2-b53. Traegt A1 im Spiel nicht (z < 2), werden g2-b56, g2-b62 und die vierte Zielquelle
-    dem Nutzer zur Zurueckstellung vorgelegt, bevor ihr Cache-Feld gebaut wird.
+    dem Nutzer zur Zurueckstellung vorgelegt, bevor ihr Cache-Feld gebaut wird. **ERGEBNIS 2026-12-07 (Arena t5):
+    A1 traegt, gepoolt +1,52 Punkte Margin (z +2,28, 80 Bloecke); die Bedingung ist nicht eingetreten**
+    (`PREREG_entity_round_result_heads.md` par.9.1).
   - **g2-b44 vor g2-b45**; der Bau von g2-b45 laeuft waehrend des Trainings von g2-b44. **Zusatz zur
     Entscheidungsmetrik von g2-b44 (vor dem Lauf):** bei g2-b44 bewegt sich die Basis, der Policy-Turm ist
     eingefroren (Armtabelle par.5c); `policy_val_loss` des fertigen Standes wird deshalb gepaart gegen g2-b35sN
@@ -1347,7 +1401,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
     bei den Hilfskoepfen). Eine Arena fuer g2-b44 ist noch NICHT registriert.
   - **g2-b56 erst nach dem Ergebnis von g2-b55:** verliert g2-b55 gegen g2-b28 mit z <= -2, wird g2-b56 dem Nutzer
     zur Streichung vorgelegt (kein Automatismus).
-  - **Danach** die Hilfskopf-Arme (`PREREG_entity_tower_aux_heads.md` par.5) auf der dann gueltigen Grundform, und
+  - **Danach** die Hilfskopf-Arme (`PREREG_entity_aux_heads.md` par.5) auf der dann gueltigen Grundform, und
     g2-b49 / g2-b62. g2-b46 ist in dieser Reihenfolge nicht eingeordnet (nicht nachgelesen).
   - **Verteilung (PLAN):** zweite Maschine g2-b53, Arena A1 gegen ohne A1, g2-b44, g2-b45; erste Maschine der Rest
     von g2-b55 / g2-b57, g2-b54, Bau g2-b45, dann g2-b56.
@@ -1378,7 +1432,7 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   - **Lesung:** der Stand mit parametrischem Kopf UND parametrischen Bloecken spielt schlechter als das gemeinsame
     Netz, vor allem bei vertikalen Punkten und Spezialfeldern. Was davon der Kopfform, den Bloecken oder der
     kleinen Lernrate gehoert, trennt diese Arena NICHT; dafuer fehlen g2-b53 und g2-b54. g2-b56 wird dem Nutzer
-    nach der registrierten Reihenfolge zur Streichung vorgelegt.
+    nach der registrierten Reihenfolge zur Streichung vorgelegt. **ENTSCHIEDEN (Nutzer 2026-12-07): g2-b56 ZURUECKGESTELLT**, *"dann b56 zurueckstellen. wird dann eh wieder aufgewaermt, aber b56 macht in der form keinen sinn"*. Grund: der Ast sitzt auf der Grundform 128 kalt; die Frage einfache gegen zweiteilige Logistik stellt sich auf der Urform neu (Warmstart-Bau des parametrischen Kopfs, par.5c), und ob Rundenbloecke im Spiel tragen, liest erst die Arena t5. Kein Lauf, keine Lesung.
   - **Laufzeit:** Arena 4.625,1 / 4.661,3 s (11,56 / 11,65 s je Partie, 14 Threads, GEBREMST: A1 bzw. Training
     g2-b52 daneben); A1 2.067,8 / 2.741,1 s (Seed 2 GEBREMST neben der Arena).
 
@@ -1446,6 +1500,173 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
   - **Metrik:** wie par.9 (Arena mit A1 gegen den dann gueltigen Bezug, Bloecke zu 5 Paaren, z >= 2 traegt);
     gelesen wird die WECHSELWIRKUNG gegen die drei Einzelfelder auf derselben Grundform, nicht der Stand allein.
 
+- **URFORM-STAENDE NACH A1: g2-b67 und g2-b68, Arenen t6 und t7 gegen g2-b28 (registriert 2026-12-07, VOR Lauf;
+  Nutzer zu "A1 und die Arena gegen g2-b28 fuer die neuen Staende": *"kannst schon eintakten"*).**
+  - **Kennungen (je 2 Seeds; g2-b67, g2-b68, t6, t7 vor der Vergabe gegriffen, ohne Treffer; naechste freie g2-b69, t8):**
+
+    | Kennung | Stand, auf dem A1 sitzt | Rundenbloecke | Arena |
+    | --- | --- | --- | --- |
+    | g2-b67 | g2-b65sN am besten Stand (Urform 512 warm, Basis eingefroren, 1,5e-05) | freie Logits, hartes Ziel, Block-Lernrate 5e-05 | t6: g2-b28sN gegen g2-b67sN |
+    | g2-b68 | die bessere Stufe von g2-b44 (a oder b) am besten Stand (Urform, Basis offen, 1,5e-05) | wie g2-b67 | t7: g2-b28sN gegen g2-b68sN |
+
+  - **"Bester Stand" (vor dem Lauf):** je Seed die Epoche mit dem kleinsten zeilengewichteten Brier R3-R5 auf dem
+    Tessa-Val-Satz (`evaluations/artifacts/towers_val_eval_<Version>.json`), wie bei g2-b54. **"Bessere Stufe":**
+    die Stufe von g2-b44, deren bester Stand im Mittel beider Seeds den kleineren Brier R3-R5 hat; bei einem
+    Abstand unter 0,001 die Stufe mit der kleineren `policy_val_loss`. Nur EINE Stufe geht in die Arena.
+  - **A1 (Kette `tools/chains/entity_g2_towers_a1.ps1`, Muster):**
+    `& .\tools\chains\entity_g2_towers_a1.ps1 -Source g2-b65s<N>_ep<E> -Version g2-b67s<N> -Recipe models/entity_g2_b65.recipe.json -RecipeClass phase2_b65 -Seed <N> -BlockLr 0.00005`
+    und fuer g2-b68 mit `-Source g2-b44<a|b>s<N>_ep<E>`, `-Recipe models/entity_g2_b44.recipe.json`,
+    `-RecipeClass phase2_b44<a|b>`. `-BlockLr` ist Pflicht, sonst erben die Bloecke die 1,5e-05 des Rezepts (wie bei
+    g2-b54). Vorher `-DryRun`. UNGEPRUEFT: A1 auf einem Stand mit offener Basis (der Rumpf weicht dort vom
+    Phase-1-Stand ab; A1 friert ihn ein, die Paritaetspruefung der Kette ist das Tor).
+  - **Arena:** `& .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag <t6|t7> -A g2-b28s<N> -B <g2-b67|g2-b68>s<N> -Seed <N>`,
+    Aufbau wie t1 bis t4 (200 Paare je Seed, @400, Blockgroesse 5, nativ). Auswertung
+    `python -X utf8 tools/probes/towers_arena_block_summary.py <Tag> <Kennung>`.
+  - **Entscheidungsmetrik (vor dem Lauf):** wie oben, gepoolte Margin B minus A ueber 80 Bloecke, z >= 2 traegt,
+    z <= -2 verliert, je Runde und mit den sechs Standard-Kennzahlen. Dazu ungepaart als Differenz der
+    Arena-Margins: g2-b68 minus g2-b67 = die offene Basis im Spiel; g2-b67 minus g2-b41 (-2,00) = 1,5e-05 statt
+    5e-05 auf der Urform. Offline dazu die Kalibrierungs-Sichtung (`PREREG_entity_value_metric_validation.md`
+    par.7b) und das Kriterium "robust" (par.7d dort).
+  - **Verhaeltnis zur Offline-Regel von par.5c (ENTSCHIEDEN, Nutzer 2026-12-07):** *"ja, arena t7 soll trotzdem
+    laufen, arena entscheidet (zumindest solang bis unsere eigene kennzahl in g3 die richtigen records bekommt)"*.
+    Die Lesung nach par.5c (schlechtere `policy_val_loss` bei offener Basis) wird berichtet, haelt die Arena t7
+    aber nicht auf; ueber den Ast entscheidet die Arena. Befristung: bis die eigene Kennzahl auf Records mit
+    vollem Zustand steht (g3; `PREREG_entity_value_metric_validation.md` par.6, K8b).
+  - **Vorstufe der eigenen Kennzahl laeuft schon mit (Nutzer 2026-12-07):** *"denk daran die vorstufe bereits
+    als kennzahl zu verwenden"*. Gemeint ist K8a (vom Nutzer am selben Tag bestaetigt: *"Ja, K8a"*), die Zugabweichung
+    (`tools/probes/value_tower_move_divergence.py`, Kennzahl-Prereg par.6), weil K8b die Records braucht, die
+    es erst in g3 gibt. PLAN: je Kandidat und Seed wuerde K8a VOR der zugehoerigen Arena laufen, A = g2-b28sN
+    (der Arena-Gegner), B = der Kandidat, dazu der Rauschboden A gegen A; n 500 Drafting-Stellungen (100 je
+    Runde), Grundmenge Stellungen des Tessa-Val-Satzes, Einheit Anteil der Stellungen mit verschiedenem
+    gewaehltem Zug, @400, Spec `models/g2-b28sN.spec.json`. Vor dem Arena-Ergebnis wird der Ueberschuss ueber den
+    Rauschboden je Runde eingetragen, danach neben die Arena-Margin gestellt (auch fuer t5 nachholbar, solange
+    das Ergebnis nicht gelesen ist). K8a bleibt ZUSATZGROESSE ohne Richtung, sie entscheidet nichts. GEPRUEFT 2026-12-07: das Werkzeug nimmt EINE Spec fuer beide Seiten (`--spec`,
+    value_tower_move_divergence.py:403, Aufruf :252); das passt, weil die Spec eines A1-Kandidaten bytegleich zu der
+    von g2-b28 ist (SHA256 von `models/g2-b53sN.spec.json` gleich `models/g2-b28sN.spec.json`, beide Seeds; fuer
+    g2-b67 / g2-b68 vor dem Lauf zu wiederholen). UNGEPRUEFT:
+    ob das Werkzeug Staende mit Rundenbloecken (A1) laedt und ob A und B verschiedene Basen haben duerfen (bisher
+    nur Paare mit bitgleicher Basis gemessen). Kosten je Lauf rund 950 bis 1.060 s, GEBREMST gemessen
+    (Kennzahl-Prereg par.6); zaehlt als CPU-Lauf, also nicht neben einer Arena.
+  - **ERGEBNIS t6 (2026-12-07, gerechnet auf der ZWEITMASCHINE): g2-b67 VERLIERT gegen g2-b28.**
+    Auswertung `tools/probes/towers_arena_block_summary.py t6 g2-b67` auf der Hauptmaschine, Artefakte
+    `evaluations/artifacts/towers_a1_t6_s{1,2}_*`. Margin je Partie B minus A, Grundmenge Arena-Partien, Einheit
+    Punkte, SE ueber Bloecke zu 5 Paaren:
+
+    | Seed | n | Margin | SE | z | Punkte A : B |
+    | --- | --- | --- | --- | --- | --- |
+    | 1 | 200 Paare, 40 Bloecke | -2,03 | 0,90 | -2,26 | 57,39 : 55,36 |
+    | 2 | 200 Paare, 40 Bloecke | -1,00 | 0,87 | -1,16 | 57,01 : 56,00 |
+    | gepoolt | 80 Bloecke | **-1,52** | 0,62 | **-2,44** | |
+
+    - **Gueltigkeit der fremden Maschine:** Gleichheitspruefung GLEICH, n 20 Partien (10 Paare von t3 Seed 1), nativ,
+      14 Threads (`arena_load_bytecheck_second_machine.json`, `verdict`, `first_difference` None). Specs von
+      g2-b67sN bytegleich zu g2-b28sN (SHA256 9795128a..., beide Seeds, hier nachgerechnet).
+    - **Stand und A1:** g2-b65 der Zweitmaschine, gewaehlte Epoche 2 bei beiden Seeds (Angabe der
+      Verbindungssitzung aus `evaluations/artifacts/second_machine/towers_val_eval_g2-b65s{1,2}.json`, vom
+      Koordinator NICHT nachgelesen). Das auf der Hauptmaschine parallel trainierte g2-b65 ist ein ZWEITER Lauf
+      desselben Arms und nicht die Quelle von g2-b67.
+    - **Je Runde (Netto, B minus A):** Seed 1 R1 -0,04, R2 -0,00, R3 -0,32, R4 -0,21, R5 -0,90 (z -2,10); Seed 2
+      R1 -0,16, R2 -0,25, R3 -0,95 (z -2,32), R4 -0,04, R5 +0,80 (z +1,69). Kein Rundenmuster ueber beide Seeds.
+    - **Standard-Kennzahlen (Seed 1 / Seed 2, B minus A bzw. A : B):** vertikale Punkte -1,82 (z -4,11) / -1,09
+      (z -2,24); Spezialpunkte -0,70 (z -3,32) / -0,39 (z -1,62); horizontale Punkte -0,72 / +0,28; Strafleiste
+      -0,02 / +0,66; volle Spalten 1,02 : 0,85 / 1,07 : 0,86; Spalten >= 4 2,42 : 2,26 / 2,37 : 2,30; maximale
+      Spaltenhoehe 5,70 : 5,61 / 5,73 : 5,59; Zeilenfuellung 18,29 : 17,86 / 18,03 : 18,04; belegte Spezialfelder
+      1,50 : 1,23 / 1,43 : 1,34; Strafleiste gesamt 9,10 : 9,08 / 8,52 : 9,17; Plattenpunkte A minus B +0,56
+      [-0,25; 1,37] / +0,40 [-0,34; 1,14]. Der Rueckstand liegt in beiden Seeds bei vertikalen Punkten und
+      Spezialfeldern, wie bei g2-b41 und den Aesten auf 128 kalt.
+    - **K8a (vor der Arena gemessen, n 500 Stellungen je Seed, 100 je Runde, Einheit Anteil verschiedener Zuege,
+      `value_move_divergence_t6_s{1,2}.json`):** A gegen B gesamt 0,514 / 0,500, A gegen A (zweiter Such-Seed)
+      0,200 / 0,168; je Runde A gegen B Seed 1 0,43 0,61 0,58 0,45 0,50, Seed 2 0,48 0,62 0,51 0,40 0,49. Zum
+      Vergleich t5 (gleiche Basis auf beiden Seiten): 0,166 / 0,126. Die Abweichung ist bei verschiedener Basis
+      rund dreimal so gross; eine Richtung liefert K8a nicht.
+    - **Ungepaarte Differenz zu g2-b41 (5e-05 auf der Urform, -2,00, z -2,55):** +0,48 Punkte. HERLEITUNG, nicht
+      gemessen: SE von g2-b41 aus Margin durch z rund 0,78, Differenz-SE rund 1,00, z rund +0,5. Die kleine
+      Lernrate hebt den Rueckstand der Urform nicht nachweisbar.
+    - **Laufzeit:** Arena 3.177,8 s / 3.215,8 s (7,94 / 8,04 s je Partie), 14 Threads, Zweitmaschine; K8a 716,8 /
+      717,9 s, 14 Threads (das Artefakt traegt `gebremst` true bei Nebenlast "keine", ungeklaert); A1 512,3 /
+      516,3 s, 16 Threads.
+    - **Offen:** `sources.json` von g2-b67 sagt laut Verbindungssitzung "native Inferenz nicht anwendbar",
+      waehrend Paritaet und Arena nativ liefen (ungeklaert, nicht nachgelesen).
+  - **STUFENWAHL fuer g2-b68 (2026-12-07, nach der Regel oben, VOR A1 und Arena): Stufe a.** Bester Stand je
+    Seed, zeilengewichteter Brier R3-R5, n 178.308 Val-Zeilen, Tessa-Val-Satz
+    (`towers_val_eval_g2-b44{a,b}s{1,2}.json`, abgelesen mit `tools/chains/entity_g2_b65_remote_pick.py --run`):
+    g2-b44a Seed 1 Epoche 2 0,16327, Seed 2 Epoche 1 0,16379, Mittel 0,16353; g2-b44b Seed 1 Epoche 2 0,16448,
+    Seed 2 Epoche 2 0,16491, Mittel 0,16470. Abstand 0,00117, knapp ueber der Schwelle 0,001, also entscheidet
+    der Brier. `policy_val_loss` an denselben Staenden: a 1,3232 / 1,2855, b 1,2759 / 1,2744 (b besser; nach der
+    Regel nicht entscheidend). A1-Quellen: `g2-b44as1_ep2`, `g2-b44as2_ep1`. A1, K8a und t7 wuerden auf der
+    Zweitmaschine laufen (`tools/chains/entity_g2_b68_remote.md`). 
+  - **OFFLINE-LESUNG g2-b44 gegen g2-b65 (2026-12-07, Hauptmaschine, je am besten Stand; PUNKTWERTE, kein
+    Bootstrap-KI gerechnet).** Grundmenge 178.308 Val-Zeilen R3-R5 des Tessa-Val-Satzes, Einheit Brier bzw.
+    `policy_val_loss` (`towers_val_eval_g2-b65s{1,2}.json`, g2-b44 wie oben), Seed 1 / Seed 2:
+
+    | Lauf | bester Stand | Brier R3-R5 | minus g2-b65 | `policy_val_loss` | minus g2-b65 |
+    | --- | --- | --- | --- | --- | --- |
+    | g2-b65 (Basis eingefroren) | ep2 / ep2 | 0,16480 / 0,16534 | | 1,2696 / 1,2678 | |
+    | g2-b44a (Basis offen, 0,1-fach) | ep2 / ep1 | 0,16327 / 0,16379 | -0,00153 / -0,00155 | 1,3232 / 1,2855 | +0,0536 / +0,0177 |
+    | g2-b44b (Basis offen, 0,01-fach) | ep2 / ep2 | 0,16448 / 0,16491 | -0,00032 / -0,00043 | 1,2759 / 1,2744 | +0,0063 / +0,0066 |
+
+    Lesart: die offene Basis macht den Wert in R3-R5 um rund 0,0015 (a) bzw. 0,0004 (b) besser und die Policy in
+    beiden Stufen und beiden Seeds schlechter, bei Stufe a deutlich. Das ist der Fall, den par.5c als "traegt
+    nicht" liest; nach dem Nutzer-Entscheid oben haelt das t7 nicht auf. Kein Stand erreicht den Bezug g2-b25sN
+    Epoche 2 (0,16076 / 0,16179). **Nebenlesung Minimum:** das Brier-Minimum von g2-b65 liegt in beiden Seeds in
+    Epoche 2, nicht in Epoche 1 (Epoche 1 0,16601 / 0,16539). **Maschinenvergleich:** g2-b65 der Zweitmaschine
+    hat am selben Stand 0,16479 / 0,16530 (Angabe der Verbindungssitzung), hier 0,16480 / 0,16534; die beiden
+    Laeufe desselben Arms liegen 0,00001 bis 0,00004 auseinander.
+  - **ERGEBNIS t7 (2026-12-08, gerechnet auf der ZWEITMASCHINE): g2-b68 gegen g2-b28 OFFEN, Vorzeichen positiv.**
+    Auswertung `tools/probes/towers_arena_block_summary.py t7 g2-b68` auf der Hauptmaschine, Artefakte
+    `evaluations/artifacts/towers_a1_t7_s{1,2}_*`, Bericht der Zweitmaschine
+    `tools/chains/entity_g2_b68_report.md`. Margin je Partie B minus A, Grundmenge Arena-Partien, Einheit Punkte,
+    SE ueber Bloecke zu 5 Paaren:
+
+    | Seed | n | Margin | SE | z | Punkte A : B |
+    | --- | --- | --- | --- | --- | --- |
+    | 1 | 200 Paare, 40 Bloecke | +0,66 | 0,87 | +0,75 | 56,97 : 57,63 |
+    | 2 | 200 Paare, 40 Bloecke | +1,09 | 1,16 | +0,94 | 56,23 : 57,32 |
+    | gepoolt | 80 Bloecke | **+0,87** | 0,72 | **+1,21** | |
+
+    - **Lesung:** die Schwelle z >= 2 ist nicht erreicht, g2-b68 TRAEGT nicht nachweisbar; es ist aber der erste
+      Tuerme-Stand der Reihe, der gegen g2-b28 nicht verliert (gepoolt bisher: g2-b41 -2,00, g2-b55 -3,31,
+      g2-b57 -4,97, g2-b53 -5,67, g2-b54 -6,95, g2-b67 -1,52; Zahlen aus dem Kopf dieser Datei). **Offene Basis im Spiel (HERLEITUNG, ungepaart):** t7 minus t6 = +0,87 - (-1,52) =
+      +2,39 Punkte; mit den zwei gepoolten SE (0,72 und 0,62) als unabhaengig gerechnet SE 0,95, z rund 2,5.
+      Beide Arenen liefen auf derselben Maschine gegen denselben Gegner mit denselben Seeds, ein direktes Duell
+      g2-b68 gegen g2-b67 gibt es nicht. Die Offline-Lesung oben (Wert leicht besser, Policy schlechter) hat das
+      Spielergebnis NICHT vorhergesagt: die Sorge "Policy schlechter, traegt nicht" (par.10, Zusatz zur
+      Entscheidungsmetrik von g2-b44) ist im Spiel nicht eingetreten.
+    - **Stand und A1:** Quellen `g2-b44as1_ep2` und `g2-b44as2_ep1` (Feld `checkpoint` der Artefakte
+      `round_block_posttrain_g2-b68s{1,2}.json`, Angabe der Verbindungssitzung); Paritaet bestanden, nativ in
+      Ordnung, Wert-Fusion 512 (`towers_parity_g2-b68s{1,2}_leafeu.json`, hier nachgelesen); Specs g2-b68sN
+      bytegleich g2-b28sN (Angabe der Verbindungssitzung). Fruehstopp je Block (Brier Block minus Haupt,
+      Val-Pruefhaelfte, n 28.520 bis 33.715 Zeilen je Runde): signifikant nur R1, beide Seeds (-0,00141 und
+      -0,00129); Angabe der Verbindungssitzung, nicht nachgelesen.
+    - **Je Runde (Netto, B minus A):** Seed 1 R1 -0,12, R2 -0,17, R3 -0,33, R4 +0,53, R5 +0,87 (z +1,43); Seed 2
+      R1 -0,26 (z -1,78), R2 +0,26, R3 +0,25, R4 +0,23, R5 +0,93 (z +1,77). R5 positiv in beiden Seeds, einzeln
+      nicht signifikant; R1 negativ in beiden Seeds.
+    - **Standard-Kennzahlen (Seed 1 / Seed 2, B minus A bzw. A : B):** horizontale Punkte -0,17 / +1,44 (z +3,34);
+      vertikale Punkte -0,42 / -0,07; Spezialpunkte -0,12 / -0,03; Strafleisten-Posten -0,22 / +0,42; volle Spalten
+      0,99 : 0,96 / 1,03 : 0,99; Spalten >= 4 2,31 : 2,32 / 2,31 : 2,37; Spalten >= 3 3,38 : 3,40 / 3,23 : 3,35;
+      maximale Spaltenhoehe 5,70 : 5,68 / 5,70 : 5,65; volle Zeilen 0,12 : 0,12 / 0,10 : 0,11; Zeilenfuellung
+      18,21 : 18,09 / 17,93 : 18,26; Spezialfelder belegt 1,50 : 1,36 / 1,40 : 1,38; Strafleiste gesamt
+      8,97 : 8,76 / 8,70 : 9,12; Plattenpunkte A minus B +0,12 [-0,59; +0,83] / +0,32 [-0,44; +1,07]. Der
+      Spalten-Rueckstand von t6 (volle Spalten 1,02 : 0,85) ist weg. Punkte je Kriterium: Artefakte `*_plate_points*`,
+      hier nicht einzeln gelesen.
+    - **K8a vorab (n 500 Stellungen je Seed, 100 je Runde, Einheit Anteil anderer Zug):** gesamt 0,532 / 0,476,
+      Rauschboden A gegen A 0,200 / 0,168 (Angabe der Verbindungssitzung; R1 am Artefakt nachgelesen: 0,54 gegen
+      0,27 und 0,43 gegen 0,16). Praktisch gleich t6 (0,514 / 0,500): K8a trennt die zwei Staende NICHT, die Arena
+      trennt sie um +2,39. Das ist ein weiterer Punkt fuer die Validierung der Kennzahl
+      (`PREREG_entity_value_metric_validation.md`).
+    - **Laufzeit:** Arena 3.174,5 / 3.270,0 s, 14 Threads, 7,94 / 8,17 s je Partie; K8a 731,9 / 711,8 s; exklusiv
+      laut Bericht. Das Feld `gebremst` der K8a-Artefakte von t6 und t7 ist FALSCH true: die Sonde setzt es auf
+      `bool(args.nebenlast)` (`tools/probes/value_tower_move_divergence.py:570`), jeder nicht leere Text ergibt
+      true, auch "keine". Ebenso veraltet: `tools/export_towers_onnx.py:239` traegt fest "native Inferenz nicht
+      anwendbar" in die `.sources.json`. Beides nicht korrigiert.
+  - **Reihenfolge und Last:** nach der Trainingskette (A1 und Training zugleich sprengen den Speicher). A1 fuer
+    g2-b67 beider Seeds, Arena t6, dann A1 fuer g2-b68, Arena t7. Immer nur EINE CPU-Arena zugleich; die
+    Kalibrierungs-Arena w7 (eigene Sitzung) reiht sich dazwischen ein. Kosten aus `docs/measured_runtimes.md` laut
+    Uebergabe-Notiz (nicht nachgeprueft): A1 792 s allein bis rund 2.700 s gebremst je Seed, Arena rund 68 bis
+    71 min je Seed. **Geaendert 2026-12-07:** beide Linien laufen auf der ZWEITMASCHINE statt hier (g2-b67 / t6
+    erledigt; g2-b68 / t7 angewiesen, `tools/chains/entity_g2_b68_remote.md`). Auf der Hauptmaschine werden A1 zu
+    g2-b67 / g2-b68 und t6 / t7 NICHT gestartet, damit keine Kennung zweimal gerechnet wird.
+
 - **ERGEBNIS g2-b54 (2026-12-07, Koordinator): die kleine Lernrate VERLIERT gegen g2-b28 am deutlichsten.**
   g2-b42asN am besten Stand (128 kalt, Wert-Turm 1,5e-05) plus A1 (freie Bloecke, hartes Ziel, Block-Lernrate
   5e-05), Arena t4, @400, 200 Paare je Seed, Blockgroesse 5, nativ; Auswertung
@@ -1502,11 +1723,56 @@ Alle bis hierher registrierten Wert-Aeste sind mit Lernrate 5e-05 gemessen, kein
 ## par.11 Ort der Hilfskoepfe `points` und `opp_points`: ausgelagert (2026-12-06)
 
 Die Arme g2-b39 / g2-b58 / g2-b12 (nach A1: g2-b59, g2-b60, g2-b61), ihre Paarungen, die Entscheidungsmetrik und
-die offenen Festlegungen stehen seit dem 2026-12-06 in `PREREG_entity_tower_aux_heads.md` (Nutzer-Auftrag:
-eigene Prereg). Die Vorgeschichte (erste Fassung von g2-b12 und g2-b39, Bau, Kendall, g2-b40) bleibt in par.5b.
+die offenen Festlegungen stehen seit dem 2026-12-06 in `PREREG_entity_aux_heads.md` (bis 2026-12-08
+`PREREG_entity_tower_aux_heads.md`; Nutzer-Auftrag: eigene Prereg). Die Vorgeschichte (erste Fassung von g2-b12 und g2-b39, Bau, Kendall, g2-b40) bleibt in par.5b.
 
 ## par.12 Rundenbloecke lernen das Rundenergebnis: ausgelagert (2026-12-06)
 
 Der Arm g2-b62, die vierte Zielquelle `d` und die Empfehlung zur Naht stehen seit dem 2026-12-06 in
 `PREREG_entity_round_result_heads.md` (Nutzer-Auftrag: eigene Prereg). Hier bleibt nur der Verweis; g2-b49
 (Form-Ziel des Hauptkopfs, Quellen `a` bis `c`) bleibt in par.5d.
+
+## par.13 ZURUECKSTELLUNG aller Tuerme-Aeste (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08, nach dem Kosten-Nutzen-Bericht einer Subsitzung und den Ergebnissen t7, w7 / w8 und g2-b45:
+*"so wie ich es seh haben die tuerme ihren auftrag nicht erfuellt und es ist auch nicht absehbar dass sie ihn
+erfuellen koennen. wir haben noch immer keine ahnung wie wir den value kopf in den griff bekommen. und dann kostet
+der turm im self play exorbitant mehr"*, dann *"ich denk das nachtrainieren der rundenkoepfe ist ein guter weg (mit
+all den derivaten)"* und als Auftrag: *"stell alle zwei tuerme aeste zurueck"*.
+
+- **Zurueckgestellt (nicht gestrichen, nichts geloescht):** g2-b45 samt A1 als g2-b71 und Arena t8 (par.5c; die
+  Anweisung `tools/chains/entity_g2_b71_remote.md` ist ZURUECKGEZOGEN, Kennung g2-b71 und Tag t8 bleiben vergeben),
+  g2-b44 Stufe b und jede Wiederholung von g2-b68 / t7, g2-b46, g2-b49 (Form-Ziel des Hauptkopfs, alle Quellen),
+  g2-b63 / g2-b64 (lambda 1,0), g2-b56 (schon vorher), der g3-Ast "weiches Ziel plus parametrischer Kopf" in seiner
+  Tuerme-Fassung, und die Hilfskopf-Arme g2-b59 bis g2-b61 (`PREREG_entity_aux_heads.md`).
+- **Stand der Messungen, auf dem der Entscheid steht:** sechs Tuerme-Staende verlieren mit A1 gegen g2-b28
+  (par.10), g2-b68 mit offener Basis ist offen bei +0,87 (z +1,21, 80 Bloecke). Kosten: eine Arena-Partie mit einer
+  Tuerme-Seite ist 1,44- bis 1,49-mal so teuer wie mit zwei gemeinsamen Netzen (Angabe des Kosten-Nutzen-Berichts
+  aus `docs/measured_runtimes.md`, vom Koordinator nicht nachgerechnet); die Kosten im Self-Play sind NICHT
+  gemessen.
+- **Was weiterlaeuft, und wo:** die Derivate der Rundenbloecke (parametrischer Kopf, weiches Ziel, Lehrer-Ziel der
+  Folgerunde, vierte Zielquelle) am GEMEINSAMEN Netz, registriert in `PREREG_entity_round_result_heads.md` par.10.
+  Der Skalen-Befund aus w7 / w8 bleibt in `PREREG_entity_value_metric_validation.md`.
+- **g3 wird mit dem gemeinsamen Netz geplant** (Vorschlag des Koordinators: "die Tuerme als Architektur schliessen
+  und g3 mit dem Einzelnetz planen", dazu die Stauchungs-Arena am besten Stand von g2-b28 als naechste Messung;
+  Nutzer 2026-12-08: *"ja mach das"*). Der Wortlaut des Nutzers fuer die Aeste ist "zurueckstellen", nicht
+  "streichen"; so ist es hier eingetragen.
+- **Code und Werkzeuge der Tuerme bleiben im Baum** (Netz, Export, native Inferenz samt Wert-Block, Ketten). Eine
+  Wiederaufnahme braucht einen neuen Nutzer-Entscheid.
+
+## par.14 ABSCHLUSS (Nutzer 2026-12-08)
+
+Nutzer 2026-12-08: *"PREREG_entity_shared_base_towers damit sind wir durch denk ich."* Die Datei wechselt von OFFEN
+auf ENTSCHIEDEN; das Verdikt ist das von par.13: kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28, g3 wird mit
+dem gemeinsamen Netz geplant.
+
+- **Was damit NICHT beantwortet ist und offen bleibt, ohne dass hier noch etwas laeuft:** g2-b68 (offene Basis)
+  steht bei +0,87 (z +1,21, 80 Bloecke, t7), also weder Gewinn noch Verlust; g2-b45 ist trainiert, A1 (g2-b71) und
+  Arena t8 sind nie gefahren (par.5c); die Kosten der Tuerme im Self-Play sind nicht gemessen (par.13).
+- **Zurueckgestellte Aeste bleiben zurueckgestellt, nicht gestrichen** (Liste in par.13); eine Wiederaufnahme
+  braucht einen neuen Nutzer-Entscheid und dann eine neue Prereg, diese Datei wird nicht wieder geoeffnet.
+- **Die allgemeine Frage der Hilfskoepfe lebt weiter** (Nutzer 2026-12-08: *"die prereg
+  PREREG_entity_tower_aux_heads ist obsolet in der form, aber nicht als generelle frage"*; Datei seit 2026-12-08
+  umbenannt in `PREREG_entity_aux_heads.md`), ebenso die
+  Rundenkopf-Derivate (`PREREG_entity_round_result_heads.md`) und der Skalen-Befund
+  (`PREREG_entity_value_metric_validation.md`).

@@ -22,6 +22,7 @@ ZERO_SHA="0000000000000000000000000000000000000000"
 ENGINE_SRC_CHANGED=""
 FULL_TEST=""
 PRIVACY_HITS=""
+PY_TESTS=""
 # Logtext-Herabstufung (Nutzer-Wunsch 2026-08-11, siehe Schleife unten).
 # Code-Review 2026-09-26 #19: das Urteil wurde je Ref UEBERSCHRIEBEN (die
 # letzte Ref mit engine/src-Aenderung gewann). Jetzt zwei Sammler ueber ALLE
@@ -160,6 +161,14 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 "
     fi
 
+    # Python-Tests (tools/tests), seit 2026-12-08 hier statt im pre-commit (85 s). Nur wenn
+    # der Push Python-Code beruehrt oder die Basis unbekannt ist.
+    if [ -n "$FULL_CHECK" ]; then
+        PY_TESTS="yes"
+    elif [ -n "$(git diff --name-only "$RANGE" -- tools/ engine/py/ train.py config.py self_play.py 2>/dev/null < /dev/null)" ]; then
+        PY_TESTS="yes"
+    fi
+
     # Code-Review 2 (2026-10-02) Befund 7: `cargo test --release` kompiliert auch examples/, benches/
     # und tests/ und haengt an Cargo.toml/Cargo.lock -- Aenderungen NUR dort liefen bisher ungeprueft
     # durch (CLAUDE.md "Push scheitert am pre-push-Hook: examples/ und benches/"). Sie erzwingen den
@@ -221,6 +230,18 @@ if [ -n "$PRIVACY_HITS" ]; then
     echo "MOSAIC_BACKUP_DIR, MOSAIC_MODELS_DIR), oder bei Fehlalarm:" >&2
     echo "git push --no-verify" >&2
     exit 1
+fi
+
+if [ -n "$PY_TESTS" ]; then
+    PYTHON_BIN="python"
+    command -v python >/dev/null 2>&1 || PYTHON_BIN="python3"
+    echo "pre-push: Python im Push beruehrt -- tools/tests laeuft (rund 85 s)." >&2
+    "$PYTHON_BIN" -X utf8 -m unittest discover -s tools/tests -p "test_*.py" -q
+    if [ $? -ne 0 ]; then
+        echo "pre-push: Python-Tests (tools/tests) rot -- Push abgebrochen." >&2
+        echo "Ausweg: Fehler fixen, oder bei Fehlalarm: git push --no-verify" >&2
+        exit 1
+    fi
 fi
 
 if [ -z "$ENGINE_SRC_CHANGED" ]; then

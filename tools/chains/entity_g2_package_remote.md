@@ -2,7 +2,8 @@
 
 Auftrag der Hauptsitzung vom 2026-12-03 (Nutzer: *"mach das chip/tiling paket fertig fuer den zweitrechner"*). Arme und
 Regeln: `evaluations/PREREG_entity_g2_window.md` par.5b (Zeilen g2-b13, g2-b14, Absatz "Paket fuer die zweite
-Maschine" und Absatz "g2-b14 auf dem Teilfenster"). **S1 (g2-b16) ist NICHT Teil dieser Anweisung:** sein Python-Teil
+Maschine" und Absatz "g2-b14 auf dem Teilfenster"; seit 2026-12-08 stehen beide Absaetze in
+`evaluations/PREREG_entity_g2_input_package.md` par.1). **S1 (g2-b16) ist NICHT Teil dieser Anweisung:** sein Python-Teil
 hebt NUM_ACTIONS auf 451 und kommt erst nach den Trainings von b13, b14 und b29 (so aendert jeder Arm gegen g2-b01
 genau eine Sache); dafuer folgt eine eigene Anweisung.
 
