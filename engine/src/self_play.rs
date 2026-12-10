@@ -5849,6 +5849,70 @@ struct ExcursionBranch {
     /// `MOSAIC_EXCURSION_KL_WEIGHT=1`; landet als Record-Feld `branch_kl` am
     /// ersten Record des Ausflugs ([`stamp_branch_kl`]).
     branch_kl: Option<f64>,
+    /// K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): die
+    /// Abzweigstelle in der HAUPTPARTIE, fuer `excursion_branch` auf den
+    /// Ausflugs-Records. Einheiten wie [`DeviationSite`].
+    site: BranchSite,
+    /// Index des Hauptpartie-Records an der Abzweigstelle in der
+    /// UNGEFILTERTEN Record-Liste der Schleife (Ziel von
+    /// `excursion_branch_site`; Stempel in `unified_game_loop` vor einem
+    /// Seitenfilter).
+    record_index: usize,
+}
+
+/// Stelle eines Halbzugs in der Partie (K3, par.9). `move_number`: 1-basiert,
+/// nur echte Drafting-Entscheide, beide Spieler zusammen; `round_index`:
+/// Drafting-Entscheid innerhalb der Runde, 1-basiert, beide Spieler.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct BranchSite {
+    move_number: u64,
+    round: u32,
+    round_index: u64,
+}
+
+/// K3 (par.9): eine WIRKLICH gespielte Abweichung (Weg C oder die erzwungene
+/// des Ausflugs). `record_index` = Zahl der Records VOR dem abweichenden
+/// Entscheid, also der Index seines eigenen Records.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DeviationSite {
+    source: &'static str,
+    site: BranchSite,
+    player: usize,
+    record_index: usize,
+}
+
+/// Record-Feld `deviation` fuer den Record mit Index `i` (K3, par.9). `rel`:
+/// -1 vor dem abweichenden Entscheid, 0 sein Record, +1 danach.
+fn deviation_field(dev: &DeviationSite, i: usize) -> Value {
+    let rel: i64 = match i.cmp(&dev.record_index) {
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => 1,
+    };
+    json!({
+        "source": dev.source,
+        "move": dev.site.move_number,
+        "round": dev.site.round,
+        "index": dev.site.round_index,
+        "player": dev.player,
+        "rel": rel,
+    })
+}
+
+/// Record-Feld `excursion_branch` auf JEDEM Record einer Ausflugspartie (K3,
+/// par.9): die Abzweigstelle in der Hauptpartie.
+fn stamp_excursion_branch(steps: &mut [Value], main_game_id: &str, site: BranchSite) {
+    let v = json!({
+        "main_game_id": main_game_id,
+        "move": site.move_number,
+        "round": site.round,
+        "index": site.round_index,
+    });
+    for s in steps.iter_mut() {
+        if let Value::Object(m) = s {
+            m.insert("excursion_branch".into(), v.clone());
+        }
+    }
 }
 
 /// Gueltigkeitspruefung von `MOSAIC_EXCURSION_KL_WEIGHT`: `0` -> aus, `1` ->
@@ -7364,6 +7428,10 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // aktuelle Halbzug den bisherigen Kandidaten (siehe Modulkommentar vor
     // `EXCURSION_SEED_DISTINGUISHER`).
     let mut reservoir_weight_sum: f64 = 0.0;
+    // K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): die WIRKLICH
+    // gespielte Abweichung dieser Partie (hoechstens eine je Schleifenaufruf),
+    // `None` = keine, dann auch kein Record-Feld (Bestand bytegleich).
+    let mut deviation_site_rec: Option<DeviationSite> = None;
     // Grund eines vorzeitigen Abbruchs (Schrittlimit/Haenger-Alarm), `None`
     // bei regulaerem Ende. Landet im Summary-Ergebnis als `abort_reason`.
     let mut abort: Option<GameAbort> = None;
@@ -7507,9 +7575,10 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     // dieses Halbzugs -- Zaehler-Konvention je Pfad-Familie,
                     // siehe `seed_from_steps`-Doku.
                     let seed_ctr = if cfg.seed_from_steps { steps as u64 } else { move_number };
-                    let mut search_rng = StdRng::seed_from_u64(
-                        crate::net_mcts::derive_search_seed(cfg.game_seed, seed_ctr),
-                    );
+                    // K8 (`PREREG_entity_g3_window.md` par.7): derselbe Wert geht
+                    // als Record-Feld `search_seed` in den Drafting-Record.
+                    let search_seed = crate::net_mcts::derive_search_seed(cfg.game_seed, seed_ctr);
+                    let mut search_rng = StdRng::seed_from_u64(search_seed);
                     let valid_actions: Option<Vec<Value>> = if recording {
                         Some(actions.iter().map(|a| action_to_env_dict(&game.state, a)).collect())
                     } else {
@@ -7672,6 +7741,21 @@ fn unified_game_loop<R: Rng + ?Sized>(
                                             cell.set(true);
                                         }
                                     }
+                                    // K3 (par.9): der Record DIESES Entscheids
+                                    // wird gleich unten als naechster gepusht,
+                                    // sein Index ist also `records.len()`.
+                                    if recording {
+                                        deviation_site_rec = Some(DeviationSite {
+                                            source: if quelle == "ausflug" { "excursion" } else { "wegc" },
+                                            site: BranchSite {
+                                                move_number,
+                                                round: game.state.round_number,
+                                                round_index: round_move_index,
+                                            },
+                                            player,
+                                            record_index: records.len(),
+                                        });
+                                    }
                                     // Zuordnung als Log-Zeile, nicht als
                                     // Record-Feld -- derselbe Praezedenzfall
                                     // wie `[seed_position]`/`[asym_vorzug]`
@@ -7743,6 +7827,14 @@ fn unified_game_loop<R: Rng + ?Sized>(
                                     cell.set(Some(ExcursionBranch {
                                         state: game.state.clone(),
                                         branch_kl: if excursion_kl_mode { d.policy_kl } else { None },
+                                        site: BranchSite {
+                                            move_number,
+                                            round: game.state.round_number,
+                                            round_index: round_move_index,
+                                        },
+                                        // K3: Record dieses Halbzugs kommt als
+                                        // naechster (nur im Records-Modus).
+                                        record_index: records.len(),
                                     }));
                                 }
                             }
@@ -7959,6 +8051,9 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             moon_t.map(|v| json!(v)).unwrap_or(Value::Null),
                         );
                         m.insert("player".into(), json!(player));
+                        // K8 (g3 par.7): Seed des Such-RNG DIESES Entscheids
+                        // (`derive_search_seed(game_seed, Zaehler)`), reine Angabe.
+                        m.insert("search_seed".into(), json!(search_seed));
                         // Root-Q-Logging (v19-Vorbereitung): additiv, NUR bei
                         // echter Suche vorhanden -- Konsumenten tolerieren das
                         // Fehlen (siehe `net_drafting_policy`-Doku).
@@ -8341,10 +8436,28 @@ fn unified_game_loop<R: Rng + ?Sized>(
             // DAgger: jeder Record ohne Lehrer-Ziel (Tiling, Handregel- oder
             // gestreute Startsetzung, Vorzugs-Demonstration) traegt "student".
             let teacher_on = cfg.teacher.is_some();
+            // K3 (par.9): Abzweigstelle eines Ausflugs-Kandidaten. Die Zelle
+            // wird nur gelesen (take/set), `run_net_self_play` nimmt sie danach.
+            // Nur in der HAUPTPARTIE: die Ausflugs-Schleife zieht bei aktivem
+            // Knopf ebenfalls eine Reservoir-Stelle, die nie ausgespielt wird
+            // (gefunden an der Probe 2026-12-10, Feld stand auf `_x1`-Records).
+            let branch_record_index: Option<usize> = cfg.excursion_branch.filter(|_| !cfg.is_excursion).and_then(|cell| {
+                let b = cell.take();
+                let idx = b.as_ref().map(|b| b.record_index);
+                cell.set(b);
+                idx
+            });
             LoopOutput::Records(
                 records
                     .into_iter()
-                    .map(|mut m| {
+                    .enumerate()
+                    .map(|(i, mut m)| {
+                        if let Some(dev) = &deviation_site_rec {
+                            m.insert("deviation".into(), deviation_field(dev, i));
+                        }
+                        if branch_record_index == Some(i) {
+                            m.insert("excursion_branch_site".into(), json!(true));
+                        }
                         if teacher_on && !m.contains_key("label_source") {
                             m.insert("label_source".into(), json!("student"));
                         }
@@ -8369,6 +8482,9 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             player == side
                         });
                         m.insert("game_id".into(), json!(game_id));
+                        // K8 (g3 par.7): Partie-Seed dieses Schleifenaufrufs (im
+                        // Ausflug dessen eigener, abgeleiteter Seed), reine Angabe.
+                        m.insert("game_seed".into(), json!(cfg.game_seed));
                         m.insert("scores".into(), json!(scores));
                         m.insert("scores_unclamped".into(), json!(scores_unclamped));
                         m.insert("winner".into(), json!(winner));
@@ -11251,7 +11367,9 @@ pub fn run_net_self_play(
         // Fenster-Manifest zaehlt -- deshalb hier bewusst NICHT in
         // `games_counter` gezaehlt (der die Ziel-Partiezahl `n_games`
         // trackt), nur additiv in den flachen Record-Strom gefaltet.
-        if let Some(ExcursionBranch { state: mut branch_state, branch_kl }) = excursion_branch {
+        if let Some(ExcursionBranch { state: mut branch_state, branch_kl, site: branch_site, record_index: _ }) =
+            excursion_branch
+        {
             // Eigener, aus `partie_seed` abgeleiteter Ausflug-Seed
             // (Determinismus-Vorgabe) -- unabhaengig vom Hauptpartie-Strom,
             // reservierter Zaehler (siehe `EXCURSION_GAME_SEED_COUNTER`-Doku).
@@ -11340,6 +11458,8 @@ pub fn run_net_self_play(
                     // Abzweig-Record (erster Record des Ausflugs), NUR bei
                     // aktivem KL-Knopf (`branch_kl` sonst `None`, kein Feld).
                     stamp_branch_kl(&mut ex_steps, branch_kl);
+                    // K3 (par.9): Abzweigstelle der Hauptpartie auf jedem Record.
+                    stamp_excursion_branch(&mut ex_steps, &gid, branch_site);
                     crate::tie_mirror::stamp_tie_mirrored(&mut ex_steps, tie_p, tie_mirrored);
                     append_game_progress(&progress_file, &ex_steps);
                     steps.extend(ex_steps);
@@ -13986,10 +14106,13 @@ pub(crate) mod tests {
     /// sonst waere der Test flatterhaft statt scharf. Sie beeinflussen den
     /// gespielten Zug nicht (Praezedenz: derselbe Schnitt in
     /// `sync_only_repeatability_after_rng_split` weiter unten).
-    const NET_PARITY_EXCLUDED_FIELDS: [&str; 8] = [
+    const NET_PARITY_EXCLUDED_FIELDS: [&str; 10] = [
         // Reine Kopie des verdeckten Vor-Zustands, kein Verhalten. Gegenprobe
         // 2026-12-06: mit Ausschluss unveraenderter Fixture-Hash 4e79cd64bb914d90.
         "state_exact_fields",
+        // K8 (g3 par.7, 2026-12-10): Seeds als reine Angabe, kein Verhalten.
+        "game_seed",
+        "search_seed",
         "round_transition_value",
         "bootstrap_value",
         "root_win_p",
@@ -16234,6 +16357,41 @@ pub(crate) mod tests {
 
         let mut empty: Vec<Value> = Vec::new();
         stamp_branch_kl(&mut empty, Some(1.0));
+        assert!(empty.is_empty());
+    }
+
+    /// K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): `rel` ist -1
+    /// vor dem abweichenden Record, 0 an ihm, +1 danach; die Stelle steht auf
+    /// jedem Record gleich.
+    #[test]
+    fn deviation_field_marks_before_at_and_after() {
+        let dev = DeviationSite {
+            source: "wegc",
+            site: BranchSite { move_number: 17, round: 2, round_index: 5 },
+            player: 1,
+            record_index: 3,
+        };
+        let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
+        assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);
+        let v = deviation_field(&dev, 0);
+        assert_eq!(v["source"], "wegc");
+        assert_eq!(v["move"], 17);
+        assert_eq!(v["round"], 2);
+        assert_eq!(v["index"], 5);
+        assert_eq!(v["player"], 1);
+    }
+
+    /// K3 (par.9): `excursion_branch` landet auf JEDEM Ausflugs-Record.
+    #[test]
+    fn stamp_excursion_branch_hits_every_record() {
+        let mut steps = vec![json!({"a": 1}), json!({"b": 2}), json!({"c": 3})];
+        let site = BranchSite { move_number: 9, round: 1, round_index: 9 };
+        stamp_excursion_branch(&mut steps, "g42", site);
+        for s in &steps {
+            assert_eq!(s["excursion_branch"], json!({"main_game_id": "g42", "move": 9, "round": 1, "index": 9}));
+        }
+        let mut empty: Vec<Value> = Vec::new();
+        stamp_excursion_branch(&mut empty, "g42", site);
         assert!(empty.is_empty());
     }
 

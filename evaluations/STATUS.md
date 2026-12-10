@@ -54,6 +54,13 @@ Erzeugerwahl bleibt Nutzer-Entscheid (Bericht Abschnitt 8).
 (5) **BEREIT fuer die zweite Maschine, nichts gelaufen** (Nutzer 2026-12-10): g2-b87 gegen `tessa_live`, zwei Seeds
 zu je 200 Paaren fester Laenge (dritter nur, wenn es nicht klar ist, Nutzer), DANACH der Fortschritts-Lauf g2-b87 gegen g1-b58 (Seed 1 und 2, Bauform g2-Fenster
 par.9), Auftrag `tools/chains/entity_g2_b87_tessa_remote.md`.
+(6) **Record-Felder K3 GEBAUT 2026-12-10** (Nutzer: *"Jetzt bauen, mit Ausflug"*): `deviation` (Abweichstelle von
+Weg C bzw. des Ausflugs, mit `rel` je Record), `excursion_branch` und `excursion_branch_site`; Belege
+`PREREG_entity_deviation_excursion_benefit.md` par.9 (Probepartien aus dem g2-Rezept, Anker-Drift GRUEN, Lib-Suite
+1.015 gruen). Wheel der Hauptmaschine neu (Zwischenstand, siehe unten); die zweite Maschine bleibt auf `f93cfbe4` und traegt die Felder
+NICHT. Dazu am selben Tag `game_seed` (jeder Record) und `search_seed` (Drafting-Records) fuer K8b (Nutzer: *"Ja, mit
+einbauen"*, g3 par.7). Installiert jetzt das Wheel sha256 `DC9CEB40...7073A0`. Pflicht vor der g3-Erzeugung: das
+Erzeuger-Wheel traegt alle Felder, Zaehlung am Probe-Chunk (g3 par.2 Nr. 3 und Nr. 5).
 Die folgenden Absaetze zu Stufe 2 und zur Reihenfolge drueben sind damit Verlauf, kein Stand.
 
 **ERGEBNIS STUFE 2 (2026-12-09, zweite Maschine, Standwahl nachgerechnet; `PREREG_entity_brier_minimum_teacher.md`
@@ -118,14 +125,15 @@ gleichnamigen Staende der zweiten Maschine geholt werden.
    (train.py entfernt den Resume-Stand am regulaeren Laufende).
 
 **Versuchsplan g3 (2026-12-10, `PREREG_entity_g3_window.md` par.12; nichts gebaut, nichts gelaufen):** ein Lauf ist
-eine Zelle mit 2 Seeds (Nutzer 2026-12-10, auch in `CLAUDE.md`). Plan T 2^3 (Fenster 26.000 / 52.000, Form-Ziel aus
-der Suche, Chip-Gedaechtnis; g3-b01 bis g3-b08, je s1 / s2, 16 Trainings; Arenen ungestaucht gegen g2-b87) und Plan
+eine Zelle mit 2 Seeds (Nutzer 2026-12-10, auch in `CLAUDE.md`). Plan T 2^(4-1) (Fenster 26.000 / 52.000, Form-Ziel aus
+der Suche, Chip-Gedaechtnis, Weight Decay 1e-4 (AdamW) als Arm gegen den Verfall des Werts, nicht gebaut; g3-b01 bis g3-b08, je s1 / s2, 16 Trainings; Arenen ungestaucht gegen g2-b87) und Plan
 S 2^(4-1) auf g2-b87 VOR der Erzeugung (Stauchung, Einpass `single_pass_other_val`, Tree Reuse, Huellenprofil;
 sieben gespielte Laeufe). Der Wert-Kopf-Schwerpunkt liegt in Plan S. Der Vortest V0 (g2-b88 / g2-b89, saubere
 Partien) ist ZURUECKGEZOGEN: der Versatz haengt am zweiten Vorwaertspass, nicht am Rauschen
 (`PREREG_entity_leaf_value_calibration.md` par.8.2). **Erzeuger von g3 ist g2-b87 (Nutzer 2026-12-10, par.11 E), mit
-eigener Stauchung (par.9).** Sieben Nutzer-Entscheide offen (par.12.8), darunter Seed des Erzeugers, Fit-Basis seiner
-Stauchung (Einpass- statt Zwei-Pass-Partien) und der Vorbehalt "Lehrer ohne Chip-Block" beim Chip-Gedaechtnis.
+eigener Stauchung (par.9).** Chip-Gedaechtnis mit umgekehrter Beweislast: Standard ab g4, sofern es nicht verliert
+(die Suche kennt die Multimenge der verdeckten Chips ohnehin, `net_mcts.rs:3099-3122`). Sechs Nutzer-Entscheide offen
+(par.12.8), darunter Seed des Erzeugers und Fit-Basis seiner Stauchung (Einpass- statt Zwei-Pass-Partien).
 Erster Schritt: Fit-Partien von g2-b87 in beiden Pass-Einstellungen (par.12.9).
 
 **Preregs entflochten (2026-12-08):** die Stammdatei `PREREG_entity_g2_window.md` traegt nur noch das Fenster selbst;

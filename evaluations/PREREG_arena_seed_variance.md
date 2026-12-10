@@ -1,0 +1,87 @@
+<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). -->
+# Streuung zwischen Trainings-Seeds in den Entity-Arenen
+
+## par.0 Herkunft
+
+Sonde `tools/probes/arena_seed_variance.py`, gebaut von der zweiten Maschine (Bestandsaufnahme
+`tools/chains/entity_path_to_2000_report.md` Abschnitt 5b), am 2026-12-10 auf Nutzer-Anweisung von der Freigabe
+geholt und auf der Hauptmaschine gelaufen (Nutzer: *"lass sie parallel laufen"*, neben dem Self-Play der
+Kalibrierungs-Sitzung; Laufzeit 27,6 s Wanduhr, reine Auswertung). Registriert auf Nutzer-Anweisung
+(*"Ja, registrieren"*), NACH dem Lauf: dies ist eine Nachmessung an vorhandenen Artefakten, keine
+vorregistrierte Messung.
+
+**Was gemessen wird und was nicht:** die Zufallselemente des Spiels (Wertungsplatten, Ziehungen, Wuerfel) stecken
+im Blockrauschen, das jede Arena schon fuehrt (Block-SD im Mittel 6,01 Punkte je Partie). Hier geht es um etwas
+anderes: ob zwei Netze, die mit demselben Rezept und nur anderem Trainings-Seed entstanden sind, in der Arena
+systematisch verschieden abschneiden. Diese Streuung zwischen Seeds (tau^2) fehlt im Standardfehler, den
+`tools/probes/towers_arena_block_summary.py` rechnet: der poolt die Bloecke beider Seeds, als stammten sie aus
+EINEM Netz.
+
+## par.1 Methode (Sonde, gelesen)
+
+Je Arena mit beiden Seeds (Artefakte mit `per_pair_scores`, mindestens 200 Paare, Dateiname mit Seed 1 und 2):
+Margin B minus A je Partie auf Blockebene (5 Paare), je Seed Mittel und SE; d = Seed 1 minus Seed 2,
+SE_d = Wurzel aus SE1^2 + SE2^2, z_d = d / SE_d. Ohne Seed-Streuung ist z_d standardnormal, die Summe der z_d^2
+also chi^2 mit k Freiheitsgraden. Momentenschaetzung je Arena (d^2 - SE_d^2) / 2, gemittelt = tau^2.
+Seeds ueber 2 zaehlt die Sonde nicht (t18 fehlt). Grundmenge: Arenen; Einheit: Punkte Margin je Partie.
+
+## par.2 Ergebnis
+
+Ausgabe der Sonde, k = 26 Arenen (je Seed 40 Bloecke = 200 Paare): Summe z_d^2 = 46,3 (Erwartung 26), 3 von 26 mit
+|z_d| > 1,96 (w4 -4,08, t9 -2,39, t17 -2,21), tau^2 = 0,69 (tau 0,83 Punkte je Partie), mittlere Block-SD 6,01.
+
+Teilmengen, vom Koordinator aus der Tabelle der Sonde nachgerechnet (Skript im Scratchpad, nicht im Baum):
+
+| Teilmenge | k | Summe z_d^2 | tau^2 |
+|---|---|---|---|
+| alle | 26 | 46,4 | 0,695 |
+| ohne w4 | 25 | 29,7 | 0,072 |
+| nur `towers_a1_*` | 15 | 21,6 | 0,276 |
+| `towers_a1_*` gegen g2-b28 (Bauform der Programm-Arenen) | 14 | 21,3 | 0,342 |
+
+**Lesung (Koordinator):** die Ueberstreuung haengt fast ganz an EINER Arena, w4 (Wert-Tausch g2-b35 p2row ep1
+gegen g2-b38 ep2: Seed 1 -5,40, Seed 2 +0,48). Ohne sie liegt die Summe bei 29,7 gegen 25 erwartet, also im
+Rahmen. In der Bauform der Programm-Arenen (k = 14) ist sie 21,3 gegen 14 (Ueberschlag des Koordinators: chi^2 mit
+14 Freiheitsgraden hat SD 5,3, das sind rund 1,4 SD, nicht signifikant). Die Seed-Streuung ist damit klein, aber
+nicht sicher null; ihre Schaetzung haengt stark davon ab, welche Arenen man mittelt.
+
+**Einschraenkungen:** in 14 der 26 Arenen ist Seite A dasselbe g2-b28s1 bzw. g2-b28s2; die d sind darum nicht
+unabhaengig, und ein Teil davon kann am Seed von g2-b28 liegen statt am Arm. Die Momentenschaetzung kann negativ
+werden und hat bei k = 14 einen grossen Fehler (nicht gerechnet).
+
+## par.3 Verdikte seit t5 mit Seed-Anteil nachgerechnet
+
+SE = Wurzel aus SE_block^2 + tau^2 / S (S = Zahl der Seeds), Mittel unveraendert. Vom Koordinator an den
+Artefakten `towers_a1_<Tag>_s<N>_*fixed200.json` gerechnet; die Spalte SE_block reproduziert die registrierten
+Werte. Einheit Punkte je Partie, n = 80 Bloecke (t17 + t18: 120).
+
+| Arena | Arm | Mittel | z registriert | z bei tau^2 0,07 | z bei tau^2 0,34 | z bei tau^2 0,69 |
+|---|---|---|---|---|---|---|
+| t5 | A1 gegen ohne (g2-b53 / g2-b38) | +1,52 | **+2,28** traegt | +2,20 | +1,94 | +1,71 |
+| t6 | g2-b67 | -1,52 | **-2,44** verliert | -2,33 | -2,03 | -1,77 |
+| t7 | g2-b68 | +0,87 | +1,21 | +1,17 | +1,05 | +0,94 |
+| t9 | g2-b72 | -1,69 | **-2,41** verliert | -2,33 | -2,08 | -1,85 |
+| t10 | g2-b73 | +0,40 | +0,56 | +0,54 | +0,49 | +0,44 |
+| t11 | g2-b74 | -0,51 | -0,85 | -0,81 | -0,70 | -0,61 |
+| t12 | g2-b75 | -1,05 | -1,79 | -1,70 | -1,46 | -1,26 |
+| t13 | g2-b76 | -1,13 | **-2,11** verliert | -1,99 | -1,67 | -1,42 |
+| t15 | g2-b84 | -0,10 | -0,16 | -0,15 | -0,13 | -0,11 |
+| t16 | g2-b85 | +0,08 | +0,10 | +0,09 | +0,09 | +0,08 |
+| t17 | g2-b87 (2 Seeds) | +1,34 | **+2,39** traegt | +2,27 | +1,92 | +1,65 |
+| t17 + t18 | g2-b87 (3 Seeds) | +1,62 | **+3,34** traegt | +3,19 | **+2,74** | +2,37 |
+
+**Lesung:** ohne w4 (tau^2 0,07) bleiben alle registrierten Urteile bestehen, nur t13 rutscht auf -1,99. Mit dem
+Wert der eigenen Bauform (0,34) halten g2-b87 ueber drei Seeds (z 2,74), t6 und t9 knapp; t5 (A1 traegt), t13
+(g2-b76 verliert) und t17 allein fallen unter die Schwelle. Mit 0,69 haelt nur g2-b87 ueber drei Seeds. Die
+Entscheidung fuer g2-b87 als neue Blockform (`PREREG_entity_round_result_heads.md` par.12) steht in allen drei
+Lesungen; die Urteile zu t5 und t13 haengen davon ab, welchen Seed-Anteil man annimmt.
+
+## par.4 Offen (Nutzer-Entscheid)
+
+- Ob die Entscheidungsregel der Arenen (gepoolt ueber Bloecke, z >= 2 / <= -2) einen Seed-Anteil bekommt, und
+  welchen Wert (ein Tor zu aendern ist zu registrieren, bevor es wirkt). Bis dahin gelten die registrierten
+  Verdikte; diese Prereg haengt jedem betroffenen Urteil die Spalte "mit Seed-Anteil" an, sie ersetzt keines.
+- Planungsgroesse laut Sonde (mit tau^2 0,69): 2 Seeds x 40 Bloecke SE 0,89, 4 x 20 SE 0,79, 8 x 10 SE 0,73; bei
+  kleinerem tau^2 schrumpft der Vorteil vieler Seeds entsprechend (nicht nachgerechnet).
+- Die Sonde zaehlt Seed 3 nicht und schaetzt tau^2 ueber sehr verschiedene Arenen; eine Schaetzung nur ueber die
+  Bauform, mit Seite A je Seed als Block, waere die naechste Verfeinerung (nicht gebaut).

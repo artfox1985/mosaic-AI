@@ -523,10 +523,14 @@ Backslashes vor dem Schrägstrich (`[\/]`). Mit einem escapt er den
 Schrägstrich, trifft nur Vorwärtsschrägstriche und lässt jeden Windows-Pfad
 still stehen — dieser Fehler ist am 2026-08-17 zweimal passiert.
 
-## Subagenten: Opus, Aufwand mittel (Nutzer-Anweisung 2026-08-26)
+## Subagenten: Sonnet als Standard, Aufwand mittel (Nutzer-Anweisung 2026-12-10)
 
-- **Subagenten laufen mit Modell Opus bei mittlerem Aufwand** (`model: "opus"`,
-  Reasoning-Effort medium). Ersetzt die fruehere Sonnet-Vorgabe vom 2026-07-21.
+- **Sub- und Coding-Agenten laufen standardmaessig mit Modell Sonnet bei
+  mittlerem Aufwand** (`model: "sonnet"`, Reasoning-Effort medium), solange der
+  Nutzer nichts anderes angibt. Eine ausdrueckliche Angabe des Nutzers (z.B.
+  "nimm Opus dafuer") gilt fuer den genannten Auftrag und geht vor. Ersetzt die
+  Opus-Vorgabe vom 2026-08-26 (die ihrerseits die Sonnet-Vorgabe vom 2026-07-21
+  ersetzt hatte).
 - Die Arbeitsteilung bleibt unveraendert: der Koordinator plant, prueft und
   entscheidet; Ausfuehrung (Code-Kartierung, Doku-Entwuerfe, Beleg-Greps,
   Umbauten) geht wo immer moeglich an Subagenten.
@@ -547,6 +551,11 @@ still stehen — dieser Fehler ist am 2026-08-17 zweimal passiert.
   Einfrieren, daily-Snapshot mit restic-Beleg, obsolete Ketten-Skripte,
   tote Self-Plays/Bloecke/Monolithe, Modelle nur nach Ruecksprache,
   STATUS-Neufassung mit Auslagerung nach archive/history.md.
+- Lagebericht je Generation zum Ziel Elo 2000 (feste Marke, Nutzer 2026-12-09), nach den
+  Abnahme-Arenen und VOR dem Festlegen der naechsten Aeste: `/mosaic-generation-gap-report`
+  (Abstand zu Tessa, Zerlegung, Hebel nach Beleg, Versuchsplan mit hoechstens 16 Laeufen,
+  Mindestaufloesung IV, bis zu 8 Faktoren). **Ein Lauf ist eine ZELLE des Plans mit 2 Seeds** (Nutzer
+  2026-12-10: *"mit 8 läufen mein ich eigentlich 8x jeweils 2 seeds"*), nicht ein einzelnes Training.
 - Sitzungswechsel (Kontext fast voll, Nachtprogramm laeuft weiter):
   `/mosaic-handover`. Eine neue Sitzung ist ein Arbeitsauftrag-Chip im
   Projektordner, KEIN Subagent (Nutzer-Anweisung 2026-09-03); vorher STATUS

@@ -34,7 +34,13 @@ Grundnetz g2-b25s3, Bestandsform g2-b28s3, neue Form g2-b87s3, dann Arena g2-b28
    erwartet NICHT bytegleich: sie traegt die Korrektur aus `entity_g2_stage2_stage3_remote.md` Abschnitt 6a und
    wird nach Stufe 3 nicht mehr gebraucht; nach Nutzer-Freigabe in `entity_g2_stage3_a1.ps1.korrektur6a`
    umbenennen (nicht loeschen), dann erneut vorspulen. `tools/probes/round_block_probe.py` (ebenfalls aus 6a,
-   lokal geaendert) blockiert nicht, `be26f1cb` aendert sie nicht; sie bleibt lokal geaendert stehen. Die drei lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
+   lokal geaendert) blockiert nicht, `be26f1cb` aendert sie nicht; sie bleibt lokal geaendert stehen.
+   Geprueft am 2026-12-09 gegen den Klon dieser Maschine (Stand `01c7e0b5`): erwartete Blocker beim Vorspulen auf
+   `be26f1cb` sind genau `models/entity_g2_b07.recipe.json` und `tools/build_window_entity_g2_b07.py` (beide
+   bytegleich) sowie `entity_g2_stage3_a1.ps1` (siehe oben). NICHT auf einen spaeteren Commit vorspulen (etwa
+   `68a7bac3`): dessen Bereich aendert `evaluations/arena_trends.csv`, die hier lokal geaendert ist und abweicht;
+   das Vorspulen scheitert dann, und Zuruecksetzen oder Stashen ist ausgeschlossen. Der dritte Seed braucht aus
+   spaeteren Commits nichts. Die drei lokal geaenderten Dateien (`evaluations/arena_trends.csv`,
    `models/entity_g2_generation.recipe.json`, `tools/checkpoint_val_eval.py`) beruehrt der Bereich
    `0946d3cb..be26f1cb` nicht; sie bleiben stehen. Scheitert das Vorspulen: nichts zuruecksetzen, nichts stashen,
    anhalten, melden. Wheel bleibt `f93cfbe4`, NICHT neu bauen. Der Engine-Code im Bereich betrifft nur die

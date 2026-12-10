@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 geplant, Regeln vor dem Training (par.5-par.7). -->
+<!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 geplant, Regeln vor dem Training (par.5-par.7). Record-Felder der Abweichstelle (K3) und des Ausflugs gebaut 2026-12-10 (par.9). -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -190,7 +190,7 @@ par.6c, seit 2026-12-08 `PREREG_entity_dice_opening_class.md` par.2; Arena mit a
 | --- | --- | --- | --- |
 | K1 | Rate senken (KataGo 5 % statt 100 %) | die Verschiebung der Wertziele aus par.3 trifft nur noch einen Bruchteil der Partien | nur Rezept; mit den Klassen aus par.4 als Mischung nachstellbar, ohne neue Erzeugung |
 | K2 | Wertziele vor der Abweichstelle maskieren (beide Seiten) | die Verschiebung faellt weg, die Stellungen nach der Abweichung und alle Policy-Ziele bleiben | Trainings-Maske; braucht die Abweichstelle je Partie (Log-Zeilen oder Seed-Formel, par.3), am BESTAND pruefbar. Arm **g2-b05** |
-| K3 | Abweichstelle im Record vermerken | macht K2 und R1 ohne Log moeglich | Record-Feld, muss VOR der naechsten Erzeugung im Wheel sein (g3) |
+| K3 | Abweichstelle im Record vermerken | macht K2 und R1 ohne Log moeglich | Record-Feld, muss VOR der naechsten Erzeugung im Wheel sein (g3). **GEBAUT 2026-12-10**, par.9 |
 | K4 | Stelle waehlen statt wuerfeln: dort abweichen, wo Suche und Prior auseinanderliegen | Abweichungen landen, wo die Policy noch etwas zu lernen hat | Motor; der KL-Abzweig des Ausflugs (`excursion_kl_weight`) ist das Vorbild |
 | K5 | Anders abweichen: aus der Suchverteilung ziehen statt "bester von 6 Zufallskandidaten per Netzbewertung" | die Abweichung ist ein Zug, den die Suche selbst fuer moeglich haelt | Motor; entspricht Temperatur an EINER Stelle |
 | K6 | Mehr als eine Abweichung je Partie (KataGo haengt bei einem Viertel eine weitere an) | mehr Stellungen abseits der Hauptlinie je Partie | Motor; vergroessert die Verschiebung aus par.3 |
@@ -229,4 +229,50 @@ gemessen):
 4. Zaehlregel der Abweichstelle klaeren (par.3 Einschraenkung), dann g2-b05 (K2) registrieren.
 5. R1 und R2 bauen (par.7; Arena mit abweichender Seite ist ungeprueft), vor der Auswertung von g2-b02.
 6. Auswertung im g2-Training; danach Nutzer-Entscheid je Klasse: bleibt, aendert sich, faellt weg.
-7. Vor der Erzeugung von g3: K3 (Record-Feld der Abweichstelle) ins Wheel; K7 nur, wenn g2-b02 dafuer spricht.
+7. Vor der Erzeugung von g3: K3 (Record-Feld der Abweichstelle) ins Wheel (GEBAUT 2026-12-10, par.9; offen nur die
+   Zaehlung am Probe-Chunk der g3-Erzeugung); K7 nur, wenn g2-b02 dafuer spricht.
+
+## par.9 Bau K3 plus Abzweigstelle des Ausflugs (Nutzer 2026-12-10: *"Jetzt bauen, mit Ausflug"*)
+
+Bauform, VOR dem Bau eingetragen (Felder rein additiv; ohne Abweichung und ohne Ausflug keine neuen Felder, die
+Records bleiben bytegleich; kein Knopf, kein RNG-Zug):
+
+- **`deviation`** auf JEDEM Record einer Partie, in der eine Abweichung WIRKLICH gespielt wurde (Weg C in der
+  Hauptpartie oder die erzwungene Abweichung am ersten Halbzug eines Ausflugs): `{"source": "wegc" | "excursion",
+  "move", "round", "index", "player", "rel"}`. `move` = `move_number` der Schleife (1-basiert, zaehlt nur echte
+  Drafting-Entscheide, BEIDE Spieler zusammen); `index` = Drafting-Entscheid innerhalb der Runde (1-basiert, beide
+  Spieler, die Grundmenge von `DEVIATE_ROUND_MASS`). Im Ausflug zaehlen beide ab dem Ausflugs-Start neu (dort
+  immer `move` 1, `index` 1); die Lage in der Hauptpartie traegt `excursion_branch`. `player` = abweichende
+  Seite. `rel` je Record: -1 vor dem abweichenden Entscheid, 0 der Record DIESES Entscheids (Zustand vor dem
+  abweichenden Zug, Policy-Ziel = Suche), +1 danach. Grundmenge von `rel`: alle Records der Partie in Reihenfolge
+  der Erzeugung (Start-, Drafting-, Tiling-, Wuerfel-Records). Damit braucht K2 (Maske `rel` = -1) und R1
+  (`rel` = +1) weder Log-Zeilen noch Record-Reihenfolge.
+- **`excursion_branch`** auf jedem Record einer Ausflugspartie (`game_id` `<gid>_x1`): `{"main_game_id", "move",
+  "round", "index"}` der Abzweigstelle in der HAUPTPARTIE (Einheiten wie oben, gezaehlt in der Hauptpartie).
+- **`excursion_branch_site`** = true auf dem Record der Hauptpartie an der Abzweigstelle (Zustand "Stellung A").
+  Gesetzt, sobald das Reservoir die Stelle gezogen hat; ob der Ausflug danach behalten oder verworfen wurde
+  (Abweichung kam nicht zustande, Watchdog), zeigt nur das Vorhandensein von `<gid>_x1` im Korpus.
+- Pruefung (geaendert gegen den Plan): statt eines Rust-Tests auf einer ganzen Partie (der Weg-C-Knopf ist ein
+  prozessweit gecachter Umgebungswert, in der Testsuite nicht sauber setzbar) Unit-Tests der beiden reinen
+  Funktionen plus Probepartien aus dem echten g2-Rezept; Anker-Drift; Toleranz-Test des Korpus-Lesers.
+
+**GEBAUT 2026-12-10** (`engine/src/self_play.rs`: `DeviationSite`, `BranchSite`, `deviation_field`,
+`stamp_excursion_branch`; Stempel in `unified_game_loop` und im Ausflugs-Abschluss von `run_net_self_play`).
+Belege, alle auf dem Wheel nach dem Fix unten:
+- Probepartien `models/entity_g2_generation.recipe.json`, Erzeuger g1-b58, je 2 Partien, Seed 20279100, Ausgabe nur
+  in einen Scratch-Ordner (`MOSAIC_DATA_DIR`): `value-deviate` 2 von 2 Partien mit `deviation` auf allen Records
+  (195 und 210 Records; je 2 Records `rel` -1, genau einer 0, Rest +1; Stelle Runde 1, Index 1, Zug 1, wie die
+  `[deviate]`-Logzeile). `value-excursion`: beide Hauptpartien ohne `deviation`, je genau ein Record
+  `excursion_branch_site`; beide Ausfluege (153 und 187 Records) mit `excursion_branch` und `deviation` (source
+  excursion, `rel` 0 am ersten Record) auf jedem Record. Der markierte Hauptpartie-Record hat dieselben legalen
+  Zuege wie der erste Ausflugs-Record; der Zustand unterscheidet sich nur in Beutelreihenfolge, Chip- und
+  Kuppelvorrat und den Fabrik-Chips, also dem, was die Neumischung #14 (`excursion_reshuffle` im Rezept) mischt.
+- **Fix waehrend der Probe:** im ersten Wheel trugen auch die `_x1`-Records ein `excursion_branch_site`, weil die
+  Ausflugs-Schleife bei Knopf 1,0 selbst eine Reservoir-Stelle zieht, die nie ausgespielt wird. Seitdem nur in
+  der Hauptpartie gesetzt; Wiederholung: `_x1`-Records 0, Hauptpartien je 1.
+- Anker-Drift GRUEN auf beiden Wheels (1.763 Schritte Feld fuer Feld gleich;
+  `evaluations/artifacts/anchor_drift_live_wheel_20261210_deviation_fields.json` und `..._20261210b_...json`).
+  Rust-Lib-Suite 1.015 gruen (31 ignoriert), `cargo test --release --no-run` gruen,
+  `tools/tests/test_g2_record_fields_tolerated.py` mit den drei neuen Feldern gruen (Cache bytegleich mit und ohne).
+- Nicht gebaut: der Korpus-Leser wertet die Felder noch nicht aus (Maske K2, Auswahl R1); fuer den g2-Bestand
+  bleibt K2 auf Log-Zeilen angewiesen.

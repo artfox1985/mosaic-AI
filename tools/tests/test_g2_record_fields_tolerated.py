@@ -7,7 +7,11 @@ Die Engine schreibt seit 2026-12-01 additiv `tiling_choice` (Tiling-Records),
 Zustand `pending_stage` (offene Zwischenstufe, F3) und
 `hidden_bonus_chip_kinds` sowie je Spieler `spent_bonus_chips` (Teil e).
 Hinter `MOSAIC_RECORD_PLAYED_ACTION=1` (par.4c) zusaetzlich `played_action` und
-`teacher_action` an Drafting-Records.
+`teacher_action` an Drafting-Records. Seit 2026-12-10 (K3,
+`PREREG_entity_deviation_excursion_benefit.md` par.9) `deviation`, `excursion_branch` und
+`excursion_branch_site` in Partien mit Abweichung bzw. Ausflug.
+Seit 2026-12-10 (K8, `PREREG_entity_g3_window.md` par.7) `game_seed` auf jedem Record und
+`search_seed` an Drafting-Records.
 Der Korpus-Leser muss sie tolerieren, und der Cache muss Byte fuer Byte derselbe bleiben -- sonst
 waere ein g2-Korpus ein anderer Datensatz als derselbe Korpus ohne Felder.
 
@@ -39,7 +43,8 @@ import corpus_dataset  # noqa: E402
 from corpus_io import dump_records  # noqa: E402
 
 NEW_RECORD_FIELDS = ("tiling_choice", "root_win_p", "search_sims", "played_action", "teacher_action",
-                     "state_exact_fields")
+                     "state_exact_fields", "deviation", "excursion_branch", "excursion_branch_site",
+                     "game_seed", "search_seed")
 NEW_STATE_FIELDS = ("pending_stage", "hidden_bonus_chip_kinds")
 NEW_PLAYER_FIELDS = ("spent_bonus_chips",)
 FILE_NAME = "selfplay_g2fields_test_20261201_0000_g1.pkl"
@@ -65,6 +70,16 @@ def _augment(rec, i):
     if va:
         r["played_action"] = va[0]
         r["teacher_action"] = va[-1]
+    # K3 (PREREG_entity_deviation_excursion_benefit.md par.9): Abweichstelle und
+    # Abzweigstelle des Ausflugs, Bauform wie in der Engine.
+    r["deviation"] = {"source": "wegc", "move": 5, "round": 1, "index": 5, "player": 0,
+                      "rel": -1 if i < 3 else (0 if i == 3 else 1)}
+    r["excursion_branch"] = {"main_game_id": "g0", "move": 9, "round": 2, "index": 1}
+    if i == 4:
+        r["excursion_branch_site"] = True
+    # K8 (PREREG_entity_g3_window.md par.7): Seeds als reine Angabe, auch ueber 2^63.
+    r["game_seed"] = 11400714819343477585
+    r["search_seed"] = 18000000000000000000 + i
     st = dict(r["state"])
     st["pending_stage"] = {"dome_choice": None, "moon_order": None, "return_order": None}
     st.setdefault("hidden_bonus_chip_kinds", [1] * 10 + [0] * 5)

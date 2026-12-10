@@ -98,5 +98,5 @@ drei Listen `data/window_entity_g2_b07*.txt` und der Bericht. Kein weiterer Arm 
 
 Nachtrag 2026-12-08/09 (Nutzer: Reihenfolge Stufe 2/3, g2-b07, dann g2-b87s3; g2-b07 wurde vor den Rest von
 Stufe 3 gezogen): nach dem Bericht von g2-b07 zuerst `tools/chains/entity_g2_stage2_stage3_remote.md` Abschnitt 6a
-(Korrektur, A1 g2-b85s1, Arena t16 Seed 1) aus der Freigabe der Hauptmaschine lesen und abarbeiten, danach
+(Korrektur, vier A1 g2-b84sN / g2-b85sN, Arenen t15 und t16 mit beiden Seeds) aus der Freigabe der Hauptmaschine lesen und abarbeiten, danach
 `tools/chains/entity_g2_b87_seed3_remote.md`, beginnend mit dem Vorspulen auf `be26f1cb` (dort Abschnitt 2.1).

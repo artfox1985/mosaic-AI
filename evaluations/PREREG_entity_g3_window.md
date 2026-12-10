@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87 mit eigener Stauchung (par.11 E, par.9); Versuchsplan par.12, nichts gelaufen: Plan T 2^3 mal 2 Seeds (Fenster 26.000 / 52.000, Form-Ziel aus der Suche, Chip-Gedaechtnis), Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Stauchung, Einpass, Tree Reuse, Huellenprofil); offene Entscheide par.12.8; V0 (g2-b88 / g2-b89) zurueckgezogen (par.12.4); Fenster noch nicht entworfen, Pflichten vor der Erzeugung par.6, par.7; aus g2 offen par.11. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87 mit eigener Stauchung (par.11 E, par.9); Versuchsplan par.12, nichts gelaufen: Plan T 2^(4-1) mal 2 Seeds (Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay), Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Stauchung, Einpass, Tree Reuse, Huellenprofil); offene Entscheide par.12.8; V0 (g2-b88 / g2-b89) zurueckgezogen (par.12.4); Fenster noch nicht entworfen, Pflichten vor der Erzeugung par.6, par.7; aus g2 offen par.11. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -18,7 +18,8 @@ die Erzeugerwahl am Ende von g2 feststeht (Ablauf `/mosaic-generation-turnover`)
 |---|---|---|---|---|
 | 1 | Warum liegt das g2-Netz in Runde 3 ueber seinem eigenen Trainingsziel? | Haupt-Prereg, Pruefkanal (6), ERGEBNIS 2026-12-03 | gemessen, Ursache ungeprueft | erst Nachsehen an den Dosis-Armen, dann Ursachensuche |
 | 2 | Tiling in Runde 5 mit echten Endblaettern (Stufe SR5, bisher Arm g2-b50) | `PREREG_entity_net_tiling.md` par.4i-c | registriert, nicht gebaut, nicht gelaufen | Arm der g3 (Kennung bei der g3-Planung vergeben); Bauform und Leseregel bleiben par.4i-c |
-| 3 | Exakter Zustand und Zug-Seed je Record (fuer die Wert-Kennzahl K8 auf echten Partie-Stellungen) | `PREREG_entity_value_metric_validation.md` par.6 | Auftrag 2026-12-06, Bau siehe par.7 | Pflichtfeld VOR der g3-Erzeugung |
+| 3 | Exakter Zustand und Zug-Seed je Record (fuer die Wert-Kennzahl K8 auf echten Partie-Stellungen) | `PREREG_entity_value_metric_validation.md` par.6 | Auftrag 2026-12-06; gebaut 2026-12-06 (Zustand) und 2026-12-10 (Seeds), par.7 | Pflichtfeld VOR der g3-Erzeugung |
+| 5 | Abweichstelle (Weg C, K3) und Abzweigstelle des Ausflugs im Record | `PREREG_entity_deviation_excursion_benefit.md` par.7/par.9 | GEBAUT 2026-12-10 (`deviation`, `excursion_branch`, `excursion_branch_site`) | Pflicht VOR der g3-Erzeugung, sofern g3 Weg C oder den Ausflug behaelt: am Probe-Chunk zaehlen wie par.6/par.7 |
 | 4 | Warum stoeren sich zwei gleichzeitige Brett-Aufrufe der Arena mit nativer Inferenz? | `PREREG_arena_concurrent_board_calls.md` | Befund gemessen 2026-12-06, Ursache ungeprueft | eigene Prereg, fruehestens g3 (Nutzer 2026-12-06) |
 
 ### Nr. 1: R3-Versatz des g2-Netzes ueber sein Ziel
@@ -187,8 +188,19 @@ sowieso."*
   und Drafting-Records und traegt den exakten Zustand ohne das Log. Die Anker-Pruefung auf dem neuen Wheel ist
   GRUEN (1.763 Schritte Feld fuer Feld gleich, das Feld als additiv gemeldet;
   `evaluations/artifacts/anchor_drift_live_wheel_20261206.json`), `tools/tests/test_g2_record_fields_tolerated.py`
-  laeuft durch (2 Tests). Der Absatz "PLAN" oben ist damit ueberholt. NICHT gebaut ist der Seed der Suche des
-  Zugs als eigenes Feld; ob K8 ihn braucht, wird mit K8b entschieden.
+  laeuft durch (2 Tests). Der Absatz "PLAN" oben ist damit ueberholt.
+- **Seed-Felder GEBAUT 2026-12-10** (Nutzer: *"Ja, mit einbauen"*, auf den Hinweis, dass ein erst mit K8b gebautes
+  Feld allen g3-Records fehlen wuerde): `game_seed` auf JEDEM Record (Partie-Seed des Schleifenaufrufs, im Ausflug
+  dessen eigener abgeleiteter Seed) und `search_seed` an jedem Drafting-Record (der Seed des Such-RNG dieses
+  Entscheids, `derive_search_seed(game_seed, move_number)`, `engine/src/self_play.rs` im Drafting-Zweig von
+  `unified_game_loop`). Start- und Tiling-Records ziehen aus dem Partie-RNG; fuer sie gibt es keinen Einzel-Seed,
+  nur `game_seed` fuer ein Nachspielen der ganzen Partie. Beide Felder stehen auf der Ausschlussliste der
+  Netz-Paritaets-Fixture (reine Angabe). Belege: Rust-Lib-Suite 1.015 gruen, Anker-Drift GRUEN
+  (`evaluations/artifacts/anchor_drift_live_wheel_20261210c_seed_fields.json`), Toleranz-Test des Korpus-Lesers mit
+  beiden Feldern gruen; Probe `value-excursion` (2 Partien plus 2 Ausfluege, Seed 20279100): `game_seed` je Partie
+  einheitlich und gleich dem Seed der Logzeile, `search_seed` auf allen Such-Records (152/114/151/136), je Partie
+  paarweise verschieden. NICHT geprueft: dass ein Einzelentscheid mit `search_seed` und `state_exact_fields` den
+  gespielten Zug reproduziert (das ist der Bau von K8b).
 - **PFLICHT VOR DER g3-ERZEUGUNG** (wie par.6): das Wheel der Erzeugung traegt die Felder, und an einem Probe-Chunk
   werden sie im Record GEZAEHLT, bevor die Erzeugung laeuft.
 
@@ -607,30 +619,50 @@ der Budget-Regel; die Aufhebung selbst ist Nutzer-Entscheid (par.12.8 Nr. 1).
   im Spiel also nur ueber Runde 5, den Rumpf und den Lehrer (HERLEITUNG). Er bleibt in seiner Prereg, offline
   entscheidbar. Derselbe Vorbehalt gilt fuer Faktor C, der auf Nutzer-Auftrag im Plan steht (par.6).
 
-### par.12.3 Plan T: Trainingshebel (2^3 vollstaendig, 8 Laeufe zu je 2 Seeds = 16 Trainings)
+### par.12.3 Plan T: Trainingshebel (2^(4-1), Generator E = ACD, 8 Laeufe zu je 2 Seeds = 16 Trainings)
 
 **Zaehlung (Nutzer 2026-12-10: *"ich glaub wir müssen präzisieren mit 8 läufen mein ich eigentlich 8x jeweils 2
 seeds."*):** ein Lauf ist eine ZELLE des Plans mit 2 Seeds (so jetzt in `CLAUDE.md` und im Skill). Verlauf des
 Tages: der erste Entwurf fuehrte als dritten Faktor "saubere Partien" (gestrichen, par.12.4), die zweite Fassung
 war ein 2^2 mit zwei Seeds (nach dieser Zaehlung nur vier Laeufe). Dritter Faktor ist jetzt das Chip-Gedaechtnis
-(Nutzer 2026-12-10: *"das wäre der kandidat und soweit ich weiß liefert der erzeuger die daten"*).
+(Nutzer 2026-12-10: *"das wäre der kandidat und soweit ich weiß liefert der erzeuger die daten"*), vierter
+Faktor Weight Decay als Trainingsarm gegen den Verfall des Werts (Nutzer 2026-12-10: *"an sich kannst weight
+decay als vierten faktor reinwerfen ja"*).
 
 | Faktor | Stufe aus | Stufe an | Was vorher gebaut sein muss |
 | --- | --- | --- | --- |
 | A Fenstergroesse | 26.000 Partien | 52.000 Partien (26.000 ist Teilmenge) | doppelte Erzeugung (par.4) |
 | C Form-Ziel des Hauptkopfs aus der Suche | Partie-Ende | Mischung mit der Glocke aus `root_margin_mean` / `root_margin_sq_mean` | Cache-Feld und Verlust (par.6); Mischgewicht vor dem Lauf |
 | D Chip-Gedaechtnis im Netzeingang | Eingang 890 | Eingang 920 (30 Chip-Werte, Bauform g2-b14) | gebaut (`PREREG_entity_g2_input_package.md` par.2); eigener Cache |
+| E Weight Decay im Rumpf-Training | 0 (Bestand: Adam ohne Weight Decay, `train.py:3269-3278`) | 1e-4, entkoppelt (AdamW), ganzes Netz, nur im Rumpf-Training (Rundenbloecke ohne) | NICHT gebaut: Rezept-Knopf in `train.py`; Stufe entschieden (par.12.8) |
 
-| Lauf | A | C | D | Trainings |
-| --- | --- | --- | --- | --- |
-| g3-b01 | 26.000 | aus | aus | s1, s2 |
-| g3-b02 | 52.000 | aus | aus | s1, s2 |
-| g3-b03 | 26.000 | an | aus | s1, s2 |
-| g3-b04 | 52.000 | an | aus | s1, s2 |
-| g3-b05 | 26.000 | aus | an | s1, s2 |
-| g3-b06 | 52.000 | aus | an | s1, s2 |
-| g3-b07 | 26.000 | an | an | s1, s2 |
-| g3-b08 | 52.000 | an | an | s1, s2 |
+| Lauf | A | C | D | E | Trainings |
+| --- | --- | --- | --- | --- | --- |
+| g3-b01 | 26.000 | aus | aus | aus | s1, s2 |
+| g3-b02 | 52.000 | aus | aus | an | s1, s2 |
+| g3-b03 | 26.000 | an | aus | an | s1, s2 |
+| g3-b04 | 52.000 | an | aus | aus | s1, s2 |
+| g3-b05 | 26.000 | aus | an | an | s1, s2 |
+| g3-b06 | 52.000 | aus | an | aus | s1, s2 |
+| g3-b07 | 26.000 | an | an | aus | s1, s2 |
+| g3-b08 | 52.000 | an | an | an | s1, s2 |
+
+- **Vermengung (Aufloesung IV):** Haupteffekte frei von Zweifach-Wechselwirkungen; AC mit DE, AD mit CE, AE mit
+  CD. Die inhaltlich erwartete Wechselwirkung A mal E (wirkt Weight Decay bei doppeltem Fenster schwaecher?)
+  liegt auf C mal D (Form-Ziel mal Chip-Gedaechtnis); dass diese klein ist, ist ANNAHME.
+- **Abweichung von par.4:** g3-b02 ist dort der schlichte Arm mit 52.000 Partien; hier traegt er Weight Decay.
+  Der reine Mengenvergleich ist der Haupteffekt A ueber alle acht Laeufe, nicht mehr g3-b02 gegen g3-b01.
+- **Faktor E, Anlass (gelesen 2026-12-10):** der Verfall ist Auswendiglernen auf Partie-Ebene (Train-Brier
+  faellt, Val-Brier steigt, 10 von 10 Laeufen; `PREREG_entity_g2_lambda_sweep.md` par.5). Nicht geholfen haben:
+  jede Partie seltener zeigen (g2-b31, ebd. par.7) und das Lehrer-Ziel ab dem Brier-Minimum (g2-b84 / g2-b85
+  gegen g2-b28 -0,10 und +0,08, `PREREG_entity_brier_minimum_teacher.md` par.11). Klassische Regularisierung ist
+  in der Entity-Linie nie gemessen: Adam ohne Weight Decay, Dropout im Python-Code ausserhalb der Tests ohne
+  Treffer (grep 2026-12-10). Gewichtsmittelung ist NICHT aufgenommen (v35-b08: gemittelter Stand schlechter als
+  der Brier-beste, `PREREG_v35_window.md` par.16a). Erwartung begrenzt: am Hauptkopf hat bisher kein Eingriff in
+  der Arena getragen (par.12.2).
+- **Faktor E, Lesepunkte:** neben der Arena die Epoche des Brier-Minimums und die Luecke Val minus Train je
+  Epoche (Verfahren des Train/Val-Brier-Tests); der Faktor wirkt auf den Verfall, wenn die Luecke kleiner
+  bleibt, und im Spiel nur, wenn der Haupteffekt z >= 2 erreicht.
 
 g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegriffen (`evaluations/`, `docs/`,
 `tools/`, `models/`), ohne Treffer.
@@ -644,11 +676,34 @@ g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegri
   Anwesenheit des Namens, keine Inhaltspruefung). Eine Erzeugung mit dem heutigen Wheel liefert sie also. In g2
   fehlten sie in den Tessa- und v34-Klassen, deshalb das Teilfenster (ebd.). Folge fuer das g3-Fenster: es darf
   nur Dateien mit den Feldern enthalten, der Record-Export bricht sonst ab (ebd., "g2-b14 auf dem Teilfenster").
-- **Faktor D, Vorbehalt, der in g3 NICHT wegfaellt:** als Grund des Scheiterns in g2 ist dort notiert, die Frage
+- **Faktor D, Vorbehalt:** als Grund des Scheiterns in g2 ist dort notiert, die Frage
   sei "auf Daten des Erzeugers g1-b58 (Lehrer ohne Chip-Block)" nicht beantwortbar (ebd., laut Bericht der
   zweiten Maschine). Auch g2-b87 hat keinen Chip-Block (Eingang 890, HERLEITUNG aus der Bauform auf
   `g2-b25sN_p_ep2`); seine Partien tragen die Felder, sein Spiel nutzt das Gedaechtnis aber nicht. Ob das die
-  Frage wieder unbeantwortbar macht, ist Nutzer-Entscheid vor dem Lauf (par.12.8 Nr. 7).
+  Frage wieder unbeantwortbar macht, ist Nutzer-Entscheid vor dem Lauf (par.12.8 Nr. 7). Lesart des Koordinators
+  (HERLEITUNG): der Wert-Kopf kann den Eingang auch aus diesen Partien nutzen (sein Ziel ist das echte Ende),
+  die Policy-Ziele enthalten kein gedaechtnisgestuetztes Spiel; Erwartung in g3 neutral bis leicht positiv, der
+  volle Test waere ein Erzeuger mit Chip-Eingang in g4. Der Vorbehalt erklaert nicht den VERLUST in g2 (gegen
+  den Zwilling waere ein nutzloser Eingang neutral); dessen Grund ist offen.
+- **Faktor D, BERICHTIGUNG der Lesart (Code gelesen 2026-12-10, Nutzer-Auftrag):** die Suche kennt die Multimenge
+  der verdeckten Chips. `determinize_hidden_information_for_body` (`engine/src/net_mcts.rs:3099-3122`) nimmt die
+  ECHTEN verdeckten Chips des Zustands (Vorrat plus nicht aufgedeckte Fabrik-Chips), mischt sie und verteilt sie
+  neu; aufgedeckte bleiben stehen. Aktiv (`DETERMINIZE_ROOT_HIDDEN_INFO` true, `:3056`), eine Welt je Suche
+  (`NUM_DETERMINIZATIONS` 1, `:3189`). Jeder Chip, den die Suche im Baum aufdeckt, stammt also aus dem wahren
+  Restbestand; genau dieselbe Menge zaehlt der Eingangsblock (`serialize.rs:516-528`, `chip_memory.rs` Kopf: "Eine
+  Determinisierung der Suche ... aendert die Multimenge nicht"). Folge: die Policy-Ziele JEDES Erzeugers enthalten
+  bereits Spiel mit Chip-Wissen, soweit die Suche bis zu einer Aufdeckung reicht (eine gezogene Welt, also
+  verrauscht); was fehlt, ist allein, dass das NETZ am Blatt und im Prior den Restbestand nicht sieht. Der
+  Vorbehalt "Lehrer ohne Chip-Block" ist damit schwaecher als oben geschrieben: ein Erzeuger mit Chip-Eingang ist
+  keine Voraussetzung. Zugleich begrenzt es den erwartbaren Gewinn (HERLEITUNG): der Eingang liefert dem Netz, was
+  die Suche schon hat.
+- **Faktor D, Einordnung des Nutzers (2026-12-10): *"naja, eigentlich gehört er hinein aus transparenz gründen.
+  die sachen sind halt bekannt."*** Der Block zeigt nur, was ein Spieler mit Gedaechtnis rechtmaessig weiss
+  (`chip_memory.rs` Kopf, Abschnitt "Sicht"); die Frage ist damit eine der Sicht, nicht nur der Staerke
+  (`CLAUDE.md`, "Symmetrische Defekte sieht keine Arena"). LESEREGEL, ENTSCHIEDEN (Nutzer auf den Vorschlag des
+  Koordinators: *"Ja, passt"*): Faktor D bleibt in g3 ein Faktor, weil die einzige Messung ein Verlust
+  ist (-2,07, z -2,63); er wird aber mit umgekehrter Beweislast gelesen: der Chip-Eingang wird Standard ab g4,
+  SOFERN sein Haupteffekt nicht verliert (z > -2); bei z <= -2 geht der Befund mit der Bauform an den Nutzer.
 - **Nicht aufgenommen: Rumpfstand Epoche 2 gegen 4** (Vorschlag des Koordinators vom selben Tag, auf Nachfrage
   des Nutzers zurueckgezogen): der Faktor haette den Verfall des Werts vermessen, nicht behoben; im besten Fall
   die Groessenordnung von g2-b30 (+1,31 mit zwei Netzen). Der Rumpfstand bleibt eine Festlegung (par.12.8 Nr. 2).
@@ -736,10 +791,11 @@ g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegri
 - **Messgroesse je Lauf:** gepoolte Margin Seite B minus Seite A, Punkte je Partie, 80 Bloecke, Fehler auf
   Block-Ebene.
 - **Haupteffekt:** Mittel der vier Laeufe mit Stufe "an" minus Mittel der vier mit "aus". TRAEGT bei z >= 2,
-  VERLIERT bei z <= -2, sonst kein Effekt nachgewiesen (kein Gleichheitsbeleg).
+  VERLIERT bei z <= -2, sonst kein Effekt nachgewiesen (kein Gleichheitsbeleg). Ausnahme Faktor D von Plan T:
+  umgekehrte Beweislast (par.12.3).
 - **Fehler in Plan T:** SE aus den Block-SE der acht Arenen PLUS der Seed-Streuung zwischen den zwei Laeufen
-  jeder Zelle (acht Freiheitsgrade); daneben berichtet mit tau^2 0,34 aus `PREREG_arena_seed_variance.md`. Alle
-  Zweifach-Wechselwirkungen und die Dreifach-Wechselwirkung sind frei schaetzbar, gleiche Schwelle.
+  jeder Zelle (acht Freiheitsgrade); daneben berichtet mit tau^2 0,34 aus `PREREG_arena_seed_variance.md`. Zweifach-
+  Wechselwirkungen nur in den vermengten Paaren (par.12.3).
 - **Fehler in Plan S:** SE aus den Block-SE (selbes Netz je Seed); Wechselwirkungen nur in den vermengten Paaren
   (par.12.5).
 - **Pflicht je Lauf:** Lesung je Runde und die sechs Standard-Kennzahlen je Seite; in Plan S dazu die Laufzeit
@@ -784,12 +840,13 @@ g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegri
 5. Val-Satz fuer den Fruehstopp der Bloecke in g3 (bisher die Pruefhaelfte des Tessa-Val-Satzes; mit g3 wandert
    Tessa aus dem Fenster, par.10).
 6. Mischgewicht von Faktor C (par.6: "vor dem Lauf festgelegt").
-7. Faktor D: gilt der Vorbehalt "Lehrer ohne Chip-Block" auch fuer den Erzeuger g2-b87, und laeuft der Faktor
-   trotzdem in g3 (par.12.3)?
 
 ENTSCHIEDEN am 2026-12-10 (Nutzer: *"Ja, umbauen"*): V0 zurueckgezogen, Faktor D gestrichen, Einpass als Faktor
-B von Plan S, Plan T zuerst als 2^2 mit zwei Trainings-Seeds, nach der Praezisierung des Budgets als 2^3 mit
-Chip-Gedaechtnis als drittem Faktor (par.12.3). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
+B von Plan S, Plan T zuerst als 2^2 mit zwei Trainings-Seeds, nach der Praezisierung des Budgets als 2^(4-1)
+mit Chip-Gedaechtnis und Weight Decay (par.12.3). Stufe von Faktor E (Nutzer auf den Vorschlag des Koordinators:
+*"1e-4 passt"*): 1e-4 entkoppelt (AdamW) auf dem ganzen Netz, nur im Rumpf-Training, ohne Vortest; der Wert ist
+ueblich und hier NICHT gemessen. Faktor D (Chip-Gedaechtnis) mit umgekehrter Beweislast, Standard ab g4,
+sofern der Haupteffekt nicht verliert (par.12.3). Ausgenommen bleibt die Gruppe der Verlustgewichte (`train.py:3273`, Bestand). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
 Plan S laeuft auf g2-b87 vor der Erzeugung, die Arenen von Plan T laufen ungestaucht.
 
 ### par.12.9 Reihenfolge (PLAN)

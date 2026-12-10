@@ -168,6 +168,8 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
      `net_arena_choice_state_json` (lib.rs:1643, verlangt die exakten Felder) ist auf Val-Records nicht nutzbar; der
      Stapel-Einstieg mischt die verdeckten Bestaende aus dem Seed neu (`json_to_state`). Fuer K8a reicht das, weil
      beide Tuerme dieselbe Rekonstruktion mit demselben Seed sehen; es ist aber nicht die Stellung der Partie.
+     NACHTRAG 2026-12-10: gilt fuer den Bestand. Neue Records tragen `state_exact_fields` (seit 2026-12-06) sowie
+     `game_seed` und `search_seed` (seit 2026-12-10), `PREREG_entity_g3_window.md` par.7; die g2-Korpora noch nicht.
   3. Kosten von K8b: nicht gemessen. Ein Ausspiel-Einstieg ab gespeicherter Stellung mit gesetztem ersten Zug ist
      nicht gesucht worden; das ist der eigentliche Bauaufwand von K8b.
 

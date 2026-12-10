@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Bremst ein Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Stufe 1 g2-b81, Stufe 2 g2-b82/g2-b83, Stufe 3 A1 g2-b84/g2-b85, Arenen t15/t16 gegen g2-b28) den Verfall des Werts, waehrend die Policy weiterlernt? | Beleg: Stufe 1 gewaehlt: g2-b81 Seed 1 Epoche 2, Seed 2 Epoche 3 (par.6); g2-b86 (kleine Lernrate) NICHT BESSER, Seed 1 0,18157 gegen 0,18112 (par.7); Stufe 2 (Verlust ueber die ganze Lehrer-Verteilung, par.8) nach 4 Epochen von g2-b82s1 gestoppt, kein Ergebnis; Stufe 2, Stufe 3 und Arenen t15/t16 fuer die zweite Maschine vorbereitet, nichts gelaufen (par.9). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Bremst ein Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Stufe 1 g2-b81, Stufe 2 g2-b82/g2-b83, Stufe 3 A1 g2-b84/g2-b85, Arenen t15/t16 gegen g2-b28) den Verfall des Werts, waehrend die Policy weiterlernt? | Beleg: Kein Arm traegt gegen g2-b28: Arena t15 (g2-b84, mu 0,0) -0,10 Punkte (z -0,16), t16 (g2-b85, mu 0,5) +0,08 (z 0,10), je 80 Bloecke (par.11). Die Offline-Schranke der Standwahl hob der Nutzer auf (par.10). Linie GESCHLOSSEN (Nutzer 2026-12-10); Stauchung an diesen Netzen entfaellt. -->
 # Vorregistrierung: Lehrer-Ziel am Wert-Hauptkopf ab dem Brier-Minimum (Entity-Linie, Arme g2-b81 bis g2-b86)
 
 Ausgelagert am 2026-12-08 aus `PREREG_entity_g2_window.md` par.5b (Absatz "g2-b81 bis g2-b85" samt g2-b86, Bau,
@@ -314,3 +314,101 @@ Abgeleitet nur aus dem Text oben (Stand 2026-12-08):
   nicht entschieden.
 - **UNGEPRUEFT laut Text:** Bitgleichheit der Wiederholung von g2-b25 (par.3), ob der frisch startende Optimierer in
   Stufe 2 eine Rolle spielt (par.5), Wirkung des Lernraten-Sprungs nach g2-b86 (par.7).
+
+## par.10 Ergebnis Stufe 2 und Standwahl fuer Stufe 3 (2026-12-09)
+
+Gelaufen auf der zweiten Maschine nach `tools/chains/entity_g2_stage2_stage3_remote.md`; Bericht
+`tools/chains/entity_g2_stage2_stage3_report.md` (hashgleich geholt von der Verbindungssitzung). Der Neustart von
+g2-b82s1_p war vorher nicht freigegeben und ist nachtraeglich hingenommen (par.9).
+
+- **Stufe 2, vier Laeufe (Angaben des Berichts, nicht nachgeprueft):** g2-b82s1_p und g2-b83s1_p je 6 Epochen ab
+  `g2-b81s1_p_ep2` (Cosine ab Epoche 3, Start-LR 4,665e-05), g2-b82s2_p und g2-b83s2_p je 5 Epochen ab
+  `g2-b81s2_p_ep3` (ab Epoche 4, 4,268e-05); Cache-Schluessel `ff513b06368d` bestaetigt; Manifest-Pruefung OK.
+  Laufzeit 2.254,6 / 2.094,8 / 1.878,3 / 1.820,6 s Wanduhr, 16 Threads, Nebenlast laut Bericht keine. Im eigenen
+  Val-Split faellt `policy_val_loss` in allen vier Laeufen weiter (Seed 1 von 1,287 auf 1,273 / 1,274, Seed 2 von
+  1,284 / 1,285 auf 1,272 / 1,273 im Minimum), `value_val_brier` steigt leicht (0,1849 auf 0,1858 bei g2-b82s1,
+  0,1845 auf 0,1852 bei g2-b83s1).
+- **Standwahl, vom Koordinator NACHGERECHNET** an `evaluations/artifacts/stage3_val_eval_g2-b8{2,3}s{1,2}.json`
+  (Feld `round_brier.all`, zeilengewichtet ueber R3 bis R5; Grundmenge Tessa-Val-Satz, n = 178.308 Zeilen je Stand,
+  Einheit Brier). Lehrer-Kontrolle: 0,160870 (Seed 1) und 0,161406 (Seed 2), Schranke S = Lehrer + 0,0005:
+
+  | Lauf | S | ep1 | ep2 | ep3 | ep4 | ep5 | ep6 |
+  |---|---|---|---|---|---|---|---|
+  | g2-b82s1_p (mu 0,0) | 0,161370 | 0,161765 | 0,162251 | 0,162086 | 0,161692 | 0,162113 | 0,162426 |
+  | g2-b83s1_p (mu 0,5) | 0,161370 | **0,161088** | 0,161530 | 0,161446 | **0,160538** | **0,161124** | 0,161646 |
+  | g2-b82s2_p (mu 0,0) | 0,161906 | 0,162464 | 0,162514 | 0,162071 | 0,162911 | 0,162949 | |
+  | g2-b83s2_p (mu 0,5) | 0,161906 | 0,162259 | 0,162812 | 0,162459 | 0,163034 | 0,163462 | |
+
+  Fett = unter der Schranke. Die Zahlen stimmen mit dem Bericht in allen Stellen ueberein.
+- **Wahl nach der Regel aus par.9:** g2-b83s1_p Epoche 5 (kleinste `policy_val_loss` unter den zulaessigen, 1,27415
+  laut Bericht). Fuer g2-b82s1_p, g2-b82s2_p und g2-b83s2_p ist KEINE Epoche zulaessig: kein A1, keine Arena.
+- **Lesung (Koordinator):** die Frage der Prereg ("bremst das Lehrer-Ziel den Verfall des Werts, waehrend die
+  Policy weiterlernt") ist offline fuer mu 0,0 in beiden Seeds mit NEIN beantwortet: schon die erste Epoche liegt
+  ueber der Schranke. Fuer mu 0,5 haelt es Seed 1 in drei von sechs Epochen, Seed 2 in keiner. Der beste Abstand
+  zur Schranke ausserhalb von g2-b83s1 ist +0,00017 (g2-b82s2 Epoche 3). Wie viel davon Seed-Streuung ist, ist
+  nicht gemessen (kein gepaartes Intervall gerechnet).
+- **Folgen:** g2-b84 und Arena t15 entfallen ganz. g2-b85 und Arena t16 gibt es nur fuer Seed 1; die gepoolte
+  Lesung ueber 80 Bloecke (par.3) ist damit fuer t16 nicht ausfuehrbar, ein einzelner Seed entscheidet den Arm
+  nicht. Nutzer laut Bericht: A1 g2-b85s1 und t16 Seed 1 bleiben OFFEN, nicht gestrichen, g2-b07 wird vorgezogen.
+- **A1 g2-b85s1 zuerst ABGEBROCHEN** ("epochs: Rezept 8, Manifest 6"): `round_block_probe.py` pruefte die
+  Epochenzahl der Basis gegen das Rezept. Behoben von der Verbindungssitzung mit dem Schalter `--base-epochs`
+  (Commit `68a7bac3`; laut ihr `test_round_block_probe` 23 Tests OK und an drei echten Manifesten gegengeprueft,
+  vom Koordinator nur der Diff gelesen). Der Fehler lag in der ungelaufenen Kette `entity_g2_stage3_a1.ps1`.
+- **NUTZER-ENTSCHEID 2026-12-09, hebt die Brier-Schranke der Standwahl auf: *"offline ist es nichts wert.
+  insbesondere wenn die policy steigt. t15 und t16 laufen"*.** Beide Arenen laufen mit beiden Seeds; die Punkte
+  "Folgen" und "Wahl" oben (Fall 5: kein A1, keine Arena) gelten damit nicht mehr, die Tabelle bleibt als Messung
+  stehen. Entschieden wird wie in par.3 registriert in der Arena, gepoolt ueber 80 Bloecke.
+- **BASIS-EPOCHEN, VOR dem A1 festgelegt (Vorschlag des Koordinators, Nutzer 2026-12-09: *"ja mach das"*):** die
+  Epoche mit der kleinsten `policy_val_loss` des Laufs, also dieselbe Regel ohne Schranke: g2-b82s1_p ep6 (1,27341), g2-b82s2_p ep4 (1,27213), g2-b83s2_p ep4 (1,27279);
+  g2-b83s1_p bleibt ep5 (1,27415). Werte aus der `epoch_history` laut Bericht. Daraus: g2-b84s1 auf
+  `g2-b82s1_p_ep6`, g2-b84s2 auf `g2-b82s2_p_ep4`, g2-b85s1 auf `g2-b83s1_p_ep5`, g2-b85s2 auf `g2-b83s2_p_ep4`;
+  Arena t15 = g2-b84sN, t16 = g2-b85sN gegen g2-b28sN.
+
+## par.11 Ergebnis Stufe 3: Arenen t15 und t16 (2026-12-10)
+
+Gelaufen auf der zweiten Maschine; vom Koordinator nachgerechnet mit
+`python -X utf8 tools/probes/towers_arena_block_summary.py t15 g2-b84` und `... t16 g2-b85` auf den geholten
+Artefakten `evaluations/artifacts/towers_a1_t1{5,6}_s{1,2}_*`. Bauform wie par.3: je Seed 200 Paare fester Laenge
+@400 (400 Partien, 40 Bloecke zu 5 Paaren), Seite A = g2-b28sN, Einheit Punkte Margin B minus A je Partie.
+
+| Arena | Arm | Seed 1 | Seed 2 | gepoolt, 80 Bloecke | Urteil |
+|---|---|---|---|---|---|
+| t15 | g2-b84 (mu 0,0) | -0,89 (SE 0,90, z -0,99) | +0,69 (SE 0,91, z 0,76) | **-0,10 (SE 0,64, z -0,16)** | kein Unterschied |
+| t16 | g2-b85 (mu 0,5) | -0,07 (SE 1,02, z -0,07) | +0,22 (SE 1,17, z 0,19) | **+0,08 (SE 0,77, z 0,10)** | kein Unterschied |
+
+- **Verdikt nach par.3:** in beiden Armen kein Unterschied zu g2-b28 nachgewiesen (weder z >= 2 noch z <= -2).
+  Die Frage der Prereg ist damit im Spiel so beantwortet: das Lehrer-Ziel ab dem Brier-Minimum bringt bei
+  weiterlaufender Policy keinen messbaren Gewinn gegen g2-b28, und es kostet auch nichts.
+- **Je Runde (Netto, s1 / s2):** t15: R1 +0,68 (z 4,14) / +0,47 (z 3,32), R2 +0,10 / +0,62 (z 1,99), R3 -0,45 /
+  -0,13, R4 +0,29 / -0,25, R5 -0,65 (z -1,48) / +0,18. t16: R1 +0,48 (z 3,55) / +0,39 (z 2,77), R2 -0,19 / +0,42,
+  R3 -0,98 (z -2,33) / -0,15, R4 -0,62 / -0,24, R5 +1,28 (z 2,59) / +0,09. **Runde 1 ist in allen vier Laeufen
+  signifikant positiv**, der Gewinn geht danach wieder verloren.
+- **Posten:** Spezialpunkte in allen vier Laeufen negativ (t15 -0,48 z -2,67 / -0,24 z -1,23; t16 -0,45 z -2,06 /
+  -0,53 z -2,72); t15 vertikal -0,55 / -0,95 (z -1,93).
+- **Standard-Kennzahlen A / B, t15 s1 und s2:** eigene Punkte 57,51 / 56,62 und 56,12 / 56,81; volle Spalten 1,03 /
+  0,90 und 1,06 / 1,01; Spalten >= 4 2,33 / 2,34 und 2,37 / 2,27; Spalten >= 3 3,32 / 3,39 und 3,30 / 3,29;
+  Zeilenfuellung (Summe) 18,15 / 18,00 und 18,19 / 17,90; Spezialfelder 1,48 / 1,30 und 1,44 / 1,39; Strafleiste
+  gesamt 8,94 / 8,95 und 9,29 / 9,20; Plattenpunkte A minus B +0,85 [0,11; 1,60] und +0,21 [-0,49; 0,91].
+  **t16 s1 und s2:** eigene Punkte 57,41 / 57,34 und 55,86 / 56,08; volle Spalten 1,00 / 1,00 und 1,00 / 0,99;
+  Spalten >= 4 2,37 / 2,33 und 2,40 / 2,30; Spalten >= 3 3,39 / 3,30 und 3,31 / 3,23; Zeilenfuellung 18,25 / 17,99
+  und 18,32 / 17,89; Spezialfelder 1,46 / 1,36 und 1,48 / 1,28; Strafleiste gesamt 8,98 / 9,00 und 8,57 / 9,10;
+  Plattenpunkte A minus B +0,04 [-0,61; 0,69] und +0,30 [-0,45; 1,05]. In allen vier Laeufen belegt der Kandidat
+  weniger Spezialfelder und fuellt die Zeilen etwas weniger. Plattenpunkte je Kriterium nicht gelesen.
+- **Laufzeit:** t15 2.308,9 / 2.409,0 s (5,77 / 6,02 s je Partie), t16 2.288,1 / 2.313,9 s (5,72 / 5,78 s je
+  Partie), 14 Threads, Nebenlast laut Kommunikations-Sitzung keine (aus den Berichten, nicht nachgeprueft).
+- **A1 der vier Netze (Bericht `tools/chains/entity_g2_stage2_stage3_report.md` Abschnitt 5.2, ergaenzte Fassung,
+  gelesen, nicht nachgerechnet):** Paritaet in allen vier BESTANDEN, eingefrorene Parameter unveraendert; beste
+  Epoche je Block R1 / R2 / R3 / R4: 4 / 2 / 1 / 1 (g2-b84s1, g2-b85s1, g2-b84s2) und 4 / 1 / 1 / 1 (g2-b85s2);
+  A1-Laufzeit 480 bis 577 s, 16 Threads. Brier Block minus Hauptausgang (Pruefhaelfte, negativ = Block besser):
+  in R1 bei allen vier negativ (-0,0027 / -0,0009 / -0,0007 / -0,0005), R2 bis R4 gemischt. Die Bloecke R3 und R4
+  haben ihr bestes Ergebnis schon nach der ersten Epoche.
+- **Verhaeltnis zur Offline-Schranke (par.10):** die drei Laeufe, die die Brier-Schranke rissen, spielen nicht
+  schlechter als g2-b28; der eine zulaessige (g2-b83s1, hier g2-b85s1) spielt nicht besser. Die Schranke hat in
+  dieser Messung nichts vorhergesagt (vier Laeufe, kein Test).
+- **LINIE GESCHLOSSEN (Nutzer 2026-12-10, auf die Frage des Koordinators: *"Ja, schließen"*).** g2-b81 bis g2-b86
+  werden nicht weiterverfolgt: kein Arm traegt gegen g2-b28. Damit entfallen der bedingte Stauchungs-Schritt aus
+  par.3 an diesen Netzen und die Kalibrierung auf g2-b84 / g2-b85 (der Kalibrierungs-Sitzung gemeldet). Nicht
+  entschieden und davon unberuehrt: was mit den Modell-Dateien g2-b81 bis g2-b86 geschieht (Loeschen nur mit
+  pfadgenauer Freigabe); der Resume-Bau (par.9) und der Schalter `--base-epochs` bleiben im Code. Offen gebliebene
+  Einzelpunkte (Verlaengerungsregel nicht ausfuehrbar, par.9; die als UNGEPRUEFT markierten Stellen) werden mit der
+  Linie nicht mehr geklaert.

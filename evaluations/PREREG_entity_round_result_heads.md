@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt in Arena t17: +1,34 Punkte (z 2,39), aber Seed 1 +0,13, Seed 2 +2,55 (par.11). Dritter Seed registriert, nichts gelaufen (Arena t18); traegt g2-b87 gepoolt ueber drei Seeds, wird es die neue Blockform (par.12). -->
+<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt ueber drei Seeds: +1,62 Punkte (z 3,34, 120 Bloecke; Seeds +0,13 / +2,55 / +2,17) und ist nach der Nutzer-Regel die neue Blockform (par.11, par.12); Folgen fuer Bau und Referenz noch nicht entschieden. -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -178,6 +178,8 @@ Tessa-Val-Satz).
 
 ### par.9.1 Arena t5: A1 gegen ohne A1 (2026-12-07): A1 TRAEGT im Spiel, knapp
 
+*Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): mit einer Streuung zwischen Trainings-Seeds von tau^2 0,34 (Bauform gegen g2-b28) faellt z von +2,28 auf +1,94, mit 0,07 (alle Arenen ohne w4) auf +2,20. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+
 Registrierung par.1b. Seite A = g2-b38sN Epoche 2 ohne Bloecke, Seite B = g2-b53sN (derselbe Stand plus A1),
 Spec von g2-b28sN auf beiden Seiten, @400, c_puct 1,5, je Seed 200 Paare fester Laenge = 40 Bloecke zu 5 Paaren,
 nativ, 14 Threads, `sequential`. Zahlen aus der Ausgabe von
@@ -293,6 +295,7 @@ Partie B minus A, SE und z auf Block-Ebene.
 - **Kette und Anweisung:** `tools/chains/entity_g2_single_net_block_arm.ps1` (A1, Export, Paritaet, Spec),
   `tools/chains/entity_g2_block_arms_remote.md` (Auftragskette der zweiten Maschine, Teil 1: g2-b72 bis g2-b74,
   Teil 2 in Abschnitt 7: g2-b75 bis g2-b77).
+- *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,41 wird mit tau^2 0,34 zu -2,08, mit 0,07 zu -2,33; das Urteil haelt. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
 - **ERGEBNIS g2-b72 / Arena t9 (2026-12-08, zweite Maschine, laut Bericht exklusiv, 14 Threads): VERLIERT.** Gepoolt
   Margin B minus A -1,69 Punkte je Partie (SE 0,70, z -2,41; n = 80 Bloecke zu 5 Paaren, Grundmenge 400 Partien
   je Seed @400). Je Seed: s1 -3,31 (SE 0,99, z -3,34), s2 -0,06 (SE 0,93, z -0,07); die Seeds sind uneinig, den
@@ -353,6 +356,7 @@ Partie B minus A, SE und z auf Block-Ebene.
     Laufzeit 6.258,6 / 4.995,3 s, 15,65 / 12,49 s je Partie gegen rund 5,6 bis 5,7 s in t11 und t13: AUFFAELLIG,
     Ursache ungeprueft (die Verbindungssitzung vermutet Fremdlast, weil t13 mit ebenfalls parametrischem Block
     normal lief; Herleitung).
+  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): z -2,11 wird mit tau^2 0,34 zu -1,67, mit 0,07 zu -1,99. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
   - **g2-b76 / t13 (parametrischer Kopf `logistic2`): VERLIERT.** Gepoolt -1,13 (SE 0,53, z -2,11); s1 -1,69
     (SE 0,78, z -2,18), s2 -0,56 (SE 0,73, z -0,76); gleiche Richtung, den Verlust traegt Seed 1. Je Runde s1 / s2:
     R1 +0,02 / -0,24 (z -1,85), R2 -0,75 (z -2,74) / -0,10, R3 -1,48 (z -3,19) / -1,02 (z -2,45), R4 0,00 / +0,41,
@@ -605,3 +609,40 @@ rundenbloecke. die frage ist gegen wenn b87s3 spielt. b28s1 oder s2?"*; auf den 
 - **Kennungen:** t18, g2-b25s3, g2-b28s3, g2-b87s3 am 2026-12-08 gegriffen (`evaluations/`, `docs/`, `tools/`,
   `models/`): keine Treffer ausser dem Vermerk "naechste freie". Naechste freie danach: g2-b88, t19.
 - **Auftrag:** `tools/chains/entity_g2_b87_seed3_remote.md` (zweite Maschine).
+- **ERGEBNIS dritter Seed / Arena t18 (2026-12-10, zweite Maschine; vom Koordinator nachgerechnet mit
+  `python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87 --extra t18:3` auf den geholten
+  Artefakten `towers_a1_t18_s3_*`): g2-b87 TRAEGT gepoolt ueber drei Seeds, und Seed 3 traegt auch allein.**
+  Einheit Punkte Margin B minus A je Partie, Grundmenge je Seed 400 Partien (200 Paare, 40 Bloecke).
+  - **Gepoolt, 120 Bloecke (t17 Seed 1 und 2, t18 Seed 3): +1,62 (SE 0,48, z 3,34).** Je Seed: s1 +0,13 (z 0,16),
+    s2 +2,55 (z 3,58), s3 **+2,17 (SE 0,92, z 2,34)**. Die niedrige Latte aus der Herleitung oben hat keine Rolle
+    gespielt: Seed 3 liegt allein ueber z 2. Zwei von drei Seeds tragen, einer ist null, keiner negativ.
+  - **Seed 3 je Runde:** R1 +0,67 (z 5,82), R2 +1,10 (z 3,25), R3 +0,01, R4 +1,00 (z 1,96), R5 -0,31 (z -0,59).
+    Pflicht-Lesepunkte: Runde 1 ist in allen drei Seeds positiv (+0,30 / +0,16 / +0,67); Runde 2 traegt in Seed 2
+    und Seed 3 (+2,27 / +1,10), in Seed 1 nicht signifikant (+0,52); Naht: R4 in Seed 3 an der Schwelle positiv,
+    R5 in allen drei Seeds negativ (-0,70 / -0,51 / -0,31), in keinem einzeln signifikant.
+  - **Posten Seed 3:** horizontal +0,65 (z 1,61), vertikal +0,70 (z 1,64), Spezialpunkte -0,13, Strafleiste -0,48
+    (z -1,39).
+  - **Standard-Kennzahlen Seed 3, A / B:** eigene Punkte 56,33 / 58,49; volle Spalten 0,97 / 0,99; Spalten >= 4
+    2,35 / 2,30; Spalten >= 3 3,42 / 3,35; Zeilenfuellung (Summe) 18,28 / 18,18; Spezialfelder 1,50 / 1,35;
+    Strafleiste gesamt 9,43 / 8,95; Plattenpunkte A minus B +0,30 [-0,39; 0,99]. Der Punktegewinn von rund 2
+    zeigt sich in KEINER der Auslastungsgroessen (Spalten und Zeilen gleich oder knapp darunter, Strafleiste
+    etwas niedriger); woher er kommt, ist mit diesen Groessen nicht erklaert. Plattenpunkte je Kriterium nicht
+    gelesen.
+  - **Laufzeit:** 2.270,8 s, 5,68 s je Partie, 14 Threads, Nebenlast laut Bericht keine.
+  - **Zugvergleich K8a zu t18** (`value_move_divergence_t18_s3.json`, 500 Stellungen, 14 Threads, 562,8 s,
+    `gebremst` false): A gegen B gesamt 0,210 (SE 0,019) gegen A gegen A 0,194 (SE 0,018); je Runde A/B gegen A/A:
+    R1 0,300 / 0,190, R2 0,270 / 0,200, R3 0,230 / 0,300, R4 0,250 / 0,160, R5 0,000 / 0,120. Betragsdifferenz des
+    Wurzelwerts 0,0183 gegen 0,0070. Wie in Seed 1 gesamt nicht vom Rauschboden zu trennen, obwohl die Arena in
+    Seed 3 traegt: K8a auf 500 Val-Stellungen sagt die Arena hier NICHT voraus (in Seed 2 passte es, par.11).
+  - **Abweichung im Bau (Bericht `tools/chains/entity_g2_b87_seed3_report.md` Abschnitt 2, nicht nachgeprueft):**
+    das Manifest von g2-b25s3 traegt `engine_config.num_actions` 451 statt 415 und einen anderen
+    `contract_hash`, weil das Wheel der zweiten Maschine inzwischen den neueren Engine-Vertrag traegt (Seed 1 und
+    2 wurden am 2026-12-03 mit dem aelteren trainiert). Laut Bericht ist das Netz nicht betroffen (Policy-Kopf
+    415, Cache `ff513b06368d` mit 415 Spalten, Specs ohne `tiling_policy`); ungeprueft bleibt dort, ob der
+    Vertragswechsel sonst Merkmale aendert. Seed 3 ist also nicht in JEDER Hinsicht wie Seed 1 und 2 gebaut; da
+    beide Seiten von t18 auf demselben g2-b25s3 stehen, trifft das den Vergleich A gegen B nicht.
+  - *Nachtrag 2026-12-10, Seed-Anteil (`PREREG_arena_seed_variance.md` par.3): gepoolt ueber drei Seeds z +3,34 wird mit tau^2 0,34 zu +2,74, mit 0,69 (alle 26 Arenen) zu +2,37; t17 allein (+2,39) faellt mit 0,34 auf +1,92. Die Bedingung der Nutzer-Regel (gepoolt traegt) bleibt in allen drei Lesungen erfuellt. Das registrierte Urteil gilt, bis der Nutzer die Regel aendert.*
+  - **VERDIKT nach der Nutzer-Regel (oben):** die Bedingung ist erfuellt, g2-b87 (Zielquelle `d`, zwei Stufen,
+    mu 0) ist die neue Form der Rundenbloecke. Was das im Bau heisst (welche Kette kuenftige A1-Laeufe nehmen, ob
+    g2-b28 als Referenz der Arenen durch g2-b87 ersetzt wird), ist nicht registriert und braucht einen
+    Nutzer-Entscheid.

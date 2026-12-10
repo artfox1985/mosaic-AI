@@ -152,7 +152,12 @@ Lehrer-Wert aus der Regel unten trifft. Im Zweifel die Werte je Pfad direkt aus 
 Dazu aus dem Trainings-Manifest des Laufs (`epoch_history`) je Epoche `policy_val_loss` (eigener Val-Split, 40
 Dateien).
 
-**Regel (Prereg par.3, Stufe 3):**
+**ABGELOEST am 2026-12-09 (Nutzer: *"offline ist es nichts wert. insbesondere wenn die policy steigt. t15 und
+t16 laufen"*; Prereg par.10):** die folgende Regel samt Fall 5 gilt NICHT mehr. Die Staende fuer Stufe 3 stehen fest
+in Abschnitt 6a; dort nachsehen, nicht nach dieser Regel waehlen und nicht nach Fall 5 abbrechen. Die Regel bleibt
+stehen, weil der Bericht die Wahl danach dokumentiert.
+
+**Regel (Prereg par.3, Stufe 3), abgeloest:**
 
 1. Schwelle S = Brier R3-R5 des Lehrers plus 0,0005. Erwartete Lehrer-Werte (auf der Hauptmaschine gemessen): Seed 1
    0,16087, Seed 2 0,16141. Weicht der hier gemessene Lehrer-Wert um mehr als 0,00002 ab: anhalten, melden.
@@ -168,6 +173,7 @@ in den Bericht. Im Zweifel, welcher Fall gilt: nicht waehlen, melden.
 ## 6. Stufe 3: A1, Export, Paritaet
 
 Je gewaehltem Stand, nacheinander, im Terminal-Tab, ohne Pipe. `<E>` ist die gewaehlte Epoche aus Abschnitt 5.
+Seit 2026-12-09 ABGELOEST: Staende und Befehle stehen fest in Abschnitt 6a, Punkt 3.
 
 ```
 & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b84s1 -Seed 1 -Base g2-b82s1_p_ep<E> -DryRun
@@ -199,19 +205,29 @@ Ablauf, sobald g2-b07 fertig ist (nicht daneben):
    die lokalen Fassungen werden ersetzt) und per SHA256 gegen die Quelle pruefen:
    `tools/probes/round_block_probe.py`, `tools/chains/entity_g2_stage3_a1.ps1`.
 2. Kein `git`-Schritt; der Git-Stand bleibt `01c7e0b5`.
-3. Die offenen Laeufe aus diesem Auftrag, sonst unveraendert:
+3. Stufe 3 mit ALLEN VIER Staenden (Nutzer 2026-12-09, Prereg par.10: die Brier-Schranke aus Abschnitt 5 ist
+   abgeloest; Basis je Lauf = Epoche mit der kleinsten `policy_val_loss`, Werte aus Abschnitt 3 des Berichts):
+
+   | Version | Basis | policy_val_loss | `--base-epochs` (setzt die Kette) |
+   | --- | --- | --- | --- |
+   | g2-b84s1 | `g2-b82s1_p_ep6` | 1,27341 | 6 |
+   | g2-b85s1 | `g2-b83s1_p_ep5` | 1,27415 | 6 |
+   | g2-b84s2 | `g2-b82s2_p_ep4` | 1,27213 | 5 |
+   | g2-b85s2 | `g2-b83s2_p_ep4` | 1,27279 | 5 |
 
    ```
-   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b85s1 -Seed 1 -Base g2-b83s1_p_ep5 -DryRun
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b84s1 -Seed 1 -Base g2-b82s1_p_ep6 -DryRun
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b84s1 -Seed 1 -Base g2-b82s1_p_ep6
    & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b85s1 -Seed 1 -Base g2-b83s1_p_ep5
-   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t16 -A g2-b28s1 -B g2-b85s1 -Seed 1 -DryRun
-   & .\tools\chains\entity_g2_towers_a1_arena.ps1 -Tag t16 -A g2-b28s1 -B g2-b85s1 -Seed 1
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b84s2 -Seed 2 -Base g2-b82s2_p_ep4
+   & .\tools\chains\entity_g2_stage3_a1.ps1 -Version g2-b85s2 -Seed 2 -Base g2-b83s2_p_ep4
    ```
 
-   Der `-DryRun` der A1-Kette muss im A1-Befehl `--base-epochs 6` zeigen. t15 und t16 Seed 2 entfallen (Abschnitt 5,
-   Fall 5). Die Auswertung `python -X utf8 tools/probes/towers_arena_block_summary.py t16 g2-b85` meldet fuer Seed 2
-   "Arena-Artefakt fehlt" und rechnet Seed 1 allein (Zeile 64-66); das Fehlen im Bericht nennen.
-4. Den bestehenden Bericht `tools/chains/entity_g2_stage2_stage3_report.md` um A1 g2-b85s1 und t16 Seed 1 ergaenzen.
+   Der erste `-DryRun` muss im A1-Befehl `--base-epochs 6` zeigen. Danach die Arenen t15 und t16 mit BEIDEN Seeds
+   genau wie in Abschnitt 7 (vier Laeufe, je vorher `-DryRun`, dann die zwei Auswertungen, gepoolt ueber 80 Bloecke).
+   Abschnitt 7, letzter Absatz ("Fehlt einem Arm ein Seed"), greift nicht mehr. Kein Verdikt hier.
+4. Den bestehenden Bericht `tools/chains/entity_g2_stage2_stage3_report.md` um die vier A1 (Abschnitt 8) und t15 /
+   t16 ergaenzen; die Standwahl-Tabelle nach der alten Regel bleibt darin stehen.
 5. Danach weiter mit `tools/chains/entity_g2_b87_seed3_remote.md`.
 
 ## 7. Arenen t15 und t16
@@ -229,7 +245,7 @@ python -X utf8 tools/probes/towers_arena_block_summary.py t15 g2-b84
 python -X utf8 tools/probes/towers_arena_block_summary.py t16 g2-b85
 ```
 
-Fehlt einem Arm ein Seed (Abschnitt 5, Fall 5): die Arena des anderen Seeds trotzdem fahren und das Fehlen im
+(Seit 2026-12-09 gegenstandslos, siehe 6a.) Fehlt einem Arm ein Seed (Abschnitt 5, Fall 5): die Arena des anderen Seeds trotzdem fahren und das Fehlen im
 Bericht nennen; die gepoolte Lesung entfaellt dann fuer diesen Tag.
 
 Empfohlene Reihenfolge fuer die Nacht: Abschnitt 4 ganz (vier Trainings), dann 5 und 6 je Lauf, dann 7. Eine
