@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1 Rust-Teil gebaut, Python-Teil und Training g2-b16 offen, S2-S4 nicht gebaut, Bau parallel freigegeben (par.4i-e); SR5 (Runde 5, par.4i-c) nach g3 verschoben; Stufe ST (Drafting-Suche laeuft ins eigene Tiling, nach S3, fuer g3) registriert, nicht gebaut (par.4i-d); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine (Stammdatei par.9b, par.4i-a). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1 und S2 gebaut (Zweig net-tiling-g2), g2-b16 = Zellzeilen auf eingefrorenem g2-b87, Abnahme-Arena t19 auf der zweiten Maschine beauftragt, nicht gelaufen; S2-Lauf, S3, S4 nach g3 (par.4i-e); SR5 (Runde 5, par.4i-c) nach g3 verschoben; Stufe ST (Drafting-Suche laeuft ins eigene Tiling, nach S3, fuer g3) registriert, nicht gebaut (par.4i-d); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine (Stammdatei par.9b, par.4i-a). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -248,9 +248,21 @@ plan das wir auf die zweitmaschine schieben"*.
   Tiling-Zeilen ist in den `*.py` zu finden (Grep nach `tiling_pol`, 2026-12-07). Keine Spec in `models/` setzt
   `tiling_policy`; ein Training g2-b16 liegt hier nicht. Stand der zweiten Maschine: ungeprueft.
 - **Warmstart g2-b16: g2-b28** (Nutzer 2026-12-07: *"nimm g2-b28"*). Die Registrierung nannte bisher nur "das
-  g2-Netz" (par.4i-b P4, Stammdatei par.9b). g2-b28 ist Bezugspunkt und Seite A der Sweep-Arenen; die Abnahme-Arena
-  ist damit g2-b28 mit S0 (Seite A) gegen g2-b16 mit S1 (Seite B). Vorbehalt: g2-b28 ist ohne Traeger-Maske
-  trainiert, der Masken-Entscheid ist zurueckgestellt (`PREREG_entity_g2_carrier_mask_arena.md`); S1 erbt das.
+  g2-Netz" (par.4i-b P4, Stammdatei par.9b). Vorbehalt: g2-b28 ist ohne Traeger-Maske trainiert, der
+  Masken-Entscheid ist zurueckgestellt (`PREREG_entity_g2_carrier_mask_arena.md`); S1 erbt das. **UEBERHOLT
+  2026-12-10**, siehe "Training g2-b16 NEU" unten (Basis g2-b87, Arena auf demselben Netz).
+  **GEAENDERT 2026-12-10 (Nutzer: *"starte von b87"*): Warmstart g2-b16 ist g2-b87**, nicht mehr g2-b28. Anlass:
+  g2-b87 traegt gegen g2-b28 ueber drei Seeds (+1,62 Punkte je Partie, z 3,34, 120 Bloecke) und ist nach der
+  Nutzer-Regel die neue Form der Rundenbloecke (`PREREG_entity_round_result_heads.md` par.12). Folgerung des
+  Koordinators, nicht eigens entschieden: die Abnahme-Arena waere damit g2-b87 mit S0 (Seite A) gegen g2-b16 mit
+  S1 (Seite B), je Seed auf dem gleichnamigen Stand. OFFEN vor dem Lauf: (1) g2-b87sN ist g2-b25sN Epoche 2 plus
+  nachtrainierte Bloecke mit Lehrer g2-b28sN; wie die Bloecke von g2-b16 nach dem Training des Rumpfs neu gesetzt
+  werden (P4 nennt "A1 als Standardschritt", die Form von g2-b87 braucht zwei Stufen und einen Lehrer), ist nicht
+  festgelegt. **ENTSCHIEDEN 2026-12-10 (Nutzer: *"dann bleibt b28 der lehrer"*): die Bloecke von g2-b16 werden in
+  der Form von g2-b87 gesetzt (Zielquelle `d`, zwei Stufen), Lehrer bleibt g2-b28sN.** UNGEPRUEFT: ob die Kette
+  `tools/chains/entity_g2_b87.ps1` einen Rumpf mit Policy-Breite 451 und einen Lehrer mit Breite 415 zusammen
+  annimmt (der Lehrer liefert nur Wert-Ausgaenge; nicht nachgelesen); (2) der Vorbehalt zur Traeger-Maske gilt fuer g2-b87 wie fuer g2-b28 (gleicher Rumpf); (3) nichts
+  davon ist gebaut oder gelaufen, der Python-Teil liegt weiter in `parked/net-tiling`.
 - **Baustart S2 (Nutzer 2026-12-07: *"starte den bau von s2 über den koordinator"*):** der Koordinator stoesst den
   Bau von S2 an (Subagent); S3 und S4 folgen im selben Strang.
 - **S2 und P2 GEBAUT, in Worktrees, nicht zusammengefuehrt (2026-12-07, Subagenten; Berichte, vom Koordinator nur
@@ -294,6 +306,59 @@ plan das wir auf die zweitmaschine schieben"*.
   `parked/net-tiling-engine-part` (`da5947de`) und `parked/net-tiling-python-part` (`d0215f66`). Zweige und Hashes
   geprueft (`git branch --list "parked/*"`), Inhalt nicht nachgelesen. Weiterarbeit nur in einem neuen Worktree aus
   `parked/net-tiling`, nach Abgleich mit `main`.
+- **ZUSCHNITT g2 / g3 (Nutzer 2026-12-10 auf den Vorschlag des Koordinators: *"so machen wir das"*):** in g2
+  laufen noch das Einspielen des Zweigs `parked/net-tiling` (S1-Python-Teil und S2-Bau, Policy-Breite 451) und
+  g2-b16 (S1: Training, Offline-Treffer, Abnahme-Arena). Alles Weitere wandert nach g3: Lauf und Abnahme von S2
+  (g2-b23), Bau, Lauf und Abnahme von S3 (g2-b24), S4, SR5, ST; die Kennungen g2-b23 / g2-b24 bleiben vergeben,
+  die Arme bekommen bei der g3-Planung g3-Kennungen. Damit ist die Freigabe zum Einspielen erteilt (Wiedervorlage
+  oben, "sobald der Nutzer es freigibt"). FOLGE (Herleitung des Koordinators, vom Nutzer nicht eigens bestaetigt):
+  die g3-ERZEUGUNG kann nicht mit S4 spielen, weil S3 und S4 erst in g3 gebaut und abgenommen werden; das Ziel
+  "Netz-Tiling in g3 komplett" (`PREREG_entity_g3_window.md` par.3) heisst dann gebaut und abgenommen in g3,
+  Self-Play mit Netz-Tiling fruehestens in der g4-Erzeugung. **BESTAETIGT (Nutzer 2026-12-10: *"korrekt"*).**
+- **Training g2-b16 (Nutzer 2026-12-10 zum Vorschlag des Koordinators: *"passt so"*):** 2 Epochen ab dem Rumpf von
+  g2-b87 (g2-b25sN Epoche 2), verglichener Stand je Seed die Epoche mit dem kleinsten Wert-Brier des eigenen
+  Val-Splits (Regel wie bei g2-b25 / g2-b28); danach Bloecke in der Form von g2-b87 mit Lehrer g2-b28sN. Lauf auf
+  der zweiten Maschine (Nutzer 2026-12-10: *"das tiling lassen wir auch auf der zweitmaschine spielen"*); Wheel dort
+  bleibt `f93cfbe4`, es traegt den S1-Rust-Teil (`049e44dc` ist Vorfahr, geprueft). Bau und Auftrag uebernimmt eine
+  eigene Sitzung (Nutzer 2026-12-10). Ausgangsstand fuer sie: Worktree `.claude/worktrees/net-tiling-g2`, Zweig
+  `net-tiling-g2` = `parked/net-tiling` mit eingemischtem `main` (Basis `68a7bac3`), einziger Konflikt
+  `docs/knobs.md` durch Neuerzeugen mit `tools/generate_knob_docs.py` geloest (173 Knoepfe), 25 Dateien gegen
+  `main`. NICHT gelaufen: Rust- und Python-Suite auf diesem Stand. Offen fuer den Bau: Rezept, Cache mit
+  `MOSAIC_TILING_CELL_POLICY`, Blockkette fuer g2-b16 (`tools/chains/entity_g2_b87.ps1` ist auf g2-b25 und den
+  415er-Cache `fc527bedb0b2` verdrahtet), Offline-Treffer gegen S0, ob das Python dieses Zweigs mit dem Wheel
+  `f93cfbe4` zusammenlaeuft (ungeprueft), ob die Blockkette Rumpf-Breite 451 mit Lehrer-Breite 415 annimmt.
+- **Training g2-b16 NEU (Nutzer 2026-12-10, ersetzt den Absatz davor und den Warmstart g2-b28):** Anlass: die
+  Stammdatei verlangt die Arena "g2-Netz mit S0 gegen g2-Netz mit S1" auf DEMSELBEN Netz (par.9b R3, Zeile
+  1005-1006); der fruehere Eintrag "g2-b28 mit S0 gegen g2-b16 mit S1" haette zwei Epochen Rumpftraining und die
+  Tiling-Wahl zugleich gemessen. Nutzer: *"ja selbes netz ist gut, aber kannst nicht b87 als referenz nehmen"*;
+  g2-b87 selbst hat nur 415 Policy-Ausgaenge, das Tor laesst S1 dort nicht zu (`net_mcts.rs:119-126`). Daher:
+  - **g2-b16sN = g2-b87sN, auf Breite 451 aufgefuellt, nur die 36 Zellzeilen (Policy-IDs 415-450, Gewicht und
+    Bias) lernen**; Rumpf, Wertkopf, Rundenbloecke und Policy-Zeilen 0-414 sind eingefroren. Ziel:
+    `MOSAIC_TILING_CELL_POLICY` 1 (S0-Platzierungsschritte der g2-Records, par.4i-b Nr. 3). Keine Blockkette.
+  - **Folge (HERLEITUNG, vor der Arena gemessen):** g2-b16 mit S0 spielt Zug fuer Zug wie g2-b87 mit S0, weil S0
+    nur den Wert liest und die Zell-IDs im Drafting nie legal sind. Damit ist die Arena faktisch g2-b87 mit S0
+    (Seite A) gegen g2-b87 plus Zellzeilen mit S1 (Seite B). **Pflicht vor der Arena:** g2-b87 gegen g2-b16, beide
+    mit S0, gleiche Seeds, Zug fuer Zug; nicht gleich = etwas ist nicht eingefroren, keine Arena, melden.
+  - **Epochen:** 2; gewaehlt wird je Seed die Epoche mit dem hoechsten Offline-Treffer gegen S0 auf dem Val-Split
+    (der Wert-Brier bewegt sich nicht). Vorschlag des Koordinators, vom Nutzer mit dem Auftrag angenommen.
+  - **Abnahme unveraendert** (Stammdatei par.9b R3): (1) Offline-Treffer gegen S0, berichtet je Runde 1-4,
+    Grundmenge S0-Platzierungsschritte des Val-Splits, Einheit Anteil der Schritte; (2) gespiegelte Arena wie oben,
+    400 Sims, Blockgroesse 5, 2 Seeds, SPRT p0 0,50 gegen p1 0,65, Deckel 200 Paare je Seed, `--log-games`,
+    "nicht deutlich schlechter"; Pflichtberichte wie par.4i-a plus die sechs Kennzahlen.
+  - **Lauf** auf der zweiten Maschine (dort liegen die g2-b87-Staende).
+  - **Gebaut 2026-12-10** auf Zweig `net-tiling-g2` (Commit `e7cf9949`, enthaelt main bis `68a7bac3`): Werkzeug
+    `tools/probes/tiling_cell_rows_train.py` (Zellzeilen-Training, Offline-Treffer, Epochenwahl, Einfrier-Pruefung,
+    Bau des Monolithen mit Knopf ueber `tools/build_cache_incremental.py`), Kette `tools/chains/entity_g2_b16.ps1`,
+    `[tiling_s1]`-Zaehler in `tools/probes/tiling_s0_from_arena.py`. Val-Menge des Offline-Treffers: 10 Prozent
+    der Dateien der Trainingsliste als Hold-out (feste Ziehung), weil die g1-Val-Records vermutlich kein
+    `tiling_choice` tragen (das Feld entstand vor der g2-Erzeugung, `PREREG_entity_g2_window.md:382`; an den Daten
+    UNGEPRUEFT); Rumpf und versteckte Policy-Schicht haben diese Dateien gesehen, die Zellzeilen nicht. Lernrate
+    der Zellzeilen 1e-3, Annahme, nicht gemessen. Pruefung: 26 Einheitentests gruen; Rust-Lib-Suite 1022 gruen,
+    `--no-run` gruen; Python-Suite 1142 Tests, 3 rot nur wegen im Worktree fehlender Artefakte. NICHT gelaufen:
+    Werkzeug auf echten Daten, Cache-Bau, Export und native Paritaet mit Breite 451. Gleichheits-Pruefung vor der
+    Arena ueber `tools/probes/value_tower_move_divergence.py` (b87 gegen b16, beide mit der b87-Spec, erwartet 0
+    verschiedene Zuege). Abnahme-Arena **t19** (je Seed 1 und 2, Kette `entity_g2_towers_a1_arena.ps1`, 200 Paare
+    fester Laenge). Auftrag: `tools/chains/entity_g2_b16_remote.md`.
 - **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
   par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
 - **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).
