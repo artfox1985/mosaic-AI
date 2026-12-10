@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87 mit eigener Stauchung (par.11 E, par.9); Versuchsplan par.12, nichts gelaufen: Plan T 2^(4-1) mal 2 Seeds (Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay), Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Stauchung, Einpass, Tree Reuse, Huellenprofil); offene Entscheide par.12.8; V0 (g2-b88 / g2-b89) zurueckgezogen (par.12.4); Fenster noch nicht entworfen, Pflichten vor der Erzeugung par.6, par.7; aus g2 offen par.11. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, mit eigener Stauchung (par.11 E, par.9); Versuchsplan par.12, nichts gelaufen: Plan T 2^(4-1) mal 2 Seeds (Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay), Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Stauchung, Einpass, Tree Reuse, Huellenprofil); offene Entscheide par.12.8; V0 (g2-b88 / g2-b89) zurueckgezogen (par.12.4); Fenster noch nicht entworfen, Pflichten vor der Erzeugung par.6, par.7; aus g2 offen par.11. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -551,6 +551,20 @@ Zusatz 2026-12-08:
   gespielt (gespielt nur fuer g2-b28 und g2-b41, Zusatz oben), ebenso keine Arena gegen `tessa_live`; (2) welcher
   der drei Seeds g2-b87s1 bis s3 erzeugt (je Seed gegen den eigenen g2-b28sN: +0,13 / +2,55 / +2,17); (3) die
   Kennung der gestauchten Identitaet (par.9: eigene Kennung, nicht die des ungestauchten Stands).
+- **ENTSCHIEDEN 2026-12-10: es erzeugen g2-b87s1 UND g2-b87s2, je die Haelfte** (Nutzer auf den Vorschlag des
+  Koordinators: *"Ja, beide Seeds"*). Grund: es wird nicht nach Staerke ausgewaehlt, weil der Unterschied der
+  Seeds bei 400 Partien nicht aufloesbar ist (SE rund 0,9 Punkte gegen eine Seed-Streuung von rund 0,6,
+  Planungsgroessen des Lageberichts); die Zahlen +0,13 / +2,55 / +2,17 vergleichen jeden Seed mit seinem eigenen
+  g2-b28sN, nicht die Seeds untereinander. Plan S laeuft auf genau diesen zwei Netzen (par.12.5), Stauchung und
+  Fit-Partien liegen dann je Erzeuger vor. Seed 3 erzeugt nicht. Folgen, vor der Erzeugung festzulegen:
+  (a) zwei eingefrorene Identitaeten mit je eigener Stauchung und eigener Kennung (par.9); (b) das Fenster
+  bekommt je Erzeuger eine Klasse, und das kleine Fenster (26.000) und der Val-Split sind je zur Haelfte
+  besetzt; (c) von welchem Stand die g3-Trainings warm starten, ist offen (VORSCHLAG: Trainings-Seed 1 von
+  g2-b87s1, Seed 2 von g2-b87s2). NEU fuer die Linie: das g2-Fenster hatte EINEN Erzeuger der eigenen Linie
+  (g1-b58, `PREREG_entity_g2_window.md` par.4; in `data/` am 2026-12-10 gezaehlt: 800 Dateien
+  `selfplay_g1-b58-policy`, 1.204 `selfplay_g1-b58-value`); ob die Erzeugungskette zwei Netze ohne Umbau
+  bedient, ist UNGEPRUEFT. Weiter offen: Arena von g2-b87 gegen `tessa_live` und der Fortschritts-Lauf gegen
+  g1-b58 (Punkt 1 oben), jetzt fuer beide Seeds.
 
 ### F: Nicht hierher verschoben (im g2-Fenster als entschieden oder ausgelagert markiert, 2026-12-08)
 
@@ -713,7 +727,7 @@ g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegri
 - **Rumpfstand (VORSCHLAG, par.12.8 Nr. 2):** Epoche 2, festgelegt ohne Blick auf die `epoch_history`, wie bei
   g2-b28 und g2-b87 (`PREREG_entity_round_result_heads.md` par.12, "Festgelegt bleibt Epoche 2"). Bei 52.000
   Partien heisst Epoche 2 die doppelte Zahl an Updates; das gehoert zur Definition von Faktor A.
-- **Arena je Lauf:** Seite A = der Erzeuger g2-b87 (Seed nach par.11 E), Seite B = Kandidat, 200 Paare fester
+- **Arena je Lauf:** Seite A = der Erzeuger g2-b87 (Trainings-Seed N gegen g2-b87sN, VORSCHLAG wie par.11 E), Seite B = Kandidat, 200 Paare fester
   Laenge @400 je Arena-Seed, zwei Arena-Seeds, Blockgroesse 5, nativ, 14 Threads; gepoolt 80 Bloecke, Margin B
   minus A. Beide Seiten mit derselben Spec OHNE `leaf_value_round_scale` und mit zwei Paessen (Bestand der
   Linie): die Faktoren des Erzeugers sind auf g2-b87 gefittet und duerfen nach par.9 nicht auf ein anderes Netz
@@ -833,10 +847,9 @@ g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegri
 1. Aufhebung von par.3 ("eigener Arm je Ast") und par.5 (Ausschluss des faktoriellen Sweeps) fuer die Faktoren
    dieses Plans (par.12.1).
 2. Rumpfstand Epoche 2 ohne Blick fuer alle 16 Trainings von Plan T (par.12.3).
-3. Seed des Erzeugers g2-b87 und Kennung seiner gestauchten Identitaet (par.11 E).
-4. Fit-Basis der Erzeuger-Stauchung: par.9 nennt eigene Partien in Arena-Form (zwei Paesse), die Erzeugung
-   spielt mit Einpass. Vorschlag: der Erzeuger bekommt den Fit auf Einpass-Partien (par.12.5, "Faktor A haengt
-   an Faktor B").
+3. Kennungen der zwei gestauchten Erzeuger-Identitaeten (g2-b87s1, g2-b87s2) und der Warmstart der g3-Trainings
+   (par.11 E).
+4. (entschieden, siehe unten: Fit-Basis der Erzeuger-Stauchung.)
 5. Val-Satz fuer den Fruehstopp der Bloecke in g3 (bisher die Pruefhaelfte des Tessa-Val-Satzes; mit g3 wandert
    Tessa aus dem Fenster, par.10).
 6. Mischgewicht von Faktor C (par.6: "vor dem Lauf festgelegt").
@@ -846,17 +859,29 @@ B von Plan S, Plan T zuerst als 2^2 mit zwei Trainings-Seeds, nach der Praezisie
 mit Chip-Gedaechtnis und Weight Decay (par.12.3). Stufe von Faktor E (Nutzer auf den Vorschlag des Koordinators:
 *"1e-4 passt"*): 1e-4 entkoppelt (AdamW) auf dem ganzen Netz, nur im Rumpf-Training, ohne Vortest; der Wert ist
 ueblich und hier NICHT gemessen. Faktor D (Chip-Gedaechtnis) mit umgekehrter Beweislast, Standard ab g4,
-sofern der Haupteffekt nicht verliert (par.12.3). Ausgenommen bleibt die Gruppe der Verlustgewichte (`train.py:3273`, Bestand). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
+sofern der Haupteffekt nicht verliert (par.12.3).
+
+**Fit-Basis der Erzeuger-Stauchung, REGEL (Nutzer 2026-12-10 auf den Vorschlag des Koordinators: *"Ja,
+eintragen"*; festgelegt VOR den Fit-Partien):** je Erzeuger (g2-b87s1, g2-b87s2) werden beide Fits gerechnet, auf
+Zwei-Pass-Partien (Arena-Form, par.9) und auf Einpass-Partien. Ueberlappen die Intervalle der Faktoren in jeder
+Runde, gilt par.9 wie registriert (Zwei-Pass-Fit). Liegen sie in mindestens einer Runde getrennt, bekommt der
+Erzeuger den Einpass-Fit, weil die Erzeugung mit Einpass spielt (`PREREG_entity_leaf_value_calibration.md`
+par.8.2). Die Regel wird je Erzeuger angewendet; faellt sie fuer die zwei Seeds verschieden aus, geht das an den
+Nutzer. Stand des Wissens beim Festlegen: gemessen ist nur, dass der ACHSENABSCHNITT mit Einpass anders liegt
+(ebd.); ob die Steigung sich unterscheidet, ist ungemessen (vom Koordinator dort nicht gelesen). Intervall =
+das Bootstrap-Intervall des Fit-Werkzeugs (95 Prozent, Partie als Block; welches Werkzeug das fuer die Steigung
+liefert, ist vor dem Lauf zu pruefen). Ausgenommen bleibt die Gruppe der Verlustgewichte (`train.py:3273`, Bestand). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
 Plan S laeuft auf g2-b87 vor der Erzeugung, die Arenen von Plan T laufen ungestaucht.
 
 ### par.12.9 Reihenfolge (PLAN)
 
 1. Fit-Partien von g2-b87, Seeds 1 und 2, in Arena-Einstellung mit zwei Paessen und mit Einpass; daraus
    Stauchung je Runde fuer beide Einstellungen und der Achsenabschnitt je Runde (der Versatz ist an g2-b87 noch
-   nicht gemessen).
+   nicht gemessen). Danach die Fit-Regel aus par.12.8 anwenden.
 2. Smoke fuer Tree Reuse, Huellenprofil je Traeger; dann Plan S.
 3. Einstellung und Identitaet des Erzeugers einfrieren (par.9), Pflichten aus par.6 und par.7.
-4. Erzeugung: 52.000 Partien, die ersten 26.000 sind das kleine Fenster.
+4. Erzeugung: 52.000 Partien, je zur Haelfte von g2-b87s1 und g2-b87s2; das kleine Fenster (26.000) ist eine
+   Teilmenge mit derselben Haelftung.
 5. Plan T: 16 Trainings, Blockkette, Arenen; Lesung nach par.12.6.
 6. Abschluss-Arena gegen `tessa_live`.
 

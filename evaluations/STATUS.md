@@ -130,10 +130,11 @@ der Suche, Chip-Gedaechtnis, Weight Decay 1e-4 (AdamW) als Arm gegen den Verfall
 S 2^(4-1) auf g2-b87 VOR der Erzeugung (Stauchung, Einpass `single_pass_other_val`, Tree Reuse, Huellenprofil;
 sieben gespielte Laeufe). Der Wert-Kopf-Schwerpunkt liegt in Plan S. Der Vortest V0 (g2-b88 / g2-b89, saubere
 Partien) ist ZURUECKGEZOGEN: der Versatz haengt am zweiten Vorwaertspass, nicht am Rauschen
-(`PREREG_entity_leaf_value_calibration.md` par.8.2). **Erzeuger von g3 ist g2-b87 (Nutzer 2026-12-10, par.11 E), mit
-eigener Stauchung (par.9).** Chip-Gedaechtnis mit umgekehrter Beweislast: Standard ab g4, sofern es nicht verliert
-(die Suche kennt die Multimenge der verdeckten Chips ohnehin, `net_mcts.rs:3099-3122`). Sechs Nutzer-Entscheide offen
-(par.12.8), darunter Seed des Erzeugers und Fit-Basis seiner Stauchung (Einpass- statt Zwei-Pass-Partien).
+(`PREREG_entity_leaf_value_calibration.md` par.8.2). **Erzeuger von g3 sind g2-b87s1 und g2-b87s2 je zur Haelfte (Nutzer 2026-12-10,
+par.11 E), jeder mit eigener Stauchung (par.9).** Chip-Gedaechtnis mit umgekehrter Beweislast: Standard ab g4, sofern es nicht verliert
+(die Suche kennt die Multimenge der verdeckten Chips ohnehin, `net_mcts.rs:3099-3122`). Fit-Basis der Erzeuger-Stauchung per Regel:
+Zwei-Pass-Fit nach par.9, Einpass-Fit nur, wenn die Faktoren getrennt liegen (par.12.8). Fuenf Nutzer-Entscheide offen
+(par.12.8), keiner haelt den ersten Schritt auf.
 Erster Schritt: Fit-Partien von g2-b87 in beiden Pass-Einstellungen (par.12.9).
 
 **Preregs entflochten (2026-12-08):** die Stammdatei `PREREG_entity_g2_window.md` traegt nur noch das Fenster selbst;
