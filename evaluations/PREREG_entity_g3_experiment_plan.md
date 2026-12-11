@@ -484,8 +484,14 @@ auf die Hauptmaschine, weil die zweite Maschine mit s2 schon die groessere Restl
 5. Commit, daily-Snapshot mit restic-Beleg. **HALT H0:** Freigabe der zweiten Maschine fuer Tessa im Anschluss an s2
    (Auftrag nachgezogen).
 
-**Phase 1, Erzeugung (Hauptmaschine rund 25 Stunden):** erste Haelfte von s1 (alle Klassen) und g1-b58, dann die
-zweiten Haelften. Daneben auf der Hauptmaschine, ohne zweiten CPU-Dauerlauf:
+**Phase 1, Erzeugung (Hauptmaschine rund 25 Stunden):** Klassen je in EINEM Lauf, Reihenfolge g1-b58-excursion,
+g1-b58-policy, s1-dice, s1-excursion, s1-policy. **TEILMENGE 26.000, FESTGELEGT 2026-12-11 vor dem Start:** je Klasse
+die ersten games/2 Partien in Erzeugungsreihenfolge. Die Chunks laufen nacheinander, Chunk-Seed = Basis plus
+Chunk-Index, und der g-Suffix der Datei zaehlt die Partien des Laufs (`self_play.py:1438`, `:1495-1505`); bei einem
+Lauf in einem Stueck sind das die Dateien mit g-Suffix bis games/2. Wird eine Klasse unterbrochen und per Chunk-Seed
+fortgesetzt, zaehlen die Partien beider Teile in Reihenfolge. Gilt gleich fuer die s2- und Tessa-Klassen drueben.
+Ein Aufteilen der Laeufe in Haelften lohnt nicht: die Teilmenge wartet ohnehin auf die zweite Maschine (s2 ganz,
+dann die erste Tessa-Haelfte; HERLEITUNG, beide Seiten rund 20 Stunden). Daneben auf der Hauptmaschine, ohne zweiten CPU-Dauerlauf:
 1. Lastsonde vor allem anderen (Infrastruktur, BENANNTER Nutzniesser: Cache-Bau neben der Erzeugung, 2 x 7.061 s
    einkernig je Fenstergroesse laut par.7): eine Referenzprobe einer s1-Klasse (10 Partien) unter Cache-Bau-Last
    wiederholen und mit `tools/probes/generator_repro_probe.py` gegen die Referenz vergleichen. Identisch ->

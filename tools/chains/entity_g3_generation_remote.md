@@ -83,3 +83,26 @@ Klassen in dieser Reihenfolge: `s2-policy` (11.000 Partien, Seeds ab 20310000), 
 Hashliste auf dieser Maschine wie `docs/tessa_remote_generation.md` Abschnitt 2.3 (Muster auf die g3-Praefixe
 angepasst); abgeholt und verglichen wird auf der Hauptmaschine. Bericht: je Klasse Dateien, Partien, Zuege,
 Sekunden je Partie aus den Manifesten, Ergebnis der Pruefung aus Abschnitt 3, jede Abweichung. Nichts committen.
+
+## 6. Teil 2: Tessa im Anschluss an s2 (Fahrplan `PREREG_entity_g3_experiment_plan.md` par.10.3, Freigabe des Nutzers)
+
+Nachgetragen 2026-12-11. **Erst starten, wenn alle drei s2-Klassen fertig sind UND der Nutzer Teil 2 freigibt.** Waehrend
+s2 laeuft, wird drueben NICHTS vorgespult (ein laufender Lauf kann seine Dateien neu lesen).
+
+1. Nach dem Ende von s2: `git status --short` lesen, dann `git merge --ff-only <commit>` auf den Commit, den der
+   Nutzer nennt (er enthaelt die Klasse `tessa-excursion` in `models/entity_g3_generation.recipe.json`). Kein neues
+   Wheel: die Klasse braucht keine Engine-Aenderung; die Reproduktion unten prueft das.
+2. Dateien pruefen bzw. aus der Freigabe kopieren (`Get-FileHash -Algorithm SHA256`), Abweichung: anhalten, melden.
+   - `models/alphazero_v35-b16_brierbest.onnx`, 11.521.684 Byte, sha256
+     `68f2e058511c7ffd75806bd2fa646f87c4d43699e3372378dcb569fa39e2b018` (liegt drueben vermutlich aus der
+     g2-Tessa-Erzeugung; dann nur pruefen)
+   - `models/v35_generation.spec.json` (im Repo), sha256 `475530fd74561460b8bbe1ef2ee60af48c9bce62c52998688d07b02e1d0511aa`
+   - Referenzen nach `data/probe_g3_ref/`: `selfplay_g3ref-tessa-excursion_20261211_2242_g10.pkl`, 983.787 Byte, sha256
+     `afb5d5b39ca4d1637f5ccb09a75d7aa9fabc746afae81cac311107f33ec3b379`; `..._g20.pkl`, 987.242 Byte, sha256
+     `2c2bdf83493ce465e404b30dd4309fb607835e36769aa84679135ec8e8fe2060`
+3. Reproduktion wie Abschnitt 3 mit `<k>` = `tessa-excursion` (beide Dateien g10 und g20 vergleichen). Die Klasse setzt
+   selbst `MOSAIC_ENTITY_NATIVE` 0 (Tessa ist kein Entity-Netz); die Zeile `[entity_infer] nativer Pfad aktiv` erscheint
+   hier also NICHT, das ist richtig.
+4. Erzeugung: `python -X utf8 -u self_play.py --recipe models/entity_g3_generation.recipe.json --class tessa-excursion`
+   (4.000 Partien, Seeds ab 20330000; Hauptmaschine 4,16 s je Partie im Probe-Chunk, 10 Threads).
+5. Bericht und Ruecktransport wie Abschnitt 5.

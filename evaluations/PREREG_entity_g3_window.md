@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte (par.11 E); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000); Einpass 3,13 s je Partie, 2N-Sims ohne Information (par.13.4); Versuchsplan ausgelagert nach PREREG_entity_g3_experiment_plan.md; offen par.13.3 Nr. 2 und 6, par.11; g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -732,6 +732,14 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
    - Vorher am Code pruefen: die Gegner-Seite spielt ohne die Stauchung von g2-b87 (der Schalter gibt dem Gegner
      kein eigenes Spec, `engine/src/self_play.rs:10479`), und zwei Entity-Netze verschiedener Bauform laufen in
      einer nativen Partie.
+   - **CODE-PRUEFUNG 2026-12-11 (Fahrplan Phase 0): erste Vorbedingung NICHT ERFUELLT, Anteil ENTFAELLT.** Das
+     Gegner-Netz bekommt nur Netz, Seite, Seitenfilter und Sims (`OpponentConfig`, `engine/src/self_play.rs:5043-5049`,
+     gebaut in `:10668-10674`), keine eigene `SearchConfig`; die Partie laeuft mit der `search_config` des Laufs
+     (`:10690-10692`). g1-b58 spielte damit mit der Spec von g2-b90sN, also mit der Stauchung von g2-b87, entgegen
+     par.9 ("Faktoren eines anderen Netzes werden nicht uebernommen"). Ohne Engine-Bau (Wheel bis zum Ende der
+     Erzeugung eingefroren, Fahrplan par.10.1 Nr. 2) nicht behebbar. Nach E6 (`PREREG_entity_g3_experiment_plan.md`
+     par.10.2, Rueckfall) bleiben alle 4.000 Weg-C-Partien von g1-b58 Selbstspiel; die Sonde wird nicht gespielt.
+     Ein eigenes Gegner-Spec waere Engine-Code fuer g4 (Nutzer-Entscheid).
 
 ### par.13.4 Vor dem Start zu klaeren (Vorbedingungen, kein Entscheid)
 
@@ -879,7 +887,16 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
     `state.hidden_bonus_chip_kinds` auf allen 4.125 Records, `search_seed` auf allen Records mit Suche.
     `spent_bonus_chips` steht je Spieler nur, wenn nicht leer (`engine/src/chip_memory.rs:67-69`), `excursion_branch*`
     nur in Ausflugspartien (die Klasse hat keine). 2,55 s je Partie.
-  - (b) Divergenz je Sims-Stufe folgt.
+  - **ERGEBNIS (b) 2026-12-11: doppelte Sims ruecken die Suche etwas weiter vom Prior ab.** Kette
+    `tools/chains/entity_g3_divergence_sims.ps1`, Werkzeug `tools/probes/net_search_divergence.py` (Netz g2-b87s1, Blattwert
+    eu), Artefakt `evaluations/artifacts/g3_sims_divergence_N_vs_2N.json`, 126 s (cuda). Grundmenge je Stufe: Records der
+    Lehrerlaeufe aus (a) mit Suche und mehr als einer legalen Aktion, n 14.506; Einheit Anteil bzw. nats je Entscheid.
+    N gegen 2N: |Wert Wurzel minus Netz| > 0,10 in 27,5 gegen 28,2 Prozent; Suchzug ungleich Prior-Favorit 51,1 gegen
+    53,8 Prozent; KL(Suche || Prior) Median 0,646 gegen 0,787 nats. Lesart (HERLEITUNG): 2N bewegt Ziel und Zug messbar,
+    aber ohne Gewinn an Information (a); zusammen mit dem Rauschboden (0,76 nats zwischen zwei Suchen gleicher Sims) ist
+    die zusaetzliche Abweichung eher Streuung als Wissen. Vorbehalt: das rohe Netz ist der Hauptkopf; in R1 bis R4 sucht
+    die Engine mit den Rundenbloecken, der Wert-Vergleich dort ist Hauptkopf gegen Blocksuche. Die Vorab-Messungen
+    von Skill-Schritt 1b sind damit vollstaendig.
 
 ## par.14 Kandidaten fuer g4 (Sammelstelle, angelegt 2026-12-10)
 

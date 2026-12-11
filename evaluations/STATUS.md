@@ -14,24 +14,18 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ## 1. WAS GERADE LAEUFT
 
-**Hauptmaschine:** nichts laeuft. Vorab-Messungen fuer g3 (Skill-Schritt 1b) abgeschlossen, alle in
-`PREREG_entity_g3_window.md` par.13.4:
-- Erzeugungsform mit Einpass 3,13 s je Partie (100 Partien, 10 Threads, nach einem Neustart; die Smoke-Zahlen von
-  heute frueh, 5,95 / 11,99 s, waren GEBREMST). `main` 1.138 kostet +69 Prozent (5,28 s), Spec bleibt g2-b90sN.
-- Sims N gegen 2N: keine Information (U-Brier gepoolt +0,0001, CI ueber 0). Rauschboden: zwei Suchen desselben Netzes
-  liegen 0,76 nats auseinander. g2-b87 hat rund 9 Prozent der Luecke KL(Suche || Prior) von g1-b58 aufgenommen,
-  ein spaeter Policy-Stand rund 10,4 Prozent.
-- Export mit Such-Momenten `models/alphazero_g2-b87s{1,2}_moments_leafeu.onnx` gebaut und in der Erzeugungsform
-  geprueft (gleiche Zuege, Felder vollstaendig).
-- Offen: (b) Divergenz je Sims-Stufe; Sonde g1-b58 gegen den Erzeuger (Nutzer: "sonde zuerst"); Klassen fuer
-  g1-b58 und Tessa im g3-Rezept.
+**Hauptmaschine:** g3-Erzeugung Phase 1 (Fahrplan `PREREG_entity_g3_experiment_plan.md` par.10.3), Kette
+`tools/chains/entity_g3_generation_main.ps1` im Terminal-Tab, Ende-Signal `logs/g3_generation_main.status`. Klassen nacheinander:
+g1-b58-excursion, g1-b58-policy (je 4.000), s1-dice 2.000, s1-excursion 7.000, s1-policy 11.000; rund 25 Stunden
+(HERLEITUNG, Probe-Chunks 2,71 / 3,22 s je Partie fuer g1-b58, 3,13 s fuer s1). Teilmenge 26.000 = erste games/2
+Partien je Klasse (ebd. Phase 1). Nebenher nur Last-arme Arbeit (Fahrplan par.10.4).
 
-**Zweite Maschine:** erzeugt laut Nutzer (2026-12-11) bereits nach Auftrag `tools/chains/entity_g3_generation_remote.md`:
-Haelfte von g2-b87s2 (20.000 Partien, Klassen `s2-*` in `models/entity_g3_generation.recipe.json`), Wheel drueben
-selbst bauen, Reproduktion gegen `data/probe_g3_ref/`.
+**Phase 0 erledigt (2026-12-11):** Rezept um g1-b58 und Tessa ergaenzt, Pflicht-Felder an Probe-Chunks gezaehlt;
+Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
+par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Information, Divergenz (b) par.13.4).
 
-**Kosten des g3-Fensters (HERLEITUNG):** 52.000 Partien bei 3,13 s rund 45 Stunden Maschinenzeit, auf zwei Maschinen
-verteilt; gemessen nur an g2-b87s1.
+**Zweite Maschine:** erzeugt laut Nutzer (2026-12-11) die Haelfte g2-b87s2 (Klassen `s2-*`) nach
+`tools/chains/entity_g3_generation_remote.md`. Danach Tessa (Abschnitt 6 dort), Start erst auf Freigabe des Nutzers (H0).
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
@@ -51,12 +45,9 @@ g3-b09 bis g3-b11 (parametrischer Hauptkopf, bedingte Lehrerstufe, Bloecke `d`) 
 die g2-Erzeugung lief mit Einpass (Rezept-Umgebung `MOSAIC_SINGLE_PASS_OTHER_VAL` 1), alle Entity-Arenen mit zwei
 Paessen (keine Arena-Spec traegt das Feld, Artefakt-Umgebung ohne den Knopf; geprueft 2026-12-11).
 
-**Vor der Erzeugung noch offen** (`PREREG_entity_g3_window.md` par.13.4, Skill `/mosaic-generation-turnover`):
-- Vorab-Messungen aus Abschnitt 1.
-- Export von g2-b87 mit Such-Momenten (`--margin-moments`), native Paritaet.
-- g3-Erzeugungsrezept (es gibt noch keines), Probe-Chunk mit Zaehlung der Pflicht-Felder.
-- Netz-Audit vor dem ersten g3-Training (Skill-Schritt 8).
-- Anker-Invarianz vor dem naechsten Wheel-Bau (das installierte Wheel stammt aus dem Merge-Stand, `/mosaic-anchor-invariance`).
+**Vor dem ersten g3-Training noch offen** (Skill `/mosaic-generation-turnover`, Fahrplan par.10.3):
+- Netz-Audit (Skill-Schritt 8), Lastsonde fuer Cache-Bau neben der Erzeugung, Python-Bau (Fahrplan par.10.4).
+- Ein Wheel-Bau nach der Erzeugung mit Anker-Invarianz und Zugvergleich (Fahrplan par.10.1 Nr. 2).
 
 **Naechste freie Kennungen:** g3-b12, g2-b94 (g2-b91s1 / g2-b92s1 / g2-b93s1 = Sims-Specs der Vorab-Messungen; g2-b88 / g2-b89 zurueckgezogen und unbenutzt, g2-b90s1 / s2 =
 gestauchte Erzeuger), Arena-Tag t20. Vor jeder Vergabe greppen.

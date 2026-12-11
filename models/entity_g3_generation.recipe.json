@@ -1,7 +1,7 @@
 {
  "recipe_version": 1,
  "tool": "self_play",
- "description": "g3-Erzeugung, Erzeuger g2-b87s1 / g2-b87s2 (PREREG_entity_g3_window.md par.13). Je Seed 20.000 Partien (Aufteilung 2026-12-10: Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000), alle mit voller Suche und Policy-Ziel; s1 auf der Hauptmaschine, s2 auf der zweiten Maschine (Nutzer 2026-12-11). Netz = Export mit Such-Momenten (models/alphazero_g2-b87sN_moments_leafeu.onnx), Spec = Stauchung g2-b90sN, Einpass (par.13.4: doppelte Sims ohne Information, main 1.138 kostet +69 Prozent). Dateien heissen nach der gestauchten Identitaet g2-b90sN. Seeds: s1 20300000-20307999, s2 20310000-20317999 (Chunk-Seed = Basis + Chunk-Index, chunk 50). g1-b58 und Tessa folgen in eigenen Klassen. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g3_generation.recipe.json --class <klasse>",
+ "description": "g3-Erzeugung, Erzeuger g2-b87s1 / g2-b87s2 (PREREG_entity_g3_window.md par.13). Je Seed 20.000 Partien (Aufteilung 2026-12-10: Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000), alle mit voller Suche und Policy-Ziel; s1 auf der Hauptmaschine, s2 auf der zweiten Maschine (Nutzer 2026-12-11). Netz = Export mit Such-Momenten (models/alphazero_g2-b87sN_moments_leafeu.onnx), Spec = Stauchung g2-b90sN, Einpass (par.13.4: doppelte Sims ohne Information, main 1.138 kostet +69 Prozent). Dateien heissen nach der gestauchten Identitaet g2-b90sN. Seeds: s1 20300000-20307999, s2 20310000-20317999 (Chunk-Seed = Basis + Chunk-Index, chunk 50). g1-b58 (Seeds 20320000 ff., Hauptmaschine) und Tessa (20330000 ff., zweite Maschine) in eigenen Klassen (Fahrplan PREREG_entity_g3_experiment_plan.md par.10.3). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g3_generation.recipe.json --class <klasse>",
  "common": {
   "mode": "network",
   "sims": 400,
@@ -141,6 +141,58 @@
     "single_pass_other_val": true
    },
    "description": "g2-b87s2, Ausflug wie g2-Klasse value-excursion, aber volle Suche mit Policy-Ziel (kein value_only)."
+  },
+  "g1-b58-excursion": {
+   "model": "models/alphazero_g1-b58_leafeu.onnx",
+   "spec": "models/g1-b58.spec.json",
+   "version": "g1-b58-g3-excursion",
+   "seed": 20320000,
+   "games": 4000,
+   "excursion_prob": 1.0,
+   "no_root_noise": true,
+   "excursion_kl_weight": true,
+   "expect_engine_config": {
+    "excursion_kl_weight": 1,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true
+   },
+   "description": "g1-b58, Ausflug wie g2-Klasse value-excursion, aber volle Suche mit Policy-Ziel (kein value_only); Fenster par.13.2, Hauptmaschine (Fahrplan par.10.3)."
+  },
+  "g1-b58-policy": {
+   "model": "models/alphazero_g1-b58_leafeu.onnx",
+   "spec": "models/g1-b58.spec.json",
+   "version": "g1-b58-g3-policy",
+   "seed": 20324000,
+   "games": 4000,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "description": "g1-b58, volle Suche mit Weg C wie g2-Klasse policy; Fenster par.13.2. Kein Anteil gegen den Erzeuger: der Gegner bekaeme die Spec des Laufs (Fenster par.13.3 Nr. 6, Code-Pruefung 2026-12-11)."
+  },
+  "tessa-excursion": {
+   "model": "models/alphazero_v35-b16_brierbest.onnx",
+   "spec": "models/v35_generation.spec.json",
+   "version": "v35-b16-g3-excursion",
+   "seed": 20330000,
+   "games": 4000,
+   "excursion_prob": 1.0,
+   "no_root_noise": true,
+   "excursion_kl_weight": true,
+   "env": {
+    "MOSAIC_ENTITY_NATIVE": "0"
+   },
+   "expect_engine_config": {
+    "excursion_kl_weight": 1,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true
+   },
+   "description": "Tessa, Ausflug wie g2-Tessa-Klasse value-excursion-s400, aber volle Suche mit Policy-Ziel; kein Entity-Netz, darum MOSAIC_ENTITY_NATIVE 0 wie im g2-Tessa-Rezept. Zweite Maschine nach s2 (Fahrplan par.10.3)."
   }
  }
 }
