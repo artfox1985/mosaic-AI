@@ -111,8 +111,11 @@ def _load_manifest(data_dir):
 def _block_path(data_dir, basename, kwargs):
     import neural_net
     import corpus_dataset  # C 2026-08-27: MosaicDataset ist ausgezogen
+    # Code-Review #23b: Groesse der Korpusdatei im Schluessel; jede Datei liegt als
+    # data_dir/basename (`_files`, `_load_file_list`: nur der Basename zaehlt).
     key = neural_net.per_file_cache_key(
-        basename, value_target_variant=kwargs["value_target_variant"],
+        basename, file_size=os.path.getsize(os.path.join(data_dir, basename)),
+        value_target_variant=kwargs["value_target_variant"],
         encoder=kwargs["encoder"], conjunction_head=kwargs["conjunction_head"],
         # Traegerstatus steht seit 2026-08-31 NICHT mehr im Schluessel: der Block
         # ist traegeragnostisch, die Maske kommt beim Zusammenfuegen

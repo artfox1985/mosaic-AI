@@ -283,7 +283,7 @@ class KnobInBothCacheKeys(unittest.TestCase):
     def _keys(self):
         wk = corpus_dataset.window_cache_key("data", self.FILES, value_target_variant="nortv", encoder="2d",
                                              conjunction_head=False)
-        block = file_cache_key.per_file_cache_key("selfplay_test-a_0001.pkl", value_target_variant="nortv",
+        block = file_cache_key.per_file_cache_key("selfplay_test-a_0001.pkl", file_size=1234, value_target_variant="nortv",
                                                   encoder="2d", conjunction_head=False, bootstrap_native=True)
         return wk, block
 

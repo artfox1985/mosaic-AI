@@ -393,26 +393,87 @@ def _connected_components(nodes, games):
     return comps
 
 
-def _mm_fit(comp, wins, games, anchor=None, anchor_elo=ANCHOR_ELO, iters=500, floor=1e-9):
+# Konvergenz des MM-Fits (Nutzer-Auftrag 2026-12-11 "Fit reparieren"). Bis dahin lief der Fit
+# FEST 500 Iterationen und war damit nicht am Optimum: auf dem Register vom 2026-10-09 stand
+# Tessa (v35-b16@400) bei 1660 statt auskonvergiert 1671, nach dem Nachtrag der Entity-Linie
+# (23 Kanten, deren Teilgraph nur ueber Tessa haengt und Tessa am Optimum NICHT bewegt) bei 1620.
+# Jetzt: mindestens MM_MIN_ITERS (haelt die dokumentierte Scheinzahl ungeschlagener Knoten,
+# Review #20, mindestens auf ihrem alten Stand), dann bis die groesste Aenderung von log(gamma)
+# ueber alle NICHT entarteten Knoten unter MM_TOL faellt (1e-9 in log entspricht rund 4e-7 Elo);
+# MM_MAX_ITERS ist der Not-Deckel. Entartet = nur Siege oder nur Niederlagen in der Komponente:
+# dort existiert keine MLE, ihr Wert misst weiter die Iterationszahl (unbeaten_label).
+MM_MIN_ITERS = 500
+MM_TOL = 1e-9
+MM_MAX_ITERS = 200_000
+
+
+def _mm_fit(comp, wins, games, anchor=None, anchor_elo=ANCHOR_ELO, floor=1e-9,
+            min_iters=None, tol=None, max_iters=None, stats=None):
     """Minorization-Maximization-Fit des Bradley-Terry-Modells (Zermelo/
     Hunter 2004) -- konvergiert monoton zur MLE, ohne Matrixinversion.
     gamma_i = exp(beta_i); p(i schlaegt j) = gamma_i/(gamma_i+gamma_j).
     Bei vorhandenem `anchor` bleibt dessen gamma waehrend der Iteration fix
     (verankerter Fit); sonst wird am Ende auf geometrisches Mittel = 1
-    zentriert (Skala sonst unbestimmt -- kein Pfad zum Anker vorhanden)."""
-    gamma = {i: 1.0 for i in comp}
-    for _ in range(iters):
-        for i in comp:
-            if i == anchor:
-                continue
-            num = sum(wins[i][j] for j in comp if j != i and games[i][j] > 0)
-            denom = 0.0
-            for j in comp:
-                if j == i or games[i][j] == 0:
+    zentriert (Skala sonst unbestimmt -- kein Pfad zum Anker vorhanden).
+
+    Parallele (Jacobi-)Aktualisierung aller freien Knoten je Schritt, das ist Hunters
+    MM-Schritt selbst; mit festem Anker bleibt er ein MM-Schritt, weil der Minorant je
+    Knoten separiert. Abbruch nach Konvergenz, siehe MM_TOL. `stats` (dict) nimmt die
+    Iterationszahl und die letzte Aenderung auf (Test und Diagnose)."""
+    min_iters = MM_MIN_ITERS if min_iters is None else min_iters
+    tol = MM_TOL if tol is None else tol
+    max_iters = MM_MAX_ITERS if max_iters is None else max_iters
+    order = sorted(comp)
+    idx = {k: n for n, k in enumerate(order)}
+    m = len(order)
+    num = [0.0] * m
+    G = [[0.0] * m for _ in range(m)]
+    for i in order:
+        for j in order:
+            if i != j and games[i][j] > 0:
+                G[idx[i]][idx[j]] = float(games[i][j])
+                num[idx[i]] += wins[i][j]
+    tot = [sum(row) for row in G]
+    free = [k != anchor for k in order]
+    degenerate = [num[n] <= 0 or num[n] >= tot[n] for n in range(m)]
+    check = [free[n] and not degenerate[n] for n in range(m)]
+    it, delta = 0, float("inf")
+    if _np is not None:
+        Gn = _np.array(G)
+        numn = _np.array(num)
+        freen = _np.array(free)
+        checkn = _np.array(check)
+        g = _np.ones(m)
+        while it < max_iters:
+            it += 1
+            denom = (Gn / (g[:, None] + g[None, :])).sum(axis=1)
+            new = _np.where(numn > 0, numn / _np.where(denom > 0, denom, 1.0), floor)
+            new = _np.where(denom > 0, _np.maximum(new, floor), g)
+            new = _np.where(freen, new, g)
+            delta = float(_np.abs(_np.log(new[checkn]) - _np.log(g[checkn])).max()) if checkn.any() else 0.0
+            g = new
+            if it >= min_iters and delta < tol:
+                break
+        gamma = {k: float(g[idx[k]]) for k in order}
+    else:
+        g = [1.0] * m
+        while it < max_iters:
+            it += 1
+            new = list(g)
+            for a in range(m):
+                if not free[a]:
                     continue
-                denom += games[i][j] / (gamma[i] + gamma[j])
-            if denom > 0:
-                gamma[i] = max(num / denom, floor) if num > 0 else floor
+                denom = sum(G[a][b] / (g[a] + g[b]) for b in range(m) if G[a][b] > 0)
+                if denom > 0:
+                    new[a] = max(num[a] / denom, floor) if num[a] > 0 else floor
+            delta = max((abs(math.log(new[a]) - math.log(g[a])) for a in range(m) if check[a]),
+                        default=0.0)
+            g = new
+            if it >= min_iters and delta < tol:
+                break
+        gamma = {k: g[idx[k]] for k in order}
+    if stats is not None:
+        stats.update({"iters": it, "delta": delta, "converged": delta < tol})
     if anchor is not None and anchor in comp:
         ref = gamma[anchor]
     else:

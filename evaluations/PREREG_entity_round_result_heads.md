@@ -74,6 +74,12 @@ Grundmenge jeweils die Pruefhaelfte des Tessa-Val-Satzes (75 von 150 Dateien), Z
 
 ## par.3 Arm g2-b62: Rundenergebnis plus Lehrer am Start der Folgerunde (ENTWURF, nicht gebaut)
 
+**UEBERHOLT, NIE GEBAUT (Nutzer 2026-12-11: *"ja, beides"*, auf den Vorschlag des Koordinators):** die Frage von
+g2-b62 (Quelle `b` je Rundenblock, Lehrer am ersten Zustand der Folgerunde) ist am gemeinsamen Netz als g2-b73
+(mu 0,5, t10, gepoolt +0,40, z 0,56) und g2-b74 (mu 0,8, t11, -0,51, z -0,85) gemessen, keiner traegt (par.10);
+die Blockform ist Quelle `d` geworden, g2-b87 (par.12). Das "Ja, bleibt" vom 2026-12-07 (par.9.1) ist damit
+erledigt; die Tuerme-Fassung war schon am 2026-12-08 zurueckgestellt. Die Kennung g2-b62 bleibt vergeben.
+
 - **Bauform (PLAN):** Block r gaebe weiter die ganze Rest-Margin aus (Blattwert und Suche unveraendert), wuerde
   sie aber gegen `mu * Form(echtes Ende) + (1 - mu) * Form(Quelle)` lernen. Quelle = beobachtetes Ergebnis der
   Runde r plus die Wert-Verteilung eines festen Lehrers am ersten Zustand der Runde r+1, um das Rundenergebnis

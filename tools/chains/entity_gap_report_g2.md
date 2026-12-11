@@ -61,6 +61,12 @@ Elo; g2-b28 gegen g1-b58: 4,33 Punkte bei 482:318 ~ 72 Elo, `PREREG_entity_g2_wi
 aus drei Seeds; je Seed +0,13 / +2,55 / +2,17; nachgerechnet mit `tools/probes/towers_arena_block_summary.py t17
 g2-b87 --extra t18:3`). Gegen Tessa ist g2-b87 NICHT gemessen; "rund 1700 plus 24" waere eine Rechnung ueber eine
 ungepruefte Transitivitaet und steht hier nicht als Zahl.
+NACHTRAG 2026-12-11 (gemessen, nachgerechnet aus `paired_g2-b87s{1,2}_vs_tessa_live_*_fixed200.json`, je Seed 40
+Bloecke): g2-b87 gegen `tessa_live` s1 +3,76 (z 3,82), Siegquote 0,580; s2 +0,84 (z 1,00), Siegquote 0,515; gepoolt
++2,31 [+1,00; +3,61] (z 3,46), Siegquote 0,547 [0,514; 0,581] (z 2,74). g2-b28 zum Vergleich: Siegquote 0,557 / 0,555,
+gepoolt 0,556 [0,522; 0,590]. Die Transitivitaet traegt NICHT: g2-b87 schlaegt g2-b28 um +1,62, liegt gegen Tessa aber nicht
+ueber g2-b28 (+2,69). Rundensaldo gegen Tessa: R1 +1,50 / +1,36, R5 +2,70 / +2,85, R3 -0,72 / -2,24, R4 -0,27 / -1,32
+(`arena_rounds_tessa_g2-b87sN_*.json`); Seed 2 verliert R3/R4 und mehr Steine auf der Strafleiste (+1,95 je Brett).
 
 ## 2. Zerlegung des Vorsprungs von g2-b28 gegen Tessa
 
@@ -264,16 +270,18 @@ Aufloesung IV) ist neuer, steht aber nur im Vorbericht und im Skill.
 
 ## 7. Offene Messungen (benannt, nicht gefahren)
 
-1. g2-b87 gegen `tessa_live`, feste Laenge, je Seed 200 Paare: schliesst die Transitivitaets-Luecke aus
+1. ERLEDIGT 2026-12-11 (Abschnitt 1, Nachtrag). g2-b87 gegen `tessa_live`, feste Laenge, je Seed 200 Paare: schliesst die Transitivitaets-Luecke aus
    Abschnitt 1 und entscheidet die Erzeugerwahl mit. Kosten rund 3.200 s je Seed.
 2. ERLEDIGT 2026-12-10: Lesung g2-b07 gegen g2-b01 (nicht aufloesbar, Abschnitt 3).
-3. Rest der Versatz-Ursache: `mirror` (210 Partien), `single`, `valueonly`, dann Verdikt.
+3. ERLEDIGT: Versatz-Ursache entschieden (zweiter Vorwaertspass, `PREREG_entity_leaf_value_calibration.md` par.8.2); Kosten im Spiel misst g3.
 4. Regel-Aenderung zum Seed-Anteil im Standardfehler: Nutzer-Entscheid (`PREREG_arena_seed_variance.md` par.4).
 
 ## 8. Offene Nutzer-Entscheide
 
 1. **Promotion:** die Zahlenbedingung "Tessa geschlagen" ist fuer g2-b28s2 erfuellt. Promotion von g2-b28s2 nach
    `/mosaic-champion-promotion`, oder erst g2-b87 gegen Tessa messen und den staerkeren Stand nehmen?
+   NACHTRAG 2026-12-11: g2-b87 gemessen, gepoolt +2,31, Siegquote 0,547 gegen Tessa (g2-b28: +2,69, 0,556); Promotion
+   weiter zurueckgestellt (Nutzer 2026-12-11: *"nein machen wir noch nicht"*).
 2. **Erzeuger von g3** (g3 par.11 E): g2-b28 oder g2-b87; fuer g2-b87 fehlt der Fortschritts-Lauf gegen g1-b58.
    NACHTRAG 2026-12-10: ENTSCHIEDEN, g2-b87 (g3 par.11 E); Seed und Kennung der gestauchten Identitaet offen.
 3. **Rolle von g2-b87:** ersetzt es g2-b28 als Arena-Referenz, und welche Kette bauen kuenftige Bloecke

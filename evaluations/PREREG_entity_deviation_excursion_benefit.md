@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 geplant, Regeln vor dem Training (par.5-par.7). Record-Felder der Abweichstelle (K3) und des Ausflugs gebaut 2026-12-10 (par.9). -->
+<!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 nach g3 verschoben, Nutzer 2026-12-11 (par.8). Record-Felder der Abweichstelle (K3) und des Ausflugs gebaut 2026-12-10 (par.9). -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -222,6 +222,13 @@ gemessen):
 - **Reihenfolge:** erst g2-b02 und g2-b05 auf vorhandenen Daten (nichts am Motor), K7 erst danach.
 
 ## par.8 Reihenfolge und offene Punkte
+
+**NACH g3 VERSCHOBEN (Nutzer 2026-12-11: *"Nach g3 schieben"*).** Die Arme g2-b02 bis g2-b05 (par.5 bis par.7) laufen
+in g2 nicht mehr; keiner ist trainiert, keine Leseregel festgelegt. Vorhanden sind die Partien dafuer (in `data/`
+gezaehlt 2026-12-11: 200 Dateien `selfplay_g1-b58-policy-nodev`, 400 Dateien `selfplay_g1-b58-value-plain`). In g3 werden
+die Fragen neu zugeschnitten: Weg C und Ausflug laufen dort im Erzeuger g2-b87, die Record-Felder `deviation` und
+`excursion_branch` (par.9) machen K2 ohne Log moeglich; ob die g1-b58-Partien als Vergleichsklasse noch taugen, ist
+dabei zu entscheiden. Die Nummern g2-b02 bis g2-b05 bleiben vergeben und werden nicht wiederverwendet.
 
 1. Erzeugung der Klassen ohne Weg C (par.4), nach dem Sockel.
 2. Regeln fuer g2-b02 (par.5) festlegen, dabei den Val-Satz auf Weg C pruefen.

@@ -515,9 +515,21 @@ def _bootstrap_trajectory_lambda_key() -> str | None:
     return "l" + config[1] + ("_opp1" if config[2]["opponent"] else "")
 
 
-def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str,
+def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: str, encoder: str,
                        conjunction_head: bool, bootstrap_native: bool) -> str:
     """Schluessel EINER Korpusdatei (PREREG_cache_build_time.md par.6, Hebel 4).
+
+    **`file_size` (Code-Review 2026-09-26 #23b, eingebaut beim Wechsel g2 -> g3 am
+    2026-12-11):** die Groesse der Korpusdatei in Bytes steht UNBEDINGT im Material
+    (`|fsize_v1=<bytes>`). Vorher war der Schluessel rein namensbasiert: eine ersetzte
+    Datei gleichen Namens (Nachlauf eines abgebrochenen Chunks, neu erzeugter Tail)
+    traf still den Block der alten Datei. Die Groesse ist kein Inhalts-Hash, faengt
+    aber den praktischen Fall (anderer Inhalt, andere Laenge) fuer einen `stat`.
+    Der Preis ist gewollt und war der Grund fuer den Zeitpunkt: alle vorhandenen
+    Bloecke sind unter dem neuen Schluessel nicht mehr adressierbar; beim
+    Generationswechsel werden sie ohnehin neu gebaut (NUM_ACTIONS 451). Pflichtparameter
+    ohne Default, damit kein Aufrufer ihn still weglaesst; die Groesse liest
+    `tools/build_cache_incremental.py::_block_path` per `os.path.getsize`.
 
     EIGENER NAMENSRAUM, nicht der Fenster-Schluessel: dieser hier deckt nur
     ab, was den INHALT eines Datei-Blocks bestimmt. Was das FENSTER bestimmt
@@ -715,4 +727,8 @@ def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str
     _td_marker = td_lambda_marker(TD_LAMBDA)
     if _td_marker is not None:
         material += "|" + _td_marker + "_v1"
+    # Code-Review #23b: Dateigroesse UNBEDINGT angehaengt (Begruendung im Kopf).
+    if isinstance(file_size, bool) or not isinstance(file_size, int) or file_size < 0:
+        raise ValueError(f"per_file_cache_key: file_size muss eine Bytezahl >= 0 sein, nicht {file_size!r}")
+    material += "|fsize_v1=" + str(file_size)
     return hashlib.md5(material.encode()).hexdigest()[:12]

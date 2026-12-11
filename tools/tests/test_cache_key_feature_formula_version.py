@@ -40,7 +40,7 @@ from file_cache_key import per_file_cache_key  # noqa: E402
 FILES = ["selfplay_featfmt_a.pkl", "selfplay_featfmt_b.pkl"]
 WINDOW_KW = dict(value_target_variant="nortv", encoder="2d",
                  conjunction_head=False)
-BLOCK_KW = dict(value_target_variant="nortv", encoder="2d",
+BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d",
                 conjunction_head=False, bootstrap_native=True)
 
 # Knoepfe, die beide Schluessel sonst mitfaerben -- fuer den Test ausgeraeumt,

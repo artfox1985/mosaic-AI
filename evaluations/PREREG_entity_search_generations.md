@@ -1006,6 +1006,9 @@ Vorschlag an den Nutzer; die registrierten Regeln gelten unveraendert, bis er en
   g2-Netz mit S1 (Seite B), Regel "nicht deutlich schlechter" wie Ast M (kein Seed auf H1, gepoolter Block-z > -1,96,
   Margin-KI nicht ganz unter -3). Besteht S1 nicht, bleibt es beim alten R3 (S1 mit g3). Damit die Zuordnung erhalten
   bleibt, wird das g2-Netz zuerst MIT S0 gemessen (Ast M allein), S1 erst danach als eigener Schritt.
+  **ERGEBNIS 2026-12-11:** S1 offline abgenommen, in der Arena t19 schwaecher als S0 (gepoolt -0,98 Punkte je
+  Partie, z -2,28); S1 begleitet das g2-Netz nicht. Die Kettenregel ist gefallen (Nutzer 2026-12-11), S2 wird
+  direkt gegen S0 gemessen (`PREREG_entity_net_tiling.md` par.4i-e, "ERGEBNIS t19").
 
 ## par.9c Offene Punkte (Sammelliste, Durchsicht 2026-12-01)
 

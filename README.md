@@ -42,7 +42,7 @@ Edges measured for `v35-b16`: gate 1 against the reigning champion `v34-b01`
 par.20b); the replication to the cap on a fresh seed (20261603) 249:151 =
 62.3 % over 200 pairs, block-z +5.07; the anchor edge against `hv4_anchor`
 46:4 (fixed n = 50); the champion-2 edge against the frozen artifact `v32-b01`
-107:43 = 71.3 % (n = 150). After the fit `v35-b16@400` stands at **1660** (95% CI [1607, 1713]) from 1,050 rated games, `v34-b01@400` at 1575 [1527, 1624] (the new edges shift the ladder; it was 1595 before) and `v32-b01@400` at 1450 (`evaluations/PREREG_v35_window.md` par.22a). The ladder before this
+107:43 = 71.3 % (n = 150). After the fit `v35-b16@400` stood at **1660** (95% CI [1607, 1713]) from 1,050 rated games (recomputed on 2026-12-11 with a fit that runs to convergence instead of a fixed 500 iterations: **1671** [1619, 1726]), `v34-b01@400` at 1575 [1527, 1624] (the new edges shift the ladder; it was 1595 before) and `v32-b01@400` at 1450 (`evaluations/PREREG_v35_window.md` par.22a). The ladder before this
 promotion, anchored at the frozen heuristic artifact
 `models/frozen_heuristics/hv4_anchor` (Heuristic@150 = 1000,
 `tools/elo_tracker.py report`): `v34-b01` 1595 (95% CI [1546, 1646]),

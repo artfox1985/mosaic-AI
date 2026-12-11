@@ -228,7 +228,7 @@ class _Env:
 class CacheKeys(unittest.TestCase):
     FILES = ["selfplay_e2_a.pkl", "selfplay_e2_b.pkl"]
     WINDOW_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
-    BLOCK_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False,
+    BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d", conjunction_head=False,
                     bootstrap_native=True)
 
     def _keys(self):

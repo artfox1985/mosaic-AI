@@ -69,6 +69,9 @@ par.8 Nr. 1); dasselbe fuer den Ausschluss des faktoriellen Sweeps in par.5.
   noch das Einspielen des Baus und g2-b16 (S1); Lauf von S2, Bau und Lauf von S3, S4, SR5 und ST liegen in g3.
   Der Satz oben "S2 und S3 laufen noch in g2 als Arme g2-b23 und g2-b24" ist damit ueberholt. Folge (Herleitung,
   nicht eigens bestaetigt): die g3-Erzeugung spielt noch ohne S4.
+  **NACHTRAG 2026-12-11:** g2-b16 (S1) ist offline abgenommen und in t19 schwaecher als S0 (-0,98, z -2,28); die
+  Kettenregel ist gefallen (Nutzer), S2 wird in g3 direkt gegen S0 gemessen (`PREREG_entity_net_tiling.md`
+  par.4i-e); SR5 wird als gefuehrte Suche gebaut (par.4i-c).
 - **Zuordnung wie in g2:** jeder Ast bekommt einen eigenen Arm mit eigenem Paar gegen den Basisarm (g2 fuehrt
   rund 20 Arme, g2-b02 bis g2-b22, `PREREG_entity_g2_window.md` par.5b, darunter S1 als g2-b16 und Chip-Gedaechtnis
   C als g2-b14). Die Wirkung ordnen die Paare zu; Ast W braucht dafuer kein Training (Suchknopf, gepaarte Arena auf
@@ -594,8 +597,8 @@ Zusatz 2026-12-08:
   g2-b87s1, Seed 2 von g2-b87s2). NEU fuer die Linie: das g2-Fenster hatte EINEN Erzeuger der eigenen Linie
   (g1-b58, `PREREG_entity_g2_window.md` par.4; in `data/` am 2026-12-10 gezaehlt: 800 Dateien
   `selfplay_g1-b58-policy`, 1.204 `selfplay_g1-b58-value`); ob die Erzeugungskette zwei Netze ohne Umbau
-  bedient, ist UNGEPRUEFT. Weiter offen: Arena von g2-b87 gegen `tessa_live` und der Fortschritts-Lauf gegen
-  g1-b58 (Punkt 1 oben), jetzt fuer beide Seeds.
+  bedient, ist UNGEPRUEFT. Arena von g2-b87 gegen `tessa_live` und der Fortschritts-Lauf gegen g1-b58: GESPIELT
+  2026-12-11 (`PREREG_entity_g2_window.md` par.9 ERGEBNIS (c); Tessa-Zahlen unten bei par.13).
 
 ### F: Nicht hierher verschoben (im g2-Fenster als entschieden oder ausgelagert markiert, 2026-12-08)
 
@@ -603,6 +606,8 @@ Zusatz 2026-12-08:
   entschieden bzw. umgesetzt, Fundstellen je Vermerk dort.
 - Rezeptfrage Traeger-Maske: offen, aber schon gefuehrt in par.4 oben (Vorbehalt) und in
   `PREREG_entity_g2_carrier_mask_arena.md` par.4; hier nicht doppelt.
+- Weg C und Ausflug, Arme g2-b02 bis g2-b05: NACH g3 VERSCHOBEN (Nutzer 2026-12-11), gefuehrt in
+  `PREREG_entity_deviation_excursion_benefit.md` par.8; in den Versuchsplan g3 noch nicht aufgenommen.
 - Armtabelle g2-Fenster par.5b, Zeile g2-b28: ENTSCHIEDEN (`PREREG_entity_g2_carrier_mask_arena.md` par.4 "ERGEBNIS").
 
 ## par.12 Versuchsplan g3: ausgelagert
@@ -691,8 +696,9 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
 - Tessa bleibt klein, bis die Arena gegen `tessa_live` zeigt, ob sie staerker spielt als g2-b87; dann waere ihr
   Anteil neu zu entscheiden (Nr. 5). Vorwissen: g2-b28 schlaegt `tessa_live` gepoolt +2,69 Punkte je Partie (z 3,81, 80
   Bloecke; Lagebericht g2, in STATUS nachgerechnet), g2-b87 schlaegt g2-b28 um +1,62; dass Tessa staerker spielt
-  als g2-b87, ist damit unwahrscheinlich (HERLEITUNG, Ketten von Margins addieren sich nicht zwingend). Die Arena
-  g2-b87 gegen `tessa_live` laeuft auf der zweiten Maschine (Nutzer 2026-12-10), danach der Lauf gegen g1-b58.
+  als g2-b87, ist damit unwahrscheinlich (HERLEITUNG, Ketten von Margins addieren sich nicht zwingend). GEMESSEN
+  2026-12-11 (zweite Maschine, nachgerechnet): g2-b87 gegen `tessa_live` gepoolt +2,31 [+1,00; +3,61] Punkte je Partie
+  (z 3,46, 80 Bloecke; s1 +3,76, s2 +0,84), Siegquote 0,547 [0,514; 0,581] (s1 0,580, s2 0,515). Tessa spielt nicht staerker als g2-b87; der Anteil bleibt Nutzer-Entscheid.
 - Kosten (HERLEITUNG, Planungsgroesse 3,31 s je Partie, fuer g2-b87 ungemessen): 40.000 Partien rund 37 Stunden
   auf einer Maschine, auf zwei Maschinen je Seed rund 18 Stunden; dazu g1-b58 und Tessa (Tessa rund 4,3 bis 5,5 s
   je Partie, `docs/measured_runtimes.md:95` und die DAgger-Zeile).
@@ -742,6 +748,58 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
   (HERLEITUNG aus `PREREG_entity_g2_window.md` par.4). Spitzenbedarf von `train.py` und Groesse des Monolithen
   sind nicht gemessen; ein Cache-Bau ueber das volle Fenster vor dem ersten Training zeigt es.
 - **Probe-Chunk:** Pflicht-Felder zaehlen (par.13.1), Laufzeit je Partie, Stauchung im Lauf-Manifest sichtbar.
+- **Einpass-Smoke und Auffuellen mit Sims (PLAN, registriert 2026-12-11 VOR dem Lauf; Nutzer: *"mach auch einen
+  smoke test wieviel wanduhr wir durch den einpass gewinnen und dann fuellen wir die gewonnene zeit mit sims
+  auf"*):** Die Erzeuger-Specs `models/g2-b90s{1,2}.spec.json` tragen kein `single_pass_other_val`; dann gilt
+  die Umgebung `MOSAIC_SINGLE_PASS_OTHER_VAL` (`engine/src/net_mcts.rs:1374-1375`, `:1819`). KORRIGIERT
+  2026-12-11: die erste Fassung schloss daraus "zwei Vorwaertspaesse", das war ungeprueft. Das g2-Erzeugungsrezept
+  setzt die Umgebung auf 1 (`models/entity_g2_generation.recipe.json`), die g2-Erzeugung lief also mit Einpass; ein
+  g3-Rezept gibt es noch nicht. Gemessen ist die Ersparnis nur in Arena-Form (37 Prozent,
+  `PREREG_entity_g3_experiment_plan.md` par.9), nicht in der Erzeugungsform.
+  - Arme auf g2-b90s1, Erzeugungsform, gleiche Seeds, 10 Threads, exklusiv: (A) zwei Paesse
+    (`MOSAIC_SINGLE_PASS_OTHER_VAL` 0); (B) Einpass (1); (C) wie B, `main` in `node_kind_net_sims` so erhoeht, dass die Wanduhr je Partie
+    der von A entspricht. Kennungen der Spec-Varianten vor der Vergabe greppen.
+  - Messgroesse: Sekunden je Partie aus dem Lauf-Manifest (`laufzeit`), Grundmenge die Partien des Arms. Start
+    von C: `main_C = 565 * t_A / t_B` (HERLEITUNG, `main` traegt rund 90 Prozent der Sims in R1-R4; die Schaetzung
+    ueberschaetzt leicht), dann EIN Nachstellschritt, falls t_C ausserhalb +-5 Prozent von t_A liegt.
+  - Nur Wanduhr, keine Staerke: ob Einpass und mehr `main` gleich oder staerker spielen, beantwortet der Schritt
+    "lernt das Netz noch" (Skill-Schritt 1b, Sims-Messungen) und Plan S Faktor B, nicht dieser Smoke.
+  - **ERGEBNIS A / B (2026-12-11):** je 100 Partien, Seeds 20295000, 10 Threads, Rezept
+    `models/entity_g3_einpass_smoke.recipe.json`, Manifeste `data/manifest_g2-b90s1-smoke2pass_20261211_051920.json`
+    und `..._smoke1pass_20261211_053925.json`. (A) zwei Paesse 1.199,1 s Wanduhr, 11,99 s je Partie (20.438 Zuege);
+    (B) Einpass 595,4 s, 5,95 s je Partie (20.651 Zuege). Einpass spart in der Erzeugungsform 50 Prozent (Faktor
+    2,01; in Arena-Form 37 Prozent). Nebenlast: neben A wenige Sekunden Skriptlast, neben B rund 2 Minuten ein
+    Datei-Grep ueber den Baum; beide Zahlen gelten als moeglicherweise leicht GEBREMST. Arm C: `main_C` = 565 *
+    11,991 / 5,954 = 1.138, Spec `models/g2-b91s1.spec.json` (g2-b90s1 mit `main` 1.138), Klasse
+    `c-1pass-main1138`, laeuft. Kosten des Fensters (HERLEITUNG aus B, je Partie gleich teuer angenommen): 52.000
+    Partien mit `main` 565 rund 86 Stunden Maschinenzeit; mit `main` 1.138 so viel wie A, rund 173 Stunden.
+- **Sims-Messung "lernt das Netz noch" (PLAN, registriert 2026-12-11 VOR dem Lauf; Nutzer: *"ja, so machen, arena
+  erst wenn info"*, zur Aufnahme-Pruefung: *"dann mach das mal"*):** Vorbild `PREREG_entity_g2_generation_sims.md`
+  par.4d. Drei Teile, nacheinander, exklusiv, nach dem Einpass-Smoke:
+  - (a) **Information oder Rauschen (Vorschau).** Schueler wie Smoke-Arm B (g2-b87s1 mit Spec g2-b90s1,
+    Erzeugungsform Klasse `policy`, Einpass, Seeds ab 20295000, 100 Partien); Lehrer dasselbe Netz ueber den
+    DAgger-Pfad, einmal mit Spec g2-b90s1 (N), einmal mit einer Spec, die alle Werte in `node_kind_net_sims`
+    verdoppelt und `r5_net_sims` 400 laesst (2N). Geprueft 2026-12-11: die Lehrer-Suche nimmt die Sims je
+    Knotenart aus ihrer eigenen Spec (`engine/src/self_play.rs:5389` ueber `round_adjusted_base_sims`,
+    `engine/src/net_mcts.rs:9054-9063`); Runde 5 ist damit die Kontrolle und muss bitgleich sein. Identitaet: die
+    gespielten Zuege beider Lehrerlaeufe gleich denen von Smoke-Arm B. Auswertung
+    `tools/probes/sims_information_check.py --target u`: je Runde Brier-Differenz N minus 2N, gepaart je Stellung,
+    dazu der mittlere Fehler (Achsenabschnitt) je Stufe, weil der Einpass-Versatz ein systematischer Fehler ist
+    und mehr Sims nur Rauschen senken. Lesart wie par.4d dort: Information, wenn eine der Runden 2-4 signifikant
+    positiv ist und keine signifikant negativ. K8a dazu: Anteil Lehrerzug N ungleich 2N je Runde gegen einen
+    Rauschboden aus Schuelerzug gegen Lehrerzug bei N an Records ohne Abweichung (gleiche Spec und Sims, nur anderer
+    Such-Seed; HERLEITUNG, Vergleichbarkeit der beiden Zugdefinitionen vor der Auswertung am Code pruefen).
+    Staerkearena N gegen 2N nur, wenn (a) Information zeigt.
+  - (b) **Divergenz Netz gegen Suche** je Stufe aus denselben Records (`tools/probes/net_search_divergence.py`).
+  - (c) **Rueckblick: hat das Training die Luecke aufgenommen?** Auf dem g2-Val-Satz (`data/window_entity_g2_val.txt`,
+    40 Dateien `g1-b58-policy`, nicht trainiert) je Drafting-Record mit mehr als einer legalen Aktion:
+    KL(Suchpolicy des Records || Prior) und Anteil "Suchzug ist nicht der Prior-Favorit", einmal mit dem Prior des
+    Erzeugers g1-b58 (die Luecke, die g2 lernen sollte), einmal mit g2-b87s1 und g2-b87s2 (was nach dem Training
+    bleibt); Aufnahme = 1 - KL(g2-b87) / KL(g1-b58), je Runde und gepoolt, CI Datei-Bootstrap. Grenze der Lesart
+    (HERLEITUNG): die verbleibende KL enthaelt das Rauschen der Ziele selbst (Gumbel-Ziel bei endlichen Sims);
+    ohne dessen Boden ist "Kapazitaet oder Datenmenge" nicht von "Zielrauschen" zu trennen. Kein Entscheid aus (c)
+    allein.
+  - Kosten: nicht gemessen. Ergebnisse hier, Kopf und Index im selben Zug.
 
 ## par.14 Kandidaten fuer g4 (Sammelstelle, angelegt 2026-12-10)
 

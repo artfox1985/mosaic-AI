@@ -1,0 +1,77 @@
+{
+ "recipe_version": 1,
+ "tool": "self_play",
+ "description": "Sims-Messung 'lernt das Netz noch' (PREREG_entity_g3_window.md par.13.4, Teil a): Schueler wie Smoke-Arm B (g2-b87s1, Spec g2-b90s1, Einpass, Seeds 20295000, 100 Partien); Lehrer dasselbe Netz ueber den DAgger-Pfad mit Spec g2-b90s1 (N) bzw. g2-b92s1 (alle node_kind_net_sims verdoppelt, r5_net_sims 400 gleich: Runde 5 ist die Kontrolle).",
+ "common": {
+  "mode": "network",
+  "model": "models/alphazero_g2-b87s1_leafeu.onnx",
+  "spec": "models/g2-b90s1.spec.json",
+  "sims": 400,
+  "tau_tiebreak_q": 2,
+  "threads": 10,
+  "chunk": 50,
+  "per_file": 10,
+  "return_order_random_p": 0.81,
+  "tau_argmax_from_move": 1,
+  "start_slot_random_p": 0.15,
+  "tie_mirror_p": 0.5,
+  "label_rng_split": true,
+  "excursion_reshuffle": true
+ },
+ "env": {
+  "MOSAIC_STACK_DRAW_RESEARCH": "1",
+  "MOSAIC_R5_NET_SOLVER": "0",
+  "MOSAIC_ENTITY_NATIVE": "1",
+  "MOSAIC_RECORD_PLAYED_ACTION": "1"
+ },
+ "classes": {
+  "t-n": {
+   "seed": 20295000,
+   "games": 100,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "dome_dice": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "label_sims": 400,
+    "label_deferred": true
+   },
+   "description": "Schueler wie b-1pass, Lehrer models/g2-b90s1.spec.json.",
+   "version": "g2-b90s1-sims-tN",
+   "env": {
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_LABEL_DEFERRED": "1"
+   },
+   "label_model": "models/alphazero_g2-b87s1_leafeu.onnx",
+   "label_spec": "models/g2-b90s1.spec.json",
+   "label_sims": 400
+  },
+  "t-2n": {
+   "seed": 20295000,
+   "games": 100,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "dome_dice": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "label_sims": 400,
+    "label_deferred": true
+   },
+   "description": "Schueler wie b-1pass, Lehrer models/g2-b92s1.spec.json.",
+   "version": "g2-b90s1-sims-t2N",
+   "env": {
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+    "MOSAIC_LABEL_DEFERRED": "1"
+   },
+   "label_model": "models/alphazero_g2-b87s1_leafeu.onnx",
+   "label_spec": "models/g2-b92s1.spec.json",
+   "label_sims": 400
+  }
+ }
+}

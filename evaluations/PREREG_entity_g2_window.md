@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritt fester Laenge gegen g1-b58: g2-b28 gepoolt +4,33 [+3,20; +5,46], g2-b41 (Tuerme) +2,72 [+1,55; +3,89], je 80 Bloecke (par.9). Arme der Tabelle par.5b entschieden oder ausgelagert (Zeiger je Zeile); die offenen Reste (g2-b07, Nachrechnungen zum lambda-Sweep, Wert-Kurve, Schwarm-Pruefung par.7d, Erzeugerwahl) stehen seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11. -->
+<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritt fester Laenge gegen g1-b58: g2-b28 gepoolt +4,33 [+3,20; +5,46], g2-b41 (Tuerme) +2,72 [+1,55; +3,89], g2-b87 +5,39 [+3,95; +6,82], je 80 Bloecke (par.9). Arme der Tabelle par.5b entschieden oder ausgelagert (Zeiger je Zeile); die offenen Reste (g2-b07, Nachrechnungen zum lambda-Sweep, Wert-Kurve, Schwarm-Pruefung par.7d, Erzeugerwahl) stehen seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -581,6 +581,24 @@ Standard-Kennzahlen (s1 / s2; Kandidat gegen g1-b58, je Seite 400 Bretter; `prog
 
 Laufzeit, nativ, 14 Threads, `--board-calls parallel`: Seed 1 7.532,5 s (18,8 s je Partie, ohne eigene Nebenlast),
 Seed 2 8.567,1 s (21,4 s je Partie, GEBREMST: Bau, `cargo test` und ab 09:04 ein GPU-Training daneben).
+
+**ERGEBNIS (c) g2-b87 gegen g1-b58: FORTSCHRITT (2026-12-11).** Gelaufen auf der zweiten Maschine (Auftrag
+`tools/chains/entity_g2_b87_tessa_remote.md` Abschnitt 2b, Bericht `tools/chains/entity_g2_b87_tessa_report.md`),
+selbst nachgerechnet aus `per_pair_scores` von `progress_g1-b58_vs_g2-b87s{1,2}_s20263101_fixed200.json`;
+Grundmenge je Seed 200 Paare = 400 Partien = 40 Bloecke zu 5 Paaren, Einheit Punkte je Partie, Kandidat minus g1-b58.
+
+| | Margin | SE (Block) | z | 95-%-KI | Siege Kandidat : g1-b58 (Siegquote) | Block-z Siegquote |
+| --- | --- | --- | --- | --- | --- | --- |
+| Seed 1 (40 Bloecke) | +4,68 | 1,09 | +4,29 | +2,54 bis +6,82 | 244 : 156 (0,610) | +4,31 |
+| Seed 2 (40 Bloecke) | +6,10 | 0,97 | +6,27 | +4,19 bis +8,00 | 261 : 139 (0,653) | +5,91 |
+| **gepoolt (80 Bloecke)** | **+5,39** | 0,73 | +7,37 | **+3,95 bis +6,82** | 505 : 295 (0,631 [0,596; 0,667]) | +7,21 |
+
+Die untere KI-Grenze liegt ueber 0: g2-b87 ist ein Fortschritt gegen den Erzeuger, groesser als g2-b28 (+4,33) und
+g2-b41 (+2,72) (getrennte Laeufe, gleiche Block-Seeds, nicht als eigener Test gelesen). Rundensaldo (aus
+`progress_g2-b87sN_rounds.json`, Kandidat minus g1-b58, Punkte je Brett, 400 Bretter je Seite): R1 -0,26 / -0,29, R2
++1,02 / +1,12, R3 +1,02 / +0,35, R4 +1,32 / +1,78, R5 +0,11 / +1,27; Strafleisten-Steine +1,13 / +0,61. Spalten,
+Platten und uebrige Standard-Kennzahlen: Bericht Abschnitt 4 (dort aus den Artefakten, hier NICHT nachgerechnet).
+Laufzeit 5,77 / 5,64 s je Partie (`laufzeit`-Bloecke).
 
 **ENTSCHIEDEN (Nutzer 2026-12-03): das Entity-Netz spielt die Fortschrittsmarke mit SEINER Spec**, nicht mit der
 Tessa-Spec wie g1 (par.10.9 der Stammdatei): *"unsere seite hat nun eine andere aufteilung. auch das gehoert zum

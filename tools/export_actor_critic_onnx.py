@@ -16,7 +16,7 @@ erkennt ein Entity-Netz am Initializer `conv.pos` (`entity_infer.rs` `onnx_is_en
 heissen die Gewichte `actor.*` und `critic.*`, ein Lauf mit `MOSAIC_ENTITY_NATIVE=1` fiele fuer
 dieses Netz STILL auf tract zurueck (`net.rs` `build_entity_native` gibt dann `None`), waehrend
 die Einzelnetze nativ liefen. Arenen mit diesem Netz laufen deshalb auf BEIDEN Seiten ohne den
-Schalter (Kette `tools/chains/entity_g2_b30.ps1`).
+Schalter (Kette `tools/chains/entity_g2_b30.ps1`, geloescht 2026-12-11, Git-Historie).
 
 Aufruf (Rechenlast: CPU, rund eine Minute, ungemessen):
     python -X utf8 tools/export_actor_critic_onnx.py --actor g2-b25s1 --critic g2-b28s1 \\

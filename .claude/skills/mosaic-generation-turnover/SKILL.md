@@ -73,6 +73,22 @@ Vorbild in allen Punkten: die g2-Vorbereitung vom 2026-12-02 (Stammdatei par.6b,
 5. **Stimmt die Suchform?** Der Wert-Schwarm (`--value-only`) sucht ohne `pcr_cheap_node_kinds` 1 in der Spec
    JEDEN Knoten mit `--sims` (Sims je Knotenart und `r5_net_sims` greifen nicht, `self_play.rs` Billigzweig);
    per Record-Feld `search_sims` (Knotenart, Budget) an einer Probe-Datei nachsehen.
+6. **Rueckblick: hat das Training die Luecke aufgenommen?** (Nutzer 2026-12-11.) Gehoert zum Wechsel, weil erst
+   dann beides vorliegt: das neu trainierte Netz und die Suchziele der Generation, aus der es gelernt hat. Gemessen
+   wird, wie viel vom Vorsprung der Suche der abgelaufenen Generation im Prior des neuen Netzes angekommen ist:
+   KL(Suchpolicy || Prior) und Anteil "Zug der Suche ist nicht der Favorit des Netzes" auf den Records der
+   abgelaufenen Generation, altes Netz gegen neues Netz (`tools/probes/net_search_divergence.py` mit `--checkpoint`
+   je Netz), dazu der Policy-Verlust auf dem Val-Satz gegen die Entropie der Ziele als Untergrenze. Bleibt der
+   Verlust deutlich ueber der Entropie stehen, obwohl die Ziele sauber sind, sitzt die Grenze bei Kapazitaet oder
+   Datenmenge, und mehr Sims helfen nicht. Kostet keine neuen Partien. Regel vor dem Lauf registrieren.
+7. **Kontrolle waehrend und nach dem Self-Play** (Nutzer 2026-12-11): die Divergenz Netz gegen Suche direkt aus den
+   Records der laufenden Erzeugung, am ersten Probe-Chunk und am fertigen Korpus (`net_search_divergence.py`,
+   dieselbe Skala wie in Nr. 1). Prueft, ob die gewaehlten Sims sich in den echten Partien so verhalten wie in der
+   Vorschau Nr. 1 bis 3. Braucht keinen Lehrerlauf und keine zusaetzlichen Partien.
+
+**Zeitpunkt:** Nr. 1 bis 5 sind die Vorschau mit dem neuen Erzeuger und laufen VOR der Erzeugung (danach sind die
+Partien gespielt); Nr. 6 ist der Rueckblick auf die abgelaufene Generation und laeuft beim Wechsel; Nr. 7 laeuft
+mit der Erzeugung. Eine Staerkearena N gegen 2N nur, wenn Nr. 3 Information zeigt (Nutzer 2026-12-11).
 
 **Partienzahl (je Klasse):**
 1. Fenster-Mengen in der Fenster-Prereg ENTSCHIEDEN (Sockel mit Policy, Schwarm nur Wert, Altbestand), mit Bestand
@@ -114,10 +130,6 @@ Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezep
   prueft nur Skill-Verweise, keine Skript-Verweise).
 
 ### 4. Self-Plays, Bloecke und Monolithe der toten Fenster loeschen
-
-- **Einmalig beim naechsten Wechsel (eingeplant 2026-10-02, Code-Review #23b):** die Dateigroesse in
-  den Block-Schluessel (`engine/py/file_cache_key.py`, versionierter Marker), weil die Bloecke ohnehin
-  neu gebaut werden. Danach diesen Punkt hier streichen.
 
 - Zuerst die Fensterliste der NAECHSTEN Generation bauen (Prereg par.1 der
   neuen Fenster-Prereg, `tools/generate_carrier_manifest.py --pick`,

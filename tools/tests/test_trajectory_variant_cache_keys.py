@@ -45,16 +45,18 @@ BOOTSTRAP_KNOBS = (
 # Dateinamen statt voller Pfade (docs/pitfalls.md); die Block-Schluessel bleiben.
 # Neu gesetzt 2026-12-07 (beide Schluessel): NUM_ACTIONS 415 -> 451 (S1 des Netz-Tilings,
 # PREREG_entity_net_tiling.md par.4i-b); 415er-Bloecke und -Monolithe sind zu Recht nicht mehr adressierbar.
+# Neu gesetzt 2026-12-11 (nur Block-Schluessel): Dateigroesse `|fsize_v1=<bytes>` im Material
+# (Code-Review #23b, file_cache_key.py); der Test rechnet mit file_size=1234.
 LEGACY_KEYS = {
-    "stock": ({}, ("682dc9f8cf10", "07615f0ac249")),
+    "stock": ({}, ("682dc9f8cf10", "38a92ff37f60")),
     "b03_traj_k1": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "1"},
-                    ("67721c624516", "a7aab43b7f31")),
+                    ("67721c624516", "f47fa4e44030")),
     "b05_traj_k2": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "2"},
-                    ("a3e045098b18", "00c35d477d83")),
+                    ("a3e045098b18", "21898ecf888e")),
     "b06_traj_k3": ({"MOSAIC_BOOTSTRAP_SOURCE": "trajectory", "MOSAIC_BOOTSTRAP_HORIZON_ROUNDS": "3"},
-                    ("ef75563d642d", "8a3fe4aa85dc")),
+                    ("ef75563d642d", "b015f920095c")),
     "b04_margin_20": ({"MOSAIC_BOOTSTRAP_SOURCE": "margin", "MOSAIC_BOOTSTRAP_MARGIN_SCALE": "20"},
-                      ("5a06d9289102", "42276edd86a0")),
+                      ("5a06d9289102", "0a095949835b")),
 }
 # Arm -> (Umgebung, Marker im Fenster-Material, Marker im Block-Material).
 VARIANTS = {
@@ -95,7 +97,7 @@ def block_material_and_key():
 
     # per_file_cache_key importiert hashlib lokal und ruft hashlib.md5 einmal.
     with mock.patch.object(hashlib, "md5", spy):
-        key = file_cache_key.per_file_cache_key(BLOCK_BASENAME, value_target_variant="nortv", encoder="2d",
+        key = file_cache_key.per_file_cache_key(BLOCK_BASENAME, file_size=1234, value_target_variant="nortv", encoder="2d",
                                                 conjunction_head=False, bootstrap_native=True)
     return seen["material"], key
 

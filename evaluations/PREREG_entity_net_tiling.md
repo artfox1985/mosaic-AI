@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral im Ausgang, 204:196, Margin +0,94 bei Block-SE 0,87, verschiebt Chips nach Runde 5; Standard der Linie (par.4i, par.10.21). S0 nicht in GUI und Referee verdrahtet, im Self-Play ungeprueft; S1 und S2 gebaut (Zweig net-tiling-g2), g2-b16 = Zellzeilen auf eingefrorenem g2-b87, Abnahme-Arena t19 auf der zweiten Maschine beauftragt, nicht gelaufen; S2-Lauf, S3, S4 nach g3 (par.4i-e); SR5 (Runde 5, par.4i-c) nach g3 verschoben; Stufe ST (Drafting-Suche laeuft ins eigene Tiling, nach S3, fuer g3) registriert, nicht gebaut (par.4i-d); S1-S3 als Kette g2-b16/b23/b24 auf der zweiten Maschine (Stammdatei par.9b, par.4i-a). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -115,8 +115,12 @@ laufen"*. Die Regeln fuer S1 (g2-b16) stehen in der Stammdatei par.9b ("R3 fuer 
 S1 bis S3 laufen als eigener Strang auf der zweiten Maschine; die Exklusivitaetsregeln gelten dort je Maschine.
 
 **Gemeinsam fuer beide Arme:**
-- Kette: jede Stufe wird gegen die VORIGE gemessen (S2 gegen S1, S3 gegen S2), gleiches g2-Netz, gleiche Linien-Spec bis
-  auf den Tiling-Teil. Startet eine Stufe, ohne dass die vorige bestanden hat, ist das ein Regelbruch.
+- ~~Kette: jede Stufe wird gegen die VORIGE gemessen (S2 gegen S1, S3 gegen S2), gleiches g2-Netz, gleiche Linien-Spec bis
+  auf den Tiling-Teil. Startet eine Stufe, ohne dass die vorige bestanden hat, ist das ein Regelbruch.~~
+  **KETTENREGEL GEFALLEN (Nutzer 2026-12-11: *"ja, kettenregel faellt, registrieren"*; Begruendung par.4i-e,
+  "ERGEBNIS t19").** S1 wird nur offline abgenommen; S2 wird direkt gegen S0 gemessen (Referenz = dasselbe Netz mit
+  S0, Seite A). Gegen welche Referenz S3 gemessen wird, ist NICHT entschieden (Nutzer-Entscheid vor dem Lauf von
+  S3). Regel "nicht deutlich schlechter" und Pflichtberichte unveraendert.
 - Arena nach Messkonvention par.7a GESPIEGELT: Referenz (vorige Stufe) Seite A, Kandidat Seite B, 400 Sims, Blockgroesse 5,
   SPRT p0 0,50 gegen p1 0,65, Deckel 200 Paare je Seed, 2 Seeds (Nutzer 2026-12-03 *"Ueberall 2 Seeds"*), `--log-games`.
 - **Bestanden = "nicht deutlich schlechter"** wie S1 und Ast M: kein Seed auf H1, gepoolter Block-z > -1,96 und das
@@ -192,6 +196,24 @@ des g3-Ziels fehlt: *"Ja, registrieren."* Die Stufe heisst SR5 (nicht S5: das Ku
   Runde 5 dann ein Policy-Ziel bekommen (One-hot auf die exakte Wahl), ist NICHT Teil dieser Stufe.
 - **Kennung:** g2-b50 (Arena-Arm ohne Training; am 2026-12-05 frei, `git grep` ueber `evaluations/`, `docs/`,
   `models/`, `tools/`).
+- **NACHTRAG 2026-12-11 (Nutzer im Chat der zweiten Maschine, `tools/chains/entity_g2_b16_report.md` Abschnitt 8
+  Nr. 2-5; registriert auf *"ja, kettenregel faellt, registrieren"*):**
+  - **SR5 ist nicht exakt.** Nutzer: *"nur ist es nicht exakt. weil du hast noch bonuschips und dann gehen die die
+    schritte aus"*. Exakt ist der Wert eines fertigen Abschlusses (Runde 5 endet die Partie), die WAHL nur, solange
+    weder `budget_exhausted` (20.000 Schritte) noch `cap_hit` (512 Abschluesse) greift; mit Bonuschips kann beides
+    reissen. Haeufigkeit nicht gemessen. Die Frage oben ("ALLER Abschluesse") ist entsprechend zu lesen.
+  - **Schwerpunkt neu.** Nutzer: *"ich wuerde mich in sr5 mehr darauf fokussieren"*: SR5 wird als GEFUEHRTE Suche
+    ueber das Tiling der Runde 5 gebaut (Netz-Prior ueber Zellen und, ab S3, Chips; Blattwert = echter Endstand, kein
+    Wertkopf). Die blinde Aufzaehlung bleibt als Vergleichsarm. Voraussetzung fuer die Chip-Fuehrung ist S3.
+  - **Schritt 1 erweitert:** zusaetzlich der Anteil der Runde-5-Entscheide mit gerissenem Budget und, in diesen
+    Faellen, der Endstand-Abstand zwischen gefundener Wahl und einer Wahl mit grossem Budget (Grundmenge eigene
+    Tiling-Entscheide in Runde 5, Einheit Punkte Endstand).
+  - **Annahme oben BESTAETIGT** (Nutzer: *"das ist korrekt. das tiling ist unabhaengig vom gegner"*): der eigene
+    Endstand genuegt als Blattwert.
+  - **Tiebreak** (Nutzer: *"tiebreak geht ueber den startspielerstein"*; laut Bericht geprueft an
+    `docs/engine_manual.md` Zeile 228-230 und `engine/src/game.rs:744-750`, vom Koordinator nicht nachgelesen): der
+    Stein ist beim Tiling der Runde 5 vergeben, der hoechste eigene Endstand maximiert Margin und Siegchance
+    zugleich; keine Sonderbehandlung im Blattwert.
 
 ## par.4i-d Stufe ST: Drafting-Suche laeuft ins eigene Tiling weiter (registriert 2026-12-07, VOR Bau und Lauf; fuer g3)
 
@@ -359,6 +381,37 @@ plan das wir auf die zweitmaschine schieben"*.
     Arena ueber `tools/probes/value_tower_move_divergence.py` (b87 gegen b16, beide mit der b87-Spec, erwartet 0
     verschiedene Zuege). Abnahme-Arena **t19** (je Seed 1 und 2, Kette `entity_g2_towers_a1_arena.ps1`, 200 Paare
     fester Laenge). Auftrag: `tools/chains/entity_g2_b16_remote.md`.
+- **ERGEBNIS t19 (2026-12-11; gelaufen auf der zweiten Maschine, Bericht `tools/chains/entity_g2_b16_report.md`;
+  Arena-Zahlen vom Koordinator an den Artefakten `evaluations/artifacts/towers_a1_t19_s{1,2}_*fixed200.json`
+  nachgerechnet): S1 SPIELT SCHWAECHER ALS S0, wie erwartet.** Seite A g2-b87sN mit S0, Seite B g2-b16sN mit S1, je
+  Seed 200 Paare = 40 Bloecke a 5 Paare, Einheit Punkte Margin B minus A je Partie: Seed 1 -1,31 (SE 0,53, z -2,46),
+  Seed 2 -0,65 (SE 0,68, z -0,96), gepoolt 80 Bloecke **-0,98 (SE 0,43, z -2,28), KI [-1,83; -0,14]**. SPRT Seed 1
+  auf H1 (LLR +3,36 bei Grenzen +-2,94, Block 28), Seed 2 +0,38 (Bericht, nicht nachgerechnet). Nach der damaligen
+  Regel (Stammdatei par.9b R3) waeren zwei von drei Bedingungen verletzt. Mit Seed-Anteil tau^2 0,34
+  (`PREREG_arena_seed_variance.md`) z -1,65; Seed 1 auf H1 bliebe.
+  - **Wo:** Verlust in beiden Seeds in Runde 2-4, also dort, wo S1 waehlt (R4 -0,67 / -0,73, z -1,93 / -1,94);
+    R1 und R5 null. Strafleiste je Brett A / B 8,22 / 8,79 und 9,00 / 9,25; Spalten gleich; kein Plattenkriterium
+    gepaart signifikant. S1 waehlt eine andere Zelle als S0 in 337 von 5.219 bzw. 339 von 5.170 gezaehlten
+    Tiling-Schritten (Bericht Abschnitt 4).
+  - **Offline-Abnahme S1: bestanden.** Treffer gegen S0 0,817 / 0,819 (Hold-out, n 9.513 Platzierungsschritte mit
+    mindestens zwei legalen Zellen, Zufallsboden 0,467), je Runde R1-R4 0,64 / 0,75 / 0,83 / 0,88; Einfrier-Pruefung
+    82/82; Paritaet bestanden; Gleichheit mit g2-b87 unter S0 0 von 500 Zuegen je Seed (Bericht Abschnitt 2, 3).
+  - **Lesung (Nutzer 2026-12-11, im Chat der zweiten Maschine, Bericht Abschnitt 8 Nr. 1):** *"warum sollte s1 nicht
+    deutlich schlechter sein wenn es ein reiner nachahmer ist. das haben wir beim hauptspiel schon gesehen dass ein
+    netz ohne suche einfach nur schwach ist."* S1 ahmt S0 ohne Vorausschau nach; jede Abweichung waehlt eine Zelle,
+    die S0 schlechter bewertet hat. Die Arena bestaetigt die Erwartung, sie ist keine Abnahme einer Spielstufe.
+  - **ENTSCHEID (Nutzer 2026-12-11: *"ja, kettenregel faellt, registrieren"*):** S1 ist offline abgenommen und dient
+    nur als Geruest (Zellzeilen, Prior fuer S2); als Spieler wird es nicht uebernommen. Die Kettenregel aus
+    par.4i-a faellt: S2 wird direkt gegen S0 gemessen. Die Stammdatei-Regel "Besteht S1 nicht, bleibt es beim alten
+    R3 (S1 mit g3)" ist damit gegenstandslos.
+  - **S2 bleibt in g3 (Nutzer 2026-12-11: *"Nein, S2 in g3"*,** auf die Frage, ob S2 nach dem Wegfall der
+    Kettenregel noch in g2 laeuft). Der Zuschnitt g2 / g3 oben gilt unveraendert.
+  - **EINGESPIELT 2026-12-11:** Zweig `net-tiling-g2` nach `main` zusammengefuehrt (Merge `e1008d37`, ohne
+    Konflikt; Rust-Suite 1.024 gruen, Python-Suite 1.168 gruen, 2 uebersprungen; `docs/knobs.md` aktuell, 173
+    Knoepfe). Voraussetzung "in g2 kein Training auf 415 mehr" geprueft (g2-b62 ueberholt, uebrige Arme
+    zurueckgestellt, `PREREG_entity_round_result_heads.md` par.3). Warmstart eines 415er-Checkpoints: `train.py`
+    verbreitert `policy_head.2` beim Laden auf 451 (`widen_policy_head_rows`), g2-b87 traegt genau diese Schicht
+    (geprueft am Checkpoint); ein echter Trainingsstart war das nicht. Kein neues Wheel gebaut.
 - **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
   par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
 - **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).

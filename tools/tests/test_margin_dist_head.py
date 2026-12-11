@@ -110,7 +110,7 @@ class Targets(unittest.TestCase):
 class CacheKeys(unittest.TestCase):
     FILES = ["selfplay_m_a.pkl", "selfplay_m_b.pkl"]
     WINDOW_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False)
-    BLOCK_KW = dict(value_target_variant="nortv", encoder="2d", conjunction_head=False,
+    BLOCK_KW = dict(file_size=1234, value_target_variant="nortv", encoder="2d", conjunction_head=False,
                     bootstrap_native=True)
 
     def _keys(self):

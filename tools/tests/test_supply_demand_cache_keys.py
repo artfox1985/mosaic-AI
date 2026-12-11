@@ -29,7 +29,7 @@ KEY_WITH_SWITCH_OFF = "484772bf96fb"  # aus test_window_cache_key_planes_ablatio
 
 def _block_key():
     return file_cache_key.per_file_cache_key(
-        "selfplay_test-a_0001.pkl", value_target_variant="nortv", encoder="2d",
+        "selfplay_test-a_0001.pkl", file_size=1234, value_target_variant="nortv", encoder="2d",
         conjunction_head=False, bootstrap_native=True)
 
 
