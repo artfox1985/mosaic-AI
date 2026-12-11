@@ -187,3 +187,25 @@ Preregs zu uebernehmen.
    +-1 nach `winner` (`engine/py/margin_dist.py:8-9`), nicht als die -2 des Steins (die stehen im Punktestand). Fuer SR5:
    der Stein wird im Drafting vergeben, beim Tiling der Runde 5 steht der Tiebreak also fest; der hoechste eigene
    Endstand maximiert Margin und Siegchance zugleich, ohne Sonderbehandlung im Blattwert.
+6. **Bestand Runde-5-Tiling, Code gelesen 2026-12-11 (Stand `68a7bac`), auf Nachfrage des Nutzers.**
+   `best_first_step_round5` (`engine/src/tiling_solver.rs:1317-1328`) maximiert `points + calculate_end_scoring(Brett
+   nach dem Abschluss)`; die Wertungsplatten sind also drin (`scoring.rs:129-147`, alle aktiven `scoring_tile_ids`).
+   Drei Befunde, die die Beschreibung in par.4i-c korrigieren bzw. ergaenzen:
+   a. **Abrechnung nach `EndTiling`: nicht in der Wahl, aber fuer alle Kandidaten gleich (zuerst falsch als Luecke
+      gemeldet, berichtigt nach Einwand des Nutzers).** `points` ist die Summe der Sofortpunkte der Platzierungen
+      (`apply_step`, `tiling_solver.rs:177-193`); die Abrechnung (`game.rs:1521-1549`) steht in keinem Term. Sie
+      ist im Tiling aber konstant: ob eine Reihe unplatzierbar ist, haengt nur an ihren eigenen Feldern
+      (`round_end.rs:19-33`, `space_row = row_idx % 2`), im Tiling entstehen keine neuen Felder, die Nachbarreihe
+      nimmt sie ihr nicht weg (`margin_booked.rs:54-61`, Test `tiling_penalty_is_constant_until_settlement`).
+      Strafleiste und Startspielerstein sind ebenfalls fuer alle Kandidaten gleich. Die Rangfolge aendert sich
+      also nicht; Ausnahme nur bei greifender Untergrenze 0 (Herleitung, in Runde 5 praktisch bedeutungslos). Der
+      Wertkopf bucht dieselbe Abrechnung sofort in `m_now` (`margin_booked.rs:1-18`, `159-168`).
+   b. **Kandidatenmenge = die ERSTEN 400 Blaetter der Tiefensuche, nicht die besten 400.** `collect_tilings`
+      (`tiling_solver.rs:981-1015`) bricht ab, sobald 400 Blaetter (`MAX_TILING_LEAVES`, Zeile 920) gefunden oder
+      2.000 Knoten (`NODE_BUDGET`, Zeile 45) verbraucht sind; erst danach wird nach Punkten sortiert und dedupliziert
+      (`top_k_tilings`, Zeile 1069-1089). Was ausserhalb liegt, haengt von der Aufzaehlungsreihenfolge ab, nicht von
+      den Punkten.
+   c. **Aufhoeren ist kein Kandidat.** Ein Blatt entsteht nur, wenn kein Schritt mehr moeglich ist (Zeile 995-1003);
+      Chips werden also immer eingesetzt, wenn eine Reihe damit komplettierbar ist (`legal_steps`, Zeile 158-173).
+   Fuer SR5 folgt: fuer die WAHL genuegen Platzierungspunkte plus Endwertung; soll der Blattwert als Margin
+   ausgewiesen werden, kommt die (konstante) Abrechnung dazu.
