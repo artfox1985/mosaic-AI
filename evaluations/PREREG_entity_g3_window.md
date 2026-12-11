@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte (par.11 E); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000); Versuchsplan ausgelagert nach PREREG_entity_g3_experiment_plan.md; offen par.13.3, par.11; g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte (par.11 E); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000); Einpass 3,13 s je Partie, 2N-Sims ohne Information (par.13.4); Versuchsplan ausgelagert nach PREREG_entity_g3_experiment_plan.md; offen par.13.3 Nr. 2 und 6, par.11; g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -712,7 +712,9 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
 4. Versions- und Dateinamen der Klassen (Dateien heissen nach dem Erzeuger, Kennung der gestauchten Identitaet
    aus `PREREG_entity_g3_experiment_plan.md` par.8 Nr. 3) und Seed-Bereiche (vor der Vergabe greppen).
 5. Tessa-Anteil nach der Arena gegen `tessa_live` (gesetzt 4.000, Aufteilung oben).
-6. g1-b58 gegen den Erzeuger als Anteil (aus den 8.000 von g1-b58), mit Sonde vorher. Offen ist nur noch, ob der
+   **ENTSCHIEDEN 2026-12-11 (Nutzer): bleibt** (*"er ist klein und darf bleiben"*), 4.000 Partien.
+6. g1-b58 gegen den Erzeuger als Anteil (aus den 8.000 von g1-b58), mit Sonde vorher. **2026-12-11 (Nutzer): "sonde zuerst"**;
+   der Anteil wird erst nach der Sonde entschieden, die Erzeugung der uebrigen Klassen wartet nicht darauf. Offen ist nur noch, ob der
    Anteil kommt; die LESEREGEL DER SONDE ist ENTSCHIEDEN (Nutzer 2026-12-10: *"Ja, so lesen"*):
    - Sonde: rund 200 Partien g2-b87 gegen g1-b58 mit `--record-sides primary`, daneben dieselbe Zahl g2-b87 gegen
      sich selbst in derselben Spielform (Weg C), gleiche Seeds.
@@ -771,8 +773,15 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
     2,01; in Arena-Form 37 Prozent). Nebenlast: neben A wenige Sekunden Skriptlast, neben B rund 2 Minuten ein
     Datei-Grep ueber den Baum; beide Zahlen gelten als moeglicherweise leicht GEBREMST. Arm C: `main_C` = 565 *
     11,991 / 5,954 = 1.138, Spec `models/g2-b91s1.spec.json` (g2-b90s1 mit `main` 1.138), Klasse
-    `c-1pass-main1138`, laeuft. Kosten des Fensters (HERLEITUNG aus B, je Partie gleich teuer angenommen): 52.000
-    Partien mit `main` 565 rund 86 Stunden Maschinenzeit; mit `main` 1.138 so viel wie A, rund 173 Stunden.
+    `c-1pass-main1138`.
+  - **ERGEBNIS C (2026-12-11):** 581,9 s, 5,82 s je Partie (20.630 Zuege, Manifest
+    `data/manifest_g2-b91s1-smoke1pass_20261211_055042.json`); die Records tragen `main` 1.138 (`search_sims`, eine
+    Datei: 782 von 2.107 Records). Doppelte `main`-Sims kosten damit fast keine Wanduhr; die Annahme hinter der
+    Startformel (`main` traegt die Kosten) ist WIDERLEGT, die Einpass-Ersparnis sitzt ausserhalb der Drafting-Suche
+    (wo, ist ungeprueft). t_C liegt weit ausserhalb +-5 Prozent von t_A; der eine Nachstellschritt der Regel ist
+    `main` 2.344 (1.138 * 11,991 / 5,819). Kosten des Fensters mit Einpass (HERLEITUNG, je Partie gleich teuer
+    angenommen): 52.000 Partien rund 85 Stunden Maschinenzeit; zwei Paesse sind nur die Bezugsgroesse, keine
+    Erzeugungsoption.
 - **Sims-Messung "lernt das Netz noch" (PLAN, registriert 2026-12-11 VOR dem Lauf; Nutzer: *"ja, so machen, arena
   erst wenn info"*, zur Aufnahme-Pruefung: *"dann mach das mal"*):** Vorbild `PREREG_entity_g2_generation_sims.md`
   par.4d. Drei Teile, nacheinander, exklusiv, nach dem Einpass-Smoke:
@@ -800,6 +809,77 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
     ohne dessen Boden ist "Kapazitaet oder Datenmenge" nicht von "Zielrauschen" zu trennen. Kein Entscheid aus (c)
     allein.
   - Kosten: nicht gemessen. Ergebnisse hier, Kopf und Index im selben Zug.
+  - **ERGEBNIS (a) 2026-12-11: KEINE Information bei 2N.** Artefakt `evaluations/artifacts/g3_sims_information_N_vs_2N.json`,
+    je 100 Partien, n 14.506 Stellungen mit Lehrer-Label (alle Runden), Einheit U-Brier je Stellung. Differenz
+    N minus 2N gepoolt +0,00010 [-0,00012; +0,00030]; R2 +0,00025, R3 -0,00043, R4 +0,00067 [-0,00005; +0,00128],
+    keine Runde signifikant. Wert bewegt um mehr als 0,05: 0,4 Prozent der Stellungen. Kontrolle R5 bitgleich
+    (Differenz 0, gleicher Lehrerzug 100 Prozent, n 2.047). Nach der Regel oben: keine Staerkearena N gegen 2N.
+  - **ERGEBNIS (c) 2026-12-11: rund 9 Prozent der Luecke aufgenommen.** Artefakte
+    `evaluations/artifacts/g3_absorption_{g1-b58,g2-b87s1,g2-b87s2}.json`, g2-Val-Satz, n 57.835 Drafting-Entscheide, Einheit
+    nats je Entscheid. KL(Suche || Prior) gepoolt g1-b58 1,029, g2-b87s1 0,936, g2-b87s2 0,937; je Runde aufgenommen
+    R1 15, R2 12, R3 8, R4 4, R5 6 Prozent. Zugabweichung vom Prior-Favoriten 0,540 gegen 0,529 / 0,531. CI der Quote
+    offen.
+  - **ERGEBNIS Rauschboden 2026-12-11.** Sonde `tools/probes/g3_target_noise_floor.py`, Artefakt
+    `evaluations/artifacts/g3_target_noise_floor.json`. Grundmenge: Drafting-Records mit Lehrer-Label in N und 2N, mehr als
+    eine legale Aktion, nicht die Weg-C-Abweichstelle; Zustand in Smoke-Arm B, Lehrer N und Lehrer 2N gleich (geprueft
+    je Stellung); n 14.407. Vergleichbarkeit am Code geprueft: der Lehrer sucht mit Wurzelrauschen und deterministisch
+    wie der Schueler (`engine/src/self_play.rs:5310-5321`, TeacherConfig), Einpass in beiden Manifesten; Schueler und
+    Lehrer N unterscheiden sich nur im Such-Seed (`game_seed ^ TEACHER_SEED_DISTINGUISHER`, :5385-5386).
+    | Runde | Zug Schueler != Lehrer N | Zug N != 2N | KL Schueler||N (nats) | KL N||2N (nats) |
+    |---|---|---|---|---|
+    | R1 | 0,242 | 0,179 | 0,293 | 0,389 |
+    | R2 | 0,261 | 0,202 | 0,728 | 0,791 |
+    | R3 | 0,283 | 0,224 | 0,964 | 1,085 |
+    | R4 | 0,277 | 0,223 | 1,057 | 1,085 |
+    | R5 | 0,260 | 0 | 0,790 | 0 |
+    | alle | 0,265 | 0,177 | 0,760 | 0,715 |
+    Lesart: zwei Suchen DESSELBEN Netzes mit gleichen Sims und nur anderem Seed liegen im Mittel 0,76 nats auseinander und
+    waehlen in 26,5 Prozent der Stellungen verschiedene Zuege. Die Verdopplung der Sims bewegt Zug und Ziel weniger als ein
+    neuer Seed (Zug 17,7 gegen 26,5 Prozent; N und 2N teilen allerdings den Seed, der Vergleich ist darum nicht sauber
+    gepaart). Folge fuer (c) (HERLEITUNG): die Luecke KL(Suche || Prior) von g1-b58 (1,029 nats) besteht zu einem grossen
+    Teil aus Zielrauschen; ein Netz, das den Erwartungswert der Suchpolicy traefe, laege immer noch etwa beim halben
+    paarweisen Abstand (grob 0,38 nats, bei symmetrischem Rauschen) von einem einzelnen Ziel entfernt. Der lernbare Teil
+    der Luecke ist damit eher 0,4-0,65 nats, nicht 1,03; die aufgenommenen 0,09 nats waeren 14-23 Prozent davon. Eine
+    Schaetzung, kein gemessener Boden: die Halbierung ist ungeprueft.
+  - **ERGEBNIS Aufnahme je Policy-Epoche 2026-12-11 (Nutzer *"Ja, nachrechnen"*): spaete Epochen nehmen kaum mehr auf.**
+    Kette `tools/chains/entity_g3_absorption_epochs.ps1`, Staende `g2-b25sN_p_ep2/7/8` aus restic 85c73559, Artefakte
+    `evaluations/artifacts/g3_absorption_g2-b25s{1,2}_p_ep{2,7,8}.json`, gleiche Grundmenge wie (c), n 57.835. KL gepoolt
+    s1 0,936 / 0,922 / 0,924, s2 0,937 / 0,923 / 0,924 (ep2 / ep7 / ep8); Aufnahme damit 9,0 Prozent bei ep2 und 10,4
+    Prozent bei ep7. Je Runde ep7 gegen ep2 (s1): R1 0,690 gegen 0,742, R2 0,969 gegen 0,986, R3 0,990 gegen 1,006,
+    dagegen R4 1,020 gegen 1,008 und R5 0,963 gegen 0,947 (schlechter). Die Zugabweichung faellt von 0,529 auf 0,517.
+    Lesart: der fruehe Abbruch der Policy bei Epoche 2 kostet hoechstens rund 1,5 Prozentpunkte Aufnahme; der
+    Engpass liegt nicht im Rezept, sondern ist mit dem Rauschboden oben vereinbar (HERLEITUNG). ep2 ist zugleich der
+    Rumpf von g2-b87 (Zahlen gleich g2-b87sN, Kontrolle).
+  - **ERGEBNIS Nachstellschritt C2 und Kostenprofil 2026-12-11 (exklusiv, vor einem Neustart der Maschine
+    abgeschlossen).** C2 (Einpass, Spec `g2-b93s1` = g2-b90s1 mit main 2.344, 100 Partien, gleiche Seeds, 10 Threads):
+    981,2 s, 9,81 s je Partie (Manifest `data/manifest_g2-b93s1-smoke1pass_20261211_063712.json`); main kostet ab
+    dieser Hoehe also doch Zeit. Nach (a) bringen mehr Sims keine messbare Information; C2 ist damit kein Kandidat.
+    Kostenprofil (`tools/probes/selfplay_cost_profile.py`, je 20 Partien, g2-b87s1 mit Spec g2-b90s1, nativ, im
+    Prozess, Artefakte `evaluations/artifacts/selfplay_cost_profile_g3_profile_{1pass,2pass}.json`), Anteile an der
+    Threadzeit (Grundmenge Summe der Partiedauern ueber alle Threads): Einpass Netz-Inferenz 57 Prozent, Tiling-Loeser
+    23, Suche ohne Netz 9, Bootstrap-Wert gesamt 9 (davon ohne Netz 3), Merkmalsbau 4; zwei Paesse Netz 69, Tiling 15.
+    Einpass halbiert die Netzzeit je Partie (11,8 gegen 23,3 s Threadzeit), die Aufrufzahl ist gleich (rund 51.000
+    je Partie). OFFENER WIDERSPRUCH: das Profil laeuft mit 2,53 s je Partie Wanduhr (Einpass), Smoke-Arm B unter
+    `self_play.py` mit 5,95 s, beide nativ und 10 Threads; die Ursache ist nicht geprueft.
+  - **NACHTRAG 2026-12-11 nachmittags: alle Wanduhr-Zahlen der Smoke-Arme A, B, C und C2 von heute frueh sind GEBREMST.**
+    Nach einem Neustart der Maschine laeuft derselbe Arm B (gleiche Klasse, Seeds, 100 Partien, 20.651 Zuege) mit
+    313,3 s, 3,13 s je Partie statt 5,95 (Manifest `data/manifest_g2-b90s1-speedprobe-b100_*.json`); die Ursache der
+    Bremse vorher ist nicht bekannt. Die In-Prozess-Profile (2,5 s) waren nicht betroffen; Chunk 10 gegen 50 macht
+    keinen nennenswerten Unterschied (20 Partien: 3,10 gegen 2,67 s), `played_action` kostet nichts (2,62 gegen 2,53 s).
+    Arm C wiederholt (Spec g2-b91s1, main 1.138, gleiche Seeds, 100 Partien, 20.630 Zuege): 527,8 s, **5,28 s je Partie,
+    +69 Prozent gegen B**; die fruehere Lesart "Drafting-Sims fast kostenlos" ist damit ein Artefakt der Bremse und
+    zurueckgenommen. Folge fuer die Spec: g2-b90s1 mit Einpass. Erzeugung 52.000 Partien bei 3,13 s rund 45 Stunden
+    auf einer Maschine (HERLEITUNG, gemessen nur an g2-b87s1).
+  - **ERLEDIGT 2026-12-11: Export mit Such-Momenten.** `export_onnx.py --version g2-b87sN --margin-leaf-mode eu
+    --margin-moments` ergibt `models/alphazero_g2-b87s{1,2}_moments_leafeu.onnx` (je 9.721.806 Byte); Rundenbloecke
+    und Momente gehen zusammen. Probe in der Erzeugungsform (Klasse b-1pass, 20 Partien, Seeds 20295000, Version
+    g2-b90s1-momentsprobe) gegen denselben Lauf mit dem Bestandsexport (g2-b90s1-speedprobe-c50): Zugverlaeufe und
+    `played_action` in allen 20 Partien gleich; 2.892 von 2.892 Records mit `root_win_p` tragen `root_margin_mean` /
+    `root_margin_sq_mean`, Varianz nirgends negativ; `state_exact_fields`, `game_seed`, `deviation` und
+    `state.hidden_bonus_chip_kinds` auf allen 4.125 Records, `search_seed` auf allen Records mit Suche.
+    `spent_bonus_chips` steht je Spieler nur, wenn nicht leer (`engine/src/chip_memory.rs:67-69`), `excursion_branch*`
+    nur in Ausflugspartien (die Klasse hat keine). 2,55 s je Partie.
+  - (b) Divergenz je Sims-Stufe folgt.
 
 ## par.14 Kandidaten fuer g4 (Sammelstelle, angelegt 2026-12-10)
 
@@ -842,6 +922,34 @@ Versuchsplan von g4 (`/mosaic-generation-gap-report`).
   `PREREG_entity_g2_actor_critic.md`) und g2-b84 / g2-b85 (Wert-Bremse ab dem Brier-Minimum). Der Hinweis des
   Koordinators vom 2026-12-10, das sei offen, war falsch (Nutzer: *"das haben wir ja als b30 gemacht bzw auch etwas
   aehnliches in b84 und b85"*).
+- **Kandidat: Wertziele fuer die Kindstellungen der Wurzel (vorgemerkt 2026-12-11, Nutzer: *"mach das"* auf den
+  Vorschlag des Koordinators; keine Kennung, keine Registrierung).** Die Suche bewertet an jeder Wurzel auch die
+  Folgestellungen der besuchten Zuege (`root_child_q`); jede davon waere ein zusaetzliches Wertziel ohne neue Partie.
+  Heute bekommt der Wertkopf ein Ziel je Stellung (Seiten-Ziel 0,3 Partie-Ende plus 0,7 Suchwert,
+  `PREREG_entity_brier_minimum_teacher.md` par.1), und er lernt die Partien auswendig (`PREREG_entity_g2_lambda_sweep.md`
+  par.5). Mehr und weniger korrelierte Ziele je Partie greifen genau dort an (HERLEITUNG, nicht gemessen).
+  UNGEPRUEFT vor jeder Planung: ob die normalen Erzeugungs-Records `root_child_q` tragen oder nur die Lehrer-Records
+  des DAgger-Pfads (Zaehlung an einer g2-Datei), ob die Kindzustaende aus dem Record rekonstruierbar sind (Zufall
+  beim Ziehen der Kuppelplatten), und wie stark Kind-Ziele derselben Wurzel untereinander korrelieren (dann sind es
+  weniger unabhaengige Ziele, als es scheint). Verwandt: Re-Analyse alter Stellungen mit dem neuen Netz (Wertziel aus
+  einer frischen Suche ohne neue Partie), ebenfalls ungeplant.
+- **TD-Bootstrap-Ast fuer den Formteil des Hauptkopfs (Nutzer 2026-12-11: *"notier den td bootstrap ast fuer g4 oder
+  spaeter. vielleicht bringt uns der noch was"*).** Ziel = verbuchter Teil plus die Margin-Verteilung des Netzes oder eines
+  Lehrers an einer spaeteren Stellung derselben Partie, nach dem Muster der Zielquelle `d` der Rundenbloecke (g2-b87).
+  Herleitung, Belege und offene Punkte in par.15.5 Nr. 7. Kein g3-Arm; fruehestens g4.
+- **Zielrauschen der Policy senken (Nutzer 2026-12-11: *"notier das dort"*).** Anlass par.13.4: zwei Suchen desselben
+  Netzes mit gleichen Sims liegen 0,76 nats auseinander (n 14.407 Drafting-Stellungen), doppelte Sims bringen keine
+  Information, ein spaeterer Policy-Stand nimmt nur rund 1,5 Prozentpunkte mehr der Luecke auf. Drei Hebel, alle
+  HERLEITUNG, keiner gemessen; die g3-Erzeugung haengt nicht daran:
+  1. Lernbaren Anteil messen: zwei Suchen derselben Stellung mitteln und den Prior gegen den Mittelwert stellen
+     (ersetzt die ungepruefte Halbierungsannahme aus par.13.4).
+  2. Ziele entrauschen: mehrere Suchen je Stellung mitteln (Re-Analyse, ggf. nur Runden 2-4, wo der Boden am hoechsten
+     ist), oder das Suchziel weicher machen (Temperatur), damit ein einzelner Seed es weniger kippt.
+  3. Verlust nach Zielsicherheit gewichten: Stellungen, an denen zwei Suchen sich widersprechen, zaehlen weniger.
+- **Bedingt: kuerzerer Generationstakt (Nutzer 2026-12-11: *"den takt koennen wir verringern wenn mal das netz
+  stabil ist in der schleife"*).** Kleinere Generationen, oefter ein neuer Erzeuger, statt 52.000 Partien je
+  Generation (Erzeugung rund 85 Stunden Maschinenzeit, par.13.4). Ausloeser: das Netz ist in der Schleife stabil;
+  woran "stabil" gemessen wird, ist noch nicht festgelegt.
 
 ## par.15 Ast: parametrischer Hauptkopf, Lehrerstufe bedingt, Bloecke der Zielquelle `d` (registriert 2026-12-11, VOR Bau und Lauf)
 
@@ -947,3 +1055,15 @@ des Bezugs (par.15.5).
    fremdem Rumpf.
 5. **mu der Lehrerstufe** (g2: 0,0 und 0,5 als zwei Arme; hier ein Wert oder beide).
 6. **Regel par.15.3** bestaetigen oder ersetzen.
+7. **VORGEMERKT 2026-12-11 (Nutzer: *"ja vormerken"*; spaeter am selben Tag als Ast fuer g4 oder spaeter in par.14
+   eingeordnet, kein g3-Arm), Variante der Zielquelle: TD-Bootstrap fuer den
+   Formteil des Hauptkopfs.** Heute lernt der Hauptkopf die Form der Margin-Verteilung nur vom echten Partie-Ende;
+   nur der Seiten-Term mischt den Suchwert der Wurzel (0,3 Ausgang plus 0,7 Suchwert, `train.py:2826-2836`). Das
+   TD-Feld `bootstrap_value` (WDL-Zeit, Horizont 2, `TD_LAMBDA` 0,5, `engine/py/corpus_dataset.py:1900-1910`)
+   erreicht den Margin-Kopf nicht; eine Messung "Margin-Kopf mit gegen ohne Bootstrap" ist in
+   `PREREG_entity_value_target.md` nicht gefunden (leere Suche, kein Abwesenheitsbeleg). Variante: Ziel = verbuchter
+   Teil plus die Verteilung des Netzes (oder eines Lehrers) an einer spaeteren Stellung derselben Partie, wie
+   Zielquelle `d` der Rundenbloecke (g2-b87, eine Runde Horizont, gepoolt +1,62 gegen g2-b28,
+   `PREREG_entity_round_result_heads.md` par.11 / par.12). Erwartung (HERLEITUNG): weniger Rauschen aus dem
+   Partie-Ende, dafuer Verzerrung durch Netzfehler (Praezedenz: Horizont 3 schlechter als 2,
+   `PREREG_bootstrap_horizon.md` par.9f). Offen: Horizont, Lehrer, ob als Arm neben g3-b09 oder als dessen Ziel.

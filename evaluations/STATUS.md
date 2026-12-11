@@ -14,25 +14,24 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ## 1. WAS GERADE LAEUFT
 
-**Hauptmaschine:** Vorab-Messungen fuer g3 (Skill-Schritt 1b), nacheinander, exklusiv, im Terminal-Tab mit Waechter;
-Regeln vor dem Lauf registriert in `PREREG_entity_g3_window.md` par.13.4:
-1. Einpass-Smoke (`tools/chains/entity_g3_einpass_smoke.ps1`, Rezept `models/entity_g3_einpass_smoke.recipe.json`):
-   A zwei Paesse 11,99 s je Partie, B Einpass 5,95 s (je 100 Partien, 10 Threads; Einpass spart 50 Prozent, beide
-   moeglicherweise leicht gebremst). Arm C (Einpass, `main` 1.138, Spec `models/g2-b91s1.spec.json`) laeuft, danach
-   die Lehrerlaeufe (Kette `tools/chains/entity_g3_sims_runs.ps1`).
-2. Sims-Messung "lernt das Netz noch": (a) Information oder Rauschen N gegen 2N mit K8a-Rauschboden, (b) Divergenz
-   Netz gegen Suche, (c) Rueckblick, ob g2-b87 die Luecke des g2-Erzeugers g1-b58 aufgenommen hat. Staerkearena
-   N gegen 2N nur, wenn (a) Information zeigt (Nutzer 2026-12-11).
-3. Sonde g1-b58 gegen den Erzeuger (Leseregel par.13.3 Nr. 6, entschieden).
+**Hauptmaschine:** nichts laeuft. Vorab-Messungen fuer g3 (Skill-Schritt 1b) abgeschlossen, alle in
+`PREREG_entity_g3_window.md` par.13.4:
+- Erzeugungsform mit Einpass 3,13 s je Partie (100 Partien, 10 Threads, nach einem Neustart; die Smoke-Zahlen von
+  heute frueh, 5,95 / 11,99 s, waren GEBREMST). `main` 1.138 kostet +69 Prozent (5,28 s), Spec bleibt g2-b90sN.
+- Sims N gegen 2N: keine Information (U-Brier gepoolt +0,0001, CI ueber 0). Rauschboden: zwei Suchen desselben Netzes
+  liegen 0,76 nats auseinander. g2-b87 hat rund 9 Prozent der Luecke KL(Suche || Prior) von g1-b58 aufgenommen,
+  ein spaeter Policy-Stand rund 10,4 Prozent.
+- Export mit Such-Momenten `models/alphazero_g2-b87s{1,2}_moments_leafeu.onnx` gebaut und in der Erzeugungsform
+  geprueft (gleiche Zuege, Felder vollstaendig).
+- Offen: (b) Divergenz je Sims-Stufe; Sonde g1-b58 gegen den Erzeuger (Nutzer: "sonde zuerst"); Klassen fuer
+  g1-b58 und Tessa im g3-Rezept.
 
-**Zweite Maschine:** kein Auftrag in Arbeit. Arbeitsauftrag fuer die g3-Erzeugung als ENTWURF in
-`tools/chains/entity_g3_generation_remote.md` (nicht ausfuehren, Stellen "OFFEN" haengen an den Nutzer-Entscheiden); sie
-braucht vorher den Git-Stand mit dem Merge `e1008d37` (`NUM_ACTIONS` 451) und ein neues Wheel (Stand drueben laut
-letzter Meldung: Wheel `f93cfbe4`, hier nicht nachgeprueft).
+**Zweite Maschine:** Auftrag `tools/chains/entity_g3_generation_remote.md` fertig, Start auf Freigabe des Nutzers:
+Haelfte von g2-b87s2 (20.000 Partien, Klassen `s2-*` in `models/entity_g3_generation.recipe.json`), Wheel drueben
+selbst bauen, Reproduktion gegen `data/probe_g3_ref/`.
 
-**Kosten des g3-Fensters (HERLEITUNG aus Smoke-Arm B):** 52.000 Partien mit Einpass und `main` 565 rund 86 Stunden
-Maschinenzeit; fuellt man die Einpass-Ersparnis mit Sims auf (`main` 1.138), rund 173 Stunden. Die alte Rechnung
-"rund 48 Stunden" (Planungsgroesse 3,31 s aus der g1-Zeit) ist ueberholt.
+**Kosten des g3-Fensters (HERLEITUNG):** 52.000 Partien bei 3,13 s rund 45 Stunden Maschinenzeit, auf zwei Maschinen
+verteilt; gemessen nur an g2-b87s1.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
@@ -60,7 +59,7 @@ Paessen (keine Arena-Spec traegt das Feld, Artefakt-Umgebung ohne den Knopf; gep
 - Netz-Audit vor dem ersten g3-Training (Skill-Schritt 8).
 - Anker-Invarianz vor dem naechsten Wheel-Bau (das installierte Wheel stammt aus dem Merge-Stand, `/mosaic-anchor-invariance`).
 
-**Naechste freie Kennungen:** g3-b12, g2-b91 (g2-b88 / g2-b89 zurueckgezogen und unbenutzt, g2-b90s1 / s2 =
+**Naechste freie Kennungen:** g3-b12, g2-b94 (g2-b91s1 / g2-b92s1 / g2-b93s1 = Sims-Specs der Vorab-Messungen; g2-b88 / g2-b89 zurueckgezogen und unbenutzt, g2-b90s1 / s2 =
 gestauchte Erzeuger), Arena-Tag t20. Vor jeder Vergabe greppen.
 
 ## 3. OFFENE NUTZER-ENTSCHEIDE
@@ -128,7 +127,7 @@ Planungsgroessen (exklusiv, 10 Threads, sofern nicht vermerkt):
 
 | Aufbau | Dauer | Quelle |
 | --- | --- | --- |
-| Erzeugungsform g2-b87s1 / Spec g2-b90s1, Klasse `policy` (Weg C), Einpass / zwei Paesse | 5,95 / 11,99 s je Partie | `PREREG_entity_g3_window.md` par.13.4, Smoke-Arme B / A |
+| Erzeugungsform g2-b87s1 / Spec g2-b90s1, Klasse `policy` (Weg C), Einpass, 100 Partien, 10 Threads | 3,13 s je Partie (zwei Paesse nur gebremst gemessen) | `PREREG_entity_g3_window.md` par.13.4, Nachtrag nachmittags |
 | g2-b87 Arena-Form, Einpass / zwei Paesse | 2,9-3,1 / 4,7-5,0 s je Partie | `PREREG_entity_g3_experiment_plan.md` par.9 |
 | Arena Entity @400 nativ, je Partie | 8,6 s (g1-Zeit) | Wertziel par.10.37 |
 | Tessa Self-Play, Schwarm value_only @100 / @200 / @400 | 2,11 / 3,07 / 4,89 s je Partie | `PREREG_entity_g2_generation_sims.md` par.4b |
