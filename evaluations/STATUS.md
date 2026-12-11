@@ -51,7 +51,7 @@ nachgerechnet: g2-b28 gegen `tessa_live` gepoolt +2,69 Punkte je Partie (z 3,81,
 1,93 / 3,02 / gepoolt 3,25; die Zahlenbedingung "Tessa geschlagen" (Stammdatei par.7) ist fuer g2-b28s2 erfuellt,
 in keiner Prereg registriert. **Promotion: vorerst NICHT** (Nutzer 2026-12-10: *"machen wir noch nicht"*); die
 Erzeugerwahl bleibt Nutzer-Entscheid (Bericht Abschnitt 8).
-(5) **BEREIT fuer die zweite Maschine, nichts gelaufen** (Nutzer 2026-12-10): g2-b87 gegen `tessa_live`, zwei Seeds
+(5) **LAEUFT auf der zweiten Maschine** (Nutzer 2026-12-10 abends; Stand nicht von hier geprueft): g2-b87 gegen `tessa_live`, zwei Seeds
 zu je 200 Paaren fester Laenge (dritter nur, wenn es nicht klar ist, Nutzer), DANACH der Fortschritts-Lauf g2-b87 gegen g1-b58 (Seed 1 und 2, Bauform g2-Fenster
 par.9), Auftrag `tools/chains/entity_g2_b87_tessa_remote.md`.
 (6) **Record-Felder K3 GEBAUT 2026-12-10** (Nutzer: *"Jetzt bauen, mit Ausflug"*): `deviation` (Abweichstelle von
@@ -124,7 +124,7 @@ gleichnamigen Staende der zweiten Maschine geholt werden.
    g2-b86s2 abgebrochen; dazu, dass die registrierte "Verlaengerung um eine Epoche" nicht ausfuehrbar ist
    (train.py entfernt den Resume-Stand am regulaeren Laufende).
 
-**Versuchsplan g3 (2026-12-10, `PREREG_entity_g3_window.md` par.12; nichts gebaut, nichts gelaufen):** ein Lauf ist
+**Versuchsplan g3 (2026-12-10, seit 2026-12-11 eigene Prereg `PREREG_entity_g3_experiment_plan.md`; nichts gebaut, nichts gelaufen):** ein Lauf ist
 eine Zelle mit 2 Seeds (Nutzer 2026-12-10, auch in `CLAUDE.md`). Plan T 2^(4-1) (Fenster 26.000 / 52.000, Form-Ziel aus
 der Suche, Chip-Gedaechtnis, Weight Decay 1e-4 (AdamW) als Arm gegen den Verfall des Werts, nicht gebaut; g3-b01 bis g3-b08, je s1 / s2, 16 Trainings; Arenen ungestaucht gegen g2-b87) und Plan
 S 2^(4-1) auf g2-b87 VOR der Erzeugung (Stauchung, Einpass `single_pass_other_val`, Tree Reuse, Huellenprofil;
@@ -133,9 +133,22 @@ Partien) ist ZURUECKGEZOGEN: der Versatz haengt am zweiten Vorwaertspass, nicht 
 (`PREREG_entity_leaf_value_calibration.md` par.8.2). **Erzeuger von g3 sind g2-b87s1 und g2-b87s2 je zur Haelfte (Nutzer 2026-12-10,
 par.11 E), jeder mit eigener Stauchung (par.9).** Chip-Gedaechtnis mit umgekehrter Beweislast: Standard ab g4, sofern es nicht verliert
 (die Suche kennt die Multimenge der verdeckten Chips ohnehin, `net_mcts.rs:3099-3122`). Fit-Basis der Erzeuger-Stauchung per Regel:
-Zwei-Pass-Fit nach par.9, Einpass-Fit nur, wenn die Faktoren getrennt liegen (par.12.8). Fuenf Nutzer-Entscheide offen
-(par.12.8), keiner haelt den ersten Schritt auf.
-Erster Schritt: Fit-Partien von g2-b87 in beiden Pass-Einstellungen (par.12.9).
+Zwei-Pass-Fit nach par.9, Einpass-Fit nur, wenn die Faktoren getrennt liegen (par.8 dort). Fuenf Nutzer-Entscheide offen
+(par.8 dort), keiner haelt den ersten Schritt auf.
+Fensterentwurf g3 (par.13): 52.000 Partien, ALLE mit voller Suche und Policy-Ziel (Nutzer 2026-12-10); Aufteilung
+g2-b87 40.000, g1-b58 8.000, Tessa 4.000 (neu erzeugt); offen Tessa-Anteil nach der Tessa-Arena, g1-b58 gegen den
+Erzeuger als Sonden-Anteil, Maschinen, Namen (par.13.3), vorher Export mit Such-Momenten (par.13.4).
+ERGEBNIS Fit-Partien g2-b87 (2026-12-11, je Seed und Pass-Einstellung 300 Partien, `PREREG_entity_g3_experiment_plan.md` par.9): Fit-Regel ergibt in
+beiden Seeds den Zwei-Pass-Fit; Faktoren R2-R5 nahe 1 (Stauchung senkt den Fehler auf der Pruefhaelfte nicht), R1
+instabil; der Versatz sitzt im Achsenabschnitt, mit Einpass R2-R5 -0,010 bis -0,024 (Intervalle ohne 0). Einpass
+kostet 2,9-3,1 s je Partie gegen 4,7-5,0 s mit zwei Paessen. Stauchung des Erzeugers BLEIBT, Faktor A von Plan S ist jetzt M4 (Blattwert P(Sieg)), entschieden auf die Siegquote
+(Nutzer 2026-12-11, par.5 / par.8 dort). Naechster Schritt par.9 Nr. 2 dort (Smoke Tree Reuse,
+Huellenprofil, dann Plan S).
+**Ast registriert 2026-12-11 (`PREREG_entity_g3_window.md` par.15; nichts gebaut, nichts gelaufen, ausserhalb von
+Plan T und Plan S):** g3-b09 parametrischer Wert-Hauptkopf am gemeinsamen Netz mit Zwischenstaenden, g3-b10
+Lehrerstufe ab dem Brier-Minimum nur, wenn der Wert nach der Regel par.15.3 verfaellt, g3-b11 Bloecke der
+Zielquelle `d` darauf; je 2 Seeds, ein dritter bei Bedarf. Arena-Gegner OFFEN (Nutzer: kein Vergleich ueber
+Generationen), dazu fuenf Punkte vor dem Bau (par.15.5: Bau des Kopfs, Export, Lehrer der `d`-Bloecke, mu, Regel).
 
 **Preregs entflochten (2026-12-08):** die Stammdatei `PREREG_entity_g2_window.md` traegt nur noch das Fenster selbst;
 was aus g2 offen ist, steht in `PREREG_entity_g3_window.md` par.11. Eigene Dateien: Brier-Minimum-Lehrer (g2-b81 bis
@@ -150,7 +163,7 @@ Nutzer-Entscheid (deshalb `git commit --only ... -- <Dateien>`); `tools/chains/e
 `models/manifest_train_g2-b45*.json`, `tools/chains/entity_g2_block_arms_remote.md` und
 `tools/chains/entity_g2_block_arms_report.md` gehoeren anderen Sitzungen; `PREREG_entity_net_tiling.md` und das
 Netz-Tiling nicht anfassen; Wheel-Tausch nur nach Absprache, danach Anker-Invarianz; die zweite Maschine bleibt auf
-Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste freie Kennungen: g2-b90 (g2-b88 / g2-b89 = Vortest V0, zurueckgezogen und unbenutzt, `PREREG_entity_g3_window.md` par.12.4), Arena-Tag t20 (t19 = Abnahme-Arena g2-b16 / S1, `PREREG_entity_net_tiling.md` par.4i-e; t18 = g2-b87 Seed 3).
+Wheel `f93cfbe4` und Git-Stand `0946d3cb` bis hoechstens `128f8a61`. Naechste freie Kennungen: g3-b12 (g3-b09 bis g3-b11 = Ast par.15), g2-b91 (g2-b90s1 / s2 = gestauchte Erzeuger, Netz g2-b87sN plus Stauchung, `PREREG_entity_g3_experiment_plan.md` par.8; g2-b88 / g2-b89 = Vortest V0, zurueckgezogen und unbenutzt, `PREREG_entity_g3_experiment_plan.md` par.4), Arena-Tag t20 (t19 = Abnahme-Arena g2-b16 / S1, `PREREG_entity_net_tiling.md` par.4i-e; t18 = g2-b87 Seed 3).
 
 **Offene Nutzer-Entscheide:** ob die g2-Stammdatei geschlossen wird (keine offene Frage steht mehr nur dort; die
 Zeilen "Ohne eigene Nummer, aber Arbeit in g2" tragen noch keine Stand-Vermerke); ob die Uebergabe-Notiz vom

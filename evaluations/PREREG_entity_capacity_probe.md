@@ -225,3 +225,9 @@ VOR dem Bau und VOR dem Lauf, DIAGNOSE OHNE VERDIKT, die Leseregel der rollenbez
      einem Tuerme-Netz braucht `--checkpoints`, `--net-roles` und `--net-seeds` (Standard sind g2-b25 / g2-b28).
   7. Karte ueber alle Ablationsschichten, auch den abgeflachten Rumpf-Ausgang und den Flach-Zweig. Im Artefakt stehen
      die Gesamt-Wichtigkeitsvektoren und die Indizes der Traegermengen, je Runde und Phase nur die Anteile.
+
+## par.4 Wiedervorlage g4: Beitrag des Attention-Rumpfs gegen den Flach-Zweig (2026-12-10)
+
+Offen nach par.1 bis par.3: wie viel der Rumpf (1,9 Prozent der Parameter) gegenueber Flach-Zweig und Fusion zur
+Vorhersage beitraegt. Als Kandidat fuer g4 vorgemerkt (Nutzer 2026-12-10: *"mach das"*), Bauform-Vorschlag in
+`PREREG_entity_g3_window.md` par.14. Nichts registriert, nichts gebaut.

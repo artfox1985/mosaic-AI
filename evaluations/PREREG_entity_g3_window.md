@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, mit eigener Stauchung (par.11 E, par.9); Versuchsplan par.12, nichts gelaufen: Plan T 2^(4-1) mal 2 Seeds (Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay), Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Stauchung, Einpass, Tree Reuse, Huellenprofil); offene Entscheide par.12.8; V0 (g2-b88 / g2-b89) zurueckgezogen (par.12.4); Fenster noch nicht entworfen, Pflichten vor der Erzeugung par.6, par.7; aus g2 offen par.11. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte (par.11 E); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000); Versuchsplan ausgelagert nach PREREG_entity_g3_experiment_plan.md; offen par.13.3, par.11; g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -43,6 +43,10 @@ da koennen wir uns noch etwas fuer g3 und spaeter aufheben"*.
 ## par.3 Aeste fuer g3 (Vorschlag Nutzer 2026-12-03)
 
 Nutzer: *"ich denk an g3 mit ast w und erweitertes netz tiling"*.
+
+**AUFGEHOBEN fuer die Faktoren des Versuchsplans (Nutzer 2026-12-11: *"aufheben"*):** der Satz "jeder Ast bekommt
+einen eigenen Arm" unten gilt nicht fuer die Faktoren von Plan T und Plan S (`PREREG_entity_g3_experiment_plan.md`
+par.8 Nr. 1); dasselbe fuer den Ausschluss des faktoriellen Sweeps in par.5.
 
 - **Ast W** (mehrere Welten nur bei knappen Zuegen; Entwurf und Messplan in `PREREG_entity_search_knobs.md`
   par.4b): ungemessen und ungebaut (Kopf dort). Entwurf: Zusatzwelten nur fuer die zwei Finalisten, Mittel der Q
@@ -239,6 +243,9 @@ immer das sein wird)"*.
 - **Folge fuer die Spec:** die gestauchte Spec ist Teil der Identitaet des Erzeugers (eigene Kennung, nicht die des
   ungestauchten Stands); Einfrieren und Anker-Pruefung wie bei jedem Erzeuger. Ob die Stauchung auch in der
   Promotions-Arena des Stands gilt, ist NICHT entschieden.
+- **Nach den Fit-Partien BEIBEHALTEN (Nutzer 2026-12-11: *"beibehalten."*):** Zwei-Pass-Faktoren, in R2 bis R5 nahe 1;
+  Zahlen und Folge fuer Plan S in `PREREG_entity_g3_experiment_plan.md` par.8 (Nr. 7) und par.9. Die gestauchten Erzeuger heissen
+  g2-b90s1 / g2-b90s2 (ebd. par.8 Nr. 3).
 
 ## par.10 Ast: Versatz des Blattwerts fuer die Seite am Zug, Arena mit Korrektur (Nutzer 2026-12-08)
 
@@ -317,13 +324,13 @@ und Zahlen in `PREREG_entity_leaf_value_calibration.md` par.6.2 / par.6.3.
     Sim-Budget ist Seite B billiger; ob Seite B mit gleichem Zeit- statt Sim-Budget gefahren wird, ist bei der
     Registrierung festzulegen (Tessa-Linie: gleich stark, 39,4 % billiger, `PREREG_evaluator_pretests.md` par.8d,
     nur die Kopfzeile gelesen).
-  - Beruehrt den Versuchsplan par.12 (dort NICHT geaendert, Entscheid Nutzer): der Vortest V0 (par.12.4) prueft,
+  - Beruehrt den Versuchsplan par.12 (dort NICHT geaendert, Entscheid Nutzer): der Vortest V0 (`PREREG_entity_g3_experiment_plan.md` par.4) prueft,
     ob saubere Partien im Fenster den Versatz abtragen; nach par.8.2 der Kalibrierungs-Prereg haengt der Versatz
-    aber am zweiten Pass und nicht am Rauschen. Faktor B von Plan S (par.12.5, Versatz je Runde, nicht gebaut)
+    aber am zweiten Pass und nicht am Rauschen. Faktor B von Plan S (`PREREG_entity_g3_experiment_plan.md` par.5, Versatz je Runde, nicht gebaut)
     haette mit Einpass einen gebauten Ersatz.
     ERLEDIGT 2026-12-10 (Nutzer: *"Ja, umbauen"*): V0 zurueckgezogen, Einpass ist Faktor B von Plan S und laeuft
-    dort auf g2-b87 vor der Erzeugung (par.12.4, par.12.5); dieser Arm geht darin auf. Das Nachmessen auf dem
-    g3-Netz bleibt als Wert-Lesepunkt von Plan T (par.12.6).
+    dort auf g2-b87 vor der Erzeugung (`PREREG_entity_g3_experiment_plan.md` par.4, `PREREG_entity_g3_experiment_plan.md` par.5); dieser Arm geht darin auf. Das Nachmessen auf dem
+    g3-Netz bleibt als Wert-Lesepunkt von Plan T (`PREREG_entity_g3_experiment_plan.md` par.6).
 
 ## par.11 Aus g2 noch offen (uebernommen 2026-12-08 aus `PREREG_entity_g2_window.md`)
 
@@ -452,6 +459,30 @@ Zusatz 2026-12-08:
   die Paare gegen 0,3 (g2-b25) vergleichen dort in drei von vier Faellen Epoche 2 gegen Epoche 1 und tragen das
   Urteil nicht; genau diese Luecke schliesst Nr. 5.
 
+**ERGEBNIS der zwei Nachrechnungen (2026-12-10, Nutzer: *"Ja, rechnen"*; ohne neue Netzauswertung).** Werkzeug
+`tools/probes/lambda_sweep_recalc.py`, Artefakt `evaluations/artifacts/lambda_sweep_recalc.json`; Quelle die
+Val-Artefakte der Auswahlregel (`arena_epoch_<arm>sN_val_eval.json`) und `lambda_sweep_g2-b25sN_epochs_val_eval.json`.
+Grundmenge Tessa-Val-Satz, 150 Dateien, Zeilen mit bekanntem Ausgang je Runde (R3 rund 65.800, R5 rund 48.800 je
+Checkpoint); Einheit Brier gegen den reinen Ausgang; Paarung je Datei, 1.000 Datei-Bootstraps, 95 Prozent.
+
+- **Nr. 5 "Beimischung noetig" an Epoche 1: BELEGT.** g2-b27 (lambda 1,0) minus g2-b25 (0,3), beide Epoche 1: R3
+  +0,0024 [+0,0013; +0,0035] / +0,0017 [+0,0006; +0,0027] (Seed 1 / 2), R4 +0,0007 / +0,0009 (Intervalle mit 0),
+  R5 -0,0006 / +0,0001 (mit 0). Der reine Ausgang ist in R3 in beiden Seeds signifikant schlechter; das Urteil aus
+  `PREREG_entity_g2_lambda_sweep.md` par.3 haelt auch am gleichen Epochenstand. Die Groesse liegt unter der
+  Arena-Schwelle von rund 0,006 (`PREREG_entity_value_metric_validation.md` par.8.4).
+- **Nr. 2 "lambda je Runde": nach der Leseregel GESTUETZT, in 12 von 64 Zellen** (4 lambda mal 8 Epochen mal R1
+  bzw. R2; Zelle gestuetzt = DiD-Intervall ohne 0 in beiden Seeds, gleiches Vorzeichen, D(R5) nicht signifikant
+  schlechter). Das Muster ist einheitlich gerichtet: mehr Ausgang (lambda 0,5 / 0,7 / 1,0) schadet in R2 (und
+  schwaecher in R1) MEHR als in R5, weniger Ausgang (0,15) hilft in R2 mehr als in R5; das Vorzeichen des DiD in R2
+  ist bei 0,5 / 0,7 / 1,0 an allen 8 Epochen in beiden Seeds positiv und waechst mit lambda und Epoche (lambda 1,0
+  Epoche 8: +0,025 / +0,027), bei 0,15 ab Epoche 3 in beiden Seeds negativ. Lesart (HERLEITUNG): die fruehen
+  Runden wollen weniger Ausgang im Ziel als R5, also ein kleineres lambda frueh. Vorbehalte: 64 Vergleiche ohne
+  Korrektur (das einheitliche Vorzeichen traegt mehr als jede Einzelzelle); die Effekte nahe der empfohlenen
+  Epoche 2 liegen bei 0,001 bis 0,003 Brier, unter der Arena-Schwelle; offline, keine Arena.
+- **Wiedervorlage (Nutzer 2026-12-10, auf den Vorschlag des Koordinators):** "lambda je Runde" ist Kandidat fuer den
+  Versuchsplan von g4 (kleineres lambda in R1 und R2 als in R5; Profil vor dem Lauf festzulegen). Kein Faktor in g3
+  (Plan T voll, `PREREG_entity_g3_experiment_plan.md` par.3).
+
 ### C: Wert-Kurve der Dosispruefung (aus g2-Fenster par.7b)
 
 Wortlaut (Teil des Verdikt-Satzes im g2-Fenster par.7b; der Rest des Satzes, Policy *nicht satt* und Leseregel
@@ -555,7 +586,7 @@ Zusatz 2026-12-08:
   Koordinators: *"Ja, beide Seeds"*). Grund: es wird nicht nach Staerke ausgewaehlt, weil der Unterschied der
   Seeds bei 400 Partien nicht aufloesbar ist (SE rund 0,9 Punkte gegen eine Seed-Streuung von rund 0,6,
   Planungsgroessen des Lageberichts); die Zahlen +0,13 / +2,55 / +2,17 vergleichen jeden Seed mit seinem eigenen
-  g2-b28sN, nicht die Seeds untereinander. Plan S laeuft auf genau diesen zwei Netzen (par.12.5), Stauchung und
+  g2-b28sN, nicht die Seeds untereinander. Plan S laeuft auf genau diesen zwei Netzen (`PREREG_entity_g3_experiment_plan.md` par.5), Stauchung und
   Fit-Partien liegen dann je Erzeuger vor. Seed 3 erzeugt nicht. Folgen, vor der Erzeugung festzulegen:
   (a) zwei eingefrorene Identitaeten mit je eigener Stauchung und eigener Kennung (par.9); (b) das Fenster
   bekommt je Erzeuger eine Klasse, und das kleine Fenster (26.000) und der Val-Split sind je zur Haelfte
@@ -574,317 +605,287 @@ Zusatz 2026-12-08:
   `PREREG_entity_g2_carrier_mask_arena.md` par.4; hier nicht doppelt.
 - Armtabelle g2-Fenster par.5b, Zeile g2-b28: ENTSCHIEDEN (`PREREG_entity_g2_carrier_mask_arena.md` par.4 "ERGEBNIS").
 
-## par.12 Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
+## par.12 Versuchsplan g3: ausgelagert
 
-Nutzer 2026-12-10: *"arbeite den versuchsplan für g3 aus. mir geht noch ein arm/fokus auf den value head ab."*
-Grundlage ist der Vorschlag im Lagebericht `tools/chains/entity_gap_report_g2.md` Abschnitt 6; das Budget
-(hoechstens 16 Laeufe, Mindestaufloesung IV, bis zu 8 Faktoren) steht in `CLAUDE.md`, Abschnitt
-"Workflow-Praeferenzen". Dieser Absatz ist ein ENTWURF: verbindlich wird er erst mit den Nutzer-Entscheiden aus
-par.12.8. Pruefstand: jede Zahl unten ist an der genannten Prereg-Stelle in dieser Sitzung GELESEN, nicht
-nachgerechnet; was als HERLEITUNG markiert ist, ist keine Messung.
+Seit 2026-12-11 in `PREREG_entity_g3_experiment_plan.md` (Plan T, Plan S, Leseregeln, Kosten, offene Entscheide, Reihenfolge, Ergebnis der Fit-Partien); dort heisst par.12.N par.N. Verweise "par.12.N" in diesem Dokument meinen die Abschnitte dort.
 
-### par.12.1 Verhaeltnis zu par.3 und par.5
+## par.13 Fensterentwurf g3 (ENTWURF 2026-12-10, nichts erzeugt)
 
-Fuer die Faktoren dieses Plans ersetzt der faktorielle Aufbau den Satz "jeder Ast bekommt einen eigenen Arm"
-(par.3) und den Ausschluss eines faktoriellen Sweeps (par.5, erster Absatz). Der Paket-Arm aus par.5 Nr. 1 bis 3
-ist in Plan T die Zelle mit allen drei Faktoren an (g3-b08) und braucht keinen eigenen Lauf. par.5 Nr. 4 (volles 2x2
-fuer Ast W mal Ast U) bleibt gueltig und liegt ausserhalb dieses Plans. Das ist die Lesart des Koordinators aus
-der Budget-Regel; die Aufhebung selbst ist Nutzer-Entscheid (par.12.8 Nr. 1).
+Nutzer 2026-12-10: *"dann lass uns mal das fenster für g3 überlegen"*, auf den Entwurf des Koordinators: *"Ja,
+eintragen"*. Eingetragen ist der Entwurf; die Punkte in par.13.3 sind Nutzer-Entscheide vor der Erzeugung.
 
-### par.12.2 Wert-Kopf: wo er im Spiel sitzt und was schon gemessen ist
+### par.13.1 Was feststeht (aus frueheren Absaetzen, hier nur zusammengezogen)
 
-- **Wer spielt:** in den Runden 1 bis 4 ersetzt der Rundenblock den Hauptkopf, der Hauptkopf spielt nur Runde 5
-  (`PREREG_entity_round_result_heads.md` par.1, dort mit `engine/src/entity_infer.rs:127` und `:1999-2002`).
-  Die Bloecke werden auf eingefrorenem Rumpf nachtrainiert (ebd.).
-- **Wo der Rueckstand liegt:** g2-b28 verliert gegen Tessa die Runden 2 bis 4 (-1,93 / -2,44 Punkte je Partie,
-  Seed 1 / 2, n = 400 Partien je Seed) und gewinnt Runde 5 (+3,36 / +3,77); Lagebericht Abschnitt 2. Der
-  Rueckstand liegt also dort, wo die Bloecke lesen, der Vorsprung dort, wo der Hauptkopf liest (HERLEITUNG aus
-  den zwei Stellen, kein Beleg fuer eine Ursache).
-- **Drei gemessene Maengel:** (1) Verfall ueber die Epochen: Brier-Minimum in Epoche 1 bis 2, Policy-Minimum in
-  Epoche 7 (`PREREG_entity_brier_minimum_teacher.md` par.1); (2) zu scharfe Werte in R2 und R3: Steigung 0,74 bis
-  0,84 und 0,88 bis 0,95 an g2-b28 (`PREREG_entity_leaf_value_calibration.md` par.6.6); (3) Versatz auf sauberem
-  Spiel: Achsenabschnitt -0,063 / -0,096 / -0,084 in R2 bis R4 (Arena-Form, 1.500 Partien), mit der vollen
-  Erzeugungs-Einstellung -0,021 / -0,030 / -0,014 (300 Partien; ebd. par.8.1, Zwischenstand ohne Verdikt).
-- **Bilanz der Trainingshebel am gemeinsamen Netz (alle gelaufen, Fundstelle je Zeile):**
+| Punkt | Stand | Fundstelle |
+| --- | --- | --- |
+| Menge | 52.000 Partien; das Fenster zu 26.000 ist eine verschachtelte Teilmenge | par.4, `PREREG_entity_g3_experiment_plan.md` par.3 |
+| Klassen | EINE Klasse, jede Partie traegt Policy- und Wertziel, keine Trennung Sockel / Schwarm | par.4 |
+| Erzeuger | g2-b87s1 und g2-b87s2 je 26.000 Partien, jeder mit eigener Stauchung; die Teilmenge zu 26.000 ist ebenfalls je zur Haelfte besetzt | par.11 E, par.9 |
+| Einpass in der Erzeugung | wie im g2-Erzeugungsrezept (`env` `MOSAIC_SINGLE_PASS_OTHER_VAL` 1, `models/entity_g2_generation.recipe.json`, gelesen 2026-12-10) | `PREREG_entity_g3_experiment_plan.md` par.5 |
+| Pflicht-Felder | `state_exact_fields`, `game_seed`, `search_seed` (par.7); `deviation`, `excursion_branch`, `excursion_branch_site` (par.2 Nr. 5); `root_margin_mean`, `root_margin_sq_mean` (par.6); `hidden_bonus_chip_kinds`, `spent_bonus_chips` (`PREREG_entity_g3_experiment_plan.md` par.3 Faktor D); alle an einem Probe-Chunk ZAEHLEN, bevor die Erzeugung laeuft | par.6, par.7, par.2 |
+| Altbestand | als Messfrage geschlossen; nur die Zusammensetzung ist festzulegen | par.11 A |
 
-  | Hebel | Ergebnis | Fundstelle |
-  | --- | --- | --- |
-  | mehr Suchwert im Ziel (lambda) | geschlossen, keine Wiedervorlage | `PREREG_entity_shared_base_towers.md` par.8 |
-  | jede Partie seltener zeigen (g2-b31) | keine Lesung erfuellt, keine Arena | `PREREG_entity_g2_lambda_sweep.md` par.7 |
-  | neuer Wertkopf auf spaetem Rumpf (g2-b10, g2-b26) | kein Arena-Signal | `PREREG_entity_g2_value_head_retrain.md` Kopf |
-  | Bloecke auf dem Rumpf der Epoche 7 (g2-b25) | -2,19 gegen g2-b01 (z -3,00) | `PREREG_entity_g2_carrier_mask_arena.md` Kopf |
-  | kleine Lernrate bis zum Minimum (g2-b86) | nicht besser (Seed 1) | `PREREG_entity_brier_minimum_teacher.md` par.7 |
-  | Lehrer-Ziel ab dem Brier-Minimum (t15, t16) | -0,10 / +0,08, kein Unterschied | ebd. par.11 |
-  | Blockform weich, parametrisch, Lehrer der Folgerunde (t9 bis t13) | zwei verlieren, drei offen | `PREREG_entity_round_result_heads.md` par.10 |
-  | zwei Tuerme | zurueckgestellt | `PREREG_entity_shared_base_towers.md` par.13 |
-  | **Blockform g2-b87 (Zielquelle `d`)** | **+1,62 (z 3,34, 120 Bloecke)** | `PREREG_entity_round_result_heads.md` par.12 |
-  | **spaete Policy auf fruehem Wert (g2-b30, zwei Netze)** | **+1,31 (z 2,25)** | `PREREG_entity_g2_actor_critic.md` par.1 |
-  | **Stauchung beim Lesen (w7, w8; nur am Tuerme-Stand)** | **+3,42 / +2,43** | `PREREG_entity_value_metric_validation.md` par.8.6 |
+### par.13.2 Vorschlag des Koordinators
 
-- **Folge fuer g3 (HERLEITUNG des Koordinators):** fuer Rumpf und Kopfform gibt es am gemeinsamen Netz keinen
-  ungemessenen Trainingshebel mehr, der einen Platz im Plan verdient. Offen und messbar sind drei Dinge: die
-  MENGE, an der der Wert lernt (Faktor A von Plan T, mit eigenen Wert-Lesepunkten, par.12.6), das ZIEL des
-  Hauptkopfs (Faktor C von Plan T) und wie die Suche den Wert LIEST (Plan S: Stauchung und Einpass, beide gebaut
-  und vor der Erzeugung messbar). Der Schwerpunkt Wert-Kopf liegt damit in Plan S. (Fassung nach dem Umbau vom
-  2026-12-10; der erste Entwurf fuehrte hier noch "saubere Partien" und "Versatz je Runde", par.12.4.)
-- **Nicht aufgenommen, mit Grund:** g2-b09 (`root_win_p` statt `root_q`, `PREREG_entity_root_win_p_blend.md`)
-  aendert den Seiten-Term des Bestandsverlusts. Die Stufe 2 von g2-b87 lernt ohne Seiten-Zerlegung gegen die
-  gefaltete Verteilung (`PREREG_entity_round_result_heads.md` par.11, "KORREKTUR DES VERLUSTS"); der Arm wirkte
-  im Spiel also nur ueber Runde 5, den Rumpf und den Lehrer (HERLEITUNG). Er bleibt in seiner Prereg, offline
-  entscheidbar. Derselbe Vorbehalt gilt fuer Faktor C, der auf Nutzer-Auftrag im Plan steht (par.6).
+1. **UEBERHOLT 2026-12-10 durch die Aufteilung des Nutzers unten (Altchampions neu erzeugt, kein Bestand ausser
+   g1-b58 voll gesucht).** Urspruenglicher Vorschlag: **Kein Altbestand: das Fenster besteht nur aus Partien von g2-b87s1 und g2-b87s2.** Gruende: (a) BERICHTIGT 2026-12-10: nicht "Tessa-Partien" allgemein, sondern
+   der vorhandene Tessa-SOCKEL traegt die Chip-Felder nicht (`selfplay_v35-b16-policy-s400` und `-k12`, je erste
+   und letzte Datei: 0 von rund 2.000 Records mit Feld), ebenso der v34-Schwarm und der Tessa-Val-Satz
+   (`PREREG_entity_g2_input_package.md` par.2). Der Tessa-SCHWARM (`v35-b16-value-excursion-s400`,
+   `-value-deviate-s400`) und alle g1-b58-Klassen tragen sie befuellt (je eine Datei aus der Mitte: alle Records
+   mit Feld, rund 93 Prozent nicht leer). Neu erzeugte Partien tragen sie mit jedem Erzeuger. Das Argument gilt
+   damit nur fuer den Tessa-Sockel, nicht fuer Altbestand allgemein; (b) Altbestand wuerde den Vergleich 26.000 gegen 52.000 (Faktor A) verwaessern,
+   weil sein Anteil sich zwischen den Stufen aendert oder fest beigegeben werden muesste; (c) der Tausch von
+   4.000 Altpartien hat in g2 offline weniger als 0,001 Brier bewegt (g2-b07, par.11 A).
+2. **Val-Satz aus den eigenen Partien,** je Erzeuger gleich viele Dateien, aus der Teilmenge zu 26.000 gezogen,
+   damit beide Fensterstufen denselben Val-Satz haben (Anteil VORSCHLAG rund 2 Prozent der 26.000, also rund 50
+   Dateien je Erzeuger; g2 nutzte 40 Erzeuger-Dateien, `PREREG_entity_g2_window.md` par.5). Der Tessa-Val-Satz
+   (`data/window_entity_g1_k12_val.txt`) traegt die Chip-Felder nicht und taugt fuer die Zellen mit Faktor D
+   nicht; er bleibt als externer Vergleich fuer Netze ohne Chip-Eingang. Beruehrt `PREREG_entity_g3_experiment_plan.md` par.8 Nr. 5 (Val-Satz fuer
+   den Fruehstopp der Rundenbloecke).
+3. **Suchform der Klasse:** volle Suche @400 mit Abweichung (Weg C, `deviate_prob` 1,0) wie die g2-Klasse `policy`
+   (`models/entity_g2_generation.recipe.json`), plus die gemeinsamen Erzeugungs-Knoepfe dieses Rezepts
+   (Rueckgabe-Streuung 0,81, Startslot 0,15, Spiegel 0,5, `tau_argmax_from_move` 1, `tau_tiebreak_q` 2,
+   `label_rng_split`, `excursion_reshuffle`). In g2 waren 16.000 der 26.000 Partien Sparsuche (`value_only`,
+   Klassen value-deviate und value-excursion, ebd.); Sparsuche liefert keine Policy-Ziele und entfaellt mit "eine
+   Klasse". Ausfluege und Wuerfel: nach der Aufteilung unten.
+4. **Sims 400:** wie die g2-Klassen; Tessa @100 verlor gepaart -11,96 Punkte je Partie
+   (`PREREG_entity_g2_generation_sims.md`, laut Kopf des g2-Fensters par.4b-4d).
 
-### par.12.3 Plan T: Trainingshebel (2^(4-1), Generator E = ACD, 8 Laeufe zu je 2 Seeds = 16 Trainings)
+**ENTSCHIEDEN 2026-12-10 (Nutzer): alle 52.000 Partien mit voller Suche und Policy-Ziel, keine Sparsuche, keine
+Maske** (*"ich hätte 52000 voll mit policy gemacht und nichts davon sparsuche oder policy maskiert"*; vorher auf die
+Frage nach dem Schwarm: *"Nein, alle mit voller Suche"*). Folge: der vorhandene Schwarm-Bestand von g1-b58 und Tessa
+(`value_only`, rund 70 Prozent der Records mit `policy_target_valid` false, je eine Datei gezaehlt 2026-12-10) kommt
+nicht ins Fenster; voll gesucht im Bestand sind nur g1-b58 `policy` und `policy-dice-v2-r1` (je 200 Dateien).
 
-**Zaehlung (Nutzer 2026-12-10: *"ich glaub wir müssen präzisieren mit 8 läufen mein ich eigentlich 8x jeweils 2
-seeds."*):** ein Lauf ist eine ZELLE des Plans mit 2 Seeds (so jetzt in `CLAUDE.md` und im Skill). Verlauf des
-Tages: der erste Entwurf fuehrte als dritten Faktor "saubere Partien" (gestrichen, par.12.4), die zweite Fassung
-war ein 2^2 mit zwei Seeds (nach dieser Zaehlung nur vier Laeufe). Dritter Faktor ist jetzt das Chip-Gedaechtnis
-(Nutzer 2026-12-10: *"das wäre der kandidat und soweit ich weiß liefert der erzeuger die daten"*), vierter
-Faktor Weight Decay als Trainingsarm gegen den Verfall des Werts (Nutzer 2026-12-10: *"an sich kannst weight
-decay als vierten faktor reinwerfen ja"*).
+**Aufteilung nach Erzeugern, Vorschlag des Nutzers (2026-12-10), Zuordnung der Champions vom Koordinator nach dem
+Muster von g2 gelesen und vom Nutzer bestaetigt** (*"ja wäre so"*): neu = g2-b87, alt = g1-b58, alt-alt = Tessa.
 
-| Faktor | Stufe aus | Stufe an | Was vorher gebaut sein muss |
-| --- | --- | --- | --- |
-| A Fenstergroesse | 26.000 Partien | 52.000 Partien (26.000 ist Teilmenge) | doppelte Erzeugung (par.4) |
-| C Form-Ziel des Hauptkopfs aus der Suche | Partie-Ende | Mischung mit der Glocke aus `root_margin_mean` / `root_margin_sq_mean` | Cache-Feld und Verlust (par.6); Mischgewicht vor dem Lauf |
-| D Chip-Gedaechtnis im Netzeingang | Eingang 890 | Eingang 920 (30 Chip-Werte, Bauform g2-b14) | gebaut (`PREREG_entity_g2_input_package.md` par.2); eigener Cache |
-| E Weight Decay im Rumpf-Training | 0 (Bestand: Adam ohne Weight Decay, `train.py:3269-3278`) | 1e-4, entkoppelt (AdamW), ganzes Netz, nur im Rumpf-Training (Rundenbloecke ohne) | NICHT gebaut: Rezept-Knopf in `train.py`; Stufe entschieden (par.12.8) |
-
-| Lauf | A | C | D | E | Trainings |
+| Erzeuger | Wuerfel | normal (Weg C) | Ausflug | Weg C | Summe |
 | --- | --- | --- | --- | --- | --- |
-| g3-b01 | 26.000 | aus | aus | aus | s1, s2 |
-| g3-b02 | 52.000 | aus | aus | an | s1, s2 |
-| g3-b03 | 26.000 | an | aus | an | s1, s2 |
-| g3-b04 | 52.000 | an | aus | aus | s1, s2 |
-| g3-b05 | 26.000 | aus | an | an | s1, s2 |
-| g3-b06 | 52.000 | aus | an | aus | s1, s2 |
-| g3-b07 | 26.000 | an | an | aus | s1, s2 |
-| g3-b08 | 52.000 | an | an | an | s1, s2 |
+| g2-b87 (s1 / s2 je Haelfte) | 4.000 | 4.000 | 8.000 | 8.000 | 24.000 |
+| g1-b58 | - | 4.000 | 8.000 | 8.000 | 20.000 |
+| Tessa | - | - | 8.000 | - | 8.000 |
 
-- **Vermengung (Aufloesung IV):** Haupteffekte frei von Zweifach-Wechselwirkungen; AC mit DE, AD mit CE, AE mit
-  CD. Die inhaltlich erwartete Wechselwirkung A mal E (wirkt Weight Decay bei doppeltem Fenster schwaecher?)
-  liegt auf C mal D (Form-Ziel mal Chip-Gedaechtnis); dass diese klein ist, ist ANNAHME.
-- **Abweichung von par.4:** g3-b02 ist dort der schlichte Arm mit 52.000 Partien; hier traegt er Weight Decay.
-  Der reine Mengenvergleich ist der Haupteffekt A ueber alle acht Laeufe, nicht mehr g3-b02 gegen g3-b01.
-- **Faktor E, Anlass (gelesen 2026-12-10):** der Verfall ist Auswendiglernen auf Partie-Ebene (Train-Brier
-  faellt, Val-Brier steigt, 10 von 10 Laeufen; `PREREG_entity_g2_lambda_sweep.md` par.5). Nicht geholfen haben:
-  jede Partie seltener zeigen (g2-b31, ebd. par.7) und das Lehrer-Ziel ab dem Brier-Minimum (g2-b84 / g2-b85
-  gegen g2-b28 -0,10 und +0,08, `PREREG_entity_brier_minimum_teacher.md` par.11). Klassische Regularisierung ist
-  in der Entity-Linie nie gemessen: Adam ohne Weight Decay, Dropout im Python-Code ausserhalb der Tests ohne
-  Treffer (grep 2026-12-10). Gewichtsmittelung ist NICHT aufgenommen (v35-b08: gemittelter Stand schlechter als
-  der Brier-beste, `PREREG_v35_window.md` par.16a). Erwartung begrenzt: am Hauptkopf hat bisher kein Eingriff in
-  der Arena getragen (par.12.2).
-- **Faktor E, Lesepunkte:** neben der Arena die Epoche des Brier-Minimums und die Luecke Val minus Train je
-  Epoche (Verfahren des Train/Val-Brier-Tests); der Faktor wirkt auf den Verfall, wenn die Luecke kleiner
-  bleibt, und im Spiel nur, wenn der Haupteffekt z >= 2 erreicht.
+Offen dazu (par.13.3 Nr. 5 und 6): ob die Altchampion-Anteile so bleiben oder kleiner werden (Einwand des
+Koordinators: Policy-Ziele schwaecherer Spieler; Ausnahme Tessa, falls sie staerker spielt als g2-b87, was die
+fehlende Arena gegen `tessa_live` zeigt), und ob ein Teil als g1-b58 GEGEN den Erzeuger gespielt wird (Nutzer:
+*"ich würd ja im self play einen teil g1-b58 gegen den erzeuger spielen lassen"*; Vorlaeufer
+`PREREG_asymmetric_selfplay.md` par.7b1: G gegen v32-b01 ohne neue Stellungen fuer die Policy, Wertziele der
+G-Seite um -0,10 verzerrt; Schalter `--opponent-model` schliesst Wuerfel und Ausflug aus und gibt dem Gegner kein
+eigenes Spec, `engine/src/self_play.rs:10479`).
 
-g3-b01 und g3-b02 sind die Arme aus par.4; g3-b03 bis g3-b08 am 2026-12-10 gegriffen (`evaluations/`, `docs/`,
-`tools/`, `models/`), ohne Treffer.
+**AUFTEILUNG GEAENDERT 2026-12-10 (Nutzer, auf den Einwand zu den Altchampion-Anteilen: *"dann erhöhe den anteil
+des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
 
-- **Faktor D, Herkunft:** g2-b14 verlor gegen den Zwilling g2-b29 gepoolt -2,07 Punkte je Partie (z -2,63, 80
-  Bloecke) und wird in g3 wiederholt (par.8; `PREREG_entity_g2_input_package.md` par.2).
-- **Faktor D, Datenlage (geprueft 2026-12-10):** die Record-Felder `hidden_bonus_chip_kinds` und
-  `spent_bonus_chips` stehen in aktuellen Self-Play-Dateien (je EINE Datei entpackt und nach den Feldnamen
-  durchsucht: `selfplay_g2-b28s1-arenaform_20261208_1116_g10.pkl`,
-  `selfplay_g2-b28s1-offsetcause-all_20261209_0746_g10.pkl`, `selfplay_g1-b58-value-plain_20261203_0436_g10.pkl`;
-  Anwesenheit des Namens, keine Inhaltspruefung). Eine Erzeugung mit dem heutigen Wheel liefert sie also. In g2
-  fehlten sie in den Tessa- und v34-Klassen, deshalb das Teilfenster (ebd.). Folge fuer das g3-Fenster: es darf
-  nur Dateien mit den Feldern enthalten, der Record-Export bricht sonst ab (ebd., "g2-b14 auf dem Teilfenster").
-- **Faktor D, Vorbehalt:** als Grund des Scheiterns in g2 ist dort notiert, die Frage
-  sei "auf Daten des Erzeugers g1-b58 (Lehrer ohne Chip-Block)" nicht beantwortbar (ebd., laut Bericht der
-  zweiten Maschine). Auch g2-b87 hat keinen Chip-Block (Eingang 890, HERLEITUNG aus der Bauform auf
-  `g2-b25sN_p_ep2`); seine Partien tragen die Felder, sein Spiel nutzt das Gedaechtnis aber nicht. Ob das die
-  Frage wieder unbeantwortbar macht, ist Nutzer-Entscheid vor dem Lauf (par.12.8 Nr. 7). Lesart des Koordinators
-  (HERLEITUNG): der Wert-Kopf kann den Eingang auch aus diesen Partien nutzen (sein Ziel ist das echte Ende),
-  die Policy-Ziele enthalten kein gedaechtnisgestuetztes Spiel; Erwartung in g3 neutral bis leicht positiv, der
-  volle Test waere ein Erzeuger mit Chip-Eingang in g4. Der Vorbehalt erklaert nicht den VERLUST in g2 (gegen
-  den Zwilling waere ein nutzloser Eingang neutral); dessen Grund ist offen.
-- **Faktor D, BERICHTIGUNG der Lesart (Code gelesen 2026-12-10, Nutzer-Auftrag):** die Suche kennt die Multimenge
-  der verdeckten Chips. `determinize_hidden_information_for_body` (`engine/src/net_mcts.rs:3099-3122`) nimmt die
-  ECHTEN verdeckten Chips des Zustands (Vorrat plus nicht aufgedeckte Fabrik-Chips), mischt sie und verteilt sie
-  neu; aufgedeckte bleiben stehen. Aktiv (`DETERMINIZE_ROOT_HIDDEN_INFO` true, `:3056`), eine Welt je Suche
-  (`NUM_DETERMINIZATIONS` 1, `:3189`). Jeder Chip, den die Suche im Baum aufdeckt, stammt also aus dem wahren
-  Restbestand; genau dieselbe Menge zaehlt der Eingangsblock (`serialize.rs:516-528`, `chip_memory.rs` Kopf: "Eine
-  Determinisierung der Suche ... aendert die Multimenge nicht"). Folge: die Policy-Ziele JEDES Erzeugers enthalten
-  bereits Spiel mit Chip-Wissen, soweit die Suche bis zu einer Aufdeckung reicht (eine gezogene Welt, also
-  verrauscht); was fehlt, ist allein, dass das NETZ am Blatt und im Prior den Restbestand nicht sieht. Der
-  Vorbehalt "Lehrer ohne Chip-Block" ist damit schwaecher als oben geschrieben: ein Erzeuger mit Chip-Eingang ist
-  keine Voraussetzung. Zugleich begrenzt es den erwartbaren Gewinn (HERLEITUNG): der Eingang liefert dem Netz, was
-  die Suche schon hat.
-- **Faktor D, Einordnung des Nutzers (2026-12-10): *"naja, eigentlich gehört er hinein aus transparenz gründen.
-  die sachen sind halt bekannt."*** Der Block zeigt nur, was ein Spieler mit Gedaechtnis rechtmaessig weiss
-  (`chip_memory.rs` Kopf, Abschnitt "Sicht"); die Frage ist damit eine der Sicht, nicht nur der Staerke
-  (`CLAUDE.md`, "Symmetrische Defekte sieht keine Arena"). LESEREGEL, ENTSCHIEDEN (Nutzer auf den Vorschlag des
-  Koordinators: *"Ja, passt"*): Faktor D bleibt in g3 ein Faktor, weil die einzige Messung ein Verlust
-  ist (-2,07, z -2,63); er wird aber mit umgekehrter Beweislast gelesen: der Chip-Eingang wird Standard ab g4,
-  SOFERN sein Haupteffekt nicht verliert (z > -2); bei z <= -2 geht der Befund mit der Bauform an den Nutzer.
-- **Nicht aufgenommen: Rumpfstand Epoche 2 gegen 4** (Vorschlag des Koordinators vom selben Tag, auf Nachfrage
-  des Nutzers zurueckgezogen): der Faktor haette den Verfall des Werts vermessen, nicht behoben; im besten Fall
-  die Groessenordnung von g2-b30 (+1,31 mit zwei Netzen). Der Rumpfstand bleibt eine Festlegung (par.12.8 Nr. 2).
-- **Fest in allen acht Laeufen (kein Faktor):** Rundenbloecke in der Form g2-b87 (A1 als Lehrer, dann Stufe 1 und
-  Stufe 2, b = 30, mu 0; `tools/chains/entity_g2_b87.ps1`), Eingangsskalierung (par.8), eine Klasse ohne Sockel
-  und Schwarm (par.4), Record-Felder (par.6, par.7).
-- **Rumpfstand (VORSCHLAG, par.12.8 Nr. 2):** Epoche 2, festgelegt ohne Blick auf die `epoch_history`, wie bei
-  g2-b28 und g2-b87 (`PREREG_entity_round_result_heads.md` par.12, "Festgelegt bleibt Epoche 2"). Bei 52.000
-  Partien heisst Epoche 2 die doppelte Zahl an Updates; das gehoert zur Definition von Faktor A.
-- **Arena je Lauf:** Seite A = der Erzeuger g2-b87 (Trainings-Seed N gegen g2-b87sN, VORSCHLAG wie par.11 E), Seite B = Kandidat, 200 Paare fester
-  Laenge @400 je Arena-Seed, zwei Arena-Seeds, Blockgroesse 5, nativ, 14 Threads; gepoolt 80 Bloecke, Margin B
-  minus A. Beide Seiten mit derselben Spec OHNE `leaf_value_round_scale` und mit zwei Paessen (Bestand der
-  Linie): die Faktoren des Erzeugers sind auf g2-b87 gefittet und duerfen nach par.9 nicht auf ein anderes Netz
-  uebernommen werden. Die Referenz ist damit das Netz g2-b87, nicht die Identitaet des Erzeugers. Traegt in Plan
-  S der Einpass, entscheidet der Nutzer vor dem ersten Lauf von Plan T, ob beide Seiten mit Einpass spielen.
-- **Fallzahl (HERLEITUNG, Varianz je Training 0,41 + 0,36 wie par.12.7):** Haupteffekt aus 8 gegen 8 Trainings,
-  SE 0,44, sichtbar ab rund 0,9 Punkten. Jede Zelle steht zweimal: die Seed-Streuung wird IM Plan geschaetzt
-  (acht Freiheitsgrade) statt aus `PREREG_arena_seed_variance.md` uebernommen.
+| Erzeuger | Wuerfel | normal (Weg C) | Ausflug | Weg C | Summe | Anteil |
+| --- | --- | --- | --- | --- | --- | --- |
+| g2-b87 (s1 / s2 je Haelfte) | 4.000 | 8.000 | 14.000 | 14.000 | 40.000 | 77 % |
+| g1-b58 | - | - | 4.000 | 4.000 | 8.000 | 15 % |
+| Tessa | - | - | 4.000 | - | 4.000 | 8 % |
 
-### par.12.4 Zurueckgezogen: Faktor D "saubere Partien" und Vortest V0 (g2-b88, g2-b89)
+- Die Teilmenge zu 26.000 (Faktor A) halbiert jede Zelle der Tabelle.
+- Die Such-Momente fuer Faktor C tragen nur die g2-b87-Partien (par.13.1); ihr Anteil steigt damit von 46 auf
+  77 Prozent.
+- Ein Anteil g1-b58 gegen den Erzeuger (Nr. 6) wuerde aus den 8.000 von g1-b58 genommen, nicht zusaetzlich.
+- Tessa bleibt klein, bis die Arena gegen `tessa_live` zeigt, ob sie staerker spielt als g2-b87; dann waere ihr
+  Anteil neu zu entscheiden (Nr. 5). Vorwissen: g2-b28 schlaegt `tessa_live` gepoolt +2,69 Punkte je Partie (z 3,81, 80
+  Bloecke; Lagebericht g2, in STATUS nachgerechnet), g2-b87 schlaegt g2-b28 um +1,62; dass Tessa staerker spielt
+  als g2-b87, ist damit unwahrscheinlich (HERLEITUNG, Ketten von Margins addieren sich nicht zwingend). Die Arena
+  g2-b87 gegen `tessa_live` laeuft auf der zweiten Maschine (Nutzer 2026-12-10), danach der Lauf gegen g1-b58.
+- Kosten (HERLEITUNG, Planungsgroesse 3,31 s je Partie, fuer g2-b87 ungemessen): 40.000 Partien rund 37 Stunden
+  auf einer Maschine, auf zwei Maschinen je Seed rund 18 Stunden; dazu g1-b58 und Tessa (Tessa rund 4,3 bis 5,5 s
+  je Partie, `docs/measured_runtimes.md:95` und die DAgger-Zeile).
 
-- **Verlauf am 2026-12-10:** der erste Entwurf fuehrte "saubere Partien im Fenster" als Wert-Kopf-Faktor D von
-  Plan T, mit einem Vortest V0 (Block-Nachtraining wie g2-b28 auf `g2-b25sN_p_ep2`, g2-Fenster plus 375 bzw. 750
-  Partien von g2-b28sN in Arena-Form, Lesung des Achsenabschnitts auf 750 zurueckgehaltenen Partien). V0 wurde
-  registriert (Nutzer: *"v0 kannst registrieren"*) als g2-b88 (375) und g2-b89 (750), je Seeds 1 und 2.
-- **ZURUECKGEZOGEN am selben Tag, vor Bau und Lauf (Nutzer: *"Ja, umbauen"*).** Grund: die Ursache des Versatzes
-  ist gemessen und ist nicht das Rauschen (`PREREG_entity_leaf_value_calibration.md` par.8.2, g2-b28s1, acht
-  Klassen je 300 Partien, Einheit Stellung; vom Koordinator dieses Absatzes an der Tabelle nachgelesen). Mit
-  Einpass-Blattwert allein faellt der Achsenabschnitt in R2 bis R4 von -0,063 / -0,096 / -0,084 auf -0,018 /
-  -0,021 / -0,022, jedes Intervall schliesst den Vergleichswert aus; Gumbel-Stichprobe, Auswahlregel,
-  Rueckgabe-Streuung, Startslot, Spiegel und Sparsuche bleiben einzeln auf dem Arena-Form-Wert. Es bleibt ein
-  Rest von rund -0,02 mit offener Herkunft.
-- **Kennungen:** g2-b88 und g2-b89 bleiben vergeben und unbenutzt; naechste freie g2-b90, t19.
-- **Wohin die Frage gewandert ist:** Faktor B von Plan S (par.12.5).
+### par.13.3 Offene Nutzer-Entscheide zum Fenster
 
-### par.12.5 Plan S: Lese- und Suchknoepfe auf dem Erzeuger g2-b87 (2^(4-1), Generator D = ABC)
+1. (entschieden: Wuerfel, normal, Ausflug, Weg C nach der Aufteilung oben, alle mit voller Suche.)
+2. Val-Anteil (Vorschlag rund 50 Dateien je Erzeuger) und ob der Tessa-Val-Satz als externer Vergleich
+   mitgefuehrt wird.
+3. Verteilung auf die Maschinen (VORSCHLAG: s1 hier, s2 auf der zweiten Maschine, je 26.000 Partien).
+4. Versions- und Dateinamen der Klassen (Dateien heissen nach dem Erzeuger, Kennung der gestauchten Identitaet
+   aus `PREREG_entity_g3_experiment_plan.md` par.8 Nr. 3) und Seed-Bereiche (vor der Vergabe greppen).
+5. Tessa-Anteil nach der Arena gegen `tessa_live` (gesetzt 4.000, Aufteilung oben).
+6. g1-b58 gegen den Erzeuger als Anteil (aus den 8.000 von g1-b58), mit Sonde vorher. Offen ist nur noch, ob der
+   Anteil kommt; die LESEREGEL DER SONDE ist ENTSCHIEDEN (Nutzer 2026-12-10: *"Ja, so lesen"*):
+   - Sonde: rund 200 Partien g2-b87 gegen g1-b58 mit `--record-sides primary`, daneben dieselbe Zahl g2-b87 gegen
+     sich selbst in derselben Spielform (Weg C), gleiche Seeds.
+   - Messgroesse: Verschiebung des TATSAECHLICHEN Wertziels der g2-b87-Records, also des gemischten Seiten-Ziels
+     (0,3 Partie-Ende plus 0,7 Suchwert, `PREREG_entity_brier_minimum_teacher.md` par.1), Mittel der Partien
+     gegen g1-b58 minus Mittel der Partien gegen sich selbst, je Runde und gepoolt; Einheit Wahrscheinlichkeit,
+     Grundmenge Drafting-Records der g2-b87-Seite, Intervall 95 Prozent per Block-Bootstrap ueber Dateien. Nicht
+     die rohe Siegrate (Vorlaeufer `PREREG_asymmetric_selfplay.md` par.7b1): der Suchwert ist schon "gegen sich
+     selbst" gerechnet, verschoben ist nur der Anteil vom Partie-Ende (HERLEITUNG, Begruendung im Gespraech
+     2026-12-10). Der Form-Teil (vom echten Ende) wird mitberichtet.
+   - Grenze wie `PREREG_asymmetric_selfplay.md` par.5 (S3, Regel b): verzerrt, wenn das Intervall die 0
+     ausschliesst UND der Betrag ueber 0,03 liegt; dann kommt der Anteil nicht ins Fenster.
+   - Zweite Bedingung wie par.7b: KL(Ziel || Prior) der g2-b87-Seite gegen g2-b87 gegen sich selbst, CI ganz ueber
+     0, sonst bringt der Gegner keine neuen Stellungen und der Anteil entfaellt.
+   - Vorher am Code pruefen: die Gegner-Seite spielt ohne die Stauchung von g2-b87 (der Schalter gibt dem Gegner
+     kein eigenes Spec, `engine/src/self_play.rs:10479`), und zwei Entity-Netze verschiedener Bauform laufen in
+     einer nativen Partie.
 
-| Faktor | Stufe aus | Stufe an | Stand des Baus |
-| --- | --- | --- | --- |
-| A Stauchung je Runde (Wert-Kopf) | keine | gefittet auf eigenen Partien (par.9) | Spec-Feld `leaf_value_round_scale` vorhanden; Fit-Basis entschieden (`PREREG_entity_leaf_value_calibration.md` par.6.6) |
-| B Einpass (Wert-Kopf) | zwei Vorwaertspaesse je Blatt (Bestand aller Entity-Arenen) | `single_pass_other_val` 1 | gebaut, Spec-Feld je Seite (`engine/src/net_mcts.rs:1374-1377`, gelesen in `:2310`, am 2026-12-10 per grep bestaetigt); keine Engine-Aenderung |
-| C Tree Reuse (Ast U) | aus | an | gebaut, Smoke auf dem heutigen Suchpfad offen (par.3) |
-| D Huellenprofil | Profil v23 | je Traeger neu berechnet | Werkzeug ggf. nachzubauen (`tools/chains/entity_path_to_2000_report.md` Abschnitt 5a, nur dort gelesen) |
+### par.13.4 Vor dem Start zu klaeren (Vorbedingungen, kein Entscheid)
 
-| Lauf | A Stauchung | B Einpass | C Reuse | D Profil |
-| --- | --- | --- | --- | --- |
-| S1 | aus | aus | aus | alt |
-| S2 | an | aus | aus | neu |
-| S3 | aus | an | aus | neu |
-| S4 | an | an | aus | alt |
-| S5 | aus | aus | an | neu |
-| S6 | an | aus | an | alt |
-| S7 | aus | an | an | alt |
-| S8 | an | an | an | neu |
+- **Export mit Such-Momenten:** von g2-b87 liegen nur `models/alphazero_g2-b87sN_leafeu.onnx` vor (ls 2026-12-10).
+  Faktor C braucht den Export mit `--margin-moments` (Dateiname mit `_moments`, par.6 Pflicht 2), sonst fehlen
+  `root_margin_mean` / `root_margin_sq_mean` in allen g3-Records. UNGEPRUEFT: ob der Export mit Rundenbloecken
+  und Momenten zusammen geht; native Paritaet danach wie bei jedem Export.
+- **Kosten:** die Planungsgroesse 3,31 s je Partie ist volle Suche (Klasse policy-s400, Entity g1k nativ, 10
+  Threads, `docs/measured_runtimes.md:95`), also dieselbe Suchform wie hier. Fuer g2-b87 (mit Rundenbloecken,
+  Einpass, Stauchung) ist sie NICHT gemessen; die laufenden Fit-Partien (`PREREG_entity_g3_experiment_plan.md` par.9 Schritt 1, Arena-Form, 10
+  Threads) liefern eine erste Zahl fuer dieses Netz, der Probe-Chunk die Zahl der Erzeugungs-Einstellung. Bei
+  3,31 s: 52.000 Partien rund 48 Stunden auf einer Maschine (HERLEITUNG). Nachtrag 2026-12-11: g2-b87 mit Einpass in Arena-Form
+  (meiste Besuche, ohne Wurzelrauschen) gemessen 2,90 / 3,14 s je Partie (`PREREG_entity_g3_experiment_plan.md` par.9); die Erzeugungsform
+  (Gumbel-Auswahl, Ausflug, Wuerfel) ist damit NICHT gemessen, die Groessenordnung der Planungsgroesse passt.
+- **Speicher:** 52.000 Partien zu rund 195 Zustaenden sind rund 10 Mio. Zustaende, doppelt so viel wie g2
+  (HERLEITUNG aus `PREREG_entity_g2_window.md` par.4). Spitzenbedarf von `train.py` und Groesse des Monolithen
+  sind nicht gemessen; ein Cache-Bau ueber das volle Fenster vor dem ersten Training zeigt es.
+- **Probe-Chunk:** Pflicht-Felder zaehlen (par.13.1), Laufzeit je Partie, Stauchung im Lauf-Manifest sichtbar.
 
-- **Faktor B ersetzt "Versatz je Runde"** aus dem ersten Entwurf (Spec-Feld nicht gebaut) und nimmt den in par.10
-  vorgemerkten Arm "Einpass gegen zwei Paesse" auf, vorgezogen auf g2-b87. Die Korrekturen B / B' aus par.10
-  kaemen nur noch fuer den Rest von rund -0,02 in Frage und stehen in keinem Plan.
-- **Faktor B, Budget:** beide Seiten mit gleichem Sim-Budget (@400). Einpass halbiert die Vorwaertspaesse je
-  Blatt; die Laufzeit je Partie wird je Lauf berichtet, ein Lauf mit gleichem Zeitbudget ist nicht geplant. Fuer
-  das Entity-Netz gibt es bisher keine Arena dazu; die Tessa-Linie fand Einpass gleich stark und 39,4 Prozent
-  billiger (`PREREG_evaluator_pretests.md` par.8d, ueber die Kalibrierungs-Prereg gelesen).
-- **Faktor A haengt an Faktor B:** die Stauchung wird auf Partien gefittet, und die Steigung kann mit Einpass
-  anders liegen. Die Zellen mit beiden Faktoren an (S4, S8) brauchen deshalb einen Fit auf Einpass-Partien, die
-  Zellen S2 und S6 einen auf Zwei-Pass-Partien: zwei Fits je Seed (par.12.9 Schritt 1).
-- **Vermengung:** AB mit CD, AC mit BD, AD mit BC. Die zwei erwarteten Wechselwirkungen haben je einen
-  unplausiblen Partner: Stauchung mal Einpass (beide aendern denselben Blattwert) liegt auf Reuse mal Profil;
-  Stauchung mal Huelle (das Huellen-Potential wird nach der Stauchung unskaliert addiert,
-  `PREREG_entity_value_metric_validation.md` par.8.6, Vorbehalt a) liegt auf Einpass mal Reuse. Dass die Partner
-  klein sind, ist ANNAHME.
-- **Netz und Seiten:** g2-b87, Seeds 1 und 2; Seite A die Spec wie bisher gespielt (keine Stauchung, zwei
-  Paesse, Reuse aus, Profil v23), Seite B die Spec des Laufs; 200 Paare je Seed, Blockgroesse 5, gepoolt 80
-  Bloecke. S1 traegt auf beiden Seiten dieselbe Spec; sein Effekt ist per Aufbau 0 und wird nicht gespielt, Plan
-  S kostet also sieben Arenen je Seed.
-- **Laufnamen S1 bis S8** sind Platzhalter; Spec-Kennungen und Arena-Tags werden beim Bau vergeben und vorher
-  gegriffen (naechste freie g2-b90, t19).
-- **Wozu vor der Erzeugung:** die Stauchung des Erzeugers ist entschieden (par.9), am gemeinsamen Netz aber nie
-  im Spiel gemessen (w7 / w8 liefen am Tuerme-Stand). Die Erzeugung laeuft mit Einpass
-  (`PREREG_entity_leaf_value_calibration.md` par.8.2, "Einordnung": Erzeugungs-Rezept); die Zellen S4 und S8
-  sind damit die Einstellung, in der der gestauchte Erzeuger tatsaechlich spielen wuerde. Verliert die
-  Stauchung (Haupteffekt z <= -2), geht der Befund an den Nutzer, bevor die Erzeugung startet.
+## par.14 Kandidaten fuer g4 (Sammelstelle, angelegt 2026-12-10)
 
-### par.12.6 Leseregeln (vor jedem Lauf)
+Nur Zeiger und Vormerkungen, keine Registrierung: Kennung, Leseregel und Entscheidungsmetrik kommen erst mit dem
+Versuchsplan von g4 (`/mosaic-generation-gap-report`).
 
-- **Messgroesse je Lauf:** gepoolte Margin Seite B minus Seite A, Punkte je Partie, 80 Bloecke, Fehler auf
-  Block-Ebene.
-- **Haupteffekt:** Mittel der vier Laeufe mit Stufe "an" minus Mittel der vier mit "aus". TRAEGT bei z >= 2,
-  VERLIERT bei z <= -2, sonst kein Effekt nachgewiesen (kein Gleichheitsbeleg). Ausnahme Faktor D von Plan T:
-  umgekehrte Beweislast (par.12.3).
-- **Fehler in Plan T:** SE aus den Block-SE der acht Arenen PLUS der Seed-Streuung zwischen den zwei Laeufen
-  jeder Zelle (acht Freiheitsgrade); daneben berichtet mit tau^2 0,34 aus `PREREG_arena_seed_variance.md`. Zweifach-
-  Wechselwirkungen nur in den vermengten Paaren (par.12.3).
-- **Fehler in Plan S:** SE aus den Block-SE (selbes Netz je Seed); Wechselwirkungen nur in den vermengten Paaren
-  (par.12.5).
-- **Pflicht je Lauf:** Lesung je Runde und die sechs Standard-Kennzahlen je Seite; in Plan S dazu die Laufzeit
-  je Partie und Seite.
-- **Wert-Lesepunkte je Lauf von Plan T (Bericht ohne Verdikt):** Epoche des Brier-Minimums des Hauptkopfs und
-  Abstand Train zu Val (Richtungsregel 3b aus `PREREG_entity_g2_dose_curve.md`: mit Faktor A muss das Minimum
-  spaeter kommen, sonst fehlt nicht Menge); Steigung und Brier der Bloecke je Runde; Achsenabschnitt je Runde
-  auf eigenen Partien mit zwei Paessen und mit Einpass; Margin der Runden 2 bis 4 gegen den Erzeuger.
-- **Abschluss:** die beste Zelle von Plan T mit der besten Spec aus Plan S, Stauchung auf diesem Netz neu
-  gefittet, gegen `tessa_live`, feste Laenge, 200 Paare je Seed (`PREREG_entity_search_generations.md` par.7).
+- **Schon an g4 gebunden (Fundstellen):** Self-Play mit Netz-Tiling S4 (`PREREG_entity_net_tiling.md` par.4i-e,
+  Nutzer 2026-12-10 *"korrekt"*); Chip-Gedaechtnis als Standard, sofern es in Plan T nicht verliert (`PREREG_entity_g3_experiment_plan.md` par.3,
+  LESEREGEL ENTSCHIEDEN); lambda je Runde (par.11 B, Ergebnis der Nachrechnung 2026-12-10).
+- **NEU: Traegt der Attention-Rumpf? (Nutzer 2026-12-10: *"mach das"*, auf den Vorschlag des Koordinators, als
+  Kandidat fuer g4, nicht in g3.)**
+  - **Anlass:** von 2.255.696 Parametern des g2-b25 sitzen 63 Prozent in der Fusion und 20 Prozent im Flach-Zweig,
+    der Attention-Rumpf ueber die Entitaeten hat 43.584 (1,9 Prozent; d_model 48, 2 Bloecke)
+    (`PREREG_entity_capacity_probe.md` par.1, gemessen am Checkpoint). Die Kapazitaetssonden zeigen, dass die Breite
+    von Rumpf und Fusion genutzt wird und keine Rolle mit halber Breite auskommt (dort par.1 und par.2); wie viel der
+    Rumpf GEGENUEBER dem Flach-Zweig zur Vorhersage beitraegt, hat keine Sonde gemessen. Frage eines Fachmanns:
+    ist das ein Entity-Netz oder ein MLP auf flachen Merkmalen mit wenig Attention obendrauf?
+  - **Bauform (Vorschlag, nicht registriert):** reine Ablation OHNE Training auf vorhandenen Checkpoints (etwa
+    g2-b87s1/s2): Arm "Rumpf aus" (Rumpf-Ausgang durch seinen Mittelwert ueber den Val-Satz ersetzt) und Arm
+    "Flach-Zweig aus" (ebenso), gegen das unveraenderte Netz; Brier je Runde und `policy_val_loss` auf dem
+    Tessa-Val-Satz, gepaart per Datei-Bootstrap. Werkzeug-Grundlage vermutlich die Ablation aus
+    `PREREG_entity_capacity_probe.md` par.2 (`entity_role_ablation_probe.json`), UNGEPRUEFT, ob sie ganze Zweige
+    abschalten kann.
+  - **Was daraus folgen koennte (HERLEITUNG):** traegt der Rumpf fast nichts, ist die Frage nach Tiefe oder Breite
+    des Rumpfs (mehr Bloecke statt breitere Fusion) die naechste Bauform-Frage; traegt er viel, steht die Bauform.
+    Keine Aussage ueber die Netzgroesse insgesamt (Nutzer-Entscheid 2026-12-09: Netzgroesse ist kein Hebel).
+- **Bedingt: Brier-Minimum-Lehrer als Derivat (Nutzer 2026-12-10: *"wird vl. wieder als derivat aktiv wenn das
+  mehr an trainingspartien nicht traegt. die idee dahinter gefaellt mir an sich."*).** Die Linie ist geschlossen
+  (`PREREG_entity_brier_minimum_teacher.md`, t15 g2-b84 -0,10, t16 g2-b85 +0,08, je 80 Bloecke). Ausloeser fuer
+  eine Wiederaufnahme: Faktor A von Plan T (Fenster 52.000 gegen 26.000) traegt den Wert nicht. Form des Derivats
+  offen.
+- **Bedingt: Rest-Versatz des Blattwerts (par.10, Seiten B / B').** Einpass gegen zwei Paesse ist Faktor B von
+  Plan S und deckt den Hauptteil des Versatzes ab; die Stauchung (Faktor A) korrigiert nur die Steigung s_r, nicht
+  den Achsenabschnitt a_r. Die Korrektur des Rests von rund -0,02 (Seite B, Spec-Feld nicht gebaut) steht in keinem
+  Plan (`PREREG_entity_g3_experiment_plan.md` par.5). Ausloeser: der Achsenabschnitt mit Einpass liegt an g2-b87 nach den Fit-Partien (`PREREG_entity_g3_experiment_plan.md` par.9
+  Schritt 1) in einer Runde ausserhalb seines Intervalls deutlich unter 0, und Plan S zeigt, dass Faktor B traegt.
+- **KEIN Kandidat: "Epochen entkoppeln"** (Rumpf eingefroren, Wertkopf neu; Wiedervorlage aus
+  `PREREG_entity_g2_dose_curve.md` par.1). Gelaufen als g2-b10 und g2-b26 (`PREREG_entity_g2_value_head_retrain.md`,
+  kein Arena-Signal); verwandt sind g2-b30 (Policy und Wert aus zwei Netzen, +1,31 gegen g2-b28, z +2,25,
+  `PREREG_entity_g2_actor_critic.md`) und g2-b84 / g2-b85 (Wert-Bremse ab dem Brier-Minimum). Der Hinweis des
+  Koordinators vom 2026-12-10, das sei offen, war falsch (Nutzer: *"das haben wir ja als b30 gemacht bzw auch etwas
+  aehnliches in b84 und b85"*).
 
-### par.12.7 Fallzahl und Kosten (HERLEITUNG)
+## par.15 Ast: parametrischer Hauptkopf, Lehrerstufe bedingt, Bloecke der Zielquelle `d` (registriert 2026-12-11, VOR Bau und Lauf)
 
-- **Fallzahl** (aus dem Lagebericht Abschnitt 6, dort hergeleitet; Block-SD 5,7, Seed-Anteil tau^2 0,36): Plan T
-  mit 80 Bloecken je Lauf SE 0,62 je Haupteffekt, sichtbar ab rund 1,2 Punkten; Plan S (selbes Netz) SE 0,45,
-  sichtbar ab rund 0,9 Punkten. Die belegten Hebel der Linie liegen bei 1,3 bis 1,6 Punkten.
-- **Kosten je Lauf von Plan T, Fenster 26.000** (Summe gemessener Stuecke): Training 8 Epochen 2.608 bis 4.070 s;
-  A1 rund 570 s; Stufe 1 der Blockform 2.683 s und Stufe 2 3.833 bis 3.905 s (GEBREMST, 6 Threads;
-  `PREREG_entity_round_result_heads.md` par.11, "OFFLINE-ERGEBNIS"); zwei Arenen zu je 2.270 bis 2.330 s. Zusammen
-  rund 4,0 bis 4,4 Stunden. Bei 52.000 Partien verdoppeln sich Training und Blockkette etwa (Annahme: linear in
-  den Zeilen), rund 7 Stunden. Acht plus acht Trainings: rund 86 bis 96 Stunden, obere Schaetzung
-  (das Doppelte der Fassung mit acht Trainings).
-- **Plan S:** 14 Arenen zu 2.270 bis 2.330 s, rund 9 Stunden (Laeufe mit Einpass kuerzer, nicht gemessen); dazu
-  die Fit-Partien: je Seed und Pass-Einstellung 300 Partien genuegen fuer den Achsenabschnitt (par.8.2 dort,
-  4,1 bis 4,7 s je Partie mit zwei Paessen, 3,00 s mit Einpass GEBREMST, 10 Threads); ob 300 auch fuer die
-  Steigung je Runde reichen, ist offen (der Fit an g2-b28 stand auf 1.500 Partien, par.6.6 dort).
-- **Erzeugung:** 52.000 Partien rund 48 Stunden auf einer Maschine bei 3,31 s je Partie (Lagebericht, aus
-  `docs/measured_runtimes.md:95`).
-- **Caches:** vier (26.000 und 52.000, je mit und ohne Chip-Werte; der Knopf aendert die Eingangsbreite und
-  gehoert in den Cache-Schluessel), je Neubau 7.061 s einkernig (`tools/chains/entity_g2_b07_report.md`, im
-  Lagebericht gelesen); nur, wenn das Cache-Feld von Faktor C in jedem Cache steht, sonst acht.
+Nutzer 2026-12-11: *"wir trainieren ein netz mit einem parametrischen value head bis zum brier minimum mit
+zwischenstufen bei den epochen -> A. dann trainieren wir B mit A als lehrer für den value head tiefer hinunter für
+die policy. anschließend kommen die parametrischen rundenköpfe auf B drauf und wir bekommen netz C. als sanity
+check machen wir noch die stauchung."*; korrigiert: *"mein fehler. c sollte eigentlich vierte Zielquelle d sein"*;
+zu den Seeds: *"zwei seeds, bei bedarf dann ein dritter"*; dann *"ja, registriere den ast in der g3 prereg. arena
+gegner müssen wir erst sehen, weil sonst vergleichst unterschiedliche generationen miteinander"*.
 
-### par.12.8 Offene Nutzer-Entscheide zu diesem Plan
+Nichts gebaut, nichts gelaufen. Der Ast liegt AUSSERHALB von Plan T und Plan S (par.12): Plan T ist mit 8 Zellen
+zu je 2 Seeds belegt.
 
-1. Aufhebung von par.3 ("eigener Arm je Ast") und par.5 (Ausschluss des faktoriellen Sweeps) fuer die Faktoren
-   dieses Plans (par.12.1).
-2. Rumpfstand Epoche 2 ohne Blick fuer alle 16 Trainings von Plan T (par.12.3).
-3. Kennungen der zwei gestauchten Erzeuger-Identitaeten (g2-b87s1, g2-b87s2) und der Warmstart der g3-Trainings
-   (par.11 E).
-4. (entschieden, siehe unten: Fit-Basis der Erzeuger-Stauchung.)
-5. Val-Satz fuer den Fruehstopp der Bloecke in g3 (bisher die Pruefhaelfte des Tessa-Val-Satzes; mit g3 wandert
-   Tessa aus dem Fenster, par.10).
-6. Mischgewicht von Faktor C (par.6: "vor dem Lauf festgelegt").
+### par.15.1 Frage und was schon gemessen ist
 
-ENTSCHIEDEN am 2026-12-10 (Nutzer: *"Ja, umbauen"*): V0 zurueckgezogen, Faktor D gestrichen, Einpass als Faktor
-B von Plan S, Plan T zuerst als 2^2 mit zwei Trainings-Seeds, nach der Praezisierung des Budgets als 2^(4-1)
-mit Chip-Gedaechtnis und Weight Decay (par.12.3). Stufe von Faktor E (Nutzer auf den Vorschlag des Koordinators:
-*"1e-4 passt"*): 1e-4 entkoppelt (AdamW) auf dem ganzen Netz, nur im Rumpf-Training, ohne Vortest; der Wert ist
-ueblich und hier NICHT gemessen. Faktor D (Chip-Gedaechtnis) mit umgekehrter Beweislast, Standard ab g4,
-sofern der Haupteffekt nicht verliert (par.12.3).
+- **Frage:** haelt ein parametrischer Wert-Hauptkopf am GEMEINSAMEN Netz seinen Stand, waehrend die Policy bis zu
+  ihrem Minimum weiterlernt, und traegt ein solcher Rumpf mit Bloecken der Zielquelle `d` im Spiel?
+- **Gemessen, Lehrerstufe mit freiem Kopf:** g2-b81 bis g2-b85 haben denselben Aufbau ohne die parametrische
+  Kopfform. Arenen gegen g2-b28, je 80 Bloecke ueber 2 Seeds, Einheit Punkte Margin je Partie: t15 -0,10 (z -0,16),
+  t16 +0,08 (z 0,10); Linie geschlossen (`PREREG_entity_brier_minimum_teacher.md` par.11). Offline lag mu 0,0 in
+  beiden Seeds ab der ersten Epoche ueber der Schranke (ebd. par.10). Die Lehrerstufe allein ist damit ohne Gewinn
+  und ohne Kosten gemessen.
+- **Gemessen, parametrischer Hauptkopf:** nur an den Tuermen auf der Grundform 128 kalt. Offline g2-b51a Epoche 3
+  zeilengewichteter Brier R3 bis R5 0,1647 / 0,1645 gegen den Bezug g2-b38 0,1666 / 0,1665, das gemeinsame Netz
+  g2-b25 Epoche 2 liegt bei 0,1608 / 0,1618 (Tessa-Val-Satz, n = 178.308 Zeilen, Seed 1 / 2;
+  `PREREG_entity_shared_base_towers.md` par.10, "STAND g2-b52"). Arena: g2-b55 (parametrischer Kopf UND
+  parametrische Bloecke) -3,31 gegen g2-b28 (z -4,71, 80 Bloecke), +3,64 ueber dem Bezug g2-b54 (z +3,6,
+  ungepaart; ebd. "ERGEBNIS g2-b55", "FUER g3 VORGEMERKT"). Kopf und Bloecke sind dort nicht getrennt. NICHT
+  gelesen: ob g2-b51a ueber die Epochen weniger verfaellt als der freie Kopf.
+- **Gemessen, Bloecke:** Zielquelle `d` (g2-b87) traegt gegen g2-b28 mit +1,62 (z 3,34, 120 Bloecke ueber 3 Seeds;
+  Seeds +0,13 / +2,55 / +2,17; `PREREG_entity_round_result_heads.md` par.12). Parametrische Bloecke am gemeinsamen
+  Netz tragen nicht (g2-b75 -1,05, z -1,79; g2-b76 -1,13, z -2,11; ebd. par.10) und sind NICHT Teil dieses Asts.
+- **Hypothese (HERLEITUNG des Koordinators, nicht gemessen):** der Verfall des Werts ist Auswendiglernen auf
+  Partie-Ebene (`PREREG_entity_g3_experiment_plan.md` par.3, Faktor E, Anlass); ein Kopf mit zwei oder drei Ausgaengen kann die Form einer Partie
+  schlechter auswendig lernen als einer mit 111 Bereichen.
+- **Begrenzung (HERLEITUNG aus `PREREG_entity_g3_experiment_plan.md` par.2):** der Hauptkopf spielt nur Runde 5; in R1 bis R4 lesen die Bloecke. Der
+  Ast wirkt im Spiel ueber Runde 5, den Rumpf (Policy) und den Hauptkopf als Lehrer der R4-Bloecke.
+- **Verhaeltnis zu `PREREG_entity_g3_experiment_plan.md` par.2 und par.14:** der Satz in `PREREG_entity_g3_experiment_plan.md` par.2, am gemeinsamen Netz gebe es keinen ungemessenen
+  Trainingshebel fuer Rumpf und Kopfform mehr, gilt fuer die parametrische Form des HAUPTKOPFS nicht (dort nie
+  gebaut). Die in par.14 vorgemerkte Wiederaufnahme des Brier-Minimum-Lehrers "als Derivat" ist Stufe 2 dieses
+  Asts; ihr Ausloeser dort (Faktor A traegt den Wert nicht) wird hier durch die Regel in par.15.3 ersetzt.
 
-**Fit-Basis der Erzeuger-Stauchung, REGEL (Nutzer 2026-12-10 auf den Vorschlag des Koordinators: *"Ja,
-eintragen"*; festgelegt VOR den Fit-Partien):** je Erzeuger (g2-b87s1, g2-b87s2) werden beide Fits gerechnet, auf
-Zwei-Pass-Partien (Arena-Form, par.9) und auf Einpass-Partien. Ueberlappen die Intervalle der Faktoren in jeder
-Runde, gilt par.9 wie registriert (Zwei-Pass-Fit). Liegen sie in mindestens einer Runde getrennt, bekommt der
-Erzeuger den Einpass-Fit, weil die Erzeugung mit Einpass spielt (`PREREG_entity_leaf_value_calibration.md`
-par.8.2). Die Regel wird je Erzeuger angewendet; faellt sie fuer die zwei Seeds verschieden aus, geht das an den
-Nutzer. Stand des Wissens beim Festlegen: gemessen ist nur, dass der ACHSENABSCHNITT mit Einpass anders liegt
-(ebd.); ob die Steigung sich unterscheidet, ist ungemessen (vom Koordinator dort nicht gelesen). Intervall =
-das Bootstrap-Intervall des Fit-Werkzeugs (95 Prozent, Partie als Block; welches Werkzeug das fuer die Steigung
-liefert, ist vor dem Lauf zu pruefen). Ausgenommen bleibt die Gruppe der Verlustgewichte (`train.py:3273`, Bestand). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
-Plan S laeuft auf g2-b87 vor der Erzeugung, die Arenen von Plan T laufen ungestaucht.
+### par.15.2 Stufen und Kennungen (je 2 Seeds)
 
-### par.12.9 Reihenfolge (PLAN)
+| Kennung | Stufe | Was |
+| --- | --- | --- |
+| g3-b09 | 1 | gemeinsames Netz mit parametrischem Wert-Hauptkopf, Rezept sonst wie der Bezug (par.15.5), volle Epochenzahl des Bezugs, Zwischenstaende je Viertel-Epoche (`--epoch-snapshots 0.25,0.5,0.75`) und alle Epochenstaende |
+| g3-b10 | 2, BEDINGT | vom Brier-besten Stand von g3-b09 weiter bis zur vollen Epochenzahl im selben Lernraten-Plan (`--lr-schedule-start-epoch`), Policy normal, Wert-Hauptkopf gegen diesen Stand als Lehrer (`--margin-form-teacher`, `--margin-form-teacher-scope full`) |
+| g3-b11 | 3 | Bloecke der Zielquelle `d` in der Bauform von g2-b87 (zwei Stufen, mu 0,0; `PREREG_entity_round_result_heads.md` par.11) auf dem nach par.15.3 gewaehlten Stand |
 
-1. Fit-Partien von g2-b87, Seeds 1 und 2, in Arena-Einstellung mit zwei Paessen und mit Einpass; daraus
-   Stauchung je Runde fuer beide Einstellungen und der Achsenabschnitt je Runde (der Versatz ist an g2-b87 noch
-   nicht gemessen). Danach die Fit-Regel aus par.12.8 anwenden.
-2. Smoke fuer Tree Reuse, Huellenprofil je Traeger; dann Plan S.
-3. Einstellung und Identitaet des Erzeugers einfrieren (par.9), Pflichten aus par.6 und par.7.
-4. Erzeugung: 52.000 Partien, je zur Haelfte von g2-b87s1 und g2-b87s2; das kleine Fenster (26.000) ist eine
-   Teilmenge mit derselben Haelftung.
-5. Plan T: 16 Trainings, Blockkette, Arenen; Lesung nach par.12.6.
-6. Abschluss-Arena gegen `tessa_live`.
+- **Seeds:** 2 je Kennung; ein dritter nur bei Bedarf und dann VOR seinem Lauf eigens registriert (Praezedenz
+  g2-b87, `PREREG_entity_round_result_heads.md` par.12).
+- **Kennungen:** g3-b09 bis g3-b11 am 2026-12-11 gegriffen (`git grep` ueber `evaluations/`, `docs/`, `tools/`,
+  `models/`, `.claude/`, `train.py`, dazu die drei ungetrackten Dateien des Arbeitsbaums), ohne Treffer. Ein
+  Arena-Tag wird erst mit dem Gegner vergeben.
 
-**Mitzulesen bei allen Wert-Lesepunkten von g3:** traegt die Stauchung, stammen alle g3-Partien aus gestauchter
-Suche. Suchwert im Ziel (`root_q`, lambda 0,3) und Policy-Ziel sind dann anders skaliert als in g2; ein Vergleich
-der g3-Briers mit g2-Zahlen ist kein Vergleich gleicher Ziele (HERLEITUNG).
+### par.15.3 Regel fuer Stufe 2 (Vorschlag des Koordinators, vor dem Lauf; Widerspruch des Nutzers moeglich)
+
+Je Seed aus g3-b09: K = Stand mit dem kleinsten zeilengewichteten Wert-Brier R3 bis R5, P = Epoche mit der
+kleinsten `policy_val_loss`. Gepaart wird der Brier je Zustand von Stand P gegen Stand K, KI 95 Prozent aus 1.000
+Datei-Ziehungen (Verfahren wie `PREREG_entity_brier_minimum_teacher.md` par.7).
+
+- **Kein Verfall nachgewiesen** (Intervall enthaelt 0, in beiden Seeds): Stufe 2 entfaellt, g3-b10 wird nicht
+  trainiert, g3-b11 sitzt auf Stand P von g3-b09.
+- **Verfall** (Intervall ohne 0 zulasten von P, in beiden Seeds): g3-b10 laeuft ab K; g3-b11 sitzt auf der Epoche
+  von g3-b10 mit der kleinsten `policy_val_loss`, OHNE Brier-Schranke (Nutzer 2026-12-09: *"offline ist es nichts
+  wert. insbesondere wenn die policy steigt"*, `PREREG_entity_brier_minimum_teacher.md` par.10).
+- **Seeds uneinig:** Nutzer-Entscheid.
+
+Die Regel waehlt nur den WEG; sie ist kein Tor vor der Arena. Mitgelesen ohne Verdikt: Luecke Val minus Train des
+Wert-Briers je Epoche und die Epoche des Brier-Minimums, gegen den Bezug mit freiem Kopf. Der Val-Satz ist der
+des Bezugs (par.15.5).
+
+### par.15.4 Entscheidungsmetrik und Stauchung
+
+- **Metrik:** gepaarte Arena in der Bauform der Tags t9 ff. (200 Paare je Seed, @400, Blockgroesse 5, nativ;
+  Kandidat Seite B, Margin B minus A), gepoolt 80 Bloecke ueber beide Seeds, GEWINN bei z >= 2, VERLUST bei
+  z <= -2, sonst kein Unterschied nachgewiesen. Dazu die sechs Standard-Kennzahlen und die Lesung je Runde.
+- **Arena-Gegner: OFFEN (Nutzer 2026-12-11).** g2-b87 scheidet als Gegner aus, sobald der Ast auf dem g3-Fenster
+  trainiert: der Vergleich mischte dann zwei Generationen. Der Gegner wird festgelegt, wenn der g3-Bezug feststeht
+  (gleiches Fenster, freier Hauptkopf, Bloecke der Zielquelle `d`), VOR der ersten Arena dieses Asts.
+- **Groessenordnung (gelesen, nicht fuer diesen Ast gemessen):** spaete Policy auf fruehem Wert aus ZWEI Netzen,
+  g2-b30 gegen g2-b28, +1,31 (z 2,25; `PREREG_entity_g3_experiment_plan.md` par.2). Bei einem SE von 0,58 bis 0,77 je 80 Bloecke (t12, t15, t16)
+  laege ein Effekt dieser Groesse nahe an der Schwelle; das ist der Fall fuer den dritten Seed.
+- **Stauchung:** der Kandidat bekommt seinen eigenen Fit (Verfahren par.9, Fit-Basis `PREREG_entity_g3_experiment_plan.md` par.8); in der Arena
+  spielen BEIDE Seiten in derselben Stauchungs-Einstellung, jede mit ihren eigenen Faktoren. Eine Arena
+  gestaucht gegen roh misst die Stauchung, nicht den Ast.
+
+### par.15.5 Vor dem Bau festzulegen (OFFEN)
+
+1. **Arena-Gegner und Bezug** (par.15.4), damit auch Fenster, Rezept, Epochenzahl und Val-Satz von g3-b09.
+2. **Bau des parametrischen Hauptkopfs am gemeinsamen Netz.** Vorhanden ist nur der Tuerme-Schalter
+   `--towers-value-head-param` (`logistic` / `logistic2`), nur mit kaltem Start (`train.py:668`, `:5312-5314`).
+   Offen: welche der zwei Formen; wie der Kopf auf einem warm gestarteten Rumpf beginnt (der Warmstart-Bau fuer
+   den parametrischen Wertkopf vom 2026-12-07 ist in STATUS als "IM BAU" vermerkt, sein Stand ist hier NICHT
+   nachgelesen).
+3. **Export und native Inferenz** des parametrischen Hauptkopfs am gemeinsamen Netz: UNGEPRUEFT. An den Tuermen
+   wird die Kopfform nativ erkannt (`PREREG_entity_shared_base_towers.md` par.10, "ERGEBNIS g2-b55"); nach einem
+   Engine-Bau Anker-Invarianz (`/mosaic-anchor-invariance`).
+4. **Lehrer der `d`-Bloecke.** Bei g2-b87 ist es g2-b28sN mit seinen Bloecken, fuer R4 der Hauptkopf in R5
+   (`PREREG_entity_round_result_heads.md` par.11, Stufe 2). Der Rumpf dieses Asts hat keine Bloecke: entweder
+   bekommt er vorher eigene A1-Bloecke (eine Stufe und eine Kennung mehr), oder der Lehrer ist der Bezug auf
+   fremdem Rumpf.
+5. **mu der Lehrerstufe** (g2: 0,0 und 0,5 als zwei Arme; hier ein Wert oder beide).
+6. **Regel par.15.3** bestaetigen oder ersetzen.

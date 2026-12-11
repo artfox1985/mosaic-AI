@@ -1,0 +1,86 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "Fit-Partien der Erzeuger g2-b87s1 und g2-b87s2 (evaluations/PREREG_entity_g3_experiment_plan.md par.9 Schritt 1, Fit-Regel par.8; Nutzer 2026-12-10: \"Ja, 300 Partien\"). KEIN Fenster-Material. Je Netz zwei Klassen in Arena-Form (deterministic, kein Wurzel-Rauschen, keine Erzeugungs-Knoepfe, MOSAIC_ENTITY_NATIVE 1, MOSAIC_R5_NET_SOLVER 0): `2pass` mit zwei Vorwaertspaessen je Blatt wie in der Arena, `1pass` mit Einpass-Blattwert (MOSAIC_SINGLE_PASS_OTHER_VAL 1, Bauform der Klasse `single` aus models/entity_g2_b28_offset_cause.recipe.json). Je Klasse 300 Partien = 30 Dateien, keine Blatt-Stichprobe. Erzeuger und Spec: models/alphazero_g2-b87sN_leafeu.onnx mit models/g2-b87sN.spec.json (Spec ohne leaf_value_round_scale). Seeds 20282000 + 100 je Klasse, Chunk-Seed = Basis + Chunk-Index (Bereich am 2026-12-10 gegriffen, frei). Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g2_b87_fit.recipe.json --class <s1-2pass|s1-1pass|s2-2pass|s2-1pass>",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "threads": 10,
+    "chunk": 30,
+    "per_file": 10,
+    "deterministic": true,
+    "no_root_noise": true
+  },
+  "env": {
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_R5_NET_SOLVER": "0"
+  },
+  "classes": {
+    "s1-2pass": {
+      "description": "g2-b87s1 gegen sich selbst, Arena-Form, zwei Paesse je Blatt. 300 Partien.",
+      "version": "g2-b87s1-fit2pass",
+      "model": "models/alphazero_g2-b87s1_leafeu.onnx",
+      "spec": "models/g2-b87s1.spec.json",
+      "seed": 20282000,
+      "games": 300,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "s1-1pass": {
+      "description": "g2-b87s1 gegen sich selbst, Arena-Form, Einpass-Blattwert (other = 1 - mover). 300 Partien.",
+      "version": "g2-b87s1-fit1pass",
+      "model": "models/alphazero_g2-b87s1_leafeu.onnx",
+      "spec": "models/g2-b87s1.spec.json",
+      "seed": 20282100,
+      "games": 300,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": true,
+        "r5_net_solver": false
+      },
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      }
+    },
+    "s2-2pass": {
+      "description": "g2-b87s2 gegen sich selbst, Arena-Form, zwei Paesse je Blatt. 300 Partien.",
+      "version": "g2-b87s2-fit2pass",
+      "model": "models/alphazero_g2-b87s2_leafeu.onnx",
+      "spec": "models/g2-b87s2.spec.json",
+      "seed": 20282200,
+      "games": 300,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": false,
+        "r5_net_solver": false
+      }
+    },
+    "s2-1pass": {
+      "description": "g2-b87s2 gegen sich selbst, Arena-Form, Einpass-Blattwert (other = 1 - mover). 300 Partien.",
+      "version": "g2-b87s2-fit1pass",
+      "model": "models/alphazero_g2-b87s2_leafeu.onnx",
+      "spec": "models/g2-b87s2.spec.json",
+      "seed": 20282300,
+      "games": 300,
+      "expect_engine_config": {
+        "tau_tiebreak_side": 0,
+        "aggr_side": 0,
+        "dome_dice": 0,
+        "single_pass_other_val": true,
+        "r5_net_solver": false
+      },
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      }
+    }
+  }
+}

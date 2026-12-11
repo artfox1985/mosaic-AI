@@ -26,7 +26,7 @@ CPU-Self-Play laufen, CLAUDE.md):
    Zielepoche. Gelesen wird die RICHTUNG ueber die Verdopplungsstufen: mit mehr Daten muss das Brier-Minimum spaeter
    kommen und der Abstand Train- zu Val-Verlust kleiner werden. Bleibt das Minimum trotz Verdopplung bei Epoche 1-2,
    fehlt nicht Datenmenge, sondern es liegt woanders (geteilter Rumpf; Test "Epochen entkoppeln", Wiedervorlage
-   Stammdatei par.6c). Zur Einordnung (HERLEITUNG, nicht nachgemessen): mit Wert-Stichprobe q 1/4 sieht der
+   Stammdatei par.6c; gelaufen als g2-b10 / g2-b26, `PREREG_entity_g2_value_head_retrain.md`, Vermerk 2026-12-10). Zur Einordnung (HERLEITUNG, nicht nachgemessen): mit Wert-Stichprobe q 1/4 sieht der
    Wertverlust je Epoche ein Viertel der Zeilen; Minimum in Epoche 2 heisst fuer den Wertkopf rund einen halben
    Durchgang durch die Wertzeilen. Bisher gemessen: Margin-Arme Minimum in Epoche 2 von 4 (Wertziel par.10.35).
 4. **Zwei Val-Saetze** (Haupt-Prereg par.6b): beide schlechter = Datenmangel (mehr Partien), nur der

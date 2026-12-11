@@ -189,7 +189,7 @@ Partie, Blockebene):
 
 ## 6. Versuchsplan g3 (Vorschlag, NICHT registriert)
 
-NACHTRAG 2026-12-10: ausgearbeitet in `PREREG_entity_g3_window.md` par.12; die Tabellen unten sind damit
+NACHTRAG 2026-12-10: ausgearbeitet in `PREREG_entity_g3_window.md` par.12, seit 2026-12-11 `PREREG_entity_g3_experiment_plan.md`; die Tabellen unten sind damit
 ueberholt. Dort: Plan T als 2^(4-1) mit zwei Seeds je Zelle (Fenstergroesse, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay), Plan S auf
 g2-b87 vor der Erzeugung mit "Einpass" statt "Versatz je Runde" (der Versatz haengt am zweiten Vorwaertspass,
 `PREREG_entity_leaf_value_calibration.md` par.8.2). Dort korrigiert: die Kosten von Plan T (mit Blockkette rund
