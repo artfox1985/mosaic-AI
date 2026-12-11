@@ -894,6 +894,12 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _margin_dist_key
     if _margin_dist_key():
         cache_key_material += "+margindist_v1"
+    # g3 Faktor C: Zusatzfelder `root_margin_mean`/`root_margin_sq_mean` (Momente der Suche an
+    # der Wurzel). Steht auch im BLOCK-Schluessel (`file_cache_key._root_margin_moments_key`).
+    # Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _root_margin_moments_key
+    if _root_margin_moments_key():
+        cache_key_material += "+rootmarginmoments_v1"
     # E4-Arm (PREREG_v34_window.md par.3): Angebots-Bedarfs-Block, 48 Werte hinter
     # dem 888er-Basisvektor. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._supply_demand_key`), denn der Block traegt den Flachvektor.
@@ -1247,6 +1253,12 @@ class MosaicDataset(Dataset):
         # unveraendert (Muster `final_margin`).
         self.margin_eff_final = None
         self.margin_now = None
+        # g3 Faktor C (`file_cache_key._root_margin_moments_key`): Momente der Margin-Verteilung
+        # der Suche an der Wurzel je Zustand [N] float64, NaN = Record ohne Feld. None = nicht
+        # aktiv. Gehen NICHT ins Batch-Tupel (Tupel-Form unveraendert); train.py liest sie ueber
+        # `search_margin_form.attach_search_form`.
+        self.root_margin_mean = None
+        self.root_margin_sq_mean = None
         # M1b (PREREG_entity_value_target.md par.4j): (lambda, p_root) je Zeile [N, 2],
         # gesetzt NUR durch `prepare_margin_side_mix`; None = Tupel-Form unveraendert.
         self.margin_side_mix = None
@@ -1263,6 +1275,8 @@ class MosaicDataset(Dataset):
         self.margin_form_teacher_ref = None
         from file_cache_key import _margin_dist_key
         _margin_dist_active = _margin_dist_key()
+        from file_cache_key import _root_margin_moments_key
+        _root_margin_active = _root_margin_moments_key()
         # Klasse S/W: Policy-Masken der asymmetrischen Records, EINMAL je Bau
         # gelesen (dieselbe Quelle wie die beiden Cache-Schluessel).
         from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key
@@ -1491,6 +1505,16 @@ class MosaicDataset(Dataset):
                             f"Knopf gebaut. Bloecke und Monolith mit gesetztem Knopf neu bauen.")
                     self.margin_eff_final = torch.from_numpy(hf['margin_eff_final'][:])
                     self.margin_now = torch.from_numpy(hf['margin_now'][:])
+                # g3 Faktor C: gleiche Regel wie oben.
+                if _root_margin_active:
+                    if 'root_margin_mean' not in hf or 'root_margin_sq_mean' not in hf:
+                        raise RuntimeError(
+                            f"HDF5-Cache {cache_path_h5}: MOSAIC_CACHE_ROOT_MARGIN_MOMENTS=1, aber "
+                            f"keine Felder 'root_margin_mean'/'root_margin_sq_mean' -- der Cache "
+                            f"wurde ohne den Knopf gebaut. Bloecke und Monolith mit gesetztem "
+                            f"Knopf neu bauen.")
+                    self.root_margin_mean = torch.from_numpy(hf['root_margin_mean'][:])
+                    self.root_margin_sq_mean = torch.from_numpy(hf['root_margin_sq_mean'][:])
                 # par.5d: Wertmaske der Wuerfelphase, gleiche Regel wie oben.
                 if _value_weights_active:
                     if 'value_weights' not in hf:
@@ -1545,6 +1569,12 @@ class MosaicDataset(Dataset):
                 raise RuntimeError(
                     f"Alter .pt-Cache {cache_path_pt} passt zum '+finalmargin_v1'-Key -- das kann "
                     f"eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
+            if _root_margin_active:
+                # g3 Faktor C: wie der Guard darueber ("+rootmarginmoments_v1" ist juenger als
+                # jeder .pt-Cache).
+                raise RuntimeError(
+                    f"Alter .pt-Cache {cache_path_pt} passt zum '+rootmarginmoments_v1'-Key -- das "
+                    f"kann eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
             if _margin_dist_active:
                 # Ast M: wie der Guard darueber ("+margindist_v1" ist juenger als
                 # jeder .pt-Cache).
@@ -1698,6 +1728,9 @@ class MosaicDataset(Dataset):
             # Ast M: M* (geklemmt, Gleichstand +-1, NaN = unbekannt) und m_now, nur mit Knopf.
             margin_eff_final_l = [] if _margin_dist_active else None
             margin_now_l = [] if _margin_dist_active else None
+            # g3 Faktor C: Momente der Suche an der Wurzel, NaN = Feld fehlt im Record.
+            root_margin_mean_l = [] if _root_margin_active else None
+            root_margin_sq_mean_l = [] if _root_margin_active else None
             # par.5d: Wertgewicht je Record (0 = Wuerfelphase), nur mit Knopf.
             value_weights_l = [] if _value_weights_active else None
             # Task #11 Phase 2: Planes-Puffer NUR im 2D-Modus gesammelt (leere
@@ -2064,6 +2097,17 @@ class MosaicDataset(Dataset):
                         if margin_eff_final_l is not None:
                             margin_eff_final_l.append(effective_margin_of_step(step))
                             margin_now_l.append(margin_now_of_step(step))
+                        # g3 Faktor C: beide Felder nur ZUSAMMEN (die Suche schreibt sie als Paar,
+                        # `set_root_margin_fields`); ein einzelnes gilt als fehlend.
+                        if root_margin_mean_l is not None:
+                            _rm1 = step.get("root_margin_mean")
+                            _rm2 = step.get("root_margin_sq_mean")
+                            if _rm1 is None or _rm2 is None:
+                                root_margin_mean_l.append(float("nan"))
+                                root_margin_sq_mean_l.append(float("nan"))
+                            else:
+                                root_margin_mean_l.append(float(_rm1))
+                                root_margin_sq_mean_l.append(float(_rm2))
                         # par.5d: Wertgewicht in derselben Iteration wie die
                         # Wertziele darueber (Listen bleiben synchron).
                         if value_weights_l is not None:
@@ -2354,6 +2398,12 @@ class MosaicDataset(Dataset):
             if margin_eff_final_l is not None:
                 margin_eff_final_np = np.array(margin_eff_final_l, dtype=np.float32); del margin_eff_final_l
                 margin_now_np = np.array(margin_now_l, dtype=np.float32); del margin_now_l
+            root_margin_mean_np = root_margin_sq_mean_np = None
+            if root_margin_mean_l is not None:
+                root_margin_mean_np = np.array(root_margin_mean_l, dtype=np.float64)
+                del root_margin_mean_l
+                root_margin_sq_mean_np = np.array(root_margin_sq_mean_l, dtype=np.float64)
+                del root_margin_sq_mean_l
             value_weights_np = None
             if value_weights_l is not None:
                 value_weights_np = np.array(value_weights_l, dtype=np.float32); del value_weights_l
@@ -2412,6 +2462,9 @@ class MosaicDataset(Dataset):
                 if margin_eff_final_np is not None:
                     hf.create_dataset('margin_eff_final', data=margin_eff_final_np, **CACHE_COMPRESSION)
                     hf.create_dataset('margin_now',       data=margin_now_np,       **CACHE_COMPRESSION)
+                if root_margin_mean_np is not None:
+                    hf.create_dataset('root_margin_mean',    data=root_margin_mean_np,    **CACHE_COMPRESSION)
+                    hf.create_dataset('root_margin_sq_mean', data=root_margin_sq_mean_np, **CACHE_COMPRESSION)
                 if value_weights_np is not None:
                     hf.create_dataset('value_weights',    data=value_weights_np, **CACHE_COMPRESSION)
                 if planes_np is not None:
@@ -2464,6 +2517,9 @@ class MosaicDataset(Dataset):
             if margin_eff_final_np is not None:
                 self.margin_eff_final = torch.from_numpy(margin_eff_final_np)
                 self.margin_now       = torch.from_numpy(margin_now_np)
+            if root_margin_mean_np is not None:
+                self.root_margin_mean    = torch.from_numpy(root_margin_mean_np)
+                self.root_margin_sq_mean = torch.from_numpy(root_margin_sq_mean_np)
             if value_weights_np is not None:
                 self.value_weights   = torch.from_numpy(value_weights_np)
             # `self._planes_h5_path` wurde oben bereits gesetzt (RAM-Fix) --

@@ -496,6 +496,22 @@ dann die erste Tessa-Haelfte; HERLEITUNG, beide Seiten rund 20 Stunden). Daneben
    einkernig je Fenstergroesse laut par.7): eine Referenzprobe einer s1-Klasse (10 Partien) unter Cache-Bau-Last
    wiederholen und mit `tools/probes/generator_repro_probe.py` gegen die Referenz vergleichen. Identisch ->
    Cache-Bau neben der Erzeugung erlaubt (Laufzeit GEBREMST markiert); sonst warten die Caches.
+   **HUELLENPROFIL je Traeger gerechnet (2026-12-11, Faktor D von Plan S):** Werkzeug
+   `tools/probes/envelope_profile_fit.py`, Artefakt `evaluations/artifacts/envelope_profile_g2-b87.json`. rho = Spearman(Blattwert
+   eu, Endmarge unclamped) je Runde, Grundmenge Stellungen der 300 Fit-Partien (Zwei-Pass-Klasse) je Traeger aus Sicht des
+   Ziehenden, n je Runde 9.944 bis 13.159; Bootstrap 1.000 mit Partie als Block. Profil (MOSAIC_ENVELOPE_PROFILE):
+   s1 1,0 / 0,70 / 0,50 / 0,28 / 0; s2 1,0 / 0,66 / 0,43 / 0,24 / 0. Bestand (v23-b01) 1,0 / 0,92 / 0,67 / 0,33 / 0 liegt in
+   R2 und R3 bei beiden Seeds ausserhalb der 95-Prozent-Intervalle: der Wertkopf von g2-b87 ist in den mittleren Runden
+   verlaesslicher, die Huelle braucht dort weniger Gewicht. Abweichungen von der Bestandsdefinition (andere Stellungen,
+   Blockwert statt Ausgabe 1, Maske mask_vw) im Artefakt.
+   **ERGEBNIS 2026-12-11 22:51: GRUEN, sogar unter staerkerer Last.** Statt eines Cache-Baus lief die volle Erzeugung
+   (Klasse g1-b58-excursion, 10 Threads) als Nebenlast; Referenzprobe `s2-policy` (10 Partien, Seeds 20310000, chunk 10)
+   gegen `data/probe_g3_ref/selfplay_g3ref-s2-policy_20261211_1550_g10.pkl`: REPRODUZIERT, 2.044 Schritte in 10 Partien
+   Feld fuer Feld gleich (`tools/probes/generator_repro_probe.py`, Artefakt
+   `evaluations/artifacts/g3_load_repro_s2-policy.json`). 12,38 s je Partie (GEBREMST, gegen rund 3 s exklusiv). Folge:
+   Cache-Bau, Python-Tests und Kompilieren im Worktree duerfen neben der Erzeugung laufen; sie kosten nur Wanduhr, und
+   die Laufzeit der Erzeugung ist fuer die Zeit der Nebenlast als GEBREMST zu markieren. Grenze: gemessen fuer diese
+   Erzeugungsform und dieses Wheel; zwei Erzeugungen parallel bleiben ungemessen fuer die Planung (Laufzeit).
 2. Plan-S-Bausteine ohne Dauerlast: Export `_leafp` fuer g2-b87s1/s2; Huellenprofil je Traeger (Werkzeug neu:
    Spearman Blattwert gegen Endmarge je Runde aus den Fit-Dumps
    `evaluations/artifacts/leaf_value_round_scale_dump_eval_g2-b87sN_fit2pass.json` bzw. deren Quellen, Formel

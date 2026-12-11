@@ -746,6 +746,57 @@ def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lamb
     return None
 
 
+def build_weight_decay_optimizer(net_params, extra_groups, lr, weight_decay, aux_params=None):
+    """g3 Faktor E: AdamW mit entkoppeltem Weight Decay auf den Netzgewichten (`net_params`
+    und `extra_groups`, die Zusatzgruppen des Netzes, g2-b44); `aux_params` (Verlustgewichte
+    bzw. E2-Skala, KEINE Netzgewichte) bekommen weight_decay 0. AdamW hat einen eigenen Default
+    (0,01), darum steht der Wert in jeder Gruppe ausdruecklich. Gruppenreihenfolge wie im
+    Bestandsaufbau: Netz, Hilfsgruppe, Zusatzgruppen."""
+    wd = float(weight_decay)
+    groups = [{"params": net_params, "weight_decay": wd}]
+    if aux_params is not None:
+        groups.append({"params": aux_params, "weight_decay": 0.0})
+    groups += [dict(g, weight_decay=wd) for g in extra_groups]
+    return optim.AdamW(groups, lr=lr, weight_decay=wd)
+
+
+def weight_decay_error(weight_decay):
+    """g3 Faktor E (PREREG_entity_g3_experiment_plan.md par.3): Pruefung VOR dem Datenaufbau;
+    Rueckgabe Fehlertext oder None. 0 = Bestand (Adam ohne Weight Decay), > 0 = AdamW."""
+    if isinstance(weight_decay, bool) or not isinstance(weight_decay, (int, float)):
+        return f"--weight-decay {weight_decay!r}: Zahl >= 0 erwartet."
+    if not (math.isfinite(float(weight_decay)) and float(weight_decay) >= 0.0):
+        return f"--weight-decay {weight_decay!r}: endliche Zahl >= 0 erwartet."
+    return None
+
+
+def margin_form_search_error(mu, teacher, sigma_rounds, value_head, value_target_lambda_by_round,
+                             cache_knob_set):
+    """g3 Faktor C (PREREG_entity_g3_experiment_plan.md par.3, PREREG_entity_g3_window.md par.6):
+    Pruefung der Knoepfe von `--margin-form-search-mu` VOR dem Datenaufbau; Rueckgabe Fehlertext
+    oder None (None = Knopf ungesetzt = Bestand oder gueltig). `cache_knob_set`: ob
+    MOSAIC_CACHE_ROOT_MARGIN_MOMENTS=1 in der Umgebung steht (ohne ihn traegt der Cache die
+    Momente nicht)."""
+    if mu is None:
+        return None
+    if isinstance(mu, bool) or not isinstance(mu, (int, float)) or not (0.0 <= float(mu) <= 1.0):
+        return f"--margin-form-search-mu {mu!r}: Zahl in [0, 1] erwartet."
+    if value_head != "margin":
+        return "--margin-form-search-mu gilt nur mit --value-head margin."
+    if value_target_lambda_by_round is None:
+        return ("--margin-form-search-mu braucht --value-target-lambda-by-round: das Form-Ziel ist "
+                "nur ueber die zerlegte Kreuzentropie (M1b) definiert.")
+    if teacher is not None:
+        return "--margin-form-search-mu und --margin-form-teacher schliessen sich aus (ein Form-Ziel)."
+    if sigma_rounds is not None:
+        return "--margin-form-search-mu und --margin-form-sigma(-by-round) schliessen sich aus."
+    if not cache_knob_set:
+        return ("--margin-form-search-mu braucht MOSAIC_CACHE_ROOT_MARGIN_MOMENTS=1 in der Umgebung "
+                "(Rezept-`env`): ohne den Knopf traegt der Cache `root_margin_mean`/"
+                "`root_margin_sq_mean` nicht.")
+    return None
+
+
 def first_epoch_snapshots_error(fracs):
     """g2-b42 (par.5c): Anteile in (0, 1), aufsteigend, ohne Doppel; None = Bestand."""
     if fracs is None:
@@ -1994,7 +2045,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           towers_value_base_lr_scale=None, epoch_snapshots=None,
-          lr_schedule_start_epoch=0):
+          lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2156,6 +2207,17 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
+    # g3 Faktor C: Form-Ziel aus der Suche (Glocke), Pruefung VOR dem Datenaufbau.
+    from file_cache_key import _root_margin_moments_key
+    _search_err = margin_form_search_error(
+        margin_form_search_mu, margin_form_teacher, margin_form_sigma_rounds, value_head,
+        value_target_lambda_by_round, _root_margin_moments_key())
+    if _search_err is not None:
+        sys.exit(f"❌ {_search_err}")
+    # g3 Faktor E: Weight Decay (0 = Bestand).
+    _wd_err = weight_decay_error(weight_decay)
+    if _wd_err is not None:
+        sys.exit(f"❌ {_wd_err}")
     _teacher_path = None
     _teacher_sha256 = None
     if margin_form_teacher is not None:
@@ -2279,6 +2341,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Checkpoint der Bestandslaeufe mit Lehrer bitgleich bleiben.
         if margin_form_teacher_scope != "form":
             _followup_knobs["margin_form_teacher_scope"] = margin_form_teacher_scope
+    # g3 Faktor C und E (PREREG_entity_g3_experiment_plan.md par.3): nur gesetzt im Manifest,
+    # Fingerabdruck und Checkpoint (Bestandslaeufe bleiben bitgleich).
+    if margin_form_search_mu is not None:
+        _followup_knobs["margin_form_search_mu"] = float(margin_form_search_mu)
+    if float(weight_decay) > 0.0:
+        _followup_knobs["weight_decay"] = float(weight_decay)
     towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
@@ -3283,7 +3351,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"🧪 Basis mit eigener Lernrate (g2-b44): {sum(p.numel() for p in _extra_groups[0]['params']):,} "
               f"Parameter, lr {_extra_groups[0]['lr']:.3g} = {float(towers_value_base_lr_scale):g} x "
               f"{effective_lr:.3g}; Wert-Turm {sum(p.numel() for p in _opt_params):,} Parameter.", flush=True)
-    if margin_thresholds:
+    if float(weight_decay) > 0.0:
+        # g3 Faktor E (PREREG_entity_g3_experiment_plan.md par.3): entkoppelter Weight Decay
+        # (AdamW) auf dem ganzen Netz, nur im Rumpf-Training. Die Hilfsgruppen (Verlustgewichte,
+        # E2-Skala) sind keine Netzgewichte und bleiben bei 0; Zusatzgruppen des Netzes
+        # (g2-b44) tragen den Wert. AdamW hat einen EIGENEN Default (0,01), darum steht der
+        # Wert in jeder Gruppe ausdruecklich.
+        _wd = float(weight_decay)
+        _aux_params = None
+        if margin_thresholds:
+            margin_log_scale = initial_log_scale(device)
+            _aux_params = [margin_log_scale]
+        elif loss_weights is not None:
+            _aux_params = loss_weights.parameters()
+        optimizer = build_weight_decay_optimizer(_opt_params, _extra_groups, effective_lr, _wd,
+                                                 _aux_params)
+        print(f"🧪 g3 Faktor E: AdamW, Weight Decay {_wd:g} (entkoppelt, ganzes Netz; "
+              f"Hilfsgruppen 0).", flush=True)
+    elif margin_thresholds:
         margin_log_scale = initial_log_scale(device)
         optimizer = optim.Adam([{"params": _opt_params},
                                 {"params": [margin_log_scale]}] + _extra_groups, lr=effective_lr)
@@ -3543,6 +3628,21 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                   f"{_tv_frac:.4f}; Tabelle {_tv_info['status']}: "
                   f"{os.path.basename(_tv_info['path'])}", flush=True)
         del _teacher, _t_ckpt
+    # g3 Faktor C: Form-Ziel aus der Suche. Gleiche Schiene wie der Lehrer (g2-b49): Verweis je
+    # Zeile am Datensatz, Tabelle (lazy: Glocke je Batch) im LossSetup, eigene Val-Tabelle.
+    _form_mu = None if margin_form_teacher is None else margin_form_teacher_mu
+    if margin_form_search_mu is not None:
+        from search_margin_form import attach_search_form
+        _form_mu = margin_form_search_mu
+        _teacher_table, _s_frac = attach_search_form(
+            dataset, MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+        print(f"🧪 g3 Faktor C: Form-Ziel aus der Suche, mu {float(_form_mu):g} (Gewicht des echten "
+              f"Endes), Glocke aus root_margin_mean/-sq_mean; Anteil Trainingszeilen mit Momenten "
+              f"{_s_frac:.4f} (Rest: reines Partie-Ende).", flush=True)
+        if val_dataset is not None:
+            _teacher_val_table, _sv_frac = attach_search_form(
+                val_dataset, MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
+            print(f"   Val-Satz: Anteil Zeilen mit Momenten {_sv_frac:.4f}.", flush=True)
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
     _loss_setup = LossSetup(
@@ -3562,7 +3662,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         loss_weights=loss_weights,
         margin_round_blocks=margin_round_blocks,
         margin_form_sigma_by_round=margin_form_sigma_rounds,
-        margin_form_teacher=((_teacher_table, float(margin_form_teacher_mu))
+        margin_form_teacher=((_teacher_table, float(_form_mu))
                              if _teacher_table is not None else None),
         margin_form_teacher_scope=margin_form_teacher_scope,
         role_weights=role_weights,
@@ -3572,7 +3672,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if _teacher_table is not None:
         import dataclasses as _dc
         _val_loss_setup = _dc.replace(
-            _loss_setup, margin_form_teacher=((_teacher_val_table, float(margin_form_teacher_mu))
+            _loss_setup, margin_form_teacher=((_teacher_val_table, float(_form_mu))
                                               if _teacher_val_table is not None else None))
     # ── Zwischenstand je Epoche und Wiederaufnahme (resume_path()) ──────────
     # Alles, was die Schleife von Epoche zu Epoche traegt, steht in diesen
@@ -5351,6 +5451,18 @@ if __name__ == "__main__":
                              "Form-Term, auf die eingetretene Seite beschnitten); 'full' = je Zeile "
                              "mu * Bestandsverlust ohne Lehrer + (1 - mu) * Kreuzentropie gegen die "
                              "ganze Lehrer-Verteilung. Nur mit --margin-form-teacher.")
+    parser.add_argument("--margin-form-search-mu", dest="margin_form_search_mu", type=float,
+                        default=None,
+                        help="g3 Faktor C (par.3, Fenster par.6): Form-Ziel des Margin-Kopfs als "
+                             "mu * Form(echtes Ende) + (1 - mu) * Form(Glocke aus der Suche), mu in "
+                             "[0, 1] (Plan: 0,3). Glocke aus den Record-Feldern root_margin_mean/"
+                             "-sq_mean; Zeilen ohne Momente: reines Partie-Ende. Braucht "
+                             "MOSAIC_CACHE_ROOT_MARGIN_MOMENTS=1, --value-head margin und "
+                             "--value-target-lambda-by-round. Ungesetzt = Bestand.")
+    parser.add_argument("--weight-decay", dest="weight_decay", type=float, default=0.0,
+                        help="g3 Faktor E (par.3): > 0 = AdamW mit entkoppeltem Weight Decay auf dem "
+                             "ganzen Netz (Plan: 1e-4); Verlustgewichte und E2-Skala bleiben bei 0. "
+                             "0 = Bestand (Adam ohne Weight Decay).")
     parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
                         default="row", choices=["row", "game"],
                         help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
@@ -5557,6 +5669,8 @@ if __name__ == "__main__":
           margin_form_teacher_source=args.margin_form_teacher_source,
           margin_form_teacher_output=args.margin_form_teacher_output,
           margin_form_teacher_scope=args.margin_form_teacher_scope,
+          margin_form_search_mu=args.margin_form_search_mu,
+          weight_decay=args.weight_decay,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
           weight_average=args.weight_average,

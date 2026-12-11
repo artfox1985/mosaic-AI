@@ -124,6 +124,24 @@ def _margin_dist_key() -> bool:
     return os.environ.get("MOSAIC_CACHE_MARGIN_DIST") == "1"
 
 
+def _root_margin_moments_key() -> bool:
+    """Liest `MOSAIC_CACHE_ROOT_MARGIN_MOMENTS` fuer BEIDE Cache-Schluessel.
+
+    g3 Faktor C (`PREREG_entity_g3_experiment_plan.md` par.3, `PREREG_entity_g3_window.md`
+    par.6): Records tragen `root_margin_mean` / `root_margin_sq_mean` (Momente der
+    Margin-Verteilung, die die Suche an der Wurzel hinterlaesst; nur Records mit Suche und
+    nur Erzeuger mit Moments-Export). Gesetzt = die Bauschleife schreibt die Zusatzfelder
+    `root_margin_mean` und `root_margin_sq_mean` (float64, NaN = Feld fehlt im Record).
+    Das aendert den BLOCK-Inhalt, darum steht der Knopf hier UND im Fenster-Schluessel
+    (`feedback_feature_knob_belongs_in_both_cache_keys`). Nur ANGEHAENGT, wenn gesetzt: alle
+    vorhandenen Bloecke und Monolithen behalten ihren Schluessel. Aus der Umgebung gelesen,
+    exakt "1"; train.py setzt ihn NICHT selbst: ein Cache mit dem Feld bedient auch die Arme
+    OHNE Faktor C (das Feld liegt dann ungenutzt), und die Rezepte setzen ihn fuer alle.
+    """
+    import os
+    return os.environ.get("MOSAIC_CACHE_ROOT_MARGIN_MOMENTS") == "1"
+
+
 def _supply_demand_key() -> bool:
     """Liest `MOSAIC_SUPPLY_DEMAND_FEATURES` fuer BEIDE Cache-Schluessel (E4-Arm).
 
@@ -673,6 +691,10 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # (`_margin_dist_key`). Nur ANGEHAENGT, wenn gesetzt.
     if _margin_dist_key():
         material += "|margindist_v1"
+    # g3 Faktor C: Zusatzfelder `root_margin_mean`/`root_margin_sq_mean` im Block
+    # (`_root_margin_moments_key`). Nur ANGEHAENGT, wenn gesetzt.
+    if _root_margin_moments_key():
+        material += "|rootmarginmoments_v1"
     # E4-Arm: Angebots-Bedarfs-Block im Flachvektor (`_supply_demand_key`). Nur
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _supply_demand_key():
