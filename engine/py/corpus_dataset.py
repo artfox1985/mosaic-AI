@@ -62,6 +62,7 @@ from neural_net import (  # einseitig, siehe Modulkopf
     action_to_id,
     state_to_planes,
     state_to_tensor,
+    tiling_cell_action_id_of,
 )
 
 
@@ -376,6 +377,97 @@ def restrict_mask_to_dice_place_ids(mask, step, policy_ids):
     for i in policy_ids:
         out[int(i)] = 1.0
     return out
+
+
+def tiling_cell_policy_target(step):
+    """S1 des Netz-Tilings (`PREREG_entity_net_tiling.md` par.4i-b Punkt 3): das
+    Zell-Ziel eines Tiling-Records, oder None.
+
+    Ein Ziel gibt es GENAU dann, wenn der S0-Waehler den Schritt bestimmt hat
+    (`tiling_choice.chooser == "s0"`, Runde 1-4 mit Netz, self_play.rs
+    `tiling_choice_field`) UND der Schritt eine Platzierung ist (gespielte Aktion
+    vom Typ "tiling" mit `space_index`). Loeser-Records (`"solver"`, darunter
+    Runde 5), S1-Records (`"s1"`, das Netz hat selbst gewaehlt), Chip-Schritte
+    (`use_chips`) und das Ende (`end_tiling`) liefern None: ob platziert, Chips
+    gesetzt oder beendet wird, entscheidet weiter S0, nicht S1 (Punkt 2).
+
+    Rueckgabe `(target_id, legal_ids)`: `target_id` = Zell-ID 415..450 der gespielten
+    Platzierung, `legal_ids` = sortierte Zell-IDs aller legalen Platzierungen aus
+    `valid_actions` plus das Ziel selbst (Selbstkonsistenz wie in der
+    Bauschleife). Die Maske laeuft damit NUR ueber Zellen: der Policy-Verlust
+    vergleicht Zellen untereinander, nicht Zellen gegen Chips oder Ende.
+    """
+    choice = step.get("tiling_choice")
+    if not isinstance(choice, dict) or choice.get("chooser") != "s0":
+        return None
+    policy = step.get("policy") or []
+    if len(policy) != 1:
+        return None
+    target = tiling_cell_action_id_of(policy[0].get("action") or {})
+    if target is None:
+        return None
+    legal = {target}
+    for a in step.get("valid_actions") or []:
+        cid = tiling_cell_action_id_of(a)
+        if cid is not None:
+            legal.add(cid)
+    return target, sorted(legal)
+
+
+def tiling_cell_policy_distribution(step):
+    """Zell-Ziel eines Tiling-Records als VERTEILUNG, oder None (Knopf
+    `MOSAIC_TILING_CELL_POLICY`, `PREREG_entity_net_tiling.md` par.4i-b Punkt 3 und
+    par.4i S2).
+
+    * `chooser == "s0"`: das One-hot aus `tiling_cell_policy_target` (Masse 1 auf der
+      gespielten Zelle).
+    * `chooser == "s2"`: das completed-Q-Ziel der Minisuche, das die Engine in
+      `policy` schreibt (self_play.rs `tiling_step_with_variant`, gespielte Zelle als
+      erster Eintrag, je legaler Platzierung ein Eintrag). Gelesen als volle
+      Verteilung ueber die Zell-IDs: Massen auf derselben Zell-ID werden addiert,
+      dann auf Summe 1 normiert. None, wenn ein Eintrag keine Platzierung mit
+      `space_index` ist, eine Masse nicht endlich oder negativ ist oder die Summe
+      nicht positiv ist (kein geratenes Ziel).
+    * jeder andere Waehler: None.
+
+    Rueckgabe `(probs, legal_ids)`: `probs` = Dict Zell-ID -> Masse (Summe 1),
+    `legal_ids` = sortierte Zell-IDs aller legalen Platzierungen aus
+    `valid_actions` plus alle Zell-IDs mit Masse (Selbstkonsistenz wie in der
+    Bauschleife). Ausserhalb von `legal_ids` ist das Ziel null.
+    """
+    choice = step.get("tiling_choice")
+    chooser = choice.get("chooser") if isinstance(choice, dict) else None
+    if chooser == "s0":
+        tgt = tiling_cell_policy_target(step)
+        if tgt is None:
+            return None
+        target, legal = tgt
+        return {target: 1.0}, legal
+    if chooser != "s2":
+        return None
+    policy = step.get("policy") or []
+    if not policy:
+        return None
+    probs = {}
+    for pe in policy:
+        cid = tiling_cell_action_id_of(pe.get("action") or {})
+        try:
+            p = float(pe.get("prob"))
+        except (TypeError, ValueError):
+            return None
+        if cid is None or not np.isfinite(p) or p < 0.0:
+            return None
+        probs[cid] = probs.get(cid, 0.0) + p
+    total = sum(probs.values())
+    if not total > 0.0:
+        return None
+    probs = {c: p / total for c, p in probs.items()}
+    legal = set(probs)
+    for a in step.get("valid_actions") or []:
+        cid = tiling_cell_action_id_of(a)
+        if cid is not None:
+            legal.add(cid)
+    return probs, sorted(legal)
 
 
 def asymmetric_policy_masked(step, own_q_eps, mask_dice_trigger) -> bool:
@@ -834,6 +926,14 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
         cache_key_material += "+aggrownq_eps" + _aggr_eps + "_v1"
     if _mask_dice_trigger_key():
         cache_key_material += "+maskdicetrigger_v1"
+    # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b Punkt 3): Policy-Ziel
+    # (Zell-ID, Maske, pol_w) auf den S0-Platzierungsschritten und den S2-Records
+    # (par.4i, volle Zell-Verteilung) der Tiling-Records. Steht
+    # auch im BLOCK-Schluessel (`file_cache_key._tiling_cell_policy_key`), denn der Block
+    # traegt `policies`/`masks`/`policy_weights`. Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _tiling_cell_policy_key
+    if _tiling_cell_policy_key():
+        cache_key_material += "+tilingcellpolicy_v1"
     # par.5d (Eroeffnungs-Wuerfel): Wertmaske der Wuerfelphase, Zusatzfeld
     # `value_weights`. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._mask_dice_phase_value_key`). Nur ANHAENGEN, wenn gesetzt.
@@ -1169,6 +1269,10 @@ class MosaicDataset(Dataset):
         _aggr_eps_raw = _aggr_own_q_eps_key()
         _aggr_own_q_eps = None if _aggr_eps_raw is None else float(_aggr_eps_raw)
         _mask_dice_trigger = _mask_dice_trigger_key()
+        # S1 des Netz-Tilings (par.4i-b): Zell-Ziel auf S0-Platzierungsschritten, EINMAL
+        # je Bau gelesen (dieselbe Quelle wie die beiden Cache-Schluessel).
+        from file_cache_key import _tiling_cell_policy_key
+        _tiling_cell_policy = _tiling_cell_policy_key()
         # par.5d: Wertmaske der Wuerfelphase. None = Feld nicht aktiv; dann
         # bleiben Tupel-Form und Block-Inhalt exakt die bisherigen (Muster
         # `final_margin`).
@@ -1990,6 +2094,30 @@ class MosaicDataset(Dataset):
                         # Klasse W par.3c: Platzwahl-Record -> Maske nur ueber
                         # `dice_place_ids` (ohne Feld unveraendert).
                         mask = restrict_mask_to_dice_place_ids(mask, step, pol_ids)
+                        # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b Punkt 3,
+                        # Knopf MOSAIC_TILING_CELL_POLICY): auf einem S0-Platzierungsschritt
+                        # ERSETZEN Zell-One-hot und Zell-Maske das alte Ziel (274..327, plus
+                        # Chips/Ende in der Maske); `pol_w` wird unten 1. Ohne Knopf None
+                        # fuer jeden Record, Ziel und Maske unveraendert.
+                        # S2 (par.4i): `chooser == "s2"` liefert unter demselben Knopf die
+                        # volle completed-Q-Verteilung ueber die Zell-IDs
+                        # (`tiling_cell_policy_distribution`); geschaerft wie jedes andere
+                        # Policy-Ziel oben (POLICY_TARGET_SHARPEN_EXPONENT, beim One-hot
+                        # wirkungslos).
+                        _cell_target = tiling_cell_policy_distribution(step) if _tiling_cell_policy else None
+                        if _cell_target is not None:
+                            _cell_probs, _cell_legal = _cell_target
+                            t_policy = np.zeros(NUM_ACTIONS, dtype=np.float32)
+                            for _cid, _p in _cell_probs.items():
+                                t_policy[_cid] = _p
+                            if POLICY_TARGET_SHARPEN_EXPONENT != 1.0:
+                                t_policy = np.power(t_policy, POLICY_TARGET_SHARPEN_EXPONENT, dtype=np.float32)
+                            _cs = t_policy.sum()
+                            if _cs > 0:
+                                t_policy /= _cs
+                            policies_l[-1] = t_policy
+                            mask = np.zeros(NUM_ACTIONS, dtype=np.float32)
+                            mask[_cell_legal] = 1.0
                         masks_l.append(mask)
 
                         moon_target = np.full(5, -1.0, dtype=np.float32)
@@ -2041,6 +2169,12 @@ class MosaicDataset(Dataset):
                             if (phase == "drafting" and not is_start) or start_by_search
                             else 0.0
                         )
+                        # S1 des Netz-Tilings: der S0-Platzierungsschritt (und der
+                        # S2-Record) traegt jetzt ein Zell-Ziel (oben, `_cell_target`),
+                        # also Policy-Gewicht 1. Die
+                        # Nullsetzungen darunter (Traeger-Manifest, PCR, ...) gelten weiter.
+                        if _cell_target is not None:
+                            pol_w = 1.0
                         # Schema 17 / v20-Zwei-Klassen-Fenster: liegt ein
                         # Policy-Traeger-Manifest vor, tragen ALT-Dateien nur
                         # dann Policy-Ziele, wenn sie darin gelistet sind --

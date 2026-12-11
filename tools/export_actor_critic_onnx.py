@@ -42,8 +42,8 @@ from export_onnx import (PartialLoadError, _apply_margin_leaf_mode, _apply_margi
                          _export_2d_graph, load_state_checked)
 from neural_net import (MosaicEntityNet, checkpoint_model_kwargs, drop_retired_head_keys,  # noqa: E402
                         entity_hparams_from_state, input_rescale_from_checkpoint,
-                        is_entity_state_dict, named_outputs)
-from config import MODELS_DIR, NUM_ACTIONS  # noqa: E402
+                        is_entity_state_dict, named_outputs, policy_width_from_state)
+from config import MODELS_DIR  # noqa: E402
 
 
 class ActorCriticNet(torch.nn.Module):
@@ -108,7 +108,7 @@ def load_entity_model(version: str, allow_partial_load: bool = False):
     hs = state["flat_branch.0.weight"].shape[0]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     hp = entity_hparams_from_state(state)
-    model = MosaicEntityNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+    model = MosaicEntityNet(input_size=in_size, num_actions=policy_width_from_state(state), hidden_size=hs,
                             policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
     load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
     model.eval()

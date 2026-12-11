@@ -1137,6 +1137,43 @@ def action_to_id(action: dict) -> int:
         "dass eine Arena es sehen könnte -- siehe features.rs::action_to_id."
     )
 
+
+# S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b): die 36 Zellen des
+# 6x6-Kuppelrasters als Zell-IDs HINTER dem 415er-Raum (additiv, NUM_ACTIONS 451).
+# Python-Spiegel von `features.rs::TILING_CELL_ACTION_ID_BASE`/`_COUNT` und
+# `tiling_cell_action_id`; Spiegeltest tools/tests/test_tiling_cell_policy.py.
+TILING_CELL_ACTION_ID_BASE = 415
+TILING_CELL_ACTION_COUNT = 36
+
+
+def tiling_cell_action_id(slot_row: int, slot_col: int, space_index: int) -> int:
+    """Zell-ID einer Tiling-Platzierung: `415 + row6 * 6 + col6` mit
+    `row6 = slot_row * 2 + space_index // 2`, `col6 = slot_col * 2 + space_index % 2`.
+
+    Spiegel von `features.rs::tiling_cell_action_id` (Klemmung auf 0..5 wie dort,
+    eine legale Aktion erreicht sie nie). WARUM NEBEN `action_to_id` und nicht
+    darin: die alte Tiling-ID 274..327 kennt `space_index` nicht und steht in den
+    Masken aller Bestandskorpora; sie bleibt unveraendert. Die Zell-ID ist eine
+    ZWEITE Abbildung derselben Aktion, nur fuer das S1-Policy-Ziel
+    (`corpus_dataset.tiling_cell_policy_target`)."""
+    row6 = min(int(slot_row) * 2 + int(space_index) // 2, 5)
+    col6 = min(int(slot_col) * 2 + int(space_index) % 2, 5)
+    return TILING_CELL_ACTION_ID_BASE + row6 * 6 + col6
+
+
+def tiling_cell_action_id_of(action: dict) -> int | None:
+    """Zell-ID einer Record-Aktion vom Typ "tiling", sonst None.
+
+    None auch, wenn `space_index` fehlt: ohne ihn ist die Zelle nicht bestimmt
+    (die beiden Spaces einer Platte waeren dieselbe Zelle), und ein geratener
+    Wert waere ein falsches Ziel. Die Engine schreibt das Feld in jeder
+    Tiling-Aktion (`self_play.rs::tiling_env_actions` und der gewaehlte Schritt
+    in `tiling_step_with_variant`)."""
+    if action.get("type") != "tiling" or action.get("space_index") is None:
+        return None
+    return tiling_cell_action_id(action.get("slot_row", 0), action.get("slot_col", 0),
+                                 action["space_index"])
+
 # --- 2. DATENSATZ & NETZWERK ---
 
 # Value-Target = das TATSÄCHLICHE ENDERGEBNIS der ganzen Partie (inkl.
@@ -2521,6 +2558,18 @@ def input_rescale_from_checkpoint(ckpt: dict) -> str:
     return field
 
 
+def policy_width_from_state(state: dict) -> int:
+    """Policy-Breite (Zahl der Ausgangszeilen der letzten Policy-Schicht) eines
+    state_dict: `policy_head.2.weight` bei zweilagigem Kopf, sonst
+    `policy_head.0.weight`. Gemeinsame Lesestelle fuer `build_model_from_checkpoint`
+    und die ONNX-Exporte (export_onnx.py, tools/export_towers_onnx.py,
+    tools/export_actor_critic_onnx.py), damit Checkpoints mit schmalerem Kopf als
+    `config.NUM_ACTIONS` (415er-Netze nach dem Wechsel auf 451, S1 des
+    Netz-Tilings) exportierbar bleiben."""
+    pk = "policy_head.2.weight" if "policy_head.2.weight" in state else "policy_head.0.weight"
+    return int(state[pk].shape[0])
+
+
 def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_actions: int | None = None,
                                 hidden_override: int | None = None, model_overrides: dict | None = None):
     """Baut ein `Mosaic2DNet` bzw. `MosaicEntityNet` passend zu `ckpt` (ein
@@ -2559,8 +2608,7 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     # ANDERE Breite will (z.B. die Warmstart-Polsterung in train.py), uebergibt
     # `num_actions` explizit.
     if num_actions is None:
-        pk = "policy_head.2.weight" if "policy_head.2.weight" in state else "policy_head.0.weight"
-        num_actions = int(state[pk].shape[0])
+        num_actions = policy_width_from_state(state)
     in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     kw = checkpoint_model_kwargs(state)

@@ -36,7 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "engine" / "py"))
 from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         is_entity_state_dict, entity_hparams_from_state, MosaicEntityNet,
                         checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
-                        input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1)
+                        input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
+                        policy_width_from_state)
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -119,6 +120,13 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     if in_size != INPUT_SIZE:
         print(f"⚠️  Modell-Input {in_size} ≠ config.INPUT_SIZE {INPUT_SIZE} — nutze Modellwert.")
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
+    # Policy-Breite AUS DEM CHECKPOINT (S1 des Netz-Tilings, PREREG_entity_net_tiling.md
+    # par.4i-b): seit NUM_ACTIONS 451 tragen alle Bestands-Checkpoints einen 415er-Kopf; mit
+    # `config.NUM_ACTIONS` brach `load_state_checked` bei ihnen mit Shape-Mismatch ab. Die
+    # Engine liest die Breite ohnehin aus dem ONNX (`net.rs::policy_width`).
+    num_actions = policy_width_from_state(state)
+    if num_actions != NUM_ACTIONS:
+        print(f"ℹ️  Policy-Breite {num_actions} ≠ config.NUM_ACTIONS {NUM_ACTIONS}, nutze Modellwert.")
     if is_entity_state_dict(state):
         # Entity-Netz (PREREG_entity_attention_architecture.md, Arm `fs_entity`): gleiche
         # Eingaenge und Ausgaenge wie das 2D-Netz, nur der Raum-Zweig ist ein Token-Trunk.
@@ -127,7 +135,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
         planes_channels = hp["planes_channels"]
         conv_channels = hp["d_model"]
         conv_layers = hp["entity_layers"]
-        model = MosaicEntityNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs,
+        model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                 policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
         # Rundenkopf-Derivate am gemeinsamen Netz (PREREG_entity_round_result_heads.md par.10):
         # parametrische Rundenbloecke aus den Puffern `margin_round_heads.<r>.3.param_mode`; bei
@@ -150,7 +158,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     conv_layers = sum(1 for k in state if k.startswith("conv.") and k.endswith(".weight")
                       and "running" not in k and int(k.split(".")[1]) % 3 == 0)
 
-    model = Mosaic2DNet(input_size=in_size, num_actions=NUM_ACTIONS, hidden_size=hs, policy_hidden=ph,
+    model = Mosaic2DNet(input_size=in_size, num_actions=num_actions, hidden_size=hs, policy_hidden=ph,
                         planes_channels=planes_channels, conv_channels=conv_channels,
                         conv_layers=max(conv_layers, 1), **checkpoint_model_kwargs(state))
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.

@@ -211,6 +211,25 @@ def _mask_dice_trigger_key() -> bool:
     return os.environ.get("MOSAIC_MASK_DICE_TRIGGER") == "1"
 
 
+def _tiling_cell_policy_key() -> bool:
+    """Liest `MOSAIC_TILING_CELL_POLICY` fuer BEIDE Cache-Schluessel (S1 des Netz-Tilings).
+
+    `PREREG_entity_net_tiling.md` par.4i-b Punkt 3: Tiling-Records mit
+    `tiling_choice.chooser == "s0"` und Platzierungsschritt bekommen ein Policy-Ziel
+    (One-hot auf die Zell-ID 415..450, Maske = legale Zell-IDs, `pol_w = 1`;
+    `corpus_dataset.tiling_cell_policy_target`), ebenso Records mit `chooser == "s2"`
+    (par.4i S2: volle completed-Q-Verteilung ueber die Zell-IDs,
+    `corpus_dataset.tiling_cell_policy_distribution`). Die S2-Lesart gehoert zur ersten
+    Fassung des Markers `tilingcellpolicy_v1`: beide entstanden im selben
+    Zusammenfuehrungs-Stand (2026-12-07); davor stand der Marker in keinem Stand von `main`. Aendert `policies`, `masks` und
+    `policy_weights` im Block, also beide Schluessel. Exakt "1", nichts sonst; nur
+    dann ein Marker. Aus der Umgebung gelesen, kein Parameter (Holschuld,
+    `test_cache_key_knobs_are_env_coupled.py`).
+    """
+    import os
+    return os.environ.get("MOSAIC_TILING_CELL_POLICY") == "1"
+
+
 def _mask_dice_phase_value_key() -> bool:
     """Liest `MOSAIC_MASK_DICE_PHASE_VALUE` fuer BEIDE Cache-Schluessel (Klasse W).
 
@@ -663,6 +682,11 @@ def per_file_cache_key(basename: str, *, value_target_variant: str, encoder: str
         material += "|aggrownq_eps" + _aggr_eps + "_v1"
     if _mask_dice_trigger_key():
         material += "|maskdicetrigger_v1"
+    # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b): Policy-Ziel auf den
+    # S0-Platzierungsschritten (policies, masks, policy_weights im Block). Nur
+    # ANGEHAENGT, wenn gesetzt.
+    if _tiling_cell_policy_key():
+        material += "|tilingcellpolicy_v1"
     # par.5d: Wertmaske der Wuerfelphase (Zusatzfeld `value_weights` im Block).
     if _mask_dice_phase_value_key():
         material += "|maskdicephasevalue_v1"

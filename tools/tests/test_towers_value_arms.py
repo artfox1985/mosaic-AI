@@ -109,8 +109,13 @@ class ValueBaseGradScale(unittest.TestCase):
         g1, g01 = self._grad_s1(1.0), self._grad_s1(0.1)
         self.assertTrue(g1)
         self.assertEqual(set(g1), set(g01))
+        # atol relativ zur groessten Gradientenkomponente: Parameter mit nahezu verschwindendem
+        # Gradienten (flat_branch.0.bias, |g| ~ 1e-7) tragen float32-Rundungsrauschen ~ 2e-8; mit
+        # festem atol 1e-8 hing das Ergebnis an der Zufallsinitialisierung (rot ab Policy-Breite
+        # 451, die den Zufallsstrom des Seeds verschiebt; gruen bei 415).
+        atol = 1e-6 * max(float(g.abs().max()) for g in g1.values())
         for n in g1:
-            self.assertTrue(torch.allclose(g01[n], 0.1 * g1[n], rtol=1e-4, atol=1e-8), n)
+            self.assertTrue(torch.allclose(g01[n], 0.1 * g1[n], rtol=1e-4, atol=atol), n)
         self.assertTrue(any(g1[n].abs().sum() > 0 for n in g1))
 
     def test_phase2_trainable_base_freezes_policy_and_heads(self):

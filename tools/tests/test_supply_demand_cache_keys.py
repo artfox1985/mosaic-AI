@@ -24,7 +24,7 @@ import file_cache_key  # noqa: E402
 
 KNOB = "MOSAIC_SUPPLY_DEMAND_FEATURES"
 FILES = ["data/selfplay_test-a_0001.pkl", "data/selfplay_test-b_0001.pkl"]
-KEY_WITH_SWITCH_OFF = "6004e388a335"  # aus test_window_cache_key_planes_ablation.py
+KEY_WITH_SWITCH_OFF = "484772bf96fb"  # aus test_window_cache_key_planes_ablation.py (NUM_ACTIONS 451)
 
 
 def _block_key():

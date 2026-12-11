@@ -1864,6 +1864,35 @@ def widen_flat_input_weight(old_weight, new_width: int):
     return torch.cat([old_weight, pad], dim=1), old_width
 
 
+def widen_policy_head_rows(old_state: dict, new_state: dict) -> list[tuple[str, int, int]]:
+    """Letzte Policy-Schicht beim Warmstart verbreitern: fehlende AUSGANGSZEILEN (Gewicht und Bias) mit NULL
+    auffuellen, IN PLACE in `old_state`. Gibt je verbreiterter Schicht (Schluessel, alte Breite, neue Breite).
+
+    Bauform aus dem Warmstart von `train` (Weg A / R3 406 -> 414, PREREG_moon_stack_order.md par.12.6), seit
+    2026-12-07 als Funktion fuer S1 des Netz-Tilings (415 -> 451, PREREG_entity_net_tiling.md par.4i-b): das Netz
+    gibt fuer die neuen Aktionen im ersten Schritt genau 0 aus und bleibt fuer die alten exakt das alte Netz. Nur
+    Verbreiterung bei gleicher Eingangsbreite; eine Verengung bleibt unberuehrt und faellt beim Aufrufer in die
+    Shape-Mismatch-Liste. Geprueft werden `policy_head.2` (zweilagiger Kopf) und `policy_head.0` (einlagig; beim
+    zweilagigen ist .0 die versteckte Schicht mit gleicher Form und bleibt deshalb unberuehrt)."""
+    widened = []
+    for k in ("policy_head.2.weight", "policy_head.0.weight"):
+        if k not in old_state or k not in new_state:
+            continue
+        o, n = old_state[k], new_state[k]
+        if not (o.dim() == 2 and n.dim() == 2 and o.shape[1] == n.shape[1] and o.shape[0] < n.shape[0]):
+            continue
+        pad = torch.zeros(n.shape[0] - o.shape[0], o.shape[1], dtype=o.dtype, device=o.device)
+        old_state[k] = torch.cat([o, pad], dim=0)
+        bk = k.replace(".weight", ".bias")
+        if bk in old_state and bk in new_state:
+            ob, nb = old_state[bk], new_state[bk]
+            if ob.dim() == 1 and nb.dim() == 1 and ob.shape[0] < nb.shape[0]:
+                old_state[bk] = torch.cat(
+                    [ob, torch.zeros(nb.shape[0] - ob.shape[0], dtype=ob.dtype, device=ob.device)], dim=0)
+        widened.append((k, int(o.shape[0]), int(n.shape[0])))
+    return widened
+
+
 def input_rescale_load_error(ckpt: dict, input_rescale_v1: bool) -> str | None:
     """g2-b13 Weg B, Warmstart-Regel (--load), Koordinator-Entscheid beim Einspielen
     2026-12-03. None = erlaubt, sonst die Meldung fuer den Abbruch.
@@ -3157,23 +3186,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Verengung wird NICHT gepolstert (neue IDs haengen hinten an, die Regel
         # ist additiv) -- ein schmaleres neues Modell faellt unten in die
         # Shape-Mismatch-Liste und startet frisch.
-        for _k in ("policy_head.2.weight", "policy_head.0.weight"):
-            if _k in old_state and _k in new_state:
-                _o, _n = old_state[_k], new_state[_k]
-                if _o.dim() == 2 and _n.dim() == 2 and _o.shape[1] == _n.shape[1] and _o.shape[0] < _n.shape[0]:
-                    _pad = torch.zeros(_n.shape[0] - _o.shape[0], _o.shape[1], dtype=_o.dtype, device=_o.device)
-                    old_state[_k] = torch.cat([_o, _pad], dim=0)
-                    _bk = _k.replace(".weight", ".bias")
-                    if _bk in old_state and _bk in new_state:
-                        _ob, _nb = old_state[_bk], new_state[_bk]
-                        if _ob.dim() == 1 and _nb.dim() == 1 and _ob.shape[0] < _nb.shape[0]:
-                            old_state[_bk] = torch.cat(
-                                [_ob, torch.zeros(_nb.shape[0] - _ob.shape[0], dtype=_ob.dtype, device=_ob.device)],
-                                dim=0,
-                            )
-                    print(f"   ↔ {_k}: Policy-Breite {_o.shape[0]} -> {_n.shape[0]}, "
-                          f"{_n.shape[0] - _o.shape[0]} neue Ausgangszeilen null-initialisiert "
-                          f"(additiver Policy-Kopf)")
+        #
+        # Seit 2026-12-07 als Funktion `widen_policy_head_rows` (Test ohne grosses
+        # Modell, S1 des Netz-Tilings 415 -> 451, PREREG_entity_net_tiling.md par.4i-b).
+        for _k, _ow, _nw in widen_policy_head_rows(old_state, new_state):
+            print(f"   ↔ {_k}: Policy-Breite {_ow} -> {_nw}, "
+                  f"{_nw - _ow} neue Ausgangszeilen null-initialisiert "
+                  f"(additiver Policy-Kopf)")
         skipped = [k for k in old_state if k in new_state and old_state[k].shape != new_state[k].shape]
         if skipped:
             print(f"   ⚠️  Shape-Mismatch, startet frisch: {', '.join(skipped)}")

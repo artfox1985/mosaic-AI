@@ -82,7 +82,11 @@ INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EX
                         #  floor-Normierung /7.0 -> /4.0 korrigiert (kein Dim-Effekt);
                         #  Bonuschip-Farbmaske je Fabrik ergänzt: +5*4=+20; 673 -> 664 -> 684;
                         #  wild_remaining_frac ergänzt (Wild-Anteil der verdeckten Kuppelstapel-Restplatten): 707 -> 708)
-NUM_ACTIONS = 415       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
+NUM_ACTIONS = 451       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
+                        #  (415..450 Zell-IDs des Tilings, 415 + row6*6 + col6, S1 des Netz-Tilings,
+                        #   PREREG_entity_net_tiling.md par.4i-b, 2026-12-03/07; 415 -> 451, additiv: eine ZWEITE
+                        #   Abbildung der Tiling-Platzierung neben 274..327, neural_net.tiling_cell_action_id;
+                        #   415er-Netze bleiben spielbar, Tor net_mcts.rs TILING_POLICY_MIN_POLICY_WIDTH)
                         #  (414 dome_stack_stop "aufhoeren zu ziehen", K2, PREREG_entity_search_generations.md par.3,
                         #   2026-11-30; 414 -> 415, additiv: 414er-Netze bleiben spielbar, virtuelles Logit in net_mcts.rs)
                         #  (406..410 choose_moon_top je Farbe, 411..413 choose_return_first je Zieh-Position: Weg A + R3,
