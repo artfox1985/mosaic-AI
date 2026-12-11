@@ -1,0 +1,106 @@
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7. -->
+# Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
+
+Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
+bereits geparkt"*.
+
+**Stellung dieses Entwurfs:** der Versuchsplan einer Generation wird nach dem Lagebericht der Vorgaengerin
+festgelegt (Skill `/mosaic-generation-gap-report`, Schritt 5: hoechstens 16 Laeufe, Mindestaufloesung IV, bis zu 8
+Faktoren, ein Lauf = Zelle mit 2 Seeds). Dieser Entwurf legt darum KEINE Faktoren fest und vergibt keine Kennungen
+(g4-bXX). Er sammelt die geparkten Themen mit Bau- und Datenstand, trennt, was vom g3-Ergebnis abhaengt, und plant
+die Vorarbeiten, die in die Luecken des g3-Fahrplans passen (`PREREG_entity_g3_experiment_plan.md` par.10). Die
+Sammelstelle `PREREG_entity_g3_window.md` par.14 bleibt die Quelle der Vormerkungen; hier steht die Planung dazu.
+Pruefstand: jede Fundstelle ist in dieser Sitzung gelesen; was als HERLEITUNG oder UNGEPRUEFT markiert ist, ist
+keine Messung.
+
+## par.1 Was ohne Faktor in g4 uebernommen wird (bedingt auf g3)
+
+| Punkt | Bedingung | Fundstelle |
+| --- | --- | --- |
+| Chip-Gedaechtnis im Eingang als Standard | Faktor D von Plan T g3 verliert nicht (z > -2) | `PREREG_entity_g3_experiment_plan.md` par.3, Leseregel Faktor D |
+| Eingangsskalierung `--input-rescale-v1` | ohne Bedingung (Einbahnstrasse ab g3) | `PREREG_entity_g3_window.md` par.8 |
+| Rezept-Stufen aus Plan T g3 (Fenstergroesse, Form-Ziel aus der Suche, Weight Decay) | je Faktor TRAEGT | `PREREG_entity_g3_experiment_plan.md` par.6 |
+| Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT | ebd. par.10.2 E3 |
+| Tree Reuse in der Erzeugung | Faktor C von Plan S traegt UND die Pruefung `PREREG_tree_reuse.md` par.5.1 (Durchlaufzeit, Diversitaet, Zielqualitaet) | ebd. E3 |
+| Self-Play mit Netz-Tiling S4 | S1 bis S4 in g3 gebaut und abgenommen | `PREREG_entity_net_tiling.md` par.4i-e (Nutzer 2026-12-10 *"korrekt"*) |
+
+Fuer jede dieser Uebernahmen gilt: sie aendert den Erzeuger oder das Rezept der ganzen Generation und ist damit
+kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
+
+## par.2 Bedingte Kandidaten (nur bei einem bestimmten g3-Ergebnis)
+
+| Kandidat | Ausloeser | Fundstelle |
+| --- | --- | --- |
+| Brier-Minimum-Lehrer als Derivat | Faktor A von Plan T g3 (52.000 gegen 26.000) traegt den Wert nicht | `PREREG_entity_g3_window.md` par.14; teilweise ersetzt durch die Regel des Asts par.15.3 dort |
+| Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt | ebd. par.14, par.10 |
+| Kuerzerer Generationstakt | "Netz in der Schleife stabil"; Messgroesse noch nicht festgelegt (par.7 Nr. 4) | ebd. par.14 |
+| K7 (Abweichung dort, wo Suche und Prior auseinanderliegen; Motor-Umbau) | Ergebnis der Weg-C-Arme in g3 (Spur G) | `PREREG_entity_deviation_excursion_benefit.md` par.7 |
+
+## par.3 Kandidaten fuer Plan T4 (Trainingshebel, Wert-Kopf und Policy-Ziel)
+
+| Nr. | Kandidat | Fundstelle | Bau | Daten | Erwartung (HERLEITUNG) |
+| --- | --- | --- | --- | --- | --- |
+| T1 | lambda je Runde: kleineres lambda in R1/R2 als in R5 | `PREREG_entity_g3_window.md` par.11 B | GEBAUT: `--value-target-lambda-by-round` (`train.py:1772`, fuenf Werte R1..R5) | vorhanden | offline 0,001 bis 0,003 Brier nahe Epoche 2, unter der Arena-Schwelle rund 0,006 (ebd.); im Plan nur sichtbar, wenn der Effekt groesser ausfaellt |
+| T2 | Wertziele der Kindstellungen der Wurzel (`root_child_q`) | ebd. par.14 | Verlust NICHT gebaut | Feld in normalen Drafting-Records: `engine/src/self_play.rs:4163-4188`; gezaehlt 2026-12-11 an `data/probe_g3_ref/selfplay_g3ref-s2-policy_20261211_1550_g10.pkl`: 1.434 von 1.434 Records mit `root_q` tragen es (2.044 Records gesamt) | greift am Auswendiglernen auf Partie-Ebene an (`PREREG_entity_g2_lambda_sweep.md` par.5); UNGEPRUEFT: Rekonstruierbarkeit der Kindzustaende (Zufall beim Kuppelplatten-Zug), Korrelation der Kind-Ziele einer Wurzel |
+| T3 | TD-Bootstrap fuer den Formteil des Hauptkopfs (Ziel = verbuchter Teil plus Verteilung an einer spaeteren Stellung, Muster Zielquelle `d`) | ebd. par.14, par.15.5 Nr. 7 | NICHT gebaut; Horizont und Lehrer offen | vorhanden (Partien) | weniger Rauschen aus dem Partie-Ende, dafuer Netzfehler im Ziel (Praezedenz Horizont 3 schlechter als 2, `PREREG_bootstrap_horizon.md` par.9f); Hauptkopf spielt nur R5 und lehrt die R4-Bloecke |
+| T4 | Policy-Verlust nach Zielsicherheit gewichten | ebd. par.14 (Zielrauschen, Hebel 3) | NICHT gebaut | Sicherheitsmass je Record fehlt; Kandidaten (UNGEPRUEFT): Besuchs-Entropie, Gumbel-Abstand der Finalisten, zweite Suche | Rauschboden: zwei Suchen desselben Netzes 0,76 nats auseinander, Zug verschieden in 26,5 Prozent (n 14.407, `PREREG_entity_g3_window.md` par.13.4) |
+| T5 | weicheres Policy-Ziel (Temperatur) | ebd. par.14 (Hebel 2) | NICHT gebaut (grep `train.py` nach Temperatur des Ziels ohne Treffer, 2026-12-11) | vorhanden | wie T4; T4 und T5 greifen am selben Rauschen an und waeren im Plan ein vermengungsgefaehrdetes Paar |
+
+Nicht in Plan T4, mit Grund:
+- **Beitrag des Attention-Rumpfs** (`PREREG_entity_capacity_probe.md` par.4, Bauform-Vorschlag `PREREG_entity_g3_window.md`
+  par.14): eine Ablation ohne Training, kein Faktor. Ihr Ergebnis kann eine Bauform-Frage fuer g4 ausloesen (Tiefe des
+  Rumpfs), die dann als eigener Ast laeuft, weil eine neue Bauform jeden Warmstart bricht.
+- **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): nicht registriert, Nutzer-Entscheid
+  (STATUS Abschnitt 3); hier nur erinnert.
+
+## par.4 Kandidaten fuer Plan S4 (Such- und Erzeugungsknoepfe auf dem g4-Erzeuger, vor der g4-Erzeugung)
+
+| Nr. | Kandidat | Fundstelle | Bau |
+| --- | --- | --- | --- |
+| S1 | Adaptive Sims: Budget je Partie, Verteilung nach der Abweichung Suche gegen Netz | `PREREG_adaptive_sims.md` (registriert 2026-12-01 "fuer spaetere Generationen") | NICHT gebaut; Engine |
+| S2 | Abbau der Huelle ueber die Generationen (`envelope_search_c` 1,0 -> 0,5 -> 0), je Generation ein Arm "ohne Huelle" als Fortschrittsmass | `tools/chains/entity_path_to_2000_report.md` Abschnitt 5a, Stufe 3 (Vorschlag, NICHT registriert) | Spec-Feld vorhanden (`net_mcts.rs:1149`), kein Bau |
+| S3 | Entrauschte Policy-Ziele in der Erzeugung (mehrere Suchen je Stellung mitteln, ggf. nur R2-R4) | `PREREG_entity_g3_window.md` par.14 (Hebel 2) | NICHT gebaut; Engine, kostet Erzeugungszeit |
+| S4 | Korrektur Rest-Versatz Seite B | par.2 (bedingt) | NICHT gebaut; Spec-Feld |
+| S5 | Ast W / Tree Reuse in der Erzeugung | g3 Spur E und par.1 | je nach g3-Ergebnis |
+
+Die Lesart-Faktoren aus Plan S g3 (M4, Einpass, Profil) werden in g4 nicht neu gemessen, sondern nach par.1
+uebernommen.
+
+## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
+
+- **Plan T4: 2^(4-1), 8 Laeufe zu je 2 Seeds, Aufloesung IV**, mit T1 bis T4 als Kandidaten. Gruende: T1 ist gebaut
+  und kostet nichts; T2 und T3 sind die zwei Ideen gegen das Auswendiglernen des Werts, die nicht schon in g2 oder g3
+  gelaufen sind; T4 statt T5, weil beide am selben Rauschen angreifen und T4 die Stellungen nicht verschiebt. Mit
+  T5 als fuenftem Faktor waeren es 16 Laeufe (Aufloesung V), also doppelte Kosten (g3: rund 55 bis 65 GPU-Stunden
+  fuer 8 Laeufe, `PREREG_entity_g3_experiment_plan.md` par.10.5).
+- **Plan S4: 2^(4-1) auf dem g4-Erzeuger** mit S1 bis S3 und einem vierten Knopf nach dem g3-Ergebnis (S4 oder S5).
+  S1 und S3 sind Engine-Bauten.
+- **Sichtbarkeit:** Haupteffekt sichtbar ab rund 0,9 Punkten (Plan T g3, par.3 dort); die belegten Hebel der Linie
+  liegen bei 1,3 bis 1,6 Punkten. T1 liegt offline unter der Arena-Schwelle und waere auch bei Erfolg moeglicherweise
+  nicht nachweisbar (Pflichtvermerk nach Skill-Schritt 4).
+
+## par.6 Vorarbeiten in den Luecken des g3-Fahrplans
+
+Bezug sind die Phasen und Spuren von `PREREG_entity_g3_experiment_plan.md` par.10.3 und par.10.7. Engine-Code fuer g4
+muss zum EINEN Wheel-Bau nach der g3-Erzeugung fertig sein (ebd. par.10.1 Nr. 2), sonst braucht es vor der
+g4-Erzeugung einen zweiten Bau mit Anker-Invarianz. Record-Felder, die ein g4-Faktor braucht, muessen VOR der
+g4-Erzeugung im Wheel sein (Projektlehre: ein spaeter gebautes Feld fehlt der ganzen Generation).
+
+| Vorarbeit | Last | g3-Phase | Nutzniesser |
+| --- | --- | --- | --- |
+| Lernbarer Anteil des Zielrauschens: zwei Suchen je Stellung mitteln, Prior gegen den Mittelwert stellen | CPU, Sonde | Spur D (CPU-Luecke) | entscheidet, ob T4 / S3 ueberhaupt Hebel haben (ersetzt die ungepruefte Halbierung aus par.13.4 des g3-Fensters) |
+| Attention-Ablation an g2-b87s1/s2 (Rumpf aus, Flach-Zweig aus) | GPU kurz, kein Training | Phase 1 (GPU frei) | Bauform-Frage g4 |
+| Kind-Ziele pruefen: Rekonstruierbarkeit der Kindzustaende, Korrelation der Kind-Ziele einer Wurzel | Dateiarbeit | Phase 1 | T2 |
+| Sicherheitsmass je Record festlegen; falls ein neues Record-Feld noetig ist, in den Wheel-Bau | Code | Phase 1-2 | T4 |
+| Python-Bau der Verluste T2, T3, T4 (und T5, falls gewaehlt) | Code | Phase 1-4 | Plan T4 |
+| Engine-Bau S1 (adaptive Sims), S3 (Mehrfachsuche), S4 (Spec-Feld Seite B) | Code, Kompilat im Wheel-Bau | Phase 1-2 schreiben | Plan S4 |
+| Profil von T1 festlegen (R1/R2-Werte) aus der Nachrechnung | Dateiarbeit | jederzeit | T1 |
+
+## par.7 Offene Nutzer-Entscheide
+
+1. Faktorzahl von Plan T4: 4 Faktoren / 8 Laeufe (Vorschlag) oder 5 bis 8 Faktoren / 16 Laeufe.
+2. Auswahl der Faktoren aus T1 bis T5 (Vorschlag par.5) und ob Plan S4 so gebaut wird.
+3. Welche Vorarbeiten aus par.6 in den g3-Fahrplan aufgenommen werden (sie laufen nur in Luecken und verschieben
+   keine g3-Phase; Engine-Code nur, wenn er zum Wheel-Bau fertig sein kann).
+4. Messgroesse fuer "Netz in der Schleife stabil" (Ausloeser des kuerzeren Takts).
+5. Ob der Huellen-Abbau (S2) als Ast registriert wird; bisher nur Vorschlag.

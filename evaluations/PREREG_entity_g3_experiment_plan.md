@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: nichts gelaufen ausser den Fit-Partien von g2-b87 (par.9: beide Seeds Zwei-Pass-Fit, Faktoren R2-R5 nahe 1); Plan T 2^(4-1) mal 2 Seeds: Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay (par.3); Plan S 2^(4-1) auf g2-b87: Blattwert M4, Einpass, Tree Reuse, Huellenprofil (par.5); offen par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: nichts gelaufen ausser den Fit-Partien von g2-b87 (par.9: beide Seeds Zwei-Pass-Fit, Faktoren R2-R5 nahe 1); Plan T 2^(4-1) mal 2 Seeds: Fenster, Form-Ziel aus der Suche, Chip-Gedaechtnis, Weight Decay (par.3); Plan S 2^(4-1) auf g2-b87: Blattwert M4, Einpass, Tree Reuse, Huellenprofil (par.5); Fahrplan par.10, Variante a (Erzeuger eingefroren, Plan S nach der Erzeugung); E1-E9 entschieden, Start auf Wort des Nutzers; Inventur aller g3-Punkte par.10.7. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -357,7 +357,7 @@ das Bootstrap-Intervall des Fit-Werkzeugs (95 Prozent, Partie als Block; welches
 liefert, ist vor dem Lauf zu pruefen). Ausgenommen bleibt die Gruppe der Verlustgewichte (`train.py:3273`, Bestand). Mitentschieden als Teil des Umbaus (im Vorschlag genannt):
 Plan S laeuft auf g2-b87 vor der Erzeugung, die Arenen von Plan T laufen ungestaucht.
 
-## par.9 Reihenfolge (PLAN)
+## par.9 Reihenfolge (PLAN; ab Nr. 2 ersetzt durch den Fahrplan par.10)
 
 1. Fit-Partien von g2-b87, Seeds 1 und 2, in Arena-Einstellung mit zwei Paessen und mit Einpass; daraus
    Stauchung je Runde fuer beide Einstellungen und der Achsenabschnitt je Runde (der Versatz ist an g2-b87 noch
@@ -419,3 +419,186 @@ Plan S laeuft auf g2-b87 vor der Erzeugung, die Arenen von Plan T laufen ungesta
 **Mitzulesen bei allen Wert-Lesepunkten von g3:** traegt die Stauchung, stammen alle g3-Partien aus gestauchter
 Suche. Suchwert im Ziel (`root_q`, lambda 0,3) und Policy-Ziel sind dann anders skaliert als in g2; ein Vergleich
 der g3-Briers mit g2-Zahlen ist kein Vergleich gleicher Ziele (HERLEITUNG).
+
+## par.10 Fahrplan g3 (PLAN 2026-12-11, ersetzt die Reihenfolge von par.9 Nr. 2 bis 6)
+
+Nutzer 2026-12-11: *"mach mir einen fahrplan den du mehr oder weniger selbststaendig abfahren kannst für g3. ich
+denk die äste sind registriert, die versuchsplanung auch. jetzt liegt es an dir die reihenfolge zu optimieren"*.
+Inhalte von par.3 bis par.9 bleiben unveraendert; geaendert sind nur Reihenfolge, Maschinenzuordnung und die Halte.
+Alle Dauern sind HERLEITUNG aus den Messungen in par.7, par.9 und Fenster par.13.4 (Hauptmaschine); die zweite
+Maschine ist fuer g3 ungemessen.
+
+### par.10.1 Was die Reihenfolge bestimmt (je mit Pruefstelle)
+
+1. **Plan S legt die Lesart des g3-Erzeugers NICHT mehr fest** (Variante a, par.10.2 E3): die Haelfte g2-b87s2
+   wird auf der zweiten Maschine schon mit der Bestands-Lesart erzeugt (E2), g2-b87s1 folgt in derselben Einstellung.
+   Damit blockiert Plan S die Erzeugung nicht; er muss nur vor der ersten Plan-T-Arena fertig sein (E5) und speist
+   Abschluss-Arena und g4-Erzeuger. Das weicht von par.5 ("Wozu vor der Erzeugung") und par.9 Nr. 2 bis 4 ab.
+2. **Plan S braucht keinen Wheel-Bau:** `tree_reuse`, `envelope_profile` und `single_pass_other_val` sind
+   Spec-Felder je Seite (`engine/src/net_mcts.rs:2335`, `:2357`, `:1374-1377`), M4 ist ein Export-Schalter
+   (`export_onnx.py:19-23`); S2 ist mit dem Merge `e1008d37` im installierten Wheel (Spec-Feld `tiling_search_sims`,
+   `PREREG_entity_net_tiling.md` par.4i-e). Das Wheel bleibt bis zum Ende der Erzeugung auf BEIDEN Maschinen
+   unveraendert (Reproduktion drueben). Danach EIN Wheel-Bau mit allen bis dahin geschriebenen Engine-Aesten
+   (par.10.7), Pflicht: Anker-Invarianz (`/mosaic-anchor-invariance`) UND Zugvergleich der Entity-Linie (die
+   Referenzproben der g3-Klassen auf dem neuen Wheel bytegleich, `tools/probes/generator_repro_probe.py`, alle neuen
+   Knoepfe aus). Beides gruen: alle folgenden Arenen (Plan S, Plan T, Aeste) laufen auf dem neuen Wheel. Rot: Halt.
+3. **Teilmenge 26.000 zuerst:** jede Klasse erzeugt zuerst ihre erste Haelfte (Chunk-Seeds ab Basis), die zweite
+   Haelfte wird per Chunk-Seed fortgesetzt (`--games` Rest, `--seed` Basis plus fertige Chunks). Die Teilmenge ist
+   damit "erste Haelfte jeder Klasse", per Seed definiert und VOR der Erzeugung festgelegt, nicht per Auswahl.
+   Folge: die vier Zellen mit 26.000 Partien (8 Trainings) laufen auf der GPU, waehrend die zweite Haelfte erzeugt
+   wird.
+4. **GPU und EIN CPU-Auftrag parallel** (`CLAUDE.md`, "Messungen laufen EXKLUSIV", Praezisierung 2026-08-31):
+   Training, Bloecke und Dumps auf der GPU; Erzeugung, Arena oder Cache-Bau auf der CPU. Plan T laeuft als
+   Pipeline: die GPU trainiert Zelle k+1, die CPU spielt die Arenen von Zelle k.
+5. **Nach der Erzeugung ist die GPU der Engpass** (HERLEITUNG aus par.7: 16 Trainings rund 55 bis 75 GPU-Stunden, je nach E1,
+   gegen rund 20 Stunden Arenen). Jede Ersparnis am Training verkuerzt den kritischen Pfad direkt (E1).
+
+### par.10.2 Vorab-Entscheide des Nutzers (ohne sie haelt der Fahrplan an der genannten Stelle)
+
+| Nr. | Frage | Vorschlag des Koordinators | haelt an |
+| --- | --- | --- | --- |
+| E1 | Epochenzahl der Plan-T-Trainings | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): 4 statt 8, `lr_t_max` 12 wie bisher (Rezept `models/entity_g2_b25.recipe.json`): Epoche 2 bleibt bitgleich, nur die Lesepunkte "Epoche des Brier-Minimums" und "Luecke Val minus Train" (par.6) enden bei Epoche 4. Ersparnis rund 9 bis 13 GPU-Stunden (HERLEITUNG aus 2.608-4.070 s je 8 Epochen bei 26.000, doppelt bei 52.000) | Phase 4 |
+| E2 | Zweitmaschine | ENTSCHIEDEN 2026-12-11 (Nutzer: *"ok. aber denk halt dran dass s2 spiele bereits erzeugt werden auf der zweitmaschine"*): die Haelfte g2-b87s2 laeuft drueben bereits mit der Bestands-Lesart (Rezept `s2-*`, `_moments_leafeu`, Spec g2-b90s2, Einpass) und wird nicht unterbrochen; danach g1-b58 und Tessa, danach die Haelfte der Plan-T-Arenen. Folge fuer E3 und par.10.1 Nr. 1: Plan S kann die Lesart der s2-Haelfte nicht mehr aendern (offen, E3) | Phase 0.5 |
+| E3 | Uebernahme von Plan S in den Erzeuger | ENTSCHIEDEN 2026-12-11, Variante a (Nutzer: *"Ja, Variante a"*): g2-b87s1 wird in derselben Einstellung erzeugt wie die laufende s2-Haelfte (`_moments_leafeu`, Spec g2-b90sN, Einpass, ohne Reuse, Profil v23); der Erzeuger ist damit eingefroren. Was in Plan S TRAEGT, geht in die Spec der Abschluss-Arena (par.6) und in den Erzeuger von g4. VERLIERT Faktor B (Einpass), sind beide Haelften schon damit erzeugt: Befund an den Nutzer, am g3-Korpus nichts mehr zu aendern | - |
+| E4 | Val-Satz (Fenster par.13.3 Nr. 2) | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): 50 Dateien je Erzeuger-Seed aus der Teilmenge 26.000, per festem Seed gezogen; Tessa-Val-Satz als externer Vergleich fuer Netze ohne Chip-Eingang | Phase 3 |
+| E5 | Paesse der Plan-T-Arenen (par.3, "Arena je Lauf") | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): Einpass auf beiden Seiten, sofern Faktor B in Plan S nicht VERLIERT: die Erzeugung spielt Einpass, und er ist rund 37 Prozent billiger (par.9) | Phase 4 |
+| E6 | Anteil g1-b58 gegen den Erzeuger (Fenster par.13.3 Nr. 6) | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): Leseregel steht; Koordinator wendet sie selbst an. Faellt die Sonde gruen aus: 2.000 der 4.000 Weg-C-Partien von g1-b58 gegen den Erzeuger, sonst alle 4.000 im Selbstspiel. Der Ausflugsteil von g1-b58 ist ohnehin Selbstspiel (`--opponent-model` schliesst Ausflug aus, `engine/src/self_play.rs:10479` laut Fenster par.13.2) | Phase 0.5 |
+
+### par.10.3 Phasen (Fassung Variante a, 2026-12-11)
+
+**Maschinen (Ausgleich der Erzeugung, HERLEITUNG aus 3,13 s je Partie g2-b87, 3,3 s g1-b58, 4,3 bis 5,5 s Tessa):**
+Hauptmaschine g2-b87s1 20.000 plus g1-b58 8.000 (rund 25 Stunden); zweite Maschine g2-b87s2 20.000 (laeuft) plus
+Tessa 4.000 (rund 17 plus 5 bis 6 Stunden, dort ungemessen). Abweichung von E2 (dort g1-b58 drueben): g1-b58 kommt
+auf die Hauptmaschine, weil die zweite Maschine mit s2 schon die groessere Restlast traegt.
+
+**Phase 0, Vorbereitung (Hauptmaschine, rund 2 Stunden, CPU-Laeufe nacheinander):**
+1. Rezept `models/entity_g3_generation.recipe.json` um die Klassen g1-b58 (Ausflug 4.000, Weg C 4.000) und Tessa
+   (Ausflug 4.000) ergaenzen, Seed-Bereiche vor der Vergabe greppen; Referenzproben der Tessa-Klasse fuer drueben
+   und Probe-Chunks aller neuen Klassen mit Zaehlung der Pflicht-Felder (Fenster par.13.1).
+2. Sonde g1-b58 gegen den Erzeuger (Fenster par.13.3 Nr. 6): erst die zwei Code-Pruefungen dort, dann 200 plus
+   200 Partien, Lesung nach der registrierten Regel, Anteil nach E6.
+3. Teilmenge 26.000 per Seed festlegen (par.10.1 Nr. 3) und in die Prereg schreiben, BEVOR s1 startet. Bei s2
+   ist die erste Haelfte jeder Klasse ebenfalls per Chunk-Seed definiert (die Erzeugung drueben laeuft klassenweise,
+   ihre Teilmenge ist darum erst mit der letzten s2-Klasse komplett).
+4. Offener Rest des Skill-Schritts 1b: (b) Divergenz je Sims-Stufe aus den vorhandenen Records.
+5. Commit, daily-Snapshot mit restic-Beleg. **HALT H0:** Freigabe der zweiten Maschine fuer Tessa im Anschluss an s2
+   (Auftrag nachgezogen).
+
+**Phase 1, Erzeugung (Hauptmaschine rund 25 Stunden):** erste Haelfte von s1 (alle Klassen) und g1-b58, dann die
+zweiten Haelften. Daneben auf der Hauptmaschine, ohne zweiten CPU-Dauerlauf:
+1. Lastsonde vor allem anderen (Infrastruktur, BENANNTER Nutzniesser: Cache-Bau neben der Erzeugung, 2 x 7.061 s
+   einkernig je Fenstergroesse laut par.7): eine Referenzprobe einer s1-Klasse (10 Partien) unter Cache-Bau-Last
+   wiederholen und mit `tools/probes/generator_repro_probe.py` gegen die Referenz vergleichen. Identisch ->
+   Cache-Bau neben der Erzeugung erlaubt (Laufzeit GEBREMST markiert); sonst warten die Caches.
+2. Plan-S-Bausteine ohne Dauerlast: Export `_leafp` fuer g2-b87s1/s2; Huellenprofil je Traeger (Werkzeug neu:
+   Spearman Blattwert gegen Endmarge je Runde aus den Fit-Dumps
+   `evaluations/artifacts/leaf_value_round_scale_dump_eval_g2-b87sN_fit2pass.json` bzw. deren Quellen, Formel
+   `engine/src/envelope.rs:31-39`); Specs S2 bis S8 je Seed, Kennungen ab g2-b94, Arena-Tags ab t20 (vorher greppen).
+   Der Tree-Reuse-Smoke (10 Partien) laeuft erst nach der Erzeugung, als erster Schritt von Phase 2.
+3. Python-Bau nach par.10.4; Netz-Audit vor dem ersten g3-Training (Skill `/mosaic-generation-turnover`, Schritt 8),
+   soweit ohne CPU-Dauerlast.
+4. Sobald die Teilmenge 26.000 auf beiden Maschinen fertig ist: Val-Satz nach E4, Caches 26.000 (mit und ohne
+   Chip-Werte, Cache-Feld von Faktor C in beiden), dann Start der GPU-Pipeline (Phase 3).
+
+**Phase 2, Plan S (nach der Erzeugung, je Maschine ein Seed: Hauptmaschine Seed 1, zweite Maschine Seed 2, je 7
+Arenen, rund 4,5 Stunden, par.7):** vorher der Tree-Reuse-Smoke. Laeuft, waehrend die GPU die Teilmenge 26.000
+trainiert; daneben auf der Hauptmaschine die Caches 52.000 (GEBREMST markiert, `CLAUDE.md` Stand 2026-12-05: Nebenlast
+veraendert Entity-Arenen nicht). Auswertung nach par.6, Registrierung, Kopf, Index, dann E5. **HALT H1:** Faktor B
+VERLIERT (z <= -2) -> Befund an den Nutzer (E3).
+
+**Phase 3, Plan T Teilmenge 26.000 (g3-b01, b03, b05, b07, je s1 und s2):** acht Trainings nacheinander auf der GPU
+(Rumpf, A1, Stufe 1, Stufe 2 der Bloecke), Start in Phase 1. Arenen erst nach Plan S, je Maschine ein
+Trainings-Seed (Hauptmaschine s1, zweite Maschine s2: Maschine und Seed fallen zusammen, kein Faktor wird vermengt).
+Rund 8 x 2,3 bis 3,1 GPU-Stunden.
+
+**Phase 4, Plan T Fenster 52.000 (g3-b02, b04, b06, b08, je s1 und s2):** acht Trainings (rund doppelte Dauer),
+Arenen in der Pipeline wie Phase 3.
+
+**Phase 5, Abschluss:** Lesung nach par.6 (Haupteffekte, Wert-Lesepunkte, sechs Standard-Kennzahlen, je Runde),
+Registrierung mit Rueckwaerts-Pruefung; Stauchung der besten Zelle neu fitten (par.9-Verfahren, 4 x 300 Partien);
+Abschluss-Arena beste Zelle mit bester Plan-S-Spec gegen `tessa_live`; Lagebericht g3
+(`/mosaic-generation-gap-report`). **HALT H3:** Promotion, Bezug und Gegner des Asts Fenster par.15, Freigabe der
+Engine-Aeste (Wheel-Bau, Anker-Invarianz `/mosaic-anchor-invariance`, dann S2 gegen S0, Ast W).
+
+### par.10.7 Inventur aller fuer g3 notierten Punkte und ihre Einplanung (Nachtrag 2026-12-11)
+
+Nutzer 2026-12-11, zur ersten Fassung dieses Fahrplans: *"das ist aber nicht alles was wir für g3 aufgeschrieben
+haben"*. Gesammelt aus `PREREG_entity_g3_window.md` par.2 bis par.15 und per grep nach g3-Zuweisungen in allen
+`PREREG_*.md` (2026-12-11). Spalte "Wann" verweist auf die Phasen par.10.3 und die Spuren unten.
+
+| Punkt | Fundstelle | Stand | Wann |
+| --- | --- | --- | --- |
+| Plan T, Plan S, Fenster, Erzeuger | par.3, par.5, Fenster par.13 | Fahrplan oben | Phase 0-5 |
+| Pflicht-Felder K8, Weg C, Ausflug, Momente, Chips | Fenster par.2 Nr. 3/5, par.6, par.7 | gebaut, an s1 gezaehlt | Phase 0 (neue Klassen zaehlen) |
+| Eingangsskalierung `--input-rescale-v1` in jedem g3-Training, fest im Rezept; pruefen, ob die Ketten es durchreichen | Fenster par.8 | Standard ab g3, Pruefung offen | Phase 1 (Rezepte Plan T) |
+| Chip-Gedaechtnis (Wiederholung g2-b14) | Fenster par.8, par.3 Faktor D | = Faktor D von Plan T | Phase 3-4 |
+| Versatz des Blattwerts nachmessen am g3-Netz | Fenster par.10 | = Wert-Lesepunkt par.6 | Phase 3-4 |
+| Ast par.15 (g3-b09 bis b11, parametrischer Hauptkopf, Lehrerstufe, `d`-Bloecke) | Fenster par.15 | registriert, offen par.15.5 | Spur G |
+| Ast N Netz-Tiling: S2 gegen S0 (Lauf), S3, SR5 (gefuehrte Suche), ST (Bau und Lauf), S4 (Bau und Abnahme; Self-Play mit S4 erst g4) | Fenster par.3, `PREREG_entity_net_tiling.md` par.4i-c/-d/-e | S2 im Wheel, Rest ungebaut; Ziel "komplett in g3" | Spur E |
+| Ast W (Zusatzwelten bei knappen Zuegen, Arme W1, W2) | Fenster par.3, `PREREG_entity_search_knobs.md` par.4b | ungebaut | Spur E |
+| Ast U Tree Reuse | Fenster par.3 | = Faktor C von Plan S; Reuse in der Erzeugung g4 (E3) | Phase 2 |
+| 2x2 Ast W mal Ast U | Fenster par.5 Nr. 4 | gueltig, ausserhalb der Plaene | Spur E, nach W |
+| Paket-Arm und Additivitaet fuer Aeste ausserhalb der Plaene | Fenster par.5 Nr. 1-3 | Pflicht-Lesepunkt, sobald zwei Aeste angenommen sind | Phase 5 |
+| Weg C und Ausflug: Arme g2-b02 bis b05 neu zuschneiden (K2 ueber die Record-Felder, R1/R2 bauen, K7 Motor-Umbau) | `PREREG_entity_deviation_excursion_benefit.md` par.7, par.8 | nach g3 verschoben, keine Leseregel | Spur G (Zuschnitt Phase 1, Training nach Plan T) |
+| K8b (Ausgang an den Abweichungen; Ausspiel-Einstieg ab gespeicherter Stellung) | `PREREG_entity_value_metric_validation.md` par.6, `PREREG_entity_shared_base_towers.md` (Befristung "bis K8b in g3") | ungebaut; Records liefert die g3-Erzeugung | Spur E (Bau), danach Zusatzgroesse der Plan-T-Arenen |
+| R3-Versatz ueber dem eigenen Ziel, Ursachensuche | Fenster par.2 Nr. 1 | Messregel vor dem Lauf zu registrieren | Spur D |
+| Gleichzeitige Brett-Aufrufe der Arena (Ursache) | Fenster par.2 Nr. 4, `PREREG_arena_concurrent_board_calls.md` | fruehestens g3 | Spur D |
+| NICHT zugesagt, nur Erinnerung: Hilfskoepfe am gemeinsamen Netz | `PREREG_entity_aux_heads.md` par.7 | nicht registriert, Nutzer-Entscheid (STATUS 3) | - |
+| NICHT zugesagt: weiches Ziel plus parametrischer Kopf auf der Tuerme-Grundform | `PREREG_entity_shared_base_towers.md` (FUER g3 VORGEMERKT) | Tuerme zurueckgestellt; ob par.15 ihn ersetzt, ist Nutzer-Entscheid | - |
+
+**Spur E, Engine- und Such-Aeste (CPU):** Code in Phase 1 bis 2 schreiben (Subagenten, Worktree nach `CLAUDE.md`
+"Worktrees & git-crypt"), kompiliert wird erst beim einen Wheel-Bau nach der Erzeugung (par.10.1 Nr. 2). Gespielt
+wird in den CPU-Luecken von Phase 3 und 4: die GPU braucht dort rund 55 bis 65 Stunden, Plan S und die
+Plan-T-Arenen belegen die CPU beider Maschinen nur rund 30 Stunden (HERLEITUNG aus par.7). Reihenfolge nach Kosten
+und Abhaengigkeit: (1) S2 gegen S0 (gebaut, braucht nur ein Netz mit Zell-Policy, g2-b16); (2) Ast W; (3) W mal U;
+(4) SR5, ST, S3; S4 als Bau mit Abnahme. Basisnetz der Such-Aeste: VORSCHLAG E7.
+
+**Spur G, Trainings-Aeste (GPU):** par.15 und Weg C / Ausflug brauchen Trainings und verlaengern den GPU-Pfad
+(par.15: sechs Trainings in drei Stufen, rund 15 bis 20 GPU-Stunden, HERLEITUNG aus den Blockzeiten par.7). Bezug
+beider ist ein g3-Netz; ohne E7 und E8 laufen sie nach Plan T.
+
+**Spur D, Diagnosen (wenig Last):** Messregel R3-Versatz registrieren und auf dem ersten g3-Netz lesen; Brett-Aufrufe
+als Infrastruktur (BENANNTER Nutzniesser: die rund 40 Plan-T- und Plan-S-Arenen, falls parallele Brett-Aufrufe
+wieder schneller werden), in einer CPU-Luecke.
+
+**Zusaetzliche Vorab-Entscheide:**
+
+| Nr. | Frage | Vorschlag des Koordinators |
+| --- | --- | --- |
+| E7 | Basisnetz und Bezug fuer Such-Aeste (W, W mal U, S2 ff.) und fuer par.15 | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): g3-b01sN (Teilmenge, alle Faktoren aus): als erstes fertig, der Ast kann frueh laufen; der Bezug par.15.4 ist dann g3-b01 mit seinen Bloecken. Gegenvorschlag: beste Zelle von Plan T, dann alles nach Phase 5 |
+| E8 | GPU der zweiten Maschine | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): Spur G drueben trainieren (par.15 je beide Seeds drueben, damit Maschine nur zwischen Aesten wechselt, nicht innerhalb eines Paars); vorher eine Trainings-Laufzeit drueben messen |
+| E9 | Weg C / Ausflug in g3 | ENTSCHIEDEN 2026-12-11 wie vorgeschlagen (Nutzer: *"trag es ein wie vorgeschlagen. gestartet wird erst auf mein wort"*): Zuschnitt in Phase 1 (Fragen neu auf die g3-Records, ob die g1-b58-Partien ohne Weg C als Vergleichsklasse taugen), Lauf in Spur G; K7 nur nach dem dortigen Ergebnis |
+
+### par.10.4 Code-Arbeit in den Messfenstern (nur schreiben, nicht kompilieren)
+
+Python ohne Dauerlast, in Phase 1 bis 3, je mit kleinem Test erst ausserhalb einer Arena:
+- Faktor C: Cache-Feld `root_margin_mean` / `root_margin_sq_mean` im Korpus-Leser und Verlust gegen die Glocke,
+  mu 0,3 (Fenster par.6, "Offen fuer den Arm selbst").
+- Faktor E: Rezept-Knopf Weight Decay 1e-4 entkoppelt (AdamW) im Rumpf-Training (Bestand Adam, `train.py:3292`).
+- Kette der Blockform g2-b87 wiederherstellen: `tools/chains/entity_g2_b87.ps1` ist beim Generationswechsel geloescht
+  worden (Commit `3e87761b`), par.3 verweist noch darauf; Neufassung als g3-Kette mit Rezept je Zelle.
+- Teilmengen- und Val-Liste nach par.10.1 Nr. 3 und E4.
+Engine-Code (Ast N, Ast W, par.15 nativ) nur als Entwurf, Kompilat erst nach H3.
+
+### par.10.5 Zeitachse (HERLEITUNG, Hauptmaschine gemessen, zweite Maschine ungemessen)
+
+| Abschnitt | Dauer | Engpass |
+| --- | --- | --- |
+| Phase 0 | rund 2 Stunden | CPU Hauptmaschine |
+| Phase 1 | rund 25 Stunden Hauptmaschine; Teilmenge 26.000 komplett, sobald drueben s2 und die erste Tessa-Haelfte fertig sind (rund 20 Stunden ab s2-Start, dort ungemessen) | CPU beider Maschinen |
+| Phase 2 | rund 4,5 Stunden je Maschine, parallel zu Phase 3 | CPU |
+| Phase 3 und 4 | rund 55 bis 65 GPU-Stunden mit E1 (ohne E1 rund 65 bis 75), ab der Teilmenge | GPU |
+| Phase 5 | rund 4 Stunden | CPU |
+
+Kritischer Pfad rund 3,5 Tage gegen rund 6 Tage in der Reihenfolge von par.9; er laeuft ueber die GPU, Plan S liegt
+nicht mehr darauf. Ohne Spur G; mit Spur G auf der Hauptmaschine kommen rund 15 bis 20 GPU-Stunden dazu, mit E8 laufen sie parallel. Spur E und D fuellen CPU-Luecken und verlaengern den Pfad nicht. Gewinne: s1 ohne Warten auf Plan S, Training der Teilmenge parallel zur Erzeugung, Plan S und
+Arenen auf zwei Maschinen, E1.
+
+### par.10.6 Halte und Selbststaendigkeit
+
+**START NUR AUF AUSDRUECKLICHES WORT DES NUTZERS** (2026-12-11: *"gestartet wird erst auf mein wort"*). Alle Vorab-Entscheide E1 bis E9 sind getroffen; vor dem Wort laeuft nichts, auch nicht Phase 0.
+
+Halte H0, H1, H3 (H2 entfaellt mit Variante a). Selbststaendig ohne Rueckfrage: alles innerhalb einer Phase nach den registrierten Leseregeln, Registrierung von
+Ergebnissen (Kopf und Index im selben Zug), Commits nach jeder Phase. Halt mit Rueckfrage: die Halte oben, jede
+Freigabe der zweiten Maschine, jede ROT-Reproduktion oder Abweichung in den Pflicht-Feldern, jede Leseregel, die
+"Nutzer-Entscheid" vorsieht (Faktor D bei z <= -2, uneinige Seeds), jedes Loeschen, jeder Push.

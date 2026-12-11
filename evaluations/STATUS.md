@@ -26,7 +26,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 - Offen: (b) Divergenz je Sims-Stufe; Sonde g1-b58 gegen den Erzeuger (Nutzer: "sonde zuerst"); Klassen fuer
   g1-b58 und Tessa im g3-Rezept.
 
-**Zweite Maschine:** Auftrag `tools/chains/entity_g3_generation_remote.md` fertig, Start auf Freigabe des Nutzers:
+**Zweite Maschine:** erzeugt laut Nutzer (2026-12-11) bereits nach Auftrag `tools/chains/entity_g3_generation_remote.md`:
 Haelfte von g2-b87s2 (20.000 Partien, Klassen `s2-*` in `models/entity_g3_generation.recipe.json`), Wheel drueben
 selbst bauen, Reproduktion gegen `data/probe_g3_ref/`.
 
@@ -36,8 +36,7 @@ verteilt; gemessen nur an g2-b87s1.
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
 **Erzeuger:** `g2-b87s1` und `g2-b87s2` je zur Haelfte, mit eigener Stauchung (Specs `models/g2-b90s1.spec.json` /
-`g2-b90s2.spec.json`, Fit nach `PREREG_entity_g3_experiment_plan.md` par.9: Zwei-Pass-Fit in beiden Seeds). Nicht
-eingefroren (Nutzer 2026-12-11).
+`g2-b90s2.spec.json`, Fit nach `PREREG_entity_g3_experiment_plan.md` par.9: Zwei-Pass-Fit in beiden Seeds). EINGEFROREN in der Bestands-Einstellung (Variante a, Nutzer 2026-12-11; Fahrplan par.10.2 E3).
 
 **Fenster** (`PREREG_entity_g3_window.md` par.13, Entwurf): 52.000 Partien, alle mit voller Suche und Policy-Ziel;
 g2-b87 40.000 (Wuerfel 4.000, normal 8.000, Ausflug 14.000, Weg C 14.000), g1-b58 8.000, Tessa 4.000. Die
@@ -45,7 +44,7 @@ Teilmenge zu 26.000 halbiert jede Zelle (Faktor A von Plan T).
 
 **Versuchsplan** (`PREREG_entity_g3_experiment_plan.md`): Plan T 2^(4-1) mal 2 Seeds (Fenster, Form-Ziel aus der
 Suche, Chip-Gedaechtnis, Weight Decay; g3-b01 bis g3-b08) und Plan S 2^(4-1) auf g2-b87 vor der Erzeugung (Blattwert
-M4, Einpass, Tree Reuse, Huellenprofil). Naechster Schritt dort par.9 Nr. 2 (Smoke Tree Reuse, Huellenprofil). Ast
+M4, Einpass, Tree Reuse, Huellenprofil). Reihenfolge, Maschinen und Halte: Fahrplan par.10 dort (Variante a: Erzeuger eingefroren, s2 laeuft drueben, Plan S nach der Erzeugung; E1-E9 entschieden, Start erst auf Wort des Nutzers; Inventur aller g3-Punkte und Spuren E/G/D in par.10.7). Ast
 g3-b09 bis g3-b11 (parametrischer Hauptkopf, bedingte Lehrerstufe, Bloecke `d`) in `PREREG_entity_g3_window.md` par.15.
 
 **Versatz des Blattwerts:** Ursache ist der zweite Vorwaertspass (`PREREG_entity_leaf_value_calibration.md` par.8):
@@ -68,7 +67,7 @@ gestauchte Erzeuger), Arena-Tag t20. Vor jeder Vergabe greppen.
   als externer Vergleich), Verteilung auf die Maschinen (Vorschlag s1 hier, s2 drueben), Namen und Seed-Bereiche,
   Tessa-Anteil, ob ein Anteil g1-b58 gegen den Erzeuger kommt (nach der Sonde). Vom Nutzer als "an sich durch"
   bezeichnet (2026-12-11); die Werte sind noch nicht als entschieden eingetragen.
-- Versuchsplan g3: fuenf Punkte in `PREREG_entity_g3_experiment_plan.md` par.8; Ast par.15.5 (Arena-Gegner, Bau des
+- Versuchsplan g3: par.8 und die Vorab-Entscheide E1-E9 des Fahrplans sind entschieden (`PREREG_entity_g3_experiment_plan.md` par.10.2, par.10.7); Start von Phase 0 auf Wort des Nutzers; Ast par.15.5 (Arena-Gegner, Bau des
   Kopfs, Export, Lehrer der `d`-Bloecke, mu, Regel).
 - Aus g2: Promotion der Entity-Linie (zurueckgestellt, *"machen wir noch nicht"*), Rolle von g2-b87 fuer Ketten und
   Arena-Referenz, ob die Arena-Regel einen Seed-Anteil bekommt (`PREREG_arena_seed_variance.md`), ob die Stauchung
@@ -91,9 +90,9 @@ zurueckgestellt.
 
 ## 5. PREREG-BESTAND (Stand 2026-12-11)
 
-**17 OFFEN** (Ziel rund 7, aus den Statuskoepfen gezaehlt): `adaptive_sims`, `arena_concurrent_board_calls`,
+**18 OFFEN** (Ziel rund 7, aus den Statuskoepfen gezaehlt; neu 2026-12-11 der Entwurf `entity_g4_experiment_plan`): `adaptive_sims`, `arena_concurrent_board_calls`,
 `arena_seed_variance`, `entity_aux_heads`, `entity_deviation_excursion_benefit`, `entity_dice_opening_class`,
-`entity_g2_carrier_mask_arena`, `entity_g2_dose_curve`, `entity_g2_window`, `entity_g3_experiment_plan`,
+`entity_g2_carrier_mask_arena`, `entity_g2_dose_curve`, `entity_g2_window`, `entity_g3_experiment_plan`, `entity_g4_experiment_plan`,
 `entity_g3_window`, `entity_net_tiling`, `entity_root_win_p_blend`, `entity_round_result_heads`,
 `entity_search_generations`, `entity_search_knobs`, `entity_value_metric_validation`. Kandidaten zum Schliessen
 liegen vor allem in den g2-Dateien (Stammdatei g2-Fenster, Dosiskurve, Traegermaske); jeder Schluss ist ein

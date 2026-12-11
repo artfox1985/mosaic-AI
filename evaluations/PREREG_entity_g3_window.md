@@ -885,6 +885,7 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
 
 Nur Zeiger und Vormerkungen, keine Registrierung: Kennung, Leseregel und Entscheidungsmetrik kommen erst mit dem
 Versuchsplan von g4 (`/mosaic-generation-gap-report`).
+Planung dazu (Entwurf, 2026-12-11): `PREREG_entity_g4_experiment_plan.md`.
 
 - **Schon an g4 gebunden (Fundstellen):** Self-Play mit Netz-Tiling S4 (`PREREG_entity_net_tiling.md` par.4i-e,
   Nutzer 2026-12-10 *"korrekt"*); Chip-Gedaechtnis als Standard, sofern es in Plan T nicht verliert (`PREREG_entity_g3_experiment_plan.md` par.3,
