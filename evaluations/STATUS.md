@@ -39,7 +39,8 @@ gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E 
 Danach **g3-b05** (`tools/chains/entity_g3_b05_remote.md`, baut den Chip-Cache drueben) und **g3-b07**
 (`tools/chains/entity_g3_b07_remote.md`, nach b05, gleicher Cache); Start je auf Wort des Nutzers. Dazu
 Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger g2-b90sN** mit SPRT-Fruehstopp
-(`tools/chains/entity_g3_b01_gate_remote.md`, Tessa-Seeds wie die g2-b87-Arena).
+(`tools/chains/entity_g3_b01_gate_remote.md`, Tessa-Seeds wie die g2-b87-Arena) und **Plan S Seed 2**
+(`tools/chains/entity_g3_plan_s_remote.md`); beide CPU-Auftraege nacheinander, Start je auf Wort des Nutzers.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
