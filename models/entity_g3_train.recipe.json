@@ -1,0 +1,107 @@
+{
+  "recipe_version": 1,
+  "tool": "train",
+  "description": "g3 Plan T, Rumpf-Training (evaluations/PREREG_entity_g3_experiment_plan.md par.3, par.8 Nr. 2, 3, 5, 6, par.10.2 E1, E4). Basis = Rezept der g2-b87-Linie (models/entity_g2_b25.recipe.json, Klasse base): lr 5e-05 cosine, lr_t_max 12, nortv, lambda je Runde 0,3, Margin-Kopf mit Rest-Ziel, q 0,25, Entity d48 L2 H4. Geaendert: epochs 4 (E1; Epoche 2 bleibt bitgleich zu 8 Epochen bei lr_t_max 12), KEIN Traeger-Manifest (jede Datei traegt Policy, keine Maske; ohne MOSAIC_CARRIER_MANIFEST gilt das Bestandsverhalten), eigener Val-Satz (MOSAIC_VAL_POOL trifft genau die 100 Val-Dateien aus tools/build_window_entity_g3.py, val_frac so, dass round(Dateien mal val_frac) = 100), input_rescale_v1 fest (Fenster par.8), MOSAIC_CACHE_ROOT_MARGIN_MOMENTS 1 in allen Zellen (ein Cache bedient alle Arme). Warmstart und Seed kommen NICHT aus dem Rezept: --load g2-b87s<N> --seed <N> --name g3-bXXs<N>_p (die Kette tools/chains/entity_g3_plan_t.ps1 setzt sie). Je Zelle: Fenster (Faktor A, Liste und Cache), margin_form_search_mu 0,3 (Faktor C), MOSAIC_CHIP_MEMORY_FEATURES (Faktor D, Cache mit und ohne Chip-Werte), weight_decay 1e-4 (Faktor E). Aufruf: python -X utf8 -u train.py --recipe models/entity_g3_train.recipe.json --class <b01..b08> --load g2-b87s<N> --name g3-b0Xs<N>_p --seed <N>",
+  "common": {
+    "epochs": 4,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "value_target_variant": "nortv",
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_head": "margin",
+    "margin_leaf_mode": "p",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "no_plot": true,
+    "save_epoch_models": true,
+    "no_snapshot": true,
+    "input_rescale_v1": true,
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "margin_target": "rest",
+    "margin_value_subsample_q": 0.25,
+    "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
+  },
+  "env": {
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1",
+    "MOSAIC_CACHE_ROOT_MARGIN_MOMENTS": "1",
+    "MOSAIC_VAL_POOL": "^selfplay_(?:g2\\-b90s1\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:140|860|940|980)|g2\\-b90s1\\-excursion_\\d{8}_\\d{4}_g(?:10|20|340|620|1380|1740|1770|1920|2020|2120|2190|2410|2760|2860|3440)|g2\\-b90s1\\-policy_\\d{8}_\\d{4}_g(?:260|490|540|550|720|1050|1130|1230|1420|1480|1820|2040|2130|2140|2260|2320|2560|3090|3120|3490|3560|3640|3890|4240|4270|4580|4710|4900|4960|5190|5500)|g2\\-b90s2\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:100|120|220|370|520|590|700|730)|g2\\-b90s2\\-excursion_\\d{8}_\\d{4}_g(?:60|180|230|350|1150|1160|1790|1910|1930|2250|2490|2530|2600|2640|3270)|g2\\-b90s2\\-policy_\\d{8}_\\d{4}_g(?:250|320|780|880|1170|1490|1570|1580|1840|2620|2900|3130|3420|3430|3500|3520|3680|3940|4300|4440|4470|4500|4510|4540|4770|4850|5240))\\.pkl$"
+  },
+  "classes": {
+    "b01": {
+      "description": "g3-b01 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay aus.",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0.h5",
+      "val_frac": 0.0385
+    },
+    "b02": {
+      "description": "g3-b02 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip0.h5",
+      "val_frac": 0.0192,
+      "weight_decay": 0.0001
+    },
+    "b03": {
+      "description": "g3-b03 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0.h5",
+      "val_frac": 0.0385,
+      "margin_form_search_mu": 0.3,
+      "weight_decay": 0.0001
+    },
+    "b04": {
+      "description": "g3-b04 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay aus.",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip0.h5",
+      "val_frac": 0.0192,
+      "margin_form_search_mu": 0.3
+    },
+    "b05": {
+      "description": "g3-b05 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis an (Eingang 920), E Weight Decay 1e-4 (AdamW).",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip1.h5",
+      "val_frac": 0.0385,
+      "weight_decay": 0.0001,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    },
+    "b06": {
+      "description": "g3-b06 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis an (Eingang 920), E Weight Decay aus.",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip1.h5",
+      "val_frac": 0.0192,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    },
+    "b07": {
+      "description": "g3-b07 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis an (Eingang 920), E Weight Decay aus.",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip1.h5",
+      "val_frac": 0.0385,
+      "margin_form_search_mu": 0.3,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    },
+    "b08": {
+      "description": "g3-b08 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis an (Eingang 920), E Weight Decay 1e-4 (AdamW).",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip1.h5",
+      "val_frac": 0.0192,
+      "margin_form_search_mu": 0.3,
+      "weight_decay": 0.0001,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    }
+  }
+}
