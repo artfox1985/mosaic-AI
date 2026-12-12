@@ -42,6 +42,7 @@ Aufruf (aus dem Projektordner):
 import argparse
 import json
 import os
+import time
 import random
 import re
 import sys
@@ -144,6 +145,12 @@ def main() -> int:
                     help="Teilliste fuer den Block-Bau waehrend der Erzeugung: die Fenster-Dateien der "
                          "schon VOLLSTAENDIGEN Klassen (alle games, nicht nur die Teilmenge), keine "
                          "Gesamtpruefung, keine Val-Trennung")
+    ap.add_argument("--subset-only", action="store_true",
+                    help="nur Teilmenge 26.000 und Val-Satz schreiben, sobald je Klasse die erste Haelfte "
+                         "(g-Suffix <= games/2) vollstaendig und mindestens --min-age-s alt ist (Start von "
+                         "g3-b01 vor dem Ende der Erzeugung, Nutzer 2026-12-12)")
+    ap.add_argument("--min-age-s", type=float, default=180.0,
+                    help="Mindestalter jeder Teilmengen-Datei in Sekunden (laufende Erzeugung)")
     ap.add_argument("--data-dir", default=DEFAULT_DATA_DIR)
     ap.add_argument("--generation-recipe", default=GENERATION_RECIPE)
     ap.add_argument("--train-recipe", default=TRAIN_RECIPE)
@@ -162,6 +169,9 @@ def main() -> int:
     subset: list[str] = []      # Teilmenge 26k
     available: list[str] = []   # Dateien der vollstaendigen Klassen
     complete_classes = 0
+    half_complete_classes = 0
+    half_subset: list[str] = []  # Teilmenge aus den ersten Haelften (auch bei laufender Klasse)
+    now = time.time()
     print(f"{'Klasse':<24} {'Maschine':<15} {'Soll':>5} {'Da':>5} {'Fehlt':>5} {'aelter':>6}  Stand")
     for prefix, _, machine in CLASSES:
         expected_files = games[prefix] // per_file
@@ -189,6 +199,12 @@ def main() -> int:
         print(f"{prefix:<24} {machine:<15} {expected_files:>5} {len(have):>5} {len(missing):>5} {older:>6}  {state}")
         names = {g: ns[0] for g, ns in by_game.items()}
         half = games[prefix] // 2
+        expected_half = {g for g in expected if g <= half}
+        half_ok = expected_half <= have and not any(g in dup for g in expected_half) and all(
+            now - os.path.getmtime(os.path.join(args.data_dir, names[g])) >= args.min_age_s for g in expected_half)
+        if half_ok:
+            half_complete_classes += 1
+            half_subset.extend(names[g] for g in sorted(expected_half))
         if complete:
             available.extend(sorted(names.values()))
             window.extend(names[g] for g in sorted(expected))
@@ -225,6 +241,10 @@ def main() -> int:
                 fh.write(name + "\n")
         print(f"Teilliste geschrieben: {args.available_out} ({len(available)} Dateien)")
         return 0
+
+    if args.subset_only:
+        print(f"Teilmenge: {half_complete_classes} von {len(CLASSES)} Klassen mit vollstaendiger erster Haelfte")
+        return write_subset_only(args, half_complete_classes, half_subset, by_prefix, selection, n_val, problems)
 
     all_done = complete_classes == len(CLASSES)
     if not all_done:
@@ -268,6 +288,50 @@ def main() -> int:
         "window_entity_g3_52k.txt": (sorted(window), "Ganzes Fenster, 5.200 Dateien, INKLUSIVE der 100 Val-Dateien (train.py --file-list)."),
         "window_entity_g3_26k.txt": (sorted(subset), "Teilmenge 26.000 (je Klasse g-Suffix <= games/2), INKLUSIVE der 100 Val-Dateien (train.py --file-list)."),
         "window_entity_g3_52k_train.txt": (sorted(train52), "Fenster 52.000 OHNE Val (Cache-Fuegen, round_block_probe --train-list)."),
+        "window_entity_g3_26k_train.txt": (sorted(train26), "Teilmenge 26.000 OHNE Val (Cache-Fuegen, round_block_probe --train-list)."),
+        "window_entity_g3_val.txt": (val_names, f"Val-Satz, 50 Dateien je Erzeuger-Seed aus der Teilmenge 26.000, random.Random({VAL_SEED}+Seed).sample (round_block_probe --val-list)."),
+    }
+    for fname, (names, what) in out.items():
+        path = os.path.join(args.data_dir, fname)
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(header.format(stamp=MIN_STAMP, what=what) + "\n")
+            for name in names:
+                fh.write(name + "\n")
+        print(f"geschrieben: data/{fname} ({len(names)} Dateien)")
+    return 0
+
+
+def write_subset_only(args, half_complete_classes, subset, by_prefix, selection, n_val, problems) -> int:
+    """Schreibt nur die Teilmengen- und Val-Listen (Modus --subset-only); gleiche Bauform wie der Endlauf."""
+    if half_complete_classes != len(CLASSES):
+        print("Teilmenge noch nicht vollstaendig, nichts geschrieben.")
+        return 1
+    if len(subset) != EXPECTED_FILES_26K:
+        problems.append(f"Teilmenge {len(subset)} Dateien, erwartet {EXPECTED_FILES_26K}")
+    name_of = {}
+    for prefix, _, _ in CLASSES:
+        for stamp, game, name in by_prefix[prefix]:
+            if stamp >= MIN_STAMP:
+                name_of[(prefix, game)] = name
+    val_names = sorted(name_of[(p, g)] for p, gs in selection.items() for g in gs)
+    if len(val_names) != n_val or not set(val_names) <= set(subset):
+        problems.append("Val-Dateien nicht vollstaendig in der Teilmenge 26.000")
+    if problems:
+        print("BEFUND (Abweichung, Warten behebt sie nicht):")
+        for p in problems:
+            print(f"  - {p}")
+        return 1
+    if args.check:
+        print("--check: nichts geschrieben.")
+        return 0
+    val_set = set(val_names)
+    train26 = [n for n in subset if n not in val_set]
+    header = (
+        "# Entity-g3-Fenster (evaluations/PREREG_entity_g3_window.md par.13, PREREG_entity_g3_experiment_plan.md "
+        "par.3 und par.10), gebaut mit tools/build_window_entity_g3.py --subset-only; Dateien ab Zeitstempel {stamp}. {what}"
+    )
+    out = {
+        "window_entity_g3_26k.txt": (sorted(subset), "Teilmenge 26.000 (je Klasse g-Suffix <= games/2), INKLUSIVE der 100 Val-Dateien (train.py --file-list)."),
         "window_entity_g3_26k_train.txt": (sorted(train26), "Teilmenge 26.000 OHNE Val (Cache-Fuegen, round_block_probe --train-list)."),
         "window_entity_g3_val.txt": (val_names, f"Val-Satz, 50 Dateien je Erzeuger-Seed aus der Teilmenge 26.000, random.Random({VAL_SEED}+Seed).sample (round_block_probe --val-list)."),
     }
