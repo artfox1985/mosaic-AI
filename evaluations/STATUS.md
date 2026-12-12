@@ -24,8 +24,9 @@ Partien je Klasse (ebd. Phase 1). Nebenher nur Last-arme Arbeit (Fahrplan par.10
 Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
 par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Information, Divergenz (b) par.13.4).
 
-**Zweite Maschine:** erzeugt laut Nutzer (2026-12-11) die Haelfte g2-b87s2 (Klassen `s2-*`) nach
-`tools/chains/entity_g3_generation_remote.md`. Danach Tessa (Abschnitt 6 dort), Start erst auf Freigabe des Nutzers (H0).
+**Zweite Maschine:** s2-Haelfte (Klassen `s2-*`) laut Nutzer fertig, Dateien werden 2026-12-12 auf die Hauptmaschine
+kopiert (Abgleich gegen die Hashliste nach `tools/chains/entity_g3_generation_remote.md` Abschnitt 5 steht aus). Seit
+2026-12-12 erzeugt sie `tessa-excursion` (4.000 Partien, ebd. Abschnitt 6).
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 

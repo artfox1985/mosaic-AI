@@ -602,6 +602,16 @@ Python ohne Dauerlast, in Phase 1 bis 3, je mit kleinem Test erst ausserhalb ein
 - Teilmengen- und Val-Liste nach par.10.1 Nr. 3 und E4.
 Engine-Code (Ast N, Ast W, par.15 nativ) nur als Entwurf, Kompilat erst nach H3.
 
+**STAND 2026-12-12:** Faktor C (`--margin-form-search-mu`, Modul `engine/py/search_margin_form.py`, Cache-Knopf
+`MOSAIC_CACHE_ROOT_MARGIN_MOMENTS`) und Faktor E (`--weight-decay`) gebaut, Commit `ed25c859`. **Smoke g3-b12 gruen**
+(Warmstart g2-b87s1, 12 Dateien, cuda): a ohne Knoepfe, b mit beiden Knoepfen und Pause nach Epoche 1 plus Resume, c wie
+b ohne Pause. b und c bitgleich (max. Abweichung 0,0 ueber 65 Tensoren, geprueft), `followup_knobs` im Checkpoint
+`{margin_form_search_mu 0.3, weight_decay 0.0001}` (geprueft), Trainings-Cache traegt die Momente in 9.205 von 21.457
+Zeilen (Agenten-Befund, Rest Dateien von g1-b58 ohne Moments-Export). Offen, nicht blockierend: der Form-Anteil des
+Value-Verlusts wird nicht getrennt geloggt; das Manifest traegt den Optimierer-Typ nur ueber `cli_args.weight_decay`.
+Datei-Bloecke des Fensters laufen mitlaufend (`tools/chains/entity_g3_cache_blocks_main.ps1`, `..._remote.ps1`; s2
+nach Hash-Abgleich 2.000 von 2.000 Dateien gleich).
+
 ### par.10.5 Zeitachse (HERLEITUNG, Hauptmaschine gemessen, zweite Maschine ungemessen)
 
 | Abschnitt | Dauer | Engpass |
