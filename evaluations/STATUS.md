@@ -14,10 +14,12 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ## 1. WAS GERADE LAEUFT
 
-**Hauptmaschine: PAUSE seit 2026-12-12 22:48** (Nutzer: *"diese maschine hier geht nach der g3 erzeugung in die
-pause"*). g3-Erzeugung fertig 22:35 (alle neun Klassen vollstaendig, Fenster 52k 5.200 Dateien inkl. 100 Val;
-s1-excursion mit Ueberschuss g7002, bleibt aus beiden Fenstern); Block-Kette fertig 22:42. Plan T **g3-b01** fertig,
-beide Seeds (Kette 9.805 s / 6.953 s, Paritaet bestanden). Endlisten 52k noch NICHT geschrieben (Wort des Nutzers).
+**Hauptmaschine: Plan T Phase 4, g3-b02 laeuft seit 2026-12-13 00:03** (s1, danach s2 mit `-NoMerge`, Terminal-Tab,
+Status `logs/g3_plan_t_g3-b02s{1,2}.status`; Nutzer nach der Pause: *"maschine ist wieder frei, fahre fort"*).
+Endlisten 52k geschrieben 2026-12-13 (5.200 / 5.100 ohne Val; die 26k- und Val-Listen dabei ab Zeile 2 unveraendert,
+nur die Kopfzeile ohne "--subset-only"); alle 5.100 Bloecke lagen schon. g3-Erzeugung fertig 2026-12-12 22:35
+(s1-excursion mit Ueberschuss g7002, bleibt aus beiden Fenstern). Plan T **g3-b01** fertig, beide Seeds (Kette
+9.805 s / 6.953 s, Paritaet bestanden).
 
 **Phase 0 erledigt (2026-12-11):** Rezept um g1-b58 und Tessa ergaenzt, Pflicht-Felder an Probe-Chunks gezaehlt;
 Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
