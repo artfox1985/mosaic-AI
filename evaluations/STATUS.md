@@ -26,8 +26,10 @@ Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Lauf
 par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Information, Divergenz (b) par.13.4).
 
 **Zweite Maschine:** s2-Haelfte und `tessa-excursion` fertig, auf der Hauptmaschine gegen die Hashlisten geprueft
-(2.000 und 400 Dateien, alle gleich). Seit 2026-12-12 Plan T **g3-b03** mit beiden Seeds nacheinander
-(`tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben Maschine, Plan Phase 3).
+(2.000 und 400 Dateien, alle gleich). Plan T **g3-b03** (beide Seeds, `tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben
+Maschine, Plan Phase 3) FERTIG 2026-12-12 21:07, nach `models/` und `evaluations/artifacts/` geholt, 45 Dateien
+gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E und Cache-Schluessel im Manifest.
+Maschine seither frei.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 

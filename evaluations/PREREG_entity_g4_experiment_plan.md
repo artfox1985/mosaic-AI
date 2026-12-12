@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -104,3 +104,28 @@ g4-Erzeugung im Wheel sein (Projektlehre: ein spaeter gebautes Feld fehlt der ga
    keine g3-Phase; Engine-Code nur, wenn er zum Wheel-Bau fertig sein kann).
 4. Messgroesse fuer "Netz in der Schleife stabil" (Ausloeser des kuerzeren Takts).
 5. Ob der Huellen-Abbau (S2) als Ast registriert wird; bisher nur Vorschlag.
+
+## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
+
+Nutzer 2026-12-12: *"notier mir in g4 den fokus auf das netz: ist es tief genug, lernt es genug usw."* Vorgemerkt als
+SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
+
+1. **Tief genug?** Bauform heute laut Export von g3-b01s1 (Terminal-Log des Laufs 2026-12-12): Entity-Rumpf C=79,
+   d_model 48, 2 Entity-Schichten, Flach-Eingang 890, versteckte Breite 512. Vorhandener Beleg nur zur BREITE und
+   ohne Training: `PREREG_entity_capacity_probe.md` par.1-3 (kein Hinweis auf ueberschuessige Breite, keine Rolle
+   kommt mit halber Breite aus) -- das sagt, dass das Netz nicht zu gross ist, nicht, dass es gross genug ist. Offen
+   seit par.4 dort: Beitrag des Attention-Rumpfs (1,9 Prozent der Parameter) gegen Flach-Zweig und Fusion; die
+   Ablation steht in par.6 hier. Zur TIEFE gibt es keine Messung.
+2. **Lernt es genug?** Erste Lesung aus g3 Plan T (Teilmenge 26.000, 4 Epochen, Manifeste
+   `models/manifest_train_g3-b01s1_p_*.json`, `..._g3-b03s1_p_*`, `..._g3-b03s2_p_*`): der Policy-Val-Verlust faellt
+   bis Epoche 4 in allen drei Laeufen (b01s1 1,2643 -> 1,2411), der Value-Val-Verlust steigt ab Epoche 1 bzw. 2
+   (b01s1 4,147 -> 4,195, Brier 0,1815 -> 0,1846; b03 mit Weight Decay und Form-Ziel flacher, 0,1805 -> 0,1818).
+   Lesart (HERLEITUNG, n = 3 Laeufe, keine Arena): die Policy ist nach 4 Epochen nicht ausgelernt, der Wert-Kopf
+   passt sich frueh an. Ob das Kapazitaet, Datenmenge (Faktor A von Plan T) oder Regularisierung (Faktor E) ist,
+   beantwortet erst die g3-Lesung.
+3. **Wie messen?** Vorschlaege, nichts entschieden: Lernkurven je Kopf ueber mehr Epochen; Trainings- gegen
+   Val-Verlust je Kopf (Unter- gegen Ueberanpassung); ein tieferes bzw. breiteres Netz auf demselben Korpus als
+   EIGENER Ast (eine neue Bauform bricht jeden Warmstart, par.3); Auslastungssonde Stufe 2 (mit Training).
+4. Prueffolge: erst die g3-Lesung (Faktoren A und E sagen etwas ueber Daten gegen Regularisierung), dann die
+   Attention-Ablation (par.6), dann die Bauform-Frage.
+
