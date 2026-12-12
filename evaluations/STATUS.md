@@ -14,12 +14,10 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ## 1. WAS GERADE LAEUFT
 
-**Hauptmaschine:** g3-Erzeugung Phase 1 (Fahrplan `PREREG_entity_g3_experiment_plan.md` par.10.3), Kette
-`tools/chains/entity_g3_generation_main.ps1` im Terminal-Tab, Ende-Signal `logs/g3_generation_main.status`; fertig sind
-g1-b58 (beide Klassen), s1-dice, s1-excursion (7.002 statt 7.000 Partien, Ueberschuss g7002 bleibt aus beiden Fenstern);
-s1-policy laeuft (11.000). Daneben die Block-Kette `tools/chains/entity_g3_cache_blocks_main.ps1`
-(`logs/g3_cache_blocks_main.status`). Seit 2026-12-12 18:09 Plan T **g3-b01** (Nutzer: *"Starte g3-b01 sobald
-moeglich"*), Starter `tools/chains/entity_g3_b01_start.ps1`, s1 dann s2 (`logs/g3_plan_t_g3-b01sN.status`).
+**Hauptmaschine: PAUSE seit 2026-12-12 22:48** (Nutzer: *"diese maschine hier geht nach der g3 erzeugung in die
+pause"*). g3-Erzeugung fertig 22:35 (alle neun Klassen vollstaendig, Fenster 52k 5.200 Dateien inkl. 100 Val;
+s1-excursion mit Ueberschuss g7002, bleibt aus beiden Fenstern); Block-Kette fertig 22:42. Plan T **g3-b01** fertig,
+beide Seeds (Kette 9.805 s / 6.953 s, Paritaet bestanden). Endlisten 52k noch NICHT geschrieben (Wort des Nutzers).
 
 **Phase 0 erledigt (2026-12-11):** Rezept um g1-b58 und Tessa ergaenzt, Pflicht-Felder an Probe-Chunks gezaehlt;
 Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
@@ -29,7 +27,8 @@ par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Inf
 (2.000 und 400 Dateien, alle gleich). Plan T **g3-b03** (beide Seeds, `tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben
 Maschine, Plan Phase 3) FERTIG 2026-12-12 21:07, nach `models/` und `evaluations/artifacts/` geholt, 45 Dateien
 gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E und Cache-Schluessel im Manifest.
-Maschine seither frei.
+Danach **g3-b05** (`tools/chains/entity_g3_b05_remote.md`, baut den Chip-Cache drueben) und **g3-b07**
+(`tools/chains/entity_g3_b07_remote.md`, nach b05, gleicher Cache); Start je auf Wort des Nutzers.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
