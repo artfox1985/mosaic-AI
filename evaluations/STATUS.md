@@ -15,18 +15,19 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ## 1. WAS GERADE LAEUFT
 
 **Hauptmaschine:** g3-Erzeugung Phase 1 (Fahrplan `PREREG_entity_g3_experiment_plan.md` par.10.3), Kette
-`tools/chains/entity_g3_generation_main.ps1` im Terminal-Tab, Ende-Signal `logs/g3_generation_main.status`. Klassen nacheinander:
-g1-b58-excursion, g1-b58-policy (je 4.000), s1-dice 2.000, s1-excursion 7.000, s1-policy 11.000; rund 25 Stunden
-(HERLEITUNG, Probe-Chunks 2,71 / 3,22 s je Partie fuer g1-b58, 3,13 s fuer s1). Teilmenge 26.000 = erste games/2
-Partien je Klasse (ebd. Phase 1). Nebenher nur Last-arme Arbeit (Fahrplan par.10.4).
+`tools/chains/entity_g3_generation_main.ps1` im Terminal-Tab, Ende-Signal `logs/g3_generation_main.status`; fertig sind
+g1-b58 (beide Klassen), s1-dice, s1-excursion (7.002 statt 7.000 Partien, Ueberschuss g7002 bleibt aus beiden Fenstern);
+s1-policy laeuft (11.000). Daneben die Block-Kette `tools/chains/entity_g3_cache_blocks_main.ps1`
+(`logs/g3_cache_blocks_main.status`). Seit 2026-12-12 18:09 Plan T **g3-b01** (Nutzer: *"Starte g3-b01 sobald
+moeglich"*), Starter `tools/chains/entity_g3_b01_start.ps1`, s1 dann s2 (`logs/g3_plan_t_g3-b01sN.status`).
 
 **Phase 0 erledigt (2026-12-11):** Rezept um g1-b58 und Tessa ergaenzt, Pflicht-Felder an Probe-Chunks gezaehlt;
 Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
 par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Information, Divergenz (b) par.13.4).
 
-**Zweite Maschine:** s2-Haelfte (Klassen `s2-*`) laut Nutzer fertig, Dateien werden 2026-12-12 auf die Hauptmaschine
-kopiert (Abgleich gegen die Hashliste nach `tools/chains/entity_g3_generation_remote.md` Abschnitt 5 steht aus). Seit
-2026-12-12 erzeugt sie `tessa-excursion` (4.000 Partien, ebd. Abschnitt 6).
+**Zweite Maschine:** s2-Haelfte und `tessa-excursion` fertig, auf der Hauptmaschine gegen die Hashlisten geprueft
+(2.000 und 400 Dateien, alle gleich). Seit 2026-12-12 Plan T **g3-b03** mit beiden Seeds nacheinander
+(`tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben Maschine, Plan Phase 3).
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
