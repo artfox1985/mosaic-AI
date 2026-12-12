@@ -16,6 +16,13 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 **Hauptmaschine: Plan T Phase 4, g3-b02 laeuft seit 2026-12-13 00:03** (s1, danach s2 mit `-NoMerge`, Terminal-Tab,
 Status `logs/g3_plan_t_g3-b02s{1,2}.status`; Nutzer nach der Pause: *"maschine ist wieder frei, fahre fort"*).
+Daneben auf der CPU **Plan S Seed 1** seit 00:11 (Nutzer: *"Ja, Plan S starten"*;
+`tools/chains/entity_g3_plan_s.ps1 -Seed 1`, Status `logs/g3_plan_s_s1.status`, sieben Arenen S2-S8 = Specs
+g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Arena-Seed 20261341, 200 Paare fest; Laufzeiten GEBREMST durch
+das Training). Faktor A ueber `alphazero_g2-b87sN_leafp.onnx` (2026-12-13 exportiert, nativ `blatt=P` im Log); Specs
+fuer Seed 2 (g2-b94s2 bis g2-b100s2, Tags t27-t33, Seed 20261342) liegen. Tree-Reuse-Smoke GRUEN (5 Paare,
+`smoke_plan_s_reuse_g2-b97s1_s20261341.json`): `[tree_reuse]` in 10/10 Partien nur auf der Reuse-Seite, Treffer
+451 von 695 Suchen; die Fehltreffer-Zaehler (`PREREG_tree_reuse.md` par.5.6) sind nicht gebaut.
 Endlisten 52k geschrieben 2026-12-13 (5.200 / 5.100 ohne Val; die 26k- und Val-Listen dabei ab Zeile 2 unveraendert,
 nur die Kopfzeile ohne "--subset-only"); alle 5.100 Bloecke lagen schon. g3-Erzeugung fertig 2026-12-12 22:35
 (s1-excursion mit Ueberschuss g7002, bleibt aus beiden Fenstern). Plan T **g3-b01** fertig, beide Seeds (Kette
@@ -30,7 +37,9 @@ par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Inf
 Maschine, Plan Phase 3) FERTIG 2026-12-12 21:07, nach `models/` und `evaluations/artifacts/` geholt, 45 Dateien
 gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E und Cache-Schluessel im Manifest.
 Danach **g3-b05** (`tools/chains/entity_g3_b05_remote.md`, baut den Chip-Cache drueben) und **g3-b07**
-(`tools/chains/entity_g3_b07_remote.md`, nach b05, gleicher Cache); Start je auf Wort des Nutzers.
+(`tools/chains/entity_g3_b07_remote.md`, nach b05, gleicher Cache); Start je auf Wort des Nutzers. Dazu
+Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger g2-b90sN** mit SPRT-Fruehstopp
+(`tools/chains/entity_g3_b01_gate_remote.md`, Tessa-Seeds wie die g2-b87-Arena).
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
@@ -54,8 +63,8 @@ Paessen (keine Arena-Spec traegt das Feld, Artefakt-Umgebung ohne den Knopf; gep
 - Netz-Audit (Skill-Schritt 8), Lastsonde fuer Cache-Bau neben der Erzeugung, Python-Bau (Fahrplan par.10.4).
 - Ein Wheel-Bau nach der Erzeugung mit Anker-Invarianz und Zugvergleich (Fahrplan par.10.1 Nr. 2).
 
-**Naechste freie Kennungen:** g3-b12, g2-b94 (g2-b91s1 / g2-b92s1 / g2-b93s1 = Sims-Specs der Vorab-Messungen; g2-b88 / g2-b89 zurueckgezogen und unbenutzt, g2-b90s1 / s2 =
-gestauchte Erzeuger), Arena-Tag t20. Vor jeder Vergabe greppen.
+**Naechste freie Kennungen:** g3-b12, g2-b101 (g2-b94 bis g2-b100 = Plan-S-Specs je Seed; g2-b91s1 / g2-b92s1 / g2-b93s1 = Sims-Specs der Vorab-Messungen; g2-b88 / g2-b89 zurueckgezogen und unbenutzt, g2-b90s1 / s2 =
+gestauchte Erzeuger), Arena-Tag t34 (t20-t33 = Plan S). Vor jeder Vergabe greppen.
 
 ## 3. OFFENE NUTZER-ENTSCHEIDE
 
