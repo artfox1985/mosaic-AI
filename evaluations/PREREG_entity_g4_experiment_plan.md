@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -123,9 +123,35 @@ SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
    Lesart (HERLEITUNG, n = 3 Laeufe, keine Arena): die Policy ist nach 4 Epochen nicht ausgelernt, der Wert-Kopf
    passt sich frueh an. Ob das Kapazitaet, Datenmenge (Faktor A von Plan T) oder Regularisierung (Faktor E) ist,
    beantwortet erst die g3-Lesung.
-3. **Wie messen?** Vorschlaege, nichts entschieden: Lernkurven je Kopf ueber mehr Epochen; Trainings- gegen
-   Val-Verlust je Kopf (Unter- gegen Ueberanpassung); ein tieferes bzw. breiteres Netz auf demselben Korpus als
-   EIGENER Ast (eine neue Bauform bricht jeden Warmstart, par.3); Auslastungssonde Stufe 2 (mit Training).
-4. Prueffolge: erst die g3-Lesung (Faktoren A und E sagen etwas ueber Daten gegen Regularisierung), dann die
-   Attention-Ablation (par.6), dann die Bauform-Frage.
-
+3. **Fragen, die ein Fachmann dazustellt** (Koordinator 2026-12-12, vom Nutzer uebernommen: *"ja mach das"*;
+   jede Lesart HERLEITUNG bis zur Messung):
+   - **3a Untergrenze des Fehlers (ERSTE VORARBEIT):** wie viel vom Value-Brier (b01s1 0,1815) ist Wuerfel- und
+     Zugglueck, das kein Netz lernen kann? Ohne diese Untergrenze ist "lernt es genug" nicht beantwortbar. Weg:
+     dieselbe Stellung mehrfach mit verschiedenen Zufallsfolgen ausspielen, Streuung des Ausgangs je Stellung
+     messen, daraus den kleinsten erreichbaren Brier je Runde.
+   - **3b Wirksame Stichprobe:** 4.815.865 Zustaende aus 26.000 Partien (rund 185 je Partie) tragen je Partie
+     denselben Ausgang; fuer den Wert-Kopf ist die Partienzahl die bessere Groesse. Passt zum Befund oben
+     (Trainings-Verlust b01s1 Wert 4,129 -> 4,033, Val 4,147 -> 4,195): eher Datenhunger als Kapazitaetsmangel.
+   - **3c Kurven statt Punkte:** Fehler gegen Datenmenge (Faktor A gibt zwei Punkte, 26.000 / 52.000) und gegen
+     Netzgroesse bei festen Daten (fehlt ganz).
+   - **3d Optimierung:** Lernrate 5e-5, Batch 256, Cosine T_max 12 bei 4 Epochen (aus dem Log von g3-b01s1); der
+     Lauf endet rechnerisch bei etwa 75 Prozent der Start-Lernrate (nicht nachgelesen, ob je Epoche oder je Schritt
+     geschaltet wird). Eine Policy, die bei Epoche 4 noch faellt, kann ein unfertiger Plan sein statt zu wenig Tiefe.
+     Dazu die Gewichtung der Koepfe gegeneinander.
+   - **3e Was zaehlt unter der Suche:** Policy-Prior gegen Blattwert; bei 400 Sims traegt der Wert-Kopf (Gedaechtnis-
+     Notiz zur Kopf-Zuordnung, in dieser Sitzung nicht nachgelesen). Mehr Tiefe, die nur die Policy hebt, braechte
+     dann wenig.
+   - **3f Verlust gegen Spielstaerke:** Offline-Metriken haben eine bekannte Aufloesungsgrenze; jede Netzfrage
+     braucht eine Arena-Kante.
+   - **3g Information im Eingang:** fehlt sie, hilft keine Tiefe (Faktor D ist so ein Fall).
+   - **3h Lehrer-Decke:** das Netz lernt Suchziele des Vorgaengers; ein groesseres Netz lernt dessen Fehler genauer
+     mit.
+   - **3i Kosten:** die Suche ist sim-budgetiert; ein tieferes Netz kostet keine Staerke je Zug, aber Wanduhr in
+     Self-Play und Arenen.
+   Abgedeckt durch g3 Plan T: 3b/3c (Faktor A), 3b (Faktor E), 3g (Faktor D), 3f (Arenen). Offen: 3a, 3c
+   (Netzgroesse), 3d.
+4. **Wie messen?** Vorschlaege, nichts entschieden: Untergrenze nach 3a zuerst; Lernkurven je Kopf ueber mehr
+   Epochen mit abklingender Lernrate; Trainings- gegen Val-Verlust je Kopf; ein tieferes bzw. breiteres Netz auf
+   demselben Korpus als EIGENER Ast (eine neue Bauform bricht jeden Warmstart, par.3); Auslastungssonde Stufe 2.
+5. Prueffolge: Untergrenze (3a), die g3-Lesung (Faktoren A, D, E), die Attention-Ablation (par.6), dann die
+   Bauform-Frage.
