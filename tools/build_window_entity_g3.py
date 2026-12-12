@@ -185,11 +185,18 @@ def main() -> int:
         have = set(by_game)
         missing = sorted(expected - have)
         extra = sorted(have - expected)
+        # Ueberschuss hinter der Sollzahl (z.B. g7002 bei 7000 Partien: der Lauf
+        # hat zwei Partien mehr geliefert) geht in kein Fenster und blockt
+        # nichts; jede andere Abweichung vom Raster bleibt ein Befund.
+        surplus = [g for g in extra if g > games[prefix]]
+        extra = [g for g in extra if g <= games[prefix]]
         complete = not missing and not extra and not dup
         if dup:
             problems.append(f"{prefix}: doppelte g-Suffixe {sorted(dup)[:5]} (Lauf unterbrochen und neu gestartet?)")
         if extra:
-            problems.append(f"{prefix}: g-Suffixe ausserhalb 1..{games[prefix]}: {extra[:5]}")
+            problems.append(f"{prefix}: g-Suffixe neben dem Raster 1..{games[prefix]}: {extra[:5]}")
+        if surplus:
+            print(f"HINWEIS {prefix}: Ueberschuss hinter der Sollzahl {games[prefix]} bleibt aussen vor: {surplus[:5]}")
         if complete:
             complete_classes += 1
             state = "vollstaendig"
