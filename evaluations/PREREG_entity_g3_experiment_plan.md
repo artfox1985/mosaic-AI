@@ -531,7 +531,9 @@ VERLIERT (z <= -2) -> Befund an den Nutzer (E3).
 **Phase 3, Plan T Teilmenge 26.000 (g3-b01, b03, b05, b07, je s1 und s2):** acht Trainings nacheinander auf der GPU
 (Rumpf, A1, Stufe 1, Stufe 2 der Bloecke), Start in Phase 1. Arenen erst nach Plan S, je Maschine ein
 Trainings-Seed (Hauptmaschine s1, zweite Maschine s2: Maschine und Seed fallen zusammen, kein Faktor wird vermengt).
-Rund 8 x 2,3 bis 3,1 GPU-Stunden.
+Rund 8 x 2,3 bis 3,1 GPU-Stunden. **Bestaetigt 2026-12-12 (Nutzer):** *"dann warten wir bis g3-b01 hier fertig ist und
+lassen arena spiele drueben laufen. seeds mischen fuers training will ich nicht"* -- jedes Training beider Seeds laeuft
+auf der Hauptmaschine; die zweite Maschine bekommt nur Arenen (Vorschlag, s2 dort zu trainieren, verworfen).
 
 **Phase 4, Plan T Fenster 52.000 (g3-b02, b04, b06, b08, je s1 und s2):** acht Trainings (rund doppelte Dauer),
 Arenen in der Pipeline wie Phase 3.
