@@ -17,7 +17,9 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ### LAEUFT
 
 - **Hauptmaschine GPU:** frei (Attention-Ablation fertig, siehe unten).
-- **Hauptmaschine CPU:** frei (Sonde Zielqualitaet fertig, siehe unten).
+- **Hauptmaschine CPU:** Plan-T-Arenen Trainings-Seed 1, zwei Paesse, alle acht Zellen (t34-t41, Arena-Seeds
+  20261351/20261352), Start 2026-12-13 23:36, Kette `tools/chains/entity_g3_plan_t_arena.ps1 -Seed 1 -Passes 2`,
+  Status `logs/g3_plan_t_arena_s1.status`.
 - **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) und
   S2-Sims-Stufe beide Seeds (CPU, `tools/chains/entity_g3_s2_sims_stage_remote.md`, Wheel-Neubau drueben).
 - **Zweite Maschine:** g3-b06/b08 fertig, geholt (84 Dateien hashgleich) und geprueft: Paritaet in allen vier bestanden, Manifeste wie Rezept (52k chip1, b08 mu 0,3 + wd 1e-4); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
