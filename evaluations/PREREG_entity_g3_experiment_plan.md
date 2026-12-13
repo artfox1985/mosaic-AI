@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer, Sonde Zielqualitaet (par.12a) nicht entscheidbar, Referenz-Bias, tiefe Referenzen nur 56 % einig; Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer, Sonde Zielqualitaet (par.12a) nicht entscheidbar, Referenz-Bias, tiefe Referenzen nur 56 % einig; Mechanismus-Sonde par.12b registriert; Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -794,3 +794,40 @@ gebremst.
 - **Folge (HERLEITUNG, Entscheid beim Nutzer):** die Sonde erklaert den Arena-Verlust von Faktor B nicht ueber die
   Ziele und widerlegt ihn nicht; die einzige referenzfreie Staerke-Messung bleibt die Arena (par.12: Einpass -1,28
   Punkte). Offen: Pass-Einstellung der Plan-T-Arenen; Arm gleicher Rechenzeit nicht registriert.
+
+## par.12b Was der zweite Pass tut, und Alternativen: Registrierung VOR Bau und Lauf (2026-12-13)
+
+Nutzer 2026-12-13: *"dann würd ich mal herausfinden was der zweipass macht und alternativen dazu suchen."* Anlass:
+der Arena-Vorteil der zwei Paesse (par.12, Faktor B) ist gemessen, aber nicht erklaert; theoretisch ist Einpass im
+Nullsummenspiel richtig (other = 1 - mover), der zweite Pass bewertet einen Zustand, den es im Spiel nie gibt
+(`net_mcts.rs:4917-4920`, geflipptes `current_player`), und beide Sichten summieren sich auf mehr als 1 (par.9).
+
+**Stufe 1, offline (Diagnose, kein Verdikt, nur CPU-Minuten).** Netz `alphazero_g2-b87sN_leafeu.onnx`, Blattwert
+genau so, wie die Suche ihn liest (Spec `models/g2-b90sN.spec.json`, inkl. Rundenskala; der Bau belegt die
+Gleichheit mit dem Suchpfad). Stellungen: die 1.200 aus par.12a, dazu je Stellung alle Nachfolger nach jeder legalen
+Aktion (Kinder).
+- **M1 Spalt:** g = V_mover(S) + V_other(S geflippt) - 1 je Zustand (Wurzeln und Kinder). Verteilung je Runde und
+  Phase; Zerlegung in einen Anteil je Runde (Konstante) und den Rest je Zustand (Streuung um den Rundenmittelwert).
+  Begruendung: eine Konstante je Runde verschiebt alle Geschwister gleich und aendert keine Rangfolge; wirksam kann
+  nur der zustandsabhaengige Rest sein.
+- **M2 Rangwirkung:** je Wurzel die Rangfolge der Kinder aus Sicht des Ziehenden nach Einpass (1 - V des Gegners am
+  Zug im Kind) gegen zwei Paesse (V des Ziehenden im geflippten Kind): Kendall-tau, Anteil Stellungen mit anderem
+  bestem Kind. Je Runde.
+- **M3 Wovon der Rest abhaengt:** Korrelation des zustandsabhaengigen Spalts mit Spielgroessen, die ein Tempo-Wert
+  sein koennten (wer die Startspielermarke hat oder noch nehmen kann, verbleibende Steine in der Auslage,
+  Strafleistenstand beider Seiten, Punktestand-Differenz, gefuellte Musterreihen). Beschreibend, mit n und KI.
+- **Lesart (vorab):** ist der Rest klein gegen die Konstante und M2 nahe "gleiche Rangfolge", erklaert der Spalt den
+  Arena-Effekt nicht, und die Spur geht an die Suche selbst (Gumbel-Skalierung der Q-Werte, siehe Stufe 2, Arm Z-k).
+  Ist der Rest gross und mit einer Spielgroesse verbunden, ist das ein Kandidat fuer den Mechanismus (Herleitung, bis
+  eine Arena ihn traegt).
+
+**Stufe 2, Alternativen (Arena; Bau erlaubt, LAUF erst auf Wort des Nutzers).** Gepaarte Arena gegen Z (zwei Paesse,
+Bestand), Bauform von Plan S (200 Paare fester Laenge je Seed, Block 5, beide Seeds), Margin als Messgroesse:
+- **S (symmetrisch):** beide Paesse, aber nullsummen-konsistent gemittelt: mover = (V_mover + 1 - V_other)/2,
+  other = 1 - mover. Gleiche Kosten wie Z. Prueft, ob der Vorteil von der zweiten SICHT kommt oder vom Optimismus.
+- **Z-k (ohne Konstante):** zwei Paesse, der Rundenmittelwert des Spalts aus Stufe 1 abgezogen. Prueft, ob die
+  Konstante wirkt (ueber die Q-Skalierung der Gumbel-Auswahl), obwohl sie keine Rangfolge aendert.
+- **Z-d (nur oben):** zwei Paesse bis Baumtiefe d, darunter Einpass; d aus Stufe 1. Kostenweg.
+- **E+ (gleiche Rechenzeit):** Einpass mit so vielen Sims, dass die Wanduhr je Zug gleich Z ist (gemessen, nicht
+  geschaetzt).
+Welche Arme laufen, entscheidet der Nutzer nach Stufe 1.
