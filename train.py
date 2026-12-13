@@ -5364,8 +5364,9 @@ if __name__ == "__main__":
                              "gewichtung greift nur bei Stichproben, deren (geschaerftes) Policy-"
                              "Ziel eine Top-1-Wahrscheinlichkeit >= Schwelle hat; alle anderen "
                              "behalten Gewicht 1 (vor der Normierung). 0.0 (Default) = kein Tor.")
+    # Ohne choices: der Name wird in certainty_config_error gegen CERTAINTY_MEASURES geprueft (die
+    # Parser-Tests bauen den Parser ohne Importe, tools/tests/source_parser.py).
     parser.add_argument("--policy-certainty-measure", dest="policy_certainty_measure", default=None,
-                        choices=list(CERTAINTY_MEASURES),
                         help="g4 T4 (policy_certainty.py): Policy-Verlust nach Zielsicherheit gewichten. "
                              "Mass aus dem Policy-Ziel (target_entropy = 1 - H/ln(n_legal)); Gewicht = "
                              "(Mass/Mittel)^alpha, gekappt [0,25; 4,0], Mittel 1. Ungesetzt = Bestand.")
