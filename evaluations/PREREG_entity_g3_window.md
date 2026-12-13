@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15 entschieden (par.15.5), Bau offen; g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 zeigt Verfall in beiden Seeds, g3-b10 laeuft ab K (par.15.6); g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1116,3 +1116,29 @@ Seed): g3-b09 plus g3-b11 rund 2 Stunden fuer beide Seeds, ohne Stufe 2.
    `PREREG_entity_round_result_heads.md` par.11 / par.12). Erwartung (HERLEITUNG): weniger Rauschen aus dem
    Partie-Ende, dafuer Verzerrung durch Netzfehler (Praezedenz: Horizont 3 schlechter als 2,
    `PREREG_bootstrap_horizon.md` par.9f). Offen: Horizont, Lehrer, ob als Arm neben g3-b09 oder als dessen Ziel.
+
+### par.15.6 ERGEBNIS Stufe-2-Regel an g3-b09 (2026-12-14): VERFALL in beiden Seeds, g3-b10 laeuft ab K
+
+Regel par.15.3, ausgewertet mit `tools/checkpoint_val_eval.py` (Datei-Bootstrap 1.000 Ziehungen, Seed 20261004, Block =
+Datei) plus Auswertung R3-R5 je Stand (`tools/probes/g3_b09_stage2_rule.py`); Artefakt
+`evaluations/artifacts/g3_b09_stage2_rule.json`. Val-Satz `data/window_entity_g3_val.txt` (100 Dateien, = Bezug g3-b01,
+par.15.5 Nr. 1). Grundmenge: Zeilen R3-R5 mit `wdl_outcome` >= 0 und `value_weights` > 0, n = 119.583 (gleich fuer alle
+16 Staende); Einheit Brier je Zustand, P(Sieg) gegen reinen Ausgang. Selbstpruefung: Brier und `policy_val_loss` gleich
+`epoch_history` auf 1e-8 (geprueft am Artefakt). Laufzeit GEBREMST (Plan-T-Arena daneben).
+
+| Seed | K (kleinster Brier R3-R5, 16 Staende) | Brier K | P (kleinste `policy_val_loss`) | Brier P | P minus K | KI 95 % |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | e2p50 | 0,14843 | ep4 (1,23906) | 0,15089 | +0,00246 | [+0,00054; +0,00443] |
+| 2 | ep1 | 0,14876 | ep4 (1,24334) | 0,15183 | +0,00307 | [+0,00087; +0,00529] |
+
+**Verdikt nach par.15.3: Verfall in beiden Seeds.** g3-b10 laeuft ab K (s1 ab e2p50, mitten in Epoche 2; s2 ab ep1);
+g3-b11 sitzt auf der Epoche von g3-b10 mit der kleinsten `policy_val_loss`, ohne Brier-Schranke. Lauf nur auf Wort des
+Nutzers.
+
+Mitgelesen ohne Verdikt (Brier alle Runden, Val n 193.396, Train n 190.042 aus 100 festen Trainingsdateien,
+`evaluations/artifacts/g3_b09_train_files_100.txt`): Luecke Val minus Train waechst monoton, bei g3-b09 in allen acht
+Zellen kleiner als beim Bezug g3-b01 (Epoche 4: 0,0175 gegen 0,0205 / 0,0213). Epoche des Brier-Minimums (alle Runden)
+Epoche 1 in allen vier Laeufen. Grenzen: das KI gilt fuer P gegen K, nicht fuer die Auswahl von K (Abstand zum
+Zweitbesten s1 0,00023, s2 0,00002); die Selbstpruefung des Werkzeugs meldet FAIL nur fuer `value_val_loss` (Verlust des
+parametrischen Kopfs, 0,169 gegen 4,151 im Manifest), Ursache nicht untersucht, fuer die Regel ohne Belang. Vor dem Start
+von g3-b10 s1 zu pruefen: Start mitten in Epoche 2 ueber `--lr-schedule-start-epoch 1.5` (Bruchteil, Commit `b75a10f7`).
