@@ -56,6 +56,7 @@ EXCEPTIONS = {
     "towers-freeze-value-tower": "g2-b46: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-block": "g2-b45: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "towers-value-head-param": "g2-b51: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
+    "value-head-param": "g3-b09: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "margin-form-teacher": "g2-b49: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "margin-form-teacher-mu": "g2-b49: wie margin-form-teacher",
     "margin-form-teacher-source": "g2-b49: wie margin-form-teacher (mit Lehrer immer, auch 'same')",
@@ -185,7 +186,7 @@ class TrainManifestFlags(unittest.TestCase):
         """g2-b82/g2-b83 Stufe 2: der Versatz geht nur bei K > 0 in die Folgearm-Knoepfe
         (K = 0: Manifest, Fingerabdruck und Checkpoint bitgleich zum Bestand)."""
         self.assertIn('    if lr_schedule_start_epoch:\n'
-                      '        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)',
+                      '        _followup_knobs["lr_schedule_start_epoch"] = lr_start_epoch_knob_value(lr_schedule_start_epoch)',
                       self.text)
         self.assertEqual(self.text.count('_followup_knobs["lr_schedule_start_epoch"]'), 1)
 

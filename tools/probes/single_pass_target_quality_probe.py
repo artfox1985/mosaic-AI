@@ -30,15 +30,16 @@ from __future__ import annotations
 
 import argparse
 import glob
-import gzip
 import json
 import math
 import os
-import pickle
 import sys
 import time
 
 import numpy as np
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+import corpus_io  # noqa: E402
 
 KL_ALPHA = 0.5          # additive Glaettung der Arm-Besuche (Annahme, s.o.)
 MIN_VISITS_RANK = 8     # par.12a Messgroesse (3)
@@ -183,8 +184,7 @@ def select_positions(data_dir: str, net_seed: int, per_round: int, per_game: int
     for fi in order:
         if all(v <= 0 for v in need.values()):
             break
-        with gzip.open(files[fi], "rb") as fh:
-            recs = pickle.load(fh)
+        recs = corpus_io.load_records(files[fi])
         stats["files_read"] += 1
         by_game: dict[str, list[dict]] = {}
         for rec in recs:

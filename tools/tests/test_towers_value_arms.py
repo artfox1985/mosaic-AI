@@ -1269,11 +1269,15 @@ class Recipes(unittest.TestCase):
         files += [REPO / "models" / f"entity_g2_{a}.recipe.json" for a in ("b42", "b43", "b44", "b45", "b46",
                                                                          "b49", "b51", "b52", "b65")]
         for f in files:
+            if not f.exists():  # Kette beim Wechsel g2 -> g3 geloescht (Commit 3e87761b)
+                continue
             text = f.read_text(encoding="utf-8")
             self.assertNotIn(chr(0x2014), text, f.name)
             self.assertNotIn("OneDrive", text, f.name)
 
 
+@unittest.skipUnless((REPO / "tools" / "chains" / "entity_g2_value_arms.ps1").exists(),
+                     "Kette beim Wechsel g2 -> g3 geloescht (Commit 3e87761b)")
 class ChainDryRun(unittest.TestCase):
     """Trockenlauf der Kette (-DryRun): nur Befehle drucken, nichts starten."""
     CHAIN = REPO / "tools" / "chains" / "entity_g2_value_arms.ps1"
