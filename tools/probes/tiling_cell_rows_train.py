@@ -12,6 +12,11 @@ Auftragsformulierung genannte Absatz "Training g2-b16 NEU" steht in der Fassung 
 Arbeitsbaum NICHT (Grep nach "g2-b16 NEU" ueber *.md, 2026-12-10, ohne Treffer); die Bauform hier folgt
 den Auftragspunkten.
 
+G3 (g3-b13sN, PREREG_entity_net_tiling.md par.4i-f): derselbe Ablauf mit g3-b01sN als Quelle. Dessen
+Policy-Kopf ist schon 451 breit (Verbreiterung beim Warmstart), die Zell-Zeilen sind exakt Null; `widen_state`
+nimmt Breite 451 darum ohne Auffuellen an und prueft die Nullen, `freeze_check` vergleicht dann ebenfalls nur
+die Zeilen 0-414 der letzten Schicht.
+
 WARUM so (Einfrieren und Features): Rumpf und versteckte Policy-Schicht sind eingefroren und im
 eval-Modus deterministisch. Die Eingabe der letzten Policy-Schicht (Ausgang von `policy_head[:-1]`,
 per forward_pre_hook auf `policy_head[-1]`, also aus dem unveraenderten `forward`) haengt damit nur an
@@ -127,15 +132,26 @@ def last_policy_layer_keys(state: dict):
 
 
 def widen_state(state: dict, width: int = TARGET_WIDTH) -> dict:
-    """Kopie des state_dict mit der letzten Policy-Schicht auf `width` Zeilen aufgefuellt (Nullzeilen),
-    ueber `train.widen_policy_head_rows` (Bestandsfunktion des Warmstarts). Verlangt genau Breite
-    CELL_BASE; sonst ValueError (ein schon breiter Kopf traegt moeglicherweise trainierte Zellzeilen)."""
+    """Kopie des state_dict mit der letzten Policy-Schicht in Breite `width`.
+
+    * Breite 415 (g2-b87): aufgefuellt mit Nullzeilen ueber `train.widen_policy_head_rows` (Bestandsfunktion des
+      Warmstarts).
+    * Breite 451 (g3-Netze, die Zeilen stammen aus der Verbreiterung beim Warmstart): Kopie ohne Aufuellen, ABER
+      nur wenn die Zell-Zeilen (Gewicht und Bias, IDs 415-450) EXAKT Null sind; ein Netz mit schon trainierten
+      Zell-Zeilen waere kein Ausgangspunkt (ValueError).
+    Jede andere Breite: ValueError."""
     from train import widen_policy_head_rows
     wk, bk = last_policy_layer_keys(state)
     w = state[wk]
-    if int(w.shape[0]) != CELL_BASE:
-        raise ValueError(f"Policy-Breite {int(w.shape[0])}, erwartet {CELL_BASE} (nur 415 -> {width})")
+    rows = int(w.shape[0])
     new = {k: v.detach().clone() for k, v in state.items()}
+    if rows == width:
+        if float(w[CELL_BASE:].abs().max()) != 0.0 or float(state[bk][CELL_BASE:].abs().max()) != 0.0:
+            raise ValueError(f"Policy-Breite {rows}, aber die Zell-Zeilen {CELL_BASE}-{width - 1} sind nicht Null "
+                             f"(schon trainiert?); kein Ausgangspunkt")
+        return new
+    if rows != CELL_BASE:
+        raise ValueError(f"Policy-Breite {rows}, erwartet {CELL_BASE} (-> {width}) oder {width} mit Null-Zellzeilen")
     # Nur die Form der letzten Schicht wird gelesen: Platzhalter statt eines 451er-Modells. Nur
     # dieser Schluessel steht drin, damit `policy_head.0` beim zweilagigen Kopf unberuehrt bleibt.
     shape_proxy = {wk: torch_empty(width, int(w.shape[1])), bk: torch_empty(width)}
@@ -426,9 +442,10 @@ def freeze_check(source_state: dict, saved_state: dict) -> dict:
         a, b = source_state[k].detach().cpu(), saved_state[k].detach().cpu()
         n_checked += 1
         if k in (wk, bk):
-            if b.shape[0] != TARGET_WIDTH or a.shape[0] != CELL_BASE or a.shape[1:] != b.shape[1:]:
-                problems.append(f"{k}: Form {tuple(a.shape)} -> {tuple(b.shape)}, erwartet {CELL_BASE} -> {TARGET_WIDTH}")
-            elif a.dtype != b.dtype or not torch.equal(a, b[:CELL_BASE]):
+            if b.shape[0] != TARGET_WIDTH or a.shape[0] not in (CELL_BASE, TARGET_WIDTH) or a.shape[1:] != b.shape[1:]:
+                problems.append(f"{k}: Form {tuple(a.shape)} -> {tuple(b.shape)}, erwartet {CELL_BASE} oder "
+                                f"{TARGET_WIDTH} -> {TARGET_WIDTH}")
+            elif a.dtype != b.dtype or not torch.equal(a[:CELL_BASE], b[:CELL_BASE]):
                 problems.append(f"{k}: Zeilen 0-{CELL_BASE - 1} weichen vom Original ab")
             else:
                 n_equal += 1
@@ -473,7 +490,7 @@ def file_blocks(file_starts, rows) -> np.ndarray:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--checkpoint", required=True, help="g2-b87sN (Policy-Breite 415, mit Rundenbloecken)")
+    ap.add_argument("--checkpoint", required=True, help="g2-b87sN (Breite 415) oder g3-b01sN (Breite 451, Zell-Zeilen Null), jeweils mit Rundenbloecken")
     ap.add_argument("--recipe", default="models/entity_g2_b25.recipe.json")
     ap.add_argument("--recipe-class", default="base")
     ap.add_argument("--train-manifest", default=None,
@@ -545,8 +562,9 @@ def main() -> int:
     batch_size = int(args.batch_size or BATCH_SIZE)
     src_state = ckpt["model_state"]
     width_in = policy_width_from_state(src_state)
-    if width_in != CELL_BASE:
-        raise SystemExit(f"ABBRUCH: Policy-Breite des Checkpoints {width_in}, erwartet {CELL_BASE}")
+    if width_in not in (CELL_BASE, TARGET_WIDTH):
+        raise SystemExit(f"ABBRUCH: Policy-Breite des Checkpoints {width_in}, erwartet {CELL_BASE} (g2) oder "
+                         f"{TARGET_WIDTH} mit Null-Zellzeilen (g3)")
     print(f"   Checkpoint {rel(args.checkpoint)}, Basis-Manifest {rel(man_path)}, Geraet {device.type}, "
           f"Threads {torch.get_num_threads()}, lr {args.lr}, Batch {batch_size}, Seed {args.seed}, "
           f"{KNOB}=1", flush=True)

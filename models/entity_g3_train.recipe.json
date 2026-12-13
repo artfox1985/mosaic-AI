@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "train",
-  "description": "g3 Plan T, Rumpf-Training (evaluations/PREREG_entity_g3_experiment_plan.md par.3, par.8 Nr. 2, 3, 5, 6, par.10.2 E1, E4). Basis = Rezept der g2-b87-Linie (models/entity_g2_b25.recipe.json, Klasse base): lr 5e-05 cosine, lr_t_max 12, nortv, lambda je Runde 0,3, Margin-Kopf mit Rest-Ziel, q 0,25, Entity d48 L2 H4. Geaendert: epochs 4 (E1; Epoche 2 bleibt bitgleich zu 8 Epochen bei lr_t_max 12), KEIN Traeger-Manifest (jede Datei traegt Policy, keine Maske; ohne MOSAIC_CARRIER_MANIFEST gilt das Bestandsverhalten), eigener Val-Satz (MOSAIC_VAL_POOL trifft genau die 100 Val-Dateien aus tools/build_window_entity_g3.py, val_frac so, dass round(Dateien mal val_frac) = 100), input_rescale_v1 fest (Fenster par.8), MOSAIC_CACHE_ROOT_MARGIN_MOMENTS 1 in allen Zellen (ein Cache bedient alle Arme). Warmstart und Seed kommen NICHT aus dem Rezept: --load g2-b87s<N> --seed <N> --name g3-bXXs<N>_p (die Kette tools/chains/entity_g3_plan_t.ps1 setzt sie). Je Zelle: Fenster (Faktor A, Liste und Cache), margin_form_search_mu 0,3 (Faktor C), MOSAIC_CHIP_MEMORY_FEATURES (Faktor D, Cache mit und ohne Chip-Werte), weight_decay 1e-4 (Faktor E). Aufruf: python -X utf8 -u train.py --recipe models/entity_g3_train.recipe.json --class <b01..b08> --load g2-b87s<N> --name g3-b0Xs<N>_p --seed <N>",
+  "description": "g3 Plan T, Rumpf-Training (evaluations/PREREG_entity_g3_experiment_plan.md par.3, par.8 Nr. 2, 3, 5, 6, par.10.2 E1, E4). Basis = Rezept der g2-b87-Linie (models/entity_g2_b25.recipe.json, Klasse base): lr 5e-05 cosine, lr_t_max 12, nortv, lambda je Runde 0,3, Margin-Kopf mit Rest-Ziel, q 0,25, Entity d48 L2 H4. Geaendert: epochs 4 (E1; Epoche 2 bleibt bitgleich zu 8 Epochen bei lr_t_max 12), KEIN Traeger-Manifest (jede Datei traegt Policy, keine Maske; ohne MOSAIC_CARRIER_MANIFEST gilt das Bestandsverhalten), eigener Val-Satz (MOSAIC_VAL_POOL trifft genau die 100 Val-Dateien aus tools/build_window_entity_g3.py, val_frac so, dass round(Dateien mal val_frac) = 100), input_rescale_v1 fest (Fenster par.8), MOSAIC_CACHE_ROOT_MARGIN_MOMENTS 1 in allen Zellen (ein Cache bedient alle Arme). Warmstart und Seed kommen NICHT aus dem Rezept: --load g2-b87s<N> --seed <N> --name g3-bXXs<N>_p (die Kette tools/chains/entity_g3_plan_t.ps1 setzt sie). Je Zelle: Fenster (Faktor A, Liste und Cache), margin_form_search_mu 0,3 (Faktor C), MOSAIC_CHIP_MEMORY_FEATURES (Faktor D, Cache mit und ohne Chip-Werte), weight_decay 1e-4 (Faktor E). Aufruf: python -X utf8 -u train.py --recipe models/entity_g3_train.recipe.json --class <b01..b09> --load g2-b87s<N> --name g3-b0Xs<N>_p --seed <N>",
   "common": {
     "epochs": 4,
     "lr": 5e-05,
@@ -102,6 +102,14 @@
       "env": {
         "MOSAIC_CHIP_MEMORY_FEATURES": "1"
       }
+    },
+    "b09": {
+      "description": "g3-b09 (Ast par.15 in PREREG_entity_g3_window.md, par.15.2/15.5): wie b01 (Fenster 26.000, kein Chip, Form-Ziel aus der Suche aus, kein Weight Decay), aber der Wert-HAUPTkopf ist parametrisch (logistic: Lage, Skala), kalt gestartet; alles andere kommt warm aus --load (Rumpf, value_head.0, Policy, points). Zwischenstaende je Viertel-Epoche (epoch_snapshots) zusaetzlich zu den Epochenstaenden. Rundenbloecke (A1, Stufe 1/2) bleiben frei und entstehen in der Kette wie bei b01.",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0.h5",
+      "val_frac": 0.0385,
+      "value_head_param": "logistic",
+      "epoch_snapshots": "0.25,0.5,0.75"
     }
   }
 }

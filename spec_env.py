@@ -160,6 +160,9 @@ UNMAPPED_ON_PURPOSE = {
     # Messinstrument der Kalibrierungs-Arena g2-b66. Ohne Env-Knopf: ein prozessweiter Wert gaelte fuer beide
     # Seiten (genau der Mangel von MOSAIC_VALUE_CAL_A/B in einer Arena Netz gegen Netz).
     "leaf_value_round_scale": "Seiten-Feld ohne Env-Knopf (Messinstrument par.7c); wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_g3_experiment_plan.md par.12b Stufe 2 (2026-12-13): Arme S und Z-d, je Seite.
+    "two_pass_symmetric": "Seiten-Feld ohne Env-Knopf (g3 par.12b, Arm S); wirkt nur ueber den Rust-Spec-Leser",
+    "two_pass_max_depth": "Seiten-Feld ohne Env-Knopf (g3 par.12b, Arm Z-d); wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

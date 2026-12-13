@@ -279,6 +279,8 @@ class G2B35Recipe(unittest.TestCase):
                               ns["margin_form_sigma"], ns["margin_form_sigma_by_round"]),
                              (None, False, "fixed", None, None), cls)
 
+    @unittest.skipUnless((REPO / "tools" / "chains" / "entity_g2_b35.ps1").exists(),
+                         "Kette beim Wechsel g2 -> g3 geloescht (Commit 3e87761b)")
     def test_chain_maps_arms_to_existing_classes(self):
         """tools/chains/entity_g2_b35.ps1: jede Rezeptklasse, die die Kette nennt, steht im Rezept;
         die Arme b35..b38 behalten ihre Klassen."""

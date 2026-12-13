@@ -3490,7 +3490,7 @@ fn tiling_choice_field(
 /// kanonische Reihenfolge fuer alle Vorzugs-Stellen. Bei unbesetzten
 /// Knoepfen (`MOSAIC_SPALTENBAU`/`MOSAIC_PLATTENBAU` unset) liefern alle
 /// drei Glieder `None` (dokumentiertes No-Op-Verhalten der Module selbst).
-fn builder_drafting_preference(state: &GameState) -> Option<Action> {
+pub(crate) fn builder_drafting_preference(state: &GameState) -> Option<Action> {
     crate::provocation::preference_move(state)
         .or_else(|| crate::plate_builder::drafting_preference(state))
         .or_else(|| crate::plate_builder::dome_preference(state))

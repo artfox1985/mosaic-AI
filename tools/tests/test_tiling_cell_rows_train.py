@@ -89,10 +89,27 @@ class Widen(unittest.TestCase):
         # die Eingabe wurde nicht veraendert (Kopie)
         self.assertEqual(tuple(state[wk].shape)[0], 415)
 
-    def test_widen_only_from_415(self):
+    def test_widen_accepts_451_only_with_zero_cell_rows(self):
+        # g3-Netze: Breite 451 mit Null-Zellzeilen (Verbreiterung beim Warmstart) ist ein gueltiger Ausgangspunkt
         wide = _ckpt(_make_net(num_actions=451))["model_state"]
+        wk, bk = tcr.last_policy_layer_keys(wide)
+        wide[wk][415:] = 0.0
+        wide[bk][415:] = 0.0
+        new = tcr.widen_state(wide)
+        for k in wide:
+            self.assertTrue(torch.equal(new[k], wide[k]), k)
+        self.assertIsNot(new[wk], wide[wk])
+        # schon trainierte Zellzeilen (Gewicht oder Bias) sind es nicht
+        for key in (wk, bk):
+            bad = {k: v.clone() for k, v in wide.items()}
+            bad[key][420] += 1e-3
+            with self.assertRaises(ValueError):
+                tcr.widen_state(bad)
+
+    def test_widen_rejects_other_widths(self):
+        other = _ckpt(_make_net(num_actions=420))["model_state"]
         with self.assertRaises(ValueError):
-            tcr.widen_state(wide)
+            tcr.widen_state(other)
 
     def test_last_layer_key_two_layer(self):
         state = _ckpt(_make_net())["model_state"]
@@ -231,6 +248,20 @@ class FreezeCheck(unittest.TestCase):
         fc = tcr.freeze_check(src, saved)
         self.assertTrue(fc["ok"], fc["problems"])
         self.assertEqual(fc["n_tensors_checked"], len(src))
+
+    def test_ok_from_451_source(self):
+        net = _make_net(num_actions=451)
+        src = _ckpt(net)["model_state"]
+        wk, bk = tcr.last_policy_layer_keys(src)
+        src[wk][415:] = 0.0
+        src[bk][415:] = 0.0
+        widened = tcr.widen_state(src)
+        saved = tcr.assemble_state(src, widened, torch.ones(36, src[wk].shape[1]), torch.ones(36))
+        fc = tcr.freeze_check(src, saved)
+        self.assertTrue(fc["ok"], fc["problems"])
+        saved[wk] = saved[wk].clone()
+        saved[wk][3, 0] += 1.0
+        self.assertFalse(tcr.freeze_check(src, saved)["ok"])
 
     def test_manipulated_tensor_fails(self):
         src, saved, wk, bk = self._states()

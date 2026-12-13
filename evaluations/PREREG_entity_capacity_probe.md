@@ -230,4 +230,5 @@ VOR dem Bau und VOR dem Lauf, DIAGNOSE OHNE VERDIKT, die Leseregel der rollenbez
 
 Offen nach par.1 bis par.3: wie viel der Rumpf (1,9 Prozent der Parameter) gegenueber Flach-Zweig und Fusion zur
 Vorhersage beitraegt. Als Kandidat fuer g4 vorgemerkt (Nutzer 2026-12-10: *"mach das"*), Bauform-Vorschlag in
-`PREREG_entity_g3_window.md` par.14. Nichts registriert, nichts gebaut.
+`PREREG_entity_g3_window.md` par.14. Registriert und gelaufen als `PREREG_entity_g4_experiment_plan.md` par.6a
+(2026-12-13, an g2-b87): der Rumpf traegt, vor allem die Policy; der Flach-Zweig traegt mehr, vor allem den Wert.

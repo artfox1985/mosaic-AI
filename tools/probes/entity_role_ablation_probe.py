@@ -37,6 +37,12 @@ Je Checkpoint (an JEDEM Netz beide Rollen, damit "Rolle" und "Netzstand" getrenn
    Tuerme-Netz (g2-b35): die Sonde schaltet `detach_value_base` nur fuer die Wichtigkeit der Karte
    aus; die Karte misst dort, was der Wert-Turm LIEST, nicht was er formt.
 
+7. Zweig-Ablation (PREREG_entity_g4_experiment_plan.md par.6/par.8 Nr. 1, Diagnose ohne Verdikt; --branch-ablation,
+   Standard aus; --branch-only rechnet NUR sie): je Netz, ohne Nachtraining, (rumpf) der Ausgang des Entity-Rumpfs
+   (`trunk.flat`, vor Abflachen und Fusion), (flach_zweig) der Ausgang des Flach-Zweigs (`flat_branch.relu`), (beide)
+   als Kontrolle, je GANZ auf den Mittelwert aus der Auswahlhaelfte. Auswertung wie Punkt 3 (je Runde R1-R5, R3-R5,
+   gesamt; `brier_leaf` ist auf R1-R4 der Brier des Rundenblocks der Runde). Schluessel `branch_ablation` je Netz.
+
 Speicher: die Aktivierungen leben nur je Batch; gehalten werden Summen je Einheit, je Zeile wenige
 Skalare und die Log-Policy des unveraenderten Netzes auf der Pruefhaelfte (Zeilen x Aktionen, float32).
 
@@ -376,6 +382,28 @@ class HalfCache:
                         "brier_zeilen": int((s & self.brier_mask).sum()),
                         "dateien_mit_zeilen": int(np.unique(self.file_pos[s]).size)}
         return out
+
+
+def narrow_policy_width(cache, width: int) -> dict:
+    """Policy-Ziel und Legalmaske auf die Breite eines SCHMALEREN Netzes kuerzen (in place).
+
+    Anlass 2026-12-13: `NUM_ACTIONS` ist seit dem Netz-Tiling S1 451 (config.py:85, Zell-IDs 415..450 additiv neben
+    274..327), g2-b87 hat 415 Aktionen. Ein 415er-Netz sieht die Zell-IDs nicht; gekuerzt wird nur, wenn das Ziel
+    dort KEINE Masse traegt (sonst Abbruch). Legale Zell-IDs in der Maske fallen weg -- genau die Sicht des
+    415er-Netzes, dessen Tiling ueber 274..327 laeuft. Rueckgabe: Zaehlung fuer das Artefakt."""
+    dropped_mass, dropped_legal, rows = 0.0, 0, 0
+    for b in cache.batches:
+        tp, mk = b["target_p"], b["masks"]
+        if tp.shape[1] <= width:
+            continue
+        dropped_mass += float(tp[:, width:].abs().sum())
+        dropped_legal += int((mk[:, width:] > 0).sum())
+        rows += int(tp.shape[0])
+        b["target_p"], b["masks"] = tp[:, :width].contiguous(), mk[:, :width].contiguous()
+    if dropped_mass > 1e-6:
+        raise SystemExit(f"ABBRUCH: Policy-Ziel traegt {dropped_mass:.4g} Masse jenseits Breite {width}")
+    return {"breite_netz": width, "zeilen_gekuerzt": rows, "legale_eintraege_entfernt": dropped_legal,
+            "zielmasse_entfernt": dropped_mass}
 
 
 def build_half_cache(ds, rows, file_pos_local, n_files, batch_size, exclude_round5: bool):
@@ -1301,6 +1329,80 @@ def evaluate_net(model, specs, sel: HalfCache, chk: HalfCache, device, boot_idx,
     return out
 
 
+# ---------------------------------------------------------------------------
+# Zweig-Ablation (PREREG_entity_g4_experiment_plan.md par.6 / par.8 Nr. 1, Diagnose ohne Verdikt)
+# ---------------------------------------------------------------------------
+
+BRANCH_TRUNK = "trunk.flat"          # Ausgang des Entity-Rumpfs (conv.norm, [B, 36, C]), VOR dem Abflachen+Fusion
+BRANCH_FLAT = "flat_branch.relu"     # Ausgang des Flach-Zweigs (flat_branch[-1], [B, H]), VOR der Fusion
+BRANCH_CONFIGS = {"rumpf": [BRANCH_TRUNK], "flach_zweig": [BRANCH_FLAT], "beide": [BRANCH_TRUNK, BRANCH_FLAT]}
+BRANCH_PREREG = "PREREG_entity_g4_experiment_plan.md par.6 (Attention-Ablation) und par.8 Nr. 1 (Diagnose)"
+
+
+def branch_specs(specs: dict) -> dict:
+    """Die zwei Abgriffe der Zweig-Ablation aus den Ablationsschichten. Beide Module sind die EINZIGEN
+    Eingaenge der Fusion (neural_net.py:2186-2188: `shared = fusion(cat([conv(x).flatten(1),
+    flat_branch(x_flat)]))`); conv gibt `self.norm(x)` zurueck (neural_net.py:2423)."""
+    missing = [n for n in (BRANCH_TRUNK, BRANCH_FLAT) if n not in specs]
+    if missing:
+        raise ValueError(f"Zweig-Abgriffe fehlen: {missing}")
+    return {n: specs[n] for n in (BRANCH_TRUNK, BRANCH_FLAT)}
+
+
+def compact_branch_rows(summ: dict) -> dict:
+    """Je Zeilenmenge die vier Kennzahlen als (diff, ci95) fuer die Konsole und den schnellen Blick;
+    `brier_leaf` (Wert, den die Suche liest) ist auf R1-R4 der Rundenblock der Runde, auf R5 der Hauptkopf."""
+    out = {}
+    for key, res in summ.items():
+        out[key] = {m: {"diff": v.get("diff"), "ci95": v.get("ci95"), "n_zeilen": v.get("n_zeilen")}
+                    for m, v in res.items()}
+    return out
+
+
+def evaluate_branch_ablation(model, specs: dict, sel: HalfCache, chk: HalfCache, device, boot_idx,
+                             exclude_round5: bool, label: str) -> dict:
+    """Mittelwert-Ablation GANZER Zweige ohne Nachtraining: (rumpf) Ausgang des Entity-Rumpfs,
+    (flach_zweig) Ausgang des Flach-Zweigs, (beide) Kontrolle; Mittelwert je Einheit aus der
+    Auswahlhaelfte, Auswertung auf der Pruefhaelfte als gepaarte Differenz zum unveraenderten Netz
+    (ablation_summary: je Runde R1-R5, R3-R5, gesamt; Policy-Verlust, KL, Brier Hauptkopf, Brier des
+    gelesenen Werts = Rundenblock R1-R4)."""
+    t0 = time.monotonic()
+    sub = branch_specs(specs)
+    means = compute_means(model, sel, sub, device)
+    n_units = {n: int(np.asarray(means[n]).size) for n in sub}
+    print(f"  [{label}] Zweig-Ablation: Mittelwerte ({', '.join(f'{n} {k}' for n, k in n_units.items())} "
+          f"Einheiten) auf {sel.n:,} Zeilen, {time.monotonic() - t0:.1f} s", flush=True)
+    base = forward_rows(model, chk, device, exclude_round5, keep_logp=True)
+    base_logp = base.pop("logp")
+    base["kl"] = np.zeros(chk.n)
+    print(f"  [{label}] Zweig-Ablation: unveraendertes Netz auf {chk.n:,} Zeilen, {time.monotonic() - t0:.1f} s",
+          flush=True)
+    configs = {}
+    for ci, (cname, members) in enumerate(BRANCH_CONFIGS.items(), 1):
+        t1 = time.monotonic()
+        plan = {n: np.ones(n_units[n], dtype=bool) for n in members}
+        with MeanAblationHooks(sub, plan, means, device):
+            rows = forward_rows(model, chk, device, exclude_round5, base_logp=base_logp)
+        if np.array_equal(rows["ce"], base["ce"]):
+            raise SystemExit(f"ABBRUCH: Zweig-Ablation {cname} laesst den Ausgang unveraendert (Hook greift nicht)")
+        summ = ablation_summary(rows, base, chk, boot_idx)
+        configs[cname] = {"schichten": members, "abladierte_einheiten": {n: n_units[n] for n in members},
+                          "ergebnis": summ}
+        g, r345 = summ["gesamt"], summ["R3-R5"]
+        print(f"  [{label}] Zweig-Ablation {ci}/{len(BRANCH_CONFIGS)} {cname}: gesamt dPolicy "
+              f"{_fmt(g['policy_loss']['diff'])} KL {_fmt(g['policy_kl']['diff'])} dBrier {_fmt(g['brier_main']['diff'])}"
+              f"; R3-R5 dBrier {_fmt(r345['brier_main']['diff'])} ({time.monotonic() - t1:.1f} s)", flush=True)
+    return {"auftrag": BRANCH_PREREG,
+            "abgriffe": {BRANCH_TRUNK: "model.conv (Ausgang der Abschluss-LN, [B, 36, C]); Fusions-Eingang "
+                                       "conv(x).flatten(1)",
+                         BRANCH_FLAT: "model.flat_branch (Ausgang der letzten ReLU, [B, H]); Fusions-Eingang f"},
+            "n_einheiten": n_units,
+            "rundenbloecke": getattr(model, "margin_round_blocks", "none"),
+            "n_je_zeilenmenge": chk.counts(),
+            "konfigurationen": configs,
+            "sekunden": round(time.monotonic() - t0, 1)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--checkpoints", nargs="+", default=list(DEFAULT_CHECKPOINTS))
@@ -1316,10 +1418,23 @@ def main() -> int:
     ap.add_argument("--batch-size", type=int, default=512)
     ap.add_argument("--device", default=None, choices=["cuda", "cpu"])
     ap.add_argument("--threads", type=int, default=None)
-    ap.add_argument("--out", default="evaluations/artifacts/entity_role_ablation_probe.json")
+    ap.add_argument("--out", default=None,
+                    help="Artefakt (Default: entity_role_ablation_probe.json, mit --branch-only "
+                         "entity_branch_ablation.json)")
+    ap.add_argument("--branch-ablation", action="store_true",
+                    help="zusaetzlich die Zweig-Ablation (Schluessel branch_ablation je Netz): Rumpf-Ausgang, "
+                         "Flach-Zweig, beide, je ganz auf den Mittelwert; Standard: aus")
+    ap.add_argument("--branch-only", action="store_true",
+                    help="NUR die Zweig-Ablation (impliziert --branch-ablation; Punkte 1-6 entfallen, "
+                         "kein Regel-Verdikt)")
     ap.add_argument("--no-usage-map", action="store_true",
                     help="Nutzungskarte der Breite (Schluessel usage_map je Netz) auslassen; Standard: an")
     args = ap.parse_args()
+    if args.branch_only:
+        args.branch_ablation = True
+    if args.out is None:
+        args.out = ("evaluations/artifacts/entity_branch_ablation.json" if args.branch_only
+                    else "evaluations/artifacts/entity_role_ablation_probe.json")
     if args.net_roles is None or args.net_seeds is None:
         if list(args.checkpoints) != list(DEFAULT_CHECKPOINTS):
             raise SystemExit("ABBRUCH: zu eigenen --checkpoints gehoeren --net-roles und --net-seeds")
@@ -1411,19 +1526,34 @@ def main() -> int:
         if getattr(model, "value_head_variant", None) != "margin":
             raise SystemExit(f"ABBRUCH: {cp} ohne Margin-Wertkopf")
         model.to(device).eval()
+        width = int(ckpt.get("num_actions") or sel.batches[0]["target_p"].shape[1])
+        narrowing = {"auswahl": narrow_policy_width(sel, width), "pruefung": narrow_policy_width(chk, width)}
+        if narrowing["pruefung"]["zeilen_gekuerzt"]:
+            print(f"  Policy-Breite des Netzes {width}: Ziel/Maske gekuerzt, "
+                  f"{narrowing['pruefung']['legale_eintraege_entfernt']:,} legale Zell-IDs entfernt (Pruefhaelfte)",
+                  flush=True)
         specs = ablation_specs(model)
         n_layers_probe = len(specs)
-        res = evaluate_net(model, specs, sel, chk, device, boot_idx, exclude_round5, f"{net_role} s{seed}",
-                           usage_map=not args.no_usage_map)
+        label = f"{net_role} s{seed}"
+        t_net = time.monotonic()
+        res = ({} if args.branch_only else
+               evaluate_net(model, specs, sel, chk, device, boot_idx, exclude_round5, label,
+                            usage_map=not args.no_usage_map))
+        if args.branch_ablation:
+            res["branch_ablation"] = evaluate_branch_ablation(model, specs, sel, chk, device, boot_idx,
+                                                              exclude_round5, label)
+        res.setdefault("sekunden", round(time.monotonic() - t_net, 1))
+        res["policy_breite"] = narrowing
         res.update({"checkpoint": cp, "rolle_netz": net_role, "seed": seed, "version": ckpt.get("version"),
                     "epochs": ckpt.get("epochs"),
                     "a1_rundenbloecke": getattr(model, "margin_round_blocks", "none"),
                     "architektur": "towers" if hasattr(model, "detach_value_base") else "joint"})
         nets.append(res)
-        v = res["verdikte_netz"]
-        print(f"  [{net_role} s{seed}] Regel 1 Policy {v['regel1']['policy']['stufe']}, Wert "
-              f"{v['regel1']['value']['stufe']}; Regel 2 {v['regel2']['stufe']}; {res['sekunden']:.1f} s",
-              flush=True)
+        if "verdikte_netz" in res:
+            v = res["verdikte_netz"]
+            print(f"  [{net_role} s{seed}] Regel 1 Policy {v['regel1']['policy']['stufe']}, Wert "
+                  f"{v['regel1']['value']['stufe']}; Regel 2 {v['regel2']['stufe']}; {res['sekunden']:.1f} s",
+                  flush=True)
         if "usage_map" in res:
             um = res["usage_map"]["schichten"]
             print(f"  [{net_role} s{seed}] Karte: " + "; ".join(f"{n} {um[n]['urteil']['urteil']}" for n in um),
@@ -1436,7 +1566,10 @@ def main() -> int:
     passes = {"auswahl": {"ohne_gradient": 1, "mit_gradient_zwei_rueckwaertslaeufe": 1},
               "pruefung": {"unveraendert": 1, "selbstpruefung_ein_batch": 1,
                            "ablation": n_configs * len(FRACTIONS) * len(ROLES)}}
-    if not args.no_usage_map:
+    if args.branch_only:
+        passes = {"auswahl": {"ohne_gradient": 1},
+                  "pruefung": {"unveraendert": 1, "zweig_ablation": len(BRANCH_CONFIGS)}}
+    if not args.no_usage_map and not args.branch_only:
         passes["nutzungskarte"] = {
             "auswahl_mit_gradient": "1 Vorwaertslauf, 1 Rueckwaertslauf je Verbraucher und Batch",
             "pruefung": "1 unveraendert plus je Schicht eine Stilllegung je Klasse ab 2 % der Breite und je "
@@ -1461,7 +1594,7 @@ def main() -> int:
             "wert_lambda_je_runde": list(lams), "root_q_anteil": root_q_frac,
             "exclude_round5": exclude_round5,
             "vorwaertslaeufe_je_netz": passes,
-            "nutzungskarte": None if args.no_usage_map else {
+            "nutzungskarte": None if (args.no_usage_map or args.branch_only) else {
                 "auftrag": USAGE_MAP_PREREG,
                 "traegermenge_anteil": CARRIER_SHARE, "klasse_min_anteil_breite": CLASS_MIN_WIDTH_SHARE,
                 "phasen": list(PHASES),
@@ -1511,8 +1644,20 @@ def main() -> int:
                                     "des Verbraucher-Verlusts (eigene Einheit, je gewichteter Zeile) mit minus ohne "
                                     "Stilllegung; KI 95 % Datei-Bootstrap wie oben"},
         "netze": nets,
-        "verdikte": verdicts_across_seeds(nets),
-        "grenzen": "Mittelwert-Ablation ohne Nachtraining ueberschaetzt den Schaden gegenueber einem schmaler "
+        "verdikte": None if args.branch_only else verdicts_across_seeds(nets),
+        "zweig_ablation": None if not args.branch_ablation else {
+            "auftrag": BRANCH_PREREG, "nur_zweig": bool(args.branch_only),
+            "abgriffe": {BRANCH_TRUNK: "conv.norm-Ausgang (neural_net.py:2423), Einheit Token x Kanal",
+                         BRANCH_FLAT: "flat_branch-Ausgang (neural_net.py:1899-1903), Einheit Neuron"},
+            "konfigurationen": {k: v for k, v in BRANCH_CONFIGS.items()},
+            "grundmenge": "Pruefhaelfte; Zeilen je Runde in val.haelften.pruefung.n_je_zeilenmenge; Mittelwert je "
+                          "Einheit aus der Auswahlhaelfte (alle Zeilen)",
+            "einheiten": "policy_loss und policy_kl: nats je policy-gewichteter Zeile; brier_main: Quadratfehler "
+                         "des Wert-Hauptkopfs je Zeile; brier_leaf: dasselbe fuer den gelesenen Wert (R1-R4 Block "
+                         "der Runde, R5 Hauptkopf); diff gepaart mit minus ohne Ablation, KI 95 % Datei-Bootstrap"},
+        "grenzen": "Zweig-Ablation (falls aktiv): ganze Zweige auf den Mittelwert, ohne Nachtraining, "
+                   "ueberschaetzt den Schaden gegenueber einem ohne diesen Zweig trainierten Netz. "
+                   "Mittelwert-Ablation ohne Nachtraining ueberschaetzt den Schaden gegenueber einem schmaler "
                    "TRAINIERTEN Netz und sagt nichts ueber Spielstaerke; eine Wichtigkeit erster Ordnung "
                    "uebersieht Einheiten, die nur gemeinsam tragen (Registrierung).",
         "laufzeit": {**laufzeit_block(t_wall0, cpu_start=t_cpu0, threads=torch.get_num_threads()),
@@ -1522,7 +1667,7 @@ def main() -> int:
     }
     Path(ROOT / args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(ROOT / args.out).write_text(json.dumps(json_safe(out), indent=1, ensure_ascii=False), encoding="utf-8")
-    for net_role, v in out["verdikte"].items():
+    for net_role, v in (out["verdikte"] or {}).items():
         print(f"Verdikt {net_role}: Regel 1 Policy {v['regel1_halbe_breite']['policy']['verdikt']}, Wert "
               f"{v['regel1_halbe_breite']['value']['verdikt']}; Regel 2 "
               f"{v['regel2_getrennte_einheiten']['verdikt']}", flush=True)

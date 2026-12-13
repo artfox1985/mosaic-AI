@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert b01 bis b05 und b07 (b06, b08 offen), Plan S Seed 1 gespielt, Auswertung nach par.6 erst mit Seed 2; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen (zwei Paesse, Nutzer 2026-12-13); Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -661,3 +661,270 @@ Fruehstopp: g2-b87s1 / s2 gegen Tessa auf denselben Seeds 232 / 400 und 206 / 40
 59,21 / 58,37; `paired_g2-b87sN_vs_tessa_live_s<seed>_fixed200.json`). Dieser Paragraph ist kein Promotions-Beleg;
 eine Promotion laeuft ueber `/mosaic-champion-promotion` und den Nutzer.
 
+
+## par.12 Ergebnis Plan S (2026-12-13)
+
+Gelesen nach par.5 und par.6 mit `tools/probes/plan_s_factorial_summary.py` (Artefakt
+`evaluations/artifacts/plan_s_factorial_summary.json`). Grundmenge: je Lauf 200 Paare fester Laenge je Seed, 40 Bloecke
+zu 5 Paaren, gepoolt 80 Bloecke; Seite A = g2-b90sN, Seite B = Spec des Laufs, Netz g2-b87sN. Seed 1 (t20-t26)
+Hauptmaschine, Seed 2 (t27-t33) zweite Maschine, Artefakte sha256-gleich mit der Freigabe (29 Dateien, 0
+Abweichungen, 2026-12-13). Einheit Margin: Punkte je Partie, B minus A; Einheit Faktor A: Sieganteil von B je Block.
+S1 ist per Aufbau 0 (nicht gespielt). Die Siegzaehler in `blocks` der Arena-Artefakte sind kumuliert; die Siege je
+Block kommen deshalb aus `per_pair_scores` (`a_wins_pair`), Summe gegen `b_wins_total` geprueft.
+
+| Lauf | Tags | Margin s1 | Margin s2 | gepoolt (SE, z) | Sieganteil B gepoolt |
+|---|---|---|---|---|---|
+| S2 (p, -, -, neu) | t20 / t27 | -2,99 | -0,88 | -1,94 (0,66; -2,93) | 0,470 |
+| S3 (eu, Einpass, -, neu) | t21 / t28 | -1,76 | -1,19 | -1,48 (0,78; -1,88) | 0,463 |
+| S4 (p, Einpass, -, alt) | t22 / t29 | -2,47 | -2,43 | -2,45 (0,68; -3,62) | 0,453 |
+| S5 (eu, -, Reuse, neu) | t23 / t30 | +1,16 | -1,29 | -0,06 (0,69; -0,09) | 0,505 |
+| S6 (p, -, Reuse, alt) | t24 / t31 | -1,07 | -0,52 | -0,80 (0,62; -1,28) | 0,508 |
+| S7 (eu, Einpass, Reuse, alt) | t25 / t32 | -0,80 | -0,77 | -0,79 (0,66; -1,19) | 0,471 |
+| S8 (p, Einpass, Reuse, neu) | t26 / t33 | -2,98 | -3,39 | -3,18 (0,65; -4,90) | 0,439 |
+
+**Haupteffekte (SE aus den Block-SE wie registriert; daneben gepaart je Block, ohne Verdikt):**
+
+| Faktor | Messgroesse | Effekt | SE | z | Verdikt | z s1 / s2 | z gepaart |
+|---|---|---|---|---|---|---|---|
+| A Blattwert P(Sieg) | Sieganteil | -0,0175 | 0,0117 | -1,50 | kein Effekt nachgewiesen | -1,67 / -0,53 | -1,68 |
+| (A auf der Margin, berichtet) | Punkte | -1,51 | 0,45 | -3,36 | - | | |
+| B Einpass | Margin | -1,28 | 0,45 | **-2,84** | **VERLIERT** | -2,08 / -1,94 | -3,00 |
+| C Tree Reuse | Margin | +0,26 | 0,45 | +0,57 | kein Effekt nachgewiesen | +1,44 / -0,56 | +0,54 |
+| D Huellenprofil neu | Margin | -0,66 | 0,45 | -1,46 | kein Effekt nachgewiesen | -0,91 / -1,15 | -1,54 |
+
+Vermengte Wechselwirkungen (Margin): AB=CD -0,18 (z -0,39), AC=BD -0,05 (z -0,12), AD=BC -0,28 (z -0,62); keine
+nachgewiesen.
+
+- **Faktor B VERLIERT: HALT H1** (par.10.3 Phase 2, E3). Der Befund liegt beim Nutzer. Die g3-Erzeugung lief mit Einpass
+  (`PREREG_entity_leaf_value_calibration.md` par.8.2); die Nutzer-Notiz, die Ersparnis in die Sims zu stecken (par.5,
+  "Faktor B, Verwendung der Ersparnis"), war an "traegt oder verliert nicht" gebunden und greift damit nicht.
+  Je Runde (Netto je Brett, Haupteffekt B, Beschreibung): R1 -0,37, R2 -1,52, R3 -0,78, R4 +0,22, R5 +0,61; der Verlust
+  sitzt in R2 und R3.
+- **Faktor A:** auf der registrierten Messgroesse (Sieganteil) kein Effekt nachgewiesen; auf der berichteten Margin
+  liegt P(Sieg) -1,51 Punkte zurueck (z -3,36). Kein Verdikt, aber kein Grund fuer P(Sieg) in der Erzeugung.
+- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"): ENTSCHIEDEN 2026-12-13, ZWEI PAESSE auf beiden Seiten**
+  (Nutzer: *"dann zwei pässe für die plan-t-arenen. aber starte noch nicht"*; Grund: alle bisherigen Entity-Arenen,
+  Tor- und Champion-Kanten liefen mit zwei Paessen, die Specs tragen das Feld nicht, Default 0, `knob_registry.rs:133`;
+  Start auf Wort des Nutzers). Vorgeschichte: Formal ist die Bedingung von par.3 fuer einen
+  Nutzer-Entscheid (Einpass traegt) nicht erfuellt. Der Nutzer haelt das Thema aber fuer nicht abgeschlossen
+  (2026-12-13: *"das thema ist noch nicht durch"*; Einwand: bei einer Margin ist der zweite Pass redundant und erzeugt
+  den gemessenen Versatz, par.9 Fit-Tabelle). Die Pass-Einstellung der Plan-T-Arenen bleibt bis zu seinem Entscheid
+  offen; vorgesehen ist zuerst eine Sonde zur Zielqualitaet (Einpass gegen zwei Paesse gegen eine tiefe Referenz,
+  Option 3, Nutzer: *"option 3 ist ok"*); gelaufen 2026-12-13, nicht entscheidbar (par.12a). Beste Plan-S-Spec fuer den Abschluss (par.6):
+  keine Spec schlaegt die Referenz; S5 (nur Reuse) liegt bei -0,06.
+- **Sechs Standard-Kennzahlen** (Haupteffekt auf B minus A, Beschreibung; je Lauf und Seite im Artefakt,
+  `kennzahlen`): Einpass Strafleiste -0,88 (weniger), Reihenfuellung -0,25, Spezialfelder -0,17, volle Spalten -0,05,
+  Punkte -1,28; P(Sieg) Strafleiste +0,45, volle Spalten -0,06, Punkte -1,51; Reuse und Profil an allen Spalten- und
+  Reihengroessen unter 0,1. Plattenpunkte je Kriterium je Lauf und Seite im Artefakt.
+- **Laufzeit je Partie** (beide Seiten zusammen, das Artefakt trennt die Seiten nicht): Seed 1 7,7 bis 10,5 s, Seed 2
+  4,7 bis 9,7 s, 14 Threads; beide Seeds unter Nebenlast (Seed 1 neben GPU-Training der Hauptmaschine, Seed 2 neben
+  g3-b05/b07 drueben) und damit GEBREMST; ein Ersparnis-Vergleich Einpass gegen zwei Paesse ist daraus nicht belastbar.
+- **Nicht geprueft:** die Smoke-Pruefung von Seed 2 (Zeile `[tree_reuse]` je Partie) steht nur im Log der zweiten
+  Maschine, das Log ist nicht geholt.
+
+## par.12a Sonde Zielqualitaet Einpass gegen zwei Paesse (Option 3): Registrierung VOR Bau und Lauf (2026-12-13)
+
+Nutzer 2026-12-13: *"option 3 ist ok"*, Freigabe zum Bau *"nur ablation und die sonde"*. Diagnose, kein Verdikt; die
+Pass-Einstellung der Plan-T-Arenen (par.12) entscheidet der Nutzer danach. Frage: liefert die Suche mit Einpass
+(`single_pass_other_val` 1) bei gleicher Sims-Zahl schlechtere SUCHZIELE als mit zwei Paessen, gemessen an einer
+tiefen Referenzsuche, oder ist der Arena-Verlust von Faktor B (par.12, -1,28 Punkte, z -2,84) ueber die Ziele nicht
+sichtbar?
+
+- **Netz und Spec:** g2-b87s1 und g2-b87s2 (Seite B von Plan S), Basis-Spec die von S1 (eu, zwei Paesse, kein Reuse,
+  Bestandsprofil); die Arme unterscheiden sich NUR in `single_pass_other_val` und in den Sims.
+- **Stellungen:** 600 Drafting-Stellungen je Netz-Seed, 120 je Runde R1-R5, aus den Partien der Plan-S-Referenzlaeufe
+  bzw. g3-Self-Play (Quelle legt der Bau fest und nennt sie im Artefakt), je Partie hoechstens 3 Stellungen, nur
+  Stellungen mit mindestens 2 legalen Aktionen. Rekonstruktion exakt, wo die `*_exact`-Felder vorliegen, sonst mit
+  festem Seed; dieselbe Rekonstruktion und derselbe Such-Seed fuer alle Arme einer Stellung.
+- **Arme:** E400 (Einpass, 400 Sims), Z400 (zwei Paesse, 400 Sims). **Referenzen:** RE (Einpass, 6.400 Sims) und RZ
+  (zwei Paesse, 6.400 Sims). Zwei Referenzen, weil eine Referenz im Modus eines Arms diesen Arm per Bau beguenstigt.
+- **Messgroessen** (je Arm gegen je Referenz, gepaart je Stellung; Grundmenge Stellungen, Einheit je Groesse):
+  (1) Top-1-Uebereinstimmung mit dem Referenz-Zug (Anteil); (2) KL(Referenz-Besuchsverteilung || Arm-Verteilung) in
+  nats; (3) Geschwister-Trennschaerfe: Spearman der Kind-Q des Arms gegen die Kind-Q der Referenz ueber die Kinder,
+  die in beiden mindestens 8 Besuche haben (Stellungen mit weniger als 3 solchen Kindern fallen fuer (3) raus, Zahl
+  im Artefakt); (4) Wurzelwert: Versatz Arm minus Referenz und Brier gegen den Partieausgang. Je Runde R1-R5 und
+  gesamt; KI 95 % per Bootstrap ueber PARTIEN (1000 Ziehungen, Seed 20261201).
+- **Lesart (vorab, beschreibend):** "E400 zielgleich" heisst: in (1) bis (3) liegt E400 minus Z400 gegen BEIDE
+  Referenzen nicht signifikant unter 0. Schlaegt jeder Arm nur gegen die Referenz seines eigenen Modus, ist die
+  Frage mit dieser Sonde nicht entscheidbar (Referenz-Bias), und das wird so berichtet. Liegt E400 gegen beide
+  Referenzen darunter, erklaeren die Ziele den Arena-Verlust mindestens teilweise. Kein Ergebnis ersetzt die Arena.
+- **Nicht Teil dieser Registrierung:** der Arm gleicher Rechenzeit (Einpass mit mehr Sims) und eine Arena dazu;
+  beide brauchen ein eigenes Ja des Nutzers.
+- **Bau:** additiver Engine-Einstieg (Suche auf gespeicherter Stellung MIT Spec, Rueckgabe Besuche, Kind-Q,
+  Wurzelwert), Wheel-Bau mit Anker-Invarianz, Sonde `tools/probes/single_pass_target_quality_probe.py` mit
+  Kosten-Smoke auf 20 Stellungen vor dem Lauf; Laufzeit ins Artefakt.
+
+**par.12a Nachtrag zum Bau, VOR dem Hauptlauf (2026-12-13).** Gebaut: Engine-Einstieg
+`net_search_root_report_states_json_batch` (Rumpf der Arena-Drafting-Suche, Gumbel, exakte Zustaende; Test
+`root_report_chosen_equals_arena_choice`: gewaehlte Aktion gleich der Arena-Wahl in 80 Zustand/Modus-Paaren), Sonde
+`tools/probes/single_pass_target_quality_probe.py`, Merge `8057b532`; Wheel neu, Anker-Drift GRUEN (1.763 Schritte).
+Abweichungen und Festlegungen gegenueber dem Text oben:
+- **Sims:** die Plan-S-Spec setzt Budgets je Knotenart (`node_kind_net_sims`: main 565, rotation 64, moon_order 96,
+  stack_sub 200, slot_only 400; `r5_net_sims` 400); "400" ist nominal. Arme laufen mit der Spec unveraendert, die
+  Referenzen mit ALLEN Budgets mal 16 (main 9.040, R5 6.400). Das Verhaeltnis 16:1 bleibt, wie registriert.
+- **Basis-Spec** `models/g2-b90sN.spec.json` (Seite A von Plan S), mit `tree_reuse` 0 und `single_pass_other_val` je
+  Arm explizit; Netz `alphazero_g2-b87sN_leafeu.onnx`.
+- **Stellungen:** g3-Self-Play `data/selfplay_g2-b90sN-policy_*.pkl` (Records mit `*_exact`-Feldern; die
+  Plan-S-Arena-Logs haben keine). Partien mit Ausflug (`deviation`) bleiben drin, ihre Zahl steht im Artefakt.
+- **KL:** additive Glaettung der Arm-Besuche mit alpha 0,5 (sonst unendlich bei Besuch 0).
+- **Wurzelwert:** `root_win_p` und `root_q` getrennt, beide mit Brier gegen den Ausgang aus Sicht des Ziehenden.
+- **Kosten-Smoke** (20 Stellungen, Seed 1, GEBREMST): 30,6 s, davon Referenzen 26,5 s; Hochrechnung rund 30 Minuten
+  fuer 2 x 600 Stellungen (HERLEITUNG).
+
+**par.12a ERGEBNIS (2026-12-13).** Artefakt `evaluations/artifacts/single_pass_target_quality_main.json`; Grundmenge
+Drafting-Stellungen mit >= 2 legalen Aktionen aus g3-Self-Play (g2-b90sN), n = 1.200 (600 je Netz-Seed, 240 je
+Runde), 400 Partien; Einheiten Anteil (Top-1), nats (KL), Spearman-rho (Geschwister, n = 902 Stellungen mit >= 3
+Kindern zu >= 8 Besuchen), Brier je Stellung; KI 95 % Bootstrap ueber Partien. Wanduhr 1.062,6 s, alle Kerne, nicht
+gebremst.
+
+| E400 minus Z400 | gegen RE (Einpass-Referenz) | gegen RZ (Zwei-Pass-Referenz) |
+|---|---|---|
+| Top-1-Uebereinstimmung | +0,057 [+0,031; +0,083] | -0,054 [-0,078; -0,029] |
+| KL (kleiner = naeher) | -0,020 [-0,028; -0,011] | +0,021 [+0,012; +0,031] |
+| Geschwister-Spearman | +0,080 [+0,058; +0,104] | -0,076 [-0,098; -0,054] |
+
+- **Verdikt nach der Lesart: mit dieser Sonde NICHT ENTSCHEIDBAR (Referenz-Bias).** Jeder Arm schlaegt den anderen
+  nur gegen die Referenz seines eigenen Modus, in allen drei Groessen, beiden Seeds (Top-1 s1 +0,042/-0,055, s2
+  +0,072/-0,053) und fast spiegelgleich. Je Runde dasselbe Muster, R5 gegen RZ ohne Unterschied.
+- **Die beiden tiefen Referenzen sind sich selbst uneinig:** gleicher bester Zug in 56,3 Prozent der Stellungen
+  (R1 0,671, R2 0,479, R3 0,512, R4 0,537, R5 0,617), E400 und Z400 dagegen in 69,3 Prozent. Tiefere Suche fuehrt die
+  Modi also nicht zusammen, sondern auseinander. Lesart (HERLEITUNG): der Pass-Modus ist eine systematisch andere
+  Bewertung, kein Rauschen, das mit Tiefe verschwindet. Grenze: ein Rauschboden (dieselbe Referenz, anderer Such-Seed)
+  ist nicht gemessen; ohne ihn ist 56 Prozent nicht in "systematisch" und "Zufall" zerlegt.
+- **Referenzfreie Groesse (Brier gegen den Partieausgang):** E400 minus Z400 -0,0031 [-0,0063; -0,0002] auf
+  `root_win_p` (Brier E400 0,186, Z400 0,189); der Einpass-Wurzelwert ist knapp besser kalibriert. Mittlerer
+  Wurzelwert: E400 0,485, Z400 0,513, RE 0,486, RZ 0,531 (Zwei-Pass-Versatz nach oben, wie par.9).
+- **Folge (HERLEITUNG, Entscheid beim Nutzer):** die Sonde erklaert den Arena-Verlust von Faktor B nicht ueber die
+  Ziele und widerlegt ihn nicht; die einzige referenzfreie Staerke-Messung bleibt die Arena (par.12: Einpass -1,28
+  Punkte). Offen: Pass-Einstellung der Plan-T-Arenen; Arm gleicher Rechenzeit nicht registriert.
+
+## par.12b Was der zweite Pass tut, und Alternativen: Registrierung VOR Bau und Lauf (2026-12-13)
+
+Nutzer 2026-12-13: *"dann würd ich mal herausfinden was der zweipass macht und alternativen dazu suchen."* Anlass:
+der Arena-Vorteil der zwei Paesse (par.12, Faktor B) ist gemessen, aber nicht erklaert; theoretisch ist Einpass im
+Nullsummenspiel richtig (other = 1 - mover), der zweite Pass bewertet einen Zustand, den es im Spiel nie gibt
+(`net_mcts.rs:4917-4920`, geflipptes `current_player`), und beide Sichten summieren sich auf mehr als 1 (par.9).
+
+**Stufe 1, offline (Diagnose, kein Verdikt, nur CPU-Minuten).** Netz `alphazero_g2-b87sN_leafeu.onnx`, Blattwert
+genau so, wie die Suche ihn liest (Spec `models/g2-b90sN.spec.json`, inkl. Rundenskala; der Bau belegt die
+Gleichheit mit dem Suchpfad). Stellungen: die 1.200 aus par.12a, dazu je Stellung alle Nachfolger nach jeder legalen
+Aktion (Kinder).
+- **M1 Spalt:** g = V_mover(S) + V_other(S geflippt) - 1 je Zustand (Wurzeln und Kinder). Verteilung je Runde und
+  Phase; Zerlegung in einen Anteil je Runde (Konstante) und den Rest je Zustand (Streuung um den Rundenmittelwert).
+  Begruendung: eine Konstante je Runde verschiebt alle Geschwister gleich und aendert keine Rangfolge; wirksam kann
+  nur der zustandsabhaengige Rest sein.
+- **M2 Rangwirkung:** je Wurzel die Rangfolge der Kinder aus Sicht des Ziehenden nach Einpass (1 - V des Gegners am
+  Zug im Kind) gegen zwei Paesse (V des Ziehenden im geflippten Kind): Kendall-tau, Anteil Stellungen mit anderem
+  bestem Kind. Je Runde.
+- **M3 Wovon der Rest abhaengt:** Korrelation des zustandsabhaengigen Spalts mit Spielgroessen, die ein Tempo-Wert
+  sein koennten (wer die Startspielermarke hat oder noch nehmen kann, verbleibende Steine in der Auslage,
+  Strafleistenstand beider Seiten, Punktestand-Differenz, gefuellte Musterreihen). Beschreibend, mit n und KI.
+- **Lesart (vorab):** ist der Rest klein gegen die Konstante und M2 nahe "gleiche Rangfolge", erklaert der Spalt den
+  Arena-Effekt nicht, und die Spur geht an die Suche selbst (Gumbel-Skalierung der Q-Werte, siehe Stufe 2, Arm Z-k).
+  Ist der Rest gross und mit einer Spielgroesse verbunden, ist das ein Kandidat fuer den Mechanismus (Herleitung, bis
+  eine Arena ihn traegt).
+
+**Stufe 2, Alternativen (Arena; Bau erlaubt, LAUF erst auf Wort des Nutzers).** Gepaarte Arena gegen Z (zwei Paesse,
+Bestand), Bauform von Plan S (200 Paare fester Laenge je Seed, Block 5, beide Seeds), Margin als Messgroesse:
+- **S (symmetrisch):** beide Paesse, aber nullsummen-konsistent gemittelt: mover = (V_mover + 1 - V_other)/2,
+  other = 1 - mover. Gleiche Kosten wie Z. Prueft, ob der Vorteil von der zweiten SICHT kommt oder vom Optimismus.
+- **Z-k (ohne Konstante):** zwei Paesse, der Rundenmittelwert des Spalts aus Stufe 1 abgezogen. Prueft, ob die
+  Konstante wirkt (ueber die Q-Skalierung der Gumbel-Auswahl), obwohl sie keine Rangfolge aendert.
+- **Z-d (nur oben):** zwei Paesse bis Baumtiefe d, darunter Einpass; d aus Stufe 1. Kostenweg.
+- **E+ (gleiche Rechenzeit):** Einpass mit so vielen Sims, dass die Wanduhr je Zug gleich Z ist (gemessen, nicht
+  geschaetzt).
+Welche Arme laufen, entscheidet der Nutzer nach Stufe 1.
+
+**par.12b Stufe 1 ERGEBNIS (2026-12-13).** Sonde `tools/probes/two_pass_mechanism_probe.py`, Commit `f8afe6a1`,
+Artefakt `evaluations/artifacts/two_pass_mechanism_stage1.json`. Blattwert ueber den neuen Einstieg
+`net_leaf_children_states_json_batch`, der `make_node` der Suche selbst ruft (Rohwerte gleich
+`net_heads_states_json_batch`, max. Abweichung 0,0 auf 80 Wurzeln; Einpass-Summe exakt 1); Wheel neu, Anker-Drift
+GRUEN. Grundmenge: die 1.200 Wurzeln aus par.12a (400 Partien) und ihre 25.003 Kinder ohne Zufallskante; Einheit
+P(Sieg)-Skala; KI 95 % Bootstrap ueber Partien. Wanduhr 48,1 s, nicht gebremst.
+- **M1 Spalt** g = V_mover + V_other - 1: Wurzeln +0,033 [0,027; 0,040], Kinder +0,023 [0,016; 0,032], sd je rund
+  0,097; Rundenmittel der Kinder R1-R5 0,012 / 0,008 / 0,023 / 0,050 / 0,029. (Kleiner als die Summen in par.9: dort
+  andere Groesse, Achsenabschnitt eines Fits; hier inklusive Rundenskala der Spec, R1 0,414.) Zerlegung der
+  Streuung (Kinder): Rundenmittel 2,2 Prozent, zwischen Wurzeln 83,4 Prozent, INNERHALB einer Wurzel 14,5 Prozent
+  [12,4; 16,9] (sd 0,037). Nur der letzte Anteil kann Rangfolgen aendern.
+- **M2 Rangwirkung** (1.131 Wurzeln mit >= 2 Kindern, Median 8): Kendall-tau-b Einpass gegen zwei Paesse 0,414
+  [0,382; 0,446]; anderes bestes Kind in 48,6 Prozent [45,5; 51,6] der Wurzeln (R1-R5 0,525 / 0,512 / 0,532 / 0,469 /
+  0,404). Die Rangfolgen sind also weit von gleich; das widerspricht der ersten Haelfte der Lesart.
+- **M3** (Rest innerhalb der Wurzel, Pearson): Steine, die nach dem Zug in der Auslage bleiben, +0,424 [0,393;
+  0,452]; Kind mit dem Wurzelspieler weiter am Zug (Zwischenphasen wie Kuppelwahl) -0,277 [-0,310; -0,245];
+  Musterreihen, Startspielermarke, Strafleisten einzeln unter |0,17|; R^2 aller zwoelf Merkmale 0,224. Der globale
+  Rest (zwischen Wurzeln) haengt an keiner Spielgroesse (R^2 0,030 Kinder, 0,016 Wurzeln).
+- **Verdikt nach der Lesart:** der zweite Teil trifft zu: der zustandsabhaengige Rest ist gross genug, die Zugwahl
+  zu aendern, und an eine Spielgroesse gebunden. **Kandidat fuer den Mechanismus (HERLEITUNG, bis eine Arena ihn
+  traegt):** mit zwei Paessen bekommt jedes Kind, in dem der Gegner am Zug ist, die Bewertung "als waere ich am Zug";
+  dieser Bonus waechst mit den Steinen, die noch in der Auslage liegen. Zwei Paesse bevorzugen damit gegenueber
+  Einpass Zuege, die wenig nehmen und viel liegen lassen, und benachteiligen Zuege, die den Zug beim Ziehenden
+  lassen. Ob das ein echter Tempo-Wert ist, den der Einpass-Wert unterschaetzt, oder ein Fehler, der zufaellig hilft,
+  sagt Stufe 1 nicht.
+- **Folge fuer Stufe 2 (HERLEITUNG):** Arm Z-k entfaellt; eine Konstante je Runde (2 Prozent) oder je Wurzel
+  verschiebt alle Geschwister gleich. Tragend bleiben S (symmetrisch: zweite Sicht ohne Optimismus), Z-d (Kostenweg)
+  und E+ (gleiche Rechenzeit). Laeufe nur auf Wort des Nutzers.
+
+**par.12b Stufe 2: Festlegung VOR Bau und Lauf (2026-12-13).** Nutzer 2026-12-13: *"S, Z-d und E+"* (bauen und
+fahren). Seite A in jeder Arena ist Z = Bestand (Spec `models/g2-b90sN.spec.json`, zwei Paesse), Seite B der Arm;
+beide auf `alphazero_g2-b87sN_leafeu.onnx`. Bauform von Plan S: 200 Paare fester Laenge je Seed, Block 5, beide
+Seeds, `--log-games`, Messgroesse Margin B minus A (Punkte je Partie), SE aus den Bloecken, gepoolt ueber die Seeds.
+Arena-Seeds 20261371 (Seed 1), 20261372 (Seed 2), fuer alle drei Arme gleich (gepaart ueber die Arme).
+
+| Arm | Kennung | Tag s1 / s2 | Spec-Aenderung gegen g2-b90sN |
+|---|---|---|---|
+| S symmetrisch | g2-b104sN | t50 / t51 | zwei Paesse, mover = (V_mover + 1 - V_other)/2, other = 1 - mover |
+| Z-d nur oben | g2-b105sN | t52 / t53 | zwei Paesse nur fuer Blaetter bis Tiefe d = 2 (Plies ab Wurzel, eigener Zug und Antwort), darunter Einpass |
+| E+ gleiche Rechenzeit | g2-b106sN | t54 / t55 | Einpass, alle Sims-Budgets der Spec mal f |
+
+- **d = 2** ist gesetzt, nicht gemessen (HERLEITUNG: Stufe 1 zeigt die Wirkung an der Zugwahl zwischen Geschwistern;
+  Tiefe 2 deckt den eigenen Zug und die Antwort ab). Kosten von Z-d werden mitgemessen.
+- **f fuer E+** wird VOR dem Lauf gemessen, nicht geschaetzt: Wanduhr je Drafting-Suche auf den 1.200 Stellungen von
+  par.12a ueber den Wurzelbericht, Z gegen Einpass mit f aus einem Gitter; gewaehlt wird das kleinste f, bei dem
+  Einpass mindestens so lange braucht wie Z. Bezug: in par.12a brauchte Z400 das 1,40- bzw. 1,54-fache von E400
+  (Seed 1 / 2, ungebremst).
+- **Lesart (vorab, beschreibend):** S etwa gleich Z (KI der Margin schliesst 0 ein) und klar ueber E400 aus Plan S:
+  der Nutzen kommt aus der zweiten SICHT, nicht aus dem Bonus. S deutlich unter Z: der Nutzen steckt im Bonus
+  (Tempo-Kandidat aus Stufe 1). Z-d mit KI-Untergrenze ueber -1 Punkt: Kostenweg tragfaehig. E+ etwa gleich oder ueber
+  Z: Einpass mit mehr Sims ist die billigere Gleichwertigkeit. Ein Verdikt fuer die Erzeugung g4 trifft der Nutzer.
+
+**par.12b Arm T (Einpass mit gefitteter Tempo-Korrektur): Registrierung VOR Fit, Bau und Lauf (2026-12-13).**
+Nutzer 2026-12-13: *"registrier das"*, nachdem er den doppelten Rechenaufwand des zweiten Passes als zu teuer
+abgelehnt hat (*"ich will dafür eigentlich nicht das doppelte an wanduhr zahlen"*; gemessen sind 1,40 / 1,54 je
+Drafting-Suche, par.12a). Idee: den Teil des zweiten Passes, der laut Stufe 1 die Zugwahl aendert, mit EINEM
+Netzaufruf nachbilden.
+
+- **Form:** Einpass, aber other = 1 - mover + g_hat(S) statt 1 - mover, mit g_hat aus Spielgroessen des Blattzustands
+  S. Das ist genau die Form der zwei Paesse (dort other = 1 - mover + g, g aus Stufe 1), mit g durch eine Schaetzung
+  ersetzt; der Wert ist dann wie bei zwei Paessen NICHT nullsummen-konsistent. mover bleibt unveraendert.
+- **Fit, gemessen statt gesetzt:** Ziel g aus Stufe 1 (Blattwerte ueber `make_node`), Grundmenge die Kinder ohne
+  Zufallskante (25.003) plus Wurzeln (1.200), getrennt je Netz-Seed. Modell linear: Achsenabschnitt je Runde plus
+  gemeinsame Steigungen auf den Spielgroessen von M3, soweit sie am Blatt ohne Wurzelbezug vorliegen
+  (`cp_is_root_player` entfaellt, er ist keine Eigenschaft des Zustands). Pruefung auf zurueckgehaltenen Partien
+  (Haelften nach Partie, Seed 20261201): R^2 gesamt und R^2 INNERHALB einer Wurzel; nur das zweite bestimmt die
+  Rangwirkung. Zusaetzlich M2 mit g_hat statt g: Anteil Wurzeln, in denen der beste Zug von T gleich dem der zwei
+  Paesse ist (Ziel: deutlich ueber dem Einpass-Wert, Stufe 1 hatte 51,4 Prozent Gleichheit).
+- **Vorab-Halt:** liegt das R^2 innerhalb der Wurzel auf der Pruefhaelfte unter 0,10, wird der Arm NICHT gebaut,
+  sondern das Ergebnis dem Nutzer vorgelegt (eine Korrektur, die die Rangwirkung nicht trifft, kann den Arena-Effekt
+  nicht nachbilden). Stufe 1 zeigt R^2 0,224 mit zwoelf Merkmalen auf derselben Menge, ohne Pruefhaelfte.
+- **Bau:** Spec-Feld je Seite mit den gefitteten Koeffizienten (Werte aus dem Fit-Artefakt, keine Handwerte); fehlt
+  es, Bestand byte-identisch; Anker-Invarianz. Erst NACH Abschluss des Baus von S/Z-d (dieselben Engine-Stellen).
+- **Arena:** Kennung g2-b107sN, Tags t56 / t57, Arena-Seeds 20261371 / 20261372 (gepaart mit S, Z-d, E+), Seite A Z
+  (g2-b90sN), sonst Bauform wie oben. Kosten je Suche mitmessen (Erwartung, HERLEITUNG: wie Einpass).
+- **Lesart (vorab):** T etwa gleich Z (KI der Margin schliesst 0 ein): der Nutzen des zweiten Passes ist zum Preis
+  von Einpass zu haben. T deutlich unter Z und etwa auf Einpass-Niveau (Plan S, -1,28): die lineare Korrektur trifft
+  den Mechanismus nicht. Dazwischen: beschreiben. Zusammen mit S gelesen: verliert S gegen Z UND haelt T mit, ist der
+  Tempo-Bonus der Kern.
+- **Lauf** nur auf Wort des Nutzers.
+
+**par.12b Stufe 2, Bau (2026-12-13, VOR dem Lauf).** Commit `5c78718f`: Spec-Felder `two_pass_symmetric` und
+`two_pass_max_depth` (fehlen = Bestand), Specs g2-b104/b105/b106 je Seed, Kette `tools/chains/entity_g3_two_pass_arms.ps1`;
+Wheel neu, Anker-Drift GRUEN (1.763 Schritte). Tiefe fuer Z-d = Spielerwechsel auf dem Pfad ab Wurzel (Wurzelkind 1;
+Kuppelwahl, Rotation, Zufallsknoten zaehlen nicht); die Wurzel selbst rechnet immer zwei Paesse.
+**f gemessen** (`tools/probes/two_pass_arm_cost_probe.py`, Artefakt `evaluations/artifacts/two_pass_arm_cost.json`;
+n = 600 Drafting-Suchen je Netz-Seed, Einheit s Wanduhr je Suche, 14 Threads, 3 Wiederholungen, exklusiv):
+Einpass/Z bei f 1,0 = 0,602 / 0,589, bei f 1,7 = 0,968 / 0,983, bei f 1,8 = 1,017 / 1,016 -> **f = 1,8** (beide Seeds),
+E+-Budgets main 1.017, rotation 115, moon_order 173, stack_sub 360, slot_only 720, `r5_net_sims` 720, `--sims-b` 720.
+Kosten gegen Z: S 1,038 / 1,052, Z-d 0,743 / 0,796. (In dieser Messung kostet Z das 1,66- bis 1,70-fache von Einpass,
+in par.12a das 1,40- bis 1,54-fache; andere Threadzahl und Wiederholungen, dieselben Stellungen.) Smoke 3 Paare je Arm,
+Specs je Seite im Artefakt bestaetigt. Abweichung: `two_pass_*` zusammen mit `round_transition_leaf` 1 ist ein
+harter Fehler (Variante-B-Blatt kennt weder Mittelung noch Tiefe).

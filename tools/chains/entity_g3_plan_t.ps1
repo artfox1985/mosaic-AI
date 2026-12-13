@@ -18,7 +18,7 @@
 #   pwsh -NoProfile -File tools/chains/entity_g3_plan_t.ps1 -Cell b01 -Seed 1
 # -DryRun prueft die Vorbedingungen (meldet Fehlendes als Warnung) und druckt nur die Befehle.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",

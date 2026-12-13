@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation par.6a: Rumpf traegt (vor allem Policy, +0,19 nats), Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -20,8 +20,8 @@ keine Messung.
 | Chip-Gedaechtnis im Eingang als Standard | Faktor D von Plan T g3 verliert nicht (z > -2) | `PREREG_entity_g3_experiment_plan.md` par.3, Leseregel Faktor D |
 | Eingangsskalierung `--input-rescale-v1` | ohne Bedingung (Einbahnstrasse ab g3) | `PREREG_entity_g3_window.md` par.8 |
 | Rezept-Stufen aus Plan T g3 (Fenstergroesse, Form-Ziel aus der Suche, Weight Decay) | je Faktor TRAEGT | `PREREG_entity_g3_experiment_plan.md` par.6 |
-| Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT | ebd. par.10.2 E3 |
-| Tree Reuse in der Erzeugung | Faktor C von Plan S traegt UND die Pruefung `PREREG_tree_reuse.md` par.5.1 (Durchlaufzeit, Diversitaet, Zielqualitaet) | ebd. E3 |
+| Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT. **Stand 2026-12-13: keiner traegt; Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer, ob der g4-Erzeuger mit zwei Paessen spielt** (der "g3-Stand" unten waere hier Einpass) | ebd. par.10.2 E3, par.12 |
+| Tree Reuse in der Erzeugung | Faktor C von Plan S traegt UND die Pruefung `PREREG_tree_reuse.md` par.5.1 (Durchlaufzeit, Diversitaet, Zielqualitaet). Stand 2026-12-13: Faktor C ohne nachgewiesenen Effekt (z +0,57), Bedingung nicht erfuellt | ebd. E3, par.12 |
 | Self-Play mit Netz-Tiling S4 | S1 bis S4 in g3 gebaut und abgenommen | `PREREG_entity_net_tiling.md` par.4i-e (Nutzer 2026-12-10 *"korrekt"*) |
 
 Fuer jede dieser Uebernahmen gilt: sie aendert den Erzeuger oder das Rezept der ganzen Generation und ist damit
@@ -32,7 +32,7 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | Kandidat | Ausloeser | Fundstelle |
 | --- | --- | --- |
 | Brier-Minimum-Lehrer als Derivat | Faktor A von Plan T g3 (52.000 gegen 26.000) traegt den Wert nicht | `PREREG_entity_g3_window.md` par.14; teilweise ersetzt durch die Regel des Asts par.15.3 dort |
-| Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt | ebd. par.14, par.10 |
+| Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt (Stand 2026-12-13: Faktor B verliert, Ausloeser nicht erfuellt) | ebd. par.14, par.10 |
 | Kuerzerer Generationstakt | "Netz in der Schleife stabil"; Messgroesse noch nicht festgelegt (par.7 Nr. 4) | ebd. par.14 |
 | K7 (Abweichung dort, wo Suche und Prior auseinanderliegen; Motor-Umbau) | Ergebnis der Weg-C-Arme in g3 (Spur G) | `PREREG_entity_deviation_excursion_benefit.md` par.7 |
 
@@ -96,6 +96,63 @@ g4-Erzeugung im Wheel sein (Projektlehre: ein spaeter gebautes Feld fehlt der ga
 | Engine-Bau S1 (adaptive Sims), S3 (Mehrfachsuche), S4 (Spec-Feld Seite B) | Code, Kompilat im Wheel-Bau | Phase 1-2 schreiben | Plan S4 |
 | Profil von T1 festlegen (R1/R2-Werte) aus der Nachrechnung | Dateiarbeit | jederzeit | T1 |
 
+### par.6a Attention-Ablation an g2-b87: Registrierung VOR dem Lauf (2026-12-13)
+
+Nutzer 2026-12-13: Freigabe "nur ablation und die sonde" (GPU der Hauptmaschine). Diagnose ohne Verdikt, kein
+Training, kein Faktor; sie beantwortet par.8 Nr. 1 ("Beitrag des Attention-Rumpfs gegen Flach-Zweig und Fusion").
+
+- **Werkzeug:** `tools/probes/entity_role_ablation_probe.py` Punkt 7 (`--branch-only`). Je Netz ohne Nachtraining
+  drei Arme, je GANZ auf den Mittelwert aus der Auswahlhaelfte gesetzt: (rumpf) Ausgang des Entity-Rumpfs
+  `trunk.flat`, (flach_zweig) Ausgang `flat_branch.relu`, (beide) als Kontrolle.
+- **Netze:** `models/alphazero_g2-b87s1.pth`, `..._s2.pth` (Warmstart-Basis von g3 Plan T); Rollen-Etikett `actor`
+  fuer beide (nur Beschriftung im Artefakt).
+- **Daten:** Tessa-Val-Satz `data/window_entity_g1_k12_val.txt` (150 Dateien), Haelften per Datei (Seed 20261201),
+  4.000 Zeilen je Runde und Haelfte. Cache: der alte `.cache_eb9c542319c1.h5` passt NICHT mehr (Schluessel enthaelt
+  `NUM_ACTIONS`, seit Netz-Tiling S1 451 statt 415, config.py:85); neu gebaut mit unveraendertem Bestandscode als
+  `.cache_596c45d319c4.h5`. g2-b87 hat 415 Aktionen: die Sonde kuerzt Policy-Ziel und Legalmaske auf 415
+  (`narrow_policy_width`, Abbruch, falls das Ziel jenseits 415 Masse traegt; Zaehlung im Artefakt `policy_breite`).
+  Erster Startversuch am 2026-12-13 brach an diesem Schluessel ab, bevor ein Netz gerechnet war. Der Satz ist fuer b87 fremd (Tessa-Erzeugung); das ist gewollt (fester Massstab), heisst aber:
+  absolute Verluste sind nicht mit den g2/g3-Val-Werten vergleichbar, nur die gepaarten Differenzen zaehlen.
+- **Messgroessen:** je Arm gepaarte Differenz zum unveraenderten Netz auf denselben Zeilen, je Runde R1-R5, R3-R5 und
+  gesamt: Policy-Verlust, KL der Policy, Brier des Wert-Hauptkopfs, `brier_leaf` (R1-R4 Rundenblock); KI 95 % per
+  Datei-Bootstrap (1000 Ziehungen).
+- **Lesart (vorab festgelegt, beschreibend):** (a) Rumpf-Arm mit KI ueber 0 auf Policy UND Brier und mindestens so
+  gross wie der Flach-Arm: der Attention-Rumpf traegt, die Tiefen-/Breitenfrage in g4 gilt dem Rumpf. (b) Rumpf-Arm
+  KI schliesst 0 ein, Flach-Arm nicht: der Rumpf ist bei 1,9 Prozent der Parameter nahezu tot; g4-Frage ist dann,
+  ob er mehr Kapazitaet braucht oder weg kann. (c) beide gross: beide Wege tragen, keine Bauform-Folgerung ohne
+  Arena. Zwischenfaelle werden beschrieben, nicht in (a)-(c) gezwungen. Kein Arm ersetzt eine Arena-Kante (par.8 3f).
+- **Aufruf** (GPU, Laufzeit ins Artefakt; daneben keine CPU-Messung):
+  `python -X utf8 -u tools/probes/entity_role_ablation_probe.py --branch-only --device cuda --checkpoints
+  models/alphazero_g2-b87s1.pth models/alphazero_g2-b87s2.pth --net-roles actor actor --net-seeds 1 2
+  --out evaluations/artifacts/entity_branch_ablation_g2-b87.json`
+
+**ERGEBNIS 2026-12-13** (Artefakt `evaluations/artifacts/entity_branch_ablation_g2-b87.json`; Grundmenge Pruefhaelfte,
+n = 20.000 Zeilen je Netz, 4.000 je Runde; Einheit Policy nats je policy-gewichteter Zeile, Brier Quadratfehler je
+Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wanduhr fuer beide Netze, GPU; Kuerzung auf
+415 Aktionen: 0 Zielmasse, 0 legale Zell-IDs entfernt):
+
+| Arm | Seed | dPolicy gesamt | dBrier Hauptkopf gesamt | dBrier gelesener Wert gesamt | dBrier R5 |
+|---|---|---|---|---|---|
+| rumpf | s1 | +0,195 [+0,185; +0,206] | +0,0094 [+0,0068; +0,0117] | +0,0059 | +0,0029 (KI schliesst 0 knapp ein) |
+| rumpf | s2 | +0,194 [+0,184; +0,204] | +0,0078 [+0,0054; +0,0099] | +0,0058 | +0,0038 |
+| flach_zweig | s1 | +0,358 [+0,346; +0,369] | +0,0414 [+0,0348; +0,0475] | +0,0394 | +0,0866 |
+| flach_zweig | s2 | +0,355 [+0,343; +0,366] | +0,0398 [+0,0335; +0,0457] | +0,0378 | +0,0847 |
+| beide | s1 | +0,738 | +0,0370 | +0,0377 | +0,0856 |
+| beide | s2 | +0,726 | +0,0363 | +0,0379 | +0,0846 |
+
+- **Lesart nach der Registrierung: Zwischenfall zwischen (a) und (c), beschrieben, nicht eingeordnet.** Der Rumpf
+  traegt: KI ueber 0 auf Policy und Brier in beiden Seeds; er erreicht aber nicht die Groesse des Flach-Arms ((a)
+  verlangt "mindestens so gross"). (b) trifft nicht zu. Beide Seeds stimmen auf zwei Stellen ueberein.
+- **Verteilung:** der Rumpf traegt vor allem die POLICY (rund 55 Prozent des Flach-Arm-Schadens, bei 1,9 Prozent der
+  Parameter laut `PREREG_entity_capacity_probe.md` par.4), am staerksten in R1 (+0,29 nats); fuer den WERT ist er
+  klein (Brier rund ein Fuenftel des Flach-Arms; R5 nahe 0, R1 uneinheitlich: s1 +0,009, s2 +0,002). Der Wert, besonders spaet (R4/R5), haengt am
+  Flach-Zweig. Policy-Schaden "beide" (+0,73) liegt ueber der Summe der Einzelarme (+0,55): die Zweige ersetzen
+  einander teilweise.
+- **Folge fuer par.8 Nr. 1 (HERLEITUNG, kein Entscheid):** ein toter Rumpf ist ausgeschlossen; die Frage "mehr
+  Tiefe" gilt fuer die Policy eher dem Rumpf (hoher Beitrag je Parameter), fuer den Wert eher dem Flach-Zweig bzw.
+  der Fusion. Grenze: Mittelwert-Ablation ohne Nachtraining ueberschaetzt den Schaden gegenueber einem ohne den Zweig
+  trainierten Netz und sagt nichts ueber Spielstaerke (par.8 3f); der Val-Satz ist fuer b87 fremd (nur Differenzen).
+
 ## par.7 Offene Nutzer-Entscheide
 
 1. Faktorzahl von Plan T4: 4 Faktoren / 8 Laeufe (Vorschlag) oder 5 bis 8 Faktoren / 16 Laeufe.
@@ -115,7 +172,7 @@ SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
    ohne Training: `PREREG_entity_capacity_probe.md` par.1-3 (kein Hinweis auf ueberschuessige Breite, keine Rolle
    kommt mit halber Breite aus) -- das sagt, dass das Netz nicht zu gross ist, nicht, dass es gross genug ist. Offen
    seit par.4 dort: Beitrag des Attention-Rumpfs (1,9 Prozent der Parameter) gegen Flach-Zweig und Fusion; die
-   Ablation steht in par.6 hier. Zur TIEFE gibt es keine Messung.
+   Ablation steht in par.6a hier (ERGEBNIS 2026-12-13: Rumpf traegt, vor allem die Policy). Zur TIEFE gibt es keine Messung.
 2. **Lernt es genug?** Erste Lesung aus g3 Plan T (Teilmenge 26.000, 4 Epochen, Manifeste
    `models/manifest_train_g3-b01s1_p_*.json`, `..._g3-b03s1_p_*`, `..._g3-b03s2_p_*`): der Policy-Val-Verlust faellt
    bis Epoche 4 in allen drei Laeufen (b01s1 1,2643 -> 1,2411), der Value-Val-Verlust steigt ab Epoche 1 bzw. 2
