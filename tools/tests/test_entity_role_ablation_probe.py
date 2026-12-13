@@ -494,6 +494,73 @@ def test_usage_map_end_to_end_joint_and_towers():
     assert "usage_map" not in P.evaluate_net(net, specs, sel, chk, "cpu", idx, False, "test")
 
 
+def test_branch_ablation_hooks_cut_exactly_one_branch():
+    """Ganze Zweige auf den Mittelwert: der abladierte Zweig hat keinen Einfluss mehr auf die Policy, der andere
+    behaelt ihn; die zwei Abgriffe sind die Fusions-Eingaenge."""
+    import torch
+    net = _tiny_net()
+    specs = P.ablation_specs(net)
+    sub = P.branch_specs(specs)
+    assert set(sub) == {P.BRANCH_TRUNK, P.BRANCH_FLAT}
+    assert sub[P.BRANCH_TRUNK][0] is net.conv.norm and sub[P.BRANCH_FLAT][0] is net.flat_branch[-1]
+    n_units = {P.BRANCH_TRUNK: 36 * 8, P.BRANCH_FLAT: 16}
+    means = {k: np.full(n, 0.5) for k, n in n_units.items()}
+    g = torch.Generator().manual_seed(5)
+    pl1, pl2 = torch.rand(6, 3, 6, 6, generator=g), torch.rand(6, 3, 6, 6, generator=g)
+    fl1, fl2 = torch.rand(6, 20, generator=g), torch.rand(6, 20, generator=g)
+
+    def policy(cname, planes, flat):
+        plan = {n: np.ones(n_units[n], dtype=bool) for n in P.BRANCH_CONFIGS[cname]}
+        with torch.no_grad(), P.MeanAblationHooks(sub, plan, means, "cpu"):
+            return net(planes, flat)[0]
+
+    assert torch.equal(policy("rumpf", pl1, fl1), policy("rumpf", pl2, fl1))
+    assert not torch.equal(policy("rumpf", pl1, fl1), policy("rumpf", pl1, fl2))
+    assert torch.equal(policy("flach_zweig", pl1, fl1), policy("flach_zweig", pl1, fl2))
+    assert not torch.equal(policy("flach_zweig", pl1, fl1), policy("flach_zweig", pl2, fl1))
+    assert torch.equal(policy("beide", pl1, fl1), policy("beide", pl2, fl2))
+    with torch.no_grad():
+        assert not torch.equal(policy("beide", pl1, fl1), net(pl1, fl1)[0])
+
+
+def test_branch_ablation_end_to_end_with_round_blocks():
+    net = _margin_net_with_blocks()
+    specs = P.ablation_specs(net)
+    sel = _synthetic_half(net, 30, 3, seed=21)
+    chk = _synthetic_half(net, 40, 4, seed=22)
+    idx = np.random.default_rng(1).integers(0, chk.n_files, size=(40, chk.n_files))
+    res = P.evaluate_branch_ablation(net, specs, sel, chk, "cpu", idx, False, "test")
+    assert res["rundenbloecke"] == "leaf"
+    assert res["n_einheiten"][P.BRANCH_FLAT] == 16
+    assert set(res["konfigurationen"]) == {"rumpf", "flach_zweig", "beide"}
+    for cname, c in res["konfigurationen"].items():
+        assert set(c["ergebnis"]) == set(P.ROW_SETS)
+        for key in ("R1", "R2", "R3", "R4", "R5", "R3-R5", "gesamt"):
+            r = c["ergebnis"][key]
+            assert r["brier_main"]["n_zeilen"] > 0 and r["brier_leaf"]["diff"] is not None
+            # KL ist je Zeile >= 0; float32-Rundung bei winziger Ablation (flacher Zweig im Zufallsnetz) kann
+            # den gewichteten Mittelwert um ~1e-7 unter 0 druecken
+            assert r["policy_kl"]["diff"] is not None and r["policy_kl"]["diff"] >= -1e-6
+    # Rundenblock R1-R4: je Runde die Zeilen dieser Runde (40 Zeilen, Runde = i % 5 + 1, eine Haelfte mit Gewicht)
+    assert res["konfigurationen"]["beide"]["ergebnis"]["R2"]["brier_leaf"]["n_zeilen"] == 8
+    # die Rundenzeile traegt die Differenz zum unveraenderten Netz: mit - ohne
+    leaf = res["konfigurationen"]["rumpf"]["ergebnis"]["R1"]["brier_leaf"]
+    assert abs(leaf["diff"] - (leaf["mit"] - leaf["ohne"])) < 1e-9
+    compact = P.compact_branch_rows(res["konfigurationen"]["beide"]["ergebnis"])
+    assert compact["R1"]["brier_leaf"]["n_zeilen"] == 8
+
+
+def test_branch_ablation_leaves_other_points_untouched():
+    """Ohne den Schalter bleibt der Rueckgabewert von evaluate_net ohne Zweig-Schluessel (Punkte 1-5)."""
+    net = _margin_net()
+    specs = P.ablation_specs(net)
+    sel = _synthetic_half(net, 20, 2, seed=31)
+    chk = _synthetic_half(net, 20, 2, seed=32)
+    idx = np.random.default_rng(2).integers(0, chk.n_files, size=(20, chk.n_files))
+    res = P.evaluate_net(net, specs, sel, chk, "cpu", idx, False, "test")
+    assert "branch_ablation" not in res
+
+
 class EntityRoleAblationProbeTests(unittest.TestCase):
     def test_all(self):
         for name, fn in sorted(globals().items()):

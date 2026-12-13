@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation an g2-b87 registriert par.6a (Lauf 2026-12-13); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -95,6 +95,33 @@ g4-Erzeugung im Wheel sein (Projektlehre: ein spaeter gebautes Feld fehlt der ga
 | Python-Bau der Verluste T2, T3, T4 (und T5, falls gewaehlt) | Code | Phase 1-4 | Plan T4 |
 | Engine-Bau S1 (adaptive Sims), S3 (Mehrfachsuche), S4 (Spec-Feld Seite B) | Code, Kompilat im Wheel-Bau | Phase 1-2 schreiben | Plan S4 |
 | Profil von T1 festlegen (R1/R2-Werte) aus der Nachrechnung | Dateiarbeit | jederzeit | T1 |
+
+### par.6a Attention-Ablation an g2-b87: Registrierung VOR dem Lauf (2026-12-13)
+
+Nutzer 2026-12-13: Freigabe "nur ablation und die sonde" (GPU der Hauptmaschine). Diagnose ohne Verdikt, kein
+Training, kein Faktor; sie beantwortet par.8 Nr. 1 ("Beitrag des Attention-Rumpfs gegen Flach-Zweig und Fusion").
+
+- **Werkzeug:** `tools/probes/entity_role_ablation_probe.py` Punkt 7 (`--branch-only`). Je Netz ohne Nachtraining
+  drei Arme, je GANZ auf den Mittelwert aus der Auswahlhaelfte gesetzt: (rumpf) Ausgang des Entity-Rumpfs
+  `trunk.flat`, (flach_zweig) Ausgang `flat_branch.relu`, (beide) als Kontrolle.
+- **Netze:** `models/alphazero_g2-b87s1.pth`, `..._s2.pth` (Warmstart-Basis von g3 Plan T); Rollen-Etikett `actor`
+  fuer beide (nur Beschriftung im Artefakt).
+- **Daten:** Tessa-Val-Satz `data/window_entity_g1_k12_val.txt` (150 Dateien), Cache `.cache_eb9c542319c1.h5`
+  (aus der Freigabe der zweiten Maschine kopiert, SHA256 gleich), Haelften per Datei (Seed 20261201), 4.000 Zeilen je
+  Runde und Haelfte. Der Satz ist fuer b87 fremd (Tessa-Erzeugung); das ist gewollt (fester Massstab), heisst aber:
+  absolute Verluste sind nicht mit den g2/g3-Val-Werten vergleichbar, nur die gepaarten Differenzen zaehlen.
+- **Messgroessen:** je Arm gepaarte Differenz zum unveraenderten Netz auf denselben Zeilen, je Runde R1-R5, R3-R5 und
+  gesamt: Policy-Verlust, KL der Policy, Brier des Wert-Hauptkopfs, `brier_leaf` (R1-R4 Rundenblock); KI 95 % per
+  Datei-Bootstrap (1000 Ziehungen).
+- **Lesart (vorab festgelegt, beschreibend):** (a) Rumpf-Arm mit KI ueber 0 auf Policy UND Brier und mindestens so
+  gross wie der Flach-Arm: der Attention-Rumpf traegt, die Tiefen-/Breitenfrage in g4 gilt dem Rumpf. (b) Rumpf-Arm
+  KI schliesst 0 ein, Flach-Arm nicht: der Rumpf ist bei 1,9 Prozent der Parameter nahezu tot; g4-Frage ist dann,
+  ob er mehr Kapazitaet braucht oder weg kann. (c) beide gross: beide Wege tragen, keine Bauform-Folgerung ohne
+  Arena. Zwischenfaelle werden beschrieben, nicht in (a)-(c) gezwungen. Kein Arm ersetzt eine Arena-Kante (par.8 3f).
+- **Aufruf** (GPU, Laufzeit ins Artefakt; daneben keine CPU-Messung):
+  `python -X utf8 -u tools/probes/entity_role_ablation_probe.py --branch-only --device cuda --checkpoints
+  models/alphazero_g2-b87s1.pth models/alphazero_g2-b87s2.pth --net-roles actor actor --net-seeds 1 2
+  --out evaluations/artifacts/entity_branch_ablation_g2-b87.json`
 
 ## par.7 Offene Nutzer-Entscheide
 
