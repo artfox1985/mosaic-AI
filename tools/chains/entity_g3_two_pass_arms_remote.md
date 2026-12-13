@@ -12,7 +12,7 @@ Nutzer 2026-12-13: Lauf auf die zweite Maschine ausgelagert; die Hauptmaschine w
 
 ## 2. Stand holen und Wheel bauen
 
-1. `git pull` (Stand mindestens `94cf9929`). Die Engine hat neue Spec-Felder (`two_pass_symmetric`,
+1. Stand ueber die Freigabe holen, mindestens `6f68a246`. Die Engine hat neue Spec-Felder (`two_pass_symmetric`,
    `two_pass_max_depth`, Commit `5c78718f`): ein altes Wheel weist die Specs g2-b104/b105 ab.
 2. Wheel neu bauen und installieren (wie gewohnt, `python -m maturin build --release`, dann `pip install`;
    nicht neben der laufenden S2-Arena).
