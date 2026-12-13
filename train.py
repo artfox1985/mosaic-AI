@@ -883,10 +883,11 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     Zwischenstand geladen (lr, initial_lr, base_lrs, last_epoch), laeuft also dort weiter, wo
     er stand; ein anderes K als im Zwischenstand faengt der Resume-Fingerabdruck ab
     (`lr_schedule_start_epoch` in `_followup_knobs`). Der Parameter bleibt in der Signatur."""
-    if isinstance(start_epoch, bool) or not isinstance(start_epoch, int):
-        return f"--lr-schedule-start-epoch {start_epoch!r}: ganze Zahl >= 0 erwartet."
+    if (isinstance(start_epoch, bool) or not isinstance(start_epoch, (int, float))
+            or not math.isfinite(start_epoch)):
+        return f"--lr-schedule-start-epoch {start_epoch!r}: Zahl >= 0 erwartet (ganz oder mit Bruchteil)."
     if start_epoch < 0:
-        return f"--lr-schedule-start-epoch {start_epoch}: ganze Zahl >= 0 erwartet."
+        return f"--lr-schedule-start-epoch {start_epoch}: Zahl >= 0 erwartet (ganz oder mit Bruchteil)."
     if start_epoch == 0:
         return None
     if lr_schedule != "cosine":
@@ -895,10 +896,37 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     if lr_t_max is None:
         return (f"--lr-schedule-start-epoch {start_epoch} verlangt ein ausdrueckliches --lr-t-max "
                 f"(der Horizont des Ursprungslaufs; Ersatz durch --epochs waere hier falsch).")
-    if epochs is not None and start_epoch + int(epochs) > int(lr_t_max):
+    whole, _frac = split_lr_start_epoch(start_epoch)
+    if epochs is not None and whole + int(epochs) > int(lr_t_max):
         return (f"--lr-schedule-start-epoch {start_epoch} plus --epochs {epochs} liegt ueber "
-                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus.")
+                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus "
+                f"(mit Bruchteil zaehlt die Teilepoche als erste der --epochs Epochen; Ende bei "
+                f"Plan-Epoche {whole} + --epochs).")
     return None
+
+
+def split_lr_start_epoch(start_epoch):
+    """`--lr-schedule-start-epoch K` -> (ganze Epochen, Bruchteil in [0, 1)). g3-b10: K darf einen
+    Bruchteil tragen (Zwischenstand e1p75 = 0,75). Ganze Zahlen geben (K, 0.0): Bestand."""
+    whole = int(math.floor(float(start_epoch) + 1e-9))
+    frac = round(float(start_epoch) - whole, 6)
+    return whole, (0.0 if frac < 1e-6 else frac)
+
+
+def lr_start_epoch_knob_value(start_epoch):
+    """Wert fuer Manifest, Fingerabdruck und Checkpoint: ganz = int (Bestand bitgleich), sonst float."""
+    whole, frac = split_lr_start_epoch(start_epoch)
+    return whole if frac == 0.0 else float(start_epoch)
+
+
+def lr_start_partial_batches(frac: float, n_batches: int) -> int:
+    """Batches der ERSTEN Epoche eines Laufs mit Bruchteil `frac`: die Rest-Epoche hinter dem
+    Zwischenstand, also n_batches minus der Schritt, an dem `--epoch-snapshots` bei `frac` speichert
+    (`first_epoch_snapshot_steps`, dieselbe Rundung). Bei 0 (ganze Zahl): n_batches."""
+    if frac <= 0.0:
+        return int(n_batches)
+    (step,) = first_epoch_snapshot_steps([frac], n_batches).keys()
+    return max(1, int(n_batches) - int(step))   # n_batches = 1: Randfall, mindestens ein Schritt
 
 
 def cosine_lr_factor(epoch, t_max):
@@ -919,6 +947,12 @@ def build_cosine_scheduler(optimizer, t_max, start_epoch=0):
     aeltere torch-Versionen nehmen dort die geschlossene Form aus base_lrs, gleicher Wert).
     Jedes weitere step() rechnet dieselbe Rekursion wie ein durchgehender Lauf. Kein step()
     vor optimizer.step(), also keine PyTorch-Warnung. K = 0: exakt der Bestandsaufruf."""
+    if not start_epoch:
+        return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
+    # g3-b10: der Plan steppt je Epoche, die LR ist INNERHALB einer Epoche konstant. Ein Bruchteil
+    # (Zwischenstand mitten in Epoche floor(K)+1) laeuft darum mit der LR dieser Epoche weiter, der
+    # Scheduler steht auf floor(K); ganze Zahlen: wie bisher.
+    start_epoch = split_lr_start_epoch(start_epoch)[0]
     if not start_epoch:
         return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
     factor = cosine_lr_factor(start_epoch, t_max)
@@ -967,11 +1001,13 @@ def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
-                     prefetch_batches=0, loader_threads=None, after_step=None) -> dict:
+                     prefetch_batches=0, loader_threads=None, after_step=None, max_batches=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
     `after_step` (g2-b42, `--first-epoch-snapshots`; `--epoch-snapshots`): None = Bestand; sonst nach jedem
     Optimiererschritt mit der Zahl der fertigen Batches dieser Epoche aufgerufen.
+    `max_batches` (g3-b10, `--lr-schedule-start-epoch` mit Bruchteil): None = ganze Epoche (Bestand);
+    sonst endet die Epoche nach so vielen Batches (Rest-Epoche hinter einem Zwischenstand).
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
     ausgerueckt und mit `loss.` vor den Verlust-Knoepfen. Keine
@@ -998,6 +1034,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         _batches = _prefetch(dataloader, int(prefetch_batches), unpack_bitpacked=_pre_unpacked,
                              pin=torch.device(device).type == "cuda", worker_threads=loader_threads)
 
+    if max_batches is not None:
+        _batches = itertools.islice(_batches, int(max_batches))
     for _batch_idx, _batch in enumerate(_batches):
         # E2-Arm: mit aktivem Knopf haengt das Dataset die Endmarge als LETZTES
         # Element an (corpus_dataset.py, `final_margin`); hier abgetrennt, damit
@@ -2334,7 +2372,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if epoch_snapshots is not None:
         _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
     if lr_schedule_start_epoch:
-        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)
+        _followup_knobs["lr_schedule_start_epoch"] = lr_start_epoch_knob_value(lr_schedule_start_epoch)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
     if towers_value_base_lr_scale is not None:
@@ -3464,10 +3502,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b82/g2-b83 Stufe 2 (par.5b, Bau (b)): bei K > 0 versetzter Plan, K = 0 Bestand.
         lr_scheduler = build_cosine_scheduler(optimizer, cosine_t_max, lr_schedule_start_epoch)
         if lr_schedule_start_epoch:
-            print(f"   Cosine-Versatz: Plan ab Epoche {lr_schedule_start_epoch + 1} von T_max="
+            print(f"   Cosine-Versatz: Plan ab Epoche {split_lr_start_epoch(lr_schedule_start_epoch)[0] + 1} von T_max="
                   f"{cosine_t_max} (--lr-schedule-start-epoch {lr_schedule_start_epoch}), Start-LR "
                   f"{optimizer.param_groups[0]['lr']:.4g} = "
-                  f"{cosine_lr_factor(lr_schedule_start_epoch, cosine_t_max):.4f} x "
+                  f"{cosine_lr_factor(split_lr_start_epoch(lr_schedule_start_epoch)[0], cosine_t_max):.4f} x "
                   f"{optimizer.param_groups[0]['initial_lr']:.4g}", flush=True)
     elif lr_schedule == "plateau":
         # Grob bis zum Plateau, dann feiner in der Zielregion (Nutzer-Anstoss
@@ -3492,6 +3530,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # 5. DIE SCHLEIFE
     mse_loss = nn.MSELoss()
     n_batches = len(dataloader)
+    # g3-b10: Rest-Epoche bei Bruchteil in --lr-schedule-start-epoch (0 = keine Teilepoche, Bestand).
+    _lr_frac = split_lr_start_epoch(lr_schedule_start_epoch)[1]
+    _lr_partial_batches = 0
+    if _lr_frac:
+        if first_epoch_snapshots is not None or epoch_snapshots is not None:
+            sys.exit("❌ --lr-schedule-start-epoch mit Bruchteil und --first-epoch-snapshots/--epoch-snapshots "
+                     "sind nicht kombinierbar (die Schritte der Rest-Epoche waeren nicht die des Plans).")
+        _lr_partial_batches = lr_start_partial_batches(_lr_frac, n_batches)
+        print(f"   Rest-Epoche   : Bruchteil {_lr_frac:g} in --lr-schedule-start-epoch: Epoche 1 dieses Laufs "
+              f"hat {_lr_partial_batches}/{n_batches} Batches (Rest hinter dem Zwischenstand bei "
+              f"{n_batches - _lr_partial_batches} Batches), LR der Plan-Epoche "
+              f"{split_lr_start_epoch(lr_schedule_start_epoch)[0] + 1}; danach ganze Epochen.", flush=True)
     if n_batches == 0:
         # Code-Review 2 (2026-10-02) Befund 5: mit drop_last=True ergibt ein Datensatz unter einer
         # Batchgroesse KEINE Batch; die Epochen-Mittel teilten danach durch null. Der Waechter oben
@@ -3965,11 +4015,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 }, _sp)
                 print(f"💾 Zwischenstand Epoche {_ep + 1} bei {_f:g} ({done:,}/{n_batches:,} Batches): "
                       f"{_sp.name}", flush=True)
+        # g3-b10: Bruchteil in --lr-schedule-start-epoch: die ERSTE Epoche dieses Laufs ist die Rest-
+        # Epoche hinter dem Zwischenstand (LR der Plan-Epoche floor(K)+1, konstant), alle weiteren ganz.
+        _n_ep = _lr_partial_batches if (epoch == 0 and _lr_partial_batches) else n_batches
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
             n_batches, epoch, _loss_setup,
             prefetch_batches=prefetch_batches, loader_threads=loader_threads,
             after_step=_after_step,
+            **({"max_batches": _n_ep} if _n_ep != n_batches else {}),
         )
         t_loss = _t["t_loss"]
         t_ploss = _t["t_ploss"]
@@ -3977,14 +4031,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         t_pointsloss = _t["t_pointsloss"]
         t_opp_pointsloss = _t["t_opp_pointsloss"]
         t_rankingloss = _t["t_rankingloss"]
-        epoch_marginloss = _t["t_marginloss"] / n_batches  # E2-Arm, 0 ohne Knopf
+        epoch_marginloss = _t["t_marginloss"] / _n_ep  # E2-Arm, 0 ohne Knopf
 
-        epoch_ploss = t_ploss / n_batches
-        epoch_vloss = t_vloss / n_batches
-        epoch_pointsloss = t_pointsloss / n_batches
-        epoch_opp_pointsloss = t_opp_pointsloss / n_batches
-        epoch_rankingloss = t_rankingloss / n_batches
-        epoch_tloss = t_loss / n_batches
+        epoch_ploss = t_ploss / _n_ep
+        epoch_vloss = t_vloss / _n_ep
+        epoch_pointsloss = t_pointsloss / _n_ep
+        epoch_opp_pointsloss = t_opp_pointsloss / _n_ep
+        epoch_rankingloss = t_rankingloss / _n_ep
+        epoch_tloss = t_loss / _n_ep
         policy_history.append(epoch_ploss)
         value_history.append(epoch_vloss)
         points_history.append(epoch_pointsloss)
@@ -4245,7 +4299,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # gemittelt) und Val-Brier/-Verlust je Block gegen den Hauptausgang derselben Runde,
         # NUR mit Knopf (sonst bleibt der Eintrag der bisherige).
         if margin_round_blocks != "none":
-            _epoch_entry["round_block_loss"] = _t["t_round_block_loss"] / n_batches
+            _epoch_entry["round_block_loss"] = _t["t_round_block_loss"] / _n_ep
             _epoch_entry["round_blocks_val"] = epoch_val_round_blocks
             if epoch_val_round_blocks is not None:
                 def _fmt(xs):
@@ -5448,14 +5502,18 @@ if __name__ == "__main__":
                              "--first-epoch-snapshots, aber in JEDER Epoche E; Dateien "
                              "alphazero_<name>_e<E>p25.pth usw. (Epoche 1 = gleiche Namen). Schliesst "
                              "--first-epoch-snapshots aus. Ungesetzt = Bestand.")
-    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=int,
+    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=float,
                         default=0,
                         help="g2-b82/g2-b83 Stufe 2 (PREREG_entity_g2_window.md par.5b, Bau (b)): "
                              "Cosine-Plan um K Epochen versetzt beginnen, K = im Ursprungslauf fertige "
                              "Epochen. Epoche 1 dieses Laufs bekommt die LR der Epoche K+1 eines "
                              "durchgehenden Laufs mit gleichem T_max (lr0 * (1+cos(pi*K/T_max))/2), in "
                              "jeder Parametergruppe. Verlangt --lr-schedule cosine, --lr-t-max und "
-                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand.")
+                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand. "
+                             "g3-b10: K darf einen Bruchteil tragen (z.B. 0.75 = Zwischenstand e1p75): "
+                             "Epoche 1 dieses Laufs ist dann die Rest-Epoche hinter dem Zwischenstand "
+                             "(LR der Plan-Epoche floor(K)+1), danach ganze Epochen; floor(K) + --epochs "
+                             "<= --lr-t-max; nicht mit --epoch-snapshots/--first-epoch-snapshots.")
     parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
                         type=float, default=None,
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
