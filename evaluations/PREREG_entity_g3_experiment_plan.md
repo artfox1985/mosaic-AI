@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert b01 bis b05 und b07 (b06, b08 offen), Plan S Seed 1 gespielt, Auswertung nach par.6 erst mit Seed 2; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert b01 bis b05 und b07 (b06, b08 offen), Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer; Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -661,3 +661,56 @@ Fruehstopp: g2-b87s1 / s2 gegen Tessa auf denselben Seeds 232 / 400 und 206 / 40
 59,21 / 58,37; `paired_g2-b87sN_vs_tessa_live_s<seed>_fixed200.json`). Dieser Paragraph ist kein Promotions-Beleg;
 eine Promotion laeuft ueber `/mosaic-champion-promotion` und den Nutzer.
 
+
+## par.12 Ergebnis Plan S (2026-12-13)
+
+Gelesen nach par.5 und par.6 mit `tools/probes/plan_s_factorial_summary.py` (Artefakt
+`evaluations/artifacts/plan_s_factorial_summary.json`). Grundmenge: je Lauf 200 Paare fester Laenge je Seed, 40 Bloecke
+zu 5 Paaren, gepoolt 80 Bloecke; Seite A = g2-b90sN, Seite B = Spec des Laufs, Netz g2-b87sN. Seed 1 (t20-t26)
+Hauptmaschine, Seed 2 (t27-t33) zweite Maschine, Artefakte sha256-gleich mit der Freigabe (29 Dateien, 0
+Abweichungen, 2026-12-13). Einheit Margin: Punkte je Partie, B minus A; Einheit Faktor A: Sieganteil von B je Block.
+S1 ist per Aufbau 0 (nicht gespielt). Die Siegzaehler in `blocks` der Arena-Artefakte sind kumuliert; die Siege je
+Block kommen deshalb aus `per_pair_scores` (`a_wins_pair`), Summe gegen `b_wins_total` geprueft.
+
+| Lauf | Tags | Margin s1 | Margin s2 | gepoolt (SE, z) | Sieganteil B gepoolt |
+|---|---|---|---|---|---|
+| S2 (p, -, -, neu) | t20 / t27 | -2,99 | -0,88 | -1,94 (0,66; -2,93) | 0,470 |
+| S3 (eu, Einpass, -, neu) | t21 / t28 | -1,76 | -1,19 | -1,48 (0,78; -1,88) | 0,463 |
+| S4 (p, Einpass, -, alt) | t22 / t29 | -2,47 | -2,43 | -2,45 (0,68; -3,62) | 0,453 |
+| S5 (eu, -, Reuse, neu) | t23 / t30 | +1,16 | -1,29 | -0,06 (0,69; -0,09) | 0,505 |
+| S6 (p, -, Reuse, alt) | t24 / t31 | -1,07 | -0,52 | -0,80 (0,62; -1,28) | 0,508 |
+| S7 (eu, Einpass, Reuse, alt) | t25 / t32 | -0,80 | -0,77 | -0,79 (0,66; -1,19) | 0,471 |
+| S8 (p, Einpass, Reuse, neu) | t26 / t33 | -2,98 | -3,39 | -3,18 (0,65; -4,90) | 0,439 |
+
+**Haupteffekte (SE aus den Block-SE wie registriert; daneben gepaart je Block, ohne Verdikt):**
+
+| Faktor | Messgroesse | Effekt | SE | z | Verdikt | z s1 / s2 | z gepaart |
+|---|---|---|---|---|---|---|---|
+| A Blattwert P(Sieg) | Sieganteil | -0,0175 | 0,0117 | -1,50 | kein Effekt nachgewiesen | -1,67 / -0,53 | -1,68 |
+| (A auf der Margin, berichtet) | Punkte | -1,51 | 0,45 | -3,36 | - | | |
+| B Einpass | Margin | -1,28 | 0,45 | **-2,84** | **VERLIERT** | -2,08 / -1,94 | -3,00 |
+| C Tree Reuse | Margin | +0,26 | 0,45 | +0,57 | kein Effekt nachgewiesen | +1,44 / -0,56 | +0,54 |
+| D Huellenprofil neu | Margin | -0,66 | 0,45 | -1,46 | kein Effekt nachgewiesen | -0,91 / -1,15 | -1,54 |
+
+Vermengte Wechselwirkungen (Margin): AB=CD -0,18 (z -0,39), AC=BD -0,05 (z -0,12), AD=BC -0,28 (z -0,62); keine
+nachgewiesen.
+
+- **Faktor B VERLIERT: HALT H1** (par.10.3 Phase 2, E3). Der Befund liegt beim Nutzer. Die g3-Erzeugung lief mit Einpass
+  (`PREREG_entity_leaf_value_calibration.md` par.8.2); die Nutzer-Notiz, die Ersparnis in die Sims zu stecken (par.5,
+  "Faktor B, Verwendung der Ersparnis"), war an "traegt oder verliert nicht" gebunden und greift damit nicht.
+  Je Runde (Netto je Brett, Haupteffekt B, Beschreibung): R1 -0,37, R2 -1,52, R3 -0,78, R4 +0,22, R5 +0,61; der Verlust
+  sitzt in R2 und R3.
+- **Faktor A:** auf der registrierten Messgroesse (Sieganteil) kein Effekt nachgewiesen; auf der berichteten Margin
+  liegt P(Sieg) -1,51 Punkte zurueck (z -3,36). Kein Verdikt, aber kein Grund fuer P(Sieg) in der Erzeugung.
+- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"):** Einpass traegt nicht, die Bedingung fuer einen
+  Nutzer-Entscheid dort ist nicht erfuellt; beide Seiten spielen mit zwei Paessen (Bestand). Beste Plan-S-Spec fuer den
+  Abschluss (par.6): keine Spec schlaegt die Referenz; S5 (nur Reuse) liegt bei -0,06.
+- **Sechs Standard-Kennzahlen** (Haupteffekt auf B minus A, Beschreibung; je Lauf und Seite im Artefakt,
+  `kennzahlen`): Einpass Strafleiste -0,88 (weniger), Reihenfuellung -0,25, Spezialfelder -0,17, volle Spalten -0,05,
+  Punkte -1,28; P(Sieg) Strafleiste +0,45, volle Spalten -0,06, Punkte -1,51; Reuse und Profil an allen Spalten- und
+  Reihengroessen unter 0,1. Plattenpunkte je Kriterium je Lauf und Seite im Artefakt.
+- **Laufzeit je Partie** (beide Seiten zusammen, das Artefakt trennt die Seiten nicht): Seed 1 7,7 bis 10,5 s, Seed 2
+  4,7 bis 9,7 s, 14 Threads; beide Seeds unter Nebenlast (Seed 1 neben GPU-Training der Hauptmaschine, Seed 2 neben
+  g3-b05/b07 drueben) und damit GEBREMST; ein Ersparnis-Vergleich Einpass gegen zwei Paesse ist daraus nicht belastbar.
+- **Nicht geprueft:** die Smoke-Pruefung von Seed 2 (Zeile `[tree_reuse]` je Partie) steht nur im Log der zweiten
+  Maschine, das Log ist nicht geholt.

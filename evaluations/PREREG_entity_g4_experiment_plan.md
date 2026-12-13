@@ -20,8 +20,8 @@ keine Messung.
 | Chip-Gedaechtnis im Eingang als Standard | Faktor D von Plan T g3 verliert nicht (z > -2) | `PREREG_entity_g3_experiment_plan.md` par.3, Leseregel Faktor D |
 | Eingangsskalierung `--input-rescale-v1` | ohne Bedingung (Einbahnstrasse ab g3) | `PREREG_entity_g3_window.md` par.8 |
 | Rezept-Stufen aus Plan T g3 (Fenstergroesse, Form-Ziel aus der Suche, Weight Decay) | je Faktor TRAEGT | `PREREG_entity_g3_experiment_plan.md` par.6 |
-| Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT | ebd. par.10.2 E3 |
-| Tree Reuse in der Erzeugung | Faktor C von Plan S traegt UND die Pruefung `PREREG_tree_reuse.md` par.5.1 (Durchlaufzeit, Diversitaet, Zielqualitaet) | ebd. E3 |
+| Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT. **Stand 2026-12-13: keiner traegt; Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer, ob der g4-Erzeuger mit zwei Paessen spielt** (der "g3-Stand" unten waere hier Einpass) | ebd. par.10.2 E3, par.12 |
+| Tree Reuse in der Erzeugung | Faktor C von Plan S traegt UND die Pruefung `PREREG_tree_reuse.md` par.5.1 (Durchlaufzeit, Diversitaet, Zielqualitaet). Stand 2026-12-13: Faktor C ohne nachgewiesenen Effekt (z +0,57), Bedingung nicht erfuellt | ebd. E3, par.12 |
 | Self-Play mit Netz-Tiling S4 | S1 bis S4 in g3 gebaut und abgenommen | `PREREG_entity_net_tiling.md` par.4i-e (Nutzer 2026-12-10 *"korrekt"*) |
 
 Fuer jede dieser Uebernahmen gilt: sie aendert den Erzeuger oder das Rezept der ganzen Generation und ist damit
@@ -32,7 +32,7 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | Kandidat | Ausloeser | Fundstelle |
 | --- | --- | --- |
 | Brier-Minimum-Lehrer als Derivat | Faktor A von Plan T g3 (52.000 gegen 26.000) traegt den Wert nicht | `PREREG_entity_g3_window.md` par.14; teilweise ersetzt durch die Regel des Asts par.15.3 dort |
-| Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt | ebd. par.14, par.10 |
+| Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt (Stand 2026-12-13: Faktor B verliert, Ausloeser nicht erfuellt) | ebd. par.14, par.10 |
 | Kuerzerer Generationstakt | "Netz in der Schleife stabil"; Messgroesse noch nicht festgelegt (par.7 Nr. 4) | ebd. par.14 |
 | K7 (Abweichung dort, wo Suche und Prior auseinanderliegen; Motor-Umbau) | Ergebnis der Weg-C-Arme in g3 (Spur G) | `PREREG_entity_deviation_excursion_benefit.md` par.7 |
 

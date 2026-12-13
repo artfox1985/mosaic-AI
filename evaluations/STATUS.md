@@ -18,7 +18,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 - **Hauptmaschine GPU:** frei (g3-b04 fertig 12:01, siehe unten).
 - **Hauptmaschine CPU:** frei.
-- **Zweite Maschine:** nichts gestartet bekannt. Bereit, je auf Wort des Nutzers: **Plan S Seed 2**
+- **Zweite Maschine:** g3-b06/b08 laufen (laut Nutzer 2026-12-13 kurz vor dem Ende); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
   (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und **g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`,
   GPU, baut den 52k-Chip-Cache; Transfer `data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; der
   Blockbau laeuft nicht neben Plan S). Der Nutzer kopiert hin und startet drueben; die Hauptmaschine holt Ergebnisse
@@ -29,11 +29,14 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 - Plan T trainiert und geprueft (Paritaet bestanden, Faktoren und Cache-Schluessel im Manifest): **g3-b01 bis b05
   und b07**, je beide Seeds. b04 (52k, mu 0,3, kein Chip, kein wd) hier auf der GPU, fertig 2026-12-13 12:01, Kette
   6.988 / 6.925 s. b03/b05/b07 von der zweiten Maschine geholt, sha256-gleich.
-- **Plan S Seed 1** (S2-S8, Specs g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Seed 20261341, je 200 Paare
-  fest) FERTIG 07:08, Artefakte `evaluations/artifacts/plan_s_t2{0..6}_*` (Arena, rounds, columns, plate_points).
-  Rohblick: nur S5 (g2-b97s1, eu/Zweipass/Reuse/neues Profil) vor der Referenz, 210/400, Margin +1,16. KEINE
-  Auswertung vor Seed 2 (par.6). Tree-Reuse-Smoke GRUEN (Treffer 451 von 695 Suchen; Fehltreffer-Zaehler von
-  `PREREG_tree_reuse.md` par.5.6 nicht gebaut).
+- **Plan S AUSGEWERTET** (beide Seeds, Seed 2 von der zweiten Maschine geholt, 29 Dateien sha256-gleich;
+  `PREREG_entity_g3_experiment_plan.md` par.12, `tools/probes/plan_s_factorial_summary.py`): **Faktor B Einpass VERLIERT**
+  -1,28 Punkte je Partie (z -2,84; Seeds z -2,08 / -1,94), Verlust in R2/R3. A (P(Sieg), Sieganteil) z -1,50, C (Reuse)
+  z +0,57, D (Profil) z -1,46: kein Effekt nachgewiesen. **HALT H1: Befund beim Nutzer** (Erzeugung g3 lief mit
+  Einpass). Plan-T-Arenen damit mit zwei Paessen auf beiden Seiten (par.3).
+- Von der zweiten Maschine ausserdem geholt (Nachbarsitzung, nicht von hier nachgeprueft): s2-Erzeugung g2-b90s2
+  (2.000 Dateien) und Tessa-Erzeugung (400 Dateien), hashgleich; `search_seed` fehlt in rund 24 Prozent der Schritte,
+  gegen Fenster par.13.1 noch zu lesen.
 - **Tor-Arenen g3-b01 gegen Tessa und gegen den Erzeuger** (zweite Maschine, SPRT-Fruehstopp): **alle vier BESTANDEN**
   (par.11). Nutzer: *"sie taugen als tor"*; verzerrt sind nur die Quoten am Stopp als Staerkeschaetzer. Das ist KEIN
   Promotions-Beschluss; eine Promotion laeuft ueber `/mosaic-champion-promotion` und den Nutzer.
@@ -42,14 +45,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ### ERSTE AUFGABE DER NEUEN SITZUNG
 
 1. ERLEDIGT 2026-12-13: g3-b04 beide Seeds geprueft (Paritaet, Manifest), Laufzeit in `docs/measured_runtimes.md`.
-2. **Ergebnisse der zweiten Maschine holen**, sobald der Nutzer sie meldet (Plan S Seed 2: Tags t27-t33, Artefakte
-   `plan_s_t2{7..9}_*`, `plan_s_t3{0..3}_*`, Smoke `smoke_plan_s_reuse_g2-b97s2_*`; b06/b08: Muster wie b05/b07,
-   Manifeste, Paritaet, `round_block_posttrain_*`, Modelle inkl. `_leafeu.onnx`). Kopieren mit robocopy (`/XC /XN
-   /XO`), danach sha256 je Datei gegen die Freigabe, 0 Abweichungen.
-3. **Plan S auswerten**, sobald Seed 2 da ist: nach `PREREG_entity_g3_experiment_plan.md` par.5 und par.6 (Faktor A
-   Siegquote, B/C/D Margin; z >= 2 TRAEGT, z <= -2 VERLIERT; Block-Ebene; HALT H1 mit Rueckfrage, falls B verliert),
-   dazu die sechs Standard-Kennzahlen aus den rounds/columns/plate_points-Artefakten. Registrieren mit Zeile-1-Kopf,
-   `python tools/generate_prereg_index.py`, Rueckwaerts-Pruefung.
+2. b06/b08 von der zweiten Maschine holen (laut Nutzer 2026-12-13 fast fertig), Paritaet und Manifeste pruefen.
+3. ERLEDIGT 2026-12-13: Plan S ausgewertet (par.12), HALT H1 offen beim Nutzer.
 4. Danach erst, auf Nutzer-Wort: Plan-T-Arenen (nach Plan S, Fahrplan par.10).
 
 ### FREIGABEN UND VERBOTE (woertlich bzw. Regel)
