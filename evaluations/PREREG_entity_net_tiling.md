@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2 Schritt 1 gebaut (Sims-Stufe auf g2, t70-t73, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -426,6 +426,25 @@ plan das wir auf die zweitmaschine schieben"*.
     gebaut, Anker-Drift danach GRUEN (1.763 Schritte, `anchor_v2_drift_live_wheel_20261213.json`).
     `tools/probes/tiling_s0_from_arena.py` liest die `[tiling_s2]`-Zeile nicht; die S2-Zaehler sind bei der
     Auswertung aus dem Log zu ziehen.
+  - **ERGEBNIS Sims-Stufe t70-t73 (ausgewertet 2026-12-13): gewaehlt wird 8 Sims.** Regel par.4i-a (kleinste Stufe,
+    die gegen 32 "nicht deutlich schlechter" ist). Grundmenge je Tag 200 Paare = 400 Partien, 40 Bloecke zu 5 Paaren;
+    Einheit Margin der kleinen Stufe minus 32 in Punkten je Partie, nachgerechnet aus `per_pair_scores`. Alle vier
+    SPRT `UNDECIDED_CAP_REACHED`, LLR -1,28 / -0,40 / -0,92 / -0,11 (Grenzen +-2,94), also kein Seed auf H1.
+    - 8 gegen 32: t70 +0,30 (SE 0,33), t71 +0,21 (SE 0,42); gepoolt 80 Bloecke +0,26, SE 0,26, z +0,98,
+      KI [-0,26; +0,77]. Bestanden.
+    - 16 gegen 32: t72 +0,15 (SE 0,30), t73 -0,03 (SE 0,30); gepoolt +0,06, SE 0,21, z +0,28, KI [-0,35; +0,47].
+    - Pflichtberichte (je Seite, 400 Bretter): Punkte 59,0-59,8 in allen Armen, Strafleiste 8,7-9,0, volle Spalten
+      0,94-1,03, Tiling-Punkte je Partie 61,88-62,10, Chips eingesetzt 7,9-8,1; Unterschiede zwischen den Seiten
+      jeweils unter 0,3 Punkten. Wanduhr 5,6-9,8 s je Partie (14 Threads, zweite Maschine).
+    - S2-Zaehler aus den `[tiling_s2]`-Zeilen (400 von 400 Partien je Tag; Grundmenge S2-Entscheide Runde 1-4 der
+      Seite, rund 5.200 je Seite und Tag): andere Zelle als S0 bei 3,8 / 3,4 Prozent (8 Sims), 3,4 / 2,9 Prozent
+      (16) und 2,8-3,2 Prozent (32); Netz-Vorwaertspaesse je Entscheid 1,8-2,0 (8 und 16) gegen 2,1 (32).
+      BEFUND: die Minisuche schoepft ihr Budget nicht aus, die Stufen unterscheiden sich in der Rechenarbeit kaum;
+      warum (wenige Kandidaten je Entscheid oder ein Abbruch in `tiling_search.rs`), ist NICHT nachgelesen.
+    - t73: die Nebenauswertungen (rounds/columns/plate_points/tiling) entstanden auf der zweiten Maschine nach einem
+      lokalen Fix in `tools/probes/arena_round_breakdown.py:222` (Druck von `z`, wenn er fehlt), der im Hauptbaum
+      nicht steht. Das Verdikt oben stuetzt sich nur auf das Arena-Artefakt.
+    - Folge (par.4i-f): S2 auf g3-b13 laeuft mit `tiling_search_sims` 8.
 - **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
   par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
 - **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).
