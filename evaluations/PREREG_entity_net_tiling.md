@@ -594,3 +594,18 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     ueber die Aufzaehlung (alle Chip-Zuteilungen gleichrangig). Ob eine Fuehrung ueberhaupt noetig ist, entscheidet
     Schritt 1 ueber den Anteil gerissener Budgets. Kennung g2-b50 aus par.4i-c gilt fuer den Arm auf g2; fuer einen
     g3-Arm beim Bau eine g3-Kennung.
+  - **BAUPLAN (Nutzer 2026-12-14: *"Ja, planen"*, *"Ja, umziehen"*), zwei Auftraege NACHEINANDER, weil beide
+    `engine/src/self_play.rs` beruehren:**
+    1. **SR5 Bau und Schritt-1-Sonde** (Zweig `sr5-round5-enumeration`): die Abschluss-Aufzaehlung
+       (`CompletionEnumeration`, `enumerate_tiling_completions`, `select_completion_by_value`,
+       `tiling_solver.rs:1187-1290`) zieht in ein eigenes Modul `engine/src/tiling_enumeration.rs`, Verhalten
+       unveraendert (sie ist Regelmechanik ueber `round_end.rs`, kein Loeser). Dazu der Spec-Knopf je Seite fuer
+       Runde 5, Default aus: Wahl des Abschlusses mit dem hoechsten eigenen Endstand, Zaehler fuer
+       `budget_exhausted` / `cap_hit` und Abweichung vom Bestand. Sonde fuer Schritt 1 (par.4i-c mit Erweiterung
+       2026-12-11) auf den Runde-5-Tiling-Records des g3-Korpus statt der Arena-Logs von g2-b41: dort steht je
+       Entscheid der Zustand, und der Bestand (`best_first_step_round5`) hat gewaehlt. Anker-Pruefung nach dem
+       Wheel-Neubau; das Wheel wird erst installiert, wenn keine Arena der Hauptmaschine mehr laeuft.
+    2. **S4-Eingangsvariante** (danach): Inventur aller Eingaben und Spielpfad-Stellen aus dem Loeser, Kostenmessung
+       (Anteil der Loeser-Aufrufe an der Zeit je Partie), Eingangsvariante ohne die Loeser-Werte mit Cache-Marker in
+       beiden Cache-Schluesseln, Abschaltbarkeit der Bestand-Mitrechnung in S0 (`self_play.rs:2960`, dient nur dem
+       Zaehler `deviates`).
