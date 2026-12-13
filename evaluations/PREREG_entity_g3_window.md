@@ -63,6 +63,8 @@ par.8 Nr. 1); dasselbe fuer den Ausschluss des faktoriellen Sweeps in par.5.
   **Dazu Runde 5 (Nutzer 2026-12-05):** das Tiling in Runde 5 ist als eigene Stufe SR5 registriert (Aufzaehlung
   aller Abschluesse mit echtem Endstand, bisher Arm g2-b50, am 2026-12-06 nach g3 verschoben, par.2 Nr. 2; `PREREG_entity_net_tiling.md` par.4i-c) und gehoert zum Ziel
   "Netz-Tiling komplett": S1 bis S4 UND SR5.
+  **GEAENDERT 2026-12-14 (Nutzer, `PREREG_entity_net_tiling.md` par.4i-f):** S4 setzt direkt auf S0 auf, S1-S3 sind
+  keine Voraussetzung mehr (S3 zurueckgestellt); SR5 ist vor S4 eingetaktet.
   **Dazu Stufe ST (Nutzer 2026-12-07):** die Drafting-Suche laeuft an der Tiling-Grenze ins eigene Tiling weiter,
   nach S3 und vor S4, gekoppelt an Ast U; registriert in `PREREG_entity_net_tiling.md` par.4i-d, nicht gebaut.
   **ZUSCHNITT 2026-12-10 (Nutzer: *"so machen wir das"*; `PREREG_entity_net_tiling.md` par.4i-e):** in g2 laufen

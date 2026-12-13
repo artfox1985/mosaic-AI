@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S3 vorgezogen (Referenz S0, Basis g3-b13, nicht gebaut), S2-Arena zurueckgestellt (par.4i-f); S4, SR5 (gefuehrte Suche, par.4i-c), ST in g3. -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S4 direkt auf S0 (ohne S1-S3, Loeser-Eingaben fallen weg), SR5 davor eingetaktet; S2-Arena und S3 zurueckgestellt (par.4i-f); ST offen. -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -572,3 +572,25 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     Chip-Schritte tragen `tiling_choice.chips` mit `kind` (`engine/src/self_play.rs:3398-3420`). Ob Aufhoeren bei
     offener Chip-Option als eigener Schritt im Record steht, ist NICHT geprueft (vor dem Bau klaeren).
   - S3 ist NICHT gebaut; Kennung beim Bau vergeben (vorher greppen).
+- **S4 DIREKT AUF S0, SR5 EINGETAKTET (Nutzer 2026-12-14: *"ja, s4 direkt auf s0 registrieren. dann kannst sr5
+  ebenfalls gleich eintakten"*).** Anlass (Code gelesen 2026-12-13/14): S0 zaehlt in Runde 1-4 jeden Abschluss der
+  eigenen Tiling-Phase einschliesslich aller Chip-Zuteilungen und des Aufhoerens auf und waehlt per Netzwert
+  (`resolve_tiling_step_value_select`, `engine/src/self_play.rs:2943-2970`; `chip_allocations` in
+  `tiling_solver.rs:165`); in t70 riss das Schrittbudget nie, der Deckel 512 in 24 bzw. 25 von rund 7.500 Entscheiden
+  je Seite. Die g3-Spec traegt `tiling_value_select` 1 (`models/g3-b01s1.spec.json`), die Records tragen die Netz-Wahl
+  als `tiling_choice.chooser` "s0". Ein nachahmendes S1/S3 kann S0 im Spiel hoechstens erreichen (t19).
+  - **S1, S2, S3 sind KEINE Voraussetzung von S4 mehr.** S3 wird nicht gebaut, solange nichts anderes beschlossen
+    ist; die Entscheide "S3 vorgezogen" oben sind damit gegenstandslos. g3-b13 und die Sims-Stufe bleiben
+    registriert, laufen aber nur auf eigenes Wort.
+  - **S4 = Self-Play-Generation mit S0 im Tiling (Runde 1-4) und SR5 in Runde 5, OHNE die Loeser-Eingaben.** Zu
+    entfernen: `estimated_score` im Spielerblock (`engine/src/features.rs:1407`, aus `solve_round_final_score`) und
+    die Tiling-Projektion, 90 Werte (`features.rs:613-632`, aus `project_max_tiling`); beide liest das Entity-Netz
+    ueber `flat_branch` (`engine/py/entity_towers_net.py:343`). Neue Eingangsvariante, Eingangsschicht des flachen
+    Zweigs startet frisch, Training, Arena mit gegen ohne (Regel "nicht deutlich schlechter", par.4i-a), dann die
+    Generation. ERSTE BAUAUFGABE (nicht geprueft): alle weiteren Eingaben und Spielpfad-Stellen finden, die aus dem
+    Loeser stammen; geprueft sind nur die zwei genannten. Kennungen beim Bau.
+  - **SR5 jetzt eingetaktet, vor S4:** Schritt 1 (offline, par.4i-c mit Erweiterung 2026-12-11) und die Bauform mit
+    Spec-Knopf, Blattwert echter Endstand. Die Chip-Fuehrung der GEFUEHRTEN Suche setzte S3 voraus; ohne S3 fuehrt sie
+    ueber die Aufzaehlung (alle Chip-Zuteilungen gleichrangig). Ob eine Fuehrung ueberhaupt noetig ist, entscheidet
+    Schritt 1 ueber den Anteil gerissener Budgets. Kennung g2-b50 aus par.4i-c gilt fuer den Arm auf g2; fuer einen
+    g3-Arm beim Bau eine g3-Kennung.
