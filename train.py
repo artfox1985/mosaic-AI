@@ -203,7 +203,8 @@ from neural_net import (
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
-    MARGIN_ROUND_BLOCK_MODES,
+    MARGIN_ROUND_BLOCK_MODES, VALUE_HEAD_PARAM_MODES, state_for_param_head_warm,
+    value_head_param_from_state,
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
     ENTITY_ARCHITECTURES, ENTITY_ARCHITECTURE_TOWERS, TOWERS_MARKER_KEY, is_towers_state_dict,
     entity_architecture_from_checkpoint,
@@ -2045,7 +2046,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           towers_value_base_lr_scale=None, epoch_snapshots=None,
-          lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None):
+          lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None,
+          value_head_param=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2312,6 +2314,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         sys.exit(f"❌ {_towers_err}")
     if towers_value_head_param is not None and value_head != "margin":
         sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
+    # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Hauptkopf am GEMEINSAMEN Netz.
+    if value_head_param is not None:
+        if value_head_param not in VALUE_HEAD_PARAM_MODES:
+            sys.exit(f"❌ --value-head-param {value_head_param!r} unbekannt "
+                     f"(erlaubt: {', '.join(VALUE_HEAD_PARAM_MODES)}).")
+        if value_head != "margin":
+            sys.exit("❌ --value-head-param gilt nur mit --value-head margin.")
+        if entity_architecture == ENTITY_ARCHITECTURE_TOWERS:
+            sys.exit("❌ --value-head-param gilt am gemeinsamen Netz; die Tuerme haben "
+                     "--towers-value-head-param.")
+        if margin_round_blocks == "feed":
+            sys.exit("❌ --value-head-param ist mit --margin-round-blocks feed nicht vorgesehen.")
     # Folgearme par.5c-par.5e: nur gesetzte Knoepfe, fuer Manifest, Fingerabdruck und Checkpoint
     # (leer = Bestand; Manifeste, Zwischenstaende und Checkpoints bleiben unveraendert).
     _followup_knobs = {}
@@ -2331,6 +2345,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["towers_value_block"] = True
     if towers_value_head_param is not None:
         _followup_knobs["towers_value_head_param"] = towers_value_head_param
+    if value_head_param is not None:
+        _followup_knobs["value_head_param"] = value_head_param
     if margin_form_teacher is not None:
         _followup_knobs["margin_form_teacher"] = margin_form_teacher
         _followup_knobs["margin_form_teacher_mu"] = float(margin_form_teacher_mu)
@@ -3091,6 +3107,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _margin_kwargs = ({"margin_k_min": MARGIN_K_MIN, "margin_k_max": MARGIN_K_MAX,
                        "margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode}
                       if value_head == "margin" else {})
+    # g3-b09: parametrischer Hauptkopf (nur gemeinsames Netz; Pruefung oben), ohne Knopf unveraendert.
+    if value_head_param is not None:
+        _margin_kwargs["value_head_param"] = value_head_param
+        print(f"🧪 Parametrischer Wert-Hauptkopf '{value_head_param}' am gemeinsamen Netz (g3-b09): "
+              f"{MARGIN_K_MAX - MARGIN_K_MIN + 1} Logits als diskretisierte Logistik mit offenen "
+              f"Raendern; Start Lage 0, Skala aus PARAM_START_SD.", flush=True)
     # par.4k A1/A2: nur mit Knopf (ohne bleibt der Konstruktoraufruf der bisherige).
     if margin_round_blocks != "none":
         _margin_kwargs["margin_round_blocks"] = margin_round_blocks
@@ -3184,6 +3206,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # als Kopie nach S3, points-Kopf und opp_points fallen weg (points startet neu auf S1).
         # Danach laeuft der Bestandsweg (Polsterungen, Form-Filter); die Abdeckung wird unten
         # nach dem Laden geprueft.
+        # g3-b09: ein Start-Checkpoint mit parametrischem Hauptkopf ohne den Knopf liesse die Form still
+        # fallen (Shape-Filter unten, Kopf startete frisch): Abbruch statt Stillschweigen. Die Tuerme
+        # tragen ihre Form ueber --towers-value-head-param und gehen diesen Weg nicht.
+        if not towers and value_head_param is None and value_head_param_from_state(old_state) is not None:
+            sys.exit(f"❌ --load '{load_version}' traegt einen parametrischen Hauptkopf "
+                     f"({value_head_param_from_state(old_state)}); ohne --value-head-param ginge er verloren.")
         _towers_from_joint = towers and not is_towers_state_dict(old_state)
         if _towers_from_joint:
             old_state = towers_state_from_joint(old_state)
@@ -3204,6 +3232,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if towers and towers_value_block:
             old_state = towers_state_with_value_block_copy(old_state)
         new_state = model.state_dict()
+        # g3-b09: warmer Start mit parametrischem Hauptkopf: nur Ausgabe `value_head.2` und Formpuffer
+        # `value_head.3` beginnen neu (wie beim kalten Kopf), der Rest kommt aus --load.
+        _param_fresh = []
+        if value_head_param is not None:
+            try:
+                old_state, _param_fresh = state_for_param_head_warm(old_state, new_state, value_head_param)
+            except ValueError as _e:
+                sys.exit(f"❌ --load '{load_version}': {_e}")
+            print(f"   ↻ Parametrischer Hauptkopf '{value_head_param}' warm (g3-b09): value_head.0 und "
+                  f"alles andere aus --load; NEU: "
+                  f"{', '.join(_param_fresh) if _param_fresh else '- (Start-Checkpoint traegt die Form schon)'}",
+                  flush=True)
         # strict=False allein reicht NICHT bei INPUT_SIZE-Änderungen: es
         # toleriert fehlende/zusätzliche Keys, aber KEINE Shape-Mismatches
         # bei gleichnamigen Keys (z.B. body.0.weight bei geändertem
@@ -3266,6 +3306,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   ⚠️  Shape-Mismatch, startet frisch: {', '.join(skipped)}")
             old_state = {k: v for k, v in old_state.items() if k not in skipped}
         model.load_state_dict(old_state, strict=False)
+        if _param_fresh:
+            # g3-b09: ausser dem bewusst neuen Kopf darf nichts zufaellig geblieben sein, das ein Lauf
+            # ohne den Knopf aus --load bekaeme (dort wird es nicht geprueft, hier schon).
+            _uncovered_p = sorted(k for k in new_state if k not in old_state and k not in _param_fresh)
+            print(f"   Warmstart-Abdeckung (g3-b09): ausser dem neuen Kopf nicht aus --load: "
+                  f"{', '.join(_uncovered_p) if _uncovered_p else 'keine'}", flush=True)
         if towers:
             # g2-b35: S1 (ohne points), S2 und S3 muessen vollstaendig aus dem Start-Checkpoint
             # kommen; sonst rechnete das Netz beim Start NICHT dasselbe wie der Ausgangspunkt.
@@ -5431,6 +5477,12 @@ if __name__ == "__main__":
                         default=None, choices=["logistic", "logistic2"],
                         help="g2-b51 (par.5e): parametrischer Wertkopf (logistic: Lage, Skala; "
                              "logistic2: Lage, zwei Skalen); nur mit --towers-value-init cold.")
+    parser.add_argument("--value-head-param", dest="value_head_param", type=str,
+                        default=None, choices=["logistic", "logistic2"],
+                        help="g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf "
+                             "am GEMEINSAMEN Entity-Netz (logistic: Lage, Skala). Mit --load: alles "
+                             "warm, nur value_head.2/.3 neu. Nur mit --value-head margin; Rundenbloecke "
+                             "bleiben frei.")
     parser.add_argument("--margin-form-teacher", dest="margin_form_teacher", type=str, default=None,
                         help="g2-b49 (par.5d): Lehrer-Version (models/alphazero_<v>.pth) fuer das "
                              "Form-Ziel mu * Form(Ende) + (1 - mu) * Form(Lehrer). Ungesetzt = Bestand.")
@@ -5664,6 +5716,7 @@ if __name__ == "__main__":
           towers_freeze_value_tower=args.towers_freeze_value_tower,
           towers_value_block=args.towers_value_block,
           towers_value_head_param=args.towers_value_head_param,
+          value_head_param=args.value_head_param,
           margin_form_teacher=args.margin_form_teacher,
           margin_form_teacher_mu=args.margin_form_teacher_mu,
           margin_form_teacher_source=args.margin_form_teacher_source,
