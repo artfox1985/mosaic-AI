@@ -9410,6 +9410,83 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
     moon_order_post_search(net, None, state, chosen, c_puct, rng, search_config)
 }
 
+// ── Wurzelbericht der Arena-Suche (PREREG_entity_g3_experiment_plan.md par.12a) ──
+
+/// Ein Wurzelkandidat im [`RootReport`].
+pub(crate) struct RootReportChild {
+    pub(crate) action: Action,
+    pub(crate) visits: u32,
+    /// `value / visits` aus Sicht des an der Wurzel ziehenden Spielers (0 bei unbesucht).
+    pub(crate) q: f64,
+    /// completed-Q wie im Policy-Ziel (besucht: eigenes Q, unbesucht: `v_mix`).
+    pub(crate) completed_q: f64,
+    pub(crate) prior: f64,
+    /// `true`: Kandidat ist (noch) kein Wurzelkind, `visits` ist 0.
+    pub(crate) untried: bool,
+}
+
+/// Ergebnis von [`net_search_root_report`].
+pub(crate) struct RootReport {
+    /// Die Aktion, die [`net_search_drafting_action`] fuer denselben RNG-Zustand waehlt.
+    pub(crate) chosen: Option<Action>,
+    pub(crate) children: Vec<RootReportChild>,
+    pub(crate) root_q: f64,
+    pub(crate) root_win_p: f64,
+}
+
+/// Dieselbe Suche wie [`net_search_drafting_action`] im Einwelten-Zweig (`k <= 1`):
+/// `build_net_tree`, dann `select_final_root_child`, dann `moon_order_post_search`, in
+/// DERSELBEN Reihenfolge des RNG-Verbrauchs; zusaetzlich wird der Wurzelbaum gelesen
+/// (reines Auslesen, kein RNG). Der Runde-5-Loeser und die ISMCTS-Mehrfachwelt haben
+/// keinen einzelnen Baum und sind ein harter Fehler. Aufrufer rechnen `sims` vorher
+/// wie `self_play::net_arena_choose_action_with_tree` (Runden-/Knotenart-Sims,
+/// `net_effective_sims`).
+pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
+    net: &Net,
+    state: &GameState,
+    sims: u32,
+    c_puct: f64,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> Result<RootReport, String> {
+    if state.phase != Phase::Drafting {
+        return Err("net_search_root_report: kein Drafting-Zustand".to_string());
+    }
+    if r5_solver_takes_over(state, search_config) {
+        return Err("net_search_root_report: Runde-5-Loeser aktiv (kein Baum)".to_string());
+    }
+    if num_determinizations() > 1 {
+        return Err("net_search_root_report: Mehrfachwelt (ISMCTS) aktiv (kein Einzelbaum)".to_string());
+    }
+    let nodes = build_net_tree(net, None, state, sims, c_puct, false, rng, None, None, search_config);
+    let best = select_final_root_child(&nodes);
+    let chosen = match best {
+        Some(b) => moon_order_post_search(net, None, state, nodes[b].action.clone(), c_puct, rng, search_config),
+        None => None,
+    };
+    let cq = completed_q_per_candidate(&nodes, 0);
+    let mut children = Vec::with_capacity(cq.len());
+    for (i, &cid) in nodes[0].children.iter().enumerate() {
+        let n = &nodes[cid];
+        let Some(a) = n.action.clone() else { continue };
+        let q = if n.visits > 0 { n.value / n.visits as f64 } else { 0.0 };
+        children.push(RootReportChild { action: a, visits: n.visits, q, completed_q: cq[i].1, prior: cq[i].0, untried: false });
+    }
+    let n_children = nodes[0].children.len();
+    for (i, (act, prior)) in nodes[0].untried.iter().enumerate() {
+        children.push(RootReportChild {
+            action: act.clone(),
+            visits: 0,
+            q: 0.0,
+            completed_q: cq[n_children + i].1,
+            prior: f64::from(*prior),
+            untried: true,
+        });
+    }
+    let rv = f64::from(nodes[0].visits.max(1));
+    Ok(RootReport { chosen, children, root_q: nodes[0].value / rv, root_win_p: nodes[0].win_p_sum / rv })
+}
+
 // ── Tree Reuse (PREREG_tree_reuse.md par.2, ENTWURF 2026-10-05) ─────────────
 //
 // STAND: ENTWURF, NICHT KOMPILIERT, NICHT GEMESSEN. Geschrieben waehrend einer
@@ -16321,6 +16398,39 @@ mod tests {
         Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!(
             "{path:?} nicht ladbar ({e}) -- Test-Voraussetzung fehlt, der Test darf nicht leer-gruen bestehen (Nutzer-Regel: nie leer gruen)."
         ))
+    }
+
+    /// par.12a (PREREG_entity_g3_experiment_plan.md): der Wurzelbericht waehlt auf jedem Zustand
+    /// dieselbe Aktion wie die Arena-Wahl (`referee::choose_drafting_action_json`), in beiden
+    /// Pass-Modi (`single_pass_other_val` 0 und 1), und die Besuche summieren sich zu den Sims.
+    #[test]
+    fn root_report_chosen_equals_arena_choice() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- Fixture fehlt, nie leer gruen"));
+        let mut rng = StdRng::seed_from_u64(20261213);
+        let mut n_checked = 0usize;
+        for single_pass in [false, true] {
+            let mut cfg = SearchConfig::from_env();
+            cfg.single_pass_other_val = single_pass;
+            for t in 0..40u64 {
+                let Some(state) = random_drafting_state(t, 2 + (t % 7) as u32, &mut rng) else { continue };
+                if drafting_actions(&state).len() < 2 {
+                    continue;
+                }
+                let sj = crate::serialize::state_to_json_exact(&state, true).to_string();
+                let seed = 1000 + t;
+                let arena = crate::referee::choose_drafting_action_json(&net, &cfg, &sj, 32, 1.5, seed)
+                    .unwrap_or_else(|e| panic!("Arena-Wahl: {e:?}"));
+                let rep = crate::root_report_one(&net, &cfg, &sj, 32, 1.5, seed).expect("Wurzelbericht");
+                assert_eq!(rep["chosen"], arena, "Zustand t={t}, single_pass={single_pass}");
+                let visits: u64 = rep["children"].as_array().unwrap().iter().map(|c| c["visits"].as_u64().unwrap()).sum();
+                assert!(visits > 0, "Wurzelkinder ohne Besuche");
+                n_checked += 1;
+            }
+        }
+        assert!(n_checked >= 20, "zu wenige Zustaende geprueft: {n_checked}");
+        eprintln!("root_report_chosen_equals_arena_choice: {n_checked} Zustand/Modus-Paare gleich");
     }
 
     /// K7 (`PREREG_entity_search_generations.md` par.6): ein mit `export_onnx`

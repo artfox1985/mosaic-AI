@@ -1676,6 +1676,115 @@ fn net_arena_choice_state_json(
     Ok(json!({ "action": action, "value": value }).to_string())
 }
 
+/// Wurzelbericht der ARENA-Suche auf gespeicherten Drafting-Zustaenden (PREREG_entity_g3_experiment_plan.md
+/// par.12a, Sonde Zielqualitaet). Stapelvariante: Netz und Spec einmal geladen, je Zustand eigener Seed.
+///
+/// Dieselbe Maschinerie wie `net_arena_choice_state_json` (`referee::choose_drafting_action_json` ->
+/// `self_play::net_arena_choose_action_with_tree`): Zustand ueber `json_to_state_exact` (die `*_exact`-Felder
+/// sind Pflicht), `resolve_search_config(spec)` (damit greifen `single_pass_other_val` und die Sims-Zuteilung der
+/// Spec), Sims ueber `round_adjusted_base_sims` und `net_effective_sims`, frischer `StdRng` aus dem Seed, und die
+/// Suche selbst ist `net_mcts::net_search_root_report` (Rumpf von `net_search_drafting_action`, zusaetzlich mit
+/// Wurzelauslesung). Beleg der Gleichheit: Test `root_report_chosen_equals_arena_choice`.
+///
+/// Rueckgabe je Zustand ein JSON-String: `{"round", "n_actions", "sims_effective", "chosen", "chosen_id",
+/// "preference", "root_q", "root_win_p", "children": [{"action_id", "action", "visits", "q", "completed_q",
+/// "prior", "untried"}]}`. `preference` ist der Bauer-Vorzug (die Arena haette dann OHNE Suche diesen Zug
+/// gespielt; `chosen` bleibt der Suchzug). Bei nur einer legalen Aktion: `children` leer, `chosen` diese
+/// Aktion. Fehler je Zustand: `{"error": "..."}`. `threads` 0 = alle Kerne, sonst eigener rayon-Pool.
+#[pyfunction]
+#[pyo3(signature = (states_json, model_path, sims, c_puct, seeds, spec=None, threads=0))]
+fn net_search_root_report_states_json_batch(
+    states_json: Vec<String>,
+    model_path: String,
+    sims: u32,
+    c_puct: f64,
+    seeds: Vec<u64>,
+    spec: Option<String>,
+    threads: usize,
+) -> PyResult<Vec<String>> {
+    use pyo3::exceptions::PyValueError;
+    if seeds.len() != states_json.len() {
+        return Err(PyValueError::new_err(format!(
+            "seeds ({}) und states_json ({}) sind verschieden lang",
+            seeds.len(),
+            states_json.len()
+        )));
+    }
+    let net = crate::net::Net::load_auto(&model_path)
+        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
+    let search_config = resolve_search_config(spec)?;
+    let one = |sj: &String, seed: &u64| -> String {
+        match root_report_one(&net, &search_config, sj, sims, c_puct, *seed) {
+            Ok(v) => v.to_string(),
+            Err(e) => json!({ "error": e }).to_string(),
+        }
+    };
+    use rayon::prelude::*;
+    let out: Vec<String> = if threads == 0 {
+        states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect()
+    } else {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| PyValueError::new_err(format!("rayon-Pool: {e}")))?;
+        pool.install(|| states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect())
+    };
+    Ok(out)
+}
+
+/// Ein Zustand von [`net_search_root_report_states_json_batch`]; eigene Funktion, damit der Test sie ohne
+/// Python-Laufzeit aufrufen kann.
+pub(crate) fn root_report_one(
+    net: &crate::net::Net,
+    search_config: &crate::net_mcts::SearchConfig,
+    state_json: &str,
+    sims: u32,
+    c_puct: f64,
+    seed: u64,
+) -> Result<serde_json::Value, String> {
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+    let parsed: serde_json::Value =
+        serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
+    let state = crate::serialize::json_to_state_exact(&parsed)?;
+    if state.phase != crate::state::Phase::Drafting || state.players.iter().any(|p| p.start_tile_pending) {
+        return Err("kein Drafting-Entscheid".to_string());
+    }
+    let actions = crate::game::drafting_actions(&state);
+    let mut rng = StdRng::seed_from_u64(seed);
+    let preference = crate::self_play::builder_drafting_preference(&state);
+    let id_of = |a: &crate::moves::Action| crate::self_play::action_to_id_direct(&state, a);
+    if actions.len() == 1 {
+        let a = &actions[0];
+        return Ok(json!({
+            "round": state.round_number, "n_actions": 1, "sims_effective": 0,
+            "chosen": crate::serialize::action_to_dict(a), "chosen_id": id_of(a),
+            "preference": preference.as_ref().map(crate::serialize::action_to_dict),
+            "root_q": serde_json::Value::Null, "root_win_p": serde_json::Value::Null, "children": [],
+        }));
+    }
+    let base = crate::net_mcts::round_adjusted_base_sims(&state, sims, search_config);
+    let s = crate::net_mcts::net_effective_sims(base, actions.len());
+    let rep = crate::net_mcts::net_search_root_report(net, &state, s, c_puct, &mut rng, search_config)?;
+    let chosen = rep.chosen.clone().unwrap_or_else(|| actions[0].clone());
+    let children: Vec<serde_json::Value> = rep
+        .children
+        .iter()
+        .map(|c| {
+            json!({
+                "action_id": id_of(&c.action), "action": crate::serialize::action_to_dict(&c.action),
+                "visits": c.visits, "q": c.q, "completed_q": c.completed_q, "prior": c.prior, "untried": c.untried,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "round": state.round_number, "n_actions": actions.len(), "sims_effective": s,
+        "chosen": crate::serialize::action_to_dict(&chosen), "chosen_id": id_of(&chosen),
+        "preference": preference.as_ref().map(crate::serialize::action_to_dict),
+        "root_q": rep.root_q, "root_win_p": rep.root_win_p, "children": children,
+    }))
+}
+
 /// Drafting-Entscheidung einer NETZLOSEN Heuristik-Seite fuer einen extern
 /// gespeicherten Zustand -- das Gegenstueck zu
 /// [`net_arena_choice_state_json`] fuer eingefrorene Heuristik-Artefakte.
@@ -2988,6 +3097,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(entity_infer_compare_json, m)?)?;
     m.add_function(wrap_pyfunction!(entity_native_eval_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;
+    m.add_function(wrap_pyfunction!(net_search_root_report_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(start_placement_choice_state_json, m)?)?;
