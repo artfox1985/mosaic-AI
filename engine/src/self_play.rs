@@ -2924,7 +2924,7 @@ pub(crate) struct ValueSelectDecision {
 }
 
 /// S0-Entscheid fuer den Tiling-Schritt von `pi` (Runde 1-4, Netzseite):
-/// alle Abschluesse aufzaehlen (`tiling_solver::enumerate_tiling_completions`),
+/// alle Abschluesse aufzaehlen (`tiling_enumeration::enumerate_tiling_completions`),
 /// je Abschluss EIN Vorwaertspass ([`value_select_win_prob`]), Wahl des
 /// hoechsten Werts, gespielt wird dessen ERSTER Schritt.
 ///
@@ -2948,7 +2948,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> (TilingStep, ValueSelectDecision) {
-    let enumeration = crate::tiling_solver::enumerate_tiling_completions(state, pi);
+    let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(state, pi);
     let mut diag = ValueSelectDecision {
         completions: enumeration.completions.len() as u32,
         budget_exhausted: enumeration.budget_exhausted,
@@ -2958,7 +2958,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     let bestand = resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
     let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
     let Some((best, _value)) =
-        crate::tiling_solver::select_completion_by_value(&enumeration.completions, &evaluator)
+        crate::tiling_enumeration::select_completion_by_value(&enumeration.completions, &evaluator)
     else {
         // Leere Menge (nur unter Budgetbruch denkbar): Bestand spielen.
         return (bestand, diag);
@@ -2977,9 +2977,9 @@ pub(crate) fn resolve_tiling_step_value_select(
         });
     if step != bestand {
         diag.deviates = true;
-        let chosen_key = crate::tiling_solver::completion_key(&chosen.final_state, pi);
+        let chosen_key = crate::tiling_enumeration::completion_key(&chosen.final_state, pi);
         let reachable = match &bestand {
-            TilingStep::End => crate::tiling_solver::completion_key(state, pi) == chosen_key,
+            TilingStep::End => crate::tiling_enumeration::completion_key(state, pi) == chosen_key,
             other => {
                 let mut next = state.clone();
                 let ok = match other {
@@ -2987,10 +2987,10 @@ pub(crate) fn resolve_tiling_step_value_select(
                     TilingStep::Chips { row, chips } => apply_bonus_chips_with(&mut next.players[pi], *row, chips),
                     TilingStep::End => unreachable!(),
                 };
-                ok && crate::tiling_solver::enumerate_tiling_completions(&next, pi)
+                ok && crate::tiling_enumeration::enumerate_tiling_completions(&next, pi)
                     .completions
                     .iter()
-                    .any(|c| crate::tiling_solver::completion_key(&c.final_state, pi) == chosen_key)
+                    .any(|c| crate::tiling_enumeration::completion_key(&c.final_state, pi) == chosen_key)
             }
         };
         diag.deviates_outcome = !reachable;

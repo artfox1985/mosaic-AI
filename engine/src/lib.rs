@@ -68,6 +68,7 @@ pub mod supply;
 pub mod supply_demand;
 mod perspective_invariance;
 pub mod tie_mirror;
+pub mod tiling_enumeration;
 pub mod tiling_search;
 pub mod tiling_solver;
 pub mod tile;

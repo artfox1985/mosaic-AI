@@ -1502,7 +1502,7 @@ pub struct SearchConfig {
     /// Netz-Tiling Stufe S0 DIESER SEITE (`PREREG_entity_search_generations.md`
     /// par.4i). `false` = Bestand. `true`: in Runde 1-4 waehlt die Netzseite den
     /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
-    /// "aufhoeren mit uebrigen Chips" (`tiling_solver::enumerate_tiling_completions`,
+    /// "aufhoeren mit uebrigen Chips" (`tiling_enumeration::enumerate_tiling_completions`,
     /// Wahl in `self_play::resolve_tiling_step_value_select`); die Bestands-Zweige
     /// von `best_first_step_exact_or_valued_envelope` entscheiden dann nicht
     /// mehr. Runde 5 bleibt Bestand. Wirkt nur auf Pfaden der vereinheitlichten
