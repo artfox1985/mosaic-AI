@@ -9487,10 +9487,42 @@ pub struct TreeReuseDiag {
     pub reused: u64,
     pub retained_visits: u64,
     pub new_sims: u64,
+    /// Fehltreffer nach Grund (`PREREG_tree_reuse.md` par.5.6 (b)); Summe der
+    /// vier = `searches - reused`. Nur Zaehlung, kein Einfluss auf die Suche.
+    pub miss_no_tree: u64,
+    pub miss_no_node: u64,
+    pub miss_world: u64,
+    pub miss_visible: u64,
 }
 
 impl TreeReuseDiag {
-    const ZERO: Self = Self { searches: 0, reused: 0, retained_visits: 0, new_sims: 0 };
+    const ZERO: Self = Self {
+        searches: 0,
+        reused: 0,
+        retained_visits: 0,
+        new_sims: 0,
+        miss_no_tree: 0,
+        miss_no_node: 0,
+        miss_world: 0,
+        miss_visible: 0,
+    };
+}
+
+/// Grund eines Fehltreffers von [`take_reuse_start`] (par.5.6 (b)).
+/// `NoTree`: es wurde kein Baum gehalten (erste Suche der Seite, oder der
+/// vorige Entscheid war ohne Reuse). `NoNode`: Baum gehalten, aber kein
+/// Kandidatenknoten (gleiche Runde, Drafting, Suchender am Zug, Besuche > 0,
+/// Entscheidungsknoten). `World`: mindestens ein Kandidat passt SICHTBAR, die
+/// verdeckten Teile der damaligen Welt weichen aber ab (hier haette die
+/// welt-tolerante Variante etwas zu holen). `Visible`: Kandidaten da, aber
+/// keiner passt im Sichtbaren. Abgrenzung World/Visible ist eine Naeherung
+/// (siehe [`classify_world_mismatch`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReuseMiss {
+    NoTree,
+    NoNode,
+    World,
+    Visible,
 }
 
 thread_local! {
@@ -9522,7 +9554,7 @@ pub(crate) fn with_search_diagnostics_isolated<T>(f: impl FnOnce() -> T) -> T {
     out
 }
 
-fn note_tree_reuse(player: usize, retained_visits: Option<u32>, new_sims: u32) {
+fn note_tree_reuse(player: usize, retained_visits: Option<u32>, new_sims: u32, miss: Option<ReuseMiss>) {
     if player >= 2 {
         return;
     }
@@ -9533,6 +9565,13 @@ fn note_tree_reuse(player: usize, retained_visits: Option<u32>, new_sims: u32) {
         if let Some(v) = retained_visits {
             d[player].reused += 1;
             d[player].retained_visits += u64::from(v);
+        }
+        match miss {
+            Some(ReuseMiss::NoTree) => d[player].miss_no_tree += 1,
+            Some(ReuseMiss::NoNode) => d[player].miss_no_node += 1,
+            Some(ReuseMiss::World) => d[player].miss_world += 1,
+            Some(ReuseMiss::Visible) => d[player].miss_visible += 1,
+            None => {}
         }
         c.set(d);
     });
@@ -9618,6 +9657,32 @@ fn retained_world_matches(real: &GameState, world: &GameState, viewer: usize) ->
     crate::serialize::state_to_json_exact(&grafted, false) == crate::serialize::state_to_json_exact(world, false)
 }
 
+/// Nur Diagnose (par.5.6 (b)), NACH einem Fehlschlag von
+/// [`retained_world_matches`]: passt der Knoten im SICHTBAREN und weicht nur das
+/// Verdeckte ab (`true`, Grund "Welt"), oder weicht schon das Sichtbare ab
+/// (`false`)? Naeherung: die verdeckten Felder der Welt (Stapel, Chip-Pool,
+/// verdeckte Chips der echten verdeckten Plaetze) werden ohne Struktur-Pruefung
+/// in eine Kopie des echten Zustands gesetzt; stimmt dann der Rest
+/// (`state_to_json_exact`), gilt der Knoten als sichtbar passend. Ein Stapel,
+/// aus dem sichtbar etwas gezogen wurde, landet dadurch unter "Welt" statt
+/// "sichtbar" (UNGEPRUEFT, wie oft); Fabrikzahl und Wissensbloecke zaehlen als
+/// sichtbar.
+fn classify_world_mismatch(real: &GameState, world: &GameState) -> bool {
+    if real.factories.len() != world.factories.len() || real.dome_pool_known_blocks != world.dome_pool_known_blocks {
+        return false;
+    }
+    let mut grafted = real.clone();
+    grafted.log.clear();
+    grafted.dome_tile_pool = world.dome_tile_pool.clone();
+    grafted.bonus_chip_pool = world.bonus_chip_pool.clone();
+    for (i, f) in real.factories.iter().enumerate() {
+        if f.bonus_chip.is_some() && !f.bonus_chip_revealed {
+            grafted.factories[i].bonus_chip = world.factories[i].bonus_chip.clone();
+        }
+    }
+    crate::serialize::state_to_json_exact(&grafted, false) == crate::serialize::state_to_json_exact(world, false)
+}
+
 /// Schneidet den Teilbaum unter `new_root` heraus und nummeriert ihn neu
 /// (Breitensuche, `new_root` wird Index 0 ohne Eltern und ohne Kantenaktion).
 /// Besuche, Werte, Prioren und `untried` bleiben unveraendert.
@@ -9655,10 +9720,15 @@ fn extract_subtree(nodes: Vec<Node>, new_root: usize) -> Vec<Node> {
 /// gewinnt der meistbesuchte (Gleichstand: kleinerer Index). Verwaiste Knoten
 /// frueherer Reuse-Suchen (nicht gezogene alte Wurzelkinder) sind zulaessig:
 /// ihre Statistik gehoert zu ihrem Zustand in derselben Welt.
-fn take_reuse_start(tree: RetainedTree, real: &GameState) -> Option<Vec<Node>> {
+fn take_reuse_start(tree: Option<RetainedTree>, real: &GameState) -> (Option<Vec<Node>>, Option<ReuseMiss>) {
+    let Some(tree) = tree else {
+        return (None, Some(ReuseMiss::NoTree));
+    };
     let nodes = tree.nodes;
     let viewer = real.current_player;
     let mut best: Option<usize> = None;
+    let mut candidates = 0usize;
+    let mut world_miss = false;
     for nid in 1..nodes.len() {
         let n = &nodes[nid];
         if n.visits == 0 || n.terminal || n.dice != DiceNodeKind::Decision {
@@ -9668,14 +9738,22 @@ fn take_reuse_start(tree: RetainedTree, real: &GameState) -> Option<Vec<Node>> {
         if s.phase != Phase::Drafting || s.current_player != viewer || s.round_number != real.round_number {
             continue;
         }
+        candidates += 1;
         if best.is_some_and(|b| nodes[b].visits >= n.visits) {
             continue;
         }
         if retained_world_matches(real, s, viewer) {
             best = Some(nid);
+        } else if !world_miss && classify_world_mismatch(real, s) {
+            world_miss = true;
         }
     }
-    best.map(|nid| extract_subtree(nodes, nid))
+    match best {
+        Some(nid) => (Some(extract_subtree(nodes, nid)), None),
+        None if candidates == 0 => (None, Some(ReuseMiss::NoNode)),
+        None if world_miss => (None, Some(ReuseMiss::World)),
+        None => (None, Some(ReuseMiss::Visible)),
+    }
 }
 
 /// Finale Zugwahl einer Reuse-Suche: dieselbe Formel wie
@@ -9728,7 +9806,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         *retained = None;
         return net_search_drafting_action(net, state, sims, c_puct, false, rng, search_config);
     }
-    let start = retained.take().and_then(|tree| take_reuse_start(tree, state));
+    let (start, reuse_miss) = take_reuse_start(retained.take(), state);
     let retained_visits = start.as_ref().map(|n| n[0].visits);
     let mut survivors: Vec<usize> = Vec::new();
     // Gleicher Rumpf wie `build_net_tree` -> `build_gumbel_tree_for` (Betrachter
@@ -9747,7 +9825,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         start,
         Some(&mut survivors),
     );
-    note_tree_reuse(state.current_player, retained_visits, sims);
+    note_tree_reuse(state.current_player, retained_visits, sims, reuse_miss);
     let best: Option<usize> = if retained_visits.is_some() {
         gumbel_final_root_action_among(&nodes, &survivors).map(|baseline| {
             color_denial_probe(&nodes, baseline);
@@ -20818,7 +20896,7 @@ mod dome_dice_chance_tests {
     }
 
     /// Minimaler Wurzelknoten ohne Netz (fuer reine Auswahltests).
-    fn gumbel_like_node(state: GameState, player: usize) -> Node {
+    pub(super) fn gumbel_like_node(state: GameState, player: usize) -> Node {
         Node {
             parent: None,
             children: Vec::new(),
@@ -21206,5 +21284,44 @@ mod stack_chance_tests {
             assert!(e.contains("stack_chance"), "{tag}: {e}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// PREREG_tree_reuse.md par.5.6 (b): die vier Fehltreffer-Gruende werden
+    /// getrennt gezaehlt; ein Treffer meldet keinen Grund.
+    #[test]
+    fn take_reuse_start_reports_miss_reason() {
+        use super::dome_dice_chance_tests::gumbel_like_node as mk;
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut real = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        real.phase = Phase::Drafting;
+        let me = real.current_player;
+        let cand = |edit: &dyn Fn(&mut GameState)| {
+            let mut st = real.clone();
+            edit(&mut st);
+            // Baumknoten tragen kein Log (der Vergleich leert nur das der echten Kopie).
+            st.log.clear();
+            let mut n = mk(st, me);
+            n.parent = Some(0);
+            n.visits = 1;
+            n
+        };
+        let tree = |c: Node| RetainedTree { nodes: vec![mk(real.clone(), me), c] };
+
+        // kein Baum gehalten
+        assert_eq!(take_reuse_start(None, &real).1, Some(ReuseMiss::NoTree));
+        // nur die Wurzel: kein Kandidat
+        let only_root = RetainedTree { nodes: vec![mk(real.clone(), me)] };
+        assert_eq!(take_reuse_start(Some(only_root), &real).1, Some(ReuseMiss::NoNode));
+        // Treffer
+        let (start, miss) = take_reuse_start(Some(tree(cand(&|_| {}))), &real);
+        assert!(start.is_some() && miss.is_none(), "miss {miss:?}");
+        // Verdecktes weicht ab (Stapel um eine Platte kuerzer), Sichtbares gleich
+        let (start, miss) = take_reuse_start(Some(tree(cand(&|s| { s.dome_tile_pool.pop(); }))), &real);
+        assert!(start.is_none());
+        assert_eq!(miss, Some(ReuseMiss::World));
+        // Sichtbares weicht ab (Fabrikzahl)
+        let (start, miss) = take_reuse_start(Some(tree(cand(&|s| { s.factories.pop(); }))), &real);
+        assert!(start.is_none());
+        assert_eq!(miss, Some(ReuseMiss::Visible));
     }
 }

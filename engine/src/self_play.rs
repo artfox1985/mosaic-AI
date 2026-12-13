@@ -8530,8 +8530,15 @@ fn unified_game_loop<R: Rng + ?Sized>(
     if reuse_diag.iter().any(|d| d.searches > 0) {
         let side = |d: &crate::net_mcts::TreeReuseDiag| {
             format!(
-                "searches={} reused={} retained_visits={} new_sims={}",
-                d.searches, d.reused, d.retained_visits, d.new_sims
+                "searches={} reused={} retained_visits={} new_sims={} miss_no_tree={} miss_no_node={} miss_world={} miss_visible={}",
+                d.searches,
+                d.reused,
+                d.retained_visits,
+                d.new_sims,
+                d.miss_no_tree,
+                d.miss_no_node,
+                d.miss_world,
+                d.miss_visible
             )
         };
         game.state.log_event(format!(
