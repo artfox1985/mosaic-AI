@@ -623,3 +623,10 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     (3) Projektion aus der VOLLEN Aufzaehlung statt aus dem abgeschnittenen Loeser (gleiche Information wie C, ohne
     Loeser-Code), falls die Kostenmessung sie zulaesst. Gewaehlt wird der staerkste Arm; Bau und Kennungen nach den
     Berichten der beiden laufenden Bau-Auftraege.
+    **GEAENDERT 2026-12-14 (Nutzer: *"dann muss das netz es mit der suche lernen. wir wollen ja bereits in den fruehen
+    runden die chips sinnvoll nutzen. das tiling an sich gibt nicht so viel moeglichkeiten her beim legen der
+    fliesen"*):** Arm (3) entfaellt (er gaebe die Loeser-Sicht nur in neuem Code zurueck). Hauptarm ist (2): die
+    Suche sieht das eigene Tiling ueber die S0-Aufzaehlung, die alle Chip-Zuteilungen und das Aufhoeren enthaelt, und
+    das Netz lernt es aus den so gespielten Partien. Schwerpunkt der Auswertung: Chip-Nutzung in Runde 1-4
+    (Chips genommen im Drafting, eingesetzt je Runde, am Rundenende gehalten, am Spielende ungenutzt, Chip-
+    Komplettierungen je Runde), neben den sechs Standard-Kennzahlen. Arm (1) bleibt als Referenz fuer den Verlust.
