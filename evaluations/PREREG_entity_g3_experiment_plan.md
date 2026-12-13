@@ -860,3 +860,26 @@ P(Sieg)-Skala; KI 95 % Bootstrap ueber Partien. Wanduhr 48,1 s, nicht gebremst.
 - **Folge fuer Stufe 2 (HERLEITUNG):** Arm Z-k entfaellt; eine Konstante je Runde (2 Prozent) oder je Wurzel
   verschiebt alle Geschwister gleich. Tragend bleiben S (symmetrisch: zweite Sicht ohne Optimismus), Z-d (Kostenweg)
   und E+ (gleiche Rechenzeit). Laeufe nur auf Wort des Nutzers.
+
+**par.12b Stufe 2: Festlegung VOR Bau und Lauf (2026-12-13).** Nutzer 2026-12-13: *"S, Z-d und E+"* (bauen und
+fahren). Seite A in jeder Arena ist Z = Bestand (Spec `models/g2-b90sN.spec.json`, zwei Paesse), Seite B der Arm;
+beide auf `alphazero_g2-b87sN_leafeu.onnx`. Bauform von Plan S: 200 Paare fester Laenge je Seed, Block 5, beide
+Seeds, `--log-games`, Messgroesse Margin B minus A (Punkte je Partie), SE aus den Bloecken, gepoolt ueber die Seeds.
+Arena-Seeds 20261371 (Seed 1), 20261372 (Seed 2), fuer alle drei Arme gleich (gepaart ueber die Arme).
+
+| Arm | Kennung | Tag s1 / s2 | Spec-Aenderung gegen g2-b90sN |
+|---|---|---|---|
+| S symmetrisch | g2-b104sN | t50 / t51 | zwei Paesse, mover = (V_mover + 1 - V_other)/2, other = 1 - mover |
+| Z-d nur oben | g2-b105sN | t52 / t53 | zwei Paesse nur fuer Blaetter bis Tiefe d = 2 (Plies ab Wurzel, eigener Zug und Antwort), darunter Einpass |
+| E+ gleiche Rechenzeit | g2-b106sN | t54 / t55 | Einpass, alle Sims-Budgets der Spec mal f |
+
+- **d = 2** ist gesetzt, nicht gemessen (HERLEITUNG: Stufe 1 zeigt die Wirkung an der Zugwahl zwischen Geschwistern;
+  Tiefe 2 deckt den eigenen Zug und die Antwort ab). Kosten von Z-d werden mitgemessen.
+- **f fuer E+** wird VOR dem Lauf gemessen, nicht geschaetzt: Wanduhr je Drafting-Suche auf den 1.200 Stellungen von
+  par.12a ueber den Wurzelbericht, Z gegen Einpass mit f aus einem Gitter; gewaehlt wird das kleinste f, bei dem
+  Einpass mindestens so lange braucht wie Z. Bezug: in par.12a brauchte Z400 das 1,40- bzw. 1,54-fache von E400
+  (Seed 1 / 2, ungebremst).
+- **Lesart (vorab, beschreibend):** S etwa gleich Z (KI der Margin schliesst 0 ein) und klar ueber E400 aus Plan S:
+  der Nutzen kommt aus der zweiten SICHT, nicht aus dem Bonus. S deutlich unter Z: der Nutzen steckt im Bonus
+  (Tempo-Kandidat aus Stufe 1). Z-d mit KI-Untergrenze ueber -1 Punkt: Kostenweg tragfaehig. E+ etwa gleich oder ueber
+  Z: Einpass mit mehr Sims ist die billigere Gleichwertigkeit. Ein Verdikt fuer die Erzeugung g4 trifft der Nutzer.
