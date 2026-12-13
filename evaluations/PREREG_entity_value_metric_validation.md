@@ -255,6 +255,13 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
     Partie aus Sicht des Ziehenden), je Runde und gesamt; dazu die sechs Standard-Kennzahlen je Arm.
   - **Eingang:** ein K8a-Artefakt (`value_move_divergence_*.json`); der Zustand wird aus `file`/`idx` des
     Val-Satzes neu gelesen und mit `state_json_to_exact_json(state, recon_seed)` genau wie in K8a determinisiert.
+  - **GEBAUT 2026-12-13** (Bau: Commit `e3e75113`): Engine-Einstieg `net_playouts_from_state_json`
+    (`self_play::run_net_playouts_from_state`, Arena-Schleife ueber `play_net_vs_net_game` mit `start_state`), Sonde
+    `tools/probes/value_tower_move_outcome.py`, Tests `net_mcts.rs::playout_from_state_completes_is_deterministic_
+    and_rejects_illegal_first_move` und `tools/tests/test_value_tower_move_outcome.py`. Die Geometrie der
+    Standard-Kennzahlen ist der Endstand der ganzen Partie, nicht nur der Fortsetzung. Annahme (nicht gemessen):
+    der erste Zug wird wie in K8a auf dem Zustand ohne Zusatzknoten gesetzt (`extended_action_nodes`,
+    `stack_stop_node` aus, wie `json_to_state`), erst ab dem zweiten Zug setzt die Schleife sie je Netz.
   - **Lauf** nur auf Wort des Nutzers.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)

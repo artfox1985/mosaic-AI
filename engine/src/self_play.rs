@@ -7487,6 +7487,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_tree_reuse_diag();
     // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
     let _ = crate::net_mcts::take_node_sims_diag();
+    // Ast W (par.4b): Beleg `[world_check]`, gleiche Begruendung.
+    let _ = crate::net_mcts::take_world_check_diag();
     // K6 (par.4 K6b): Zaehler der Stapel-Zufallsknoten, gleiche Begruendung.
     let _ = crate::net_mcts::take_stack_chance_diag();
     // par.4i S0: Tiling-Zaehler je Brett und Runde, nur gefuehrt (und am Ende
@@ -8552,6 +8554,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Partie, nur wenn eine Seite `node_kind_net_sims` setzt -- sonst bleibt das
     // Log bitgleich. Inhalt siehe `net_mcts::format_node_sims_line`.
     if let Some(line) = crate::net_mcts::format_node_sims_line(&crate::net_mcts::take_node_sims_diag()) {
+        game.state.log_event(line);
+    }
+    // Ast W (PREREG_entity_search_knobs.md par.4b): EINE Zeile je Partie, nur wenn eine Seite
+    // `world_check` setzt -- sonst bleibt das Log bitgleich. Inhalt siehe
+    // `net_mcts::format_world_check_line`; die W0-Auswertung liest sie.
+    if let Some(line) = crate::net_mcts::format_world_check_line(&crate::net_mcts::take_world_check_diag()) {
         game.state.log_event(line);
     }
     // K6 (PREREG_entity_search_generations.md par.4 K6b): EINE Zeile je

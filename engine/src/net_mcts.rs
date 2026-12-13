@@ -1397,6 +1397,28 @@ pub struct SearchConfig {
     /// Rotation oder Zufallsknoten zaehlen nicht). Schliesst sich mit
     /// `single_pass_other_val` 1 aus (Spec-Leser).
     pub two_pass_max_depth: Option<u32>,
+    /// Ast W (`PREREG_entity_search_knobs.md` par.4b, Festlegung 2026-12-13):
+    /// Spec-Feld je Seite (`world_check`, OPTIONAL, 0/1/2; fehlt es, 0 = Bestand,
+    /// bitidentisch). 1: ist die Wurzel knapp (Delta q der zwei Finalisten der
+    /// Basiswelt unter [`SearchConfig::world_check_delta_q`]), werden die zwei
+    /// Finalisten in `world_check_worlds` weiteren Welten gesucht und nach dem
+    /// Mittel ihrer Q entschieden ([`world_check_select`]). 2: Schattenlauf W0,
+    /// jede Suche mit zwei besuchten Finalisten rechnet die Zusatzwelten, gespielt
+    /// wird der Zug der Basiswelt; nur der Beleg (`[world_check]`) zaehlt.
+    pub world_check: u8,
+    /// Ast W: Schwelle fuer Delta q (Spec-Feld `world_check_delta_q`, PFLICHT bei
+    /// `world_check` 1, ohne Default bis W0 gelaufen ist; sonst ungenutzt).
+    pub world_check_delta_q: Option<f64>,
+    /// Ast W: Zahl k der Zusatzwelten (Spec-Feld `world_check_worlds`, Default 2,
+    /// registriert par.4b).
+    pub world_check_worlds: u32,
+    /// Ast W: Sims je Zusatzwelt als Bruchteil der Sims der Basissuche (Spec-Feld
+    /// `world_check_sims_frac`, Default 0,5 = "rund main/2", registriert par.4b).
+    pub world_check_sims_frac: f64,
+    /// Ast W: Knotenarten, an denen `world_check` 1 prueft (Spec-Feld `world_check_node_kinds`,
+    /// Liste von Namen wie in `node_kind_net_sims`; fehlt es, `None` = alle). Index =
+    /// [`NodeKind::index`]. Der Schatten (2) prueft immer alle (er misst die Kipprate je Art).
+    pub world_check_node_kinds: Option<[bool; 5]>,
     /// Runde-5-Schalter DIESER SEITE (`PREREG_r5_net_vs_solver.md` par.2):
     /// `true` = Bestand, der Netzpfad uebergibt die Drafting-Entscheidung in
     /// Runde 5 an den Expectiminimax-Loeser (`round5::choose_action`); `false`
@@ -1848,6 +1870,11 @@ impl SearchConfig {
             single_pass_other_val: single_pass_other_val_env(),
             two_pass_symmetric: false,
             two_pass_max_depth: None,
+            world_check: WORLD_CHECK_OFF,
+            world_check_delta_q: None,
+            world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
+            world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
+            world_check_node_kinds: None,
             r5_net_solver: crate::round5::net_solver_enabled(),
             r5_solver_iterative: crate::round5::solver_iterative_env(),
             r5_solver_node_budget: crate::round5::node_budget(),
@@ -1949,6 +1976,12 @@ impl SearchConfig {
             // PREREG_entity_g3_experiment_plan.md par.12b Stufe 2: zweiter Pass symmetrisch / nur bis Tiefe d.
             "two_pass_symmetric",
             "two_pass_max_depth",
+            // PREREG_entity_search_knobs.md par.4b: Ast W.
+            "world_check",
+            "world_check_delta_q",
+            "world_check_worlds",
+            "world_check_sims_frac",
+            "world_check_node_kinds",
             "r5_net_solver",
             "r5_solver_iterative",
             "r5_solver_node_budget",
@@ -2382,6 +2415,63 @@ impl SearchConfig {
                  schliessen sich aus (es gaebe keinen zweiten Pass zu mitteln oder zu begrenzen)"
             ));
         }
+        // Ast W (`PREREG_entity_search_knobs.md` par.4b): `world_check` 0/1/2, die Schwelle ist
+        // Pflicht bei 1 (kein Default, Nutzer 2026-12-13), k und der Sims-Bruchteil haben die
+        // registrierten Defaults.
+        let world_check = match obj.get("world_check") {
+            None => WORLD_CHECK_OFF,
+            Some(v) => match v.as_f64() {
+                Some(x) if x == 0.0 || x == 1.0 || x == 2.0 => x as u8,
+                _ => return Err(format!("Spec-Datei {path}: 'world_check' muss 0, 1 oder 2 sein, ist {v}")),
+            },
+        };
+        let world_check_delta_q = match obj.get("world_check_delta_q") {
+            None => None,
+            Some(v) => match v.as_f64() {
+                Some(x) if x.is_finite() && x > 0.0 && x <= 1.0 => Some(x),
+                _ => {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'world_check_delta_q' muss eine Zahl in (0, 1] sein, ist {v}"
+                    ))
+                }
+            },
+        };
+        if world_check == WORLD_CHECK_ON && world_check_delta_q.is_none() {
+            return Err(format!(
+                "Spec-Datei {path}: 'world_check' 1 verlangt 'world_check_delta_q' (Pflichtwert ohne Default, \
+                 Schwelle aus dem Schattenlauf W0, PREREG_entity_search_knobs.md par.4b)"
+            ));
+        }
+        let world_check_worlds = match obj.get("world_check_worlds") {
+            None => WORLD_CHECK_WORLDS_DEFAULT,
+            Some(v) => match v.as_f64() {
+                Some(x) if x.fract() == 0.0 && (1.0..=16.0).contains(&x) => x as u32,
+                _ => return Err(format!("Spec-Datei {path}: 'world_check_worlds' muss eine Ganzzahl in 1..=16 sein, ist {v}")),
+            },
+        };
+        let world_check_sims_frac = match obj.get("world_check_sims_frac") {
+            None => WORLD_CHECK_SIMS_FRAC_DEFAULT,
+            Some(v) => match v.as_f64() {
+                Some(x) if x.is_finite() && x > 0.0 && x <= 4.0 => x,
+                _ => return Err(format!("Spec-Datei {path}: 'world_check_sims_frac' muss in (0, 4] liegen, ist {v}")),
+            },
+        };
+        let world_check_node_kinds = match obj.get("world_check_node_kinds") {
+            None => None,
+            Some(v) => {
+                let list = v.as_array().filter(|a| !a.is_empty()).ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'world_check_node_kinds' muss eine nichtleere Liste von Knotenarten sein")
+                })?;
+                let mut on = [false; 5];
+                for x in list {
+                    let kind = x.as_str().and_then(NodeKind::from_name).ok_or_else(|| {
+                        format!("Spec-Datei {path}: 'world_check_node_kinds' kennt {x} nicht (erlaubt: main, rotation, moon_order, stack_sub, slot_only)")
+                    })?;
+                    on[kind.index()] = true;
+                }
+                Some(on)
+            }
+        };
         let r5_net_solver = spec_flag("r5_net_solver", crate::round5::net_solver_enabled())?;
         // Loeser-Bauform und -Budget je Seite (`PREREG_r5_net_vs_solver.md`
         // par.5a): OPTIONAL, fehlt das Feld, gilt der Env-Default -- dieselbe
@@ -2746,6 +2836,11 @@ impl SearchConfig {
             single_pass_other_val,
             two_pass_symmetric,
             two_pass_max_depth,
+            world_check,
+            world_check_delta_q,
+            world_check_worlds,
+            world_check_sims_frac,
+            world_check_node_kinds,
             r5_net_solver,
             r5_solver_iterative,
             r5_solver_node_budget,
@@ -8039,7 +8134,7 @@ fn build_gumbel_tree_for<R: Rng + ?Sized>(
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
         net_policy, net_value, state, sims, add_root_noise, rng, trace, BATCH_ROOT_EXPANSION, search_config, viewer,
-        None, None,
+        None, None, None,
     )
 }
 
@@ -8091,7 +8186,7 @@ fn build_gumbel_tree_inner<R: Rng + ?Sized>(
 ) -> Vec<Node> {
     build_gumbel_tree_inner_for(
         net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config, None,
-        None, None,
+        None, None, None,
     )
 }
 
@@ -8125,13 +8220,14 @@ fn build_gumbel_tree_inner_for<R: Rng + ?Sized>(
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
     survivors_out: Option<&mut Vec<usize>>,
+    root_filter: Option<&[Action]>,
 ) -> Vec<Node> {
     // Self-Play-Kostenprofil (profiling.rs, Kategorie GumbelSearch): reine
     // Zeitmessung bei MOSAIC_PROFILE_SELFPLAY=1, sonst ein Durchreichen.
     crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::GumbelSearch, || {
         build_gumbel_tree_inner_for_body(
             net_policy, net_value, state, sims, add_root_noise, rng, trace, batch_root_expansion, search_config,
-            viewer, retained_root, survivors_out,
+            viewer, retained_root, survivors_out, root_filter,
         )
     })
 }
@@ -8150,6 +8246,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     viewer: Option<usize>,
     retained_root: Option<Vec<Node>>,
     survivors_out: Option<&mut Vec<usize>>,
+    root_filter: Option<&[Action]>,
 ) -> Vec<Node> {
     let reused = retained_root.is_some();
     let mut root_state = state.clone();
@@ -8192,6 +8289,11 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     // alte Kinder bleiben als verwaiste Knoten im Vektor (unerreichbar, kein
     // Backprop), ihre Aktion steht wie jeder nicht gezogene Kandidat mit N=0 in
     // `untried`. Im Bestand (`!reused`) leer und ohne Allokation.
+    // Ast W (par.4b): Zusatzwelten suchen nur die zwei Finalisten. `None` (alle uebrigen
+    // Aufrufer) laesst die Kandidatenliste unberuehrt, ohne Zugriff.
+    if let Some(keep) = root_filter {
+        nodes[0].untried.retain(|(a, _)| keep.contains(a));
+    }
     let mut retained_children: Vec<(Action, usize)> = Vec::new();
     if reused {
         let kids = std::mem::take(&mut nodes[0].children);
@@ -9504,6 +9606,226 @@ fn r5_solver_action_and_root_q(state: &GameState, search_config: &SearchConfig) 
     (chosen, root_q)
 }
 
+// ── Ast W (`PREREG_entity_search_knobs.md` par.4b): mehrere Welten nur bei knappen Zuegen ──
+
+/// `world_check` 0: aus (Bestand).
+pub const WORLD_CHECK_OFF: u8 = 0;
+/// `world_check` 1: aktiv, Ausloesung unter der Schwelle `world_check_delta_q`.
+pub const WORLD_CHECK_ON: u8 = 1;
+/// `world_check` 2: Schattenlauf W0, Zusatzwelten bei jeder Suche, gespielt wird die Basiswelt.
+pub const WORLD_CHECK_SHADOW: u8 = 2;
+/// Zahl der Zusatzwelten k (registriert par.4b, Bauentwurf 2026-12-01).
+pub const WORLD_CHECK_WORLDS_DEFAULT: u32 = 2;
+/// Sims je Zusatzwelt als Bruchteil der Basissuche ("rund main/2", par.4b).
+pub const WORLD_CHECK_SIMS_FRAC_DEFAULT: f64 = 0.5;
+
+/// Ein geprueftes Wurzel-Paar (Beleg fuer die W0-Auswertung).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WorldCheckEntry {
+    pub round: u8,
+    pub kind: NodeKind,
+    /// |Q(F1) - Q(F2)| der Basiswelt, Sicht des Ziehenden.
+    pub delta_q: f64,
+    /// Zusatzwelten gerechnet (Schatten: immer; aktiv: Delta q unter der Schwelle).
+    pub fired: bool,
+    /// Das Q-Mittel ueber die Welten zieht F2 vor (im Schatten: haette gekippt).
+    pub flipped: bool,
+    /// Gelaufene Simulationen aller Zusatzwelten dieser Suche.
+    pub extra_sims: u64,
+}
+
+/// Beleg einer Partie je Spieler: `mode` = gesetztes `world_check` (0 = Seite ohne Feld).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WorldCheckDiag {
+    pub mode: u8,
+    pub entries: Vec<WorldCheckEntry>,
+}
+
+thread_local! {
+    // Thread-lokal wie die uebrigen Partie-Zaehler (`NODE_SIMS_DIAG`); die Unschaerfe durch
+    // rayon-Arbeitsklau (Stammdatei par.10.25, Messfehler im K6-Zaehler) gilt auch hier:
+    // die W0-Kette laeuft deshalb mit `--board-calls sequential`.
+    static WORLD_CHECK_DIAG: std::cell::RefCell<[WorldCheckDiag; 2]> =
+        std::cell::RefCell::new([WorldCheckDiag::default(), WorldCheckDiag::default()]);
+}
+
+fn note_world_check(player: usize, mode: u8, entry: Option<WorldCheckEntry>) {
+    if player >= 2 {
+        return;
+    }
+    WORLD_CHECK_DIAG.with(|c| {
+        let mut d = c.borrow_mut();
+        d[player].mode = mode;
+        if let Some(e) = entry {
+            d[player].entries.push(e);
+        }
+    });
+}
+
+/// Liest den Ast-W-Beleg aus und setzt ihn zurueck (Muster [`take_node_sims_diag`]).
+pub fn take_world_check_diag() -> [WorldCheckDiag; 2] {
+    WORLD_CHECK_DIAG.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// Logzeile `[world_check]` einer Partie, `None`, wenn keine Seite `world_check` setzt (Log
+/// dann bitgleich). Je Spieler `mode=<0|1|2>`, Zaehler `n` (gepruefte Suchen), `fired`,
+/// `flipped`, `xsims`, danach je Suche `r<runde>.<knotenart>:<delta_q>:<fired>:<flipped>`.
+pub fn format_world_check_line(diag: &[WorldCheckDiag; 2]) -> Option<String> {
+    if diag.iter().all(|d| d.mode == WORLD_CHECK_OFF) {
+        return None;
+    }
+    let side = |d: &WorldCheckDiag| {
+        let fired = d.entries.iter().filter(|e| e.fired).count();
+        let flipped = d.entries.iter().filter(|e| e.flipped).count();
+        let xsims: u64 = d.entries.iter().map(|e| e.extra_sims).sum();
+        let mut parts = vec![format!("mode={} n={} fired={fired} flipped={flipped} xsims={xsims}", d.mode, d.entries.len())];
+        for e in &d.entries {
+            parts.push(format!(
+                "r{}.{}:{:.5}:{}:{}",
+                e.round,
+                e.kind.name(),
+                e.delta_q,
+                u8::from(e.fired),
+                u8::from(e.flipped)
+            ));
+        }
+        parts.join(" ")
+    };
+    Some(format!("[world_check] p0 {} | p1 {}", side(&diag[0]), side(&diag[1])))
+}
+
+/// Q eines Wurzelkinds aus Sicht des an der Wurzel Ziehenden (wie [`RootReportChild::q`]).
+fn world_check_q(n: &Node) -> f64 {
+    if n.visits > 0 {
+        n.value / n.visits as f64
+    } else {
+        0.0
+    }
+}
+
+/// Finalist 2 der Basiswelt: unter den besuchten Wurzelkindern ausser `best` das mit den
+/// meisten Besuchen, Gleichstand nach `ln(prior) + sigma(Q)` wie [`gumbel_final_root_action`].
+fn world_check_runner_up(nodes: &[Node], best: usize) -> Option<usize> {
+    let children = &nodes[0].children;
+    let max_n = children.iter().map(|&c| nodes[c].visits).max().unwrap_or(0);
+    let score = |cid: usize| -> f64 {
+        let prior = (nodes[cid].prior as f64).max(1e-9);
+        prior.ln() + gumbel_sigma(world_check_q(&nodes[cid]), max_n)
+    };
+    children.iter().copied().filter(|&c| c != best && nodes[c].visits > 0).max_by(|&a, &b| {
+        nodes[a]
+            .visits
+            .cmp(&nodes[b].visits)
+            .then(score(a).partial_cmp(&score(b)).unwrap_or(std::cmp::Ordering::Equal))
+    })
+}
+
+/// Ast W: prueft die Wahl `best` der Basiswelt `nodes` (Gumbel-Baum von `state` mit `sims`)
+/// und gibt das gespielte Wurzelkind zurueck. `world_check` 0 oder kein zweiter besuchter
+/// Finalist: `best` ohne jeden Zugriff (kein RNG, kein Beleg). Sonst Delta q =
+/// |Q(F1) - Q(F2)|; ausgeloest (Schatten immer, aktiv unter der Schwelle) sucht jede der k
+/// Zusatzwelten mit frischer Wurzel-Determinisierung aus `rng` und auf die zwei Finalisten
+/// beschraenkter Wurzel, Sims = round(sims * `world_check_sims_frac`), mindestens 2.
+/// Entscheid: hoeheres Mittel der Q ueber Basiswelt und Zusatzwelten (gleich gewichtet; eine
+/// Welt, in der ein Finalist unbesucht bleibt, zaehlt fuer ihn nicht); bei Gleichstand F1.
+/// Im Schatten wird immer `best` gespielt. Aufgerufen wird nur ueber [`world_check_active`]
+/// (vor der Mondstapel-Nachsuche) und [`world_check_shadow`] (danach).
+#[allow(clippy::too_many_arguments)]
+fn world_check_select<R: Rng + ?Sized>(
+    net: &Net,
+    state: &GameState,
+    nodes: &[Node],
+    best: usize,
+    sims: u32,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> usize {
+    let mode = search_config.world_check;
+    if mode == WORLD_CHECK_OFF || !USE_GUMBEL_SEARCH {
+        return best;
+    }
+    let player = state.current_player;
+    note_world_check(player, mode, None);
+    let Some(second) = world_check_runner_up(nodes, best) else { return best };
+    let (Some(a1), Some(a2)) = (nodes[best].action.clone(), nodes[second].action.clone()) else { return best };
+    let q1 = world_check_q(&nodes[best]);
+    let q2 = world_check_q(&nodes[second]);
+    let delta_q = (q1 - q2).abs();
+    let kind = node_kind_of(&drafting_actions(state));
+    let round = state.round_number.min(255) as u8;
+    let kind_on = search_config.world_check_node_kinds.is_none_or(|on| on[kind.index()]);
+    let fired = mode == WORLD_CHECK_SHADOW
+        || (kind_on && search_config.world_check_delta_q.is_some_and(|thr| delta_q < thr));
+    if !fired {
+        note_world_check(player, mode, Some(WorldCheckEntry { round, kind, delta_q, fired, flipped: false, extra_sims: 0 }));
+        return best;
+    }
+    let finalists = [a1, a2];
+    let extra = ((f64::from(sims) * search_config.world_check_sims_frac).round() as u32).max(2);
+    let mut sum = [q1, q2];
+    let mut count = [1u32, 1u32];
+    let before = search_simulations_executed();
+    for _ in 0..search_config.world_check_worlds {
+        let tree = build_gumbel_tree_inner_for(
+            net, None, state, extra, false, rng, None, BATCH_ROOT_EXPANSION, search_config, None, None, None,
+            Some(&finalists),
+        );
+        for (i, a) in finalists.iter().enumerate() {
+            if let Some(&c) = tree[0].children.iter().find(|&&c| tree[c].action.as_ref() == Some(a)) {
+                if tree[c].visits > 0 {
+                    sum[i] += world_check_q(&tree[c]);
+                    count[i] += 1;
+                }
+            }
+        }
+    }
+    let extra_sims = search_simulations_executed() - before;
+    let flipped = sum[1] / f64::from(count[1]) > sum[0] / f64::from(count[0]);
+    note_world_check(player, mode, Some(WorldCheckEntry { round, kind, delta_q, fired, flipped, extra_sims }));
+    if mode == WORLD_CHECK_ON && flipped {
+        second
+    } else {
+        best
+    }
+}
+
+/// Ast W, Modus 1: der Entscheid zwischen den Finalisten; jeder andere Modus `best` ohne Zugriff.
+#[allow(clippy::too_many_arguments)]
+fn world_check_active<R: Rng + ?Sized>(
+    net: &Net,
+    state: &GameState,
+    nodes: &[Node],
+    best: usize,
+    sims: u32,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) -> usize {
+    if search_config.world_check != WORLD_CHECK_ON {
+        return best;
+    }
+    world_check_select(net, state, nodes, best, sims, rng, search_config)
+}
+
+/// Ast W, Modus 2 (Schattenlauf W0): rechnet die Zusatzwelten NACH dem fertigen Zug (nach der
+/// Mondstapel-Nachsuche), nur fuer den Beleg. Weil der Such-RNG je Entscheid aus Partie-Seed
+/// und Schrittzaehler neu entsteht (`GameLoopConfig::seed_from_steps`), ist der verbrauchte
+/// Strom danach ungenutzt: die Partie ist Zug fuer Zug dieselbe wie ohne Feld. Jeder andere
+/// Modus: ohne Zugriff.
+#[allow(clippy::too_many_arguments)]
+fn world_check_shadow<R: Rng + ?Sized>(
+    net: &Net,
+    state: &GameState,
+    nodes: &[Node],
+    best: usize,
+    sims: u32,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) {
+    if search_config.world_check == WORLD_CHECK_SHADOW {
+        let _ = world_check_select(net, state, nodes, best, sims, rng, search_config);
+    }
+}
+
 /// Beste Drafting-Aktion per Netz-PUCT (meistbesuchtes Wurzelkind). None außerhalb
 /// der Drafting-Phase. `add_root_noise` nur im Self-Play aktivieren.
 /// `search_config` (PREREG_agent_encapsulation.md par.3/par.4): pro-Seite-
@@ -9536,11 +9858,17 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
     if k <= 1 {
         let nodes = build_net_tree(net, None, state, sims, c_puct, add_root_noise, rng, None, None, search_config);
         let best = select_final_root_child(&nodes)?;
+        // Ast W (par.4b): aktiv VOR der Mondstapel-Nachsuche (sie laeuft auf dem gewaehlten
+        // Finalisten), Schatten DANACH (der Zug ist dann fertig, siehe `world_check_shadow`).
+        // Bei `world_check` 0 (Bestand) beide Aufrufe die Identitaet ohne Zugriff.
+        let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
         // `PREREG_moon_stack_order.md` par.9: Early-Out bei jedem anderen
         // Wert als 2 -- unveraendert bitidentisch.
-        return moon_order_post_search(
+        let chosen = moon_order_post_search(
             net, None, state, nodes[best].action.clone(), c_puct, rng, search_config,
         );
+        world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
+        return chosen;
     }
     // ISMCTS-Mehrfach-Determinisierung (Task #65): finale Zugwahl = argmax
     // der über die Welten GEMITTELTEN completed-Q-Politik (siehe
@@ -9605,8 +9933,16 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
     }
     let nodes = build_net_tree(net, None, state, sims, c_puct, false, rng, None, None, search_config);
     let best = select_final_root_child(&nodes);
+    // Ast W (par.4b): dieselben Aufrufe in derselben Reihenfolge wie `net_search_drafting_action`,
+    // damit `chosen` und die Wanduhr (Kostensonde fuer W2) die Arena-Suche abbilden. Die Kinder
+    // unten bleiben die der Basiswelt. Ohne Feld die Identitaet ohne Zugriff.
     let chosen = match best {
-        Some(b) => moon_order_post_search(net, None, state, nodes[b].action.clone(), c_puct, rng, search_config),
+        Some(b) => {
+            let b = world_check_active(net, state, &nodes, b, sims, rng, search_config);
+            let c = moon_order_post_search(net, None, state, nodes[b].action.clone(), c_puct, rng, search_config);
+            world_check_shadow(net, state, &nodes, b, sims, rng, search_config);
+            c
+        }
         None => None,
     };
     let cq = completed_q_per_candidate(&nodes, 0);
@@ -10146,6 +10482,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         None,
         start,
         Some(&mut survivors),
+        None,
     );
     note_tree_reuse(state.current_player, retained_visits, sims, reuse_miss);
     let best: Option<usize> = if retained_visits.is_some() {
@@ -10158,9 +10495,14 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
         select_final_root_child(&nodes)
     };
     let best = best?;
+    // Ast W (par.4b): auch mit Reuse-Baum, Reihenfolge wie in `net_search_drafting_action`;
+    // bei `world_check` 0 die Identitaet ohne Zugriff.
+    let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
     let action = nodes[best].action.clone();
+    let chosen = moon_order_post_search(net, None, state, action, c_puct, rng, search_config);
+    world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
     *retained = Some(RetainedTree { nodes });
-    moon_order_post_search(net, None, state, action, c_puct, rng, search_config)
+    chosen
 }
 
 /// Task #88 (Hybrid-Suche, kausaler Kopf-Test): wie [`net_search_drafting_action`],
@@ -13516,6 +13858,11 @@ mod tests {
             single_pass_other_val: SINGLE_PASS_OTHER_VAL_DEFAULT,
             two_pass_symmetric: false,
             two_pass_max_depth: None,
+            world_check: WORLD_CHECK_OFF,
+            world_check_delta_q: None,
+            world_check_worlds: WORLD_CHECK_WORLDS_DEFAULT,
+            world_check_sims_frac: WORLD_CHECK_SIMS_FRAC_DEFAULT,
+            world_check_node_kinds: None,
             // DRITTE AUSNAHME von "nichts ist an": der Bestand des
             // Runde-5-Schalters ist der Loeser (an), `false` waere hier eine
             // Verhaltensaenderung.
@@ -16947,6 +17294,145 @@ mod tests {
         }
         assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
         eprintln!("playout_from_state: {n_checked} Stellungen geprueft");
+    }
+
+    /// Ast W (`PREREG_entity_search_knobs.md` par.4b): die Spec-Felder sind optional (ohne sie
+    /// Bestand mit den registrierten Defaults), `world_check` 1 verlangt die Schwelle, ungueltige
+    /// Werte sind harte Fehler.
+    #[test]
+    fn search_config_spec_world_check_fields_are_optional_and_validated() {
+        let dir = std::env::temp_dir();
+        let load = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_worldcheck_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            let r = SearchConfig::from_spec_file(path.to_str().unwrap());
+            std::fs::remove_file(&path).ok();
+            r
+        };
+        let base = load("missing", "").expect("ohne Felder Bestand");
+        assert_eq!(base.world_check, WORLD_CHECK_OFF);
+        assert_eq!(base.world_check_delta_q, None);
+        assert_eq!(base.world_check_worlds, 2);
+        assert_eq!(base.world_check_sims_frac, 0.5);
+        let shadow = load("shadow", r#", "world_check": 2"#).expect("W0 ohne Schwelle gueltig");
+        assert_eq!(shadow.world_check, WORLD_CHECK_SHADOW);
+        assert_eq!(SearchConfig { world_check: WORLD_CHECK_OFF, ..shadow }, base);
+        let on = load("on", r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_worlds": 3, "world_check_sims_frac": 0.25"#)
+            .expect("W1 mit Schwelle gueltig");
+        assert_eq!((on.world_check, on.world_check_delta_q, on.world_check_worlds), (WORLD_CHECK_ON, Some(0.02), 3));
+        assert_eq!(on.world_check_sims_frac, 0.25);
+        assert_eq!(on.world_check_node_kinds, None);
+        let kinds = load("kinds", r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_node_kinds": ["main", "stack_sub"]"#)
+            .expect("Knotenarten gueltig");
+        assert_eq!(kinds.world_check_node_kinds, Some([true, false, false, true, false]));
+        for (tag, extra) in [
+            ("on_no_thr", r#", "world_check": 1"#),
+            ("mode3", r#", "world_check": 3"#),
+            ("thr0", r#", "world_check": 1, "world_check_delta_q": 0"#),
+            ("thr_text", r#", "world_check": 1, "world_check_delta_q": "x""#),
+            ("k0", r#", "world_check_worlds": 0"#),
+            ("k_frac", r#", "world_check_worlds": 1.5"#),
+            ("frac0", r#", "world_check_sims_frac": 0"#),
+            ("kinds_empty", r#", "world_check_node_kinds": []"#),
+            ("kinds_unknown", r#", "world_check_node_kinds": ["main", "egal"]"#),
+        ] {
+            let msg = load(tag, extra).expect_err("muss hart abgewiesen werden");
+            assert!(msg.contains("world_check"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+    }
+
+    /// Ast W: die auf die Finalisten beschraenkte Wurzel sucht nur diese zwei Zuege (beide besucht).
+    #[test]
+    fn world_check_root_filter_restricts_root_to_finalists() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"));
+        let cfg = SearchConfig::from_env();
+        let mut rng = StdRng::seed_from_u64(20261213);
+        let mut n_checked = 0usize;
+        for t in 0..10u64 {
+            let Some(state) = random_drafting_state(t, 2 + (t % 4) as u32, &mut rng) else { continue };
+            let acts = drafting_actions(&state);
+            if acts.len() < 3 {
+                continue;
+            }
+            let keep = [acts[acts.len() - 1].clone(), acts[0].clone()];
+            let tree = build_gumbel_tree_inner_for(
+                &net, None, &state, 12, false, &mut rng, None, BATCH_ROOT_EXPANSION, &cfg, None, None, None,
+                Some(&keep),
+            );
+            let roots: Vec<Action> = tree[0].children.iter().filter_map(|&c| tree[c].action.clone()).collect();
+            assert_eq!(roots.len(), 2, "t={t}: genau die zwei Finalisten als Wurzelkinder: {roots:?}");
+            assert!(roots.iter().all(|a| keep.contains(a)));
+            assert!(tree[0].children.iter().all(|&c| tree[c].visits > 0), "t={t}: beide Finalisten besucht");
+            assert!(tree[0].untried.is_empty());
+            n_checked += 1;
+        }
+        assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
+    }
+
+    /// Ast W: ohne Feld und mit Schwelle, die nie ausloest, ist die Zugwahl gleich dem Bestand;
+    /// der Schatten (W0) spielt ebenfalls den Bestandszug (Zusatzwelten nach dem fertigen Zug)
+    /// und belegt je Suche ein Paar; aktiv mit Schwelle 1 loest jede gepruefte Suche aus.
+    #[test]
+    fn world_check_off_and_shadow_keep_the_move_and_shadow_records_entries() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto(path.to_str().unwrap()).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e})"));
+        let base = SearchConfig::from_env();
+        assert_eq!(base.world_check, WORLD_CHECK_OFF);
+        let never = SearchConfig { world_check: WORLD_CHECK_ON, world_check_delta_q: Some(1e-300), ..base };
+        let shadow = SearchConfig { world_check: WORLD_CHECK_SHADOW, ..base };
+        let always = SearchConfig { world_check: WORLD_CHECK_ON, world_check_delta_q: Some(1.0), ..base };
+        // Keine Knotenart freigegeben, die vorkommt (Rotation erzeugt `random_drafting_state` nicht als
+        // einzige Aktionsart): loest nie aus.
+        let no_kind = SearchConfig { world_check_node_kinds: Some([false, true, false, false, false]), ..always };
+        let mut gen = StdRng::seed_from_u64(20261214);
+        let (mut n_states, mut n_shadow, mut n_always) = (0usize, 0usize, 0usize);
+        let _ = take_world_check_diag();
+        for t in 0..12u64 {
+            let Some(state) = random_drafting_state(t, 3 + (t % 5) as u32, &mut gen) else { continue };
+            if drafting_actions(&state).len() < 2 {
+                continue;
+            }
+            let run = |cfg: &SearchConfig| {
+                let mut rng = StdRng::seed_from_u64(7000 + t);
+                net_search_drafting_action(&net, &state, 24, 1.5, false, &mut rng, cfg)
+            };
+            let a_base = run(&base);
+            assert!(take_world_check_diag().iter().all(|d| d.mode == WORLD_CHECK_OFF && d.entries.is_empty()));
+            assert_eq!(run(&never), a_base, "t={t}: nie ausloesende Schwelle aendert den Zug");
+            let d_never = take_world_check_diag();
+            assert!(d_never.iter().flat_map(|d| d.entries.iter()).all(|e| !e.fired && e.extra_sims == 0));
+            assert_eq!(run(&shadow), a_base, "t={t}: der Schatten spielt den Bestandszug");
+            let d_shadow = take_world_check_diag();
+            let p = state.current_player;
+            assert_eq!(d_shadow[p].mode, WORLD_CHECK_SHADOW);
+            for e in &d_shadow[p].entries {
+                assert!(e.fired && e.extra_sims > 0 && e.delta_q >= 0.0);
+                assert_eq!(u32::from(e.round), state.round_number);
+            }
+            n_shadow += d_shadow[p].entries.len();
+            let a_no_kind = run(&no_kind);
+            let d_no_kind = take_world_check_diag();
+            if d_no_kind[p].entries.iter().all(|e| e.kind != NodeKind::Rotation) {
+                assert_eq!(a_no_kind, a_base, "t={t}: nicht freigegebene Knotenart aendert den Zug");
+                assert!(d_no_kind[p].entries.iter().all(|e| !e.fired));
+            }
+            let _ = run(&always);
+            let d_always = take_world_check_diag();
+            assert!(d_always[p].entries.iter().all(|e| e.fired));
+            n_always += d_always[p].entries.len();
+            n_states += 1;
+        }
+        assert!(n_states >= 4, "zu wenige Stellungen: {n_states}");
+        assert!(n_shadow >= 1 && n_always >= 1, "keine gepruefte Suche: Schatten {n_shadow}, aktiv {n_always}");
+        let line = format_world_check_line(&[
+            WorldCheckDiag { mode: WORLD_CHECK_SHADOW, entries: vec![WorldCheckEntry {
+                round: 2, kind: NodeKind::Main, delta_q: 0.0123456, fired: true, flipped: true, extra_sims: 24 }] },
+            WorldCheckDiag::default(),
+        ])
+        .expect("Zeile, sobald eine Seite das Feld setzt");
+        assert_eq!(line, "[world_check] p0 mode=2 n=1 fired=1 flipped=1 xsims=24 r2.main:0.01235:1:1 | p1 mode=0 n=0 fired=0 flipped=0 xsims=0");
+        assert!(format_world_check_line(&[WorldCheckDiag::default(), WorldCheckDiag::default()]).is_none());
     }
 
     /// par.12b Stufe 1: der Blattwert-Einstieg liefert je Wurzel alle Kinder, beide Modi teilen den Mover-Pass
