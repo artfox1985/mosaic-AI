@@ -883,3 +883,32 @@ Arena-Seeds 20261371 (Seed 1), 20261372 (Seed 2), fuer alle drei Arme gleich (ge
   der Nutzen kommt aus der zweiten SICHT, nicht aus dem Bonus. S deutlich unter Z: der Nutzen steckt im Bonus
   (Tempo-Kandidat aus Stufe 1). Z-d mit KI-Untergrenze ueber -1 Punkt: Kostenweg tragfaehig. E+ etwa gleich oder ueber
   Z: Einpass mit mehr Sims ist die billigere Gleichwertigkeit. Ein Verdikt fuer die Erzeugung g4 trifft der Nutzer.
+
+**par.12b Arm T (Einpass mit gefitteter Tempo-Korrektur): Registrierung VOR Fit, Bau und Lauf (2026-12-13).**
+Nutzer 2026-12-13: *"registrier das"*, nachdem er den doppelten Rechenaufwand des zweiten Passes als zu teuer
+abgelehnt hat (*"ich will dafür eigentlich nicht das doppelte an wanduhr zahlen"*; gemessen sind 1,40 / 1,54 je
+Drafting-Suche, par.12a). Idee: den Teil des zweiten Passes, der laut Stufe 1 die Zugwahl aendert, mit EINEM
+Netzaufruf nachbilden.
+
+- **Form:** Einpass, aber other = 1 - mover + g_hat(S) statt 1 - mover, mit g_hat aus Spielgroessen des Blattzustands
+  S. Das ist genau die Form der zwei Paesse (dort other = 1 - mover + g, g aus Stufe 1), mit g durch eine Schaetzung
+  ersetzt; der Wert ist dann wie bei zwei Paessen NICHT nullsummen-konsistent. mover bleibt unveraendert.
+- **Fit, gemessen statt gesetzt:** Ziel g aus Stufe 1 (Blattwerte ueber `make_node`), Grundmenge die Kinder ohne
+  Zufallskante (25.003) plus Wurzeln (1.200), getrennt je Netz-Seed. Modell linear: Achsenabschnitt je Runde plus
+  gemeinsame Steigungen auf den Spielgroessen von M3, soweit sie am Blatt ohne Wurzelbezug vorliegen
+  (`cp_is_root_player` entfaellt, er ist keine Eigenschaft des Zustands). Pruefung auf zurueckgehaltenen Partien
+  (Haelften nach Partie, Seed 20261201): R^2 gesamt und R^2 INNERHALB einer Wurzel; nur das zweite bestimmt die
+  Rangwirkung. Zusaetzlich M2 mit g_hat statt g: Anteil Wurzeln, in denen der beste Zug von T gleich dem der zwei
+  Paesse ist (Ziel: deutlich ueber dem Einpass-Wert, Stufe 1 hatte 51,4 Prozent Gleichheit).
+- **Vorab-Halt:** liegt das R^2 innerhalb der Wurzel auf der Pruefhaelfte unter 0,10, wird der Arm NICHT gebaut,
+  sondern das Ergebnis dem Nutzer vorgelegt (eine Korrektur, die die Rangwirkung nicht trifft, kann den Arena-Effekt
+  nicht nachbilden). Stufe 1 zeigt R^2 0,224 mit zwoelf Merkmalen auf derselben Menge, ohne Pruefhaelfte.
+- **Bau:** Spec-Feld je Seite mit den gefitteten Koeffizienten (Werte aus dem Fit-Artefakt, keine Handwerte); fehlt
+  es, Bestand byte-identisch; Anker-Invarianz. Erst NACH Abschluss des Baus von S/Z-d (dieselben Engine-Stellen).
+- **Arena:** Kennung g2-b107sN, Tags t56 / t57, Arena-Seeds 20261371 / 20261372 (gepaart mit S, Z-d, E+), Seite A Z
+  (g2-b90sN), sonst Bauform wie oben. Kosten je Suche mitmessen (Erwartung, HERLEITUNG: wie Einpass).
+- **Lesart (vorab):** T etwa gleich Z (KI der Margin schliesst 0 ein): der Nutzen des zweiten Passes ist zum Preis
+  von Einpass zu haben. T deutlich unter Z und etwa auf Einpass-Niveau (Plan S, -1,28): die lineare Korrektur trifft
+  den Mechanismus nicht. Dazwischen: beschreiben. Zusammen mit S gelesen: verliert S gegen Z UND haelt T mit, ist der
+  Tempo-Bonus der Kern.
+- **Lauf** nur auf Wort des Nutzers.
