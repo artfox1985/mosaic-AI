@@ -915,3 +915,16 @@ Netzaufruf nachbilden.
   den Mechanismus nicht. Dazwischen: beschreiben. Zusammen mit S gelesen: verliert S gegen Z UND haelt T mit, ist der
   Tempo-Bonus der Kern.
 - **Lauf** nur auf Wort des Nutzers.
+
+**par.12b Stufe 2, Bau (2026-12-13, VOR dem Lauf).** Commit `5c78718f`: Spec-Felder `two_pass_symmetric` und
+`two_pass_max_depth` (fehlen = Bestand), Specs g2-b104/b105/b106 je Seed, Kette `tools/chains/entity_g3_two_pass_arms.ps1`;
+Wheel neu, Anker-Drift GRUEN (1.763 Schritte). Tiefe fuer Z-d = Spielerwechsel auf dem Pfad ab Wurzel (Wurzelkind 1;
+Kuppelwahl, Rotation, Zufallsknoten zaehlen nicht); die Wurzel selbst rechnet immer zwei Paesse.
+**f gemessen** (`tools/probes/two_pass_arm_cost_probe.py`, Artefakt `evaluations/artifacts/two_pass_arm_cost.json`;
+n = 600 Drafting-Suchen je Netz-Seed, Einheit s Wanduhr je Suche, 14 Threads, 3 Wiederholungen, exklusiv):
+Einpass/Z bei f 1,0 = 0,602 / 0,589, bei f 1,7 = 0,968 / 0,983, bei f 1,8 = 1,017 / 1,016 -> **f = 1,8** (beide Seeds),
+E+-Budgets main 1.017, rotation 115, moon_order 173, stack_sub 360, slot_only 720, `r5_net_sims` 720, `--sims-b` 720.
+Kosten gegen Z: S 1,038 / 1,052, Z-d 0,743 / 0,796. (In dieser Messung kostet Z das 1,66- bis 1,70-fache von Einpass,
+in par.12a das 1,40- bis 1,54-fache; andere Threadzahl und Wiederholungen, dieselben Stellungen.) Smoke 3 Paare je Arm,
+Specs je Seite im Artefakt bestaetigt. Abweichung: `two_pass_*` zusammen mit `round_transition_leaf` 1 ist ein
+harter Fehler (Variante-B-Blatt kennt weder Mittelung noch Tiefe).
