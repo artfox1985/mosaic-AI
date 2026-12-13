@@ -17,9 +17,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ### LAEUFT
 
 - **Hauptmaschine GPU:** frei (Attention-Ablation fertig, siehe unten).
-- **Hauptmaschine CPU:** Bau der Sonde Zielqualitaet (g3-Plan par.12a) durch einen Agenten im Worktree
-  `single-pass-probe` (Engine-Einstieg, Wheel-Bau mit Anker-Pruefung, Kosten-Smoke 20 Stellungen); Hauptlauf erst
-  nach Pruefung.
+- **Hauptmaschine CPU:** frei (Sonde Zielqualitaet fertig, siehe unten).
 - **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) und
   S2-Sims-Stufe beide Seeds (CPU, `tools/chains/entity_g3_s2_sims_stage_remote.md`, Wheel-Neubau drueben).
 - **Zweite Maschine:** g3-b06/b08 fertig, geholt (84 Dateien hashgleich) und geprueft: Paritaet in allen vier bestanden, Manifeste wie Rezept (52k chip1, b08 mu 0,3 + wd 1e-4); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
@@ -30,6 +28,11 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### FERTIG SEIT DER LETZTEN NEUFASSUNG (Belege in `PREREG_entity_g3_experiment_plan.md`)
 
+- **Sonde Zielqualitaet Einpass gegen zwei Paesse** (g3-Plan par.12a, 2026-12-13, 1.200 Stellungen): NICHT
+  ENTSCHEIDBAR, jeder Arm gewinnt nur gegen die Referenz seines Modus (Top-1 +0,057 / -0,054); die tiefen
+  Referenzen waehlen nur in 56 Prozent denselben Zug. Referenzfrei: Einpass-Wurzelwert knapp besser kalibriert
+  (Brier -0,003). Pass-Einstellung der Plan-T-Arenen weiter beim Nutzer. Engine-Einstieg
+  `net_search_root_report_states_json_batch` gemergt (`8057b532`), Wheel neu, Anker-Drift GRUEN.
 - **Attention-Ablation an g2-b87** (`PREREG_entity_g4_experiment_plan.md` par.6a, 2026-12-13): der Rumpf traegt,
   vor allem die Policy (+0,19 nats gesamt, beide Seeds), der Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04, in
   R5 +0,085); kein toter Rumpf. Diagnose ohne Verdikt. Val-Cache dafuer neu gebaut (`.cache_596c45d319c4.h5`;
@@ -41,8 +44,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
   `PREREG_entity_g3_experiment_plan.md` par.12, `tools/probes/plan_s_factorial_summary.py`): **Faktor B Einpass VERLIERT**
   -1,28 Punkte je Partie (z -2,84; Seeds z -2,08 / -1,94), Verlust in R2/R3. A (P(Sieg), Sieganteil) z -1,50, C (Reuse)
   z +0,57, D (Profil) z -1,46: kein Effekt nachgewiesen. **HALT H1: Befund beim Nutzer** (Erzeugung g3 lief mit
-  Einpass). Pass-Einstellung der Plan-T-Arenen OFFEN (Nutzer: Thema nicht durch); zuerst Sonde Zielqualitaet
-  (Option 3, zugestimmt), Registrierung vor dem Lauf.
+  Einpass). Pass-Einstellung der Plan-T-Arenen OFFEN (Nutzer: Thema nicht durch); die Sonde Zielqualitaet
+  (Option 3) ist gelaufen und nicht entscheidbar (par.12a).
 - Von der zweiten Maschine ausserdem geholt (Nachbarsitzung, nicht von hier nachgeprueft): s2-Erzeugung g2-b90s2
   (2.000 Dateien) und Tessa-Erzeugung (400 Dateien), hashgleich; `search_seed` fehlt in rund 24 Prozent der Schritte,
   gegen Fenster par.13.1 noch zu lesen.

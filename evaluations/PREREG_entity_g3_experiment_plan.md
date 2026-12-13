@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer, Sonde Zielqualitaet registriert (par.12a); Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer, Sonde Zielqualitaet (par.12a) nicht entscheidbar, Referenz-Bias, tiefe Referenzen nur 56 % einig; Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -707,7 +707,7 @@ nachgewiesen.
   (2026-12-13: *"das thema ist noch nicht durch"*; Einwand: bei einer Margin ist der zweite Pass redundant und erzeugt
   den gemessenen Versatz, par.9 Fit-Tabelle). Die Pass-Einstellung der Plan-T-Arenen bleibt bis zu seinem Entscheid
   offen; vorgesehen ist zuerst eine Sonde zur Zielqualitaet (Einpass gegen zwei Paesse gegen eine tiefe Referenz,
-  Option 3, Nutzer: *"option 3 ist ok"*), Registrierung vor dem Lauf. Beste Plan-S-Spec fuer den Abschluss (par.6):
+  Option 3, Nutzer: *"option 3 ist ok"*); gelaufen 2026-12-13, nicht entscheidbar (par.12a). Beste Plan-S-Spec fuer den Abschluss (par.6):
   keine Spec schlaegt die Referenz; S5 (nur Reuse) liegt bei -0,06.
 - **Sechs Standard-Kennzahlen** (Haupteffekt auf B minus A, Beschreibung; je Lauf und Seite im Artefakt,
   `kennzahlen`): Einpass Strafleiste -0,88 (weniger), Reihenfuellung -0,25, Spezialfelder -0,17, volle Spalten -0,05,
@@ -767,3 +767,30 @@ Abweichungen und Festlegungen gegenueber dem Text oben:
 - **Wurzelwert:** `root_win_p` und `root_q` getrennt, beide mit Brier gegen den Ausgang aus Sicht des Ziehenden.
 - **Kosten-Smoke** (20 Stellungen, Seed 1, GEBREMST): 30,6 s, davon Referenzen 26,5 s; Hochrechnung rund 30 Minuten
   fuer 2 x 600 Stellungen (HERLEITUNG).
+
+**par.12a ERGEBNIS (2026-12-13).** Artefakt `evaluations/artifacts/single_pass_target_quality_main.json`; Grundmenge
+Drafting-Stellungen mit >= 2 legalen Aktionen aus g3-Self-Play (g2-b90sN), n = 1.200 (600 je Netz-Seed, 240 je
+Runde), 400 Partien; Einheiten Anteil (Top-1), nats (KL), Spearman-rho (Geschwister, n = 902 Stellungen mit >= 3
+Kindern zu >= 8 Besuchen), Brier je Stellung; KI 95 % Bootstrap ueber Partien. Wanduhr 1.062,6 s, alle Kerne, nicht
+gebremst.
+
+| E400 minus Z400 | gegen RE (Einpass-Referenz) | gegen RZ (Zwei-Pass-Referenz) |
+|---|---|---|
+| Top-1-Uebereinstimmung | +0,057 [+0,031; +0,083] | -0,054 [-0,078; -0,029] |
+| KL (kleiner = naeher) | -0,020 [-0,028; -0,011] | +0,021 [+0,012; +0,031] |
+| Geschwister-Spearman | +0,080 [+0,058; +0,104] | -0,076 [-0,098; -0,054] |
+
+- **Verdikt nach der Lesart: mit dieser Sonde NICHT ENTSCHEIDBAR (Referenz-Bias).** Jeder Arm schlaegt den anderen
+  nur gegen die Referenz seines eigenen Modus, in allen drei Groessen, beiden Seeds (Top-1 s1 +0,042/-0,055, s2
+  +0,072/-0,053) und fast spiegelgleich. Je Runde dasselbe Muster, R5 gegen RZ ohne Unterschied.
+- **Die beiden tiefen Referenzen sind sich selbst uneinig:** gleicher bester Zug in 56,3 Prozent der Stellungen
+  (R1 0,671, R2 0,479, R3 0,512, R4 0,537, R5 0,617), E400 und Z400 dagegen in 69,3 Prozent. Tiefere Suche fuehrt die
+  Modi also nicht zusammen, sondern auseinander. Lesart (HERLEITUNG): der Pass-Modus ist eine systematisch andere
+  Bewertung, kein Rauschen, das mit Tiefe verschwindet. Grenze: ein Rauschboden (dieselbe Referenz, anderer Such-Seed)
+  ist nicht gemessen; ohne ihn ist 56 Prozent nicht in "systematisch" und "Zufall" zerlegt.
+- **Referenzfreie Groesse (Brier gegen den Partieausgang):** E400 minus Z400 -0,0031 [-0,0063; -0,0002] auf
+  `root_win_p` (Brier E400 0,186, Z400 0,189); der Einpass-Wurzelwert ist knapp besser kalibriert. Mittlerer
+  Wurzelwert: E400 0,485, Z400 0,513, RE 0,486, RZ 0,531 (Zwei-Pass-Versatz nach oben, wie par.9).
+- **Folge (HERLEITUNG, Entscheid beim Nutzer):** die Sonde erklaert den Arena-Verlust von Faktor B nicht ueber die
+  Ziele und widerlegt ihn nicht; die einzige referenzfreie Staerke-Messung bleibt die Arena (par.12: Einpass -1,28
+  Punkte). Offen: Pass-Einstellung der Plan-T-Arenen; Arm gleicher Rechenzeit nicht registriert.
