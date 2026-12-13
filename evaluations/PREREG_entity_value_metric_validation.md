@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, teurer als die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende nur im restic-Repo (par.6b). -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, teurer als die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende nur im restic-Repo (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -357,7 +357,7 @@ unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende no
   (Strafleiste, Reihe 1-3, 4-6, Kuppel, Chip).
 - **n, Grundmenge, Einheit:** 388 der 500 K8a-Stellungen (dieselbe Stichprobe in allen 15 Artefakten, geprueft):
   Drafting-Stellungen des Tessa-Val-Satzes in der HAUPTSTUFE mit `root_child_q`. Ausgeschlossen: 19 ohne
-  `root_child_q`, 93 in einer Unterstufe (Stapel, Mond, Rueckgabe; die K8a-Engine entscheidet dort die Hauptstufe
+  `root_child_q`, 93 in einer Unterstufe (83 Mond, 10 Stapel; die K8a-Engine entscheidet dort die Hauptstufe
   neu, der Zug steht nicht in Tessas Liste). Einheit: Tessa-Suchwert, Siegwahrscheinlichkeits-Punkte je Entscheid.
   Zuordnung Entscheid zu Tessas Liste auf den 388 Stellungen: 1.164 von 1.164 je Artefakt (geprueft, ohne die
   Regret-Werte anzusehen). Verbraucher: nur Vorzeichen und Rang gegen die Arena-Margin (Punkte je Partie).
@@ -389,6 +389,32 @@ unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende no
   kuenftigem NETZ ein Entscheid-Lauf ueber 500 Stellungen (K8a: 563 bis 1.056 s, par.6 und
   `PREREG_entity_round_result_heads.md` t18); K8c ist eine Zahl je Netz auf fester Stichprobe, nicht je Paar.
 - **Werkzeug:** `tools/probes/search_decision_regret.py`, Artefakt `evaluations/artifacts/search_decision_regret.json`.
+- **ERGEBNIS 2026-12-13: K8c ist DURCHGEFALLEN.** Sie sieht nur den grossen Abstand von W1, bei kleinen Abstaenden
+  stimmt nicht einmal das Vorzeichen. Zahlen aus dem Artefakt (Felder `pruefregel` und `artefakte`); n je Artefakt
+  388 Stellungen aus 354 Partien (R1 bis R5: 70 / 76 / 78 / 87 / 77), Einheit Tessa-Suchwert je Entscheid, SE mit
+  Partie als Block. Ausgeschlossen je Artefakt 19 ohne `root_child_q`, 83 Mond-Unterstufe, 10 Stapel-Unterstufe.
+  - **Punkt 1 Kontrolle: erfuellt**, |z| von C unter 2 in 15 von 15 (groesster Betrag 1,04).
+  - **Punkt 2 Richtung: durchgefallen, 3 von 7.** Richtig: W1 s1 D +0,0060 (SE 0,0017, z +3,60), W1 s2 +0,0068
+    (z +3,66), t18 s3 -0,0021 (z -2,21). Falsch: W4 s1 -0,0007 (z -0,59, Arena -5,40), t5 s1 +0,0001 (z +0,20,
+    Arena +1,88), t6 s1 -0,0013 (z -0,80, Arena -2,03), t17 s2 +0,0002 (z +0,20, Arena +2,55).
+  - **Punkt 3 W4: nicht erfuellt.** D(Seed 1) - D(Seed 2) = +0,0007 (SE 0,0019, z +0,35); D ist in beiden Seeds
+    negativ (-0,0007 und -0,0014), B laege nach Tessas Urteil also eher vorn.
+  - **Punkt 4 Aufloesung:** Spearman D gegen Margin ueber 13 Paar-Seeds -0,24 (p einseitig 0,21), ueber die 11
+    ohne W1 +0,25 (p 0,77), also in der falschen Richtung.
+  - **Niveau:** K8c je Netz 0,019 bis 0,022, nur die beiden Epoche-8-Staende von W1 liegen bei 0,0265 und 0,0275;
+    der Anteil der Entscheide auf Tessas bestem Zug liegt an den nachgelesenen Paaren (W1, W4, t18) bei 0,37 bis
+    0,43, auf einem `v_mix`-Wert bei 0,02 bis 0,03. g2-b87 gegen g2-b16 (gleiches Netz im Drafting): D genau 0.
+  - **Zugziel-Profil W4 Seed 1** (Anteil der 388 Entscheide, A / B): Strafleiste 0,018 / 0,031, Reihe 4-6
+    0,327 / 0,302, Kuppel 0,152 / 0,165. Die Strafleisten-Neigung von B aus der Arena (par.8.4) zeigt sich auf
+    Tessas Stellungen hoechstens angedeutet (7 gegen 12 Entscheide, nicht getestet).
+  - **Lesart (HERLEITUNG):** bei W1 (17 Punkte Margin) erreicht K8c mit 388 Stellungen z 3,6. Waere D proportional
+    zur Margin, braeuchte ein Abstand von 2 Punkten fuer z 2 rund 8.500 Stellungen je Netz, bei 1,1 bis 2,1 s je
+    Stellung also 2,6 bis 5 h, in der Groessenordnung der Arena selbst. Die falschen Vorzeichen zeigen, dass nicht einmal die
+    Proportionalitaet gilt. Zusammen mit K8a (keine Richtung) und K8b (teurer als die Arena): eine Kennzahl, die
+    einzelne Entscheide auf Tessas Stellungen bewertet, loest Abstaende bis rund 5 Punkte nicht auf. K8c bleibt
+    hoechstens ein Grobfilter fuer Abstaende der Groesse W1, und dort urteilt der Brier schon.
+  - **Laufzeit:** 148,6 s Wanduhr, 133,0 s CPU, 1 Thread, davon 140 s Lesen der 145 Val-Dateien; GEBREMST moeglich
+    (Parallelsitzung an K9, Last nicht geprueft).
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
