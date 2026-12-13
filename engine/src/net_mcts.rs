@@ -16904,6 +16904,51 @@ mod tests {
         eprintln!("root_report_chosen_equals_arena_choice: {n_checked} Zustand/Modus-Paare gleich");
     }
 
+    /// K8b (`PREREG_entity_value_metric_validation.md` par.6): der Ausspiel-Einstieg ab gespeicherter
+    /// Stellung spielt zu Ende (`completed`), ist je Seed reproduzierbar, setzt den ersten Zug wirklich
+    /// (der Ziehende ist der Spieler der Stellung) und weist einen nicht legalen ersten Zug hart ab.
+    #[test]
+    fn playout_from_state_completes_is_deterministic_and_rejects_illegal_first_move() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let model = path.to_str().unwrap().to_string();
+        Net::load_auto(&model).unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- Fixture fehlt, nie leer gruen"));
+        let mut rng = StdRng::seed_from_u64(20261215);
+        let cfg = SearchConfig::from_env();
+        let mut n_checked = 0usize;
+        for t in 0..12u64 {
+            let Some(state) = random_drafting_state(t, 3 + (t % 5) as u32, &mut rng) else { continue };
+            let acts = drafting_actions(&state);
+            if acts.len() < 2 {
+                continue;
+            }
+            let sj = crate::serialize::state_to_json_exact(&state, true).to_string();
+            let seeds = [500 + t, 900 + t];
+            let run = |a: &Action| {
+                let d = crate::serialize::action_to_dict(a);
+                crate::self_play::run_net_playouts_from_state(&sj, &d, &model, 8, 1.5, &seeds, 1, false, cfg)
+                    .map(|s| serde_json::from_str::<serde_json::Value>(&s).unwrap())
+            };
+            let r0 = run(&acts[0]).expect("Ausspiel Zug 0");
+            let r0b = run(&acts[0]).expect("Ausspiel Zug 0 (Wiederholung)");
+            assert_eq!(r0, r0b, "t={t}: dasselbe Paar (Zug, Seeds) muss dasselbe Ergebnis liefern");
+            assert_eq!(r0["mover"].as_u64().unwrap() as usize, state.current_player);
+            let pl = r0["playouts"].as_array().unwrap();
+            assert_eq!(pl.len(), 2);
+            for p in pl {
+                assert_eq!(p["completed"], serde_json::json!(true), "t={t}: Ausspiel nicht zu Ende gespielt: {p}");
+                assert!(p["scores"].is_array() && p["scores_unclamped"].is_array());
+            }
+            run(&acts[1]).expect("Ausspiel Zug 1");
+            // Nicht legaler erster Zug: eine Aktion, die in der Liste nicht steht.
+            let bogus = serde_json::json!({ "type": "pass_bogus_k8b" });
+            let err = crate::self_play::run_net_playouts_from_state(&sj, &bogus, &model, 8, 1.5, &seeds, 1, false, cfg);
+            assert!(err.is_err(), "t={t}: unbekannter erster Zug muss ein Fehler sein");
+            n_checked += 1;
+        }
+        assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
+        eprintln!("playout_from_state: {n_checked} Stellungen geprueft");
+    }
+
     /// par.12b Stufe 1: der Blattwert-Einstieg liefert je Wurzel alle Kinder, beide Modi teilen den Mover-Pass
     /// (gleicher `raw_value`), nur der Zwei-Pass-Modus hat einen geflippten Rohwert, und im Einpass-Modus ist die
     /// Summe der Blattwerte bei `from_env` (ohne Zustands-Korrekturen) 1.
