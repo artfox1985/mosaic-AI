@@ -17296,6 +17296,40 @@ mod tests {
         eprintln!("playout_from_state: {n_checked} Stellungen geprueft");
     }
 
+    /// K8b: die Rekonstruktion aus dem einfachen Record verliert die Plattenzahl der Runde
+    /// (`json_to_state`: 0 bei `can_place_dome`); `restore_round_dome_count` stellt die Invariante
+    /// Plattenzahl = verbrauchte Plaettchen wieder her und ist auf einem echten Zustand die Identitaet.
+    #[test]
+    fn restore_round_dome_count_repairs_reconstruction_and_keeps_real_states() {
+        let mut rng = StdRng::seed_from_u64(20261213);
+        let mut n_checked = 0usize;
+        for t in 0..12u64 {
+            let Some(mut state) = random_drafting_state(t, 2 + (t % 4) as u32, &mut rng) else { continue };
+            if state.round_number >= 5 {
+                continue;
+            }
+            for p in state.players.iter_mut() {
+                p.player_tokens_used = 1;
+                p.dome_tiles_placed_this_round = 1;
+            }
+            let mut real = state.clone();
+            crate::self_play::restore_round_dome_count(&mut real);
+            assert!(real.players.iter().all(|p| p.dome_tiles_placed_this_round == 1), "t={t}: echter Zustand unveraendert");
+            let js = crate::serialize::state_to_json(&state, true);
+            let mut rec = crate::serialize::json_to_state(&js, &mut StdRng::seed_from_u64(t)).expect("Rekonstruktion");
+            if rec.players.iter().all(|p| p.dome_tiles_placed_this_round == 1) {
+                continue; // Raster voll: die Rekonstruktion setzt 2, nichts zu reparieren
+            }
+            crate::self_play::restore_round_dome_count(&mut rec);
+            for (i, p) in rec.players.iter().enumerate() {
+                assert_eq!(p.player_tokens_used, 1);
+                assert!(p.dome_tiles_placed_this_round >= 1, "t={t} p{i}: Plattenzahl unter den Plaettchen");
+            }
+            n_checked += 1;
+        }
+        assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
+    }
+
     /// Ast W (`PREREG_entity_search_knobs.md` par.4b): die Spec-Felder sind optional (ohne sie
     /// Bestand mit den registrierten Defaults), `world_check` 1 verlangt die Schwelle, ungueltige
     /// Werte sind harte Fehler.

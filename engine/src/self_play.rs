@@ -9749,6 +9749,21 @@ pub fn run_net_vs_net_arena(
     Ok(serde_json::to_string(&Value::Array(all)).unwrap_or_else(|_| "[]".to_string()))
 }
 
+/// K8b: stellt `dome_tiles_placed_this_round` nach einer Rekonstruktion aus dem einfachen
+/// Record wieder her. `serialize.rs::json_to_state` setzt die Zahl aus dem Bool `can_place_dome`
+/// auf 0 oder 2 (dort als "fuer die Wurzel unschaedlich" dokumentiert); im echten Spiel steigt sie
+/// aber immer zusammen mit `player_tokens_used` (`game.rs::execute_dome_move` und die
+/// Stapel-Platzierung rufen `register_dome_placement` und `use_player_token` paarweise, beide
+/// werden in `board.rs::reset_dome_placements` gemeinsam auf 0 gesetzt). Spielt man DIESELBE Runde weiter,
+/// bietet `generate_dome_moves` (prueft nur die Plattenzahl) sonst einen Kuppelzug an, den
+/// `check_dome_commit` an den Plaettchen scheitern laesst (Rauchtest 2026-12-13: Panik in der
+/// Schleife). Das Maximum ist auf einem echten Zustand die Identitaet.
+pub(crate) fn restore_round_dome_count(state: &mut GameState) {
+    for p in state.players.iter_mut() {
+        p.dome_tiles_placed_this_round = p.dome_tiles_placed_this_round.max(p.player_tokens_used);
+    }
+}
+
 /// K8b (`PREREG_entity_value_metric_validation.md` par.6, "Ausgang an den Abweichungen"):
 /// spielt eine gespeicherte Drafting-Stellung mit GESETZTEM ersten Zug zu Ende,
 /// einmal je Eintrag in `seeds`.
@@ -9821,6 +9836,7 @@ pub fn run_net_playouts_from_state(
             })?;
         let chosen = actions[first_index].clone();
         let mut state = state;
+        restore_round_dome_count(&mut state);
         // Eindeutige Brett-Namen: die Namen kommen sonst aus dem Record und koennen
         // gleich sein; `plate_points_from_arena.evaluate` ordnet die Endwertungs-
         // Bloecke ueber den Namen zu. Der Name geht nur ins Log, nicht in Netz/Suche.

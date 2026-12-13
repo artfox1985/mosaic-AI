@@ -196,9 +196,17 @@ def _task(task: dict) -> dict:
     exact = mr.state_json_to_exact_json(pos["state_json"], pos["recon_seed"])
     arms = []
     for label in task["labels"]:
-        js = mr.net_playouts_from_state_json(
-            exact, json.dumps(pos["decision"][label]), task["model"], task["sims"], task["c_puct"],
-            task["seeds"], task["spec"], task["engine_threads"], True)
+        # Ein Engine-Fehler (auch eine Panik, `PanicException` ist BaseException) wird je Arm als
+        # Fehler gezaehlt (`n_fehler_oder_abbruch`), statt den Arbeitsprozess und damit den Pool
+        # anzuhalten (Rauchtest 2026-12-13).
+        try:
+            js = mr.net_playouts_from_state_json(
+                exact, json.dumps(pos["decision"][label]), task["model"], task["sims"], task["c_puct"],
+                task["seeds"], task["spec"], task["engine_threads"], True)
+        except BaseException as e:  # noqa: BLE001
+            print(f"[fehler] pos {pos['pos']} Arm {label}: {str(e)[:200]}", flush=True)
+            arms.append([{"error": str(e)[:500]} for _ in task["seeds"]])
+            continue
         res = json.loads(js)
         mover = int(res["mover"])
         arms.append([compact_playout(sp, mover, _plates(sp, mover)) for sp in res["playouts"]])

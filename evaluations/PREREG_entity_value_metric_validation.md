@@ -262,6 +262,19 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
     Standard-Kennzahlen ist der Endstand der ganzen Partie, nicht nur der Fortsetzung. Annahme (nicht gemessen):
     der erste Zug wird wie in K8a auf dem Zustand ohne Zusatzknoten gesetzt (`extended_action_nodes`,
     `stack_stop_node` aus, wie `json_to_state`), erst ab dem zweiten Zug setzt die Schleife sie je Netz.
+  - **Rauchtest 2026-12-13** (Nutzer-Wort, `--limit 5`, W1 Seed 1, `--procs 7`, Maschine exklusiv): erster
+    Versuch brach mit einer Engine-Panik ab ("kann in dieser Runde keine Kuppelplatte mehr legen"). Ursache:
+    `json_to_state` setzt `dome_tiles_placed_this_round` aus dem Bool `can_place_dome` auf 0, waehrend
+    `player_tokens_used` 1 ist; `generate_dome_moves` bietet dann einen Kuppelzug an, den `check_dome_commit` an
+    den Plaettchen scheitern laesst. Fuer die Wurzel in K8a unschaedlich, beim Weiterspielen derselben Runde
+    nicht. Behoben: `self_play::restore_round_dome_count` (Plattenzahl mindestens gleich den verbrauchten
+    Plaettchen, im echten Spiel steigen beide paarweise), Test `restore_round_dome_count_repairs_reconstruction_
+    and_keeps_real_states`; die Sonde zaehlt einen Engine-Fehler je Arm, statt den Pool anzuhalten.
+    Zweiter Versuch sauber: 10 Stellungen (5 ab, 5 aa, alle R1) x 2 Arme x 4 Ausspiele = 80 Ausspiele, 0
+    Fehler, Wanduhr 2.145 s, CPU 7.059 s (Artefakt `value_move_outcome_w1_s1_smoke.json`, Block `laufzeit`).
+    Je Stellung (8 Ausspiele, ein Prozess, `engine_threads` 1) rund 1.050 s Wanduhr. Kosten des Volllaufs
+    (HERLEITUNG, nicht gemessen): 359 Stellungen / 7 Prozesse x 1.050 s = rund 15 h; die Stichprobe ist nur R1,
+    spaetere Runden haben kuerzere Restpartien. Die Zahlen d sind bei n = 5 ohne Aussage.
   - **Lauf** nur auf Wort des Nutzers.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
