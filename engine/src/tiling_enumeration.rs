@@ -9,7 +9,9 @@
 //!   Netzwert, [`select_completion_by_value`] (Aufrufer
 //!   `self_play::resolve_tiling_step_value_select`).
 //! * **SR5** (`PREREG_entity_net_tiling.md` par.4i-c, Runde 5): Wahl nach dem
-//!   hoechsten eigenen ENDSTAND, ohne Netz (folgt im naechsten Schritt).
+//!   hoechsten eigenen ENDSTAND, [`select_completion_by_final_score`], ohne Netz
+//!   (Aufrufer `self_play::resolve_tiling_step_round5_enumeration` und der
+//!   Python-Einstieg der Sonde `lib.rs::round5_enumeration_compare_from_json`).
 //!
 //! Umgezogen am 2026-12-14 aus `tiling_solver.rs` (Bauplan SR5 Punkt 1), Verhalten
 //! unveraendert; die Budgets haben ihren Wert behalten.
@@ -221,4 +223,124 @@ pub fn select_completion_by_value(
         }
     }
     best
+}
+
+/// Eigener ENDSTAND des Spielers `pi` am Abschluss `c` in Runde 5: Rundenpunkte
+/// des Tilings plus Endwertung des fertigen Bretts. Dieselbe Rechnung wie
+/// `tiling_solver::round5_best_outcome` fuer ihre Kandidaten (`points +
+/// calculate_end_scoring(..).total`); was nach `EndTiling` abgerechnet wird, steht
+/// in keinem der beiden Terme.
+pub fn completion_final_score(c: &TilingOutcome, pi: usize) -> i32 {
+    c.points
+        + crate::scoring::calculate_end_scoring(&c.final_state.players[pi], &c.final_state.scoring_tile_ids).total
+}
+
+/// SR5-Wahl (`PREREG_entity_net_tiling.md` par.4i-c): hoechster eigener Endstand
+/// ([`completion_final_score`]) unter den Abschluessen. Bei GLEICHSTAND gewinnt der
+/// zuerst gefundene (`>` wie [`select_completion_by_value`]; der Bestand
+/// `best_first_step_round5` nimmt dagegen per `max_by_key` den LETZTEN Gleichstand).
+/// Rueckgabe: Index und Endstand; `None` bei leerer Menge.
+pub fn select_completion_by_final_score(completions: &[TilingOutcome], pi: usize) -> Option<(usize, i32)> {
+    let mut best: Option<(usize, i32)> = None;
+    for (i, c) in completions.iter().enumerate() {
+        let v = completion_final_score(c, pi);
+        if best.is_none_or(|(_, bv)| v > bv) {
+            best = Some((i, v));
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dome::{build_dome_tile_pool, BonusChip};
+    use crate::state::{setup_new_game, Phase};
+    use crate::tile::TileColor::*;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    /// Runde-5-Tiling-Stellung mit zwei Reihen, die nur mit Chips voll werden
+    /// (Aufbau wie `tiling_solver::tests::chip_contention_state`, dort privat).
+    fn round5_chip_state() -> GameState {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        for p in s.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        s.phase = Phase::Tiling;
+        s.round_number = 5;
+        s.current_player = 0;
+        let tile = build_dome_tile_pool()[2].clone();
+        s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+        s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]);
+        s.players[0].pattern_lines[3].add_tiles(&[Blau, Blau, Blau]);
+        s.players[0].bonus_chips = vec![
+            BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
+            BonusChip { chip_id: 1, colors: vec![Blau, Rot] },
+            BonusChip { chip_id: 2, colors: vec![Blau] },
+            BonusChip { chip_id: 3, colors: vec![Rot] },
+        ];
+        s
+    }
+
+    fn outcome(state: &GameState, points: i32, first_step: TilingStep) -> TilingOutcome {
+        TilingOutcome { points, first_step, final_state: state.clone() }
+    }
+
+    /// Umzug unveraendert: der Standard-Aufruf ist der Budget-Aufruf mit den
+    /// Konstanten, und ein Knotenbudget von 1 reisst die Marke.
+    #[test]
+    fn default_call_is_budget_call_with_constants() {
+        let s = round5_chip_state();
+        let a = enumerate_tiling_completions(&s, 0);
+        let b = enumerate_tiling_completions_with_budget(&s, 0, VALUE_SELECT_NODE_BUDGET, VALUE_SELECT_MAX_COMPLETIONS);
+        assert_eq!(a.completions.len(), b.completions.len());
+        assert_eq!(a.nodes_used, b.nodes_used);
+        assert_eq!((a.budget_exhausted, a.cap_hit), (b.budget_exhausted, b.cap_hit));
+        assert!(!a.budget_exhausted && !a.cap_hit);
+        let tiny = enumerate_tiling_completions_with_budget(&s, 0, 1, VALUE_SELECT_MAX_COMPLETIONS);
+        assert!(tiny.budget_exhausted);
+        let capped = enumerate_tiling_completions_with_budget(&s, 0, VALUE_SELECT_NODE_BUDGET, 1);
+        assert!(capped.cap_hit);
+        assert_eq!(capped.completions.len(), 1);
+    }
+
+    /// SR5-Wahl: hoechster Endstand gewinnt (Punkte unterscheiden die Abschluesse,
+    /// die Endwertung ist auf demselben Brett gleich), Gleichstand: der zuerst
+    /// gefundene.
+    #[test]
+    fn final_score_selection_takes_highest_and_first_on_ties() {
+        let s = round5_chip_state();
+        let end = crate::scoring::calculate_end_scoring(&s.players[0], &s.scoring_tile_ids).total;
+        let cs = vec![
+            outcome(&s, 2, TilingStep::End),
+            outcome(&s, 5, TilingStep::Chips { row: 2, chips: vec![0] }),
+            outcome(&s, 5, TilingStep::Chips { row: 3, chips: vec![1] }),
+            outcome(&s, 1, TilingStep::End),
+        ];
+        assert_eq!(select_completion_by_final_score(&cs, 0), Some((1, 5 + end)));
+        assert_eq!(select_completion_by_final_score(&[], 0), None);
+        assert_eq!(completion_final_score(&cs[0], 0), 2 + end);
+    }
+
+    /// Auf einer echten Stellung: die Wahl ist das Maximum der Aufzaehlung, und
+    /// bei vollstaendiger Menge nicht schlechter als der Bestand
+    /// (`round5_best_outcome`); die Bestandswahl rechnet dieselbe Formel.
+    #[test]
+    fn final_score_selection_matches_enumeration_maximum_and_not_below_stock() {
+        let s = round5_chip_state();
+        let e = enumerate_tiling_completions(&s, 0);
+        assert!(!e.budget_exhausted && !e.cap_hit);
+        let (i, v) = select_completion_by_final_score(&e.completions, 0).unwrap();
+        let max = e.completions.iter().map(|c| completion_final_score(c, 0)).max().unwrap();
+        assert_eq!(v, max);
+        assert_eq!(completion_final_score(&e.completions[i], 0), max);
+        // Der zuerst gefundene unter den Besten.
+        assert!(e.completions[..i].iter().all(|c| completion_final_score(c, 0) < max));
+        let (b, b_score, leaves) = crate::tiling_solver::round5_best_outcome(&s, 0).unwrap();
+        assert!(leaves >= 1);
+        assert_eq!(completion_final_score(&b, 0), b_score);
+        assert!(v >= b_score, "vollstaendige Aufzaehlung darf nicht unter dem Bestand liegen: {v} < {b_score}");
+    }
 }

@@ -917,7 +917,7 @@ fn best_first_step_inner(state: &GameState, pi: usize, exact: bool) -> TilingSte
 /// Entartete Reihenfolgen (dieselben Steine, andere Reihenfolge) fuehren auf
 /// dasselbe Brett; dedupliziert wird ueber die Belegungssignatur, sonst
 /// erschiene die Value-Spreizung kuenstlich klein.
-pub(crate) const MAX_TILING_LEAVES: usize = 400;
+pub const MAX_TILING_LEAVES: usize = 400;
 
 /// Kanonische Signatur eines Tiling-ABSCHLUSSES: Kuppelfuellung UND
 /// verbleibender Bonuschip-Bestand.
@@ -1129,16 +1129,29 @@ pub fn top_k_tilings(state: &GameState, pi: usize, k: usize) -> Vec<TilingOutcom
 /// Nur im echten Zug: `best_first_step_exact` ruft das, `solve_rec` und die
 /// MCTS-Blattbewertung bleiben unberuehrt.
 fn best_first_step_round5(state: &GameState, pi: usize) -> Option<TilingStep> {
+    round5_best_outcome(state, pi).map(|(o, _, _)| o.first_step)
+}
+
+/// Der Abschluss, den [`best_first_step_round5`] waehlt, samt seinem Endstand
+/// (Rundenpunkte plus Endwertung) und der Zahl der Kandidaten (Blaetter nach
+/// Dedup, `<= MAX_TILING_LEAVES`). Herausgezogen, damit die Sonde der Stufe SR5
+/// (`lib.rs::round5_enumeration_compare_from_json`) den Endstand der BESTANDS-Wahl
+/// aus derselben Rechnung liest statt aus einer Kopie. Bei Gleichstand nimmt
+/// `max_by_key` den LETZTEN Kandidaten (Verhalten unveraendert).
+pub fn round5_best_outcome(state: &GameState, pi: usize) -> Option<(TilingOutcome, i32, usize)> {
     let cands = top_k_tilings(state, pi, MAX_TILING_LEAVES);
-    let best = cands.into_iter().max_by_key(|o| {
+    let leaves = cands.len();
+    let score = |o: &TilingOutcome| {
         o.points
             + crate::scoring::calculate_end_scoring(
                 &o.final_state.players[pi],
                 &o.final_state.scoring_tile_ids,
             )
             .total
-    })?;
-    Some(best.first_step)
+    };
+    let best = cands.into_iter().max_by_key(|o| score(o))?;
+    let s = score(&best);
+    Some((best, s, leaves))
 }
 
 /// Task #20: netz-geführter Stichentscheid unter punktgleichen (oder
