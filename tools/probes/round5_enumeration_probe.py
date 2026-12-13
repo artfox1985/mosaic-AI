@@ -160,9 +160,13 @@ def summarize(rows: list) -> dict:
         _share(lambda r: r["bestand"]["budget_exhausted"] or r["bestand"]["leaf_cap_hit"], rows), n, G_DEC,
         "Anteil, in dem der Bestand sein Knoten-Budget (2.000) oder seine Blatt-Grenze (400) erreicht")
 
+    chosen = [r for r in rows if r["bestand"].get("has_choice", True)]
+    out["bestand_ohne_wahl"] = metric(
+        _share(lambda r: not r["bestand"].get("has_choice", True), rows), n, G_DEC,
+        "Anteil, in dem der Bestand kein Blatt findet (z.B. nichts zu legen); dort ohne Gewinn gerechnet")
     out["andere_wahl"] = metric(
-        _share(lambda r: not r["same_step"], rows), n, G_DEC,
-        "Anteil mit anderem ersten Schritt als der Bestand")
+        _share(lambda r: not r["same_step"], chosen), len(chosen),
+        G_DEC + " mit Bestandswahl", "Anteil mit anderem ersten Schritt als der Bestand")
     gains = [r["gain"] for r in rows if r["gain"] is not None]
     out["gewinn_je_entscheid"] = metric(
         _mean(gains), len(gains), G_DEC, "Punkte Endstand (Aufzaehlung minus Bestand), Mittel")
@@ -183,7 +187,8 @@ def summarize(rows: list) -> dict:
         _mean(sg), len(sg), G_START, "Punkte Endstand je Brett (Aufzaehlung minus Bestand), Mittel")
     out["gewinn_je_tiling_beginn_sd"] = metric(_sd(sg), len(sg), G_START, "Punkte Endstand, Standardabweichung")
     out["andere_wahl_beim_tiling_beginn"] = metric(
-        _share(lambda r: not r["same_step"], starts), len(starts), G_START,
+        _share(lambda r: not r["same_step"], [r for r in starts if r["bestand"].get("has_choice", True)]),
+        sum(1 for r in starts if r["bestand"].get("has_choice", True)), G_START + " mit Bestandswahl",
         "Anteil mit anderem ersten Schritt als der Bestand")
     per_game = OrderedDict()
     for r in starts:
@@ -233,7 +238,8 @@ def summarize(rows: list) -> dict:
     # Standard-Kennzahl "eigene Punkte" (CLAUDE.md): Niveau des Endstands, beide Wege.
     en_scores = [e["final_score"] for e in en if e["final_score"] is not None]
     out["eigener_endstand"] = {
-        "bestand": metric(_mean([b["final_score"] for b in be]), n, G_DEC,
+        "bestand": metric(_mean([b["final_score"] for b in be if b["final_score"] is not None]),
+                          sum(1 for b in be if b["final_score"] is not None), G_DEC,
                           "Punkte Endstand der gewaehlten Abschlussstellung, Mittel"),
         "aufzaehlung": metric(_mean(en_scores), len(en_scores), G_DEC, "Punkte Endstand, Mittel"),
     }

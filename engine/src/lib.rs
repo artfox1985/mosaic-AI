@@ -2390,6 +2390,9 @@ fn state_features_from_json(state_json: String) -> PyResult<Vec<f32>> {
 ///   Felder, dazu `completions`, `steps` (= `nodes_used`), `budget_exhausted`,
 ///   `cap_hit`, `complete` (keine der zwei Marken), `node_budget`, `max_completions`;
 /// * `enumeration_big`: dasselbe mit `big_factor`-fachen Deckeln;
+/// * `bestand.has_choice`: `false`, wenn der Bestand kein Blatt findet (dann
+///   `first_step`/`final_score`/`points` `null`, `gain` und `gain_big` `null`,
+///   `same_step` `false`);
 /// * `same_step`: Bestand und Aufzaehlung spielen denselben ersten Schritt;
 /// * `gain`: `enumeration.final_score - bestand.final_score`; `gain_big`:
 ///   `enumeration_big.final_score - bestand.final_score`;
@@ -2444,9 +2447,9 @@ fn round5_enumeration_compare_from_json(
     let bestand_wall = t0.elapsed().as_secs_f64();
     let bestand_steps = TILING_BUDGET_STATS.nodes_used.load(Relaxed).saturating_sub(nodes_before);
     let bestand_exhausted = TILING_BUDGET_STATS.exhausted.load(Relaxed) > exhausted_before;
-    let Some((b_outcome, b_score, b_leaves)) = best else {
-        return Err(PyValueError::new_err("Bestand lieferte keinen Abschluss"));
-    };
+    // Ohne Blatt (z.B. nichts zu legen) hat der Bestand KEINE Wahl: im Spielpfad
+    // faellt `best_first_step_exact` dann auf `best_first_step_inner` zurueck. Die
+    // Sonde bekommt `null` und rechnet diese Stellung nicht in den Gewinn ein.
 
     let run_enum = |node_budget: u32, max_completions: usize| -> serde_json::Value {
         let t = Instant::now();
@@ -2481,24 +2484,32 @@ fn round5_enumeration_compare_from_json(
         VALUE_SELECT_MAX_COMPLETIONS.saturating_mul(big_factor as usize),
     );
     // Rechnung der Bestandswahl ueber dieselbe Funktion wie die Aufzaehlung (Gegenprobe).
-    debug_assert_eq!(completion_final_score(&b_outcome, pi), b_score);
-    let b_step = format!("{:?}", b_outcome.first_step);
-    let diff = |a: &serde_json::Value, b: i64| a["final_score"].as_i64().map(|x| x - b);
+    if let Some((o, sc, _)) = &best {
+        debug_assert_eq!(completion_final_score(o, pi), *sc);
+    }
+    let b_step: Option<String> = best.as_ref().map(|(o, _, _)| format!("{:?}", o.first_step));
+    let b_score: Option<i64> = best.as_ref().map(|(_, sc, _)| i64::from(*sc));
+    let b_leaves = best.as_ref().map_or(0, |(_, _, l)| *l);
+    let diff = |a: &serde_json::Value| match (a["final_score"].as_i64(), b_score) {
+        (Some(x), Some(y)) => Some(x - y),
+        _ => None,
+    };
     let out = json!({
         "player": pi,
         "bestand": {
             "first_step": b_step,
             "final_score": b_score,
-            "points": b_outcome.points,
+            "points": best.as_ref().map(|(o, _, _)| o.points),
+            "has_choice": best.is_some(),
             "leaves": b_leaves,
             "leaf_cap_hit": b_leaves >= MAX_TILING_LEAVES,
             "steps": bestand_steps,
             "budget_exhausted": bestand_exhausted,
             "wall_s": bestand_wall,
         },
-        "same_step": en["first_step"].as_str() == Some(b_step.as_str()),
-        "gain": diff(&en, i64::from(b_score)),
-        "gain_big": diff(&big, i64::from(b_score)),
+        "same_step": b_step.is_some() && en["first_step"].as_str() == b_step.as_deref(),
+        "gain": diff(&en),
+        "gain_big": diff(&big),
         "gap_big_vs_enumeration": match (big["final_score"].as_i64(), en["final_score"].as_i64()) {
             (Some(x), Some(y)) => Some(x - y),
             _ => None,
@@ -3599,5 +3610,84 @@ mod stone_move_outcomes_tests {
         let leaf = crate::round_transition::drive_to_first_round_end(51);
         assert_ne!(leaf.phase, crate::state::Phase::Drafting);
         assert!(stone_move_outcomes(&leaf).is_empty());
+    }
+}
+
+/// SR5-Sonde (`round5_enumeration_compare_from_json`): Einstieg ueber den
+/// JSON-Rueckweg einer Runde-5-Tiling-Stellung, die Felder der Ausgabe und die
+/// Fehlerfaelle.
+#[cfg(test)]
+mod round5_enumeration_compare_tests {
+    use super::*;
+    use crate::dome::{build_dome_tile_pool, BonusChip};
+    use crate::state::{setup_new_game, Phase};
+    use crate::tile::TileColor::*;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    fn round5_state() -> crate::state::GameState {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        for p in s.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        s.phase = Phase::Tiling;
+        s.round_number = 5;
+        s.current_player = 0;
+        let tile = build_dome_tile_pool()[2].clone();
+        s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+        s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]);
+        s.players[0].pattern_lines[3].add_tiles(&[Blau, Blau, Blau]);
+        s.players[0].bonus_chips = vec![
+            BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
+            BonusChip { chip_id: 1, colors: vec![Blau] },
+            BonusChip { chip_id: 2, colors: vec![Rot] },
+        ];
+        s
+    }
+
+    #[test]
+    fn compare_reports_both_ways_and_the_big_budget() {
+        let json = crate::serialize::state_to_json(&round5_state(), true).to_string();
+        let out: serde_json::Value =
+            serde_json::from_str(&round5_enumeration_compare_from_json(json, None, 10).unwrap()).unwrap();
+        let b = &out["bestand"];
+        let e = &out["enumeration"];
+        let big = &out["enumeration_big"];
+        assert_eq!(out["player"], 0);
+        assert!(b["final_score"].is_i64() && b["steps"].is_u64() && b["wall_s"].is_f64());
+        assert!(b["leaves"].as_u64().unwrap() >= 1);
+        assert_eq!(e["complete"], serde_json::json!(true));
+        assert_eq!(e["node_budget"], 20_000);
+        assert_eq!(big["node_budget"], 200_000);
+        assert_eq!(big["max_completions"], 5_120);
+        // Vollstaendige Aufzaehlung ist nie schlechter als der Bestand; die grosse gleich der kleinen.
+        assert!(out["gain"].as_i64().unwrap() >= 0);
+        assert_eq!(out["gap_big_vs_enumeration"], 0);
+        assert_eq!(e["final_score"], big["final_score"]);
+        assert_eq!(out["same_step"].as_bool(), Some(e["first_step"] == b["first_step"]));
+    }
+
+    #[test]
+    fn compare_rejects_other_phases_rounds_and_bad_arguments() {
+        let mut s = round5_state();
+        s.round_number = 4;
+        let j4 = crate::serialize::state_to_json(&s, true).to_string();
+        assert!(round5_enumeration_compare_from_json(j4, None, 10).is_err());
+        let mut d = round5_state();
+        d.phase = Phase::Drafting;
+        let jd = crate::serialize::state_to_json(&d, true).to_string();
+        assert!(round5_enumeration_compare_from_json(jd, None, 10).is_err());
+        let j = crate::serialize::state_to_json(&round5_state(), true).to_string();
+        assert!(round5_enumeration_compare_from_json(j.clone(), Some(2), 10).is_err());
+        assert!(round5_enumeration_compare_from_json(j.clone(), None, 0).is_err());
+        assert!(round5_enumeration_compare_from_json("{".into(), None, 10).is_err());
+        // Brett 1 hat nichts zu legen: der Bestand hat keine Wahl, die Aufzaehlung nur "aufhoeren".
+        let out: serde_json::Value =
+            serde_json::from_str(&round5_enumeration_compare_from_json(j, Some(1), 2).unwrap()).unwrap();
+        assert_eq!(out["bestand"]["has_choice"], serde_json::json!(false));
+        assert!(out["bestand"]["final_score"].is_null() && out["gain"].is_null());
+        assert_eq!(out["same_step"], serde_json::json!(false));
+        assert_eq!(out["enumeration"]["completions"], 1);
     }
 }

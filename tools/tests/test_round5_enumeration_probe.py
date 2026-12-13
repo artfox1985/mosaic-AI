@@ -125,6 +125,20 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(s["gerissen_abstand_gross_gegen_standard"]["n"], 0)
         self.assertIsNone(s["gerissen_abstand_gross_gegen_standard"]["wert"])
 
+    def test_summarize_skips_rows_without_stock_choice(self):
+        no_choice = _cmp(0)
+        no_choice["bestand"].update({"has_choice": False, "first_step": None, "final_score": None, "points": None})
+        no_choice.update({"same_step": False, "gain": None, "gain_big": None, "gap_big_vs_enumeration": 0})
+        no_choice.update({"game_id": "g", "player": 1, "is_start": True})
+        good = _cmp(2)
+        good.update({"game_id": "g", "player": 0, "is_start": True})
+        s = probe.summarize([good, no_choice])
+        self.assertEqual(s["bestand_ohne_wahl"]["wert"], 0.5)
+        self.assertEqual((s["andere_wahl"]["wert"], s["andere_wahl"]["n"]), (1.0, 1))
+        self.assertEqual((s["gewinn_je_entscheid"]["wert"], s["gewinn_je_entscheid"]["n"]), (2.0, 1))
+        self.assertEqual((s["gewinn_je_partie"]["wert"], s["gewinn_je_partie"]["n"]), (2.0, 1))
+        self.assertEqual(s["eigener_endstand"]["bestand"]["n"], 1)
+
     def test_main_writes_result_with_runtime_block(self):
         self._dump("c.pkl", [_record("g1", 0), _record("g1", 1)])
         lst = self.tmp / "list.txt"
