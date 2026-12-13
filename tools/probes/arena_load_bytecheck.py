@@ -81,7 +81,7 @@ def main(argv=None) -> int:
             args.model_a, args.model_b, name_a=args.name_a, name_b=args.name_b,
             sims_a=args.sims, sims_b=args.sims, c_puct_a=args.c_puct, c_puct_b=args.c_puct,
             block_size=args.block_size, max_pairs=args.pairs, base_seed=args.seed,
-            threads=args.threads, promote_winner=False, spec_a=args.spec_a, spec_b=args.spec_b,
+            threads=args.threads, spec_a=args.spec_a, spec_b=args.spec_b,
             log_games=True, partial_path=None, resume=False, fixed_length=True,
             board_calls=args.board_calls,
         )

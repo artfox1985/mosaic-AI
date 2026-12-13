@@ -224,7 +224,7 @@ except Exception:
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Rezeptdatei (docs/working_rules.md "Rezeptdatei statt langer Flag-Listen";
-# Klasse = Lauf, z.B. ein Seed). Das `env` muss VOR `set_champion` stehen, das
+# Klasse = Lauf, z.B. ein Seed). Das `env` muss VOR jedem Import stehen, der
 # `config` importiert (MOSAIC_DATA_DIR beim Import, config.py:28), und vor
 # `import mosaic_rust` in `run_paired_gating`. Nur als Skript: andere Werkzeuge
 # importieren dieses Modul (hybrid_paired_arena.py) und bringen ihre eigene
@@ -242,7 +242,6 @@ if __name__ == "__main__":
         raise SystemExit(f"Rezept abgelehnt: {_e}")
 
 from arena_trends import append_run  # noqa: E402  (Task #92, Trend-Log-Append)
-from set_champion import set_champion as _set_champion  # noqa: E402  (Nutzer-Anstoss 2026-07-27)
 from runtime_block import laufzeit_block  # noqa: E402  (CLAUDE.md-Pflichtblock, Codepflege-Audit 2026-08-27)
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[0]))  # stats_exact liegt in tools/
@@ -795,7 +794,7 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
                        max_pairs: int = MAX_PAIRS, sprt_p1: float = SPRT_P1,
                        sprt_alpha: float = SPRT_ALPHA, sprt_beta: float = SPRT_BETA,
                        base_seed: int | None = None, threads: int = DEFAULT_THREADS,
-                       promote_winner: bool = False, spec_a: str | None = None,
+                       spec_a: str | None = None,
                        spec_b: str | None = None, log_games: bool = False,
                        expected_engine_config: dict | None = None,
                        recipe_block: dict | None = None,
@@ -810,16 +809,9 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
     Modulebene) -- welches Wheel geladen wird, entscheidet allein der
     aufrufende Python-Interpreter, nicht dieses Skript.
 
-    `promote_winner` (Nutzer-Anstoss 2026-07-27, "bau mir set_champion.py
-    direkt in den Gating-Prozess automatisch ein"): wird NUR wirksam, wenn
-    der SPRT `name_a` (den Kandidaten) als signifikant besser entscheidet --
-    NIE bei `H0` oder `UNDECIDED_CAP_REACHED`. Default hier bewusst `False`
-    (sichere Bibliotheks-Vorgabe fuer programmatische Aufrufer); die CLI
-    (`main()`, s.u.) setzt den Default auf `True`, da `paired_gating.py`
-    laut Modul-Docstring genau fuer die Frage "loest ein neuer Kandidat den
-    amtierenden Champion ab?" gebaut ist -- historisch wurde in diesem
-    Projekt JEDE entschiedene Gating-Runde als neue Referenz/neuer Generator
-    uebernommen (siehe evaluations/STATUS.md).
+    Keine automatische Champion-Uebernahme (entfernt 2026-12-14, Nutzer: *"wir brauchen keinen
+    promote winner"*). Ein Champion-Wechsel laeuft ueber `/mosaic-champion-promotion` und
+    `tools/set_champion.py`.
 
     `log_games` (2026-09-09, siehe Modul-Docstring): legt zusaetzlich das Feld
     `games` ins Ergebnis-JSON -- eine FLACHE Liste aller Einzelpartien in
@@ -1188,17 +1180,6 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
           f"--wins-b {b_wins_total} --n {n_games_total} "
           f"--comment \"Gepaartes Gating (Task #76), SPRT={sprt_verdict}, p={final_p:.4f}\"")
 
-    if promote_winner:
-        if sprt_verdict == name_a:
-            try:
-                _set_champion(name_a)
-                print(f"  Champion automatisch gesetzt: {name_a} (models/champion.txt) "
-                      f"-- Server-Neustart noetig, damit es wirkt.")
-            except SystemExit as e:
-                print(f"  WARNUNG: Champion NICHT automatisch gesetzt ({e}).")
-        else:
-            print(f"  Champion NICHT automatisch gesetzt (SPRT-Entscheid={sprt_verdict}, "
-                  f"kein signifikanter Sieg fuer {name_a}).")
 
     return result
 
@@ -1258,15 +1239,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Feste Laenge: genau --max-pairs Paare, der SPRT stoppt NICHT, sondern "
                          "wird nur mitgeschrieben (sprt_first_crossing, sprt_decision_at_end); "
                          "sprt_verdict = FIXED_LENGTH, keine Champion-Uebernahme.")
-    p.add_argument("--promote-winner", dest="promote_winner", action="store_true", default=True,
-                    help="Setzt models/champion.txt automatisch auf --name-a, sobald der SPRT "
-                         "signifikant zu dessen Gunsten entscheidet (Standard: an -- "
-                         "paired_gating.py ist laut Design genau fuer Champion-Ablösungen "
-                         "gedacht). Server braucht danach einen Neustart.")
-    p.add_argument("--no-promote-winner", dest="promote_winner", action="store_false",
-                    help="Deaktiviert die automatische Champion-Uebernahme (z.B. fuer reine "
-                         "Ablations-/Experiment-Vergleiche, deren Sieger nicht der neue "
-                         "Server-Default werden soll).")
+    # 2026-12-14 (Nutzer: "wir brauchen keinen promote winner"): die automatische
+    # Champion-Uebernahme ist entfernt. `--no-promote-winner` bleibt als wirkungsloser
+    # Schalter, damit die Startbefehle in Preregs und Ketten weiter laufen.
+    p.add_argument("--no-promote-winner", dest="no_promote_winner", action="store_true",
+                    help="Ohne Wirkung (die automatische Champion-Uebernahme ist entfernt).")
     return p
 
 
@@ -1328,7 +1305,7 @@ def main(argv=None, recipe_pre=None) -> None:
             sims_a=sims_a, sims_b=sims_b, c_puct_a=c_puct_a, c_puct_b=c_puct_b,
             block_size=args.block_size, max_pairs=args.max_pairs, sprt_p1=args.sprt_p1,
             sprt_alpha=args.sprt_alpha, sprt_beta=args.sprt_beta,
-            base_seed=args.seed, threads=args.threads, promote_winner=args.promote_winner,
+            base_seed=args.seed, threads=args.threads,
             spec_a=args.spec_a, spec_b=args.spec_b, log_games=args.log_games,
             expected_engine_config=expected_engine_config, recipe_block=recipe_block,
             partial_path=partial_path, resume=args.resume, fixed_length=args.fixed_length,

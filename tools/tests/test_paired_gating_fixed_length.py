@@ -105,10 +105,9 @@ class FixedLengthRunsToTheCap(unittest.TestCase):
         self.assertIsNone(result["sprt_first_crossing"])
         self.assertIsNone(result["sprt_decision_at_end"])
 
-    def test_no_champion_promotion_in_fixed_mode(self):
-        with mock.patch.object(pg, "_set_champion") as set_champion:
-            run(sweeping_player([]), fixed_length=True, promote_winner=True)
-            set_champion.assert_not_called()
+    def test_gating_has_no_champion_promotion(self):
+        # 2026-12-14: die automatische Champion-Uebernahme ist entfernt.
+        self.assertFalse(hasattr(pg, "_set_champion"))
 
 
 class FixedLengthAndThePartial(unittest.TestCase):
