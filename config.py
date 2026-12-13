@@ -74,7 +74,18 @@ _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" 
 # margin_booked_features.margin_booked_active (exakt "1"); Gleichlauf-Pruefung
 # margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+# S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f, Inventur docs/solver_inputs_inventory.md):
+# mit MOSAIC_NO_SOLVER_INPUTS=1 LASSEN die Encoder die 92 Werte weg, die aus dem Tiling-Loeser
+# stammen (`estimated_score` je Spieler, Indizes 89 und 141 des Bestandsvektors, plus die 90
+# Werte der Tiling-Projektion ab 794; Spiegel von features.rs::SOLVER_INPUT_VALUES). Alles
+# dahinter rutscht nach vorn, die Reihenfolge der uebrigen Werte bleibt. Breiten: 796, 844, 826,
+# 874, 798, 846, 828, 876. Die Engine erkennt ein Modell dieser Variante an der Flach-Breite
+# (features.rs::solver_free_legacy_width), nicht an diesem Knopf. Auch dieser Knopf muss VOR dem
+# Prozessstart stehen (Bindung beim Import). Exakt "1", nichts sonst.
+NO_SOLVER_INPUTS = os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1"
+SOLVER_INPUT_VALUES = 92
+_SOLVER_INPUT_DELTA = -SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0
+INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755
@@ -82,6 +93,9 @@ INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EX
                         #  floor-Normierung /7.0 -> /4.0 korrigiert (kein Dim-Effekt);
                         #  Bonuschip-Farbmaske je Fabrik ergänzt: +5*4=+20; 673 -> 664 -> 684;
                         #  wild_remaining_frac ergänzt (Wild-Anteil der verdeckten Kuppelstapel-Restplatten): 707 -> 708)
+# Breite DESSELBEN Layouts mit den Loeser-Werten (= INPUT_SIZE ohne den Knopf). Die Block-Schaltstellen
+# des Encoders (E4, Chip-Gedaechtnis, Rundenabrechnung, Abschnitte 16-18) entscheiden an dieser Breite.
+LEGACY_INPUT_SIZE = INPUT_SIZE - _SOLVER_INPUT_DELTA
 NUM_ACTIONS = 451       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
                         #  (415..450 Zell-IDs des Tilings, 415 + row6*6 + col6, S1 des Netz-Tilings,
                         #   PREREG_entity_net_tiling.md par.4i-b, 2026-12-03/07; 415 -> 451, additiv: eine ZWEITE
@@ -168,7 +182,7 @@ POINTS_DIST_SIGMA  = 0.75   # Glaettungsbreite in BIN-BREITEN (Paper-Empfehlung)
 # Der Kopf liest daraus im Graphen die verbuchte Margin m_now. Festgenagelt gegen
 # `state.players[].score` in tools/tests/test_margin_dist_head.py.
 FLAT_EGO_SCORE_INDEX = 88
-FLAT_OPP_SCORE_INDEX = 88 + 52
+FLAT_OPP_SCORE_INDEX = 88 + 52 - (1 if NO_SOLVER_INPUTS else 0)  # ohne Loeser-Werte fehlt estimated_score des Ego-Blocks
 FLAT_SCORE_SCALE = 100.0
 # Bereiche des Kopfs: ganze Punkte k = MARGIN_K_MIN..MARGIN_K_MAX, Breite 1, die
 # beiden Raender offen (sie nehmen alles jenseits auf). Rand R = 55 nach der

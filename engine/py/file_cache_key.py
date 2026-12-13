@@ -248,6 +248,28 @@ def _tiling_cell_policy_key() -> bool:
     return os.environ.get("MOSAIC_TILING_CELL_POLICY") == "1"
 
 
+def _no_solver_inputs_key() -> bool:
+    """Liest `MOSAIC_NO_SOLVER_INPUTS` fuer BEIDE Cache-Schluessel (S4-Eingangsvariante).
+
+    `PREREG_entity_net_tiling.md` par.4i-f: der Encoder laesst die 92 Loeser-Werte weg
+    (`config.SOLVER_INPUT_VALUES`), der Flachvektor ist 796 statt 888 Werte breit. Die Breite
+    steht ohnehin als `str(INPUT_SIZE)` im Schluessel; der Marker steht trotzdem da, damit der
+    Unterschied lesbar ist, und mit einer Gleichlauf-Pruefung: Knopf und `config.NO_SOLVER_INPUTS`
+    (beim Import gebunden) muessen uebereinstimmen, sonst truege der Schluessel Vektoren der
+    anderen Breite. Exakt "1", nichts sonst; aus der Umgebung gelesen, kein Parameter.
+    """
+    import os
+    active = os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1"
+    from config import NO_SOLVER_INPUTS
+    if active != NO_SOLVER_INPUTS:
+        raise RuntimeError(
+            "MOSAIC_NO_SOLVER_INPUTS=%s, aber config.NO_SOLVER_INPUTS=%s: Knopf VOR dem "
+            "Prozessstart setzen (config bindet die Breite beim Import)."
+            % ("1" if active else "aus", NO_SOLVER_INPUTS)
+        )
+    return active
+
+
 def _mask_dice_phase_value_key() -> bool:
     """Liest `MOSAIC_MASK_DICE_PHASE_VALUE` fuer BEIDE Cache-Schluessel (Klasse W).
 
@@ -721,6 +743,10 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # ANGEHAENGT, wenn gesetzt.
     if _tiling_cell_policy_key():
         material += "|tilingcellpolicy_v1"
+    # S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f): Flachvektor ohne die
+    # 92 Loeser-Werte. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
+    if _no_solver_inputs_key():
+        material += "|nosolverinputs_v1"
     # par.5d: Wertmaske der Wuerfelphase (Zusatzfeld `value_weights` im Block).
     if _mask_dice_phase_value_key():
         material += "|maskdicephasevalue_v1"

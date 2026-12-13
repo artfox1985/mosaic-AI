@@ -36,7 +36,7 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
                           reach_target_k1_active, reach_buffer_mode)
-from config import (INPUT_SIZE, NUM_ACTIONS, HIDDEN_SIZE,
+from config import (INPUT_SIZE, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, NUM_ACTIONS, HIDDEN_SIZE,
                     POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX,
                     FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K,
                     FLAT_ROUND_INDEX, FLAT_ROUND_SCALE, MARGIN_ROUND_BLOCKS)
@@ -128,6 +128,32 @@ DOME_POOL_TOP_TYPES = 4
 _FEATURES_FROM_RUST = os.environ.get("MOSAIC_FEATURES_FROM_RUST") == "1"
 
 
+# S4-Eingangsvariante (`MOSAIC_NO_SOLVER_INPUTS=1`, PREREG_entity_net_tiling.md par.4i-f):
+# Stellen der Loeser-Werte im Vektor MIT ihnen (Spiegel von
+# `features.rs::solver_value_indices` im Test): `estimated_score` je Spieler
+# (Spielerblock ab 88, Offset 1, Block 52 lang) und die 90 Werte der
+# Tiling-Projektion ab 794. Der Encoder baut den Vektor in der Bestandsbreite
+# (`_legacy_size()`: alle Block-Schaltstellen entscheiden daran) und laesst
+# diese Stellen am Ende weg. Die Loeser-Werte werden dabei GAR NICHT gerechnet.
+SOLVER_INPUT_INDICES = (89, 88 + 52 + 1) + tuple(range(LEN_WITH_SIGHT_APPENDIX, LEN_WITH_TILING_PROJECTION))
+assert len(SOLVER_INPUT_INDICES) == SOLVER_INPUT_VALUES
+
+
+def _legacy_size() -> int:
+    """Breite DESSELBEN Layouts mit den Loeser-Werten. Zur Aufrufzeit aus dem Modul-`INPUT_SIZE`
+    gerechnet (nicht gebunden), damit Tests, die `INPUT_SIZE` patchen, die Schaltstellen steuern."""
+    return INPUT_SIZE + (SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0)
+
+
+def drop_solver_values(vec):
+    """Streicht die Loeser-Werte aus einem Vektor in Bestandsbreite (Liste oder 1D-Tensor)."""
+    drop = set(SOLVER_INPUT_INDICES)
+    if isinstance(vec, torch.Tensor):
+        keep = [i for i in range(vec.shape[0]) if i not in drop]
+        return vec[keep]
+    return [x for i, x in enumerate(vec) if i not in drop]
+
+
 def _padn(lst, n):
     """Liste auf genau n Einträge bringen (0-gepolstert) — robust gegen alte Daten."""
     lst = list(lst or [])
@@ -159,13 +185,13 @@ def state_to_tensor_rust(data):
     # Angebots-Bedarfs-Blocks anhaengen -- derselbe Export, den der Zwilling ruft,
     # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
     # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
-    _v = append_supply_demand(_v, data, INPUT_SIZE)
+    _v = append_supply_demand(_v, data, _legacy_size())
     # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
     # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
-    _v = append_chip_memory(_v, data, INPUT_SIZE)
+    _v = append_chip_memory(_v, data, _legacy_size())
     # par.6c: bei INPUT_SIZE 890/938/920/968 (MOSAIC_MARGIN_NOW_BOOKED=1) die 2 Werte
     # der offenen Rundenabrechnung ganz hinten, wie features.rs fuer diese Breiten.
-    _v = append_margin_booked(_v, data, INPUT_SIZE)
+    _v = append_margin_booked(_v, data, _legacy_size())
     # SCHARFSCHALTUNG, dieselbe Schaltstelle wie im Python-Zwilling: liefert
     # das Wheel mehr Werte als `config.INPUT_SIZE` deklariert, wird auf die
     # deklarierte Breite GEKUERZT -- nie aufgefuellt. Das ist genau, was
@@ -178,8 +204,11 @@ def state_to_tensor_rust(data):
     # sonst 794er-Vektoren unter dem 755er-Schluessel ablegen -- die
     # Umkehrung des Unfalls vom 2026-09-11 (24 Bloecke 755 unter
     # 744-Schluessel) und genauso still.
-    if len(_v) > INPUT_SIZE:
-        _v = _v[:INPUT_SIZE]
+    if len(_v) > _legacy_size():
+        _v = _v[:_legacy_size()]
+    if NO_SOLVER_INPUTS:
+        # Das Wheel liefert den Bestandsvektor (inkl. Loeser-Werte); die Variante streicht sie.
+        _v = drop_solver_values(list(_v))
     return torch.tensor(_v, dtype=torch.float32)
 
 
@@ -197,7 +226,18 @@ def state_to_planes_rust(data):
 
 
 def state_to_tensor_python(data):
-    """Macht aus deinem Serializer-Dict ein flaches Zahlen-Array für PyTorch."""
+    """Flacher Merkmalsvektor (Python-Zwilling); mit `MOSAIC_NO_SOLVER_INPUTS=1`
+    ohne die Loeser-Werte (`drop_solver_values`)."""
+    full = _state_to_tensor_python_full(data)
+    return drop_solver_values(full) if NO_SOLVER_INPUTS else full
+
+
+def _state_to_tensor_python_full(data):
+    """Macht aus deinem Serializer-Dict ein flaches Zahlen-Array für PyTorch.
+
+    Baut in `_legacy_size()`; mit dem Knopf stehen an den Stellen der
+    Loeser-Werte Nullen als Platzhalter (kein Loeseraufruf), die der Wrapper
+    streicht."""
     features = []
     
     # 1. Globale Infos
@@ -279,7 +319,7 @@ def state_to_tensor_python(data):
         
         for p in [me, enemy]:
             features.append(p.get("score", 0) / 100.0)
-            features.append(p.get("estimated_score", 0) / 100.0)
+            features.append(0.0 if NO_SOLVER_INPUTS else p.get("estimated_score", 0) / 100.0)
             features.append(1.0 if p.get("marker", False) else 0.0)
 
             # Musterreihen
@@ -551,7 +591,7 @@ def state_to_tensor_python(data):
     # noch 755 (installiertes Wheel ohne Abschnitt 16), liefert der Zwilling den
     # alten Vektor und kann keine 755er-Bloecke unter einem 794er-Schluessel
     # erzeugen (Unfall vom 2026-09-11). Der Wheel-Bau setzt beides in EINEM Zug.
-    if INPUT_SIZE < LEN_WITH_SIGHT_APPENDIX:
+    if _legacy_size() < LEN_WITH_SIGHT_APPENDIX:
         return torch.tensor(features, dtype=torch.float32)
 
     # 16. Sicht-Anbau (Sicht-Arm v29-b03, PREREG_stack_top_feature.md par.13/15,
@@ -671,7 +711,7 @@ def state_to_tensor_python(data):
 
     # SCHARFSCHALTUNG Abschnitt 17, dieselbe Schaltstelle wie oben: solange
     # `config.INPUT_SIZE` unter 884 steht, endet der Vektor hier.
-    if INPUT_SIZE < LEN_WITH_TILING_PROJECTION:
+    if _legacy_size() < LEN_WITH_TILING_PROJECTION:
         return torch.tensor(features, dtype=torch.float32)
 
     # 17. Tiling-Projektion (Variante C, Arm v29-b07,
@@ -690,11 +730,11 @@ def state_to_tensor_python(data):
     # Ein fehlendes oder zu altes Wheel ist ein HARTER Fehler und KEIN stiller
     # Nullblock: ein Nullblock unter dem 884er-Cache-Schluessel waere die
     # Umkehrung des Unfalls vom 2026-09-11 und genauso unsichtbar.
-    features.extend(_tiling_projection_values(data))
+    features.extend([0.0] * TILING_PROJECTION_VALUES if NO_SOLVER_INPUTS else _tiling_projection_values(data))
 
     # SCHARFSCHALTUNG Abschnitt 18, dieselbe Schaltstelle wie oben: solange
     # `config.INPUT_SIZE` unter 888 steht, endet der Vektor hier.
-    if INPUT_SIZE < LEN_WITH_ORDERED_DESIGNS:
+    if _legacy_size() < LEN_WITH_ORDERED_DESIGNS:
         return torch.tensor(features, dtype=torch.float32)
 
     # 18. Geordnete eigene Designs (R2 / Merkmal P.16,
@@ -725,13 +765,13 @@ def state_to_tensor_python(data):
     # wie Abschnitt 17 KEIN Python-Nachbau -- die Zugfolge (Steinzahl, Reihe,
     # Ueberlauf) ist eine Spielregel und kommt aus dem Wheel
     # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
-    features = append_supply_demand(features, data, INPUT_SIZE)
+    features = append_supply_demand(features, data, _legacy_size())
     # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
     # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
-    features = append_chip_memory(features, data, INPUT_SIZE)
+    features = append_chip_memory(features, data, _legacy_size())
     # par.6c: offene Rundenabrechnung aus dem Wheel (`margin_booked_values_from_json`),
     # 2 Werte ganz hinten. Ausserhalb von 890/938/920/968 ein No-Op.
-    features = append_margin_booked(features, data, INPUT_SIZE)
+    features = append_margin_booked(features, data, _legacy_size())
 
     return torch.tensor(features, dtype=torch.float32)
 
@@ -2788,6 +2828,14 @@ for _w_booked in MARGIN_BOOKED_PY_WIDTHS:
 del _w_booked
 
 
+# S4-Variante: dieselben Blockgrenzen, jeweils um die Loeser-Werte kuerzer. Eine Breite OHNE
+# Loeser-Werte und eine MIT ihnen sind nie gegenseitig ein gueltiger Vorderschnitt.
+_SOLVER_FREE_BLOCK_BOUNDARIES = {
+    w - SOLVER_INPUT_VALUES: tuple(b - SOLVER_INPUT_VALUES for b in bs)
+    for w, bs in _FLAT_BLOCK_BOUNDARIES.items()
+}
+
+
 def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
     """Lehnt einen Vorderschnitt ab, der einen Anhang-Block anschneidet oder
     einen FALSCHEN Block liefern wuerde (Koordinator-Entscheid Ast C, 2026-12-02).
@@ -2798,7 +2846,20 @@ def _check_flat_crop_keeps_blocks(delivered: int, model_width: int) -> None:
     Abgelehnt, Beispiel: ein 918er-Netz aus 966 bekaeme Basis + 30 E4-Werte statt
     des Chip-Blocks -- still falsch, darum harter Fehler.
     """
-    if model_width <= 888 or model_width == delivered:
+    if model_width == delivered:
+        return
+    if model_width in _SOLVER_FREE_BLOCK_BOUNDARIES or delivered in _SOLVER_FREE_BLOCK_BOUNDARIES:
+        # Variante ohne Loeser-Werte: nur Schnitte INNERHALB derselben Variante.
+        sf = _SOLVER_FREE_BLOCK_BOUNDARIES.get(delivered)
+        if sf is None or model_width not in sf:
+            raise RuntimeError(
+                f"Modell verlangt {model_width} Flachwerte, geliefert werden {delivered} "
+                f"(config.INPUT_SIZE={INPUT_SIZE}, MOSAIC_NO_SOLVER_INPUTS="
+                f"{'1' if NO_SOLVER_INPUTS else 'aus'}): Breiten MIT und OHNE Loeser-Werte "
+                f"sind nie gegenseitig ein gueltiger Vorderschnitt. Knopf passend zum Modell setzen."
+            )
+        return
+    if model_width <= 888:
         return
     boundaries = _FLAT_BLOCK_BOUNDARIES.get(delivered)
     if boundaries is None or model_width not in boundaries:

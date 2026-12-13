@@ -940,6 +940,12 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _tiling_cell_policy_key
     if _tiling_cell_policy_key():
         cache_key_material += "+tilingcellpolicy_v1"
+    # S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f): Flachvektor ohne die
+    # 92 Loeser-Werte. Steht auch im BLOCK-Schluessel (`file_cache_key._no_solver_inputs_key`).
+    # Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _no_solver_inputs_key
+    if _no_solver_inputs_key():
+        cache_key_material += "+nosolverinputs_v1"
     # par.5d (Eroeffnungs-Wuerfel): Wertmaske der Wuerfelphase, Zusatzfeld
     # `value_weights`. Steht auch im BLOCK-Schluessel
     # (`file_cache_key._mask_dice_phase_value_key`). Nur ANHAENGEN, wenn gesetzt.

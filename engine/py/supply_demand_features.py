@@ -57,7 +57,9 @@ def supply_demand_key() -> bool:
     EINMAL in `chip_memory_features.expected_input_size`.
     """
     active = supply_demand_features_active()
-    from config import INPUT_SIZE
+    from config import INPUT_SIZE as _CONFIG_WIDTH, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES
+    # S4-Variante: verglichen wird die Breite DESSELBEN Layouts mit Loeser-Werten.
+    INPUT_SIZE = _CONFIG_WIDTH + (SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0)
     from chip_memory_features import expected_input_size
     expected = expected_input_size()
     if INPUT_SIZE != expected:

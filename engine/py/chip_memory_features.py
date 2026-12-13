@@ -76,7 +76,9 @@ def chip_memory_key() -> bool:
     umgekehrt): harter Fehler, kein stiller Schluessel.
     """
     active = chip_memory_features_active()
-    from config import INPUT_SIZE
+    from config import INPUT_SIZE as _CONFIG_WIDTH, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES
+    # S4-Variante: verglichen wird die Breite DESSELBEN Layouts mit Loeser-Werten.
+    INPUT_SIZE = _CONFIG_WIDTH + (SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0)
     expected = expected_input_size()
     if INPUT_SIZE != expected:
         raise RuntimeError(
