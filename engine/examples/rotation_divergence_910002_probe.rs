@@ -137,6 +137,8 @@ fn main() {
         // Runde-5-Loeser AN (PREREG_r5_net_vs_solver.md par.2) -- beides der
         // Bestand, aus demselben Grund wie die Knoepfe darueber.
         single_pass_other_val: mosaic_rust::net_mcts::SINGLE_PASS_OTHER_VAL_DEFAULT,
+        two_pass_symmetric: false,
+        two_pass_max_depth: None,
         r5_net_solver: mosaic_rust::round5::NET_SOLVER_DEFAULT,
         // Loeser-Bauform und -Budget (PREREG_r5_net_vs_solver.md par.5a): Bestand.
         // Das Budget ueber den Env-Getter, weil der Loeser es bis 2026-09-26 dort

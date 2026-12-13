@@ -1375,6 +1375,28 @@ pub struct SearchConfig {
     /// es, gilt der Env-Default), Env-Default `MOSAIC_SINGLE_PASS_OTHER_VAL`.
     /// Ersetzt die Kompilierzeit-Konstante [`MIRROR_OTHER_VAL`].
     pub single_pass_other_val: bool,
+    /// par.12b Stufe 2, Arm S (`PREREG_entity_g3_experiment_plan.md`): Spec-Feld
+    /// je Seite (`two_pass_symmetric`, OPTIONAL, 0 oder 1; fehlt es, `false` =
+    /// Bestand, bitidentisch). `true`: beide Paesse wie im Bestand, aber die
+    /// Blattwerte nullsummen-konsistent gemittelt, `mover = (V_mover + 1 -
+    /// V_other) / 2`, `other = 1 - mover`. Mittelungsstelle: im Netz-Blatt
+    /// (`make_node`/`node_from_net_outputs`) direkt hinter den Blend-Werten und
+    /// VOR `scale_leaf_value_for_round` und den Zustands-Korrekturen; beide
+    /// Folgeschritte sind je Spieler affin um 0,5 bzw. nullsummen-additiv, die
+    /// Summe 1 bleibt also erhalten (Klammerungen ausgenommen). Ohne zweiten
+    /// Pass (Einpass-Blatt, Z-d unterhalb der Tiefe) wirkungslos. Schliesst sich
+    /// mit `single_pass_other_val` 1 und `round_transition_leaf` 1 aus
+    /// (Spec-Leser). Nur Spec-Feld, kein Env-Knopf.
+    pub two_pass_symmetric: bool,
+    /// par.12b Stufe 2, Arm Z-d: Spec-Feld je Seite (`two_pass_max_depth`,
+    /// OPTIONAL, Ganzzahl >= 0; fehlt es, `None` = unbegrenzt, Bestand). Zwei
+    /// Paesse nur fuer Blaetter mit [`node_ply`]-Tiefe <= d, tiefer EIN Pass
+    /// (`1 - mover`). TIEFE in Plies = Zahl der Laeufe gleichen Akteurs auf dem
+    /// Pfad Wurzel -> Knoten (Wurzel 0, jedes Wurzelkind 1, danach +1 je
+    /// Akteurswechsel; Zwischenphasen desselben Spielers wie Kuppelwahl,
+    /// Rotation oder Zufallsknoten zaehlen nicht). Schliesst sich mit
+    /// `single_pass_other_val` 1 aus (Spec-Leser).
+    pub two_pass_max_depth: Option<u32>,
     /// Runde-5-Schalter DIESER SEITE (`PREREG_r5_net_vs_solver.md` par.2):
     /// `true` = Bestand, der Netzpfad uebergibt die Drafting-Entscheidung in
     /// Runde 5 an den Expectiminimax-Loeser (`round5::choose_action`); `false`
@@ -1725,6 +1747,13 @@ pub(crate) enum LeafBlend {
 }
 
 impl SearchConfig {
+    /// Laeuft das Blatt mit Tiefe `ply` (siehe [`SearchConfig::two_pass_max_depth`]) mit
+    /// EINEM Vorwaertspass? Bestand (`two_pass_max_depth` None): genau
+    /// `single_pass_other_val`. Mit Z-d: zusaetzlich jedes Blatt tiefer als d.
+    pub(crate) fn single_pass_at(&self, ply: u32) -> bool {
+        self.single_pass_other_val || self.two_pass_max_depth.is_some_and(|d| ply > d)
+    }
+
     /// Klasse S: welcher Blattwert-Blend gilt fuer diese Suche? `None` in
     /// [`Self::aggr_player`] (Bestand) -> [`LeafBlend::ProcessWide`].
     pub(crate) fn leaf_blend(&self) -> LeafBlend {
@@ -1817,6 +1846,8 @@ impl SearchConfig {
             round_transition_leaf_ctx: None,
             net_tiling_tiebreak: read_net_tiling_tiebreak_env(),
             single_pass_other_val: single_pass_other_val_env(),
+            two_pass_symmetric: false,
+            two_pass_max_depth: None,
             r5_net_solver: crate::round5::net_solver_enabled(),
             r5_solver_iterative: crate::round5::solver_iterative_env(),
             r5_solver_node_budget: crate::round5::node_budget(),
@@ -1915,6 +1946,9 @@ impl SearchConfig {
             "round_transition_leaf",
             "net_tiling_tiebreak",
             "single_pass_other_val",
+            // PREREG_entity_g3_experiment_plan.md par.12b Stufe 2: zweiter Pass symmetrisch / nur bis Tiefe d.
+            "two_pass_symmetric",
+            "two_pass_max_depth",
             "r5_net_solver",
             "r5_solver_iterative",
             "r5_solver_node_budget",
@@ -2323,6 +2357,31 @@ impl SearchConfig {
             }
         };
         let single_pass_other_val = spec_flag("single_pass_other_val", single_pass_other_val_env())?;
+        // par.12b Stufe 2: `two_pass_symmetric` (Arm S) und `two_pass_max_depth` (Arm Z-d).
+        // Beide OPTIONAL, ohne Feld Bestand. Sie ordnen den ZWEITEN Pass, den
+        // `single_pass_other_val` 1 abschaltet: die Kombination ist sinnlos und
+        // ein harter Fehler (auch wenn der Einpass aus der Umgebung kommt).
+        let two_pass_symmetric = spec_flag("two_pass_symmetric", false)?;
+        let two_pass_max_depth = match obj.get("two_pass_max_depth") {
+            None => None,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'two_pass_max_depth' ist keine Zahl (Ganzzahl >= 0)")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1000.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'two_pass_max_depth' muss eine Ganzzahl in 0..=1000 sein, ist {x}"
+                    ));
+                }
+                Some(x as u32)
+            }
+        };
+        if single_pass_other_val && (two_pass_symmetric || two_pass_max_depth.is_some()) {
+            return Err(format!(
+                "Spec-Datei {path}: 'two_pass_symmetric'/'two_pass_max_depth' und 'single_pass_other_val' 1 \
+                 schliessen sich aus (es gaebe keinen zweiten Pass zu mitteln oder zu begrenzen)"
+            ));
+        }
         let r5_net_solver = spec_flag("r5_net_solver", crate::round5::net_solver_enabled())?;
         // Loeser-Bauform und -Budget je Seite (`PREREG_r5_net_vs_solver.md`
         // par.5a): OPTIONAL, fehlt das Feld, gilt der Env-Default -- dieselbe
@@ -2599,6 +2658,13 @@ impl SearchConfig {
                  (das Rundenuebergangs-Blatt ist nicht skaliert)"
             ));
         }
+        if (two_pass_symmetric || two_pass_max_depth.is_some()) && round_transition_leaf == ROUND_TRANSITION_LEAF_ON {
+            return Err(format!(
+                "Spec-Datei {path}: 'two_pass_symmetric'/'two_pass_max_depth' und 'round_transition_leaf' 1 \
+                 schliessen sich aus (das Rundenuebergangs-Blatt ruft den Netzwert ueber `net_leaf_eval_with` \
+                 ohne Mittelung und ohne Tiefe)"
+            ));
+        }
         let root_noise = match obj.get("root_noise") {
             None => None,
             Some(v) => Some(
@@ -2678,6 +2744,8 @@ impl SearchConfig {
             round_transition_leaf_ctx: None,
             net_tiling_tiebreak,
             single_pass_other_val,
+            two_pass_symmetric,
+            two_pass_max_depth,
             r5_net_solver,
             r5_solver_iterative,
             r5_solver_node_budget,
@@ -4655,6 +4723,15 @@ fn split_batched_pair(
     Some((a, b))
 }
 
+/// par.12b Stufe 2, Arm S: nullsummen-konsistente Mittelung der zwei Paesse.
+/// `mover` = Wert des Ziehenden aus dem Mover-Pass, `other` = Wert des
+/// Nicht-Ziehenden aus dem geflippten Pass; Rueckgabe `(m, 1 - m)` mit
+/// `m = (mover + 1 - other) / 2`.
+pub(crate) fn symmetric_pair(mover: f64, other: f64) -> (f64, f64) {
+    let m = 0.5 * (mover + (1.0 - other));
+    (m, 1.0 - m)
+}
+
 /// Netz-Blattwert für `state`: unabhängige Pro-Spieler-Werte. Das Netz liefert
 /// einen EGO-perspektivischen Wert (die Input-Features hängen von
 /// `state.current_player` ab, siehe features.rs/state_to_tensor) — für den
@@ -4879,6 +4956,53 @@ fn make_node<R: Rng + ?Sized>(
     rng: &mut R,
     search_config: &SearchConfig,
 ) -> Node {
+    // Wurzel: Tiefe 0; jeder Knoten mit Elternknoten, dessen Tiefe der Aufrufer
+    // nicht kennt, zaehlt als Wurzelkind (Tiefe 1). Tiefere Aufrufer nehmen
+    // [`make_node_at`] mit [`child_ply`].
+    let ply = u32::from(parent.is_some());
+    make_node_at(
+        net_policy, net_value, state, parent, parent_state, action, prior, player_who_acted, rng, search_config, ply,
+    )
+}
+
+/// Tiefe (in Plies, siehe [`SearchConfig::two_pass_max_depth`]) eines Knotens,
+/// der unter `parent` mit dem Akteur `actor` angelegt wird: Zahl der Laeufe
+/// gleichen Akteurs auf dem Pfad Wurzel -> Kind. Die Wurzel selbst hat Tiefe 0
+/// und steht nie hier; ein Kind der Wurzel ist immer Tiefe 1. Der Akteur einer
+/// Kante ist `player_who_acted` ihres Zielknotens (Zufallsknoten und ihre
+/// Ausgaenge tragen den Zieher des Elternzustands und beginnen damit keinen
+/// neuen Lauf).
+fn child_ply(nodes: &[Node], parent: usize, actor: usize) -> u32 {
+    let mut runs = 1u32;
+    let mut last = actor;
+    let mut cur = parent;
+    while nodes[cur].parent.is_some() {
+        let a = nodes[cur].player_who_acted;
+        if a != last {
+            runs += 1;
+        }
+        last = a;
+        cur = nodes[cur].parent.unwrap_or(0);
+    }
+    runs
+}
+
+/// [`make_node`] mit ausdruecklicher Tiefe `ply` des neuen Knotens (nur fuer
+/// `two_pass_max_depth` relevant).
+#[allow(clippy::too_many_arguments)]
+fn make_node_at<R: Rng + ?Sized>(
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    state: GameState,
+    parent: Option<usize>,
+    parent_state: Option<&GameState>,
+    action: Option<Action>,
+    prior: f32,
+    player_who_acted: usize,
+    rng: &mut R,
+    search_config: &SearchConfig,
+    ply: u32,
+) -> Node {
     let terminal = state.phase != Phase::Drafting;
     // `points` fließt bei ACTIVE_LEAF=Net jetzt in `blended_leaf_win_prob` mit
     // ein (KataGo-Stil Score-Utility, siehe `POINTS_UTILITY_WEIGHT`-Kommentar).
@@ -4902,7 +5026,7 @@ fn make_node<R: Rng + ?Sized>(
     // E1 (`PREREG_evaluator_pretests.md` par.5a): der Knopf DIESER Seite
     // entscheidet, ob der geflippte Pass ueberhaupt laeuft. Bei `true` faellt
     // der Batch-2-Aufruf weg -- das ist der Kostengewinn des Knopfs.
-    let need_other_pass = ACTIVE_LEAF == LeafEval::Net && !search_config.single_pass_other_val;
+    let need_other_pass = ACTIVE_LEAF == LeafEval::Net && !search_config.single_pass_at(ply);
     let same_net = net_value.is_none_or(|v| std::ptr::eq(v, net_policy));
     // Task #28: `_ex`-Varianten statt `eval`/`eval_pair` -- lesen zusaetzlich
     // den optionalen `opp_points`-Kopf (leer bei jedem Netz ohne den Kopf),
@@ -5104,9 +5228,9 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
     // Passes, dieselbe Quellenwahl wie `other_p` unten (geflippter Pass nur bei
     // `single_pass_other_val = false`). Vor dem `match`, weil der
     // `ProcessWide`-Zweig `other_pass` verbraucht. Reines Auslesen.
-    let other_raw_value = match (&other_pass, search_config.single_pass_other_val) {
-        (Some((o_value, _, _)), false) => o_value.first().copied(),
-        _ => None,
+    let other_raw_value = match &other_pass {
+        Some((o_value, _, _)) => o_value.first().copied(),
+        None => None,
     };
     let (leaf_value, own_leaf_value, win_p_leaf, margin_leaf) = match ACTIVE_LEAF {
         LeafEval::Net => {
@@ -5114,9 +5238,9 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             // VOR jeder Korrektur (siehe `leaf_win_prob`). Gegner-Perspektive aus
             // dem geflippten Pass, ohne ihn (E1) 1 - Mover.
             let mover_p = leaf_win_prob(&value);
-            let other_p = match (&other_pass, search_config.single_pass_other_val) {
-                (Some((o_value, _, _)), false) => leaf_win_prob(o_value),
-                _ => 1.0 - mover_p,
+            let other_p = match &other_pass {
+                Some((o_value, _, _)) => leaf_win_prob(o_value),
+                None => 1.0 - mover_p,
             };
             let net_win_p = if state.current_player == 0 { [mover_p, other_p] } else { [other_p, mover_p] };
             // Form-Feld (par.5d): Margin-Momente je Spieler, dieselbe Quellenwahl
@@ -5124,9 +5248,9 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             // negiertem E[x]). Ohne die Ausgaenge `None`.
             let net_margin = net_margin_leaf(
                 leaf_margin_moments(&value),
-                match (&other_pass, search_config.single_pass_other_val) {
-                    (Some((o_value, _, _)), false) => Some(leaf_margin_moments(o_value)),
-                    _ => None,
+                match &other_pass {
+                    Some((o_value, _, _)) => Some(leaf_margin_moments(o_value)),
+                    None => None,
                 },
                 state.current_player,
             );
@@ -5136,23 +5260,32 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                     // E1: `other_pass` ist genau dann `None`, wenn der Aufrufer mit
                     // demselben `search_config` den geflippten Pass ausgelassen hat
                     // (`make_node`, `batched_expand_root_candidates`).
-                    let other_val = if search_config.single_pass_other_val {
-                        1.0 - mover_val
-                    } else {
+                    let has_other_pass = other_pass.is_some();
+                    let other_val = match other_pass {
+                        None => 1.0 - mover_val,
                         // `other_pass` wurde oben bereits per `eval_pair` MIT dem
                         // Mover-Pass zusammen berechnet (Paket 1) -- hier nur noch
                         // auslesen, kein zweiter Forward-Pass mehr nötig.
-                        let (o_value, o_points, o_opp_points) =
-                            other_pass.expect("need_other_pass deckt genau diesen Zweig ab");
-                        blended_leaf_win_prob(&o_value, &o_points, &o_opp_points)
+                        Some((o_value, o_points, o_opp_points)) => {
+                            blended_leaf_win_prob(&o_value, &o_points, &o_opp_points)
+                        }
                     };
                     // Perspektiven-/OOD-Audit (siehe Modul-Kommentar oben) -- nur
                     // aussagekräftig, wenn `other_val` ein ECHTER zweiter Forward-Pass
                     // ist (bei `single_pass_other_val=true` wäre die Divergenz trivial 0,
                     // per Konstruktion, keine echte Information).
-                    if !search_config.single_pass_other_val {
+                    if has_other_pass {
                         record_perspective_divergence(state.round_number, mover_val, other_val);
                     }
+                    // par.12b Stufe 2, Arm S: nullsummen-konsistente Mittelung der beiden
+                    // Paesse, direkt hinter dem Blend und VOR Rundenskala und
+                    // Zustands-Korrekturen (beide erhalten die Summe 1). Die Divergenz
+                    // oben wird auf den ROHEN Werten gezaehlt.
+                    let (mover_val, other_val) = if search_config.two_pass_symmetric && has_other_pass {
+                        symmetric_pair(mover_val, other_val)
+                    } else {
+                        (mover_val, other_val)
+                    };
                     let today_value =
                         if state.current_player == 0 { [mover_val, other_val] } else { [other_val, mover_val] };
                     (today_value, None)
@@ -5163,19 +5296,24 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                     // der zweite Akkumulator sehen.
                     let (cal_a, cal_b) = (value_cal_a(), value_cal_b());
                     let mover_own = blended_leaf_win_prob_with(&value, &points, &opp_points, 0.0, 0.0, cal_a, cal_b);
-                    let (other_own, other_heads) = if search_config.single_pass_other_val {
-                        (1.0 - mover_own, None)
-                    } else {
-                        let (o_value, o_points, o_opp_points) =
-                            other_pass.expect("need_other_pass deckt genau diesen Zweig ab");
-                        (
+                    let has_other_pass = other_pass.is_some();
+                    let (other_own, other_heads) = match other_pass {
+                        None => (1.0 - mover_own, None),
+                        Some((o_value, o_points, o_opp_points)) => (
                             blended_leaf_win_prob_with(&o_value, &o_points, &o_opp_points, 0.0, 0.0, cal_a, cal_b),
                             Some((o_points.first().copied(), o_opp_points.first().copied())),
-                        )
+                        ),
                     };
-                    if !search_config.single_pass_other_val {
+                    if has_other_pass {
                         record_perspective_divergence(state.round_number, mover_own, other_own);
                     }
+                    // par.12b Stufe 2, Arm S: wie im ProcessWide-Zweig (die Koepfe des
+                    // geflippten Passes bleiben unberuehrt).
+                    let (mover_own, other_own) = if search_config.two_pass_symmetric && has_other_pass {
+                        symmetric_pair(mover_own, other_own)
+                    } else {
+                        (mover_own, other_own)
+                    };
                     let own = if state.current_player == 0 { [mover_own, other_own] } else { [other_own, mover_own] };
                     // Die Koepfe AUS SICHT DES STOERERS: zieht er am Blatt selbst,
                     // die des Mover-Passes; sonst die des geflippten Passes, und
@@ -7009,7 +7147,8 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
     let mover = root_state.current_player;
     // E1: dieselbe Bedingung wie in `make_node` -- `node_from_net_outputs`
     // erwartet `other_pass` genau dann, wenn der Knopf aus ist.
-    let need_other_pass = ACTIVE_LEAF == LeafEval::Net && !search_config.single_pass_other_val;
+    // Wurzelkinder haben Tiefe 1 (`two_pass_max_depth`).
+    let need_other_pass = ACTIVE_LEAF == LeafEval::Net && !search_config.single_pass_at(1);
 
     struct Pending {
         ci: usize,
@@ -7212,9 +7351,10 @@ fn descend_and_backprop<R: Rng + ?Sized>(
         if apply_tree_action(&mut g, &act, search_config) {
             let mut child_state = g.state;
             child_state.log.clear();
-            let child = make_node(
+            let ply = child_ply(nodes, nid, mover);
+            let child = make_node_at(
                 net_policy, net_value, child_state, Some(nid), Some(&nodes[nid].state), Some(act), prior, mover, rng,
-                search_config,
+                search_config, ply,
             );
             let cid = nodes.len();
             nodes.push(child);
@@ -7468,8 +7608,10 @@ fn dice_chance_step<R: Rng + ?Sized>(
     }
     let mut child_state = g.state;
     child_state.log.clear();
-    let mut child = make_node(
+    let ply = child_ply(nodes, cid, player);
+    let mut child = make_node_at(
         net_policy, net_value, child_state, Some(cid), Some(&nodes[cid].state), None, 0.0, player, rng, search_config,
+        ply,
     );
     child.dice = DiceNodeKind::Outcome(roll);
     let oid = nodes.len();
@@ -7645,9 +7787,10 @@ fn push_stack_outcome<R: Rng + ?Sized>(
     search_config: &SearchConfig,
 ) -> usize {
     let mover = nodes[cid].state.current_player;
-    let mut child = make_node(
+    let ply = child_ply(nodes, cid, mover);
+    let mut child = make_node_at(
         net_policy, net_value, child_state, Some(cid), Some(&nodes[cid].state), Some(act), 0.0, mover, rng,
-        search_config,
+        search_config, ply,
     );
     child.dice = kind;
     let oid = nodes.len();
@@ -8609,7 +8752,8 @@ fn build_net_tree_for<R: Rng + ?Sized>(
                     let mut child_state = g.state;
                     child_state.log.clear();
                     let terminal = child_state.phase != Phase::Drafting;
-                    let child = make_node(
+                    let ply = child_ply(&nodes, nid, mover);
+                    let child = make_node_at(
                         net_policy,
                         net_value,
                         child_state,
@@ -8620,6 +8764,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
                         mover,
                         rng,
                         search_config,
+                        ply,
                     );
                     let cid = nodes.len();
                     nodes.push(child);
@@ -13291,6 +13436,8 @@ mod tests {
             net_tiling_tiebreak: crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
             // E1 aus = zwei Vorwaertspaesse, Bestand.
             single_pass_other_val: SINGLE_PASS_OTHER_VAL_DEFAULT,
+            two_pass_symmetric: false,
+            two_pass_max_depth: None,
             // DRITTE AUSNAHME von "nichts ist an": der Bestand des
             // Runde-5-Schalters ist der Loeser (an), `false` waere hier eine
             // Verhaltensaenderung.
@@ -14077,6 +14224,152 @@ mod tests {
             checked += 1;
         }
         assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked}) -- Testaufbau pruefen");
+    }
+
+    /// par.12b Stufe 2, Arm S: `symmetric_pair` ist die nullsummen-konsistente
+    /// Mittelung, und `make_node` mit `two_pass_symmetric` rechnet weiter genau
+    /// EINEN geflippten Pass (Kosten wie Z), liefert aber Summe exakt 1 und den
+    /// Mover-Wert `(V_mover + 1 - V_other) / 2` der Bestandswerte.
+    #[test]
+    fn two_pass_symmetric_leaf_is_zero_sum_average_of_both_passes() {
+        let (m, o) = symmetric_pair(0.70, 0.40);
+        assert!((m - 0.65).abs() < 1e-15 && (m + o - 1.0).abs() < 1e-15, "{m} {o}");
+        let net = load_test_net();
+        let mut rng = StdRng::seed_from_u64(20261213);
+        let off = search_config_off();
+        let sym = SearchConfig { two_pass_symmetric: true, ..search_config_off() };
+        let mut checked = 0usize;
+        for gi in 0..8u64 {
+            let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
+            let cp = state.current_player;
+            take_other_pass_calls();
+            let n_off = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &off);
+            assert_eq!(take_other_pass_calls(), 1);
+            let n_sym = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &sym);
+            assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: S rechnet wie Z genau einen zweiten Pass");
+            let lv = n_sym.leaf_value;
+            assert!((lv[0] + lv[1] - 1.0).abs() < 1e-12, "Spiel {gi}: Summe != 1: {lv:?}");
+            let v = n_off.leaf_value;
+            let expect_mover = 0.5 * (v[cp] + 1.0 - v[1 - cp]);
+            assert!((lv[cp] - expect_mover).abs() < 1e-9, "Spiel {gi}: {lv:?} gegen {expect_mover}");
+            checked += 1;
+        }
+        assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked})");
+    }
+
+    /// par.12b Stufe 2, Arm Z-d: `child_ply` zaehlt Laeufe gleichen Akteurs, und
+    /// `make_node_at` rechnet den zweiten Pass genau bis Tiefe d. d = 0 verhaelt
+    /// sich unterhalb der Wurzel wie Einpass (gleicher Blattwert, kein Pass), d
+    /// sehr gross wie Z (bitgleich zum Bestand).
+    #[test]
+    fn two_pass_max_depth_limits_second_pass_by_ply() {
+        let net = load_test_net();
+        let mut rng = StdRng::seed_from_u64(20261214);
+        let off = search_config_off();
+        let on = SearchConfig { single_pass_other_val: true, ..search_config_off() };
+        let d = |n: u32| SearchConfig { two_pass_max_depth: Some(n), ..search_config_off() };
+        let mut checked = 0usize;
+        for gi in 0..8u64 {
+            let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
+            let cp = state.current_player;
+            let mk = |cfg: &SearchConfig, ply: u32| {
+                take_other_pass_calls();
+                let n = make_node_at(
+                    &net, None, state.clone(), Some(0), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), cfg, ply,
+                );
+                (n.leaf_value, take_other_pass_calls())
+            };
+            let (v_two, c_two) = mk(&off, 3);
+            let (v_one, c_one) = mk(&on, 3);
+            assert_eq!((c_two, c_one), (1, 0));
+            for ply in 1..=4u32 {
+                // d = 0: ab Tiefe 1 Einpass.
+                assert_eq!(mk(&d(0), ply), (v_one, 0), "Spiel {gi}: d=0 Tiefe {ply}");
+                // d = 2: Tiefe 1 und 2 zwei Paesse, tiefer Einpass.
+                let want = if ply <= 2 { (v_two, 1) } else { (v_one, 0) };
+                assert_eq!(mk(&d(2), ply), want, "Spiel {gi}: d=2 Tiefe {ply}");
+                // d gross: wie Z.
+                assert_eq!(mk(&d(1000), ply), (v_two, 1), "Spiel {gi}: d=1000 Tiefe {ply}");
+            }
+            checked += 1;
+        }
+        assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked})");
+    }
+
+    /// par.12b Stufe 2: im ganzen Baum ist `two_pass_max_depth` sehr gross
+    /// bitgleich zum Bestand (gleiche Besuche je Knoten), `Some(0)` rechnet nur
+    /// an der Wurzel einen zweiten Pass, und `child_ply` zaehlt Akteurslaeufe.
+    #[test]
+    fn two_pass_max_depth_tree_matches_stock_and_depth_zero_is_root_only() {
+        let net = load_test_net();
+        let mut rng = StdRng::seed_from_u64(20261215);
+        let off = search_config_off();
+        let huge = SearchConfig { two_pass_max_depth: Some(1000), ..search_config_off() };
+        let zero = SearchConfig { two_pass_max_depth: Some(0), ..search_config_off() };
+        let mut checked = 0usize;
+        for gi in 0..6u64 {
+            let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
+            let visits = |nodes: &[Node]| nodes.iter().map(|n| n.visits).collect::<Vec<_>>();
+            let a = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &off);
+            let b = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &huge);
+            assert_eq!(visits(&a), visits(&b), "Spiel {gi}: d gross muss den Bestand ergeben");
+            take_other_pass_calls();
+            let z = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut StdRng::seed_from_u64(100 + gi), None, true, &zero);
+            assert!(z.len() > 1);
+            assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: d=0 nur die Wurzel hat einen zweiten Pass");
+            // child_ply auf dem Baum von `a`: Wurzelkinder 1, Wechsel des Akteurs zaehlt.
+            for i in 1..a.len() {
+                let p = a[i].parent.unwrap();
+                let ply = child_ply(&a, p, a[i].player_who_acted);
+                if p == 0 {
+                    assert_eq!(ply, 1);
+                } else {
+                    let pp = child_ply(&a, a[p].parent.unwrap(), a[p].player_who_acted);
+                    assert_eq!(ply, pp + u32::from(a[i].player_who_acted != a[p].player_who_acted));
+                }
+            }
+            checked += 1;
+        }
+        assert!(checked >= 3, "zu wenige auswertbare Stichproben ({checked})");
+    }
+
+    /// par.12b Stufe 2: Spec-Felder `two_pass_symmetric` / `two_pass_max_depth`
+    /// sind optional (ohne sie Bestand), werden geprueft, und die Kombination
+    /// mit `single_pass_other_val` 1 ist ein harter Fehler.
+    #[test]
+    fn search_config_spec_two_pass_fields_are_optional_validated_and_exclusive() {
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_twopass_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let load = |tag: &str, extra: &str| {
+            let p = write(tag, extra);
+            let r = SearchConfig::from_spec_file(p.to_str().unwrap());
+            std::fs::remove_file(&p).ok();
+            r
+        };
+        let base = load("missing", "").expect("ohne Felder Bestand");
+        assert!(!base.two_pass_symmetric);
+        assert_eq!(base.two_pass_max_depth, None);
+        let s = load("s", r#", "two_pass_symmetric": 1, "single_pass_other_val": 0"#).expect("S gueltig");
+        assert!(s.two_pass_symmetric && s.two_pass_max_depth.is_none());
+        let zd = load("zd", r#", "two_pass_max_depth": 2, "single_pass_other_val": 0"#).expect("Z-d gueltig");
+        assert_eq!(zd.two_pass_max_depth, Some(2));
+        assert!(!zd.two_pass_symmetric);
+        assert_eq!(SearchConfig { two_pass_max_depth: None, ..zd }, SearchConfig { single_pass_other_val: false, ..base.clone() });
+        for (tag, extra) in [
+            ("s_e1", r#", "two_pass_symmetric": 1, "single_pass_other_val": 1"#),
+            ("d_e1", r#", "two_pass_max_depth": 2, "single_pass_other_val": 1"#),
+            ("neg", r#", "two_pass_max_depth": -1"#),
+            ("frac", r#", "two_pass_max_depth": 1.5"#),
+            ("text", r#", "two_pass_max_depth": "x""#),
+            ("s_zwei", r#", "two_pass_symmetric": 2"#),
+        ] {
+            let msg = load(tag, extra).expect_err("muss hart abgewiesen werden");
+            assert!(msg.contains("two_pass_"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
     }
 
     /// Review-Befund #8 (`PREREG_moon_stack_order.md` par.13): die
