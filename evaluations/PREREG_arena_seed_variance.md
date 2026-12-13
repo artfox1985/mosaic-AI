@@ -93,6 +93,16 @@ ARMUNTERSCHIED zwischen Seeds schwankt (tau^2); wie weit zwei Netze AUS DEMSELBE
 auseinanderliegen, ist nirgends direkt gemessen. Diese Zahl entscheidet, ob die Auswahl des besten Seeds ein Hebel
 ist und wie viele Seeds eine Zelle braucht.
 
+- **Vorgaenger (Nutzer-Hinweis 2026-12-14, nachgelesen): Seeds wurden bisher nur UEBER EINE GEMEINSAME REFERENZ
+  verglichen, nie direkt.**
+  - g1: der Erzeuger von g2 wurde zwischen zwei Seeds nach "Margin B-A je Seed" gegen g1-b54 gewaehlt: g1-b58
+    +2,18 [-1,60; +5,95] (45 Paare), g1-b57 -0,37 [-4,43; +3,70] (60 Paare), SPRT-Abbruch, die Intervalle
+    ueberlappen (`PREREG_entity_search_generations.md`, ERGEBNIS 2026-12-02).
+  - g2: g2-b87s1 bis s3 je gegen den eigenen g2-b28sN +0,13 / +2,55 / +2,17; die Wahl des g3-Erzeugers hat das
+    ausdruecklich NICHT als Seed-Vergleich gelesen und beide Seeds je zur Haelfte genommen
+    (`PREREG_entity_g3_window.md` par.11 E, Entscheid 2026-12-10).
+  - Die indirekte Lesung traegt zwei Arena-Fehler und eine Referenz, die je Seed eine andere ist (g2-b28sN);
+    das direkte Duell hat einen Fehler und keine Referenz.
 - **Paar:** A = g2-b87s1, B = g2-b87s2 (zuletzt bestaetigte Blockform, `PREREG_entity_round_result_heads.md` par.12;
   drei Seeds vorhanden). Modelle `models/alphazero_g2-b87sN_leafeu.onnx`, Specs `models/g2-b87sN.spec.json` (beide
   inhaltlich gleich, geprueft per diff).

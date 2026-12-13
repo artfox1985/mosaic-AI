@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, etwa so teuer wie die Arena (par.6b); K9 Entscheidungs-Schieflage durchgefallen, Richtung an W1/W3 verkehrt (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Grosser Abstand (0,01 bis 0,02): der Brier gibt die Richtung (par.8.3, par.8.5). Abstand 0,001 bis 0,002: keine Kennzahl sagt das Spiel voraus, auch K8a, K8c, K9 nicht; die gepaarte Arena entscheidet (par.9). Abgeschlossen 2026-12-14, W2 entfaellt. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -1319,3 +1319,34 @@ Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als 
   ueberholt (par.7c, Klarstellung); die Stauchung mit gefitteten Faktoren ist als Weg offen, entschieden oder
   gebaut ist dazu nichts. g2-b69 / g2-b70 (ohne Huelle) bleiben reine Messseiten, weil sie nicht in der
   Spiel-Bauform suchen.
+
+## par.9 Abschluss (2026-12-14, Nutzer: *"schliess die Wert-Kennzahl-Prereg ab"*)
+
+**Antwort auf die Frage der Prereg:**
+
+1. **Grosser Brier-Abstand (rund 0,01 bis 0,02 in R2-R5):** der Brier-Wert gibt die Richtung des Spiels richtig an
+   (W1 -16,71 Punkte je Partie, par.8.3; W3 entschieden, Seeds einig, par.8.5). Die Umrechnung ist nicht konstant (12 bis 13
+   Margin-Punkte je 0,01 Brier bei W1, 16 und 21 bei W3); als Planungsgroesse taugt nur "gut 10 bis 20 Punkte je
+   0,01 Brier bei Abstaenden ab rund 0,006" (par.8.5). Der vorhandene Abbruch der Arena entscheidet W1 schon nach 40 von 400 Partien je Seed (par.6d).
+2. **Kleiner Abstand (0,001 bis 0,002, die Groesse der Arm-Unterschiede):** keine gepruefte Offline-Kennzahl sagt die
+   Margin eines Paars voraus. Geprueft: Brier und zehn verwandte Ausgangs-Kennzahlen (Sichtung par.7), K8a
+   Zugabweichung (empfindlich, ohne Richtung, trennt die W4-Seeds nicht, par.6 und par.8.4), K8b Ausgang an den
+   Abweichungen (kein billiger Vorabtest, etwa so teuer wie die Arena, par.6b), K8c Regret gegen Tessa
+   (durchgefallen, par.6c), K9 Entscheidungs-Schieflage (durchgefallen, Richtung an W1/W3 verkehrt, par.6b).
+   Ueber Arm-Unterschiede dieser Groesse entscheidet die gepaarte Arena; der vorhandene Abbruch spart dort nichts
+   (par.6d).
+3. **K8a** bleibt Zusatzgroesse ohne Torfunktion: an W4 zeigt sie in beiden Seeds denselben Ausschlag, die Arena
+   einmal -5,40 und einmal +0,47 (par.8.4).
+4. **Ueberkonfidenz des Blattwerts** kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 +3,42, w8 +2,43,
+   par.8.6, par.8.7); Kalibrierung und Stauchung leben seit 2026-12-08 in `PREREG_entity_leaf_value_calibration.md`.
+
+**Was mit dem Abschluss entfaellt oder weiterwandert:**
+
+- **W2** wird nicht mehr gespielt (nach par.7 nur noch eine zweite Bestaetigung der Richtung).
+- **Kriterium "robust" (par.7d):** die Zahlen fuer "nahe 1" und "kein Einbruch" sind nicht festgelegt; das
+  Kriterium bleibt Lese-Linie, kein Tor. Wer es als Tor will, legt die Schwellen in der Prereg fest, die es benutzt.
+- **Stauchung mit gefitteten Faktoren (par.8.7, w9 abgebrochen par.7e):** offen als Weg, Ort ist
+  `PREREG_entity_leaf_value_calibration.md`.
+- **Streuung zwischen Seeds:** `PREREG_arena_seed_variance.md` (par.5 Seed-Duell g2-b87s1 gegen s2, registriert).
+- **Werkzeuge bleiben im Baum:** `value_tower_move_divergence.py` (K8a), `value_tower_move_outcome.py` mit Einstieg
+  `net_playouts_from_state_json` (K8b), `value_decision_skew.py` (K9).
