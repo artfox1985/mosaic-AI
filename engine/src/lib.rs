@@ -1732,6 +1732,44 @@ fn net_search_root_report_states_json_batch(
     Ok(out)
 }
 
+/// par.12b Stufe 1 (`PREREG_entity_g3_experiment_plan.md`): Blattwerte der Wurzel und aller Kinder je Drafting-Zustand
+/// in beiden Pass-Modi, ohne Suche (`net_mcts::leaf_children_report`). Rein additiv. Rueckgabe je Zustand ein
+/// JSON-String oder `{"error": ...}`; `seed` je Zustand = `seeds[i]` (nur fuer den RNG-Parameter von `make_node`).
+#[pyfunction]
+#[pyo3(signature = (states_json, model_path, seeds, spec=None, threads=0))]
+fn net_leaf_children_states_json_batch(
+    states_json: Vec<String>,
+    model_path: String,
+    seeds: Vec<u64>,
+    spec: Option<String>,
+    threads: usize,
+) -> PyResult<Vec<String>> {
+    use pyo3::exceptions::PyValueError;
+    if seeds.len() != states_json.len() {
+        return Err(PyValueError::new_err("seeds und states_json sind verschieden lang"));
+    }
+    let net = crate::net::Net::load_auto(&model_path)
+        .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
+    let search_config = resolve_search_config(spec)?;
+    let one = |sj: &String, seed: &u64| -> String {
+        match crate::net_mcts::leaf_children_report(&net, &search_config, sj, *seed) {
+            Ok(v) => v.to_string(),
+            Err(e) => json!({ "error": e }).to_string(),
+        }
+    };
+    use rayon::prelude::*;
+    let out: Vec<String> = if threads == 0 {
+        states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect()
+    } else {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| PyValueError::new_err(format!("rayon-Pool: {e}")))?;
+        pool.install(|| states_json.par_iter().zip(seeds.par_iter()).map(|(s, d)| one(s, d)).collect())
+    };
+    Ok(out)
+}
+
 /// Ein Zustand von [`net_search_root_report_states_json_batch`]; eigene Funktion, damit der Test sie ohne
 /// Python-Laufzeit aufrufen kann.
 pub(crate) fn root_report_one(
@@ -3098,6 +3136,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(entity_native_eval_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_root_report_states_json_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(net_leaf_children_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(start_placement_choice_state_json, m)?)?;

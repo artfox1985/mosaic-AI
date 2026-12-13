@@ -9487,6 +9487,106 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
     Ok(RootReport { chosen, children, root_q: nodes[0].value / rv, root_win_p: nodes[0].win_p_sum / rv })
 }
 
+// ── par.12b Stufe 1 (PREREG_entity_g3_experiment_plan.md): Blattwerte ohne Suche ──────────────
+
+/// Blattwert eines Zustands, GENAU wie ihn die Suche beim Anlegen eines Knotens liest: [`make_node`] selbst
+/// (Netz, Blend, Rundenskala `leaf_value_round_scale`, Zustands-Korrekturen der Spec), nicht ein Nachbau.
+/// `leaf_value` ist nach Spielerindex geordnet (`[Spieler 0, Spieler 1]`); `raw_value`/`other_raw_value` sind die
+/// rohen `value`-Ausgaenge des Mover- und (nur bei zwei Paessen) des geflippten Passes.
+fn leaf_node_readout(
+    net: &Net,
+    cfg: &SearchConfig,
+    state: GameState,
+    parent_state: Option<&GameState>,
+    rng: &mut rand::rngs::StdRng,
+) -> (Node, Value) {
+    let cp = state.current_player;
+    let node = make_node(net, None, state, None, parent_state, None, 0.0, 1 - cp, rng, cfg);
+    let js = json!({
+        "leaf_value": [node.leaf_value[0], node.leaf_value[1]],
+        "raw_value": node.raw_value, "other_raw_value": node.other_raw_value,
+    });
+    (node, js)
+}
+
+/// Spielgroessen eines Zustands fuer M3, aus Sicht des am Zug stehenden (`current_player`).
+fn leaf_state_features(state: &GameState) -> Value {
+    let cp = state.current_player;
+    let tiles_left: usize = state.factories.iter().map(|f| f.sun_tiles.len() + f.moon_stacks.iter().map(Vec::len).sum::<usize>()).sum::<usize>()
+        + state.large_factory.sun_tiles.len()
+        + state.large_factory.moon_pool.len();
+    let side = |p: &crate::board::PlayerBoard| {
+        json!({
+            "score": p.score, "floor_tiles": p.broken_tiles.len(), "holds_marker": p.holds_first_player_marker,
+            "lines_nonempty": p.pattern_lines.iter().filter(|l| !l.is_empty()).count(),
+            "lines_complete": p.pattern_lines.iter().filter(|l| l.is_complete()).count(),
+        })
+    };
+    let sub = if state.pending_dome_choice.is_some() {
+        "dome_rotation"
+    } else if !state.pending_stack_draw.is_empty() {
+        "stack_draw"
+    } else if state.pending_moon_order.is_some() {
+        "moon_order"
+    } else if state.pending_return_order.is_some() {
+        "return_order"
+    } else {
+        "none"
+    };
+    json!({
+        "cp": cp, "round": state.round_number, "phase": format!("{:?}", state.phase), "sub": sub,
+        "marker_available": state.large_factory.has_first_player_marker, "tiles_left": tiles_left,
+        "mover": side(&state.players[cp]), "other": side(&state.players[1 - cp]),
+    })
+}
+
+/// par.12b Stufe 1: je Drafting-Wurzel der Blattwert der Wurzel und aller Kinder (Zustand nach jeder legalen
+/// Aktion, wie `apply_tree_action` der Suche sie anlegt), je in BEIDEN Pass-Modi (`single_pass_other_val` 0 und 1)
+/// bei sonst gleicher Spec. Kein Suchlauf, keine Besuche. Kinder mit Zwischenphase (Kuppelrotation, Stapelzug,
+/// Mond-/Rueckgabe-Reihenfolge) behalten `current_player`; der Wert bleibt nach Spielerindex geordnet, der
+/// Verbraucher liest die Seite des Wurzelziehenden. `chance_edge` markiert Kanten, die die Suche als Zufallsknoten
+/// ohne eigenen Netzaufruf fuehrt (Stapel-Ziehen/-Aufhoeren, Sammelkante Platte).
+pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &str, seed: u64) -> Result<Value, String> {
+    let parsed: Value = serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
+    let state = crate::serialize::json_to_state_exact(&parsed)?;
+    if state.phase != Phase::Drafting || state.players.iter().any(|p| p.start_tile_pending) {
+        return Err("kein Drafting-Entscheid".to_string());
+    }
+    let mut cfg_two = *base;
+    cfg_two.single_pass_other_val = false;
+    let mut cfg_one = *base;
+    cfg_one.single_pass_other_val = true;
+    let actions = drafting_actions(&state);
+    use rand::SeedableRng as _;
+    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
+    let (root_two, root_two_js) = leaf_node_readout(net, &cfg_two, state.clone(), None, &mut rng);
+    let (_root_one, root_one_js) = leaf_node_readout(net, &cfg_one, state.clone(), None, &mut rng);
+    let mut kids = Vec::with_capacity(actions.len());
+    for act in &actions {
+        let chance = is_dice_chance_edge(std::slice::from_ref(&root_two), 0, act)
+            || is_stack_chance_edge(std::slice::from_ref(&root_two), 0, act, &cfg_two);
+        let mut g = Game { state: state.clone() };
+        if !apply_tree_action(&mut g, act, &cfg_two) {
+            kids.push(json!({"action_id": crate::self_play::action_to_id_direct(&state, act), "ok": false}));
+            continue;
+        }
+        let mut child = g.state;
+        child.log.clear();
+        let feats = leaf_state_features(&child);
+        let (_n2, two) = leaf_node_readout(net, &cfg_two, child.clone(), Some(&state), &mut rng);
+        let (_n1, one) = leaf_node_readout(net, &cfg_one, child, Some(&state), &mut rng);
+        kids.push(json!({
+            "action_id": crate::self_play::action_to_id_direct(&state, act),
+            "kind": format!("{:?}", act).split('(').next().unwrap_or("").to_string(),
+            "chance_edge": chance, "ok": true, "two": two, "one": one, "feat": feats,
+        }));
+    }
+    Ok(json!({
+        "round": state.round_number, "mover": state.current_player, "n_actions": actions.len(),
+        "two": root_two_js, "one": root_one_js, "feat": leaf_state_features(&state), "children": kids,
+    }))
+}
+
 // ── Tree Reuse (PREREG_tree_reuse.md par.2, ENTWURF 2026-10-05) ─────────────
 //
 // STAND: ENTWURF, NICHT KOMPILIERT, NICHT GEMESSEN. Geschrieben waehrend einer
@@ -16431,6 +16531,34 @@ mod tests {
         }
         assert!(n_checked >= 20, "zu wenige Zustaende geprueft: {n_checked}");
         eprintln!("root_report_chosen_equals_arena_choice: {n_checked} Zustand/Modus-Paare gleich");
+    }
+
+    /// par.12b Stufe 1: der Blattwert-Einstieg liefert je Wurzel alle Kinder, beide Modi teilen den Mover-Pass
+    /// (gleicher `raw_value`), nur der Zwei-Pass-Modus hat einen geflippten Rohwert, und im Einpass-Modus ist die
+    /// Summe der Blattwerte bei `from_env` (ohne Zustands-Korrekturen) 1.
+    #[test]
+    fn leaf_children_report_modes_share_mover_pass() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
+        let net = Net::load_auto(path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- Fixture fehlt, nie leer gruen"));
+        let mut rng = StdRng::seed_from_u64(20261214);
+        let cfg = SearchConfig::from_env();
+        let mut n_checked = 0usize;
+        for t in 0..20u64 {
+            let Some(state) = random_drafting_state(t, 2 + (t % 7) as u32, &mut rng) else { continue };
+            let n_actions = drafting_actions(&state).len();
+            let sj = crate::serialize::state_to_json_exact(&state, true).to_string();
+            let rep = leaf_children_report(&net, &cfg, &sj, 7 + t).expect("Blattbericht");
+            assert_eq!(rep["children"].as_array().unwrap().len(), n_actions);
+            assert_eq!(rep["two"]["raw_value"], rep["one"]["raw_value"], "Mover-Pass t={t}");
+            assert!(rep["two"]["other_raw_value"].is_number() || rep["two"]["other_raw_value"].is_null());
+            assert!(rep["one"]["other_raw_value"].is_null(), "Einpass hat keinen geflippten Rohwert");
+            for c in rep["children"].as_array().unwrap().iter().filter(|c| c["ok"] == true) {
+                assert_eq!(c["two"]["raw_value"].is_number(), c["one"]["raw_value"].is_number());
+            }
+            n_checked += 1;
+        }
+        assert!(n_checked >= 10, "zu wenige Zustaende: {n_checked}");
     }
 
     /// K7 (`PREREG_entity_search_generations.md` par.6): ein mit `export_onnx`
