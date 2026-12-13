@@ -41,8 +41,10 @@ gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E 
 **g3-b05** und **g3-b07** FERTIG (beide Seeds; 2026-12-13 geholt, mit den Tor-Arenen 100 Dateien sha256-gleich),
 Paritaet aller vier bestanden, Manifeste: 26k, Cache `.cache_g3_26k_chip1.h5`, Chip 1, b05 wd 1e-4, b07 mu 0,3.
 Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger** FERTIG: alle vier per SPRT H1 fuer g3-b01
-(`PREREG_entity_g3_experiment_plan.md` par.11; Quoten am Stopp verzerrt). Offen drueben: **Plan S Seed 2**
-(`tools/chains/entity_g3_plan_s_remote.md`), Start auf Wort des Nutzers.
+(`PREREG_entity_g3_experiment_plan.md` par.11: Tor BESTANDEN; nur die Quoten am Stopp sind als Schaetzer verzerrt).
+Offen drueben, je auf Wort des Nutzers: **Plan S Seed 2** (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und
+**g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`, GPU, baut den 52k-Chip-Cache; Transfer
+`data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; Blockbau nicht neben Plan S).
 **Hauptmaschine GPU: g3-b04** (52k, Faktor C) laeuft seit 2026-12-13 08:09, s1 dann s2 mit `-NoMerge`, Nutzer: *"Ja, b04 starten"*.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG

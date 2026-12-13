@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert b01, b02, b03, b05, b07 (b04 laeuft), Plan S Seed 1 gespielt, Auswertung nach par.6 erst mit Seed 2; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 schlaegt Tessa und den Erzeuger in beiden Seeds per SPRT-Fruehstopp; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert b01, b02, b03, b05, b07 (b04 laeuft), Plan S Seed 1 gespielt, Auswertung nach par.6 erst mit Seed 2; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -654,8 +654,9 @@ und Plattenpunkt-Auswertung, von der Freigabe sha256-gleich geholt (2026-12-13).
 | G1 | g2-b90s1, Seed 20261331 | 40 | 55 / 80 | 62,86 / 56,46 | 0,0015 | H1 (g3-b01s1) |
 | G2 | g2-b90s2, Seed 20261332 | 60 | 75 / 120 | 63,00 / 57,70 | 0,0081 | H1 (g3-b01s2) |
 
-Lesart: alle vier Tore nehmen H1 (Siegquote >= 0,65) an. Die Quoten am Stoppunkt sind durch den Fruehstopp nach
-oben verzerrt (Stopp beim Ueberqueren der Schranke) und sind keine Punktschaetzer der Staerke. Vergleich ohne
+Verdikt: **alle vier Tore BESTANDEN.** Die SPRT-Entscheidung ist als Tor gueltig (Fehlerraten alpha = beta = 0,05
+gelten beim Fruehstopp, dafuer ist der Test gebaut; Nutzer 2026-12-13: *"sie taugen als tor"*). Nur die Quoten am
+Stoppunkt sind als Punktschaetzer der Staerke nach oben verzerrt (Stopp beim Ueberqueren der Schranke). Vergleich ohne
 Fruehstopp: g2-b87s1 / s2 gegen Tessa auf denselben Seeds 232 / 400 und 206 / 400 (Punkte 59,84 / 56,08 und
 59,21 / 58,37; `paired_g2-b87sN_vs_tessa_live_s<seed>_fixed200.json`). Dieser Paragraph ist kein Promotions-Beleg;
 eine Promotion laeuft ueber `/mosaic-champion-promotion` und den Nutzer.
