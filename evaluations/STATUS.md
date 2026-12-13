@@ -16,12 +16,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### LAEUFT
 
-- **Hauptmaschine GPU: Plan T Zelle g3-b04** (52k, Faktor C mu 0,3, kein Chip, kein wd), Terminal-Tab des Nutzers,
-  Befehl `pwsh -NoProfile -File tools/chains/entity_g3_plan_t.ps1 -Cell b04 -Seed 1 -NoMerge && ... -Seed 2 -NoMerge`,
-  gestartet 08:09 (Nutzer: *"Ja, b04 starten"*). Status `logs/g3_plan_t_g3-b04s{1,2}.status` (Phasen rumpf, a1,
-  stufe1, stufe2, paritaet, `fertig ... wanduhr_s`, bei Fehler `FEHLER`). Stand 08:22: s1 im Rumpf, s2 ohne
-  Statusdatei. Erwartetes Ende (HERLEITUNG aus g3-b02 neben Plan S: 13.959 s / 10.609 s; jetzt ohne CPU-Nebenlast
-  eher kuerzer): s1 gegen 11:00, s2 gegen 14:00. Liest `data/.cache_g3_52k_chip0.h5`, die 52k-Listen und die Val-Liste.
+- **Hauptmaschine GPU:** frei (g3-b04 fertig 12:01, siehe unten).
 - **Hauptmaschine CPU:** frei.
 - **Zweite Maschine:** nichts gestartet bekannt. Bereit, je auf Wort des Nutzers: **Plan S Seed 2**
   (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und **g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`,
@@ -31,8 +26,9 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### FERTIG SEIT DER LETZTEN NEUFASSUNG (Belege in `PREREG_entity_g3_experiment_plan.md`)
 
-- Plan T trainiert und geprueft (Paritaet bestanden, Faktoren und Cache-Schluessel im Manifest): **g3-b01, b02, b03,
-  b05, b07**, je beide Seeds. b03/b05/b07 von der zweiten Maschine geholt, sha256-gleich.
+- Plan T trainiert und geprueft (Paritaet bestanden, Faktoren und Cache-Schluessel im Manifest): **g3-b01 bis b05
+  und b07**, je beide Seeds. b04 (52k, mu 0,3, kein Chip, kein wd) hier auf der GPU, fertig 2026-12-13 12:01, Kette
+  6.988 / 6.925 s. b03/b05/b07 von der zweiten Maschine geholt, sha256-gleich.
 - **Plan S Seed 1** (S2-S8, Specs g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Seed 20261341, je 200 Paare
   fest) FERTIG 07:08, Artefakte `evaluations/artifacts/plan_s_t2{0..6}_*` (Arena, rounds, columns, plate_points).
   Rohblick: nur S5 (g2-b97s1, eu/Zweipass/Reuse/neues Profil) vor der Referenz, 210/400, Margin +1,16. KEINE
@@ -45,13 +41,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### ERSTE AUFGABE DER NEUEN SITZUNG
 
-1. **Waechter auf g3-b04** neu aufsetzen (Bash im Hintergrund, Deckel 6.600 s, bei Deckel neu aufsetzen): Ende,
-   wenn `logs/g3_plan_t_g3-b04s2.status` mit `fertig` beginnt oder eine der beiden Dateien `FEHLER` traegt. Je Seed
-   nach `fertig` pruefen: `evaluations/artifacts/entity_native_margin_parity_g3-b04sN.json` `bestanden` true;
-   Manifest `models/manifest_train_g3-b04sN_p_*.json`: `cli_args.margin_form_search_mu` 0.3, `weight_decay` None,
-   `file_list` `data/window_entity_g3_52k.txt`, `cache_file` `data/.cache_g3_52k_chip0.h5`, `epochs` 4, kein
-   `MOSAIC_CHIP_MEMORY_FEATURES`. Laufzeit aus `laufzeit` nach `docs/measured_runtimes.md` (exklusiv auf der GPU,
-   CPU frei). STATUS nachziehen, committen.
+1. ERLEDIGT 2026-12-13: g3-b04 beide Seeds geprueft (Paritaet, Manifest), Laufzeit in `docs/measured_runtimes.md`.
 2. **Ergebnisse der zweiten Maschine holen**, sobald der Nutzer sie meldet (Plan S Seed 2: Tags t27-t33, Artefakte
    `plan_s_t2{7..9}_*`, `plan_s_t3{0..3}_*`, Smoke `smoke_plan_s_reuse_g2-b97s2_*`; b06/b08: Muster wie b05/b07,
    Manifeste, Paritaet, `round_block_posttrain_*`, Modelle inkl. `_leafeu.onnx`). Kopieren mit robocopy (`/XC /XN

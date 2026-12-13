@@ -410,5 +410,67 @@
     "files_n": 5100,
     "rows": 9820780,
     "attrs_version": 1
+  },
+  "epoch_history": [
+    {
+      "epoch": 1,
+      "lr": 5e-05,
+      "policy_loss": 1.2764840387423588,
+      "policy_val_loss": 1.2458998139668496,
+      "value_loss": 4.150969170733504,
+      "value_val_loss": 4.157771723831039,
+      "value_val_brier": 0.17903037276468958,
+      "points_loss": 0.05053828670841615,
+      "points_val_loss": 0.04892381120506838,
+      "val_combined": 1.3061677941223215
+    },
+    {
+      "epoch": 2,
+      "lr": 4.914814565722671e-05,
+      "policy_loss": 1.2379288871673877,
+      "policy_val_loss": 1.2285334132900534,
+      "value_loss": 4.130543747601311,
+      "value_val_loss": 4.152608880084922,
+      "value_val_brier": 0.1781139666154903,
+      "points_loss": 0.04709147539819675,
+      "points_val_loss": 0.0487805872575623,
+      "val_combined": 1.2885465002419327
+    },
+    {
+      "epoch": 3,
+      "lr": 4.665063509461098e-05,
+      "policy_loss": 1.2146405642155431,
+      "policy_val_loss": 1.2165811105754025,
+      "value_loss": 4.118830711822565,
+      "value_val_loss": 4.148750207528895,
+      "value_val_brier": 0.1781287650093078,
+      "points_loss": 0.04541073823901694,
+      "points_val_loss": 0.048775138045860894,
+      "val_combined": 1.2765944326001946
+    },
+    {
+      "epoch": 4,
+      "lr": 4.267766952966369e-05,
+      "policy_loss": 1.1979692853623254,
+      "policy_val_loss": 1.2125189338235585,
+      "value_loss": 4.109387818606415,
+      "value_val_loss": 4.147720047053749,
+      "value_val_brier": 0.1783780185406779,
+      "points_loss": 0.04405147492923268,
+      "points_val_loss": 0.048969488146953115,
+      "val_combined": 1.2726792816051706
+    }
+  ],
+  "laufzeit": {
+    "wanduhr_s": 3446.4,
+    "segment_wanduhr_s": null,
+    "fortgesetzt_ab_epoche": null,
+    "cpu_s": 18583.7,
+    "datenaufbau_s": 160.5,
+    "threads": 6,
+    "device": "cuda",
+    "lader": "fast",
+    "epochen": 4,
+    "samples": 9820780
   }
 }
