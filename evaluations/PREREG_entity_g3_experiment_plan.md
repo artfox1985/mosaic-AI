@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen (zwei Paesse, Nutzer 2026-12-13); Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -702,7 +702,10 @@ nachgewiesen.
   sitzt in R2 und R3.
 - **Faktor A:** auf der registrierten Messgroesse (Sieganteil) kein Effekt nachgewiesen; auf der berichteten Margin
   liegt P(Sieg) -1,51 Punkte zurueck (z -3,36). Kein Verdikt, aber kein Grund fuer P(Sieg) in der Erzeugung.
-- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"): OFFEN.** Formal ist die Bedingung von par.3 fuer einen
+- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"): ENTSCHIEDEN 2026-12-13, ZWEI PAESSE auf beiden Seiten**
+  (Nutzer: *"dann zwei pässe für die plan-t-arenen. aber starte noch nicht"*; Grund: alle bisherigen Entity-Arenen,
+  Tor- und Champion-Kanten liefen mit zwei Paessen, die Specs tragen das Feld nicht, Default 0, `knob_registry.rs:133`;
+  Start auf Wort des Nutzers). Vorgeschichte: Formal ist die Bedingung von par.3 fuer einen
   Nutzer-Entscheid (Einpass traegt) nicht erfuellt. Der Nutzer haelt das Thema aber fuer nicht abgeschlossen
   (2026-12-13: *"das thema ist noch nicht durch"*; Einwand: bei einer Margin ist der zweite Pass redundant und erzeugt
   den gemessenen Versatz, par.9 Fit-Tabelle). Die Pass-Einstellung der Plan-T-Arenen bleibt bis zu seinem Entscheid

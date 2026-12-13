@@ -34,7 +34,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 - **Sonde Zielqualitaet Einpass gegen zwei Paesse** (g3-Plan par.12a, 2026-12-13, 1.200 Stellungen): NICHT
   ENTSCHEIDBAR, jeder Arm gewinnt nur gegen die Referenz seines Modus (Top-1 +0,057 / -0,054); die tiefen
   Referenzen waehlen nur in 56 Prozent denselben Zug. Referenzfrei: Einpass-Wurzelwert knapp besser kalibriert
-  (Brier -0,003). Pass-Einstellung der Plan-T-Arenen weiter beim Nutzer. Engine-Einstieg
+  (Brier -0,003). Plan-T-Arenen: ZWEI PAESSE (Nutzer 2026-12-13), Start auf sein Wort. Engine-Einstieg
   `net_search_root_report_states_json_batch` gemergt (`8057b532`), Wheel neu, Anker-Drift GRUEN.
 - **Attention-Ablation an g2-b87** (`PREREG_entity_g4_experiment_plan.md` par.6a, 2026-12-13): der Rumpf traegt,
   vor allem die Policy (+0,19 nats gesamt, beide Seeds), der Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04, in
@@ -47,7 +47,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
   `PREREG_entity_g3_experiment_plan.md` par.12, `tools/probes/plan_s_factorial_summary.py`): **Faktor B Einpass VERLIERT**
   -1,28 Punkte je Partie (z -2,84; Seeds z -2,08 / -1,94), Verlust in R2/R3. A (P(Sieg), Sieganteil) z -1,50, C (Reuse)
   z +0,57, D (Profil) z -1,46: kein Effekt nachgewiesen. **HALT H1: Befund beim Nutzer** (Erzeugung g3 lief mit
-  Einpass). Pass-Einstellung der Plan-T-Arenen OFFEN (Nutzer: Thema nicht durch); die Sonde Zielqualitaet
+  Einpass). Plan-T-Arenen mit ZWEI PAESSEN entschieden (2026-12-13), Start auf Nutzer-Wort; die Sonde Zielqualitaet
   (Option 3) ist gelaufen und nicht entscheidbar (par.12a).
 - Von der zweiten Maschine ausserdem geholt (Nachbarsitzung, nicht von hier nachgeprueft): s2-Erzeugung g2-b90s2
   (2.000 Dateien) und Tessa-Erzeugung (400 Dateien), hashgleich; `search_seed` fehlt in rund 24 Prozent der Schritte,

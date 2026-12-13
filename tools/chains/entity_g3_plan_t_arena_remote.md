@@ -43,8 +43,8 @@ Skripts). Je Arena entstehen drei Begleitartefakte (`_rounds`, `_columns`, `_pla
 `-Passes 1|2` ist Pflichtparameter ohne Default: 1 = Einpass, 2 = zwei Paesse, fuer BEIDE Seiten gleich. Die Kette
 schreibt je Seite eine Spec-Variante `evaluations/artifacts/plan_t_specs/p<Passes>_<name>.spec.json` (Kopie der
 Spec plus Feld `single_pass_other_val` 1 bzw. 0); die Pass-Einstellung steht in den Artefaktnamen (`_p1_`, `_p2_`).
-**Der Wert wird vom Nutzer genannt; ohne seine Angabe wird nichts gestartet, auch nicht der Smoke.** Im Folgenden
-steht `<P>` fuer diesen Wert.
+**Entschieden 2026-12-13 (Nutzer): P = 2, zwei Paesse.** Gestartet wird trotzdem erst auf sein Wort, auch der Smoke.
+Im Folgenden steht `<P>` fuer diesen Wert (2).
 
 ## 4. Befehle
 
