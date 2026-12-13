@@ -439,8 +439,16 @@ plan das wir auf die zweitmaschine schieben"*.
     - S2-Zaehler aus den `[tiling_s2]`-Zeilen (400 von 400 Partien je Tag; Grundmenge S2-Entscheide Runde 1-4 der
       Seite, rund 5.200 je Seite und Tag): andere Zelle als S0 bei 3,8 / 3,4 Prozent (8 Sims), 3,4 / 2,9 Prozent
       (16) und 2,8-3,2 Prozent (32); Netz-Vorwaertspaesse je Entscheid 1,8-2,0 (8 und 16) gegen 2,1 (32).
-      BEFUND: die Minisuche schoepft ihr Budget nicht aus, die Stufen unterscheiden sich in der Rechenarbeit kaum;
-      warum (wenige Kandidaten je Entscheid oder ein Abbruch in `tiling_search.rs`), ist NICHT nachgelesen.
+      BEFUND: die Minisuche schoepft ihr Budget nicht aus, die Stufen unterscheiden sich in der Rechenarbeit kaum.
+      Ursache (Code gelesen 2026-12-13, kein Fehler): `run_tiling_search` (`engine/src/tiling_search.rs:244-329`)
+      zaehlt nur NEU angelegte Knoten als Vorwaertspass; ein Besuch eines vorhandenen Blatts ohne weitere Platzierung
+      kostet nichts (`simulate`, Zeile 200-235). Bei genau einer legalen Zelle gibt es keinen Pass (Zeile 257), und
+      solche Schritte zaehlen als Entscheid mit. Der Baum enthaelt nur die eigenen Platzierungen dieser Tiling-Phase
+      (Kandidaten je Reihe aus `round_end::generate_tiling_actions`, Zeile 680 ff.); Chip- und Endschritte gehoeren
+      nicht dazu, sie entscheidet weiter S0 (S3 ist die Chip-Stufe). HERLEITUNG, nicht gemessen: mit der Quote aus
+      dem g2-b16-Hold-out (0,33 der Platzierungsschritte haben mindestens zwei Zellen, Bericht g2-b16 Abschnitt 4.2)
+      sind es rund 6 Paesse je echter Wahl bei 8 Sims und 6,4 bei 32: der Baum ist nach rund 6 Knoten erschoepft,
+      mehr Sims besuchen nur dieselben Blaetter erneut. Damit ist die Wahl der Stufe fuer S2 fast folgenlos.
     - t73: die Nebenauswertungen (rounds/columns/plate_points/tiling) entstanden auf der zweiten Maschine nach einem
       lokalen Fix in `tools/probes/arena_round_breakdown.py:222` (Druck von `z`, wenn er fehlt), der im Hauptbaum
       nicht steht. Das Verdikt oben stuetzt sich nur auf das Arena-Artefakt.
