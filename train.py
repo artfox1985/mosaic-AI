@@ -203,7 +203,8 @@ from neural_net import (
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     named_outputs, drop_retired_head_keys,
     value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
-    MARGIN_ROUND_BLOCK_MODES,
+    MARGIN_ROUND_BLOCK_MODES, VALUE_HEAD_PARAM_MODES, state_for_param_head_warm,
+    value_head_param_from_state,
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
     ENTITY_ARCHITECTURES, ENTITY_ARCHITECTURE_TOWERS, TOWERS_MARKER_KEY, is_towers_state_dict,
     entity_architecture_from_checkpoint,
@@ -882,10 +883,11 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     Zwischenstand geladen (lr, initial_lr, base_lrs, last_epoch), laeuft also dort weiter, wo
     er stand; ein anderes K als im Zwischenstand faengt der Resume-Fingerabdruck ab
     (`lr_schedule_start_epoch` in `_followup_knobs`). Der Parameter bleibt in der Signatur."""
-    if isinstance(start_epoch, bool) or not isinstance(start_epoch, int):
-        return f"--lr-schedule-start-epoch {start_epoch!r}: ganze Zahl >= 0 erwartet."
+    if (isinstance(start_epoch, bool) or not isinstance(start_epoch, (int, float))
+            or not math.isfinite(start_epoch)):
+        return f"--lr-schedule-start-epoch {start_epoch!r}: Zahl >= 0 erwartet (ganz oder mit Bruchteil)."
     if start_epoch < 0:
-        return f"--lr-schedule-start-epoch {start_epoch}: ganze Zahl >= 0 erwartet."
+        return f"--lr-schedule-start-epoch {start_epoch}: Zahl >= 0 erwartet (ganz oder mit Bruchteil)."
     if start_epoch == 0:
         return None
     if lr_schedule != "cosine":
@@ -894,10 +896,37 @@ def lr_schedule_start_epoch_error(start_epoch, lr_schedule, lr_t_max, epochs, re
     if lr_t_max is None:
         return (f"--lr-schedule-start-epoch {start_epoch} verlangt ein ausdrueckliches --lr-t-max "
                 f"(der Horizont des Ursprungslaufs; Ersatz durch --epochs waere hier falsch).")
-    if epochs is not None and start_epoch + int(epochs) > int(lr_t_max):
+    whole, _frac = split_lr_start_epoch(start_epoch)
+    if epochs is not None and whole + int(epochs) > int(lr_t_max):
         return (f"--lr-schedule-start-epoch {start_epoch} plus --epochs {epochs} liegt ueber "
-                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus.")
+                f"--lr-t-max {lr_t_max}: der Plan liefe ueber sein Ende hinaus "
+                f"(mit Bruchteil zaehlt die Teilepoche als erste der --epochs Epochen; Ende bei "
+                f"Plan-Epoche {whole} + --epochs).")
     return None
+
+
+def split_lr_start_epoch(start_epoch):
+    """`--lr-schedule-start-epoch K` -> (ganze Epochen, Bruchteil in [0, 1)). g3-b10: K darf einen
+    Bruchteil tragen (Zwischenstand e1p75 = 0,75). Ganze Zahlen geben (K, 0.0): Bestand."""
+    whole = int(math.floor(float(start_epoch) + 1e-9))
+    frac = round(float(start_epoch) - whole, 6)
+    return whole, (0.0 if frac < 1e-6 else frac)
+
+
+def lr_start_epoch_knob_value(start_epoch):
+    """Wert fuer Manifest, Fingerabdruck und Checkpoint: ganz = int (Bestand bitgleich), sonst float."""
+    whole, frac = split_lr_start_epoch(start_epoch)
+    return whole if frac == 0.0 else float(start_epoch)
+
+
+def lr_start_partial_batches(frac: float, n_batches: int) -> int:
+    """Batches der ERSTEN Epoche eines Laufs mit Bruchteil `frac`: die Rest-Epoche hinter dem
+    Zwischenstand, also n_batches minus der Schritt, an dem `--epoch-snapshots` bei `frac` speichert
+    (`first_epoch_snapshot_steps`, dieselbe Rundung). Bei 0 (ganze Zahl): n_batches."""
+    if frac <= 0.0:
+        return int(n_batches)
+    (step,) = first_epoch_snapshot_steps([frac], n_batches).keys()
+    return max(1, int(n_batches) - int(step))   # n_batches = 1: Randfall, mindestens ein Schritt
 
 
 def cosine_lr_factor(epoch, t_max):
@@ -918,6 +947,12 @@ def build_cosine_scheduler(optimizer, t_max, start_epoch=0):
     aeltere torch-Versionen nehmen dort die geschlossene Form aus base_lrs, gleicher Wert).
     Jedes weitere step() rechnet dieselbe Rekursion wie ein durchgehender Lauf. Kein step()
     vor optimizer.step(), also keine PyTorch-Warnung. K = 0: exakt der Bestandsaufruf."""
+    if not start_epoch:
+        return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
+    # g3-b10: der Plan steppt je Epoche, die LR ist INNERHALB einer Epoche konstant. Ein Bruchteil
+    # (Zwischenstand mitten in Epoche floor(K)+1) laeuft darum mit der LR dieser Epoche weiter, der
+    # Scheduler steht auf floor(K); ganze Zahlen: wie bisher.
+    start_epoch = split_lr_start_epoch(start_epoch)[0]
     if not start_epoch:
         return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max)
     factor = cosine_lr_factor(start_epoch, t_max)
@@ -966,11 +1001,13 @@ def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
-                     prefetch_batches=0, loader_threads=None, after_step=None) -> dict:
+                     prefetch_batches=0, loader_threads=None, after_step=None, max_batches=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
 
     `after_step` (g2-b42, `--first-epoch-snapshots`; `--epoch-snapshots`): None = Bestand; sonst nach jedem
     Optimiererschritt mit der Zahl der fertigen Batches dieser Epoche aufgerufen.
+    `max_batches` (g3-b10, `--lr-schedule-start-epoch` mit Bruchteil): None = ganze Epoche (Bestand);
+    sonst endet die Epoche nach so vielen Batches (Rest-Epoche hinter einem Zwischenstand).
 
     Reine Extraktion: der Rumpf ist Zeile fuer Zeile der bisherige, nur
     ausgerueckt und mit `loss.` vor den Verlust-Knoepfen. Keine
@@ -997,6 +1034,8 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         _batches = _prefetch(dataloader, int(prefetch_batches), unpack_bitpacked=_pre_unpacked,
                              pin=torch.device(device).type == "cuda", worker_threads=loader_threads)
 
+    if max_batches is not None:
+        _batches = itertools.islice(_batches, int(max_batches))
     for _batch_idx, _batch in enumerate(_batches):
         # E2-Arm: mit aktivem Knopf haengt das Dataset die Endmarge als LETZTES
         # Element an (corpus_dataset.py, `final_margin`); hier abgetrennt, damit
@@ -2045,7 +2084,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           towers_value_base_lr_scale=None, epoch_snapshots=None,
-          lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None):
+          lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None,
+          value_head_param=None):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -2312,6 +2352,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         sys.exit(f"❌ {_towers_err}")
     if towers_value_head_param is not None and value_head != "margin":
         sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
+    # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Hauptkopf am GEMEINSAMEN Netz.
+    if value_head_param is not None:
+        if value_head_param not in VALUE_HEAD_PARAM_MODES:
+            sys.exit(f"❌ --value-head-param {value_head_param!r} unbekannt "
+                     f"(erlaubt: {', '.join(VALUE_HEAD_PARAM_MODES)}).")
+        if value_head != "margin":
+            sys.exit("❌ --value-head-param gilt nur mit --value-head margin.")
+        if entity_architecture == ENTITY_ARCHITECTURE_TOWERS:
+            sys.exit("❌ --value-head-param gilt am gemeinsamen Netz; die Tuerme haben "
+                     "--towers-value-head-param.")
+        if margin_round_blocks == "feed":
+            sys.exit("❌ --value-head-param ist mit --margin-round-blocks feed nicht vorgesehen.")
     # Folgearme par.5c-par.5e: nur gesetzte Knoepfe, fuer Manifest, Fingerabdruck und Checkpoint
     # (leer = Bestand; Manifeste, Zwischenstaende und Checkpoints bleiben unveraendert).
     _followup_knobs = {}
@@ -2320,7 +2372,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if epoch_snapshots is not None:
         _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
     if lr_schedule_start_epoch:
-        _followup_knobs["lr_schedule_start_epoch"] = int(lr_schedule_start_epoch)
+        _followup_knobs["lr_schedule_start_epoch"] = lr_start_epoch_knob_value(lr_schedule_start_epoch)
     if towers_value_base_grad_scale is not None:
         _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
     if towers_value_base_lr_scale is not None:
@@ -2331,6 +2383,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["towers_value_block"] = True
     if towers_value_head_param is not None:
         _followup_knobs["towers_value_head_param"] = towers_value_head_param
+    if value_head_param is not None:
+        _followup_knobs["value_head_param"] = value_head_param
     if margin_form_teacher is not None:
         _followup_knobs["margin_form_teacher"] = margin_form_teacher
         _followup_knobs["margin_form_teacher_mu"] = float(margin_form_teacher_mu)
@@ -3091,6 +3145,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _margin_kwargs = ({"margin_k_min": MARGIN_K_MIN, "margin_k_max": MARGIN_K_MAX,
                        "margin_target": margin_target, "margin_leaf_mode": margin_leaf_mode}
                       if value_head == "margin" else {})
+    # g3-b09: parametrischer Hauptkopf (nur gemeinsames Netz; Pruefung oben), ohne Knopf unveraendert.
+    if value_head_param is not None:
+        _margin_kwargs["value_head_param"] = value_head_param
+        print(f"🧪 Parametrischer Wert-Hauptkopf '{value_head_param}' am gemeinsamen Netz (g3-b09): "
+              f"{MARGIN_K_MAX - MARGIN_K_MIN + 1} Logits als diskretisierte Logistik mit offenen "
+              f"Raendern; Start Lage 0, Skala aus PARAM_START_SD.", flush=True)
     # par.4k A1/A2: nur mit Knopf (ohne bleibt der Konstruktoraufruf der bisherige).
     if margin_round_blocks != "none":
         _margin_kwargs["margin_round_blocks"] = margin_round_blocks
@@ -3184,6 +3244,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # als Kopie nach S3, points-Kopf und opp_points fallen weg (points startet neu auf S1).
         # Danach laeuft der Bestandsweg (Polsterungen, Form-Filter); die Abdeckung wird unten
         # nach dem Laden geprueft.
+        # g3-b09: ein Start-Checkpoint mit parametrischem Hauptkopf ohne den Knopf liesse die Form still
+        # fallen (Shape-Filter unten, Kopf startete frisch): Abbruch statt Stillschweigen. Die Tuerme
+        # tragen ihre Form ueber --towers-value-head-param und gehen diesen Weg nicht.
+        if not towers and value_head_param is None and value_head_param_from_state(old_state) is not None:
+            sys.exit(f"❌ --load '{load_version}' traegt einen parametrischen Hauptkopf "
+                     f"({value_head_param_from_state(old_state)}); ohne --value-head-param ginge er verloren.")
         _towers_from_joint = towers and not is_towers_state_dict(old_state)
         if _towers_from_joint:
             old_state = towers_state_from_joint(old_state)
@@ -3204,6 +3270,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if towers and towers_value_block:
             old_state = towers_state_with_value_block_copy(old_state)
         new_state = model.state_dict()
+        # g3-b09: warmer Start mit parametrischem Hauptkopf: nur Ausgabe `value_head.2` und Formpuffer
+        # `value_head.3` beginnen neu (wie beim kalten Kopf), der Rest kommt aus --load.
+        _param_fresh = []
+        if value_head_param is not None:
+            try:
+                old_state, _param_fresh = state_for_param_head_warm(old_state, new_state, value_head_param)
+            except ValueError as _e:
+                sys.exit(f"❌ --load '{load_version}': {_e}")
+            print(f"   ↻ Parametrischer Hauptkopf '{value_head_param}' warm (g3-b09): value_head.0 und "
+                  f"alles andere aus --load; NEU: "
+                  f"{', '.join(_param_fresh) if _param_fresh else '- (Start-Checkpoint traegt die Form schon)'}",
+                  flush=True)
         # strict=False allein reicht NICHT bei INPUT_SIZE-Änderungen: es
         # toleriert fehlende/zusätzliche Keys, aber KEINE Shape-Mismatches
         # bei gleichnamigen Keys (z.B. body.0.weight bei geändertem
@@ -3266,6 +3344,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   ⚠️  Shape-Mismatch, startet frisch: {', '.join(skipped)}")
             old_state = {k: v for k, v in old_state.items() if k not in skipped}
         model.load_state_dict(old_state, strict=False)
+        if _param_fresh:
+            # g3-b09: ausser dem bewusst neuen Kopf darf nichts zufaellig geblieben sein, das ein Lauf
+            # ohne den Knopf aus --load bekaeme (dort wird es nicht geprueft, hier schon).
+            _uncovered_p = sorted(k for k in new_state if k not in old_state and k not in _param_fresh)
+            print(f"   Warmstart-Abdeckung (g3-b09): ausser dem neuen Kopf nicht aus --load: "
+                  f"{', '.join(_uncovered_p) if _uncovered_p else 'keine'}", flush=True)
         if towers:
             # g2-b35: S1 (ohne points), S2 und S3 muessen vollstaendig aus dem Start-Checkpoint
             # kommen; sonst rechnete das Netz beim Start NICHT dasselbe wie der Ausgangspunkt.
@@ -3418,10 +3502,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # g2-b82/g2-b83 Stufe 2 (par.5b, Bau (b)): bei K > 0 versetzter Plan, K = 0 Bestand.
         lr_scheduler = build_cosine_scheduler(optimizer, cosine_t_max, lr_schedule_start_epoch)
         if lr_schedule_start_epoch:
-            print(f"   Cosine-Versatz: Plan ab Epoche {lr_schedule_start_epoch + 1} von T_max="
+            print(f"   Cosine-Versatz: Plan ab Epoche {split_lr_start_epoch(lr_schedule_start_epoch)[0] + 1} von T_max="
                   f"{cosine_t_max} (--lr-schedule-start-epoch {lr_schedule_start_epoch}), Start-LR "
                   f"{optimizer.param_groups[0]['lr']:.4g} = "
-                  f"{cosine_lr_factor(lr_schedule_start_epoch, cosine_t_max):.4f} x "
+                  f"{cosine_lr_factor(split_lr_start_epoch(lr_schedule_start_epoch)[0], cosine_t_max):.4f} x "
                   f"{optimizer.param_groups[0]['initial_lr']:.4g}", flush=True)
     elif lr_schedule == "plateau":
         # Grob bis zum Plateau, dann feiner in der Zielregion (Nutzer-Anstoss
@@ -3446,6 +3530,18 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # 5. DIE SCHLEIFE
     mse_loss = nn.MSELoss()
     n_batches = len(dataloader)
+    # g3-b10: Rest-Epoche bei Bruchteil in --lr-schedule-start-epoch (0 = keine Teilepoche, Bestand).
+    _lr_frac = split_lr_start_epoch(lr_schedule_start_epoch)[1]
+    _lr_partial_batches = 0
+    if _lr_frac:
+        if first_epoch_snapshots is not None or epoch_snapshots is not None:
+            sys.exit("❌ --lr-schedule-start-epoch mit Bruchteil und --first-epoch-snapshots/--epoch-snapshots "
+                     "sind nicht kombinierbar (die Schritte der Rest-Epoche waeren nicht die des Plans).")
+        _lr_partial_batches = lr_start_partial_batches(_lr_frac, n_batches)
+        print(f"   Rest-Epoche   : Bruchteil {_lr_frac:g} in --lr-schedule-start-epoch: Epoche 1 dieses Laufs "
+              f"hat {_lr_partial_batches}/{n_batches} Batches (Rest hinter dem Zwischenstand bei "
+              f"{n_batches - _lr_partial_batches} Batches), LR der Plan-Epoche "
+              f"{split_lr_start_epoch(lr_schedule_start_epoch)[0] + 1}; danach ganze Epochen.", flush=True)
     if n_batches == 0:
         # Code-Review 2 (2026-10-02) Befund 5: mit drop_last=True ergibt ein Datensatz unter einer
         # Batchgroesse KEINE Batch; die Epochen-Mittel teilten danach durch null. Der Waechter oben
@@ -3919,11 +4015,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 }, _sp)
                 print(f"💾 Zwischenstand Epoche {_ep + 1} bei {_f:g} ({done:,}/{n_batches:,} Batches): "
                       f"{_sp.name}", flush=True)
+        # g3-b10: Bruchteil in --lr-schedule-start-epoch: die ERSTE Epoche dieses Laufs ist die Rest-
+        # Epoche hinter dem Zwischenstand (LR der Plan-Epoche floor(K)+1, konstant), alle weiteren ganz.
+        _n_ep = _lr_partial_batches if (epoch == 0 and _lr_partial_batches) else n_batches
         _t = _train_one_epoch(
             model, dataloader, dataset, optimizer, device, encoder,
             n_batches, epoch, _loss_setup,
             prefetch_batches=prefetch_batches, loader_threads=loader_threads,
             after_step=_after_step,
+            **({"max_batches": _n_ep} if _n_ep != n_batches else {}),
         )
         t_loss = _t["t_loss"]
         t_ploss = _t["t_ploss"]
@@ -3931,14 +4031,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         t_pointsloss = _t["t_pointsloss"]
         t_opp_pointsloss = _t["t_opp_pointsloss"]
         t_rankingloss = _t["t_rankingloss"]
-        epoch_marginloss = _t["t_marginloss"] / n_batches  # E2-Arm, 0 ohne Knopf
+        epoch_marginloss = _t["t_marginloss"] / _n_ep  # E2-Arm, 0 ohne Knopf
 
-        epoch_ploss = t_ploss / n_batches
-        epoch_vloss = t_vloss / n_batches
-        epoch_pointsloss = t_pointsloss / n_batches
-        epoch_opp_pointsloss = t_opp_pointsloss / n_batches
-        epoch_rankingloss = t_rankingloss / n_batches
-        epoch_tloss = t_loss / n_batches
+        epoch_ploss = t_ploss / _n_ep
+        epoch_vloss = t_vloss / _n_ep
+        epoch_pointsloss = t_pointsloss / _n_ep
+        epoch_opp_pointsloss = t_opp_pointsloss / _n_ep
+        epoch_rankingloss = t_rankingloss / _n_ep
+        epoch_tloss = t_loss / _n_ep
         policy_history.append(epoch_ploss)
         value_history.append(epoch_vloss)
         points_history.append(epoch_pointsloss)
@@ -4199,7 +4299,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # gemittelt) und Val-Brier/-Verlust je Block gegen den Hauptausgang derselben Runde,
         # NUR mit Knopf (sonst bleibt der Eintrag der bisherige).
         if margin_round_blocks != "none":
-            _epoch_entry["round_block_loss"] = _t["t_round_block_loss"] / n_batches
+            _epoch_entry["round_block_loss"] = _t["t_round_block_loss"] / _n_ep
             _epoch_entry["round_blocks_val"] = epoch_val_round_blocks
             if epoch_val_round_blocks is not None:
                 def _fmt(xs):
@@ -5402,14 +5502,18 @@ if __name__ == "__main__":
                              "--first-epoch-snapshots, aber in JEDER Epoche E; Dateien "
                              "alphazero_<name>_e<E>p25.pth usw. (Epoche 1 = gleiche Namen). Schliesst "
                              "--first-epoch-snapshots aus. Ungesetzt = Bestand.")
-    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=int,
+    parser.add_argument("--lr-schedule-start-epoch", dest="lr_schedule_start_epoch", type=float,
                         default=0,
                         help="g2-b82/g2-b83 Stufe 2 (PREREG_entity_g2_window.md par.5b, Bau (b)): "
                              "Cosine-Plan um K Epochen versetzt beginnen, K = im Ursprungslauf fertige "
                              "Epochen. Epoche 1 dieses Laufs bekommt die LR der Epoche K+1 eines "
                              "durchgehenden Laufs mit gleichem T_max (lr0 * (1+cos(pi*K/T_max))/2), in "
                              "jeder Parametergruppe. Verlangt --lr-schedule cosine, --lr-t-max und "
-                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand.")
+                             "K + --epochs <= --lr-t-max; schliesst --resume aus. 0 (Default) = Bestand. "
+                             "g3-b10: K darf einen Bruchteil tragen (z.B. 0.75 = Zwischenstand e1p75): "
+                             "Epoche 1 dieses Laufs ist dann die Rest-Epoche hinter dem Zwischenstand "
+                             "(LR der Plan-Epoche floor(K)+1), danach ganze Epochen; floor(K) + --epochs "
+                             "<= --lr-t-max; nicht mit --epoch-snapshots/--first-epoch-snapshots.")
     parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
                         type=float, default=None,
                         help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
@@ -5431,6 +5535,12 @@ if __name__ == "__main__":
                         default=None, choices=["logistic", "logistic2"],
                         help="g2-b51 (par.5e): parametrischer Wertkopf (logistic: Lage, Skala; "
                              "logistic2: Lage, zwei Skalen); nur mit --towers-value-init cold.")
+    parser.add_argument("--value-head-param", dest="value_head_param", type=str,
+                        default=None, choices=["logistic", "logistic2"],
+                        help="g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf "
+                             "am GEMEINSAMEN Entity-Netz (logistic: Lage, Skala). Mit --load: alles "
+                             "warm, nur value_head.2/.3 neu. Nur mit --value-head margin; Rundenbloecke "
+                             "bleiben frei.")
     parser.add_argument("--margin-form-teacher", dest="margin_form_teacher", type=str, default=None,
                         help="g2-b49 (par.5d): Lehrer-Version (models/alphazero_<v>.pth) fuer das "
                              "Form-Ziel mu * Form(Ende) + (1 - mu) * Form(Lehrer). Ungesetzt = Bestand.")
@@ -5664,6 +5774,7 @@ if __name__ == "__main__":
           towers_freeze_value_tower=args.towers_freeze_value_tower,
           towers_value_block=args.towers_value_block,
           towers_value_head_param=args.towers_value_head_param,
+          value_head_param=args.value_head_param,
           margin_form_teacher=args.margin_form_teacher,
           margin_form_teacher_mu=args.margin_form_teacher_mu,
           margin_form_teacher_source=args.margin_form_teacher_source,

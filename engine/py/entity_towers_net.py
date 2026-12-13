@@ -76,7 +76,9 @@ import torch.nn.functional as F
 
 from config import HIDDEN_SIZE, MARGIN_ROUND_BLOCKS, NUM_ACTIONS, POINTS_DIST_BINS
 from neural_net import (MosaicEntityNet, NUM_PLANES_CHANNELS, TOWERS_MARKER_KEY,
-                        is_towers_state_dict)
+                        is_towers_state_dict,
+                        # g3-b09: eine Quelle fuer Formen und Formpuffer (auch am gemeinsamen Netz)
+                        VALUE_HEAD_PARAM_MODES, VALUE_HEAD_PARAM_KEY)
 
 # Parameter-Praefixe je Teil (state_dict-Namen). "fusion." trifft NICHT "value_fusion.".
 # "opp_points_head." nur bei g2-b39 belegt (Kopf an der Basis); "points_head." trifft ihn nicht.
@@ -90,8 +92,8 @@ FROZEN_IN_PHASE2_PREFIXES = BASE_PREFIXES + POLICY_TOWER_PREFIXES
 # in Phase 2 ohnehin 0, sie bekaemen keinen Gradienten).
 FROZEN_WITH_TRAINABLE_BASE_PREFIXES = ("points_head.", "opp_points_head.") + POLICY_TOWER_PREFIXES
 
-# g2-b51 (par.5e): Kopfformen; Code im Puffer `value_head.3.param_mode`.
-VALUE_HEAD_PARAM_MODES = ("logistic", "logistic2")
+# g2-b51 (par.5e): Kopfformen (VALUE_HEAD_PARAM_MODES, seit g3-b09 in neural_net.py); Code im Puffer
+# `value_head.3.param_mode`.
 # Untergrenze der Skala in Punkten (Schutz gegen s -> 0; Festlegung des Baus, kein Messwert).
 PARAM_SCALE_MIN = 0.1
 # Start: Streuung der unbedingten Rest-Margin, 20,8 Punkte (par.5d/par.5e); Logistik s = sd*sqrt(3)/pi.
@@ -729,7 +731,6 @@ def towers_state_without_training_only_heads(state: dict) -> tuple[dict, list]:
 
 # ---------------------------------------------------------------------- g2-b45, g2-b51
 VALUE_BLOCK_KEY_PREFIX = "value_conv_block."
-VALUE_HEAD_PARAM_KEY = "value_head.3.param_mode"
 
 
 def towers_model_kwargs_from_state(state: dict) -> dict:

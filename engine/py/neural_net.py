@@ -1790,6 +1790,77 @@ def value_head_variant_from_state(state: dict) -> str:
     return "wdl" if int(w.shape[0]) == 2 else "tanh"
 
 
+# g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf am GEMEINSAMEN Netz
+# (Formen wie g2-b51 an den Tuermen; Klasse `ParametricMarginLogits` in entity_towers_net.py).
+# Code der Form im Puffer `value_head.3.param_mode` (1 = logistic, 2 = logistic2).
+VALUE_HEAD_PARAM_MODES = ("logistic", "logistic2")
+VALUE_HEAD_PARAM_KEY = "value_head.3.param_mode"
+# Praefixe des Hauptausgangs, die beim warmen Start mit parametrischem Kopf NEU beginnen:
+# die Ausgabeschicht `value_head.2` (P statt K Ausgaenge) und der Formpuffer `value_head.3`.
+VALUE_HEAD_PARAM_FRESH_PREFIXES = ("value_head.2.", "value_head.3.")
+
+
+def value_head_param_from_state(state: dict):
+    """Form des parametrischen Wert-Hauptkopfs AUS DEN GEWICHTEN: None = freier Kopf (Bestand),
+    sonst "logistic" / "logistic2" aus dem Puffer `value_head.3.param_mode`. Absichtlich NICHT in
+    `checkpoint_model_kwargs`: die Tuerme-Exporte (tools/export_towers_onnx.py) reichen beide
+    Kwarg-Quellen nebeneinander durch, ein doppeltes `value_head_param` brache dort ab."""
+    if VALUE_HEAD_PARAM_KEY not in state:
+        return None
+    code = int(state[VALUE_HEAD_PARAM_KEY])
+    if not 1 <= code <= len(VALUE_HEAD_PARAM_MODES):
+        raise ValueError(f"{VALUE_HEAD_PARAM_KEY}={code} unbekannt")
+    return VALUE_HEAD_PARAM_MODES[code - 1]
+
+
+def value_head_param_kwargs_from_state(state: dict) -> dict:
+    """`{"value_head_param": mode}` bei parametrischem Hauptkopf, sonst leer (Bestands-Checkpoints
+    bekommen dieselben kwargs wie bisher)."""
+    mode = value_head_param_from_state(state)
+    return {} if mode is None else {"value_head_param": mode}
+
+
+def state_for_param_head_warm(state: dict, model_state: dict, mode: str) -> tuple:
+    """g3-b09: Start-Zustand fuer ein Modell MIT parametrischem Hauptkopf `mode`. Rueckgabe
+    (neues Dict, Liste der Modell-Schluessel, die bewusst neu starten); das Original bleibt
+    unberuehrt.
+
+    * Start-Checkpoint mit FREIEM Margin-Kopf (K Ausgaenge): `value_head.2.*` und `value_head.3.*`
+      fallen heraus, alles andere (auch die versteckte Schicht `value_head.0`) bleibt warm.
+    * Start-Checkpoint mit parametrischem Kopf: muss dieselbe Form tragen (Fortsetzung, z.B.
+      g3-b10 ab g3-b09), nichts faellt heraus, keine Schluessel sind neu.
+    Streng (ValueError): Modell ohne parametrischen Kopf, anderes K, nicht formgleiche versteckte
+    Schicht, andere Form im Checkpoint."""
+    if model_state.get(VALUE_HEAD_PARAM_KEY) is None:
+        raise ValueError("state_for_param_head_warm: das Modell traegt keinen parametrischen Kopf")
+    model_mode = VALUE_HEAD_PARAM_MODES[int(model_state[VALUE_HEAD_PARAM_KEY]) - 1]
+    if model_mode != mode:
+        raise ValueError(f"state_for_param_head_warm: Modell hat Form {model_mode!r}, verlangt {mode!r}")
+    loaded_mode = value_head_param_from_state(state)
+    if loaded_mode is not None:
+        if loaded_mode != mode:
+            raise ValueError(f"der Start-Checkpoint traegt die Kopfform {loaded_mode!r}, das Modell "
+                             f"{mode!r} (eine andere Form ueberschriebe die des Modells)")
+        return dict(state), []
+    if "margin_k_range" not in model_state:
+        raise ValueError("state_for_param_head_warm: das Modell hat keinen Margin-Kopf")
+    k_bins = int(model_state["margin_k_range"].numel())
+    hidden = int(model_state["value_head.0.weight"].shape[0])
+    out_w = state.get("value_head.2.weight")
+    if out_w is None or tuple(out_w.shape) != (k_bins, hidden):
+        got = None if out_w is None else tuple(out_w.shape)
+        raise ValueError(f"der Start-Checkpoint traegt keinen freien Margin-Kopf mit {k_bins} Bereichen "
+                         f"(value_head.2.weight {got}, erwartet {(k_bins, hidden)})")
+    for k in ("value_head.0.weight", "value_head.0.bias"):
+        if k not in state or tuple(state[k].shape) != tuple(model_state[k].shape):
+            got = None if k not in state else tuple(state[k].shape)
+            raise ValueError(f"versteckte Schicht des Wertkopfs nicht formgleich: {k} im Start-Checkpoint "
+                             f"{got}, im Modell {tuple(model_state[k].shape)}")
+    fresh = sorted(k for k in model_state if k.startswith(VALUE_HEAD_PARAM_FRESH_PREFIXES))
+    out = {k: v for k, v in state.items() if not k.startswith(VALUE_HEAD_PARAM_FRESH_PREFIXES)}
+    return out, fresh
+
+
 def margin_head_kwargs_from_state(state: dict) -> dict:
     """Ast M: Konstruktorargumente des Margin-Kopfs AUS DEM CHECKPOINT (Puffer
     `margin_k_range`, `margin_residual`, `margin_leaf_mode`). Leer fuer jeden
@@ -1853,7 +1924,7 @@ class Mosaic2DNet(nn.Module):
                  value_head_variant="tanh",
                  margin_k_min=MARGIN_K_MIN, margin_k_max=MARGIN_K_MAX,
                  margin_target="rest", margin_leaf_mode="p", margin_round_blocks="none",
-                 input_rescale_v1=False):
+                 input_rescale_v1=False, value_head_param=None):
         super().__init__()
         if value_head_variant not in VALUE_HEAD_VARIANTS:
             raise ValueError(
@@ -1865,6 +1936,17 @@ class Mosaic2DNet(nn.Module):
                              f"erlaubt: {MARGIN_ROUND_BLOCK_MODES}")
         if margin_round_blocks != "none" and value_head_variant != "margin":
             raise ValueError("margin_round_blocks gilt nur mit value_head_variant='margin'")
+        # g3-b09: parametrischer Hauptkopf nur mit dem Margin-Kopf und nicht mit "feed" (dessen
+        # Eingang ist um die Rundenverteilungen breiter, die Form ist dort nicht gemessen).
+        if value_head_param is not None:
+            if value_head_param not in VALUE_HEAD_PARAM_MODES:
+                raise ValueError(f"value_head_param={value_head_param!r}, erlaubt None oder "
+                                 f"{VALUE_HEAD_PARAM_MODES}")
+            if value_head_variant != "margin":
+                raise ValueError("value_head_param gilt nur mit value_head_variant='margin'")
+            if margin_round_blocks == "feed":
+                raise ValueError("value_head_param ist mit margin_round_blocks='feed' nicht vorgesehen")
+        self.value_head_param = value_head_param
         self.margin_round_blocks = margin_round_blocks
         if value_head_variant == "margin":
             if margin_target not in MARGIN_TARGETS:
@@ -1963,6 +2045,8 @@ class Mosaic2DNet(nn.Module):
                                  torch.tensor(1 if margin_target == "rest" else 0, dtype=torch.long))
             self.register_buffer("margin_leaf_mode",
                                  torch.tensor(MARGIN_LEAF_MODES.index(margin_leaf_mode), dtype=torch.long))
+            if value_head_param is not None:
+                self._apply_value_head_param(value_head_param)
         else:
             self.value_head = nn.Sequential(
                 nn.Linear(hidden_size, value_hidden),
@@ -2054,6 +2138,30 @@ class Mosaic2DNet(nn.Module):
     # kein Puffer: steht nicht im state_dict; nur der Export setzt es je Instanz auf True.
     # Aus (Default) = Ausgaenge, Graph und Training bitgleich zum Stand vor dem Schalter.
     export_margin_moments = False
+
+    def _apply_value_head_param(self, mode: str):
+        """g3-b09: macht aus dem freien Hauptausgang (Linear, ReLU, Linear -> K) den parametrischen
+        (Linear, ReLU, Linear -> P, `ParametricMarginLogits`); Start Lage 0, Skala aus PARAM_START_SD
+        fuer jede Eingabe (letzte Schicht Gewicht 0, Bias auf den Startwert), numerisch wie
+        `MosaicEntityTowersNet._rebuild_value_head_param`. Unterschied: die versteckte Schicht
+        bleibt DIESELBE (gleiche Anfangsgewichte wie ohne den Knopf), und die neue letzte Schicht
+        entsteht mit abgezweigtem Zufallsgenerator, sodass der globale Zustand danach dem des
+        freien Baus gleicht; bei gleichem Seed bleibt Batch-Reihenfolge und Rest-Init identisch
+        zum Lauf ohne den Knopf (Paarung g3-b09 gegen g3-b01)."""
+        import math
+        from entity_towers_net import (PARAM_SCALE_MIN, PARAM_START_SD, ParametricMarginLogits,
+                                       _inv_softplus)
+        ks = self.margin_k_range
+        logits = ParametricMarginLogits(int(ks[0]), int(ks[-1]), mode)
+        first = self.value_head[0]
+        with torch.random.fork_rng(devices=[]):
+            last = nn.Linear(int(first.out_features), logits.n_params)
+        s0 = PARAM_START_SD * math.sqrt(3.0) / math.pi
+        with torch.no_grad():
+            last.weight.zero_()
+            last.bias.zero_()
+            last.bias[1:] = _inv_softplus(s0 - PARAM_SCALE_MIN)
+        self.value_head = nn.Sequential(first, nn.ReLU(), last, logits)
 
     def _add_round_blocks(self):
         """A1/A2 (par.4k): die vier Rundenbloecke und der Puffer `margin_round_mode`; bei
@@ -2612,6 +2720,8 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     in_size = input_size if input_size is not None else state["flat_branch.0.weight"].shape[1]
     ph = state["policy_head.0.bias"].shape[0] if "policy_head.2.weight" in state else 0
     kw = checkpoint_model_kwargs(state)
+    # g3-b09: parametrischer Hauptkopf aus dem Formpuffer; Bestands-Checkpoints: leer.
+    kw.update(value_head_param_kwargs_from_state(state))
     if model_overrides:
         kw.update(model_overrides)
     # g2-b35: Tuerme VOR dem Entity-Zweig (ein Tuerme-Checkpoint ist auch ein Entity-Checkpoint).

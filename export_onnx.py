@@ -37,7 +37,7 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         is_entity_state_dict, entity_hparams_from_state, MosaicEntityNet,
                         checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
                         input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
-                        policy_width_from_state)
+                        policy_width_from_state, value_head_param_kwargs_from_state)
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -136,7 +136,9 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
         conv_channels = hp["d_model"]
         conv_layers = hp["entity_layers"]
         model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
-                                policy_hidden=ph, **checkpoint_model_kwargs(state), **hp)
+                                policy_hidden=ph, **checkpoint_model_kwargs(state),
+                                # g3-b09: parametrischer Hauptkopf aus dem Formpuffer; sonst leer
+                                **value_head_param_kwargs_from_state(state), **hp)
         # Rundenkopf-Derivate am gemeinsamen Netz (PREREG_entity_round_result_heads.md par.10):
         # parametrische Rundenbloecke aus den Puffern `margin_round_heads.<r>.3.param_mode`; bei
         # freien Bloecken (Bestand) bleibt das Modell unveraendert und der Export byte-gleich.
@@ -160,7 +162,8 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
 
     model = Mosaic2DNet(input_size=in_size, num_actions=num_actions, hidden_size=hs, policy_hidden=ph,
                         planes_channels=planes_channels, conv_channels=conv_channels,
-                        conv_layers=max(conv_layers, 1), **checkpoint_model_kwargs(state))
+                        conv_layers=max(conv_layers, 1), **checkpoint_model_kwargs(state),
+                        **value_head_param_kwargs_from_state(state))
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.
     load_state_checked(model, state, allow_partial_load, f"{version} (2d)")
     model.eval()
@@ -252,6 +255,30 @@ def write_round_block_param_metadata(onnx_path: Path, model) -> bool:
     return True
 
 
+VALUE_HEAD_PARAM_META_KEY = "mosaic.value_head_param"
+
+
+def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
+    """g3-b09: Eintrag `mosaic.value_head_param` = "logistic" / "logistic2" in
+    `ModelProto.metadata_props`, NUR beim parametrischen Wert-Hauptkopf (`model.value_head_param`),
+    wie `tools/export_towers_onnx.py` an den Tuermen (Lesestelle `engine/src/entity_infer.rs`
+    `VALUE_HEAD_PARAM_META_KEY`). Freier Kopf: NICHTS, die Datei bleibt wie `torch.onnx.export` sie
+    schrieb. Gibt zurueck, ob geschrieben wurde."""
+    mode = getattr(model, "value_head_param", None)
+    if mode is None:
+        return False
+    import onnx
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == VALUE_HEAD_PARAM_META_KEY for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {VALUE_HEAD_PARAM_META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = VALUE_HEAD_PARAM_META_KEY
+    entry.value = mode
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {VALUE_HEAD_PARAM_META_KEY}={mode} geschrieben")
+    return True
+
+
 def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers, in_size, hs,
                      opset) -> Path:
     """Gemeinsamer Export-Teil fuer 2D- und Entity-Netze: Ausgangsnamen, ONNX-Graph mit den
@@ -277,6 +304,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
     )
     write_input_rescale_metadata(out, model)
     write_round_block_param_metadata(out, model)
+    write_value_head_param_metadata(out, model)
     if isinstance(model, MosaicEntityNet):
         # Beim Entity-Netz tragen die Parameter d_model und Blockzahl (siehe Aufrufer).
         print(f"✅ Exportiert (entity): {out}  (planes_channels={planes_channels}, "

@@ -1006,13 +1006,16 @@ class LrScheduleStartEpoch(unittest.TestCase):
         self.assertIsNone(e(0, "cosine", None, 15, True))
         self.assertIsNone(e(2, "cosine", 8, 6, False))
         self.assertIsNone(e(2, "cosine", 8, 5, False))
+        self.assertIsNone(e(1.5, "cosine", 8, 6, False))          # g3-b10: Bruchteil erlaubt (floor 1 + 6 <= 8)
+        self.assertIsNotNone(e(1.5, "cosine", 8, 8, False))       # floor 1 + 8 > 8
         self.assertIsNone(e(2, "cosine", 8, 6, True))             # mit --resume: seit 2026-12-09 erlaubt
         self.assertIsNotNone(e(2, "cosine", 8, 7, True))          # die uebrigen Schranken gelten weiter
         for args in ((-1, "cosine", 8, 6, False),                 # K < 0
                      (2, "none", 8, 6, False), (2, "plateau", 8, 6, False),
                      (2, "cosine", None, 6, False),               # Horizont nicht ausdruecklich
                      (2, "cosine", 8, 7, False),                  # K + epochs > T_max
-                     (True, "cosine", 8, 6, False), (1.5, "cosine", 8, 6, False)):
+                     (True, "cosine", 8, 6, False), (float("nan"), "cosine", 8, 6, False),
+                     ("2", "cosine", 8, 6, False)):
             msg = e(*args)
             self.assertIsNotNone(msg, args)
             self.assertIn("--lr-schedule-start-epoch", msg, args)
