@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer; Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T alle acht Zellen trainiert, Arenen offen, Plan S (par.12): Einpass VERLIERT, -1,28 Punkte je Partie (z -2,84), HALT H1 beim Nutzer, Sonde Zielqualitaet registriert (par.12a); Blattwert P(Sieg), Reuse und Huellenprofil ohne nachgewiesenen Effekt; Tor-Arenen ausserhalb des Plans (par.11): g3-b01 besteht das SPRT-Tor gegen Tessa und gegen den Erzeuger in beiden Seeds; Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -718,3 +718,35 @@ nachgewiesen.
   g3-b05/b07 drueben) und damit GEBREMST; ein Ersparnis-Vergleich Einpass gegen zwei Paesse ist daraus nicht belastbar.
 - **Nicht geprueft:** die Smoke-Pruefung von Seed 2 (Zeile `[tree_reuse]` je Partie) steht nur im Log der zweiten
   Maschine, das Log ist nicht geholt.
+
+## par.12a Sonde Zielqualitaet Einpass gegen zwei Paesse (Option 3): Registrierung VOR Bau und Lauf (2026-12-13)
+
+Nutzer 2026-12-13: *"option 3 ist ok"*, Freigabe zum Bau *"nur ablation und die sonde"*. Diagnose, kein Verdikt; die
+Pass-Einstellung der Plan-T-Arenen (par.12) entscheidet der Nutzer danach. Frage: liefert die Suche mit Einpass
+(`single_pass_other_val` 1) bei gleicher Sims-Zahl schlechtere SUCHZIELE als mit zwei Paessen, gemessen an einer
+tiefen Referenzsuche, oder ist der Arena-Verlust von Faktor B (par.12, -1,28 Punkte, z -2,84) ueber die Ziele nicht
+sichtbar?
+
+- **Netz und Spec:** g2-b87s1 und g2-b87s2 (Seite B von Plan S), Basis-Spec die von S1 (eu, zwei Paesse, kein Reuse,
+  Bestandsprofil); die Arme unterscheiden sich NUR in `single_pass_other_val` und in den Sims.
+- **Stellungen:** 600 Drafting-Stellungen je Netz-Seed, 120 je Runde R1-R5, aus den Partien der Plan-S-Referenzlaeufe
+  bzw. g3-Self-Play (Quelle legt der Bau fest und nennt sie im Artefakt), je Partie hoechstens 3 Stellungen, nur
+  Stellungen mit mindestens 2 legalen Aktionen. Rekonstruktion exakt, wo die `*_exact`-Felder vorliegen, sonst mit
+  festem Seed; dieselbe Rekonstruktion und derselbe Such-Seed fuer alle Arme einer Stellung.
+- **Arme:** E400 (Einpass, 400 Sims), Z400 (zwei Paesse, 400 Sims). **Referenzen:** RE (Einpass, 6.400 Sims) und RZ
+  (zwei Paesse, 6.400 Sims). Zwei Referenzen, weil eine Referenz im Modus eines Arms diesen Arm per Bau beguenstigt.
+- **Messgroessen** (je Arm gegen je Referenz, gepaart je Stellung; Grundmenge Stellungen, Einheit je Groesse):
+  (1) Top-1-Uebereinstimmung mit dem Referenz-Zug (Anteil); (2) KL(Referenz-Besuchsverteilung || Arm-Verteilung) in
+  nats; (3) Geschwister-Trennschaerfe: Spearman der Kind-Q des Arms gegen die Kind-Q der Referenz ueber die Kinder,
+  die in beiden mindestens 8 Besuche haben (Stellungen mit weniger als 3 solchen Kindern fallen fuer (3) raus, Zahl
+  im Artefakt); (4) Wurzelwert: Versatz Arm minus Referenz und Brier gegen den Partieausgang. Je Runde R1-R5 und
+  gesamt; KI 95 % per Bootstrap ueber PARTIEN (1000 Ziehungen, Seed 20261201).
+- **Lesart (vorab, beschreibend):** "E400 zielgleich" heisst: in (1) bis (3) liegt E400 minus Z400 gegen BEIDE
+  Referenzen nicht signifikant unter 0. Schlaegt jeder Arm nur gegen die Referenz seines eigenen Modus, ist die
+  Frage mit dieser Sonde nicht entscheidbar (Referenz-Bias), und das wird so berichtet. Liegt E400 gegen beide
+  Referenzen darunter, erklaeren die Ziele den Arena-Verlust mindestens teilweise. Kein Ergebnis ersetzt die Arena.
+- **Nicht Teil dieser Registrierung:** der Arm gleicher Rechenzeit (Einpass mit mehr Sims) und eine Arena dazu;
+  beide brauchen ein eigenes Ja des Nutzers.
+- **Bau:** additiver Engine-Einstieg (Suche auf gespeicherter Stellung MIT Spec, Rueckgabe Besuche, Kind-Q,
+  Wurzelwert), Wheel-Bau mit Anker-Invarianz, Sonde `tools/probes/single_pass_target_quality_probe.py` mit
+  Kosten-Smoke auf 20 Stellungen vor dem Lauf; Laufzeit ins Artefakt.

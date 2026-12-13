@@ -106,9 +106,12 @@ Training, kein Faktor; sie beantwortet par.8 Nr. 1 ("Beitrag des Attention-Rumpf
   `trunk.flat`, (flach_zweig) Ausgang `flat_branch.relu`, (beide) als Kontrolle.
 - **Netze:** `models/alphazero_g2-b87s1.pth`, `..._s2.pth` (Warmstart-Basis von g3 Plan T); Rollen-Etikett `actor`
   fuer beide (nur Beschriftung im Artefakt).
-- **Daten:** Tessa-Val-Satz `data/window_entity_g1_k12_val.txt` (150 Dateien), Cache `.cache_eb9c542319c1.h5`
-  (aus der Freigabe der zweiten Maschine kopiert, SHA256 gleich), Haelften per Datei (Seed 20261201), 4.000 Zeilen je
-  Runde und Haelfte. Der Satz ist fuer b87 fremd (Tessa-Erzeugung); das ist gewollt (fester Massstab), heisst aber:
+- **Daten:** Tessa-Val-Satz `data/window_entity_g1_k12_val.txt` (150 Dateien), Haelften per Datei (Seed 20261201),
+  4.000 Zeilen je Runde und Haelfte. Cache: der alte `.cache_eb9c542319c1.h5` passt NICHT mehr (Schluessel enthaelt
+  `NUM_ACTIONS`, seit Netz-Tiling S1 451 statt 415, config.py:85); neu gebaut mit unveraendertem Bestandscode als
+  `.cache_596c45d319c4.h5`. g2-b87 hat 415 Aktionen: die Sonde kuerzt Policy-Ziel und Legalmaske auf 415
+  (`narrow_policy_width`, Abbruch, falls das Ziel jenseits 415 Masse traegt; Zaehlung im Artefakt `policy_breite`).
+  Erster Startversuch am 2026-12-13 brach an diesem Schluessel ab, bevor ein Netz gerechnet war. Der Satz ist fuer b87 fremd (Tessa-Erzeugung); das ist gewollt (fester Massstab), heisst aber:
   absolute Verluste sind nicht mit den g2/g3-Val-Werten vergleichbar, nur die gepaarten Differenzen zaehlen.
 - **Messgroessen:** je Arm gepaarte Differenz zum unveraenderten Netz auf denselben Zeilen, je Runde R1-R5, R3-R5 und
   gesamt: Policy-Verlust, KL der Policy, Brier des Wert-Hauptkopfs, `brier_leaf` (R1-R4 Rundenblock); KI 95 % per

@@ -384,6 +384,28 @@ class HalfCache:
         return out
 
 
+def narrow_policy_width(cache, width: int) -> dict:
+    """Policy-Ziel und Legalmaske auf die Breite eines SCHMALEREN Netzes kuerzen (in place).
+
+    Anlass 2026-12-13: `NUM_ACTIONS` ist seit dem Netz-Tiling S1 451 (config.py:85, Zell-IDs 415..450 additiv neben
+    274..327), g2-b87 hat 415 Aktionen. Ein 415er-Netz sieht die Zell-IDs nicht; gekuerzt wird nur, wenn das Ziel
+    dort KEINE Masse traegt (sonst Abbruch). Legale Zell-IDs in der Maske fallen weg -- genau die Sicht des
+    415er-Netzes, dessen Tiling ueber 274..327 laeuft. Rueckgabe: Zaehlung fuer das Artefakt."""
+    dropped_mass, dropped_legal, rows = 0.0, 0, 0
+    for b in cache.batches:
+        tp, mk = b["target_p"], b["masks"]
+        if tp.shape[1] <= width:
+            continue
+        dropped_mass += float(tp[:, width:].abs().sum())
+        dropped_legal += int((mk[:, width:] > 0).sum())
+        rows += int(tp.shape[0])
+        b["target_p"], b["masks"] = tp[:, :width].contiguous(), mk[:, :width].contiguous()
+    if dropped_mass > 1e-6:
+        raise SystemExit(f"ABBRUCH: Policy-Ziel traegt {dropped_mass:.4g} Masse jenseits Breite {width}")
+    return {"breite_netz": width, "zeilen_gekuerzt": rows, "legale_eintraege_entfernt": dropped_legal,
+            "zielmasse_entfernt": dropped_mass}
+
+
 def build_half_cache(ds, rows, file_pos_local, n_files, batch_size, exclude_round5: bool):
     import torch
     from neural_net import unpack_masks_batch, unpack_planes_batch
@@ -1504,6 +1526,12 @@ def main() -> int:
         if getattr(model, "value_head_variant", None) != "margin":
             raise SystemExit(f"ABBRUCH: {cp} ohne Margin-Wertkopf")
         model.to(device).eval()
+        width = int(ckpt.get("num_actions") or sel.batches[0]["target_p"].shape[1])
+        narrowing = {"auswahl": narrow_policy_width(sel, width), "pruefung": narrow_policy_width(chk, width)}
+        if narrowing["pruefung"]["zeilen_gekuerzt"]:
+            print(f"  Policy-Breite des Netzes {width}: Ziel/Maske gekuerzt, "
+                  f"{narrowing['pruefung']['legale_eintraege_entfernt']:,} legale Zell-IDs entfernt (Pruefhaelfte)",
+                  flush=True)
         specs = ablation_specs(model)
         n_layers_probe = len(specs)
         label = f"{net_role} s{seed}"
@@ -1515,6 +1543,7 @@ def main() -> int:
             res["branch_ablation"] = evaluate_branch_ablation(model, specs, sel, chk, device, boot_idx,
                                                               exclude_round5, label)
         res.setdefault("sekunden", round(time.monotonic() - t_net, 1))
+        res["policy_breite"] = narrowing
         res.update({"checkpoint": cp, "rolle_netz": net_role, "seed": seed, "version": ckpt.get("version"),
                     "epochs": ckpt.get("epochs"),
                     "a1_rundenbloecke": getattr(model, "margin_round_blocks", "none"),
