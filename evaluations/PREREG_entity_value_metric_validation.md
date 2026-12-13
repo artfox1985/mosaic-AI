@@ -416,6 +416,33 @@ unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende no
   - **Laufzeit:** 148,6 s Wanduhr, 133,0 s CPU, 1 Thread, davon 140 s Lesen der 145 Val-Dateien; GEBREMST moeglich
     (Parallelsitzung an K9, Last nicht geprueft).
 
+## par.6d Nachrechnung: Arena mit sequentiellem Abbruch statt Kennzahl (2026-12-13, Nutzer: *"Ja, nachrechnen"*)
+
+Frage nach dem Durchfallen von K8c: spart der vorhandene Abbruch aus `tools/paired_gating.py` (Bernoulli-SPRT auf
+den Paaren mit 2:0 oder 0:2, p0 0,50 gegen p1 0,65, alpha = beta = 0,05, Blick nach jedem Block zu 5 Paaren) genug,
+um die Arena als Feinmass billiger zu machen? Nachgespielt an den 13 Arenen fester Laenge aus par.6c, in beide
+Richtungen, ohne eine Partie (`tools/probes/arena_sequential_stop_replay.py`, Artefakt
+`evaluations/artifacts/arena_sequential_stop_replay.json`). n 13 Arenen zu 200 Paaren, Grundmenge Paare, Einheit
+Partien; Bezug ist das registrierte Urteil fester Laenge (Margin B minus A, z ueber 40 Blockmittel; die Margins
+des Skripts stimmen mit par.6c ueberein).
+
+- **Grosse Abstaende: frueh und richtig.** W1 s1 und s2 Abbruch nach 20 Paaren (40 von 400 Partien), W4 s1 nach
+  35 Paaren (70 von 400), jeweils "A besser".
+- **Kleine Abstaende: kein Gewinn.** Von den drei Arenen, die mit fester Laenge fuer B entschieden sind (t5 s1
+  z +2,38, t17 s2 z +3,58, t18 s3 z +2,34), und den zwei offen positiven (t7 s2, t17 s1) bricht keine ab; alle
+  fuenf laufen bis zum Deckel. Die Regel zaehlt Doppelsiege, das Urteil der Arenen ist die Margin: t17 s2 hat 48 : 67
+  Doppelsiege bei 85 geteilten Paaren, End-LLR fuer B +0,46 gegen die Schranke 2,94.
+- **Zwei Abbrueche, die das volle Ergebnis nicht traegt:** W4 s2 "A besser" nach 90 Paaren, am Ende Margin +0,48
+  (z +0,49) und LLR -2,05; t5 s2 "B besser" nach 85 Paaren, am Ende LLR -0,36 (Margin +1,17, z +1,08). t6 s1 und
+  s2 brechen fuer A ab (30 und 160 Paare), in der Richtung der Margin (-2,03 und -1,00), End-LLR -0,91 und +0,67.
+  t7 s1 "keiner besser" nach 185 Paaren.
+- **Summe:** 3.250 von 5.200 Partien gespielt (62,5 %). Ohne die zwei nicht getragenen Abbrueche und ohne t6 waeren
+  es die drei grossen Faelle mit zusammen 1.050 gesparten Partien (20 %), genau die, die auch der Brier entscheidet.
+- **Lesart:** der vorhandene Abbruch ist kein Ersatz fuer eine Feinkennzahl. Er spart dort, wo der Brier schon
+  urteilt, und bei Abstaenden von 1 bis 3 Punkten laeuft er entweder durch oder haelt an einer Zwischenfuehrung
+  an. Ein Abbruch auf der Margin statt auf Doppelsiegen ist NICHT nachgespielt; er waere eine neue Regel, die vor
+  dem Nachrechnen festzulegen waere.
+
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
 Nutzer 2026-12-05: *"Dann kannst einen sweep mit diversen passenden Kennzahlen ueber die bisherigen Kandidaten
