@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2 Schritt 1 gebaut (Sims-Stufe, t70-t73, par.4i-e), S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -412,6 +412,20 @@ plan das wir auf die zweitmaschine schieben"*.
     zurueckgestellt, `PREREG_entity_round_result_heads.md` par.3). Warmstart eines 415er-Checkpoints: `train.py`
     verbreitert `policy_head.2` beim Laden auf 451 (`widen_policy_head_rows`), g2-b87 traegt genau diese Schicht
     (geprueft am Checkpoint); ein echter Trainingsstart war das nicht. Kein neues Wheel gebaut.
+  - **S2 Schritt 1 GEBAUT (2026-12-13, VOR dem Lauf; Nutzer: Arbeit fuer die zweite Maschine).** Sims-Stufe der
+    Minisuche nach par.4i-a (g2-b23 Nr. 1). Kennungen g2-b101sN (8 Sims), g2-b102sN (16), g2-b103sN (32), N = 1, 2;
+    Specs = `g2-b16sN.spec.json` plus `tiling_search_sims` (einziges abweichendes Feld). Gespiegelt nach Stammdatei
+    par.7a: Seite A = g2-b103sN (32, Referenz), Seite B = 8 bzw. 16, beide auf `alphazero_g2-b16sN_leafeu.onnx`;
+    400 Sims, c_puct 1,5, Block 5, SPRT p0 0,5 gegen p1 0,65, Deckel 200 Paare, `--log-games`. Tags und Seeds: t70
+    (8 gegen 32, s1, 20261361), t71 (8 gegen 32, s2, 20261362), t72 (16 gegen 32, s1, 20261361), t73 (16 gegen 32,
+    s2, 20261362). Regel unveraendert (par.4i-a). Kette `tools/chains/entity_g3_s2_sims_stage.ps1`, Anweisung
+    `tools/chains/entity_g3_s2_sims_stage_remote.md`. Smoke (3 Paare g2-b101s1 gegen g2-b103s1): 6 von 6 Partien
+    mit `[tiling_s2]`-Zeile, Minisuche aktiv (Vorwaertspaesse ab Runde 2, Zellwechsel kommen vor); 17,0 s je Partie
+    gegen 17,4 s ohne S2 (je n = 6 Partien, 14 Threads, exklusiv; Smoke, keine Planungsgroesse). Voraussetzung:
+    Wheel ab `e1008d37`; das Wheel der Hauptmaschine (2026-12-10) kannte das Feld nicht und ist am 2026-12-13 neu
+    gebaut, Anker-Drift danach GRUEN (1.763 Schritte, `anchor_v2_drift_live_wheel_20261213.json`).
+    `tools/probes/tiling_s0_from_arena.py` liest die `[tiling_s2]`-Zeile nicht; die S2-Zaehler sind bei der
+    Auswertung aus dem Log zu ziehen.
 - **Bau parallel:** S2, S3 und S4 werden parallel zum S1-Test von einem Subagenten gebaut. Die Kettenregel aus
   par.4i-a gilt fuer LAUF und Abnahme (jede Stufe gegen die bestandene vorige), nicht fuer den Bau.
 - **Lauf:** g2-b23 (S2) und g2-b24 (S3) laufen auf der zweiten Maschine (bestaetigt par.4i-a).
