@@ -764,10 +764,8 @@ class TrainLoop(fa._EpochRun, unittest.TestCase):
     def _setup_mix(self, teacher=None):
         import train
         return train.LossSetup(
-            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
-            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
             exclude_round5=False, value_weight=0.2, points_weight=0.5,
-            moon_loss_weight=1.0, surprise_alpha=0.0, surprise_confidence_min=0.0,
+            moon_loss_weight=1.0,
             mse_loss=torch.nn.MSELoss(), margin_dist=(self.K_MIN, self.K_MAX, True),
             margin_form_teacher=teacher)
 
@@ -813,17 +811,6 @@ class TrainLoop(fa._EpochRun, unittest.TestCase):
         steps = []
         self._epoch(self._setup_mix(), with_ref=False, steps=steps)
         self.assertEqual(steps, [1, 2])
-
-    def test_model_inputs_strip_teacher_field(self):
-        import train
-        batch = self._batch(1, side_mix=True)
-        b = batch[0].shape[0]
-        ds = self._dataset(side_mix=True)
-        ds.margin_form_teacher_ref = torch.zeros(1)
-        withref = batch + (torch.zeros(b, 2, dtype=torch.long),)
-        planes, states = train._model_inputs_from_batch(withref, ds, "cpu", "2d", self._setup_mix())
-        self.assertTrue(torch.equal(planes, batch[0].float()))
-        self.assertTrue(torch.equal(states, batch[1].float()))
 
 
 class TrainChecks(unittest.TestCase):

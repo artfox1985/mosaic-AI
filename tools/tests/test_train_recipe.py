@@ -41,7 +41,7 @@ V33_ARM_ARGV = ["--name", "v33-b03", "--load", "v32-b01_brierbest",
                 "--val-frac", "0.1", "--encoder", "2d", "--value-head", "wdl",
                 "--value-target-variant", "nortv", "--value-target-lambda", "0.7",
                 "--moon-loss-weight", "0.0",
-                "--opp-points-head", "--destretch-a", "0.0051", "--destretch-b", "1.9269",
+                "--opp-points-head",
                 "--select-by-brier", "--fast-loader", "--seed", "20260957"]
 
 ARM_RECIPE = {
@@ -51,7 +51,7 @@ ARM_RECIPE = {
                "lr_t_max": 12, "encoder": "2d", "value_head": "wdl",
                "value_target_variant": "nortv", "value_target_lambda": 0.7,
                "moon_loss_weight": 0.0,
-               "opp_points_head": True, "destretch_a": 0.0051, "destretch_b": 1.9269,
+               "opp_points_head": True,
                "select_by_brier": True, "fast_loader": True, "seed": 20260957},
     "env": {"MOSAIC_FEATURES_FROM_RUST": "1"},
     "classes": {
@@ -356,7 +356,7 @@ class Ordering(unittest.TestCase):
 
     def test_recipe_env_is_applied_before_imports_that_read_it(self):
         applied = self.text.index("_RECIPE_PRE = apply_recipe_env_from_argv(")
-        for marker in ("\nimport torch", "\nfrom weight_average import","\nfrom config import",
+        for marker in ("\nimport torch", "\nfrom config import",
                        "\nfrom train_manifest import", "\nfrom corpus_dataset import",
                        "\nfrom neural_net import"):
             self.assertLess(applied, self.text.index(marker),
@@ -375,11 +375,11 @@ class Ordering(unittest.TestCase):
         self.assertLess(guard, body.index("write_train_manifest("))
 
     def test_result_checkpoints_are_written_atomically(self):
-        """Code-Review #23: final, _best, _brierbest und _avg (par.16) nur ueber save_checkpoint_atomic."""
+        """Code-Review #23: final, _best und _brierbest nur ueber save_checkpoint_atomic."""
         body = self.text[self.text.index("\ndef train("):]
-        # final, _best, _brierbest, _avg (par.16), _ep<k> (--save-epoch-models),
+        # final, _best, _brierbest, _ep<k> (--save-epoch-models),
         # _e1pNN (--first-epoch-snapshots, g2-b42)
-        self.assertEqual(body.count("save_checkpoint_atomic("), 6)
+        self.assertEqual(body.count("save_checkpoint_atomic("), 5)
         for name in ("checkpoint, save_path", "best_checkpoint, best_save_path",
                      "bb_checkpoint, bb_save_path"):
             self.assertNotIn(f"torch.save({name.split(',')[0]}, str(", body)

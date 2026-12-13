@@ -54,18 +54,6 @@ from pathlib import Path
 from datetime import datetime
 from torch.utils.data import DataLoader
 
-from weight_average import (WEIGHT_AVERAGE_MODES, DEFAULT_WEIGHT_AVERAGE_DECAY,
-                            DEFAULT_WEIGHT_AVERAGE_FROM_EPOCH, WEIGHT_AVERAGE_SELECTS,
-                            DEFAULT_WEIGHT_AVERAGE_SELECT, WeightAverager,
-                            copy_bn_stats, preserved_rng, recompute_bn_stats,
-                            validate_weight_average_args)
-# Die Literale in der train()-Signatur und im argparse-Block (none / 0.75 / 2 / final) MUESSEN diesen
-# Konstanten entsprechen: tools/tests/source_parser.py baut den Parser per exec ohne die
-# Importe nach, und ast.literal_eval liest die Signatur-Defaults (test_margin_thresholds.py).
-assert WEIGHT_AVERAGE_MODES == ("none", "ema", "swa")
-assert DEFAULT_WEIGHT_AVERAGE_DECAY == 0.75 and DEFAULT_WEIGHT_AVERAGE_FROM_EPOCH == 2
-assert WEIGHT_AVERAGE_SELECTS == ("final", "brierbest") and DEFAULT_WEIGHT_AVERAGE_SELECT == "final"
-
 
 # ── Diagnose-Instrumentierung (2026-07-31, Task #11 Phase 2, fs_2d_s1-
 # Absturzuntersuchung) ────────────────────────────────────────────────────
@@ -159,37 +147,10 @@ def _system_mem_info_gb():
         return None
 
 
-def plackett_luce_moon_loss(pred_moon, moon_targets):
-    """Negative Log-Likelihood der DFS-Referenz-Reihenfolge unter einem
-    Plackett-Luce-Modell über die 5 rohen Moon-Head-Scores (sequenzieller
-    Softmax über die jeweils noch nicht platzierten, ursprünglich vorhandenen
-    Farben — Rust-Pendant: net_mcts.rs::plackett_luce_prob, hier differenzierbar
-    fürs Training). `moon_targets`: je Farbe der Rang (0=zuerst…4=zuletzt) oder
-    -1 (Farbe nicht in der Restmenge dieses Samples). Gibt (B,) NLL zurück —
-    Zeilen ohne jede gültige Farbe (kein Sonnenzug) liefern 0.
-    Nutzt -1e9 statt -inf als Masken-Wert: nach der Max-Subtraktion in
-    log_softmax bleibt eine vollständig maskierte Zeile ein wohldefiniertes
-    Gleichverteilungs-Softmax (kein NaN), unabhängig davon ob ihr Beitrag
-    später über `has_rank_t` verworfen wird."""
-    present = moon_targets >= 0                      # (B,5) bool
-    placed = torch.zeros_like(present)
-    total_nll = torch.zeros(moon_targets.shape[0], device=moon_targets.device)
-    for t in range(5):
-        is_rank_t = present & (moon_targets == t)     # (B,5): genau 1 True je Zeile, falls Rang t existiert
-        has_rank_t = is_rank_t.any(dim=1)
-        avail = present & (~placed)
-        masked_logits = pred_moon.masked_fill(~avail, -1e9)
-        log_probs = F.log_softmax(masked_logits, dim=1)
-        step_nll = -(log_probs * is_rank_t.float()).sum(dim=1)
-        total_nll = total_nll + torch.where(has_rank_t, step_nll, torch.zeros_like(step_nll))
-        placed = placed | is_rank_t
-    return total_nll
-
-
 # Unsere dynamischen Pfade aus der Config laden
 from config import (MODELS_DIR, DATA_DIR, NUM_ACTIONS, BATCH_SIZE, LEARNING_RATE, VALUE_WEIGHT,
                     POINTS_WEIGHT,
-                    POINTS_DIST_BINS, POINTS_DIST_SIGMA)
+                    POINTS_DIST_BINS)
 from head_warmstart import apply_head_warmstart
 
 # Netz/Dataset (PyTorch) liegen jetzt neben der Rust-Engine in engine/py/.
@@ -199,10 +160,10 @@ from train_manifest import (policy_carrier_report, corpus_composition,
                             _SELFPLAY_FILENAME_RE)
 from corpus_dataset import MosaicDataset, _bootstrap_coherence_mode
 from neural_net import (
-    Mosaic2DNet, MosaicEntityNet, TD_LAMBDA, POLICY_TARGET_SHARPEN_EXPONENT,
+    Mosaic2DNet, MosaicEntityNet, POLICY_TARGET_SHARPEN_EXPONENT,
     VALUE_SCHEMA_VERSION, encoder_from_state_dict, VALUE_HEAD_VARIANTS,
     named_outputs, drop_retired_head_keys,
-    value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch, RANKING_TOPK,
+    value_head_variant_from_state, unpack_planes_batch, unpack_masks_batch,
     MARGIN_ROUND_BLOCK_MODES, VALUE_HEAD_PARAM_MODES, state_for_param_head_warm,
     value_head_param_from_state,
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
@@ -220,9 +181,6 @@ from entity_towers_net import (MosaicEntityTowersNet, towers_state_from_joint,
                                towers_opp_head_load_error,
                                # par.5c g2-b45: Wert-Block startet als Kopie
                                towers_state_with_value_block_copy)
-# E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
-# Margen-Schwellen als Zusatzverlust am WDL-Logit, kein neuer Kopf.
-from margin_thresholds import MARGIN_THRESHOLDS, initial_log_scale, margin_threshold_loss
 from file_cache_key import _final_margin_key
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
 from file_cache_key import _margin_dist_key
@@ -232,6 +190,12 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
+from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
+    LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
+    plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
+    _margin_form_teacher_rows, split_batch_extras, prepare_base_batch, policy_loss,
+    fold_value_weight, row_weight_columns, add_moon_term, train_value_loss, points_loss_fn,
+    opp_points_loss_fn, compose_loss, ValRoundBlocks, val_value_loss, ValAccumulator)
 # Literal im argparse-Block (tools/tests/source_parser.py baut den Parser ohne Importe).
 assert LOSS_WEIGHTING_MODES == ("fixed", "uncertainty_heads", "uncertainty_heads_rounds")
 
@@ -249,73 +213,6 @@ assert LOSS_WEIGHTING_MODES == ("fixed", "uncertainty_heads", "uncertainty_heads
 
 
 
-def points_dist_loss(logits, targets, model, rw2, denom):
-    """Task #12: Kreuzentropie des Verteilungs-Punktekopfs gegen ein
-    HL-Gauss-geglaettetes Ziel.
-
-    `targets` ist der skalare tanh-gestauchte Punktedifferenz-Wert in [-1, 1].
-    Statt ihn hart auf ein Bin zu legen (Two-Hot), wird eine Normalverteilung
-    um ihn gelegt und ueber die Bin-KANTEN integriert (Differenz der Gauss-CDF)
-    -- laut Farebrother et al. 2024 ("Stop Regressing") durchweg besser als
-    Two-Hot, weil benachbarte Bins Gradient bekommen und das Ziel damit
-    glatt in der Zielgroesse ist.
-
-    Ziele ausserhalb von [-1, 1] koennen nicht auftreten (tanh), die
-    Renormierung faengt aber die an den Raendern abgeschnittene
-    Wahrscheinlichkeitsmasse ab.
-    """
-    edges = model.points_bin_edges.to(logits.device)          # (B+1,)
-    sigma = POINTS_DIST_SIGMA * (edges[1] - edges[0])
-    y = targets.view(-1, 1)                                    # (N, 1)
-    # Gauss-CDF an jeder Bin-Kante: Phi(z) = 0.5*(1+erf(z/sqrt(2)))
-    cdf = 0.5 * (1.0 + torch.erf((edges.view(1, -1) - y) / (sigma * math.sqrt(2.0))))
-    probs = cdf[:, 1:] - cdf[:, :-1]                            # (N, B)
-    probs = probs / probs.sum(dim=1, keepdim=True).clamp(min=1e-8)
-    ce = -(probs * F.log_softmax(logits, dim=-1)).sum(dim=-1, keepdim=True)
-    if rw2 is None:
-        return ce.mean()
-    return (ce * rw2).sum() / denom
-
-
-def _unpack_optional_outputs(model, out_tuple):
-    """Die OPTIONALEN Ausgaben von `model(...)`: `points_dist`-Logits (Task #12),
-    `value_wdl_logits` (Task #34), `opp_points` (Task #28). Seit K7
-    (2026-11-30) per NAME (`neural_net.named_outputs`), nicht mehr per Index
-    hinter festen fuenf Ausgaengen -- `moon` ist optional, `ownership` und
-    `endgame` gibt es nicht mehr. Gibt `(pred_points_logits,
-    pred_value_wdl_logits, pred_opp_points)` zurueck, je `None` wenn nicht
-    vorhanden."""
-    heads = named_outputs(model, out_tuple)
-    return heads.get("points_dist"), heads.get("value_wdl_logits"), heads.get("opp_points")
-
-
-# ── Task #35b, "Ranking-Loss auf Geschwister-Q" (Research-Report Idee 7.1)
-# ──────────────────────────────────────────────────────────────────────────
-# Paarweiser RankNet-Stil-Loss auf den Policy-LOGITS: fuer je zwei
-# Geschwister-Kandidaten (RANKING_CACHE_FIELDS, siehe neural_net.py) mit
-# klar unterschiedlichem Suchwert Q soll der Kandidat mit dem GROESSEREN Q
-# auch den GROESSEREN Policy-Logit bekommen -- ein zusaetzliches Signal
-# neben der bestehenden Kreuzentropie auf der Besuchs-Softmax (die nur die
-# GESAMTVERTEILUNG trifft, nicht explizit die paarweise REIHENFOLGE der
-# Kandidaten trainiert). Additiv, `--ranking-loss-weight` (Default 0.0 =
-# AUS) multipliziert das Gewicht in den Gesamt-Loss -- bei 0.0 wird der
-# Term unten in `train()` komplett uebersprungen (kein Gradient, keine
-# zusaetzliche Rechenzeit, byte-identisches Bestandsverhalten).
-#
-# MARGIN: nur Paare mit |q_i - q_j| > RANKING_MARGIN fliessen ein (Rauschen
-# zwischen nahezu gleichwertigen Kandidaten soll kein hartes Rang-Signal
-# erzeugen, siehe Task-Vorgabe "klare Q-Differenz"). Bewusst eine
-# Code-Konstante statt ein weiteres CLI-Flag -- Loss-Design soll einfach
-# bleiben (STATUS.md-Vorgabe); kann bei Bedarf spaeter zum Flag werden.
-RANKING_MARGIN = 0.02
-
-# Alle ungeordneten Paare aus den RANKING_TOPK Cache-Slots, EINMAL
-# vorberechnet (K=8 -> 28 Paare) -- vektorisiert per Gather/Index statt
-# einer Python-Schleife ueber Paare je Sample.
-_RANKING_PAIR_IDX = list(itertools.combinations(range(RANKING_TOPK), 2))
-_RANKING_PAIR_I = [i for i, _ in _RANKING_PAIR_IDX]
-_RANKING_PAIR_J = [j for _, j in _RANKING_PAIR_IDX]
-
 # Ab welchem --epochs die Cosine-Warnung greift (siehe Scheduler-Block in
 # `train()`). Herleitung, nachgerechnet: CosineAnnealingLR mit eta_min=0 hat
 # den Faktor (1 + cos(pi * t / T_max)) / 2.
@@ -328,248 +225,6 @@ _RANKING_PAIR_J = [j for _, j in _RANKING_PAIR_IDX]
 # eine Meldung verdient. Die Zahl ist eine Auslegungsschwelle fuer eine
 # WARNUNG, kein gemessener Optimalwert -- sie aendert kein Verhalten.
 COSINE_TMAX_WARN_EPOCHS = 25
-
-
-def _pairwise_ranking_loss(policy_logits, ranking_action_ids, ranking_child_q, ranking_mask):
-    """Task #35b: paarweiser Ranking-Loss + deskriptive Ranking-Accuracy.
-
-    `policy_logits`: (B, NUM_ACTIONS) rohe Policy-Logits (VOR Masking/
-    Softmax -- die gespeicherten Geschwister-Aktionen sind per Konstruktion
-    immer legale, tatsaechlich im Root-Suchbaum gesehene Kandidaten, ein
-    zusaetzliches illegal-Masking ist hier nicht noetig).
-    `ranking_action_ids`: (B, RANKING_TOPK) int, -1 = nicht belegter Slot.
-    `ranking_child_q`: (B, RANKING_TOPK) float, [0,1]-Skala (root_child_q roh,
-    siehe RANKING_CACHE_FIELDS-Kommentar in neural_net.py -- kein Remap
-    noetig, nur Differenzen/Vorzeichen gehen ein).
-    `ranking_mask`: (B,) float, 1.0 = Sample nutzbar (deckt bereits
-    <2-Geschwister UND pol_w==0 ab, siehe Cache-Bau).
-
-    Fuer jedes Paar (i,j) aus den RANKING_TOPK Slots mit BEIDEN Slots belegt,
-    Sample-Maske=1 UND |q_i-q_j|>RANKING_MARGIN: RankNet-Logistik-Loss
-    `softplus(-sign(q_i-q_j) * (logit_i-logit_j))` -- 0 (im Limit), wenn der
-    Logit mit dem groesseren Q auch tatsaechlich groesser ist, waechst sonst.
-
-    Rueckgabe `(loss, accuracy_or_None, n_pairs)`: `loss` ist ein
-    Skalar-Tensor (0.0 bei keinem einzigen gueltigen Paar im Batch, sicher
-    endlich/differenzierbar). `accuracy` ist der Anteil der gueltigen Paare,
-    bei denen das Logit-Vorzeichen zum Q-Vorzeichen passt (rein deskriptiv,
-    STATUS.md-Vorgabe "Val-Metrik: paarweise Ranking-Accuracy") -- `None`
-    bei keinem gueltigen Paar im Batch. `n_pairs` = Anzahl gueltiger Paare
-    (fuer Batch-uebergreifende Mittelung im Aufrufer)."""
-    device = policy_logits.device
-    ids = ranking_action_ids.long()
-    valid_slot = ids >= 0                                   # (B,K) bool
-    ids_clamped = ids.clamp(min=0)
-    logits_k = policy_logits.gather(1, ids_clamped)          # (B,K)
-    q_k = ranking_child_q.float()                            # (B,K)
-
-    idx_i = torch.tensor(_RANKING_PAIR_I, device=device, dtype=torch.long)
-    idx_j = torch.tensor(_RANKING_PAIR_J, device=device, dtype=torch.long)
-    logit_i = logits_k[:, idx_i]                              # (B,P) P=28
-    logit_j = logits_k[:, idx_j]
-    q_i = q_k[:, idx_i]
-    q_j = q_k[:, idx_j]
-    valid_pair = (valid_slot[:, idx_i] & valid_slot[:, idx_j]).float()
-
-    dq = q_i - q_j
-    margin_ok = (dq.abs() > RANKING_MARGIN).float()
-    sample_ok = ranking_mask.view(-1, 1).float()
-    w = valid_pair * margin_ok * sample_ok                   # (B,P)
-
-    sign = torch.sign(dq)
-    logit_diff = logit_i - logit_j
-    per_pair_loss = F.softplus(-sign * logit_diff)
-    n_pairs = w.sum().item()
-    loss = (per_pair_loss * w).sum() / w.sum().clamp(min=1e-6)
-
-    accuracy = None
-    if n_pairs > 0:
-        correct = ((sign * logit_diff) > 0).float()
-        accuracy = (correct * w).sum().item() / n_pairs
-    return loss, accuracy, n_pairs
-
-
-def _destretch_wdl_target(targets_v_wdl, wdl_outcome, a, b):
-    """Erosions-Arm B (`--wdl-bootstrap-destretch`): entstaucht den
-    Bootstrap-Anteil des `values_wdl`-Ziels OHNE Cache-Neubau.
-
-    Hintergrund (Audit Befund 1): `bootstrap_value` stammt aus Suchen der
-    Generator-Netze (tanh-Kopf) -- eine per `(v+1)/2` als Wahrscheinlichkeit
-    etikettierte, gestauchte Punkte-Marge (gemessener Platt-Fit des
-    Champions: B~1,93). Der Cache speichert nur das fertige Blend
-    `t = TD_LAMBDA*bv + (1-TD_LAMBDA)*y`, aber `y` (`wdl_outcome`) liegt roh
-    daneben -- `bv` ist daher algebraisch exakt rekonstruierbar
-    (`bv = (t - (1-TD_LAMBDA)*y) / TD_LAMBDA`; der [0,1]-Clamp beim Cache-Bau
-    kann nie gebunden haben, ein Konvex-Blend zweier [0,1]-Werte bleibt in
-    [0,1]). Dann Platt-Streckung `sigmoid(a + b*logit(bv))` und Neu-Blend.
-    Wo `y == -1` (kein echter Ausgang) bleibt das Ziel unveraendert.
-    Grenzfall bv==y (Record ohne bootstrap_value): logit sattigt, sigmoid
-    reproduziert ~y, Ziel bleibt effektiv unveraendert -- korrekt."""
-    valid = wdl_outcome >= 0.0
-    y = wdl_outcome.clamp(min=0.0)
-    bv = ((targets_v_wdl - (1.0 - TD_LAMBDA) * y) / TD_LAMBDA).clamp(1e-6, 1.0 - 1e-6)
-    logit_bv = torch.log(bv / (1.0 - bv))
-    bv_corr = torch.sigmoid(a + b * logit_bv)
-    t_corr = TD_LAMBDA * bv_corr + (1.0 - TD_LAMBDA) * y
-    return torch.where(valid, t_corr, targets_v_wdl)
-
-
-
-@dataclass(frozen=True)
-class LossSetup:
-    """Wie der Verlust gerechnet wird -- die Knoepfe, die BEIDE Epochen-
-    Durchgaenge brauchen.
-
-    Ein Buendel, kein Sammelbeutel: jedes Feld beantwortet dieselbe Frage
-    ("wie wird aus Netzausgabe und Ziel eine Zahl?"). Ohne dieses Buendel
-    haette `_train_one_epoch` 21 und `_validate_one_epoch` 20 Parameter --
-    eine Naht, die so breit ist, ist keine.
-
-    `frozen`, weil sich innerhalb eines Laufs keiner dieser Werte aendert;
-    ein versehentliches Zuweisen im Durchgang faellt damit sofort auf.
-    """
-    destretch_a: float
-    destretch_b: float
-    wdl_bootstrap_destretch: bool
-    wdl_hard_only: bool
-    wdl_label_smooth: float
-    ranking_loss_weight: float
-    exclude_round5: bool
-    value_weight: float
-    points_weight: float
-    moon_loss_weight: float
-    surprise_alpha: float
-    surprise_confidence_min: float
-    mse_loss: object
-    # E2-Arm (`--margin-thresholds`): die fuenf lernbaren Rundenskalen
-    # (`margin_thresholds.initial_log_scale`) oder None = AUS. Bei None wird
-    # der Term in beiden Durchgaengen komplett uebersprungen (kein Gradient,
-    # keine Rechenzeit, Batch-Tupel unveraendert) -- Bestand byte-identisch.
-    margin_log_scale: object = None
-    margin_threshold_weight: float = 0.0
-    # Ast M (`--value-head margin`, margin_dist.py): (k_min, k_max, residual) oder
-    # None = AUS. Mit Wert haengen `margin_eff_final`/`margin_now` im Batch (hinter
-    # `final_margin`, vor dem Wertgewicht), und der Wertverlust ist die
-    # Kreuzentropie ueber die Margin-Bereiche.
-    margin_dist: object = None
-    # par.4k (`--loss-weighting`, loss_weighting.py): `UncertaintyLossWeights` oder
-    # None = fixed. Bei None bleibt die Verlustsumme Operation fuer Operation die
-    # bisherige (Handgewichte value_weight/points_weight).
-    loss_weights: object = None
-    # Feste Arme A1/A2 (PREREG_entity_value_target.md par.4k, `--margin-round-blocks`):
-    # "none" = Bestand (kein Blockverlust, Summe Operation fuer Operation die bisherige),
-    # sonst Verlust der vier abgekoppelten Rundenbloecke mit Gewicht `value_weight` je Block.
-    margin_round_blocks: str = "none"
-    # g2-b47 (PREREG_entity_shared_base_towers.md par.5d, `--margin-form-sigma` bzw.
-    # `--margin-form-sigma-by-round`): Glockenbreite des weichen Form-Ziels je Runde R1..R5
-    # (Tupel aus fuenf Werten in Punkten; eine feste Breite steht fuenfmal darin) oder
-    # None = hartes Form-Ziel, Bestand bitgleich (margin_dist.py bekommt `form_sigma=None`).
-    margin_form_sigma_by_round: object = None
-    # g2-b49 (PREREG_entity_shared_base_towers.md par.5d, `--margin-form-teacher`): (Tabelle der
-    # Lehrer-Verteilungen [M, K] float16, mu) oder None = hartes Form-Ziel, Bestand bitgleich.
-    # Die Tabelle gilt fuer den Datensatz, dessen `margin_form_teacher_ref` auf sie zeigt; die
-    # Validierung bekommt deshalb ein eigenes Setup (`val_loss_setup`).
-    margin_form_teacher: object = None
-    # Geltungsbereich des Lehrer-Ziels (PREREG_entity_g2_window.md par.5b, ENTSCHEID 2026-12-08,
-    # `--margin-form-teacher-scope`): "form" = Bestand (Lehrer nur in der Form, bitgleich),
-    # "full" = mu * Bestandsverlust + (1 - mu) * Kreuzentropie gegen die ganze Lehrer-Verteilung.
-    margin_form_teacher_scope: str = "form"
-    # Verlustgewichte je Rolle (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md Absatz "Zwei
-    # eigens trainierte Tuerme"): `RoleWeights` oder None = Bestand. Bei None bleibt die
-    # Verlustsumme Operation fuer Operation die bisherige; mit Wert bildet
-    # `role_weighted_loss` die Summe, und ein Term mit Gewicht 0 wird NICHT addiert (kein
-    # Gradient, auch kein 0 * NaN), aber weiter berechnet und protokolliert.
-    role_weights: object = None
-    # g4 T4 (policy_certainty.py, `--policy-certainty-measure/-alpha`): (Mass, alpha) oder None =
-    # Bestand, bitgleich (der Block unten wird dann ganz uebersprungen).
-    policy_certainty: object = None
-
-
-@dataclass(frozen=True)
-class RoleWeights:
-    """Gewichte der vier Verluste, wie sie in die Summe eingehen (`role_weighted_loss`).
-
-    policy: Faktor auf den Policy-Verlust (einschliesslich Mondterm, der auf `p_loss`
-    addiert ist); value/points: die wirksamen Handgewichte (`--value-weight`/
-    `--points-weight` bzw. config.py); opp_points: `--opp-points-weight`, ungesetzt
-    gleich points (Bestand: Gegnerpunkte haengen am Punktegewicht)."""
-    policy: float
-    value: float
-    points: float
-    opp_points: float
-
-
-def role_weighted_loss(p_loss, v_loss, points_loss, opp_loss, ranking_loss, role_weights,
-                       ranking_loss_weight: float):
-    """Gesamtverlust mit Rollengewichten (nur mit --loss-weighting fixed; train() bricht
-    sonst ab). Ein Term mit Gewicht 0 wird uebersprungen: die Parameter, die nur er
-    erreicht, bekommen grad None, der Rumpf bekommt von ihm nichts. Gewicht 1,0 beim Policy-
-    Term multipliziert nicht (p_loss unveraendert). Der Ranking-Term (Policy-Logits) folgt
-    seinem eigenen Gewicht; train() verbietet ihn bei Policy-Gewicht 0. Alle Gewichte 0 ->
-    ValueError (train() faengt das vorher mit Meldung ab)."""
-    rw = role_weights
-    terms = []
-    if rw.policy != 0.0:
-        terms.append(p_loss if rw.policy == 1.0 else rw.policy * p_loss)
-    if rw.value != 0.0:
-        terms.append(rw.value * v_loss)
-    if rw.points != 0.0:
-        terms.append(rw.points * points_loss)
-    if rw.opp_points != 0.0:
-        terms.append(rw.opp_points * opp_loss)
-    if ranking_loss_weight > 0.0:
-        terms.append(ranking_loss_weight * ranking_loss)
-    if not terms:
-        raise ValueError("role_weighted_loss: alle Verlustgewichte 0, nichts zu lernen")
-    loss = terms[0]
-    for t in terms[1:]:
-        loss = loss + t
-    return loss
-
-
-def towers_phase1_self_weighting(towers_phase, policy_weight, value_weight, points_weight,
-                                 opp_points_weight, loss_weighting: str) -> bool:
-    """par.5b (PREREG_entity_shared_base_towers.md, "Verlustgewichte der Hilfskoepfe werden selbst
-    eingestellt"): Tuerme Phase 1 mit selbstregelnden Gewichten. Die Policy bleibt Bezug mit
-    Gewicht 1, das Wertgewicht bleibt 0 (S3 ruht, kein s fuer den Wert); selbstregelnd sind nur
-    points und, mit Kopf, opp_points (Start s = -ln(Punktegewicht), loss_weighting.py). Nur je Kopf
-    (`uncertainty_heads`), nicht je Runde (das braucht den Wertverlust); kein eigenes
-    Gegnerpunkte-Gewicht (es startete sonst nicht am Punktegewicht)."""
-    return (towers_phase == 1 and loss_weighting == "uncertainty_heads"
-            and float(policy_weight) == 1.0 and opp_points_weight is None
-            and float(value_weight) == 0.0 and float(points_weight) > 0.0)
-
-
-def role_weights_error(policy_weight, value_weight, points_weight, opp_points_weight,
-                       opp_points_head: bool, loss_weighting: str, ranking_loss_weight: float,
-                       towers_phase=None):
-    """Pruefung der Rollengewichte VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
-    `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default),
-    `opp_points_weight` None = folgt points (Bestand). `towers_phase` (None = kein Tuerme-Netz,
-    Bestand) gibt die eine Ausnahme der Sperre unten frei: Tuerme Phase 1 mit Wertgewicht 0 und
-    selbstregelnden Hilfskoepfen (`towers_phase1_self_weighting`)."""
-    for name, w in (("--policy-weight", policy_weight), ("--opp-points-weight", opp_points_weight)):
-        if w is not None and not (float(w) >= 0.0):
-            return f"{name} {w!r} ungueltig, erlaubt ist >= 0."
-    if opp_points_weight is not None and not opp_points_head:
-        return "--opp-points-weight ohne --opp-points-head (Knopf ohne Wirkung)."
-    opp_eff = float(points_weight) if opp_points_weight is None else float(opp_points_weight)
-    deviates = (float(policy_weight) != 1.0 or opp_points_weight is not None
-                or float(value_weight) == 0.0 or float(points_weight) == 0.0)
-    if deviates and towers_phase1_self_weighting(towers_phase, policy_weight, value_weight,
-                                                 points_weight, opp_points_weight, loss_weighting):
-        deviates = False
-    if loss_weighting != "fixed" and deviates:
-        return ("--policy-weight/--opp-points-weight bzw. Gewicht 0 bei Wert oder Punkten "
-                "laufen nur mit --loss-weighting fixed (die selbstregelnden Gewichte starten bei "
-                "-ln(Handgewicht) und kennen kein Policy-Gewicht).")
-    if float(policy_weight) == 0.0 and ranking_loss_weight > 0.0:
-        return ("--policy-weight 0 mit --ranking-loss-weight > 0: der Ranking-Term liest die "
-                "Policy-Logits und schickte weiter Policy-Gradient in den Rumpf.")
-    if (float(policy_weight) == 0.0 and float(value_weight) == 0.0 and float(points_weight) == 0.0
-            and (opp_eff == 0.0 or not opp_points_head)):
-        return "alle Verlustgewichte 0 (Policy, Wert, Punkte, Gegnerpunkte): nichts zu lernen."
-    return None
 
 
 # g2-b44 (par.5c, Bauform GEAENDERT 2026-12-06): Parameter der Basis, die in Phase 2 mit lernender
@@ -599,7 +254,7 @@ def towers_base_lr_groups(model, opt_params, effective_lr, base_lr_scale):
 
 def towers_config_error(entity_architecture, towers_phase, model_encoder, load_version,
                         opp_points_head, moon_head, policy_weight, value_weight, points_weight,
-                        weight_average, towers_value_width=None, towers_value_init=VALUE_INIT_COPY,
+                        towers_value_width=None, towers_value_init=VALUE_INIT_COPY,
                         opp_points_weight=None, towers_value_head_hidden=None,
                         towers_value_base_grad_scale=None, towers_freeze_value_tower=False,
                         towers_value_block=False, towers_value_head_param=None,
@@ -710,9 +365,6 @@ def towers_config_error(entity_architecture, towers_phase, model_encoder, load_v
                     f"--points-weight muessen 0 sein (sind {policy_weight}, {points_weight}).")
         if not float(value_weight) > 0.0:
             return f"--towers-phase 2: --value-weight muss > 0 sein (ist {value_weight})."
-        if weight_average != "none":
-            return ("--towers-phase 2 mit --weight-average: update_bn schaetzte die BatchNorm-"
-                    "Statistik der EINGEFRORENEN Teile neu; nicht vorgesehen.")
     return None
 
 
@@ -982,28 +634,6 @@ def _onnx_exporter(towers: bool):
     return mod.export
 
 
-def _margin_form_sigma_rows(loss_setup, rounds, device):
-    """g2-b47: Glockenbreite je Zeile [N] aus der Runde der Zeile, oder None (hartes Form-Ziel,
-    Bestand). Runden ausserhalb 1..5 prueft train() vor dem Lauf (`--margin-form-sigma-by-round`);
-    bei fester Breite stehen alle fuenf Werte gleich, die Kappung ist dann wirkungslos."""
-    if loss_setup.margin_form_sigma_by_round is None:
-        return None
-    table = torch.tensor(loss_setup.margin_form_sigma_by_round, dtype=torch.float32, device=device)
-    r = torch.as_tensor(rounds).reshape(-1).to(device).long()
-    return table[(r - 1).clamp(0, table.numel() - 1)]
-
-
-def _margin_form_teacher_rows(loss_setup, teacher_ref, device):
-    """g2-b49: (Quellverteilung [B, K], mu [B], gueltig [B]) fuer `margin_dist` oder None
-    (hartes Form-Ziel, Bestand). `teacher_ref` ist der Verweis aus dem Batch-Tupel."""
-    if loss_setup.margin_form_teacher is None or teacher_ref is None:
-        return None
-    from margin_form_teacher import form_teacher_for_batch
-    table, mu = loss_setup.margin_form_teacher
-    # k_min fuer die Spiegelung am Spielerwechsel (Quelle next_round, margin_form_teacher.py).
-    return form_teacher_for_batch(table, teacher_ref, mu, device, k_min=loss_setup.margin_dist[0])
-
-
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
                      prefetch_batches=0, loader_threads=None, after_step=None, max_batches=None) -> dict:
     """EINE Trainingsepoche. Herausgeloest aus `train()` (2026-08-27).
@@ -1021,8 +651,6 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
     """
     t_loss, t_ploss, t_vloss, t_pointsloss = 0, 0, 0, 0
     t_opp_pointsloss = 0  # Task #28: nur != 0 relevant, wenn opp_points_head aktiv
-    t_rankingloss = 0  # Task #35b: nur != 0 relevant, wenn ranking_loss_weight>0
-    t_marginloss = 0  # E2-Arm: nur != 0 relevant, wenn --margin-thresholds aktiv
     t_round_block_loss = 0  # A1/A2: nur != 0 relevant, wenn --margin-round-blocks aktiv
 
     # --prefetch-batches (Lader-Umbau 2026-12-03, engine/py/batch_prefetch.py): 0 = Bestand,
@@ -1041,91 +669,12 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
     if max_batches is not None:
         _batches = itertools.islice(_batches, int(max_batches))
     for _batch_idx, _batch in enumerate(_batches):
-        # E2-Arm: mit aktivem Knopf haengt das Dataset die Endmarge als LETZTES
-        # Element an (corpus_dataset.py, `final_margin`); hier abgetrennt, damit
-        # das Entpacken darunter unveraendert bleibt. Ohne Knopf: kein Zugriff.
-        # par.5d (PREREG_asymmetric_selfplay.md, MOSAIC_MASK_DICE_PHASE_VALUE):
-        # das Wertgewicht steht HINTER der Endmarge, wird also zuerst abgetrennt.
-        s_value_w = None
-        if getattr(dataset, "value_weights", None) is not None:
-            s_value_w = _batch[-1]
-            _batch = _batch[:-1]
-        # g2-b49: Verweis auf die Lehrer-Verteilung, hinter der Stichprobenmaske, vor dem
-        # Wertgewicht (corpus_dataset.py). Ohne Lehrer kein Zugriff (Bestand).
-        s_teacher_ref = None
-        if getattr(dataset, "margin_form_teacher_ref", None) is not None:
-            s_teacher_ref = _batch[-1]
-            _batch = _batch[:-1]
-        # M1b: (lambda, p_root) steht hinter m_now, vor dem Wertgewicht; nur nach
-        # `prepare_margin_side_mix` (--value-head margin mit --value-target-lambda-by-round).
-        # M1c: 0/1-Maske des Margin-Wertverlusts, hinter (lambda, p_root).
-        s_value_sub = None
-        if getattr(dataset, "value_subsample_w", None) is not None:
-            s_value_sub = _batch[-1].to(device).float().view(-1)
-            _batch = _batch[:-1]
-        s_margin_mix = None
-        if getattr(dataset, "margin_side_mix", None) is not None:
-            s_margin_mix = _batch[-1].to(device).float()
-            _batch = _batch[:-1]
-        # Ast M: M* und m_now stehen hinter `final_margin`, vor dem Wertgewicht.
-        s_margin_eff = s_margin_now = None
-        if getattr(dataset, "margin_eff_final", None) is not None:
-            s_margin_eff, s_margin_now = _batch[-2].to(device).float(), _batch[-1].to(device).float()
-            _batch = _batch[:-2]
-        s_final_margin = None
-        if loss_setup.margin_log_scale is not None:
-            s_final_margin = _batch[-1]
-            _batch = _batch[:-1]
-        # MosaicDataset liefert planes VORAN, dann das Basis-Tupel
-        # (`corpus_dataset.py::MosaicDataset.__getitem__`). Die Felder
-        # opp_points/WDL/Ranking existieren immer, werden nur ggf. nicht im
-        # Loss genutzt. K7 (2026-11-30): ownership und endgame_margin/-mask
-        # sind entfallen, der flache Encoder ebenso (encoder ist hier immer "2d").
-        if encoder == "2d":
-            (planes, states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
-             s_rounds, targets_opp_points, s_opp_mask,
-             targets_v_wdl, s_wdl_outcome,
-             s_rank_ids, s_rank_q, s_rank_mask) = _batch
-            # RAM-Optimierung v21 (Bitpacking): liegt der Cache gepackt
-            # vor (`dataset.bitpacked`, Standard seit diesem Feature),
-            # kommt `planes` als [B,342]-Bytes statt [B,76,6,6] aus dem
-            # DataLoader -- EINMAL pro Batch entpackt, NOCH VOR dem
-            # Device-Move (Micro-Benchmark in neural_net.py zeigt diese
-            # Reihenfolge als schnellsten Pfad, siehe
-            # `unpack_planes_batch`-Kommentar). Alt-Cache/
-            # MOSAIC_CACHE_NOPACK=1 -> `bitpacked=False`, `planes` ist
-            # bereits [B,76,6,6] wie bisher, Aufruf entfaellt.
-            if dataset.bitpacked and not _pre_unpacked:
-                planes = unpack_planes_batch(planes)
-            # RAM-Optimierung v20: Cache liefert kompakte Typen (planes
-            # uint8, states/policies fp16, masks uint8) -- Cast auf
-            # float32 erst NACH dem Device-Move (billig, spart Transfer).
-            # `.float()` ist fuer Alt-Caches in float32 ein No-op.
-            planes = planes.to(device).float()
-        else:
-            raise ValueError(f"encoder={encoder!r}: nur '2d' (K7, flacher Encoder entfernt)")
-        # RAM-Optimierung v21 (Bitpacking): masks-Entpacken analog zu
-        # planes oben, UNABHAENGIG vom Encoder (masks gehoeren zum
-        # Basis-Tupel, siehe MosaicDataset.__getitem__).
-        if dataset.bitpacked and not _pre_unpacked:
-            masks = unpack_masks_batch(masks)
-        states    = states.to(device).float()
-        targets_p = targets_p.to(device).float()
-        targets_v = targets_v.to(device)
-        targets_points = targets_points.to(device)
-        targets_opp_points = targets_opp_points.to(device)
-        s_opp_mask = s_opp_mask.to(device)
-        targets_v_wdl = targets_v_wdl.to(device)
-        s_wdl_outcome = s_wdl_outcome.to(device)
-        masks     = masks.to(device).float()
-        pol_w     = pol_w.to(device)
-        # Task #35b: NUR bei aktivem Gewicht auf Device verschoben --
-        # bei ranking_loss_weight==0.0 (Default) bleibt der Batch-Pfad
-        # sonst byte-identisch zum Bestand (kein zusaetzlicher Transfer).
-        if loss_setup.ranking_loss_weight > 0.0:
-            s_rank_ids  = s_rank_ids.to(device)
-            s_rank_q    = s_rank_q.to(device)
-            s_rank_mask = s_rank_mask.to(device)
+        (_batch, s_value_w, s_teacher_ref, s_value_sub, s_margin_mix,
+         s_margin_eff, s_margin_now) = split_batch_extras(_batch, dataset, device, True)
+        (planes, states, targets_p, targets_v, masks, moon_targets, pol_w, targets_points,
+         s_rounds, targets_opp_points, s_opp_mask,
+         targets_v_wdl, s_wdl_outcome) = prepare_base_batch(_batch, dataset, device, encoder,
+                                                            _pre_unpacked)
 
         optimizer.zero_grad()
         _out = model(planes, states)
@@ -1135,325 +684,24 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         (pred_points_logits, pred_value_wdl_logits,
          pred_opp_points) = _unpack_optional_outputs(model, _out)
 
-        # Policy Loss mit Masking:
-        # Illegale Aktionen aus pred_p rausrechnen, dann renormalisieren
-        masked_logits = pred_p + (masks - 1) * 1e9   # illegale Aktionen auf -inf
-        log_probs = F.log_softmax(masked_logits, dim=1)
-
-        per_sample_ce = -torch.sum(targets_p * log_probs, dim=1)   # (B,)
-        # Policy-Loss NUR auf echten Drafting-Schritten (pol_w=1); Tiling/Start-
-        # One-Hot-Steps (pol_w=0) macht der DFS-Solver — sie würden sonst den
-        # Policy-Head mit Tiling-Aktionen fluten und die Drafting-Priors ruinieren.
-        # Task #15 B (2026-07-28): Runde-5-Samples optional komplett aus
-        # dem Loss nehmen. Das Netz wird in Runde 5 NIE konsultiert
-        # (net_mcts.rs:2265 bypassed den Suchpfad zu round5::choose_action,
-        # der R4-Bootstrap nutzt round5::exact_round5_outcome) -- ~17% der
-        # Value- und ~15% der Policy-Samples gehen dort in Entscheidungen,
-        # die ein exakter Alpha-Beta-Solver trifft. Praezedenzfall: pol_w=0
-        # fuer Tiling-Schritte, weil das der DFS-Solver macht.
-        rw = (s_rounds.to(device) != 5).float() if loss_setup.exclude_round5 else None
-
-        w = pol_w if rw is None else pol_w * rw
-
-        # UEBERRAECHUNGS-GEWICHTUNG (v23-b03, PREREG_policy_surprise_weighting.md
-        # par.3a). Stichproben, an denen das Netz JETZT danebenliegt, zaehlen
-        # mehr. Bei alpha = 0.0 wird der Block GANZ uebersprungen -- dann ist
-        # der Pfad bit-identisch zum Bestand (Muster wie moon_loss_weight).
-        #
-        # Die Ueberraschung kostet nichts Zusaetzliches: der Policy-Verlust IST
-        # die Kreuzentropie, und CE = H(target) + KL(target || netz). Also ist
-        # `kl = per_sample_ce - H(target)`, und H(target) ist eine reine
-        # Funktion des gespeicherten Ziels. KEIN neues Feld, KEINE
-        # Cache-Key-Komponente, alle Bloecke bleiben gueltig.
-        if loss_setup.surprise_alpha > 0.0:
-            with torch.no_grad():
-                # H(target) mit 0*log0 = 0; `targets_p` ist bereits normiert.
-                t_ent = -(targets_p * torch.log(targets_p.clamp(min=1e-12))).sum(dim=1)
-                kl = (per_sample_ce.detach() - t_ent).clamp(min=0.0)
-                # Bezug ist der Mittelwert ueber die GUELTIGEN Samples (w > 0):
-                # maskierte Zeilen duerfen den Massstab nicht verschieben.
-                wsum = w.sum().clamp(min=1e-6)
-                kl_mean = (kl * w).sum() / wsum
-                raw = (kl / kl_mean.clamp(min=1e-6)) ** loss_setup.surprise_alpha
-                # Kappung: ein verrauschtes Ziel darf keinen Batch dominieren.
-                w_surp = raw.clamp(0.25, 4.0)
-                # SICHERHEITS-TOR (v24-b05, PREREG_policy_surprise_weighting.md
-                # par.10, Nutzer 2026-09-05): die Ueberraschung zaehlt nur dort,
-                # wo die SUCHE sich sicher ist -- Top-1 des (geschaerften)
-                # Ziels >= Schwelle. Alle anderen Stichproben behalten Gewicht 1.
-                # Grund: bei 100 Sims mit Wurzelrauschen liegen die groessten
-                # Abweichungen Ziel/Netz in derselben Ecke wie die verrauschtesten
-                # Ziele (v23-b03, alpha 0,5 ohne Tor: Spalten 0,500 gegen 0,631);
-                # das Tor trennt Geschenk von Laerm. 0.0 (Default) = kein Tor,
-                # bit-identisch zum v23-b03-Pfad.
-                if loss_setup.surprise_confidence_min > 0.0:
-                    conf_gate = (targets_p.max(dim=1).values >= loss_setup.surprise_confidence_min)
-                    w_surp = torch.where(conf_gate, w_surp, torch.ones_like(w_surp))
-                # Normierung auf Mittel 1 ueber die gueltigen Samples -- haelt
-                # die Loss-SKALA und damit die effektive Lernrate konstant.
-                # Ohne sie waere der Arm mit einem LR-Wechsel konfundiert.
-                w_surp = w_surp / ((w_surp * w).sum() / wsum).clamp(min=1e-6)
-            # `w_surp` ist detached (no_grad): flösse der Gradient durch das
-            # Gewicht, koennte das Netz den Verlust senken, indem es das
-            # Gewicht dort drueckt, wo die CE hoch ist -- eine Abkuerzung
-            # statt Lernen.
-            w = w * w_surp
-        # g4 T4: Gewichtung nach Zielsicherheit (policy_certainty.py), nur im Training.
-        if loss_setup.policy_certainty is not None:
-            w = w * certainty_weight_factor(targets_p, masks, w, *loss_setup.policy_certainty)
-        p_loss = (per_sample_ce * w).sum() / w.sum().clamp(min=1e-6)
-        # par.5d: Wertmaske der Wuerfelphase. Faltet das Wertgewicht in `rw`,
-        # NACHDEM das Policy-Gewicht `w` gebildet ist -- ab hier wirkt `rw` nur
-        # noch auf die Wert-artigen Verluste (Wert/WDL, Margen-Schwellen, Punkte,
-        # Gegnerpunkte), genau der Weg von --exclude-round5. Ohne Feld `None`,
-        # `rw` bleibt unberuehrt (Bestand byte-identisch).
-        if s_value_w is not None:
-            _vw = s_value_w.to(device).float().view(-1)
-            rw = _vw if rw is None else rw * _vw
-
-        # Moon-Order Loss direkt zu Policy-Loss, seit --moon-loss-weight mit
-        # EINEM Hyperparameter (Default 1.0 = Bestandsverhalten).
-        # Plackett-Luce-NLL statt MSE-auf-Rängen: der moon_order_head liefert
-        # jetzt echte Präferenz-SCORES, die net_mcts.rs zur Suchzeit direkt als
-        # P(Order)-Verteilung nutzt (statt einer bloßen Rang-Regression).
-        #
-        # Warum abschaltbar (PREREG_implementation_review_unprimed.md Befund 2,
-        # 2026-08-20): `moon_order_target` ist ein belegter No-Op --
-        # `self_play.rs:678-685` bewertet alle Permutationen mit
-        # `solve_round_final_score`, das nur `players[pi]` liest, waehrend die
-        # Mondreihenfolge in `state.factories` lebt; alle Permutationen scoren
-        # identisch, `perms[0]` (rohe Beutelreihenfolge) gewinnt. Der Kopf
-        # trainiert also auf Rauschen und zieht dabei laut Task #38 potenziell
-        # ~1/3 des Policy-Gradienten.
-        #
-        # Bei Gewicht 0.0 wird der Term GANZ uebersprungen (Muster
-        # `ranking_loss_weight` oben: kein zusaetzlicher Device-Transfer, keine
-        # 5-Schritt-Schleife) -- NICHT wegen NaN-Gefahr. GEPRUEFT 2026-08-30 an
-        # einem Batch ohne jeden Sonnenzug: `plackett_luce_moon_loss` selbst
-        # liefert dort saubere Nullen (sie maskiert mit -1e9 statt -inf, eine
-        # vollstaendig maskierte Zeile bleibt ein wohldefiniertes
-        # Gleichverteilungs-Softmax, und `torch.where(has_rank_t, ...)`
-        # verwirft ihren Beitrag). NaN entsteht erst aus `.mean()` einer LEEREN
-        # Auswahl -- und genau davor steht seit jeher der `sun_mask.any()`-
-        # Guard unten. Die Falle ist also real nur OHNE diesen Guard; das
-        # Ueberspringen bei 0.0 ist eine Kosten-, keine Korrektheitsmassnahme.
-        # K7: ohne Mondkopf (Default neuer Netze) gibt es keinen Mondverlust.
-        if loss_setup.moon_loss_weight > 0.0 and pred_moon is not None:
-            moon_targets = moon_targets.to(device)
-            # BUGFIX: sun_mask prüfte zuvor nur Spalte 0 (blau) auf >=0 -- das
-            # schloss gültige Sonnenzug-Samples aus, deren Restfarben blau nicht
-            # enthielten (z.B. remaining=[gelb,rot]), und verzerrte den Loss
-            # systematisch zugunsten blau-haltiger Samples. Jetzt: irgendeine Spalte.
-            sun_mask = (moon_targets >= 0).any(dim=1)
-            if sun_mask.any():
-                moon_nll = plackett_luce_moon_loss(pred_moon, moon_targets)
-                p_loss = p_loss + loss_setup.moon_loss_weight * moon_nll[sun_mask].mean()
+        p_loss, rw = policy_loss(pred_p, masks, targets_p, pol_w, s_rounds, loss_setup, device,
+                                 True)
+        rw = fold_value_weight(rw, s_value_w, device)
+        p_loss = add_moon_term(p_loss, pred_moon, moon_targets, loss_setup, device)
 
         # Value-/Punkte-Aux-Losses: reines Trainings-Zusatzsignal fuer den
         # Trunk (Suche/Self-Play nutzt weiterhin nur die Policy, siehe
         # evaluations/stage2_investigation.md) -- klein gewichtet, damit
         # sie den Policy-Loss nicht dominieren.
-        rw2 = rw.view(-1, 1) if rw is not None else None
-        denom = rw2.sum().clamp(min=1e-6) if rw2 is not None else None
-        # Task #34: bei aktivem WDL-Kopf ist der Value-Verlust eine
-        # Kreuzentropie mit WEICHEN Labels statt MSE (siehe
-        # VALUE_SCHEMA_VERSION=16-Kommentar in neural_net.py). Ein
-        # 2-Logit-Softmax reduziert algebraisch auf BCEWithLogits der
-        # Logit-DIFFERENZ gegen die Ziel-Wahrscheinlichkeit `targets_v_wdl`
-        # -- numerisch identisch zur kategorialen Kreuzentropie
-        # -log(softmax)[y], aber stabiler (kein manuelles log(softmax)).
-        # ACHTUNG (STATUS.md "val_combined"-Falle): diese Loss-GROESSE hat
-        # eine ANDERE Einheit als die MSE des tanh-Arms -- `val_combined`
-        # (current_metric weiter unten) ist damit NUR arm-INTERN fuer die
-        # Checkpoint-Auswahl vergleichbar, NICHT zwischen tanh- und
-        # wdl-Laeufen (siehe Kommentar an der current_metric-Stelle).
-        if loss_setup.margin_dist is not None:
-            # Ast M (par.4j): Kreuzentropie ueber die Margin-Bereiche gegen M* bzw.
-            # den Rest M* - m_now, maskiert mit wdl_outcome >= 0 und gewichtet mit
-            # `rw` wie der hard-only-Zweig darunter. M1b: mit `s_margin_mix`
-            # zerlegte Kreuzentropie (Seite gegen root_q gemischt, lambda je Runde);
-            # ohne (None) der M1-Verlust unveraendert.
-            _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
-            # M1c: die Stichprobenmaske wirkt NUR hier (Policy und andere Koepfe
-            # behalten `rw`), als 0/1-Faktor ohne Hochskalierung; Nenner bleibt die
-            # maskierte Gewichtssumme wie im Bestand.
-            _rw_m = rw
-            if s_value_sub is not None:
-                _rw_m = s_value_sub if rw is None else rw * s_value_sub
-            # g2-b47: Glockenbreite des weichen Form-Ziels je Zeile (None = hartes Ziel, Bestand).
-            _form_sigma = _margin_form_sigma_rows(loss_setup, s_rounds, device)
-            # g2-b49: Form-Ziel aus dem Lehrer (None = Bestand).
-            _form_teacher = _margin_form_teacher_rows(loss_setup, s_teacher_ref, device)
-            if loss_setup.loss_weights is not None and loss_setup.loss_weights.per_round:
-                # par.4k selbstregelnd je Runde: Verlust je Runde (gleiche Maske, Beimischung
-                # und Stichprobe); `v_loss` ist das Gesamtmittel daraus, nur fuers Logging.
-                v_loss_r, v_w_r = margin_dist_loss_by_round(
-                    _heads["margin_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
-                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher,
-                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
-                v_loss = (v_loss_r * v_w_r).sum() / v_w_r.sum().clamp(min=1e-6)
-            else:
-                v_loss, _ = margin_dist_loss(_heads["margin_logits"], s_margin_eff, s_margin_now,
-                                             s_wdl_outcome, _mk_min, _mk_max, _m_resid, _rw_m,
-                                             side_mix=s_margin_mix, form_sigma=_form_sigma,
-                                             form_teacher=_form_teacher,
-                                             form_teacher_scope=loss_setup.margin_form_teacher_scope)
-            # A1/A2 (par.4k): Block r lernt nur aus Zeilen der Runde r, mit demselben Ziel,
-            # derselben Maske, Beimischung und Stichprobe wie der Hauptausgang (`_rw_m`);
-            # Summe der Rundenmittel, Gewicht unten value_weight je Block. Die Bloecke
-            # rechnen auf `shared.detach()` -- kein Gradient in den Rumpf.
-            if loss_setup.margin_round_blocks != "none":
-                rb_loss_r, _ = margin_round_block_loss(
-                    _heads["margin_round_logits"], s_margin_eff, s_margin_now, s_wdl_outcome,
-                    _mk_min, _mk_max, _m_resid, s_rounds, _rw_m, side_mix=s_margin_mix,
-                    form_sigma=_form_sigma, form_teacher=_form_teacher,
-                    form_teacher_scope=loss_setup.margin_form_teacher_scope)
-                rb_loss = rb_loss_r.sum()
-        elif pred_value_wdl_logits is not None:
-            logit_diff = pred_value_wdl_logits[:, 1] - pred_value_wdl_logits[:, 0]
-            # Task #34 Audit 2026-08-05 (`--wdl-hard-only`): `values_wdl`
-            # ist TD-geblendet mit `bootstrap_value` -- und der stammt aus
-            # Self-Play-Suchen der GENERATOR-Netze (v16-v18, tanh-Kopf,
-            # Platt-B~1,9): eine gestauchte Punkte-Marge, als
-            # Wahrscheinlichkeit gelesen. Die Haelfte (TD_LAMBDA=0,5) des
-            # "kohaerenten" WDL-Ziels traegt also die ALTE Semantik weiter.
-            # Dieser Schalter trainiert stattdessen auf dem ROHEN Ausgang
-            # `wdl_outcome` (-1 = unbekannt -> maskiert) -- das einzige auf
-            # Bestandskorpora saubere Wahrscheinlichkeits-Ziel, bis eine
-            # Kampagne mit WDL-Generator neue Bootstrap-Werte liefert.
-            if loss_setup.wdl_hard_only:
-                v_wdl_target = s_wdl_outcome.view(-1)
-                wdl_mask = (v_wdl_target >= 0.0).float()
-                # Erosions-Arm A (`--wdl-label-smooth`): weiche Labels
-                # 1-eps/2 bzw. eps/2 statt 1/0 -- testet die
-                # Memorisierungs-Hypothese (Trainings-Loss 0,60->0,39 bei
-                # steigendem Val-Brier). Brier unten bleibt gegen den
-                # ROHEN Ausgang gerechnet, unveraendert vergleichbar.
-                hard_t = v_wdl_target.clamp(min=0.0)
-                if loss_setup.wdl_label_smooth > 0.0:
-                    hard_t = hard_t * (1.0 - loss_setup.wdl_label_smooth) + 0.5 * loss_setup.wdl_label_smooth
-                v_bce = F.binary_cross_entropy_with_logits(
-                    logit_diff, hard_t, reduction="none") * wdl_mask
-                if rw is None:
-                    v_loss = v_bce.sum() / wdl_mask.sum().clamp(min=1.0)
-                else:
-                    # Audit-F3: Nenner muss die MASKIERTE Gewichtssumme
-                    # sein -- `denom` (=rw2.sum()) zaehlt auch
-                    # wdl_mask==0-Samples und verduennte den Loss.
-                    v_loss = ((v_bce.view(-1, 1) * rw2).sum()
-                              / (wdl_mask.view(-1, 1) * rw2).sum().clamp(min=1e-6))
-            else:
-                v_wdl_target = targets_v_wdl.view(-1)
-                if loss_setup.wdl_bootstrap_destretch:
-                    v_wdl_target = _destretch_wdl_target(
-                        v_wdl_target, s_wdl_outcome.view(-1),
-                        loss_setup.destretch_a, loss_setup.destretch_b)
-                if rw is None:
-                    v_loss = F.binary_cross_entropy_with_logits(logit_diff, v_wdl_target)
-                else:
-                    v_bce = F.binary_cross_entropy_with_logits(logit_diff, v_wdl_target, reduction="none")
-                    v_loss = (v_bce.view(-1, 1) * rw2).sum() / denom
-        elif rw is None:
-            v_loss = loss_setup.mse_loss(pred_v, targets_v)
-        else:
-            v_loss = (((pred_v - targets_v) ** 2) * rw2).sum() / denom
-
-        # E2-Arm (`--margin-thresholds`, margin_thresholds.py): Proportional-
-        # Odds-Verlust auf DEMSELBEN Logit wie der Wertverlust oben
-        # (`logit_diff`, nur im WDL-Zweig gesetzt; train() bricht ohne
-        # `--value-head wdl` vorher ab). Ziel an der Schwelle 0 ist der rohe
-        # Ausgang `s_wdl_outcome`, an +-5/+-10 die Endmarge. `rw` (--exclude-
-        # round5) maskiert wie beim Wertverlust. Ohne Knopf uebersprungen.
-        if loss_setup.margin_log_scale is not None:
-            margin_loss, _ = margin_threshold_loss(
-                logit_diff, s_wdl_outcome, s_final_margin.to(device), s_rounds.to(device),
-                loss_setup.margin_log_scale, rw)
-
-        # Task #12: bei aktivem Verteilungs-Kopf ist der Punkte-Verlust eine
-        # KREUZENTROPIE gegen ein HL-Gauss-geglaettetes Ziel statt MSE auf
-        # dem Erwartungswert -- reicheres Gradientensignal, robuster gegen
-        # Ausreisser (Farebrother et al. 2024). Der ausgegebene Skalar
-        # bleibt der Erwartungswert, die Schnittstelle also unveraendert.
-        if pred_points_logits is not None:
-            points_loss = points_dist_loss(
-                pred_points_logits, targets_points, model, rw2, denom)
-        elif rw is None:
-            points_loss = loss_setup.mse_loss(pred_points, targets_points)
-        else:
-            points_loss = (((pred_points - targets_points) ** 2) * rw2).sum() / denom
-
-        # Task #28 (PREREG_task28_aggression.md "Minimal-invasiver
-        # Zuschnitt" Punkt 2): Opp-Punkte-Aux-Loss, NUR wenn der additive
-        # Kopf aktiv ist. MSE, Gewicht = POINTS_WEIGHT (symmetrisch zum
-        # eigenen Punkte-Kopf, kein neues Tuning), maskiert mit
-        # `s_opp_mask` (0 bei unvollstaendigen Partien ODER einem Alt-
-        # Cache ohne das Feld -- kein erfundener Zielwert geht in den
-        # Loss ein) UND zusaetzlich mit `rw` (--exclude-round5), falls
-        # aktiv -- gleiches Kombinationsmuster wie beim Punkte-Loss oben.
-        # Geht NICHT in `val_combined`/die Checkpoint-Auswahl ein (siehe
-        # Kommentar an der Auswahlstelle unten) -- Bestandsmetrik bleibt
-        # unveraendert vergleichbar mit Alt-Laeufen.
-        opp_loss = torch.zeros((), device=device)
-        if pred_opp_points is not None:
-            opp_w = s_opp_mask.view(-1, 1) if rw2 is None else s_opp_mask.view(-1, 1) * rw2
-            opp_denom = opp_w.sum().clamp(min=1e-6)
-            opp_loss = (((pred_opp_points - targets_opp_points) ** 2) * opp_w).sum() / opp_denom
-
-        # Task #35b ("Ranking-Loss auf Geschwister-Q"): NUR berechnet,
-        # wenn `ranking_loss_weight>0` -- bei 0.0 (Default) komplett
-        # uebersprungen, kein zusaetzlicher Gradient/keine zusaetzliche
-        # Rechenzeit, byte-identisches Bestandsverhalten. Kein eigener
-        # Modell-Kopf (nutzt die bestehenden Policy-Logits `pred_p`
-        # VOR dem Illegal-Masking, siehe `_pairwise_ranking_loss`-
-        # Docstring). Geht NICHT in val_combined/Brier-Checkpoint-
-        # Auswahl ein (Muster opp_loss oben).
-        ranking_loss = torch.zeros((), device=device)
-        if loss_setup.ranking_loss_weight > 0.0:
-            ranking_loss, _rk_acc, _rk_n = _pairwise_ranking_loss(
-                pred_p, s_rank_ids, s_rank_q, s_rank_mask)
-
-        _lw = loss_setup.loss_weights
-        if _lw is None:
-            loss = (p_loss + loss_setup.value_weight * v_loss
-                    + loss_setup.points_weight * points_loss
-                    + loss_setup.points_weight * opp_loss
-                    + loss_setup.ranking_loss_weight * ranking_loss)
-            # Rollengewichte (g2-b32/g2-b33/g2-b35): ersetzen die Summe darueber, die damit
-            # Zeichen fuer Zeichen der Bestandsausdruck bleibt (Test
-            # test_fixed_source_is_unchanged_expression). Ohne Knopf (None) kein Eingriff.
-            if loss_setup.role_weights is not None:
-                loss = role_weighted_loss(p_loss, v_loss, points_loss, opp_loss, ranking_loss,
-                                          loss_setup.role_weights, loss_setup.ranking_loss_weight)
-        else:
-            # par.4k selbstregelnd: je Kopf exp(-s) L + s/2 (loss_weighting.py), Policy
-            # und Ranking (Policy-Hilfsterm) mit festem Gewicht. Gegnerpunkte nur, wenn der
-            # Kopf existiert (sonst zoege L = 0 das s ohne Grenze nach unten).
-            if _lw.per_round:
-                _v_term = _lw.value_rounds_term(v_loss_r, v_w_r)
-            elif "value" in _lw.head_names:
-                _v_term = _lw.head_term("value", v_loss)
-            else:
-                # Tuerme Phase 1 (par.5b): Wertgewicht 0, kein s fuer den Wert, der Wertverlust
-                # wird nicht addiert (S3 ruht), aber weiter gemessen.
-                _v_term = None
-            if _v_term is None:
-                loss = (p_loss + _lw.head_term("points", points_loss)
-                        + loss_setup.ranking_loss_weight * ranking_loss)
-            else:
-                loss = (p_loss + _v_term + _lw.head_term("points", points_loss)
-                        + loss_setup.ranking_loss_weight * ranking_loss)
-            if "opp_points" in _lw.head_names:
-                loss = loss + _lw.head_term("opp_points", opp_loss)
-        # E2-Arm: Gewicht relativ zum Wertverlust (value_weight *
-        # margin_threshold_weight), damit 1.0 heisst "so schwer wie der
-        # bestehende Wertterm". Nur mit Knopf addiert -- ohne bleibt die
-        # Summe Operation fuer Operation die bisherige.
-        if loss_setup.margin_log_scale is not None:
-            loss = loss + (loss_setup.value_weight * loss_setup.margin_threshold_weight) * margin_loss
-        # A1/A2: Blockverlust nur mit Knopf addiert (ohne bleibt die Summe die bisherige).
-        if loss_setup.margin_round_blocks != "none":
-            loss = loss + loss_setup.value_weight * rb_loss
+        rw2, denom = row_weight_columns(rw)
+        v_loss, v_loss_r, v_w_r, rb_loss = train_value_loss(
+            loss_setup, _heads, pred_v, pred_value_wdl_logits, targets_v, targets_v_wdl,
+            s_wdl_outcome, rw, rw2, denom, s_margin_eff, s_margin_now, s_margin_mix,
+            s_value_sub, s_rounds, s_teacher_ref, device)
+        points_loss = points_loss_fn(loss_setup, pred_points, targets_points, rw, rw2, denom)
+        opp_loss = opp_points_loss_fn(pred_opp_points, targets_opp_points, s_opp_mask, rw2, device)
+        loss = compose_loss(loss_setup, p_loss, v_loss, points_loss, opp_loss, v_loss_r, v_w_r,
+                            rb_loss)
         loss.backward()
         optimizer.step()
         if after_step is not None:
@@ -1465,387 +713,66 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         t_pointsloss += points_loss.item()
         if pred_opp_points is not None:
             t_opp_pointsloss += opp_loss.item()
-        if loss_setup.ranking_loss_weight > 0.0:
-            t_rankingloss += ranking_loss.item()
-        if loss_setup.margin_log_scale is not None:
-            t_marginloss += margin_loss.item()
         if loss_setup.margin_round_blocks != "none":
             t_round_block_loss += rb_loss.item()
 
-    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_rankingloss": t_rankingloss, "t_marginloss": t_marginloss, "t_round_block_loss": t_round_block_loss}
-
-
-def _model_inputs_from_batch(batch, dataset, device, encoder, loss_setup) -> tuple:
-    """Nur die Netz-EINGABEN eines Trainings-Batches, fuer die BN-Neuschaetzung des
-    gemittelten Stands (PREREG_v35_window.md par.16). Abtrennen und Entpacken wie in
-    `_train_one_epoch`: Wertgewicht (par.5d) und Endmarge (E2-Arm) haengen hinten,
-    `planes` kommt bei 2D voran und ggf. bitgepackt."""
-    if getattr(dataset, "value_weights", None) is not None:
-        batch = batch[:-1]
-    if getattr(dataset, "margin_form_teacher_ref", None) is not None:  # g2-b49
-        batch = batch[:-1]
-    if getattr(dataset, "value_subsample_w", None) is not None:  # M1c
-        batch = batch[:-1]
-    if getattr(dataset, "margin_side_mix", None) is not None:  # M1b
-        batch = batch[:-1]
-    if getattr(dataset, "margin_eff_final", None) is not None:  # Ast M
-        batch = batch[:-2]
-    if loss_setup.margin_log_scale is not None:
-        batch = batch[:-1]
-    if encoder == "2d":
-        planes, states = batch[0], batch[1]
-        if dataset.bitpacked:
-            planes = unpack_planes_batch(planes)
-        return planes.to(device).float(), states.to(device).float()
-    return (batch[0].to(device).float(),)
+    return {"t_loss": t_loss, "t_ploss": t_ploss, "t_vloss": t_vloss, "t_pointsloss": t_pointsloss, "t_opp_pointsloss": t_opp_pointsloss, "t_round_block_loss": t_round_block_loss}
 
 
 def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, loss_setup) -> dict:
     """EINE Validierungsepoche. Herausgeloest aus `train()` (2026-08-27).
 
     Gibt die Kennzahlen zurueck, die `train()` danach in die Historien
-    schreibt.
+    schreibt. Verlustterme und Summen: `train_losses.py`.
     """
-    epoch_val_ploss = None
-    epoch_val_vloss = None
-    epoch_val_pointsloss = None
-    epoch_val_value_r2 = None
-    epoch_val_points_r2 = None
-    epoch_val_opp_pointsloss = None
-    epoch_val_opp_points_r2 = None
-    epoch_val_ranking_acc = None  # Task #35b: rein deskriptiv, siehe val_ranking_acc_history
-    epoch_val_brier = None  # Task #34: arm-uebergreifend vergleichbare Kalibrierungskennzahl
-    epoch_val_margin_loss = None  # E2-Arm: rein deskriptiv, NICHT Teil von val_combined
     epoch_val_round_blocks = None  # A1/A2 (par.4k): rein deskriptiv, nur mit Knopf
+    metrics = {"epoch_val_ploss": None, "epoch_val_vloss": None, "epoch_val_pointsloss": None,
+               "epoch_val_value_r2": None, "epoch_val_points_r2": None,
+               "epoch_val_opp_pointsloss": None, "epoch_val_opp_points_r2": None,
+               "epoch_val_brier": None}  # Task #34: arm-uebergreifend vergleichbare Kalibrierung
     if val_dataloader is not None:
         model.eval()
-        val_margin_loss_sum, val_margin_w = 0.0, 0.0  # E2-Arm, nur mit Knopf befuellt
-        val_ploss_sum, val_vloss_sum, val_pointsloss_sum, val_batches = 0.0, 0.0, 0.0, 0
-        val_opp_pointsloss_sum, val_opp_batches = 0.0, 0  # Task #28, nur relevant wenn opp_points_head aktiv
-        val_rank_correct_sum, val_rank_n = 0.0, 0.0  # Task #35b, nur relevant wenn ranking_loss_weight>0
-        v_sum, v_sumsq, v_sqerr_sum, n_v = 0.0, 0.0, 0.0, 0
-        pts_sum, pts_sumsq, pts_sqerr_sum, n_pts = 0.0, 0.0, 0.0, 0
-        opp_sum, opp_sumsq, opp_sqerr_sum, n_opp = 0.0, 0.0, 0.0, 0
-        brier_sqerr_sum, n_brier = 0.0, 0  # Task #34
+        acc = ValAccumulator()
         # A1/A2 (par.4k): Summen je Block (R1..R4), nur mit --margin-round-blocks befuellt.
-        _nb = MARGIN_ROUND_BLOCKS
-        rb_val_loss_sum = torch.zeros(_nb, dtype=torch.float64)
-        rb_val_w = torch.zeros(_nb, dtype=torch.float64)
-        rb_brier_block, rb_brier_main, rb_brier_n = [0.0] * _nb, [0.0] * _nb, [0] * _nb
+        round_blocks = ValRoundBlocks()
         with torch.no_grad():
             for _v_batch in val_dataloader:
-                # E2-Arm: Endmarge als letztes Element abtrennen (wie im
-                # Trainingsdurchgang); der Val-Cache traegt sie unter demselben
-                # Knopf (Fenster-Schluessel `+finalmargin_v1`).
-                # par.5d: Wertgewicht steht dahinter, also zuerst abtrennen.
-                v_value_w = None
-                if getattr(val_dataset, "value_weights", None) is not None:
-                    v_value_w = _v_batch[-1]
-                    _v_batch = _v_batch[:-1]
-                v_teacher_ref = None  # g2-b49, wie im Trainingsdurchgang
-                if getattr(val_dataset, "margin_form_teacher_ref", None) is not None:
-                    v_teacher_ref = _v_batch[-1]
-                    _v_batch = _v_batch[:-1]
-                # M1b und Ast M: wie im Trainingsdurchgang.
-                if getattr(val_dataset, "value_subsample_w", None) is not None:  # M1c, nie gesetzt
-                    _v_batch = _v_batch[:-1]
-                v_margin_mix = None
-                if getattr(val_dataset, "margin_side_mix", None) is not None:
-                    v_margin_mix = _v_batch[-1].to(device).float()
-                    _v_batch = _v_batch[:-1]
-                v_margin_eff = v_margin_now = None
-                if getattr(val_dataset, "margin_eff_final", None) is not None:
-                    v_margin_eff, v_margin_now = _v_batch[-2].to(device).float(), _v_batch[-1].to(device).float()
-                    _v_batch = _v_batch[:-2]
-                v_final_margin = None
-                if loss_setup.margin_log_scale is not None:
-                    v_final_margin = _v_batch[-1]
-                    _v_batch = _v_batch[:-1]
-                if encoder == "2d":
-                    (v_planes, v_states, v_targets_p, v_targets_v, v_masks, _vmoon, v_pol_w,
-                     v_targets_points, v_rounds, v_targets_opp_points, v_opp_mask,
-                     v_targets_v_wdl, v_wdl_outcome,
-                     v_rank_ids, v_rank_q, v_rank_mask) = _v_batch
-                    # RAM-Optimierung v21 (Bitpacking): Entpacken wie im
-                    # Trainingszweig, siehe dortigen Kommentar.
-                    if val_dataset.bitpacked:
-                        v_planes = unpack_planes_batch(v_planes)
-                    # RAM-Optimierung v20: Cast wie im Trainingszweig.
-                    v_planes = v_planes.to(device).float()
-                else:
-                    raise ValueError(f"encoder={encoder!r}: nur '2d' (K7, flacher Encoder entfernt)")
-                if val_dataset.bitpacked:
-                    v_masks = unpack_masks_batch(v_masks)
-                v_states = v_states.to(device).float()
-                v_targets_p = v_targets_p.to(device).float()
-                v_targets_v = v_targets_v.to(device)
-                v_targets_points = v_targets_points.to(device)
-                v_targets_opp_points = v_targets_opp_points.to(device)
-                v_opp_mask = v_opp_mask.to(device)
-                v_targets_v_wdl = v_targets_v_wdl.to(device)
-                v_wdl_outcome = v_wdl_outcome.to(device)
-                v_masks = v_masks.to(device).float()
-                v_pol_w = v_pol_w.to(device)
-                if loss_setup.ranking_loss_weight > 0.0:
-                    v_rank_ids  = v_rank_ids.to(device)
-                    v_rank_q    = v_rank_q.to(device)
-                    v_rank_mask = v_rank_mask.to(device)
+                # par.5d, g2-b49, M1b/M1c und Ast M: wie im Trainingsdurchgang.
+                (_v_batch, v_value_w, v_teacher_ref, _v_sub, v_margin_mix,
+                 v_margin_eff, v_margin_now) = split_batch_extras(_v_batch, val_dataset, device,
+                                                                  False)
+                (v_planes, v_states, v_targets_p, v_targets_v, v_masks, _vmoon, v_pol_w,
+                 v_targets_points, v_rounds, v_targets_opp_points, v_opp_mask,
+                 v_targets_v_wdl, v_wdl_outcome) = prepare_base_batch(_v_batch, val_dataset,
+                                                                      device, encoder, False)
                 _vout = model(v_planes, v_states)
                 _vheads = named_outputs(model, _vout)
                 v_pred_p, v_pred_v, v_pred_points = _vheads["policy"], _vheads["value"], _vheads["points"]
                 (_v_pred_points_logits, v_pred_value_wdl_logits,
                  v_pred_opp_points) = _unpack_optional_outputs(model, _vout)
-                # Task #35b: rein DESKRIPTIVE Val-Metrik (paarweise
-                # Ranking-Accuracy, STATUS.md-Vorgabe) -- NICHT Teil von
-                # val_combined/der Checkpoint-Auswahl. Gewichtete Summe
-                # ueber alle Val-Batches (Anzahl gueltiger Paare variiert
-                # je Batch, ein einfaches Batch-Mittel wuerde kleine
-                # Batches ueberbewerten).
-                if loss_setup.ranking_loss_weight > 0.0:
-                    _, _v_rk_acc, _v_rk_n = _pairwise_ranking_loss(
-                        v_pred_p, v_rank_ids, v_rank_q, v_rank_mask)
-                    if _v_rk_acc is not None:
-                        val_rank_correct_sum += _v_rk_acc * _v_rk_n
-                        val_rank_n += _v_rk_n
-                v_masked_logits = v_pred_p + (v_masks - 1) * 1e9
-                v_log_probs = F.log_softmax(v_masked_logits, dim=1)
-                v_per_sample_ce = -torch.sum(v_targets_p * v_log_probs, dim=1)
-                v_rw = (v_rounds.to(device) != 5).float() if loss_setup.exclude_round5 else None
-                v_w = v_pol_w if v_rw is None else v_pol_w * v_rw
-                v_p_loss = (v_per_sample_ce * v_w).sum() / v_w.sum().clamp(min=1e-6)
+                v_p_loss, v_rw = policy_loss(v_pred_p, v_masks, v_targets_p, v_pol_w, v_rounds,
+                                             loss_setup, device, False)
                 # par.5d: wie im Trainingsdurchgang -- Wertgewicht NACH dem
                 # Policy-Gewicht in `v_rw` falten (nur Wert-artige Verluste).
-                if v_value_w is not None:
-                    _v_vw = v_value_w.to(device).float().view(-1)
-                    v_rw = _v_vw if v_rw is None else v_rw * _v_vw
-                # Task #12, WICHTIG: der VALIDIERUNGS-Punkteverlust bleibt
-                # auch bei aktivem Verteilungs-Kopf MSE auf dem
-                # ERWARTUNGSWERT -- absichtlich NICHT die Kreuzentropie des
-                # Trainings. Grund: `val_combined` ist zugleich die
-                # Auswahlmetrik fuer den besten Checkpoint. Waere sie in den
-                # beiden A/B-Armen eine andere GROESSE, waeren die Arme nicht
-                # vergleichbar -- genau der Fehler, der am 2026-07-28 beim
-                # lr1e5-Arm beinahe zur falschen Entscheidung gefuehrt haette
-                # (siehe STATUS.md "Seed-Sweep", Abschnitt val_combined).
-                # Task #34: der VALIDIERUNGS-Value-Verlust folgt (anders
-                # als der Punkte-Verlust oben) bewusst DEMSELBEN Loss wie
-                # das Training des jeweiligen Arms (MSE fuer 'tanh', BCE
-                # fuer 'wdl') -- die STATUS.md-Vorgabe akzeptiert
-                # ausdruecklich, dass `val_combined` dadurch zwischen den
-                # Armen NICHT vergleichbar ist (nur armintern zur
-                # Checkpoint-Auswahl, siehe Kommentar an der v_loss-Stelle
-                # oben im Trainingsblock). Der arm-uebergreifend
-                # vergleichbare Wert ist der Brier-Score weiter unten.
-                if loss_setup.margin_dist is not None:
-                    # Ast M: Val-Verlust = derselbe Verlust wie im Training.
-                    _mk_min, _mk_max, _m_resid = loss_setup.margin_dist
-                    # g2-b47: Glockenbreite je Zeile aus der Val-Runde, wie im Training.
-                    _v_form_sigma = _margin_form_sigma_rows(loss_setup, v_rounds, device)
-                    _v_form_teacher = _margin_form_teacher_rows(loss_setup, v_teacher_ref, device)
-                    v_v_loss, _ = margin_dist_loss(_vheads["margin_logits"], v_margin_eff,
-                                                   v_margin_now, v_wdl_outcome, _mk_min, _mk_max,
-                                                   _m_resid, v_rw, side_mix=v_margin_mix,
-                                                   form_sigma=_v_form_sigma,
-                                                   form_teacher=_v_form_teacher,
-                                                   form_teacher_scope=loss_setup.margin_form_teacher_scope)
-                    # A1/A2 (par.4k): Bloecke je Runde, rein deskriptiv (nicht Teil von
-                    # val_combined): Val-Verlust wie im Training und Brier des Blocks
-                    # gegen den Hauptausgang derselben Runde. Brier-Maske wie
-                    # `epoch_val_brier` (wdl_outcome >= 0, ohne Wertgewicht), Blattwert
-                    # nach `margin_leaf_mode` wie `value`.
-                    if loss_setup.margin_round_blocks != "none":
-                        _rb_l, _rb_w = margin_round_block_loss(
-                            _vheads["margin_round_logits"], v_margin_eff, v_margin_now,
-                            v_wdl_outcome, _mk_min, _mk_max, _m_resid, v_rounds, v_rw,
-                            side_mix=v_margin_mix, form_sigma=_v_form_sigma,
-                            form_teacher=_v_form_teacher,
-                            form_teacher_scope=loss_setup.margin_form_teacher_scope)
-                        rb_val_loss_sum += (_rb_l * _rb_w).double().cpu()
-                        rb_val_w += _rb_w.double().cpu()
-                        _bp, _be = model.margin_round_values(_vheads["margin_round_logits"],
-                                                             v_states)
-                        _leaf_p = int(model.margin_leaf_mode) == 0
-                        _bv = _bp if _leaf_p else _be                              # [B, 4]
-                        # Hauptausgang: in A1 unter *_main (value_p/value_eu lesen dort
-                        # die Bloecke), in A2 unter value_p/value_eu selbst.
-                        _key = "value_p" if _leaf_p else "value_eu"
-                        _mv = _vheads.get(_key + "_main", _vheads[_key])
-                        _out = v_wdl_outcome.view(-1)
-                        _okm = (_out >= 0.0)
-                        _rr = v_rounds.to(device).view(-1).long()
-                        for _i in range(_bv.shape[1]):
-                            _sel = _okm & (_rr == _i + 1)
-                            if bool(_sel.any()):
-                                _y = _out[_sel].clamp(min=0.0)
-                                rb_brier_block[_i] += float(((_bv[_sel, _i] - _y) ** 2).double().sum())
-                                rb_brier_main[_i] += float(((_mv.view(-1)[_sel] - _y) ** 2).double().sum())
-                                rb_brier_n[_i] += int(_sel.sum())
-                elif v_pred_value_wdl_logits is not None:
-                    v_logit_diff = v_pred_value_wdl_logits[:, 1] - v_pred_value_wdl_logits[:, 0]
-                    v_wdl_target = v_targets_v_wdl.view(-1)
-                    # `--wdl-hard-only`: Val-Loss konsistent zum Trainings-
-                    # Ziel auf dem rohen Ausgang (Maskierung wie im
-                    # Trainingsblock; der Brier unten bleibt unveraendert,
-                    # er nutzt ohnehin schon `wdl_outcome`).
-                    if loss_setup.wdl_bootstrap_destretch:
-                        # Erosions-Arm B: Val-Ziel identisch zum
-                        # Trainingsziel transformieren (sonst misst der
-                        # Val-Loss ein anderes Ziel als trainiert wird).
-                        v_wdl_target = _destretch_wdl_target(
-                            v_wdl_target, v_wdl_outcome.view(-1),
-                            loss_setup.destretch_a, loss_setup.destretch_b)
-                    if loss_setup.wdl_hard_only:
-                        v_raw = v_wdl_outcome.view(-1)
-                        v_mask = (v_raw >= 0.0).float()
-                        # Audit-F3: Val-Zweig muss `v_rw` genauso
-                        # respektieren wie der Trainingszweig -- sonst
-                        # enthaelt val_combined (Auswahlmetrik!) bei
-                        # `--exclude-round5` andere Samples als der Loss.
-                        if v_rw is not None:
-                            v_mask = v_mask * v_rw.view(-1)
-                        v_hard_t = v_raw.clamp(min=0.0)
-                        if loss_setup.wdl_label_smooth > 0.0:
-                            v_hard_t = v_hard_t * (1.0 - loss_setup.wdl_label_smooth) + 0.5 * loss_setup.wdl_label_smooth
-                        v_bce_h = F.binary_cross_entropy_with_logits(
-                            v_logit_diff, v_hard_t, reduction="none") * v_mask
-                        v_v_loss = v_bce_h.sum() / v_mask.sum().clamp(min=1e-6)
-                    elif v_rw is None:
-                        v_v_loss = F.binary_cross_entropy_with_logits(v_logit_diff, v_wdl_target)
-                    else:
-                        v_rw2 = v_rw.view(-1, 1)
-                        v_den = v_rw2.sum().clamp(min=1e-6)
-                        v_bce = F.binary_cross_entropy_with_logits(v_logit_diff, v_wdl_target, reduction="none")
-                        v_v_loss = (v_bce.view(-1, 1) * v_rw2).sum() / v_den
-                    # E2-Arm: Val-Verlust der Margen-Schwellen, gewichtet ueber
-                    # die gueltigen Zustaende gemittelt (rein deskriptiv).
-                    if loss_setup.margin_log_scale is not None:
-                        _vm_loss, _vm_w = margin_threshold_loss(
-                            v_logit_diff, v_wdl_outcome, v_final_margin.to(device),
-                            v_rounds.to(device), loss_setup.margin_log_scale, v_rw)
-                        val_margin_loss_sum += _vm_loss.item() * _vm_w
-                        val_margin_w += _vm_w
-                elif v_rw is None:
-                    v_v_loss = loss_setup.mse_loss(v_pred_v, v_targets_v)
-                else:
-                    v_rw2 = v_rw.view(-1, 1)
-                    v_den = v_rw2.sum().clamp(min=1e-6)
-                    v_v_loss = (((v_pred_v - v_targets_v) ** 2) * v_rw2).sum() / v_den
-                if v_rw is None:
-                    v_points_loss = loss_setup.mse_loss(v_pred_points, v_targets_points)
-                else:
-                    v_rw2 = v_rw.view(-1, 1)
-                    v_den = v_rw2.sum().clamp(min=1e-6)
-                    v_points_loss = (((v_pred_points - v_targets_points) ** 2) * v_rw2).sum() / v_den
-                val_ploss_sum += v_p_loss.item()
-                val_vloss_sum += v_v_loss.item()
-                val_pointsloss_sum += v_points_loss.item()
-                val_batches += 1
-
-                # Task #34: R² auf der ARM-EIGENEN Groesse -- 'tanh'
-                # bleibt byte-identisch (targets_v/pred_v, [-1,1]-Marge),
-                # 'wdl' vergleicht auf der [0,1]-Wahrscheinlichkeitsskala
-                # (P(Sieg) = (v_pred_v+1)/2 gegen targets_v_wdl) -- dieselben
-                # Groessen wie der Loss oben, daher intern konsistent, aber
-                # NICHT direkt mit dem 'tanh'-R² vergleichbar (andere
-                # Zielgroesse).
-                if v_pred_value_wdl_logits is not None or loss_setup.margin_dist is not None:
-                    v_p_win = (v_pred_v + 1.0) * 0.5
-                    v_sum += v_targets_v_wdl.sum().item()
-                    v_sumsq += (v_targets_v_wdl ** 2).sum().item()
-                    v_sqerr_sum += ((v_targets_v_wdl - v_p_win) ** 2).sum().item()
-                    n_v += v_targets_v_wdl.numel()
-                else:
-                    v_sum += v_targets_v.sum().item()
-                    v_sumsq += (v_targets_v ** 2).sum().item()
-                    v_sqerr_sum += ((v_targets_v - v_pred_v) ** 2).sum().item()
-                    n_v += v_targets_v.numel()
-
-                # Task #34 (STATUS.md "gib pro Epoche eine Value-
-                # KALIBRIERUNGSKENNZAHL aus, die zwischen Armen
-                # vergleichbar ist"): Brier-Score von P(Sieg)=(pred_v+1)/2
-                # gegen den ROHEN, UNGEBLENDETEN tatsaechlichen Ausgang
-                # (`wdl_outcome`, -1 = unbekannt/maskiert) -- UNABHAENGIG
-                # vom Arm, weil `pred_v` in BEIDEN Armen auf derselben
-                # [-1,1]-Position/Skala liegt (siehe forward()-Kommentar in
-                # neural_net.py). Anders als `targets_v`/`targets_v_wdl`
-                # (beide TD-geblendet) ist `wdl_outcome` NICHT geblendet --
-                # genau deshalb ist dieser Wert arm-uebergreifend
-                # vergleichbar, waehrend val_vloss/value_r2 es nicht sind.
-                brier_p_win = (v_pred_v + 1.0) * 0.5
-                brier_mask = (v_wdl_outcome >= 0.0).float()
-                brier_n_batch = brier_mask.sum().item()
-                if brier_n_batch > 0:
-                    brier_sqerr_sum += (((brier_p_win - v_wdl_outcome.clamp(min=0.0)) ** 2)
-                                        * brier_mask).sum().item()
-                    n_brier += brier_n_batch
-
-                pts_sum += v_targets_points.sum().item()
-                pts_sumsq += (v_targets_points ** 2).sum().item()
-                pts_sqerr_sum += ((v_targets_points - v_pred_points) ** 2).sum().item()
-                n_pts += v_targets_points.numel()
-
-                # Task #28: Val-MSE + R² NUR ueber die tatsaechlich
-                # gemaskten (opp_mask==1) Samples -- analog zum
-                # Ownership-Loss-Muster, NICHT die volle Val-Menge (sonst
-                # verwaesserte ein Alt-Cache-Anteil ohne das Feld die
-                # Kennzahl mit erfundenen Nullen).
-                if v_pred_opp_points is not None:
-                    opp_m = v_opp_mask.view(-1, 1)
-                    opp_n_batch = opp_m.sum().item()
-                    if opp_n_batch > 0:
-                        opp_batch_loss = (((v_targets_opp_points - v_pred_opp_points) ** 2)
-                                          * opp_m).sum() / opp_m.sum().clamp(min=1e-6)
-                        val_opp_pointsloss_sum += opp_batch_loss.item()
-                        val_opp_batches += 1
-                        opp_sum += (v_targets_opp_points * opp_m).sum().item()
-                        opp_sumsq += ((v_targets_opp_points ** 2) * opp_m).sum().item()
-                        opp_sqerr_sum += (((v_targets_opp_points - v_pred_opp_points) ** 2)
-                                          * opp_m).sum().item()
-                        n_opp += opp_n_batch
+                v_rw = fold_value_weight(v_rw, v_value_w, device)
+                v_rw2, v_den = row_weight_columns(v_rw)
+                v_v_loss = val_value_loss(
+                    model, loss_setup, _vheads, v_pred_v, v_pred_value_wdl_logits, v_targets_v,
+                    v_targets_v_wdl, v_wdl_outcome, v_rw, v_rw2, v_den, v_margin_eff,
+                    v_margin_now, v_margin_mix, v_rounds, v_teacher_ref, v_states, round_blocks,
+                    device)
+                v_points_loss = points_loss_fn(loss_setup, v_pred_points, v_targets_points, v_rw,
+                                               v_rw2, v_den)
+                acc.add_batch(loss_setup, v_p_loss, v_v_loss, v_points_loss, v_pred_v,
+                              v_pred_value_wdl_logits, v_targets_v, v_targets_v_wdl,
+                              v_wdl_outcome, v_pred_points, v_targets_points,
+                              v_pred_opp_points, v_targets_opp_points, v_opp_mask)
         model.train()
-        epoch_val_ploss = val_ploss_sum / max(val_batches, 1)
-        epoch_val_vloss = val_vloss_sum / max(val_batches, 1)
-        epoch_val_pointsloss = val_pointsloss_sum / max(val_batches, 1)
-        epoch_val_opp_pointsloss = (val_opp_pointsloss_sum / val_opp_batches
-                                    if val_opp_batches > 0 else None)
-        # Task #35b: gewichtetes Mittel ueber alle Val-Batches -- None
-        # (statt einer erfundenen 0.0), wenn kein einziges gueltiges Paar
-        # im Val-Split lag (Gewicht 0.0/Alt-Cache-Split ohne Geschwister-
-        # Set). Rein deskriptiv, geht NICHT in val_combined ein.
-        epoch_val_ranking_acc = (val_rank_correct_sum / val_rank_n
-                                 if val_rank_n > 0 else None)
-        # E2-Arm: None (statt einer erfundenen 0.0), wenn der Knopf aus ist oder
-        # kein gueltiger Zustand im Val-Split lag.
-        epoch_val_margin_loss = (val_margin_loss_sum / val_margin_w
-                                 if val_margin_w > 0 else None)
-
-        def _r2(sum_y, sumsq_y, sqerr, n):
-            if n == 0:
-                return None
-            ss_tot = sumsq_y - (sum_y ** 2) / n
-            if ss_tot <= 1e-9:  # entartet: Val-Targets praktisch konstant
-                return None
-            return 1.0 - sqerr / ss_tot
-
-        epoch_val_value_r2 = _r2(v_sum, v_sumsq, v_sqerr_sum, n_v)
-        epoch_val_points_r2 = _r2(pts_sum, pts_sumsq, pts_sqerr_sum, n_pts)
-        epoch_val_opp_points_r2 = _r2(opp_sum, opp_sumsq, opp_sqerr_sum, n_opp)
-        epoch_val_brier = brier_sqerr_sum / n_brier if n_brier > 0 else None
+        metrics = acc.finalize()
         if loss_setup.margin_round_blocks != "none":
-            # Je Block r = Runde r: n = Zeilen der Runde mit wdl_outcome >= 0, Einheit
-            # mittlerer quadratischer Fehler je Zustand; None ohne Zeile.
-            epoch_val_round_blocks = {
-                "rounds": [i + 1 for i in range(_nb)],
-                "brier_block": [rb_brier_block[i] / rb_brier_n[i] if rb_brier_n[i] else None
-                                for i in range(_nb)],
-                "brier_main": [rb_brier_main[i] / rb_brier_n[i] if rb_brier_n[i] else None
-                               for i in range(_nb)],
-                "n_brier": list(rb_brier_n),
-                "val_loss_block": [float(rb_val_loss_sum[i] / rb_val_w[i]) if rb_val_w[i] > 0
-                                   else None for i in range(_nb)],
-            }
+            epoch_val_round_blocks = round_blocks.summary()
 
-    return {"epoch_val_round_blocks": epoch_val_round_blocks,"epoch_val_ploss": epoch_val_ploss, "epoch_val_vloss": epoch_val_vloss, "epoch_val_pointsloss": epoch_val_pointsloss, "epoch_val_value_r2": epoch_val_value_r2, "epoch_val_points_r2": epoch_val_points_r2, "epoch_val_opp_pointsloss": epoch_val_opp_pointsloss, "epoch_val_opp_points_r2": epoch_val_opp_points_r2, "epoch_val_ranking_acc": epoch_val_ranking_acc, "epoch_val_brier": epoch_val_brier, "epoch_val_margin_loss": epoch_val_margin_loss}
+    return {"epoch_val_round_blocks": epoch_val_round_blocks, **metrics}
 
 
 def check_round_fields(dataset, val_dataset=None):
@@ -2056,30 +983,25 @@ def check_resume_fingerprint(saved: dict, current: dict) -> None:
 
 
 def train(version_name, load_version=None, input_epoch=None, hidden_size=None, early_stop=True,
-          select_by_brier=False, wdl_hard_only=False,
-          wdl_label_smooth=0.0, wdl_bootstrap_destretch=False,
-          destretch_a=0.0051, destretch_b=1.9269,
+          select_by_brier=False,
           show_plot=True, val_frac=0.1, train_file_limit=None, lr=None, lr_schedule="none",
           lr_t_max=None,
           exclude_round5=False, seed=None, snapshot=True,
           value_weight=None, points_weight=None, value_target_variant="default",
-          points_dist_bins=None, reinit_points_head=False, encoder="2d",
+          encoder="2d",
           value_target_lambda=1.0, opp_points_head=False, value_head="tanh",
-          ranking_loss_weight=0.0, moon_head=False, value_target_lambda_by_round=None,
+          moon_head=False, value_target_lambda_by_round=None,
           save_epoch_models=False,
           head_warmstart=True, extra_data_dir=None,
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
-          file_list=None, surprise_alpha=0.0, surprise_confidence_min=0.0,
+          file_list=None,
           policy_certainty_measure=None, policy_certainty_alpha=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
-          margin_thresholds=False, margin_threshold_weight=1.0,
           margin_target="rest", margin_leaf_mode="p", margin_value_subsample_q=1.0,
           margin_value_subsample_q_by_round=None, loss_weighting="fixed",
           margin_round_blocks="none",
-          weight_average="none", weight_average_decay=0.75,
-          weight_average_from_epoch=2, weight_average_select="final",
           entity_d_model=48, entity_layers=2, entity_heads=4,
           loader_threads=None, prefetch_batches=0, input_rescale_v1=False,
           margin_value_subsample_unit="row", policy_weight=1.0, opp_points_weight=None,
@@ -2130,16 +1052,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # Der Zwischenstand `_resume.pth` ist keine Ergebnisdatei und nicht betroffen.
     if not resume and not overwrite_model:
         _existing = [p for p in (MODELS_DIR / f"alphazero_{version_name}{suffix}.pth"
-                                 # `_avg`: gemittelter Stand (--weight-average, PREREG_v35_window.md par.16)
-                                 for suffix in ("", "_best", "_brierbest", "_avg")) if p.exists()]
+                                 for suffix in ("", "_best", "_brierbest")) if p.exists()]
         if _existing:
             sys.exit("❌ Unter --name " + repr(version_name) + " liegen schon Ergebnis-Checkpoints: "
                      + ", ".join(p.name for p in _existing)
                      + " -- Abbruch, damit kein gemessenes Modell still ersetzt wird. Neuen "
                        "Namen waehlen oder ausdruecklich --overwrite-model setzen.")
-    # PREREG_v35_window.md par.16: Gewichtsmittelung, ebenfalls VOR dem Datenaufbau.
-    validate_weight_average_args(weight_average, weight_average_decay, weight_average_from_epoch,
-                                 input_epoch, weight_average_select)
     # Task #34: harte Validierung wie bei --value-target-lambda -- kein
     # stiller Fallback auf einen unbekannten Wert.
     if value_head not in VALUE_HEAD_VARIANTS:
@@ -2167,24 +1085,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             f"❌ --moon-loss-weight {moon_loss_weight!r} ungueltig -- Abbruch, erlaubt ist >= 0. "
             f"1.0 = Bestandsverhalten, 0.0 = Moon-Term abgeschaltet."
         )
-    # E2-Arm (`--margin-thresholds`): harte Vorab-Validierung, VOR jedem teuren
-    # Daten-Laden (Muster der Pruefungen darueber).
-    #  * Der Term haengt am WDL-Logit; ohne WDL-Kopf gibt es kein z.
-    #  * Gewicht > 0: 0 waere "AN ohne Wirkung", also ein stiller Fehlarm.
-    #  * Der Cache-Knopf MOSAIC_CACHE_FINAL_MARGIN muss zum Flag passen (setzt
-    #    der __main__-Block); sonst traefe der Lauf einen Monolithen ohne Marge
-    #    bzw. truege den E2-Schluessel ohne den E2-Verlust.
-    if margin_thresholds:
-        if value_head != "wdl":
-            sys.exit("❌ --margin-thresholds braucht --value-head wdl (der Term haengt am WDL-Logit).")
-        if not (margin_threshold_weight > 0.0):
-            sys.exit(f"❌ --margin-threshold-weight {margin_threshold_weight!r} ungueltig -- "
-                     f"mit --margin-thresholds ist > 0 Pflicht.")
-    if bool(margin_thresholds) != _final_margin_key():
-        sys.exit("❌ --margin-thresholds und MOSAIC_CACHE_FINAL_MARGIN passen nicht zusammen "
-                 f"(Flag {bool(margin_thresholds)}, Umgebung {_final_margin_key()}). Der "
-                 "Cache-Knopf gehoert genau zum E2-Arm: Flag setzen (train.py setzt die "
-                 "Variable dann selbst) oder die Variable entfernen.")
+    # Der Cache-Knopf MOSAIC_CACHE_FINAL_MARGIN gehoerte zum entfernten E2-Arm (Margen-
+    # Schwellen). Von aussen gesetzt traefe der Lauf einen Monolithen mit Zusatzfeld, das
+    # der Batch-Pfad nicht mehr abtrennt: harter Abbruch statt stiller Verschiebung.
+    if _final_margin_key():
+        sys.exit("❌ MOSAIC_CACHE_FINAL_MARGIN ist gesetzt, aber der E2-Arm (--margin-thresholds) "
+                 "ist entfernt: die Variable entfernen.")
     # Ast M (par.4j): Kopf und Cache-Knopf gehoeren zusammen (Muster E2); der
     # Margin-Kopf hat keinen WDL-Logit, also kein E2 daneben. lambda je Runde
     # (--value-target-lambda-by-round) mischt beim Margin-Kopf NUR die Seite der
@@ -2345,7 +1251,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _rw_err = role_weights_error(
         policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
         points_weight if points_weight is not None else POINTS_WEIGHT, opp_points_weight,
-        bool(opp_points_head), loss_weighting, ranking_loss_weight,
+        bool(opp_points_head), loss_weighting,
         towers_phase=(towers_phase if entity_architecture == ENTITY_ARCHITECTURE_TOWERS else None))
     if _rw_err is not None:
         sys.exit(f"❌ {_rw_err}")
@@ -2353,7 +1259,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _towers_err = towers_config_error(
         entity_architecture, towers_phase, model_encoder, load_version, opp_points_head, moon_head,
         policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
-        points_weight if points_weight is not None else POINTS_WEIGHT, weight_average,
+        points_weight if points_weight is not None else POINTS_WEIGHT,
         towers_value_width=towers_value_width, towers_value_init=towers_value_init,
         opp_points_weight=opp_points_weight, towers_value_head_hidden=towers_value_head_hidden,
         towers_value_base_grad_scale=towers_value_base_grad_scale,
@@ -2419,17 +1325,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _towers_value_width_eff = (int(towers_value_width) if towers_value_width is not None
                                else int(hidden_size if hidden_size is not None else _CFG_HIDDEN_SIZE))
     # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte. Je Runde nur
-    # mit Margin-Kopf (dort liegt der Wertverlust je Zeile vor); E2 haengt mit festem
-    # Faktor am Wertgewicht und bleibt darum beim Bestand.
+    # mit Margin-Kopf (dort liegt der Wertverlust je Zeile vor).
     if loss_weighting not in LOSS_WEIGHTING_MODES:
         sys.exit(f"❌ --loss-weighting {loss_weighting!r} unbekannt (erlaubt: {LOSS_WEIGHTING_MODES}).")
     if loss_weighting == "uncertainty_heads_rounds" and value_head != "margin":
         sys.exit("❌ --loss-weighting uncertainty_heads_rounds gilt nur mit --value-head margin.")
-    if loss_weighting != "fixed" and margin_thresholds:
-        sys.exit("❌ --loss-weighting und --margin-thresholds schliessen sich aus.")
     if value_head == "margin":
-        if margin_thresholds:
-            sys.exit("❌ --value-head margin und --margin-thresholds schliessen sich aus.")
         if not (0.0 < float(margin_value_subsample_q) <= 1.0):
             sys.exit(f"❌ --margin-value-subsample-q {margin_value_subsample_q!r} ausserhalb (0, 1].")
         if margin_target not in ("rest", "end") or margin_leaf_mode not in ("p", "eu"):
@@ -2551,7 +1452,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             )
         # Task #34: KEIN harter Abbruch (anders als beim Encoder oben) -- ein
         # Wechsel der Value-Kopf-Variante beim Warm-Start ist bewusst erlaubt
-        # (analog zu --reinit-points-head/--points-dist-bins): die bestehende
+        # (analog zum frueheren points_head-Wechsel): die bestehende
         # Shape-Mismatch-Skip-Logik weiter unten erkennt `value_head.*`
         # automatisch und laesst NUR diesen Kopf frisch starten, Trunk/Policy/
         # uebrige Koepfe bleiben warm. Nur ein informativer Hinweis vorab.
@@ -2687,15 +1588,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "save_epoch_models": bool(save_epoch_models),
         "moon_head": moon_head,
         "value_head": value_head,
-        "ranking_loss_weight": ranking_loss_weight,
         # `cli_args` ist eine HAND-gepflegte Auswahl, kein automatischer
         # argparse-Abzug (geprueft 2026-08-30: train_manifest.py:239 legt das
         # Dict unveraendert ab) -- ein neues Flag MUSS hier eingetragen werden,
         # sonst schweigt das Manifest ueber den gefahrenen Arm.
         "moon_loss_weight": moon_loss_weight,
         "moon_target_source": moon_target_source,
-        "surprise_alpha": surprise_alpha,
-        "surprise_confidence_min": surprise_confidence_min,
         **({"policy_certainty_measure": policy_certainty_measure,
             "policy_certainty_alpha": policy_certainty_alpha}
            if policy_certainty_measure is not None else {}),
@@ -2738,29 +1636,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Der Test tools/tests/test_train_manifest_flags.py haelt seither jedes
         # argparse-Flag gegen diese Auswahl (Ausnahmen nur fuer Negationen und
         # Prozess-Schalter, dort namentlich).
-        "wdl_hard_only": bool(wdl_hard_only),
-        "wdl_label_smooth": wdl_label_smooth,
-        "wdl_bootstrap_destretch": bool(wdl_bootstrap_destretch),
-        "destretch_a": destretch_a,
-        "destretch_b": destretch_b,
-        "reinit_points_head": bool(reinit_points_head),
-        "points_dist_bins": points_dist_bins,
         "head_warmstart": bool(head_warmstart),
         "epoch_checkpoint": bool(epoch_checkpoint),
         # Code-Review #23: ob der Lauf bestehende Checkpoints ersetzen durfte.
         "overwrite_model": bool(overwrite_model),
-        # E2-Arm (PREREG_v34_window.md par.3): Margen-Schwellen am WDL-Logit.
-        # Die Schwellen selbst sind fest (margin_thresholds.MARGIN_THRESHOLDS);
-        # der Cache-Knopf MOSAIC_CACHE_FINAL_MARGIN steht in `mosaic_env`.
-        "margin_thresholds": bool(margin_thresholds),
-        "margin_threshold_weight": margin_threshold_weight,
-        # PREREG_v35_window.md par.16 (Arm v35-b08): Gewichtsmittelung der Epochen-Staende.
-        # Ergebnis je Epoche in `epoch_history` (avg_*), Endstand im Block `weight_average`.
-        "weight_average": weight_average,
-        "weight_average_decay": weight_average_decay,
-        "weight_average_from_epoch": weight_average_from_epoch,
-        # par.16b (Arm v35-b08b): welcher gemittelte Stand als `_avg` gespeichert wird.
-        "weight_average_select": weight_average_select,
     }
     # Manifest auf der GEFILTERTEN Liste (Fix 2026-08-21): neural_net.py:1217
     # wendet MOSAIC_DATA_EXCLUDE beim Laden auf die GESAMTE Liste an, auch auf
@@ -2937,15 +1816,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               f"(Raender offen), Blattwert {margin_leaf_mode!r} -- gueltige Marge "
               f"(margin_eff_final) auf {int(_md_ok.sum())} von {len(dataset)} "
               f"Trainings-Zustaenden.", flush=True)
-    if margin_thresholds:
-        if dataset.final_margin is None:
-            sys.exit("❌ --margin-thresholds: Trainings-Datensatz ohne Feld 'final_margin'.")
-        _fm_ok = (torch.isfinite(dataset.final_margin.reshape(-1))
-                  & (dataset.wdl_outcome.reshape(-1) >= 0.0))
-        # Arm E2
-        print(f"🧪 Margen-Schwellen {list(MARGIN_THRESHOLDS)} Punkte am WDL-Logit, Gewicht "
-              f"{margin_threshold_weight} x value_weight -- gueltige Endmarge auf "
-              f"{int(_fm_ok.sum())} von {len(dataset)} Trainings-Zustaenden.", flush=True)
     # λ-Misch-Value-Target-Experiment: mischt das TATSAECHLICH trainierte
     # Zielfeld IN-PLACE, direkt nach dem Laden, VOR dem DataLoader-Wrap
     # (siehe MosaicDataset.apply_value_target_lambda-Docstring). KORREKTHEITS-
@@ -3014,8 +1884,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             val_root_q_frac = val_dataset.apply_value_target_lambda(value_target_lambda, wdl=_lambda_mix_wdl)
         if value_head == "margin" and val_dataset.margin_eff_final is None:
             sys.exit("❌ --value-head margin: Val-Datensatz ohne Feld 'margin_eff_final'.")
-        if margin_thresholds and val_dataset.final_margin is None:
-            sys.exit("❌ --margin-thresholds: Val-Datensatz ohne Feld 'final_margin'.")
         print(f"   Val-Split: {len(train_files)} Trainings-Dateien / {len(val_files)} Val-Dateien "
               f"({len(dataset):,} / {len(val_dataset):,} Züge)")
         if value_target_lambda < 1.0 and val_root_q_frac is not None:
@@ -3097,13 +1965,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # deshalb fuer diesen Sweep unveraendert wiederverwendbar.
     effective_value_weight = value_weight if value_weight is not None else VALUE_WEIGHT
     effective_points_weight = points_weight if points_weight is not None else POINTS_WEIGHT
-    # Task #12: 0 = Skalar-Regression (Bestandsverhalten), >0 = Verteilungs-Kopf.
-    effective_points_dist_bins = (points_dist_bins if points_dist_bins is not None
-                                  else POINTS_DIST_BINS)
-    if effective_points_dist_bins > 0:
-        print(f"   Punkte-Kopf   : VERTEILUNG ueber {effective_points_dist_bins} Bins "
-              f"(HL-Gauss sigma={POINTS_DIST_SIGMA} Bin-Breiten) -- "
-              f"Ausgabe bleibt der Erwartungswert")
+    # Der Verteilungs-Punktekopf (Task #12, --points-dist-bins) ist entfernt: die Modelle
+    # bauen mit config.POINTS_DIST_BINS (0 = Skalar-Regression), und der Verlust kennt nur MSE.
+    if POINTS_DIST_BINS > 0:
+        sys.exit("❌ config.POINTS_DIST_BINS > 0: der Verteilungs-Punktekopf ist entfernt "
+                 "(train.py kennt nur den Skalar-Punktekopf).")
     print(f"⚙️  Hyperparameter (config.py, ggf. per CLI überschrieben):")
     print(f"   Learning Rate : {effective_lr}" + (f"  (Default {LEARNING_RATE})" if lr is not None else ""))
     print(f"   LR-Schedule   : {lr_schedule}")
@@ -3136,11 +2002,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"   Rollengewichte: policy={role_weights.policy}, value={role_weights.value}, "
               f"points={role_weights.points}, opp_points={role_weights.opp_points}; ohne Gradient "
               f"(Gewicht 0, weiter gemessen): {', '.join(_off) if _off else '-'}", flush=True)
-    if ranking_loss_weight > 0.0:
-        # Task #35b
-        print(f"   Ranking-Loss  : AN (Geschwister-Q) -- Gewicht={ranking_loss_weight}, "
-              f"Margin={RANKING_MARGIN}, Top-{RANKING_TOPK}-Geschwister/Zustand, "
-              f"NICHT Teil von val_combined (rein additiv, kein neuer Modell-Kopf)")
     if value_head == "wdl":
         # Task #34
         print(f"   Value-Kopf    : WDL -- 2-Logit-Softmax-Klassifikation, "
@@ -3182,7 +2043,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # oben (towers_config_error) ausgeschlossen. opp_points nur bei g2-b39 (--opp-points-head,
         # Kopf an der Basis, nur im Training); Default False baut wie bisher.
         model = MosaicEntityTowersNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
-                                      points_dist_bins=effective_points_dist_bins,
                                       value_head_variant=value_head,
                                       d_model=entity_d_model, entity_layers=entity_layers,
                                       entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
@@ -3221,7 +2081,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               flush=True)
     elif model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
-                                points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
+                                opp_points_head=opp_points_head,
                                 moon_head=moon_head,
                                 value_head_variant=value_head,
                                 d_model=entity_d_model, entity_layers=entity_layers,
@@ -3232,7 +2092,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               f"Daten wie '2d')")
     else:
         model = Mosaic2DNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
-                            points_dist_bins=effective_points_dist_bins, opp_points_head=opp_points_head,
+                            opp_points_head=opp_points_head,
                             moon_head=moon_head,
                             value_head_variant=value_head, input_rescale_v1=input_rescale_v1,
                             **_margin_kwargs)
@@ -3305,18 +2165,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # alle Heads) startet weiterhin warm. Alte Checkpoints mit einem
         # value_head.* haben automatisch keine Entsprechung mehr in
         # new_state (Head existiert nicht mehr) -- werden einfach ignoriert.
-        if reinit_points_head:
-            # Task #12, FAIRER KONTROLLARM: der Verteilungs-Kopf KANN nicht warm
-            # starten (andere Ausgabebreite) -- er beginnt zwangslaeufig zufaellig.
-            # Ein Kontrollarm, dessen Skalar-Kopf warm startet, waere deshalb im
-            # Vorteil, und der A/B wuerde "Verteilung vs. Skalar" mit "frisch vs.
-            # warm" vermischen. Mit dieser Option startet auch der Skalar-Kopf
-            # frisch, der Unterschied ist dann allein die Kopf-ART.
-            drop = [k for k in old_state if k.startswith("points_head.")]
-            print(f"   ↻ points_head wird NEU initialisiert ({len(drop)} Tensoren) "
-                  f"-- fairer Kontrollarm zu --points-dist-bins")
-            old_state = {k: v for k, v in old_state.items() if k not in drop}
-
         old_state = apply_head_warmstart(old_state, new_state, head_warmstart)
         # Additive Eingabe-Erweiterung (PREREG_stack_top_feature.md par.7, v24-b04,
         # 2026-09-05): ist die erste Linear-Schicht des Flach-Zweigs im
@@ -3402,15 +2250,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
               f"{_n_train:,} trainierbar.", flush=True)
 
     # 4. Training Parameter
-    # E2-Arm: die fuenf Rundenskalen sind KEIN Modellteil (kein neuer Kopf,
-    # Checkpoint/Export unveraendert), sondern eine zweite Parametergruppe
-    # desselben Adam mit derselben LR (und damit demselben Scheduler). Ohne
-    # Knopf: exakt der bisherige Aufruf.
-    margin_log_scale = None
     # par.4k (`--loss-weighting`): die s je Kopf (und je Runde) sind ebenfalls kein
     # Modellteil, sondern eine eigene Parametergruppe desselben Adam, ohne weight
     # decay (Adam hier ohnehin ohne), mit derselben LR und damit demselben Scheduler
-    # (Muster E2). Start: s = -ln(Handgewicht), s_r = 0 (loss_weighting.py).
+    # (Hilfsgruppe wie beim frueheren E2-Arm). Start: s = -ln(Handgewicht), s_r = 0 (loss_weighting.py).
     loss_weights = None
     if loss_weighting != "fixed":
         _lw_init = {"value": float(value_weight if value_weight is not None else VALUE_WEIGHT),
@@ -3458,19 +2301,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Wert in jeder Gruppe ausdruecklich.
         _wd = float(weight_decay)
         _aux_params = None
-        if margin_thresholds:
-            margin_log_scale = initial_log_scale(device)
-            _aux_params = [margin_log_scale]
-        elif loss_weights is not None:
+        if loss_weights is not None:
             _aux_params = loss_weights.parameters()
         optimizer = build_weight_decay_optimizer(_opt_params, _extra_groups, effective_lr, _wd,
                                                  _aux_params)
         print(f"🧪 g3 Faktor E: AdamW, Weight Decay {_wd:g} (entkoppelt, ganzes Netz; "
               f"Hilfsgruppen 0).", flush=True)
-    elif margin_thresholds:
-        margin_log_scale = initial_log_scale(device)
-        optimizer = optim.Adam([{"params": _opt_params},
-                                {"params": [margin_log_scale]}] + _extra_groups, lr=effective_lr)
     elif loss_weights is not None:
         optimizer = optim.Adam([{"params": _opt_params},
                                 {"params": loss_weights.parameters(), "weight_decay": 0.0}]
@@ -3572,10 +2408,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # informatives Logging/Checkpoint-Feld, NICHT Teil der Checkpoint-
     # Auswahl (siehe Kommentar an der `current_metric`-Stelle unten).
     opp_points_history = []
-    # Task #35b: nur befuellt, wenn ranking_loss_weight>0 ist -- gleiches
-    # Muster wie opp_points_history. NICHT Teil von
-    # val_combined (siehe Kommentar an der current_metric-Stelle unten).
-    ranking_loss_history = []
     val_ploss_history = []
     # Value/Points hatten bisher KEINEN Val-Split-Loss/R² -- nur der rohe
     # Trainings-Loss wurde reported (siehe TRAINING SUMMARY unten). Für den
@@ -3589,11 +2421,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     val_points_r2_history = []
     val_opp_pointsloss_history = []
     val_opp_points_r2_history = []
-    # Task #35b: deskriptive paarweise Ranking-Accuracy auf dem Val-Split
-    # (STATUS.md-Vorgabe) -- nur befuellt, wenn ranking_loss_weight>0.
-    # NICHT Teil von val_combined/der Checkpoint-Auswahl (rein informativ,
-    # gleiches Muster wie val_opp_pointsloss_history).
-    val_ranking_acc_history = []
     # Task #34: Brier-Score von P(Sieg) gegen den echten Spielausgang -- die
     # ARM-UEBERGREIFEND vergleichbare Value-Kalibrierungskennzahl (siehe
     # Kommentar an der Berechnungsstelle im Val-Loop). Anders als
@@ -3757,19 +2584,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # Die Verlust-Knoepfe einmal buendeln (siehe `LossSetup`): sie aendern
     # sich innerhalb eines Laufs nicht, und beide Durchgaenge brauchen sie.
     _loss_setup = LossSetup(
-        destretch_a=destretch_a, destretch_b=destretch_b,
-        wdl_bootstrap_destretch=wdl_bootstrap_destretch,
-        wdl_hard_only=wdl_hard_only, wdl_label_smooth=wdl_label_smooth,
-        ranking_loss_weight=ranking_loss_weight, exclude_round5=exclude_round5,
+        exclude_round5=exclude_round5,
         value_weight=effective_value_weight, points_weight=effective_points_weight,
         moon_loss_weight=moon_loss_weight,
-        surprise_alpha=surprise_alpha,
-        surprise_confidence_min=surprise_confidence_min,
         policy_certainty=(None if policy_certainty_measure is None
                           else (policy_certainty_measure, float(policy_certainty_alpha))),
         mse_loss=mse_loss,
-        margin_log_scale=margin_log_scale,
-        margin_threshold_weight=(margin_threshold_weight if margin_thresholds else 0.0),
         margin_dist=((MARGIN_K_MIN, MARGIN_K_MAX, margin_target == "rest")
                      if value_head == "margin" else None),
         loss_weights=loss_weights,
@@ -3795,13 +2615,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "policy_history": policy_history, "epoch_history": epoch_history,
         "value_history": value_history, "points_history": points_history,
         "opp_points_history": opp_points_history,
-        "ranking_loss_history": ranking_loss_history, "total_history": total_history,
+        "total_history": total_history,
         "val_ploss_history": val_ploss_history, "val_vloss_history": val_vloss_history,
         "val_pointsloss_history": val_pointsloss_history,
         "val_value_r2_history": val_value_r2_history, "val_points_r2_history": val_points_r2_history,
         "val_opp_pointsloss_history": val_opp_pointsloss_history,
         "val_opp_points_r2_history": val_opp_points_r2_history,
-        "val_ranking_acc_history": val_ranking_acc_history,
         "val_brier_history": val_brier_history,
     }
     # Fingerabdruck des Rezepts: Daten (Zahl der Batches/Zuege/Val-Zuege,
@@ -3815,18 +2634,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
            if value_target_lambda_by_round is not None else {}),
         "value_weight": effective_value_weight, "points_weight": effective_points_weight,
         "moon_loss_weight": moon_loss_weight,
-        "surprise_alpha": surprise_alpha, "surprise_confidence_min": surprise_confidence_min,
         "select_by_brier": bool(select_by_brier),
         "early_stop": bool(early_stop), "file_list": file_list, "val_frac": val_frac,
         "n_batches": n_batches, "num_samples": len(dataset),
         "num_val_samples": len(val_dataset) if val_dataset is not None else 0,
         "input_size": dataset.input_size, "num_actions": NUM_ACTIONS, "batch_size": BATCH_SIZE,
     }
-    # E2-Arm: nur mit Knopf im Fingerabdruck -- ein Zwischenstand von vor dem
-    # Einbau bleibt fortsetzbar, ein E2-Zwischenstand passt nie zu einem Lauf ohne.
-    if margin_thresholds:
-        _resume_fingerprint["margin_thresholds"] = True
-        _resume_fingerprint["margin_threshold_weight"] = margin_threshold_weight
     # Ast M: nur mit Margin-Kopf im Fingerabdruck (value_head steht schon drin).
     if value_head == "margin":
         _resume_fingerprint["margin_target"] = margin_target
@@ -3871,32 +2684,13 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     # E2-Muster nur, wenn sie vom Default abweichen: Zwischenstaende von Laeufen mit Defaults bleiben
     # fortsetzbar, jede Abweichung muss beim Resume uebereinstimmen.
     for _knob, _value, _default in (
-            ("wdl_hard_only", bool(wdl_hard_only), False),
-            ("wdl_label_smooth", wdl_label_smooth, 0.0),
-            ("wdl_bootstrap_destretch", bool(wdl_bootstrap_destretch), False),
-            ("destretch_a", destretch_a, 0.0051), ("destretch_b", destretch_b, 1.9269),
             ("exclude_round5", bool(exclude_round5), False),
-            ("points_dist_bins", points_dist_bins, None),
-            ("reinit_points_head", bool(reinit_points_head), False),
             ("opp_points_head", bool(opp_points_head), False),
-            ("ranking_loss_weight", ranking_loss_weight, 0.0),
             ("moon_head", bool(moon_head), False),
             ("head_warmstart", bool(head_warmstart), True),
             ("moon_target_source", moon_target_source, "label")):
         if _value != _default:
             _resume_fingerprint[_knob] = _value
-    # PREREG_v35_window.md par.16: Gewichtsmittelung. Nach dem E2-Muster nur mit Knopf im
-    # Fingerabdruck; decay und from_epoch definieren den Arm nur, wenn gemittelt wird.
-    weight_averager = None
-    if weight_average != "none":
-        _resume_fingerprint["weight_average"] = weight_average
-        _resume_fingerprint["weight_average_decay"] = weight_average_decay
-        _resume_fingerprint["weight_average_from_epoch"] = weight_average_from_epoch
-        # par.16b: nur mit Knopf im Fingerabdruck, damit Zwischenstaende von `final`-Laeufen passen.
-        if weight_average_select != "final":
-            _resume_fingerprint["weight_average_select"] = weight_average_select
-        weight_averager = WeightAverager(weight_average, weight_average_decay, weight_average_from_epoch,
-                                         weight_average_select)
     start_epoch = 0
     if _resume is not None:
         # g2-b13: --resume mit abweichender Eingangsfassung bricht ab (anders als --load,
@@ -3909,11 +2703,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         check_resume_fingerprint(_resume["fingerprint"], _resume_fingerprint)
         model.load_state_dict({k: v.to(device) for k, v in _resume["model_state"].items()})
         optimizer.load_state_dict(_resume["optimizer_state"])
-        if margin_log_scale is not None:
-            # E2-Arm: Stand der Rundenskalen; der Fingerabdruck oben garantiert,
-            # dass der Zwischenstand aus einem E2-Lauf stammt.
-            with torch.no_grad():
-                margin_log_scale.copy_(_resume["margin_log_scale"].to(device))
         if loss_weights is not None:
             # par.4k: Stand der s; der Fingerabdruck garantiert denselben Arm.
             loss_weights.load_state_dict(_resume["loss_weights"])
@@ -3929,8 +2718,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         best_brier_state_dict = _resume["best_brier_state_dict"]
         policy_plateau_since = _resume["policy_plateau_since"]
         value_plateau_since = _resume["value_plateau_since"]
-        if weight_averager is not None:
-            weight_averager.load_state(_resume.get("weight_average"), model, device)
         # Zufallszustaende NACH dem Datenaufbau zuruecksetzen: der DataLoader
         # zieht seinen Shuffle-Seed je Epoche aus dem globalen torch-RNG, die
         # Batch-Reihenfolge der Fortsetzung entspricht so der eines
@@ -4047,20 +2834,16 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         t_vloss = _t["t_vloss"]
         t_pointsloss = _t["t_pointsloss"]
         t_opp_pointsloss = _t["t_opp_pointsloss"]
-        t_rankingloss = _t["t_rankingloss"]
-        epoch_marginloss = _t["t_marginloss"] / _n_ep  # E2-Arm, 0 ohne Knopf
 
         epoch_ploss = t_ploss / _n_ep
         epoch_vloss = t_vloss / _n_ep
         epoch_pointsloss = t_pointsloss / _n_ep
         epoch_opp_pointsloss = t_opp_pointsloss / _n_ep
-        epoch_rankingloss = t_rankingloss / _n_ep
         epoch_tloss = t_loss / _n_ep
         policy_history.append(epoch_ploss)
         value_history.append(epoch_vloss)
         points_history.append(epoch_pointsloss)
         opp_points_history.append(epoch_opp_pointsloss)
-        ranking_loss_history.append(epoch_rankingloss)
         total_history.append(epoch_tloss)
 
         # ── Validierung (Policy + Value + Points) auf dem NIE trainierten
@@ -4080,9 +2863,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_val_points_r2 = _v["epoch_val_points_r2"]
         epoch_val_opp_pointsloss = _v["epoch_val_opp_pointsloss"]
         epoch_val_opp_points_r2 = _v["epoch_val_opp_points_r2"]
-        epoch_val_ranking_acc = _v["epoch_val_ranking_acc"]
         epoch_val_brier = _v["epoch_val_brier"]
-        epoch_val_margin_loss = _v["epoch_val_margin_loss"]  # E2-Arm, None ohne Knopf
         epoch_val_round_blocks = _v["epoch_val_round_blocks"]  # A1/A2, None ohne Knopf
         val_ploss_history.append(epoch_val_ploss)
         val_vloss_history.append(epoch_val_vloss)
@@ -4091,7 +2872,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         val_points_r2_history.append(epoch_val_points_r2)
         val_opp_pointsloss_history.append(epoch_val_opp_pointsloss)
         val_opp_points_r2_history.append(epoch_val_opp_points_r2)
-        val_ranking_acc_history.append(epoch_val_ranking_acc)
         val_brier_history.append(epoch_val_brier)
 
         # Fund 8 (externer Hinweis, Bugfixes.txt Abschnitt C): "bestes Modell"
@@ -4159,32 +2939,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             best_brier_metric = epoch_val_brier
             best_brier_epoch = epoch + 1
             best_brier_state_dict = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-
-        # ── Gewichtsmittelung (PREREG_v35_window.md par.16, --weight-average) ──
-        # Das Mittel wird NACH der Epoche fortgeschrieben und dann mit derselben
-        # Val-Funktion gemessen. BN-Statistik hier = gemittelte Buffer (die
-        # Neuschaetzung kostet einen Lauf ueber den Trainingsanteil und kommt nur
-        # einmal am Ende). Die zusaetzliche Validierung laeuft unter
-        # `preserved_rng`, damit der Trainingspfad dem Lauf ohne Knopf gleicht
-        # (Begruendung im Modulkopf von weight_average.py). Kosten: eine weitere
-        # Validierung je gemittelter Epoche (HERLEITUNG: rund +10 % Trainingszeit).
-        # Nur Mitschrift, keine Rueckwirkung auf Auswahl, Plateau oder Scheduler.
-        _avg_val = None
-        _avg_val_combined = None
-        if weight_averager is not None and weight_averager.update(model, epoch + 1):
-            with preserved_rng():
-                _avg_val = _validate_one_epoch(
-                    weight_averager.model, val_dataloader, val_dataset, device, encoder, _val_loss_setup,
-                )
-                # par.16b: Brier mitschreiben; bei --weight-average-select brierbest den Stand
-                # festhalten, wenn er streng besser ist (CPU-Kopie, kein RNG-Zug).
-                weight_averager.observe_val_brier(_avg_val["epoch_val_brier"], epoch + 1)
-            if _avg_val["epoch_val_ploss"] is not None:
-                _avg_value_term = (_avg_val["epoch_val_brier"]
-                                   if (select_by_brier and _avg_val["epoch_val_brier"] is not None)
-                                   else _avg_val["epoch_val_vloss"])
-                _avg_val_combined = (_avg_val["epoch_val_ploss"] + effective_value_weight * _avg_value_term
-                                     + effective_points_weight * _avg_val["epoch_val_pointsloss"])
 
         # ── Plateau-Erkennung (auf Val-Policy-Loss wenn vorhanden, sonst
         # Fallback auf Train-Loss) ───────────────────────────────────────────
@@ -4268,12 +3022,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # Task #34: Brier-Score separat ausgewiesen (arm-uebergreifend
         # vergleichbar, siehe Kommentar an der Berechnungsstelle).
         val_brier_str = f" | Value-Brier={epoch_val_brier:.4f}" if epoch_val_brier is not None else ""
-        # Task #35b: kompakte Zusatz-Zeile NUR bei aktivem Gewicht, sonst
-        # bleibt die Ausgabe unveraendert (gleiches Muster wie val_brier_str).
-        ranking_str = ""
-        if ranking_loss_weight > 0.0:
-            _rk_acc_s = f"{epoch_val_ranking_acc:.3f}" if epoch_val_ranking_acc is not None else "n/a"
-            ranking_str = f" | Ranking: {epoch_rankingloss:.4f} / Val-Acc {_rk_acc_s}"
         lr_str = f" | LR={optimizer.param_groups[0]['lr']:.2e}" if lr_scheduler is not None else ""
         # Epochen-Verlauf fuers Manifest. Bisher blieb er nur in der Konsole stehen und
         # war mit zwei Nachkommastellen zu grob, um daraus z.B. Scheduler-Parameter
@@ -4290,18 +3038,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             "points_val_loss": epoch_val_pointsloss,
             "val_combined": current_metric,
         }
-        # E2-Arm: drei Zusatzfelder NUR mit Knopf (ohne bleibt der Eintrag der
-        # bisherige). `margin_scale_points` = exp(log_scale) je Runde 1..5, also
-        # Punkte je Logit-Einheit -- die Groesse, die der Vortest-Leser je Runde
-        # anpasste. Weder Teil von val_combined noch der Brier-Auswahl.
-        margin_str = ""
-        if margin_log_scale is not None:
-            _scales = [round(float(s), 4) for s in torch.exp(margin_log_scale.detach()).cpu()]
-            _epoch_entry["margin_threshold_loss"] = epoch_marginloss
-            _epoch_entry["margin_threshold_val_loss"] = epoch_val_margin_loss
-            _epoch_entry["margin_scale_points"] = _scales
-            _vm_s = f"{epoch_val_margin_loss:.4f}" if epoch_val_margin_loss is not None else "n/a"
-            margin_str = f" | Margen: {epoch_marginloss:.4f} / Val {_vm_s} / Skala {_scales}"
         # par.4k: gelernte Gewichte exp(-s) am Epochenende, NUR mit Knopf (sonst bleibt der
         # Eintrag der bisherige); dazu die rohen s. Je Runde: wirksames Wertgewicht
         # exp(-(s_v + s_r)) unter `value_by_round`.
@@ -4324,18 +3060,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 print(f"🧩 Epoche {epoch + 1}: Val-Brier je Runde R1-R4 Block "
                       f"{_fmt(epoch_val_round_blocks['brier_block'])} / Hauptausgang "
                       f"{_fmt(epoch_val_round_blocks['brier_main'])}", flush=True)
-        # par.16: drei Zusatzfelder NUR mit Knopf; vor --weight-average-from-epoch None.
-        avg_str = ""
-        if weight_averager is not None:
-            _epoch_entry["avg_value_val_brier"] = _avg_val["epoch_val_brier"] if _avg_val else None
-            _epoch_entry["avg_policy_val_loss"] = _avg_val["epoch_val_ploss"] if _avg_val else None
-            _epoch_entry["avg_val_combined"] = _avg_val_combined
-            if _avg_val is not None and _avg_val["epoch_val_brier"] is not None:
-                avg_str = (f" | Mittel({weight_average}, n={weight_averager.n_averaged}): "
-                           f"Brier={_avg_val['epoch_val_brier']:.4f}")
         epoch_history.append(_epoch_entry)
         print(f"Epoche {epoch+1:2d}/{epochs} | Policy Loss: {epoch_ploss:6.2f}{val_p_str} "
-              f"| Value: {epoch_vloss:.3f} | Points: {epoch_pointsloss:.3f}{val_r2_str}{val_brier_str}{ranking_str}{margin_str}{avg_str}{plateau_marker}{lr_str}")
+              f"| Value: {epoch_vloss:.3f} | Points: {epoch_pointsloss:.3f}{val_r2_str}{val_brier_str}{plateau_marker}{lr_str}")
         # Zeit- und Speicherzeile je Epoche. ETA = Restepochen x mittlere Epochendauer
         # dieses Segments (Training + Validierung; das Speichern der Vorepoche faellt in
         # die naechste Spanne). Obergrenze: Early Stopping kann frueher enden.
@@ -4430,15 +3157,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 "segments": _prev_segments + [{
                     "start": _segment_started, "von_epoche": start_epoch + 1, "bis_epoche": epoch + 1}],
             }
-            if margin_log_scale is not None:
-                # E2-Arm: Rundenskalen gehoeren nicht zum Modell, also eigens sichern.
-                _rs["margin_log_scale"] = margin_log_scale.detach().cpu().clone()
             if loss_weights is not None:
                 # par.4k: die s gehoeren nicht zum Modell, also eigens sichern.
                 _rs["loss_weights"] = loss_weights.state_dict()
-            if weight_averager is not None:
-                # par.16: das Mittel ist Zustand des Laufs, nicht des Modells.
-                _rs["weight_average"] = weight_averager.state()
             try:
                 _dt = save_resume_state(_resume_file, _rs)
                 print(f"💾 Zwischenstand Epoche {epoch + 1} gespeichert ({_resume_file.name}, {_dt:.1f} s)",
@@ -4594,84 +3315,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     except Exception as e:
         print(f"  ⚠️  Auslastungsanalyse übersprungen: {e}")
 
-    # 5c. Gewichtsmittelung abschliessen (PREREG_v35_window.md par.16): BN-Statistik
-    #     des gemittelten Netzes auf dem Trainingsanteil neu schaetzen (ein
-    #     Vorwaertslauf ueber alle Trainings-Batches, Verfahren von
-    #     torch.optim.swa_utils.update_bn, siehe weight_average.py), dann eine
-    #     Schlussvalidierung GENAU des Stands, der als `_avg` gespeichert wird.
-    #     Scheitert die Neuschaetzung, gilt die BN-Statistik des letzten
-    #     Epochenstands (`bn_stats: "last_epoch"`).
-    #     par.16b (--weight-average-select brierbest): VOR der Neuschaetzung wird
-    #     der festgehaltene gemittelte Stand mit dem besten eigenen Val-Brier
-    #     eingesetzt; Neuschaetzung, Schlussvalidierung und `_avg` gelten dann ihm.
-    weight_average_block = None
-    weight_average_final_val = None
-    if weight_averager is not None:
-        weight_average_block = {
-            "mode": weight_average,
-            "decay": weight_average_decay if weight_average == "ema" else None,
-            "from_epoch": weight_average_from_epoch,
-            "n_averaged": weight_averager.n_averaged,
-            "averaged_epochs": list(weight_averager.averaged_epochs),
-            # par.16b: Auswahl des gespeicherten Stands. selected_epoch = Epoche, nach der das
-            # gespeicherte Mittel stand; selected_avg_value_val_brier = sein Brier aus
-            # epoch_history (gemittelte BN-Buffer, VOR der Neuschaetzung).
-            "select": weight_average_select,
-            "selected_epoch": None, "selected_avg_value_val_brier": None,
-            "bn_stats": None, "bn_batches": None,
-            # Kennzahlen des GESPEICHERTEN `_avg`-Stands (nach der BN-Neuschaetzung);
-            # tools/brier_best_checkpoint.py vergleicht `value_val_brier` mit den Einzelstaenden.
-            # Feldnamen wie in `epoch_history`, damit tools/checkpoint_val_eval.py
-            # (Selbstpruefung) den `_avg` gegen diesen Block pruefen kann.
-            "value_val_brier": None, "policy_val_loss": None, "value_val_loss": None,
-            "points_val_loss": None, "val_combined": None,
-            "checkpoint": None,
-        }
-        if weight_averager.n_averaged == 0:
-            print(f"⚠️  --weight-average {weight_average}: kein Stand gemittelt (Lauf endete vor "
-                  f"Epoche {weight_average_from_epoch}) -- es entsteht kein _avg.")
-        else:
-            _selected_epoch = weight_averager.apply_selection(device)
-            if _selected_epoch is None:
-                # brierbest ohne einen einzigen gemessenen Brier: kein stiller Wechsel der
-                # Bauform -- der Endstand bleibt, selected_epoch bleibt None im Manifest.
-                print(f"⚠️  --weight-average-select {weight_average_select}: kein Val-Brier des Mittels "
-                      f"gemessen -- gespeichert wird der ENDSTAND des Mittels (selected_epoch=None).")
-            weight_average_block["selected_epoch"] = _selected_epoch
-            weight_average_block["selected_avg_value_val_brier"] = (
-                weight_averager.selected_brier() if _selected_epoch is not None else None)
-            try:
-                _bn_batches = recompute_bn_stats(
-                    weight_averager.model, dataloader,
-                    lambda b: _model_inputs_from_batch(b, dataset, device, encoder, _loss_setup))
-                weight_average_block["bn_stats"] = "recomputed"
-                weight_average_block["bn_batches"] = _bn_batches
-            except Exception as e:
-                copy_bn_stats(model, weight_averager.model)
-                weight_average_block["bn_stats"] = "last_epoch"
-                print(f"  ⚠️  BN-Neuschaetzung des gemittelten Stands gescheitert ({e!r}) -- "
-                      f"BN-Statistik des letzten Epochenstands uebernommen (bn_stats=last_epoch).")
-            weight_average_final_val = _validate_one_epoch(
-                weight_averager.model, val_dataloader, val_dataset, device, encoder, _val_loss_setup)
-            _wf = weight_average_final_val
-            if _wf["epoch_val_ploss"] is not None:
-                _wf_value_term = (_wf["epoch_val_brier"]
-                                  if (select_by_brier and _wf["epoch_val_brier"] is not None)
-                                  else _wf["epoch_val_vloss"])
-                weight_average_block["val_combined"] = (
-                    _wf["epoch_val_ploss"] + effective_value_weight * _wf_value_term
-                    + effective_points_weight * _wf["epoch_val_pointsloss"])
-            weight_average_block["value_val_brier"] = _wf["epoch_val_brier"]
-            weight_average_block["policy_val_loss"] = _wf["epoch_val_ploss"]
-            weight_average_block["value_val_loss"] = _wf["epoch_val_vloss"]
-            weight_average_block["points_val_loss"] = _wf["epoch_val_pointsloss"]
-            weight_average_block["checkpoint"] = f"alphazero_{version_name}_avg.pth"
-            _wf_brier_s = f"{_wf['epoch_val_brier']:.4f}" if _wf["epoch_val_brier"] is not None else "n/a"
-            print(f"🧮 Gemittelter Stand ({weight_average}, {weight_averager.n_averaged} Epochen "
-                  f"{weight_averager.averaged_epochs}, Auswahl {weight_average_select}: Stand nach "
-                  f"Epoche {_selected_epoch}, BN {weight_average_block['bn_stats']}): "
-                  f"Value-Brier={_wf_brier_s}")
-
     # 6. Speichern
     model.cpu()
     # Epochen-Verlauf ins bereits geschriebene Manifest nachtragen (es entsteht VOR
@@ -4680,8 +3323,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     try:
         _m = json.loads(_mpath.read_text(encoding="utf-8"))
         _m["epoch_history"] = epoch_history
-        if weight_average_block is not None:
-            _m["weight_average"] = weight_average_block  # par.16, nur mit Knopf
         if _resume is not None:
             # Fortsetzung sichtbar machen: welche Epochen aus welchem Segment
             # stammen. Die Epochen 1..start_epoch sind aus dem Zwischenstand
@@ -4704,7 +3345,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "model_state":       model.state_dict(),
         # g2-b13 Weg B: Eingangsfassung, IMMER geschrieben ("none" fuer Bestand); muss zum
         # Marker im state_dict passen (`input_rescale_from_checkpoint`). `_best`,
-        # `_brierbest` und `_avg` erben das Feld per dict(checkpoint).
+        # `_best` und `_brierbest` erben das Feld per dict(checkpoint).
         "input_rescale":     _input_rescale_field,
         "version":           version_name,
         "timestamp":         __import__("datetime").datetime.now().isoformat(),
@@ -4767,20 +3408,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "value_head":        value_head,
         "final_value_val_brier": (
             round(final_value_brier, 4) if final_value_brier is not None else None),
-        # Task #35b: analoges Bequemlichkeitsfeld -- kein neuer Modell-Kopf
-        # (nutzt die bestehenden Policy-Logits), daher keine "*_present"-
-        # Rueckerkennungsfunktion in neural_net.py noetig/vorhanden. Rein
-        # informativ, NICHT Teil von val_combined/der Checkpoint-Auswahl.
-        "ranking_loss_weight": ranking_loss_weight,
-        "final_ranking_loss": round(ranking_loss_history[-1], 4) if ranking_loss_history else None,
-        "final_ranking_val_acc": (
-            round(val_ranking_acc_history[-1], 4)
-            if val_ranking_acc_history and val_ranking_acc_history[-1] is not None else None),
     }
-    # E2-Arm: Dokumentationsfeld NUR mit Knopf (ohne bleibt der Checkpoint der
-    # bisherige). Die Skalen sind der Endstand; `_best`/`_brierbest` erben das
-    # Feld per dict(checkpoint) -- ihr Epochenstand steht im Manifest
-    # (epoch_history, margin_scale_points).
     if loss_weights is not None:
         # par.4k: Endstand der s und Gewichte exp(-s), nur mit Knopf (Dokumentationsfeld;
         # `_best`/`_brierbest` erben es per dict(checkpoint), ihr Epochenstand steht im
@@ -4824,12 +3452,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # par.5c-par.5e: Dokumentationsfeld nur mit Knopf; massgeblich fuer die Bauform (g2-b45,
         # g2-b51) sind die Gewichte (`towers_model_kwargs_from_state`).
         checkpoint["followup_knobs"] = dict(_followup_knobs)
-    if margin_log_scale is not None:
-        checkpoint["margin_thresholds"] = {
-            "thresholds_points": list(MARGIN_THRESHOLDS),
-            "weight_times_value_weight": margin_threshold_weight,
-            "final_scale_points": [float(s) for s in torch.exp(margin_log_scale.detach()).cpu()],
-        }
     save_checkpoint_atomic(checkpoint, save_path)
     print(f"\n✅ Training beendet! Neues Model gespeichert unter:\n📂 {save_path}")
 
@@ -4871,13 +3493,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             round(val_brier_history[best_idx], 4)
             if best_idx < len(val_brier_history) and val_brier_history[best_idx] is not None
             else None)
-        # Task #35b: rein informativ am selben best_idx, siehe Kommentar oben.
-        best_checkpoint["final_ranking_loss"] = (
-            round(ranking_loss_history[best_idx], 4) if best_idx < len(ranking_loss_history) else None)
-        best_checkpoint["final_ranking_val_acc"] = (
-            round(val_ranking_acc_history[best_idx], 4)
-            if best_idx < len(val_ranking_acc_history) and val_ranking_acc_history[best_idx] is not None
-            else None)
         best_version_name = f"{version_name}_best"
         best_save_path = MODELS_DIR / f"alphazero_{best_version_name}.pth"
         save_checkpoint_atomic(best_checkpoint, best_save_path)
@@ -4907,46 +3522,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         save_checkpoint_atomic(bb_checkpoint, bb_save_path)
         print(f"🎯 Value-optimales Modell (Epoche {best_brier_epoch}, val_brier={best_brier_metric:.4f}) "
               f"zusätzlich gespeichert unter:\n📂 {bb_save_path}")
-
-    # PREREG_v35_window.md par.16: gemittelter Stand als eigener `_avg`, NEBEN den
-    # Bestandsstaenden (die oben unveraendert entstehen). Metadaten erben vom finalen
-    # Checkpoint; die Val-Kennzahlen stammen aus der Schlussvalidierung des Mittels,
-    # Trainingsverluste gibt es fuer ein Mittel nicht (None statt geerbter Zahl).
-    avg_version_name = None
-    if weight_average_final_val is not None:
-        _wf = weight_average_final_val
-
-        def _r4(x):
-            return round(x, 4) if x is not None else None
-
-        avg_checkpoint = dict(checkpoint)
-        avg_checkpoint["model_state"] = weight_averager.cpu_state_dict()
-        avg_checkpoint["epochs"] = actual_epochs
-        avg_checkpoint["is_averaged_checkpoint"] = True
-        avg_checkpoint["selected_by"] = (
-            f"weight_average({weight_average}, PREREG_v35_window.md par.16)"
-            if weight_average_select == "final" else
-            f"weight_average({weight_average}, select {weight_average_select} epoch "
-            f"{weight_average_block['selected_epoch']}, PREREG_v35_window.md par.16b)")
-        avg_checkpoint["weight_average"] = weight_average_block
-        avg_checkpoint["policy_pct"] = None
-        for _k in ("final_policy_loss", "final_value_loss", "final_points_loss",
-                   "final_opp_points_loss", "final_ranking_loss"):
-            avg_checkpoint[_k] = None
-        avg_checkpoint["final_policy_val_loss"] = _r4(_wf["epoch_val_ploss"])
-        avg_checkpoint["final_value_val_loss"] = _r4(_wf["epoch_val_vloss"])
-        avg_checkpoint["final_points_val_loss"] = _r4(_wf["epoch_val_pointsloss"])
-        avg_checkpoint["final_value_val_r2"] = _r4(_wf["epoch_val_value_r2"])
-        avg_checkpoint["final_points_val_r2"] = _r4(_wf["epoch_val_points_r2"])
-        avg_checkpoint["final_opp_points_val_loss"] = _r4(_wf["epoch_val_opp_pointsloss"])
-        avg_checkpoint["final_opp_points_val_r2"] = _r4(_wf["epoch_val_opp_points_r2"])
-        avg_checkpoint["final_value_val_brier"] = _r4(_wf["epoch_val_brier"])
-        avg_checkpoint["final_ranking_val_acc"] = _r4(_wf["epoch_val_ranking_acc"])
-        avg_version_name = f"{version_name}_avg"
-        avg_save_path = MODELS_DIR / f"alphazero_{avg_version_name}.pth"
-        save_checkpoint_atomic(avg_checkpoint, avg_save_path)
-        print(f"🧮 Gemitteltes Modell ({weight_average}, Epochen {weight_averager.averaged_epochs}) "
-              f"zusätzlich gespeichert unter:\n📂 {avg_save_path}")
 
     if plot is not None:
         try:
@@ -4979,13 +3554,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         except Exception as e:
             print(f"⚠️  ONNX-Export (Brierbest) übersprungen "
                   f"(manuell nachholbar: python export_onnx.py --version {brierbest_version_name}): {e}")
-    if avg_version_name is not None:
-        try:
-            export = _onnx_exporter(towers)
-            export(avg_version_name)
-        except Exception as e:
-            print(f"⚠️  ONNX-Export (Avg) übersprungen "
-                  f"(manuell nachholbar: python export_onnx.py --version {avg_version_name}): {e}")
 
     # 8. Modell-Snapshot ins OneDrive-Backup (Nutzer-Entscheid 2026-07-24 nach
     #    dem models/-Datenverlust: ereignisgesteuert nach JEDEM Training statt
@@ -5196,42 +3764,6 @@ if __name__ == "__main__":
     parser.add_argument("--no-early-stop", action="store_true", help="Early Stopping deaktivieren")
     parser.add_argument("--select-by-brier", action="store_true",
                         help="Checkpoint-Auswahl: Brier statt roher Value-Loss im kombinierten Mass (Task #34 -- noetig bei --value-head wdl, sonst waehlt die Auswahl einen praktisch untrainierten frischen Kopf). Default AUS = byte-identisch.")
-    parser.add_argument("--weight-average", choices=("none", "ema", "swa"), default="none",
-                        help="PREREG_v35_window.md par.16: gemittelter Stand ueber die Epochen-"
-                             "Schnappschuesse ab --weight-average-from-epoch (ema: avg = decay*avg + "
-                             "(1-decay)*aktuell; swa: gleichgewichtet), je Epoche validiert "
-                             "(epoch_history avg_*), BN-Statistik am Ende neu geschaetzt, gespeichert "
-                             "als alphazero_<name>_avg.pth/.onnx NEBEN den Bestandsstaenden. Kosten "
-                             "HERLEITUNG rund +10 %% Trainingszeit. Default none = byte-identisch.")
-    parser.add_argument("--weight-average-decay", type=float, default=0.75,
-                        help="EMA-decay je Epoche (nur --weight-average ema; Default 0.75 nach KataGo).")
-    parser.add_argument("--weight-average-from-epoch", type=int, default=2,
-                        help="Erste Epoche (1-basiert), die ins Mittel eingeht (Default 2).")
-    parser.add_argument("--weight-average-select", choices=("final", "brierbest"), default="final",
-                        help="PREREG_v35_window.md par.16b: welcher gemittelte Stand als _avg gespeichert "
-                             "wird. final = Mittel nach der letzten Epoche (Default, byte-identisch); "
-                             "brierbest = der gemittelte Stand mit dem kleinsten eigenen Val-Brier "
-                             "(epoch_history avg_value_val_brier, erstes Minimum), BN-Neuschaetzung und "
-                             "Schlussvalidierung fuer DIESEN Stand. Nur mit --weight-average ungleich none.")
-    parser.add_argument("--wdl-label-smooth", type=float, default=0.0,
-                        help="Erosions-Arm A: Label-Smoothing eps auf dem harten WDL-Ziel "
-                             "(1 -> 1-eps/2, 0 -> eps/2) -- testet die Memorisierungs-Hypothese. "
-                             "Nur zusammen mit --wdl-hard-only. Default 0 = byte-identisch.")
-    parser.add_argument("--wdl-bootstrap-destretch", action="store_true",
-                        help="Erosions-Arm B: entstaucht den Bootstrap-Anteil des values_wdl-Blends "
-                             "per Platt-Streckung (Champion-Fit A/B, siehe --destretch-a/-b) -- "
-                             "macht den Stabilisator sauber, ohne Cache-Neubau (bv wird aus "
-                             "values_wdl + wdl_outcome rekonstruiert). Nicht mit --wdl-hard-only "
-                             "kombinieren. Default AUS = byte-identisch.")
-    parser.add_argument("--destretch-a", type=float, default=0.0051,
-                        help="Platt-A fuer --wdl-bootstrap-destretch (Default: v19_2d_best-Fit, value_calibration_fit.json 'full').")
-    parser.add_argument("--destretch-b", type=float, default=1.9269,
-                        help="Platt-B fuer --wdl-bootstrap-destretch (Default: v19_2d_best-Fit).")
-    parser.add_argument("--wdl-hard-only", action="store_true",
-                        help="Task #34 Audit: WDL-Ziel = ROHER Ausgang (`wdl_outcome`) statt TD-geblendetes "
-                             "`values_wdl` -- der Blend-Anteil (bootstrap_value) stammt aus Alt-Netz-Suchen "
-                             "(tanh-Kopf, B~1,9) und traegt die gestauchte Alt-Semantik ins neue Ziel. "
-                             "Nur zusammen mit --value-head wdl sinnvoll. Default AUS = byte-identisch.")
     parser.add_argument("--no-plot", action="store_true",
                         help="Live-Loss-Plot deaktivieren (z.B. ohne Display)")
     parser.add_argument("--val-frac", type=float, default=0.1,
@@ -5265,20 +3797,6 @@ if __name__ == "__main__":
                              "Seed unterscheiden sich allein durch die getestete Aenderung "
                              "-- ohne Seed vermischt sich der Effekt mit der Lauf-zu-Lauf-"
                              "Varianz (die in diesem Projekt bis 2026-07-28 nie gemessen wurde).")
-    parser.add_argument("--reinit-points-head", action="store_true",
-                        help="Den points_head beim Warm-Start NEU initialisieren statt ihn zu "
-                             "uebernehmen. Fairer Kontrollarm zu --points-dist-bins: der "
-                             "Verteilungs-Kopf kann nicht warm starten (andere Ausgabebreite), "
-                             "ein Vergleich gegen einen warm gestarteten Skalar-Kopf vermischt "
-                             "sonst 'Verteilung vs Skalar' mit 'frisch vs warm'.")
-    parser.add_argument("--points-dist-bins", type=int, default=None,
-                        help="Task #12: Anzahl Bins fuer den DISTRIBUTIONALEN Punkte-Kopf. "
-                             "0 = aus (Skalar-Regression, Standard). Typisch 51 (C51). Der Kopf "
-                             "sagt dann eine Verteilung der tanh-gestauchten Punktedifferenz "
-                             "vorher und wird per Kreuzentropie gegen ein HL-Gauss-geglaettetes "
-                             "Ziel trainiert; nach aussen wird weiterhin der ERWARTUNGSWERT als "
-                             "Skalar ausgegeben (ONNX-Ausgang 'points', die Engine liest per Name). "
-                             "ACHTUNG: warm-gestartete points_head-Gewichte passen dann nicht mehr (Shape-Mismatch) und starten frisch -- die Warnung dazu ist erwuenscht.")
     parser.add_argument("--exclude-round5", action="store_true",
                         help="Task #15 B: Runde-5-Samples komplett aus Value-, Points- UND "
                              "Policy-Loss nehmen (Training UND Validierung, damit die "
@@ -5352,18 +3870,6 @@ if __name__ == "__main__":
                              "Gegenstueck zu build_cache_incremental --file-list; gedacht "
                              "fuer rotierende Fenster, die sich nicht als Regex schreiben "
                              "lassen.")
-    parser.add_argument("--surprise-alpha", type=float, default=0.0,
-                        help="Ueberraschungs-Gewichtung des Policy-Verlusts (v23-b03, "
-                             "PREREG_policy_surprise_weighting.md par.3a): Gewicht je Sample "
-                             "= (KL(Ziel||Netz) / Batch-Mittel)^alpha, gekappt auf [0,25; 4,0] "
-                             "und auf Mittel 1 normiert. 0.0 (Default) = bestandsidentisch, "
-                             "der Block wird dann ganz uebersprungen.")
-    parser.add_argument("--surprise-confidence-min", type=float, default=0.0,
-                        help="Sicherheits-Tor fuer --surprise-alpha (v24-b05, "
-                             "PREREG_policy_surprise_weighting.md par.10): die Ueberraschungs-"
-                             "gewichtung greift nur bei Stichproben, deren (geschaerftes) Policy-"
-                             "Ziel eine Top-1-Wahrscheinlichkeit >= Schwelle hat; alle anderen "
-                             "behalten Gewicht 1 (vor der Normierung). 0.0 (Default) = kein Tor.")
     # Ohne choices: der Name wird in certainty_config_error gegen CERTAINTY_MEASURES geprueft (die
     # Parser-Tests bauen den Parser ohne Importe, tools/tests/source_parser.py).
     parser.add_argument("--policy-certainty-measure", dest="policy_certainty_measure", default=None,
@@ -5456,38 +3962,7 @@ if __name__ == "__main__":
                              "vergleichbar). Checkpoint speichert die Wahl; "
                              "`build_model_from_checkpoint`/`value_head_variant_from_state` erkennen "
                              "sie rueckwirkend aus dem state_dict, Alt-Checkpoints bleiben unveraendert "
-                             "ladbar (gleiches Muster wie --points-dist-bins/--opp-points-head).")
-    parser.add_argument("--ranking-loss-weight", type=float, default=0.0,
-                        help="Task #35b (Research-Report Idee 7.1, 'Ranking-Loss auf Geschwister-Q'). "
-                             "Zusaetzlicher paarweiser RankNet-Stil-Loss auf den Policy-LOGITS: fuer "
-                             "Geschwister-Kandidaten (Top-8 Root-Q-Paare je Zustand, "
-                             "RANKING_CACHE_FIELDS in neural_net.py) mit klarer Q-Differenz "
-                             "(|dq|>0.02) soll der Kandidat mit dem groesseren Suchwert Q auch den "
-                             "groesseren Policy-Logit bekommen -- ergaenzt die bestehende Kreuzentropie "
-                             "auf der Besuchs-Softmax (die nur die Gesamtverteilung trifft, nicht "
-                             "explizit die paarweise Reihenfolge). STANDARD 0.0 = AUS, dann komplett "
-                             "uebersprungen (kein neuer Modell-Kopf, kein Gradient, byte-identisches "
-                             "Bestandsverhalten). Gewicht multiplikativ ins Gesamt-Loss, geht NICHT in "
-                             "val_combined/die Brier-Checkpoint-Auswahl ein -- separat geloggt "
-                             "(Trainings-Loss + deskriptive paarweise Val-Ranking-Accuracy). Nur "
-                             "nutzbar auf Zuegen mit `pol_w>0` UND geloggtem Geschwister-Set "
-                             "(v19wdl/v19wdlann-Sockel-Partien; policy-maskierte Schwarm-Partien tragen "
-                             "kein nutzbares Set, Maske dort 0).")
-    parser.add_argument("--margin-thresholds", action="store_true",
-                        help="E2-Arm (PREREG_evaluator_pretests.md par.4/par.8a, PREREG_v34_window.md "
-                             "par.3): Proportional-Odds-Zusatzverlust am WDL-Logit z = l1 - l0, "
-                             "P(Marge > t) = sigmoid(z - t/s_r) mit festen Schwellen t in "
-                             "{-10,-5,+5,+10} Punkten auf die Endmarge (scores_unclamped, Sicht des "
-                             "Ziehers; OHNE t=0, Nutzer 2026-10-02) und fuenf lernbaren Rundenskalen "
-                             "s_r (kein neuer Kopf, nicht im Checkpoint-Modell). Braucht --value-head wdl und Cache-Bloecke/Monolith mit "
-                             "MOSAIC_CACHE_FINAL_MARGIN=1 (Zusatzfeld final_margin, eigener Schluessel "
-                             "in BEIDEN Namensraeumen); train.py setzt die Variable selbst. STANDARD AUS "
-                             "= byte-identisches Bestandsverhalten.")
-    parser.add_argument("--margin-threshold-weight", type=float, default=1.0,
-                        help="E2-Arm: Gewicht des Margen-Schwellen-Terms RELATIV zum Wertverlust "
-                             "(Gesamtfaktor value_weight * dieser Wert). 1.0 = der Term (Mittel ueber "
-                             "fuenf BCEs, also dieselbe Einheit wie die eine BCE des Wertverlusts) wiegt "
-                             "so viel wie der bestehende Wertterm. Nur mit --margin-thresholds wirksam.")
+                             "ladbar (gleiches Muster wie --opp-points-head).")
     parser.add_argument("--margin-target", dest="margin_target", type=str, default="rest",
                         choices=["rest", "end"],
                         help="Ast M (PREREG_entity_search_generations.md par.4j), nur mit --value-head "
@@ -5611,8 +4086,7 @@ if __name__ == "__main__":
                         help="Tuerme g2-b32/g2-b33 (PREREG_entity_g2_window.md 'Zwei eigens "
                              "trainierte Tuerme'): Faktor auf den Policy-Verlust (inkl. Mondterm). "
                              "1.0 = Bestand. 0 = der Term wird nicht addiert (kein Gradient), aber "
-                             "weiter gemessen und protokolliert. Nur mit --loss-weighting fixed; "
-                             "nicht 0 zusammen mit --ranking-loss-weight > 0.")
+                             "weiter gemessen und protokolliert. Nur mit --loss-weighting fixed.")
     parser.add_argument("--opp-points-weight", dest="opp_points_weight", type=float, default=None,
                         help="Eigenes Gewicht des Gegnerpunkte-Verlusts (nur mit --opp-points-head). "
                              "Ungesetzt = Bestand (folgt dem Punktegewicht). 0 = kein Gradient, "
@@ -5747,22 +4221,12 @@ if __name__ == "__main__":
     # (file_cache_key._moon_target_source_key) -- ohne dieses Setzen wuerde ein
     # b04-Lauf die Bloecke von b03 mit den LABEL-Zielen wiederverwenden.
     os.environ["MOSAIC_MOON_TARGET_SOURCE"] = args.moon_target_source
-    # E2-Arm: der Cache-Knopf folgt dem Flag (Muster der Zeile darueber), damit
-    # Fenster- und Val-Schluessel `+finalmargin_v1` tragen. Ohne Flag wird NICHTS
-    # gesetzt -- der Umgebungs-Fingerabdruck des Bestands bleibt unveraendert;
-    # eine von aussen gesetzte Variable ohne Flag faengt train() mit Abbruch ab.
-    if args.margin_thresholds:
-        os.environ["MOSAIC_CACHE_FINAL_MARGIN"] = "1"
-    # Ast M: der Cache-Knopf folgt dem Kopf (Muster E2 darueber).
+    # Ast M: der Cache-Knopf folgt dem Kopf (Muster der Zeile darueber).
     if args.value_head == "margin":
         os.environ["MOSAIC_CACHE_MARGIN_DIST"] = "1"
-    train(points_dist_bins=args.points_dist_bins, reinit_points_head=args.reinit_points_head,
-          version_name=args.name, load_version=args.load, input_epoch=args.epochs,
+    train(version_name=args.name, load_version=args.load, input_epoch=args.epochs,
           hidden_size=args.hidden, early_stop=not args.no_early_stop,
-          select_by_brier=args.select_by_brier, wdl_hard_only=args.wdl_hard_only,
-          wdl_label_smooth=args.wdl_label_smooth,
-          wdl_bootstrap_destretch=args.wdl_bootstrap_destretch,
-          destretch_a=args.destretch_a, destretch_b=args.destretch_b,
+          select_by_brier=args.select_by_brier,
           show_plot=not args.no_plot, val_frac=args.val_frac,
           train_file_limit=args.train_file_limit, lr=args.lr, lr_schedule=args.lr_schedule,
           lr_t_max=args.lr_t_max,
@@ -5775,19 +4239,14 @@ if __name__ == "__main__":
           save_epoch_models=args.save_epoch_models,
           moon_head=args.moon_head,
           value_head=args.value_head,
-          ranking_loss_weight=args.ranking_loss_weight,
           head_warmstart=not args.no_head_warmstart, extra_data_dir=args.extra_data_dir,
           cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
-          surprise_alpha=args.surprise_alpha,
           policy_certainty_measure=args.policy_certainty_measure,
           policy_certainty_alpha=args.policy_certainty_alpha,
-          surprise_confidence_min=args.surprise_confidence_min,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
           recipe_info=_recipe_info,
-          margin_thresholds=args.margin_thresholds,
-          margin_threshold_weight=args.margin_threshold_weight,
           margin_target=args.margin_target, margin_leaf_mode=args.margin_leaf_mode,
           margin_value_subsample_q=args.margin_value_subsample_q,
           margin_value_subsample_q_by_round=args.margin_value_subsample_q_by_round,
@@ -5811,10 +4270,6 @@ if __name__ == "__main__":
           weight_decay=args.weight_decay,
           loss_weighting=args.loss_weighting,
           margin_round_blocks=args.margin_round_blocks,
-          weight_average=args.weight_average,
-          weight_average_decay=args.weight_average_decay,
-          weight_average_from_epoch=args.weight_average_from_epoch,
-          weight_average_select=args.weight_average_select,
           entity_d_model=args.entity_d_model, entity_layers=args.entity_layers,
           entity_heads=args.entity_heads,
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,

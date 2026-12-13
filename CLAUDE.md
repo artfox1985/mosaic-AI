@@ -164,6 +164,41 @@ Anlass: der Layer um `plate_builder.rs`, `column_build.rs` und
 34 von 51 Funktionen), und neu gebaute Bausteine haben die Konvention
 fortgeschrieben statt sie zu brechen.
 
+## Ausfuehrungsdateien wachsen nicht mit jedem Arm (Nutzer-Anweisung 2026-12-13)
+
+**Ausfuehrungsdateien** sind die Ablaufsteuerungen: `train.py`, `self_play.py`,
+`server.py`, `engine/py/corpus_dataset.py`, `engine/src/net_mcts.rs`,
+`engine/src/self_play.rs`. Ein Trainings-, Such- oder Korpus-Arm legt seine
+Logik NICHT als Zweig in deren Funktionen, sondern in einen eigenen Baustein.
+Das ist Hausverstand, und es gilt erst recht fuer VERSUCHSARME: solange
+niemand weiss, ob ein Arm uebernommen wird, ist er Gast in der
+Ausfuehrungsdatei, nicht Bestand. Erst ein Arm, den eine Prereg in die Linie
+uebernimmt, darf (muss aber nicht) in den Hauptpfad wandern.
+
+- **Baustein statt Zweig:** Verlust, Gewichtung, Ziel, Suchvariante kommen in
+  ein eigenes Modul (`engine/py/<arm>.py`, in Rust ein eigenes Modul). Die
+  Ausfuehrungsdatei bekommt nur: die Option, EINE Vorab-Pruefung aus dem Modul
+  (`<arm>_config_error`) und EINEN Aufruf an der Einsatzstelle. Richtwert:
+  hoechstens ~15 Zeilen je Arm in der Ausfuehrungsdatei. Vorbild:
+  `engine/py/policy_certainty.py` (g4 T4), `engine/py/search_margin_form.py`.
+- **Parser-Optionen lesen keine importierten Namen** (`tools/tests/source_parser.py`
+  baut den Parser ohne Importe; gebrochen in Commit `b7e10fd5`).
+- **Rueckbau gehoert zum Verdikt:** wer einen Arm per Prereg negativ oder
+  abgeschlossen registriert, entfernt im selben Zug seinen Knopf aus der
+  Ausfuehrungsdatei (samt Tests, Manifest-Ausnahmen, Rezept-Pruefungen) oder
+  traegt ihn mit Begruendung als "bleibt" in die Prereg ein. Ein toter Zweig,
+  der stehen bleibt, ist die Vorlage fuer den naechsten.
+- **Default aus heisst bitgleich:** ein neuer Knopf belegt, dass ohne ihn das
+  Training unveraendert bleibt (SHA-256 der Gewichte nach einer Epoche mit
+  festem Seed, vorher/nachher).
+
+Anlass: `train.py` wuchs von 168.532 Bytes (2026-09-01) auf 386.386 Bytes (2026-12-13),
+`train()` allein auf 2.978 Zeilen, weil fast jeder Arm seinen Knopf als Zweig
+in `train()` und die Epochenschleifen legte, auch abgeschlossene. Die
+Groessen-Ratsche (`tools/check_conventions.py` Regel 1) meldet das nur als
+Warnung (Nutzer-Entscheid 2026-08-27) und hat es nicht aufgehalten; diese Regel
+setzt beim Bauen an, nicht bei den Bytes.
+
 ## Dateinamen-Konvention (Nutzer-Anweisung 2026-08-13)
 
 - **Neue Dateien und Verzeichnisse werden IMMER englisch benannt** (Code,

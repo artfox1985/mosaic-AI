@@ -207,9 +207,12 @@ class BatchPrefetchParity(unittest.TestCase):
     def test_train_skips_unpacking_only_behind_the_switch(self):
         """train.py entpackt im Rumpf genau dann NICHT, wenn der Prefetch-Thread es getan hat."""
         text = (_ROOT / "train.py").read_text(encoding="utf-8")
-        tr = text[text.index("def _train_one_epoch("):text.index("def _model_inputs_from_batch(")]
-        self.assertIn("if dataset.bitpacked and not _pre_unpacked:\n                planes = unpack_planes_batch(planes)", tr)
-        self.assertIn("if dataset.bitpacked and not _pre_unpacked:\n            masks = unpack_masks_batch(masks)", tr)
+        tr = text[text.index("def _train_one_epoch("):text.index("def _validate_one_epoch(")]
+        # Das Entpacken selbst steht seit dem Auslagern in train_losses.prepare_base_batch.
+        losses = (_ROOT / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        self.assertIn("if dataset.bitpacked and not pre_unpacked:\n            planes = unpack_planes_batch(planes)", losses)
+        self.assertIn("if dataset.bitpacked and not pre_unpacked:\n        masks = unpack_masks_batch(masks)", losses)
+        self.assertIn("_pre_unpacked)\n", tr)
         self.assertEqual(tr.count("_pre_unpacked = bool(dataset.bitpacked) and encoder == \"2d\""), 1)
 
 

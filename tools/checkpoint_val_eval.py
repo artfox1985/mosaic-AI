@@ -52,7 +52,7 @@ zwischen Block und Monolith-Ausschnitt.
 SELBSTPRUEFUNG: mit `--train-manifest` vergleicht das Werkzeug jeden Checkpoint, dessen
 `version` zum Manifest passt, gegen `epoch_history[epochs]` (value_val_brier,
 policy_val_loss, value_val_loss, points_val_loss; Toleranz `--selfcheck-tol`). Ein gemittelter
-Stand (`is_averaged_checkpoint`, train.py --weight-average) wird stattdessen gegen den Manifest-Block
+Stand (`is_averaged_checkpoint`, frueher train.py --weight-average, entfernt) wird stattdessen gegen den Manifest-Block
 `weight_average` geprueft (PREREG_v35_window.md par.16).
 
 Aufruf (Selbstpruefung plus Epoche 0 plus Klassen, PREREG_v35_window.md par.11b):
@@ -108,12 +108,33 @@ BUILTIN_ENV_V35 = {
 BUILTIN_RECIPE_V35 = {
     "value_target_variant": "nortv", "encoder": "2d", "conjunction_head": False,
     "moon_target_source": "label", "value_target_lambda": 0.7, "value_head": "wdl",
-    "wdl_hard_only": False, "wdl_label_smooth": 0.0, "wdl_bootstrap_destretch": False,
-    "destretch_a": 0.0051, "destretch_b": 1.9269, "exclude_round5": False,
-    "ranking_loss_weight": 0.0, "margin_thresholds": False,
-    "moon_loss_weight": 0.0, "surprise_alpha": 0.0, "surprise_confidence_min": 0.0,
+    "exclude_round5": False, "moon_loss_weight": 0.0,
     "value_weight": None, "points_weight": None,
 }
+
+# Knoepfe von train.py, die entfernt sind (geschlossene Arme). Ein Manifest, dessen cli_args einen
+# Wert ABWEICHEND vom Default tragen, beschreibt einen Lauf, den dieses Werkzeug nicht mehr nachbilden
+# kann: Abbruch statt stillem Ignorieren. Defaultwerte (die Manifeste fuehren sie noch) sind erlaubt.
+REMOVED_TRAIN_KNOBS = {
+    "wdl_hard_only": (False,), "wdl_label_smooth": (0.0,), "wdl_bootstrap_destretch": (False,),
+    "ranking_loss_weight": (0.0,), "margin_thresholds": (False,),
+    "surprise_alpha": (0.0,), "surprise_confidence_min": (0.0,),
+    "weight_average": ("none",), "reinit_points_head": (False,),
+    "points_dist_bins": (None, 0),
+}
+
+
+def removed_knob_error(cli: dict) -> str | None:
+    """Fehlertext, wenn `cli` (cli_args eines Trainings-Manifests) einen entfernten Knopf mit
+    Nicht-Default-Wert traegt, sonst None. destretch_a/-b und die Nebenknoepfe (weight_average_*,
+    margin_threshold_weight) wirken nur mit ihrem Hauptknopf und stehen deshalb nicht in der Liste."""
+    bad = [f"{k}={cli[k]!r}" for k, ok in REMOVED_TRAIN_KNOBS.items()
+           if k in cli and cli[k] not in ok]
+    if not bad:
+        return None
+    return ("ABBRUCH: das Trainings-Manifest nutzt entfernte train.py-Knoepfe (" + ", ".join(bad)
+            + "); dieses Werkzeug bildet sie nicht mehr nach. Aeltere Werkzeugstaende "
+              "(Git-Historie) verwenden.")
 
 # Felder je Datei im zweiten Durchgang (Reihenfolge = Spalten in `per_file`).
 PER_FILE_FIELDS = ["n_samples", "n_policy_samples", "brier_sqerr_sum", "brier_n",
@@ -221,6 +242,9 @@ def resolve_env_and_recipe(args) -> tuple[dict, dict, str, dict | None]:
         manifest = json.load(open(args.train_manifest, encoding="utf-8"))
         target_env = dict(manifest.get("mosaic_env") or {})
         cli = manifest.get("cli_args") or {}
+        _removed = removed_knob_error(cli)
+        if _removed is not None:
+            raise SystemExit(_removed)
         recipe = {k: cli.get(k, v) for k, v in BUILTIN_RECIPE_V35.items()}
         source = rel(args.train_manifest)
     else:
@@ -547,15 +571,6 @@ def per_file_pass(train_mod, model, ds, ranges, encoder, device, recipe, batch_s
                 if wdl_logits is not None:
                     logit_diff = wdl_logits[:, 1] - wdl_logits[:, 0]
                     target = targets_v_wdl.to(device).float().view(-1)
-                    if recipe["wdl_bootstrap_destretch"]:
-                        target = train_mod._destretch_wdl_target(
-                            target, wdl_outcome, recipe["destretch_a"], recipe["destretch_b"])
-                    if recipe["wdl_hard_only"]:
-                        rw = rw * (wdl_outcome >= 0.0).float()
-                        target = wdl_outcome.clamp(min=0.0)
-                        s = float(recipe["wdl_label_smooth"] or 0.0)
-                        if s > 0.0:
-                            target = target * (1.0 - s) + 0.5 * s
                     vloss = F.binary_cross_entropy_with_logits(logit_diff, target, reduction="none")
                 else:
                     tv = targets_v.to(device).float()
@@ -809,9 +824,6 @@ def main() -> int:
     # Entity-Netz: gleiche Eingaenge wie 2D, Daten-/Cache-Pfad laeuft als "2d"
     # (train.py:1166-1172); build_model_from_checkpoint meldet ebenfalls "2d".
     data_encoder = "2d" if recipe["encoder"] == "entity" else recipe["encoder"]
-    if recipe.get("margin_thresholds"):
-        raise SystemExit("ABBRUCH: --margin-thresholds-Rezept wird nicht unterstuetzt "
-                         "(Val-Batch traegt final_margin, die Rundenskalen fehlen hier).")
 
     import numpy as np
     import torch
@@ -927,18 +939,11 @@ def main() -> int:
     def eff(v, default):
         return default if v is None else v
     loss_setup = train_mod.LossSetup(
-        destretch_a=float(recipe["destretch_a"]), destretch_b=float(recipe["destretch_b"]),
-        wdl_bootstrap_destretch=bool(recipe["wdl_bootstrap_destretch"]),
-        wdl_hard_only=bool(recipe["wdl_hard_only"]),
-        wdl_label_smooth=float(recipe["wdl_label_smooth"] or 0.0),
-        ranking_loss_weight=float(recipe["ranking_loss_weight"] or 0.0),
         exclude_round5=bool(recipe["exclude_round5"]),
         value_weight=float(eff(recipe["value_weight"], VALUE_WEIGHT)),
         points_weight=float(eff(recipe["points_weight"], POINTS_WEIGHT)),
         moon_loss_weight=float(recipe["moon_loss_weight"] or 0.0),
-        surprise_alpha=float(recipe["surprise_alpha"] or 0.0),
-        surprise_confidence_min=float(recipe["surprise_confidence_min"] or 0.0),
-        mse_loss=nn.MSELoss(), margin_log_scale=None, margin_threshold_weight=0.0)
+        mse_loss=nn.MSELoss())
 
     # 6. Bootstrap-Ziehungen je Liste EINMAL, fuer alle Checkpoints dieselben (gepaart)
     boot_idx = {}

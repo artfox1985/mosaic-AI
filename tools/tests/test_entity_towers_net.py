@@ -306,7 +306,7 @@ class ConfigError(unittest.TestCase):
         import train
         base = dict(entity_architecture="towers", towers_phase=1, model_encoder="entity",
                     load_version="g1-b58", opp_points_head=False, moon_head=False, policy_weight=1.0,
-                    value_weight=0.0, points_weight=0.5, weight_average="none")
+                    value_weight=0.0, points_weight=0.5)
         base.update(kw)
         return train.towers_config_error(**base)
 
@@ -325,9 +325,7 @@ class ConfigError(unittest.TestCase):
                  dict(towers_phase=2, load_version=None, policy_weight=0.0, points_weight=0.0, value_weight=0.2),
                  dict(towers_phase=2, policy_weight=1.0, points_weight=0.0, value_weight=0.2),
                  dict(towers_phase=2, policy_weight=0.0, points_weight=0.5, value_weight=0.2),
-                 dict(towers_phase=2, policy_weight=0.0, points_weight=0.0, value_weight=0.0),
-                 dict(towers_phase=2, policy_weight=0.0, points_weight=0.0, value_weight=0.2,
-                      weight_average="swa")]
+                 dict(towers_phase=2, policy_weight=0.0, points_weight=0.0, value_weight=0.0)]
         for kw in cases:
             self.assertIsNotNone(self._err(**kw), kw)
 
