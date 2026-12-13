@@ -2371,6 +2371,144 @@ fn state_features_from_json(state_json: String) -> PyResult<Vec<f32>> {
     Ok(f)
 }
 
+/// SR5-Sonde (`PREREG_entity_net_tiling.md` par.4i-c Schritt 1, Bauplan par.4i-f):
+/// fuer EINE Runde-5-Tiling-Stellung (State-JSON eines Records, Phase `tiling`,
+/// `round` 5) den Bestand gegen die Abschluss-Aufzaehlung vergleichen. Reine
+/// LESEFUNKTION: kein Netz, keine Spielschleife, kein Knopf.
+///
+/// `player`: Brett, das tilt (Default: `current_player` des Zustands).
+/// `big_factor`: Vielfaches der Deckel fuer die dritte Rechnung (Default 10).
+///
+/// Rueckgabe: JSON-String mit
+/// * `bestand`: Wahl von `tiling_solver::best_first_step_round5` (ohne Netz-,
+///   Spaltenbau- und Praeferenz-Zweige des Spielpfads): `first_step`
+///   (Debug-Text), `final_score` (Rundenpunkte plus Endwertung), `points`,
+///   `leaves`, `leaf_cap_hit` (Blaetter = `MAX_TILING_LEAVES`), `steps`
+///   (angewandte Schritte, Delta von `TILING_BUDGET_STATS`), `budget_exhausted`
+///   (`NODE_BUDGET` gerissen), `wall_s`;
+/// * `enumeration`: Wahl der Aufzaehlung mit den Standard-Deckeln: dieselben
+///   Felder, dazu `completions`, `steps` (= `nodes_used`), `budget_exhausted`,
+///   `cap_hit`, `complete` (keine der zwei Marken), `node_budget`, `max_completions`;
+/// * `enumeration_big`: dasselbe mit `big_factor`-fachen Deckeln;
+/// * `same_step`: Bestand und Aufzaehlung spielen denselben ersten Schritt;
+/// * `gain`: `enumeration.final_score - bestand.final_score`; `gain_big`:
+///   `enumeration_big.final_score - bestand.final_score`;
+///   `gap_big_vs_enumeration`: `enumeration_big.final_score - enumeration.final_score`.
+///
+/// Die Prozess-Zaehler `TILING_BUDGET_STATS` werden NICHT zurueckgesetzt, nur
+/// als Delta gelesen; ein paralleler Aufrufer im selben Prozess verfaelscht
+/// `bestand.steps` (die Sonde ruft einzeln).
+#[pyfunction]
+#[pyo3(signature = (state_json, player=None, big_factor=10))]
+fn round5_enumeration_compare_from_json(
+    state_json: String,
+    player: Option<usize>,
+    big_factor: u32,
+) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+    use std::sync::atomic::Ordering::Relaxed;
+    use std::time::Instant;
+
+    use crate::tiling_enumeration::{
+        completion_final_score, enumerate_tiling_completions_with_budget, select_completion_by_final_score,
+        VALUE_SELECT_MAX_COMPLETIONS, VALUE_SELECT_NODE_BUDGET,
+    };
+    use crate::tiling_solver::{round5_best_outcome, MAX_TILING_LEAVES, TILING_BUDGET_STATS};
+
+    if big_factor == 0 {
+        return Err(PyValueError::new_err("big_factor muss >= 1 sein"));
+    }
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    // Fester Seed: der RNG mischt nur verdeckte Sammlungen, die das Tiling nicht liest.
+    let mut rng = StdRng::seed_from_u64(0);
+    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
+    if state.phase != crate::state::Phase::Tiling || state.round_number < 5 {
+        return Err(PyValueError::new_err(format!(
+            "erwartet Phase Tiling in Runde 5, gefunden {:?} in Runde {}",
+            state.phase, state.round_number
+        )));
+    }
+    let pi = player.unwrap_or(state.current_player);
+    if pi >= state.players.len() {
+        return Err(PyValueError::new_err(format!("player {pi} ausserhalb 0..{}", state.players.len())));
+    }
+
+    // Bestand.
+    let nodes_before = TILING_BUDGET_STATS.nodes_used.load(Relaxed);
+    let exhausted_before = TILING_BUDGET_STATS.exhausted.load(Relaxed);
+    let t0 = Instant::now();
+    let best = round5_best_outcome(&state, pi);
+    let bestand_wall = t0.elapsed().as_secs_f64();
+    let bestand_steps = TILING_BUDGET_STATS.nodes_used.load(Relaxed).saturating_sub(nodes_before);
+    let bestand_exhausted = TILING_BUDGET_STATS.exhausted.load(Relaxed) > exhausted_before;
+    let Some((b_outcome, b_score, b_leaves)) = best else {
+        return Err(PyValueError::new_err("Bestand lieferte keinen Abschluss"));
+    };
+
+    let run_enum = |node_budget: u32, max_completions: usize| -> serde_json::Value {
+        let t = Instant::now();
+        let e = enumerate_tiling_completions_with_budget(&state, pi, node_budget, max_completions);
+        let wall = t.elapsed().as_secs_f64();
+        let chosen = select_completion_by_final_score(&e.completions, pi);
+        let (step, score, points) = match chosen {
+            Some((i, v)) => (
+                Some(format!("{:?}", e.completions[i].first_step)),
+                Some(v),
+                Some(e.completions[i].points),
+            ),
+            None => (None, None, None),
+        };
+        json!({
+            "first_step": step,
+            "final_score": score,
+            "points": points,
+            "completions": e.completions.len(),
+            "steps": e.nodes_used,
+            "budget_exhausted": e.budget_exhausted,
+            "cap_hit": e.cap_hit,
+            "complete": !e.budget_exhausted && !e.cap_hit,
+            "node_budget": node_budget,
+            "max_completions": max_completions,
+            "wall_s": wall,
+        })
+    };
+    let en = run_enum(VALUE_SELECT_NODE_BUDGET, VALUE_SELECT_MAX_COMPLETIONS);
+    let big = run_enum(
+        VALUE_SELECT_NODE_BUDGET.saturating_mul(big_factor),
+        VALUE_SELECT_MAX_COMPLETIONS.saturating_mul(big_factor as usize),
+    );
+    // Rechnung der Bestandswahl ueber dieselbe Funktion wie die Aufzaehlung (Gegenprobe).
+    debug_assert_eq!(completion_final_score(&b_outcome, pi), b_score);
+    let b_step = format!("{:?}", b_outcome.first_step);
+    let diff = |a: &serde_json::Value, b: i64| a["final_score"].as_i64().map(|x| x - b);
+    let out = json!({
+        "player": pi,
+        "bestand": {
+            "first_step": b_step,
+            "final_score": b_score,
+            "points": b_outcome.points,
+            "leaves": b_leaves,
+            "leaf_cap_hit": b_leaves >= MAX_TILING_LEAVES,
+            "steps": bestand_steps,
+            "budget_exhausted": bestand_exhausted,
+            "wall_s": bestand_wall,
+        },
+        "same_step": en["first_step"].as_str() == Some(b_step.as_str()),
+        "gain": diff(&en, i64::from(b_score)),
+        "gain_big": diff(&big, i64::from(b_score)),
+        "gap_big_vs_enumeration": match (big["final_score"].as_i64(), en["final_score"].as_i64()) {
+            (Some(x), Some(y)) => Some(x - y),
+            _ => None,
+        },
+        "enumeration": en,
+        "enumeration_big": big,
+    });
+    Ok(out.to_string())
+}
+
 /// Abschnitt 17 des Encoders (Tiling-Projektion, Variante C, Arm `v29-b07`,
 /// `PREREG_round_transition_search_sampling.md` par.18) als EIGENER Block:
 /// je Spieler in Zugreihenfolge 36 Zellen "wird im Tiling dieser Runde neu
@@ -3082,6 +3220,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(scoring_tiles_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_features_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(round5_enumeration_compare_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
