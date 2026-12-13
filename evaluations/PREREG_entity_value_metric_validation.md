@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b (festgelegt par.6, Lauf offen). Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -237,6 +237,25 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
 - **K8a als Vorstufe an den Urform-Staenden (Nutzer 2026-12-07, PLAN):** bis K8b auf Records mit vollem Zustand
   steht (g3), wuerde K8a vor den Arenen t6 und t7 mitlaufen, Kandidat gegen den Arena-Gegner g2-b28sN.
   Festlegung und offene Pruefpunkte: `PREREG_entity_shared_base_towers.md` par.10, "URFORM-STAENDE NACH A1".
+
+- **K8b Festlegung VOR Bau und Lauf (Nutzer 2026-12-13, alle fuenf Vorschlaege angenommen).**
+  1. **Fester dritter Spieler:** Netz `alphazero_g2-b87sN_leafeu.onnx` mit Spec `models/g2-b90sN.spec.json`, @400,
+     zwei Paesse (= Seite A der Plan-T-Arenen, `PREREG_entity_g3_experiment_plan.md` par.12b); N = Seed des
+     K8a-Artefakts. Er zieht ab dem gesetzten ersten Zug BEIDE Seiten. Grund: derselbe Bezug fuer beide Zuege und
+     keinem der verglichenen Tuerme naeher; weniger Sims wuerden die Margin verrauschen.
+  2. **Wiederholungen:** 4 Ausspiele je Stellung und Arm, gemeinsame Zufallszahlen (Arm A und Arm B bekommen
+     dieselben 4 Partie-Seeds; die Partie haengt nur am Seed, die Arme trennen sich erst durch den ersten Zug).
+     **Kontrolle (Rauschboden):** auf den Stellungen, an denen A mit Such-Seed 1 und A mit Such-Seed 2 verschieden
+     ziehen (Feld `decision.a2` des K8a-Artefakts), dieselbe Rechnung "Zug a minus Zug a2"; Erwartung 0, ihre
+     Streuung ist der Rauschboden. Die Unsicherheit haengt vor allem an der Zahl der Stellungen.
+  3. **Endmargin:** die geklemmten `scores` entscheiden (wie Partie und Arena-Kennzahlen), `scores_unclamped`
+     wird mitberichtet. Perspektive: der Spieler, der den ersten Zug macht.
+  - **Kennzahl:** je Stellung d = Mittel(Margin, Zug A) - Mittel(Margin, Zug B) ueber die 4 Seeds; berichtet
+    Mittel von d mit SE, Block = Stellung (Grundmenge Stellungen mit verschiedenem Zug A/B, Einheit Punkte je
+    Partie aus Sicht des Ziehenden), je Runde und gesamt; dazu die sechs Standard-Kennzahlen je Arm.
+  - **Eingang:** ein K8a-Artefakt (`value_move_divergence_*.json`); der Zustand wird aus `file`/`idx` des
+    Val-Satzes neu gelesen und mit `state_json_to_exact_json(state, recon_seed)` genau wie in K8a determinisiert.
+  - **Lauf** nur auf Wort des Nutzers.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
