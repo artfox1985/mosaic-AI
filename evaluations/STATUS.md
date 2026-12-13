@@ -98,8 +98,8 @@ gestauchte Erzeuger), Arena-Tag t34 (t20-t33 = Plan S). Vor jeder Vergabe greppe
   als externer Vergleich), Verteilung auf die Maschinen (Vorschlag s1 hier, s2 drueben), Namen und Seed-Bereiche,
   Tessa-Anteil, ob ein Anteil g1-b58 gegen den Erzeuger kommt (nach der Sonde). Vom Nutzer als "an sich durch"
   bezeichnet (2026-12-11); die Werte sind noch nicht als entschieden eingetragen.
-- Versuchsplan g3: par.8 und die Vorab-Entscheide E1-E9 des Fahrplans sind entschieden (`PREREG_entity_g3_experiment_plan.md` par.10.2, par.10.7); Start von Phase 0 auf Wort des Nutzers; Ast par.15.5 (Arena-Gegner, Bau des
-  Kopfs, Export, Lehrer der `d`-Bloecke, mu, Regel).
+- Versuchsplan g3: par.8 und die Vorab-Entscheide E1-E9 des Fahrplans sind entschieden (`PREREG_entity_g3_experiment_plan.md` par.10.2, par.10.7); Start von Phase 0 auf Wort des Nutzers; Ast par.15.5 ENTSCHIEDEN 2026-12-13
+  (Gegner g3-b01, Kopf `logistic` warm, Lehrer wie Plan T, mu 0,0), Bau des Kopfs am gemeinsamen Netz offen.
 - Aus g2: Promotion der Entity-Linie (zurueckgestellt, *"machen wir noch nicht"*), Rolle von g2-b87 fuer Ketten und
   Arena-Referenz, ob die Arena-Regel einen Seed-Anteil bekommt (`PREREG_arena_seed_variance.md`), ob die Stauchung
   auch in der Promotions-Arena gilt (`PREREG_entity_g3_window.md` par.9), ob die g2-Stammdatei geschlossen wird,

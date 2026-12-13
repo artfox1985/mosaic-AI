@@ -558,7 +558,7 @@ haben"*. Gesammelt aus `PREREG_entity_g3_window.md` par.2 bis par.15 und per gre
 | Eingangsskalierung `--input-rescale-v1` in jedem g3-Training, fest im Rezept; pruefen, ob die Ketten es durchreichen | Fenster par.8 | Standard ab g3, Pruefung offen | Phase 1 (Rezepte Plan T) |
 | Chip-Gedaechtnis (Wiederholung g2-b14) | Fenster par.8, par.3 Faktor D | = Faktor D von Plan T | Phase 3-4 |
 | Versatz des Blattwerts nachmessen am g3-Netz | Fenster par.10 | = Wert-Lesepunkt par.6 | Phase 3-4 |
-| Ast par.15 (g3-b09 bis b11, parametrischer Hauptkopf, Lehrerstufe, `d`-Bloecke) | Fenster par.15 | registriert, offen par.15.5 | Spur G |
+| Ast par.15 (g3-b09 bis b11, parametrischer Hauptkopf, Lehrerstufe, `d`-Bloecke) | Fenster par.15 | registriert, par.15.5 entschieden 2026-12-13, Bau des Kopfs offen | Spur G |
 | Ast N Netz-Tiling: S2 gegen S0 (Lauf), S3, SR5 (gefuehrte Suche), ST (Bau und Lauf), S4 (Bau und Abnahme; Self-Play mit S4 erst g4) | Fenster par.3, `PREREG_entity_net_tiling.md` par.4i-c/-d/-e | S2 im Wheel, Rest ungebaut; Ziel "komplett in g3" | Spur E |
 | Ast W (Zusatzwelten bei knappen Zuegen, Arme W1, W2) | Fenster par.3, `PREREG_entity_search_knobs.md` par.4b | ungebaut | Spur E |
 | Ast U Tree Reuse | Fenster par.3 | = Faktor C von Plan S; Reuse in der Erzeugung g4 (E3) | Phase 2 |

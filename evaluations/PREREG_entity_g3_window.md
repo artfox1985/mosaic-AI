@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15 entschieden (par.15.5), Bau offen; g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1057,6 +1057,32 @@ des Bezugs (par.15.5).
   gestaucht gegen roh misst die Stauchung, nicht den Ast.
 
 ### par.15.5 Vor dem Bau festzulegen (OFFEN)
+
+**ENTSCHIEDEN 2026-12-13 (Nutzer auf die sechs Vorschlaege des Koordinators: *"ja, alle sechs so uebernehmen"*).**
+Die Nummern 1 bis 6 unten bleiben als Fragestellung stehen; gueltig ist diese Liste:
+
+1. **Gegner und Bezug: g3-b01sN, Seed gegen Seed** (wie Fahrplan E7, `PREREG_entity_g3_experiment_plan.md`
+   par.10.7). Damit fest: Fenster 26.000, Rezeptklasse b01, 4 Epochen, g3-Val-Satz, Bloecke der Zielquelle `d`.
+   Beide Arena-Seiten in derselben Stauchungs-Einstellung (par.15.4).
+2. **Kopfform `logistic`** (einzige gemessene Form: g2-b51a; der `logistic2`-Lauf g2-b51b brach ab und wurde nie
+   ausgewertet, `archive/history.md`, Abschnitt "Ungeprueft / liegen geblieben"). **Neu zu bauen** am GEMEINSAMEN
+   Netz: Rumpf warm ab g2-b87sN wie g3-b01, nur der Hauptkopf startet kalt. Heute gibt es den Kopf nur an den
+   Tuermen und nur kalt (`train.py:667-673`); der Tuerme-Warmstart im Zweig `parked/param-head-warmstart`
+   (`d4658091`, ungeprueft, nicht in `main`) ist nur Vorlage.
+3. **Export und native Inferenz: keine Engine-Aenderung erwartet** (`engine/src/entity_infer.rs:88-91` erkennt den
+   parametrischen Hauptausgang ueber `value_head.2` bzw. die Metadaten `mosaic.value_head_param`; am gemeinsamen
+   Netz UNGEPRUEFT). Pruefung ueber die Paritaets-Fixture wie je Plan-T-Zelle; rot -> Fix in den einen Wheel-Bau.
+4. **Lehrer der `d`-Bloecke: wie Plan T**, eigene A1-Bloecke auf dem eigenen Rumpf, dann Stufe 1 und Stufe 2
+   (`tools/chains/entity_g3_plan_t.ps1:9-11`). Der Ast unterscheidet sich vom Bezug damit nur im Hauptkopf.
+5. **mu der Lehrerstufe g3-b10: ein Arm, mu 0,0.** In g2 waren beide Arme gegen g2-b28 null (t15 mu 0,0 -0,10,
+   z -0,16; t16 mu 0,5 +0,08, z 0,10; `PREREG_entity_brier_minimum_teacher.md` par.11). Wahl von 0,0 ist
+   HERLEITUNG (voller Lehrer = Zweck der Stufe).
+6. **Regel par.15.3 bestaetigt**, praezisiert: "volle Epochenzahl des Bezugs" = 4 Epochen (E1), Zwischenstaende je
+   Viertel-Epoche; g3-b10 startet am Brier-besten Stand K, nicht am Endstand. Falls K mitten in einer Epoche liegt,
+   muss `--lr-schedule-start-epoch` den Bruchteil tragen (ungeprueft, Teil des Baus).
+
+Maschine: beide Seeds auf der zweiten Maschine (E8). Kosten (HERLEITUNG aus g3-b03 drueben, Kette 3.258 / 3.021 s je
+Seed): g3-b09 plus g3-b11 rund 2 Stunden fuer beide Seeds, ohne Stufe 2.
 
 1. **Arena-Gegner und Bezug** (par.15.4), damit auch Fenster, Rezept, Epochenzahl und Val-Satz von g3-b09.
 2. **Bau des parametrischen Hauptkopfs am gemeinsamen Netz.** Vorhanden ist nur der Tuerme-Schalter
