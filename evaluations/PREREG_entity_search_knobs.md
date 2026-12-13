@@ -82,7 +82,7 @@ entschieden, K6 geht in die Erzeugung (Stammdatei par.10.25); Ast W laeuft desha
 - **Werkzeuge:** W0-Auswertung und Spec-Ableitung `tools/probes/world_check_shadow_eval.py` (`eval`, `spec`);
   Kostensonde fuer W2 `tools/probes/world_check_cost_probe.py`. Bekannte Unschaerfe des Belegs: der Zaehler ist
   thread-lokal wie der K6-Zaehler (Stammdatei par.10.25); W0 deshalb mit `--board-calls sequential`.
-- **GEBAUT 2026-12-13, nicht gelaufen:** Tests `net_mcts.rs::search_config_spec_world_check_fields_are_optional_and_validated`, `world_check_root_filter_restricts_root_to_finalists`, `world_check_off_and_shadow_keep_the_move_and_shadow_records_entries` (ohne Feld und mit nie ausloesender Schwelle derselbe Zug; Schatten derselbe Zug bei Einzelsuchen) und `tools/tests/test_world_check_shadow_eval.py`. Noch keine Specs mit Kennung: W0-Spec entsteht mit `world_check_shadow_eval.py spec --mode 2`, die Kennung vergibt der Nutzer.
+- **GEBAUT 2026-12-13, nicht gelaufen:** Tests `net_mcts.rs::search_config_spec_world_check_fields_are_optional_and_validated`, `world_check_root_filter_restricts_root_to_finalists`, `world_check_off_and_shadow_keep_the_move_and_shadow_records_entries` (ohne Feld und mit nie ausloesender Schwelle derselbe Zug; Schatten derselbe Zug bei Einzelsuchen) und `tools/tests/test_world_check_shadow_eval.py`. W0-Kennung **g3-b14sN** (Nutzer 2026-12-13): `models/g3-b14sN.spec.json` = `g2-b90sN` plus `world_check` 2, sonst unveraendert (erzeugt mit `world_check_shadow_eval.py spec --mode 2`); Netz `alphazero_g2-b87sN_leafeu.onnx`. Kennungen fuer W1/W2 vergibt der Nutzer nach W0.
 - **Lauf** (W0, W1, W2, Kostensonde) nur auf Wort des Nutzers.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
