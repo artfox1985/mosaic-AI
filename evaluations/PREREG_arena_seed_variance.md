@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). -->
+<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell zweier Seeds g2-b87s1/s2 registriert, Lauf offen (par.5). -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
 ## par.0 Herkunft
@@ -85,3 +85,30 @@ Lesungen; die Urteile zu t5 und t13 haengen davon ab, welchen Seed-Anteil man an
   kleinerem tau^2 schrumpft der Vorteil vieler Seeds entsprechend (nicht nachgerechnet).
 - Die Sonde zaehlt Seed 3 nicht und schaetzt tau^2 ueber sehr verschiedene Arenen; eine Schaetzung nur ueber die
   Bauform, mit Seite A je Seed als Block, waere die naechste Verfeinerung (nicht gebaut).
+
+## par.5 Zwei Seeds desselben Rezepts direkt gegeneinander (registriert 2026-12-14, VOR dem Lauf)
+
+Nutzer 2026-12-14: *"miss zwei seeds desselben rezepts direkt gegeneinander"*. par.2 misst, wie stark ein
+ARMUNTERSCHIED zwischen Seeds schwankt (tau^2); wie weit zwei Netze AUS DEMSELBEN REZEPT in der Spielstaerke
+auseinanderliegen, ist nirgends direkt gemessen. Diese Zahl entscheidet, ob die Auswahl des besten Seeds ein Hebel
+ist und wie viele Seeds eine Zelle braucht.
+
+- **Paar:** A = g2-b87s1, B = g2-b87s2 (zuletzt bestaetigte Blockform, `PREREG_entity_round_result_heads.md` par.12;
+  drei Seeds vorhanden). Modelle `models/alphazero_g2-b87sN_leafeu.onnx`, Specs `models/g2-b87sN.spec.json` (beide
+  inhaltlich gleich, geprueft per diff).
+- **Bauform = Arena t17** (Kette `entity_g2_towers_a1_arena.ps1`, Git-Historie; Artefakt-Felder von t17 gelesen):
+  `tools/paired_gating.py`, 200 Paare = 400 Partien feste Laenge (`--fixed-length`), @400, c_puct 1,5,
+  `--block-size 5`, `--h1 0.65`, `--seed 20263101`, `--threads 14`, `--board-calls sequential`, `--log-games`,
+  `--no-promote-winner`, `MOSAIC_ENTITY_NATIVE=1`. Artefakt
+  `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s2_s20263101_fixed200.json`.
+- **Kennzahl:** Margin B minus A in Punkten je Partie, Mittel ueber 40 Blockmittel, SE, z; dazu je Runde
+  (`arena_round_breakdown.py`) und die sechs Standard-Kennzahlen.
+- **Lesung (vor dem Lauf festgelegt):**
+  - |z| < 2: kein messbarer Staerkeunterschied zwischen den Seeds bei dieser Aufloesung; berichtet wird das
+    95-%-Intervall von d.
+  - |z| >= 2: die Seeds sind verschieden stark. |d| wird gegen die registrierten Armwirkungen gelegt (t6 -1,52,
+    t9 -1,69, g2-b87 +1,62, par.3).
+  - Ein einzelnes Seed-Paar ist EINE Ziehung: die Streuung der Seed-Staerke laesst sich daraus nur als
+    Groessenordnung lesen (sigma_seed ungefaehr |d| / Wurzel 2, HERLEITUNG). Ein zweites oder drittes Duell (s1-s3,
+    s2-s3) ist Nutzer-Entscheid nach diesem Lauf.
+- **Kosten (HERLEITUNG):** t17 Seed 1 lief 2.287 s fuer 400 Partien (5,7 s je Partie, `laufzeit` im Artefakt).
