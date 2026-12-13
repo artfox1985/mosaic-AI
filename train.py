@@ -231,6 +231,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
                     FLAT_ROUND_SCALE)
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
+from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
 # Literal im argparse-Block (tools/tests/source_parser.py baut den Parser ohne Importe).
 assert LOSS_WEIGHTING_MODES == ("fixed", "uncertainty_heads", "uncertainty_heads_rounds")
 
@@ -479,6 +480,9 @@ class LossSetup:
     # `role_weighted_loss` die Summe, und ein Term mit Gewicht 0 wird NICHT addiert (kein
     # Gradient, auch kein 0 * NaN), aber weiter berechnet und protokolliert.
     role_weights: object = None
+    # g4 T4 (policy_certainty.py, `--policy-certainty-measure/-alpha`): (Mass, alpha) oder None =
+    # Bestand, bitgleich (der Block unten wird dann ganz uebersprungen).
+    policy_certainty: object = None
 
 
 @dataclass(frozen=True)
@@ -1194,6 +1198,9 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
             # Gewicht dort drueckt, wo die CE hoch ist -- eine Abkuerzung
             # statt Lernen.
             w = w * w_surp
+        # g4 T4: Gewichtung nach Zielsicherheit (policy_certainty.py), nur im Training.
+        if loss_setup.policy_certainty is not None:
+            w = w * certainty_weight_factor(targets_p, masks, w, *loss_setup.policy_certainty)
         p_loss = (per_sample_ce * w).sum() / w.sum().clamp(min=1e-6)
         # par.5d: Wertmaske der Wuerfelphase. Faltet das Wertgewicht in `rw`,
         # NACHDEM das Policy-Gewicht `w` gebildet ist -- ab hier wirkt `rw` nur
@@ -2064,6 +2071,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None, surprise_alpha=0.0, surprise_confidence_min=0.0,
+          policy_certainty_measure=None, policy_certainty_alpha=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
           margin_thresholds=False, margin_threshold_weight=1.0,
@@ -2247,6 +2255,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         margin_form_teacher_scope)
     if _teacher_err is not None:
         sys.exit(f"❌ {_teacher_err}")
+    # g4 T4: Gewichtung nach Zielsicherheit, Pruefung VOR dem Datenaufbau.
+    _certainty_err = certainty_config_error(policy_certainty_measure, policy_certainty_alpha)
+    if _certainty_err is not None:
+        sys.exit(f"❌ {_certainty_err}")
     # g3 Faktor C: Form-Ziel aus der Suche (Glocke), Pruefung VOR dem Datenaufbau.
     from file_cache_key import _root_margin_moments_key
     _search_err = margin_form_search_error(
@@ -2684,6 +2696,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         "moon_target_source": moon_target_source,
         "surprise_alpha": surprise_alpha,
         "surprise_confidence_min": surprise_confidence_min,
+        **({"policy_certainty_measure": policy_certainty_measure,
+            "policy_certainty_alpha": policy_certainty_alpha}
+           if policy_certainty_measure is not None else {}),
         "extra_data_dir": extra_data_dir,
         # Schlachtplan A0 Schritt 2c: WELCHE vorab gebaute Cache-Datei benutzt
         # wurde. Der VALIDIERTE Schluessel kommt weiter unten nach
@@ -3750,6 +3765,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         moon_loss_weight=moon_loss_weight,
         surprise_alpha=surprise_alpha,
         surprise_confidence_min=surprise_confidence_min,
+        policy_certainty=(None if policy_certainty_measure is None
+                          else (policy_certainty_measure, float(policy_certainty_alpha))),
         mse_loss=mse_loss,
         margin_log_scale=margin_log_scale,
         margin_threshold_weight=(margin_threshold_weight if margin_thresholds else 0.0),
@@ -5347,6 +5364,13 @@ if __name__ == "__main__":
                              "gewichtung greift nur bei Stichproben, deren (geschaerftes) Policy-"
                              "Ziel eine Top-1-Wahrscheinlichkeit >= Schwelle hat; alle anderen "
                              "behalten Gewicht 1 (vor der Normierung). 0.0 (Default) = kein Tor.")
+    parser.add_argument("--policy-certainty-measure", dest="policy_certainty_measure", default=None,
+                        choices=list(CERTAINTY_MEASURES),
+                        help="g4 T4 (policy_certainty.py): Policy-Verlust nach Zielsicherheit gewichten. "
+                             "Mass aus dem Policy-Ziel (target_entropy = 1 - H/ln(n_legal)); Gewicht = "
+                             "(Mass/Mittel)^alpha, gekappt [0,25; 4,0], Mittel 1. Ungesetzt = Bestand.")
+    parser.add_argument("--policy-certainty-alpha", dest="policy_certainty_alpha", type=float,
+                        default=None, help="g4 T4: Exponent, Pflicht mit --policy-certainty-measure.")
     parser.add_argument("--moon-target-source", choices=["label", "played"], default="label",
                         help="Quelle des Moon-Order-Trainingsziels (PREREG_moon_stack_order.md "
                              "par.12.1, Arm v29-b04). 'label' = Bestand: das Record-Feld "
@@ -5755,6 +5779,8 @@ if __name__ == "__main__":
           cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
           surprise_alpha=args.surprise_alpha,
+          policy_certainty_measure=args.policy_certainty_measure,
+          policy_certainty_alpha=args.policy_certainty_alpha,
           surprise_confidence_min=args.surprise_confidence_min,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
