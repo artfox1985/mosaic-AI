@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b (festgelegt par.6, Lauf offen). Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, teurer als die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende nur im restic-Repo (par.6b). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -276,6 +276,58 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
     (HERLEITUNG, nicht gemessen): 359 Stellungen / 7 Prozesse x 1.050 s = rund 15 h; die Stichprobe ist nur R1,
     spaetere Runden haben kuerzere Restpartien. Die Zahlen d sind bei n = 5 ohne Aussage.
   - **Lauf** nur auf Wort des Nutzers.
+
+## par.6b K9 Entscheidungs-Schieflage (registriert 2026-12-13, VOR Bau und Lauf)
+
+Nutzer 2026-12-13 zu K8b: *"wie genau kannst du eine kennzahl entwickeln die laenger braucht als die echte
+ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* und *"ja, registrier K9"*.
+
+- **K8b ist damit erledigt, ohne Lauf:** eine Arena-Partie kostet rund 17 s (W4, par.8.4) und traegt die Wirkung aller
+  Entscheide einer Partie; ein K8b-Ausspiel kostete im Rauchtest rund 130 s fuer EINEN Entscheid (par.6, GEBREMST).
+  Jede Kennzahl, die je Entscheid einen neuen Ausgang erzeugt, ist grundsaetzlich teurer als die Arena. K9 erzeugt
+  keine Ausgaenge, sie liest die vorhandenen des Val-Satzes.
+- **Idee (HERLEITUNG):** der Brier misst den mittleren Fehler ueber alle Stellungen; die Suche vergleicht Geschwister,
+  und dort kuerzt sich jeder Fehler heraus, der beiden Geschwistern gemeinsam ist. Was die Zugwahl verbiegt, ist ein
+  Fehler, der mit einem MERKMAL waechst, in dem sich Geschwister unterscheiden. Anlass ist W4 Seed 1: B verlor ueber
+  die Strafleiste (+2,11 Steine, z +4,6) und vertikales Legen, nicht ueber die Platten (par.8.4), bei gleichem Brier-
+  und K8a-Abstand wie Seed 2, der in der Arena null war.
+- **Definition (festgelegt vor dem Bau):** je Wert-Zeile r = V_P - y (y = Sieg 1, Niederlage 0, Remis 0,5; Grundmenge
+  Wert-Zeilen des Tessa-Val-Satzes, Einheit Siegwahrscheinlichkeit). Je Runde R1-R5 lineare Regression von r auf die
+  Merkmale, jeweils eigene Seite minus Gegner, aus der Stellung vor dem Zug:
+  (1) Steine auf der Strafleiste, (2) belegte Plaetze in den Musterreihen 1-3, (3) dito 4-6, (4) volle Spalten,
+  (5) Spalten mit mindestens 4 Steinen, (6) Spalten mit mindestens 3 Steinen, (7) Punktestand. Koeffizient beta_f in
+  Siegwahrscheinlichkeit je Einheit des Merkmals; beta_f > 0 heisst: der Turm ueberschaetzt Stellungen mit mehr f.
+  Kennzahl je Stand und Runde: S = Summe_f (beta_f * sd_f)^2, sd_f = Standardabweichung des Merkmals in den Zeilen
+  der Runde (Ersatz fuer die Streuung zwischen Geschwistern, die ohne Suche nicht vorliegt). Paarvergleich gepaart
+  ueber dieselben Zeilen, Datei-Bootstrap (1000 Ziehungen, Datei als Block). Berichtet: S je Runde und gesamt
+  (R2-R5 gemittelt), alle beta_f je Runde.
+- **Pruefregel (vor jedem Lauf festgelegt), an vorhandenen Arena-Verdikten:**
+  1. **W4 (Kern):** S(B) - S(A) ist in Seed 1 groesser als in Seed 2, Differenz der beiden Paarunterschiede mit
+     Bootstrap-Intervall ohne die 0; und beta_Strafleiste(B) - beta_Strafleiste(A) > 0 in Seed 1 (Intervall ohne 0).
+  2. **Richtung:** an W1 Seed 1 und 2 und W3 Seed 1 und 2 (alle mit B schlechter entschieden, par.8.3, par.8.5)
+     gilt S(B) > S(A).
+  K9 gilt als BESTANDEN nur, wenn 1 und 2 vollstaendig gelten; sonst scheidet K9 aus, und es bleibt bei der
+  Aufgabenteilung "grosser Brier-Abstand: Brier; kleiner: Arena; K8a nur als Vorfilter ohne Richtung".
+  Fuenf Paar-Seeds sind eine Sichtung, keine Validierung (par.5 Punkt 2), und werden so benannt.
+  Nicht dabei: w7/w8 (gleicher Turm, Stauchung erst in der Suche, kein Turm-Unterschied) und W2 (nicht gespielt).
+- **Datenlage, GEPRUEFT 2026-12-13:**
+  - Die Wert-Dumps der Sichtung (par.7, `checkpoint_val_eval.py --dump-predictions`) liegen nicht mehr im Projekt;
+    die Kette schrieb in ein vom Aufrufer gegebenes Verzeichnis (`git show 0a730e77:tools/chains/
+    entity_g2_value_metric_sweep.ps1`), und `value_sweep_dump` existiert nicht. Im Projekt gibt es nur
+    `evaluations/artifacts/round_block_probe_dumps` (8 Dateien anderer Netze).
+  - Auch die Staende selbst fehlen: von g2-b35sN_p2row_ep1/_ep8, g2-b35sN_p1_ep8, g2-b38sN_ep1/_ep2/_ep8 liegen
+    weder `.pth` noch `.onnx` in `models/`, nur die Trainings-Manifeste. Annahme (nicht nachgesehen): sie liegen im
+    restic-Repo. Gebraucht werden 10 Staende (je Seed p2row_ep1, p2row_ep8, b38_ep1, b38_ep2, b38_ep8).
+  - Vorhanden: Val-Liste `data/window_entity_g1_k12_val.txt` und `tools/chains/entity_g2_tessa_val_eval_env.json`.
+  - Zeilenzuordnung: ein Dump traegt `file_index` und `file_names`, keinen Zeilenindex. `checkpoint_val_eval.py`
+    zaehlt je Datei n Zeilen als `len(load_records_fh)` (pkl) bzw. Laenge des Blocks und haengt die Dateien in
+    Reihenfolge an (Zeilen 276-300); die Zeile j einer Datei ist damit der Record j. UNGEPRUEFT: dass ein Block
+    1:1 zu den Records gebaut ist, und welche Record-Felder die Merkmale (1)-(7) tragen.
+- **Kosten (HERLEITUNG):** Val-Auswertung 122 s je Stand exklusiv (`docs/measured_runtimes.md`, g2-b35), also rund
+  20 min GPU fuer 10 Staende; Merkmale aus 150 Val-Dateien rund 2 min Lesen (K8a: 116 s); Regression vernachlaessigbar.
+  Je kuenftiges Paar also rund 5 min statt rund 4 h Arena (2 Seeds).
+- **Naechster Schritt nur auf Wort des Nutzers:** Staende aus dem restic-Repo zurueckholen (Modelle nur nach
+  Ruecksprache), dann Werkzeug `tools/probes/value_decision_skew.py` bauen und an den Paaren pruefen.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
