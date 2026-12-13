@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S3 vorgezogen (Referenz S0, Basis g3-b13, nicht gebaut), S2-Arena zurueckgestellt (par.4i-f); S4, SR5 (gefuehrte Suche, par.4i-c), ST in g3. -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -560,3 +560,15 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
   Sims-Stufe t70-t73 und den Pass-Armen t50-t55 (g3 par.12b): Training beider Seeds und die Gleichheits-Pruefung
   g3-b01 gegen g3-b13 unter S0 (exklusiv, `tools/probes/value_tower_move_divergence.py`). Start erst auf Wort des
   Nutzers; der Auftrag fuer die zweite Maschine wird dann geschrieben.
+- **S3 VORGEZOGEN (Nutzer 2026-12-13: *"dann s3 vorziehen"*, Anlass: die S2-Minisuche aendert nur rund 3 Prozent der
+  Zellen, ihr Baum enthaelt keine Chips, par.4i-e "ERGEBNIS Sims-Stufe"). Entschieden auf Rueckfrage:**
+  - **Referenz S3 = S0 auf demselben Netz** (Seite A), damit ist die offene Frage aus par.4i-a beantwortet; Regel
+    "nicht deutlich schlechter" und Pflichtberichte par.4i-a (Chips am Spielende ungenutzt, Chip-Komplettierungen je
+    Runde) unveraendert. Die Offline-Abnahme par.4i-a Nr. 1 vergleicht den Wert-Brier entsprechend gegen das
+    Ausgangsnetz statt gegen S2.
+  - **S2 gegen S0 auf g3-b13 ZURUECKGESTELLT**; die Sims-Stufe 8 bleibt registriert.
+  - **Basisnetz g3-b13sN** (g3-b01 plus Zellzeilen); S3 setzt Chip-, Abschluss- und Aufhoer-IDs und den Eingangsblock
+    fuer offene Stufe und Chip-Vorrat obendrauf (Entwurf par.4i, S3). Lehrziel: die S0-Schritte der Records;
+    Chip-Schritte tragen `tiling_choice.chips` mit `kind` (`engine/src/self_play.rs:3398-3420`). Ob Aufhoeren bei
+    offener Chip-Option als eigener Schritt im Record steht, ist NICHT geprueft (vor dem Bau klaeren).
+  - S3 ist NICHT gebaut; Kennung beim Bau vergeben (vorher greppen).
