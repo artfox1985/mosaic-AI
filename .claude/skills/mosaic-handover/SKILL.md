@@ -1,6 +1,6 @@
 ---
 name: mosaic-handover
-description: Eine laufende Sitzung an eine NEUE, eigenstaendige Sitzung uebergeben (Kontextfenster fast voll, Nachtprogramm laeuft weiter, Schichtwechsel). Nutze das, wenn der Nutzer "neue Sitzung", "Uebergabe" oder "Schichtwechsel" sagt oder wenn das eigene Kontextfenster zur Neige geht, waehrend Hintergrundlaeufe noch offen sind. Deckt ab - was VOR der Uebergabe in den Baum muss, wie STATUS Abschnitt 1 als Uebergabe gebaut wird, welcher Mechanismus eine echte neue Sitzung oeffnet (Arbeitsauftrag-Chip, NICHT Subagent), was die alte Sitzung danach noch darf.
+description: Eine laufende Sitzung an eine NEUE, eigenstaendige Sitzung uebergeben (Kontextfenster fast voll, Nachtprogramm laeuft weiter, Schichtwechsel). Nutze das, wenn der Nutzer "neue Sitzung", "Uebergabe" oder "Schichtwechsel" sagt oder wenn das eigene Kontextfenster zur Neige geht, waehrend Hintergrundlaeufe noch offen sind. Deckt ab - was VOR der Uebergabe in den Baum muss, wie STATUS Abschnitt 1 als Uebergabe gebaut wird, welcher Mechanismus eine echte neue Sitzung oeffnet (eigenstaendige Sitzung per Arbeitsauftrag-Chip, NICHT Subagent und NICHT verknuepfte Nebensitzung per start_session), was die alte Sitzung danach noch darf.
 ---
 
 # Uebergabe an eine neue Sitzung
@@ -15,11 +15,19 @@ sass; die Lehren daraus sind dieser Skill.
 sondern eine neue sitzung. aehnlich wie wenn du einen arbeitsauftrag
 triggerst in einem neuen worktree."*
 
-## Der Mechanismus: Arbeitsauftrag-Chip, nicht Subagent
+**Nutzer-Vorgabe 2026-12-13:** *"kannst bitte in den skill schreiben dass du keine subsitzung machen sollst
+sondern eine losgeloeste/eigenstaendige sitzung"*. Anlass: die Uebergabe an diesem Tag lief ueber
+`start_session` mit `initiation: "user_asked"`; das erzeugt eine VERKNUEPFTE Nebensitzung, die in der Seitenleiste
+unter der alten haengt, mit ihr archiviert wird und ihr nach jedem Zug eine Meldung schickt. Das ist keine
+Uebergabe. Ein nachtraegliches `detach_session` wurde fuer diese Sitzung verweigert; den Knopf "Detach to top level"
+in der Seitenleiste hat nur der Nutzer.
+
+## Der Mechanismus: eigenstaendige Sitzung, keine Neben- oder Subsitzung
 
 | Mittel | Ergebnis | Taugt? |
 | --- | --- | --- |
 | `spawn_task` (Chip "Arbeitsauftrag") | echte neue Sitzung, eigener Kontext, eigene Hintergrundaufgaben; der Nutzer startet sie per Klick | **JA, das ist der Weg** |
+| `start_session` (`user_asked`, `offer`, `own_initiative`) | VERKNUEPFTE Nebensitzung: haengt unter dieser, wird mit ihr archiviert, meldet jeden Zug zurueck | NEIN (2026-12-13 so gemacht, Nutzer: keine Subsitzung) |
 | `Agent` (Subagent, auch im Hintergrund) | Kind DIESER Sitzung; Berechtigungen, Meldungen und Lebensdauer haengen an ihr | NEIN (am 2026-09-03 gestartet und auf Nutzer-Anweisung gestoppt) |
 | `send_message` an eine Peer-Sitzung | erreicht nur eine schon LAUFENDE Sitzung | nur, wenn eine lebt (`ListAgents` zeigt es) |
 | Geplante Aufgabe (`create_scheduled_task`) | unbeaufsichtigte Sitzung, keine Nachrichten hinein, Berechtigungen unklar | nicht fuer Laeufe ueber Stunden |
@@ -69,7 +77,11 @@ sagt deshalb ausdruecklich, dass im Projektordner gearbeitet wird.
    `TaskStop` fuer Monitore). Sonst ziehen zwei Sitzungen an derselben Kette.
    Hintergrund-LAEUFE (Relabel, Training) laufen weiter; sie gehoeren dem
    Betriebssystem, nicht der Sitzung.
-7. **Chip setzen** (`spawn_task`): `cwd` = Projektordner; `title` als
+7. **Chip setzen** (`spawn_task`, NIE `start_session`): die neue Sitzung muss LOSGELOEST und
+   eigenstaendig sein, nicht unter dieser haengen. Gibt es `spawn_task` in der Sitzung nicht, NICHT auf
+   `start_session` ausweichen, sondern dem Nutzer den fertigen Prompt geben und ihn bitten, damit selbst eine neue
+   Sitzung im Projektordner zu oeffnen. Ist doch eine verknuepfte entstanden: `detach_session` versuchen, sonst
+   den Nutzer bitten, sie in der Seitenleiste per "Detach to top level" zu loesen. `cwd` = Projektordner; `title` als
    Imperativ; `prompt` VOLLSTAENDIG selbsttragend, weil die neue Sitzung
    nichts anderes hat: zuerst-lesen-Liste (CLAUDE.md, STATUS Abschnitt 1,
    Chronik), Freigaben und Verbote, die nummerierten Schritte mit
@@ -99,3 +111,4 @@ Sitzung vorher an.
 - [ ] Baum sauber, committet, nicht gepusht; Ahead-Stand gemeldet
 - [ ] Eigene Wecker und Monitore gestoppt
 - [ ] Chip-Prompt selbsttragend, `cwd` = Projektordner
+- [ ] Eigenstaendige Sitzung (`spawn_task` oder vom Nutzer geoeffnet), KEINE verknuepfte Nebensitzung
