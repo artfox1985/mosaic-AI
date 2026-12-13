@@ -609,3 +609,17 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
        (Anteil der Loeser-Aufrufe an der Zeit je Partie), Eingangsvariante ohne die Loeser-Werte mit Cache-Marker in
        beiden Cache-Schluesseln, Abschaltbarkeit der Bestand-Mitrechnung in S0 (`self_play.rs:2960`, dient nur dem
        Zaehler `deviates`).
+  - **NETZ-TILING IST GESETZT (Nutzer 2026-12-14: *"das netz-tiling kommt so oder so. es liegt an dir das beste
+    rauszuholen"*).** Folge: die Arenen von S4, SR5 und ST sind kein Go/No-go-Tor mehr, sondern waehlen zwischen
+    Bauformen; die Regel "nicht deutlich schlechter" bleibt als Mass. Was dabei auf dem Spiel steht (geprueft
+    2026-12-14): die Tiling-Projektion, die S4 entfernt, ist Variante C aus `PREREG_round_transition_search_sampling.md`
+    und hat damals getragen (Block-z +2,40, par.18.12, seit v30 im Rezept); die Tiling-Aufloesung im Suchblatt
+    (Variante B, par.17.9) war ohne Effekt (z -1,13, wirkte nur an 1,64 Prozent der Blaetter). Zusaetzlich traegt die
+    g3-Spec den Huellen-Such-Term K3-P (`envelope_search_c` 1,0, `envelope_projection_mode` 1, `envelope_hull_form`
+    2, `models/g3-b01s1.spec.json`), ob er aus dem Loeser rechnet, klaert die Inventur.
+    **Arme der S4-Messung (Plan des Koordinators, gemessen wird gegen den Bestand mit Loeser-Eingaben, gleiches
+    Ausgangsnetz, Training wie die Variante):** (1) ohne Loeser-Eingaben; (2) ohne Loeser-Eingaben plus ST mit
+    S0-Blatt (an der Tiling-Grenze alle eigenen Abschluesse aufzaehlen, Blatt = bester Netzwert; kein S1/S3 noetig);
+    (3) Projektion aus der VOLLEN Aufzaehlung statt aus dem abgeschnittenen Loeser (gleiche Information wie C, ohne
+    Loeser-Code), falls die Kostenmessung sie zulaesst. Gewaehlt wird der staerkste Arm; Bau und Kennungen nach den
+    Berichten der beiden laufenden Bau-Auftraege.
