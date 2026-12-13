@@ -750,3 +750,20 @@ sichtbar?
 - **Bau:** additiver Engine-Einstieg (Suche auf gespeicherter Stellung MIT Spec, Rueckgabe Besuche, Kind-Q,
   Wurzelwert), Wheel-Bau mit Anker-Invarianz, Sonde `tools/probes/single_pass_target_quality_probe.py` mit
   Kosten-Smoke auf 20 Stellungen vor dem Lauf; Laufzeit ins Artefakt.
+
+**par.12a Nachtrag zum Bau, VOR dem Hauptlauf (2026-12-13).** Gebaut: Engine-Einstieg
+`net_search_root_report_states_json_batch` (Rumpf der Arena-Drafting-Suche, Gumbel, exakte Zustaende; Test
+`root_report_chosen_equals_arena_choice`: gewaehlte Aktion gleich der Arena-Wahl in 80 Zustand/Modus-Paaren), Sonde
+`tools/probes/single_pass_target_quality_probe.py`, Merge `8057b532`; Wheel neu, Anker-Drift GRUEN (1.763 Schritte).
+Abweichungen und Festlegungen gegenueber dem Text oben:
+- **Sims:** die Plan-S-Spec setzt Budgets je Knotenart (`node_kind_net_sims`: main 565, rotation 64, moon_order 96,
+  stack_sub 200, slot_only 400; `r5_net_sims` 400); "400" ist nominal. Arme laufen mit der Spec unveraendert, die
+  Referenzen mit ALLEN Budgets mal 16 (main 9.040, R5 6.400). Das Verhaeltnis 16:1 bleibt, wie registriert.
+- **Basis-Spec** `models/g2-b90sN.spec.json` (Seite A von Plan S), mit `tree_reuse` 0 und `single_pass_other_val` je
+  Arm explizit; Netz `alphazero_g2-b87sN_leafeu.onnx`.
+- **Stellungen:** g3-Self-Play `data/selfplay_g2-b90sN-policy_*.pkl` (Records mit `*_exact`-Feldern; die
+  Plan-S-Arena-Logs haben keine). Partien mit Ausflug (`deviation`) bleiben drin, ihre Zahl steht im Artefakt.
+- **KL:** additive Glaettung der Arm-Besuche mit alpha 0,5 (sonst unendlich bei Besuch 0).
+- **Wurzelwert:** `root_win_p` und `root_q` getrennt, beide mit Brier gegen den Ausgang aus Sicht des Ziehenden.
+- **Kosten-Smoke** (20 Stellungen, Seed 1, GEBREMST): 30,6 s, davon Referenzen 26,5 s; Hochrechnung rund 30 Minuten
+  fuer 2 x 600 Stellungen (HERLEITUNG).
