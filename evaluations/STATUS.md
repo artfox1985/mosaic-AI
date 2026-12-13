@@ -28,6 +28,9 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### FERTIG SEIT DER LETZTEN NEUFASSUNG (Belege in `PREREG_entity_g3_experiment_plan.md`)
 
+- **Mechanismus des zweiten Passes, Stufe 1** (g3-Plan par.12b, 1.200 Wurzeln, 25.003 Kinder): der Spalt der
+  Sichten aendert das beste Kind in 49 Prozent der Wurzeln (tau 0,41); der rangwirksame Rest haengt an den nach dem
+  Zug liegenden Steinen (r +0,42). Stufe 2 (Arme S, Z-d, E+) wartet auf das Wort des Nutzers.
 - **Sonde Zielqualitaet Einpass gegen zwei Paesse** (g3-Plan par.12a, 2026-12-13, 1.200 Stellungen): NICHT
   ENTSCHEIDBAR, jeder Arm gewinnt nur gegen die Referenz seines Modus (Top-1 +0,057 / -0,054); die tiefen
   Referenzen waehlen nur in 56 Prozent denselben Zug. Referenzfrei: Einpass-Wurzelwert knapp besser kalibriert

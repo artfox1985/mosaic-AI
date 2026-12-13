@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), Mechanismus-Sonde registriert (par.12b); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -831,3 +831,32 @@ Bestand), Bauform von Plan S (200 Paare fester Laenge je Seed, Block 5, beide Se
 - **E+ (gleiche Rechenzeit):** Einpass mit so vielen Sims, dass die Wanduhr je Zug gleich Z ist (gemessen, nicht
   geschaetzt).
 Welche Arme laufen, entscheidet der Nutzer nach Stufe 1.
+
+**par.12b Stufe 1 ERGEBNIS (2026-12-13).** Sonde `tools/probes/two_pass_mechanism_probe.py`, Commit `f8afe6a1`,
+Artefakt `evaluations/artifacts/two_pass_mechanism_stage1.json`. Blattwert ueber den neuen Einstieg
+`net_leaf_children_states_json_batch`, der `make_node` der Suche selbst ruft (Rohwerte gleich
+`net_heads_states_json_batch`, max. Abweichung 0,0 auf 80 Wurzeln; Einpass-Summe exakt 1); Wheel neu, Anker-Drift
+GRUEN. Grundmenge: die 1.200 Wurzeln aus par.12a (400 Partien) und ihre 25.003 Kinder ohne Zufallskante; Einheit
+P(Sieg)-Skala; KI 95 % Bootstrap ueber Partien. Wanduhr 48,1 s, nicht gebremst.
+- **M1 Spalt** g = V_mover + V_other - 1: Wurzeln +0,033 [0,027; 0,040], Kinder +0,023 [0,016; 0,032], sd je rund
+  0,097; Rundenmittel der Kinder R1-R5 0,012 / 0,008 / 0,023 / 0,050 / 0,029. (Kleiner als die Summen in par.9: dort
+  andere Groesse, Achsenabschnitt eines Fits; hier inklusive Rundenskala der Spec, R1 0,414.) Zerlegung der
+  Streuung (Kinder): Rundenmittel 2,2 Prozent, zwischen Wurzeln 83,4 Prozent, INNERHALB einer Wurzel 14,5 Prozent
+  [12,4; 16,9] (sd 0,037). Nur der letzte Anteil kann Rangfolgen aendern.
+- **M2 Rangwirkung** (1.131 Wurzeln mit >= 2 Kindern, Median 8): Kendall-tau-b Einpass gegen zwei Paesse 0,414
+  [0,382; 0,446]; anderes bestes Kind in 48,6 Prozent [45,5; 51,6] der Wurzeln (R1-R5 0,525 / 0,512 / 0,532 / 0,469 /
+  0,404). Die Rangfolgen sind also weit von gleich; das widerspricht der ersten Haelfte der Lesart.
+- **M3** (Rest innerhalb der Wurzel, Pearson): Steine, die nach dem Zug in der Auslage bleiben, +0,424 [0,393;
+  0,452]; Kind mit dem Wurzelspieler weiter am Zug (Zwischenphasen wie Kuppelwahl) -0,277 [-0,310; -0,245];
+  Musterreihen, Startspielermarke, Strafleisten einzeln unter |0,17|; R^2 aller zwoelf Merkmale 0,224. Der globale
+  Rest (zwischen Wurzeln) haengt an keiner Spielgroesse (R^2 0,030 Kinder, 0,016 Wurzeln).
+- **Verdikt nach der Lesart:** der zweite Teil trifft zu: der zustandsabhaengige Rest ist gross genug, die Zugwahl
+  zu aendern, und an eine Spielgroesse gebunden. **Kandidat fuer den Mechanismus (HERLEITUNG, bis eine Arena ihn
+  traegt):** mit zwei Paessen bekommt jedes Kind, in dem der Gegner am Zug ist, die Bewertung "als waere ich am Zug";
+  dieser Bonus waechst mit den Steinen, die noch in der Auslage liegen. Zwei Paesse bevorzugen damit gegenueber
+  Einpass Zuege, die wenig nehmen und viel liegen lassen, und benachteiligen Zuege, die den Zug beim Ziehenden
+  lassen. Ob das ein echter Tempo-Wert ist, den der Einpass-Wert unterschaetzt, oder ein Fehler, der zufaellig hilft,
+  sagt Stufe 1 nicht.
+- **Folge fuer Stufe 2 (HERLEITUNG):** Arm Z-k entfaellt; eine Konstante je Runde (2 Prozent) oder je Wurzel
+  verschiebt alle Geschwister gleich. Tragend bleiben S (symmetrisch: zweite Sicht ohne Optimismus), Z-d (Kostenweg)
+  und E+ (gleiche Rechenzeit). Laeufe nur auf Wort des Nutzers.
