@@ -16,8 +16,12 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### LAEUFT
 
-- **Hauptmaschine GPU:** frei (g3-b04 fertig 12:01, siehe unten).
-- **Hauptmaschine CPU:** frei.
+- **Hauptmaschine GPU:** frei (Attention-Ablation fertig, siehe unten).
+- **Hauptmaschine CPU:** Bau der Sonde Zielqualitaet (g3-Plan par.12a) durch einen Agenten im Worktree
+  `single-pass-probe` (Engine-Einstieg, Wheel-Bau mit Anker-Pruefung, Kosten-Smoke 20 Stellungen); Hauptlauf erst
+  nach Pruefung.
+- **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) und
+  S2-Sims-Stufe beide Seeds (CPU, `tools/chains/entity_g3_s2_sims_stage_remote.md`, Wheel-Neubau drueben).
 - **Zweite Maschine:** g3-b06/b08 fertig, geholt (84 Dateien hashgleich) und geprueft: Paritaet in allen vier bestanden, Manifeste wie Rezept (52k chip1, b08 mu 0,3 + wd 1e-4); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
   (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und **g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`,
   GPU, baut den 52k-Chip-Cache; Transfer `data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; der
@@ -26,6 +30,10 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### FERTIG SEIT DER LETZTEN NEUFASSUNG (Belege in `PREREG_entity_g3_experiment_plan.md`)
 
+- **Attention-Ablation an g2-b87** (`PREREG_entity_g4_experiment_plan.md` par.6a, 2026-12-13): der Rumpf traegt,
+  vor allem die Policy (+0,19 nats gesamt, beide Seeds), der Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04, in
+  R5 +0,085); kein toter Rumpf. Diagnose ohne Verdikt. Val-Cache dafuer neu gebaut (`.cache_596c45d319c4.h5`;
+  der alte `.cache_eb9c542319c1.h5` passt seit NUM_ACTIONS 451 nicht mehr).
 - Plan T trainiert und geprueft (Paritaet bestanden, Faktoren und Cache-Schluessel im Manifest): **g3-b01 bis b05
   und b07**, je beide Seeds. b04 (52k, mu 0,3, kein Chip, kein wd) hier auf der GPU, fertig 2026-12-13 12:01, Kette
   6.988 / 6.925 s. b03/b05/b07 von der zweiten Maschine geholt, sha256-gleich.

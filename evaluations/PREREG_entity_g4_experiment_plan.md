@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation an g2-b87 registriert par.6a (Lauf 2026-12-13); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation par.6a: Rumpf traegt (vor allem Policy, +0,19 nats), Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -126,6 +126,33 @@ Training, kein Faktor; sie beantwortet par.8 Nr. 1 ("Beitrag des Attention-Rumpf
   models/alphazero_g2-b87s1.pth models/alphazero_g2-b87s2.pth --net-roles actor actor --net-seeds 1 2
   --out evaluations/artifacts/entity_branch_ablation_g2-b87.json`
 
+**ERGEBNIS 2026-12-13** (Artefakt `evaluations/artifacts/entity_branch_ablation_g2-b87.json`; Grundmenge Pruefhaelfte,
+n = 20.000 Zeilen je Netz, 4.000 je Runde; Einheit Policy nats je policy-gewichteter Zeile, Brier Quadratfehler je
+Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wanduhr fuer beide Netze, GPU; Kuerzung auf
+415 Aktionen: 0 Zielmasse, 0 legale Zell-IDs entfernt):
+
+| Arm | Seed | dPolicy gesamt | dBrier Hauptkopf gesamt | dBrier gelesener Wert gesamt | dBrier R5 |
+|---|---|---|---|---|---|
+| rumpf | s1 | +0,195 [+0,185; +0,206] | +0,0094 [+0,0068; +0,0117] | +0,0059 | +0,0029 (KI schliesst 0 knapp ein) |
+| rumpf | s2 | +0,194 [+0,184; +0,204] | +0,0078 [+0,0054; +0,0099] | +0,0058 | +0,0038 |
+| flach_zweig | s1 | +0,358 [+0,346; +0,369] | +0,0414 [+0,0348; +0,0475] | +0,0394 | +0,0866 |
+| flach_zweig | s2 | +0,355 [+0,343; +0,366] | +0,0398 [+0,0335; +0,0457] | +0,0378 | +0,0847 |
+| beide | s1 | +0,738 | +0,0370 | +0,0377 | +0,0856 |
+| beide | s2 | +0,726 | +0,0363 | +0,0379 | +0,0846 |
+
+- **Lesart nach der Registrierung: Zwischenfall zwischen (a) und (c), beschrieben, nicht eingeordnet.** Der Rumpf
+  traegt: KI ueber 0 auf Policy und Brier in beiden Seeds; er erreicht aber nicht die Groesse des Flach-Arms ((a)
+  verlangt "mindestens so gross"). (b) trifft nicht zu. Beide Seeds stimmen auf zwei Stellen ueberein.
+- **Verteilung:** der Rumpf traegt vor allem die POLICY (rund 55 Prozent des Flach-Arm-Schadens, bei 1,9 Prozent der
+  Parameter laut `PREREG_entity_capacity_probe.md` par.4), am staerksten in R1 (+0,29 nats); fuer den WERT ist er
+  klein (Brier rund ein Fuenftel des Flach-Arms; R5 nahe 0, R1 uneinheitlich: s1 +0,009, s2 +0,002). Der Wert, besonders spaet (R4/R5), haengt am
+  Flach-Zweig. Policy-Schaden "beide" (+0,73) liegt ueber der Summe der Einzelarme (+0,55): die Zweige ersetzen
+  einander teilweise.
+- **Folge fuer par.8 Nr. 1 (HERLEITUNG, kein Entscheid):** ein toter Rumpf ist ausgeschlossen; die Frage "mehr
+  Tiefe" gilt fuer die Policy eher dem Rumpf (hoher Beitrag je Parameter), fuer den Wert eher dem Flach-Zweig bzw.
+  der Fusion. Grenze: Mittelwert-Ablation ohne Nachtraining ueberschaetzt den Schaden gegenueber einem ohne den Zweig
+  trainierten Netz und sagt nichts ueber Spielstaerke (par.8 3f); der Val-Satz ist fuer b87 fremd (nur Differenzen).
+
 ## par.7 Offene Nutzer-Entscheide
 
 1. Faktorzahl von Plan T4: 4 Faktoren / 8 Laeufe (Vorschlag) oder 5 bis 8 Faktoren / 16 Laeufe.
@@ -145,7 +172,7 @@ SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
    ohne Training: `PREREG_entity_capacity_probe.md` par.1-3 (kein Hinweis auf ueberschuessige Breite, keine Rolle
    kommt mit halber Breite aus) -- das sagt, dass das Netz nicht zu gross ist, nicht, dass es gross genug ist. Offen
    seit par.4 dort: Beitrag des Attention-Rumpfs (1,9 Prozent der Parameter) gegen Flach-Zweig und Fusion; die
-   Ablation steht in par.6 hier. Zur TIEFE gibt es keine Messung.
+   Ablation steht in par.6a hier (ERGEBNIS 2026-12-13: Rumpf traegt, vor allem die Policy). Zur TIEFE gibt es keine Messung.
 2. **Lernt es genug?** Erste Lesung aus g3 Plan T (Teilmenge 26.000, 4 Epochen, Manifeste
    `models/manifest_train_g3-b01s1_p_*.json`, `..._g3-b03s1_p_*`, `..._g3-b03s2_p_*`): der Policy-Val-Verlust faellt
    bis Epoche 4 in allen drei Laeufen (b01s1 1,2643 -> 1,2411), der Value-Val-Verlust steigt ab Epoche 1 bzw. 2
