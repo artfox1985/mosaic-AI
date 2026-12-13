@@ -270,16 +270,19 @@ class DicePhaseValueMask(unittest.TestCase):
         HINTER dem Policy-Verlust und VOR `rw2`/den Wertverlusten, in beiden
         Durchgaengen; das Feld wird vor dem Lehrer-Verweis abgetrennt."""
         text = TRAIN.read_text(encoding="utf-8")
+        # Die Bausteine stehen seit dem Auslagern in train_losses.py, ihre Reihenfolge in den
+        # beiden Epochenschleifen von train.py.
+        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        self.assertIn("rw = _vw if rw is None else rw * _vw", losses)
+        self.assertLess(losses.index("value_w = batch[-1]"), losses.index("teacher_ref = batch[-1]"))
+        self.assertLess(losses.index("p_loss = (per_sample_ce * w).sum()"),
+                        losses.index("def fold_value_weight("))
         tr = text[text.index("def _train_one_epoch("):text.index("def _validate_one_epoch(")]
-        fold = "rw = _vw if rw is None else rw * _vw"
-        self.assertLess(tr.index("s_value_w = _batch[-1]"), tr.index("s_teacher_ref = _batch[-1]"))
-        self.assertLess(tr.index("p_loss = (per_sample_ce * w).sum()"), tr.index(fold))
-        self.assertLess(tr.index(fold), tr.index("rw2 = rw.view(-1, 1) if rw is not None else None"))
+        self.assertLess(tr.index("= policy_loss("), tr.index("fold_value_weight("))
+        self.assertLess(tr.index("fold_value_weight("), tr.index("row_weight_columns("))
         va = text[text.index("def _validate_one_epoch("):]
-        vfold = "v_rw = _v_vw if v_rw is None else v_rw * _v_vw"
-        self.assertLess(va.index("v_value_w = _v_batch[-1]"), va.index("v_teacher_ref = _v_batch[-1]"))
-        self.assertLess(va.index("v_p_loss = (v_per_sample_ce * v_w).sum()"), va.index(vfold))
-        self.assertLess(va.index(vfold), va.index("v_rw2 = v_rw.view(-1, 1)"))
+        self.assertLess(va.index("= policy_loss("), va.index("fold_value_weight("))
+        self.assertLess(va.index("fold_value_weight("), va.index("row_weight_columns("))
 
     def test_masked_value_loss_ignores_dice_phase_records(self):
         """Rechnerisch: mit Gewicht 0 traegt ein Record nichts zum Wertverlust bei

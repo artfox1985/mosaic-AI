@@ -430,8 +430,10 @@ class TowersSelfWeighting(_EpochRun, unittest.TestCase):
 
     def test_train_source(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")
-        # Bestandsweg (Wert-s vorhanden) unveraendert, Wert-s faellt nur bei Wertgewicht 0 weg.
-        self.assertIn("                loss = p_loss + _v_term + _lw.head_term(\"points\", points_loss)", text)
+        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        # Bestandsweg (Wert-s vorhanden) unveraendert, Wert-s faellt nur bei Wertgewicht 0 weg
+        # (die Summe steht seit dem Auslagern der Verlustbausteine in train_losses.py).
+        self.assertIn("            loss = p_loss + _v_term + _lw.head_term(\"points\", points_loss)", losses)
         self.assertIn('        if _lw_init["value"] == 0.0:\n            del _lw_init["value"]', text)
         self.assertIn("towers_phase=(towers_phase if entity_architecture == ENTITY_ARCHITECTURE_TOWERS "
                       "else None))", text)

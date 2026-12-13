@@ -434,19 +434,27 @@ class ValueSubsample(unittest.TestCase):
         self.assertAlmostEqual(frac0, float(w0.mean()), places=6)
 
     def test_policy_loss_does_not_see_the_mask(self):
-        """Die Maske wirkt nur im Margin-Zweig: `s_value_sub` kommt in train.py nur beim
+        """Die Maske wirkt nur im Margin-Zweig: `value_sub` kommt in train_losses.py nur beim
         Abtrennen und beim Margin-Gewicht `_rw_m` vor, nie im Policy-Gewicht `w` oder in
-        `rw` (Punkte, Gegnerpunkte)."""
+        `rw` (Punkte, Gegnerpunkte); train.py reicht sie nur durch."""
+        import re
         train = (REPO / "train.py").read_text(encoding="utf-8")
-        lines = [ln.strip() for ln in train.splitlines() if "s_value_sub" in ln]
+        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        lines = [ln.strip() for ln in losses.splitlines() if re.search(r"\bvalue_sub\b", ln) and "`" not in ln]
         allowed = {
-            "s_value_sub = None",
-            "s_value_sub = _batch[-1].to(device).float().view(-1)",
-            "if s_value_sub is not None:",
-            "_rw_m = s_value_sub if rw is None else rw * s_value_sub",
+            "value_sub = None",
+            "value_sub = batch[-1].to(device).float().view(-1)",
+            "if value_sub is not None:",
+            "_rw_m = value_sub if rw is None else rw * value_sub",
+            "return batch, value_w, teacher_ref, value_sub, margin_mix, margin_eff, margin_now",
+            "wdl_outcome, rw, rw2, denom, margin_eff, margin_now, margin_mix, value_sub,",
         }
         self.assertEqual(set(lines), allowed)
+        self.assertNotIn("rw = rw * value_sub", losses)
         self.assertNotIn("rw = rw * s_value_sub", train)
+        for ln in train.splitlines():
+            if "s_value_sub" in ln:
+                self.assertNotIn("rw", ln.replace("s_value_sub", ""), ln)
 
     # -- g2-b31: Stichprobe auf Partie-Ebene (`value_subsample_mask_by_game`) ------------
     def test_by_game_each_game_exactly_8_over_period_times_in_8_epochs(self):
@@ -634,10 +642,12 @@ class LossWeighting(unittest.TestCase):
 
     def test_fixed_source_is_unchanged_expression(self):
         train = (REPO / "train.py").read_text(encoding="utf-8")
-        self.assertIn("        if _lw is None:\n"
-                      "            loss = (p_loss + loss_setup.value_weight * v_loss\n"
-                      "                    + loss_setup.points_weight * points_loss\n"
-                      "                    + loss_setup.points_weight * opp_loss)", train)
+        # Die Summe steht in train_losses.compose_loss (Ausdruck unveraendert, nur eingerueckt).
+        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        self.assertIn("    if _lw is None:\n"
+                      "        loss = (p_loss + loss_setup.value_weight * v_loss\n"
+                      "                + loss_setup.points_weight * points_loss\n"
+                      "                + loss_setup.points_weight * opp_loss)", losses)
         # g2-b35: der Optimierer bekommt `_opt_params`; ausserhalb von Tuerme-Phase 2 sind das
         # unveraendert alle Parameter des Netzes.
         self.assertIn("else list(model.parameters()))", train)
@@ -932,8 +942,9 @@ class RoleWeightsTraining(unittest.TestCase):
                         text.index("_sys_mem = _system_mem_info_gb()"))
         self.assertIn("        role_weights=role_weights,\n    )", text)
         self.assertIn("policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight", text)
-        self.assertIn("            if loss_setup.role_weights is not None:\n"
-                      "                loss = role_weighted_loss(", text)
+        losses = (REPO / "engine" / "py" / "train_losses.py").read_text(encoding="utf-8")
+        self.assertIn("        if loss_setup.role_weights is not None:\n"
+                      "            loss = role_weighted_loss(", losses)
 
 
 def _margin_net(target="rest", leaf="p", k_min=-3, k_max=3):
