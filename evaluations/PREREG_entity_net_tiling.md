@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2 Schritt 1 gebaut (Sims-Stufe, t70-t73, par.4i-e), S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2 Schritt 1 gebaut (Sims-Stufe auf g2, t70-t73, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S2-Lauf, S3, S4, SR5 (jetzt gefuehrte Suche, par.4i-c), ST in g3 (par.4i-e). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -509,3 +509,22 @@ Rundenpunkten.
 Die Orakel-Metriken (Policy-Metriken gegen ein Orakel aus tiefer Suche auf korrigierten Stellungen, im Tiling von
 Runde 5 mit terminalen Blaettern) sind nicht gebaut. Sie waren fuer die Zeit NACH dem Netz-Tiling vorgesehen; Wortlaut
 und Bauform stehen in `PREREG_entity_measurement_methods.md` par.4h. Wiedervorlage, sobald S1 steht.
+
+## par.4i-f S1 und S2 auf einem g3-Netz: g3-b13 (registriert 2026-12-13, VOR Bau und Lauf)
+
+Nutzer 2026-12-13, auf die Frage, warum S2 auf g2-b16 laeuft: *"ich dachte das soll mit dem g3 netz laufen?"*, dann
+*"ja aufsetzen, sim stufe übernehmen wir dann von g2"*. Hintergrund: S2 braucht eine trainierte Zell-Policy (Ausgaenge
+415-450); die g3-Netze aus Plan T haben keine (Spec ohne `tiling_policy`, Manifest ohne Tiling-Argumente; die
+Zellzeilen stammen aus der Verbreiterung beim Warmstart). "S2 in g3" (Nutzer 2026-12-11) war bisher als Zeitraum
+gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
+
+- **Kennung g3-b13sN (N = 1, 2):** Tiling-Schritt wie g2-b16 (par.4i-b ff., Bericht
+  `tools/chains/entity_g2_b16_report.md`), aber Warmstart von **g3-b01sN** (E7 von `PREREG_entity_g3_experiment_plan.md`
+  par.10.7: Basis der Such-Aeste) und Tiling-Ziele aus dem g3-Korpus (Teilmenge 26.000, falls die Records die noetigen
+  Felder tragen; der Bau prueft und belegt das, sonst Halt und Nutzer-Frage). Epochen, Blockform, Lehrer und
+  Auswahlregel wie bei g2-b16, sinngemaess auf g3 uebertragen; Abweichungen nennt der Bau vor dem Lauf.
+- **Abnahme S1 offline** wie g2-b16: Treffer gegen S0 auf dem Hold-out (Bezug g2-b16: 0,817 / 0,819), Einfrier-Pruefung,
+  Paritaet, Gleichheit mit g3-b01 unter S0.
+- **S2 auf g3-b13:** die Sims-Stufe der Minisuche wird NICHT neu gemessen, sondern aus dem g2-Lauf uebernommen (t70-t73,
+  par.4i-e; kleinste bestehende Stufe). Danach S2 gegen S0 nach par.4i-a auf g3-b13sN, Kennungen und Tags beim Bau.
+- **Lauf** (Cache-Bau, Training, Arenen) nur auf Wort des Nutzers; die Hauptmaschine ist vorerst anderweitig belegt.
