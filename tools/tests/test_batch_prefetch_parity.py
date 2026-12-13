@@ -207,7 +207,7 @@ class BatchPrefetchParity(unittest.TestCase):
     def test_train_skips_unpacking_only_behind_the_switch(self):
         """train.py entpackt im Rumpf genau dann NICHT, wenn der Prefetch-Thread es getan hat."""
         text = (_ROOT / "train.py").read_text(encoding="utf-8")
-        tr = text[text.index("def _train_one_epoch("):text.index("def _model_inputs_from_batch(")]
+        tr = text[text.index("def _train_one_epoch("):text.index("def _validate_one_epoch(")]
         self.assertIn("if dataset.bitpacked and not _pre_unpacked:\n                planes = unpack_planes_batch(planes)", tr)
         self.assertIn("if dataset.bitpacked and not _pre_unpacked:\n            masks = unpack_masks_batch(masks)", tr)
         self.assertEqual(tr.count("_pre_unpacked = bool(dataset.bitpacked) and encoder == \"2d\""), 1)

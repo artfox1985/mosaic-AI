@@ -89,7 +89,7 @@ def _config_error(**kw):
     import train
     base = dict(entity_architecture="towers", towers_phase=2, model_encoder="entity",
                 load_version="g2-b35s1_p1_ep7", opp_points_head=False, moon_head=False,
-                policy_weight=0.0, value_weight=0.2, points_weight=0.0, weight_average="none")
+                policy_weight=0.0, value_weight=0.2, points_weight=0.0)
     base.update(kw)
     return train.towers_config_error(**base)
 
@@ -326,10 +326,8 @@ class _EpochRun:
     def _setup(self, role=None, loss_weights=None, points_weight=0.5):
         import train
         return train.LossSetup(
-            destretch_a=0.0051, destretch_b=1.9269, wdl_bootstrap_destretch=False,
-            wdl_hard_only=False, wdl_label_smooth=0.0, ranking_loss_weight=0.0,
             exclude_round5=False, value_weight=0.0, points_weight=points_weight,
-            moon_loss_weight=1.0, surprise_alpha=0.0, surprise_confidence_min=0.0,
+            moon_loss_weight=1.0,
             mse_loss=torch.nn.MSELoss(), margin_dist=(self.K_MIN, self.K_MAX, True),
             loss_weights=loss_weights, role_weights=role)
 
@@ -378,19 +376,19 @@ class TowersSelfWeighting(_EpochRun, unittest.TestCase):
     def test_role_weights_error_frees_only_towers_phase1(self):
         import train
         # Bestand ohne towers_phase: Wertgewicht 0 unter Kendall bleibt gesperrt.
-        self.assertIsNotNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "uncertainty_heads", 0.0))
-        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "uncertainty_heads", 0.0,
+        self.assertIsNotNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "uncertainty_heads"))
+        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "uncertainty_heads",
                                                    towers_phase=1))
-        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, False, "uncertainty_heads", 0.0,
+        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, False, "uncertainty_heads",
                                                    towers_phase=1))
-        for args, kw in (((1.0, 0.0, 0.5, None, True, "uncertainty_heads", 0.0), dict(towers_phase=2)),
-                         ((1.0, 0.0, 0.5, None, True, "uncertainty_heads_rounds", 0.0), dict(towers_phase=1)),
-                         ((1.0, 0.0, 0.5, 0.5, True, "uncertainty_heads", 0.0), dict(towers_phase=1)),
-                         ((1.0, 0.0, 0.0, None, True, "uncertainty_heads", 0.0), dict(towers_phase=1)),
-                         ((0.0, 0.2, 0.0, None, True, "uncertainty_heads", 0.0), dict(towers_phase=2))):
+        for args, kw in (((1.0, 0.0, 0.5, None, True, "uncertainty_heads"), dict(towers_phase=2)),
+                         ((1.0, 0.0, 0.5, None, True, "uncertainty_heads_rounds"), dict(towers_phase=1)),
+                         ((1.0, 0.0, 0.5, 0.5, True, "uncertainty_heads"), dict(towers_phase=1)),
+                         ((1.0, 0.0, 0.0, None, True, "uncertainty_heads"), dict(towers_phase=1)),
+                         ((0.0, 0.2, 0.0, None, True, "uncertainty_heads"), dict(towers_phase=2))):
             self.assertIsNotNone(train.role_weights_error(*args, **kw), (args, kw))
         # fixed bleibt unberuehrt.
-        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "fixed", 0.0, towers_phase=1))
+        self.assertIsNone(train.role_weights_error(1.0, 0.0, 0.5, None, True, "fixed", towers_phase=1))
 
     def _lw(self, opp):
         from loss_weighting import UncertaintyLossWeights
@@ -433,8 +431,7 @@ class TowersSelfWeighting(_EpochRun, unittest.TestCase):
     def test_train_source(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")
         # Bestandsweg (Wert-s vorhanden) unveraendert, Wert-s faellt nur bei Wertgewicht 0 weg.
-        self.assertIn("                loss = (p_loss + _v_term + _lw.head_term(\"points\", points_loss)\n"
-                      "                        + loss_setup.ranking_loss_weight * ranking_loss)", text)
+        self.assertIn("                loss = p_loss + _v_term + _lw.head_term(\"points\", points_loss)", text)
         self.assertIn('        if _lw_init["value"] == 0.0:\n            del _lw_init["value"]', text)
         self.assertIn("towers_phase=(towers_phase if entity_architecture == ENTITY_ARCHITECTURE_TOWERS "
                       "else None))", text)

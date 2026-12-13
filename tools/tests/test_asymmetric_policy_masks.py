@@ -268,16 +268,16 @@ class DicePhaseValueMask(unittest.TestCase):
     def test_train_folds_the_weight_into_the_value_path_after_the_policy_weight(self):
         """Die Maske wirkt NUR auf Wert-artige Verluste: das Falten in `rw` steht
         HINTER dem Policy-Verlust und VOR `rw2`/den Wertverlusten, in beiden
-        Durchgaengen; das Feld wird vor der Endmarge abgetrennt."""
+        Durchgaengen; das Feld wird vor dem Lehrer-Verweis abgetrennt."""
         text = TRAIN.read_text(encoding="utf-8")
         tr = text[text.index("def _train_one_epoch("):text.index("def _validate_one_epoch(")]
         fold = "rw = _vw if rw is None else rw * _vw"
-        self.assertLess(tr.index("s_value_w = _batch[-1]"), tr.index("s_final_margin = _batch[-1]"))
+        self.assertLess(tr.index("s_value_w = _batch[-1]"), tr.index("s_teacher_ref = _batch[-1]"))
         self.assertLess(tr.index("p_loss = (per_sample_ce * w).sum()"), tr.index(fold))
         self.assertLess(tr.index(fold), tr.index("rw2 = rw.view(-1, 1) if rw is not None else None"))
         va = text[text.index("def _validate_one_epoch("):]
         vfold = "v_rw = _v_vw if v_rw is None else v_rw * _v_vw"
-        self.assertLess(va.index("v_value_w = _v_batch[-1]"), va.index("v_final_margin = _v_batch[-1]"))
+        self.assertLess(va.index("v_value_w = _v_batch[-1]"), va.index("v_teacher_ref = _v_batch[-1]"))
         self.assertLess(va.index("v_p_loss = (v_per_sample_ce * v_w).sum()"), va.index(vfold))
         self.assertLess(va.index(vfold), va.index("v_rw2 = v_rw.view(-1, 1)"))
 

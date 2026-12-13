@@ -105,8 +105,6 @@ NOT_IN_KEY = {
     "MOSAIC_OPPONENT_SIMS": "Erzeugungsknopf (par.7c); Sims der Gegner-Netz-Seite, aendert die Zuege, "
                             "nicht die Kodierung",
     "moon_loss_weight": "GEWICHT im Loss, kein Datenfeld -- b05 laeuft bewusst auf b03s Monolith",
-    "margin_threshold_weight": "GEWICHT des E2-Terms im Loss, kein Datenfeld (das Feld haengt am "
-                               "Cache-Knopf _final_margin_key)",
 }
 
 
