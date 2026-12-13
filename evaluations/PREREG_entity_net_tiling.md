@@ -528,3 +528,8 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
 - **S2 auf g3-b13:** die Sims-Stufe der Minisuche wird NICHT neu gemessen, sondern aus dem g2-Lauf uebernommen (t70-t73,
   par.4i-e; kleinste bestehende Stufe). Danach S2 gegen S0 nach par.4i-a auf g3-b13sN, Kennungen und Tags beim Bau.
 - **Lauf** (Cache-Bau, Training, Arenen) nur auf Wort des Nutzers; die Hauptmaschine ist vorerst anderweitig belegt.
+- **ENTSCHIEDEN 2026-12-13 (Nutzer, Auswahl auf Rueckfrage):** Hold-out = 10 Prozent der Trainingsdateien wie bei
+  g2-b16 (Default der Kette, vergleichbar mit 0,817 / 0,819), nicht der g3-Val-Satz. Ort = zweite Maschine, NACH der
+  Sims-Stufe t70-t73 und den Pass-Armen t50-t55 (g3 par.12b): Training beider Seeds und die Gleichheits-Pruefung
+  g3-b01 gegen g3-b13 unter S0 (exklusiv, `tools/probes/value_tower_move_divergence.py`). Start erst auf Wort des
+  Nutzers; der Auftrag fuer die zweite Maschine wird dann geschrieben.
