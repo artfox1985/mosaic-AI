@@ -18,7 +18,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ist wieder frei, fahre fort"*). Native Paritaet beider Seeds bestanden (`entity_native_margin_parity_g3-b02sN.json`),
 Manifeste: wd 1e-4, Liste `window_entity_g3_52k.txt`, Cache `.cache_g3_52k_chip0.h5`, 4 Epochen, kein mu, kein Chip.
 GPU frei; die 52k-Zellen b04, b06, b08 starten erst auf Nutzer-Wort.
-Daneben auf der CPU **Plan S Seed 1** seit 00:11 (Nutzer: *"Ja, Plan S starten"*;
+Daneben auf der CPU **Plan S Seed 1** FERTIG 2026-12-13 07:08 (alle sieben Arenen mit Runden-, Spalten- und Plattenpunkt-Artefakten; Auswertung nach par.6 erst mit Seed 2), gestartet 00:11 (Nutzer: *"Ja, Plan S starten"*;
 `tools/chains/entity_g3_plan_s.ps1 -Seed 1`, Status `logs/g3_plan_s_s1.status`, sieben Arenen S2-S8 = Specs
 g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Arena-Seed 20261341, 200 Paare fest; Laufzeiten GEBREMST durch
 das Training). Faktor A ueber `alphazero_g2-b87sN_leafp.onnx` (2026-12-13 exportiert, nativ `blatt=P` im Log); Specs
