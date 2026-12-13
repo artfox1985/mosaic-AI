@@ -170,6 +170,10 @@ fortgeschrieben statt sie zu brechen.
 `server.py`, `engine/py/corpus_dataset.py`, `engine/src/net_mcts.rs`,
 `engine/src/self_play.rs`. Ein Trainings-, Such- oder Korpus-Arm legt seine
 Logik NICHT als Zweig in deren Funktionen, sondern in einen eigenen Baustein.
+Das ist Hausverstand, und es gilt erst recht fuer VERSUCHSARME: solange
+niemand weiss, ob ein Arm uebernommen wird, ist er Gast in der
+Ausfuehrungsdatei, nicht Bestand. Erst ein Arm, den eine Prereg in die Linie
+uebernimmt, darf (muss aber nicht) in den Hauptpfad wandern.
 
 - **Baustein statt Zweig:** Verlust, Gewichtung, Ziel, Suchvariante kommen in
   ein eigenes Modul (`engine/py/<arm>.py`, in Rust ein eigenes Modul). Die
