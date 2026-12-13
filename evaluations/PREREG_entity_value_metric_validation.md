@@ -340,8 +340,28 @@ ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* 
   `tools/probes/towers_value_swap_check.py` je Seed an vier Paaren (p2row ep1/ep8, p2row ep1/b38 ep2, b38 ep1/ep8,
   b38 ep1/p2row ep1): jeweils 58 Tensoren ausserhalb S3 gleich, 13 in S3 verschieden, OK. Die Dumps werden mit
   `checkpoint_val_eval.py --dump-predictions` neu erzeugt (Lauf nur auf Wort des Nutzers).
-- **Naechster Schritt:** Werkzeug `tools/probes/value_decision_skew.py` bauen (vorher die zwei UNGEPRUEFTEN Punkte
-  der Zeilenzuordnung klaeren), Dumps erzeugen, an den Paaren pruefen.
+- **GEBAUT 2026-12-13** (Nutzer: *"bau K9 und erzeug die Dumps"*): Werkzeug `tools/probes/value_decision_skew.py`,
+  Tests `tools/tests/test_value_decision_skew.py` (9, gruen; darunter: Summen-Weg gleich direkter Regression auf den
+  gezogenen Zeilen). Festlegungen beim Bau, die die Definition oben nicht ausdrueckt:
+  - Merkmale aus dem Record: Strafleiste `len(floor)`, Musterreihen `len(tiles)` der Reihen 1-3 bzw. 4-6
+    (`phantom_count` nicht mitgezaehlt), Spalten aus `score_geo.col_fill` (voll = 6, Zaehlweise wie
+    `arena_column_probe.py:121`), Punktestand `score`; Sicht ist `record["player"]`.
+  - Die Regel-1-Groesse "beta_Strafleiste in Seed 1" ist wie S das Mittel ueber R2-R5.
+  - Bootstrap: X'X, X'r und Merkmalsmomente je Datei summiert; alle Staende und Paare teilen dieselben 1000
+    Ziehungen (gepaart, auch zwischen den Seeds, die denselben Val-Satz lesen).
+- **Zeilenzuordnung GEPRUEFT:** an `alphazero_g2-b35s1_p2row_ep1.npz` (302.995 Zeilen, 150 Dateien) stimmen an drei
+  Dateien (Index 0, 77, 149) Zeilenzahl, Runde und Ausgang je Zeile mit den Records ueberein (0 Abweichungen); das
+  Werkzeug prueft alle 150 Dateien und bricht bei einer Abweichung ab. `mask_vw` ist in allen Zeilen 1, `outcome`
+  nur 0 oder 1 (keine Remis-Zeilen in diesem Satz).
+- **Dumps:** `checkpoint_val_eval.py --dump-predictions data/value_skew_dumps`, je Familie und Seed ein Aufruf
+  (Artefakte `evaluations/artifacts/value_skew_eval_g2-b35sN_p2row.json`, `_g2-b38sN.json`).
+  Erzeugt 2026-12-13, 10 Dumps in 843 s Wanduhr fuer die vier Aufrufe (cuda; Maschine bei Start frei, Nebenlast
+  danach nicht beobachtet, als exklusiv nicht belegt). Gegenprobe gegen par.3 (Brier-Abstand B minus A je Runde aus
+  den Dumps, Grundmenge 302.995 Wert-Zeilen): W1 und W3 beide Seeds auf vier Stellen gleich; W4 Seed 1
+  +0,0017 / +0,0031 / +0,0013 / +0,0014 / +0,0009 gegen par.3 +0,0017 / +0,0032 / +0,0013 / +0,0014 / +0,0008
+  (Abweichung 0,0001 in zwei Runden, Rundung vermutet, nicht geprueft); W4 Seed 2 (in par.3 nicht gelesen)
+  +0,0009 / +0,0029 / +0,0014 / +0,0022 / +0,0015. Die zurueckgeholten Staende sind damit die gemessenen.
+- **Naechster Schritt:** Auswertung `value_decision_skew.py` an den Paaren (Lauf nur auf Wort des Nutzers).
 
 ## par.6c K8c Tessa-Regret der Suchentscheidung (registriert 2026-12-13, VOR dem ersten Wert)
 
