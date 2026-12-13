@@ -12,40 +12,70 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ---
 
-## 1. WAS GERADE LAEUFT
+## 1. WAS GERADE LAEUFT (Uebergabe 2026-12-13 08:25, Anlass: Kontext der Sitzung voll, `/mosaic-handover`)
 
-**Hauptmaschine: Plan T Phase 4, g3-b02 FERTIG 2026-12-13 06:53** (s1 und s2; Nutzer nach der Pause: *"maschine
-ist wieder frei, fahre fort"*). Native Paritaet beider Seeds bestanden (`entity_native_margin_parity_g3-b02sN.json`),
-Manifeste: wd 1e-4, Liste `window_entity_g3_52k.txt`, Cache `.cache_g3_52k_chip0.h5`, 4 Epochen, kein mu, kein Chip.
-GPU frei; die 52k-Zellen b04, b06, b08 starten erst auf Nutzer-Wort.
-Daneben auf der CPU **Plan S Seed 1** FERTIG 2026-12-13 07:08 (alle sieben Arenen mit Runden-, Spalten- und Plattenpunkt-Artefakten; Auswertung nach par.6 erst mit Seed 2), gestartet 00:11 (Nutzer: *"Ja, Plan S starten"*;
-`tools/chains/entity_g3_plan_s.ps1 -Seed 1`, Status `logs/g3_plan_s_s1.status`, sieben Arenen S2-S8 = Specs
-g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Arena-Seed 20261341, 200 Paare fest; Laufzeiten GEBREMST durch
-das Training). Faktor A ueber `alphazero_g2-b87sN_leafp.onnx` (2026-12-13 exportiert, nativ `blatt=P` im Log); Specs
-fuer Seed 2 (g2-b94s2 bis g2-b100s2, Tags t27-t33, Seed 20261342) liegen. Tree-Reuse-Smoke GRUEN (5 Paare,
-`smoke_plan_s_reuse_g2-b97s1_s20261341.json`): `[tree_reuse]` in 10/10 Partien nur auf der Reuse-Seite, Treffer
-451 von 695 Suchen; die Fehltreffer-Zaehler (`PREREG_tree_reuse.md` par.5.6) sind nicht gebaut.
-Endlisten 52k geschrieben 2026-12-13 (5.200 / 5.100 ohne Val; die 26k- und Val-Listen dabei ab Zeile 2 unveraendert,
-nur die Kopfzeile ohne "--subset-only"); alle 5.100 Bloecke lagen schon. g3-Erzeugung fertig 2026-12-12 22:35
-(s1-excursion mit Ueberschuss g7002, bleibt aus beiden Fenstern). Plan T **g3-b01** fertig, beide Seeds (Kette
-9.805 s / 6.953 s, Paritaet bestanden).
+### LAEUFT
 
-**Phase 0 erledigt (2026-12-11):** Rezept um g1-b58 und Tessa ergaenzt, Pflicht-Felder an Probe-Chunks gezaehlt;
-Sonde g1-b58 gegen den Erzeuger ENTFAELLT (Gegner-Netz bekommt die Spec des Laufs, `PREREG_entity_g3_window.md`
-par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Information, Divergenz (b) par.13.4).
+- **Hauptmaschine GPU: Plan T Zelle g3-b04** (52k, Faktor C mu 0,3, kein Chip, kein wd), Terminal-Tab des Nutzers,
+  Befehl `pwsh -NoProfile -File tools/chains/entity_g3_plan_t.ps1 -Cell b04 -Seed 1 -NoMerge && ... -Seed 2 -NoMerge`,
+  gestartet 08:09 (Nutzer: *"Ja, b04 starten"*). Status `logs/g3_plan_t_g3-b04s{1,2}.status` (Phasen rumpf, a1,
+  stufe1, stufe2, paritaet, `fertig ... wanduhr_s`, bei Fehler `FEHLER`). Stand 08:22: s1 im Rumpf, s2 ohne
+  Statusdatei. Erwartetes Ende (HERLEITUNG aus g3-b02 neben Plan S: 13.959 s / 10.609 s; jetzt ohne CPU-Nebenlast
+  eher kuerzer): s1 gegen 11:00, s2 gegen 14:00. Liest `data/.cache_g3_52k_chip0.h5`, die 52k-Listen und die Val-Liste.
+- **Hauptmaschine CPU:** frei.
+- **Zweite Maschine:** nichts gestartet bekannt. Bereit, je auf Wort des Nutzers: **Plan S Seed 2**
+  (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und **g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`,
+  GPU, baut den 52k-Chip-Cache; Transfer `data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; der
+  Blockbau laeuft nicht neben Plan S). Der Nutzer kopiert hin und startet drueben; die Hauptmaschine holt Ergebnisse
+  aus der Freigabe der zweiten Maschine (nur lesen, robocopy, danach sha256 je Datei gegen die Quelle).
 
-**Zweite Maschine:** s2-Haelfte und `tessa-excursion` fertig, auf der Hauptmaschine gegen die Hashlisten geprueft
-(2.000 und 400 Dateien, alle gleich). Plan T **g3-b03** (beide Seeds, `tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben
-Maschine, Plan Phase 3) FERTIG 2026-12-12 21:07, nach `models/` und `evaluations/artifacts/` geholt, 45 Dateien
-gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E und Cache-Schluessel im Manifest.
-**g3-b05** und **g3-b07** FERTIG (beide Seeds; 2026-12-13 geholt, mit den Tor-Arenen 100 Dateien sha256-gleich),
-Paritaet aller vier bestanden, Manifeste: 26k, Cache `.cache_g3_26k_chip1.h5`, Chip 1, b05 wd 1e-4, b07 mu 0,3.
-Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger** FERTIG: alle vier per SPRT H1 fuer g3-b01
-(`PREREG_entity_g3_experiment_plan.md` par.11: Tor BESTANDEN; nur die Quoten am Stopp sind als Schaetzer verzerrt).
-Offen drueben, je auf Wort des Nutzers: **Plan S Seed 2** (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und
-**g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`, GPU, baut den 52k-Chip-Cache; Transfer
-`data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; Blockbau nicht neben Plan S).
-**Hauptmaschine GPU: g3-b04** (52k, Faktor C) laeuft seit 2026-12-13 08:09, s1 dann s2 mit `-NoMerge`, Nutzer: *"Ja, b04 starten"*.
+### FERTIG SEIT DER LETZTEN NEUFASSUNG (Belege in `PREREG_entity_g3_experiment_plan.md`)
+
+- Plan T trainiert und geprueft (Paritaet bestanden, Faktoren und Cache-Schluessel im Manifest): **g3-b01, b02, b03,
+  b05, b07**, je beide Seeds. b03/b05/b07 von der zweiten Maschine geholt, sha256-gleich.
+- **Plan S Seed 1** (S2-S8, Specs g2-b94s1 bis g2-b100s1 gegen g2-b90s1, Tags t20-t26, Seed 20261341, je 200 Paare
+  fest) FERTIG 07:08, Artefakte `evaluations/artifacts/plan_s_t2{0..6}_*` (Arena, rounds, columns, plate_points).
+  Rohblick: nur S5 (g2-b97s1, eu/Zweipass/Reuse/neues Profil) vor der Referenz, 210/400, Margin +1,16. KEINE
+  Auswertung vor Seed 2 (par.6). Tree-Reuse-Smoke GRUEN (Treffer 451 von 695 Suchen; Fehltreffer-Zaehler von
+  `PREREG_tree_reuse.md` par.5.6 nicht gebaut).
+- **Tor-Arenen g3-b01 gegen Tessa und gegen den Erzeuger** (zweite Maschine, SPRT-Fruehstopp): **alle vier BESTANDEN**
+  (par.11). Nutzer: *"sie taugen als tor"*; verzerrt sind nur die Quoten am Stopp als Staerkeschaetzer. Das ist KEIN
+  Promotions-Beschluss; eine Promotion laeuft ueber `/mosaic-champion-promotion` und den Nutzer.
+- 52k-Endlisten geschrieben (5.200 / 5.100 ohne Val); g3-Erzeugung fertig 2026-12-12 22:35.
+
+### ERSTE AUFGABE DER NEUEN SITZUNG
+
+1. **Waechter auf g3-b04** neu aufsetzen (Bash im Hintergrund, Deckel 6.600 s, bei Deckel neu aufsetzen): Ende,
+   wenn `logs/g3_plan_t_g3-b04s2.status` mit `fertig` beginnt oder eine der beiden Dateien `FEHLER` traegt. Je Seed
+   nach `fertig` pruefen: `evaluations/artifacts/entity_native_margin_parity_g3-b04sN.json` `bestanden` true;
+   Manifest `models/manifest_train_g3-b04sN_p_*.json`: `cli_args.margin_form_search_mu` 0.3, `weight_decay` None,
+   `file_list` `data/window_entity_g3_52k.txt`, `cache_file` `data/.cache_g3_52k_chip0.h5`, `epochs` 4, kein
+   `MOSAIC_CHIP_MEMORY_FEATURES`. Laufzeit aus `laufzeit` nach `docs/measured_runtimes.md` (exklusiv auf der GPU,
+   CPU frei). STATUS nachziehen, committen.
+2. **Ergebnisse der zweiten Maschine holen**, sobald der Nutzer sie meldet (Plan S Seed 2: Tags t27-t33, Artefakte
+   `plan_s_t2{7..9}_*`, `plan_s_t3{0..3}_*`, Smoke `smoke_plan_s_reuse_g2-b97s2_*`; b06/b08: Muster wie b05/b07,
+   Manifeste, Paritaet, `round_block_posttrain_*`, Modelle inkl. `_leafeu.onnx`). Kopieren mit robocopy (`/XC /XN
+   /XO`), danach sha256 je Datei gegen die Freigabe, 0 Abweichungen.
+3. **Plan S auswerten**, sobald Seed 2 da ist: nach `PREREG_entity_g3_experiment_plan.md` par.5 und par.6 (Faktor A
+   Siegquote, B/C/D Margin; z >= 2 TRAEGT, z <= -2 VERLIERT; Block-Ebene; HALT H1 mit Rueckfrage, falls B verliert),
+   dazu die sechs Standard-Kennzahlen aus den rounds/columns/plate_points-Artefakten. Registrieren mit Zeile-1-Kopf,
+   `python tools/generate_prereg_index.py`, Rueckwaerts-Pruefung.
+4. Danach erst, auf Nutzer-Wort: Plan-T-Arenen (nach Plan S, Fahrplan par.10).
+
+### FREIGABEN UND VERBOTE (woertlich bzw. Regel)
+
+- *"gestartet wird erst auf mein wort"*: jeder neue Lauf (auch b06/b08, Plan S Seed 2, Plan-T-Arenen) nur auf Wort.
+- Zweite Maschine: der Nutzer startet dort; die Freigabe dort wird nur gelesen (Nutzer: *"du kopierst"*). Keine
+  Rechner- oder Nutzernamen ins Repo.
+- Kein Push; Push-Stand nirgends erwaehnen. Nie loeschen ohne pfadgenaue Freigabe.
+- GPU plus EIN CPU-Lauf parallel erlaubt; Laufzeiten unter Nebenlast GEBREMST markieren.
+- Lange Laeufe im Terminal-Tab, ohne Pipe, mit Waechter.
+
+### OFFENE NUTZER-ENTSCHEIDE
+
+- Start Plan S Seed 2 und g3-b06/b08 auf der zweiten Maschine (Anweisungen liegen).
+- Was aus dem bestandenen Tor von g3-b01 folgt (Promotion oder Weiterlaufen des Plans), offen beim Nutzer.
+- Naechste freie Kennungen: g3-b12, g2-b101, Arena-Tag t34.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
