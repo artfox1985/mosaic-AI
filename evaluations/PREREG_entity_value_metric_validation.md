@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, teurer als die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende nur im restic-Repo (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, etwa so teuer wie die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende zurueckgeholt (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -274,7 +274,13 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
     Fehler, Wanduhr 2.145 s, CPU 7.059 s (Artefakt `value_move_outcome_w1_s1_smoke.json`, Block `laufzeit`).
     Je Stellung (8 Ausspiele, ein Prozess, `engine_threads` 1) rund 1.050 s Wanduhr, gebremst. Kosten des Volllaufs
     (HERLEITUNG, nicht gemessen): 359 Stellungen / 7 Prozesse x 1.050 s = rund 15 h; die Stichprobe ist nur R1,
-    spaetere Runden haben kuerzere Restpartien. Die Zahlen d sind bei n = 5 ohne Aussage.
+    spaetere Runden haben kuerzere Restpartien. Die Zahlen d sind bei n = 5 ohne Aussage. UEBERHOLT durch die
+    ungebremste Einzelmessung 2026-12-13 (Nutzer: *"miss es trotzdem einmal ungebremst"*, *"nur eine partie"*;
+    Maschine frei, keine python-, cargo-, restic-Prozesse, GPU 0 %): EIN Ausspiel ab der ersten R1-Stellung des
+    Rauchtests, Arm a, ein Prozess, `engine_threads` 1, nativ: **19,36 s Wanduhr, 19,06 s CPU** (n = 1). Die rund
+    130 s je Ausspiel im Rauchtest waren also Bremsung (Training daneben) und/oder 7 Prozesse auf 12 logischen
+    Kernen; beides ist nicht getrennt gemessen. Der Volllauf waere bei rund 19 CPU-s je Ausspiel rund 55.000 CPU-s
+    (2.872 Ausspiele, HERLEITUNG, Skalierung ueber Prozesse nicht gemessen).
   - **Lauf** nur auf Wort des Nutzers.
 
 ## par.6b K9 Entscheidungs-Schieflage (registriert 2026-12-13, VOR Bau und Lauf)
@@ -283,8 +289,11 @@ Nutzer 2026-12-13 zu K8b: *"wie genau kannst du eine kennzahl entwickeln die lae
 ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* und *"ja, registrier K9"*.
 
 - **K8b ist damit erledigt, ohne Lauf:** eine Arena-Partie kostet rund 17 s (W4, par.8.4) und traegt die Wirkung aller
-  Entscheide einer Partie; ein K8b-Ausspiel kostete im Rauchtest rund 130 s fuer EINEN Entscheid (par.6, GEBREMST).
-  Jede Kennzahl, die je Entscheid einen neuen Ausgang erzeugt, ist grundsaetzlich teurer als die Arena. K9 erzeugt
+  Entscheide einer Partie; ein K8b-Ausspiel kostet ungebremst rund 19 CPU-s fuer EINEN Entscheid (par.6, n = 1;
+  der gebremste Rauchtest hatte rund 130 s gezeigt, die erste Fassung dieses Absatzes stuetzte sich darauf). Der
+  K8b-Volllauf (rund 55.000 CPU-s) kostet damit etwa so viel wie eine Wert-Tausch-Arena mit zwei Seeds (W4:
+  30.983 CPU-s je Seed, par.8.4), ist also kein billiger Vorabtest. Eine Kennzahl, die je Entscheid einen neuen
+  Ausgang erzeugt, landet in der Groessenordnung der Arena. K9 erzeugt
   keine Ausgaenge, sie liest die vorhandenen des Val-Satzes.
 - **Idee (HERLEITUNG):** der Brier misst den mittleren Fehler ueber alle Stellungen; die Suche vergleicht Geschwister,
   und dort kuerzt sich jeder Fehler heraus, der beiden Geschwistern gemeinsam ist. Was die Zugwahl verbiegt, ist ein
@@ -410,7 +419,7 @@ unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende no
   - **Lesart (HERLEITUNG):** bei W1 (17 Punkte Margin) erreicht K8c mit 388 Stellungen z 3,6. Waere D proportional
     zur Margin, braeuchte ein Abstand von 2 Punkten fuer z 2 rund 8.500 Stellungen je Netz, bei 1,1 bis 2,1 s je
     Stellung also 2,6 bis 5 h, in der Groessenordnung der Arena selbst. Die falschen Vorzeichen zeigen, dass nicht einmal die
-    Proportionalitaet gilt. Zusammen mit K8a (keine Richtung) und K8b (teurer als die Arena): eine Kennzahl, die
+    Proportionalitaet gilt. Zusammen mit K8a (keine Richtung) und K8b (etwa so teuer wie die Arena): eine Kennzahl, die
     einzelne Entscheide auf Tessas Stellungen bewertet, loest Abstaende bis rund 5 Punkte nicht auf. K8c bleibt
     hoechstens ein Grobfilter fuer Abstaende der Groesse W1, und dort urteilt der Brier schon.
   - **Laufzeit:** 148,6 s Wanduhr, 133,0 s CPU, 1 Thread, davon 140 s Lesen der 145 Val-Dateien; GEBREMST moeglich
