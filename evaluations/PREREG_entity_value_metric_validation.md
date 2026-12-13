@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, etwa so teuer wie die Arena (par.6b); K9 Entscheidungs-Schieflage registriert, Pruefstaende zurueckgeholt (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
+<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (par.8.3, par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (par.8.4, par.7, K8a par.6); Ueberkonfidenz kostet rund ein Fuenftel des W1-Verlusts (par.8.6, par.8.7). Offen: W2; K8b ohne Lauf erledigt, etwa so teuer wie die Arena (par.6b); K9 Entscheidungs-Schieflage durchgefallen, Richtung an W1/W3 verkehrt (par.6b); K8c Tessa-Regret durchgefallen (par.6c). -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -361,7 +361,32 @@ ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* 
   +0,0017 / +0,0031 / +0,0013 / +0,0014 / +0,0009 gegen par.3 +0,0017 / +0,0032 / +0,0013 / +0,0014 / +0,0008
   (Abweichung 0,0001 in zwei Runden, Rundung vermutet, nicht geprueft); W4 Seed 2 (in par.3 nicht gelesen)
   +0,0009 / +0,0029 / +0,0014 / +0,0022 / +0,0015. Die zurueckgeholten Staende sind damit die gemessenen.
-- **Naechster Schritt:** Auswertung `value_decision_skew.py` an den Paaren (Lauf nur auf Wort des Nutzers).
+- **ERGEBNIS 2026-12-13 (Nutzer: *"Auswertung starten"*): K9 DURCHGEFALLEN, beide Regeln verfehlt.** Artefakt
+  `evaluations/artifacts/value_decision_skew.json`; Grundmenge 302.995 Wert-Zeilen des Tessa-Val-Satzes je Stand,
+  Zuordnung an allen 150 Dateien ohne Abweichung; Einheit von S Siegwahrscheinlichkeit^2, "gesamt" = Mittel R2-R5;
+  1000 gepaarte Datei-Ziehungen. Laufzeit 182,3 s (169 s Lesen).
+
+  | Paar | Arena (B minus A) | dS = S(B) - S(A) [95 %] | d beta_Strafleiste [95 %] |
+  | --- | --- | --- | --- |
+  | W1 Seed 1 | B schlechter | -0,000047 [-0,000334; +0,000256] | +0,00366 [+0,00196; +0,00520] |
+  | W1 Seed 2 | B schlechter | -0,000144 [-0,000355; +0,000125] | -0,00091 [-0,00246; +0,00079] |
+  | W3 Seed 1 | B schlechter | -0,000236 [-0,000549; +0,000064] | +0,00134 [+0,00004; +0,00274] |
+  | W3 Seed 2 | B schlechter | -0,000154 [-0,000428; +0,000100] | +0,00419 [+0,00281; +0,00547] |
+  | W4 Seed 1 | -5,40, z -5,0 | +0,000023 [-0,000199; +0,000249] | +0,00067 [-0,00014; +0,00141] |
+  | W4 Seed 2 | +0,47, z +0,5 | +0,000037 [-0,000110; +0,000216] | +0,00025 [-0,00042; +0,00088] |
+
+  - **Regel 1 (W4):** dS Seed 1 minus Seed 2 = -0,000014 [-0,00038; +0,00033], also keine Trennung der Seeds, die in
+    der Arena 5,9 Punkte auseinanderliegen; d beta_Strafleiste in Seed 1 +0,00067, Intervall schliesst die 0 ein.
+  - **Regel 2 (Richtung):** in allen vier Paaren W1 und W3 ist S(B) KLEINER als S(A), gegen die Vorhersage (keines
+    der Intervalle schliesst die 0 aus). Die Epoche-8-Staende, die in der Arena klar verlieren, haben die geringere
+    Schieflage (z.B. g2-b38s1 ep1 0,000780 gegen ep8 0,000544).
+  - **Nebenbefund (beschreibend, nicht Teil der Regel):** die Strafleiste wird von B in drei von vier W1/W3-Paaren
+    gesichert hoeher bewertet als von A (d beta > 0, Intervall ohne 0); W1 Seed 2 zeigt das nicht. Das passt zur
+    Richtung der Arena, traegt aber die Kennzahl S nicht, weil andere Merkmale (volle Spalten) es ueberdecken.
+  - **Folge nach der Pruefregel:** K9 scheidet aus. Es bleibt bei der Aufgabenteilung: grosser Brier-Abstand:
+    Brier; kleiner: Arena; K8a nur als Vorfilter ohne Richtung. Lesart (HERLEITUNG, nicht geprueft): was die
+    lineare Schieflage misst, ist mit dem Verfall ueber die Epochen gegenlaeufig; eine gegen den Ausgang
+    regressierte Merkmalsschieflage sieht den Fehler, der die Zugwahl verbiegt, offenbar nicht.
 
 ## par.6c K8c Tessa-Regret der Suchentscheidung (registriert 2026-12-13, VOR dem ersten Wert)
 
