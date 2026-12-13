@@ -1079,7 +1079,10 @@ Die Nummern 1 bis 6 unten bleiben als Fragestellung stehen; gueltig ist diese Li
    HERLEITUNG (voller Lehrer = Zweck der Stufe).
 6. **Regel par.15.3 bestaetigt**, praezisiert: "volle Epochenzahl des Bezugs" = 4 Epochen (E1), Zwischenstaende je
    Viertel-Epoche; g3-b10 startet am Brier-besten Stand K, nicht am Endstand. Falls K mitten in einer Epoche liegt,
-   muss `--lr-schedule-start-epoch` den Bruchteil tragen (ungeprueft, Teil des Baus).
+   muss `--lr-schedule-start-epoch` den Bruchteil tragen. GEBAUT 2026-12-13 (Commit `b75a10f7`): Rest-Epoche mit der
+   Lernrate der laufenden Plan-Epoche, danach ganze Epochen; Lernrate je Schritt gleich dem durchgehenden Lauf
+   (`tools/tests/test_lr_start_fraction.py`). Mit Bruchteil sind `--epoch-snapshots` gesperrt.
+   Bau des Kopfs: Commit `38e2a037`; Smoke mit A1, Stufe 1/2, Export und nativer Paritaet gruen.
 
 Maschine: beide Seeds auf der zweiten Maschine (E8). Kosten (HERLEITUNG aus g3-b03 drueben, Kette 3.258 / 3.021 s je
 Seed): g3-b09 plus g3-b11 rund 2 Stunden fuer beide Seeds, ohne Stufe 2.
