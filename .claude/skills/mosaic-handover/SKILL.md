@@ -19,8 +19,8 @@ triggerst in einem neuen worktree."*
 sondern eine losgeloeste/eigenstaendige sitzung"*. Anlass: die Uebergabe an diesem Tag lief ueber
 `start_session` mit `initiation: "user_asked"`; das erzeugt eine VERKNUEPFTE Nebensitzung, die in der Seitenleiste
 unter der alten haengt, mit ihr archiviert wird und ihr nach jedem Zug eine Meldung schickt. Das ist keine
-Uebergabe. Ein nachtraegliches `detach_session` wurde fuer diese Sitzung verweigert; den Knopf "Detach to top level"
-in der Seitenleiste hat nur der Nutzer.
+Uebergabe. (Der Nutzer hatte sie zu dem Zeitpunkt schon selbst geloest; deshalb verweigerte die App ein
+nachtraegliches `detach_session`.)
 
 ## Der Mechanismus: eigenstaendige Sitzung, keine Neben- oder Subsitzung
 
