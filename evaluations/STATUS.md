@@ -33,7 +33,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
   `PREREG_entity_g3_experiment_plan.md` par.12, `tools/probes/plan_s_factorial_summary.py`): **Faktor B Einpass VERLIERT**
   -1,28 Punkte je Partie (z -2,84; Seeds z -2,08 / -1,94), Verlust in R2/R3. A (P(Sieg), Sieganteil) z -1,50, C (Reuse)
   z +0,57, D (Profil) z -1,46: kein Effekt nachgewiesen. **HALT H1: Befund beim Nutzer** (Erzeugung g3 lief mit
-  Einpass). Plan-T-Arenen damit mit zwei Paessen auf beiden Seiten (par.3).
+  Einpass). Pass-Einstellung der Plan-T-Arenen OFFEN (Nutzer: Thema nicht durch); zuerst Sonde Zielqualitaet
+  (Option 3, zugestimmt), Registrierung vor dem Lauf.
 - Von der zweiten Maschine ausserdem geholt (Nachbarsitzung, nicht von hier nachgeprueft): s2-Erzeugung g2-b90s2
   (2.000 Dateien) und Tessa-Erzeugung (400 Dateien), hashgleich; `search_seed` fehlt in rund 24 Prozent der Schritte,
   gegen Fenster par.13.1 noch zu lesen.

@@ -702,9 +702,13 @@ nachgewiesen.
   sitzt in R2 und R3.
 - **Faktor A:** auf der registrierten Messgroesse (Sieganteil) kein Effekt nachgewiesen; auf der berichteten Margin
   liegt P(Sieg) -1,51 Punkte zurueck (z -3,36). Kein Verdikt, aber kein Grund fuer P(Sieg) in der Erzeugung.
-- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"):** Einpass traegt nicht, die Bedingung fuer einen
-  Nutzer-Entscheid dort ist nicht erfuellt; beide Seiten spielen mit zwei Paessen (Bestand). Beste Plan-S-Spec fuer den
-  Abschluss (par.6): keine Spec schlaegt die Referenz; S5 (nur Reuse) liegt bei -0,06.
+- **Folge fuer die Plan-T-Arenen (par.3, "Arena je Lauf"): OFFEN.** Formal ist die Bedingung von par.3 fuer einen
+  Nutzer-Entscheid (Einpass traegt) nicht erfuellt. Der Nutzer haelt das Thema aber fuer nicht abgeschlossen
+  (2026-12-13: *"das thema ist noch nicht durch"*; Einwand: bei einer Margin ist der zweite Pass redundant und erzeugt
+  den gemessenen Versatz, par.9 Fit-Tabelle). Die Pass-Einstellung der Plan-T-Arenen bleibt bis zu seinem Entscheid
+  offen; vorgesehen ist zuerst eine Sonde zur Zielqualitaet (Einpass gegen zwei Paesse gegen eine tiefe Referenz,
+  Option 3, Nutzer: *"option 3 ist ok"*), Registrierung vor dem Lauf. Beste Plan-S-Spec fuer den Abschluss (par.6):
+  keine Spec schlaegt die Referenz; S5 (nur Reuse) liegt bei -0,06.
 - **Sechs Standard-Kennzahlen** (Haupteffekt auf B minus A, Beschreibung; je Lauf und Seite im Artefakt,
   `kennzahlen`): Einpass Strafleiste -0,88 (weniger), Reihenfuellung -0,25, Spezialfelder -0,17, volle Spalten -0,05,
   Punkte -1,28; P(Sieg) Strafleiste +0,45, volle Spalten -0,06, Punkte -1,51; Reuse und Profil an allen Spalten- und
