@@ -18,7 +18,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 - **Hauptmaschine GPU:** frei (g3-b04 fertig 12:01, siehe unten).
 - **Hauptmaschine CPU:** frei.
-- **Zweite Maschine:** g3-b06/b08 laufen (laut Nutzer 2026-12-13 kurz vor dem Ende); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
+- **Zweite Maschine:** g3-b06/b08 fertig, geholt (84 Dateien hashgleich) und geprueft: Paritaet in allen vier bestanden, Manifeste wie Rezept (52k chip1, b08 mu 0,3 + wd 1e-4); Plan S Seed 2 fertig. Frueher bereit: **Plan S Seed 2**
   (`tools/chains/entity_g3_plan_s_remote.md`, CPU) und **g3-b06, g3-b08** (`tools/chains/entity_g3_b06_b08_remote.md`,
   GPU, baut den 52k-Chip-Cache; Transfer `data/g3_b06_b08_remote_transfer.sha256`, 1.402 Dateien, 1,55 GB; der
   Blockbau laeuft nicht neben Plan S). Der Nutzer kopiert hin und startet drueben; die Hauptmaschine holt Ergebnisse
@@ -46,7 +46,7 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 ### ERSTE AUFGABE DER NEUEN SITZUNG
 
 1. ERLEDIGT 2026-12-13: g3-b04 beide Seeds geprueft (Paritaet, Manifest), Laufzeit in `docs/measured_runtimes.md`.
-2. b06/b08 von der zweiten Maschine holen (laut Nutzer 2026-12-13 fast fertig), Paritaet und Manifeste pruefen.
+2. ERLEDIGT 2026-12-13: b06/b08 geholt und geprueft.
 3. ERLEDIGT 2026-12-13: Plan S ausgewertet (par.12), HALT H1 offen beim Nutzer.
 4. Danach erst, auf Nutzer-Wort: Plan-T-Arenen (nach Plan S, Fahrplan par.10).
 
