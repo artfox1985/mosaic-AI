@@ -38,11 +38,12 @@ par.13.3 Nr. 6); Vorab-Messungen des Skill-Schritts 1b vollstaendig (2N ohne Inf
 (2.000 und 400 Dateien, alle gleich). Plan T **g3-b03** (beide Seeds, `tools/chains/entity_g3_b03_remote.md`; Regel: beide Seeds einer Zelle auf derselben
 Maschine, Plan Phase 3) FERTIG 2026-12-12 21:07, nach `models/` und `evaluations/artifacts/` geholt, 45 Dateien
 gegen die Freigabe sha256-gleich, Paritaet beider Seeds bestanden, Faktoren C/E und Cache-Schluessel im Manifest.
-Danach **g3-b05** (`tools/chains/entity_g3_b05_remote.md`, baut den Chip-Cache drueben) und **g3-b07**
-(`tools/chains/entity_g3_b07_remote.md`, nach b05, gleicher Cache); Start je auf Wort des Nutzers. Dazu
-Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger g2-b90sN** mit SPRT-Fruehstopp
-(`tools/chains/entity_g3_b01_gate_remote.md`, Tessa-Seeds wie die g2-b87-Arena) und **Plan S Seed 2**
-(`tools/chains/entity_g3_plan_s_remote.md`); beide CPU-Auftraege nacheinander, Start je auf Wort des Nutzers.
+**g3-b05** und **g3-b07** FERTIG (beide Seeds; 2026-12-13 geholt, mit den Tor-Arenen 100 Dateien sha256-gleich),
+Paritaet aller vier bestanden, Manifeste: 26k, Cache `.cache_g3_26k_chip1.h5`, Chip 1, b05 wd 1e-4, b07 mu 0,3.
+Tor-Arenen **g3-b01 gegen Tessa und gegen den Erzeuger** FERTIG: alle vier per SPRT H1 fuer g3-b01
+(`PREREG_entity_g3_experiment_plan.md` par.11; Quoten am Stopp verzerrt). Offen drueben: **Plan S Seed 2**
+(`tools/chains/entity_g3_plan_s_remote.md`), Start auf Wort des Nutzers.
+**Hauptmaschine GPU: g3-b04** (52k, Faktor C) laeuft seit 2026-12-13 08:09, s1 dann s2 mit `-NoMerge`, Nutzer: *"Ja, b04 starten"*.
 
 ## 2. GENERATION g3: STAND DER VORBEREITUNG
 
