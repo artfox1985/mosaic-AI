@@ -326,8 +326,69 @@ ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* 
 - **Kosten (HERLEITUNG):** Val-Auswertung 122 s je Stand exklusiv (`docs/measured_runtimes.md`, g2-b35), also rund
   20 min GPU fuer 10 Staende; Merkmale aus 150 Val-Dateien rund 2 min Lesen (K8a: 116 s); Regression vernachlaessigbar.
   Je kuenftiges Paar also rund 5 min statt rund 4 h Arena (2 Seeds).
-- **Naechster Schritt nur auf Wort des Nutzers:** Staende aus dem restic-Repo zurueckholen (Modelle nur nach
-  Ruecksprache), dann Werkzeug `tools/probes/value_decision_skew.py` bauen und an den Paaren pruefen.
+- **ZURUECKGEHOLT 2026-12-13 (Nutzer: *"Ja, zurueckholen"*):** die 10 `.pth` aus restic-Snapshot `85c73559`
+  (2026-12-11 04:52) nach `models/` (117 MiB, keine Datei ueberschrieben). Pruefung wie par.2 mit
+  `tools/probes/towers_value_swap_check.py` je Seed an vier Paaren (p2row ep1/ep8, p2row ep1/b38 ep2, b38 ep1/ep8,
+  b38 ep1/p2row ep1): jeweils 58 Tensoren ausserhalb S3 gleich, 13 in S3 verschieden, OK. Die Dumps werden mit
+  `checkpoint_val_eval.py --dump-predictions` neu erzeugt (Lauf nur auf Wort des Nutzers).
+- **Naechster Schritt:** Werkzeug `tools/probes/value_decision_skew.py` bauen (vorher die zwei UNGEPRUEFTEN Punkte
+  der Zeilenzuordnung klaeren), Dumps erzeugen, an den Paaren pruefen.
+
+## par.6c K8c Tessa-Regret der Suchentscheidung (registriert 2026-12-13, VOR dem ersten Wert)
+
+Nutzer 2026-12-13 (zweite Sitzung): *"k8b ist vermutlich ein reinfall, entwickle eine alternative kennzahl"*. K8c ist
+unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende noch Dumps noch Ausspiele.
+
+- **Warum K8b nicht traegt, am Rauchtest gezaehlt** (`value_move_outcome_w1_s1_smoke.json`, alles R1): SD der
+  Endmargin 20,4 Punkte (n 40 Ausspiele, Vergleich ab), SD der gepaarten Differenz 14,9 (n 20 Paare, ab) und 24,6
+  (n 20, aa), SD von d je Stellung 8,4 (n 5 Stellungen, ab) und 11,2 (n 5, aa). Bei den 270 Stellungen des Vergleichs ab waere der SE von d rund 0,5
+  bis 0,7 Punkte je Entscheid (HERLEITUNG aus n 5, grob). Der Volllauf braucht 2.872 Ausspiele (270 + 89
+  Stellungen x 8), die Arena desselben Paar-Seeds 400 Partien.
+- **Idee:** K8a hat die Entscheide schon (je Artefakt 500 Stellungen x Zug von A, B und A mit zweitem Such-Seed),
+  ihr fehlt nur die Richtung. Die Richtung liegt im Val-Satz: jeder Record traegt Tessas eigene Suche an dieser
+  Stellung, `policy` und `root_child_q` (completed-Q je Wurzelkind, Skala 0 bis 1 aus Sicht des Ziehenden, gleiche
+  Reihenfolge wie `policy`; besuchtes Kind eigener Wert, unbesuchtes `v_mix`, net_mcts.rs:11372-11401). Tessa ist ein
+  fremder, staerkerer Richter (2D-Netz, andere Daten); kein Ausgang wird neu erzeugt.
+- **Definition:** je Stellung i und Spieler X: g_X(i) = max_a Q_T(i, a) - Q_T(i, a_X(i)), a_X = Zug der Arena-Suche
+  mit Netz X (Feld `decision` des K8a-Artefakts). K8c(X) = Mittel von g_X. Paar: D = K8c(B) - K8c(A), SE und z mit
+  Partie als Block; D > 0 heisst, B entscheidet nach Tessas Urteil schlechter. Kontrolle: C = K8c(A, Such-Seed 2) -
+  K8c(A, Such-Seed 1), Erwartung 0. Mitberichtet: Anteil der Entscheide auf Tessas bestem Zug, Anteil auf einem
+  `v_mix`-Wert (Q mit mindestens einem zweiten Kind bitgleich, also von Tessa nicht besucht), Zugziel-Profil je Arm
+  (Strafleiste, Reihe 1-3, 4-6, Kuppel, Chip).
+- **n, Grundmenge, Einheit:** 388 der 500 K8a-Stellungen (dieselbe Stichprobe in allen 15 Artefakten, geprueft):
+  Drafting-Stellungen des Tessa-Val-Satzes in der HAUPTSTUFE mit `root_child_q`. Ausgeschlossen: 19 ohne
+  `root_child_q`, 93 in einer Unterstufe (Stapel, Mond, Rueckgabe; die K8a-Engine entscheidet dort die Hauptstufe
+  neu, der Zug steht nicht in Tessas Liste). Einheit: Tessa-Suchwert, Siegwahrscheinlichkeits-Punkte je Entscheid.
+  Zuordnung Entscheid zu Tessas Liste auf den 388 Stellungen: 1.164 von 1.164 je Artefakt (geprueft, ohne die
+  Regret-Werte anzusehen). Verbraucher: nur Vorzeichen und Rang gegen die Arena-Margin (Punkte je Partie).
+- **Pruefregel (festgelegt, bevor ein einziger Wert von D gerechnet ist), 13 Paar-Seeds mit K8a-Artefakt und
+  Arena, Margin B minus A:** W1 s1 -17,29 (z -21,7), s2 -16,12 (z -19,8) (par.8.1, par.8.3); W4 s1 -5,40 (z -5,03),
+  s2 +0,47 (z +0,49) (par.8.4); t5 s1 +1,88 (z +2,38), s2 +1,17 (z +1,08)
+  (`PREREG_entity_round_result_heads.md` par.9.1); t6 s1 -2,03 (z -2,26), s2 -1,00 (z -1,16), t7 s1 +0,66
+  (z +0,75), s2 +1,09 (z +0,94) (`PREREG_entity_shared_base_towers.md` par.10); t17 s1 +0,13 (z +0,16), s2 +2,55
+  (z +3,58), t18 s3 +2,17 (z +2,34) (`PREREG_entity_round_result_heads.md`, ERGEBNIS t17 / t18).
+  1. **Kontrolle:** |z| von C unter 2 in mindestens 14 der 15 Artefakte.
+  2. **Richtung:** an den 7 entschiedenen Paar-Seeds (|z| der Arena mindestens 2: W1 s1, W1 s2, W4 s1, t5 s1,
+     t6 s1, t17 s2, t18 s3) hat D das Gegenvorzeichen der Margin. 7 von 7 bestanden, 6 von 7 offen, sonst
+     durchgefallen.
+  3. **W4 (Kern, daran sind Brier und K8a gescheitert):** D(Seed 1) - D(Seed 2) > 0 mit z mindestens 2, gepaart
+     ueber dieselben Stellungen, Partie als Block.
+  4. **Aufloesung (berichtet, nicht Teil des Urteils):** Spearman zwischen D und Margin ueber alle 13 und ueber
+     die 11 ohne W1, mit Permutations-p.
+  K8c gilt als BESTANDEN nur mit 1, 2 (7 von 7) und 3. Das ist eine Sichtung: die Arena-Ergebnisse waren beim
+  Entwurf bekannt, nur die K8c-Werte nicht.
+- **Grenzen (vor dem Lauf benannt):** (a) K8c misst Naehe zu Tessas Urteil; sie traegt nur, solange die Kandidaten
+  schwaecher sind als Tessa, und bestraft einen Zug, der aus gutem Grund abweicht. (b) Unbesuchte Zuege tragen
+  `v_mix`, keine eigene Bewertung. (c) Die Stellungen liegen auf Tessas Spielverlauf. (d) K8a entscheidet auf einer
+  neu gemischten verdeckten Welt (`recon_seed`), Tessa suchte auf der echten. (e) Vorgeschichte par.1: eine
+  Rangfolge des Wertkopfs gegen das Q einer tiefen Suche DESSELBEN Netzes ist durchgefallen; K8c bewertet die
+  Entscheidung der Suche, und der Richter ist ein fremdes Netz. Ob das den Unterschied macht, entscheidet Punkt 2.
+  (f) t5, t17, t18 unterscheiden sich in den Rundenbloecken, t6 und t7 auch in Basis und Policy; K8c ist eine
+  Kennzahl des ganzen Spielers, bei einem Wert-Tausch-Paar gehoert der Unterschied dem Wert-Turm.
+- **Kosten:** an den 15 vorhandenen Artefakten keine Suche, nur 145 Val-Dateien lesen (144 s gemessen). Je
+  kuenftigem NETZ ein Entscheid-Lauf ueber 500 Stellungen (K8a: 563 bis 1.056 s, par.6 und
+  `PREREG_entity_round_result_heads.md` t18); K8c ist eine Zahl je Netz auf fester Stichprobe, nicht je Paar.
+- **Werkzeug:** `tools/probes/search_decision_regret.py`, Artefakt `evaluations/artifacts/search_decision_regret.json`.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
