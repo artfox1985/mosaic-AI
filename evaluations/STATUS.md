@@ -19,9 +19,9 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 - **Hauptmaschine GPU:** frei. g3-b10 FERTIG (09:31, ep3 in beiden Seeds), g3-b11 FERTIG (11:07, Wanduhr 5.700 s
   beide Seeds, GEBREMST neben Plan-T-Arena; native Paritaet bestanden in beiden Seeds). Arena g3-b11 gegen g3-b01
   vorbereitet (zwei Paesse, beide roh, `tools/chains/entity_g3_b11_arena.ps1`, t58/t59; `PREREG_entity_g3_window.md` par.15.7); CPU-Reihenfolge laut Nutzer: Plan-T s1, Seed-Duell, Erzeugungs-Sonde, dann diese Arena.
-- **Hauptmaschine CPU:** Plan-T-Arenen Trainings-Seed 1, zwei Paesse, alle acht Zellen (t34-t41, Arena-Seeds
-  20261351/20261352), Start 2026-12-13 23:36, Kette `tools/chains/entity_g3_plan_t_arena.ps1 -Seed 1 -Passes 2`,
-  Status `logs/g3_plan_t_arena_s1.status`.
+- **Hauptmaschine CPU:** Seed-Duell g2-b87s1 gegen s2 laeuft (Sitzung K8b, seit ~17:40). Plan-T-Arenen Seed 1 FERTIG
+  (17:34, 64.677 s GEBREMST); Zwischenstand `PREREG_entity_g3_experiment_plan.md` par.13: A Fenster +4,05 (z 8,4),
+  C +0,91 (z 1,9), D/E null; vorlaeufig bis Seed 2. Danach: Erzeugungs-Sonde, dann Arena g3-b11.
 - **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) FERTIG, geholt
   (66 Dateien hashgleich); Stufe-2-Regel: VERFALL in beiden Seeds, g3-b10 laeuft ab K (s1 e2p50, s2 ep1), Start auf
   Nutzer-Wort (`PREREG_entity_g3_window.md` par.15.6). S2-Sims-Stufe beide Seeds FERTIG und ausgewertet: 8 Sims gewaehlt (t70-t73, `PREREG_entity_net_tiling.md` par.4i-e).

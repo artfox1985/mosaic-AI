@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen laufen (zwei Paesse); Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T Seed 1 (par.13, vorlaeufig): A Fenster +4,05 (z 8,4), C +0,91 (z 1,9), D und E null; Seed 2 offen; Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -974,3 +974,44 @@ unter -1 Punkt, Kostenweg NICHT tragfaehig. E+ liegt ueber Z: Einpass mit 1,8-fa
 mindestens gleichwertig. Ein Verdikt fuer die Suche und die Erzeugung g4 trifft der Nutzer. Folge fuer laufende
 Messungen: Plan T (par.12) spielt beide Seiten in Z; der Vergleich der Netze bleibt in sich gueltig, das absolute
 Niveau aber liegt unter dem, was S erreicht (HERLEITUNG).
+
+## par.13 Plan T: Zwischenstand Trainings-Seed 1 (2026-12-14), Verdikt erst mit Seed 2
+
+Arenen t34-t41, zwei Paesse auf beiden Seiten, je Zelle zwei Arena-Seeds (20261351/20261352) zu 200 Paaren, Seite A
+Erzeuger g2-b87s1, Seite B Kandidat. Auswertung `tools/probes/plan_t_factorial_summary.py --seeds 1` (Commits
+`33922650`, `6353cc76`), Artefakt `evaluations/artifacts/plan_t_factorial_summary_s1.json`; Haupteffekte vom
+Koordinator unabhaengig nachgerechnet, gleich auf zwei Stellen. Grundmenge Paare je Zelle (400, 80 Bloecke zu 5),
+Einheit Punkte je Partie B minus A. Kette Wanduhr 64.677 s fuer 16 Arenen, GEBREMST (Trainings daneben).
+
+| Zelle | A C D E | Margin | SE | z | Punkte A / B |
+| --- | --- | --- | --- | --- | --- |
+| b01 | 0 0 0 0 | +5,07 | 0,65 | 7,8 | 58,8 / 63,8 |
+| b02 | 1 0 0 1 | +9,35 | 0,66 | 14,2 | 57,5 / 66,8 |
+| b03 | 0 1 0 1 | +6,23 | 0,61 | 10,2 | 58,0 / 64,3 |
+| b04 | 1 1 0 0 | +8,57 | 0,59 | 14,6 | 57,9 / 66,5 |
+| b05 | 0 0 1 1 | +4,24 | 0,72 | 5,9 | 58,0 / 62,3 |
+| b06 | 1 0 1 0 | +9,42 | 0,73 | 13,0 | 57,1 / 66,5 |
+| b07 | 0 1 1 0 | +6,27 | 0,83 | 7,5 | 58,4 / 64,7 |
+| b08 | 1 1 1 1 | +10,67 | 0,62 | 17,1 | 56,4 / 67,1 |
+
+Haupteffekte (Mittel vier "an" minus vier "aus"), SE aus Block-SE (se_block) bzw. gepaartem Kontrast je Block:
+
+| Faktor | Effekt | z (se_block) | z (gepaart) | Lesung nur Seed 1 |
+| --- | --- | --- | --- | --- |
+| A Fenster 52.000 | +4,05 | 8,42 | 8,32 | traegt |
+| C Form-Ziel | +0,91 | 1,90 | 1,71 | nicht nachgewiesen, nahe an der Schwelle |
+| D Chip-Gedaechtnis | +0,34 | 0,71 | 0,66 | kein Verlust (umgekehrte Beweislast par.3: Standard ab g4) |
+| E Weight Decay | +0,29 | 0,59 | 0,76 | nicht nachgewiesen |
+
+Vermengte Paare AC=DE -0,68, AD=CE +0,74, AE=CD +0,73, alle |z| unter 1,7.
+
+- **Vorlaeufig:** die Seed-Streuung (par.6 "Fehler in Plan T") ist mit einem Trainings-Seed nicht schaetzbar; das
+  Verdikt faellt mit Seed 2 (zweite Maschine, Start nur auf Wort des Nutzers). Auslegungsfrage fuer dann: par.6 sagt
+  "Block-SE PLUS Seed-Streuung"; die Seed-Differenz enthaelt das Block-Rauschen schon (Skript fuehrt beide Varianten,
+  `se_seed` und `se_registriert`).
+- **Was A misst:** alle Zellen trainieren 4 Epochen (`cli_args` der Manifeste g3-b01s1 / g3-b02s1: `epochs` 4,
+  `lr_t_max` 12), die 52.000er-Zellen also rund doppelt so viele Schritte (HERLEITUNG, Schrittzahl nicht gezaehlt).
+  A ist "mehr Daten plus mehr Schritte", nicht Vielfalt allein.
+- **Kennzahlen, Effekt A** (auf B minus A): Strafleiste -0,65, volle Spalten +0,09, volle Zeilen +0,05, Plattenpunkte
+  Spezialfelder +1,19 / Vertikale +0,58 / Ecken +0,27 / Mehrfarbige Felder -0,26; Netto je Runde R1 -0,36, R2 +0,31,
+  R3 +1,17, R4 +1,79, R5 +0,33. Der Gewinn sitzt in R3/R4 und bei den Spezialfeldern.
