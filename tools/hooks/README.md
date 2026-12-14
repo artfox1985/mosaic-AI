@@ -42,7 +42,16 @@ Deaktivieren: `git config --unset core.hooksPath`.
 ## `pre-commit` -- Konventions-Linter (Baustein A5)
 
 Ruft `python tools/check_conventions.py --staged` auf und bricht den Commit
-bei Exit != 0 ab. Prueft nur die gestagten Dateien:
+bei Exit != 0 ab. Prueft nur die gestagten Dateien.
+
+**Danach (blockiert nie):** `python tools/generate_dashboard.py --quiet` erzeugt
+`docs/dashboard.html` neu und stagt die Datei (nicht bei Teil-Commits mit
+`GIT_INDEX_FILE`). Quellen: Prereg-Koepfe, `tools/chains`, `logs/*.status`,
+Arena-Artefakte; ein neuer Lauf oder ein Verdikt braucht keinen Handgriff.
+Jeder Commit kann darum `docs/dashboard.html` mitnehmen. Laufend ohne Commit:
+`python tools/generate_dashboard.py --watch 60`.
+
+Die Pruefungen des Linters:
 
 Die Nummern sind die des Linters (`REGEL n` in seinen Meldungen), nicht die
 Reihenfolge des Laufs:
@@ -55,7 +64,7 @@ Reihenfolge des Laufs:
    Ein Tor, das man routinemaessig umgeht, bringt das Umgehen bei. Die Zahl
    bleibt sichtbar, der Zwang faellt. ROT bleibt nur der kaputte Fall:
    `tools/size_baseline.json` fehlt ganz.
-2. Doku-Sprachkonvention (README.md englisch, STATUS.md/history.md deutsch) --
+2. Doku-Sprachkonvention (README.md englisch, archive/history.md deutsch) --
    blockt.
 3. Keine neuen `#NN`-Task-Nummern (gegen `evaluations/TASK_NUMBER_REGISTRY.md`)
    -- blockt.
@@ -140,7 +149,7 @@ konkreter Name im Skript).
 Dort ist es ein Regex mit Zeichenklassen und trifft sich deshalb nicht selbst.
 Wer es in eine Doku WOERTLICH ausschreibt, macht genau diese Datei zum
 Dauerblocker -- beim Bau ist das zweimal passiert (in einem Kommentar in
-`pre-push` und in `evaluations/STATUS.md`). Gegenprobe fuer neue Doku:
+`pre-push` und in der frueheren STATUS.md). Gegenprobe fuer neue Doku:
 
 ```sh
 PAT="$(sed -n "s/^PRIVACY_PAT='\(.*\)'\$/\1/p" tools/hooks/pre-push)"
