@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritt fester Laenge gegen g1-b58: g2-b28 gepoolt +4,33 [+3,20; +5,46], g2-b41 (Tuerme) +2,72 [+1,55; +3,89], g2-b87 +5,39 [+3,95; +6,82], je 80 Bloecke (par.9). Arme der Tabelle par.5b entschieden oder ausgelagert (Zeiger je Zeile); die offenen Reste (g2-b07, Nachrechnungen zum lambda-Sweep, Wert-Kurve, Schwarm-Pruefung par.7d, Erzeugerwahl) stehen seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11. -->
-<!-- OFFEN: Reste stehen in entity_g3_window par.11; Kandidat zum Schliessen, Nutzer-Entscheid -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Aus welchem Fenster (Erzeuger, Klassen, Mengen, Altbestand, Validierung) wird die zweite Generation der Entity-Linie trainiert, und welche Record-Felder muessen vor der Erzeugung im Wheel sein? | Beleg: GESCHLOSSEN auf Nutzer-Anweisung 2026-12-14; Fenster entschieden und erzeugt (par.4, par.8); g2-b01 gegen g1-b58 nicht unterlegen, Tessa nicht eingeholt (par.9); Fortschritt fester Laenge gegen g1-b58: g2-b28 gepoolt +4,33 [+3,20; +5,46], g2-b41 (Tuerme) +2,72 [+1,55; +3,89], g2-b87 +5,39 [+3,95; +6,82], je 80 Bloecke (par.9). Arme der Tabelle par.5b entschieden oder ausgelagert (Zeiger je Zeile); die offenen Reste (g2-b07, Nachrechnungen zum lambda-Sweep, Wert-Kurve, Schwarm-Pruefung par.7d, Erzeugerwahl) stehen seit 2026-12-08 in `PREREG_entity_g3_window.md` par.11. -->
 # Fenster der zweiten Generation (g2) der Entity-Linie
 
 ## par.1 Auftrag
@@ -649,3 +648,7 @@ nicht direkt mit der g1-Marke (9:31, Margin -11,7) vergleichbar.
 - Einordnung (HERLEITUNG): g2-b01 trainiert mit Traeger-Maske (Policy nur aus 560 Sockel-Dateien), g1-b56/b58
   ohne Maske (`manifest_train_g1-b56_*.json`: `carrier_manifest` null, 800 von 1.850 Trainingsdateien Schwarm). Ob
   die Maske den Wertgewinn aufzehrt, misst g2-b20 (`PREREG_entity_g2_dose_curve.md` par.7b).
+
+## Schluss (2026-12-14)
+
+Vom Nutzer am 2026-12-14 geschlossen ("kannst schliessen"). Reste der g2-Fensterfrage stehen in PREREG_entity_g3_window.md par.11. Kein weiterer Bau unter dieser Prereg.

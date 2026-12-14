@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Reichen die Partien des g2-Fensters fuer Policy und Wert (Verdopplungskurve, Dosis-Arme g2-b19 bis g2-b22)? | Beleg: Policy nicht satt und datenhungrig, Leseregel "Maske faellt" erfuellt; Wert offen, Stufe 4.000 nicht ausgeloest, Nutzer-Entscheid bei Bedarf (par.7b, ERGEBNIS 2026-12-03). -->
-<!-- OFFEN: Stufe 4.000 nicht ausgeloest, Nutzer-Entscheid bei Bedarf; Kandidat zum Schliessen -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Reichen die Partien des g2-Fensters fuer Policy und Wert (Verdopplungskurve, Dosis-Arme g2-b19 bis g2-b22)? | Beleg: GESCHLOSSEN auf Nutzer-Anweisung 2026-12-14; Policy nicht satt und datenhungrig, Leseregel "Maske faellt" erfuellt; Wert offen, Stufe 4.000 nicht ausgeloest, Nutzer-Entscheid bei Bedarf (par.7b, ERGEBNIS 2026-12-03). -->
 # Dosispruefung des g2-Fensters (Verdopplungskurve, g2-b19 bis g2-b22)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.7b (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur
@@ -161,3 +160,6 @@ abgeschlossen; die Kurven laufen deshalb als Teilmengen des fertigen g2-Fensters
     0,108 / 0,107, g2-b22 0,100 / 0,097, g2-b01 0,082 / 0,087 (Einheit `value_loss` des Rezepts): die kleineren
     Wert-Stufen passen sich schon in Epoche 1 staerker an.
 
+## Schluss (2026-12-14)
+
+Vom Nutzer am 2026-12-14 geschlossen ("kannst schliessen"). Stufe 4.000 nicht ausgeloest; Wert-Dosis bei Bedarf in einer neuen Prereg. Kein weiterer Bau unter dieser Prereg.

@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie spielt das g2-Netz ohne Traeger-Maske gegen g2-b01, an der Policy-Epoche 7 (g2-b25) und an Epoche 2 (g2-b28)? | Beleg: g2-b25 schadet (gepoolt -2,19 Punkte je Partie, z -3,00), g2-b28 ohne nachgewiesenen Unterschied (z +1,70); Rezeptfrage vom Nutzer zurueckgestellt, die Maske bleibt bis auf Weiteres (par.3, par.4). -->
-<!-- OFFEN: Rezeptfrage zurueckgestellt; Kandidat zum Schliessen, Nutzer-Entscheid -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie spielt das g2-Netz ohne Traeger-Maske gegen g2-b01, an der Policy-Epoche 7 (g2-b25) und an Epoche 2 (g2-b28)? | Beleg: GESCHLOSSEN auf Nutzer-Anweisung 2026-12-14; g2-b25 schadet (gepoolt -2,19 Punkte je Partie, z -3,00), g2-b28 ohne nachgewiesenen Unterschied (z +1,70); Rezeptfrage vom Nutzer zurueckgestellt, die Maske bleibt bis auf Weiteres (par.3, par.4). -->
 # Ohne Traeger-Maske: g2-b25 und g2-b28 gegen g2-b01
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Absaetze zu g2-b25, Arena g2-b25 gegen g2-b01, Arena g2-b28 gegen g2-b01) (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur
@@ -217,3 +216,6 @@ g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Ep
 - **Rezeptfrage zurueckgestellt** (Nutzer 2026-12-04: *"ich kann derzeit noch nicht entscheiden ob die maske faellt.
   die datenlage ist nicht signifikant."*): die Maske bleibt bis auf Weiteres, kein Entscheid aus dieser Arena.
 
+## Schluss (2026-12-14)
+
+Vom Nutzer am 2026-12-14 geschlossen ("kannst schliessen"). Die Maske bleibt bis auf Weiteres (par.3, par.4). Kein weiterer Bau unter dieser Prereg.
