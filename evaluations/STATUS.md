@@ -16,9 +16,9 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### LAEUFT
 
-- **Hauptmaschine GPU:** g3-b10 FERTIG (09:31, Wanduhr 5.052 s beide Seeds, GEBREMST neben Plan-T-Arena); g3-b11 laeuft seit
-  09:32 auf Epoche 3 von g3-b10 in beiden Seeds (kleinste `policy_val_loss`), Kette `tools/chains/entity_g3_b11.ps1`,
-  Status `logs/g3_b11.status`.
+- **Hauptmaschine GPU:** frei. g3-b10 FERTIG (09:31, ep3 in beiden Seeds), g3-b11 FERTIG (11:07, Wanduhr 5.700 s
+  beide Seeds, GEBREMST neben Plan-T-Arena; native Paritaet bestanden in beiden Seeds). Arena g3-b11 gegen g3-b01
+  (par.15.4) nur auf Wort des Nutzers; offen: Pass-Einstellung und Stauchung beider Seiten (`PREREG_entity_g3_window.md` par.15.7).
 - **Hauptmaschine CPU:** Plan-T-Arenen Trainings-Seed 1, zwei Paesse, alle acht Zellen (t34-t41, Arena-Seeds
   20261351/20261352), Start 2026-12-13 23:36, Kette `tools/chains/entity_g3_plan_t_arena.ps1 -Seed 1 -Passes 2`,
   Status `logs/g3_plan_t_arena_s1.status`.
