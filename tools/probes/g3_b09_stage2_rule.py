@@ -176,7 +176,8 @@ def main():
         overall = "Seeds uneinig: Nutzer-Entscheid"
     out = {"tool": "tools/probes/g3_b09_stage2_rule.py", "prereg": "PREREG_entity_g3_window.md par.15.3",
            "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": res, "verdict": overall,
-           "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "threads": 1, "note": "Nachrechnung aus Artefakten"}}
+           "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time(), 1), "threads": 1,
+                        "s_je_partie": None, "note": "Nachrechnung aus Artefakten, keine Partien"}}
     (ROOT / args.out).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     print(overall)
 
