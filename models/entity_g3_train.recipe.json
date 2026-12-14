@@ -41,6 +41,16 @@
       "cache_file": "data/.cache_g3_26k_chip0.h5",
       "val_frac": 0.0385
     },
+    "b14": {
+      "description": "g3-b14 (S4-Eingang in g3, PREREG_entity_net_tiling.md par.4i-f, Abschnitt S4-EINGANG IN g3 VERIFIZIEREN): wie b01 (Fenster 26.000, kein Chip, Form-Ziel aus der Suche aus, kein Weight Decay), einziger Unterschied MOSAIC_NO_SOLVER_INPUTS 1 (Eingang 798 statt 890, die 92 Loeser-Werte fallen weg) mit Warmstart MOSAIC_NO_SOLVER_WARMSTART slice von g2-b87s<N> (dieselbe Quelle wie b01). Eigener Cache, weil Breite und Marker nosolverinputs_v1 den Schluessel aendern. Die Kette tools/chains/entity_g3_b14.ps1 setzt dieselben Variablen fuer Cache, Export und Paritaet in der Shell.",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0_nosolver.h5",
+      "val_frac": 0.0385,
+      "env": {
+        "MOSAIC_NO_SOLVER_INPUTS": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+      }
+    },
     "b02": {
       "description": "g3-b02 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
       "file_list": "data/window_entity_g3_52k.txt",

@@ -676,6 +676,21 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     - **Reihenfolge:** Bau und Pruefung (Rezept, Kette, Smoke) jetzt; Cache-Bau, Training und Arena nur auf Wort des
       Nutzers. Die Arena kommt VOR den S4-Armen mit ST, damit der Effekt des Eingangs allein getrennt vom Effekt der
       Suche steht.
+    - **GEBAUT 2026-12-14 (nichts gelaufen ausser DryRun):** Rezeptklasse `b14` in
+      `models/entity_g3_train.recipe.json` (b01 plus Klassen-env `MOSAIC_NO_SOLVER_INPUTS` 1,
+      `MOSAIC_NO_SOLVER_WARMSTART` slice, Cache `data/.cache_g3_26k_chip0_nosolver.h5`); Kette
+      `tools/chains/entity_g3_b14.ps1 -Seed N` (Cache, Rumpf mit `--load g2-b87sN`, dann die Stufen aus
+      `g3_block_stages.ps1`: A1, Stufe 1/2, Export leaf eu, native Paritaet; Status `logs/g3_b14_s<N>.status`);
+      Arena `tools/chains/entity_g3_b14_arena.ps1 -Seed N`, Tags t74 (Seed 1, Arena-Seed 20261393) und t75
+      (Seed 2, 20261394), danach Runden, Spalten, Plattenpunkte und Chip-Nutzung
+      (`tools/probes/chip_usage_from_arena.py`, liest `Bonusplaettchen ... genommen` und die Zeile `[tiling_s0]`;
+      Bilanzpruefung gehalten = Vorrunde + genommen - eingesetzt, auf dem g3-b11-Artefakt t58 0 von 800 Brettern
+      verletzt, laut Bau-Agent). Die Paritaetssonde `tools/probes/entity_native_margin_parity.py` haette an der
+      Breite 798 abgebrochen; `widen_features` baut jetzt fuer Netze ohne Loeser-Werte zuerst die Bestandsbreite
+      und streicht dann die 92 Stellen (`neural_net.drop_solver_values`). Nachgeprueft an 24 Zustaenden aus
+      `selfplay_g2-b90s1-policy_*`: max_abs 0,0 gegen den Python-Encoder mit `MOSAIC_NO_SOLVER_INPUTS` 1 und
+      `MOSAIC_MARGIN_NOW_BOOKED` 1. Die Sonde reicht die Merkmale fertig an `entity_native_eval_json`; die native
+      Breiten-Erkennung im Merkmalsbau (`features.rs`) prueft sie damit NICHT, das zeigt erst die Arena.
   - **ST GEBAUT 2026-12-14** (Zweig `st-tiling-leaf`, nach main gemischt als `af36a968`). Spec-Feld
     `tiling_leaf_enumeration` (0/1, Default 0, je Seite). Bei 1 bekommt ein Grenzknoten der Drafting-Suche (terminal,
     Phase Tiling, Runde 1-4; Blatt-Entscheid heute in `make_node_at`, net_mcts.rs, nicht mehr Zeile 4840) das

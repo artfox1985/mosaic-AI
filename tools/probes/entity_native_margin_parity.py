@@ -103,6 +103,16 @@ def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_
         return feats
     from chip_memory_features import append_chip_memory
     from margin_booked_features import append_margin_booked, width_without_margin_booked
+    from neural_net import SOLVER_INPUT_VALUES, drop_solver_values, is_solver_free_width
+    # S4-Variante (PREREG_entity_net_tiling.md par.4i-f, g3-b14): erst in der Bestandsbreite desselben
+    # Layouts aufbauen, dann die 92 Loeser-Werte streichen, wie der Python-Encoder es tut.
+    if is_solver_free_width(input_size):
+        legacy = input_size + SOLVER_INPUT_VALUES
+        wide = feats if legacy == base_flat else widen_features(feats, states, n_planes_values, legacy)
+        rows = [np.concatenate([row[:n_planes_values],
+                                np.asarray(drop_solver_values(list(row[n_planes_values:])), np.float32)])
+                for row in wide]
+        return np.stack(rows)
     no_booking = width_without_margin_booked(input_size)
     if no_booking not in (base_flat, base_flat + 30):
         raise SystemExit(f"ABBRUCH: Breite {input_size} wird von der Sonde nicht unterstuetzt (Basis {base_flat})")
