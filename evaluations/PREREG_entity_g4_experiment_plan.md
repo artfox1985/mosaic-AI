@@ -17,7 +17,7 @@ keine Messung.
 
 | Punkt | Bedingung | Fundstelle |
 | --- | --- | --- |
-| Chip-Gedaechtnis im Eingang als Standard | Faktor D von Plan T g3 verliert nicht (z > -2) | `PREREG_entity_g3_experiment_plan.md` par.3, Leseregel Faktor D |
+| Chip-Gedaechtnis im Eingang als Standard | ohne Bedingung, ENTSCHIEDEN (Nutzer 2026-12-14: *"Chip Gedaechtnis kommt so oder so. Wegen Korrektheit."*); Plan T Seed 1: D +0,34, z 0,7 (g3-Plan par.13) | `PREREG_entity_g3_experiment_plan.md` par.3, Leseregel Faktor D |
 | Eingangsskalierung `--input-rescale-v1` | ohne Bedingung (Einbahnstrasse ab g3) | `PREREG_entity_g3_window.md` par.8 |
 | Rezept-Stufen aus Plan T g3 (Fenstergroesse, Form-Ziel aus der Suche, Weight Decay) | je Faktor TRAEGT | `PREREG_entity_g3_experiment_plan.md` par.6 |
 | Lesart des g4-Erzeugers aus Plan S g3 (M4, Einpass, Huellenprofil) | je Faktor TRAEGT. **Stand 2026-12-13: keiner traegt; Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer, ob der g4-Erzeuger mit zwei Paessen spielt** (der "g3-Stand" unten waere hier Einpass) | ebd. par.10.2 E3, par.12 |

@@ -1000,7 +1000,7 @@ Haupteffekte (Mittel vier "an" minus vier "aus"), SE aus Block-SE (se_block) bzw
 | --- | --- | --- | --- | --- |
 | A Fenster 52.000 | +4,05 | 8,42 | 8,32 | traegt |
 | C Form-Ziel | +0,91 | 1,90 | 1,71 | nicht nachgewiesen, nahe an der Schwelle |
-| D Chip-Gedaechtnis | +0,34 | 0,71 | 0,66 | kein Verlust (umgekehrte Beweislast par.3: Standard ab g4) |
+| D Chip-Gedaechtnis | +0,34 | 0,71 | 0,66 | kein Verlust; Standard ab g4 ohnehin entschieden (Nutzer 2026-12-14: Korrektheit) |
 | E Weight Decay | +0,29 | 0,59 | 0,76 | nicht nachgewiesen |
 
 Vermengte Paare AC=DE -0,68, AD=CE +0,74, AE=CD +0,73, alle |z| unter 1,7.
