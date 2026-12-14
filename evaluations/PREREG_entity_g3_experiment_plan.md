@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen offen (zwei Paesse, Nutzer 2026-12-13); Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen laufen (zwei Paesse); Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -928,3 +928,30 @@ Kosten gegen Z: S 1,038 / 1,052, Z-d 0,743 / 0,796. (In dieser Messung kostet Z 
 in par.12a das 1,40- bis 1,54-fache; andere Threadzahl und Wiederholungen, dieselben Stellungen.) Smoke 3 Paare je Arm,
 Specs je Seite im Artefakt bestaetigt. Abweichung: `two_pass_*` zusammen mit `round_transition_leaf` 1 ist ein
 harter Fehler (Variante-B-Blatt kennt weder Mittelung noch Tiefe).
+
+**par.12b Stufe 2, ERGEBNIS (2026-12-14).** Gelaufen auf der zweiten Maschine, Artefakte
+`evaluations/artifacts/two_pass_arms_t5N_*` (24 Dateien, hashgleich geholt). Seite A Z (g2-b90sN), Seite B der Arm,
+Netz beider Seiten g2-b87sN Leaf Eu, nativ, @400 (E+ 720), Arena-Seeds 20261371 / 20261372. Specs je Seite am Artefakt
+geprueft: sie unterscheiden sich nur im Arm-Feld (E+: `single_pass_other_val` 1 plus Budgets mal 1,8). Grundmenge 200
+Paare je Seed, Einheit Margin B minus A in Punkten je Partie, SE aus 40 Bloecken a 5 Paare je Seed, gepoolt 80 Bloecke
+(nachgerechnet aus `per_pair_scores`, Verfahren `tools/probes/towers_arena_block_summary.py`):
+
+| Arm | Seed 1 | Seed 2 | gepoolt | z | KI 95 % |
+| --- | --- | --- | --- | --- | --- |
+| S symmetrisch (t50/t51) | +5,78 (z 6,80) | +4,88 (z 6,40) | **+5,33** | 9,36 | [+4,22; +6,45] |
+| Z-d nur oben (t52/t53) | -1,85 (z -1,99) | -2,05 (z -2,31) | **-1,95** | -3,06 | [-3,20; -0,70] |
+| E+ gleiche Rechenzeit (t54/t55) | +1,67 (z 2,21) | +1,50 (z 1,48) | **+1,59** | 2,52 | [+0,35; +2,82] |
+
+Je Runde (Netto aus `_rounds.json`, Seed 1 / Seed 2): S traegt in R3-R5 (R3 +1,38 / +1,11, R4 +1,28 / +2,30,
+R5 +1,49 / +0,40); Z-d verliert in R1-R3 (R2 -1,27 / -0,77); E+ gewinnt in R4/R5 (R4 +0,85 / +1,06) und gibt in R2/R3
+leicht ab. Wanduhr je Partie (14 Threads, drueben, Nebenlast UNGEPRUEFT): S 5,55 / 5,55 s, Z-d 4,85 / 4,90 s,
+E+ 5,91 / 5,94 s. Die sechs Standard-Kennzahlen liegen in `_columns.json` / `_plate_points.json`, hier noch NICHT
+gelesen.
+
+**Lesart nach der Vorab-Festlegung (beschreibend):** S liegt nicht "etwa gleich Z", sondern weit darueber: der
+Vorteil von Z gegen Einpass kommt aus der zweiten SICHT, und der Optimismus-Bonus von Z KOSTET (S ist Z ohne Bonus).
+Das ist der groesste gemessene Arm-Effekt der Entity-Linie (zum Vergleich g2-b87 +1,62). Z-d: KI-Untergrenze -3,20,
+unter -1 Punkt, Kostenweg NICHT tragfaehig. E+ liegt ueber Z: Einpass mit 1,8-fachen Sims ist bei gleicher Rechenzeit
+mindestens gleichwertig. Ein Verdikt fuer die Suche und die Erzeugung g4 trifft der Nutzer. Folge fuer laufende
+Messungen: Plan T (par.12) spielt beide Seiten in Z; der Vergleich der Netze bleibt in sich gueltig, das absolute
+Niveau aber liegt unter dem, was S erreicht (HERLEITUNG).
