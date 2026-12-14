@@ -34,7 +34,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 - **Pass-Arme par.12b Stufe 2 (2026-12-14, zweite Maschine, t50-t55):** gegen Z (zwei Paesse) gepoolt S symmetrisch
   **+5,33 (z 9,4)**, E+ (Einpass, Sims x 1,8) +1,59 (z 2,5), Z-d -1,95 (z -3,1). Der Optimismus-Bonus von Z kostet;
-  Verdikt fuer Suche und g4-Erzeugung beim Nutzer. Sechs Kennzahlen noch nicht gelesen.
+  S gewinnt vor allem ueber Tiling-Punkte (+3,2/+3,4) und weniger Strafe;
+  Verdikt fuer Suche und g4-Erzeugung beim Nutzer.
 
 - **Mechanismus des zweiten Passes, Stufe 1** (g3-Plan par.12b, 1.200 Wurzeln, 25.003 Kinder): der Spalt der
   Sichten aendert das beste Kind in 49 Prozent der Wurzeln (tau 0,41); der rangwirksame Rest haengt an den nach dem

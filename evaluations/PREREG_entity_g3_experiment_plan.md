@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen laufen (zwei Paesse); Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T trainiert, Arenen laufen (zwei Paesse); Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -945,8 +945,27 @@ Paare je Seed, Einheit Margin B minus A in Punkten je Partie, SE aus 40 Bloecken
 Je Runde (Netto aus `_rounds.json`, Seed 1 / Seed 2): S traegt in R3-R5 (R3 +1,38 / +1,11, R4 +1,28 / +2,30,
 R5 +1,49 / +0,40); Z-d verliert in R1-R3 (R2 -1,27 / -0,77); E+ gewinnt in R4/R5 (R4 +0,85 / +1,06) und gibt in R2/R3
 leicht ab. Wanduhr je Partie (14 Threads, drueben, Nebenlast UNGEPRUEFT): S 5,55 / 5,55 s, Z-d 4,85 / 4,90 s,
-E+ 5,91 / 5,94 s. Die sechs Standard-Kennzahlen liegen in `_columns.json` / `_plate_points.json`, hier noch NICHT
-gelesen.
+E+ 5,91 / 5,94 s.
+
+Sechs Standard-Kennzahlen (2026-12-14 gelesen; `_columns.json` je Seite n = 400 Bretter, Replay 400/400, 0 divergiert;
+`_plate_points.json` gepaart ueber 200 Paare; Einheit Punkte bzw. Stueck je Partie, B minus A, Seed 1 / Seed 2):
+
+| Kennzahl | S | Z-d | E+ |
+| --- | --- | --- | --- |
+| Eigene Punkte | +5,78 / +4,89 | -1,85 / -2,05 | +1,67 / +1,50 |
+| davon Tiling-Punkte | +3,21 / +3,35 (KI ohne 0) | -0,06 / -0,49 | +1,59 / +1,58 (KI ohne 0) |
+| davon Strafleiste (weniger Strafe) | +1,82 / +0,63 | -0,10 / -0,61 | +2,06 / +1,39 (KI ohne 0) |
+| davon Plattenpunkte gesamt | +0,84 / +0,72 | +0,48 / +0,20 | +0,69 / +0,60 |
+| volle Spalten | +0,080 / +0,052 | +0,017 / +0,082 | -0,015 / -0,060 |
+| Spalten >= 4 / >= 3 | +0,17 / +0,11, +0,09 / +0,17 | 0,00 / -0,11, -0,11 / -0,15 | -0,02 / +0,12, -0,04 / +0,12 |
+| Reihenfuellung (Summe) | +0,48 / +0,49 | -0,31 / -0,47 | -0,23 / +0,05 |
+| Margin zum Gegner | +11,56 / +9,77 (Seitenmargin, = 2 x Punkte-Differenz) | -3,70 / -4,10 | +3,34 / +3,00 |
+
+Plattenpunkte je Kriterium (B minus A, Mittel je Brett): groesster Posten in allen Armen Spezialfelder (S +1,74 /
++0,74, Z-d +1,12 / +0,91, E+ +2,70 / +1,10); die uebrigen Kriterien je unter 1 Punkt und ohne gemeinsames Vorzeichen
+ueber die Seeds, ausser Vertikal bei S Seed 1 (+1,04). Lesung: S gewinnt vor allem ueber das Tiling (rund 60 % des
+Vorsprungs, in beiden Seeds gleich) und weniger Strafe, dazu leicht mehr Spalten und Reihenfuellung; E+ gewinnt fast
+nur ueber weniger Strafe und Tiling, ohne mehr Spalten; Z-d verliert breit ueber Reihen und Spalten.
 
 **Lesart nach der Vorab-Festlegung (beschreibend):** S liegt nicht "etwa gleich Z", sondern weit darueber: der
 Vorteil von Z gegen Einpass kommt aus der zweiten SICHT, und der Optimismus-Bonus von Z KOSTET (S ist Z ohne Bonus).
