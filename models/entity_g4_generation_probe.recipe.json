@@ -1,0 +1,84 @@
+{
+ "recipe_version": 1,
+ "tool": "self_play",
+ "description": "Erzeugungs-Sonde g4 (PREREG_entity_g4_experiment_plan.md par.4b): drei Arme in der g3-ERZEUGUNGSFORM (Klasse policy aus models/entity_g3_generation.recipe.json: Weg C deviate_prob 1,0, gleiche common-Felder, chunk 50), Netz = Export der g3-Erzeugung (models/alphazero_g2-b87s1_moments_leafeu.onnx), Basis-Spec g2-b90s1. Arme E (Einpass wie g3), Z (zwei Paesse, Bestand der Arena), S (zwei Paesse symmetrisch, Spec g2-b108s1 = g2-b90s1 plus two_pass_symmetric 1). GLEICHE Seeds (Basis 20296000, Bereich 20296000-20296001 am 2026-12-14 im Baum nicht vorhanden), je 100 Partien, 10 Threads. Suche liest den Pass-Modus aus der Spec, Labels aus MOSAIC_SINGLE_PASS_OTHER_VAL (net_mcts.rs:861 Warnung, :2415 Fallback): bei allen drei Armen traegt die Spec KEIN Feld single_pass_other_val, die Umgebung entscheidet beide Seiten gleich (E 1, Z und S 0); S mit Umgebung 1 waere ein harter Spec-Fehler (net_mcts.rs:2435). Die Dateien sind Sondenmaterial und gehoeren in kein Fenster. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g4_generation_probe.recipe.json --class <klasse>",
+ "common": {
+  "mode": "network",
+  "model": "models/alphazero_g2-b87s1_moments_leafeu.onnx",
+  "spec": "models/g2-b90s1.spec.json",
+  "sims": 400,
+  "tau_tiebreak_q": 2,
+  "threads": 10,
+  "chunk": 50,
+  "per_file": 10,
+  "return_order_random_p": 0.81,
+  "tau_argmax_from_move": 1,
+  "start_slot_random_p": 0.15,
+  "tie_mirror_p": 0.5,
+  "label_rng_split": true,
+  "excursion_reshuffle": true
+ },
+ "env": {
+  "MOSAIC_STACK_DRAW_RESEARCH": "1",
+  "MOSAIC_R5_NET_SOLVER": "0",
+  "MOSAIC_ENTITY_NATIVE": "1",
+  "MOSAIC_RECORD_PLAYED_ACTION": "1"
+ },
+ "classes": {
+  "e-1pass": {
+   "seed": 20296000,
+   "games": 100,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "dome_dice": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true
+   },
+   "description": "Arm E: Einpass-Blattwert wie g3-Erzeugung (MOSAIC_SINGLE_PASS_OTHER_VAL 1, Spec g2-b90s1). 100 Partien.",
+   "version": "g2-b90s1-g4probe-e",
+   "env": {
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+   }
+  },
+  "z-2pass": {
+   "seed": 20296000,
+   "games": 100,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "dome_dice": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": false
+   },
+   "description": "Arm Z: zwei Vorwaertspaesse je Blatt (MOSAIC_SINGLE_PASS_OTHER_VAL 0, Spec g2-b90s1). 100 Partien, gleiche Seeds.",
+   "version": "g2-b90s1-g4probe-z",
+   "env": {
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0"
+   }
+  },
+  "s-2pass-sym": {
+   "seed": 20296000,
+   "games": 100,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "dome_dice": 0,
+    "aggr_side": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": false
+   },
+   "description": "Arm S: zwei Paesse, nullsummen-konsistent gemittelt (Spec g2-b108s1, two_pass_symmetric 1; MOSAIC_SINGLE_PASS_OTHER_VAL 0). 100 Partien, gleiche Seeds.",
+   "version": "g2-b108s1-g4probe-s",
+   "env": {
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0"
+   },
+   "spec": "models/g2-b108s1.spec.json"
+  }
+ }
+}

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, S in der Erzeugung par.4a; Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation par.6a: Rumpf traegt (vor allem Policy, +0,19 nats), Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b registriert; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -73,11 +73,14 @@ uebernommen.
   tragen `MOSAIC_SINGLE_PASS_OTHER_VAL` 1; die Spec `g2-b90sN` hat kein Feld, und ohne Feld gilt die Umgebung
   (`engine/src/net_mcts.rs:2415`). Wanduhr dieser vier Laeufe zusammen 103.087 s fuer 36.000 Partien, 2,36-3,48 s je
   Partie, 10 Threads (teils unter Nebenlast).
-- Kosten zwei Paesse gegen Einpass in der ERZEUGUNGSFORM: Faktor 2,01 (11,99 gegen 5,95 s je Partie, je 100 Partien,
-  `PREREG_entity_g3_window.md` Ergebnis A/B, moeglicherweise leicht gebremst); in der Drafting-Suche allein nur 1,66-1,70
-  (`PREREG_entity_g3_experiment_plan.md` par.12b). Doppelte `main`-Sims unter Einpass kosten in der Erzeugungsform
-  fast nichts (Arm C: 5,82 s mit `main` 1.138 gegen 5,95 s): der Mehrpreis der zwei Paesse sitzt also zum Teil
-  AUSSERHALB der Drafting-Suche (wo, ist ungeprueft).
+- Kosten zwei Paesse gegen Einpass in der ERZEUGUNGSFORM: Smoke-Arme A/B 11,99 gegen 5,95 s je Partie (Faktor 2,01,
+  je 100 Partien, `PREREG_entity_g3_window.md` Ergebnis A/B); **KORREKTUR 2026-12-14 (par.4b): diese Wanduhr-Zahlen
+  sind GEBREMST** (dort "NACHTRAG 2026-12-11 nachmittags": derselbe Arm B nach Neustart 3,13 s statt 5,95, und die
+  Arm-C-Lesart "doppelte `main`-Sims fast kostenlos" ist dort zurueckgenommen, +69 Prozent). Der Schluss "Mehrpreis
+  sitzt zum Teil AUSSERHALB der Drafting-Suche" stuetzte sich auf diese Zahlen und gilt als ungestuetzt; das
+  In-Prozess-Profil (`evaluations/artifacts/selfplay_cost_profile_g3_profile_{1pass,2pass}.json`, 20 Partien je Arm)
+  legt das Gegenteil nahe (par.4b). In der Drafting-Suche allein 1,66-1,70 (`PREREG_entity_g3_experiment_plan.md`
+  par.12b).
 - S kostet 1,04-1,05 x Z (Drafting-Suche, par.12b). Staerke am selben Netz: S +5,33 ueber Z, Einpass -1,28 unter Z
   (Plan S), E+ (Einpass, Sims x 1,8) +1,59 ueber Z.
 
@@ -108,10 +111,111 @@ Erzeugung den Mehrpreis wert ist.
    Erzeugungs-Sonde aus `PREREG_tree_reuse.md` par.5.1 Nr. 1 (je 100 Partien gleicher Seeds: zustandsbasierte
    Neuheit `tools/probes/*novelty*`, Anteil distinkter Bretter zu Rundenbeginn, KL der Policy-Ziele gegen den Prior,
    erste Abweichung gegen die Bezugspartie); dieselben Partien liefern das Kostenprofil aus Punkt 1. Diversitaet ist
-   ein Argument FUER den Split, ersetzt aber nicht Punkt 3.
+   ein Argument FUER den Split, ersetzt aber nicht Punkt 3. Registrierung der Sonde: par.4b.
 4. **Netz-Tiling:** S ist mit Loeser-Tiling gemessen; ein S-Arm in der Netz-Tiling-Messung S4 ist bei der
    Netz-Tiling-Sitzung vorgeschlagen (2026-12-14). Die S0-Tiling-Wahl liest S nicht (`self_play.rs:2898`), der Gewinn
    kommt aus der Suche.
+
+### par.4b Erzeugungs-Sonde E/Z/S: Registrierung VOR dem Lauf (2026-12-14)
+
+Setzt die Messpunkte 1 (Kostenprofil) und Diversitaet aus par.4a um; NICHTS gelaufen ausser Trockenlaeufen (Kette
+`-DryRun`, Auswertung an Smoke-Material, Rezept-Lader). Benannter Nutzniesser: die Wahl zwischen W1 bis W4 (par.4a),
+also die Erzeugungs-Form von g4. Start nach dem Seed-Duell auf Wort des Nutzers.
+
+**Bau (geprueft 2026-12-14):**
+- Rezept `models/entity_g4_generation_probe.recipe.json`, Klassen `e-1pass`, `z-2pass`, `s-2pass-sym`. Gegen die
+  g3-Klasse `s1-policy` (`models/entity_g3_generation.recipe.json`) per `tools/recipe_config.resolve` verglichen: Arm E
+  unterscheidet sich NUR in `version`, `seed`, `games` (Args und Env gleich).
+- Spec `models/g2-b108s1.spec.json` = g2-b90s1 plus `two_pass_symmetric` 1, byte-gleich zu `models/g2-b104s1.spec.json`
+  (Arena-Kennung von S); Kennung vor dem Anlegen gegrept (g2-b107sN ist in `PREREG_entity_g3_experiment_plan.md` fuer
+  Arm T reserviert, g2-b108 frei).
+- Kette `tools/chains/entity_g4_generation_probe.ps1` (Arme nacheinander E, Z, S; `-DryRun`; Status
+  `logs/g4_generation_probe.status`; Abbruch bei MOSAIC_*-Shellvariablen, laufender Arena, Self-Play, Sonde, Build, vorhandenen
+  Zieldateien; ein laufendes `train.py` bricht nicht ab, wird als Nebenlast gemeldet und ins Artefakt geschrieben).
+  Schalter `-Profile` (Kostenprofil, 50 Partien je Arm) und `-Divergence` (KL gegen den Prior), beide Standard AUS.
+- Auswertung `tools/probes/generation_probe_report.py`, Artefakt `evaluations/artifacts/g4_generation_probe.json` mit
+  `laufzeit`-Block (Erzeugung, Summe der Manifest-Wanduhren) und `laufzeit_auswertung`.
+
+**Arme.** Gemeinsam: Netz `models/alphazero_g2-b87s1_moments_leafeu.onnx` (der Export der g3-Erzeugung, Manifest
+`data/manifest_g2-b90s1-policy_20261212_115803.json` `cli_args.model`), Klasse policy (Weg C, `deviate_prob` 1,0, sims 400,
+chunk 50, 10 Threads), Seeds Basis 20296000 (Chunk-Seed = Basis + Chunk-Index, also 20296000 und 20296001; kein Manifest und
+keine Prereg im Baum nutzt 20296xxx: `data/manifest_*` auf `cli_args.seed` 20280000-20299999 durchgesehen), je 100 Partien.
+
+| Arm | Klasse | Spec (Suche) | `MOSAIC_SINGLE_PASS_OTHER_VAL` (Labels, und Suche mangels Spec-Feld) | Version (Dateien) |
+| --- | --- | --- | --- | --- |
+| E | `e-1pass` | `g2-b90s1` | 1 | `g2-b90s1-g4probe-e` |
+| Z | `z-2pass` | `g2-b90s1` | 0 | `g2-b90s1-g4probe-z` |
+| S | `s-2pass-sym` | `g2-b108s1` | 0 | `g2-b108s1-g4probe-s` |
+
+Begruendung zum Pass-Modus: die Suche liest `single_pass_other_val` aus der Spec und faellt ohne Feld auf die Umgebung
+zurueck (`engine/src/net_mcts.rs:2415`), die Label-Pfade lesen die Umgebung (`net_mcts.rs:1375-1385`); weichen beide ab, warnt
+`self_play::run_net_self_play` (`net_mcts.rs:858` Warntext, Aufruf `self_play.rs:11311`). Alle drei Specs tragen das Feld
+NICHT (geprueft, die Kette prueft es vor dem Start), also entscheidet die Klassen-Umgebung beide Seiten gleich: keine
+Warnung. E ist die g3-Form (`MOSAIC_SINGLE_PASS_OTHER_VAL` 1 aus dem Rezept, `net_mcts.rs:2415`). Z und S brauchen 0:
+S mit Einpass ist ein harter Spec-Fehler (`net_mcts.rs:2435`). Folge fuer S, UNGEPRUEFT in der Wirkung: `two_pass_symmetric`
+ist ein Feld der SearchConfig (`net_mcts.rs:1390-1401`), die Label-Pfade ohne SearchConfig mitteln also nicht symmetrisch;
+S ist damit "symmetrische Suche, Standard-Labels mit zwei Paessen", wie in der Arena (dort gibt es keine Labels). Der
+Rezept-Waechter (`expect_engine_config`) liest nur die Umgebung (`lib.rs:1162`), sieht die Spec also nicht; darum die
+statische Pruefung in der Kette.
+
+**Messgroessen** (n, Grundmenge, Einheit; jeweils gegen den Verbraucher gelesen):
+1. **Kosten, Wanduhr:** n = 100 Partien je Arm, Grundmenge Erzeugungsform wie g3, Einheit s Wanduhr je Partie bei
+   10 Threads (`laufzeit.s_je_partie` des Manifests); Verbraucher: die g3-Zahlen in par.4a (2,36-3,48 s je Partie, gleiche
+   Einheit). Dazu Verhaeltnis zu E.
+2. **Kosten, Ort:** `-Profile`, n = 50 Partien je Arm, im Prozess (`tools/probes/selfplay_cost_profile.py`, chunk 10, NICHT
+   dieselben Partien wie Punkt 1), Einheit Thread-Sekunden je Partie (Summe ueber Threads, nicht Wanduhr). Aufteilung nach
+   Messpunkt (Netz-Inferenz, Bootstrap, Tiling, Suche), und der Mehrpreis gegen E in "in der Suche" (`gumbel_search_ns`)
+   und "ausserhalb" (Rest). **Knotenart und Runde liefert das Profil NICHT** (`profiling.rs` kennt Messpunkte, keine
+   Knotenarten). Ersatz, keine Zeit: Suchen und Sims je Knotenart und Runde aus `search_sims.executed` der Records
+   (Einheit je Partie); sie sagen, WORAUF ein zweiter Pass je Blatt aufschlaegt, nicht wie viel er kostet.
+3. **Diversitaet** (je Arm, gleiche Seeds):
+   - Anteil distinkter Kuppelbretter zu Rundenbeginn (n = Partien, Grundmenge erster Record je Runde, Einheit Anteil
+     distinkter Bretter), in drei Feinheiten (`slots`, `plates`, `full`). Neuheit gegen E (Anteil der Bretter, die E nicht
+     hat, Wilson-KI) mit Lesehilfe "E zweite gegen erste Haelfte". Trockenlauf an den Smoke-Armen (30 Partien): `plates` und
+     `full` sind ab Runde 2 zu 100 Prozent distinkt (saettigt, nicht aussagefaehig), nur `slots` in R2-R4 unterscheidet.
+   - Erste Abweichung der gespielten Zuege je Paar gleicher Seed (Z gegen E, S gegen E, S gegen Z; n = Paare, Einheit
+     Record-Index und Runde). Trockenlauf Smoke: alle 17 Paare weichen ab, Median Record-Index 3, alle in Runde 1: der
+     Anteil saettigt, aussagekraeftig ist der Index.
+   - Mittlere Entropie der Policy-Ziele (nat, Records mit mehr als einer Aktion).
+   - KL(Suchpolicy || Prior) je Runde und Knotenart: `tools/probes/net_search_divergence.py` laeuft auf Entity-Records
+     (Encoder `entity`, Netz g2-b87s1.pth, Val-Cache-Schluessel aus `models/manifest_train_g2-b25s1_p_20261203_163844.json`
+     wie `tools/chains/entity_g3_divergence_sims.ps1`), Grundmenge Records mit `root_q` und mehr als einer legalen
+     Aktions-ID. Schalter `-Divergence`, auf cuda oder `-DivergenceDevice cpu`; im Trockenlauf NICHT gelaufen (Last).
+   - **Fehlt:** `tools/probes/state_novelty_probe.py` (zustandsbasierte Neuheit aus `PREREG_tree_reuse.md` par.5 Nr. 1) ist
+     seit Commit d55382ee geloescht und war auf die Wuerfel-Sonden (`data/probe_asym`) zugeschnitten; das Bretter-Mass oben
+     ist der kleine Ersatz, nicht dasselbe Instrument (kein Platzierungs-JS, kein M3). Die gepaarte Abweichung nach Runde
+     (Wuerfel-Phase) entfaellt, da die Klasse keine Wuerfel hat.
+4. **Die sechs Standard-Kennzahlen** (CLAUDE.md, "Standard-Kennzahlen") aus den Records ueber
+   `tools/corpus_sanity_check.py` (`auswerten`; Quelle letzter Record je Partie, `score_geo`, `scoring_tile_points`; n =
+   Partien und Seiten je Arm, Einheit je Partie und Seite): Reihenauslastung, Spaltenauslastung, Strafleiste (Steine je
+   Partie und Seite), Punkte je Wertungsplatte, eigene Punkte, Margin (je Seite per Konstruktion 0 im Mittel, darum
+   zusaetzlich der Betrag |Differenz| je Partie). Alle ableitbar; die Strafleiste zaehlt Steine, nicht Strafpunkte.
+
+**Kosten (HERLEITUNG, nichts davon gemessen in dieser Sonde):**
+- Aus den Smoke-Zahlen 5,95 (Einpass) und 11,99 s (zwei Paesse) je Partie, je 100 Partien: Z = 2,01 x E, S = 1,04-1,05 x Z =
+  rund 12,5-12,6 s je Partie; E 100 x 5,95 = rund 10 Minuten, Z rund 20, S rund 21, zusammen rund 51 Minuten.
+  **Diese Basis ist GEBREMST** (`PREREG_entity_g3_window.md` "NACHTRAG 2026-12-11 nachmittags": Arm B sauber 3,13 s, das
+  In-Prozess-Profil 2,53 s) und wird deshalb nur als obere Schranke genannt.
+- Aus dem sauberen Wert E = 3,13 s (`data/manifest_g2-b90s1-speedprobe-b100_*`, g3-Erzeugung 3,48 s je Partie) und den
+  Profil-Verhaeltnissen aus den Artefakten `selfplay_cost_profile_g3_profile_{1pass,2pass}.json` (n = 20 Partien je Arm,
+  Spec g2-b90s1, Export leafeu): Wanduhr 2,53 gegen 3,77 s (Faktor 1,49), Thread-Zeit 20,81 gegen 33,98 s (Faktor
+  1,63). Daraus Z rund 4,7-5,1 s, S rund 4,9-5,4 s je Partie; E rund 5, Z rund 8, S rund 9 Minuten, zusammen rund 22
+  Minuten, plus Profil rund 10 Minuten (50 Partien je Arm).
+- **Ort des Mehrpreises, vorab aus denselben Profilartefakten (gerechnet 2026-12-14, n = 20 je Arm):** Mehrpreis 13,17
+  Thread-s je Partie, davon 12,77 in der Suche (97 Prozent), 0,40 ausserhalb (3 Prozent). Erwartung der Sonde daher:
+  der Mehrpreis sitzt nahezu vollstaendig in der Suche, W3 hat wenig zu holen. Die Sonde ersetzt n = 20 durch n = 50 und
+  fuegt S hinzu.
+
+**Leseregel (BESCHREIBEND, kein Tor).** Die Sonde entscheidet nichts; der Nutzer waehlt zwischen W1 bis W4 (par.4a). Berichtet
+werden die Zahlen aus 1 bis 4 je Arm und die Differenzen gegen E, ohne Schwelle fuer Diversitaet und Kennzahlen.
+**Schwelle fuer W3 (VORSCHLAG, vorab festgelegt, nicht beschlossen):** W3 wird verfolgt, wenn der Anteil des Mehrpreises
+(S minus E, Thread-Sekunden je Partie aus dem Profil) AUSSERHALB der Suche mindestens 50 Prozent betraegt; dann spart W3
+mindestens die Haelfte des Mehrpreises (Kosten E plus Mehrpreis in der Suche, `w3_kosten_gegen_E_herleitung` im
+Artefakt). Zwischen 20 und 50 Prozent: beschreiben, Nutzer-Entscheid; unter 20 Prozent: W3 faellt aus Kostensicht, es ist
+nichts zurueckzubauen. Die 50 Prozent sind eine Setzung (Mehrheit); die Profilartefakte sagen vorab rund 3 Prozent.
+Messfehler-Lesart: Wanduhr unter Nebenlast ist GEBREMST und nur als Verhaeltnis zwischen Armen brauchbar, wenn die Last
+waehrend aller drei Arme gleich war; Start darum exklusiv (Staffelstab), mit Training auf der GPU markiert die Kette die
+Last, die Planungsgroesse ist dann nicht gesichert.
 
 ## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
 
