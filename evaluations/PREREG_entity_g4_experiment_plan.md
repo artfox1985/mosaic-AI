@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena des Pakets plus Kontrast Kopf-Ast auf 52k geplant (par.9). -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -399,3 +399,43 @@ SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
    demselben Korpus als EIGENER Ast (eine neue Bauform bricht jeden Warmstart, par.3); Auslastungssonde Stufe 2.
 5. Prueffolge: Untergrenze (3a), die g3-Lesung (Faktoren A, D, E), die Attention-Ablation (par.6), dann die
    Bauform-Frage.
+
+## par.9 Bestaetigungs-Arena des kombinierten Rezepts vor der g4-Erzeugung (PLAN 2026-12-14, nichts gebaut)
+
+Nutzer 2026-12-14 auf die Uebersicht des Koordinators (52k, Kopf-Ast, S, Chip-Gedaechtnis, Netz-Tiling): *"ich denk nicht
+dass sie sich addieren. da gibt es sicher ueberlappungen"*, dann *"ja, trag das in die g4-prereg ein"*.
+
+**Bausteine und Belegstand** (je mit Fundstelle; Stand 2026-12-14):
+
+| Baustein | Stand | Beleg |
+| --- | --- | --- |
+| Fenster 52.000 (Plan T Faktor A) | traegt, vorlaeufig | +4,05 (z 8,4), nur Seed 1; `PREREG_entity_g3_experiment_plan.md` par.13 |
+| Kopf-Ast (parametrischer Hauptkopf, Lehrerstufe, Bloecke `d`) | traegt auf 26.000 | +2,14 (z 3,0); `PREREG_entity_g3_window.md` par.15.8 |
+| S in der Suche (`two_pass_symmetric` 1) | traegt mit Loeser und S0 | +5,33 gegen Z (z 9,4); g3-Plan par.12b; Erzeugung 1,34x E (par.4b ERGEBNIS) |
+| Chip-Gedaechtnis im Eingang | gesetzt (Korrektheit) | Nutzer-Entscheid, par.2; Plan T D +0,34 (z 0,7) |
+| Netz-Tiling (S4 ohne Loeser-Eingaben, ST, SR5) | gesetzt, Bauform offen | `PREREG_entity_net_tiling.md` par.4i-f; g3-b14 (S4-Eingang in g3) im Training |
+
+**Erwartung (HERLEITUNG, Nutzer und Koordinator einig):** die Effekte addieren sich NICHT. Fenster und Kopf-Ast wirken
+beide ueber die Wertziele (mehr Daten glaetten den Wert, der Kopf-Ast kalibriert ihn); S holte rund 60 Prozent seines
+Vorsprungs ueber Tiling-Punkte MIT Loeser, und genau diesen Teil ersetzt ST. Die Summe der Einzeleffekte ist darum keine
+Prognose fuer das Paket.
+
+**Geplante Messung (vor der g4-Erzeugung, aus dem g3-Fenster, ohne neue Generation):**
+1. **Paket gegen den besten g3-Stand:** Paket = Fenster 52.000, Chip-Eingang, ohne Loeser-Eingaben (S4-Eingang), mit
+   Kopf-Ast; gespielt mit ST und S. Gegner: bester g3-Stand nach Plan T Seed 2 (Kandidat g3-b08), in seiner Spec.
+   Frage: traegt das Paket als Ganzes (z >= 2)?
+2. **Kontrast Kopf-Ast auf 52.000:** dasselbe Paket ohne Kopf-Ast (Rumpf-Training wie Plan T, Bloecke wie der Bezug)
+   gegen das Paket mit. Zweck: der Kopf-Ast kostet drei Trainingsstufen statt einer (g3-b09 mit Zwischenstaenden,
+   Lehrerstufe g3-b10, Bloecke g3-b11; auf 26.000 rund 3 Stunden zusaetzlich fuer beide Seeds, gemessen an den
+   Ketten-Wanduhren, GEBREMST). Er kommt in g4 nur, wenn er auf der 52.000er-Basis ueber der Schwelle bleibt (z >= 2);
+   sonst entfallen die Stufen.
+3. Beide Arenen in der Bauform der g3-Aeste (200 Paare je Seed @400, Block 5, nativ, sechs Kennzahlen plus
+   Chip-Nutzung R1-R4), gepoolt 80 Bloecke, zwei Trainings-Seeds.
+
+**Was die Messung NICHT leistet:** sie zerlegt das Paket nicht in Einzelbeitraege. Bleibt Arena 1 deutlich unter der
+Erwartung, folgt bei Bedarf ein kleiner Teilfaktorplan ueber die Bausteine (Nutzer-Entscheid).
+
+**Voraussetzungen, vor dem Bau zu klaeren:** Plan T Seed 2 ausgewertet (A endgueltig, bester g3-Stand); g3-b14
+ausgewertet (S4-Eingang traegt in g3); Bauform des Netz-Tilings fuer das Paket (ST mit S0-Blatt, Arm (2S)); Rezept des
+Kopf-Asts auf 52.000 (Stufe-2-Regel par.15.3 der g3-Fenster-Prereg sinngemaess; Kennungen beim Bau, vorher greppen).
+Lauf nur auf Wort des Nutzers.
