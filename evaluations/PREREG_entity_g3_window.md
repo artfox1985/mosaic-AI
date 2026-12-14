@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b10 und g3-b11 gebaut (par.15.6/15.7), Arena gegen g3-b01 offen; g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b10 und g3-b11 gebaut, Arena gegen g3-b01 vorbereitet (par.15.6/15.7); g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1152,6 +1152,10 @@ von g3-b10 s1 zu pruefen: Start mitten in Epoche 2 ueber `--lr-schedule-start-ep
   Seeds, GEBREMST. Native Paritaet bestanden in beiden Seeds (`entity_native_margin_parity_g3-b11s{1,2}.json`,
   Toleranz 0,001). Specs `models/g3-b11sN.spec.json` gleich `models/g3-b01s1.spec.json` (diff leer), ohne
   `leaf_value_round_scale`.
-- **Vor der Arena gegen g3-b01sN (par.15.4) OFFEN, Nutzer-Entscheid:** (a) Pass-Einstellung (die Plan-T-Arenen
-  Seed 1 laufen mit zwei Paessen); (b) Stauchung: beide Seiten roh (wie die Plan-T-Arenen) oder beide mit eigenem
-  Fit nach par.9 (dann vorher zwei Fits je Seed). Lauf nur auf Wort des Nutzers.
+- **Arena gegen g3-b01sN (par.15.4) VORBEREITET.** Nutzer 2026-12-14: *"zwei paesse, beide roh, arena vorbereiten. die
+  stauchung bringt hier nicht mehr viel"*. Kette `tools/chains/entity_g3_b11_arena.ps1 -Seed N` (Seite A g3-b01sN,
+  Seite B g3-b11sN, `single_pass_other_val` 0 auf beiden Seiten, keine `leaf_value_round_scale`), Aufbau wie die
+  Plan-T-Arenen (200 Paare fest @400, c_puct 1,5, Block 5, nativ, sequential, sechs Kennzahlen). Tags / Arena-Seeds:
+  t58 / 20261391 (Seed 1), t59 / 20261392 (Seed 2), vorher gegreppt. Probelauf (`-DryRun`) beider Seeds sauber; Spec-
+  Kopien beider Seiten gleich und gleich der Plan-T-Kopie von g3-b01s1. Lesung: gepoolt 80 Bloecke, Schwelle |z| >= 2.
+  Start nur auf Wort des Nutzers, nach der Plan-T-Kette (CPU exklusiv fuer Arenen; Kette prueft das).
