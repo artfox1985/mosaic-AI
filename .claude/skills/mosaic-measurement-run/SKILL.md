@@ -46,7 +46,7 @@ Mit `run_in_background`, ohne `| tail`, ohne `> log`. Der Lauf braucht einen
 Fortschrittszaehler mit `flush=True` -- ein stummer Lauf ist ein Lauf, dessen
 Stand niemand kennt, und geschaetzte Restzeiten sind kein Ersatz.
 
-## Ins Artefakt, nicht nach STATUS
+## Ins Artefakt, nicht in ein Uebergabedokument
 
 Jeder Lauf schreibt seine Dauer in sein eigenes Ergebnis-JSON:
 

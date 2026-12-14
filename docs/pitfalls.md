@@ -856,13 +856,16 @@ vergleichbar mit der Sicht, die ein Mensch hat. Das gehoert korrigiert"*.
 Der Fixpunkt war von 2026-08-31 bis zur Neuverankerung am 2026-09-12 `hv1_anchor`; dieses
 Artefakt ist am 2026-09-13 geloescht worden und liegt nur noch im restic-Repo.
 
-### STATUS.md ist das Übergabedokument
+### Das Dashboard ist das Übergabedokument
 
 - 2026-08-17: an einem einzigen Tag haben drei überholte, aber plausible Quellen Zeit gekostet
   (ein Code-Kommentar statt der Primärquelle, ein "GÜLTIG"-Etikett an einer Messung, deren
   Voraussetzung weggefallen war, und eine Sonden-Skala, die zu 88 % im Trainingssatz lag).
 - Zweimal stand oben in STATUS.md noch "beide Wege negativ", während weiter unten schon der
   Befund stand, der das widerlegt.
+- 2026-12-14 (Nutzer: *"ich will ein dashboard statt dem status.md"*): die handgepflegte STATUS.md
+  veraltete mit mehreren parallelen Sitzungen schneller, als sie nachgezogen wurde. Seither
+  `docs/dashboard.html`, erzeugt aus Prereg-Köpfen, Ketten, Statusdateien und Arena-Artefakten.
 
 ### Rückwärts-Prüfung
 

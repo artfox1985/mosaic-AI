@@ -159,7 +159,7 @@ Gedaechtnis:
    `tools/parity_probe.py`-Aera (deren Soll-Hash `8c6684ff...` hing an
    `v20_2d_opp_brierbest` und ist am 2026-08-28 geschlossen worden).
 
-6. STATUS-Champion-Zeile + history-Kapitel nachziehen.
+6. Promotions-Prereg (Kopf ENTSCHIEDEN) + history-Kapitel nachziehen; das Dashboard folgt daraus.
 7. **Eingefrorenes Artefakt `models/frozen_champions/<neu>/`** (seit v21,
    `PREREG_agent_encapsulation.md` par.8): `model.onnx`, `model.pth`,
    `spec.json`, das Wheel, `manifest.json`, `golden_probe.json`

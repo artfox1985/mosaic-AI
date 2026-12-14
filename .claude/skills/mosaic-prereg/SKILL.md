@@ -25,6 +25,16 @@ python tools/generate_prereg_index.py
 Nicht auf den pre-commit-Hook warten: der prueft nur und blockt erst beim
 Commit.
 
+## Das Dashboard folgt dem Kopf (seit 2026-12-14)
+
+`docs/dashboard.html` (Nachfolger von STATUS.md) wird aus den Koepfen erzeugt:
+OFFEN = Aufgabe im Tab "Aktiv", ENTSCHIEDEN/UEBERHOLT = Tab "Abgeschlossen".
+Ein registriertes Verdikt ohne nachgezogenen Kopf laesst die Aufgabe im falschen
+Tab stehen. Kein Extra-Schritt: der pre-commit-Hook erzeugt die Seite selbst.
+Optional, fuer den Tessa-Vergleich im Dashboard: Zeile 2 der Prereg
+`<!-- DASHBOARD: teile=tiling,spalten -->` (sonst Stichwort im Kopf; Namen:
+`PART_KEYWORDS` in `tools/generate_dashboard.py`).
+
 ## Der Kopf ist ein STATUS, keine Chronik
 
 - Gueltige Status: **OFFEN / ENTSCHIEDEN / UEBERHOLT**.

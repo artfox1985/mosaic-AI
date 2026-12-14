@@ -23,11 +23,11 @@ Herkunft: Bestandsaufnahme vom 2026-12-09, `tools/chains/entity_path_to_2000_rep
    Befund Nr. 1, mit der Kette, die sie erzeugt.
 2. **Laufzeiten** der Generation aus den `laufzeit`-Bloecken bzw. `docs/measured_runtimes.md` (Self-Play,
    Training je Epoche, Arena je Arm).
-3. **Offene Nutzer-Entscheide** aus `evaluations/STATUS.md` Abschnitt 0 und den Koepfen der Generations-Preregs.
+3. **Offene Nutzer-Entscheide** aus den Koepfen der Generations-Preregs (Dashboard, Tab "Aktiv") und dem Chat des Nutzers.
 
 ## Ablauf
 
-1. **Abstand.** Elo des Champions (`evaluations/STATUS.md` Abschnitt 2) und Abstand zu 2000 in Leiter-Elo. Margin
+1. **Abstand.** Elo des Champions (`evaluations/elo_history.csv`, Promotions-Prereg) und Abstand zu 2000 in Leiter-Elo. Margin
    des besten Entity-Stands gegen Tessa mit n, Grundmenge, Einheit. Elo oberhalb von ~1700 kommt aus der Kette
    der Promotions-Kanten (Anker-Kante gesaettigt); KI nennen.
 2. **Zerlegung.** Rueckstand bzw. Vorsprung gegen Tessa nach Runde (R1-R5) und nach den sechs Standard-Kennzahlen
@@ -94,7 +94,7 @@ Herkunft: Bestandsaufnahme vom 2026-12-09, `tools/chains/entity_path_to_2000_rep
   `/mosaic-prereg` in der Generations-Prereg verbindlich.
 - Jede Aussage geprueft (Fundstelle `datei:zeile` oder par.) oder als ungeprueft / Herleitung markiert. Agenten-
   Befunde sind Behauptungen: tragende Zahlen selbst nachlesen.
-- Veraltete Stellen, die beim Lesen auffallen, als Liste am Ende (nachziehen nach der STATUS-Pflegeregel).
+- Veraltete Stellen, die beim Lesen auffallen, als Liste am Ende (nachziehen nach der Pflege-Regel in CLAUDE.md, Abschnitt "Das Dashboard ist das Uebergabedokument").
 - Fuer die Durchsicht vieler Preregs: Subagenten je Themenblock (Modell nach CLAUDE.md, Abschnitt
   "Subagenten"), nur lesend.
 

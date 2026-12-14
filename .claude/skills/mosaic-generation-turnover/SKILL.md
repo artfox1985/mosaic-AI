@@ -1,6 +1,6 @@
 ---
 name: mosaic-generation-turnover
-description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, STATUS-Neufassung mit Auslagerung nach archive/history.md, Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung, dazu die Vorab-Messungen von Sims-Zahl (Suche gegen Netz, Divergenz, Information oder Rauschen, Zugvergleich, Suchform des Schwarms) und Partienzahl (Mengen, Speicher, Dosispruefung, Probe-Chunk), dazu das Netz-Audit vor dem Training der naechsten Generation (Eingangs-Inventur, Residuen, Zielpruefungen, Perspektiv-Test, Wirkungs-Inventur).
+description: Generationswechsel VOR dem Start des Self-Plays der naechsten Generation (Nutzer-Auftrag 2026-09-05). Nutze das, sobald die Abnahmen einer Generation durch sind und die Erzeugung der naechsten ansteht, oder wenn der Nutzer "Generationswechsel", "aufraeumen vor v25" oder "vor dem Self-Play" sagt. Deckt ab - Maschine frei und Reihenfolge, daily-Snapshot ins restic-Repo mit Beleg, Loeschen obsoleter Ketten-Skripte in tools/, Loeschen nicht mehr gebrauchter Self-Plays, Bloecke und Monolithe (nur mit restic-Beleg und pfadgenauer Freigabe), Modelle nur nach Ruecksprache, Chronik-Kapitel nach archive/history.md (keine STATUS-Neufassung, das Dashboard ist generiert), Preregs, Laufzeiten, Namen, Anker, Einfrieren des Generators, Startbedingungen der Erzeugung, dazu die Vorab-Messungen von Sims-Zahl (Suche gegen Netz, Divergenz, Information oder Rauschen, Zugvergleich, Suchform des Schwarms) und Partienzahl (Mengen, Speicher, Dosispruefung, Probe-Chunk), dazu das Netz-Audit vor dem Training der naechsten Generation (Eingangs-Inventur, Residuen, Zielpruefungen, Perspektiv-Test, Wirkungs-Inventur).
 ---
 
 # Generationswechsel: Aufraeumen und Uebergabe vor dem naechsten Self-Play
@@ -171,19 +171,17 @@ Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezep
 - Vorher `restic snapshots --tag run:<name>` je Modell (train.py sichert
   jeden Lauf als Snapshot) -- ohne Marke kein Loeschvorschlag.
 
-### 6. STATUS neu schreiben, Historie aktualisieren
+### 6. Historie aktualisieren (STATUS-Neufassung entfaellt seit 2026-12-14)
 
-- Den vollstaendigen alten STATUS als Kapitel
-  `# Vollstaendiger STATUS-Stand vom <Datum> (vor der Neufassung)` ans Ende
-  von `archive/history.md` (Praezedenz 2026-08-25 und 2026-08-31), dazu ein
-  Kapitel mit dem Generationsbericht (Arme, Tore, Generatorwahl, Zahlen mit
-  Prereg-Verweis).
-- STATUS Neufassung: Abschnitt 1 "Was gerade laeuft" (leer bis auf die
-  Erzeugung), Champion und Elo, Prereg-Bestand (Ziel rund 7 OFFEN,
-  `project_open_preregs_target_seven`), Kostentabelle "Laufzeiten
-  (gemessen)" aus den Artefakten der Generation nach `docs/measured_runtimes.md`
-  uebertragen, offene Nutzer-Entscheide. Zahlen ohne Datum
-  markieren. Prozesswissen NICHT in STATUS, sondern in `docs/`
+- Ein Kapitel mit dem Generationsbericht ans Ende von `archive/history.md`
+  (Arme, Tore, Generatorwahl, Zahlen mit Prereg-Verweis). Es gibt kein
+  handgepflegtes Statusdokument mehr: das Dashboard (`docs/dashboard.html`)
+  entsteht aus Prereg-Koepfen, Ketten, Statusdateien und Arena-Artefakten.
+- Prereg-Bestand pruefen (Ziel rund 7 OFFEN, `project_open_preregs_target_seven`):
+  Kandidaten zum Schliessen dem Nutzer vorlegen; ein Verdikt (Kopf nachziehen)
+  schiebt die Aufgabe im Dashboard von selbst in "Abgeschlossen".
+- Kostentabelle der Generation aus den Artefakten nach
+  `docs/measured_runtimes.md` uebertragen. Prozesswissen in `docs/`
   (`feedback_status_is_not_longterm_memory`).
 - Preregs: alle Koepfe der Generation nachgezogen, dann
   `python tools/generate_prereg_index.py`; ENTSCHIEDENE der Generation mit
@@ -209,7 +207,7 @@ Ergebnisse in die Fenster-Prereg der neuen Generation, Werte ins Erzeugungsrezep
   Fenster, Monolith, Trainings-Arme), MIT gehaerteter Wartebedingung
   (leere Prozessantwort = belegt) und `--resume`-Hinweis fuer jedes
   Training. **Keine eigene Chronikdatei anlegen** (Nutzer 2026-09-09): das
-  Inhaltliche gehoert in die Prereg, der Stand in STATUS.md, die Chronik nach
+  Inhaltliche gehoert in die Prereg, der Stand im Dashboard (generiert), die Chronik nach
   `archive/history.md`. Die frueheren `night_run_<Datum>.md` waren eine zweite
   Chronik neben `history.md` und sind dorthin aufgeloest worden.
 

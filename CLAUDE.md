@@ -24,7 +24,7 @@ Eine unmarkierte Behauptung ist ein Regelbruch.
 Die vier Auslöser, an denen es jedes Mal schiefging:
 
 1. **Verhalten von Code**: erst lesen, dann sagen. Nicht aus dem Gedächtnis,
-   nicht aus `STATUS.md`, nicht aus einer Vorregistrierung.
+   nicht aus dem Dashboard, nicht aus einer Vorregistrierung.
 2. **Agenten-Befunde sind Behauptungen**, keine Fakten. Die tragende Zahl selbst
    nachprüfen, bevor sie weitergegeben oder verrechnet wird.
 3. **Spielregeln**: in `docs/engine_manual.md` oder in den Code schauen, nie
@@ -85,7 +85,7 @@ Moment sichtbar, in dem man es hinschreibt.
   Zug mit um; ein englischer Neubau neben deutschem Bestand ist der Zustand,
   den diese Regel abschafft.
 - **Unberuehrt bleibt die Inhaltssprache**: Kommentare, Doc-Kommentare,
-  Commit-Nachrichten, STATUS.md, Preregs und Chat bleiben deutsch, README
+  Commit-Nachrichten, Dashboard, Preregs und Chat bleiben deutsch, README
   bleibt englisch. Dateinamen bleiben englisch (naechster Abschnitt).
 - Fachbegriffe des Spiels werden uebersetzt, nicht durchgereicht:
   Musterreihe -> `pattern_line`, Kuppel(platte) -> `dome (tile)`,
@@ -103,7 +103,7 @@ Moment sichtbar, in dem man es hinschreibt.
 ## Gedankenstrich-Regel (Nutzer-Anweisung 2026-08-21, gelockert am selben Tag)
 
 - Der Geviertstrich (U+2014, "langer" Gedankenstrich) ist im CHAT
-  weiterhin erlaubt, in DOKUMENTEN und Repo-Dateien (README, STATUS,
+  weiterhin erlaubt, in DOKUMENTEN und Repo-Dateien (README, Dashboard,
   Preregs, docs/, Kommentare, diese Datei) nicht mehr.
 - Der Halbgeviertstrich (U+2013, "–") ist ueberall OK (Nutzer-Lockerung
   2026-08-21; so umgesetzt in docs/engine_manual.md).
@@ -149,7 +149,7 @@ still stehen.
 ist braucht in keiner prereg oder sonstigen notizen stehen. im chat kannst mich darueber informieren"*:
 - **Push-Stand:** nirgends, auch nicht im Chat (kein "nicht gepusht", kein "N Commits vor origin"); nur auf
   Nachfrage. Gepusht wird weiterhin nur auf ausdrueckliche Anweisung.
-- **Commit-Stand:** kein "nicht committet" / "committet als ..." in STATUS.md, Preregs, docs oder sonstigen
+- **Commit-Stand:** kein "nicht committet" / "committet als ..." in Dashboard, Preregs, docs oder sonstigen
   Notizen; im Chat darf ueber Commits informiert werden. Commit-Hashes als BELEG einer Bauform (z.B. "Bau: Commit
   `abc123`") bleiben erlaubt, sie sind Fundstellen, kein Stand.
 
@@ -394,13 +394,13 @@ Verschiedenes bedeutet (`run_heuristic_v1_vs_v2_arena`: `0` = alle Kerne;
 `run_net_vs_heuristic_v2_arena`: `<= 1` = sequenziell). Ohne sie ist
 `wanduhr_s` nicht vergleichbar.
 
-**Warum ins ARTEFAKT und nicht (nur) nach STATUS.md:** STATUS.md wird
-regelmässig gekürzt; Laufzeiten dort verrotten oder verschwinden. Im Artefakt
-des Laufs können sie nicht von ihm driften.
+**Warum ins ARTEFAKT und nicht (nur) in ein Übergabedokument:** Übergabedokumente
+werden regelmässig gekürzt; Laufzeiten dort verrotten oder verschwinden. Im
+Artefakt des Laufs können sie nicht von ihm driften.
 
-**STATUS.md trägt davon nur die Planungsgrösse** – eine kurze Kostentabelle
-"welcher Aufbau kostet wie lange", damit die nächste Sitzung einen Lauf
-einplanen kann, ohne ihn erst zu starten. Abschnitt "Laufzeiten (gemessen)".
+**`docs/measured_runtimes.md` trägt davon nur die Planungsgrösse** – eine kurze
+Kostentabelle "welcher Aufbau kostet wie lange", damit die nächste Sitzung einen
+Lauf einplanen kann, ohne ihn erst zu starten.
 
 **Dazu Pflicht bei allem, was länger als ein Werkzeugaufruf dauert:** ein
 Fortschrittszähler mit `flush=True` (Abschnitt "Lange Läufe NIE in eine
@@ -459,20 +459,42 @@ schärfer wird –, nicht „hilft künftig allgemein".
 
 # Teil 5: Dokumente pflegen
 
-## STATUS.md ist das Übergabedokument (Nutzer-Entscheid 2026-08-17)
+## Das Dashboard ist das Übergabedokument (Nutzer-Entscheid 2026-12-14, löst "STATUS.md ist das Übergabedokument" vom 2026-08-17 ab)
 
-`evaluations/STATUS.md` ist die **einzige** Quelle für den aktuellen Stand –
-kein Artifact, keine Kopie, keine zweite Ansicht. Überholte, aber plausible
-Zweitquellen haben nachweislich Zeit gekostet.
+`docs/dashboard.html` ist die **einzige** Quelle für den aktuellen Stand – keine
+Kopie, keine zweite Ansicht, **kein handgepflegtes Statusdokument** (die frühere
+`evaluations/STATUS.md` ist gelöscht, ihr letzter Stand steht in
+`archive/history.md`, Kapitel "Vollstaendiger STATUS-Stand vom 2026-12-14").
+Überholte, aber plausible Zweitquellen haben nachweislich Zeit gekostet.
 
-**Pflege-Regel:** Wer einen Befund erzeugt, trägt ihn im selben Zug in
-STATUS.md nach – und prüft dabei, ob ein *anderer* Abschnitt dadurch falsch
-wird. Für einen Menschen ist ein solcher Widerspruch ein Schönheitsfehler, für
-die nächste Sitzung eine Falschaussage.
+**Das Dashboard wird erzeugt, nicht gepflegt.** `tools/generate_dashboard.py`
+liest Prereg-Köpfe, `tools/chains/*`, `logs/*.status` und die Arena-Artefakte;
+der pre-commit-Hook erzeugt die Seite bei jedem Commit neu und stagt sie
+(`python tools/generate_dashboard.py --watch 60` hält sie live). Daraus folgt
+der Handgriff, und er ist KEIN Extra-Schritt:
+
+- **Aufgabe anlegen** = eine Prereg mit Zeile-1-Kopf `OFFEN` (Frage) und/oder
+  eine Kette in `tools/chains/` mit Kommentarkopf, der `PREREG_<name>.md`
+  nennt, und einer Statusdatei `logs/<muster>.status` im Skript. Die Kette
+  erscheint, sobald ihre Statusdatei existiert (Kette ohne Status: bis 24 h).
+- **Aufgabe abschließen** = Verdikt in der Prereg registrieren (Kopf auf
+  `ENTSCHIEDEN`/`UEBERHOLT`) bzw. die Kette schreibt `fertig`. Die Aufgabe wandert
+  in den Tab "Abgeschlossen".
+- **Zuordnung zu Teilen des Tessa-Vergleichs** (Runde, Tiling, Spalten, ...):
+  Stichwort im Prereg-Kopf, oder optional Zeile 2 der Prereg
+  `<!-- DASHBOARD: teile=tiling,spalten -->` (Namen: `PART_KEYWORDS` in
+  `tools/generate_dashboard.py`).
+
+**Pflege-Regel:** Wer einen Befund erzeugt, trägt ihn in der **Prereg** nach
+(Kopf und Körper, Abschnitt "Prereg-Statuskopf und Index") und prüft dabei, ob
+ein *anderer* Abschnitt dadurch falsch wird. Für einen Menschen ist ein solcher
+Widerspruch ein Schönheitsfehler, für die nächste Sitzung eine Falschaussage.
+Prozesswissen gehört nach `docs/`, Chronik nach `archive/history.md`. **Der
+Dashboard-Text bleibt bewusst kurz**; Herleitungen stehen in den Preregs.
 
 ## Rückwärts-Prüfung: wer ein Ergebnis registriert, sucht seine Konsumenten (Nutzer-Anweisung 2026-09-07)
 
-Die Pflege-Regel oben greift nur INNERHALB von STATUS.md. Sie muss über den
+Die Pflege-Regel oben greift nur INNERHALB einer Datei. Sie muss über den
 ganzen Baum gelten, denn eine Zahl wird nicht dort falsch, wo sie steht,
 sondern dort, wo sich jemand auf sie berufen hat.
 
@@ -500,8 +522,8 @@ ist nur der Handgriff -- bei Widerspruch gilt dieser Abschnitt.
   wird daraus GENERIERT (tools/generate_prereg_index.py). Der
   Tabellenteil des Index wird NIE von Hand editiert.
 - **Wer ein Ergebnis oder Verdikt in einer Prereg registriert, zieht
-  IM SELBEN ZUG den Zeile-1-Kopf nach** (gleiche Pflegeregel wie bei
-  STATUS.md).
+  IM SELBEN ZUG den Zeile-1-Kopf nach** (der Kopf speist Index UND
+  Dashboard; ein vergessener Kopf lässt die Aufgabe im falschen Tab stehen).
 - **Der Kopf ist ein STATUS, keine Chronik.** `HEADER_SEARCH_LIMIT = 4096`
   (tools/generate_prereg_index.py): waechst Zeile 1 darueber hinaus, faellt
   die Datei STILL aus dem Index -- der Generator meldet nur "ohne parsebaren
@@ -542,7 +564,7 @@ Was die Skills nicht selbst tragen, aber hier gilt:
 - **Generationswechsel** (Nutzer-Auftrag 2026-09-05): Maschine frei,
   Einfrieren, daily-Snapshot mit restic-Beleg, obsolete Ketten-Skripte,
   tote Self-Plays/Bloecke/Monolithe, Modelle nur nach Ruecksprache,
-  STATUS-Neufassung mit Auslagerung nach archive/history.md.
+  Chronik-Kapitel nach archive/history.md (Dashboard braucht keine Neufassung).
 - **Lagebericht** (feste Marke Elo 2000, Nutzer 2026-12-09): nach den
   Abnahme-Arenen und VOR dem Festlegen der naechsten Aeste. Abstand zu Tessa,
   Zerlegung, Hebel nach Beleg, Versuchsplan mit hoechstens 16 Laeufen,
@@ -550,5 +572,6 @@ Was die Skills nicht selbst tragen, aber hier gilt:
   mit 2 Seeds** (Nutzer 2026-12-10: *"mit 8 läufen mein ich eigentlich 8x
   jeweils 2 seeds"*), nicht ein einzelnes Training.
 - **Sitzungswechsel:** eine neue Sitzung ist ein Arbeitsauftrag-Chip im
-  Projektordner, KEIN Subagent (Nutzer-Anweisung 2026-09-03); vorher STATUS
-  Abschnitt 1 als Uebergabe, Scratchpad-Skripte in den Baum, eigene Wecker aus.
+  Projektordner, KEIN Subagent (Nutzer-Anweisung 2026-09-03); vorher Dashboard
+  erzeugen, die Uebergabe (Freigaben, Verbote, offene Entscheide) in den Prompt
+  des Chips, Scratchpad-Skripte in den Baum, eigene Wecker aus.

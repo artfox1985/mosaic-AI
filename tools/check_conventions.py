@@ -23,7 +23,7 @@ die Nummern in Meldungen, docs/ und Commit-Nachrichten zitiert werden.
                                   tragen. Die Zahl bleibt sichtbar, der Zwang
                                   faellt. ROT bleibt nur der kaputte Fall:
                                   size_baseline.json fehlt ganz.
-  2. Doku-Sprachkonvention    -- README.md englisch, STATUS.md/history.md
+  2. Doku-Sprachkonvention    -- README.md englisch, archive/history.md
                                   deutsch (Stopwort-Mehrheit, grosszuegig).
   3. Keine neuen `#NN`        -- jede `Task #NN` muss in
                                   evaluations/TASK_NUMBER_REGISTRY.md
@@ -238,7 +238,6 @@ MIN_STOPWORD_SAMPLE = 20  # weniger Stopwoerter -> Heuristik unzuverlaessig, ueb
 DOC_LANGUAGE_RULES = [
     # (repo-relativer Pfad, Klartext-Label, erwartete Sprache "en"/"de")
     ("README.md", "englisch", "en"),
-    ("evaluations/STATUS.md", "deutsch", "de"),
     ("archive/history.md", "deutsch", "de"),
 ]
 
@@ -280,7 +279,7 @@ def check_doc_language(staged_only: bool, staged_files: set[str]) -> list[str]:
             violations.append(
                 f"REGEL 2 (Doku-Sprachkonvention): {relpath} soll {label} sein, aber englische "
                 f"Stopwoerter ({en}) uebertreffen deutsche ({de}) im Fliesstext.\n"
-                "  Konsequenz: STATUS.md/history.md sind die deutschsprachige Betriebsdoku (siehe "
+                "  Konsequenz: archive/history.md ist die deutschsprachige Betriebsdoku (siehe "
                 "CLAUDE.md / MEMORY 'Docs language convention'); ein ueberwiegend englischer Abschnitt "
                 "bricht mit dieser Konvention und macht die Datei fuer den Rest inkonsistent.\n"
                 "  Ausweg: den Abschnitt ins Deutsche zuruecksetzen. Einzelne englische Fachbegriffe/"

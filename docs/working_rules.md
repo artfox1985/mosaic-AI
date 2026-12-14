@@ -340,7 +340,7 @@ gemessen).
   Wiederholungslauf des Strafleisten-Tors war byte-identisch), alles mit
   Netz-Zufall nicht ohne Weiteres. Zurueckdrehen: `.gitignore`-Zeile entfernen
   und `git add -f evaluations/artifacts`.
-- **Der Ahead-Stand wird im CHAT gemeldet, NICHT in STATUS gefuehrt** -- dort
+- **Der Ahead-Stand wird im CHAT gemeldet, NICHT im Dashboard gefuehrt** -- dort
   verrottet er sofort (Nutzer 2026-08-28).
 - **Rezeptdatei statt langer Flag-Listen** (Nutzer 2026-09-26: *"Das kannst generell einfuehren
   fuer Funktionen mit vielen flags"*). Werkzeuge mit vielen Flags und Umgebungsvariablen

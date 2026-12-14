@@ -1,6 +1,6 @@
 ---
 name: mosaic-handover
-description: Eine laufende Sitzung an eine NEUE, eigenstaendige Sitzung uebergeben (Kontextfenster fast voll, Nachtprogramm laeuft weiter, Schichtwechsel). Nutze das, wenn der Nutzer "neue Sitzung", "Uebergabe" oder "Schichtwechsel" sagt oder wenn das eigene Kontextfenster zur Neige geht, waehrend Hintergrundlaeufe noch offen sind. Deckt ab - was VOR der Uebergabe in den Baum muss, wie STATUS Abschnitt 1 als Uebergabe gebaut wird, welcher Mechanismus eine echte neue Sitzung oeffnet (eigenstaendige Sitzung per Arbeitsauftrag-Chip oder start_session plus sofort detach_session; NICHT Subagent, NICHT verknuepfte Nebensitzung), was die alte Sitzung danach noch darf.
+description: Eine laufende Sitzung an eine NEUE, eigenstaendige Sitzung uebergeben (Kontextfenster fast voll, Nachtprogramm laeuft weiter, Schichtwechsel). Nutze das, wenn der Nutzer "neue Sitzung", "Uebergabe" oder "Schichtwechsel" sagt oder wenn das eigene Kontextfenster zur Neige geht, waehrend Hintergrundlaeufe noch offen sind. Deckt ab - was VOR der Uebergabe in den Baum muss, wie die Uebergabe (Dashboard plus Prompt der neuen Sitzung) gebaut wird, welcher Mechanismus eine echte neue Sitzung oeffnet (eigenstaendige Sitzung per Arbeitsauftrag-Chip oder start_session plus sofort detach_session; NICHT Subagent, NICHT verknuepfte Nebensitzung), was die alte Sitzung danach noch darf.
 ---
 
 # Uebergabe an eine neue Sitzung
@@ -44,8 +44,8 @@ sagt deshalb ausdruecklich, dass im Projektordner gearbeitet wird.
 1. **Zustand aufnehmen, nicht aus dem Gedaechtnis.** Hintergrundlaeufe mit
    Stand ZAEHLEN (Dateien im Zielordner, Artefakt vorhanden ja/nein), `git
    status`, `git log -1`, Zahl ungepushter Commits (`git rev-list --count
-   origin/main..HEAD`). Diese Zahlen kommen in STATUS und in die erste
-   Nachricht.
+   origin/main..HEAD`). Diese Zahlen kommen in die erste
+   Nachricht (nicht ins Dashboard).
 2. **Sitzungsgebundenes in den Baum.** Alles, was im Scratchpad liegt und
    die naechste Sitzung braucht (Kettenskripte, Auswerteskripte), wandert
    nach `tools/` bzw. `evaluations/` -- OHNE absolute Pfade und Nutzernamen
@@ -53,8 +53,10 @@ sagt deshalb ausdruecklich, dass im Projektordner gearbeitet wird.
    Pruefen mit dem Pruefbefehl aus CLAUDE.md "Oeffentliches Repo: keine
    Rechnerstruktur" (muss die neue Datei NICHT listen). Das Scratchpad der
    alten Sitzung ist fuer die neue unerreichbar.
-3. **STATUS Abschnitt 1 zur Uebergabe umschreiben** (es ist das EINZIGE
-   Uebergabedokument, CLAUDE.md). Aufbau:
+3. **Dashboard erzeugen** (`python tools/generate_dashboard.py`; Laeuft-Teil
+   kommt aus den Statusdateien, nichts wird von Hand umgeschrieben) **und die
+   Uebergabe-Notiz fuer den Prompt aufbauen** (das Dashboard kennt keine
+   Freigaben und Verbote). Aufbau der Notiz:
    * Kopfzeile mit Datum, Uhrzeit und Anlass.
    * "LAEUFT": jeder offene Hintergrundlauf mit Werkzeug, Start, Stand,
      erwartetem Ende, Zielordner, Artefaktpfad, und was er noch LIEST
@@ -84,7 +86,7 @@ sagt deshalb ausdruecklich, dass im Projektordner gearbeitet wird.
    `session_id`; das Ergebnis muss "is now a top-level session" melden. Scheitert das Loesen: dem Nutzer sagen,
    er loest sie per Rechtsklick in der Seitenleiste, "Detach to top level". `cwd` = Projektordner; `title` als
    Imperativ; `prompt` VOLLSTAENDIG selbsttragend, weil die neue Sitzung
-   nichts anderes hat: zuerst-lesen-Liste (CLAUDE.md, STATUS Abschnitt 1,
+   nichts anderes hat: zuerst-lesen-Liste (CLAUDE.md, `docs/dashboard.html`,
    Chronik), Freigaben und Verbote, die nummerierten Schritte mit
    Fundstellen, Meldewege (Nutzer im Chat informieren, wenn X durch ist),
    Verhalten bei Blockaden (anhalten, sichern, fragen; Anker ROT ist
@@ -108,7 +110,7 @@ Sitzung vorher an.
 - [ ] Stand der Laeufe gezaehlt, nicht geschaetzt
 - [ ] Nichts Notwendiges liegt mehr nur im Scratchpad
 - [ ] Neue Repo-Dateien ohne Rechnerpfade (Pruefbefehl aus CLAUDE.md, Abschnitt "Oeffentliches Repo")
-- [ ] STATUS Abschnitt 1 traegt Laeuft / Reihenfolge / Freigaben / Verbote / offene Entscheide
+- [ ] Dashboard erzeugt; der Prompt traegt Laeuft / Reihenfolge / Freigaben / Verbote / offene Entscheide
 - [ ] Baum sauber, committet, nicht gepusht; Ahead-Stand gemeldet
 - [ ] Eigene Wecker und Monitore gestoppt
 - [ ] Chip-Prompt selbsttragend, `cwd` = Projektordner

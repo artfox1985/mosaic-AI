@@ -9,7 +9,7 @@ hier, wie eine Generation zustande kommt und woran sie gemessen wird.
 **Diese Datei beschreibt das VERFAHREN fuer eine beliebige Generation N, nicht
 einen konkreten Durchlauf.** Wo eine Generation eigene Zahlen, Zuschnitte oder
 Arme hat, stehen die in ihrer eigenen Fenster-Prereg (`PREREG_vN_window.md`)
-und der aktuelle Stand in `evaluations/STATUS.md`. Wer hier eine konkrete
+und der aktuelle Stand im Dashboard (`docs/dashboard.html`, generiert). Wer hier eine konkrete
 Generation einsetzt, hat die Datei falsch benutzt.
 
 Die Mechanik war laengst gebaut -- `self_play.py`, die Korpus-Sonden,
@@ -337,7 +337,7 @@ anderer sein.
   `PREREG_vN_window.md`.
 * Die Trainings-Arme einer Generation -- `generation_naming.md`.
 * Der aktuelle Stand, die laufenden Zahlen und welche Generation gerade dran
-  ist -- `evaluations/STATUS.md`.
+  ist -- `docs/dashboard.html` (generiert, Quellen: Prereg-Koepfe, Ketten, Statusdateien).
 * Ob die Schleife automatisiert wird. Heute ist sie eine Abfolge von
   Handgriffen mit Toren; ein Treiberskript waere Bequemlichkeit, und die
   Erfahrung dieser Kampagne spricht dafuer, die Tore erst von Hand zu fahren,
