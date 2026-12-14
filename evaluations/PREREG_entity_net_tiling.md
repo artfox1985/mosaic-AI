@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Abschluss per Netzwert, Runde 1-4) neutral, Margin +0,94 bei Block-SE 0,87, Standard der Linie (par.10.21). S1 (g2-b16) offline abgenommen, spielt wie erwartet schwaecher als S0: t19 gepoolt -0,98 Punkte je Partie (z -2,28, 80 Bloecke); Kettenregel GEFALLEN, S2 wird direkt gegen S0 gemessen (par.4i-e, par.4i-a). S2-Sims-Stufe 8 gewaehlt (t70-t73 auf g2-b16, gepoolt z +0,98 gegen 32, par.4i-e); S1/S2 auf g3-b13 registriert (par.4i-f); S4 direkt auf S0 (ohne S1-S3, Loeser-Eingaben fallen weg), SR5 davor eingetaktet; S2-Arena und S3 zurueckgestellt (par.4i-f); ST offen. -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5, S4-Eingang und ST gebaut, nichts gelaufen; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -672,3 +672,20 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     Lib 1.045 gruen, 1 rot (bekannter Flake `role_swap_gives_the_same_game`, einzeln gruen); vom Koordinator
     nachgeprueft: Commits, Feld im Code, kein Konflikt mit main. NICHT gelaufen: Wheel, Anker-Pruefung,
     Kostentor.
+  - **ARM S UNTER ST, registriert 2026-12-14 VOR Bau und Lauf** (Nutzer in der g3-Sitzung: *"ja, beides"*, ueber
+    diese Sitzung eingetragen). Herkunft: `PREREG_entity_g3_experiment_plan.md` par.12b, Arm S (Spec-Feld
+    `two_pass_symmetric` 1, beide Paesse nullsummen-konsistent gemittelt) schlug Z (zwei Paesse, Bestand) mit
+    +5,33 Punkten je Partie (z 9,4, laut Kopf jener Prereg), rund 60 Prozent davon Tiling-Punkte, gemessen mit
+    Loeser-Eingaben und S0-Tiling. **Geprueft 2026-12-14, dass S unter ST mitwirkt:** ST bewertet jeden Abschluss
+    ueber `node_from_net_outputs` mit einer Kopie der Suchkonfiguration (`leaf_cfg`, net_mcts.rs:4833), der Gegner-
+    Pass laeuft, wenn der Knoten ihn braucht (`need_other_pass` aus `single_pass_at`, net_mcts.rs:5418 und 7543;
+    Batch net_mcts.rs:4859-4884), und die Mittelung von S sitzt in genau diesem Pfad (net_mcts.rs:5676). Die
+    S0-Wahl selbst (`value_select_win_prob`, Rohwert, ein Pass) liest S NICHT; S2 ebenso nicht (laut Modulkopf
+    `tiling_search.rs`, S2 ist zurueckgestellt). **Arm (2S):** wie Hauptarm (2), dasselbe Netz, Spec zusaetzlich
+    `two_pass_symmetric` 1; gemessen als gepaarte Arena (2S) gegen (2), ohne eigenes Training. Erst wenn (2S)
+    gewinnt, wird ueber ein Training mit S im Self-Play entschieden (Nutzer-Wort). Mass wie bei den S4-Armen:
+    Punkte je Partie gepaart, Chip-Nutzung Runde 1-4, sechs Kennzahlen; Kosten: das ST-Kostentor laeuft zusaetzlich
+    einmal mit S-Spec (beide Seiten mit zwei Paessen, daher ungefaehr gleiche Netzlast erwartet, Annahme). Grenzen:
+    `two_pass_symmetric` 1 verlangt `single_pass_other_val` 0 und verbietet `round_transition_leaf` 1 (net_mcts.rs:2435,
+    2749). Ob der Vorsprung unter ST groesser oder kleiner ausfaellt als +5,33, ist offen: ein Teil des Tiling-
+    Vorsprungs von S kam aus der Drafting-Suche, die ST jetzt um die Aufzaehlung erweitert.
