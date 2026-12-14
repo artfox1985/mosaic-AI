@@ -21,6 +21,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 - **Hauptmaschine CPU:** Seed-Duell g2-b87s1 gegen s2: +0,01 (SE 0,88), kein Unterschied (`PREREG_arena_seed_variance.md` par.5). Plan-T-Arenen Seed 1 FERTIG
   (17:34, 64.677 s GEBREMST); Zwischenstand `PREREG_entity_g3_experiment_plan.md` par.13: A Fenster +4,05 (z 8,4),
   C +0,91 (z 1,9), D/E null; vorlaeufig bis Seed 2. Erzeugungs-Sonde FERTIG (g4 par.4b); Divergenz-Nachlauf laeuft seit 20:50 (Fix `65ef8b1a`), danach Maschine an die Netz-Tiling-Sitzung (baut g3-b14, S4-Eingang in g3).
+- **Zweite Maschine:** Plan-T-Arenen Seed 2 (t42-t49) LAUFEN laut Nutzer (2026-12-14, *"drueben ist schon lange
+  gestartet"*); Stand, Pruefsummen-Schritt und Smoke drueben ungeprueft (Freigabe von hier nicht erreichbar).
 - **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) FERTIG, geholt
   (66 Dateien hashgleich); Stufe-2-Regel: VERFALL in beiden Seeds, g3-b10 laeuft ab K (s1 e2p50, s2 ep1), Start auf
   Nutzer-Wort (`PREREG_entity_g3_window.md` par.15.6). S2-Sims-Stufe beide Seeds FERTIG und ausgewertet: 8 Sims gewaehlt (t70-t73, `PREREG_entity_net_tiling.md` par.4i-e).
