@@ -630,3 +630,14 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     das Netz lernt es aus den so gespielten Partien. Schwerpunkt der Auswertung: Chip-Nutzung in Runde 1-4
     (Chips genommen im Drafting, eingesetzt je Runde, am Rundenende gehalten, am Spielende ungenutzt, Chip-
     Komplettierungen je Runde), neben den sechs Standard-Kennzahlen. Arm (1) bleibt als Referenz fuer den Verlust.
+  - **SR5 GEBAUT 2026-12-14** (Zweig `sr5-round5-enumeration`, nach main gemischt als `9ffcebe5`): Aufzaehlung in
+    `engine/src/tiling_enumeration.rs` (Verhalten unveraendert, die alten S0-Tests gruen); Spec-Feld
+    `round5_tiling_enumeration` (0/1, Default 0 = `best_first_step_round5`, je Seite, kein Env-Knopf), bei 1 waehlt
+    Runde 5 unter allen Abschluessen den hoechsten eigenen Endstand (Gleichstand: erster gefundener; der Bestand nimmt
+    den letzten); Arena-Logzeile `[tiling_r5]`, Record `tiling_choice.chooser` "sr5" mit Zaehlern; Python-Einstieg
+    `round5_enumeration_compare_from_json`; Sonde `tools/probes/round5_enumeration_probe.py` fuer Schritt 1 auf den
+    Runde-5-Tiling-Records (`state.phase` "tiling", `state.round` 5; in einer g3-Datei 116 von 2.050 Records). Wirkt
+    nur in der vereinheitlichten Spielschleife (Arena, Self-Play), nicht in der GUI. Pruefung laut Bau-Agent:
+    `cargo test --release --lib` 1.039 gruen, 1 rot (`role_swap_gives_the_same_game`, schlug auch auf dem Stand vor
+    dem Bau unter Last an, Ursache offen), Python-Tests gruen; vom Koordinator nachgeprueft: Commits, Umzug, Modul-
+    Inhalt, keine Ueberschneidung mit main. NICHT gelaufen: Wheel-Installation, Anker-Pruefung, echte Sonde.
