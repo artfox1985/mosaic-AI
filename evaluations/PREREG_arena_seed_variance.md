@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5). -->
+<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 registriert, Lauf offen (par.5b). -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
 ## par.0 Herkunft
@@ -158,3 +158,19 @@ Punkte je Partie, Margin B (s2) minus A (s1). Laufzeit 3.089 s Wanduhr, 14.262 s
   die uebrigen sieben Kriterien schliessen 0 ein. Bei acht Kriterien ist ein Treffer mit 95-%-Intervall im Rahmen
   des Zufalls (HERLEITUNG).
 - **Folge:** ob ein zweites Duell (s1-s3 oder s2-s3) laufen soll, entscheidet der Nutzer (Lesung oben).
+
+## par.5b Zweites Duell: g2-b87s1 gegen g2-b87s3 (registriert 2026-12-14, VOR dem Lauf)
+
+Nutzer 2026-12-14: *"Ja, s1 gegen s3"*. Bauform, Kennzahl und Lesung wie par.5; Abweichungen:
+
+- **Paar:** A = g2-b87s1, B = g2-b87s3 (`models/alphazero_g2-b87s3_leafeu.onnx`, SHA-256-Anfang `527dee951f96deb6`,
+  gleich dem Stand von t18 laut `tools/chains/entity_g2_b87_seed3_report.md`).
+- **Spec B:** `models/g2-b87s3.spec.json` liegt nicht mehr im Baum (nie getrackt). Laut Seed-3-Bericht war sie
+  bytegleich mit `g2-b28s3.spec.json` (Hash `9795128a7ec0c35f`); `models/g2-b87s1.spec.json` hat am 2026-12-14
+  denselben Hash. Beide Seiten spielen darum mit `models/g2-b87s1.spec.json`; die Spec von B ist inhaltlich die
+  von t18.
+- **Arena-Seed:** wieder 20263101. A spielt damit dieselben Startbedingungen wie in par.5; die beiden Duelle teilen
+  sich die Seite A und sind darum nicht unabhaengig (HERLEITUNG: der Rest der Stochastik kommt aus der Suche).
+- **Zusatzlesung:** zusammen mit par.5 sind zwei Seed-Abstaende direkt gemessen (s2 minus s1, s3 minus s1); ihre
+  Differenz (s3 minus s2) ist abgeleitet, nicht gespielt.
+- Artefakt `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s3_s20263101_fixed200.json`.
