@@ -246,6 +246,9 @@ def main():
                 kz["platten_je_kriterium"].setdefault(key[1], {})[key[2]] = v
         for k in EFFECT_KEYS:
             kz["differenz_b_minus_a"][k] = kz["seiten"]["B"][k] - kz["seiten"]["A"][k]
+        # "margin" ist je Seite aus eigener Sicht (A = -B); B minus A zaehlte sie doppelt. Registriert ist die
+        # Margin von Seite B (Punkte je Partie, B minus A).
+        kz["differenz_b_minus_a"]["margin"] = kz["seiten"]["B"]["margin"]
         for crit, vb in kz["platten_je_kriterium"]["B"].items():
             va = kz["platten_je_kriterium"]["A"].get(crit)
             kz["platten_differenz_b_minus_a"][crit] = None if va is None or vb is None else vb - va
