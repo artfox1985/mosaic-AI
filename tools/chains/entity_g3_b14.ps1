@@ -24,12 +24,16 @@
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_b14.ps1 -Seed 1
 # -DryRun prueft die Vorbedingungen (meldet Fehlendes als Warnung) und druckt nur die Befehle.
+# -ResumeAfterBody: Fortsetzen ab A1, wenn der Rumpf schon durch ist (models/alphazero_<name>_p.pth und _p_ep2.pth liegen);
+# Cache und Rumpf werden uebersprungen, alle Ziele ab A1 muessen fehlen. Anlass: g3-b14s1 brach am 2026-12-15 in A1 ab
+# (flat_columns ohne S4-Breite, tools/probes/round_block_probe.py), der Rumpf war fertig.
 # Die Belegt-Pruefung sperrt nur andere GPU-Laeufe; Cache-Bau und Erzeugung duerfen daneben laufen (CLAUDE.md, Stand 2026-12-05).
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$NoMerge,
+    [switch]$ResumeAfterBody,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -89,8 +93,15 @@ $spec = "models/$name.spec.json"
 
 $need = @($recipePath, $fileList, $trainList, $valList, "models/alphazero_$load.pth", $specSrc)
 foreach ($f in $need) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
-if (-not (Test-Path $cacheFile) -and $NoMerge) { $problems += "fehlt: $cacheFile (und -NoMerge)" }
-foreach ($f in ((Get-G3BlockTargets $bp) + @($spec, "models/alphazero_$bodyName.pth", $ckpt, $runtimeOut))) {
+if (-not (Test-Path $cacheFile) -and ($NoMerge -or $ResumeAfterBody)) { $problems += "fehlt: $cacheFile (und -NoMerge oder -ResumeAfterBody)" }
+$bodyTargets = @("models/alphazero_$bodyName.pth", $ckpt)
+if ($ResumeAfterBody) {
+    foreach ($f in $bodyTargets) { if (-not (Test-Path $f)) { $problems += "fehlt fuer -ResumeAfterBody: $f (Rumpf nicht durch)" } }
+    $mustBeAbsent = (Get-G3BlockTargets $bp) + @($spec, $runtimeOut)
+} else {
+    $mustBeAbsent = (Get-G3BlockTargets $bp) + @($spec, $runtimeOut) + $bodyTargets
+}
+foreach ($f in $mustBeAbsent) {
     if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" }
 }
 # MOSAIC_*-Variablen in der Shell veraendern Cache-Schluessel und kollidieren mit dem Manifest-Abgleich der Sonden;
@@ -121,6 +132,7 @@ $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class"
 Write-Host "=== $(Get-Date -Format s) $name (Bezug $refName, Fenster $win, Cache $cacheFile, Geraet $Device, Warmstart $load slice)"
 if ($DryRun) {
     Write-Host "[DryRun] Umgebung aller Schritte: $(($s4Env.Keys | ForEach-Object { "$_=$($s4Env[$_])" }) -join ' ') (Shell-Variablen der Kette)"
+    if ($ResumeAfterBody) { Write-Host "[DryRun] -ResumeAfterBody: Cache und Rumpf werden uebersprungen (liegen: $($bodyTargets -join ', '))" }
     Write-Host "[DryRun] Cache fehlt: $(-not (Test-Path $cacheFile)); dann (Datei-Bloecke der neuen Variante werden gebaut) mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
     Write-Host "[DryRun] $(Format-Cmd $mergeArgs)"
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
@@ -147,17 +159,21 @@ if (-not (Test-Path $cacheFile)) {
 }
 Remove-Item Env:MOSAIC_ENTITY_NATIVE -ErrorAction SilentlyContinue
 # ---- (2) Rumpf ----
-Set-Step "rumpf"
-& python @bodyArgs
-Assert-Ok "Rumpf $bodyName"
-if (-not (Test-Path $ckpt)) { Fail "Rumpf ohne Checkpoint der Epoche 2: $ckpt fehlt" }
+if ($ResumeAfterBody) {
+    Write-Host "=== $(Get-Date -Format s) $name -ResumeAfterBody: Rumpf liegt ($ckpt), weiter ab A1"
+} else {
+    Set-Step "rumpf"
+    & python @bodyArgs
+    Assert-Ok "Rumpf $bodyName"
+    if (-not (Test-Path $ckpt)) { Fail "Rumpf ohne Checkpoint der Epoche 2: $ckpt fehlt" }
+}
 # ---- (3) bis (6) A1, Stufe 1, Stufe 2, Export, Paritaet (tools/chains/g3_block_stages.ps1) ----
 Invoke-G3BlockStages $bp
 Copy-Item $specSrc $spec
 Close-Step
 $wall = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
 $rt = [ordered]@{
-    kette = "tools/chains/entity_g3_b14.ps1"; name = $name; bezug = $refName; warmstart = "$load (slice)"
+    kette = "tools/chains/entity_g3_b14.ps1"; name = $name; bezug = $refName; warmstart = "$load (slice)"; fortgesetzt_ab_a1 = [bool]$ResumeAfterBody
     laufzeit = [ordered]@{ wanduhr_s = $wall; cpu_s = $null; threads = $null; s_je_partie = $null
                            hinweis = "cpu_s und threads je Schritt in den Manifesten (models/manifest_train_*, round_block_posttrain_*); Kette misst nur die Wanduhr" }
     schritte_wanduhr_s = $script:stepTimes

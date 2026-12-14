@@ -184,6 +184,26 @@ class Readout(unittest.TestCase):
         self.assertEqual(rbp.flat_columns(890), base + [888, 889])
         self.assertEqual(rbp.flat_columns(920)[-2:], [918, 919])
 
+    def test_flat_columns_solver_free_width(self):
+        # S4-Breiten (ohne 92 Loeser-Werte): Gegnerpunkte eine Stelle frueher, Buchung bleibt
+        # (Befund g3-b14s1 A1 2026-12-15, Breite 798: ohne Buchungsspalten Abweichung 0,127)
+        self.assertEqual(rbp.flat_columns(798), [0, 88, 139, 796, 797])
+        self.assertEqual(rbp.flat_columns(796), [0, 88, 139])
+
+    def test_flat_columns_reproduce_margin_now_for_every_width(self):
+        # Gegenprobe gegen das Modell selbst: margin_now_from_flat auf dem vollen Vektor gleich
+        # dem auf dem aus flat_columns rekonstruierten Vektor, Bestands- und S4-Breiten
+        from types import SimpleNamespace
+        from neural_net import MosaicEntityNet
+        g = torch.Generator().manual_seed(7)
+        for width in (888, 890, 920, 796, 798, 846):
+            x = torch.round(torch.rand(16, width, generator=g) * 100) / 100
+            fake = SimpleNamespace(input_size=width)
+            full = MosaicEntityNet.margin_now_from_flat(fake, x)
+            cols = x[:, rbp.flat_columns(width)]
+            rebuilt = MosaicEntityNet.margin_now_from_flat(fake, rbp.flat_from_columns(cols, width))
+            self.assertTrue(torch.equal(full, rebuilt), width)
+
 
 class EarlyStop(unittest.TestCase):
     def test_best_state_per_block(self):

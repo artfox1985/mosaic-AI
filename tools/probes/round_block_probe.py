@@ -382,11 +382,19 @@ def flat_columns(input_size: int):
     an einer Buchungs-Breite (`margin_booked_features.MARGIN_BOOKED_WIDTHS`), die zwei Buchungsspalten
     ganz hinten (`margin_now_from_flat` addiert sie zum Stand). Ohne sie rechnete die Kontrolle bei
     Breite 890 mit dem angezeigten statt dem gebuchten Stand (Befund 2026-12-02,
-    `booked_paired_ubrier.json`: Abweichung 0,157 bzw. 0,131 in g1-b57/b58)."""
-    from config import FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX, FLAT_ROUND_INDEX
-    from margin_booked_features import MARGIN_BOOKED_VALUES, MARGIN_BOOKED_WIDTHS
-    cols = [FLAT_ROUND_INDEX, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX]
-    if input_size in MARGIN_BOOKED_WIDTHS:
+    `booked_paired_ubrier.json`: Abweichung 0,157 bzw. 0,131 in g1-b57/b58).
+
+    Entschieden an der MODELLBREITE wie `neural_net.margin_now_from_flat` (nicht am Knopf
+    `MOSAIC_NO_SOLVER_INPUTS` des laufenden Prozesses): S4-Breiten (ohne Loeser-Werte, z.B. 798)
+    haben die Gegnerpunkte eine Stelle frueher und tragen die Buchung ebenfalls
+    (`is_margin_booked_width`); `MARGIN_BOOKED_WIDTHS` allein kennt sie nicht (Befund g3-b14s1 A1,
+    2026-12-15: Abweichung 0,127)."""
+    from config import FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX_LEGACY, FLAT_ROUND_INDEX
+    from margin_booked_features import MARGIN_BOOKED_VALUES, is_margin_booked_width
+    from neural_net import is_solver_free_width
+    opp_index = FLAT_OPP_SCORE_INDEX_LEGACY - (1 if is_solver_free_width(input_size) else 0)
+    cols = [FLAT_ROUND_INDEX, FLAT_EGO_SCORE_INDEX, opp_index]
+    if is_margin_booked_width(input_size):
         cols += list(range(input_size - MARGIN_BOOKED_VALUES, input_size))
     return cols
 
