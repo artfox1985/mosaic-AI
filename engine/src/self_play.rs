@@ -2924,7 +2924,7 @@ pub(crate) struct ValueSelectDecision {
 }
 
 /// S0-Entscheid fuer den Tiling-Schritt von `pi` (Runde 1-4, Netzseite):
-/// alle Abschluesse aufzaehlen (`tiling_solver::enumerate_tiling_completions`),
+/// alle Abschluesse aufzaehlen (`tiling_enumeration::enumerate_tiling_completions`),
 /// je Abschluss EIN Vorwaertspass ([`value_select_win_prob`]), Wahl des
 /// hoechsten Werts, gespielt wird dessen ERSTER Schritt.
 ///
@@ -2948,7 +2948,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> (TilingStep, ValueSelectDecision) {
-    let enumeration = crate::tiling_solver::enumerate_tiling_completions(state, pi);
+    let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(state, pi);
     let mut diag = ValueSelectDecision {
         completions: enumeration.completions.len() as u32,
         budget_exhausted: enumeration.budget_exhausted,
@@ -2958,7 +2958,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     let bestand = resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
     let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
     let Some((best, _value)) =
-        crate::tiling_solver::select_completion_by_value(&enumeration.completions, &evaluator)
+        crate::tiling_enumeration::select_completion_by_value(&enumeration.completions, &evaluator)
     else {
         // Leere Menge (nur unter Budgetbruch denkbar): Bestand spielen.
         return (bestand, diag);
@@ -2977,9 +2977,9 @@ pub(crate) fn resolve_tiling_step_value_select(
         });
     if step != bestand {
         diag.deviates = true;
-        let chosen_key = crate::tiling_solver::completion_key(&chosen.final_state, pi);
+        let chosen_key = crate::tiling_enumeration::completion_key(&chosen.final_state, pi);
         let reachable = match &bestand {
-            TilingStep::End => crate::tiling_solver::completion_key(state, pi) == chosen_key,
+            TilingStep::End => crate::tiling_enumeration::completion_key(state, pi) == chosen_key,
             other => {
                 let mut next = state.clone();
                 let ok = match other {
@@ -2987,10 +2987,10 @@ pub(crate) fn resolve_tiling_step_value_select(
                     TilingStep::Chips { row, chips } => apply_bonus_chips_with(&mut next.players[pi], *row, chips),
                     TilingStep::End => unreachable!(),
                 };
-                ok && crate::tiling_solver::enumerate_tiling_completions(&next, pi)
+                ok && crate::tiling_enumeration::enumerate_tiling_completions(&next, pi)
                     .completions
                     .iter()
-                    .any(|c| crate::tiling_solver::completion_key(&c.final_state, pi) == chosen_key)
+                    .any(|c| crate::tiling_enumeration::completion_key(&c.final_state, pi) == chosen_key)
             }
         };
         diag.deviates_outcome = !reachable;
@@ -3051,6 +3051,96 @@ pub(crate) fn format_tiling_s0_line(flags: [bool; 2], stats: &[[TilingRoundStats
         format!("p{p} s0={} {}", u8::from(flags[p]), rounds.join(" "))
     };
     format!("[tiling_s0] {} | {}", side(0), side(1))
+}
+
+/// Zaehler EINES SR5-Entscheids (ein Tiling-Schritt der SR5-Seite in Runde 5).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Round5EnumerationDecision {
+    /// Zahl der verschiedenen Abschluesse der Aufzaehlung; `0` = leere Menge,
+    /// es hat der Bestand entschieden (kein SR5-Entscheid).
+    pub completions: u32,
+    pub budget_exhausted: bool,
+    pub cap_hit: bool,
+    /// Der Bestand (`resolve_tiling_step_with_variant` mit denselben
+    /// Seiten-Knoepfen) haette einen anderen ersten Schritt gespielt.
+    pub deviates: bool,
+}
+
+/// SR5-Entscheid fuer den Tiling-Schritt von `pi` in Runde 5
+/// (`PREREG_entity_net_tiling.md` par.4i-c): alle Abschluesse aufzaehlen
+/// (`tiling_enumeration::enumerate_tiling_completions`), den mit dem hoechsten
+/// eigenen ENDSTAND waehlen (`select_completion_by_final_score`, Gleichstand:
+/// der zuerst gefundene), dessen ERSTEN Schritt spielen. KEIN Netz fuer die
+/// Wahl; `net` und die Seiten-Knoepfe gehen nur in die Mitrechnung des
+/// Bestands (`deviates`). Die Neuplanung je Schritt ist konsistent wie bei S0
+/// (siehe [`resolve_tiling_step_value_select`]): der gewaehlte Abschluss bleibt
+/// vom Folgezustand aus erreichbar und behaelt seinen Endstand.
+///
+/// Bei leerer Menge (nur unter Budgetbruch denkbar) spielt der Bestand und
+/// `completions` bleibt `0`.
+pub(crate) fn resolve_tiling_step_round5_enumeration(
+    state: &GameState,
+    pi: usize,
+    net: Option<&Net>,
+    envelope: &crate::envelope::EnvelopeTilingParams,
+    variant: crate::mcts::HeuristicVariant,
+    net_tiling_tiebreak: u32,
+) -> (TilingStep, Round5EnumerationDecision) {
+    let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(state, pi);
+    let bestand = resolve_tiling_step_with_variant(state, pi, net, envelope, variant, net_tiling_tiebreak);
+    let Some((best, _score)) =
+        crate::tiling_enumeration::select_completion_by_final_score(&enumeration.completions, pi)
+    else {
+        return (
+            bestand,
+            Round5EnumerationDecision {
+                budget_exhausted: enumeration.budget_exhausted,
+                cap_hit: enumeration.cap_hit,
+                ..Default::default()
+            },
+        );
+    };
+    let step = enumeration.completions[best].first_step.clone();
+    let diag = Round5EnumerationDecision {
+        completions: enumeration.completions.len() as u32,
+        budget_exhausted: enumeration.budget_exhausted,
+        cap_hit: enumeration.cap_hit,
+        deviates: step != bestand,
+    };
+    (step, diag)
+}
+
+/// Je Partie und Brett gesammelte SR5-Zaehler (Runde 5), nur gefuehrt, wenn eine
+/// Seite `round5_tiling_enumeration` setzt (Logzeile `[tiling_r5]`, sonst bleibt
+/// das Log bitgleich).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Round5EnumerationStats {
+    pub decisions: u32,
+    pub completions_sum: u64,
+    pub budget_exhausted: u32,
+    pub cap_hit: u32,
+    pub deviates: u32,
+}
+
+/// Logzeile `[tiling_r5]` einer Partie (Arena-Pfad, nur wenn eine Seite SR5 hat):
+/// je Brett `p<i>` die Flagge `r5=0|1`, dann `dec,comp_sum,budget,cap,dev` ueber
+/// alle Tiling-Schritte der Runde 5 dieser Seite (Entscheide, Summe der
+/// Abschluesse, gerissene Knotenbudgets, gerissene Abschluss-Deckel, Schritte
+/// anders als der Bestand). Getrennt von `[tiling_s0]`, damit dessen Format bleibt.
+pub(crate) fn format_tiling_r5_line(flags: [bool; 2], stats: &[Round5EnumerationStats; 2]) -> String {
+    let side = |p: usize| -> String {
+        let s = &stats[p];
+        format!(
+            "p{p} r5={} {},{},{},{},{}",
+            u8::from(flags[p]),
+            s.decisions,
+            s.completions_sum,
+            s.budget_exhausted,
+            s.cap_hit,
+            s.deviates
+        )
+    };
+    format!("[tiling_r5] {} | {}", side(0), side(1))
 }
 
 /// Ergebnis einer S1-Zellwahl (`PREREG_entity_net_tiling.md` par.4i-b) an
@@ -3290,7 +3380,7 @@ fn tiling_step_with<R: Rng + ?Sized>(
 ) -> Map<String, Value> {
     tiling_step_with_variant(
         game, net, rng, envelope, crate::mcts::HeuristicVariant::Hv1,
-        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false, false, 0, 0,
+        crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, false, false, 0, 0, false,
     )
 }
 
@@ -3317,6 +3407,7 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     tiling_policy: bool,
     tiling_search_sims: u32,
     tiling_search_seed: u64,
+    round5_tiling_enumeration: bool,
 ) -> Map<String, Value> {
     let pi = game.state.current_player;
     let state_json = state_to_json(&game.state, true);
@@ -3330,6 +3421,15 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
             (step, Some(d))
         }
         None => (resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak), None),
+    };
+    // par.4i-c SR5: Runde 5, Feld der Seite gesetzt; ersetzt den Bestandsschritt.
+    let (step, r5_diag) = if round5_tiling_enumeration && game.state.round_number >= 5 {
+        let (step, d) = resolve_tiling_step_round5_enumeration(
+            &game.state, pi, net, envelope, variant, net_tiling_tiebreak,
+        );
+        (step, Some(d))
+    } else {
+        (step, None)
     };
     // par.4i S2 (Vorrang) bzw. par.4i-b S1: nur die ZELLE eines
     // Platzierungsschritts kommt vom Netz.
@@ -3346,7 +3446,7 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
             (step, s1, None)
         }
     };
-    let tiling_choice = tiling_choice_field(&game.state.players[pi], &step, s0_diag.as_ref(), s1, s2.as_ref());
+    let tiling_choice = tiling_choice_field(&game.state.players[pi], &step, s0_diag.as_ref(), s1, s2.as_ref(), r5_diag.as_ref());
 
     let chosen_env: Value = match &step {
         TilingStep::Place(ta) => json!({
@@ -3412,6 +3512,11 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
 ///   (`tiling_search_sims`, `PREREG_entity_net_tiling.md` par.4i) die Zelle
 ///   bestimmt hat; dazu `s2_changed`, `s2_sims` und `s2_evals`. Das
 ///   completed-Q-Ziel steht dann in `policy` (nicht hier).
+/// * `"sr5"`: Runde 5, die Seite hat `round5_tiling_enumeration` und die
+///   Aufzaehlung war nicht leer (`PREREG_entity_net_tiling.md` par.4i-c); dazu
+///   `sr5_completions`, `sr5_budget_exhausted`, `sr5_cap_hit`, `sr5_deviates`
+///   (anderer erster Schritt als der Bestand). Die Runden 1-5 schliessen sich
+///   mit S0/S1/S2 aus (die gelten nur in Runde 1-4).
 /// * `s0_completions`, `s0_holds_usable_chips`, `s0_budget_exhausted`,
 ///   `s0_cap_hit`: nur bei S0 (Zaehler aus [`ValueSelectDecision`]).
 /// * `chips`: nur bei Chip-Schritten, je verbrauchtem Chip `chip_id`, `sig`
@@ -3426,9 +3531,11 @@ fn tiling_choice_field(
     s0: Option<&ValueSelectDecision>,
     s1: Option<S1CellDecision>,
     s2: Option<&S2CellDecision>,
+    r5: Option<&Round5EnumerationDecision>,
 ) -> Value {
     let mut f = Map::new();
     let s0_decided = s0.is_some_and(|d| d.completions > 0);
+    let r5_decided = r5.is_some_and(|d| d.completions > 0);
     // par.4i-b S1: hat das Netz die Zelle gewaehlt, ist der Schritt NICHT mehr
     // S0-Lehrmaterial (das Training nimmt nur `chooser == "s0"`).
     let chooser = if s2.is_some() {
@@ -3437,6 +3544,8 @@ fn tiling_choice_field(
         "s1"
     } else if s0_decided {
         "s0"
+    } else if r5_decided {
+        "sr5"
     } else {
         "solver"
     };
@@ -3454,6 +3563,12 @@ fn tiling_choice_field(
         f.insert("s0_holds_usable_chips".into(), json!(d.holds_usable_chips));
         f.insert("s0_budget_exhausted".into(), json!(d.budget_exhausted));
         f.insert("s0_cap_hit".into(), json!(d.cap_hit));
+    }
+    if let Some(d) = r5.filter(|_| r5_decided) {
+        f.insert("sr5_completions".into(), json!(d.completions));
+        f.insert("sr5_budget_exhausted".into(), json!(d.budget_exhausted));
+        f.insert("sr5_cap_hit".into(), json!(d.cap_hit));
+        f.insert("sr5_deviates".into(), json!(d.deviates));
     }
     if let TilingStep::Chips { chips, .. } = step {
         let list: Vec<Value> = chips
@@ -7281,6 +7396,13 @@ struct PlayerLoopConfig<'a> {
     /// `0` = Bestand; wirkt nur mit `tiling_net` UND demselben Tor wie S1, in
     /// Runde 1-4, und hat dann Vorrang vor `tiling_policy`.
     tiling_search_sims: u32,
+    /// `PREREG_entity_net_tiling.md` par.4i-c SR5: Runde-5-Tiling DIESER SEITE
+    /// per Abschluss-Aufzaehlung nach hoechstem Endstand
+    /// ([`resolve_tiling_step_round5_enumeration`]), aus
+    /// `SearchConfig::round5_tiling_enumeration`. `false` = Bestand
+    /// (`best_first_step_round5`). Braucht kein `tiling_net`; Heuristik-Seiten
+    /// und Pfade ohne Spec stehen auf `false` (Anker unberuehrt).
+    round5_tiling_enumeration: bool,
 }
 
 impl PlayerLoopConfig<'_> {
@@ -7518,6 +7640,11 @@ fn unified_game_loop<R: Rng + ?Sized>(
     });
     let tiling_s2_any = tiling_s2_sims[0] > 0 || tiling_s2_sims[1] > 0;
     let mut tiling_s2_stats: [[[u32; 3]; 4]; 2] = [[[0; 3]; 4]; 2];
+    // par.4i-c SR5: Zaehler der Runde-5-Aufzaehlung je Brett, Logzeile
+    // `[tiling_r5]` nur, wenn eine Seite das Feld setzt (sonst Log bitgleich).
+    let tiling_r5_flags = [cfg.players[0].round5_tiling_enumeration, cfg.players[1].round5_tiling_enumeration];
+    let tiling_r5_any = tiling_r5_flags[0] || tiling_r5_flags[1];
+    let mut tiling_r5_stats: [Round5EnumerationStats; 2] = [Round5EnumerationStats::default(); 2];
     let mut records: Vec<Map<String, Value>> = Vec::new();
     // Rundenübergangs-Trainingsziel (siehe round_transition.rs): je Runde N
     // ein per Chance-Node-Sampling gemitteltes Blattwert-Paar, gespeichert
@@ -8344,6 +8471,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
                         pcfg.tiling_value_select, pcfg.tiling_policy,
                         pcfg.tiling_search_sims, tiling_search_seed(cfg.game_seed, steps),
+                        pcfg.round5_tiling_enumeration,
                     );
                     // Klasse W: Zaehler und ggf. die Kosten des letzten
                     // erzwungenen Zugs (er kann der letzte Drafting-Zug der
@@ -8379,6 +8507,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                     let s0_net = pcfg
                         .tiling_net
                         .filter(|_| pcfg.tiling_value_select && (1..=4).contains(&game.state.round_number));
+                    let sr5_on = pcfg.round5_tiling_enumeration && game.state.round_number >= 5;
                     let step = match s0_net {
                         Some(n) => {
                             let (step, d) = resolve_tiling_step_value_select(
@@ -8394,6 +8523,19 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             s.s0_deviates += u32::from(d.deviates);
                             s.s0_deviates_outcome += u32::from(d.deviates_outcome);
                             s.s0_holds_usable_chips += u32::from(d.holds_usable_chips);
+                            step
+                        }
+                        None if sr5_on => {
+                            let (step, d) = resolve_tiling_step_round5_enumeration(
+                                &game.state, pi, pcfg.tiling_net, &pcfg.envelope_params(),
+                                pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
+                            );
+                            let s = &mut tiling_r5_stats[pi];
+                            s.decisions += 1;
+                            s.completions_sum += u64::from(d.completions);
+                            s.budget_exhausted += u32::from(d.budget_exhausted);
+                            s.cap_hit += u32::from(d.cap_hit);
+                            s.deviates += u32::from(d.deviates);
                             step
                         }
                         None => resolve_tiling_step_with_variant(
@@ -8564,6 +8706,11 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Self-Play-Record traegt `tiling_choice.chooser == "s1"` und `s1_changed`.
     if tiling_s1_any && !recording {
         game.state.log_event(format_tiling_s1_line(tiling_s1_flags, &tiling_s1_stats));
+    }
+    // par.4i-c SR5: EINE Zeile je Partie, nur wenn eine Seite SR5 hat; nur
+    // Arena-Pfad, der Self-Play-Record traegt `tiling_choice.chooser == "sr5"`.
+    if tiling_r5_any && !recording {
+        game.state.log_event(format_tiling_r5_line(tiling_r5_flags, &tiling_r5_stats));
     }
     // par.4i S2: EINE Zeile je Partie, nur wenn eine Seite S2 wirklich hat;
     // nur Arena-Pfad, der Self-Play-Record traegt `tiling_choice.chooser == "s2"`.
@@ -8874,6 +9021,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         tiling_value_select: false,
         tiling_policy: false,
         tiling_search_sims: 0,
+        round5_tiling_enumeration: false,
     };
     let cfg = GameLoopConfig {
         // Self-Play: Bestandswert als Haenger-Alarm (siehe `MAX_GAME_STEPS`-Abschnitt).
@@ -9408,6 +9556,7 @@ fn play_net_game<R: Rng + ?Sized>(
         tiling_value_select: search_config.tiling_value_select,
         tiling_policy: search_config.tiling_policy,
         tiling_search_sims: search_config.tiling_search_sims,
+        round5_tiling_enumeration: search_config.round5_tiling_enumeration,
     };
     let heur_player = PlayerLoopConfig {
         agent: &heur_agent,
@@ -9431,6 +9580,7 @@ fn play_net_game<R: Rng + ?Sized>(
         tiling_value_select: false,
         tiling_policy: false,
         tiling_search_sims: 0,
+        round5_tiling_enumeration: false,
     };
     // `net_board` waehlt das Brett der Netz-Seite (alle Aufrufer nutzen 0).
     let players = if net_board == 0 { [net_player, heur_player] } else { [heur_player, net_player] };
@@ -9629,6 +9779,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                 tiling_value_select: search_config_a.tiling_value_select,
                 tiling_policy: search_config_a.tiling_policy,
                 tiling_search_sims: search_config_a.tiling_search_sims,
+                round5_tiling_enumeration: search_config_a.round5_tiling_enumeration,
             },
             PlayerLoopConfig {
                 agent: &agent_b,
@@ -9646,6 +9797,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
                 tiling_value_select: search_config_b.tiling_value_select,
                 tiling_policy: search_config_b.tiling_policy,
                 tiling_search_sims: search_config_b.tiling_search_sims,
+                round5_tiling_enumeration: search_config_b.round5_tiling_enumeration,
             },
         ],
         preference_hits: None,
@@ -10858,6 +11010,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         tiling_value_select: search_config.tiling_value_select,
         tiling_policy: search_config.tiling_policy,
         tiling_search_sims: search_config.tiling_search_sims,
+        round5_tiling_enumeration: search_config.round5_tiling_enumeration,
     };
     let player1 = PlayerLoopConfig {
         agent: &agent1,
@@ -10875,6 +11028,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         tiling_value_select: search_config.tiling_value_select,
         tiling_policy: search_config.tiling_policy,
         tiling_search_sims: search_config.tiling_search_sims,
+        round5_tiling_enumeration: search_config.round5_tiling_enumeration,
     };
     // par.5: Greif-Zaehler nur angelegt und verdrahtet, wenn der Knopf aktiv
     // ist -- sonst exakt dieselbe Nebenwirkungsfreiheit wie vorher.
@@ -13594,6 +13748,7 @@ pub(crate) mod tests {
                 tiling_value_select: false,
                 tiling_policy: false,
                 tiling_search_sims: 0,
+                round5_tiling_enumeration: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 600,
@@ -13657,6 +13812,7 @@ pub(crate) mod tests {
             tiling_value_select: false,
             tiling_policy: false,
             tiling_search_sims: 0,
+            round5_tiling_enumeration: false,
         };
         let cfg = GameLoopConfig {
             hang_alarm_secs,
@@ -13773,6 +13929,7 @@ pub(crate) mod tests {
                 tiling_value_select: false,
                 tiling_policy: false,
                 tiling_search_sims: 0,
+                round5_tiling_enumeration: false,
             };
             let cfg = GameLoopConfig {
                 hang_alarm_secs: 3_600,
@@ -21421,7 +21578,7 @@ mod s2_tiling_tests {
         assert!((d.policy.iter().map(|(_, p)| p).sum::<f64>() - 1.0).abs() < 1e-9);
         assert_eq!(d.changed, cell != upstream);
         assert_eq!(d.sims, 16);
-        let f = tiling_choice_field(&state.players[0], &step, None, None, Some(&d));
+        let f = tiling_choice_field(&state.players[0], &step, None, None, Some(&d), None);
         assert_eq!(f["chooser"], json!("s2"));
         assert_eq!(f["s2_changed"], json!(d.changed));
         assert_eq!(f["s2_sims"], json!(16));
@@ -21512,5 +21669,114 @@ mod s2_tiling_tests {
             assert_ne!(TILING_SEARCH_SEED_DISTINGUISHER, v, "Tiling-Such-Distinguisher kollidiert mit {name}");
         }
         assert_ne!(TILING_SEARCH_SEED_DISTINGUISHER, 0xA5A5_A5A5_A5A5_A5A5, "lokale Konstante asym_preference_side");
+    }
+}
+
+/// par.4i-c SR5 (`PREREG_entity_net_tiling.md`): Runde-5-Wahl per Aufzaehlung
+/// nach hoechstem Endstand, Knopf je Seite.
+#[cfg(test)]
+mod sr5_tests {
+    use super::*;
+    use crate::dome::{build_dome_tile_pool, BonusChip};
+    use crate::state::{setup_new_game, Phase};
+    use crate::tile::TileColor::*;
+
+    fn round_state(round: u32) -> GameState {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        for p in s.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        s.phase = Phase::Tiling;
+        s.round_number = round;
+        s.current_player = 0;
+        let tile = build_dome_tile_pool()[2].clone();
+        s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+        s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]);
+        s.players[0].pattern_lines[3].add_tiles(&[Blau, Blau, Blau]);
+        s.players[0].bonus_chips = vec![
+            BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
+            BonusChip { chip_id: 1, colors: vec![Blau, Rot] },
+            BonusChip { chip_id: 2, colors: vec![Blau] },
+            BonusChip { chip_id: 3, colors: vec![Rot] },
+        ];
+        s
+    }
+
+    fn step_action_json(pi: usize, step: &TilingStep) -> Value {
+        match step {
+            TilingStep::Place(ta) => tiling_place_env(pi, ta),
+            TilingStep::Chips { row, .. } => json!({ "type": "use_chips", "player": pi, "pattern_row": row }),
+            TilingStep::End => json!({ "type": "end_tiling" }),
+        }
+    }
+
+    fn record(state: &GameState, on: bool) -> Map<String, Value> {
+        let mut game = Game { state: state.clone() };
+        let mut rng = StdRng::seed_from_u64(1);
+        tiling_step_with_variant(
+            &mut game, None, &mut rng, &crate::envelope::EnvelopeTilingParams::OFF,
+            crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+            false, false, 0, 0, on,
+        )
+    }
+
+    /// Knopf an, Runde 5: gespielt wird der erste Schritt des Abschlusses mit dem
+    /// hoechsten Endstand, der Record traegt `chooser == "sr5"` und die Zaehler.
+    #[test]
+    fn sr5_plays_first_step_of_highest_final_score_completion() {
+        let s = round_state(5);
+        let e = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
+        let (best, _) = crate::tiling_enumeration::select_completion_by_final_score(&e.completions, 0).unwrap();
+        let want = e.completions[best].first_step.clone();
+        let (step, d) = resolve_tiling_step_round5_enumeration(
+            &s, 0, None, &crate::envelope::EnvelopeTilingParams::OFF,
+            crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+        );
+        assert_eq!(step, want);
+        assert_eq!(d.completions as usize, e.completions.len());
+        assert!(!d.budget_exhausted && !d.cap_hit);
+        let rec = record(&s, true);
+        assert_eq!(rec["policy"][0]["action"], step_action_json(0, &want));
+        let tc = &rec["tiling_choice"];
+        assert_eq!(tc["chooser"], json!("sr5"));
+        assert_eq!(tc["sr5_completions"], json!(e.completions.len()));
+        assert_eq!(tc["sr5_budget_exhausted"], json!(false));
+        assert_eq!(tc["sr5_cap_hit"], json!(false));
+        assert_eq!(tc["sr5_deviates"], json!(d.deviates));
+    }
+
+    /// Knopf aus = Bestand, bitgleich: gleicher Schritt wie
+    /// `resolve_tiling_step_with_variant`, Waehler `"solver"`, kein `sr5_*`-Feld.
+    #[test]
+    fn sr5_off_is_stock_behaviour() {
+        let s = round_state(5);
+        let stock = resolve_tiling_step_with_variant(
+            &s, 0, None, &crate::envelope::EnvelopeTilingParams::OFF,
+            crate::mcts::HeuristicVariant::Hv1, crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+        );
+        let rec = record(&s, false);
+        assert_eq!(rec["policy"][0]["action"], step_action_json(0, &stock));
+        assert_eq!(rec["tiling_choice"]["chooser"], json!("solver"));
+        assert!(rec["tiling_choice"].get("sr5_completions").is_none());
+    }
+
+    /// Der Knopf wirkt nur in Runde 5: in Runde 4 bleibt der Bestand.
+    #[test]
+    fn sr5_does_not_act_before_round_5() {
+        let s = round_state(4);
+        let rec = record(&s, true);
+        assert_eq!(rec["tiling_choice"]["chooser"], json!("solver"));
+    }
+
+    /// Logzeile `[tiling_r5]`: Format fest, damit der Leser der Sonde nicht driftet.
+    #[test]
+    fn tiling_r5_line_format() {
+        let mut stats = [Round5EnumerationStats::default(); 2];
+        stats[1] = Round5EnumerationStats { decisions: 3, completions_sum: 41, budget_exhausted: 1, cap_hit: 2, deviates: 1 };
+        assert_eq!(
+            format_tiling_r5_line([false, true], &stats),
+            "[tiling_r5] p0 r5=0 0,0,0,0,0 | p1 r5=1 3,41,1,2,1"
+        );
     }
 }

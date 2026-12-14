@@ -158,6 +158,7 @@ fn main() {
         tiling_policy: false,
         // Netz-Tiling S2 (PREREG_entity_net_tiling.md par.4i): Bestand = aus.
         tiling_search_sims: 0,
+        round5_tiling_enumeration: false,
         // Strafleisten-Gewicht je Seite (PREREG_entity_search_generations.md par.4f
         // Arm H2): Bestand = der Env-Wert, wie frueher im Blattwert gelesen.
         floor_shaping_w: mosaic_rust::net_mcts::floor_shaping_weight(),

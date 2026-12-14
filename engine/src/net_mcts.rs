@@ -1502,7 +1502,7 @@ pub struct SearchConfig {
     /// Netz-Tiling Stufe S0 DIESER SEITE (`PREREG_entity_search_generations.md`
     /// par.4i). `false` = Bestand. `true`: in Runde 1-4 waehlt die Netzseite den
     /// Tiling-Abschluss per Netzwert ueber ALLE Abschluesse einschliesslich
-    /// "aufhoeren mit uebrigen Chips" (`tiling_solver::enumerate_tiling_completions`,
+    /// "aufhoeren mit uebrigen Chips" (`tiling_enumeration::enumerate_tiling_completions`,
     /// Wahl in `self_play::resolve_tiling_step_value_select`); die Bestands-Zweige
     /// von `best_first_step_exact_or_valued_envelope` entscheiden dann nicht
     /// mehr. Runde 5 bleibt Bestand. Wirkt nur auf Pfaden der vereinheitlichten
@@ -1534,6 +1534,20 @@ pub struct SearchConfig {
     /// je Seite (`tiling_search_sims`, OPTIONAL, ganze Zahl 0..=4096), OHNE
     /// Env-Knopf, wie `tiling_policy`.
     pub tiling_search_sims: u32,
+    /// Netz-Tiling Stufe SR5 DIESER SEITE (`PREREG_entity_net_tiling.md`
+    /// par.4i-c, Bauplan par.4i-f): `false` = Bestand
+    /// (`tiling_solver::best_first_step_round5`, Top-400 nach Rundenpunkten).
+    /// `true`: in RUNDE 5 waehlt die Seite im Tiling den Abschluss mit dem
+    /// hoechsten eigenen ENDSTAND (Rundenpunkte plus Endwertung) unter ALLEN
+    /// Abschluessen der Aufzaehlung (`tiling_enumeration`, einschliesslich
+    /// "aufhoeren mit uebrigen Chips") und spielt dessen ersten Schritt
+    /// (`self_play::resolve_tiling_step_round5_enumeration`). KEIN Netz. Exakt
+    /// ist die Wahl nur, solange weder `budget_exhausted` noch `cap_hit` greift;
+    /// Gleichstand: der zuerst gefundene Abschluss. Wirkt nur auf Pfaden der
+    /// vereinheitlichten Spielschleife (`PlayerLoopConfig`), NICHT in
+    /// `py.rs::ai_tiling_step` und im Referee. Spec-Feld je Seite
+    /// (`round5_tiling_enumeration`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub round5_tiling_enumeration: bool,
     /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
     /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
     /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
@@ -1865,6 +1879,8 @@ impl SearchConfig {
             tiling_policy: false,
             // KEIN Env-Knopf (par.4i S2): nur ueber das Spec-Feld.
             tiling_search_sims: 0,
+            // KEIN Env-Knopf (par.4i-c SR5): nur ueber das Spec-Feld.
+            round5_tiling_enumeration: false,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
@@ -1966,6 +1982,8 @@ impl SearchConfig {
             "tiling_policy",
             // PREREG_entity_net_tiling.md par.4i S2: Sims der Tiling-Minisuche.
             "tiling_search_sims",
+            // PREREG_entity_net_tiling.md par.4i-c SR5: Runde-5-Tiling per Abschluss-Aufzaehlung.
+            "round5_tiling_enumeration",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -2620,6 +2638,22 @@ impl SearchConfig {
                 x as u32
             }
         };
+        // par.4i-c SR5: OPTIONAL, 0 oder 1 als ZAHL wie `tiling_value_select`;
+        // fehlt es, Bestand (`false`).
+        let round5_tiling_enumeration = match obj.get("round5_tiling_enumeration") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'round5_tiling_enumeration' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'round5_tiling_enumeration' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
         // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
         let floor_shaping_w = match obj.get("floor_shaping_w") {
@@ -2756,6 +2790,7 @@ impl SearchConfig {
             tiling_value_select,
             tiling_policy,
             tiling_search_sims,
+            round5_tiling_enumeration,
             floor_shaping_w,
             stack_chance,
             leaf_value_round_scale,
@@ -13454,6 +13489,7 @@ mod tests {
             tiling_value_select: false,
             tiling_policy: false,
             tiling_search_sims: 0,
+            round5_tiling_enumeration: false,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,
@@ -14013,6 +14049,44 @@ mod tests {
             let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("tiling_policy"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+    }
+
+    /// par.4i-c SR5 (`PREREG_entity_net_tiling.md`): `round5_tiling_enumeration`
+    /// ist optional, fehlt es, gilt der Bestand (`false`); `1` kommt an, `2`,
+    /// `0.5` und `"x"` sind harte Fehler. Unabhaengig von `tiling_value_select`.
+    #[test]
+    fn search_config_spec_round5_tiling_enumeration_is_optional_and_validated() {
+        assert!(!SearchConfig::from_env().round5_tiling_enumeration, "kein Env-Knopf, Bestand aus");
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_sr5_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert!(!cfg.round5_tiling_enumeration, "ohne Feld Bestand");
+        let p_on = write("on", r#", "round5_tiling_enumeration": 1"#);
+        let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
+        std::fs::remove_file(&p_on).ok();
+        assert!(cfg_on.round5_tiling_enumeration);
+        assert!(!cfg_on.tiling_value_select, "SR5-Feld setzt S0 nicht mit");
+        assert_eq!(SearchConfig { round5_tiling_enumeration: false, ..cfg_on }, cfg, "sonst unveraendert");
+        let p_off = write("off", r#", "round5_tiling_enumeration": 0"#);
+        let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
+        std::fs::remove_file(&p_off).ok();
+        assert!(!cfg_off.round5_tiling_enumeration);
+        for (tag, extra) in [
+            ("zwei", r#", "round5_tiling_enumeration": 2"#),
+            ("halb", r#", "round5_tiling_enumeration": 0.5"#),
+            ("text", r#", "round5_tiling_enumeration": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("round5_tiling_enumeration"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
     }
 
