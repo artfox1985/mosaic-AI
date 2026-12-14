@@ -47,6 +47,17 @@ MARGIN_BOOKED_PY_WIDTHS = tuple(w + MARGIN_BOOKED_VALUES for w in _PY_WIDTHS_WIT
 # Auslese im Modell: dieselbe Erkennung wie `entity_infer.rs::margin_now_from_flat`.
 MARGIN_BOOKED_WIDTHS = MARGIN_BOOKED_PY_WIDTHS + tuple(
     w + MARGIN_BOOKED_VALUES for w in _ENGINE_ONLY_WIDTHS_WITHOUT_BOOKING)
+# S4-Eingangsvariante (`config.NO_SOLVER_INPUTS`): dieselben vier Python-Breiten, je um die 92
+# Loeser-Werte kuerzer (Spiegel `config.SOLVER_INPUT_VALUES`, im Test dagegen gehalten). Bewusst NICHT
+# in `MARGIN_BOOKED_WIDTHS` (die Tabelle spiegelt `margin_booked.rs` und ist im Test festgenagelt).
+_SOLVER_INPUT_VALUES = 92
+MARGIN_BOOKED_WIDTHS_NO_SOLVER = tuple(w - _SOLVER_INPUT_VALUES for w in MARGIN_BOOKED_PY_WIDTHS)
+
+
+def is_margin_booked_width(width: int) -> bool:
+    """Traegt ein Modell dieser Flach-Breite die offene Rundenabrechnung? Bestandsbreiten
+    (`MARGIN_BOOKED_WIDTHS`, acht) und die vier Breiten der Variante ohne Loeser-Werte."""
+    return width in MARGIN_BOOKED_WIDTHS or width in MARGIN_BOOKED_WIDTHS_NO_SOLVER
 
 
 def margin_booked_active() -> bool:
@@ -63,7 +74,7 @@ def width_without_margin_booked(width: int) -> int:
     unveraendert. Fuer die Schaltstellen der weiter vorne liegenden Bloecke
     (`chip_memory_features.append_chip_memory`), die an der Restbreite entscheiden
     wie die Engine (`pending_stage::flat_blocks`)."""
-    return width - MARGIN_BOOKED_VALUES if width in MARGIN_BOOKED_WIDTHS else width
+    return width - MARGIN_BOOKED_VALUES if is_margin_booked_width(width) else width
 
 
 def margin_booked_key() -> bool:
@@ -75,7 +86,9 @@ def margin_booked_key() -> bool:
     umgekehrt): harter Fehler, kein stiller Schluessel.
     """
     active = margin_booked_active()
-    from config import INPUT_SIZE
+    from config import INPUT_SIZE as _CONFIG_WIDTH, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES
+    # S4-Variante: verglichen wird die Breite DESSELBEN Layouts mit Loeser-Werten.
+    INPUT_SIZE = _CONFIG_WIDTH + (SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0)
     from chip_memory_features import expected_input_size
     expected = expected_input_size()
     if INPUT_SIZE != expected:

@@ -143,6 +143,15 @@ pub fn margin_booked_wanted(flat_width: usize) -> bool {
     MARGIN_BOOKED_WIDTHS.contains(&flat_width)
 }
 
+/// Wie [`margin_booked_wanted`], fuer die MODELL-Breite: erkennt zusaetzlich die vier
+/// Breiten der S4-Variante ohne Loeser-Werte (798, 846, 828, 876;
+/// `features::solver_free_legacy_width`). Die Buchungsspalten sind in beiden Faellen die
+/// letzten zwei Werte der Modellbreite. Aufrufer: Margin-Kopf (`entity_infer.rs`) und
+/// Eingangs-Umrechnung (`input_rescale.rs`), die an der Modellbreite entscheiden.
+pub fn margin_booked_wanted_for_model(flat_width: usize) -> bool {
+    margin_booked_wanted(crate::features::solver_free_legacy_width(flat_width).unwrap_or(flat_width))
+}
+
 /// Echte Fliesen (ohne Bonuschip-Phantome) der heute unplatzierbaren Reihen,
 /// genau die Menge, die `round_end::process_unplaceable_rows` auf die
 /// Strafleiste legen wuerde.

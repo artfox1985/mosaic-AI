@@ -148,7 +148,7 @@ def _system_mem_info_gb():
 
 
 # Unsere dynamischen Pfade aus der Config laden
-from config import (MODELS_DIR, DATA_DIR, NUM_ACTIONS, BATCH_SIZE, LEARNING_RATE, VALUE_WEIGHT,
+from config import (NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, MODELS_DIR, DATA_DIR, NUM_ACTIONS, BATCH_SIZE, LEARNING_RATE, VALUE_WEIGHT,
                     POINTS_WEIGHT,
                     POINTS_DIST_BINS)
 from head_warmstart import apply_head_warmstart
@@ -886,6 +886,38 @@ def widen_flat_input_weight(old_weight, new_width: int):
         at = old_width - MARGIN_BOOKED_VALUES
         return torch.cat([old_weight[:, :at], pad, old_weight[:, at:]], dim=1), at
     return torch.cat([old_weight, pad], dim=1), old_width
+
+
+def solver_free_warmstart_mode() -> str:
+    """`MOSAIC_NO_SOLVER_WARMSTART`: "fresh" (Default, laut PREREG_entity_net_tiling.md par.4i-f:
+    "Eingangsschicht startet frisch") oder "slice" (Eingangsspalten der entfernten Loeser-Werte
+    fallen weg, die uebrigen Spalten werden uebernommen). Alles andere bricht ab."""
+    mode = os.environ.get("MOSAIC_NO_SOLVER_WARMSTART", "fresh")
+    if mode not in ("fresh", "slice"):
+        raise SystemExit(f"ABBRUCH: MOSAIC_NO_SOLVER_WARMSTART={mode!r} (erlaubt: fresh, slice)")
+    return mode
+
+
+def narrow_flat_input_weight(old_weight, new_width: int, mode: str):
+    """Warmstart einer Netz-Eingangsschicht von der Bestandsbreite auf die Breite OHNE Loeser-Werte
+    (S4-Eingangsvariante, `config.NO_SOLVER_INPUTS`). Gegenstueck zu `widen_flat_input_weight`.
+
+    Gibt das neue Gewicht (`slice`) oder `None` (`fresh`: Aufrufer laesst die Schicht beim
+    Konstruktor-Init) zurueck. `slice` streicht GENAU die Spalten `neural_net.SOLVER_INPUT_INDICES`
+    und braucht eine Bestandsbreite ab 888 (darunter liegen die Indizes nicht fest); sonst Abbruch.
+    Der Start ist dann das alte Netz mit den Loeser-Werten auf null."""
+    from neural_net import SOLVER_INPUT_INDICES
+    old_width = old_weight.shape[1]
+    if old_width - len(SOLVER_INPUT_INDICES) != new_width:
+        raise SystemExit(f"ABBRUCH: Warmstart {old_width} -> {new_width} ist keine Streichung der "
+                         f"{len(SOLVER_INPUT_INDICES)} Loeser-Werte")
+    if mode == "fresh":
+        return None
+    if old_width < 888:
+        raise SystemExit(f"ABBRUCH: slice-Warmstart braucht Bestandsbreite >= 888, Checkpoint hat {old_width}")
+    drop = set(SOLVER_INPUT_INDICES)
+    keep = [i for i in range(old_width) if i not in drop]
+    return old_weight[:, keep].contiguous()
 
 
 def widen_policy_head_rows(old_state: dict, new_state: dict) -> list[tuple[str, int, int]]:
@@ -2173,9 +2205,28 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # starten -- das Netz ist im ersten Schritt exakt das alte, die neuen
         # Merkmale wirken erst, wenn das Training sie ankoppelt. Nur Verbreiterung
         # (neue Merkmale haengen hinten), nie Verengung.
+        _solver_fresh = set()  # bewusst frische Schluessel der S4-Variante (zaehlen im Tuerme-Check als gedeckt)
         for _k in ("flat_branch.0.weight",):
             if _k in old_state and _k in new_state:
                 _o, _n = old_state[_k], new_state[_k]
+                # S4-Eingangsvariante: Bestandsbreite -> Breite ohne Loeser-Werte (Verengung).
+                if (NO_SOLVER_INPUTS and _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0]
+                        and _o.shape[1] - SOLVER_INPUT_VALUES == _n.shape[1]):
+                    _mode = solver_free_warmstart_mode()
+                    _w = narrow_flat_input_weight(_o, _n.shape[1], _mode)
+                    if _w is None:
+                        # fresh: Gewicht UND Bias der Schicht bleiben beim Konstruktor-Init.
+                        del old_state[_k]
+                        old_state.pop("flat_branch.0.bias", None)
+                        _solver_fresh.update(("flat_branch.0.weight", "flat_branch.0.bias"))
+                        print(f"   ↔ {_k}: Eingangsbreite {_o.shape[1]} -> {_n.shape[1]} (ohne Loeser-Werte), "
+                              f"Eingangsschicht startet FRISCH (MOSAIC_NO_SOLVER_WARMSTART=fresh)")
+                    else:
+                        old_state[_k] = _w
+                        print(f"   ↔ {_k}: Eingangsbreite {_o.shape[1]} -> {_n.shape[1]} (ohne Loeser-Werte), "
+                              f"{SOLVER_INPUT_VALUES} Spalten gestrichen, Rest uebernommen "
+                              f"(MOSAIC_NO_SOLVER_WARMSTART=slice)")
+                    continue
                 if _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0] and _o.shape[1] < _n.shape[1]:
                     old_state[_k], _at = widen_flat_input_weight(_o, _n.shape[1])
                     print(f"   ↔ {_k}: Eingangsbreite {_o.shape[1]} -> {_n.shape[1]}, "
@@ -2217,6 +2268,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             # g2-b35: S1 (ohne points), S2 und S3 muessen vollstaendig aus dem Start-Checkpoint
             # kommen; sonst rechnete das Netz beim Start NICHT dasselbe wie der Ausgangspunkt.
             _uncovered = towers_warmstart_uncovered(new_state, old_state, value_cold=_value_cold)
+            _uncovered = [k for k in _uncovered if k not in _solver_fresh]
             # Phase 2: der points-Kopf (bei g2-b39 auch opp_points) ist eingefroren und muss darum
             # aus --load kommen (der erlaubte Neustart gilt nur fuer den Warmstart aus einem
             # gemeinsamen Netz).
