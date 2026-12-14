@@ -182,7 +182,8 @@ POINTS_DIST_SIGMA  = 0.75   # Glaettungsbreite in BIN-BREITEN (Paper-Empfehlung)
 # Der Kopf liest daraus im Graphen die verbuchte Margin m_now. Festgenagelt gegen
 # `state.players[].score` in tools/tests/test_margin_dist_head.py.
 FLAT_EGO_SCORE_INDEX = 88
-FLAT_OPP_SCORE_INDEX = 88 + 52 - (1 if NO_SOLVER_INPUTS else 0)  # ohne Loeser-Werte fehlt estimated_score des Ego-Blocks
+FLAT_OPP_SCORE_INDEX_LEGACY = 88 + 52  # Bestandsbreiten; Modelle OHNE Loeser-Werte: eine Stelle frueher (neural_net.margin_now_from_flat, an der Modellbreite)
+FLAT_OPP_SCORE_INDEX = FLAT_OPP_SCORE_INDEX_LEGACY - (1 if NO_SOLVER_INPUTS else 0)  # fuer den Encoder-Prozess dieses Knopfs
 FLAT_SCORE_SCALE = 100.0
 # Bereiche des Kopfs: ganze Punkte k = MARGIN_K_MIN..MARGIN_K_MAX, Breite 1, die
 # beiden Raender offen (sie nehmen alles jenseits auf). Rand R = 55 nach der
