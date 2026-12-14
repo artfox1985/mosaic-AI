@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
+<!-- OFFEN: offen: W2 und K8b -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf

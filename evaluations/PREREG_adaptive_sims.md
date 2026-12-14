@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Spielt die Entity-Linie bei gleichem Sims-Budget je Partie staerker, wenn die Suche ihr Budget je Entscheid selbst verteilt (mehr Sims, wo Suche und Netz auseinanderliegen), statt einer festen Zuteilung je Knotenart? | Beleg: registriert 2026-12-01, nicht gebaut, fuer spaetere Generationen; Voraussetzung ist die Abweichungsmessung der Vorstufe (PREREG_entity_search_generations.md par.6b). -->
+<!-- OFFEN: nicht gebaut; wartet auf die Abweichungsmessung (entity_search_generations par.6b) -->
 # Adaptive Sims: festes Budget je Partie, Verteilung durch die Suche
 
 ## par.1 Auftrag

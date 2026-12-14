@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: nie gemessen; am gemeinsamen Netz nur Kendall (nicht getragen), ein Lauf ohne die Koepfe nie gebaut (par.1). Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). Kein Arm registriert; Vorschlag ohne Nutzer-Entscheid in par.7. -->
+<!-- OFFEN: Arm fuer die Hilfskoepfe am gemeinsamen Netz: Nutzer-Entscheid (par.7) -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` (allgemeine Frage; Tuerme-Arme zurueckgestellt)
 
 ## par.0 Herkunft und Abgrenzung

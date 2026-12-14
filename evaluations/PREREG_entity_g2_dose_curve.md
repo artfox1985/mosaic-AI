@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Reichen die Partien des g2-Fensters fuer Policy und Wert (Verdopplungskurve, Dosis-Arme g2-b19 bis g2-b22)? | Beleg: Policy nicht satt und datenhungrig, Leseregel "Maske faellt" erfuellt; Wert offen, Stufe 4.000 nicht ausgeloest, Nutzer-Entscheid bei Bedarf (par.7b, ERGEBNIS 2026-12-03). -->
+<!-- OFFEN: Stufe 4.000 nicht ausgeloest, Nutzer-Entscheid bei Bedarf; Kandidat zum Schliessen -->
 # Dosispruefung des g2-Fensters (Verdopplungskurve, g2-b19 bis g2-b22)
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.7b (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur

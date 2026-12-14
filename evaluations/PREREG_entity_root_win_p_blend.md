@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Ist `root_win_p` (P(Sieg) der Suche) als zerlegte Kreuzentropie ein besseres Beimischungs-Ziel des Wertkopfs als `root_q` (Folgearbeit M5, Arm g2-b09)? | Beleg: nicht gemessen, nichts gebaut (par.3); Voraussetzung erfuellt: `root_win_p` steht als P(Sieg) in den g2-Records (par.2). -->
+<!-- OFFEN: nicht gemessen, nichts gebaut (par.3) -->
 # Entity-Linie: Beimischung gegen `root_win_p` statt `root_q` (M5, Arm g2-b09)
 
 ## par.0 Herkunft

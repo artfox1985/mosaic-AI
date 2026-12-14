@@ -73,6 +73,11 @@ PART_KEYWORDS = {
     "tiling": r"[Tt]iling",
 }
 TEAM_TAG_RE = re.compile(r"<!--\s*DASHBOARD:\s*teile\s*=\s*([\w,\s]+?)\s*-->")
+# Zeile 2 oder 3 einer Prereg: Restaufgaben, durch Semikolon getrennt (kein "|" und kein "-->")
+TODO_RE = re.compile(r"<!--\s*OFFEN:\s*(.*?)\s*-->", re.DOTALL)
+# Weg 1: Stichwort im Kopf (nur wenn keine OFFEN-Zeile da ist); "Nutzer-Entscheid <Datum>" ist schon entschieden
+USER_WAIT_RE = re.compile(r"beim Nutzer|Nutzer-Entscheid(?!\s*\d{4})|Nutzer-Wort")
+USER_ITEM_RE = re.compile(r"Nutzer")
 
 
 # --------------------------------------------------------------------------
@@ -87,6 +92,8 @@ class Prereg:
     question: str
     evidence: str
     parts: set = field(default_factory=set)
+    todos: list = field(default_factory=list)
+    user_wait: str = ""   # "" | "explizit" (OFFEN-Zeile) | "Stichwort" (Kopf)
 
 
 @dataclass
@@ -123,7 +130,15 @@ def load_preregs(eval_dir: Path | None = None) -> dict[str, Prereg]:
         status, question, evidence = parsed
         key = p.name[len("PREREG_"):-len(".md")]
         pr = Prereg(key, p.name, status, question, evidence)
-        pr.parts = detect_parts(key + " " + question + " " + evidence, text[:4200])
+        top = "\n".join(text.split("\n", 4)[1:4])  # Zeilen 2 bis 4, die Zeile 1 traegt den Kopf
+        pr.parts = detect_parts(key + " " + question + " " + evidence, top)
+        m = TODO_RE.search(top)
+        if m:
+            pr.todos = [t.strip() for t in m.group(1).split(";") if t.strip()]
+            if any(USER_ITEM_RE.search(t) for t in pr.todos):
+                pr.user_wait = "explizit"
+        elif status == "OFFEN" and USER_WAIT_RE.search(question + " " + evidence):
+            pr.user_wait = "Stichwort"
         result[key] = pr
     return result
 
@@ -499,6 +514,19 @@ def prereg_link(pr: Prereg) -> str:
     return f'<a href="../evaluations/{esc(pr.file)}"><code>{esc(pr.key)}</code></a>'
 
 
+def user_badge(p: Prereg) -> str:
+    if not p.user_wait:
+        return ""
+    tip = "aus der OFFEN-Zeile" if p.user_wait == "explizit" else "Stichwort im Prereg-Kopf, nicht bestaetigt"
+    return f' <span class="b user" title="{tip}">wartet auf Nutzer{"" if p.user_wait == "explizit" else " ?"}</span>'
+
+
+def todo_list(p: Prereg) -> str:
+    if not p.todos:
+        return ""
+    return "<ul class=\"todo\">" + "".join(f"<li>{esc(trunc(t, 200))}</li>" for t in p.todos) + "</ul>"
+
+
 def render_active(preregs, tasks) -> str:
     by_prereg: dict[str | None, list[Task]] = {}
     for t in tasks:
@@ -507,18 +535,18 @@ def render_active(preregs, tasks) -> str:
     with_task, without = [], []
     for p in sorted(open_preregs, key=lambda x: x.key):
         act = [t for t in by_prereg.get(p.key, []) if t.active]
-        (with_task if act else without).append((p, act))
+        (with_task if (act or p.todos or p.user_wait) else without).append((p, act))
     # laufende zuerst, Fehler ganz oben
     def urgency(item):
         sts = [s.state for t in item[1] for s in t.statuses]
-        return (0 if "FEHLER" in sts else 1 if "laeuft" in sts else 2, item[0].key)
+        return (0 if "FEHLER" in sts else 1 if "laeuft" in sts else 2 if item[0].todos else 3, item[0].key)
     with_task.sort(key=urgency)
 
     out = []
     for p, act in with_task:
         out.append(
-            f'<section class="card"><h3>{prereg_link(p)}</h3>'
-            f'<p class="q">{esc(trunc(p.question, TRUNC_QUESTION))}</p>{task_rows(act)}</section>')
+            f'<section class="card"><h3>{prereg_link(p)}{user_badge(p)}</h3>'
+            f'<p class="q">{esc(trunc(p.question, TRUNC_QUESTION))}</p>{todo_list(p)}{task_rows(act)}</section>')
     loose = [t for t in by_prereg.get(None, []) + [t for k, v in by_prereg.items()
              if k is not None and k not in preregs for t in v] if t.active]
     if loose:
@@ -687,7 +715,7 @@ nav button.on{color:var(--fg);border-color:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px}
 .chip{font-size:12px;border:1px solid var(--bd);border-radius:12px;padding:1px 8px}.chip i{color:var(--mu);font-style:normal;margin-left:6px}
 .b{font-size:11px;font-weight:600;border-radius:4px;padding:0 5px;color:#fff;background:var(--mu)}
-.b.run{background:var(--run)}.b.err{background:var(--err)}.b.ok{background:var(--ok)}
+.b.user{background:#b8860b}ul.todo{margin:4px 0;padding-left:18px}.b.run{background:var(--run)}.b.err{background:var(--err)}.b.ok{background:var(--ok)}
 code{font-size:12px}a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0}th,td{padding:3px 8px;border-bottom:1px solid var(--bd);text-align:right}
 th:first-child,td:first-child{text-align:left}td:last-child,.cmp th:last-child{text-align:left}
@@ -719,10 +747,11 @@ def render_page(preregs, tasks, pc, now: dt.datetime) -> str:
     n_act = sum(1 for t in tasks if t.active)
     n_run = sum(1 for t in tasks for s in t.statuses if s.state == "laeuft")
     n_err = sum(1 for t in tasks for s in t.statuses if s.state == "FEHLER")
+    n_user = sum(1 for p in preregs.values() if p.status == "OFFEN" and p.user_wait)
     err = f', <span class="neg">{n_err} FEHLER</span>' if n_err else ""
     body = (
         f'<header><h1>Mosaic-AI Dashboard</h1><span class="mu">Stand {now:%Y-%m-%d %H:%M} · '
-        f'{n_open} offene Preregs · {n_act} aktive Ketten · {n_run} laufende Laeufe{err}</span></header>'
+        f'{n_open} offene Preregs · {n_user} wartet auf Nutzer · {n_act} aktive Ketten · {n_run} laufende Laeufe{err}</span></header>'
         f'<nav><button data-t="active">Aktiv</button><button data-t="done">Abgeschlossen</button></nav>'
         f'<div id="active" class="tab on">{render_compare(pc, preregs, running)}'
         f'<h2>Aktive Aufgaben je Prereg</h2>{render_active(preregs, tasks)}</div>'

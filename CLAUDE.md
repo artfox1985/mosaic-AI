@@ -480,6 +480,11 @@ der Handgriff, und er ist KEIN Extra-Schritt:
 - **Aufgabe abschließen** = Verdikt in der Prereg registrieren (Kopf auf
   `ENTSCHIEDEN`/`UEBERHOLT`) bzw. die Kette schreibt `fertig`. Die Aufgabe wandert
   in den Tab "Abgeschlossen".
+- **Restaufgaben und Nutzer-Entscheide einer offenen Prereg** stehen in Zeile 2
+  als `<!-- OFFEN: Punkt; Punkt -->` (Semikolon-getrennt, kein `|`); ein Punkt mit
+  "Nutzer" erzeugt im Dashboard das Kennzeichen "wartet auf Nutzer". Wer ein
+  Ergebnis registriert, zieht die Zeile im selben Zug nach (wie den Kopf). Ohne
+  die Zeile wertet der Generator nur Stichwörter im Kopf aus ("wartet auf Nutzer ?").
 - **Zuordnung zu Teilen des Tessa-Vergleichs** (Runde, Tiling, Spalten, ...):
   Stichwort im Prereg-Kopf, oder optional Zeile 2 der Prereg
   `<!-- DASHBOARD: teile=tiling,spalten -->` (Namen: `PART_KEYWORDS` in

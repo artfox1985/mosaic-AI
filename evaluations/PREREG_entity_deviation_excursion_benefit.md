@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 nach g3 verschoben, Nutzer 2026-12-11 (par.8). Record-Felder der Abweichstelle (K3) und des Ausflugs gebaut 2026-12-10 (par.9). -->
+<!-- OFFEN: Fenstervergleiche g2-b02 bis g2-b05 nach g3 verschoben (par.8) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag

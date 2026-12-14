@@ -163,6 +163,30 @@ class DashboardTest(unittest.TestCase):
                      extra="<!-- DASHBOARD: teile=spalten,tiling -->")
         self.assertEqual(gd.load_preregs()["zeta"].parts, {"spalten", "tiling"})
 
+    def test_open_line_makes_prereg_active_and_marks_user_wait(self):
+        write_prereg(self.ev, "eta", "OFFEN", "Frage eta",
+                     extra="<!-- OFFEN: Messung laeuft; Verdikt beim Nutzer -->")
+        write_prereg(self.ev, "theta", "OFFEN", "Frage theta ohne Zeile")
+        pr = gd.load_preregs()
+        self.assertEqual(pr["eta"].todos, ["Messung laeuft", "Verdikt beim Nutzer"])
+        self.assertEqual(pr["eta"].user_wait, "explizit")
+        active = self.page().split('id="active"')[1].split('id="done"')[0]
+        card, rest = active.split("offene Preregs ohne laufende Aufgabe")[0], active
+        self.assertIn("Messung laeuft", card)
+        self.assertIn("wartet auf Nutzer", card)
+        self.assertIn("theta", active.split("ohne laufende Aufgabe")[1])  # eingeklappt
+
+    def test_user_wait_keyword_only_without_open_line_and_not_for_dated_decisions(self):
+        write_prereg(self.ev, "iota", "OFFEN", "Frage", extra="")
+        (self.ev / "PREREG_kappa.md").write_text(
+            "<!-- STATUS: OFFEN | Frage: F | Beleg: Verdikt liegt beim Nutzer. -->\n", encoding="utf-8")
+        (self.ev / "PREREG_lambda.md").write_text(
+            "<!-- STATUS: OFFEN | Frage: F | Beleg: Nutzer-Entscheid 2026-12-11 gefallen. -->\n", encoding="utf-8")
+        pr = gd.load_preregs()
+        self.assertEqual(pr["kappa"].user_wait, "Stichwort")
+        self.assertEqual(pr["lambda"].user_wait, "")
+        self.assertEqual(pr["iota"].user_wait, "")
+
     def test_no_artifacts_still_renders(self):
         self.assertIn("Kein Tessa-Gate-Artefakt", self.page())
 

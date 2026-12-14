@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25); g2-Erzeuger g1-b58 mit Buchung, Strafleiste 0 (par.6c). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. -->
+<!-- OFFEN: offene Punkte siehe par.9c -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag

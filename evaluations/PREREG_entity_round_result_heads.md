@@ -1,4 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt ueber drei Seeds: +1,62 Punkte (z 3,34, 120 Bloecke; Seeds +0,13 / +2,55 / +2,17) und ist nach der Nutzer-Regel die neue Blockform (par.11, par.12); Folgen fuer Bau und Referenz noch nicht entschieden. -->
+<!-- OFFEN: Folgen der Blockform d fuer Bau und Referenz nicht entschieden (par.12) -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
