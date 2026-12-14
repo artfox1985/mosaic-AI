@@ -767,3 +767,133 @@ beim Lesen ab: neu bauen, nicht h5py raten.
 
 **Handgriff:** ein Testlauf, der ohne Traceback mit Exit 127 endet, ist ein nativer
 Absturz. Erst `-X faulthandler`, dann raten.
+
+## Herkunft der CLAUDE.md-Regeln (ausgelagert aus CLAUDE.md am 2026-12-13)
+
+Die Regeln stehen in `../CLAUDE.md`; hier steht, was sie ausgeloest hat. Abschnittsnamen wie
+dort.
+
+### REGEL 0: Geprüft oder markiert
+
+- Entstanden 2026-08-11 nach sieben Flüchtigkeitsfehlern an einem Tag, die jeweils ein einziger
+  Grep verhindert hätte; einer davon hätte zu einer "Reparatur" am Elo-Anker geführt.
+- Zusatz 2 (2026-09-07), die drei Fehler eines Tages, die durch die Lücke "Prüfstelle sagt WO,
+  nicht WORÜBER" gingen:
+  - die Aktionszahl über Drafting UND Tiling gemessen, während der Knopf nur im Drafting wirkt:
+    Median 4 statt 10, und die Anker einer gebauten Kurve standen darauf;
+  - die Ausflugslänge je Spieler gezählt, während `move_number` beide Spieler zählt: Faktor 2
+    in einer Design-Aussage;
+  - eine Konstante auf einer Reihe verankert, von der ein vorregistrierter Punkt noch fehlte,
+    und das im selben Absatz sogar geschrieben.
+
+### Prereg-Statuskopf und Index
+
+- 2026-08-23: ein Audit fand vier Preregs, deren Koepfe noch "OFFEN / nichts gebaut" sagten,
+  waehrend der Dateikoerper laengst das registrierte Ergebnis trug.
+- 2026-08-25: eine Datei fiel still aus dem Index, nach einer Nacht, in der bei jedem neuen
+  Ergebnis hinten angehaengt wurde (Zeile 1 mit 4229 Zeichen, ueber `HEADER_SEARCH_LIMIT`).
+- 2026-08-28 ("kurz und knackig"): der Index war mit Koepfen bis 3.892 Zeichen praktisch
+  unlesbar.
+
+### Bezeichner-Konvention: Code ist ENGLISCH
+
+Der Layer um `plate_builder.rs`, `column_build.rs` und `provocation.rs` war zu grossen Teilen
+deutsch benannt (86 von 113, 43 von 73, 34 von 51 Funktionen), und neu gebaute Bausteine haben
+die Konvention fortgeschrieben statt sie zu brechen.
+
+### Ausfuehrungsdateien wachsen nicht mit jedem Arm
+
+`train.py` wuchs von 168.532 Bytes (2026-09-01) auf 386.386 Bytes (2026-12-13), `train()` allein
+auf 2.978 Zeilen, weil fast jeder Arm seinen Knopf als Zweig in `train()` und die
+Epochenschleifen legte, auch abgeschlossene. Die Groessen-Ratsche (`tools/check_conventions.py`
+Regel 1) meldet das nur als Warnung (Nutzer-Entscheid 2026-08-27) und hat es nicht aufgehalten;
+die Regel setzt beim Bauen an, nicht bei den Bytes. Bruch der Parser-Regel: Commit `b7e10fd5`.
+
+### Laufzeiten messen, nicht schätzen
+
+In der Nacht vom 2026-08-25 lagen drei geschätzte Restzeiten daneben, während ein
+814-Partien-Lauf über 99 Minuten ohne ablesbaren Fortschritt lief. STATUS.md wird regelmässig
+gekürzt (damals 882 auf 659 Zeilen); Laufzeiten dort verrotten oder verschwinden.
+
+### Infrastruktur bewerten: Irrtumskosten, nicht Elo
+
+- Präzedenzfall: `PREREG_search_rng_split.md` hat keinen einzigen Zug verbessert, aber vorher
+  galt "gleicher Spielindex, gleiche Startbedingungen" nur bis zur ersten Suche; gepaarte
+  Arenen waren nominell gepaart, nicht tatsächlich.
+- Beleg, dass der Engpass beim Messen sitzt: 5,75 Prozentpunkte Streuung bei n=400 für
+  IDENTISCHE Konfiguration, und der Seed bewegt die Metrik 4- bis 6-mal stärker als jeder Knopf.
+
+### Symmetrische Defekte sieht keine Arena
+
+2026-09-09: die Suche mischte bei jeder Suche den ganzen Kuppelstapel und vergass damit die
+Reihenfolge, die sie beim Zuruecklegen selbst gewaehlt hatte. Gefunden hat es der Nutzer beim
+Spielen, nicht die Messkette. Nutzer dazu: *"es ist einfach falsch implementiert und nicht
+vergleichbar mit der Sicht, die ein Mensch hat. Das gehoert korrigiert"*.
+
+### Messungen laufen EXKLUSIV
+
+- 2026-08-20: zwei parallele `paired_arena_env_ab.py` (je `--threads 10`); eine Partie endete
+  3:1 (abgewuergt). Das ist die Signatur verstuemmelter Partien.
+- 2026-08-25: `cargo test --release` und `cargo build` wurden als "nur Bauen, keine Messung"
+  verbucht und liefen gegen den Lauf einer Parallelsitzung.
+- Beleg der Lockerung 2026-12-05: zweimal dieselben 20 Partien (10 Paare, 2 Bloecke,
+  `paired_gating.py` @400 ueber tract, `--board-calls parallel`, 14 Threads) gegen das Artefakt
+  des Originallaufs verglichen, das neben einem GPU-Training entstanden war: exklusiv GLEICH
+  (23,8 s je Partie), neben sechs `cargo build --release` in Schleife plus GPU-Training GLEICH
+  (31,4 s je Partie). Sonde `tools/probes/arena_load_bytecheck.py`, Artefakte
+  `evaluations/artifacts/arena_load_bytecheck_{exclusive,cargo_build}.json`.
+
+### Lange Läufe NIE in eine Pipe
+
+- 2026-08-25: der Lehrer-Test lief 27 Minuten ohne jede ablesbare Zwischeninformation, weil er
+  als `python -u ... 2>&1 | tail -26` gestartet wurde. Die Regel stand vorher nur im Gedächtnis
+  und hat dort nicht gegriffen.
+- Der PowerShell-Fruehabbruch (`| Select-Object -First N`) erzeugte einen Phantom-Fehler, der
+  dreimal falsch diagnostiziert wurde.
+
+### Nach jeder Engine-Aenderung: Anker-Invarianz pruefen
+
+Der Fixpunkt war von 2026-08-31 bis zur Neuverankerung am 2026-09-12 `hv1_anchor`; dieses
+Artefakt ist am 2026-09-13 geloescht worden und liegt nur noch im restic-Repo.
+
+### STATUS.md ist das Übergabedokument
+
+- 2026-08-17: an einem einzigen Tag haben drei überholte, aber plausible Quellen Zeit gekostet
+  (ein Code-Kommentar statt der Primärquelle, ein "GÜLTIG"-Etikett an einer Messung, deren
+  Voraussetzung weggefallen war, und eine Sonden-Skala, die zu 88 % im Trainingssatz lag).
+- Zweimal stand oben in STATUS.md noch "beide Wege negativ", während weiter unten schon der
+  Befund stand, der das widerlegt.
+
+### Rückwärts-Prüfung
+
+2026-09-07, zweimal vom Nutzer gefunden: um 03:15 wurde die Ausflugslänge von Weg B
+(`MOSAIC_EXCURSION_TAU_MOVES`, Default 12) unter anderem damit begründet, 12 sei "der
+Umschaltpunkt, der bei uns am besten gemessen hat (Messung 3-V)". Um 06:00 kam der Punkt bei
+k = 1 dazu und lieferte 0,5325 gegen 0,4225: die Reihe ist monoton, es gibt kein
+Zwischenoptimum. Der neue Befund wurde sauber registriert, aber niemand las nach, wer sich auf
+den alten gestützt hatte. Die Begründung stand danach fast einen Tag falsch im Baum und wanderte
+in einen Knopf-Default. Im selben Absatz stand wörtlich "der noch fehlende Punkt bei k = 1".
+
+Die fehlende Blickrichtung: beim Ausflug steuern zwei gemessene Verteilungen, wo er abzweigt
+(Rundenprofil × Aktionszahl, `PREREG_start_position_seeding.md` par.9g), während seine Länge
+eine feste Zahl aus einer Analogie zu einem anderen Spiel war. Kein einzelner Absatz war falsch;
+die Linie war gebrochen.
+
+### Öffentliches Repo: keine Rechnerstruktur
+
+Der Regex-Fehler mit nur einem Backslash vor dem Schrägstrich in der Zeichenklasse ist am
+2026-08-17 zweimal passiert. Die Historie bleibt ungeschrieben: ältere Commits enthalten noch
+Vorname und einen Python-Installationspfad; ein `filter-repo` plus Force-Push würde jeden Klon
+invalidieren, und bei atomaren Commits müsste man gezielt danach suchen. Nutzer-Abwägung: mehr
+Kosmetik als Nutzen.
+
+### Subagenten: Sonnet als Standard
+
+Die Sonnet-Vorgabe vom 2026-12-10 ersetzt die Opus-Vorgabe vom 2026-08-26, die ihrerseits die
+Sonnet-Vorgabe vom 2026-07-21 ersetzt hatte.
+
+### Skill-Zeiger in CLAUDE.md
+
+Die Umbenennung mosaic-messlauf -> mosaic-measurement-run am 2026-08-31 liess einen Verweis
+still ins Leere zeigen; seitdem prueft `tools/check_conventions.py` (Regel 6), dass jeder
+genannte Skill existiert.
