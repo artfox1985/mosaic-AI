@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation par.6a: Rumpf traegt (vor allem Policy, +0,19 nats), Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Vorschlag Planform par.5, S in der Erzeugung par.4a; Vorarbeiten in den Luecken des g3-Fahrplans par.6, Attention-Ablation par.6a: Rumpf traegt (vor allem Policy, +0,19 nats), Flach-Zweig mehr (Policy +0,36, Wert-Brier +0,04); verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz (Tiefe, Lernkapazitaet, erste Vorarbeit Fehler-Untergrenze) par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -65,6 +65,46 @@ Nicht in Plan T4, mit Grund:
 
 Die Lesart-Faktoren aus Plan S g3 (M4, Einpass, Profil) werden in g4 nicht neu gemessen, sondern nach par.1
 uebernommen.
+
+### par.4a Arm S in der Erzeugung: Rechenzeit senken (Notiz 2026-12-14, Nutzer: *"fuer die erzeugung niederschreiben wie wir von der wanduhr runterkommen"*, *"wir koennen auch splitten. ein teil mit ein pass und ein teil mit zwei pass"*; KEIN Entscheid, nichts gebaut)
+
+**Ausgangslage (geprueft 2026-12-14):**
+- Die g3-Erzeugung lief mit **Einpass**: alle vier Manifeste (`data/manifest_g2-b90s{1,2}-{policy,excursion}_*.json`)
+  tragen `MOSAIC_SINGLE_PASS_OTHER_VAL` 1; die Spec `g2-b90sN` hat kein Feld, und ohne Feld gilt die Umgebung
+  (`engine/src/net_mcts.rs:2415`). Wanduhr dieser vier Laeufe zusammen 103.087 s fuer 36.000 Partien, 2,36-3,48 s je
+  Partie, 10 Threads (teils unter Nebenlast).
+- Kosten zwei Paesse gegen Einpass in der ERZEUGUNGSFORM: Faktor 2,01 (11,99 gegen 5,95 s je Partie, je 100 Partien,
+  `PREREG_entity_g3_window.md` Ergebnis A/B, moeglicherweise leicht gebremst); in der Drafting-Suche allein nur 1,66-1,70
+  (`PREREG_entity_g3_experiment_plan.md` par.12b). Doppelte `main`-Sims unter Einpass kosten in der Erzeugungsform
+  fast nichts (Arm C: 5,82 s mit `main` 1.138 gegen 5,95 s): der Mehrpreis der zwei Paesse sitzt also zum Teil
+  AUSSERHALB der Drafting-Suche (wo, ist ungeprueft).
+- S kostet 1,04-1,05 x Z (Drafting-Suche, par.12b). Staerke am selben Netz: S +5,33 ueber Z, Einpass -1,28 unter Z
+  (Plan S), E+ (Einpass, Sims x 1,8) +1,59 ueber Z.
+
+**Folge (HERLEITUNG):** reine S-Erzeugung kostete rund das 2,1-fache der g3-Erzeugung. Die Frage ist, welcher Teil der
+Erzeugung den Mehrpreis wert ist.
+
+**Wege, nach Bauaufwand:**
+
+| Weg | Was | Kosten gegen g3 (HERLEITUNG) | Bau | Offene Frage |
+| --- | --- | --- | --- | --- |
+| W1 Split nach Partien (Nutzer) | Anteil q der Partien mit S-Spec, Rest Einpass wie g3 | rund 1 + 1,1 q (q = 0,5: rund 1,55) | keiner: zwei Self-Play-Laeufe, zwei Specs | Pass-Modus der LABELS je Teil festlegen (Suche aus der Spec, Labels aus `MOSAIC_SINGLE_PASS_OTHER_VAL`, Warnung `net_mcts.rs:861`); ein Korpus aus zwei Suchformen |
+| W2 Split nach Runde | S nur in R3-R5 (dort sitzt der Gewinn: Netto je Runde par.12b), R1-R2 Einpass | unter W1 bei gleichem Anteil Zuege | Spec-Feld je Runde, Engine | nicht gemessen; Z-d (Split nach Baumtiefe) hat VERLOREN |
+| W3 Split nach Ort | S in der Drafting-Suche, Einpass dort, wo der Mehrpreis ausserhalb sitzt | moeglicherweise nahe 1,0-1,3 | erst Kostenprofil, dann Engine | wo die 2,01 gegen 1,68 herkommen |
+| W4 Einpass mit mehr Drafting-Sims | E+-Form; mehr `main` ist in der Erzeugungsform fast kostenlos (Arm C) | rund 1,0 | keiner (Spec) | E+ ist +1,6 ueber Z, aber S +5,3: W4 ersetzt S nicht |
+
+**Was vor einem Entscheid zu messen waere:**
+1. **Kostenprofil der Erzeugungsform** (Einpass gegen Z gegen S, je 100 Partien, exklusiv, mit Aufteilung nach
+   Knotenart und Runde): klaert W3 und gibt allen Kostenzahlen oben einen Messwert. Benannter Nutzniesser: Wahl
+   zwischen W1 bis W4.
+2. **Arena S gegen Einpass in der Erzeugungs-Spec** (heute nur ueber Z verkettet: S +5,33 und Einpass -1,28 je gegen
+   Z; direkter Abstand NICHT gemessen).
+3. **Korpusqualitaet:** keine Arena sagt, ob ein S-Korpus ein besseres Netz ergibt (Suchknoepfe, die die Arena
+   heben, haben den Korpus nicht immer verbessert). Belegbar nur ueber ein Training auf einem S-Teilkorpus; das
+   gehoert in Plan S4 (par.4) bzw. Plan T4.
+4. **Netz-Tiling:** S ist mit Loeser-Tiling gemessen; ein S-Arm in der Netz-Tiling-Messung S4 ist bei der
+   Netz-Tiling-Sitzung vorgeschlagen (2026-12-14). Die S0-Tiling-Wahl liest S nicht (`self_play.rs:2898`), der Gewinn
+   kommt aus der Suche.
 
 ## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
 
