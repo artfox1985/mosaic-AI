@@ -426,8 +426,8 @@ Prognose fuer das Paket.
    Frage: traegt das Paket als Ganzes (z >= 2)?
 2. **Kontrast Kopf-Ast auf 52.000:** dasselbe Paket ohne Kopf-Ast (Rumpf-Training wie Plan T, Bloecke wie der Bezug)
    gegen das Paket mit. Zweck: der Kopf-Ast kostet drei Trainingsstufen statt einer (g3-b09 mit Zwischenstaenden,
-   Lehrerstufe g3-b10, Bloecke g3-b11; auf 26.000 rund 3 Stunden zusaetzlich fuer beide Seeds, gemessen an den
-   Ketten-Wanduhren, GEBREMST). Er kommt in g4 nur, wenn er auf der 52.000er-Basis ueber der Schwelle bleibt (z >= 2);
+   Lehrerstufe g3-b10, Bloecke g3-b11; auf 26.000 kosteten g3-b10 plus g3-b11 zusammen 10.752 s fuer beide Seeds
+   (Ketten-Wanduhren 5.052 + 5.700 s, GEBREMST), dazu g3-b09 auf der zweiten Maschine). Er kommt in g4 nur, wenn er auf der 52.000er-Basis ueber der Schwelle bleibt (z >= 2);
    sonst entfallen die Stufen.
 3. Beide Arenen in der Bauform der g3-Aeste (200 Paare je Seed @400, Block 5, nativ, sechs Kennzahlen plus
    Chip-Nutzung R1-R4), gepoolt 80 Bloecke, zwei Trainings-Seeds.
