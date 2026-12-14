@@ -41,6 +41,8 @@ function Fail([string]$why, [int]$code = 1) {
 }
 function Assert-Ok([string]$what) { if ($LASTEXITCODE -ne 0) { Fail "$what fehlgeschlagen ($LASTEXITCODE); Kette haelt an (nicht reparieren, melden)" $LASTEXITCODE } }
 function Format-Cmd([string[]]$pyArgs) { return "python " + ($pyArgs -join " ") }
+# Block-/Export-Stufen (A1, Stufe 1/2, Export, Paritaet) gemeinsam mit g3-b11
+. (Join-Path $PSScriptRoot "g3_block_stages.ps1")
 
 # ---- (0) Vorbedingungen ----
 $problems = @()
@@ -61,16 +63,11 @@ $chip = ($null -ne $cls.env) -and ($cls.env.PSObject.Properties.Name -contains "
 $load = "g2-b87s$Seed"
 $bodyName = "$($name)_p"
 $ckpt = "models/alphazero_$($bodyName)_ep2.pth"
-$a1Name = "$($name)_a1"
-$a1 = "models/alphazero_$a1Name.pth"
-$a1Out = "evaluations/artifacts/round_block_posttrain_$a1Name.json"
-$stage1Name = "$($name)_r"
-$stage1 = "models/round_margin_blocks_$stage1Name.pth"
-$stage1Out = "evaluations/artifacts/round_block_posttrain_$stage1Name.json"
-$target = "models/alphazero_$name.pth"
-$finalOut = "evaluations/artifacts/round_block_posttrain_$name.json"
-$onnx = "models/alphazero_$($name)_leafeu.onnx"
-$parity = "evaluations/artifacts/entity_native_margin_parity_$name.json"
+$bp = Get-G3BlockPlan -Name $name -Ckpt $ckpt -RecipePath $recipePath -RecipeClass $Cell -TrainList $trainList -ValList $valList `
+    -Device $Device -Bound $Bound -Chip $chip
+$target = $bp.Target
+$onnx = $bp.Onnx
+$parity = $bp.Parity
 $specSrc = "models/g2-b87s$Seed.spec.json"
 $spec = "models/$name.spec.json"
 
@@ -78,7 +75,7 @@ $need = @($recipePath, $fileList, $trainList, $valList, "models/alphazero_$load.
 foreach ($f in $need) { if (-not (Test-Path $f)) { $problems += "fehlt: $f" } }
 if (-not (Test-Path $cacheFile) -and $NoMerge) { $problems += "fehlt: $cacheFile (und -NoMerge)" }
 # Zieldateien duerfen noch nicht liegen (kein Neustart ohne Aufraeumen); der Rumpf prueft train.py selbst, hier die Blockkette
-foreach ($f in @($a1, $a1Out, $stage1, $stage1Out, $target, $finalOut, $onnx, $parity, $spec, "models/alphazero_$bodyName.pth", $ckpt)) {
+foreach ($f in ((Get-G3BlockTargets $bp) + @($spec, "models/alphazero_$bodyName.pth", $ckpt))) {
     if (Test-Path $f) { $problems += "liegt schon: $f (nicht ueberschreiben, melden)" }
 }
 # MOSAIC_*-Variablen in der Shell veraendern Cache-Schluessel und kollidieren mit dem Manifest-Abgleich der Sonden
@@ -92,7 +89,6 @@ if ($problems.Count -gt 0) {
     if (-not $DryRun) { Fail ($problems -join "; ") 2 }
 }
 
-$common = @("--recipe", $recipePath, "--recipe-class", $Cell, "--train-list", $trainList, "--val-list", $valList, "--device", $Device)
 # (1) Cache fuegen: Umgebung wie der Block-Bau (tools/chains/entity_g3_cache_blocks_main.ps1) plus Chip-Faktor der Zelle
 $mergeEnv = [ordered]@{
     MOSAIC_CACHE_MARGIN_DIST = "1"; MOSAIC_FEATURES_FROM_RUST = "1"; MOSAIC_IGNORE_POLICY_TARGET_VALID = "1"
@@ -105,29 +101,13 @@ $mergeArgs = @("-X", "utf8", "-u", "tools/build_cache_incremental.py", "--data-d
 # (2) Rumpf: Rezept, Warmstart und Seed per Kommandozeile (protokolliert als overrides im Manifest)
 $bodyArgs = @("-X", "utf8", "-u", "train.py", "--recipe", $recipePath, "--class", $Cell, "--load", $load,
               "--name", $bodyName, "--seed", "$Seed")
-# (3) A1-Lehrer
-$a1Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $ckpt) + $common + @(
-            "--out", $a1Out, "--save-checkpoint", $a1, "--save-version", $a1Name)
-# (4) Stufe 1
-$s1Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $ckpt) + $common + @(
-            "--out", $stage1Out, "--save-checkpoint", $stage1, "--save-version", $stage1Name,
-            "--block-target", "round_margin", "--block-round-margin-bound", "$Bound")
-# (5) Stufe 2
-$s2Args = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $ckpt) + $common + @(
-            "--out", $finalOut, "--save-checkpoint", $target, "--save-version", $name,
-            "--block-target", "round_dist_convolved", "--block-round-dist-source", $stage1,
-            "--block-form-teacher", $a1, "--block-form-teacher-output", "round_blocks")
-# (6) Export, Paritaet; Chip-Netze brauchen einen Korpus mit hidden_bonus_chip_kinds (Breite 920)
-$exportArgs = @("-X", "utf8", "export_onnx.py", "--version", $name, "--margin-leaf-mode", "eu")
-$parityArgs = @("-X", "utf8", "-u", "tools/probes/entity_native_margin_parity.py", "--checkpoints", $target, "--out", $parity)
-if ($chip) { $parityArgs += @("--corpus-glob", "data/selfplay_g2-b90s1-dice-v2-r1_*.pkl") }
-
 Write-Host "=== $(Get-Date -Format s) $name (Zelle $Cell, Fenster $win, Chip-Gedaechtnis $chip, Cache $cacheFile, Geraet $Device)"
 if ($DryRun) {
     Write-Host "[DryRun] Cache fehlt: $(-not (Test-Path $cacheFile)); dann mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
     Write-Host "[DryRun] $(Format-Cmd $mergeArgs)"
     Write-Host "[DryRun] Remove-Item Env:MOSAIC_ENTITY_NATIVE"
-    foreach ($a in @($bodyArgs, $a1Args, $s1Args, $s2Args, $exportArgs, $parityArgs)) { Write-Host "[DryRun] $(Format-Cmd $a)" }
+    Write-Host "[DryRun] $(Format-Cmd $bodyArgs)"
+    Write-G3BlockDryRun $bp
     Write-Host "[DryRun] Copy-Item $specSrc $spec"
     exit 0
 }
@@ -149,31 +129,9 @@ Set-Step "rumpf"
 & python @bodyArgs
 Assert-Ok "Rumpf $bodyName"
 if (-not (Test-Path $ckpt)) { Fail "Rumpf ohne Checkpoint der Epoche 2: $ckpt fehlt" }
-# ---- (3) A1 ----
-Set-Step "a1"
-& python @a1Args
-Assert-Ok "A1 $a1Name"
-if (-not (Test-Path $a1)) { Fail "A1 ohne Checkpoint: $a1 fehlt" }
-# ---- (4) Stufe 1 ----
-Set-Step "stufe1"
-& python @s1Args
-Assert-Ok "Stufe 1 $stage1Name"
-if (-not (Test-Path $stage1)) { Fail "Stufe 1 ohne Checkpoint: $stage1 fehlt" }
-# ---- (5) Stufe 2 ----
-Set-Step "stufe2"
-& python @s2Args
-Assert-Ok "Stufe 2 $name"
-if (-not (Test-Path $target)) { Fail "Stufe 2 ohne Checkpoint: $target fehlt" }
-# ---- (6) Export, Paritaet, Spec ----
-Set-Step "export"
-& python @exportArgs
-Assert-Ok "Export $name"
-Set-Step "paritaet"
-& python @parityArgs
-Assert-Ok "Paritaet $name"
-$par = Get-Content $parity -Raw -Encoding utf8 | ConvertFrom-Json
-if (-not $par.bestanden) { Fail "$($parity): Paritaet nicht bestanden; keine Arena, melden" }
+# ---- (3) bis (6) A1, Stufe 1, Stufe 2, Export, Paritaet (tools/chains/g3_block_stages.ps1) ----
+Invoke-G3BlockStages $bp
 Copy-Item $specSrc $spec
 $wall = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
 "fertig $(Get-Date -Format s) wanduhr_s $wall" | Set-Content $status
-Write-Host "=== $(Get-Date -Format s) $name fertig, Wanduhr $wall s (Laufzeiten in den Manifesten und $a1Out, $stage1Out, $finalOut)"
+Write-Host "=== $(Get-Date -Format s) $name fertig, Wanduhr $wall s (Laufzeiten in den Manifesten und $($bp.A1Out), $($bp.Stage1Out), $($bp.FinalOut))"
