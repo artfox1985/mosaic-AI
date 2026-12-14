@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b registriert; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz offen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -216,6 +216,28 @@ nichts zurueckzubauen. Die 50 Prozent sind eine Setzung (Mehrheit); die Profilar
 Messfehler-Lesart: Wanduhr unter Nebenlast ist GEBREMST und nur als Verhaeltnis zwischen Armen brauchbar, wenn die Last
 waehrend aller drei Arme gleich war; Start darum exklusiv (Staffelstab), mit Training auf der GPU markiert die Kette die
 Last, die Planungsgroesse ist dann nicht gesichert.
+
+### par.4b ERGEBNIS (2026-12-14): Kosten und Diversitaet gemessen, Divergenz-Schritt abgebrochen
+
+Lauf `tools/chains/entity_g4_generation_probe.ps1 -Profile -Divergence -DivergenceDevice cpu`, Start 18:27, exklusiv (keine
+Nebenlast beim Start gemeldet, GPU frei). Artefakt `evaluations/artifacts/g4_generation_probe.json`. Grundmenge je Arm 100
+Partien gleicher Seeds, Threads 10; Profil je Arm 50 Partien.
+
+| Arm | Wanduhr s je Partie (Erzeugung) | zu E | Thread-s je Partie (Profil) | Sims je Partie |
+| --- | --- | --- | --- | --- |
+| E Einpass | 3,24 | 1,00 | 21,2 | 57.234 |
+| Z zwei Paesse | 4,89 | 1,51 | 35,1 | 56.460 |
+| S symmetrisch | 4,36 | 1,34 | 34,2 | 56.997 |
+
+- **W3 faellt aus Kostensicht** (Schwelle par.4b): Mehrpreis S minus E 13,0 Thread-s je Partie, davon 1,2 Prozent
+  ausserhalb der Suche (Z: 0,8 Prozent); unter 20 Prozent.
+- **Diversitaet** (Anteil distinkter Rundenanfangsbretter, Feinheit Slots, n 100 je Runde): R2 E 0,24 / Z 0,26 / S 0,23;
+  R3 0,34 / 0,53 / 0,46; R4 0,36 / 0,41 / 0,31. Feinere Feinheiten (Platten, voll) sind ab R2 in allen Armen 1,0.
+  Beschreibend, keine Schwelle.
+- **Margin-Betrag** je Partie: E 17,3, Z 15,5, S 16,1 Punkte.
+- **Divergenz-Schritt ABGEBROCHEN** (`net_search_divergence.py`, Code 1): die 30 Sonden-Dateien fielen in keine Klasse
+  ("ohne Klasse 30") und der Val-Cache `data/.cache_f0c3b3d97ac7.h5` fehlt (Neubau nur mit `--allow-build`). Nicht
+  repariert (Regel der Kette); Ursache der Klassenzuordnung ungeprueft. Punkt 4 der Sonde offen.
 
 ## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
 
