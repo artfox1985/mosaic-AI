@@ -110,6 +110,30 @@
       "val_frac": 0.0385,
       "value_head_param": "logistic",
       "epoch_snapshots": "0.25,0.5,0.75"
+    },
+    "b10": {
+      "description": "g3-b10 (Ast par.15, PREREG_entity_g3_window.md par.15.2/15.5/15.6, Stufe 2, BEDINGT): Fortsetzung von g3-b09 ab dem Brier-besten Stand K bis zum Ende des Lernraten-Plans (Plan-Epoche 4), Policy normal, parametrischer Wert-Hauptkopf (logistic) gegen K als Lehrer (Quelle same, Ausgang main, Geltungsbereich full, mu 0,0). Rezept sonst wie b09 (Fenster 26.000, kein Chip, kein Form-Ziel, kein Weight Decay), KEINE Zwischenstaende (mit Bruchteil in --lr-schedule-start-epoch gesperrt), 3 Epochen: der Lauf beginnt mit der Rest-Epoche bzw. Epoche 2 und endet nach Plan-Epoche 4; Datei _epN = Ende der Plan-Epoche N+1. Je Seed kommen NICHT aus dem Rezept: --load K, --margin-form-teacher K, --lr-schedule-start-epoch (1,5 fuer e2p50; 1 fuer ep1), --seed, --name g3-b10sN_p (die Kette tools/chains/entity_g3_b10.ps1 setzt sie).",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0.h5",
+      "val_frac": 0.0385,
+      "epochs": 3,
+      "value_head_param": "logistic",
+      "margin_form_teacher_mu": 0.0,
+      "margin_form_teacher_source": "same",
+      "margin_form_teacher_output": "main",
+      "margin_form_teacher_scope": "full"
+    },
+    "b10smoke": {
+      "description": "Smoke-Klasse von b10 (nur die Kette entity_g3_b10.ps1 -Smoke): winzige Dateiliste (12 Trainings- plus 4 Val-Dateien, von der Kette nach data/window_entity_g3_b10_smoke.txt geschrieben), kein Vorab-Cache (Selbstbau im Speicher), 2 Epochen, val_frac 0,25. Schreibt unter einem Smoke-Namen, kein Messwert.",
+      "file_list": "data/window_entity_g3_b10_smoke.txt",
+      "cache_file": null,
+      "val_frac": 0.25,
+      "epochs": 2,
+      "value_head_param": "logistic",
+      "margin_form_teacher_mu": 0.0,
+      "margin_form_teacher_source": "same",
+      "margin_form_teacher_output": "main",
+      "margin_form_teacher_scope": "full"
     }
   }
 }
