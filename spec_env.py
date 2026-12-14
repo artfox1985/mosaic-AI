@@ -128,6 +128,9 @@ UNMAPPED_ON_PURPOSE = {
     # SR5 (PREREG_entity_net_tiling.md par.4i-c): Runde-5-Tiling per Abschluss-Aufzaehlung, je Seite nur ueber
     # die Spec (net_mcts.rs SearchConfig.round5_tiling_enumeration, ausdruecklich OHNE Env-Knopf), wie tiling_value_select.
     "round5_tiling_enumeration": "Seiten-Feld der Spec ohne Env-Knopf (SR5, Runde-5-Tiling per Aufzaehlung)",
+    # ST (PREREG_entity_net_tiling.md par.4i-d): die Drafting-Suche zaehlt an der Tiling-Grenze das eigene Tiling auf, je
+    # Seite nur ueber die Spec (net_mcts.rs SearchConfig.tiling_leaf_enumeration, ausdruecklich OHNE Env-Knopf).
+    "tiling_leaf_enumeration": "Seiten-Feld der Spec ohne Env-Knopf (ST, Tiling-Aufzaehlung im Suchblatt)",
     # Stilmittel der Erzeugung (par.4.2): sie stehen als CLI-Flag an
     # `self_play.py` bzw. kommen in der GUI aus der Schwierigkeitsstufe. Ein
     # Env-Knopf waere eine zweite Quelle fuer dieselbe Groesse.
