@@ -656,3 +656,19 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     Bauplan: die Bestand-Mitrechnung in S0 (`self_play.rs` um 2958) ist auch der Rueckfall bei leerer Aufzaehlung,
     nicht nur Zaehler. NICHT gelaufen: Kostenwerkzeug `engine/examples/solver_input_cost_probe.rs`, Training, Export
     eines Netzes der neuen Breite.
+  - **ST GEBAUT 2026-12-14** (Zweig `st-tiling-leaf`, nach main gemischt als `af36a968`). Spec-Feld
+    `tiling_leaf_enumeration` (0/1, Default 0, je Seite). Bei 1 bekommt ein Grenzknoten der Drafting-Suche (terminal,
+    Phase Tiling, Runde 1-4; Blatt-Entscheid heute in `make_node_at`, net_mcts.rs, nicht mehr Zeile 4840) das
+    Maximum der Blattbewertung ueber alle Abschluesse des eigenen Tilings (`enumerate_tiling_completions`, inkl.
+    Chip-Zuteilungen und Aufhoeren), Endzustaende im Batch (`eval_batch_ex`, Bloecke zu 128). Runde 5 bleibt Bestand
+    (dort waehlt SR5). Rueckfall auf den Bestandswert bei leerer Aufzaehlung, gerissenem Budget/Deckel oder
+    Netzfehler, gezaehlt. Arena-Logzeile `[tiling_st]`, Kostentor-Kette `tools/chains/entity_st_cost_gate.ps1`.
+    **ENTSCHIEDEN vom Koordinator** (Nutzer 2026-12-14: "es liegt an dir"): (a) Besitzer des aufgezaehlten Tilings
+    ist der Wurzelspieler, unabhaengig davon, wer am Grenzknoten am Zug ist (die Bretter sind getrennt,
+    `execute_full_tiling` aendert nur das eigene); (b) jeder Abschluss laeuft durch dieselbe Blattkette wie jedes
+    andere Blatt, nicht durch den Rohwert von S0, damit im Baum keine zwei Skalen mischen; der Zaehler
+    `argmax_differs` zeigt, wie oft das die Wahl gegenueber S0 aendert; (c) Rueckfall statt "Maximum ueber die
+    gefundenen" bei Budgetbruch, Haeufigkeit zeigt das Kostentor. Pruefung laut Bau-Agent: 6 neue Rust-Tests gruen,
+    Lib 1.045 gruen, 1 rot (bekannter Flake `role_swap_gives_the_same_game`, einzeln gruen); vom Koordinator
+    nachgeprueft: Commits, Feld im Code, kein Konflikt mit main. NICHT gelaufen: Wheel, Anker-Pruefung,
+    Kostentor.
