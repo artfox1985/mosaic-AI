@@ -16,12 +16,11 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### LAEUFT
 
-- **Hauptmaschine GPU:** frei. g3-b10 FERTIG (09:31, ep3 in beiden Seeds), g3-b11 FERTIG (11:07, Wanduhr 5.700 s
-  beide Seeds, GEBREMST neben Plan-T-Arena; native Paritaet bestanden in beiden Seeds). Arena g3-b11 gegen g3-b01
-  vorbereitet (zwei Paesse, beide roh, `tools/chains/entity_g3_b11_arena.ps1`, t58/t59; `PREREG_entity_g3_window.md` par.15.7); CPU-Reihenfolge laut Nutzer: Plan-T s1, Seed-Duell, Erzeugungs-Sonde, dann diese Arena.
-- **Hauptmaschine CPU:** Seed-Duell g2-b87s1 gegen s2 laeuft (Sitzung K8b, seit ~17:40). Plan-T-Arenen Seed 1 FERTIG
+- **Hauptmaschine GPU:** frei. g3-b10/g3-b11 fertig; **Arena g3-b11 gegen g3-b01: GEWINN +2,14 (z 3,0)**, beide Seeds
+  gleichgerichtet (`PREREG_entity_g3_window.md` par.15.8); Folge fuer g4 beim Nutzer.
+- **Hauptmaschine CPU:** Seed-Duell g2-b87s1 gegen s2: +0,01 (SE 0,88), kein Unterschied (`PREREG_arena_seed_variance.md` par.5). Plan-T-Arenen Seed 1 FERTIG
   (17:34, 64.677 s GEBREMST); Zwischenstand `PREREG_entity_g3_experiment_plan.md` par.13: A Fenster +4,05 (z 8,4),
-  C +0,91 (z 1,9), D/E null; vorlaeufig bis Seed 2. Erzeugungs-Sonde FERTIG (g4 par.4b, Divergenz-Schritt offen); Arena g3-b11 laeuft seit 18:59 (t58, dann t59), danach Nachlauf Divergenz-Schritt (Nutzer), dann Maschine an die Netz-Tiling-Sitzung.
+  C +0,91 (z 1,9), D/E null; vorlaeufig bis Seed 2. Erzeugungs-Sonde FERTIG (g4 par.4b); Divergenz-Nachlauf laeuft seit 20:50 (Fix `65ef8b1a`), danach Maschine an die Netz-Tiling-Sitzung (baut g3-b14, S4-Eingang in g3).
 - **Zweite Maschine (Freigabe Nutzer 2026-12-13):** g3-b09 (GPU, `tools/chains/entity_g3_b09_remote.md`) FERTIG, geholt
   (66 Dateien hashgleich); Stufe-2-Regel: VERFALL in beiden Seeds, g3-b10 laeuft ab K (s1 e2p50, s2 ep1), Start auf
   Nutzer-Wort (`PREREG_entity_g3_window.md` par.15.6). S2-Sims-Stufe beide Seeds FERTIG und ausgewertet: 8 Sims gewaehlt (t70-t73, `PREREG_entity_net_tiling.md` par.4i-e).

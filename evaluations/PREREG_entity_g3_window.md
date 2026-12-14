@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b10 und g3-b11 gebaut, Arena gegen g3-b01 vorbereitet (par.15.6/15.7); g4-Kandidaten par.14. -->
+<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b11 schlaegt g3-b01 +2,14 (z 3,0, par.15.8); g4-Kandidaten par.14. -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1159,3 +1159,27 @@ von g3-b10 s1 zu pruefen: Start mitten in Epoche 2 ueber `--lr-schedule-start-ep
   t58 / 20261391 (Seed 1), t59 / 20261392 (Seed 2), vorher gegreppt. Probelauf (`-DryRun`) beider Seeds sauber; Spec-
   Kopien beider Seiten gleich und gleich der Plan-T-Kopie von g3-b01s1. Lesung: gepoolt 80 Bloecke, Schwelle |z| >= 2.
   Start nur auf Wort des Nutzers, nach der Plan-T-Kette (CPU exklusiv fuer Arenen; Kette prueft das).
+
+### par.15.8 ERGEBNIS Arena g3-b11 gegen g3-b01 (2026-12-14): GEWINN +2,14 (z 3,0)
+
+Kette `tools/chains/entity_g3_b11_arena.ps1` (par.15.7), zwei Paesse, beide roh, exklusiv auf der CPU (GPU frei).
+Grundmenge je Seed 200 Paare fester Laenge @400, Bloecke zu 5; Einheit Punkte je Partie, B (g3-b11) minus A (g3-b01).
+Vom Koordinator aus `per_pair_scores` nachgerechnet. Wanduhr t58 3.127 s, t59 3.482 s.
+
+| Seed | Tag | Margin | SE | z | Punkte A / B | Siege B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | t58 | +2,17 | 0,92 | 2,37 | 61,1 / 63,3 | 214 / 400 |
+| 2 | t59 | +2,10 | 1,10 | 1,92 | 60,5 / 62,6 | 210 / 400 |
+| gepoolt | | **+2,14** | 0,71 | **3,01** | | 80 Bloecke |
+
+**Verdikt nach par.15.4: GEWINN** (z >= 2). Der Ast (parametrischer Hauptkopf, Lehrerstufe ab K, Bloecke `d`) schlaegt
+den Bezug in beiden Seeds gleichgerichtet. Seed-Streuung mit zwei Seeds nicht schaetzbar (gleiche Grenze wie Plan T).
+
+Kennzahlen (B minus A, s1 / s2): eigene Punkte +2,17 / +2,10; volle Spalten +0,08 / -0,04; Spalten >= 4 +0,03 / +0,09;
+volle Zeilen -0,03 / -0,03, Zeilenfuellung +0,18 / +0,29; Strafleiste +0,02 / -0,15 Steine; Plattenpunkte +0,80 / +0,68,
+Platzierung (Tiling) +0,83 / +1,75. Netto je Runde: Gewinn in R2-R4 (s1 R3 +0,65, R4 +0,77; s2 R2 +1,10, R3 +0,61),
+Verlust in R5 (-0,71 / -0,55, je |z| < 1,5). Lesung: der Vorsprung kommt aus dem Mittelspiel und dem Tiling, nicht
+aus Spalten oder Strafleiste; R5 kippt leicht zurueck (beschreibend, kein Verdikt).
+
+Offen: was der Gewinn fuer g4 bedeutet (Kopf als Standard? Kombination mit Fenster 52k aus Plan T, das hier nicht
+mitlief: g3-b11 sitzt auf dem 26k-Bezug). Nutzer-Entscheid.
