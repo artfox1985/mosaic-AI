@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz offen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8. -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -239,9 +239,19 @@ Partien gleicher Seeds, Threads 10; Profil je Arm 50 Partien.
   ("ohne Klasse 30") und der Val-Cache `data/.cache_f0c3b3d97ac7.h5` fehlt (Neubau nur mit `--allow-build`). Ursache
   (geprueft): die Kette uebergab weder `--class-prefix selfplay_` (Klasse = Praefix, `net_search_divergence.py:470-478`) noch
   `--allow-build` (der Cache haengt an genau diesen 30 Dateien); die Vorlage `entity_g3_divergence_sims.ps1:9` hat beides.
-  Der Trockenlauf druckt nur Befehle, der Pfad lief nie ende-zu-ende. Fix in der Kette nachgetragen. Nachlauf des
-  Divergenz-Schritts allein (direkter Skriptaufruf, Kette braeche an den vorhandenen Korpora ab) nur auf Wort des
-  Nutzers. Punkt 4 der Sonde offen.
+  Der Trockenlauf druckt nur Befehle, der Pfad lief nie ende-zu-ende. Fix in der Kette nachgetragen (`65ef8b1a`).
+- **Divergenz NACHGELAUFEN** (2026-12-14 20:50, Nutzer-Wort, direkter Skriptaufruf mit den zwei Argumenten, cpu,
+  exklusiv; Artefakt `evaluations/artifacts/g4_generation_probe_divergence.json`, 187 s plus Cache-Bau 149 s). Grundmenge
+  Zuege mit Suche je Arm (E n 14.568, Z 14.164, S 14.398), Netz g2-b87s1, Blattwert p:
+
+  | Arm | Anteil |dq| > 0,10 | Zug ungleich Prior | KL P50 |
+  | --- | --- | --- | --- |
+  | E Einpass | 0,274 | 0,511 | 0,663 |
+  | Z zwei Paesse | 0,200 | 0,512 | 0,689 |
+  | S symmetrisch | 0,287 | 0,495 | 0,602 |
+
+  Beschreibend: die Suche weicht in allen Armen in rund der Haelfte der Zuege vom Prior ab; S hat die kleinste
+  KL-Mitte, Z den kleinsten Anteil grosser Wertsprunge. Kein Arm erzeugt deutlich mehr Suchinformation als E.
 
 ## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
 
