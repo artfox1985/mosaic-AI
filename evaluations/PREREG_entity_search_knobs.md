@@ -83,6 +83,15 @@ entschieden, K6 geht in die Erzeugung (Stammdatei par.10.25); Ast W laeuft desha
   Kostensonde fuer W2 `tools/probes/world_check_cost_probe.py`. Bekannte Unschaerfe des Belegs: der Zaehler ist
   thread-lokal wie der K6-Zaehler (Stammdatei par.10.25); W0 deshalb mit `--board-calls sequential`.
 - **GEBAUT 2026-12-13, nicht gelaufen:** Tests `net_mcts.rs::search_config_spec_world_check_fields_are_optional_and_validated`, `world_check_root_filter_restricts_root_to_finalists`, `world_check_off_and_shadow_keep_the_move_and_shadow_records_entries` (ohne Feld und mit nie ausloesender Schwelle derselbe Zug; Schatten derselbe Zug bei Einzelsuchen) und `tools/tests/test_world_check_shadow_eval.py`. W0-Kennung **g3-b14sN** (Nutzer 2026-12-13): `models/g3-b14sN.spec.json` = `g2-b90sN` plus `world_check` 2, sonst unveraendert (erzeugt mit `world_check_shadow_eval.py spec --mode 2`); Netz `alphazero_g2-b87sN_leafeu.onnx`. Kennungen fuer W1/W2 vergibt der Nutzer nach W0.
+- **Anker-Invarianz 2026-12-14: GRUEN.** Drift-Lauf `tools/verify_frozen_heuristic.py` gegen
+  `models/frozen_heuristics/hv4_anchor` mit dem Wheel dieses Engine-Stands (Ast W, K8b-Ausspiel-Einstieg,
+  `restore_round_dome_count`; Engine-Stand `2209208b`): 1.763 Schritte Feld fuer Feld gleich, nur additiv
+  hinzugekommene Felder. Lief neben einem Cache-Bau (CPU); Laufzeit 35,0 s, GEBREMST. Artefakt
+  `evaluations/artifacts/anchor_v2_drift_engine_g3_branches_20261214.json`.
+- **KENNUNGSKONFLIKT (gefunden 2026-12-14):** auf main ist g3-b14 seit `e71b0f49` (2026-12-14) das Training
+  "S4-Eingang ohne Loeser-Werte" (`tools/chains/entity_g3_b14.ps1`), dessen Kette `models/g3-b14sN.spec.json` als
+  Kopie von g3-b01sN anlegt und abbricht, wenn die Datei schon liegt. Die W0-Specs dieses Asts tragen denselben
+  Pfad. W0 braucht eine neue Kennung (Nutzer-Entscheid); bis dahin werden die W0-Specs nicht nach main gebracht.
 - **Lauf** (W0, W1, W2, Kostensonde) nur auf Wort des Nutzers.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
