@@ -662,8 +662,10 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     ohne Loeser erzeugt wurde (das g3-Fenster stammt aus einer Suche mit Loeser-Eingaben); das bleibt der g4-Erzeugung.
     - **Kennung g3-b14sN (N = 1, 2)**, vorher gegreppt (frei; g3-b12 ist in der g3-Plan-Prereg benutzt, g3-b13 hier).
     - **Training:** wie der Bezug g3-b01sN (Rezeptklasse b01: Fenster 26.000, 4 Epochen, g3-Val-Satz, Bloecke der
-      Zielquelle `d`), einziger Unterschied `MOSAIC_NO_SOLVER_INPUTS` 1 mit Warmstart `slice` von g3-b01sN (Entscheid
-      oben). Eigener Cache (Marker `nosolverinputs_v1` in Block- und Fenster-Schluessel). Paritaet nativ wie je
+      Zielquelle `d`), einziger Unterschied `MOSAIC_NO_SOLVER_INPUTS` 1 mit Warmstart `slice` (Entscheid
+      oben). **KORRIGIERT 2026-12-14 vor dem Bau:** Warmstart-Quelle ist g2-b87sN, dieselbe wie bei g3-b01sN (Manifest
+      von g3-b01s1: `load` g2-b87s1, `epochs` 4, von der g3-Sitzung nachgeprueft), NICHT g3-b01sN; ein Start auf
+      g3-b01sN gaebe b14 vier Epochen mehr als dem Bezug, und der Eingang waere nicht mehr der einzige Unterschied. Eigener Cache (Marker `nosolverinputs_v1` in Block- und Fenster-Schluessel). Paritaet nativ wie je
       Plan-T-Zelle; die native Breiten-Erkennung (`features::solver_free_legacy_width`) wird dabei zum ersten Mal an
       einem trainierten Netz geprueft.
     - **Arena:** g3-b14sN (Seite B) gegen g3-b01sN (Seite A), Aufbau wie `tools/chains/entity_g3_b11_arena.ps1`
