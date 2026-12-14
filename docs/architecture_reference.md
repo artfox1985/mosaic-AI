@@ -27,6 +27,15 @@ gefehlt: die Kanalzahl war beim Uebertrag ueberholt (siehe unten).
   Einhuellenden-Prereg: H im Draft-Baum konstant) und Gegenstand von
   `PREREG_round_transition_search_sampling.md` (par.7: Aufspaltung in
   deterministisches Tiling im Blatt gegen Neubefuellungs-Sampling).
+  **Mit Knopf ST gilt "kein Stein wird im Baum gelegt" NICHT mehr** (Spec-Feld
+  `tiling_leaf_enumeration`, Default 0, PREREG_entity_net_tiling.md par.4i-d/par.4i-f;
+  `apply_tiling_leaf_enumeration` in net_mcts.rs): am Grenzknoten (Phase Tiling, Runde 1-4)
+  zaehlt die Suche alle Abschluesse des EIGENEN Tilings des Wurzelspielers auf
+  (`tiling_enumeration::enumerate_tiling_completions`, einschliesslich Chip-Zuteilungen und
+  "aufhoeren mit uebrigen Chips"), bewertet jeden Abschluss als Blatt (ein Netz-Batch je Knoten)
+  und nimmt das Maximum als Blattwert. Das Tiling des Gegners wird nicht aufgefaechert, Runde 5
+  bleibt Bestand, leere Aufzaehlung oder Budgetbruch faellt auf den Bestandswert zurueck
+  (gezaehlt, Logzeile `[tiling_st]`). Ohne den Knopf bleibt der Absatz oben die ganze Wahrheit.
 - Gumbel-Suche aktiv: `GUMBEL_TOP_M = 16`, `GUMBEL_C_SCALE = 1,0`,
   `DEFAULT_C_PUCT = 1,5`, `floor_shaping_weight = 0,3`.
 - `VALUE_SHRINK_ENABLED = false`, `ROUND_TRANSITION_SAMPLING = false`,

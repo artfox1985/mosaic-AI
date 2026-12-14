@@ -1088,6 +1088,17 @@ pub(crate) fn value_cal_b() -> f64 {
 // Selektion (`gumbel_select_child`) liest ab jetzt AUSSCHLIESSLICH das
 // Config-Feld, kein OnceLock mehr im Suchpfad.
 
+/// Pro-Suche-Kontext von ST (`PREREG_entity_net_tiling.md` par.4i-d): WESSEN
+/// Tiling an der Tiling-Grenze aufgezaehlt wird, naemlich das des
+/// Wurzelspielers der Suche. Der Baum kennt den Suchenden sonst nicht (ein
+/// Knoten traegt nur `player_who_acted`); gesetzt von
+/// [`with_tiling_leaf_context`] an der Wurzel der drei Suchtreiber.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TilingLeafCtx {
+    /// Wurzelspieler der Suche = Besitzer des aufgezaehlten Tilings.
+    pub owner: usize,
+}
+
 /// Pro-Suche-Kontext der Variante B (`PREREG_round_transition_search_
 /// sampling.md` par.4.2/par.8): der BETRACHTER, aus dessen Sicht der
 /// Kuppelstapel am Rundenende-Blatt gemischt wird (Wurzelspieler der Suche),
@@ -1548,6 +1559,28 @@ pub struct SearchConfig {
     /// `py.rs::ai_tiling_step` und im Referee. Spec-Feld je Seite
     /// (`round5_tiling_enumeration`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub round5_tiling_enumeration: bool,
+    /// Netz-Tiling Stufe ST DIESER SEITE (`PREREG_entity_net_tiling.md` par.4i-d,
+    /// par.4i-f: Hauptarm ST mit S0-Blatt). `false` = Bestand: jeder Knoten
+    /// ausserhalb des Draftings ist Blatt mit EINEM Netzwert auf dem Zustand VOR
+    /// dem Tiling. `true`: ein Knoten der Drafting-Suche, an dem das Drafting
+    /// endet (Phase Tiling, Runde 1-4), bekommt als Blattwert das MAXIMUM der
+    /// Baumbewertung ueber alle Abschluesse des EIGENEN Tilings
+    /// (`tiling_enumeration::enumerate_tiling_completions`, einschliesslich
+    /// "aufhoeren mit uebrigen Chips"); jeder Abschluss wird wie ein Blatt
+    /// bewertet (`node_from_net_outputs`, also mit allen Blatt-Korrekturen der
+    /// Suche), die Abschluesse EINES Knotens als Netz-Batch. Eigen = das Tiling
+    /// des Wurzelspielers der Suche ([`TilingLeafCtx`]); das des Gegners wird
+    /// nicht aufgefaechert und zaehlt nur ueber den Netzwert. Leere Aufzaehlung
+    /// oder Budgetbruch: Bestandswert (gezaehlt). Runde 5 bleibt Bestand. Aus,
+    /// wenn die Variante B (`round_transition_leaf`) an ist oder ein
+    /// Hybrid-Netzpaar sucht. Spec-Feld je Seite (`tiling_leaf_enumeration`,
+    /// OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub tiling_leaf_enumeration: bool,
+    /// Pro-Suche-Kontext von ST, NICHT aus Spec oder Umgebung (gleiche Bauform
+    /// wie [`SearchConfig::round_transition_leaf_ctx`]). `None` heisst kein
+    /// Kontext: das Blatt bleibt beim Bestand, auch wenn
+    /// `tiling_leaf_enumeration` an ist.
+    pub tiling_leaf_ctx: Option<TilingLeafCtx>,
     /// Gewicht der Strafleisten-Korrektur im Netz-Blattwert DIESER SEITE
     /// (`PREREG_entity_search_generations.md` par.4f Arm H2, par.4j
     /// "Rest-Margin und Krueckenabbau"). Formel unveraendert
@@ -1881,6 +1914,9 @@ impl SearchConfig {
             tiling_search_sims: 0,
             // KEIN Env-Knopf (par.4i-c SR5): nur ueber das Spec-Feld.
             round5_tiling_enumeration: false,
+            // KEIN Env-Knopf (par.4i-d ST): nur ueber das Spec-Feld.
+            tiling_leaf_enumeration: false,
+            tiling_leaf_ctx: None,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
             // KEIN Env-Knopf (par.4 K6b): nur ueber das Spec-Feld.
@@ -1984,6 +2020,8 @@ impl SearchConfig {
             "tiling_search_sims",
             // PREREG_entity_net_tiling.md par.4i-c SR5: Runde-5-Tiling per Abschluss-Aufzaehlung.
             "round5_tiling_enumeration",
+            // PREREG_entity_net_tiling.md par.4i-d ST: Drafting-Suche zaehlt das eigene Tiling auf.
+            "tiling_leaf_enumeration",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -2654,6 +2692,22 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4i-d ST: OPTIONAL, 0 oder 1 als ZAHL wie `tiling_value_select`;
+        // fehlt es, Bestand (`false`).
+        let tiling_leaf_enumeration = match obj.get("tiling_leaf_enumeration") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'tiling_leaf_enumeration' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_leaf_enumeration' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
         // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
         let floor_shaping_w = match obj.get("floor_shaping_w") {
@@ -2791,6 +2845,8 @@ impl SearchConfig {
             tiling_policy,
             tiling_search_sims,
             round5_tiling_enumeration,
+            tiling_leaf_enumeration,
+            tiling_leaf_ctx: None,
             floor_shaping_w,
             stack_chance,
             leaf_value_round_scale,
@@ -4564,6 +4620,304 @@ fn with_round_transition_leaf_context<R: Rng + ?Sized>(
     }
 }
 
+// ── ST: die Drafting-Suche legt das EIGENE Tiling im Blatt (par.4i-d) ────────
+//
+// Heute ist jeder Knoten, an dem das Drafting endet, Blatt mit EINEM Netzwert
+// auf dem Zustand VOR dem Tiling. Mit `tiling_leaf_enumeration` bekommt er
+// stattdessen das Maximum der Baumbewertung ueber alle Abschluesse des eigenen
+// Tilings des Wurzelspielers (S0-Regel, `self_play::resolve_tiling_step_value_select`:
+// alle Abschluesse, das Netz waehlt den besten).
+//
+// WESSEN Tiling: das des Wurzelspielers (`TilingLeafCtx::owner`), unabhaengig
+// davon, wer am Knoten gerade `current_player` ist. Begruendung: die beiden
+// Bretter sind getrennt (`round_end::execute_full_tiling` aendert nur
+// `players[pi]` und das Log; `enumerate_tiling_completions` liest
+// `current_player` nicht), die Reihenfolge der Tilings aendert das Ergebnis
+// also nicht. Bewertet wird jeder Abschluss mit `current_player = owner`: das
+// ist die Form, die S0 im Spiel dem Netz zeigt (Besitzer hat gelegt, vor
+// `EndTiling`, Gegner noch ungelegt). Das Tiling des Gegners wird nicht
+// aufgefaechert (par.4i-d).
+//
+// Perspektive: `leaf_value` ist je ABSOLUTEM Spieler; gewaehlt wird der
+// Abschluss mit dem hoechsten `leaf_value[owner]`, uebernommen wird dessen
+// ganzes Wertepaar (Gegnerwert aus demselben Abschluss, damit der Knoten in
+// sich stimmig bleibt).
+//
+// Bewertung je Abschluss ueber `node_from_net_outputs` auf dem Endzustand, also
+// durch DIESELBE Blattkette wie jeder andere Blatt (Mischung, Skala,
+// Zustands-Korrekturen), nicht durch den Rohwert von
+// `self_play::value_select_win_prob`. Grund: ein Rohwert neben Pipeline-Werten
+// im selben Baum waere eine Skalen-Mischung. Wie oft das Argmax dadurch von
+// S0s Rohwert-Argmax abweicht, zaehlt `argmax_differs`.
+
+/// Zaehler von ST je Wurzelspieler und Runde 1-4, thread-lokal (Muster
+/// [`StackChanceDiag`]); reine Zaehlung ohne Rueckwirkung.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TilingLeafRound {
+    /// Drafting-Suchen dieser Seite mit Wurzel in dieser Runde.
+    pub searches: u64,
+    /// Sims dieser Suchen (Gumbel-Pfad: je Besuch eines Wurzelkandidaten).
+    pub sims: u64,
+    /// Sims, die an einem Tiling-Grenzknoten enden (neuer oder besuchter).
+    pub arrivals: u64,
+    /// Angelegte Grenzknoten (Runde 1-4, Phase Tiling), je einer = eine Aufzaehlung.
+    pub nodes: u64,
+    /// Summe der Abschluesse = zusaetzliche Netz-ZEILEN (je Zeile ein Mover-Pass,
+    /// bei Zweipass-Suche dazu ein Gegner-Pass).
+    pub completions: u64,
+    /// Rueckfall auf den Bestandswert: leere Aufzaehlung.
+    pub fallback_empty: u64,
+    /// Rueckfall: Knotenbudget oder Abschluss-Deckel der Aufzaehlung gerissen.
+    pub fallback_budget: u64,
+    /// Rueckfall: Netzaufruf fehlgeschlagen.
+    pub fallback_eval: u64,
+    /// Knoten, deren Argmax der Baumbewertung nicht das Rohwert-Argmax (S0) ist.
+    pub argmax_differs: u64,
+    /// Mikrosekunden in Aufzaehlung bzw. Abschluss-Bewertung (Wanduhr der Seite).
+    pub enum_us: u64,
+    pub eval_us: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TilingLeafDiag {
+    /// Diese Seite hat ST an (Wurzel einer Suche mit gesetztem Kontext gesehen).
+    pub configured: bool,
+    pub rounds: [TilingLeafRound; 4],
+}
+
+thread_local! {
+    static TILING_LEAF_DIAG: std::cell::Cell<[TilingLeafDiag; 2]> =
+        std::cell::Cell::new([TilingLeafDiag::default(); 2]);
+}
+
+fn note_tiling_leaf(owner: usize, round: u32, f: impl FnOnce(&mut TilingLeafRound)) {
+    if owner >= 2 || !(1..=4).contains(&round) {
+        return;
+    }
+    TILING_LEAF_DIAG.with(|c| {
+        let mut d = c.get();
+        f(&mut d[owner].rounds[(round - 1) as usize]);
+        c.set(d);
+    });
+}
+
+/// Liest die ST-Zaehler aus und setzt sie zurueck (Muster [`take_stack_chance_diag`]).
+pub fn take_tiling_leaf_diag() -> [TilingLeafDiag; 2] {
+    TILING_LEAF_DIAG.with(|c| c.replace([TilingLeafDiag::default(); 2]))
+}
+
+/// Logzeile `[tiling_st]` einer Partie, `None`, wenn keine Seite ST an hat (das
+/// Log bleibt dann bitgleich). Je Seite `p<i> st=0|1`; bei `st=1` dahinter je
+/// Runde `r<n>:` mit elf Zahlen in dieser Reihenfolge: Suchen, Sims,
+/// Ankuenfte an der Tiling-Grenze, Grenzknoten, Abschluesse (Summe), Rueckfaelle
+/// leer, Rueckfaelle Budget, Rueckfaelle Netzfehler, Argmax-Abweichungen zu S0,
+/// Aufzaehlung in ms, Abschluss-Bewertung in ms.
+pub fn format_tiling_leaf_line(diag: &[TilingLeafDiag; 2]) -> Option<String> {
+    if !diag.iter().any(|d| d.configured) {
+        return None;
+    }
+    let side = |p: usize| -> String {
+        let d = &diag[p];
+        if !d.configured {
+            return format!("p{p} st=0");
+        }
+        let rounds: Vec<String> = d
+            .rounds
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                format!(
+                    "r{}:{},{},{},{},{},{},{},{},{},{},{}",
+                    i + 1,
+                    r.searches,
+                    r.sims,
+                    r.arrivals,
+                    r.nodes,
+                    r.completions,
+                    r.fallback_empty,
+                    r.fallback_budget,
+                    r.fallback_eval,
+                    r.argmax_differs,
+                    r.enum_us / 1000,
+                    r.eval_us / 1000
+                )
+            })
+            .collect();
+        format!("p{p} st=1 {}", rounds.join(" "))
+    };
+    Some(format!("[tiling_st] {} | {}", side(0), side(1)))
+}
+
+/// Setzt den Pro-Suche-Kontext von ST (Besitzer = Wurzelspieler) und zaehlt die
+/// Suche. Bei ausgeschaltetem Knopf eine Identitaet ohne Zaehler und ohne RNG.
+fn with_tiling_leaf_context(cfg: &SearchConfig, root_player: usize, root_round: u32) -> SearchConfig {
+    if !cfg.tiling_leaf_enumeration {
+        return *cfg;
+    }
+    TILING_LEAF_DIAG.with(|c| {
+        let mut d = c.get();
+        if root_player < 2 {
+            d[root_player].configured = true;
+        }
+        c.set(d);
+    });
+    note_tiling_leaf(root_player, root_round, |r| r.searches += 1);
+    SearchConfig { tiling_leaf_ctx: Some(TilingLeafCtx { owner: root_player }), ..*cfg }
+}
+
+/// Zaehlt einen Sim der Suche (Grundmenge der Ankunftsquote). Ohne Kontext nichts.
+fn note_tiling_leaf_sim(cfg: &SearchConfig, root: &GameState) {
+    if let Some(ctx) = cfg.tiling_leaf_ctx {
+        note_tiling_leaf(ctx.owner, root.round_number, |r| r.sims += 1);
+    }
+}
+
+/// Zaehlt einen Sim, der an einem Tiling-Grenzknoten (terminal, Phase Tiling,
+/// Runde 1-4) endet. Ohne Kontext nichts.
+fn note_tiling_leaf_arrival(cfg: &SearchConfig, leaf: &Node) {
+    if let Some(ctx) = cfg.tiling_leaf_ctx {
+        if leaf.terminal && leaf.state.phase == Phase::Tiling {
+            note_tiling_leaf(ctx.owner, leaf.state.round_number, |r| r.arrivals += 1);
+        }
+    }
+}
+
+/// ST-Blatt (siehe Abschnittskopf): ersetzt die Werte des eben gebauten
+/// Grenzknotens `node` durch die des besten eigenen Abschlusses. Ohne Kontext,
+/// ausserhalb Runde 1-4 oder Phase Tiling, bei Variante B oder Hybrid-Paar
+/// geschieht NICHTS (Bestand, bitgleich). `need_other_pass`: wie beim Knoten
+/// selbst (E1), damit Abschluss und Bestand gleich viele Paesse sehen.
+#[allow(clippy::too_many_arguments)]
+fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
+    node: &mut Node,
+    net_policy: &Net,
+    net_value: Option<&Net>,
+    need_other_pass: bool,
+    parent_state: Option<&GameState>,
+    rng: &mut R,
+    search_config: &SearchConfig,
+) {
+    let Some(ctx) = search_config.tiling_leaf_ctx else { return };
+    if !search_config.tiling_leaf_enumeration || !node.terminal || node.state.phase != Phase::Tiling {
+        return;
+    }
+    let round = node.state.round_number;
+    if !(1..=4).contains(&round)
+        || ctx.owner >= 2
+        || ACTIVE_LEAF != LeafEval::Net
+        || ROUND_TRANSITION_SAMPLING
+        || search_config.round_transition_leaf == ROUND_TRANSITION_LEAF_ON
+        || net_value.is_some_and(|v| !std::ptr::eq(v, net_policy))
+    {
+        return;
+    }
+    let owner = ctx.owner;
+    note_tiling_leaf(owner, round, |r| r.nodes += 1);
+
+    let t_enum = std::time::Instant::now();
+    let mut base = node.state.clone();
+    base.current_player = owner;
+    let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(&base, owner);
+    let enum_us = t_enum.elapsed().as_micros() as u64;
+    note_tiling_leaf(owner, round, |r| r.enum_us += enum_us);
+    if enumeration.completions.is_empty() {
+        note_tiling_leaf(owner, round, |r| r.fallback_empty += 1);
+        return;
+    }
+    if enumeration.budget_exhausted || enumeration.cap_hit {
+        note_tiling_leaf(owner, round, |r| r.fallback_budget += 1);
+        return;
+    }
+
+    let t_eval = std::time::Instant::now();
+    let leaf_cfg = SearchConfig { tiling_leaf_enumeration: false, tiling_leaf_ctx: None, ..*search_config };
+    let total = enumeration.completions.len();
+    let mut best: Option<Node> = None;
+    let mut s0_best: Option<(usize, f32)> = None;
+    let mut tree_best_idx = 0usize;
+    let mut idx = 0usize;
+    let mut failed = false;
+    let mut states: Vec<GameState> = enumeration.completions.into_iter().map(|c| c.final_state).collect();
+    while !states.is_empty() && !failed {
+        let rest = states.split_off(states.len().min(crate::net::EVAL_BATCH_MAX_N));
+        let chunk = std::mem::replace(&mut states, rest);
+        let feats: Vec<Vec<f32>> = chunk
+            .iter()
+            .map(|s| {
+                crate::profiling::timed(crate::profiling::note_features_ns, || {
+                    crate::features::features_for_net(net_policy, s)
+                })
+            })
+            .collect();
+        let feats_refs: Vec<&[f32]> = feats.iter().map(|v| v.as_slice()).collect();
+        let n = chunk.len();
+        let Ok(outputs) = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&feats_refs)) else {
+            note_net_eval_failure();
+            failed = true;
+            break;
+        };
+        let other_outputs: Vec<Option<(Vec<f32>, Vec<f32>, Vec<f32>)>> = if need_other_pass {
+            note_other_pass();
+            let other_feats: Vec<Vec<f32>> = chunk
+                .iter()
+                .map(|s| {
+                    let mut flipped = s.clone();
+                    flipped.current_player = 1 - s.current_player;
+                    crate::features::features_for_net(net_policy, &flipped)
+                })
+                .collect();
+            let other_refs: Vec<&[f32]> = other_feats.iter().map(|v| v.as_slice()).collect();
+            let Ok(other) = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&other_refs)) else {
+                note_net_eval_failure();
+                failed = true;
+                break;
+            };
+            other.into_iter().map(|(_, o_value, _, o_points, o_opp_points, _)| Some((o_value, o_points, o_opp_points))).collect()
+        } else {
+            (0..n).map(|_| None).collect()
+        };
+        for ((state, (logits, value, moon, points, opp_points, ownership)), other_pass) in
+            chunk.into_iter().zip(outputs).zip(other_outputs)
+        {
+            let cand = node_from_net_outputs(
+                net_policy, None, state, node.parent, parent_state, None, 0.0, node.player_who_acted, true,
+                logits, value, moon, points, opp_points, ownership, other_pass, rng, &leaf_cfg,
+            );
+            // S0-Regel (Rohwert, erster Gleichstand) nur zum Zaehlen der Abweichung.
+            if let Some(raw) = cand.raw_value {
+                if s0_best.is_none_or(|(_, b)| raw > b) {
+                    s0_best = Some((idx, raw));
+                }
+            }
+            if best.as_ref().is_none_or(|b| cand.leaf_value[owner] > b.leaf_value[owner]) {
+                tree_best_idx = idx;
+                best = Some(cand);
+            }
+            idx += 1;
+        }
+    }
+    let eval_us = t_eval.elapsed().as_micros() as u64;
+    note_tiling_leaf(owner, round, |r| r.eval_us += eval_us);
+    let Some(best) = best.filter(|_| !failed && idx == total) else {
+        note_tiling_leaf(owner, round, |r| r.fallback_eval += 1);
+        return;
+    };
+    note_tiling_leaf(owner, round, |r| {
+        r.completions += total as u64;
+        r.argmax_differs += u64::from(s0_best.is_some_and(|(i, _)| i != tree_best_idx));
+    });
+    node.leaf_value = best.leaf_value;
+    node.own_leaf_value = best.own_leaf_value;
+    node.im_value = best.leaf_value;
+    node.win_p_leaf = best.win_p_leaf;
+    node.margin_leaf = best.margin_leaf;
+    node.points_forecast = best.points_forecast;
+    node.opp_points_forecast = best.opp_points_forecast;
+    node.raw_value = best.raw_value;
+    node.other_raw_value = best.other_raw_value;
+    node.aggr_opp_pts_leaf = best.aggr_opp_pts_leaf;
+}
+
 // DIAGNOSE-ZAEHLER der Variante B (par.5 Schritt 1: "wie oft ein pseudo-
 // terminales Blatt ueberhaupt erreicht wird -- ist der Anteil klein, ist auch
 // der Effekt klein"). Drei Zahlen, thread-lokal, Muster `MOON_ORDER_DIAG`:
@@ -5166,10 +5520,13 @@ fn make_node_at<R: Rng + ?Sized>(
         }
     };
 
-    node_from_net_outputs(
+    let mut node = node_from_net_outputs(
         net_policy, net_value, state, parent, parent_state, action, prior, player_who_acted, terminal,
         logits, value, moon, points, opp_points, ownership, other_pass, rng, search_config,
-    )
+    );
+    // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
+    apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, parent_state, rng, search_config);
+    node
 }
 
 /// Baut einen [`Node`] aus BEREITS BERECHNETEN Netz-Rohausgaben
@@ -7266,10 +7623,14 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
     for (idx, p) in pending.into_iter().enumerate() {
         let (logits, value, moon, points, opp_points, ownership) = outputs[idx].clone();
         let other_pass = other_outputs[idx].clone();
-        let child = node_from_net_outputs(
+        let mut child = node_from_net_outputs(
             net_policy, net_value, p.child_state, Some(0), Some(root_state), Some(p.action), p.prior, mover,
             p.terminal, logits, value, moon, points, opp_points, ownership, other_pass, rng,
             search_config,
+        );
+        // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
+        apply_tiling_leaf_enumeration(
+            &mut child, net_policy, net_value, need_other_pass, Some(root_state), rng, search_config,
         );
         let cid = nodes.len();
         nodes.push(child);
@@ -7403,6 +7764,7 @@ fn descend_and_backprop<R: Rng + ?Sized>(
     if expansion_failed {
         return;
     }
+    note_tiling_leaf_arrival(search_config, &nodes[nid]);
     backprop_path(nodes, nid);
 }
 
@@ -8199,6 +8561,9 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     // bei ausgeschaltetem Knopf eine Identitaet ohne RNG-Verbrauch.
     let leaf_config = with_round_transition_leaf_context(search_config, viewer.unwrap_or(root_player), rng);
     let search_config = &leaf_config;
+    // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
+    let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
+    let search_config = &tiling_leaf_config;
     let mut nodes = match retained_root {
         None => {
             vec![make_node(net_policy, net_value, root_state, None, None, None, 0.0, root_player, rng, search_config)]
@@ -8348,6 +8713,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
             let ci = $ci;
             // par.4d Arm R2: Beleg-Zaehler, reine Zaehlung ohne Rueckwirkung.
             SEARCH_SIMULATIONS.with(|c| c.set(c.get() + 1));
+            note_tiling_leaf_sim(search_config, &nodes[0].state);
             match candidate_node[ci] {
                 // Klasse W (par.3b): ein Zufallsknoten wird IMMER ueber
                 // `descend_and_backprop` besucht (er wuerfelt dort), auch mit
@@ -8368,6 +8734,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                     // zweiter Netz-Eval (identische Backprop-Logik wie im
                     // `None`-Zweig unten, ohne die dortige vorangehende
                     // Netz-/Expansionsarbeit, die schon erledigt ist).
+                    note_tiling_leaf_arrival(search_config, &nodes[cid]);
                     backprop_path(&mut nodes, cid);
                 }
                 None if is_stack_chance_edge(&nodes, 0, &candidates[ci].0, search_config) => {
@@ -8405,6 +8772,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                         nodes.push(child);
                         nodes[0].children.push(cid);
                         candidate_node[ci] = Some(cid);
+                        note_tiling_leaf_arrival(search_config, &nodes[cid]);
                         backprop_path(&mut nodes, cid);
                     }
                     // Fehlgeschlagenes apply_drafting: `candidate_node[ci]`
@@ -8681,6 +9049,9 @@ fn build_net_tree_for<R: Rng + ?Sized>(
     // Variante B: siehe `build_gumbel_tree_inner_for` (Identitaet bei Knopf 0).
     let leaf_config = with_round_transition_leaf_context(search_config, viewer.unwrap_or(root_player), rng);
     let search_config = &leaf_config;
+    // par.4i-d ST: Besitzer = Wurzelspieler (nicht `viewer`); bei Knopf aus Identitaet.
+    let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
+    let search_config = &tiling_leaf_config;
     let mut nodes =
         vec![make_node(net_policy, net_value, root_state, None, None, None, 0.0, root_player, rng, search_config)];
     // K1: siehe `build_gumbel_tree`.
@@ -11852,6 +12223,9 @@ pub fn search_start_placement<R: Rng + ?Sized>(
     let search_config = &start_config;
     let leaf_config = with_round_transition_leaf_context(search_config, pi, rng);
     let search_config = &leaf_config;
+    // par.4i-d ST: Besitzer = der setzende Spieler; bei Knopf aus Identitaet.
+    let tiling_leaf_config = with_tiling_leaf_context(search_config, pi, root_state.round_number);
+    let search_config = &tiling_leaf_config;
 
     let mut candidates: Vec<StartPlacementCandidate> = raw
         .iter()
@@ -13490,6 +13864,8 @@ mod tests {
             tiling_policy: false,
             tiling_search_sims: 0,
             round5_tiling_enumeration: false,
+            tiling_leaf_enumeration: false,
+            tiling_leaf_ctx: None,
             floor_shaping_w: FLOOR_SHAPING_WEIGHT,
             // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
             stack_chance: false,
@@ -14088,6 +14464,233 @@ mod tests {
             std::fs::remove_file(&p_bad).ok();
             assert!(msg.contains("round5_tiling_enumeration"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
         }
+    }
+
+    /// par.4i-d ST: `tiling_leaf_enumeration` ist ein optionales Spec-Feld
+    /// (0 oder 1 als Zahl), Default aus, ohne Env-Knopf; `0.5` und `"x"` sind harte
+    /// Fehler. Unabhaengig von S0 und SR5; der Kontext kommt nie aus der Spec.
+    #[test]
+    fn search_config_spec_tiling_leaf_enumeration_is_optional_and_validated() {
+        assert!(!SearchConfig::from_env().tiling_leaf_enumeration, "kein Env-Knopf, Bestand aus");
+        let dir = std::env::temp_dir();
+        let write = |tag: &str, extra: &str| {
+            let path = dir.join(format!("mosaic_test_spec_st_{tag}_{}.json", std::process::id()));
+            std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+            path
+        };
+        let p_missing = write("missing", "");
+        let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+        std::fs::remove_file(&p_missing).ok();
+        assert!(!cfg.tiling_leaf_enumeration, "ohne Feld Bestand");
+        assert!(cfg.tiling_leaf_ctx.is_none());
+        let p_on = write("on", r#", "tiling_leaf_enumeration": 1"#);
+        let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
+        std::fs::remove_file(&p_on).ok();
+        assert!(cfg_on.tiling_leaf_enumeration);
+        assert!(cfg_on.tiling_leaf_ctx.is_none(), "der Kontext kommt nie aus der Spec");
+        assert!(!cfg_on.tiling_value_select && !cfg_on.round5_tiling_enumeration, "ST setzt S0/SR5 nicht mit");
+        assert_eq!(SearchConfig { tiling_leaf_enumeration: false, ..cfg_on }, cfg, "sonst unveraendert");
+        let p_off = write("off", r#", "tiling_leaf_enumeration": 0"#);
+        let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
+        std::fs::remove_file(&p_off).ok();
+        assert!(!cfg_off.tiling_leaf_enumeration);
+        for (tag, extra) in [
+            ("zwei", r#", "tiling_leaf_enumeration": 2"#),
+            ("halb", r#", "tiling_leaf_enumeration": 0.5"#),
+            ("text", r#", "tiling_leaf_enumeration": "x""#),
+        ] {
+            let p_bad = write(tag, extra);
+            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+            std::fs::remove_file(&p_bad).ok();
+            assert!(msg.contains("tiling_leaf_enumeration"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+        }
+    }
+
+    /// Ein Runde-1-Blatt (Phase Tiling) mit mindestens zwei Abschluessen des
+    /// Besitzers `owner`; sucht ueber Seeds, bricht hart ab, wenn keins existiert.
+    fn tiling_leaf_with_choices(owner: usize) -> GameState {
+        for seed in 11..80u64 {
+            let leaf = crate::round_transition::drive_to_first_round_end(seed);
+            if leaf.phase != Phase::Tiling {
+                continue;
+            }
+            let mut base = leaf.clone();
+            base.current_player = owner;
+            if crate::tiling_enumeration::enumerate_tiling_completions(&base, owner).completions.len() >= 2 {
+                return leaf;
+            }
+        }
+        panic!("kein Tiling-Blatt mit mindestens zwei Abschluessen gefunden");
+    }
+
+    /// ST aus: Knoten und Zaehler bitgleich zum Bestand, auch wenn ein Kontext
+    /// gesetzt ist; und ST an ohne Kontext (die Suchtreiber setzen ihn) ist
+    /// ebenfalls der Bestand, ohne Zaehler. Der Setzer ist eine Identitaet.
+    #[test]
+    fn tiling_leaf_off_or_without_context_is_bit_identical() {
+        let net = load_test_net();
+        let leaf = tiling_leaf_with_choices(0);
+        let off = search_config_off();
+        let same = with_tiling_leaf_context(&off, 1, 1);
+        assert_eq!(same, off, "bei Knopf aus ist der Kontext-Setzer eine Identitaet");
+        let _ = take_tiling_leaf_diag();
+        let mut r1 = StdRng::seed_from_u64(9);
+        let plain = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
+        let ctx_only = SearchConfig { tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
+        let mut r2 = StdRng::seed_from_u64(9);
+        let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r2, &ctx_only);
+        let on_no_ctx = SearchConfig { tiling_leaf_enumeration: true, ..off };
+        let mut r3 = StdRng::seed_from_u64(9);
+        let b = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r3, &on_no_ctx);
+        assert_eq!(plain.leaf_value, a.leaf_value, "Kontext ohne Knopf aendert nichts");
+        assert_eq!(plain.leaf_value, b.leaf_value, "Knopf ohne Kontext aendert nichts");
+        assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nicht einmal gezaehlt");
+    }
+
+    /// ST an: der Grenzknoten nimmt das MAXIMUM der Baumbewertung ueber die
+    /// Abschluesse des Besitzers (jeder Abschluss als Blatt bewertet), und der
+    /// Gegenwert ist der desselben Abschlusses. Beide Besitzer. Zaehler stimmen.
+    #[test]
+    fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
+        let net = load_test_net();
+        let off = search_config_off();
+        for owner in [0usize, 1] {
+            let leaf = tiling_leaf_with_choices(owner);
+            let mut base = leaf.clone();
+            base.current_player = owner;
+            let en = crate::tiling_enumeration::enumerate_tiling_completions(&base, owner);
+            assert!(!en.budget_exhausted && !en.cap_hit);
+            // Erwartung: jeder Abschluss als EINZELNER Blattknoten, Maximum je Besitzer.
+            let mut rng = StdRng::seed_from_u64(3);
+            let vals: Vec<[f64; 2]> = en
+                .completions
+                .iter()
+                .map(|c| {
+                    make_node(&net, None, c.final_state.clone(), None, None, None, 0.0, 0, &mut rng, &off).leaf_value
+                })
+                .collect();
+            let (best_i, _) = vals
+                .iter()
+                .enumerate()
+                .fold((0usize, f64::MIN), |(bi, bv), (i, v)| if v[owner] > bv { (i, v[owner]) } else { (bi, bv) });
+            let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner }), ..off };
+            let _ = take_tiling_leaf_diag();
+            let node = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &cfg);
+            let plain = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &off);
+            for p in 0..2 {
+                // Batch gegen Einzelaufruf: Paritaet bis auf Rundung (net.rs eval_batch_matches_n_single_evals).
+                assert!(
+                    (node.leaf_value[p] - vals[best_i][p]).abs() < 1e-4,
+                    "owner {owner} Spieler {p}: {} gegen {}", node.leaf_value[p], vals[best_i][p]
+                );
+            }
+            for v in &vals {
+                assert!(node.leaf_value[owner] + 1e-4 >= v[owner], "Maximum ueber alle Abschluesse");
+            }
+            assert_eq!(node.im_value, node.leaf_value, "im_value startet wie leaf_value");
+            assert_eq!(node.state.current_player, plain.state.current_player, "Knotenzustand bleibt der Bestand");
+            assert!(node.terminal);
+            let d = take_tiling_leaf_diag();
+            assert!(!d[owner].configured, "configured setzt nur der Suchtreiber");
+            let r = d[owner].rounds[0];
+            assert_eq!(r.nodes, 1);
+            assert_eq!(r.completions, en.completions.len() as u64);
+            assert_eq!((r.fallback_empty, r.fallback_budget, r.fallback_eval), (0, 0, 0));
+            assert_eq!(d[1 - owner], TilingLeafDiag::default(), "der andere Besitzer bleibt leer");
+        }
+    }
+
+    /// Runde 5 bleibt Bestand (S0-Semantik Runde 1-4, SR5 hat Runde 5), ebenso
+    /// ein Knoten im Drafting: kein Eingriff, keine Zaehlung.
+    #[test]
+    fn tiling_leaf_leaves_round_five_and_drafting_nodes_alone() {
+        let net = load_test_net();
+        let off = search_config_off();
+        let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
+        let mut leaf = tiling_leaf_with_choices(0);
+        leaf.round_number = 5;
+        let _ = take_tiling_leaf_diag();
+        let mut r1 = StdRng::seed_from_u64(5);
+        let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
+        let mut r2 = StdRng::seed_from_u64(5);
+        let b = make_node(&net, None, leaf, None, None, None, 0.0, 0, &mut r2, &cfg);
+        assert_eq!(a.leaf_value, b.leaf_value, "Runde 5: Bestand");
+        let mut rng = StdRng::seed_from_u64(6);
+        let st = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng)).expect("Drafting-Stellung");
+        let mut r3 = StdRng::seed_from_u64(5);
+        let c = make_node(&net, None, st.clone(), None, None, None, 0.0, 0, &mut r3, &off);
+        let mut r4 = StdRng::seed_from_u64(5);
+        let d = make_node(&net, None, st, None, None, None, 0.0, 0, &mut r4, &cfg);
+        assert_eq!(c.leaf_value, d.leaf_value, "Drafting-Knoten: Bestand");
+        assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nichts gezaehlt");
+    }
+
+    /// Drei Zuege vor dem Ende des Draftings (zufaelliges Spiel), damit eine
+    /// kleine Suche die Tiling-Grenze erreicht.
+    fn late_drafting_state(seed_tag: u64) -> GameState {
+        let mut rng = StdRng::seed_from_u64(seed_tag);
+        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
+        let mut game = Game::start([format!("A{seed_tag}"), format!("B{seed_tag}")], (seed_tag % 2) as usize, ids, &mut rng);
+        for p in game.state.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        let mut history: Vec<GameState> = Vec::new();
+        while game.state.phase == Phase::Drafting {
+            history.push(game.state.clone());
+            let actions = drafting_actions(&game.state);
+            let a = actions.choose(&mut rng).unwrap().clone();
+            let _ = game.apply_drafting(&a);
+        }
+        history[history.len() - 3].clone()
+    }
+
+    /// Suche mit ST: erreicht die Tiling-Grenze (Ankuenfte, Grenzknoten, Abschluesse
+    /// gezaehlt), der Suchtreiber setzt `configured`, die Logzeile folgt dem
+    /// festen Format; ohne Knopf bleiben Zaehler und Zeile leer.
+    #[test]
+    fn tiling_leaf_search_counts_arrivals_and_formats_the_line() {
+        let net = load_test_net();
+        let off = search_config_off();
+        let on = SearchConfig { tiling_leaf_enumeration: true, ..off };
+        let state = late_drafting_state(31);
+        let _ = take_tiling_leaf_diag();
+        let mut r_off = StdRng::seed_from_u64(1);
+        let _ = net_search_drafting_action(&net, &state, 48, 1.5, false, &mut r_off, &off);
+        assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "Knopf aus: nichts gezaehlt");
+        assert_eq!(format_tiling_leaf_line(&[TilingLeafDiag::default(); 2]), None);
+
+        let mut r_on = StdRng::seed_from_u64(1);
+        let _ = net_search_drafting_action(&net, &state, 48, 1.5, false, &mut r_on, &on);
+        let d = take_tiling_leaf_diag();
+        let me = state.current_player;
+        assert!(d[me].configured && !d[1 - me].configured);
+        let round_idx = (state.round_number - 1) as usize;
+        let r = d[me].rounds[round_idx];
+        assert_eq!(r.searches, 1);
+        assert!(r.sims > 0, "Sims gezaehlt");
+        assert!(r.arrivals > 0, "die Suche muss die Tiling-Grenze erreichen");
+        assert!(r.nodes > 0 && r.completions >= r.nodes, "mindestens ein Abschluss je Grenzknoten");
+        assert!(r.arrivals <= r.sims);
+        let line = format_tiling_leaf_line(&d).expect("Zeile bei ST an");
+        assert!(line.starts_with("[tiling_st] "), "{line}");
+        assert!(line.contains(&format!("p{} st=0", 1 - me)), "{line}");
+        assert!(line.contains(&format!("p{me} st=1 r1:")), "{line}");
+    }
+
+    /// Format der Logzeile fest, damit der Leser der Kostensonde nicht driftet.
+    #[test]
+    fn tiling_leaf_line_format() {
+        let mut d = [TilingLeafDiag::default(); 2];
+        d[1].configured = true;
+        d[1].rounds[0] = TilingLeafRound {
+            searches: 3, sims: 120, arrivals: 17, nodes: 9, completions: 41, fallback_empty: 1,
+            fallback_budget: 2, fallback_eval: 0, argmax_differs: 4, enum_us: 5_500, eval_us: 12_999,
+        };
+        assert_eq!(
+            format_tiling_leaf_line(&d).unwrap(),
+            "[tiling_st] p0 st=0 | p1 st=1 r1:3,120,17,9,41,1,2,0,4,5,12 r2:0,0,0,0,0,0,0,0,0,0,0 \
+             r3:0,0,0,0,0,0,0,0,0,0,0 r4:0,0,0,0,0,0,0,0,0,0,0"
+        );
     }
 
     // ── E1 Einpass-Konsum (PREREG_evaluator_pretests.md par.5a) und

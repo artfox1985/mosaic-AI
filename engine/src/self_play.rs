@@ -7611,6 +7611,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_node_sims_diag();
     // K6 (par.4 K6b): Zaehler der Stapel-Zufallsknoten, gleiche Begruendung.
     let _ = crate::net_mcts::take_stack_chance_diag();
+    // par.4i-d ST: Zaehler der Tiling-Grenze, gleiche Begruendung.
+    let _ = crate::net_mcts::take_tiling_leaf_diag();
     // par.4i S0: Tiling-Zaehler je Brett und Runde, nur gefuehrt (und am Ende
     // als `[tiling_s0]` geloggt), wenn eine Seite `tiling_value_select` setzt.
     let tiling_s0_flags = [cfg.players[0].tiling_value_select, cfg.players[1].tiling_value_select];
@@ -8711,6 +8713,16 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Arena-Pfad, der Self-Play-Record traegt `tiling_choice.chooser == "sr5"`.
     if tiling_r5_any && !recording {
         game.state.log_event(format_tiling_r5_line(tiling_r5_flags, &tiling_r5_stats));
+    }
+    // par.4i-d ST: EINE Zeile je Partie, nur wenn eine Seite ST an hat (sonst
+    // bleibt das Log bitgleich); nur Arena-Pfad. Die Zaehler gehoeren der
+    // Drafting-SUCHE, nicht dem Spielzug; sie werden hier ausgelesen und
+    // zurueckgesetzt, auch im Aufzeichnungsmodus.
+    let tiling_st_diag = crate::net_mcts::take_tiling_leaf_diag();
+    if !recording {
+        if let Some(line) = crate::net_mcts::format_tiling_leaf_line(&tiling_st_diag) {
+            game.state.log_event(line);
+        }
     }
     // par.4i S2: EINE Zeile je Partie, nur wenn eine Seite S2 wirklich hat;
     // nur Arena-Pfad, der Self-Play-Record traegt `tiling_choice.chooser == "s2"`.
