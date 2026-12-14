@@ -16,7 +16,8 @@ der Bericht zum Wechsel im Kapitel "Generationswechsel g2 -> g3".
 
 ### LAEUFT
 
-- **Hauptmaschine GPU:** frei (Attention-Ablation fertig, siehe unten).
+- **Hauptmaschine GPU:** g3-b10 (Ast par.15, Stufe 2, `PREREG_entity_g3_window.md` par.15.6), beide Seeds nacheinander,
+  Start 2026-12-14 08:07, Kette `tools/chains/entity_g3_b10.ps1`, Status `logs/g3_b10.status`.
 - **Hauptmaschine CPU:** Plan-T-Arenen Trainings-Seed 1, zwei Paesse, alle acht Zellen (t34-t41, Arena-Seeds
   20261351/20261352), Start 2026-12-13 23:36, Kette `tools/chains/entity_g3_plan_t_arena.ps1 -Seed 1 -Passes 2`,
   Status `logs/g3_plan_t_arena_s1.status`.
