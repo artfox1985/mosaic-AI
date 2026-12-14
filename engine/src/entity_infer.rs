@@ -1428,8 +1428,15 @@ fn round_half_even(x: f32) -> f32 {
 /// Umrechnung des Netzeingangs; die Skala ist darum auch unter `v1` 100.
 fn margin_now_from_flat(flat: &[f32], flat_in: usize) -> f32 {
     let mut ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
-    let mut opp = round_half_even(flat[MARGIN_FLAT_OPP_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
-    if crate::margin_booked::margin_booked_wanted(flat_in) {
+    // S4-Variante ohne Loeser-Werte: `estimated_score` des Ego-Blocks fehlt, der
+    // Gegner-Block beginnt einen Wert frueher (`features::solver_free_legacy_width`).
+    let opp_index = if crate::features::solver_free_legacy_width(flat_in).is_some() {
+        MARGIN_FLAT_OPP_SCORE_INDEX - 1
+    } else {
+        MARGIN_FLAT_OPP_SCORE_INDEX
+    };
+    let mut opp = round_half_even(flat[opp_index] * MARGIN_FLAT_SCORE_SCALE);
+    if crate::margin_booked::margin_booked_wanted_for_model(flat_in) {
         let off = flat_in - crate::margin_booked::MARGIN_BOOKED_VALUES;
         ego += round_half_even(flat[off] * MARGIN_FLAT_SCORE_SCALE);
         opp += round_half_even(flat[off + 1] * MARGIN_FLAT_SCORE_SCALE);
@@ -2536,6 +2543,23 @@ mod tests {
                 assert!(m1 < 0.0 && mg.value_p.abs() < 1e-6);
             }
         }
+    }
+
+    /// S4-Variante ohne Loeser-Werte: der Gegner-Punktestand steht eine Stelle frueher
+    /// (139), der Ego-Punktestand bleibt bei 88; die Buchungsspalten liegen wie immer
+    /// an den letzten zwei Stellen der Modellbreite (796 + 2 = 798).
+    #[test]
+    fn margin_now_reads_the_solver_free_layout() {
+        let mut flat = vec![0.0f32; 798];
+        flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+        flat[MARGIN_FLAT_OPP_SCORE_INDEX - 1] = 0.29;
+        flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.99; // Bestandsstelle: darf nicht gelesen werden
+        flat[796] = -0.06;
+        flat[797] = -0.02;
+        assert_eq!(margin_now_from_flat(&flat, 796), -12.0, "796 ist keine Buchungs-Breite");
+        assert_eq!(margin_now_from_flat(&flat, 798), -16.0, "798 = 796 + Buchung");
+        // Bestandsbreite: unveraendert die Stelle 140.
+        assert_eq!(margin_now_from_flat(&flat, 888), 17.0 - 99.0);
     }
 
     #[test]

@@ -608,6 +608,63 @@ fn sight_values_from_state(state: &GameState) -> SightValues {
 pub const TILING_PROJECTION_VALUES: usize =
     2 * (crate::tiling_solver::PROJECTION_CELLS + crate::tiling_solver::PROJECTION_SLOTS);
 
+// == S4-Eingangsvariante: Vektor OHNE Loeser-Werte ===========================
+//
+// `PREREG_entity_net_tiling.md` par.4i-f ("S4 DIREKT AUF S0"), Inventur in
+// `docs/solver_inputs_inventory.md`. Die Variante ENTFERNT (statt zu nullen)
+// zwei Gruppen von Werten, die aus dem Tiling-Loeser stammen:
+//
+//   * `estimated_score` im Spielerblock (Abschnitt 5, je Spieler Offset 1, 2 Werte),
+//   * die Tiling-Projektion (Abschnitt 17, 90 Werte).
+//
+// Folge: der Vektor ist [`SOLVER_INPUT_VALUES`] = 92 Werte kuerzer, alles
+// dahinter rutscht nach vorn (Reihenfolge der uebrigen Werte unveraendert).
+// Wie E4, Chip-Gedaechtnis und Rundenabrechnung entscheidet die ENGINE an der
+// Flach-Breite des geladenen Modells (`solver_free_legacy_width`), nicht an
+// einem Knopf; der Knopf `MOSAIC_NO_SOLVER_INPUTS` gilt nur im Python-Encoder
+// (Cache-Bau, Training, Sonden).
+
+/// Zahl der entfernten Loeser-Werte: 2 x `estimated_score` + 90 Projektion.
+pub const SOLVER_INPUT_VALUES: usize = 2 + TILING_PROJECTION_VALUES;
+/// Basisbreite der Variante ohne Loeser-Werte.
+pub const INPUT_SIZE_NO_SOLVER: usize = INPUT_SIZE - SOLVER_INPUT_VALUES;
+
+/// Basisbreiten (vor Chip-Gedaechtnis und Rundenabrechnung), fuer die die
+/// Variante gebaut ist: 888 und E4 (936). Der Zwischenstufen-Block
+/// (`pending_stage.rs`, 1790/1838) gehoert der entfernten PPO-Linie und ist
+/// bewusst NICHT abgedeckt: ein Modell mit so einer Breite minus 92 faellt laut
+/// an der Tensorform durch, statt still etwas Falsches zu sehen.
+const SOLVER_FREE_BASE_WIDTHS: [usize; 2] = [INPUT_SIZE, crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE];
+
+/// Ist `flat_width` die Flach-Breite eines Modells OHNE Loeser-Werte? Dann die
+/// Breite desselben Layouts MIT Loeser-Werten (Bestandsbreite), an der die
+/// uebrigen Block-Entscheidungen (`pending_stage::flat_blocks`) unveraendert
+/// laufen. Erkannt wird nur an exakten Breiten (kein `>=`); jede Bestandsbreite
+/// bleibt `None`, weil keine Bestandsbreite minus 92 eine andere Bestandsbreite
+/// ist (Test `solver_free_widths_are_disjoint_from_legacy_widths`).
+pub fn solver_free_legacy_width(flat_width: usize) -> Option<usize> {
+    let legacy = flat_width.checked_add(SOLVER_INPUT_VALUES)?;
+    let tail = [0usize, crate::chip_memory::CHIP_MEMORY_VALUES];
+    let booked = [0usize, crate::margin_booked::MARGIN_BOOKED_VALUES];
+    for base in SOLVER_FREE_BASE_WIDTHS {
+        for t in tail {
+            for b in booked {
+                if legacy == base + t + b {
+                    return Some(legacy);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Zielbreite der Flach-Breite eines Modells nach Abzug der Loeser-Werte:
+/// Gegenstueck zu [`solver_free_legacy_width`] fuer Werkzeuge, die die
+/// Variante erzeugen.
+pub fn solver_free_width_of(legacy_width: usize) -> usize {
+    legacy_width.saturating_sub(SOLVER_INPUT_VALUES)
+}
+
 /// Haengt die 90 Werte aus Abschnitt 17 an: je Spieler in Zugreihenfolge erst
 /// die 36 Zellen (Slot-Zeile, Slot-Spalte, Space-Index), dann die 9 Slots.
 fn push_tiling_projection(f: &mut Vec<f32>, per_player: &[crate::tiling_solver::TilingProjection; 2]) {
@@ -753,6 +810,18 @@ fn ordered_designs_from_state(state: &GameState) -> [Option<usize>; ORDERED_DESI
 
 /// Vollständiger Feature-Vektor aus dem State-Dict (`state_to_json`).
 pub fn state_to_features(v: &Value) -> Vec<f32> {
+    state_to_features_impl(v, true)
+}
+
+/// Wie [`state_to_features`], aber OHNE die Loeser-Werte (`SOLVER_INPUT_VALUES`,
+/// 92 Stueck: `estimated_score` je Spieler und die Tiling-Projektion). Laenge
+/// [`INPUT_SIZE_NO_SOLVER`]; kein Loeseraufruf. S4-Eingangsvariante,
+/// `PREREG_entity_net_tiling.md` par.4i-f.
+pub fn state_to_features_no_solver(v: &Value) -> Vec<f32> {
+    state_to_features_impl(v, false)
+}
+
+fn state_to_features_impl(v: &Value, solver_inputs: bool) -> Vec<f32> {
     let mut f: Vec<f32> = Vec::with_capacity(INPUT_SIZE);
 
     // 1. Globale Infos
@@ -863,7 +932,9 @@ pub fn state_to_features(v: &Value) -> Vec<f32> {
         // 5. Spielerblock (52 je Spieler)
         for (p, pi) in &order {
             f.push((num(p, "score") / 100.0) as f32);
-            f.push((num(p, "estimated_score") / 100.0) as f32);
+            if solver_inputs {
+                f.push((num(p, "estimated_score") / 100.0) as f32);
+            }
             f.push(if p.get("marker").and_then(|x| x.as_bool()).unwrap_or(false) { 1.0 } else { 0.0 });
 
             if let Some(rows) = p.get("pattern_lines").and_then(|x| x.as_array()) {
@@ -1189,7 +1260,9 @@ pub fn state_to_features(v: &Value) -> Vec<f32> {
     // `push_tiling_projection` fuer die Belegung der 90 Indizes. Quelle ist der
     // Loeser auf dem ueber `json_to_state` rekonstruierten Zustand, nicht ein
     // Record-Feld (Begruendung an `tiling_projection_from_json`).
-    push_tiling_projection(&mut f, &tiling_projection_from_json(v));
+    if solver_inputs {
+        push_tiling_projection(&mut f, &tiling_projection_from_json(v));
+    }
 
     // 18. Geordnete eigene Designs (R2/P.16) -- siehe `push_ordered_designs`.
     // Quelle ist das Record-Feld `dome_pool_view.blocks[].designs_ordered`;
@@ -1293,6 +1366,16 @@ pub const DOME_POOL_MASK_LEN: usize = crate::dome::NUM_DOME_TILE_DESIGNS;
 /// `direct_matches_json_path_on_*`-Tests); jede Änderung hier braucht die
 /// spiegelbildliche Änderung dort (und in `config.py`/`neural_net.py`).
 pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
+    state_to_features_direct_impl(state, true)
+}
+
+/// Wie [`state_to_features_direct`], aber OHNE die Loeser-Werte (siehe
+/// [`state_to_features_no_solver`]); Laenge [`INPUT_SIZE_NO_SOLVER`].
+pub fn state_to_features_direct_no_solver(state: &GameState) -> Vec<f32> {
+    state_to_features_direct_impl(state, false)
+}
+
+fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool) -> Vec<f32> {
     let mut f: Vec<f32> = Vec::with_capacity(INPUT_SIZE);
 
     // 1. Globale Infos
@@ -1404,8 +1487,10 @@ pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
         for &pi in &order {
             let p = &state.players[pi];
             f.push(p.score as f32 / 100.0);
-            let estimated_score = solve_round_final_score(state, pi) - p.score;
-            f.push(estimated_score as f32 / 100.0);
+            if solver_inputs {
+                let estimated_score = solve_round_final_score(state, pi) - p.score;
+                f.push(estimated_score as f32 / 100.0);
+            }
             f.push(if p.holds_first_player_marker { 1.0 } else { 0.0 });
 
             for row in &p.pattern_lines {
@@ -1656,7 +1741,9 @@ pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
 
     // 17. Tiling-Projektion (Variante C) -- siehe JSON-Pfad. Hier direkt aus dem
     // Zustand; der JSON-Pfad rekonstruiert sich denselben Zustand erst.
-    push_tiling_projection(&mut f, &tiling_projection_from_state(state));
+    if solver_inputs {
+        push_tiling_projection(&mut f, &tiling_projection_from_state(state));
+    }
 
     // 18. Geordnete eigene Designs (R2/P.16) -- siehe JSON-Pfad. Hier direkt
     // aus dem Zustand, mit derselben Sichtregel.
@@ -1982,6 +2069,15 @@ pub fn state_to_features_2d_direct(state: &GameState) -> Vec<f32> {
     out
 }
 
+/// Wie [`state_to_features_2d_direct`], Flachteil OHNE Loeser-Werte
+/// ([`state_to_features_direct_no_solver`]); die Planes sind unveraendert (sie
+/// lesen keinen Loeser, Inventur `docs/solver_inputs_inventory.md`).
+pub fn state_to_features_2d_direct_no_solver(state: &GameState) -> Vec<f32> {
+    let mut out = state_to_planes_direct(state);
+    out.extend(state_to_features_direct_no_solver(state));
+    out
+}
+
 /// Layout-getriebene Feature-Erzeugung für die ONNX-Auswertung EINES
 /// konkreten, bereits geladenen Netzes (Task #11 Phase 2, M3.5: Engine-
 /// Verdrahtung). Zentraler Dispatch-Helfer statt verstreuter
@@ -2041,14 +2137,21 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
              (Ein-Input-Planes ist ein nie trainiertes Phase-1-Skelett) -- falsches Modell geladen?"
         ),
     };
-    let mut f = match layout {
-        crate::net::InputLayout::PlanesPlusFlat { .. } => state_to_features_2d_direct(state),
-        _ => state_to_features_direct(state),
+    // S4-Variante: ein Modell mit Bestandsbreite minus 92 bekommt den Vektor
+    // OHNE Loeser-Werte (kein Loeseraufruf), die Block-Entscheidung laeuft an
+    // der zugehoerigen Bestandsbreite. Jede andere Breite: Bestand, bitgleich.
+    let solver_free_legacy = solver_free_legacy_width(flat_width);
+    let block_width = solver_free_legacy.unwrap_or(flat_width);
+    let mut f = match (layout, solver_free_legacy.is_some()) {
+        (crate::net::InputLayout::PlanesPlusFlat { .. }, false) => state_to_features_2d_direct(state),
+        (crate::net::InputLayout::PlanesPlusFlat { .. }, true) => state_to_features_2d_direct_no_solver(state),
+        (_, false) => state_to_features_direct(state),
+        (_, true) => state_to_features_direct_no_solver(state),
     };
     // K2/K3: die Stapel-Stufe kommt seit dem Engine-Zug `StopDrawStack` aus dem
     // `GameState` (`EnvStage::from_state`), damit Suche und `BatchEnv` denselben
     // Eingang sehen. Bei Tor aus ist das `EnvStage::default()` (Bestand).
-    append_flat_blocks(&mut f, flat_width, state, crate::pending_stage::EnvStage::from_state(state));
+    append_flat_blocks(&mut f, block_width, state, crate::pending_stage::EnvStage::from_state(state));
     f
 }
 
@@ -4219,6 +4322,142 @@ mod tests {
                  abgefangen). Bei einem gewollten Toolchain-Wechsel: Fixture neu erzeugen und \
                  `rustc --version` im Fixture-Kopf aktualisieren."
             );
+        }
+    }
+
+    // == S4-Eingangsvariante ohne Loeser-Werte ================================
+
+    /// Stellen der entfernten Werte im Bestandsvektor: `estimated_score` je
+    /// Spieler (Spielerblock beginnt bei 88, Offset 1, Block 52 lang) und die
+    /// 90 Werte der Tiling-Projektion ab 794.
+    fn solver_value_indices() -> Vec<usize> {
+        let mut idx = vec![89usize, 88 + 52 + 1];
+        idx.extend(LEN_BEFORE_TILING_PROJECTION..LEN_BEFORE_ORDERED_DESIGNS);
+        idx
+    }
+
+    fn remove_solver_values(full: &[f32]) -> Vec<f32> {
+        let idx = solver_value_indices();
+        full.iter().enumerate().filter(|(i, _)| !idx.contains(i)).map(|(_, x)| *x).collect()
+    }
+
+    /// Breite, Reihenfolge und Inhalt: die Variante ist der Bestandsvektor
+    /// minus genau die 92 Loeser-Werte, in beiden Pfaden, Wert fuer Wert gleich.
+    #[test]
+    fn solver_free_vector_is_legacy_minus_the_solver_values() {
+        assert_eq!(SOLVER_INPUT_VALUES, 92);
+        assert_eq!(INPUT_SIZE_NO_SOLVER, 796);
+        let mut checked = 0;
+        for seed in 0..4u64 {
+            for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
+                let ctx = format!("seed={seed} step={i}");
+                let full = state_to_features_direct(&s);
+                let free = state_to_features_direct_no_solver(&s);
+                assert_eq!(free.len(), INPUT_SIZE_NO_SOLVER, "{ctx}: Laenge");
+                assert_eq!(free, remove_solver_values(&full), "{ctx}: Rest weicht ab");
+                // Die entfernten Stellen sind wirklich die Loeser-Werte.
+                for (k, pi) in [s.current_player, 1 - s.current_player].into_iter().enumerate() {
+                    let want = (solve_round_final_score(&s, pi) - s.players[pi].score) as f32 / 100.0;
+                    assert_eq!(full[89 + 52 * k], want, "{ctx}: estimated_score Spieler {k}");
+                    assert_eq!(full[88 + 52 * k], s.players[pi].score as f32 / 100.0, "{ctx}: Punktestand {k}");
+                }
+                let via_json = state_to_features_no_solver(&state_to_json(&s, true));
+                assert_eq!(via_json, free, "{ctx}: JSON-Pfad weicht vom Direktpfad ab");
+                checked += 1;
+            }
+        }
+        assert!(checked > 50, "zu wenige Zustaende: {checked}");
+    }
+
+    /// Die Variante ruft den Loeser nicht: der thread-lokale Zaehler der
+    /// Loeser-Zwischenspeicher bleibt leer (Stats an, Cache aus, Zaehler 0).
+    #[test]
+    fn solver_free_build_makes_no_solver_call() {
+        use crate::tiling_solver::{clear_tiling_caches_for_test, plain_stats_summary_for_test, set_cache_override_for_test, set_stats_override_for_test};
+        set_stats_override_for_test(Some(true));
+        set_cache_override_for_test(Some(true));
+        clear_tiling_caches_for_test();
+        let states = random_drafting_states(11, 20);
+        let _ = state_to_features_direct(states.last().unwrap());
+        let (calls_full, _, _) = plain_stats_summary_for_test();
+        clear_tiling_caches_for_test();
+        let _ = state_to_features_direct_no_solver(states.last().unwrap());
+        let (calls_free, _, _) = plain_stats_summary_for_test();
+        set_stats_override_for_test(None);
+        set_cache_override_for_test(None);
+        assert!(calls_full > 0, "Bestand ruft den Loeser nicht? {calls_full}");
+        assert_eq!(calls_free, 0, "die Variante darf den Loeser nicht rufen");
+    }
+
+    /// Keine Bestandsbreite wird als Variante erkannt, jede Variantenbreite
+    /// wird auf genau ihre Bestandsbreite abgebildet.
+    #[test]
+    fn solver_free_widths_are_disjoint_from_legacy_widths() {
+        use crate::pending_stage::{PENDING_STAGE_ONLY_INPUT_SIZE, PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE};
+        use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
+        let bases = [
+            INPUT_SIZE,
+            SUPPLY_DEMAND_INPUT_SIZE,
+            PENDING_STAGE_ONLY_INPUT_SIZE,
+            PENDING_STAGE_WITH_SUPPLY_DEMAND_INPUT_SIZE,
+        ];
+        let mut legacy = vec![LEN_BEFORE_SIGHT_APPENDIX, LEN_BEFORE_ORDERED_DESIGNS];
+        for b in bases {
+            for t in [0, 30] {
+                for m in [0, 2] {
+                    legacy.push(b + t + m);
+                }
+            }
+        }
+        for &w in &legacy {
+            assert_eq!(solver_free_legacy_width(w), None, "Bestandsbreite {w} darf keine Variante sein");
+        }
+        for b in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+            for t in [0, 30] {
+                for m in [0, 2] {
+                    let w = b + t + m;
+                    let free = solver_free_width_of(w);
+                    assert_eq!(solver_free_legacy_width(free), Some(w), "Variantenbreite {free}");
+                    assert!(!legacy.contains(&free), "Variantenbreite {free} kollidiert mit einer Bestandsbreite");
+                }
+            }
+        }
+    }
+
+    /// Dispatch ueber die Modell-Breite: Variante plus alle Bloecke hinten
+    /// (E4, Chip-Gedaechtnis, Rundenabrechnung) = Bestandspuffer an derselben
+    /// Layout-Breite minus die 92 Werte; flach und 2D.
+    #[test]
+    fn features_for_layout_solver_free_widths_match_legacy_minus_solver_values() {
+        use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
+        for seed in 0..3u64 {
+            for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
+                for base in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+                    for extra in [0usize, 30, 2, 32] {
+                        let legacy_w = base + extra;
+                        let free_w = solver_free_width_of(legacy_w);
+                        let ctx = format!("seed={seed} step={i} legacy={legacy_w} free={free_w}");
+                        let full = features_for_layout(crate::net::InputLayout::Flat(legacy_w), &s);
+                        let free = features_for_layout(crate::net::InputLayout::Flat(free_w), &s);
+                        assert_eq!(free.len(), free_w, "{ctx}: flache Laenge");
+                        assert_eq!(free, remove_solver_values(&full), "{ctx}: flach");
+                        let two_full = features_for_layout(
+                            crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: legacy_w },
+                            &s,
+                        );
+                        let two_free = features_for_layout(
+                            crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: free_w },
+                            &s,
+                        );
+                        assert_eq!(&two_free[..NUM_PLANES_VALUES], &two_full[..NUM_PLANES_VALUES], "{ctx}: Planes");
+                        assert_eq!(
+                            &two_free[NUM_PLANES_VALUES..],
+                            remove_solver_values(&two_full[NUM_PLANES_VALUES..]).as_slice(),
+                            "{ctx}: 2D-Flachteil"
+                        );
+                    }
+                }
+            }
         }
     }
 }

@@ -148,7 +148,7 @@ pub fn rescale_entity_tokens(tok: &mut [f32], channels: usize, scaling: InputSca
 /// zwei letzten Werte mit [`BOOKED_RESCALE_FACTOR_V1`] multipliziert, sonst
 /// nichts. `Legacy`: keine Aenderung.
 pub fn rescale_entity_flat(row: &mut [f32], flat_in: usize, scaling: InputScaling) {
-    if !scaling.is_rescaled() || !crate::margin_booked::margin_booked_wanted(flat_in) {
+    if !scaling.is_rescaled() || !crate::margin_booked::margin_booked_wanted_for_model(flat_in) {
         return;
     }
     assert_eq!(row.len(), flat_in);
