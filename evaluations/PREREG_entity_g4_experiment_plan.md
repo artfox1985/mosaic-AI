@@ -102,6 +102,13 @@ Erzeugung den Mehrpreis wert ist.
 3. **Korpusqualitaet:** keine Arena sagt, ob ein S-Korpus ein besseres Netz ergibt (Suchknoepfe, die die Arena
    heben, haben den Korpus nicht immer verbessert). Belegbar nur ueber ein Training auf einem S-Teilkorpus; das
    gehoert in Plan S4 (par.4) bzw. Plan T4.
+   **Diversitaet** (Nutzer 2026-12-14: *"es gibt zumindest bessere diversitaet"*): fuer W1 HERLEITUNG, nicht
+   gemessen; der zweite Pass aendert die Zugwahl an 49 % der Wurzeln (`PREREG_entity_g3_experiment_plan.md` par.12b
+   Stufe 1, Einpass gegen Z), ein Korpus aus zwei Suchformen streut also an vielen Stellen anders. Messbar mit der
+   Erzeugungs-Sonde aus `PREREG_tree_reuse.md` par.5.1 Nr. 1 (je 100 Partien gleicher Seeds: zustandsbasierte
+   Neuheit `tools/probes/*novelty*`, Anteil distinkter Bretter zu Rundenbeginn, KL der Policy-Ziele gegen den Prior,
+   erste Abweichung gegen die Bezugspartie); dieselben Partien liefern das Kostenprofil aus Punkt 1. Diversitaet ist
+   ein Argument FUER den Split, ersetzt aber nicht Punkt 3.
 4. **Netz-Tiling:** S ist mit Loeser-Tiling gemessen; ein S-Arm in der Netz-Tiling-Messung S4 ist bei der
    Netz-Tiling-Sitzung vorgeschlagen (2026-12-14). Die S0-Tiling-Wahl liest S nicht (`self_play.rs:2898`), der Gewinn
    kommt aus der Suche.
