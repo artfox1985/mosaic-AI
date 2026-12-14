@@ -236,8 +236,12 @@ Partien gleicher Seeds, Threads 10; Profil je Arm 50 Partien.
   Beschreibend, keine Schwelle.
 - **Margin-Betrag** je Partie: E 17,3, Z 15,5, S 16,1 Punkte.
 - **Divergenz-Schritt ABGEBROCHEN** (`net_search_divergence.py`, Code 1): die 30 Sonden-Dateien fielen in keine Klasse
-  ("ohne Klasse 30") und der Val-Cache `data/.cache_f0c3b3d97ac7.h5` fehlt (Neubau nur mit `--allow-build`). Nicht
-  repariert (Regel der Kette); Ursache der Klassenzuordnung ungeprueft. Punkt 4 der Sonde offen.
+  ("ohne Klasse 30") und der Val-Cache `data/.cache_f0c3b3d97ac7.h5` fehlt (Neubau nur mit `--allow-build`). Ursache
+  (geprueft): die Kette uebergab weder `--class-prefix selfplay_` (Klasse = Praefix, `net_search_divergence.py:470-478`) noch
+  `--allow-build` (der Cache haengt an genau diesen 30 Dateien); die Vorlage `entity_g3_divergence_sims.ps1:9` hat beides.
+  Der Trockenlauf druckt nur Befehle, der Pfad lief nie ende-zu-ende. Fix in der Kette nachgetragen. Nachlauf des
+  Divergenz-Schritts allein (direkter Skriptaufruf, Kette braeche an den vorhandenen Korpora ab) nur auf Wort des
+  Nutzers. Punkt 4 der Sonde offen.
 
 ## par.5 Vorschlag zur Planform (HERLEITUNG des Koordinators, kein Entscheid)
 

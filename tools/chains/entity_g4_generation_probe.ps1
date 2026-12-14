@@ -120,7 +120,9 @@ if ($Divergence) {
         "--checkpoint", "models/alphazero_g2-b87s1.pth", "--train-manifest", "models/manifest_train_g2-b25s1_p_20261203_163844.json",
         "--files", "selfplay_g2-b90s1-g4probe-*.pkl", "selfplay_g2-b108s1-g4probe-*.pkl", "--classes")
     foreach ($k in $Arm) { $dv += $arms[$k].Version }
-    $dv += @("--device", $DivergenceDevice, "--out", "evaluations/artifacts/g4_generation_probe_divergence.json")
+    # --class-prefix und --allow-build wie tools/chains/entity_g3_divergence_sims.ps1:9 (fehlten im ersten Lauf
+    # 2026-12-14: Klassen leer, Val-Cache ueber die Sonden-Dateien kann vorher nicht existieren)
+    $dv += @("--class-prefix", "selfplay_", "--allow-build", "--device", $DivergenceDevice, "--out", "evaluations/artifacts/g4_generation_probe_divergence.json")
     $cmds += ,@{ Step = "divergenz"; Cmd = "python"; Args = $dv; Gen = $false }
 }
 Write-Host "=== $(Get-Date -Format s) g4-Erzeugungs-Sonde (Arme $($Arm -join ','), Profil $($Profile.IsPresent), Divergenz $($Divergence.IsPresent)); Nebenlast: $($sideLoad.Count) Prozess(e)"
