@@ -641,3 +641,18 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     `cargo test --release --lib` 1.039 gruen, 1 rot (`role_swap_gives_the_same_game`, schlug auch auf dem Stand vor
     dem Bau unter Last an, Ursache offen), Python-Tests gruen; vom Koordinator nachgeprueft: Commits, Umzug, Modul-
     Inhalt, keine Ueberschneidung mit main. NICHT gelaufen: Wheel-Installation, Anker-Pruefung, echte Sonde.
+  - **S4-EINGANG GEBAUT 2026-12-14** (Zweig `s4-no-solver-inputs`, nach main gemischt als `390c0040`). Inventur
+    `docs/solver_inputs_inventory.md`: es fallen 92 Werte weg, `estimated_score` je Spieler (flache Indizes 89 und
+    141) und die Tiling-Projektion (794-883); Planes, Chip-Gedaechtnis und Buchung rufen den Loeser nicht. Die Huelle
+    K3-P rechnet NICHT aus dem Loeser (`envelope.rs` ohne Bezug auf `tiling_solver`, laut Inventur), bleibt also.
+    Knopf `MOSAIC_NO_SOLVER_INPUTS` 1 nur im Python-Encoder; die Engine erkennt die Variante an der Flach-Breite des
+    Modells (`features::solver_free_legacy_width`), Alt-Netze bitgleich. Cache-Marker `nosolverinputs_v1` in Block-
+    und Fenster-Schluessel. Warmstart `MOSAIC_NO_SOLVER_WARMSTART`: `fresh` (Default, `flat_branch.0` frisch) oder
+    `slice` (die 92 Spalten fallen weg, der Rest der Eingangsschicht bleibt). **ENTSCHEIDUNG des Koordinators (Nutzer
+    2026-12-14: "es liegt an dir"): S4-Arme starten mit `slice`**, weil `fresh` auch die Gewichte der 796 bleibenden
+    flachen Eingaben (Punktestand, Strafleiste, Vorrat) wegwirft; "Eingangsschicht startet frisch" war nur wegen der
+    Breite registriert. Pruefung laut Bau-Agent: Rust 1.035 gruen, Python 17 neue Tests gruen; vom Koordinator
+    nachgeprueft: Commits, Dateiliste, kein Konflikt mit main, `config.py` ohne Knopf unveraendert. Korrektur zum
+    Bauplan: die Bestand-Mitrechnung in S0 (`self_play.rs` um 2958) ist auch der Rueckfall bei leerer Aufzaehlung,
+    nicht nur Zaehler. NICHT gelaufen: Kostenwerkzeug `engine/examples/solver_input_cost_probe.rs`, Training, Export
+    eines Netzes der neuen Breite.
