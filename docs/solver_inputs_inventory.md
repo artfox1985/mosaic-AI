@@ -28,9 +28,15 @@ Wer die Werte liest: nur der Flachzweig. `flat_branch` bekommt den ganzen Vektor
 sind der Margin-Kopf (Punktestaende bei 88 und 140, Runde bei 0; beide VOR bzw. UM die entfernten
 Stellen, Gegner-Index wandert 140 -> 139: `config.py::FLAT_OPP_SCORE_INDEX`,
 `entity_infer.rs::margin_now_from_flat`, beides nachgezogen) und die Buchungsspalten (relativ zur
-Modellbreite, unberuehrt). Weitere absolute Index-Leser: **ungeprueft** gesucht nur nach `FLAT_`-
-Konstanten und `MARGIN_FLAT_`-Konstanten (Grep ueber `engine/`, `config.py`, `train.py`); Sonden unter
-`tools/probes/` wurden nicht durchgesehen.
+Modellbreite, Breitenerkennung nachgezogen). Weitere Leser, die an der MODELL-Breite entscheiden und nachgezogen sind: Rust
+`margin_booked::margin_booked_wanted_for_model` (Buchungsspalten im Margin-Kopf `entity_infer.rs` und in der
+Eingangs-Umrechnung `input_rescale.rs`), Python `neural_net.Mosaic2DNet.margin_now_from_flat` und die
+Umrechnungs-Maske (`is_margin_booked_width`, `is_solver_free_width`), `train.widen_flat_input_weight`
+(ueber `width_without_margin_booked`). Absolute Index-Leser ausserhalb dieser: gegrept wurden nur
+`FLAT_`- und `MARGIN_FLAT_`-Konstanten ueber `engine/`, `config.py`, `train.py`; die Sonden unter
+`tools/probes/` (z. B. `margin_dist_count.py`, `round_block_probe.py` lesen `config.FLAT_OPP_SCORE_INDEX`
+und folgen damit dem Knopf des eigenen Prozesses) und `tools/build_towers_value_block_test_onnx.py` wurden
+**nicht** durchgesehen, ob sie je ein 796er-Netz laden: **ungeprueft**.
 
 Aktiv im Spielpfad der g3-Spec (`models/g3-b01s1.spec.json`): ja, fuer jedes Netz mit Bestandsbreite.
 Jedes Blatt der Netzsuche baut den Vektor ueber `features_for_net` (`features.rs`, geprueft) und ruft

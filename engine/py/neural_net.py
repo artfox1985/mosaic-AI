@@ -31,13 +31,13 @@ from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 # Offene Rundenabrechnung (par.6c): 2 Werte GANZ HINTEN, hinter dem Chip-Gedaechtnis.
 # Regel in engine/src/margin_booked.rs.
 from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTHS,
-                                    MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES)
+                                    MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
                           reach_target_k1_active, reach_buffer_mode)
 from config import (INPUT_SIZE, NO_SOLVER_INPUTS, SOLVER_INPUT_VALUES, NUM_ACTIONS, HIDDEN_SIZE,
-                    POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX,
+                    POINTS_DIST_BINS, FLAT_EGO_SCORE_INDEX, FLAT_OPP_SCORE_INDEX_LEGACY,
                     FLAT_SCORE_SCALE, MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_UTILITY_K,
                     FLAT_ROUND_INDEX, FLAT_ROUND_SCALE, MARGIN_ROUND_BLOCKS)
 
@@ -137,6 +137,13 @@ _FEATURES_FROM_RUST = os.environ.get("MOSAIC_FEATURES_FROM_RUST") == "1"
 # diese Stellen am Ende weg. Die Loeser-Werte werden dabei GAR NICHT gerechnet.
 SOLVER_INPUT_INDICES = (89, 88 + 52 + 1) + tuple(range(LEN_WITH_SIGHT_APPENDIX, LEN_WITH_TILING_PROJECTION))
 assert len(SOLVER_INPUT_INDICES) == SOLVER_INPUT_VALUES
+
+
+def is_solver_free_width(width: int) -> bool:
+    """Python-Spiegel von `features.rs::solver_free_legacy_width`: ist `width` die Flach-Breite eines
+    Modells OHNE Loeser-Werte (Basis 888 oder E4 936, je mit/ohne Chip-Gedaechtnis und Buchung)?"""
+    legacy = int(width) + SOLVER_INPUT_VALUES
+    return any(legacy == base + t + b for base in (888, 936) for t in (0, 30) for b in (0, 2))
 
 
 def _legacy_size() -> int:
@@ -2161,7 +2168,7 @@ class Mosaic2DNet(nn.Module):
             self.register_buffer("_planes_rescale_div", div, persistent=False)
             # Faktor je Flachstelle, nur an Buchungs-Breiten (`margin_booked_wanted`,
             # exakte Breite): die zwei letzten Werte mal 100/12.
-            if int(input_size) in MARGIN_BOOKED_WIDTHS:
+            if is_margin_booked_width(int(input_size)):
                 mul = torch.ones(1, int(input_size))
                 mul[0, int(input_size) - MARGIN_BOOKED_VALUES:] = BOOKED_RESCALE_FACTOR_V1
                 self.register_buffer("_flat_rescale_mul", mul, persistent=False)
@@ -2452,9 +2459,13 @@ class Mosaic2DNet(nn.Module):
         je fuer sich gerundet (`engine/src/entity_infer.rs` `margin_now_from_flat`
         rechnet genauso). Die Entscheidung faellt an der Modellbreite (Python-int),
         der ONNX-Graph traegt nur den gewaehlten Zweig."""
+        # S4-Variante (Modellbreite OHNE Loeser-Werte): der Gegner-Block beginnt eine Stelle frueher,
+        # entschieden an der Modellbreite (wie die Engine), nicht am Knopf des laufenden Prozesses.
+        opp_index = (FLAT_OPP_SCORE_INDEX_LEGACY - 1 if is_solver_free_width(int(self.input_size))
+                     else FLAT_OPP_SCORE_INDEX_LEGACY)
         ego = torch.round(x_flat[:, FLAT_EGO_SCORE_INDEX:FLAT_EGO_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
-        opp = torch.round(x_flat[:, FLAT_OPP_SCORE_INDEX:FLAT_OPP_SCORE_INDEX + 1] * FLAT_SCORE_SCALE)
-        if int(self.input_size) in MARGIN_BOOKED_WIDTHS:
+        opp = torch.round(x_flat[:, opp_index:opp_index + 1] * FLAT_SCORE_SCALE)
+        if is_margin_booked_width(int(self.input_size)):
             off = int(self.input_size) - MARGIN_BOOKED_VALUES
             ego = ego + torch.round(x_flat[:, off:off + 1] * FLAT_SCORE_SCALE)
             opp = opp + torch.round(x_flat[:, off + 1:off + 2] * FLAT_SCORE_SCALE)

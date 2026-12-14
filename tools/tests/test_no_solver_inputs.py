@@ -199,6 +199,49 @@ class Warmstart(unittest.TestCase):
                 self.train.solver_free_warmstart_mode()
 
 
+class ModelWidthReaders(unittest.TestCase):
+    """Das Modell entscheidet an seiner BREITE, nicht am Knopf des laufenden Prozesses."""
+
+    def test_width_tables(self):
+        import neural_net as nn
+        import margin_booked_features as mbf
+        free = [796, 844, 826, 874, 798, 846, 828, 876]
+        legacy = [888, 936, 918, 966, 890, 938, 920, 968, 1790, 1838, 1820, 1868, 1792, 1840, 1822, 1870]
+        for w in free:
+            self.assertTrue(nn.is_solver_free_width(w), w)
+        for w in legacy + [794, 884, 755]:
+            self.assertFalse(nn.is_solver_free_width(w), w)
+        self.assertEqual(tuple(mbf.MARGIN_BOOKED_WIDTHS), (890, 938, 920, 968, 1792, 1840, 1822, 1870))
+        self.assertEqual(mbf.MARGIN_BOOKED_WIDTHS_NO_SOLVER, (798, 846, 828, 876))
+        self.assertEqual(mbf._SOLVER_INPUT_VALUES, 92)
+        for w in (798, 846, 828, 876, 890, 968):
+            self.assertTrue(mbf.is_margin_booked_width(w), w)
+            self.assertEqual(mbf.width_without_margin_booked(w), w - 2)
+        for w in (796, 888, 844, 936):
+            self.assertFalse(mbf.is_margin_booked_width(w), w)
+
+    def test_margin_now_reads_the_opponent_score_one_slot_earlier_on_free_widths(self):
+        import types
+        import torch
+        import neural_net as nn
+        read = nn.Mosaic2DNet.margin_now_from_flat
+
+        def m_now(width):
+            x = torch.zeros(1, width)
+            x[0, 88] = 0.17
+            x[0, 139] = 0.29   # Variante
+            x[0, 140] = 0.99   # Bestand
+            if width in (798, 890):
+                x[0, width - 2] = -0.06
+                x[0, width - 1] = -0.02
+            return float(read(types.SimpleNamespace(input_size=width), x))
+
+        self.assertEqual(m_now(796), 17.0 - 29.0)
+        self.assertEqual(m_now(798), 17.0 - 29.0 - 6.0 + 2.0)
+        self.assertEqual(m_now(888), 17.0 - 99.0)
+        self.assertEqual(m_now(890), 17.0 - 99.0 - 6.0 + 2.0)
+
+
 class CropGuard(unittest.TestCase):
     def test_with_and_without_solver_values_are_never_a_front_cut(self):
         import neural_net as nn
