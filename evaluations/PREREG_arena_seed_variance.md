@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell zweier Seeds g2-b87s1/s2 registriert, Lauf offen (par.5). -->
+<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5). -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
 ## par.0 Herkunft
@@ -122,3 +122,39 @@ ist und wie viele Seeds eine Zelle braucht.
     Groessenordnung lesen (sigma_seed ungefaehr |d| / Wurzel 2, HERLEITUNG). Ein zweites oder drittes Duell (s1-s3,
     s2-s3) ist Nutzer-Entscheid nach diesem Lauf.
 - **Kosten (HERLEITUNG):** t17 Seed 1 lief 2.287 s fuer 400 Partien (5,7 s je Partie, `laufzeit` im Artefakt).
+
+### par.5 ERGEBNIS (2026-12-14)
+
+Artefakt `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s2_s20263101_fixed200.json`, dazu `seed_duel_g2-b87_rounds.json`,
+`_columns.json`, `_plate_points.json`. n 200 Paare = 400 Partien in 40 Bloecken zu 5 Paaren, Grundmenge Partien, Einheit
+Punkte je Partie, Margin B (s2) minus A (s1). Laufzeit 3.089 s Wanduhr, 14.262 s CPU, 14 Threads, 7,72 s je Partie
+(Maschine sonst frei, eine Parallelsitzung las nur Artefakte).
+
+| Groesse | A = g2-b87s1 | B = g2-b87s2 | B minus A |
+| --- | --- | --- | --- |
+| Siege | 200 | 200 | 0 (Doppelsiege 48 : 48, geteilt 104) |
+| eigene Punkte | 57,81 | 57,82 | **Margin +0,01, SE 0,88, z +0,01, 95 % [-1,71; +1,73]** (40 Blockmittel) |
+| Strafleiste (Punkte) | 9,27 | 8,71 | -0,56 [-1,39; +0,27] |
+| volle Spalten je Partie | 0,905 | 0,973 | +0,07 (je Seite SE rund 0,07) |
+| Spalten >= 4 je Partie | 2,37 | 2,33 | -0,04 |
+| lange Reihen (4-6) je Partie | 3,06 | 3,12 | +0,06 |
+| Endwertung Platten | | | -0,08 (z -0,17) |
+
+- **Lesung nach der Regel (|z| < 2):** kein messbarer Staerkeunterschied zwischen den beiden Seeds. Blockstreuung
+  5,55 Punkte (registriert in par.2: 6,01).
+- **Was das Intervall NICHT ausschliesst:** Seed-Abstaende bis rund 1,7 Punkte je Partie, also in der Groesse der
+  registrierten Armwirkungen (t6 -1,52, t9 -1,69, g2-b87 +1,62). Die Groessenordnung sigma_seed aus EINER Ziehung
+  (HERLEITUNG, |d| / Wurzel 2) ist hier rund 0 und traegt nichts ueber die Obergrenze hinaus.
+- **Gegen die indirekte Lesung:** ueber die eigenen Referenzen lagen die Seeds +0,13 (s1) und +2,55 (s2) gegen ihr
+  g2-b28sN, also scheinbar 2,4 Punkte auseinander; direkt sind es +0,01. Die Differenz liegt innerhalb der Fehler der
+  beiden indirekten Arenen (je SE rund 0,9) und der unterschiedlichen Referenzen. Die Seed-Wahl des g3-Erzeugers
+  (beide je zur Haelfte, `PREREG_entity_g3_window.md` par.11 E) ist damit gestuetzt.
+- **Je Runde (40 Bloecke, B minus A):** kumulierte Margin nach keiner Runde signifikant (z -0,84 / +1,26 / -0,64 /
+  -1,08 / +0,11). R2: B nimmt seltener den Startspielerstein (-0,20, z -4,53) und zahlt weniger Rundenstrafe
+  (-0,75, z -4,40), legt dafuer weniger Steine im Tiling (-0,19, z -2,66). R1: B zieht seltener in Reihe 4-6
+  (-0,22, z -3,68). Ueber die ganze Partie: B weniger Zuege in Reihe 4-6 (-0,31, z -2,74) und direkt auf die
+  Strafleiste (-0,18, z -2,17). Stil-Unterschiede bei gleicher Staerke; 36 Zellen, ohne Mehrfachkorrektur gelesen.
+- **Punkte je Wertungsplatte (gepaart, A minus B):** einzig "Mehrfarbige Felder" +1,71 [+0,52; +2,89] (61 Paare);
+  die uebrigen sieben Kriterien schliessen 0 ein. Bei acht Kriterien ist ein Treffer mit 95-%-Intervall im Rahmen
+  des Zufalls (HERLEITUNG).
+- **Folge:** ob ein zweites Duell (s1-s3 oder s2-s3) laufen soll, entscheidet der Nutzer (Lesung oben).
