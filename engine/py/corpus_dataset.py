@@ -1336,7 +1336,6 @@ class MosaicDataset(Dataset):
         # Schluessel selbst und alle Pfade bleiben unveraendert.
         self.window_cache_key_full = _wk.key_full
         cache_path_h5 = os.path.join(data_dir, f".cache_{cache_key}.h5")
-        cache_path_pt = os.path.join(data_dir, f".cache_{cache_key}.pt")
         # `cache_path_override` (Hebel 4, PREREG_cache_build_time.md par.6):
         # der Datei-Cache braucht einen EIGENEN Schluessel-Namensraum
         # (`per_file_cache_key`), nicht den Fenster-Schluessel oben. Statt die
@@ -1555,102 +1554,6 @@ class MosaicDataset(Dataset):
                     self._planes_h5_path = None
                     self._planes_dataset_name = None
             print(f"Datensatz geladen: {len(self.states)} Züge. "
-                  f"(Features pro Zug: {self.states.shape[1]}) — {time.time()-t0:.1f}s")
-
-        elif os.path.exists(cache_path_pt):
-            # Alten .pt Cache laden und nach HDF5 migrieren -- kann fuer
-            # encoder="2d" praktisch nie greifen (der "+enc2d_v2"-Key-Suffix
-            # existiert erst seit Task #11 Phase 2, ein .pt-Cache mit diesem
-            # Key kann also nicht vorliegen), aber defensiv statt eines
-            # stillen `planes=None` trotzdem hart pruefen.
-            if self.encoder == "2d":
-                raise RuntimeError(
-                    f"Alter .pt-Cache {cache_path_pt} passt zum '+enc2d_v2'-Key -- das kann "
-                    f"eigentlich nicht vorkommen (der Suffix ist neuer als jeder .pt-Cache). "
-                    f"Cache-Datei loeschen und neu bauen lassen."
-                )
-            if _final_margin_active:
-                # Kann praktisch nicht greifen ("+finalmargin_v1" ist juenger als
-                # jeder .pt-Cache); defensiv wie der 2d-Guard darueber.
-                raise RuntimeError(
-                    f"Alter .pt-Cache {cache_path_pt} passt zum '+finalmargin_v1'-Key -- das kann "
-                    f"eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
-            if _root_margin_active:
-                # g3 Faktor C: wie der Guard darueber ("+rootmarginmoments_v1" ist juenger als
-                # jeder .pt-Cache).
-                raise RuntimeError(
-                    f"Alter .pt-Cache {cache_path_pt} passt zum '+rootmarginmoments_v1'-Key -- das "
-                    f"kann eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
-            if _margin_dist_active:
-                # Ast M: wie der Guard darueber ("+margindist_v1" ist juenger als
-                # jeder .pt-Cache).
-                raise RuntimeError(
-                    f"Alter .pt-Cache {cache_path_pt} passt zum '+margindist_v1'-Key -- das kann "
-                    f"eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
-            if _value_weights_active:
-                # par.5d: wie der Guard darueber ("+maskdicephasevalue_v1" ist
-                # juenger als jeder .pt-Cache).
-                raise RuntimeError(
-                    f"Alter .pt-Cache {cache_path_pt} passt zum '+maskdicephasevalue_v1'-Key -- das "
-                    f"kann eigentlich nicht vorkommen. Cache-Datei loeschen und neu bauen lassen.")
-            print(f"📦 Migriere .pt → HDF5 Cache...")
-            t0 = time.time()
-            bundle = torch.load(cache_path_pt, weights_only=False)
-            self.states             = bundle["states"] if isinstance(bundle["states"], torch.Tensor) else torch.stack(bundle["states"])
-            self.policies           = bundle["policies"] if isinstance(bundle["policies"], torch.Tensor) else torch.stack(bundle["policies"])
-            self.values             = bundle["values"] if isinstance(bundle["values"], torch.Tensor) else torch.stack(bundle["values"])
-            self.masks              = bundle["masks"] if isinstance(bundle["masks"], torch.Tensor) else torch.stack(bundle["masks"])
-            mot = bundle.get("moon_order_targets")
-            if mot is None:
-                mot = [torch.full((5,), -1.0) for _ in self.states]
-            self.moon_order_targets = mot if isinstance(mot, torch.Tensor) else torch.stack(mot)
-            self.policy_weights = torch.ones(len(self.states), dtype=torch.float32)  # Legacy → 1.0
-            self.points_forecast = torch.zeros_like(self.values)  # Legacy .pt kennt kein Aux-Ziel
-            self.rounds = torch.zeros(len(self.states), dtype=torch.int8)  # Legacy .pt kennt keine Runden
-            # Legacy .pt stammt aus einer Aera lange vor root_q (Commit
-            # 2718b9a) -- Maske komplett 0, siehe ROOT_Q_CACHE_FIELDS-Kommentar.
-            self.root_q = torch.zeros(len(self.states), dtype=torch.float32)
-            self.root_q_mask = torch.zeros(len(self.states), dtype=torch.float32)
-            # Legacy .pt kennt auch keinen Task-#28-Kopf -- gleiches
-            # Fallback-Muster wie root_q oben.
-            self.opp_points_forecast = torch.zeros_like(self.values)
-            self.opp_points_mask = torch.zeros(len(self.states), dtype=torch.float32)
-            # Legacy .pt stammt lange vor Task #34 -- gleiches Fallback-Muster
-            # wie root_q/opp_points oben (siehe WDL_CACHE_FIELDS-Kommentar).
-            self.values_wdl = torch.full_like(self.values, 0.5)
-            self.wdl_outcome = torch.full_like(self.values, -1.0)
-            # Legacy .pt stammt lange vor Schema 19 -- gleiches Fallback-
-            # Muster wie endgame_margin oben (siehe RANKING_CACHE_FIELDS-
-            # Kommentar): Maske komplett 0, IDs -1, Q 0.0.
-            self.ranking_action_ids = torch.full((len(self.states), RANKING_TOPK), -1, dtype=torch.int16)
-            self.ranking_child_q    = torch.zeros((len(self.states), RANKING_TOPK), dtype=torch.float16)
-            self.ranking_mask       = torch.zeros(len(self.states), dtype=torch.float32)
-            # Als HDF5 speichern
-            with h5py.File(cache_path_h5, 'w') as hf:
-                hf.create_dataset('states',              data=self.states.numpy(),              **CACHE_COMPRESSION)
-                hf.create_dataset('policies',            data=self.policies.numpy(),            **CACHE_COMPRESSION)
-                hf.create_dataset('values',               data=self.values.numpy(),              **CACHE_COMPRESSION)
-                hf.create_dataset('masks',               data=self.masks.numpy(),               **CACHE_COMPRESSION)
-                hf.create_dataset('moon_order_targets',  data=self.moon_order_targets.numpy(),  **CACHE_COMPRESSION)
-                hf.create_dataset('policy_weights',      data=self.policy_weights.numpy(),      **CACHE_COMPRESSION)
-                hf.create_dataset('points_forecast',     data=self.points_forecast.numpy(),     **CACHE_COMPRESSION)
-                hf.create_dataset('rounds',              data=self.rounds.numpy(),              **CACHE_COMPRESSION)
-                hf.create_dataset('root_q',              data=self.root_q.numpy(),              **CACHE_COMPRESSION)
-                hf.create_dataset('root_q_mask',         data=self.root_q_mask.numpy(),         **CACHE_COMPRESSION)
-                hf.create_dataset('opp_points_forecast', data=self.opp_points_forecast.numpy(), **CACHE_COMPRESSION)
-                hf.create_dataset('opp_points_mask',     data=self.opp_points_mask.numpy(),     **CACHE_COMPRESSION)
-                hf.create_dataset('values_wdl',          data=self.values_wdl.numpy(),          **CACHE_COMPRESSION)
-                hf.create_dataset('wdl_outcome',         data=self.wdl_outcome.numpy(),         **CACHE_COMPRESSION)
-                hf.create_dataset('ranking_action_ids',  data=self.ranking_action_ids.numpy(),  **CACHE_COMPRESSION)
-                hf.create_dataset('ranking_child_q',     data=self.ranking_child_q.numpy(),     **CACHE_COMPRESSION)
-                hf.create_dataset('ranking_mask',        data=self.ranking_mask.numpy(),        **CACHE_COMPRESSION)
-                # Gleiche Selbstauskunft wie im regulaeren Schreibweg unten:
-                # die migrierte Datei liegt ohnehin unter `.cache_<key>.h5`,
-                # das Attribut sagt denselben Schluessel nur pruefbar.
-                stamp_cache_key_attrs(hf, _wk)
-            os.remove(cache_path_pt)
-            self._planes_h5_path = None  # kann hier nur "flat" sein, s.o. Guard
-            print(f"Datensatz geladen + migriert: {len(self.states)} Züge. "
                   f"(Features pro Zug: {self.states.shape[1]}) — {time.time()-t0:.1f}s")
 
         else:
