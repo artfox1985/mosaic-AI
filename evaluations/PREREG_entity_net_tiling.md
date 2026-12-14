@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5, S4-Eingang und ST gebaut, nichts gelaufen; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5, S4-Eingang und ST gebaut, nichts gelaufen; S4-Eingang in g3 pruefen (g3-b14) registriert; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -656,6 +656,24 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     Bauplan: die Bestand-Mitrechnung in S0 (`self_play.rs` um 2958) ist auch der Rueckfall bei leerer Aufzaehlung,
     nicht nur Zaehler. NICHT gelaufen: Kostenwerkzeug `engine/examples/solver_input_cost_probe.rs`, Training, Export
     eines Netzes der neuen Breite.
+  - **S4-EINGANG IN g3 VERIFIZIEREN, registriert 2026-12-14 VOR Bau und Lauf** (Nutzer in der g3-Sitzung auf die Frage,
+    ob S4 schon in g3 pruefbar ist: *"Ja mach das"*). Zweck: ein Einbruch durch den Wegfall der 92 Loeser-Werte soll
+    noch in g3 sichtbar werden, nicht erst nach der g4-Erzeugung. Was das NICHT misst: die Wirkung eines Korpus, der
+    ohne Loeser erzeugt wurde (das g3-Fenster stammt aus einer Suche mit Loeser-Eingaben); das bleibt der g4-Erzeugung.
+    - **Kennung g3-b14sN (N = 1, 2)**, vorher gegreppt (frei; g3-b12 ist in der g3-Plan-Prereg benutzt, g3-b13 hier).
+    - **Training:** wie der Bezug g3-b01sN (Rezeptklasse b01: Fenster 26.000, 4 Epochen, g3-Val-Satz, Bloecke der
+      Zielquelle `d`), einziger Unterschied `MOSAIC_NO_SOLVER_INPUTS` 1 mit Warmstart `slice` von g3-b01sN (Entscheid
+      oben). Eigener Cache (Marker `nosolverinputs_v1` in Block- und Fenster-Schluessel). Paritaet nativ wie je
+      Plan-T-Zelle; die native Breiten-Erkennung (`features::solver_free_legacy_width`) wird dabei zum ersten Mal an
+      einem trainierten Netz geprueft.
+    - **Arena:** g3-b14sN (Seite B) gegen g3-b01sN (Seite A), Aufbau wie `tools/chains/entity_g3_b11_arena.ps1`
+      (zwei Paesse, beide roh, S0-Tiling, 200 Paare je Seed @400, Block 5, nativ, sechs Kennzahlen plus
+      Chip-Nutzung Runde 1-4), gepoolt 80 Bloecke. Mass "nicht deutlich schlechter" (par.4i-a): kein Einbruch bei
+      z > -2; bei z <= -2 Befund an den Nutzer. Kennzahlen vor allem Tiling-Punkte und Strafleiste (dort wirkte die
+      Projektion, Variante C).
+    - **Reihenfolge:** Bau und Pruefung (Rezept, Kette, Smoke) jetzt; Cache-Bau, Training und Arena nur auf Wort des
+      Nutzers. Die Arena kommt VOR den S4-Armen mit ST, damit der Effekt des Eingangs allein getrennt vom Effekt der
+      Suche steht.
   - **ST GEBAUT 2026-12-14** (Zweig `st-tiling-leaf`, nach main gemischt als `af36a968`). Spec-Feld
     `tiling_leaf_enumeration` (0/1, Default 0, je Seite). Bei 1 bekommt ein Grenzknoten der Drafting-Suche (terminal,
     Phase Tiling, Runde 1-4; Blatt-Entscheid heute in `make_node_at`, net_mcts.rs, nicht mehr Zeile 4840) das
