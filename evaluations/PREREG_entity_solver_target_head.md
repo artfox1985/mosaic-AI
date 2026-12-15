@@ -145,4 +145,29 @@ Epoche N". Folgestufen (A1, Stufe 1, Stufe 2, Export, Paritaet) laufen wie bei b
 
 ## par.10 Ergebnis
 
+### par.10.1 Trainingsbefund des Kopfs (2026-12-15, kein Verdikt)
+
+Quelle: Zeilen "Loeser-Kopf Epoche N" der Terminal-Ausgabe, von der g3-Sitzung nach `logs/g3_b19_solver_head_epochs.txt`
+gezogen (Datei nicht im Repo). Gradientennormen: 189 Stichproben je Epoche (alle 100 Batches); Val: 197.992 Zeilen des
+Val-Satzes. Weiterverwendet wird der Rumpfstand der EPOCHE 2 (wie bei b14), deshalb steht Epoche 2 vorn.
+
+| Seed | Epoche | Kendall-Gewicht Schaetzwert / Projektion | Kopf zu Policy, Gradientennorm an Fusion / `flat_branch.0` | Val-R2 Schaetzwert | Val-BCE Projektion (konstant 0,206) |
+| --- | --- | --- | --- | --- | --- |
+| s1 | 2 | 6,46 / 4,12 | 0,115 / 0,098 | 0,736 | 0,120 |
+| s1 | 4 | 34,58 / 4,98 | 0,216 / 0,190 | 0,795 | 0,100 |
+
+s2 liegt in Gewichten und Trainingsverlusten auf drei Stellen gleich (Epoche 2: 6,46 / 4,09; Epoche 4: 34,58 / 4,95);
+Gradientennormen und Val-Werte von s2 sind hier nicht abgeschrieben.
+
+- Die Kendall-Gewichte WANDERN (Risiko aus par.7 nicht eingetreten): beide steigen, das Gewicht der Schaetzwerte
+  stetig (Faktor rund 2,4 je Epoche), weil sein MSE sehr klein ist (0,0014 in Epoche 2).
+- Trotzdem ist das Signal des Kopfs am Rumpf klein: rund ein Zehntel der Policy-Gradientennorm im weiterverwendeten
+  Stand (Epoche 2), ein Fuenftel in Epoche 4.
+- Der Kopf lernt die Loeser-Werte gut, aber nicht vollstaendig: R2 0,74 fuer die erwarteten Rundenpunkte, BCE der
+  Feldvorschau 0,120 gegen 0,206 fuer die konstante Basisrate (5,3 Prozent Einsen).
+- Lesart (Herleitung, nicht geprueft): traegt die Arena nicht, sind zwei Erklaerungen offen, ein zu schwaches Signal
+  (Gradient ein Zehntel) oder eine Information, die das Netz trotz guter Vorhersage im Spiel nicht nutzt. Ein spaeterer
+  Rumpfstand (Epoche 4) wuerde das trennen helfen.
+
+
 (leer)
