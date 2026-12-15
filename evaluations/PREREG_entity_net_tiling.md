@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. -->
-<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g). -->
+<!-- OFFEN: Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben und Arena gegen Tessa (par.4i-g); ST im Self-Play per Smoke pruefen (par.4i-g); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -848,4 +848,56 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
   Docstring 163-182). Kandidat 2 ist damit im Kern gebaut und laeuft in jedem g3-Netz mit, auch in g3-b14 und g3-b19;
   er ist als offener Punkt gestrichen. Offen waere hoechstens eine andere Gewichtung (mehr Rundenanteil in fruehen
   Runden), ein eigener, kleinerer Kandidat, der nicht registriert ist.
+
+## par.4i-g Krueckenabbau ab g4: Selbstverbesserungs-Schleife statt Loeser-Eingaben (registriert 2026-12-16, VOR Bau und Lauf)
+
+**Nutzer 2026-12-16:** auf den Vorschlag, die Loeser-Eingaben erst in einer spaeteren Generation abzubauen: *"das ist
+mir zu spät. seit g1 erzählst du mir es kommt in der nächsten generation"*; zum Zweck: *"der löser kostet laufzeit und
+war eigentlich nur eine krücke damit das netz selbst lernen kann wie das tiling funktioniert"*; Auftrag: *"überleg dir
+einen mechanismus wie das netz (zb mithilfe einer kleinen suche) garantiert lernt besser zu werden. beim drafting haben
+wir ja auch den mechanismus dass es via suche und netz besser wird"*; Ort: diese Prereg, keine eigene.
+
+**Entscheid:** ab g4 laeuft die Linie OHNE die 92 Loeser-Eingaben (S4-Eingang, `neural_net.SOLVER_INPUT_INDICES`). Der
+Einbruch von g3-b14 (-6,65, par.4i-f) ist der Preis des Abbaus, kein Tor: er wird je Generation als Fortschrittsmarke
+gemessen, nicht als Abnahmebedingung.
+
+**Mechanismus (dieselbe Schleife wie im Drafting):** Suche verbessert den Zug relativ zu den Netzwerten, das Netz lernt
+aus den Partien dieser Suche, die naechste Suche startet von besseren Werten.
+1. **Tiling-Entscheid = Suche:** S0, die vollstaendige Aufzaehlung der eigenen Abschluesse mit Wahl nach Netzwert
+   (par.10.21), ist bereits Standard der Linie im Self-Play (`PREREG_entity_g3_window.md` Zeile 57). Sie ist die
+   "kleine Suche" des Tilings; die Minisuche S2 waere eine Teilmenge davon (Baum nach rund 6 Knoten erschoepft,
+   par.4i-e) und wird dafuer nicht gebraucht.
+2. **Drafting sieht das eigene Tiling: ST im Self-Play.** Erreicht die Drafting-Suche das Rundenende, bewertet sie das
+   Blatt als Maximum ueber die eigenen Abschluesse (par.4i-d). Damit tragen die Drafting-Ziele (completed-Q, Wurzelwert)
+   die Vorschau auf das EIGENE Tiling, die bisher die Loeser-Eingaben als Vorschau auf das Tiling des Loesers lieferten.
+   Spec-Feld `tiling_leaf_enumeration` 1 in der Erzeuger-Spec; der Kontext wird im Gumbel-Baumbau gesetzt
+   (`engine/src/net_mcts.rs` `with_tiling_leaf_context`, Aufruf in `build_gumbel_tree_inner_for_body`, Zeile 8288),
+   also ohne Bau. NICHT geprueft: ST in einer ganzen Self-Play-Partie (Smoke vor der Erzeugung).
+3. **Anker gegen Selbstbetrug:** Wertkopf und Rundenbloecke (Blockform d: Rest-Margin der Runde, gefaltet mit dem Rest
+   der Partie) lernen weiter aus den ECHTEN Ausgaengen dieser Partien. Kein Loeser, kein Hilfskopf (g3-b19 negativ).
+
+**Was "garantiert" heisst:** die Gumbel-Suche verbessert die Wahl relativ zu den Netzwerten (Verbesserungseigenschaft
+von Gumbel mit sequential halving); dass die Werte stimmen, sichert nur das Lernen aus echten Ausgaengen. Das ist
+dieselbe Garantie wie im Drafting, nicht mehr.
+
+**Korrektur einer Chat-Aussage vom selben Tag:** ein eigenes Policy-Ziel fuer Tiling-Schritte (completed-Q aus S0) ist
+fuer die Schleife NICHT noetig. Den Tiling-Entscheid trifft die Aufzaehlung mit dem Wertkopf, nicht die Policy; die
+Schleife laeuft ueber den Wertkopf. Ein Tiling-Policy-Ziel braeuchte nur ein Tiling OHNE Aufzaehlung (S1), das
+zurueckgestellt ist.
+
+**Ablauf (jeder Lauf nur auf Nutzer-Wort, eingetaktet von der g3-Sitzung):**
+1. **g4-Erzeuger ohne Loeser-Eingaben trainieren:** der Erzeuger nach der g4-Plan-Prereg (Paket g3-b06: Fenster
+   52.000, Chip-Gedaechtnis; dazu der Kopf-Ast wie g3-b18, dort par.9a-3), aber mit `MOSAIC_NO_SOLVER_INPUTS` 1 von
+   Anfang an (kein Warmstart-Schnitt), zwei Seeds. Kennung beim Bau, vorher ueber alle Zweige greppen.
+2. **Arena gegen Tessa** (Bauform der g3-Aeste, 200 Paare je Seed, Block 5, gepoolt 80 Bloecke, Spec mit S0 und ST).
+   Sicherung, kein Rezept-Tor: der Erzeuger soll nicht schwaecher sein als der amtierende Champion (Margin > 0). Der
+   Abstand zu g3-b06 wird als Befund mitgemessen (`PREREG_entity_g4_experiment_plan.md` par.9a-1: g3-b06 gegen Tessa
+   +11,83).
+3. **g4-Erzeugung mit diesem Netz:** S0 und ST in der Erzeuger-Spec, ohne Loeser-Eingaben; der S-Split nach par.4c der
+   g4-Plan-Prereg bleibt.
+4. **g4-Netze ohne Loeser-Eingaben trainiert.** Fortschrittsmarke je Generation: Margin gegen ein gleich trainiertes
+   Netz MIT Loeser-Eingaben (Verfahren wie g3-b14 gegen g3-b01); wird die Luecke kleiner, laeuft die Schleife.
+
+**Offen, nicht gemessen:** Kosten von ST im Self-Play (in der Arena rund Faktor 1,8 je Partie, GEBREMST,
+`docs/measured_runtimes.md`; dagegen entfaellt der Loeser-Merkmalsbau); wie schnell die Luecke je Generation schrumpft.
 

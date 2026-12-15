@@ -569,8 +569,9 @@ Haelfte Einpass wie die g3-Erzeugung; zwei Self-Play-Laeufe, zwei Specs, kein Ba
   ERGEBNIS, n 100 je Arm, Faktor 1,34); bei q = 0,5 im Mittel rund 3,80 s je Partie, also rund 1,17x der reinen
   Einpass-Erzeugung (statt rund 1,55x nach der aelteren Herleitung in par.4a).
 - **Offen vor dem Start der Erzeugung:** der Pass-Modus der LABELS je Teil (par.4a, Spalte "Offene Frage" zu W1);
-  Partienzahl und Seeds je Teil; Erzeuger-Netz und Specs (Kopf-Ast nach par.9a-3, S0-Tiling mit Loeser-Eingaben
-  bis zum Entscheid zum Netz-Tiling). Alles vor dem Start ueber den Generationswechsel festzulegen.
+  Partienzahl und Seeds je Teil; Erzeuger-Netz und Specs (Kopf-Ast nach par.9a-3; Netz-Tiling ENTSCHIEDEN
+  2026-12-16, `PREREG_entity_net_tiling.md` par.4i-g: Erzeuger und g4-Netze OHNE Loeser-Eingaben, Erzeuger-Spec mit
+  S0 und ST). Alles vor dem Start ueber den Generationswechsel festzulegen.
 - **Korpusqualitaet bleibt ungemessen** (par.4a Punkt 3): der Split legt die Erzeugung fest, er belegt nicht, dass
   ein S-Teilkorpus das bessere Netz ergibt.
 
