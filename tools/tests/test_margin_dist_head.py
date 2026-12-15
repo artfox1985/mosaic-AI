@@ -142,7 +142,8 @@ class CacheKeys(unittest.TestCase):
 
     def test_dataset_appends_fields_only_when_active(self):
         text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
-        self.assertIn("margin_eff_final_l = [] if _margin_dist_active else None", text)
+        build = (REPO / "engine" / "py" / "corpus_build.py").read_text(encoding="utf-8")
+        self.assertIn("margin_eff_final_l = [] if margin_dist_active else None", build)
         self.assertIn("if getattr(self, 'margin_eff_final', None) is not None:\n            base = base + "
                       "(self.margin_eff_final[idx], self.margin_now[idx])", text)
 
@@ -301,7 +302,8 @@ class DecomposedLoss(unittest.TestCase):
         text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
         self.assertIn("if getattr(self, 'margin_side_mix', None) is not None:\n"
                       "            base = base + (self.margin_side_mix[idx],)", text)
-        self.assertIn("self.margin_side_mix = None", text)
+        slots = (REPO / "engine" / "py" / "corpus_cache_io.py").read_text(encoding="utf-8")
+        self.assertIn("ds.margin_side_mix = None", slots)
 
 
 class ValueSubsample(unittest.TestCase):
@@ -388,7 +390,8 @@ class ValueSubsample(unittest.TestCase):
         self.assertIn('if value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
                       '            _sub_frac = dataset.set_value_subsample_epoch(', train)
         ds_text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
-        self.assertIn("self.value_subsample_w = None", ds_text)
+        slots = (REPO / "engine" / "py" / "corpus_cache_io.py").read_text(encoding="utf-8")
+        self.assertIn("ds.value_subsample_w = None", slots)
         self.assertIn("if getattr(self, 'value_subsample_w', None) is not None:\n"
                       "            base = base + (self.value_subsample_w[idx],)", ds_text)
 

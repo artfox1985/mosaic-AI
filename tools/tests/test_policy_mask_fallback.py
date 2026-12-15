@@ -23,7 +23,8 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CORPUS_DATASET = REPO / "engine" / "py" / "corpus_dataset.py"
+# Die Bauschleife steht seit dem Auszug aus `MosaicDataset.__init__` in `corpus_build.py`.
+CORPUS_DATASET = REPO / "engine" / "py" / "corpus_build.py"
 
 
 class FallbackMask(unittest.TestCase):

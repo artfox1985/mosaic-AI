@@ -23,6 +23,10 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "engine" / "py"))
 
 CORPUS_DATASET = REPO / "engine" / "py" / "corpus_dataset.py"
+# Bauschleife und HDF5-Schreiben/Lesen stehen seit dem Auszug aus `MosaicDataset.__init__` in
+# `corpus_build.py` bzw. `corpus_cache_io.py`.
+CORPUS_BUILD = REPO / "engine" / "py" / "corpus_build.py"
+CORPUS_CACHE_IO = REPO / "engine" / "py" / "corpus_cache_io.py"
 FILE_CACHE_KEY = REPO / "engine" / "py" / "file_cache_key.py"
 EPS_ENV = "MOSAIC_AGGR_OWN_Q_EPS"
 DICE_ENV = "MOSAIC_MASK_DICE_TRIGGER"
@@ -162,7 +166,7 @@ class DicePlaceMask(unittest.TestCase):
         self.assertEqual(out.nonzero()[0].tolist(), [2, 5], "Policy-Aktionen bleiben (Selbstkonsistenz)")
 
     def test_build_loop_applies_it_before_append(self):
-        text = CORPUS_DATASET.read_text(encoding="utf-8")
+        text = CORPUS_BUILD.read_text(encoding="utf-8")
         call = "mask = restrict_mask_to_dice_place_ids(mask, step, pol_ids)"
         self.assertLess(text.index(call), text.index("masks_l.append(mask)"))
 
@@ -172,13 +176,14 @@ class BuildLoopWiring(unittest.TestCase):
     und VOR dem Anhaengen; die Knoepfe kommen aus denselben Lesern wie die Schluessel."""
 
     def test_mask_sits_before_polw_append(self):
-        text = CORPUS_DATASET.read_text(encoding="utf-8")
-        call = "if asymmetric_policy_masked(step, _aggr_own_q_eps, _mask_dice_trigger):"
+        text = CORPUS_BUILD.read_text(encoding="utf-8")
+        call = "if asymmetric_policy_masked(step, aggr_own_q_eps, mask_dice_trigger):"
         at = text.index(call)
         self.assertLess(text.index('if step.get("fallback_random_action") is True:'), at)
         self.assertLess(at, text.index("polw_l.append(np.float32(pol_w))"))
+        init = CORPUS_DATASET.read_text(encoding="utf-8")
         self.assertIn("from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key",
-                      text[text.index("def __init__(self, data_dir="):])
+                      init[init.index("def __init__(self, data_dir="):])
 
     def test_block_key_source_has_the_markers(self):
         text = FILE_CACHE_KEY.read_text(encoding="utf-8")
@@ -255,14 +260,17 @@ class DicePhaseValueMask(unittest.TestCase):
         self.assertEqual((float(item[-2]), float(item[-1])), (-3.0, 0.0), "Wertgewicht HINTER der Endmarge")
 
     def test_build_loop_and_cache_wiring(self):
-        text = CORPUS_DATASET.read_text(encoding="utf-8")
-        init = text[text.index("def __init__(self, data_dir="):]
+        text = CORPUS_BUILD.read_text(encoding="utf-8")
+        io_text = CORPUS_CACHE_IO.read_text(encoding="utf-8")
+        init = CORPUS_DATASET.read_text(encoding="utf-8")
+        init = init[init.index("def __init__(self, data_dir="):]
         self.assertIn("from file_cache_key import _mask_dice_phase_value_key", init)
         append = "value_weights_l.append(dice_phase_value_weight(step))"
         self.assertLess(text.index("values_l.append([val])"), text.index(append))
         self.assertLess(text.index(append), text.index("polw_l.append(np.float32(pol_w))"))
-        self.assertIn("hf.create_dataset('value_weights'", text)
-        self.assertIn("self.value_weights = torch.from_numpy(hf['value_weights'][:])", text)
+        # HDF5: Feld steht in der Schreib-Tabelle, der Lese-Block liegt in `corpus_cache_io.py`.
+        self.assertIn('("value_weights",)', io_text)
+        self.assertIn("ds.value_weights = torch.from_numpy(hf['value_weights'][:])", io_text)
         self.assertIn('material += "|maskdicephasevalue_v1"', FILE_CACHE_KEY.read_text(encoding="utf-8"))
 
     def test_train_folds_the_weight_into_the_value_path_after_the_policy_weight(self):
