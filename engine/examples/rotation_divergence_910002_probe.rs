@@ -184,11 +184,6 @@ fn main() {
         tau_argmax_from_move: 0,
         deviate_prob: 0.0,
         deviate_candidates: 6,
-        // Klasse S: Bestand (kein Seiten-Blend).
-        aggr_w: None,
-        aggr_lambda: None,
-        aggr_player: None,
-        aggr_eps: None,
         // Klasse W: Bestand (kein Zufallsknoten).
         dome_dice_side: None,
         dome_dice_last_round: None,

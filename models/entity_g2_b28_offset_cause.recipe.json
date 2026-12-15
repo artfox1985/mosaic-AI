@@ -31,7 +31,6 @@
       "excursion_reshuffle": true,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false
@@ -50,7 +49,6 @@
       "deterministic": true,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -66,7 +64,6 @@
       "tau_tiebreak_q": 2,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -82,7 +79,6 @@
       "return_order_random_p": 0.81,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -98,7 +94,6 @@
       "start_slot_random_p": 0.15,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -114,7 +109,6 @@
       "tie_mirror_p": 0.5,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -129,7 +123,6 @@
       "no_root_noise": true,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false
@@ -148,7 +141,6 @@
       "value_only": true,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false

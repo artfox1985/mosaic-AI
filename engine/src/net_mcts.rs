@@ -1627,10 +1627,8 @@ pub struct SearchConfig {
     /// Spec-Leser das Feld ab (dieser Blattpfad ist nicht skaliert).
     ///
     /// Wirkstelle genauer (`node_from_net_outputs`): skaliert wird der Wert
-    /// NACH [`blended_leaf_win_prob`] (Zweig `LeafBlend::ProcessWide`) bzw.
-    /// NACH dem Stoerer-Blend `aggressor_blend` (Zweig `LeafBlend::Aggressor`,
-    /// dort auch der unvermischte Zweitwert), mit `points_utility_w` ungleich
-    /// 0 oder einer Stoerer-Seite also EINSCHLIESSLICH des Punkteanteils. Die
+    /// NACH [`blended_leaf_win_prob`], mit `points_utility_w` ungleich 0 also
+    /// EINSCHLIESSLICH des Punkteanteils. Die
     /// Zustands-Korrekturen der Kette `shape_leaf` laufen danach und bleiben
     /// unskaliert (u.a. `score_utility_c`, Floor-Shaping, das Huellen-Potential
     /// `envelope_search_c`, `round_est_c`, `special_unlock_w`); bei s < 1
@@ -1723,42 +1721,6 @@ pub struct SearchConfig {
     /// Env-Default ueber `self_play::deviate_candidates`.
     pub deviate_candidates: u32,
 
-    // -- Klasse S des asymmetrischen Self-Plays (Stoerer) -----------------
-    //
-    // `PREREG_asymmetric_selfplay.md` par.3/par.3a (FS1-FS4), Bauplan
-    // `evaluations/asymmetric_selfplay_build_plan.md` 6.2. Alle drei Felder
-    // `None` = Bestand: der Blattwert mischt wie bisher mit den
-    // PROZESSWEITEN Werten `points_utility_w()`/`aggr_lambda()` fuer den am
-    // Blatt Ziehenden, Zeile fuer Zeile. Gesetzt werden sie NUR von der
-    // Self-Play-Erzeugung fuer die Suche der Stoerer-Seite
-    // (`self_play::play_net_self_play_game_with_dice`); kein Spec-Feld, kein
-    // eigener Env-Knopf (die Erzeugungsknoepfe heissen `MOSAIC_AGGR_SIDE*`).
-    /// Mischgewicht `w` des Stoerers. Wirkt nur zusammen mit
-    /// [`Self::aggr_player`]; `None` heisst dort `0` (kein Blend).
-    pub aggr_w: Option<f64>,
-    /// Gegnerpunkte-Abzug `lambda` des Stoerers (wirkt nur bei `w > 0`,
-    /// FS2). `None` heisst bei gesetztem [`Self::aggr_player`] `0`.
-    pub aggr_lambda: Option<f64>,
-    /// Spielerindex des Stoerers. `Some(s)` schaltet den Seiten-Blend ein
-    /// (FS1): NUR der Blattwert aus Sicht von `s` wird gemischt,
-    /// `(1-w)*wr_s + w*clamp(pts_s - lambda*opp_s, -1, 1)` (auf [0,1]
-    /// skaliert, [`opp_aware_points_utility`]), der des Gegners bleibt der
-    /// reine Siegwert; der prozessweite Blend ist dann fuer DIESE Suche aus.
-    /// Ein fester Index statt "Wurzelspieler der Suche", weil die
-    /// Mondstapel-Nachsuche ihre Wurzel beim Gegner hat
-    /// ([`moon_order_post_search`]) und trotzdem fuer den Stoerer sucht.
-    pub aggr_player: Option<usize>,
-    /// Klasse S, Konstruktion B (`PREREG_asymmetric_selfplay.md` par.5c):
-    /// Budget `eps` an eigenem Siegwert, das der Stoerer fuers Stoeren opfern
-    /// darf. `Some(eps)` ZUSAMMEN mit [`Self::aggr_player`] = Modus B
-    /// ("lexikografischer Stoerer an der Wurzel"): am Blatt wird NICHT gemischt
-    /// (die Erzeugung setzt `aggr_w = Some(0.0)`), zusaetzlich fuehrt jeder
-    /// Knoten den Gegnerpunkte-Akkumulator (`Node::aggr_opp_pts_*`), und die
-    /// Zugwahl waehlt unter den Halving-Ueberlebenden mit `Q_own >= Q_best - eps`
-    /// den Zug mit den wenigsten prognostizierten Gegnerpunkten
-    /// ([`RootOwnStats::disruptor_pick`]). `None` = Bestand. Gesetzt NUR von
-    /// der Self-Play-Erzeugung (`self_play::aggr_search_config`).
-    pub aggr_eps: Option<f64>,
     /// Klasse W, Zufallsknoten im Baum (`PREREG_asymmetric_selfplay.md`
     /// par.3b): Spielerindex der Wuerfel-Seite dieser Partie. `Some(d)`: an
     /// JEDEM Knoten (auch der Wurzel), an dem `d` zieht und
@@ -1781,18 +1743,6 @@ pub struct SearchConfig {
     pub dome_dice_last_round: Option<u32>,
 }
 
-/// Wie der Blattwert einer Suche gemischt wird (Klasse S, FS1). Aus der
-/// `SearchConfig` abgeleitet, damit `node_from_net_outputs` und der
-/// Sammel-Faden-Waechter dieselbe Entscheidung lesen.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum LeafBlend {
-    /// Bestand: prozessweites `w`/`lambda` fuer den am Blatt Ziehenden.
-    ProcessWide,
-    /// Seiten-Blend: nur die Perspektive `player` wird mit `w`/`lambda`
-    /// gemischt, die andere bleibt unvermischt.
-    Aggressor { player: usize, w: f64, lambda: f64 },
-}
-
 impl SearchConfig {
     /// Laeuft das Blatt mit Tiefe `ply` (siehe [`SearchConfig::two_pass_max_depth`]) mit
     /// EINEM Vorwaertspass? Bestand (`two_pass_max_depth` None): genau
@@ -1801,43 +1751,6 @@ impl SearchConfig {
         self.single_pass_other_val || self.two_pass_max_depth.is_some_and(|d| ply > d)
     }
 
-    /// Klasse S: welcher Blattwert-Blend gilt fuer diese Suche? `None` in
-    /// [`Self::aggr_player`] (Bestand) -> [`LeafBlend::ProcessWide`].
-    pub(crate) fn leaf_blend(&self) -> LeafBlend {
-        match self.aggr_player {
-            None => LeafBlend::ProcessWide,
-            Some(player) => LeafBlend::Aggressor {
-                player,
-                w: self.aggr_w.unwrap_or(0.0),
-                lambda: self.aggr_lambda.unwrap_or(0.0),
-            },
-        }
-    }
-
-    /// Das `w`, mit dem DIESE Suche am Blatt tatsaechlich mischt -- der Wert,
-    /// den der Sammel-Faden-Waechter ([`try_batched_pair_ex`], Review #11)
-    /// pruefen muss. Bestand: der prozessweite Wert.
-    pub(crate) fn effective_blend_w(&self) -> f64 {
-        match self.leaf_blend() {
-            LeafBlend::ProcessWide => points_utility_w(),
-            LeafBlend::Aggressor { w, .. } => w,
-        }
-    }
-
-    /// FS4 (`PREREG_asymmetric_selfplay.md` par.3a): Kopie OHNE den
-    /// Stoerer-Blend -- fuer die Startsetzung per Suche, die dieselbe
-    /// `SearchConfig` bekommt, aber unvermischt bleiben soll. Bei Bestand
-    /// (`aggr_player == None`) eine Identitaet.
-    pub(crate) fn without_aggr(&self) -> SearchConfig {
-        SearchConfig { aggr_w: None, aggr_lambda: None, aggr_player: None, aggr_eps: None, ..*self }
-    }
-
-    /// Klasse S, Modus B (par.5c): `Some((Stoerer, eps))` genau dann, wenn
-    /// [`Self::aggr_player`] UND [`Self::aggr_eps`] gesetzt sind; sonst `None`
-    /// (Bestand oder Blend-Modus), dann rechnet niemand Gegnerpunkte.
-    pub(crate) fn disruptor_eps(&self) -> Option<(usize, f64)> {
-        Some((self.aggr_player?, self.aggr_eps?))
-    }
     /// Liest den heutigen Env-Knopf `MOSAIC_IMPLICIT_MINIMAX_A` (dieselbe
     /// Parse-Regel wie der fruehere OnceLock-Getter: `read_f64_env`,
     /// Default `0.0`).
@@ -1941,13 +1854,6 @@ impl SearchConfig {
             tau_argmax_from_move: tau_argmax_from_move().unwrap_or(0) as u32,
             deviate_prob: crate::self_play::deviate_prob(),
             deviate_candidates: crate::self_play::deviate_candidates() as u32,
-            // Klasse S: kein Env-Default hier -- nur die Erzeugung setzt die
-            // Felder fuer die Stoerer-Seite (`self_play`), sonst Bestand.
-            aggr_w: None,
-            aggr_lambda: None,
-            aggr_player: None,
-            aggr_eps: None,
-
             // Klasse W (par.3b): ebenso nur von der Erzeugung gesetzt.
             dome_dice_side: None,
             dome_dice_last_round: None,
@@ -2859,13 +2765,8 @@ impl SearchConfig {
             tau_argmax_from_move,
             deviate_prob,
             deviate_candidates,
-            // Klasse S: bewusst KEIN Spec-Feld (Bauplan 4.8: Env-Knoepfe der
+            // Klasse W (par.3b, par.5d): kein Spec-Feld (Env-Knoepfe der
             // Erzeugung, damit der Rezept-Waechter aussagekraeftig bleibt).
-            aggr_w: None,
-            aggr_lambda: None,
-            aggr_player: None,
-            aggr_eps: None,
-            // Klasse W (par.3b, par.5d): ebenso kein Spec-Feld.
             dome_dice_side: None,
             dome_dice_last_round: None,
         })
@@ -3903,15 +3804,14 @@ struct Node {
     /// entscheidet per `alpha`, ob dieser Wert das Ergebnis ueberhaupt
     /// beeinflusst.
     im_value: [f64; 2],
-    /// Klasse S (Bauplan 6.2 Punkt 4): Blattwert JE SPIELER ohne den
-    /// Stoerer-Blend (sonst dieselbe Kette wie `leaf_value`). Bei
-    /// [`LeafBlend::ProcessWide`] (Bestand) per Konstruktion `== leaf_value`.
+    /// Blattwert JE SPIELER fuer den zweiten Akkumulator; per Konstruktion
+    /// `== leaf_value` (der Seiten-Blend, der beide trennte, ist entfernt).
     own_leaf_value: [f64; 2],
     /// Zweiter Akkumulator neben `value`: Summe von
     /// `own_leaf_value[player_who_acted]` ueber alle Besuche, im selben
     /// Backprop mitgefuehrt (kein Netzaufruf). `Q_own = own_value_sum/visits`
     /// ist der Wert des Zugs nach dem EIGENEN Siegwert, Grundlage von
-    /// `own_q_gap` ([`root_own_stats`]). Reine Arithmetik, beeinflusst keine
+    /// [`root_own_stats`] (Stichentscheid Modus 2). Reine Arithmetik, beeinflusst keine
     /// Zugwahl und kein Policy-Ziel.
     own_value_sum: f64,
     /// Zweiter Wurzelwert (`PREREG_entity_g2_window.md` par.7,
@@ -3941,25 +3841,11 @@ struct Node {
     /// `margin_m2_sum / margin_n` die Record-Felder `root_margin_mean` und
     /// `root_margin_sq_mean`; bei 0 fehlen sie.
     margin_n: u32,
-    /// Klasse S, Modus B (`PREREG_asymmetric_selfplay.md` par.5c): prognostizierte
-    /// END-Punkte des GEGNERS des Stoerers an diesem Knoten, in PUNKTEN, aus
-    /// Sicht des Stoerers ([`disruptor_opp_points`]). `None` ausserhalb von
-    /// Modus B und ueberall, wo es keinen Wert gibt (fehlender Kopf, Wurzel der
-    /// Startsetzungs-Suche, Testknoten) -- bewusst KEIN Nullwert, der das Mittel
-    /// verfaelschen wuerde.
-    aggr_opp_pts_leaf: Option<f64>,
-    /// Summe von `aggr_opp_pts_leaf` der Blaetter aller Besuche durch diesen
-    /// Knoten, deren Blatt einen Wert hatte (Perspektive fest der Stoerer, NICHT
-    /// `player_who_acted`). Mittel = `aggr_opp_pts_sum / aggr_opp_pts_n`.
-    aggr_opp_pts_sum: f64,
-    /// Zahl der belegten Besuche in `aggr_opp_pts_sum` (Besuche mit
-    /// `aggr_opp_pts_leaf == None` zaehlen nicht mit).
-    aggr_opp_pts_n: u32,
     /// FS3 (`PREREG_asymmetric_selfplay.md` par.3a): NUR an der Wurzel
     /// gesetzt -- die kleinste Besuchszahl unter den Kandidaten der LETZTEN
     /// Sequential-Halving-Stufe (die Ueberlebenden, `current` am Ende von
     /// [`build_gumbel_tree_inner_for`]); bei einem einzigen Kandidaten dessen
-    /// Besuche. Regel [`AGGR_OWN_Q_GAP_N_MIN_RULE`]. 0 an allen anderen
+    /// Besuche. Besuchsschwelle `n_min` von [`RootOwnStats`]. 0 an allen anderen
     /// Knoten und im PUCT-Legacy-Pfad (dann zaehlt jedes besuchte Kind).
     halving_min_visits: u32,
     /// Klasse W, par.3b: Rolle im Zufallsknoten-Modell ([`DiceNodeKind`]).
@@ -4029,14 +3915,6 @@ enum StackTop {
     Wild,
     Empty,
 }
-
-/// FS3: Name der N_min-Regel fuer `own_q_gap`, im Lauf-Manifest gemeldet
-/// (`lib.rs::engine_config_json`, Feld `aggr_own_q_gap_n_min_rule`).
-/// Bedeutung: N_min = kleinste Besuchszahl unter den Ueberlebenden der
-/// letzten Halving-Stufe (= die Finalisten, unter denen die Gumbel-Zugwahl
-/// faellt); `own_q_gap` vergleicht nur Wurzelkinder mit mindestens N_min
-/// Besuchen.
-pub const AGGR_OWN_Q_GAP_N_MIN_RULE: &str = "halving_survivors_min_visits";
 
 impl crate::search_common::SearchNode for Node {
     fn parent(&self) -> Option<usize> { self.parent }
@@ -4411,69 +4289,6 @@ fn blended_leaf_win_prob_with(
     let opp_raw = opp_points.first().copied().unwrap_or(0.0) as f64;
     let u_pts = opp_aware_points_utility(pts_raw, opp_raw, lambda_aggr);
     (1.0 - w) * wr + w * u_pts
-}
-
-/// Klasse S (FS1, Bauplan 6.2 Punkt 3): Blattwert AUS SICHT DES STOERERS.
-/// `wr_s` ist sein unvermischter (kalibrierter) Siegwert, `pts_s`/`opp_s`
-/// sind die Punkte-Koepfe in SEINER Ego-Sicht (tanh-Skala). Dieselben drei
-/// Stufen wie [`blended_leaf_win_prob_with`]: `w == 0` -> `wr_s`; fehlt einer
-/// der Koepfe -> `wr_s` (einmalige Warnung); sonst
-/// `(1-w)*wr_s + w*opp_aware_points_utility(pts_s, opp_s, lambda)`. Reine
-/// Funktion, ohne Env und Netz -- direkt testbar.
-pub(crate) fn aggressor_blend(wr_s: f64, pts_s: Option<f64>, opp_s: Option<f64>, w: f64, lambda: f64) -> f64 {
-    if w == 0.0 {
-        return wr_s;
-    }
-    match (pts_s, opp_s) {
-        (Some(p), Some(o)) => (1.0 - w) * wr_s + w * opp_aware_points_utility(p, o, lambda),
-        _ => {
-            warn_missing_opp_head_once();
-            wr_s
-        }
-    }
-}
-
-static WARNED_NO_OPP_HEAD_DISRUPTOR: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-
-/// Einmalige Warnung (Muster [`warn_missing_opp_head_once`]) fuer Modus B der
-/// Klasse S: das Netz liefert keinen Gegnerpunkte-Kopf aus Sicht des
-/// Stoerers. Die Knoten tragen dann keinen Wert, `disruptor_pick` liefert
-/// `None`, und die Zugwahl faellt auf den Bestand zurueck.
-fn warn_missing_opp_head_disruptor_once() {
-    WARNED_NO_OPP_HEAD_DISRUPTOR.get_or_init(|| {
-        eprintln!(
-            "⚠️  MOSAIC_AGGR_SIDE_EPS gesetzt (Klasse S, Modus B), aber das Netz liefert keinen \
-             Gegnerpunkte-Kopf -- keine Gegnerpunkte im Baum, die Stoerer-Zugwahl faellt auf den \
-             Bestand zurueck (PREREG_asymmetric_selfplay.md par.5c)."
-        );
-    });
-}
-
-/// Klasse S, Modus B (par.5c): ein Punkte-Kopfwert (tanh-Skala, Ziel
-/// `tanh(total/50)`, engine/py/corpus_dataset.py:1546) zurueck in PUNKTE,
-/// `50 * atanh(clamp(x, -0,995, 0,995))` -- dieselbe Ruecktransformation und
-/// Klammerung wie [`score_margin_points`].
-pub(crate) fn head_to_points(x: f64) -> f64 {
-    SCORE_UTILITY_MARGIN_SCALE * x.clamp(-SCORE_UTILITY_M_MAX, SCORE_UTILITY_M_MAX).atanh()
-}
-
-/// Klasse S, Modus B (par.5c): Gegnerpunkte des Stoerers `disruptor` an einem
-/// Knoten mit Zustand `state`. Ist die Partie zu Ende (`Phase::End`/`Final`),
-/// der tatsaechliche Endstand des Gegners (`score_unclamped`, dieselbe Groesse
-/// wie das Trainingsziel, corpus_dataset.py:1514); sonst der Kopfwert
-/// `opp_head` (Gegner des Stoerers, tanh-Skala) in Punkten. Fehlt der Kopf:
-/// einmalige Warnung und `None`. Reine Funktion bis auf die Warnung.
-pub(crate) fn disruptor_opp_points(state: &GameState, disruptor: usize, opp_head: Option<f32>) -> Option<f64> {
-    if matches!(state.phase, Phase::End | Phase::Final) {
-        return Some(f64::from(state.players[1 - disruptor].score_unclamped));
-    }
-    match opp_head {
-        Some(x) => Some(head_to_points(f64::from(x))),
-        None => {
-            warn_missing_opp_head_disruptor_once();
-            None
-        }
-    }
 }
 
 // ── K1: saettigende, re-zentrierte Margen-Utility im Blattwert ─────────────
@@ -4915,7 +4730,6 @@ fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     node.opp_points_forecast = best.opp_points_forecast;
     node.raw_value = best.raw_value;
     node.other_raw_value = best.other_raw_value;
-    node.aggr_opp_pts_leaf = best.aggr_opp_pts_leaf;
 }
 
 // DIAGNOSE-ZAEHLER der Variante B (par.5 Schritt 1: "wie oft ein pseudo-
@@ -5055,13 +4869,8 @@ fn try_batched_single_eval(
 /// [`split_batched_pair`] alle sechs Spalten durch. Bei Knopf aus (Default)
 /// wird diese Stelle nie erreicht (`lookup` liefert `None`): byte-identisch.
 ///
-/// Zweite Haelfte von Review #11 (2026-10-03, Klasse S): der Waechter prueft
-/// das `w` der SUCHENDEN SEITE (`blend_w`, aus
-/// [`SearchConfig::effective_blend_w`]), nicht mehr allein das prozessweite.
-/// Seit dem Seiten-Blend kann eine Suche mischen, obwohl der Prozesswert 0 ist
-/// (Stoerer-Seite), und eine andere Suche im selben Prozess ungemischt bleiben.
-/// Bestand (`aggr_player == None`): `blend_w == points_utility_w()`, derselbe
-/// Waechter wie vorher. Die SearchConfig-freien Aufrufer
+/// Zweite Haelfte von Review #11: der Waechter prueft `blend_w`, den Wert, mit
+/// dem die Suche am Blatt mischt (`points_utility_w()`). Die SearchConfig-freien Aufrufer
 /// ([`net_leaf_eval_with`]) mischen immer prozessweit und reichen genau
 /// diesen Wert.
 #[allow(clippy::type_complexity)]
@@ -5446,7 +5255,7 @@ fn make_node_at<R: Rng + ?Sized>(
             let (
                 (logits, value, moon, points, opp_points, ownership),
                 (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
-            ) = match try_batched_pair_ex(net, &feats, &other_feats, search_config.effective_blend_w()) {
+            ) = match try_batched_pair_ex(net, &feats, &other_feats, points_utility_w()) {
                 Some(pair) => pair,
                 None => crate::profiling::timed_net_eval(2, || {
                     net.eval_pair_ex(&feats, &other_feats).unwrap_or_else(|_| {
@@ -5608,14 +5417,6 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
     // `state.current_player` ab, siehe features.rs/state_to_tensor) — für
     // den jeweils ANDEREN Spieler braucht es deshalb einen zweiten
     // Forward-Pass mit geflipptem `current_player`, nicht einfach `1-wert`.
-    // Klasse S (FS1, Bauplan 6.2 Punkt 3/4): `ProcessWide` ist der Bestand,
-    // Zeile fuer Zeile; nur `Aggressor` rechnet zusaetzlich den unvermischten
-    // Zweitwert `own_leaf_value` fuer den zweiten Akkumulator.
-    let leaf_blend = search_config.leaf_blend();
-    // Klasse S, Modus B (par.5c): Gegnerpunkte-Kopf aus Sicht des Stoerers,
-    // im `Aggressor`-Zweig unten belegt (dieselbe Quellenwahl wie `opp_s` des
-    // Blends). Ausserhalb von Modus B wird er nie gelesen.
-    let mut disruptor_opp_head: Option<f32> = None;
     // Blatt-Stichprobe ([`Node::other_raw_value`]): roher Wert des geflippten
     // Passes, dieselbe Quellenwahl wie `other_p` unten (geflippter Pass nur bei
     // `single_pass_other_val = false`). Vor dem `match`, weil der
@@ -5646,8 +5447,8 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                 },
                 state.current_player,
             );
-            let (today_value, own_today_value): ([f64; 2], Option<[f64; 2]>) = match leaf_blend {
-                LeafBlend::ProcessWide => {
+            let (today_value, own_today_value): ([f64; 2], Option<[f64; 2]>) = {
+                {
                     let mover_val = blended_leaf_win_prob(&value, &points, &opp_points);
                     // E1: `other_pass` ist genau dann `None`, wenn der Aufrufer mit
                     // demselben `search_config` den geflippten Pass ausgelassen hat
@@ -5682,61 +5483,10 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
                         if state.current_player == 0 { [mover_val, other_val] } else { [other_val, mover_val] };
                     (today_value, None)
                 }
-                LeafBlend::Aggressor { player, w, lambda } => {
-                    // Beide Perspektiven zuerst UNVERMISCHT (w = 0, Kalibrierung wie
-                    // im Bestand) -- das ist der reine Siegwert, den die G-Seite und
-                    // der zweite Akkumulator sehen.
-                    let (cal_a, cal_b) = (value_cal_a(), value_cal_b());
-                    let mover_own = blended_leaf_win_prob_with(&value, &points, &opp_points, 0.0, 0.0, cal_a, cal_b);
-                    let has_other_pass = other_pass.is_some();
-                    let (other_own, other_heads) = match other_pass {
-                        None => (1.0 - mover_own, None),
-                        Some((o_value, o_points, o_opp_points)) => (
-                            blended_leaf_win_prob_with(&o_value, &o_points, &o_opp_points, 0.0, 0.0, cal_a, cal_b),
-                            Some((o_points.first().copied(), o_opp_points.first().copied())),
-                        ),
-                    };
-                    if has_other_pass {
-                        record_perspective_divergence(state.round_number, mover_own, other_own);
-                    }
-                    // par.12b Stufe 2, Arm S: wie im ProcessWide-Zweig (die Koepfe des
-                    // geflippten Passes bleiben unberuehrt).
-                    let (mover_own, other_own) = if search_config.two_pass_symmetric && has_other_pass {
-                        symmetric_pair(mover_own, other_own)
-                    } else {
-                        (mover_own, other_own)
-                    };
-                    let own = if state.current_player == 0 { [mover_own, other_own] } else { [other_own, mover_own] };
-                    // Die Koepfe AUS SICHT DES STOERERS: zieht er am Blatt selbst,
-                    // die des Mover-Passes; sonst die des geflippten Passes, und
-                    // ohne ihn (E1) die Ego-Koepfe des Ziehenden VERTAUSCHT
-                    // (Bauplan 6.2 Punkt 3; `VALUE_OPP_EPSILON = 0`, die
-                    // Rueckgewinnung in `opp_aware_points_utility` ist dann die
-                    // Identitaet).
-                    let (pts_s, opp_s) = if state.current_player == player {
-                        (points.first().copied(), opp_points.first().copied())
-                    } else if let Some(heads) = other_heads {
-                        heads
-                    } else {
-                        (opp_points.first().copied(), points.first().copied())
-                    };
-                    // Modus B: `opp_s` IST der Gegnerpunkte-Kopf aus Sicht des
-                    // Stoerers -- zieht er selbst, `opp_points` des Mover-Passes;
-                    // sonst `opp_points` des geflippten Passes (dessen Ego ist der
-                    // Stoerer); ohne geflippten Pass `points` des Ziehenden (der
-                    // dann der Gegner des Stoerers ist).
-                    disruptor_opp_head = opp_s;
-                    let mut blended = own;
-                    blended[player] =
-                        aggressor_blend(own[player], pts_s.map(f64::from), opp_s.map(f64::from), w, lambda);
-                    (blended, Some(own))
-                }
             };
 
-            // Klasse S: die Zustands-Korrekturen unten laufen fuer den
-            // gemischten Wert und (nur im Seiten-Blend) ein zweites Mal fuer den
-            // unvermischten. Als Closure, damit es EINE Kette bleibt; im Bestand
-            // genau ein Aufruf, dieselben Schritte in derselben Reihenfolge.
+            // Die Zustands-Korrekturen unten als Closure (EINE Kette, ein
+            // Aufruf).
             let shape_leaf = |mut today_value: [f64; 2]| -> [f64; 2] {
             // K1 (PREREG_saturating_score_utility.md par.14.3): re-zentrierte
             // Margen-Utility ADDITIV direkt hinter dem Rueckgabewert von
@@ -5933,7 +5683,7 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             // Bestandsschalter ist ohnehin eine Kompilierzeit-Konstante mit
             // Default `false`.
             //
-            // Klasse S: ersetzt einer der beiden Uebergangs-Zweige den Wert, gilt
+            // Ersetzt einer der beiden Uebergangs-Zweige den Wert, gilt
             // er fuer BEIDE Akkumulatoren (dort wird nicht gemischt -- die
             // Bewerter rufen `net_leaf_eval_with` mit dem prozessweiten Blend;
             // Variante B ist im v35-Rezept aus, `ROUND_TRANSITION_SAMPLING` eine
@@ -5981,14 +5731,6 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
             (v, v, v, None)
         }
     };
-    // Klasse S, Modus B (par.5c): Gegnerpunkte dieses Knotens. Ersetzt ein
-    // Rundenuebergangs-Zweig oben den Siegwert, bleiben die Koepfe die des
-    // Zustands VOR dem Uebergang (dieselben, die der Bestand ablegt). Ausserhalb
-    // von Modus B `None`: keine Rechnung, keine Warnung.
-    let aggr_opp_pts_leaf = search_config
-        .disruptor_eps()
-        .and_then(|(disruptor, _)| disruptor_opp_points(&state, disruptor, disruptor_opp_head));
-
     Node {
         parent,
         children: Vec::new(),
@@ -6018,7 +5760,7 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
         // `leaf_value`, spaeter per Backprop von `update_im_value_backup`
         // ueberschrieben, sobald es besuchte Kinder gibt.
         im_value: leaf_value,
-        // Klasse S: im Bestand `== leaf_value` (siehe oben).
+        // `== leaf_value` (siehe oben).
         own_leaf_value,
         own_value_sum: 0.0,
         win_p_leaf,
@@ -6027,9 +5769,6 @@ fn node_from_net_outputs<R: Rng + ?Sized>(
         margin_m1_sum: 0.0,
         margin_m2_sum: 0.0,
         margin_n: 0,
-        aggr_opp_pts_leaf,
-        aggr_opp_pts_sum: 0.0,
-        aggr_opp_pts_n: 0,
         halving_min_visits: 0,
         dice: DiceNodeKind::Decision,
         dice_members,
@@ -6510,14 +6249,9 @@ fn update_im_value_backup(nodes: &mut [Node], nid: usize) {
 /// gesetzt.
 fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
     let value = nodes[leaf_nid].leaf_value;
-    // Klasse S (Bauplan 6.2 Punkt 4): zweiter Akkumulator mit dem
-    // unvermischten Wert, gleiche Perspektive wie `value`. Im Bestand
-    // `own_leaf_value == leaf_value`, also `own_value_sum == value`.
+    // Zweiter Akkumulator (Stichentscheid Modus 2), gleiche Perspektive wie
+    // `value`. `own_leaf_value == leaf_value`, also `own_value_sum == value`.
     let own = nodes[leaf_nid].own_leaf_value;
-    // Klasse S, Modus B (par.5c): Gegnerpunkte des Blatts, Perspektive fest der
-    // Stoerer (kein Index nach `player_who_acted`). Ausserhalb von Modus B
-    // `None`: kein Knoten wird beruehrt.
-    let opp_pts = nodes[leaf_nid].aggr_opp_pts_leaf;
     // Zweiter Wurzelwert: P(Sieg) des Blatts, gleiche Perspektive wie `value`.
     let win_p = nodes[leaf_nid].win_p_leaf;
     // Form-Feld (par.5d): Margin-Momente des Blatts, `None` = kein Beitrag.
@@ -6529,10 +6263,6 @@ fn backprop_path(nodes: &mut [Node], leaf_nid: usize) {
         nodes[i].own_value_sum += own[nodes[i].player_who_acted];
         nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
         add_margin_contribution(&mut nodes[i], margin);
-        if let Some(x) = opp_pts {
-            nodes[i].aggr_opp_pts_sum += x;
-            nodes[i].aggr_opp_pts_n += 1;
-        }
         update_im_value_backup(nodes, i);
         // K6: Wert des Stapel-Zufallsknotens = Summe p*Q ueber die besuchten
         // Ausgaenge (normiert), nicht der Besuchsmittelwert. Ohne Feld nie
@@ -7828,13 +7558,6 @@ fn push_dice_chance_node(nodes: &mut Vec<Node>, nid: usize, act: Action, prior: 
         margin_m1_sum: 0.0,
         margin_m2_sum: 0.0,
         margin_n: 0,
-        // Klasse S, Modus B: wie `own_leaf_value` die Gegnerpunkte des
-        // Elternknotens (gleicher Zustand, gleiche Koepfe); nie Backprop-Quelle
-        // (siehe Funktionskommentar), der Akkumulator fuellt sich ueber die
-        // Ausgaenge darunter.
-        aggr_opp_pts_leaf: p.aggr_opp_pts_leaf,
-        aggr_opp_pts_sum: 0.0,
-        aggr_opp_pts_n: 0,
         halving_min_visits: 0,
         dice: DiceNodeKind::Chance,
         dice_members: None,
@@ -8907,8 +8630,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
         }
     }
 
-    // FS3 (`PREREG_asymmetric_selfplay.md` par.3a, Regel
-    // `AGGR_OWN_Q_GAP_N_MIN_RULE`): `current` sind jetzt die Ueberlebenden der
+    // FS3 (`PREREG_asymmetric_selfplay.md` par.3a): `current` sind jetzt die Ueberlebenden der
     // LETZTEN Halving-Stufe (bei einem einzigen Kandidaten dieser eine). N_min
     // = ihre kleinste Besuchszahl (der Rest-Verteiler oben kann um 1
     // streuen). Reines Auslesen, kein Effekt auf Suche oder Zugwahl.
@@ -9220,10 +8942,8 @@ fn build_net_tree_for<R: Rng + ?Sized>(
 
         // Eval: Blattwert wurde schon bei Knoten-Erzeugung berechnet (make_node).
         let value = nodes[nid].leaf_value;
-        // Klasse S: Zweitakkumulator wie in `backprop_path`.
+        // Zweitakkumulator wie in `backprop_path`.
         let own = nodes[nid].own_leaf_value;
-        // Klasse S, Modus B: Gegnerpunkte wie in `backprop_path`.
-        let opp_pts = nodes[nid].aggr_opp_pts_leaf;
         let win_p = nodes[nid].win_p_leaf;
         let margin = nodes[nid].margin_leaf;
         logln!(
@@ -9242,10 +8962,6 @@ fn build_net_tree_for<R: Rng + ?Sized>(
             nodes[i].own_value_sum += own[nodes[i].player_who_acted];
             nodes[i].win_p_sum += win_p[nodes[i].player_who_acted];
             add_margin_contribution(&mut nodes[i], margin);
-            if let Some(x) = opp_pts {
-                nodes[i].aggr_opp_pts_sum += x;
-                nodes[i].aggr_opp_pts_n += 1;
-            }
             if log.is_some() {
                 bp.push_str(&format!(" #{i}+={delta:.3}({})", names[nodes[i].player_who_acted]));
             }
@@ -10667,7 +10383,7 @@ pub fn net_root_child_stats_policy_and_prior<R: Rng + ?Sized>(
     rng: &mut R,
     search_config: &SearchConfig,
 ) -> (Vec<(Action, u32, f64)>, Vec<(Action, f64)>, Option<f64>, Vec<(Action, f64)>, Vec<(Action, f64)>) {
-    // Duenner Wrapper (Klasse S): derselbe Rumpf, derselbe RNG-Verbrauch; der
+    // Duenner Wrapper: derselbe Rumpf, derselbe RNG-Verbrauch; der
     // sechste Wert (Eigenwert-Statistik der Wurzel) wird verworfen. Die
     // oeffentliche Signatur bleibt damit fuer engine/examples und benches gleich.
     let (stats, policy, root_q, root_child_q, root_prior, _own) = net_root_child_stats_policy_prior_and_own(
@@ -10676,93 +10392,16 @@ pub fn net_root_child_stats_policy_and_prior<R: Rng + ?Sized>(
     (stats, policy, root_q, root_child_q, root_prior)
 }
 
-/// Eigenwert-Statistik der Wurzel fuer `own_q_gap` (Klasse S, FS3, Bauplan
-/// 6.2 Punkt 4). `children`: `(Aktion, Besuche, Q_own)` je Wurzelkind in der
-/// Reihenfolge von `root_child_stats_from_nodes`, `Q_own = own_value_sum /
-/// visits` (unvermischter Siegwert aus Sicht des Wurzelspielers, 0 bei
-/// unbesuchten). Viertes Element (Klasse S, Modus B, par.5c): mittlere
-/// prognostizierte Gegnerpunkte des Teilbaums, `aggr_opp_pts_sum /
-/// aggr_opp_pts_n` (Punkte, Gegner des Stoerers); `None` ausserhalb von Modus B
-/// und ohne belegten Besuch. `n_min`: Regel [`AGGR_OWN_Q_GAP_N_MIN_RULE`].
+/// Eigenwert-Statistik der Wurzel fuer den Stichentscheid Modus 2
+/// (`self_play::survivor_best_q_index`). `children`: `(Aktion, Besuche, Q_own)`
+/// je Wurzelkind in der Reihenfolge von `root_child_stats_from_nodes`,
+/// `Q_own = own_value_sum / visits` (Siegwert aus Sicht des Wurzelspielers, 0
+/// bei unbesuchten). `n_min`: kleinste Besuchszahl unter den Halving-
+/// Ueberlebenden (`Node::halving_min_visits`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RootOwnStats {
-    pub(crate) children: Vec<(Action, u32, f64, Option<f64>)>,
+    pub(crate) children: Vec<(Action, u32, f64)>,
     pub(crate) n_min: u32,
-}
-
-/// Ergebnis der lexikografischen Stoerer-Wahl an der Wurzel (Klasse S,
-/// Modus B, `PREREG_asymmetric_selfplay.md` par.5c, Reparatur par.5c2).
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct DisruptorPick {
-    /// Der gewaehlte Zug: unter den Kandidaten der mit den wenigsten
-    /// prognostizierten Gegnerpunkten.
-    pub(crate) action: Action,
-    /// Der Zug, den die Bestands-Zugwahl gespielt haette (Bezugszug).
-    pub(crate) base_action: Action,
-    /// Gegnerpunkte(Bezugszug) minus Gegnerpunkte(gewaehlt), in Punkten, `>= 0`.
-    pub(crate) opp_drop_pts: f64,
-    /// `action != base_action`.
-    pub(crate) switched: bool,
-}
-
-impl RootOwnStats {
-    /// `own_q_gap = max_c Q_own(c) - Q_own(chosen)`, das Maximum NUR ueber
-    /// Wurzelkinder mit mindestens `n_min` (und mindestens einem) Besuch
-    /// (FS3). `None`, wenn `chosen` kein besuchtes Wurzelkind ist (dann gibt es
-    /// keinen Eigenwert) oder kein Kind die Schwelle erreicht. Ist `chosen`
-    /// selbst unter der Schwelle, kann der Wert negativ werden -- er wird NICHT
-    /// geklemmt, damit die Verteilung in S4 ehrlich bleibt.
-    pub(crate) fn own_q_gap(&self, chosen: &Action) -> Option<f64> {
-        let q_chosen = self.children.iter().find(|(a, v, _, _)| a == chosen && *v > 0)?.2;
-        let best = self
-            .children
-            .iter()
-            .filter(|(_, v, _, _)| *v > 0 && *v >= self.n_min)
-            .map(|(_, _, q, _)| *q)
-            .fold(f64::NEG_INFINITY, f64::max);
-        best.is_finite().then(|| best - q_chosen)
-    }
-
-    /// Klasse S, Modus B (par.5c, repariert par.5c2): lexikografische Wahl des
-    /// Stoerers RELATIV ZUM BEZUGSZUG `base` -- dem Zug, den die Bestands-Zugwahl
-    /// gespielt haette. Ueberlebende = Wurzelkinder mit `visits > 0` und `visits
-    /// >= n_min` (dieselbe Menge wie bei [`Self::own_q_gap`]). Kandidaten =
-    /// Ueberlebende mit `Q_own(base) - eps <= Q_own <= Q_own(base)` UND belegtem
-    /// Gegnerpunkte-Mittel: der Stoerer weicht nur NACH UNTEN ab, nie zu einem
-    /// eigen-besseren Zug. Die erste Fassung mass gegen das maximale `Q_own` und
-    /// spielte dadurch Q-gierig statt stoerend (S4b, par.5c1). Gewaehlt wird das
-    /// kleinste Mittel (Gleichstand: der Bezugszug, dann hoeheres `Q_own`, dann mehr
-    /// Besuche, dann der fruehere). Bei `eps = 0` ist die Wahl der Bezugszug, ausser
-    /// ein Ueberlebender mit exakt gleichem Q hat weniger Gegnerpunkte. `None`, wenn
-    /// `base` kein Ueberlebender ist oder kein Gegnerpunkte-Mittel hat; der Aufrufer
-    /// faellt dann auf die Bestands-Zugwahl zurueck.
-    pub(crate) fn disruptor_pick(&self, eps: f64, base: &Action) -> Option<DisruptorPick> {
-        type Child = (Action, u32, f64, Option<f64>);
-        let survivors: Vec<&Child> =
-            self.children.iter().filter(|(_, v, _, _)| *v > 0 && *v >= self.n_min).collect();
-        let base_child = survivors.iter().copied().find(|c| c.0 == *base)?;
-        let base_opp = base_child.3?;
-        let (lo, hi) = (base_child.2 - eps, base_child.2);
-        let chosen = survivors
-            .iter()
-            .copied()
-            .filter(|c| c.2 >= lo && c.2 <= hi && c.3.is_some())
-            .reduce(|b, c| {
-                let (bo, co) = (b.3.unwrap_or(f64::INFINITY), c.3.unwrap_or(f64::INFINITY));
-                let better = co < bo
-                    || (co == bo
-                        && b.0 != *base
-                        && (c.0 == *base || c.2 > b.2 || (c.2 == b.2 && c.1 > b.1)));
-                if better { c } else { b }
-            })?;
-        let chosen_opp = chosen.3?;
-        Some(DisruptorPick {
-            action: chosen.0.clone(),
-            base_action: base.clone(),
-            opp_drop_pts: base_opp - chosen_opp,
-            switched: chosen.0 != *base,
-        })
-    }
 }
 
 /// Liest [`RootOwnStats`] aus einem fertigen Baum (reines Auslesen).
@@ -10773,8 +10412,7 @@ fn root_own_stats(nodes: &[Node]) -> RootOwnStats {
         .filter_map(|&cid| {
             let n = &nodes[cid];
             let q = if n.visits > 0 { n.own_value_sum / n.visits as f64 } else { 0.0 };
-            let opp = (n.aggr_opp_pts_n > 0).then(|| n.aggr_opp_pts_sum / f64::from(n.aggr_opp_pts_n));
-            n.action.clone().map(|a| (a, n.visits, q, opp))
+            n.action.clone().map(|a| (a, n.visits, q))
         })
         .collect();
     RootOwnStats { children, n_min: nodes[0].halving_min_visits }
@@ -10782,8 +10420,7 @@ fn root_own_stats(nodes: &[Node]) -> RootOwnStats {
 
 /// Wie [`net_root_child_stats_policy_and_prior`], liefert ZUSAETZLICH als
 /// sechstes Element die Eigenwert-Statistik der Wurzel ([`RootOwnStats`]) --
-/// NUR bei gesetztem Seiten-Blend (`search_config.aggr_player`, Klasse S) oder
-/// bei `tau_tiebreak_q == `[`TAU_TIEBREAK_Q_SURVIVORS`] (par.5e1), und
+/// NUR bei `tau_tiebreak_q == `[`TAU_TIEBREAK_Q_SURVIVORS`] (par.5e1), und
 /// nur aus einer EINZELWELT-Suche (Bestand `NUM_DETERMINIZATIONS = 1`); im
 /// Runde-5-Loeser-Zweig und im Mehrwelten-Wald `None` (kein einzelner Baum,
 /// dessen Halving-Stufe die Schwelle definiert). Keine zusaetzliche Rechnung
@@ -11229,12 +10866,8 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
         let root_margin =
             root_margin_moments(nodes[0].margin_m1_sum, nodes[0].margin_m2_sum, u64::from(nodes[0].margin_n));
         // par.5e1: Modus 2 des tau-Stichentscheids braucht die Halving-
-        // Ueberlebenden auch OHNE Seiten-Blend. Reines Auslesen; die Aufrufer
-        // geben `own_q_gap` und die Stoerer-Wahl weiter nur bei gesetztem
-        // `aggr_player` heraus (`self_play::net_drafting_policy_with_own_gap`).
-        let own = (search_config.aggr_player.is_some()
-            || search_config.tau_tiebreak_q == TAU_TIEBREAK_Q_SURVIVORS)
-            .then(|| root_own_stats(&nodes));
+        // Ueberlebenden. Reines Auslesen.
+        let own = (search_config.tau_tiebreak_q == TAU_TIEBREAK_Q_SURVIVORS).then(|| root_own_stats(&nodes));
         return (
             (
                 root_child_stats_from_nodes(&nodes),
@@ -11276,7 +10909,7 @@ fn net_root_stats_with_win_p<R: Rng + ?Sized>(
             root_q,
             average_completed_q_raw(&forest),
             average_root_prior(&forest),
-            // Klasse S: im Wald kein `own_q_gap` (siehe Funktionskommentar).
+            // Im Wald keine Eigenwert-Statistik (siehe Funktionskommentar).
             None,
         ),
         root_win_p,
@@ -12215,12 +11848,6 @@ pub fn search_start_placement<R: Rng + ?Sized>(
     // Betrachter ist `pi`, nicht `current_player` (dieselbe Begruendung wie bei
     // `determinize_hidden_information_for` darueber). Bei Knopf 0 Identitaet
     // ohne RNG-Verbrauch.
-    // FS4 (`PREREG_asymmetric_selfplay.md` par.3a): die Startsetzung des
-    // Stoerers bleibt UNVERMISCHT, obwohl sie dieselbe `SearchConfig` bekommt
-    // -- die ausdrueckliche Ausnahme. Bestand: Identitaet (keine Felder
-    // gesetzt), kein RNG-Zug.
-    let start_config = search_config.without_aggr();
-    let search_config = &start_config;
     let leaf_config = with_round_transition_leaf_context(search_config, pi, rng);
     let search_config = &leaf_config;
     // par.4i-d ST: Besitzer = der setzende Spieler; bei Knopf aus Identitaet.
@@ -12278,7 +11905,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         raw_value: None,
         other_raw_value: None,
         im_value: [0.5, 0.5],
-        // Klasse S: Wurzel von Hand, dieselben Startwerte wie `leaf_value`.
+        // Wurzel von Hand, dieselben Startwerte wie `leaf_value`.
         own_leaf_value: [0.5, 0.5],
         own_value_sum: 0.0,
         win_p_leaf: [0.5, 0.5],
@@ -12288,12 +11915,6 @@ pub fn search_start_placement<R: Rng + ?Sized>(
         margin_m1_sum: 0.0,
         margin_m2_sum: 0.0,
         margin_n: 0,
-        // Klasse S, Modus B: kein Netzaufruf an dieser Wurzel, also kein Wert
-        // (`None` statt Null); die Startsetzungs-Suche laeuft ohnehin ohne
-        // Stoerer-Felder (FS4, `SearchConfig::without_aggr`).
-        aggr_opp_pts_leaf: None,
-        aggr_opp_pts_sum: 0.0,
-        aggr_opp_pts_n: 0,
         halving_min_visits: 0,
         dice: DiceNodeKind::Decision,
         dice_members: None,
@@ -12958,9 +12579,6 @@ mod tests {
             margin_m1_sum: 0.0,
             margin_m2_sum: 0.0,
             margin_n: 0,
-            aggr_opp_pts_leaf: None,
-            aggr_opp_pts_sum: 0.0,
-            aggr_opp_pts_n: 0,
             halving_min_visits: 0,
             dice: DiceNodeKind::Decision,
             dice_members: None,
@@ -13886,11 +13504,6 @@ mod tests {
             tau_argmax_from_move: 0,
             deviate_prob: 0.0,
             deviate_candidates: 6,
-            // Klasse S: Bestand (kein Seiten-Blend).
-            aggr_w: None,
-            aggr_lambda: None,
-            aggr_player: None,
-            aggr_eps: None,
             // Klasse W: Bestand (kein Zufallsknoten).
             dome_dice_side: None,
             dome_dice_last_round: None,
@@ -21043,8 +20656,7 @@ mod tests {
 
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Klasse S: Seiten-Blend, Zweitakkumulator, own_q_gap, Review #11
-    // (PREREG_asymmetric_selfplay.md par.3/par.3a, Bauplan 6.2, Tests 8.2)
+    // Sammel-Faden-Waechter (Review #11) und Startsetzungs-Priors
     // ═══════════════════════════════════════════════════════════════════════
 
     fn champion_net_for_aggr() -> Net {
@@ -21053,185 +20665,8 @@ mod tests {
             .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
     }
 
-    fn aggr_cfg(base: SearchConfig, player: usize, w: f64, lambda: f64) -> SearchConfig {
-        SearchConfig { aggr_w: Some(w), aggr_lambda: Some(lambda), aggr_player: Some(player), ..base }
-    }
-
-    /// Reine Formel: w = 0 -> wr; fehlender Kopf -> wr; sonst Blend wie
-    /// `blended_leaf_win_prob_with` mit den Koepfen des Stoerers.
-    #[test]
-    fn aggressor_blend_matches_hand_calculation() {
-        assert_eq!(aggressor_blend(0.6, Some(0.4), Some(0.2), 0.0, 2.0), 0.6);
-        assert_eq!(aggressor_blend(0.6, None, Some(0.2), 0.1, 2.0), 0.6);
-        assert_eq!(aggressor_blend(0.6, Some(0.4), None, 0.1, 2.0), 0.6);
-        // u = (clamp(0.4 - 1.0*0.2, -1, 1) + 1) / 2 = 0.6; 0.9*0.6 + 0.1*0.6 = 0.6.
-        let v = aggressor_blend(0.6, Some(0.4), Some(0.2), 0.1, 1.0);
-        assert!((v - 0.6).abs() < 1e-12, "{v}");
-        // u = (clamp(0.4 - 2*0.5) + 1)/2 = 0.2; 0.5*0.8 + 0.5*0.2 = 0.5.
-        let v = aggressor_blend(0.8, Some(0.4), Some(0.5), 0.5, 2.0);
-        assert!((v - 0.5).abs() < 1e-12, "{v}");
-        // Dieselbe Zahl wie der Bestandsblend, wenn der Stoerer am Blatt zieht.
-        let b = blended_leaf_win_prob_with(&[0.6], &[0.4], &[0.5], 0.5, 2.0, 0.0, 1.0);
-        let a = aggressor_blend(value_to_win_prob(&[0.6]), Some(f64::from(0.4f32)), Some(f64::from(0.5f32)), 0.5, 2.0);
-        assert!((a - b).abs() < 1e-12, "{a} gegen {b}");
-    }
-
-    /// Test 8.2 Nr. 1 (Teil Suche): alle drei Felder `None` ist der Bestand
-    /// (`LeafBlend::ProcessWide`, `effective_blend_w` = prozessweit,
-    /// `without_aggr` eine Identitaet), und ein Seiten-Blend mit w = 0 baut
-    /// zahlengleich denselben Baum wie der Bestand (gleiche Besuche, gleiche
-    /// Werte, gleiche Policy).
-    #[test]
-    fn aggr_none_is_byte_identical() {
-        // Liest den prozessweiten Blend (Bestandsseite): gegen die
-        // `set_aggression_params`-Tests serialisieren.
-        let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let off = search_config_off();
-        assert_eq!(off.leaf_blend(), LeafBlend::ProcessWide);
-        assert_eq!(off.effective_blend_w(), points_utility_w());
-        assert_eq!(off.without_aggr(), off);
-        assert_eq!(SearchConfig::from_env().leaf_blend(), LeafBlend::ProcessWide);
-        let net = champion_net_for_aggr();
-        let mut rng = StdRng::seed_from_u64(20261003);
-        let mut checked = 0usize;
-        for gi in 0..6u64 {
-            let Some(state) = random_drafting_state(gi, 10, &mut rng) else { continue };
-            for single_pass in [false, true] {
-                let base = SearchConfig { single_pass_other_val: single_pass, ..search_config_off() };
-                let zero = aggr_cfg(base, state.current_player, 0.0, 2.0);
-                let mut r1 = StdRng::seed_from_u64(7 + gi);
-                let a = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut r1, None, true, &base);
-                let mut r2 = StdRng::seed_from_u64(7 + gi);
-                let b = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut r2, None, true, &zero);
-                assert_eq!(a.len(), b.len(), "Spiel {gi}: Baumgroesse");
-                for (x, y) in a.iter().zip(b.iter()) {
-                    assert_eq!(x.visits, y.visits);
-                    assert_eq!(x.value.to_bits(), y.value.to_bits(), "Spiel {gi}: value");
-                    assert_eq!(x.leaf_value, y.leaf_value);
-                    assert_eq!(x.action, y.action);
-                }
-                assert_eq!(root_completed_q_policy(&a), root_completed_q_policy(&b));
-            }
-            checked += 1;
-        }
-        assert!(checked >= 3, "zu wenige Stichproben ({checked})");
-    }
-
-    /// Test 8.2 Nr. 2 (FS1): nur die Perspektive des Stoerers wird gemischt --
-    /// mit dem Stoerer am Blatt UND mit G am Blatt, mit und ohne geflippten
-    /// Pass. Die G-Komponente ist exakt der unvermischte Wert.
-    #[test]
-    fn aggr_blend_applies_to_aggressor_perspective_only() {
-        // Liest den prozessweiten Blend (Bestandsseite): gegen die
-        // `set_aggression_params`-Tests serialisieren.
-        let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let net = champion_net_for_aggr();
-        assert!(net.has_opp_head(), "Champion ohne opp_points-Kopf -- Testvoraussetzung");
-        let mut rng = StdRng::seed_from_u64(31337);
-        let (mut differs, mut checked) = (0usize, 0usize);
-        for gi in 0..8u64 {
-            let Some(state) = random_drafting_state(gi, 8, &mut rng) else { continue };
-            for single_pass in [false, true] {
-                let base = SearchConfig { single_pass_other_val: single_pass, ..search_config_off() };
-                for aggressor in [state.current_player, 1 - state.current_player] {
-                    let cfg = aggr_cfg(base, aggressor, 0.5, 2.0);
-                    let mut r = StdRng::seed_from_u64(gi);
-                    let node = make_node(&net, None, state.clone(), None, None, None, 0.0, 1 - state.current_player, &mut r, &cfg);
-                    let g = 1 - aggressor;
-                    assert_eq!(
-                        node.leaf_value[g].to_bits(),
-                        node.own_leaf_value[g].to_bits(),
-                        "Spiel {gi}: G-Perspektive muss unvermischt bleiben"
-                    );
-                    // Der unvermischte Wert ist der Bestandswert (w = 0 prozessweit).
-                    let mut r0 = StdRng::seed_from_u64(gi);
-                    let plain = make_node(&net, None, state.clone(), None, None, None, 0.0, 1 - state.current_player, &mut r0, &base);
-                    assert_eq!(node.own_leaf_value, plain.leaf_value, "Spiel {gi}: own == Bestand");
-                    if node.leaf_value[aggressor] != node.own_leaf_value[aggressor] {
-                        differs += 1;
-                    }
-                    checked += 1;
-                }
-            }
-        }
-        assert!(checked >= 12, "zu wenige Stichproben ({checked})");
-        assert!(differs * 2 >= checked, "der Blend muss die Stoerer-Perspektive meist verschieben: {differs}/{checked}");
-    }
-
-    /// Test 8.2 Nr. 3: ohne Seiten-Blend ist der Zweitakkumulator an JEDEM
-    /// Knoten bitgleich zu `value`; mit Blend weicht er an der Wurzel ab.
-    #[test]
-    fn own_accumulator_equals_value_when_blend_off() {
-        let net = champion_net_for_aggr();
-        let mut rng = StdRng::seed_from_u64(4242);
-        let mut found_diff = false;
-        let mut checked = 0usize;
-        for gi in 0..6u64 {
-            let Some(state) = random_drafting_state(gi, 6, &mut rng) else { continue };
-            let base = search_config_off();
-            let mut r = StdRng::seed_from_u64(gi);
-            let nodes = build_gumbel_tree_inner(&net, None, &state, 48, false, &mut r, None, true, &base);
-            for n in &nodes {
-                assert_eq!(n.own_value_sum.to_bits(), n.value.to_bits(), "Spiel {gi}: Bestand own != value");
-            }
-            assert!(nodes[0].halving_min_visits > 0, "Spiel {gi}: N_min an der Wurzel gesetzt");
-            let on = aggr_cfg(base, state.current_player, 0.5, 2.0);
-            let mut r = StdRng::seed_from_u64(gi);
-            let nodes = build_gumbel_tree_inner(&net, None, &state, 48, false, &mut r, None, true, &on);
-            if nodes[0].children.iter().any(|&c| nodes[c].own_value_sum != nodes[c].value) {
-                found_diff = true;
-            }
-            checked += 1;
-        }
-        assert!(checked >= 3);
-        assert!(found_diff, "mit Blend muss der Zweitakkumulator irgendwo vom gemischten Wert abweichen");
-    }
-
-    /// FS3: N_min ist die kleinste Besuchszahl der Ueberlebenden der letzten
-    /// Halving-Stufe; diese Kinder tragen die meisten Besuche, kein anderes
-    /// Kind liegt darueber. `own_q_gap` des besten Finalisten ist 0, der
-    /// Abstand ist nie negativ fuer einen Finalisten, und ein unbesuchter oder
-    /// fremder Zug gibt `None`.
-    #[test]
-    fn own_q_gap_uses_halving_survivors_only() {
-        let a = |i: usize| Action::BonusChip(crate::moves::TakeBonusChipMove { factory_id: i });
-        let stats = RootOwnStats {
-            children: vec![(a(0), 27, 0.40, None), (a(1), 26, 0.55, None), (a(2), 11, 0.90, None), (a(3), 0, 0.0, None)],
-            n_min: 26,
-        };
-        assert_eq!(stats.own_q_gap(&a(1)), Some(0.0));
-        assert!((stats.own_q_gap(&a(0)).unwrap() - 0.15).abs() < 1e-12, "Kind 2 (11 Besuche) zaehlt nicht");
-        // Unter der Schwelle gewaehlt: Abstand zum besten Finalisten, hier negativ.
-        assert!((stats.own_q_gap(&a(2)).unwrap() + 0.35).abs() < 1e-12);
-        assert_eq!(stats.own_q_gap(&a(3)), None, "unbesucht: kein Eigenwert");
-        assert_eq!(stats.own_q_gap(&a(9)), None, "kein Wurzelkind");
-
-        let net = champion_net_for_aggr();
-        let mut rng = StdRng::seed_from_u64(99);
-        let mut checked = 0usize;
-        for gi in 0..6u64 {
-            let Some(state) = random_drafting_state(gi, 6, &mut rng) else { continue };
-            let cfg = aggr_cfg(search_config_off(), state.current_player, 0.1, 1.0);
-            let mut r = StdRng::seed_from_u64(gi);
-            let nodes = build_gumbel_tree_inner(&net, None, &state, 64, false, &mut r, None, true, &cfg);
-            let own = root_own_stats(&nodes);
-            let max_n = own.children.iter().map(|c| c.1).max().unwrap_or(0);
-            assert!(own.n_min > 0 && own.n_min <= max_n, "Spiel {gi}: n_min {} max {max_n}", own.n_min);
-            assert!(max_n - own.n_min <= 1, "Spiel {gi}: Finalisten streuen hoechstens um 1");
-            let finalists: Vec<&(Action, u32, f64, Option<f64>)> = own.children.iter().filter(|c| c.1 >= own.n_min).collect();
-            assert!(!finalists.is_empty());
-            for f in &finalists {
-                assert!(own.own_q_gap(&f.0).unwrap() >= 0.0, "Spiel {gi}: Finalist mit negativem Abstand");
-            }
-            checked += 1;
-        }
-        assert!(checked >= 3);
-    }
-
-    /// Test 8.2 Nr. 4 (Review #11): die Paar-Zerlegung behaelt `opp_points`,
-    /// und der Sammel-Faden-Waechter liest das `w` der SUCHENDEN Seite: im
-    /// Bestand den Prozesswert, beim Stoerer sein eigenes `w`; bei `w != 0`
-    /// gibt `try_batched_pair_ex` vor jedem Registry-Zugriff `None`.
+    /// Review #11: die Paar-Zerlegung behaelt `opp_points`; bei `w != 0` gibt
+    /// `try_batched_pair_ex` vor jedem Registry-Zugriff `None`.
     #[test]
     fn batched_pair_keeps_opp_points() {
         // Liest den prozessweiten Blend (Bestandsseite): gegen die
@@ -21242,32 +20677,9 @@ mod tests {
         assert_eq!((a.4.clone(), b.4.clone()), (vec![1.4f32], vec![2.4f32]));
         assert!(batched_pair_allowed(0.0));
         assert!(!batched_pair_allowed(0.1));
-        let base = search_config_off();
-        assert_eq!(base.effective_blend_w(), points_utility_w(), "Bestand: prozessweit");
-        let s = aggr_cfg(base, 0, 0.1, 1.0);
-        assert_eq!(s.effective_blend_w(), 0.1, "Stoerer: sein eigenes w");
-        assert_eq!(aggr_cfg(base, 1, 0.0, 1.0).effective_blend_w(), 0.0);
         let net = champion_net_for_aggr();
         let f = vec![0.0f32; 4];
         assert!(try_batched_pair_ex(&net, &f, &f, 0.1).is_none(), "w der Seite != 0 -> synchroner Pfad");
-    }
-
-    /// FS4: die Startsetzung per Suche streift den Seiten-Blend ab -- mit
-    /// gesetzten Feldern dasselbe Ergebnis wie ohne.
-    #[test]
-    fn start_placement_search_ignores_aggr_blend() {
-        let net = champion_net_for_aggr();
-        let mut rng = StdRng::seed_from_u64(5);
-        let ids = crate::scoring::sample_valid_scoring_ids(3, &mut rng);
-        let game = Game::start(["A".into(), "B".into()], 0, ids, &mut rng);
-        let pi = game.state.current_player;
-        let base = search_config_off();
-        let on = aggr_cfg(base, pi, 0.5, 2.0);
-        let mut r1 = StdRng::seed_from_u64(1);
-        let x = search_start_placement(&net, &game.state, pi, 32, false, &mut r1, &base).expect("Startsuche");
-        let mut r2 = StdRng::seed_from_u64(1);
-        let y = search_start_placement(&net, &game.state, pi, 32, false, &mut r2, &on).expect("Startsuche");
-        assert_eq!(format!("{x:?}"), format!("{y:?}"));
     }
 
     /// K1 (`PREREG_entity_search_generations.md` par.3): die Priors der
@@ -21334,212 +20746,7 @@ mod tests {
         );
     }
 
-    // ── Klasse S, Modus B: lexikografischer Stoerer an der Wurzel (par.5c) ──
 
-    /// So setzt `self_play::aggr_search_config` Modus B: kein Blend, `eps`.
-    fn disruptor_cfg(base: SearchConfig, player: usize, eps: f64) -> SearchConfig {
-        SearchConfig { aggr_w: Some(0.0), aggr_lambda: Some(0.0), aggr_player: Some(player), aggr_eps: Some(eps), ..base }
-    }
-
-    /// `disruptor_pick` an Hand-Statistik (par.5c2): Bezugszug ist der Zug der
-    /// Bestands-Wahl; Kandidaten nur mit `Q(base) - eps <= Q <= Q(base)`, also nie
-    /// ein eigen-besserer Zug; Kinder unter N_min zaehlen nie; Gleichstaende
-    /// bevorzugen den Bezugszug; fehlende Gegnerpunkte-Mittel.
-    #[test]
-    fn disruptor_pick_on_hand_statistics() {
-        let a = |i: usize| Action::BonusChip(crate::moves::TakeBonusChipMove { factory_id: i });
-        let stats = RootOwnStats {
-            children: vec![
-                (a(0), 27, 0.55, Some(40.0)),
-                (a(1), 26, 0.54, Some(30.0)),
-                (a(2), 26, 0.50, Some(20.0)),
-                (a(3), 11, 0.40, Some(5.0)), // unter N_min: nie Kandidat
-                (a(4), 0, 0.0, None),
-            ],
-            n_min: 26,
-        };
-        // Bezugszug a(0): eps 0 -> keine Abweichung; 0,02 -> a(1); 1 -> a(2).
-        let p = stats.disruptor_pick(0.0, &a(0)).expect("eps 0");
-        assert_eq!((p.action.clone(), p.base_action.clone(), p.switched), (a(0), a(0), false));
-        assert_eq!(p.opp_drop_pts, 0.0);
-        let p = stats.disruptor_pick(0.02, &a(0)).expect("eps 0,02");
-        assert_eq!((p.action.clone(), p.switched), (a(1), true));
-        assert!((p.opp_drop_pts - 10.0).abs() < 1e-12);
-        let p = stats.disruptor_pick(1.0, &a(0)).expect("eps 1");
-        assert_eq!((p.action.clone(), p.switched), (a(2), true), "a(3) liegt unter N_min");
-        assert!((p.opp_drop_pts - 20.0).abs() < 1e-12);
-        // Bezugszug a(2) (eigen-schlechtester): KEIN Aufstieg zu a(0)/a(1), auch
-        // nicht bei grossem eps -- das war die Konfundierung der ersten Fassung.
-        for eps in [0.0, 0.05, 1.0] {
-            let p = stats.disruptor_pick(eps, &a(2)).unwrap();
-            assert_eq!((p.action.clone(), p.switched, p.opp_drop_pts), (a(2), false, 0.0), "eps {eps}");
-        }
-        // Bezugszug a(1), eps 1: nur a(1) und a(2) sind Kandidaten -> a(2).
-        let p = stats.disruptor_pick(1.0, &a(1)).unwrap();
-        assert_eq!((p.action.clone(), p.base_action.clone()), (a(2), a(1)));
-        // Eigenwert des gewaehlten Zugs liegt per Konstruktion in [Q(base) - eps, Q(base)].
-        for (base, eps) in [(a(0), 0.0), (a(0), 0.01), (a(0), 0.05), (a(1), 0.02), (a(0), 1.0)] {
-            let p = stats.disruptor_pick(eps, &base).unwrap();
-            let q = |x: &Action| stats.children.iter().find(|c| c.0 == *x).unwrap().2;
-            assert!(q(&p.action) <= q(&base) && q(&p.action) >= q(&base) - eps - 1e-12);
-            assert!(p.opp_drop_pts >= 0.0);
-        }
-
-        // Gleichstand der Gegnerpunkte: der Bezugszug bleibt.
-        let tie = RootOwnStats { children: vec![(a(0), 30, 0.50, Some(10.0)), (a(1), 30, 0.50, Some(10.0))], n_min: 30 };
-        assert_eq!(tie.disruptor_pick(0.1, &a(1)).unwrap().action, a(1));
-        assert_eq!(tie.disruptor_pick(0.1, &a(0)).unwrap().action, a(0));
-        // Gleiches Q, weniger Gegnerpunkte: Wechsel schon bei eps 0.
-        let tie = RootOwnStats { children: vec![(a(0), 30, 0.50, Some(10.0)), (a(1), 30, 0.50, Some(8.0))], n_min: 30 };
-        assert_eq!(tie.disruptor_pick(0.0, &a(0)).unwrap().action, a(1));
-        // Gleiche Gegnerpunkte unter Nicht-Bezugszuegen: hoeheres Q, dann mehr Besuche.
-        let tie = RootOwnStats {
-            children: vec![(a(0), 31, 0.60, Some(10.0)), (a(1), 30, 0.52, Some(9.0)), (a(2), 32, 0.50, Some(9.0))],
-            n_min: 30,
-        };
-        assert_eq!(tie.disruptor_pick(0.2, &a(0)).unwrap().action, a(1));
-        let tie = RootOwnStats {
-            children: vec![(a(0), 31, 0.60, Some(10.0)), (a(1), 30, 0.50, Some(9.0)), (a(2), 32, 0.50, Some(9.0))],
-            n_min: 30,
-        };
-        assert_eq!(tie.disruptor_pick(0.2, &a(0)).unwrap().action, a(2));
-
-        // Fehlende Gegnerpunkte: ein Kandidat ohne Mittel faellt heraus; hat der
-        // Bezugszug keins oder ist er kein Ueberlebender, gibt es keine Wahl.
-        let miss = RootOwnStats { children: vec![(a(0), 30, 0.50, Some(20.0)), (a(1), 30, 0.49, None)], n_min: 30 };
-        let p = miss.disruptor_pick(0.1, &a(0)).unwrap();
-        assert_eq!((p.action.clone(), p.switched), (a(0), false));
-        let miss = RootOwnStats { children: vec![(a(0), 30, 0.50, None), (a(1), 30, 0.49, Some(1.0))], n_min: 30 };
-        assert_eq!(miss.disruptor_pick(0.1, &a(0)), None);
-        assert_eq!(stats.disruptor_pick(0.1, &a(3)), None, "Bezugszug unter N_min");
-        let none = RootOwnStats { children: vec![(a(0), 0, 0.0, None)], n_min: 0 };
-        assert_eq!(none.disruptor_pick(0.1, &a(0)), None, "kein besuchtes Kind");
-    }
-
-    /// Ruecktransformation und Endstand: `head_to_points(tanh(x/50)) == x`,
-    /// Klammerung bei 0,995; am Partieende zaehlt der echte Endstand des
-    /// Gegners; ohne Kopf `None`.
-    #[test]
-    fn disruptor_opp_points_scale_and_terminal() {
-        for x in [-20.0f64, 0.0, 37.0, 48.0, 90.0] {
-            assert!((head_to_points((x / 50.0).tanh()) - x).abs() < 1e-9, "{x}");
-        }
-        assert_eq!(head_to_points(1.0), head_to_points(0.995));
-        let mut s = gumbel_test_state(0);
-        assert_eq!(s.phase, Phase::Drafting);
-        assert_eq!(disruptor_opp_points(&s, 0, None), None, "ohne Kopf kein Wert");
-        let h = (30.0f64 / 50.0).tanh() as f32;
-        assert!((disruptor_opp_points(&s, 0, Some(h)).unwrap() - 30.0).abs() < 1e-4);
-        s.phase = Phase::End;
-        s.players[1].score_unclamped = 37;
-        s.players[0].score_unclamped = 11;
-        assert_eq!(disruptor_opp_points(&s, 0, Some(h)), Some(37.0), "Endstand des Gegners, nicht der Kopf");
-        assert_eq!(disruptor_opp_points(&s, 1, None), Some(11.0));
-    }
-
-    /// Modus B an der `SearchConfig`: `disruptor_eps` nur mit beiden Feldern,
-    /// `without_aggr` streift `aggr_eps` mit ab.
-    #[test]
-    fn disruptor_config_fields() {
-        let base = search_config_off();
-        assert_eq!(base.disruptor_eps(), None);
-        assert_eq!(aggr_cfg(base, 1, 0.1, 1.0).disruptor_eps(), None, "Blend-Modus ist nicht Modus B");
-        let b = disruptor_cfg(base, 1, 0.02);
-        assert_eq!(b.disruptor_eps(), Some((1, 0.02)));
-        assert_eq!(b.without_aggr(), base);
-        assert_eq!(SearchConfig { aggr_eps: Some(0.02), ..base }.disruptor_eps(), None, "eps ohne Stoerer");
-    }
-
-    /// Modus B im Baum (Champion-Netz): dieselben Besuche und Werte wie die
-    /// Bestandssuche (kein Blend), der Gegnerpunkte-Akkumulator ist an jedem
-    /// Knoten bei jedem Besuch belegt; im Bestand bleibt er leer. Das Blatt
-    /// traegt den Kopf aus Sicht des Stoerers: zieht er, `opp_points` seines
-    /// Passes; zieht G, mit geflipptem Pass dessen `opp_points` (Ego Stoerer),
-    /// ohne ihn `points` des Ziehenden.
-    #[test]
-    fn disruptor_accumulator_in_tree() {
-        let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let net = champion_net_for_aggr();
-        assert!(net.has_opp_head(), "Champion ohne opp_points-Kopf -- Testvoraussetzung");
-        let mut rng = StdRng::seed_from_u64(55);
-        let mut checked = 0usize;
-        for gi in 0..6u64 {
-            let Some(state) = random_drafting_state(gi, 8, &mut rng) else { continue };
-            for single_pass in [false, true] {
-                let base = SearchConfig { single_pass_other_val: single_pass, ..search_config_off() };
-                for s in [state.current_player, 1 - state.current_player] {
-                    let mut r1 = StdRng::seed_from_u64(9 + gi);
-                    let a = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut r1, None, true, &base);
-                    let mut r2 = StdRng::seed_from_u64(9 + gi);
-                    let b = build_gumbel_tree_inner(&net, None, &state, 32, false, &mut r2, None, true, &disruptor_cfg(base, s, 0.02));
-                    assert_eq!(a.len(), b.len(), "Spiel {gi}: Baumgroesse");
-                    for (x, y) in a.iter().zip(b.iter()) {
-                        assert_eq!(x.visits, y.visits);
-                        assert_eq!(x.value.to_bits(), y.value.to_bits(), "Spiel {gi}: Modus B mischt nicht");
-                        assert_eq!(x.action, y.action);
-                        assert_eq!((x.aggr_opp_pts_leaf, x.aggr_opp_pts_n), (None, 0), "Bestand ohne Gegnerpunkte");
-                        // par.5d: Champion ohne `value_m1`/`value_m2` -> kein Knoten traegt Momente.
-                        assert_eq!((x.margin_leaf, x.margin_n, y.margin_n), (None, 0, 0), "Bestandsnetz ohne Momente");
-                        assert!(y.aggr_opp_pts_leaf.is_some(), "Spiel {gi}: Modus-B-Knoten ohne Wert");
-                        assert_eq!(y.aggr_opp_pts_n, y.visits, "Spiel {gi}: jeder Besuch belegt");
-                    }
-                    let own = root_own_stats(&b);
-                    assert!(own.children.iter().all(|c| (c.1 > 0) == c.3.is_some()), "Mittel genau bei besuchten Kindern");
-                    // Blattquelle an der Wurzel selbst.
-                    let root = &b[0];
-                    let want = if state.current_player == s {
-                        root.opp_points_forecast
-                    } else if single_pass {
-                        root.points_forecast
-                    } else {
-                        let mut flipped = state.clone();
-                        flipped.current_player = s;
-                        let mut r = StdRng::seed_from_u64(1);
-                        make_node(&net, None, flipped, None, None, None, 0.0, 1 - s, &mut r, &base).opp_points_forecast
-                    };
-                    let got = root.aggr_opp_pts_leaf.unwrap();
-                    let want = head_to_points(f64::from(want.expect("Kopf vorhanden")));
-                    assert!((got - want).abs() < 1e-2, "Spiel {gi} s {s} single {single_pass}: {got} gegen {want}");
-                    checked += 1;
-                }
-            }
-        }
-        assert!(checked >= 12, "zu wenige Stichproben ({checked})");
-    }
-
-    /// Modus B an der Wurzel (Champion-Netz, par.5c2): Bezugszug ist der
-    /// Ueberlebende mit den meisten Besuchen (wie die argmax-Zugwahl). Mit eps = 0
-    /// bleibt das eigene Q gleich dem des Bezugszugs; mit eps = 1 ist die Wahl unter
-    /// den Ueberlebenden mit Q <= Q(base) die mit den wenigsten Gegnerpunkten.
-    #[test]
-    fn disruptor_pick_on_champion_trees() {
-        let net = champion_net_for_aggr();
-        let mut rng = StdRng::seed_from_u64(77);
-        let (mut checked, mut switched_at_one) = (0usize, 0usize);
-        for gi in 0..8u64 {
-            let Some(state) = random_drafting_state(gi, 6, &mut rng) else { continue };
-            let s = state.current_player;
-            let mut r = StdRng::seed_from_u64(gi);
-            let nodes = build_gumbel_tree_inner(&net, None, &state, 64, false, &mut r, None, true, &disruptor_cfg(search_config_off(), s, 0.0));
-            let own = root_own_stats(&nodes);
-            let surv: Vec<&(Action, u32, f64, Option<f64>)> =
-                own.children.iter().filter(|c| c.1 > 0 && c.1 >= own.n_min).collect();
-            let base = surv.iter().max_by_key(|c| c.1).unwrap();
-            let p0 = own.disruptor_pick(0.0, &base.0).expect("eps 0");
-            let c0 = surv.iter().find(|c| c.0 == p0.action).unwrap();
-            assert_eq!(c0.2, base.2, "Spiel {gi}: eps 0 haelt das eigene Q des Bezugszugs");
-            let p1 = own.disruptor_pick(1.0, &base.0).expect("eps 1");
-            let min_opp = surv.iter().filter(|c| c.2 <= base.2).filter_map(|c| c.3).fold(f64::INFINITY, f64::min);
-            let c1 = surv.iter().find(|c| c.0 == p1.action).unwrap();
-            assert_eq!(c1.3.unwrap(), min_opp, "Spiel {gi}: eps 1 waehlt die wenigsten Gegnerpunkte");
-            assert!(c1.2 <= base.2, "Spiel {gi}: nie eigen-besser als der Bezugszug");
-            assert!(p1.opp_drop_pts >= 0.0);
-            switched_at_one += usize::from(p1.switched);
-            checked += 1;
-        }
-        assert!(checked >= 4, "zu wenige Stichproben ({checked})");
-        eprintln!("[disruptor] eps 1: Wechsel in {switched_at_one} von {checked} Wurzeln");
-    }
 }
 
 /// Form eines Suchbaums fuer den Messbericht zu par.3b (nur Tests): Zahl der
@@ -22053,9 +21260,6 @@ mod dome_dice_chance_tests {
             margin_m1_sum: 0.0,
             margin_m2_sum: 0.0,
             margin_n: 0,
-            aggr_opp_pts_leaf: None,
-            aggr_opp_pts_sum: 0.0,
-            aggr_opp_pts_n: 0,
             halving_min_visits: 0,
             dice: DiceNodeKind::Decision,
             dice_members: None,
