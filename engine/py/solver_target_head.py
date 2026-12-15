@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Loeser-Ziel-Kopf (Arm g3-b15, evaluations/PREREG_entity_solver_target_head.md par.3).
+"""Loeser-Ziel-Kopf (Arm g3-b19, evaluations/PREREG_entity_solver_target_head.md par.3).
 
 Ein Netz OHNE Loeser-Eingaben (S4, Flachbreite 798) soll im Training die 92 Loeser-Werte
 VORHERSAGEN, die ihm im Eingang fehlen (`neural_net.SOLVER_INPUT_INDICES`: `estimated_score`
@@ -11,7 +11,7 @@ native Paritaet sehen ein 798er-Netz wie das von g3-b14.
 Daten: der Bestands-Cache MIT Loeser-Werten (Breite 890, Cache von g3-b01) wird gelesen, der
 Cache-Schluessel aendert sich nicht. Im Batch wird der Zustandsvektor zerlegt: die 798 uebrigen
 Spalten (Reihenfolge unveraendert, identisch zum S4-Vektor) gehen ins Netz, die 92 Loeser-Spalten
-sind das Ziel. Knopf: Umgebungsvariable `MOSAIC_SOLVER_TARGET_HEAD=1` (Rezeptklasse b15).
+sind das Ziel. Knopf: Umgebungsvariable `MOSAIC_SOLVER_TARGET_HEAD=1` (Rezeptklasse b19).
 
 Verlust, zwei Gruppen mit je einem Kendall-Parameter s (`loss_weighting.UncertaintyLossWeights`,
 Start s = 0, also Gewicht 1,0, Form exp(-s) L + s/2):
@@ -125,7 +125,7 @@ class _Ctx:
         self.target = torch.tensor(target, dtype=torch.long, device=device)
         in_features = int(model.points_head[0].in_features)  # der points-Kopf liest `fusion`
         hidden = int(model.points_head[0].out_features)
-        # Zufallsstrom des Laufs unberuehrt lassen: b15 soll mit demselben Seed dieselben Batches
+        # Zufallsstrom des Laufs unberuehrt lassen: b19 soll mit demselben Seed dieselben Batches
         # sehen wie g3-b14 (der Kopf ist das Einzige, das b14 nicht hat).
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(0)

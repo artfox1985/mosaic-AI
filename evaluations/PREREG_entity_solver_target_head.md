@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: GEBAUT und als Lauf registriert (par.7, Nutzer 2026-12-15: "bau den kopf und registrier den lauf"); Kette tools/chains/entity_g3_b15.ps1, Arenen gegen g3-b14 (t83/t84) und g3-b01 (t85/t86), Abnahme par.5. Training und Arena taktet der Koordinator ein. -->
-<!-- OFFEN: Training g3-b15s1/s2 und Arena 1 (gegen g3-b14) einplanen (Koordinator); Arena 2 nur wenn Arena 1 traegt; Verdikt -->
+<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: GEBAUT und als Lauf registriert (par.7, Nutzer 2026-12-15: "bau den kopf und registrier den lauf"); Kette tools/chains/entity_g3_b19.ps1, Arenen gegen g3-b14 (t83/t84) und g3-b01 (t85/t86), Abnahme par.5. Training und Arena taktet der Koordinator ein. -->
+<!-- OFFEN: Training g3-b19s1/s2 und Arena 1 (gegen g3-b14) einplanen (Koordinator); Arena 2 nur wenn Arena 1 traegt; Verdikt -->
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
 
@@ -63,18 +63,23 @@ prueft es an einer Stichprobe).
 
 ## par.4 Arm und Kennungen
 
-- **g3-b15sN, N = 1, 2** (vor dem Schreiben gegreppt, frei). Rezept, Warmstart, Korpus, Epochen und Seeds wie g3-b14sN
+- **g3-b19sN, N = 1, 2** (vor dem Schreiben gegreppt, frei). Rezept, Warmstart, Korpus, Epochen und Seeds wie g3-b14sN
   (`models/manifest_train_g3-b14s1_p_20261214_234135.json`, Rezept `models/entity_g3_train.recipe.json`); einziger
   Unterschied ist der Kopf. Folgeschritte der b14-Kette (A1-Rundenbloecke, Paritaet) wie dort.
+
+- **Umbenannt 2026-12-15 von g3-b15 auf g3-b19:** g3-b15 ist auf dem Zweig `engine-g3-branches` fuer W0 aus Ast W vergeben
+  (`PREREG_entity_search_knobs.md` dort, Nutzer-Entscheid 2026-12-14); der Grep vor dem Bau lief nur gegen `main`.
+  g3-b19 ist gegen alle lokalen Zweige gegreppt und frei. Kette, Rezeptklasse, Arena-Kette und Status heissen
+  seitdem b19; Tags und Arena-Seeds unveraendert.
 
 ## par.5 Abnahme (festgelegt VOR dem Lauf)
 
 - **Offline, nur Diagnose:** Vorhersageguete des Kopfs auf dem Val-Satz (R2 von `estimated_score`, Fehler der
   Projektion). Entscheidet nichts.
-- **Arena 1, traegt der Kopf?** g3-b15sN (B) gegen g3-b14sN (A), Seed gegen Seed, gleiche Spec beider Seiten wie die
+- **Arena 1, traegt der Kopf?** g3-b19sN (B) gegen g3-b14sN (A), Seed gegen Seed, gleiche Spec beider Seiten wie die
   b14-Arena (p2, ohne ST), damit der Einbruch -6,65 die Bezugsgroesse bleibt. Blockgroesse 5, 40 Bloecke je Seed,
   gepoolt 80. **Traegt:** gepoolte Margin B-A positiv mit z >= 2. Sonst NICHT getragen.
-- **Arena 2, nur wenn Arena 1 traegt: wie viel vom Einbruch holt er auf?** g3-b15sN gegen g3-b01sN, gleiche Form.
+- **Arena 2, nur wenn Arena 1 traegt: wie viel vom Einbruch holt er auf?** g3-b19sN gegen g3-b01sN, gleiche Form.
   Bericht: Margin und Anteil an -6,65; kein eigenes Tor, Folge entscheidet der Nutzer.
 - Pflichtberichte: die sechs Standard-Kennzahlen, Arena je Runde, Tiling-Punkte und Chips je Runde.
 - Tags und Arena-Seeds beim Bau vergeben (vorher greppen).
@@ -101,11 +106,11 @@ funktioniert. und der löser kostet laufzeit."* Gebaut von einem Subagenten, vom
    unveraendert.
 4. Stichprobe: nach dem Schnitt sind die Zeilen gleich denen des b14-Caches `data/.cache_g3_26k_chip0_nosolver.h5`
    (Koordinator: 200 Zufallszeilen, 0 abweichend; Agent: 3.000 Zufallszeilen plus erste und letzte 1.000, 0 abweichend,
-   gleiche Zeilenzahl und Reihenfolge). Mit gleichem Seed sehen b15 und b14 also dieselben Batches (der Kopf wird in
+   gleiche Zeilenzahl und Reihenfolge). Mit gleichem Seed sehen b19 und b14 also dieselben Batches (der Kopf wird in
    `fork_rng` angelegt, globaler Zufallsstrom unberuehrt; Test).
 
 **Bauform:** Modul `engine/py/solver_target_head.py` (Knopf `MOSAIC_SOLVER_TARGET_HEAD`, Schnitt, Kopf, Verlust,
-`solver_target_head_config_error`), `train.py` +22/-1 Zeilen (Aufrufe, Vorab-Pruefung), Rezeptklasse `b15` in
+`solver_target_head_config_error`), `train.py` +22/-1 Zeilen (Aufrufe, Vorab-Pruefung), Rezeptklasse `b19` in
 `models/entity_g3_train.recipe.json` (Cache von b01, env `MOSAIC_SOLVER_TARGET_HEAD` 1 und `MOSAIC_NO_SOLVER_WARMSTART`
 slice). Kendall-Gewichtung aus `engine/py/loss_weighting.py`, je Gruppe ein s, Start s = 0. Gradientennormen Kopf gegen
 Policy (an den Fusions-Features und an `flat_branch.0.weight`) alle 100 Batches, je Epoche eine Logzeile "Loeser-Kopf
@@ -127,14 +132,14 @@ Epoche N". Folgestufen (A1, Stufe 1, Stufe 2, Export, Paritaet) laufen wie bei b
   (1,006/0,997 nach 126 Schritten). Ob sie im echten Lauf (4 Epochen) wandern, ist offen; bleiben sie bei 1, war das
   Gewicht faktisch 1,0. Das wird beim Auswerten aus dem Log berichtet, nicht vorher von Hand geaendert.
 - **Erste Pruefung im echten Lauf:** findet A1 den Val-Cache (`data/.cache_d56363ad2478.h5` liegt fuer die b14-Umgebung;
-  dass b15 denselben Schluessel ergibt, ist Herleitung des Agenten).
+  dass b19 denselben Schluessel ergibt, ist Herleitung des Agenten).
 - Die Kopfgewichte werden nicht gespeichert; die Vorhersageguete (Val-R2, Val-BCE je Epoche) steht nur im Trainingslog.
 
 **Lauf (registriert, Start durch den Koordinator):**
-- Training: `pwsh -NoProfile -File tools/chains/entity_g3_b15.ps1 -Seed <N>`, N = 1, 2 (GPU; Rumpf wie b14 4 Epochen,
-  Rumpfstand Epoche 2, dann Folgestufen). Status `logs/g3_b15_s<N>.status`.
-- Arena 1: `pwsh -NoProfile -File tools/chains/entity_g3_b15_arena.ps1 -Seed <N> -Ref b14`, Tags/Seeds t83/20261405 (s1),
-  t84/20261406 (s2), vor dem Bau gegreppt, frei. Status `logs/g3_b15_vs_b14_arena_s<N>.status`.
+- Training: `pwsh -NoProfile -File tools/chains/entity_g3_b19.ps1 -Seed <N>`, N = 1, 2 (GPU; Rumpf wie b14 4 Epochen,
+  Rumpfstand Epoche 2, dann Folgestufen). Status `logs/g3_b19_s<N>.status`.
+- Arena 1: `pwsh -NoProfile -File tools/chains/entity_g3_b19_arena.ps1 -Seed <N> -Ref b14`, Tags/Seeds t83/20261405 (s1),
+  t84/20261406 (s2), vor dem Bau gegreppt, frei. Status `logs/g3_b19_vs_b14_arena_s<N>.status`.
 - Arena 2 (nur wenn Arena 1 traegt): `-Ref b01`, t85/20261407 (s1), t86/20261408 (s2).
 - Abnahmeregeln par.5 unveraendert.
 

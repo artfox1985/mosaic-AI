@@ -801,6 +801,6 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     2749). Ob der Vorsprung unter ST groesser oder kleiner ausfaellt als +5,33, ist offen: ein Teil des Tiling-
     Vorsprungs von S kam aus der Drafting-Suche, die ST jetzt um die Aufzaehlung erweitert.
 - **LOESER ALS LERNZIEL (Nutzer 2026-12-15):** statt der 92 Loeser-Werte im Eingang lernt ein Hilfskopf sie im Training
-  vorherzusagen (Arm g3-b15, eigene Prereg `PREREG_entity_solver_target_head.md`, gebaut und als Lauf registriert, Arena
+  vorherzusagen (Arm g3-b19, eigene Prereg `PREREG_entity_solver_target_head.md`, gebaut und als Lauf registriert, Arena
   gegen g3-b14 und g3-b01). Nutzer: *"der löser ist eigentlich nur eine krücke ohne weitsicht ... und der löser kostet
   laufzeit"*.

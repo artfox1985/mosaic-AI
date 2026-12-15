@@ -1,4 +1,4 @@
-# Loeser-Ziel-Kopf: Arena g3-b15sN (Seite B, Netz ohne Loeser-Werte plus Loeser-Kopf im Training) gegen g3-b14sN oder g3-b01sN
+# Loeser-Ziel-Kopf: Arena g3-b19sN (Seite B, Netz ohne Loeser-Werte plus Loeser-Kopf im Training) gegen g3-b14sN oder g3-b01sN
 # (Seite A), Seed gegen Seed (evaluations/PREREG_entity_solver_target_head.md par.5). Aufbau wortgleich zu
 # tools/chains/entity_g3_b14_arena.ps1 ohne -ST: zwei Paesse, beide roh (Spec-Feld single_pass_other_val 0), kein ST auf
 # beiden Seiten, damit der Einbruch von g3-b14 (Margin -6,65, Tags t74/t75) die Bezugsgroesse bleibt.
@@ -9,11 +9,11 @@
 #   Seed 2 -> t84 / 20261406. Traegt: gepoolte Margin B-A ueber 80 Bloecke positiv mit z >= 2.
 # -Ref b01: Arena 2 (nur wenn Arena 1 traegt), Seed 1 -> t85 / 20261407, Seed 2 -> t86 / 20261408. Bericht: Margin und
 #   Anteil am Einbruch -6,65, kein eigenes Tor.
-# Artefakte: evaluations/artifacts/g3_b15_vs_<ref>_<tag>_p2_g3-b15sN_vs_g3-<ref>sN_s<arenaSeed>_fixed200.json plus
+# Artefakte: evaluations/artifacts/g3_b19_vs_<ref>_<tag>_p2_g3-b19sN_vs_g3-<ref>sN_s<arenaSeed>_fixed200.json plus
 # ..._{rounds,columns,plate_points,chips}.json. Liegt das Artefakt schon, Abbruch.
-# Status: logs/g3_b15_vs_<ref>_arena_s<N>.status ("laeuft ...", "fertig ... wanduhr_s ...", "FEHLER ...").
+# Status: logs/g3_b19_vs_<ref>_arena_s<N>.status ("laeuft ...", "fertig ... wanduhr_s ...", "FEHLER ...").
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers bzw. des einplanenden Koordinators:
-#   pwsh -NoProfile -File tools/chains/entity_g3_b15_arena.ps1 -Seed 1 -Ref b14 [-DryRun]
+#   pwsh -NoProfile -File tools/chains/entity_g3_b19_arena.ps1 -Seed 1 -Ref b14 [-DryRun]
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [Parameter(Mandatory = $true)][ValidateSet("b14", "b01")][string]$Ref,
@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
-$prefix = "g3_b15_vs_$Ref"
+$prefix = "g3_b19_vs_$Ref"
 $status = "logs/$($prefix)_arena_s$Seed.status"
 function Fail([string]$why, [int]$code = 1) {
     if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
@@ -38,7 +38,7 @@ if ($Ref -eq "b14") {
     $arenaSeed = @{ 1 = 20261407; 2 = 20261408 }[$Seed]
 }
 $nameA = "g3-$($Ref)s$Seed"
-$nameB = "g3-b15s$Seed"
+$nameB = "g3-b19s$Seed"
 
 $shellEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" -and $_.Name -ne "MOSAIC_ENTITY_NATIVE" } | ForEach-Object { $_.Name })
 if ($shellEnv.Count -gt 0) { Fail "MOSAIC_*-Variablen in der Shell: $($shellEnv -join ', ') (entfernen)" 2 }

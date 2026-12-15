@@ -18,7 +18,7 @@ function Get-G3BlockPlan {
         [Parameter(Mandatory = $true)][string]$Device,
         [Parameter(Mandatory = $true)][int]$Bound,
         [bool]$Chip = $false,
-        [string]$TrainCache = ""   # nur g3-b15: Cache der Bloecke statt des Rezept-Caches (round_block_probe.py --train-cache-file)
+        [string]$TrainCache = ""   # nur g3-b19: Cache der Bloecke statt des Rezept-Caches (round_block_probe.py --train-cache-file)
     )
     $a1Name = "$($Name)_a1"
     $stage1Name = "$($Name)_r"

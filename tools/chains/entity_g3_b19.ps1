@@ -1,26 +1,26 @@
-# g3-b15sN: Loeser-Ziel-Kopf, EIN Training von der Fensterliste bis zum exportierten Netz
-# (evaluations/PREREG_entity_solver_target_head.md par.3-par.5; Bau engine/py/solver_target_head.py, Rezeptklasse b15 in
-# models/entity_g3_train.recipe.json). Ablauf wie g3-b14sN (tools/chains/entity_g3_b14.ps1); b15 ist b14 plus ein Hilfskopf NUR im Training.
+# g3-b19sN: Loeser-Ziel-Kopf, EIN Training von der Fensterliste bis zum exportierten Netz
+# (evaluations/PREREG_entity_solver_target_head.md par.3-par.5; Bau engine/py/solver_target_head.py, Rezeptklasse b19 in
+# models/entity_g3_train.recipe.json). Ablauf wie g3-b14sN (tools/chains/entity_g3_b14.ps1); b19 ist b14 plus ein Hilfskopf NUR im Training.
 # UNTERSCHIEDE zu b14:
 #  * Der Rumpf liest den Bestands-Cache MIT Loeser-Werten (data/.cache_g3_26k_chip0.h5, Breite 890, Cache von g3-b01); das Netz hat
 #    die Breite 798 und bekommt die 92 Loeser-Werte nur als Ziel des Kopfs. Darum KEIN Cache-Schritt: beide Caches muessen liegen
 #    (der 890er fuer den Rumpf, der 798er data/.cache_g3_26k_chip0_nosolver.h5 von g3-b14 fuer die Folgestufen), sonst Abbruch.
-#  * Der Rumpf laeuft OHNE MOSAIC_NO_SOLVER_INPUTS in der Shell; die Klasse b15 setzt MOSAIC_SOLVER_TARGET_HEAD 1 und
+#  * Der Rumpf laeuft OHNE MOSAIC_NO_SOLVER_INPUTS in der Shell; die Klasse b19 setzt MOSAIC_SOLVER_TARGET_HEAD 1 und
 #    MOSAIC_NO_SOLVER_WARMSTART slice (die Kette prueft das vorab).
 #  * Die Folgestufen (A1, Stufe 1, Stufe 2, Export, Paritaet; tools/chains/g3_block_stages.ps1) laufen auf dem 798er-Checkpoint
 #    wie bei b14, also mit MOSAIC_NO_SOLVER_INPUTS 1 (die Kette setzt es NACH dem Rumpf in die Shell) und dem 798er-Cache.
-#    Die Sonde round_block_probe.py nimmt den Cache sonst aus der Rezeptklasse (b15 = 890er) und gleicht Rezept und Manifest
+#    Die Sonde round_block_probe.py nimmt den Cache sonst aus der Rezeptklasse (b19 = 890er) und gleicht Rezept und Manifest
 #    ab; darum bekommt sie --train-cache-file (nur mit MOSAIC_SOLVER_TARGET_HEAD 1 im Manifest erlaubt). export_onnx.py und
 #    die Paritaetssonde lesen kein Manifest.
-# WARMSTART-QUELLE wie b14: --load g2-b87sN (slice, 890 -> 798). Spec models/g3-b15sN.spec.json = Kopie der Spec von g3-b01sN.
-# Schritte (Name g3-b15sN):
+# WARMSTART-QUELLE wie b14: --load g2-b87sN (slice, 890 -> 798). Spec models/g3-b19sN.spec.json = Kopie der Spec von g3-b01sN.
+# Schritte (Name g3-b19sN):
 #   (0) Vorbedingungen, bricht ab (kein Reparieren, melden); mit -DryRun nur melden und die Befehle drucken
-#   (2) Rumpf: train.py, Klasse b15, 4 Epochen, Rumpfstand = Checkpoint der Epoche 2 (Kopf-Kennzahlen je Epoche im Log)
+#   (2) Rumpf: train.py, Klasse b19, 4 Epochen, Rumpfstand = Checkpoint der Epoche 2 (Kopf-Kennzahlen je Epoche im Log)
 #   (3)-(6) A1, Stufe 1, Stufe 2, Export (leaf eu), native Paritaet: tools/chains/g3_block_stages.ps1
-# Status: logs/g3_b15_s<N>.status ("laeuft <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s <n>" oder "FEHLER <Schritt> <Code>").
-# Laufzeit-Artefakt: evaluations/artifacts/g3_b15_runtime_s<N>.json (wanduhr_s je Schritt und gesamt).
+# Status: logs/g3_b19_s<N>.status ("laeuft <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s <n>" oder "FEHLER <Schritt> <Code>").
+# Laufzeit-Artefakt: evaluations/artifacts/g3_b19_runtime_s<N>.json (wanduhr_s je Schritt und gesamt).
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
-#   pwsh -NoProfile -File tools/chains/entity_g3_b15.ps1 -Seed 1
+#   pwsh -NoProfile -File tools/chains/entity_g3_b19.ps1 -Seed 1
 # -DryRun prueft die Vorbedingungen (meldet Fehlendes als Warnung) und druckt nur die Befehle.
 # -ResumeAfterBody: Fortsetzen ab A1, wenn der Rumpf schon durch ist (models/alphazero_<name>_p.pth und _p_ep2.pth liegen).
 # -ResumeAtParity: nur noch die native Paritaet (Schritt 6), wenn alles davor liegt und nur das Paritaets-Artefakt fehlt.
@@ -36,11 +36,11 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
-$Cell = "b15"
+$Cell = "b19"
 $name = "g3-$Cell" + "s$Seed"
 $refName = "g3-b01s$Seed"
-$status = "logs/g3_b15_s$Seed.status"
-$runtimeOut = "evaluations/artifacts/g3_b15_runtime_s$Seed.json"
+$status = "logs/g3_b19_s$Seed.status"
+$runtimeOut = "evaluations/artifacts/g3_b19_runtime_s$Seed.json"
 New-Item -ItemType Directory -Force logs | Out-Null
 $script:step = "start"
 $script:stepStart = Get-Date
@@ -72,7 +72,7 @@ $fileList = [string]$cls.file_list
 $cacheFile = [string]$cls.cache_file
 if ($fileList -notmatch 'window_entity_g3_(26k|52k)\.txt$') { Fail "file_list der Klasse $Cell ist keine g3-Fensterliste: $fileList" }
 $win = $Matches[1]
-if ($win -ne "26k") { Fail "g3-b15 ist auf das 26k-Fenster der Bezugszelle g3-b01 festgelegt, Klasse nennt $win" }
+if ($win -ne "26k") { Fail "g3-b19 ist auf das 26k-Fenster der Bezugszelle g3-b01 festgelegt, Klasse nennt $win" }
 if ($cls.env.MOSAIC_SOLVER_TARGET_HEAD -ne "1" -or $cls.env.MOSAIC_NO_SOLVER_WARMSTART -ne "slice" -or $null -ne $cls.env.MOSAIC_NO_SOLVER_INPUTS) {
     Fail "Klasse $Cell traegt MOSAIC_SOLVER_TARGET_HEAD 1 und MOSAIC_NO_SOLVER_WARMSTART slice nicht (oder MOSAIC_NO_SOLVER_INPUTS, das hier fehlen muss; Rezept geaendert?)"
 }
@@ -162,7 +162,7 @@ Copy-Item $specSrc $spec
 Close-Step
 $wall = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
 $rt = [ordered]@{
-    kette = "tools/chains/entity_g3_b15.ps1"; name = $name; bezug = $refName; warmstart = "$load (slice)"; fortgesetzt_ab_a1 = [bool]$ResumeAfterBody; fortgesetzt_ab_paritaet = [bool]$ResumeAtParity
+    kette = "tools/chains/entity_g3_b19.ps1"; name = $name; bezug = $refName; warmstart = "$load (slice)"; fortgesetzt_ab_a1 = [bool]$ResumeAfterBody; fortgesetzt_ab_paritaet = [bool]$ResumeAtParity
     laufzeit = [ordered]@{ wanduhr_s = $wall; cpu_s = $null; threads = $null; s_je_partie = $null
                            hinweis = "cpu_s und threads je Schritt in den Manifesten (models/manifest_train_*, round_block_posttrain_*); Kette misst nur die Wanduhr" }
     schritte_wanduhr_s = $script:stepTimes
