@@ -15,6 +15,10 @@
 # round_block_probe, export_onnx, checkpoint_val_eval), vorhandenen Zieldateien, fehlenden Eingaengen, unvollstaendigem
 # Manifest von g3-b10 (Epochenzahl der Klasse). Mit -DryRun bleibt das bei Warnungen, es werden nur die Befehle gedruckt
 # (und nichts geschrieben).
+# -SourceCell b17: dieselbe Stufe fuer den Kopf-Ast auf 52.000 mit Chip-Gedaechtnis (PREREG_entity_g4_experiment_plan.md par.9):
+# Rumpf = Epoche von g3-b17sN_p mit der kleinsten policy_val_loss, Klasse b17 (Fenster 52.000, Chip-Eingang 920, aus der Klasse),
+# Ausgabe g3-b18sN, Spec als Kopie von models/g3-b06sN.spec.json (b06 = Chip-Gedaechtnis-Zelle; Inhalt gleich g2-b87sN.spec.json,
+# gepruefte Tatsache beim Bau), Status logs/g3_b18.status, Artefakte g3_b18_epoch_choice.json und g3_b18_chain_laufzeit.json.
 # -SourceCell b09: Test der Epochenwahl und der Befehle gegen das fertige g3-b09 (Pruefung, kein Lauf des Asts).
 # Ende-Signal: logs/g3_b11.status: "laeuft g3-b11sN <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder "FEHLER <Schritt> <Code> <Zeit>".
 # Laufzeit: evaluations/artifacts/g3_b11_chain_laufzeit.json (nicht im DryRun), je Sonde zusaetzlich im Artefakt der Sonde.
@@ -22,7 +26,7 @@
 #   pwsh -NoProfile -File tools/chains/entity_g3_b11.ps1
 param(
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
-    [ValidateSet("b10", "b09")][string]$SourceCell = "b10",
+    [ValidateSet("b10", "b09", "b17")][string]$SourceCell = "b10",
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$DryRun
@@ -30,10 +34,13 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
-$status = "logs/g3_b11.status"
+# Ausgabekennung je Quellzelle: b10 (und der Test b09) -> g3-b11, b17 -> g3-b18
+$outCell = if ($SourceCell -eq "b17") { "b18" } else { "b11" }
+$outArm = "g3-$outCell"
+$status = "logs/g3_$outCell.status"
 New-Item -ItemType Directory -Force logs | Out-Null
 $script:step = "start"
-$script:cur = "g3-b11"
+$script:cur = $outArm
 function Set-Step([string]$s) { $script:step = "$($script:cur) $s"; "laeuft $($script:cur) $s seit $(Get-Date -Format s)" | Set-Content $status; Write-Host "=== $(Get-Date -Format s) $($script:cur) $s" }
 function Fail([string]$why, [int]$code = 1) {
     "FEHLER $($script:step) $code $(Get-Date -Format s)" | Set-Content $status
@@ -64,7 +71,7 @@ $srcVersion = "g3-$SourceCell"
 $plan = @()
 foreach ($s in $Seed) {
     $bodyVersion = "$($srcVersion)s$($s)_p"
-    $name = "g3-b11s$s"
+    $name = "$($outArm)s$s"
     $manifests = @(Get-ChildItem "models/manifest_train_$($bodyVersion)_*.json" -ErrorAction SilentlyContinue | Sort-Object Name)
     $row = [ordered]@{ Seed = $s; Name = $name; BodyVersion = $bodyVersion; Manifest = $null; Epoch = $null; Ckpt = $null; Table = @() }
     if ($manifests.Count -eq 0) { $problems += "fehlt: models/manifest_train_$($bodyVersion)_*.json" }
@@ -87,7 +94,8 @@ foreach ($s in $Seed) {
         }
     }
     $spec = "models/$name.spec.json"
-    $specSrc = "models/g2-b87s$s.spec.json"
+    # b17 (Chip-Gedaechtnis): Spec-Quelle ist die Spec der Chip-Zelle g3-b06sN (Inhalt gleich g2-b87sN.spec.json)
+    $specSrc = if ($SourceCell -eq "b17") { "models/g3-b06s$s.spec.json" } else { "models/g2-b87s$s.spec.json" }
     if (-not (Test-Path $specSrc)) { $problems += "fehlt: $specSrc" }
     if ($null -ne $row.Ckpt) {
         $row.Bp = Get-G3BlockPlan -Name $name -Ckpt $row.Ckpt -RecipePath $recipePath -RecipeClass $SourceCell -TrainList $trainList `
@@ -113,7 +121,7 @@ if ($problems.Count -gt 0) {
 $sideLoad = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match 'paired_gating|arena|self_play|probe' } |
     ForEach-Object { ($_.CommandLine -replace '\s+', ' ').Substring(0, [math]::Min(120, ($_.CommandLine -replace '\s+', ' ').Length)) })
 
-Write-Host "=== $(Get-Date -Format s) g3-b11 (Rumpf-Quelle $srcVersion, Klasse $SourceCell, Seeds $($Seed -join ','), Chip-Gedaechtnis $chip, Geraet $Device); Nebenlast: $($sideLoad.Count) Prozess(e)"
+Write-Host "=== $(Get-Date -Format s) $outArm (Rumpf-Quelle $srcVersion, Klasse $SourceCell, Seeds $($Seed -join ','), Chip-Gedaechtnis $chip, Geraet $Device); Nebenlast: $($sideLoad.Count) Prozess(e)"
 foreach ($p in $plan) {
     Write-Host "    Seed $($p.Seed): Manifest $($p.Manifest)"
     foreach ($t in $p.Table) { Write-Host ("      Epoche {0}: policy_val_loss {1:N6}, value_val_brier {2:N6}" -f $t.epoch, $t.policy_val_loss, $t.value_val_brier) }
@@ -141,7 +149,7 @@ foreach ($p in $plan) {
         checkpoint_sha256 = (Get-FileHash $p.Ckpt -Algorithm SHA256).Hash.ToLower(); epochen = $p.Table
     }
 }
-$choice | ConvertTo-Json -Depth 6 | Set-Content "evaluations/artifacts/g3_b11_epoch_choice.json" -Encoding utf8
+$choice | ConvertTo-Json -Depth 6 | Set-Content "evaluations/artifacts/g3_$($outCell)_epoch_choice.json" -Encoding utf8
 
 Remove-Item Env:MOSAIC_ENTITY_NATIVE -ErrorAction SilentlyContinue
 $secs = [ordered]@{}
@@ -157,8 +165,8 @@ $art = [ordered]@{
     tool = "tools/chains/entity_g3_b11.ps1"; prereg = "evaluations/PREREG_entity_g3_window.md par.15.2"
     wanduhr_s = $wall; wanduhr_s_je_seed = $secs; geraet = $Device
     nebenlast_prozesse_beim_start = $sideLoad; gebremst = ($sideLoad.Count -gt 0)
-    hinweis = "threads und Laufzeit je Sonde: laufzeit-Block in evaluations/artifacts/round_block_posttrain_g3-b11sN*.json"
+    hinweis = "threads und Laufzeit je Sonde: laufzeit-Block in evaluations/artifacts/round_block_posttrain_$($outArm)sN*.json"
 }
-$art | ConvertTo-Json -Depth 5 | Set-Content "evaluations/artifacts/g3_b11_chain_laufzeit.json" -Encoding utf8
+$art | ConvertTo-Json -Depth 5 | Set-Content "evaluations/artifacts/g3_$($outCell)_chain_laufzeit.json" -Encoding utf8
 "fertig $(Get-Date -Format s) wanduhr_s $wall" | Set-Content $status
-Write-Host "=== $(Get-Date -Format s) g3-b11 fertig, Wanduhr $wall s"
+Write-Host "=== $(Get-Date -Format s) $outArm fertig, Wanduhr $wall s"

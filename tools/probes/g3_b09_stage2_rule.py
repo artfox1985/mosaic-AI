@@ -12,6 +12,13 @@ und Viertelstaende, Referenz = P) und rechnet:
 Optional Mitlesen: --extra-eval <json> (Bezug, nur Epochenstaende) und --train-eval <json>-Paare, siehe main.
 
     python -X utf8 -u tools/probes/g3_b09_stage2_rule.py --out evaluations/artifacts/g3_b09_stage2_rule.json
+
+Quellzelle: --cell (Default b09, bitgleiches Verhalten wie vor der Parametrisierung). Fuer den Kopf-Ast auf 52.000
+(PREREG_entity_g4_experiment_plan.md par.9) laeuft dieselbe Regel mit --cell b16 (Stufe 2 = g3-b17, Stufe 3 = g3-b18,
+Bezug mit freiem Kopf = g3-b06): die Werkzeug-Artefakte heissen dann g3_b16_stage2_rule_s<N>_eval.json (Val, alle
+Epochen- und Viertelstaende von g3-b16sN_p, Referenz P), das Ergebnis g3_b16_stage2_rule.json. Das Mitlesen (Luecke Val
+minus Train gegen den Bezug) laeuft bei einer anderen Zelle als b09 nur, wenn die Train- und Bezugs-Artefakte
+(g3_b16_stage2_rule_train_s<N>.json, g3_b16_stage2_rule_ref_val_s<N>.json) vorhanden sind.
 """
 from __future__ import annotations
 
@@ -129,15 +136,17 @@ def epoch_brier(eval_json, arm, seed):
     return out, d["laufzeit"]
 
 
-def gap_block(seed):
+def gap_block(seed, cell="b09", ref_cell="b01"):
     A = "evaluations/artifacts"
+    pre = f"g3_{cell}_stage2_rule"
+    own, ref = f"g3-{cell}", f"g3-{ref_cell}"
     res = {}
-    for arm in ("g3-b09", "g3-b01"):
-        if arm == "g3-b09":
-            val, lt_v = epoch_brier(f"{A}/g3_b09_stage2_rule_s{seed}_eval.json", arm, seed)
+    for arm in (own, ref):
+        if arm == own:
+            val, lt_v = epoch_brier(f"{A}/{pre}_s{seed}_eval.json", arm, seed)
         else:
-            val, lt_v = epoch_brier(f"{A}/g3_b09_stage2_rule_ref_val_s{seed}.json", arm, seed)
-        tr, lt_t = epoch_brier(f"{A}/g3_b09_stage2_rule_train_s{seed}.json", arm, seed)
+            val, lt_v = epoch_brier(f"{A}/{pre}_ref_val_s{seed}.json", arm, seed)
+        tr, lt_t = epoch_brier(f"{A}/{pre}_train_s{seed}.json", arm, seed)
         eps = sorted(val)
         res[arm] = {"val": val, "train": tr,
                     "gap_val_minus_train_all_rounds": {e: val[e]["brier_all_rounds"] - tr[e]["brier_all_rounds"] for e in eps},
@@ -150,35 +159,47 @@ def gap_block(seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", default=None, help="Default evaluations/artifacts/g3_<cell>_stage2_rule.json")
     ap.add_argument("--seeds", nargs="*", type=int, default=[1, 2])
+    ap.add_argument("--cell", default="b09", help="Quellzelle der Stufe 1 (b09 = Bestand, b16 = Kopf-Ast auf 52.000)")
+    ap.add_argument("--ref-cell", default=None, help="Bezugszelle mit freiem Kopf fuers Mitlesen (Default b01 bei b09, sonst b06)")
     args = ap.parse_args()
+    cell = args.cell
+    ref_cell = args.ref_cell or ("b01" if cell == "b09" else "b06")
+    stages = {"b09": ("g3-b10", "g3-b11"), "b16": ("g3-b17", "g3-b18")}
+    st2, st3 = stages.get(cell, ("Stufe 2", "Stufe 3"))
+    pre = f"g3_{cell}_stage2_rule"
+    out_path = args.out or f"evaluations/artifacts/{pre}.json"
     t0 = time.time()
     res = {}
     for s in args.seeds:
-        man = sorted((ROOT / "models").glob(f"manifest_train_g3-b09s{s}_p_*.json"))[-1].relative_to(ROOT).as_posix()
-        r = analyse_seed(s, f"evaluations/artifacts/g3_b09_stage2_rule_s{s}_eval.json", man)
+        man = sorted((ROOT / "models").glob(f"manifest_train_g3-{cell}s{s}_p_*.json"))[-1].relative_to(ROOT).as_posix()
+        r = analyse_seed(s, f"evaluations/artifacts/{pre}_s{s}_eval.json", man)
         r.pop("_per"); r.pop("_names")
-        r["mitlesen_ohne_verdikt"] = {
-            "was": "Luecke Val minus Train des Wert-Briers je Epoche (Train = 100 feste Trainingsdateien, "
-                   "evaluations/artifacts/g3_b09_train_files_100.txt, Val = 100 Dateien g3-Val-Satz) und Epoche des "
-                   "Brier-Minimums (nur Epochenstaende ep1..4), g3-b09 gegen den Bezug g3-b01 gleichen Seeds (freier Kopf)",
-            **gap_block(s)}
+        # Mitlesen: bei b09 Pflicht (Bestand), bei anderen Zellen nur mit vorhandenen Train-/Bezugs-Artefakten
+        have_gap = cell == "b09" or all((ROOT / f"evaluations/artifacts/{pre}_{k}_s{s}.json").exists()
+                                        for k in ("train", "ref_val"))
+        if have_gap:
+            r["mitlesen_ohne_verdikt"] = {
+                "was": "Luecke Val minus Train des Wert-Briers je Epoche (Train = 100 feste Trainingsdateien, "
+                       f"evaluations/artifacts/g3_{cell}_train_files_100.txt, Val = 100 Dateien g3-Val-Satz) und Epoche des "
+                       f"Brier-Minimums (nur Epochenstaende ep1..4), g3-{cell} gegen den Bezug g3-{ref_cell} gleichen Seeds (freier Kopf)",
+                **gap_block(s, cell, ref_cell)}
         res[f"seed{s}"] = r
         print(f"Seed {s}: K {r['K']} ({r['K_brier_r3_r5']:.5f}) P {r['P']} ({r['P_brier_r3_r5']:.5f}) "
               f"diff {r['diff_P_minus_K']:+.5f} KI {r['diff_ci95']} -> {r['verdict_seed']}", flush=True)
     v = [r["verdict_seed"] for r in res.values()]
     if all(x.startswith("Verfall") for x in v):
-        overall = "Verfall (beide Seeds): g3-b10 laeuft ab K"
+        overall = f"Verfall (beide Seeds): {st2} laeuft ab K"
     elif all(x.startswith("kein Verfall") for x in v):
-        overall = "kein Verfall nachgewiesen (beide Seeds): Stufe 2 entfaellt, g3-b11 sitzt auf Stand P"
+        overall = f"kein Verfall nachgewiesen (beide Seeds): Stufe 2 entfaellt, {st3} sitzt auf Stand P"
     else:
         overall = "Seeds uneinig: Nutzer-Entscheid"
     out = {"tool": "tools/probes/g3_b09_stage2_rule.py", "prereg": "PREREG_entity_g3_window.md par.15.3",
            "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "seeds": res, "verdict": overall,
            "laufzeit": {"wanduhr_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time(), 1), "threads": 1,
                         "s_je_partie": None, "note": "Nachrechnung aus Artefakten, keine Partien"}}
-    (ROOT / args.out).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    (ROOT / out_path).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     print(overall)
 
 

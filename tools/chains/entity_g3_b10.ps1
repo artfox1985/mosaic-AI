@@ -18,10 +18,15 @@
 # oder "FEHLER seed N <Code> <Zeit>".
 # Start im Terminal-Tab aus dem Projektordner, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_b10.ps1
+# -SourceCell b16: dieselbe Stufe fuer den Kopf-Ast auf 52.000 mit Chip-Gedaechtnis (PREREG_entity_g4_experiment_plan.md par.9):
+# Quelle g3-b16sN (Regel-Artefakt evaluations/artifacts/g3_b16_stage2_rule.json), Rezeptklasse b17, Name g3-b17sN_p, Status
+# logs/g3_b17.status, Laufzeit evaluations/artifacts/g3_b17_chain_laufzeit.json (kein -Smoke); Fenster, Cache und Chip-Faktor
+# kommen aus der Klasse (eine Quelle). Ohne -SourceCell (Default b09) unveraendert g3-b09 -> g3-b10.
 # -DryRun: Vorbedingungen melden (als Warnung) und nur die Befehle drucken. -Smoke: winzige Teilmenge (12 Trainings- plus
 # 4 Val-Dateien), Klasse b10smoke, Namen g3-b10sN_smoke_p, 2 Epochen; Zwischenstaende dort loeschen die Aufrufer selbst.
 param(
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
+    [ValidateSet("b09", "b16")][string]$SourceCell = "b09",
     [switch]$Smoke,
     [switch]$DryRun
 )
@@ -29,7 +34,12 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
-$status = if ($Smoke) { "logs/g3_b10_smoke.status" } else { "logs/g3_b10.status" }
+# Stufe 2 je Quellzelle: b09 -> g3-b10 (Klasse b10), b16 -> g3-b17 (Klasse b17)
+$stageCell = if ($SourceCell -eq "b16") { "b17" } else { "b10" }
+if ($Smoke -and $SourceCell -ne "b09") { Write-Host "ABBRUCH: -Smoke gibt es nur fuer -SourceCell b09"; exit 2 }
+$srcArm = "g3-$SourceCell"
+$outArm = "g3-$stageCell"
+$status = if ($Smoke) { "logs/g3_b10_smoke.status" } else { "logs/g3_$stageCell.status" }
 New-Item -ItemType Directory -Force logs | Out-Null
 $script:step = "start"
 function Set-Step([string]$s) { $script:step = $s; "laeuft $s seit $(Get-Date -Format s)" | Set-Content $status; Write-Host "=== $(Get-Date -Format s) $s" }
@@ -40,16 +50,21 @@ function Fail([string]$why, [int]$code = 1) {
 }
 
 $recipePath = "models/entity_g3_train.recipe.json"
-$ruleArtifact = "evaluations/artifacts/g3_b09_stage2_rule.json"
-$cls = if ($Smoke) { "b10smoke" } else { "b10" }
+$ruleArtifact = "evaluations/artifacts/g3_$($SourceCell)_stage2_rule.json"
+$cls = if ($Smoke) { "b10smoke" } else { $stageCell }
 $problems = @()
-foreach ($f in @($recipePath, $ruleArtifact, "data/window_entity_g3_26k.txt", "data/window_entity_g3_26k_train.txt", "data/window_entity_g3_val.txt")) {
+if (-not (Test-Path $recipePath)) { Fail "fehlt: $recipePath" }
+$recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
+if ($null -eq $recipe.classes.$cls) { Fail "Klasse $cls fehlt im Rezept $recipePath" }
+# Fenster-Listen aus der Klasse (b10: 26k, b17: 52k); der Smoke liest die 26k-Listen
+$fileList = if ($Smoke) { "data/window_entity_g3_26k.txt" } else { [string]$recipe.classes.$cls.file_list }
+if ($fileList -notmatch 'window_entity_g3_(26k|52k)\.txt$') { Fail "file_list der Klasse $cls ist keine g3-Fensterliste: $fileList" }
+$trainList = "data/window_entity_g3_$($Matches[1])_train.txt"
+foreach ($f in @($recipePath, $ruleArtifact, $fileList, $trainList, "data/window_entity_g3_val.txt")) {
     if (-not (Test-Path $f)) { $problems += "fehlt: $f" }
 }
 if ($problems.Count -gt 0) { foreach ($p in $problems) { Write-Host "ABBRUCH: $p" }; Fail ($problems -join "; ") 2 }
 $rule = Get-Content $ruleArtifact -Raw -Encoding utf8 | ConvertFrom-Json
-$recipe = Get-Content $recipePath -Raw -Encoding utf8 | ConvertFrom-Json
-if ($null -eq $recipe.classes.$cls) { Fail "Klasse $cls fehlt im Rezept $recipePath" }
 if (-not $Smoke -and -not (Test-Path ([string]$recipe.classes.$cls.cache_file))) { $problems += "fehlt: $($recipe.classes.$cls.cache_file)" }
 
 # je Seed: K, Datei, Start der Lernrate aus dem Artefakt der Regel
@@ -62,8 +77,8 @@ foreach ($s in $Seed) {
     if ($k -match '^e(\d+)p(\d{2})$') { $startEpoch = ([int]$Matches[1] - 1) + [double]$Matches[2] / 100.0 }
     elseif ($k -match '^ep(\d+)$') { $startEpoch = [double][int]$Matches[1] }
     else { Fail "Seed ${s}: K '$k' hat keine bekannte Namensform (eXpYY oder epN)" }
-    $kName = "g3-b09s$($s)_p_$k"
-    $name = if ($Smoke) { "g3-b10s$($s)_smoke_p" } else { "g3-b10s$($s)_p" }
+    $kName = "$($srcArm)s$($s)_p_$k"
+    $name = if ($Smoke) { "g3-b10s$($s)_smoke_p" } else { "$($outArm)s$($s)_p" }
     if (-not (Test-Path "models/alphazero_$kName.pth")) { $problems += "fehlt: models/alphazero_$kName.pth" }
     if (@(Get-ChildItem "models/alphazero_$($name)*.pth" -ErrorAction SilentlyContinue).Count -gt 0) {
         $problems += "liegt schon: models/alphazero_$($name)*.pth (nicht ueberschreiben, melden)"
@@ -95,17 +110,17 @@ foreach ($p in $plan) {
            "--lr-schedule-start-epoch", $p.Start)
     $runs += ,@{ Plan = $p; Args = $a }
 }
-Write-Host "=== $(Get-Date -Format s) g3-b10 (Klasse $cls, Seeds $($Seed -join ','), Smoke $($Smoke.IsPresent)); Nebenlast: $($sideLoad.Count) Prozess(e)"
+Write-Host "=== $(Get-Date -Format s) $outArm (Quelle $srcArm, Klasse $cls, Seeds $($Seed -join ','), Smoke $($Smoke.IsPresent)); Nebenlast: $($sideLoad.Count) Prozess(e)"
 foreach ($p in $plan) { Write-Host "    Seed $($p.Seed): K $($p.K) -> Datei $($p.KName), --lr-schedule-start-epoch $($p.Start), Name $($p.Name)" }
 if ($DryRun) {
-    if ($Smoke) { Write-Host "[DryRun] schreibt $smokeList (12 Zeilen aus data/window_entity_g3_26k_train.txt, 4 aus data/window_entity_g3_val.txt)" }
+    if ($Smoke) { Write-Host "[DryRun] schreibt $smokeList (12 Zeilen aus $trainList, 4 aus data/window_entity_g3_val.txt)" }
     foreach ($r in $runs) { Write-Host "[DryRun] python $($r.Args -join ' ')" }
     exit 0
 }
 
 if ($Smoke) {
     $lines = @("# Smoke-Liste fuer entity_g3_b10.ps1 -Smoke (12 Trainings- plus 4 Val-Dateien aus den g3-Listen); kein Messwert.")
-    $lines += Get-ListEntries "data/window_entity_g3_26k_train.txt" 12
+    $lines += Get-ListEntries $trainList 12
     $lines += Get-ListEntries "data/window_entity_g3_val.txt" 4
     $lines | Set-Content $smokeList -Encoding utf8
 }
@@ -124,13 +139,14 @@ $wall = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
 if (-not $Smoke) {
     $art = [ordered]@{
         tool = "tools/chains/entity_g3_b10.ps1"; prereg = "evaluations/PREREG_entity_g3_window.md par.15.2"
+        quelle = $srcArm; klasse = $cls
         wanduhr_s = $wall; wanduhr_s_je_seed = $secs
         nebenlast_prozesse_beim_start = $sideLoad; gebremst = ($sideLoad.Count -gt 0)
-        hinweis = "threads und Epochenlaufzeiten je Lauf: laufzeit-Block im Manifest models/manifest_train_g3-b10sN_p_*.json"
+        hinweis = "threads und Epochenlaufzeiten je Lauf: laufzeit-Block im Manifest models/manifest_train_$($outArm)sN_p_*.json"
         k = [ordered]@{ }
     }
     foreach ($p in $plan) { $art.k["seed$($p.Seed)"] = [ordered]@{ K = $p.K; datei = $p.KName; lr_schedule_start_epoch = $p.Start } }
-    $art | ConvertTo-Json -Depth 5 | Set-Content "evaluations/artifacts/g3_b10_chain_laufzeit.json" -Encoding utf8
+    $art | ConvertTo-Json -Depth 5 | Set-Content "evaluations/artifacts/g3_$($stageCell)_chain_laufzeit.json" -Encoding utf8
 }
 "fertig $(Get-Date -Format s) wanduhr_s $wall" | Set-Content $status
-Write-Host "=== $(Get-Date -Format s) g3-b10 fertig, Wanduhr $wall s (je Lauf: laufzeit-Block im Manifest)"
+Write-Host "=== $(Get-Date -Format s) $outArm fertig, Wanduhr $wall s (je Lauf: laufzeit-Block im Manifest)"
