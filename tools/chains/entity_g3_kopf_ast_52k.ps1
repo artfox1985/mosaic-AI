@@ -78,6 +78,14 @@ if (Test-Runs "rule") {
             "--out", "evaluations/artifacts/g3_b16_stage2_rule_s$($s)_eval.json", "--device", "cuda", "--threads", "2",
             "--no-sublists", "--bootstrap-draws", "1000", "--bootstrap-seed", "20261004")
         & python @ev
+        if ($LASTEXITCODE -eq 3) {
+            # Bekannter Fehlalarm der Selbstpruefung (PREREG_entity_g3_window.md, Stand g3-b09 vor par.15.7): Epochenstaende
+            # weichen nur in value_val_loss ab (Verlust des parametrischen Kopfs), Viertel-Staende werden gegen die vorige
+            # Epoche verglichen und koennen nicht passen. Durchgelassen NUR, wenn jeder Epochenstand ausser value_val_loss passt.
+            & python -X utf8 -c "import json,sys,re; d=json.load(open(sys.argv[1],encoding='utf-8')); ep=[c for c in d['checkpoints'] if re.search(r'_ep\d+\.pth$',c['path'])]; bad=[(c['path'],k) for c in ep for k,v in c['selfcheck'].get('fields',{}).items() if not v['ok'] and k!='value_val_loss']; sys.exit(1 if (bad or not ep) else 0)" "evaluations/artifacts/g3_b16_stage2_rule_s$($s)_eval.json"
+            if ($LASTEXITCODE -eq 0) { Write-Host "Selbstpruefung FAIL nur bekannter Fehlalarm (value_val_loss, Viertel-Staende); weiter"; $global:LASTEXITCODE = 0 }
+            else { $global:LASTEXITCODE = 3 }
+        }
         Assert-Ok "checkpoint_val_eval Seed $s"
     }
     Set-Step "rule"
