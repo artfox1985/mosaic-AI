@@ -127,11 +127,25 @@ def widen_features(feats: np.ndarray, states: list, n_planes_values: int, input_
     return np.stack(rows)
 
 
+def native_row_buffer(feats: np.ndarray, engine_len: int) -> np.ndarray:
+    """Zeilen fuer `entity_native_eval_json`: die Engine verlangt je Zeile
+    `max(net.input_size(), NUM_PLANES_VALUES + INPUT_SIZE)` Werte (engine/src/lib.rs, entity_native_eval_json),
+    also mindestens die Bestandsbreite. Eine schmalere S4-Zeile (Flach 798) wird hinten mit Nullen auf
+    `engine_len` aufgefuellt. Gelesen werden die Nullen nie: nativ und tract schneiden den Flachteil als
+    `s[NUM_PLANES_VALUES..NUM_PLANES_VALUES + flat]` (engine/src/net.rs native_outputs_for,
+    split_planes_flat_batch_src)."""
+    if feats.shape[1] >= engine_len:
+        return feats
+    pad = np.zeros((feats.shape[0], engine_len - feats.shape[1]), dtype=feats.dtype)
+    return np.concatenate([feats, pad], axis=1)
+
+
 def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tmp: Path,
                      states: list | None = None) -> dict:
     ckpt = torch.load(str(ROOT / ckpt_path), map_location="cpu", weights_only=False)
     model, _enc = build_model_from_checkpoint_with_round_blocks(ckpt)
     model.eval()
+    engine_len = feats.shape[1]  # Zeilenlaenge des Engine-Merkmalsbaus (Planes + Bestandsbreite)
     if states is not None and model.input_size != feats.shape[1] - n_planes_values:
         feats = widen_features(feats, states, n_planes_values, model.input_size)
     onnx_path = tmp / (Path(ckpt_path).stem + ".onnx")
@@ -142,7 +156,8 @@ def check_checkpoint(ckpt_path: str, feats: np.ndarray, n_planes_values: int, tm
     with torch.no_grad():
         heads = named_outputs(model, model(planes, flats))
     heads = {k: v.numpy() for k, v in heads.items()}
-    nat = json.loads(mr.entity_native_eval_json(str(onnx_path), feats.reshape(-1).tolist(), feats.shape[0]))
+    nat = json.loads(mr.entity_native_eval_json(str(onnx_path), native_row_buffer(feats, engine_len).reshape(-1).tolist(),
+                                                feats.shape[0]))
     rows = nat["rows"]
     res: dict = {"checkpoint": ckpt_path, "native": nat["native"], "n_rows": len(rows), "max_abs": {}}
     res["max_abs"]["value"] = max_abs([r["value"] for r in rows], heads["value"].reshape(-1))
