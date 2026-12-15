@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), wartet auf Nutzer-Entscheid; ST gebaut; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
-<!-- OFFEN: Nutzer-Entscheid zum S4-Einbruch g3-b14 (Margin -6,65, z -9,4) und Folge fuer g4; Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Kostentore ST (mit S-Spec) und S4; S4-Arme (2) und (2S) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), wartet auf Nutzer-Entscheid; ST-Kostentor gelaufen (Faktor 1,06, mit S 1,45); S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- OFFEN: Nutzer-Entscheid zum S4-Einbruch g3-b14 (Margin -6,65, z -9,4) und Folge fuer g4; Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid ST-Arena nach Kostentor (ST Faktor 1,06, mit S 1,45); S4-Arme (2) und (2S) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -738,6 +738,25 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
         sagt: wie S4 MIT ST abschneidet (Hauptarm (2) und (2S) sind ungemessen) und wie ein Korpus ohne Loeser wirkt.
       - **Folge fuer g4: kein Verdikt hier**, Nutzer-Entscheid (Nutzer-Satz par.4i-f: "das netz-tiling kommt so oder
         so").
+  - **KOSTENTORE GELAUFEN 2026-12-15, exklusiv** (Maschine von der g3-Sitzung freigegeben; kein Wheel-Tausch noetig,
+    `engine/` seit `e71b0f49` unveraendert, Anker dort GRUEN). Kein Staerke-Urteil.
+    - **ST-Kostentor** (`tools/chains/entity_st_cost_gate.ps1`, neu `-Variant`): Netz `g3-b14s1` (S4, leaf eu), Spec
+      der b14-Arena (zwei Paesse roh, S0), 10 Paare = 20 Partien je Lauf, Arena-Seed 20261401, 14 Threads, @400.
+      Einheit Wanduhr je Partie (beide Seiten zusammen, nur Seite B mit ST).
+      - **Ohne S:** Bestand 7,58 s, ST 8,05 s je Partie, Faktor **1,06** (+0,47 s). Ankunft an der Tiling-Grenze 14,2 %
+        der Sims (n 480.018 Sims in 1.224 Suchen, R1-R4 je 11-17 %), 5.591 Grenzknoten, 106 Abschluesse je Suche,
+        kein Rueckfall; ST waehlt an 8,0 % der Grenzknoten anders als S0. Artefakte `st_cost_gate_s1{,_base,_st,_counters}.json`.
+      - **Mit S** (`two_pass_symmetric` 1 auf beiden Seiten, Spec `g3_b14_specs/p2s_g3-b14s1.spec.json`): Bestand
+        6,77 s, ST 9,82 s je Partie, Faktor **1,45** (+3,05 s). Ankunft 15,3 %, 6.989 Grenzknoten, 257 Abschluesse je
+        Suche, 51 Rueckfaelle wegen Budget (R3/R4), andere Wahl als S0 an 26,6 % der Grenzknoten. Artefakte
+        `st_cost_gate_s1_s{,_base,_st,_counters}.json`.
+      - Lesart (Herleitung, nicht geprueft): S laesst mehr Abschluesse je Grenzknoten bewerten, daher die Mehrkosten;
+        n 20 Partien je Lauf, ein Seed, die Faktoren sind Planungsgroessen, keine Schaetzung mit Fehlerband.
+    - **S4-Kostenmessung** (`engine/examples/solver_input_cost_probe.rs`, `--games 20 --stride 3 --seed 1`, ein
+      Thread, Loeser-Zwischenspeicher an; Artefakt `solver_input_cost.json`): n 1.038 Zustaende, Merkmalsbau mit
+      Loeser-Werten 158 us, ohne 5,7 us je Zustand, **Loeser-Anteil am Merkmalsbau 96 %** (Drafting 96 %, Tiling 98 %;
+      R3-Tiling 671 gegen 8,9 us). Das ist NICHT der Anteil an der Partiezeit; der folgt erst mit dem
+      Merkmalsbau-Anteil aus dem Self-Play-Kostenprofil (`profiling.rs`, FeatureBuild), nicht gemessen.
   - **ST GEBAUT 2026-12-14** (Zweig `st-tiling-leaf`, nach main gemischt als `af36a968`). Spec-Feld
     `tiling_leaf_enumeration` (0/1, Default 0, je Seite). Bei 1 bekommt ein Grenzknoten der Drafting-Suche (terminal,
     Phase Tiling, Runde 1-4; Blatt-Entscheid heute in `make_node_at`, net_mcts.rs, nicht mehr Zeile 4840) das

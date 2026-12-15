@@ -18,6 +18,8 @@
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_st_cost_gate.ps1 -Model models/<netz>_leafeu.onnx -Spec models/<spec>.spec.json -Seed 1
 # -DryRun druckt nur die Befehle und prueft die Vorbedingungen.
+# -Variant <kurz> haengt "_<kurz>" an Tag und Statusdatei, damit ein zweiter Lauf auf derselben Seed-Nummer mit anderer
+# Basis-Spec (z.B. Arm S: Basis plus two_pass_symmetric 1, par.4i-f "ARM S UNTER ST") den ersten nicht ueberspringt.
 param(
     [Parameter(Mandatory = $true)][string]$Model,
     [Parameter(Mandatory = $true)][string]$Spec,
@@ -25,12 +27,14 @@ param(
     [ValidateRange(5, 100)][int]$Pairs = 10,
     [int]$Threads = 14,
     [int]$Sims = 400,
+    [ValidatePattern('^[a-z0-9]*$')][string]$Variant = "",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
-$status = "logs/st_cost_gate_s$Seed.status"
+$suffix = $(if ($Variant) { "_$Variant" } else { "" })
+$status = "logs/st_cost_gate_s$Seed$suffix.status"
 function Fail([string]$why, [int]$code = 1) {
     "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status
     Write-Host "FEHLER: $why"
@@ -38,7 +42,7 @@ function Fail([string]$why, [int]$code = 1) {
 }
 $arenaSeed = @{ 1 = 20261401; 2 = 20261402 }[$Seed]
 $stSpec = $Spec -replace '\.spec\.json$', '_st.spec.json'
-$tag = "st_cost_gate_s$($Seed)"
+$tag = "st_cost_gate_s$($Seed)$suffix"
 $outBase = "evaluations/artifacts/$($tag)_base.json"
 $outSt = "evaluations/artifacts/$($tag)_st.json"
 $outSum = "evaluations/artifacts/$($tag).json"
