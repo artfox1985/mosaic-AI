@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b11 schlaegt g3-b01 +2,14 (z 3,0, par.15.8); g4-Kandidaten par.14. -->
-<!-- OFFEN: Promotion oder Weiterlauf nach bestandenem Tor g3-b01 beim Nutzer; Folge der Arena g3-b11 gegen g3-b01 fuer g4 beim Nutzer -->
+<!-- OFFEN: Promotion oder Weiterlauf nach bestandenem Tor g3-b01 beim Nutzer -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1184,3 +1184,11 @@ aus Spalten oder Strafleiste; R5 kippt leicht zurueck (beschreibend, kein Verdik
 
 Offen: was der Gewinn fuer g4 bedeutet (Kopf als Standard? Kombination mit Fenster 52k aus Plan T, das hier nicht
 mitlief: g3-b11 sitzt auf dem 26k-Bezug). Nutzer-Entscheid.
+
+### par.15.9 Folge fuer g4 (2026-12-15)
+
+Die Folge der Arena g3-b11 gegen g3-b01 fuer g4 hat der Nutzer am 2026-12-15 entschieden: der Kopf-Ast wird auf dem
+g4-Paket (52.000, Chip-Gedaechtnis) wiederholt und gegen dasselbe Paket ohne Kopf-Ast gemessen
+(`PREREG_entity_g4_experiment_plan.md` par.9a). Ergebnis dort par.9a-2 (Regel par.15.3: kein Verfall, Stufe 2 entfaellt)
+und par.9a-3 (g3-b18 gegen g3-b06 +1,40 je Partie, z 2,27): der Kopf-Ast kommt in g4.
+

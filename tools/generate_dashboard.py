@@ -99,7 +99,7 @@ class Prereg:
 @dataclass
 class StatusFile:
     name: str         # Dateiname ohne .status
-    state: str        # laeuft / fertig / FEHLER / unbekannt
+    state: str        # laeuft / fertig / FEHLER / ABGEBROCHEN / unbekannt
     step: str
     when: str
     wall_s: float | None
@@ -153,11 +153,11 @@ def detect_parts(head_text: str, file_head: str) -> set:
 def parse_status(name: str, text: str) -> StatusFile:
     raw = " ".join(text.split())
     first = raw.split(" ", 1)[0] if raw else ""
-    state = first if first in ("laeuft", "fertig", "FEHLER") else "unbekannt"
+    state = first if first in ("laeuft", "fertig", "FEHLER", "ABGEBROCHEN") else "unbekannt"
     m = ISO_RE.search(raw)
     w = WALL_RE.search(raw)
     step = ""
-    if state in ("laeuft", "FEHLER"):
+    if state in ("laeuft", "FEHLER", "ABGEBROCHEN"):
         rest = raw.split(" ", 1)[1] if " " in raw else ""
         step = rest.split(" seit ")[0] if state == "laeuft" else rest
         step = ISO_RE.sub("", step).strip()
@@ -276,7 +276,8 @@ def build_tasks(chains: list[Chain], orphans: list[StatusFile], now: dt.datetime
 # Tessa gegen Entity-Linie: Arena-Artefakte
 # --------------------------------------------------------------------------
 
-GATE_RE = re.compile(r"^(?:gate|paired)_(g(\d+)-b(\d+))s(\d)_vs_tessa_live_s(\d+).*\.json$")
+# Praefix frei: gate_/paired_ (Tor-Arenen) oder ein Ketten-Praefix wie g3_b06_tessa_t78_ (Ketten-Arenen gegen Tessa)
+GATE_RE = re.compile(r"^(?:.*_)?(g(\d+)-b(\d+))s(\d)_vs_tessa_live_s(\d+).*\.json$")
 COMPANION_KINDS = ("columns", "rounds", "plate_points")
 
 
@@ -304,7 +305,7 @@ def _wmean(pairs):
 def load_seed(art_dir: Path, main: Path, entity: str, model: str, seed_tag: str) -> dict:
     d = json.loads(main.read_text(encoding="utf-8"))
     out = {"main": main.name, "entity": entity, "n_games": d.get("n_games_total"),
-           "sprt": d.get("sprt_verdict")}
+           "sprt": None if d.get("fixed_length") else d.get("sprt_verdict")}
     plate = find_companion(art_dir, main, model, seed_tag, "plate_points")
     cols = find_companion(art_dir, main, model, seed_tag, "columns")
     rnds = find_companion(art_dir, main, model, seed_tag, "rounds")
@@ -338,7 +339,7 @@ def find_entity_comparison(art_dir: Path | None = None) -> dict | None:
     models: dict[str, list] = {}
     for p in art_dir.iterdir():
         m = GATE_RE.match(p.name)
-        if m and not re.search(r"_(columns|rounds|plate_points)", p.name):
+        if m and not re.search(r"_(columns|rounds|plate_points|chips)", p.name):
             models.setdefault(m.group(1), []).append((int(m.group(4)), m.group(5), p))
     if not models:
         return None
@@ -468,7 +469,7 @@ def fmt_time(iso: str) -> str:
 
 def badge(state: str) -> str:
     cls = {"laeuft": "run", "FEHLER": "err", "fertig": "ok"}.get(state, "idle")
-    label = {"laeuft": "laeuft", "FEHLER": "FEHLER", "fertig": "fertig"}.get(state, state)
+    label = {"laeuft": "laeuft", "FEHLER": "FEHLER", "fertig": "fertig", "ABGEBROCHEN": "abgebrochen"}.get(state, state)
     return f'<span class="b {cls}">{esc(label)}</span>'
 
 
