@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt ueber drei Seeds: +1,62 Punkte (z 3,34, 120 Bloecke; Seeds +0,13 / +2,55 / +2,17) und ist nach der Nutzer-Regel die neue Blockform (par.11, par.12); Folgen fuer Bau und Referenz noch nicht entschieden. -->
-<!-- OFFEN: Folgen der Blockform d fuer Bau und Referenz nicht entschieden (par.12) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | Beleg: A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt ueber drei Seeds: +1,62 Punkte (z 3,34, 120 Bloecke; Seeds +0,13 / +2,55 / +2,17) und ist nach der Nutzer-Regel die neue Blockform (par.11, par.12); Bau und Referenz der g3-Linie laufen in Form d (par.13). -->
 # Entity-Linie: die vier Rundenkoepfe lernen das Rundenergebnis
 
 ## par.0 Herkunft und Abgrenzung
@@ -653,3 +652,21 @@ rundenbloecke. die frage ist gegen wenn b87s3 spielt. b28s1 oder s2?"*; auf den 
     mu 0) ist die neue Form der Rundenbloecke. Was das im Bau heisst (welche Kette kuenftige A1-Laeufe nehmen, ob
     g2-b28 als Referenz der Arenen durch g2-b87 ersetzt wird), ist nicht registriert und braucht einen
     Nutzer-Entscheid.
+
+## par.13 Folgen fuer Bau und Referenz: in der Linie umgesetzt, Prereg geschlossen (2026-12-15, Nutzer: "ja registrier das so")
+
+Die beiden in par.12 offen gelassenen Folgen sind durch die g3-Linie entschieden worden; hier nur nachgetragen:
+
+1. **Bau:** alle g3-Ketten (`tools/chains/entity_g3_plan_t.ps1`, `entity_g3_b11.ps1`, `entity_g3_b14.ps1`,
+   `entity_g3_b19.ps1`) bauen die Rundenbloecke ueber `tools/chains/g3_block_stages.ps1` in Form d: A1 (Lehrer),
+   Stufe 1 `round_margin` (Rest-Margin der Runde), Stufe 2 `round_dist_convolved` (Faltung der Rundenverteilung mit
+   der Verteilung ab der Folgerunde vom A1-Lehrer), mu 0, Export leaf eu (Kettenkopf `g3_block_stages.ps1:1-8`,
+   Docstring `tools/probes/round_block_probe.py:163-182`, 2026-12-15 gelesen).
+2. **Referenz:** g2-b87 war Erzeuger der g3-Erzeugung und Bezug der Plan-T-Arenen (`PREREG_entity_g3_experiment_plan.md`
+   par.13a, gepoolt gegen g2-b87); die Bezuege danach (g3-b01, g3-b06) sind selbst Form-d-Netze. g2-b28 dient
+   nicht mehr als Arena-Referenz.
+
+Damit ist die Frage dieser Prereg beantwortet (Form d traegt, par.12) und ihre Folge umgesetzt. Eine staerkere
+Gewichtung der Rundenmarge in den fruehen Runden ist als kleinerer, nicht registrierter Kandidat in
+`PREREG_entity_net_tiling.md` erwaehnt.
+
