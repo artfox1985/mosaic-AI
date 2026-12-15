@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena des Pakets plus Kontrast Kopf-Ast auf 52k geplant (par.9). -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): g3-b06 gegen Tessa, Kontrast Kopf-Ast g3-b18 gegen g3-b06. -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Tessa-Arena g3-b06 (par.9a); Kopf-Ast g3-b16 bis b18 und Kontrast-Arena (par.9a) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -440,3 +440,33 @@ Erwartung, folgt bei Bedarf ein kleiner Teilfaktorplan ueber die Bausteine (Nutz
 ausgewertet (S4-Eingang traegt in g3); Bauform des Netz-Tilings fuer das Paket (ST mit S0-Blatt, Arm (2S)); Rezept des
 Kopf-Asts auf 52.000 (Stufe-2-Regel par.15.3 der g3-Fenster-Prereg sinngemaess; Kennungen beim Bau, vorher greppen).
 Lauf nur auf Wort des Nutzers.
+
+## par.9a Eingetaktet 2026-12-15: Kontrast Kopf-Ast mit S0 und Paket ohne Kopf-Ast gegen Tessa (registriert VOR Bau und Lauf)
+
+Nutzer 2026-12-15: *"takte auch Paket mit Kopf-Ast gegen dasselbe Paket ohne ein. hier aber noch mit S0. solang das
+netz tiling thema noch nicht geklaert. dann lass das paket ohne kopf ast gegen tessa spielen."*
+
+**Was das gegenueber par.9 aendert:** das Netz-Tiling (S4-Eingang, ST) ist noch offen (`PREREG_entity_net_tiling.md`
+par.4i-f: S4 ohne ST bricht in g3 ein, Hauptarm (2) laeuft). Bis dahin wird das Paket MIT Loeser-Eingaben und S0-Tiling
+gemessen. Paket = Fenster 52.000 plus Chip-Gedaechtnis, Form-Ziel und Weight Decay aus (par.13a der g3-Plan-Prereg:
+C und E nicht Standard, D gesetzt). **Das ist genau Plan-T-Zelle g3-b06** (Rezeptklasse b06; gepoolt +9,09 gegen
+g2-b87), sie braucht kein neues Training.
+
+1. **Paket ohne Kopf-Ast gegen Tessa:** g3-b06sN (Seite A) gegen `tessa_live` (Seite B, v35-b16 brierbest in ihrer
+   Spec). Aufbau wie die g2-b87-Tessa-Arena (200 Paare @400, Block 5, nativ), Seite A in der g3-Arenaform zwei Paesse
+   roh (`single_pass_other_val` 0; Nutzer 2026-12-14 fuer g3-Arenen). Kette `tools/chains/entity_g3_b06_tessa_arena.ps1`,
+   Tags/Seeds t78/20261397 (s1), t79/20261398 (s2). Mass: Margin gepaart (Tessa minus b06), gepoolt 80 Bloecke, sechs
+   Kennzahlen plus Chip-Nutzung. Reine Standortbestimmung, kein Tor; Vergleichswert die g2-b87-Tessa-Arena
+   (`tools/chains/entity_g2_b87_tessa_report.md`), dort aber mit Bestands-Pass-Einstellung (Unterschied benannt).
+   Ersetzt den Abschluss "b08 mit bester Plan-S-Spec gegen tessa_live" aus par.13a der g3-Plan-Prereg NICHT stillschweigend:
+   jener bleibt offen, bis der Nutzer ihn streicht.
+2. **Kontrast Kopf-Ast auf 52.000 mit Chip:** Kopf-Ast-Stufen wie g3-b09 -> b10 -> b11 (`PREREG_entity_g3_window.md`
+   par.15), aber auf den Daten von b06: **g3-b16** (Stufe 1, parametrischer Wert-Hauptkopf, Viertel-Zwischenstaende),
+   **g3-b17** (Stufe 2, Lehrerstufe ab dem Brier-besten Stand nach der Regel par.15.3), **g3-b18** (Rundenbloecke `d`).
+   Kennungen vor dem Bau gegreppt, frei (g3-b15 ist auf dem Zweig `engine-g3-branches` vergeben). Arena g3-b18sN
+   (Seite B) gegen g3-b06sN (Seite A), beide in der g3-Arenaform, S0, Tags/Seeds t81/20261399 (s1), t82/20261403 (s2).
+   Regel aus par.9 Nr. 2: der Kopf-Ast kommt in g4 nur bei z >= 2 gepoolt; sonst entfallen seine Stufen.
+   Kosten-Bezug: auf 26.000 kosteten g3-b10 plus g3-b11 zusammen 10.752 s fuer beide Seeds (GEBREMST), dazu g3-b09.
+3. **Reihenfolge auf der Hauptmaschine:** CPU: Hauptarm (2) der Netz-Tiling-Messung (laeuft), dann Tessa-Arena s1, s2;
+   GPU parallel: g3-b16 bis g3-b18, sobald die Ketten gebaut und geprueft sind (Cache `data/.cache_g3_52k_chip1.h5` von
+   der zweiten Maschine kopiert, Hash-Abgleich); danach die Kontrast-Arena auf der CPU.
