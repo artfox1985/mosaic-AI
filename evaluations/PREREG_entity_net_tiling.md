@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 gebaut (eigene Prereg). S1-S3 zurueckgestellt. -->
-<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Loeser-Ziel-Kopf g3-b19 auswerten (eigene Prereg) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. -->
+<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid Kandidat 2 (Rundenmarge in die Rundenbloecke R1-R4) nach dem negativen g3-b19 -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -838,4 +838,6 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
   das Maximum ueber bis zu 512 verrauschte Netzwerte liegt systematisch zu hoch, als 70-%-Ziel lernt das Netz seine
   Ueberschaetzungen, Herleitung). (2) Rundenmarge als Beimischung ins Ziel der Rundenbloecke R1-R4: offen, Entscheid
   nach der Arena g3-b19 gegen g3-b14 (`PREREG_entity_solver_target_head.md` par.10.2; Seed 1 ohne Effekt, Seed 2 offen).
-
+- **g3-b19 TRAEGT NICHT (2026-12-15, `PREREG_entity_solver_target_head.md` par.10.3):** der Loeser-Kopf holt gegen
+  g3-b14 nichts (Seed 1 -0,12, Seed 2 nach 20 Bloecken -0,34), auf Nutzer-Entscheid wegen Aussichtslosigkeit beendet.
+  Nach der Empfehlung der g3-Sitzung ist Kandidat 2 damit zweitrangig; Entscheid beim Nutzer.

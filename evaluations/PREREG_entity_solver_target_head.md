@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: g3-b19 gebaut und trainiert (par.7, par.10.1); Arena 1 Seed 1 (t83) gegen g3-b14: Margin -0,12, SE 0,95, z -0,1, kein Effekt; Seed 2 (t84) auf Nutzerwunsch abgebrochen, Verdikt braucht beide Seeds (par.10.2). -->
-<!-- OFFEN: Arena t84 (g3-b19s2 gegen g3-b14s2) neu starten, nur auf Nutzer-Wort; danach Verdikt nach par.5 -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NICHT GETRAGEN, Abbruch wegen Aussichtslosigkeit auf Nutzer-Entscheid (par.10.3): gegen g3-b14 Seed 1 -0,12 (SE 0,95), Seed 2 nach 20 von 40 Bloecken -0,34 (SE 1,14). Arena 2 gegen g3-b01 entfaellt. -->
+<!-- OFFEN: Rueckbau des Knopfs (Modul, train.py, Rezeptklasse, Sonden-Option) oder Eintrag als bleibt (Nutzer) -->
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
 
@@ -188,4 +188,28 @@ Plattenpunkte, Chips.
   (nicht nachgerechnet). Neustart nur auf Nutzer-Wort; die Kette bricht nicht ab, weil kein Artefakt liegt.
 - Kein Verdikt: par.5 verlangt die gepoolten 80 Bloecke. Seed 1 allein spricht gegen einen Effekt in der Groesse des
   Einbruchs (-6,65): dessen Zehntel laege schon unter einem SE.
+
+### par.10.3 VERDIKT: nicht getragen (2026-12-15, Nutzer: *"Ja, registrieren"*)
+
+Abweichung von par.5, vom Nutzer entschieden: Seed 2 (t84) wird nicht zu Ende gespielt, das Verdikt steht auf 60 statt
+80 Bloecken. Begruendung (Nutzer: *"hätte meiner meinung nach nur sinn gehabt wenn es einen positiven effekt gezeigt"*):
+- Seed 1 (t83, 40 Bloecke): -0,12 Punkte je Partie, SE 0,95 (par.10.2).
+- Seed 2 (t84), aus dem Zwischenstand `g3_b19_vs_b14_t84_p2_g3-b19s2_vs_g3-b14s2_s20261406_fixed200.json.partial.json`
+  nachgerechnet (Rolle `NetzB` = g3-b19s2 laut `config.name_b`; Einheit Punkte je Partie, Mittel der beiden Partien
+  eines Paars, Block 5 Paare): 20 Bloecke = 100 Paare, **-0,34, SE 1,14, z -0,3**. Siege g3-b19 nach eigener Zaehlung
+  103, laut Zwischenstand 101 (Abweichung nicht geklaert, die Margin haengt nicht daran).
+- Rechnung zur Aussichtslosigkeit (Herleitung): "traegt" verlangt gepoolt z >= 2; bei einem gepoolten SE von rund 0,7
+  waeren das rund +1,4 Punkte je Partie ueber 80 Bloecke. Bisher stehen 40 x (-0,12) + 20 x (-0,34) = -11,6 Block-Punkte;
+  die restlichen 20 Bloecke muessten im Mittel rund +6 Punkte je Partie bringen, fast den ganzen Einbruch.
+
+**Folgen:**
+- Arena 2 (gegen g3-b01, t85/t86) entfaellt nach par.5. Die Tags t85/t86 und die Arena-Seeds 20261407/08 bleiben
+  ungenutzt.
+- Der Zwischenstand von t84 bleibt liegen; ein `--resume` waere moeglich (`tools/paired_gating.py`), die Kette
+  `tools/chains/entity_g3_b19_arena.ps1` reicht es aber nicht durch.
+- Lesart (Herleitung, nicht geprueft): der Kopf lernt die Loeser-Werte gut (par.10.1), sein Signal am Rumpf ist im
+  weiterverwendeten Stand nur ein Zehntel der Policy. Ob ein staerkeres Signal (Rumpfstand Epoche 4) etwas aendert, ist
+  NICHT gemessen und ohne Nutzer-Wort nicht vorgesehen.
+- Rueckbau (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): offen, Nutzer-Entscheid zwischen Rueckbau
+  und "bleibt" (Zeile 2).
 
