@@ -1,0 +1,143 @@
+<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: GEBAUT und als Lauf registriert (par.7, Nutzer 2026-12-15: "bau den kopf und registrier den lauf"); Kette tools/chains/entity_g3_b15.ps1, Arenen gegen g3-b14 (t83/t84) und g3-b01 (t85/t86), Abnahme par.5. Training und Arena taktet der Koordinator ein. -->
+<!-- OFFEN: Training g3-b15s1/s2 und Arena 1 (gegen g3-b14) einplanen (Koordinator); Arena 2 nur wenn Arena 1 traegt; Verdikt -->
+
+# PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
+
+Gehoert zu `PREREG_entity_net_tiling.md` par.4i-f (S4: Netz ohne die 92 Loeser-Werte im Eingang).
+
+## par.0 Herkunft
+
+Nutzer 2026-12-15 (an die g3-Sitzung, von dort uebergeben): *"kannst du die bewertung nicht als eigenes record feld
+mitnehmen und dennoch mit löser erzeugen? weil eigentlich soll das netz vom löser lernen"*, dann *"wenn er trägt und
+hilft können wir durchaus einen kopf dafür bauen"*. Damit ist die Regel "keine neuen Koepfe" (Nutzer 2026-09-14) fuer
+diesen Fall gelockert, unter der Bedingung, dass der Kopf in der Arena traegt. Auftrag zur Prereg: Nutzer 2026-12-15
+(*"schreib die Prereg für den Löser-Kopf"*).
+
+## par.1 Frage in Klartext, und warum es dafuer einen Kopf braucht
+
+Heute (g3-b01) SIEHT das Netz die Loeser-Bewertung: 92 Zahlen im Eingang, je Spieler die vom Loeser erwarteten
+Rundenpunkte (`estimated_score`, 2 Werte) und die Vorschau, welche Felder der Loeser in dieser Runde belegen wuerde
+(Tiling-Projektion, 90 Werte). S4 nimmt diese 92 Zahlen aus dem Eingang. g3-b14 ist dieses Netz, und es verliert gegen
+g3-b01 gepoolt 6,65 Punkte je Partie (z -9,4; `PREREG_entity_net_tiling.md` par.4i-f, "BEFUND g3-b14").
+
+"Vom Loeser lernen" heisst hier: das Netz soll im Training diese Zahlen selbst VORHERSAGEN, ohne sie im Spiel gezeigt
+zu bekommen. Eine Vorhersage braucht einen Ausgang, an dem der Fehler gemessen und zurueckgegeben wird; dieser Ausgang
+ist der Kopf, eine kleine Ausgabeschicht auf dem gemeinsamen Rumpf. Der Kopf selbst wird im Spiel NICHT gebraucht: sein
+Nutzen ist, dass der Rumpf lernt, die Information zu bilden, die vorher von aussen kam. Der Export laesst ihn weg.
+
+Die Alternative OHNE Kopf ist, die 92 Werte im Eingang zu lassen (also g3-b01, kein S4). Ein eigenes Record-Feld ist
+nicht noetig: die Werte entstehen beim Merkmalsbau aus dem Spielzustand (`engine/src/features.rs:1491` fuer
+`estimated_score`, `features.rs:685-686` fuer die Projektion) und lassen sich fuer jedes vorhandene Record nachrechnen
+(Herleitung aus dem Code: der Bestands-Encoder ohne `MOSAIC_NO_SOLVER_INPUTS` erzeugt genau diese Werte; der Bau
+prueft es an einer Stichprobe).
+
+## par.2 Was dazu bekannt ist
+
+- Die Loeser-Werte sind teuer: 96 Prozent der Zeit des Merkmalsbaus (n 1.038 Zustaende, 158 gegen 5,7 Mikrosekunden je
+  Zustand; `docs/measured_runtimes.md`, S4-Kostenmessung). Anteil an der Partiezeit NICHT gemessen.
+- Vorbild fuer einen Kopf nur im Training: `opp_points_head` im Arm g2-b39, Export ohne ihn
+  (`engine/py/entity_towers_net.py:12-15`). Ob er getragen hat, ist hier NICHT nachgelesen.
+- Gradientenfluss im Turm-Netz (`entity_towers_net.py:22-24`): `points` und Policy schreiben in die geteilte Basis,
+  der Wert-Turm liest die Basis abgekoppelt (`base.detach()`). Ein Loeser-Kopf an der Basis formt also, was der
+  Wert-Turm liest, ohne dass der Wert-Verlust selbst die Basis bewegt.
+- Frueherer Versuch, Wissen per Lernziel ins Netz zu bringen: Destillation Block H, Platten unbewegt (Gedaechtnis,
+  NICHT nachgelesen; `PREREG_corpus_distillation.md` pruefen, bevor die Auswertung sich darauf beruft).
+
+## par.3 Bauform (Entwurf; Bau erst auf Nutzer-Wort)
+
+- **Kopf:** eine Ausgabeschicht an der geteilten Basis (gleiche Stelle wie `points_head`), 92 Ausgaenge in der
+  Reihenfolge der entfernten Eingangswerte. Nur im Training; Export und Engine unveraendert, damit kein Wheel-Neubau
+  und keine Anker-Pruefung.
+- **Ziel:** die 92 Werte des Bestands-Encoders fuer denselben Zustand, im Cache-Bau neben dem S4-Vektor erzeugt.
+  Skalierung wie im Eingang (`estimated_score` / 100).
+- **Verlust:** quadratischer Fehler, Projektion und `estimated_score` als zwei Gruppen. Gewicht NICHT von Hand: erst
+  Unsicherheits-Gewichtung (Kendall), dann Gradientennormen pruefen (Projekt-Regel "Keine ungemessenen Handwerte").
+- **Code-Ort:** eigenes Modul `engine/py/solver_target_head.py` mit `solver_target_head_config_error`; `train.py` und
+  `engine/py/corpus_dataset.py` bekommen nur Option, Vorab-Pruefung und je einen Aufruf (CLAUDE.md "Ausfuehrungsdateien
+  wachsen nicht mit jedem Arm").
+- **Default aus heisst bitgleich:** SHA-256 der Gewichte nach einer Epoche mit festem Seed, ohne Knopf vorher/nachher.
+- **Bauaufgaben vor dem Training (nicht geprueft):** (1) welche Netzklasse g3-b14 nutzt (Turm-Netz oder gemeinsames
+  Netz) und wo dort die Basis endet; (2) Wertebereich der 90 Projektionswerte (Anteile oder 0/1), daraus die
+  Verlustform der Gruppe; (3) Cache: Platzbedarf von 92 Zusatzwerten je Zustand; (4) Stichprobe: Ziel gleich den
+  Eingangswerten von g3-b01 fuer dieselben Zustaende.
+
+## par.4 Arm und Kennungen
+
+- **g3-b15sN, N = 1, 2** (vor dem Schreiben gegreppt, frei). Rezept, Warmstart, Korpus, Epochen und Seeds wie g3-b14sN
+  (`models/manifest_train_g3-b14s1_p_20261214_234135.json`, Rezept `models/entity_g3_train.recipe.json`); einziger
+  Unterschied ist der Kopf. Folgeschritte der b14-Kette (A1-Rundenbloecke, Paritaet) wie dort.
+
+## par.5 Abnahme (festgelegt VOR dem Lauf)
+
+- **Offline, nur Diagnose:** Vorhersageguete des Kopfs auf dem Val-Satz (R2 von `estimated_score`, Fehler der
+  Projektion). Entscheidet nichts.
+- **Arena 1, traegt der Kopf?** g3-b15sN (B) gegen g3-b14sN (A), Seed gegen Seed, gleiche Spec beider Seiten wie die
+  b14-Arena (p2, ohne ST), damit der Einbruch -6,65 die Bezugsgroesse bleibt. Blockgroesse 5, 40 Bloecke je Seed,
+  gepoolt 80. **Traegt:** gepoolte Margin B-A positiv mit z >= 2. Sonst NICHT getragen.
+- **Arena 2, nur wenn Arena 1 traegt: wie viel vom Einbruch holt er auf?** g3-b15sN gegen g3-b01sN, gleiche Form.
+  Bericht: Margin und Anteil an -6,65; kein eigenes Tor, Folge entscheidet der Nutzer.
+- Pflichtberichte: die sechs Standard-Kennzahlen, Arena je Runde, Tiling-Punkte und Chips je Runde.
+- Tags und Arena-Seeds beim Bau vergeben (vorher greppen).
+
+## par.6 Rueckbau
+
+Traegt der Kopf nicht: Knopf, Modul, Tests und Cache-Erweiterung werden im selben Zug entfernt, oder mit Begruendung
+als "bleibt" hier eingetragen.
+
+## par.7 Bau und Laufregistrierung (2026-12-15, Nutzer: *"als bau den kopf und registrier den lauf"*)
+
+Nutzer dazu: *"der löser ist eigentlich nur eine krücke ohne weitsicht. eine krücke damit das netz lernen kann wie es
+funktioniert. und der löser kostet laufzeit."* Gebaut von einem Subagenten, vom Koordinator nachgeprueft wie unten markiert.
+
+**Bauaufgaben par.3, erledigt:**
+1. Netzklasse: g3 nutzt das gemeinsame `MosaicEntityNet` (kein `towers` im Rezept; Agentenbefund). Der Kopf liest die
+   Ausgabe von `model.fusion`, wo auch `points_head` ansetzt; er haengt als Forward-Hook am Modell und liegt NICHT im
+   `state_dict` (Linear 512-64, ReLU, Linear 64-92; 38.814 Parameter samt 2 Kendall-s; Agentenbefund).
+2. Wertebereich: die 90 Projektionswerte sind nur 0 oder 1 (Koordinator, n 200 Zufallszeilen aus
+   `data/.cache_g3_26k_chip0.h5`; Agent n 3.000, Anteil der Einsen 5,4 Prozent). Darum BCE fuer diese Gruppe, MSE fuer
+   die 2 `estimated_score`-Werte (Bereich -0,12 bis 0,40, Agent).
+3. Cache: entfaellt. Der Rumpf trainiert auf dem Cache von g3-b01 (890 Werte, 4.815.865 Zeilen); `cut_batch` schneidet
+   im Batch die Spalten `neural_net.SOLVER_INPUT_INDICES` als Ziel heraus, das Netz sieht 798. Cache-Schluessel
+   unveraendert.
+4. Stichprobe: nach dem Schnitt sind die Zeilen gleich denen des b14-Caches `data/.cache_g3_26k_chip0_nosolver.h5`
+   (Koordinator: 200 Zufallszeilen, 0 abweichend; Agent: 3.000 Zufallszeilen plus erste und letzte 1.000, 0 abweichend,
+   gleiche Zeilenzahl und Reihenfolge). Mit gleichem Seed sehen b15 und b14 also dieselben Batches (der Kopf wird in
+   `fork_rng` angelegt, globaler Zufallsstrom unberuehrt; Test).
+
+**Bauform:** Modul `engine/py/solver_target_head.py` (Knopf `MOSAIC_SOLVER_TARGET_HEAD`, Schnitt, Kopf, Verlust,
+`solver_target_head_config_error`), `train.py` +22/-1 Zeilen (Aufrufe, Vorab-Pruefung), Rezeptklasse `b15` in
+`models/entity_g3_train.recipe.json` (Cache von b01, env `MOSAIC_SOLVER_TARGET_HEAD` 1 und `MOSAIC_NO_SOLVER_WARMSTART`
+slice). Kendall-Gewichtung aus `engine/py/loss_weighting.py`, je Gruppe ein s, Start s = 0. Gradientennormen Kopf gegen
+Policy (an den Fusions-Features und an `flat_branch.0.weight`) alle 100 Batches, je Epoche eine Logzeile "Loeser-Kopf
+Epoche N". Folgestufen (A1, Stufe 1, Stufe 2, Export, Paritaet) laufen wie bei b14 mit `MOSAIC_NO_SOLVER_INPUTS` 1 auf dem
+798er-Checkpoint; dafuer neue Option `--train-cache-file` in `tools/probes/round_block_probe.py` (nur erlaubt mit
+`MOSAIC_SOLVER_TARGET_HEAD` 1 im Manifest und `MOSAIC_NO_SOLVER_INPUTS` 1 in der Shell) und Parameter `-TrainCache` in
+`tools/chains/g3_block_stages.ps1` (ohne ihn unveraendert).
+
+**Pruefungen:**
+- Tests: `tools/tests/test_solver_target_head.py` 16 Tests, mit `test_train_recipe` 38 Tests OK (Koordinator,
+  `python -X utf8 -m unittest`); `test_round_block_probe` 25 OK (Koordinator).
+- Default aus bitgleich: Mini-Training (9 Dateien, 1 Epoche, Seed 7, 63 Batches), SHA-256 ueber alle 66 Tensoren vor und
+  nach dem Umbau gleich (`4f1c0965...`; Agentenbefund, nicht wiederholt).
+- Mini-Training mit Knopf (Agent): Trainings-BCE 0,632 auf 0,492, MSE 0,0232 auf 0,0099 in 2 Epochen zu 63 Batches.
+  Gradientennorm Kopf zu Policy an den Fusions-Features 0,285 und 0,084 (je eine Messung, Smoke).
+- Folgestufen am Mini-Checkpoint (Agent): A1, Stufe 1, Stufe 2, Export (`flat_input` 798) Exit 0, Paritaet BESTANDEN
+  (Value 2,0e-06, Policy 3,1e-05). `-DryRun` der Kette Seed 1 ohne Warnung ausser "GPU belegt" (Koordinator).
+- **Risiko, vor dem Lauf bekannt:** die Kendall-s lernen mit der Rezept-Lernrate 5e-05; im Mini-Lauf blieben sie nahe 1
+  (1,006/0,997 nach 126 Schritten). Ob sie im echten Lauf (4 Epochen) wandern, ist offen; bleiben sie bei 1, war das
+  Gewicht faktisch 1,0. Das wird beim Auswerten aus dem Log berichtet, nicht vorher von Hand geaendert.
+- **Erste Pruefung im echten Lauf:** findet A1 den Val-Cache (`data/.cache_d56363ad2478.h5` liegt fuer die b14-Umgebung;
+  dass b15 denselben Schluessel ergibt, ist Herleitung des Agenten).
+- Die Kopfgewichte werden nicht gespeichert; die Vorhersageguete (Val-R2, Val-BCE je Epoche) steht nur im Trainingslog.
+
+**Lauf (registriert, Start durch den Koordinator):**
+- Training: `pwsh -NoProfile -File tools/chains/entity_g3_b15.ps1 -Seed <N>`, N = 1, 2 (GPU; Rumpf wie b14 4 Epochen,
+  Rumpfstand Epoche 2, dann Folgestufen). Status `logs/g3_b15_s<N>.status`.
+- Arena 1: `pwsh -NoProfile -File tools/chains/entity_g3_b15_arena.ps1 -Seed <N> -Ref b14`, Tags/Seeds t83/20261405 (s1),
+  t84/20261406 (s2), vor dem Bau gegreppt, frei. Status `logs/g3_b15_vs_b14_arena_s<N>.status`.
+- Arena 2 (nur wenn Arena 1 traegt): `-Ref b01`, t85/20261407 (s1), t86/20261408 (s2).
+- Abnahmeregeln par.5 unveraendert.
+
+## par.10 Ergebnis
+
+(leer)

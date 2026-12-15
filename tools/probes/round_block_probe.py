@@ -945,6 +945,12 @@ def main() -> int:
     ap.add_argument("--recipe-class", default="mixsub4")
     ap.add_argument("--train-manifest", default=None,
                     help="Default: juengstes models/manifest_train_<version>_*.json")
+    ap.add_argument("--train-cache-file", default=None,
+                    help="Cache der Bloecke statt des Rezept-Caches. NUR fuer Rumpfe mit Loeser-Ziel-Kopf "
+                         "(Manifest MOSAIC_SOLVER_TARGET_HEAD 1, PREREG_entity_solver_target_head.md): ihr "
+                         "Rumpf las den Bestands-Cache MIT Loeser-Werten (890), das Netz hat aber die Breite "
+                         "OHNE (798) und die Folgestufen laufen mit MOSAIC_NO_SOLVER_INPUTS 1 auf dem Cache "
+                         "dieser Variante. Der Abgleich Rezept gegen Manifest (cache_file) bleibt unveraendert.")
     # Pflicht (Nutzer 2026-12-03): der fruehere Default war das g1-Fenster; die A1-Kette von g2-b01s1 lief
     # ohne die Angabe 41 min auf dem falschen Fenster, ohne Fehlermeldung.
     ap.add_argument("--train-list", required=True,
@@ -1118,6 +1124,12 @@ def main() -> int:
         SimpleNamespace(train_manifest=str(man_path), margin_fields=True))
     st = recipe_settings(args.recipe, args.recipe_class, manifest, block_lr=args.block_lr,
                          base_epochs=args.base_epochs)
+    if args.train_cache_file:
+        if str((manifest.get("mosaic_env") or {}).get("MOSAIC_SOLVER_TARGET_HEAD")) != "1":
+            raise SystemExit("ABBRUCH: --train-cache-file nur fuer Rumpfe mit MOSAIC_SOLVER_TARGET_HEAD 1 im Manifest.")
+        if os.environ.get("MOSAIC_NO_SOLVER_INPUTS") != "1":
+            raise SystemExit("ABBRUCH: --train-cache-file braucht MOSAIC_NO_SOLVER_INPUTS 1 in der Shell (Folgestufen auf 798).")
+        st["cache_file_recipe"], st["cache_file"] = st["cache_file"], str(args.train_cache_file)
     seed = int(args.seed if args.seed is not None else (st["train_seed"] or 0))
     if retrain_main:
         problems = main_head_recipe_problems(manifest.get("cli_args") or {})

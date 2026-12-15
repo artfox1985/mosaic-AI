@@ -190,6 +190,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
+import solver_target_head as stt  # g3-b15: Loeser-Ziel-Kopf (nur Training), Knopf MOSAIC_SOLVER_TARGET_HEAD
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
     plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
@@ -675,6 +676,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
          s_rounds, targets_opp_points, s_opp_mask,
          targets_v_wdl, s_wdl_outcome) = prepare_base_batch(_batch, dataset, device, encoder,
                                                             _pre_unpacked)
+        states, _stt_target = stt.cut_batch(model, states)  # g3-b15, ohne Knopf: unveraendert
 
         optimizer.zero_grad()
         _out = model(planes, states)
@@ -702,6 +704,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         opp_loss = opp_points_loss_fn(pred_opp_points, targets_opp_points, s_opp_mask, rw2, device)
         loss = compose_loss(loss_setup, p_loss, v_loss, points_loss, opp_loss, v_loss_r, v_w_r,
                             rb_loss)
+        loss = stt.add_loss(model, loss, _stt_target, p_loss, _batch_idx)  # g3-b15
         loss.backward()
         optimizer.step()
         if after_step is not None:
@@ -745,7 +748,9 @@ def _validate_one_epoch(model, val_dataloader, val_dataset, device, encoder, los
                  v_targets_points, v_rounds, v_targets_opp_points, v_opp_mask,
                  v_targets_v_wdl, v_wdl_outcome) = prepare_base_batch(_v_batch, val_dataset,
                                                                       device, encoder, False)
+                v_states, _v_stt_target = stt.cut_batch(model, v_states)  # g3-b15
                 _vout = model(v_planes, v_states)
+                stt.val_add(model, _v_stt_target)
                 _vheads = named_outputs(model, _vout)
                 v_pred_p, v_pred_v, v_pred_points = _vheads["policy"], _vheads["value"], _vheads["points"]
                 (_v_pred_points_logits, v_pred_value_wdl_logits,
@@ -1197,6 +1202,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _certainty_err = certainty_config_error(policy_certainty_measure, policy_certainty_alpha)
     if _certainty_err is not None:
         sys.exit(f"❌ {_certainty_err}")
+    _stt_on = stt.solver_target_head_active()  # g3-b15, Pruefung VOR dem Datenaufbau
+    _stt_err = stt.solver_target_head_config_error(
+        _stt_on, towers=entity_architecture == ENTITY_ARCHITECTURE_TOWERS, resume=bool(resume), no_solver_inputs=NO_SOLVER_INPUTS,
+        warmstart_mode=os.environ.get("MOSAIC_NO_SOLVER_WARMSTART", "fresh"))
+    if _stt_err is not None:
+        sys.exit(f"❌ {_stt_err}")
     # g3 Faktor C: Form-Ziel aus der Suche (Glocke), Pruefung VOR dem Datenaufbau.
     from file_cache_key import _root_margin_moments_key
     _search_err = margin_form_search_error(
@@ -1921,6 +1932,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if value_target_lambda < 1.0 and val_root_q_frac is not None:
             print(f"   Val-root_q-Anteil (gemischt auf '{_lambda_mix_field}'): {val_root_q_frac*100:.1f}%")
 
+    if _stt_on:  # g3-b15: Modellbreite ohne Loeser-Werte, geschnitten wird im Batch
+        print(f"🧪 Loeser-Ziel-Kopf (g3-b15): Netz sieht {stt.prepare_datasets(dataset, val_dataset)} Werte, "
+              f"die 92 Loeser-Spalten sind Ziel.", flush=True)
     # drop_last=True: ohne das kann die letzte Batch einer Epoche zufällig auf
     # Größe 1 fallen (Datensatzgröße mod BATCH_SIZE == 1) — BatchNorm im Netz
     # verlangt >1 Sample pro Kanal im Training und crasht sonst hart.
@@ -2210,7 +2224,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             if _k in old_state and _k in new_state:
                 _o, _n = old_state[_k], new_state[_k]
                 # S4-Eingangsvariante: Bestandsbreite -> Breite ohne Loeser-Werte (Verengung).
-                if (NO_SOLVER_INPUTS and _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0]
+                if ((NO_SOLVER_INPUTS or _stt_on) and _o.dim() == 2 and _n.dim() == 2 and _o.shape[0] == _n.shape[0]
                         and _o.shape[1] - SOLVER_INPUT_VALUES == _n.shape[1]):
                     _mode = solver_free_warmstart_mode()
                     _w = narrow_flat_input_weight(_o, _n.shape[1], _mode)
@@ -2282,6 +2296,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                          + (f" (+{len(_uncovered) - 8})" if len(_uncovered) > 8 else ""))
 
     model.to(device)
+    if _stt_on:  # g3-b15: Kopf haengt an model.fusion, liegt nicht im state_dict
+        stt.build(model, device)
     # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
     # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
     if towers and towers_phase == 2 and towers_value_base_grad_scale is not None:
@@ -2368,6 +2384,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     else:
         optimizer = optim.Adam(_opt_params, lr=effective_lr)
 
+    if _stt_on:  # g3-b15: Kopf und Kendall-s als letzte Gruppe, VOR dem Scheduler
+        print(f"   Loeser-Ziel-Kopf: {stt.add_to_optimizer(model, optimizer):,} Parameter (Kopf + 2 Kendall-s)",
+              flush=True)
     # Epochen-Anzahl ---
     epochs = input_epoch
     print(f"   Epochen       : {epochs}")
@@ -2917,6 +2936,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         epoch_val_opp_points_r2 = _v["epoch_val_opp_points_r2"]
         epoch_val_brier = _v["epoch_val_brier"]
         epoch_val_round_blocks = _v["epoch_val_round_blocks"]  # A1/A2, None ohne Knopf
+        stt.log_epoch(model, epoch + 1)  # g3-b15, ohne Knopf: nichts
         val_ploss_history.append(epoch_val_ploss)
         val_vloss_history.append(epoch_val_vloss)
         val_pointsloss_history.append(epoch_val_pointsloss)
@@ -3340,6 +3360,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 _pl = unpack_planes_batch(_pl)
             sample_batch = _cb[1][:512].float().to(device)
             _pl = _pl.float().to(device)
+            sample_batch = stt.cut_batch(model, sample_batch)[0]  # g3-b15
         else:
             sample_batch = _cb[0][:512].float().to(device)
         if sample_batch.shape[0] >= 2:
