@@ -1,5 +1,5 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NICHT GETRAGEN, Abbruch wegen Aussichtslosigkeit auf Nutzer-Entscheid (par.10.3): gegen g3-b14 Seed 1 -0,12 (SE 0,95), Seed 2 nach 20 von 40 Bloecken -0,34 (SE 1,14). Arena 2 gegen g3-b01 entfaellt. -->
-<!-- OFFEN: Rueckbau des Knopfs (Modul, train.py, Rezeptklasse, Sonden-Option) oder Eintrag als bleibt (Nutzer) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NICHT GETRAGEN, Abbruch wegen Aussichtslosigkeit auf Nutzer-Entscheid (par.10.3): gegen g3-b14 Seed 1 -0,12 (SE 0,95), Seed 2 nach 20 von 40 Bloecken -0,34 (SE 1,14). Arena 2 gegen g3-b01 entfaellt; Knopf zurueckgebaut (par.10.4). -->
+<!-- OFFEN: keine -->
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
 
@@ -212,4 +212,15 @@ Abweichung von par.5, vom Nutzer entschieden: Seed 2 (t84) wird nicht zu Ende ge
   NICHT gemessen und ohne Nutzer-Wort nicht vorgesehen.
 - Rueckbau (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): offen, Nutzer-Entscheid zwischen Rueckbau
   und "bleibt" (Zeile 2).
+
+### par.10.4 Rueckbau (2026-12-15, Nutzer: *"Ja, zurückbauen"*)
+
+Entfernt: `engine/py/solver_target_head.py`, `tools/tests/test_solver_target_head.py`, die Ketten
+`tools/chains/entity_g3_b19.ps1` und `entity_g3_b19_arena.ps1`; zurueckgesetzt auf den Stand vor dem Bau (Commit
+`5039785a^`): `train.py`, Rezeptklasse `b19` in `models/entity_g3_train.recipe.json`, Option `--train-cache-file` in
+`tools/probes/round_block_probe.py`, Parameter `-TrainCache` in `tools/chains/g3_block_stages.ps1`. Diese vier Dateien
+sind danach inhaltsgleich zu `5039785a^` (`git diff` leer), damit gilt "Default aus bitgleich" ohne neue Messung.
+`test_train_recipe`, `test_round_block_probe`, `test_no_solver_inputs`: 63 Tests OK. Der Bau ist in der Historie
+(`5039785a`, `7ae5b946`, `f6f1295e`) wiederherstellbar. Modelle, Manifeste und Arena-Artefakte von g3-b19 und der
+t84-Zwischenstand bleiben liegen (Loeschen nur auf eigenes Wort).
 

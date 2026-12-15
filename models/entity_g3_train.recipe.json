@@ -51,16 +51,6 @@
         "MOSAIC_NO_SOLVER_WARMSTART": "slice"
       }
     },
-    "b19": {
-      "description": "g3-b19 (Loeser-Ziel-Kopf, evaluations/PREREG_entity_solver_target_head.md par.3): g3-b14 (S4, Netz mit 798 Werten, Warmstart slice von g2-b87s<N>) plus ein Hilfskopf NUR im Training, der die 92 Loeser-Werte aus den Rumpf-Features vorhersagt (engine/py/solver_target_head.py: MSE fuer die 2 Schaetzwerte, BCE fuer die 90 0/1-Projektionswerte, Kendall-Gewichte, Gradientennormen im Log). Daten: der Bestands-Cache von g3-b01 MIT Loeser-Werten (890), ohne MOSAIC_NO_SOLVER_INPUTS; die 92 Spalten werden im Batch aus dem Eingang geschnitten und sind Ziel. Folgestufen (A1-Rundenbloecke, Export, Paritaet) laufen wie bei b14 mit MOSAIC_NO_SOLVER_INPUTS 1 auf dem 798er-Checkpoint.",
-      "file_list": "data/window_entity_g3_26k.txt",
-      "cache_file": "data/.cache_g3_26k_chip0.h5",
-      "val_frac": 0.0385,
-      "env": {
-        "MOSAIC_SOLVER_TARGET_HEAD": "1",
-        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
-      }
-    },
     "b02": {
       "description": "g3-b02 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
       "file_list": "data/window_entity_g3_52k.txt",
