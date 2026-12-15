@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): g3-b06 gegen Tessa, Kontrast Kopf-Ast g3-b18 gegen g3-b06. -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Tessa-Arena g3-b06 (par.9a); Kopf-Ast g3-b16 bis b18 und Kontrast-Arena (par.9a) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast Kopf-Ast g3-b18 gegen g3-b06 offen. -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Kopf-Ast g3-b16 bis b18 und Kontrast-Arena (par.9a) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -470,3 +470,35 @@ g2-b87), sie braucht kein neues Training.
 3. **Reihenfolge auf der Hauptmaschine:** CPU: Hauptarm (2) der Netz-Tiling-Messung (laeuft), dann Tessa-Arena s1, s2;
    GPU parallel: g3-b16 bis g3-b18, sobald die Ketten gebaut und geprueft sind (Cache `data/.cache_g3_52k_chip1.h5` von
    der zweiten Maschine kopiert, Hash-Abgleich); danach die Kontrast-Arena auf der CPU.
+
+### par.9a-1 ERGEBNIS: g3-b06 gegen Tessa (2026-12-15)
+
+Artefakte `evaluations/artifacts/g3_b06_tessa_t78_*` (Seed 1) und `g3_b06_tessa_t79_*` (Seed 2), je 200 Paare = 400
+Partien, Bloecke zu 5 Paaren; gepoolt 80 Bloecke. Einheit Punkte je Partie, **g3-b06 minus Tessa** (gepaart); Auswertung
+des Koordinators aus `per_pair_scores` der Artefakte. Reine Standortbestimmung, kein Tor.
+
+| Seed | Siege b06 : Tessa | Margin je Partie | SE | z |
+| --- | --- | --- | --- | --- |
+| 1 (t78) | 307 : 93 | +11,81 | 0,87 | +13,6 |
+| 2 (t79) | 298 : 102 | +11,86 | 0,81 | +14,6 |
+| gepoolt (80 Bloecke) | 605 : 195 | **+11,83** | **0,59** | **+20,0** |
+
+Vergleich: g2-b87 gegen Tessa gepoolt +2,31 (z 3,46, `tools/chains/entity_g2_b87_tessa_report.md`), dort Bestands-Pass-
+Einstellung statt zwei Paesse roh (Unterschied benannt, nicht zerlegt).
+
+**Sechs Kennzahlen** (Mittel je Brett ueber beide Seeds, n 800 Bretter je Seite; b06 / Tessa):
+1. Reihen: volle Zeilen 0,24 / 0,08; Zeilenfuellung 18,96 / 17,62; lange Reihen begonnen 3,98 / 4,53, vollendet 3,06 / 3,18.
+2. Spalten: volle Spalten 1,13 / 0,97; Spalten >= 4 2,42 / 2,31; >= 3 3,50 / 3,23; maximale Hoehe 5,77 / 5,69.
+3. Strafleiste: 9,67 / 7,16 Strafpunkte je Partie (b06 +2,51 SCHLECHTER); Rundenstrafe aus dem Log -14,02 / -12,80.
+4. Plattenpunkte je Kriterium (Differenz b06 minus Tessa): Vertikale +2,33, Mehrfarbige Felder +1,89, Spezialfelder +0,75,
+   Horizontale +0,65, Eckplatten +0,53, Aeussere +0,37, Diagonale +0,31, Farbenreiche +0,17; Endwertung gesamt 10,48 / 7,77.
+5. Eigene Punkte: 66,91 / 55,08; Tiling-Punkte (Plazierung) 60,92 / 53,00, Kuppel-Bonus 6,79 / 5,67.
+6. Margin: +11,83 (oben).
+
+**Je Runde** (Rundensaldo b06 minus Tessa, gepoolt): R1 +1,55, R2 +0,56, R3 -0,19, R4 +2,22, R5 +4,97; Endwertung +2,71.
+Tiling-Punkte je Runde: R1 +0,65, R2 +0,20, R3 +0,69, R4 +2,69, R5 +3,70. Der Vorsprung entsteht in R4/R5 und in der
+Endwertung (Vertikale, Mehrfarbige); R3 und die Strafleiste gehen an Tessa.
+Chip-Nutzung: Komplettierungen 2,58 / 2,59, ausgegeben 7,87 / 7,88 je Partie (gleich).
+
+**Laufzeit:** 5.819 s und 5.960 s Wanduhr (14 Threads, 14,5 / 14,9 s je Partie), **GEBREMST** (daneben GPU-Training g3-b16
+und Pruefungen einer anderen Sitzung).
