@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: GEBAUT und als Lauf registriert (par.7, Nutzer 2026-12-15: "bau den kopf und registrier den lauf"); Kette tools/chains/entity_g3_b19.ps1, Arenen gegen g3-b14 (t83/t84) und g3-b01 (t85/t86), Abnahme par.5. Training und Arena taktet der Koordinator ein. -->
-<!-- OFFEN: Training g3-b19s1/s2 und Arena 1 (gegen g3-b14) einplanen (Koordinator); Arena 2 nur wenn Arena 1 traegt; Verdikt -->
+<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65, z -9,4) auf? | Beleg: g3-b19 gebaut und trainiert (par.7, par.10.1); Arena 1 Seed 1 (t83) gegen g3-b14: Margin -0,12, SE 0,95, z -0,1, kein Effekt; Seed 2 (t84) auf Nutzerwunsch abgebrochen, Verdikt braucht beide Seeds (par.10.2). -->
+<!-- OFFEN: Arena t84 (g3-b19s2 gegen g3-b14s2) neu starten, nur auf Nutzer-Wort; danach Verdikt nach par.5 -->
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
 
@@ -171,3 +171,21 @@ Gradientennormen und Val-Werte von s2 sind hier nicht abgeschrieben.
 
 
 (leer)
+
+### par.10.2 Arena 1, Seed 1 (t83) und Abbruch von Seed 2 (2026-12-15)
+
+**Seed 1 (t83, g3-b19s1 gegen g3-b14s1, 200 Paare = 400 Partien, Block 5, Arena-Seed 20261405):** Margin B minus A
+(B = g3-b19s1) **-0,12 Punkte je Partie, SE 0,95, z -0,1** (40 Bloecke, aus `per_pair_scores` nachgerechnet), Siege
+B:A 186:214. Artefakt `g3_b19_vs_b14_t83_p2_g3-b19s1_vs_g3-b14s1_s20261405_fixed200.json` plus Runden, Spalten,
+Plattenpunkte, Chips.
+- Runden (B minus A je Brett): Saldo R1 -0,73 (z -5,6), R2 +0,11, R3 +1,01 (z +2,1), R4 +0,35, R5 -0,73 (z -1,4),
+  gesamt +0,01. Auffaellig ist eine VERSCHIEBUNG, kein Gewinn: b19 nimmt in R1 mehr Strafe (+0,67, z +6,1) und in R3
+  weniger (-0,88, z -3,6); Tiling-Punkte ueber alle Runden -1,02 (z -1,3).
+- Sechs Kennzahlen (je Partie, A minus B): eigene Punkte +0,12, Platten +0,17, Strafleiste (Boden) +0,28, Tiling-
+  Platzierung +1,02, Spezial-Bonus -0,29; volle Spalten B 0,955 gegen A 0,938. Kein Posten mit klarem Abstand.
+- **Seed 2 (t84) abgebrochen** bei Block 20 von 40 (Nutzer: *"ich brauch die maschine"*, uebermittelt von der
+  g3-Sitzung); kein Artefakt, Status `logs/g3_b19_vs_b14_arena_s2.status` ABGEBROCHEN. Laut Log stand es 99:101 Siege
+  (nicht nachgerechnet). Neustart nur auf Nutzer-Wort; die Kette bricht nicht ab, weil kein Artefakt liegt.
+- Kein Verdikt: par.5 verlangt die gepoolten 80 Bloecke. Seed 1 allein spricht gegen einen Effekt in der Groesse des
+  Einbruchs (-6,65): dessen Zehntel laege schon unter einem SE.
+

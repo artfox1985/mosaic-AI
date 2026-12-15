@@ -833,3 +833,9 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
   vorherzusagen (Arm g3-b19, eigene Prereg `PREREG_entity_solver_target_head.md`, gebaut und als Lauf registriert, Arena
   gegen g3-b14 und g3-b01). Nutzer: *"der löser ist eigentlich nur eine krücke ohne weitsicht ... und der löser kostet
   laufzeit"*.
+- **Zwei Kandidaten der g3-Sitzung fuer den Tiling-Wert (2026-12-15):** (1) S0-Wert als `root_q` ins Tiling-Record:
+  vom Nutzer VERWORFEN (*"Kandidat 1 lassen wir weg"*, auch nicht als Feld ohne Training; Einwand der Tiling-Sitzung:
+  das Maximum ueber bis zu 512 verrauschte Netzwerte liegt systematisch zu hoch, als 70-%-Ziel lernt das Netz seine
+  Ueberschaetzungen, Herleitung). (2) Rundenmarge als Beimischung ins Ziel der Rundenbloecke R1-R4: offen, Entscheid
+  nach der Arena g3-b19 gegen g3-b14 (`PREREG_entity_solver_target_head.md` par.10.2; Seed 1 ohne Effekt, Seed 2 offen).
+
