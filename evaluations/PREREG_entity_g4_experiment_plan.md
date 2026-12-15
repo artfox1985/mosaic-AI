@@ -504,3 +504,19 @@ Komplettierungen R5 0,99 / 0,59); passt zum Vorsprung in R5 (Herleitung, nicht z
 
 **Laufzeit:** 5.819 s und 5.960 s Wanduhr (14 Threads, 14,5 / 14,9 s je Partie), **GEBREMST** (daneben GPU-Training g3-b16
 und Pruefungen einer anderen Sitzung).
+
+### par.9a-2 Regel par.15.3 fuer den Kopf-Ast auf 52.000: kein Verfall, Stufe 2 entfaellt (2026-12-15)
+
+Artefakt `evaluations/artifacts/g3_b16_stage2_rule.json` (Auswertungen `g3_b16_stage2_rule_s{1,2}_eval.json`, Val-Satz
+`data/window_entity_g3_val.txt`, 100 Dateien, 119.583 Zustaende R3-R5; Einheit Brier je Zustand, P(Sieg) gegen Ausgang;
+KI 95 Prozent aus 1.000 Datei-Ziehungen). Seed 1: K e3p75 0,14492, P ep4 0,14573, P minus K +0,00082 [-0,00034; +0,00202];
+Seed 2: K ep2 0,14493, P ep4 0,14564, +0,00071 [-0,00082; +0,00234]. **Kein Verfall nachgewiesen in beiden Seeds**: nach
+`PREREG_entity_g3_window.md` par.15.3 entfaellt die Lehrerstufe (g3-b17 wird NICHT trainiert), g3-b18 sitzt direkt auf
+Stand P (Epoche 4) von g3-b16sN. Anders als auf 26.000 (g3-b09: Verfall in beiden Seeds). Kette
+`tools/chains/entity_g3_b11.ps1 -SourceCell b16`.
+
+Selbstpruefung von `checkpoint_val_eval.py` meldete FAIL (Code 3) mit demselben Muster wie bei g3-b09 (Epochenstaende
+nur `value_val_loss` des parametrischen Kopfs, Viertel-Staende gegen die vorige Epoche verglichen); die Kopf-Ast-Kette
+laesst seit `61ce9566` genau diesen Fall durch. Brier und `policy_val_loss` der Epochenstaende stimmen exakt mit dem
+Manifest ueberein (Artefakt, `policy_val_loss_check`).
+Stufe 1 Laufzeiten (Ketten-Status, GEBREMST durch parallele Arenen): g3-b16s1 13.150 s, g3-b16s2 9.085 s.

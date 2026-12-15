@@ -19,6 +19,8 @@
 # Rumpf = Epoche von g3-b17sN_p mit der kleinsten policy_val_loss, Klasse b17 (Fenster 52.000, Chip-Eingang 920, aus der Klasse),
 # Ausgabe g3-b18sN, Spec als Kopie von models/g3-b06sN.spec.json (b06 = Chip-Gedaechtnis-Zelle; Inhalt gleich g2-b87sN.spec.json,
 # gepruefte Tatsache beim Bau), Status logs/g3_b18.status, Artefakte g3_b18_epoch_choice.json und g3_b18_chain_laufzeit.json.
+# -SourceCell b16: g3-b18 direkt auf Stand P von g3-b16 (kleinste policy_val_loss), wenn die Regel par.15.3 KEINEN Verfall
+#   nachweist (Stufe 2 g3-b17 entfaellt; Verdikt in evaluations/artifacts/g3_b16_stage2_rule.json).
 # -SourceCell b09: Test der Epochenwahl und der Befehle gegen das fertige g3-b09 (Pruefung, kein Lauf des Asts).
 # Ende-Signal: logs/g3_b11.status: "laeuft g3-b11sN <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder "FEHLER <Schritt> <Code> <Zeit>".
 # Laufzeit: evaluations/artifacts/g3_b11_chain_laufzeit.json (nicht im DryRun), je Sonde zusaetzlich im Artefakt der Sonde.
@@ -26,7 +28,7 @@
 #   pwsh -NoProfile -File tools/chains/entity_g3_b11.ps1
 param(
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
-    [ValidateSet("b10", "b09", "b17")][string]$SourceCell = "b10",
+    [ValidateSet("b10", "b09", "b17", "b16")][string]$SourceCell = "b10",
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$DryRun
@@ -35,7 +37,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
 # Ausgabekennung je Quellzelle: b10 (und der Test b09) -> g3-b11, b17 -> g3-b18
-$outCell = if ($SourceCell -eq "b17") { "b18" } else { "b11" }
+$outCell = if ($SourceCell -in @("b17", "b16")) { "b18" } else { "b11" }
 $outArm = "g3-$outCell"
 $status = "logs/g3_$outCell.status"
 New-Item -ItemType Directory -Force logs | Out-Null
@@ -95,7 +97,7 @@ foreach ($s in $Seed) {
     }
     $spec = "models/$name.spec.json"
     # b17 (Chip-Gedaechtnis): Spec-Quelle ist die Spec der Chip-Zelle g3-b06sN (Inhalt gleich g2-b87sN.spec.json)
-    $specSrc = if ($SourceCell -eq "b17") { "models/g3-b06s$s.spec.json" } else { "models/g2-b87s$s.spec.json" }
+    $specSrc = if ($SourceCell -in @("b17", "b16")) { "models/g3-b06s$s.spec.json" } else { "models/g2-b87s$s.spec.json" }
     if (-not (Test-Path $specSrc)) { $problems += "fehlt: $specSrc" }
     if ($null -ne $row.Ckpt) {
         $row.Bp = Get-G3BlockPlan -Name $name -Ckpt $row.Ckpt -RecipePath $recipePath -RecipeClass $SourceCell -TrainList $trainList `
