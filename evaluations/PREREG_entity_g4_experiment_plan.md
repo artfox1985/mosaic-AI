@@ -410,7 +410,7 @@ dass sie sich addieren. da gibt es sicher ueberlappungen"*, dann *"ja, trag das 
 
 | Baustein | Stand | Beleg |
 | --- | --- | --- |
-| Fenster 52.000 (Plan T Faktor A) | traegt, vorlaeufig | +4,05 (z 8,4), nur Seed 1; `PREREG_entity_g3_experiment_plan.md` par.13 |
+| Fenster 52.000 (Plan T Faktor A) | traegt, entschieden | +4,36 (z 9,0), beide Seeds; `PREREG_entity_g3_experiment_plan.md` par.13a |
 | Kopf-Ast (parametrischer Hauptkopf, Lehrerstufe, Bloecke `d`) | traegt auf 26.000 | +2,14 (z 3,0); `PREREG_entity_g3_window.md` par.15.8 |
 | S in der Suche (`two_pass_symmetric` 1) | traegt mit Loeser und S0 | +5,33 gegen Z (z 9,4); g3-Plan par.12b; Erzeugung 1,34x E (par.4b ERGEBNIS) |
 | Chip-Gedaechtnis im Eingang | gesetzt (Korrektheit) | Nutzer-Entscheid, par.2; Plan T D +0,34 (z 0,7) |
@@ -423,7 +423,7 @@ Prognose fuer das Paket.
 
 **Geplante Messung (vor der g4-Erzeugung, aus dem g3-Fenster, ohne neue Generation):**
 1. **Paket gegen den besten g3-Stand:** Paket = Fenster 52.000, Chip-Eingang, ohne Loeser-Eingaben (S4-Eingang), mit
-   Kopf-Ast; gespielt mit ST und S. Gegner: bester g3-Stand nach Plan T Seed 2 (Kandidat g3-b08), in seiner Spec.
+   Kopf-Ast; gespielt mit ST und S. Gegner: bester g3-Stand g3-b08 (Plan T par.13a: +10,12, beste Zelle), in seiner Spec.
    Frage: traegt das Paket als Ganzes (z >= 2)?
 2. **Kontrast Kopf-Ast auf 52.000:** dasselbe Paket ohne Kopf-Ast (Rumpf-Training wie Plan T, Bloecke wie der Bezug)
    gegen das Paket mit. Zweck: der Kopf-Ast kostet drei Trainingsstufen statt einer (g3-b09 mit Zwischenstaenden,
@@ -436,7 +436,7 @@ Prognose fuer das Paket.
 **Was die Messung NICHT leistet:** sie zerlegt das Paket nicht in Einzelbeitraege. Bleibt Arena 1 deutlich unter der
 Erwartung, folgt bei Bedarf ein kleiner Teilfaktorplan ueber die Bausteine (Nutzer-Entscheid).
 
-**Voraussetzungen, vor dem Bau zu klaeren:** Plan T Seed 2 ausgewertet (A endgueltig, bester g3-Stand); g3-b14
+**Voraussetzungen, vor dem Bau zu klaeren:** Plan T Seed 2 ausgewertet (erledigt 2026-12-15, par.13a der g3-Plan-Prereg); g3-b14
 ausgewertet (S4-Eingang traegt in g3); Bauform des Netz-Tilings fuer das Paket (ST mit S0-Blatt, Arm (2S)); Rezept des
 Kopf-Asts auf 52.000 (Stufe-2-Regel par.15.3 der g3-Fenster-Prereg sinngemaess; Kennungen beim Bau, vorher greppen).
 Lauf nur auf Wort des Nutzers.
