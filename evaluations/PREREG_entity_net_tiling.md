@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5, S4-Eingang und ST gebaut, nichts gelaufen; S4-Eingang in g3 pruefen (g3-b14) registriert; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang und ST gebaut, g3-b14 in Arbeit; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -641,6 +641,32 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     `cargo test --release --lib` 1.039 gruen, 1 rot (`role_swap_gives_the_same_game`, schlug auch auf dem Stand vor
     dem Bau unter Last an, Ursache offen), Python-Tests gruen; vom Koordinator nachgeprueft: Commits, Umzug, Modul-
     Inhalt, keine Ueberschneidung mit main. NICHT gelaufen: Wheel-Installation, Anker-Pruefung, echte Sonde.
+    - **Nachtrag 2026-12-14 abends:** Wheel aus `e71b0f49` gebaut und installiert; Anker `hv4_anchor` danach in beiden
+      Modi GRUEN (Drift und Konservierung, je 1.763 Schritte;
+      `evaluations/artifacts/anchor_v2_drift_live_wheel_20261214.json`, `anchor_v2_conservation_20261214.json`).
+    - **SCHRITT-1-SONDE ABGEBROCHEN 2026-12-14 22:35** (Nutzer-Entscheid *"brich sie jetzt ab"*, Maschine frei machen):
+      gestartet 21:57 auf `data/window_entity_g3_26k_train.txt` (2.500 Dateien), ein Thread, neben b14-Training und
+      einer 14-Thread-Arena. Abgebrochen nach Datei 722 von 2.500 (80.470 Runde-5-Tiling-Entscheide gesammelt). Die
+      Sonde schreibt erst am Ende, es gibt KEIN Teilergebnis und kein Artefakt; sie hat kein Resume und laeuft spaeter
+      neu von vorn. Schritt 1 bleibt offen.
+    - **SCHRITT 1 GELAUFEN 2026-12-15** (Neustart auf Nutzer-Freigabe *"Ja, beide fortsetzen"*, von vorn, ein Thread,
+      neben g3-b14s1 und dem Seed-Duell; Artefakt `evaluations/artifacts/round5_enumeration_probe_g3_26k_20261215.json`,
+      Laufzeit 6.147 s Wanduhr, GEBREMST markiert). Grundmenge: Runde-5-Tiling-Records aus
+      `data/window_entity_g3_26k_train.txt`, 2.500 Dateien, 25.000 Partien, 276.441 Entscheide (Tiling-Schritte).
+      - **Gewinn je Partie 0,200 Punkte Endstand** (n 25.000 Partien, SD 1,29, also SE rund 0,008 (Herleitung
+        SD/Wurzel n); Summe der Beginn-Gewinne beider Bretter). Das liegt AUF der Schwelle 0,2: die Regel "kleiner als
+        0,2" greift nicht (0,20008), der Nullbefund ist formal NICHT eingetreten, das 95-%-Band (rund 0,184 bis 0,216,
+        Herleitung) umschliesst die Schwelle aber. Die Aufzaehlung ist nicht billiger als der Bestand (Wanduhr je
+        Entscheid 2,3 gegen 2,0 ms, gebremst; Schritte im Mittel 181 gegen 125).
+      - Je Brett beim Tiling-Beginn +0,100 Punkte (n 49.998, SD 0,92); je Entscheid +0,045 (n 226.441 mit
+        Bestandswahl; 18,1 % der Entscheide haben keine Bestandswahl). Andere Wahl als der Bestand in 15,4 % der
+        Entscheide, beim Tiling-Beginn in 2,6 %. **Nie schlechter:** Anteil mit negativem Gewinn 0,0 (n 276.441).
+      - **Budget (Erweiterung 2026-12-11):** vollstaendig aufgezaehlt 98,45 %; gerissen 1,55 % (fast nur der Deckel
+        von 512 Abschluessen, das Schrittbudget 0,0014 %). In diesen 4.279 Entscheiden waehlt das zehnfache Budget im
+        Mittel 0,76 Punkte besser als der Standard-Deckel (12,7 % mit Abstand) und 1,89 Punkte besser als der Bestand.
+      - **Folge nach der Regel:** Schritt 2 (gepaarte Arena Bestand gegen SR5, 2 Seeds x 200 Paare) ist zulaessig, aber
+        nicht gestartet; Start nur auf Nutzer-Wort. Ob der Grenzbefund sie lohnt oder ob ein hoeherer Abschluss-Deckel
+        vorher in die Spec soll, ist Nutzer-Entscheid.
   - **S4-EINGANG GEBAUT 2026-12-14** (Zweig `s4-no-solver-inputs`, nach main gemischt als `390c0040`). Inventur
     `docs/solver_inputs_inventory.md`: es fallen 92 Werte weg, `estimated_score` je Spieler (flache Indizes 89 und
     141) und die Tiling-Projektion (794-883); Planes, Chip-Gedaechtnis und Buchung rufen den Loeser nicht. Die Huelle
