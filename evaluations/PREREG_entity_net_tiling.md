@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), Hauptarm (2) S4+ST gegen b01 laeuft (t76/t77); ST-Kostentor gelaufen (Faktor 1,06, mit S 1,45); S2-Arena und S3 zurueckgestellt (par.4i-f). -->
-<!-- OFFEN: Hauptarm (2) S4+ST gegen g3-b01 auswerten, dann Folge fuer g4 (Nutzer); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid ST-Arena nach Kostentor (ST Faktor 1,06, mit S 1,45); S4-Arme (2) und (2S) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 gebaut (eigene Prereg). S1-S3 zurueckgestellt. -->
+<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Loeser-Ziel-Kopf g3-b19 auswerten (eigene Prereg) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -748,6 +748,35 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
     b14-Arena: Margin gepaart, gepoolt 80 Bloecke, sechs Kennzahlen plus Chip-Nutzung Runde 1-4, dazu die
     `[tiling_st]`-Zaehler. Lesart vorab: Abstand zu b14 ohne ST (-6,65) zeigt, wie viel ST vom Einbruch ausgleicht;
     bei z > -2 gegen b01 bleibt S4 mit ST im g4-Paket, sonst folgen Arm (2S) und die Korpus-Frage (Nutzer-Wort).
+  - **ERGEBNIS HAUPTARM (2), t76/t77 (2026-12-15): EINBRUCH, z <= -2, damit nach der Lesart oben Arm (2S) und die
+    Korpus-Frage auf Nutzer-Wort.** Grundmenge je Seed 200 Paare = 400 Partien, Block 5 Paare, Einheit Punkte je Partie
+    B minus A (B = g3-b14sN mit ST, A = g3-b01sN ohne ST), aus `per_pair_scores` nachgerechnet:
+    - Seed 1: -5,65 (SE 1,17, z -4,8), Siege B:A 151:249. Seed 2: -6,74 (SE 0,94, z -7,1), 143:257.
+      **Gepoolt 80 Bloecke: -6,19, SE 0,75, z -8,3.**
+    - Gegen b14 OHNE ST (t74/t75, gepoolt -6,65, SE 0,71): ST gleicht **+0,46** aus (ungepaart, SE 1,03; andere
+      Arena-Seeds), also nicht vom Rauschen zu trennen.
+    - Runden (B minus A je Brett, gepoolt; in Klammern ohne ST): Saldo R1 +0,03 (-0,16), R2 -1,29 (-1,78), R3 -2,10
+      (-2,28), R4 -1,68 (-1,68), R5 -0,21 (+0,95). Der Verlust sitzt wie ohne ST in R2-R4: Tiling-Punkte R2-R4 -0,75/-1,10/
+      -1,00, Strafe R2/R3 +0,66/+0,77, Strafleisten-Steine R2/R3 +0,51/+0,55. ST hilft in R2 etwas, R5 kippt von +0,95 auf
+      -0,21 (Tiling-Punkte R5 -0,63 statt +0,03).
+    - Sechs Kennzahlen (gepoolt, je Partie): eigene Punkte B 58,17 gegen A 64,36 (A minus B 6,19); Platten A minus B
+      +0,95 (SE 0,28; ohne ST +1,70), davon je Partie mit aktivem Kriterium B minus A: Spezialfelder -2,16, Vertikale
+      Reihen -1,60, Eckplatten -0,40, Diagonale +0,65, Mehrfarbige Felder +0,36, Rest unter 0,2; Strafleiste (Boden)
+      B 9,61 gegen A 8,40 Strafpunkte; volle Spalten B 0,89 gegen A 1,10 (ohne ST 0,86/1,09); vollgemachte
+      Musterreihen R1 +0,32 (z +10,4) und R5 +0,18, sonst ohne Unterschied.
+    - Chips (B minus A): eingesetzt gesamt -0,24 (t -1,9) und -0,08 (t -0,6), ungenutzt am Ende entsprechend +0,24/+0,08
+      je Brett; kein klares Signal.
+    - `[tiling_st]`-Zaehler (Seite B, `tools/probes/tiling_st_cost_from_arena.py`, Artefakte `g3_b14st_t7{6,7}_st_counters.json`):
+      Ankunft 14,7/15,3 % der Sims, 147/177 Abschluesse je Suche, andere Wahl als S0 an 8,4/8,1 % der Grenzknoten,
+      Rueckfaelle wegen Budget 1.302/2.164 (fast nur R4).
+    - **Laufzeit, Widerspruch zum Kostentor:** Arena-Wanduhr 5.361/4.979 s (13,4/12,4 s je Partie, 14 Threads) gegen
+      2.885/2.876 s ohne ST (t74/t75), Faktor rund 1,8 statt 1,06 aus dem Kostentor. Die Zaehler weisen allein der
+      Aufzaehlung und Abschluss-Bewertung 5,7/6,5 s je Partie zu. Nebenlast war NICHT ausgeschlossen (die g3-Sitzung
+      trainierte auf der GPU, PID 42476); die Zahl ist GEBREMST und keine Planungsgroesse. Herleitung, nicht geprueft: das
+      Kostentor mit 20 Partien auf 14 Threads unterschaetzt, und hier gibt es mehr Abschluesse je Suche (147-177 gegen 106).
+    - Folge: der Einbruch bleibt auch mit ST. Als weiterer Weg ist der Loeser-Ziel-Kopf g3-b19
+      (`PREREG_entity_solver_target_head.md`) gebaut und eingetaktet; ueber Arm (2S) und die Korpus-Frage entscheidet der
+      Nutzer.
   - **KOSTENTORE GELAUFEN 2026-12-15, exklusiv** (Maschine von der g3-Sitzung freigegeben; kein Wheel-Tausch noetig,
     `engine/` seit `e71b0f49` unveraendert, Anker dort GRUEN). Kein Staerke-Urteil.
     - **ST-Kostentor** (`tools/chains/entity_st_cost_gate.ps1`, neu `-Variant`): Netz `g3-b14s1` (S4, leaf eu), Spec
