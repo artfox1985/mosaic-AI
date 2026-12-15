@@ -458,8 +458,8 @@ g2-b87), sie braucht kein neues Training.
    Tags/Seeds t78/20261397 (s1), t79/20261398 (s2). Mass: Margin gepaart (Tessa minus b06), gepoolt 80 Bloecke, sechs
    Kennzahlen plus Chip-Nutzung. Reine Standortbestimmung, kein Tor; Vergleichswert die g2-b87-Tessa-Arena
    (`tools/chains/entity_g2_b87_tessa_report.md`), dort aber mit Bestands-Pass-Einstellung (Unterschied benannt).
-   Ersetzt den Abschluss "b08 mit bester Plan-S-Spec gegen tessa_live" aus par.13a der g3-Plan-Prereg NICHT stillschweigend:
-   jener bleibt offen, bis der Nutzer ihn streicht.
+   Ersetzte den Abschluss "b08 mit bester Plan-S-Spec gegen tessa_live" aus par.13a der g3-Plan-Prereg nicht stillschweigend;
+   der Nutzer hat ihn am 2026-12-15 als obsolet gestrichen (g3-Plan-Prereg par.13b).
 2. **Kontrast Kopf-Ast auf 52.000 mit Chip:** Kopf-Ast-Stufen wie g3-b09 -> b10 -> b11 (`PREREG_entity_g3_window.md`
    par.15), aber auf den Daten von b06: **g3-b16** (Stufe 1, parametrischer Wert-Hauptkopf, Viertel-Zwischenstaende),
    **g3-b17** (Stufe 2, Lehrerstufe ab dem Brier-besten Stand nach der Regel par.15.3), **g3-b18** (Rundenbloecke `d`).

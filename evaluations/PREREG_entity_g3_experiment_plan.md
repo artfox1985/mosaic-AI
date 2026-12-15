@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T VERDIKT beide Seeds (par.13a): A Fenster 52.000 TRAEGT +4,36 (z 9,0), C/E kein Effekt, D kein Verlust; beste Zelle b08 +10,12; Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
-<!-- OFFEN: Abschluss b08 mit bester Plan-S-Spec gegen tessa_live (Nutzer); Verdikt zu Pass-Armen S/E+/Z-d und g4-Erzeugung beim Nutzer -->
+<!-- OFFEN: Verdikt zu Pass-Armen S/E+/Z-d und g4-Erzeugung beim Nutzer -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -1049,3 +1049,11 @@ b02 +9,59, b03 +5,63, b04 +9,22, b05 +4,54, b06 +9,09, b07 +5,43, **b08 +10,12 (
   NICHT als Standard; D ohnehin gesetzt. Der Abschluss nach par.6 (beste Zelle b08 mit bester Plan-S-Spec gegen
   `tessa_live`) und die Bestaetigungs-Arena des g4-Pakets (`PREREG_entity_g4_experiment_plan.md` par.9) laufen nur auf
   Wort des Nutzers.
+
+
+### par.13b Abschluss b08 gegen tessa_live OBSOLET (Nutzer 2026-12-15)
+
+Der Abschluss nach par.6 (beste Zelle g3-b08 mit bester Plan-S-Spec gegen `tessa_live`, par.13a "Folgen") entfaellt.
+Nutzer 2026-12-15 auf die Frage, ob ihn die Tessa-Arena von g3-b06 erledigt: *"nein ist obsolet."* Die Standortbestimmung
+gegen Tessa liefert `PREREG_entity_g4_experiment_plan.md` par.9a-1 (g3-b06, das g4-Paket ohne Kopf-Ast: +11,83 je
+Partie, z 20,0); g3-b08 traegt zusaetzlich C und E, die nicht Standard werden (par.13a).
