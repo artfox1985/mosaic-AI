@@ -498,7 +498,9 @@ Einstellung statt zwei Paesse roh (Unterschied benannt, nicht zerlegt).
 **Je Runde** (Rundensaldo b06 minus Tessa, gepoolt): R1 +1,55, R2 +0,56, R3 -0,19, R4 +2,22, R5 +4,97; Endwertung +2,71.
 Tiling-Punkte je Runde: R1 +0,65, R2 +0,20, R3 +0,69, R4 +2,69, R5 +3,70. Der Vorsprung entsteht in R4/R5 und in der
 Endwertung (Vertikale, Mehrfarbige); R3 und die Strafleiste gehen an Tessa.
-Chip-Nutzung: Komplettierungen 2,58 / 2,59, ausgegeben 7,87 / 7,88 je Partie (gleich).
+Chip-Nutzung: Summen gleich (Komplettierungen 2,58 / 2,59, ausgegeben 7,87 / 7,88 je Partie), der ZEITPUNKT nicht: b06
+spart die Chips bis Runde 5 (ausgegeben R2 1,07 / 1,75, R3 1,39 / 2,25, R5 3,62 / 2,05; Bestand Ende R4 3,75 / 2,17;
+Komplettierungen R5 0,99 / 0,59); passt zum Vorsprung in R5 (Herleitung, nicht zerlegt).
 
 **Laufzeit:** 5.819 s und 5.960 s Wanduhr (14 Threads, 14,5 / 14,9 s je Partie), **GEBREMST** (daneben GPU-Training g3-b16
 und Pruefungen einer anderen Sitzung).
