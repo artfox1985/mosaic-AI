@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. -->
-<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid Kandidat 2 (Rundenmarge in die Rundenbloecke R1-R4) nach dem negativen g3-b19 -->
+<!-- OFFEN: Nutzer-Entscheid Folge fuer g4 nach dem Einbruch von S4 auch mit ST (Arm 2S, Korpus-Frage); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -841,3 +841,11 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
 - **g3-b19 TRAEGT NICHT (2026-12-15, `PREREG_entity_solver_target_head.md` par.10.3):** der Loeser-Kopf holt gegen
   g3-b14 nichts (Seed 1 -0,12, Seed 2 nach 20 Bloecken -0,34), auf Nutzer-Entscheid wegen Aussichtslosigkeit beendet.
   Nach der Empfehlung der g3-Sitzung ist Kandidat 2 damit zweitrangig; Entscheid beim Nutzer.
+- **KORREKTUR Kandidat 2 (2026-12-15, Hinweis der g3-Sitzung, vom Koordinator nachgelesen):** die Rundenbloecke der
+  g3-Linie lernen das Rundenergebnis BEREITS. Alle g3-Ketten bauen sie in Blockform d (`tools/chains/g3_block_stages.ps1`
+  Zeilen 5-6: Stufe 1 `round_margin`, Stufe 2 `round_dist_convolved`, mu 0); Stufe 1 hat als Ziel die Rest-Margin der
+  RUNDE, Stufe 2 die Faltung aus Rundenverteilung und Verteilung ab der Folgerunde (`tools/probes/round_block_probe.py`
+  Docstring 163-182). Kandidat 2 ist damit im Kern gebaut und laeuft in jedem g3-Netz mit, auch in g3-b14 und g3-b19;
+  er ist als offener Punkt gestrichen. Offen waere hoechstens eine andere Gewichtung (mehr Rundenanteil in fruehen
+  Runden), ein eigener, kleinerer Kandidat, der nicht registriert ist.
+
