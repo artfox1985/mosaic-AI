@@ -1154,3 +1154,7 @@ Rueckwaerts-Pruefung: par.8b1-Satz "Spalten-Tausch nicht sichtbar" ist durch die
 ## par.9 ABSCHLUSS: NICHT MEHR VERFOLGT (Projektabschluss 2026-10-09)
 
 Nutzer 2026-10-09 (Projektabschluss): *"Difficulty levels kannst offen lassen. Den rest schliessen."* v35-b16 ist seit 2026-10-09 Champion und Tessa (`PREREG_v35_window.md` par.22a), v35 war die letzte Generation; es folgt keine Erzeugung, kein Training und keine Suchaenderung mehr. Was getragen hat, ist umgesetzt: W-v2 Runde 1 als Sockel-Baustein und der Q-Stichentscheid Modus 2 im Sockel @400 (par.5d, par.8a-8c; Erzeugung v35-b02, `PREREG_v35_window.md` par.10/12). Stoerer, Exploiter und fremder Stil trugen nicht (par.5-7). Offen bleibt nur die nie gestellte Frage nach einem Mischsockel; sie wird nicht mehr verfolgt. Kopf: ENTSCHIEDEN.
+
+## par.10 RUECKBAU Stoerer und Exploiter (Nutzer 2026-12-15)
+
+Nutzer 2026-12-15: *"Störer und Exploiter gleich mit rausnehmen"*, dann *"Rust-Seite danach auch gleich ausbauen"*. Python-Seite entfernt: Flags `--aggr-side*`, `--opponent-model`, `--opponent-sims`, `--record-sides` in `self_play.py`, die S-Maske im Training (`MOSAIC_AGGR_OWN_Q_EPS`), `opponent_model_file` im Manifest, Rezept `models/v35_exploiter.recipe.json`. Eine geerbte Variable mit anderem Wert als dem alten Default bricht ab (`retired_arms.py`). Bitgleich fuer alle Laeufe ohne diese Arme (Rust-Aufrufe, Partien, Engine-Konfiguration, Cache-Schluessel). W (Wuerfel), Q-Stichentscheid und DAgger-Lehrer bleiben. Der Rust-Rueckbau folgt mit eigenem Anker-Nachweis.

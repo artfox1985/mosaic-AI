@@ -55,21 +55,9 @@ WORKER_ENV = {
     "dome-dice-sims": "MOSAIC_DOME_DICE_SIMS",
     # par.5d (Eroeffnungs-Wuerfel): ebenfalls immer gesetzt.
     "dome-dice-last-round": "MOSAIC_DOME_DICE_LAST_ROUND",
-    # Klasse S (PREREG_asymmetric_selfplay.md par.3/par.3a): Schalter und w immer,
-    # lambda nur mit Wert gesetzt (Rust kennt keinen lambda-Default).
-    "aggr-side": "MOSAIC_AGGR_SIDE",
-    "aggr-side-w": "MOSAIC_AGGR_SIDE_W",
-    "aggr-side-lambda": "MOSAIC_AGGR_SIDE_LAMBDA",
-    # Modus B (par.5c): nur mit Wert gesetzt; der Worker entfernt dann W.
-    "aggr-side-eps": "MOSAIC_AGGR_SIDE_EPS",
     # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1): beide immer gesetzt.
     "tau-tiebreak-side": "MOSAIC_TAU_TIEBREAK_SIDE",
     "tau-tiebreak-q": "MOSAIC_TAU_TIEBREAK_Q",
-    # Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7): beide immer gesetzt.
-    "opponent-model": "MOSAIC_OPPONENT_MODEL",
-    "record-sides": "MOSAIC_RECORD_SIDES",
-    # par.7c: immer gesetzt (leer = --sims).
-    "opponent-sims": "MOSAIC_OPPONENT_SIMS",
     # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3): beide immer gesetzt.
     "dome-dice-place-eps": "MOSAIC_DOME_DICE_PLACE_EPS",
     "dome-dice-prior-temp": "MOSAIC_DOME_DICE_PRIOR_TEMP",

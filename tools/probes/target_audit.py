@@ -158,7 +158,7 @@ def loader_wdl_outcome(step) -> float:
 
 def loader_policy_weight(step, ignore_ptv: bool, asym_masked=None, file_policy_carrier: bool = True) -> float:
     """Nachbildung von corpus_dataset.py:1998-2128 (pol_w). `asym_masked(step) -> bool` steht fuer
-    `asymmetric_policy_masked(step, eps, mask_dice_trigger)` (corpus_dataset.py:381-405)."""
+    `asymmetric_policy_masked(step, mask_dice_trigger)` (corpus_dataset.py:381-405)."""
     phase = step["state"].get("phase")
     is_start = any(pe["action"].get("is_start") for pe in step["policy"])
     start_by_search = bool(step.get("start_by_search")) and step.get("policy_target_valid") is not False
@@ -430,15 +430,15 @@ def main() -> int:
     from config import NUM_ACTIONS
     import corpus_dataset as cd
     from margin_booked_features import pending_settlement_deductions, margin_booked_values
-    from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key
+    from file_cache_key import _mask_dice_trigger_key
+    from retired_arms import require_aggr_own_q_eps_unset
 
     ignore_ptv = bool(nn_mod._IGNORE_PTV)
-    eps_raw = _aggr_own_q_eps_key()
-    aggr_eps = None if eps_raw is None else float(eps_raw)
+    require_aggr_own_q_eps_unset()
     mask_dice_trigger = _mask_dice_trigger_key()
 
     def asym(step):
-        return cd.asymmetric_policy_masked(step, aggr_eps, mask_dice_trigger)
+        return cd.asymmetric_policy_masked(step, mask_dice_trigger)
 
     def m_now_with(step, booked: bool) -> float:
         old = os.environ.get("MOSAIC_MARGIN_NOW_BOOKED")
@@ -775,7 +775,7 @@ def main() -> int:
                        "partien": sample_meta},
         "umgebung": {"train_recipe": None if args.no_train_env else args.train_recipe, "env": train_env,
                      "ignore_policy_target_valid": ignore_ptv, "buchung_im_training": booked_in_training,
-                     "aggr_own_q_eps": aggr_eps, "mask_dice_trigger": mask_dice_trigger,
+                     "mask_dice_trigger": mask_dice_trigger,
                      "policy_target_sharpen": POLICY_TARGET_SHARPEN_EXPONENT, "num_actions": NUM_ACTIONS},
         "toleranzen": {"policy_summe": POLICY_SUM_TOL, "illegale_masse": ILLEGAL_MASS_TOL,
                        "cache_policy_abs": CACHE_POLICY_TOL},

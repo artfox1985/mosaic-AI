@@ -54,7 +54,6 @@ DATA_KNOBS = {
     "_supply_demand_key": "Angebots-Bedarfs-Block (48 Flachwerte) fuer den E4-Arm (v34)",
     "_chip_memory_key": "Chip-Gedaechtnis (30 Flachwerte) fuer Ast C (par.4m)",
     "_margin_booked_key": "offene Rundenabrechnung (2 Flachwerte, margin_now mit Buchung), par.6c",
-    "_aggr_own_q_eps_key": "S-Maske: policy_weights 0 bei own_q_gap > eps (asymmetrisches Self-Play)",
     "_mask_dice_trigger_key": "W-Maske: policy_weights 0 auf dice_trigger-Records (asymmetrisch)",
     "_tiling_cell_policy_key": "S1 Netz-Tiling: Zell-Ziel, Zell-Maske und policy_weights 1 auf S0-Platzierungen",
     "_mask_dice_phase_value_key": "W-Wertmaske: Zusatzfeld value_weights, 0 auf dice_phase-Records (par.5d)",
@@ -77,7 +76,6 @@ BOTH_KEYS = {
     "_supply_demand_key": "der Flachvektor steckt je Datei im Block (E4-Arm, v34)",
     "_chip_memory_key": "der Flachvektor steckt je Datei im Block (Ast C, par.4m)",
     "_margin_booked_key": "Flachvektor und margin_now stecken je Datei im Block (par.6c)",
-    "_aggr_own_q_eps_key": "policy_weights stecken je Datei im Block (Klasse S)",
     "_mask_dice_trigger_key": "policy_weights stecken je Datei im Block (Klasse W)",
     "_tiling_cell_policy_key": "policies, masks und policy_weights stecken je Datei im Block (S1, par.4i-b)",
     "_mask_dice_phase_value_key": "value_weights stecken je Datei im Block (Klasse W, par.5d)",
@@ -98,12 +96,6 @@ NOT_IN_KEY = {
                              "die Kodierung oder die Ziele eines Records",
     "MOSAIC_TAU_TIEBREAK_SIDE": "Erzeugungsknopf (par.5e1 Frage 3); Seitenwahl plus Record-Feld "
                                 "tiebreak_side, das kein Trainingsziel speist",
-    "MOSAIC_OPPONENT_MODEL": "Erzeugungsknopf (par.7); zweites Netz je Partie plus Record-Felder "
-                             "opponent_side/net_label, die kein Trainingsziel speisen",
-    "MOSAIC_RECORD_SIDES": "Erzeugungsknopf (par.7); waehlt, welche Records geschrieben werden, "
-                           "nicht wie sie kodiert werden",
-    "MOSAIC_OPPONENT_SIMS": "Erzeugungsknopf (par.7c); Sims der Gegner-Netz-Seite, aendert die Zuege, "
-                            "nicht die Kodierung",
     "moon_loss_weight": "GEWICHT im Loss, kein Datenfeld -- b05 laeuft bewusst auf b03s Monolith",
 }
 

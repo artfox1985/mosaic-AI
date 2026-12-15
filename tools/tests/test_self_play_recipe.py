@@ -253,9 +253,9 @@ class DomeDiceClass(unittest.TestCase):
 
 
 class AsymmetricClassesGuard(unittest.TestCase):
-    """Klasse S und die Kombination W+S (PREREG_asymmetric_selfplay.md par.3/par.3a,
-    Bauplan 4.8/4.9): je Klasse eigene `expect_engine_config`, der Waechter faengt
-    eine Klasse, deren Chunk-Prozess die Knoepfe anders meldet."""
+    """Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): je Klasse eigene
+    `expect_engine_config`, der Waechter faengt eine Klasse, deren Chunk-Prozess die Knoepfe
+    anders meldet. Die Rust-`engine_config` fuehrt `aggr_side` bis zum Rust-Rueckbau weiter."""
 
     RECIPE = {
         "recipe_version": 1, "tool": "self_play",
@@ -265,30 +265,15 @@ class AsymmetricClassesGuard(unittest.TestCase):
             "policy-dice": {"dome_dice": True, "dome_dice_sims": 600,
                             "expect_engine_config": {"dome_dice": 1, "dome_dice_sims": 600,
                                                      "aggr_side": 0}},
-            "policy-aggr": {"aggr_side": True, "aggr_side_w": 0.1, "aggr_side_lambda": 1.0,
-                            "expect_engine_config": {"dome_dice": 0, "aggr_side": 1,
-                                                     "aggr_side_w": 0.1, "aggr_side_lambda": 1.0}},
-            "policy-dice-aggr": {"dome_dice": True, "dome_dice_sims": 600,
-                                 "aggr_side": True, "aggr_side_w": 0.1, "aggr_side_lambda": 1.0,
-                                 "expect_engine_config": {"dome_dice": 1, "dome_dice_sims": 600,
-                                                          "aggr_side": 1, "aggr_side_w": 0.1,
-                                                          "aggr_side_lambda": 1.0}},
-            # Modus B (par.5c): eps statt lambda, der Modus steht im Manifest.
-            "policy-aggr-e02": {"aggr_side": True, "aggr_side_eps": 0.02,
-                                "expect_engine_config": {"dome_dice": 0, "aggr_side": 1,
-                                                         "aggr_side_eps": 0.02,
-                                                         "aggr_side_mode": "lexicographic_root"}},
         },
     }
 
     @staticmethod
-    def engine(dice: int, aggr: int, lam=1.0, eps=None) -> dict:
+    def engine(dice: int) -> dict:
         """So meldet `engine_config_json` die Felder (lib.rs)."""
-        mode = None if not aggr else ("lexicographic_root" if eps is not None else "leaf_blend")
-        return {"dome_dice": dice, "dome_dice_sims": 600, "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top",
-                "aggr_side": aggr, "aggr_side_w": 0.1, "aggr_side_lambda": lam,
-                "aggr_side_eps": eps, "aggr_side_mode": mode,
-                "aggr_own_q_gap_n_min_rule": "halving_survivors_min_visits"}
+        return {"dome_dice": dice, "dome_dice_sims": 600,
+                "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top",
+                "aggr_side": 0}
 
     def _parse(self, cls):
         from tools.recipe_config import load_recipe as _load
@@ -300,25 +285,15 @@ class AsymmetricClassesGuard(unittest.TestCase):
         return recipe, ns
 
     def test_classes_set_the_flags(self):
-        _, ns = self._parse("policy-aggr")
-        self.assertEqual((ns.aggr_side, ns.aggr_side_w, ns.aggr_side_lambda, ns.dome_dice),
-                         (True, 0.1, 1.0, False))
-        _, ns = self._parse("policy-dice-aggr")
-        self.assertEqual((ns.aggr_side, ns.dome_dice), (True, True))
+        _, ns = self._parse("policy-dice")
+        self.assertEqual((ns.dome_dice, ns.dome_dice_sims), (True, 600))
         _, ns = self._parse("policy")
-        self.assertEqual((ns.aggr_side, ns.aggr_side_lambda), (False, None),
-                         "ohne Klassenwert bleibt der Stoerer aus, lambda ohne Default")
-        self.assertIsNone(ns.aggr_side_eps, "eps ohne Default")
-        _, ns = self._parse("policy-aggr-e02")
-        self.assertEqual((ns.aggr_side, ns.aggr_side_eps, ns.aggr_side_lambda, ns.aggr_side_w),
-                         (True, 0.02, None, 0.1), "Modus B: eps gesetzt, lambda nicht, w Default")
+        self.assertFalse(ns.dome_dice)
 
     def test_guard_per_class(self):
         from tools.recipe_config import check_engine_config, expected_engine_config
         recipe, _ = self._parse("policy")
-        engines = {"policy": self.engine(0, 0), "policy-dice": self.engine(1, 0),
-                   "policy-aggr": self.engine(0, 1), "policy-dice-aggr": self.engine(1, 1),
-                   "policy-aggr-e02": self.engine(0, 1, lam=None, eps=0.02)}
+        engines = {"policy": self.engine(0), "policy-dice": self.engine(1)}
         for cls in engines:
             want = expected_engine_config(recipe, cls)
             for other, eng in engines.items():
@@ -327,37 +302,8 @@ class AsymmetricClassesGuard(unittest.TestCase):
                     self.assertEqual(problems, [], f"{cls} gegen eigene Engine")
                 else:
                     self.assertTrue(problems, f"{cls} muss eine {other}-Engine ablehnen")
-        want = expected_engine_config(recipe, "policy-aggr")
-        self.assertTrue(check_engine_config(self.engine(0, 1, lam=2.0), want), "falsches lambda")
+        want = expected_engine_config(recipe, "policy")
         self.assertTrue(check_engine_config({"dome_dice": 0}, want), "fehlendes Feld (altes Wheel)")
-        want = expected_engine_config(recipe, "policy-aggr-e02")
-        self.assertTrue(check_engine_config(self.engine(0, 1, lam=None, eps=0.04), want), "falsches eps")
-        old = {k: v for k, v in self.engine(0, 1, lam=None, eps=0.02).items()
-               if k not in ("aggr_side_eps", "aggr_side_mode")}
-        self.assertTrue(check_engine_config(old, want), "Wheel ohne Modus B")
-
-    def test_env_variables_are_reserved_for_the_flags(self):
-        reserved = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
-        self.assertEqual(reserved.get("MOSAIC_AGGR_SIDE"), "aggr_side")
-        self.assertEqual(reserved.get("MOSAIC_AGGR_SIDE_W"), "aggr_side_w")
-        self.assertEqual(reserved.get("MOSAIC_AGGR_SIDE_LAMBDA"), "aggr_side_lambda")
-        self.assertEqual(reserved.get("MOSAIC_AGGR_SIDE_EPS"), "aggr_side_eps")
-
-    def test_aggr_guards_run_before_any_run(self):
-        """Ausflug + Stoerer und fehlendes lambda brechen in generate_data ab, VOR Probe,
-        Manifest und Chunk; dazu die Doppelquellen-Pruefung."""
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        body = text[text.index("def generate_data("):]
-        for guard in ("if aggr_side and excursion_prob > 0:",
-                      "if aggr_side and aggr_side_lambda is None and aggr_side_eps is None:",
-                      "if aggr_side_eps is not None and aggr_side_lambda is not None:",
-                      "if aggr_side_eps is not None and aggr_side_w != 0.1:",
-                      '("MOSAIC_AGGR_SIDE_LAMBDA", _aggr_lambda_want)',
-                      '("MOSAIC_AGGR_SIDE_EPS", _aggr_eps_want)'):
-            at = body.index(guard)
-            for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
-                          "make_chunk(n, chunk_idx"):
-                self.assertLess(at, body.index(later), f"{guard} vor {later}")
 
 
 class TiebreakSideClasses(unittest.TestCase):
@@ -377,7 +323,7 @@ class TiebreakSideClasses(unittest.TestCase):
             ns = self._parse(cls)
             self.assertEqual((ns.tau_tiebreak_side, ns.tau_tiebreak_q, ns.seed, ns.games, ns.sims),
                              (True, mode, seed, 200, 100), cls)
-            self.assertEqual((ns.dome_dice, ns.aggr_side, ns.excursion_prob), (False, False, 0.0), cls)
+            self.assertEqual((ns.dome_dice, ns.excursion_prob), (False, 0.0), cls)
         ns = self._parse("policy-s400")
         self.assertEqual((ns.tau_tiebreak_side, ns.tau_tiebreak_q, ns.sims), (False, 0, 400))
 
@@ -392,26 +338,21 @@ class TiebreakSideClasses(unittest.TestCase):
                                                 want), "altes Wheel ohne Feld")
 
     def test_probe_classes_par7b_par8b(self):
-        """par.7b/par.8b: policy-m2, policy-vs-v32, policy-s400-m2 -- Modus 2 beide Seiten, ohne Seitenknopf."""
-        want = {"policy-m2": (200, 100, None), "policy-s400-m2": (100, 400, None),
-                "policy-vs-v32": (200, 100, "models/alphazero_v32-b01_brierbest.onnx")}
-        for cls, (games, sims, opp) in want.items():
+        """par.7b/par.8b: policy-m2, policy-s400-m2 -- Modus 2 beide Seiten, ohne Seitenknopf.
+        (Die Klasse policy-vs-v32 mit Gegner-Netz ist mit dem Exploiter-Rueckbau entfernt.)"""
+        want = {"policy-m2": (200, 100), "policy-s400-m2": (100, 400)}
+        for cls, (games, sims) in want.items():
             ns = self._parse(cls)
-            self.assertEqual((ns.games, ns.sims, ns.seed, ns.tau_tiebreak_q, ns.tau_tiebreak_side),
-                             (games, sims, 20261720, 2, False), cls)
-            self.assertEqual((ns.opponent_model, ns.record_sides, ns.deviate_prob), (opp, "both", 1.0), cls)
-        # Das Gegner-Netz v32-b01 ist am Projektabschluss 2026-10-09 geloescht worden
-        # (docs/closeout_deletion_inventory.md Abschnitt 5); die Rezeptpruefung oben gilt weiter,
-        # die Dateipruefung nur, solange das Netz liegt.
-        if not (REPO / want["policy-vs-v32"][2]).exists():
-            self.skipTest("Gegner-Netz v32-b01 nicht im Baum (Projektabschluss, restic 60e490bd)")
+            self.assertEqual((ns.games, ns.sims, ns.seed, ns.tau_tiebreak_q, ns.tau_tiebreak_side,
+                              ns.deviate_prob),
+                             (games, sims, 20261720, 2, False, 1.0), cls)
 
     def test_s400_m2_b_class_par8c(self):
         """par.8c: wie policy-s400-m2, aber 300 Partien und eigener Seed."""
         a, b = self._parse("policy-s400-m2"), self._parse("policy-s400-m2-b")
         self.assertEqual((b.games, b.seed, b.version), (300, 20261730, "probe-v35-policy-s400-m2-b"))
         for key in ("sims", "tau_tiebreak_q", "deviate_prob", "spec", "model", "chunk", "per_file",
-                    "dome_dice", "opponent_model", "tau_tiebreak_side"):
+                    "dome_dice", "tau_tiebreak_side"):
             self.assertEqual(getattr(a, key), getattr(b, key), key)
 
     def test_dice_v2_classes_par5d3(self):
@@ -442,22 +383,16 @@ class TiebreakSideClasses(unittest.TestCase):
         self.assertTrue(check_engine_config(old, want), "altes Wheel ohne die Felder")
 
     def test_guard_of_the_probe_classes(self):
-        import os
         from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
         recipe = load_recipe(self.PROBES2)
-        opp = "models/alphazero_v32-b01_brierbest.onnx"
         engine = {"excursion_kl_weight": 0, "dome_dice": 0, "aggr_side": 0, "tau_tiebreak_side": 0,
-                  "tau_tiebreak_q": 2, "record_sides": "both", "tie_mirror_p": 0.5, "label_rng_split": True,
+                  "tau_tiebreak_q": 2, "record_sides": "both", "opponent_model": None,
+                  "tie_mirror_p": 0.5, "label_rng_split": True,
                   "excursion_reshuffle": True, "single_pass_other_val": True, "r5_net_solver": False}
-        vs = expected_engine_config(recipe, "policy-vs-v32")
-        # self_play.py meldet den Pfad aus pathlib (unter Windows mit Rueckstrichen).
-        self.assertEqual(check_engine_config(dict(engine, opponent_model=os.path.normpath(opp)), vs), [])
-        self.assertTrue(check_engine_config(dict(engine, opponent_model=None), vs), "ohne Zweitnetz")
         for cls in ("policy-m2", "policy-s400-m2"):
             want = expected_engine_config(recipe, cls)
-            self.assertEqual(check_engine_config(dict(engine, opponent_model=None), want), [], cls)
-            self.assertTrue(check_engine_config(dict(engine, opponent_model=opp), want), cls)
-            self.assertTrue(check_engine_config(dict(engine, opponent_model=None, tau_tiebreak_q=0), want), cls)
+            self.assertEqual(check_engine_config(engine, want), [], cls)
+            self.assertTrue(check_engine_config(dict(engine, tau_tiebreak_q=0), want), cls)
 
     def test_env_variables_are_reserved_for_the_flags(self):
         reserved = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
@@ -468,7 +403,7 @@ class TiebreakSideClasses(unittest.TestCase):
         text = SELF_PLAY.read_text(encoding="utf-8")
         body = text[text.index("def generate_data("):]
         for guard in ("if tau_tiebreak_q not in (0, 1, 2):",
-                      "if dome_dice or aggr_side:",
+                      "if dome_dice:",
                       '("MOSAIC_TAU_TIEBREAK_SIDE", "1" if tau_tiebreak_side else "0")'):
             at = body.index(guard)
             for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
@@ -476,120 +411,60 @@ class TiebreakSideClasses(unittest.TestCase):
                 self.assertLess(at, body.index(later), f"{guard} vor {later}")
 
 
-class ExploiterClasses(unittest.TestCase):
-    """Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7, Bauplan
-    evaluations/exploiter_build_plan.md): die Klassen in models/v35_exploiter.recipe.json
-    setzen Version, Seed, Partien und den Seitenfilter; das Gegner-Netz kommt als Flag
-    (Bauplan D7) und landet ohne Override-Protokoll im Namespace; Waechter und
-    Ausschluesse stehen vor Probe, Manifest und Chunk."""
+class RetiredArmsGuard(unittest.TestCase):
+    """Stoerer und Exploiter-Gegner sind zurueckgebaut (PREREG_asymmetric_selfplay.md):
+    die Flags gibt es nicht mehr, der Worker setzt die Variablen nicht mehr, eine geerbte
+    Variable ausser dem alten Default bricht in generate_data VOR Probe, Manifest und Chunk ab."""
 
-    EXPLOITER = REPO / "models" / "v35_exploiter.recipe.json"
-    CYCLES = (("exploiter-c1", "x35-e00-cycle", 20261750), ("exploiter-c2", "x35-e01-cycle", 20261751),
-              ("exploiter-c3", "x35-e02-cycle", 20261752))
+    REMOVED_FLAGS = ("--aggr-side", "--aggr-side-w", "--aggr-side-lambda", "--aggr-side-eps",
+                     "--opponent-model", "--opponent-sims", "--record-sides")
+    REMOVED_ENV = ("MOSAIC_AGGR_SIDE", "MOSAIC_AGGR_SIDE_W", "MOSAIC_AGGR_SIDE_LAMBDA",
+                   "MOSAIC_AGGR_SIDE_EPS", "MOSAIC_OPPONENT_MODEL", "MOSAIC_OPPONENT_SIMS",
+                   "MOSAIC_RECORD_SIDES")
 
-    def _parse(self, cls, extra=()):
-        argv = ["--recipe", str(self.EXPLOITER), "--class", cls, *extra]
-        return apply_to_parser(fresh_parser(), argv, str(self.EXPLOITER), cls, tool="self_play")
+    def test_flags_are_gone(self):
+        flags = {o for a in fresh_parser()._actions for o in a.option_strings}
+        for flag in self.REMOVED_FLAGS:
+            self.assertNotIn(flag, flags, flag)
 
-    def test_classes_set_the_flags(self):
-        for cls, version, seed in self.CYCLES:
-            ns, overrides = self._parse(cls, ["--opponent-model", "models/x.onnx"])
-            self.assertEqual((ns.version, ns.seed, ns.games, ns.sims, ns.record_sides),
-                             (version, seed, 1000, 100, "both"), cls)
-            self.assertEqual((ns.dome_dice, ns.aggr_side, ns.tau_tiebreak_side, ns.excursion_prob),
-                             (False, False, False, 0.0), cls)
-            self.assertEqual((ns.deviate_prob, ns.label_rng_split), (1.0, True), cls)
-            # Koordinator 2026-10-04 (par.5e3): Stichentscheid Modus 2 auf BEIDEN Seiten,
-            # also Modus gesetzt und Seitenknopf aus.
-            self.assertEqual((ns.tau_tiebreak_q, ns.tau_tiebreak_side), (2, False), cls)
-            self.assertEqual(ns.opponent_model, "models/x.onnx")
-            self.assertNotIn("opponent_model", overrides, "Flag ohne Rezeptwert ist kein Override")
-        ns, _ = self._parse("exploiter-smoke-ref")
-        self.assertIsNone(ns.opponent_model)
-        self.assertEqual((ns.games, ns.seed), (10, 20261756))
+    def test_recipe_with_removed_key_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = write_recipe(Path(d), {"recipe_version": 1, "tool": "self_play",
+                                          "common": {"mode": "network", "record_sides": "both"}})
+            with self.assertRaises(RecipeError) as ctx:
+                apply_to_parser(fresh_parser(), ["--recipe", str(path)], str(path), None,
+                                tool="self_play")
+        self.assertIn("record_sides", str(ctx.exception))
 
-    def test_without_flag_the_knobs_are_off(self):
-        ns = fresh_parser().parse_args(["--mode", "network", "--version", "v-x"])
-        self.assertEqual((ns.opponent_model, ns.record_sides), (None, "both"))
+    def test_worker_no_longer_sets_the_variables(self):
+        text = SELF_PLAY.read_text(encoding="utf-8")
+        worker = text[text.index("def _worker_run_chunk("):text.index("def _recover_partial_progress(")]
+        for name in self.REMOVED_ENV:
+            self.assertNotIn(name, worker, name)
+        self.assertEqual(sorted(set(self.REMOVED_ENV) & set(module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV"))), [])
 
-    def test_record_sides_rejects_unknown_values(self):
-        with self.assertRaises(SystemExit):
-            fresh_parser().parse_args(["--mode", "network", "--version", "v-x", "--record-sides", "e"])
+    def test_env_guard(self):
+        from retired_arms import retired_arm_env_error
+        self.assertIsNone(retired_arm_env_error({}))
+        self.assertIsNone(retired_arm_env_error({
+            "MOSAIC_AGGR_SIDE": "0", "MOSAIC_AGGR_SIDE_W": "0.1", "MOSAIC_RECORD_SIDES": "both",
+            "MOSAIC_OPPONENT_MODEL": "", "MOSAIC_OPPONENT_SIMS": "  ", "MOSAIC_AGGR_SIDE_EPS": ""}))
+        for name, value in (("MOSAIC_AGGR_SIDE", "1"), ("MOSAIC_AGGR_SIDE_W", "0.5"),
+                            ("MOSAIC_AGGR_SIDE_LAMBDA", "1.0"), ("MOSAIC_AGGR_SIDE_EPS", "0.02"),
+                            ("MOSAIC_OPPONENT_MODEL", "models/x.onnx"), ("MOSAIC_OPPONENT_SIMS", "200"),
+                            ("MOSAIC_RECORD_SIDES", "primary")):
+            message = retired_arm_env_error({name: value})
+            self.assertIn(name, message)
+            self.assertIn("PREREG_asymmetric_selfplay.md", message)
+            self.assertIn("zurueckgebaut", message)
 
-    def test_guard_checks_record_sides_and_reference_has_no_opponent(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
-        recipe = load_recipe(self.EXPLOITER)
-        for cls, _v, _s in self.CYCLES:
-            want = expected_engine_config(recipe, cls)
-            self.assertEqual(want.get("record_sides"), "both", cls)
-            self.assertEqual((want.get("tau_tiebreak_q"), want.get("tau_tiebreak_side")), (2, 0), cls)
-            self.assertTrue(check_engine_config(dict(want, record_sides="opponent"), want), "Filter falsch")
-            self.assertTrue(check_engine_config({k: v for k, v in want.items() if k != "record_sides"},
-                                                want), "altes Wheel ohne Feld")
-        ref = expected_engine_config(recipe, "exploiter-smoke-ref")
-        self.assertIn("opponent_model", ref)
-        self.assertIsNone(ref["opponent_model"])
-        self.assertEqual(check_engine_config(dict(ref, opponent_model=None), ref), [])
-        self.assertTrue(check_engine_config(dict(ref, opponent_model="models/x.onnx"), ref))
-
-    def test_env_variables_are_reserved_for_the_flags(self):
-        reserved = module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV")
-        self.assertEqual(reserved.get("MOSAIC_OPPONENT_MODEL"), "opponent_model")
-        self.assertEqual(reserved.get("MOSAIC_RECORD_SIDES"), "record_sides")
-
-    def test_guards_run_before_any_run(self):
+    def test_guard_runs_before_any_run(self):
         text = SELF_PLAY.read_text(encoding="utf-8")
         body = text[text.index("def generate_data("):]
-        for guard in ('if record_sides != "both" and not opponent_model:',
-                      "if dome_dice or aggr_side or tau_tiebreak_side:",
-                      '("MOSAIC_OPPONENT_MODEL", opponent_model or "")'):
-            at = body.index(guard)
-            for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
-                          "make_chunk(n, chunk_idx"):
-                self.assertLess(at, body.index(later), f"{guard} vor {later}")
-
-
-class Exploiter2Classes(unittest.TestCase):
-    """par.7c: E @200 gegen G @100, 2 x 2.000 Partien, Basis-Seeds 20261800/20262000 (200 Chunks je Zyklus),
-    Waechter auf opponent_sims; die Smoke-Klassen pruefen den Default (null = --sims)."""
-
-    EXPLOITER = REPO / "models" / "v35_exploiter.recipe.json"
-
-    def _parse(self, cls, extra=()):
-        argv = ["--recipe", str(self.EXPLOITER), "--class", cls, *extra]
-        return apply_to_parser(fresh_parser(), argv, str(self.EXPLOITER), cls, tool="self_play")[0]
-
-    def test_classes_set_the_flags(self):
-        for cls, version, seed in (("exploiter2-c1", "x35e2-e00-cycle", 20261800),
-                                   ("exploiter2-c2", "x35e2-e01-cycle", 20262000)):
-            ns = self._parse(cls, ["--opponent-model", "models/x.onnx"])
-            self.assertEqual((ns.version, ns.seed, ns.games, ns.sims, ns.opponent_sims, ns.record_sides,
-                              ns.tau_tiebreak_q, ns.tau_tiebreak_side),
-                             (version, seed, 2000, 100, 200, "both", 2, False), cls)
-        self.assertEqual(self._parse("exploiter2-smoke-s200", ["--opponent-model", "m"]).opponent_sims, 200)
-        self.assertIsNone(self._parse("exploiter-smoke", ["--opponent-model", "m"]).opponent_sims)
-
-    def test_guard_checks_opponent_sims(self):
-        from tools.recipe_config import check_engine_config, expected_engine_config, load_recipe
-        recipe = load_recipe(self.EXPLOITER)
-        for cls in ("exploiter2-c1", "exploiter2-c2", "exploiter2-smoke-s200"):
-            want = expected_engine_config(recipe, cls)
-            self.assertEqual(want.get("opponent_sims"), 200, cls)
-            self.assertTrue(check_engine_config(dict(want, opponent_sims=None), want), "Default statt 200")
-        for cls in ("exploiter-smoke-ref", "exploiter-smoke"):
-            want = expected_engine_config(recipe, cls)
-            self.assertIn("opponent_sims", want)
-            self.assertIsNone(want["opponent_sims"])
-
-    def test_env_reserved_and_guard_before_any_run(self):
-        self.assertEqual(module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV").get("MOSAIC_OPPONENT_SIMS"),
-                         "opponent_sims")
-        body = SELF_PLAY.read_text(encoding="utf-8")
-        body = body[body.index("def generate_data("):]
-        at = body.index('raise SystemExit("❌ --opponent-sims verlangt --opponent-model (par.7c).")')
+        at = body.index("retired_arm_env_error(os.environ)")
         for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
                       "make_chunk(n, chunk_idx"):
-            self.assertLess(at, body.index(later))
+            self.assertLess(at, body.index(later), later)
 
 
 class WithoutRecipeUnchanged(unittest.TestCase):
@@ -641,14 +516,12 @@ class ManifestCarriesRecipe(unittest.TestCase):
 
     def test_without_recipe_old_fields_plus_null_recipe_and_env(self):
         manifest = self._write(None)
-        # `opponent_model_file` (par.7, Exploiter-Gegner): additiv, null ohne --opponent-model.
         # `label_model_file`/`label_spec_file` (DAgger-Lehrer): additiv, null ohne --label-model.
         self.assertEqual(set(manifest) - self.OLD_KEYS,
-                         {"recipe", "mosaic_env", "engine_config_parent", "opponent_model_file",
+                         {"recipe", "mosaic_env", "engine_config_parent",
                           "label_model_file", "label_spec_file"})
         self.assertTrue(self.OLD_KEYS <= set(manifest))
         self.assertIsNone(manifest["recipe"])
-        self.assertIsNone(manifest["opponent_model_file"])
         self.assertIsNone(manifest["label_model_file"])
         self.assertIsNone(manifest["label_spec_file"])
         self.assertEqual(manifest["mosaic_env"], mosaic_env_snapshot())

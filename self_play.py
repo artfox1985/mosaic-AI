@@ -74,20 +74,9 @@ RECIPE_RESERVED_ENV = {
     # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3).
     "MOSAIC_DOME_DICE_PLACE_EPS": "dome_dice_place_eps",
     "MOSAIC_DOME_DICE_PRIOR_TEMP": "dome_dice_prior_temp",
-    # Klasse S (PREREG_asymmetric_selfplay.md par.3/par.3a).
-    "MOSAIC_AGGR_SIDE": "aggr_side",
-    "MOSAIC_AGGR_SIDE_W": "aggr_side_w",
-    "MOSAIC_AGGR_SIDE_LAMBDA": "aggr_side_lambda",
-    # Klasse S, Modus B (PREREG_asymmetric_selfplay.md par.5c).
-    "MOSAIC_AGGR_SIDE_EPS": "aggr_side_eps",
     # Stichentscheid der tau-Zugwahl, Seitenknopf (PREREG_asymmetric_selfplay.md par.5e1).
     "MOSAIC_TAU_TIEBREAK_SIDE": "tau_tiebreak_side",
     "MOSAIC_TAU_TIEBREAK_Q": "tau_tiebreak_q",
-    # Exploiter-Gegner, zwei Netze je Partie (PREREG_asymmetric_selfplay.md par.7).
-    "MOSAIC_OPPONENT_MODEL": "opponent_model",
-    "MOSAIC_RECORD_SIDES": "record_sides",
-    # par.7c: Sims der Gegner-Netz-Seite.
-    "MOSAIC_OPPONENT_SIMS": "opponent_sims",
     # DAgger-Lehrer (PREREG_entity_search_generations.md par.6).
     "MOSAIC_LABEL_MODEL": "label_model",
     "MOSAIC_LABEL_SPEC": "label_spec",
@@ -108,6 +97,7 @@ if __name__ == "__main__":
 
 from config import DATA_DIR, MODELS_DIR, BASE_DIR
 from selfplay_manifest import _write_run_manifest, _append_laufzeit
+from retired_arms import retired_arm_env_error
 from corpus_io import dump_records, load_records
 
 # GPU-Inferenzpfad (PREREG_gpu_inference_path.md §19, Nutzer-Auftrag 2026-08-13):
@@ -242,9 +232,7 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
                       tie_mirror_p=None, label_rng_split=False,
                       excursion_reshuffle=False, excursion_kl_weight=False,
                       dome_dice=False, dome_dice_sims=600, dome_dice_last_round=4,
-                      aggr_side=False, aggr_side_w=0.1, aggr_side_lambda=None,
-                      aggr_side_eps=None, tau_tiebreak_side=False, tau_tiebreak_q=0,
-                      opponent_model=None, record_sides="both", opponent_sims=None,
+                      tau_tiebreak_side=False, tau_tiebreak_q=0,
                       dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
                       label_model=None, label_spec=None, label_sims=None,
                       leaf_sample_k=0,
@@ -324,27 +312,16 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     `return_order_random_p` (OnceLock in Rust, Variable IMMER vor dem Import
     gesetzt, `0` = aus); eine abweichende geerbte Variable faengt
     `generate_data` vorher als Doppelquelle ab.
-    `aggr_side` / `aggr_side_w` / `aggr_side_lambda` (Klasse S,
-    PREREG_asymmetric_selfplay.md par.3/par.3a): Stoerer auf einer Seite je
-    Partie. `MOSAIC_AGGR_SIDE` und `MOSAIC_AGGR_SIDE_W` IMMER gesetzt,
-    `MOSAIC_AGGR_SIDE_LAMBDA` nur bei gegebenem Wert (Rust kennt bewusst keinen
-    lambda-Default); Doppelquellen faengt `generate_data` vorher ab.
-    `aggr_side_eps` (Klasse S, Modus B, par.5c): mit Wert wird
-    `MOSAIC_AGGR_SIDE_EPS` gesetzt und `MOSAIC_AGGR_SIDE_W` ENTFERNT (Rust
-    lehnt ein gesetztes W in Modus B ab, `self_play.rs
-    resolve_aggr_side_params`); lambda kommt dann nicht vor (generate_data
-    lehnt die Kombination ab).
+    Stoerer (Klasse S) und Exploiter-Gegner sind zurueckgebaut
+    (PREREG_asymmetric_selfplay.md): der Worker setzt ihre Variablen nicht mehr,
+    Rust liest bei ungesetzten Variablen den Default (aus); eine geerbte
+    Variable ausser dem alten Default faengt `retired_arm_env_error` in
+    `generate_data` ab.
     `tau_tiebreak_side` / `tau_tiebreak_q` (PREREG_asymmetric_selfplay.md
     par.5e1 Frage 3): Stichentscheid der tau-Zugwahl, mit Seitenknopf nur auf
     einer Seite je Partie. Beide Variablen IMMER gesetzt (Rust liest den
     Seitenknopf per OnceLock, den Modus ueber `SearchConfig::from_env` bzw. als
     Env-Default eines fehlenden Spec-Felds).
-    `opponent_model` / `record_sides` (PREREG_asymmetric_selfplay.md par.7):
-    zweites Netz je Partie (eine Seite je Partie, Hash aus dem Partie-Seed) und
-    der Seitenfilter der Records. Beide Variablen IMMER gesetzt (leer = aus,
-    `both` = Bestand), Rust liest sie per OnceLock.
-    `opponent_sims` (par.7c): Sims der Gegner-Netz-Seite; `MOSAIC_OPPONENT_SIMS`
-    IMMER gesetzt, leer = `--sims` (Bestand, byte-gleich).
     `label_model` / `label_spec` / `label_sims` (DAgger-Lehrer,
     PREREG_entity_search_generations.md par.6): Lehrer-Netz, -Spec und -Sims;
     die drei Variablen IMMER gesetzt (leer = aus bzw. Default), Rust liest sie
@@ -390,22 +367,9 @@ def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix
     # gesetzt (0 = Bestand); Rust liest beide per OnceLock.
     os.environ["MOSAIC_DOME_DICE_PLACE_EPS"] = repr(float(dome_dice_place_eps))
     os.environ["MOSAIC_DOME_DICE_PRIOR_TEMP"] = repr(float(dome_dice_prior_temp))
-    # Klasse S: wie Klasse W immer gesetzt, lambda nur mit Wert. Modus B
-    # (par.5c): eps gesetzt, W entfernt (dort verboten), lambda nie.
-    os.environ["MOSAIC_AGGR_SIDE"] = "1" if aggr_side else "0"
-    os.environ["MOSAIC_AGGR_SIDE_W"] = repr(float(aggr_side_w))
-    if aggr_side_lambda is not None:
-        os.environ["MOSAIC_AGGR_SIDE_LAMBDA"] = repr(float(aggr_side_lambda))
-    if aggr_side_eps is not None:
-        os.environ["MOSAIC_AGGR_SIDE_EPS"] = repr(float(aggr_side_eps))
-        os.environ.pop("MOSAIC_AGGR_SIDE_W", None)
     # par.5e1: wie Klasse W/S immer gesetzt (0 = Bestand).
     os.environ["MOSAIC_TAU_TIEBREAK_SIDE"] = "1" if tau_tiebreak_side else "0"
     os.environ["MOSAIC_TAU_TIEBREAK_Q"] = str(int(tau_tiebreak_q))
-    # par.7: immer gesetzt (leer = kein Gegner-Netz, both = Bestand).
-    os.environ["MOSAIC_OPPONENT_MODEL"] = opponent_model or ""
-    os.environ["MOSAIC_RECORD_SIDES"] = record_sides
-    os.environ["MOSAIC_OPPONENT_SIMS"] = "" if opponent_sims is None else str(int(opponent_sims))
     # DAgger-Lehrer: immer gesetzt (leer = aus / Default).
     os.environ["MOSAIC_LABEL_MODEL"] = label_model or ""
     os.environ["MOSAIC_LABEL_SPEC"] = label_spec or ""
@@ -525,11 +489,7 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
                           excursion_reshuffle=False,
                           excursion_kl_weight=False,
                           dome_dice=False, dome_dice_sims=600, dome_dice_last_round=4,
-                          aggr_side=False, aggr_side_w=0.1,
-                          aggr_side_lambda=None, aggr_side_eps=None,
                           tau_tiebreak_side=False, tau_tiebreak_q=0,
-                          opponent_model=None, record_sides="both",
-                          opponent_sims=None,
                           dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
                           label_model=None, label_spec=None, label_sims=None,
                           leaf_sample_k=0) -> str | None:
@@ -553,8 +513,8 @@ def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, pr
               excursion_prob, excursion_profile, start_slot_random_p,
               return_order_random_p, tie_mirror_p, label_rng_split,
               excursion_reshuffle, excursion_kl_weight, dome_dice, dome_dice_sims,
-              dome_dice_last_round, aggr_side, aggr_side_w, aggr_side_lambda, aggr_side_eps,
-              tau_tiebreak_side, tau_tiebreak_q, opponent_model, record_sides, opponent_sims,
+              dome_dice_last_round,
+              tau_tiebreak_side, tau_tiebreak_q,
               dome_dice_place_eps, dome_dice_prior_temp,
               label_model, label_spec, label_sims, leaf_sample_k),
     )
@@ -671,15 +631,8 @@ def _probe_worker_engine_config(mode, model, knobs: dict) -> dict:
             "dome_dice": knobs.get("dome_dice", False),
             "dome_dice_sims": knobs.get("dome_dice_sims", 600),
             "dome_dice_last_round": knobs.get("dome_dice_last_round", 4),
-            "aggr_side": knobs.get("aggr_side", False),
-            "aggr_side_w": knobs.get("aggr_side_w", 0.1),
-            "aggr_side_lambda": knobs.get("aggr_side_lambda"),
-            "aggr_side_eps": knobs.get("aggr_side_eps"),
             "tau_tiebreak_side": knobs.get("tau_tiebreak_side", False),
             "tau_tiebreak_q": knobs.get("tau_tiebreak_q", 0),
-            "opponent_model": knobs.get("opponent_model"),
-            "record_sides": knobs.get("record_sides", "both"),
-            "opponent_sims": knobs.get("opponent_sims"),
             "dome_dice_place_eps": knobs.get("dome_dice_place_eps", 0.0),
             "dome_dice_prior_temp": knobs.get("dome_dice_prior_temp", 0.0),
             "label_model": knobs.get("label_model"),
@@ -705,7 +658,7 @@ def _probe_worker_engine_config(mode, model, knobs: dict) -> dict:
 
 def _resolve_model_path(model: str, what: str) -> str:
     """Modellname gegen den models/-Ordner aufloesen (gilt fuer --model und
-    --opponent-model). Reihenfolge (Kurzname genuegt, wie bei train.py --load):
+    --label-model). Reihenfolge (Kurzname genuegt, wie bei train.py --load):
     1. woertlicher Pfad, 2. models/<name>, 3. models/<name>.onnx,
     4. models/alphazero_<name>.onnx (z.B. --model v14b_best). Ein
     existierender expliziter Pfad bleibt, wie er ist."""
@@ -808,15 +761,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   dome_dice: bool = False,
                   dome_dice_sims: int = 600,
                   dome_dice_last_round: int = 4,
-                  aggr_side: bool = False,
-                  aggr_side_w: float = 0.1,
-                  aggr_side_lambda: float | None = None,
-                  aggr_side_eps: float | None = None,
                   tau_tiebreak_side: bool = False,
                   tau_tiebreak_q: int = 0,
-                  opponent_model: str | None = None,
-                  record_sides: str = "both",
-                  opponent_sims: int | None = None,
                   dome_dice_place_eps: float = 0.0,
                   dome_dice_prior_temp: float = 0.0,
                   label_model: str | None = None,
@@ -979,49 +925,10 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         if _have is not None and _have != _want:
             raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
                              f"(--dome-dice-place-eps/--dome-dice-prior-temp -> {_want!r}); Variable entfernen.")
-    # Klasse S (PREREG_asymmetric_selfplay.md par.3/par.3a): Stoerer auf einer
-    # Seite je Partie. Harte Fehler wie bei W. Bereiche wie Rust
-    # (self_play.rs parse_aggr_side_w/_lambda, net_mcts.rs set_aggression_params).
-    if not (0.0 <= aggr_side_w <= 1.0):
-        raise SystemExit(f"❌ --aggr-side-w muss in [0, 1] liegen, ist {aggr_side_w}.")
-    if aggr_side_lambda is not None and not (0.0 <= aggr_side_lambda <= 5.0):
-        raise SystemExit(f"❌ --aggr-side-lambda muss in [0, 5] liegen, ist {aggr_side_lambda}.")
-    # Modus B (PREREG_asymmetric_selfplay.md par.5c): eps statt lambda/w. Bereich und
-    # Ausschluss wie Rust (self_play.rs parse_aggr_side_eps, resolve_aggr_side_params).
-    if aggr_side_eps is not None and not (0.0 <= aggr_side_eps <= 1.0):
-        raise SystemExit(f"❌ --aggr-side-eps muss in [0, 1] liegen, ist {aggr_side_eps}.")
-    if aggr_side_eps is not None and aggr_side_lambda is not None:
-        raise SystemExit("❌ --aggr-side-eps (Modus B, lexikografisch an der Wurzel) und "
-                         "--aggr-side-lambda (Blend am Blatt) schliessen sich aus (par.5c).")
-    if aggr_side_eps is not None and aggr_side_w != 0.1:
-        raise SystemExit(f"❌ --aggr-side-eps mischt nicht am Blatt; --aggr-side-w={aggr_side_w} "
-                         "waere wirkungslos und ist verboten (par.5c).")
-    if aggr_side and aggr_side_lambda is None and aggr_side_eps is None:
-        raise SystemExit("❌ --aggr-side verlangt --aggr-side-lambda oder --aggr-side-eps (kein "
-                         "Default: lambda ist die "
-                         "Laufvariable des Pilots S4, PREREG_asymmetric_selfplay.md par.3a FS2).")
-    if aggr_side and mode != "network":
-        raise SystemExit("❌ --aggr-side wirkt nur bei --mode network (der Blend sitzt in der Netzsuche).")
-    # Wie F8: ein Ausflug erbte die Stoerer-Seite nicht. Rust lehnt dieselbe
-    # Kombination in run_net_self_play ab.
-    if aggr_side and excursion_prob > 0:
-        raise SystemExit(f"❌ --aggr-side und --excursion-prob={excursion_prob} schliessen sich aus "
-                         "(wie F8, PREREG_asymmetric_selfplay.md par.3a): Ausfluege bleiben in der "
-                         "G-G-Klasse value-excursion.")
-    _aggr_lambda_want = None if aggr_side_lambda is None else repr(float(aggr_side_lambda))
-    _aggr_eps_want = None if aggr_side_eps is None else repr(float(aggr_side_eps))
-    # Modus B: der Worker entfernt W, eine geerbte Variable waere also eine
-    # Doppelquelle (Rust lehnt ein gesetztes W in Modus B ab).
-    _aggr_w_want = None if aggr_side_eps is not None else repr(float(aggr_side_w))
-    for _env, _want in (("MOSAIC_AGGR_SIDE", "1" if aggr_side else "0"),
-                        ("MOSAIC_AGGR_SIDE_W", _aggr_w_want),
-                        ("MOSAIC_AGGR_SIDE_LAMBDA", _aggr_lambda_want),
-                        ("MOSAIC_AGGR_SIDE_EPS", _aggr_eps_want)):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--aggr-side/--aggr-side-w/--aggr-side-lambda/--aggr-side-eps "
-                             f"-> {_want!r}); Variable entfernen.")
+    # Zurueckgebaute Arme (Stoerer, Exploiter-Gegner): geerbte Variablen abfangen.
+    _retired_env_error = retired_arm_env_error(os.environ)
+    if _retired_env_error:
+        raise SystemExit(f"❌ {_retired_env_error}")
     # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1 Frage 3).
     # Bereich und Ausschluesse wie Rust (net_mcts.rs sanitize_tau_tiebreak_q,
     # self_play.rs tiebreak_side_conflict); harte Fehler wie bei W und S.
@@ -1044,8 +951,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         if not (_spec_q or tau_tiebreak_q):
             raise SystemExit("❌ --tau-tiebreak-side verlangt --tau-tiebreak-q 1 oder 2 (oder das "
                              "Spec-Feld tau_tiebreak_q); mit 0 waeren beide Seiten gleich (par.5e1).")
-        if dome_dice or aggr_side:
-            raise SystemExit("❌ --tau-tiebreak-side schliesst --dome-dice und --aggr-side aus "
+        if dome_dice:
+            raise SystemExit("❌ --tau-tiebreak-side schliesst --dome-dice aus "
                              "(par.5e1 misst G gegen G mit nur einem Unterschied).")
         if excursion_prob > 0:
             raise SystemExit(f"❌ --tau-tiebreak-side und --excursion-prob={excursion_prob} schliessen "
@@ -1057,40 +964,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         if _have is not None and _have != _want:
             raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
                              f"(--tau-tiebreak-side/--tau-tiebreak-q -> {_want!r}); Variable entfernen.")
-    # Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7, Bauplan
-    # evaluations/exploiter_build_plan.md D5): Ausschluesse wie Rust
-    # (self_play.rs opponent_conflict), harte Fehler VOR dem Lauf.
-    if record_sides not in ("both", "primary", "opponent"):
-        raise SystemExit(f"❌ --record-sides muss both, primary oder opponent sein, ist {record_sides!r}.")
-    if opponent_sims is not None:
-        if not opponent_model:
-            raise SystemExit("❌ --opponent-sims verlangt --opponent-model (par.7c).")
-        if opponent_sims < 1:
-            raise SystemExit(f"❌ --opponent-sims muss >= 1 sein, ist {opponent_sims}.")
-    if record_sides != "both" and not opponent_model:
-        raise SystemExit(f"❌ --record-sides {record_sides} verlangt --opponent-model: ohne Gegner-Netz "
-                         "gibt es keine Seiten zu filtern.")
-    if opponent_model:
-        if mode != "network":
-            raise SystemExit("❌ --opponent-model wirkt nur bei --mode network.")
-        if dome_dice or aggr_side or tau_tiebreak_side:
-            raise SystemExit("❌ --opponent-model schliesst --dome-dice, --aggr-side und --tau-tiebreak-side "
-                             "aus (die Exploiter-Partie hat genau einen Unterschied, das Netz).")
-        if excursion_prob > 0:
-            raise SystemExit(f"❌ --opponent-model und --excursion-prob={excursion_prob} schliessen sich "
-                             "aus (wie F8): ein Ausflug erbte die Seite nicht.")
-        if record_rtv:
-            raise SystemExit("❌ --opponent-model und --rtv schliessen sich aus: das rtv-Label ist nicht "
-                             "je Seite gebaut (Bauplan D5).")
-        opponent_model = _resolve_model_path(opponent_model, "Gegner-Modell")
-    # Doppelquelle: der Worker setzt beide Variablen immer.
-    for _env, _want in (("MOSAIC_OPPONENT_MODEL", opponent_model or ""),
-                        ("MOSAIC_RECORD_SIDES", record_sides),
-                        ("MOSAIC_OPPONENT_SIMS", "" if opponent_sims is None else str(int(opponent_sims)))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--opponent-model/--record-sides/--opponent-sims -> {_want!r}); Variable entfernen.")
     # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Ausschluesse wie
     # Rust (self_play.rs teacher_conflict), harte Fehler VOR dem Lauf.
     if (label_spec or label_sims is not None) and not label_model:
@@ -1100,10 +973,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     if label_model:
         if mode != "network":
             raise SystemExit("❌ --label-model wirkt nur bei --mode network.")
-        if opponent_model:
-            raise SystemExit("❌ --label-model und --opponent-model schliessen sich aus.")
-        if dome_dice or aggr_side:
-            raise SystemExit("❌ --label-model schliesst --dome-dice und --aggr-side aus.")
+        if dome_dice:
+            raise SystemExit("❌ --label-model schliesst --dome-dice aus.")
         if excursion_prob > 0:
             raise SystemExit(f"❌ --label-model und --excursion-prob={excursion_prob} schliessen sich aus "
                              "(Ausflug mit Lehrer nicht gebaut).")
@@ -1128,8 +999,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     if leaf_sample_k:
         if mode != "network":
             raise SystemExit("❌ --leaf-sample-k wirkt nur bei --mode network (die Blaetter kommen aus der Netzsuche).")
-        if opponent_model or dome_dice or aggr_side or tau_tiebreak_side or label_model:
-            raise SystemExit("❌ --leaf-sample-k schliesst --opponent-model, --dome-dice, --aggr-side, "
+        if dome_dice or tau_tiebreak_side or label_model:
+            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice, "
                              "--tau-tiebreak-side und --label-model aus (par.7f): das Ausspielen erbte "
                              "die Seite bzw. den Lehrer nicht.")
     _have = os.environ.get("MOSAIC_LEAF_SAMPLE_K")
@@ -1185,12 +1056,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                 "excursion_kl_weight": excursion_kl_weight,
                 "dome_dice": dome_dice, "dome_dice_sims": dome_dice_sims,
                 "dome_dice_last_round": dome_dice_last_round,
-                "aggr_side": aggr_side, "aggr_side_w": aggr_side_w,
-                "aggr_side_lambda": aggr_side_lambda,
-                "aggr_side_eps": aggr_side_eps,
                 "tau_tiebreak_side": tau_tiebreak_side, "tau_tiebreak_q": tau_tiebreak_q,
-                "opponent_model": opponent_model, "record_sides": record_sides,
-                "opponent_sims": opponent_sims,
                 "dome_dice_place_eps": dome_dice_place_eps,
                 "dome_dice_prior_temp": dome_dice_prior_temp,
                 "label_model": label_model, "label_spec": label_spec,
@@ -1271,27 +1137,10 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # par.5d: letzte Wuerfelrunde (engine_config meldet `dome_dice_last_round`,
         # null ohne Klasse W).
         "dome_dice_last_round": dome_dice_last_round,
-        # Klasse S (PREREG_asymmetric_selfplay.md par.3): die engine_config des
-        # Chunk-Prozesses meldet dazu `aggr_side`, `aggr_side_w`,
-        # `aggr_side_lambda` und `aggr_own_q_gap_n_min_rule`; Modus B (par.5c)
-        # dazu `aggr_side_eps` und `aggr_side_mode`.
-        "aggr_side": aggr_side,
-        "aggr_side_w": aggr_side_w,
-        "aggr_side_lambda": aggr_side_lambda,
-        "aggr_side_eps": aggr_side_eps,
         # par.5e1 Frage 3: die engine_config des Chunk-Prozesses meldet dazu
         # `tau_tiebreak_side` und `tau_tiebreak_q` (Env-Wert; ein Spec-Feld geht vor).
         "tau_tiebreak_side": tau_tiebreak_side,
         "tau_tiebreak_q": tau_tiebreak_q,
-        # Exploiter-Gegner (par.7): Pfad des zweiten Netzes (None = aus) und der
-        # Seitenfilter; Pfad plus sha256 stehen zusaetzlich im Block
-        # `opponent_model_file` (selfplay_manifest._file_block), die engine_config
-        # des Chunk-Prozesses meldet `opponent_model` und `record_sides`.
-        "opponent_model": opponent_model,
-        "record_sides": record_sides,
-        # par.7c: Sims der Gegner-Netz-Seite (None = --sims); engine_config meldet
-        # `opponent_sims` (null = --sims).
-        "opponent_sims": opponent_sims,
         # par.5d3: W, naechste Form; engine_config meldet `dome_dice_place_eps`,
         # `dome_dice_prior_temp` und die gueltige `dome_dice_source_rule`.
         "dome_dice_place_eps": dome_dice_place_eps,
@@ -1378,14 +1227,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                         f"{dome_dice_sims} Sims deterministisch, bis Runde {dome_dice_last_round} "
                         f"(Klasse W)" if dome_dice
                         else "AUS (Standard)")
-    if not aggr_side:
-        aggr_side_status = "AUS (Standard)"
-    elif aggr_side_eps is not None:
-        aggr_side_status = (f"AN: eine Seite je Partie stoert, Modus B lexikografisch an der Wurzel, "
-                            f"eps {aggr_side_eps} (Klasse S, par.5c)")
-    else:
-        aggr_side_status = (f"AN: eine Seite je Partie stoert, w {aggr_side_w}, lambda {aggr_side_lambda} "
-                            f"(Klasse S)")
     if mode == "network":
         print(f"🚀 Starte Netz-Self-Play (Rust): {num_games} Spiele | Modell {model} | "
               f"base_sims {simulations} | c_puct {c_puct} | "
@@ -1397,11 +1238,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
               f"Ausflug {excursion_status} | "
               f"Startslot-Streuung {start_slot_status} | "
               f"Wuerfel-Kuppelplatten {dome_dice_status} | "
-              f"Stoerer {aggr_side_status} | "
               f"tau-Stichentscheid Modus {tau_tiebreak_q}"
               f"{' nur auf einer Seite je Partie' if tau_tiebreak_side else ''} | "
-              f"Gegner-Netz {(opponent_model + ' auf einer Seite je Partie') if opponent_model else 'AUS (Standard)'}, Records {record_sides}"
-              f"{f', Gegner-Sims {opponent_sims}' if opponent_sims is not None else ''} | "
               f"DAgger-Lehrer {_label_status} | "
               f"Blatt-Stichprobe {('k=' + str(leaf_sample_k) + ' je Partie -> data/leafsample/leafsample_*.pkl') if leaf_sample_k else 'AUS (Standard)'} | "
               f"rtv-Labels {rtv_status} | "
@@ -1453,11 +1291,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
             excursion_kl_weight=excursion_kl_weight,
             dome_dice=dome_dice, dome_dice_sims=dome_dice_sims,
             dome_dice_last_round=dome_dice_last_round,
-            aggr_side=aggr_side, aggr_side_w=aggr_side_w, aggr_side_lambda=aggr_side_lambda,
-            aggr_side_eps=aggr_side_eps,
             tau_tiebreak_side=tau_tiebreak_side, tau_tiebreak_q=tau_tiebreak_q,
-            opponent_model=opponent_model, record_sides=record_sides,
-            opponent_sims=opponent_sims,
             dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
             label_model=label_model, label_spec=label_spec, label_sims=label_sims,
             leaf_sample_k=leaf_sample_k,
@@ -1874,33 +1708,6 @@ if __name__ == "__main__":
                              "die Wahl unter Auslageplaetzen und oberster Stapelplatte folgt "
                              "softmax(ln prior / T) des Netzes; im Suchbaum dieselbe Regel. 0 = Bestand "
                              "(gleichverteilt). Setzt MOSAIC_DOME_DICE_PRIOR_TEMP; nur mit --dome-dice.")
-    parser.add_argument("--aggr-side", dest="aggr_side", action="store_true",
-                        help="PREREG_asymmetric_selfplay.md par.3/par.3a, Klasse S (Stoerer): je "
-                             "Partie ist EINE Seite der Stoerer (Hash aus dem Partie-Seed; mit "
-                             "--dome-dice die Gegenseite der Wuerfel-Seite). Seine Drafting-Suche "
-                             "mischt den Blattwert nur aus eigener Sicht (1-w)*wr + "
-                             "w*clamp(pts - lambda*opp), die andere Seite bleibt beim reinen "
-                             "Siegwert; Startsetzung und Tiling unvermischt. Record-Felder "
-                             "aggr_side (jeder Record) und own_q_gap (Drafting-Records der "
-                             "Stoerer-Seite). Setzt MOSAIC_AGGR_SIDE=1 (ohne Flag 0). Nur --mode "
-                             "network, verlangt --aggr-side-lambda oder --aggr-side-eps, nicht mit "
-                             "--excursion-prob > 0.")
-    parser.add_argument("--aggr-side-w", dest="aggr_side_w", type=float, default=0.1,
-                        help="Klasse S: Mischgewicht w des Stoerers in [0, 1] (FS2: fest 0,1). "
-                             "Setzt MOSAIC_AGGR_SIDE_W; wirkt nur mit --aggr-side.")
-    parser.add_argument("--aggr-side-lambda", dest="aggr_side_lambda", type=float, default=None,
-                        help="Klasse S: Gegnerpunkte-Abzug lambda in [0, 5], PFLICHT mit "
-                             "--aggr-side (kein Default, Pilot S4). Setzt "
-                             "MOSAIC_AGGR_SIDE_LAMBDA; wirkt nur bei w > 0.")
-    parser.add_argument("--aggr-side-eps", dest="aggr_side_eps", type=float, default=None,
-                        help="Klasse S, Modus B (PREREG_asymmetric_selfplay.md par.5c): "
-                             "lexikografischer Stoerer an der Wurzel. Budget eps in [0, 1] an "
-                             "eigenem Siegwert; unter den Halving-Ueberlebenden mit Q_own >= "
-                             "Q_best - eps spielt der Stoerer den Zug mit den wenigsten "
-                             "prognostizierten Gegnerpunkten, ohne Blend am Blatt. Statt "
-                             "--aggr-side-lambda (nicht zusammen; --aggr-side-w bleibt auf dem "
-                             "Default). Setzt MOSAIC_AGGR_SIDE_EPS und entfernt "
-                             "MOSAIC_AGGR_SIDE_W im Worker; wirkt nur mit --aggr-side.")
     parser.add_argument("--tau-tiebreak-q", dest="tau_tiebreak_q", type=int, default=0,
                         choices=(0, 1, 2),
                         help="PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der gespielten "
@@ -1908,23 +1715,6 @@ if __name__ == "__main__":
                              "Besuche, Gleichstand erster Eintrag), 1 = Besuche, dann Q, 2 = hoechstes Q "
                              "unter den Halving-Ueberlebenden. Policy-Ziel unberuehrt. Setzt "
                              "MOSAIC_TAU_TIEBREAK_Q (Env-Default eines fehlenden Spec-Felds).")
-    parser.add_argument("--opponent-model", dest="opponent_model", type=str, default=None,
-                        help="PREREG_asymmetric_selfplay.md par.7 (Exploiter-Gegner): zweites ONNX-Netz. "
-                             "Je Partie spielt EINE Seite (Hash aus dem Partie-Seed) mit diesem Netz, die "
-                             "andere mit --model; jede Netzstelle nimmt das Netz ihrer Seite. Record-Felder "
-                             "opponent_side und net_label. Nur --mode network; nicht mit --dome-dice, "
-                             "--aggr-side, --tau-tiebreak-side, --excursion-prob > 0 oder --rtv. Setzt "
-                             "MOSAIC_OPPONENT_MODEL (ohne Flag leer = aus, Bestand).")
-    parser.add_argument("--record-sides", dest="record_sides", type=str, default="both",
-                        choices=("both", "primary", "opponent"),
-                        help="par.7: welche Seite Records schreibt (both = Bestand, primary = --model-Seite, "
-                             "opponent = Seite des --opponent-model). Ungleich both nur mit --opponent-model. "
-                             "Setzt MOSAIC_RECORD_SIDES.")
-    parser.add_argument("--opponent-sims", dest="opponent_sims", type=int, default=None,
-                        help="PREREG_asymmetric_selfplay.md par.7c: Sims ALLER Suchen der Gegner-Netz-Seite "
-                             "(Drafting, Startsetzung, Platz-/Rueckgabesuchen; Runde 5 nach Spec). Ohne Flag "
-                             "= --sims (Bestand, byte-gleich). Nur mit --opponent-model. Setzt "
-                             "MOSAIC_OPPONENT_SIMS.")
     parser.add_argument("--label-model", dest="label_model", type=str, default=None,
                         help="DAgger-Lehrer (PREREG_entity_search_generations.md par.6): ONNX eines zweiten "
                              "Netzes. Der Schueler (--model) spielt jeden Zug unveraendert; an jeder "
@@ -1932,7 +1722,7 @@ if __name__ == "__main__":
                              "zusaetzlich auf dem exakten Partiezustand (eigener Zufallsstrom), der Record "
                              "traegt Lehrer-Policy, -root_q, -root_child_q und label_source. Wertziele und "
                              "Tiling bleiben die der Schueler-Partie. Nur --mode network; nicht mit "
-                             "--opponent-model, --dome-dice, --aggr-side, --excursion-prob > 0, "
+                             "--dome-dice, --excursion-prob > 0, "
                              "--pcr-full-prob. Setzt MOSAIC_LABEL_MODEL (ohne Flag leer = aus).")
     parser.add_argument("--label-spec", dest="label_spec", type=str, default=None,
                         help="DAgger-Lehrer: Such-Spec des Lehrers (ohne Flag Env-Default wie --spec ohne "
@@ -1952,7 +1742,7 @@ if __name__ == "__main__":
                              "--tau-tiebreak-q gilt je Partie nur fuer EINE Seite (Hash aus dem "
                              "Partie-Seed), die andere spielt Modus 0. Record-Feld tiebreak_side auf "
                              "jedem Record. Setzt MOSAIC_TAU_TIEBREAK_SIDE=1 (ohne Flag 0). Nur --mode "
-                             "network, verlangt Modus 1 oder 2, nicht mit --dome-dice, --aggr-side oder "
+                             "network, verlangt Modus 1 oder 2, nicht mit --dome-dice oder "
                              "--excursion-prob > 0.")
     # Rezeptdatei: EIN zusaetzlicher Schritt statt `parser.parse_args()`. Ohne
     # --recipe ist `apply_to_parser` ein normaler parse_args (plus die zwei
@@ -2035,15 +1825,8 @@ if __name__ == "__main__":
         dome_dice=args.dome_dice,
         dome_dice_sims=args.dome_dice_sims,
         dome_dice_last_round=args.dome_dice_last_round,
-        aggr_side=args.aggr_side,
-        aggr_side_w=args.aggr_side_w,
-        aggr_side_lambda=args.aggr_side_lambda,
-        aggr_side_eps=args.aggr_side_eps,
         tau_tiebreak_side=args.tau_tiebreak_side,
         tau_tiebreak_q=args.tau_tiebreak_q,
-        opponent_model=args.opponent_model,
-        record_sides=args.record_sides,
-        opponent_sims=args.opponent_sims,
         dome_dice_place_eps=args.dome_dice_place_eps,
         dome_dice_prior_temp=args.dome_dice_prior_temp,
         label_model=args.label_model,

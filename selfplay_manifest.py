@@ -141,8 +141,6 @@ def _write_run_manifest(version_name: str, run_timestamp: str, cli_args: dict,
         "engine_config": engine_config if engine_config is not None else _engine_config(),
         "engine_config_parent": _engine_config() if engine_config is not None else None,
         "spec_file": _spec_block(cli_args.get("spec")),
-        # par.7: Identitaet des Gegner-Netzes (None ohne --opponent-model).
-        "opponent_model_file": _file_block(cli_args.get("opponent_model")),
         # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Identitaet von
         # Lehrer-Modell und Lehrer-Spec (None ohne --label-model). Additiv.
         "label_model_file": _file_block(cli_args.get("label_model")),

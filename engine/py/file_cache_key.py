@@ -186,37 +186,6 @@ def _margin_booked_key() -> bool:
     return margin_booked_key()
 
 
-def _aggr_own_q_eps_key() -> str | None:
-    """Liest `MOSAIC_AGGR_OWN_Q_EPS` fuer BEIDE Cache-Schluessel (Klasse S).
-
-    `PREREG_asymmetric_selfplay.md` par.3/par.3a: Records der Stoerer-Seite
-    (`player == aggr_side`) mit `own_q_gap > eps` bekommen Policy-Gewicht 0
-    (`corpus_dataset.asymmetric_policy_masked`). Das aendert `policy_weights` im
-    BLOCK, darum steht der Knopf hier UND im Fenster-Schluessel
-    (`feedback_feature_knob_belongs_in_both_cache_keys`) -- ein zweites eps auf
-    demselben Korpus waere sonst ein Datensatz mit dem Namen des ersten.
-
-    Rueckgabe: `None` = Maske aus (ungesetzt oder leer, Bestand, kein Marker),
-    sonst die KANONISCHE Schreibweise `repr(float(eps))`, damit "0.02" und
-    "0.020" denselben Schluessel bekommen. Ungueltig (keine endliche Zahl) ist
-    ein harter Fehler: ein Tippfehler darf weder still "aus" noch einen dritten
-    Datensatz erzeugen. Aus der Umgebung gelesen, kein Parameter (Holschuld,
-    `test_cache_key_knobs_are_env_coupled.py`).
-    """
-    import math
-    import os
-    raw = (os.environ.get("MOSAIC_AGGR_OWN_Q_EPS") or "").strip()
-    if not raw:
-        return None
-    try:
-        eps = float(raw)
-    except ValueError:
-        eps = float("nan")
-    if not math.isfinite(eps):
-        raise ValueError(f"MOSAIC_AGGR_OWN_Q_EPS={raw!r} ist keine endliche Zahl")
-    return repr(eps)
-
-
 def _mask_dice_trigger_key() -> bool:
     """Liest `MOSAIC_MASK_DICE_TRIGGER` fuer BEIDE Cache-Schluessel (Klasse W).
 
@@ -730,12 +699,12 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # vorhandenen Blocks bleibt.
     if _margin_booked_key():
         material += "|marginbooked_v1"
-    # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
+    # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Maske der
     # asymmetrischen Records. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes
-    # vorhandenen Blocks bleibt.
-    _aggr_eps = _aggr_own_q_eps_key()
-    if _aggr_eps is not None:
-        material += "|aggrownq_eps" + _aggr_eps + "_v1"
+    # vorhandenen Blocks bleibt. Die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist
+    # zurueckgebaut; eine gesetzte Variable bricht ab.
+    from retired_arms import require_aggr_own_q_eps_unset
+    require_aggr_own_q_eps_unset()
     if _mask_dice_trigger_key():
         material += "|maskdicetrigger_v1"
     # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b): Policy-Ziel auf den
