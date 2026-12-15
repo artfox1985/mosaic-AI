@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), wartet auf Nutzer-Entscheid; ST-Kostentor gelaufen (Faktor 1,06, mit S 1,45); S2-Arena und S3 zurueckgestellt (par.4i-f). -->
-<!-- OFFEN: Nutzer-Entscheid zum S4-Einbruch g3-b14 (Margin -6,65, z -9,4) und Folge fuer g4; Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid ST-Arena nach Kostentor (ST Faktor 1,06, mit S 1,45); S4-Arme (2) und (2S) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), Hauptarm (2) S4+ST gegen b01 laeuft (t76/t77); ST-Kostentor gelaufen (Faktor 1,06, mit S 1,45); S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- OFFEN: Hauptarm (2) S4+ST gegen g3-b01 auswerten, dann Folge fuer g4 (Nutzer); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Nutzer-Entscheid ST-Arena nach Kostentor (ST Faktor 1,06, mit S 1,45); S4-Arme (2) und (2S) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -738,6 +738,16 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
         sagt: wie S4 MIT ST abschneidet (Hauptarm (2) und (2S) sind ungemessen) und wie ein Korpus ohne Loeser wirkt.
       - **Folge fuer g4: kein Verdikt hier**, Nutzer-Entscheid (Nutzer-Satz par.4i-f: "das netz-tiling kommt so oder
         so").
+  - **HAUPTARM (2) ALS ARENA, registriert 2026-12-15 VOR dem Lauf** (Nutzer auf den Vorschlag der g3-Sitzung:
+    *"arm 2 in der arena ist gut"*; zur Feinfrage, ob die Bezugsseite ST bekommt: *"ja mach das so"* = Bezug OHNE ST).
+    Seite B `g3-b14sN` (S4) mit ST (`tiling_leaf_enumeration` 1), Seite A `g3-b01sN` unveraendert (Loeser-Eingaben,
+    ST aus), sonst Aufbau wie die b14-Arena (zwei Paesse roh, S0, 200 Paare @400, Block 5, nativ). Kein neues Training.
+    Kette `tools/chains/entity_g3_b14_arena.ps1 -ST`, Tags/Arena-Seeds t76/20261395 (s1), t77/20261396 (s2), Status
+    `logs/g3_b14st_arena_s<N>.status`. Gemessen wird damit das Paket S4+ST gegen die heutige Linie, NICHT der Effekt
+    von ST allein (dafuer waere eine Arena `g3-b01` mit ST gegen `g3-b01` noetig, nicht beauftragt). Mass wie bei der
+    b14-Arena: Margin gepaart, gepoolt 80 Bloecke, sechs Kennzahlen plus Chip-Nutzung Runde 1-4, dazu die
+    `[tiling_st]`-Zaehler. Lesart vorab: Abstand zu b14 ohne ST (-6,65) zeigt, wie viel ST vom Einbruch ausgleicht;
+    bei z > -2 gegen b01 bleibt S4 mit ST im g4-Paket, sonst folgen Arm (2S) und die Korpus-Frage (Nutzer-Wort).
   - **KOSTENTORE GELAUFEN 2026-12-15, exklusiv** (Maschine von der g3-Sitzung freigegeben; kein Wheel-Tausch noetig,
     `engine/` seit `e71b0f49` unveraendert, Anker dort GRUEN). Kein Staerke-Urteil.
     - **ST-Kostentor** (`tools/chains/entity_st_cost_gate.ps1`, neu `-Variant`): Netz `g3-b14s1` (S4, leaf eu), Spec
