@@ -1,4 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang und ST gebaut, g3-b14 in Arbeit; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 neutral (Margin +0,94, SE 0,87), Standard der Linie (par.10.21); S1 schwaecher als S0 (t19 -0,98, z -2,28, par.4i-e); S2-Sims-Stufe 8 (par.4i-e). Netz-Tiling gesetzt: S4 direkt auf S0 ohne Loeser-Eingaben, Hauptarm mit ST, dazu Arm S unter ST; SR5 Schritt 1 an der Schwelle (+0,20 Punkte je Partie, nie schlechter), SR5-Arena wartet auf Nutzer; S4-Eingang in g3 (g3-b14) EINBRUCH ohne ST: Margin -6,65, z -9,4 (par.4i-f), wartet auf Nutzer-Entscheid; ST gebaut; S2-Arena und S3 zurueckgestellt (par.4i-f). -->
+<!-- OFFEN: Nutzer-Entscheid zum S4-Einbruch g3-b14 (Margin -6,65, z -9,4) und Folge fuer g4; Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle); Kostentore ST (mit S-Spec) und S4; S4-Arme (2) und (2S) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -717,6 +718,26 @@ gelesen worden; ab hier laufen S2 und die Folgestufen auf einem g3-Netz.
       `selfplay_g2-b90s1-policy_*`: max_abs 0,0 gegen den Python-Encoder mit `MOSAIC_NO_SOLVER_INPUTS` 1 und
       `MOSAIC_MARGIN_NOW_BOOKED` 1. Die Sonde reicht die Merkmale fertig an `entity_native_eval_json`; die native
       Breiten-Erkennung im Merkmalsbau (`features.rs`) prueft sie damit NICHT, das zeigt erst die Arena.
+    - **Zwei Korrekturen am 2026-12-15 waehrend des Laufs** (beide ohne Engine-Aenderung, ohne Wheel-Neubau):
+      `76f22123` (A1-Sonde `flat_columns`: Buchungsspalten und Gegnerindex an der Modellbreite, sonst 0,127 Abweichung
+      in A1) und `a85abe92` (Paritaetssonde fuellt S4-Zeilen auf die Engine-Zeilenlaenge 3732 auf); dazu die
+      Wiedereinstiege `-ResumeAfterBody` und `-ResumeAtParity` der Kette, ohne Loeschen.
+    - **BEFUND 2026-12-15: EINBRUCH (z <= -2), Befund an den Nutzer.** Arena t74/t75 (g3-b14sN Seite B gegen g3-b01sN
+      Seite A, zwei Paesse roh, S0-Tiling, ST aus auf beiden Seiten (Specs bis auf den Namen gleich, nachgeprueft),
+      200 Paare je Seed @400, Block 5). Gepaarte Margin B minus A in Punkten je Partie, vom Koordinator aus
+      `per_pair_scores` nachgerechnet: Seed 1 **-6,27** (40 Bloecke, SE 0,94, z -6,7, Siege B:A 135:265), Seed 2
+      **-7,03** (SE 1,07, z -6,6, 133:267); gepoolt 80 Bloecke **-6,65, SE 0,71, z -9,4**. Artefakte
+      `evaluations/artifacts/g3_b14_t74_*`, `g3_b14_t75_*`; Laufzeit 2.885 bzw. 2.876 s Wanduhr, 14 Threads, nicht
+      gebremst.
+      - **Je Runde** (`*_rounds.json`, gepaart je Brett und Runde, 400 Bretter je Seite, 40 Bloecke; Seed 1 / Seed 2):
+        Netto R2 -1,66 / -1,90, R3 -2,09 / -2,47, R4 -1,73 / -1,64 (alle z <= -3,1); R1 +0,15 / -0,46; R5 +0,44 /
+        +1,46. Tiling-Punkte gesamt -2,95 / -3,54 (fast ganz R2-R4), Strafpunkte gesamt +1,98 / +1,15 (R2-R4), und
+        das bei MEHR gelegten Steinen (+0,43 / +0,31 je Brett, vor allem R4/R5).
+      - **Lesart (Herleitung der g3-Sitzung, nicht geprueft):** ohne die Loeser-Eingaben platziert das Netz in R2-R4
+        schlechter, solange keine Tiling-Suche (ST) die Wahl traegt; in dieser Arena ist ST aus. Was der Befund NICHT
+        sagt: wie S4 MIT ST abschneidet (Hauptarm (2) und (2S) sind ungemessen) und wie ein Korpus ohne Loeser wirkt.
+      - **Folge fuer g4: kein Verdikt hier**, Nutzer-Entscheid (Nutzer-Satz par.4i-f: "das netz-tiling kommt so oder
+        so").
   - **ST GEBAUT 2026-12-14** (Zweig `st-tiling-leaf`, nach main gemischt als `af36a968`). Spec-Feld
     `tiling_leaf_enumeration` (0/1, Default 0, je Seite). Bei 1 bekommt ein Grenzknoten der Drafting-Suche (terminal,
     Phase Tiling, Runde 1-4; Blatt-Entscheid heute in `make_node_at`, net_mcts.rs, nicht mehr Zeile 4840) das
