@@ -590,8 +590,7 @@ fn visits_then_q_index(stats: &[(Action, u32, f64)]) -> usize {
 }
 
 /// Modus 2 des tau-Stichentscheids (par.5e1): unter den Halving-Ueberlebenden
-/// (`own.children` mit `visits > 0 && visits >= own.n_min`, dieselbe Menge wie
-/// `RootOwnStats::own_q_gap`) das Kind mit dem hoechsten Q (`Q_own`, ohne
+/// (`own.children` mit `visits > 0 && visits >= own.n_min`) das Kind mit dem hoechsten Q (`Q_own`, ohne
 /// Seiten-Blend gleich dem Such-Q); Gleichstand: mehr Besuche, dann der
 /// fruehere Eintrag. Rueckgabe = Index in `stats` (Suche ueber die Aktion).
 /// `None` ohne Wurzelstatistik (Runde-5-Loeser, Mehrwelten-Wald), ohne
@@ -604,7 +603,7 @@ fn survivor_best_q_index(
     let best = own
         .children
         .iter()
-        .filter(|(_, v, _, _)| *v > 0 && *v >= own.n_min)
+        .filter(|(_, v, _)| *v > 0 && *v >= own.n_min)
         .reduce(|b, c| if c.2 > b.2 || (c.2 == b.2 && c.1 > b.1) { c } else { b })?;
     stats.iter().position(|(a, _, _)| *a == best.0)
 }
@@ -4250,7 +4249,7 @@ fn dice_search_choice(
     // par.5d3 Punkt 1: derselbe Rumpf wie `net_drafting_policy_with_fallback_flag`
     // (gleiche Suche, gleicher RNG-Verbrauch), zusaetzlich die Wurzelstatistik
     // (Aktion, Besuche, Q) fuer das eps-Fenster der Platzwahl.
-    let (chosen, policy, root_q, child_q, fallback, _kl, _gap, _disruptor, stats) = net_drafting_policy_with_stats(
+    let (chosen, policy, root_q, child_q, fallback, _kl, stats) = net_drafting_policy_with_stats(
         cfg.net,
         &game.state,
         &actions,
@@ -4567,43 +4566,9 @@ fn collapse_plate_actions_for_deviation(actions: &[Action], search_action: &Acti
     (out, exclude)
 }
 
-// ── Klasse S: Stoerer-Seite (asymmetrisches Self-Play) ───────────────────────
-//
-// `PREREG_asymmetric_selfplay.md` par.3 und par.3a (FS1-FS4), Bauplan
-// `evaluations/asymmetric_selfplay_build_plan.md` 4.7-4.9 und 6.2. Kurzform:
-//
-// * Eine Seite je Partie ist der Stoerer ([`aggr_side_for`]): allein ein Hash
-//   aus dem Partie-Seed, mit Klasse W zusammen die GEGENSEITE der
-//   Wuerfel-Seite (4.9: `policy-dice-aggr` = W gegen S, keine zwei
-//   unabhaengigen Muenzen).
-// * Der Stoerer bekommt eine eigene Kopie der `SearchConfig` mit Seiten-Blend
-//   ([`aggr_search_config`], `net_mcts::LeafBlend::Aggressor`); die G-Seite
-//   spielt mit der unveraenderten Config (FS1). Startsetzung und Tiling bleiben
-//   unvermischt (FS4: `search_start_placement` streift die Felder ab, die
-//   `PlayerLoopConfig` der S-Seite bekommt die Basis-Config).
-// * Records beider Seiten bleiben. Jeder Record einer S-Partie traegt
-//   `aggr_side`, jeder Drafting-Record der S-Seite mit echter Suche
-//   `own_q_gap` (FS3). Die eps-Schwelle wirkt erst im Training
-//   (`engine/py/corpus_dataset.py`, `MOSAIC_AGGR_OWN_Q_EPS`).
-// * Modus B (par.5c, `MOSAIC_AGGR_SIDE_EPS`): KEIN Blend am Blatt; die Suche
-//   fuehrt Gegnerpunkte je Knoten mit, und an der Wurzel waehlt der Stoerer
-//   unter den Halving-Ueberlebenden mit `Q_own >= Q_best - eps` den Zug mit den
-//   wenigsten prognostizierten Gegnerpunkten
-//   (`net_mcts::RootOwnStats::disruptor_pick`). Zusaetzliche Record-Felder
-//   `aggr_opp_drop_pts` und `aggr_switched`.
-// * Knopf AUS (Default): keine Seitenwahl, keine Config-Kopie, kein Feld.
-
-/// Strom der Stoerer-Seitenwahl (Bauplan 4.7). Eigener Wert, Pruefung in
-/// `dome_dice_distinguishers_are_unique`.
-pub(crate) const AGGR_SIDE_DISTINGUISHER: u64 = 0xA661_51DE_5EED_C0DE;
-
-/// Default von `MOSAIC_AGGR_SIDE_W`: FS2 (Nutzer 2026-10-03) "fest w = 0,1"
-/// -- der gemessene Betriebspunkt aus `net_mcts::set_aggression_params`.
-pub(crate) const AGGR_SIDE_W_DEFAULT: f64 = 0.1;
-
-/// `MOSAIC_AGGR_SIDE` als reine Pruefung: `"1"` an, `"0"` oder leer aus,
-/// alles andere ungueltig (`None`).
-fn parse_aggr_side_flag(raw: &str) -> Option<bool> {
+/// Pruefung eines 0/1-Seitenknopfs (`MOSAIC_TAU_TIEBREAK_SIDE`): `"1"` an,
+/// `"0"` oder leer aus, alles andere ungueltig (`None`).
+fn parse_side_flag(raw: &str) -> Option<bool> {
     match raw.trim() {
         "1" => Some(true),
         "0" | "" => Some(false),
@@ -4611,235 +4576,24 @@ fn parse_aggr_side_flag(raw: &str) -> Option<bool> {
     }
 }
 
-/// Erzeugungsknopf `MOSAIC_AGGR_SIDE` (0/1, Default 0 = Bestand): schaltet
-/// die Klasse S im Netz-Self-Play ein. Ungueltig -> AUS mit EINMALIGER
-/// Warnung (OnceLock, Muster [`dome_dice_enabled`]).
-pub(crate) fn aggr_side_enabled() -> bool {
-    static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| match std::env::var("MOSAIC_AGGR_SIDE") {
-        Err(_) => false,
-        Ok(raw) => parse_aggr_side_flag(&raw).unwrap_or_else(|| {
-            eprintln!("⚠️  MOSAIC_AGGR_SIDE={raw:?} ist weder 0 noch 1 -- Klasse S bleibt AUS.");
-            false
-        }),
-    })
-}
-
-/// `MOSAIC_AGGR_SIDE_W` als reine Pruefung: endliche Zahl in [0, 1]
-/// (Bereich wie `net_mcts::set_aggression_params`), sonst `None`.
-fn parse_aggr_side_w(raw: &str) -> Option<f64> {
-    raw.trim().parse::<f64>().ok().filter(|w| w.is_finite() && (0.0..=1.0).contains(w))
-}
-
-/// `MOSAIC_AGGR_SIDE_LAMBDA` als reine Pruefung: endliche Zahl in [0, 5]
-/// (Bereich wie `net_mcts::set_aggression_params`), sonst `None`.
-fn parse_aggr_side_lambda(raw: &str) -> Option<f64> {
-    raw.trim().parse::<f64>().ok().filter(|l| l.is_finite() && (0.0..=5.0).contains(l))
-}
-
-/// Mischgewicht `w` des Stoerers. Ungesetzt -> [`AGGR_SIDE_W_DEFAULT`];
-/// ungueltig -> `None` mit EINMALIGER Warnung -- `run_net_self_play` lehnt
-/// den Lauf dann ab, statt einen falsch etikettierten Korpus zu erzeugen.
-pub(crate) fn aggr_side_w() -> Option<f64> {
-    static CELL: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| match std::env::var("MOSAIC_AGGR_SIDE_W") {
-        Err(_) => Some(AGGR_SIDE_W_DEFAULT),
-        Ok(raw) => {
-            let v = parse_aggr_side_w(&raw);
-            if v.is_none() {
-                eprintln!("⚠️  MOSAIC_AGGR_SIDE_W={raw:?} ist keine Zahl in [0, 1].");
-            }
-            v
-        }
-    })
-}
-
-/// Gegnerpunkte-Abzug `lambda` des Stoerers. BEWUSST OHNE Default: der Wert
-/// ist die Laufvariable des Pilots S4 (FS2, z. B. 0 / 0,5 / 1 / 2) und
-/// noch nicht festgelegt -- eine eingebaute Zahl waere eine Konstante auf
-/// einer Reihe, deren Punkte fehlen. Ungesetzt oder ungueltig -> `None`;
-/// bei `MOSAIC_AGGR_SIDE=1` lehnt `run_net_self_play` dann ab.
-pub(crate) fn aggr_side_lambda() -> Option<f64> {
-    static CELL: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| match std::env::var("MOSAIC_AGGR_SIDE_LAMBDA") {
-        Err(_) => None,
-        Ok(raw) => {
-            let v = parse_aggr_side_lambda(&raw);
-            if v.is_none() {
-                eprintln!("⚠️  MOSAIC_AGGR_SIDE_LAMBDA={raw:?} ist keine Zahl in [0, 5].");
-            }
-            v
-        }
-    })
-}
-
-/// `MOSAIC_AGGR_SIDE_EPS` als reine Pruefung: endliche Zahl in [0, 1] (ein
-/// Budget an Siegwahrscheinlichkeit, `PREREG_asymmetric_selfplay.md` par.5c),
-/// sonst `None`.
-fn parse_aggr_side_eps(raw: &str) -> Option<f64> {
-    raw.trim().parse::<f64>().ok().filter(|e| e.is_finite() && (0.0..=1.0).contains(e))
-}
-
-/// Budget `eps` des Stoerers in Modus B ("lexikografischer Stoerer an der
-/// Wurzel", par.5c). BEWUSST OHNE Default (Laufvariable der Sonde S4b).
-/// Ungesetzt -> `None` (dann Blend-Modus); ungueltig -> `None` mit EINMALIGER
-/// Warnung, `aggr_side_params` lehnt dann ab (die Variable ist gesetzt).
-pub(crate) fn aggr_side_eps() -> Option<f64> {
-    static CELL: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| match std::env::var("MOSAIC_AGGR_SIDE_EPS") {
-        Err(_) => None,
-        Ok(raw) => {
-            let v = parse_aggr_side_eps(&raw);
-            if v.is_none() {
-                eprintln!("⚠️  MOSAIC_AGGR_SIDE_EPS={raw:?} ist keine Zahl in [0, 1].");
-            }
-            v
-        }
-    })
-}
-
-/// Welcher Stoerer-Modus gilt laut Umgebung? `None` = Klasse S aus;
-/// `"lexicographic_root"` = Modus B (`MOSAIC_AGGR_SIDE_EPS` gesetzt, par.5c);
-/// `"leaf_blend"` = Blend am Blatt (par.3a). Fuers Lauf-Manifest
-/// (`lib.rs::engine_config_json`, Feld `aggr_side_mode`); ob die Werte
-/// gueltig sind, sagt [`aggr_side_params`].
-pub(crate) fn aggr_side_mode() -> Option<&'static str> {
-    if !aggr_side_enabled() {
-        return None;
-    }
-    Some(if std::env::var_os("MOSAIC_AGGR_SIDE_EPS").is_some() { "lexicographic_root" } else { "leaf_blend" })
-}
-
-/// Werte des Stoerers einer Partie (aus den Knoepfen). `eps: Some` = Modus B
-/// (par.5c, dann `w = lambda = 0`, am Blatt wird nicht gemischt); `None` =
-/// Blend am Blatt (par.3a).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct AggrSideParams {
-    pub(crate) w: f64,
-    pub(crate) lambda: f64,
-    pub(crate) eps: Option<f64>,
-}
-
-/// Ein Knopf, wie ihn [`resolve_aggr_side_params`] sieht: `set` = die
-/// Variable steht in der Umgebung, `value` = ihr geprueftes Ergebnis (bei
-/// `MOSAIC_AGGR_SIDE_W` ungesetzt der Default).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct AggrKnob {
-    pub(crate) set: bool,
-    pub(crate) value: Option<f64>,
-}
-
-/// Reiner Kern von [`aggr_side_params`] (ohne Umgebung, direkt testbar).
-/// Ist `eps` gesetzt: Modus B; dann ist `lambda` VERBOTEN (par.5c: kein
-/// lambda, kein w) und ein ausdruecklich gesetztes `w` ebenso; ein
-/// ungueltiges `eps` ist ein Fehler. Ohne `eps`: Bestand (Blend, `lambda`
-/// Pflicht).
-pub(crate) fn resolve_aggr_side_params(
-    enabled: bool,
-    w: AggrKnob,
-    lambda: AggrKnob,
-    eps: AggrKnob,
-) -> Result<Option<AggrSideParams>, String> {
-    if !enabled {
-        return Ok(None);
-    }
-    if eps.set {
-        let e = eps.value.ok_or("MOSAIC_AGGR_SIDE_EPS ist ungueltig (erlaubt [0, 1], PREREG_asymmetric_selfplay.md par.5c)")?;
-        if lambda.set {
-            return Err("MOSAIC_AGGR_SIDE_EPS (Modus B, lexikografisch an der Wurzel) und MOSAIC_AGGR_SIDE_LAMBDA \
-                        (Blend am Blatt) schliessen sich aus -- LAMBDA entfernen (par.5c)"
-                .into());
-        }
-        if w.set {
-            return Err("MOSAIC_AGGR_SIDE_EPS (Modus B) mischt nicht am Blatt -- ein gesetztes MOSAIC_AGGR_SIDE_W \
-                        waere wirkungslos und ist darum verboten; W entfernen (par.5c)"
-                .into());
-        }
-        return Ok(Some(AggrSideParams { w: 0.0, lambda: 0.0, eps: Some(e) }));
-    }
-    let w = w.value.ok_or("MOSAIC_AGGR_SIDE=1, aber MOSAIC_AGGR_SIDE_W ist ungueltig (erlaubt [0, 1])")?;
-    let lambda = lambda.value.ok_or(
-        "MOSAIC_AGGR_SIDE=1 verlangt MOSAIC_AGGR_SIDE_LAMBDA in [0, 5] (kein Default, Pilot S4 / FS2) \
-         oder MOSAIC_AGGR_SIDE_EPS (Modus B, par.5c)",
-    )?;
-    Ok(Some(AggrSideParams { w, lambda, eps: None }))
-}
-
-/// Die Knoepfe zusammen gelesen: `Ok(None)` = Klasse S aus (Bestand),
-/// `Ok(Some)` = an mit gueltigen Werten, `Err` = an, aber ein Wert fehlt, ist
-/// ungueltig oder die Kombination ist verboten ([`resolve_aggr_side_params`]).
-pub(crate) fn aggr_side_params() -> Result<Option<AggrSideParams>, String> {
-    let knob = |name: &str, value: Option<f64>| AggrKnob { set: std::env::var_os(name).is_some(), value };
-    resolve_aggr_side_params(
-        aggr_side_enabled(),
-        knob("MOSAIC_AGGR_SIDE_W", aggr_side_w()),
-        knob("MOSAIC_AGGR_SIDE_LAMBDA", aggr_side_lambda()),
-        knob("MOSAIC_AGGR_SIDE_EPS", aggr_side_eps()),
-    )
-}
-
-/// Welche Seite (0/1) ist in DIESER Partie der Stoerer (Bauplan 4.7/4.9)?
-/// Ohne Klasse W: Hash aus `game_seed ^ AGGR_SIDE_DISTINGUISHER`, Muster
-/// [`dome_dice_side`]. Mit Klasse W (`dice_side = Some(d)`): `1 - d` -- in
-/// `policy-dice-aggr` stehen sich W und S gegenueber, nie zwei unabhaengige
-/// Muenzen. Der Partie-RNG wird nicht beruehrt.
-pub(crate) fn aggr_side_for(game_seed: u64, dice_side: Option<usize>) -> usize {
-    match dice_side {
-        Some(d) => 1 - d,
-        None => {
-            let w = crate::net_mcts::game_weight_from_seed(game_seed ^ AGGR_SIDE_DISTINGUISHER, 1.0);
-            usize::from(w >= 0.5)
-        }
-    }
-}
-
-/// Die `SearchConfig` der Stoerer-Seite: Kopie der Basis mit gesetztem
-/// Seiten-Blend (FS1). Alle anderen Felder unveraendert. Modus B (par.5c,
-/// `p.eps = Some`): `w = lambda = 0` (am Blatt kein Blend, die Suche ist die
-/// normale Suche des Stoerers) plus `aggr_eps` fuer die Zugwahl an der Wurzel.
-pub(crate) fn aggr_search_config(base: &SearchConfig, side: usize, p: AggrSideParams) -> SearchConfig {
-    match p.eps {
-        Some(eps) => SearchConfig {
-            aggr_w: Some(0.0),
-            aggr_lambda: Some(0.0),
-            aggr_player: Some(side),
-            aggr_eps: Some(eps),
-            ..*base
-        },
-        None => SearchConfig {
-            aggr_w: Some(p.w),
-            aggr_lambda: Some(p.lambda),
-            aggr_player: Some(side),
-            aggr_eps: None,
-            ..*base
-        },
-    }
-}
-
-/// Die Such-Konfigurationen EINER Netz-Self-Play-Partie (Klassen W und S):
-/// erstens die Basis fuer alles ausser den Drafting-Agenten (Startsetzung,
-/// Platz- und Rueckgabesuchen des erzwungenen Zugs), zweitens je Spieler die
-/// des Drafting-Agenten. par.3b: mit Klasse W (`dice_side = Some(d)`) tragen
-/// ALLE `dome_dice_side = Some(d)`, auch der Stoerer-Agent (Kopie der Basis).
-/// par.5d: dazu ALLE `dome_dice_last_round = Some(dice_last_round)`, damit Baum
-/// und Schleife dieselbe Rundengrenze sehen.
-/// Ohne W und S: Basis und beide Agenten sind `base` unveraendert (Bestand).
+/// Die Such-Konfigurationen EINER Netz-Self-Play-Partie (Klasse W): erstens
+/// die Basis fuer alles ausser den Drafting-Agenten (Startsetzung, Platz- und
+/// Rueckgabesuchen des erzwungenen Zugs), zweitens je Spieler die des
+/// Drafting-Agenten. par.3b: mit Klasse W (`dice_side = Some(d)`) tragen ALLE
+/// `dome_dice_side = Some(d)`. par.5d: dazu ALLE
+/// `dome_dice_last_round = Some(dice_last_round)`, damit Baum und Schleife
+/// dieselbe Rundengrenze sehen. Ohne W: Basis und beide Agenten sind `base`
+/// unveraendert (Bestand).
 pub(crate) fn side_search_configs(
     base: SearchConfig,
     dice_side: Option<usize>,
     dice_last_round: u32,
-    aggr: Option<AggrSideParams>,
-    aggr_side: Option<usize>,
 ) -> (SearchConfig, [SearchConfig; 2]) {
     let base = match dice_side {
         Some(d) => SearchConfig { dome_dice_side: Some(d), dome_dice_last_round: Some(dice_last_round), ..base },
         None => base,
     };
-    let agent = |player: usize| match (aggr, aggr_side) {
-        (Some(p), Some(s)) if s == player => aggr_search_config(&base, s, p),
-        _ => base,
-    };
-    (base, [agent(0), agent(1)])
+    (base, [base, base])
 }
 
 // ── Stichentscheid-Seite (PREREG_asymmetric_selfplay.md par.5e1 Frage 3) ─────
@@ -4847,10 +4601,10 @@ pub(crate) fn side_search_configs(
 // Asymmetrisches Self-Play statt Arena (die Arena betritt den tau-Zweig nie,
 // par.5e1 "GEAENDERT"): bei `MOSAIC_TAU_TIEBREAK_SIDE=1` spielt je Partie EINE
 // Seite mit dem `tau_tiebreak_q`-Modus der Spec bzw. Umgebung, die andere mit
-// Modus 0 (Bestand). Seite = Hash aus `game_seed` (Muster [`aggr_side_for`]);
+// Modus 0 (Bestand). Seite = Hash aus `game_seed` (Muster [`dome_dice_side`]);
 // der Partie-RNG wird weder bei AUS noch bei AN beruehrt. Jeder Record einer
 // solchen Partie traegt `tiebreak_side`. Knopf AUS (Default): keine Seitenwahl,
-// keine Config-Aenderung, kein Feld. Nicht zusammen mit Klasse W, Klasse S oder
+// keine Config-Aenderung, kein Feld. Nicht zusammen mit Klasse W oder
 // Ausfluegen (`tiebreak_side_conflict`).
 
 /// Strom der Stichentscheid-Seitenwahl. Eigener Wert, Pruefung in
@@ -4858,12 +4612,12 @@ pub(crate) fn side_search_configs(
 pub(crate) const TIEBREAK_SIDE_DISTINGUISHER: u64 = 0x71E8_5EED_B4EA_C0DE;
 
 /// Erzeugungsknopf `MOSAIC_TAU_TIEBREAK_SIDE` (0/1, Default 0 = Bestand).
-/// Ungueltig -> AUS mit EINMALIGER Warnung (Parser wie `MOSAIC_AGGR_SIDE`).
+/// Ungueltig -> AUS mit EINMALIGER Warnung (Parser [`parse_side_flag`]).
 pub(crate) fn tau_tiebreak_side_enabled() -> bool {
     static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *CELL.get_or_init(|| match std::env::var("MOSAIC_TAU_TIEBREAK_SIDE") {
         Err(_) => false,
-        Ok(raw) => parse_aggr_side_flag(&raw).unwrap_or_else(|| {
+        Ok(raw) => parse_side_flag(&raw).unwrap_or_else(|| {
             eprintln!("WARNUNG: MOSAIC_TAU_TIEBREAK_SIDE={raw:?} ist weder 0 noch 1 -- Seitenknopf bleibt AUS.");
             false
         }),
@@ -4900,13 +4654,12 @@ pub(crate) fn tiebreak_side_configs(
 
 /// Verbotene Kombinationen des Seitenknopfs, VOR dem Lauf geprueft (reine
 /// Funktion). `None` = in Ordnung. Ein Seitenlauf mit Modus 0 waere ein falsch
-/// etikettierter Korpus (Feld da, kein Unterschied); W, S und Ausflug wuerden
+/// etikettierter Korpus (Feld da, kein Unterschied); W und Ausflug wuerden
 /// den Vergleich der beiden Seiten konfundieren bzw. die Seite nicht erben.
 pub(crate) fn tiebreak_side_conflict(
     enabled: bool,
     mode: u8,
     dome_dice: bool,
-    aggr_side: bool,
     excursion: bool,
 ) -> Option<String> {
     if !enabled {
@@ -4920,9 +4673,9 @@ pub(crate) fn tiebreak_side_conflict(
                 .into(),
         );
     }
-    if dome_dice || aggr_side {
+    if dome_dice {
         return Some(
-            "MOSAIC_TAU_TIEBREAK_SIDE=1 schliesst MOSAIC_DOME_DICE=1 und MOSAIC_AGGR_SIDE=1 aus: \
+            "MOSAIC_TAU_TIEBREAK_SIDE=1 schliesst MOSAIC_DOME_DICE=1 aus: \
              par.5e1 misst G gegen G mit nur einem Unterschied"
                 .into(),
         );
@@ -4935,232 +4688,6 @@ pub(crate) fn tiebreak_side_conflict(
         );
     }
     None
-}
-
-// ── Exploiter-Gegner: zwei Netze je Partie (PREREG_asymmetric_selfplay.md par.7) ──
-//
-// Bei gesetztem `MOSAIC_OPPONENT_MODEL` spielt je Partie EINE Seite mit dem
-// Gegner-Netz (E), die andere mit dem `--model`-Netz (G). Seite = Hash aus dem
-// Partie-Seed (Muster [`tiebreak_side_for`]); der Partie-RNG wird weder bei AUS
-// noch bei AN beruehrt (Bauplan evaluations/exploiter_build_plan.md D2). Jede
-// Stelle, an der die Partie ein Netz befragt (Drafting-Suche inkl. Runde 5,
-// Startsetzung, Tiling, Rueckgabe-Reihenfolge, Weg C, Bootstrap-Label), nimmt
-// das Netz der Seite, um die es geht (Bauplan 2b). Jeder Record traegt
-// `opponent_side` und `net_label`; `MOSAIC_RECORD_SIDES` waehlt, welche Seite
-// Records schreibt. Knopf AUS (Default): kein zweites Netz, keine Seitenwahl,
-// kein Feld, kein Filter.
-
-/// Strom der Exploiter-Seitenwahl. Eigener Wert, Pruefung in
-/// `dome_dice_distinguishers_are_unique`.
-pub(crate) const OPPONENT_SIDE_DISTINGUISHER: u64 = 0x0E8F_101E_5EED_51DE;
-
-/// Welche Seite eines Laufs schreibt Records (`MOSAIC_RECORD_SIDES`)?
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RecordSides {
-    /// Beide Seiten (Default, Bestand).
-    Both,
-    /// Nur die `--model`-Seite.
-    Primary,
-    /// Nur die Gegner-Netz-Seite.
-    Opponent,
-}
-
-impl RecordSides {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            RecordSides::Both => "both",
-            RecordSides::Primary => "primary",
-            RecordSides::Opponent => "opponent",
-        }
-    }
-}
-
-/// Parser fuer `MOSAIC_RECORD_SIDES` (getrimmt, leer = `both`). Unbekannt ->
-/// `None`; der Lauf lehnt dann ab ([`record_sides`]), statt still beide Seiten
-/// zu schreiben.
-pub(crate) fn parse_record_sides(raw: &str) -> Option<RecordSides> {
-    match raw.trim() {
-        "" | "both" => Some(RecordSides::Both),
-        "primary" => Some(RecordSides::Primary),
-        "opponent" => Some(RecordSides::Opponent),
-        _ => None,
-    }
-}
-
-/// `MOSAIC_RECORD_SIDES` (OnceLock, Variable VOR dem ersten Lesen setzen).
-/// Ungesetzt = `both`; ungueltig = `Err` (run_net_self_play lehnt ab).
-pub(crate) fn record_sides() -> Result<RecordSides, String> {
-    static CELL: std::sync::OnceLock<Result<RecordSides, String>> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| match std::env::var("MOSAIC_RECORD_SIDES") {
-        Err(_) => Ok(RecordSides::Both),
-        Ok(raw) => parse_record_sides(&raw).ok_or_else(|| {
-            format!("MOSAIC_RECORD_SIDES={raw:?} ist weder both, primary noch opponent")
-        }),
-    })
-    .clone()
-}
-
-/// `MOSAIC_OPPONENT_MODEL` (OnceLock): Pfad des Gegner-Netzes, leer oder
-/// ungesetzt = `None` (Knopf aus, Bestand).
-pub(crate) fn opponent_model_path() -> Option<String> {
-    static CELL: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| {
-        std::env::var("MOSAIC_OPPONENT_MODEL")
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-    })
-    .clone()
-}
-
-/// Parser fuer `MOSAIC_OPPONENT_SIMS` (par.7c): leer = `None` (= `--sims`,
-/// Bestand), sonst eine ganze Zahl >= 1; alles andere `Err`.
-pub(crate) fn parse_opponent_sims(raw: &str) -> Result<Option<u32>, String> {
-    let t = raw.trim();
-    if t.is_empty() {
-        return Ok(None);
-    }
-    match t.parse::<u32>() {
-        Ok(n) if n >= 1 => Ok(Some(n)),
-        _ => Err(format!("MOSAIC_OPPONENT_SIMS={raw:?} ist keine ganze Zahl >= 1")),
-    }
-}
-
-/// `MOSAIC_OPPONENT_SIMS` (OnceLock): Sims ALLER Suchen der Gegner-Netz-Seite
-/// (Drafting, Startsetzung; Runde 5 nach Spec ueber `r5_adjusted_base_sims`).
-/// Ungesetzt/leer = `Ok(None)` = `--sims` (Bestand); ungueltig = `Err`
-/// (run_net_self_play lehnt ab).
-pub(crate) fn opponent_sims() -> Result<Option<u32>, String> {
-    static CELL: std::sync::OnceLock<Result<Option<u32>, String>> = std::sync::OnceLock::new();
-    CELL.get_or_init(|| match std::env::var("MOSAIC_OPPONENT_SIMS") {
-        Err(_) => Ok(None),
-        Ok(raw) => parse_opponent_sims(&raw),
-    })
-    .clone()
-}
-
-/// Sims je Spielerindex (par.7c): ohne Gegner beide `base_sims`; mit Gegner die
-/// Gegner-Seite `sims`, die andere `base_sims`. Reine Funktion.
-pub(crate) fn side_sims(base_sims: u32, opponent: Option<(usize, u32)>) -> [u32; 2] {
-    side_assign(base_sims, opponent)
-}
-
-/// Welche Seite (0/1) spielt in DIESER Partie das Gegner-Netz? Hash aus
-/// `game_seed ^ OPPONENT_SIDE_DISTINGUISHER`, 50:50 ueber die Seeds.
-pub(crate) fn opponent_side_for(game_seed: u64) -> usize {
-    let w = crate::net_mcts::game_weight_from_seed(game_seed ^ OPPONENT_SIDE_DISTINGUISHER, 1.0);
-    usize::from(w >= 0.5)
-}
-
-/// Netz (oder beliebiger Wert) je Spielerindex: ohne Gegner beide `primary`,
-/// mit Gegner `(side, opp)` die Seite `side` mit `opp`. Generisch, damit die
-/// Zuordnung ohne Netz testbar ist.
-pub(crate) fn side_assign<T: Copy>(primary: T, opponent: Option<(usize, T)>) -> [T; 2] {
-    let mut out = [primary, primary];
-    if let Some((side, opp)) = opponent {
-        out[side] = opp;
-    }
-    out
-}
-
-/// `net_label` eines Records von Spieler `player` bei Gegner-Seite `opponent_side`.
-pub(crate) fn net_label_for(player: usize, opponent_side: usize) -> &'static str {
-    if player == opponent_side {
-        "opponent"
-    } else {
-        "primary"
-    }
-}
-
-/// Bleibt ein Record von Spieler `player` unter dem Seitenfilter stehen?
-pub(crate) fn record_keep(player: usize, opponent_side: usize, sides: RecordSides) -> bool {
-    match sides {
-        RecordSides::Both => true,
-        RecordSides::Opponent => player == opponent_side,
-        RecordSides::Primary => player != opponent_side,
-    }
-}
-
-/// Seitenfilter auf die Records EINER Partie. Ein Record ohne `player` ist ein
-/// Programmfehler (jeder Record-Typ schreibt das Feld) -> panic; der Watchdog
-/// faengt das als Panic und verwirft die Partie gezaehlt, statt still einen
-/// Record falscher Seite durchzulassen oder zu verlieren.
-pub(crate) fn filter_record_sides(records: Vec<Value>, opponent_side: usize, sides: RecordSides) -> Vec<Value> {
-    if sides == RecordSides::Both {
-        return records;
-    }
-    records
-        .into_iter()
-        .filter(|r| {
-            let player = r
-                .get("player")
-                .and_then(|p| p.as_u64())
-                .unwrap_or_else(|| panic!("Record ohne `player` im Seitenfilter: {r}"));
-            record_keep(player as usize, opponent_side, sides)
-        })
-        .collect()
-}
-
-/// Verbotene Kombinationen des Gegner-Netzes, VOR dem Lauf geprueft (reine
-/// Funktion, Bauplan D5). `None` = in Ordnung.
-pub(crate) fn opponent_conflict(
-    opponent: bool,
-    sides: RecordSides,
-    opponent_sims_set: bool,
-    dome_dice: bool,
-    aggr_side: bool,
-    tiebreak_side: bool,
-    excursion: bool,
-    record_rtv: bool,
-) -> Option<String> {
-    if !opponent {
-        if opponent_sims_set {
-            return Some(
-                "MOSAIC_OPPONENT_SIMS verlangt MOSAIC_OPPONENT_MODEL (PREREG_asymmetric_selfplay.md par.7c)".into(),
-            );
-        }
-        if sides != RecordSides::Both {
-            return Some(format!(
-                "MOSAIC_RECORD_SIDES={} verlangt MOSAIC_OPPONENT_MODEL: ohne Gegner-Netz gibt es keine \
-                 Seiten zu filtern (PREREG_asymmetric_selfplay.md par.7)",
-                sides.as_str()
-            ));
-        }
-        return None;
-    }
-    if dome_dice || aggr_side || tiebreak_side {
-        return Some(
-            "MOSAIC_OPPONENT_MODEL schliesst MOSAIC_DOME_DICE=1, MOSAIC_AGGR_SIDE=1 und \
-             MOSAIC_TAU_TIEBREAK_SIDE=1 aus: die Exploiter-Partie hat genau einen Unterschied, das Netz \
-             (PREREG_asymmetric_selfplay.md par.7)"
-                .into(),
-        );
-    }
-    if excursion {
-        return Some(
-            "MOSAIC_OPPONENT_MODEL und MOSAIC_EXCURSION_PROB > 0 schliessen sich aus (wie F8): \
-             ein Ausflug erbte die Seite nicht"
-                .into(),
-        );
-    }
-    if record_rtv {
-        return Some(
-            "MOSAIC_OPPONENT_MODEL und record_rtv schliessen sich aus: das rtv-Label ist nicht je Seite \
-             gebaut (evaluations/exploiter_build_plan.md D5)"
-                .into(),
-        );
-    }
-    None
-}
-
-/// Gegner-Netz EINER Partie: Netz, Seite, Seitenfilter.
-#[derive(Clone, Copy)]
-pub(crate) struct OpponentConfig<'n> {
-    pub net: &'n Net,
-    pub side: usize,
-    pub record_sides: RecordSides,
-    /// par.7c: Sims der Gegner-Seite (Default = `base_sims`, Bestand).
-    pub sims: u32,
 }
 
 // ── DAgger-Lehrer: Policy-Ziele eines zweiten Netzes (PREREG_entity_search_generations.md par.6) ──
@@ -5211,13 +4738,26 @@ pub(crate) fn teacher_spec_path() -> Option<String> {
     .clone()
 }
 
+/// Parser fuer `MOSAIC_LABEL_SIMS`: leer = `None` (= `--sims`), sonst eine
+/// ganze Zahl >= 1; alles andere `Err`.
+pub(crate) fn parse_label_sims(raw: &str) -> Result<Option<u32>, String> {
+    let t = raw.trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    match t.parse::<u32>() {
+        Ok(n) if n >= 1 => Ok(Some(n)),
+        _ => Err(format!("MOSAIC_LABEL_SIMS={raw:?} ist keine ganze Zahl >= 1")),
+    }
+}
+
 /// `MOSAIC_LABEL_SIMS` (OnceLock): Sims der Lehrer-Suchen, leer = `--sims`;
-/// ungueltig = `Err` (Parser wie `MOSAIC_OPPONENT_SIMS`).
+/// ungueltig = `Err` ([`parse_label_sims`]).
 pub(crate) fn teacher_sims() -> Result<Option<u32>, String> {
     static CELL: std::sync::OnceLock<Result<Option<u32>, String>> = std::sync::OnceLock::new();
     CELL.get_or_init(|| match std::env::var("MOSAIC_LABEL_SIMS") {
         Err(_) => Ok(None),
-        Ok(raw) => parse_opponent_sims(&raw).map_err(|e| e.replace("MOSAIC_OPPONENT_SIMS", "MOSAIC_LABEL_SIMS")),
+        Ok(raw) => parse_label_sims(&raw),
     })
     .clone()
 }
@@ -5362,18 +4902,15 @@ pub(crate) fn apply_teacher_resolution(m: &mut Map<String, Value>, res: TeacherR
 }
 
 /// Verbotene Kombinationen des Lehrers, VOR dem Lauf geprueft (reine
-/// Funktion). Begruendung je Zeile: Gegner-Netz (wessen Records labelt der
-/// Lehrer?), Wuerfel (erzwungene Platzwahl-Records ohne Suche des Agenten),
-/// Stoerer (Policy-Ziel der Stoerer-Seite ist kein Lehrer-Ziel), Ausflug (eigene
+/// Funktion). Begruendung je Zeile: Wuerfel (erzwungene Platzwahl-Records ohne
+/// Suche des Agenten), Ausflug (eigene
 /// Partie, eigener Seed; nicht gebaut), PCR (Muenzwurf des Schuelers markiert
 /// das Ziel, nicht das des Lehrers). `None` = in Ordnung.
 pub(crate) fn teacher_conflict(
     teacher: bool,
     spec_set: bool,
     sims_set: bool,
-    opponent: bool,
     dome_dice: bool,
-    aggr_side: bool,
     excursion: bool,
     pcr: bool,
 ) -> Option<String> {
@@ -5383,11 +4920,8 @@ pub(crate) fn teacher_conflict(
         }
         return None;
     }
-    if opponent {
-        return Some("MOSAIC_LABEL_MODEL und MOSAIC_OPPONENT_MODEL schliessen sich aus".into());
-    }
-    if dome_dice || aggr_side {
-        return Some("MOSAIC_LABEL_MODEL schliesst MOSAIC_DOME_DICE=1 und MOSAIC_AGGR_SIDE=1 aus".into());
+    if dome_dice {
+        return Some("MOSAIC_LABEL_MODEL schliesst MOSAIC_DOME_DICE=1 aus".into());
     }
     if excursion {
         return Some("MOSAIC_LABEL_MODEL und MOSAIC_EXCURSION_PROB > 0 schliessen sich aus (Ausflug nicht gebaut)".into());
@@ -5451,7 +4985,7 @@ pub(crate) struct TeacherLabel {
     /// Such-Rueckfall des Lehrers (Ziel = Eins auf Zufallszug).
     pub fallback: bool,
     /// Die Aktion, die die Lehrer-Suche gespielt haette (erster Rueckgabewert
-    /// von `net_drafting_policy_with_own_gap`, also nach derselben Zugwahl-
+    /// von `net_drafting_policy_with_fallback_flag`, also nach derselben Zugwahl-
     /// Regel wie beim Schueler: tau-argmax ab `MOSAIC_TAU_ARGMAX_FROM_MOVE`
     /// mit dem Stichentscheid der Lehrer-Spec, sonst gesampelt; im Rueckfall
     /// der Zufallszug), als env-dict des Vor-Zustands. `None` bei nur einer
@@ -5502,11 +5036,11 @@ pub(crate) fn teacher_drafting_label(
         move_number,
     ));
     let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
-    let ((chosen, policy, root_q, root_child_q, fallback, _kl, _gap, _dis), root_win_p, root_margin) =
+    let ((chosen, policy, root_q, root_child_q, fallback, _kl), root_win_p, root_margin) =
         crate::net_mcts::with_search_diagnostics_isolated(|| {
             let _ = crate::net_mcts::take_last_root_win_p();
             let _ = crate::net_mcts::take_last_root_margin();
-            let out = net_drafting_policy_with_own_gap(
+            let out = net_drafting_policy_with_fallback_flag(
                 t.net, &st, actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
                 move_number, None, &t.search_config,
             );
@@ -6414,13 +5948,11 @@ pub(crate) fn leaf_sample_k() -> usize {
 }
 
 /// Kombinationen, unter denen das Ausspielen nicht dieselbe Partieform haette
-/// wie die Hauptpartie (Seiten aus dem Partie-Seed, zweites Netz, Lehrer):
+/// wie die Hauptpartie (Seiten aus dem Partie-Seed, Lehrer):
 /// abgelehnt VOR dem Lauf. `None` = erlaubt.
 fn leaf_sample_conflict(
     k: usize,
-    opponent: bool,
     dome_dice: bool,
-    aggr_side: bool,
     tiebreak_side: bool,
     teacher: bool,
 ) -> Option<String> {
@@ -6428,14 +5960,8 @@ fn leaf_sample_conflict(
         return None;
     }
     let mut bad: Vec<&str> = Vec::new();
-    if opponent {
-        bad.push("MOSAIC_OPPONENT_MODEL");
-    }
     if dome_dice {
         bad.push("MOSAIC_DOME_DICE");
-    }
-    if aggr_side {
-        bad.push("MOSAIC_AGGR_SIDE");
     }
     if tiebreak_side {
         bad.push("MOSAIC_TAU_TIEBREAK_SIDE");
@@ -6692,21 +6218,6 @@ struct DraftingDecision {
     /// geschrieben -- nur das Abzweig-Gewicht liest es (und der Abzweig-Record
     /// des Ausflugs traegt es als `branch_kl`).
     policy_kl: Option<f64>,
-    /// Klasse S (`PREREG_asymmetric_selfplay.md` par.3, FS3): `own_q_gap` der
-    /// Stoerer-Suche -- `max_c Q_own(c) - Q_own(Suchzug)` ueber die Wurzelkinder
-    /// mit mindestens N_min Besuchen (`net_mcts::RootOwnStats::own_q_gap`).
-    /// `Some` NUR bei gesetztem Seiten-Blend und echter Suche (mehr als eine
-    /// legale Aktion, kein Vorzug, kein Rueckfall, kein Runde-5-Loeser); wird
-    /// dann als Record-Feld `own_q_gap` geschrieben. Bezugszug ist der Zug DER
-    /// SUCHE (vor einer Weg-C-Abweichung), weil das Policy-Ziel des Records aus
-    /// dieser Suche stammt.
-    own_q_gap: Option<f64>,
-    /// Klasse S, Modus B (`PREREG_asymmetric_selfplay.md` par.5c):
-    /// `(aggr_opp_drop_pts, aggr_switched)` der lexikografischen Wurzelwahl
-    /// (`net_mcts::DisruptorPick`). `Some` NUR in Modus B bei echter Suche mit
-    /// Einzelbaum und belegten Gegnerpunkten; dann als Record-Felder
-    /// `aggr_opp_drop_pts` und `aggr_switched` geschrieben.
-    aggr_disruptor: Option<(f64, bool)>,
 }
 
 impl DraftingDecision {
@@ -6724,8 +6235,6 @@ impl DraftingDecision {
             vorzug: None,
             fallback_random_action: false,
             policy_kl: None,
-            own_q_gap: None,
-            aggr_disruptor: None,
         }
     }
 }
@@ -7087,18 +6596,16 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
         let vorzug_kandidat = if self.vorzug { builder_drafting_preference(state) } else { None };
         // Sechster Wert (PREREG_targeted_branching.md par.7): Policy-Diskrepanz,
         // nur aus einer echten Suche und nur bei aktivem Knopf `Some`.
-        // Siebter Wert (Klasse S): `own_q_gap`, nur bei Seiten-Blend und echter Suche.
-        // Achter Wert (Klasse S, Modus B, par.5c): die lexikografische Wurzelwahl.
         let mut root_win_p = None;
         let mut root_margin = None;
         let mut search_sims = None;
-        let (chosen, policy, root_q, root_child_q, fallback, policy_kl, own_q_gap, disruptor) = if actions.len() == 1 {
+        let (chosen, policy, root_q, root_child_q, fallback, policy_kl) = if actions.len() == 1 {
             let a = actions[0].clone();
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
-            (a, vec![e], None, Vec::new(), false, None, None, None)
+            (a, vec![e], None, Vec::new(), false, None)
         } else if let Some(a) = vorzug_kandidat.clone() {
             let e = json!({ "action": action_to_env_dict(state, &a), "prob": 1.0 });
-            (a, vec![e], None, Vec::new(), false, None, None, None)
+            (a, vec![e], None, Vec::new(), false, None)
         } else {
             // g2-Record-Felder (`PREREG_entity_g2_window.md` par.7): zweiter
             // Wurzelwert und Sims-Beleg je Knotenart. Reines Auslesen, kein
@@ -7116,7 +6623,7 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             // `clone_profiling`-Feature ein No-Op (siehe profiling.rs).
             let out = crate::profiling::with_category(crate::profiling::Category::Gumbel, || {
                 crate::profiling::timed(crate::profiling::note_gumbel_move_ns, || {
-                    net_drafting_policy_with_own_gap(
+                    net_drafting_policy_with_fallback_flag(
                         self.net, state, actions, effective_sims, self.c_puct, search_rng,
                         self.add_root_noise, self.deterministic, move_number,
                         self.tau_argmax_override, &self.search_config,
@@ -7148,8 +6655,6 @@ impl DraftingAgent for NetSelfPlayAgent<'_> {
             vorzug: vorzug_kandidat,
             fallback_random_action: fallback,
             policy_kl,
-            own_q_gap,
-            aggr_disruptor: disruptor.map(|p| (p.opp_drop_pts, p.switched)),
         }
     }
 }
@@ -7162,22 +6667,6 @@ struct LabelSamplingConfig<'n> {
     net: &'n Net,
     record_rtv: bool,
     profiled: bool,
-    /// Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7, Bauplan D4):
-    /// `Some` = die Records der Gegner-Seite (`GameLoopConfig::opponent_side`) bekommen ein EIGENES
-    /// Bootstrap-Label aus dem Netz dieser Seite. `None` = Bestand (EIN Label je
-    /// Runde fuer beide Seiten aus `net`).
-    opponent: Option<OpponentLabels<'n>>,
-}
-
-/// Bootstrap-Label der Gegner-Netz-Seite. Zieht IMMER aus dem abgeleiteten
-/// Label-Strom ([`label_rng`]) mit demselben Seed wie das Primaer-Label unter
-/// `MOSAIC_LABEL_RNG_SPLIT` (gemeinsame Zufallszahlen: bei gleichen Gewichten
-/// gleiche Werte); der Partie-RNG wird nie beruehrt. `needed = false` (die
-/// Gegner-Seite schreibt keine Records): kein Sampling.
-#[derive(Clone, Copy)]
-struct OpponentLabels<'n> {
-    net: &'n Net,
-    needed: bool,
 }
 
 // ── #13: eigener Zufallsstrom fuer das Label-Sampling ────────────────────────
@@ -7520,24 +7009,12 @@ struct GameLoopConfig<'a> {
     /// (alle uebrigen Aufrufer und Default AUS) = byte-identischer Bestand:
     /// kein Ausloeser, kein Record-Feld, keine Diagnosezeile.
     dome_dice: Option<DomeDiceConfig<'a>>,
-    /// Klasse S (`PREREG_asymmetric_selfplay.md` par.3/par.3a): Spielerindex
-    /// der Stoerer-Seite, `Some` NUR im Netz-Self-Play bei
-    /// `MOSAIC_AGGR_SIDE=1` (nie im Ausflug). Die Schleife stempelt daraus
-    /// `aggr_side` auf JEDEN Record der Partie; der Seiten-Blend selbst sitzt in
-    /// der `SearchConfig` des Stoerer-Agenten. `None` = Bestand, kein Feld.
-    aggr_side: Option<usize>,
     /// Stichentscheid-Seite (`PREREG_asymmetric_selfplay.md` par.5e1 Frage 3):
     /// Spielerindex der Seite mit `tau_tiebreak_q`-Modus, `Some` NUR im
     /// Netz-Self-Play bei `MOSAIC_TAU_TIEBREAK_SIDE=1`. Die Schleife stempelt
     /// daraus `tiebreak_side` auf JEDEN Record der Partie; der Modus selbst sitzt
     /// in der `SearchConfig` des Agenten. `None` = Bestand, kein Feld.
     tiebreak_side: Option<usize>,
-    /// Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7): Spielerindex der
-    /// Gegner-Netz-Seite, `Some` NUR im Netz-Self-Play bei gesetztem
-    /// `MOSAIC_OPPONENT_MODEL`. Die Schleife stempelt daraus `opponent_side` und
-    /// je Record `net_label`; die Netze selbst sitzen in `players` und
-    /// `deviate_net`. `None` = Bestand, kein Feld.
-    opponent_side: Option<usize>,
     /// DAgger-Lehrer (PREREG_entity_search_generations.md par.6): `Some` NUR im
     /// Netz-Self-Play bei gesetztem `MOSAIC_LABEL_MODEL`. Dann bekommt jeder
     /// Drafting-Record (und der gesuchte Start-Record) das Ziel des Lehrers und
@@ -7657,11 +7134,6 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Punkt 6 (`evaluations/value head tests.txt`): TD-Bootstrap-Ziel
     // zusätzlich zum vollen `round_transition_value`.
     let mut bootstrap_values: std::collections::HashMap<u32, [f64; 2]> =
-        std::collections::HashMap::new();
-    // Exploiter-Gegner (par.7, Bauplan D4): Bootstrap-Label aus dem Netz der
-    // Gegner-Seite, gestempelt nur auf deren Records. Ohne Gegner bleibt die
-    // Map leer (Bestand).
-    let mut bootstrap_values_opponent: std::collections::HashMap<u32, [f64; 2]> =
         std::collections::HashMap::new();
     // τ-Annealing (`net_mcts::tau_argmax_from_move`): fortlaufender
     // 1-BASIERTER Halbzug-Zaehler NUR echter Drafting-Entscheide (beide
@@ -8305,20 +7777,6 @@ fn unified_game_loop<R: Rng + ?Sized>(
                                     None => sample_bootstrap_label(lbl, &pre, rng),
                                 };
                                 bootstrap_values.insert(round_before, bv);
-                                // par.7 (Exploiter, Bauplan D4): Label der Gegner-Seite
-                                // aus IHREM Netz, immer aus dem abgeleiteten Strom mit
-                                // demselben Seed wie oben (Partie-RNG unberuehrt).
-                                if let Some(opp) = lbl.opponent.filter(|o| o.needed) {
-                                    let opp_lbl = LabelSamplingConfig {
-                                        net: opp.net,
-                                        record_rtv: false,
-                                        profiled: lbl.profiled,
-                                        opponent: None,
-                                    };
-                                    let mut label_stream = label_rng(cfg.game_seed, round_before, LABEL_STREAM_BOOTSTRAP);
-                                    let bv_opp = sample_bootstrap_label(&opp_lbl, &pre, &mut label_stream);
-                                    bootstrap_values_opponent.insert(round_before, bv_opp);
-                                }
                             }
                         }
                     }
@@ -8386,18 +7844,6 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         // jenes Feld dann nicht maskiert.
                         if let Some(v) = fallback_random_action_field(d.fallback_random_action) {
                             m.insert("fallback_random_action".into(), v);
-                        }
-                        // Klasse S (par.3, FS3): nur Drafting-Records der
-                        // Stoerer-Seite mit echter Suche tragen das Feld (sonst
-                        // ist `d.own_q_gap` `None`, Bestand ohne Feld).
-                        if let Some(gap) = d.own_q_gap {
-                            m.insert("own_q_gap".into(), json!(gap));
-                        }
-                        // Klasse S, Modus B (par.5c): nur wo die lexikografische
-                        // Wurzelwahl gegriffen hat (sonst Bestand ohne Feld).
-                        if let Some((drop, switched)) = d.aggr_disruptor {
-                            m.insert("aggr_opp_drop_pts".into(), json!(drop));
-                            m.insert("aggr_switched".into(), json!(switched));
                         }
                         // Klasse W (Bauplan 4.6, F2/F9): nur bei aktivem Knopf.
                         // par.5d: `round_before` ist die Runde des Record-Zustands
@@ -8768,14 +8214,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
             // Klasse W: `dome_dice_side` auf JEDEM Record einer W-Partie (auch
             // Start- und Tiling-Records), nur bei aktivem Knopf.
             let dice_side: Option<usize> = cfg.dome_dice.as_ref().map(|dd| dd.side);
-            // Klasse S: `aggr_side` ebenso auf JEDEM Record einer S-Partie.
-            let aggr_side: Option<usize> = cfg.aggr_side;
             // par.5e1 Frage 3: `tiebreak_side` ebenso auf JEDEM Record.
             let tiebreak_side: Option<usize> = cfg.tiebreak_side;
-            // par.7 (Exploiter): `opponent_side` auf JEDEM Record, `net_label` aus
-            // dem `player` des Records; dessen Bootstrap-Label kommt bei der
-            // Gegner-Seite aus deren Netz (Bauplan D4).
-            let opponent_side: Option<usize> = cfg.opponent_side;
             // DAgger: jeder Record ohne Lehrer-Ziel (Tiling, Handregel- oder
             // gestreute Startsetzung, Vorzugs-Demonstration) traegt "student".
             let teacher_on = cfg.teacher.is_some();
@@ -8807,23 +8247,9 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         if let Some(side) = dice_side {
                             m.insert("dome_dice_side".into(), json!(side));
                         }
-                        if let Some(side) = aggr_side {
-                            m.insert("aggr_side".into(), json!(side));
-                        }
                         if let Some(side) = tiebreak_side {
                             m.insert("tiebreak_side".into(), json!(side));
                         }
-                        // `Some(true)` = Record der Gegner-Netz-Seite.
-                        let is_opponent_record: Option<bool> = opponent_side.map(|side| {
-                            let player = m
-                                .get("player")
-                                .and_then(|p| p.as_u64())
-                                .unwrap_or_else(|| panic!("Record ohne `player` in einer Exploiter-Partie"))
-                                as usize;
-                            m.insert("opponent_side".into(), json!(side));
-                            m.insert("net_label".into(), json!(net_label_for(player, side)));
-                            player == side
-                        });
                         m.insert("game_id".into(), json!(game_id));
                         // K8 (g3 par.7): Partie-Seed dieses Schleifenaufrufs (im
                         // Ausflug dessen eigener, abgeleiteter Seed), reine Angabe.
@@ -8849,12 +8275,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         if let Some(v) = round.and_then(|r| round_transition_values.get(&(r as u32))) {
                             m.insert("round_transition_value".into(), json!(v));
                         }
-                        let bootstrap_source = if is_opponent_record == Some(true) {
-                            &bootstrap_values_opponent
-                        } else {
-                            &bootstrap_values
-                        };
-                        if let Some(v) = round.and_then(|r| bootstrap_source.get(&(r as u32))) {
+                        if let Some(v) = round.and_then(|r| bootstrap_values.get(&(r as u32))) {
                             m.insert("bootstrap_value".into(), json!(v));
                         }
                         Value::Object(m)
@@ -9043,7 +8464,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         seed_from_steps: false,
         game_seed,
         move_heartbeat,
-        labels: net.map(|n| LabelSamplingConfig { net: n, record_rtv, profiled: false, opponent: None }),
+        labels: net.map(|n| LabelSamplingConfig { net: n, record_rtv, profiled: false }),
         mode: LoopMode::Records { game_id },
         players: [player, player],
         preference_hits: None,
@@ -9059,9 +8480,7 @@ pub fn play_one_game<R: Rng + ?Sized>(
         excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
-        aggr_side: None,
         tiebreak_side: None,
-        opponent_side: None,
         teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
@@ -9620,9 +9039,7 @@ fn play_net_game<R: Rng + ?Sized>(
         excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
-        aggr_side: None,
         tiebreak_side: None,
-        opponent_side: None,
         teacher: None,
     };
     let mut result = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
@@ -9823,9 +9240,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
         excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
-        aggr_side: None,
         tiebreak_side: None,
-        opponent_side: None,
         teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
@@ -10258,66 +9673,16 @@ pub(crate) fn net_drafting_policy_with_fallback_flag<R: Rng + ?Sized>(
     tau_argmax_override: Option<usize>,
     search_config: &crate::net_mcts::SearchConfig,
 ) -> (Action, Vec<Value>, Option<f64>, Vec<f64>, bool, Option<f64>) {
-    // Duenner Wrapper (Klasse S): derselbe Rumpf, derselbe RNG-Verbrauch, der
-    // siebte Wert (`own_q_gap`) und der achte (Modus-B-Wurzelwahl) werden
-    // verworfen.
-    let (chosen, policy, root_q, child_q, fallback, policy_kl, _own_q_gap, _disruptor) = net_drafting_policy_with_own_gap(
+    // Duenner Wrapper: derselbe Rumpf, derselbe RNG-Verbrauch, die
+    // Wurzelstatistik (siebter Wert) wird verworfen.
+    let (chosen, policy, root_q, child_q, fallback, policy_kl, _stats) = net_drafting_policy_with_stats(
         net, state, actions, base_sims, c_puct, rng, add_root_noise, deterministic, move_number,
         tau_argmax_override, search_config,
     );
     (chosen, policy, root_q, child_q, fallback, policy_kl)
 }
 
-/// Rumpf von [`net_drafting_policy_with_fallback_flag`] mit SIEBTEM
-/// Rueckgabewert (Klasse S, `PREREG_asymmetric_selfplay.md` par.3a FS3):
-/// `own_q_gap` des Suchzugs (`stats[idx]`, VOR der Mondstapel-Nachsuche, die
-/// nur die Reihenfolge der Mondsteine aendert), aus der Eigenwert-Statistik
-/// der Wurzel (`net_mcts::RootOwnStats`). `None` ohne Seiten-Blend, im
-/// Rueckfall-Zweig und wo die Suche keinen Einzelbaum liefert (Runde-5-
-/// Loeser, Mehrwelten-Wald). Reines Auslesen, Zugwahl und Policy-Ziel
-/// unberuehrt.
-///
-/// Klasse S, Modus B (`PREREG_asymmetric_selfplay.md` par.5c, nur bei
-/// `search_config.aggr_eps = Some`): NACH der unveraenderten Zugwahl
-/// (gleicher RNG-Verbrauch) ersetzt die lexikografische Wurzelwahl
-/// (`net_mcts::RootOwnStats::disruptor_pick`) den Index; `own_q_gap` gilt dann
-/// dem TATSAECHLICH gewaehlten Zug. Achter Rueckgabewert: die Wahl selbst
-/// (`None` ausserhalb von Modus B und wo sie nicht greift -- dann bleibt die
-/// Bestandswahl). Das Policy-Ziel bleibt die Suche.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-pub(crate) fn net_drafting_policy_with_own_gap<R: Rng + ?Sized>(
-    net: &Net,
-    state: &GameState,
-    actions: &[Action],
-    base_sims: u32,
-    c_puct: f64,
-    rng: &mut R,
-    add_root_noise: bool,
-    deterministic: bool,
-    move_number: u64,
-    tau_argmax_override: Option<usize>,
-    search_config: &crate::net_mcts::SearchConfig,
-) -> (
-    Action,
-    Vec<Value>,
-    Option<f64>,
-    Vec<f64>,
-    bool,
-    Option<f64>,
-    Option<f64>,
-    Option<crate::net_mcts::DisruptorPick>,
-) {
-    // Duenner Wrapper (par.5d3): derselbe Rumpf, derselbe RNG-Verbrauch, die
-    // Wurzelstatistik (neunter Wert) wird verworfen.
-    let (chosen, policy, root_q, child_q, fallback, policy_kl, own_q_gap, disruptor, _stats) =
-        net_drafting_policy_with_stats(
-            net, state, actions, base_sims, c_puct, rng, add_root_noise, deterministic, move_number,
-            tau_argmax_override, search_config,
-        );
-    (chosen, policy, root_q, child_q, fallback, policy_kl, own_q_gap, disruptor)
-}
-
-/// Rumpf von [`net_drafting_policy_with_own_gap`] mit NEUNTEM Rueckgabewert
+/// Rumpf von [`net_drafting_policy_with_fallback_flag`] mit SIEBTEM Rueckgabewert
 /// (`PREREG_asymmetric_selfplay.md` par.5d3 Punkt 1): die Wurzelstatistik der
 /// Suche `(Aktion, Besuche, Q)` in Kinderreihenfolge (im Rueckfall-Zweig die
 /// unbrauchbare Statistik, wie sie kam). Reines Durchreichen, Zugwahl, Ziele
@@ -10349,8 +9714,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     Vec<f64>,
     bool,
     Option<f64>,
-    Option<f64>,
-    Option<crate::net_mcts::DisruptorPick>,
     Vec<(Action, u32, f64)>,
 ) {
     let sims = net_effective_sims(base_sims, actions.len());
@@ -10406,10 +9769,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
             Vec::new(),
             true,
             // par.7: keine brauchbare Suche -> keine Diskrepanz (Gewicht 0).
-            None,
-            // Klasse S: kein Suchzug -> kein `own_q_gap`.
-            None,
-            // Modus B: keine Wurzelwahl.
             None,
             // par.5d3: die (unbrauchbare) Statistik, wie sie kam.
             stats,
@@ -10506,28 +9865,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     } else {
         weighted_index(&weights, total, rng)
     };
-    // Klasse S, Modus B (par.5c, repariert par.5c2): die lexikografische
-    // Wurzelwahl ersetzt den oben gezogenen Index -- NACH der Zugwahl, damit der
-    // Zufallsstrom derselbe bleibt, und GEGEN diesen Index als Bezugszug (nur
-    // Abweichungen nach unten). Greift nur mit Einzelbaum-Statistik (`root_own`)
-    // und wenn die gewaehlte Aktion in `stats` steht; sonst bleibt der Bestandsindex.
-    //
-    // par.5e1: `root_own` ist seit dem tau-Stichentscheid (Modus 2) auch OHNE
-    // Seiten-Blend gefuellt. Stoerer-Wahl und `own_q_gap` (Record-Feld) bleiben
-    // an `aggr_player` gebunden, sonst bekaeme ein Modus-2-Lauf ohne Klasse S
-    // ein neues Record-Feld. Mit gesetztem `aggr_player` ist `aggr_own` exakt
-    // das bisherige `root_own`, ohne war `root_own` bisher immer `None`.
-    let aggr_own = root_own.as_ref().filter(|_| search_config.aggr_player.is_some());
-    let disruptor = match (search_config.aggr_eps, aggr_own) {
-        (Some(eps), Some(own)) => own
-            .disruptor_pick(eps, &stats[idx].0)
-            .and_then(|p| stats.iter().position(|(a, _, _)| *a == p.action).map(|i| (i, p))),
-        _ => None,
-    };
-    let (idx, disruptor) = match disruptor {
-        Some((i, p)) => (i, Some(p)),
-        None => (idx, None),
-    };
     // `PREREG_moon_stack_order.md` par.9 (Stufe 3): die Mondstapel-Reihenfolge
     // ist bei `moon_order_variants == 2` kein Alternativzug mehr, sondern ein
     // FOLGESCHRITT der Zugwahl -- sie wird hier, nach dem Sampling,
@@ -10537,9 +9874,6 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     // `policy` kommt aus `completed_q_policy`, und die Aktions-ID kodiert die
     // Reihenfolge ohnehin nicht (par.6; der Aktionsraum blieb damals 406 -- seit Weg A,
     // par.12.6, hat die Reihenfolge eigene IDs, dann laeuft dieser Zweig aber gar nicht).
-    // Klasse S: `own_q_gap` des Suchzugs, bevor die Nachsuche ihn verschiebt
-    // (in Modus B der Zug der Wurzelwahl, also der tatsaechlich gespielte).
-    let own_q_gap = aggr_own.and_then(|o| o.own_q_gap(&stats[idx].0));
     let chosen = crate::net_mcts::moon_order_post_search(
         net,
         None,
@@ -10558,7 +9892,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     } else {
         None
     };
-    (chosen, policy, root_q, child_q, false, policy_kl, own_q_gap, disruptor, stats)
+    (chosen, policy, root_q, child_q, false, policy_kl, stats)
 }
 
 /// Task #35 (Ranking-Loss-Vorlauf): entscheidet, ob das additive
@@ -10766,12 +10100,11 @@ fn play_net_self_play_game<R: Rng + ?Sized>(
     start_state: Option<GameState>,
     search_config: crate::net_mcts::SearchConfig,
     excursion_run: bool,
-    opponent_net: Option<&Net>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
     play_net_self_play_game_teacher(
         net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
         deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
-        start_state, search_config, excursion_run, opponent_net, None,
+        start_state, search_config, excursion_run, None,
     )
 }
 
@@ -10818,24 +10151,10 @@ fn play_net_self_play_game_teacher<R: Rng + ?Sized>(
     // auseinanderlaufen koennen. `false` fuer die Hauptpartie und alle
     // uebrigen Aufrufer = byte-identisches Bestandsverhalten.
     excursion_run: bool,
-    // Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7): das geladene
-    // Gegner-Netz des Laufs, `None` = Bestand (alle Tests, der Ausflug, der
-    // Paritaets-Hash). Seite und Seitenfilter werden HIER bestimmt.
-    opponent_net: Option<&Net>,
     // DAgger-Lehrer (par.6): `None` = Bestand; nie im Ausflug (Ablehnung
     // in `run_net_self_play`).
     teacher: Option<TeacherConfig<'_>>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
-    // par.7: Seite aus dem Partie-Seed (kein RNG-Zug), Filter aus der Umgebung.
-    // Ein ungueltiger Filter ist in `run_net_self_play` VOR dem Lauf abgelehnt;
-    // hier bleibt dann `both`. Nie im Ausflug (Ablehnung dort).
-    let opponent = opponent_net.filter(|_| !excursion_run).map(|net| OpponentConfig {
-        net,
-        side: opponent_side_for(game_seed),
-        record_sides: record_sides().unwrap_or(RecordSides::Both),
-        // par.7c: ungueltig ist in `run_net_self_play` VOR dem Lauf abgelehnt.
-        sims: opponent_sims().ok().flatten().unwrap_or(base_sims),
-    });
     // Klasse W (`PREREG_asymmetric_selfplay.md` par.2): der Knopf wird HIER
     // gelesen, die Schleife bekommt nur das Ergebnis. Nie im Ausflug (F8: die
     // Kombination ist verboten, `run_net_self_play` lehnt sie ab; der Ausflug
@@ -10844,16 +10163,11 @@ fn play_net_self_play_game_teacher<R: Rng + ?Sized>(
     // par.5d: die Rundengrenze nur lesen, wenn Klasse W in dieser Partie an ist.
     let dome_dice_last_round_value =
         if dome_dice_place_sims.is_some() { dome_dice_last_round() } else { DOME_DICE_LAST_ROUND_DEFAULT };
-    // Klasse S (par.3/par.3a): ebenso hier gelesen, nie im Ausflug (Ablehnung
-    // der Kombination in `run_net_self_play`, Begruendung dort). Ungueltige
-    // Werte lehnt `run_net_self_play` VOR dem Lauf ab; hier bleibt dann nur
-    // der Bestand (`None`).
-    let aggr = if excursion_run { None } else { aggr_side_params().ok().flatten() };
     play_net_self_play_game_with_teacher(
         net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
         deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
-        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round_value, aggr,
-        opponent, teacher.filter(|_| !excursion_run),
+        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round_value,
+        teacher.filter(|_| !excursion_run),
     )
 }
 
@@ -10882,14 +10196,12 @@ fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     excursion_run: bool,
     dome_dice_place_sims: Option<u32>,
     dome_dice_last_round: u32,
-    aggr: Option<AggrSideParams>,
-    opponent: Option<OpponentConfig<'_>>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
     play_net_self_play_game_with_teacher(
         net, base_sims, c_puct, scoring_ids, names, first_player, game_id, rng, add_root_noise,
         deterministic, record_rtv, move_heartbeat, pcr_full_prob, pcr_cheap_sims, game_seed,
-        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round, aggr,
-        opponent, None,
+        start_state, search_config, excursion_run, dome_dice_place_sims, dome_dice_last_round,
+        None,
     )
 }
 
@@ -10897,10 +10209,7 @@ fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
 /// (Tests setzen ihn ohne Umgebungsvariable). `dome_dice_place_sims`: `None` =
 /// Klasse W aus (Bestand), `Some(n)` = an, Platzsuche mit `n` Sims.
 /// `dome_dice_last_round` (par.5d): letzte Wuerfelrunde, nur bei W an
-/// wirksam ([`DOME_DICE_LAST_ROUND_DEFAULT`] = Bestand). `aggr`:
-/// `None` = Klasse S aus (Bestand), `Some` = Stoerer mit diesen Werten.
-/// `opponent` (par.7): `None` = beide Seiten `net` (Bestand); `Some` = die
-/// Seite `side` spielt mit `opponent.net`, Records nach `record_sides` gefiltert.
+/// wirksam ([`DOME_DICE_LAST_ROUND_DEFAULT`] = Bestand).
 #[allow(clippy::too_many_arguments)]
 fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
     net: &Net,
@@ -10923,14 +10232,12 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
     excursion_run: bool,
     dome_dice_place_sims: Option<u32>,
     dome_dice_last_round: u32,
-    aggr: Option<AggrSideParams>,
-    opponent: Option<OpponentConfig<'_>>,
     // DAgger-Lehrer (par.6): `None` = Bestand.
     teacher: Option<TeacherConfig<'_>>,
 ) -> (Vec<Value>, Option<ExcursionBranch>, bool) {
-    // par.7 (Exploiter, Bauplan 2b): Netz JE SPIELERINDEX. Ohne Gegner beide
-    // `net` (Bestand); jede Netzstelle unten nimmt `nets[seite]`.
-    let nets: [&Net; 2] = side_assign(net, opponent.map(|o| (o.side, o.net)));
+    // Beide Seiten SIND dasselbe Netz; `deviate_net` ist je Spielerindex
+    // gefuehrt (Schleifen-Schnittstelle), hier zweimal `net`.
+    let nets: [&Net; 2] = [net, net];
     // Duenner Wrapper um `unified_game_loop` (PREREG_unified_game_loop.md):
     // EIN NetSelfPlayAgent fuer beide Seiten (beide Seiten SIND das Netz),
     // Vorzug BEIDSEITIG (PREREG_ownership_corpus.md §3.1, seit 5992f38 --
@@ -10956,16 +10263,14 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
     // Weg B: `Some(1)` genau dann, wenn dieser Aufruf ein Ausflug ist --
     // sonst `None` (globales Verhalten, byte-identisch zum Bestand).
     let tau_argmax_override = excursion_tau_argmax_override(excursion_run);
-    // Klasse W/S: Seiten je Partie (Bauplan 4.9). Die Stoerer-Seite ist mit W
-    // die Gegenseite der Wuerfel-Seite. Ohne beide Knoepfe: beide `None`, beide
+    // Klasse W: Seite je Partie (Bauplan 4.9). Ohne den Knopf: `None`, beide
     // Agenten bekommen `search_config` unveraendert (Bestand).
     let dice_side: Option<usize> = dome_dice_place_sims.map(|_| dome_dice_side(game_seed));
-    let aggr_side: Option<usize> = aggr.map(|_| aggr_side_for(game_seed, dice_side));
     // par.3b: ALLE Suchen dieser Partie kennen die Wuerfel-Seite (beide
     // Agenten, Startsetzung, Platz- und Rueckgabesuche des erzwungenen Zugs).
     // Ohne Klasse W ist `search_config` unveraendert (Feld bleibt `None`).
     let (search_config, agent_configs) =
-        side_search_configs(search_config, dice_side, dome_dice_last_round, aggr, aggr_side);
+        side_search_configs(search_config, dice_side, dome_dice_last_round);
     // par.5e1 Frage 3: Stichentscheid-Seite. Bei AUS (Default) ist
     // `tiebreak_side_configs` die Identitaet und `tiebreak_side` `None`; kein
     // RNG-Zug in keinem Fall (Seite aus dem Hash von `game_seed`). Nie im
@@ -10975,8 +10280,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
     let (search_config, agent_configs) =
         tiebreak_side_configs(search_config, agent_configs, tiebreak_on, tiebreak_side);
     let agent_config =|player: usize| -> crate::net_mcts::SearchConfig { agent_configs[player] };
-    // par.7c: Sims je Seite (Gegner-Seite `opponent.sims`, sonst `base_sims`).
-    let sims: [u32; 2] = side_sims(base_sims, opponent.map(|o| (o.side, o.sims)));
+    let sims: [u32; 2] = [base_sims, base_sims];
     let agent0 = NetSelfPlayAgent {
         net: nets[0],
         base_sims: sims[0],
@@ -11064,17 +10368,7 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
         seed_from_steps: false,
         game_seed,
         move_heartbeat,
-        // par.7 (Bauplan D4): das Gegner-Label nur, wenn die Gegner-Seite
-        // Records schreibt.
-        labels: Some(LabelSamplingConfig {
-            net,
-            record_rtv,
-            profiled: true,
-            opponent: opponent.map(|o| OpponentLabels {
-                net: o.net,
-                needed: o.record_sides != RecordSides::Primary,
-            }),
-        }),
+        labels: Some(LabelSamplingConfig { net, record_rtv, profiled: true }),
         mode: LoopMode::Records { game_id },
         players: [player0, player1],
         preference_hits: if asym { Some(&greif_counter) } else { None },
@@ -11098,24 +10392,13 @@ fn play_net_self_play_game_with_teacher<R: Rng + ?Sized>(
             c_puct,
             search_config,
         }),
-        // Klasse S: nur das Stempelfeld; Startsetzung und Tiling der S-Seite
-        // laufen ueber `PlayerLoopConfig` mit der Basis-Config (FS4).
-        aggr_side,
         // par.5e1: nur das Stempelfeld; der Modus sitzt in `agent_configs`.
         tiebreak_side,
-        // par.7: nur das Stempelfeld; die Netze sitzen in `players`/`deviate_net`.
-        opponent_side: opponent.map(|o| o.side),
         teacher,
     };
     let out = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
         LoopOutput::Summary(_) => unreachable!("Records-Modus konfiguriert"),
-    };
-    // par.7: Seitenfilter VOR der Rueckgabe, also auch vor Fortschrittsdatei und
-    // Spiegel-Stempel in `run_net_self_play`. Ohne Gegner unveraendert.
-    let out = match opponent {
-        Some(o) => filter_record_sides(out, o.side, o.record_sides),
-        None => out,
     };
     // par.5 (Sperre): "wie oft greift der Bauer" muss je Seite ausgewiesen
     // werden. ENTSCHEIDUNG eprintln statt Record-Feld (Begruendung im
@@ -11327,46 +10610,12 @@ pub fn run_net_self_play(
             excursion_prob()
         ));
     }
-    // Klasse S: ungueltige oder fehlende Werte VOR dem Lauf ablehnen (eine
-    // S-Klasse, die still als G-G liefe, waere ein falsch etikettierter
-    // Korpus). Ausflug + Stoerer wie F8 abgelehnt: der Ausflug erbte die
-    // Stoerer-Seite nicht (`play_net_self_play_game` liest den Knopf mit
-    // `excursion_run = true` gar nicht) und liefe als G-G-Fortsetzung einer
-    // S-Partie weiter; die Ausfluege bleiben in der G-G-Klasse `value-excursion`
-    // (Prereg par.4). Der Bauplan nennt fuer S keine Ausnahme (4.8: Ablehnung
-    // der Kombination mit `--excursion-prob > 0`).
     // par.5e1 Frage 3: Seitenknopf des Stichentscheids, Kombinationen VOR dem Lauf.
     if let Some(msg) = tiebreak_side_conflict(
         tau_tiebreak_side_enabled(),
         search_config.tau_tiebreak_q,
         dome_dice_enabled(),
-        aggr_side_enabled(),
         excursion_prob() > 0.0,
-    ) {
-        return Err(msg);
-    }
-    aggr_side_params()?;
-    if aggr_side_enabled() && excursion_prob() > 0.0 {
-        return Err(format!(
-            "MOSAIC_AGGR_SIDE=1 und MOSAIC_EXCURSION_PROB={} schliessen sich aus (wie F8, \
-             PREREG_asymmetric_selfplay.md par.3a): Ausfluege bleiben in der G-G-Klasse.",
-            excursion_prob()
-        ));
-    }
-    // par.7 (Exploiter-Gegner): Seitenfilter und verbotene Kombinationen VOR dem
-    // Lauf (Bauplan D5); ein ungueltiger Filter ist ein harter Fehler.
-    let opponent_path = opponent_model_path();
-    let sides = record_sides()?;
-    let opp_sims = opponent_sims()?;
-    if let Some(msg) = opponent_conflict(
-        opponent_path.is_some(),
-        sides,
-        opp_sims.is_some(),
-        dome_dice_enabled(),
-        aggr_side_enabled(),
-        tau_tiebreak_side_enabled(),
-        excursion_prob() > 0.0,
-        record_rtv,
     ) {
         return Err(msg);
     }
@@ -11379,9 +10628,7 @@ pub fn run_net_self_play(
         teacher_path.is_some(),
         teacher_spec.is_some(),
         teacher_sims_opt.is_some(),
-        opponent_path.is_some(),
         dome_dice_enabled(),
-        aggr_side_enabled(),
         excursion_prob() > 0.0,
         pcr_full_prob.is_some(),
     ) {
@@ -11392,9 +10639,7 @@ pub fn run_net_self_play(
     let leaf_k = leaf_sample_k_checked()?;
     if let Some(msg) = leaf_sample_conflict(
         leaf_k,
-        opponent_path.is_some(),
         dome_dice_enabled(),
-        aggr_side_enabled(),
         tau_tiebreak_side_enabled(),
         teacher_path.is_some(),
     ) {
@@ -11445,17 +10690,6 @@ pub fn run_net_self_play(
     // `MOSAIC_INTERLEAVE_ENABLED=1` gesetzt ist -- No-Op sonst (Default),
     // `net_leaf_eval`/`make_node` bleiben dann unveraendert synchron.
     crate::net_batcher::ensure_batcher_for(&net);
-    // par.7: das Gegner-Netz EINMAL je Lauf laden (eigenes `Arc`, eigener
-    // Sammel-Faden bei aktivem Weg V). `None` = Bestand.
-    let opponent_net: Option<std::sync::Arc<Net>> = match &opponent_path {
-        None => None,
-        Some(p) => Some(std::sync::Arc::new(
-            Net::load_auto(p).map_err(|e| format!("MOSAIC_OPPONENT_MODEL={p}: {e}"))?,
-        )),
-    };
-    if let Some(opp) = &opponent_net {
-        crate::net_batcher::ensure_batcher_for(opp);
-    }
     // DAgger: Lehrer-Netz EINMAL je Lauf laden, Aktionsraum gegen den Schueler
     // pruefen (eigener Sammel-Faden bei aktivem Weg V).
     let teacher_net: Option<std::sync::Arc<Net>> = match &teacher_path {
@@ -11497,8 +10731,7 @@ pub fn run_net_self_play(
     // `WATCHDOG_MARGIN_SECS` immer zuerst die Chance, sauber abzubrechen --
     // erst wenn das nicht einmal das schafft (Hänger tief in einem
     // EINZELNEN Zug, siehe Kommentar oben), greift dieser harte Deckel.
-    // par.7c: nach der groesseren Sims-Zahl (Gegner-Seite kann tiefer suchen).
-    let watchdog_sims = base_sims.max(opp_sims.unwrap_or(base_sims))
+    let watchdog_sims = base_sims
         // DAgger: die Lehrer-Suchen laufen im selben Partie-Thread.
         + teacher_net.as_ref().map_or(0, |_| teacher_sims_value);
     let watchdog_deadline = std::time::Duration::from_secs(
@@ -11564,8 +10797,6 @@ pub fn run_net_self_play(
         let net_ex = std::sync::Arc::clone(&net);
         // Blatt-Stichprobe: eigener Klon fuer das Ausspielen (gleicher Grund).
         let net_leaf = std::sync::Arc::clone(&net);
-        // par.7: Klon des Gegner-Netzes fuer den Partie-Thread (Ausflug: keiner).
-        let opponent_thread: Option<std::sync::Arc<Net>> = opponent_net.as_ref().map(std::sync::Arc::clone);
         // DAgger: Klon des Lehrer-Netzes fuer den Partie-Thread (Ausflug: keiner).
         let teacher_thread: Option<std::sync::Arc<Net>> = teacher_net.as_ref().map(std::sync::Arc::clone);
         let teacher_cfg_thread = teacher_search_config;
@@ -11656,7 +10887,7 @@ pub fn run_net_self_play(
                         &net, base_sims, c_puct, ids, names, first, &gid_thread, &mut rng, add_root_noise,
                         deterministic, record_rtv, Some(&move_counter_thread), pcr_full_prob, pcr_cheap_sims,
                         partie_seed, start_state, search_config, false,
-                        opponent_thread.as_deref(), teacher,
+                        teacher,
                     )
                 },
             );
@@ -11771,7 +11002,6 @@ pub fn run_net_self_play(
                             &mut ex_rng, add_root_noise, deterministic, record_rtv,
                             Some(&move_counter_ex), pcr_full_prob, pcr_cheap_sims, excursion_seed,
                             Some(branch_state), search_config, true,
-                            None, // par.7: Ausflug ohne Gegner (abgelehnt, Bauplan D5)
                         )
                     },
                 )
@@ -11920,7 +11150,6 @@ pub fn run_net_self_play(
                                 Some(leaf_state),
                                 search_config,
                                 false, // excursion_run: Partieform der Hauptpartie
-                                None,  // kein Gegner (Kombination abgelehnt)
                             );
                             playout_outcome(&records)
                         });
@@ -12084,9 +11313,6 @@ pub fn run_net_self_play(
     }
     // Review #15: erst NACH dem Auslesen der Batcher-Statistik abmelden.
     crate::net_batcher::release_batcher_for(&net);
-    if let Some(opp) = &opponent_net {
-        crate::net_batcher::release_batcher_for(opp);
-    }
     if let Some(t) = &teacher_net {
         crate::net_batcher::release_batcher_for(t);
     }
@@ -13778,9 +13004,7 @@ pub(crate) mod tests {
                 is_excursion: false,
                 excursion_deviated: None,
                 dome_dice: None,
-                aggr_side: None,
                 tiebreak_side: None,
-                opponent_side: None,
                 teacher: None,
             };
             match unified_game_loop(vec![], ["A".into(), "B".into()], 0, &mut r, cfg) {
@@ -13842,9 +13066,7 @@ pub(crate) mod tests {
             is_excursion: false,
             excursion_deviated: None,
             dome_dice: None,
-            aggr_side: None,
             tiebreak_side: None,
-            opponent_side: None,
             teacher: None,
         };
         let mut rng = StdRng::seed_from_u64(seed);
@@ -13959,9 +13181,7 @@ pub(crate) mod tests {
                 is_excursion: false,
                 excursion_deviated: None,
                 dome_dice: None,
-                aggr_side: None,
                 tiebreak_side: None,
-                opponent_side: None,
                 teacher: None,
             };
             let ids = sample_valid_scoring_ids(3, &mut r);
@@ -14531,7 +13751,7 @@ pub(crate) mod tests {
             let (records, _excursion, _deviated) = play_net_self_play_game(
                 &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["A".into(), "B".into()], 0, "k2_records",
                 &mut rng, false, true, false, None, None, 0, seed, Some(game.state.clone()),
-                crate::net_mcts::SearchConfig::from_env(), false, None,
+                crate::net_mcts::SearchConfig::from_env(), false,
             );
             let mut saw_stop = false;
             for r in &records {
@@ -14626,7 +13846,6 @@ pub(crate) mod tests {
                 None,  // start_state
                 crate::net_mcts::SearchConfig::from_env(),
                 false, // excursion_run (Weg B, par.9f) -- keine Ausflug-Partie
-                None, // opponent (par.7): Bestand
             );
             assert!(
                 !records.is_empty(),
@@ -15151,7 +14370,6 @@ pub(crate) mod tests {
                 net, 60, crate::net_mcts::DEFAULT_C_PUCT, ids, names, 0, "gate_b_repro", &mut rng,
                 true, false, true, None, None, 0, seed, None, crate::net_mcts::SearchConfig::from_env(),
                 false,
-                None, // opponent (par.7): Bestand
             );
             records
         }
@@ -15642,10 +14860,10 @@ pub(crate) mod tests {
         let stats = vec![(a(0), 26, 0.40), (a(1), 25, 0.60), (a(2), 12, 0.95), (a(3), 0, 0.0)];
         let own = RootOwnStats {
             children: vec![
-                (a(0), 26, 0.40, None),
-                (a(1), 25, 0.60, None),
-                (a(2), 12, 0.95, None),
-                (a(3), 0, 0.0, None),
+                (a(0), 26, 0.40),
+                (a(1), 25, 0.60),
+                (a(2), 12, 0.95),
+                (a(3), 0, 0.0),
             ],
             n_min: 25,
         };
@@ -15656,7 +14874,7 @@ pub(crate) mod tests {
         assert_eq!(tau_tiebreak_index(&stats, Some(&own), 1), 0);
         // Q-Gleichstand: mehr Besuche, dann der fruehere Eintrag.
         let own_tie = RootOwnStats {
-            children: vec![(a(0), 25, 0.60, None), (a(1), 26, 0.60, None), (a(2), 26, 0.60, None)],
+            children: vec![(a(0), 25, 0.60), (a(1), 26, 0.60), (a(2), 26, 0.60)],
             n_min: 25,
         };
         let stats_tie = vec![(a(0), 25, 0.60), (a(1), 26, 0.60), (a(2), 26, 0.60)];
@@ -15671,7 +14889,7 @@ pub(crate) mod tests {
         // Keine Wurzelstatistik (Runde-5-Loeser, Wald) -> Rueckfall Modus 1.
         assert_eq!(tau_tiebreak_index(&stats, None, 2), 0);
         // n_min 0 und unbesuchte Kinder: `visits > 0` schliesst sie aus.
-        let own_zero = RootOwnStats { children: vec![(a(3), 0, 0.99, None), (a(0), 26, 0.40, None)], n_min: 0 };
+        let own_zero = RootOwnStats { children: vec![(a(3), 0, 0.99), (a(0), 26, 0.40)], n_min: 0 };
         assert_eq!(survivor_best_q_index(&stats, Some(&own_zero)), Some(0));
     }
 
@@ -18580,10 +17798,10 @@ mod review_2026_09_26_tests {
         assert!(parse_leaf_sample_k(Some("-1")).is_err());
         assert!(parse_leaf_sample_k(Some("2.5")).is_err());
         assert!(parse_leaf_sample_k(Some("1000000")).is_err());
-        assert!(leaf_sample_conflict(0, true, true, true, true, true).is_none(), "aus: nie ein Konflikt");
-        assert!(leaf_sample_conflict(4, false, false, false, false, false).is_none());
-        assert!(leaf_sample_conflict(4, true, false, false, false, false).is_some());
-        assert!(leaf_sample_conflict(4, false, false, false, false, true).is_some());
+        assert!(leaf_sample_conflict(0, true, true, true).is_none(), "aus: nie ein Konflikt");
+        assert!(leaf_sample_conflict(4, false, false, false).is_none());
+        assert!(leaf_sample_conflict(4, true, false, false).is_some());
+        assert!(leaf_sample_conflict(4, false, false, true).is_some());
     }
 
     /// Schalter AN aendert die Hauptpartie nicht: dieselbe Partie mit und ohne
@@ -18621,7 +17839,6 @@ mod review_2026_09_26_tests {
                 None,
                 crate::net_mcts::SearchConfig::from_env(),
                 false,
-                None,
             );
             records
         };
@@ -19153,12 +18370,10 @@ mod dome_dice_tests {
     /// Test 15 (Teil 1): alle Distinguisher im Baum sind paarweise verschieden.
     #[test]
     fn dome_dice_distinguishers_are_unique() {
-        let all: [(&str, u64); 17] = [
+        let all: [(&str, u64); 15] = [
             ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
-            ("OPPONENT_SIDE_DISTINGUISHER", OPPONENT_SIDE_DISTINGUISHER),
             ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
             ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-            ("AGGR_SIDE_DISTINGUISHER", AGGR_SIDE_DISTINGUISHER),
             ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
             ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
             ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
@@ -19308,8 +18523,6 @@ mod dome_dice_tests {
             false,
             place_sims,
             last_round,
-            None,
-            None, // opponent (par.7): Bestand
         );
         records
     }
@@ -19419,7 +18632,6 @@ mod dome_dice_tests {
             &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
             (seed % 2) as usize, "dice_test", &mut rng, false, true, false, None, None, 0, seed, None,
             SearchConfig::from_env(), false,
-            None, // opponent (par.7): Bestand
         );
         assert_eq!(serde_json::to_string(&off).unwrap(), serde_json::to_string(&bestand).unwrap());
         for r in &off {
@@ -19597,10 +18809,9 @@ mod dome_dice_tests {
     fn side_search_configs_give_every_search_of_a_w_game_the_dice_side() {
         let base = SearchConfig::from_env();
         assert_eq!(base.dome_dice_side, None);
-        assert_eq!(side_search_configs(base, None, DOME_DICE_LAST_ROUND_DEFAULT, None, None), (base, [base, base]), "G-Partie: Bestand");
-        let p = AggrSideParams { w: 0.1, lambda: 1.0, eps: None };
+        assert_eq!(side_search_configs(base, None, DOME_DICE_LAST_ROUND_DEFAULT), (base, [base, base]), "G-Partie: Bestand");
         for d in 0..2usize {
-            let (b, a) = side_search_configs(base, Some(d), DOME_DICE_LAST_ROUND_DEFAULT, None, None);
+            let (b, a) = side_search_configs(base, Some(d), DOME_DICE_LAST_ROUND_DEFAULT);
             assert_eq!((b.dome_dice_side, a[0].dome_dice_side, a[1].dome_dice_side), (Some(d), Some(d), Some(d)));
             let lr = Some(DOME_DICE_LAST_ROUND_DEFAULT);
             assert_eq!(
@@ -19610,15 +18821,7 @@ mod dome_dice_tests {
             );
             assert_eq!(SearchConfig { dome_dice_side: None, dome_dice_last_round: None, ..b }, base, "sonst unveraendert");
             assert_eq!(a, [b, b]);
-            let (b, a) = side_search_configs(base, Some(d), DOME_DICE_LAST_ROUND_DEFAULT, Some(p), Some(1 - d));
-            assert_eq!((b.aggr_player, b.dome_dice_side), (None, Some(d)));
-            assert_eq!((a[1 - d].aggr_player, a[1 - d].dome_dice_side), (Some(1 - d), Some(d)), "Stoerer kennt W");
-            assert_eq!((a[d].aggr_player, a[d].dome_dice_side), (None, Some(d)));
         }
-        let (b, a) = side_search_configs(base, None, DOME_DICE_LAST_ROUND_DEFAULT, Some(p), Some(0));
-        assert!(b.dome_dice_side.is_none() && a.iter().all(|c| c.dome_dice_side.is_none()), "G gegen S");
-        assert!(b.dome_dice_last_round.is_none() && a.iter().all(|c| c.dome_dice_last_round.is_none()));
-        assert_eq!(a[0].aggr_player, Some(0));
     }
 
     /// par.3b Punkt 5 (Weg C): die Abweichung waehlt aus der zusammengefassten
@@ -19715,334 +18918,6 @@ mod dome_dice_tests {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Klasse S: Stoerer-Seite (PREREG_asymmetric_selfplay.md par.3/par.3a,
-// Bauplan 4.7-4.9 und 6.2, Tests 8.2 Nr. 1 und 5)
-// ═══════════════════════════════════════════════════════════════════════════
-#[cfg(test)]
-mod aggr_side_tests {
-    use super::*;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    fn champion_net() -> Net {
-        let path = crate::net::test_champion_model_path();
-        Net::load_auto(path.to_str().unwrap())
-            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
-    }
-
-    const PARAMS: AggrSideParams = AggrSideParams { w: 0.1, lambda: 1.0, eps: None };
-
-    fn play(net: &Net, seed: u64, place_sims: Option<u32>, aggr: Option<AggrSideParams>) -> Vec<Value> {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (records, _x, _d) = play_net_self_play_game_with_dice(
-            net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
-            (seed % 2) as usize, "aggr_test", &mut rng, false, true, false, None, None, 0, seed, None,
-            SearchConfig::from_env(), false, place_sims, DOME_DICE_LAST_ROUND_DEFAULT, aggr,
-            None, // opponent (par.7): Bestand
-        );
-        records
-    }
-
-    #[test]
-    fn aggr_side_knob_parsers() {
-        assert_eq!(parse_aggr_side_flag("1"), Some(true));
-        assert_eq!(parse_aggr_side_flag(" 0 "), Some(false));
-        assert_eq!(parse_aggr_side_flag(""), Some(false));
-        assert_eq!(parse_aggr_side_flag("yes"), None);
-        assert_eq!(parse_aggr_side_w("0.1"), Some(0.1));
-        assert_eq!(parse_aggr_side_w("0"), Some(0.0));
-        assert_eq!(parse_aggr_side_w("1.5"), None);
-        assert_eq!(parse_aggr_side_w("nan"), None);
-        assert_eq!(parse_aggr_side_lambda("2"), Some(2.0));
-        assert_eq!(parse_aggr_side_lambda("5.1"), None);
-        assert_eq!(parse_aggr_side_lambda("-0.5"), None);
-        assert_eq!(parse_aggr_side_lambda("x"), None);
-        // Testprozess ohne Knopf: Klasse S aus, kein lambda-Default.
-        assert!(!aggr_side_enabled(), "Test laeuft ohne MOSAIC_AGGR_SIDE");
-        assert_eq!(aggr_side_params(), Ok(None));
-        assert_eq!(aggr_side_lambda(), None);
-        assert_eq!(aggr_side_w(), Some(AGGR_SIDE_W_DEFAULT));
-    }
-
-    /// Bauplan 4.7/4.9: ohne W ein Hash (50:50, reproduzierbar, unabhaengig
-    /// von der Wuerfel-Seite), mit W immer die Gegenseite.
-    #[test]
-    fn aggr_side_selection_balance_and_dice_pairing() {
-        let n = 10_000u64;
-        let mut side1 = 0u32;
-        let mut same_as_dice = 0u32;
-        for i in 0..n {
-            let game_seed = 777u64.wrapping_add(i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-            let s = aggr_side_for(game_seed, None);
-            side1 += s as u32;
-            same_as_dice += u32::from(s == dome_dice_side(game_seed));
-            let d = dome_dice_side(game_seed);
-            assert_eq!(aggr_side_for(game_seed, Some(d)), 1 - d, "W gegen S: nie dieselbe Seite");
-        }
-        assert!((4800..=5200).contains(&side1), "Seite 1 in {side1} von {n}");
-        assert!((4700..=5300).contains(&same_as_dice), "eigene Muenze, nicht die der Wuerfel-Seite: {same_as_dice}");
-        assert_eq!(aggr_side_for(5, None), aggr_side_for(5, None));
-    }
-
-    /// Test 8.2 Nr. 1 (Teil Schleife): Klasse S aus ist byte-gleich zum
-    /// Bestandsweg, kein neues Feld.
-    #[test]
-    fn aggr_off_selfplay_is_byte_identical() {
-        let net = champion_net();
-        let seed = 5150u64;
-        let off = play(&net, seed, None, None);
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (bestand, _, _) = play_net_self_play_game(
-            &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
-            (seed % 2) as usize, "aggr_test", &mut rng, false, true, false, None, None, 0, seed, None,
-            SearchConfig::from_env(), false,
-            None, // opponent (par.7): Bestand
-        );
-        assert_eq!(serde_json::to_string(&off).unwrap(), serde_json::to_string(&bestand).unwrap());
-        for r in &off {
-            assert!(r.get("aggr_side").is_none() && r.get("own_q_gap").is_none());
-        }
-    }
-
-    /// Test 8.2 Nr. 5: `aggr_side` auf JEDEM Record, `own_q_gap` nur auf
-    /// Drafting-Records der Stoerer-Seite (und dort auf jedem mit echter
-    /// Suche), nie auf der G-Seite. Dieselbe Partie zweimal ist byte-gleich.
-    #[test]
-    fn own_q_gap_only_on_aggressor_records() {
-        let net = champion_net();
-        let seed = 2026u64;
-        let side = aggr_side_for(seed, None);
-        let records = play(&net, seed, None, Some(PARAMS));
-        assert_eq!(records.last().unwrap()["completed"], json!(true));
-        let mut gaps = 0usize;
-        for r in &records {
-            assert_eq!(r["aggr_side"], json!(side), "aggr_side fehlt oder falsch");
-            if let Some(g) = r.get("own_q_gap") {
-                gaps += 1;
-                assert_eq!(r["player"], json!(side), "own_q_gap nur auf der Stoerer-Seite");
-                assert!(g.as_f64().unwrap().is_finite());
-                assert!(r.get("root_q").is_some(), "own_q_gap nur bei echter Suche (root_q vorhanden)");
-            }
-        }
-        assert!(gaps >= 10, "eine Partie hat viele echte Stoerer-Suchen, gefunden {gaps}");
-        assert_eq!(
-            serde_json::to_string(&records).unwrap(),
-            serde_json::to_string(&play(&net, seed, None, Some(PARAMS))).unwrap(),
-            "reproduzierbar"
-        );
-    }
-
-    // ── Modus B: lexikografischer Stoerer an der Wurzel (par.5c) ─────────────
-
-    const PARAMS_B: AggrSideParams = AggrSideParams { w: 0.0, lambda: 0.0, eps: Some(0.02) };
-
-    #[test]
-    fn aggr_side_eps_parser() {
-        assert_eq!(parse_aggr_side_eps("0.02"), Some(0.02));
-        assert_eq!(parse_aggr_side_eps(" 0 "), Some(0.0));
-        assert_eq!(parse_aggr_side_eps("1"), Some(1.0));
-        assert_eq!(parse_aggr_side_eps("1.01"), None);
-        assert_eq!(parse_aggr_side_eps("-0.01"), None);
-        assert_eq!(parse_aggr_side_eps("nan"), None);
-        assert_eq!(parse_aggr_side_eps("inf"), None);
-        assert_eq!(parse_aggr_side_eps(""), None);
-        // Testprozess ohne Knopf.
-        assert_eq!(aggr_side_eps(), None);
-        assert_eq!(aggr_side_mode(), None, "Klasse S aus");
-    }
-
-    /// Kombinationen der Knoepfe: EPS -> Modus B; EPS mit LAMBDA oder mit
-    /// gesetztem W -> Fehler; ungueltiges EPS -> Fehler; ohne EPS Bestand.
-    #[test]
-    fn aggr_side_params_combinations() {
-        let unset = AggrKnob { set: false, value: None };
-        let w_default = AggrKnob { set: false, value: Some(AGGR_SIDE_W_DEFAULT) };
-        let set = |v: f64| AggrKnob { set: true, value: Some(v) };
-        let bad = AggrKnob { set: true, value: None };
-        // Aus: alles egal.
-        assert_eq!(resolve_aggr_side_params(false, set(0.5), set(1.0), set(0.02)), Ok(None));
-        // Modus B.
-        assert_eq!(
-            resolve_aggr_side_params(true, w_default, unset, set(0.02)),
-            Ok(Some(AggrSideParams { w: 0.0, lambda: 0.0, eps: Some(0.02) }))
-        );
-        assert!(resolve_aggr_side_params(true, w_default, set(1.0), set(0.02)).unwrap_err().contains("LAMBDA"));
-        assert!(resolve_aggr_side_params(true, w_default, bad, set(0.02)).is_err(), "auch ein ungueltiges LAMBDA ist gesetzt");
-        assert!(resolve_aggr_side_params(true, set(0.1), unset, set(0.02)).unwrap_err().contains("_W"));
-        assert!(resolve_aggr_side_params(true, w_default, unset, bad).unwrap_err().contains("EPS"));
-        // Bestand (Blend).
-        assert_eq!(
-            resolve_aggr_side_params(true, w_default, set(1.0), unset),
-            Ok(Some(AggrSideParams { w: AGGR_SIDE_W_DEFAULT, lambda: 1.0, eps: None }))
-        );
-        assert_eq!(
-            resolve_aggr_side_params(true, set(0.3), set(2.0), unset),
-            Ok(Some(AggrSideParams { w: 0.3, lambda: 2.0, eps: None }))
-        );
-        assert!(resolve_aggr_side_params(true, w_default, unset, unset).is_err(), "Blend ohne lambda");
-        assert!(resolve_aggr_side_params(true, bad, set(1.0), unset).is_err(), "ungueltiges W");
-        // Config der Stoerer-Seite: Modus B mischt nicht, traegt eps.
-        let base = SearchConfig::from_env();
-        let b = aggr_search_config(&base, 1, PARAMS_B);
-        assert_eq!((b.aggr_w, b.aggr_lambda, b.aggr_player, b.aggr_eps), (Some(0.0), Some(0.0), Some(1), Some(0.02)));
-        let blend = aggr_search_config(&base, 0, PARAMS);
-        assert_eq!((blend.aggr_w, blend.aggr_lambda, blend.aggr_player, blend.aggr_eps), (Some(0.1), Some(1.0), Some(0), None));
-        // Auch ein von Hand gebautes Modus-B-Paar mit w != 0 mischt nicht.
-        let odd = aggr_search_config(&base, 0, AggrSideParams { w: 0.5, lambda: 2.0, eps: Some(0.1) });
-        assert_eq!((odd.aggr_w, odd.aggr_lambda), (Some(0.0), Some(0.0)));
-    }
-
-    /// Zugwahl in Modus B (Champion-Netz): der gespielte Zug ist die
-    /// lexikografische Wahl aus derselben Suche (gleicher Seed, gleicher
-    /// Baum); mit eps = 0 der eigene Bestzug, mit eps = 1 der Ueberlebende mit
-    /// den wenigsten Gegnerpunkten; `own_q_gap` gilt dem gespielten Zug und
-    /// liegt <= eps. Ohne `aggr_eps` kein achter Wert.
-    #[test]
-    fn disruptor_move_choice_on_champion() {
-        let net = champion_net();
-        let ext = crate::net_mcts::net_supports_extended_action_nodes(&net);
-        let mut rng = StdRng::seed_from_u64(31);
-        let mut checked = 0usize;
-        for gi in 0..10u64 {
-            // Startsetzung wie `dome_dice_tests::round_one_game`, dann ein paar
-            // Zufallszuege bis zu einem spaeteren Entscheid.
-            let mut r = StdRng::seed_from_u64(100 + gi);
-            let mut game = Game::start(["A".into(), "B".into()], 0, sample_valid_scoring_ids(3, &mut r), &mut r);
-            for pi in [1, 0] {
-                let (t, row, col, rot) = choose_start_placement(&game.state, pi).unwrap();
-                apply_start_placement(&mut game.state, pi, t, row, col, rot).unwrap();
-            }
-            game.state.extended_action_nodes = [ext, ext];
-            for _ in 0..(gi % 4) {
-                if game.state.phase != Phase::Drafting {
-                    break;
-                }
-                let acts = drafting_actions(&game.state);
-                let a = acts[rng.random_range(0..acts.len())].clone();
-                game.apply_drafting(&a).expect("legaler Zug");
-            }
-            if game.state.phase != Phase::Drafting {
-                continue;
-            }
-            let state = game.state.clone();
-            let actions = drafting_actions(&state);
-            if actions.len() < 3 {
-                continue;
-            }
-            let s = state.current_player;
-            let base = SearchConfig { moon_order_variants: 1, ..SearchConfig::from_env() };
-            for eps in [0.0, 1.0] {
-                let cfg = SearchConfig { aggr_w: Some(0.0), aggr_lambda: Some(0.0), aggr_player: Some(s), aggr_eps: Some(eps), ..base };
-                let sims = net_effective_sims(64, actions.len());
-                let mut r1 = StdRng::seed_from_u64(gi);
-                let (_, _, _, _, _, own) = crate::net_mcts::net_root_child_stats_policy_prior_and_own(
-                    &net, &state, sims, crate::net_mcts::DEFAULT_C_PUCT, false, &mut r1, &cfg,
-                );
-                let Some(own) = own else { continue };
-                let mut r2 = StdRng::seed_from_u64(gi);
-                let (chosen, _, _, _, fallback, _, gap, pick) = net_drafting_policy_with_own_gap(
-                    // tau-argmax ab Halbzug 0 wie in der Erzeugung (v35-Rezept 1): der
-                    // Bezugszug ist der Besuchs-argmax und damit ein Ueberlebender.
-                    &net, &state, &actions, 64, crate::net_mcts::DEFAULT_C_PUCT, &mut r2, false, false, 0, Some(0), &cfg,
-                );
-                assert!(!fallback);
-                let pick = pick.expect("Modus B mit Einzelbaum und Kopf: Wahl vorhanden");
-                assert_eq!(
-                    Some(&pick),
-                    own.disruptor_pick(eps, &pick.base_action).as_ref(),
-                    "Spiel {gi}: derselbe Baum, Bezugszug = Bestands-Wahl"
-                );
-                assert_eq!(chosen, pick.action, "Spiel {gi}: gespielt wird die Wurzelwahl");
-                assert_eq!(gap, own.own_q_gap(&chosen), "own_q_gap des gespielten Zugs");
-                let surv: Vec<&(Action, u32, f64, Option<f64>)> =
-                    own.children.iter().filter(|c| c.1 > 0 && c.1 >= own.n_min).collect();
-                let c = surv.iter().find(|c| c.0 == chosen).expect("Ueberlebender");
-                let b = surv.iter().find(|c| c.0 == pick.base_action).expect("Bezugszug ueberlebt");
-                // par.5c2: nie eigen-besser als der Bezugszug, hoechstens eps schlechter.
-                assert!(c.2 <= b.2 && c.2 >= b.2 - eps - 1e-12, "Spiel {gi}: Q im Band");
-                if eps == 0.0 {
-                    assert_eq!(c.2, b.2);
-                } else {
-                    let min_opp = surv.iter().filter(|x| x.2 <= b.2).filter_map(|x| x.3).fold(f64::INFINITY, f64::min);
-                    assert_eq!(c.3, Some(min_opp), "Spiel {gi}: wenigste Gegnerpunkte");
-                }
-                checked += 1;
-            }
-            // Ohne aggr_eps (Blend-Modus mit w = 0): keine Wurzelwahl.
-            let blend = SearchConfig { aggr_w: Some(0.0), aggr_lambda: Some(0.0), aggr_player: Some(s), aggr_eps: None, ..base };
-            let mut r3 = StdRng::seed_from_u64(gi);
-            let out = net_drafting_policy_with_own_gap(
-                &net, &state, &actions, 64, crate::net_mcts::DEFAULT_C_PUCT, &mut r3, false, false, 0, None, &blend,
-            );
-            assert!(out.7.is_none());
-        }
-        assert!(checked >= 6, "zu wenige Stichproben ({checked})");
-    }
-
-    /// Modus B in der Partie: `aggr_opp_drop_pts`/`aggr_switched` nur auf
-    /// Drafting-Records der Stoerer-Seite mit echter Suche, `own_q_gap <= eps`
-    /// dort per Konstruktion, `aggr_side` auf jedem Record; reproduzierbar.
-    #[test]
-    fn disruptor_fields_only_on_aggressor_records() {
-        let net = champion_net();
-        let seed = 2027u64;
-        let side = aggr_side_for(seed, None);
-        let records = play(&net, seed, None, Some(PARAMS_B));
-        assert_eq!(records.last().unwrap()["completed"], json!(true));
-        let (mut picks, mut switched) = (0usize, 0usize);
-        for r in &records {
-            assert_eq!(r["aggr_side"], json!(side));
-            if let Some(d) = r.get("aggr_opp_drop_pts") {
-                picks += 1;
-                assert_eq!(r["player"], json!(side), "nur die Stoerer-Seite");
-                assert!(r.get("root_q").is_some(), "nur bei echter Suche");
-                assert!(d.as_f64().unwrap() >= 0.0);
-                let sw = r["aggr_switched"].as_bool().expect("aggr_switched neben aggr_opp_drop_pts");
-                switched += usize::from(sw);
-                if !sw {
-                    assert_eq!(d.as_f64().unwrap(), 0.0, "ohne Wechsel kein Abstand");
-                }
-                // par.5c2: `own_q_gap` misst gegen den Q-Bestzug, die Wahl aber gegen den
-                // Bezugszug der Bestands-Wahl -- `<= eps` gilt deshalb NICHT mehr per
-                // Konstruktion; geprueft wird nur, dass das Feld neben der Wahl steht.
-                assert!(r["own_q_gap"].as_f64().is_some(), "own_q_gap neben der Wurzelwahl");
-            } else {
-                assert!(r.get("aggr_switched").is_none());
-            }
-        }
-        assert!(picks >= 10, "eine Partie hat viele echte Stoerer-Suchen, gefunden {picks}");
-        eprintln!("[disruptor] Partie {seed}: {picks} Wurzelwahlen, davon {switched} gewechselt");
-        assert_eq!(
-            serde_json::to_string(&records).unwrap(),
-            serde_json::to_string(&play(&net, seed, None, Some(PARAMS_B))).unwrap(),
-            "reproduzierbar"
-        );
-    }
-
-    /// `policy-dice-aggr` (Bauplan 4.9): W und S auf verschiedenen Seiten, beide
-    /// Feldsaetze nebeneinander.
-    #[test]
-    fn dice_and_aggr_sit_on_opposite_sides() {
-        let net = champion_net();
-        let seed = 4711u64;
-        let records = play(&net, seed, Some(16), Some(PARAMS));
-        let d = dome_dice_side(seed);
-        for r in &records {
-            assert_eq!(r["dome_dice_side"], json!(d));
-            assert_eq!(r["aggr_side"], json!(1 - d));
-            if r.get("own_q_gap").is_some() {
-                assert_eq!(r["player"], json!(1 - d));
-            }
-            if r.get("dice_trigger").is_some() {
-                assert_eq!(r["player"], json!(d));
-            }
-        }
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e/par.5e1)
 // ═══════════════════════════════════════════════════════════════════════════
 #[cfg(test)]
@@ -20074,7 +18949,7 @@ mod tau_tiebreak_tests {
             assert!(s <= 1);
             assert_eq!(s, tiebreak_side_for(game_seed), "reproduzierbar");
             side1 += s as u32;
-            same_as_aggr += u32::from(s == aggr_side_for(game_seed, None));
+            same_as_aggr += u32::from(s == dome_dice_side(game_seed));
         }
         assert!((4800..=5200).contains(&side1), "Seite 1 in {side1} von {n}");
         assert!((4700..=5300).contains(&same_as_aggr), "eigene Muenze: {same_as_aggr}");
@@ -20104,13 +18979,12 @@ mod tau_tiebreak_tests {
     /// Verbotene Kombinationen des Seitenknopfs; AUS ist immer in Ordnung.
     #[test]
     fn tiebreak_side_conflicts_are_rejected() {
-        assert_eq!(tiebreak_side_conflict(false, 0, true, true, true), None, "AUS: nichts zu pruefen");
-        assert_eq!(tiebreak_side_conflict(true, 1, false, false, false), None);
-        assert_eq!(tiebreak_side_conflict(true, 2, false, false, false), None);
-        assert!(tiebreak_side_conflict(true, 0, false, false, false).is_some(), "Modus 0");
-        assert!(tiebreak_side_conflict(true, 1, true, false, false).is_some(), "mit Klasse W");
-        assert!(tiebreak_side_conflict(true, 1, false, true, false).is_some(), "mit Klasse S");
-        assert!(tiebreak_side_conflict(true, 2, false, false, true).is_some(), "mit Ausflug");
+        assert_eq!(tiebreak_side_conflict(false, 0, true, true), None, "AUS: nichts zu pruefen");
+        assert_eq!(tiebreak_side_conflict(true, 1, false, false), None);
+        assert_eq!(tiebreak_side_conflict(true, 2, false, false), None);
+        assert!(tiebreak_side_conflict(true, 0, false, false).is_some(), "Modus 0");
+        assert!(tiebreak_side_conflict(true, 1, true, false).is_some(), "mit Klasse W");
+        assert!(tiebreak_side_conflict(true, 2, false, true).is_some(), "mit Ausflug");
     }
 
     /// Erzeugungs-Sims (models/v35.recipe.json `sims`).
@@ -20147,8 +19021,6 @@ mod tau_tiebreak_tests {
             false,
             None,
             DOME_DICE_LAST_ROUND_DEFAULT,
-            None,
-            None, // opponent (par.7): Bestand
         );
         records
     }
@@ -20340,415 +19212,6 @@ mod tau_tiebreak_tests {
     }
 }
 
-// ── Exploiter-Gegner: zwei Netze je Partie (PREREG_asymmetric_selfplay.md par.7) ──
-#[cfg(test)]
-mod opponent_net_tests {
-    use super::*;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    fn load(path: std::path::PathBuf) -> Net {
-        Net::load_auto(path.to_str().unwrap())
-            .unwrap_or_else(|e| panic!("{path:?} nicht ladbar ({e}) -- nie leer gruen (Nutzer-Regel)"))
-    }
-
-    fn champion_net() -> Net {
-        load(crate::net::test_champion_model_path())
-    }
-
-    fn test_net() -> Net {
-        load(crate::net::test_model_path("engine_test.onnx"))
-    }
-
-    /// `PREREG_entity_search_generations.md` par.4d Arm R2 am echten
-    /// Arena-Einstieg: mit `node_kind_net_sims` und Basis 16 sucht die Seite an
-    /// einem Hauptentscheid (Rundenstart 1-4) und an einem Rotationsknoten genau
-    /// so wie ohne Feld mit Basis = Wert der Knotenart (gleiche Wahl, gleicher
-    /// RNG-Stand danach). Der Beleg-Zaehler traegt je Suche Knotenart, Budget
-    /// und die gelaufenen Simulationen ein, und die gelaufenen sind das Budget.
-    #[test]
-    fn node_kind_net_sims_reach_the_arena_search_and_are_counted() {
-        use crate::net_mcts::{node_kind_of, take_node_sims_diag, NodeKind, NodeKindSims};
-        use crate::round_transition::drive_to_round_start;
-        let net = test_net();
-        let plain = SearchConfig::from_env();
-        assert_eq!(plain.node_kind_net_sims, None, "Testaufbau: Bestand ohne Feld");
-        let per_kind = NodeKindSims { main: 24, rotation: 6, moon_order: 7, stack_sub: 9, slot_only: 11 };
-        let with = SearchConfig { node_kind_net_sims: Some(per_kind), ..plain };
-        let mut states = Vec::new();
-        for r in 2..=4 {
-            let st = drive_to_round_start(5, r);
-            // Rotationsknoten: eine Kuppel-Slotwahl anwenden, danach ist nur die
-            // Rotation offen.
-            let slot = drafting_actions(&st).into_iter().find(|a| matches!(a, Action::ChooseDomeSlot(_)));
-            if let Some(a) = slot {
-                let mut g = crate::game::Game { state: st.clone() };
-                g.apply_drafting(&a).expect("legale Slotwahl");
-                states.push(g.state);
-            }
-            states.push(st);
-        }
-        let mut kinds_seen = std::collections::HashSet::new();
-        for st in &states {
-            let actions = drafting_actions(st);
-            if actions.len() <= 1 {
-                continue;
-            }
-            let kind = node_kind_of(&actions);
-            kinds_seen.insert(kind);
-            let run = |sims: u32, cfg: &SearchConfig| {
-                let mut rng = StdRng::seed_from_u64(77);
-                let a = net_arena_choose_action(&net, st, &actions, &mut rng, sims, 1.5, false, cfg);
-                (a, (0..4).map(|_| rng.next_u64()).collect::<Vec<u64>>())
-            };
-            let _ = take_node_sims_diag();
-            let got = run(16, &with);
-            let diag = take_node_sims_diag();
-            assert_eq!(got, run(per_kind.get(kind), &plain), "{kind:?}: Arena-Suche bekam nicht den Wert der Knotenart");
-            let p = st.current_player;
-            let cell = diag[p].cells[st.round_number as usize - 1][kind.index()];
-            assert!(diag[p].configured, "Seite mit Feld muss als cfg markiert sein");
-            assert_eq!(cell.searches, 1, "{kind:?}: genau eine Suche gezaehlt");
-            assert_eq!(cell.budget, u64::from(per_kind.get(kind)), "{kind:?}: Budget");
-            assert_eq!(cell.executed, cell.budget, "{kind:?}: gelaufene Simulationen = Budget");
-        }
-        assert!(kinds_seen.contains(&NodeKind::Main) && kinds_seen.contains(&NodeKind::Rotation),
-            "Testaufbau: Haupt- und Rotationsknoten noetig ({kinds_seen:?})");
-    }
-
-    /// `PREREG_entity_search_generations.md` par.4d (Ast R) am echten
-    /// Arena-Einstieg (`net_arena_choose_action`, auch Referee): mit
-    /// `round_net_sims` und Basis 16 sucht die Seite in Runde r genau so wie
-    /// ohne Feld mit Basis = Rundenwert (gleiche Wahl, gleicher RNG-Stand
-    /// danach); ohne Feld ist der Lauf mit sich selbst bitgleich (Bestand).
-    /// Am Self-Play-Einstieg (`NetSelfPlayAgent::decide`) ebenso, dort mit
-    /// sichtbarer Wirkung auf Policy-Ziel und root_q. Die Startsetzungs-Suche
-    /// bekommt den Wert von Runde 1.
-    #[test]
-    fn round_net_sims_reach_the_arena_search_per_round() {
-        use crate::round_transition::drive_to_round_start;
-        let net = test_net();
-        let plain = SearchConfig::from_env();
-        assert_eq!(plain.round_net_sims, None, "Testaufbau: Bestand ohne Feld");
-        let per_round = [8u32, 12, 24, 20];
-        let with = SearchConfig { round_net_sims: Some(per_round), ..plain };
-        let r1 = {
-            let mut rng = StdRng::seed_from_u64(5);
-            let mut s = crate::state::setup_new_game(["A".into(), "B".into()], 0, &mut rng);
-            s.scoring_tile_ids = sample_valid_scoring_ids(3, &mut rng);
-            for p in s.players.iter_mut() {
-                p.start_tile_pending = false;
-            }
-            s
-        };
-        let mut states = vec![r1];
-        states.extend((2..=4).map(|r| drive_to_round_start(5, r)));
-        let mut differs_from_base = 0;
-        for st in &states {
-            let r = st.round_number as usize;
-            let actions = drafting_actions(st);
-            assert!(actions.len() > 1, "Testaufbau: Runde {r} braucht eine echte Entscheidung");
-            let run = |sims: u32, cfg: &SearchConfig| {
-                let mut rng = StdRng::seed_from_u64(77);
-                let a = net_arena_choose_action(&net, st, &actions, &mut rng, sims, 1.5, false, cfg);
-                (a, (0..4).map(|_| rng.next_u64()).collect::<Vec<u64>>())
-            };
-            assert_eq!(run(16, &plain), run(16, &plain), "Runde {r}: ohne Feld nicht deterministisch");
-            assert_eq!(run(16, &with), run(per_round[r - 1], &plain), "Runde {r}: Arena-Suche bekam nicht den Rundenwert");
-            // Self-Play-Einstieg: Policy-Ziel und root_q haengen an den Besuchen,
-            // damit ist dort sichtbar, DASS die Sims-Zahl sich aendert.
-            let decide = |sims: u32, cfg: &SearchConfig| {
-                let agent = NetSelfPlayAgent {
-                    net: &net,
-                    base_sims: sims,
-                    c_puct: 1.5,
-                    add_root_noise: false,
-                    deterministic: true,
-                    pcr_full_prob: None,
-                    pcr_cheap_sims: 0,
-                    vorzug: false, // konvention-ok: Bestandsfeld von NetSelfPlayAgent, nicht neu benannt
-                    search_config: *cfg,
-                    tau_argmax_override: None,
-                };
-                let mut rng = StdRng::seed_from_u64(77);
-                let d = agent.decide(st, &actions, &mut rng, 1);
-                (d.chosen, d.policy, d.root_q)
-            };
-            let base = decide(16, &plain);
-            let got = decide(16, &with);
-            assert_eq!(got, decide(per_round[r - 1], &plain), "Runde {r}: Self-Play-Suche bekam nicht den Rundenwert");
-            differs_from_base += usize::from(got != base);
-        }
-        assert!(differs_from_base > 0, "kein Rundenwert hat die Suche veraendert -- Test waere leer gruen");
-
-        // Startsetzung: Wert von Runde 1, Besuchssumme wie ohne Feld mit Basis 8.
-        // Aufbau wie net_mcts.rs `start_placement_search_ignores_aggr_blend`
-        // (Champion-Netz, Game::start); mit dem kleinen Testnetz bleiben alle
-        // Besuche 0 und der Vergleich waere leer.
-        let champion = champion_net();
-        let mut rng = StdRng::seed_from_u64(5);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let st0 = crate::game::Game::start(["A".into(), "B".into()], 0, ids, &mut rng).state;
-        let start_for = |pi: usize, sims: u32, cfg: &SearchConfig| {
-            let mut rng = StdRng::seed_from_u64(3);
-            crate::net_mcts::search_start_placement(&champion, &st0, pi, sims, false, &mut rng, cfg)
-        };
-        // Die Seite, deren Setzung die Suche wirklich expandiert (Besuche > 0).
-        let pi = (0..2)
-            .find(|&p| start_for(p, 32, &plain).is_some_and(|s| s.total_visits() > 0))
-            .expect("Testaufbau: keine Seite mit expandierender Startsuche");
-        let start = |sims: u32, cfg: &SearchConfig| start_for(pi, sims, cfg).expect("Startsuche");
-        // Vergleich ueber die ganze Kandidatenliste (Prior, Besuche, Q, Wahl).
-        let a = format!("{:?}", start(32, &with));
-        assert_eq!(a, format!("{:?}", start(per_round[0], &plain)), "Startsetzung bekam nicht den Wert von Runde 1");
-        assert_ne!(a, format!("{:?}", start(32, &plain)), "Basis 32 muss anders suchen -- sonst leer gruen");
-    }
-
-    /// Eine Partie mit kleinem Budget, deterministisch, ohne Wurzelrauschen,
-    /// Label-Strom AN (wie im Rezept, `label_rng_split`).
-    fn play(primary: &Net, opponent: Option<(&Net, usize, RecordSides)>, seed: u64) -> Vec<Value> {
-        set_label_rng_split_for_test(Some(true));
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (records, _x, _d) = play_net_self_play_game_with_dice(
-            primary, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
-            (seed % 2) as usize, "opp_test", &mut rng, false, true, false, None, None, 0, seed, None,
-            SearchConfig::from_env(), false, None, DOME_DICE_LAST_ROUND_DEFAULT, None,
-            opponent.map(|(net, side, record_sides)| OpponentConfig { net, side, record_sides, sims: 8 }),
-        );
-        set_label_rng_split_for_test(None);
-        assert!(!records.is_empty(), "Partie ohne Records");
-        records
-    }
-
-    fn strip(records: &[Value]) -> Vec<Value> {
-        records
-            .iter()
-            .map(|r| {
-                let mut r = r.clone();
-                if let Some(m) = r.as_object_mut() {
-                    m.remove("opponent_side");
-                    m.remove("net_label");
-                }
-                r
-            })
-            .collect()
-    }
-
-    fn player_of(r: &Value) -> usize {
-        r["player"].as_u64().expect("player") as usize
-    }
-
-    // ── ohne Netz ──────────────────────────────────────────────────────────
-
-    #[test]
-    fn record_sides_parser_and_defaults() {
-        assert_eq!(parse_record_sides("both"), Some(RecordSides::Both));
-        assert_eq!(parse_record_sides(" primary "), Some(RecordSides::Primary));
-        assert_eq!(parse_record_sides("opponent"), Some(RecordSides::Opponent));
-        assert_eq!(parse_record_sides(""), Some(RecordSides::Both));
-        assert_eq!(parse_record_sides("Opponent"), None);
-        assert_eq!(parse_record_sides("e"), None);
-        for s in [RecordSides::Both, RecordSides::Primary, RecordSides::Opponent] {
-            assert_eq!(parse_record_sides(s.as_str()), Some(s));
-        }
-        assert_eq!(record_sides(), Ok(RecordSides::Both), "Test laeuft ohne MOSAIC_RECORD_SIDES");
-        assert_eq!(opponent_model_path(), None, "Test laeuft ohne MOSAIC_OPPONENT_MODEL");
-    }
-
-    /// Seite 50:50, 2x2-Tafel mit dem Startspieler (Ableitung wie in
-    /// `run_net_self_play`), reproduzierbar, eine eigene Muenze.
-    #[test]
-    fn opponent_side_is_balanced_and_reproducible() {
-        let n = 10_000u64;
-        let mut table = [[0u32; 2]; 2];
-        let mut same_as_tiebreak = 0u32;
-        for i in 0..n {
-            let game_seed = 12345u64.wrapping_add(i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
-            let mut rng = StdRng::seed_from_u64(game_seed);
-            let _ids = sample_valid_scoring_ids(3, &mut rng);
-            let first = rng.random_range(0..2usize);
-            let s = opponent_side_for(game_seed);
-            table[s][first] += 1;
-            same_as_tiebreak += u32::from(s == tiebreak_side_for(game_seed));
-        }
-        let side0 = table[0][0] + table[0][1];
-        assert!((4800..=5200).contains(&side0), "Seite 0 in {side0} von {n}");
-        for row in table {
-            for cell in row {
-                assert!((2350..=2650).contains(&cell), "2x2-Tafel Seite x Startspieler unbalanciert: {table:?}");
-            }
-        }
-        assert!((4800..=5200).contains(&same_as_tiebreak), "keine eigene Muenze: {same_as_tiebreak}");
-        assert_eq!(opponent_side_for(77), opponent_side_for(77));
-    }
-
-    #[test]
-    fn side_assign_and_labels() {
-        assert_eq!(side_assign(1, None), [1, 1]);
-        assert_eq!(side_assign(1, Some((0, 2))), [2, 1]);
-        assert_eq!(side_assign(1, Some((1, 2))), [1, 2]);
-        assert_eq!(net_label_for(1, 1), "opponent");
-        assert_eq!(net_label_for(0, 1), "primary");
-        for side in 0..2 {
-            for player in 0..2 {
-                assert!(record_keep(player, side, RecordSides::Both));
-                assert_eq!(record_keep(player, side, RecordSides::Opponent), player == side);
-                assert_eq!(record_keep(player, side, RecordSides::Primary), player != side);
-            }
-        }
-    }
-
-    #[test]
-    fn filter_record_sides_keeps_exactly_one_side() {
-        let recs: Vec<Value> = (0..6).map(|i| json!({ "player": i % 2, "i": i })).collect();
-        let opp = filter_record_sides(recs.clone(), 1, RecordSides::Opponent);
-        let prim = filter_record_sides(recs.clone(), 1, RecordSides::Primary);
-        assert_eq!(opp.iter().map(|r| r["i"].as_u64().unwrap()).collect::<Vec<_>>(), vec![1, 3, 5]);
-        assert_eq!(prim.iter().map(|r| r["i"].as_u64().unwrap()).collect::<Vec<_>>(), vec![0, 2, 4]);
-        assert_eq!(filter_record_sides(recs.clone(), 1, RecordSides::Both), recs);
-    }
-
-    #[test]
-    #[should_panic(expected = "Record ohne `player`")]
-    fn filter_record_sides_panics_without_player() {
-        let _ = filter_record_sides(vec![json!({ "x": 1 })], 0, RecordSides::Opponent);
-    }
-
-    #[test]
-    fn opponent_conflicts_are_rejected() {
-        let b = RecordSides::Both;
-        assert_eq!(opponent_conflict(false, b, false, true, true, true, true, true), None, "AUS: Bestand, nichts geprueft");
-        assert!(opponent_conflict(false, RecordSides::Opponent, false, false, false, false, false, false).is_some());
-        assert!(opponent_conflict(false, RecordSides::Primary, false, false, false, false, false, false).is_some());
-        assert!(opponent_conflict(false, b, true, false, false, false, false, false).unwrap().contains("OPPONENT_SIMS"));
-        assert_eq!(opponent_conflict(true, b, false, false, false, false, false, false), None);
-        assert_eq!(opponent_conflict(true, b, true, false, false, false, false, false), None);
-        assert_eq!(opponent_conflict(true, RecordSides::Opponent, false, false, false, false, false, false), None);
-        assert!(opponent_conflict(true, b, false, true, false, false, false, false).unwrap().contains("DOME_DICE"));
-        assert!(opponent_conflict(true, b, false, false, true, false, false, false).is_some());
-        assert!(opponent_conflict(true, b, false, false, false, true, false, false).is_some());
-        assert!(opponent_conflict(true, b, false, false, false, false, true, false).unwrap().contains("EXCURSION"));
-        assert!(opponent_conflict(true, b, false, false, false, false, false, true).unwrap().contains("rtv"));
-    }
-
-    // ── par.7c: Sims der Gegner-Seite ──────────────────────────────────────
-
-    #[test]
-    fn opponent_sims_parser_default_and_side_assignment() {
-        assert_eq!(parse_opponent_sims(""), Ok(None));
-        assert_eq!(parse_opponent_sims(" 200 "), Ok(Some(200)));
-        assert!(parse_opponent_sims("0").is_err());
-        assert!(parse_opponent_sims("-5").is_err());
-        assert!(parse_opponent_sims("2.5").is_err());
-        assert!(parse_opponent_sims("x").is_err());
-        assert_eq!(opponent_sims(), Ok(None), "Test laeuft ohne MOSAIC_OPPONENT_SIMS");
-        assert_eq!(side_sims(100, None), [100, 100], "Bestand");
-        assert_eq!(side_sims(100, Some((0, 200))), [200, 100]);
-        assert_eq!(side_sims(100, Some((1, 200))), [100, 200], "G-Seite behaelt --sims");
-    }
-
-    fn play_with_sims(primary: &Net, base_sims: u32, opponent: &Net, side: usize, opp_sims: u32, seed: u64) -> Vec<Value> {
-        set_label_rng_split_for_test(Some(true));
-        let mut rng = StdRng::seed_from_u64(seed);
-        let ids = sample_valid_scoring_ids(3, &mut rng);
-        let (records, _x, _d) = play_net_self_play_game_with_dice(
-            primary, base_sims, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
-            (seed % 2) as usize, "opp_test", &mut rng, false, true, false, None, None, 0, seed, None,
-            SearchConfig::from_env(), false, None, DOME_DICE_LAST_ROUND_DEFAULT, None,
-            Some(OpponentConfig { net: opponent, side, record_sides: RecordSides::Both, sims: opp_sims }),
-        );
-        set_label_rng_split_for_test(None);
-        records
-    }
-
-    /// (1) Gegner-Sims = `--sims` ist byte-gleich zur Partie ohne eigenen Wert
-    /// (Default). (2) Rollentausch bei gleichen Gewichten: Seite s mit 16 Sims
-    /// (Gegner) und die andere mit 8 (`--sims`) ergibt dieselbe Partie wie
-    /// `--sims` 16 mit dem Gegner auf Seite 1-s bei 8 -- das gilt nur, wenn
-    /// GENAU die Gegner-Seite die eigenen Sims bekommt (Drafting UND
-    /// Startsetzung). (3) Die Sims wirken ueberhaupt (16 statt 8 aendert die Partie).
-    #[test]
-    fn opponent_sims_apply_to_the_opponent_side_only() {
-        let a = champion_net();
-        let b = champion_net();
-        let seed = 41u64;
-        for side in 0..2 {
-            let base = play(&a, Some((&b, side, RecordSides::Both)), seed);
-            assert_eq!(play_with_sims(&a, 8, &b, side, 8, seed), base, "Seite {side}: Default muss byte-gleich sein");
-            let deeper = play_with_sims(&a, 8, &b, side, 16, seed);
-            let swapped = play_with_sims(&b, 16, &a, 1 - side, 8, seed);
-            assert_eq!(strip(&deeper), strip(&swapped), "Seite {side}: Sims sitzen nicht auf der Gegner-Seite");
-            assert_ne!(strip(&deeper), strip(&base), "Seite {side}: 16 Sims auf der Gegner-Seite ohne Wirkung");
-        }
-    }
-
-    // ── mit Netz ───────────────────────────────────────────────────────────
-
-    /// N1: Gegner = zweites Laden DESSELBEN Netzes -> die Partie ist byte-gleich
-    /// zum Bestand bis auf die zwei Stempelfelder (Seite per Hash, Gegner-Label
-    /// aus demselben abgeleiteten Strom). Felder auf jedem Record, `net_label`
-    /// passt zu `player`.
-    #[test]
-    fn same_weights_reproduce_the_baseline() {
-        let net = champion_net();
-        let twin = champion_net();
-        for seed in [11u64, 12] {
-            let base = play(&net, None, seed);
-            assert!(base.iter().all(|r| r.get("opponent_side").is_none() && r.get("net_label").is_none()),
-                "Bestand ohne Felder");
-            for side in 0..2 {
-                let with = play(&net, Some((&twin, side, RecordSides::Both)), seed);
-                assert_eq!(strip(&with), base, "Seed {seed}, Seite {side}: Partie weicht vom Bestand ab");
-                for r in &with {
-                    assert_eq!(r["opponent_side"], json!(side));
-                    assert_eq!(r["net_label"], json!(net_label_for(player_of(r), side)));
-                }
-            }
-        }
-    }
-
-    /// N2: Rollentausch mit zwei VERSCHIEDENEN Netzen. Partie(primaer A, Gegner B
-    /// auf Seite s) und Partie(primaer B, Gegner A auf Seite 1-s) lassen jeden
-    /// Spieler mit demselben Netz spielen; sie muessen bis auf `net_label` gleich
-    /// sein. Nimmt irgendeine Netzstelle (Bauplan 2b) das Primaernetz statt das
-    /// der Seite, laufen die Partien auseinander.
-    #[test]
-    fn role_swap_gives_the_same_game() {
-        let a = test_net();
-        let b = champion_net();
-        for seed in [21u64, 22] {
-            let base_a = play(&a, None, seed);
-            for s in 0..2 {
-                let g1 = play(&a, Some((&b, s, RecordSides::Both)), seed);
-                let g2 = play(&b, Some((&a, 1 - s, RecordSides::Both)), seed);
-                assert_eq!(strip(&g1), strip(&g2), "Seed {seed}, Seite {s}: Rollentausch aendert die Partie");
-                assert_ne!(strip(&g1), base_a, "Seed {seed}: das Gegner-Netz hat nichts bewirkt");
-            }
-        }
-    }
-
-    /// N3: der Seitenfilter liefert genau die Records einer Seite, und beide
-    /// Haelften zusammen sind `both`.
-    #[test]
-    fn record_sides_split_the_both_records() {
-        let a = test_net();
-        let b = champion_net();
-        let seed = 31u64;
-        let side = 1usize;
-        let both = play(&a, Some((&b, side, RecordSides::Both)), seed);
-        let opp = play(&a, Some((&b, side, RecordSides::Opponent)), seed);
-        let prim = play(&a, Some((&b, side, RecordSides::Primary)), seed);
-        assert!(!opp.is_empty() && !prim.is_empty());
-        assert!(opp.iter().all(|r| player_of(r) == side && r["net_label"] == json!("opponent")));
-        assert!(prim.iter().all(|r| player_of(r) != side && r["net_label"] == json!("primary")));
-        let want_opp: Vec<Value> = both.iter().filter(|r| player_of(r) == side).cloned().collect();
-        let want_prim: Vec<Value> = both.iter().filter(|r| player_of(r) != side).cloned().collect();
-        assert_eq!(opp, want_opp);
-        assert_eq!(prim, want_prim);
-    }
-}
-
 #[cfg(test)]
 mod dagger_teacher_tests {
     //! DAgger-Lehrer (`PREREG_entity_search_generations.md` par.6): Abnahme 1
@@ -20792,7 +19255,7 @@ mod dagger_teacher_tests {
         let (records, _x, _d) = play_net_self_play_game_with_teacher(
             student, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["Netz".to_string(), "Netz".to_string()],
             (seed % 2) as usize, "dagger_test", &mut rng, true, false, false, None, None, 0, seed, None,
-            start_search_config(), false, None, DOME_DICE_LAST_ROUND_DEFAULT, None, None, teacher,
+            start_search_config(), false, None, DOME_DICE_LAST_ROUND_DEFAULT, teacher,
         );
         set_label_rng_split_for_test(None);
         assert!(!records.is_empty(), "Partie ohne Records");
@@ -20939,7 +19402,7 @@ mod dagger_teacher_tests {
 
     #[test]
     fn teacher_seed_distinguisher_is_unique() {
-        let others: [(&str, u64); 13] = [
+        let others: [(&str, u64); 12] = [
             ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
             ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
             ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
@@ -20947,7 +19410,6 @@ mod dagger_teacher_tests {
             ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
             ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
             ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-            ("OPPONENT_SIDE_DISTINGUISHER", OPPONENT_SIDE_DISTINGUISHER),
             ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
             ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
             (
@@ -20964,15 +19426,13 @@ mod dagger_teacher_tests {
 
     #[test]
     fn teacher_conflicts_and_width_check() {
-        assert_eq!(teacher_conflict(false, false, false, true, true, true, true, true), None, "AUS: Bestand");
-        assert!(teacher_conflict(false, true, false, false, false, false, false, false).is_some());
-        assert!(teacher_conflict(false, false, true, false, false, false, false, false).is_some());
-        assert_eq!(teacher_conflict(true, true, true, false, false, false, false, false), None);
-        assert!(teacher_conflict(true, false, false, true, false, false, false, false).unwrap().contains("OPPONENT"));
-        assert!(teacher_conflict(true, false, false, false, true, false, false, false).is_some());
-        assert!(teacher_conflict(true, false, false, false, false, true, false, false).is_some());
-        assert!(teacher_conflict(true, false, false, false, false, false, true, false).unwrap().contains("EXCURSION"));
-        assert!(teacher_conflict(true, false, false, false, false, false, false, true).unwrap().contains("PCR"));
+        assert_eq!(teacher_conflict(false, false, false, true, true, true), None, "AUS: Bestand");
+        assert!(teacher_conflict(false, true, false, false, false, false).is_some());
+        assert!(teacher_conflict(false, false, true, false, false, false).is_some());
+        assert_eq!(teacher_conflict(true, true, true, false, false, false), None);
+        assert!(teacher_conflict(true, false, false, true, false, false).unwrap().contains("DOME_DICE"));
+        assert!(teacher_conflict(true, false, false, false, true, false).unwrap().contains("EXCURSION"));
+        assert!(teacher_conflict(true, false, false, false, false, true).unwrap().contains("PCR"));
         assert_eq!(teacher_model_path(), None, "Test laeuft ohne MOSAIC_LABEL_MODEL");
         assert_eq!(teacher_sims(), Ok(None), "Test laeuft ohne MOSAIC_LABEL_SIMS");
         // Breite: der 414er-Champion passt zu sich selbst, nicht zum 406er-Testnetz.
@@ -21130,7 +19590,7 @@ mod dagger_teacher_tests {
             ));
             let sims = crate::net_mcts::round_adjusted_base_sims(&st, t.sims, &t.search_config);
             let (ref_chosen, ref_policy, ..) = crate::net_mcts::with_search_diagnostics_isolated(|| {
-                net_drafting_policy_with_own_gap(
+                net_drafting_policy_with_fallback_flag(
                     t.net, &st, &actions, sims, t.c_puct, &mut rng, t.add_root_noise, t.deterministic,
                     move_number, None, &t.search_config,
                 )
@@ -21635,7 +20095,7 @@ mod s2_tiling_tests {
             let ids = sample_valid_scoring_ids(3, &mut rng);
             let (records, _excursion, _deviated) = play_net_self_play_game(
                 &net, 8, crate::net_mcts::DEFAULT_C_PUCT, ids, ["A".into(), "B".into()], 0, "s2_bitgleich",
-                &mut rng, false, true, false, None, None, 0, 2026_12_07, None, cfg, false, None,
+                &mut rng, false, true, false, None, None, 0, 2026_12_07, None, cfg, false,
             );
             serde_json::to_string(&records).unwrap()
         };
@@ -21660,7 +20120,7 @@ mod s2_tiling_tests {
     /// Grep nach `DISTINGUISHER` in `engine/src`).
     #[test]
     fn tiling_search_distinguisher_is_unique() {
-        let others: [(&str, u64); 15] = [
+        let others: [(&str, u64); 13] = [
             ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
             ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
             ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
@@ -21670,9 +20130,7 @@ mod s2_tiling_tests {
             ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
             ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
             ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-            ("AGGR_SIDE_DISTINGUISHER", AGGR_SIDE_DISTINGUISHER),
             ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
-            ("OPPONENT_SIDE_DISTINGUISHER", OPPONENT_SIDE_DISTINGUISHER),
             ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
             ("ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER", crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER),
             ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),

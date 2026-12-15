@@ -29,6 +29,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SELF_PLAY = REPO / "self_play.py"
+KNOBS = REPO / "selfplay_knobs.py"
+WORKER = REPO / "selfplay_worker.py"
 
 # Flag -> Grund, warum es NICHT als eigener Manifest-Schluessel erscheinen muss.
 EXCEPTIONS = {
@@ -55,21 +57,9 @@ WORKER_ENV = {
     "dome-dice-sims": "MOSAIC_DOME_DICE_SIMS",
     # par.5d (Eroeffnungs-Wuerfel): ebenfalls immer gesetzt.
     "dome-dice-last-round": "MOSAIC_DOME_DICE_LAST_ROUND",
-    # Klasse S (PREREG_asymmetric_selfplay.md par.3/par.3a): Schalter und w immer,
-    # lambda nur mit Wert gesetzt (Rust kennt keinen lambda-Default).
-    "aggr-side": "MOSAIC_AGGR_SIDE",
-    "aggr-side-w": "MOSAIC_AGGR_SIDE_W",
-    "aggr-side-lambda": "MOSAIC_AGGR_SIDE_LAMBDA",
-    # Modus B (par.5c): nur mit Wert gesetzt; der Worker entfernt dann W.
-    "aggr-side-eps": "MOSAIC_AGGR_SIDE_EPS",
     # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1): beide immer gesetzt.
     "tau-tiebreak-side": "MOSAIC_TAU_TIEBREAK_SIDE",
     "tau-tiebreak-q": "MOSAIC_TAU_TIEBREAK_Q",
-    # Exploiter-Gegner (PREREG_asymmetric_selfplay.md par.7): beide immer gesetzt.
-    "opponent-model": "MOSAIC_OPPONENT_MODEL",
-    "record-sides": "MOSAIC_RECORD_SIDES",
-    # par.7c: immer gesetzt (leer = --sims).
-    "opponent-sims": "MOSAIC_OPPONENT_SIMS",
     # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3): beide immer gesetzt.
     "dome-dice-place-eps": "MOSAIC_DOME_DICE_PLACE_EPS",
     "dome-dice-prior-temp": "MOSAIC_DOME_DICE_PRIOR_TEMP",
@@ -122,18 +112,24 @@ class SelfPlayManifestFlags(unittest.TestCase):
             self.assertIn(flag, flags, f"Flag --{flag} fehlt in self_play.py")
             self.assertIn(
                 f'os.environ["{env}"]',
-                self.text,
+                KNOBS.read_text(encoding="utf-8"),
                 f"--{flag} steht im Manifest, setzt aber {env} nicht im Worker -- "
                 "dann behauptet das Manifest eine Wirkung, die nie stattfand",
             )
 
     def test_worker_sets_environment_before_importing_the_engine(self):
         """Rust liest die Knoepfe per OnceLock: nach dem Import ist es zu spaet."""
+        knobs_text = KNOBS.read_text(encoding="utf-8")
+        exported = knobs_text[knobs_text.index("def export_worker_env("):knobs_text.index("def start_banner(")]
+        worker_text = WORKER.read_text(encoding="utf-8")
+        # Die Setzungen stehen in export_worker_env; der Worker ruft sie VOR dem Import auf.
+        export_at = worker_text.index("export_worker_env(knobs)")
+        import_at = worker_text.index("import mosaic_rust as mr")
         for env in WORKER_ENV.values():
-            set_at = self.text.index(f'os.environ["{env}"]')
-            import_at = self.text.index("import mosaic_rust as mr")
+            set_at = exported.index(f'os.environ["{env}"]')
+            self.assertGreaterEqual(set_at, 0)
             self.assertLess(
-                set_at,
+                export_at,
                 import_at,
                 f"{env} wird erst NACH `import mosaic_rust` gesetzt -- OnceLock hat den "
                 "Wert dann schon gelesen und der Knopf bleibt wirkungslos",

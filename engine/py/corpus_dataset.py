@@ -470,28 +470,18 @@ def tiling_cell_policy_distribution(step):
     return probs, sorted(legal)
 
 
-def asymmetric_policy_masked(step, own_q_eps, mask_dice_trigger) -> bool:
-    """Klasse S/W (`PREREG_asymmetric_selfplay.md` par.3/par.3a): nimmt die
+def asymmetric_policy_masked(step, mask_dice_trigger) -> bool:
+    """Klasse W (`PREREG_asymmetric_selfplay.md` par.3/par.3a): nimmt die
     Bauschleife diesem Record das Policy-Ziel weg?
 
-    * S-Maske (`own_q_eps` nicht None, Knopf `MOSAIC_AGGR_OWN_Q_EPS`): Record der
-      Stoerer-Seite (`player == aggr_side`) mit `own_q_gap > own_q_eps`. Der Zug
-      des Stoerers war nach dem EIGENEN Wert nicht fast gleichwertig -- als
-      Policy-Ziel waere er Stoeren um den Preis eigener Staerke. Ein
-      Stoerer-Record OHNE `own_q_gap` (keine echte Suche) bleibt unberuehrt:
-      sein Ziel ist ohnehin eine Eins auf dem einzigen bzw. Vorzugs-Zug.
     * W-Maske (`mask_dice_trigger`, Knopf `MOSAIC_MASK_DICE_TRIGGER`): Ausloeser-
       Record (`dice_trigger: true`) -- der Zug der Suche wurde vom Wuerfel
       ersetzt (F2 behaelt ihn im Bestand).
 
-    Wertziele bleiben in beiden Faellen (Nutzer, Prereg par.2/par.3). Ohne Knoepfe
-    `False` fuer JEDEN Record -- Datensatz byte-identisch.
+    Wertziele bleiben (Nutzer, Prereg par.2/par.3). Ohne Knopf `False` fuer
+    JEDEN Record -- Datensatz byte-identisch. Die S-Maske (Stoerer,
+    `MOSAIC_AGGR_OWN_Q_EPS`) ist zurueckgebaut.
     """
-    if own_q_eps is not None:
-        gap = step.get("own_q_gap")
-        side = step.get("aggr_side")
-        if gap is not None and side is not None and step.get("player") == side and float(gap) > own_q_eps:
-            return True
     if mask_dice_trigger and step.get("dice_trigger") is True:
         return True
     return False
@@ -920,16 +910,14 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _margin_booked_key
     if _margin_booked_key():
         cache_key_material += "+marginbooked_v1"
-    # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Masken der
+    # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a): Policy-Maske der
     # asymmetrischen Records (`asymmetric_policy_masked`). Stehen auch im
-    # BLOCK-Schluessel (`file_cache_key._aggr_own_q_eps_key`,
-    # `file_cache_key._mask_dice_trigger_key`), denn der Block traegt
-    # `policy_weights`. Nur ANHAENGEN, wenn gesetzt -- der Bestand behaelt seinen
-    # Schluessel.
-    from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key
-    _aggr_eps = _aggr_own_q_eps_key()
-    if _aggr_eps is not None:
-        cache_key_material += "+aggrownq_eps" + _aggr_eps + "_v1"
+    # BLOCK-Schluessel (`file_cache_key._mask_dice_trigger_key`), denn der Block
+    # traegt `policy_weights`. Nur ANHAENGEN, wenn gesetzt -- der Bestand behaelt
+    # seinen Schluessel. Die S-Maske (MOSAIC_AGGR_OWN_Q_EPS) ist zurueckgebaut.
+    from file_cache_key import _mask_dice_trigger_key
+    from retired_arms import require_aggr_own_q_eps_unset
+    require_aggr_own_q_eps_unset()
     if _mask_dice_trigger_key():
         cache_key_material += "+maskdicetrigger_v1"
     # S1 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-b Punkt 3): Policy-Ziel
@@ -1239,7 +1227,7 @@ class MosaicDataset(Dataset):
         init_field_slots(self)
         # Schalter EINMAL je Bau gelesen, dieselbe Quelle wie die Cache-Schluessel:
         # E2 (Endmarge), Ast M (Margin-Verteilung), g3 Faktor C (Wurzel-Momente),
-        # Klasse S/W (Policy-Masken der asymmetrischen Records), S1 des Netz-Tilings
+        # Klasse W (Policy-Maske der asymmetrischen Records), S1 des Netz-Tilings
         # (Zell-Ziel auf S0-Platzierungsschritten), par.5d (Wertmaske Wuerfelphase).
         from file_cache_key import _final_margin_key
         final_margin_active = _final_margin_key()
@@ -1247,9 +1235,9 @@ class MosaicDataset(Dataset):
         margin_dist_active = _margin_dist_key()
         from file_cache_key import _root_margin_moments_key
         root_margin_active = _root_margin_moments_key()
-        from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key
-        _aggr_eps_raw = _aggr_own_q_eps_key()
-        aggr_own_q_eps = None if _aggr_eps_raw is None else float(_aggr_eps_raw)
+        from file_cache_key import _mask_dice_trigger_key
+        from retired_arms import require_aggr_own_q_eps_unset
+        require_aggr_own_q_eps_unset()
         mask_dice_trigger = _mask_dice_trigger_key()
         from file_cache_key import _tiling_cell_policy_key
         tiling_cell_policy = _tiling_cell_policy_key()
@@ -1320,7 +1308,7 @@ class MosaicDataset(Dataset):
                 block_mode=cache_path_override is not None, td_lambda=TD_LAMBDA,
                 final_margin_active=final_margin_active, margin_dist_active=margin_dist_active,
                 root_margin_active=root_margin_active, value_weights_active=value_weights_active,
-                aggr_own_q_eps=aggr_own_q_eps, mask_dice_trigger=mask_dice_trigger,
+                mask_dice_trigger=mask_dice_trigger,
                 tiling_cell_policy=tiling_cell_policy)
             self.bitpacked = pack_storage_arrays(arrays, _wk.cache_nopack)
 

@@ -1066,25 +1066,12 @@ fn engine_config_json() -> String {
         "dome_dice_last_round": crate::self_play::dome_dice_enabled()
             .then(crate::self_play::dome_dice_last_round),
         // par.3b: wie die Suchen einer W-Partie die W-Platten modellieren
-        // (Regelname, Muster `aggr_own_q_gap_n_min_rule`); trennt im Manifest
+        // (Regelname); trennt im Manifest
         // Laeufe vor und nach dem Zufallsknoten.
         "dome_dice_tree_rule": crate::net_mcts::DOME_DICE_TREE_RULE,
         // par.3b1: Exponent des Progressive Widening am Zufallsknoten
         // (hoechstens ceil(N^x) Ausgaenge bei N Durchgaengen).
         "dome_dice_outcome_widening_exponent": crate::net_mcts::DICE_OUTCOME_WIDENING_EXPONENT,
-        // Klasse S (PREREG_asymmetric_selfplay.md par.3/par.3a): Stoerer-Knopf,
-        // sein w und lambda (null = ungueltig bzw. lambda ungesetzt; dann lehnt
-        // run_net_self_play bei aggr_side=1 ab) und die N_min-Regel von
-        // own_q_gap (FS3). Env-Knoepfe, keine Spec-Felder; OnceLock-Regel wie oben.
-        "aggr_side": u8::from(crate::self_play::aggr_side_enabled()),
-        "aggr_side_w": crate::self_play::aggr_side_w(),
-        "aggr_side_lambda": crate::self_play::aggr_side_lambda(),
-        // Modus B (PREREG_asymmetric_selfplay.md par.5c): eps der
-        // lexikografischen Wurzelwahl (null = ungesetzt oder ungueltig) und der
-        // Modus ("lexicographic_root" | "leaf_blend" | null = Klasse S aus).
-        "aggr_side_eps": crate::self_play::aggr_side_eps(),
-        "aggr_side_mode": crate::self_play::aggr_side_mode(),
-        "aggr_own_q_gap_n_min_rule": crate::net_mcts::AGGR_OWN_Q_GAP_N_MIN_RULE,
         // Code-Review 2026-09-26 #13: eigener Label-Strom (rtv/Bootstrap) statt
         // Partie-RNG. Aendert Self-Play-Bytes, darum im Manifest; OnceLock-Regel
         // wie oben (Variable setzen, DANN lesen).
@@ -1122,14 +1109,6 @@ fn engine_config_json() -> String {
         // par.5e1 Frage 3: Seitenknopf (eine Seite je Partie mit dem Modus darueber,
         // Record-Feld `tiebreak_side`). Als Zahl wie `excursion_kl_weight`.
         "tau_tiebreak_side": u8::from(crate::self_play::tau_tiebreak_side_enabled()),
-        // PREREG_asymmetric_selfplay.md par.7 (Exploiter-Gegner): Pfad des
-        // zweiten Netzes, wie gesetzt (null = aus), und der Seitenfilter der
-        // Records (null = ungueltiger Wert; run_net_self_play lehnt dann ab).
-        "opponent_model": crate::self_play::opponent_model_path(),
-        "record_sides": crate::self_play::record_sides().ok().map(|s| s.as_str()),
-        // par.7c: Sims der Gegner-Netz-Seite (null = --sims, Bestand; ungueltig ebenfalls
-        // null, run_net_self_play lehnt dann ab).
-        "opponent_sims": crate::self_play::opponent_sims().ok().flatten(),
         // DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell, Spec und
         // Sims des Lehrers, wie gesetzt (null = aus bzw. Default).
         "label_model": crate::self_play::teacher_model_path(),
@@ -3506,10 +3485,6 @@ mod contract_stamp_tests {
             parsed["num_planes_channels"].as_u64(),
             Some(crate::features::NUM_PLANES_CHANNELS as u64)
         );
-        // par.7: Exploiter-Knoepfe im Testprozess aus (Bestand).
-        assert!(parsed["opponent_model"].is_null());
-        assert_eq!(parsed["record_sides"].as_str(), Some("both"));
-        assert!(parsed["opponent_sims"].is_null());
     }
 }
 

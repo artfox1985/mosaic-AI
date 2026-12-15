@@ -33,7 +33,6 @@
    "deviate_prob": 1.0,
    "expect_engine_config": {
     "excursion_kl_weight": 0,
-    "aggr_side": 0,
     "tau_tiebreak_side": 0,
     "tau_tiebreak_q": 2,
     "single_pass_other_val": true,
@@ -55,7 +54,6 @@
    "dome_dice_prior_temp": 2.0,
    "expect_engine_config": {
     "excursion_kl_weight": 0,
-    "aggr_side": 0,
     "tau_tiebreak_side": 0,
     "tau_tiebreak_q": 2,
     "single_pass_other_val": true,
@@ -92,7 +90,6 @@
    "deviate_prob": 1.0,
    "expect_engine_config": {
     "excursion_kl_weight": 0,
-    "aggr_side": 0,
     "tau_tiebreak_side": 0,
     "tau_tiebreak_q": 2,
     "single_pass_other_val": true,
@@ -114,7 +111,6 @@
    "dome_dice_prior_temp": 2.0,
    "expect_engine_config": {
     "excursion_kl_weight": 0,
-    "aggr_side": 0,
     "tau_tiebreak_side": 0,
     "tau_tiebreak_q": 2,
     "single_pass_other_val": true,
@@ -167,7 +163,6 @@
    "deviate_prob": 1.0,
    "expect_engine_config": {
     "excursion_kl_weight": 0,
-    "aggr_side": 0,
     "tau_tiebreak_side": 0,
     "tau_tiebreak_q": 2,
     "single_pass_other_val": true,

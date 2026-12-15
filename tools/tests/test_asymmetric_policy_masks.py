@@ -3,11 +3,10 @@
 
 `evaluations/PREREG_asymmetric_selfplay.md` par.3/par.3a:
 
-* S-Maske: Records der Stoerer-Seite (`player == aggr_side`) mit `own_q_gap > eps`
-  bekommen Policy-Gewicht 0; eps aus `MOSAIC_AGGR_OWN_Q_EPS`, ungesetzt = Maske aus.
+* S-Maske (Stoerer, `MOSAIC_AGGR_OWN_Q_EPS`): zurueckgebaut; die Variable bricht ab.
 * W-Maske (optional): Ausloeser-Records (`dice_trigger: true`) hinter
   `MOSAIC_MASK_DICE_TRIGGER=1`.
-* Beide Knoepfe stehen in BEIDEN Cache-Schluesseln (Block und Fenster), nur als
+* Der W-Knopf steht in BEIDEN Cache-Schluesseln (Block und Fenster), nur als
   Marker, wenn gesetzt -- ohne Knopf bleibt jeder vorhandene Schluessel.
 * Wertziele bleiben: die Maske beruehrt nur `pol_w`.
 """
@@ -62,28 +61,16 @@ class MaskRule(unittest.TestCase):
         import corpus_dataset
         cls.f = staticmethod(corpus_dataset.asymmetric_policy_masked)
 
-    def test_without_knobs_nothing_is_masked(self):
+    def test_without_knob_nothing_is_masked(self):
         for step in ({"player": 1, "aggr_side": 1, "own_q_gap": 0.9},
                      {"player": 0, "dice_trigger": True},
                      {"player": 0}):
-            self.assertFalse(self.f(step, None, False), step)
-
-    def test_aggressor_mask_by_eps(self):
-        s = {"player": 1, "aggr_side": 1, "own_q_gap": 0.05}
-        self.assertTrue(self.f(s, 0.02, False), "gap > eps -> maskiert")
-        self.assertFalse(self.f(s, 0.05, False), "gap == eps kommt durch (<= eps)")
-        self.assertFalse(self.f(s, 0.10, False))
-        self.assertFalse(self.f({"player": 0, "aggr_side": 1, "own_q_gap": 0.9}, 0.0, False),
-                         "die G-Seite wird nie maskiert")
-        self.assertFalse(self.f({"player": 1, "aggr_side": 1}, 0.0, False),
-                         "Stoerer-Record ohne echte Suche (kein own_q_gap) bleibt")
-        self.assertFalse(self.f({"player": 1, "own_q_gap": 0.9}, 0.0, False),
-                         "ohne aggr_side keine S-Partie")
+            self.assertFalse(self.f(step, False), step)
 
     def test_dice_trigger_mask(self):
-        self.assertTrue(self.f({"player": 0, "dice_trigger": True}, None, True))
-        self.assertFalse(self.f({"player": 0}, None, True))
-        self.assertFalse(self.f({"player": 0, "dice_trigger": True}, None, False))
+        self.assertTrue(self.f({"player": 0, "dice_trigger": True}, True))
+        self.assertFalse(self.f({"player": 0}, True))
+        self.assertFalse(self.f({"player": 0, "dice_trigger": True}, False))
 
 
 class CacheKeys(unittest.TestCase):
@@ -107,28 +94,21 @@ class CacheKeys(unittest.TestCase):
         self.assertNotIn("maskdicetrigger", material)
         self.assertEqual((w0, b0), (w1, b1), "leer bzw. '0' ist Bestand")
 
-    def test_eps_changes_both_keys_and_is_canonical(self):
-        with _Env(**{EPS_ENV: None, DICE_ENV: None}):
-            w0, _, b0 = self._keys()
-        with _Env(**{EPS_ENV: "0.02", DICE_ENV: None}):
-            w1, material, b1 = self._keys()
-        with _Env(**{EPS_ENV: "0.020", DICE_ENV: None}):
-            w2, _, b2 = self._keys()
-        with _Env(**{EPS_ENV: "0.05", DICE_ENV: None}):
-            w3, _, b3 = self._keys()
-        self.assertIn("+aggrownq_eps0.02_v1", material)
-        self.assertNotEqual(w0, w1, "Fenster-Schluessel ignoriert MOSAIC_AGGR_OWN_Q_EPS")
-        self.assertNotEqual(b0, b1, "Block-Schluessel ignoriert MOSAIC_AGGR_OWN_Q_EPS")
-        self.assertEqual((w1, b1), (w2, b2), "gleiche Zahl, gleiche Schluessel")
-        self.assertNotEqual(w1, w3, "anderes eps, anderer Fenster-Schluessel")
-        self.assertNotEqual(b1, b3, "anderes eps, anderer Block-Schluessel")
-
-    def test_invalid_eps_is_a_hard_error(self):
-        from file_cache_key import _aggr_own_q_eps_key
-        for bad in ("abc", "nan", "inf"):
-            with _Env(**{EPS_ENV: bad}):
-                with self.assertRaises(ValueError):
-                    _aggr_own_q_eps_key()
+    def test_retired_eps_knob_aborts_every_key_builder(self):
+        """Die S-Maske ist zurueckgebaut: eine gesetzte MOSAIC_AGGR_OWN_Q_EPS bricht beim
+        Block- UND beim Fenster-Schluessel ab (leer bleibt Bestand)."""
+        import corpus_dataset
+        from file_cache_key import per_file_cache_key
+        from retired_arms import require_aggr_own_q_eps_unset
+        for value in ("0.02", "abc"):
+            with _Env(**{EPS_ENV: value, DICE_ENV: None}):
+                with self.assertRaises(SystemExit) as ctx:
+                    require_aggr_own_q_eps_unset()
+                self.assertIn("PREREG_asymmetric_selfplay.md", str(ctx.exception))
+                with self.assertRaises(SystemExit):
+                    per_file_cache_key(self.FILES[0], **self.BLOCK_KW)
+                with self.assertRaises(SystemExit):
+                    corpus_dataset.window_cache_key("data", self.FILES, **self.WINDOW_KW)
 
     def test_dice_trigger_knob_changes_both_keys(self):
         with _Env(**{EPS_ENV: None, DICE_ENV: None}):
@@ -177,17 +157,17 @@ class BuildLoopWiring(unittest.TestCase):
 
     def test_mask_sits_before_polw_append(self):
         text = CORPUS_BUILD.read_text(encoding="utf-8")
-        call = "if asymmetric_policy_masked(step, aggr_own_q_eps, mask_dice_trigger):"
+        call = "if asymmetric_policy_masked(step, mask_dice_trigger):"
         at = text.index(call)
         self.assertLess(text.index('if step.get("fallback_random_action") is True:'), at)
         self.assertLess(at, text.index("polw_l.append(np.float32(pol_w))"))
         init = CORPUS_DATASET.read_text(encoding="utf-8")
-        self.assertIn("from file_cache_key import _aggr_own_q_eps_key, _mask_dice_trigger_key",
+        self.assertIn("from file_cache_key import _mask_dice_trigger_key",
                       init[init.index("def __init__(self, data_dir="):])
 
     def test_block_key_source_has_the_markers(self):
         text = FILE_CACHE_KEY.read_text(encoding="utf-8")
-        self.assertIn('material += "|aggrownq_eps" + _aggr_eps + "_v1"', text)
+        self.assertNotIn("aggrownq", text)
         self.assertIn('material += "|maskdicetrigger_v1"', text)
 
 
@@ -213,7 +193,7 @@ class DicePhaseValueMask(unittest.TestCase):
         import corpus_dataset
         for knob in (False, True):
             self.assertFalse(corpus_dataset.asymmetric_policy_masked(
-                {"player": 0, "dice_phase": True}, None, knob), "dice_phase beruehrt pol_w nicht")
+                {"player": 0, "dice_phase": True}, knob), "dice_phase beruehrt pol_w nicht")
 
     def _keys(self):
         import corpus_dataset

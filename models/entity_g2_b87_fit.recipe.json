@@ -25,7 +25,6 @@
       "games": 300,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -40,7 +39,6 @@
       "games": 300,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false
@@ -58,7 +56,6 @@
       "games": 300,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -73,7 +70,6 @@
       "games": 300,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false

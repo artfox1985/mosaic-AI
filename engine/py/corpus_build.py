@@ -12,7 +12,7 @@ Was hier liegt:
 - `pack_storage_arrays`: Bitpacking von masks/planes (RAM-Optimierung v21).
 
 Alle Eingaben kommen ausdruecklich als Parameter; die Schalter (`*_active`,
-Klasse S/W, Tiling-Zellziel) liest `MosaicDataset.__init__` EINMAL je Bau und
+Klasse W, Tiling-Zellziel) liest `MosaicDataset.__init__` EINMAL je Bau und
 reicht sie durch, dieselbe Quelle wie die Cache-Schluessel. `td_lambda` wird
 aus `corpus_dataset` durchgereicht (Zugriff zur Aufrufzeit, damit ein Patch
 auf `corpus_dataset.TD_LAMBDA` wie bisher wirkt).
@@ -76,7 +76,7 @@ from trajectory_bootstrap import (
 def build_record_arrays(files, *, encoder, value_target_variant, moon_target_source,
                         policy_carrier_set, carrier_prefixes, block_mode, td_lambda,
                         final_margin_active, margin_dist_active, root_margin_active,
-                        value_weights_active, aggr_own_q_eps, mask_dice_trigger,
+                        value_weights_active, mask_dice_trigger,
                         tiling_cell_policy):
     """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, traj_counts)`.
 
@@ -757,11 +757,10 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 # eigenen Namen und damit eigene Schluessel.
                 if step.get("policy_from_revealed_fronts") is True:
                     pol_w = 0.0
-                # Klasse S/W (PREREG_asymmetric_selfplay.md par.3/par.3a):
-                # S-Maske nach `own_q_gap > eps` und optionale
-                # `dice_trigger`-Maske, beide hinter Knoepfen in BEIDEN
-                # Cache-Schluesseln. Ohne Knoepfe wirkungslos.
-                if asymmetric_policy_masked(step, aggr_own_q_eps, mask_dice_trigger):
+                # Klasse W (PREREG_asymmetric_selfplay.md par.3/par.3a):
+                # optionale `dice_trigger`-Maske, hinter dem Knopf in BEIDEN
+                # Cache-Schluesseln. Ohne Knopf wirkungslos.
+                if asymmetric_policy_masked(step, mask_dice_trigger):
                     pol_w = 0.0
                 polw_l.append(np.float32(pol_w))
                 # Schema 19 (RANKING_CACHE_FIELDS): finale Maske erst

@@ -26,7 +26,6 @@
       "games": 1500,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0
       }
     },
@@ -39,7 +38,6 @@
       "games": 1500,
       "expect_engine_config": {
         "tau_tiebreak_side": 0,
-        "aggr_side": 0,
         "dome_dice": 0
       }
     }
