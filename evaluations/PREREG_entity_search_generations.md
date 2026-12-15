@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: g1 gegen die ehrliche Live-Tessa 9:31, Margin -11,7 (par.10.9); K1-K12 gebaut (par.10.24); K6b: kein Seed auf H1, K6 geht in die Erzeugung (par.10.25); g2-Erzeuger g1-b58 mit Buchung, Strafleiste 0 (par.6c). Aeste in eigenen Preregs (Wegweiser par.4a); "eingeholt" = Nichtunterlegenheit, Margin-KI ueber -2 bei 400 Partien (par.7); Fahrplan bis zum Self-Play par.6c, offene Punkte par.9c. -->
-<!-- OFFEN: offene Punkte siehe par.9c -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | Beleg: ZWEI Generationen: g2 schlaegt die Live-Tessa nach par.7 (g2-b28 +2,69 je Partie, z 3,81, 800 Partien), g3 baut aus (g3-b06 +11,83, z 20,0); Promotion und Restpunkte in PREREG_entity_g4_experiment_plan.md (par.11). -->
 # Entity-Netz unter der Gumbel-Suche: Generationen bis Tessa
 
 ## par.1 Auftrag
@@ -1652,4 +1651,36 @@ Groessenordnung je Seite nicht. Die Entscheidung haengt nicht daran.
 **Verdikt nach der K6b-Regel (par.4):** kein Seed endet auf H1 (Seed 1 Deckel, Seed 2 H0); gepoolter Block-z
 -0,71 liegt zwischen -1,96 und 0 und aendert daran nichts; kein Einbruch (95-%-KI der Margin [-2,26; +0,86]
 nicht ganz unter -3). **K6 geht in die Erzeugung** (`stack_chance: 1` in die Erzeugungs-Spec).
+
+## par.11 VERDIKT (2026-12-15, Nutzer: "ja registrier das so")
+
+**Antwort: zwei Generationen.** Kriterium par.7 "Tessa geschlagen": Block-z der gepaarten Margin >= +1,96 bei mindestens
+400 Partien gegen die Live-Tessa (`v35-b16_brierbest` in ihrer Spec). Grundmenge je Zeile: Bloecke zu 5 Paaren, beide
+Seeds gepoolt (80 Bloecke, 800 Partien); Einheit Punkte je Partie, Entity minus Tessa.
+
+| Generation | Netz | Margin | SE | z | Quelle |
+| --- | --- | --- | --- | --- | --- |
+| g1 | g1-b58 (Fortschrittsmarke) | -11,7 | | | par.10.9 (9:31, SPRT-Stopp nach 40 Partien) |
+| g2 | g2-b28 | +2,69 | 0,71 | 3,81 | `PREREG_entity_g3_window.md` Zeile ~700 (Vorwissen) |
+| g2 | g2-b87 (Erzeuger g3) | +2,31 | 0,67 | 3,46 | `tools/chains/entity_g2_b87_tessa_report.md` |
+| g3 | g3-b06 (g4-Paket ohne Kopf-Ast) | +11,83 | 0,59 | 20,0 | `PREREG_entity_g4_experiment_plan.md` par.9a-1 |
+
+Werte aus den genannten Stellen uebernommen (2026-12-15 dort gelesen), hier nicht neu gerechnet. Die Frage dieser Prereg
+ist damit beantwortet; die Linie laeuft in den Generations-Preregs weiter (g3: `PREREG_entity_g3_experiment_plan.md`,
+`PREREG_entity_g3_window.md`; g4: `PREREG_entity_g4_experiment_plan.md`).
+
+**Folge "Promotion" aus par.7 ist nicht vollzogen.** Der Champion-Entscheid (welches Netz in welcher Spec Tessa ablöst)
+liegt beim Nutzer und ist in `PREREG_entity_g4_experiment_plan.md` par.11 als offener Punkt eingetragen, ebenso die
+Promotions-Voraussetzungen aus par.9c.
+
+**Verbleib der Sammelliste par.9c** (Stand nach ihrem Text, NICHT am Code nachgeprueft):
+
+- Nr. 2 (S0 in `py.rs`/GUI und Referee) und Nr. 11 (Rust-Tests, die vom Champion ownership/opp_points verlangen):
+  Promotions-Voraussetzungen, verschoben nach g4 par.11.
+- Nr. 10 (Kennzahlen der g1-Marke) und Nr. 14 (Ein-Seed-Arenen): ueberholt; die Marken ab g2 laufen mit zwei Seeds und
+  den sechs Kennzahlen.
+- Nr. 5 (zweite Validierung auf v34-Dateien), Nr. 7 (Differenz 1.120 B- gegen Rotations-Records im b09-Teil),
+  Nr. 8 (Replay neuer GUI-Logzeilen, 414er-Checkpoint), Nr. 9 (ORT-CUDA-Pfad nach K7), Nr. 13 (Doc-Kommentar
+  `USE_GUMBEL_SEARCH`): bei Gelegenheit; keiner blockiert eine laufende Messung.
+- Nr. 1, 3, 4, 6, 12: erledigt bzw. entschieden (siehe Tabelle).
 

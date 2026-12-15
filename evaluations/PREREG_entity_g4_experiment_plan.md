@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b) -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -547,4 +547,15 @@ Vertikale 8,36 / 8,73, Mehrfarbige 5,90 / 5,61, Diagonale 0,56 / 0,37, uebrige j
 65,71; Margin +1,40. Je Runde (`net`, B minus A, Mittel der Seeds): R1 +0,47, R2 +0,05, R3 -0,02, R4 +1,07, R5 -0,52,
 Endwertung +0,35. Chips: ausgegeben 7,90 / 8,13, Komplettierungen 2,58 / 2,65 (gleiches Zeitprofil, R5 3,67 / 3,73).
 Lesung (Herleitung, nicht zerlegt): der Vorsprung sitzt in R4 und R1 und bei den Spezialfeldern, nicht bei Spalten.
+
+## par.11 Aus PREREG_entity_search_generations.md uebernommen (2026-12-15)
+
+Jene Prereg ist ENTSCHIEDEN (par.11 dort: Tessa nach zwei Generationen geschlagen). Ihre Folge "Promotion nach
+`/mosaic-champion-promotion`" ist nicht vollzogen und wandert hierher:
+
+1. **Champion-Entscheid (Nutzer):** welches Netz in welcher Spec Tessa abloest. Kandidaten nach Beleg: g3-b06 (+11,83
+   gegen Tessa, par.9a-1) und g3-b18 (Kopf-Ast, +1,40 gegen g3-b06, par.9a-3, gegen Tessa nicht direkt gemessen).
+   Promotion nur ueber `/mosaic-champion-promotion` (kanonische Liste `docs/promotion_checklist.md`).
+2. **Voraussetzungen vor einer Promotion** (search_generations par.9c, dort nicht am Code nachgeprueft): S0 in `py.rs`
+   (GUI) und Referee verdrahten (Nr. 2); Rust-Tests, die vom Champion ownership/opp_points verlangen (Nr. 11).
 
