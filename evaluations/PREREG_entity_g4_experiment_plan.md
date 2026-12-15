@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast Kopf-Ast g3-b18 gegen g3-b06 offen. -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Kopf-Ast g3-b16 bis b18 und Kontrast-Arena (par.9a) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -520,3 +520,31 @@ nur `value_val_loss` des parametrischen Kopfs, Viertel-Staende gegen die vorige 
 laesst seit `61ce9566` genau diesen Fall durch. Brier und `policy_val_loss` der Epochenstaende stimmen exakt mit dem
 Manifest ueberein (Artefakt, `policy_val_loss_check`).
 Stufe 1 Laufzeiten (Ketten-Status, GEBREMST durch parallele Arenen): g3-b16s1 13.150 s, g3-b16s2 9.085 s.
+
+### par.9a-3 ERGEBNIS: Kontrast Kopf-Ast g3-b18 gegen g3-b06 (2026-12-15)
+
+Artefakte `evaluations/artifacts/g3_b18_t81_p2_g3-b18s1_vs_g3-b06s1_s20261399_fixed200.json` und
+`g3_b18_t82_p2_g3-b18s2_vs_g3-b06s2_s20261403_fixed200.json` (je 200 Paare @400, Block 5, nativ, S0, g3-Arenaform zwei
+Paesse roh), dazu je `_rounds`, `_columns`, `_plate_points`, `_chips`. Einheit Margin: Punkte je Partie, B (g3-b18) minus
+A (g3-b06), je Paar (b-a)/2, Bloecke zu 5 Paaren, z auf den Blockmitteln.
+
+| Seed | Siege A:B | Punkte A / B | Margin | SE | z | Wanduhr |
+| --- | --- | --- | --- | --- | --- | --- |
+| s1 (t81) | 187:213 | 64,69 / 65,64 | +0,95 | 0,95 | 1,00 | 4.346 s GEBREMST |
+| s2 (t82) | 173:227 | 63,93 / 65,78 | +1,85 | 0,79 | 2,34 | 4.328 s GEBREMST |
+| gepoolt (80 Bloecke) | 360:440 | 64,31 / 65,71 | **+1,40** | 0,62 | **2,27** | |
+
+GEBREMST: parallel lief das g3-b19-Training auf der GPU (10,8 s je Partie, beide Seiten zusammen; je Seite nicht erfasst).
+
+**Verdikt nach par.9 Nr. 2: GEWINN (z >= 2 gepoolt), der Kopf-Ast kommt in g4.** Was der Kontrast misst: g3-b18 und
+g3-b06 teilen Daten, Fenster, Chip-Gedaechtnis und Warmstart; verschieden sind (i) der parametrische Wert-Hauptkopf
+(`value_head_param` logistic) und (ii) der Rumpfstand unter den Rundenbloecken (Epoche 4 statt Epoche 2, Wahl nach
+kleinster `policy_val_loss`). Die Lehrerstufe entfiel (par.9a-2). Die Arena trennt (i) und (ii) nicht.
+
+Sechs Kennzahlen (gepoolt, je Brett, A / B): volle Spalten 1,10 / 1,09; Spalten >= 4 2,37 / 2,37; volle Zeilen 0,21 /
+0,22, Zeilenfuellung 18,61 / 18,60; Strafleiste 8,69 / 8,46; Plattenpunkte 10,49 / 10,84 (Spezialfelder -9,16 / -8,19,
+Vertikale 8,36 / 8,73, Mehrfarbige 5,90 / 5,61, Diagonale 0,56 / 0,37, uebrige je unter 0,1 Unterschied); Punkte 64,31 /
+65,71; Margin +1,40. Je Runde (`net`, B minus A, Mittel der Seeds): R1 +0,47, R2 +0,05, R3 -0,02, R4 +1,07, R5 -0,52,
+Endwertung +0,35. Chips: ausgegeben 7,90 / 8,13, Komplettierungen 2,58 / 2,65 (gleiches Zeitprofil, R5 3,67 / 3,73).
+Lesung (Herleitung, nicht zerlegt): der Vorsprung sitzt in R4 und R1 und bei den Spezialfeldern, nicht bei Spalten.
+
