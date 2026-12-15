@@ -37,6 +37,28 @@ from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noq
                                  mosaic_env_snapshot)
 
 SELF_PLAY = REPO / "self_play.py"
+KNOBS = REPO / "selfplay_knobs.py"
+WORKER = REPO / "selfplay_worker.py"
+
+
+def export_env_source() -> str:
+    """Quelltext von `export_worker_env` (die Worker-Setzungen der MOSAIC_*-Variablen)."""
+    text = KNOBS.read_text(encoding="utf-8")
+    return text[text.index("def export_worker_env("):text.index("def start_banner(")]
+
+
+def guard_runs_before_any_run(case, guard: str) -> None:
+    """`guard` steht in `resolve_knobs` (selfplay_knobs.py), und `generate_data` ruft
+    `resolve_knobs` VOR Probe, Manifest und erstem Chunk auf."""
+    knobs_text = KNOBS.read_text(encoding="utf-8")
+    resolve = knobs_text[knobs_text.index("def resolve_knobs("):knobs_text.index("def export_worker_env(")]
+    case.assertIn(guard, resolve, guard)
+    text = SELF_PLAY.read_text(encoding="utf-8")
+    body = text[text.index("def generate_data("):]
+    at = body.index("resolve_knobs(mode, model, knobs)")
+    for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
+                  "make_chunk(n, chunk_idx"):
+        case.assertLess(at, body.index(later), f"{guard} vor {later}")
 V34 = REPO / "models" / "v34.recipe.json"
 V33_GENERATE = REPO / "tools" / "night_v33_generate.sh"
 V33_B03_B04 = REPO / "tools" / "night_v33_b03_b04.sh"
@@ -179,8 +201,7 @@ class RecipeRejects(unittest.TestCase):
     def test_every_worker_variable_is_reserved(self):
         """Jede Variable, die der Worker aus einem Flag setzt, muss reserviert sein --
         sonst koennte ein Rezept sie per env setzen und der Worker ueberschriebe sie still."""
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        worker = text[text.index("def _worker_run_chunk("):text.index("def _recover_partial_progress(")]
+        worker = export_env_source()
         set_in_worker = set(re.findall(r'os\.environ\["(MOSAIC_[A-Z0-9_]+)"\]\s*=', worker))
         self.assertGreaterEqual(len(set_in_worker), 10, "Worker-Setzungen nicht gefunden -- Regex pruefen")
         reserved = set(module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV"))
@@ -244,12 +265,7 @@ class DomeDiceClass(unittest.TestCase):
 
     def test_excursion_combination_is_rejected_before_any_run(self):
         """F8: Ausflug + Wuerfel bricht in generate_data ab, VOR Probe, Manifest und Chunk."""
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        body = text[text.index("def generate_data("):]
-        guard = body.index("if dome_dice and excursion_prob > 0:")
-        for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
-                      "make_chunk(n, chunk_idx"):
-            self.assertLess(guard, body.index(later), later)
+        guard_runs_before_any_run(self, "if dome_dice and excursion_prob > 0:")
 
 
 class AsymmetricClassesGuard(unittest.TestCase):
@@ -400,15 +416,10 @@ class TiebreakSideClasses(unittest.TestCase):
         self.assertEqual(reserved.get("MOSAIC_TAU_TIEBREAK_Q"), "tau_tiebreak_q")
 
     def test_guards_run_before_any_run(self):
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        body = text[text.index("def generate_data("):]
         for guard in ("if tau_tiebreak_q not in (0, 1, 2):",
                       "if dome_dice:",
                       '("MOSAIC_TAU_TIEBREAK_SIDE", "1" if tau_tiebreak_side else "0")'):
-            at = body.index(guard)
-            for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
-                          "make_chunk(n, chunk_idx"):
-                self.assertLess(at, body.index(later), f"{guard} vor {later}")
+            guard_runs_before_any_run(self, guard)
 
 
 class RetiredArmsGuard(unittest.TestCase):
@@ -437,8 +448,7 @@ class RetiredArmsGuard(unittest.TestCase):
         self.assertIn("record_sides", str(ctx.exception))
 
     def test_worker_no_longer_sets_the_variables(self):
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        worker = text[text.index("def _worker_run_chunk("):text.index("def _recover_partial_progress(")]
+        worker = export_env_source() + WORKER.read_text(encoding="utf-8")
         for name in self.REMOVED_ENV:
             self.assertNotIn(name, worker, name)
         self.assertEqual(sorted(set(self.REMOVED_ENV) & set(module_literal(SELF_PLAY, "RECIPE_RESERVED_ENV"))), [])
@@ -459,12 +469,7 @@ class RetiredArmsGuard(unittest.TestCase):
             self.assertIn("zurueckgebaut", message)
 
     def test_guard_runs_before_any_run(self):
-        text = SELF_PLAY.read_text(encoding="utf-8")
-        body = text[text.index("def generate_data("):]
-        at = body.index("retired_arm_env_error(os.environ)")
-        for later in ("_probe_worker_engine_config(mode", "_write_run_manifest(version_name",
-                      "make_chunk(n, chunk_idx"):
-            self.assertLess(at, body.index(later), later)
+        guard_runs_before_any_run(self, "retired_arm_env_error(os.environ)")
 
 
 class WithoutRecipeUnchanged(unittest.TestCase):
@@ -489,7 +494,7 @@ class WithoutRecipeUnchanged(unittest.TestCase):
         self.assertIs(via["excursion_kl_weight"], False)
 
     def test_new_knobs_only_touch_the_environment_when_given(self):
-        text = SELF_PLAY.read_text(encoding="utf-8")
+        text = KNOBS.read_text(encoding="utf-8")
         self.assertIn('if tie_mirror_p is not None:\n        os.environ["MOSAIC_TIE_MIRROR_P"]', text)
         self.assertIn('if label_rng_split:\n        os.environ["MOSAIC_LABEL_RNG_SPLIT"] = "1"', text)
         self.assertIn('if excursion_reshuffle:\n        os.environ["MOSAIC_EXCURSION_RESHUFFLE"] = "1"',
@@ -556,11 +561,13 @@ class Ordering(unittest.TestCase):
         self.assertLess(guard, body.index("make_chunk(n, chunk_idx"))
 
     def test_new_knobs_reach_the_worker_before_the_engine_import(self):
-        worker = self.text[self.text.index("def _worker_run_chunk("):]
-        import_at = worker.index("import mosaic_rust as mr")
+        text = WORKER.read_text(encoding="utf-8")
+        worker = text[text.index("def _worker_run_chunk("):]
+        self.assertLess(worker.index("export_worker_env(knobs)"), worker.index("import mosaic_rust as mr"))
+        exported = export_env_source()
         for env in ("MOSAIC_TIE_MIRROR_P", "MOSAIC_LABEL_RNG_SPLIT", "MOSAIC_EXCURSION_RESHUFFLE",
                     "MOSAIC_EXCURSION_KL_WEIGHT"):
-            self.assertLess(worker.index(f'os.environ["{env}"]'), import_at)
+            self.assertIn(f'os.environ["{env}"]', exported)
 
 
 if __name__ == "__main__":

@@ -24,8 +24,6 @@ import json
 import time
 import pickle
 import argparse
-import multiprocessing as mp
-import queue as _queue_mod
 from datetime import datetime
 
 # Windows-Konsolen (cp1252) können die Emoji-Ausgaben sonst nicht kodieren.
@@ -48,8 +46,8 @@ from tools.recipe_config import (RecipeError, apply_recipe_env_from_argv,  # noq
                                  apply_to_parser, check_engine_config,
                                  expected_engine_config, manifest_block)
 
-# Variablen, die dieses Werkzeug SELBST aus einem Flag setzt (Worker
-# `_worker_run_chunk`). Stuende eine davon im `env` eines Rezepts, gaebe es zwei
+# Variablen, die dieses Werkzeug SELBST aus einem Flag setzt (Worker,
+# `selfplay_knobs.export_worker_env`). Stuende eine davon im `env` eines Rezepts, gaebe es zwei
 # Quellen fuer denselben Knopf, und der Worker ueberschriebe die des Rezepts
 # still. Das Rezept setzt darum das FLAG (Schluessel = argparse-dest, hier der
 # Wert), nie die Variable; `apply_env` bricht mit diesem Hinweis ab.
@@ -97,8 +95,9 @@ if __name__ == "__main__":
 
 from config import DATA_DIR, MODELS_DIR, BASE_DIR
 from selfplay_manifest import _write_run_manifest, _append_laufzeit
-from retired_arms import retired_arm_env_error
 from corpus_io import dump_records, load_records
+from selfplay_knobs import (SelfPlayKnobs, _resolve_model_path,  # noqa: F401 (Re-Export)
+                            resolve_cli_knobs, resolve_knobs, start_banner)
 
 # GPU-Inferenzpfad (PREREG_gpu_inference_path.md §19, Nutzer-Auftrag 2026-08-13):
 # das mit `--features ort_cuda_probe` gebaute Wheel bringt den ORT-CUDA-
@@ -125,555 +124,13 @@ except ImportError as e:  # pragma: no cover
         f"(Import-Fehler: {e})"
     )
 
-# ── Hänger-Schutz auf Prozessebene ───────────────────────────────────────────
-# Fund (round_transition_deep.rs-Debugging, siehe dortige Kommentare zu
-# Gamma-Pruning): die internen Rust-Timeouts (heuristic_game_timeout_secs /
-# EXTRA_GAME_TIMEOUT_SECS) greifen unter realer Last nicht immer zuverlässig
-# -- eine isolierte Wiederholung des exakten Seeds einer 40+ Minuten
-# gehängten Partie lief sauber in 77s durch. Ursache: Gamma-Prunings
-# Sample-Zahl hängt von Wall-Clock-Deadlines ab, wodurch derselbe Seed unter
-# unterschiedlicher Systemlast unterschiedlich viel RNG verbraucht --
-# "Seed -> deterministische Partie" gilt nicht mehr uneingeschränkt. Da das
-# nicht auf eine einzelne behebbare Zeile zurückgeführt werden konnte, hier
-# stattdessen ein externes Sicherheitsnetz: jeder Chunk läuft in einem
-# eigenen Subprozess mit Wall-Clock-Timeout; hängt er, wird er hart beendet
-# und (mit neuem Seed, da chunk_idx den Seed mitbestimmt) automatisch neu
-# versucht, statt den ganzen Lauf zu blockieren.
-GAME_HANG_SAFETY_FACTOR = 5  # externe Grenze = Vielfaches des internen Timeouts
-MIN_CHUNK_TIMEOUT_SECS = 120
-# Harte AUSSEN-Obergrenze (2026-07-21, netcq-Batch), NICHT mehr der primäre
-# Kill-Trigger seit Task #71 (siehe HEARTBEAT_TIMEOUT_SECS unten) -- reiner
-# Not-Deckel gegen den Fall, dass der Herzschlag selbst aus irgendeinem Grund
-# dauerhaft weiterläuft, ohne dass der Chunk je fertig wird. Die Hänger sind
-# INTRINSISCH (seltener Spielzustand -> 1 Rust-Thread spinnt auf 100%, alle
-# anderen rayon-Worker idle; auch SOLO ohne Parallellast beobachtet, py-spy-
-# Dump: Python-Hauptthread parkt in rayons WaitOnAddress).
-MAX_CHUNK_TIMEOUT_SECS = 450
-# Task #71: primärer Kill-Trigger -- der Supervisor beendet einen Chunk NICHT
-# mehr, sobald er insgesamt "zu lange" braucht (das verwechselt "langsam
-# unter Last" mit "tot"), sondern nur noch, wenn der Fortschritts-Herzschlag
-# (Rust schreibt ihn per Zug, siehe self_play.rs::start_heartbeat_reporter)
-# für HEARTBEAT_TIMEOUT_SECS ausbleibt. WICHTIG: der Zug-Zähler tickt NICHT
-# während eines laufenden Rundenübergangs-Samplings (das passiert innerhalb
-# EINES Zugs, bevor der nächste Zähler-Tick kommt) -- der theoretische
-# Worst-Case-Abstand zweier Ticks (falls ALLE Not-Deckel gleichzeitig voll
-# ausgeschöpft würden, was die Kalibrierung nie beobachtet hat) liegt bei
-# Runde 2/3 bei bis zu ~130s (75s Rundenübergang + 55s Bootstrap-Fortsetzung,
-# siehe round_transition_deep.rs-Konstanten). 180s Toleranz lässt dafür
-# komfortabel Luft, bleibt aber weit unter dem alten starren 450s-Deckel.
-HEARTBEAT_TIMEOUT_SECS = 180
-HEARTBEAT_POLL_INTERVAL_SECS = 5
-MAX_CONSECUTIVE_CHUNK_FAILURES = 3
 
-
-# ── Windows Keep-Awake (verhindert System-Standby während eines Laufs) ──────
-# Fund (2026-07-22): der Nacht-Batch (--mode network, 2000 Spiele) brach nach
-# 300/2000 Spielen mitten im Fortschritt ab -- Log endet fehlerlos (kein
-# Chunk-Hänger, kein Traceback), Harness meldet den Prozess um ~00:30 Uhr als
-# "killed". Ursache: Windows-Standby, nicht der Chunk-Supervisor. Diese
-# Prozess-lokale API haelt das System wach, SOLANGE dieser Python-Prozess
-# lebt (ES_SYSTEM_REQUIRED) -- bewusst OHNE ES_DISPLAY_REQUIRED, der Monitor
-# darf ausgehen. Kein Eingriff in Systemeinstellungen/Registry, wirkt nur für
-# diesen Prozess und wird beim Lauf-Ende (auch bei Fehlern, via `finally`)
-# wieder auf ES_CONTINUOUS zurückgesetzt.
-_ES_CONTINUOUS = 0x80000000
-_ES_SYSTEM_REQUIRED = 0x00000001
-
-
-def _keep_system_awake() -> None:
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        ctypes.windll.kernel32.SetThreadExecutionState(_ES_CONTINUOUS | _ES_SYSTEM_REQUIRED)
-    except Exception:
-        pass  # Best-effort -- ein fehlender Keep-Awake darf den Lauf nicht verhindern.
-
-
-def _allow_system_sleep() -> None:
-    if sys.platform != "win32":
-        return
-    try:
-        import ctypes
-        ctypes.windll.kernel32.SetThreadExecutionState(_ES_CONTINUOUS)
-    except Exception:
-        pass
-
-
-def _internal_game_timeout_secs(sims: int, has_model: bool) -> int:
-    """Spiegelt self_play.rs::heuristic_game_timeout_secs/EXTRA_GAME_TIMEOUT_SECS,
-    um die externe Supervisor-Grenze proportional dazu zu skalieren.
-    Task #71: EXTRA_GAME_TIMEOUT_SECS neu kalibriert (12+75+75+45=207 statt
-    5+30+30+30=95, siehe round_transition_deep.rs -- die alten Zeitbudgets
-    waren als primärer Cutoff zu knapp bemessen, jetzt nur noch Not-Deckel)."""
-    base = max(30, (sims * 3) // 10)
-    if has_model:
-        base += 12 + 75 + 75 + 45  # EXTRA_GAME_TIMEOUT_SECS (Runde 4..1)
-    return base
-
-
-def _chunk_timeout_secs(n_games: int, threads: int, sims: int, has_model: bool) -> int:
-    workers = threads if threads and threads > 0 else (os.cpu_count() or 1)
-    waves = -(-n_games // max(1, workers))  # ceil
-    per_game = _internal_game_timeout_secs(sims, has_model)
-    return min(MAX_CHUNK_TIMEOUT_SECS,
-               max(MIN_CHUNK_TIMEOUT_SECS, waves * per_game * GAME_HANG_SAFETY_FACTOR))
-
-
-def _worker_run_chunk(mode, model, n, simulations, c_puct, seed, threads, prefix,
-                      add_root_noise, deterministic, record_rtv, pcr_full_prob,
-                      pcr_cheap_sims, tau_argmax_from_move, queue, progress_path,
-                      heartbeat_path, seed_positions=None, seed_positions_offset=0,
-                      heuristik_variante="hv1",  # konvention-ok: Feldname der pyo3-Signatur des eingefrorenen Wheels
-                      spec=None, deviate_prob=0.0,
-                      deviate_candidates=6, action_temp=0,
-                      excursion_prob=0.0, excursion_profile=None,
-                      start_slot_random_p=0.0, return_order_random_p=0.0,
-                      tie_mirror_p=None, label_rng_split=False,
-                      excursion_reshuffle=False, excursion_kl_weight=False,
-                      dome_dice=False, dome_dice_sims=600, dome_dice_last_round=4,
-                      tau_tiebreak_side=False, tau_tiebreak_q=0,
-                      dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
-                      label_model=None, label_spec=None, label_sims=None,
-                      leaf_sample_k=0,
-                      engine_config_only=False):
-    """Läuft im Subprozess (siehe Modul-Kommentar oben) -- reine Rust-Aufruf-
-    Weiterleitung, damit sie per multiprocessing.Process spawnbar ist.
-    `progress_path`/`heartbeat_path` (Task #71): an die Rust-Seite
-    durchgereicht -- Einzelspiel-Flush (JSONL) + periodischer Herzschlag,
-    siehe self_play.rs::run_net_self_play & Geschwister. `record_rtv`
-    (Task #85): steuert das teure round_transition_value-Sampling, siehe
-    --rtv-Flag-Hilfetext. Bei mode == "mcts" ohne Modell irrelevant (rtv
-    wurde dort noch nie berechnet).
-    `tau_argmax_from_move` (PREREG_search_path_remeasurements.md, Messung 3):
-    KEIN pyo3-Parameter -- Rust liest `MOSAIC_TAU_ARGMAX_FROM_MOVE` selbst
-    per OnceLock-Env-Var (net_mcts::tau_argmax_from_move), gleiches Muster
-    wie MOSAIC_GUMBEL_TOP_M/MOSAIC_FLOOR_SHAPING_W. Deshalb hier VOR dem
-    `import mosaic_rust`, in DIESEM Subprozess gesetzt (jeder Chunk läuft in
-    einem frischen `mp.Process`, der Prozess-weite OnceLock-Cache der
-    Rust-Seite wird also pro Chunk neu initialisiert -- kein Stale-Value-
-    Risiko über Chunks hinweg). `0` (Default) setzt den Wert explizit auf
-    "0" -- Rust behandelt das identisch zu "ungesetzt" (AUS), siehe
-    `tau_argmax_from_move`s `n>=1.0`-Prüfung.
-    `spec` (PREREG_agent_encapsulation.md par.3/par.4 Punkt 4; von
-    PREREG_implicit_minimax_backup.md par.3a fuer den Self-Play-Arm
-    ausdruecklich verlangt): Pfad einer Such-Spec-Datei
-    `models/<name>.spec.json`, EIN Spec fuer beide Seiten (beide Seiten SIND
-    dasselbe Netz). `None` (Default) reicht `None` an pyo3 durch und damit
-    `SearchConfig::from_env()` -- byte-identisches Bestandsverhalten. Nur im
-    network-Modus wirksam (die anderen beiden Einstiege nehmen kein Spec).
-    `deviate_*` (Weg C, PREREG_start_position_seeding.md par.9c): wie
-    `tau_argmax_from_move` KEIN pyo3-Parameter -- Rust liest
-    MOSAIC_DEVIATE_PROB / _CANDIDATES selbst per OnceLock
-    (self_play.rs::deviate_prob und Geschwister), deshalb hier VOR dem
-    `import mosaic_rust` in DIESEM Subprozess gesetzt (frischer mp.Process je
-    Chunk -> kein Stale-Value-Risiko). `0.0` (Default) ist fuer Rust identisch
-    zu "ungesetzt" (AUS, keine zusaetzliche Zufallszahl). WO abgewichen wird,
-    ist seit 2026-09-07 kein Knopf mehr (par.9h): Runde und Index innerhalb
-    der Runde kommen aus der gemessenen Verteilung, fest in self_play.rs
-    (DEVIATE_ROUND_MASS / DEVIATE_DECAY).
-    `action_temp` (PREREG_v25_window.md par.14, Arme S2/S5): wie die beiden
-    oben KEIN pyo3-Parameter -- Rust liest MOSAIC_ACTION_TEMP selbst per
-    OnceLock (net_mcts::action_temp_mode), deshalb hier VOR dem
-    `import mosaic_rust` in DIESEM Subprozess gesetzt. `0` (Default) ist fuer
-    Rust identisch zu "ungesetzt" (AUS, rohe Besuchszahlen, bitidentisch).
-    `excursion_*` (Weg B, PREREG_start_position_seeding.md par.9f): wie
-    `deviate_*` KEIN pyo3-Parameter -- Rust liest MOSAIC_EXCURSION_PROB /
-    _PROFILE selbst per OnceLock (self_play.rs::excursion_prob
-    und Geschwister), deshalb hier VOR dem `import mosaic_rust` gesetzt. Wie
-    weit der Ausflug sampelt, ist seit 2026-09-07 kein Knopf mehr: er weicht
-    an seinem ERSTEN Halbzug genau einmal ab und spielt danach argmax bis zum
-    echten Partieende (unverzerrtes Wertziel, par.9a/par.17).
-    `excursion_prob=0.0` (Default) ist fuer Rust identisch zu "ungesetzt"
-    (AUS, kein Ausflug, keine zusaetzliche Zufallszahl, kein Zustands-Klon).
-    `excursion_profile=None` (Default) laesst MOSAIC_EXCURSION_PROFILE
-    UNGESETZT -- Rust faellt dann auf sein eigenes Default-Profil zurueck
-    (ENVELOPE_PROFILE_DEFAULT), die Python-Seite muss die fuenf Zahlen also
-    nicht kennen.
-    `start_slot_random_p` (PREREG_start_dome_choice.md par.9b,
-    PREREG_v29_window.md par.6b): wie die Knoepfe oben KEIN pyo3-Parameter --
-    Rust liest MOSAIC_START_SLOT_RANDOM_P selbst per OnceLock
-    (self_play.rs::start_slot_random_p), deshalb hier VOR dem
-    `import mosaic_rust` in DIESEM Subprozess gesetzt. `0.0` (Default) ist
-    fuer Rust identisch zu "ungesetzt" (AUS, keine zusaetzliche Zufallszahl,
-    kein zusaetzliches Record-Feld). Wirkt in BEIDEN Modi -- die Streuung
-    braucht kein Netz, sie ersetzt nur den Slot der Handregel.
-    `tie_mirror_p` / `label_rng_split` / `excursion_reshuffle` (STATUS
-    Fahrplan 3e; `PREREG_tie_mirror.md`, Code-Review 2026-09-26 #13/#14):
-    dieselbe Bauform (OnceLock in Rust, Variable VOR `import mosaic_rust`),
-    aber ANDERS als die Knoepfe oben nur gesetzt, wenn das Flag gegeben ist
-    (`None`/`False` = Variable unberuehrt). Grund: vor diesen Flags wurden die
-    drei Knoepfe nur ueber die Umgebung gesetzt; ein Aufruf ohne Flag muss sich
-    darum genau wie bisher verhalten und eine geerbte Variable durchlassen.
-    Die Doppelquelle (Flag UND abweichende geerbte Variable) faengt
-    `generate_data` vor dem Start ab.
-    `dome_dice` / `dome_dice_sims` (Klasse W, PREREG_asymmetric_selfplay.md
-    par.2/par.3a): Wuerfel-Kuppelplatten auf einer Seite je Partie. Bauform wie
-    `return_order_random_p` (OnceLock in Rust, Variable IMMER vor dem Import
-    gesetzt, `0` = aus); eine abweichende geerbte Variable faengt
-    `generate_data` vorher als Doppelquelle ab.
-    Stoerer (Klasse S) und Exploiter-Gegner sind zurueckgebaut
-    (PREREG_asymmetric_selfplay.md): der Worker setzt ihre Variablen nicht mehr,
-    Rust liest bei ungesetzten Variablen den Default (aus); eine geerbte
-    Variable ausser dem alten Default faengt `retired_arm_env_error` in
-    `generate_data` ab.
-    `tau_tiebreak_side` / `tau_tiebreak_q` (PREREG_asymmetric_selfplay.md
-    par.5e1 Frage 3): Stichentscheid der tau-Zugwahl, mit Seitenknopf nur auf
-    einer Seite je Partie. Beide Variablen IMMER gesetzt (Rust liest den
-    Seitenknopf per OnceLock, den Modus ueber `SearchConfig::from_env` bzw. als
-    Env-Default eines fehlenden Spec-Felds).
-    `label_model` / `label_spec` / `label_sims` (DAgger-Lehrer,
-    PREREG_entity_search_generations.md par.6): Lehrer-Netz, -Spec und -Sims;
-    die drei Variablen IMMER gesetzt (leer = aus bzw. Default), Rust liest sie
-    per OnceLock.
-    `leaf_sample_k` (Blatt-Stichprobe der Suche,
-    PREREG_entity_value_metric_validation.md par.7f): k Suchblaetter je Partie,
-    `MOSAIC_LEAF_SAMPLE_K` IMMER gesetzt (0 = aus, bitgleich zum Bestand), Rust
-    liest per OnceLock. Die Blatt-Records kommen als EIN Diagnoseobjekt
-    (`leaf_sample_records`) im Rueckgabe-Array und gehen in eine eigene Datei
-    `data/leafsample/leafsample_*.pkl`, nie in den Korpus.
-    `engine_config_only` (Rezept-Waechter, `check_engine_config`): nach dem
-    Setzen der Umgebung und dem Import NUR `engine_config_json()` melden und
-    ohne Partie enden -- so sieht der Waechter genau die Konfiguration, die ein
-    Chunk-Prozess liest, nicht die des Elternprozesses (dem fehlen die hier
-    gesetzten Variablen)."""
-    os.environ["MOSAIC_TAU_ARGMAX_FROM_MOVE"] = str(tau_argmax_from_move)
-    os.environ["MOSAIC_DEVIATE_PROB"] = str(deviate_prob)
-    os.environ["MOSAIC_DEVIATE_CANDIDATES"] = str(deviate_candidates)
-    os.environ["MOSAIC_ACTION_TEMP"] = str(action_temp)
-    os.environ["MOSAIC_EXCURSION_PROB"] = str(excursion_prob)
-    os.environ["MOSAIC_START_SLOT_RANDOM_P"] = str(start_slot_random_p)
-    # PREREG_dome_return_order.md par.11a: dieselbe Stelle und derselbe Grund wie
-    # oben -- Rust liest MOSAIC_RETURN_ORDER_RANDOM_P per OnceLock, also muss die
-    # Variable VOR `import mosaic_rust` stehen.
-    os.environ["MOSAIC_RETURN_ORDER_RANDOM_P"] = str(return_order_random_p)
-    if excursion_profile:
-        os.environ["MOSAIC_EXCURSION_PROFILE"] = excursion_profile
-    # Fahrplan 3e: nur bei gegebenem Flag, siehe Docstring.
-    if tie_mirror_p is not None:
-        os.environ["MOSAIC_TIE_MIRROR_P"] = str(tie_mirror_p)
-    if label_rng_split:
-        os.environ["MOSAIC_LABEL_RNG_SPLIT"] = "1"
-    if excursion_reshuffle:
-        os.environ["MOSAIC_EXCURSION_RESHUFFLE"] = "1"
-    if excursion_kl_weight:
-        os.environ["MOSAIC_EXCURSION_KL_WEIGHT"] = "1"
-    # Klasse W: immer gesetzt (siehe Docstring), Rust liest per OnceLock.
-    os.environ["MOSAIC_DOME_DICE"] = "1" if dome_dice else "0"
-    os.environ["MOSAIC_DOME_DICE_SIMS"] = str(dome_dice_sims)
-    # par.5d: ebenso immer gesetzt; Rust liest sie nur bei MOSAIC_DOME_DICE=1.
-    os.environ["MOSAIC_DOME_DICE_LAST_ROUND"] = str(dome_dice_last_round)
-    # par.5d3: eps-Fenster der Platzwahl und Temperatur der Quellenregel, immer
-    # gesetzt (0 = Bestand); Rust liest beide per OnceLock.
-    os.environ["MOSAIC_DOME_DICE_PLACE_EPS"] = repr(float(dome_dice_place_eps))
-    os.environ["MOSAIC_DOME_DICE_PRIOR_TEMP"] = repr(float(dome_dice_prior_temp))
-    # par.5e1: wie Klasse W/S immer gesetzt (0 = Bestand).
-    os.environ["MOSAIC_TAU_TIEBREAK_SIDE"] = "1" if tau_tiebreak_side else "0"
-    os.environ["MOSAIC_TAU_TIEBREAK_Q"] = str(int(tau_tiebreak_q))
-    # DAgger-Lehrer: immer gesetzt (leer = aus / Default).
-    os.environ["MOSAIC_LABEL_MODEL"] = label_model or ""
-    os.environ["MOSAIC_LABEL_SPEC"] = label_spec or ""
-    os.environ["MOSAIC_LABEL_SIMS"] = "" if label_sims is None else str(int(label_sims))
-    # par.7f: immer gesetzt (0 = aus).
-    os.environ["MOSAIC_LEAF_SAMPLE_K"] = str(int(leaf_sample_k))
-    try:
-        import mosaic_rust as mr
-        if engine_config_only:
-            queue.put(("engine_config", mr.engine_config_json()))
-            return
-        if mode == "network":
-            raw = mr.net_self_play_games(
-                model_path=model, n_games=n, base_sims=simulations, c_puct=c_puct,
-                seed=seed, num_threads=threads, prefix=prefix,
-                add_root_noise=add_root_noise, deterministic=deterministic,
-                record_rtv=record_rtv,
-                pcr_full_prob=pcr_full_prob, pcr_cheap_sims=pcr_cheap_sims,
-                progress_path=progress_path, heartbeat_path=heartbeat_path,
-                seed_positions_path=seed_positions, seed_positions_offset=seed_positions_offset,
-                spec=spec,
-            )
-        elif mode == "mcts" and model:
-            raw = mr.self_play_games_with_net_labels(
-                model_path=model, n_games=n, base_sims=simulations,
-                seed=seed, num_threads=threads, prefix=prefix,
-                record_rtv=record_rtv,
-                progress_path=progress_path, heartbeat_path=heartbeat_path,
-                heuristik_variante=heuristik_variante,
-            )
-        else:
-            # Die Variante gehoert AUCH auf diesen Pfad (2026-09-12, hv3-Port):
-            # ohne sie haette `--heuristik-variante hv3` ohne `--model` still
-            # ein hv1-Korpus erzeugt -- genau die Bauform, an der am 2026-08-26
-            # ein falscher Befund entstand. Ein Wheel, das den Parameter noch
-            # nicht kennt (jedes eingefrorene Artefakt vor diesem Tag), wirft
-            # hier TypeError; deshalb nur mitgeben, wenn nicht der Default
-            # gefahren wird -- der Golden-Probe-Lauf eines alten Artefakts
-            # bleibt damit Zeichen fuer Zeichen derselbe Aufruf.
-            extra = ({} if heuristik_variante == "hv1"
-                     else {"heuristik_variante": heuristik_variante})  # konvention-ok: Feldname der pyo3-Signatur
-            raw = mr.self_play_games(
-                n_games=n, base_sims=simulations, seed=seed,
-                num_threads=threads, prefix=prefix,
-                progress_path=progress_path, heartbeat_path=heartbeat_path,
-                **extra,
-            )
-        queue.put(("ok", raw))
-    except Exception as e:  # pragma: no cover
-        queue.put(("error", repr(e)))
-    except BaseException as e:  # pragma: no cover
-        # Code-Review 2026-09-26 #23: eine Rust-Panic AUSSERHALB der
-        # Partie-Kapsel (Setup, Netz laden) kommt als pyo3 `PanicException`
-        # an, und die erbt von BaseException, nicht von Exception -- sie lief
-        # an der Zeile darueber vorbei, der Prozess starb stumm, und der
-        # Supervisor meldete sie 180 s spaeter als "Herzschlag ausgeblieben".
-        # Jetzt wird sie als das gemeldet, was sie ist. KeyboardInterrupt/
-        # SystemExit bleiben unberuehrt. Panics INNERHALB einer Partie faengt
-        # der Rust-Watchdog (self_play.rs run_with_watchdog); die sieht Python
-        # nicht.
-        if type(e).__name__ != "PanicException":
-            raise
-        queue.put(("panic", repr(e)))
-
-
-def _recover_partial_progress(progress_path) -> list[list[dict]]:
-    """Liest eine (möglicherweise durch einen harten Kill mitten im Schreiben
-    abgebrochene) JSONL-Fortschrittsdatei -- eine Zeile je fertigem Spiel
-    (siehe self_play.rs::append_game_progress). Toleriert eine unvollständige
-    LETZTE Zeile (Kill mitten im Schreibvorgang, trotz Flush ein theoretisch
-    möglicher Rest-Fall bei OS-Puffergrenzen) -- überspringt sie stumm statt
-    abzustürzen. Gibt eine Liste bereits vollständiger Spiele zurück (je eine
-    Step-Liste, direkt kompatibel mit `_group_by_game`s Rückgabeformat)."""
-    games: list[list[dict]] = []
-    if progress_path is None or not progress_path.exists():
-        return games
-    with open(progress_path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                game_steps = json.loads(line)
-            except json.JSONDecodeError:
-                continue  # unvollständige/kaputte letzte Zeile -- verwerfen, nicht crashen
-            if isinstance(game_steps, list) and game_steps:
-                games.append(game_steps)
-    return games
-
-
-def _cleanup_progress_files(progress_path, heartbeat_path) -> None:
-    """Räumt die Zwischendateien eines Chunk-Versuchs auf (best-effort) --
-    weder auf Erfolg (Inhalt bereits im `raw`-JSON enthalten) noch auf
-    Wiederherstellung (Inhalt bereits ins `buffer` übernommen) wird die
-    JSONL/Heartbeat-Datei noch gebraucht."""
-    for p in (progress_path, heartbeat_path):
-        if p is not None:
-            try:
-                p.unlink(missing_ok=True)
-            except OSError:
-                pass
-
-
-def _run_chunk_supervised(mode, model, n, simulations, c_puct, seed, threads, prefix,
-                          add_root_noise, deterministic, record_rtv, timeout_secs,
-                          progress_path, heartbeat_path, heuristik_variante="hv1",  # konvention-ok: Feldname der pyo3-Signatur des eingefrorenen Wheels
-                          pcr_full_prob=None, pcr_cheap_sims=150,
-                          tau_argmax_from_move=0, seed_positions=None,
-                          seed_positions_offset=0, spec=None,
-                          deviate_prob=0.0,
-                          deviate_candidates=6, action_temp=0,
-                          excursion_prob=0.0,
-                          excursion_profile=None,
-                          start_slot_random_p=0.0,
-                          return_order_random_p=0.0,
-                          tie_mirror_p=None, label_rng_split=False,
-                          excursion_reshuffle=False,
-                          excursion_kl_weight=False,
-                          dome_dice=False, dome_dice_sims=600, dome_dice_last_round=4,
-                          tau_tiebreak_side=False, tau_tiebreak_q=0,
-                          dome_dice_place_eps=0.0, dome_dice_prior_temp=0.0,
-                          label_model=None, label_spec=None, label_sims=None,
-                          leaf_sample_k=0) -> str | None:
-    """Führt einen Chunk in einem Subprozess aus. Task #71: der primäre
-    Kill-Trigger ist jetzt der Fortschritts-HERZSCHLAG (`heartbeat_path`s
-    mtime), nicht mehr ein starres Gesamt-Timeout -- unterscheidet "läuft
-    noch, nur langsam unter Last" von "hängt/ist tot". `timeout_secs` bleibt
-    als äußerer Not-Deckel (MAX_CHUNK_TIMEOUT_SECS-basiert) zusätzlich aktiv.
-    Gibt das rohe JSON zurück, oder None bei Hänger/Timeout (Aufrufer liest
-    dann `progress_path` für die bereits geflushten Spiele und retried nur
-    den fehlenden Rest -- siehe `generate_data`)."""
-    queue: mp.Queue = mp.Queue()
-    proc = mp.Process(
-        target=_worker_run_chunk,
-        args=(mode, model, n, simulations, c_puct, seed, threads, prefix,
-              add_root_noise, deterministic, record_rtv, pcr_full_prob,
-              pcr_cheap_sims, tau_argmax_from_move, queue,
-              str(progress_path), str(heartbeat_path),
-              seed_positions, seed_positions_offset, heuristik_variante, spec,
-              deviate_prob, deviate_candidates, action_temp,
-              excursion_prob, excursion_profile, start_slot_random_p,
-              return_order_random_p, tie_mirror_p, label_rng_split,
-              excursion_reshuffle, excursion_kl_weight, dome_dice, dome_dice_sims,
-              dome_dice_last_round,
-              tau_tiebreak_side, tau_tiebreak_q,
-              dome_dice_place_eps, dome_dice_prior_temp,
-              label_model, label_spec, label_sims, leaf_sample_k),
-    )
-    proc.start()
-    t_start = time.time()
-    last_heartbeat_seen = t_start  # Prozessstart zaehlt als initialer Herzschlag
-
-    def _result(status, payload):
-        """Ergebnis aus der Queue auswerten -- EIN Pfad fuer den regulaeren
-        Poll und fuer die Nachlese nach einem Prozessende."""
-        proc.join()
-        if status == "error":
-            raise RuntimeError(f"Rust-Self-Play-Fehler im Subprozess: {payload}")
-        if status == "panic":
-            # Code-Review #23: ehrlich als Panic melden, dann derselbe Weg wie
-            # bisher (Rettung der geflushten Partien, neuer Seed) -- nur ohne
-            # die 180 s Wartezeit bis zum Herzschlag-Timeout.
-            print(f"  ⚠️  Rust-PANIC im Subprozess (Seed {seed}) ausserhalb der Partie-Kapsel: "
-                  f"{payload} -- kein Haenger. Versuche mit neuem Seed erneut.")
-            return None
-        return payload
-
-    while True:
-        # WICHTIG: das Ergebnis MUSS aus der Queue gelesen werden, während wir
-        # warten, nicht erst nach proc.join() -- der Payload (JSON mehrerer
-        # Partien) kann den OS-Pipe-Puffer überschreiten; der Feeder-Thread des
-        # Kindprozesses blockiert dann beim Schreiben, und der Prozess bleibt
-        # "am Leben", bis jemand aus der Queue liest. Ein join() VOR dem get()
-        # würde also bei jedem größeren Chunk fälschlich als Hänger erkannt
-        # (klassische multiprocessing-Falle, siehe Queue-Doku). Kurzes Poll-
-        # Intervall statt eines einzigen langen `get(timeout=...)`, damit wir
-        # zwischendurch den Herzschlag prüfen können.
-        try:
-            status, payload = queue.get(timeout=HEARTBEAT_POLL_INTERVAL_SECS)
-        except _queue_mod.Empty:
-            pass
-        else:
-            return _result(status, payload)
-
-        # Code-Review #23: Prozess tot, aber nichts in der Queue -- kein Haenger,
-        # sondern ein Absturz, den Python nicht als Ausnahme sieht (z.B. Rust
-        # `abort`, Zugriffsfehler). Bisher lief dieser Fall ins
-        # Herzschlag-Timeout und hiess dann "Herzschlag ausgeblieben". Vor dem
-        # Urteil EINE Nachlese: das Kind kann sein Ergebnis zwischen dem Poll
-        # oben und dieser Pruefung noch geschrieben haben.
-        if not proc.is_alive():
-            try:
-                status, payload = queue.get(timeout=HEARTBEAT_POLL_INTERVAL_SECS)
-            except _queue_mod.Empty:
-                proc.join()
-                print(f"  ⚠️  Subprozess (Seed {seed}) beendet OHNE Ergebnis, Exit-Code "
-                      f"{proc.exitcode} -- Absturz, kein Haenger. Versuche mit neuem Seed erneut.")
-                return None
-            return _result(status, payload)
-
-        try:
-            hb_mtime = heartbeat_path.stat().st_mtime
-            if hb_mtime > last_heartbeat_seen:
-                last_heartbeat_seen = hb_mtime
-        except FileNotFoundError:
-            pass  # Noch kein Herzschlag geschrieben -- Prozessstart bleibt Referenz.
-
-        stale_secs = time.time() - last_heartbeat_seen
-        elapsed_secs = time.time() - t_start
-        if stale_secs > HEARTBEAT_TIMEOUT_SECS:
-            print(f"  ⚠️  Herzschlag ausgeblieben (Seed {seed}, {stale_secs:.0f}s ohne Fortschritt) -- "
-                  f"beende Subprozess und versuche mit neuem Seed erneut.")
-        elif elapsed_secs > timeout_secs:
-            print(f"  ⚠️  Chunk-Notdeckel erreicht (Seed {seed}, > {timeout_secs}s trotz Herzschlag) -- "
-                  f"beende Subprozess und versuche mit neuem Seed erneut.")
-        else:
-            continue
-        proc.terminate()
-        proc.join(10)
-        if proc.is_alive():  # pragma: no cover
-            proc.kill()
-            proc.join()
-        return None
-
-
-ENGINE_CONFIG_PROBE_TIMEOUT_SECS = 300
-
-
-def _probe_worker_engine_config(mode, model, knobs: dict) -> dict:
-    """Rezept-Waechter: `engine_config_json()` so, wie ein CHUNK-Prozess sie
-    sieht. Startet `_worker_run_chunk` mit denselben Knopf-Argumenten wie ein
-    echter Chunk (`knobs` = die Schluesselwort-Argumente von
-    `_run_chunk_supervised` ab `pcr_full_prob`), aber mit
-    `engine_config_only=True`: Umgebung setzen, `mosaic_rust` importieren,
-    Konfiguration melden, ohne Partie enden.
-
-    Warum ein eigener Prozess statt `mosaic_rust.engine_config_json()` hier:
-    der Elternprozess kennt die Variablen nicht, die erst der Worker setzt
-    (`MOSAIC_RETURN_ORDER_RANDOM_P` u.a.), und haette seine OnceLocks unter
-    Umstaenden schon gelesen. Gemessen werden soll, was spielt."""
-    queue: mp.Queue = mp.Queue()
-    proc = mp.Process(
-        target=_worker_run_chunk,
-        args=(mode, model, 0, 0, 0.0, 0, 0, "engine_config_probe", False, False, False,
-              knobs.get("pcr_full_prob"), knobs.get("pcr_cheap_sims", 150),
-              knobs.get("tau_argmax_from_move", 0), queue, None, None),
-        kwargs={
-            "deviate_prob": knobs.get("deviate_prob", 0.0),
-            "deviate_candidates": knobs.get("deviate_candidates", 6),
-            "action_temp": knobs.get("action_temp", 0),
-            "excursion_prob": knobs.get("excursion_prob", 0.0),
-            "excursion_profile": knobs.get("excursion_profile"),
-            "start_slot_random_p": knobs.get("start_slot_random_p", 0.0),
-            "return_order_random_p": knobs.get("return_order_random_p", 0.0),
-            "tie_mirror_p": knobs.get("tie_mirror_p"),
-            "label_rng_split": knobs.get("label_rng_split", False),
-            "excursion_reshuffle": knobs.get("excursion_reshuffle", False),
-            "excursion_kl_weight": knobs.get("excursion_kl_weight", False),
-            "dome_dice": knobs.get("dome_dice", False),
-            "dome_dice_sims": knobs.get("dome_dice_sims", 600),
-            "dome_dice_last_round": knobs.get("dome_dice_last_round", 4),
-            "tau_tiebreak_side": knobs.get("tau_tiebreak_side", False),
-            "tau_tiebreak_q": knobs.get("tau_tiebreak_q", 0),
-            "dome_dice_place_eps": knobs.get("dome_dice_place_eps", 0.0),
-            "dome_dice_prior_temp": knobs.get("dome_dice_prior_temp", 0.0),
-            "label_model": knobs.get("label_model"),
-            "label_spec": knobs.get("label_spec"),
-            "label_sims": knobs.get("label_sims"),
-            "leaf_sample_k": knobs.get("leaf_sample_k", 0),
-            "engine_config_only": True,
-        },
-    )
-    proc.start()
-    try:
-        status, payload = queue.get(timeout=ENGINE_CONFIG_PROBE_TIMEOUT_SECS)
-    except _queue_mod.Empty:
-        proc.terminate()
-        proc.join(10)
-        raise SystemExit(f"❌ Rezept-Waechter: der Probe-Prozess meldete binnen "
-                         f"{ENGINE_CONFIG_PROBE_TIMEOUT_SECS}s keine engine_config -- Abbruch.")
-    proc.join()
-    if status != "engine_config":
-        raise SystemExit(f"❌ Rezept-Waechter: Probe-Prozess meldete {status!r}: {payload}")
-    return json.loads(payload)
-
-
-def _resolve_model_path(model: str, what: str) -> str:
-    """Modellname gegen den models/-Ordner aufloesen (gilt fuer --model und
-    --label-model). Reihenfolge (Kurzname genuegt, wie bei train.py --load):
-    1. woertlicher Pfad, 2. models/<name>, 3. models/<name>.onnx,
-    4. models/alphazero_<name>.onnx (z.B. --model v14b_best). Ein
-    existierender expliziter Pfad bleibt, wie er ist."""
-    from pathlib import Path
-    candidates = [Path(model), MODELS_DIR / model,
-                  MODELS_DIR / f"{model}.onnx",
-                  MODELS_DIR / f"alphazero_{model}.onnx"]
-    model_path = next((p for p in candidates if p.exists()), None)
-    if model_path is None:
-        raise SystemExit(
-            f"❌ {what} nicht gefunden: '{model}', geprüft wurden: "
-            + ", ".join(str(p) for p in candidates))
-    if str(model_path) != model:
-        print(f"🔎 {what} aufgelöst: {model} -> {model_path}")
-    return str(model_path)
+from selfplay_worker import (  # noqa: F401 (Re-Export; Heimat ist selfplay_worker.py)
+    ENGINE_CONFIG_PROBE_TIMEOUT_SECS, GAME_HANG_SAFETY_FACTOR, HEARTBEAT_POLL_INTERVAL_SECS,
+    HEARTBEAT_TIMEOUT_SECS, MAX_CHUNK_TIMEOUT_SECS, MAX_CONSECUTIVE_CHUNK_FAILURES,
+    MIN_CHUNK_TIMEOUT_SECS, _allow_system_sleep, _chunk_timeout_secs, _cleanup_progress_files,
+    _internal_game_timeout_secs, _keep_system_awake, _probe_worker_engine_config,
+    _recover_partial_progress, _run_chunk_supervised, _worker_run_chunk)
 
 
 def _group_by_game(steps: list[dict]) -> list[list[dict]]:
@@ -739,6 +196,7 @@ def _flush_leaf_samples(records: list[dict], version_name: str, tag: str, game_c
 
 
 
+
 def generate_data(mode: str, num_games: int, simulations: int, version_name: str,
                   tag: str = None, threads: int = 0, chunk: int = 10, seed: int = None,
                   per_file: int = 10, model: str = None, c_puct: float = 1.5,
@@ -773,253 +231,24 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # `recipe_info` (Rezeptdatei, docs/working_rules.md): None ohne Rezept,
     # sonst {"recipe": Recipe, "class": str|None, "overrides": dict} aus
     # `apply_to_parser`. Wirkt nur auf Manifest und Waechter, nie auf Partien.
-    # PCR (Task #14): pcr_full_prob=None -> AUS (Bestandsverhalten). Aktiv nur
-    # im network-Modus; Details siehe self_play.rs::play_net_self_play_game.
-    # pcr_full_prob=0.0 ist der VALUE-ONLY-Modus (v20-Zwei-Klassen-Schwarm,
-    # via --value-only gesetzt): JEDER Mehrfach-Aktions-Zug laeuft mit
-    # pcr_cheap_sims und traegt `policy_target_valid=false` -- die Partie
-    # liefert nur Value-Material (Ausgang + Bootstrap), keine Policy-Ziele.
-    # Rust-seitig sauber definiert: `rng.random::<f64>() < 0.0` ist nie wahr
-    # (self_play.rs::pcr_decide_full), kein Epsilon-Hack noetig.
-    if pcr_full_prob is not None and not (0.0 <= pcr_full_prob <= 1.0):
-        raise SystemExit(f"❌ --pcr-full-prob muss in [0,1] liegen (0 = value-only), ist {pcr_full_prob}.")
-    # τ-Annealing (PREREG_search_path_remeasurements.md, Messung 3): wirkt nur im
-    # netzgeführten Self-Play-Pfad (net_drafting_policy, siehe self_play.rs).
-    # --mode mcts liest MOSAIC_TAU_ARGMAX_FROM_MOVE gar nicht -- kein Fehler,
-    # nur ein wirkungsloses Flag, deshalb Warnung statt SystemExit.
-    if tau_argmax_from_move < 0:
-        raise SystemExit(f"❌ --tau-argmax-from-move darf nicht negativ sein, ist {tau_argmax_from_move}.")
-    if tau_argmax_from_move and mode != "network":
-        print(f"  ⚠️  --tau-argmax-from-move={tau_argmax_from_move} wirkt nur bei --mode network "
-              f"(net_drafting_policy) -- bei --mode {mode!r} ist es ein No-Op.")
-    # Weg C (PREREG_start_position_seeding.md par.9c, KataGo/Wu 2019 Anhang D):
-    # in einem Anteil der Partien weicht GENAU EIN Drafting-Zug von der Suche
-    # ab. Wirkt nur im netzgefuehrten Self-Play -- die Abweichung filtert die
-    # gezogenen Kandidaten per NETZBEWERTUNG ihres Folgezustands, dafuer
-    # braucht es ein Netz im Drafting-Pfad. Wie bei tau deshalb Warnung statt
-    # SystemExit, wenn der Modus nicht passt.
-    if not (0.0 <= deviate_prob <= 1.0):
-        raise SystemExit(f"❌ --deviate-prob muss in [0,1] liegen (0 = AUS), ist {deviate_prob}.")
-    if deviate_candidates < 2:
-        raise SystemExit(
-            f"❌ --deviate-candidates muss >= 2 sein (unter 2 gibt es nichts zu filtern), "
-            f"ist {deviate_candidates}."
-        )
-    if deviate_prob and mode != "network":
-        print(f"  ⚠️  --deviate-prob={deviate_prob} wirkt nur bei --mode network "
-              f"(die Abweichung braucht die Netzbewertung) -- bei --mode {mode!r} ist es ein No-Op.")
-    # Aktionsabhaengige Temperatur (PREREG_v25_window.md par.14, Arme S2/S5):
-    # MODUS, kein Skalierungsfaktor -- registriert sind GENAU ZWEI Regime:
-    # 1 = die Staffel des Heuristik-Pfads (par.14), 2 = die glatte Form von
-    # 0,2 bis 0,8 ueber die Aktionszahl (par.14d). Wirkt nur im netzgefuehrten
-    # Self-Play (net_drafting_policy); --mode mcts hat die Staffel ohnehin
-    # fest an, liest MOSAIC_ACTION_TEMP aber nicht -- deshalb wie bei tau
-    # Warnung statt SystemExit.
-    if action_temp not in (0, 1, 2):
-        raise SystemExit(
-            f"❌ --action-temp ist 0 (aus), 1 (Staffel) oder 2 (glatt), ist {action_temp}.")
-    if action_temp and mode != "network":
-        print(f"  ⚠️  --action-temp={action_temp} wirkt nur bei --mode network "
-              f"(net_drafting_policy) -- bei --mode {mode!r} ist es ein No-Op.")
-    # Weg B (PREREG_start_position_seeding.md par.9f): Ausflug -- an EINER per
-    # gewichtetem Reservoir gezogenen Stelle wird der Zustand geklont, die
-    # Hauptpartie laeuft unbeirrt weiter, vom Klon laeuft NACH der Hauptpartie
-    # eine eigene Partie bis zum Ende. Wirkt nur im netzgefuehrten Self-Play
-    # (die Reservoir-Gewichtung und der Ausflug selbst brauchen das Netz) --
-    # wie bei deviate/tau/action_temp deshalb Warnung statt SystemExit, wenn
-    # der Modus nicht passt.
-    if not (0.0 <= excursion_prob <= 1.0):
-        raise SystemExit(f"❌ --excursion-prob muss in [0,1] liegen (0 = AUS), ist {excursion_prob}.")
-    if excursion_prob and mode != "network":
-        print(f"  ⚠️  --excursion-prob={excursion_prob} wirkt nur bei --mode network "
-              f"(der Ausflug braucht die Reservoir-Gewichtung und die Netz-Suche) -- "
-              f"bei --mode {mode!r} ist es ein No-Op.")
-    # Startkuppel-Streuung (PREREG_start_dome_choice.md par.9b,
-    # PREREG_v29_window.md par.6b): je Partie und je Spieler unabhaengig wird
-    # der Slot der Startkuppel gleichverteilt gezogen statt von der Handregel
-    # gelegt; Platte und Rotation bleiben Handregel. Zweck ist die Abdeckung
-    # des Zustandsraums, den ein Gegner mit anderer Regel erzeugt -- NICHT,
-    # einen besseren Slot zu lernen (Stufe 0: der Bestandsslot ist der beste).
-    # Anders als deviate/excursion braucht das KEIN Netz, wirkt also in beiden
-    # Modi -- deshalb hier keine Modus-Warnung.
-    if not (0.0 <= start_slot_random_p <= 1.0):
-        raise SystemExit(
-            f"❌ --start-slot-random-p muss in [0,1] liegen (0 = AUS), ist {start_slot_random_p}.")
-    if not (0.0 <= return_order_random_p <= 1.0):
-        raise SystemExit(
-            f"❌ --return-order-random-p muss in [0,1] liegen (0 = AUS), ist {return_order_random_p}.")
-    # Spiegelknopf (PREREG_tie_mirror.md): Rust setzt ihn NUR in
-    # run_net_self_play (knob_registry.rs, MOSAIC_TIE_MIRROR_P) -- Warnung statt
-    # SystemExit bei falschem Modus, wie bei tau/deviate. Ausserhalb [0,1] hart
-    # ab: Rust wuerde still auf 0.0 zurueckfallen (tie_mirror.rs tie_mirror_p).
-    if tie_mirror_p is not None and not (0.0 <= tie_mirror_p <= 1.0):
-        raise SystemExit(f"❌ --tie-mirror-p muss in [0,1] liegen (0 = AUS), ist {tie_mirror_p}.")
-    if tie_mirror_p and mode != "network":
-        print(f"  ⚠️  --tie-mirror-p={tie_mirror_p} wirkt nur bei --mode network "
-              f"(run_net_self_play) -- bei --mode {mode!r} ist es ein No-Op.")
-    if excursion_reshuffle and not excursion_prob:
-        print("  ℹ️  --excursion-reshuffle ohne --excursion-prob: es entsteht kein Ausflug, "
-              "der Knopf hat nichts zu mischen (Record-Bytes unveraendert).")
-    if excursion_kl_weight and not excursion_prob:
-        print("  ℹ️  --excursion-kl-weight ohne --excursion-prob: es entsteht kein Ausflug, "
-              "der Knopf gewichtet keinen Abzweig (Record-Bytes unveraendert).")
-    # Doppelquelle: die drei Knoepfe gab es vor ihren Flags nur als Variable.
-    # Wer das Flag setzt UND eine abweichende Variable aus Kette/Shell erbt,
-    # haette zwei Quellen; das Manifest (`mosaic_env`) zeigte die geerbte, der
-    # Worker faehrt das Flag. Darum Abbruch statt stiller Ueberschreibung.
-    # Ohne Flag bleibt alles wie bisher (die geerbte Variable wirkt).
-    for _flag, _env, _want in (
-            ("--tie-mirror-p", "MOSAIC_TIE_MIRROR_P",
-             None if tie_mirror_p is None else str(tie_mirror_p)),
-            ("--label-rng-split", "MOSAIC_LABEL_RNG_SPLIT", "1" if label_rng_split else None),
-            ("--excursion-reshuffle", "MOSAIC_EXCURSION_RESHUFFLE",
-             "1" if excursion_reshuffle else None),
-            ("--excursion-kl-weight", "MOSAIC_EXCURSION_KL_WEIGHT",
-             "1" if excursion_kl_weight else None)):
-        _have = os.environ.get(_env)
-        if _want is not None and _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_flag} will {_env}={_want!r}, die Umgebung traegt schon "
-                             f"{_have!r} (Doppelquelle: Variable aus Kette/Shell entfernen).")
-    # Klasse W (PREREG_asymmetric_selfplay.md par.2/par.3a): Wuerfel-Kuppelplatten
-    # auf einer Seite je Partie. Harte Fehler statt Warnung: eine W-Klasse, die
-    # still als G-G laeuft, waere ein falsch etikettierter Korpus.
-    if dome_dice_sims < 1:
-        raise SystemExit(f"❌ --dome-dice-sims muss >= 1 sein, ist {dome_dice_sims}.")
-    # par.5d (Eroeffnungs-Wuerfel): Bereich wie Rust (self_play.rs
-    # parse_dome_dice_last_round), 4 = alle Plattenrunden (Bestand).
-    if not (1 <= dome_dice_last_round <= 4):
-        raise SystemExit(f"❌ --dome-dice-last-round muss 1..4 sein, ist {dome_dice_last_round}.")
-    if dome_dice_last_round != 4 and not dome_dice:
-        raise SystemExit(f"❌ --dome-dice-last-round={dome_dice_last_round} wirkt nur mit --dome-dice "
-                         "(ohne Klasse W waere der Knopf still wirkungslos).")
-    if dome_dice and mode != "network":
-        raise SystemExit("❌ --dome-dice wirkt nur bei --mode network (die Platzsuche braucht das Netz).")
-    # F8 (par.3a): Ausflug und Wuerfel nie zusammen -- ein Ausflug erbte die
-    # Wuerfel-Seite nicht und liefe als G-G-Fortsetzung einer W-Partie weiter.
-    # Rust lehnt dieselbe Kombination in run_net_self_play ab.
-    if dome_dice and excursion_prob > 0:
-        raise SystemExit(f"❌ --dome-dice und --excursion-prob={excursion_prob} schliessen sich aus "
-                         "(F8, PREREG_asymmetric_selfplay.md par.3a): Ausfluege bleiben in der "
-                         "G-G-Klasse value-excursion.")
-    # Doppelquelle wie oben: der Worker setzt beide Variablen immer; eine
-    # abweichende geerbte Variable wuerde still ueberschrieben.
-    for _env, _want in (("MOSAIC_DOME_DICE", "1" if dome_dice else "0"),
-                        ("MOSAIC_DOME_DICE_SIMS", str(dome_dice_sims)),
-                        ("MOSAIC_DOME_DICE_LAST_ROUND", str(dome_dice_last_round))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--dome-dice/--dome-dice-sims -> {_want!r}); Variable entfernen.")
-    # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3): Bereiche wie Rust
-    # (self_play.rs dome_dice_place_eps [0, 1], dome_dice_prior_temp [0, 1000]); beide
-    # wirken nur mit --dome-dice (sonst waeren sie still wirkungslos).
-    if not (0.0 <= dome_dice_place_eps <= 1.0):
-        raise SystemExit(f"❌ --dome-dice-place-eps muss in [0, 1] liegen, ist {dome_dice_place_eps}.")
-    if not (0.0 <= dome_dice_prior_temp <= 1000.0):
-        raise SystemExit(f"❌ --dome-dice-prior-temp muss in [0, 1000] liegen, ist {dome_dice_prior_temp}.")
-    if (dome_dice_place_eps or dome_dice_prior_temp) and not dome_dice:
-        raise SystemExit("❌ --dome-dice-place-eps/--dome-dice-prior-temp wirken nur mit --dome-dice.")
-    for _env, _want in (("MOSAIC_DOME_DICE_PLACE_EPS", repr(float(dome_dice_place_eps))),
-                        ("MOSAIC_DOME_DICE_PRIOR_TEMP", repr(float(dome_dice_prior_temp)))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--dome-dice-place-eps/--dome-dice-prior-temp -> {_want!r}); Variable entfernen.")
-    # Zurueckgebaute Arme (Stoerer, Exploiter-Gegner): geerbte Variablen abfangen.
-    _retired_env_error = retired_arm_env_error(os.environ)
-    if _retired_env_error:
-        raise SystemExit(f"❌ {_retired_env_error}")
-    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1 Frage 3).
-    # Bereich und Ausschluesse wie Rust (net_mcts.rs sanitize_tau_tiebreak_q,
-    # self_play.rs tiebreak_side_conflict); harte Fehler wie bei W und S.
-    if tau_tiebreak_q not in (0, 1, 2):
-        raise SystemExit(f"❌ --tau-tiebreak-q muss 0, 1 oder 2 sein, ist {tau_tiebreak_q}.")
-    if tau_tiebreak_q and not tau_argmax_from_move:
-        print(f"  ⚠️  --tau-tiebreak-q={tau_tiebreak_q} wirkt nur im tau-Zweig "
-              "(--tau-argmax-from-move > 0); ohne ihn wird gesampelt, der Knopf ist ein No-Op.")
-    if tau_tiebreak_side:
-        if mode != "network":
-            raise SystemExit("❌ --tau-tiebreak-side wirkt nur bei --mode network.")
-        # Ein Spec-Feld `tau_tiebreak_q` geht dem Flag vor (net_mcts.rs from_spec_file).
-        _spec_q = 0
-        if spec:
-            try:
-                with open(spec, encoding="utf-8") as _f:
-                    _spec_q = int(json.load(_f).get("tau_tiebreak_q", 0) or 0)
-            except (OSError, ValueError, TypeError):
-                _spec_q = 0
-        if not (_spec_q or tau_tiebreak_q):
-            raise SystemExit("❌ --tau-tiebreak-side verlangt --tau-tiebreak-q 1 oder 2 (oder das "
-                             "Spec-Feld tau_tiebreak_q); mit 0 waeren beide Seiten gleich (par.5e1).")
-        if dome_dice:
-            raise SystemExit("❌ --tau-tiebreak-side schliesst --dome-dice aus "
-                             "(par.5e1 misst G gegen G mit nur einem Unterschied).")
-        if excursion_prob > 0:
-            raise SystemExit(f"❌ --tau-tiebreak-side und --excursion-prob={excursion_prob} schliessen "
-                             "sich aus (wie F8): ein Ausflug erbte die Seite nicht.")
-    # Doppelquelle wie bei W und S: der Worker setzt beide Variablen immer.
-    for _env, _want in (("MOSAIC_TAU_TIEBREAK_SIDE", "1" if tau_tiebreak_side else "0"),
-                        ("MOSAIC_TAU_TIEBREAK_Q", str(int(tau_tiebreak_q)))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--tau-tiebreak-side/--tau-tiebreak-q -> {_want!r}); Variable entfernen.")
-    # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Ausschluesse wie
-    # Rust (self_play.rs teacher_conflict), harte Fehler VOR dem Lauf.
-    if (label_spec or label_sims is not None) and not label_model:
-        raise SystemExit("❌ --label-spec/--label-sims verlangen --label-model.")
-    if label_sims is not None and label_sims < 1:
-        raise SystemExit(f"❌ --label-sims muss >= 1 sein, ist {label_sims}.")
-    if label_model:
-        if mode != "network":
-            raise SystemExit("❌ --label-model wirkt nur bei --mode network.")
-        if dome_dice:
-            raise SystemExit("❌ --label-model schliesst --dome-dice aus.")
-        if excursion_prob > 0:
-            raise SystemExit(f"❌ --label-model und --excursion-prob={excursion_prob} schliessen sich aus "
-                             "(Ausflug mit Lehrer nicht gebaut).")
-        if pcr_full_prob is not None:
-            raise SystemExit("❌ --label-model und --pcr-full-prob schliessen sich aus.")
-        label_model = _resolve_model_path(label_model, "Lehrer-Modell")
-        if label_spec and not os.path.exists(label_spec):
-            raise SystemExit(f"❌ --label-spec {label_spec!r} existiert nicht.")
-    for _env, _want in (("MOSAIC_LABEL_MODEL", label_model or ""),
-                        ("MOSAIC_LABEL_SPEC", label_spec or ""),
-                        ("MOSAIC_LABEL_SIMS", "" if label_sims is None else str(int(label_sims)))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--label-model/--label-spec/--label-sims -> {_want!r}); Variable entfernen.")
-    # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f):
-    # Bereich und Ausschluesse wie Rust (self_play.rs parse_leaf_sample_k,
-    # leaf_sample_conflict). Das Ausspielen eines Blatts leitet keine Seite ab
-    # (Gegner-Netz, Wuerfel, Stoerer, Stichentscheid) und ruft keinen Lehrer.
-    if not (0 <= leaf_sample_k <= 1000):
-        raise SystemExit(f"❌ --leaf-sample-k muss in 0..1000 liegen (0 = AUS), ist {leaf_sample_k}.")
-    if leaf_sample_k:
-        if mode != "network":
-            raise SystemExit("❌ --leaf-sample-k wirkt nur bei --mode network (die Blaetter kommen aus der Netzsuche).")
-        if dome_dice or tau_tiebreak_side or label_model:
-            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice, "
-                             "--tau-tiebreak-side und --label-model aus (par.7f): das Ausspielen erbte "
-                             "die Seite bzw. den Lehrer nicht.")
-    _have = os.environ.get("MOSAIC_LEAF_SAMPLE_K")
-    if _have is not None and _have != str(int(leaf_sample_k)):
-        raise SystemExit(f"❌ MOSAIC_LEAF_SAMPLE_K={_have!r} aus Kette/Shell widerspricht dem Flag "
-                         f"(--leaf-sample-k -> {int(leaf_sample_k)!r}); Variable entfernen.")
-    if mode not in ("mcts", "network"):
-        raise SystemExit(f"❌ Unbekannter Modus: {mode}. Verwende 'mcts' oder 'network'.")
-    if mode == "network" and not model:
-        raise SystemExit(
-            "❌ --mode network benötigt --model (z.B. alphazero_s100.onnx). "
-            "Vorher 'export_onnx.py <version>' bzw. train.py ausführen."
-        )
-    if model:
-        # --model gegen den models/-Ordner auflösen: der bloße Dateiname genügt
-        # (z.B. "alphazero_s100.onnx"). Ein existierender expliziter Pfad bleibt.
-        # Gilt jetzt auch für --mode mcts (siehe unten, Netz-Rundenübergangs-
-        # Labels) -- nicht mehr nur für --mode network.
-        model = _resolve_model_path(model, "Modell")
+    knobs = SelfPlayKnobs(
+        pcr_full_prob=pcr_full_prob, pcr_cheap_sims=pcr_cheap_sims,
+        tau_argmax_from_move=tau_argmax_from_move, seed_positions=seed_positions,
+        heuristik_variante=heuristik_variante, spec=spec,  # konvention-ok: Feldname der pyo3-Signatur
+        deviate_prob=deviate_prob, deviate_candidates=deviate_candidates,
+        action_temp=action_temp, excursion_prob=excursion_prob,
+        excursion_profile=excursion_profile, start_slot_random_p=start_slot_random_p,
+        return_order_random_p=return_order_random_p, tie_mirror_p=tie_mirror_p,
+        label_rng_split=label_rng_split, excursion_reshuffle=excursion_reshuffle,
+        excursion_kl_weight=excursion_kl_weight, dome_dice=dome_dice,
+        dome_dice_sims=dome_dice_sims, dome_dice_last_round=dome_dice_last_round,
+        tau_tiebreak_side=tau_tiebreak_side, tau_tiebreak_q=tau_tiebreak_q,
+        dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
+        label_model=label_model, label_spec=label_spec, label_sims=label_sims,
+        leaf_sample_k=leaf_sample_k)
+    # Alle Vorab-Pruefungen (Reihenfolge und Meldungen unveraendert) und die
+    # Aufloesung der Modellpfade: selfplay_knobs.resolve_knobs.
+    model, knobs = resolve_knobs(mode, model, knobs)
 
     import random as _random
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1043,26 +272,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # waehrend die Partien mit 0,5 liefen (Probelauf 2026-09-27).
     _worker_cfg = None
     if mode == "network":
-        _worker_cfg = _probe_worker_engine_config(mode, model, {
-                "pcr_full_prob": pcr_full_prob, "pcr_cheap_sims": pcr_cheap_sims,
-                "tau_argmax_from_move": tau_argmax_from_move,
-                "deviate_prob": deviate_prob, "deviate_candidates": deviate_candidates,
-                "action_temp": action_temp, "excursion_prob": excursion_prob,
-                "excursion_profile": excursion_profile,
-                "start_slot_random_p": start_slot_random_p,
-                "return_order_random_p": return_order_random_p,
-                "tie_mirror_p": tie_mirror_p, "label_rng_split": label_rng_split,
-                "excursion_reshuffle": excursion_reshuffle,
-                "excursion_kl_weight": excursion_kl_weight,
-                "dome_dice": dome_dice, "dome_dice_sims": dome_dice_sims,
-                "dome_dice_last_round": dome_dice_last_round,
-                "tau_tiebreak_side": tau_tiebreak_side, "tau_tiebreak_q": tau_tiebreak_q,
-                "dome_dice_place_eps": dome_dice_place_eps,
-                "dome_dice_prior_temp": dome_dice_prior_temp,
-                "label_model": label_model, "label_spec": label_spec,
-                "label_sims": label_sims,
-                "leaf_sample_k": leaf_sample_k,
-            })
+        _worker_cfg = _probe_worker_engine_config(mode, model, knobs)
     if recipe_info is not None:
         if _expected:
             # VOR dem ersten Spiel und vor dem Manifest: ein abweichender Lauf
@@ -1084,8 +294,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         "tag": tag, "threads": threads, "chunk": chunk, "seed": base_seed,
         "per_file": per_file, "model": model, "c_puct": c_puct,
         "add_root_noise": add_root_noise, "deterministic": deterministic,
-        "record_rtv": record_rtv, "tau_argmax_from_move": tau_argmax_from_move,
-        "heuristik_variante": heuristik_variante,
+        "record_rtv": record_rtv, "tau_argmax_from_move": knobs.tau_argmax_from_move,
+        "heuristik_variante": knobs.heuristik_variante,
         # Diese vier standen bis 2026-08-30 NICHT im Manifest, obwohl sie den
         # erzeugten Korpus veraendern -- genau die Falle "ein fehlendes Flag
         # meldet sich nicht, es ist ein Default" (Nutzer-Regel: vor jeder
@@ -1094,66 +304,66 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # (implicit_minimax_alpha), das pcr-Paar unterscheidet Sockel von
         # Schwarm (--value-only setzt pcr_full_prob=0.0), `seed_positions`
         # die kuratierten Startstellungen.
-        "spec": spec, "pcr_full_prob": pcr_full_prob,
-        "pcr_cheap_sims": pcr_cheap_sims, "seed_positions": seed_positions,
+        "spec": knobs.spec, "pcr_full_prob": knobs.pcr_full_prob,
+        "pcr_cheap_sims": knobs.pcr_cheap_sims, "seed_positions": knobs.seed_positions,
         # Weg C (par.9c): Erzeugungs-Parameter, kein Spielparameter -- gehoert
         # deshalb ins Lauf-Manifest und NICHT in models/<name>.spec.json.
         # Ohne diese zwei Felder waere ein fehlendes Flag ein stiller Default
         # (Nutzer-Regel: cli_args des eigenen Laufs gegen die Referenz diffen).
-        "deviate_prob": deviate_prob,
-        "deviate_candidates": deviate_candidates,
+        "deviate_prob": knobs.deviate_prob,
+        "deviate_candidates": knobs.deviate_candidates,
         # par.14 (Arme S2/S5): Erzeugungs-Parameter wie das deviate-Paar --
         # ohne dieses Feld waere ein fehlendes Flag ein stiller Default, und
         # S1/S3/S4 waeren im Nachhinein nicht von S2/S5 zu unterscheiden.
-        "action_temp": action_temp,
+        "action_temp": knobs.action_temp,
         # Weg B (par.9f): Erzeugungs-Parameter, kein Spielparameter -- gehoert
         # ins Lauf-Manifest, nicht in models/<name>.spec.json, aus demselben
         # Grund wie das deviate-Paar oben.
-        "excursion_prob": excursion_prob,
-        "excursion_profile": excursion_profile,
+        "excursion_prob": knobs.excursion_prob,
+        "excursion_profile": knobs.excursion_profile,
         # par.9b: Erzeugungs-Parameter wie die Paare oben -- gehoert ins
         # Lauf-Manifest, nicht in models/<name>.spec.json. Ohne dieses Feld
         # waere ein fehlendes Flag ein stiller Default, und ein v29-Korpus
         # waere im Nachhinein nicht von einem v28-Korpus zu unterscheiden.
-        "start_slot_random_p": start_slot_random_p,
+        "start_slot_random_p": knobs.start_slot_random_p,
         # par.11a: derselbe Grund wie eine Zeile hoeher. Der Knopf streut die
         # Rueckgabe-Reihenfolge und veraendert damit den KORPUS; ohne dieses Feld
         # waere ein gestreuter Korpus im Nachhinein nicht von einem ungestreuten zu
         # unterscheiden.
-        "return_order_random_p": return_order_random_p,
+        "return_order_random_p": knobs.return_order_random_p,
         # Fahrplan 3e: Erzeugungs-Knoepfe wie die Zeile darueber. `None`/False
         # heisst "Flag nicht gesetzt" -- dann gilt, was die Umgebung traegt
         # (steht im Manifest unter `mosaic_env`).
-        "tie_mirror_p": tie_mirror_p,
-        "label_rng_split": label_rng_split,
-        "excursion_reshuffle": excursion_reshuffle,
-        "excursion_kl_weight": excursion_kl_weight,
+        "tie_mirror_p": knobs.tie_mirror_p,
+        "label_rng_split": knobs.label_rng_split,
+        "excursion_reshuffle": knobs.excursion_reshuffle,
+        "excursion_kl_weight": knobs.excursion_kl_weight,
         # Klasse W (PREREG_asymmetric_selfplay.md par.2): Erzeugungs-Knoepfe wie die
         # Zeilen darueber; die engine_config des Chunk-Prozesses meldet dazu
         # `dome_dice`, `dome_dice_sims`, `dome_dice_source_rule` und (par.3b) die
         # Baum-Regel `dome_dice_tree_rule`.
-        "dome_dice": dome_dice,
-        "dome_dice_sims": dome_dice_sims,
+        "dome_dice": knobs.dome_dice,
+        "dome_dice_sims": knobs.dome_dice_sims,
         # par.5d: letzte Wuerfelrunde (engine_config meldet `dome_dice_last_round`,
         # null ohne Klasse W).
-        "dome_dice_last_round": dome_dice_last_round,
+        "dome_dice_last_round": knobs.dome_dice_last_round,
         # par.5e1 Frage 3: die engine_config des Chunk-Prozesses meldet dazu
         # `tau_tiebreak_side` und `tau_tiebreak_q` (Env-Wert; ein Spec-Feld geht vor).
-        "tau_tiebreak_side": tau_tiebreak_side,
-        "tau_tiebreak_q": tau_tiebreak_q,
+        "tau_tiebreak_side": knobs.tau_tiebreak_side,
+        "tau_tiebreak_q": knobs.tau_tiebreak_q,
         # par.5d3: W, naechste Form; engine_config meldet `dome_dice_place_eps`,
         # `dome_dice_prior_temp` und die gueltige `dome_dice_source_rule`.
-        "dome_dice_place_eps": dome_dice_place_eps,
-        "dome_dice_prior_temp": dome_dice_prior_temp,
+        "dome_dice_place_eps": knobs.dome_dice_place_eps,
+        "dome_dice_prior_temp": knobs.dome_dice_prior_temp,
         # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell (None =
         # aus), Spec (None = Env-Default) und Sims (None = --sims); Pfad plus sha256
         # zusaetzlich in `label_model_file`/`label_spec_file`, die engine_config des
         # Chunk-Prozesses meldet `label_model`, `label_spec`, `label_sims`.
-        "label_model": label_model,
-        "label_spec": label_spec,
-        "label_sims": label_sims,
+        "label_model": knobs.label_model,
+        "label_spec": knobs.label_spec,
+        "label_sims": knobs.label_sims,
         # par.7f: Blatt-Stichprobe (0 = aus); engine_config meldet `leaf_sample_k`.
-        "leaf_sample_k": leaf_sample_k,
+        "leaf_sample_k": knobs.leaf_sample_k,
     }, recipe=_recipe_block, engine_config=_worker_cfg)
 
     # Nur der Rust-Aufruf unterscheidet sich je Modus; Fortschritt/Gruppierung/
@@ -1162,108 +372,16 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # rohe Visit-Verteilung N/ΣN.
     has_model = bool(model)
     # DAgger: die Lehrer-Suchen laufen in derselben Partie, der Not-Deckel waechst mit.
-    _timeout_sims = simulations + ((label_sims or simulations) if label_model else 0)
+    _timeout_sims = simulations + ((knobs.label_sims or simulations) if knobs.label_model else 0)
     timeout_secs = _chunk_timeout_secs(chunk, threads, _timeout_sims, has_model and mode == "mcts")
     # par.7f: jedes Blatt spielt nach der Hauptpartie im SELBEN Worker-Faden eine
     # weitere (Rest-)Partie; der Not-Deckel (hoechstens MAX_CHUNK_TIMEOUT_SECS)
     # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
     # (gemeinsamer Zugzaehler), der primaere Kill-Trigger bleibt unberuehrt.
-    if leaf_sample_k:
-        timeout_secs *= 1 + leaf_sample_k
-    # Task #85 (rtv-Ablation Phase 2): rtv wirkt nur, wenn ueberhaupt ein
-    # Netz beteiligt ist (--mode network oder --mode mcts --model) -- ohne
-    # Modell wurde rtv nie berechnet, das Flag ist dort ein No-Op.
-    rtv_status = "an (--rtv)" if record_rtv else "AUS (Standard, Task #85)"
-    _label_status = (f"{label_model} @{label_sims or simulations}, Spec {label_spec or 'Env-Default'}"
-                     if label_model else "AUS (Standard)")
-    # τ-Annealing (PREREG Messung 3): nur informativ, solange --deterministic
-    # nicht gesetzt ist -- dieses Flag argmaxt ohnehin die GANZE Partie, der
-    # Zug-Schwellenwert waere dann wirkungslos (net_drafting_policy prüft
-    # `deterministic` zuerst).
-    if deterministic:
-        tau_status = "irrelevant (--deterministic argmaxt bereits die ganze Partie)"
-    elif tau_argmax_from_move:
-        tau_status = f"ab Zug {tau_argmax_from_move} ARGMAX (Messung 3)"
-    else:
-        tau_status = "AUS (Standard, τ=1/Sampling durchgehend)"
-    # Weg C (par.9c): eine Zeile, damit im Log ablesbar ist, ob abgewichen wird.
-    if deviate_prob:
-        deviate_status = (f"p={deviate_prob} @ gemessene Verteilung (Runde x Index), "
-                          f"{deviate_candidates} Kandidaten (par.9c/par.9h)")
-    else:
-        deviate_status = "AUS (Standard)"
-    # par.14: die Temperatur wirkt nur im Sampling-Zweig -- argmax (ob per
-    # --deterministic oder ab dem tau-Umschaltpunkt) haengt nicht von einer
-    # monotonen Transformation der Gewichte ab.
-    if not action_temp:
-        action_temp_status = "AUS (Standard, τ=1 auf rohen Besuchen)"
-    elif deterministic:
-        action_temp_status = "irrelevant (--deterministic argmaxt bereits die ganze Partie)"
-    else:
-        form = ("Staffel T(n)=0,7/0,4/0,15 (par.14)" if action_temp == 1
-                else "glatt T(n)=0,2..0,8 log ueber |Aktionen|, Anker 2 und 72 (par.14d/14g)")
-        if tau_argmax_from_move:
-            action_temp_status = (f"an: {form}, ab Zug {tau_argmax_from_move} "
-                                  f"wirkungslos (argmax hat Vorrang)")
-        else:
-            action_temp_status = f"an: {form}"
-    # Weg B (par.9f): eine Zeile, damit im Log ablesbar ist, ob ein Ausflug
-    # entstehen kann (nur die Wahrscheinlichkeit -- OB tatsaechlich einer
-    # entsteht, entscheidet das Bernoulli-Gate je Partie in Rust).
-    if excursion_prob:
-        excursion_status = (f"p={excursion_prob}, EINE erzwungene Abweichung am ersten "
-                            f"Halbzug, danach argmax (par.9f)")
-    else:
-        excursion_status = "AUS (Standard)"
-    # par.9b: eine Zeile, damit im Log ablesbar ist, ob gestreut wird (OB eine
-    # einzelne Setzung gestreut wird, entscheidet das Bernoulli-Gate je Partie
-    # und je Spieler in Rust).
-    if start_slot_random_p:
-        start_slot_status = (f"p={start_slot_random_p} je Spieler, Slot gleichverteilt, "
-                             f"Record ohne Policy-Ziel (par.9b)")
-    else:
-        start_slot_status = "AUS (Standard)"
-    dome_dice_status = (f"AN: eine Seite je Partie wuerfelt Platte/Tiefe/Rotation, Platzsuche "
-                        f"{dome_dice_sims} Sims deterministisch, bis Runde {dome_dice_last_round} "
-                        f"(Klasse W)" if dome_dice
-                        else "AUS (Standard)")
-    if mode == "network":
-        print(f"🚀 Starte Netz-Self-Play (Rust): {num_games} Spiele | Modell {model} | "
-              f"base_sims {simulations} | c_puct {c_puct} | "
-              f"Root-Noise {'an' if add_root_noise else 'AUS'} | "
-              f"Zugwahl {'ARGMAX (deterministisch)' if deterministic else 'Sampling (Standard)'} | "
-              f"τ-Annealing {tau_status} | "
-              f"Aktions-Temperatur {action_temp_status} | "
-              f"Abweichung {deviate_status} | "
-              f"Ausflug {excursion_status} | "
-              f"Startslot-Streuung {start_slot_status} | "
-              f"Wuerfel-Kuppelplatten {dome_dice_status} | "
-              f"tau-Stichentscheid Modus {tau_tiebreak_q}"
-              f"{' nur auf einer Seite je Partie' if tau_tiebreak_side else ''} | "
-              f"DAgger-Lehrer {_label_status} | "
-              f"Blatt-Stichprobe {('k=' + str(leaf_sample_k) + ' je Partie -> data/leafsample/leafsample_*.pkl') if leaf_sample_k else 'AUS (Standard)'} | "
-              f"rtv-Labels {rtv_status} | "
-              f"Threads {threads or 'alle Kerne'} | Chunk {chunk} | {per_file} Spiele/Datei | "
-              f"Chunk-Hänger-Timeout {timeout_secs}s")
-    elif mode == "mcts" and model:
-        # Heuristik entscheidet WEITERHIN ausschließlich über Züge -- optional
-        # (Standard AUS, siehe --rtv) werden die vier Rundenübergänge
-        # zusätzlich per Netz-Chance-Node-Sampling gelabelt
-        # (round_transition_value, siehe round_transition_deep.rs). Kein
-        # Vertrauen in die Netz-Suchqualität nötig, nur in dessen
-        # Blattbewertung an den Übergängen. ~20s/Partie zusätzlich, wenn an
-        # (Stand dieser Kalibrierung, siehe round_transition_deep.rs-Kommentar).
-        print(f"🚀 Starte MCTS Self-Play (Rust) mit Netz-Rundenübergangs-Labels {rtv_status}: "
-              f"{num_games} Spiele | "
-              f"Modell {model} | Sims {simulations} | Threads {threads or 'alle Kerne'} | "
-              f"Startslot-Streuung {start_slot_status} | "
-              f"Chunk {chunk} | {per_file} Spiele/Datei | "
-              f"Chunk-Hänger-Timeout {timeout_secs}s")
-    else:
-        print(f"🚀 Starte MCTS Self-Play (Rust): {num_games} Spiele "
-              f"(Sims: {simulations} | Threads: {threads or 'alle Kerne'} | "
-              f"Startslot-Streuung {start_slot_status} | "
-              f"Chunk: {chunk} | {per_file} Spiele/Datei | Chunk-Hänger-Timeout {timeout_secs}s)")
+    if knobs.leaf_sample_k:
+        timeout_secs *= 1 + knobs.leaf_sample_k
+    print(start_banner(mode, model, num_games, simulations, c_puct, add_root_noise, deterministic,
+                       record_rtv, threads, chunk, per_file, timeout_secs, knobs))
 
     def make_chunk(n, chunk_idx, pos_offset=0):
         # Task #71: je Chunk-VERSUCH eigene Zwischendateien (chunk_idx macht
@@ -1275,26 +393,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         raw = _run_chunk_supervised(
             mode, model, n, simulations, c_puct, base_seed + chunk_idx, threads,
             f"{prefix}_c{chunk_idx}", add_root_noise, deterministic, record_rtv, timeout_secs,
-            progress_path, heartbeat_path, heuristik_variante,
-            pcr_full_prob=pcr_full_prob, pcr_cheap_sims=pcr_cheap_sims,
-            tau_argmax_from_move=tau_argmax_from_move,
-            seed_positions=seed_positions, seed_positions_offset=pos_offset,
-            spec=spec,
-            deviate_prob=deviate_prob,
-            deviate_candidates=deviate_candidates, action_temp=action_temp,
-            excursion_prob=excursion_prob,
-            excursion_profile=excursion_profile,
-            start_slot_random_p=start_slot_random_p,
-            return_order_random_p=return_order_random_p,
-            tie_mirror_p=tie_mirror_p, label_rng_split=label_rng_split,
-            excursion_reshuffle=excursion_reshuffle,
-            excursion_kl_weight=excursion_kl_weight,
-            dome_dice=dome_dice, dome_dice_sims=dome_dice_sims,
-            dome_dice_last_round=dome_dice_last_round,
-            tau_tiebreak_side=tau_tiebreak_side, tau_tiebreak_q=tau_tiebreak_q,
-            dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
-            label_model=label_model, label_spec=label_spec, label_sims=label_sims,
-            leaf_sample_k=leaf_sample_k,
+            progress_path, heartbeat_path, knobs, seed_positions_offset=pos_offset,
         )
         return raw, progress_path, heartbeat_path
 
@@ -1767,28 +866,7 @@ if __name__ == "__main__":
         parser.error("--seed fehlt: im Rezept ist der Seed null (Platzhalter) -- eintragen "
                      "oder --seed angeben (erscheint dann als Abweichung im Manifest)")
 
-    if args.spec and args.mode != "network":
-        raise SystemExit("❌ --spec: nur --mode network (die anderen Einstiege nehmen kein Spec).")
-    if args.spec and not os.path.exists(args.spec):
-        raise SystemExit(f"❌ --spec fehlt: {args.spec}")
-
-    # --value-only (v20-Zwei-Klassen-Schwarm): expliziter Modus statt
-    # Epsilon-Hack -- pcr_full_prob=0.0 heisst "kein Zug voll", das
-    # --sims-Budget wird zum Cheap-Budget jedes Zugs.
-    _resolved_pcr_full_prob = args.pcr_full_prob
-    _resolved_pcr_cheap_sims = args.pcr_cheap_sims
-    if args.value_only:
-        if args.pcr_full_prob is not None:
-            raise SystemExit("❌ --value-only und --pcr-full-prob schliessen sich aus.")
-        if args.mode != "network":
-            raise SystemExit("❌ --value-only ist nur mit --mode network sinnvoll.")
-        _resolved_pcr_full_prob = 0.0
-        _resolved_pcr_cheap_sims = args.sims
-
-    if args.seed_positions and args.mode != "network":
-        raise SystemExit("❌ --seed-positions: nur --mode network.")
-    if args.seed_positions and not os.path.exists(args.seed_positions):
-        raise SystemExit(f"❌ --seed-positions fehlt: {args.seed_positions}")
+    _resolved_pcr_full_prob, _resolved_pcr_cheap_sims = resolve_cli_knobs(args)
 
     generate_data(
         mode=args.mode,
