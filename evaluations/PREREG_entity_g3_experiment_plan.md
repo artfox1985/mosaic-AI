@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T Seed 1 (par.13, vorlaeufig): A Fenster +4,05 (z 8,4), C +0,91 (z 1,9), D und E null; Seed 2 offen; Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
-<!-- OFFEN: Plan-T-Arenen Seed 2 (t42-t49) laufen auf der zweiten Maschine, Status dort; Verdikt zu Pass-Armen S/E+/Z-d und g4-Erzeugung beim Nutzer -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T VERDIKT beide Seeds (par.13a): A Fenster 52.000 TRAEGT +4,36 (z 9,0), C/E kein Effekt, D kein Verlust; beste Zelle b08 +10,12; Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; Verdikt beim Nutzer; Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 beim Nutzer; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
+<!-- OFFEN: Abschluss b08 mit bester Plan-S-Spec gegen tessa_live (Nutzer); Verdikt zu Pass-Armen S/E+/Z-d und g4-Erzeugung beim Nutzer -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -1016,3 +1016,36 @@ Vermengte Paare AC=DE -0,68, AD=CE +0,74, AE=CD +0,73, alle |z| unter 1,7.
 - **Kennzahlen, Effekt A** (auf B minus A): Strafleiste -0,65, volle Spalten +0,09, volle Zeilen +0,05, Plattenpunkte
   Spezialfelder +1,19 / Vertikale +0,58 / Ecken +0,27 / Mehrfarbige Felder -0,26; Netto je Runde R1 -0,36, R2 +0,31,
   R3 +1,17, R4 +1,79, R5 +0,33. Der Gewinn sitzt in R3/R4 und bei den Spezialfeldern.
+
+## par.13a Plan T: VERDIKT mit beiden Trainings-Seeds (2026-12-15)
+
+Arenen Seed 2 (t42-t49) auf der zweiten Maschine, Status dort "fertig 2026-12-15T01:57:42"; 64 Arena-Dateien plus
+Smoke nach `evaluations/artifacts/` geholt, 65/65 hashgleich zur Freigabe (Liste `data/g3_plan_t_arena_s2_fetched.sha256`;
+die Pruefsummen VOR dem Start drueben sind nicht belegt). Auswertung `plan_t_factorial_summary.py --seeds 1,2`, Artefakt
+`plan_t_factorial_summary_s12.json`; Haupteffekte vom Koordinator am Artefakt nachgelesen. Grundmenge 16 Arenen zu 200
+Paaren, Bloecke zu 5 Paaren, 160 je Zelle gepoolt; Einheit Punkte je Partie B minus A (A = g2-b87sN).
+
+**Fehler nach par.6** ("Block-SE PLUS Seed-Streuung") ist `se_registriert` (0,48); das Verdikt ist unter allen vier
+gefuehrten Varianten (se_block 0,33, se_tau 0,44, se_seed 0,36, se_registriert) dasselbe.
+
+| Faktor | Effekt | z (se_registriert) | z (se_block) | s1 / s2 | Verdikt |
+| --- | --- | --- | --- | --- | --- |
+| A Fenster 52.000 | +4,36 | 9,00 | 13,3 | +4,05 / +4,66 | TRAEGT |
+| C Form-Ziel | +0,55 | 1,13 | 1,67 | +0,91 / +0,18 | kein Effekt nachgewiesen |
+| D Chip-Gedaechtnis | -0,06 | -0,13 | -0,19 | +0,34 / -0,47 | kein Verlust (umgekehrte Beweislast erfuellt); Standard ab g4 |
+| E Weight Decay | +0,28 | 0,59 | 0,87 | +0,29 / +0,28 | kein Effekt nachgewiesen |
+
+Vermengte Paare AC=DE -0,22, AD=CE +0,27, AE=CD +0,41, alle |z| unter 1. Zellen gepoolt (Margin, z): b01 +5,00,
+b02 +9,59, b03 +5,63, b04 +9,22, b05 +4,54, b06 +9,09, b07 +5,43, **b08 +10,12 (z 24,9), beste Zelle**; alle vier
+52.000er-Zellen liegen zwischen +9,1 und +10,1, alle vier 26.000er zwischen +4,5 und +5,6.
+
+- **C faellt gegenueber Seed 1 ab** (+0,91 auf +0,18): die Seed-1-Naehe zur Schwelle war Seed-Rauschen.
+- **Kennzahlen, Effekt A gepoolt** (B minus A): Strafleiste -0,46, volle Spalten +0,13, Spalten >= 4 +0,06, volle
+  Zeilen +0,05, Plattenpunkte Spezialfelder +1,21 / Vertikale +1,06 / Ecken +0,34; das Bild aus Seed 1 (par.13) haelt.
+- **Laufzeit:** Summe der 16 Arena-Wanduhren Seed 2 52.127 s, Ketten-Status drueben 16.374 s; passt NICHT
+  (vermutlich zaehlt der Status ab dem letzten Wiederanlauf, ungeprueft). t42-t45 laufen mit 9,4-13,1 s je Partie
+  etwa doppelt so lang wie t46-t49 (5,7-6,8 s), Ursache aus den Artefakten nicht belegt.
+- **Folgen:** A (52.000) geht als Fenster in g4 (Nutzer 2026-12-14: *"schaut also nach 52k spielen aus"*); C und E
+  NICHT als Standard; D ohnehin gesetzt. Der Abschluss nach par.6 (beste Zelle b08 mit bester Plan-S-Spec gegen
+  `tessa_live`) und die Bestaetigungs-Arena des g4-Pakets (`PREREG_entity_g4_experiment_plan.md` par.9) laufen nur auf
+  Wort des Nutzers.
