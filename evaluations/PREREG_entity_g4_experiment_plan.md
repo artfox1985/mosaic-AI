@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung par.4a, Sonde par.4b: S kostet 1,34x E (Wanduhr), W3 faellt, Divergenz aehnlich in allen Armen; Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Pass-Modus der Labels je Teil des Splits (par.4c); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -558,4 +558,19 @@ Jene Prereg ist ENTSCHIEDEN (par.11 dort: Tessa nach zwei Generationen geschlage
    Promotion nur ueber `/mosaic-champion-promotion` (kanonische Liste `docs/promotion_checklist.md`).
 2. **Voraussetzungen vor einer Promotion** (search_generations par.9c, dort nicht am Code nachgeprueft): S0 in `py.rs`
    (GUI) und Referee verdrahten (Nr. 2); Rust-Tests, die vom Champion ownership/opp_points verlangen (Nr. 11).
+
+### par.4c ENTSCHEID S in der Erzeugung: Split 50 % nach Partien (Nutzer 2026-12-16)
+
+Nutzer 2026-12-16 auf die Frage, ob S (zweiter Pass, `two_pass_symmetric` 1) in die g4-Erzeugung kommt: *"ich haette
+gesagt teilweise (50%)."* Das ist Weg W1 aus par.4a mit q = 0,5: die Haelfte der g4-Partien mit S-Spec, die andere
+Haelfte Einpass wie die g3-Erzeugung; zwei Self-Play-Laeufe, zwei Specs, kein Bau.
+
+- **Kosten (HERLEITUNG aus gemessenen Planungsgroessen):** Einpass 3,24 s, S 4,36 s je Partie bei 10 Threads (par.4b
+  ERGEBNIS, n 100 je Arm, Faktor 1,34); bei q = 0,5 im Mittel rund 3,80 s je Partie, also rund 1,17x der reinen
+  Einpass-Erzeugung (statt rund 1,55x nach der aelteren Herleitung in par.4a).
+- **Offen vor dem Start der Erzeugung:** der Pass-Modus der LABELS je Teil (par.4a, Spalte "Offene Frage" zu W1);
+  Partienzahl und Seeds je Teil; Erzeuger-Netz und Specs (Kopf-Ast nach par.9a-3, S0-Tiling mit Loeser-Eingaben
+  bis zum Entscheid zum Netz-Tiling). Alles vor dem Start ueber den Generationswechsel festzulegen.
+- **Korpusqualitaet bleibt ungemessen** (par.4a Punkt 3): der Split legt die Erzeugung fest, er belegt nicht, dass
+  ein S-Teilkorpus das bessere Netz ergibt.
 
