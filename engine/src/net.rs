@@ -1004,7 +1004,8 @@ pub(crate) fn native_outputs_for(
 /// seit 2026-12-04 das Akteur/Kritiker-ONNX aus tools/export_actor_critic_onnx.py
 /// (`actor.conv.pos` UND `critic.conv.pos`, `EntityNet::load_actor_critic`: Policy
 /// vom Akteur, alles andere vom Kritiker) und das Zwei-Tuerme-ONNX aus
-/// tools/export_towers_onnx.py (`towers.conv.pos`, `EntityNet::load_towers`, g2-b35). Die
+/// tools/export_towers_onnx.py (`towers.conv.pos`, `EntityNet::load_towers`, g2-b35) und das Gesamtnetz
+/// mit Tiling-Modul aus export_onnx.py (Arm D3, `EntityNet::load_tiling_module`). Die
 /// Selbstpruefung gegen tract laeuft fuer alle drei gleich (policy, value samt value_p,
 /// points, opp_points). Kein Entity-Netz -> `None` (tract bleibt). Entity-Netz, aber Laden
 /// oder Selbstpruefung scheitert -> Fehler: ein eingeschalteter Schalter, der still
@@ -1031,6 +1032,10 @@ fn build_entity_native(
         EntityNet::load_actor_critic(path, c, flat)
     } else if EntityNet::onnx_is_towers(path) {
         EntityNet::load_towers(path, c, flat)
+    } else if EntityNet::onnx_is_tiling_module(path) {
+        // Arm D3: Gesamtnetz Tiling-Modul + Basisnetz (`base.conv.pos`, `tiling_module.out.weight`);
+        // `flat` ist der Engine-Eingang ohne Loeser-Werte.
+        EntityNet::load_tiling_module(path, c, flat)
     } else {
         return Ok(None);
     };

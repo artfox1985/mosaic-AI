@@ -30,13 +30,18 @@ ECHTEN Werten, an denselben Stellungen:
      `state_to_planes` gebaut (920er-Breite, Umgebung wie das Rezept; UNGEPRUEFT, dass `state` dort dieselbe
      Form wie in Korpus-Records hat). Kennzahlen: Wert-Gruppen-MSE/Korrelation und Wertabstand (keine
      Policy-Kennzahlen: Blaetter tragen keine Maske). Einheit: Blatt; Block waere die Quellpartie.
-  E  S0-Abschluesse (optional `--s0-onnx-combined/--s0-onnx-base`): ueber `tiling_choice_compare` und das
-     Binding `mosaic_rust.tiling_s0_compare_batch_json` (Tiling-Beginn Runde 1-4, beide Netze waehlen per
-     S0 einen Abschluss; Anteil gleicher Abschluss). Grenze: das Binding liefert die WAHL, nicht die
-     Endzustaende der Abschluesse; die 92-Werte-Genauigkeit auf Endzustaenden (Besitzer hat gelegt, `EndTiling`
-     steht aus, Gegner nicht gelegt: `net_mcts.rs` ST-Kommentar) ist damit NICHT messbar. Dafuer fehlt ein
-     Binding, das die Abschluss-Endzustaende (`enumerate_tiling_completions`, `completion.final_state`) als
-     Zustands-JSON liefert; mit ihm koennte `--leaf-files` dieselben Records lesen.
+  E  S0-Endzustaende (optional `--s0-states N`): je Tiling-Beginn (Runde 1-4, erster Tiling-Record je Partie,
+     Spieler, Runde; Auswahl `tiling_choice_compare.select_tiling_starts`) die Endzustaende ALLER Abschluesse
+     der Aufzaehlung ueber das Binding `mosaic_rust.tiling_completion_states_json` (Besitzer hat gelegt,
+     `EndTiling` steht aus, `current_player` = Besitzer, `state_to_json(.., true)` wie in Korpus-Records;
+     das ist die Form, die S0 dem Netz zeigt, siehe `tiling_enumeration::completion_states_json`). Je
+     Stellung hoechstens `--s0-max-per-state` gleichmaessig gestreute Abschluesse (Standard 16), insgesamt
+     hoechstens `--s0-max-rows`. Kennzahlen wie D (Wert-Gruppen-MSE/Korrelation, Wertabstand Gesamtnetz gegen
+     Basisnetz mit echten Werten), Einheit: Abschluss-Endzustand; dazu Zahl der Stellungen, Abschluesse je
+     Stellung und Anteil gerissener Aufzaehlungen. Die Stichprobe der Abschluesse ist GEKUERZT (nicht die volle
+     Menge) und waehlt nicht wie S0; sie misst die Genauigkeit des Moduls auf der Art Stellung, die S0 bewertet.
+     (Optional bleibt `--s0-onnx-combined/--s0-onnx-base`: die WAHL des Abschlusses beider Netze ueber
+     `tiling_s0_compare_batch_json`, Anteil gleicher Abschluss.)
 
 Rezept-Umgebung (Cache-Schluessel): Klasse b16 aus `models/entity_g3_train.recipe.json` (920 Breite,
 Chip-Gedaechtnis, Buchung), `MOSAIC_NO_SOLVER_INPUTS` darf NICHT gesetzt sein.
@@ -214,29 +219,66 @@ def batches(ds, rows, batch, device):
         yield planes, states, masks, pol_w, outcome, rnds
 
 
-def leaf_batches(files, limit, batch):
-    """Blatt-Records -> (planes, states) Tensoren (nur Merkmale, ohne Maske)."""
+def state_batches(states, batch):
+    """Zustands-JSON-Dicts (Feld `state` der Records) -> (planes, states) Tensoren (nur Merkmale, ohne Maske)."""
     import torch
     import neural_net
+    pl, st = [], []
+    for state in states:
+        pl.append(neural_net.state_to_planes(state))
+        st.append(torch.tensor(list(neural_net.state_to_tensor(state)), dtype=torch.float32))
+        if len(pl) == batch:
+            yield torch.stack(pl).float(), torch.stack(st)
+            pl, st = [], []
+    if pl:
+        yield torch.stack(pl).float(), torch.stack(st)
+
+
+def leaf_states(files, limit):
+    """Zustaende der Blatt-Records (`leaf_sample`) aus `files`, hoechstens `limit`."""
     from corpus_io import load_records
     n = 0
-    pl, st = [], []
     for f in files:
         for rec in load_records(f):
             if not isinstance(rec, dict) or not rec.get("leaf_sample") or "state" not in rec:
                 continue
-            pl.append(neural_net.state_to_planes(rec["state"]))
-            st.append(torch.tensor(list(neural_net.state_to_tensor(rec["state"])), dtype=torch.float32))
+            yield rec["state"]
             n += 1
-            if len(pl) == batch:
-                yield torch.stack(pl).float(), torch.stack(st)
-                pl, st = [], []
             if n >= limit:
-                break
-        if n >= limit:
-            break
-    if pl:
-        yield torch.stack(pl).float(), torch.stack(st)
+                return
+
+
+def leaf_batches(files, limit, batch):
+    """Blatt-Records -> (planes, states) Tensoren (nur Merkmale, ohne Maske)."""
+    return state_batches(leaf_states(files, limit), batch)
+
+
+def s0_completion_states(files, max_states, max_per_state, max_rows, log=print):
+    """Endzustaende der S0-Abschluesse (Abschnitt E): (Zustands-Dicts, Kennzahlen der Stellungen).
+
+    `files` = Korpus-Dateien; je Tiling-Beginn Runde 1-4 ruft das Binding die Aufzaehlung und liefert hoechstens
+    `max_per_state` gleichmaessig gestreute Endzustaende; insgesamt hoechstens `max_rows`."""
+    import mosaic_rust
+    fn = getattr(mosaic_rust, "tiling_completion_states_json", None)
+    if fn is None:
+        raise SystemExit("mosaic_rust hat tiling_completion_states_json nicht: Wheel neu bauen")
+    sys.path.insert(0, str(ROOT / "tools" / "probes"))
+    import tiling_choice_compare as tcc
+
+    def compare(states_json):
+        return [json.loads(fn(sj, None, max_per_state)) for sj in states_json]
+
+    rows = tcc.collect(files, compare, max_states=max_states, log=log)["rows"]
+    states, info = [], {"stellungen": len(rows), "abschluesse_gesamt": 0, "gerissen": 0, "leer": 0}
+    for r in rows:
+        info["abschluesse_gesamt"] += int(r["completions"])
+        info["gerissen"] += int(bool(r["budget_exhausted"] or r["cap_hit"]))
+        info["leer"] += int(r["completions"] == 0)
+        for it in r["items"]:
+            if len(states) < max_rows:
+                states.append(it["state"])
+    info["zustaende"] = len(states)
+    return states, info
 
 
 def main(argv=None) -> int:
@@ -256,6 +298,11 @@ def main(argv=None) -> int:
     ap.add_argument("--s0-onnx-combined", default=None)
     ap.add_argument("--s0-onnx-base", default=None)
     ap.add_argument("--s0-max-states", type=int, default=1000)
+    ap.add_argument("--s0-states", type=int, default=0,
+                    help="Abschnitt E: Zahl der Tiling-Beginn-Stellungen, deren Abschluss-Endzustaende gemessen "
+                         "werden (0 = aus)")
+    ap.add_argument("--s0-max-per-state", type=int, default=16)
+    ap.add_argument("--s0-max-rows", type=int, default=20000)
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -377,16 +424,48 @@ def main(argv=None) -> int:
         else:
             result["D_blaetter"] = {"n_blaetter": 0, "hinweis": "keine Blatt-Records in --leaf-files"}
 
-    # E S0-Abschluesse
+    # E S0-Endzustaende (Binding `tiling_completion_states_json`)
+    if args.s0_states > 0:
+        sys.path.insert(0, str(ROOT / "tools" / "probes"))
+        import tiling_choice_compare as tcc
+        files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
+        e_states, e_info = s0_completion_states(files, args.s0_states, args.s0_max_per_state, args.s0_max_rows)
+        ep, eo = [], []
+        sums_e = None
+        for planes, states in state_batches(e_states, args.batch):
+            planes, states = planes.to(dev), states.to(dev)
+            with torch.no_grad():
+                got = dict(zip(comb.output_names(), comb(planes, states)))
+                ref = dict(zip(base_ref.output_names(), base_ref(planes, states)))
+                ep.append(comb.last["pred"].cpu())
+                eo.append(comb.last["oracle"].cpu())
+                dv = (ref["value"].reshape(-1) - got["value"].reshape(-1)).double().cpu()
+                sums_e = add_sums(sums_e, {"rows": int(dv.numel()), "dv_abs": float(dv.abs().sum()),
+                                           "dv_sq": float((dv ** 2).sum())})
+            print(f"   S0-Endzustaende {sums_e['rows']:,}/{len(e_states):,}", flush=True)
+        if ep:
+            n = sums_e["rows"]
+            result["E_s0_endzustaende"] = {
+                "n_zustaende": n, **e_info,
+                "wert_gruppen": group_metrics(torch.cat(ep), torch.cat(eo), tm.VALUE_GROUPS),
+                "wert_abstand_abs_mittel": sums_e["dv_abs"] / n,
+                "wert_abstand_rms": (sums_e["dv_sq"] / n) ** 0.5,
+                "grundmenge": (f"Endzustaende der S0-Abschluesse, hoechstens {args.s0_max_per_state} je Stellung "
+                               "(gestreut), Tiling-Beginn Runde 1-4"),
+                "einheit": "Abschluss-Endzustand"}
+        else:
+            result["E_s0_endzustaende"] = {"n_zustaende": 0, **e_info, "hinweis": "keine Endzustaende"}
+
+    # E (Wahl) optional: welchen Abschluss waehlen beide Netze
     if args.s0_onnx_combined and args.s0_onnx_base:
         sys.path.insert(0, str(ROOT / "tools" / "probes"))
         import tiling_choice_compare as tcc
         compare = tcc.default_compare([args.s0_onnx_combined, args.s0_onnx_base])
         files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
         rows_s0 = tcc.collect(files, compare, max_states=args.s0_max_states)["rows"]
-        result["E_s0_abschluesse"] = tcc.summarize(rows_s0, labels=("gesamtnetz", "basisnetz"))
-        result["E_s0_abschluesse_grenze"] = ("Wahl des Abschlusses, nicht die 92-Werte-Genauigkeit auf Abschluss-"
-                                             "Endzustaenden (Binding fehlt, siehe Kopf)")
+        result["E_s0_wahl"] = tcc.summarize(rows_s0, labels=("gesamtnetz", "basisnetz"))
+        result["E_s0_wahl_grenze"] = ("Wahl des Abschlusses, nicht die 92-Werte-Genauigkeit "
+                                      "(die misst E_s0_endzustaende mit --s0-states)")
 
     wall, cpu = time.monotonic() - t0, time.process_time() - c0
     result["laufzeit"] = {"wanduhr_s": wall, "cpu_s": cpu, "threads": torch.get_num_threads(),

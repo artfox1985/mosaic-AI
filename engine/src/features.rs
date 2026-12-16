@@ -629,6 +629,30 @@ pub const SOLVER_INPUT_VALUES: usize = 2 + TILING_PROJECTION_VALUES;
 /// Basisbreite der Variante ohne Loeser-Werte.
 pub const INPUT_SIZE_NO_SOLVER: usize = INPUT_SIZE - SOLVER_INPUT_VALUES;
 
+/// Erster Index der 90 Werte der Tiling-Projektion (Abschnitt 17) im Bestandsvektor.
+pub const SOLVER_PROJECTION_START: usize = 794;
+/// Beginn des Spielerblocks (Punktestand, dann `estimated_score`) und seine Laenge.
+const PLAYER_BLOCK_START: usize = 88;
+const PLAYER_BLOCK_LEN: usize = 52;
+
+/// Stellen der 92 Loeser-Werte im Vektor MIT ihnen, aufsteigend: `estimated_score` je Spieler
+/// (Spielerblock ab 88, Offset 1, Block 52 lang), dann die 90 Werte der Tiling-Projektion ab 794.
+/// EINZIGE Liste in Rust (Spiegel: `neural_net.SOLVER_INPUT_INDICES`); der native Pfad des
+/// Tiling-Moduls (`entity_infer.rs`, Arm D3) und der Test der Variante lesen sie hier.
+pub const SOLVER_INPUT_INDICES: [usize; SOLVER_INPUT_VALUES] = solver_input_indices();
+
+const fn solver_input_indices() -> [usize; SOLVER_INPUT_VALUES] {
+    let mut idx = [0usize; SOLVER_INPUT_VALUES];
+    idx[0] = PLAYER_BLOCK_START + 1;
+    idx[1] = PLAYER_BLOCK_START + PLAYER_BLOCK_LEN + 1;
+    let mut i = 2;
+    while i < SOLVER_INPUT_VALUES {
+        idx[i] = SOLVER_PROJECTION_START + (i - 2);
+        i += 1;
+    }
+    idx
+}
+
 /// Basisbreiten (vor Chip-Gedaechtnis und Rundenabrechnung), fuer die die
 /// Variante gebaut ist: 888 und E4 (936). Der Zwischenstufen-Block
 /// (`pending_stage.rs`, 1790/1838) gehoert der entfernten PPO-Linie und ist
@@ -4331,8 +4355,11 @@ mod tests {
     /// Spieler (Spielerblock beginnt bei 88, Offset 1, Block 52 lang) und die
     /// 90 Werte der Tiling-Projektion ab 794.
     fn solver_value_indices() -> Vec<usize> {
+        // Eine Liste (`SOLVER_INPUT_INDICES`); die Rechnung aus den Abschnittsgrenzen bleibt
+        // als Gegenprobe der Konstanten.
         let mut idx = vec![89usize, 88 + 52 + 1];
         idx.extend(LEN_BEFORE_TILING_PROJECTION..LEN_BEFORE_ORDERED_DESIGNS);
+        assert_eq!(idx, SOLVER_INPUT_INDICES.to_vec(), "Liste der Loeser-Stellen");
         idx
     }
 

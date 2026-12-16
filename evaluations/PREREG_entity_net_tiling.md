@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python), offen: Nutzer-Entscheid Engine-Aenderung fuer nativen Pfad, Binding fuer S0-Endzustaende, Bitgleichheits-Nachweis; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache fertig (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: Bitgleichheit nach Wheel-Bau, echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1186,4 +1186,20 @@ Offen:
 - **Bitgleichheit "Default aus"** und ein Lauf mit echtem Modell, Cache, Resume und Rundenbloecken (Stufe 2 braucht
   vermutlich `--margin-round-blocks leaf` wie die g3-b18-Kette) stehen aus.
 - Ungeklaert: das aus dem Checkpoint gebaute Basisnetz weicht um rund 1e-8 vom Original ab (Test mit atol 1e-6).
+
+**Bau D3, Engine-Seite (2026-12-16, Nutzer-Wort "Ja, bauen"; Subagent, selbst kompiliert und getestet):**
+- **Nativer Pfad:** `EntityNet::onnx_is_tiling_module` erkennt das Gesamtnetz an den Initialisierern `base.conv.pos`
+  und `tiling_module.out.weight`, `EntityNet::load_tiling_module` rechnet das Modul, setzt die 92 Werte an die
+  Loeser-Stellen und laeuft dann im Bestandspfad weiter; die Zusatzkanaele werden mit der eingefalteten BN-Skalierung
+  addiert. Bestehende Netze erreichen den Zweig nicht (Erkennung nach Akteur/Kritiker und Zwei-Tuerme, `net.rs`
+  `build_entity_native`). Der Lader ueberspringt INT32/INT64-Initialisierer.
+- **Eine Indexliste:** `features::SOLVER_INPUT_INDICES` (89, 141, 794-883); der Bestandstest prueft sie gegen die
+  Rechnung aus den Abschnittsgrenzen.
+- **S0-Endzustaende:** Binding `tiling_completion_states_json(state_json, pi, max_items)` (`tiling_enumeration.rs`
+  `completion_states_json`), Records in Korpusform; Sonde Abschnitt E nutzt es.
+- **Tests:** `cargo test --release --lib -- tiling completion_states` 114 gruen, 0 rot, 1 ignoriert (Bau 92 s, Tests
+  23 s, neben g3-b21-Training: GEBREMST); darunter "Modul liefert die echten Loeser-Werte -> Gesamtnetz gleich
+  Basisnetz" und "Zusatzkanaele = Bias-Verschiebung der Flachschicht".
+- **Offen:** Bitgleichheit bestehender Netze nach dem Wheel-Bau (Paritaetstest nativ, Anker-Drift), echter Export
+  nach Stufe 1 mit nativem Laden (erst dann sind die angenommenen Initialisierer-Namen belegt).
 

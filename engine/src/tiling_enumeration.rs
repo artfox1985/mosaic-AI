@@ -251,6 +251,59 @@ pub fn select_completion_by_final_score(completions: &[TilingOutcome], pi: usize
     best
 }
 
+/// Endzustaende aller Abschluesse von `pi` als Zustands-JSON (Binding
+/// `lib.rs::tiling_completion_states_json`, Arm D3 `PREREG_entity_net_tiling.md`
+/// par.4i-h-5; Leser: Sonde `tools/probes/tiling_module_fidelity.py` Abschnitt E).
+///
+/// FORM = die, die S0 dem Netz zeigt: `value_select_win_prob` bekommt
+/// `completion.final_state` (Besitzer hat gelegt, `EndTiling` steht aus, der Gegner ist
+/// nicht gelegt) und baut daraus `features_for_net`; der ST-Kommentar in
+/// `net_mcts.rs` nennt dieselbe Form (`current_player` = Besitzer). `current_player`
+/// wird hier auf `pi` gesetzt, wie es ST vor der Aufzaehlung tut; im Spiel ist es dort
+/// schon `pi` (`resolve_tiling_step_value_select` ruft mit `state.current_player`).
+/// Der Zustand ist `state_to_json(.., true)`, dieselbe Fassung wie das `state`-Feld der
+/// Korpus- und Blatt-Records (`self_play.rs`), nicht die `_exact`-Fassung.
+///
+/// Ausgabe: `{"player", "round", "completions" (Zahl), "nodes_used", "budget_exhausted",
+/// "cap_hit", "items": [{"first_step" (Debug-Text des `TilingStep`), "points"
+/// (Punktzuwachs bis zum Abschluss), "state"}]}`, `items` in Fundreihenfolge der
+/// Aufzaehlung. `max_items` kuerzt die Liste auf gleichmaessig gestreute Eintraege
+/// (Zaehler `completions` bleibt die volle Zahl); `None` = alle.
+pub fn completion_states_json(state: &GameState, pi: usize, max_items: Option<usize>) -> Result<serde_json::Value, String> {
+    if pi >= state.players.len() {
+        return Err(format!("player {pi} ausserhalb 0..{}", state.players.len()));
+    }
+    let mut base = state.clone();
+    base.current_player = pi;
+    let e = enumerate_tiling_completions(&base, pi);
+    let total = e.completions.len();
+    let keep: Vec<usize> = match max_items {
+        Some(m) if m > 0 && m < total => (0..m).map(|k| k * total / m).collect(),
+        Some(0) => Vec::new(),
+        _ => (0..total).collect(),
+    };
+    let items: Vec<serde_json::Value> = keep
+        .into_iter()
+        .map(|i| {
+            let c = &e.completions[i];
+            serde_json::json!({
+                "first_step": format!("{:?}", c.first_step),
+                "points": c.points,
+                "state": crate::serialize::state_to_json(&c.final_state, true),
+            })
+        })
+        .collect();
+    Ok(serde_json::json!({
+        "player": pi,
+        "round": state.round_number,
+        "completions": total,
+        "nodes_used": e.nodes_used,
+        "budget_exhausted": e.budget_exhausted,
+        "cap_hit": e.cap_hit,
+        "items": items,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,5 +395,41 @@ mod tests {
         assert!(leaves >= 1);
         assert_eq!(completion_final_score(&b, 0), b_score);
         assert!(v >= b_score, "vollstaendige Aufzaehlung darf nicht unter dem Bestand liegen: {v} < {b_score}");
+    }
+
+    /// Binding-Inneres: Zahl und Reihenfolge wie die Aufzaehlung, Form = `final_state` mit
+    /// `current_player` = Besitzer, Merkmale aus dem JSON gleich den direkten Merkmalen des
+    /// Endzustands (das, was `features_for_net` in S0 bekommt), Kuerzung gestreut.
+    #[test]
+    fn completion_states_json_matches_enumeration_and_s0_form() {
+        let mut s = round5_chip_state();
+        s.current_player = 1; // Besitzer ist `pi`, nicht der Zustand: wird gesetzt
+        let e = enumerate_tiling_completions(&s, 0);
+        let j = completion_states_json(&s, 0, None).unwrap();
+        let items = j["items"].as_array().unwrap();
+        assert_eq!(j["completions"].as_u64().unwrap() as usize, e.completions.len());
+        assert_eq!(items.len(), e.completions.len());
+        assert_eq!((j["budget_exhausted"].as_bool(), j["cap_hit"].as_bool()), (Some(false), Some(false)));
+        assert_eq!(j["nodes_used"].as_u64().unwrap(), u64::from(e.nodes_used));
+        assert_eq!((j["player"].as_u64(), j["round"].as_u64()), (Some(0), Some(5)));
+        for (it, c) in items.iter().zip(e.completions.iter()) {
+            assert_eq!(it["points"].as_i64().unwrap(), i64::from(c.points));
+            assert_eq!(it["first_step"].as_str().unwrap(), format!("{:?}", c.first_step));
+            let st = &it["state"];
+            assert_eq!(st["current_player"].as_u64(), Some(0), "Besitzer am Zug");
+            let mut want = c.final_state.clone();
+            want.current_player = 0;
+            let direct = crate::features::state_to_features_direct(&want);
+            let via = crate::features::state_to_features(st);
+            assert_eq!(direct, via, "JSON-Merkmale weichen von den direkten Merkmalen des Endzustands ab");
+        }
+        // Kuerzung: gleichmaessig gestreut, erster Eintrag bleibt, Zaehler voll.
+        let m = 3.min(e.completions.len());
+        let cut = completion_states_json(&s, 0, Some(m)).unwrap();
+        assert_eq!(cut["items"].as_array().unwrap().len(), m);
+        assert_eq!(cut["completions"].as_u64().unwrap() as usize, e.completions.len());
+        assert_eq!(cut["items"][0]["first_step"], items[0]["first_step"]);
+        assert_eq!(completion_states_json(&s, 0, Some(0)).unwrap()["items"].as_array().unwrap().len(), 0);
+        assert!(completion_states_json(&s, 2, None).is_err());
     }
 }

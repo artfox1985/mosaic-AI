@@ -185,6 +185,16 @@ def _wrap_tiling_module(model, tiling_state: dict):
     net = CombinedTilingNet(TilingModule(**module_kwargs_from_state(tiling_state)), model, stage=2)
     net.load_state_dict(tiling_state, strict=False)
     net.eval()
+    if net.extra_proj is not None:
+        # Stabile Namen fuer den nativen Pfad (`entity_infer.rs`, `load_tiling_module`): ein `Linear` OHNE
+        # Bias exportiert torch als MatMul mit anonymem Gewicht, MIT Bias als Gemm mit den benannten
+        # Initializern `extra_proj.weight` / `extra_proj.bias`. Der Bias ist null, die Rechnung bleibt gleich.
+        old = net.extra_proj
+        lin = torch.nn.Linear(old.in_features, old.out_features, bias=True)
+        with torch.no_grad():
+            lin.weight.copy_(old.weight)
+            lin.bias.zero_()
+        net.extra_proj = lin
     return net, net.free_width
 
 

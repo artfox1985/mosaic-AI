@@ -2966,6 +2966,33 @@ fn tiling_candidates_json(
     Ok(serde_json::Value::Array(out).to_string())
 }
 
+/// Endzustaende aller Tiling-Abschluesse von `pi` als Zustands-JSON (Arm D3,
+/// `PREREG_entity_net_tiling.md` par.4i-h-5; Sonde `tools/probes/tiling_module_fidelity.py`
+/// Abschnitt E). Form und Felder: `tiling_enumeration::completion_states_json` (Besitzer hat
+/// gelegt, `EndTiling` steht aus, `current_player` = `pi`; Zustand wie das `state`-Feld der
+/// Korpus-Records), dazu `first_step`, `points` und die Budget-Flags. Erwartet Phase Tiling;
+/// `max_items` kuerzt die Liste gleichmaessig (`None` = alle). Fester Seed 0 fuer den Zustands-
+/// Parser: der RNG mischt nur verdeckte Sammlungen, die das Tiling nicht liest.
+#[pyfunction]
+#[pyo3(signature = (state_json, pi=None, max_items=None))]
+fn tiling_completion_states_json(state_json: String, pi: Option<usize>, max_items: Option<usize>) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    let parsed: serde_json::Value = serde_json::from_str(&state_json)
+        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
+    let mut rng = StdRng::seed_from_u64(0);
+    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
+    if state.phase != crate::state::Phase::Tiling {
+        return Err(PyValueError::new_err(format!("erwartet Phase Tiling, gefunden {:?}", state.phase)));
+    }
+    let pi = pi.unwrap_or(state.current_player);
+    crate::tiling_enumeration::completion_states_json(&state, pi, max_items)
+        .map(|v| v.to_string())
+        .map_err(PyValueError::new_err)
+}
+
 /// Task #20-Validierung: einen TILING-Zustand ueber den Rundenuebergang in die
 /// naechste DRAFTING-Stellung weiterschalten, mit gesetztem Zufalls-Seed.
 ///
@@ -3461,6 +3488,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(net_leaf_children_states_json_batch, m)?)?;
     m.add_function(wrap_pyfunction!(heuristic_arena_choice_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_choice_state_json, m)?)?;
+    m.add_function(wrap_pyfunction!(tiling_completion_states_json, m)?)?;
     m.add_function(wrap_pyfunction!(start_placement_choice_state_json, m)?)?;
     m.add_class::<crate::py::PyGame>()?;
     m.add_class::<crate::referee::RefereeGame>()?;
@@ -3899,6 +3927,21 @@ mod tiling_s0_compare_tests {
         // Index; PyErr::to_string braucht im Test keinen Interpreter, darum nur is_err).
         assert!(tiling_s0_compare_batch_json(vec![ok, jd], vec![]).is_err());
         assert!(tiling_s0_compare_batch_json(vec![], vec!["gibt_es_nicht.onnx".into()]).is_err());
+    }
+
+    #[test]
+    fn completion_states_binding_rejects_bad_input_and_returns_items() {
+        assert!(tiling_completion_states_json("{".into(), None, None).is_err());
+        let mut d = round_state(2);
+        d.phase = Phase::Drafting;
+        let jd = crate::serialize::state_to_json(&d, true).to_string();
+        assert!(tiling_completion_states_json(jd, None, None).is_err());
+        let j = crate::serialize::state_to_json(&round_state(3), true).to_string();
+        let out: serde_json::Value =
+            serde_json::from_str(&tiling_completion_states_json(j.clone(), Some(0), Some(2)).unwrap()).unwrap();
+        assert!(out["completions"].as_u64().unwrap() >= 1);
+        assert!(!out["items"].as_array().unwrap().is_empty() && out["items"].as_array().unwrap().len() <= 2);
+        assert!(tiling_completion_states_json(j, Some(5), None).is_err());
     }
 
     #[test]
