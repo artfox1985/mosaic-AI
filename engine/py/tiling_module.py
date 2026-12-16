@@ -380,3 +380,20 @@ def combined_from_checkpoint(ckpt: dict):
     net.load_state_dict({k: v for k, v in state.items() if k.startswith((MODULE_PREFIX, EXTRA_PREFIX))},
                         strict=False)
     return net.eval(), base.eval()
+
+
+def graft_frozen_base_keys(combined_state: dict, base_state: dict) -> tuple:
+    """Stufe 1 laeuft mit `--margin-round-blocks none`: das Basisnetz wird ohne die Rundenbloecke gebaut, der
+    Checkpoint verliert `margin_round_heads.*` und `margin_round_mode` von g3-b18sN. Weil die Basis in Stufe 1
+    eingefroren ist, sind diese Gewichte unveraendert die des Basisnetzes und werden hier exakt zurueckgesetzt.
+    Bedingung: jeder gemeinsame Basisschluessel ist bitgleich (sonst ValueError, etwa bei Stufe 2 mit
+    lernender Basis). Rueckgabe (neuer Zustand, Liste der eingesetzten Schluessel)."""
+    shared = [k for k in combined_state if k in base_state]
+    changed = [k for k in shared if not torch.equal(combined_state[k].cpu(), base_state[k].cpu())]
+    if changed:
+        raise ValueError(f"Basis nicht eingefroren: {len(changed)} Tensoren verschieden, z.B. {changed[:3]}")
+    added = [k for k in base_state if k not in combined_state]
+    out = OrderedDict(combined_state)
+    for k in added:
+        out[k] = base_state[k]
+    return out, added

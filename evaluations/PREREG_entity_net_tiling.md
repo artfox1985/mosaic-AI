@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g). DAgger-Arm: Schueler g3-b20 verliert gegen Lehrer g3-b18 S0 -7,74 (z -11,4), mit ST -5,23 (z -7,2), Rest aus Strafe im Drafting (par.4i-h-3); Runde 1 vorbereitet, Arm D3 registriert (par.4i-h-5). -->
-<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3 Stufe 1 laeuft (g3-b24sN_t1, Schwelle ein Viertel der Seed-Kontrolle), danach Export und natives Laden (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1297,6 +1297,61 @@ Offen:
 - **Offen:** echter Export nach Stufe 1 mit nativem Laden (erst dann sind die angenommenen Initialisierer-Namen
   belegt).
 
+
+**Lauf Stufe 1, registriert VOR dem Lauf (2026-12-16, Nutzer: *"Ja, D3 Stufe 1 starten"*):**
+- **Ort und Form:** HAUPTMASCHINE, GPU; Rezept `models/entity_g3_d3.recipe.json` (common/env und Klassenfelder wie
+  b16 aus `entity_g3_train.recipe.json`, ohne `epoch_snapshots`), `--load g3-b18sN`, Spec-Standards (hidden 512,
+  layers 3, extra 0, w_effect 1, w_mse 0,1). Namen `g3-b24sN_t1`.
+- **Lernrate:** das Modul startet kalt, die Linien-Lernrate 5e-5 gilt fuer warm gestartete Netze. Ein Smoke
+  (Klasse `t1smoke`, Seed 1) vergleicht 3e-4, 1e-3 und 3e-3 auf je 5 Prozent einer Epoche; genommen wird die mit dem
+  kleinsten Stufenverlust am Ende des Teilstuecks (Gleichstand: die kleinere). Epochenzahl wird nach dem Smoke
+  festgelegt und hier nachgetragen.
+  **Aenderung nach dem ersten Smoke-Lauf (2026-12-16, vor den beiden anderen):** `train.py` schreibt den
+  Stufenverlust nicht ins Manifest (`epoch_history` traegt nur die Linien-Verluste). Gewaehlt wird darum mit der
+  Treue-Sonde Teil A (5.000 Val-Zeilen, Seed 20261216): kleinster RMS des Wertabstands, bei Gleichstand (Abstand
+  unter 0,005) der kleinere Anteil abweichender Top-1-Zuege. Das sind die Groessen des Erfolgskriteriums.
+- **Erfolgskriterium (Treue-Sonde `tools/probes/tiling_module_fidelity.py`, Teil A und B, 20.000 Val-Zeilen, Seed
+  20261216):** Gesamtnetz g3-b24sN_t1 gegen g3-b18sN mit echten Werten, Massstab Seed-Kontrolle g3-b18s1 gegen
+  g3-b18s2 auf denselben Zeilen. "Deutlich unter der Seed-Kontrolle" heisst hier: Anteil abweichender Top-1-Zuege
+  (Drafting-Zeilen mit `pol_w` > 0) UND RMS des Wertabstands je hoechstens ein Viertel des Werts der Seed-Kontrolle.
+  Das Viertel ist eine Setzung (keine Messung), festgelegt vor dem Lauf. Verfehlt: Stufe 2 startet nicht, Befund an
+  den Nutzer.
+- **Danach** (nur bei Erfolg): Export `export_onnx.py` und natives Laden (belegt die Initialisierer-Namen), Sonde Teil
+  E auf S0-Endzustaenden als Zusatzbefund ohne Schwelle.
+
+**Smoke Stufe 1 (2026-12-16, HAUPTMASCHINE, GPU, ohne Nebenlast auf der GPU):** je Lernrate 5 Prozent einer Epoche
+(1.919 von 38.362 Batches zu 256 Zeilen), Seed 1, 244 s Wanduhr je Lauf (davon 158 s Datenaufbau). Treue-Sonde Teil A,
+Grundmenge 5.000 Val-Zeilen (3.784 mit Policy), Einheit Zeile; Artefakte `tiling_module_fidelity_g3-b24s1_t1smoke_*.json`:
+
+| Lernrate | abweichende Top-1-Zuege | Wert-RMS | Korrelation Projektion | estimated_score |
+| --- | --- | --- | --- | --- |
+| 3e-4 | 9,4 % | 0,213 | 0,28 | 0,71 |
+| 1e-3 | 9,1 % | 0,215 | 0,29 | 0,71 |
+| 3e-3 | 9,8 % | 0,221 | 0,26 | 0,61 |
+| Seed-Kontrolle g3-b18s1/s2 | 17,3 % | 0,108 | | |
+
+Gewaehlt nach der Regel: 1e-3 (RMS gleichauf unter 0,005, weniger abweichende Zuege). Stufe 1 mit 3 Epochen, cosine
+`lr_t_max` 3 (Klasse `t1`). Schwelle damit: abweichende Zuege hoechstens 4,3 %, Wert-RMS hoechstens 0,027.
+
+Drei Funde im Smoke, alle behoben ohne Engine-Aenderung:
+1. **Rundenbloecke fehlen im Gesamt-Checkpoint.** Stufe 1 baut die Basis mit `--margin-round-blocks none`, die 17
+   Schluessel `margin_round_heads.*`/`margin_round_mode` von g3-b18sN fallen beim Laden weg (alle uebrigen
+   Basisgewichte bitgleich, nachgeprueft). Bei eingefrorener Basis exakt zurueckzusetzen:
+   `tools/d3_graft_round_blocks.py` (`tiling_module.graft_frozen_base_keys`, bricht bei veraenderter Basis ab), Name
+   `g3-b24sN_t1rb`. Der Wirkungsverlust der Stufe 1 vergleicht dabei den HAUPTwert, nicht die Rundenbloecke (die lesen
+   dieselben Rumpfmerkmale); gemessen wird mit Rundenbloecken: Smoke 1e-3 nach dem Einsetzen RMS 0,195 statt 0,215,
+   Zuege unveraendert 9,1 %.
+2. **Exportnamen:** `torch.onnx` benennt nach `model.state_dict()`, und `CombinedTilingNet.state_dict` gibt die
+   Basis ohne Praefix zurueck; die Engine erkennt das Gesamtnetz aber an `base.conv.pos`. `export_onnx.py` exportiert
+   jetzt mit der Modul-Fassung (Test `GraftAndExportNames`). Der automatische Export am Ende von `train.py` bleibt
+   ohne Praefix und ist fuer das Spiel nicht zu nehmen (die Engine bricht dort laut ab, Breite 920 gegen 828).
+3. **Treue-Sonde:** Val-Cache-Schluessel braucht `MOSAIC_CACHE_MARGIN_DIST` 1 und `MOSAIC_MOON_TARGET_SOURCE` label
+   (wie `round_block_probe`), und `outcome` kam als [B, 1] (Broadcast-Fehler); beides korrigiert.
+
+**Natives Laden belegt (Smoke-Netz):** `export_onnx.py --margin-leaf-mode eu`, Engine meldet `Tiling[...]
+modul=828->920 schichten=3`, Lade-Selbstpruefung 3,05e-5; 200 Zustaende (153 Drafting, 47 Tiling) aus
+`selfplay_g2-b90s1-dice-v2-r1_*`, PyTorch gegen nativ hoechstens 8,4e-5 (value 2,3e-6, policy 8,4e-5), Toleranz 1e-3.
+Das Smoke-Netz trug dabei noch keine Rundenbloecke (Engine: `rundenbloecke=false`); mit Rundenbloecken nachpruefen.
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 

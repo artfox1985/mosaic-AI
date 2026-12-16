@@ -403,5 +403,34 @@ class Export(unittest.TestCase):
         self.assertEqual([o.name for o in proto.graph.output], list(base.output_names()))
 
 
+class GraftAndExportNames(unittest.TestCase):
+    """Stufe 1 verliert die Rundenbloecke beim Laden (bei eingefrorener Basis exakt zurueckzusetzen), und der
+    Export muss die Basis unter `base.` benennen (`entity_infer.rs` onnx_is_tiling_module)."""
+
+    def test_graft_adds_missing_keys(self):
+        base = {"a": torch.ones(2), "margin_round_heads.0.0.weight": torch.full((3,), 2.0)}
+        comb = {"a": torch.ones(2), "tiling_module.out.weight": torch.zeros(1)}
+        out, added = tm.graft_frozen_base_keys(comb, base)
+        self.assertEqual(added, ["margin_round_heads.0.0.weight"])
+        self.assertTrue(torch.equal(out["margin_round_heads.0.0.weight"], base["margin_round_heads.0.0.weight"]))
+        self.assertIn("tiling_module.out.weight", out)
+
+    def test_graft_rejects_changed_base(self):
+        with self.assertRaises(ValueError):
+            tm.graft_frozen_base_keys({"a": torch.zeros(2)}, {"a": torch.ones(2), "b": torch.ones(1)})
+
+    def test_export_state_names_carry_base_prefix(self):
+        import export_onnx
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, "hidden=8,layers=2", {})
+        _b, tstate = tm.split_combined_state(net.state_dict())
+        wrapped, width = export_onnx._wrap_tiling_module(tiny_base(), tstate)
+        self.assertEqual(width, FREE)
+        keys = list(wrapped.state_dict())
+        self.assertIn("base.conv.pos", keys)
+        self.assertIn("tiling_module.out.weight", keys)
+        self.assertNotIn("conv.pos", keys)
+
+
 if __name__ == "__main__":
     unittest.main()

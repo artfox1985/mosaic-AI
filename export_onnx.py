@@ -27,6 +27,7 @@ Margin-Kopf die Ausgaenge `value_m1` = E[x] und `value_m2` = E[x^2] hinten an (N
 alphazero_<version>_moments[_leaf<mode>].onnx). Ohne den Schalter bleibt der Export bitgleich.
 """
 import sys
+import types
 import argparse
 from pathlib import Path
 
@@ -185,6 +186,10 @@ def _wrap_tiling_module(model, tiling_state: dict):
     net = CombinedTilingNet(TilingModule(**module_kwargs_from_state(tiling_state)), model, stage=2)
     net.load_state_dict(tiling_state, strict=False)
     net.eval()
+    # torch.onnx benennt die Initializer nach `model.state_dict()`. `CombinedTilingNet.state_dict` gibt die
+    # Basisschluessel OHNE Praefix zurueck (Checkpoint-Form); die Engine erkennt das Gesamtnetz aber an
+    # `base.conv.pos` (`entity_infer.rs` TILING_BASE_PREFIX). Fuer den Export gilt die Modul-Fassung mit Praefixen.
+    net.state_dict = types.MethodType(torch.nn.Module.state_dict, net)
     if net.extra_proj is not None:
         # Stabile Namen fuer den nativen Pfad (`entity_infer.rs`, `load_tiling_module`): ein `Linear` OHNE
         # Bias exportiert torch als MatMul mit anonymem Gewicht, MIT Bias als Gemm mit den benannten

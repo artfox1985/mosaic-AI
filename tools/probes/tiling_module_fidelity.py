@@ -75,6 +75,13 @@ def apply_recipe_env(cls: str = "b16") -> dict:
         if k in os.environ and os.environ[k] != v:
             raise SystemExit(f"ABBRUCH: {k}={os.environ[k]!r} weicht vom Rezept ({v!r}) ab")
         os.environ[k] = v
+    # Der g3-Val-Cache (.cache_e2ee562e0f4b) stammt aus `round_block_probe`, das zusaetzlich diese beiden
+    # Knoepfe setzt (Artefakt round_block_posttrain_g3-b18s1.json, env.applied_by_tool); ohne sie trifft der
+    # Fenster-Schluessel keinen vorhandenen Cache. Sie bestimmen nur mitgeladene Zielspalten, nicht die Zeilen.
+    for k, v in (("MOSAIC_CACHE_MARGIN_DIST", "1"), ("MOSAIC_MOON_TARGET_SOURCE", "label")):
+        if k in os.environ and os.environ[k] != v:
+            raise SystemExit(f"ABBRUCH: {k}={os.environ[k]!r} weicht vom Val-Cache ({v!r}) ab")
+        os.environ[k] = v
     if os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1":
         raise SystemExit("ABBRUCH: MOSAIC_NO_SOLVER_INPUTS 1 -- die Sonde braucht die 920er-Breite")
     return {"common": rec.get("common", {}), "class": rec["classes"][cls]}
@@ -359,6 +366,7 @@ def main(argv=None) -> int:
                 out_full, _ = comb.tiling_module.forward_with_hidden(
                     states.index_select(1, comb._free_idx))
                 preds[-1] = out_full.cpu()
+            outcome = outcome.reshape(-1)  # kommt als [B, 1]; sonst broadcastet die Differenz auf [B, B]
             tgt.append(((2.0 * outcome - 1.0) - got["value"].reshape(-1)).cpu())
             tgt[-1] = torch.stack([tgt[-1], (outcome >= 0).float().cpu()], 1)
             if base2 is not None:
