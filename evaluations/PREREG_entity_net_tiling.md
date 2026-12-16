@@ -1121,6 +1121,22 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    S0 plus ST ueber `g3-b20sN-st.spec.json`, Lehrer g3-b18sN @400; Seeds 20297800 ff., 20298000 ff., 20299000 ff.,
    gegrept frei), Anweisung `tools/chains/entity_g3_dagger_r1_remote.md`; auf der ZWEITMASCHINE nach den vier
    Arena-Laeufen, Smoke zuerst als Kostenmessung. Gestartet: noch nicht.
+3d. **Nachtraining Runde 1, registriert VOR dem Lauf (2026-12-17; Nutzer: *"es ist das go ahead das thema für die
+   nächsten 8h selbstständig voranzutreiben"*; Kette vom Koordinator geprueft und freigegeben):** Kette
+   `tools/chains/entity_g3_dagger_r1_train.ps1`, Rezept `models/entity_g3_dagger_r1_train.recipe.json`. Je Seed
+   Trainingsliste = 100 DAgger-Dateien des Seeds plus 400 zufaellige Dateien aus `window_entity_g3_52k_train.txt`
+   (`tools/build_dagger_r1_lists.py`, Seed 20261217+N), Val-Satz gleich g3-b20. **DAgger-Anteil 20 Prozent der
+   Trainingsdateien (natuerlich rund 2 Prozent): Annahme, nicht gemessen**; Grund: der g1-Afterburner mit reinem
+   DAgger-Korpus lernte die Partieausgaenge auswendig (PREREG_entity_search_generations.md par.10.17), der
+   Fensteranteil soll den Wertkopf halten. Warm aus g3-b20sN, 2 Epochen, lr 5e-5 cosine. **A = g3-b25sN**
+   (`--trainable-groups flat_branch,fusion`), **B = g3-b26sN** (voll). Rumpf-Epoche nach kleinster
+   `policy_val_loss` (wie g3-b20), danach Rundenbloecke, Export leafeu, native Paritaet, K8a gegen g3-b18sN mit den
+   Argumenten der Ausgangsmessung. Vorab: Label-Pruefung (`tools/probes/dagger_label_check.py`), Abbruch, wenn weniger
+   als 50 Prozent der Drafting-Policy-Records teacher sind oder teacher-Zeilen ohne Policy-Gewicht. **Stoerquelle:**
+   die Rundenbloecke lernen auf der 500er-Liste statt auf 5.100 Dateien wie bei g3-b20; ein Teil einer K8a-Aenderung
+   kann daher von den Bloecken kommen. Lesart wie Punkt 3b: Fortschritt, wenn die Luecke zur Seed-Kontrolle
+   (35,0 Prozent) gegenueber 52,2/50,6 Prozent um mindestens 4 Prozentpunkte kleiner wird; dazu Val-Policy und
+   Val-Wert beider Epochen gegen g3-b20sN (duerfen nicht schlechter werden).
 3b. **Bau Variante A und K8a-Ausgangswert (2026-12-16, Nutzer: *"ja, bau variante A und mach die K8a-Ausgangsmessung"*).**
    - Variante A: `train.py --trainable-groups flat_branch,fusion` (`engine/py/dagger_freeze.py`, Commit `651df4f9`);
      trainierbar 1.836.544 von 2.386.307 Parametern (77 %), eingefroren nur Plane-Rumpf `conv` (43.584) und alle Koepfe
