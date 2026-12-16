@@ -1203,3 +1203,40 @@ Offen:
 - **Offen:** Bitgleichheit bestehender Netze nach dem Wheel-Bau (Paritaetstest nativ, Anker-Drift), echter Export
   nach Stufe 1 mit nativem Laden (erst dann sind die angenommenen Initialisierer-Namen belegt).
 
+
+### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
+
+**Loeser-Anteil (Nutzer: *"miss den anteil des lösers an einer partie"*).** `tools/probes/selfplay_cost_profile.py`,
+Netz `alphazero_g3-b18s1_leafeu.onnx`, Spec `g3-b18s1` (S0 an), nativ, 400 Sims, 50 Partien je Lauf, 10 Threads,
+Sonden-Rezept (`RECIPE_ENV`, Klasse policy-s400), GEBREMST (g3-b21-Training auf der GPU daneben). Grundmenge:
+Thread-Zeit aller Partien (Summe der Partiedauern ueber die Threads); Einheit: s je Partie bzw. Anteil daran.
+Gezaehlt wird die Profil-Kategorie `TilingSolver` (`solve_round_final_score`, `project_max_tiling`,
+`solve_round_final_score_endaware`; `tiling_solver.rs:625/793/857`), also die LOESER-EINGAENGE des Netzes; die
+Aufzaehlung von S0/ST ist darin NICHT enthalten.
+
+| Lauf | Wanduhr je Partie | Thread-Zeit je Partie | Loeser | Netz-Inferenz | Artefakt |
+| --- | --- | --- | --- | --- | --- |
+| ohne ST | 3,49 s | 25,98 s | **6,33 s = 24,4 %** (11,15 Mio. Aufrufe) | 14,52 s = 55,9 % | `selfplay_cost_profile_g3_b18s1_solver_share.json` |
+| mit ST | 4,87 s | 34,24 s | **6,77 s = 19,8 %** (14,93 Mio. Aufrufe) | 19,80 s = 57,8 % | `selfplay_cost_profile_g3_b18s1_solver_share_st.json` |
+
+84 % der Loeser-Zeit liegen innerhalb der Suche (266,8 von 316,5 s, ohne ST): der Loeser laeuft im Merkmalsbau
+jeder Netzauswertung, nicht nur am Rundenende. Je Netzaufruf: Merkmalsbau samt Loeser 131 us (329,9 s auf 2,513 Mio.
+Aufrufe), Inferenz 289 us; Projektions-Cache trifft 5,52 von 6,13 Mio. Anfragen (90 %). Vorlaeufer mit g2-b87 lagen
+bei 14,1-22,7 %. HERLEITUNG, nicht gemessen: faellt die Kategorie weg und ersetzt das Tiling-Modul sie durch eine
+kleine MLP im selben Netzaufruf, sinkt die Thread-Zeit um bis zu rund ein Viertel (ohne ST), abzueglich der
+Modulkosten; gemessen wird das erst mit dem Gesamtnetz nach Stufe 1.
+
+**Chip-Zerlegung (Nutzer: *"ja, mach die chip-zerlegung nach dem cache"*).** `tools/probes/chip_round_points.py` auf
+den `[tiling_s0]`-Zeilen der Arenen t78/t79 (g3-b06 gegen Tessa) und t81/t82 (g3-b18 gegen g3-b06). Grundmenge:
+Brett-Runden je Modell (400 Bretter je g3-Seed, 800 Tessa); Einheit: Tiling-Punkte der Runde bzw. Chip-Komplettierungen
+je Brett. BESCHREIBEND, nicht kausal.
+- g3-Netze halten Chips bis Runde 5 (Kompl. je Brett R1-4 1,55-1,63, R5 0,94-1,05; Tessa 2,00 / 0,59), die Summe
+  ist gleich (2,55-2,65 gegen 2,59). Trotzdem holen sie MEHR Tiling-Punkte, und zwar in beiden Abschnitten: R1-4
+  42,1-44,0 gegen 39,9, R5 22,7-24,0 gegen 18,7, gesamt 65,2-67,9 gegen 58,7 je Brett.
+- Eine Chip-Komplettierung geht je Runde mit rund 3-5 Punkten mehr einher (k=1 gegen k=0, R3-R5, alle Modelle), in
+  R1 kaum (n 5-30). Der Wert je Komplettierung ist bei g3 und Tessa aehnlich; der Vorsprung der g3-Netze kommt auch
+  in Brett-Runden OHNE Chip (R4 k=0: 15,5-17,0 gegen 14,1), also nicht aus den Chips allein.
+- g3-b18 und g3-b06 unterscheiden sich nicht (R1-5 65,2-66,3 gegen 65,3-66,1).
+- Folgerung fuer D3 (Herleitung): das Horten ist kein Punkteverlust gegen Tessa; ein Deckel durch die Chips ist aus
+  diesen Zahlen nicht abzulesen. Ein kausaler Wert je Chip braucht gepaarte Stellungen (gleiche Stellung, Chip
+  eingesetzt gegen gehalten), z.B. ueber die S0-Endzustaende des Bindings `tiling_completion_states_json`.
