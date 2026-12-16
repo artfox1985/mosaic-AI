@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache fertig (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: Bitgleichheit nach Wheel-Bau, echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache fertig (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1200,8 +1200,13 @@ Offen:
 - **Tests:** `cargo test --release --lib -- tiling completion_states` 114 gruen, 0 rot, 1 ignoriert (Bau 92 s, Tests
   23 s, neben g3-b21-Training: GEBREMST); darunter "Modul liefert die echten Loeser-Werte -> Gesamtnetz gleich
   Basisnetz" und "Zusatzkanaele = Bias-Verschiebung der Flachschicht".
-- **Offen:** Bitgleichheit bestehender Netze nach dem Wheel-Bau (Paritaetstest nativ, Anker-Drift), echter Export
-  nach Stufe 1 mit nativem Laden (erst dann sind die angenommenen Initialisierer-Namen belegt).
+- **Wheel mit D3 und gestrichenem S0-Notnagel (2026-12-16, nach g3-b21):** volle `cargo test --release` 1.039 gruen,
+  0 rot, 31 ignoriert (vorher 1.029); Anker-Drift `hv4_anchor` GRUEN, 1.763 Schritte Feld fuer Feld gleich
+  (`anchor_v2_drift_live_wheel_20261216.json`); native Paritaet g3-b18s1 mit denselben Argumenten wie in der Kette
+  (600 Zustaende des Korpus `selfplay_g2-b90s1-dice-v2-r1_*`) gibt alle neun `max_abs`-Werte BITGLEICH zum
+  Kettenlauf (`entity_native_margin_parity_g3-b18s1.json`): bestehende Netze rechnen unveraendert.
+- **Offen:** echter Export nach Stufe 1 mit nativem Laden (erst dann sind die angenommenen Initialisierer-Namen
+  belegt).
 
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
