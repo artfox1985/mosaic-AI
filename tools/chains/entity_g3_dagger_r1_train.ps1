@@ -44,7 +44,7 @@ $t0 = Get-Date
 $status = "logs/g3_dagger_r1_train.status"
 $returnStatus = "logs/dagger_r1_return.status"
 $d3Status = "logs/d3_stage1.status"
-$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit.json"
+$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit_s$(($Seed | Sort-Object) -join '').json"  # je Seed-Auswahl, damit ein Nachlauf -Seed 2 nicht abbricht
 $recipePath = "models/entity_g3_dagger_r1_train.recipe.json"
 $valList = "data/window_entity_g3_val.txt"
 $gpuPattern = 'train\.py|export_onnx|round_block_probe|checkpoint_val_eval|tiling_module_fidelity'
@@ -224,7 +224,15 @@ if ($DryRun) {
 }
 
 # ---- (1) Warten auf die Rueckmeldung, dann Listen, Caches, Label-Pruefung ----
-Wait-Until "$returnStatus enthaelt 'geprueft'" { Test-StatusContains $returnStatus "geprueft" }
+# "geprueft" gibt alle Seeds frei, "geprueft s1" nur Seed 1 (Koordinator, falls s2 spaeter kommt); jeder Seed von -Seed muss frei sein
+function Test-ReturnReady {
+    if (-not (Test-StatusContains $returnStatus "geprueft")) { return $false }
+    $txt = Get-Content $returnStatus -Raw -Encoding utf8
+    if ($txt -notmatch 'geprueft\s+s\d') { return $true }
+    foreach ($s in $Seed) { if ($txt -notmatch "s$s\b") { return $false } }
+    return $true
+}
+Wait-Until "$returnStatus enthaelt 'geprueft' fuer Seed $($Seed -join ',')" { Test-ReturnReady }
 foreach ($s in ($Seed | Sort-Object)) {
     foreach ($f in @("data/window_dagger_r1_s$($s)_train.txt", "data/window_dagger_r1_s$s.txt")) {
         if ((Test-Path $f) -and -not (Test-Path "data/window_dagger_r1_s$($s)_train.txt")) { Fail "Liste $f liegt, die Gegenliste nicht (unvollstaendig, melden)" 2 }
