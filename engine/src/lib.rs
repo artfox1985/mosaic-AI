@@ -1865,6 +1865,163 @@ fn tiling_choice_state_json(
     Ok(step.to_string())
 }
 
+/// Offline-Sonde S0-Vergleich (`tools/probes/tiling_choice_compare.py`): je
+/// Tiling-Stellung der Runden 1-4 waehlt jedes Netz per S0 einen Abschluss ueber
+/// DIESELBE Aufzaehlung (`enumerate_tiling_completions`, einmal je Stellung);
+/// berichtet werden Abschluss, Punkte, Chips, belegte Zellen und getilte Reihen.
+///
+/// Gewaehlt wird wie in `self_play::resolve_tiling_step_value_select`
+/// (`select_completion_by_value` mit `value_select_win_prob`). S0 ersetzt in
+/// Runde 1-4 alle Loeser-Zweige; Huelle (`EnvelopeTilingParams::OFF`), Variante
+/// (`Hv1`) und Stichentscheid (`NET_TILING_TIEBREAK_DEFAULT`) wirken nur auf den
+/// mitgerechneten Bestand (`solver`), nicht auf die S0-Wahl. Der Bestand wird je
+/// Netz gerechnet (der Stichentscheid liest das Netz); `solver` auf oberster
+/// Ebene ist der des ersten Netzes.
+///
+/// WICHTIG: das ist der Abschluss am TILING-BEGINN. Das Spiel fragt je Schritt
+/// neu an; die Neuplanung ist konsistent (siehe `resolve_tiling_step_value_select`),
+/// der hier berichtete Abschluss ist also das, was S0 anpeilt.
+///
+/// Ausgabe: JSON-Liste, je Zustand `round`, `player`, `completions`,
+/// `budget_exhausted`, `cap_hit`, `empty`, `solver` (Debug-String des
+/// Bestands-Schritts), `nets` (je Netz: `first_step`, `points`, `chips_before`,
+/// `chips_after`, `holds_usable_chips`, `placed_cells` [slot_row, slot_col,
+/// space_index], `rows_tiled`, `solver_first_step`, `same_as_solver_first_step`)
+/// und `same_completion` (Matrix `[i][j]`, CompletionKey-Gleichheit; bei
+/// leerer Aufzaehlung alle `true`).
+///
+/// `rows_tiled`: Musterreihe `r` zaehlt als getilt, wenn sie im Ausgangszustand
+/// Fliesen hielt und im Abschluss leer ist (Platzierung leert die Reihe; Chips
+/// allein fuegen nur Phantom-Fliesen hinzu und leeren nie).
+#[pyfunction]
+fn tiling_s0_compare_batch_json(states_json: Vec<String>, model_paths: Vec<String>) -> PyResult<String> {
+    use pyo3::exceptions::PyValueError;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    use crate::tiling_enumeration::{completion_key, enumerate_tiling_completions, select_completion_by_value};
+
+    let mut nets = Vec::with_capacity(model_paths.len());
+    for p in &model_paths {
+        nets.push(
+            crate::net::Net::load_auto(p)
+                .map_err(|e| PyValueError::new_err(format!("Netz {p} konnte nicht geladen werden: {e}")))?,
+        );
+    }
+    let mut out_rows: Vec<serde_json::Value> = Vec::with_capacity(states_json.len());
+    for (idx, sj) in states_json.iter().enumerate() {
+        let parsed: serde_json::Value = serde_json::from_str(sj)
+            .map_err(|e| PyValueError::new_err(format!("Zustand {idx}: JSON-Parse-Fehler: {e}")))?;
+        let mut rng = StdRng::seed_from_u64(0);
+        let state = crate::serialize::json_to_state(&parsed, &mut rng)
+            .map_err(|e| PyValueError::new_err(format!("Zustand {idx}: {e}")))?;
+        if state.phase != crate::state::Phase::Tiling || !(1..=4).contains(&state.round_number) {
+            return Err(PyValueError::new_err(format!(
+                "Zustand {idx}: erwartet Phase Tiling in Runde 1-4, gefunden {:?} in Runde {}",
+                state.phase, state.round_number
+            )));
+        }
+        let pi = state.current_player;
+        if pi >= state.players.len() {
+            return Err(PyValueError::new_err(format!("Zustand {idx}: player {pi} ausserhalb")));
+        }
+        let enumeration = enumerate_tiling_completions(&state, pi);
+        let env = crate::envelope::EnvelopeTilingParams::OFF;
+        let variant = crate::mcts::HeuristicVariant::Hv1;
+        let tiebreak = crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT;
+        let before = &state.players[pi];
+        let chips_before = before.bonus_chips.len();
+
+        let mut chosen_idx: Vec<Option<usize>> = Vec::with_capacity(nets.len());
+        let mut net_rows: Vec<serde_json::Value> = Vec::with_capacity(nets.len());
+        let mut solver_first: Option<String> = None;
+        for (ni, net) in nets.iter().enumerate() {
+            let stock = crate::self_play::resolve_tiling_step_with_variant(&state, pi, Some(net), &env, variant, tiebreak);
+            let stock_str = format!("{stock:?}");
+            if ni == 0 {
+                solver_first = Some(stock_str.clone());
+            }
+            let evaluator = |s: &crate::state::GameState| crate::self_play::value_select_win_prob(net, s, pi);
+            let pick = select_completion_by_value(&enumeration.completions, &evaluator).map(|(i, _)| i);
+            chosen_idx.push(pick);
+            let Some(i) = pick else {
+                net_rows.push(json!({
+                    "first_step": serde_json::Value::Null,
+                    "empty": true,
+                    "solver_first_step": stock_str,
+                }));
+                continue;
+            };
+            let c = &enumeration.completions[i];
+            let after = &c.final_state.players[pi];
+            let mut placed_cells: Vec<[usize; 3]> = Vec::new();
+            for sr in 0..3 {
+                for sc in 0..3 {
+                    if let Some(slot_after) = &after.dome_grid.dome_slots[sr][sc] {
+                        let slot_before = before.dome_grid.dome_slots[sr][sc].as_ref();
+                        for (si, sp) in slot_after.spaces.iter().enumerate() {
+                            let was = slot_before
+                                .and_then(|s| s.spaces.get(si))
+                                .is_some_and(|b| b.placed_color.is_some() || b.placed_special);
+                            let now = sp.placed_color.is_some() || sp.placed_special;
+                            if now && !was {
+                                placed_cells.push([sr, sc, si]);
+                            }
+                        }
+                    }
+                }
+            }
+            let rows_tiled: Vec<usize> = (0..before.pattern_lines.len())
+                .filter(|&r| {
+                    !before.pattern_lines[r].tiles.is_empty()
+                        && after.pattern_lines.get(r).is_some_and(|l| l.tiles.is_empty())
+                })
+                .collect();
+            let first_str = format!("{:?}", c.first_step);
+            net_rows.push(json!({
+                "first_step": first_str,
+                "empty": false,
+                "points": c.points,
+                "chips_before": chips_before,
+                "chips_after": after.bonus_chips.len(),
+                "holds_usable_chips": crate::self_play::holds_usable_chips(after),
+                "placed_cells": placed_cells,
+                "rows_tiled": rows_tiled,
+                "solver_first_step": stock_str,
+                "same_as_solver_first_step": c.first_step == stock,
+            }));
+        }
+        let same_completion: Vec<Vec<bool>> = chosen_idx
+            .iter()
+            .map(|a| {
+                chosen_idx
+                    .iter()
+                    .map(|b| match (a, b) {
+                        (Some(x), Some(y)) => {
+                            completion_key(&enumeration.completions[*x].final_state, pi)
+                                == completion_key(&enumeration.completions[*y].final_state, pi)
+                        }
+                        (None, None) => true,
+                        _ => false,
+                    })
+                    .collect()
+            })
+            .collect();
+        out_rows.push(json!({
+            "round": state.round_number,
+            "player": pi,
+            "completions": enumeration.completions.len(),
+            "budget_exhausted": enumeration.budget_exhausted,
+            "cap_hit": enumeration.cap_hit,
+            "empty": enumeration.completions.is_empty(),
+            "solver": solver_first,
+            "nets": net_rows,
+            "same_completion": same_completion,
+        }));
+    }
+    Ok(serde_json::Value::Array(out_rows).to_string())
+}
+
 /// Startsetzung eines gefrorenen Agenten. Rueckgabe im Schema, gegen das
 /// `RefereeGame::start_placement_apply_external` prueft.
 ///
@@ -3211,6 +3368,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(state_features_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(tiling_projection_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(round5_enumeration_compare_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(tiling_s0_compare_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(supply_demand_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(chip_memory_values_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(margin_booked_values_from_json, m)?)?;
@@ -3664,5 +3822,62 @@ mod round5_enumeration_compare_tests {
         assert!(out["bestand"]["final_score"].is_null() && out["gain"].is_null());
         assert_eq!(out["same_step"], serde_json::json!(false));
         assert_eq!(out["enumeration"]["completions"], 1);
+    }
+}
+
+/// S0-Vergleichssonde (`tiling_s0_compare_batch_json`): Fehlerpfade und das
+/// Ausgabeschema ohne Netz (leere Modellliste; die Netzwahl selbst ist
+/// `self_play::resolve_tiling_step_value_select`, dort getestet).
+#[cfg(test)]
+mod tiling_s0_compare_tests {
+    use super::*;
+    use crate::dome::build_dome_tile_pool;
+    use crate::state::{setup_new_game, Phase};
+    use crate::tile::TileColor::*;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    fn round_state(round: u32) -> crate::state::GameState {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        for p in s.players.iter_mut() {
+            p.start_tile_pending = false;
+        }
+        s.phase = Phase::Tiling;
+        s.round_number = round;
+        s.current_player = 0;
+        let tile = build_dome_tile_pool()[2].clone();
+        s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+        s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]);
+        s
+    }
+
+    #[test]
+    fn s0_compare_rejects_bad_json_and_wrong_phase_or_round() {
+        assert!(tiling_s0_compare_batch_json(vec!["{".into()], vec![]).is_err());
+        let r5 = crate::serialize::state_to_json(&round_state(5), true).to_string();
+        assert!(tiling_s0_compare_batch_json(vec![r5], vec![]).is_err());
+        let mut d = round_state(2);
+        d.phase = Phase::Drafting;
+        let jd = crate::serialize::state_to_json(&d, true).to_string();
+        let ok = crate::serialize::state_to_json(&round_state(2), true).to_string();
+        // Ein kaputter Zustand an zweiter Stelle bricht den ganzen Stapel (der Fehlertext nennt den
+        // Index; PyErr::to_string braucht im Test keinen Interpreter, darum nur is_err).
+        assert!(tiling_s0_compare_batch_json(vec![ok, jd], vec![]).is_err());
+        assert!(tiling_s0_compare_batch_json(vec![], vec!["gibt_es_nicht.onnx".into()]).is_err());
+    }
+
+    #[test]
+    fn s0_compare_schema_without_nets() {
+        let j = crate::serialize::state_to_json(&round_state(3), true).to_string();
+        let out: serde_json::Value =
+            serde_json::from_str(&tiling_s0_compare_batch_json(vec![j], vec![]).unwrap()).unwrap();
+        let r = &out[0];
+        assert_eq!(r["round"], 3);
+        assert_eq!(r["player"], 0);
+        assert!(r["completions"].as_u64().unwrap() >= 1);
+        assert_eq!(r["empty"], serde_json::json!(false));
+        assert_eq!(r["nets"].as_array().unwrap().len(), 0);
+        assert_eq!(r["same_completion"].as_array().unwrap().len(), 0);
     }
 }

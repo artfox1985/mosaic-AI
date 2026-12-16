@@ -2924,7 +2924,7 @@ pub(crate) struct ValueSelectDecision {
 
 /// Der gewaehlte Abschluss behaelt mindestens einen Chip, obwohl noch eine Reihe
 /// per Chips komplettierbar und platzierbar waere (Zaehler `holds_usable_chips`).
-fn holds_usable_chips(chosen_player: &crate::board::PlayerBoard) -> bool {
+pub(crate) fn holds_usable_chips(chosen_player: &crate::board::PlayerBoard) -> bool {
     !chosen_player.bonus_chips.is_empty()
         && (0..chosen_player.pattern_lines.len()).any(|ri| {
             let row = &chosen_player.pattern_lines[ri];
