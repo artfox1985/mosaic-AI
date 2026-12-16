@@ -982,3 +982,25 @@ dasselbe ohne sie treffen.
 **Volumen, Kennungen, Abnahmeschwellen:** beim Registrieren des Laufs, nach dem ersten Sondenbefund. Lauf nur auf
 Nutzer-Wort, eingetaktet von der g3-Sitzung.
 
+### par.4i-h-1 Erster Sondenbefund: das Tiling unterscheidet sich kaum, der Verlust liegt im Drafting (2026-12-16)
+
+`tools/probes/tiling_choice_compare.py` (Bau Commit `effe59cd`), Grundmenge: Tiling-Beginn je (Partie, Brett, Runde)
+der Runden 1-4 aus `data/window_entity_g3_val.txt`, n 2.000 Stellungen (R1 430, R2 502, R3 530, R4 538), Abschluss
+per S0 je Netz; Artefakte `evaluations/artifacts/tiling_choice_compare_g3-b01s1_vs_g3-b14s1.json` und
+`..._g3-b01s1_vs_g3-b01s2.json`; Wanduhr 127 s je Lauf, 0,063 s je Stellung.
+
+| Anteil gleicher Abschluss (Einheit Anteil der Stellungen) | gesamt | R1 | R2 | R3 | R4 |
+| --- | --- | --- | --- | --- | --- |
+| g3-b01s1 gegen g3-b01s2 (Gegenprobe: beide MIT Loeser, nur Seed verschieden) | 0,765 | 0,972 | 0,717 | 0,655 | 0,753 |
+| g3-b01s1 gegen g3-b14s1 (mit gegen ohne Loeser-Eingaben) | 0,720 | 0,967 | 0,677 | 0,636 | 0,645 |
+
+- Ohne Loeser-Eingaben tilt das Netz nur wenig anders, als ein zweiter Seed MIT Loeser es schon tut: gesamt 4,5
+  Prozentpunkte weniger Uebereinstimmung, in R4 10,8.
+- Im Mittel gleich: Tiling-Punkte je Abschluss 9,76 (mit) gegen 9,74 (ohne), eingesetzte Chips 1,08 gegen 1,04,
+  getilte Reihen 3,21 gegen 3,19 (je n 2.000). Bei ungleichem Abschluss (n 560) Punktdifferenz ohne minus mit -0,06;
+  worin: andere Reihen 49 %, gleiche Reihen andere Zellen 31 %, nur Chips 2 %.
+- **Lesart (Herleitung):** der Einbruch von g3-b14 (-6,65) entsteht NICHT bei der Tiling-Wahl an gegebener Stellung,
+  sondern im Drafting davor (Arena: Verlust R2-R4 bei Tiling-Punkten und Strafleiste, par.4i-f). Hebel ist das
+  Ziehen ohne Vorschau; D2 (DAgger) beschriftet genau die Drafting-Entscheidungen. Erfolgsmass fuer D2 ist darum
+  vor allem die Zuguebereinstimmung Schueler gegen Lehrer im Drafting; die Tiling-Sonde bleibt Kontrolle.
+
