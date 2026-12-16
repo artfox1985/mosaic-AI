@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 trainiert, Arena g3-b20 gegen g3-b18 auf Nutzer-Wort (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: g3-b20 trainiert, Arena g3-b20 gegen g3-b18 auf der Zweitmaschine (beide Arme, S0 zuerst), Start auf Nutzer-Wort (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1045,6 +1045,12 @@ Ohne die 92 Werte verliert das Netz offline auf beiden Seeds gleich, vor allem i
 misst erst der Vergleich g3-b20 gegen g3-b18 (par.4i-h-4 Punkt 1). Modelle: `alphazero_g3-b20sN_leafeu.onnx`,
 Spec `g3-b20sN.spec.json` (Kopie von g3-b18sN).
 
+**Arena g3-b20 gegen g3-b18 (Nutzer 2026-12-16: *"beide arme, S0 zuerst"*):** auf der ZWEITMASCHINE, Kette
+`tools/chains/entity_g3_b20_arena.ps1`, Anweisung `tools/chains/entity_g3_b20_arena_remote.md`; 200 Paare @400 je Seed,
+zwei Paesse roh, Block 5. Arm S0 (beide Seiten S0, t89/t90) misst die Eingabefrage bei gleichem Tiling, Arm ST (Seite
+B zusaetzlich ST, t91/t92) den Schueler in der Form der Linie. Leseregel: gepoolt 80 Bloecke, B minus A, |z| >= 2.
+Gestartet: noch nicht.
+
 ### par.4i-h-4 DAgger in Runden, Messung je Runde, PPO als Folgekandidat (2026-12-16)
 
 Nutzer 2026-12-16: *"vielleicht braucht es eh mehr als ein nachtraining"*, dann zu PPO: *"ja, trag das in par.4i-h ein
@@ -1055,7 +1061,8 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    Schueler von seinen Gewichten aus nachtrainiert (Fenster plus DAgger-Partien, DAgger-Anteil hoeher gewichtet; ob
    nur die vorderen Schichten frei bleiben, wird beim Registrieren der Runde 1 entschieden, `train.py` darauf noch
    nicht geprueft). Aendert sich der Rumpf, laufen die Rundenbloecke neu. Kosten Runde: HERLEITUNG rund 6,6 h CPU
-   (11,94 s je Partie, par.4i-h-3) plus Nachtraining.
+   (11,94 s je Partie, par.4i-h-3) plus Nachtraining. Ort: ZWEITMASCHINE (Nutzer 2026-12-16: *"dagger wird dann auch auf der
+   zweitmaschine laufen"*); die Kostenzahl stammt von der HAUPTMASCHINE.
 2. **Messung nach jeder Runde, ohne Arena:** Drafting-Zuguebereinstimmung Schueler gegen Lehrer an denselben
    Stellungen des Val-Fensters, Massstab Seed-Kontrolle g3-b18s1 gegen g3-b18s2; daneben `tiling_choice_compare.py`
    Schueler gegen Lehrer; Wert- und Policy-Verlust auf dem Val-Satz duerfen nicht schlechter werden. Ausgangswert ist
