@@ -1099,8 +1099,10 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
 
      Luecke Schueler-Lehrer zur Seed-Kontrolle: rund 16-17 Prozentpunkte, groesser in Runde 3-5 als in Runde 1-2.
      Artefakte `k8a_dagger_baseline_*.json`, Wanduhr 426-447 s je Paar (Hauptmaschine, keine Nebenlast).
-     VORSCHLAG zur Stoppregel (nicht entschieden): "merklich schrumpft" = um mindestens ein Viertel der Luecke, also
-     rund 4 Prozentpunkte, das sind etwa zwei Standardfehler der Differenz.
+     **Stoppregel festgelegt** (Nutzer 2026-12-16: *"ja, 4 Prozentpunkte als Stoppregel"*): eine Runde gilt als
+     Fortschritt, wenn sie die K8a-Luecke Schueler-Lehrer zur Seed-Kontrolle um mindestens 4 Prozentpunkte verkleinert
+     (rund ein Viertel der Ausgangsluecke, etwa zwei Standardfehler der Differenz). Punkt 3 liest sich damit: Stopp,
+     wenn zwei Runden nacheinander weniger als 4 Prozentpunkte bringen; nach Runde 1 ohne 4 Prozentpunkte keine Runde 2.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
