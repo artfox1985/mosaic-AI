@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke im Self-Play gruen, Faktor 1,52 je Partie; SR5 adaptiv gebaut. -->
-<!-- OFFEN: Nutzer-Wort fuer Bau und Lauf der Lehrer-Arme D1 (Destillation) und D2 (DAgger) nach par.4i-h, Volumen und Kennungen beim Registrieren des Laufs; Sonde tiling_choice_compare im Bau (par.4i-h); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, PPO als Folgekandidat (par.4i-h-4). -->
+<!-- OFFEN: g3-b20 (Schueler ohne Loeser-Eingaben) nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 mit Lehrer g3-b18 (par.4i-h-4); Pruefung der PPO-Passung zur Suche laeuft (par.4i-h-4); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1029,3 +1029,31 @@ frei): wie g3-b18 (Rumpf wie g3-b16, Rundenbloecke `d` auf demselben Stand), ein
 697 s Datenaufbau (Manifest `models/manifest_train_g3-b16s1_p_20261215_094313.json`). Die Kosten oben sind mit b01/b14
 als Platzhaltern gemessen; gleiche Bauform, die b18-Spec ist darauf NICHT geprueft.
 
+### par.4i-h-4 DAgger in Runden, Messung je Runde, PPO als Folgekandidat (2026-12-16)
+
+Nutzer 2026-12-16: *"vielleicht braucht es eh mehr als ein nachtraining"*, dann zu PPO: *"ja, trag das in par.4i-h ein
+und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon gebaut oder gelaufen:
+
+1. **Runden statt Block.** Je Runde spielt der aktuelle Schueler (S0 plus ST) rund 2.000 Partien, der Lehrer g3-b18
+   sucht an jeder Drafting-Entscheidung mit (`self_play.py --label-model/--label-spec/--label-sims`). Danach wird der
+   Schueler von seinen Gewichten aus nachtrainiert (Fenster plus DAgger-Partien, DAgger-Anteil hoeher gewichtet; ob
+   nur die vorderen Schichten frei bleiben, wird beim Registrieren der Runde 1 entschieden, `train.py` darauf noch
+   nicht geprueft). Aendert sich der Rumpf, laufen die Rundenbloecke neu. Kosten Runde: HERLEITUNG rund 6,6 h CPU
+   (11,94 s je Partie, par.4i-h-3) plus Nachtraining.
+2. **Messung nach jeder Runde, ohne Arena:** Drafting-Zuguebereinstimmung Schueler gegen Lehrer an denselben
+   Stellungen des Val-Fensters, Massstab Seed-Kontrolle g3-b18s1 gegen g3-b18s2; daneben `tiling_choice_compare.py`
+   Schueler gegen Lehrer; Wert- und Policy-Verlust auf dem Val-Satz duerfen nicht schlechter werden. Ausgangswert ist
+   g3-b20 ohne DAgger gegen g3-b18 (die 72,0 % aus par.4i-h-1 sind das Paar b01/b14, nicht dieses). Werkzeug fuer die
+   Drafting-Uebereinstimmung: vorhandenes suchen (Kandidat `tools/probes/value_tower_move_divergence.py`, ungeprueft).
+3. **Stoppregel:** weiter, solange die Luecke zur Seed-Kontrolle merklich schrumpft; Stopp, wenn sie zwei Runden lang
+   nicht schrumpft. Steigt die Uebereinstimmung nach Runde 1 nicht messbar: keine Runde 2, keine Arena, DAgger hier
+   negativ registriert. Schwellen werden beim Registrieren der Runde 1 als Zahlen festgelegt. Arena erst am Ende:
+   gepaart g3-b20 mit DAgger gegen ohne, dann gegen g3-b18.
+4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
+   bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
+   Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
+   Loeser ab u549, u949 +2,90 Punkte je Partie in Runde 4-5, gegen Tessa Tiling Runde 2-5 von rund -8,7 auf +1,2
+   (`docs/ppo_entity_key_findings.md` 2.4). Vorbehalte dort: Tiling ueber die Policy (in dieser Linie war S1 schwaecher
+   als S0), Kritiker ordnet Folgestellungen nicht (2.6), WDL-Kopf ohne Verlust im PPO-Modus (3.1), Code mit der
+   PPO-Linie entfernt (Commit `d55382ee`). Ob PPO mit S0/ST und der Gumbel-Suche zusammenpasst, prueft ein Lese-Auftrag;
+   Befund folgt hier.
