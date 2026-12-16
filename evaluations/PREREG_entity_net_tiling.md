@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache fertig (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: g3-b20 trainiert, Arena g3-b20 gegen g3-b18 auf Nutzer-Wort (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1028,6 +1028,22 @@ frei): wie g3-b18 (Rumpf wie g3-b16, Rundenbloecke `d` auf demselben Stand), ein
 (`MOSAIC_NO_SOLVER_INPUTS` 1, Warmstart `slice`, eigener Cache). Kosten-Bezug: Rumpf g3-b16s1 7.507 s Training plus
 697 s Datenaufbau (Manifest `models/manifest_train_g3-b16s1_p_20261215_094313.json`). Die Kosten oben sind mit b01/b14
 als Platzhaltern gemessen; gleiche Bauform, die b18-Spec ist darauf NICHT geprueft.
+
+**Training g3-b20 (2026-12-16, Nutzer-Wort ueber die g3-Sitzung: *"ja, g3-b20 auch starten"*):** Kette
+`tools/chains/entity_g3_b20.ps1`, beide Seeds fertig, 18.342 s Wanduhr (Seed 1 11.083 s, Seed 2 7.259 s), GEBREMST
+(Arena g3-b23 gegen g3-b18 auf der CPU daneben; `g3_b20_chain_laufzeit.json`). Epochenwahl beide Seeds Epoche 4.
+Native Paritaet bestanden (max. Abweichung 6,1e-5 bzw. 6,9e-5, Toleranz 1e-3, Eingang 828). Offline gegen g3-b16
+(gleiches Rezept MIT Loeser-Eingaben, `val_pool` und `val_frac` laut Manifest gleich), Epoche 4, Grundmenge
+Val-Split, Einheit Verlust je Zeile:
+
+| Seed | Policy-Val b20 / b16 | Value-Brier b20 / b16 |
+| --- | --- | --- |
+| 1 | 1,2346 / 1,2136 (+0,021) | 0,1864 / 0,1781 (+0,0083) |
+| 2 | 1,2333 / 1,2121 (+0,021) | 0,1862 / 0,1779 (+0,0083) |
+
+Ohne die 92 Werte verliert das Netz offline auf beiden Seeds gleich, vor allem im Wert. Ob das in der Arena traegt,
+misst erst der Vergleich g3-b20 gegen g3-b18 (par.4i-h-4 Punkt 1). Modelle: `alphazero_g3-b20sN_leafeu.onnx`,
+Spec `g3-b20sN.spec.json` (Kopie von g3-b18sN).
 
 ### par.4i-h-4 DAgger in Runden, Messung je Runde, PPO als Folgekandidat (2026-12-16)
 
