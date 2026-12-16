@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: Arm registriert (Nutzer 2026-12-16, par.7): g3-b21 = Rumpf wie g3-b16 mit Punktegewicht 0 (beide Koepfe ohne Gradient), g3-b23 = Rundenbloecke auf Stand P wie g3-b18, Lehrerstufe g3-b22 entfaellt; Entscheidung gepaarte Arena g3-b23 gegen g3-b18, 80 Bloecke, z >= 2 bzw. <= -2 (par.7.4). Im Spiel liest g3 die Koepfe nicht (par.7.1). Netze g3-b23s1/s2 fertig (Regel par.15.3 ohne Verfall, Paritaet gruen, par.7.7); Arena offen. Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). -->
-<!-- OFFEN: Arena g3-b23 gegen g3-b18 (par.7.4): Start nur auf Nutzer-Wort, CPU-Fenster mit der g3-Koordination (par.7.7) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: Die Koepfe TRAGEN: ohne sie (g3-b23, Punktegewicht 0) verliert das Netz gegen g3-b18 gepoolt -1,83 Punkte je Partie (z -3,02, 80 Bloecke, beide Seeds unter -2), gut die Haelfte in Runde 1 am Startspielerstein (par.7.8); Gewicht 0,5 bleibt, g4 traegt sie weiter. Arena auf dem Wheel mit D3, nicht direkt mit aelteren g3-Arenen vergleichbar. Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` (allgemeine Frage; Tuerme-Arme zurueckgestellt)
 
 ## par.0 Herkunft und Abgrenzung
@@ -199,4 +198,48 @@ wird). Je Seed Rumpfkette 8.663 s (s1, `logs/g3_plan_t_g3-b21s1.status`); Runden
   `policy_val_loss` g3-b18 1,2136 / 1,2121, g3-b23-Rumpf 1,2123 / 1,2102; Wert-Brier 0,1781 / 0,1779 gegen 0,1785 /
   0,1787. Ohne die Koepfe Policy um 0,0013 bis 0,0019 nats tiefer, Brier um 0,0004 bis 0,0008 hoeher; beides unter der
   Aufloesung der Offline-Metriken.
-- Offen: die Arena par.7.4 (CPU, Start nur auf Nutzer-Wort, Zeitfenster mit der g3-Koordination).
+- Die Arena par.7.4 folgt in par.7.8.
+
+**par.7.8 ERGEBNIS: Arena g3-b23 gegen g3-b18 (2026-12-16).** Gestartet auf Nutzer-Wort ("ja las sie loslegen", ueber
+die g3-Koordination), `tools/chains/entity_g3_b23_arena.ps1`, Seeds nacheinander im Terminal. Artefakte
+`evaluations/artifacts/g3_b23_t87_p2_g3-b23s1_vs_g3-b18s1_s20261413_fixed200.json` und
+`g3_b23_t88_p2_g3-b23s2_vs_g3-b18s2_s20261417_fixed200.json` (je 200 Paare @400, Block 5, nativ, S0, zwei Paesse roh),
+dazu je `_rounds`, `_columns`, `_plate_points`, `_chips`. Einheit Margin: Punkte je Partie, B (g3-b23, ohne Koepfe) minus
+A (g3-b18, mit Koepfen), je Paar (b-a)/2, Bloecke zu 5 Paaren, z auf den Blockmitteln. Die Rechnung gibt par.9a-3 der
+g4-Prereg exakt wieder (+0,95 / z 1,00 und +1,85 / z 2,34), am selben Skript geprueft.
+
+| Seed | Siege A:B | Punkte A / B | Margin | SE | z | Wanduhr |
+| --- | --- | --- | --- | --- | --- | --- |
+| s1 (t87) | 218:182 | 64,34 / 62,15 | -2,19 | 0,99 | -2,21 | 4.124 s |
+| s2 (t88) | 215:185 | 64,45 / 62,98 | -1,47 | 0,71 | -2,08 | 4.286 s, ab 14:40 GEBREMST |
+| gepoolt (80 Bloecke) | 433:367 | 64,39 / 62,56 | **-1,83** | 0,61 | **-3,02** | |
+
+GEBREMST: ab 14:40 lief das g3-b20-Training auf der GPU (`logs/g3_b20.status`), also die letzten rund 25 der 71 Minuten
+von s2. Fuer s1 ist keine Nebenlast belegt (nicht eigens geprueft). Je Partie 10,31 / 10,71 s (beide Seiten zusammen).
+
+**Verdikt nach par.7.4: die Koepfe TRAGEN (z <= -2 gepoolt, beide Seeds einzeln unter -2).** `points` und `opp_points`
+bleiben mit Gewicht 0,5; g4 trainiert sie weiter mit. Grenze (par.7.1): gemessen ist das Abschalten beim
+Weitertrainieren ab einem Warmstart MIT Koepfen, nicht ein Netz, das sie nie hatte. Wheel: die Arena lief auf dem neuen
+Wheel mit D3 ohne S0-Notnagel (Commit `b50f9661`); der gepaarte Vergleich ist davon unberuehrt, die Margen sind aber
+nicht direkt mit aelteren g3-Arenen auf dem alten Wheel vergleichbar (z.B. par.9a-3 der g4-Prereg).
+
+Sechs Kennzahlen (Mittel der Seeds, je Brett, A / B): volle Spalten 1,06 / 1,01; Spalten >= 4 2,38 / 2,43; volle
+Zeilen 0,20 / 0,17, Zeilenfuellung 18,50 / 18,70; Strafleiste 8,04 / 8,95; Plattenpunkte 9,46 / 9,60 (Mehrfarbige 5,49
+/ 5,92, Vertikale 8,21 / 7,51 mit Seeds uneinig, Diagonale 0,37 / 0,67, Spezialfelder -8,82 / -8,68, uebrige je unter
+0,2 Unterschied); Punkte 64,39 / 62,56; Margin -1,83. Je Runde (`net`, B minus A, Mittel der Seeds; z je Seed): R1
+**-1,02** (z -4,75 / -12,40), R2 +0,01, R3 -0,02, R4 -0,45, R5 -0,49, Summe Runden -1,97 (z -2,73 / -2,93),
+Endwertung +0,14. Chips: ausgegeben 7,88 / 8,13, Komplettierungen 2,62 / 2,59, ungenutzt am Ende 2,12 / 1,87.
+
+Wo der Verlust sitzt (gemessen): gut die Haelfte in Runde 1, und dort am Startspielerstein. Ohne die Koepfe nimmt das
+Netz ihn in R1 auf 0,72 statt 0,28 der Bretter (z 4,44 / 18,73), die Rundenstrafe steigt um 0,98 (z 4,64 / 18,93),
+Strafleisten-Steine um 0,10. Ueber alle Runden Strafe +1,60, Startspielerstein +0,35 je Brett. Lesung (HERLEITUNG,
+nicht zerlegt): die Punkte-Koepfe halten im Rumpf fest, was der Startspielerstein in R1 kostet; der Wert-Kopf allein
+(Sieg/Niederlage, R1 entscheidet wenig) laesst das verfallen.
+
+Nebenlesung offline (par.7.4): der gepaarte Brier je Runde auf `data/window_entity_g3_val.txt` ist NICHT gelaufen; es
+gilt nur die Epoche-4-Lesung aus par.7.7 (unter der Aufloesung). Nach dem Arena-Verdikt traegt sie nichts mehr bei.
+
+Rueckbau (CLAUDE.md, "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): in den Ausfuehrungsdateien ist nichts gebaut
+(`--points-weight` ist Bestand). Rezeptklasse b21, `-Cell b21`, `-SourceCell b21`, Stufenname in
+`g3_b09_stage2_rule.py` und die beiden Ketten `entity_g3_b21.ps1` / `entity_g3_b23_arena.ps1` BLEIBEN als Bauform
+dieses Belegs (Wiederholbarkeit); Netze g3-b21sN / g3-b23sN bleiben bis zum naechsten Generationswechsel.
