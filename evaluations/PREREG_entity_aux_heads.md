@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: Arm registriert (Nutzer 2026-12-16, par.7): g3-b21 = Rumpf wie g3-b16 mit Punktegewicht 0 (beide Koepfe ohne Gradient), g3-b23 = Rundenbloecke auf Stand P wie g3-b18, Lehrerstufe g3-b22 entfaellt; Entscheidung gepaarte Arena g3-b23 gegen g3-b18, 80 Bloecke, z >= 2 bzw. <= -2 (par.7.4). Im Spiel liest g3 die Koepfe nicht (par.7.1). Gebaut (Rezeptklasse b21, Ketten entity_g3_b21.ps1 und entity_g3_b23_arena.ps1, par.7.6), nichts gelaufen. Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). -->
-<!-- OFFEN: Start nur auf Nutzer-Wort, GPU-Zeit mit der g3-Koordination abstimmen (g3-b20 der Netz-Tiling-Sitzung) (par.7.6) -->
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: Arm registriert (Nutzer 2026-12-16, par.7): g3-b21 = Rumpf wie g3-b16 mit Punktegewicht 0 (beide Koepfe ohne Gradient), g3-b23 = Rundenbloecke auf Stand P wie g3-b18, Lehrerstufe g3-b22 entfaellt; Entscheidung gepaarte Arena g3-b23 gegen g3-b18, 80 Bloecke, z >= 2 bzw. <= -2 (par.7.4). Im Spiel liest g3 die Koepfe nicht (par.7.1). Netze g3-b23s1/s2 fertig (Regel par.15.3 ohne Verfall, Paritaet gruen, par.7.7); Arena offen. Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). -->
+<!-- OFFEN: Arena g3-b23 gegen g3-b18 (par.7.4): Start nur auf Nutzer-Wort, CPU-Fenster mit der g3-Koordination (par.7.7) -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` (allgemeine Frage; Tuerme-Arme zurueckgestellt)
 
 ## par.0 Herkunft und Abgrenzung
@@ -182,3 +182,21 @@ Status `logs/g3_b21.status`) und Arena `tools/chains/entity_g3_b23_arena.ps1` (T
 20261417, vor dem Bau gegreppt; Status `logs/g3_b23_arena_s<N>.status`). DryRuns gruen. Gestartet wird nur auf
 ausdrueckliches Nutzer-Wort, nach der Belegung der Maschine durch Netz-Tiling, Merge und g4-Vorbereitung
 (`PREREG_entity_g4_experiment_plan.md` par.11a).
+
+**par.7.7 Lauf der Netze (2026-12-16).** Kette `tools/chains/entity_g3_b21.ps1` im Terminal, 01:52 bis 08:30, Wanduhr
+23.882 s, GEBREMST (daneben ein `cargo test` aus einem pre-push-Hook, der Cache-Bau fuer g3-b20 und ein `cargo test` der
+Netz-Tiling-Sitzung; `g3_b23_chain_laufzeit.json` traegt `gebremst: false`, weil dort nur Nebenlast BEIM START geprueft
+wird). Je Seed Rumpfkette 8.663 s (s1, `logs/g3_plan_t_g3-b21s1.status`); Rundenbloecke 3.527 / 3.600 s
+(`g3_b23_chain_laufzeit.json`).
+- Rollengewichte laut Log: policy 1,0, value 0,2, points 0,0, opp_points 0,0, "ohne Gradient: points, opp_points";
+  Manifest `models/manifest_train_g3-b21s1_p_20261216_015236.json`: `points_weight` 0.0.
+- Regel par.15.3 (`evaluations/artifacts/g3_b21_stage2_rule.json`): "kein Verfall nachgewiesen (beide Seeds)", der Weg ist
+  derselbe wie g3-b16 -> g3-b18. Stand P = Epoche 4 in beiden Seeds, wie bei g3-b18 (`g3_b23_epoch_choice.json`,
+  `g3_b18_epoch_choice.json`).
+- Native Paritaet bestanden (Toleranz 0,001, 600 Zustaende je Netz: `entity_native_margin_parity_g3-b21s1.json`,
+  `..._g3-b23s1.json`, `..._g3-b23s2.json`); `models/g3-b23sN.spec.json` inhaltsgleich mit `g3-b06sN`.
+- Nebenlesung Epoche 4 (Val-Satz des Trainings, je Seed, n = 2 Laeufe je Arm, KEINE Entscheidungsgroesse):
+  `policy_val_loss` g3-b18 1,2136 / 1,2121, g3-b23-Rumpf 1,2123 / 1,2102; Wert-Brier 0,1781 / 0,1779 gegen 0,1785 /
+  0,1787. Ohne die Koepfe Policy um 0,0013 bis 0,0019 nats tiefer, Brier um 0,0004 bis 0,0008 hoeher; beides unter der
+  Aufloesung der Offline-Metriken.
+- Offen: die Arena par.7.4 (CPU, Start nur auf Nutzer-Wort, Zeitfenster mit der g3-Koordination).
