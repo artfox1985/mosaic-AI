@@ -1004,3 +1004,13 @@ per S0 je Netz; Artefakte `evaluations/artifacts/tiling_choice_compare_g3-b01s1_
   Ziehen ohne Vorschau; D2 (DAgger) beschriftet genau die Drafting-Entscheidungen. Erfolgsmass fuer D2 ist darum
   vor allem die Zuguebereinstimmung Schueler gegen Lehrer im Drafting; die Tiling-Sonde bleibt Kontrolle.
 
+### par.4i-h-2 DAgger-Smoke: Lehrer mit, Schueler ohne Loeser-Eingaben laeuft (2026-12-16)
+
+Klasse `dagger` in `models/entity_g4_st_smoke.recipe.json`: Schueler g3-b14s1 (S0 plus ST), Lehrer g3-b01s1 @400 mit
+Spec g3-b01s1, 4 Partien, Seeds 20297500 ff., 10 Threads. **Laeuft ohne Fehler** mit zwei Eingangsbreiten (Lehrer mit,
+Schueler ohne Loeser-Eingaben). Records (Grundmenge 801 Records der 4 Partien): 613 mit `label_source` "teacher"
+(Drafting), 188 "student" (Tiling und Uebriges); Lehrer-`root_q` in 560 der 613. Wanduhr 62,9 s, 15,71 s je Partie;
+KEINE Planungsgroesse: 4 Partien auf 10 Threads lasten die Maschine nicht aus. Nicht geprueft: ob der Lehrer im
+Merkmalsbau tatsaechlich die Loeser-Eingaben bekommt (indirekt: ein Breitenfehler waere ein Ladefehler); warum 53
+Lehrer-Records ohne `root_q` sind.
+
