@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g). -->
-<!-- OFFEN: Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben und Arena gegen Tessa (par.4i-g); ST im Self-Play per Smoke pruefen (par.4i-g); Nutzer-Entscheid SR5-Arena (Schritt 1 an der Schwelle) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke im Self-Play gruen, Faktor 1,52 je Partie; SR5 adaptiv gebaut. -->
+<!-- OFFEN: Nutzer-Wort fuer den g3-Arm der Schleife (Self-Play mit g3-b14 plus S0 und ST, Nachtraining, Arena) vor der g4-Erzeugung (par.4i-g); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -900,4 +900,39 @@ zurueckgestellt ist.
 
 **Offen, nicht gemessen:** Kosten von ST im Self-Play (in der Arena rund Faktor 1,8 je Partie, GEBREMST,
 `docs/measured_runtimes.md`; dagegen entfaellt der Loeser-Merkmalsbau); wie schnell die Luecke je Generation schrumpft.
+
+### par.4i-g-1 Bau und Smoke (2026-12-16, Nutzer: *"ja, prüf das und bau es"*, *"ja mach das"*)
+
+**Regelbedingung fuer SR5 ohne Arena, geprueft in `docs/engine_manual.md`:** Abschnitt 2 (Kuppel und Strafleiste je
+Spielerbrett; Kuppelplatten werden im Drafting genommen), Abschnitt 4 "Phase 2: Tiling" und "Round-End Settlement"
+(Wertung, Strafleiste und Startspielerstein je Spieler; die Untergrenze 0 gilt je Spielerstand), Abschnitt 5
+(Spezialfliesen-Vorrat kann nie leerlaufen), Abschnitt 6 (Wertungsplatten je eigenem Brett, keine Mehrheits- oder
+Wettlauf-Wertung; Gleichstand entscheidet der Startspielerstein aus dem Drafting). Der eigene Abschluss in Runde 5
+beeinflusst den Gegner also nicht, der Offline-Endstand ist der echte Endstand. HAELT.
+
+**Bau (`engine/src/self_play.rs`):**
+- **SR5 adaptiv:** `enumerate_round5_adaptive` zaehlt erst mit dem Grundbudget (20.000 Knoten, 512 Abschluesse); nur
+  wenn eine Marke reisst, neu mit dem 10-fachen Budget, hoechstens zwei Stufen (Notdeckel 100-fach, ein Zaehler,
+  keine Wanduhr). Zaehler `sr5_escalations` im Record, `[tiling_r5]` um `esc,esc_sum` erweitert. Hinter dem
+  bestehenden Spec-Feld `round5_tiling_enumeration`; Runde 5 bleibt in der Linie beim Bestand (Nutzer 2026-12-16:
+  *"runde 5 ist mir egal"*), die Arena von SR5 entfaellt.
+- **S0 ohne mitrechnenden Loeser im Self-Play:** der Self-Play-Record schreibt die Abweichung vom Loeser nicht, darum
+  ruft `resolve_tiling_step_value_select` den Loeser dort nur noch im Rueckfall (leere Menge). Die Wahl ist dieselbe
+  (der Loeser ist rein lesend, entscheidet nur im Rueckfall); die Arena zaehlt die Abweichung weiter. Kein Knopf.
+- Tests: `cargo test --release --lib -- sr5 value_select s0 tiling_r5` 11 OK (drei neue fuer das adaptive Budget).
+  Wheel neu gebaut; Anker-Drift `hv4_anchor` GRUEN (`evaluations/artifacts/anchor_drift_sr5_adaptive_20261216.json`).
+  NICHT gemessen: wie viel Wanduhr der weggefallene Loeser-Aufruf in S0 spart.
+
+**ST-Smoke im Self-Play** (`models/entity_g4_st_smoke.recipe.json`; Netz g3-b14s1 ohne Loeser-Eingaben, S0,
+Erzeugungsform wie g3; Arme ohne/mit `tiling_leaf_enumeration`, gleiche Seeds 20297000 ff., je 20 Partien,
+10 Threads, exklusiv): **ST laeuft im Self-Play.** Beide Arme 20 von 20 Partien, kein Fehler. Die Partien sind Record
+fuer Record gleich bis zu einem Drafting-Zug kurz vor dem ersten Rundenende (Record 18 bis 26 je Partie, Grundmenge
+20 Partien) und danach verschieden: ST greift dort, wo die Suche das Rundenende erreicht. **Wanduhr 2,46 s je Partie
+ohne, 3,73 s mit ST, Faktor 1,52** (`docs/measured_runtimes.md`). Zaehler `[tiling_st]` schreibt der Self-Play-Pfad
+nicht; Ankunftsquote im Self-Play nicht erhoben.
+
+**Vorschlag g3-Arm der Schleife (Nutzer 2026-12-16: *"warum kannst das nicht schon in g3 mit einem arm testen"*),
+noch NICHT registriert als Lauf:** Self-Play mit g3-b14 plus S0 und ST, Nachtraining von g3-b14 auf einem Fenster mit
+diesen Partien, Arena gegen g3-b14 und g3-b01. Frage: wird der Abstand zum Netz mit Loeser-Eingaben (-6,65) kleiner?
+Partienzahl, Kennungen und Abnahme beim Registrieren; Kosten je Partie aus dem Smoke (3,73 s bei 10 Threads).
 

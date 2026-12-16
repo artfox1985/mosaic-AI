@@ -1,0 +1,60 @@
+{
+ "recipe_version": 1,
+ "tool": "self_play",
+ "description": "ST-Smoke vor der g4-Erzeugung (PREREG_entity_net_tiling.md par.4i-g, Nutzer 2026-12-16: \"ja mach das\"). Frage: laeuft ST (Spec-Feld tiling_leaf_enumeration 1) in ganzen Self-Play-Partien, und was kostet es an Wanduhr? Erzeugungsform wie models/entity_g3_generation.recipe.json Klasse s1-policy (gleiche common-Felder und env), Netz g3-b14s1 (ohne Loeser-Eingaben, S4), Spec g3-b14s1 (S0) bzw. g3-b14s1-st (S0 plus ST). Arme off/on mit GLEICHEN Seeds (Basis 20297000, Bereich 20297000-20297999 am 2026-12-16 im Baum frei), je 20 Partien, 10 Threads, exklusiv. Messgroesse: s je Partie aus dem Lauf-Manifest und [tiling_st]-Zaehler. Smoke-Material, gehoert in kein Fenster. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g4_st_smoke.recipe.json --class <klasse>",
+ "common": {
+  "mode": "network",
+  "sims": 400,
+  "tau_tiebreak_q": 2,
+  "threads": 10,
+  "chunk": 10,
+  "per_file": 10,
+  "return_order_random_p": 0.81,
+  "tau_argmax_from_move": 1,
+  "start_slot_random_p": 0.15,
+  "tie_mirror_p": 0.5,
+  "label_rng_split": true,
+  "excursion_reshuffle": true
+ },
+ "env": {
+  "MOSAIC_STACK_DRAW_RESEARCH": "1",
+  "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+  "MOSAIC_R5_NET_SOLVER": "0",
+  "MOSAIC_ENTITY_NATIVE": "1",
+  "MOSAIC_RECORD_PLAYED_ACTION": "1"
+ },
+ "classes": {
+  "off": {
+   "model": "models/alphazero_g3-b14s1_leafeu.onnx",
+   "spec": "models/g3-b14s1.spec.json",
+   "version": "g3-b14s1-stsmoke-off",
+   "seed": 20297000,
+   "games": 20,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "description": "Arm off: S0 ohne ST."
+  },
+  "on": {
+   "model": "models/alphazero_g3-b14s1_leafeu.onnx",
+   "spec": "models/g3-b14s1-st.spec.json",
+   "version": "g3-b14s1-stsmoke-on",
+   "seed": 20297000,
+   "games": 20,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "description": "Arm on: S0 plus ST (tiling_leaf_enumeration 1), sonst wie off."
+  }
+ }
+}

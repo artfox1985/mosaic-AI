@@ -2922,6 +2922,20 @@ pub(crate) struct ValueSelectDecision {
     pub holds_usable_chips: bool,
 }
 
+/// Der gewaehlte Abschluss behaelt mindestens einen Chip, obwohl noch eine Reihe
+/// per Chips komplettierbar und platzierbar waere (Zaehler `holds_usable_chips`).
+fn holds_usable_chips(chosen_player: &crate::board::PlayerBoard) -> bool {
+    !chosen_player.bonus_chips.is_empty()
+        && (0..chosen_player.pattern_lines.len()).any(|ri| {
+            let row = &chosen_player.pattern_lines[ri];
+            !row.tiles.is_empty()
+                && !row.is_complete()
+                && (ri as i32) >= chosen_player.tiled_max_row
+                && crate::round_end::can_complete_row_with_chips(chosen_player, ri)
+                && row.color.is_some_and(|c| crate::round_end::row_has_open_matching_slot(chosen_player, ri, c))
+        })
+}
+
 /// S0-Entscheid fuer den Tiling-Schritt von `pi` (Runde 1-4, Netzseite):
 /// alle Abschluesse aufzaehlen (`tiling_enumeration::enumerate_tiling_completions`),
 /// je Abschluss EIN Vorwaertspass ([`value_select_win_prob`]), Wahl des
@@ -2946,6 +2960,7 @@ pub(crate) fn resolve_tiling_step_value_select(
     envelope: &crate::envelope::EnvelopeTilingParams,
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
+    compare_stock: bool,
 ) -> (TilingStep, ValueSelectDecision) {
     let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(state, pi);
     let mut diag = ValueSelectDecision {
@@ -2954,26 +2969,29 @@ pub(crate) fn resolve_tiling_step_value_select(
         cap_hit: enumeration.cap_hit,
         ..Default::default()
     };
-    let bestand = resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
+    // Bestand (Loeser) nur, wo er gebraucht wird: als Rueckfall bei leerer Menge
+    // und, mit `compare_stock`, zum Zaehlen der Abweichung. Ohne `compare_stock`
+    // (Self-Play-Record: `deviates` wird dort nicht geschrieben) laeuft der
+    // Loeser nur im Rueckfall; die Wahl ist dieselbe, denn er ist rein lesend
+    // (kein RNG, kein Zustand) und entscheidet nur im Rueckfall
+    // (`PREREG_entity_net_tiling.md` par.4i-g, Nutzer 2026-12-16).
+    let stock = || resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
     let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
     let Some((best, _value)) =
         crate::tiling_enumeration::select_completion_by_value(&enumeration.completions, &evaluator)
     else {
         // Leere Menge (nur unter Budgetbruch denkbar): Bestand spielen.
-        return (bestand, diag);
+        return (stock(), diag);
     };
+    if !compare_stock {
+        let chosen = &enumeration.completions[best];
+        diag.holds_usable_chips = holds_usable_chips(&chosen.final_state.players[pi]);
+        return (chosen.first_step.clone(), diag);
+    }
+    let bestand = stock();
     let chosen = &enumeration.completions[best];
     let step = chosen.first_step.clone();
-    let chosen_player = &chosen.final_state.players[pi];
-    diag.holds_usable_chips = !chosen_player.bonus_chips.is_empty()
-        && (0..chosen_player.pattern_lines.len()).any(|ri| {
-            let row = &chosen_player.pattern_lines[ri];
-            !row.tiles.is_empty()
-                && !row.is_complete()
-                && (ri as i32) >= chosen_player.tiled_max_row
-                && crate::round_end::can_complete_row_with_chips(chosen_player, ri)
-                && row.color.is_some_and(|c| crate::round_end::row_has_open_matching_slot(chosen_player, ri, c))
-        });
+    diag.holds_usable_chips = holds_usable_chips(&chosen.final_state.players[pi]);
     if step != bestand {
         diag.deviates = true;
         let chosen_key = crate::tiling_enumeration::completion_key(&chosen.final_state, pi);
@@ -3063,11 +3081,69 @@ pub(crate) struct Round5EnumerationDecision {
     /// Der Bestand (`resolve_tiling_step_with_variant` mit denselben
     /// Seiten-Knoepfen) haette einen anderen ersten Schritt gespielt.
     pub deviates: bool,
+    /// Zahl der Budget-Stufen ueber dem Grundbudget, die dieser Entscheid
+    /// gebraucht hat (0 = Grundbudget reichte; siehe
+    /// [`enumerate_round5_adaptive`]). `budget_exhausted` und `cap_hit` gelten
+    /// fuer die LETZTE Stufe: gesetzt heisst, auch der Notdeckel hat nicht
+    /// gereicht und die Wahl ist nicht exakt.
+    pub escalations: u8,
+}
+
+/// Faktor je Budget-Stufe der adaptiven SR5-Aufzaehlung (Knotenbudget und
+/// Abschluss-Deckel werden je Stufe mit ihm multipliziert).
+pub(crate) const ROUND5_ESCALATION_FACTOR: u32 = 10;
+/// Hoechstzahl der Stufen ueber dem Grundbudget (Notdeckel: 100-faches
+/// Grundbudget, 2.000.000 Knoten und 51.200 Abschluesse). Ein ZAEHLER, keine
+/// Wanduhr: die Wahl haengt nicht an der Maschinenlast.
+pub(crate) const ROUND5_MAX_ESCALATIONS: u8 = 2;
+
+/// Adaptive Aufzaehlung (`PREREG_entity_net_tiling.md` par.4i-c, Nachtrag
+/// 2026-12-16, Nutzer: *"dort wo er mehr brauchen würde dort mehr
+/// reinstecken"*): erst mit dem Grundbudget; nur wenn Knotenbudget oder
+/// Abschluss-Deckel reissen, neu mit dem `factor`-fachen Budget, hoechstens
+/// `max_escalations` Mal. Liefert die Aufzaehlung der letzten Stufe und die
+/// Zahl der gebrauchten Stufen. Die Neuaufzaehlung beginnt von vorn (die
+/// DFS-Reihenfolge ist deterministisch, die groessere Menge enthaelt die
+/// kleinere).
+pub(crate) fn enumerate_completions_escalating(
+    state: &GameState,
+    pi: usize,
+    base_nodes: u32,
+    base_cap: usize,
+    factor: u32,
+    max_escalations: u8,
+) -> (crate::tiling_enumeration::CompletionEnumeration, u8) {
+    let (mut nodes, mut cap) = (base_nodes, base_cap);
+    let mut e = crate::tiling_enumeration::enumerate_tiling_completions_with_budget(state, pi, nodes, cap);
+    let mut stages = 0u8;
+    while (e.budget_exhausted || e.cap_hit) && stages < max_escalations {
+        nodes = nodes.saturating_mul(factor);
+        cap = cap.saturating_mul(factor as usize);
+        e = crate::tiling_enumeration::enumerate_tiling_completions_with_budget(state, pi, nodes, cap);
+        stages += 1;
+    }
+    (e, stages)
+}
+
+/// SR5-Aufzaehlung mit den Konstanten der Linie (Grundbudget wie S0,
+/// [`ROUND5_ESCALATION_FACTOR`], [`ROUND5_MAX_ESCALATIONS`]).
+pub(crate) fn enumerate_round5_adaptive(
+    state: &GameState,
+    pi: usize,
+) -> (crate::tiling_enumeration::CompletionEnumeration, u8) {
+    enumerate_completions_escalating(
+        state,
+        pi,
+        crate::tiling_enumeration::VALUE_SELECT_NODE_BUDGET,
+        crate::tiling_enumeration::VALUE_SELECT_MAX_COMPLETIONS,
+        ROUND5_ESCALATION_FACTOR,
+        ROUND5_MAX_ESCALATIONS,
+    )
 }
 
 /// SR5-Entscheid fuer den Tiling-Schritt von `pi` in Runde 5
 /// (`PREREG_entity_net_tiling.md` par.4i-c): alle Abschluesse aufzaehlen
-/// (`tiling_enumeration::enumerate_tiling_completions`), den mit dem hoechsten
+/// (adaptiv per [`enumerate_round5_adaptive`]), den mit dem hoechsten
 /// eigenen ENDSTAND waehlen (`select_completion_by_final_score`, Gleichstand:
 /// der zuerst gefundene), dessen ERSTEN Schritt spielen. KEIN Netz fuer die
 /// Wahl; `net` und die Seiten-Knoepfe gehen nur in die Mitrechnung des
@@ -3085,7 +3161,7 @@ pub(crate) fn resolve_tiling_step_round5_enumeration(
     variant: crate::mcts::HeuristicVariant,
     net_tiling_tiebreak: u32,
 ) -> (TilingStep, Round5EnumerationDecision) {
-    let enumeration = crate::tiling_enumeration::enumerate_tiling_completions(state, pi);
+    let (enumeration, escalations) = enumerate_round5_adaptive(state, pi);
     let bestand = resolve_tiling_step_with_variant(state, pi, net, envelope, variant, net_tiling_tiebreak);
     let Some((best, _score)) =
         crate::tiling_enumeration::select_completion_by_final_score(&enumeration.completions, pi)
@@ -3095,6 +3171,7 @@ pub(crate) fn resolve_tiling_step_round5_enumeration(
             Round5EnumerationDecision {
                 budget_exhausted: enumeration.budget_exhausted,
                 cap_hit: enumeration.cap_hit,
+                escalations,
                 ..Default::default()
             },
         );
@@ -3105,6 +3182,7 @@ pub(crate) fn resolve_tiling_step_round5_enumeration(
         budget_exhausted: enumeration.budget_exhausted,
         cap_hit: enumeration.cap_hit,
         deviates: step != bestand,
+        escalations,
     };
     (step, diag)
 }
@@ -3119,24 +3197,30 @@ pub(crate) struct Round5EnumerationStats {
     pub budget_exhausted: u32,
     pub cap_hit: u32,
     pub deviates: u32,
+    /// Entscheide, die mindestens eine Budget-Stufe ueber dem Grundbudget brauchten.
+    pub escalated: u32,
+    /// Summe der gebrauchten Budget-Stufen.
+    pub escalations_sum: u32,
 }
 
 /// Logzeile `[tiling_r5]` einer Partie (Arena-Pfad, nur wenn eine Seite SR5 hat):
-/// je Brett `p<i>` die Flagge `r5=0|1`, dann `dec,comp_sum,budget,cap,dev` ueber
-/// alle Tiling-Schritte der Runde 5 dieser Seite (Entscheide, Summe der
-/// Abschluesse, gerissene Knotenbudgets, gerissene Abschluss-Deckel, Schritte
-/// anders als der Bestand). Getrennt von `[tiling_s0]`, damit dessen Format bleibt.
+/// je Brett `p<i>` die Flagge `r5=0|1`, dann `dec,comp_sum,budget,cap,dev,esc,esc_sum`
+/// ueber alle Tiling-Schritte der Runde 5 dieser Seite (Entscheide, Summe der
+/// Abschluesse, gerissene Knotenbudgets und Abschluss-Deckel der LETZTEN Stufe,
+/// Schritte anders als der Bestand, Entscheide mit Budget-Stufe, Summe der Stufen). Getrennt von `[tiling_s0]`, damit dessen Format bleibt.
 pub(crate) fn format_tiling_r5_line(flags: [bool; 2], stats: &[Round5EnumerationStats; 2]) -> String {
     let side = |p: usize| -> String {
         let s = &stats[p];
         format!(
-            "p{p} r5={} {},{},{},{},{}",
+            "p{p} r5={} {},{},{},{},{},{},{}",
             u8::from(flags[p]),
             s.decisions,
             s.completions_sum,
             s.budget_exhausted,
             s.cap_hit,
-            s.deviates
+            s.deviates,
+            s.escalated,
+            s.escalations_sum
         )
     };
     format!("[tiling_r5] {} | {}", side(0), side(1))
@@ -3416,7 +3500,7 @@ fn tiling_step_with_variant<R: Rng + ?Sized>(
     let (step, s0_diag) = match s0_net {
         Some(n) => {
             let (step, d) =
-                resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak);
+                resolve_tiling_step_value_select(&game.state, pi, n, envelope, variant, net_tiling_tiebreak, false);
             (step, Some(d))
         }
         None => (resolve_tiling_step_with_variant(&game.state, pi, net, envelope, variant, net_tiling_tiebreak), None),
@@ -3568,6 +3652,7 @@ fn tiling_choice_field(
         f.insert("sr5_budget_exhausted".into(), json!(d.budget_exhausted));
         f.insert("sr5_cap_hit".into(), json!(d.cap_hit));
         f.insert("sr5_deviates".into(), json!(d.deviates));
+        f.insert("sr5_escalations".into(), json!(d.escalations));
     }
     if let TilingStep::Chips { chips, .. } = step {
         let list: Vec<Value> = chips
@@ -7960,7 +8045,7 @@ fn unified_game_loop<R: Rng + ?Sized>(
                         Some(n) => {
                             let (step, d) = resolve_tiling_step_value_select(
                                 &game.state, pi, n, &pcfg.envelope_params(),
-                                pcfg.heuristic_variant, pcfg.net_tiling_tiebreak,
+                                pcfg.heuristic_variant, pcfg.net_tiling_tiebreak, true,
                             );
                             let s = &mut tiling_s0_stats[pi][round_idx];
                             s.s0_decisions += 1;
@@ -7984,6 +8069,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
                             s.budget_exhausted += u32::from(d.budget_exhausted);
                             s.cap_hit += u32::from(d.cap_hit);
                             s.deviates += u32::from(d.deviates);
+                            s.escalated += u32::from(d.escalations > 0);
+                            s.escalations_sum += u32::from(d.escalations);
                             step
                         }
                         None => resolve_tiling_step_with_variant(
@@ -20243,10 +20330,51 @@ mod sr5_tests {
     #[test]
     fn tiling_r5_line_format() {
         let mut stats = [Round5EnumerationStats::default(); 2];
-        stats[1] = Round5EnumerationStats { decisions: 3, completions_sum: 41, budget_exhausted: 1, cap_hit: 2, deviates: 1 };
+        stats[1] = Round5EnumerationStats {
+            decisions: 3, completions_sum: 41, budget_exhausted: 1, cap_hit: 2, deviates: 1, escalated: 2, escalations_sum: 3,
+        };
         assert_eq!(
             format_tiling_r5_line([false, true], &stats),
-            "[tiling_r5] p0 r5=0 0,0,0,0,0 | p1 r5=1 3,41,1,2,1"
+            "[tiling_r5] p0 r5=0 0,0,0,0,0,0,0 | p1 r5=1 3,41,1,2,1,2,3"
         );
+    }
+
+    /// Adaptives Budget: reicht das Grundbudget, keine Stufe und dieselbe Menge wie
+    /// die Bestandsaufzaehlung.
+    #[test]
+    fn sr5_adaptive_no_escalation_when_base_suffices() {
+        let s = round_state(5);
+        let plain = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
+        assert!(!plain.budget_exhausted && !plain.cap_hit);
+        let (e, stages) = enumerate_round5_adaptive(&s, 0);
+        assert_eq!(stages, 0);
+        assert_eq!(e.completions.len(), plain.completions.len());
+    }
+
+    /// Adaptives Budget: ein zu kleines Grundbudget (Deckel 1) reisst und wird
+    /// stufenweise erhoeht, bis die Menge vollstaendig ist; das Ergebnis gleicht
+    /// der vollstaendigen Aufzaehlung (gleiche Zahl, gleicher Bester).
+    #[test]
+    fn sr5_adaptive_escalates_until_complete() {
+        let s = round_state(5);
+        let full = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
+        assert!(full.completions.len() > 1, "Testzustand braucht mehrere Abschluesse");
+        let (e, stages) = enumerate_completions_escalating(&s, 0, 20_000, 1, 10, 3);
+        assert!(stages >= 1);
+        assert!(!e.budget_exhausted && !e.cap_hit);
+        assert_eq!(e.completions.len(), full.completions.len());
+        let best = |c: &[crate::tiling_solver::TilingOutcome]| {
+            crate::tiling_enumeration::select_completion_by_final_score(c, 0).map(|(i, v)| (c[i].first_step.clone(), v))
+        };
+        assert_eq!(best(&e.completions), best(&full.completions));
+    }
+
+    /// Adaptives Budget: der Notdeckel greift, die Marken bleiben gesetzt.
+    #[test]
+    fn sr5_adaptive_stops_at_max_escalations() {
+        let s = round_state(5);
+        let (e, stages) = enumerate_completions_escalating(&s, 0, 20_000, 1, 1, 2);
+        assert_eq!(stages, 2);
+        assert!(e.cap_hit);
     }
 }
