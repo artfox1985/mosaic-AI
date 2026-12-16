@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 trainiert, Arena g3-b20 gegen g3-b18 auf der Zweitmaschine (beide Arme, S0 zuerst), Start auf Nutzer-Wort (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g). DAgger-Arm: Schueler g3-b20 verliert gegen Lehrer g3-b18 S0 -7,74 (z -11,4), mit ST -5,23 (z -7,2), Rest aus Strafe im Drafting (par.4i-h-3); Runde 1 vorbereitet, Arm D3 registriert (par.4i-h-5). -->
+<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3 gebaut (Python und Engine), offen: echter Export nach Stufe 1; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1049,7 +1049,44 @@ Spec `g3-b20sN.spec.json` (Kopie von g3-b18sN).
 `tools/chains/entity_g3_b20_arena.ps1`, Anweisung `tools/chains/entity_g3_b20_arena_remote.md`; 200 Paare @400 je Seed,
 zwei Paesse roh, Block 5. Arm S0 (beide Seiten S0, t89/t90) misst die Eingabefrage bei gleichem Tiling, Arm ST (Seite
 B zusaetzlich ST, t91/t92) den Schueler in der Form der Linie. Leseregel: gepoolt 80 Bloecke, B minus A, |z| >= 2.
-Gestartet: noch nicht.
+
+**BEFUND 2026-12-16: g3-b20 verliert in beiden Armen deutlich (z <= -2).** Gelaufen auf der ZWEITMASCHINE, Artefakte
+vom Koordinator geholt (SHA-256 der vier fixed200-JSON gleich dem Original), `evaluations/artifacts/g3_b20_t89_*`,
+`g3_b20_t90_*`, `g3_b20st_t91_*`, `g3_b20st_t92_*`, Specs `g3_b20_specs/`, `g3_b20st_specs/`. Nachgeprueft in dieser
+Sitzung: A ist ueberall g3-b18sN, B g3-b20sN, 400 Sims je Seite, 16 Threads; `tiling_leaf_enumeration` 1 nur in den
+B-Specs von t91/t92, sonst alle Specs mit `tiling_value_select` 1 und `single_pass_other_val` 0. Grundmenge 200 Paare
+(400 Partien) je Lauf, Einheit Punkte je Partie, B minus A, Bloecke zu 5 Paaren; aus `per_pair_scores` nachgerechnet,
+gleich der Meldung des Koordinators:
+
+| Lauf | Arm, Seed | Siege A:B | Marge | SE | z | s je Partie | Wanduhr |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| t89 | S0, s1 | 287:113 | -9,32 | 0,91 | -10,2 | 5,50 | 2.199 s |
+| t90 | S0, s2 | 261:139 | -6,15 | 0,94 | -6,5 | 5,49 | 2.196 s |
+| t91 | ST, s1 | 256:144 | -5,55 | 1,13 | -4,9 | 6,53 | 2.614 s |
+| t92 | ST, s2 | 248:152 | -4,90 | 0,94 | -5,2 | 6,45 | 2.580 s |
+
+**Gepoolt 80 Bloecke: S0 -7,74 (SE 0,68, z -11,4); ST -5,23 (SE 0,73, z -7,2).** ST gleicht gegenueber S0 rund
++2,5 aus (ungepaart, verschiedene Partien; SE rund 1,0, Herleitung). Nebenlast auf der ZWEITMASCHINE waehrend der
+Laeufe: nicht vermerkt, nicht geprueft.
+
+Sechs Kennzahlen (Werkzeuge `arena_round_breakdown.py`, `plate_points_from_arena.py`, Spalten-Sonde, Chip-Zerlegung;
+Grundmenge je Lauf 400 Bretter je Seite, Einheit je Brett bzw. je Partie; Werte B minus A, Spanne ueber die 4 Laeufe):
+
+- **Reihen, Spalten:** praktisch gleich. Volle Spalten B 1,03-1,08 gegen A 1,05-1,13; Spalten >= 4 und >= 3 im
+  Rauschen; Zeilenfuellung 18,4-18,7 gegen 18,2-18,5; lange Reihen vollendet 3,05-3,11 gegen 2,97-3,07.
+- **Strafleiste:** B traegt mehr. Rundenstrafe inkl. Startspielerstein je Brett +2,77 bis +2,95 (z 4,6 bis 10,2), in
+  BEIDEN Armen gleich; Schwerpunkt R1 (+0,45 bis +1,15, z 4,6 bis 12,0) und R3 (+0,77 bis +1,21).
+- **Plattenpunkte:** B -0,4 bis -2,0 je Partie; groesster Posten Kriterium Spezialfelder (B -0,7 bis -2,6).
+- **Tiling-Punkte je Brett:** S0 -4,97 und -3,41; ST -2,00 und -2,35. Gelegte Steine gleich (-0,06 bis +0,42),
+  Chip-Komplettierungen gleich (B 2,52-2,61 gegen A 2,56-2,70).
+- **Eigene Punkte:** B 58,6-61,6 gegen A 64,7-68,0. **Margin:** wie Tabelle.
+
+**Lesart (Herleitung, nicht gemessen):** der Verlust hat zwei Teile. (1) Tiling-Punkte: ST holt davon rund die
+Haelfte zurueck; ohne Loeser-Eingaben schaetzt der Wert die eigene Tiling-Folge schlechter, und die Vorschau ueber
+die eigenen Abschluesse ersetzt das teilweise. (2) Strafe, Startspielerstein, Spezialfelder: rund -3 je Partie, von
+ST unberuehrt, also aus dem Drafting. Das passt zu par.4i-h-1 (Verlust im Drafting) und zum Ziel von DAgger (Lehrer
+beschriftet die Drafting-Entscheidungen). Vergleich mit g3-b14 (-6,65 gegen g3-b01, par.4i-f) nur grob: anderer Gegner,
+andere Basis. Laufzeit: ST-Aufschlag Faktor 1,18 je Partie (6,49 gegen 5,49 s, Mittel je Arm).
 
 ### par.4i-h-4 DAgger in Runden, Messung je Runde, PPO als Folgekandidat (2026-12-16)
 
