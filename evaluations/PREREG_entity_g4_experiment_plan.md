@@ -51,7 +51,7 @@ Nicht in Plan T4, mit Grund:
 - **Beitrag des Attention-Rumpfs** (`PREREG_entity_capacity_probe.md` par.4, Bauform-Vorschlag `PREREG_entity_g3_window.md`
   par.14): eine Ablation ohne Training, kein Faktor. Ihr Ergebnis kann eine Bauform-Frage fuer g4 ausloesen (Tiefe des
   Rumpfs), die dann als eigener Ast laeuft, weil eine neue Bauform jeden Warmstart bricht.
-- **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): registriert 2026-12-16 als Einzelarm g3-b21 (Rumpf wie g3-b16, Punktegewicht 0) / g3-b23 (Rundenbloecke wie g3-b18), Arena g3-b23 gegen g3-b18; nicht in Plan T4
+- **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): ENTSCHIEDEN 2026-12-16 (par.7.8 dort): die Koepfe TRAGEN, ohne sie (g3-b23, Punktegewicht 0) verliert das Netz gegen g3-b18 gepoolt -1,83 Punkte je Partie (z -3,02, 80 Bloecke), gut die Haelfte in R1 am Startspielerstein; Punktegewicht 0,5 bleibt, g4 traegt die Koepfe weiter; kein Arm in Plan T4
   (STATUS Abschnitt 3); hier nur erinnert.
 
 ## par.4 Kandidaten fuer Plan S4 (Such- und Erzeugungsknoepfe auf dem g4-Erzeuger, vor der g4-Erzeugung)
@@ -584,7 +584,7 @@ Nutzer 2026-12-16: *"netz tiling hat noch was in der pipeline, plane anschliesse
    Seed-Duelle, `paired_gating` ohne automatische Champion-Uebernahme; 30 Dateien laut `git diff --stat`), Wheel-Neubau,
    `cargo test --release`, Python-Suite, Anker-Pruefung `/mosaic-anchor-invariance`.
 3. Danach Generationswechsel `/mosaic-generation-turnover` und Festlegung der Erzeugungs-Specs (par.4c).
-Die Hilfskoepfe `points` / `opp_points` (`PREREG_entity_aux_heads.md` par.7) bearbeitet eine eigene Nebensitzung.
+Die Hilfskoepfe `points` / `opp_points` (`PREREG_entity_aux_heads.md` par.7) sind entschieden (par.7.8 dort): sie tragen, Gewicht 0,5 bleibt fuer g4.
 
 **ERGEBNIS Schritt 2 (2026-12-16):** Merge `e7fa56bf` (Konflikte nur in drei Prereg-Koepfen und im Index). Wheel neu
 gebaut und installiert; Anker-Drift `hv4_anchor` GRUEN, 1.763 Schritte Feld fuer Feld gleich, nur additive Felder

@@ -569,7 +569,7 @@ haben"*. Gesammelt aus `PREREG_entity_g3_window.md` par.2 bis par.15 und per gre
 | K8b (Ausgang an den Abweichungen; Ausspiel-Einstieg ab gespeicherter Stellung) | `PREREG_entity_value_metric_validation.md` par.6, `PREREG_entity_shared_base_towers.md` (Befristung "bis K8b in g3") | ungebaut; Records liefert die g3-Erzeugung | Spur E (Bau), danach Zusatzgroesse der Plan-T-Arenen |
 | R3-Versatz ueber dem eigenen Ziel, Ursachensuche | Fenster par.2 Nr. 1 | Messregel vor dem Lauf zu registrieren | Spur D |
 | Gleichzeitige Brett-Aufrufe der Arena (Ursache) | Fenster par.2 Nr. 4, `PREREG_arena_concurrent_board_calls.md` | fruehestens g3 | Spur D |
-| NICHT zugesagt, nur Erinnerung: Hilfskoepfe am gemeinsamen Netz | `PREREG_entity_aux_heads.md` par.7 | registriert 2026-12-16 als Einzelarm g3-b21 (Rumpf wie g3-b16, Punktegewicht 0) / g3-b23 (Rundenbloecke wie g3-b18), Arena g3-b23 gegen g3-b18; nicht in Plan T4 | - |
+| NICHT zugesagt, nur Erinnerung: Hilfskoepfe am gemeinsamen Netz | `PREREG_entity_aux_heads.md` par.7 | ENTSCHIEDEN 2026-12-16 (par.7.8 dort): die Koepfe TRAGEN, ohne sie (g3-b23, Punktegewicht 0) verliert das Netz gegen g3-b18 gepoolt -1,83 Punkte je Partie (z -3,02, 80 Bloecke), gut die Haelfte in R1 am Startspielerstein; Punktegewicht 0,5 bleibt, g4 traegt die Koepfe weiter; kein Arm in Plan T4 | - |
 | NICHT zugesagt: weiches Ziel plus parametrischer Kopf auf der Tuerme-Grundform | `PREREG_entity_shared_base_towers.md` (FUER g3 VORGEMERKT) | Tuerme zurueckgestellt; ob par.15 ihn ersetzt, ist Nutzer-Entscheid | - |
 
 **Spur E, Engine- und Such-Aeste (CPU):** Code in Phase 1 bis 2 schreiben (Subagenten, Worktree nach `CLAUDE.md`
