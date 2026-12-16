@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, PPO passt in dieser Form nicht zur Suche (par.4i-h-4). -->
-<!-- OFFEN: g3-b20 (Schueler ohne Loeser-Eingaben) nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 mit Lehrer g3-b18 (par.4i-h-4); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
+<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 Tiling-Modul im Bau, Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1098,4 +1098,47 @@ regelgerechten Schritt (`chooser` "s0_first_legal", kein S0-Lehrmaterial). Der L
 `compare_stock` (Arena) laeuft er nur noch zum Zaehlen der Abweichung. Ausserhalb der leeren Menge aendert sich keine
 Wahl. Tests `s0_first_legal_step_without_solver`, `s0_empty_set_escalates_and_picks_by_value` (16 Tests des Filters
 gruen). Wheel-Neubau und Anker-Drift erst nach Ende der g3-b21-Kette, die das installierte Wheel laedt.
+
+### par.4i-h-5 Arm D3: Tiling-Modul vor dem unveraenderten Drafting-Netz, ueber den Wertkopf verbunden (2026-12-16)
+
+Nutzer 2026-12-16: *"für mich ist immer noch nicht klar warum ich ein netz nicht aufs tiling sauber trainieren kann.
+dann bleiben die 92 löser eingänge ja mehr oder weniger ident und werden vom tiling netz gefüttert und es ändert sich
+nichts am drafting"*, dann *"naja du musst die zwei eigentlich nur über den value head verbinden"*, dann *"ja,
+registrier D3 und gib den Bau an einen Subagenten"*.
+
+**Aufbau:** EIN Netz = Tiling-Modul plus g3-b18. Eingang sind die Merkmale ohne Loeser-Werte (828 mit
+Chip-Gedaechtnis); das Tiling-Modul sagt die 92 Werte voraus (`estimated_score` je Spieler, Tiling-Projektion), sie
+werden an ihren Positionen (`neural_net.SOLVER_INPUT_INDICES`) in den Eingang von g3-b18 eingesetzt. Fuer die Engine ist
+das ein Netz der loeserfreien Breite (HERLEITUNG, beim Bau zu pruefen: kein zweites Netz, kein Umbau im Merkmalsbau).
+
+**Unterschied zu g3-b14 und g3-b19:** g3-b14 schnitt die 92 Eingaenge ab (Einbruch -6,65), g3-b19 lernte sie nur als
+Hilfsziel ohne Rueckweg in den Eingang (par.10 der eigenen Prereg, nicht getragen). D3 startet funktionsgleich zum
+Lehrer: ist das Anlernen genau, spielt das Gesamtnetz am Start wie g3-b18 (HERLEITUNG), danach verbessert das
+Ergebnis-Signal das Modul.
+
+**Stufen:**
+1. **Anlernen:** nur das Tiling-Modul trainiert, g3-b18 eingefroren; Ziel sind die 92 Loeser-Spalten des vorhandenen
+   Caches (`data/.cache_g3_52k_chip1.h5`, MSE in der Eingangsskala).
+2. **Verbinden:** gemeinsames Weitertrainieren mit den Verlusten der Linie (Wert am Partieausgang, Rundenbloecke wie
+   g3-b18, Policy), kleine Lernrate, Loeser-MSE als Anker mit abklingendem Gewicht. Das Wertsignal fliesst durch g3-b18
+   ins Modul; die 92 Werte duerfen sich vom Loeser loesen.
+
+**Kennungen** (gegrept ueber alle Zweige und `models/`, frei; g3-b22 ist vergeben): **g3-b24sN** (N = 1, 2) auf
+g3-b18sN, Stufe 1 als `g3-b24sN_t1`, Stufe 2 als `g3-b24sN`.
+
+**Messung, ohne Arena zuerst:**
+- Nach Stufe 1: Fehler je Wert (MSE, Korrelation) auf dem Val-Satz; Zuguebereinstimmung und Wert-Abstand Gesamtnetz
+  gegen g3-b18 mit echten Werten, an denselben Val-Stellungen. Massstab Seed-Kontrolle g3-b18s1 gegen g3-b18s2.
+  Erfolg: Abweichung deutlich unter der Seed-Kontrolle (Zahl beim Registrieren des Laufs).
+- Nach Stufe 2: Wert- und Policy-Verlust auf dem Val-Satz gegen g3-b18; Tiling-Punkte je Runde.
+- Dann gepaarte Arena gegen das eingefrorene g3-b18 (Seiten, Seeds und Partienzahl beim Registrieren des Laufs).
+- Ueber die Generationen: jede Generation gegen den FESTEN Gegner g3-b18 und Tessa, nicht nur gegen den Vorgaenger
+  (Lehre `docs/ppo_entity_key_findings.md` 2.9).
+
+**Risiken:** Abdriften der 92 Werte, bevor g3-b18 sich anpasst (Gegenmittel Anker und kleine Lernrate); Engpass 92 Werte;
+verrauschtes Ergebnis-Signal (2.6 dort). Beleg, dass ein Ergebnis-Signal den Loeser im Tiling schlagen kann: PPO-Linie
+u949 +2,90 Punkte in Runde 4-5 (2.4 dort), andere Bauform.
+
+**Verhaeltnis zu DAgger (D2):** D3 startet funktionsgleich zum Lehrer und braucht dafuer kein DAgger (HERLEITUNG). D2
+bleibt registriert; welcher Arm zuerst laeuft, entscheidet der Nutzer nach dem Bau.
 
