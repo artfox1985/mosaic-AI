@@ -90,6 +90,10 @@ def is_candidate(rec: dict) -> tuple[bool, str]:
         return False, "keine_drafting_phase"
     if st.get("round") not in ROUNDS:
         return False, "runde_unbekannt"
+    # Startplatzierung (g3-Records mit start_by_search tragen sie): der Worker entscheidet sie nicht
+    # (referee.rs `choose_drafting_action_json` verlangt start_tile_pending = false).
+    if any(p.get("start_placed") is False for p in st.get("players") or []):
+        return False, "startplatzierung"
     va = rec.get("valid_actions") or []
     if len(va) <= 1:
         return False, "hoechstens_eine_legale_aktion"
@@ -314,7 +318,9 @@ def _rel(p) -> str:
 
 def collect_candidates(window: Path) -> tuple[list[dict], dict, int]:
     import corpus_io
-    files = [ln.strip() for ln in window.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    # Kommentarzeilen (`#`) ueberspringen: die g3-Fensterlisten tragen einen Kopf (build_window_entity_g3.py).
+    files = [ln.strip() for ln in window.read_text(encoding="utf-8").splitlines()
+             if ln.strip() and not ln.lstrip().startswith("#")]
     cands, excluded = [], defaultdict(int)
     n_records = 0
     for i, fn in enumerate(files):

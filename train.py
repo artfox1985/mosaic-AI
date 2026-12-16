@@ -190,6 +190,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
+from dagger_freeze import apply_trainable_groups, trainable_groups_config_error  # DAgger Variante A
 from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
@@ -1030,7 +1031,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None,
-          policy_certainty_measure=None, policy_certainty_alpha=None,
+          policy_certainty_measure=None, policy_certainty_alpha=None, trainable_groups=None,
           tiling_module_stage=None, tiling_module_spec=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
@@ -1200,6 +1201,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _certainty_err = certainty_config_error(policy_certainty_measure, policy_certainty_alpha)
     if _certainty_err is not None:
         sys.exit(f"❌ {_certainty_err}")
+    _freeze_err = trainable_groups_config_error(trainable_groups)  # DAgger Variante A (dagger_freeze.py)
+    if _freeze_err is not None:
+        sys.exit(f"❌ {_freeze_err}")
     _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
     if _tiling_err is not None:
         sys.exit(f"❌ {_tiling_err}")
@@ -1635,6 +1639,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         **({"policy_certainty_measure": policy_certainty_measure,
             "policy_certainty_alpha": policy_certainty_alpha}
            if policy_certainty_measure is not None else {}),
+        **({"trainable_groups": trainable_groups} if trainable_groups is not None else {}),
+        **({"tiling_module_stage": tiling_module_stage, "tiling_module_spec": tiling_module_spec}
+           if tiling_module_stage is not None else {}),
         "extra_data_dir": extra_data_dir,
         # Schlachtplan A0 Schritt 2c: WELCHE vorab gebaute Cache-Datei benutzt
         # wurde. Der VALIDIERTE Schluessel kommt weiter unten nach
@@ -2290,6 +2297,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     if tiling_module_stage is not None:  # D3: Tiling-Modul vor das geladene Basisnetz (engine/py/tiling_module.py)
         model = build_for_stage(model, tiling_module_stage, tiling_module_spec, _load_ckpt_state)
     model.to(device)
+    _freeze_summary = None  # DAgger Variante A: nur die gelisteten Gruppen lernen, Rest eingefroren
+    if trainable_groups is not None:
+        _freeze_summary = apply_trainable_groups(model, trainable_groups)
+        print(f"🧊 --trainable-groups {trainable_groups}: {_freeze_summary['trainable_params']:,} trainierbar, "
+              f"{_freeze_summary['frozen_params']:,} eingefroren.", flush=True)
     # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
     # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
     if towers and towers_phase == 2 and towers_value_base_grad_scale is not None:
@@ -3383,6 +3395,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     try:
         _m = json.loads(_mpath.read_text(encoding="utf-8"))
         _m["epoch_history"] = epoch_history
+        if _freeze_summary is not None:  # DAgger Variante A: Zahlen erst nach dem Modellbau bekannt
+            _m["trainable_groups_summary"] = _freeze_summary
         if _resume is not None:
             # Fortsetzung sichtbar machen: welche Epochen aus welchem Segment
             # stammen. Die Epochen 1..start_epoch sind aus dem Zwischenstand
@@ -3938,6 +3952,9 @@ if __name__ == "__main__":
                              "(Mass/Mittel)^alpha, gekappt [0,25; 4,0], Mittel 1. Ungesetzt = Bestand.")
     parser.add_argument("--policy-certainty-alpha", dest="policy_certainty_alpha", type=float,
                         default=None, help="g4 T4: Exponent, Pflicht mit --policy-certainty-measure.")
+    parser.add_argument("--trainable-groups", dest="trainable_groups", default=None,
+                        help="DAgger Variante A (dagger_freeze.py): Komma-Liste von Parametergruppen (Namensanfaenge, "
+                             "z.B. flat_branch,fusion), nur diese lernen, der Rest ist eingefroren. Ungesetzt = Bestand.")
     parser.add_argument("--tiling-module-stage", dest="tiling_module_stage", type=int, default=None,
                         help="D3 (tiling_module.py, par.4i-h-5): 1 = Modul anlernen (Basisnetz aus --load eingefroren), "
                              "2 = Gesamtnetz aus Stufe 1 weitertrainieren. Ungesetzt = Bestand.")
@@ -4308,7 +4325,7 @@ if __name__ == "__main__":
           cache_file=args.cache_file,
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
           policy_certainty_measure=args.policy_certainty_measure,
-          policy_certainty_alpha=args.policy_certainty_alpha,
+          policy_certainty_alpha=args.policy_certainty_alpha, trainable_groups=args.trainable_groups,
           tiling_module_stage=args.tiling_module_stage, tiling_module_spec=args.tiling_module_spec,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
