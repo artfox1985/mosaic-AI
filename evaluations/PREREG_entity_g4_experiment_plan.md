@@ -51,7 +51,7 @@ Nicht in Plan T4, mit Grund:
 - **Beitrag des Attention-Rumpfs** (`PREREG_entity_capacity_probe.md` par.4, Bauform-Vorschlag `PREREG_entity_g3_window.md`
   par.14): eine Ablation ohne Training, kein Faktor. Ihr Ergebnis kann eine Bauform-Frage fuer g4 ausloesen (Tiefe des
   Rumpfs), die dann als eigener Ast laeuft, weil eine neue Bauform jeden Warmstart bricht.
-- **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): nicht registriert, Nutzer-Entscheid
+- **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): registriert 2026-12-16 als Einzelarm g3-b21 (Rumpf wie g3-b16, Punktegewicht 0) / g3-b23 (Rundenbloecke wie g3-b18), Arena g3-b23 gegen g3-b18; nicht in Plan T4
   (STATUS Abschnitt 3); hier nur erinnert.
 
 ## par.4 Kandidaten fuer Plan S4 (Such- und Erzeugungsknoepfe auf dem g4-Erzeuger, vor der g4-Erzeugung)
