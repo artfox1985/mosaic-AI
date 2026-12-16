@@ -2904,6 +2904,49 @@ pub(crate) fn value_select_win_prob(net: &Net, final_state: &GameState, pi: usiz
     if final_state.current_player == pi { wp } else { 1.0 - wp }
 }
 
+/// Leere S0-Menge (nur unter Budgetbruch denkbar): erst neu aufzaehlen mit dem
+/// erhoehten Budget der SR5-Stufen ([`enumerate_completions_escalating`],
+/// [`ROUND5_ESCALATION_FACTOR`], [`ROUND5_MAX_ESCALATIONS`]) und dort per Wert
+/// waehlen; bleibt auch das leer, den ersten regelgerechten Schritt
+/// ([`first_legal_tiling_step`]). Kein Loeser.
+fn s0_empty_set_step(
+    state: &GameState,
+    pi: usize,
+    evaluator: &dyn Fn(&GameState) -> f64,
+    diag: &mut ValueSelectDecision,
+) -> TilingStep {
+    let (e, _stages) = enumerate_completions_escalating(
+        state,
+        pi,
+        crate::tiling_enumeration::VALUE_SELECT_NODE_BUDGET,
+        crate::tiling_enumeration::VALUE_SELECT_MAX_COMPLETIONS,
+        ROUND5_ESCALATION_FACTOR,
+        ROUND5_MAX_ESCALATIONS,
+    );
+    if let Some((best, _)) = crate::tiling_enumeration::select_completion_by_value(&e.completions, evaluator) {
+        diag.completions = e.completions.len() as u32;
+        diag.budget_exhausted = e.budget_exhausted;
+        diag.cap_hit = e.cap_hit;
+        diag.empty_set_escalated = true;
+        diag.holds_usable_chips = holds_usable_chips(&e.completions[best].final_state.players[pi]);
+        return e.completions[best].first_step.clone();
+    }
+    diag.empty_set_first_legal = true;
+    first_legal_tiling_step(state, pi)
+}
+
+/// Erster regelgerechter Tiling-Schritt von `pi`: die erste Platzierung aus
+/// `round_end::generate_tiling_actions`, sonst `End` (ohne offene Platzierung
+/// ist Aufhoeren legal, auch mit uebrigen Chips; `tiling_enumeration`,
+/// Kopf von `enumerate_tiling_completions`).
+fn first_legal_tiling_step(state: &GameState, pi: usize) -> TilingStep {
+    crate::round_end::generate_tiling_actions(state, pi)
+        .into_iter()
+        .next()
+        .map(TilingStep::Place)
+        .unwrap_or(TilingStep::End)
+}
+
 /// Zaehler EINES S0-Entscheids (ein Tiling-Schritt der S0-Seite).
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ValueSelectDecision {
@@ -2920,6 +2963,12 @@ pub(crate) struct ValueSelectDecision {
     /// Der gewaehlte Abschluss behaelt mindestens einen Chip, obwohl noch eine
     /// Reihe per Chips komplettierbar und platzierbar waere.
     pub holds_usable_chips: bool,
+    /// Die Grundaufzaehlung war leer, erst die erhoehte Stufe fand Abschluesse
+    /// ([`s0_empty_set_step`]).
+    pub empty_set_escalated: bool,
+    /// Auch die erhoehte Stufe war leer: gespielt wurde der erste regelgerechte
+    /// Schritt ([`first_legal_tiling_step`]); `completions` bleibt 0.
+    pub empty_set_first_legal: bool,
 }
 
 /// Der gewaehlte Abschluss behaelt mindestens einen Chip, obwohl noch eine Reihe
@@ -2969,19 +3018,18 @@ pub(crate) fn resolve_tiling_step_value_select(
         cap_hit: enumeration.cap_hit,
         ..Default::default()
     };
-    // Bestand (Loeser) nur, wo er gebraucht wird: als Rueckfall bei leerer Menge
-    // und, mit `compare_stock`, zum Zaehlen der Abweichung. Ohne `compare_stock`
-    // (Self-Play-Record: `deviates` wird dort nicht geschrieben) laeuft der
-    // Loeser nur im Rueckfall; die Wahl ist dieselbe, denn er ist rein lesend
-    // (kein RNG, kein Zustand) und entscheidet nur im Rueckfall
-    // (`PREREG_entity_net_tiling.md` par.4i-g, Nutzer 2026-12-16).
+    // Bestand (Loeser) nur noch mit `compare_stock` (Arena), zum Zaehlen der
+    // Abweichung; er entscheidet nie. Den frueheren Rueckfall auf den Loeser bei
+    // leerer Menge gibt es nicht mehr (`PREREG_entity_net_tiling.md` par.4i-h-4,
+    // Nutzer 2026-12-16: *"dann streich den notnagel gleich raus"*; gezaehlt:
+    // 0 Einspruenge in 46.258 S0-Schritten), an seiner Stelle steht
+    // [`s0_empty_set_step`].
     let stock = || resolve_tiling_step_with_variant(state, pi, Some(net), envelope, variant, net_tiling_tiebreak);
     let evaluator = |s: &GameState| value_select_win_prob(net, s, pi);
     let Some((best, _value)) =
         crate::tiling_enumeration::select_completion_by_value(&enumeration.completions, &evaluator)
     else {
-        // Leere Menge (nur unter Budgetbruch denkbar): Bestand spielen.
-        return (stock(), diag);
+        return (s0_empty_set_step(state, pi, &evaluator, &mut diag), diag);
     };
     if !compare_stock {
         let chosen = &enumeration.completions[best];
@@ -3627,6 +3675,10 @@ fn tiling_choice_field(
         "s1"
     } else if s0_decided {
         "s0"
+    } else if s0.is_some_and(|d| d.empty_set_first_legal) {
+        // S0-Seite, auch die erhoehte Aufzaehlung leer (par.4i-h-4): kein
+        // Loeser, kein S0-Lehrmaterial.
+        "s0_first_legal"
     } else if r5_decided {
         "sr5"
     } else {
@@ -20178,7 +20230,7 @@ mod s2_tiling_tests {
     /// einer Farbe, die auf mehr als einen Space passt. Findet die Suche keine
     /// solche Stellung, ist das ein Testfehler (`panic!`), kein stilles
     /// Ueberspringen.
-    fn tiling_state_with_choices() -> GameState {
+    pub(super) fn tiling_state_with_choices() -> GameState {
         find_tiling_state(3, |n| n >= 2)
     }
 
@@ -20519,6 +20571,37 @@ mod sr5_tests {
             crate::tiling_enumeration::select_completion_by_final_score(c, 0).map(|(i, v)| (c[i].first_step.clone(), v))
         };
         assert_eq!(best(&e.completions), best(&full.completions));
+    }
+
+    /// Notnagel gestrichen (par.4i-h-4): mit Platzierung ist der erste
+    /// regelgerechte Schritt die erste Platzierung, ohne `End`.
+    #[test]
+    fn s0_first_legal_step_without_solver() {
+        let s = super::s2_tiling_tests::tiling_state_with_choices();
+        let places = crate::round_end::generate_tiling_actions(&s, 0);
+        assert_eq!(first_legal_tiling_step(&s, 0), TilingStep::Place(places[0].clone()));
+        let mut t = s.clone();
+        for (i, line) in t.players[0].pattern_lines.iter_mut().enumerate() {
+            *line = crate::board::PatternLine::new(i);
+        }
+        if crate::round_end::generate_tiling_actions(&t, 0).is_empty() {
+            assert_eq!(first_legal_tiling_step(&t, 0), TilingStep::End);
+        }
+    }
+
+    /// Leere Menge: die erhoehte Stufe findet Abschluesse und waehlt per Wert,
+    /// ohne Loeser; die Marke steht, `completions` zaehlt die erhoehte Menge.
+    #[test]
+    fn s0_empty_set_escalates_and_picks_by_value() {
+        let s = super::s2_tiling_tests::tiling_state_with_choices();
+        let eval = |st: &GameState| f64::from(st.players[0].score);
+        let mut diag = ValueSelectDecision::default();
+        let step = s0_empty_set_step(&s, 0, &eval, &mut diag);
+        assert!(diag.empty_set_escalated && !diag.empty_set_first_legal);
+        assert!(diag.completions > 0);
+        let full = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
+        let (best, _) = crate::tiling_enumeration::select_completion_by_value(&full.completions, &eval).unwrap();
+        assert_eq!(step, full.completions[best].first_step);
     }
 
     /// Adaptives Budget: der Notdeckel greift, die Marken bleiben gesetzt.

@@ -1092,4 +1092,10 @@ Seiten, die in derselben Partie S0 benutzen: **0 von 46.258 S0-Schritten** (Stic
 Fensters `data/window_entity_g3_52k_train.txt`, Seed 20261216, Erzeuger g1-b58 und g2-b90s1/s2) und **0 von 1.462**
 (DAgger-Kostenlauf, 40 Partien). Die 6.401 Loeser-Schritte der Stichprobe stammen alle von v35-b16-Partien ohne S0.
 Folge: der Rueckfall ist in der Praxis tot; ihn zu streichen aendert in dieser Stichprobe keine Wahl.
+**Notnagel gestrichen (Nutzer 2026-12-16: *"dann streich den notnagel gleich raus"*):** bei leerer Menge zaehlt S0
+jetzt mit dem erhoehten Budget der SR5-Stufen neu auf und waehlt per Wert; bleibt auch das leer, spielt es den ersten
+regelgerechten Schritt (`chooser` "s0_first_legal", kein S0-Lehrmaterial). Der Loeser entscheidet in S0 nie mehr; mit
+`compare_stock` (Arena) laeuft er nur noch zum Zaehlen der Abweichung. Ausserhalb der leeren Menge aendert sich keine
+Wahl. Tests `s0_first_legal_step_without_solver`, `s0_empty_set_escalates_and_picks_by_value` (16 Tests des Filters
+gruen). Wheel-Neubau und Anker-Drift erst nach Ende der g3-b21-Kette, die das installierte Wheel laedt.
 
