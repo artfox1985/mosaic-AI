@@ -54,6 +54,21 @@ Start erst auf eigenes Nutzer-Wort.
    ```
 
    Muss **GRUEN** ausgeben. Sonst: NICHT messen, anhalten und melden.
+
+   Das Anker-Artefakt steht NICHT im Git (`/models/*` ist ignoriert). Fehlt es im Arbeitsordner, vorher aus
+   `\\HAUPTMASCHINE\mosaic-AI\models\frozen_heuristics\hv4_anchor` holen, nur diese vier Dateien (Wheel und `venv`
+   braucht der Drift-Modus nicht):
+
+   | Datei (unter `models/frozen_heuristics/hv4_anchor/`) | SHA-256 |
+   | --- | --- |
+   | `manifest.json` | `010927bd2e2b4a6707abda9e6c2b0d8e99e0c718774d7c2d5a604614ec26a874` |
+   | `spec.json` | `742d70f7201a77ad8307befa3ef677de00641030bebe11db8d5362cec1845d2c` |
+   | `golden_probe/manifest_probe_20260912_012915.json` | `6f61736dc93c503f970fba3569dc92e60403d2c277654f9629684dc7e6c999d2` |
+   | `golden_probe/selfplay_probe_20260912_0129_g10.pkl` | `11e2a26b059c4bf7c590b270b302557a6eef65bf6627657b46269f4d0629d043` |
+
+   Liegt es schon dort: dieselben Pruefsummen vergleichen. Ob die Drift-Pruefung auf dieser CPU je gelaufen ist, ist
+   nicht belegt; ROT kann hier also auch eine Maschinenfrage sein. In beiden Faellen gilt: anhalten und melden, nicht
+   deuten.
 4. **Umgebung:** keine `MOSAIC_*`-Variable in der Shell (die Kette prueft das und setzt `MOSAIC_ENTITY_NATIVE` 1 selbst).
 5. **Ein CPU-Auftrag zur Zeit:** die Kette bricht ab, wenn eine andere Arena laeuft. Nebenlast (Builds, GPU-Training) macht die
    Laufzeit zu GEBREMST und wird so gemeldet.
