@@ -168,6 +168,18 @@
         "MOSAIC_NO_SOLVER_WARMSTART": "slice"
       }
     },
+    "b21": {
+      "description": "g3-b21 (Hilfskoepfe points/opp_points ohne Gradient, PREREG_entity_aux_heads.md par.7): wie b16 (Fenster 52.000, Cache chip1, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, Zwischenstaende je Viertel-Epoche, kein Form-Ziel aus der Suche, kein Weight Decay, warm aus --load g2-b87s<N>), einziger Unterschied points_weight 0.0: beide Hilfskoepfe bleiben im Netz, bekommen aber keinen Gradienten (opp_points folgt dem Punktegewicht, train.py Rollengewichte). Rundenbloecke auf dem Rumpfstand mit der kleinsten policy_val_loss ergeben g3-b23 (entity_g3_b11.ps1 -SourceCell b21, wie g3-b18 auf g3-b16).",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip1.h5",
+      "val_frac": 0.0192,
+      "value_head_param": "logistic",
+      "epoch_snapshots": "0.25,0.5,0.75",
+      "points_weight": 0.0,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+      }
+    },
     "b17": {
       "description": "g3-b17 (Kopf-Ast auf 52.000 mit Chip-Gedaechtnis, Stufe 2, BEDINGT): wie b10 (Fortsetzung von g3-b16 ab dem Brier-besten Stand K bis zum Ende des Lernraten-Plans, 3 Epochen, parametrischer Wert-Hauptkopf gegen K als Lehrer, Quelle same, Ausgang main, Geltungsbereich full, mu 0,0, keine Zwischenstaende), aber auf den Daten von b16 (Fenster 52.000, Cache chip1, val_frac 0,0192, MOSAIC_CHIP_MEMORY_FEATURES 1). Je Seed kommen aus der Kette tools/chains/entity_g3_b10.ps1 -SourceCell b16: --load K, --margin-form-teacher K, --lr-schedule-start-epoch, --seed, --name g3-b17sN_p.",
       "file_list": "data/window_entity_g3_52k.txt",

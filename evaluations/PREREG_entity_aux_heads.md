@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: nie gemessen; am gemeinsamen Netz nur Kendall (nicht getragen), ein Lauf ohne die Koepfe nie gebaut (par.1). Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). Kein Arm registriert; Vorschlag ohne Nutzer-Entscheid in par.7. -->
-<!-- OFFEN: Arm fuer die Hilfskoepfe am gemeinsamen Netz: Nutzer-Entscheid (par.7) -->
+<!-- STATUS: OFFEN | Frage: Tragen die Hilfskoepfe `points` und `opp_points` im Training, oder sind sie Beiwerk? | Beleg: Arm registriert (Nutzer 2026-12-16, par.7): g3-b21 = Rumpf wie g3-b16 mit Punktegewicht 0 (beide Koepfe ohne Gradient), g3-b23 = Rundenbloecke auf Stand P wie g3-b18, Lehrerstufe g3-b22 entfaellt; Entscheidung gepaarte Arena g3-b23 gegen g3-b18, 80 Bloecke, z >= 2 bzw. <= -2 (par.7.4). Im Spiel liest g3 die Koepfe nicht (par.7.1). Gebaut (Rezeptklasse b21, Ketten entity_g3_b21.ps1 und entity_g3_b23_arena.ps1, par.7.6), nichts gelaufen. Tuerme-Arme g2-b59 bis g2-b61 zurueckgestellt (par.6). -->
+<!-- OFFEN: Start nur auf Nutzer-Wort, GPU-Zeit mit der g3-Koordination abstimmen (g3-b20 der Netz-Tiling-Sitzung) (par.7.6) -->
 # Entity-Linie: Hilfskoepfe `points` und `opp_points` (allgemeine Frage; Tuerme-Arme zurueckgestellt)
 
 ## par.0 Herkunft und Abgrenzung
@@ -110,10 +110,75 @@ Keine.
 laufen nicht; Begruendung und Umfang in `PREREG_entity_shared_base_towers.md` par.13. Nichts gestrichen, nichts
 geloescht.
 
-## par.7 Offen: Messung am gemeinsamen Netz (NICHT registriert)
+## par.7 Messung am gemeinsamen Netz: Arm g3-b21 / g3-b23 (registriert 2026-12-16, VOR Bau und Lauf)
 
-VORSCHLAG des Koordinators (2026-12-08), ausdruecklich OHNE Nutzer-Entscheid, ohne Kennung, nichts registriert,
-nichts gebaut: Rezept von g2-b25 ohne die beiden Hilfskoepfe `points` und `opp_points` (Verlust beider Koepfe aus),
-je 2 Seeds; offline gepaart gegen g2-b25 (Tessa-Val-Satz, Brier je Runde und `policy_val_loss`), Arena gegen g2-b28
-(Bauform der festen Arm-Arenen gegen g2-b28sN). Kennung, Leseregel und Entscheidungsmetrik werden erst vergeben bzw.
-registriert, wenn der Nutzer den Arm will.
+Der fruehere Vorschlag (2026-12-08, Rezept von g2-b25 ohne die Koepfe, Arena gegen g2-b28) ist durch den g3-Stand
+UEBERHOLT und hiermit ersetzt.
+
+**par.7.1 Wo die Koepfe hingen (in der Sitzung vom 2026-12-16 am Code gelesen).**
+- Netz: `points` wird immer gebaut, ohne Schalter (`engine/py/neural_net.py:2105`); `opp_points` nur mit
+  `opp_points_head` (`neural_net.py:2125`), im g3-Rezept an (`models/entity_g3_train.recipe.json`, `common`:
+  `"opp_points_head": true`). Beide lesen die fusionierte Rumpf-Ausgabe `shared`.
+- Verlust: beide mit DEMSELBEN Gewicht, `p + value_weight*v + points_weight*points + points_weight*opp`
+  (`engine/py/train_losses.py:525-527`); `points_weight` ungesetzt = `POINTS_WEIGHT` 0,5 (`config.py:155`). Die
+  Manifeste von g3-b16 und g3-b19 tragen `points_weight: None`, also 0,5.
+- Abschalten ohne Bau: `--points-weight 0` schaltet die Rollengewichte ein (`train.py:2023-2030`), `opp_points`
+  folgt dem Punktegewicht (`train.py:2028`); die Rollengewichte ersetzen die feste Summe (`compose_loss`,
+  `train_losses.py:521-530`), ein Term mit Gewicht 0 wird nicht addiert, seine Parameter bekommen grad None
+  (`role_weighted_loss`, `train_losses.py:137-158`), sein Verlust wird weiter gemessen. Zulaessig nur mit
+  `--loss-weighting fixed` (`role_weights_error`, `train_losses.py:193`), das ist der Default und das g3-Rezept setzt
+  nichts anderes. Rezeptschluessel `points_weight` ist im Bestand gebraucht (z.B. `models/entity_g2_b35.recipe.json`). Die Koepfe
+  bleiben im Netz, Export und Rust-Lader sind unberuehrt (Rust verlangt `points`, `engine/src/net.rs:1395`;
+  `opp_points` optional).
+- Leser im Spiel, alle in der Spec `models/g3-b18s1.spec.json` aus: `MOSAIC_POINTS_UTILITY_W` Default 0
+  (`engine/src/net_mcts.rs:283`, bei w = 0 kein Blend `:4376`), nicht in der Spec; `score_utility_c` 0,0; Margen-Term
+  im Tiling nur bei `envelope_tiling_value_w` != 0 (`engine/src/tiling_solver.rs:2008`), Spec 0,0;
+  `MOSAIC_TILING_PUNKTE_W` Default 0 (`engine/src/self_play.rs:2674`); S0 (`tiling_value_select` 1) liest bewusst nur
+  den Wert-Kopf (Doc-Kommentar in `self_play.rs` vor der S0-Bewertung). Rundenbloecke: beide Koepfe eingefroren
+  (`tools/probes/round_block_probe.py:80`). Die Koepfe wirken in g3 also nur ueber den Gradienten im Training.
+- Grenze der Messung: Warmstart ist g2-b87sN, das MIT den Koepfen trainiert ist. Der Arm misst, ob die Koepfe beim
+  Weitertrainieren (4 Epochen, Fenster 52.000) tragen, nicht ein Netz, das sie nie hatte.
+
+**par.7.2 Entscheid (Nutzer 2026-12-16).** Auf die Wahl "Einzelarm g3-b21 oder Faktor in Plan T4": *"g3-b21 machst
+mir auf basis von b18 aber halt mit points weight 0. b22 faellt so oder so weg (war bei b19 auch so denk ich)."*
+
+**par.7.3 Arm.** Kennungen (gegen Index, Arbeitsbaum inkl. ungetrackter Dateien und Rueckmeldung des
+g3-Koordinators geprueft; g3-b20 ist vom Netz-Tiling-Schueler belegt):
+- **g3-b21sN** (N = 1, 2): Rumpf, Rezeptklasse b21 = Klasse b16 (Fenster 52.000, Cache chip1, Chip-Gedaechtnis,
+  parametrischer Wert-Hauptkopf logistic, Zwischenstaende, Warmstart g2-b87sN) mit EINZIGER Aenderung
+  `"points_weight": 0.0`. Kette wie g3-b16 (`entity_g3_plan_t.ps1`).
+- **g3-b22**: Lehrerstufe, laeuft nicht (Nutzer, par.7.2; nachgefragt 2026-12-16: gemeint war das Entfallen von g3-b17
+  beim Kopf-Ast, dort nach Regel par.15.3 ohne Verfall). Kennung reserviert, nicht vergeben. Die Regel par.15.3 laeuft
+  als KONTROLLE mit (rund 150 s GPU je Seed, `g3_b16_stage2_rule_s1_eval.json`): nur bei "kein Verfall" geht die Kette
+  weiter wie g3-b16 -> g3-b18; bei "Verfall" oder "Seeds uneinig" haelt sie an (Nutzer-Entscheid), weil der Weg dann
+  nicht mehr derselbe waere.
+- **g3-b23sN**: Rundenbloecke auf Stand P von g3-b21sN (Epoche mit kleinster `policy_val_loss`), wie g3-b18 auf
+  g3-b16 (`entity_g3_b11.ps1`), Spec als Kopie von `models/g3-b06sN.spec.json`. g3-b23 ist das Spielnetz.
+- Gegenueber g3-b18 aendert sich damit genau das Punktegewicht (0,5 auf 0 fuer `points` und `opp_points`); Daten,
+  Warmstart, Epochen, Stand-Wahl und Blockstufen sind gleich.
+
+**par.7.4 Entscheidungsmetrik (vor dem Lauf).** Gepaarte Arena g3-b23sN (B) gegen g3-b18sN (A), Seed gegen Seed,
+Arenaform wie `PREREG_entity_g4_experiment_plan.md` par.9a-3 (200 Paare @400 je Seed, Block 5, nativ, S0, zwei Paesse
+roh), gepoolt ueber 80 Bloecke; Einheit Punkte je Partie, B minus A. Dazu die sechs Standard-Kennzahlen, Runden und
+Chips.
+- z >= +2: ohne die Koepfe besser, sie SCHADEN; g4 trainiert mit Punktegewicht 0.
+- z <= -2: die Koepfe TRAGEN; sie bleiben.
+- dazwischen: kein Nachweis; Bestand (0,5) bleibt, vermerkt mit der Aufloesung. HERLEITUNG aus SE 0,62 in par.9a-3:
+  sichtbar ab rund 1,2 Punkten je Partie.
+- Nebenlesung, nicht entscheidend: offline gepaart auf `data/window_entity_g3_val.txt` Brier je Runde und
+  `policy_val_loss` von g3-b21sN gegen g3-b16sN (gleiche Epochen); der Verlust der stillgelegten Koepfe wird
+  mitberichtet.
+
+**par.7.5 Kosten (Planungsgroessen, je Seed).** Rumpf 5.408 bis 7.507 s (g3-b16, Manifeste
+`manifest_train_g3-b16sN_p_*`, GPU), Rundenbloecke rund 3.630 s (`evaluations/artifacts/g3_b18_chain_laufzeit.json`),
+Arena rund 4.340 s (par.9a-3, GEBREMST gemessen). Zusammen rund 6 h GPU und 2,4 h CPU fuer beide Seeds. Die Arena ist
+ein CPU-Auftrag und laeuft nicht neben der g4-Erzeugung.
+
+**par.7.6 Bau und Lauf.** GEBAUT 2026-12-16 in Abstimmung mit der g3-Koordination: Rezeptklasse b21 in
+`models/entity_g3_train.recipe.json` (Diff gegen b16 nur `points_weight` 0.0, per Skript geprueft), `-Cell b21` in
+`tools/chains/entity_g3_plan_t.ps1`, `-SourceCell b21` -> g3-b23 in `tools/chains/entity_g3_b11.ps1`, Stufennamen in
+`tools/probes/g3_b09_stage2_rule.py`, Wrapper `tools/chains/entity_g3_b21.ps1` (Rumpf, Regel als Kontrolle, Rundenbloecke;
+Status `logs/g3_b21.status`) und Arena `tools/chains/entity_g3_b23_arena.ps1` (Tags t87 / t88, Arena-Seeds 20261413 /
+20261417, vor dem Bau gegreppt; Status `logs/g3_b23_arena_s<N>.status`). DryRuns gruen. Gestartet wird nur auf
+ausdrueckliches Nutzer-Wort, nach der Belegung der Maschine durch Netz-Tiling, Merge und g4-Vorbereitung
+(`PREREG_entity_g4_experiment_plan.md` par.11a).

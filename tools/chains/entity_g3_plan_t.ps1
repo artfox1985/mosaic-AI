@@ -16,11 +16,13 @@
 # Ende-Signal: logs/g3_plan_t_g3-bXXsN.status ("laeuft <Schritt> seit <Zeit>", "fertig <Zeit> ..." oder "FEHLER <Schritt> <Code>").
 # Zelle b16 (Kopf-Ast auf 52.000 mit Chip-Gedaechtnis, PREREG_entity_g4_experiment_plan.md par.9): gleiche Kette wie b09, Daten und
 # Chip-Eingang aus der Klasse (Fenster 52.000, Cache chip1, Eingang 920, Paritaet mit Chip-Korpus), Warmstart g2-b87sN wie b06.
+# Zelle b21 (Hilfskoepfe ohne Gradient, PREREG_entity_aux_heads.md par.7): wie b16, einziger Unterschied points_weight 0.0
+# (Rezeptklasse b21); die Rundenbloecke dieser Kette sind nicht das Spielnetz, das macht entity_g3_b11.ps1 -SourceCell b21 (g3-b23).
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_plan_t.ps1 -Cell b01 -Seed 1
 # -DryRun prueft die Vorbedingungen (meldet Fehlendes als Warnung) und druckt nur die Befehle.
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b16")][string]$Cell,
+    [Parameter(Mandatory = $true)][ValidateSet("b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b16", "b21")][string]$Cell,
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",

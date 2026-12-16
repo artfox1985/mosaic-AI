@@ -166,7 +166,7 @@ def main():
     args = ap.parse_args()
     cell = args.cell
     ref_cell = args.ref_cell or ("b01" if cell == "b09" else "b06")
-    stages = {"b09": ("g3-b10", "g3-b11"), "b16": ("g3-b17", "g3-b18")}
+    stages = {"b09": ("g3-b10", "g3-b11"), "b16": ("g3-b17", "g3-b18"), "b21": ("g3-b22", "g3-b23")}
     st2, st3 = stages.get(cell, ("Stufe 2", "Stufe 3"))
     pre = f"g3_{cell}_stage2_rule"
     out_path = args.out or f"evaluations/artifacts/{pre}.json"
