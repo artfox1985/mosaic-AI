@@ -1084,3 +1084,12 @@ nicht im Tiling.
 
 **Widerspruch im Dokument:** par.4i-d beschreibt ST mit Netz-Priors ueber die Tiling-Zuege; gebaut ist das Maximum
 ueber alle Abschluesse ohne Tiling-Policy (Kommentar oben). Massgeblich ist der Code.
+
+**Notnagel in S0 gezaehlt (2026-12-16, Nutzer: *"zähl wie oft der notnagel in s0 einspringt"*):** der Loeser spielt in
+S0 nur bei leerer Abschlussmenge (`engine/src/self_play.rs` `resolve_tiling_step_value_select`, `let Some(..) else`).
+Im Record steht dann `tiling_choice.chooser` = "solver" statt "s0" (`tiling_choice_field`). Gezaehlt in Runde 1-4 auf
+Seiten, die in derselben Partie S0 benutzen: **0 von 46.258 S0-Schritten** (Stichprobe 150 von 5.101 Dateien des
+Fensters `data/window_entity_g3_52k_train.txt`, Seed 20261216, Erzeuger g1-b58 und g2-b90s1/s2) und **0 von 1.462**
+(DAgger-Kostenlauf, 40 Partien). Die 6.401 Loeser-Schritte der Stichprobe stammen alle von v35-b16-Partien ohne S0.
+Folge: der Rueckfall ist in der Praxis tot; ihn zu streichen aendert in dieser Stichprobe keine Wahl.
+
