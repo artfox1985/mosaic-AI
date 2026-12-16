@@ -1,0 +1,85 @@
+{
+ "recipe_version": 1,
+ "tool": "self_play",
+ "description": "DAgger-Runde 1 (PREREG_entity_net_tiling.md par.4i-h-4, Nutzer 2026-12-16: \"dagger runde 1 kommt auf die zweitmaschine\"). Schueler g3-b20sN (ohne Loeser-Eingaben, S0 plus ST ueber g3-b20sN-st.spec.json) spielt, Lehrer g3-b18sN (mit Loeser-Eingaben, S0, Spec g3-b18sN) sucht an jeder Drafting-Entscheidung mit 400 Sims mit; Seed gegen Seed. Erzeugungsform wie entity_g4_st_smoke.recipe.json Klasse dagger-cost (gleiche common-Felder und env), threads 16 fuer die ZWEITMASCHINE. Seeds 20297800-20297839 (Smoke), 20298000-20298999 (s1), 20299000-20299999 (s2), am 2026-12-16 im Baum, in allen Zweigen und in data/manifest_* frei. Anweisung: tools/chains/entity_g3_dagger_r1_remote.md. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g3_dagger_r1.recipe.json --class <klasse>",
+ "common": {
+  "mode": "network",
+  "sims": 400,
+  "tau_tiebreak_q": 2,
+  "threads": 16,
+  "chunk": 10,
+  "per_file": 10,
+  "return_order_random_p": 0.81,
+  "tau_argmax_from_move": 1,
+  "start_slot_random_p": 0.15,
+  "tie_mirror_p": 0.5,
+  "label_rng_split": true,
+  "excursion_reshuffle": true
+ },
+ "env": {
+  "MOSAIC_STACK_DRAW_RESEARCH": "1",
+  "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+  "MOSAIC_R5_NET_SOLVER": "0",
+  "MOSAIC_ENTITY_NATIVE": "1",
+  "MOSAIC_RECORD_PLAYED_ACTION": "1"
+ },
+ "classes": {
+  "smoke": {
+   "model": "models/alphazero_g3-b20s1_leafeu.onnx",
+   "spec": "models/g3-b20s1-st.spec.json",
+   "version": "g3-b20s1-dagger-r1-smoke",
+   "seed": 20297800,
+   "games": 40,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "label_model": "models/alphazero_g3-b18s1_leafeu.onnx",
+   "label_spec": "models/g3-b18s1.spec.json",
+   "label_sims": 400,
+   "description": "Kosten-Smoke auf der ZWEITMASCHINE: 40 Partien, Schueler s1, Lehrer s1; liefert s je Partie fuer die Hochrechnung. Smoke-Material, gehoert in kein Fenster."
+  },
+  "s1": {
+   "model": "models/alphazero_g3-b20s1_leafeu.onnx",
+   "spec": "models/g3-b20s1-st.spec.json",
+   "version": "g3-b20s1-dagger-r1",
+   "seed": 20298000,
+   "games": 1000,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "label_model": "models/alphazero_g3-b18s1_leafeu.onnx",
+   "label_spec": "models/g3-b18s1.spec.json",
+   "label_sims": 400,
+   "description": "Runde 1, Seed 1: 1.000 Partien."
+  },
+  "s2": {
+   "model": "models/alphazero_g3-b20s2_leafeu.onnx",
+   "spec": "models/g3-b20s2-st.spec.json",
+   "version": "g3-b20s2-dagger-r1",
+   "seed": 20299000,
+   "games": 1000,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "label_model": "models/alphazero_g3-b18s2_leafeu.onnx",
+   "label_spec": "models/g3-b18s2.spec.json",
+   "label_sims": 400,
+   "description": "Runde 1, Seed 2: 1.000 Partien."
+  }
+ }
+}

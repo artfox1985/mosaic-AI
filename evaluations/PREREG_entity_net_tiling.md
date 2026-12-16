@@ -1079,6 +1079,11 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    Variante traegt Runde 2. Bau offen: `train.py` hat keinen allgemeinen Knopf "nur vordere Schichten", Einfrieren gibt
    es nur in den Turm-Varianten von g2 (`--towers-freeze-value-tower`, `train.py:324`; Phase-2-Einfrieren
    `train.py:2285`); ob sich das auf die Bauform von g3-b20 uebertragen laesst, ist ungeprueft.
+3c. **Erzeugung Runde 1 vorbereitet (2026-12-16, Nutzer: *"dagger runde 1 kommt auf die zweitmaschine"*):** Rezept
+   `models/entity_g3_dagger_r1.recipe.json` (Klassen `smoke` 40, `s1` und `s2` je 1.000 Partien; Schueler g3-b20sN mit
+   S0 plus ST ueber `g3-b20sN-st.spec.json`, Lehrer g3-b18sN @400; Seeds 20297800 ff., 20298000 ff., 20299000 ff.,
+   gegrept frei), Anweisung `tools/chains/entity_g3_dagger_r1_remote.md`; auf der ZWEITMASCHINE nach den vier
+   Arena-Laeufen, Smoke zuerst als Kostenmessung. Gestartet: noch nicht.
 3b. **Bau Variante A und K8a-Ausgangswert (2026-12-16, Nutzer: *"ja, bau variante A und mach die K8a-Ausgangsmessung"*).**
    - Variante A: `train.py --trainable-groups flat_branch,fusion` (`engine/py/dagger_freeze.py`, Commit `651df4f9`);
      trainierbar 1.836.544 von 2.386.307 Parametern (77 %), eingefroren nur Plane-Rumpf `conv` (43.584) und alle Koepfe
