@@ -1079,6 +1079,28 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    Variante traegt Runde 2. Bau offen: `train.py` hat keinen allgemeinen Knopf "nur vordere Schichten", Einfrieren gibt
    es nur in den Turm-Varianten von g2 (`--towers-freeze-value-tower`, `train.py:324`; Phase-2-Einfrieren
    `train.py:2285`); ob sich das auf die Bauform von g3-b20 uebertragen laesst, ist ungeprueft.
+3b. **Bau Variante A und K8a-Ausgangswert (2026-12-16, Nutzer: *"ja, bau variante A und mach die K8a-Ausgangsmessung"*).**
+   - Variante A: `train.py --trainable-groups flat_branch,fusion` (`engine/py/dagger_freeze.py`, Commit `651df4f9`);
+     trainierbar 1.836.544 von 2.386.307 Parametern (77 %), eingefroren nur Plane-Rumpf `conv` (43.584) und alle Koepfe
+     (506.179). A unterscheidet sich von B also nur um Rumpf und Koepfe; die engere Lesart `flat_branch` (425.472)
+     geht mit demselben Knopf. Eingefrorene BatchNorm haelt ihre Statistik (Vorwaerts-Haken), AdamW laesst Parameter
+     ohne Gradient unberuehrt (Tests `tools/tests/test_dagger_freeze.py`, 10 gruen). NICHT belegt: Bitgleichheit "Knopf
+     aus" per Gewichts-SHA (nur indirekt: Aufruf hinter `is not None`, Test), kein echter `train.py`-Lauf mit Knopf.
+   - K8a-Ausgangswert (`tools/probes/value_tower_move_divergence.py`, Fenster `window_entity_g3_val.txt`, Spec
+     g3-b18s1, 400 Sims, 6 Prozesse, je Paar 500 Drafting-Stellungen aus 407 Partien, 100 je Runde; Grundmenge
+     Stellungen, Einheit Anteil mit anderem Zug; Startplatzierungen ausgeschlossen). Rauschboden = gleiches Netz,
+     anderer Such-Seed:
+
+     | Paar | Zug verschieden | Rauschboden | R1 / R3 / R5 |
+     | --- | --- | --- | --- |
+     | g3-b20s1 gegen g3-b18s1 | **52,2 %** (SE 2,2) | 14,2 % | 47 / 60 / 51 % |
+     | g3-b20s2 gegen g3-b18s2 | **50,6 %** (SE 2,2) | 13,8 % | 38 / 53 / 58 % |
+     | Seed-Kontrolle g3-b18s2 gegen g3-b18s1 | **35,0 %** (SE 2,1) | 14,2 % | 35 / 44 / 30 % |
+
+     Luecke Schueler-Lehrer zur Seed-Kontrolle: rund 16-17 Prozentpunkte, groesser in Runde 3-5 als in Runde 1-2.
+     Artefakte `k8a_dagger_baseline_*.json`, Wanduhr 426-447 s je Paar (Hauptmaschine, keine Nebenlast).
+     VORSCHLAG zur Stoppregel (nicht entschieden): "merklich schrumpft" = um mindestens ein Viertel der Luecke, also
+     rund 4 Prozentpunkte, das sind etwa zwei Standardfehler der Differenz.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
