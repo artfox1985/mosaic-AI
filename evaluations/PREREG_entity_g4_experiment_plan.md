@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Merge engine-g3-branches nach der laufenden Netz-Tiling-Pipeline, dann Wheel und Anker (par.11); Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Pass-Modus der Labels je Teil des Splits (par.4c); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
+<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Pass-Modus der Labels je Teil des Splits (par.4c); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -585,4 +585,9 @@ Nutzer 2026-12-16: *"netz tiling hat noch was in der pipeline, plane anschliesse
    `cargo test --release`, Python-Suite, Anker-Pruefung `/mosaic-anchor-invariance`.
 3. Danach Generationswechsel `/mosaic-generation-turnover` und Festlegung der Erzeugungs-Specs (par.4c).
 Die Hilfskoepfe `points` / `opp_points` (`PREREG_entity_aux_heads.md` par.7) bearbeitet eine eigene Nebensitzung.
+
+**ERGEBNIS Schritt 2 (2026-12-16):** Merge `e7fa56bf` (Konflikte nur in drei Prereg-Koepfen und im Index). Wheel neu
+gebaut und installiert; Anker-Drift `hv4_anchor` GRUEN, 1.763 Schritte Feld fuer Feld gleich, nur additive Felder
+(`evaluations/artifacts/anchor_drift_live_wheel_20261216_g3branches.json`); `cargo test --release` 1.029 bestanden,
+0 fehlgeschlagen, 31 ignoriert; Python-Suite 1.292 Tests OK (5 uebersprungen). Offen bleibt Schritt 3.
 
