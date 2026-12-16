@@ -72,7 +72,7 @@ MODULE_PREFIX = "tiling_module."
 EXTRA_PREFIX = "tiling_extra."
 
 SPEC_DEFAULTS = {"hidden": 512, "layers": 3, "extra": 0, "w_effect": 1.0, "w_mse": 0.1,
-                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0}
+                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0, "trunk": 0}
 
 
 def free_indices(full_width: int) -> tuple:
@@ -95,7 +95,7 @@ def parse_spec(text) -> dict:
                 raise ValueError(f"Spec-Schluessel {k!r} unbekannt (erlaubt: {sorted(SPEC_DEFAULTS)})")
             if k == "anchor":
                 spec[k] = tuple(float(x) for x in v.split("|"))
-            elif k in ("hidden", "layers", "extra", "frozen_base"):
+            elif k in ("hidden", "layers", "extra", "frozen_base", "trunk"):
                 spec[k] = int(v)
             else:
                 spec[k] = float(v)
@@ -108,6 +108,8 @@ def parse_spec(text) -> dict:
         errs.append("extra >= 0")
     if spec["frozen_base"] not in (0, 1):
         errs.append("frozen_base 0 oder 1")
+    if spec["trunk"] not in (0, 1):
+        errs.append("trunk 0 oder 1")
     for k in ("w_effect", "w_mse"):
         if not math.isfinite(spec[k]) or spec[k] < 0.0:
             errs.append(f"{k} endlich und >= 0")
@@ -162,6 +164,18 @@ class TilingModule(nn.Module):
         return self.forward_with_hidden(x)[0]
 
 
+def trunk_width(base_net) -> int:
+    """Breite der flachen Rumpfausgabe `base.conv(planes).flatten(1)` (Entity: d_model * 36)."""
+    with torch.no_grad():
+        dev = next(base_net.parameters()).device
+        z = torch.zeros(1, base_net.conv.in_channels, 6, 6, device=dev)
+        was = base_net.conv.training
+        base_net.conv.eval()
+        w = int(base_net.conv(z).flatten(1).shape[1])
+        base_net.conv.train(was)
+    return w
+
+
 def module_kwargs_from_state(state: dict) -> dict:
     """Gestalt des Moduls aus `tiling_module.*`-Gewichten (Schluessel mit Praefix)."""
     ws = sorted((int(k.split(".")[2]), v) for k, v in state.items()
@@ -183,8 +197,13 @@ class CombinedTilingNet(nn.Module):
         super().__init__()
         self.full_width = int(base_net.input_size)
         self.free_width = self.full_width - N_SOLVER
-        if tiling_module.in_width != self.free_width:
-            raise ValueError(f"Modul-Eingang {tiling_module.in_width} != Basisbreite - 92 = {self.free_width}")
+        # trunk=1 (Versuch 2026-12-17): das Modul liest zusaetzlich die Ausgabe des Plane-Rumpfs `base.conv`
+        # (flach, d_model * 36); erkannt an der Eingangsbreite. NUR Python: der native Pfad kennt das nicht.
+        self.trunk_width = trunk_width(base_net)
+        self.uses_trunk = tiling_module.in_width == self.free_width + self.trunk_width
+        if tiling_module.in_width != self.free_width and not self.uses_trunk:
+            raise ValueError(f"Modul-Eingang {tiling_module.in_width} != Basisbreite - 92 = {self.free_width}"
+                             f" (mit Rumpf {self.free_width + self.trunk_width})")
         if self.full_width <= max(SOLVER_INDICES):
             raise ValueError(f"Basisbreite {self.full_width} zu schmal fuer die Loeser-Stellen")
         self.tiling_module = tiling_module
@@ -273,11 +292,23 @@ class CombinedTilingNet(nn.Module):
         """Setzt die 92 Werte `y` an die Loeser-Stellen: [B,828] + [B,92] -> [B,920]."""
         return torch.cat([x_free, y], dim=1).index_select(1, self._gather)
 
+    def module_input(self, x_planes, x_free):
+        """Eingang des Moduls: der loeserfreie Flachvektor, mit trunk=1 dazu die Rumpfausgabe des Basisnetzes."""
+        if not self.uses_trunk:
+            return x_free
+        xp = x_planes
+        if getattr(self.base, "input_rescale_v1", False):
+            xp = x_planes / self.base._planes_rescale_div.to(x_planes.dtype)
+        c = self.base.conv(xp).flatten(1)
+        if self.freeze_base:
+            c = c.detach()
+        return torch.cat([x_free, c.to(x_free.dtype)], dim=1)
+
     def forward(self, x_planes, x_flat=None):
         if x_flat is None:
             raise ValueError("CombinedTilingNet braucht x_flat")
         x_free, oracle = self.split_input(x_flat)
-        out, hidden = self.tiling_module.forward_with_hidden(x_free)
+        out, hidden = self.tiling_module.forward_with_hidden(self.module_input(x_planes, x_free))
         y = out[:, :N_SOLVER]
         self._extra = out[:, N_SOLVER:] if self.extra_proj is not None else None
         self.last = {"pred": y, "oracle": oracle, "hidden": hidden}
@@ -342,6 +373,7 @@ def build_for_stage(model, stage: int, spec_text, load_state: dict) -> CombinedT
     spec = parse_spec(spec_text)
     width = int(model.input_size) - N_SOLVER
     if stage == 1:
+        width += trunk_width(model) if spec["trunk"] else 0
         mod = TilingModule(width, spec["hidden"], spec["layers"], spec["extra"])
         return CombinedTilingNet(mod, model, stage=1, freeze_base=True, spec=spec)
     if not any(k.startswith(MODULE_PREFIX) for k in load_state):

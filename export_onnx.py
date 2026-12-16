@@ -186,6 +186,9 @@ def _wrap_tiling_module(model, tiling_state: dict):
     net = CombinedTilingNet(TilingModule(**module_kwargs_from_state(tiling_state)), model, stage=2)
     net.load_state_dict(tiling_state, strict=False)
     net.eval()
+    if net.uses_trunk:
+        # trunk=1 ist ein reiner Python-Versuch: der native Pfad (entity_infer.rs) kennt den Rumpf-Eingang nicht
+        raise ValueError("Tiling-Modul mit Rumpf-Eingang (trunk=1) ist nicht exportierbar: nur Python-Sonden")
     # torch.onnx benennt die Initializer nach `model.state_dict()`. `CombinedTilingNet.state_dict` gibt die
     # Basisschluessel OHNE Praefix zurueck (Checkpoint-Form); die Engine erkennt das Gesamtnetz aber an
     # `base.conv.pos` (`entity_infer.rs` TILING_BASE_PREFIX). Fuer den Export gilt die Modul-Fassung mit Praefixen.

@@ -432,5 +432,32 @@ class GraftAndExportNames(unittest.TestCase):
         self.assertNotIn("conv.pos", keys)
 
 
+class TrunkInput(unittest.TestCase):
+    """trunk=1: das Modul liest zusaetzlich die Rumpfausgabe des eingefrorenen Basisnetzes (nur Python)."""
+
+    def test_stage1_trunk_forward_and_roundtrip(self):
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, "hidden=8,layers=2,trunk=1", {})
+        self.assertTrue(net.uses_trunk)
+        self.assertEqual(net.tiling_module.in_width, FREE + tm.trunk_width(base))
+        planes, x920 = inputs()
+        x828 = x920[:, list(tm.free_indices(FULL))]
+        net.eval()
+        with torch.no_grad():
+            a = net(planes, x828)
+            b = net(planes, x920)
+        for u, v in zip(a, b):
+            self.assertTrue(torch.allclose(u, v, atol=1e-6))
+        got, _ = tm.combined_from_checkpoint({"model_state": net.state_dict(), "hidden_size": 16, "input_size": FULL})
+        self.assertTrue(got.uses_trunk)
+        with torch.no_grad():
+            for u, v in zip(a, got(planes, x828)):
+                self.assertTrue(torch.allclose(u, v, atol=1e-6))
+
+    def test_trunk_spec_validated(self):
+        with self.assertRaises(ValueError):
+            tm.parse_spec("trunk=2")
+
+
 if __name__ == "__main__":
     unittest.main()
