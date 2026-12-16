@@ -1014,3 +1014,18 @@ KEINE Planungsgroesse: 4 Partien auf 10 Threads lasten die Maschine nicht aus. N
 Merkmalsbau tatsaechlich die Loeser-Eingaben bekommt (indirekt: ein Breitenfehler waere ein Ladefehler); warum 53
 Lehrer-Records ohne `root_q` sind.
 
+### par.4i-h-3 DAgger-Kosten und Lehrer-Entscheid (2026-12-16)
+
+**Kosten gemessen** (Klasse `dagger-cost` in `models/entity_g4_st_smoke.recipe.json`; Schueler g3-b14s1 mit S0 plus
+ST, Lehrer g3-b01s1 @400; 40 Partien, Seeds 20297600 ff., 10 Threads, exklusiv): 477,4 s, **11,94 s je Partie**
+(Grundmenge 40 Partien, Einheit Wanduhr je Partie bei 10 Threads). Gegen den Schueler allein mit ST (3,73 s, par.4i-g-1)
+Faktor 3,2. HERLEITUNG: 2.000 Partien rund 6,6 h, 5.000 rund 16,6 h.
+
+**Lehrer und Schueler (Nutzer 2026-12-16: *"lehrer wird sein g3-b18. schüler dann ähnliche spec wie b18 aber halt
+ohne löser"*; *"ja, bau die kette für g3-b20"*):** Lehrer = **g3-b18** (Kopf-Ast auf 52.000 mit Chip-Gedaechtnis,
+`PREREG_entity_g4_experiment_plan.md` par.9a-3). Schueler = **g3-b20sN** (N = 1, 2; Kennung ueber alle Zweige gegrept,
+frei): wie g3-b18 (Rumpf wie g3-b16, Rundenbloecke `d` auf demselben Stand), einziger Unterschied ohne Loeser-Eingaben
+(`MOSAIC_NO_SOLVER_INPUTS` 1, Warmstart `slice`, eigener Cache). Kosten-Bezug: Rumpf g3-b16s1 7.507 s Training plus
+697 s Datenaufbau (Manifest `models/manifest_train_g3-b16s1_p_20261215_094313.json`). Die Kosten oben sind mit b01/b14
+als Platzhaltern gemessen; gleiche Bauform, die b18-Spec ist darauf NICHT geprueft.
+

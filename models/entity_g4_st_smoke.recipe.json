@@ -73,6 +73,24 @@
    "description": "DAgger-Smoke (PREREG_entity_net_tiling.md par.4i-h D2): Schueler g3-b14s1 (ohne Loeser-Eingaben, S0 plus ST) spielt, Lehrer g3-b01s1 (mit Loeser-Eingaben) sucht an jeder Drafting-Entscheidung mit. Frage: laeuft das mit zwei Eingangsbreiten, und was kostet es je Partie? 4 Partien, Seeds 20297500 ff.",
    "label_model": "models/alphazero_g3-b01s1_leafeu.onnx",
    "label_spec": "models/g3-b01s1.spec.json"
+  },
+  "dagger-cost": {
+   "model": "models/alphazero_g3-b14s1_leafeu.onnx",
+   "spec": "models/g3-b14s1-st.spec.json",
+   "version": "g3-b14s1-daggercost",
+   "seed": 20297600,
+   "games": 40,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "description": "DAgger-Kostenmessung (PREREG_entity_net_tiling.md par.4i-h D2, Nutzer 2026-12-16: \"Erst Kosten messen\"): wie Klasse dagger, 40 Partien bei 10 Threads (Maschine ausgelastet), exklusiv, Seeds 20297600 ff. Vergleich: Klasse on (Schueler allein mit ST) 3,73 s je Partie.",
+   "label_model": "models/alphazero_g3-b01s1_leafeu.onnx",
+   "label_spec": "models/g3-b01s1.spec.json"
   }
  }
 }
