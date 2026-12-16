@@ -57,7 +57,7 @@ def run_worker(args) -> int:
         model_a, model_b, name_a=None, name_b=None, sims_a=args.sims, sims_b=args.sims,
         c_puct_a=args.c_puct, c_puct_b=args.c_puct, block_size=args.pairs,
         max_pairs=args.pairs, base_seed=args.seed, threads=args.threads,
-        promote_winner=False, spec_a=spec_a, spec_b=spec_b, log_games=True,
+        spec_a=spec_a, spec_b=spec_b, log_games=True,
         partial_path=None, resume=False, fixed_length=True, board_calls="sequential",
     )
     payload = {

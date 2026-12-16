@@ -417,6 +417,39 @@ fn net_vs_net_arena_match(
     .map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
+/// K8b (`PREREG_entity_value_metric_validation.md` par.6): spielt EINE gespeicherte
+/// Drafting-Stellung mit gesetztem ersten Zug je Eintrag in `seeds` zu Ende; der
+/// feste dritte Spieler (`model_path` plus `spec`, `sims`) zieht beide Seiten.
+/// Rueckgabe-JSON und Annahmen: `self_play::run_net_playouts_from_state`.
+/// `first_action_json` ist das Aktions-Dict, wie es `FrozenWorkerEngine.choose`
+/// unter `action` liefert. `num_threads`: wie die Arena (0 = alle Kerne, 1 =
+/// sequenziell, n = eigener Pool). Rein additiv, kein Bestandspfad beruehrt.
+#[pyfunction]
+#[pyo3(signature = (state_json, first_action_json, model_path, sims, c_puct, seeds, spec=None, num_threads=1, log_games=false))]
+#[allow(clippy::too_many_arguments)]
+fn net_playouts_from_state_json(
+    py: Python<'_>,
+    state_json: String,
+    first_action_json: String,
+    model_path: String,
+    sims: u32,
+    c_puct: f64,
+    seeds: Vec<u64>,
+    spec: Option<String>,
+    num_threads: usize,
+    log_games: bool,
+) -> PyResult<String> {
+    let first_action: serde_json::Value = serde_json::from_str(&first_action_json)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("first_action_json: {e}")))?;
+    let search_config = resolve_search_config(spec)?;
+    py.detach(move || {
+        crate::self_play::run_net_playouts_from_state(
+            &state_json, &first_action, &model_path, sims, c_puct, &seeds, num_threads, log_games, search_config,
+        )
+    })
+    .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
 /// Task #88 (Hybrid-Suche, kausaler Kopf-Test): Arena-Match Hybrid-Netz
 /// (Priors/Moon-Order von `hybrid_policy`, Blattwert von `hybrid_value`) vs.
 /// Einzel-Netz `plain_model`. `hybrid_board` (0 oder 1) waehlt, auf welchem
@@ -3385,6 +3418,7 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(value_noise_floor_diagnostic, m)?)?;
     m.add_function(wrap_pyfunction!(net_vs_net_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(net_vs_net_arena_match_hybrid, m)?)?;
+    m.add_function(wrap_pyfunction!(net_playouts_from_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_self_play_games, m)?)?;
     m.add_function(wrap_pyfunction!(stage3_vs_stage1_arena_match, m)?)?;
     m.add_function(wrap_pyfunction!(profiling_reset, m)?)?;

@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
+<!-- STATUS: OFFEN | Frage: Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Beleg: Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W festgelegt (par.4b: Schwelle aus Schattenlauf W0, W2 gleiche Wanduhr), W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). -->
 <!-- OFFEN: Aeste W und S nicht gemessen; M4 geparkt -->
 # Entity-Linie: Suchknoepfe (Aeste W, S, R, H, T)
 
@@ -51,6 +51,50 @@ Aggregation als Mittel der Q je Finalist (nicht Politik-Mittel), k = 2, Sims je 
 Knappheit Delta q der Finalisten, Schwelle aus einem Schattenlauf kalibriert (Kipprate je Knotenart, Knotenarten
 mit Kipprate unter 5 Prozent fallen heraus), nicht von Hand; Arme W1/W2 wie oben; Spec-Feld `world_check`.
 H0 oder ein Minus ist nach der Vorgeschichte plausibel. Nach K6b, mit dessen Entscheid.
+
+**Festlegung VOR Bau und Lauf (Nutzer 2026-12-13, beide Vorschlaege angenommen).** Bedingung erfuellt: K6b ist
+entschieden, K6 geht in die Erzeugung (Stammdatei par.10.25); Ast W laeuft deshalb mit `stack_chance` 1.
+- **Schwelle:** das groesste Delta q, unterhalb dessen die Kipprate im Schattenlauf W0 noch mindestens 5 Prozent
+  betraegt (dieselbe 5-Prozent-Grenze wie fuer die Knotenarten oben). Bis W0 gelaufen ist, ist die Schwelle ein
+  PFLICHTWERT ohne Default: `world_check` 1 ohne `world_check_delta_q` ist ein harter Fehler des Spec-Lesers.
+- **Arm W2:** gleiche Wanduhr statt gleicher Sims, Verfahren wie E+ in `PREREG_entity_g3_experiment_plan.md`
+  par.12b: Faktor f aus einer Kostensonde nach dem Vorbild `tools/probes/two_pass_arm_cost_probe.py` (Wanduhr je
+  Drafting-Suche, W1-Spec gegen Basis mit Sims mal f, kleinstes f, bei dem die Basis mindestens so lange braucht);
+  die Basis von W2 bekommt alle Sims-Budgets der Spec mal f.
+- **Bauform (Spec-Felder je Seite, ohne Feld Bestand bitgleich):** `world_check` 0 aus, 1 aktiv, 2 Schatten (W0:
+  jede Suche mit mindestens zwei besuchten Wurzelkindern rechnet die Zusatzwelten, gespielt wird der Zug der
+  Basiswelt); `world_check_delta_q` (Pflicht bei 1); `world_check_worlds` k (Default 2); `world_check_sims_frac`
+  (Default 0,5, Sims je Zusatzwelt = Bruchteil der Sims der Basissuche); `world_check_node_kinds` (Liste der
+  Knotenarten, an denen 1 prueft; fehlt es, alle; der Schatten prueft immer alle). Wirkt im Arena- und
+  Referee-Pfad (`net_search_drafting_action`, Reuse-Einstieg, Wurzelbericht), NICHT im Self-Play-Pfad
+  (`net_drafting_policy`); die Erzeugung bekommt es erst nach einem W2-Entscheid. Finalisten = die zwei besuchten
+  Wurzelkinder mit den meisten Besuchen, Gleichstand nach `ln(prior) + sigma(Q)`; Finalist 1 ist der Zug der
+  Basiswelt. Delta q = |Q(F1) - Q(F2)| der Basiswelt (Q = Wert/Besuche aus Sicht des Ziehenden). Jede Zusatzwelt
+  ist eine neue Gumbel-Suche mit frischer Wurzel-Determinisierung, deren Wurzel auf die zwei Finalisten
+  beschraenkt ist. Entscheid bei Ausloesung: Finalist mit dem hoeheren Mittel der Q ueber Basiswelt und
+  Zusatzwelten (gleich gewichtet; fehlt ein Finalist in einer Welt, zaehlt sie fuer ihn nicht). Kippen = dieser
+  Finalist ist nicht F1. Die Mondstapel-Nachsuche laeuft danach unveraendert auf dem gewaehlten Zug. Im Schatten laufen die
+  Zusatzwelten NACH dem fertigen Zug (nach der Mondstapel-Nachsuche); weil der Such-RNG je Entscheid aus
+  Partie-Seed und Schrittzaehler neu entsteht, ist eine W0-Partie Zug fuer Zug dieselbe wie ohne Feld (im Test
+  fuer Einzelsuchen belegt, fuer ganze Partien HERLEITUNG).
+- **Beleg im Log:** eine Zeile `[world_check]` je Partie, nur wenn eine Seite das Feld setzt; je Entscheid
+  Runde, Knotenart, Delta q, Kippen. Die W0-Auswertung rechnet daraus die Kipprate je Knotenart und je
+  Delta-q-Klasse (Grundmenge gepruefte Drafting-Suchen, Einheit Anteil gekippt) und die Schwelle.
+- **Werkzeuge:** W0-Auswertung und Spec-Ableitung `tools/probes/world_check_shadow_eval.py` (`eval`, `spec`);
+  Kostensonde fuer W2 `tools/probes/world_check_cost_probe.py`. Bekannte Unschaerfe des Belegs: der Zaehler ist
+  thread-lokal wie der K6-Zaehler (Stammdatei par.10.25); W0 deshalb mit `--board-calls sequential`.
+- **GEBAUT 2026-12-13, nicht gelaufen:** Tests `net_mcts.rs::search_config_spec_world_check_fields_are_optional_and_validated`, `world_check_root_filter_restricts_root_to_finalists`, `world_check_off_and_shadow_keep_the_move_and_shadow_records_entries` (ohne Feld und mit nie ausloesender Schwelle derselbe Zug; Schatten derselbe Zug bei Einzelsuchen) und `tools/tests/test_world_check_shadow_eval.py`. W0-Kennung **g3-b15sN** (Nutzer 2026-12-14, ersetzt g3-b14 vom 2026-12-13, siehe Kennungskonflikt unten): `models/g3-b15sN.spec.json` = `g2-b90sN` plus `world_check` 2, sonst unveraendert (erzeugt mit `world_check_shadow_eval.py spec --mode 2`); Netz `alphazero_g2-b87sN_leafeu.onnx`. Kennungen fuer W1/W2 vergibt der Nutzer nach W0.
+- **Anker-Invarianz 2026-12-14: GRUEN.** Drift-Lauf `tools/verify_frozen_heuristic.py` gegen
+  `models/frozen_heuristics/hv4_anchor` mit dem Wheel dieses Engine-Stands (Ast W, K8b-Ausspiel-Einstieg,
+  `restore_round_dome_count`; Engine-Stand `2209208b`): 1.763 Schritte Feld fuer Feld gleich, nur additiv
+  hinzugekommene Felder. Lief neben einem Cache-Bau (CPU); Laufzeit 35,0 s, GEBREMST. Artefakt
+  `evaluations/artifacts/anchor_v2_drift_engine_g3_branches_20261214.json`.
+- **KENNUNGSKONFLIKT (gefunden 2026-12-14):** auf main ist g3-b14 seit `e71b0f49` (2026-12-14) das Training
+  "S4-Eingang ohne Loeser-Werte" (`tools/chains/entity_g3_b14.ps1`), dessen Kette `models/g3-b14sN.spec.json` als
+  Kopie von g3-b01sN anlegt und abbricht, wenn die Datei schon liegt. Die W0-Specs dieses Asts tragen denselben
+  Pfad. **Geloest 2026-12-14 (Nutzer: *"g3-b15"*):** W0 heisst g3-b15sN, die Specs sind umbenannt (Inhalt
+  unveraendert); g3-b14 gehoert dem S4-Training.
+- **Lauf** (W0, W1, W2, Kostensonde) nur auf Wort des Nutzers.
 
 ## par.4c Ast S: gesaettigte Punkte-Utility in der Suche
 

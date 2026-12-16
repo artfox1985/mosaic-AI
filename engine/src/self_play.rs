@@ -7171,6 +7171,8 @@ fn unified_game_loop<R: Rng + ?Sized>(
     let _ = crate::net_mcts::take_tree_reuse_diag();
     // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
     let _ = crate::net_mcts::take_node_sims_diag();
+    // Ast W (par.4b): Beleg `[world_check]`, gleiche Begruendung.
+    let _ = crate::net_mcts::take_world_check_diag();
     // K6 (par.4 K6b): Zaehler der Stapel-Zufallsknoten, gleiche Begruendung.
     let _ = crate::net_mcts::take_stack_chance_diag();
     // par.4i-d ST: Zaehler der Tiling-Grenze, gleiche Begruendung.
@@ -8207,8 +8209,15 @@ fn unified_game_loop<R: Rng + ?Sized>(
     if reuse_diag.iter().any(|d| d.searches > 0) {
         let side = |d: &crate::net_mcts::TreeReuseDiag| {
             format!(
-                "searches={} reused={} retained_visits={} new_sims={}",
-                d.searches, d.reused, d.retained_visits, d.new_sims
+                "searches={} reused={} retained_visits={} new_sims={} miss_no_tree={} miss_no_node={} miss_world={} miss_visible={}",
+                d.searches,
+                d.reused,
+                d.retained_visits,
+                d.new_sims,
+                d.miss_no_tree,
+                d.miss_no_node,
+                d.miss_world,
+                d.miss_visible
             )
         };
         game.state.log_event(format!(
@@ -8222,6 +8231,12 @@ fn unified_game_loop<R: Rng + ?Sized>(
     // Partie, nur wenn eine Seite `node_kind_net_sims` setzt -- sonst bleibt das
     // Log bitgleich. Inhalt siehe `net_mcts::format_node_sims_line`.
     if let Some(line) = crate::net_mcts::format_node_sims_line(&crate::net_mcts::take_node_sims_diag()) {
+        game.state.log_event(line);
+    }
+    // Ast W (PREREG_entity_search_knobs.md par.4b): EINE Zeile je Partie, nur wenn eine Seite
+    // `world_check` setzt -- sonst bleibt das Log bitgleich. Inhalt siehe
+    // `net_mcts::format_world_check_line`; die W0-Auswertung liest sie.
+    if let Some(line) = crate::net_mcts::format_world_check_line(&crate::net_mcts::take_world_check_diag()) {
         game.state.log_event(line);
     }
     // K6 (PREREG_entity_search_generations.md par.4 K6b): EINE Zeile je
@@ -9246,6 +9261,10 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
     // (eingefroren) gegen Champion+alpha im SELBEN Prozess.
     search_config_a: crate::net_mcts::SearchConfig,
     search_config_b: crate::net_mcts::SearchConfig,
+    // K8b (`PREREG_entity_value_metric_validation.md` par.6): `Some` = die Partie
+    // setzt auf diesem Zustand auf (Ausspiel ab gespeicherter Stellung), `None` =
+    // Bestand (frische Partie), bitgleich.
+    start_state: Option<GameState>,
 ) -> Value {
     // Duenner Wrapper um `unified_game_loop` (PREREG_unified_game_loop.md):
     // BEIDE Seiten `NetArenaAgent` MIT Vorzug (BEIDSEITIG -- Prereg §3.4,
@@ -9317,7 +9336,7 @@ fn play_net_vs_net_game<R: Rng + ?Sized>(
             },
         ],
         preference_hits: None,
-        start_state: None,
+        start_state,
         // Weg C (par.9c): Arena-Pfad -- die Abweichung ist eine Regel der
         // ERZEUGUNG, nie des Messens.
         deviate_net: None,
@@ -9379,7 +9398,7 @@ pub fn run_net_vs_net_arena(
         let names = ["NetzA".to_string(), "NetzB".to_string()];
         let result = play_net_vs_net_game(
             &net_a, &net_b, sims_a, sims_b, c_puct_a, c_puct_b, ids, names, first, &mut rng, game_seed,
-            log_games, search_config_a, search_config_b,
+            log_games, search_config_a, search_config_b, None,
         );
         crate::plate_builder::set_game_seed(None);
         result
@@ -9394,6 +9413,139 @@ pub fn run_net_vs_net_arena(
         },
     };
     Ok(serde_json::to_string(&Value::Array(all)).unwrap_or_else(|_| "[]".to_string()))
+}
+
+/// K8b: stellt `dome_tiles_placed_this_round` nach einer Rekonstruktion aus dem einfachen
+/// Record wieder her. `serialize.rs::json_to_state` setzt die Zahl aus dem Bool `can_place_dome`
+/// auf 0 oder 2 (dort als "fuer die Wurzel unschaedlich" dokumentiert); im echten Spiel steigt sie
+/// aber immer zusammen mit `player_tokens_used` (`game.rs::execute_dome_move` und die
+/// Stapel-Platzierung rufen `register_dome_placement` und `use_player_token` paarweise, beide
+/// werden in `board.rs::reset_dome_placements` gemeinsam auf 0 gesetzt). Spielt man DIESELBE Runde weiter,
+/// bietet `generate_dome_moves` (prueft nur die Plattenzahl) sonst einen Kuppelzug an, den
+/// `check_dome_commit` an den Plaettchen scheitern laesst (Rauchtest 2026-12-13: Panik in der
+/// Schleife). Das Maximum ist auf einem echten Zustand die Identitaet.
+pub(crate) fn restore_round_dome_count(state: &mut GameState) {
+    for p in state.players.iter_mut() {
+        p.dome_tiles_placed_this_round = p.dome_tiles_placed_this_round.max(p.player_tokens_used);
+    }
+}
+
+/// K8b (`PREREG_entity_value_metric_validation.md` par.6, "Ausgang an den Abweichungen"):
+/// spielt eine gespeicherte Drafting-Stellung mit GESETZTEM ersten Zug zu Ende,
+/// einmal je Eintrag in `seeds`.
+///
+/// Aufbau je Seed: (1) Zustand aus `state_json` (mit `*_exact`-Feldern exakt,
+/// sonst `json_to_state` mit dem Seed-RNG neu gemischt, wie
+/// `net_search_state_json`); (2) `first_action` (Aktions-Dict im Schema von
+/// `serialize::action_to_dict`, also das, was `FrozenWorkerEngine.choose`
+/// liefert) wird in der Zugliste der Stellung gesucht und ueber
+/// `apply_chosen_action_with` angewandt; (3) ab dort spielt der FESTE DRITTE
+/// SPIELER (`model_path` plus `search_config`, `sims`, `c_puct`) BEIDE Seiten
+/// ueber dieselbe Arena-Schleife wie `run_net_vs_net_arena`
+/// ([`play_net_vs_net_game`] mit `start_state`).
+///
+/// Gemeinsame Zufallszahlen: die Partie haengt nur an `seeds[i]` (Seed-RNG der
+/// Rekonstruktion, `plate_builder`-Spielseed, Such-RNG je Entscheid aus
+/// Partie-Seed und Schrittzaehler). Zwei Aufrufe mit demselben `seeds`, aber
+/// verschiedenem `first_action`, sind damit gepaart: sie trennen sich erst dort,
+/// wo der erste Zug die Partie verschieden macht.
+///
+/// Rueckgabe (JSON-Objekt): `{"mover", "first_action_index", "playouts": [..]}` (`first_action_index` = Platz des Zugs in `drafting_actions`);
+/// `mover` ist der Spieler, der den ersten Zug macht (Perspektive der Margin),
+/// `playouts[i]` das Summary der Schleife (`scores`, `scores_unclamped`,
+/// `winner`, `completed`, `steps`, Reihen-/Spaltenauslastung, Strafleiste).
+/// Ist der erste Zug in der Stellung nicht legal oder die Stellung keine
+/// Drafting-Entscheidung, ist das ein `Err` (kein stilles Ueberspringen).
+/// `log_games` haengt je Partie `log`/`names`/`game_seed` an (Fortsetzung ab der
+/// Stellung; die Endwertungszeilen tragen die Punkte je Kriterium).
+///
+/// Annahme (nicht gemessen): die Zugliste wird auf dem Zustand OHNE die
+/// Zusatzknoten (`extended_action_nodes`, `stack_stop_node`) gebildet, wie sie
+/// `referee::choose_drafting_action_json` bildet; ein dort gewaehlter Zug ist
+/// damit auffindbar. Ab dem zweiten Zug setzt die Schleife die Knoten je nach Netz.
+#[allow(clippy::too_many_arguments)]
+pub fn run_net_playouts_from_state(
+    state_json: &str,
+    first_action: &Value,
+    model_path: &str,
+    sims: u32,
+    c_puct: f64,
+    seeds: &[u64],
+    num_threads: usize,
+    log_games: bool,
+    search_config: crate::net_mcts::SearchConfig,
+) -> Result<String, String> {
+    let parsed: Value = serde_json::from_str(state_json).map_err(|e| format!("state_json: JSON-Parse-Fehler: {e}"))?;
+    let exact = parsed.get("dome_pool_order_exact").is_some();
+    let net = std::sync::Arc::new(Net::load_auto(model_path).map_err(|e| e.to_string())?);
+    crate::net_batcher::ensure_batcher_for(&net);
+
+    // Zustand je Seed bauen und den ersten Zug anwenden. Fehler (Zug nicht legal,
+    // keine Drafting-Stellung) werden als `Err` aus dem ERSTEN Seed gemeldet.
+    let build = |seed: u64| -> Result<(GameState, usize, usize), String> {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let state = if exact {
+            crate::serialize::json_to_state_exact(&parsed)?
+        } else {
+            crate::serialize::json_to_state(&parsed, &mut rng)?
+        };
+        if state.phase != Phase::Drafting || state.players.iter().any(|p| p.start_tile_pending) {
+            return Err("run_net_playouts_from_state: state ist keine Drafting-Entscheidung".to_string());
+        }
+        let mover = state.current_player;
+        let actions = drafting_actions(&state);
+        let first_index = actions
+            .iter()
+            .position(|a| crate::serialize::action_to_dict(a) == *first_action)
+            .ok_or_else(|| {
+                format!("run_net_playouts_from_state: erster Zug nicht in der Zugliste ({} Zuege): {first_action}", actions.len())
+            })?;
+        let chosen = actions[first_index].clone();
+        let mut state = state;
+        restore_round_dome_count(&mut state);
+        // Eindeutige Brett-Namen: die Namen kommen sonst aus dem Record und koennen
+        // gleich sein; `plate_points_from_arena.evaluate` ordnet die Endwertungs-
+        // Bloecke ueber den Namen zu. Der Name geht nur ins Log, nicht in Netz/Suche.
+        state.players[0].name = "Brett0".to_string();
+        state.players[1].name = "Brett1".to_string();
+        let mut game = Game { state };
+        apply_chosen_action_with(&mut game, chosen, Some(&net), search_config.return_order_mode, None)?;
+        Ok((game.state, mover, first_index))
+    };
+    let (_, mover, first_index) = match seeds.first() {
+        Some(&s0) => build(s0)?,
+        None => return Err("run_net_playouts_from_state: seeds ist leer".to_string()),
+    };
+
+    let play = |i: usize| -> Value {
+        let game_seed = seeds[i];
+        let (state, _, _) = match build(game_seed) {
+            Ok(x) => x,
+            Err(e) => return json!({ "error": e }),
+        };
+        crate::plate_builder::set_game_seed(Some(game_seed));
+        let mut rng = StdRng::seed_from_u64(game_seed);
+        let first = state.current_player;
+        // Wird bei `start_state` ignoriert (Namen stecken im Zustand, s. `build`).
+        let names = ["Brett0".to_string(), "Brett1".to_string()];
+        let result = play_net_vs_net_game(
+            &net, &net, sims, sims, c_puct, c_puct, state.scoring_tile_ids.clone(), names, first, &mut rng,
+            game_seed, log_games, search_config, search_config, Some(state),
+        );
+        crate::plate_builder::set_game_seed(None);
+        result
+    };
+    let all: Vec<Value> = match thread_plan(num_threads) {
+        ThreadPlan::Sequenziell => (0..seeds.len()).map(play).collect(),
+        ThreadPlan::Global => (0..seeds.len()).into_par_iter().map(play).collect(),
+        ThreadPlan::Pool(n) => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
+            Ok(pool) => pool.install(|| (0..seeds.len()).into_par_iter().map(play).collect()),
+            Err(_) => (0..seeds.len()).map(play).collect(),
+        },
+    };
+    crate::net_batcher::release_batcher_for(&net);
+    Ok(serde_json::to_string(&json!({ "mover": mover, "first_action_index": first_index, "playouts": all }))
+        .unwrap_or_else(|_| "{}".to_string()))
 }
 
 // ── Hybrid-Suche (Task #88, kausaler Kopf-Test) ─────────────────────────────

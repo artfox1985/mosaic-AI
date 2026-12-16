@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Bei grossem Abstand urteilt die Arena wie der Brier (W1 par.8.3, W3 par.8.5), bei 0,001 bis 0,002 sagt keine Kennzahl die Margin eines Paars voraus (W4 par.8.4, par.7, K8a par.6); die Ueberkonfidenz kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 gepoolt +3,42 Punkte je Partie, par.8.6), auch ohne Huelle (w8 +2,43; die Skala traegt, par.8.7). Offen: W2, K8b. Kalibrierung ab 2026-12-08 in PREREG_entity_leaf_value_calibration.md (par.7f). -->
-<!-- OFFEN: offen: W2 und K8b -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Beleg: Grosser Abstand (0,01 bis 0,02): der Brier gibt die Richtung (par.8.3, par.8.5). Abstand 0,001 bis 0,002: keine Kennzahl sagt das Spiel voraus, auch K8a, K8c, K9 nicht; die gepaarte Arena entscheidet (par.9). Abgeschlossen 2026-12-14, W2 entfaellt. -->
 # Entity-Linie: Welche Kennzahl des Wert-Turms traegt? (Wert-Tausch-Arena als Massstab)
 
 Angelegt 2026-12-05, VOR der ersten Wert-Tausch-Arena. Nutzer 2026-12-05: *"Wir brauchen eine Kennzahl/Methode auf
@@ -238,6 +237,265 @@ Gebaut wird erst nach W1 und W2 (par.4); der Entwurf steht hier, damit er vor de
 - **K8a als Vorstufe an den Urform-Staenden (Nutzer 2026-12-07, PLAN):** bis K8b auf Records mit vollem Zustand
   steht (g3), wuerde K8a vor den Arenen t6 und t7 mitlaufen, Kandidat gegen den Arena-Gegner g2-b28sN.
   Festlegung und offene Pruefpunkte: `PREREG_entity_shared_base_towers.md` par.10, "URFORM-STAENDE NACH A1".
+
+- **K8b Festlegung VOR Bau und Lauf (Nutzer 2026-12-13, alle fuenf Vorschlaege angenommen).**
+  1. **Fester dritter Spieler:** Netz `alphazero_g2-b87sN_leafeu.onnx` mit Spec `models/g2-b90sN.spec.json`, @400,
+     zwei Paesse (= Seite A der Plan-T-Arenen, `PREREG_entity_g3_experiment_plan.md` par.12b); N = Seed des
+     K8a-Artefakts. Er zieht ab dem gesetzten ersten Zug BEIDE Seiten. Grund: derselbe Bezug fuer beide Zuege und
+     keinem der verglichenen Tuerme naeher; weniger Sims wuerden die Margin verrauschen.
+  2. **Wiederholungen:** 4 Ausspiele je Stellung und Arm, gemeinsame Zufallszahlen (Arm A und Arm B bekommen
+     dieselben 4 Partie-Seeds; die Partie haengt nur am Seed, die Arme trennen sich erst durch den ersten Zug).
+     **Kontrolle (Rauschboden):** auf den Stellungen, an denen A mit Such-Seed 1 und A mit Such-Seed 2 verschieden
+     ziehen (Feld `decision.a2` des K8a-Artefakts), dieselbe Rechnung "Zug a minus Zug a2"; Erwartung 0, ihre
+     Streuung ist der Rauschboden. Die Unsicherheit haengt vor allem an der Zahl der Stellungen.
+  3. **Endmargin:** die geklemmten `scores` entscheiden (wie Partie und Arena-Kennzahlen), `scores_unclamped`
+     wird mitberichtet. Perspektive: der Spieler, der den ersten Zug macht.
+  - **Kennzahl:** je Stellung d = Mittel(Margin, Zug A) - Mittel(Margin, Zug B) ueber die 4 Seeds; berichtet
+    Mittel von d mit SE, Block = Stellung (Grundmenge Stellungen mit verschiedenem Zug A/B, Einheit Punkte je
+    Partie aus Sicht des Ziehenden), je Runde und gesamt; dazu die sechs Standard-Kennzahlen je Arm.
+  - **Eingang:** ein K8a-Artefakt (`value_move_divergence_*.json`); der Zustand wird aus `file`/`idx` des
+    Val-Satzes neu gelesen und mit `state_json_to_exact_json(state, recon_seed)` genau wie in K8a determinisiert.
+  - **GEBAUT 2026-12-13** (Bau: Commit `e3e75113`): Engine-Einstieg `net_playouts_from_state_json`
+    (`self_play::run_net_playouts_from_state`, Arena-Schleife ueber `play_net_vs_net_game` mit `start_state`), Sonde
+    `tools/probes/value_tower_move_outcome.py`, Tests `net_mcts.rs::playout_from_state_completes_is_deterministic_
+    and_rejects_illegal_first_move` und `tools/tests/test_value_tower_move_outcome.py`. Die Geometrie der
+    Standard-Kennzahlen ist der Endstand der ganzen Partie, nicht nur der Fortsetzung. Annahme (nicht gemessen):
+    der erste Zug wird wie in K8a auf dem Zustand ohne Zusatzknoten gesetzt (`extended_action_nodes`,
+    `stack_stop_node` aus, wie `json_to_state`), erst ab dem zweiten Zug setzt die Schleife sie je Netz.
+  - **Rauchtest 2026-12-13** (Nutzer-Wort, `--limit 5`, W1 Seed 1, `--procs 7`; Laufzeit GEBREMST, der Nutzer hat die Maschine parallel genutzt, vor allem die GPU): erster
+    Versuch brach mit einer Engine-Panik ab ("kann in dieser Runde keine Kuppelplatte mehr legen"). Ursache:
+    `json_to_state` setzt `dome_tiles_placed_this_round` aus dem Bool `can_place_dome` auf 0, waehrend
+    `player_tokens_used` 1 ist; `generate_dome_moves` bietet dann einen Kuppelzug an, den `check_dome_commit` an
+    den Plaettchen scheitern laesst. Fuer die Wurzel in K8a unschaedlich, beim Weiterspielen derselben Runde
+    nicht. Behoben: `self_play::restore_round_dome_count` (Plattenzahl mindestens gleich den verbrauchten
+    Plaettchen, im echten Spiel steigen beide paarweise), Test `restore_round_dome_count_repairs_reconstruction_
+    and_keeps_real_states`; die Sonde zaehlt einen Engine-Fehler je Arm, statt den Pool anzuhalten.
+    Zweiter Versuch sauber: 10 Stellungen (5 ab, 5 aa, alle R1) x 2 Arme x 4 Ausspiele = 80 Ausspiele, 0
+    Fehler, Wanduhr 2.145 s, CPU 7.059 s (Artefakt `value_move_outcome_w1_s1_smoke.json`, Block `laufzeit`).
+    Je Stellung (8 Ausspiele, ein Prozess, `engine_threads` 1) rund 1.050 s Wanduhr, gebremst. Kosten des Volllaufs
+    (HERLEITUNG, nicht gemessen): 359 Stellungen / 7 Prozesse x 1.050 s = rund 15 h; die Stichprobe ist nur R1,
+    spaetere Runden haben kuerzere Restpartien. Die Zahlen d sind bei n = 5 ohne Aussage. UEBERHOLT durch die
+    ungebremste Einzelmessung 2026-12-13 (Nutzer: *"miss es trotzdem einmal ungebremst"*, *"nur eine partie"*;
+    Maschine frei, keine python-, cargo-, restic-Prozesse, GPU 0 %): EIN Ausspiel ab der ersten R1-Stellung des
+    Rauchtests, Arm a, ein Prozess, `engine_threads` 1, nativ: **19,36 s Wanduhr, 19,06 s CPU** (n = 1). Die rund
+    130 s je Ausspiel im Rauchtest waren also Bremsung (Training daneben) und/oder 7 Prozesse auf 12 logischen
+    Kernen; beides ist nicht getrennt gemessen. Der Volllauf waere bei rund 19 CPU-s je Ausspiel rund 55.000 CPU-s
+    (2.872 Ausspiele, HERLEITUNG, Skalierung ueber Prozesse nicht gemessen).
+  - **Lauf** nur auf Wort des Nutzers.
+
+## par.6b K9 Entscheidungs-Schieflage (registriert 2026-12-13, VOR Bau und Lauf)
+
+Nutzer 2026-12-13 zu K8b: *"wie genau kannst du eine kennzahl entwickeln die laenger braucht als die echte
+ueberpruefung. themenverfehlung pur"*, dann *"dann ueberleg dir eine kennzahl"* und *"ja, registrier K9"*.
+
+- **K8b ist damit erledigt, ohne Lauf:** eine Arena-Partie kostet rund 17 s (W4, par.8.4) und traegt die Wirkung aller
+  Entscheide einer Partie; ein K8b-Ausspiel kostet ungebremst rund 19 CPU-s fuer EINEN Entscheid (par.6, n = 1;
+  der gebremste Rauchtest hatte rund 130 s gezeigt, die erste Fassung dieses Absatzes stuetzte sich darauf). Der
+  K8b-Volllauf (rund 55.000 CPU-s) kostet damit etwa so viel wie eine Wert-Tausch-Arena mit zwei Seeds (W4:
+  30.983 CPU-s je Seed, par.8.4), ist also kein billiger Vorabtest. Eine Kennzahl, die je Entscheid einen neuen
+  Ausgang erzeugt, landet in der Groessenordnung der Arena. K9 erzeugt
+  keine Ausgaenge, sie liest die vorhandenen des Val-Satzes.
+- **Idee (HERLEITUNG):** der Brier misst den mittleren Fehler ueber alle Stellungen; die Suche vergleicht Geschwister,
+  und dort kuerzt sich jeder Fehler heraus, der beiden Geschwistern gemeinsam ist. Was die Zugwahl verbiegt, ist ein
+  Fehler, der mit einem MERKMAL waechst, in dem sich Geschwister unterscheiden. Anlass ist W4 Seed 1: B verlor ueber
+  die Strafleiste (+2,11 Steine, z +4,6) und vertikales Legen, nicht ueber die Platten (par.8.4), bei gleichem Brier-
+  und K8a-Abstand wie Seed 2, der in der Arena null war.
+- **Definition (festgelegt vor dem Bau):** je Wert-Zeile r = V_P - y (y = Sieg 1, Niederlage 0, Remis 0,5; Grundmenge
+  Wert-Zeilen des Tessa-Val-Satzes, Einheit Siegwahrscheinlichkeit). Je Runde R1-R5 lineare Regression von r auf die
+  Merkmale, jeweils eigene Seite minus Gegner, aus der Stellung vor dem Zug:
+  (1) Steine auf der Strafleiste, (2) belegte Plaetze in den Musterreihen 1-3, (3) dito 4-6, (4) volle Spalten,
+  (5) Spalten mit mindestens 4 Steinen, (6) Spalten mit mindestens 3 Steinen, (7) Punktestand. Koeffizient beta_f in
+  Siegwahrscheinlichkeit je Einheit des Merkmals; beta_f > 0 heisst: der Turm ueberschaetzt Stellungen mit mehr f.
+  Kennzahl je Stand und Runde: S = Summe_f (beta_f * sd_f)^2, sd_f = Standardabweichung des Merkmals in den Zeilen
+  der Runde (Ersatz fuer die Streuung zwischen Geschwistern, die ohne Suche nicht vorliegt). Paarvergleich gepaart
+  ueber dieselben Zeilen, Datei-Bootstrap (1000 Ziehungen, Datei als Block). Berichtet: S je Runde und gesamt
+  (R2-R5 gemittelt), alle beta_f je Runde.
+- **Pruefregel (vor jedem Lauf festgelegt), an vorhandenen Arena-Verdikten:**
+  1. **W4 (Kern):** S(B) - S(A) ist in Seed 1 groesser als in Seed 2, Differenz der beiden Paarunterschiede mit
+     Bootstrap-Intervall ohne die 0; und beta_Strafleiste(B) - beta_Strafleiste(A) > 0 in Seed 1 (Intervall ohne 0).
+  2. **Richtung:** an W1 Seed 1 und 2 und W3 Seed 1 und 2 (alle mit B schlechter entschieden, par.8.3, par.8.5)
+     gilt S(B) > S(A).
+  K9 gilt als BESTANDEN nur, wenn 1 und 2 vollstaendig gelten; sonst scheidet K9 aus, und es bleibt bei der
+  Aufgabenteilung "grosser Brier-Abstand: Brier; kleiner: Arena; K8a nur als Vorfilter ohne Richtung".
+  Fuenf Paar-Seeds sind eine Sichtung, keine Validierung (par.5 Punkt 2), und werden so benannt.
+  Nicht dabei: w7/w8 (gleicher Turm, Stauchung erst in der Suche, kein Turm-Unterschied) und W2 (nicht gespielt).
+- **Datenlage, GEPRUEFT 2026-12-13:**
+  - Die Wert-Dumps der Sichtung (par.7, `checkpoint_val_eval.py --dump-predictions`) liegen nicht mehr im Projekt;
+    die Kette schrieb in ein vom Aufrufer gegebenes Verzeichnis (`git show 0a730e77:tools/chains/
+    entity_g2_value_metric_sweep.ps1`), und `value_sweep_dump` existiert nicht. Im Projekt gibt es nur
+    `evaluations/artifacts/round_block_probe_dumps` (8 Dateien anderer Netze).
+  - Auch die Staende selbst fehlen: von g2-b35sN_p2row_ep1/_ep8, g2-b35sN_p1_ep8, g2-b38sN_ep1/_ep2/_ep8 liegen
+    weder `.pth` noch `.onnx` in `models/`, nur die Trainings-Manifeste. Annahme (nicht nachgesehen): sie liegen im
+    restic-Repo. Gebraucht werden 10 Staende (je Seed p2row_ep1, p2row_ep8, b38_ep1, b38_ep2, b38_ep8).
+  - Vorhanden: Val-Liste `data/window_entity_g1_k12_val.txt` und `tools/chains/entity_g2_tessa_val_eval_env.json`.
+  - Zeilenzuordnung: ein Dump traegt `file_index` und `file_names`, keinen Zeilenindex. `checkpoint_val_eval.py`
+    zaehlt je Datei n Zeilen als `len(load_records_fh)` (pkl) bzw. Laenge des Blocks und haengt die Dateien in
+    Reihenfolge an (Zeilen 276-300); die Zeile j einer Datei ist damit der Record j. UNGEPRUEFT: dass ein Block
+    1:1 zu den Records gebaut ist, und welche Record-Felder die Merkmale (1)-(7) tragen.
+- **Kosten (HERLEITUNG):** Val-Auswertung 122 s je Stand exklusiv (`docs/measured_runtimes.md`, g2-b35), also rund
+  20 min GPU fuer 10 Staende; Merkmale aus 150 Val-Dateien rund 2 min Lesen (K8a: 116 s); Regression vernachlaessigbar.
+  Je kuenftiges Paar also rund 5 min statt rund 4 h Arena (2 Seeds).
+- **ZURUECKGEHOLT 2026-12-13 (Nutzer: *"Ja, zurueckholen"*):** die 10 `.pth` aus restic-Snapshot `85c73559`
+  (2026-12-11 04:52) nach `models/` (117 MiB, keine Datei ueberschrieben). Pruefung wie par.2 mit
+  `tools/probes/towers_value_swap_check.py` je Seed an vier Paaren (p2row ep1/ep8, p2row ep1/b38 ep2, b38 ep1/ep8,
+  b38 ep1/p2row ep1): jeweils 58 Tensoren ausserhalb S3 gleich, 13 in S3 verschieden, OK. Die Dumps werden mit
+  `checkpoint_val_eval.py --dump-predictions` neu erzeugt (Lauf nur auf Wort des Nutzers).
+- **GEBAUT 2026-12-13** (Nutzer: *"bau K9 und erzeug die Dumps"*): Werkzeug `tools/probes/value_decision_skew.py`,
+  Tests `tools/tests/test_value_decision_skew.py` (9, gruen; darunter: Summen-Weg gleich direkter Regression auf den
+  gezogenen Zeilen). Festlegungen beim Bau, die die Definition oben nicht ausdrueckt:
+  - Merkmale aus dem Record: Strafleiste `len(floor)`, Musterreihen `len(tiles)` der Reihen 1-3 bzw. 4-6
+    (`phantom_count` nicht mitgezaehlt), Spalten aus `score_geo.col_fill` (voll = 6, Zaehlweise wie
+    `arena_column_probe.py:121`), Punktestand `score`; Sicht ist `record["player"]`.
+  - Die Regel-1-Groesse "beta_Strafleiste in Seed 1" ist wie S das Mittel ueber R2-R5.
+  - Bootstrap: X'X, X'r und Merkmalsmomente je Datei summiert; alle Staende und Paare teilen dieselben 1000
+    Ziehungen (gepaart, auch zwischen den Seeds, die denselben Val-Satz lesen).
+- **Zeilenzuordnung GEPRUEFT:** an `alphazero_g2-b35s1_p2row_ep1.npz` (302.995 Zeilen, 150 Dateien) stimmen an drei
+  Dateien (Index 0, 77, 149) Zeilenzahl, Runde und Ausgang je Zeile mit den Records ueberein (0 Abweichungen); das
+  Werkzeug prueft alle 150 Dateien und bricht bei einer Abweichung ab. `mask_vw` ist in allen Zeilen 1, `outcome`
+  nur 0 oder 1 (keine Remis-Zeilen in diesem Satz).
+- **Dumps:** `checkpoint_val_eval.py --dump-predictions data/value_skew_dumps`, je Familie und Seed ein Aufruf
+  (Artefakte `evaluations/artifacts/value_skew_eval_g2-b35sN_p2row.json`, `_g2-b38sN.json`).
+  Erzeugt 2026-12-13, 10 Dumps in 843 s Wanduhr fuer die vier Aufrufe (cuda; Maschine bei Start frei, Nebenlast
+  danach nicht beobachtet, als exklusiv nicht belegt). Gegenprobe gegen par.3 (Brier-Abstand B minus A je Runde aus
+  den Dumps, Grundmenge 302.995 Wert-Zeilen): W1 und W3 beide Seeds auf vier Stellen gleich; W4 Seed 1
+  +0,0017 / +0,0031 / +0,0013 / +0,0014 / +0,0009 gegen par.3 +0,0017 / +0,0032 / +0,0013 / +0,0014 / +0,0008
+  (Abweichung 0,0001 in zwei Runden, Rundung vermutet, nicht geprueft); W4 Seed 2 (in par.3 nicht gelesen)
+  +0,0009 / +0,0029 / +0,0014 / +0,0022 / +0,0015. Die zurueckgeholten Staende sind damit die gemessenen.
+- **ERGEBNIS 2026-12-13 (Nutzer: *"Auswertung starten"*): K9 DURCHGEFALLEN, beide Regeln verfehlt.** Artefakt
+  `evaluations/artifacts/value_decision_skew.json`; Grundmenge 302.995 Wert-Zeilen des Tessa-Val-Satzes je Stand,
+  Zuordnung an allen 150 Dateien ohne Abweichung; Einheit von S Siegwahrscheinlichkeit^2, "gesamt" = Mittel R2-R5;
+  1000 gepaarte Datei-Ziehungen. Laufzeit 182,3 s (169 s Lesen).
+
+  | Paar | Arena (B minus A) | dS = S(B) - S(A) [95 %] | d beta_Strafleiste [95 %] |
+  | --- | --- | --- | --- |
+  | W1 Seed 1 | B schlechter | -0,000047 [-0,000334; +0,000256] | +0,00366 [+0,00196; +0,00520] |
+  | W1 Seed 2 | B schlechter | -0,000144 [-0,000355; +0,000125] | -0,00091 [-0,00246; +0,00079] |
+  | W3 Seed 1 | B schlechter | -0,000236 [-0,000549; +0,000064] | +0,00134 [+0,00004; +0,00274] |
+  | W3 Seed 2 | B schlechter | -0,000154 [-0,000428; +0,000100] | +0,00419 [+0,00281; +0,00547] |
+  | W4 Seed 1 | -5,40, z -5,0 | +0,000023 [-0,000199; +0,000249] | +0,00067 [-0,00014; +0,00141] |
+  | W4 Seed 2 | +0,47, z +0,5 | +0,000037 [-0,000110; +0,000216] | +0,00025 [-0,00042; +0,00088] |
+
+  - **Regel 1 (W4):** dS Seed 1 minus Seed 2 = -0,000014 [-0,00038; +0,00033], also keine Trennung der Seeds, die in
+    der Arena 5,9 Punkte auseinanderliegen; d beta_Strafleiste in Seed 1 +0,00067, Intervall schliesst die 0 ein.
+  - **Regel 2 (Richtung):** in allen vier Paaren W1 und W3 ist S(B) KLEINER als S(A), gegen die Vorhersage (keines
+    der Intervalle schliesst die 0 aus). Die Epoche-8-Staende, die in der Arena klar verlieren, haben die geringere
+    Schieflage (z.B. g2-b38s1 ep1 0,000780 gegen ep8 0,000544).
+  - **Nebenbefund (beschreibend, nicht Teil der Regel):** die Strafleiste wird von B in drei von vier W1/W3-Paaren
+    gesichert hoeher bewertet als von A (d beta > 0, Intervall ohne 0); W1 Seed 2 zeigt das nicht. Das passt zur
+    Richtung der Arena, traegt aber die Kennzahl S nicht, weil andere Merkmale (volle Spalten) es ueberdecken.
+  - **Folge nach der Pruefregel:** K9 scheidet aus. Es bleibt bei der Aufgabenteilung: grosser Brier-Abstand:
+    Brier; kleiner: Arena; K8a nur als Vorfilter ohne Richtung. Lesart (HERLEITUNG, nicht geprueft): was die
+    lineare Schieflage misst, ist mit dem Verfall ueber die Epochen gegenlaeufig; eine gegen den Ausgang
+    regressierte Merkmalsschieflage sieht den Fehler, der die Zugwahl verbiegt, offenbar nicht.
+
+## par.6c K8c Tessa-Regret der Suchentscheidung (registriert 2026-12-13, VOR dem ersten Wert)
+
+Nutzer 2026-12-13 (zweite Sitzung): *"k8b ist vermutlich ein reinfall, entwickle eine alternative kennzahl"*. K8c ist
+unabhaengig von K9 (par.6b) entworfen und braucht weder die fehlenden Staende noch Dumps noch Ausspiele.
+
+- **Warum K8b nicht traegt, am Rauchtest gezaehlt** (`value_move_outcome_w1_s1_smoke.json`, alles R1): SD der
+  Endmargin 20,4 Punkte (n 40 Ausspiele, Vergleich ab), SD der gepaarten Differenz 14,9 (n 20 Paare, ab) und 24,6
+  (n 20, aa), SD von d je Stellung 8,4 (n 5 Stellungen, ab) und 11,2 (n 5, aa). Bei den 270 Stellungen des Vergleichs ab waere der SE von d rund 0,5
+  bis 0,7 Punkte je Entscheid (HERLEITUNG aus n 5, grob). Der Volllauf braucht 2.872 Ausspiele (270 + 89
+  Stellungen x 8), die Arena desselben Paar-Seeds 400 Partien.
+- **Idee:** K8a hat die Entscheide schon (je Artefakt 500 Stellungen x Zug von A, B und A mit zweitem Such-Seed),
+  ihr fehlt nur die Richtung. Die Richtung liegt im Val-Satz: jeder Record traegt Tessas eigene Suche an dieser
+  Stellung, `policy` und `root_child_q` (completed-Q je Wurzelkind, Skala 0 bis 1 aus Sicht des Ziehenden, gleiche
+  Reihenfolge wie `policy`; besuchtes Kind eigener Wert, unbesuchtes `v_mix`, net_mcts.rs:11372-11401). Tessa ist ein
+  fremder, staerkerer Richter (2D-Netz, andere Daten); kein Ausgang wird neu erzeugt.
+- **Definition:** je Stellung i und Spieler X: g_X(i) = max_a Q_T(i, a) - Q_T(i, a_X(i)), a_X = Zug der Arena-Suche
+  mit Netz X (Feld `decision` des K8a-Artefakts). K8c(X) = Mittel von g_X. Paar: D = K8c(B) - K8c(A), SE und z mit
+  Partie als Block; D > 0 heisst, B entscheidet nach Tessas Urteil schlechter. Kontrolle: C = K8c(A, Such-Seed 2) -
+  K8c(A, Such-Seed 1), Erwartung 0. Mitberichtet: Anteil der Entscheide auf Tessas bestem Zug, Anteil auf einem
+  `v_mix`-Wert (Q mit mindestens einem zweiten Kind bitgleich, also von Tessa nicht besucht), Zugziel-Profil je Arm
+  (Strafleiste, Reihe 1-3, 4-6, Kuppel, Chip).
+- **n, Grundmenge, Einheit:** 388 der 500 K8a-Stellungen (dieselbe Stichprobe in allen 15 Artefakten, geprueft):
+  Drafting-Stellungen des Tessa-Val-Satzes in der HAUPTSTUFE mit `root_child_q`. Ausgeschlossen: 19 ohne
+  `root_child_q`, 93 in einer Unterstufe (83 Mond, 10 Stapel; die K8a-Engine entscheidet dort die Hauptstufe
+  neu, der Zug steht nicht in Tessas Liste). Einheit: Tessa-Suchwert, Siegwahrscheinlichkeits-Punkte je Entscheid.
+  Zuordnung Entscheid zu Tessas Liste auf den 388 Stellungen: 1.164 von 1.164 je Artefakt (geprueft, ohne die
+  Regret-Werte anzusehen). Verbraucher: nur Vorzeichen und Rang gegen die Arena-Margin (Punkte je Partie).
+- **Pruefregel (festgelegt, bevor ein einziger Wert von D gerechnet ist), 13 Paar-Seeds mit K8a-Artefakt und
+  Arena, Margin B minus A:** W1 s1 -17,29 (z -21,7), s2 -16,12 (z -19,8) (par.8.1, par.8.3); W4 s1 -5,40 (z -5,03),
+  s2 +0,47 (z +0,49) (par.8.4); t5 s1 +1,88 (z +2,38), s2 +1,17 (z +1,08)
+  (`PREREG_entity_round_result_heads.md` par.9.1); t6 s1 -2,03 (z -2,26), s2 -1,00 (z -1,16), t7 s1 +0,66
+  (z +0,75), s2 +1,09 (z +0,94) (`PREREG_entity_shared_base_towers.md` par.10); t17 s1 +0,13 (z +0,16), s2 +2,55
+  (z +3,58), t18 s3 +2,17 (z +2,34) (`PREREG_entity_round_result_heads.md`, ERGEBNIS t17 / t18).
+  1. **Kontrolle:** |z| von C unter 2 in mindestens 14 der 15 Artefakte.
+  2. **Richtung:** an den 7 entschiedenen Paar-Seeds (|z| der Arena mindestens 2: W1 s1, W1 s2, W4 s1, t5 s1,
+     t6 s1, t17 s2, t18 s3) hat D das Gegenvorzeichen der Margin. 7 von 7 bestanden, 6 von 7 offen, sonst
+     durchgefallen.
+  3. **W4 (Kern, daran sind Brier und K8a gescheitert):** D(Seed 1) - D(Seed 2) > 0 mit z mindestens 2, gepaart
+     ueber dieselben Stellungen, Partie als Block.
+  4. **Aufloesung (berichtet, nicht Teil des Urteils):** Spearman zwischen D und Margin ueber alle 13 und ueber
+     die 11 ohne W1, mit Permutations-p.
+  K8c gilt als BESTANDEN nur mit 1, 2 (7 von 7) und 3. Das ist eine Sichtung: die Arena-Ergebnisse waren beim
+  Entwurf bekannt, nur die K8c-Werte nicht.
+- **Grenzen (vor dem Lauf benannt):** (a) K8c misst Naehe zu Tessas Urteil; sie traegt nur, solange die Kandidaten
+  schwaecher sind als Tessa, und bestraft einen Zug, der aus gutem Grund abweicht. (b) Unbesuchte Zuege tragen
+  `v_mix`, keine eigene Bewertung. (c) Die Stellungen liegen auf Tessas Spielverlauf. (d) K8a entscheidet auf einer
+  neu gemischten verdeckten Welt (`recon_seed`), Tessa suchte auf der echten. (e) Vorgeschichte par.1: eine
+  Rangfolge des Wertkopfs gegen das Q einer tiefen Suche DESSELBEN Netzes ist durchgefallen; K8c bewertet die
+  Entscheidung der Suche, und der Richter ist ein fremdes Netz. Ob das den Unterschied macht, entscheidet Punkt 2.
+  (f) t5, t17, t18 unterscheiden sich in den Rundenbloecken, t6 und t7 auch in Basis und Policy; K8c ist eine
+  Kennzahl des ganzen Spielers, bei einem Wert-Tausch-Paar gehoert der Unterschied dem Wert-Turm.
+- **Kosten:** an den 15 vorhandenen Artefakten keine Suche, nur 145 Val-Dateien lesen (144 s gemessen). Je
+  kuenftigem NETZ ein Entscheid-Lauf ueber 500 Stellungen (K8a: 563 bis 1.056 s, par.6 und
+  `PREREG_entity_round_result_heads.md` t18); K8c ist eine Zahl je Netz auf fester Stichprobe, nicht je Paar.
+- **Werkzeug:** `tools/probes/search_decision_regret.py`, Artefakt `evaluations/artifacts/search_decision_regret.json`.
+- **ERGEBNIS 2026-12-13: K8c ist DURCHGEFALLEN.** Sie sieht nur den grossen Abstand von W1, bei kleinen Abstaenden
+  stimmt nicht einmal das Vorzeichen. Zahlen aus dem Artefakt (Felder `pruefregel` und `artefakte`); n je Artefakt
+  388 Stellungen aus 354 Partien (R1 bis R5: 70 / 76 / 78 / 87 / 77), Einheit Tessa-Suchwert je Entscheid, SE mit
+  Partie als Block. Ausgeschlossen je Artefakt 19 ohne `root_child_q`, 83 Mond-Unterstufe, 10 Stapel-Unterstufe.
+  - **Punkt 1 Kontrolle: erfuellt**, |z| von C unter 2 in 15 von 15 (groesster Betrag 1,04).
+  - **Punkt 2 Richtung: durchgefallen, 3 von 7.** Richtig: W1 s1 D +0,0060 (SE 0,0017, z +3,60), W1 s2 +0,0068
+    (z +3,66), t18 s3 -0,0021 (z -2,21). Falsch: W4 s1 -0,0007 (z -0,59, Arena -5,40), t5 s1 +0,0001 (z +0,20,
+    Arena +1,88), t6 s1 -0,0013 (z -0,80, Arena -2,03), t17 s2 +0,0002 (z +0,20, Arena +2,55).
+  - **Punkt 3 W4: nicht erfuellt.** D(Seed 1) - D(Seed 2) = +0,0007 (SE 0,0019, z +0,35); D ist in beiden Seeds
+    negativ (-0,0007 und -0,0014), B laege nach Tessas Urteil also eher vorn.
+  - **Punkt 4 Aufloesung:** Spearman D gegen Margin ueber 13 Paar-Seeds -0,24 (p einseitig 0,21), ueber die 11
+    ohne W1 +0,25 (p 0,77), also in der falschen Richtung.
+  - **Niveau:** K8c je Netz 0,019 bis 0,022, nur die beiden Epoche-8-Staende von W1 liegen bei 0,0265 und 0,0275;
+    der Anteil der Entscheide auf Tessas bestem Zug liegt an den nachgelesenen Paaren (W1, W4, t18) bei 0,37 bis
+    0,43, auf einem `v_mix`-Wert bei 0,02 bis 0,03. g2-b87 gegen g2-b16 (gleiches Netz im Drafting): D genau 0.
+  - **Zugziel-Profil W4 Seed 1** (Anteil der 388 Entscheide, A / B): Strafleiste 0,018 / 0,031, Reihe 4-6
+    0,327 / 0,302, Kuppel 0,152 / 0,165. Die Strafleisten-Neigung von B aus der Arena (par.8.4) zeigt sich auf
+    Tessas Stellungen hoechstens angedeutet (7 gegen 12 Entscheide, nicht getestet).
+  - **Lesart (HERLEITUNG):** bei W1 (17 Punkte Margin) erreicht K8c mit 388 Stellungen z 3,6. Waere D proportional
+    zur Margin, braeuchte ein Abstand von 2 Punkten fuer z 2 rund 8.500 Stellungen je Netz, bei 1,1 bis 2,1 s je
+    Stellung also 2,6 bis 5 h, in der Groessenordnung der Arena selbst. Die falschen Vorzeichen zeigen, dass nicht einmal die
+    Proportionalitaet gilt. Zusammen mit K8a (keine Richtung) und K8b (etwa so teuer wie die Arena): eine Kennzahl, die
+    einzelne Entscheide auf Tessas Stellungen bewertet, loest Abstaende bis rund 5 Punkte nicht auf. K8c bleibt
+    hoechstens ein Grobfilter fuer Abstaende der Groesse W1, und dort urteilt der Brier schon.
+  - **Laufzeit:** 148,6 s Wanduhr, 133,0 s CPU, 1 Thread, davon 140 s Lesen der 145 Val-Dateien; GEBREMST moeglich
+    (Parallelsitzung an K9, Last nicht geprueft).
+
+## par.6d Nachrechnung: Arena mit sequentiellem Abbruch statt Kennzahl (2026-12-13, Nutzer: *"Ja, nachrechnen"*)
+
+Frage nach dem Durchfallen von K8c: spart der vorhandene Abbruch aus `tools/paired_gating.py` (Bernoulli-SPRT auf
+den Paaren mit 2:0 oder 0:2, p0 0,50 gegen p1 0,65, alpha = beta = 0,05, Blick nach jedem Block zu 5 Paaren) genug,
+um die Arena als Feinmass billiger zu machen? Nachgespielt an den 13 Arenen fester Laenge aus par.6c, in beide
+Richtungen, ohne eine Partie (`tools/probes/arena_sequential_stop_replay.py`, Artefakt
+`evaluations/artifacts/arena_sequential_stop_replay.json`). n 13 Arenen zu 200 Paaren, Grundmenge Paare, Einheit
+Partien; Bezug ist das registrierte Urteil fester Laenge (Margin B minus A, z ueber 40 Blockmittel; die Margins
+des Skripts stimmen mit par.6c ueberein).
+
+- **Grosse Abstaende: frueh und richtig.** W1 s1 und s2 Abbruch nach 20 Paaren (40 von 400 Partien), W4 s1 nach
+  35 Paaren (70 von 400), jeweils "A besser".
+- **Kleine Abstaende: kein Gewinn.** Von den drei Arenen, die mit fester Laenge fuer B entschieden sind (t5 s1
+  z +2,38, t17 s2 z +3,58, t18 s3 z +2,34), und den zwei offen positiven (t7 s2, t17 s1) bricht keine ab; alle
+  fuenf laufen bis zum Deckel. Die Regel zaehlt Doppelsiege, das Urteil der Arenen ist die Margin: t17 s2 hat 48 : 67
+  Doppelsiege bei 85 geteilten Paaren, End-LLR fuer B +0,46 gegen die Schranke 2,94.
+- **Zwei Abbrueche, die das volle Ergebnis nicht traegt:** W4 s2 "A besser" nach 90 Paaren, am Ende Margin +0,48
+  (z +0,49) und LLR -2,05; t5 s2 "B besser" nach 85 Paaren, am Ende LLR -0,36 (Margin +1,17, z +1,08). t6 s1 und
+  s2 brechen fuer A ab (30 und 160 Paare), in der Richtung der Margin (-2,03 und -1,00), End-LLR -0,91 und +0,67.
+  t7 s1 "keiner besser" nach 185 Paaren.
+- **Summe:** 3.250 von 5.200 Partien gespielt (62,5 %). Ohne die zwei nicht getragenen Abbrueche und ohne t6 waeren
+  es die drei grossen Faelle mit zusammen 1.050 gesparten Partien (20 %), genau die, die auch der Brier entscheidet.
+- **Lesart:** der vorhandene Abbruch ist kein Ersatz fuer eine Feinkennzahl. Er spart dort, wo der Brier schon
+  urteilt, und bei Abstaenden von 1 bis 3 Punkten laeuft er entweder durch oder haelt an einer Zwischenfuehrung
+  an. Ein Abbruch auf der Margin statt auf Doppelsiegen ist NICHT nachgespielt; er waere eine neue Regel, die vor
+  dem Nachrechnen festzulegen waere.
 
 ## par.7 Sichtung: viele Kennzahlen ueber alle vorhandenen Staende (registriert 2026-12-05)
 
@@ -1061,3 +1319,34 @@ Wanduhr, 32.973,9 s CPU, 17,64 s je Partie, keine bekannte Nebenlast (nicht als 
   ueberholt (par.7c, Klarstellung); die Stauchung mit gefitteten Faktoren ist als Weg offen, entschieden oder
   gebaut ist dazu nichts. g2-b69 / g2-b70 (ohne Huelle) bleiben reine Messseiten, weil sie nicht in der
   Spiel-Bauform suchen.
+
+## par.9 Abschluss (2026-12-14, Nutzer: *"schliess die Wert-Kennzahl-Prereg ab"*)
+
+**Antwort auf die Frage der Prereg:**
+
+1. **Grosser Brier-Abstand (rund 0,01 bis 0,02 in R2-R5):** der Brier-Wert gibt die Richtung des Spiels richtig an
+   (W1 -16,71 Punkte je Partie, par.8.3; W3 entschieden, Seeds einig, par.8.5). Die Umrechnung ist nicht konstant (12 bis 13
+   Margin-Punkte je 0,01 Brier bei W1, 16 und 21 bei W3); als Planungsgroesse taugt nur "gut 10 bis 20 Punkte je
+   0,01 Brier bei Abstaenden ab rund 0,006" (par.8.5). Der vorhandene Abbruch der Arena entscheidet W1 schon nach 40 von 400 Partien je Seed (par.6d).
+2. **Kleiner Abstand (0,001 bis 0,002, die Groesse der Arm-Unterschiede):** keine gepruefte Offline-Kennzahl sagt die
+   Margin eines Paars voraus. Geprueft: Brier und zehn verwandte Ausgangs-Kennzahlen (Sichtung par.7), K8a
+   Zugabweichung (empfindlich, ohne Richtung, trennt die W4-Seeds nicht, par.6 und par.8.4), K8b Ausgang an den
+   Abweichungen (kein billiger Vorabtest, etwa so teuer wie die Arena, par.6b), K8c Regret gegen Tessa
+   (durchgefallen, par.6c), K9 Entscheidungs-Schieflage (durchgefallen, Richtung an W1/W3 verkehrt, par.6b).
+   Ueber Arm-Unterschiede dieser Groesse entscheidet die gepaarte Arena; der vorhandene Abbruch spart dort nichts
+   (par.6d).
+3. **K8a** bleibt Zusatzgroesse ohne Torfunktion: an W4 zeigt sie in beiden Seeds denselben Ausschlag, die Arena
+   einmal -5,40 und einmal +0,47 (par.8.4).
+4. **Ueberkonfidenz des Blattwerts** kostet im Spiel rund ein Fuenftel des W1-Verlusts (w7 +3,42, w8 +2,43,
+   par.8.6, par.8.7); Kalibrierung und Stauchung leben seit 2026-12-08 in `PREREG_entity_leaf_value_calibration.md`.
+
+**Was mit dem Abschluss entfaellt oder weiterwandert:**
+
+- **W2** wird nicht mehr gespielt (nach par.7 nur noch eine zweite Bestaetigung der Richtung).
+- **Kriterium "robust" (par.7d):** die Zahlen fuer "nahe 1" und "kein Einbruch" sind nicht festgelegt; das
+  Kriterium bleibt Lese-Linie, kein Tor. Wer es als Tor will, legt die Schwellen in der Prereg fest, die es benutzt.
+- **Stauchung mit gefitteten Faktoren (par.8.7, w9 abgebrochen par.7e):** offen als Weg, Ort ist
+  `PREREG_entity_leaf_value_calibration.md`.
+- **Streuung zwischen Seeds:** `PREREG_arena_seed_variance.md` (par.5 Seed-Duell g2-b87s1 gegen s2, registriert).
+- **Werkzeuge bleiben im Baum:** `value_tower_move_divergence.py` (K8a), `value_tower_move_outcome.py` mit Einstieg
+  `net_playouts_from_state_json` (K8b), `value_decision_skew.py` (K9).

@@ -139,6 +139,11 @@ fn main() {
         single_pass_other_val: mosaic_rust::net_mcts::SINGLE_PASS_OTHER_VAL_DEFAULT,
         two_pass_symmetric: false,
         two_pass_max_depth: None,
+        world_check: mosaic_rust::net_mcts::WORLD_CHECK_OFF,
+        world_check_delta_q: None,
+        world_check_worlds: mosaic_rust::net_mcts::WORLD_CHECK_WORLDS_DEFAULT,
+        world_check_sims_frac: mosaic_rust::net_mcts::WORLD_CHECK_SIMS_FRAC_DEFAULT,
+        world_check_node_kinds: None,
         r5_net_solver: mosaic_rust::round5::NET_SOLVER_DEFAULT,
         // Loeser-Bauform und -Budget (PREREG_r5_net_vs_solver.md par.5a): Bestand.
         // Das Budget ueber den Env-Getter, weil der Loeser es bis 2026-09-26 dort

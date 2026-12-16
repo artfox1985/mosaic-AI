@@ -169,6 +169,12 @@ UNMAPPED_ON_PURPOSE = {
     # PREREG_entity_g3_experiment_plan.md par.12b Stufe 2 (2026-12-13): Arme S und Z-d, je Seite.
     "two_pass_symmetric": "Seiten-Feld ohne Env-Knopf (g3 par.12b, Arm S); wirkt nur ueber den Rust-Spec-Leser",
     "two_pass_max_depth": "Seiten-Feld ohne Env-Knopf (g3 par.12b, Arm Z-d); wirkt nur ueber den Rust-Spec-Leser",
+    # PREREG_entity_search_knobs.md par.4b (2026-12-13): Ast W, mehrere Welten nur bei knappen Zuegen, je Seite.
+    "world_check": "Seiten-Feld ohne Env-Knopf (Ast W, par.4b); wirkt nur ueber den Rust-Spec-Leser",
+    "world_check_delta_q": "Seiten-Feld ohne Env-Knopf (Ast W, Schwelle, Pflicht bei world_check 1); wirkt nur ueber den Rust-Spec-Leser",
+    "world_check_worlds": "Seiten-Feld ohne Env-Knopf (Ast W, Zahl der Zusatzwelten); wirkt nur ueber den Rust-Spec-Leser",
+    "world_check_sims_frac": "Seiten-Feld ohne Env-Knopf (Ast W, Sims je Zusatzwelt); wirkt nur ueber den Rust-Spec-Leser",
+    "world_check_node_kinds": "Seiten-Feld ohne Env-Knopf (Ast W, Knotenarten mit Pruefung); wirkt nur ueber den Rust-Spec-Leser",
 }
 
 

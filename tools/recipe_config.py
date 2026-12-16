@@ -406,8 +406,8 @@ def _check_for_action(key: str, action: argparse.Action, value):
 
 
 def _check_value(key: str, actions: list, value):
-    """Mehrere Aktionen koennen denselben dest haben (paired_gating:
-    `--promote-winner`/`--no-promote-winner`). Der Wert ist gueltig, wenn
+    """Mehrere Aktionen koennen denselben dest haben (Muster `--flag`/`--no-flag`;
+    paired_gating hatte bis 2026-12-14 `--promote-winner`/`--no-promote-winner`). Der Wert ist gueltig, wenn
     EINE von ihnen ihn annimmt."""
     first_error = None
     for action in actions:
@@ -488,7 +488,7 @@ def _explicit_overrides(parser, argv, values: dict, namespace) -> dict:
       nicht am Wert.
     * argv selbst nach Flag-Namen zu durchsuchen muesste nachbauen, was
       argparse ohnehin kann: Abkuerzungen, `--flag=wert`, mehrere Flags auf
-      einem dest (`--promote-winner`/`--no-promote-winner`). Die Marke laesst
+      einem dest (Muster `--flag`/`--no-flag`). Die Marke laesst
       argparse selbst entscheiden.
     Ein zweiter Parse kostet nichts Messbares.
 

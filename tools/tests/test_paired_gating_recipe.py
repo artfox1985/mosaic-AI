@@ -44,7 +44,7 @@ GATING_RECIPE = {
     "common": {"model_a": "a.onnx", "model_b": "b.onnx", "name_a": "A", "name_b": "B",
                "sims_a": 400, "sims_b": 400, "c_puct": 1.5, "block_size": 5, "max_pairs": 5,
                "sprt_alpha": 1e-12, "sprt_beta": 1e-12, "threads": 1, "log_games": False,
-               "promote_winner": False},
+               "fixed_length": False},
     "classes": {"s1": {"seed": 20261680}, "s2": {"seed": 20261681}},
     "expect_engine_config": {"tie_mirror_p": 0.5},
 }
@@ -78,7 +78,7 @@ class RecipeSetsValues(unittest.TestCase):
         self.assertEqual(overrides, {})
         self.assertEqual((ns.model_a, ns.model_b, ns.seed), ("a.onnx", "b.onnx", 20261681))
         self.assertEqual((ns.sprt_alpha, ns.max_pairs, ns.threads), (1e-12, 5, 1))
-        self.assertIs(ns.promote_winner, False)
+        self.assertIs(ns.fixed_length, False)
 
     def test_unknown_key_aborts(self):
         bad = json.loads(json.dumps(GATING_RECIPE))

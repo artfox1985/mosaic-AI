@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). -->
+<!-- STATUS: OFFEN | Frage: Streuen zwei Trainings-Seeds desselben Arms in der Arena mehr, als das Blockrauschen erklaert, und halten die gepoolten Verdikte der Entity-Arenen einen Standardfehler mit Seed-Anteil aus? | Beleg: 26 Arenen mit beiden Seeds: Ueberstreuung fast ganz aus EINER Arena (w4); ohne sie tau^2 0,07, in der Bauform gegen g2-b28 0,34 (par.2). Mit 0,34 halten g2-b87 ueber drei Seeds (z 2,74) und t6, t9 knapp; t5, t13, t17 allein fallen unter z 2 (par.3). Regel-Aenderung: Nutzer-Entscheid (par.4). Direktes Duell g2-b87s1 gegen s2: Margin +0,01 [-1,71; +1,73], kein messbarer Unterschied, aber Seed-Abstaende in der Groesse der Armwirkungen nicht ausgeschlossen (par.5); s1 gegen s3 ebenso: +0,75 [-1,18; +2,68] (par.5b); indirekte Lesungen ueberzeichneten beide Seed-Abstaende. -->
 <!-- OFFEN: Regel-Aenderung (Seed-Anteil in der Arena-Regel): Nutzer-Entscheid (par.4) -->
 # Streuung zwischen Trainings-Seeds in den Entity-Arenen
 
@@ -86,3 +86,135 @@ Lesungen; die Urteile zu t5 und t13 haengen davon ab, welchen Seed-Anteil man an
   kleinerem tau^2 schrumpft der Vorteil vieler Seeds entsprechend (nicht nachgerechnet).
 - Die Sonde zaehlt Seed 3 nicht und schaetzt tau^2 ueber sehr verschiedene Arenen; eine Schaetzung nur ueber die
   Bauform, mit Seite A je Seed als Block, waere die naechste Verfeinerung (nicht gebaut).
+
+## par.5 Zwei Seeds desselben Rezepts direkt gegeneinander (registriert 2026-12-14, VOR dem Lauf)
+
+Nutzer 2026-12-14: *"miss zwei seeds desselben rezepts direkt gegeneinander"*. par.2 misst, wie stark ein
+ARMUNTERSCHIED zwischen Seeds schwankt (tau^2); wie weit zwei Netze AUS DEMSELBEN REZEPT in der Spielstaerke
+auseinanderliegen, ist nirgends direkt gemessen. Diese Zahl entscheidet, ob die Auswahl des besten Seeds ein Hebel
+ist und wie viele Seeds eine Zelle braucht.
+
+- **Vorgaenger (Nutzer-Hinweis 2026-12-14, nachgelesen): Seeds wurden bisher nur UEBER EINE GEMEINSAME REFERENZ
+  verglichen, nie direkt.**
+  - g1: der Erzeuger von g2 wurde zwischen zwei Seeds nach "Margin B-A je Seed" gegen g1-b54 gewaehlt: g1-b58
+    +2,18 [-1,60; +5,95] (45 Paare), g1-b57 -0,37 [-4,43; +3,70] (60 Paare), SPRT-Abbruch, die Intervalle
+    ueberlappen (`PREREG_entity_search_generations.md`, ERGEBNIS 2026-12-02).
+  - g2: g2-b87s1 bis s3 je gegen den eigenen g2-b28sN +0,13 / +2,55 / +2,17; die Wahl des g3-Erzeugers hat das
+    ausdruecklich NICHT als Seed-Vergleich gelesen und beide Seeds je zur Haelfte genommen
+    (`PREREG_entity_g3_window.md` par.11 E, Entscheid 2026-12-10).
+  - Die indirekte Lesung traegt zwei Arena-Fehler und eine Referenz, die je Seed eine andere ist (g2-b28sN);
+    das direkte Duell hat einen Fehler und keine Referenz.
+- **Paar:** A = g2-b87s1, B = g2-b87s2 (zuletzt bestaetigte Blockform, `PREREG_entity_round_result_heads.md` par.12;
+  drei Seeds vorhanden). Modelle `models/alphazero_g2-b87sN_leafeu.onnx`, Specs `models/g2-b87sN.spec.json` (beide
+  inhaltlich gleich, geprueft per diff).
+- **Bauform = Arena t17** (Kette `entity_g2_towers_a1_arena.ps1`, Git-Historie; Artefakt-Felder von t17 gelesen):
+  `tools/paired_gating.py`, 200 Paare = 400 Partien feste Laenge (`--fixed-length`), @400, c_puct 1,5,
+  `--block-size 5`, `--h1 0.65`, `--seed 20263101`, `--threads 14`, `--board-calls sequential`, `--log-games`,
+  `--no-promote-winner`, `MOSAIC_ENTITY_NATIVE=1`. Artefakt
+  `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s2_s20263101_fixed200.json`.
+- **Kennzahl:** Margin B minus A in Punkten je Partie, Mittel ueber 40 Blockmittel, SE, z; dazu je Runde
+  (`arena_round_breakdown.py`) und die sechs Standard-Kennzahlen.
+- **Lesung (vor dem Lauf festgelegt):**
+  - |z| < 2: kein messbarer Staerkeunterschied zwischen den Seeds bei dieser Aufloesung; berichtet wird das
+    95-%-Intervall von d.
+  - |z| >= 2: die Seeds sind verschieden stark. |d| wird gegen die registrierten Armwirkungen gelegt (t6 -1,52,
+    t9 -1,69, g2-b87 +1,62, par.3).
+  - Ein einzelnes Seed-Paar ist EINE Ziehung: die Streuung der Seed-Staerke laesst sich daraus nur als
+    Groessenordnung lesen (sigma_seed ungefaehr |d| / Wurzel 2, HERLEITUNG). Ein zweites oder drittes Duell (s1-s3,
+    s2-s3) ist Nutzer-Entscheid nach diesem Lauf.
+- **Kosten (HERLEITUNG):** t17 Seed 1 lief 2.287 s fuer 400 Partien (5,7 s je Partie, `laufzeit` im Artefakt).
+
+### par.5 ERGEBNIS (2026-12-14)
+
+Artefakt `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s2_s20263101_fixed200.json`, dazu `seed_duel_g2-b87_rounds.json`,
+`_columns.json`, `_plate_points.json`. n 200 Paare = 400 Partien in 40 Bloecken zu 5 Paaren, Grundmenge Partien, Einheit
+Punkte je Partie, Margin B (s2) minus A (s1). Laufzeit 3.089 s Wanduhr, 14.262 s CPU, 14 Threads, 7,72 s je Partie
+(Maschine sonst frei, eine Parallelsitzung las nur Artefakte).
+
+| Groesse | A = g2-b87s1 | B = g2-b87s2 | B minus A |
+| --- | --- | --- | --- |
+| Siege | 200 | 200 | 0 (Doppelsiege 48 : 48, geteilt 104) |
+| eigene Punkte | 57,81 | 57,82 | **Margin +0,01, SE 0,88, z +0,01, 95 % [-1,71; +1,73]** (40 Blockmittel) |
+| Strafleiste (Punkte) | 9,27 | 8,71 | -0,56 [-1,39; +0,27] |
+| volle Spalten je Partie | 0,905 | 0,973 | +0,07 (je Seite SE rund 0,07) |
+| Spalten >= 4 je Partie | 2,37 | 2,33 | -0,04 |
+| lange Reihen (4-6) je Partie | 3,06 | 3,12 | +0,06 |
+| Endwertung Platten | | | -0,08 (z -0,17) |
+
+- **Lesung nach der Regel (|z| < 2):** kein messbarer Staerkeunterschied zwischen den beiden Seeds. Blockstreuung
+  5,55 Punkte (registriert in par.2: 6,01).
+- **Was das Intervall NICHT ausschliesst:** Seed-Abstaende bis rund 1,7 Punkte je Partie, also in der Groesse der
+  registrierten Armwirkungen (t6 -1,52, t9 -1,69, g2-b87 +1,62). Die Groessenordnung sigma_seed aus EINER Ziehung
+  (HERLEITUNG, |d| / Wurzel 2) ist hier rund 0 und traegt nichts ueber die Obergrenze hinaus.
+- **Gegen die indirekte Lesung:** ueber die eigenen Referenzen lagen die Seeds +0,13 (s1) und +2,55 (s2) gegen ihr
+  g2-b28sN, also scheinbar 2,4 Punkte auseinander; direkt sind es +0,01. Die Differenz liegt innerhalb der Fehler der
+  beiden indirekten Arenen (je SE rund 0,9) und der unterschiedlichen Referenzen. Die Seed-Wahl des g3-Erzeugers
+  (beide je zur Haelfte, `PREREG_entity_g3_window.md` par.11 E) ist damit gestuetzt.
+- **Je Runde (40 Bloecke, B minus A):** kumulierte Margin nach keiner Runde signifikant (z -0,84 / +1,26 / -0,64 /
+  -1,08 / +0,11). R2: B nimmt seltener den Startspielerstein (-0,20, z -4,53) und zahlt weniger Rundenstrafe
+  (-0,75, z -4,40), legt dafuer weniger Steine im Tiling (-0,19, z -2,66). R1: B zieht seltener in Reihe 4-6
+  (-0,22, z -3,68). Ueber die ganze Partie: B weniger Zuege in Reihe 4-6 (-0,31, z -2,74) und direkt auf die
+  Strafleiste (-0,18, z -2,17). Stil-Unterschiede bei gleicher Staerke; 36 Zellen, ohne Mehrfachkorrektur gelesen.
+- **Punkte je Wertungsplatte (gepaart, A minus B):** einzig "Mehrfarbige Felder" +1,71 [+0,52; +2,89] (61 Paare);
+  die uebrigen sieben Kriterien schliessen 0 ein. Bei acht Kriterien ist ein Treffer mit 95-%-Intervall im Rahmen
+  des Zufalls (HERLEITUNG).
+- **Folge:** ob ein zweites Duell (s1-s3 oder s2-s3) laufen soll, entscheidet der Nutzer (Lesung oben).
+
+## par.5b Zweites Duell: g2-b87s1 gegen g2-b87s3 (registriert 2026-12-14, VOR dem Lauf)
+
+Nutzer 2026-12-14: *"Ja, s1 gegen s3"*. Bauform, Kennzahl und Lesung wie par.5; Abweichungen:
+
+- **Paar:** A = g2-b87s1, B = g2-b87s3 (`models/alphazero_g2-b87s3_leafeu.onnx`, SHA-256-Anfang `527dee951f96deb6`,
+  gleich dem Stand von t18 laut `tools/chains/entity_g2_b87_seed3_report.md`).
+- **Spec B:** `models/g2-b87s3.spec.json` liegt nicht mehr im Baum (nie getrackt). Laut Seed-3-Bericht war sie
+  bytegleich mit `g2-b28s3.spec.json` (Hash `9795128a7ec0c35f`); `models/g2-b87s1.spec.json` hat am 2026-12-14
+  denselben Hash. Beide Seiten spielen darum mit `models/g2-b87s1.spec.json`; die Spec von B ist inhaltlich die
+  von t18.
+- **Arena-Seed:** wieder 20263101. A spielt damit dieselben Startbedingungen wie in par.5; die beiden Duelle teilen
+  sich die Seite A und sind darum nicht unabhaengig (HERLEITUNG: der Rest der Stochastik kommt aus der Suche).
+- **Zusatzlesung:** zusammen mit par.5 sind zwei Seed-Abstaende direkt gemessen (s2 minus s1, s3 minus s1); ihre
+  Differenz (s3 minus s2) ist abgeleitet, nicht gespielt.
+- Artefakt `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s3_s20263101_fixed200.json`.
+
+### par.5b ERGEBNIS (2026-12-15)
+
+Artefakt `evaluations/artifacts/seed_duel_g2-b87s1_vs_g2-b87s3_s20263101_fixed200.json`, dazu
+`seed_duel_g2-b87s1_vs_s3_rounds.json`, `_columns.json`, `_plate_points.json`. n 200 Paare = 400 Partien in 40 Bloecken
+zu 5 Paaren, Grundmenge Partien, Einheit Punkte je Partie, Margin B (s3) minus A (s1). Laufzeit GEBREMST: 4.366 s
+Wanduhr in zwei Segmenten (Bloecke 1-21 2.189 s neben einem GPU-Training; nach Unterbrechung per `--resume` Bloecke
+22-40 2.177 s neben dem Training g3-b14 und einer SR5-Sonde), 19.365 s CPU, 14 Threads, 10,91 s je Partie. Der
+Wiederanlauf hat das LLR aus den 105 uebernommenen Paaren neu gerechnet und gleich dem gespeicherten gefunden.
+
+| Groesse | A = g2-b87s1 | B = g2-b87s3 | B minus A |
+| --- | --- | --- | --- |
+| Siege | 199 | 201 | +2 (Doppelsiege 42 : 43, geteilt 115) |
+| eigene Punkte | 56,90 | 57,65 | **Margin +0,75, SE 0,98, z +0,76, 95 % [-1,18; +2,68]** (40 Blockmittel) |
+| Strafleiste (Punkte) | 10,12 | 8,59 | -1,54 [-2,26; -0,82] |
+| volle Spalten je Partie | 0,943 | 0,970 | +0,03 (je Seite SE rund 0,07) |
+| Spalten >= 4 je Partie | 2,40 | 2,31 | -0,09 |
+| lange Reihen (4-6) je Partie | 3,10 | 3,09 | -0,01 |
+| Endwertung Platten | | | -0,40 (z -1,13) |
+
+- **Lesung nach der Regel (|z| < 2):** kein messbarer Staerkeunterschied zwischen s1 und s3. Blockstreuung 6,22
+  Punkte (par.5: 5,55; par.2: 6,01).
+- **Was das Intervall NICHT ausschliesst:** Seed-Abstaende bis rund 2,7 Punkte je Partie zugunsten von s3 oder 1,2
+  zugunsten von s1.
+- **Indirekt gegen direkt:** gegen das eigene g2-b28sN lagen s1 +0,13 und s3 +2,17 (par.5), scheinbar 2,0 Punkte
+  auseinander; direkt sind es +0,75. Wie in par.5 bleibt der indirekte Abstand innerhalb der Fehler zweier Arenen.
+- **Abgeleitet s3 minus s2 (HERLEITUNG, nicht gespielt):** +0,75 - 0,01 = +0,74. Die beiden Duelle teilen Seite A
+  und Arena-Seed; ein Standardfehler dafuer wird nicht angegeben.
+- **Je Runde (40 Bloecke, B minus A):** kumulierte Margin nach R1 +0,31 (z +2,40), danach keine Runde signifikant
+  (z +1,77 / +1,24 / +1,94 / +1,33). Ueber die ganze Partie zahlt B weniger Rundenstrafe (-2,68, z -7,13), nimmt
+  seltener den Startspielerstein (-0,57, z -5,34), zahlt weniger auf der Strafleiste (-1,54 Punkte, z -4,25; `floor_per_round` zaehlt Punkte ohne Startspielerstein, round_end.rs:447-452) und
+  zahlt weniger fuer gezogene Kuppelplatten (-0,70, z -4,77); dafuer legt es weniger Steine im Tiling (-0,40, z -4,02)
+  und holt weniger Tiling-Punkte (-2,12, z -2,73). Dieselbe Stilrichtung wie s2 in par.5 (seltener Startspielerstein,
+  weniger Strafe, weniger gelegt), hier deutlicher; die Bilanz bleibt nahe null. 36 Zellen, ohne Mehrfachkorrektur.
+- **Punkte je Wertungsplatte (gepaart, A minus B):** "Mehrfarbige Felder" +1,38 [+0,31; +2,45] (61 Paare) und
+  "Diagonale Reihen" +0,48 [+0,08; +0,87] (84 Paare); die uebrigen sechs schliessen 0 ein. "Mehrfarbige Felder" lag
+  in par.5 mit +1,71 in derselben Richtung. Weil beide Duelle Seite A und Arena-Seed teilen, ist das KEINE
+  unabhaengige Wiederholung (HERLEITUNG): es kann eine Eigenheit von s1 sein oder an den gemeinsamen Startbedingungen
+  haengen.
+- **Gesamtlesung par.5 und par.5b:** zwei direkte Seed-Abstaende desselben Rezepts, +0,01 und +0,75, beide ohne
+  messbaren Unterschied. Die indirekten Lesungen (2,4 und 2,0 Punkte) haben die Seed-Abstaende in beiden Faellen
+  ueberzeichnet. Abstaende in der Groesse der Armwirkungen (rund 1,5 bis 1,7) sind mit n 200 Paaren je Duell weiter
+  nicht ausgeschlossen.
