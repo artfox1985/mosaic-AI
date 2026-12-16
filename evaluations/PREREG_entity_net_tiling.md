@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, PPO als Folgekandidat (par.4i-h-4). -->
-<!-- OFFEN: g3-b20 (Schueler ohne Loeser-Eingaben) nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 mit Lehrer g3-b18 (par.4i-h-4); Pruefung der PPO-Passung zur Suche laeuft (par.4i-h-4); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, PPO passt in dieser Form nicht zur Suche (par.4i-h-4). -->
+<!-- OFFEN: g3-b20 (Schueler ohne Loeser-Eingaben) nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 mit Lehrer g3-b18 (par.4i-h-4); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1057,3 +1057,23 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    als S0), Kritiker ordnet Folgestellungen nicht (2.6), WDL-Kopf ohne Verlust im PPO-Modus (3.1), Code mit der
    PPO-Linie entfernt (Commit `d55382ee`). Ob PPO mit S0/ST und der Gumbel-Suche zusammenpasst, prueft ein Lese-Auftrag;
    Befund folgt hier.
+
+**Befund der Pruefung (Lese-Auftrag 2026-12-16, tragende Stellen selbst nachgelesen): PPO passt in der alten Form NICHT
+zur Suche dieser Linie.** S0 und ST lesen nur den Wertkopf, nie eine Tiling-Policy: S0 nimmt `value[0]` je Abschluss
+(`engine/src/self_play.rs` `value_select_win_prob`, Zeilen 2897-2906), ST das Maximum ueber alle Abschluesse durch die
+Blattkette `node_from_net_outputs` (`engine/src/net_mcts.rs` Kommentar 4536-4562). PPO trainierte aber Policy und einen
+Punkte-Kritiker, der Wertkopf bekam keinen Verlust (`docs/ppo_entity_key_findings.md` 3.1). Ein PPO-geschaerftes
+Tiling erreicht S0 und ST also nicht; es waere ein eigener Tiling-Spieler (S1 mit RL), der als Nachahmung -0,98 gegen
+S0 verlor, dazu brauchte er IDs fuer Chips und Aufhoeren (S3, ungebaut) und die mit Commit `d55382ee` entfernte
+Rollout-Umgebung (`batch_env.rs` 4.028 Zeilen, `tools/ppo/*`), angepasst an heutige Eingaben. Agent-Angaben, nicht
+selbst geprueft: Zeilenzahlen, S1 -0,98 (SE 0,43, t19).
+
+**Was vom PPO-Gedanken uebrig bleibt:** das Lernsignal aus dem ERGEBNIS, das ueber den Lehrer hinausgeht. Das traegt in
+dieser Linie schon der Wertkopf (Rundenbloecke Form d, lambda-Mischung mit `root_q` in `corpus_build.py`), und genau
+den liest S0. Folgekandidat statt PPO, falls DAgger abflacht: ein ergebnisnaeheres Wertziel fuer `value[0]` im
+bestehenden Training (A1 aus `PREREG_entity_search_hybrid.md` par.4, GAE-Ziel als Zusatzverlust), keine neue
+Umgebung. HERLEITUNG, nicht gemessen. Ausserdem nach par.4i-h-1: der Verlust ohne Loeser-Eingaben sitzt im Drafting,
+nicht im Tiling.
+
+**Widerspruch im Dokument:** par.4i-d beschreibt ST mit Netz-Priors ueber die Tiling-Zuege; gebaut ist das Maximum
+ueber alle Abschluesse ohne Tiling-Policy (Kommentar oben). Massgeblich ist der Code.
