@@ -1049,6 +1049,13 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
    nicht schrumpft. Steigt die Uebereinstimmung nach Runde 1 nicht messbar: keine Runde 2, keine Arena, DAgger hier
    negativ registriert. Schwellen werden beim Registrieren der Runde 1 als Zahlen festgelegt. Arena erst am Ende:
    gepaart g3-b20 mit DAgger gegen ohne, dann gegen g3-b18.
+3a. **Runde 1 vergleicht zwei Nachtrainings auf DENSELBEN DAgger-Partien** (Nutzer 2026-12-16: *"ja"* auf die
+   Frage, ob Runde 1 die Varianten A und B auf denselben Partien vergleicht): **A** nur die vorderen Schichten
+   (Eingang und Fusion) trainieren, der Rest eingefroren; **B** volles Nachtraining. Die Partien entstehen einmal, je
+   Variante kommt nur das Nachtraining dazu. Gemessen wie Punkt 2 (Luecke zum Lehrer, Val-Verluste); die bessere
+   Variante traegt Runde 2. Bau offen: `train.py` hat keinen allgemeinen Knopf "nur vordere Schichten", Einfrieren gibt
+   es nur in den Turm-Varianten von g2 (`--towers-freeze-value-tower`, `train.py:324`; Phase-2-Einfrieren
+   `train.py:2285`); ob sich das auf die Bauform von g3-b20 uebertragen laesst, ist ungeprueft.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
