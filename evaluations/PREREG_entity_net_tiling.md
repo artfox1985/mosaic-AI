@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). SR5 Schritt 1 an der Schwelle (+0,20). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). S1-S3 zurueckgestellt. Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke im Self-Play gruen, Faktor 1,52 je Partie; SR5 adaptiv gebaut. -->
-<!-- OFFEN: Nutzer-Wort fuer den g3-Arm der Schleife (Self-Play mit g3-b14 plus S0 und ST, Nachtraining, Arena) vor der g4-Erzeugung (par.4i-g); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Nutzer-Wort fuer Bau und Lauf der Lehrer-Arme D1 (Destillation) und D2 (DAgger) nach par.4i-h, Volumen und Kennungen beim Registrieren des Laufs; Sonde tiling_choice_compare im Bau (par.4i-h); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -935,4 +935,50 @@ nicht; Ankunftsquote im Self-Play nicht erhoben.
 noch NICHT registriert als Lauf:** Self-Play mit g3-b14 plus S0 und ST, Nachtraining von g3-b14 auf einem Fenster mit
 diesen Partien, Arena gegen g3-b14 und g3-b01. Frage: wird der Abstand zum Netz mit Loeser-Eingaben (-6,65) kleiner?
 Partienzahl, Kennungen und Abnahme beim Registrieren; Kosten je Partie aus dem Smoke (3,73 s bei 10 Threads).
+
+## par.4i-h Das Netz lernt von der Kruecke: Lehrer mit, Schueler ohne Loeser-Eingaben (registriert 2026-12-16, VOR Bau und Lauf)
+
+**Nutzer 2026-12-16:** auf "das Self-Play laesst sich nicht ersetzen": *"das ist nicht logisch. das netz soll von der
+krücke lernen um es zu ersetzen"*; dann *"ja nimm es auf. und dann ein nachtraining des schülers mit dem lehrer
+(dagger?)"*. Dazu der Messweg ohne Arena (Nutzer: *"du kannst erm vorhandene spiele zeigen wo das ergebnis bekannt ist
+und schaust wie dort getilt wurde"*).
+
+**Rollen:** Lehrer = g3-b01 (MIT Loeser-Eingaben, Spec mit S0). Schueler = dasselbe Netz OHNE Loeser-Eingaben
+(Ausgangspunkt g3-b14, S4-Eingang, `MOSAIC_NO_SOLVER_INPUTS` 1). Der Lehrer rechnet mit der Kruecke, der Schueler soll
+dasselbe ohne sie treffen.
+
+**Abgrenzung (Herleitung aus vorhandenen Befunden):**
+- g3-b19 (Loeser-Ziel-Kopf, negativ) lernte die rohen 92 Loeser-Werte, also die EINGABE der Kruecke. Hier lernt der
+  Schueler, was der Lehrer DARAUS macht: Zugverteilung und Bewertung.
+- Die Policy-Ziele des g3-Fensters stammen bereits aus einer Suche MIT Kruecke (Erzeuger g2-b90); g3-b14 hat sie
+  gelernt und verliert trotzdem -6,65. Eine reine Policy-Destillation auf denselben Stellungen ist darum weitgehend
+  schon gelaufen. Neu sind (a) Lehrer-Bewertungen statt Partieausgaengen als Wertziel und (b) Stellungen, die der
+  SCHUELER selbst erreicht (DAgger).
+
+**Stufen:**
+- **D1 Destillation auf vorhandenen Stellungen:** der Lehrer bewertet die Stellungen des g3-Fensters neu (Policy und
+  Wert bzw. Suchwert), der Schueler wird darauf nachtrainiert. Werkzeug: vor dem Bau zu klaeren, ob eine vorhandene
+  Neubewertung (Lehrerstufe der Rundenbloecke, `self_play.py --label-model`) Policy UND Wert auf einem ganzen Fenster
+  liefert; sonst eigener Baustein (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm").
+- **D2 DAgger (Nachtraining mit dem Lehrer):** der Schueler spielt Self-Play (S0, ST nach par.4i-g), der Lehrer sucht an
+  jeder Drafting-Entscheidung zusaetzlich auf dem exakten Partiezustand. Vorhanden: `self_play.py --label-model`,
+  `--label-spec`, `--label-sims` (Hilfetext `self_play.py:817-831`, `PREREG_entity_search_generations.md` par.6): der
+  Record traegt Lehrer-Policy, `root_q` und `root_child_q`, Wertziele und Tiling bleiben die der Schueler-Partie.
+  Schueler wird auf Fenster plus DAgger-Partien nachtrainiert. Offen, nicht geprueft: ob die Engine fuer den Lehrer die
+  Loeser-Eingaben rechnet, waehrend der Schueler sie nicht hat (Merkmale je Netz nach Flach-Breite); ob die vorhandene
+  lambda-Mischung des Wertziels mit `root_q` (`engine/py/corpus_build.py:158`) den Lehrer-Suchwert aus DAgger-Records
+  liest; ob das Tiling der Schueler-Partie (S0 mit Schueler-Wertkopf) einen Lehrer-Bezug braucht.
+
+**Messung (ohne Arena bis zum Schluss):**
+1. **Sonde `tools/probes/tiling_choice_compare.py` (im Bau, 2026-12-16):** auf Stellungen vorhandener Partien mit
+   bekanntem Ausgang (g3-Validierungsfenster, Tiling-Beginn Runde 1-4) waehlen zwei Netze per S0 ihren Abschluss;
+   berichtet wird, wie oft und worin sie sich UNTERSCHEIDEN (andere Reihen, andere Zellen, Chips, Tiling-Punkte),
+   deskriptiv dazu die Endmargin nach Gleich/Ungleich. Bezug heute: g3-b01 gegen g3-b14. Nach D1/D2: Lehrer gegen
+   Schueler; legt der Schueler wieder wie der Lehrer, wirkt das Lernen.
+2. **Vorschau-Kalibrierung:** Rundenbloecke sagen das Rundenergebnis auf festen Stellungen voraus
+   (`tools/probes/round_block_probe.py`), Schueler gegen Lehrer.
+3. **Arena** erst fuer den Kandidaten, der den g4-Erzeuger stellen soll.
+
+**Volumen, Kennungen, Abnahmeschwellen:** beim Registrieren des Laufs, nach dem ersten Sondenbefund. Lauf nur auf
+Nutzer-Wort, eingetaktet von der g3-Sitzung.
 
