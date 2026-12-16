@@ -1147,6 +1147,22 @@ starten auf null, das Gesamtnetz bleibt am Start funktionsgleich). Messung in dr
    Daten, Wert- und Policy-Verlust auf dem Val-Satz; bei Gewinn entscheidet die gepaarte Arena.
 Schwellen fuer "klar besser" und "messbarer Gewinn" werden beim Registrieren des Laufs als Zahlen festgelegt.
 
+**Fachliche Nachschaerfung (Nutzer 2026-12-16: *"ja, trag die punkte ein und gib sie dem subagenten"*):**
+1. **Stufe 1 lernt die WIRKUNG, nicht nur die Werte:** Hauptverlust ist der Ausgabeabstand Gesamtnetz gegen g3-b18 mit
+   echten Werten (Policy-KL ueber legale Aktionen plus Wertabstand); MSE auf die 92 Werte nur als Beigabe (vorlaeufige
+   Gewichte 1 und 0,1, nicht gemessen). Grund: manche der 92 Werte sind dem Netz fast egal, bei anderen kippt ein
+   kleiner Fehler den Zug.
+2. **Genauigkeit auch auf Suchblaettern:** die Sonde misst ausser auf Val-Stellungen auch auf Blattzustaenden einer
+   Suche; dort liegen Stellungen, die in Partien nie vorkommen.
+3. **Zuordnungstest in Stufe 2:** Variante mit eingefrorenem g3-b18, nur das Modul lernt ueber den Wertkopf. Ein Gewinn
+   dort gehoert dem Tiling; das beantwortet "wird das Modul besser als der Lehrer" ohne Vermischung mit dem Rumpf.
+4. **Laufzeit vorher messen:** Anteil von Merkmalsbau und Loeseraufruf an einer ganzen Self-Play-Partie mit g3-b18 ueber
+   das Self-Play-Profil (`engine/src/profiling.rs`). Die 96 Prozent aus einer frueheren Sitzung galten nur fuer den
+   Merkmalsbau und sind hier nicht nachgeprueft.
+Offen ohne Bau: wann der Loeser ganz entfaellt (solange der Anker in Stufe 2 die Loeser-Werte als Ziel braucht, rechnet
+der Cache-Bau ihn offline weiter) und die Trennung der Ziele Laufzeit gegen Spielstaerke im Erfolgskriterium (beim
+Registrieren des Laufs).
+
 **Risiken:** Abdriften der 92 Werte, bevor g3-b18 sich anpasst (Gegenmittel Anker und kleine Lernrate); Engpass 92 Werte;
 verrauschtes Ergebnis-Signal (2.6 dort). Beleg, dass ein Ergebnis-Signal den Loeser im Tiling schlagen kann: PPO-Linie
 u949 +2,90 Punkte in Runde 4-5 (2.4 dort), andere Bauform.
