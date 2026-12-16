@@ -1135,6 +1135,18 @@ g3-b18sN, Stufe 1 als `g3-b24sN_t1`, Stufe 2 als `g3-b24sN`.
 - Ueber die Generationen: jede Generation gegen den FESTEN Gegner g3-b18 und Tessa, nicht nur gegen den Vorgaenger
   (Lehre `docs/ppo_entity_key_findings.md` 2.9).
 
+**Reichen 92 Werte? (Nutzer 2026-12-16: *"wie lässt sich messen ob 92 werte ausreichen?"*, dann *"ja, trag das ein"*)**
+Die Schnittstelle wird mit optionalen Zusatzkanaelen gebaut (`extra_channels` k, Standard 0; ihre Gewichte im Basisnetz
+starten auf null, das Gesamtnetz bleibt am Start funktionsgleich). Messung in drei Stufen:
+1. Nach Stufe 2, fast kostenlos: Hauptkomponenten der 92 Ausgaben ueber die Val-Stellungen, Zahl der Richtungen fuer
+   90/95/99 Prozent der Varianz. Wenige Richtungen: Platz frei. Alle 92 ausgeschoepft: Hinweis, kein Beweis.
+2. Nach Stufe 2, Minuten: Information hinter dem Engpass. Zwei lineare Sonden (Ridge) sagen den Rest Wertziel minus
+   Wertvorhersage des Gesamtnetzes voraus, eine aus der letzten verborgenen Schicht des Moduls, eine aus den 92 Ausgaben;
+   R2 auf einer zurueckgehaltenen Haelfte. Ist die breite Schicht klar besser, bleibt Information am Engpass haengen.
+3. Nur wenn 1 oder 2 auf einen Engpass zeigen: Stufe 2 mit 92 gegen 92 plus k (etwa 32) Kanaele, gleiche Seeds und
+   Daten, Wert- und Policy-Verlust auf dem Val-Satz; bei Gewinn entscheidet die gepaarte Arena.
+Schwellen fuer "klar besser" und "messbarer Gewinn" werden beim Registrieren des Laufs als Zahlen festgelegt.
+
 **Risiken:** Abdriften der 92 Werte, bevor g3-b18 sich anpasst (Gegenmittel Anker und kleine Lernrate); Engpass 92 Werte;
 verrauschtes Ergebnis-Signal (2.6 dort). Beleg, dass ein Ergebnis-Signal den Loeser im Tiling schlagen kann: PPO-Linie
 u949 +2,90 Punkte in Runde 4-5 (2.4 dort), andere Bauform.
