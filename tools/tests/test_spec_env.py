@@ -35,7 +35,7 @@ from spec_env import (  # noqa: E402
     env_text,
 )
 
-_NET_MCTS = _ROOT / "engine" / "src" / "net_mcts.rs"
+_NET_MCTS = _ROOT / "engine" / "src" / "net_mcts" / "search_config.rs"  # SearchConfig::from_spec_file
 _KNOB_REGISTRY = _ROOT / "engine" / "src" / "knob_registry.rs"
 
 
