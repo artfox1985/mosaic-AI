@@ -38,6 +38,7 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
                         input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
                         policy_width_from_state, value_head_param_kwargs_from_state)
+from tiling_module import split_combined_state  # noqa: E402
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
 
@@ -115,6 +116,9 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     # K7: Gewichte stillgelegter Koepfe (ownership, endgame) fallen mit Hinweis
     # weg, BEVOR `load_state_checked` sie als "faellt weg" zum Abbruch zaehlt.
     state = drop_retired_head_keys(ckpt["model_state"], f"{version}")
+    # D3 (par.4i-h-5): Gesamtnetz = Basisnetz + Tiling-Modul; das Basisnetz wird wie bisher gebaut, das Modul
+    # danach davorgesetzt (Engine-Eingang `state` ist dann die loeserfreie Breite).
+    state, tiling_state = split_combined_state(state)
     in_size = state["flat_branch.0.weight"].shape[1]
     hs = state["flat_branch.0.weight"].shape[0]
     if in_size != INPUT_SIZE:
@@ -150,6 +154,8 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
         model.eval()
         version = _apply_margin_moments(model, version, margin_moments)
         version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
+        if tiling_state:
+            model, in_size = _wrap_tiling_module(model, tiling_state)
         return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                                 in_size, hs, opset)
     planes_channels = state["conv.0.weight"].shape[1]
@@ -171,6 +177,15 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
     version = _apply_margin_leaf_mode(model, version, margin_leaf_mode)
     return _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers,
                             in_size, hs, opset)
+
+
+def _wrap_tiling_module(model, tiling_state: dict):
+    """D3: setzt das Tiling-Modul vor das geladene Basisnetz; gibt (Gesamtnetz, Engine-Breite) zurueck."""
+    from tiling_module import CombinedTilingNet, TilingModule, module_kwargs_from_state
+    net = CombinedTilingNet(TilingModule(**module_kwargs_from_state(tiling_state)), model, stage=2)
+    net.load_state_dict(tiling_state, strict=False)
+    net.eval()
+    return net, net.free_width
 
 
 def _apply_margin_leaf_mode(model, version: str, margin_leaf_mode: str | None) -> str:

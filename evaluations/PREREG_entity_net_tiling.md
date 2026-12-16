@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (z -8,3), ST gleicht nur +0,46 aus (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g); ST-Smoke gruen, SR5 adaptiv gebaut. DAgger-Arm: Lehrer g3-b18, Schueler g3-b20, Runden mit Stoppregel, Arm D3 Tiling-Modul vor g3-b18 registriert (par.4i-h-5). -->
-<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 Tiling-Modul im Bau, Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: g3-b20 nach g3-b21 eingeplant, Cache im Bau (par.4i-h-3); Nutzer-Wort fuer DAgger-Runde 1 (par.4i-h-4); D3 gebaut (Python), offen: Nutzer-Entscheid Engine-Aenderung fuer nativen Pfad, Binding fuer S0-Endzustaende, Bitgleichheits-Nachweis; Training auf Nutzer-Wort mit GPU-Platz der g3-Sitzung (par.4i-h-5); Wheel mit gestrichenem S0-Notnagel nach g3-b21 bauen, Anker-Drift; Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1169,4 +1169,21 @@ u949 +2,90 Punkte in Runde 4-5 (2.4 dort), andere Bauform.
 
 **Verhaeltnis zu DAgger (D2):** D3 startet funktionsgleich zum Lehrer und braucht dafuer kein DAgger (HERLEITUNG). D2
 bleibt registriert; welcher Arm zuerst laeuft, entscheidet der Nutzer nach dem Bau.
+
+**Bau D3 (2026-12-16, Subagent; tragende Stellen selbst nachgeprueft):** `engine/py/tiling_module.py`
+(`TilingModule`, `CombinedTilingNet`, Stufenverluste, Wirkungsverlust, Zusatzkanaele als Null-Init-Haken auf
+`flat_branch[0]`), Anbindung `train.py` +14 Zeilen (`--tiling-module-stage`, `--tiling-module-spec`), `export_onnx.py`
++15 Zeilen (Gesamtnetz mit Eingang 828), Sonde `tools/probes/tiling_module_fidelity.py` (nicht gelaufen), Tests
+`tools/tests/test_tiling_module.py` 25 gruen (selbst gefahren, 4,5 s). Basisnetz g3-b18 ist `MosaicEntityNet`; nur der
+Flachvektor wird gebaut, die Planes gehen durch. Stufe 1 laeuft auf dem vorhandenen 920er-Cache (die 92 Spalten dienen
+als Orakel), kein neuer Cache.
+Offen:
+- **Nativer Pfad:** `engine/src/entity_infer.rs` bricht beim Laden ab, wenn `flat_branch.0` breiter ist als der Eingang
+  (Zeile 1641-1642, selbst gelesen); Modul-MLP und Zusatzkanal sind dort nicht abgebildet. Ohne Engine-Aenderung laeuft
+  das Gesamtnetz nur auf dem tract-Pfad. Nutzer-Entscheid vor dem ersten Arena-Plan.
+- **S0-Endzustaende:** kein Binding liefert die Endzustaende der Aufzaehlung; ohne es misst die Sonde die Genauigkeit
+  nicht auf den Stellungen, die S0 bewertet. Suchblaetter gehen ueber `self_play.py --leaf-sample-k` (Form ungeprueft).
+- **Bitgleichheit "Default aus"** und ein Lauf mit echtem Modell, Cache, Resume und Rundenbloecken (Stufe 2 braucht
+  vermutlich `--margin-round-blocks leaf` wie die g3-b18-Kette) stehen aus.
+- Ungeklaert: das aus dem Checkpoint gebaute Basisnetz weicht um rund 1e-8 vom Original ab (Test mit atol 1e-6).
 

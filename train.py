@@ -190,6 +190,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte.
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
+from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
     plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
@@ -702,6 +703,7 @@ def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_b
         opp_loss = opp_points_loss_fn(pred_opp_points, targets_opp_points, s_opp_mask, rw2, device)
         loss = compose_loss(loss_setup, p_loss, v_loss, points_loss, opp_loss, v_loss_r, v_w_r,
                             rb_loss)
+        loss = apply_stage_loss(loss, model, planes, states, masks, pol_w, _heads, epoch)  # D3, sonst unveraendert
         loss.backward()
         optimizer.step()
         if after_step is not None:
@@ -1029,6 +1031,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           moon_target_source="label",
           file_list=None,
           policy_certainty_measure=None, policy_certainty_alpha=None,
+          tiling_module_stage=None, tiling_module_spec=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
           margin_target="rest", margin_leaf_mode="p", margin_value_subsample_q=1.0,
@@ -1197,6 +1200,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _certainty_err = certainty_config_error(policy_certainty_measure, policy_certainty_alpha)
     if _certainty_err is not None:
         sys.exit(f"❌ {_certainty_err}")
+    _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
+    if _tiling_err is not None:
+        sys.exit(f"❌ {_tiling_err}")
     # g3 Faktor C: Form-Ziel aus der Suche (Glocke), Pruefung VOR dem Datenaufbau.
     from file_cache_key import _root_margin_moments_key
     _search_err = margin_form_search_error(
@@ -2281,6 +2287,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                          f"zufaellig): {', '.join(_uncovered[:8])}"
                          + (f" (+{len(_uncovered) - 8})" if len(_uncovered) > 8 else ""))
 
+    if tiling_module_stage is not None:  # D3: Tiling-Modul vor das geladene Basisnetz (engine/py/tiling_module.py)
+        model = build_for_stage(model, tiling_module_stage, tiling_module_spec, _load_ckpt_state)
     model.to(device)
     # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
     # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
@@ -3930,6 +3938,11 @@ if __name__ == "__main__":
                              "(Mass/Mittel)^alpha, gekappt [0,25; 4,0], Mittel 1. Ungesetzt = Bestand.")
     parser.add_argument("--policy-certainty-alpha", dest="policy_certainty_alpha", type=float,
                         default=None, help="g4 T4: Exponent, Pflicht mit --policy-certainty-measure.")
+    parser.add_argument("--tiling-module-stage", dest="tiling_module_stage", type=int, default=None,
+                        help="D3 (tiling_module.py, par.4i-h-5): 1 = Modul anlernen (Basisnetz aus --load eingefroren), "
+                             "2 = Gesamtnetz aus Stufe 1 weitertrainieren. Ungesetzt = Bestand.")
+    parser.add_argument("--tiling-module-spec", dest="tiling_module_spec", default=None,
+                        help="D3: hidden=512,layers=3,extra=0,w_effect=1.0,w_mse=0.1,anchor=1.0|0.5|0.25|0.1,frozen_base=0")
     parser.add_argument("--moon-target-source", choices=["label", "played"], default="label",
                         help="Quelle des Moon-Order-Trainingsziels (PREREG_moon_stack_order.md "
                              "par.12.1, Arm v29-b04). 'label' = Bestand: das Record-Feld "
@@ -4296,6 +4309,7 @@ if __name__ == "__main__":
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
           policy_certainty_measure=args.policy_certainty_measure,
           policy_certainty_alpha=args.policy_certainty_alpha,
+          tiling_module_stage=args.tiling_module_stage, tiling_module_spec=args.tiling_module_spec,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
           recipe_info=_recipe_info,
