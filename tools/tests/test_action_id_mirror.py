@@ -172,10 +172,10 @@ class ActionIdMirror(unittest.TestCase):
                          "config.NUM_ACTIONS muss zum Aktionsraum passen (415 + 36 Zell-IDs)")
 
     def test_return_order_cap_matches_rust(self):
-        """Der Deckel der Rueckgabe-Kandidaten steht in `self_play.rs`."""
-        text = (REPO / "engine" / "src" / "self_play.rs").read_text(encoding="utf-8")
+        """Der Deckel der Rueckgabe-Kandidaten steht in `self_play/return_order.rs`."""
+        text = (REPO / "engine" / "src" / "self_play" / "return_order.rs").read_text(encoding="utf-8")
         m = re.search(r"const RETURN_ORDER_MAX_PERMUTED: usize = (\d+);", text)
-        self.assertIsNotNone(m, "RETURN_ORDER_MAX_PERMUTED nicht in self_play.rs gefunden")
+        self.assertIsNotNone(m, "RETURN_ORDER_MAX_PERMUTED nicht in self_play/return_order.rs gefunden")
         self.assertEqual(neural_net.RETURN_ORDER_MAX_PERMUTED, int(m.group(1)))
 
     def test_unknown_type_raises_instead_of_colliding(self):
