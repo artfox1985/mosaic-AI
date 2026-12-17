@@ -65,7 +65,7 @@ def main():
     with torch.no_grad():
         for planes, states, masks, pol_w, _outcome, _r in tmf.batches(ds, rows, a.batch, dev):
             x_free, oracle = comb.split_input(states)
-            pred = comb.tiling_module.forward_with_hidden(comb.module_input(planes, x_free))[0][:, :tm.N_SOLVER]
+            pred = comb.module_forward(planes, x_free)[0][:, :tm.N_SOLVER]
             ref = dict(zip(base.output_names(), base(planes, states)))
             neg = (masks - 1.0) * 1e9
             ref_top = (ref["policy"] + neg).argmax(1)

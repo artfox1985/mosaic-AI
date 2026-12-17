@@ -480,5 +480,169 @@ class MseNorm(unittest.TestCase):
             tm.parse_spec("mse_norm=2")
 
 
+CELL_SPEC = "cells=1,cell_d=8,cell_blocks=1,cell_heads=2"
+
+
+class CellModule(unittest.TestCase):
+    """cells=1: Modul je Feld (`CellTilingModule`), Zuordnung Zelle/Slot gegen die Rust-Reihenfolge."""
+
+    def test_shapes_and_sigmoid_range(self):
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, CELL_SPEC, {})
+        self.assertTrue(net.needs_planes)
+        self.assertFalse(net.uses_trunk)
+        planes, x920 = inputs()
+        x828 = x920[:, list(tm.free_indices(FULL))]
+        net.eval()
+        with torch.no_grad():
+            out, hidden, logits = net.module_forward(planes, x828)
+            heads_a = net(planes, x828)
+            heads_b = net(planes, x920)
+        self.assertEqual(tuple(out.shape), (B, 92))
+        self.assertEqual(tuple(logits.shape), (B, 90))
+        self.assertEqual(tuple(hidden.shape), (B, 8))
+        self.assertTrue(bool(((out[:, 2:] >= 0) & (out[:, 2:] <= 1)).all()))
+        self.assertEqual(len(heads_a), len(base.output_names()))
+        for u, v in zip(heads_a, heads_b):
+            self.assertTrue(torch.allclose(u, v, atol=1e-6))
+
+    def test_cell_positions_follow_slot_and_space_order(self):
+        # Zelle k = Slot * 4 + si (tiling_solver.rs:693); Planes-Position r = sr*2 + si//2, c = sc*2 + si%2
+        # (neural_net.py:917-918). Unabhaengig neu gebaut: ein Marker an (sr, sc, si) muss bei Zelle k landen.
+        mod = tm.CellTilingModule(FREE, neural_net.NUM_PLANES_CHANNELS, d=8, blocks=1, heads=2)
+        self.assertEqual(sorted(tm.CELL_POSITIONS), list(range(36)))
+        for sr in range(3):
+            for sc in range(3):
+                for si in range(4):
+                    k = (sr * 3 + sc) * 4 + si
+                    planes = torch.zeros(1, neural_net.NUM_PLANES_CHANNELS, 6, 6)
+                    planes[0, 0, sr * 2 + si // 2, sc * 2 + si % 2] = 1.0
+                    cells = planes.flatten(2).transpose(1, 2).index_select(1, mod._cell_pos)
+                    self.assertEqual(int(cells[0, :, 0].argmax()), k)
+                    self.assertEqual(float(cells[0, :, 0].sum()), 1.0)
+        # die Projektion steht ab 794: je Spieler 36 Zellen, dann 9 Slots (features.rs:694-702, 633)
+        for p in range(2):
+            for j in range(45):
+                self.assertEqual(tm.SOLVER_INDICES[2 + 45 * p + j], 794 + 45 * p + j)
+
+    def test_output_layout_matches_solver_indices(self):
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, CELL_SPEC, {})
+        mod = net.tiling_module
+        with torch.no_grad():
+            for lin, bias in ((mod.cell_head, (1.0, -1.0)), (mod.slot_head, (2.0, -2.0)), (mod.score_head, (0.3, 0.7))):
+                lin.weight.zero_()
+                lin.bias.copy_(torch.tensor(bias))
+        planes, x920 = inputs()
+        x828 = x920[:, list(tm.free_indices(FULL))]
+        out, _h, _l = net.module_forward(planes, x828)
+        sg = torch.sigmoid
+        self.assertTrue(torch.allclose(out[:, 0], torch.full((B,), 0.3)))
+        self.assertTrue(torch.allclose(out[:, 1], torch.full((B,), 0.7)))
+        want = {(2, 38): sg(torch.tensor(1.0)), (38, 47): sg(torch.tensor(2.0)),
+                (47, 83): sg(torch.tensor(-1.0)), (83, 92): sg(torch.tensor(-2.0))}
+        for (a, b), v in want.items():
+            self.assertTrue(torch.allclose(out[:, a:b], v.expand(B, b - a)), (a, b))
+        # im 920er-Vektor landen sie an den Loeser-Stellen
+        full = net.assemble(x828, out)
+        self.assertTrue(torch.allclose(full[:, 794], out[:, 2]))
+        self.assertTrue(torch.allclose(full[:, 794 + 45], out[:, 47]))
+        self.assertTrue(torch.allclose(full[:, 89], out[:, 0]))
+
+    def test_cell_token_reads_its_own_position(self):
+        # Marker auf der Planes-Position von Zelle k veraendert die Ausgabe von Zelle k staerker als die einer
+        # weit entfernten Zelle: mit einem Block ohne Aufmerksamkeitsmischung (nur Einbettung + Kopf) eindeutig.
+        mod = tm.CellTilingModule(FREE, neural_net.NUM_PLANES_CHANNELS, d=8, blocks=1, heads=2)
+        mod.blocks[0] = torch.nn.Identity()
+        with torch.no_grad():
+            mod.cell_embed.weight.normal_()
+            mod.cell_head.weight.normal_()
+        x_free = torch.zeros(1, FREE)
+        base_out = mod(torch.zeros(1, neural_net.NUM_PLANES_CHANNELS, 6, 6), x_free)
+        for k in (0, 1, 5, 17, 35):
+            planes = torch.zeros(1, neural_net.NUM_PLANES_CHANNELS, 6, 6)
+            planes[0, 3, tm.CELL_POSITIONS[k] // 6, tm.CELL_POSITIONS[k] % 6] = 1.0
+            diff = (mod(planes, x_free) - base_out)[0]
+            changed = [j for j in range(2, 92) if abs(float(diff[j])) > 1e-9]
+            # Ego-Zelle k (2 + k) und Gegner-Zelle k (47 + k) aendern sich; Slot-Ausgaben nur im Slot k // 4
+            cells_changed = [j for j in changed if (2 <= j < 38) or (47 <= j < 83)]
+            self.assertEqual(sorted(cells_changed), [2 + k, 47 + k], k)
+
+    def test_stage1_loss_runs_and_gradient_only_in_module(self):
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, CELL_SPEC, {})
+        net.train()
+        planes, x920 = inputs()
+        x920 = x920.clone()
+        x920[:, list(tm.SOLVER_INDICES[2:])] = (torch.rand(B, 90) > 0.5).float()  # 0/1-Orakel
+        masks = torch.ones(B, NA)
+        out = net(planes, x920)
+        heads = dict(zip(net.base.output_names(), out))
+        loss = net.stage_loss(torch.zeros(()), planes, x920, masks, torch.ones(B), heads, 0)
+        self.assertTrue(bool(torch.isfinite(loss)))
+        loss.backward()
+        self.assertTrue(all(p.grad is None for p in net.base.parameters()))
+        grads = [p.grad for p in net.tiling_module.parameters()]
+        self.assertTrue(all(g is not None for g in grads))
+        self.assertTrue(any(float(g.abs().sum()) > 0 for g in grads))
+        # BCE gegen das Orakel: ein perfektes Ergebnis hat Verlust nahe 0
+        net.last["logits"] = (x920[:, list(tm.SOLVER_INDICES[2:])] * 2 - 1) * 30.0
+        net.last["pred"] = x920[:, list(tm.SOLVER_INDICES)]
+        self.assertLess(float(net.anchor_mse()), 1e-6)
+
+    def test_checkpoint_roundtrip_and_stage2(self):
+        base = tiny_base()
+        net = tm.build_for_stage(base, 1, CELL_SPEC, {})
+        net.eval()
+        sd = net.state_dict()
+        self.assertIn("tiling_module.cell_embed.weight", sd)
+        self.assertEqual(sd["tiling_module.cell_cfg"].tolist(), [8, 1, 2])
+        self.assertTrue(tm.is_cell_state(sd))
+        got, got_base = tm.combined_from_checkpoint({"model_state": sd, "hidden_size": 16, "input_size": FULL})
+        self.assertTrue(got.needs_planes)
+        self.assertEqual(got.tiling_module.cell_cfg.tolist(), [8, 1, 2])
+        planes, x920 = inputs()
+        x828 = x920[:, list(tm.free_indices(FULL))]
+        with torch.no_grad():
+            for a, b in zip(net(planes, x828), got(planes, x828)):
+                self.assertTrue(torch.allclose(a, b, atol=1e-6))
+        net2 = tm.build_for_stage(tiny_base(seed=7), 2, "frozen_base=1", dict(sd))
+        self.assertTrue(net2.needs_planes)
+        net2.load_state_dict(sd)
+        for k, v in sd.items():
+            self.assertTrue(torch.equal(v, net2.state_dict()[k]), k)
+
+    def test_export_refuses_cell_form(self):
+        import export_onnx
+        net = tm.build_for_stage(tiny_base(), 1, CELL_SPEC, {})
+        _b, tstate = tm.split_combined_state(net.state_dict())
+        with self.assertRaises(ValueError):
+            export_onnx._wrap_tiling_module(tiny_base(), tstate)
+
+    def test_cells0_is_bitwise_the_mlp_path(self):
+        base = tiny_base()
+        planes, x920 = inputs()
+        x828 = x920[:, list(tm.free_indices(FULL))]
+        for spec in (None, "cells=0"):
+            torch.manual_seed(3)
+            net = tm.build_for_stage(base, 1, spec or "hidden=8,layers=2", {}) if spec is None else \
+                tm.build_for_stage(base, 1, "hidden=8,layers=2,cells=0", {})
+            self.assertFalse(net.needs_planes)
+            net.eval()
+            with torch.no_grad():
+                got = net(planes, x828)
+                y = net.tiling_module(x828)                   # das alte Rechenverfahren des MLP-Pfads
+                want = base(planes, net.assemble(x828, y))
+            for a, b in zip(got, want):
+                self.assertTrue(torch.equal(a, b))
+
+    def test_spec_validation(self):
+        self.assertEqual(tm.parse_spec("cells=1")["cell_d"], 64)
+        for bad in ("cells=2", "cells=1,cell_d=10,cell_heads=4", "cells=1,trunk=1", "cells=1,extra=2",
+                    "cells=1,mse_norm=1", "cells=1,cell_blocks=0"):
+            with self.assertRaises(ValueError, msg=bad):
+                tm.parse_spec(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

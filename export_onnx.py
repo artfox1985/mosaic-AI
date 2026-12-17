@@ -182,8 +182,11 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
 
 def _wrap_tiling_module(model, tiling_state: dict):
     """D3: setzt das Tiling-Modul vor das geladene Basisnetz; gibt (Gesamtnetz, Engine-Breite) zurueck."""
-    from tiling_module import CombinedTilingNet, TilingModule, module_kwargs_from_state
-    net = CombinedTilingNet(TilingModule(**module_kwargs_from_state(tiling_state)), model, stage=2)
+    from tiling_module import CombinedTilingNet, is_cell_state, module_from_state
+    if is_cell_state(tiling_state):
+        # Zellform: ein reiner Python-Versuch, der native Pfad (entity_infer.rs) kennt sie nicht
+        raise ValueError("Tiling-Modul je Feld (cells=1) ist nicht exportierbar: nur Python-Sonden")
+    net = CombinedTilingNet(module_from_state(tiling_state), model, stage=2)
     net.load_state_dict(tiling_state, strict=False)
     net.eval()
     if net.uses_trunk:

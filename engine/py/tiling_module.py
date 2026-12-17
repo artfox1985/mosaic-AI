@@ -50,6 +50,30 @@ CHECKPOINT. `state_dict()` = Zustand des Basisnetzes UNVERAENDERT (Schluessel wi
 andere Werkzeuge lesen es als Basisnetz) plus `tiling_module.*` und `tiling_extra.*`. Die Gestalt des
 Moduls steht in diesen Gewichten (`module_kwargs_from_state`).
 
+MODUL JE FELD (`cells=1`, Spec `cells`, `cell_d`, `cell_blocks`, `cell_heads`; zweite Bauform neben dem MLP,
+Nutzer-Anweisung "bau das modul"). Die Loeser-Ausgabe hat die Gestalt eines Brettes: je Spieler 36 Zellen
+"wird neu gefuellt" und 9 Slots "Kuppelplatte wird vollendet" (`features.rs` push_tiling_projection, Zelle k =
+Slot * 4 + Feld im Slot). `CellTilingModule` gibt sie darum JE FELD mit geteilten Gewichten aus:
+  * 36 Feld-Token: Kanalvektor (alle Kanaele der Planes an dieser Brettposition, beide Spielerbretter stehen
+    darin: Kanaele 0-15 Ego, 16-31 Gegner) -> Linear -> d, plus gelernte Positionseinbettung. Die Token stehen
+    in der Reihenfolge der PROJEKTION (Zelle k), nicht zeilenweise: `CELL_POSITIONS` ordnet Zelle k der
+    Planes-Position r * 6 + c zu (Herleitung dort).
+  * 1 globales Token aus dem loeserfreien Flachvektor (828 -> d).
+  * `cell_blocks` Schichten `nn.TransformerEncoderLayer` ueber alle 37 Token (kein BatchNorm).
+  * Ausgabe: Feld-Token -> 2 Logits (Ego, Gegner) "neu gefuellt"; Slot = Mittel der 4 Feld-Token des Slots ->
+    2 Logits "vollendet"; globales Token -> 2 `estimated_score` (Regression, Skala des Vektors = Punkte / 100).
+    Die Projektionswerte gehen als sigmoid(Logit) in den Vektor (die echten Werte sind 0/1), die Logits
+    bleiben fuer den Verlust in `last["logits"]`.
+  Verlust der Zellform: BCE-mit-Logits auf die 90 Projektionswerte (gegen das 0/1-Orakel) plus MSE auf die 2
+  `estimated_score` (statt der MSE auf alle 92); Gewicht `w_mse` wie bisher. Mit `cells=0` (Standard) bleibt
+  alles bitgleich zum MLP-Pfad. `cells=1` schliesst `trunk`, `extra` und `mse_norm` aus; `hidden`/`layers`
+  gelten dann nicht. NUR Python: nicht exportierbar (`export_onnx._wrap_tiling_module` wirft ValueError).
+  STANDARDS SIND ANNAHMEN, NICHT GEMESSEN (Regel 0): cell_d 64, cell_blocks 2, cell_heads 4 (klein gegen das
+  Basisnetz, vier Koepfe teilen d = 64 glatt); dass BCE und MSE gleich gewichtet im selben Verlust stehen,
+  ist ebenfalls eine Setzung (BCE in nats je Spalte, MSE in (Punkte/100)^2).
+  Checkpoint: erkannt an `tiling_module.cell_embed.weight`; die Gestalt (d, Bloecke, Koepfe) steht im
+  persistenten Buffer `tiling_module.cell_cfg`.
+
 Torch ist die einzige Abhaengigkeit (neural_net fuer die Index-Tabelle).
 """
 from __future__ import annotations
@@ -72,7 +96,28 @@ MODULE_PREFIX = "tiling_module."
 EXTRA_PREFIX = "tiling_extra."
 
 SPEC_DEFAULTS = {"hidden": 512, "layers": 3, "extra": 0, "w_effect": 1.0, "w_mse": 0.1,
-                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0, "trunk": 0, "mse_norm": 0}
+                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0, "trunk": 0, "mse_norm": 0,
+                 "cells": 0, "cell_d": 64, "cell_blocks": 2, "cell_heads": 4}
+
+# Geometrie der Projektion (Spiegel: tiling_solver.rs PROJECTION_CELLS/PROJECTION_SLOTS, features.rs Abschnitt 17).
+N_CELLS = 36
+N_SLOTS = 9
+PROJ_PER_PLAYER = N_CELLS + N_SLOTS  # 45; Spieler am Zug zuerst, je Spieler erst 36 Zellen, dann 9 Slots
+
+
+def _cell_positions() -> tuple:
+    """Zelle k der Projektion -> Planes-Position r * 6 + c. `tiling_solver.rs:689-693`: Zelle = slot * 4 + si,
+    slot = sr * 3 + sc; `neural_net.py:917-918` (`_board_channels`): r = sr * 2 + si // 2, c = sc * 2 + si % 2.
+    Das ist NICHT zeilenweise (Zelle 1 liegt rechts neben Zelle 0, Zelle 2 unter Zelle 0, Zelle 4 zwei Spalten weiter)."""
+    pos = []
+    for k in range(N_CELLS):
+        slot, si = divmod(k, 4)
+        sr, sc = divmod(slot, 3)
+        pos.append((sr * 2 + si // 2) * 6 + (sc * 2 + si % 2))
+    return tuple(pos)
+
+
+CELL_POSITIONS = _cell_positions()
 
 
 def free_indices(full_width: int) -> tuple:
@@ -95,7 +140,8 @@ def parse_spec(text) -> dict:
                 raise ValueError(f"Spec-Schluessel {k!r} unbekannt (erlaubt: {sorted(SPEC_DEFAULTS)})")
             if k == "anchor":
                 spec[k] = tuple(float(x) for x in v.split("|"))
-            elif k in ("hidden", "layers", "extra", "frozen_base", "trunk", "mse_norm"):
+            elif k in ("hidden", "layers", "extra", "frozen_base", "trunk", "mse_norm",
+                       "cells", "cell_d", "cell_blocks", "cell_heads"):
                 spec[k] = int(v)
             else:
                 spec[k] = float(v)
@@ -112,6 +158,15 @@ def parse_spec(text) -> dict:
         errs.append("trunk 0 oder 1")
     if spec["mse_norm"] not in (0, 1):
         errs.append("mse_norm 0 oder 1")
+    if spec["cells"] not in (0, 1):
+        errs.append("cells 0 oder 1")
+    if spec["cells"] == 1:
+        if min(spec["cell_d"], spec["cell_blocks"], spec["cell_heads"]) < 1:
+            errs.append("cell_d, cell_blocks, cell_heads >= 1")
+        elif spec["cell_d"] % spec["cell_heads"]:
+            errs.append("cell_d durch cell_heads teilbar")
+        if spec["trunk"] or spec["extra"] or spec["mse_norm"]:
+            errs.append("cells=1 schliesst trunk, extra und mse_norm aus")
     for k in ("w_effect", "w_mse"):
         if not math.isfinite(spec[k]) or spec[k] < 0.0:
             errs.append(f"{k} endlich und >= 0")
@@ -166,6 +221,74 @@ class TilingModule(nn.Module):
         return self.forward_with_hidden(x)[0]
 
 
+class CellTilingModule(nn.Module):
+    """Modul je Feld (Modulkopf, Abschnitt MODUL JE FELD): Feld-Token aus den Planes plus ein globales Token aus
+    dem Flachvektor, Transformer-Schichten, geteilte Ausgabekoepfe. Ausgabe 92 Werte in der Reihenfolge von
+    `SOLVER_INDICES`: [est Ego, est Gegner | Ego: 36 Zellen, 9 Slots | Gegner: 36 Zellen, 9 Slots]."""
+
+    extra_channels = 0
+
+    def __init__(self, free_width: int, in_channels: int, d: int = 64, blocks: int = 2, heads: int = 4):
+        super().__init__()
+        if d < 1 or blocks < 1 or heads < 1 or d % heads:
+            raise ValueError("d, blocks, heads >= 1 und d durch heads teilbar")
+        self.in_width = int(free_width)
+        self.in_channels = int(in_channels)
+        self.register_buffer("cell_cfg", torch.tensor([d, blocks, heads], dtype=torch.long))
+        self.register_buffer("_cell_pos", torch.tensor(CELL_POSITIONS, dtype=torch.long), persistent=False)
+        self.cell_embed = nn.Linear(self.in_channels, d)
+        self.pos_embed = nn.Parameter(torch.zeros(N_CELLS, d))
+        nn.init.normal_(self.pos_embed, std=0.02)
+        self.global_embed = nn.Linear(self.in_width, d)
+        self.blocks = nn.ModuleList([
+            nn.TransformerEncoderLayer(d, heads, dim_feedforward=2 * d, dropout=0.0, batch_first=True)
+            for _ in range(blocks)])
+        self.cell_head = nn.Linear(d, 2)    # je Feld: "neu gefuellt" fuer Ego und Gegner
+        self.slot_head = nn.Linear(d, 2)    # je Slot (Mittel der 4 Feld-Token): "vollendet" fuer Ego und Gegner
+        self.score_head = nn.Linear(d, 2)   # globales Token: estimated_score Ego und Gegner
+
+    def forward_parts(self, x_planes, x_free):
+        """(est [B,2], Projektions-Logits [B,90] in Vektor-Reihenfolge, hidden = globales Token [B,d])."""
+        b = x_planes.shape[0]
+        cells = x_planes.flatten(2).transpose(1, 2).index_select(1, self._cell_pos)   # [B,36,C] in Zellreihenfolge
+        tok = self.cell_embed(cells.to(self.cell_embed.weight.dtype)) + self.pos_embed
+        glob = self.global_embed(x_free.to(self.global_embed.weight.dtype)).unsqueeze(1)
+        h = torch.cat([glob, tok], dim=1)
+        for blk in self.blocks:
+            h = blk(h)
+        g, ct = h[:, 0], h[:, 1:]
+        cell_logit = self.cell_head(ct)                                                # [B,36,2]
+        slot_logit = self.slot_head(ct.reshape(b, N_SLOTS, 4, -1).mean(dim=2))         # [B,9,2]
+        per_player = [torch.cat([cell_logit[:, :, p], slot_logit[:, :, p]], dim=1) for p in (0, 1)]
+        return self.score_head(g), torch.cat(per_player, dim=1), g
+
+    def forward_with_hidden(self, x_planes, x_free):
+        est, logits, g = self.forward_parts(x_planes, x_free)
+        return torch.cat([est, torch.sigmoid(logits)], dim=1), g
+
+    def forward(self, x_planes, x_free):
+        return self.forward_with_hidden(x_planes, x_free)[0]
+
+
+def is_cell_state(state: dict) -> bool:
+    """Traegt der Zustand ein Modul je Feld? Eindeutiger Schluessel: `tiling_module.cell_embed.weight`."""
+    return (MODULE_PREFIX + "cell_embed.weight") in state
+
+
+def cell_kwargs_from_state(state: dict) -> dict:
+    d, blocks, heads = (int(v) for v in state[MODULE_PREFIX + "cell_cfg"].tolist())
+    return {"free_width": int(state[MODULE_PREFIX + "global_embed.weight"].shape[1]),
+            "in_channels": int(state[MODULE_PREFIX + "cell_embed.weight"].shape[1]),
+            "d": d, "blocks": blocks, "heads": heads}
+
+
+def module_from_state(state: dict) -> nn.Module:
+    """Leeres Modul der richtigen Bauform (MLP oder je Feld) aus `tiling_module.*`-Gewichten."""
+    if is_cell_state(state):
+        return CellTilingModule(**cell_kwargs_from_state(state))
+    return TilingModule(**module_kwargs_from_state(state))
+
+
 def trunk_width(base_net) -> int:
     """Breite der flachen Rumpfausgabe `base.conv(planes).flatten(1)` (Entity: d_model * 36)."""
     with torch.no_grad():
@@ -202,7 +325,12 @@ class CombinedTilingNet(nn.Module):
         # trunk=1 (Versuch 2026-12-17): das Modul liest zusaetzlich die Ausgabe des Plane-Rumpfs `base.conv`
         # (flach, d_model * 36); erkannt an der Eingangsbreite. NUR Python: der native Pfad kennt das nicht.
         self.trunk_width = trunk_width(base_net)
-        self.uses_trunk = tiling_module.in_width == self.free_width + self.trunk_width
+        # Modul je Feld (cells=1): liest die Planes selbst, nicht den Rumpf; `needs_planes` steuert den Aufruf.
+        self.needs_planes = isinstance(tiling_module, CellTilingModule)
+        self.uses_trunk = (not self.needs_planes) and tiling_module.in_width == self.free_width + self.trunk_width
+        if self.needs_planes and tiling_module.in_channels != base_net.conv.in_channels:
+            raise ValueError(f"Modul je Feld: {tiling_module.in_channels} Kanaele != Basisnetz "
+                             f"{base_net.conv.in_channels}")
         if tiling_module.in_width != self.free_width and not self.uses_trunk:
             raise ValueError(f"Modul-Eingang {tiling_module.in_width} != Basisbreite - 92 = {self.free_width}"
                              f" (mit Rumpf {self.free_width + self.trunk_width})")
@@ -298,22 +426,35 @@ class CombinedTilingNet(nn.Module):
         """Eingang des Moduls: der loeserfreie Flachvektor, mit trunk=1 dazu die Rumpfausgabe des Basisnetzes."""
         if not self.uses_trunk:
             return x_free
-        xp = x_planes
-        if getattr(self.base, "input_rescale_v1", False):
-            xp = x_planes / self.base._planes_rescale_div.to(x_planes.dtype)
+        xp = self.scaled_planes(x_planes)
         c = self.base.conv(xp).flatten(1)
         if self.freeze_base:
             c = c.detach()
         return torch.cat([x_free, c.to(x_free.dtype)], dim=1)
 
+    def scaled_planes(self, x_planes):
+        """Planes mit der Eingangsskalierung des Basisnetzes (`input_rescale_v1`), wie das Basisnetz sie liest."""
+        if getattr(self.base, "input_rescale_v1", False):
+            return x_planes / self.base._planes_rescale_div.to(x_planes.dtype)
+        return x_planes
+
+    def module_forward(self, x_planes, x_free):
+        """(Ausgabe des Moduls [B, 92 + extra], hidden, Projektions-Logits oder None). Gemeinsamer Einstieg fuer
+        `forward` und die Sonden, fuer beide Bauformen des Moduls."""
+        if self.needs_planes:
+            est, logits, hidden = self.tiling_module.forward_parts(self.scaled_planes(x_planes), x_free)
+            return torch.cat([est, torch.sigmoid(logits)], dim=1), hidden, logits
+        out, hidden = self.tiling_module.forward_with_hidden(self.module_input(x_planes, x_free))
+        return out, hidden, None
+
     def forward(self, x_planes, x_flat=None):
         if x_flat is None:
             raise ValueError("CombinedTilingNet braucht x_flat")
         x_free, oracle = self.split_input(x_flat)
-        out, hidden = self.tiling_module.forward_with_hidden(self.module_input(x_planes, x_free))
+        out, hidden, logits = self.module_forward(x_planes, x_free)
         y = out[:, :N_SOLVER]
         self._extra = out[:, N_SOLVER:] if self.extra_proj is not None else None
-        self.last = {"pred": y, "oracle": oracle, "hidden": hidden}
+        self.last = {"pred": y, "oracle": oracle, "hidden": hidden, "logits": logits}
         try:
             return self.base(x_planes, self.assemble(x_free, y))
         finally:
@@ -337,6 +478,14 @@ class CombinedTilingNet(nn.Module):
         if o is None:
             raise ValueError("kein Orakel: der letzte Vorwaertslauf lief mit Breite 828")
         o = o.to(self.last["pred"].dtype)
+        if self.needs_planes:
+            # Zellform: BCE-mit-Logits auf die 90 Projektionswerte (Orakel 0/1: `features.rs` push_tiling_projection
+            # schreibt 1.0/0.0; die 90 Spalten liegen nicht unter `_flat_rescale_mul`, das nur die letzten
+            # MARGIN_BOOKED_VALUES Stellen skaliert, `neural_net.py:2171-2173`) plus MSE auf die 2 estimated_score
+            # (Skala des Vektors: Punkte / 100, `features.rs:1516`).
+            target = o[:, 2:].clamp(0.0, 1.0).float()
+            bce = F.binary_cross_entropy_with_logits(self.last["logits"].float(), target)
+            return bce + F.mse_loss(self.last["pred"][:, :2].float(), o[:, :2].float())
         if self.spec.get("mse_norm", 0):
             # Versuch 2026-12-17 (par.4i-h-5): Fehler je Spalte durch die Batch-Streuung der echten Werte, damit
             # Spalten mit kleiner Streuung nicht untergehen (Modul faellt sonst auf wenige Richtungen zusammen).
@@ -382,13 +531,16 @@ def build_for_stage(model, stage: int, spec_text, load_state: dict) -> CombinedT
     spec = parse_spec(spec_text)
     width = int(model.input_size) - N_SOLVER
     if stage == 1:
+        if spec["cells"]:
+            mod = CellTilingModule(width, model.conv.in_channels, spec["cell_d"], spec["cell_blocks"],
+                                   spec["cell_heads"])
+            return CombinedTilingNet(mod, model, stage=1, freeze_base=True, spec=spec)
         width += trunk_width(model) if spec["trunk"] else 0
         mod = TilingModule(width, spec["hidden"], spec["layers"], spec["extra"])
         return CombinedTilingNet(mod, model, stage=1, freeze_base=True, spec=spec)
     if not any(k.startswith(MODULE_PREFIX) for k in load_state):
         raise ValueError("Stufe 2: --load traegt keine tiling_module.*-Gewichte (Gesamtnetz aus Stufe 1 noetig)")
-    kw = module_kwargs_from_state(load_state)
-    mod = TilingModule(**kw)
+    mod = module_from_state(load_state)
     net = CombinedTilingNet(mod, model, stage=2, freeze_base=bool(spec["frozen_base"]), spec=spec)
     net.load_state_dict({k: v for k, v in load_state.items()
                          if k.startswith((MODULE_PREFIX, EXTRA_PREFIX))}, strict=False)
@@ -416,7 +568,7 @@ def combined_from_checkpoint(ckpt: dict):
     if not any(k.startswith(MODULE_PREFIX) for k in state):
         raise ValueError("Checkpoint traegt keine tiling_module.*-Gewichte")
     base, _enc = neural_net.build_model_from_checkpoint(ckpt)
-    mod = TilingModule(**module_kwargs_from_state(state))
+    mod = module_from_state(state)
     net = CombinedTilingNet(mod, base, stage=2)
     net.load_state_dict({k: v for k, v in state.items() if k.startswith((MODULE_PREFIX, EXTRA_PREFIX))},
                         strict=False)

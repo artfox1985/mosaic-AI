@@ -363,8 +363,7 @@ def main(argv=None) -> int:
             extra = comb.tiling_module.extra_channels
             if extra:
                 # Zusatzkanaele fuer Sonde O: die ganze Ausgabe des Moduls, nicht nur die 92
-                out_full, _ = comb.tiling_module.forward_with_hidden(
-                    comb.module_input(planes, states.index_select(1, comb._free_idx)))
+                out_full, _, _ = comb.module_forward(planes, states.index_select(1, comb._free_idx))
                 preds[-1] = out_full.cpu()
             outcome = outcome.reshape(-1)  # kommt als [B, 1]; sonst broadcastet die Differenz auf [B, B]
             tgt.append(((2.0 * outcome - 1.0) - got["value"].reshape(-1)).cpu())

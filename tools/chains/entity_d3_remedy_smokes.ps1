@@ -4,13 +4,14 @@
 #   msenorm  mse_norm=1             Anker-MSE je Spalte normiert (gegen Kollaps auf wenige Richtungen)
 #   wmse1    w_mse=1                MSE-Gewicht 10-fach
 #   big      hidden=1024,layers=4   groesseres Modul
+#   cells    cells=1                Modul je Feld (Transformer ueber 36 Feld-Token, nur Python; Standards im Modulkopf)
 # Reihenfolge auf der Maschine wie entity_d3_trunk_smoke.ps1: Start je Variante nur bei freier GPU und wartender
 # A/B-Kette; startet A/B im selben Takt, bricht die Variante sich ab. Statusdatei: logs/d3_remedy_smokes.status
 param([switch]$DryRun, [string[]]$Only = @())
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 $status = "logs/d3_remedy_smokes.status"
-$variants = [ordered]@{ "msenorm" = "mse_norm=1"; "wmse1" = "w_mse=1"; "big" = "hidden=1024,layers=4" }
+$variants = [ordered]@{ "msenorm" = "mse_norm=1"; "wmse1" = "w_mse=1"; "big" = "hidden=1024,layers=4"; "cells" = "cells=1" }
 $gpuPattern = 'train\.py|export_onnx|round_block_probe|checkpoint_val_eval|tiling_module_fidelity|tiling_module_value_ablation'
 function Set-Status([string]$s) { "$s $(Get-Date -Format s)" | Set-Content $status -Encoding utf8; Write-Host "=== $s $(Get-Date -Format s)" }
 function Get-GpuBusy { @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python' -and $_.CommandLine -match $gpuPattern }) }
