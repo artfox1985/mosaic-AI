@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: Rumpfstand Epoche 2 NICHT GETRAGEN (par.10.3): gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut (par.10.4). Folgearm Rumpfstand Epoche 4 (doppeltes Signal) registriert, Lauf offen (par.11). -->
-<!-- OFFEN: Folgearm Epoche 4 bauen (Gast-Code zurueck), Blockstufen auf der Haupt-GPU, vier Arenen auf der Zweitmaschine (par.11); Rueckbau mit dem Verdikt -->
+<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: Rumpfstand Epoche 2 NICHT GETRAGEN (par.10.3): gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut (par.10.4). Folgearm Rumpfstand Epoche 4 (doppeltes Signal) registriert, Blockstufen fertig, Arenen offen (par.11.1). -->
+<!-- OFFEN: vier Arenen g3-b29 auf der Zweitmaschine, Start durch den Nutzer (par.11.1); Rueckbau mit dem Verdikt -->
 
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
@@ -270,3 +270,13 @@ Pruefsummenliste.
 gehen mit dem Verdikt wieder raus oder werden mit Begruendung als "bleibt" eingetragen. Default aus bitgleich: ohne
 `--train-cache-file` bzw. `-TrainCache` aendert sich nichts (Beleg beim Bau: bestehende Tests plus ein Lauf der
 Blockstufe ohne Option, SHA der Gewichte gegen einen Lauf auf HEAD).
+
+### par.11.1 Bau und Blockstufen (2026-12-17)
+
+- Blockstufen beider Seeds auf der HAUPTMASCHINE fertig (`tools/chains/entity_g3_b29.ps1`): Wanduhr s1 3.442 s, s2
+  3.102 s, GEBREMST (neben der Arena t97); Artefakt `evaluations/artifacts/g3_b29_runtime_s<N>.json`.
+- Paritaet `evaluations/artifacts/entity_native_margin_parity_g3-b29s<N>.json`: `bestanden` true in beiden Seeds.
+- ONNX SHA-256: s1 `596bdd1d...`, s2 `01f3d8da...` (voll in der Anweisung); Specs byte-gleich zu g3-b19sN.
+- Arenen: Kette `tools/chains/entity_g3_b29_arena.ps1` (`-Ref b14`: t98/t99, Arena-Seeds 20261438/39, ohne ST;
+  `-Ref b18`: t100/t101, Arena-Seeds 20261433/34 wie t91/t92, Seite B mit ST), Trockenlauf aller vier Befehle gruen.
+  Anweisung fuer die ZWEITMASCHINE: `tools/chains/entity_g3_h3_arena_remote.md`. Die Kette ist Teil des Rueckbaus.
