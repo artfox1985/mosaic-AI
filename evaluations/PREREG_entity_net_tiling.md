@@ -1566,6 +1566,19 @@ Zeile); Teil E Abschluss-Endzustaende aus hoechstens 1.000 Tiling-Beginnen Runde
    Seed-Kontrolle.
 Beides ist Diagnose, kein Verdikt ueber D3.
 
+**D3 und DAgger als Startpunkte fuer g4 (Nutzer 2026-12-17: *"also über die g4 schleife könnte es ebenfalls besser
+werden"*, dann *"trag das so in die prereg ein"*).** Die Grenze "das Modul wird hoechstens so gut wie der Loeser" gilt
+nur, solange es ueber den Anker an die Loeser-Werte gebunden ist (Stufe 1). In einer g4-Schleife wird das Gesamtnetz frei
+auf Suchpolicy und Partieausgang mittrainiert, der Anker klingt ab; die 92 Ausgaben sind dann gelernte Merkmale, nicht
+mehr die Loeser-Werte, und das Modul kann ueber den Loeser hinaus (HERLEITUNG). In g4 laufen damit beide Wege auf
+dasselbe hinaus: ein Netz ohne Loeser-Eingaenge, das ueber Suche und Ergebnis lernt. Der Unterschied ist der
+Startpunkt: das Modul startet funktional nah am Lehrer (offline 7 % abweichende Zuege), traegt aber einen Engpass von
+92 Werten in Loeser-Form; der DAgger-Schueler ist ein gewoehnliches Netz, offline weiter weg (23 %), ohne
+Sonderstruktur. Welcher Start besser ist, entscheiden die laufenden Messungen: spielt das Modul in t93/t94 so schwach
+wie g3-b20, hat es fuer g4 keinen Vorsprung; erklaert die Diagnose die Luecke und laesst sie sich schliessen (etwa
+Training auf S0-Endstaenden), waere es ein besserer g4-Start; fuer DAgger zeigen 3f/3g, wie nah der Schueler an den
+Lehrer kommt. Beide Wege bleiben bis zu diesen Ergebnissen im Rennen.
+
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
 **Loeser-Anteil (Nutzer: *"miss den anteil des lösers an einer partie"*).** `tools/probes/selfplay_cost_profile.py`,
