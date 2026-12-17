@@ -205,12 +205,19 @@ pub(crate) fn choose_tiling_step_json(
     // verdrahtet. `net`: die hv3-Vorzugskarte greift nur, wenn sie einen
     // Schritt liefert; sonst faellt es auf den Bestandspfad durch, und DORT
     // entscheidet das Netz Gleichstaende (self_play.rs).
-    let step = crate::self_play::resolve_tiling_step_with_variant(
-        &state, pi, net, &crate::envelope::EnvelopeTilingParams::OFF,
-        search_config.heuristic_variant,
-        // par.16.10: aus der Spec DIESER Seite, wie die Variante darueber.
-        search_config.net_tiling_tiebreak,
-    );
+    let envelope = crate::envelope::EnvelopeTilingParams::OFF;
+    let step = match net {
+        // S0 (par.4i): dasselbe Tor wie in der Arena, aus der Spec DIESER Seite.
+        Some(n) if crate::self_play::s0_applies(search_config, net, &state) => {
+            crate::self_play::resolve_tiling_step_s0(&state, pi, n, search_config, &envelope)
+        }
+        _ => crate::self_play::resolve_tiling_step_with_variant(
+            &state, pi, net, &envelope,
+            search_config.heuristic_variant,
+            // par.16.10: aus der Spec DIESER Seite, wie die Variante darueber.
+            search_config.net_tiling_tiebreak,
+        ),
+    };
     Ok(crate::serialize::tiling_step_to_dict(&step))
 }
 
@@ -726,13 +733,22 @@ impl RefereeGame {
                     // == None`) bezahlt so keinen einzigen zusaetzlichen
                     // Dateizugriff.
                     let spec_here = if pi == 0 { &spec_p0 } else { &spec_p1 };
-                    let tiebreak = match (net, spec_here) {
-                        (Some(_), Some(spec)) => {
-                            crate::resolve_search_config(Some(spec.clone()))?.net_tiling_tiebreak
-                        }
-                        _ => crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
+                    let side_cfg = match (net, spec_here) {
+                        (Some(_), Some(spec)) => Some(crate::resolve_search_config(Some(spec.clone()))?),
+                        _ => None,
                     };
-                    let step = resolve_tiling_step_tiebreak(&self.game.state, pi, net, tiebreak);
+                    let tiebreak = side_cfg
+                        .as_ref()
+                        .map_or(crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT, |c| c.net_tiling_tiebreak);
+                    let step = match (net, side_cfg.as_ref()) {
+                        // S0 (par.4i): wie in der Arena, nur mit gesetztem Spec-Feld.
+                        (Some(n), Some(c)) if crate::self_play::s0_applies(c, net, &self.game.state) => {
+                            crate::self_play::resolve_tiling_step_s0(
+                                &self.game.state, pi, n, c, &crate::envelope::EnvelopeTilingParams::OFF,
+                            )
+                        }
+                        _ => resolve_tiling_step_tiebreak(&self.game.state, pi, net, tiebreak),
+                    };
                     // Befund 22e: Fehlschlag melden statt verschlucken.
                     self.apply_tiling_step_checked(pi, &step)
                         .map_err(|e| PyValueError::new_err(format!("advance_to_decision: {e}")))?;

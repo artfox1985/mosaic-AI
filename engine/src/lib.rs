@@ -1570,13 +1570,14 @@ fn net_drafting_policy_states_json_batch(
 /// Auswahl/Backprop/RNG-Verbrauch (Paritätstest siehe `net_mcts.rs`-
 /// Testmodul, `gumbel_trace_collection_does_not_change_search`).
 #[pyfunction]
-#[pyo3(signature = (state_json, model_path, sims=500, c_puct=1.5, seed=None))]
+#[pyo3(signature = (state_json, model_path, sims=500, c_puct=1.5, seed=None, spec=None))]
 fn net_search_state_json_trace(
     state_json: String,
     model_path: String,
     sims: u32,
     c_puct: f64,
     seed: Option<u64>,
+    spec: Option<String>,
 ) -> PyResult<String> {
     use pyo3::exceptions::PyValueError;
     use rand::rngs::StdRng;
@@ -1592,8 +1593,16 @@ fn net_search_state_json_trace(
     let net = crate::net::Net::load_auto(&model_path)
         .map_err(|e| PyValueError::new_err(format!("Netz konnte nicht geladen werden: {e}")))?;
 
-    let (_chosen, analysis) =
-        crate::net_mcts::net_search_with_tree(&net, &state, sims, c_puct, false, &mut rng, None, true);
+    // `spec` (Promotion g3-b18s2): die Spec der gemessenen Seite statt der Umgebung, damit
+    // Seiten-Felder ohne Env-Knopf (Knotenart-Sims, K6, ...) in der Sonde wirken. Ohne `spec`
+    // genau der Bestandsaufruf (`from_env`), bitgleich.
+    let (_chosen, analysis) = match spec {
+        None => crate::net_mcts::net_search_with_tree(&net, &state, sims, c_puct, false, &mut rng, None, true),
+        Some(path) => crate::net_mcts::net_search_with_tree_with_config(
+            &net, &state, sims, c_puct, false, &mut rng, None, true,
+            resolve_search_config(Some(path))?,
+        ),
+    };
 
     let mut analysis = if analysis.is_null() {
         json!({

@@ -165,10 +165,21 @@ fn s2_is_off_without_field_round5_or_narrow_net() {
 /// Paritaets-Fixture (`net_parity_champion.txt`) den Bestand.
 #[test]
 fn s2_field_on_narrow_net_keeps_records_bit_identical() {
+    // Braucht ein Netz OHNE S1-Tor (Policy-Breite 415). Der Champion ist es nur, solange er ein
+    // 2D-Netz ist; ein Entity-Champion hat das Tor (Promotion g3-b18s2), dann gibt es hier nichts
+    // zu pruefen, und das Bestandsnetz der Fixture-Reihe uebernimmt (nie leer gruen: ohne eines
+    // von beiden bricht der Test).
     let net = champion();
+    let net = if crate::net_mcts::net_supports_tiling_policy(&net) {
+        let narrow = crate::net::test_model_path("alphazero_v35-b16.onnx");
+        Net::load_auto(narrow.to_str().unwrap())
+            .expect("schmales Bestandsnetz fehlt (alphazero_v35-b16.onnx)")
+    } else {
+        net
+    };
     assert!(
         !crate::net_mcts::net_supports_tiling_policy(&net),
-        "Testannahme: der Champion hat kein S1-Tor (sonst pruefte der Test nichts)"
+        "Testannahme: das Netz hat kein S1-Tor (sonst pruefte der Test nichts)"
     );
     let play = |cfg: crate::net_mcts::SearchConfig| {
         let mut rng = StdRng::seed_from_u64(2026_12_07);

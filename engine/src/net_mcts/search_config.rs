@@ -460,8 +460,9 @@ pub struct SearchConfig {
     /// Wahl in `self_play::resolve_tiling_step_value_select`); die Bestands-Zweige
     /// von `best_first_step_exact_or_valued_envelope` entscheiden dann nicht
     /// mehr. Runde 5 bleibt Bestand. Wirkt nur auf Pfaden der vereinheitlichten
-    /// Spielschleife mit Netz (`PlayerLoopConfig::tiling_value_select`), NICHT
-    /// in `py.rs::ai_tiling_step` und im Referee. Spec-Feld je Seite
+    /// Spielschleife mit Netz (`PlayerLoopConfig::tiling_value_select`), in
+    /// `py.rs::ai_tiling_step` (nur mit geladener Stufen-/Champion-Spec) und im Referee
+    /// (`self_play/tiling_config_step.rs`). Spec-Feld je Seite
     /// (`tiling_value_select`, OPTIONAL, 0 oder 1 als Zahl). OHNE Env-Knopf,
     /// Begruendung wie bei `r5_net_sims`.
     pub tiling_value_select: bool,

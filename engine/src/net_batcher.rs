@@ -437,9 +437,17 @@ mod tests {
         let net = Arc::new(net);
         let batcher = spawn_batcher(Arc::clone(&net), 8, Duration::from_millis(5));
 
-        let feats: Vec<Vec<f32>> = (0..8)
-            .map(|i| vec![(i as f32) * 0.01; crate::features::NUM_PLANES_VALUES + crate::features::INPUT_SIZE])
-            .collect();
+        // Die Probenlaenge folgt dem Netz: ein Entity-Champion deklariert einen breiteren
+        // Flachvektor als `features::INPUT_SIZE` (Zusatzbloecke), und der Bauer der Suche
+        // liefert dann entsprechend mehr. Nie kuerzer als der Bestand (2D bleibt bitgleich).
+        let model_flat = match net.layout() {
+            crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
+            crate::net::InputLayout::Flat(n) => n,
+            _ => 0,
+        };
+        let sample_len =
+            crate::features::NUM_PLANES_VALUES + crate::features::INPUT_SIZE.max(model_flat);
+        let feats: Vec<Vec<f32>> = (0..8).map(|i| vec![(i as f32) * 0.01; sample_len]).collect();
 
         let handles: Vec<_> = feats
             .iter()
@@ -483,11 +491,15 @@ mod tests {
             // Verdrahtungsfehler im Sammel-Faden, kein "Modell ohne Kopf".
             assert!(close(&a.4, &b.4), "Zeile {i}: opp_points weicht > 1e-5 ab");
             assert!(close(&a.5, &b.5), "Zeile {i}: ownership weicht > 1e-5 ab");
+            // Promotion g3-b18s2 (par.11 Nr. 11): ein Entity-Champion traegt KEINEN ownership-Kopf
+            // (Kopf geschlossen, Gewicht 0), hier ist die Spalte auf BEIDEN Wegen
+            // leer. Verdrahtung des Sammel-Fadens sichert die Laengengleichheit oben (`close`
+            // verlangt gleiche Laenge): reichte er den Kopf nicht durch, waere `a.5` leer und
+            // `b.5` nicht. Leer ist nur dann erlaubt, wenn auch der direkte Weg leer liefert.
             assert!(
-                !a.5.is_empty(),
-                "Zeile {i}: ownership leer -- entweder reicht der Sammel-Faden den Kopf \
-                 nicht durch, oder der amtierende Champion (models/champion.txt) traegt \
-                 keinen ownership-Kopf mehr; beides gehoert geklaert, nicht weggelassen"
+                !a.5.is_empty() || b.5.is_empty(),
+                "Zeile {i}: ownership leer, obwohl der direkte Weg den Kopf liefert -- der Sammel-Faden \
+                 reicht ihn nicht durch"
             );
         }
     }

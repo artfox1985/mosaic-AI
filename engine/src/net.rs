@@ -1691,6 +1691,12 @@ pub(crate) fn tract_named_outputs_for_test(path: &str, feats: &[&[f32]]) -> Trac
 /// `panic!`t bei fehlender/leerer Datei (Nutzer-Regel "nie leer gruen").
 #[cfg(test)]
 pub(crate) fn test_champion_name() -> String {
+    // Vorab-Probe vor einer Promotion (g3-b18s2): `MOSAIC_TEST_CHAMPION=<name>` laesst
+    // die Suite so laufen, als stuende der Name in `models/champion.txt`, OHNE die Datei
+    // zu aendern. Nur Testcode (`cfg(test)`), kein Spielpfad. Leer/ungesetzt = Bestand.
+    if let Some(name) = std::env::var("MOSAIC_TEST_CHAMPION").ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        return name;
+    }
     let champion_txt =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../models/champion.txt");
     let raw = std::fs::read_to_string(&champion_txt).unwrap_or_else(|e| {

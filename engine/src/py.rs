@@ -15,7 +15,7 @@ use crate::game::{apply_start_placement, drafting_actions, Game, TilingMove};
 use crate::mcts::{dynamic_sims, search_log_header, search_log_text, search_move_json, search_with_tree, SearchMove};
 use crate::moves::{Action, DrawFromStackMove, Move, PlaceAction, PlaceDomeTileMove, TakeAction, TakeBonusChipMove, TakeSource};
 use crate::net::Net;
-use crate::net_mcts::{self, net_search_with_tree};
+use crate::net_mcts;
 use crate::round_end::{apply_bonus_chips_to_row, apply_bonus_chips_with, find_unplaceable_rows, TilingAction};
 #[cfg(test)]
 use crate::round_end::generate_tiling_actions;
@@ -907,8 +907,12 @@ impl PyGame {
         })?;
         let sims = net_mcts::net_effective_sims(simulations, drafting_actions(&self.game.state).len());
         let mut rng = self.debug_rng();
-        let (_chosen, analysis) =
-            net_search_with_tree(net, &self.game.state, sims, c_puct, false, &mut rng, None, true);
+        // Wie der echte Zug (`ai_drafting_net_step`): Konfiguration der PARTIE. Ohne geladene
+        // Spec ist das `from_env()`, also exakt `net_search_with_tree` (bitgleich); mit
+        // Champion-Spec zeigen Hinweis und Analyse die Suche, die der Champion wirklich spielt.
+        let (_chosen, analysis) = net_mcts::net_search_with_tree_with_config(
+            net, &self.game.state, sims, c_puct, false, &mut rng, None, true, self.search_config,
+        );
         Ok(analysis.to_string())
     }
 
@@ -1402,12 +1406,20 @@ impl PyGame {
                 let margin_evaluator = |final_state: &GameState| {
                     crate::self_play::net_tiling_margin_value(net, final_state, pi)
                 };
+                // S0 (`tiling_value_select`, Spec-Feld OHNE Env-Knopf): nur wenn die
+                // Partie eine Spec geladen hat (`load_search_spec`). Ohne Spec ist
+                // das Feld aus (`from_env`), der Zweig also nie betreten und der
+                // 2D-Pfad bitgleich.
+                if crate::self_play::s0_applies(&self.search_config, Some(net), &self.game.state) {
+                    crate::self_play::resolve_tiling_step_s0(&self.game.state, pi, net, &self.search_config, &envelope)
+                } else {
                 best_first_step_exact_or_valued_envelope(
                     &self.game.state, pi, Some(&evaluator), own.as_ref(), &envelope, Some(&margin_evaluator),
                     // par.16.10: die GUI-Sitzung liest auch diesen Knopf aus
                     // der Umgebung (kein Spec-Pfad hier), Default 1 = Bestand.
                     sc.net_tiling_tiebreak,
                 )
+                }
             }
             None => best_first_step_exact_or_valued(&self.game.state, pi, None),
         };

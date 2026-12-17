@@ -75,6 +75,7 @@ mod start_placement;
 mod start_placement_step;
 mod tau_tiebreak;
 mod teacher;
+mod tiling_config_step;
 mod tiling_resolve;
 mod tiling_step;
 mod tiling_variants;
@@ -107,6 +108,7 @@ pub(crate) use start_placement::*;
 pub(crate) use start_placement_step::*;
 pub(crate) use tau_tiebreak::*;
 pub(crate) use teacher::*;
+pub(crate) use tiling_config_step::*;
 pub(crate) use tiling_resolve::*;
 use tiling_step::*;
 pub(crate) use tiling_variants::*;
@@ -1251,3 +1253,5 @@ mod state_exact_fields_tests;
 mod s2_tiling_tests;
 #[cfg(test)]
 mod sr5_tests;
+#[cfg(test)]
+mod tiling_config_step_tests;
