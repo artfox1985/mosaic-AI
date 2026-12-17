@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Divergenz-Nachlauf der Erzeugungs-Sonde (par.4b); Pass-Modus der Labels je Teil des Splits (par.4c); Champion-Entscheid Nachfolge Tessa beim Nutzer (par.11); vor Promotion S0 in GUI/Referee und Rust-Tests ownership/opp_points (par.11) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Promotion g3-b18s2: Anzeige-Fit je Modell (par.11b) und Entscheid zu R4/R4b (par.11b) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -590,4 +590,41 @@ Die Hilfskoepfe `points` / `opp_points` (`PREREG_entity_aux_heads.md` par.7) sin
 gebaut und installiert; Anker-Drift `hv4_anchor` GRUEN, 1.763 Schritte Feld fuer Feld gleich, nur additive Felder
 (`evaluations/artifacts/anchor_drift_live_wheel_20261216_g3branches.json`); `cargo test --release` 1.029 bestanden,
 0 fehlgeschlagen, 31 ignoriert; Python-Suite 1.292 Tests OK (5 uebersprungen). Offen bleibt Schritt 3.
+
+### par.11b Bau der Promotions-Voraussetzungen fuer g3-b18s2 (2026-12-17)
+
+Auftrag der Koordination (Nutzer: *"Ja, bauen lassen"*); die Promotion selbst (set_champion, Kanten, Einfrieren) macht die
+Koordination. Jede Aussage unten ist am Code gelesen oder in dieser Sitzung gelaufen, sonst markiert.
+
+**Gebaut:**
+- **S0 in GUI und Referee (Nr. 2):** `self_play/tiling_config_step.rs` (`s0_applies`, `resolve_tiling_step_s0`), gerufen von
+  `py.rs::ai_tiling_step` (nur mit geladener Spec, `PyGame.load_search_spec`) und `referee.rs` (`choose_tiling_step_json`,
+  `advance_to_decision`). Ohne Feld nie betreten, 2D bitgleich. Tests: `tiling_config_step_tests` (2).
+- **Rust-Tests, die vom Champion Eigenschaften verlangen (Nr. 11):** am Code mit `MOSAIC_TEST_CHAMPION=g3-b18s2_leafeu`
+  (neu, nur `cfg(test)`, `net.rs::test_champion_name`) gefunden: `batcher_eval_rows_matches_direct_eval_batch` (Probenlaenge
+  folgt dem Netz; ownership darf leer sein, wenn der direkte Weg leer liefert) und `s2_field_on_narrow_net_keeps_records_bit_identical`
+  (nimmt `alphazero_v35-b16.onnx`, wenn der Champion ein S1-Tor hat). `net_parity_hash_matches_champion_fixture` ist bis zur
+  Neuerzeugung erwartet rot; Probe: Hash `5e142eae20f4d6dc` mit g3-b18s2_leafeu in zwei Prozessen gleich (Fixture danach per
+  `git checkout` zurueckgesetzt, Erzeugung bleibt bei der Koordination).
+- **Testlaeufe:** `cargo test --release`, 2D (`v35-b16_brierbest`): 1041 bestanden, 0 rot, 31 ignoriert. Entity: 1040 bestanden,
+  1 rot (nur die Parity-Fixture). `unittest discover tools/tests`: 1402 Tests, 8 rot, alle ausserhalb dieser Arbeit
+  (`test_chip_policy_target`, `test_chip_stage_features` der Netz-Tiling-Sitzung; `test_runtime_block_fields`:
+  `tools/probes/solver_free_value_gap.py:83`).
+- **GUI/Server (Befund 1):** `champion_gui_spec.py` (Spec-Fundort mit Endung `_leafeu`, Seiten-Felder, Warnung bei nicht
+  verdrahteten Feldern, `MOSAIC_ENTITY_NATIVE=1` nur bei Seiten-Feldern); `server.py::_attach_champion_spec` ruft
+  `load_search_spec` nur fuer den Champion mit Seiten-Feldern. `ai_debug_net_json` liest `self.search_config`. Tessa-Spec hat
+  keine Seiten-Felder, bleibt auf dem Env-Weg (Test `test_champion_gui_spec`).
+- **Golden Probe und Referee (Punkt 5):** `build_frozen_golden_probe.py` und `frozen_referee_match.py` setzen die native Inferenz
+  bei Seiten-Feldern; Worker erben (Popen ohne `env=`). NICHT ausgefuehrt (Koordination).
+- **Diagnostiken (Punkt 4):** `gumbel_scale_calibration.py --spec` (neuer Parameter `spec=None` an
+  `net_search_state_json_trace`, ohne ihn bitgleich); `tools/platt_fit_dump.py` ersetzt `platt_fit.py` fuer Entity.
+
+**Anzeige-Fit (Befund 3):** `server.py::_DISPLAY_CAL_BY_MODEL` je Modell. Eintrag fuer g3-b18s2 fehlt bis zur MESSUNG
+(`checkpoint_val_eval.py --dump-predictions`, dann `platt_fit_dump.py`); der Server warnt beim Start. ANNAHME (ungeprueft):
+die GUI zeigt `0,5 + E[u]` (Spalte `value_eu`), weil der `leafeu`-Export den Blattwert so liefert.
+
+**NUTZER-ENTSCHEID R4/R4b:** `r4_value_calibration.py` und `r4b_zone_probe.py` rechnen per Torch auf Python-kodierten Zustaenden
+der v30-Aera. Die Assertion `encoder == "2d"` stoert Entity nicht (`build_model_from_checkpoint` liefert immer "2d"); offen ist, ob
+der Python-Encoder der aktuellen Konfiguration den Entity-Eingang trifft (Eingabebreite, Zusatzbloecke; ungeprueft).
+Vorschlag: fuer Entity nicht anwendbar, die Kalibrierung je Runde liefert `platt_fit_dump.py` (`by_round`).
 

@@ -190,6 +190,25 @@ Gedaechtnis:
    pruefen (`LinkType` Junction/SymbolicLink, NICHT das blosse ReparsePoint-Attribut -- das
    traegt unter OneDrive fast jede Datei).
 
+**Zusatz fuer einen ENTITY-Champion (2026-12-17, Promotion g3-b18s2; Bau in
+`PREREG_entity_g4_experiment_plan.md` par.11):**
+
+- **Name:** der ONNX-Stamm (`g3-b18s2_leafeu`) ist der Champion-Name fuer `set_champion.py`; die
+  Spec heisst ohne Export-Endung (`models/g3-b18s2.spec.json`). `server.py` findet sie ueber
+  `champion_gui_spec.find_champion_spec` (Endungen `_brierbest`/`_best`/`_leafeu`). In Befehlen mit
+  `--spec-a models/<neu>.spec.json` den Namen ohne `_leafeu` einsetzen.
+- **GUI/Server:** Seiten-Felder der Spec (Knotenart-Sims, S0, K6, PCR) laden ueber
+  `PyGame.load_search_spec`; native Inferenz (`MOSAIC_ENTITY_NATIVE=1`) setzt der Server selbst.
+  Nach dem Neustart die Konsolenzeile "Champion-Spec ..." lesen, sie nennt `MOSAIC_ENTITY_NATIVE=1`.
+- **Schritt 5b:** Fit mit `tools/platt_fit_dump.py` auf dem Dump von
+  `tools/checkpoint_val_eval.py --dump-predictions`, Werte in `_DISPLAY_CAL_BY_MODEL` (server.py)
+  unter dem Champion-Namen eintragen; `platt_fit.py` ist fuer Entity nicht zustaendig.
+- **Schritt 5c:** `gumbel_scale_calibration.py ... --spec models/<neu ohne _leafeu>.spec.json`.
+- **Schritt 5d:** Fixture-Test laeuft mit dem Entity-Champion ueber `Net::load_auto` (tract);
+  Vorab-Probe ohne `champion.txt`-Wechsel: `MOSAIC_TEST_CHAMPION=<name>`.
+- **Schritt 7:** Golden Probe und Referee setzen die native Inferenz selbst, wenn die Spec
+  Seiten-Felder traegt.
+
 **Merkregel aus einem echten Vorfall:** Elo-Fragen am Primaerregister
 `evaluations/elo_history.csv` pruefen, nicht an Chronik-Texten -- eine
 veraltete "fehlt"-Zeile hat zweimal zu Doppel-Vorschlaegen derselben

@@ -48,6 +48,11 @@ def main() -> int:
     spec_path = str(artifact_dir / "spec.json")
 
     sys.path.insert(0, str(REPO))
+    # Entity-Artefakt (Seiten-Felder in der Spec): wie die Arenen mit nativer Inferenz, sonst
+    # entsteht die Golden Probe auf tract und der Worker/Referee spielt auf nativ.
+    import champion_gui_spec
+    for hit in champion_gui_spec.apply_entity_native_for_spec_files([spec_path]):
+        print(f"[golden] {hit} (Spec traegt Seiten-Felder)", file=sys.stderr)
     import mosaic_rust as mr
 
     per_round_needed = {r: args.per_round for r in range(1, 6)}

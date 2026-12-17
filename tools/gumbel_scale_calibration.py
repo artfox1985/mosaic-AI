@@ -98,6 +98,11 @@ def main() -> None:
     p.add_argument("--model", default="v18_best")
     p.add_argument("--sims", type=int, default=400)
     p.add_argument("--n-states", type=int, default=150)
+    # Entity-Champion (Promotion g3-b18s2): die Spec der gemessenen Seite statt der Umgebung, und
+    # die native Inferenz wie in den Arenen. Ohne --spec bitgleich zum Bestand.
+    p.add_argument("--spec", default=None,
+                   help="Spec-JSON der Seite (z.B. models/g3-b18s2.spec.json); setzt MOSAIC_ENTITY_NATIVE=1, "
+                        "falls nicht gesetzt")
     # Default MIT Modellname (2026-09-25): der alte feste Pfad hat das v31-b01-Ergebnis
     # unter einem Namen ohne Modell abgelegt, und jeder spaetere Lauf ohne --out
     # haette es still ueberschrieben.
@@ -111,6 +116,9 @@ def main() -> None:
     # schrieb seine Dauer bis dahin nirgends hin.
     t0, c0 = time.monotonic(), time.process_time()
 
+    if args.spec:
+        import os
+        os.environ.setdefault("MOSAIC_ENTITY_NATIVE", "1")  # vor dem ersten Netz-Laden (OnceLock)
     import mosaic_rust as mr
 
     labels = json.loads(ORACLE_JSON.read_text(encoding="utf-8"))["labels"]
@@ -130,7 +138,8 @@ def main() -> None:
         rnd = state.get("round", 0)
         try:
             res = json.loads(mr.net_search_state_json_trace(
-                json.dumps(state), model_path, args.sims, 1.5, 12345 + k))
+                json.dumps(state), model_path, args.sims, 1.5, 12345 + k,
+                *([str(ROOT / args.spec)] if args.spec else [])))
         except Exception as e:
             skipped += 1
             if skipped <= 3:
@@ -217,7 +226,7 @@ def main() -> None:
 
     out = ROOT / args.out
     out.write_text(json.dumps({
-        "model": args.model, "sims": args.sims, "n_used": len(dq_all), "n_skipped": skipped,
+        "model": args.model, "spec": args.spec, "sims": args.sims, "n_used": len(dq_all), "n_skipped": skipped,
         "c_visit": C_VISIT, "c_scale": C_SCALE,
         "delta_q_median": quantile(dq_all, 0.5),
         "delta_lnprior_median": quantile(dlp_all, 0.5) if dlp_all else None,

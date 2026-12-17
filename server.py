@@ -222,11 +222,13 @@ _CHAMPION_MODEL = _load_champion_model()
 # sie stand hier und in `tools/claude_play.py` wortgleich und lag in beiden
 # Fassungen zwoelf Felder hinter `net_mcts.rs::KNOWN_FIELDS`.
 from spec_env import SPEC_TO_ENV as _SPEC_TO_ENV, apply_spec_env as _apply_spec_env
+import champion_gui_spec as _cgs
 
 
 def _resolve_champion_spec(name: str):
     """Spec des Champions: `models/<name>.spec.json`, sonst das eingefrorene
-    Artefakt `models/frozen_champions/<name ohne _brierbest/_best>/spec.json`.
+    Artefakt `models/frozen_champions/<name>/spec.json` (jeweils auch ohne
+    Export-Endung `_brierbest`/`_best`/`_leafeu`, Fundort in `champion_gui_spec.py`).
 
     2026-09-10, gefunden beim Rauchtest der Claude-Partien: seit v25-b01 (2026-09-08)
     gab es KEINE `models/<champion>.spec.json` mehr -- die Spec blieb bewusst unter
@@ -235,18 +237,12 @@ def _resolve_champion_spec(name: str):
     Env-Defaults (Huelle aus, hull_form 1, special_row6_w 0) statt mit seiner Spec.
     Ein Champion ist Modell PLUS Spec (docs/promotion_checklist.md); das Artefakt
     traegt sie immer, deshalb ist es der zweite Ort. Kein dritter: fehlt beides,
-    wird das laut gemeldet, nicht still hingenommen."""
-    direct = MODELS_DIR / f"{name}.spec.json"
-    if direct.exists():
-        return direct
-    base = name
-    for suffix in ("_brierbest", "_best"):
-        if base.endswith(suffix):
-            base = base[: -len(suffix)]
-    frozen = MODELS_DIR / "frozen_champions" / base / "spec.json"
-    if frozen.exists():
-        return frozen
-    return None
+    wird das laut gemeldet, nicht still hingenommen.
+
+    Promotion g3-b18s2 (2026-12-17): der Modellname ist der ONNX-Stamm
+    (`g3-b18s2_leafeu`), die Spec heisst `g3-b18s2.spec.json`; die Endung `_leafeu`
+    stand nicht in der Liste, der Server haette keine Spec gefunden."""
+    return _cgs.find_champion_spec(MODELS_DIR, name)
 
 
 def _apply_champion_spec_env(name: str) -> None:
@@ -261,6 +257,17 @@ def _apply_champion_spec_env(name: str) -> None:
         print(f"⚠️  Champion-Spec {spec_path} nicht lesbar ({e}) -- Env-Defaults gelten.")
         return
     bericht = _apply_spec_env(spec, respect_existing=True)
+    # Entity-Champion: Seiten-Felder ohne Env-Knopf laufen ueber `PyGame.load_search_spec`
+    # (s. `_attach_champion_spec`), dazu die native Inferenz wie in den Arenen.
+    global _CHAMPION_SIDE_SPEC_PATH
+    if _cgs.needs_side_spec(spec):
+        _CHAMPION_SIDE_SPEC_PATH = spec_path
+        for gesetzt in _cgs.apply_entity_runtime_env(spec):
+            bericht["gesetzt"].append(gesetzt)
+        nicht_verdrahtet = _cgs.unwired_in_gui(spec)
+        if nicht_verdrahtet:
+            print("⚠️  Spec-Felder, die die GUI NICHT liest (nur S0 ist im Tiling verdrahtet): "
+                  + ", ".join(nicht_verdrahtet))
     print(f"Champion-Spec {spec_path.name}: "
           + (", ".join(bericht["gesetzt"]) if bericht["gesetzt"] else "nichts gesetzt"))
     if bericht["ueberstimmt"]:
@@ -272,7 +279,25 @@ def _apply_champion_spec_env(name: str) -> None:
               + ", ".join(bericht["unbekannt"]))
 
 
+# Pfad der Champion-Spec, wenn sie Seiten-Felder traegt (sonst None = Env-Weg wie bisher).
+_CHAMPION_SIDE_SPEC_PATH = None
 _apply_champion_spec_env(_CHAMPION_MODEL)
+
+
+def _attach_champion_spec(game, model_name) -> str | None:
+    """Laedt die Champion-Spec in die Partie, wenn sie Seiten-Felder traegt UND das gewaehlte
+    Modell der Champion ist. Gibt eine Warnung zurueck (oder None). Ohne Seiten-Felder (Tessa,
+    jede Spec bis g2) ein No-Op: die Partie bleibt auf `SearchConfig::from_env`, bitgleich."""
+    if _CHAMPION_SIDE_SPEC_PATH is None or model_name != _CHAMPION_MODEL:
+        return None
+    if not hasattr(game, "load_search_spec"):
+        return ("Installiertes mosaic_rust kennt load_search_spec nicht -- der Champion spielt "
+                "ohne seine Seiten-Felder (Wheel neu bauen).")
+    try:
+        game.load_search_spec(str(_CHAMPION_SIDE_SPEC_PATH))
+    except Exception as e:
+        return f"Champion-Spec {_CHAMPION_SIDE_SPEC_PATH.name} nicht ladbar ({e}) -- Env-Defaults gelten."
+    return None
 
 # Difficulty Presets — Format: {"model": "<version>", "sims": <int>}
 DIFFICULTY_PRESETS = {
@@ -899,6 +924,7 @@ def new_game():
             try:
                 new_rust.load_net(str(model_path))
                 new_ai_model = requested_model
+                model_warning = _attach_champion_spec(new_rust, requested_model)
             except Exception as e:
                 model_warning = f"Netz '{requested_model}' konnte nicht geladen werden ({e}) - spiele gegen Heuristik."
         elif requested_model and requested_model.strip().lower() not in ("", "heuristic", "heuristik"):
@@ -1110,6 +1136,7 @@ def debug_replay_log():
             new_rust.load_net(str(model_path))
         except Exception as e:
             return jsonify(err(f"Netz '{new_ai_model}' nicht ladbar: {e}"))
+        _attach_champion_spec(new_rust, new_ai_model)
 
     stamp = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     try:
@@ -2040,6 +2067,23 @@ def ai_start_tile():
 _DISPLAY_CAL_A = float(os.environ.get("MOSAIC_DISPLAY_CAL_A", "-0.0312"))  # v35-b16, Platt frozen_v3 2026-10-09
 _DISPLAY_CAL_B = float(os.environ.get("MOSAIC_DISPLAY_CAL_B", "0.5870"))  # v35-b16 (v34-b01: +0.0059 / 0.5804)
 _DISPLAY_CAL_ON = os.environ.get("MOSAIC_DISPLAY_CAL", "1") != "0"
+# Anzeige-Fit JE MODELL (Promotion g3-b18s2): die Konstanten oben sind die von Tessa (2D-Netz) und
+# gelten fuer jedes Modell ohne eigenen Eintrag. Ein Entity-Champion traegt seine eigenen Werte hier
+# ein, GEMESSEN mit `tools/platt_fit_dump.py` auf dem Dump von `checkpoint_val_eval.py` (Befehle:
+# `PREREG_entity_g4_experiment_plan.md` par.11). Schluessel = Modellname wie in `champion.txt`.
+_DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {}
+
+
+if _CHAMPION_SIDE_SPEC_PATH is not None and _CHAMPION_MODEL not in _DISPLAY_CAL_BY_MODEL:
+    print(f"⚠️  Champion {_CHAMPION_MODEL}: kein eigener Anzeige-Fit in _DISPLAY_CAL_BY_MODEL -- die GUI zeigt "
+          f"die Gewinnwahrscheinlichkeit mit der Kurve des 2D-Vorgaengers (Checkliste Schritt 5b).")
+
+
+def _display_cal_for(model_name):
+    """(A, B) des angezeigten Modells; die Umgebungsknoepfe MOSAIC_DISPLAY_CAL_A/_B gewinnen."""
+    if "MOSAIC_DISPLAY_CAL_A" in os.environ or "MOSAIC_DISPLAY_CAL_B" in os.environ:
+        return _DISPLAY_CAL_A, _DISPLAY_CAL_B
+    return _DISPLAY_CAL_BY_MODEL.get(model_name, (_DISPLAY_CAL_A, _DISPLAY_CAL_B))
 
 
 def _calibrate_display_win_prob(analysis):
@@ -2060,11 +2104,12 @@ def _calibrate_display_win_prob(analysis):
     eps = 1e-6
     p = min(max(p, eps), 1.0 - eps)
     z = _math.log(p / (1.0 - p))
-    p_cal = 1.0 / (1.0 + _math.exp(-(_DISPLAY_CAL_A + _DISPLAY_CAL_B * z)))
+    cal_a, cal_b = _display_cal_for(_ai_model)
+    p_cal = 1.0 / (1.0 + _math.exp(-(cal_a + cal_b * z)))
     vd["win_prob_raw"] = float(vd["win_prob"])
     vd["win_prob"] = p_cal
     vd["win_prob_calibrated"] = True
-    vd["win_prob_cal_ab"] = [_DISPLAY_CAL_A, _DISPLAY_CAL_B]
+    vd["win_prob_cal_ab"] = [cal_a, cal_b]
     return analysis
 
 

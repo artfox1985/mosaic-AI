@@ -643,6 +643,15 @@ def main() -> int:
     worker_script = worker_script_for(manifest, artifact_dir)
 
     sys.path.insert(0, str(REPO))
+    # Entity-Seite (Seiten-Felder in einer Spec): native Inferenz wie in den Arenen. Die Umgebung
+    # wirkt auf beide Seiten gleich, und die Worker-Kinder erben sie (Popen ohne env=). Fuer 2D-Specs
+    # ein No-Op.
+    import champion_gui_spec
+    _side_specs = [args.spec_a, str(artifact_dir / "spec.json")]
+    if args.artifact_dir_a:
+        _side_specs.append(str(Path(args.artifact_dir_a) / "spec.json"))
+    for hit in champion_gui_spec.apply_entity_native_for_spec_files(_side_specs):
+        print(f"[referee] {hit} (Spec traegt Seiten-Felder)", file=sys.stderr)
     import mosaic_rust as mr
 
     handshake = static_handshake(manifest, args.force_cross_era)
