@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger-Arm: Schueler g3-b20 gegen Lehrer g3-b18 S0 -7,74 (z -11,4), mit ST -5,23 (par.4i-h-3); Arm D3 verfehlt Stufe 1 (Zuege 7,07/6,89 % gegen 4,3 %, par.4i-h-5). -->
-<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3: Abhilfe-Smokes Verlustgewicht und Modulgroesse offen, Stufe 2 erst nach erreichter Schwelle (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, vier Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
+<!-- OFFEN: Nutzer-Entscheid naechster Schritt nach DAgger negativ und D3 unter Schwelle, Kandidat PPO (par.4i-h-4 Punkt 4); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1161,6 +1161,35 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      Fortschritt, wenn sie die K8a-Luecke Schueler-Lehrer zur Seed-Kontrolle um mindestens 4 Prozentpunkte verkleinert
      (rund ein Viertel der Ausgangsluecke, etwa zwei Standardfehler der Differenz). Punkt 3 liest sich damit: Stopp,
      wenn zwei Runden nacheinander weniger als 4 Prozentpunkte bringen; nach Runde 1 ohne 4 Prozentpunkte keine Runde 2.
+3e. **Ergebnis Runde 1 (2026-12-17, HAUPTMASCHINE): keine Variante erreicht 4 Prozentpunkte. Nach Punkt 3/3b: keine
+     Runde 2, keine Arena, DAgger in dieser Form NEGATIV.** Zusaetzlich zu A und B lief **Variante P = g3-b27sN** (wie A,
+     aber nur Policy-Verlust: `value_weight`, `points_weight`, `opp_points_weight` 0; Rezeptklassen p1/p2), weil A und B
+     den Wert-Brier verschlechterten. K8a gegen g3-b18sN, dieselben 500 Stellungen wie die Ausgangsmessung (R1-R5 je
+     100), gepaart je Stellung (Schluessel Datei/Index) gegen den Ausgang g3-b20sN; Grundmenge Stellungen, Einheit
+     Prozentpunkte abweichender Zuege. Ausgang s1 261/500 = 52,2 %, s2 253/500 = 50,6 %; Rauschboden (Netz gegen sich
+     selbst) 71/500 = 14,2 % und 69/500; Seed-Kontrolle 35,0 %. Artefakte `k8a_dagger_r1_g3-b2XsN.json`,
+     `g3_dagger_r1_g3-b2XsN_epoch_choice.json`:
+
+     | Variante | s1 | s2 | beide Seeds (n 500 Stellungen) |
+     | --- | --- | --- | --- |
+     | A g3-b25 (flat_branch, fusion) | 249/500, -2,40 pp (SE 2,21) | 238/500, -3,00 pp (SE 2,16) | -2,70 pp, SE 1,49, z -1,81 |
+     | B g3-b26 (voll) | 247/500, -2,80 pp (SE 2,23) | 239/500, -2,80 pp (SE 2,24) | -2,80 pp, SE 1,58, z -1,77 |
+     | P g3-b27 (wie A, nur Policy) | 272/500, +2,20 pp (SE 2,38) | 249/500, -0,80 pp (SE 2,56) | +0,70 pp, SE 1,89, z +0,37 |
+
+     Val gegen g3-b20sN ep4 (s1 1,2346 / Brier 0,1864, s2 1,2333 / 0,1862), gewaehlte Epoche: A 1,2331/0,1914 und
+     1,2349/0,1897; B 1,2397/0,1921 und 1,2402/0,1930 (s2 ep2); P 1,2333/0,1887 und 1,2350/0,1892. Der Brier ist in allen
+     sechs Netzen schlechter (+0,0023 bis +0,0068), die Auflage "nicht schlechter als g3-b20sN" also verletzt; bei P
+     etwa halb so stark wie bei A. **Poolen:** s1 und s2 benutzen DIESELBEN 500 Stellungen; je Stellung wird das Mittel
+     der beiden Seed-Differenzen genommen, n 500 (geclustert nach 407 Partien: SE 1,52 / 1,58 / 1,92, z -1,78 / -1,78 /
+     +0,36; Nachrechnung Koordinator).
+     Lesart (HERLEITUNG): A und B zeigen in beiden Seeds dieselbe Richtung (rund -2,7 pp), aber unter der Stoppschwelle
+     und nicht signifikant; P zeigt keine Richtung. Ein Erklaerungskandidat fuer den Wertverlust ist der 20-Prozent-
+     Anteil an Schuelerpartien mit eigenen Ausgaengen (Richtung wie der g1-Afterburner, kleiner), fuer P (ebenfalls HERLEITUNG), dass
+     der K8a-Zug in der Suche stark am Wert haengt (par.4i-h-1); beides ungeprueft. Laufzeit je Seed und Variante: Training
+     2 Epochen rund 3 min, Kette samt Rundenbloecken, Export, Paritaet und K8a 16-17 min (`g3_dagger_r1_train_laufzeit_*.json`).
+     **Rueckbau (Regel "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): `--trainable-groups` (`engine/py/dagger_freeze.py`)
+     und die `--label-*`-Optionen von `self_play.py` BLEIBEN bis zum Nutzer-Entscheid**: die Lehrer-Relabel-Partien sind
+     auch Datenquelle der Folgefragen (PPO Punkt 4, D3 mit Lehrer-Policy); der Entscheid faellt nicht nachts.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
@@ -1416,9 +1445,21 @@ Bei gleichem Budget also schlechter. Lesart (HERLEITUNG): widerlegt ist die Ursa
 NICHT (der breitere Eingang kann langsamer anlaufen), belegt ist nur: kein Vorteil im Smoke. Die Variante bleibt als Knopf in
 `tiling_module.py` (Default aus, bitgleich zum Bestand).
 
-**Offen fuer D3** (je Smoke 5 Prozent einer Epoche, Vergleich gegen den flachen lr-Smoke 1e-3): Verlustgewicht
-(w_mse 1 oder spaltenstandardisiertes MSE, gegen den Kollaps auf wenige Richtungen), groesseres Modul (hidden 1024,
-layers 4). Nichts davon laeuft ohne Ankuendigung beim Koordinator.
+**Drei weitere Abhilfe-Smokes ohne Vorteil (2026-12-17)** (Kette `tools/chains/entity_d3_remedy_smokes.ps1`, je 5
+Prozent einer Epoche, lr 1e-3, Sonde auf 5.000 Zeilen, Vergleich flacher Smoke 9,09 % / RMS 0,195; vorab gesetzte
+Schwelle fuer einen vollen Lauf: mindestens 1,5 Prozentpunkte weniger abweichende Zuege, Setzung). Artefakte
+`tiling_module_fidelity_g3-b24s1_t1smoke_<v>rb.json` und `tiling_module_value_ablation_..._<v>rb.json`:
+
+| Variante (Spec) | abweichende Zuege | Wert-RMS | Korrelation Projektion | PCA 99 % |
+| --- | --- | --- | --- | --- |
+| msenorm (`mse_norm=1`: MSE je Spalte durch Batch-Streuung, Untergrenze 0,05) | 9,30 % | 0,202 | 0,38 | 12 |
+| wmse1 (`w_mse=1`) | 9,25 % | 0,200 | 0,37 | 15 |
+| big (`hidden=1024,layers=4`) | 9,09 % | 0,198 | 0,28 | 7 |
+
+Keine erreicht die Schwelle; ein voller Lauf folgt nicht. Die normierten Varianten treffen die Werte besser, die Zuege
+nicht. Lesart (HERLEITUNG): mehr Kapazitaet und andere Gewichtung des Anker-MSE heben die Treue nicht, die Grenze
+liegt eher in dem, was aus dem loeserfreien Eingang ueberhaupt ablesbar ist (der Rumpf-Smoke spricht nicht dagegen,
+widerlegt es aber auch nicht). Der Knopf `mse_norm` bleibt in `tiling_module.py` (Default aus).
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
