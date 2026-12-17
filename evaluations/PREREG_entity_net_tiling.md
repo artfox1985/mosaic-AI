@@ -1588,6 +1588,23 @@ Zeile); Teil E Abschluss-Endzustaende aus hoechstens 1.000 Tiling-Beginnen Runde
    Seed-Kontrolle.
 Beides ist Diagnose, kein Verdikt ueber D3.
 
+**Ergebnis der Diagnose (2026-12-17; Artefakte `tiling_module_fidelity_g3-b24sN_t1rb_diag.json` und `..._diag_rounds.json`,
+Laufzeit Teil E rund 650 s je Seed auf 6 Threads, GEBREMST neben t93 und 3f).** Vorzeichen: g3-b18sN minus Vergleichsnetz.
+- **Punkt 2 nicht erfuellt, das Modul ist auf den S0-Endstaenden sogar naeher an g3-b18sN als die Seed-Kontrolle.**
+  Grundmenge 8.422 Abschluss-Endzustaende aus 1.000 Tiling-Beginnen (Einheit Abschluss): Wert-RMS Modul 0,121 / 0,119
+  (s1/s2), Seed-Kontrolle 0,107; Verhaeltnis 1,13 / 1,11 gegen 1,45 / 1,43 auf den Val-Zeilen. S0-Wahl (Einheit
+  Tiling-Beginn, n 1.000): gleicher Abschluss wie g3-b18sN 84,6 % / 83,3 %, Seed-Kontrolle 72,3 %.
+- **Punkt 1 nur auf den Endstaenden, als Kandidat:** Modul -0,032 / -0,016 (naiver SE 0,0013), Seed-Kontrolle
+  +0,012 / -0,012; das Modul bewertet die Abschluesse in beiden Seeds hoeher als sein Basisnetz, in s2 nur knapp ueber
+  der Schwelle. Auf den Val-Zeilen keine Verzerrung (gesamt -0,0035 / +0,0003 gegen Seed-Kontrolle +-0,0082; je Runde
+  wechseln die Vorzeichen zwischen den Seeds).
+- **Nebenbefund, nicht vorregistriert: der Wertfehler des Moduls sitzt in Runde 5.** Val-Zeilen je Runde (n 3.511 /
+  4.421 / 4.379 / 4.186 / 3.503 fuer R1-R5, Einheit Zeile), Wert-RMS Modul geteilt durch Wert-RMS Seed-Kontrolle:
+  R1 0,65 / 0,68, R2 1,11 / 1,08, R3 1,22 / 1,14, R4 1,35 / 1,28, **R5 1,84 / 1,86** (Modul 0,281 / 0,284, Seed-Kontrolle
+  0,153). R5 traegt mehr als die Haelfte des quadrierten Fehlers des Moduls. Lesart (HERLEITUNG): in Runde 5 entscheidet
+  die Endwertung, und g3-b18 liest sie fast direkt aus den Loeser-Werten; das Modul trifft sie dort am schlechtesten.
+  Ob die Arena-Luecke in R5 liegt, zeigt die Rundenzerlegung von t93/t94 (`_rounds`-Artefakt).
+
 **D3 und DAgger als Startpunkte fuer g4 (Nutzer 2026-12-17: *"also über die g4 schleife könnte es ebenfalls besser
 werden"*, dann *"trag das so in die prereg ein"*).** Die Grenze "das Modul wird hoechstens so gut wie der Loeser" gilt
 nur, solange es ueber den Anker an die Loeser-Werte gebunden ist (Stufe 1). In einer g4-Schleife wird das Gesamtnetz frei

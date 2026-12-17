@@ -357,6 +357,7 @@ def main(argv=None) -> int:
 
     sums_vs_true, sums_seed = None, None
     by_round = {}  # Runde -> [Summe signiert, Summe Quadrat, n] (Referenz minus Gesamtnetz)
+    by_round_seed = {}  # dasselbe fuer die Seed-Kontrolle (Referenz minus zweites Basisnetz)
     preds, orcs, hids, tgt = [], [], [], []
     done = 0
     for planes, states, masks, pol_w, outcome, rnds in batches(ds, rows, args.batch, dev):
@@ -384,6 +385,12 @@ def main(argv=None) -> int:
             if base2 is not None:
                 r2 = dict(zip(base2.output_names(), base2(planes, states)))
                 sums_seed = add_sums(sums_seed, head_comparison(ref, r2, masks, pol_w))
+                d2 = (ref["value"].reshape(-1) - r2["value"].reshape(-1)).double().cpu()
+                for r, d in zip(rnds.reshape(-1).cpu().tolist(), d2.tolist()):
+                    acc = by_round_seed.setdefault(int(r), [0.0, 0.0, 0])
+                    acc[0] += d
+                    acc[1] += d * d
+                    acc[2] += 1
         done += int(states.shape[0])
         print(f"   Val {done:,}/{len(rows):,}", flush=True)
 
@@ -402,7 +409,10 @@ def main(argv=None) -> int:
     }
     if sums_seed is not None:
         result["B_seed_kontrolle"] = {"basis_gegen_basis2": finish_head_sums(sums_seed),
-                                      "hinweis": "jedes Netz mit eigenen echten Werten, Massstab fuer A"}
+                                      "hinweis": "jedes Netz mit eigenen echten Werten, Massstab fuer A",
+                                      "wertabstand_je_runde": {str(r): {"mittel_signiert": a[0] / a[2],
+                                                                        "rms": (a[1] / a[2]) ** 0.5, "n_zeilen": a[2]}
+                                                               for r, a in sorted(by_round_seed.items())}}
 
     # C (a) Hauptkomponenten
     result["C_engpass"] = {"a_hauptkomponenten_modulausgaben": pca_components(pred),
