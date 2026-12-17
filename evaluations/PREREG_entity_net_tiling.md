@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht (par.4i-h-5). -->
-<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H1 ST bei 800 Sims, H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht; doppeltes Suchbudget (H1) traegt nicht, -0,06 (SE 0,98) gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1779,6 +1779,33 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   `tools/chains/entity_g3_h1_arena_remote.md`. Kosten (HERLEITUNG aus t91/t92: 2.614 / 2.580 s je Seed, 16 Threads; nur
   Seite B sucht doppelt): rund das 1,5-fache, rund 4.000 s je Seed. Trockenlauf der geaenderten Kette steht aus (nicht
   neben der DAgger-Erzeugung).
+  **ERGEBNIS 2026-12-18: doppeltes Suchbudget traegt NICHT (Nullbefund).** Gelaufen auf der ZWEITMASCHINE (t95 fertig
+  2026-12-17 22:54, t96 2026-12-18 00:11), Artefakte ueber die Freigabe gelesen (Nutzer 2026-12-18: *"Du liest die
+  Freigabe"*), SHA-256 aller Dateien gleich der Quelle, `evaluations/artifacts/g3_b20st2x_t95_*`, `g3_b20st2x_t96_*`,
+  Specs `g3_b20st2x_specs/`. Nachgeprueft: Seite A g3-b18sN mit 565/64/96/200/400 und `r5_net_sims` 400, Seite B
+  g3-b20sN mit 1130/128/192/400/800, `r5_net_sims` 800, `tiling_leaf_enumeration` 1; Arena-Seeds 20261433/34 wie
+  t91/t92. Auswertung `tools/probes/paired_reference_arena_summary.py`, Ergebnis
+  `evaluations/artifacts/g3_h1_paired_vs_t91_t92.json`. Grundmenge 200 Paare (400 Partien) je Seed, Einheit Punkte je
+  Partie, B minus A, Block 5 Paare, gepaart nach Blockposition (Block-Seeds und Seite A in beiden Arenen gleich, vom
+  Skript geprueft):
+
+  | Seed | Margin H1 (t95/t96) | Margin ST@400 (t91/t92) | gepaart je Block | SE | z | Bloecke |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 1 | -6,19 | -5,56 | -0,63 | 1,33 | -0,47 | 40 |
+  | 2 | -4,39 | -4,90 | +0,51 | 1,44 | +0,35 | 40 |
+  | gepoolt | -5,29 | -5,23 | **-0,06** | 0,98 | -0,06 | 80 |
+
+  Nach der Leseregel (mindestens +2,0 und z >= 2) traegt das Suchbudget allein nicht; das 95-%-Intervall
+  (-2,0; +1,9, HERLEITUNG aus Mittel +-1,96 SE) schliesst einen Gewinn von +2,0 knapp aus. Die Seeds sind uneins im
+  Vorzeichen, beide innerhalb 1 SE. Folge: "andere Suche" (Form) bleibt offen; H2 (ST in Runde 5) ist der naechste
+  Hebel dieser Reihe. Sechs Kennzahlen, Seite B, H1 minus ST@400 (Seed 1 / Seed 2): volle Spalten +0,02 / -0,03,
+  Spalten >= 4 -0,05 / +0,02; volle Reihen -0,03 / 0,00, Reihenfuellung -0,17 / +0,09; Strafleiste +0,44 / +0,71
+  (beide Seeds mehr Strafe); eigene Punkte -1,55 / -0,09; Margin -0,63 / +0,51. Plattenpunkte A minus B gesamt
+  0,96 gegen 1,44 (s1) und 0,28 gegen 0,40 (s2); je Kriterium kein gleichgerichtetes Muster ueber beide Seeds
+  ausser "Mehrfarbige Felder" (s1 -0,67 gegen +0,42, s2 -0,51 gegen +0,06, also B dort besser; n 78 / 80 Paare mit
+  aktivem Kriterium, ungetestet). Netto je Runde H1 minus ST@400: s1 R4 -1,35, s2 R4 +0,68 und R5 -0,68, Rest
+  unter 0,5. Laufzeit (aus dem Artefakt, 16 Threads, ZWEITMASCHINE, keine Nebenlast gemeldet): 4.111,7 s / 4.373,0 s,
+  10,28 / 10,93 s je Partie gegen 6,53 / 6,45 bei t91/t92, also das 1,6- bis 1,7-fache.
 - **Hebel 2, ST in Runde 5 (Arm H2):** Bau: ST-Blatt in R5 mit echtem Endstand ueber `enumerate_round5_adaptive`
   (heute ST nur R1-R4, `engine/src/net_mcts/tiling_leaf.rs:216-217`), Spec-Knopf, Default aus bitgleich. Dann
   Kostenmessung (Form par.4i-f, 20 Partien je Arm gepaart, s je Partie ohne/mit) und Arena g3-b20sN mit ST R1-R5
