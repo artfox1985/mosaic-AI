@@ -1204,6 +1204,28 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      Bau greppen. Messung und Leseregel wie Runde 1 (K8a gegen g3-b18sN, dieselben 500 Stellungen, gepaart gegen
      g3-b20sN, Fortschritt bei mindestens 4 Prozentpunkten), dazu Wert-Brier nicht schlechter als g3-b20sN.
      Start nur nach Wort des Koordinators zur Maschinenzeit.
+     **Festgelegt vor dem Lauf (2026-12-17; Nutzer-Wort ueber den Koordinator: *"DAgger volles Fenster"*; Bau Commit
+     `d03e4b5f`):** Kennung **g3-b28sN**, Kette `tools/chains/entity_g3_dagger_r1_train.ps1 -Variant f`, Rezeptklassen
+     `f1`/`f2`. (1) Mechanismus: Baustein `engine/py/file_row_weight.py`, Option `--file-weight-share REGEX=ANTEIL`
+     (15 Zeilen in `train.py`); Wiederholung in der Liste geht nicht (`tools/build_cache_incremental.py:224-226` bricht
+     bei Duplikaten ab). Der Cache traegt keine Datei je Zeile; der Merge schreibt dafuer die Beilage
+     `<cache>.filerows.json` (Zeilen je Datei in sortierter Merge-Reihenfolge), der Baustein prueft Namen und
+     Zeilensumme gegen den Trainings-Split und multipliziert den Faktor k auf `policy_weights` UND `value_weights`
+     (`rw` allein wirkt nicht auf die Policy: `engine/py/train_losses.py:342-347`, `fold_value_weight` danach). Default
+     aus bitgleich: Probelauf eine Epoche, gleicher Seed, SHA-256 der Tensoren vor/nach `7194b02c...` gleich (selbst
+     nachgerechnet). (2) **Anteil 0,2 (SETZUNG, Bezug Runde 1)** heisst: die DAgger-Zeilen tragen im TRAININGS-Split
+     rechnerisch 20 Prozent der Gewichtssumme im Policy-Verlust und in den wertartigen Verlusten (Margin-Wert,
+     Rundenbloecke im Rumpftraining, Punkte, Gegnerpunkte; je gewichtetes Mittel mit Gewichtssumme als Nenner); k aus
+     den Zeilenzahlen, der reale Policy-Anteil weicht wegen Zeilen mit `pol_w` 0 leicht ab (Probelauf 0,2024) und steht
+     im Manifest (`file_weight_share_report`). Validierung ungewichtet (eigener Datensatz, bekommt die Option nicht).
+     Das Nachtraining der Rundenbloecke (`round_block_probe`) liest die Option nicht und sieht den natuerlichen Anteil
+     (rund 2 Prozent); bewusst so belassen, gemessen wird K8a am Hauptkopf. (3) Warm aus g3-b20sN, volles
+     Nachtraining (wie B), 2 Epochen, lr 5e-5 cosine, `lr_t_max` 2, Epochenwahl kleinste `policy_val_loss`. (4) Liste
+     je Seed `data/window_dagger_r1f_sN.txt` = 5.200 Fensterdateien plus 100 DAgger-Dateien; `val_frac` 0,0189 ergibt
+     bei 5.300 Dateien 100 Val-Dateien, `MOSAIC_VAL_POOL` trifft genau die 100 Val-Dateien des Fensters (Schnittmenge
+     selbst gezaehlt: 100), kein DAgger-Name in Val. Cache nur Zusammenfuegen vorhandener Bloecke. Kosten (HERLEITUNG
+     aus g3-b20: 6.839,7 s fuer 4 Epochen): rund 3.400 s Training je Seed plus Nachlauf, beide Seeds 2-2,5 h GPU,
+     neben CPU-Laeufen GEBREMST.
 3g. **Mehr DAgger-Partien, registriert 2026-12-17 (Nutzer: *"und denkst 2000 partien sind ausreichend? ... alternativ
      können wir auch mehr partien einplanen wenn die erfolgsschancen dadurch steigen"*):** je Seed 1.000 weitere
      Partien in der Erzeugungsform von Runde 1 (Schueler g3-b20sN mit S0 plus ST, Lehrer-Relabel g3-b18sN @400),
