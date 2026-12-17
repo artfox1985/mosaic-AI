@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, fuenf Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
-<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); DAgger 3f g3-b28 auswerten, danach 3g (par.4i-h-4); ST in Runde 5 Kostenmessung und Arena vorschlagen (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1; D3-Gesamtnetz gegen Loeser -8,44 (z -14,7), so schwach wie g3-b20: das Modul ersetzt den Loeser nicht (par.4i-h-5). -->
+<!-- OFFEN: DAgger 3f g3-b28 auswerten, danach 3g (par.4i-h-4); ST in Runde 5 Kostenmessung und Arena vorschlagen (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1607,7 +1607,13 @@ Laufzeit Teil E rund 650 s je Seed auf 6 Threads, GEBREMST neben t93 und 3f).** 
   die Endwertung, und g3-b18 liest sie fast direkt aus den Loeser-Werten; das Modul trifft sie dort am schlechtesten.
   Ob die Arena-Luecke in R5 liegt, zeigt die Rundenzerlegung von t93/t94 (`_rounds`-Artefakt).
 
-**Arena t93 (Seed 1) und Rundenzerlegung, ZWISCHENSTAND bis t94 (2026-12-17; Verdikt erst gepoolt).** Artefakte
+**VERDIKT Arena D3-Gesamtnetz gegen Loeser (2026-12-17): das Modul ersetzt den Loeser nicht.** Gepoolt 80 Bloecke
+(t93 und t94, je 200 Paare = 400 Partien, Einheit Punkte je Partie, B minus A, aus `per_pair_scores`, Bloecke zu 5
+Paaren): **-8,44 (SE 0,58, z -14,7)**; je Seed -8,55 (SE 0,90) und -8,32 (SE 0,73). Siege t94 275 : 125 fuer g3-b18s2,
+Punkte 66,44 gegen 58,12, Wanduhr 5.621,3 s bei 14 Threads (GEBREMST). Nach der Leseregel ein Verlust in der
+Groessenordnung von g3-b20 (S0 -7,74, SE 0,68): Stufe 2 aus dieser Arena heraus nicht begruendet.
+
+**Arena t93 (Seed 1) und Rundenzerlegung (2026-12-17; t94 in der zweiten Tabelle).** Artefakte
 `evaluations/artifacts/d3_t93_p2_g3-b24s1_t1rb_*`; vom Koordinator nachgerechnet. g3-b18s1 (A, mit Loeser-Eingaben) gegen
 g3-b24s1_t1rb (B, D3-Gesamtnetz), 200 Paare @400, Blockgroesse 5, 14 Threads, Wanduhr 5.717,7 s (GEBREMST: Diagnose-Sonde,
 3f-Training und cargo-Builds daneben). Siege 292 : 108 (n 400 Partien), Punkte 65,71 gegen 57,16 je Partie.
@@ -1620,6 +1626,13 @@ g3-b20s1 gegen g3-b18s1 in t89):
 | Rundensaldo g3-b20 (t89) | -0,61 | -1,40 | -2,56 | -1,85 | -0,94 | -7,37 |
 | Tiling-Punkte D3 | -0,32 | -1,12 | -1,80 | -1,32 | -1,35 (z -3,4) | -5,90 (z -10,5) |
 | Strafe D3 (positiv gezaehlt) | +0,32 | +0,84 | +0,26 | +0,36 | -0,17 | +1,61 |
+
+t94 (Seed 2), dieselben Einheiten: Rundensaldo -0,35 / -1,77 / -2,43 / -2,51 / -0,52 (z -1,1) / gesamt -7,58 (z -11,8);
+Tiling-Punkte -0,35 / -1,52 / -1,95 / -2,35 / -1,84 (z -4,5) / -8,00 (z -12,9); Strafe -0,04 / -0,28 / +0,32 / +0,04 /
+-0,57 / -0,53 (z -1,1); Spezialpunkte R5 +0,75 (z +3,7); vollendete Reihen gesamt +0,46 (z +4,0). In t94 traegt die
+Strafe den Verlust NICHT (gesamt -0,53, z -1,1); der Verlust ist dort fast ganz Tiling-Punkte, auch in R5 (-1,84). Die
+Strafe-Lesart aus t93 haelt also ueber die Seeds nicht; was in beiden Seeds bleibt: weniger Tiling-Punkte in jeder Runde
+bei mehr vollendeten Reihen.
 
 Dazu D3: vollendete Reihen +0,57 (z +5,5), Spezialpunkte R5 +0,51. Lesart: (a) D3 verliert fast genau wie g3-b20, beide
 Wege ohne Loeser verlieren an derselben Stelle. (b) Der Saldo-Verlust liegt in R2-R4; in R5 fehlen trotzdem Tiling-Punkte
@@ -1673,7 +1686,7 @@ dasselbe hinaus: ein Netz ohne Loeser-Eingaenge, das ueber Suche und Ergebnis le
 Startpunkt: das Modul startet funktional nah am Lehrer (offline 7 % abweichende Zuege), traegt aber einen Engpass von
 92 Werten in Loeser-Form; der DAgger-Schueler ist ein gewoehnliches Netz, offline weiter weg (23 %), ohne
 Sonderstruktur. Welcher Start besser ist, entscheiden die laufenden Messungen: spielt das Modul in t93/t94 so schwach
-wie g3-b20, hat es fuer g4 keinen Vorsprung; erklaert die Diagnose die Luecke und laesst sie sich schliessen (etwa
+wie g3-b20, hat es fuer g4 keinen Vorsprung (ERGEBNIS 2026-12-17: ja, -8,44 gegen -7,74, Verdikt oben); erklaert die Diagnose die Luecke und laesst sie sich schliessen (etwa
 Training auf S0-Endstaenden), waere es ein besserer g4-Start; fuer DAgger zeigen 3f/3g, wie nah der Schueler an den
 Lehrer kommt. Beide Wege bleiben bis zu diesen Ergebnissen im Rennen.
 
