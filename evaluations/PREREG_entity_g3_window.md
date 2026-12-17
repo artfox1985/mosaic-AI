@@ -607,8 +607,9 @@ Zusatz 2026-12-08:
 
 - g2-Fenster par.3 (Wuerfel-Klasse), par.4 (DAgger-Korpus; Lesart (1) bis (3) des Koordinators), par.5 (Punkt d):
   entschieden bzw. umgesetzt, Fundstellen je Vermerk dort.
-- Rezeptfrage Traeger-Maske: offen, aber schon gefuehrt in par.4 oben (Vorbehalt) und in
-  `PREREG_entity_g2_carrier_mask_arena.md` par.4; hier nicht doppelt.
+- Rezeptfrage Traeger-Maske: fuer g3 ENTSCHIEDEN, keine Maske (Nutzer 2026-12-10, par.13.2 unten; umgesetzt in
+  `models/entity_g3_train.recipe.json`). Der Vorbehalt in par.4 oben und in
+  `PREREG_entity_g2_carrier_mask_arena.md` par.4 betraf g2 (Nachtrag dort im Schluss, 2026-12-17).
 - Weg C und Ausflug, Arme g2-b02 bis g2-b05: NACH g3 VERSCHOBEN (Nutzer 2026-12-11), gefuehrt in
   `PREREG_entity_deviation_excursion_benefit.md` par.8; in den Versuchsplan g3 noch nicht aufgenommen.
 - Armtabelle g2-Fenster par.5b, Zeile g2-b28: ENTSCHIEDEN (`PREREG_entity_g2_carrier_mask_arena.md` par.4 "ERGEBNIS").

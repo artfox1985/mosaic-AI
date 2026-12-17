@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Wie spielt das g2-Netz ohne Traeger-Maske gegen g2-b01, an der Policy-Epoche 7 (g2-b25) und an Epoche 2 (g2-b28)? | Beleg: GESCHLOSSEN auf Nutzer-Anweisung 2026-12-14; g2-b25 schadet (gepoolt -2,19 Punkte je Partie, z -3,00), g2-b28 ohne nachgewiesenen Unterschied (z +1,70); Rezeptfrage vom Nutzer zurueckgestellt, die Maske bleibt bis auf Weiteres (par.3, par.4). -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Wie spielt das g2-Netz ohne Traeger-Maske gegen g2-b01, an der Policy-Epoche 7 (g2-b25) und an Epoche 2 (g2-b28)? | Beleg: GESCHLOSSEN auf Nutzer-Anweisung 2026-12-14; g2-b25 schadet (gepoolt -2,19 Punkte je Partie, z -3,00), g2-b28 ohne nachgewiesenen Unterschied (z +1,70); in g2 blieb die Maske (par.3, par.4); ab g3 ohne Maske (Nutzer 2026-12-10, `PREREG_entity_g3_window.md` par.13.2; Nachtrag im Schluss). -->
 # Ohne Traeger-Maske: g2-b25 und g2-b28 gegen g2-b01
 
 Ausgelagert am 2026-12-04 aus `PREREG_entity_g2_window.md` par.5b (Absaetze zu g2-b25, Arena g2-b25 gegen g2-b01, Arena g2-b28 gegen g2-b01) (Nutzer: *"die stammdatei ist viel zu gross"*); der Text ist woertlich verschoben, angepasst sind nur
@@ -219,3 +219,11 @@ g2-b25 gegen g2-b01 vermengt den Wegfall der Maske mit der Auswahl der Policy-Ep
 ## Schluss (2026-12-14)
 
 Vom Nutzer am 2026-12-14 geschlossen ("kannst schliessen"). Die Maske bleibt bis auf Weiteres (par.3, par.4). Kein weiterer Bau unter dieser Prereg.
+
+**Nachtrag 2026-12-17 (Nutzer: "Prereg nachziehen", nach dem Abgleich `docs/audit_entity_prereg_vs_code.md` Befund 1):**
+"bis auf Weiteres" galt fuer g2. Fuer g3 hatte der Nutzer schon am 2026-12-10 entschieden: alle 52.000 Partien mit
+voller Suche und Policy-Ziel, keine Maske (`PREREG_entity_g3_window.md` par.13.2, Zitat dort). Umgesetzt im g3-Rezept
+`models/entity_g3_train.recipe.json` (Beschreibung: "KEIN Traeger-Manifest (jede Datei traegt Policy, keine Maske)").
+Alle g3-Netze, darunter der Champion-Kandidat g3-b18s2, sind ohne Maske trainiert. Die Rezeptfrage ist damit fuer die
+Linie ab g3 entschieden; offen bleibt sie nur fuer einen kuenftigen Korpus, der wieder masken-pflichtige Dateien
+(Schwarm, `value_only`) enthaelt.
