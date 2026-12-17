@@ -1,4 +1,4 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: Stufe M TRAEGT (u3349 gegen u2549 +4,16 Punkte, 8 SE; par.8.3) und steht im Rezept. S1 faellt aus: Wertkopf-Probe auch nach den Ausfluegen -16,9 (par.8.5); weiter in PREREG_coupled_sibling_rollouts.md. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Macht eine kleine, auf der GPU gebuendelte Suche als LEHRER im Training (nur an Stellen, wo Suche und Netz auseinanderliegen) das suchfreie Entity-Netz staerker als reines PPO, bei vertretbarer Mehrzeit? | Beleg: Stufe M TRAEGT (u3349 gegen u2549 +4,16 Punkte, 8 SE; par.8.3) (das Rezept `ppo_entity.recipe.json` ist mit der PPO-Linie am 2026-11-30 entfernt). S1 faellt aus: Wertkopf-Probe auch nach den Ausfluegen -16,9 (par.8.5); weiter in PREREG_coupled_sibling_rollouts.md. -->
 
 # Vorregistrierung: Suche als Lehrer an den Abweichungsstellen, Margin-Kritiker
 
@@ -306,3 +306,7 @@ entfallen mit. Stufe M bleibt der tragende Befund dieser Prereg (par.8.3) und st
 (`models/ppo_entity.recipe.json`). Die Ordnungsfrage des Kritikers geht an
 `PREREG_coupled_sibling_rollouts.md`; eine Suche kann dort nach dem Nutzer spaeter angehaengt
 werden, dann mit eigener Leseregel.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+Das Rezept `models/ppo_entity.recipe.json` (Stufe M) existiert nicht mehr: die PPO-Linie wurde mit Commit `d55382ee` (2026-11-30), die Rezepte ohne Rolle mit `af367a0d` entfernt. Die Aussage "steht im Rezept" gilt nur noch als Protokoll. S1 wurde nie gebaut (Grep auf `lookahead-value`, `clone_world`, `rollout_teacher`: keine Treffer).

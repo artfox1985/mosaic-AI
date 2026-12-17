@@ -387,3 +387,7 @@ Schaden von R1 kam aus der flachen Suche der Hauptentscheide in R1-R2, nicht aus
 Rotation mit 64 und Mondreihenfolge mit 96 Sims kosten nichts, mehr Tiefe am Hauptentscheid traegt
 bei g1 aber nicht. Ein billigeres Profil (Teilknoten kuerzen, Hauptentscheid bei 400) waere damit
 eine Kostenfrage, keine Staerkefrage; nicht gemessen.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+Die in par.4d genannten Dateien `models/entity_line_tiling_s0.spec.json` und `models/v35-b16_brierbest_node_sims_r2.spec.json` sind mit Commit `af367a0d` entfernt. Die Spec-Rolle der Linie tragen `models/g3-b06sN`, `g3-b18sN`, `g3-b20sN` (alle mit `node_kind_net_sims` main 565, rotation 64, moon_order 96, stack_sub 200, slot_only 400, `tiling_value_select` 1, `floor_shaping_w` 0.0).

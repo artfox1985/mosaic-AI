@@ -174,3 +174,7 @@ Stufe 0 ist eine Diagnose; sie waehlt die Richtung von Stufe 1, sie promotet nic
 ## par.9 Projektende (2026-11-28)
 
 Nutzer 2026-11-28: *"Wir beenden das projekt nun."* Die Linie wird nicht weiter verfolgt; die Datei bleibt als Protokoll liegen. Stufe 0 ist nie gelaufen; der Bau `--log-critic-a/b` und `tools/probes/panel_skill_decomposition.py` liegen ungelaufen im Baum.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+`--log-critic-a/b` und `tools/probes/panel_skill_decomposition.py` liegen nicht mehr im Baum (PPO-Linie mit Commit `d55382ee` entfernt; Grep ohne Treffer). Der Satz in Zeile 176 gilt nur noch als Protokoll.

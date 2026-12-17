@@ -11,6 +11,14 @@ kartiert. Ihre Befunde sind Behauptungen. Jedes "fehlt" und jedes "widerspricht"
 unten habe ich selbst nachgegriffen (Marke **[selbst]**). Zeilen ohne Marke sind
 die Agentenangabe ohne eigene Nachlese (Marke **[Agent]**).
 
+## 0. Korrekturstand (2026-12-17, nach dem Audit)
+
+Nachgezogen (Nachtrag-Absatz am Dateiende, bei zwei Preregs auch der Zeile-1-Kopf; Index neu erzeugt): Nr. 3, 4, 5, 6, 7
+(`disagreement_search_teacher`, `difficulty_levels`, `ppo_entity_training`, `base_and_specialist`,
+`attention_architecture`) sowie Nr. 11 (`search_knobs`, `round_result_heads`) und Nr. 15 (`g2_actor_critic`).
+Nr. 1 (Traeger-Maske): auf Nutzer-Entscheid in `carrier_mask_arena` und `g3_window` nachgezogen. Offen, weil Nutzer-Entscheid noch ausstehend: Nr. 2 (Zweig `game`). Nicht angefasst: Nr. 8
+(`net_tiling` wird von der Netz-Tiling-Sitzung bearbeitet), Nr. 9, 10, 12, 13, 14.
+
 ## 1. Befunde, nach Tragweite
 
 ### widerspricht

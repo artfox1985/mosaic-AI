@@ -1417,3 +1417,7 @@ von 04:07 bis gegen 06:00 lief ein Spiel auf derselben GPU, Updates dort 60-420 
 ## par.10 Projektende (2026-11-28)
 
 Nutzer 2026-11-28: *"Wir beenden das projekt nun."* Die Linie wird nicht weiter verfolgt; die Datei bleibt als Protokoll liegen. Endstand: P3 nie bestanden. Bestes gemessenes Netz gegen Tessa @400 ohne Suche ist K2 u3874 (par.9.13: 32:68 Partien, -7,8 Punkte je Partie); u4374 legte gegen u3874 +0,98 Punkte zu (par.9.14, kein Nachweis). Tessa bleibt Champion.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+Die Aussagen "bleibt im Code" / "bleibt in `ppo_train.py`" (par.9.11, Z.428, 454, 1285, 1289) sind ueberholt: die PPO-Linie samt `tools/ppo`, `engine/src/batch_env.rs`, `--a-tessa-phases` und dem Rust-Test `tessa_phase_mask_limits_tessa_to_masked_phases` wurde mit Commit `d55382ee` (2026-11-30) entfernt; Grep ueber `*.py`, `*.rs`, `*.ps1`, `*.json` im Baum ergibt keine Treffer. Die Datei bleibt als Protokoll.

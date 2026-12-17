@@ -1223,3 +1223,7 @@ Tessa @400 mit Tessas Spec, deterministisch, ohne Wurzelrauschen, `M = 8` je Kan
 **Folge (Nutzer-Entscheid 2026-11-23):** *"TV brauchen wir nicht grossartig besprechen. Das muss
 das netz einfach lernen."* Kein Hauptlauf, kein eigener Bau fuer Seitenarm T. Das Tiling lernt
 die Entity-Linie ueber PPO (`PREREG_ppo_entity_training.md` par.4, Mass in P1 par.5).
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+tract 0.23 ist gemergt: `engine/Cargo.toml` fuehrt `tract-onnx = "=0.23.10"` (Entscheid und Merge 2026-11-30, `PREREG_entity_search_generations.md` par.5, par.10.11). Die Aussagen "tract 0.23 nur auf Branch" und "auf main (tract 0.21)" (par.7b Folge, par.9) sind damit ueberholt.

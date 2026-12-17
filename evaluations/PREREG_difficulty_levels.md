@@ -1,4 +1,4 @@
-<!-- STATUS: UEBERHOLT | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: Leiter war auf v30 vertagt (par.13); v30 und Tessa sind durch, die Entity-Linie loest Tessa ab. UEBERHOLT (Nutzer 2026-12-02): die Leiter wird neu aufgesetzt, wenn das finale Entity-Netz steht; Zuschnitt und gebaute Schritte (par.4.1/4.1a, Weg A Schritte 1, 2, 1b, models/levels/beginner.spec.json) bleiben als Vorlage. -->
+<!-- STATUS: UEBERHOLT | Frage: Welche Schwierigkeitsstufen bietet die GUI beim Spiel gegen das Netz an, und woran ist jede Stufe gemessen? | Beleg: Leiter war auf v30 vertagt (par.13); v30 und Tessa sind durch, die Entity-Linie loest Tessa ab. UEBERHOLT (Nutzer 2026-12-02): die Leiter wird neu aufgesetzt, wenn das finale Entity-Netz steht; Zuschnitt und gebaute Schritte (par.4.1/4.1a, Weg A Schritte 1, 2, 1b) bleiben als Vorlage; `models/levels/beginner.spec.json` ist inzwischen entfernt. -->
 
 # Vorregistrierung: Schwierigkeitsstufen beim Spiel gegen das Netz
 
@@ -1126,3 +1126,7 @@ spaeterer Nutzer-Entscheid.
 Die Leiter war auf v30 vertagt, damit nicht auf ein Modell geeicht wird, das am Ende nicht spielt (par.13). Mit der
 Entity-Linie gilt derselbe Grund fuer Tessa. Neu aufsetzen, wenn das finale Entity-Netz feststeht; Zuschnitt und
 gebaute Schritte dienen dann als Vorlage.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+`models/levels/beginner.spec.json` ist nicht mehr im Baum (entfernt mit Commit `af367a0d`); die gebauten Code-Schritte (`SearchConfig.heuristic_variant`, `PyGame::load_search_spec`, die sechs optionalen Spec-Felder) stehen weiter in `engine/src/net_mcts/search_config.rs` und `engine/src/py.rs`. Die Aussagen "bleibt" in par.13 und im Abschluss gelten nur fuer diese Code-Schritte.

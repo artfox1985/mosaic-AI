@@ -162,3 +162,7 @@ registriert VOR dem Lauf; Werkzeuge gebaut 2026-12-04, nichts gemessen):**
     (Manifest-Lesungen, Index-Generator) und durchgehend das GPU-Training. Bloecke 1 und 2 von Arena (1) sind danach
     exklusiv und unter Build-Last Feld fuer Feld gleich reproduziert (`arena_load_bytecheck_*.json`); die uebrigen
     Bloecke sind nicht einzeln nachgeprueft.
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+Der Bau fuer g2-b30 (Export `tools/export_actor_critic_onnx.py`, nativer Pfad `load_actor_critic` in `engine/src/entity_infer.rs`) steht inzwischen im Baum; der Vermerk "IN ARBEIT, nicht gebaut" in par.1 ist ueberholt.

@@ -670,3 +670,7 @@ Damit ist die Frage dieser Prereg beantwortet (Form d traegt, par.12) und ihre F
 Gewichtung der Rundenmarge in den fruehen Runden ist als kleinerer, nicht registrierter Kandidat in
 `PREREG_entity_net_tiling.md` erwaehnt.
 
+
+## Nachtrag 2026-12-17 (Audit Prereg gegen Code)
+
+Die Kette `tools/chains/entity_g3_b19.ps1` (par.13) ist nicht mehr im Baum; die Stufen bauen `entity_g3_b20.ps1` und die uebrigen g3-Ketten ueber `tools/chains/g3_block_stages.ps1`.
