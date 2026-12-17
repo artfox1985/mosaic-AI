@@ -41,7 +41,6 @@
       "towers_phase": 1,
       "epochs": 3,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "towers_value_base_grad_scale": 1.0,
@@ -51,7 +50,6 @@
       "description": "g2-b46 Abschnitt B Stufe a: Wert-Verlust AN (Gewicht config.py), sein Gradient laeuft durch den festen Turm in die Basis (Faktor 1). Aufruf: --name g2-b46as<N> --load g2-b46s<N>_a_ep<E> --epochs <8-E> --seed <N>.",
       "towers_phase": 1,
       "select_by_brier": false,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_freeze_value_tower": true,
       "towers_value_base_grad_scale": 1.0
@@ -60,7 +58,6 @@
       "description": "g2-b46 Abschnitt B Stufe b: Wert-Verlust AUS (Gewicht 0, Kontrolle). Aufruf: --name g2-b46bs<N> --load g2-b46s<N>_a_ep<E> --epochs <8-E> --seed <N>.",
       "towers_phase": 1,
       "select_by_brier": false,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_freeze_value_tower": true,
       "value_weight": 0.0

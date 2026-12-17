@@ -47,11 +47,6 @@
       "description": "g2-b33 Kritiker mit Zeilen-Maske (falls g2-b31 Lesung 1 und 2 NICHT erfuellt): Policy mit Gewicht 0, Wert/points/opp_points wie g2-b25.",
       "policy_weight": 0.0
     },
-    "critic_game": {
-      "description": "g2-b33 Kritiker mit Partie-Maske von g2-b31 (falls dort Lesung 1 und 2 erfuellt): Policy mit Gewicht 0, Wert/points/opp_points wie g2-b25.",
-      "policy_weight": 0.0,
-      "margin_value_subsample_unit": "game"
-    },
     "actor_points": {
       "description": "g2-b35-Kandidat: Policy und points an, Wert und opp_points mit Gewicht 0.",
       "value_weight": 0.0,
@@ -61,12 +56,6 @@
       "description": "g2-b35-Kandidat: Wert und points an, Policy und opp_points mit Gewicht 0, Zeilen-Maske.",
       "policy_weight": 0.0,
       "opp_points_weight": 0.0
-    },
-    "critic_no_opp_game": {
-      "description": "g2-b35-Kandidat: Wert und points an, Policy und opp_points mit Gewicht 0, Partie-Maske von g2-b31.",
-      "policy_weight": 0.0,
-      "opp_points_weight": 0.0,
-      "margin_value_subsample_unit": "game"
     }
   }
 }

@@ -786,14 +786,6 @@ def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epo
           "value_target_variant": rargs["value_target_variant"],
           "margin_target": rargs["margin_target"],
           "epochs": int(rargs["epochs"]) if base_epochs is None else int(base_epochs)}
-    # Die Sonde zieht die Stichprobe nur zeilenweise (`set_value_subsample_epoch`); eine Basis mit
-    # Partie-Einheit (g2-b31, --margin-value-subsample-unit game) wuerde sie still falsch
-    # nachbilden. Abbruch statt stiller Abweichung.
-    for _src, _unit in (("Rezept", rargs.get("margin_value_subsample_unit", "row")),
-                        ("Manifest", cli.get("margin_value_subsample_unit", "row"))):
-        if _unit != "row":
-            raise SystemExit(f"ABBRUCH: {_src} traegt margin_value_subsample_unit {_unit!r}; die "
-                             f"Sonde kennt nur die Zeilen-Stichprobe.")
     problems = []
     for key in st:
         want = cli.get(key)

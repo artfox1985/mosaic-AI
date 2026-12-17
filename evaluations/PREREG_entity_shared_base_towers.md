@@ -26,7 +26,7 @@ stammdatei ist viel zu gross"*). Die Armtabelle der Generation g2 bleibt dort un
 - **g2-b31** (Wert-Unterstichprobe auf Partie-Ebene): prueft das Auswendiglernen direkt am gemeinsamen Netz. Traegt
   die Partie-Maske dort (Lesung 1 und 2), uebernimmt sie der Wert-Turm von g2-b35. **ERGEBNIS 2026-12-05: keine
   Lesung erfuellt** (`PREREG_entity_g2_window.md`, Absatz "g2-b31", ERGEBNIS; seit 2026-12-08 `PREREG_entity_g2_lambda_sweep.md` par.7); der Wert-Turm laeuft mit der
-  Zeilen-Maske (`phase2_row`), `phase2_game` wird nicht gefahren.
+  Zeilen-Maske (`phase2_row`), `phase2_game` wird nicht gefahren (Klasse am 2026-12-17 gestrichen).
 - **Rollenbezogene Auslastungssonde:** sagt, ob Policy und Wert verschiedene Einheiten nutzen und ob eine Rolle mit
   halber Breite auskommt; Hinweis fuer die Breite der Tuerme, kein Ersatz fuer diesen Arm.
 
@@ -91,7 +91,7 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
 
 - **Vorhandene Bausteine (2026-12-04 geschrieben, NICHT kompiliert, getestet oder gegengelesen):** einzeln
   abschaltbare Verluste in `train.py` (`--policy-weight`, `--opp-points-weight`, dazu `--value-weight`,
-  `--points-weight`), Partie-Maske (`--margin-value-subsample-unit game`), native Inferenz fuer das zusammengesetzte
+  `--points-weight`), Partie-Maske (`--margin-value-subsample-unit game`, am 2026-12-17 zurueckgebaut, `PREREG_entity_g2_lambda_sweep.md` par.7), native Inferenz fuer das zusammengesetzte
   Netz von g2-b30 (deckt die Bauform von g2-b35 NICHT ab).
 - **Reihenfolge:** die Entscheide par.3 liegen vor; Bau, dann g2-b31 vor dem Wert-Turm (wegen der Maske).
 - **BAU GESCHRIEBEN 2026-12-04 (Subagent; NICHT ausgefuehrt, kein Test gelaufen, vom Koordinator nur `forward`
@@ -99,7 +99,7 @@ werden"*; registriert VOR dem Bau, Bauform seit 2026-12-04 in allen drei Punkten
   liest `base.detach()` (:121), `points` liest `base` (:126), Policy ueber `fusion` (:120); Einfrieren
   `freeze_base_and_policy` (:177), eingefrorene Module bleiben im eval-Modus (:202). Warmstart
   `load_towers_from_joint` (:272). Training: `train.py` mit `--entity-architecture joint|towers` und
-  `--towers-phase 1|2`; Rezept `models/entity_g2_b35.recipe.json` (Klassen `phase1`, `phase2_row`, `phase2_game`);
+  `--towers-phase 1|2`; Rezept `models/entity_g2_b35.recipe.json` (Klassen `phase1`, `phase2_row`, `phase2_game`; `phase2_game` am 2026-12-17 gestrichen);
   Kette `tools/chains/entity_g2_b35.ps1` (Schritte train1, eval1, train2, eval2); Export
   `tools/export_towers_onnx.py`; Paritaet `tools/probes/towers_parity.py`; Tests
   `tools/tests/test_entity_towers_net.py`. Versionen `g2-b35sN_p1`, `_p2row`, `_p2game`.

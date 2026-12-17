@@ -47,16 +47,7 @@
       "towers_phase": 2,
       "policy_weight": 0.0,
       "points_weight": 0.0,
-      "select_by_brier": true,
-      "margin_value_subsample_unit": "row"
-    },
-    "phase2_game": {
-      "description": "g2-b35 Phase 2, Partie-Maske (jede Partie mit allen Zeilen in genau jeder vierten Epoche, wie g2-b31): sonst wie phase2_row.",
-      "towers_phase": 2,
-      "policy_weight": 0.0,
-      "points_weight": 0.0,
-      "select_by_brier": true,
-      "margin_value_subsample_unit": "game"
+      "select_by_brier": true
     },
     "phase2_cold512": {
       "description": "g2-b36 (PREREG_entity_shared_base_towers.md par.5b): Phase 2 wie phase2_row, aber Wert-Turm KALT (value_fusion 512/512, value_head und Rundenbloecke neu mit dem Lauf-Seed; S1, S2 und points aus --load g2-b35sN_p1_epE). Kontrolle fuer den Start. Aufruf: --name g2-b36s<N> --load g2-b35s<N>_p1_ep<E> --seed <N>.",
@@ -64,7 +55,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 512,
       "towers_value_init": "cold"
     },
@@ -74,7 +64,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 256,
       "towers_value_init": "cold"
     },
@@ -84,7 +73,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold"
     },
@@ -94,7 +82,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 512,
       "towers_value_init": "cold",
       "towers_value_head_hidden": 32
@@ -138,7 +125,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "opp_points_head": true
     },
     "phase2_b48a": {
@@ -147,7 +133,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "margin_value_subsample_q": 1.0,
       "margin_value_subsample_q_by_round": "0.0625,0.0625,0.25,0.25,0.25"
     },
@@ -157,7 +142,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "margin_value_subsample_q": 1.0,
       "margin_value_subsample_q_by_round": "0.015625,0.015625,0.25,0.25,0.25"
     },
@@ -167,7 +151,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "margin_form_sigma": 1.0
@@ -178,7 +161,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "margin_form_sigma": 3.0
@@ -189,7 +171,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "margin_form_sigma_by_round": "2.04,1.96,1.80,1.49,0.94"
@@ -200,7 +181,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"

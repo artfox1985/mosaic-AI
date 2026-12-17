@@ -371,5 +371,14 @@ dem Bau und VOR dem Lauf):**
     getrennt gemessen. Der Eindruck aus dem Trainings-Val von Seed 1 (Minimum bei Epoche 4) wiederholt sich in Seed 2
     nicht und traegt auf dem Tessa-Val-Satz nicht.
   - **Folge fuer g2-b35:** Phase 2 laeuft mit der Zeilen-Maske (`phase2_row`); `phase2_game` wird nicht gefahren.
+  - **Rueckbau 2026-12-17 (Nutzer: "bau den knopf zurueck"):** `--margin-value-subsample-unit` samt Pruefung,
+    Manifest-, Resume- und Checkpoint-Feldern in `train.py`, `corpus_dataset.set_value_subsample_epoch_by_game`,
+    `margin_dist.value_subsample_mask_by_game` und die Schutzpruefung in `tools/probes/round_block_probe.py` sind
+    entfernt; ebenso die Rezeptklassen `phase2_game` (g2-b35), `critic_game`, `critic_no_opp_game` (g2-b33/Tuerme) und
+    die Klasse `base` in `models/entity_g2_b31.recipe.json` (Rezept nicht mehr lauffaehig), dazu alle Felder
+    `"margin_value_subsample_unit": "row"` in den g2-Rezepten. Beleg: SHA-256 der Gewichte (`model_state`) einer
+    Epoche, 40 Dateien, Seed 1, Zeilen-Maske q 0,25: vorher zweimal gleich, nachher gleich
+    (`251d4b2c...ab207`); unittest `test_margin_dist_head`, `test_train_manifest_flags`, `test_train_recipe` 98 Tests OK
+    (1 uebersprungen).
   - **Laufzeit der Auswertung:** Tessa-Val 32 Checkpoints 816,3 s Wanduhr (CUDA, neben dem Training g2-b35s1_p1,
     GEBREMST).

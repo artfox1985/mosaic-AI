@@ -41,7 +41,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_base_grad_scale": 1.0,
       "towers_value_base_lr_scale": 0.1,
       "lr": 1.5e-05
@@ -52,7 +51,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_base_grad_scale": 1.0,
       "towers_value_base_lr_scale": 0.01,
       "lr": 1.5e-05

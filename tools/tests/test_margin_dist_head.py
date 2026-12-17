@@ -459,78 +459,14 @@ class ValueSubsample(unittest.TestCase):
             if "s_value_sub" in ln:
                 self.assertNotIn("rw", ln.replace("s_value_sub", ""), ln)
 
-    # -- g2-b31: Stichprobe auf Partie-Ebene (`value_subsample_mask_by_game`) ------------
-    def test_by_game_each_game_exactly_8_over_period_times_in_8_epochs(self):
-        from margin_dist import value_subsample_mask_by_game
-        sizes = [((i * 37) % 90) + 10 for i in range(300)]
-        _, _, g = self._games(sizes, seed=4)
-        for period in (2, 4, 8):
-            hits = torch.zeros(len(sizes))
-            for epoch in range(8):
-                mask = value_subsample_mask_by_game(g, period, epoch, seed=1)
-                self.assertTrue(set(mask.unique().tolist()) <= {0.0, 1.0}, "keine Hochskalierung")
-                for gi in range(len(sizes)):
-                    rows = mask[g == gi]
-                    # alle oder keine Zeile der Partie
-                    self.assertIn(float(rows.sum()), (0.0, float(len(rows))), f"Partie {gi}")
-                    hits[gi] += float(rows[0])
-            self.assertTrue(bool((hits == 8 // period).all()),
-                            f"period {period}: Treffer je Partie {sorted(set(hits.tolist()))}")
-
-    def test_by_game_fraction_close_to_one_over_period(self):
-        from margin_dist import value_subsample_mask_by_game
-        _, _, g = self._games([20] * 4000, seed=5)
-        for period in (2, 4):
-            for epoch in range(period):
-                frac = float(value_subsample_mask_by_game(g, period, epoch, seed=2).mean())
-                self.assertAlmostEqual(frac, 1.0 / period, delta=0.03, msg=f"p={period} e={epoch}")
-
-    def test_by_game_deterministic_in_epoch_and_seed(self):
-        from margin_dist import value_subsample_mask_by_game
-        _, _, g = self._games([30] * 200, seed=6)
-        a = value_subsample_mask_by_game(g, 4, epoch=1, seed=1)
-        self.assertTrue(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=1, seed=1)))
-        # Versatz haengt nicht an der Epoche: Epoche e und e + period waehlen dieselben Partien.
-        self.assertTrue(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=5, seed=1)))
-        self.assertFalse(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=2, seed=1)))
-        self.assertFalse(torch.equal(a, value_subsample_mask_by_game(g, 4, epoch=1, seed=2)))
-        # Aufeinanderfolgende Epochen sind disjunkt.
-        self.assertEqual(float((a * value_subsample_mask_by_game(g, 4, 2, 1)).sum()), 0.0)
-
-    def test_by_game_period_one_and_guards(self):
-        from margin_dist import value_subsample_mask_by_game
-        _, _, g = self._games([10, 20], seed=7)
-        self.assertTrue(torch.equal(value_subsample_mask_by_game(g, 1, 3, 1), torch.ones(len(g))))
-        self.assertEqual(len(value_subsample_mask_by_game(torch.zeros(0, dtype=torch.long), 4, 0, 1)), 0)
-        for bad in (0, -2, 2.5, True):
-            with self.assertRaises(ValueError):
-                value_subsample_mask_by_game(g, bad, 0, 1)
-
-    def test_dataset_sets_game_mask_per_epoch(self):
-        from corpus_dataset import MosaicDataset
-        rounds, m, truth = self._games([40, 25, 60, 33, 18, 50, 41, 29], seed=8)
-        ds = MosaicDataset.__new__(MosaicDataset)
-        ds.rounds, ds.margin_eff_final = rounds, m
-        ds.game_index = None
-        frac = ds.set_value_subsample_epoch_by_game(4, 0, 1)
-        self.assertTrue(torch.equal(ds.game_index, truth))
-        self.assertAlmostEqual(frac, float(ds.value_subsample_w.mean()), places=6)
-        total = torch.zeros(len(truth))
-        for epoch in range(4):
-            ds.set_value_subsample_epoch_by_game(4, epoch, 1)
-            total += ds.value_subsample_w
-        self.assertTrue(torch.equal(total, torch.ones(len(truth))), "jede Zeile genau einmal in 4 Epochen")
-
     def test_row_unit_unchanged(self):
-        """'row' bleibt der Bestand: dieselbe Funktion, derselbe Aufrufer, und train.py waehlt
-        die Partie-Maske nur ueber `margin_value_subsample_period` (gesetzt nur bei 'game')."""
+        """Die Zeilen-Stichprobe ist der einzige Weg: dieselbe Funktion, derselbe Aufrufer
+        (die Partie-Einheit 'game' aus g2-b31 ist zurueckgebaut)."""
         train = (REPO / "train.py").read_text(encoding="utf-8")
         self.assertIn('elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:\n'
                       '            _sub_frac = dataset.set_value_subsample_epoch(\n'
                       '                float(margin_value_subsample_q), epoch, 0 if seed is None else int(seed))',
                       train)
-        self.assertIn('elif value_head == "margin" and margin_value_subsample_period is not None:', train)
-        self.assertIn('    margin_value_subsample_period = None\n', train)
         ds_text = (REPO / "engine" / "py" / "corpus_dataset.py").read_text(encoding="utf-8")
         self.assertIn("self.value_subsample_w = value_subsample_mask(self.game_index, q, epoch, seed)",
                       ds_text)
@@ -539,26 +475,6 @@ class ValueSubsample(unittest.TestCase):
         _, _, g = self._games([50] * 40, seed=2)
         self.assertTrue(torch.equal(value_subsample_mask(g, 0.25, 0, 1),
                                     value_subsample_mask(g, 0.25, 0, 1)))
-
-    def test_train_aborts_on_invalid_game_unit(self):
-        """Abbruch VOR dem Datenaufbau: ohne Margin-Kopf, kein Stammbruch, q = 1, zusammen mit
-        q je Runde, unbekannte Einheit."""
-        import train
-        name = "zz-unittest-game-unit-never-written"
-        cases = [(dict(value_head="tanh", margin_value_subsample_q=1.0), "gilt nur"),
-                 (dict(value_head="margin", margin_value_subsample_q=0.3), "Stammbruch"),
-                 (dict(value_head="margin", margin_value_subsample_q=1.0), "(0, 1)"),
-                 (dict(value_head="margin", margin_value_subsample_q=1.0,
-                       margin_value_subsample_q_by_round="0.25,0.25,0.25,0.25,0.25"), "schliessen"),
-                 ]
-        for kw, needle in cases:
-            env = "1" if kw["value_head"] == "margin" else None
-            with _Env(ENV, env), self.assertRaises(SystemExit) as cm:
-                train.train(name, input_epoch=1, margin_value_subsample_unit="game", **kw)
-            self.assertIn(needle, str(cm.exception), kw)
-        with _Env(ENV, "1"), self.assertRaises(SystemExit) as cm:
-            train.train(name, input_epoch=1, value_head="margin", margin_value_subsample_unit="block")
-        self.assertIn("unbekannt", str(cm.exception))
 
 
 class LossWeighting(unittest.TestCase):

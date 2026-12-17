@@ -41,7 +41,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "margin_form_sigma_by_round": "5.10,4.91,4.51,3.73,2.35"

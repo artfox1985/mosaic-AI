@@ -41,7 +41,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "towers_value_head_param": "logistic"
@@ -52,7 +51,6 @@
       "policy_weight": 0.0,
       "points_weight": 0.0,
       "select_by_brier": true,
-      "margin_value_subsample_unit": "row",
       "towers_value_width": 128,
       "towers_value_init": "cold",
       "towers_value_head_param": "logistic2"

@@ -1041,7 +1041,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_round_blocks="none",
           entity_d_model=48, entity_layers=2, entity_heads=4,
           loader_threads=None, prefetch_batches=0, input_rescale_v1=False,
-          margin_value_subsample_unit="row", policy_weight=1.0, opp_points_weight=None,
+          policy_weight=1.0, opp_points_weight=None,
           entity_architecture="joint", towers_phase=None, towers_value_width=None,
           towers_value_init="copy", towers_value_head_hidden=None,
           margin_form_sigma=None, margin_form_sigma_by_round=None,
@@ -1270,28 +1270,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                                   input_epoch, resume)
     if _lr_start_err is not None:
         sys.exit(f"❌ {_lr_start_err}")
-    # g2-b31 (PREREG_entity_g2_window.md, "Wert-Unterstichprobe auf Partie-Ebene"): Einheit der
-    # Stichprobe. 'row' = Bestand; 'game' = jede Partie mit allen Zeilen in genau jeder
-    # period-ten Epoche, period = 1/q (q muss ein Stammbruch < 1 sein).
-    margin_value_subsample_period = None
-    if margin_value_subsample_unit not in ("row", "game"):
-        sys.exit(f"❌ --margin-value-subsample-unit {margin_value_subsample_unit!r} unbekannt "
-                 f"(erlaubt: row, game).")
-    if margin_value_subsample_unit == "game":
-        if value_head != "margin":
-            sys.exit("❌ --margin-value-subsample-unit game gilt nur mit --value-head margin.")
-        if margin_value_subsample_q_by_round is not None:
-            sys.exit("❌ --margin-value-subsample-unit game und --margin-value-subsample-q-by-round "
-                     "schliessen sich aus.")
-        _q_game = float(margin_value_subsample_q)
-        if not (0.0 < _q_game < 1.0):
-            sys.exit(f"❌ --margin-value-subsample-unit game braucht --margin-value-subsample-q in "
-                     f"(0, 1), nicht {_q_game!r} (q = 1 waere ein Knopf ohne Wirkung).")
-        _inv_q = 1.0 / _q_game
-        margin_value_subsample_period = int(round(_inv_q))
-        if margin_value_subsample_period < 2 or abs(_inv_q - margin_value_subsample_period) > 1e-9 * _inv_q:
-            sys.exit(f"❌ --margin-value-subsample-unit game braucht einen Stammbruch q = 1/k "
-                     f"(k ganz, >= 2); 1/q = {_inv_q!r} ist nicht ganzzahlig.")
     # Rollengewichte (g2-b32/g2-b33/g2-b35, PREREG_entity_g2_window.md "Zwei eigens trainierte
     # Tuerme"): Pruefung VOR dem Datenaufbau, auf den wirksamen Handgewichten.
     _rw_err = role_weights_error(
@@ -1720,9 +1698,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _cli_args["margin_form_sigma"] = float(margin_form_sigma)
         if margin_form_sigma_by_round is not None:
             _cli_args["margin_form_sigma_by_round"] = list(margin_form_sigma_by_round)
-        # g2-b31: nur bei 'game' (Manifeste der Bestandslaeufe bleiben unveraendert).
-        if margin_value_subsample_unit != "row":
-            _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit
     _cli_args.update(_followup_knobs)  # par.5c-par.5e, leer ohne Knopf
     # Rollengewichte: nur wenn vom Default abweichend (Manifeste der Bestandslaeufe bleiben
     # unveraendert; value_weight/points_weight stehen ohnehin im Dict-Literal).
@@ -2730,8 +2705,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _resume_fingerprint["margin_form_sigma"] = float(margin_form_sigma)
         if margin_form_sigma_by_round is not None:
             _resume_fingerprint["margin_form_sigma_by_round"] = list(margin_form_sigma_by_round)
-        if margin_value_subsample_unit != "row":  # g2-b31; 'row' laesst den Abdruck wie bisher
-            _resume_fingerprint["margin_value_subsample_unit"] = margin_value_subsample_unit
         _resume_fingerprint["margin_k_range"] = [MARGIN_K_MIN, MARGIN_K_MAX]
     # Rollengewichte: nur abweichend vom Default im Fingerabdruck (Muster E2); value_weight und
     # points_weight stehen schon drin.
@@ -2842,14 +2815,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 margin_value_subsample_q_by_round, epoch, 0 if seed is None else int(seed))
             print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
                   f"Trainingszeilen (R1..R5 = {margin_value_subsample_q_by_round}, "
-                  f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
-        elif value_head == "margin" and margin_value_subsample_period is not None:
-            # g2-b31: Partie-Ebene, jede Partie in genau jeder period-ten Epoche mit allen Zeilen.
-            _sub_frac = dataset.set_value_subsample_epoch_by_game(
-                margin_value_subsample_period, epoch, 0 if seed is None else int(seed))
-            print(f"🧪 Epoche {epoch + 1}: Margin-Wertverlust auf {_sub_frac*100:.2f}% der "
-                  f"Trainingszeilen (Einheit Partie, q = {margin_value_subsample_q}, jede Partie "
-                  f"in jeder {margin_value_subsample_period}. Epoche, "
                   f"{int(dataset.game_index[-1]) + 1:,} rekonstruierte Partien)", flush=True)
         elif value_head == "margin" and float(margin_value_subsample_q) < 1.0:
             _sub_frac = dataset.set_value_subsample_epoch(
@@ -3511,8 +3476,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             checkpoint["margin_dist"]["form_sigma"] = float(margin_form_sigma)
         if margin_form_sigma_by_round is not None:
             checkpoint["margin_dist"]["form_sigma_by_round"] = list(margin_form_sigma_by_round)
-        if margin_value_subsample_unit != "row":  # g2-b31, Dokumentationsfeld nur bei 'game'
-            checkpoint["margin_dist"]["value_subsample_unit"] = margin_value_subsample_unit
         # par.4k A1/A2: Dokumentationsfeld; massgeblich ist der Puffer `margin_round_mode`.
         if margin_round_blocks != "none":
             checkpoint["margin_dist"]["round_blocks"] = margin_round_blocks
@@ -4167,15 +4130,6 @@ if __name__ == "__main__":
                         help="g3 Faktor E (par.3): > 0 = AdamW mit entkoppeltem Weight Decay auf dem "
                              "ganzen Netz (Plan: 1e-4); Verlustgewichte und E2-Skala bleiben bei 0. "
                              "0 = Bestand (Adam ohne Weight Decay).")
-    parser.add_argument("--margin-value-subsample-unit", dest="margin_value_subsample_unit", type=str,
-                        default="row", choices=["row", "game"],
-                        help="g2-b31 (PREREG_entity_g2_window.md, 'Wert-Unterstichprobe auf Partie-"
-                             "Ebene'), nur mit --value-head margin: Einheit der Stichprobe von "
-                             "--margin-value-subsample-q. 'row' = Bestand (je Partie ein Anteil q der "
-                             "Zeilen, jede Epoche neu); 'game' = jede Partie zaehlt mit ALLEN Zeilen in "
-                             "genau jeder (1/q)-ten Epoche (Versatz aus hash(Partie, Seed)), sonst gar "
-                             "nicht; q muss ein Stammbruch < 1 sein. Nicht mit "
-                             "--margin-value-subsample-q-by-round.")
     parser.add_argument("--policy-weight", dest="policy_weight", type=float, default=1.0,
                         help="Tuerme g2-b32/g2-b33 (PREREG_entity_g2_window.md 'Zwei eigens "
                              "trainierte Tuerme'): Faktor auf den Policy-Verlust (inkl. Mondterm). "
@@ -4370,7 +4324,6 @@ if __name__ == "__main__":
           entity_heads=args.entity_heads,
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
           input_rescale_v1=args.input_rescale_v1,
-          margin_value_subsample_unit=args.margin_value_subsample_unit,
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
           entity_architecture=args.entity_architecture, towers_phase=args.towers_phase,
           towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init,

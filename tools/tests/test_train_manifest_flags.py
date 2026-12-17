@@ -38,7 +38,6 @@ EXCEPTIONS = {
     "margin-round-blocks": "par.4k A1/A2: per _cli_args nur, wenn != none (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "loader-threads": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "prefetch-batches": "Lader-Umbau 2026-12-03: per _cli_args nur, wenn > 0 (Manifeste der Bestandslaeufe bleiben unveraendert)",
-    "margin-value-subsample-unit": "g2-b31: per _cli_args nur bei --value-head margin und != row (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "policy-weight": "Tuerme g2-b32/g2-b33: per _cli_args nur, wenn != 1.0 (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "opp-points-weight": "Tuerme/g2-b35: per _cli_args nur, wenn gesetzt (Manifeste der Bestandslaeufe bleiben unveraendert)",
     "entity-architecture": "g2-b35: per _cli_args nur bei towers (Manifeste der Bestandslaeufe bleiben unveraendert)",
@@ -115,18 +114,14 @@ class TrainManifestFlags(unittest.TestCase):
                       '        _cli_args["margin_round_blocks"] = margin_round_blocks',
                       self.text)
 
-    def test_role_weights_and_subsample_unit_written_when_set(self):
-        """Rollengewichte und Stichproben-Einheit (g2-b31..b35): nur abweichend vom Default
-        im Manifest, im Fingerabdruck und (Einheit) im Checkpoint-Feld."""
+    def test_role_weights_written_when_set(self):
+        """Rollengewichte (g2-b32..b35): nur abweichend vom Default im Manifest und im
+        Fingerabdruck."""
         for snippet in (
                 'if float(policy_weight) != 1.0:\n        _cli_args["policy_weight"] = float(policy_weight)',
                 'if opp_points_weight is not None:\n        _cli_args["opp_points_weight"] = float(opp_points_weight)',
-                'if margin_value_subsample_unit != "row":\n'
-                '            _cli_args["margin_value_subsample_unit"] = margin_value_subsample_unit',
                 '_resume_fingerprint["policy_weight"] = float(policy_weight)',
-                '_resume_fingerprint["opp_points_weight"] = float(opp_points_weight)',
-                '_resume_fingerprint["margin_value_subsample_unit"] = margin_value_subsample_unit',
-                'checkpoint["margin_dist"]["value_subsample_unit"] = margin_value_subsample_unit'):
+                '_resume_fingerprint["opp_points_weight"] = float(opp_points_weight)'):
             self.assertIn(snippet, self.text)
 
     def test_towers_written_when_set(self):

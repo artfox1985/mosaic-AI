@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "train",
-  "description": "g2-b31 (evaluations/PREREG_entity_g2_window.md, Absatz 'g2-b31: Wert-Unterstichprobe auf Partie-Ebene', Nutzer 2026-12-04): Rezept von g2-b25 (models/entity_g2_b25.recipe.json; 8 Epochen, lr_t_max 12, Warmstart g1-b58, Val-Split gleich, Manifest pdose2000 = alle Dateien tragen Policy, lambda 0,3 in allen Runden, q 0,25 wie im Trainings-Manifest von g2-b25sN), einziger Unterschied: die Wert-Stichprobe zieht Partien statt Zeilen (margin_value_subsample_unit 'game': jede Partie mit allen Zeilen in genau jeder vierten Epoche, Versatz aus hash(Partie, Seed)). Bezug g2-b25sN mit denselben Seeds. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_b31.recipe.json --class base --name g2-b31s<1|2>_p --seed <1|2>",
+  "description": "g2-b31 (evaluations/PREREG_entity_g2_window.md, Absatz 'g2-b31: Wert-Unterstichprobe auf Partie-Ebene', Nutzer 2026-12-04): Rezept von g2-b25 (models/entity_g2_b25.recipe.json; 8 Epochen, lr_t_max 12, Warmstart g1-b58, Val-Split gleich, Manifest pdose2000 = alle Dateien tragen Policy, lambda 0,3 in allen Runden, q 0,25 wie im Trainings-Manifest von g2-b25sN), einziger Unterschied: die Wert-Stichprobe zieht Partien statt Zeilen (margin_value_subsample_unit 'game': jede Partie mit allen Zeilen in genau jeder vierten Epoche, Versatz aus hash(Partie, Seed)). Bezug g2-b25sN mit denselben Seeds. Aufruf: python -X utf8 -u train.py --recipe models/entity_g2_b31.recipe.json --class base --name g2-b31s<1|2>_p --seed <1|2> ZURUECKGEBAUT 2026-12-17 (Lesung nicht erfuellt, PREREG_entity_g2_lambda_sweep.md par.7): der Knopf --margin-value-subsample-unit und die Klasse base entfallen, das Rezept ist nicht mehr lauffaehig.",
   "common": {
     "load": "g1-b58",
     "epochs": 8,
@@ -29,17 +29,5 @@
     "MOSAIC_VAL_POOL": "^selfplay_g1-b58-policy_",
     "MOSAIC_MARGIN_NOW_BOOKED": "1"
   },
-  "classes": {
-    "base": {
-      "encoder": "entity",
-      "entity_d_model": 48,
-      "entity_layers": 2,
-      "entity_heads": 4,
-      "margin_target": "rest",
-      "description": "g2-b31: wie g2-b25, Wert-Stichprobe auf Partie-Ebene (q 0,25 -> jede vierte Epoche).",
-      "margin_value_subsample_q": 0.25,
-      "margin_value_subsample_unit": "game",
-      "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
-    }
-  }
+  "classes": {}
 }
