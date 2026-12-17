@@ -1550,6 +1550,22 @@ trotzdem so schwach wie g3-b20, sagt der Abstand auf Val-Zeilen die Staerke nich
 eine gerichtete Verzerrung des Werts (die Seed-Kontrolle streut, das Modul koennte systematisch daneben liegen) und
 groessere Fehler auf den Stellungen, die die Suche bewertet (Blaetter, S0-Abschluesse; Teile D/E der Treue-Sonde).
 
+**Diagnose Verzerrung und S0-Endstaende, Leseregel VOR dem Lauf (2026-12-17, Nutzer: *"ja, mach die diagnosen"*).**
+Treue-Sonde mit signiertem Wertabstand (Referenz g3-b18sN minus Vergleichsnetz; positiv = Vergleichsnetz bewertet
+niedriger), Abstand je Runde und Seed-Kontrolle auch in Teil E (Commits `b6bcca0a` und Folgecommit). Je Seed:
+`--combined g3-b24sN_t1rb --base g3-b18sN --base2 g3-b18s(3-N) --n 20000 --s0-states 1000` plus S0-Wahl ueber die ONNX
+(Modulnetz gegen g3-b18sN, Seed-Kontrolle g3-b18s(3-N) gegen g3-b18sN). Grundmengen: Teil A 20.000 Val-Zeilen (Einheit
+Zeile); Teil E Abschluss-Endzustaende aus hoechstens 1.000 Tiling-Beginnen Runde 1-4, je Beginn hoechstens 16
+(Einheit Abschluss-Endzustand); S0-Wahl je Tiling-Beginn (Einheit Stellung).
+1. **Gerichtete Verzerrung** gilt als gefunden, wenn der mittlere signierte Abstand des Moduls (gesamt oder in einer
+   Runde) betragsmaessig ueber 2 naiven SE liegt UND um mehr als 2 naive SE ueber dem Betrag der Seed-Kontrolle. Die
+   naiven SE behandeln Zeilen als unabhaengig, sind also eher zu klein; ein Fund ist darum nur ein Kandidat.
+2. **Groessere Fehler auf S0-Endstaenden** gelten als gefunden, wenn das Verhaeltnis Wert-RMS Modul / Wert-RMS
+   Seed-Kontrolle auf den Endstaenden mindestens 1,5-mal so gross ist wie auf den Val-Zeilen (dort 0,160 / 0,110 =
+   1,45 in s1) (SETZUNG), oder wenn das Modul in der S0-Wahl seltener mit g3-b18sN uebereinstimmt als die
+   Seed-Kontrolle.
+Beides ist Diagnose, kein Verdikt ueber D3.
+
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
 **Loeser-Anteil (Nutzer: *"miss den anteil des lösers an einer partie"*).** `tools/probes/selfplay_cost_profile.py`,

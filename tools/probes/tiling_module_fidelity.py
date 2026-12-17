@@ -173,6 +173,8 @@ def finish_head_sums(s: dict) -> dict:
             "wert_abstand_abs_mittel": s["dv_abs"] / n, "wert_abstand_rms": (s["dv_sq"] / n) ** 0.5,
             # Vorzeichen: Referenz minus Vergleichsnetz (positiv = Vergleichsnetz bewertet niedriger)
             "wert_abstand_mittel_signiert": s.get("dv_sum", 0.0) / n,
+            # naive SE (Zeilen als unabhaengig; Zeilen einer Partie/Stellung sind korreliert, also eher zu klein)
+            "wert_abstand_signiert_se_naiv": max(0.0, s["dv_sq"] / n - (s.get("dv_sum", 0.0) / n) ** 2) ** 0.5 / n ** 0.5,
             "n_zeilen": s["rows"], "n_policy_zeilen": int(s["policy_rows"]),
             "grundmenge": "Zeilen des Stichproben-Satzes; Policy-Kennzahlen nur Zeilen mit pol_w > 0",
             "einheit": "Zeile"}
@@ -307,6 +309,7 @@ def main(argv=None) -> int:
     ap.add_argument("--leaf-limit", type=int, default=5000)
     ap.add_argument("--s0-onnx-combined", default=None)
     ap.add_argument("--s0-onnx-base", default=None)
+    ap.add_argument("--s0-onnx-base2", default=None, help="Seed-Kontrolle der Wahl: --s0-onnx-base gegen dieses ONNX")
     ap.add_argument("--s0-max-states", type=int, default=1000)
     ap.add_argument("--s0-states", type=int, default=0,
                     help="Abschnitt E: Zahl der Tiling-Beginn-Stellungen, deren Abschluss-Endzustaende gemessen "
@@ -450,7 +453,7 @@ def main(argv=None) -> int:
         files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
         e_states, e_info = s0_completion_states(files, args.s0_states, args.s0_max_per_state, args.s0_max_rows)
         ep, eo = [], []
-        sums_e = None
+        sums_e, sums_e2 = None, None
         for planes, states in state_batches(e_states, args.batch):
             planes, states = planes.to(dev), states.to(dev)
             with torch.no_grad():
@@ -461,6 +464,12 @@ def main(argv=None) -> int:
                 dv = (ref["value"].reshape(-1) - got["value"].reshape(-1)).double().cpu()
                 sums_e = add_sums(sums_e, {"rows": int(dv.numel()), "dv_abs": float(dv.abs().sum()),
                                            "dv_sq": float((dv ** 2).sum()), "dv_sum": float(dv.sum())})
+                if base2 is not None:
+                    # Seed-Kontrolle auf GENAU diesen Endzustaenden (Referenz minus zweites Basisnetz)
+                    r2 = dict(zip(base2.output_names(), base2(planes, states)))
+                    d2 = (ref["value"].reshape(-1) - r2["value"].reshape(-1)).double().cpu()
+                    sums_e2 = add_sums(sums_e2, {"rows": int(d2.numel()), "dv_abs": float(d2.abs().sum()),
+                                                 "dv_sq": float((d2 ** 2).sum()), "dv_sum": float(d2.sum())})
             print(f"   S0-Endzustaende {sums_e['rows']:,}/{len(e_states):,}", flush=True)
         if ep:
             n = sums_e["rows"]
@@ -470,6 +479,11 @@ def main(argv=None) -> int:
                 "wert_abstand_abs_mittel": sums_e["dv_abs"] / n,
                 "wert_abstand_rms": (sums_e["dv_sq"] / n) ** 0.5,
                 "wert_abstand_mittel_signiert": sums_e["dv_sum"] / n,
+                "wert_abstand_signiert_se_naiv": max(0.0, sums_e["dv_sq"] / n - (sums_e["dv_sum"] / n) ** 2) ** 0.5 / n ** 0.5,
+                "seed_kontrolle": None if sums_e2 is None else {
+                    "wert_abstand_abs_mittel": sums_e2["dv_abs"] / n, "wert_abstand_rms": (sums_e2["dv_sq"] / n) ** 0.5,
+                    "wert_abstand_mittel_signiert": sums_e2["dv_sum"] / n,
+                    "wert_abstand_signiert_se_naiv": max(0.0, sums_e2["dv_sq"] / n - (sums_e2["dv_sum"] / n) ** 2) ** 0.5 / n ** 0.5},
                 "grundmenge": (f"Endzustaende der S0-Abschluesse, hoechstens {args.s0_max_per_state} je Stellung "
                                "(gestreut), Tiling-Beginn Runde 1-4"),
                 "einheit": "Abschluss-Endzustand"}
@@ -484,6 +498,10 @@ def main(argv=None) -> int:
         files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
         rows_s0 = tcc.collect(files, compare, max_states=args.s0_max_states)["rows"]
         result["E_s0_wahl"] = tcc.summarize(rows_s0, labels=("gesamtnetz", "basisnetz"))
+        if args.s0_onnx_base2:
+            compare2 = tcc.default_compare([args.s0_onnx_base2, args.s0_onnx_base])
+            rows_s02 = tcc.collect(files, compare2, max_states=args.s0_max_states)["rows"]
+            result["E_s0_wahl_seed_kontrolle"] = tcc.summarize(rows_s02, labels=("basisnetz2", "basisnetz"))
         result["E_s0_wahl_grenze"] = ("Wahl des Abschlusses, nicht die 92-Werte-Genauigkeit "
                                       "(die misst E_s0_endzustaende mit --s0-states)")
 
