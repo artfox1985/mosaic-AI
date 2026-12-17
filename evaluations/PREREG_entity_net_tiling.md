@@ -1204,6 +1204,19 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      Bau greppen. Messung und Leseregel wie Runde 1 (K8a gegen g3-b18sN, dieselben 500 Stellungen, gepaart gegen
      g3-b20sN, Fortschritt bei mindestens 4 Prozentpunkten), dazu Wert-Brier nicht schlechter als g3-b20sN.
      Start nur nach Wort des Koordinators zur Maschinenzeit.
+3g. **Mehr DAgger-Partien, registriert 2026-12-17 (Nutzer: *"und denkst 2000 partien sind ausreichend? ... alternativ
+     können wir auch mehr partien einplanen wenn die erfolgsschancen dadurch steigen"*):** je Seed 1.000 weitere
+     Partien in der Erzeugungsform von Runde 1 (Schueler g3-b20sN mit S0 plus ST, Lehrer-Relabel g3-b18sN @400),
+     Rezeptklassen `s1b`/`s2b` in `models/entity_g3_dagger_r1.recipe.json` (Versionen `g3-b20sN-dagger-r1b`, Seeds
+     20291000-20291999 und 20292000-20292999, gegreppt frei), Kette `tools/chains/entity_g3_dagger_r1b_gen.ps1`, CPU der
+     HAUPTMASCHINE, 14 Threads, erst nach dem Ende der Arena t94. Grund (HERLEITUNG, ungeprueft): bei Anteil 0,2 traegt
+     jede der 1.000 DAgger-Partien rund das Zwoelffache einer Fensterpartie; das Risiko, Ausgaenge weniger Partien
+     auswendig zu lernen (g1-Afterburner, `PREREG_entity_search_generations.md` par.10.17), sinkt mit doppelter
+     Partienzahl bei gleichem Anteil auf die Haelfte des Gewichts je Partie. Kosten (HERLEITUNG aus par.4i-h-3: 11,94 s
+     je Partie bei 10 Threads, exklusiv gemessen): 2.000 Partien rund 6,6 h, mit 14 Threads ungemessen. Verwendung:
+     3f laeuft zuerst mit den 1.000 Partien je Seed; danach dasselbe Training mit 2.000 Partien je Seed (Runde 1 plus
+     r1b), gleicher Anteil 0,2, Kennung beim Bau greppen, Leseregel wie 3f. Ob mehr Partien die Erfolgsaussicht heben,
+     ist nicht gemessen; der Vergleich 3f gegen 3g bei sonst gleichem Rezept misst genau das.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den

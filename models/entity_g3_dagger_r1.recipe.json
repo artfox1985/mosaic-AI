@@ -80,6 +80,46 @@
    "label_spec": "models/g3-b18s2.spec.json",
    "label_sims": 400,
    "description": "Runde 1, Seed 2: 1.000 Partien."
+  },
+  "s1b": {
+   "model": "models/alphazero_g3-b20s1_leafeu.onnx",
+   "spec": "models/g3-b20s1-st.spec.json",
+   "version": "g3-b20s1-dagger-r1b",
+   "seed": 20291000,
+   "games": 1000,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "label_model": "models/alphazero_g3-b18s1_leafeu.onnx",
+   "label_spec": "models/g3-b18s1.spec.json",
+   "label_sims": 400,
+   "description": "Nachschub zu Runde 1, Seed 1: 1.000 weitere Partien, gleicher Schueler und Lehrer wie s1, HAUPTMASCHINE mit 14 Threads (PREREG_entity_net_tiling.md par.4i-h-4 Punkt 3g; Nutzer 2026-12-17: \"alternativ koennen wir auch mehr partien einplanen\"). Seeds 20291000-20291999 am 2026-12-17 im Baum, in data/manifest_* und logs/ frei (gegrept).",
+   "threads": 14
+  },
+  "s2b": {
+   "model": "models/alphazero_g3-b20s2_leafeu.onnx",
+   "spec": "models/g3-b20s2-st.spec.json",
+   "version": "g3-b20s2-dagger-r1b",
+   "seed": 20292000,
+   "games": 1000,
+   "deviate_prob": 1.0,
+   "expect_engine_config": {
+    "excursion_kl_weight": 0,
+    "tau_tiebreak_side": 0,
+    "tau_tiebreak_q": 2,
+    "single_pass_other_val": true,
+    "dome_dice": 0
+   },
+   "label_model": "models/alphazero_g3-b18s2_leafeu.onnx",
+   "label_spec": "models/g3-b18s2.spec.json",
+   "label_sims": 400,
+   "description": "Nachschub zu Runde 1, Seed 2: 1.000 weitere Partien, gleicher Schueler und Lehrer wie s2, HAUPTMASCHINE mit 14 Threads (PREREG_entity_net_tiling.md par.4i-h-4 Punkt 3g; Nutzer 2026-12-17: \"alternativ koennen wir auch mehr partien einplanen\"). Seeds 20292000-20292999 am 2026-12-17 im Baum, in data/manifest_* und logs/ frei (gegrept).",
+   "threads": 14
   }
  }
 }
