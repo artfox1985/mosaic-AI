@@ -20,24 +20,34 @@
 # evaluations/artifacts/g3_b20[st]_<tag>_p2_g3-b20sN_vs_g3-b18sN_s<arenaSeed>_fixed200.json plus _{rounds,columns,plate_points,chips}.json.
 # -DryRun: nur Vorpruefungen und Befehl. -Threads 16 ist der Standard der zweiten Maschine (Aufbau siehe entity_g3_b20_arena_remote.md).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
-#   pwsh -NoProfile -File tools/chains/entity_g3_b20_arena.ps1 -Seed 1 [-ST] [-Threads 16] [-DryRun]
+#   pwsh -NoProfile -File tools/chains/entity_g3_b20_arena.ps1 -Seed 1 [-ST] [-DoubleSims] [-Threads 16] [-DryRun]
+# Arm H1 (par.4i-h-5, "Die drei Hebel schon in g3", Nutzer 2026-12-17): -ST -DoubleSims. Seite B sucht mit doppeltem
+#   Budget: die Spec setzt die Drafting-Sims R1-R4 ABSOLUT je Knotenart (`node_kind_net_sims`, Vorrang vor --sims, siehe
+#   engine/src/net_mcts/sim_budget.rs round_adjusted_base_sims), darum verdoppelt die B-Spec node_kind_net_sims und
+#   r5_net_sims; dazu --sims-b 800 (Rest-Basis). Seite A unveraendert @400. Tags t95/t96 (gegreppt frei 2026-12-17),
+#   Arena-Seeds GLEICH t91/t92 (20261433/34), damit je Block gepaart gegen ST@400 gelesen werden kann.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 16,
     [switch]$ST,
+    [switch]$DoubleSims,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
-$prefix = if ($ST) { "g3_b20st" } else { "g3_b20" }
+if ($DoubleSims -and -not $ST) { Write-Host "FEHLER: -DoubleSims nur zusammen mit -ST (Arm H1)"; exit 2 }
+$prefix = if ($DoubleSims) { "g3_b20st2x" } elseif ($ST) { "g3_b20st" } else { "g3_b20" }
 $status = "logs/$($prefix)_arena_s$Seed.status"
 function Fail([string]$why, [int]$code = 1) {
     if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"
     exit $code
 }
-if ($ST) {
+if ($DoubleSims) {
+    $tag = @{ 1 = "t95"; 2 = "t96" }[$Seed]
+    $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
+} elseif ($ST) {
     $tag = @{ 1 = "t91"; 2 = "t92" }[$Seed]
     $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
 } else {
@@ -64,21 +74,22 @@ if (-not $DryRun) {
 }
 $env:MOSAIC_ENTITY_NATIVE = "1"
 
-function New-PassSpec([string]$name, [int]$st = 0) {
+function New-PassSpec([string]$name, [int]$st = 0, [int]$double = 0) {
     $dir = "evaluations/artifacts/$($prefix)_specs"
     $dst = "$dir/p2_$name.spec.json"
     if ($DryRun) { return $dst }   # DryRun schreibt keine Dateien
     New-Item -ItemType Directory -Force $dir | Out-Null
-    & python -X utf8 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); d['single_pass_other_val']=0; d.update({'tiling_leaf_enumeration':1} if sys.argv[3]=='1' else {}); json.dump(d,open(sys.argv[2],'w',encoding='utf-8'),indent=2)" "models/$name.spec.json" $dst "$st"
+    & python -X utf8 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); d['single_pass_other_val']=0; d.update({'tiling_leaf_enumeration':1} if sys.argv[3]=='1' else {}); dbl=sys.argv[4]=='1'; (dbl and ('node_kind_net_sims' not in d or 'r5_net_sims' not in d)) and sys.exit('H1: Spec ohne node_kind_net_sims/r5_net_sims'); dbl and d.update({'node_kind_net_sims':{k:2*v for k,v in d['node_kind_net_sims'].items()},'r5_net_sims':2*d['r5_net_sims']}); json.dump(d,open(sys.argv[2],'w',encoding='utf-8'),indent=2)" "models/$name.spec.json" $dst "$st" "$double"
     if ($LASTEXITCODE -ne 0) { Fail "Spec-Variante $name ($LASTEXITCODE)" $LASTEXITCODE }
     return $dst
 }
 $specA = New-PassSpec $nameA
-$specB = New-PassSpec $nameB $(if ($ST) { 1 } else { 0 })
+$specB = New-PassSpec $nameB $(if ($ST) { 1 } else { 0 }) $(if ($DoubleSims) { 1 } else { 0 })
+$simsArgs = if ($DoubleSims) { @("--sims-a", "400", "--sims-b", "800") } else { @("--sims", "400") }
 $arenaArgs = @("-X", "utf8", "-u", "tools/paired_gating.py",
     "--model-a", "models/alphazero_$($nameA)_leafeu.onnx", "--model-b", "models/alphazero_$($nameB)_leafeu.onnx",
     "--name-a", $nameA, "--name-b", $nameB, "--spec-a", $specA, "--spec-b", $specB,
-    "--max-pairs", "200", "--fixed-length", "--sims", "400", "--c-puct", "1.5", "--block-size", "5",
+    "--max-pairs", "200", "--fixed-length") + $simsArgs + @("--c-puct", "1.5", "--block-size", "5",
     "--h1", "0.65", "--seed", "$arenaSeed", "--threads", "$Threads", "--board-calls", "sequential",
     "--log-games", "--no-promote-winner", "--out", $out)
 if ($DryRun) { Write-Host "DRY-RUN Tag ${tag}: python $($arenaArgs -join ' ')"; exit 0 }

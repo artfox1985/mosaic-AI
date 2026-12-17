@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht (par.4i-h-5). -->
-<!-- OFFEN: DAgger 3f g3-b28 auswerten, danach 3g (par.4i-h-4); ST in Runde 5 Kostenmessung und Arena vorschlagen (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: 3f-Verdikt eintragen nach A1-Recheck, 3g gestrichen (par.4i-h-4); Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H1 ST bei 800 Sims, H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1248,6 +1248,42 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      Kosten: die Kette schreibt die Wanduhr der Erzeugung in die Lauf-Manifeste (`laufzeit`, 14 Threads); Laufzeiten
      ab dem Start von 3f auf der GPU gelten als GEBREMST. Es laeuft nur EIN CPU-Lauf: dauert die Arena t94 laenger,
      wartet die Kette.
+     **Nebenlast-Vorfall 2026-12-17:** der Commit `16f874c7` (pre-commit-Hook) lief um ca. 12:07, kurz nach dem Start von
+     s1b (12:06:16); Self-Play ist unter Nebenlast nicht gemessen. Auflage des Koordinators: nach r1b die Chunks von s1b,
+     die zwischen 12:06:16 und ca. 12:09 liefen, mit demselben Chunk-Seed neu erzeugen und die Records byte-gleich
+     vergleichen. Gleich = erster Beleg, dass Self-Play unter kurzer Nebenlast deterministisch bleibt (nach
+     `docs/measured_runtimes.md` bzw. hier eintragen); ungleich = sofort melden, vorher nichts trainieren.
+     **Erweitert um den S3-Code (Koordinator 2026-12-17, siehe par.4i-h-7 "GEPARKT"):** nach r1b je ein s1b-Chunk aus
+     drei Zeitfenstern (12:06-12:09; um 12:34 vom Spawn-Worker; Ende s1b) per Chunk-Seed auf HEAD neu erzeugen und
+     byte-gleich vergleichen (der Hauptprozess haelt S3-Teil 1 bis zum Ende von s1b im Speicher, ein spaeterer Chunk
+     ist darum keine Kontrolle); s2b startet einen neuen Hauptprozess auf HEAD und gilt als sauber, sofern seit 12:35
+     nichts mehr an den Python-Dateien geaendert wurde. Dazu `round_block_probe` von g3-b28s1 auf HEAD neu rechnen,
+     SHA der Gewichte vergleichen. Alle gleich = s1b und 3f s1 freigegeben; einer ungleich = kein Training, kein
+     Eintrag, sofort melden. Ein CPU-Lauf zur Zeit. Vierter Chunk (Koordinator 2026-12-17): ein s1b-Chunk aus dem
+     Fenster ab 13:00 bis Ende der kurzen python-Aufrufe der Netz-Tiling-Sitzung (Textersetzungen, Index-Generator;
+     gemeldet), gleich behandelt.
+     **Ausfuehrung (2026-12-17, ab ca. 21:20, Koordinator freigegeben):** Chunks 0 (12:06-12:10), 10, 11, 12 (Worker-
+     Starts 12:30:12 / 12:32:23 / 12:34:29, S3-Teil-2-Dateien 12:30:15-12:31:52), 25 (13:00-13:02) und 99 (Ende s1b),
+     Seed 20291000 + i (chunk = per_file = 10, Chunk i = Datei i), Version `g3-b20s1-dagger-r1b-bytecheck-c<i>` (passt auf
+     kein Listenmuster), Vergleich `tools/probes/generator_repro_probe.py` Record gegen Record, Artefakte
+     `evaluations/artifacts/r1b_bytecheck_s1b_c<i>.json`; auf dem INSTALLIERTEN Wheel, mit dem r1b lief (der
+     HEAD-Umbau `7e2c1ed0` waere sonst eine zweite Ursache). Dazu A1 von g3-b28s1 neu auf der GPU (Ausgabe
+     `g3-b28s1_a1recheck`, Tensorvergleich, nicht Datei-SHA, weil `--save-version` im Checkpoint steht; ob A1 auf der
+     GPU bitgenau reproduziert, ist ungeprueft). **Leseregel (Koordinator):** das A1-Training zieht auch CPU, die
+     Chunk-Vergleiche laufen also selbst unter Nebenlast (erlaubt: GPU plus ein CPU-Auftrag). Gleich = sauber, mit
+     staerkerem Beleg; ungleich = mehrdeutig, dann den betroffenen Chunk OHNE GPU-Last wiederholen, bevor
+     "kontaminiert" geschrieben wird. Weicht A1 ab: zweiter HEAD-Lauf als Determinismus-Kontrolle.
+     **ERGEBNIS Chunks (2026-12-17, 21:08-21:28): alle sechs REPRODUZIERT, Feld fuer Feld gleich** (`generator_repro_probe`,
+     `game_id` ausgenommen): c0 2.038, c10 2.050, c11 2.049, c12 2.027, c25 2.026, c99 2.048 Schritte, je 10 Partien
+     (Artefakte `r1b_bytecheck_s1b_c<i>.json`). Gleiches Wheel belegt (`.pyd` mtime 2026-12-16 08:32, vor r1b;
+     `engine_config` im r1b- und im Bytecheck-Manifest als Dict gleich, contract_hash `38924f14344daf15`). Die
+     Vergleichslaeufe liefen neben dem A1-Recheck auf der GPU (Nebenlast). Folgerung: s1b ist sauber; weder der Commit um
+     12:07, noch der S3-Code zwischen 12:30 und 12:35, noch die kurzen python-Aufrufe ab 13:00 haben die Erzeugung
+     veraendert. Zugleich erster Beleg, dass Self-Play dieser Bauform unter kurzer Nebenlast deterministisch bleibt
+     (n 6 Chunks, 60 Partien, 12.238 Schritte). A1-Recheck: laeuft.
+     **3g GESTRICHEN (Nutzer 2026-12-17: *"Nein, 3g streichen"*),** nach 3f (gepoolt +1,3 pp MEHR Abweichung, SE 1,53;
+     Brier in beiden Seeds schlechter; Eintrag des 3f-Verdikts folgt nach dem Byte-Vergleich). Die r1b-Partien bleiben
+     liegen (Loeschen nur auf eigenes Wort); der Byte-Vergleich bleibt trotzdem noetig, weil er 3f s1 betrifft.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
@@ -1643,6 +1679,99 @@ Loeser-Vorschau; ebenso moeglich ist eine schlechtere Abschlusswahl auf Stellung
 Uebereinstimmung der Diagnose stammen von b18-Stellungen). Trennbar per Abschlusswahl-Sonde auf den Tiling-Beginnen der
 t93-Partien (ob die Arena-Logs als Eingabe taugen, ungeprueft).
 
+**Ketten-Pruefung: waehlt das Modul auf SEINEN Stellungen wie der Lehrer? (Nutzer 2026-12-17: *"plan das ein"*.)**
+- These (HERLEITUNG): die Einzelwahl stimmt auf Lehrer-Stellungen (Teil E: 84,6 / 83,3 % gleiche Wahl gegen
+  Seed-Kontrolle 72,3 %), die Luecke entsteht, weil das Modul im Drafting andere Stellungen erzeugt, auf denen es
+  schlechter waehlt. Die Gegenthese: die Wahl bleibt auch dort gut, die Punkte fehlen im Drafting oder in Runde 5.
+- Eingabe: die Arena-Logs taugen NICHT (geprueft 2026-12-17, `d3_t93_p2_..._fixed200.json`: `games[].log` sind
+  Textzeilen, kein Zustand). Darum eigene Erzeugung: `self_play.py` mit dem D3-Gesamtnetz `g3-b24sN_t1rb` als
+  Spieler, Spec und Suche wie die D3-Arena (@400, ohne SR5), keine Root-Noise; 130 Partien je Seed, das ergibt
+  rund 1.000 Tiling-Beginne R1-R4 wie in Teil E (8 je Partie, HERLEITUNG). Ob `self_play.py` das Gesamtnetz ueber
+  die Spec laedt, ist UNGEPRUEFT: erst Trockenlauf mit 2 Partien. Stellungen sind dabei auf BEIDEN Seiten vom Modul
+  erzeugt (Arena: nur eine Seite), die Probe ist also eher schaerfer.
+- Messung: `tools/probes/tiling_module_fidelity.py` Teil E plus Wahl (`--s0-onnx-combined`, `--s0-onnx-base` g3-b18sN,
+  `--s0-onnx-base2` Seed-Kontrolle). Noetiger Umbau: Option fuer die Dateiliste der Tiling-Beginne (heute fest
+  `tiling_choice_compare.DEFAULT_LIST`), Default bitgleich.
+- Kennzahl, vorher festgelegt: Vorsprung V = (gleiche Wahl Modul gegen b18) minus (gleiche Wahl b18sN gegen
+  Seed-Kontrolle), gemessen auf denselben Beginnen. Auf Lehrer-Stellungen ist V = +12,3 (s1) bzw. +11,0 pp (s2).
+  Grundmenge: Tiling-Beginne R1-R4 der Modul-Partien, Einheit Beginn, n je Seed angeben.
+- Leseregel: V <= 0 auf Modul-Stellungen in beiden Seeds = Ketten-These BESTAETIGT (DAgger und Suchschleife zielen
+  richtig). V >= +6 pp in beiden Seeds = VERWORFEN fuer die R1-R4-Wahl; die Luecke liegt dann im Drafting (Loeser-
+  Vorschau fehlt) oder in Runde 5. Dazwischen oder Seeds uneins = unentschieden, kein Rezept-Argument. Dazu
+  das RMS-Verhaeltnis Modul/Seed auf den Endzustaenden gegen die 1,13 / 1,11 der Lehrer-Stellungen (nur Diagnose).
+- Einplanung: nach r1b, nach den Byte-Vergleichen, ein CPU-Lauf zur Zeit, vom Koordinator freigegeben; GPU-Lauf
+  daneben erlaubt. Laufzeit ungemessen (HERLEITUNG aus t93: 5.717,7 s fuer 400 Partien bei 14 Threads, also grob
+  30 min Erzeugung je Seed plus einige Minuten Sonde). Laufzeit ins Artefakt.
+- Freigabe Koordinator 2026-12-17, nachgerechnet: V +12,3 / +11,0 pp; 130 x 2 x 4 ~ 1.040 Beginne; SE der Differenz
+  grob 2 pp (HERLEITUNG), Schwellen 0 und +6 liegen rund 3 SE auseinander. Auflagen: (a) Self-Play-Ausgabe unter
+  eigener Version nach dem Generator (`g3-b24sN_t1rb-chaincheck`), in keinem Fenster und keiner Liste; (b) Trockenlauf
+  (2 Partien) ins Artefakt mit Beleg, dass das Gesamtnetz geladen wurde (Engine-Eingang 828, kein Loeseraufruf);
+  (c) Startlisten-Option mit Bitgleich-Beleg beim Default. Reihenfolge auf der CPU nach r1b, je ein Lauf:
+  1. Byte-Vergleiche (vier Chunk-Fenster) plus `round_block_probe` auf HEAD (GPU); 2. diese Pruefung (Trockenlauf,
+  s1, s2, Sonde); 3. S3-Abschluss (par.4i-h-7). 3f s2 laeuft unabhaengig auf der GPU.
+
+**Wo das Problem sitzt: Drafting ohne Loeser, nicht das Tiling selbst (Nutzer 2026-12-17: *"unser problem ist ja nicht
+das tiling an sich sondern das drafting ohne loeser"*).**
+- Dafuer spricht (gemessen): die R1-R4-Wahl stimmt auf Lehrer-Stellungen (Teil E 84,6 / 83,3 % gegen Seed-Kontrolle
+  72,3 %); in Runde 5 entscheidet in der Arena auf beiden Seiten der Loeser, die Saldo-Verluste liegen trotzdem in R2-R4;
+  D3 vollendet mehr Reihen (+0,57) bei weniger Tiling-Punkten, Muster schlecht tilbarer Auslagen.
+- Offen: die 84 % stammen von Lehrer-Stellungen. Belegt ist die Aussage erst, wenn die Ketten-Pruefung oben auf
+  Modul-Stellungen V >= +6 pp zeigt (dann liegt die Luecke ausserhalb der R1-R4-Wahl).
+- Folgerung (HERLEITUNG): (a) ein Loeser-Lernziel-Kopf (Zusatzkopf sagt die 92 Loeser-Werte voraus, Loeser rechnet die
+  Ziele nachtraeglich auf gespeicherten Stellungen, beim Spielen ungelesen, Gewicht ueber die Generationen gegen 0,
+  gemessen statt gesetzt) zielt auf das DRAFTING: er soll die Vorschau ersetzen, die heute der Loeser als Eingang
+  liefert. Nur als Arm mit Arena-Pruefung (Ausnahme von "keine neuen Koepfe" vom 2026-12-15). KORREKTUR: genau
+  dieser Kopf ist in g3 schon gemessen und nicht getragen (`PREREG_entity_solver_target_head.md` par.10.3), siehe
+  "Die drei Hebel schon in g3" unten. (b) D3 bleibt Warnung
+  auch fuer das Drafting: geschaetzte 92 Werte als Eingang verloren wie ohne Loeser. (c) Der Weg mit Beleg im Drafting
+  ist die Suche: ST (Tiling-Aufzaehlung an den Blaettern der Drafting-Suche) verkleinerte die Luecke von -6,65 auf
+  -6,19 (g3-b14, par.4i-f), bei g3-b20 von -7,74 auf -5,23 (rund +2,5, ungepaart, par.4i-h-3). Im g4-Kreislauf lernt das Drafting aus Suchen, die das Tiling
+  durchrechnen. (d) In Runde 5 fehlt diese Suche: Vorschlag ST in R5 mit echtem Endstand (Kostenmessung zuerst), S3
+  als Baustein fuer die Chips (par.4i-h-7).
+- Reihenfolge: bestaetigt die Ketten-Pruefung die Aussage, rueckt die Suche im Drafting nach vorn (ST, zuerst
+  R5-Kostenmessung); weitere Arbeit am Tiling-Modul tritt zurueck.
+- Bezug fuer g4 (Nutzer 2026-12-17: *"wir werden b18 als champion einsetzen. das ist dann unsere zukuenftige
+  referenz. wer der erzeuger fuer g4 wird muessen wir noch schauen"*): Fortschrittsmarke je g4-Generation ist der
+  Abstand ohne Loeser gegen g3-b18 mit Loeser (heute -7,74 g3-b20, -8,44 D3); er muss je Generation schrumpfen.
+  Erzeuger fuer g4 offen. KEIN Abbruch: ein zuerst vorgeschlagener Abbruch nach zwei Generationen ist
+  ZURUECKGENOMMEN (Nutzer 2026-12-17: *"was willst anhalten? das netz tiling? nur koennen wir dann nicht einfach
+  zurueck, weil das netz sich schon an die neuen eingaben gewoehnt hat"*; dazu Nutzer 2026-12-14: *"das netz-tiling
+  kommt so oder so"*). Der Weg ohne Loeser ist gesetzt, ein Zurueck kostete die Generationen seit dem Abzweig. Der
+  Abstand ist darum keine Stoppregel, sondern ein HEBEL-Melder: schrumpft er zwei Generationen lang nicht, wird der
+  Hebel gewechselt (mehr bzw. andere Suche im Drafting, ST in R5, Loeser-Lernziel-Kopf als Arm), nicht der Weg.
+
+**Die drei Hebel schon in g3 (Nutzer 2026-12-17: *"das schauen wir uns in dieser generation bereits an. nicht erst
+spaeter"*).** Bezug fuer alle: g3-b20sN gegen g3-b18sN, 400 Sims je Seite, gepoolt 80 Bloecke (par.4i-h-3, t89-t92):
+S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte je Partie, B minus A, Block 5 Paare.
+- **Hebel 1, mehr Suche im Drafting (Arm H1):** g3-b20sN mit ST bei doppeltem Budget gegen g3-b18sN bei 400, sonst Form
+  t91/t92, GLEICHE Arena-Seeds (20261433/34), Tags t95/t96 (gegreppt frei). Bauform: die Spec setzt die Drafting-Sims R1-R4
+  absolut je Knotenart (`node_kind_net_sims` hat Vorrang vor `--sims`, `engine/src/net_mcts/sim_budget.rs`
+  `round_adjusted_base_sims`, gelesen 2026-12-17); ein blosses `--sims-b 800` aenderte im Drafting nichts. Darum
+  verdoppelt `tools/chains/entity_g3_b20_arena.ps1 -ST -DoubleSims` in der B-Spec-Kopie `node_kind_net_sims` und
+  `r5_net_sims` und setzt `--sims-a 400 --sims-b 800`. Frage: schrumpft die Luecke mit dem Suchbudget?
+  **Leseregel (Koordinator 2026-12-17): gepaart je Block gegen t91/t92**, je Block Margin(H1) minus Margin(ST@400), Mittel
+  und SE ueber 80 Bloecke; mindestens +2,0 Punkte je Partie und z >= 2 = Suchbudget ist ein Hebel (Dosis-Befund,
+  Folgefrage Kosten); darunter traegt Budget allein nicht, "andere Suche" (Form) bleibt offen. -5,23 nur als Bezug,
+  nicht als ungepaarter Gegenwert. Lauf auf der Zweitmaschine, Start durch den Nutzer nach
+  `tools/chains/entity_g3_h1_arena_remote.md`. Kosten (HERLEITUNG aus t91/t92: 2.614 / 2.580 s je Seed, 16 Threads; nur
+  Seite B sucht doppelt): rund das 1,5-fache, rund 4.000 s je Seed. Trockenlauf der geaenderten Kette steht aus (nicht
+  neben der DAgger-Erzeugung).
+- **Hebel 2, ST in Runde 5 (Arm H2):** Bau: ST-Blatt in R5 mit echtem Endstand ueber `enumerate_round5_adaptive`
+  (heute ST nur R1-R4, `engine/src/net_mcts/tiling_leaf.rs:216-217`), Spec-Knopf, Default aus bitgleich. Dann
+  Kostenmessung (Form par.4i-f, 20 Partien je Arm gepaart, s je Partie ohne/mit) und Arena g3-b20sN mit ST R1-R5
+  gegen g3-b18sN @400, gleiche Seeds wie t91/t92. Leseregel: gepoolt gegen ST@400 mindestens +2,0 besser = traegt.
+  Ein Rust-Bau, also erst nach r1b und ausserhalb von Messungen mit Wanduhr; Anker-Invarianz vor Wheel-Einbau.
+- **Hebel 3, Loeser-Lernziel-Kopf: in g3 SCHON GEMESSEN, nicht getragen** (`PREREG_entity_solver_target_head.md`
+  par.10.3: g3-b19 gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut). Offen ist dort nur eine
+  Variante mit staerkerem Signal am Rumpf (Rumpfstand Epoche 4). **Nutzer 2026-12-17: *"ja, epoche 4 mitmessen"*;
+  registriert als Folgearm in `PREREG_entity_solver_target_head.md` par.11** (Arena gegen g3-b14sN wie dort par.5,
+  dazu gegen g3-b18sN gepaart je Block gegen t91/t92 wie H1/H2). Die erneute
+  Nennung oben (Folgerung a) war ohne Blick in diese Prereg geschrieben; neu ist nur die Epoche-4-Variante (g3-b29sN),
+  kein neuer Kopf.
+- Reihenfolge (Vorschlag, Maschinenzeit beim Koordinator): H2-Bau kann nach r1b beginnen (Agent, Rust, kein
+  Messlauf daneben mit Wanduhr); H1 ist ohne Bau startklar und laeuft auf der Zweitmaschine oder nach der
+  Ketten-Pruefung; H2-Arena nach Bau und Anker-Pruefung. Kennungen beim Start greppen.
+
 **Wer entscheidet in Runde 5? (Code gelesen 2026-12-17.)**
 - Tiling-Wahl: S0 nur Runde 1-4 (`engine/src/self_play.rs:3548`, `(1..=4).contains(&round_number)`, gleich im Arena-Pfad
   um 8094). In Runde 5 waehlt SR5 nur mit Spec-Feld `round5_tiling_enumeration` 1; ohne Feld aus
@@ -1752,3 +1881,79 @@ Suche ueber Chips und Aufhoeren (SR5 gefuehrt, par.4i-c Nachtrag 2026-12-11; ST 
 3. Fehlt Chip-Information im Eingang, wird der Eingangsblock nur ENTWORFEN (additiv, eigene Eingangsvariante), nicht
    gebaut; Entscheid danach.
 Kennung beim ersten Training vergeben (vorher greppen).
+
+**BAU-STAND S3 (2026-12-17, Subagent; Code im Arbeitsbaum, Pruefung unvollstaendig):**
+- **Phase A (Agentenbefund, Stichproben selbst gelesen):** Tiling-Schritte `TilingStep::{Place, Chips{row,chips}, End}`
+  (`engine/src/tiling_solver.rs`); legale Chip-Mengen aus `chip_allocations` (`engine/src/round_end.rs`, nach
+  Farbsignatur dedupliziert; Regel `docs/engine_manual.md` 165-179). Jeder S0-Schritt ist ein eigener Record; Aufhoeren
+  bei offener Chip-Option ist ein eigener End-Record (ID 1). Der Eingang traegt Chip-Farbzaehler und
+  Chip-Abschliessbarkeit je Reihe, aber NICHT die offene Stufe (gewaehlte Reihe, bisher genommene Chips) und nicht die
+  Chip-ARTEN der Hand.
+- **Kodierung:** bestehend `395+row` (Reihe waehlen), `1` (Aufhoeren); NEU angehaengt `451..465` = 15 Chip-Arten,
+  `466` = Abschluss der Auswahl (noetig, weil gueltige Mengen Praefix groesserer gueltiger sein koennen). Rust
+  `NUM_ACTIONS` 451 -> 467 (Vertragshash `38924f14344daf15` -> `a1741081e1b02a96`; der Frozen-Referee-Handshake gegen
+  aeltere Artefakte wird nach einem Wheel-Einbau rot wie schon bei S1). Python: 467 nur mit Knopf
+  `MOSAIC_CHIP_POLICY=1`, sonst 451; der Knopf geht in beide Cache-Schluessel (`|chippolicy_v1`, `+chippolicy_v1`),
+  ohne Knopf unveraendert (Diff selbst gelesen).
+- **Tor und Prior:** `CHIP_POLICY_MIN_POLICY_WIDTH = 467`, `net_supports_chip_policy`; reine Funktion
+  `chip_policy::chip_prior` (Softmax ueber die legalen IDs der Stufe, None bei schmaleren Netzen). Spec-Feld
+  `chip_policy_prior` geparst, aber NICHT verdrahtet (kein Spielpfad liest es); die gefuehrte Suche ist nicht gebaut.
+- **Lernziel:** `engine/py/chip_policy_target.py`, nur chooser "s0", Chips-Record halb Reihen-ID, halb Chip-Arten plus
+  Abschluss; End-Record One-hot auf 1. Grenze (HERLEITUNG): ohne Eingangsblock fuer die offene Stufe lernt das Netz
+  eine Randverteilung, keine je Teilschritt bedingte.
+- **Pruefung:** Rust `cargo test --release --lib chip_policy` 8 gruen; Python 82 Tests gruen (Agent); Default aus
+  bitgleich (train.py, Mini-Netz, CPU, Tensor-SHA-256 vorher/nachher `77821cc6...` gleich; Agent). AUSSTEHEND, weil ab
+  12:06 die r1b-Erzeugung laeuft (keine Builds neben Self-Play): volle `cargo test --release --lib` (Vertragshash,
+  ID-Bereiche, Asserts auf 467) und `cargo test --release --no-run` (examples/benches). Kein Wheel-Einbau; davor die
+  Anker-Invarianz Zug fuer Zug. Probedateien `models/*probe-s3-new*` liegen untracked.
+- **Auflage des Koordinators (vor Commit und Wheel-Einbau): alte Netze laden und spielen unveraendert.** Belegt ist
+  bisher nur das Tor: Test `chip_policy::tests::narrow_net_does_not_pass_chip_gate` laedt das Champion-Netz
+  (`models/champion.txt`) und prueft, dass es das Chip-Tor nie passiert und die Vorgaenger-Tore 414/451 stehen bleiben.
+  NICHT belegt ist "spielt unveraendert". Nach r1b, vor dem Commit: (1) volle `cargo test --release --lib` (darin die
+  Paritaets- und Champion-Tests); (2) Zug-fuer-Zug-Vergleich eines 451er-Netzes (g3-b18s1, wenige Arena-Partien,
+  gleiche Seeds) auf Wheel vorher gegen Wheel nachher, Record fuer Record; (3) Anker-Invarianz `hv4_anchor` (Drift und
+  Konservierung). Bedingungen (Koordinator): (b) laeuft auf dem ALTEN Wheel VOR dem Einbau, mit g3-b18s1 UND einer
+  Tessa-Seite (der Tor-Test laedt Tessa, Spielen ist nicht belegt), nie parallel zur Chunk-Nachpruefung aus 3g (ein
+  CPU-Lauf zur Zeit); kippt die Golden-Probe oder ist der Anker ROT, ist das Nutzer-Entscheid, keine Reparatur. Kein
+  eigener Nutzer-Entscheid fuer den Vertragshash (ein neuer ID-Bereich aendert keine Spielregel). Der
+  Vertragshash-Wechsel betrifft nur den Handshake des Frozen-Referees; laut Aera-Regel (Nutzer
+  2026-08-29, `tools/anchor_arena.py:125-140`) ist Cross-Aera der Normalfall, wie schon beim S1-Wechsel 415 -> 451.
+- **Eingangsblock wird mitgebaut (Nutzer 2026-12-17: *"Ja, mitbauen"*):** additiv hinter einem Knopf, eigene
+  Eingangsvariante, Bestand ohne Knopf bitgleich; die Chips-Records werden fuer das Lernziel in Teilschritte zerlegt
+  (je Teilschritt Eingang mit offener Stufe, Ziel = naechste ID). Kein Lauf, kein Wheel-Einbau; Builds und Tests erst
+  nach r1b. Ergebnis wird hier nachgetragen.
+- **EINGANGSBLOCK GESCHRIEBEN, NICHT GEBAUT UND NICHT GETESTET (2026-12-17, Subagent; r1b lief die ganze Zeit).**
+  Knopf `MOSAIC_CHIP_STAGE_FEATURES` (nur "1"): 36 Werte ganz hinten (0-5 gewaehlte Reihe, 6-20 genommene Chip-Arten,
+  21-35 Chip-Arten der Hand, Zaehler durch 2), neue Breiten 924/972/954/1002 (Basis 888/936/918/966 plus 36) und die
+  S4-Varianten plus 36; nicht kombinierbar mit `MOSAIC_MARGIN_NOW_BOOKED` (Vorab-Pruefung bricht ab). Die offene Stufe
+  steht nicht im GameState (der Chips-Schritt ist dort EINE Aktion); darum reine Funktion
+  `features_for_layout_with_chip_stage(layout, state, Option<ChipStageView>)` in `engine/src/features.rs`, ohne Stufe
+  kodiert der Block nur die Hand. Lernziel mit BEIDEN Knoepfen (`engine/py/chip_stage_target.py`): Chips-Record wird
+  zerlegt in Wurzelzeile (Reihe) und je Teilschritt eine Zeile (Eingang mit Stufe, Ziel naechste ID, Maske
+  Folge-Menge). Neue Dateien `engine/src/chip_stage.rs`, `engine/py/chip_stage_features.py`,
+  `engine/py/chip_stage_target.py`, `tools/tests/test_chip_stage_features.py`; `corpus_build.py` rund +20 Zeilen
+  (ueber dem Richtwert, eine Zeile je paralleler Liste). Selbst geprueft: Syntax aller geaenderten Python-Dateien;
+  `neural_net.py` baut die Blockgrenzen beim Import fuer 924/972/954/1002 aus vorhandenen Schluesseln (888, 936, 918,
+  966), ohne Knopf bleibt `width_without_chip_stage(w) == w` (gelesen, nicht ausgefuehrt).
+  **Ausstehend nach r1b:** volle `cargo test --release --lib` (erste Kompilierung der neuen Rust-Teile),
+  `cargo test --release --no-run`, die Python-Tests, Bitgleich-SHA ohne Knopf (Soll `77821cc6...`), Ende-zu-Ende mit
+  beiden Knoepfen, Paritaet Python gegen Rust fuer den Block, dazu (a)-(c) oben. **Gewichtung entschieden (Nutzer
+  2026-12-17: *"Ja, zusammen eins"*):** Wurzel und Teilschritte teilen sich das Policy-Gewicht der Wurzel (je
+  pol_w/(n+1)), im Wertweg traegt nur die Wurzel, Teilzeilen `value_weights` 0; ohne `value_weights`
+  (`MOSAIC_MASK_DICE_PHASE_VALUE`) bricht der Cache-Bau ab. Gebaut in `engine/py/chip_stage_target.py` plus Tests
+  (ungetestet, r1b lief; die Kopie im Notizordner ist der Stand davor, massgeblich ist der Baum). Ungeprueft bleibt, ob
+  die kopierten Bootstrap-Ziele der Teilzeilen stimmen.
+- **PYTHON-TEIL VON S3 GEPARKT (2026-12-17 12:35, Auflage des Koordinators: laufende Laeufe lesen ihre Dateien neu):**
+  der Python-Diff (10 Dateien: config.py, train.py, spec_env.py, engine/py/{chip_memory_features, corpus_build,
+  corpus_dataset, file_cache_key, neural_net}.py, zwei Tests) liegt als Patch im Notizordner der Sitzungsgruppe
+  (`s3_chip_python_20261217_1235.patch`, `git apply --cached --check` gegen HEAD sauber), Kopien der neuen Module
+  daneben; die Dateien stehen wieder auf HEAD. Die neuen Module (`chip_policy_target.py`, `chip_stage_features.py`,
+  `chip_stage_target.py`, zwei Tests) bleiben untracked im Baum, kein HEAD-Code importiert sie (gegrept). Die
+  Rust-Aenderungen bleiben (Ketten laufen auf dem installierten Wheel). Wiedereinspielen und Testen nach r1b und 3f.
+  Vorher geladen (Prozessliste und Dateizeiten): der r1b-Hauptprozess (Start 12:06:16) mit S3-Teil 1 in config.py und
+  ein r1b-Spawn-Worker (Start 12:34:29, nach den Aenderungen von 12:30:15) mit Teil 2; ebenso `round_block_probe` von
+  3f s1 (Start 12:06:15) mit Teil 1. Ohne Knopf sollte sich nichts aendern; belegt wird es per Byte-Vergleich wie bei
+  der Chunk-Nachpruefung (3g).
+- **(Entwurf, beauftragt und geschrieben, siehe oben)** Eingangsblock "offene Chip-Stufe" (Entwurf: 6 Werte gewaehlte Reihe, 15 Zaehler
+  genommene Chip-Arten, 15 Zaehler Chip-Arten der Hand; additiv, eigene Eingangsvariante), damit jeder Teilschritt ein
+  bedingtes Ziel bekommt. Ohne ihn bleibt der Prior eine Randverteilung.

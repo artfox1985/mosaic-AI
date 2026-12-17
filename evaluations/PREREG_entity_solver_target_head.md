@@ -1,5 +1,6 @@
-<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NICHT GETRAGEN, Abbruch wegen Aussichtslosigkeit auf Nutzer-Entscheid (par.10.3): gegen g3-b14 Seed 1 -0,12 (SE 0,95), Seed 2 nach 20 von 40 Bloecken -0,34 (SE 1,14). Arena 2 gegen g3-b01 entfaellt; Knopf zurueckgebaut (par.10.4). -->
-<!-- OFFEN: keine -->
+<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: Rumpfstand Epoche 2 NICHT GETRAGEN (par.10.3): gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut (par.10.4). Folgearm Rumpfstand Epoche 4 (doppeltes Signal) registriert, Lauf offen (par.11). -->
+<!-- OFFEN: Folgearm Epoche 4 bauen (Gast-Code zurueck), Blockstufen auf der Haupt-GPU, vier Arenen auf der Zweitmaschine (par.11); Rueckbau mit dem Verdikt -->
+
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
 
@@ -224,3 +225,48 @@ sind danach inhaltsgleich zu `5039785a^` (`git diff` leer), damit gilt "Default 
 (`5039785a`, `7ae5b946`, `f6f1295e`) wiederherstellbar. Modelle, Manifeste und Arena-Artefakte von g3-b19 und der
 t84-Zwischenstand bleiben liegen (Loeschen nur auf eigenes Wort).
 
+## par.11 Folgearm: Rumpfstand Epoche 4 (staerkeres Signal), registriert VOR dem Lauf
+
+**Herkunft:** Nutzer 2026-12-17 (Netz-Tiling-Sitzung): *"ja, epoche 4 mitmessen. dann haben wir denk ich eine
+umfassende messreihe"*. Teil der Hebel-Reihe in `PREREG_entity_net_tiling.md` par.4i-h-5 ("Die drei Hebel schon in
+g3", Hebel 3). Die Lesart in par.10.3 liess zwei Erklaerungen offen: zu schwaches Signal am Rumpf (Kopf-Gradient ein
+Zehntel der Policy in Epoche 2) oder Information, die das Netz trotz guter Vorhersage im Spiel nicht nutzt. Epoche 4
+traegt das doppelte Signal (ein Fuenftel, par.10.1) und trennt die beiden.
+
+**Arm:** Rumpf `models/alphazero_g3-b19sN_p_ep4.pth` (beide Seeds vorhanden, gelistet 2026-12-17), sonst Folgestufen
+(A1-Rundenbloecke, Stufe 1/2, Export, Paritaet) genau wie bei g3-b19, mit `MOSAIC_NO_SOLVER_INPUTS` 1 auf dem 798er-Cache
+`data/.cache_g3_26k_chip0_nosolver.h5` (Cache von g3-b14). Kennung: **g3-b29sN** (gegrept frei 2026-12-17: keine Datei unter `models/`, `evaluations/artifacts/`, `data/`, kein
+Verweis unter `evaluations/` und `tools/`, keine Fundstelle in der Git-Historie). In den Abnahmen unten steht "neues
+bXX" fuer g3-b29sN.
+
+**Bau-Fragen, aus dem Code beantwortet (2026-12-17, nichts ausprobiert):**
+1. *Laedt der ep4-Checkpoint ohne Kopfmodul?* Ja: der Kopf lag NICHT im `state_dict` des Modells
+   (`5039785a:engine/py/solver_target_head.py` Zeile 8 "nicht exportiert", Zeile 36 `CTX_ATTR`, "KEIN Modul: nicht im
+   state_dict"); der Lader nimmt ohnehin `strict=False` (`engine/py/neural_net.py:2794-2807`). Ueberzaehlige
+   Kopf-Schluessel gibt es also nicht.
+2. *Reicht der b14-Cache fuer die Blockstufen ohne Wiederherstellung?* Der Cache ja (b19 lief genau so:
+   `124d80ef^:tools/chains/entity_g3_b19.ps1` Zeile 79, `$s4Cache` = 798er-Cache von g3-b14), der Code nein:
+   `round_block_probe.py` liest den Cache aus der Rezeptklasse und gleicht Rezept gegen Trainings-Manifest ab
+   (`recipe_settings`, `tools/probes/round_block_probe.py:769 ff.`); das Manifest von g3-b19 nennt den 890er-Cache. Darum
+   kommen als GAST zurueck: Option `--train-cache-file` (`round_block_probe.py`, aus `5039785a`), Parameter `-TrainCache`
+   (`tools/chains/g3_block_stages.ps1`), Rezeptklasse `b19` (`models/entity_g3_train.recipe.json`). Ungeprueft: ob
+   `resolve_env_and_recipe` am Manifest-Eintrag `MOSAIC_SOLVER_TARGET_HEAD` 1 scheitert, seit der Knopf aus dem Code
+   ist (beim Bau lesen, nicht ausprobieren).
+
+**Abnahme (festgelegt vor dem Lauf):**
+- **Arena 1, wie par.5:** neues bXX (B) gegen g3-b14sN (A), Spec p2 ohne ST, 40 Bloecke je Seed, gepoolt 80, Block 5.
+  Traegt: gepoolte Margin B-A positiv mit z >= 2. Sonst NICHT getragen; dann gilt fuer den Kopf die zweite Erklaerung
+  (Information wird nicht genutzt), und der Kopf ist als Hebel erledigt.
+- **Arena 2, Einordnung in die Hebel-Reihe (Bericht, kein eigenes Tor):** neues bXX mit ST gegen g3-b18sN @400 in der
+  Form von t91/t92 und mit DEREN Arena-Seeds (20261433/34), gepaart je Block gegen t91/t92 (g3-b20sN mit ST); Differenz
+  mit SE ueber 80 Bloecke, wie H1 und H2 in `PREREG_entity_net_tiling.md` par.4i-h-5.
+- Pflichtberichte wie par.5. Tags und Arena-Seeds beim Bau greppen.
+
+**Ablauf:** Blockstufen auf der GPU der HAUPTMASCHINE nach 3f s2 und dem `round_block_probe`-Vergleich (Koordinator
+2026-12-17); die vier Arenen auf der ZWEITMASCHINE ueber eine eigene Anweisungsdatei, Start durch den Nutzer, Netze per
+Pruefsummenliste.
+
+**Rueckbau gehoert zum Verdikt** (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): die drei Gast-Stellen
+gehen mit dem Verdikt wieder raus oder werden mit Begruendung als "bleibt" eingetragen. Default aus bitgleich: ohne
+`--train-cache-file` bzw. `-TrainCache` aendert sich nichts (Beleg beim Bau: bestehende Tests plus ein Lauf der
+Blockstufe ohne Option, SHA der Gewichte gegen einen Lauf auf HEAD).

@@ -77,12 +77,12 @@ Eskalations-Preregs laengst belegt waren.
 
 <!-- BEGIN GENERATED PREREG TABLES (tools/generate_prereg_index.py; nicht von Hand editieren) -->
 
-**Stand (automatisch generiert): 181 Dateien = 11 OFFEN + 150 ENTSCHIEDEN + 20 UEBERHOLT.**
+**Stand (automatisch generiert): 181 Dateien = 12 OFFEN + 149 ENTSCHIEDEN + 20 UEBERHOLT.**
 Sortierung: OFFEN zuerst, dann ENTSCHIEDEN, dann UEBERHOLT; innerhalb
 der Abschnitte alphabetisch nach Dateiname. Quelle je Zeile: der
 Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 
-## OFFEN (11)
+## OFFEN (12)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -97,8 +97,9 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_net_tiling.md` | Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht (par.4i-h-5). |
 | `PREREG_entity_root_win_p_blend.md` | Ist `root_win_p` (P(Sieg) der Suche) als zerlegte Kreuzentropie ein besseres Beimischungs-Ziel des Wertkopfs als `root_q` (Folgearbeit M5, Arm g2-b09)? | nicht gemessen, nichts gebaut (par.3); Voraussetzung erfuellt: `root_win_p` steht als P(Sieg) in den g2-Records (par.2). |
 | `PREREG_entity_search_knobs.md` | Welche Suchknoepfe tragen fuer das Entity-Netz: Sims-Verteilung, mehrere Welten bei knappen Zuegen, Punkte-Utility, Huelle und Strafleiste im Blattwert? | Sims je Runde 50/150/700/700 verliert rund 3 Punkte je Partie (par.10.18); Sims je Knotenart neutral, 114:116, und Standard der Linie (par.4d, par.10.20). Ast W festgelegt (par.4b: Schwelle aus Schattenlauf W0, W2 gleiche Wanduhr), W und S nicht gemessen; Ast H: Huelle bleibt (ohne sie -8,6 Punkte je Partie); Strafleiste faellt mit der Buchung der offenen Abrechnung (91:119, Stammdatei par.6c) (par.4f); Ast T zurueckgestellt (par.4g); M4 (Blattwert P(Sieg) gegen E[u]) geparkt, nicht gemessen (Abschnitt "Offener Punkt M4"). |
+| `PREREG_entity_solver_target_head.md` | Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Rumpfstand Epoche 2 NICHT GETRAGEN (par.10.3): gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut (par.10.4). Folgearm Rumpfstand Epoche 4 (doppeltes Signal) registriert, Lauf offen (par.11). |
 
-## ENTSCHIEDEN (150)
+## ENTSCHIEDEN (149)
 
 | Datei | Frage (1 Zeile) | Belegstelle |
 |---|---|---|
@@ -147,7 +148,6 @@ Status-Kopf (HTML-Kommentar) in der ersten Zeile der Datei.
 | `PREREG_entity_round_result_heads.md` | Tragen die vier Rundenkoepfe (Rundenbloecke R1 bis R4) besser, wenn sie das Ergebnis IHRER Runde lernen und die Naht zum Rest der Partie im Ziel liegt, statt wie heute die Rest-Margin bis zum Partie-Ende? | A1 TRAEGT im Spiel, +1,52 Punkte (z +2,28, Arena t5, par.9.1). Derivate am gemeinsamen Netz gegen g2-b28 (par.10): fuenf gelaufen, keines traegt. Zielquelle d, g2-b87, TRAEGT gepoolt ueber drei Seeds: +1,62 Punkte (z 3,34, 120 Bloecke; Seeds +0,13 / +2,55 / +2,17) und ist nach der Nutzer-Regel die neue Blockform (par.11, par.12); Bau und Referenz der g3-Linie laufen in Form d (par.13). |
 | `PREREG_entity_search_generations.md` | Wie viele Generationen braucht das Entity-Netz unter der Gumbel-Suche @400, um Tessa @400 einzuholen, nachdem die bekannten Sicht- und Perspektivfehler und das blinde Ziehen korrigiert sind? | ZWEI Generationen: g2 schlaegt die Live-Tessa nach par.7 (g2-b28 +2,69 je Partie, z 3,81, 800 Partien), g3 baut aus (g3-b06 +11,83, z 20,0); Promotion und Restpunkte in PREREG_entity_g4_experiment_plan.md (par.11). |
 | `PREREG_entity_shared_base_towers.md` | Traegt ein Entity-Netz mit geteilter Basis und zwei getrennten Tuermen fuer Policy und Wert besser als das gemeinsame Netz? | NEIN, GESCHLOSSEN (Nutzer 2026-12-08, par.14): kein Tuerme-Stand schlaegt das gemeinsame Netz g2-b28. Mit A1 verlieren alle Staende auf eingefrorener Basis (-1,52 bis -6,95, par.10), die offene Basis g2-b68 blieb offen bei +0,87 (z +1,21, t7); dazu rund 1,45-fache Arena-Kosten (par.13). Aeste zurueckgestellt, nicht gestrichen (par.13); Rundenkopf-Derivate laufen am gemeinsamen Netz (`PREREG_entity_round_result_heads.md` par.10). |
-| `PREREG_entity_solver_target_head.md` | Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | NICHT GETRAGEN, Abbruch wegen Aussichtslosigkeit auf Nutzer-Entscheid (par.10.3): gegen g3-b14 Seed 1 -0,12 (SE 0,95), Seed 2 nach 20 von 40 Bloecken -0,34 (SE 1,14). Arena 2 gegen g3-b01 entfaellt; Knopf zurueckgebaut (par.10.4). |
 | `PREREG_entity_value_metric_validation.md` | Welche Offline-Kennzahl des Wert-Turms sagt die Spielstaerke voraus, wenn sich zwei Netze nur im Wert-Turm unterscheiden, und ab welcher Groesse ist ein Brier-Unterschied in der Arena sichtbar? | Grosser Abstand (0,01 bis 0,02): der Brier gibt die Richtung (par.8.3, par.8.5). Abstand 0,001 bis 0,002: keine Kennzahl sagt das Spiel voraus, auch K8a, K8c, K9 nicht; die gepaarte Arena entscheidet (par.9). Abgeschlossen 2026-12-14, W2 entfaellt. |
 | `PREREG_entity_value_target.md` | Welches Wertziel traegt den besseren Wertkopf der Entity-Linie: lambda je Runde oder eine Margin-Verteilung mit E[u] als Suchwert? | Margin-Verteilung mit E[u]: lam03a1 (lambda 0,3, q 1/4, A1-Bloecke nachtrainiert) schlaegt g1 gespiegelt, Margin +7,35 je Partie, Block-z +2,14, und wird Erzeuger von g2 (par.10.37); Weg dorthin par.10.26-10.36. Folgearbeiten M4-M6 und Wiedervorlagen im Fahrplan der Stammdatei par.6c (Abschluss 2026-12-02). |
 | `PREREG_evaluator_pretests.md` | Welche Bewerter-Vorschlaege aus der Architektur-Recherche vom 2026-09-25 (E1 Einpass-Konsum, E2 Margen-Schwellen, E3 Rundenschicht, E4 Angebots-Bedarfs-Sicht) ueberleben einen billigen Vortest, bevor Self-Play-Zeit faellt? | E1 an (gleich stark, 39,4 % billiger, par.8d); E3 im Vortest tot (par.8a); E2 (z -0,36) und E4 (z +0,96) bestehen den Vortest, tragen aber als v34-Arme nicht (par.8e); E4b entfaellt. |
