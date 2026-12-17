@@ -89,5 +89,32 @@ class BuildListsTest(unittest.TestCase):
             bl.build_lists(_dagger(1, 99), _val(), _pool(), 1)
 
 
+class FullWindowTest(unittest.TestCase):
+    def _window(self):
+        return sorted(_pool() + _val())
+
+    def test_full_list_is_window_plus_dagger_and_train_list_has_no_val(self):
+        d = _dagger(1)
+        train, full = bl.build_full_window_lists(d, _val(), self._window(), 1)
+        self.assertEqual(len(full), 5300)
+        self.assertEqual(len(train), 5200)
+        self.assertEqual(full, sorted(set(self._window()) | set(d)))
+        self.assertFalse(set(train) & set(_val()))
+        self.assertTrue(set(d) <= set(train))
+
+    def test_val_outside_window_or_dagger_inside_window_aborts(self):
+        with self.assertRaises(bl.ListError):
+            bl.build_full_window_lists(_dagger(1), _val(), _pool(), 1)  # Val nicht im Fenster
+        with self.assertRaises(bl.ListError):
+            bl.build_full_window_lists(_dagger(1), _val(), self._window() + _dagger(1)[:1], 1)
+
+    def test_missing_file_aborts(self):
+        d = _dagger(1)
+        present = set(d) | set(self._window())
+        present.discard(d[3])
+        with self.assertRaises(bl.ListError):
+            bl.build_full_window_lists(d, _val(), self._window(), 1, present)
+
+
 if __name__ == "__main__":
     unittest.main()

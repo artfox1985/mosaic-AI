@@ -17,7 +17,15 @@ Bricht ab (Exit 2), wenn: die DAgger-Dateien eines Seeds nicht genau 100 sind, e
 Val- und Trainingsdateien sich ueberschneiden oder eine Zieldatei schon liegt (nichts wird ueberschrieben).
 Mit --dry-run wird nur berichtet (Probleme als WARNUNG, Exit 0), nichts geschrieben.
 
-Aufruf: python tools/build_dagger_r1_lists.py [--seed 1 2] [--dry-run]
+Volles Fenster (--full-window, Folgevariante 3f, par.4i-h-4): je Seed eine Liste
+  data/window_dagger_r1f_sN.txt       das GANZE g3-b20-Fenster (WINDOW_LIST, 5.200 Dateien inkl. der 100 Val-Dateien)
+                                      plus die 100 DAgger-Dateien des Seeds = 5.300 Dateien; train.py --file-list.
+Der Cache-Bau braucht keine eigene Trainingsliste: train.py nimmt aus der Liste die Val-Dateien (MOSAIC_VAL_POOL)
+heraus, die Kette baut den Cache aus der Liste ohne Val (WINDOW_LIST minus VAL_LIST plus DAgger) als
+data/window_dagger_r1f_sN_train.txt (5.200 Dateien). Der DAgger-Anteil wird dort NICHT per Liste, sondern per Gewicht
+gesetzt (engine/py/file_row_weight.py).
+
+Aufruf: python tools/build_dagger_r1_lists.py [--seed 1 2] [--dry-run] [--full-window]
 """
 from __future__ import annotations
 
@@ -32,6 +40,7 @@ N_TRAIN_DRAW = 400
 DRAW_SEED_BASE = 20261217
 TRAIN_POOL_LIST = "data/window_entity_g3_52k_train.txt"
 VAL_LIST = "data/window_entity_g3_val.txt"
+WINDOW_LIST = "data/window_entity_g3_52k.txt"
 DAGGER_NAME_RE = r"^selfplay_g3-b20s{seed}-dagger-r1_.+\.pkl$"
 
 
@@ -90,6 +99,25 @@ def build_lists(dagger, val, pool, seed: int, present=None):
     return train, full
 
 
+def build_full_window_lists(dagger, val, window, seed: int, present=None):
+    """(train_5200, full_5300) fuer einen Seed: Fenster ohne Val plus DAgger bzw. Fenster plus DAgger."""
+    if len(dagger) != N_DAGGER:
+        raise ListError(f"Seed {seed}: {len(dagger)} DAgger-Dateien, erwartet {N_DAGGER}")
+    if len(set(window)) != len(window) or len(set(val)) != len(val):
+        raise ListError("Fensterliste oder Val-Liste enthaelt doppelte Eintraege")
+    if not set(val) <= set(window):
+        raise ListError(f"{len(set(val) - set(window))} Val-Dateien stehen nicht in der Fensterliste")
+    if set(dagger) & set(window):
+        raise ListError(f"Seed {seed}: DAgger-Dateien stehen schon in der Fensterliste")
+    full = sorted(set(window) | set(dagger))
+    train = sorted(set(full) - set(val))
+    if present is not None:
+        missing = sorted(set(full) - set(present))
+        if missing:
+            raise ListError(f"Seed {seed}: {len(missing)} Listendateien fehlen im Datenordner, z.B. {missing[:3]}")
+    return train, full
+
+
 def _header(kind: str, seed: int) -> list[str]:
     return [f"# DAgger Runde 1, Seed {seed}, {kind} (tools/build_dagger_r1_lists.py, "
             f"evaluations/PREREG_entity_net_tiling.md par.4i-h-4); {N_DAGGER} DAgger-Dateien + {N_TRAIN_DRAW} aus "
@@ -103,16 +131,47 @@ def _write(path: str, header: list[str], names: list[str]) -> None:
         fh.write("\n".join(header + list(names)) + "\n")
 
 
+def main_full_window(a, val, present) -> int:
+    """Listen des vollen Fensters je Seed (siehe Modulkopf)."""
+    window = read_name_list(WINDOW_LIST)
+    for s in a.seed:
+        out_train = os.path.join(a.data_dir, f"window_dagger_r1f_s{s}_train.txt")
+        out_full = os.path.join(a.data_dir, f"window_dagger_r1f_s{s}.txt")
+        try:
+            dagger = find_dagger_files(present, s)
+            train, full = build_full_window_lists(dagger, val, window, s, present)
+            for p in (out_train, out_full):
+                if os.path.exists(p) and not a.dry_run:
+                    raise ListError(f"liegt schon: {p} (nicht ueberschreiben, melden)")
+        except ListError as e:
+            print(f"{'WARNUNG' if a.dry_run else 'ABBRUCH'}: {e}", flush=True)
+            if not a.dry_run:
+                return 2
+            continue
+        print(f"Seed {s} (volles Fenster): {len(dagger)} DAgger + {len(window)} Fenster = {len(full)} Dateien "
+              f"(train.py --file-list), ohne {len(val)} Val = {len(train)} (Cache-Bau) -> {out_full}, {out_train}", flush=True)
+        if not a.dry_run:
+            hdr = (f"# DAgger Runde 1 volles Fenster, Seed {s}, %s (tools/build_dagger_r1_lists.py --full-window, "
+                   f"evaluations/PREREG_entity_net_tiling.md par.4i-h-4 Punkt 3f); {os.path.basename(WINDOW_LIST)} plus {N_DAGGER} DAgger-Dateien")
+            _write(out_train, [hdr % "Cache-Bau (ohne Val)"], train)
+            _write(out_full, [hdr % "train.py --file-list (mit Val)"], full)
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data-dir", default="data")
     ap.add_argument("--seed", type=int, nargs="+", default=[1, 2], choices=[1, 2])
+    ap.add_argument("--full-window", action="store_true",
+                    help="Listen des vollen Fensters (data/window_dagger_r1f_sN*.txt) statt der 500er-Listen")
     ap.add_argument("--dry-run", action="store_true", help="nur berichten, nichts schreiben")
     a = ap.parse_args(argv)
     pool = read_name_list(TRAIN_POOL_LIST)
     val = read_name_list(VAL_LIST)
     present = {n for n in os.listdir(a.data_dir) if n.endswith(".pkl")}
     rc = 0
+    if a.full_window:
+        return main_full_window(a, val, present)
     for s in a.seed:
         out_train = os.path.join(a.data_dir, f"window_dagger_r1_s{s}_train.txt")
         out_full = os.path.join(a.data_dir, f"window_dagger_r1_s{s}.txt")

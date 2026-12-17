@@ -23,14 +23,18 @@
 #       Shell) -> evaluations/artifacts/k8a_dagger_r1_<netz>.json (entfaellt mit -NoK8a)
 # Abbruch bei: MOSAIC_*-Variablen in der Shell (ausser MOSAIC_ENTITY_NATIVE), vorhandenen Zieldateien, fehlenden Eingaengen. Listen, Cache und
 # Label-Pruefung werden uebersprungen, wenn sie schon liegen (Wiederaufnahme nach Abbruch); die Label-Pruefung liegt dann als Artefakt vor und wird gelesen.
-# Parameter: -Seed (1,2), -Variant (a,b,p; p = g3-b27sN, wie a mit Policy-Verlust allein), -DryRun (nichts wartet, nichts laeuft), -SkipWait (nur mit -DryRun), -NoBlocks, -NoK8a.
+# Variante f (g3-b28sN, par.4i-h-4 Punkt 3f): wie b (volles Nachtraining), aber VOLLES Fenster (data/window_dagger_r1f_sN.txt = g3-b20-Fenster plus die 100
+# DAgger-Dateien, tools/build_dagger_r1_lists.py --full-window) und die DAgger-Zeilen per GEWICHT auf 20 Prozent der Gewichtssumme (train.py --file-weight-share,
+# engine/py/file_row_weight.py) statt per gekuerzter Liste; eigener Cache data/.cache_g3_dagger_r1f_sN_nosolver.h5 aus data/window_dagger_r1f_sN_train.txt
+# (5.200 Dateien ohne Val; die Datei-Bloecke liegen fast alle schon, der Bau ist dann nur das Zusammenfuegen). Sonst dieselben Schritte (3) bis (5).
+# Parameter: -Seed (1,2), -Variant (a,b,p,f; p = g3-b27sN, wie a mit Policy-Verlust allein; f = g3-b28sN, volles Fenster mit Dateigewicht), -DryRun (nichts wartet, nichts laeuft), -SkipWait (nur mit -DryRun), -NoBlocks, -NoK8a.
 # Ende-Signal: logs/g3_dagger_r1_train.status: "laeuft <netz> <schritt> seit <Zeit>", "wartet <worauf> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder
 # "FEHLER <Schritt> <Code> <Zeit>". Laufzeit: evaluations/artifacts/g3_dagger_r1_train_laufzeit.json (nicht im DryRun).
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_dagger_r1_train.ps1
 param(
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
-    [ValidateSet("a", "b", "p")][string[]]$Variant = @("a", "b"),
+    [ValidateSet("a", "b", "p", "f")][string[]]$Variant = @("a", "b"),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$DryRun,
@@ -44,7 +48,7 @@ $t0 = Get-Date
 $status = "logs/g3_dagger_r1_train.status"
 $returnStatus = "logs/dagger_r1_return.status"
 $d3Status = "logs/d3_stage1.status"
-$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit_s$(($Seed | Sort-Object) -join '')$(if ($Variant -contains 'p') { '_p' }).json"  # je Seed-Auswahl, damit ein Nachlauf -Seed 2 nicht abbricht
+$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit_s$(($Seed | Sort-Object) -join '')$(if ($Variant -contains 'p') { '_p' })$(if ($Variant -contains 'f') { '_f' }).json"  # je Seed-Auswahl, damit ein Nachlauf -Seed 2 nicht abbricht
 $recipePath = "models/entity_g3_dagger_r1_train.recipe.json"
 $valList = "data/window_entity_g3_val.txt"
 $gpuPattern = 'train\.py|export_onnx|round_block_probe|checkpoint_val_eval|tiling_module_fidelity'
@@ -127,9 +131,9 @@ foreach ($k in $s4Env.Keys) { $mergeEnv[$k] = $s4Env[$k] }
 # Netze in der Reihenfolge Seed-aussen, Variante-innen: A s1, B s1, A s2, B s2
 $plan = @()
 foreach ($s in ($Seed | Sort-Object)) {
-    foreach ($v in @("a", "b", "p")) {
+    foreach ($v in @("a", "b", "p", "f")) {
         if ($Variant -notcontains $v) { continue }
-        $arm = @{ "a" = "g3-b25"; "b" = "g3-b26"; "p" = "g3-b27" }[$v]  # p: wie a, nur Policy-Verlust (par.4i-h-4 Punkt 3e)
+        $arm = @{ "a" = "g3-b25"; "b" = "g3-b26"; "p" = "g3-b27"; "f" = "g3-b28" }[$v]  # p: wie a, nur Policy-Verlust (par.4i-h-4 Punkt 3e)
         $name = "$arm" + "s$s"
         $cls = "$v$s"
         $cc = $recipe.classes.$cls
@@ -137,7 +141,8 @@ foreach ($s in ($Seed | Sort-Object)) {
         if ($cc.env.MOSAIC_NO_SOLVER_INPUTS -ne "1" -or $cc.env.MOSAIC_CHIP_MEMORY_FEATURES -ne "1") { Fail "Klasse $cls traegt die b20-Umgebung nicht (Rezept geaendert?)" }
         if (($v -in @("a", "p")) -ne ($null -ne $cc.trainable_groups)) { Fail "Klasse $cls : trainable_groups passt nicht zur Variante $v" }
         $bodyName = "$($name)_p"
-        $trainList = "data/window_dagger_r1_s$($s)_train.txt"
+        $trainList = if ($v -eq "f") { "data/window_dagger_r1f_s$($s)_train.txt" } else { "data/window_dagger_r1_s$($s)_train.txt" }
+        if ($v -eq "f" -and $cc.file_weight_share -notmatch "^selfplay_g3-b20s$s-dagger-r1_=") { Fail "Klasse $cls traegt file_weight_share fuer die DAgger-Dateien von Seed $s nicht" }
         $bp = Get-G3BlockPlan -Name $name -Ckpt "models/alphazero_$($bodyName)_ep<K>.pth" -RecipePath $recipePath -RecipeClass $cls `
             -TrainList $trainList -ValList $valList -Device $Device -Bound $Bound -Chip $chip
         $specSrc = "models/g3-b20s$s.spec.json"
@@ -174,9 +179,14 @@ $sideLoad = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'pyt
     ForEach-Object { ($_.CommandLine -replace '\s+', ' ').Substring(0, [math]::Min(120, ($_.CommandLine -replace '\s+', ' ').Length)) })
 
 $listArgs = @("-X", "utf8", "-u", "tools/build_dagger_r1_lists.py", "--seed") + @($Seed | Sort-Object | ForEach-Object { "$_" })
-function Get-CacheArgs([int]$s) {
+$listArgsFull = $listArgs + @("--full-window")
+$useR1 = [bool]($Variant | Where-Object { $_ -in @("a", "b", "p") })   # Listen/Cache der 500er-Fenster nur, wenn eine solche Variante laeuft
+$useFull = $Variant -contains "f"
+function Get-CacheArgs([int]$s, [string]$kind = "") {
+    $lst = if ($kind -eq "f") { "data/window_dagger_r1f_s$($s)_train.txt" } else { "data/window_dagger_r1_s$($s)_train.txt" }
+    $out = if ($kind -eq "f") { "data/.cache_g3_dagger_r1f_s$($s)_nosolver.h5" } else { "data/.cache_g3_dagger_r1_s$($s)_nosolver.h5" }
     return @("-X", "utf8", "-u", "tools/build_cache_incremental.py", "--data-dir", "data", "--encoder", "2d", "--value-target-variant", "nortv",
-             "--workers", "4", "--file-list", "data/window_dagger_r1_s$($s)_train.txt", "--merge-out", "data/.cache_g3_dagger_r1_s$($s)_nosolver.h5")
+             "--workers", "4", "--file-list", $lst, "--merge-out", $out)
 }
 function Get-LabelArgs([int]$s) {
     return @("-X", "utf8", "-u", "tools/probes/dagger_label_check.py", "--seed", "$s", "--out", "evaluations/artifacts/dagger_r1_label_check_s$s.json")
@@ -194,10 +204,13 @@ Write-Host "=== $(Get-Date -Format s) DAgger Runde 1: Netze $(($plan | ForEach-O
 if ($DryRun) {
     Write-Host "[DryRun] Umgebung aller Schritte: $(($s4Env.Keys | ForEach-Object { "$_=$($s4Env[$_])" }) -join ' ') (Shell-Variablen der Kette; vor K8a entfernt)"
     Write-Host "[DryRun] (1) Warten (60 s Takt): $returnStatus enthaelt 'geprueft'$(if ($SkipWait) { ' [-SkipWait: im DryRun nie gewartet]' })"
-    Write-Host "[DryRun] Listen (falls fehlend): $(Format-Cmd $listArgs)"
+    if ($useR1) { Write-Host "[DryRun] Listen (falls fehlend): $(Format-Cmd $listArgs)" }
+    if ($useFull) { Write-Host "[DryRun] Listen volles Fenster (falls fehlend): $(Format-Cmd $listArgsFull)" }
     foreach ($s in ($Seed | Sort-Object)) {
-        Write-Host "[DryRun] Seed ${s}: Cache (falls fehlend) mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
-        Write-Host "[DryRun] $(Format-Cmd (Get-CacheArgs $s))"
+        foreach ($kind in @($(if ($useR1) { "" }), $(if ($useFull) { "f" })) | Where-Object { $null -ne $_ }) {
+            Write-Host "[DryRun] Seed ${s}: Cache$(if ($kind -eq 'f') { ' (volles Fenster, Beilage .filerows.json)' }) (falls fehlend) mit Umgebung $(($mergeEnv.Keys | ForEach-Object { "$_=$($mergeEnv[$_])" }) -join ' '):"
+            Write-Host "[DryRun] $(Format-Cmd (Get-CacheArgs $s $kind))"
+        }
         Write-Host "[DryRun] Seed ${s}: Label-Pruefung (Exit != 0 = FEHLER; Artefakt liegt es schon, wird es gelesen):"
         Write-Host "[DryRun] $(Format-Cmd (Get-LabelArgs $s))"
     }
@@ -239,26 +252,36 @@ foreach ($s in ($Seed | Sort-Object)) {
     }
 }
 $missingLists = @($Seed | Where-Object { -not (Test-Path "data/window_dagger_r1_s$($_)_train.txt") })
-if ($missingLists.Count -gt 0) {
+if ($useR1 -and $missingLists.Count -gt 0) {
     $script:cur = "g3-dagger-r1"
     Set-Step "listen"
     & python @listArgs
     Assert-Ok "Listen bauen"
 }
+$missingFull = @($Seed | Where-Object { -not (Test-Path "data/window_dagger_r1f_s$($_)_train.txt") -or -not (Test-Path "data/window_dagger_r1f_s$($_).txt") })
+if ($useFull -and $missingFull.Count -gt 0) {
+    $script:cur = "g3-dagger-r1"
+    Set-Step "listen-volles-fenster"
+    & python @listArgsFull
+    Assert-Ok "Listen volles Fenster bauen"
+}
 foreach ($k in $s4Env.Keys) { Set-Item -Path "Env:$k" -Value $s4Env[$k] }
 foreach ($s in ($Seed | Sort-Object)) {
     $script:cur = "g3-dagger-r1-s$s"
-    $cacheFile = "data/.cache_g3_dagger_r1_s$($s)_nosolver.h5"
-    if (-not (Test-Path $cacheFile)) {
-        Set-Step "cache"
-        $extra = @($mergeEnv.Keys | Where-Object { -not $s4Env.Contains($_) })
-        foreach ($k in $extra) { Set-Item -Path "Env:$k" -Value $mergeEnv[$k] }
-        & python @(Get-CacheArgs $s)
-        $rc = $LASTEXITCODE
-        foreach ($k in $extra) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
-        $LASTEXITCODE = $rc
-        Assert-Ok "Cache fuegen Seed $s"
-        if (-not (Test-Path $cacheFile)) { Fail "Cache fuegen ohne Datei: $cacheFile" }
+    foreach ($kind in @($(if ($useR1) { "" }), $(if ($useFull) { "f" })) | Where-Object { $null -ne $_ }) {
+        $cacheFile = "data/.cache_g3_dagger_r1$($kind)_s$($s)_nosolver.h5"
+        if (-not (Test-Path $cacheFile)) {
+            Set-Step "cache$kind"
+            $extra = @($mergeEnv.Keys | Where-Object { -not $s4Env.Contains($_) })
+            foreach ($k in $extra) { Set-Item -Path "Env:$k" -Value $mergeEnv[$k] }
+            & python @(Get-CacheArgs $s $kind)
+            $rc = $LASTEXITCODE
+            foreach ($k in $extra) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
+            $LASTEXITCODE = $rc
+            Assert-Ok "Cache fuegen Seed $s $kind"
+            if (-not (Test-Path $cacheFile)) { Fail "Cache fuegen ohne Datei: $cacheFile" }
+        }
+        if ($kind -eq "f" -and -not (Test-Path "$cacheFile.filerows.json")) { Fail "Beilage fehlt: $cacheFile.filerows.json (Cache mit der aktuellen build_cache_incremental.py neu fuegen; Datei $cacheFile vorher nach Absprache entfernen)" 2 }
     }
     $labelOut = "evaluations/artifacts/dagger_r1_label_check_s$s.json"
     if (-not (Test-Path $labelOut)) {

@@ -191,6 +191,7 @@ from config import (MARGIN_K_MIN, MARGIN_K_MAX, MARGIN_ROUND_BLOCKS, FLAT_ROUND_
 from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
 from dagger_freeze import apply_trainable_groups, trainable_groups_config_error  # DAgger Variante A
+from file_row_weight import apply_file_weight_share, file_weight_config_error  # g3-b28 (file_row_weight.py)
 from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
@@ -1031,7 +1032,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           cache_file=None, moon_loss_weight=1.0,
           moon_target_source="label",
           file_list=None,
-          policy_certainty_measure=None, policy_certainty_alpha=None, trainable_groups=None,
+          policy_certainty_measure=None, policy_certainty_alpha=None, trainable_groups=None, file_weight_share=None,
           tiling_module_stage=None, tiling_module_spec=None,
           resume=False, epoch_checkpoint=True, fast_loader=False,
           overwrite_model=False, recipe_info=None,
@@ -1204,6 +1205,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _freeze_err = trainable_groups_config_error(trainable_groups)  # DAgger Variante A (dagger_freeze.py)
     if _freeze_err is not None:
         sys.exit(f"❌ {_freeze_err}")
+    _fw_err = file_weight_config_error(file_weight_share, cache_file)  # g3-b28 (file_row_weight.py)
+    if _fw_err is not None:
+        sys.exit(f"❌ {_fw_err}")
     _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
     if _tiling_err is not None:
         sys.exit(f"❌ {_tiling_err}")
@@ -1640,6 +1644,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             "policy_certainty_alpha": policy_certainty_alpha}
            if policy_certainty_measure is not None else {}),
         **({"trainable_groups": trainable_groups} if trainable_groups is not None else {}),
+        **({"file_weight_share": file_weight_share} if file_weight_share is not None else {}),
         **({"tiling_module_stage": tiling_module_stage, "tiling_module_spec": tiling_module_spec}
            if tiling_module_stage is not None else {}),
         "extra_data_dir": extra_data_dir,
@@ -1843,6 +1848,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                             cache_file=cache_file, moon_target_source=moon_target_source)
     if cache_file is not None:
         append_train_cache_file(version_name, _run_timestamp, dataset.cache_file_info)
+    _fw_report = apply_file_weight_share(dataset, file_weight_share, train_files, cache_file)  # g3-b28, nur Trainings-Split
     _t_daten_fertig = time.time()
     print(f"⏱️  Datenaufbau: {_t_daten_fertig - _t_start_train:.1f}s "
           f"({len(dataset)} Zustaende aus {len(train_files or [])} Dateien)")
@@ -3397,6 +3403,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _m["epoch_history"] = epoch_history
         if _freeze_summary is not None:  # DAgger Variante A: Zahlen erst nach dem Modellbau bekannt
             _m["trainable_groups_summary"] = _freeze_summary
+        if _fw_report is not None:  # g3-b28: n, Grundmenge, k und Anteile des Dateigewichts
+            _m["file_weight_share_report"] = _fw_report
         if _resume is not None:
             # Fortsetzung sichtbar machen: welche Epochen aus welchem Segment
             # stammen. Die Epochen 1..start_epoch sind aus dem Zwischenstand
@@ -3955,6 +3963,10 @@ if __name__ == "__main__":
     parser.add_argument("--trainable-groups", dest="trainable_groups", default=None,
                         help="DAgger Variante A (dagger_freeze.py): Komma-Liste von Parametergruppen (Namensanfaenge, "
                              "z.B. flat_branch,fusion), nur diese lernen, der Rest ist eingefroren. Ungesetzt = Bestand.")
+    parser.add_argument("--file-weight-share", dest="file_weight_share", default=None,
+                        help="g3-b28 (file_row_weight.py): REGEX=ANTEIL; Zeilen aus Dateien (Basename), die auf REGEX passen, tragen "
+                             "im Trainings-Split ANTEIL der Gewichtssumme (Faktor aus den Zeilenzahlen, Policy- und Wert-Zeilengewicht). "
+                             "Braucht --cache-file mit Beilage <cache>.filerows.json. Ungesetzt = Bestand.")
     parser.add_argument("--tiling-module-stage", dest="tiling_module_stage", type=int, default=None,
                         help="D3 (tiling_module.py, par.4i-h-5): 1 = Modul anlernen (Basisnetz aus --load eingefroren), "
                              "2 = Gesamtnetz aus Stufe 1 weitertrainieren. Ungesetzt = Bestand.")
@@ -4326,6 +4338,7 @@ if __name__ == "__main__":
           moon_loss_weight=args.moon_loss_weight, moon_target_source=args.moon_target_source, file_list=args.file_list,
           policy_certainty_measure=args.policy_certainty_measure,
           policy_certainty_alpha=args.policy_certainty_alpha, trainable_groups=args.trainable_groups,
+          file_weight_share=args.file_weight_share,
           tiling_module_stage=args.tiling_module_stage, tiling_module_spec=args.tiling_module_spec,
           resume=args.resume, epoch_checkpoint=not args.no_epoch_checkpoint,
           fast_loader=args.fast_loader, overwrite_model=args.overwrite_model,
