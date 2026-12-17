@@ -637,3 +637,11 @@ Entity-Champions; die Kalibrierung je Runde liefert `platt_fit_dump.py` (`by_rou
   Statusdatei `logs/g4_generation_probe.status` des abgebrochenen ersten Kettenaufrufs ist auf Nutzer-Wort geloescht.
 - Champion-Entscheid Nachfolge Tessa (par.11): entschieden, g3-b18s2 (Nutzer 2026-12-17); Kanten aus den vorhandenen
   Arenen t78/t79 (g3-b06 gegen Tessa) und t81/t82 (g3-b18 gegen g3-b06), dazu Anker-Kante n=50 und Einfrieren.
+
+### Nachtrag 2026-12-17: direkte Kante g3-b18s2 gegen Tessa (t97)
+
+Nutzer 2026-12-17: *"b06 hat gegen tessa gespielt und nicht b18. sprich wir brauchen noch eine kante gegen tessa. dann
+sollte sich das CI im Rahmen halten. der alt-champ v34 fliegt dann raus."* Die Kanten t78/t79 messen g3-b06 gegen Tessa;
+fuer den Champion-Kandidaten fehlte die direkte Kante. Lauf: `tools/chains/entity_g3_b06_tessa_arena.ps1 -Candidate b18
+-Seed 2`, Tag t97, Arena-Seed 20261437, Aufbau wie t78/t79 (200 Paare fester Laenge @400, c_puct 1,5, Block 5, zwei
+Paesse roh, nativ). Gestartet 2026-12-17 22:02. Die Champion-2-Kante gegen v34 entfaellt (Nutzer, Zitat oben).
