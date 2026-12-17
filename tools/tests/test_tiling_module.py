@@ -459,5 +459,26 @@ class TrunkInput(unittest.TestCase):
             tm.parse_spec("trunk=2")
 
 
+class MseNorm(unittest.TestCase):
+    """mse_norm=1: Anker-MSE je Spalte durch die Batch-Streuung der echten Werte geteilt."""
+
+    def test_norm_changes_mse_and_default_unchanged(self):
+        torch.manual_seed(0)
+        base = tiny_base()
+        planes, x920 = inputs()
+        vals = []
+        for spec in ("hidden=8,layers=2", "hidden=8,layers=2,mse_norm=1"):
+            torch.manual_seed(1)
+            net = tm.build_for_stage(base, 1, spec, {})
+            net.eval()
+            with torch.no_grad():
+                net(planes, x920)
+                vals.append(float(net.anchor_mse()))
+        self.assertTrue(all(v == v and v >= 0.0 for v in vals))
+        self.assertNotAlmostEqual(vals[0], vals[1], places=6)
+        with self.assertRaises(ValueError):
+            tm.parse_spec("mse_norm=2")
+
+
 if __name__ == "__main__":
     unittest.main()

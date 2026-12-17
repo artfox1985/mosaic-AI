@@ -72,7 +72,7 @@ MODULE_PREFIX = "tiling_module."
 EXTRA_PREFIX = "tiling_extra."
 
 SPEC_DEFAULTS = {"hidden": 512, "layers": 3, "extra": 0, "w_effect": 1.0, "w_mse": 0.1,
-                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0, "trunk": 0}
+                 "anchor": (1.0, 0.5, 0.25, 0.1), "frozen_base": 0, "trunk": 0, "mse_norm": 0}
 
 
 def free_indices(full_width: int) -> tuple:
@@ -95,7 +95,7 @@ def parse_spec(text) -> dict:
                 raise ValueError(f"Spec-Schluessel {k!r} unbekannt (erlaubt: {sorted(SPEC_DEFAULTS)})")
             if k == "anchor":
                 spec[k] = tuple(float(x) for x in v.split("|"))
-            elif k in ("hidden", "layers", "extra", "frozen_base", "trunk"):
+            elif k in ("hidden", "layers", "extra", "frozen_base", "trunk", "mse_norm"):
                 spec[k] = int(v)
             else:
                 spec[k] = float(v)
@@ -110,6 +110,8 @@ def parse_spec(text) -> dict:
         errs.append("frozen_base 0 oder 1")
     if spec["trunk"] not in (0, 1):
         errs.append("trunk 0 oder 1")
+    if spec["mse_norm"] not in (0, 1):
+        errs.append("mse_norm 0 oder 1")
     for k in ("w_effect", "w_mse"):
         if not math.isfinite(spec[k]) or spec[k] < 0.0:
             errs.append(f"{k} endlich und >= 0")
@@ -334,7 +336,14 @@ class CombinedTilingNet(nn.Module):
         o = self.last.get("oracle")
         if o is None:
             raise ValueError("kein Orakel: der letzte Vorwaertslauf lief mit Breite 828")
-        return F.mse_loss(self.last["pred"], o.to(self.last["pred"].dtype))
+        o = o.to(self.last["pred"].dtype)
+        if self.spec.get("mse_norm", 0):
+            # Versuch 2026-12-17 (par.4i-h-5): Fehler je Spalte durch die Batch-Streuung der echten Werte, damit
+            # Spalten mit kleiner Streuung nicht untergehen (Modul faellt sonst auf wenige Richtungen zusammen).
+            # Untergrenze 0,05 gegen fast konstante Spalten im Batch (Setzung, nicht gemessen).
+            sd = o.std(dim=0, unbiased=False).clamp_min(0.05).detach()
+            return (((self.last["pred"] - o) / sd) ** 2).mean()
+        return F.mse_loss(self.last["pred"], o)
 
     def stage_loss(self, loss, planes, states, masks, pol_w, heads, epoch):
         """Verlust je Stufe. Stufe 1 ERSETZT `loss` (die Linien-Verluste tragen im eingefrorenen Basisnetz
