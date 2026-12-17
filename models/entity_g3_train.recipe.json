@@ -51,6 +51,16 @@
         "MOSAIC_NO_SOLVER_WARMSTART": "slice"
       }
     },
+    "b19": {
+      "description": "GAST fuer g3-b29 (PREREG_entity_solver_target_head.md par.11; Klasse nach dem Verdikt zu g3-b19 in 124d80ef zurueckgebaut, hier wortgleich zurueck, weil das Manifest des Rumpfs g3-b19sN die Klasse b19 nennt und round_block_probe.py Rezept gegen Manifest abgleicht). Inhalt wie damals: g3-b19 (Loeser-Ziel-Kopf, par.3) = g3-b14 (S4, 798 Werte, Warmstart slice von g2-b87s<N>) plus Hilfskopf NUR im Training auf den 92 Loeser-Werten; Rumpf las den 890er-Cache. Die Folgestufen von g3-b29 laufen mit MOSAIC_NO_SOLVER_INPUTS 1 auf dem 798er-Cache (--train-cache-file). Rueckbau gehoert zum Verdikt von g3-b29.",
+      "file_list": "data/window_entity_g3_26k.txt",
+      "cache_file": "data/.cache_g3_26k_chip0.h5",
+      "val_frac": 0.0385,
+      "env": {
+        "MOSAIC_SOLVER_TARGET_HEAD": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+      }
+    },
     "b02": {
       "description": "g3-b02 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
       "file_list": "data/window_entity_g3_52k.txt",
