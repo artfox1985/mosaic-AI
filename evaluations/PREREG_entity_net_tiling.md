@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, vier Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
-<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); Modul je Feld bauen und Smoke (par.4i-h-5); DAgger-Variante volles Fenster bauen, Gewicht und Mechanismus festlegen (par.4i-h-4 Punkt 3f); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, fuenf Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
+<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); DAgger-Variante volles Fenster bauen, Gewicht und Mechanismus festlegen (par.4i-h-4 Punkt 3f); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1486,6 +1486,16 @@ drei Abhilfe-Smokes (Kette `entity_d3_remedy_smokes.ps1 -Only cells`, 5 Prozent 
 Leseregel: Treue-Sonde auf 5.000 Val-Zeilen gegen den flachen Smoke 9,09 % / RMS 0,195 (gleicher Vergleich wie die
 drei Abhilfe-Smokes); voller Lauf nur bei mindestens 1,5 Prozentpunkten weniger abweichenden Zuegen (SETZUNG, keine
 Messung).
+**Ergebnis (2026-12-17, HAUPTMASCHINE, GPU, neben der CPU-Arena t93): Schwelle verfehlt, die Zellform ist im Smoke
+SCHLECHTER als das flache MLP; kein voller Lauf.** Artefakte `tiling_module_fidelity_g3-b24s1_t1smoke_cellsrb.json`,
+`tiling_module_value_ablation_g3-b24s1_t1smoke_cellsrb.json`; Grundmenge 5.000 Val-Zeilen (3.784 mit `pol_w` > 0),
+Einheit Zeile: abweichende Zuege 10,54 % (flach 9,09 %), Wert-RMS 0,200 (flach 0,195); Korrelation Projektion ueber
+alle Elemente 0,46 (flach 0,29; Spaltenmittel 0,32 gegen 0,15), estimated_score 0,73 (flach 0,71); Hauptkomponenten
+fuer 99 % der Varianz 44 (flach 12). Ablation: echter estimated_score RMS 0,137, echte Projektion 0,164 bei 2,2 %
+Zuegen. Lesart (HERLEITUNG): die Zellform trifft die Projektion deutlich besser, die Zuege und den Wert des Gesamtnetzes
+aber nicht; bessere Werte im Mittel uebersetzen sich nicht in Zuege (dieselbe Entkopplung wie bei msenorm). Ein Smoke
+ueber 5 Prozent einer Epoche sagt nichts ueber die Endtreue einer langsamer anlaufenden Bauform. Kette 704 s inkl.
+Warten. Der Knopf `cells` bleibt in `tiling_module.py` (Baustein, Default aus).
 
 **Arena Gesamtnetz gegen Loeser, registriert VOR dem Lauf (2026-12-17, Nutzer: *"Ja, messen"*).** Die Schwelle der
 Stufe 1 fragt nach Fast-Gleichheit mit dem Loeser; offen ist, ob die Abweichung in der Suche Staerke kostet (im Spiel
@@ -1497,6 +1507,26 @@ Leseregel: gepoolt 80 Bloecke, B minus A (Margin je Partie); z <= -2 = das Modul
 Nachweis eines Verlusts (Groesse mit SE), z >= 2 = staerker. Bezug: g3-b20 ohne Loeser-Werte S0 -7,74 (par.4i-h-3).
 Folge: kein Nachweis eines Verlusts oder ein Verlust deutlich unter -7,74 spricht fuer Stufe 2 trotz verfehlter
 Schwelle (Nutzer-Entscheid); ein Verlust in der Groessenordnung von g3-b20 heisst, das Modul ersetzt den Loeser nicht.
+
+**Diagnose neben der Arena: Abstand von g3-b20 zu g3-b18 mit denselben Kennzahlen (2026-12-17, Nutzer: *"Ja,
+messen"*; Anlass: Zwischenstand t93 nach 50 Paaren 72:28 Siege fuer g3-b18s1, so viel wie g3-b20).** Sonde
+`tools/probes/solver_free_value_gap.py` (Commit `121f3a40`), dieselbe Stichprobe wie die Treue-Sonde Teil A
+(`data/window_entity_g3_val.txt`, Seed 20261216, 20.000 Zeilen, davon 15.167 mit `pol_w` > 0), Einheit Zeile,
+Artefakte `solver_free_value_gap_g3-b20sN.json` und `tiling_module_fidelity_g3-b24sN_t1rb.json`:
+
+| Paar | abweichende Zuege | Policy-KL | Wert-RMS |
+| --- | --- | --- | --- |
+| Modul g3-b24sN_t1rb gegen g3-b18sN (s1 / s2) | 7,07 / 6,89 % | 0,012 / 0,012 | 0,160 / 0,157 |
+| Seed-Kontrolle g3-b18s1 gegen g3-b18s2 | 17,45 % | 0,043 | 0,110 |
+| g3-b20sN gegen g3-b18sN (s1 / s2) | 23,44 / 22,73 % | 0,075 / 0,074 | 0,220 / 0,221 |
+
+Vorbehalt (Koordinator): g3-b20 ist ein ANDERES Training; sein Abstand enthaelt Seed- und Trainingsrauschen und ist
+neben der Seed-Kontrolle zu lesen, erst der Teil darueber gehoert den fehlenden Werten. Das Modul sitzt auf DEMSELBEN
+Rumpf wie g3-b18; die Zeilen sind nicht 1:1 vergleichbar. Lesart (HERLEITUNG): offline liegt das Modul in allen drei
+Kennzahlen deutlich naeher an g3-b18 als g3-b20, beim Wert zwischen Seed-Kontrolle und g3-b20. Spielt es in der Arena
+trotzdem so schwach wie g3-b20, sagt der Abstand auf Val-Zeilen die Staerke nicht voraus; Kandidaten (ungeprueft):
+eine gerichtete Verzerrung des Werts (die Seed-Kontrolle streut, das Modul koennte systematisch daneben liegen) und
+groessere Fehler auf den Stellungen, die die Suche bewertet (Blaetter, S0-Abschluesse; Teile D/E der Treue-Sonde).
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
