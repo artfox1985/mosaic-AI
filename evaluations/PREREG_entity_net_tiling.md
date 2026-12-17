@@ -1475,6 +1475,18 @@ nicht. Lesart (HERLEITUNG): mehr Kapazitaet und andere Gewichtung des Anker-MSE 
 liegt eher in dem, was aus dem loeserfreien Eingang ueberhaupt ablesbar ist (der Rumpf-Smoke spricht nicht dagegen,
 widerlegt es aber auch nicht). Der Knopf `mse_norm` bleibt in `tiling_module.py` (Default aus).
 
+**Modul je Feld, Smoke registriert VOR dem Lauf (2026-12-17, Nutzer: *"bau das modul"*; Bau Commit `f24daa41`).**
+Der Loeser antwortet je Feld (36 Zellen "neu gefuellt") und je Kuppelplatte (9 Slots "vollendet"), das flache MLP
+muss jede Position einzeln lernen. Spec `cells=1`: je Brettposition ein Token aus den Planes (beide Spielerbretter),
+ein globales Token aus den 828 Merkmalen, 2 Attention-Schichten (d 64, 4 Koepfe; Annahmen), Koepfe mit geteilten
+Gewichten, Slot = Mittel seiner vier Feld-Token, BCE auf die 90 Projektionswerte plus MSE auf estimated_score.
+Zuordnung Zelle -> Planes-Position nachgeprueft: Zelle `slot*4+si` (`engine/src/tiling_solver.rs:689-693`), Position
+`r = sr*2 + si//2`, `c = sc*2 + si%2` (`engine/py/neural_net.py:917-918`). Nur Python, Export gesperrt. Lauf wie die
+drei Abhilfe-Smokes (Kette `entity_d3_remedy_smokes.ps1 -Only cells`, 5 Prozent einer Epoche, lr 1e-3, Seed 1).
+Leseregel: Treue-Sonde auf 5.000 Val-Zeilen gegen den flachen Smoke 9,09 % / RMS 0,195 (gleicher Vergleich wie die
+drei Abhilfe-Smokes); voller Lauf nur bei mindestens 1,5 Prozentpunkten weniger abweichenden Zuegen (SETZUNG, keine
+Messung).
+
 **Arena Gesamtnetz gegen Loeser, registriert VOR dem Lauf (2026-12-17, Nutzer: *"Ja, messen"*).** Die Schwelle der
 Stufe 1 fragt nach Fast-Gleichheit mit dem Loeser; offen ist, ob die Abweichung in der Suche Staerke kostet (im Spiel
 6,9-7,1 % abweichende Zuege gegen 17,45 % der Seed-Kontrolle, aber Wert-RMS 0,16 gegen 0,110). Kette
