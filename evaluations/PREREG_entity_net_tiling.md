@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, fuenf Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
-<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); DAgger-Variante volles Fenster bauen, Gewicht und Mechanismus festlegen (par.4i-h-4 Punkt 3f); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); DAgger 3f g3-b28 auswerten, danach 3g (par.4i-h-4); ST in Runde 5 Kostenmessung und Arena vorschlagen (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1606,6 +1606,63 @@ Laufzeit Teil E rund 650 s je Seed auf 6 Threads, GEBREMST neben t93 und 3f).** 
   0,153). R5 traegt mehr als die Haelfte des quadrierten Fehlers des Moduls. Lesart (HERLEITUNG): in Runde 5 entscheidet
   die Endwertung, und g3-b18 liest sie fast direkt aus den Loeser-Werten; das Modul trifft sie dort am schlechtesten.
   Ob die Arena-Luecke in R5 liegt, zeigt die Rundenzerlegung von t93/t94 (`_rounds`-Artefakt).
+
+**Arena t93 (Seed 1) und Rundenzerlegung, ZWISCHENSTAND bis t94 (2026-12-17; Verdikt erst gepoolt).** Artefakte
+`evaluations/artifacts/d3_t93_p2_g3-b24s1_t1rb_*`; vom Koordinator nachgerechnet. g3-b18s1 (A, mit Loeser-Eingaben) gegen
+g3-b24s1_t1rb (B, D3-Gesamtnetz), 200 Paare @400, Blockgroesse 5, 14 Threads, Wanduhr 5.717,7 s (GEBREMST: Diagnose-Sonde,
+3f-Training und cargo-Builds daneben). Siege 292 : 108 (n 400 Partien), Punkte 65,71 gegen 57,16 je Partie.
+Rundenzerlegung (`arena_round_breakdown.py`, Einheit Punkte je Brett und Runde, B minus A, 40 Bloecke; zum Vergleich
+g3-b20s1 gegen g3-b18s1 in t89):
+
+| Groesse | R1 | R2 | R3 | R4 | R5 | gesamt |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rundensaldo D3 (t93) | -0,61 | -2,20 | -2,58 | -1,72 | -0,67 (z -1,3) | -7,78 (z -10,4) |
+| Rundensaldo g3-b20 (t89) | -0,61 | -1,40 | -2,56 | -1,85 | -0,94 | -7,37 |
+| Tiling-Punkte D3 | -0,32 | -1,12 | -1,80 | -1,32 | -1,35 (z -3,4) | -5,90 (z -10,5) |
+| Strafe D3 (positiv gezaehlt) | +0,32 | +0,84 | +0,26 | +0,36 | -0,17 | +1,61 |
+
+Dazu D3: vollendete Reihen +0,57 (z +5,5), Spezialpunkte R5 +0,51. Lesart: (a) D3 verliert fast genau wie g3-b20, beide
+Wege ohne Loeser verlieren an derselben Stelle. (b) Der Saldo-Verlust liegt in R2-R4; in R5 fehlen trotzdem Tiling-Punkte
+(-1,35), der R5-Saldo bleibt nur durch weniger Strafe und mehr Spezialpunkte klein (Koordinator). Die Vermutung "der
+R5-Wertfehler erklaert die Arena" stimmt also fuer den Saldo nicht, fuer die R5-Tiling-Punkte womoeglich. (c) HERLEITUNG,
+nicht gemessen: mehr volle Reihen bei weniger Tiling-Punkten und mehr Strafe spricht fuer schlechteres Drafting ohne
+Loeser-Vorschau; ebenso moeglich ist eine schlechtere Abschlusswahl auf Stellungen, die nur das Modul erzeugt (die 84 %
+Uebereinstimmung der Diagnose stammen von b18-Stellungen). Trennbar per Abschlusswahl-Sonde auf den Tiling-Beginnen der
+t93-Partien (ob die Arena-Logs als Eingabe taugen, ungeprueft).
+
+**Wer entscheidet in Runde 5? (Code gelesen 2026-12-17.)**
+- Tiling-Wahl: S0 nur Runde 1-4 (`engine/src/self_play.rs:3548`, `(1..=4).contains(&round_number)`, gleich im Arena-Pfad
+  um 8094). In Runde 5 waehlt SR5 nur mit Spec-Feld `round5_tiling_enumeration` 1; ohne Feld aus
+  (`engine/src/net_mcts/tests.rs:1973`), die D3-Arena-Specs tragen es nicht. Runde 5 spielt damit auf BEIDEN Seiten den
+  Loeser-Pfad (`resolve_tiling_step_with_variant`): das Modul entscheidet das R5-Tiling gar nicht selbst.
+- Suchblaetter im Drafting: ST nur Runde 1-4 (`engine/src/net_mcts/tiling_leaf.rs:216-217`); in Runde 5 bekommt das
+  Blatt, an dem das Drafting endet, EINEN Netzwert auf dem Stand vor dem Tiling. Der R5-Loeser fuer das Drafting ist aus
+  (`r5_net_solver` 0 in beiden Specs).
+- Folge (HERLEITUNG): der R5-Wertfehler des Moduls wirkt in der R5-Drafting-Suche. g3-b18 liest dort die Loeser-Werte im
+  Eingang, das Modul schaetzt sie. Die -1,35 R5-Tiling-Punkte kaemen dann aus dem Drafting (falsche Steine gesammelt),
+  denn gelegt wird auf beiden Seiten vom Loeser.
+
+**Warum das Modul gerade Runde 5 schlecht trifft (HERLEITUNG, Antwort auf Nutzer 2026-12-17: *"runde 5 ist die runde
+die am nähesten an der endmargin liegt und alles ist mehr oder weniger bekannt und kann fast exakt gelöst werden. und das
+bekommt das modul nicht hin?"*):** "fast exakt loesbar" heisst loesbar durch Aufzaehlen, nicht in einem Vorwaertspass; in
+Runde 5 ist die Margin fast nur noch die Summe der 92 Werte, ein Feldfehler schlaegt fast 1:1 auf den Wert durch; der
+Ankerverlust gewichtet Runde 5 nicht besonders (17,5 % der Val-Zeilen).
+
+**Folgerung: Suche statt besseres Modul in Runde 5 (Nutzer 2026-12-17: *"jetzt schließt sich vielleicht auch für dich
+der kreis warum ich im netz tiling auch eine suche haben wollte"*).** Wo gerechnet werden kann, rechnet die Suche; das
+Netz schaetzt nur den Rest. Vorschlag nach t94: **ST in Runde 5** (das Drafting-Blatt zaehlt die eigenen Abschluesse auf,
+Blattwert = echter Endstand, weil Runde 5 die Partie beendet; der Gegner bleibt am Blatt ungelegt, exakt ist nur der
+eigene Endstand) mit der adaptiven Aufzaehlung `enumerate_round5_adaptive`; zuerst Kostenmessung (ST in R1-4 hob die
+Wanduhr je Partie von 3,49 auf 4,87 s, par.4i-h-6), dann Arena fuer D3 und DAgger. Groesse der R5-Aufzaehlung
+(par.4i-c Schritt 1, n 276.441 R5-Tiling-Schritte): 98,45 % vollstaendig, 1,55 % gerissen (fast nur der Deckel von 512
+Abschluessen), dort waehlt zehnfaches Budget im Mittel 0,76 Punkte besser. Dass die Chips die Ausreisser verursachen,
+sagt der Nutzer (*"er kann nur wegen den chips groß werden. da sollte das netz schon eine gute richtung geben können für
+die suche"*); gemessen ist es nicht. Daraus S3 (par.4i-h-7).
+
+**DAgger oder Modul, was ist sauberer? (Nutzer 2026-12-17, Antwort im Chat, HERLEITUNG.)** DAgger: ein Netz ohne
+Loeser-Eingaenge und ohne Loeser-Schnittstelle, gewoehnliches Netz der Linie. Modul: bildet die 92 Loeser-Werte nach und
+haengt an einem eingefrorenen g3-b18, das ihnen blind vertraut. Beide Wege haben dieselbe Luecke (t93 wie t89) und
+werden in g4 zum selben (Absatz unten); offen bleibt, welcher Start staerker ist.
 
 **D3 und DAgger als Startpunkte fuer g4 (Nutzer 2026-12-17: *"also über die g4 schleife könnte es ebenfalls besser
 werden"*, dann *"trag das so in die prereg ein"*).** Die Grenze "das Modul wird hoechstens so gut wie der Loeser" gilt
