@@ -1594,9 +1594,11 @@ Laufzeit Teil E rund 650 s je Seed auf 6 Threads, GEBREMST neben t93 und 3f).** 
   Grundmenge 8.422 Abschluss-Endzustaende aus 1.000 Tiling-Beginnen (Einheit Abschluss): Wert-RMS Modul 0,121 / 0,119
   (s1/s2), Seed-Kontrolle 0,107; Verhaeltnis 1,13 / 1,11 gegen 1,45 / 1,43 auf den Val-Zeilen. S0-Wahl (Einheit
   Tiling-Beginn, n 1.000): gleicher Abschluss wie g3-b18sN 84,6 % / 83,3 %, Seed-Kontrolle 72,3 %.
-- **Punkt 1 nur auf den Endstaenden, als Kandidat:** Modul -0,032 / -0,016 (naiver SE 0,0013), Seed-Kontrolle
-  +0,012 / -0,012; das Modul bewertet die Abschluesse in beiden Seeds hoeher als sein Basisnetz, in s2 nur knapp ueber
-  der Schwelle. Auf den Val-Zeilen keine Verzerrung (gesamt -0,0035 / +0,0003 gegen Seed-Kontrolle +-0,0082; je Runde
+  Teil E deckt nur Tiling-Beginne in R1-R4 ab: die R1-R4-Abschlusswahl ist NICHT die Ursache der Arena-Luecke (in den
+  ersten Schritten waehlt das Modul naeher an g3-b18sN als die Seed-Kontrolle); ueber R5 sagt Teil E nichts.
+- **Punkt 1 nur auf den Endstaenden, schwach:** Modul -0,032 / -0,016, Seed-Kontrolle +0,012 / -0,012. Die
+  Seed-Kontrolle hat selbst rund 10 naive SE (0,0013) Abstand, der naive SE traegt hier keine Aussage; relativ zur
+  Seed-Kontrolle gelesen ist s1 ein schwacher Kandidat (Modul bewertet die Abschluesse hoeher), s2 kaum einer. Auf den Val-Zeilen keine Verzerrung (gesamt -0,0035 / +0,0003 gegen Seed-Kontrolle +-0,0082; je Runde
   wechseln die Vorzeichen zwischen den Seeds).
 - **Nebenbefund, nicht vorregistriert: der Wertfehler des Moduls sitzt in Runde 5.** Val-Zeilen je Runde (n 3.511 /
   4.421 / 4.379 / 4.186 / 3.503 fuer R1-R5, Einheit Zeile), Wert-RMS Modul geteilt durch Wert-RMS Seed-Kontrolle:
