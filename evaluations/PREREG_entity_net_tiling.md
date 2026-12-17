@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber die Selbstverbesserungs-Schleife S0 plus ST im Self-Play (par.4i-g). DAgger-Arm: Schueler g3-b20 verliert gegen Lehrer g3-b18 S0 -7,74 (z -11,4), mit ST -5,23 (z -7,2), Rest aus Strafe im Drafting (par.4i-h-3); Runde 1 vorbereitet, Arm D3 registriert (par.4i-h-5). -->
-<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3 Stufe 1 laeuft (g3-b24sN_t1, Schwelle ein Viertel der Seed-Kontrolle), danach Export und natives Laden (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger-Arm: Schueler g3-b20 gegen Lehrer g3-b18 S0 -7,74 (z -11,4), mit ST -5,23 (par.4i-h-3); Arm D3 verfehlt Stufe 1 (Zuege 7,07/6,89 % gegen 4,3 %, par.4i-h-5). -->
+<!-- OFFEN: DAgger-Runde 1 auf der Zweitmaschine, Start auf Nutzer-Wort (par.4i-h-4); Nachtraining A/B auf Nutzer-Wort; D3: Abhilfe-Smokes Verlustgewicht und Modulgroesse offen, Stufe 2 erst nach erreichter Schwelle (par.4i-h-5); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1368,6 +1368,57 @@ Drei Funde im Smoke, alle behoben ohne Engine-Aenderung:
 modul=828->920 schichten=3`, Lade-Selbstpruefung 3,05e-5; 200 Zustaende (153 Drafting, 47 Tiling) aus
 `selfplay_g2-b90s1-dice-v2-r1_*`, PyTorch gegen nativ hoechstens 8,4e-5 (value 2,3e-6, policy 8,4e-5), Toleranz 1e-3.
 Das Smoke-Netz trug dabei noch keine Rundenbloecke (Engine: `rundenbloecke=false`); mit Rundenbloecken nachpruefen.
+
+**Ergebnis Stufe 1 (2026-12-17, HAUPTMASCHINE, GPU): Schwelle in beiden Seeds klar VERFEHLT, Stufe 2 startet nicht.**
+Klasse `t1` (3 Epochen, lr 1e-3, cosine `lr_t_max` 3), Rundenbloecke danach eingesetzt (`g3-b24sN_t1rb`). Treue-Sonde
+Teil A, Grundmenge 20.000 Val-Zeilen (Seed 20261216), Einheit Zeile; Zuege auf den Zeilen mit `pol_w` > 0. Die
+Seed-Kontrolle ist in beiden Artefakten DASSELBE Paar (g3-b18s1 gegen g3-b18s2): 17,45 % / RMS 0,110. Artefakte
+`evaluations/artifacts/tiling_module_fidelity_g3-b24sN_t1_ep{1,2,3}rb.json` und `..._g3-b24sN_t1rb.json` (= ep3):
+
+| Netz | Ep. 1 | Ep. 2 | Ep. 3 (Endstand) | Schwelle |
+| --- | --- | --- | --- | --- |
+| g3-b24s1_t1rb, abweichende Zuege | 7,62 % | 7,17 % | 7,07 % | hoechstens 4,3 % |
+| g3-b24s1_t1rb, Wert-RMS | 0,168 | 0,163 | 0,160 | hoechstens 0,027 |
+| g3-b24s2_t1rb, abweichende Zuege | 7,71 % | 7,34 % | 6,89 % | hoechstens 4,3 % |
+| g3-b24s2_t1rb, Wert-RMS | 0,174 | 0,164 | 0,157 | hoechstens 0,027 |
+
+Die Kurve flacht ab; drei weitere Epochen derselben Bauform holen die Luecke (Faktor 1,6 bei den Zuegen, 6 beim
+Wert) nach dieser Kurve nicht auf (HERLEITUNG). Laufzeit: Training s1 3.637 s (GEBREMST, fremde maturin/cargo-Last ab
+23:49), s2 2.928 s (davon 159 s Datenaufbau); Kette fuer s2 samt Sonden und Export 6.012 s
+(`d3_stage1_chain_laufzeit.json`).
+
+**Natives Laden mit Rundenbloecken bestanden** (`tools/probes/tiling_module_native_check.py`, Artefakte
+`tiling_module_native_check_g3-b24sN_t1rb.json`): Export `--margin-leaf-mode eu`, Engine meldet `modul=828->920` und
+`rundenbloecke=true`; 200 Zustaende, PyTorch gegen nativ s1 value 2,44e-6 / policy 6,87e-5, s2 1,79e-6 / 5,72e-5,
+Toleranz 1e-3. Der Weg in die Suche steht also; was fehlt, ist die Treue des Moduls.
+
+**Welche Werte den Abstand tragen** (`tools/probes/tiling_module_value_ablation.py`, g3-b24s1_t1rb, 5.000 Zeilen,
+davon 3.784 mit Policy, Artefakt `tiling_module_value_ablation_g3-b24s1_t1rb.json`): im Gesamtnetz werden Teile der
+92 Modulwerte durch die echten Loeserwerte ersetzt.
+
+| eingesetzt | abweichende Zuege | Wert-RMS |
+| --- | --- | --- |
+| alle 92 vom Modul | 6,42 % | 0,160 |
+| estimated_score echt (2), Projektion vom Modul | 6,08 % | 0,101 |
+| Projektion echt (90), estimated_score vom Modul | 1,53 % | 0,115 |
+| Projektion = Spaltenmittel, estimated_score echt | 12,79 % | 0,165 |
+
+Lesart: die Zugabweichung haengt fast ganz an den 90 Projektionswerten; den Wertabstand tragen beide Gruppen. Das
+Modul ist klar besser als ein konstantes Mittel, aber weit vom Loeser (Projektions-Korrelation 0,45, Ausgaben in 16-19
+PCA-Richtungen gegen 69 beim Loeser).
+
+**Abhilfe-Smoke "Rumpf-Eingang" ohne Vorteil** (Kette `tools/chains/entity_d3_trunk_smoke.ps1`, Spec `trunk=1`:
+das Modul liest zusaetzlich die Rumpfausgabe des eingefrorenen g3-b18s1, Eingang 828 + 1.728 = 2.556; nur Python,
+Export gesperrt). Gleiche Bauform wie der lr-Smoke 1e-3 (5 Prozent einer Epoche, 222 s), Sonde auf 5.000 Zeilen:
+10,81 % / RMS 0,227 gegen flach 9,09 % / 0,195, PCA-99-%-Richtungen 6 gegen 12 (Artefakte
+`tiling_module_fidelity_g3-b24s1_t1smoke_trunkrb.json`, `tiling_module_value_ablation_g3-b24s1_t1smoke_trunkrb.json`).
+Bei gleichem Budget also schlechter. Lesart (HERLEITUNG): widerlegt ist die Ursache "sieht die Planes nicht" damit
+NICHT (der breitere Eingang kann langsamer anlaufen), belegt ist nur: kein Vorteil im Smoke. Die Variante bleibt als Knopf in
+`tiling_module.py` (Default aus, bitgleich zum Bestand).
+
+**Offen fuer D3** (je Smoke 5 Prozent einer Epoche, Vergleich gegen den flachen lr-Smoke 1e-3): Verlustgewicht
+(w_mse 1 oder spaltenstandardisiertes MSE, gegen den Kollaps auf wenige Richtungen), groesseres Modul (hidden 1024,
+layers 4). Nichts davon laeuft ohne Ankuendigung beim Koordinator.
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
