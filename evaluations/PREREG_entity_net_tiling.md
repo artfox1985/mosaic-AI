@@ -1217,6 +1217,15 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      3f laeuft zuerst mit den 1.000 Partien je Seed; danach dasselbe Training mit 2.000 Partien je Seed (Runde 1 plus
      r1b), gleicher Anteil 0,2, Kennung beim Bau greppen, Leseregel wie 3f. Ob mehr Partien die Erfolgsaussicht heben,
      ist nicht gemessen; der Vergleich 3f gegen 3g bei sonst gleichem Rezept misst genau das.
+     **Leseregel "mehr Partien helfen" (vor dem Lauf, Bedingung des Koordinators):** K8a gegen g3-b18sN auf denselben
+     500 Stellungen, gepaart je Stellung 3g (2.000 Partien) gegen 3f (1.000 Partien) je Seed, gepoolt als Mittel der
+     beiden Seed-Differenzen je Stellung, n 500, Einheit Prozentpunkte abweichender Zuege. "Mehr Partien helfen" heisst:
+     3g zieht mindestens 3 Prozentpunkte seltener anders als 3f (SETZUNG: rund 2 SE der gepoolten Paar-Differenzen aus
+     Runde 1, SE 1,49-1,89, par.4i-h-4 Punkt 3e) UND der Wert-Brier von 3g ist nicht schlechter als der von 3f. Davon
+     getrennt gilt fuer 3g selbst die Fortschrittsregel von 3f (mindestens 4 Prozentpunkte gegen g3-b20sN).
+     Kosten: die Kette schreibt die Wanduhr der Erzeugung in die Lauf-Manifeste (`laufzeit`, 14 Threads); Laufzeiten
+     ab dem Start von 3f auf der GPU gelten als GEBREMST. Es laeuft nur EIN CPU-Lauf: dauert die Arena t94 laenger,
+     wartet die Kette.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
