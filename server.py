@@ -2071,7 +2071,12 @@ _DISPLAY_CAL_ON = os.environ.get("MOSAIC_DISPLAY_CAL", "1") != "0"
 # gelten fuer jedes Modell ohne eigenen Eintrag. Ein Entity-Champion traegt seine eigenen Werte hier
 # ein, GEMESSEN mit `tools/platt_fit_dump.py` auf dem Dump von `checkpoint_val_eval.py` (Befehle:
 # `PREREG_entity_g4_experiment_plan.md` par.11). Schluessel = Modellname wie in `champion.txt`.
-_DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {}
+_DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {
+    # g3-b18s2, gepoolter Fit R1-R4 auf Spalte value_eu (= 0,5 + E[u], was die GUI zeigt), n=159.973 Zeilen
+    # (Val-Zeilen, Grundmenge Tessa-Val-Satz data/window_entity_g3_val.txt); Beleg:
+    # evaluations/artifacts/platt_g3-b18s2_dump.json. Je Runde streut B zwischen 1,02 und 1,34.
+    "g3-b18s2_leafeu": (0.0148, 1.1652),
+}
 
 
 if _CHAMPION_SIDE_SPEC_PATH is not None and _CHAMPION_MODEL not in _DISPLAY_CAL_BY_MODEL:
