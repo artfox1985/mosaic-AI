@@ -1656,3 +1656,29 @@ je Brett. BESCHREIBEND, nicht kausal.
 - Folgerung fuer D3 (Herleitung): das Horten ist kein Punkteverlust gegen Tessa; ein Deckel durch die Chips ist aus
   diesen Zahlen nicht abzulesen. Ein kausaler Wert je Chip braucht gepaarte Stellungen (gleiche Stellung, Chip
   eingesetzt gegen gehalten), z.B. ueber die S0-Endzustaende des Bindings `tiling_completion_states_json`.
+
+### par.4i-h-7 S3 wird gebaut, als Vorrat fuer die gefuehrte Suche (registriert 2026-12-17, VOR dem Bau)
+
+**Anlass:** die D3-Diagnose (par.4i-h-5) legt den groessten Wertfehler des Moduls in Runde 5; S0 und ST greifen dort
+nicht (`engine/src/self_play.rs:3548`, `engine/src/net_mcts/tiling_leaf.rs:216-217`, selbst gelesen), die Arena-Specs
+haben kein `round5_tiling_enumeration`, also spielt Runde 5 den Loeser-Pfad. Vorschlag danach: ST in Runde 5 mit
+echtem Endstand im Blatt. Die Aufzaehlung reisst in Runde 5 in 1,55 % der Entscheide (par.4i-c Schritt 1), laut Nutzer
+wegen der Chips; dort soll das Netz die Suche fuehren. Nutzer 2026-12-17: *"er kann nur wegen den chips groß werden.
+da sollte das netz schon eine gute richtung geben können für die suche"*, dann *"dann bau es, damit wir es bei bedarf
+verwenden können"*.
+
+**Entscheid:** S3 (Chips zerlegt als Aktionen, Entwurf par.4i Abschnitt S3 und par.4i-a g2-b24) wird GEBAUT, aber
+nicht gelaufen: kein Training, keine Arena, kein Wheel-Einbau ohne eigenes Wort. Der Beschluss "S3 wird nicht gebaut"
+vom 2026-12-14 (par.4i, Abschnitt "S4 DIREKT AUF S0") ist damit fuer den Bau aufgehoben. Zweck: Prior der gefuehrten
+Suche ueber Chips und Aufhoeren (SR5 gefuehrt, par.4i-c Nachtrag 2026-12-11; ST in Runde 5), bei Bedarf.
+
+**Bauumfang (Auftrag an einen Subagenten, Ergebnis wird hier nachgetragen):**
+1. Bestandsaufnahme vor dem Bau: wie stehen Chip-Schritte und Aufhoeren im Record (`tiling_choice.chips`, `kind`;
+   ob Aufhoeren bei offener Chip-Option ein eigener Schritt ist), welche Chip-Information der Eingang heute traegt
+   (Chips in der Hand, offene Stufe), Regeln der Chips aus `docs/engine_manual.md`.
+2. Aktions-IDs fuer Chip-Entscheid und Aufhoeren ANGEHAENGT hinter 451 (Muster S1: alte IDs unveraendert, neues Tor
+   nach dem Muster `net_supports_tiling_policy`), Lernziel aus den S0-Schritten der Records hinter einem env-gekoppelten
+   Knopf in beiden Cache-Schluesseln, Spec-Feld je Seite fuer den Prior in der Suche; Default aus bitgleich.
+3. Fehlt Chip-Information im Eingang, wird der Eingangsblock nur ENTWORFEN (additiv, eigene Eingangsvariante), nicht
+   gebaut; Entscheid danach.
+Kennung beim ersten Training vergeben (vorher greppen).
