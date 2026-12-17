@@ -316,6 +316,10 @@ def main(argv=None) -> int:
                          "werden (0 = aus)")
     ap.add_argument("--s0-max-per-state", type=int, default=16)
     ap.add_argument("--s0-max-rows", type=int, default=20000)
+    ap.add_argument("--s0-file-list", default=None,
+                    help="Dateiliste der Tiling-Beginne fuer Teil E (Namen unter data/). Default: "
+                         "tiling_choice_compare.DEFAULT_LIST (Lehrer-Stellungen, unveraendert). Ketten-Pruefung "
+                         "(PREREG_entity_net_tiling.md par.4i-h-5): Liste der Modul-Partien g3-b24sN_t1rb-chaincheck.")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -456,11 +460,13 @@ def main(argv=None) -> int:
         else:
             result["D_blaetter"] = {"n_blaetter": 0, "hinweis": "keine Blatt-Records in --leaf-files"}
 
+    if args.s0_file_list:  # nur mit Option, sonst Artefakt unveraendert
+        result["s0_dateiliste"] = args.s0_file_list
     # E S0-Endzustaende (Binding `tiling_completion_states_json`)
     if args.s0_states > 0:
         sys.path.insert(0, str(ROOT / "tools" / "probes"))
         import tiling_choice_compare as tcc
-        files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
+        files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(args.s0_file_list or tcc.DEFAULT_LIST))]
         e_states, e_info = s0_completion_states(files, args.s0_states, args.s0_max_per_state, args.s0_max_rows)
         ep, eo = [], []
         sums_e, sums_e2 = None, None
@@ -505,7 +511,7 @@ def main(argv=None) -> int:
         sys.path.insert(0, str(ROOT / "tools" / "probes"))
         import tiling_choice_compare as tcc
         compare = tcc.default_compare([args.s0_onnx_combined, args.s0_onnx_base])
-        files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(tcc.DEFAULT_LIST))]
+        files = [str(ROOT / "data" / n) for n in tcc.read_file_list(Path(args.s0_file_list or tcc.DEFAULT_LIST))]
         rows_s0 = tcc.collect(files, compare, max_states=args.s0_max_states)["rows"]
         result["E_s0_wahl"] = tcc.summarize(rows_s0, labels=("gesamtnetz", "basisnetz"))
         if args.s0_onnx_base2:

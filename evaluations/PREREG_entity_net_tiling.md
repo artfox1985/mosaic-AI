@@ -1725,6 +1725,13 @@ t93-Partien (ob die Arena-Logs als Eingabe taugen, ungeprueft).
   (c) Startlisten-Option mit Bitgleich-Beleg beim Default. Reihenfolge auf der CPU nach r1b, je ein Lauf:
   1. Byte-Vergleiche (vier Chunk-Fenster) plus `round_block_probe` auf HEAD (GPU); 2. diese Pruefung (Trockenlauf,
   s1, s2, Sonde); 3. S3-Abschluss (par.4i-h-7). 3f s2 laeuft unabhaengig auf der GPU.
+- **Bau und Ort (2026-12-17, Koordinator: Erzeugung exklusiv auf der Zweitmaschine, nach H1):** Kette
+  `tools/chains/entity_d3_chaincheck.ps1` (nur Erzeugung; `-Smoke` = 2 Partien als Trockenlauf, Auflage (b) wird dort aus
+  dem Log belegt: `flach=828`), Anleitung `tools/chains/entity_d3_chaincheck_remote.md`; Suche wie t93/t94 (Spec-Kopie von
+  g3-b18sN mit `single_pass_other_val` 0, darin `r5_net_solver` 0 und `tiling_value_select` 1), ohne Root-Noise, Basis-
+  Seeds 20261741/42. Startlisten-Option (Auflage c): `tiling_module_fidelity.py --s0-file-list`, Default
+  `tiling_choice_compare.DEFAULT_LIST` wie bisher (derselbe Ausdruck, Artefakt ohne Option unveraendert: das Feld
+  `s0_dateiliste` steht nur mit Option darin). Die Sonde laeuft danach auf der Hauptmaschine.
 
 **Wo das Problem sitzt: Drafting ohne Loeser, nicht das Tiling selbst (Nutzer 2026-12-17: *"unser problem ist ja nicht
 das tiling an sich sondern das drafting ohne loeser"*).**
