@@ -2077,6 +2077,13 @@ _DISPLAY_CAL_BY_MODEL: dict[str, tuple[float, float]] = {
     # Je Runde A/B: R1 -0,009/1,06, R2 0,055/1,02, R3 0,017/1,12, R4 -0,036/1,34, R5 0,275/1,51 (eine Kurve gilt fuer alle).
     "g3-b18s2_leafeu": (0.0357, 1.2225),
 }
+# Fit je Runde (gleiche Messung, Spalte value_eu, Zeilen der Runde; n: R1 30.968, R2 42.845, R3 43.747, R4 42.413,
+# R5 33.423). Hat ein Modell hier einen Eintrag, gilt die Kurve der Runde der Stellung; sonst der gepoolte Fit oben.
+# Beleg: evaluations/artifacts/platt_g3-b18s2_dump_r1_5.json.
+_DISPLAY_CAL_BY_MODEL_ROUND: dict[str, dict[int, tuple[float, float]]] = {
+    "g3-b18s2_leafeu": {1: (-0.0089, 1.0595), 2: (0.0553, 1.0164), 3: (0.0165, 1.1209),
+                        4: (-0.0363, 1.3420), 5: (0.2745, 1.5110)},
+}
 
 
 if _CHAMPION_SIDE_SPEC_PATH is not None and _CHAMPION_MODEL not in _DISPLAY_CAL_BY_MODEL:
@@ -2084,10 +2091,14 @@ if _CHAMPION_SIDE_SPEC_PATH is not None and _CHAMPION_MODEL not in _DISPLAY_CAL_
           f"die Gewinnwahrscheinlichkeit mit der Kurve des 2D-Vorgaengers (Checkliste Schritt 5b).")
 
 
-def _display_cal_for(model_name):
-    """(A, B) des angezeigten Modells; die Umgebungsknoepfe MOSAIC_DISPLAY_CAL_A/_B gewinnen."""
+def _display_cal_for(model_name, round_no=None):
+    """(A, B) des angezeigten Modells (bei vorhandenem Rundenfit der Runde `round_no`);
+    die Umgebungsknoepfe MOSAIC_DISPLAY_CAL_A/_B gewinnen."""
     if "MOSAIC_DISPLAY_CAL_A" in os.environ or "MOSAIC_DISPLAY_CAL_B" in os.environ:
         return _DISPLAY_CAL_A, _DISPLAY_CAL_B
+    by_round = _DISPLAY_CAL_BY_MODEL_ROUND.get(model_name, {}).get(round_no)
+    if by_round is not None:
+        return by_round
     return _DISPLAY_CAL_BY_MODEL.get(model_name, (_DISPLAY_CAL_A, _DISPLAY_CAL_B))
 
 
@@ -2109,7 +2120,11 @@ def _calibrate_display_win_prob(analysis):
     eps = 1e-6
     p = min(max(p, eps), 1.0 - eps)
     z = _math.log(p / (1.0 - p))
-    cal_a, cal_b = _display_cal_for(_ai_model)
+    try:
+        round_no = int(_rust.round_number()) if _rust is not None else None
+    except Exception:
+        round_no = None
+    cal_a, cal_b = _display_cal_for(_ai_model, round_no)
     p_cal = 1.0 / (1.0 + _math.exp(-(cal_a + cal_b * z)))
     vd["win_prob_raw"] = float(vd["win_prob"])
     vd["win_prob"] = p_cal
