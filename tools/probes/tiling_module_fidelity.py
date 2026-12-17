@@ -162,7 +162,8 @@ def head_comparison(ref: dict, got: dict, masks, pol_w) -> dict:
     w = (pol_w.view(-1) > 0).double()
     dv = (ref["value"].reshape(-1).double() - got["value"].reshape(-1).double())
     return {"rows": int(dv.numel()), "policy_rows": float(w.sum()), "top1_agree": float((agree * w).sum()),
-            "kl": float((kl * w).sum()), "dv_abs": float(dv.abs().sum()), "dv_sq": float((dv ** 2).sum())}
+            "kl": float((kl * w).sum()), "dv_abs": float(dv.abs().sum()), "dv_sq": float((dv ** 2).sum()),
+            "dv_sum": float(dv.sum())}
 
 
 def finish_head_sums(s: dict) -> dict:
@@ -170,6 +171,8 @@ def finish_head_sums(s: dict) -> dict:
     n = max(1, s["rows"])
     return {"top1_uebereinstimmung": s["top1_agree"] / pr, "policy_kl_mittel": s["kl"] / pr,
             "wert_abstand_abs_mittel": s["dv_abs"] / n, "wert_abstand_rms": (s["dv_sq"] / n) ** 0.5,
+            # Vorzeichen: Referenz minus Vergleichsnetz (positiv = Vergleichsnetz bewertet niedriger)
+            "wert_abstand_mittel_signiert": s.get("dv_sum", 0.0) / n,
             "n_zeilen": s["rows"], "n_policy_zeilen": int(s["policy_rows"]),
             "grundmenge": "Zeilen des Stichproben-Satzes; Policy-Kennzahlen nur Zeilen mit pol_w > 0",
             "einheit": "Zeile"}
@@ -350,6 +353,7 @@ def main(argv=None) -> int:
     print(f"   Val-Satz {n_all:,} Zeilen, Stichprobe {len(rows):,}", flush=True)
 
     sums_vs_true, sums_seed = None, None
+    by_round = {}  # Runde -> [Summe signiert, Summe Quadrat, n] (Referenz minus Gesamtnetz)
     preds, orcs, hids, tgt = [], [], [], []
     done = 0
     for planes, states, masks, pol_w, outcome, rnds in batches(ds, rows, args.batch, dev):
@@ -357,6 +361,12 @@ def main(argv=None) -> int:
             ref = dict(zip(base_ref.output_names(), base_ref(planes, states)))
             got = dict(zip(comb.output_names(), comb(planes, states)))
             sums_vs_true = add_sums(sums_vs_true, head_comparison(ref, got, masks, pol_w))
+            dvr = (ref["value"].reshape(-1) - got["value"].reshape(-1)).double().cpu()
+            for r, d in zip(rnds.reshape(-1).cpu().tolist(), dvr.tolist()):
+                acc = by_round.setdefault(int(r), [0.0, 0.0, 0])
+                acc[0] += d
+                acc[1] += d * d
+                acc[2] += 1
             preds.append(comb.last["pred"].cpu())
             orcs.append(comb.last["oracle"].cpu())
             hids.append(comb.last["hidden"].cpu())
@@ -383,7 +393,9 @@ def main(argv=None) -> int:
         "val_liste": args.val_list, "n_stichprobe": len(rows), "seed": args.seed,
         "basisgewichte_verschieden": diff[:5],
         "A_val": {"wert_gruppen": group_metrics(pred92, orc, tm.VALUE_GROUPS),
-                  "gesamt_gegen_basis_mit_echten_werten": finish_head_sums(sums_vs_true)},
+                  "gesamt_gegen_basis_mit_echten_werten": finish_head_sums(sums_vs_true),
+                  "wertabstand_je_runde": {str(r): {"mittel_signiert": a[0] / a[2], "rms": (a[1] / a[2]) ** 0.5,
+                                                    "n_zeilen": a[2]} for r, a in sorted(by_round.items())}},
     }
     if sums_seed is not None:
         result["B_seed_kontrolle"] = {"basis_gegen_basis2": finish_head_sums(sums_seed),
@@ -448,7 +460,7 @@ def main(argv=None) -> int:
                 eo.append(comb.last["oracle"].cpu())
                 dv = (ref["value"].reshape(-1) - got["value"].reshape(-1)).double().cpu()
                 sums_e = add_sums(sums_e, {"rows": int(dv.numel()), "dv_abs": float(dv.abs().sum()),
-                                           "dv_sq": float((dv ** 2).sum())})
+                                           "dv_sq": float((dv ** 2).sum()), "dv_sum": float(dv.sum())})
             print(f"   S0-Endzustaende {sums_e['rows']:,}/{len(e_states):,}", flush=True)
         if ep:
             n = sums_e["rows"]
@@ -457,6 +469,7 @@ def main(argv=None) -> int:
                 "wert_gruppen": group_metrics(torch.cat(ep), torch.cat(eo), tm.VALUE_GROUPS),
                 "wert_abstand_abs_mittel": sums_e["dv_abs"] / n,
                 "wert_abstand_rms": (sums_e["dv_sq"] / n) ** 0.5,
+                "wert_abstand_mittel_signiert": sums_e["dv_sum"] / n,
                 "grundmenge": (f"Endzustaende der S0-Abschluesse, hoechstens {args.s0_max_per_state} je Stellung "
                                "(gestreut), Tiling-Beginn Runde 1-4"),
                 "einheit": "Abschluss-Endzustand"}
