@@ -35,9 +35,13 @@ Die Versionen tauchen in keinem Fenster und keiner Liste auf (Muster der Fenster
 
    Gefordert: `True`. Verweigert `git merge --ff-only`: anhalten und melden; lokale Aenderungen NICHT verwerfen, nicht
    stashen, nicht zuruecksetzen.
-2. **Wheel:** `git diff --stat <Stand vor dem Vorspulen> HEAD -- engine` lesen und melden. Ist die Ausgabe leer, bleibt das
-   Wheel der H1-Laeufe. Ist sie NICHT leer: anhalten und melden, NICHT selbst bauen (der Koordinator entscheidet; ein
-   Wheel mit dem S3-Umbau darf hier nicht entstehen).
+2. **Wheel:** `git diff --stat <Stand vor dem Vorspulen> HEAD -- engine` lesen und als Pruefzeile in den Bericht. Ist die
+   Ausgabe NICHT leer (ERWARTETER Fall: seit `d6fc7544` ist `engine/` geaendert, unter anderem der Champion-Bau
+   `12d0859d`), Wheel aus dem vorgespulten Stand neu bauen und die Anker-Drift pruefen, genau wie in
+   `entity_g3_b20_arena_remote.md` Abschnitt 2, Schritte 2 und 3; ROT = anhalten und melden. Ein Wheel mit dem S3-Umbau
+   kann dabei nicht entstehen (S3 ist nicht committet). Den vorgespulten Commit-Hash melden: dieses Wheel ist zugleich
+   die Basis fuer Teil A des S3-Vergleichs (`entity_s3_wheel_compare_remote.md`). Ist die Ausgabe leer, bleibt das Wheel
+   der H1-Laeufe.
 3. **Umgebung:** keine `MOSAIC_*`-Variable in der Shell (die Kette prueft das und setzt `MOSAIC_ENTITY_NATIVE` 1 selbst).
 
 ## 3. Dateien aus der Freigabe holen, Pruefsummen vergleichen

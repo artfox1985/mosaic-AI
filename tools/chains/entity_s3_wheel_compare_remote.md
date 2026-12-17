@@ -17,9 +17,17 @@ Tessa unveraendert spielen. Ungleich = anhalten, Nutzer-Entscheid (keine Reparat
 
 ## 2. Offene Punkte vor der Freigabe (Koordinator)
 
-1. **Bezugs-Commit:** Teil A muss auf dem Wheel des Commits laufen, auf den S3 direkt aufsetzt. Die Champion-Bau-Sitzung
-   aendert vorher noch `engine/` (Referee, S0); ein Teil A auf dem heutigen Stand (`d6fc7544`) haette bei einer
-   Abweichung zwei moegliche Ursachen. Darum: Teil A erst nach deren Engine-Commit und vor dem S3-Commit.
+1. **Bezugs-Commit:** Teil A laeuft auf dem Wheel des Stands, auf den S3 direkt aufsetzt (Koordinator 2026-12-17). Bleibt
+   `engine/` bis zum S3-Commit unveraendert, ist das das Wheel, das die Zweitmaschine im Schritt 2 der Ketten-Pruefung
+   (`entity_d3_chaincheck_remote.md`) gebaut hat (`<D3-Stand>` = der dort gemeldete vorgespulte Commit). Pruefzeile vor
+   Teil A, Ausgabe muss LEER sein, sonst anhalten und melden:
+
+   ```
+   git diff --stat <D3-Stand> <S3-Basis> -- engine
+   ```
+
+   (`<S3-Basis>` = Elterncommit des S3-Commits, nennt der Koordinator.) Freigabe erst, wenn S3 auf der Hauptmaschine
+   eingespielt und die Testsuite gruen ist.
 2. **Dieselbe Maschine fuer A und B:** beide Teile laufen auf der ZWEITMASCHINE (andere CPU, andere Gleitkomma-Reihenfolge
    waere sonst eine dritte Ursache; UNGEPRUEFT, ob das hier ueberhaupt etwas aendert, darum ausgeschlossen statt geprueft).
 3. **Tessa ueber `self_play.py`: UNGEPRUEFT.** Tessa (v35-b16) ist ein 2D-Netz der Alt-Linie; ob `self_play.py --mode
