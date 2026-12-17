@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht (par.4i-h-5). -->
-<!-- OFFEN: 3f-Verdikt eintragen nach A1-Recheck, 3g gestrichen (par.4i-h-4); Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H1 ST bei 800 Sims, H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht (par.4i-h-5). -->
+<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H1 ST bei 800 Sims, H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1226,6 +1226,22 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      selbst gezaehlt: 100), kein DAgger-Name in Val. Cache nur Zusammenfuegen vorhandener Bloecke. Kosten (HERLEITUNG
      aus g3-b20: 6.839,7 s fuer 4 Epochen): rund 3.400 s Training je Seed plus Nachlauf, beide Seeds 2-2,5 h GPU,
      neben CPU-Laeufen GEBREMST.
+     **ERGEBNIS 3f (2026-12-17): NICHT GETRAGEN.** K8a gegen g3-b18sN auf denselben 500 Stellungen (100 je Runde,
+     Einheit abweichende Zuege): s1 g3-b28 261/500 (52,2 Prozent) gegen g3-b20 261/500; s2 266/500 (53,2 Prozent) gegen
+     253/500 (je Runde 47/49/63/54/53 gegen 38/47/53/57/58). Gepoolt je Stellung als Mittel der Seed-Differenzen,
+     Cluster-SE ueber 407 Partien: **+1,3 pp MEHR Abweichung (SE 1,53, z +0,85)**; verlangt waren -4 pp.
+     Rauschboden (Seed-Kontrolle) 71/500 bzw. 69/500. Wert-Brier ep2 schlechter in beiden Seeds: s1 0,1887 gegen 0,1864,
+     s2 0,1876 gegen 0,1862; Policy-Val s2 1,2353 gegen 1,2333. Gewertet ep2 (Epochenwahl kleinste `policy_val_loss`;
+     ep1 ebenfalls schlechter, Koordinator geprueft). Kettenlauf 15.653 s, GEBREMST. Herkunft geprueft: K8a lud
+     `alphazero_g3-b28s1_leafeu.onnx` aus den Rundenbloecken auf `_p_ep2.pth`; die s1b-Partien und das A1-Nachtraining
+     von s1 sind nachgerechnet und gleich (Byte-Vergleich in 3g; A1 auf HEAD neu, alle 84 Tensoren bitgleich,
+     `g3-b28s1_a1recheck`, also auch auf der GPU reproduzierbar). Folgerung: mehr Fenster-Vielfalt beim DAgger-Anteil
+     0,2 bringt den Schueler NICHT naeher an den Lehrer; damit ist keine DAgger-Variante (Runde 1, B-E, 3f) bei
+     4 pp angekommen. Was s2 fuer 4 pp braeuchte (rund 8 pp gegen den eigenen Stand): HERLEITUNG, nicht gemessen.
+     **Rueckbau (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"):** der Knopf `--file-weight-share`
+     (`engine/py/file_row_weight.py`, Einsatz in `train.py`) gehoert in denselben Nutzer-Entscheid wie `--trainable-groups`
+     und `--label-*` (Punkt 3e): zurueckbauen oder als "bleibt" begruenden (Kandidat fuer einen PPO- oder
+     Suchschleifen-Korpus mit Zusatzanteil). Bis dahin Default aus, bitgleich belegt (oben).
 3g. **Mehr DAgger-Partien, registriert 2026-12-17 (Nutzer: *"und denkst 2000 partien sind ausreichend? ... alternativ
      können wir auch mehr partien einplanen wenn die erfolgsschancen dadurch steigen"*):** je Seed 1.000 weitere
      Partien in der Erzeugungsform von Runde 1 (Schueler g3-b20sN mit S0 plus ST, Lehrer-Relabel g3-b18sN @400),
@@ -1280,7 +1296,7 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      Vergleichslaeufe liefen neben dem A1-Recheck auf der GPU (Nebenlast). Folgerung: s1b ist sauber; weder der Commit um
      12:07, noch der S3-Code zwischen 12:30 und 12:35, noch die kurzen python-Aufrufe ab 13:00 haben die Erzeugung
      veraendert. Zugleich erster Beleg, dass Self-Play dieser Bauform unter kurzer Nebenlast deterministisch bleibt
-     (n 6 Chunks, 60 Partien, 12.238 Schritte). A1-Recheck: laeuft.
+     (n 6 Chunks, 60 Partien, 12.238 Schritte). A1-Recheck: alle 84 Tensoren bitgleich (21:53).
      **3g GESTRICHEN (Nutzer 2026-12-17: *"Nein, 3g streichen"*),** nach 3f (gepoolt +1,3 pp MEHR Abweichung, SE 1,53;
      Brier in beiden Seeds schlechter; Eintrag des 3f-Verdikts folgt nach dem Byte-Vergleich). Die r1b-Partien bleiben
      liegen (Loeschen nur auf eigenes Wort); der Byte-Vergleich bleibt trotzdem noetig, weil er 3f s1 betrifft.
