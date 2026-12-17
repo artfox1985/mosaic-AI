@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard der Linie (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Loeser-Ziel-Kopf g3-b19 traegt nicht (-0,12 und -0,34, eigene Prereg). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 negativ, keine Variante 4 pp (par.4i-h-4); D3 verfehlt Stufe 1, vier Abhilfe-Smokes ohne Vorteil (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid naechster Schritt nach DAgger negativ und D3 unter Schwelle, Kandidat PPO (par.4i-h-4 Punkt 4); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Arena D3-Gesamtnetz gegen Loeser t93/t94 auswerten (par.4i-h-5); Modul je Feld bauen und Smoke (par.4i-h-5); DAgger-Variante volles Fenster bauen, Gewicht und Mechanismus festlegen (par.4i-h-4 Punkt 3f); Nutzer-Entscheid Rueckbau --trainable-groups und --label-* (par.4i-h-4 Punkt 3e); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1190,6 +1190,20 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      **Rueckbau (Regel "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): `--trainable-groups` (`engine/py/dagger_freeze.py`)
      und die `--label-*`-Optionen von `self_play.py` BLEIBEN bis zum Nutzer-Entscheid**: die Lehrer-Relabel-Partien sind
      auch Datenquelle der Folgefragen (PPO Punkt 4, D3 mit Lehrer-Policy); der Entscheid faellt nicht nachts.
+3f. **Folgevariante "volles Fenster", registriert 2026-12-17 (Nutzer: *"naja 2000 spiele bei einem korpus von 56000 ist
+     schon wenig ... da verlierst halt vielfalt"*, dann *"registrier das"*):** Runde 1 hat das Fenster fuer den 20-Prozent-
+     Anteil auf 400 von 5.100 Dateien gekuerzt (`data/window_entity_g3_52k_train.txt` 5.100 Dateien, 10 Partien je
+     Datei nach Suffix `_g10`; der Schueler sah also rund 4.000 von rund 51.000 Fensterpartien, 2 Epochen). Die
+     Brier-Verschlechterung in allen sechs Netzen passt zu Vielfaltsverlust (HERLEITUNG, ungeprueft). Variante:
+     **volles Fenster plus die 100 DAgger-Dateien des Seeds, DAgger-Partien per Gewicht statt per gekuerzter Liste
+     hochgesetzt**, Kosten etwa wie ein volles Training (g3-b20). Offen beim Bau, vor dem Lauf festzulegen: (1) der
+     Mechanismus, denn `train.py` kennt kein Gewicht je Datei (gegreppt: nur Verlustgewichte); Kandidaten sind
+     Wiederholung der DAgger-Dateien in der Liste (ob Cache-Bau und Loader Wiederholungen zulassen: ungeprueft) oder
+     ein Gewicht je Datei als eigener Baustein; (2) die Hoehe des Gewichts (Setzung; Runde 1 hatte rund das Zehnfache
+     des natuerlichen Anteils von 2 Prozent); (3) Start warm aus g3-b20sN oder neu, und die Epochenzahl. Kennung beim
+     Bau greppen. Messung und Leseregel wie Runde 1 (K8a gegen g3-b18sN, dieselben 500 Stellungen, gepaart gegen
+     g3-b20sN, Fortschritt bei mindestens 4 Prozentpunkten), dazu Wert-Brier nicht schlechter als g3-b20sN.
+     Start nur nach Wort des Koordinators zur Maschinenzeit.
 4. **PPO als Folgekandidat**, falls die Kurve flach wird, waehrend der Lehrer noch klar besser zieht. Grund: DAgger
    bringt den Schueler hoechstens auf Lehrerniveau, der Lehrer ist die kurzsichtige Kruecke. Beleg, dass ein
    Ergebnis-Lernsignal ueber den Loeser hinausgeht: die PPO-Linie lernte das Tiling ohne Tiling-Ziel und schlug den
@@ -1460,6 +1474,17 @@ Keine erreicht die Schwelle; ein voller Lauf folgt nicht. Die normierten Variant
 nicht. Lesart (HERLEITUNG): mehr Kapazitaet und andere Gewichtung des Anker-MSE heben die Treue nicht, die Grenze
 liegt eher in dem, was aus dem loeserfreien Eingang ueberhaupt ablesbar ist (der Rumpf-Smoke spricht nicht dagegen,
 widerlegt es aber auch nicht). Der Knopf `mse_norm` bleibt in `tiling_module.py` (Default aus).
+
+**Arena Gesamtnetz gegen Loeser, registriert VOR dem Lauf (2026-12-17, Nutzer: *"Ja, messen"*).** Die Schwelle der
+Stufe 1 fragt nach Fast-Gleichheit mit dem Loeser; offen ist, ob die Abweichung in der Suche Staerke kostet (im Spiel
+6,9-7,1 % abweichende Zuege gegen 17,45 % der Seed-Kontrolle, aber Wert-RMS 0,16 gegen 0,110). Kette
+`tools/chains/entity_d3_arena.ps1`: g3-b24sN_t1rb (Seite B, Engine-Eingang 828, kein Loeseraufruf im Merkmalsbau)
+gegen g3-b18sN (Seite A, echte Loeser-Werte), beide S0 mit der Spec von g3-b18sN, Aufbau wie die g3-b20-Arena Arm S0
+(200 Paare @400 je Seed, zwei Paesse roh, Block 5, nativ). Tags/Arena-Seeds t93/20261435 (s1), t94/20261436 (s2).
+Leseregel: gepoolt 80 Bloecke, B minus A (Margin je Partie); z <= -2 = das Modul kostet Staerke, |z| < 2 = kein
+Nachweis eines Verlusts (Groesse mit SE), z >= 2 = staerker. Bezug: g3-b20 ohne Loeser-Werte S0 -7,74 (par.4i-h-3).
+Folge: kein Nachweis eines Verlusts oder ein Verlust deutlich unter -7,74 spricht fuer Stufe 2 trotz verfehlter
+Schwelle (Nutzer-Entscheid); ein Verlust in der Groessenordnung von g3-b20 heisst, das Modul ersetzt den Loeser nicht.
 
 ### par.4i-h-6 Loeser-Anteil je Partie und Chip-Zerlegung (2026-12-16)
 
