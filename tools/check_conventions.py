@@ -88,7 +88,7 @@ PREREG_INDEX_PATH = REPO_ROOT / "evaluations" / "PREREG_INDEX.md"
 PREREG_DIR = REPO_ROOT / "evaluations"
 KNOB_REGISTRY_PATH = REPO_ROOT / "engine" / "src" / "knob_registry.rs"
 KNOB_DOCS_PATH = REPO_ROOT / "docs" / "knobs.md"
-NET_MCTS_PATH = REPO_ROOT / "engine" / "src" / "net_mcts.rs"
+NET_MCTS_PATH = REPO_ROOT / "engine" / "src" / "net_mcts" / "search_config.rs"  # SearchConfig::from_spec_file
 LIVE_SPEC_GLOB = "models/*.spec.json"  # nur LEBENDE Specs; models/frozen_*/** bleibt aussen vor
 
 # Ab welcher Groesse eine Datei ueberhaupt geratscht wird -- unterhalb darf sie
