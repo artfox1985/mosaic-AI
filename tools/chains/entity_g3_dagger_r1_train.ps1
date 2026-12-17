@@ -23,14 +23,14 @@
 #       Shell) -> evaluations/artifacts/k8a_dagger_r1_<netz>.json (entfaellt mit -NoK8a)
 # Abbruch bei: MOSAIC_*-Variablen in der Shell (ausser MOSAIC_ENTITY_NATIVE), vorhandenen Zieldateien, fehlenden Eingaengen. Listen, Cache und
 # Label-Pruefung werden uebersprungen, wenn sie schon liegen (Wiederaufnahme nach Abbruch); die Label-Pruefung liegt dann als Artefakt vor und wird gelesen.
-# Parameter: -Seed (1,2), -Variant (a,b), -DryRun (nichts wartet, nichts laeuft), -SkipWait (nur mit -DryRun), -NoBlocks, -NoK8a.
+# Parameter: -Seed (1,2), -Variant (a,b,p; p = g3-b27sN, wie a mit Policy-Verlust allein), -DryRun (nichts wartet, nichts laeuft), -SkipWait (nur mit -DryRun), -NoBlocks, -NoK8a.
 # Ende-Signal: logs/g3_dagger_r1_train.status: "laeuft <netz> <schritt> seit <Zeit>", "wartet <worauf> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder
 # "FEHLER <Schritt> <Code> <Zeit>". Laufzeit: evaluations/artifacts/g3_dagger_r1_train_laufzeit.json (nicht im DryRun).
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_dagger_r1_train.ps1
 param(
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
-    [ValidateSet("a", "b")][string[]]$Variant = @("a", "b"),
+    [ValidateSet("a", "b", "p")][string[]]$Variant = @("a", "b"),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
     [switch]$DryRun,
@@ -44,7 +44,7 @@ $t0 = Get-Date
 $status = "logs/g3_dagger_r1_train.status"
 $returnStatus = "logs/dagger_r1_return.status"
 $d3Status = "logs/d3_stage1.status"
-$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit_s$(($Seed | Sort-Object) -join '').json"  # je Seed-Auswahl, damit ein Nachlauf -Seed 2 nicht abbricht
+$runtimeOut = "evaluations/artifacts/g3_dagger_r1_train_laufzeit_s$(($Seed | Sort-Object) -join '')$(if ($Variant -contains 'p') { '_p' }).json"  # je Seed-Auswahl, damit ein Nachlauf -Seed 2 nicht abbricht
 $recipePath = "models/entity_g3_dagger_r1_train.recipe.json"
 $valList = "data/window_entity_g3_val.txt"
 $gpuPattern = 'train\.py|export_onnx|round_block_probe|checkpoint_val_eval|tiling_module_fidelity'
@@ -127,15 +127,15 @@ foreach ($k in $s4Env.Keys) { $mergeEnv[$k] = $s4Env[$k] }
 # Netze in der Reihenfolge Seed-aussen, Variante-innen: A s1, B s1, A s2, B s2
 $plan = @()
 foreach ($s in ($Seed | Sort-Object)) {
-    foreach ($v in @("a", "b")) {
+    foreach ($v in @("a", "b", "p")) {
         if ($Variant -notcontains $v) { continue }
-        $arm = if ($v -eq "a") { "g3-b25" } else { "g3-b26" }
+        $arm = @{ "a" = "g3-b25"; "b" = "g3-b26"; "p" = "g3-b27" }[$v]  # p: wie a, nur Policy-Verlust (par.4i-h-4 Punkt 3e)
         $name = "$arm" + "s$s"
         $cls = "$v$s"
         $cc = $recipe.classes.$cls
         if ($null -eq $cc) { Fail "Klasse $cls fehlt im Rezept $recipePath" }
         if ($cc.env.MOSAIC_NO_SOLVER_INPUTS -ne "1" -or $cc.env.MOSAIC_CHIP_MEMORY_FEATURES -ne "1") { Fail "Klasse $cls traegt die b20-Umgebung nicht (Rezept geaendert?)" }
-        if (($v -eq "a") -ne ($null -ne $cc.trainable_groups)) { Fail "Klasse $cls : trainable_groups passt nicht zur Variante $v" }
+        if (($v -in @("a", "p")) -ne ($null -ne $cc.trainable_groups)) { Fail "Klasse $cls : trainable_groups passt nicht zur Variante $v" }
         $bodyName = "$($name)_p"
         $trainList = "data/window_dagger_r1_s$($s)_train.txt"
         $bp = Get-G3BlockPlan -Name $name -Ckpt "models/alphazero_$($bodyName)_ep<K>.pth" -RecipePath $recipePath -RecipeClass $cls `

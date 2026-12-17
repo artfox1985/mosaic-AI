@@ -84,6 +84,38 @@
         "MOSAIC_NO_SOLVER_INPUTS": "1",
         "MOSAIC_NO_SOLVER_WARMSTART": "slice"
       }
+    },
+    "p1": {
+      "description": "DAgger Runde 1, Variante P Seed 1 (g3-b27s1): wie a1, aber nur Policy-Verlust (value/points/opp_points Gewicht 0), gegen den Wertverlust von A (par.4i-h-4 Punkt 3e)",
+      "file_list": "data/window_dagger_r1_s1.txt",
+      "cache_file": "data/.cache_g3_dagger_r1_s1_nosolver.h5",
+      "val_frac": 0.1667,
+      "value_head_param": "logistic",
+      "trainable_groups": "flat_branch,fusion",
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+        "MOSAIC_NO_SOLVER_INPUTS": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+      },
+      "value_weight": 0.0,
+      "points_weight": 0.0,
+      "opp_points_weight": 0.0
+    },
+    "p2": {
+      "description": "DAgger Runde 1, Variante P Seed 2 (g3-b27s2): wie a2, aber nur Policy-Verlust (value/points/opp_points Gewicht 0), gegen den Wertverlust von A (par.4i-h-4 Punkt 3e)",
+      "file_list": "data/window_dagger_r1_s2.txt",
+      "cache_file": "data/.cache_g3_dagger_r1_s2_nosolver.h5",
+      "val_frac": 0.1667,
+      "value_head_param": "logistic",
+      "trainable_groups": "flat_branch,fusion",
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+        "MOSAIC_NO_SOLVER_INPUTS": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+      },
+      "value_weight": 0.0,
+      "points_weight": 0.0,
+      "opp_points_weight": 0.0
     }
   }
 }
