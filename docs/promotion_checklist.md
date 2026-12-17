@@ -203,6 +203,8 @@ Gedaechtnis:
 - **Schritt 5b:** Fit mit `tools/platt_fit_dump.py` auf dem Dump von
   `tools/checkpoint_val_eval.py --dump-predictions`, Werte in `_DISPLAY_CAL_BY_MODEL` (server.py)
   unter dem Champion-Namen eintragen; `platt_fit.py` ist fuer Entity nicht zustaendig.
+- **Schritt 5, R4 und R4b:** fuer Entity NICHT anwendbar (Nutzer 2026-12-17); beide Werkzeuge rechnen auf
+  dem Python-Eingang der 2D-Aera. Die Kalibrierung je Runde steht im Fit aus 5b (`platt_fit_dump.py`, `by_round`).
 - **Schritt 5c:** `gumbel_scale_calibration.py ... --spec models/<neu ohne _leafeu>.spec.json`.
 - **Schritt 5d:** Fixture-Test laeuft mit dem Entity-Champion ueber `Net::load_auto` (tract);
   Vorab-Probe ohne `champion.txt`-Wechsel: `MOSAIC_TEST_CHAMPION=<name>`.

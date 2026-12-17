@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Promotion g3-b18s2: Anzeige-Fit je Modell (par.11b) und Entscheid zu R4/R4b (par.11b) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Promotion g3-b18s2: Anzeige-Fit je Modell (par.11b) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -627,4 +627,13 @@ die GUI zeigt `0,5 + E[u]` (Spalte `value_eu`), weil der `leafeu`-Export den Bla
 der v30-Aera. Die Assertion `encoder == "2d"` stoert Entity nicht (`build_model_from_checkpoint` liefert immer "2d"); offen ist, ob
 der Python-Encoder der aktuellen Konfiguration den Entity-Eingang trifft (Eingabebreite, Zusatzbloecke; ungeprueft).
 Vorschlag: fuer Entity nicht anwendbar, die Kalibrierung je Runde liefert `platt_fit_dump.py` (`by_round`).
+**ENTSCHIEDEN 2026-12-17 (Nutzer: "ja, R4/R4b fuer Entity nicht anwendbar"):** R4 und R4b entfallen fuer
+Entity-Champions; die Kalibrierung je Runde liefert `platt_fit_dump.py` (`by_round`) im Schritt 5b.
 
+
+### Nachtrag 2026-12-17 (Zeile 2 nachgezogen, Nutzer: "zieh die prereg nach")
+
+- Divergenz-Nachlauf der Erzeugungs-Sonde: erledigt am 2026-12-14, 20:50 (par.4b "Divergenz NACHGELAUFEN"). Die
+  Statusdatei `logs/g4_generation_probe.status` des abgebrochenen ersten Kettenaufrufs ist auf Nutzer-Wort geloescht.
+- Champion-Entscheid Nachfolge Tessa (par.11): entschieden, g3-b18s2 (Nutzer 2026-12-17); Kanten aus den vorhandenen
+  Arenen t78/t79 (g3-b06 gegen Tessa) und t81/t82 (g3-b18 gegen g3-b06), dazu Anker-Kante n=50 und Einfrieren.
