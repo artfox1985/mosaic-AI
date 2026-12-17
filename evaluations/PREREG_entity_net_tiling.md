@@ -1977,6 +1977,13 @@ Kennung beim ersten Training vergeben (vorher greppen).
   ein r1b-Spawn-Worker (Start 12:34:29, nach den Aenderungen von 12:30:15) mit Teil 2; ebenso `round_block_probe` von
   3f s1 (Start 12:06:15) mit Teil 1. Ohne Knopf sollte sich nichts aendern; belegt wird es per Byte-Vergleich wie bei
   der Chunk-Nachpruefung (3g).
+- **RUST-TEIL VON S3 EBENFALLS GEPARKT (2026-12-17 21:04; `engine/` gehoert bis zum Ende ihres Baus der
+  Champion-Sitzung):** Diff der 10 Rust-Dateien als `s3_chip_rust_20261217_2104.patch`, Dateiliste
+  `s3_rust_files_20261217_2104.txt`, Kopien der neuen Module `chip_policy.rs`, `chip_stage.rs`; die Dateien stehen
+  wieder auf HEAD, die beiden neuen `.rs` liegen untracked in `engine/src/` (nicht in `lib.rs` eingehaengt). **Ort
+  beider Patches seit der Uebergabe 2026-12-18:** `logs/parked_s3/` im Projektordner (gitignored, Kopie aus dem
+  Notizordner). Einspielen erst nach dem Bau der Champion-Sitzung und der Promotion: `git apply --check` gegen den
+  dann aktuellen HEAD, danach die Pruefungen der Liste "Ausstehend" oben.
 - **(Entwurf, beauftragt und geschrieben, siehe oben)** Eingangsblock "offene Chip-Stufe" (Entwurf: 6 Werte gewaehlte Reihe, 15 Zaehler
   genommene Chip-Arten, 15 Zaehler Chip-Arten der Hand; additiv, eigene Eingangsvariante), damit jeder Teilschritt ein
   bedingtes Ziel bekommt. Ohne ihn bleibt der Prior eine Randverteilung.
