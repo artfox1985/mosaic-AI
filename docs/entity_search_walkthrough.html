@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Entity-Netz + Gumbel-MCTS: Schritt für Schritt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e2e5ea;
+    --net:#2f6fdc; --net-bg:#e3edfd; --mcts:#e08a1e; --mcts-bg:#fdefd9;
+    --pick:#1f9d57; --pick-bg:#dcf3e6; --dead:#b9bec8;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#14171d; --card:#1d222b; --ink:#e7eaf0; --mute:#98a1b3; --line:#2c333f;
+      --net:#6aa0ff; --net-bg:#1c2b47; --mcts:#f0a649; --mcts-bg:#3a2b14;
+      --pick:#4cc785; --pick-bg:#163325; --dead:#555c6b;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 2px}
+  .sub{color:var(--mute);margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .demo-note{background:var(--mcts-bg);border-color:var(--mcts);font-size:13px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button:hover{border-color:var(--net)} button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--net);border-color:var(--net);color:#fff}
+  .spacer{flex:1}
+  .pos{color:var(--mute);font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;min-width:160px}
+  .pipe{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+  .chip{padding:5px 10px;border-radius:999px;border:1px solid var(--line);cursor:pointer;font-size:12.5px;color:var(--mute);background:var(--card)}
+  .chip.net{border-color:var(--net)} .chip.mcts{border-color:var(--mcts)}
+  .chip.on.net{background:var(--net-bg);color:var(--ink);font-weight:600}
+  .chip.on.mcts{background:var(--mcts-bg);color:var(--ink);font-weight:600}
+  .chip.on.pick{background:var(--pick-bg);color:var(--ink);font-weight:600;border-color:var(--pick)}
+  .who{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600}
+  .who.net{background:var(--net-bg);color:var(--net)} .who.mcts{background:var(--mcts-bg);color:var(--mcts)} .who.pick{background:var(--pick-bg);color:var(--pick)}
+  .grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .stepline{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+  .stepline b{font-size:15px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-weight:600;color:var(--mute);text-align:left;padding:3px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+  td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  tr.dead td{color:var(--dead)} tr.dead .bar>i{background:var(--dead)!important}
+  tr.pick td{background:var(--pick-bg);font-weight:600}
+  tr.out td{opacity:.9}
+  .scroll{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden;min-width:70px}
+  .bar>i{display:block;height:100%;border-radius:5px;background:var(--net)}
+  .bar.m>i{background:var(--mcts)} .bar.p>i{background:var(--pick)}
+  .tag{font-size:11px;padding:0 6px;border-radius:5px;margin-left:6px}
+  .tag.k{background:var(--mcts-bg);color:var(--mcts)} .tag.x{background:var(--line);color:var(--mute)}
+  .explain p{margin:.35em 0} .explain code{background:var(--bg);padding:0 4px;border-radius:4px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}
+  .kv span:nth-child(odd){color:var(--mute)}
+  .budget{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 2px;display:flex}
+  .budget>i{display:block;height:100%}
+  .played{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--pick-bg);border:1px solid var(--pick)}
+  .timeline{display:flex;gap:3px;flex-wrap:wrap;margin-top:8px}
+  .timeline button{padding:2px 8px;font-size:12px;border-radius:6px}
+  .timeline button.cur{background:var(--net);border-color:var(--net);color:#fff}
+  .hint{color:var(--mute);font-size:12px}
+  .heatgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin:8px 0}
+  .hc{aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-variant-numeric:tabular-nums;cursor:pointer;border:2px solid transparent;color:var(--ink)}
+  .hc.sel{border-color:var(--ink)}
+  .legend{height:8px;border-radius:4px;margin:2px 0}
+  select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 6px;max-width:100%}
+  .gsvg{width:100%;height:auto;display:block}
+  .gsvg .edge{fill:none;stroke-linecap:round;transition:opacity .15s}
+  .gsvg .edge.flow{stroke-dasharray:7 5;animation:gdash .9s linear infinite}
+  @keyframes gdash{to{stroke-dashoffset:-24}}
+  .gsvg.hovering .edge{opacity:.05!important} .gsvg.hovering .edge.hl{opacity:1!important}
+  .gsvg .gn{stroke:var(--ink);stroke-width:.6;cursor:pointer;transition:opacity .15s}
+  .gsvg text{fill:var(--mute);font-size:11px}
+  .gsvg text.ct{fill:var(--ink);font-weight:600;font-size:12px}
+  textarea{width:100%;height:70px;font:12px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Entity-Netz + Gumbel-MCTS: eine Aktion nach der anderen</h1>
+  <div class="sub">Je Zug im Drafting: Netz liefert Priors und Wert, die Suche wählt daraus Kandidaten, halbiert sie in Phasen und gibt den Zug zurück.</div>
+
+  <div class="card demo-note" id="demoNote"></div>
+
+  <div class="card">
+    <div class="controls">
+      <button id="bStepPrev" title="Vorheriger Zug (Shift+Pfeil links)">⏮ Zug</button>
+      <button id="bPrev" title="Zurück (Pfeil links)">◀ zurück</button>
+      <button id="bNext" class="primary" title="Vor (Pfeil rechts)">vor ▶</button>
+      <button id="bStepNext" title="Nächster Zug (Shift+Pfeil rechts)">Zug ⏭</button>
+      <button id="bPlay">▷ Abspielen</button>
+      <span class="spacer"></span>
+      <span class="pos" id="pos"></span>
+    </div>
+    <div class="controls" style="margin-top:8px"><input type="range" id="slider" min="0" max="0" value="0"></div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <div class="card">
+    <div class="stepline" id="stepline"></div>
+    <div class="pipe" id="pipe"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div id="tableHost"></div></div>
+    <div>
+      <div class="card explain" id="explain"></div>
+      <div class="card" id="side"></div>
+      <div class="card" id="heat"></div>
+    </div>
+  </div>
+
+  <div class="card" id="graph"></div>
+
+  <div class="card">
+    <b>Eigenen Trace laden</b>
+    <div class="hint">Format wie <code>GumbelTrace::to_json</code> (<code>top_m_selection</code>, <code>phases</code>, <code>final_selection</code>, optional <code>root_value</code>). Entweder ein Objekt, eine Liste oder <code>{"steps":[...]}</code>; je Zug optional <code>label</code>, <code>round</code>, <code>player</code>, <code>sims</code>.</div>
+    <div class="controls" style="margin:6px 0"><input type="file" id="file" accept=".json,application/json"><button id="bDemo">Demo neu würfeln</button></div>
+    <textarea id="paste" placeholder="oder JSON hier einfügen und Strg+Enter"></textarea>
+  </div>
+</div>
+
+<script>
+/* ---------- Hilfen ---------- */
+const $ = id => document.getElementById(id);
+const pct = x => (x*100).toFixed(1)+' %';
+const f3 = x => (x>=0?'+':'')+x.toFixed(2);
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(1-r()))*Math.cos(2*Math.PI*r())}
+function gumbel(r){return -Math.log(-Math.log(Math.max(r(),1e-12)))}
+const mFor = sims => Math.max(4,Math.min(16,Math.round(sims/16)));
+
+/* ---------- Demo-Generator (folgt dem Ablauf in net_mcts/gumbel.rs, Zahlen sind synthetisch) ---------- */
+const KINDS = [
+  r=>`Kuppel #${Math.floor(r()*12)} → (${Math.floor(r()*3)},${Math.floor(r()*3)})`,
+  r=>`${1+Math.floor(r()*3)}× ${['schwarz','türkis','rot','gelb','weiß'][Math.floor(r()*5)]} von F${1+Math.floor(r()*5)} → Reihe ${1+Math.floor(r()*6)}`,
+  r=>`Mondbereich: Plättchen ${1+Math.floor(r()*4)} nach oben`,
+  r=>`Bonuschip F${1+Math.floor(r()*5)}`,
+  r=>`Stapel → (${Math.floor(r()*3)},${Math.floor(r()*3)})`,
+  r=>`Sonnenseite: ${['schwarz','türkis','rot','gelb','weiß'][Math.floor(r()*5)]} von GF`
+];
+function makeDemo(seed){
+  const r = mulberry(seed), steps=[], SIMS=100;
+  const players=['Spielerin','KI'];
+  for(let s=0;s<10;s++){
+    const n = 7+Math.floor(r()*24), seen=new Set(), c=[];
+    while(c.length<n){ const d=KINDS[Math.floor(r()*KINDS.length)](r); if(!seen.has(d)){seen.add(d);c.push({description:d});} }
+    const base = 0.35+r()*0.3;
+    c.forEach(x=>{ x.logit=gauss(r)*1.4; x.trueQ=Math.min(.95,Math.max(.05,base+x.logit*0.045+gauss(r)*0.06)); });
+    const mx=Math.max(...c.map(x=>x.logit)), ex=c.map(x=>Math.exp(x.logit-mx)), z=ex.reduce((a,b)=>a+b,0);
+    c.forEach((x,i)=>{x.prior=ex[i]/z; x.ln_prior=Math.log(Math.max(x.prior,1e-9)); x.gumbel_g=gumbel(r); x.score=x.gumbel_g+x.ln_prior;});
+    c.sort((a,b)=>b.score-a.score);
+    const m=Math.min(mFor(SIMS),n);
+    c.forEach((x,i)=>x.selected_top_m=i<m);
+    const top_m_selection=c.map(({description,prior,ln_prior,gumbel_g,score,selected_top_m})=>({description,prior,ln_prior,gumbel_g,score,selected_top_m}));
+    // Sequential Halving
+    let surv=c.slice(0,m).map(x=>({...x,visits:0,sum:0})), phases=[];
+    const nPh=Math.max(1,Math.ceil(Math.log2(m)));
+    for(let p=1;p<=nPh && surv.length>1;p++){
+      const per=Math.max(1,Math.floor(SIMS/(nPh*surv.length)));
+      surv.forEach(x=>{for(let k=0;k<per;k++){x.sum+=x.trueQ+gauss(r)*0.16;x.visits++;}});
+      const maxN=Math.max(...surv.map(x=>x.visits));
+      surv.forEach(x=>{x.q=x.sum/x.visits; x.sigma_q=(50+maxN)*0.1*x.q;});
+      surv.forEach(x=>x.score=x.gumbel_g+x.ln_prior+x.sigma_q);
+      const ord=[...surv].sort((a,b)=>b.score-a.score), keep=Math.max(1,Math.ceil(surv.length/2)), alive=new Set(ord.slice(0,keep));
+      const last = p===nPh;
+      phases.push({phase:p,sims_per_survivor:per,candidates:ord.map(x=>({description:x.description,visits:x.visits,q:x.q,sigma_q:x.sigma_q,score:x.score,eliminated:!alive.has(x)&&!last||(last&&x!==ord[0]&&ord.length>2&&!alive.has(x))}))});
+      surv=ord.filter(x=>alive.has(x));
+      if(last) break;
+    }
+    const fin=surv.slice().sort((a,b)=>b.score-a.score);
+    const final_selection=fin.map(x=>({description:x.description,visits:x.visits,ln_prior:x.ln_prior,sigma_q:x.sigma_q,score:x.score}));
+    const root=Math.min(.95,Math.max(.05,base+gauss(r)*0.03));
+    const A=()=>Array.from({length:36},()=>+(r()**2).toFixed(3));
+    const act={net_value:root,embed_norm:A(),input_ego:A().map(x=>Math.round(x*5)),input_opp:A().map(x=>Math.round(x*5)),
+      blocks:[0,1].map(()=>({norm:A(),attn_in:A().map(x=>x/18),attn:Array.from({length:4},()=>Array.from({length:36},()=>{const v=Array.from({length:36},()=>r()**3),t=v.reduce((a,b)=>a+b,0);return v.map(x=>+(x/t).toFixed(3))}))})),
+      occl_value:A().map(x=>+((x-.3)*.1).toFixed(4)),occl_policy:A().map(x=>+(x*.2).toFixed(4))};
+    steps.push({activations:act,label:`Zug ${s+1}`,round:1+Math.floor(s/3),player:players[s%2],sims:SIMS,
+      root_value:{value:root},top_m_selection,phases,final_selection});
+  }
+  return steps;
+}
+
+/* ---------- Normalisierung eines (echten) Traces ---------- */
+let loadedMeta=null;
+function normalize(raw){
+  loadedMeta = (!Array.isArray(raw)&&raw.meta)||null;
+  let arr = Array.isArray(raw)?raw:(raw.steps||[raw]);
+  return arr.map((t,i)=>{
+    const rv = t.root_value; let v = typeof rv==='number'?rv:(rv&&(rv.value??rv.win_prob??rv.p_win??rv.root_value));
+    return {label:t.label||`Zug ${i+1}`,round:t.round??'?',player:t.player??'?',sims:t.sims??null,played:t.played??null,kind:t.kind??null,activations:t.activations??null,
+      root_value:{value:(typeof v==='number')?v:null},
+      top_m_selection:t.top_m_selection||t.top_m||[],phases:t.phases||[],final_selection:t.final_selection||t.finalists||[]};
+  });
+}
+
+/* ---------- Zustand ---------- */
+let steps=[], flat=[], idx=0, timer=null, demo=true;
+function stagesOf(st){
+  const L=[{k:'net',who:'net',name:'1 Netz'},{k:'topm',who:'mcts',name:'2 Top-m'}];
+  st.phases.forEach((p,i)=>L.push({k:'ph',i,who:'mcts',name:`3.${i+1} Halbieren`}));
+  L.push({k:'final',who:'pick',name:'4 Zugwahl'});
+  return L;
+}
+function setData(s,isDemo){
+  steps=s; demo=isDemo; flat=[];
+  steps.forEach((st,si)=>stagesOf(st).forEach((g,gi)=>flat.push({si,gi,g})));
+  idx=0; $('slider').max=flat.length-1;
+  $('demoNote').innerHTML = isDemo
+    ? '<b>Demo-Daten, synthetisch.</b> Im Repo liegt kein aufgezeichneter Such-Trace, deshalb würfelt die Seite Zugkandidaten, Netz-Priors und Q-Werte selbst aus (100 Sims, m = clamp(round(Sims/16), 4, 16), Sequential Halving). Der Ablauf folgt dem Code (<code>net_mcts/gumbel.rs</code>), die Zahlen sind erfunden. Echte Traces unten laden.'
+    : '<b>Geladener Trace.</b> '+(loadedMeta?`${loadedMeta.source||''} (Netz ${loadedMeta.model||'?'}, ${loadedMeta.sims||'?'} Sims, Seed ${loadedMeta.seed??'?'}). Der Log-Zug steht bei der Zugwahl daneben; weicht die Neusuche ab, ist das erwartbar (anderer Seed, ggf. anderes Netz).`:'Zahlen stammen aus deiner JSON-Datei.');
+  buildTimeline(); render();
+}
+function buildTimeline(){
+  const t=$('timeline'); t.innerHTML='';
+  steps.forEach((st,si)=>{const b=document.createElement('button');b.textContent=si+1;b.title=st.label;b.onclick=()=>{idx=flat.findIndex(f=>f.si===si);render()};b.id='tl'+si;t.appendChild(b)});
+}
+
+/* ---------- Rendering ---------- */
+const bar=(v,max,cls='')=>`<div class="bar ${cls}"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%"></i></div>`;
+function render(){
+  const cur=flat[idx], st=steps[cur.si], stages=stagesOf(st), g=cur.g;
+  $('slider').value=idx; $('pos').textContent=`Zug ${cur.si+1}/${steps.length} · Stufe ${cur.gi+1}/${stages.length} · gesamt ${idx+1}/${flat.length}`;
+  [...$('timeline').children].forEach((b,i)=>b.classList.toggle('cur',i===cur.si));
+  $('bPrev').disabled=idx===0; $('bNext').disabled=idx===flat.length-1;
+  $('bStepPrev').disabled=cur.si===0; $('bStepNext').disabled=cur.si===steps.length-1;
+  const rv=st.root_value.value;
+  $('stepline').innerHTML=`<b>${st.label}</b><span>Runde ${st.round}</span><span>am Zug: ${st.player}</span><span>${st.top_m_selection.length} legale Kandidaten</span>`+(st.sims?`<span>Budget ${st.sims} Sims</span>`:'');
+  $('pipe').innerHTML=stages.map((s,i)=>`<span class="chip ${s.who==='pick'?'':s.who} ${i===cur.gi?'on '+s.who:''}" data-i="${i}">${s.name}</span>`).join('');
+  [...$('pipe').children].forEach(c=>c.onclick=()=>{idx=flat.findIndex(f=>f.si===cur.si&&f.gi===+c.dataset.i);render()});
+  let table='',expl='',side='';
+  const m=st.top_m_selection.filter(c=>c.selected_top_m).length;
+  const sims=st.sims||null;
+  if(g.k==='net'){
+    const mp=Math.max(...st.top_m_selection.map(c=>c.prior),1e-9), ord=[...st.top_m_selection].sort((a,b)=>b.prior-a.prior);
+    table=tbl(['Kandidat','Prior (Netz)',''],ord.map(c=>`<tr><td>${c.description}</td><td>${bar(c.prior,mp)}</td><td class="num">${pct(c.prior)}</td></tr>`));
+    expl=`<span class="who net">Netz</span><p>Ein Forward-Pass über den Entity-Zustand liefert <b>Policy-Logits</b> für alle Aktions-IDs und einen <b>Value</b> (Siegwahrscheinlichkeit des Ziehenden).</p><p>Nur die <b>legalen</b> Aktionen bleiben, per Softmax werden daraus die <b>Priors</b>. Die Suche selbst hat noch nichts gerechnet.</p>`;
+    side=kv([['Netz-Aufrufe in diesem Zug bisher','1'],['Value am Zustand',rv!=null?pct(rv):'(nicht im Trace)'],['Kandidaten legal',st.top_m_selection.length],['stärkster Prior',ord[0]?`${ord[0].description} (${pct(ord[0].prior)})`:'-']]);
+  } else if(g.k==='topm'){
+    const sc=st.top_m_selection.map(c=>c.score), lo=Math.min(...sc), hi=Math.max(...sc);
+    table=tbl(['Kandidat','Prior','ln p','Gumbel g','Score = g + ln p',''],st.top_m_selection.map((c,i)=>`<tr class="${c.selected_top_m?'':'dead'}"><td>${c.description}${c.selected_top_m?`<span class="tag k">Top-${m}</span>`:''}</td><td class="num">${pct(c.prior)}</td><td class="num">${f3(c.ln_prior)}</td><td class="num">${f3(c.gumbel_g)}</td><td>${bar(c.score-lo,(hi-lo)||1,'m')}</td><td class="num">${f3(c.score)}</td></tr>`));
+    expl=`<span class="who mcts">Suche</span><p>Jeder Kandidat zieht ein <b>Gumbel-Rauschen</b> <code>g</code>. Rangfolge nach <code>g + ln(Prior)</code>, die besten <b>m = ${m}</b> kommen in die Suche (m = clamp(round(Sims/16), 4, 16)).</p><p>Das ist Sampling ohne Zurücklegen proportional zum Prior: gute Netz-Züge sind wahrscheinlich dabei, überraschende bekommen eine Chance.</p>`;
+    side=kv([['Netz-Aufrufe bisher','1 (+ je Kandidat 1 beim Expandieren)'],['Kandidaten legal',st.top_m_selection.length],['in der Suche (m)',m],['ausgesiebt',st.top_m_selection.length-m]]);
+  } else if(g.k==='ph'){
+    const p=st.phases[g.i], vmax=Math.max(...p.candidates.map(c=>c.visits),1);
+    const qs=p.candidates.map(c=>c.q), qmax=Math.max(...qs,1e-9);
+    let sims=0; for(let k=0;k<=g.i;k++) sims+=st.phases[k].sims_per_survivor*st.phases[k].candidates.length;
+    table=tbl(['Kandidat','Besuche N','Q (Gewinn-Ø)','σ(Q)','Score',''],p.candidates.map((c,i)=>`<tr class="${c.eliminated?'dead':''}"><td>${c.description}${c.eliminated?'<span class="tag x">raus</span>':''}</td><td class="num">${c.visits}</td><td>${bar(c.q,qmax,'m')}</td><td class="num">${f3(c.sigma_q)}</td><td class="num">${f3(c.score)}</td><td class="num">${pct(c.q)}</td></tr>`));
+    expl=`<span class="who mcts">Suche</span> <span class="who net">Netz im Blatt</span><p><b>Phase ${p.phase} von ${st.phases.length}:</b> jeder der ${p.candidates.length} Überlebenden bekommt <b>${p.sims_per_survivor} Simulationen</b>. In jeder Simulation steigt die Suche in den Baum ab und bewertet das Blatt mit einem <b>Netz-Aufruf</b> (Value-Kopf, plus Shaping); der Wert wandert per Backprop nach oben.</p><p>Danach Rangfolge nach <code>g + ln p + σ(Q)</code>, die <b>schlechtere Hälfte scheidet aus</b>.</p>`;
+    side=kv([['Simulationen = Netz-Aufrufe in dieser Phase',p.sims_per_survivor*p.candidates.length],['Summe bis hier',sims+(st.sims?` von ${st.sims}`:'')],['Überlebende vorher',p.candidates.length],['Überlebende nachher',p.candidates.filter(c=>!c.eliminated).length]])+(st.sims?`<div class="budget"><i style="width:${Math.min(100,sims/st.sims*100)}%;background:var(--mcts)"></i></div><div class="hint">Sim-Budget verbraucht</div>`:'');
+  } else {
+    const f=st.final_selection, fm=Math.max(...f.map(c=>c.visits),1), win=[...f].sort((a,b)=>b.score-a.score)[0];
+    table=tbl(['Finalist','Besuche N','','Score'],f.map(c=>`<tr class="${c===win?'pick':''}"><td>${c.description}${c===win?'<span class="tag k">gespielt</span>':''}</td><td class="num">${c.visits}</td><td>${bar(c.visits,fm,'p')}</td><td class="num">${f3(c.score)}</td></tr>`));
+    const total=st.phases.reduce((a,p)=>a+p.sims_per_survivor*p.candidates.length,0);
+    expl=`<span class="who pick">Zugwahl</span><p>Aus den Finalisten gewinnt der höchste Score (<code>g + ln p + σ(Q)</code>). Im Self-Play kann statt argmax auch nach Besuchen gesampelt werden (Sockel, Schwarm); in Arena und GUI gilt argmax.</p><p>Die Engine führt den Zug aus, der Gegner ist an der Reihe, und die Suche beginnt dort mit einem frischen Forward-Pass.</p>`;
+    side=kv([['Netz-Aufrufe dieses Zuges (Sims + Wurzel)',total+1],['Value vor der Suche',rv!=null?pct(rv):'-'],['Q des gespielten Zuges',(()=>{const ph=st.phases[st.phases.length-1];const c=ph&&ph.candidates.find(x=>x.description===win.description);return c?pct(c.q):'-'})()]]);
+    expl+=`<div class="played"><b>${st.played?'Suche wählt':'Gespielt'}:</b> ${win?win.description:'-'}</div>`;
+    if(st.played) expl+=`<div class="played" style="margin-top:6px;background:var(--bg);border-color:var(--line)"><b>Im Log gespielt:</b> ${st.played}<div class="hint">Textform aus dem Partie-Log; die Beschreibung der Suche kann anders formuliert sein. Prüfe per Augenschein, ob es derselbe Zug ist.</div></div>`;
+  }
+  $('tableHost').innerHTML=table; $('explain').innerHTML=expl; $('side').innerHTML=side; renderHeat(st); renderGraph(st);
+}
+function tbl(head,rows){return `<div class="scroll"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
+function kv(a){return `<div class="kv">${a.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('')}</div>`}
+
+/* ---------- Heatmap: Netz-Aktivierung je Brettzelle ---------- */
+let heatLayer='b0_norm', heatHead='avg', heatSel=null;
+function heatLayers(a){
+  const L=[['occl_value','Wichtigkeit für den Value (Okklusion)'],['occl_policy','Wichtigkeit für die Policy (Okklusion)'],
+    ['input_ego','Eingabe: Belegung Ego-Brett'],['input_opp','Eingabe: Belegung Gegner-Brett']];
+  if(a.embed_norm) L.push(['embed_norm','Embedding (Token-Stärke)']);
+  (a.conv||[]).forEach((_,i)=>L.push([`conv${i}`,`Conv-Schicht ${i+1}: Feature-Stärke je Zelle`]));
+  a.blocks.forEach((_,b)=>{L.push([`b${b}_norm`,`Block ${b+1}: Token-Stärke`]);L.push([`b${b}_attn_in`,`Block ${b+1}: erhaltene Aufmerksamkeit`]);L.push([`b${b}_attn_from`,`Block ${b+1}: Aufmerksamkeit von gewählter Zelle`])});
+  return L;
+}
+const HELP={
+  occl_value:'Zelle ausgeblendet (alle 79 Kanäle auf 0), neu gerechnet: Änderung des Netz-Values. Grün = Value sinkt ohne die Zelle (Zelle hilft), rot = steigt. Je größer, desto wichtiger.',
+  occl_policy:'Wie oben, aber gemessen wird die Verschiebung der Policy (Gesamtvariation über alle 451 Logits, unmaskiert). Zeigt, welche Zellen die Zugwahl des Netzes tragen.',
+  input_ego:'Rohe Eingabe: Summe der Ego-Belegungskanäle 0 bis 15 je Zelle. Das ist keine Aktivierung, nur die Eingabe.',
+  input_opp:'Rohe Eingabe: Summe der Gegner-Belegungskanäle 16 bis 31 je Zelle.',
+  conv:'Faltungsnetz ohne Tokens: Länge (L2) des Kanal-Vektors je Zelle am Ausgang der Conv-Schicht (nach Relu). Zeigt, wo die Schicht stark anspringt.',
+  embed_norm:'Länge (L2) des 48-dim Token-Vektors direkt nach der Einbettung, vor jedem Attention-Block.',
+  norm:'Länge (L2) des 48-dim Token-Vektors am Ausgang des Blocks. Große Werte heißen: das Token trägt viel Signal.',
+  attn_in:'Mittlere Aufmerksamkeit, die diese Zelle als Schlüssel von allen 36 Abfragen und allen 4 Köpfen erhält.',
+  attn_from:'Wohin schaut die gewählte Zelle (anklicken)? Eine Zeile der Attention-Matrix, über die Köpfe gemittelt oder je Kopf. Summe der Zeile = 1.'};
+function heatValues(a){
+  const cm=heatLayer.match(/^conv(\d+)$/); if(cm) return{v:a.conv[+cm[1]],help:HELP.conv};
+  const m=heatLayer.match(/^b(\d+)_(norm|attn_in|attn_from)$/);
+  if(m){const bl=a.blocks[+m[1]]; if(m[2]==='norm')return{v:bl.norm,help:HELP.norm};
+    if(m[2]==='attn_in')return{v:bl.attn_in,help:HELP.attn_in};
+    const q=heatSel??0, H=bl.attn; const v=heatHead==='avg'?Array.from({length:36},(_,k)=>H.reduce((s,h)=>s+h[q][k],0)/H.length):H[+heatHead][q];
+    return{v,help:HELP.attn_from,note:`Abfrage = Zelle (${Math.floor(q/6)},${q%6})`};}
+  return{v:a[heatLayer],help:HELP[heatLayer],signed:heatLayer==='occl_value'};
+}
+function renderHeat(st){
+  const host=$('heat'), a=st.activations;
+  if(!a){host.innerHTML='<b>Netz-Aktivierung</b><div class="hint">Dieser Trace enthält keine Aktivierungen. Export ohne <code>--no-activations</code> erzeugen.</div>';return}
+  const L=heatLayers(a); if(!L.some(l=>l[0]===heatLayer)) heatLayer=L[0][0];
+  const {v,help,signed,note}=heatValues(a), mx=Math.max(...v.map(Math.abs),1e-9), isAttn=/attn_from$/.test(heatLayer);
+  const cells=v.map((x,i)=>{
+    const t=Math.abs(x)/mx*100, col=signed?(x>=0?'var(--pick)':'#d6453d'):'var(--mcts)';
+    const txt=Math.abs(x)>=100?x.toFixed(0):Math.abs(x)>=1?x.toFixed(1):x.toFixed(2).replace(/^(-?)0\./,'$1.');
+    return `<div class="hc ${heatSel===i?'sel':''}" data-i="${i}" style="background:color-mix(in srgb, ${col} ${t.toFixed(0)}%, var(--bg))" title="Zelle (${Math.floor(i/6)},${i%6}): ${x}">${txt}</div>`}).join('');
+  host.innerHTML=`<b>Netz-Aktivierung am Zugbeginn</b> <span class="who net">Netz</span>
+    <div class="controls" style="margin:6px 0"><select id="hl">${L.map(([k,n])=>`<option value="${k}" ${k===heatLayer?'selected':''}>${n}</option>`).join('')}</select>
+    ${isAttn?`<select id="hh"><option value="avg" ${heatHead==='avg'?'selected':''}>Ø Köpfe</option>${[0,1,2,3].map(h=>`<option value="${h}" ${String(h)===heatHead?'selected':''}>Kopf ${h+1}</option>`).join('')}</select>`:''}</div>
+    <div class="heatgrid">${cells}</div>
+    <div class="legend" style="background:linear-gradient(90deg,var(--bg),${signed?'var(--pick)':'var(--mcts)'})"></div>
+    <div class="hint">${signed?'Farbtiefe = Betrag, ':''}0 bis ${mx.toPrecision(3)}${note?' · '+note:''}</div>
+    <div class="hint" style="margin-top:6px">${help}</div>
+    <div class="hint" style="margin-top:6px">Die 36 Zellen des 6×6-Brettes (Zeile, Spalte); Ego- und Gegner-Brett liegen als Kanäle übereinander. ${demo?'<b>Demo: zufällige Werte.</b>':'Netz-Value roh (Skala −1 bis +1, kein Prozentwert): '+a.net_value.toFixed(3)}</div>`;
+  $('hl').onchange=e=>{heatLayer=e.target.value;renderHeat(st)};
+  if($('hh')) $('hh').onchange=e=>{heatHead=e.target.value;renderHeat(st)};
+  [...host.querySelectorAll('.hc')].forEach(c=>c.onclick=()=>{heatSel=+c.dataset.i;renderHeat(st)});
+}
+
+/* ---------- Netz-Graph: Knoten, Verbindungen, Signalfluss ---------- */
+let gStage=7, gHead='avg', gTopN=2, gTimer=null;
+const GCOLS=['Eingabe','Embedding','Block 1','Block 2','Fusion 1','Fusion 2','Köpfe','Ausgang'];
+const GDESC=[
+ 'Die Eingabe: 36 Brettzellen mit je 79 Kanälen, dazu der Flachvektor (alle übrigen Zustandswerte).',
+ 'Jede Zelle wird zu einem 48-dimensionalen Token eingebettet. Zelle i bleibt Zelle i (grau).',
+ 'Attention-Block 1: jede Zelle liest Information aus anderen Zellen. Eine Kante j → i heißt: Zelle i übernimmt von Zelle j mit diesem Gewicht (je Zelle die stärksten Quellen).',
+ 'Attention-Block 2 arbeitet auf den schon gemischten Tokens. Parallel läuft der Flachvektor durch den Flach-Zweig (Gemm 920 → 512).',
+ 'Alle 36 Tokens (1728 Werte) und der Flach-Zweig (512 Werte) werden verkettet und in die 512 Einheiten von Fusion 1 geschickt. Kante = Beitrag Gewicht × Aktivierung (grün hebt die Einheit an, rot senkt sie). Gezeigt: die aktivsten Einheiten.',
+ 'Fusion 2 (512 → 512): jede Einheit sammelt von Fusion 1. Wieder Beitrag Gewicht × Aktivierung.',
+ 'Zwei Köpfe lesen Fusion 2: der Policy-Kopf (256 Einheiten) und der Wert-Kopf (64 Einheiten). Gezeigt sind die aktivsten.',
+ 'Ausgang: der stärkste Policy-Logit und die zwei Parameter der Margin-Verteilung des Wert-Kopfs.'];
+const nodeCol=(t,v)=>`color-mix(in srgb, var(--mcts) ${Math.round(8+Math.min(1,Math.max(0,t))*92)}%, var(--card))`;
+function buildGraph(st){
+  const a=st.activations, g=a.graph, B=a.blocks, X=c=>60+c*147, YT=i=>32+i*14, cols=[], E=[];
+  const norm=v=>{const m=Math.max(...v,1e-9);return v.map(x=>x/m)};
+  const cell=(vals,c)=>{const n=norm(vals);return n.map((t,i)=>({c,i,x:X(c),y:YT(i),t,label:`Zelle (${Math.floor(i/6)},${i%6})`,val:vals[i]}))};
+  const units=(o,c,lo,hi,pref)=>{const n=norm(o.act);return o.act.map((v,i)=>({c,i,x:X(c),y:o.act.length===1?(lo+hi)/2:lo+(hi-lo)*i/(o.act.length-1),t:n[i],label:`${pref} Einheit ${o.ids[i]}`,val:v}))};
+  cols[0]=cell(g.input_norm,0); cols[0].push({c:0,i:36,x:X(0),y:548,t:.5,label:'Flachvektor',val:null});
+  cols[1]=cell(a.embed_norm,1); cols[2]=cell(B[0].norm,2); cols[3]=cell(B[1].norm,3);
+  cols[3].push({c:3,i:36,x:X(3),y:548,t:Math.min(1,g.flat_branch_mean),label:'Flach-Zweig (Ø Aktivierung)',val:g.flat_branch_mean});
+  cols[4]=units(g.f1,4,40,520,'Fusion 1'); cols[5]=units(g.f2,5,40,520,'Fusion 2');
+  const ph=units(g.ph,6,40,300,'Policy-Kopf'), vh=units(g.vh,6,350,520,'Wert-Kopf').map(n=>({...n,i:n.i+100,vh:true}));
+  ph.forEach(n=>n.ph=true); cols[6]=[...ph,...vh];
+  cols[7]=[{c:7,i:0,x:X(7),y:170,t:1,label:`Stärkster Policy-Logit: ID ${g.logit.id}`,val:g.logit.value,big:1},
+           {c:7,i:1,x:X(7),y:380,t:.5,label:'Wert-Parameter 1',val:g.value_params[0],big:1},{c:7,i:2,x:X(7),y:440,t:.5,label:'Wert-Parameter 2',val:g.value_params[1],big:1}];
+  const N=(c,i)=>cols[c].find(n=>n.i===i);
+  for(let i=0;i<36;i++) E.push({c:1,s:N(0,i),t:N(1,i),w:.25,k:'id'});
+  E.push({c:3,s:N(0,36),t:N(3,36),w:.25,k:'id'});
+  [0,1].forEach(b=>{const H=B[b].attn;
+    for(let q=0;q<36;q++){const row=gHead==='avg'?Array.from({length:36},(_,k)=>H.reduce((s,h)=>s+h[q][k],0)/H.length):H[+gHead][q];
+      row.map((w,k)=>[w,k]).sort((x,y)=>y[0]-x[0]).slice(0,gTopN).forEach(([w,k])=>E.push({c:b+2,s:N(b+1,k),t:N(b+2,q),w,k:'attn',raw:w}))}});
+  const dense=(c,list,sf,tf)=>{const m=Math.max(...list.map(e=>Math.abs(e[2])),1e-9);list.forEach(([si,ti,v])=>E.push({c,s:sf(si),t:tf(ti),w:Math.abs(v)/m,k:v>=0?'pos':'neg',raw:v}))};
+  dense(4,g.e_tok_f1,i=>N(3,i),j=>cols[4][j]);
+  {const m=Math.max(...g.e_flat_f1.map(Math.abs),1e-9);g.e_flat_f1.forEach((v,j)=>E.push({c:4,s:N(3,36),t:cols[4][j],w:Math.abs(v)/m,k:v>=0?'pos':'neg',raw:v}))}
+  dense(5,g.e_f1_f2,i=>cols[4][i],j=>cols[5][j]);
+  dense(6,g.e_f2_ph,i=>cols[5][i],j=>ph[j]); dense(6,g.e_f2_vh,i=>cols[5][i],j=>vh[j]);
+  {const m=Math.max(...g.e_ph_logit.map(Math.abs),1e-9);g.e_ph_logit.forEach((v,j)=>E.push({c:7,s:ph[j],t:cols[7][0],w:Math.abs(v)/m,k:v>=0?'pos':'neg',raw:v}))}
+  dense(7,g.e_vh_vp,i=>vh[i],j=>cols[7][1+j]);
+  return {cols,E};
+}
+function renderGraph(st){
+  const host=$('graph'), a=st.activations, g=a&&a.graph;
+  if(!g||!a.blocks||a.blocks.length<2){host.innerHTML='<b>Netz-Graph</b><div class="hint">Dieser Trace enthält keinen Graph. Der Graph braucht ein Turm-Netz wie g3-b18 und einen Export mit der aktuellen <code>search_trace_export.py</code>.</div>';return}
+  const {cols,E}=buildGraph(st), W=1160, H=575;
+  const edgeSvg=E.map(e=>{
+    const vis=e.c<=gStage, flow=e.c===gStage&&gStage>0;
+    const col=e.k==='attn'?'var(--mcts)':e.k==='pos'?'var(--pick)':e.k==='neg'?'#d6453d':'var(--dead)';
+    const sw=e.k==='id'?0.8:(0.5+e.w*3.2), op=!vis?0:(e.k==='id'?.5:(flow?.35+.65*e.w:.12+.5*e.w));
+    return `<line class="edge ${flow?'flow':''}" data-s="${e.s.c}:${e.s.i}" data-t="${e.t.c}:${e.t.i}" x1="${e.s.x}" y1="${e.s.y}" x2="${e.t.x}" y2="${e.t.y}" style="stroke:${col};stroke-width:${sw.toFixed(2)};opacity:${op.toFixed(2)}"/>`}).join('');
+  const nodeSvg=cols.flat().map(n=>{
+    const vis=n.c<=gStage, r=n.big?9:(n.c<=3?4.6:5.2), t=n.val==null?0.2:n.t;
+    const tip=`${n.label}${n.val!=null?': '+(+n.val).toFixed(3):''}`;
+    return `<circle class="gn" data-id="${n.c}:${n.i}" cx="${n.x}" cy="${n.y}" r="${r}" style="fill:${nodeCol(t)};opacity:${vis?1:.12}"><title>${tip}</title></circle>`}).join('');
+  const heads=GCOLS.map((n,c)=>`<text class="ct" x="${60+c*147}" y="16" text-anchor="middle" style="opacity:${c<=gStage?1:.3}">${n}</text>`).join('');
+  const lbl=`<text x="${60+7*147+14}" y="${174}">Policy-Logit ID ${g.logit.id}: ${g.logit.value} (p = ${(g.logit.prob*100).toFixed(1)} %)</text>
+    <text x="${60+7*147+14}" y="384">Parameter 1: ${g.value_params[0]}</text><text x="${60+7*147+14}" y="444">Parameter 2: ${g.value_params[1]}</text>
+    <text x="${60-30}" y="568" style="font-size:10px">Flachvektor</text><text x="${60+3*147-44}" y="568" style="font-size:10px">Flach-Zweig</text>
+    <text x="${60+6*147+14}" y="30" style="font-size:10px">Policy-Kopf</text><text x="${60+6*147+14}" y="344" style="font-size:10px">Wert-Kopf</text>`;
+  host.innerHTML=`<b>Netz-Graph: wie das Signal durch die Schichten läuft</b> <span class="who net">Netz</span>
+   <div class="controls" style="margin:8px 0">
+     <button id="gPrev" ${gStage<=0?'disabled':''}>◀ Signal zurück</button><button id="gNext" class="primary" ${gStage>=7?'disabled':''}>Signal vor ▶</button>
+     <button id="gPlay">${gTimer?'⏸ Pause':'▷ Signal abspielen'}</button><button id="gAll">alle Schichten</button>
+     <span class="spacer"></span><label class="hint">Attention <select id="gHead"><option value="avg" ${gHead==='avg'?'selected':''}>Ø Köpfe</option>${[0,1,2,3].map(h=>`<option value="${h}" ${String(h)===gHead?'selected':''}>Kopf ${h+1}</option>`).join('')}</select></label>
+     <label class="hint">Quellen je Zelle <select id="gTop">${[1,2,3,5].map(n=>`<option ${n===gTopN?'selected':''}>${n}</option>`).join('')}</select></label></div>
+   <div><b>${GCOLS[gStage]}:</b> ${GDESC[gStage]}</div>
+   <svg class="gsvg" id="gsvg" viewBox="0 0 ${W} ${H}">${heads}${edgeSvg}${nodeSvg}${lbl}</svg>
+   <div class="hint">Knotenfarbe = Stärke der Aktivierung (je Schicht auf die größte normiert). Orange = Attention, grün/rot = positiver/negativer Beitrag, grau = Identität. Mit der Maus über einen Knoten fahren, um seine Verbindungen zu sehen. Beiträge: Gewicht × Aktivierung, bei Fusion 1 samt BatchNorm-Faktor, vor der Relu; je Zieleinheit die ${3} stärksten Quellen. Gezeigt ist nur eine Auswahl der aktivsten Einheiten, nicht alle 512.</div>`;
+  const svg=$('gsvg'), edges=[...svg.querySelectorAll('.edge')];
+  svg.querySelectorAll('.gn').forEach(n=>{n.onmouseenter=()=>{const id=n.dataset.id;svg.classList.add('hovering');edges.forEach(e=>e.classList.toggle('hl',e.dataset.s===id||e.dataset.t===id))};n.onmouseleave=()=>{svg.classList.remove('hovering');edges.forEach(e=>e.classList.remove('hl'))}});
+  $('gPrev').onclick=()=>{gStage=Math.max(0,gStage-1);renderGraph(st)}; $('gNext').onclick=()=>{gStage=Math.min(7,gStage+1);renderGraph(st)};
+  $('gAll').onclick=()=>{gStage=7;renderGraph(st)};
+  $('gPlay').onclick=()=>{ if(gTimer){clearInterval(gTimer);gTimer=null;renderGraph(st);return} gStage=0; renderGraph(st);
+    gTimer=setInterval(()=>{ if(gStage>=7){clearInterval(gTimer);gTimer=null;renderGraph(steps[flat[idx].si]);return} gStage++; renderGraph(steps[flat[idx].si])},1000); renderGraph(st)};
+  $('gHead').onchange=e=>{gHead=e.target.value;renderGraph(st)}; $('gTop').onchange=e=>{gTopN=+e.target.value;renderGraph(st)};
+}
+
+/* ---------- Steuerung ---------- */
+function go(d){idx=Math.max(0,Math.min(flat.length-1,idx+d));render()}
+function stepTo(d){const si=Math.max(0,Math.min(steps.length-1,flat[idx].si+d));idx=flat.findIndex(f=>f.si===si);render()}
+$('bPrev').onclick=()=>go(-1); $('bNext').onclick=()=>go(1);
+$('bStepPrev').onclick=()=>stepTo(-1); $('bStepNext').onclick=()=>stepTo(1);
+$('slider').oninput=e=>{idx=+e.target.value;render()};
+$('bPlay').onclick=()=>{ if(timer){clearInterval(timer);timer=null;$('bPlay').textContent='▷ Abspielen';return}
+  $('bPlay').textContent='⏸ Pause'; timer=setInterval(()=>{ if(idx>=flat.length-1){clearInterval(timer);timer=null;$('bPlay').textContent='▷ Abspielen';return} go(1)},1100)};
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='TEXTAREA')return;
+  if(e.key==='ArrowRight'){e.shiftKey?stepTo(1):go(1)} else if(e.key==='ArrowLeft'){e.shiftKey?stepTo(-1):go(-1)} });
+$('bDemo').onclick=()=>setData(makeDemo(Math.floor(Math.random()*1e6)),true);
+function loadText(t){try{const s=normalize(JSON.parse(t)); if(!s.length||!s.some(x=>x.top_m_selection.length)) throw new Error('keine Kandidaten im Trace'); setData(s,false)}catch(err){alert('Trace nicht lesbar: '+err.message)}}
+$('file').onchange=e=>{const f=e.target.files[0]; if(f) f.text().then(loadText)};
+$('paste').addEventListener('keydown',e=>{ if(e.ctrlKey&&e.key==='Enter') loadText($('paste').value) });
+
+setData(makeDemo(2026),true);
+</script>
+</body>
+</html>
