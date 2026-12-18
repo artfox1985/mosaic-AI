@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nebenbefund tiled_max_row in estimated_score pruefen (par.4i-h-9 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Folgelauf (ii) 20 Epochen auswerten, danach ggf. Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform weitgehend lernbar, Schritt A unentschieden: 90,6 % exakt oder R2 0,97, nicht beides (par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A unentschieden: Nutzer-Entscheid F2 und Stufe (c) Reihen-Info auf den Token (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2340,6 +2340,16 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   `--w-mse-from-var`, Deckel 20 statt 10 Epochen, Geduld 2 wie registriert, sonst gleich; Schwellen unveraendert.
   Erreicht die beste Epoche alle drei Schwellen = lernbar; sonst gilt das Ende der Lernkurve (Geduld oder Deckel).
   Artefakt `solver_value_learnability_curve_cells_wvar20.json`.
+  **ERGEBNIS (ii) (2026-12-18): UNENTSCHIEDEN am Ende der Lernkurve; die Kurve flacht ab, beide Schwellen zugleich
+  erreicht die Zellform in dieser Groesse nicht.** Wanduhr 4.941,3 s, GPU; Epochen 1-10 zahlengleich mit Lauf (i) (gleicher
+  Seed, Beleg der Reproduzierbarkeit). Val 197.992 Zeilen, beste Epoche 20 (Deckel): exakt eigene 86,6 %, BCE 0,0114,
+  R2 eigen / Gegner 0,968 / 0,972. Zuwachs Epoche 13 -> 20: exakt +1,2 pp, R2 +0,005 (Epoche 10 -> 13: +1,9 pp / +0,008).
+  Je Runde (Epoche 20): R1 98,4 %, R2-R5 83,2-84,4 %; R2 eigen 0,943-0,970.
+  **Verdikt Schritt A:** nicht "fast exakt" (kein Lauf erfuellt exakt >= 90 % UND R2 >= 0,98 zugleich), nicht "nicht
+  lernbar" (alle weit ueber 50 %). Nach der Regel entscheidet Stufe (c) (Reihen-Information auf den Token, braucht F2
+  und Nutzer-Wort). Lesart (HERLEITUNG): die Information ist im Eingang (90,6 % in (b), 86,6 % / R2 0,97 hier, alles
+  auf ungesehenen Zeilen); die Zellform mit 127.814 Parametern tauscht zwischen den beiden Zielen; offen ist, ob die
+  Grenze an der fehlenden Reihen-Information (Stufe c) oder an der Groesse liegt.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
@@ -2565,9 +2575,110 @@ als ein gedachter Zustand an jedem Blatt. (4) Die HERLEITUNG "doppelte Sims vert
 aus den Logs von t95/t96 messbar, falls sie die Zeile `[tiling_st]` tragen (`tools/probes/tiling_st_cost_from_arena.py`;
 ein Zaehler-Artefakt dazu liegt nicht in `evaluations/artifacts/`).
 
-**7. Nebenbefund, ausserhalb des Auftrags (nicht weiterverfolgt).** `solve_round_final_score` laeuft fuer
-`estimated_score` mitten im Drafting auf dem Zustand, wie er ist (`features.rs:1515`), und `chippable_rows` liest dort
-den `tiled_max_row` der Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben kann damit in den
-Runden 2 bis 5 Reihen sperren, die am echten Rundenende frei sind. Ob das irgendwo abgefangen wird und wie oft es
-greift, ist UNGEPRUEFT; es waere ein Fehler im geteilten Weltmodell (CLAUDE.md "Symmetrische Defekte sieht keine
-Arena") und betrifft auch die Labels von Schritt A.
+**7. Nebenbefund, ausserhalb des Auftrags.** `solve_round_final_score` laeuft fuer `estimated_score` mitten im
+Drafting auf dem Zustand, wie er ist (`features.rs:1515`), und `chippable_rows` liest dort den `tiled_max_row` der
+Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben sperrt damit in den Runden 2 bis 5
+Reihen, die am echten Rundenende frei sind. **Geprueft am 2026-12-18, Ergebnis in par.4i-h-10:** es wird nirgends
+abgefangen und greift in 20,7 % der Drafting-Zustaende.
+
+### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Sonde gelaufen, nichts korrigiert)
+
+**Nutzer-Entscheid 2026-12-18:** *"das ist ein fehler und gehört korrigiert."* Und zur Reichweite: *"estimated score
+wird zwar hinfällig wenn net tiling life geht für das netz. aber für die server games bleibt es ja aktiv"*. Die
+Korrektur ist damit beschlossen; gebaut ist nichts, offen ist der Weg (Punkt 5).
+
+**1. Regel und Code (gelesen).**
+
+- Regel: Reihen werden von oben nach unten gelegt; nach einer tieferen Reihe sind die darueber "for the rest of the
+  phase" gesperrt, auch fuer Chips (`docs/engine_manual.md` Zeilen 142-145 und 174). Die Sperre endet also mit der
+  Tiling-Phase.
+- `tiled_max_row` wird beim Legen hochgesetzt (`round_end.rs:248-249`) und an genau EINER Stelle zurueckgesetzt: beim
+  Uebergang Drafting nach Tiling (`game.rs:1421`). `setup_new_round` (`state.rs:943-969`) fasst das Feld nicht an.
+  Im ganzen Drafting der Runden 2 bis 5 steht darum der Wert des letzten Tilings im Zustand.
+- `chippable_rows` (`tiling_solver.rs:120-131`) ueberspringt jede Reihe mit Index unter `tiled_max_row`, ohne auf die
+  Phase zu sehen. Ueber `legal_steps` (`tiling_solver.rs:158-172`) geht das in `solve_round_final_score` und in die
+  Tiling-Projektion (`features.rs:706-712`).
+- Betroffen ist nur das Vervollstaendigen angefangener Reihen mit Chips, und nur bei einem Spieler, der Chips haelt
+  (frueher Ruecksprung `tiling_solver.rs:122-124`). Das Legen voller Reihen liest das Feld nicht
+  (`round_end.rs` `generate_tiling_actions`, `validate_tiling_action`).
+- Bekannt war der MECHANISMUS, nicht der Fehler: `serialize.rs:1121-1133` und `1345-1357` beschreiben den
+  stehengebliebenen Wert als Luecke zwischen Live- und JSON-Pfad; seit 2026-09-13 traegt der Record das Feld, damit
+  beide Pfade dasselbe (falsche) Ergebnis liefern. `PREREG_round_transition_search_sampling.md` par.18.2 (Zeile 1818)
+  nennt die Sperre im Drafting ausdruecklich als gewollt ("gelten wie im echten Tiling"); der Satz ist mit diesem
+  Befund falsch. `PREREG_stack_top_feature.md` P.14 hat den Sperrstand als Netz-Eingabe aufgenommen (Punkt 5).
+
+**2. Messung.** Sonde `tools/probes/stale_tiling_lock_in_solver_preview.py`, Artefakt
+`evaluations/artifacts/stale_tiling_lock_in_solver_preview.json`. Grundmenge: alle Drafting-Records der 100
+Val-Dateien aus `data/window_entity_g3_val.txt`; Einheit: Zustand (ein Record); n = 151.058. Je Zustand wird die
+Vorschau ueber die Engine zweimal gerechnet (`state_json_to_exact_json`, `tiling_projection_values_from_json`): wie
+aufgezeichnet, und mit `tiled_max_row` beider Spieler auf -1. "Eigene Projektion" sind die 45 Werte der Seite am Zug.
+
+| Runde | Zustaende | Sperre steht (> -1) | Vorschau weicht ab | Anteil | eigene Projektion weicht ab |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 30.462 | 0 | 0 | 0,0 % | 0 |
+| 2 | 32.970 | 32.804 | 1.839 | 5,6 % | 878 (2,7 %) |
+| 3 | 33.256 | 33.256 | 8.244 | 24,8 % | 4.119 (12,4 %) |
+| 4 | 32.023 | 32.023 | 12.749 | 39,8 % | 7.219 (22,5 %) |
+| 5 | 22.347 | 22.347 | 8.498 | 38,0 % | 4.828 (21,6 %) |
+| gesamt | 151.058 | 120.430 | 31.330 | 20,7 % | 17.044 (11,3 %) |
+
+- `estimated_score` weicht in 30.726 Zustaenden ab (20,3 %). Das sind 34.974 Spieler-Werte (Einheit: Spieler je
+  Zustand), ALLE in dieselbe Richtung: die Vorschau ist zu niedrig, im Mittel um 4,78 Punkte, Median 4, Maximum 26;
+  47,4 % der Abweichungen betragen 5 Punkte oder mehr.
+- Projektion: je abweichendem Zustand 1 bis 11 der 90 Werte verschieden, in 17.248 der 31.330 Zustaende genau einer.
+- Kontrolle: 1.558 Zustaende ohne Sperre oder ohne Chips, 0 Abweichungen. Das gespeicherte `estimated_score` der
+  Records ist in allen 119.890 gerechneten Zustaenden gleich dem neu gerechneten: die Korpora tragen den Fehler.
+- Laufzeit 570,8 s, 1 Thread, GEBREMST (ein GPU-Training lief daneben).
+- Grenzen: nur Self-Play des Erzeugers dieses Fensters, keine Arena- und keine Serverpartien. Die Haeufigkeit haengt am
+  Chip-Besitz (in den Runden 2 bis 5 halten in 119.890 von 120.596 Zustaenden Spieler mit Sperre auch Chips). Die
+  Wirkung auf die Spielstaerke ist NICHT gemessen.
+
+**3. Wer die falsche Zahl liest (Aufrufer gegrept, Stellen gelesen).**
+
+- Netz-Eingang: `estimated_score` (`features.rs:1515` live, `features.rs:960` aus dem Record-Feld) und die
+  Tiling-Projektion (`features.rs:706-712`, aus Records neu gerechnet ueber `features.rs:731-738`). Das sind die 92
+  Loeser-Eingaben.
+- Oberflaeche und Record: `serialize.rs:268`; die Seite zeigt den Wert neben dem Punktestand jedes Spielers
+  (`static/js/app.js:1289-1299`, "Geschaetzte Punkte diese Runde").
+- Heuristik-Suche: `player_total` (`mcts.rs:80-84`).
+- Weitere Aufrufer von `solve_round_final_score` auf Drafting-Zustaenden, hier nicht einzeln auf Aktivitaet geprueft:
+  `net_mcts/round_estimates.rs:92` (K4, Knopf aus), `shaping.rs:578`, `round5.rs:448`, `self_play/moon_order.rs:56`,
+  `lib.rs:2440`.
+- NICHT betroffen: ST, S0 und H2. Sie rechnen auf Zustaenden in Phase Tiling, also nach dem Ruecksetzen
+  (`game.rs:1421`); dort gilt die Sperre zu Recht.
+
+**4. Folgen.**
+
+- Der Fehler liegt im geteilten Weltmodell: beide Seiten jeder Arena rechnen gleich falsch, keine Arena sieht ihn
+  (CLAUDE.md "Symmetrische Defekte sieht keine Arena").
+- Netze mit Loeser-Eingaben sind auf den zu niedrigen Werten trainiert (nach par.4i gehoert der amtierende Champion
+  g3-b18s2 dazu; am Modell hier nicht neu geprueft). Nach der Korrektur sehen sie in rund einem Fuenftel der
+  Drafting-Zustaende andere Eingaben als im Training; ob das ihre Spielstaerke bewegt, ist ungemessen.
+- Schritt A lernt genau diese 92 Werte als Ziel (`tools/probes/solver_value_learnability.py` Zeilen 5 und 19-24). In
+  11,3 % der Drafting-Zustaende ist die eigene Projektion des Labels falsch. Zum Vergleich: die Schwelle
+  `exact_own_projection_min` liegt bei 0,90 (Zeile 71); ob Schritt A dieselbe Grundmenge hat (welche Phasen und
+  Runden), ist UNGEPRUEFT. Der Fehler haengt an einer Vorrunden-Groesse, die nicht auf dem Brett liegt; ob das
+  Schritt-A-Modell sie als Eingabe hat, ist ebenfalls UNGEPRUEFT. Folgelauf (ii) lernt die fehlerhaften Labels.
+- Arm V-jetzt (par.4i-h-9 Punkt 4a) muesste die Sperre beim gedachten Rundenende ohnehin zuruecksetzen.
+- Anker: das eingefrorene Artefakt `hv4_anchor` spielt mit seinem eigenen Wheel und bewegt sich nicht. Der lebende
+  Heuristik-Pfad liest `player_total`; der Drift-Lauf wird nach der Korrektur voraussichtlich ROT (HERLEITUNG, nicht
+  gelaufen). Rot ist nach CLAUDE.md "Anker-Invarianz" ein Nutzer-Entscheid. Elo-Kanten von Spielern mit
+  Loeser-Vorschau vor und nach der Korrektur sind nicht mischbar (HERLEITUNG; Praezedenz R5-Fix-Grenze).
+
+**5. Korrekturwege (Vorschlag, nichts gebaut).**
+
+- **Weg A, im Loeser:** `chippable_rows` wendet die Sperre nur in Phase Tiling an. Eine Stelle. Zustand, Record-Feld
+  und die P.14-Eingabe bleiben, wie sie sind. Korrigiert werden die Live-Vorschau und zugleich die aus Alt-Records NEU
+  gerechnete Projektion. Das gespeicherte `estimated_score` der Alt-Records bleibt alt: Alt-Korpora waeren uneinheitlich
+  (Projektion neu, `estimated_score` alt), bis sie neu gelabelt sind (`state_json_to_exact_json` rechnet den Wert neu).
+- **Weg B, im Zustand:** `setup_new_round` setzt `tiled_max_row` auf -1. Das ist die Wurzel, verschiebt aber die
+  P.14-Eingabe (`features.rs:402-404`) fuer jedes Netz, das den Sicht-Block liest, auch fuer die ohne
+  Loeser-Eingaben: in den Runden 2 bis 5 steht sie heute in 120.430 von 120.596 Drafting-Zustaenden ueber -1, danach
+  immer auf -1. Welche Modelle den Block lesen, ist hier nicht geprueft. Alt-Records blieben in sich stimmig, aber
+  falsch; neue Records haetten eine andere P.14-Verteilung.
+- **Einschaetzung:** Weg A. Er setzt dort an, wo die falsche Zahl entsteht, und laesst die Eingaben der Netze ohne
+  Loeser-Eingaben unberuehrt.
+- **Bei beiden Wegen:** Tests nachziehen, die die Sperre an Zustaenden in Phase Drafting pruefen (Zahl ungeprueft);
+  Roundtrip-Helfer `diff_allowing_known_gaps` (`serialize.rs:3290-3316`) und die Kommentare aus Punkt 1 anpassen; das
+  Wheel nicht neben einem Lauf neu bauen, der es geladen hat; danach `/mosaic-anchor-invariance`. Welche
+  Paritaets-Fixtures und Golden-Dateien brechen, ist UNGEPRUEFT.
