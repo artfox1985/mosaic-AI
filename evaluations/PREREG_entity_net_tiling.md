@@ -1886,9 +1886,8 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   Margin +0,39 / +0,66. Plattenpunkte A minus B gesamt 1,36 gegen 1,44 (s1), 0,06 gegen 0,40 (s2); je Kriterium kein
   gleichgerichtetes Muster ueber beide Seeds (n 61-87 Paare je Kriterium). Laufzeit (aus den Artefakten): t102 3.868,1 s,
   9,67 s je Partie, GEBREMST (daneben liefen die Sonden-Smokes von Schritt A, GPU und 6 CPU-Threads); t103 4.992,0 s,
-  12,48 s je Partie gegen 6,45 bei t92 auf derselben Maschine. Das Doppelte widerspricht der Kostenmessung (Faktor 1,00,
-  exklusiv, Hauptmaschine); Nebenlast auf der Zweitmaschine wurde nicht gemeldet und ist UNGEKLAERT, die Zahl taugt nicht
-  als Kostenangabe.
+  12,48 s je Partie, GEBREMST (Nutzer 2026-12-18: *"ja war gebremst"*, Nebenlast auf der Zweitmaschine); gegen 6,45 bei
+  t92 taugt die Zahl nicht als Kostenangabe. Kosten gelten aus der exklusiven Messung (Faktor 1,00, Hauptmaschine).
   **Rueckbau-Entscheid (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"):** das Spec-Feld
   `tiling_leaf_round5` BLEIBT. Grund: +0,52 bei z 2,9 ohne messbare Kosten; es ist der Kandidat fuer die Erzeuger-Spec
   der g4-Schleife (par.4i-g, ST plus H2). Es liegt in `SearchConfig`/`tiling_leaf.rs`, nicht als Zweig einer
