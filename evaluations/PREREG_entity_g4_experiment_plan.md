@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Loeschung frozen_champions/v34-b01 (Nutzer-Freigabe, par.11c); c_scale-Familie nach 5c 3,72 (par.11c) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); c_scale-Familie nach 5c 3,72 (par.11c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -683,7 +683,8 @@ Nutzer 2026-12-18: *"fahre mit der promotion fort"*. Abgearbeitet nach `docs/pro
    0 = Bestand), Wheel f6b8adf7... (= live installiert), venv ohne Netz, Golden Probe 10 Sonden / 40 Partien (774 s,
    GEBREMST), Referee-Selbsttest gruen (Handshake gruen, Golden 10/10, 2 Partien;
    `referee_selftest_g3-b18s2.json`).
-7. **Zwei-Champion-Regel:** `frozen_champions/` haelt jetzt g3-b18s2 und v35-b16; **v34-b01 faellt heraus** (Loeschung
-   nur mit restic-Beleg und pfadgenauer Nutzer-Freigabe, offen).
+7. **Zwei-Champion-Regel:** `frozen_champions/` haelt jetzt g3-b18s2 und v35-b16; **v34-b01 faellt heraus**: geloescht 2026-12-18
+   (Nutzer: *"dann mach das backup und lösche v34"*), Beleg restic-Snapshot `43b59b49` (alle 7 Artefaktdateien mit
+   gleicher Groesse; das venv ist per `tools/backup_excludes.txt` ausgeschlossen und aus dem Wheel nachbaubar).
 8. **Anzeigename:** Nutzer 2026-12-18: *"neuer name is Sumsi"*. `static/js/app.js` (`AI_DISPLAY_NAME`) und die vier Texte in
    `static/index.html` tragen "Sumsi"; Tessa bleibt der Name von v35-b16.

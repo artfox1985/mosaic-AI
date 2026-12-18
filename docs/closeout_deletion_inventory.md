@@ -37,7 +37,7 @@ was gar nicht gezaehlt wurde, ist als **ungeprueft** markiert.
 | --- | --- | --- |
 | Champion live | `models/alphazero_v35-b16_brierbest.{onnx,pth}`, `.onnx.ref.txt`, `models/v35-b16_brierbest.spec.json`, `models/champion.txt` | promoviertes Paket (par.22: Netz `_brierbest` plus Spec); `champion.txt` steht bis zum `set_champion` noch auf `v34-b01_brierbest` |
 | Champion-Artefakt | `models/frozen_champions/v35-b16/` | amtierend; derzeit 6 Dateien, Golden Probe und venv kommen erst mit der Promotionskette |
-| Vorgaenger | `models/alphazero_v34-b01_brierbest.*`, `models/v34-b01_brierbest.spec.json`, `models/frozen_champions/v34-b01/` | Vorgaenger (Zwei-Champion-Regel); Generator aller v35-Korpora (`data/manifest_v34-b01-*`, Feld `model`) |
+| Vorgaenger | `models/alphazero_v34-b01_brierbest.*`, `models/v34-b01_brierbest.spec.json`, `models/frozen_champions/v34-b01/` (Artefakt GELOESCHT 2026-12-18, restic `43b59b49`) | Vorgaenger (Zwei-Champion-Regel); Generator aller v35-Korpora (`data/manifest_v34-b01-*`, Feld `model`) |
 | Elo-Anker | `models/frozen_heuristics/hv4_anchor/` | aktiver Fixpunkt Segment 2 (`ANCHOR_NAME`, `tools/elo_tracker.py`), 21 Kanten |
 | Anfaenger-Stufe | `models/frozen_heuristics/hv3_generator/`, `models/hv3.spec.json`, `models/levels/beginner.spec.json` | Stufe 1 der GUI (`PREREG_difficulty_levels.md` par.4.1/4.1a: "Anfaenger = hv3 @150") |
 | Test-Netz | `models/engine_test.onnx` (9,2 MB, getrackt) | von `engine/src/net.rs` und `engine/examples/` benutzt |
