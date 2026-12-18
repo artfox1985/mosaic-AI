@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B Zweig lernbar: Nutzer-Wort fuer Bau der Reihen-Info auf den Zell-Token im Linien-Netz, Kaltstart-Ast (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B geplant (g3-b30, Reihen-Info im Entity-Netz, Arena gegen t91/t92): Nutzer-Wort fuer den Bau (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2386,6 +2386,47 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   BCE 0,0070, R2 0,980 / 0,979; der Abstand 0,0011 in R2 der Gegnerseite ist vom Nutzer als erfuellt gewertet, die
   registrierte Schwelle selbst bleibt 0,98). Schritt B folgt dem Zweig "lernbar": Eingang bzw. Bauform des
   Linien-Netzes aendern (F2: Musterreihen auf den Zell-Token), als Kaltstart-Ast; Bau und Laeufe auf Nutzer-Wort.
+- **Schritt B, Plan (registriert 2026-12-18 VOR Bau und Lauf; Nutzer: *"Ja, Schritt B planen"*; gebaut ist nichts).**
+  Frage: holt ein Netz OHNE Loeser-Eingaben, dessen Zell-Token die Musterreihen tragen, den Rueckstand gegen das Netz
+  MIT Loeser-Eingaben auf? Bezug ist g3-b20 (Rezeptklasse b20: wie g3-b18, einziger Unterschied ohne Loeser-Eingaben,
+  `tools/chains/entity_g3_b20.ps1` Zeilen 4-13), dessen Arenen gegen g3-b18 unter ST@400 vorliegen: t91 -5,55, t92
+  -4,90 Punkte Margin je Partie (Tabelle bei H2 oben).
+  (1) **Bauform, im Netz statt im Merkmalsbau.** `MosaicEntityNet` bekommt eine feste Schicht ohne Parameter vor dem
+  Zell-Trunk: sie rechnet aus `x_flat` und `x_planes` die 16 Kanaele von `row_info_planes` (Sonde
+  `tools/probes/solver_value_learnability.py`, Stufe (c)) und haengt sie an die Planes; `conv.embed` hat dann C+16
+  Eingaenge. Geprueft am Code: die Zell-Token entstehen allein aus den Planes (`EntityCellTrunk`, `neural_net.py`
+  Zeilen 2558-2591), der Netz-Eingang bleibt also `PlanesPlusFlat`; Merkmalsbau, Cache, Cache-Schluessel,
+  `INPUT_SIZE`, `NUM_PLANES_CHANNELS`, `NUM_ACTIONS` und Vertragshash bleiben unveraendert (HERLEITUNG aus dem Bau
+  im Netz, beim Bau zu belegen). Spaltenlage der Musterreihen je Breite: voller Vektor ab 91 / 143, loeserfreier
+  Vektor ab 90 / 141 (Loeser-Spalten 89 und 141 fallen davor weg; beim Bau gegen `free_indices` pruefen). Ein
+  Marker-Puffer im state_dict macht den Checkpoint selbstbeschreibend (Muster `TOWERS_MARKER_KEY`); Knopf
+  `--entity-row-info` in train.py, Logik in einem eigenen Baustein `engine/py/entity_row_info.py` (CLAUDE.md
+  "Ausfuehrungsdateien wachsen nicht mit jedem Arm").
+  (2) **Pfade.** ONNX: die Schicht exportiert als Gather/Mul/Summe; Paritaet Torch gegen ONNX auf 1.000 Cache-Zeilen.
+  Nativ: die Arenen laufen mit `MOSAIC_ENTITY_NATIVE` 1 (`tools/chains/entity_g3_b20_arena.ps1` Zeile 84), also
+  Nachbau in `engine/src/entity_infer.rs` (Einbettung liest die Kanalzahl aus `conv.embed`, Zeile 1860), erkannt am
+  Marker; Paritaet nativ gegen Torch auf denselben Zeilen (Toleranz wie die bestehende Paritaets-Fixture). Ohne
+  Marker laeuft jeder Pfad bitgleich wie heute (Bestandsnetze: Wheel-Vergleich g3-b20s1 ST, gleiche Seeds, Zug fuer
+  Zug; Anker-Invarianz nach Wheel-Bau).
+  (3) **Warmstart.** Wie b20 aus g2-b87sN mit `slice`; die 16 neuen Spalten von `conv.embed.weight` starten mit 0, das
+  Netz ist beim Laden funktionsgleich zum Warmstart ohne Knopf (Test: gleiche Ausgaben auf 100 Zeilen). Default aus =
+  bitgleich: SHA-256 der Gewichte nach einer Epoche mit festem Seed, ohne Knopf vorher/nachher.
+  (4) **Arm g3-b30sN** (N = 1, 2; Kennung ueber den Baum gegrept, frei): Klasse b20 plus `--entity-row-info`, sonst
+  identisch (Fenster, Cache, Epochen, Epochenwahl). Kosten: wie g3-b20, 7.259 s und 11.083 s je Seed (GEBREMST,
+  `g3_b20_chain_laufzeit.json`), GPU.
+  (5) **Arena.** Je Seed g3-b30sN mit ST gegen g3-b18sN, 200 Paare, Seeds 20261433 / 20261434, sonst wie t91/t92
+  (`entity_g3_b20_arena.ps1 -ST`, neuer Praefix), Tags t104 / t105 (frei, gegrept); gepaart je Block gegen t91 / t92
+  (`tools/probes/paired_reference_arena_summary.py`), dazu die sechs Kennzahlen und Netto je Runde. Vorher ein
+  Kostentor wie bei H2 (`entity_st_cost_gate.ps1`, 20 Partien je Arm, exklusiv).
+  (6) **Lesung.** Gewinn = gepaart gepoolt (80 Bloecke) mindestens +2,0 UND z >= 2: die Reihen-Info traegt im Spiel.
+  Schliesst g3-b30 zusaetzlich den Rueckstand (Margin gegen g3-b18 gepoolt nicht unter -1,0, Schwelle Setzung, vor
+  dem Lauf festgelegt), ist der Weg zur Linie ohne Loeser offen: Nutzer-Entscheid ueber den g4-Erzeuger (par.4i-g)
+  mit Reihen-Info. Kein Gewinn: die Lernbarkeit aus Schritt A uebersetzt sich nicht in Zuege (D3-Warnung), dann
+  bleibt die Suchform (V, par.4i-h-9).
+  (7) **Vorbehalt Labels.** Die Korpora tragen den Loeser-Fehler aus par.4i-h-10 in den Loeser-EINGABEN; g3-b30 und
+  g3-b20 sehen diese nicht, g3-b18 schon (auf seine Art beide Seiten gleich). Die Policy- und Wertziele sind davon
+  nur ueber das Spiel des Erzeugers beruehrt. Kein Grund zu warten (HERLEITUNG).
+  Reihenfolge, je auf Nutzer-Wort: Bau (1)-(3) mit Paritaeten, Wheel-Bau und Anker; Training (4); Kostentor; Arena (5).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
