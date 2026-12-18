@@ -685,6 +685,9 @@ Nutzer 2026-12-18: *"fahre mit der promotion fort"*. Abgearbeitet nach `docs/pro
    `referee_selftest_g3-b18s2.json`).
 7. **Zwei-Champion-Regel:** `frozen_champions/` haelt jetzt g3-b18s2 und v35-b16; **v34-b01 faellt heraus**: geloescht 2026-12-18
    (Nutzer: *"dann mach das backup und lösche v34"*), Beleg restic-Snapshot `43b59b49` (alle 7 Artefaktdateien mit
-   gleicher Groesse; das venv ist per `tools/backup_excludes.txt` ausgeschlossen und aus dem Wheel nachbaubar).
+   gleicher Groesse; das venv ist per `tools/backup_excludes.txt` ausgeschlossen und aus dem Wheel nachbaubar). Auf Nutzer-Wort (*"v34 live datei kannst auch löschen"*)
+   ebenso die zehn Dateien `models/alphazero_v34-b01*` (onnx/pth/ref je Fassung, Loss-Grafik; alle im selben Snapshot mit
+   gleicher Groesse); `models/v34-b01_brierbest.spec.json` und das Trainings-Manifest bleiben (getrackt, Knopf-Herkunft im
+   Elo-Register).
 8. **Anzeigename:** Nutzer 2026-12-18: *"neuer name is Sumsi"*. `static/js/app.js` (`AI_DISPLAY_NAME`) und die vier Texte in
    `static/index.html` tragen "Sumsi"; Tessa bleibt der Name von v35-b16.
