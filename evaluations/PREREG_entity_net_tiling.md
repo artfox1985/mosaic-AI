@@ -1913,6 +1913,15 @@ zwar erst früh da, aber schaut derzeit nicht berauschend aus. sprich du kannst 
   `-Field`, 20 Partien je Arm), dann Arena g3-b20sN mit ST plus V gegen g3-b18sN @400 auf den Seeds von t91/t92,
   Kennungen beim Start greppen. Leseregel wie H1/H2: gepaart je Block gegen t91/t92, gepoolt 80 Bloecke, mindestens
   +2,0 und z >= 2 = traegt. Kosten sind kein Tor, werden aber berichtet (s je Partie, Netz-Zeilen je Suche).
+- Nutzer-Vorschlag 2026-12-18 (*"einen geschätzten punktewert ausrechnen lässt wenn in diesem moment/aktion getilt
+  werden würde"*), geprueft am Code: dieser Wert ist `estimated_score` = `solve_round_final_score(state, pi)` minus
+  Punktestand (`engine/src/features.rs:1515`, `tiling_solver.rs:619-621`; mitten im Drafting das Tiling der bis dahin
+  VOLLEN Musterreihen), also einer der 92 Loeser-Eingaben. Als additiver Blatt-Term ist er gemessen und SCHADET
+  (`PREREG_round_estimate_leaf_term.md` par.7c/7d, K4: -14,3 / -8,3 Punkte, rund -0,9 volle Spalten, Suche wird
+  rundenscore-gierig; ruht seit par.7e). Damals trug das Netz die Loeser-Eingaben schon; ob der Schaden ohne sie
+  umschlaegt, ist ungemessen. Darum kein Arm aus Loeser-Punkten. Moegliche Variante V-jetzt (nicht registriert, nur auf
+  Nutzer-Wort): ST auf einem gedachten Rundenende an jedem Blatt, bewertet mit dem NETZWERT statt mit Loeser-Punkten;
+  billiger als V, sieht aber den Rest der Runde nicht.
 - Bezug g4 (HERLEITUNG): traegt V, gehoert es in die Erzeuger-Spec der Schleife par.4i-g (Drafting-Ziele mit Vorschau);
   traegt es nicht, bleibt fuer g4 ST (plus H2, falls neutral) und der Generationen-Weg.
 - Reihenfolge (Vorschlag, Maschinenzeit beim Koordinator): H2-Bau kann nach r1b beginnen (Agent, Rust, kein
