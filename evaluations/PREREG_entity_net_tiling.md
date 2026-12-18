@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B gebaut (Reihen-Info im Entity-Netz, Paritaeten und Anker gruen): Nutzer-Wort fuer Training g3-b30, dann Kostentor und Arena (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Bau Weg A gegen die veraltete Reihen-Sperre in der Loeser-Vorschau, vom Nutzer entschieden (par.4i-h-10 Punkt 6: chippable_rows nur in Phase Tiling sperren, Abnahme per Sonde, danach Anker-Invarianz); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B gebaut (Reihen-Info im Entity-Netz, Paritaeten und Anker gruen): Nutzer-Wort fuer Training g3-b30, dann Kostentor und Arena (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2696,7 +2696,8 @@ abgefangen und greift in 20,7 % der Drafting-Zustaende.
 
 **Nutzer-Entscheid 2026-12-18:** *"das ist ein fehler und gehört korrigiert."* Und zur Reichweite: *"estimated score
 wird zwar hinfällig wenn net tiling life geht für das netz. aber für die server games bleibt es ja aktiv"*. Die
-Korrektur ist damit beschlossen; gebaut ist nichts, offen ist der Weg (Punkt 5).
+Korrektur ist damit beschlossen. **Weg: A, im Loeser** (Nutzer-Entscheid 2026-12-18, Punkt 5); gebaut ist nichts,
+den Bau uebernimmt eine andere Sitzung.
 
 **1. Regel und Code (gelesen).**
 
@@ -2776,7 +2777,9 @@ aufgezeichnet, und mit `tiled_max_row` beider Spieler auf -1. "Eigene Projektion
   gelaufen). Rot ist nach CLAUDE.md "Anker-Invarianz" ein Nutzer-Entscheid. Elo-Kanten von Spielern mit
   Loeser-Vorschau vor und nach der Korrektur sind nicht mischbar (HERLEITUNG; Praezedenz R5-Fix-Grenze).
 
-**5. Korrekturwege (Vorschlag, nichts gebaut).**
+**5. Korrekturwege: Weg A ist gewaehlt (Nutzer-Entscheid 2026-12-18; nichts gebaut).** *"du brauchst nichts bauen.
+schreib es in die prereg, eine andere sitzung kümmert sich um weg a"*. Weg B steht nur noch als verworfene
+Alternative hier.
 
 - **Weg A, im Loeser:** `chippable_rows` wendet die Sperre nur in Phase Tiling an. Eine Stelle. Zustand, Record-Feld
   und die P.14-Eingabe bleiben, wie sie sind. Korrigiert werden die Live-Vorschau und zugleich die aus Alt-Records NEU
@@ -2787,9 +2790,28 @@ aufgezeichnet, und mit `tiled_max_row` beider Spieler auf -1. "Eigene Projektion
   Loeser-Eingaben: in den Runden 2 bis 5 steht sie heute in 120.430 von 120.596 Drafting-Zustaenden ueber -1, danach
   immer auf -1. Welche Modelle den Block lesen, ist hier nicht geprueft. Alt-Records blieben in sich stimmig, aber
   falsch; neue Records haetten eine andere P.14-Verteilung.
-- **Einschaetzung:** Weg A. Er setzt dort an, wo die falsche Zahl entsteht, und laesst die Eingaben der Netze ohne
+- **Grund fuer A:** er setzt dort an, wo die falsche Zahl entsteht, und laesst die Eingaben der Netze ohne
   Loeser-Eingaben unberuehrt.
-- **Bei beiden Wegen:** Tests nachziehen, die die Sperre an Zustaenden in Phase Drafting pruefen (Zahl ungeprueft);
-  Roundtrip-Helfer `diff_allowing_known_gaps` (`serialize.rs:3290-3316`) und die Kommentare aus Punkt 1 anpassen; das
-  Wheel nicht neben einem Lauf neu bauen, der es geladen hat; danach `/mosaic-anchor-invariance`. Welche
+
+**6. Auftrag Weg A (fuer die bauende Sitzung; Vorschlag zur Abnahme, nichts davon gelaufen).**
+
+- **Bau:** in `chippable_rows` (`tiling_solver.rs:120-131`) gilt der Vergleich mit `tiled_max_row` nur, wenn
+  `state.phase` Tiling ist. Sonst nichts: kein Eingriff in `setup_new_round`, in das Record-Feld oder in P.14. Die
+  uebrigen Aufrufer von `chippable_rows` (`chip_policy.rs:133` und `141`, `tiling_enumeration.rs:186`) laufen auf
+  Tiling-Zustaenden und sollen sich nicht aendern; das ist beim Bau zu pruefen, hier nur aus den Namen geschlossen.
+- **Tests:** einer fuer Drafting (Sperre der Vorrunde, Chips, angefangene Reihe darueber: die Vorschau zaehlt die
+  Reihe mit) und einer fuer Tiling (dieselbe Stellung in Phase Tiling: die Sperre gilt weiter). Bestehende Tests, die
+  die Sperre an Zustaenden in Phase Drafting pruefen, nachziehen (Zahl ungeprueft). Roundtrip-Helfer
+  `diff_allowing_known_gaps` (`serialize.rs:3290-3316`) und die Kommentare aus Punkt 1 anpassen. Welche
   Paritaets-Fixtures und Golden-Dateien brechen, ist UNGEPRUEFT.
+- **Abnahme an echten Stellungen:** die Sonde aus Punkt 2 auf dem neuen Wheel noch einmal ueber dieselbe Liste. Sie
+  vergleicht die Vorschau mit aufgezeichneter und mit zurueckgesetzter Sperre; nach Weg A muessen beide gleich sein,
+  also 0 abweichende Zustaende in allen Runden (heute 31.330 von 151.058). Das Feld
+  `stored_vs_recomputed_mismatch` wird dann NICHT mehr 0 sein, sondern zaehlt die Alt-Records mit altem
+  `estimated_score`; erwartet sind rund 30.726 (HERLEITUNG aus Punkt 2).
+- **Reihenfolge:** das Wheel nicht neben einem Lauf neu bauen, der es geladen hat; nach dem Neubau
+  `/mosaic-anchor-invariance` (Erwartung und Nutzer-Entscheid bei Rot: Punkt 4).
+- **Danach offen, nicht Teil des Baus:** Alt-Korpora neu labeln oder als Alt-Stand kennzeichnen
+  (`estimated_score` alt, Projektion neu), bevor Schritt A oder ein Netz mit Loeser-Eingaben wieder darauf trainiert;
+  den Satz in `PREREG_round_transition_search_sampling.md` par.18.2 (Zeile 1818) richtigstellen; die Fix-Grenze fuer
+  Elo-Kanten registrieren (Punkt 4).
