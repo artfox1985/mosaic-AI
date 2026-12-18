@@ -8,7 +8,7 @@
 #   -Smoke   Trockenlauf mit 2 Partien (Version g3-b24sN_t1rb-chaincheck-smoke); danach den Log pruefen (siehe Anleitung
 #            tools/chains/entity_d3_chaincheck_remote.md): "[entity_infer] nativer Pfad aktiv ... flach=828".
 #   (ohne)   130 Partien je Seed (rund 1.000 Tiling-Beginne R1-R4, HERLEITUNG 8 je Partie).
-# Status: logs/d3_chaincheck_s<N>.status; Laufzeit steht im Lauf-Manifest von self_play.py (`laufzeit`).
+# Status: logs/d3_chaincheck_s<N>.status (logs/d3_chaincheck_s1.status, logs/d3_chaincheck_s2.status); Laufzeit steht im Lauf-Manifest von self_play.py (`laufzeit`).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung, exklusiv (daneben keine andere CPU-Last):
 #   pwsh -NoProfile -File tools/chains/entity_d3_chaincheck.ps1 -Seed 1 -Smoke
 param(

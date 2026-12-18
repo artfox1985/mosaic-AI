@@ -16,7 +16,8 @@
 #   Arm S0: Seed 1 -> t89 / 20261431, Seed 2 -> t90 / 20261432.
 #   Arm ST: Seed 1 -> t91 / 20261433, Seed 2 -> t92 / 20261434.
 # Leseregel: gepoolt 80 Bloecke ueber beide Seeds, B minus A (Margin); z <= -2 = g3-b20 schwaecher, z >= 2 staerker, sonst kein Nachweis.
-# Status: logs/g3_b20_arena_s<N>.status (S0) bzw. logs/g3_b20st_arena_s<N>.status (ST); Artefakte
+# Status: logs/g3_b20_arena_s<N>.status (S0) bzw. logs/g3_b20st_arena_s<N>.status (ST), logs/g3_b20st2x_arena_s<N>.status
+# (H1), logs/g3_b20str5_arena_s<N>.status (H2); Artefakte
 # evaluations/artifacts/g3_b20[st]_<tag>_p2_g3-b20sN_vs_g3-b18sN_s<arenaSeed>_fixed200.json plus _{rounds,columns,plate_points,chips}.json.
 # -DryRun: nur Vorpruefungen und Befehl. -Threads 16 ist der Standard der zweiten Maschine (Aufbau siehe entity_g3_b20_arena_remote.md).
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:

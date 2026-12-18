@@ -217,19 +217,25 @@ def load_chains(chains_dir: Path | None = None) -> list[Chain]:
 
 
 def assign_statuses(chains: list[Chain], statuses: list[StatusFile]) -> list[StatusFile]:
-    """Haengt jede Statusdatei an die Kette mit dem laengsten festen Musterteil
-    (Gleichstand: frueheste Nennung im Text). Rueckgabe: Dateien ohne Kette."""
+    """Haengt jede Statusdatei an die Kette(n) mit dem laengsten festen Musterteil. Nennen mehrere Ketten
+    die Datei gleich genau (typisch: Skript und `_remote.md`-Anweisung desselben Laufs), bekommt sie JEDE
+    davon; sonst stuende die andere als "bereit, noch keine Statusdatei" im Dashboard, obwohl der Lauf
+    fertig ist. Je Kette zaehlt ihre beste Nennung. Rueckgabe: Dateien ohne Kette."""
     orphans = []
     for st in statuses:
-        best = None
+        best_lit, winners = None, []
         for ch in chains:
-            for rx, lit, pos in ch.patterns:
-                if rx.fullmatch(st.name):
-                    cand = (-lit, pos)
-                    if best is None or cand < best[0]:
-                        best = (cand, ch)
-        if best:
-            best[1].statuses.append(st)
+            lits = [lit for rx, lit, pos in ch.patterns if rx.fullmatch(st.name)]
+            if not lits:
+                continue
+            lit = max(lits)
+            if best_lit is None or lit > best_lit:
+                best_lit, winners = lit, [ch]
+            elif lit == best_lit:
+                winners.append(ch)
+        if winners:
+            for ch in winners:
+                ch.statuses.append(st)
         else:
             orphans.append(st)
     return orphans
