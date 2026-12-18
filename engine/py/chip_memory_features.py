@@ -64,6 +64,9 @@ def expected_input_size() -> int:
         width += CHIP_MEMORY_VALUES
     if margin_booked_active():
         width += MARGIN_BOOKED_VALUES
+    from chip_stage_features import chip_stage_features_active, CHIP_STAGE_VALUES
+    if chip_stage_features_active():
+        width += CHIP_STAGE_VALUES
     return width
 
 

@@ -20,6 +20,7 @@ Seite eine Familie, faellt es hier auf.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 import unittest
@@ -168,8 +169,9 @@ class ActionIdMirror(unittest.TestCase):
         test_tiling_cell_policy.py), der Raum ist damit 451 breit."""
         self.assertEqual(neural_net.action_to_id({"type": "dome_stack_stop"}), 414)
         self.assertEqual(neural_net.TILING_CELL_ACTION_ID_BASE, 415)
-        self.assertEqual(neural_net.NUM_ACTIONS, 451,
-                         "config.NUM_ACTIONS muss zum Aktionsraum passen (415 + 36 Zell-IDs)")
+        # S3 (par.4i-h-7): 467 NUR mit MOSAIC_CHIP_POLICY=1 bei Prozessstart, sonst 451.
+        self.assertEqual(neural_net.NUM_ACTIONS, 467 if os.environ.get("MOSAIC_CHIP_POLICY") == "1" else 451,
+                         "config.NUM_ACTIONS muss zum Aktionsraum passen (415 + 36 Zell-IDs, mit Knopf + 16 Chip-IDs)")
 
     def test_return_order_cap_matches_rust(self):
         """Der Deckel der Rueckgabe-Kandidaten steht in `self_play/return_order.rs`."""

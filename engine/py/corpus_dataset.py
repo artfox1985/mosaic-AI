@@ -928,6 +928,15 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     from file_cache_key import _tiling_cell_policy_key
     if _tiling_cell_policy_key():
         cache_key_material += "+tilingcellpolicy_v1"
+    # S3 des Netz-Tilings (par.4i-h-7): Chip-/Aufhoer-Ziel, auch im BLOCK-Schluessel
+    # (`file_cache_key._chip_policy_key`). Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _chip_policy_key
+    if _chip_policy_key():
+        cache_key_material += "+chippolicy_v1"
+    # S3 Eingangsblock offene Chip-Stufe (par.4i-h-7), auch im BLOCK-Schluessel. Nur ANHAENGEN, wenn gesetzt.
+    from file_cache_key import _chip_stage_key
+    if _chip_stage_key():
+        cache_key_material += "+chipstage_v1"
     # S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f): Flachvektor ohne die
     # 92 Loeser-Werte. Steht auch im BLOCK-Schluessel (`file_cache_key._no_solver_inputs_key`).
     # Nur ANHAENGEN, wenn gesetzt.
@@ -1241,6 +1250,8 @@ class MosaicDataset(Dataset):
         mask_dice_trigger = _mask_dice_trigger_key()
         from file_cache_key import _tiling_cell_policy_key
         tiling_cell_policy = _tiling_cell_policy_key()
+        from file_cache_key import _chip_policy_key
+        chip_policy = _chip_policy_key()
         from file_cache_key import _mask_dice_phase_value_key
         value_weights_active = _mask_dice_phase_value_key()
 
@@ -1309,7 +1320,7 @@ class MosaicDataset(Dataset):
                 final_margin_active=final_margin_active, margin_dist_active=margin_dist_active,
                 root_margin_active=root_margin_active, value_weights_active=value_weights_active,
                 mask_dice_trigger=mask_dice_trigger,
-                tiling_cell_policy=tiling_cell_policy)
+                tiling_cell_policy=tiling_cell_policy, chip_policy=chip_policy)
             self.bitpacked = pack_storage_arrays(arrays, _wk.cache_nopack)
 
             print(f"Datensatz geladen: {len(arrays['states'])} Züge. "

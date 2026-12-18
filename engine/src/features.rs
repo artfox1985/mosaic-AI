@@ -2153,6 +2153,19 @@ pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
 /// ist dort keine eigene Stufe (Flag 151 und die gezogenen Platten bleiben 0),
 /// ebenso die Chip-Einzelwahl (Flag 880 und Indizes 881-901 bleiben 0).
 pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameState) -> Vec<f32> {
+    features_for_layout_with_chip_stage(layout, state, None)
+}
+
+/// Wie [`features_for_layout`], mit der offenen Chip-Stufe (S3,
+/// `chip_stage.rs`): hat die Modell-Breite den Block `chip_stage::CHIP_STAGE_VALUES`
+/// (bekannte Breite + 36), haengt er GANZ HINTEN, mit `stage` (gefuehrte Suche,
+/// pro Teilschritt) bzw. nur mit der Hand (`None`). Jede andere Breite: Bestand,
+/// Wert fuer Wert gleich, die Stufe wird nicht gelesen.
+pub(crate) fn features_for_layout_with_chip_stage(
+    layout: crate::net::InputLayout,
+    state: &GameState,
+    stage: Option<crate::chip_stage::ChipStageView<'_>>,
+) -> Vec<f32> {
     let flat_width = match layout {
         crate::net::InputLayout::Flat(n) => n,
         crate::net::InputLayout::PlanesPlusFlat { flat, .. } => flat,
@@ -2164,8 +2177,11 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
     // S4-Variante: ein Modell mit Bestandsbreite minus 92 bekommt den Vektor
     // OHNE Loeser-Werte (kein Loeseraufruf), die Block-Entscheidung laeuft an
     // der zugehoerigen Bestandsbreite. Jede andere Breite: Bestand, bitgleich.
-    let solver_free_legacy = solver_free_legacy_width(flat_width);
-    let block_width = solver_free_legacy.unwrap_or(flat_width);
+    // S3: Breite mit Chip-Stufen-Block erst abziehen (ganz hinten), Rest wie bisher.
+    let chip_stage_base = crate::chip_stage::chip_stage_base_width(flat_width);
+    let model_width = chip_stage_base.unwrap_or(flat_width);
+    let solver_free_legacy = solver_free_legacy_width(model_width);
+    let block_width = solver_free_legacy.unwrap_or(model_width);
     let mut f = match (layout, solver_free_legacy.is_some()) {
         (crate::net::InputLayout::PlanesPlusFlat { .. }, false) => state_to_features_2d_direct(state),
         (crate::net::InputLayout::PlanesPlusFlat { .. }, true) => state_to_features_2d_direct_no_solver(state),
@@ -2176,6 +2192,9 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
     // `GameState` (`EnvStage::from_state`), damit Suche und `BatchEnv` denselben
     // Eingang sehen. Bei Tor aus ist das `EnvStage::default()` (Bestand).
     append_flat_blocks(&mut f, block_width, state, crate::pending_stage::EnvStage::from_state(state));
+    if chip_stage_base.is_some() {
+        f.extend_from_slice(&crate::chip_stage::chip_stage_values(state, stage));
+    }
     f
 }
 
@@ -2306,6 +2325,31 @@ pub fn tiling_cell_action_id(slot_row: usize, slot_col: usize, space_index: usiz
     let row6 = (slot_row * 2 + space_index / 2).min(5);
     let col6 = (slot_col * 2 + space_index % 2).min(5);
     TILING_CELL_ACTION_ID_BASE + row6 * 6 + col6
+}
+
+/// Erste Chip-Arten-ID des Tilings (S3, `PREREG_entity_net_tiling.md` par.4i-h-7):
+/// 15 IDs, eine je Chip-Art ([`bonus_chip_kind_from_sig`]), HINTER den 36
+/// Zell-IDs ANGEHAENGT (additive Regel), `NUM_ACTIONS` 451 -> 467.
+pub const CHIP_KIND_ACTION_ID_BASE: usize = 451;
+/// Zahl der Chip-Arten-IDs ([`BONUS_CHIP_KINDS`]).
+pub const CHIP_KIND_ACTION_COUNT: usize = BONUS_CHIP_KINDS;
+/// "Abschluss" der Chip-Auswahl (S3): die gewaehlte Chip-Menge der offenen
+/// Reihe wird eingesetzt. Noetig, weil eine gueltige Auswahl Praefix einer
+/// groesseren gueltigen sein kann (`round_end::chips_complete`: bei 2 fehlenden
+/// Feldern sind 4, 5 und 6 Chips je nach Farben gueltig).
+pub const CHIP_CONFIRM_ACTION_ID: usize = CHIP_KIND_ACTION_ID_BASE + CHIP_KIND_ACTION_COUNT;
+
+/// Aktions-ID der Chip-Art `kind` (0..15). `None` ausserhalb des Raums.
+pub fn chip_kind_action_id(kind: usize) -> Option<usize> {
+    (kind < CHIP_KIND_ACTION_COUNT).then_some(CHIP_KIND_ACTION_ID_BASE + kind)
+}
+
+/// Umkehrung von [`chip_kind_action_id`]: Chip-Art einer ID, sonst `None`
+/// (auch fuer [`CHIP_CONFIRM_ACTION_ID`]).
+pub fn chip_kind_of_action_id(id: usize) -> Option<usize> {
+    (CHIP_KIND_ACTION_ID_BASE..CHIP_KIND_ACTION_ID_BASE + CHIP_KIND_ACTION_COUNT)
+        .contains(&id)
+        .then(|| id - CHIP_KIND_ACTION_ID_BASE)
 }
 
 /// Waechter gegen stille Aktions-ID-Kollisionen: ein Aktionstyp ohne Zweig in
@@ -3473,6 +3517,14 @@ mod tests {
         }
         record("tiling_cell", tiling_cell_ids);
 
+        // S3 (2026-12-17, `PREREG_entity_net_tiling.md` par.4i-h-7): 15 Chip-Arten-IDs
+        // und die Abschluss-ID, hinter den Zell-IDs angehaengt.
+        let mut chip_ids: Vec<usize> = (0..CHIP_KIND_ACTION_COUNT)
+            .map(|k| chip_kind_action_id(k).expect("Chip-Art im Raum"))
+            .collect();
+        chip_ids.push(CHIP_CONFIRM_ACTION_ID);
+        record("chip_policy", chip_ids);
+
         for i in 0..ranges.len() {
             for j in (i + 1)..ranges.len() {
                 let (name_a, lo_a, hi_a) = ranges[i];
@@ -3518,10 +3570,10 @@ mod tests {
             }
         }
         assert_eq!(seen.len(), TILING_CELL_ACTION_COUNT);
-        assert_eq!(
-            TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT,
-            crate::net_mcts::NUM_ACTIONS
-        );
+        // Hinter den Zell-IDs folgen seit S3 (par.4i-h-7) die Chip-IDs 451..466; der Raum endet
+        // mit der Abschluss-ID.
+        assert_eq!(TILING_CELL_ACTION_ID_BASE + TILING_CELL_ACTION_COUNT, CHIP_KIND_ACTION_ID_BASE);
+        assert_eq!(CHIP_CONFIRM_ACTION_ID + 1, crate::net_mcts::NUM_ACTIONS);
         // Die alte Tiling-ID bleibt unveraendert (Masken der Bestandskorpora).
         let old = action_to_id(&serde_json::json!({
             "type": "tiling", "pattern_row": 3, "slot_row": 1, "slot_col": 2, "space_index": 3

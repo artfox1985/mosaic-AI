@@ -17,6 +17,8 @@ use serde_json::json;
 /// Gebuendelte Umgebung fuer PPO (PREREG_ppo_entity_training.md par.3 Punkt 1).
 pub mod board;
 pub mod chip_memory;
+pub mod chip_policy;
+pub mod chip_stage;
 pub mod dome;
 pub mod entity_infer;
 pub mod envelope;
@@ -3678,11 +3680,18 @@ mod contract_stamp_tests {
     /// `0977bda618894b9d`). 415er-Netze bleiben spielbar: die Suche fragt die
     /// Zell-IDs nie ab, und die S1-Zellwahl haengt an
     /// `net_mcts::TILING_POLICY_MIN_POLICY_WIDTH` (451).
+    ///
+    /// **Neu gesetzt 2026-12-17** (vorher `38924f14344daf15`), Anlass: S3 des
+    /// Netz-Tilings (`PREREG_entity_net_tiling.md` par.4i-h-7), `NUM_ACTIONS`
+    /// 451 -> 467 (15 Chip-Arten-IDs und die Abschluss-ID hinten angehaengt),
+    /// sonst nichts (Gegenprobe mit 451 reproduziert `38924f14344daf15`).
+    /// 451er-Netze bleiben spielbar: der Chip-Prior haengt am Tor
+    /// `net_mcts::CHIP_POLICY_MIN_POLICY_WIDTH` (467).
     #[test]
     fn contract_hash_matches_pinned_literal() {
         assert_eq!(
             contract_hash(),
-            "38924f14344daf15",
+            "a1741081e1b02a96",
             "A2-Vertragshash hat sich veraendert -- Bestandschampions bekommen \
              andere Eingaben (siehe Testdoku)"
         );

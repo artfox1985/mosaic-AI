@@ -1904,7 +1904,7 @@ mod tests {
         let stop = crate::self_play::action_to_id_direct(&game.state, &Action::StopDrawStack);
         assert_eq!(stop, 414);
         assert_eq!(crate::features::TILING_CELL_ACTION_ID_BASE, 415);
-        assert_eq!(crate::net_mcts::NUM_ACTIONS, 451);
+        assert_eq!(crate::net_mcts::NUM_ACTIONS, 467);
     }
 
     #[test]

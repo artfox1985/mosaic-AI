@@ -1615,7 +1615,10 @@ fn margin_now_from_flat(flat: &[f32], flat_in: usize) -> f32 {
     let mut ego = round_half_even(flat[MARGIN_FLAT_EGO_SCORE_INDEX] * MARGIN_FLAT_SCORE_SCALE);
     // S4-Variante ohne Loeser-Werte: `estimated_score` des Ego-Blocks fehlt, der
     // Gegner-Block beginnt einen Wert frueher (`features::solver_free_legacy_width`).
-    let opp_index = if crate::features::solver_free_legacy_width(flat_in).is_some() {
+    // S3: der Chip-Stufen-Block steht ganz hinten, die Indizes davor bleiben; die Variante
+    // wird an der Breite OHNE ihn erkannt (`chip_stage::chip_stage_base_width`).
+    let base_in = crate::chip_stage::chip_stage_base_width(flat_in).unwrap_or(flat_in);
+    let opp_index = if crate::features::solver_free_legacy_width(base_in).is_some() {
         MARGIN_FLAT_OPP_SCORE_INDEX - 1
     } else {
         MARGIN_FLAT_OPP_SCORE_INDEX

@@ -49,6 +49,9 @@ from corpus_dataset import (
     restrict_mask_to_dice_place_ids,
     tiling_cell_policy_distribution,
 )
+from chip_policy_target import chip_policy_apply
+from chip_stage_target import (chip_stage_target_enabled, chip_conditional_target,
+                               chip_stage_apply_root, chip_stage_append_rows)
 from corpus_io import load_records_fh as _load_records_fh
 from neural_net import (
     LEGACY_STRETCHED_PREFIXES,
@@ -77,7 +80,7 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                         policy_carrier_set, carrier_prefixes, block_mode, td_lambda,
                         final_margin_active, margin_dist_active, root_margin_active,
                         value_weights_active, mask_dice_trigger,
-                        tiling_cell_policy):
+                        tiling_cell_policy, chip_policy=False):
     """Liest `files` und baut die Zielarrays; Rueckgabe `(arrays, traj_counts)`.
 
     `arrays`: dict Feldname -> numpy-Array (Schluessel = Dataset-Name im Cache,
@@ -604,6 +607,13 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                     policies_l[-1] = t_policy
                     mask = np.zeros(NUM_ACTIONS, dtype=np.float32)
                     mask[_cell_legal] = 1.0
+                # S3 (par.4i-h-7, Knopf MOSAIC_CHIP_POLICY): Chip-/Aufhoer-Ziel in place.
+                # Mit zusaetzlich MOSAIC_CHIP_STAGE_FEATURES: bedingtes Ziel (Wurzel = Reihe) plus
+                # Teilschritt-Zeilen am Iterationsende (`chip_stage_target.py`), sonst der Beutel.
+                _chip_tgt = chip_conditional_target(step) if chip_policy and chip_stage_target_enabled() else None
+                if _chip_tgt is not None:
+                    chip_stage_apply_root(_chip_tgt, policies_l[-1], mask)
+                _chip_hit = _chip_tgt is not None or (chip_policy and chip_policy_apply(step, policies_l[-1], mask))
                 masks_l.append(mask)
 
                 moon_target = np.full(5, -1.0, dtype=np.float32)
@@ -659,7 +669,7 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 # S2-Record) traegt jetzt ein Zell-Ziel (oben, `_cell_target`),
                 # also Policy-Gewicht 1. Die
                 # Nullsetzungen darunter (Traeger-Manifest, PCR, ...) gelten weiter.
-                if _cell_target is not None:
+                if _cell_target is not None or _chip_hit:
                     pol_w = 1.0
                 # Schema 17 / v20-Zwei-Klassen-Fenster: liegt ein
                 # Policy-Traeger-Manifest vor, tragen ALT-Dateien nur
@@ -772,6 +782,17 @@ def build_record_arrays(files, *, encoder, value_target_variant, moon_target_sou
                 ranking_q_l.append(_rk_q)
                 ranking_mask_l.append(np.float32(_rk_avail if pol_w > 0.0 else 0.0))
                 rounds_l.append(np.int8(step["state"].get("round", 0)))
+                if _chip_tgt is not None:  # S3: Teilschritt-Zeilen, kopieren die Wurzel-Zeile (par.4i-h-7)
+                    chip_stage_append_rows(_chip_tgt, dict(
+                        states=states_l, policies=policies_l, masks=masks_l, polw=polw_l, moon=moon_l,
+                        values=values_l, points=points_l, rounds=rounds_l, planes=planes_l,
+                        opp_points=opp_points_l, opp_points_mask=opp_points_mask_l,
+                        root_q=root_q_l, root_q_mask=root_q_mask_l, value_wdl=value_wdl_l,
+                        wdl_outcome=wdl_outcome_l, ranking_ids=ranking_ids_l, ranking_q=ranking_q_l,
+                        ranking_mask=ranking_mask_l, final_margin=final_margin_l,
+                        margin_eff_final=margin_eff_final_l, margin_now=margin_now_l,
+                        root_margin_mean=root_margin_mean_l, root_margin_sq_mean=root_margin_sq_mean_l,
+                        value_weights=value_weights_l), step["state"])
 
     # par.12a: Zusammenfassung der Bootstrap-Quellen je Bauaufruf (ueber
     # alle Dateien dieses Baus). Im Block-Modus (eine Datei je Bau)

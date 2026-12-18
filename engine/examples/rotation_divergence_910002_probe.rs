@@ -161,6 +161,7 @@ fn main() {
         tiling_value_select: false,
         // Netz-Tiling S1 (PREREG_entity_net_tiling.md par.4i-b): Bestand = aus.
         tiling_policy: false,
+        chip_policy_prior: false,
         // Netz-Tiling S2 (PREREG_entity_net_tiling.md par.4i): Bestand = aus.
         tiling_search_sims: 0,
         round5_tiling_enumeration: false,

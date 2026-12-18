@@ -1394,6 +1394,7 @@ fn search_config_off() -> SearchConfig {
         pcr_cheap_node_kinds: false,
         tiling_value_select: false,
         tiling_policy: false,
+        chip_policy_prior: false,
         tiling_search_sims: 0,
         round5_tiling_enumeration: false,
         tiling_leaf_enumeration: false,
@@ -1952,6 +1953,39 @@ fn search_config_spec_tiling_policy_is_optional_and_validated() {
         let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
         std::fs::remove_file(&p_bad).ok();
         assert!(msg.contains("tiling_policy"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+    }
+}
+
+/// par.4i-h-7 S3: `chip_policy_prior` ist optional, fehlt es, gilt der Bestand;
+/// `1` kommt an, `2`, `0.5` und `"x"` sind harte Fehler; sonst nichts anders.
+#[test]
+fn search_config_spec_chip_policy_prior_is_optional_and_validated() {
+    assert!(!SearchConfig::from_env().chip_policy_prior, "kein Env-Knopf, Bestand aus");
+    let dir = std::env::temp_dir();
+    let write = |tag: &str, extra: &str| {
+        let path = dir.join(format!("mosaic_test_spec_cpp_{tag}_{}.json", std::process::id()));
+        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+        path
+    };
+    let p_missing = write("missing", "");
+    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
+    std::fs::remove_file(&p_missing).ok();
+    assert!(!cfg.chip_policy_prior, "ohne Feld Bestand");
+    let p_on = write("on", r#", "chip_policy_prior": 1"#);
+    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
+    std::fs::remove_file(&p_on).ok();
+    assert!(cfg_on.chip_policy_prior);
+    assert!(!cfg_on.tiling_policy, "S3-Feld setzt S1 nicht mit");
+    assert_eq!(SearchConfig { chip_policy_prior: false, ..cfg_on }, cfg, "sonst unveraendert");
+    for (tag, extra) in [
+        ("zwei", r#", "chip_policy_prior": 2"#),
+        ("halb", r#", "chip_policy_prior": 0.5"#),
+        ("text", r#", "chip_policy_prior": "x""#),
+    ] {
+        let p_bad = write(tag, extra);
+        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
+        std::fs::remove_file(&p_bad).ok();
+        assert!(msg.contains("chip_policy_prior"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
     }
 }
 

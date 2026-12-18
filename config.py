@@ -74,6 +74,12 @@ _CHIP_MEMORY_EXTRA = 30 if os.environ.get("MOSAIC_CHIP_MEMORY_FEATURES") == "1" 
 # margin_booked_features.margin_booked_active (exakt "1"); Gleichlauf-Pruefung
 # margin_booked_features.margin_booked_key. Auch dieser Knopf muss VOR dem Prozessstart stehen.
 _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" else 0
+# S3 des Netz-Tilings, Eingangsblock "offene Chip-Stufe" (PREREG_entity_net_tiling.md par.4i-h-7, engine/src/chip_stage.rs,
+# engine/py/chip_stage_features.py): mit MOSAIC_CHIP_STAGE_FEATURES=1 haengt der Python-Encoder 36 Werte GANZ HINTEN an
+# (888 -> 924, mit E4 972, mit Chip-Gedaechtnis 954, beides 1002). Nicht kombinierbar mit MOSAIC_MARGIN_NOW_BOOKED
+# (chip_stage_features.chip_stage_config_error). Die Engine erkennt das Modell an der Flach-Breite
+# (chip_stage.rs chip_stage_base_width). Auch dieser Knopf muss VOR dem Prozessstart stehen.
+_CHIP_STAGE_EXTRA = 36 if os.environ.get("MOSAIC_CHIP_STAGE_FEATURES") == "1" else 0
 # S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f, Inventur docs/solver_inputs_inventory.md):
 # mit MOSAIC_NO_SOLVER_INPUTS=1 LASSEN die Encoder die 92 Werte weg, die aus dem Tiling-Loeser
 # stammen (`estimated_score` je Spieler, Indizes 89 und 141 des Bestandsvektors, plus die 90
@@ -85,7 +91,7 @@ _MARGIN_BOOKED_EXTRA = 2 if os.environ.get("MOSAIC_MARGIN_NOW_BOOKED") == "1" el
 NO_SOLVER_INPUTS = os.environ.get("MOSAIC_NO_SOLVER_INPUTS") == "1"
 SOLVER_INPUT_VALUES = 92
 _SOLVER_INPUT_DELTA = -SOLVER_INPUT_VALUES if NO_SOLVER_INPUTS else 0
-INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
+INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EXTRA + _CHIP_STAGE_EXTRA + _SOLVER_INPUT_DELTA  # state_to_tensor (564 Basis +74 Endwertungs-/Geometrie + 46 Linien-Features; 60 je Spieler; +5 Beutel/Turm-Farbanteil; +18 Kuppelstapel-Maske; +1 wild_remaining_frac; +6 col_f_max des ziehenden Spielers; +8 Plattentyp-Sicht, +10 Strafleisten-Farben, +12 Phantom-Anteile -- PREREG_stack_top_feature.md par.10, 2026-09-05; +39 Sicht-Anbau Abschnitt 16 -- P.3/P.7/P.9/P.11-P.15, PREREG_stack_top_feature.md par.15/par.16, 2026-09-13; +90 Tiling-Projektion Abschnitt 17, Variante C Arm v29-b07, PREREG_round_transition_search_sampling.md par.18, 2026-09-17; +4 geordnete eigene Designs Abschnitt 18, P.16/R2, PREREG_dome_return_order.md par.12.6/12.8, 2026-09-18)
                         # +11 Kuppelstapel-Wissen aus `dome_pool_view` (Praefixlaenge; eigene Bloecke Laenge/Spezial/Wild;
                         #  Typenfolge der obersten 4 Positionen des obersten eigenen Blocks; fremde Bloecke Laenge/Spezial/Wild)
                         #  -- Variante B, PREREG_dome_stack_information_sets.md par.7/par.15f, PREREG_v28_window.md par.6, 2026-09-11: 744 -> 755
@@ -96,7 +102,14 @@ INPUT_SIZE = 888 + _SUPPLY_DEMAND_EXTRA + _CHIP_MEMORY_EXTRA + _MARGIN_BOOKED_EX
 # Breite DESSELBEN Layouts mit den Loeser-Werten (= INPUT_SIZE ohne den Knopf). Die Block-Schaltstellen
 # des Encoders (E4, Chip-Gedaechtnis, Rundenabrechnung, Abschnitte 16-18) entscheiden an dieser Breite.
 LEGACY_INPUT_SIZE = INPUT_SIZE - _SOLVER_INPUT_DELTA
-NUM_ACTIONS = 451       # action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
+# S3 des Netz-Tilings (PREREG_entity_net_tiling.md par.4i-h-7): 451 -> 467 (451..465 Chip-Arten, 466 Abschluss der
+# Chip-Auswahl, engine/py/chip_policy_target.py), NUR mit dem Knopf MOSAIC_CHIP_POLICY=1 in der Umgebung bei Prozessstart.
+# Ohne Knopf bleibt der Raum 451 breit (Gewichte, Cache-Schluessel und Caches unveraendert). Rust-Seite:
+# net_mcts.rs NUM_ACTIONS = 467 (Tor CHIP_POLICY_MIN_POLICY_WIDTH), also NUM_ACTIONS_CHIP hier.
+NUM_ACTIONS_BASE = 451
+NUM_ACTIONS_CHIP = 467
+NUM_ACTIONS = NUM_ACTIONS_CHIP if os.environ.get("MOSAIC_CHIP_POLICY") == "1" else NUM_ACTIONS_BASE
+# NUM_ACTIONS (Bestandsbreite 451): action_to_id Ausgabebereich (405 = dome_stack_peek: Aktion A Schritt 1, parameterlos)
                         #  (415..450 Zell-IDs des Tilings, 415 + row6*6 + col6, S1 des Netz-Tilings,
                         #   PREREG_entity_net_tiling.md par.4i-b, 2026-12-03/07; 415 -> 451, additiv: eine ZWEITE
                         #   Abbildung der Tiling-Platzierung neben 274..327, neural_net.tiling_cell_action_id;

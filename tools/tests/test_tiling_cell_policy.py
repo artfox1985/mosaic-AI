@@ -91,8 +91,10 @@ class CellIdMirror(unittest.TestCase):
     def test_constants_match_rust(self):
         self.assertEqual(neural_net.TILING_CELL_ACTION_ID_BASE, rust_const(FEATURES_RS, "TILING_CELL_ACTION_ID_BASE"))
         self.assertEqual(neural_net.TILING_CELL_ACTION_COUNT, rust_const(FEATURES_RS, "TILING_CELL_ACTION_COUNT"))
-        self.assertEqual(config.NUM_ACTIONS, rust_const(NET_MCTS_RS, "NUM_ACTIONS"))
-        self.assertEqual(config.NUM_ACTIONS,
+        # S3 (par.4i-h-7): Rust-NUM_ACTIONS ist der VOLLE Raum (467); die Python-Breite ist ohne Knopf
+        # MOSAIC_CHIP_POLICY der S1-Raum (451, Zell-IDs sind die letzten).
+        self.assertEqual(config.NUM_ACTIONS_CHIP, rust_const(NET_MCTS_RS, "NUM_ACTIONS"))
+        self.assertEqual(config.NUM_ACTIONS_BASE,
                          neural_net.TILING_CELL_ACTION_ID_BASE + neural_net.TILING_CELL_ACTION_COUNT)
         self.assertEqual(neural_net.NUM_ACTIONS, config.NUM_ACTIONS)
 

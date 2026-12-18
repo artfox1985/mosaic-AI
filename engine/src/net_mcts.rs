@@ -115,7 +115,12 @@ pub use world_check::*;
 /// 415er-Netz hat fuer 415..450 keinen Eintrag und bekommt die Zellwahl nicht
 /// ([`net_supports_tiling_policy`]); die Suche fragt diese IDs nie ab (Tiling
 /// ist kein Suchknoten), also aendert sich fuer 415er-Netze nichts.
-pub(crate) const NUM_ACTIONS: usize = 451;
+///
+/// + 15 Chip-Arten-IDs und 1 Abschluss-ID des Tilings (S3, par.4i-h-7,
+/// `features::chip_kind_action_id`, `CHIP_CONFIRM_ACTION_ID`) = **467**
+/// (2026-12-17). Ein 451er-Netz hat fuer 451..466 keinen Eintrag und bekommt
+/// den Chip-Prior nicht ([`net_supports_chip_policy`]).
+pub(crate) const NUM_ACTIONS: usize = 467;
 
 /// Mindest-Policy-Breite fuer die Zusatzknoten Weg A / R3 (IDs 406..413).
 /// Seit K2 (2026-11-30) eine EIGENE Konstante: vorher hing das Tor an
@@ -165,6 +170,23 @@ const _: () = assert!(TILING_POLICY_MIN_POLICY_WIDTH == 451);
 /// hat fuer 415..450 keine Logits und spielt den Bestand bitgleich weiter.
 pub(crate) fn net_supports_tiling_policy(net: &Net) -> bool {
     net.policy_width().is_some_and(|w| w >= TILING_POLICY_MIN_POLICY_WIDTH)
+}
+
+/// Mindest-Policy-Breite fuer die Chip-Entscheide im Tiling (S3,
+/// `PREREG_entity_net_tiling.md` par.4i-h-7): die 15 Chip-Arten-IDs und die
+/// Abschluss-ID 451..466 ([`crate::features::CHIP_CONFIRM_ACTION_ID`]). Eigene
+/// Konstante nach dem Muster von [`TILING_POLICY_MIN_POLICY_WIDTH`].
+pub(crate) const CHIP_POLICY_MIN_POLICY_WIDTH: usize = crate::features::CHIP_CONFIRM_ACTION_ID + 1;
+const _: () = assert!(CHIP_POLICY_MIN_POLICY_WIDTH == NUM_ACTIONS);
+const _: () = assert!(CHIP_POLICY_MIN_POLICY_WIDTH == 467);
+
+/// Tor des Chip-Priors an EINER Stelle: `true` genau dann, wenn das Netz einen
+/// Policy-Kopf mit mindestens [`CHIP_POLICY_MIN_POLICY_WIDTH`] Ausgaengen hat.
+/// Ein 451er-Netz (S1), 415er-Netz, Tessa (414) oder ein Netz mit unlesbarer
+/// Ausgangsform bekommt den Chip-Prior nicht, auch wenn die Spec
+/// `chip_policy_prior` setzt: es hat fuer 451..466 keine Logits.
+pub(crate) fn net_supports_chip_policy(net: &Net) -> bool {
+    net.policy_width().is_some_and(|w| w >= CHIP_POLICY_MIN_POLICY_WIDTH)
 }
 
 /// Logit einer Aktions-ID fuer die Prior-Bildung, mit dem K2-Rueckfall fuer

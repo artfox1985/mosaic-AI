@@ -1211,6 +1211,14 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _tiling_err = tiling_config_error(tiling_module_stage, tiling_module_spec, load_version, model_encoder, NO_SOLVER_INPUTS)
     if _tiling_err is not None:
         sys.exit(f"❌ {_tiling_err}")
+    from chip_policy_target import chip_policy_config_error  # S3 (par.4i-h-7), Knopf MOSAIC_CHIP_POLICY
+    _chip_err = chip_policy_config_error(NUM_ACTIONS)
+    if _chip_err is not None:
+        sys.exit(f"❌ {_chip_err}")
+    from chip_stage_features import chip_stage_config_error  # S3 Eingangsblock (par.4i-h-7)
+    _stage_err = chip_stage_config_error()
+    if _stage_err is not None:
+        sys.exit(f"❌ {_stage_err}")
     # g3 Faktor C: Form-Ziel aus der Suche (Glocke), Pruefung VOR dem Datenaufbau.
     from file_cache_key import _root_margin_moments_key
     _search_err = margin_form_search_error(

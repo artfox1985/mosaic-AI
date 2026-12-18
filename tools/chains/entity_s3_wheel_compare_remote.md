@@ -1,4 +1,7 @@
-# Arbeitsanweisung (ENTWURF, NICHT FREIGEGEBEN): S3-Vergleichspartien (b) vor und nach dem S3-Wheel
+# Arbeitsanweisung (NICHT STARTEN, ERLEDIGT): S3-Vergleichspartien (b) vor und nach dem S3-Wheel
+
+**Erledigt 2026-12-18 auf der HAUPTMASCHINE** (A und B auf derselben Maschine): REPRODUZIERT fuer g3-b18s1 und Tessa,
+Befund in `evaluations/PREREG_entity_net_tiling.md` par.4i-h-7. Diese Anweisung bleibt nur als Beleg der Bauform.
 
 **Nicht starten.** Vorbereitet auf Wunsch des Nutzers (2026-12-17, ueber den Koordinator: *"ja, lass die anleitungen
 vorbereiten"*); freigegeben wird erst, wenn der Commit feststeht, auf dem S3 aufsetzt (siehe Abschnitt 2). Quelle:

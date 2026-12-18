@@ -30,6 +30,8 @@ from supply_demand_features import append_supply_demand
 from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 # Offene Rundenabrechnung (par.6c): 2 Werte GANZ HINTEN, hinter dem Chip-Gedaechtnis.
 # Regel in engine/src/margin_booked.rs.
+# S3 (par.4i-h-7): Eingangsblock offene Chip-Stufe, 36 Werte GANZ HINTEN. Regel in engine/src/chip_stage.rs.
+from chip_stage_features import append_chip_stage, width_without_chip_stage, CHIP_STAGE_PY_WIDTHS
 from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTHS,
                                     MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
@@ -192,13 +194,15 @@ def state_to_tensor_rust(data):
     # Angebots-Bedarfs-Blocks anhaengen -- derselbe Export, den der Zwilling ruft,
     # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
     # (features.rs::features_for_layout). Bei 888 ein No-Op ohne Wheel-Aufruf.
-    _v = append_supply_demand(_v, data, _legacy_size())
+    _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
+    _v = append_supply_demand(_v, data, _w0)
     # Ast C (par.4m): bei INPUT_SIZE 918/966 (MOSAIC_CHIP_MEMORY_FEATURES=1) die 30
     # Werte des Chip-Gedaechtnisses dahinter, wie features.rs fuer 918/966er-Modelle.
-    _v = append_chip_memory(_v, data, _legacy_size())
+    _v = append_chip_memory(_v, data, _w0)
     # par.6c: bei INPUT_SIZE 890/938/920/968 (MOSAIC_MARGIN_NOW_BOOKED=1) die 2 Werte
     # der offenen Rundenabrechnung ganz hinten, wie features.rs fuer diese Breiten.
-    _v = append_margin_booked(_v, data, _legacy_size())
+    _v = append_margin_booked(_v, data, _w0)
+    _v = append_chip_stage(_v, data, _legacy_size())  # S3: ganz hinten (nicht mit Buchung kombinierbar)
     # SCHARFSCHALTUNG, dieselbe Schaltstelle wie im Python-Zwilling: liefert
     # das Wheel mehr Werte als `config.INPUT_SIZE` deklariert, wird auf die
     # deklarierte Breite GEKUERZT -- nie aufgefuellt. Das ist genau, was
@@ -772,13 +776,15 @@ def _state_to_tensor_python_full(data):
     # wie Abschnitt 17 KEIN Python-Nachbau -- die Zugfolge (Steinzahl, Reihe,
     # Ueberlauf) ist eine Spielregel und kommt aus dem Wheel
     # (`supply_demand_values_from_json`). Bei INPUT_SIZE 888 ein No-Op.
-    features = append_supply_demand(features, data, _legacy_size())
+    _w0 = width_without_chip_stage(_legacy_size())  # S3: davorliegende Bloecke entscheiden an der Restbreite
+    features = append_supply_demand(features, data, _w0)
     # Ast C (par.4m): Chip-Gedaechtnis aus dem Wheel (`chip_memory_values_from_json`),
     # 30 Werte hinter Basis und E4. Ausserhalb von 918/966 ein No-Op.
-    features = append_chip_memory(features, data, _legacy_size())
+    features = append_chip_memory(features, data, _w0)
     # par.6c: offene Rundenabrechnung aus dem Wheel (`margin_booked_values_from_json`),
     # 2 Werte ganz hinten. Ausserhalb von 890/938/920/968 ein No-Op.
-    features = append_margin_booked(features, data, _legacy_size())
+    features = append_margin_booked(features, data, _w0)
+    features = append_chip_stage(features, data, _legacy_size())  # S3: ganz hinten
 
     return torch.tensor(features, dtype=torch.float32)
 
@@ -2837,6 +2843,10 @@ for _w_booked in MARGIN_BOOKED_PY_WIDTHS:
     _FLAT_BLOCK_BOUNDARIES[_w_booked] = (
         _FLAT_BLOCK_BOUNDARIES[_w_booked - MARGIN_BOOKED_VALUES] + (_w_booked,))
 del _w_booked
+# S3 (par.4i-h-7): Breiten mit Chip-Stufen-Block; die Grenzen der Breite ohne Block bleiben gueltige Schnitte.
+for _w_stage in CHIP_STAGE_PY_WIDTHS:
+    _FLAT_BLOCK_BOUNDARIES[_w_stage] = _FLAT_BLOCK_BOUNDARIES[width_without_chip_stage(_w_stage)] + (_w_stage,)
+del _w_stage
 
 
 # S4-Variante: dieselben Blockgrenzen, jeweils um die Loeser-Werte kuerzer. Eine Breite OHNE

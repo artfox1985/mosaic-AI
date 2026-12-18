@@ -217,6 +217,31 @@ def _tiling_cell_policy_key() -> bool:
     return os.environ.get("MOSAIC_TILING_CELL_POLICY") == "1"
 
 
+def _chip_stage_key() -> bool:
+    """Liest `MOSAIC_CHIP_STAGE_FEATURES` fuer BEIDE Cache-Schluessel (S3, Eingangsblock
+    "offene Chip-Stufe", `PREREG_entity_net_tiling.md` par.4i-h-7), mit Gleichlauf-Pruefung
+    gegen `config.INPUT_SIZE` (`chip_stage_features.chip_stage_key`). Muster `_chip_memory_key`.
+    Zusammen mit `MOSAIC_CHIP_POLICY` zerlegt der Cache-Bau Chips-Records in Teilschritt-Zeilen
+    (`chip_policy_target.chip_substep_rows`); beide Marker stehen dann im Schluessel."""
+    from chip_stage_features import chip_stage_key
+    return chip_stage_key()
+
+
+def _chip_policy_key() -> bool:
+    """Liest `MOSAIC_CHIP_POLICY` fuer BEIDE Cache-Schluessel (S3 des Netz-Tilings).
+
+    `PREREG_entity_net_tiling.md` par.4i-h-7: Tiling-Records mit `chooser == "s0"` und
+    Chip- oder Aufhoer-Schritt bekommen ein Policy-Ziel ueber die IDs 451..466 sowie
+    die Reihen-IDs und `1` (`chip_policy_target.chip_policy_distribution`, `pol_w = 1`).
+    Aendert `policies`, `masks` und `policy_weights` im Block, also beide Schluessel; der
+    Knopf setzt ausserdem `config.NUM_ACTIONS` 451 -> 467 (steht ohnehin im Schluessel).
+    Exakt "1", nichts sonst; aus der Umgebung gelesen, kein Parameter (Holschuld,
+    `test_cache_key_knobs_are_env_coupled.py`).
+    """
+    import os
+    return os.environ.get("MOSAIC_CHIP_POLICY") == "1"
+
+
 def _no_solver_inputs_key() -> bool:
     """Liest `MOSAIC_NO_SOLVER_INPUTS` fuer BEIDE Cache-Schluessel (S4-Eingangsvariante).
 
@@ -712,6 +737,13 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # ANGEHAENGT, wenn gesetzt.
     if _tiling_cell_policy_key():
         material += "|tilingcellpolicy_v1"
+    # S3 des Netz-Tilings (par.4i-h-7): Chip-/Aufhoer-Ziel (policies, masks, policy_weights).
+    if _chip_policy_key():
+        material += "|chippolicy_v1"
+    # S3 Eingangsblock offene Chip-Stufe (par.4i-h-7): 36 Werte ganz hinten (und mit dem
+    # Chip-Knopf die Teilschritt-Zeilen). Nur ANGEHAENGT, wenn gesetzt.
+    if _chip_stage_key():
+        material += "|chipstage_v1"
     # S4-Eingangsvariante (PREREG_entity_net_tiling.md par.4i-f): Flachvektor ohne die
     # 92 Loeser-Werte. Nur ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _no_solver_inputs_key():

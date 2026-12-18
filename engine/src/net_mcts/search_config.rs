@@ -478,6 +478,16 @@ pub struct SearchConfig {
     /// vereinheitlichten Spielschleife, NICHT `py.rs` und Referee. Spec-Feld je
     /// Seite (`tiling_policy`, OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_policy: bool,
+    /// Netz-Tiling Stufe S3 DIESER SEITE (`PREREG_entity_net_tiling.md`
+    /// par.4i-h-7): Chip-Prior fuer eine gefuehrte Suche ueber das Tiling.
+    /// `false` = Bestand. `true` markiert die Seite als Nutzerin der
+    /// Chip-/Aufhoer-IDs 451..466 ([`crate::chip_policy`]); wirkt nur bei Netzen
+    /// mit Policy-Breite >= [`CHIP_POLICY_MIN_POLICY_WIDTH`]
+    /// ([`net_supports_chip_policy`], Auswertung `chip_policy::chip_prior_net`).
+    /// GEBAUT, NICHT VERDRAHTET: kein Spielpfad liest das Feld heute, es ist der
+    /// Haken fuer die gefuehrte Suche. Spec-Feld je Seite (`chip_policy_prior`,
+    /// OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub chip_policy_prior: bool,
     /// Netz-Tiling Stufe S2 DIESER SEITE (`PREREG_entity_net_tiling.md` par.4i,
     /// par.4i-a, Arm g2-b23): Sims der Minisuche im Tiling. `0` = Bestand (aus).
     /// `> 0`: in Runde 1-4 waehlt die Netzseite die ZELLE eines
@@ -772,6 +782,8 @@ impl SearchConfig {
             tiling_value_select: false,
             // KEIN Env-Knopf (par.4i-b S1): nur ueber das Spec-Feld.
             tiling_policy: false,
+            // KEIN Env-Knopf (par.4i-h-7 S3): nur ueber das Spec-Feld.
+            chip_policy_prior: false,
             // KEIN Env-Knopf (par.4i S2): nur ueber das Spec-Feld.
             tiling_search_sims: 0,
             // KEIN Env-Knopf (par.4i-c SR5): nur ueber das Spec-Feld.
@@ -877,6 +889,8 @@ impl SearchConfig {
             "tiling_value_select",
             // PREREG_entity_net_tiling.md par.4i-b S1: Zellwahl per Netz-Policy.
             "tiling_policy",
+            // PREREG_entity_net_tiling.md par.4i-h-7 S3: Chip-Prior der gefuehrten Tiling-Suche.
+            "chip_policy_prior",
             // PREREG_entity_net_tiling.md par.4i S2: Sims der Tiling-Minisuche.
             "tiling_search_sims",
             // PREREG_entity_net_tiling.md par.4i-c SR5: Runde-5-Tiling per Abschluss-Aufzaehlung.
@@ -1578,6 +1592,21 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4i-h-7 S3: OPTIONAL, 0 oder 1 als ZAHL wie `tiling_policy`; fehlt es, Bestand.
+        let chip_policy_prior = match obj.get("chip_policy_prior") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'chip_policy_prior' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'chip_policy_prior' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4i S2: OPTIONAL, ganze Zahl 0..=MAX als ZAHL; fehlt es, Bestand (0).
         let tiling_search_sims = match obj.get("tiling_search_sims") {
             None => 0,
@@ -1766,6 +1795,7 @@ impl SearchConfig {
             pcr_cheap_node_kinds,
             tiling_value_select,
             tiling_policy,
+            chip_policy_prior,
             tiling_search_sims,
             round5_tiling_enumeration,
             tiling_leaf_enumeration,

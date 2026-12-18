@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2049,3 +2049,42 @@ Kennung beim ersten Training vergeben (vorher greppen).
 - **(Entwurf, beauftragt und geschrieben, siehe oben)** Eingangsblock "offene Chip-Stufe" (Entwurf: 6 Werte gewaehlte Reihe, 15 Zaehler
   genommene Chip-Arten, 15 Zaehler Chip-Arten der Hand; additiv, eigene Eingangsvariante), damit jeder Teilschritt ein
   bedingtes Ziel bekommt. Ohne ihn bleibt der Prior eine Randverteilung.
+- **S3 EINGESPIELT UND GEPRUEFT (2026-12-18, nach Promotion g3-b18s2; Koordinator: "von meiner Seite blockiert nichts
+  dein S3").** Beide Patches aus `logs/parked_s3/` gegen HEAD `682bf83b` eingespielt (Python mit `git apply -C2`, ein
+  Kontext-Hunk in `test_action_id_mirror.py` hatte sich verschoben; Rust sauber); neue Module aus dem Parkplatz, dabei
+  `chip_stage_target.py` und `test_chip_stage_features.py` in der Fassung "zusammen eins"
+  (`s3_chip_python_tree_20261217_1333`). Zwei Nachbesserungen: der Rust-Test
+  `tiling_cell_action_id_is_bijective_on_rule_conform_placements` setzte das Raumende auf 451 (jetzt: Zell-IDs enden an
+  der ersten Chip-ID, Raum endet mit der Abschluss-ID); `chip_policy_prior` als Seiten-Feld in
+  `champion_gui_spec.py` (SIDE_FIELDS und GUI_UNWIRED), weil der Waechtertest der Champion-Sitzung es verlangt.
+  Pruefungen der Liste "Ausstehend", alle selbst gelaufen auf der HAUPTMASCHINE:
+  - `cargo test --release --lib`: 1.055 bestanden, 0 rot, 31 ignoriert (darin `net_parity_hash_matches_champion_fixture`
+    gegen die neue Fixture des Champions g3-b18s2 gruen); `cargo test --release --no-run` (examples/benches) gruen, ohne
+    Warnung.
+  - Python: `unittest discover tools/tests` 1.395 Tests, nach der Nachbesserung alle gruen (5 uebersprungen).
+  - Default aus bitgleich: ein `_train_one_epoch`-Durchgang (Mini-Netz aus `test_margin_dist_head`, CPU, 3 Batches,
+    fester Seed) auf HEAD-Code (Kopie per `git archive`) und auf dem S3-Baum, SHA-256 der Gewichte beide `ee81dfe3...`
+    (NUM_ACTIONS 451, INPUT_SIZE 888); der Agentenwert `77821cc6...` stammt aus einer anderen, nicht ueberlieferten
+    Bauform und ist nicht vergleichbar.
+  - Ende-zu-Ende mit `MOSAIC_CHIP_POLICY` 1, `MOSAIC_CHIP_STAGE_FEATURES` 1 und `MOSAIC_MASK_DICE_PHASE_VALUE` 1 auf einer
+    Ketten-Pruefungsdatei (10 Partien, Cache im Scratch): Breiten 924/467, 2.158 Zeilen = 2.048 ohne Knopf plus 110
+    Teilschritt-Zeilen, alle 110 mit Chip-Ziel und Wertgewicht 0, Block "offene Stufe" in 1.770 Zeilen belegt. Ohne
+    Knopf auf derselben Datei 888/451, 2.048 Zeilen, kein Chip-Ziel. Paritaet Python gegen Rust fuer den Block: gleiches
+    festgenageltes Beispiel auf beiden Seiten (`pinned_vector_for_python_mirror`, `test_pinned_vector_matches_rust_test`),
+    beide gruen.
+  - Vergleich (b) "alte Netze spielen unveraendert": statt auf der ZWEITMASCHINE (Entwurf
+    `entity_s3_wheel_compare_remote.md`) auf der HAUPTMASCHINE, A und B auf derselben Maschine wie gefordert. Teil A auf
+    dem installierten Wheel vom 2026-12-18 00:05 (nach der letzten `engine/src`-Aenderung `c860eb2c`; seit dem D3-Stand
+    `6df2384a` aendert sich in `engine/` nur die Paritaets-Fixture), Teil B auf dem S3-Wheel (11:34). Je 10 Partien
+    g3-b18s1 (Seed 20261851, nativ) und Tessa v35-b16 (Seed 20261852), 400 Sims, 12 Threads, Root-Noise an. Vorher
+    Selbstprobe A gegen A (zweiter Lauf auf dem alten Wheel): REPRODUZIERT. Dann A gegen B mit
+    `generator_repro_probe.py`: **REPRODUZIERT, 2.017 bzw. 2.038 Schritte Feld fuer Feld gleich**
+    (`evaluations/artifacts/s3_wheel_compare_{g3-b18s1,v35-b16}.json`, Selbstprobe `..._selfcheck_*.json`). Wanduhr je
+    Lauf 49-52 s (g3-b18s1) bzw. 91-93 s (Tessa), Manifeste `data/manifest_s3cmp-*`.
+  - Anker-Invarianz auf dem S3-Wheel: Drift GRUEN und Konservierung GRUEN, je 1.763 Schritte Feld fuer Feld gleich
+    (`evaluations/artifacts/anchor_drift_s3_wheel_20261218.json`, `anchor_conservation_s3_wheel_20261218.json`); die
+    Drift meldet nur additive Felder (ignoriert, nicht ROT).
+  Damit ist S3 im Hauptpfad: Wheel MIT S3 installiert, alle Knoepfe aus, alte Netze und der Anker spielen
+  unveraendert. Vertragshash `a1741081e1b02a96` (NUM_ACTIONS 467; Test
+  `contract_hash_matches_pinned_literal`, `engine/src/lib.rs:3691`, in der Suite gruen). Weiter gilt: kein Training, keine
+  Arena, `chip_policy_prior` von keinem Spielpfad gelesen; die gefuehrte Suche ist nicht gebaut.
