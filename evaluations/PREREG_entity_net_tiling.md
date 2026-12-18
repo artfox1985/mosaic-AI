@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform weitgehend lernbar, Schritt A unentschieden: 90,6 % exakt oder R2 0,97, nicht beides (par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A unentschieden: Nutzer-Entscheid F2 und Stufe (c) Reihen-Info auf den Token (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Stufe (c) Reihen-Info auf den Token auswerten (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2350,6 +2350,23 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   und Nutzer-Wort). Lesart (HERLEITUNG): die Information ist im Eingang (90,6 % in (b), 86,6 % / R2 0,97 hier, alles
   auf ungesehenen Zeilen); die Zellform mit 127.814 Parametern tauscht zwischen den beiden Zielen; offen ist, ob die
   Grenze an der fehlenden Reihen-Information (Stufe c) oder an der Groesse liegt.
+- **Stufe (c), registriert VOR dem Lauf (2026-12-18; Nutzer zu F2: *"Ja, Stufe (c) bauen"*, Reihen-Info auf den Token
+  ist damit KEINE Kruecke).** Bau in der Sonde (`--row-info`, Funktion `row_info_planes`), kein Engine-Eingang, kein
+  Cache-Schluessel: 16 zusaetzliche Kanaele je Zelle, je Spieler 8: Fuellstand der speisenden Musterreihe, "voll",
+  Farbe 5-fach, "Farbe passt auf offenes Feld" (`dome.rs::accepts`: Slot da, nicht gefuellt, nicht gesperrt, WILD
+  oder NORMAL mit geforderter Farbe = Reihenfarbe; Vollstaendigkeit und Reihenfolge-Sperre NICHT eingerechnet).
+  Zuordnung Musterreihe r -> Brettzeile r (`round_end.rs:689-691`, `validate_tiling_action` Zeilen 164-165). Alle
+  Quellen sind loeserfreie Eingaben (Flachspalten der Musterreihen, Planes-Kanaele 0-31), die Stufe fuegt also keine
+  Information hinzu, sie legt sie auf die Token. Geprueft auf 4.000 Cache-Zeilen: Fuellstand mal (r+1) ganzzahlig in
+  allen 6 Reihen beider Spieler (Kapazitaet r+1, Spalten richtig), Farbe genau dann gesetzt, wenn gefuellt; Tests
+  `RowInfoTests`. Parameter 128.838 (+1.024). Lauf: wie Folgelauf (ii) (Zellform, `--w-mse-from-var`, Deckel 20,
+  Geduld 2, Seed 1), einziger Unterschied `--row-info`; Artefakt `solver_value_learnability_curve_cells_rowinfo.json`.
+  Lesung: Schwellen wie oben (lernbar / unentschieden / nicht lernbar); dazu der Unterschied zu (ii) je Epoche. Hebt
+  (c) die beste Epoche auf exakt >= 90 % UND R2 >= 0,98, ist die Vorschau lernbar, und F2 ist der Ort; bleibt (c) bei
+  (ii), liegt die Grenze nicht an der Reihen-Information. Vorbehalt: die Labels tragen den Fehler aus par.4i-h-10
+  (veraltete Reihen-Sperre, 11,3 % der Drafting-Zustaende mit falscher eigener Projektion); der Sperrstand liegt im
+  loeserfreien Eingang (Flachspalten 791-792, P.14), der Fehler ist also eine lernbare Regel, kein unsichtbares
+  Rauschen. Er bleibt in (ii) und (c) gleich und kuerzt sich im Vergleich weg.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)

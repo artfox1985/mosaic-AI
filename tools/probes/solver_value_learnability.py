@@ -67,6 +67,41 @@ N_PROJ = tm.N_SOLVER - N_EST    # 90
 N_OWN = tm.PROJ_PER_PLAYER      # 45 Werte je Seite
 PROGRESS_EVERY_S = 30.0
 
+# Stufe (c), F2 (par.4i-h-8): Reihen-Information auf den Zell-Token. Musterreihe r speist Brettzeile r
+# (`round_end.rs:689-691` und `validate_tiling_action` Zeilen 164-165: Slot-Reihe r/2, Teilreihe r%2; mit
+# `_cell_positions` Brettzeile sr*2 + si//2 = r). Flachspalten je Reihe: Fuellstand/Kapazitaet, dann Farbe 5-fach
+# (`neural_net.py` Abschnitt 5 "Musterreihen"); Spielerblock 52 Werte ab Spalte 88 (am Zug) bzw. 140 (Gegner),
+# Reihen ab +3. Planes-Kanaele je Spieler (`_board_channels`): 0 Slot da, 1-6 gefuellt, 7-11 geforderte Farbe,
+# 12-14 Typ NORMAL/WILD/SPECIAL, 15 gesperrt; am Zug 0-15, Gegner 16-31.
+ROW_INFO = False
+ROW_INFO_CHANNELS = 16                      # je Spieler 8: Fuellstand, voll, Farbe 5, Farbe passt auf offenes Feld
+PATTERN_ROW_BASE = (88 + 3, 140 + 3)        # erste Reihenspalte im vollen Vektor, Spieler am Zug / Gegner
+BOARD_CHANNEL_BASE = (0, 16)
+
+
+def row_info_planes(full: torch.Tensor, planes: torch.Tensor) -> torch.Tensor:
+    """[B,16,6,6] aus dem vollen Flachvektor [B,W] und den Planes [B,C,6,6] (Kanaele 0-31 roh, 0/1).
+    "Farbe passt" = `dome.rs::accepts` (Slot da, nicht gefuellt, nicht gesperrt, WILD oder NORMAL mit geforderter
+    Farbe gleich der Reihenfarbe); NICHT geprueft sind Vollstaendigkeit der Reihe und die Reihenfolge-Sperre."""
+    b = full.shape[0]
+    out = []
+    for pl in (0, 1):
+        cols = PATTERN_ROW_BASE[pl] + torch.arange(6, device=full.device) * 6
+        fill = full[:, cols]                                                     # [B,6]
+        color = torch.stack([full[:, cols + 1 + k] for k in range(5)], dim=1)    # [B,5,6]
+        bc = BOARD_CHANNEL_BASE[pl]
+        pb = planes[:, bc:bc + 16]
+        open_cell = pb[:, 0] * (1.0 - pb[:, 1:7].sum(dim=1).clamp(max=1.0)) * (1.0 - pb[:, 15])   # [B,6,6]
+        normal_match = (pb[:, 7:12] * color.unsqueeze(-1)).sum(dim=1) * pb[:, 12]                 # [B,6,6]
+        has_color = color.sum(dim=1).clamp(max=1.0).unsqueeze(-1)                                 # [B,6,1]
+        fits = open_cell * (normal_match + pb[:, 13] * has_color).clamp(max=1.0)
+        row_map = lambda v: v.unsqueeze(-1).expand(b, 6, 6)                      # Reihenwert auf alle Zellen der Zeile
+        out.append(row_map(fill))
+        out.append(row_map((fill >= 0.999).float()))
+        out.extend(row_map(color[:, k]) for k in range(5))
+        out.append(fits)
+    return torch.stack(out, dim=1)
+
 # Schwellen aus par.4i-h-8 "Schritt A: Schwellen und Bauform, festgelegt VOR dem Lauf".
 THRESHOLDS = {"exact_own_projection_min": 0.90, "projection_bce_max": 0.02, "r2_estimated_score_min": 0.98,
               "not_learnable_exact_below": 0.50, "overfit_exact_min": 0.99}
@@ -188,6 +223,8 @@ class RowStore:
             p = neural_net.unpack_planes_batch(self.planes[idx]).to(device).float()
             p[:, neural_net.SPECIAL_YIELD_CHANNEL] /= neural_net.SPECIAL_YIELD_SCALE_V1
             p[:, neural_net.SPECIAL_UNLOCK_DISTANCE_CHANNEL] /= neural_net.SPECIAL_UNLOCK_DISTANCE_SCALE_V1
+            if ROW_INFO:
+                p = torch.cat([p, row_info_planes(f, p)], dim=1)
             planes = p
         return x_free, planes, y
 
@@ -272,7 +309,8 @@ def build_model(kind: str, free_width: int, spec_text: str = "") -> torch.nn.Mod
     ueberschreibbar per Spec-String (`hidden=256,layers=2` bzw. `cell_d=...`)."""
     spec = tm.parse_spec(("cells=1," if kind == "cells" else "") + (spec_text or ""))
     if kind == "cells":
-        return tm.CellTilingModule(free_width, neural_net.NUM_PLANES_CHANNELS, spec["cell_d"],
+        return tm.CellTilingModule(free_width, neural_net.NUM_PLANES_CHANNELS + (ROW_INFO_CHANNELS if ROW_INFO else 0),
+                                   spec["cell_d"],
                                    spec["cell_blocks"], spec["cell_heads"])
     return tm.TilingModule(free_width, spec["hidden"], spec["layers"], 0)
 
@@ -402,6 +440,8 @@ def main(argv=None):
                     help="w_mse = 1 / Varianz von estimated_score ueber ALLE Trainingszeilen (Mittel beider Seiten); "
                          "gleichbedeutend mit standardisiertem Ziel, ersetzt --w-mse (Schritt A, Folgelauf (i))")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--row-info", action="store_true",
+                    help="Stufe (c): 16 Reihen-Kanaele je Zelle (nur --model cells), siehe row_info_planes")
     ap.add_argument("--max-train-rows", type=int, default=None,
                     help="curve: Trainingsteil auf N gestreute Zeilen kuerzen (Smoke); im RAM, kein Streaming")
     ap.add_argument("--max-val-rows", type=int, default=None, help="Val-Zeilen kuerzen (Smoke)")
@@ -422,6 +462,10 @@ def main(argv=None):
     np.random.seed(args.seed)
     device = torch.device(args.device)
     kind = args.model
+    global ROW_INFO
+    if args.row_info and kind != "cells":
+        ap.error("--row-info nur mit --model cells")
+    ROW_INFO = bool(args.row_info)
     need_planes = kind == "cells"
     out_path = Path(args.out) if args.out else (
         REPO / "evaluations" / "artifacts" / f"solver_value_learnability_{args.mode}_{kind}_s{args.seed}.json")

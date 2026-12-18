@@ -40,6 +40,45 @@ def synthetic_flat(n: int, seed: int = 0) -> torch.Tensor:
     return flat.half()
 
 
+class RowInfoTests(unittest.TestCase):
+    """Stufe (c): Reihenwerte landen auf der Brettzeile der Reihe; "Farbe passt" folgt `dome.rs::accepts`."""
+
+    def _state(self):
+        full = torch.zeros(1, 920)
+        planes = torch.zeros(1, neural_net.NUM_PLANES_CHANNELS, 6, 6)
+        return full, planes
+
+    def test_row_values_on_their_board_row(self):
+        full, planes = self._state()
+        base = svl.PATTERN_ROW_BASE[0] + 6 * 3          # Reihe 3 des Spielers am Zug: 2 von 4, Farbe 2
+        full[0, base] = 0.5
+        full[0, base + 1 + 2] = 1.0
+        ri = svl.row_info_planes(full, planes)
+        self.assertTrue(torch.all(ri[0, 0, 3] == 0.5))
+        self.assertEqual(float(ri[0, 0].sum()), 3.0)     # nur Zeile 3, 6 Zellen zu 0,5
+        self.assertTrue(torch.all(ri[0, 2 + 2, 3] == 1.0))
+        self.assertEqual(float(ri[0, 1].sum()), 0.0)     # nicht voll
+
+    def test_fits_follows_accepts(self):
+        full, planes = self._state()
+        base = svl.PATTERN_ROW_BASE[1] + 6 * 1          # Gegner, Reihe 1 voll, Farbe 4
+        full[0, base] = 1.0
+        full[0, base + 1 + 4] = 1.0
+        g = 16                                          # Brettkanaele des Gegners
+        for c, (typ, req, filled, locked) in enumerate([(12, 4, 0, 0), (12, 3, 0, 0), (13, -1, 0, 0),
+                                                       (14, -1, 0, 0), (12, 4, 1, 0), (12, 4, 0, 1)]):
+            planes[0, g + 0, 1, c] = 1.0
+            planes[0, g + typ, 1, c] = 1.0
+            if req >= 0:
+                planes[0, g + 7 + req, 1, c] = 1.0
+            planes[0, g + 1, 1, c] = float(filled)
+            planes[0, g + 15, 1, c] = float(locked)
+        ri = svl.row_info_planes(full, planes)
+        self.assertEqual(ri[0, 8 + 7, 1].tolist(), [1.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+        self.assertEqual(float(ri[0, 8 + 7].sum()), 2.0)
+        self.assertEqual(float(ri[0, 8 + 1, 1].sum()), 6.0)
+
+
 class MetricTests(unittest.TestCase):
     def test_own_side_selection_and_exact(self):
         target = torch.zeros(4, 90)
