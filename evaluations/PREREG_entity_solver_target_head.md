@@ -1,5 +1,4 @@
 <!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NEIN, auch mit doppeltem Signal. Rumpfstand Epoche 2 (par.10.3) und Epoche 4 (g3-b29, par.11.2: gegen g3-b14 gepoolt -0,06, SE 0,75, z -0,08) nicht getragen; die Information wird im Spiel nicht genutzt, der Kopf ist als Hebel erledigt. Gast-Knoepfe zurueckgebaut (par.10.4, par.11.2). -->
-<!-- OFFEN: Nutzer-Freigabe zum Loeschen der Ketten tools/chains/entity_g3_b29.ps1 und entity_g3_b29_arena.ps1 (Rueckbau-Rest, par.11.2) -->
 
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
@@ -333,5 +332,5 @@ g3-b29 liegt gegen den Champion g3-b18 deutlich unter dem DAgger-Schueler g3-b20
 `tools/probes/round_block_probe.py` samt Test, Parameter `-TrainCache` in `tools/chains/g3_block_stages.ps1`,
 Rezeptklasse `b19` in `models/entity_g3_train.recipe.json`. Tests `test_round_block_probe`, `test_recipe_config`,
 `test_train_recipe` gruen (118, 1 uebersprungen). Die beiden Ketten `tools/chains/entity_g3_b29.ps1` und
-`entity_g3_b29_arena.ps1` sind ohne diese Stellen nicht mehr lauffaehig; ihr Loeschen wartet auf die pfadgenaue
-Freigabe des Nutzers. Die Anweisung `tools/chains/entity_g3_h3_arena_remote.md` bleibt als Beleg der Laeufe.
+`entity_g3_b29_arena.ps1` sind geloescht (Nutzer 2026-12-18: *"Ja, beide loeschen"*), Bau-Stand in der
+Git-Historie (`62341ed8`, `3e978bc8`). Die Anweisung `tools/chains/entity_g3_h3_arena_remote.md` bleibt als Beleg der Laeufe.
