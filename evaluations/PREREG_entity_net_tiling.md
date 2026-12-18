@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht; Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1732,13 +1732,40 @@ t93-Partien (ob die Arena-Logs als Eingabe taugen, ungeprueft).
   Seeds 20261741/42. Startlisten-Option (Auflage c): `tiling_module_fidelity.py --s0-file-list`, Default
   `tiling_choice_compare.DEFAULT_LIST` wie bisher (derselbe Ausdruck, Artefakt ohne Option unveraendert: das Feld
   `s0_dateiliste` steht nur mit Option darin). Die Sonde laeuft danach auf der Hauptmaschine.
+- **ERGEBNIS 2026-12-18: Ketten-These VERWORFEN fuer die R1-R4-Wahl (V >= +6 pp in beiden Seeds, knapp).** Erzeugung
+  auf der ZWEITMASCHINE (Kette `entity_d3_chaincheck.ps1`, Stand `6df2384a`, Spec `evaluations/artifacts/d3_chaincheck_specs/`
+  mit `r5_net_solver` 0, `tiling_value_select` 1, `single_pass_other_val` 0, ohne Root-Noise laut Manifest
+  `add_root_noise` false); Trockenlauf vom Koordinator geprueft (Gesamtnetz geladen, Modul 828 -> 920). Je Seed 130
+  Partien, 13 Dateien, ueber die Freigabe kopiert, SHA-256 aller 26 Dateien gleich der Quelle; Listen
+  `data/d3_chaincheck_s{1,2}_files.txt`. Laufzeit Erzeugung (Manifest, 14 Threads): 1.135,9 / 1.151,8 s, 8,74 / 8,86 s
+  je Partie. Sonde wie bei den Lehrer-Stellungen (`--n 20000 --s0-states 1000`, ONNX Modul gegen g3-b18sN, Seed-Kontrolle
+  g3-b18s(3-N) gegen g3-b18sN) plus `--s0-file-list`, 12 Threads, Hauptmaschine ohne Nebenlast: 216,5 / 239,1 s.
+  Artefakte `evaluations/artifacts/tiling_module_fidelity_g3-b24sN_t1rb_chaincheck.json`. Grundmenge Tiling-Beginne R1-R4
+  der Modul-Partien, n 1.000 je Seed (250 je Runde), Einheit Beginn; gleiche Wahl in Prozent:
+
+  | Seed | Stellungen | Modul gegen b18 | b18 gegen Seed-Kontrolle | V Modul-Stellungen | V Lehrer-Stellungen |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 1.000 | 81,3 | 73,7 | **+7,6** | +12,3 |
+  | 2 | 1.000 | 79,7 | 72,8 | **+6,9** | +11,0 |
+
+  Je Runde (Seed 1 / Seed 2): R1 +6,4 / +1,6, R2 +9,6 / +9,2, R3 +8,0 / +6,0, R4 +6,4 / +10,8; in keiner Runde und
+  keinem Seed faellt V unter 0. Nach der Leseregel ist das "verworfen": das Modul waehlt auch auf seinen eigenen Stellungen
+  naeher am Lehrer als die Seed-Kontrolle; die Luecke von -8,44 entsteht nicht in der R1-R4-Abschlusswahl. Einschraenkung:
+  beide Werte liegen nur 0,9 bzw. 1,6 pp ueber der Schwelle +6, also innerhalb rund 1 SE (SE grob 2 pp, HERLEITUNG aus der
+  Freigabe); gegenueber den Lehrer-Stellungen schrumpft V um 4-5 pp, ein Teil der Ketten-Wirkung ist also da, aber nicht
+  die Hauptsache. Diagnose (kein Verdikt): RMS-Verhaeltnis Modul/Seed-Kontrolle auf den Endzustaenden 1,37 / 1,37 gegen
+  1,13 / 1,11 auf Lehrer-Stellungen (n 8.029 / 8.472 Endzustaende); der mittlere signierte Wertabstand kippt von
+  -0,032 / -0,016 auf +0,024 / +0,028 (naive SE 0,0016 / 0,0017). Die Wertschaetzung wird auf eigenen Stellungen also
+  deutlich ungenauer, die Wahl aber kaum. Aufzaehlung gerissen 2,2 / 2,8 % gegen 0,5 %, Abschluesse je Beginn 42,5 / 50,1
+  gegen 33,0 (Modul-Stellungen haben mehr Abschluesse).
 
 **Wo das Problem sitzt: Drafting ohne Loeser, nicht das Tiling selbst (Nutzer 2026-12-17: *"unser problem ist ja nicht
 das tiling an sich sondern das drafting ohne loeser"*).**
 - Dafuer spricht (gemessen): die R1-R4-Wahl stimmt auf Lehrer-Stellungen (Teil E 84,6 / 83,3 % gegen Seed-Kontrolle
   72,3 %); in Runde 5 entscheidet in der Arena auf beiden Seiten der Loeser, die Saldo-Verluste liegen trotzdem in R2-R4;
   D3 vollendet mehr Reihen (+0,57) bei weniger Tiling-Punkten, Muster schlecht tilbarer Auslagen.
-- Offen: die 84 % stammen von Lehrer-Stellungen. Belegt ist die Aussage erst, wenn die Ketten-Pruefung oben auf
+- ERLEDIGT 2026-12-18 (Ketten-Pruefung oben: V +7,6 / +6,9 pp, knapp ueber +6): die Aussage gilt auch auf Modul-Stellungen.
+  Vorheriger Wortlaut: die 84 % stammen von Lehrer-Stellungen. Belegt ist die Aussage erst, wenn die Ketten-Pruefung oben auf
   Modul-Stellungen V >= +6 pp zeigt (dann liegt die Luecke ausserhalb der R1-R4-Wahl).
 - Folgerung (HERLEITUNG): (a) ein Loeser-Lernziel-Kopf (Zusatzkopf sagt die 92 Loeser-Werte voraus, Loeser rechnet die
   Ziele nachtraeglich auf gespeicherten Stellungen, beim Spielen ungelesen, Gewicht ueber die Generationen gegen 0,
