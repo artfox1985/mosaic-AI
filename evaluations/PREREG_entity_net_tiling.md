@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Arm V (Vorschau-Blatt) bauen nach Vorregistrierung (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1881,6 +1881,40 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
 **Stand der Hebel-Reihe (2026-12-18):** H1 (doppeltes Budget) -0,06 (SE 0,98) gegen ST@400, kein Hebel; H3
 (Loeser-Lernziel-Kopf, Epoche 4) -4,51 (SE 0,97) gegen ST@400, kein Hebel. Offen ist nur H2 (ST in Runde 5); traegt
 auch H2 nicht, bleibt im Drafting ohne Loeser die Frage nach einer anderen Suchform (nicht Budget, nicht Kopf).
+
+**Arm V, Vorschau-Blatt: andere Suchform im Drafting (VORREGISTRIERT 2026-12-18, VOR Bau und Lauf; Nutzer: *"h2 ist
+zwar erst früh da, aber schaut derzeit nicht berauschend aus. sprich du kannst dir die andere suchform schon
+überlegen"*, dann *"V vorregistrieren"*).**
+- Befund, auf dem V steht (gemessen, H2-Kostenmessung oben, g3-b20s1 mit ST, Arena-Seed 20261401, 20 Partien, Grundmenge
+  Sims der Drafting-Suchen der ST-Seite, Einheit Sim): nur 14,7 / 11,8 / 14,1 / 22,5 % der Sims erreichen in R1 / R2 /
+  R3 / R4 die Tiling-Grenze (n 117.865 / 119.718 / 122.919 / 117.381 Sims). Mehr als drei Viertel der Blaetter bekommen
+  also nur den Netzwert ohne Tiling-Vorschau; die 92 Loeser-Eingaben lieferten diese Vorschau an JEDEM Knoten. ST
+  wirkt nur am Rundenende, H1 aendert den Anteil nicht (HERLEITUNG: doppelte Sims vertiefen den Baum kaum), H2 betrifft
+  nur Runde 5. Das erklaert die drei Nullbefunde, belegt es aber nicht.
+- Frage: Holt eine Vorschau auf das eigene Tiling an Blaettern MITTEN in der Runde den Rueckstand des Netzes ohne
+  Loeser-Eingaben auf?
+- Form V-Wurzel (zuerst): fuer jeden Wurzelkandidaten der Gumbel-Suche (Zahl m aus der Spec, beim Bau nachlesen) EIN
+  Ausspielen: von der Stellung nach dem Kandidaten wird der Rest des Draftings der Runde gespielt, beide Seiten mit dem
+  Argmax der Netz-Policy ohne Suche, bis zur Tiling-Grenze; dort ST wie in R1-R4 (alle eigenen Abschluesse, Netzwert
+  ueber dieselbe Blattkette, Maximum); in Runde 5 wie H2. Der Vorschauwert geht als EIN zusaetzlicher Besuch in den
+  Q-Mittelwert des Kandidaten ein (kein Mischgewicht, also kein ungemessener Handwert). Spec-Feld je Seite, ohne Env-Knopf,
+  Default aus bitgleich (Beleg wie bei H2: Partien vor/nach dem Wheel, Feld fuer Feld gleich; Anker hv4).
+- Form V-Blatt (nur wenn V-Wurzel traegt): dasselbe Ausspielen an jedem Blatt innerhalb der Runde; Kosten vorher messen.
+- Vor dem Bau zu klaeren (Code lesen, nicht ableiten): (a) wie das Ausspielen Zufall und Verdecktes behandelt (blindes
+  Ziehen, `stack_chance`; Bestand der Suche ohne `stack_chance` nachlesen) und mit wessen Informationsmenge gezogen wird;
+  jede neue Ziehung ist eine Mischstelle und wird in `docs/architecture_reference.md`, Abschnitt "Wo der Code Information
+  ABSICHTLICH vernichtet", eingetragen (CLAUDE.md "Symmetrische Defekte sieht keine Arena"); (b) ob das Ausspielen den
+  RNG der Suche verbraucht (Default aus darf keinen Zug ziehen).
+- Bekanntes Risiko, gemessen in einer anderen Linie: `PREREG_play_time_rollouts.md` (Rollouts mit dem eigenen Netz als
+  Gegnermodell) +41 gegen das eigene Netz, gegen Tessa kein Gewinn (-8,2 gegen -7,8); der Gewinn war Ausnutzung des
+  eigenen Gegnermodells. Gegenmittel hier: Ausspielen nur bis zum Rundenende, nicht bis zum Partieende, und die Arena
+  laeuft gegen ein ANDERES Netz (g3-b18sN). Eine Zahl gegen das eigene Netz ist kein Beleg.
+- Ablauf: Bau (Agent), Pruefungen wie H2, Kostenmessung exklusiv (Form par.4i-f, `entity_st_cost_gate.ps1` mit neuem
+  `-Field`, 20 Partien je Arm), dann Arena g3-b20sN mit ST plus V gegen g3-b18sN @400 auf den Seeds von t91/t92,
+  Kennungen beim Start greppen. Leseregel wie H1/H2: gepaart je Block gegen t91/t92, gepoolt 80 Bloecke, mindestens
+  +2,0 und z >= 2 = traegt. Kosten sind kein Tor, werden aber berichtet (s je Partie, Netz-Zeilen je Suche).
+- Bezug g4 (HERLEITUNG): traegt V, gehoert es in die Erzeuger-Spec der Schleife par.4i-g (Drafting-Ziele mit Vorschau);
+  traegt es nicht, bleibt fuer g4 ST (plus H2, falls neutral) und der Generationen-Weg.
 - Reihenfolge (Vorschlag, Maschinenzeit beim Koordinator): H2-Bau kann nach r1b beginnen (Agent, Rust, kein
   Messlauf daneben mit Wanduhr); H1 ist ohne Bau startklar und laeuft auf der Zweitmaschine oder nach der
   Ketten-Pruefung; H2-Arena nach Bau und Anker-Pruefung. Kennungen beim Start greppen.
