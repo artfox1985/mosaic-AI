@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Arm V (Vorschau-Blatt) bauen nach Vorregistrierung (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1919,9 +1919,35 @@ zwar erst früh da, aber schaut derzeit nicht berauschend aus. sprich du kannst 
   VOLLEN Musterreihen), also einer der 92 Loeser-Eingaben. Als additiver Blatt-Term ist er gemessen und SCHADET
   (`PREREG_round_estimate_leaf_term.md` par.7c/7d, K4: -14,3 / -8,3 Punkte, rund -0,9 volle Spalten, Suche wird
   rundenscore-gierig; ruht seit par.7e). Damals trug das Netz die Loeser-Eingaben schon; ob der Schaden ohne sie
-  umschlaegt, ist ungemessen. Darum kein Arm aus Loeser-Punkten. Moegliche Variante V-jetzt (nicht registriert, nur auf
-  Nutzer-Wort): ST auf einem gedachten Rundenende an jedem Blatt, bewertet mit dem NETZWERT statt mit Loeser-Punkten;
-  billiger als V, sieht aber den Rest der Runde nicht.
+  umschlaegt, ist ungemessen. Darum kein Arm aus Loeser-Punkten; der Gedanke geht als Arm V-jetzt (unten) mit dem
+  NETZWERT statt der Loeser-Punkte in die Registrierung.
+
+**Arm V-jetzt, gedachtes Rundenende am Blatt (VORREGISTRIERT 2026-12-18, VOR Bau und Lauf; Nutzer: *"registrier mal
+beide wege"*).**
+- Frage: wie V, aber ohne Ausspielen. Reicht eine Vorschau auf das Tiling des HEUTIGEN Standes (was waere, wenn die Runde
+  an diesem Blatt endete), um den Rueckstand ohne Loeser-Eingaben aufzuholen?
+- Form: an jedem Drafting-Blatt INNERHALB der Runde (nicht an der Tiling-Grenze, dort gilt ST) wird aus dem Blattzustand
+  ein gedachtes Rundenende gebaut: das Drafting gilt als beendet, die eigenen Musterreihen bleiben wie sie sind. Darauf
+  ST wie in R1-R4 (alle eigenen Abschluesse, Netzwert ueber dieselbe Blattkette, Maximum); in Runde 5 Wahl nach eigenem
+  Endstand wie H2. Der Vorschauwert geht als EIN zusaetzlicher Besuch in den Q-Mittelwert des Blattes ein (kein
+  Mischgewicht). Spec-Feld je Seite, ohne Env-Knopf, Default aus bitgleich (Beleg wie H2).
+- Vor dem Bau zu klaeren (Code lesen): (a) ob sich ein gedachtes Rundenende ohne Regelverletzung bauen laesst
+  (`enumerate_tiling_completions` setzt heute Phase Tiling voraus, `tiling_leaf.rs`; Phasenwechsel, Restbestand der
+  Auslage, Strafleiste fuer Nichtgenommenes, Startspieler-Marker) und ob dieser Zustand im Netz-Eingang plausibel ist
+  (das Netz hat ihn im Training nie gesehen: Verteilungsfremdheit, Risiko fuer den Wert); (b) Kosten: eine Aufzaehlung
+  plus Abschluss-Bewertung an JEDEM Blatt statt an 12-23 % (HERLEITUNG aus der Ankunftsquote oben: rund 4- bis 8-mal so
+  viele Aufzaehlungen wie ST); (c) RNG-Verbrauch bei Default aus.
+- Unterschied zu V: V sieht, was im Rest der Runde noch dazukommt (Ausspielen mit der Policy, Risiko Gegnermodell);
+  V-jetzt sieht es nicht, unterschaetzt also halb gefuellte Reihen (HERLEITUNG) und teilt damit die Neigung von K4 zur
+  Rundenpunkt-Gier; anders als K4 bewertet aber das Netz (Spalten, Platten) und nicht der Loeser.
+- Ablauf und Leseregel wie V: Bau, Pruefungen wie H2, Kostenmessung exklusiv (20 Partien je Arm), Arena g3-b20sN mit ST
+  plus V-jetzt gegen g3-b18sN @400 auf den Seeds von t91/t92, Kennungen beim Start greppen; gepaart je Block gegen
+  t91/t92, gepoolt 80 Bloecke, mindestens +2,0 und z >= 2 = traegt.
+
+**Reihenfolge V gegen V-jetzt (Vorschlag, Nutzer entscheidet nach dem Review):** beide Arme sind unabhaengig und
+werden je fuer sich gegen t91/t92 gelesen, also auch parallel auf beiden Maschinen moeglich. Gebaut wird zuerst, was
+nach der Code-Pruefung (a) ohne Regelumbau geht. Traegt einer, ersetzt er ST nicht, sondern ergaenzt es; traegt keiner,
+bleibt fuer g4 ST (plus H2, falls neutral).
 - Bezug g4 (HERLEITUNG): traegt V, gehoert es in die Erzeuger-Spec der Schleife par.4i-g (Drafting-Ziele mit Vorschau);
   traegt es nicht, bleibt fuer g4 ST (plus H2, falls neutral) und der Generationen-Weg.
 - Reihenfolge (Vorschlag, Maschinenzeit beim Koordinator): H2-Bau kann nach r1b beginnen (Agent, Rust, kein
