@@ -2461,6 +2461,12 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   exklusiv nach dem Training; Kennzahl Wanduhr je Partie des st-Laufs b30 gegen b20 (Mehrkosten der Reihen-Info, keine
   Schwelle, nur berichtet). Arena: `entity_g3_b20_arena.ps1 -Seed N -ST -RowInfo` (Kette erweitert), Tags t104/t105,
   Arena-Seeds 20261433/34, danach `paired_reference_arena_summary.py` gegen t91/t92 mit der Leseregel aus (6).
+  **Halt und Fortsetzung (2026-12-18 22:53):** die Kette hielt bei g3-b30s1 im Schritt Paritaet. Grund war die
+  Sonde, nicht das Netz: `tools/probes/entity_native_margin_parity.py` exportiert selbst und schrieb die Kennung
+  `mosaic.entity_row_info` nicht mit, Rust lud darum 79 statt 95 Eingangskanaele (Bau-Luecke aus Schritt B, behoben).
+  Wiederholt: BESTANDEN, 600 Zustaende, max. Abweichung 8,0e-5 (Policy-Logit), Toleranz 1e-3
+  (`entity_native_margin_parity_g3-b30s1.json`). Spec s1 von Hand kopiert, Seed 2 ueber `-Seed 2` neu gestartet; die
+  Epochenwahl von s1 liegt in `g3_b30_epoch_choice_seed1.json` (die Kette ueberschreibt nichts).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
