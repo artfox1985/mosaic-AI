@@ -75,13 +75,15 @@ def main(argv=None) -> int:
         done += int(states.shape[0])
         print(f"   Val {done:,}/{len(rows):,}", flush=True)
 
+    wall_s = time.monotonic() - t0
     result = {
         "kopf": "Abstand loeserfreies Netz gegen Netz mit echten Loeser-Werten (par.4i-h-5)",
         "loeserfrei": args.free, "referenz": args.base, "val_liste": args.val_list,
         "n_stichprobe": len(rows), "seed": args.seed,
         "loeserfrei_gegen_referenz": tmf.finish_head_sums(sums),
-        "laufzeit": {"wanduhr_s": round(time.monotonic() - t0, 1), "cpu_s": round(time.process_time() - c0, 1),
-                     "threads": torch.get_num_threads(), "device": args.device},
+        "laufzeit": {"wanduhr_s": round(wall_s, 1), "cpu_s": round(time.process_time() - c0, 1),
+                     "threads": torch.get_num_threads(), "device": args.device,
+                     "s_je_zustand": round(wall_s / max(len(rows), 1), 4)},
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
