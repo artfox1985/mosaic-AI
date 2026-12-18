@@ -2840,6 +2840,10 @@ installiert.**
   Reihe 2 mit Chips: alle fuenf Einstiege gleich wie mit Sperre -1, der Zustand selbst bleibt 4; vor dem Bau schlug er
   fehl, weil Reihe 2 ueber der Sperre lag) und `lock_still_applies_in_tiling_phase` (dieselbe Stellung in Phase
   Tiling: 0 Punkte, `chippable_rows` leer). `cargo test --release --lib tiling_solver` 53 bestanden.
+  Volle Suite `cargo test --release --lib`: 1.064 bestanden, 1 rot: `net_parity_hash_matches_champion_fixture`
+  (g3-b18s2 spielt mit der korrigierten Vorschau andere Partien, Hash 5e142eae20f4d6dc -> 6a67b5400a19e6bd; vor Weg A
+  war derselbe Test gruen). Erwartete Folge, Fixture neu erzeugt (`MOSAIC_UPDATE_NET_PARITY_FIXTURE` 1) und in frischem
+  Prozess ohne Variable gruen.
 - **Reihenfolge (Grund: Paarung der b30-Arena):** g3-b18 liest die Loeser-Eingaben und waere nach dem Fix ein
   anderer Spieler; t104/t105 werden je Block gegen t91/t92 gepaart, die VOR dem Fix liefen. Darum wird das Wheel mit
   Weg A erst NACH t104/t105 gebaut und installiert; danach Anker-Invarianz (Erwartung ROT, Punkt 4: Nutzer-Entscheid)

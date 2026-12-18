@@ -18,4 +18,4 @@
 champion	g3-b18s2_leafeu
 erzeugt	2026-12-18
 engine	1.1.0
-hash	5e142eae20f4d6dc
+hash	6a67b5400a19e6bd
