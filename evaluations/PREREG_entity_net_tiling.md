@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht; doppeltes Suchbudget (H1) traegt nicht, -0,06 (SE 0,98) gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); H3 Rumpfstand Epoche 4 g3-b29 (PREREG_entity_solver_target_head par.11); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65 (z -9,4), mit ST -6,19 (par.4i-f). Krueckenabbau ab g4 ueber S0 plus ST im Self-Play (par.4i-g). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ, keine Variante 4 pp (par.4i-h-4); D3-Modul gegen Loeser -8,44 (z -14,7), ersetzt ihn nicht; Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Ketten-Pruefung Modul auf eigenen Stellungen nach r1b (par.4i-h-5); Hebel in g3: H2 ST in Runde 5 bauen, Kosten messen, Arena (par.4i-h-5); S3-Bau pruefen und nachtragen (par.4i-h-7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1818,6 +1818,14 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   dazu gegen g3-b18sN gepaart je Block gegen t91/t92 wie H1/H2). Die erneute
   Nennung oben (Folgerung a) war ohne Blick in diese Prereg geschrieben; neu ist nur die Epoche-4-Variante (g3-b29sN),
   kein neuer Kopf.
+  **ERGEBNIS 2026-12-18: auch Epoche 4 traegt NICHT** (`PREREG_entity_solver_target_head.md` par.11.2). Tor gegen
+  g3-b14sN gepoolt -0,06 (SE 0,75, z -0,08, 80 Bloecke). Einordnung gepaart gegen t91/t92 (Grundmenge 200 Paare je
+  Seed, Punkte je Partie, B minus A gegen g3-b18sN @400, Block 5): g3-b29 mit ST -9,74 gegen g3-b20 mit ST -5,23,
+  gepaart **-4,51** (SE 0,97, z -4,67); der Kopf-Weg liegt damit unter dem DAgger-Schueler. Gast-Knoepfe zurueckgebaut.
+
+**Stand der Hebel-Reihe (2026-12-18):** H1 (doppeltes Budget) -0,06 (SE 0,98) gegen ST@400, kein Hebel; H3
+(Loeser-Lernziel-Kopf, Epoche 4) -4,51 (SE 0,97) gegen ST@400, kein Hebel. Offen ist nur H2 (ST in Runde 5); traegt
+auch H2 nicht, bleibt im Drafting ohne Loeser die Frage nach einer anderen Suchform (nicht Budget, nicht Kopf).
 - Reihenfolge (Vorschlag, Maschinenzeit beim Koordinator): H2-Bau kann nach r1b beginnen (Agent, Rust, kein
   Messlauf daneben mit Wanduhr); H1 ist ohne Bau startklar und laeuft auf der Zweitmaschine oder nach der
   Ketten-Pruefung; H2-Arena nach Bau und Anker-Pruefung. Kennungen beim Start greppen.

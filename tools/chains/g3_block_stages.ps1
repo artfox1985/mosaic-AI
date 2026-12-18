@@ -17,8 +17,7 @@ function Get-G3BlockPlan {
         [Parameter(Mandatory = $true)][string]$ValList,
         [Parameter(Mandatory = $true)][string]$Device,
         [Parameter(Mandatory = $true)][int]$Bound,
-        [bool]$Chip = $false,
-        [string]$TrainCache = ""   # nur Rumpfe mit Loeser-Ziel-Kopf (g3-b29, PREREG_entity_solver_target_head par.11): round_block_probe.py --train-cache-file
+        [bool]$Chip = $false
     )
     $a1Name = "$($Name)_a1"
     $stage1Name = "$($Name)_r"
@@ -31,7 +30,6 @@ function Get-G3BlockPlan {
         Onnx = "models/alphazero_$($Name)_leafeu.onnx"; Parity = "evaluations/artifacts/entity_native_margin_parity_$Name.json"
     }
     $common = @("--recipe", $RecipePath, "--recipe-class", $RecipeClass, "--train-list", $TrainList, "--val-list", $ValList, "--device", $Device)
-    if ($TrainCache) { $common += @("--train-cache-file", $TrainCache) }
     $probe = @("-X", "utf8", "-u", "tools/probes/round_block_probe.py", "--checkpoint", $Ckpt) + $common
     $p.A1Args = $probe + @("--out", $p.A1Out, "--save-checkpoint", $p.A1, "--save-version", $a1Name)
     $p.S1Args = $probe + @("--out", $p.Stage1Out, "--save-checkpoint", $p.Stage1, "--save-version", $stage1Name,

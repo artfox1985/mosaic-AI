@@ -488,30 +488,5 @@ class MainHeadReport(Report):
             self.assertNotIn("block_minus_main", res[r])
 
 
-class TrainCacheFile(unittest.TestCase):
-    """GAST g3-b29: --train-cache-file ersetzt den Cache nur bei Loeser-Ziel-Kopf-Rumpf und MOSAIC_NO_SOLVER_INPUTS 1."""
-
-    HEAD = {"mosaic_env": {"MOSAIC_SOLVER_TARGET_HEAD": "1"}}
-
-    def test_without_option_unchanged(self):
-        st = {"cache_file": "a.h5"}
-        rbp.apply_train_cache_file(None, {}, st, {})
-        rbp.apply_train_cache_file("", self.HEAD, st, {})
-        self.assertEqual(st, {"cache_file": "a.h5"})
-
-    def test_replaces_cache(self):
-        st = {"cache_file": "a.h5"}
-        rbp.apply_train_cache_file("b.h5", self.HEAD, st, {"MOSAIC_NO_SOLVER_INPUTS": "1"})
-        self.assertEqual(st, {"cache_file": "b.h5", "cache_file_recipe": "a.h5"})
-
-    def test_needs_head_manifest(self):
-        with self.assertRaises(SystemExit):
-            rbp.apply_train_cache_file("b.h5", {"mosaic_env": {}}, {"cache_file": "a.h5"}, {"MOSAIC_NO_SOLVER_INPUTS": "1"})
-
-    def test_needs_no_solver_inputs(self):
-        with self.assertRaises(SystemExit):
-            rbp.apply_train_cache_file("b.h5", self.HEAD, {"cache_file": "a.h5"}, {})
-
-
 if __name__ == "__main__":
     unittest.main()

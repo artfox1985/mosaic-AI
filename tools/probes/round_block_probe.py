@@ -766,18 +766,6 @@ def _lams(v):
     return [float(x) for x in v]
 
 
-def apply_train_cache_file(train_cache_file, manifest, st, environ) -> None:
-    """GAST g3-b29 (PREREG_entity_solver_target_head.md par.11): ersetzt den Cache der Bloecke durch den 798er-Cache.
-    Ohne Option (None/leer) passiert nichts; sonst nur fuer Rumpfe mit Loeser-Ziel-Kopf und mit MOSAIC_NO_SOLVER_INPUTS 1."""
-    if not train_cache_file:
-        return
-    if str((manifest.get("mosaic_env") or {}).get("MOSAIC_SOLVER_TARGET_HEAD")) != "1":
-        raise SystemExit("ABBRUCH: --train-cache-file nur fuer Rumpfe mit MOSAIC_SOLVER_TARGET_HEAD 1 im Manifest.")
-    if environ.get("MOSAIC_NO_SOLVER_INPUTS") != "1":
-        raise SystemExit("ABBRUCH: --train-cache-file braucht MOSAIC_NO_SOLVER_INPUTS 1 in der Shell (Folgestufen auf 798).")
-    st["cache_file_recipe"], st["cache_file"] = st["cache_file"], str(train_cache_file)
-
-
 def recipe_settings(recipe_path, recipe_class, manifest, block_lr=None, base_epochs=None) -> dict:
     """Rezeptwerte der Basis lesen und gegen das Trainings-Manifest des Checkpoints abgleichen.
     `block_lr` (g2-b55 ff.): Lernrate der Bloecke ausdruecklich gesetzt. Noetig, wenn die Kette die
@@ -949,12 +937,6 @@ def main() -> int:
     ap.add_argument("--recipe-class", default="mixsub4")
     ap.add_argument("--train-manifest", default=None,
                     help="Default: juengstes models/manifest_train_<version>_*.json")
-    ap.add_argument("--train-cache-file", default=None,
-                    help="GAST g3-b29 (PREREG_entity_solver_target_head.md par.11). Cache der Bloecke statt des "
-                         "Rezept-Caches. NUR fuer Rumpfe mit Loeser-Ziel-Kopf (Manifest MOSAIC_SOLVER_TARGET_HEAD 1): "
-                         "ihr Rumpf las den Bestands-Cache MIT Loeser-Werten (890), das Netz hat aber die Breite OHNE "
-                         "(798) und die Folgestufen laufen mit MOSAIC_NO_SOLVER_INPUTS 1 auf dem Cache dieser Variante. "
-                         "Der Abgleich Rezept gegen Manifest (cache_file) bleibt unveraendert.")
     # Pflicht (Nutzer 2026-12-03): der fruehere Default war das g1-Fenster; die A1-Kette von g2-b01s1 lief
     # ohne die Angabe 41 min auf dem falschen Fenster, ohne Fehlermeldung.
     ap.add_argument("--train-list", required=True,
@@ -1128,7 +1110,6 @@ def main() -> int:
         SimpleNamespace(train_manifest=str(man_path), margin_fields=True))
     st = recipe_settings(args.recipe, args.recipe_class, manifest, block_lr=args.block_lr,
                          base_epochs=args.base_epochs)
-    apply_train_cache_file(args.train_cache_file, manifest, st, os.environ)  # GAST g3-b29, ohne Option unveraendert
     seed = int(args.seed if args.seed is not None else (st["train_seed"] or 0))
     if retrain_main:
         problems = main_head_recipe_problems(manifest.get("cli_args") or {})

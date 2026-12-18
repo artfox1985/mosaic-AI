@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: Rumpfstand Epoche 2 NICHT GETRAGEN (par.10.3): gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut (par.10.4). Folgearm Rumpfstand Epoche 4 (doppeltes Signal) registriert, Blockstufen fertig, Arenen offen (par.11.1). -->
-<!-- OFFEN: vier Arenen g3-b29 auf der Zweitmaschine, Start durch den Nutzer (par.11.1); Rueckbau mit dem Verdikt -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Lernt das Netz ohne Loeser-Eingaben (S4) die Loeser-Bewertung ueber einen Hilfskopf im Training und holt damit den Einbruch von g3-b14 (Margin -6,65) auf? | Beleg: NEIN, auch mit doppeltem Signal. Rumpfstand Epoche 2 (par.10.3) und Epoche 4 (g3-b29, par.11.2: gegen g3-b14 gepoolt -0,06, SE 0,75, z -0,08) nicht getragen; die Information wird im Spiel nicht genutzt, der Kopf ist als Hebel erledigt. Gast-Knoepfe zurueckgebaut (par.10.4, par.11.2). -->
+<!-- OFFEN: Nutzer-Freigabe zum Loeschen der Ketten tools/chains/entity_g3_b29.ps1 und entity_g3_b29_arena.ps1 (Rueckbau-Rest, par.11.2) -->
 
 
 # PREREG: Loeser-Bewertung als Lernziel (Hilfskopf) fuer das Netz ohne Loeser-Eingaben
@@ -280,3 +280,58 @@ Blockstufe ohne Option, SHA der Gewichte gegen einen Lauf auf HEAD).
 - Arenen: Kette `tools/chains/entity_g3_b29_arena.ps1` (`-Ref b14`: t98/t99, Arena-Seeds 20261438/39, ohne ST;
   `-Ref b18`: t100/t101, Arena-Seeds 20261433/34 wie t91/t92, Seite B mit ST), Trockenlauf aller vier Befehle gruen.
   Anweisung fuer die ZWEITMASCHINE: `tools/chains/entity_g3_h3_arena_remote.md`. Die Kette ist Teil des Rueckbaus.
+
+### par.11.2 ERGEBNIS: Epoche 4 traegt NICHT (2026-12-18)
+
+**Verdikt nach der Leseregel par.11: NICHT getragen.** Gepoolte Margin B-A in Arena 1 -0,06 (SE 0,75, z -0,08), weit
+von z >= 2. Damit gilt die zweite Erklaerung aus par.10.3: die Loeser-Information wird im Spiel nicht genutzt, auch
+mit doppeltem Signal am Rumpf. Der Loeser-Lernziel-Kopf ist als Hebel erledigt.
+
+Herkunft: vier Arenen auf der ZWEITMASCHINE (Kette `tools/chains/entity_g3_b29_arena.ps1`, Status fertig t98
+2026-12-18 00:50, t99 01:26, t100 02:12, t101 02:57), ueber die Freigabe gelesen (Nutzer 2026-12-18: *"Du liest die
+Freigabe"*); alle 28 Dateien gegen `evaluations/artifacts/g3_b29_arenas.sha256` gleich. Nachgeprueft in den
+Spec-Kopien: alle Seiten `tiling_value_select` 1, `single_pass_other_val` 0, main 565; `tiling_leaf_enumeration` 1 nur
+bei g3-b29sN in Arena 2. Grundmenge 200 Paare (400 Partien) je Lauf, Einheit Punkte je Partie, B minus A, Block 5
+Paare, @400 auf beiden Seiten, 16 Threads, Nebenlast nicht gemeldet.
+
+**Arena 1 (Tor): g3-b29sN ohne ST (B) gegen g3-b14sN (A).** Aus `per_pair_scores` nachgerechnet, gleich
+`avg_score_b - avg_score_a`:
+
+| Seed | Tag | Margin B-A | SE | z | Bloecke | Wanduhr s | s je Partie |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | t98 | -0,15 | 0,97 | -0,16 | 40 | 2.075,9 | 5,19 |
+| 2 | t99 | +0,03 | 1,16 | +0,02 | 40 | 2.013,7 | 5,03 |
+| gepoolt | | **-0,06** | 0,75 | -0,08 | 80 | | |
+
+Pflichtberichte (par.5), Seite B minus Seite A, Seed 1 / Seed 2:
+- Arena je Runde (Netto): R1 -0,66 / +0,74, R2 +0,67 / +0,73, R3 +2,84 / +1,90, R4 -0,25 / +0,66, **R5 -2,40 / -2,86**.
+  g3-b29 gewinnt R3 in beiden Seeds und gibt es in Runde 5 wieder ab (Beschreibung, nicht getestet).
+- Spalten: volle Spalten +0,05 / -0,03, Spalten >= 4 -0,04 / -0,14. Reihen: volle Reihen -0,05 / +0,01,
+  Reihenfuellung -0,33 / -0,56. Strafleiste -0,16 / -1,79 (g3-b29 weniger Strafe). Eigene Punkte -0,15 / +0,02.
+  Margin -0,15 / +0,03.
+- Plattenpunkte A minus B gesamt 0,35 / 1,15 (g3-b14 etwas mehr); je Kriterium groesste Posten Diagonale Reihen
+  +0,37 / +0,62 (in beiden Seeds gleichgerichtet), Mehrfarbige Felder +0,04 / +1,35, Vertikale Reihen -0,10 / +0,83.
+- Chips (gepaart B-A, Block-t): Komplettierungen gesamt -0,14 / -0,14 (t -2,4 / -2,3), in R5 -0,08 / -0,23; ausgegeben
+  -0,13 / -0,03, unbenutzt am Ende +0,13 / +0,03. g3-b29 komplettiert in beiden Seeds weniger.
+
+**Arena 2 (Bericht, Einordnung in die Hebel-Reihe): g3-b29sN mit ST gegen g3-b18sN @400, gepaart je Block gegen
+t91/t92 (g3-b20sN mit ST, gleiche Seite A, gleiche Arena-Seeds 20261433/34).** Auswertung
+`tools/probes/paired_reference_arena_summary.py`, Ergebnis `evaluations/artifacts/g3_h3_arena2_paired_vs_t91_t92.json`:
+
+| Seed | Margin g3-b29 (t100/t101) | Margin g3-b20 (t91/t92) | gepaart je Block | SE | z |
+| --- | --- | --- | --- | --- | --- |
+| 1 | -7,81 | -5,56 | -2,25 | 1,42 | -1,59 |
+| 2 | -11,66 | -4,90 | -6,77 | 1,23 | -5,52 |
+| gepoolt (80 Bloecke) | -9,74 | -5,23 | **-4,51** | 0,97 | -4,67 |
+
+g3-b29 liegt gegen den Champion g3-b18 deutlich unter dem DAgger-Schueler g3-b20, vor allem ueber R4 (Netto
+-3,66 / -3,29 gegen t91/t92). Eigene Punkte -1,79 / -4,23 unter g3-b20, volle Spalten -0,06 / -0,23. Wanduhr 2.709,7 /
+2.651,3 s (6,77 / 6,63 s je Partie).
+
+**Rueckbau (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm").** Entfernt im selben Zug (Umkehr von
+`8de2a483` und des Rezept-/Stufen-Teils von `62341ed8`): Option `--train-cache-file` und `apply_train_cache_file` in
+`tools/probes/round_block_probe.py` samt Test, Parameter `-TrainCache` in `tools/chains/g3_block_stages.ps1`,
+Rezeptklasse `b19` in `models/entity_g3_train.recipe.json`. Tests `test_round_block_probe`, `test_recipe_config`,
+`test_train_recipe` gruen (118, 1 uebersprungen). Die beiden Ketten `tools/chains/entity_g3_b29.ps1` und
+`entity_g3_b29_arena.ps1` sind ohne diese Stellen nicht mehr lauffaehig; ihr Loeschen wartet auf die pfadgenaue
+Freigabe des Nutzers. Die Anweisung `tools/chains/entity_g3_h3_arena_remote.md` bleibt als Beleg der Laeufe.
