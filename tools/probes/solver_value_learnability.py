@@ -398,6 +398,9 @@ def main(argv=None):
     ap.add_argument("--batch-size", type=int, default=1024)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--w-mse", type=float, default=1.0, help="Gewicht der MSE auf estimated_score (Setzung)")
+    ap.add_argument("--w-mse-from-var", action="store_true",
+                    help="w_mse = 1 / Varianz von estimated_score ueber ALLE Trainingszeilen (Mittel beider Seiten); "
+                         "gleichbedeutend mit standardisiertem Ziel, ersetzt --w-mse (Schritt A, Folgelauf (i))")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--max-train-rows", type=int, default=None,
                     help="curve: Trainingsteil auf N gestreute Zeilen kuerzen (Smoke); im RAM, kein Streaming")
@@ -442,6 +445,14 @@ def main(argv=None):
 
     with h5py.File(train_path, "r") as hf:
         n_train_total = int(hf["states"].shape[0])
+        if args.w_mse_from_var:
+            # Spalten 0 und 1 der 92 Loeser-Werte = estimated_score (Seite am Zug, Gegner); Grundmenge alle Train-Zeilen.
+            cols = [int(neural_net.SOLVER_INPUT_INDICES[0]), int(neural_net.SOLVER_INPUT_INDICES[1])]
+            var = [float(np.var(hf["states"][:, c].astype(np.float64))) for c in cols]
+            args.w_mse = 1.0 / (sum(var) / len(var))
+            result["config"]["w_mse"] = args.w_mse
+            result["est_variance_train"] = {"columns": cols, "var": var, "n_rows": n_train_total}
+            print(f"w_mse aus Varianz: var {var} -> w_mse {args.w_mse:.2f}", flush=True)
     print(f"Modus {args.mode}, Modell {kind}, Geraet {device}, Cache {args.train_cache} ({n_train_total:,} Zeilen)",
           flush=True)
 
