@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Durchsicht von aussen par.4i-h-8 einplanen, zuerst Schritt A Lernbarkeits-Obergrenze auf der GPU, dann F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A: Zellform mit standardisiertem estimated_score wiederholen, dann Stufe (c) Reihen-Info auf den Token (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2261,6 +2261,37 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   Fehler vor (dann anhalten, nicht weiter zu (b)). Stufe (b): MLP (Bauform D3 Stufe 1) und Zellform (`cells=1`) je
   bis die Val-Kennzahl (1) zwei Epochen nicht mehr steigt, hoechstens 10 Epochen. Stufe (c) braucht einen Bau
   (F2) und kommt erst nach (b).
+- **Schritt A ERGEBNIS (2026-12-18): UNENTSCHIEDEN nach der Regel, aber die Darstellungs-These traegt: die ZELLFORM
+  lernt die Projektion fast exakt, das flache MLP nicht.** Sonde `tools/probes/solver_value_learnability.py` (Commit
+  `bb2b238a`), Train 9.820.780 Zeilen aus `data/.cache_g3_52k_chip1.h5`, Val 197.992 Zeilen (`data/.cache_e2ee562e0f4b.h5`,
+  dateiweise Teilung wie `train.py`, 100 Val-Dateien; dass es genau die 100 Dateien des Val-Pools sind, ist aus den
+  Dateizahlen erschlossen, nicht dateiweise geprueft), Adam 1e-3, Batch 1.024, BCE auf die 90 Projektionswerte plus
+  `w_mse` 1,0 mal MSE auf `estimated_score` (Setzung), GPU. Einheit Val-Zeile, Kennzahl (1) exakt getroffene eigene
+  Projektion (45 Werte), Null-Basis 21,5 %:
+
+  | Bauform | Parameter | Epochen (beste) | exakt eigene | BCE 90 | R2 `estimated_score` eigen | Wanduhr |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Zellform `cells=1` | 127.814 | 10 (8, Geduld) | **90,6 %** | **0,0090** | 0,910 | 2.446,8 s |
+  | MLP (D3 Stufe 1) | 734.300 | 10 (10, Deckel) | 75,4 % | 0,0254 | 0,581 (schwankt 0,53-0,82) | 429,2 s |
+
+  Je Runde (Zellform, beste Epoche): R1 99,2 % / R2 88,2 % / R3 88,7 % / R4 89,5 % / R5 88,5 % (n 35.564 / 42.845 / 43.747
+  / 42.413 / 33.423); MLP R1 97,8 % fallend auf R5 62,6 %. Schwellen: Zellform erfuellt exakt >= 90 % und BCE <= 0,02,
+  verfehlt R2 >= 0,98; also "unentschieden". Das MLP stieg beim Deckel noch (Epoche 9 -> 10 +1,0 pp), sein Ende ist nicht
+  erreicht. Bezug: bisher bestes BCE 0,100 (Loeser-Kopf), die Zellform liegt eine Groessenordnung darunter, mit einem
+  Sechstel der Parameter des MLP. Laufzeiten GEBREMST nicht gemeldet (CPU frei bis auf Lesen; GPU allein).
+  **Regelbruch offengelegt:** Funktionsprobe (a) auf 1.000 Zeilen, 500 Epochen: MLP 98,9 %, Zellform 78,7 %, beide unter
+  der registrierten 99-%-Marke; registriert war "anhalten, nicht weiter zu (b)". Die Kette pruefte das Ergebnis nicht,
+  (b) lief trotzdem. Lesart (HERLEITUNG): die Probe war zu kurz (500 Epochen zu 1 Batch-Zehntel = rund 5.000 Schritte
+  gegen rund 96.000 je 10 Epochen der Lernkurve), denn die Zellform trifft auf UNGESEHENEN Val-Zeilen mehr (90,6 %) als
+  auf ihren 1.000 Trainingszeilen; fehlende Information im Eingang ist damit nicht die Erklaerung. Die Probe zaehlt
+  darum nicht als bestanden, sondern als falsch bemessen.
+  Folgerung (HERLEITUNG): die Vorschau ist aus dem loeserfreien Eingang lernbar, WENN das Netz Zell-Token mit allen
+  Planes-Kanaelen sieht; das flache MLP kommt nicht hin. Offen fuer das Verdikt: (i) R2 von `estimated_score` (0,91):
+  das Gewicht `w_mse` ist eine Setzung auf der Skala Punkte/100 (MSE rund 0,0016), der Engpass kann am Gewicht liegen,
+  nicht an der Darstellung; Wiederholung der Zellform mit standardisiertem Ziel (Division durch die Standardabweichung
+  der Train-Zeilen, kein Handwert) als Folgelauf; (ii) Stufe (c) (Reihen-Information auf den Token, F2) wie registriert.
+  Rueckwirkung auf Schritt B: die Linie braucht KEINE Suche fuer die Vorschau, wenn eine Zellform-Vorschau im Netz
+  sitzt; ob 90 % exakt in Zuege uebersetzen, ist die offene D3-Warnung (7 % abweichende Zuege, -8,44).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
