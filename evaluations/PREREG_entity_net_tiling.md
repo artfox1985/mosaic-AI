@@ -2455,6 +2455,12 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   gleiche Breiten, Code dort nicht geaendert; HERLEITUNG, b20-Log nicht erhalten). Die Beschreibung "Warmstart slice"
   in der Kette und oben trifft also fuer die Flach-Eingangsschicht nicht zu; der Vergleich b30 gegen b20 bleibt gleich
   gebaut.
+  **Kostentor und Arena, festgelegt VOR dem Lauf (Nutzer 2026-12-18: *"fahre selbststaendig fort"*):** Kostentor =
+  `entity_st_cost_gate.ps1 -Seed 1 -Pairs 10` zweimal, `-Model` g3-b20s1 (`-Variant b20`) und g3-b30s1 (`-Variant b30`),
+  jeweils mit der ST-Spec von t91 (`evaluations/artifacts/g3_b20st_specs/p2_g3-b20s1.spec.json` bzw. der b30-Kopie),
+  exklusiv nach dem Training; Kennzahl Wanduhr je Partie des st-Laufs b30 gegen b20 (Mehrkosten der Reihen-Info, keine
+  Schwelle, nur berichtet). Arena: `entity_g3_b20_arena.ps1 -Seed N -ST -RowInfo` (Kette erweitert), Tags t104/t105,
+  Arena-Seeds 20261433/34, danach `paired_reference_arena_summary.py` gegen t91/t92 mit der Leseregel aus (6).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)

@@ -30,12 +30,16 @@
 # Arm H2 (par.4i-h-5, Hebel 2): -ST -R5. Seite B mit ST auch in Runde 5 (Spec-Feld tiling_leaf_round5 1, Wahl nach
 #   eigenem Endstand, Netzwert), sonst wie t91/t92 @400. Tags t102/t103 (gegreppt frei 2026-12-18 ueber Arbeitsbaum,
 #   alle Zweige, logs/ und Artefaktnamen), Arena-Seeds GLEICH t91/t92 (20261433/34), gepaart je Block gegen ST@400.
+# Arm g3-b30 (par.4i-h-8 Schritt B): -ST -RowInfo. Seite B = g3-b30sN (Reihen-Info auf dem Zell-Token, sonst wie g3-b20sN)
+#   mit ST, Seite A g3-b18sN, sonst wie t91/t92 @400. Tags t104/t105 (gegreppt frei 2026-12-18), Arena-Seeds GLEICH t91/t92
+#   (20261433/34), gepaart je Block gegen t91/t92. Status logs/g3_b30st_arena_s<N>.status.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 16,
     [switch]$ST,
     [switch]$DoubleSims,
     [switch]$R5,
+    [switch]$RowInfo,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -43,14 +47,18 @@ Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
 if ($DoubleSims -and -not $ST) { Write-Host "FEHLER: -DoubleSims nur zusammen mit -ST (Arm H1)"; exit 2 }
 if ($R5 -and (-not $ST -or $DoubleSims)) { Write-Host "FEHLER: -R5 nur zusammen mit -ST und ohne -DoubleSims (Arm H2)"; exit 2 }
-$prefix = if ($R5) { "g3_b20str5" } elseif ($DoubleSims) { "g3_b20st2x" } elseif ($ST) { "g3_b20st" } else { "g3_b20" }
+if ($RowInfo -and (-not $ST -or $DoubleSims -or $R5)) { Write-Host "FEHLER: -RowInfo nur zusammen mit -ST, ohne -DoubleSims und -R5 (Arm g3-b30)"; exit 2 }
+$prefix = if ($RowInfo) { "g3_b30st" } elseif ($R5) { "g3_b20str5" } elseif ($DoubleSims) { "g3_b20st2x" } elseif ($ST) { "g3_b20st" } else { "g3_b20" }
 $status = "logs/$($prefix)_arena_s$Seed.status"
 function Fail([string]$why, [int]$code = 1) {
     if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"
     exit $code
 }
-if ($R5) {
+if ($RowInfo) {
+    $tag = @{ 1 = "t104"; 2 = "t105" }[$Seed]
+    $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
+} elseif ($R5) {
     $tag = @{ 1 = "t102"; 2 = "t103" }[$Seed]
     $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
 } elseif ($DoubleSims) {
@@ -64,7 +72,7 @@ if ($R5) {
     $arenaSeed = @{ 1 = 20261431; 2 = 20261432 }[$Seed]
 }
 $nameA = "g3-b18s$Seed"
-$nameB = "g3-b20s$Seed"
+$nameB = if ($RowInfo) { "g3-b30s$Seed" } else { "g3-b20s$Seed" }
 
 $shellEnv = @(Get-ChildItem Env: | Where-Object { $_.Name -like "MOSAIC_*" -and $_.Name -ne "MOSAIC_ENTITY_NATIVE" } | ForEach-Object { $_.Name })
 if ($shellEnv.Count -gt 0) { Fail "MOSAIC_*-Variablen in der Shell: $($shellEnv -join ', ') (entfernen)" 2 }
