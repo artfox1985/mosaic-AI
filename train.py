@@ -193,6 +193,7 @@ from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certain
 from dagger_freeze import apply_trainable_groups, trainable_groups_config_error  # DAgger Variante A
 from file_row_weight import apply_file_weight_share, file_weight_config_error  # g3-b28 (file_row_weight.py)
 from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
+from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
     plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
@@ -1052,7 +1053,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
           towers_value_base_lr_scale=None, epoch_snapshots=None,
           lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None,
-          value_head_param=None):
+          value_head_param=None, entity_row_info=False):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
     if loader_threads is not None and (not isinstance(loader_threads, int) or loader_threads < 1):
         sys.exit(f"❌ --loader-threads {loader_threads!r}: ganze Zahl >= 1 erwartet.")
@@ -1300,6 +1301,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         towers_value_base_lr_scale=towers_value_base_lr_scale)
     if _towers_err is not None:
         sys.exit(f"❌ {_towers_err}")
+    _ri_err = entity_row_info_config_error(entity_row_info, model_encoder,
+                                           entity_architecture == ENTITY_ARCHITECTURE_TOWERS, tiling_module_stage)
+    if _ri_err is not None:
+        sys.exit(f"❌ {_ri_err}")
     if towers_value_head_param is not None and value_head != "margin":
         sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
     # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Hauptkopf am GEMEINSAMEN Netz.
@@ -1351,6 +1356,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["margin_form_search_mu"] = float(margin_form_search_mu)
     if float(weight_decay) > 0.0:
         _followup_knobs["weight_decay"] = float(weight_decay)
+    if entity_row_info:  # Schritt B (par.4i-h-8): Reihen-Info auf dem Zell-Token, nur gesetzt im Manifest
+        _followup_knobs["entity_row_info"] = True
     towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
@@ -2120,7 +2127,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                 value_head_variant=value_head,
                                 d_model=entity_d_model, entity_layers=entity_layers,
                                 entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
-                                **_margin_kwargs)
+                                entity_row_info=entity_row_info, **_margin_kwargs)
         print(f"🧩 Encoder: 'entity' (MosaicEntityNet -- Attention ueber die 36 Zellen, "
               f"d_model={entity_d_model}, Schichten={entity_layers}, Koepfe={entity_heads}; "
               f"Daten wie '2d')")
@@ -2200,6 +2207,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # value_head.* haben automatisch keine Entsprechung mehr in
         # new_state (Head existiert nicht mehr) -- werden einfach ignoriert.
         old_state = apply_head_warmstart(old_state, new_state, head_warmstart)
+        try:  # Schritt B: 16 neue Spalten von conv.embed mit 0 (funktionsgleich zur Quelle)
+            old_state, _ri_msg = row_info_warmstart(old_state, new_state, entity_row_info)
+        except ValueError as _e:
+            sys.exit(f"❌ --load '{load_version}': {_e}")
+        if _ri_msg:
+            print(_ri_msg)
         # Additive Eingabe-Erweiterung (PREREG_stack_top_feature.md par.7, v24-b04,
         # 2026-09-05): ist die erste Linear-Schicht des Flach-Zweigs im
         # Checkpoint SCHMALER als im neuen Modell, werden die fehlenden
@@ -4012,6 +4025,10 @@ if __name__ == "__main__":
                         help="Nur --encoder entity: Zahl der Attention-Bloecke.")
     parser.add_argument("--entity-heads", dest="entity_heads", type=int, default=4,
                         help="Nur --encoder entity: Attention-Koepfe je Block.")
+    parser.add_argument("--entity-row-info", dest="entity_row_info", action="store_true",
+                        help="Schritt B (PREREG_entity_net_tiling.md par.4i-h-8): 16 feste Reihen-Kanaele auf dem "
+                             "Zell-Token (engine/py/entity_row_info.py); Rezeptfeld `entity_row_info: true`. "
+                             "Standard AUS = Bestand, bitgleich.")
     parser.add_argument("--value-head", type=str, default="tanh", choices=list(VALUE_HEAD_VARIANTS),
                         help="Task #34 (STATUS.md 'Sieg/Niederlage-Ziel wiederherstellen'). 'tanh' "
                              "(Standard, Bestandsverhalten byte-identisch): Skalar-Regressionskopf, "
@@ -4335,4 +4352,4 @@ if __name__ == "__main__":
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
           entity_architecture=args.entity_architecture, towers_phase=args.towers_phase,
           towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init,
-          towers_value_head_hidden=args.towers_value_head_hidden)
+          towers_value_head_hidden=args.towers_value_head_hidden, entity_row_info=args.entity_row_info)

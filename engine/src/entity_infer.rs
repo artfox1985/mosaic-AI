@@ -826,6 +826,10 @@ pub struct EntityNet {
     /// an die Loeser-Stellen; `flat_in` ist dann die Breite des BASISNETZES (mit Loeser-Werten),
     /// nicht die des Engine-Eingangs. Sonst `None` und alles wie zuvor.
     tiling: Option<TilingModuleNet>,
+    /// Schritt B (par.4i-h-8): Reihen-Info auf dem Zell-Token. `true` -> `channels` zaehlt die Eingabe-Kanaele
+    /// der Planes (ohne die 16), `embed` hat `channels + 16` Eingaenge, `forward` haengt die Kanaele an
+    /// (`entity_row_info.rs`).
+    row_info: bool,
 }
 
 /// Tiling-Modul des Gesamtnetzes (Arm D3), `engine/py/tiling_module.py::TilingModule`: ReLU-MLP
@@ -1087,6 +1091,8 @@ struct OnnxWeights {
     round_block_param: Option<String>,
     /// g2-b45: Wert von `mosaic.value_block` aus `metadata_props`, `None` ohne Eintrag.
     value_block: Option<String>,
+    /// Schritt B (par.4i-h-8): Wert von `mosaic.entity_row_info` aus `metadata_props`, `None` ohne Eintrag.
+    row_info: Option<String>,
 }
 
 /// Knoten-Scope zu einem Initializer-Praefix: "" -> "" (kein Filter), "actor." ->
@@ -1291,6 +1297,14 @@ impl OnnxWeights {
             }
             value_block = Some(p.value.clone());
         }
+        // Schritt B: Kennung der Reihen-Info am Zell-Token; doppelt = Ladefehler.
+        let mut row_info: Option<String> = None;
+        for p in proto.metadata_props.iter().filter(|p| p.key == crate::entity_row_info::ROW_INFO_META_KEY) {
+            if row_info.is_some() {
+                return Err(format!("{path}: {} doppelt in metadata_props", crate::entity_row_info::ROW_INFO_META_KEY));
+            }
+            row_info = Some(p.value.clone());
+        }
         Ok(OnnxWeights {
             named,
             in_out,
@@ -1301,6 +1315,7 @@ impl OnnxWeights {
             value_head_param,
             round_block_param,
             value_block,
+            row_info,
         })
     }
 
@@ -1857,7 +1872,25 @@ impl EntityNet {
             return Err(format!("Attention-Skala {scale} ergibt kein ganzzahliges dk fuer d={d}"));
         }
         let heads = d / dk;
-        let embed = w.linear_matmul(&p("conv.embed"), channels, d)?;
+        // Schritt B: Kennung der Reihen-Info (ONNX metadata_props). Erkannt wird bewusst ueber die Kennung und
+        // nicht ueber die Einbettungsbreite C+16: ein Netz ohne Kennung, dessen Einbettung doch C+16 hat,
+        // scheitert unten laut an der Form statt still mit falschen Eingaengen zu laufen.
+        let row_info = match w.row_info.as_deref() {
+            None => false,
+            Some(crate::entity_row_info::ROW_INFO_META_VALUE) => true,
+            Some(other) => {
+                return Err(format!(
+                    "{}={other:?} unbekannt (erlaubt {:?})",
+                    crate::entity_row_info::ROW_INFO_META_KEY,
+                    crate::entity_row_info::ROW_INFO_META_VALUE
+                ));
+            }
+        };
+        if row_info && (heads_set != HeadSet::All || tiling.is_some() || !prefix.is_empty()) {
+            return Err("Reihen-Info (mosaic.entity_row_info) nur beim Einzelnetz ohne Tiling-Modul vorgesehen".into());
+        }
+        let embed_in = channels + if row_info { crate::entity_row_info::ROW_INFO_CHANNELS } else { 0 };
+        let embed = w.linear_matmul(&p("conv.embed"), embed_in, d)?;
         let mut n_blocks = 0;
         while w.named.contains_key(&p(format!("conv.blocks.{n_blocks}.norm1.weight").as_str())) {
             n_blocks += 1;
@@ -2038,6 +2071,7 @@ impl EntityNet {
             policy_only: heads_set == HeadSet::PolicyOnly,
             value_tower,
             tiling,
+            row_info,
         })
     }
 
@@ -2109,6 +2143,7 @@ impl EntityNet {
             self.value_kind,
             self.opp_points.is_some()
         );
+        let base = if self.row_info { format!("{base} reihen_info=v1") } else { base };
         let base = match &self.policy_net {
             None => base,
             Some(a) => format!(
@@ -2430,6 +2465,27 @@ impl EntityNet {
         // g2-b13: Spiegel der Umrechnung am Anfang des Python-`forward`
         // (Kanal 77 /6, Kanal 78 /3); bei `Legacy` ohne Wirkung.
         crate::input_rescale::rescale_entity_tokens(&mut tok, c, self.input_scaling);
+        // Schritt B: die 16 Reihen-Kanaele aus ROHEN Planes/Flach hinter die C Kanaele jedes Tokens
+        // (die Skalierung oben beruehrt nur Kanal 77/78 und die Buchungsspalten, keine Eingaenge der Rechnung).
+        if self.row_info {
+            let tc = c + crate::entity_row_info::ROW_INFO_CHANNELS;
+            let mut ext = vec![0.0f32; rows * tc];
+            for s in 0..n {
+                for t in 0..TOKENS {
+                    let (src, dst) = ((s * TOKENS + t) * c, (s * TOKENS + t) * tc);
+                    ext[dst..dst + c].copy_from_slice(&tok[src..src + c]);
+                }
+                crate::entity_row_info::write_row_info(
+                    planes[s],
+                    flats[s],
+                    self.flat_in,
+                    &mut ext[s * TOKENS * tc..(s + 1) * TOKENS * tc],
+                    tc,
+                    c,
+                );
+            }
+            tok = ext;
+        }
         // 2. Einbettung + Position
         let mut x = vec![0.0f32; rows * d];
         self.embed.forward(&tok, rows, &mut x, Act::None);
@@ -3071,6 +3127,7 @@ mod tests {
             policy_only: false,
             value_tower: None,
             tiling: None,
+            row_info: false,
         }
     }
 
@@ -3505,6 +3562,143 @@ mod tests {
         eprintln!("{desc}");
     }
 
+    // ── Reihen-Info auf dem Zell-Token (Schritt B, par.4i-h-8) ──────────────
+
+    /// Kleines exportiertes Entity-Netz mit Reihen-Info (tools/build_entity_row_info_test_onnx.py).
+    fn row_info_fixture() -> String {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("entity_row_info_mini.onnx");
+        assert!(
+            p.exists(),
+            "Fixture {} fehlt (Erzeuger: python -X utf8 tools/build_entity_row_info_test_onnx.py)",
+            p.display()
+        );
+        p.to_string_lossy().into_owned()
+    }
+
+    /// Zeilen mit binaeren Brettkanaelen 0-31 (damit "Farbe passt" beide Faelle trifft), Reihenwerten in den
+    /// Reihenspalten (ein Teil exakt 1,0 = volle Reihe) und gueltiger Runde.
+    fn row_info_rows(n: usize, flat: usize, seed: u64) -> Vec<Vec<f32>> {
+        let src = crate::features::NUM_PLANES_VALUES;
+        let mut s = seed;
+        (0..n)
+            .map(|i| {
+                let mut r: Vec<f32> = (0..src + flat).map(|_| (rnd(&mut s) + 1.0) * 0.5).collect();
+                for v in &mut r[..32 * TOKENS] {
+                    *v = if *v > 0.5 { 1.0 } else { 0.0 };
+                }
+                for pl in 0..2 {
+                    let base = crate::entity_row_info::pattern_row_base(flat)[pl];
+                    for row in 0..6 {
+                        let at = src + base + 6 * row;
+                        if (i + row + pl) % 3 == 0 {
+                            r[at] = 1.0;
+                        }
+                        // eine Reihenfarbe hart 0/1, damit die Farbwahl nicht nur Zwischenwerte sieht
+                        for k in 0..5 {
+                            r[at + 1 + k] = if (i + row + k) % 5 == 0 { 1.0 } else { 0.0 };
+                        }
+                    }
+                }
+                r[src + MARGIN_FLAT_ROUND_INDEX] = (1 + i % 5) as f32 / MARGIN_FLAT_ROUND_SCALE;
+                r
+            })
+            .collect()
+    }
+
+    /// Fixture nativ gegen tract: Laden erzwungen nativ samt Lade-Selbstpruefung, policy, value, points auf
+    /// 20 Zeilen gegen den Graphen. tract rechnet das exportierte Torch-Netz, der Vergleich ist damit ein
+    /// Vergleich des nativen Nachbaus der 16 Kanaele mit dem Graphen (Torch gegen ONNX: Erzeuger und
+    /// `tools/tests/test_entity_row_info.py`).
+    #[test]
+    fn row_info_onnx_native_matches_tract() {
+        let path = row_info_fixture();
+        let net = crate::net::Net::load_auto_forcing_native(&path).expect("nativ laden samt Selbstpruefung");
+        let nat = net.native().expect("nativ");
+        let desc = nat.describe();
+        assert!(desc.contains("reihen_info=v1"), "{desc}");
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        assert_eq!(flat, 828);
+        let rows = row_info_rows(20, flat, 0x0b30_0001);
+        let refs: Vec<&[f32]> = rows.iter().map(|v| v.as_slice()).collect();
+        let (mut worst, mut n_values) = (0.0f32, 0usize);
+        for chunk in refs.chunks(5) {
+            let want = crate::net::tract_named_outputs_for_test(&path, chunk).expect("tract");
+            let got = crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ");
+            let get = |n: &str| want.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).expect(n);
+            let fields: [(&str, Vec<f32>); 3] = [
+                ("policy", got.iter().flat_map(|o| o.policy.clone()).collect()),
+                ("value", got.iter().map(|o| o.value).collect()),
+                ("points", got.iter().map(|o| o.points).collect()),
+            ];
+            for (field, native) in fields {
+                let t = get(field);
+                assert_eq!(t.len(), native.len(), "{field}: Laenge");
+                for (a, b) in t.iter().zip(native.iter()) {
+                    assert!((a - b).abs() <= 1e-3, "{field}: tract {a} nativ {b}");
+                    worst = worst.max((a - b).abs());
+                    n_values += 1;
+                }
+            }
+        }
+        eprintln!("Reihen-Info-Fixture: max. Abweichung nativ gegen tract {worst:.2e} ueber {n_values} Ausgabewerte (20 Zeilen); {desc}");
+    }
+
+    /// Ladefehler sind hart: unbekannter Kennungswert, Kennung ohne passende Einbettungsbreite (Kennung weg
+    /// bei C+16-Einbettung), Kennung beim Tuerme-Satz.
+    #[test]
+    fn row_info_load_errors_are_hard() {
+        let path = row_info_fixture();
+        let proto = read_onnx_proto(&path).expect("Protobuf");
+        let load = |w: &OnnxWeights, hs: HeadSet| EntityNet::from_weights(w, "", 79, 828, hs).err();
+        let w0 = OnnxWeights::from_proto_with_scope(&proto, &path, "").expect("Gewichte");
+        assert_eq!(w0.row_info.as_deref(), Some("v1"));
+        assert!(EntityNet::from_weights(&w0, "", 79, 828, HeadSet::All).is_ok());
+        let mut w1 = OnnxWeights::from_proto_with_scope(&proto, &path, "").unwrap();
+        w1.row_info = Some("v2".into());
+        assert!(load(&w1, HeadSet::All).expect("Fehler erwartet").contains("unbekannt"));
+        let mut w2 = OnnxWeights::from_proto_with_scope(&proto, &path, "").unwrap();
+        w2.row_info = None;
+        let e2 = load(&w2, HeadSet::All).expect("Fehler erwartet");
+        assert!(e2.contains("Form"), "{e2}");
+        let w3 = OnnxWeights::from_proto_with_scope(&proto, &path, "").unwrap();
+        assert!(load(&w3, HeadSet::Towers).expect("Fehler erwartet").contains("nur beim Einzelnetz"));
+    }
+
+    /// Werkzeug, kein Regressionstest (`--ignored`): rechnet ein Reihen-Info-ONNX nativ auf Zeilen aus einer
+    /// Rohdatei (f32 little endian, je Zeile `NUM_PLANES_VALUES + flat` Werte, Modell `ROWINFO_DUMP_MODEL`,
+    /// Zeilen `ROWINFO_DUMP_ROWS`) und schreibt policy, value, points je Zeile als f32 nach `ROWINFO_DUMP_OUT`.
+    /// Gegenstueck: tools/probes/entity_row_info_parity.py (Torch gegen nativ, 1.000 Zeilen).
+    #[test]
+    #[ignore]
+    fn dump_row_info_native_outputs_for_torch_parity() {
+        let (Ok(model), Ok(rows_path), Ok(out_path)) =
+            (std::env::var("ROWINFO_DUMP_MODEL"), std::env::var("ROWINFO_DUMP_ROWS"), std::env::var("ROWINFO_DUMP_OUT"))
+        else {
+            panic!("ROWINFO_DUMP_MODEL, ROWINFO_DUMP_ROWS, ROWINFO_DUMP_OUT nicht gesetzt");
+        };
+        let net = crate::net::Net::load_auto_forcing_native(&model).expect("laden");
+        let nat = net.native().expect("nativ");
+        assert!(nat.describe().contains("reihen_info=v1"));
+        let crate::net::InputLayout::PlanesPlusFlat { flat, .. } = net.layout() else { panic!("Layout") };
+        let width = crate::features::NUM_PLANES_VALUES + flat;
+        let raw = std::fs::read(&rows_path).expect("Zeilen lesen");
+        let vals: Vec<f32> = raw.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        assert_eq!(vals.len() % width, 0, "Zeilenbreite {width} passt nicht zur Datei");
+        let rows: Vec<&[f32]> = vals.chunks_exact(width).collect();
+        let mut out: Vec<u8> = Vec::new();
+        for chunk in rows.chunks(8) {
+            for o in crate::net::native_outputs_for(nat, net.layout(), chunk).expect("nativ") {
+                for v in o.policy.iter().chain([o.value, o.points].iter()) {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
+        std::fs::write(&out_path, out).expect("schreiben");
+    }
+
     // ── Parametrischer Wertkopf (g2-b51, par.5e) ────────────────────────────
 
     /// Referenzfaelle (Name, Parameter, k_min, k_max, Logits f32-Ref, Logits f64-Ref). Erzeugt mit
@@ -3678,6 +3872,7 @@ mod tests {
             value_head_param: meta.map(|s| s.to_string()),
             round_block_param: None,
             value_block: None,
+            row_info: None,
         }
     }
 
@@ -4122,6 +4317,7 @@ mod tests {
             value_head_param: None,
             round_block_param: None,
             value_block: None,
+            row_info: None,
         }
     }
 

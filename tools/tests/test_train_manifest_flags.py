@@ -63,6 +63,7 @@ EXCEPTIONS = {
     "margin-form-teacher-scope": "par.5b g2-b82/g2-b83: per _cli_args.update(_followup_knobs) nur, wenn != form",
     "margin-form-search-mu": "g3 Faktor C: per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
     "weight-decay": "g3 Faktor E: per _cli_args.update(_followup_knobs) nur, wenn > 0",
+    "entity-row-info": "Schritt B (par.4i-h-8): per _cli_args.update(_followup_knobs) nur, wenn gesetzt",
 }
 
 

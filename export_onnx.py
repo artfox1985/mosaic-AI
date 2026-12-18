@@ -39,6 +39,7 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         checkpoint_model_kwargs, drop_retired_head_keys, MARGIN_LEAF_MODES,
                         input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
                         policy_width_from_state, value_head_param_kwargs_from_state)
+from entity_row_info import ROW_INFO_META_KEY, ROW_INFO_META_VALUE  # noqa: E402
 from tiling_module import split_combined_state  # noqa: E402
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
@@ -259,6 +260,24 @@ def write_input_rescale_metadata(onnx_path: Path, model) -> bool:
     return True
 
 
+def write_entity_row_info_metadata(onnx_path: Path, model) -> bool:
+    """Schritt B (par.4i-h-8): Eintrag `mosaic.entity_row_info` = `v1` in `ModelProto.metadata_props`, NUR bei
+    Reihen-Info am Zell-Token (Lesestelle `engine/src/entity_infer.rs` `ROW_INFO_META_KEY`; der native Pfad
+    legt davon die Einbettungsbreite C+16 fest). Ohne Knopf NICHTS, Bestands-ONNX bleiben byte-gleich."""
+    if not getattr(model, "entity_row_info", False):
+        return False
+    import onnx
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == ROW_INFO_META_KEY for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {ROW_INFO_META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = ROW_INFO_META_KEY
+    entry.value = ROW_INFO_META_VALUE
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {ROW_INFO_META_KEY}={ROW_INFO_META_VALUE} geschrieben")
+    return True
+
+
 def _round_block_forms():
     """`tools/round_block_forms.py` (Blockformen der Rundenbloecke), spaet geladen: der Export des
     Bestands braucht das Modul nur fuer die Erkennung der Blockform."""
@@ -339,6 +358,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
         dynamo=False,
     )
     write_input_rescale_metadata(out, model)
+    write_entity_row_info_metadata(out, model)
     write_round_block_param_metadata(out, model)
     write_value_head_param_metadata(out, model)
     if isinstance(model, MosaicEntityNet):

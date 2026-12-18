@@ -34,6 +34,8 @@ from chip_memory_features import append_chip_memory, CHIP_MEMORY_PY_WIDTHS
 from chip_stage_features import append_chip_stage, width_without_chip_stage, CHIP_STAGE_PY_WIDTHS
 from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTHS,
                                     MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
+# Schritt B des Netz-Tilings (par.4i-h-8): Reihen-Info auf dem Zell-Token, Baustein ohne neural_net-Import.
+from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
@@ -2344,7 +2346,7 @@ class Mosaic2DNet(nn.Module):
         # NACH dem Schnitt auf Modellbreite; m_now und Runde (`_margin_value`,
         # `round_from_flat`) lesen unten weiter das ROHE `x_flat`.
         x_planes_in, x_flat_in = self.rescale_inputs(x_planes, x_flat)
-        c = self.conv(x_planes_in).flatten(1)
+        c = self._spatial(x_planes_in, x_flat_in).flatten(1)
         f = self.flat_branch(x_flat_in)
         shared = self.fusion(torch.cat([c, f], dim=1))
 
@@ -2410,6 +2412,11 @@ class Mosaic2DNet(nn.Module):
         if round_logits is not None:
             heads["margin_round_logits"] = round_logits
         return tuple(heads[n] for n in self.output_names())
+
+    def _spatial(self, x_planes, x_flat):
+        """Raum-Zweig auf den (skalierten) Eingaben. Hier nur `conv(x_planes)`; das Entity-Netz mit
+        Reihen-Info ueberschreibt es (der Trunk braucht dort auch den Flachvektor)."""
+        return self.conv(x_planes)
 
     def rescale_inputs(self, x_planes, x_flat):
         """g2-b13 Weg B: die Eingaben, die Trunk und Flach-Zweig sehen. Ohne Flag
@@ -2568,20 +2575,29 @@ class EntityCellTrunk(nn.Module):
     `heads` liegt als Puffer im state_dict, damit ein Checkpoint seine Bauform vollstaendig
     traegt (`build_model_from_checkpoint` leitet d_model, Schichten und Koepfe daraus ab)."""
 
-    def __init__(self, planes_channels: int, d_model: int = 64, layers: int = 2, heads: int = 4):
+    def __init__(self, planes_channels: int, d_model: int = 64, layers: int = 2, heads: int = 4,
+                 row_info_width: int | None = None):
         super().__init__()
+        # Schritt B (par.4i-h-8): `row_info_width` = Flachbreite -> die Planes bekommen 16 berechnete
+        # Reihen-Kanaele angehaengt, `embed` hat C+16 Eingaenge; `in_channels` bleibt C (Zahl der
+        # Eingabe-Kanaele, die Aufrufer fuettern). None = Bestand, nichts aendert sich.
         self.in_channels = planes_channels
         self.d_model = d_model
-        self.embed = nn.Linear(planes_channels, d_model)
+        self.row_info = RowInfoLayer(row_info_width) if row_info_width is not None else None
+        self.embed = nn.Linear(planes_channels + (ROW_INFO_CHANNELS if row_info_width is not None else 0), d_model)
         self.pos = nn.Parameter(torch.zeros(1, 36, d_model))
         nn.init.normal_(self.pos, std=0.02)
         self.blocks = nn.ModuleList([_EntityBlock(d_model, heads) for _ in range(layers)])
         self.norm = nn.LayerNorm(d_model)
         self.register_buffer("heads", torch.tensor(heads, dtype=torch.long))
 
-    def forward(self, x_planes):
+    def forward(self, x_planes, x_flat=None):
         b = x_planes.shape[0]
         x = x_planes.reshape(b, self.in_channels, 36).transpose(1, 2)
+        if self.row_info is not None:
+            if x_flat is None:
+                raise ValueError("EntityCellTrunk mit Reihen-Info braucht den Flachvektor (x_flat)")
+            x = torch.cat([x, self.row_info(x_flat, x_planes).to(x.dtype)], dim=-1)   # Token [B,36,C+16]
         x = self.embed(x) + self.pos
         for blk in self.blocks:
             x = blk(x)
@@ -2599,25 +2615,42 @@ class MosaicEntityNet(Mosaic2DNet):
 
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  d_model=48, entity_layers=2, entity_heads=4,
-                 planes_channels=NUM_PLANES_CHANNELS, **kwargs):
+                 planes_channels=NUM_PLANES_CHANNELS, entity_row_info=False, **kwargs):
+        # Schritt B (par.4i-h-8): Reihen-Info nur am gemeinsamen Netz (die Tuerme setzen
+        # `_row_info_supported` auf False).
+        if entity_row_info and not self._row_info_supported:
+            raise ValueError(f"{type(self).__name__}: entity_row_info ist mit dieser Bauform (Tuerme) nicht "
+                             f"vorgesehen")
         # Der Fusions-Eingang des Elternteils ist conv_channels * 36; mit
         # conv_channels = d_model passt er genau auf den abgeflachten Token-Ausgang.
         super().__init__(input_size, num_actions=num_actions, hidden_size=hidden_size,
                          planes_channels=planes_channels, conv_channels=d_model, conv_layers=1,
                          **kwargs)
-        self.conv = EntityCellTrunk(planes_channels, d_model, entity_layers, entity_heads)
+        self.entity_row_info = bool(entity_row_info)
+        self.conv = EntityCellTrunk(planes_channels, d_model, entity_layers, entity_heads,
+                                    row_info_width=int(input_size) if entity_row_info else None)
+        if self.entity_row_info:
+            # Puffer ohne Zufallszug: macht den Checkpoint selbstbeschreibend (Muster TOWERS_MARKER_KEY).
+            self.register_buffer(ROW_INFO_MARKER_KEY, torch.ones(1))
         # A1/A2 (par.4k): Rundenbloecke erst nach dem Token-Trunk, damit alle anderen
         # Module bei gleichem Seed so initialisiert werden wie ohne Bloecke.
         self._add_round_blocks()
 
     _defer_round_blocks = True
+    _row_info_supported = True
+
+    def _spatial(self, x_planes, x_flat):
+        """Token-Trunk; mit Reihen-Info liest er zusaetzlich den Flachvektor (par.4i-h-8)."""
+        if self.entity_row_info:
+            return self.conv(x_planes, x_flat)
+        return self.conv(x_planes)
 
     def analyze_capacity(self, x_planes, x_flat):
         """Auslastung wie beim Elternteil, ohne Conv-Ebenen: Flach-Zweig und Fusion."""
         self.eval()
         acts = []
         with torch.no_grad():
-            c = self.conv(x_planes).flatten(1)
+            c = self._spatial(x_planes, x_flat).flatten(1)
             f = x_flat
             for layer in self.flat_branch:
                 f = layer(f)
@@ -2685,8 +2718,13 @@ def entity_hparams_from_state(state: dict) -> dict:
     Planes-Kanaele."""
     w = state["conv.embed.weight"]
     layers = len({k.split(".")[2] for k in state if k.startswith("conv.blocks.")})
-    return {"d_model": int(w.shape[0]), "planes_channels": int(w.shape[1]),
-            "entity_layers": layers, "entity_heads": int(state["conv.heads"])}
+    hp = {"d_model": int(w.shape[0]), "planes_channels": int(w.shape[1]),
+          "entity_layers": layers, "entity_heads": int(state["conv.heads"])}
+    if is_row_info_state(state):
+        # Schritt B: `embed` hat C+16 Eingaenge, `planes_channels` zaehlt die Eingabe-Kanaele ohne die 16.
+        hp["planes_channels"] -= ROW_INFO_CHANNELS
+        hp["entity_row_info"] = True
+    return hp
 
 
 def checkpoint_model_kwargs(state: dict) -> dict:

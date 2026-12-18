@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B geplant (g3-b30, Reihen-Info im Entity-Netz, Arena gegen t91/t92): Nutzer-Wort fuer den Bau (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B gebaut (Reihen-Info im Entity-Netz, Paritaeten und Anker gruen): Nutzer-Wort fuer Training g3-b30, dann Kostentor und Arena (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2427,6 +2427,26 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   g3-b20 sehen diese nicht, g3-b18 schon (auf seine Art beide Seiten gleich). Die Policy- und Wertziele sind davon
   nur ueber das Spiel des Erzeugers beruehrt. Kein Grund zu warten (HERLEITUNG).
   Reihenfolge, je auf Nutzer-Wort: Bau (1)-(3) mit Paritaeten, Wheel-Bau und Anker; Training (4); Kostentor; Arena (5).
+  **BAU (2026-12-18, Nutzer: *"Ja, bauen"*): Punkte (1)-(3) GEBAUT UND GEPRUEFT.** Baustein `engine/py/entity_row_info.py`
+  (Spaltenlage aus `SOLVER_INPUT_INDICES` abgeleitet, voll 91/143, loeserfrei 90/141; `RowInfoLayer`, Warmstart,
+  Vorab-Pruefung), `EntityCellTrunk(row_info_width)` und `MosaicEntityNet(entity_row_info)` mit Marker-Puffer, Knopf
+  `--entity-row-info` in `train.py` (+20/-3 Zeilen, ueber dem Richtwert 15; die Logik liegt im Baustein), Tuerme lehnen
+  ab, Rezeptklasse b30 (gegen b20 einziger Unterschied `entity_row_info` true, per Skript verglichen), ONNX-Kennung
+  `mosaic.entity_row_info`=v1, nativer Spiegel `engine/src/entity_row_info.rs` und Erkennung in `entity_infer.rs` ueber
+  die Kennung (unbekannter Wert, Tuerme, Tiling-Modul = Ladefehler; ohne Kennung unveraendert). Reskalierung: Flach-
+  spalten der Musterreihen und Brettkanaele 0-31 werden nicht reskaliert (nur Planes 77/78 und Buchungsspalten), die
+  Rechnung liest roh und skaliert gleich (Agenten-Befund mit Fundstellen, am Diff nachvollzogen). Belege, selbst
+  nachgerechnet: Paritaet auf 1.000 Zeilen aus `data/.cache_g3_52k_chip1_nosolver.h5`, Zufallsnetz in b30-Bauform
+  (16 Reihen-Spalten ungleich 0), groesste Abweichung Torch gegen ONNX Runtime policy 1,6e-7, value 2,4e-7,
+  margin_logits 1,0e-4; Torch gegen nativ policy 2,8e-7, value 6,0e-7, points 1,7e-7 (`tools/probes/
+  entity_row_info_parity.py`). Bestand: Wheel-Vergleich g3-b20s1 mit ST, Seed 20261861, nativer Pfad, gegen den
+  Referenzlauf vor dem Bau REPRODUZIERT (1.205 Schritte, 6 Partien, `ri_wheel_compare_st_g3-b20s1.json`; ein erster
+  Vergleich ohne `MOSAIC_ENTITY_NATIVE` wich ab, weil die Referenz nativ lief, einziger Manifest-Unterschied);
+  Anker-Drift und -Konservierung GRUEN (`anchor_drift_ri_wheel_20261218.json`, `anchor_conservation_ri_wheel_20261218
+  .json`). Tests: cargo --lib 1.063 bestanden, 0 rot, 32 ignoriert, `--no-run` gruen; Python 1.428, 0 rot, 5
+  uebersprungen. Warmstart-Gleichheit und Default-aus nur als Tests auf Mini-Netzen belegt (Schwelle 1e-5; SHA-256
+  nach einem Trainingsdurchgang auf 2 Batches HEAD gegen Arbeitsbaum gleich); ein Epochenlauf auf echtem Cache fehlt
+  (UNGEPRUEFT), der Warmstart aus g2-b87 zeigt sich beim Trainingsstart (Meldung der Spaltenerweiterung).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)

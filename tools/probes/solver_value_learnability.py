@@ -58,6 +58,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import neural_net  # noqa: E402
 import tiling_module as tm  # noqa: E402
+import entity_row_info as eri  # noqa: E402
 from runtime_block import laufzeit_block  # noqa: E402
 
 TRAIN_CACHE = "data/.cache_g3_52k_chip1.h5"
@@ -74,33 +75,17 @@ PROGRESS_EVERY_S = 30.0
 # Reihen ab +3. Planes-Kanaele je Spieler (`_board_channels`): 0 Slot da, 1-6 gefuellt, 7-11 geforderte Farbe,
 # 12-14 Typ NORMAL/WILD/SPECIAL, 15 gesperrt; am Zug 0-15, Gegner 16-31.
 ROW_INFO = False
-ROW_INFO_CHANNELS = 16                      # je Spieler 8: Fuellstand, voll, Farbe 5, Farbe passt auf offenes Feld
-PATTERN_ROW_BASE = (88 + 3, 140 + 3)        # erste Reihenspalte im vollen Vektor, Spieler am Zug / Gegner
-BOARD_CHANNEL_BASE = (0, 16)
+ROW_INFO_CHANNELS = eri.ROW_INFO_CHANNELS   # je Spieler 8: Fuellstand, voll, Farbe 5, Farbe passt auf offenes Feld
+PATTERN_ROW_BASE = eri.pattern_row_base(920)   # voller Vektor (Breite 920 ist keine loeserfreie Breite): 91 / 143
+BOARD_CHANNEL_BASE = eri.BOARD_CHANNEL_BASE
 
 
 def row_info_planes(full: torch.Tensor, planes: torch.Tensor) -> torch.Tensor:
-    """[B,16,6,6] aus dem vollen Flachvektor [B,W] und den Planes [B,C,6,6] (Kanaele 0-31 roh, 0/1).
-    "Farbe passt" = `dome.rs::accepts` (Slot da, nicht gefuellt, nicht gesperrt, WILD oder NORMAL mit geforderter
-    Farbe gleich der Reihenfarbe); NICHT geprueft sind Vollstaendigkeit der Reihe und die Reihenfolge-Sperre."""
-    b = full.shape[0]
-    out = []
-    for pl in (0, 1):
-        cols = PATTERN_ROW_BASE[pl] + torch.arange(6, device=full.device) * 6
-        fill = full[:, cols]                                                     # [B,6]
-        color = torch.stack([full[:, cols + 1 + k] for k in range(5)], dim=1)    # [B,5,6]
-        bc = BOARD_CHANNEL_BASE[pl]
-        pb = planes[:, bc:bc + 16]
-        open_cell = pb[:, 0] * (1.0 - pb[:, 1:7].sum(dim=1).clamp(max=1.0)) * (1.0 - pb[:, 15])   # [B,6,6]
-        normal_match = (pb[:, 7:12] * color.unsqueeze(-1)).sum(dim=1) * pb[:, 12]                 # [B,6,6]
-        has_color = color.sum(dim=1).clamp(max=1.0).unsqueeze(-1)                                 # [B,6,1]
-        fits = open_cell * (normal_match + pb[:, 13] * has_color).clamp(max=1.0)
-        row_map = lambda v: v.unsqueeze(-1).expand(b, 6, 6)                      # Reihenwert auf alle Zellen der Zeile
-        out.append(row_map(fill))
-        out.append(row_map((fill >= 0.999).float()))
-        out.extend(row_map(color[:, k]) for k in range(5))
-        out.append(fits)
-    return torch.stack(out, dim=1)
+    """[B,16,6,6] aus dem VOLLEN Flachvektor [B,W] und den Planes [B,C,6,6]. Die Rechnung steht seit Schritt B
+    im Baustein `engine/py/entity_row_info.py` (dort auch die Herleitung der Spaltenlage und die Definition von
+    "Farbe passt"); die Sonde arbeitet auf dem vollen Vektor, die Spaltenlage folgt seiner Breite."""
+    return eri.row_info_planes(full, planes, full.shape[1])
+
 
 # Schwellen aus par.4i-h-8 "Schritt A: Schwellen und Bauform, festgelegt VOR dem Lauf".
 THRESHOLDS = {"exact_own_projection_min": 0.90, "projection_bce_max": 0.02, "r2_estimated_score_min": 0.98,

@@ -21,6 +21,7 @@ pub mod chip_policy;
 pub mod chip_stage;
 pub mod dome;
 pub mod entity_infer;
+pub mod entity_row_info;
 pub mod envelope;
 pub mod execution;
 pub mod factory;

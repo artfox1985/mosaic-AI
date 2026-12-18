@@ -168,6 +168,19 @@
         "MOSAIC_NO_SOLVER_WARMSTART": "slice"
       }
     },
+    "b30": {
+      "description": "g3-b30 (Reihen-Info auf dem Zell-Token, PREREG_entity_net_tiling.md par.4i-h-8 Schritt B): Klasse b20 (Schueler ohne Loeser-Eingaben, Fenster 52.000, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, warm aus --load g2-b87s<N> mit MOSAIC_NO_SOLVER_WARMSTART slice, eigener Cache nosolver), einziger Unterschied entity_row_info true: das Netz rechnet 16 feste Reihen-Kanaele aus x_flat/x_planes und haengt sie vor dem Zell-Trunk an die Planes (conv.embed C+16 Eingaenge, die 16 neuen Spalten starten mit 0).",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip1_nosolver.h5",
+      "val_frac": 0.0192,
+      "value_head_param": "logistic",
+      "entity_row_info": true,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+        "MOSAIC_NO_SOLVER_INPUTS": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+      }
+    },
     "b21": {
       "description": "g3-b21 (Hilfskoepfe points/opp_points ohne Gradient, PREREG_entity_aux_heads.md par.7): wie b16 (Fenster 52.000, Cache chip1, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, Zwischenstaende je Viertel-Epoche, kein Form-Ziel aus der Suche, kein Weight Decay, warm aus --load g2-b87s<N>), einziger Unterschied points_weight 0.0: beide Hilfskoepfe bleiben im Netz, bekommen aber keinen Gradienten (opp_points folgt dem Punktegewicht, train.py Rollengewichte). Rundenbloecke auf dem Rumpfstand mit der kleinsten policy_val_loss ergeben g3-b23 (entity_g3_b11.ps1 -SourceCell b21, wie g3-b18 auf g3-b16).",
       "file_list": "data/window_entity_g3_52k.txt",

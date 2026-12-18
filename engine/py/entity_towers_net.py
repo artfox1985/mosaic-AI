@@ -202,6 +202,8 @@ class MosaicEntityTowersNet(MosaicEntityNet):
     _frozen_policy_only = False   # g2-b44: Phase 2 mit lernender Basis
     _frozen_value = False         # g2-b46 Abschnitt B: S3 fest
 
+    _row_info_supported = False   # Schritt B (par.4i-h-8): Reihen-Info nur am gemeinsamen Netz
+
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  d_model=48, entity_layers=2, entity_heads=4,
                  planes_channels=NUM_PLANES_CHANNELS, value_hidden=64,
