@@ -1,0 +1,40 @@
+{
+ "champion": "g3-b18s2_leafeu",
+ "freeze_date": "2026-12-18",
+ "preliminary": false,
+ "name_dialect": "hv",
+ "model_file": "model.onnx",
+ "pth_file": "model.pth",
+ "spec_file": "spec.json",
+ "model_source": "models/alphazero_g3-b18s2_leafeu.onnx",
+ "pth_source": "models/alphazero_g3-b18s2.pth",
+ "pth_note": "Checkpoint nach den Rundenbloecken (Stand 2026-12-15 18:04, zeitgleich mit dem ONNX-Export). Gespielt wird model.onnx; die Blockstufe liegt zusaetzlich als models/round_margin_blocks_g3-b18s2_r.pth im Modellordner und ist NICHT Teil des Artefakts.",
+ "spec_source": "evaluations/artifacts/g3_b18_tessa_specs/p2_g3-b18s2.spec.json",
+ "spec_note": "Spec der direkten Kante gegen Tessa (t97, 304:96). Sie ist models/g3-b18s2.spec.json (sha256 9795128a...) plus dem ausdruecklichen Feld single_pass_other_val 0; das ist der Bestand (SINGLE_PASS_OTHER_VAL_DEFAULT false, engine/src/net_mcts/knobs.rs:656), beide Specs spielen ohne gesetztes MOSAIC_SINGLE_PASS_OTHER_VAL gleich. Die Kanten t81/t82 und die Anker-Kante liefen mit models/g3-b18s2.spec.json bzw. deren Arena-Kopie.",
+ "sha256": {
+  "model.onnx": "7bed7c238a50b294a291dc90c40e44ca46f50db4728bc697f66d31075d466b71",
+  "model.pth": "60dab2eb324ba2597e3452bf763d7b00a22084ba44e436b97ae32a170d7115ec",
+  "spec.json": "18b4742004f3e57d6a672b9e5fd1b2abd152c0e2db3c3a564ea8890dfc97d38d"
+ },
+ "input_size": 888,
+ "num_actions": 451,
+ "contract_hash": "38924f14344daf15",
+ "contract_note": "contract_hash, input_size und num_actions aus mosaic_rust.engine_config_json() des eingefrorenen Wheels (im Artefakt-venv gelesen 2026-12-18). input_size ist der Vertragswert der Engine; das Entity-Netz liest planes C=79 plus flach 920 (native Beschreibung 'Entity C=79 d=48 Bloecke=2 Koepfe=4 ... flach=920').",
+ "engine_version": "1.1.0",
+ "wheels": [
+  "mosaic_rust-1.1.0-cp314-cp314-win_amd64.whl"
+ ],
+ "wheel_sha256": "f6b8adf7662ac9f544bb490ff0af16e785ae2ac6a1442cbbed3b9cb9250331cc",
+ "wheel_note": "Das live installierte Wheel zur Einfrierzeit (direct_url.json sha256 f6b8adf7..., geprueft 2026-12-18 gegen engine/target/wheels/mosaic_rust-1.1.0-cp314-cp314-win_amd64.whl): Build aus HEAD vom 2026-12-18 00:05; Anker-Drift am 2026-12-18 GRUEN (1.763 Schritte, anchor_v2_drift_live_wheel_20261218.json); die Anker-Kante lief auf diesem Wheel.",
+ "worker_python": {
+  "interpreter_relative": "venv/Scripts/python.exe",
+  "interpreter_note": "Relativ zu diesem Verzeichnis. Windows-venv, Python 3.14, pip install --no-index --no-deps aus der Wheel-Kopie (nur mosaic_rust), angelegt 2026-12-18."
+ },
+ "native_inference": "Die Spec traegt Seiten-Felder; Golden Probe, Referee und Server setzen MOSAIC_ENTITY_NATIVE=1 selbst (docs/promotion_checklist.md, Zusatz Entity-Champion).",
+ "training_manifest": null,
+ "training_note": "Kein Trainings-Manifest unter dem Namen g3-b18s2 im Modellordner (gesucht 2026-12-18: models/manifest_train_*). Herkunft: Kopf-Ast der g3, PREREG_entity_g4_experiment_plan.md par.9a/par.9a-3.",
+ "prereg": "evaluations/PREREG_entity_g4_experiment_plan.md",
+ "prereg_note": "Promotion in par.11 (Entscheid 2026-12-17) und par.11c (Vollzug 2026-12-18).",
+ "golden_probe_note": "tools/build_frozen_golden_probe.py --per-round 2 --sims 400 --c-puct 1.5 --seed-base 916001 --probe-seed-base 916101 --max-games 40 auf dem Wheel f6b8adf7...: 10 Sonden (3 mit pending_dome_choice), 40 Partien, 774 s, 2026-12-18 bis 10:38; GEBREMST (teilweise neben gumbel_scale_calibration). Referee-Selbsttest danach (frozen_referee_match --n-games 2): Handshake gruen, Golden-Selbsttest 10/10, zwei Echtpartien (evaluations/artifacts/referee_selftest_g3-b18s2.json).",
+ "repo_note": "model.onnx, model.pth und das Wheel sind NICHT im Repo (.gitignore, Nutzer-Entscheid 2026-09-23); getrackt werden Spec, Manifest, Golden Probe und wheel.sha256."
+}

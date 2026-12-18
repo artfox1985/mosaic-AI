@@ -13,11 +13,9 @@
 # Korpus: 3 Partien ueber play_net_self_play_game, Seeds [4242, 4243, 4244],
 # sims=8, c_puct=Default, kein Wurzelrauschen, deterministic=true,
 # record_rtv=false, Startspieler alternierend. Nicht gehashte Label-Felder:
-# ["round_transition_value", "bootstrap_value", "root_win_p", "search_sims", "tiling_choice"] (siehe NET_PARITY_EXCLUDED_FIELDS in self_play.rs).
+# ["state_exact_fields", "game_seed", "search_seed", "round_transition_value", "bootstrap_value", "root_win_p", "root_margin_mean", "root_margin_sq_mean", "search_sims", "tiling_choice"] (siehe NET_PARITY_EXCLUDED_FIELDS in self_play.rs).
 # Hash-Verfahren: FNV-1a-64 ueber die Record-JSONs.
-# Neu gesetzt 2026-12-01 wegen K9 (Typ-Konditionierung der obersten Stapelplatte,
-# PREREG_entity_search_generations.md par.3), Nutzer-Entscheid; vorher e9bf235d8537174d.
-champion	v35-b16_brierbest
-erzeugt	2026-12-01
+champion	g3-b18s2_leafeu
+erzeugt	2026-12-18
 engine	1.1.0
-hash	4e79cd64bb914d90
+hash	5e142eae20f4d6dc

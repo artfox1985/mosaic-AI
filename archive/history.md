@@ -24520,3 +24520,21 @@ Planungsgroessen (exklusiv, 10 Threads, sofern nicht vermerkt):
 | Arena Entity @400 nativ, je Partie | 8,6 s (g1-Zeit) | Wertziel par.10.37 |
 | Tessa Self-Play, Schwarm value_only @100 / @200 / @400 | 2,11 / 3,07 / 4,89 s je Partie | `PREREG_entity_g2_generation_sims.md` par.4b |
 | Lehrer-Lauf Tessa @100 mit Lehrer @400 / @800, 100 Partien | 733 / 963 s | `PREREG_entity_g2_generation_sims.md` par.4d |
+
+
+# Promotion g3-b18s2 (2026-12-17 bis 2026-12-18, Entity-Linie)
+
+**`g3-b18s2_leafeu` ist Champion** (Nutzer-Entscheid 2026-12-17; `models/champion.txt` seit 2026-12-18), das erste
+Entity-Netz auf dem Platz und Nachfolger von Tessa (v35-b16). Herleitung: `PREREG_entity_g4_experiment_plan.md` par.11,
+par.11b (Bau der Voraussetzungen) und **par.11c** (Vollzug).
+
+* **Kanten:** g3-b18s2 gegen Tessa **304:96** (t97, n 400, Margin +13,21 je Partie aus den Mittelwerten); g3-b06 gegen
+  Tessa 307:93 und 298:102 (t78/t79); g3-b18 gegen g3-b06 213:187 und 227:173 (t81/t82); Anker `hv4_anchor` @150
+  **50:0** (n 50). Champion-2-Kante gegen v34 entfaellt (Nutzer).
+* **Elo nach dem Fit** (Leitersegment 2, Anker fix 1000): `g3-b18s2@400` **1885 [1825; 1947]**; Tessa 1672 [1619; 1731].
+* **Diagnostiken:** 5b Anzeige-Fit je Modell und je Runde in `server.py`; R4/R4b fuer Entity nicht anwendbar; **5c
+  sigma/Prior 3,72, ueber der Schwelle 3** (erste Entity-Messung; die c_visit/c_scale-Familie oeffnet sich per Regel
+  wieder, Vergleichbarkeit mit den 2D-Werten ungeprueft); 5d Paritaets-Fixture Hash `5e142eae20f4d6dc`.
+* **Artefakt** `models/frozen_champions/g3-b18s2/` mit Wheel `f6b8adf7...` (Build aus HEAD 2026-12-18, Anker-Drift
+  gruen), Spec der t97-Kante, Golden Probe (10 Sonden, 40 Partien), venv ohne Netz, Referee-Selbsttest gruen.
+  **Zwei-Champion-Regel:** `frozen_champions/v34-b01` faellt heraus (Loeschung nur mit restic-Beleg und Freigabe).

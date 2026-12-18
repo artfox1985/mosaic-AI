@@ -1,5 +1,4 @@
 <!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b11 schlaegt g3-b01 +2,14 (z 3,0, par.15.8); g4-Kandidaten par.14. -->
-<!-- OFFEN: Promotion g3-b18s2 durchfuehren (Entscheid 2026-12-17; Koordinator, nach dem Entity-Bau der Werkzeuge) -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1193,3 +1192,6 @@ g4-Paket (52.000, Chip-Gedaechtnis) wiederholt und gegen dasselbe Paket ohne Kop
 (`PREREG_entity_g4_experiment_plan.md` par.9a). Ergebnis dort par.9a-2 (Regel par.15.3: kein Verfall, Stufe 2 entfaellt)
 und par.9a-3 (g3-b18 gegen g3-b06 +1,40 je Partie, z 2,27): der Kopf-Ast kommt in g4.
 
+
+**Nachtrag 2026-12-18:** Promotion g3-b18s2 vollzogen (`PREREG_entity_g4_experiment_plan.md` par.11c); der OFFEN-Punkt
+dieser Datei ist damit erledigt.

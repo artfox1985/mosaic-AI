@@ -23,14 +23,25 @@ dome-building board game with hidden information.
 
 ## Current Status
 
-**Champion: `v35-b16`, shown in the game as Tessa** (promoted 2026-10-09 after
+**Champion: `g3-b18s2`, the first network of the entity line** (promoted
+2026-12-18 after the full checklist, `evaluations/PREREG_entity_g4_experiment_plan.md`
+par.11c). The package is the ONNX export `alphazero_g3-b18s2_leafeu` (entity
+network under Gumbel search, native inference) with the spec of its direct edge
+against Tessa. Edges: against Tessa (`v35-b16`) 304:96 (n = 400, 200 fixed
+pairs, +13.2 points per game); the anchor edge against `hv4_anchor` 50:0 (fixed
+n = 50). After the fit `g3-b18s2@400` stands at **1885** (95% CI [1825, 1947]),
+Tessa at 1672 [1619, 1731]. The frozen artifact is
+`models/frozen_champions/g3-b18s2/`.
+
+**Predecessor: `v35-b16`, shown in the game as Tessa** (promoted 2026-10-09 after
 the full checklist, `evaluations/PREREG_v35_window.md` par.22 and par.22a). The
 package is the network `alphazero_v35-b16_brierbest` with a spec byte-identical
 to the `v34-b01` spec (start-dome search, round 5 played by the net search); tree
 reuse is not part of the spec. **Tessa** is the name the game shows for the
 reigning champion; the technical name stays in the ladder and the files
-(`models/champion.txt`). This is the final champion: `v35` was the last
-generation and the project is closed with it. For readers without a machine-learning
+(`models/champion.txt`). It was meant as the final champion (`v35` was the
+last generation of the 2D line); the entity line resumed the project on
+2026-11-30 and replaced it. For readers without a machine-learning
 background, [`docs/tessa_explained.html`](docs/tessa_explained.html) walks
 through how the network and the search find a move and where the learning
 signal comes from (open it in a browser). The distributable Windows bundle

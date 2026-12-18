@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Promotion g3-b18s2: Anzeige-Fit je Modell (par.11b) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c). -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Loeschung frozen_champions/v34-b01 (Nutzer-Freigabe, par.11c); c_scale-Familie nach 5c 3,72 (par.11c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -648,3 +648,40 @@ sollte sich das CI im Rahmen halten. der alt-champ v34 fliegt dann raus."* Die K
 fuer den Champion-Kandidaten fehlte die direkte Kante. Lauf: `tools/chains/entity_g3_b06_tessa_arena.ps1 -Candidate b18
 -Seed 2`, Tag t97, Arena-Seed 20261437, Aufbau wie t78/t79 (200 Paare fester Laenge @400, c_puct 1,5, Block 5, zwei
 Paesse roh, nativ). Gestartet 2026-12-17 22:02. Die Champion-2-Kante gegen v34 entfaellt (Nutzer, Zitat oben).
+
+**ERGEBNIS t97 (2026-12-17/18):** g3-b18s2 gegen Tessa **304:96** (n 400, 200 Paare, 40 Bloecke a 10), Siegdifferenz je
+Paar +1,04, McNemar p 2,9e-21; mittlere Punkte 67,29 gegen 54,08 (Margin +13,21 je Partie, aus den Mittelwerten). 6.417 s
+GEBREMST (Training g3-b29 daneben), 14 Threads. Artefakt
+`evaluations/artifacts/g3_b18_tessa_t97_g3-b18s2_vs_tessa_live_s20261437_fixed200.json`.
+
+### par.11c Vollzug der Promotion g3-b18s2 (2026-12-18)
+
+Nutzer 2026-12-18: *"fahre mit der promotion fort"*. Abgearbeitet nach `docs/promotion_checklist.md`.
+
+1. **set_champion:** `models/champion.txt` = `g3-b18s2_leafeu` (vorher `v35-b16_brierbest`); wirkt nach Server-Neustart.
+2. **Kanten im Register** (`evaluations/elo_history.csv`): t78/t79 (g3-b06 gegen Tessa 307:93, 298:102), t81/t82
+   (g3-b06 gegen g3-b18 187:213, 173:227), t97 (g3-b18s2 gegen Tessa 304:96), Anker (unten). Champion-2-Kante gegen
+   v34 entfaellt (Nutzer 2026-12-17).
+3. **Anker-Kante:** vorher Wheel aus HEAD gebaut, Anker-Drift GRUEN (1.763 Schritte Feld fuer Feld,
+   `anchor_v2_drift_live_wheel_20261218.json`). `frozen_referee_match` gegen `hv4_anchor`, Worker 150 Sims c_puct 0,3,
+   6 Worker, Seed-Basis 20262800, festes n 50: **50:0**, 416 s, Handshake ROT (Cross-Aera, vorgesehen), Golden-Selbsttest
+   GRUEN (`anchor_g3-b18s2_vs_hv4_anchor.json`). 50:0 laesst das Intervall der Kante nach oben offen.
+4. **Elo nach dem Fit** (Leitersegment 2, Anker fix 1000; `elo_tracker.py report` 2026-12-18, kein "NICHT mit
+   Anker"): `g3-b18s2@400` **1885 [1825; 1947]** aus 850 Partien; `g3-b06s1@400` 1880 [1815; 1952]; `g3-b06s2@400`
+   1847 [1786; 1912]; `v35-b16@400` (Tessa) 1672 [1619; 1731]; `v34-b01@400` 1587 [1535; 1643].
+5. **Diagnostiken:** 5b Anzeige-Fit je Modell steht in `server.py` (`_DISPLAY_CAL_BY_MODEL` "g3-b18s2_leafeu" A 0,0357 /
+   B 1,2225, je Runde in `_DISPLAY_CAL_BY_MODEL_ROUND`; Beleg `platt_g3-b18s2_dump_r1_5.json`), damit ist der Punkt
+   "Anzeige-Fit fehlt" aus par.11b erledigt. R4/R4b fuer Entity nicht anwendbar (par.11b). **5c sigma/Prior:
+   Verhaeltnis 3,72** (Median, n 269 Zustaende, 400 Sims, Spec `g3-b18s2.spec.json`, nativ; je Runde 3,53 / 3,86 /
+   4,60 / 3,27 / 3,64; `gumbel_scale_calibration_g3-b18s2_leafeu.json`). **Das liegt ueber der Schwelle 3: nach
+   Checkliste oeffnet sich die c_visit/c_scale-Familie per Regel wieder.** Erste 5c-Messung der Entity-Linie; die
+   2D-Werte lagen bei 1,47 bis 2,92 (v21 bis v31). Ob der Wert ueber die Bauformen vergleichbar ist (Wertkopf Margin
+   statt WDL), ist UNGEPRUEFT. Folge fuer g4: Kandidat im Plan S4 (Gleichgewicht laege bei c_scale 0,269 laut Werkzeug).
+   5d Paritaets-Fixture neu, Hash `5e142eae20f4d6dc`, im frischen Prozess ohne Variable gruen.
+6. **Artefakt** `models/frozen_champions/g3-b18s2/`: model.onnx (sha256 7bed7c23...), model.pth (60dab2eb...),
+   spec.json = Spec der t97-Kante (18b47420..., gleich `g3-b18s2.spec.json` plus ausdruecklich `single_pass_other_val`
+   0 = Bestand), Wheel f6b8adf7... (= live installiert), venv ohne Netz, Golden Probe 10 Sonden / 40 Partien (774 s,
+   GEBREMST), Referee-Selbsttest gruen (Handshake gruen, Golden 10/10, 2 Partien;
+   `referee_selftest_g3-b18s2.json`).
+7. **Zwei-Champion-Regel:** `frozen_champions/` haelt jetzt g3-b18s2 und v35-b16; **v34-b01 faellt heraus** (Loeschung
+   nur mit restic-Beleg und pfadgenauer Nutzer-Freigabe, offen).
