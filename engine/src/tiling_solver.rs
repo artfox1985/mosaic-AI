@@ -115,6 +115,25 @@ pub enum TilingStep {
     End,
 }
 
+/// Weg A aus `PREREG_entity_net_tiling.md` par.4i-h-10 (Nutzer 2026-12-18): die Reihen-Sperre
+/// `tiled_max_row` gilt nur "for the rest of the phase" (`docs/engine_manual.md` Zeilen 142-145, 174)
+/// und wird erst beim Uebergang Drafting -> Tiling zurueckgesetzt (`game.rs:1421`). Ausserhalb der
+/// Tiling-Phase steht darum der Wert des LETZTEN Tilings im Zustand; eine Vorschau auf das kommende
+/// Tiling muss mit -1 beginnen, wie das echte. Der Ruecksetzer sitzt an den Einstiegen, NICHT in
+/// `chippable_rows`: innerhalb der simulierten Tiling-Folge (Klone in Phase Drafting) muss die beim
+/// Legen gesetzte Sperre weiter gelten, und der Cache-Schluessel (`tiling_key`, ohne Phase) sieht so
+/// den Zustand, den das echte Tiling haette. In Phase Tiling: unveraendert, ohne Klon.
+fn with_tiling_start_locks(state: &GameState) -> std::borrow::Cow<'_, GameState> {
+    if state.phase == crate::state::Phase::Tiling || state.players.iter().all(|p| p.tiled_max_row < 0) {
+        return std::borrow::Cow::Borrowed(state);
+    }
+    let mut s = state.clone();
+    for p in s.players.iter_mut() {
+        p.tiled_max_row = -1;
+    }
+    std::borrow::Cow::Owned(s)
+}
+
 /// Mit Bonusplättchen komplettierbare Reihen, die danach platzierbar sind
 /// (Reihenfolge oben→unten via `tiled_max_row` respektiert).
 pub(crate) fn chippable_rows(state: &GameState, pi: usize) -> Vec<usize> {
@@ -304,6 +323,8 @@ fn solve_rec_ordered(
 /// Maximal erreichbare Tiling-Punkte (Linien + Spezial-Boni) für Spieler `pi`,
 /// ausgehend vom aktuellen Brett (Drafting-Ende). GREEDY-Chips (Hot-Path).
 pub fn solve_max_tiling_points(state: &GameState, pi: usize) -> i32 {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     let mut budget = NODE_BUDGET;
     solve_rec(state, pi, 0, false, &mut budget)
 }
@@ -311,6 +332,8 @@ pub fn solve_max_tiling_points(state: &GameState, pi: usize) -> i32 {
 /// Wie `solve_max_tiling_points`, aber mit exakter Chip-Allokationssuche.
 /// Nur für den echten KI-Zug (einmalig) gedacht — NICHT für MCTS-Blätter.
 pub fn solve_max_tiling_points_exact(state: &GameState, pi: usize) -> i32 {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     let mut budget = NODE_BUDGET;
     solve_rec(state, pi, 0, true, &mut budget)
 }
@@ -619,6 +642,8 @@ pub(crate) fn endaware_stats_summary_for_test() -> (u64, usize, u32) {
 /// Optimaler finaler Runden-Score für Spieler `pi`: aktueller Score +
 /// max. Tiling-Punkte + (fixe) Boden-/Marker-Strafen.
 pub fn solve_round_final_score(state: &GameState, pi: usize) -> i32 {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     // Task #32 (`profiling.rs`-Modulkopf "Task #32"): Haupteinstiegspunkt der
     // "tiling_solver"-Kategorie -- die interne Rekursion (`solve_rec`) bleibt
     // uninstrumentiert (siehe dortige Regel "keine Rekursion einzeln zaehlen").
@@ -789,6 +814,8 @@ fn cached_projection(state: &GameState, pi: usize) -> TilingProjection {
 /// Anzeige heute als `tiling_potenzial` (lib.rs) und der Encoder als
 /// `estimated_score` (features.rs Abschnitt 5).
 pub fn project_max_tiling(state: &GameState, pi: usize) -> TilingProjection {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     // Dieselbe Profiling-Kategorie wie die beiden anderen Einstiege (Task #32).
     crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::TilingSolver, || {
         cached_projection(state, pi)
@@ -849,6 +876,8 @@ fn solve_rec_endaware(state: &GameState, pi: usize, depth: u32, budget: &mut u32
 /// `solve_round_final_score(..) + calculate_end_scoring(Brett DAVOR, ..)`,
 /// die sich auf zwei VERSCHIEDENE Brettzustände bezog (siehe Doc dort).
 pub fn solve_round_final_score_endaware(state: &GameState, pi: usize) -> i32 {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     // Task #32: zweiter Haupteinstiegspunkt der "tiling_solver"-Kategorie --
     // wird an JEDEM `round5.rs`-Alpha-Beta-Blatt aufgerufen (siehe
     // `profiling.rs`-Modulkopf); die daraus resultierende Verschachtelung mit
@@ -1067,6 +1096,8 @@ impl TilingBudgetStats {
 }
 
 pub fn top_k_tilings(state: &GameState, pi: usize, k: usize) -> Vec<TilingOutcome> {
+    let start_locks = with_tiling_start_locks(state);
+    let state = &*start_locks;
     let mut out: Vec<TilingOutcome> = Vec::new();
     let mut budget = NODE_BUDGET;
     // Spiegelknopf (PREREG_tie_mirror.md par.2): ungespiegelt exakt der Bestand.
@@ -2167,6 +2198,43 @@ mod tests {
         assert!(solve_max_tiling_points(&s, 0) >= 1);
         let first = best_first_step(&s, 0);
         assert!(matches!(first, TilingStep::Chips { row: 2, .. } | TilingStep::Place(_)));
+    }
+
+    /// Weg A (par.4i-h-10): Szenario von `uses_chips_to_complete_and_place` mit einer Sperre 4 aus
+    /// dem letzten Tiling. Im Drafting zaehlt sie nicht (die Vorschau beginnt wie das echte Tiling
+    /// bei -1), in Phase Tiling schon (Reihe 2 liegt ueber der Sperre, Chips sind dort verboten).
+    fn chip_row2_state(phase: Phase, lock: i32) -> GameState {
+        use crate::dome::BonusChip;
+        let mut s = tiling_state(7);
+        s.players[0].pattern_lines[2].add_tiles(&[Rot]);
+        for i in 0..4 {
+            s.players[0].bonus_chips.push(BonusChip { chip_id: i, colors: vec![Rot] });
+        }
+        s.players[0].dome_grid.place_dome_tile(build_dome_tile_pool()[2].clone(), 1, 0).unwrap();
+        s.players[0].tiled_max_row = lock;
+        s.phase = phase;
+        s
+    }
+
+    #[test]
+    fn stale_lock_from_last_tiling_is_ignored_outside_tiling() {
+        let fresh = chip_row2_state(Phase::Drafting, -1);
+        let stale = chip_row2_state(Phase::Drafting, 4);
+        assert!(solve_max_tiling_points(&fresh, 0) >= 1);
+        assert_eq!(solve_max_tiling_points(&stale, 0), solve_max_tiling_points(&fresh, 0));
+        assert_eq!(solve_round_final_score(&stale, 0), solve_round_final_score(&fresh, 0));
+        assert_eq!(solve_round_final_score_endaware(&stale, 0), solve_round_final_score_endaware(&fresh, 0));
+        assert_eq!(project_max_tiling(&stale, 0), project_max_tiling(&fresh, 0));
+        assert_eq!(stale.players[0].tiled_max_row, 4, "der Zustand selbst bleibt unberuehrt");
+    }
+
+    #[test]
+    fn lock_still_applies_in_tiling_phase() {
+        let locked = chip_row2_state(Phase::Tiling, 4);
+        assert_eq!(solve_max_tiling_points(&locked, 0), 0, "Reihe 2 liegt ueber der Sperre 4");
+        assert!(chippable_rows(&locked, 0).is_empty());
+        let open = chip_row2_state(Phase::Tiling, -1);
+        assert!(solve_max_tiling_points(&open, 0) >= 1);
     }
 
     #[test]

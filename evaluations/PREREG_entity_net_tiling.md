@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Bau Weg A gegen die veraltete Reihen-Sperre in der Loeser-Vorschau, vom Nutzer entschieden (par.4i-h-10 Punkt 6: chippable_rows nur in Phase Tiling sperren, Abnahme per Sonde, danach Anker-Invarianz); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B gebaut (Reihen-Info im Entity-Netz, Paritaeten und Anker gruen): Nutzer-Wort fuer Training g3-b30, dann Kostentor und Arena (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A gebaut (Reihen-Sperre der Vorrunde an den Loeser-Einstiegen zurueckgesetzt): Wheel erst nach t104/t105, dann Anker und Abnahme-Sonde, bei Anker ROT Nutzer-Entscheid (par.4i-h-10 Punkt 7); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B: Training g3-b30 laeuft, danach Kostentor und Arena t104/t105 (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2692,7 +2692,7 @@ Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben spe
 Reihen, die am echten Rundenende frei sind. **Geprueft am 2026-12-18, Ergebnis in par.4i-h-10:** es wird nirgends
 abgefangen und greift in 20,7 % der Drafting-Zustaende.
 
-### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Sonde gelaufen, nichts korrigiert)
+### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Sonde gelaufen, Weg A gebaut, Wheel nach t104/t105)
 
 **Nutzer-Entscheid 2026-12-18:** *"das ist ein fehler und gehört korrigiert."* Und zur Reichweite: *"estimated score
 wird zwar hinfällig wenn net tiling life geht für das netz. aber für die server games bleibt es ja aktiv"*. Die
@@ -2815,3 +2815,34 @@ Alternative hier.
   (`estimated_score` alt, Projektion neu), bevor Schritt A oder ein Netz mit Loeser-Eingaben wieder darauf trainiert;
   den Satz in `PREREG_round_transition_search_sampling.md` par.18.2 (Zeile 1818) richtigstellen; die Fix-Grenze fuer
   Elo-Kanten registrieren (Punkt 4).
+
+**7. WEG A GEBAUT (2026-12-18, Nutzer: *"kümmer dich um die implementierung weg a aus par.4i-h-10"*); Wheel noch NICHT
+installiert.**
+
+- **Bau, abweichend vom Auftrag in Punkt 6, mit Grund:** nicht in `chippable_rows`, sondern an den Einstiegen des
+  Loesers. Grund: die Loeser-Rekursion spielt das Tiling auf KLONEN des Ausgangszustands durch; die tragen dessen Phase
+  (Drafting), und `round_end.rs:248-249` setzt beim simulierten Legen `tiled_max_row` hoch. Eine Phasenpruefung in
+  `chippable_rows` haette darum auch die IM simulierten Tiling entstandene Sperre ausgeschaltet (Regel: "for the rest
+  of the phase"). Dazu kennt der Cache-Schluessel (`tiling_key`) keine Phase; ein Drafting-Zustand mit alter Sperre L
+  und ein Tiling-Zustand mit echter Sperre L haetten denselben Schluessel bei verschiedenem Wert. Gebaut ist darum
+  `with_tiling_start_locks` (`engine/src/tiling_solver.rs`): ausserhalb von Phase Tiling ein Klon mit `tiled_max_row`
+  -1 fuer beide Spieler, wie beim echten Uebergang (`game.rs:1421`); in Phase Tiling unveraendert ohne Klon. Eingesetzt
+  an `solve_max_tiling_points`, `solve_max_tiling_points_exact`, `solve_round_final_score`,
+  `solve_round_final_score_endaware`, `project_max_tiling`, `top_k_tilings` (damit `round5_best_outcome`).
+  `chippable_rows` selbst, und damit `chip_policy.rs` und `tiling_enumeration.rs`, ist unveraendert. Die
+  `best_first_step*`-Einstiege (echter Tiling-Zug, Phase Tiling) sind nicht beruehrt. Zustand, Record-Feld und P.14
+  bleiben, wie sie sind.
+- **NICHT korrigiert (gehoert nicht zu Weg A, Befund beim Bau):** das Flachmerkmal "Chip-Abschliessbarkeit pro
+  Musterreihe" (`chippable_tiling_rows`, `serialize.rs`/`self_play.rs`, Filter `ri >= tiled_max_row`, Kommentar
+  `round_end.rs:484`) liest die Sperre im Drafting ebenso veraltet. Es ist eine LOESERFREIE Netz-Eingabe; eine Korrektur
+  verschiebt die Eingaben aller Netze. Nutzer-Entscheid offen.
+- **Tests:** `stale_lock_from_last_tiling_is_ignored_outside_tiling` (Drafting, Sperre 4 der Vorrunde, angefangene
+  Reihe 2 mit Chips: alle fuenf Einstiege gleich wie mit Sperre -1, der Zustand selbst bleibt 4; vor dem Bau schlug er
+  fehl, weil Reihe 2 ueber der Sperre lag) und `lock_still_applies_in_tiling_phase` (dieselbe Stellung in Phase
+  Tiling: 0 Punkte, `chippable_rows` leer). `cargo test --release --lib tiling_solver` 53 bestanden.
+- **Reihenfolge (Grund: Paarung der b30-Arena):** g3-b18 liest die Loeser-Eingaben und waere nach dem Fix ein
+  anderer Spieler; t104/t105 werden je Block gegen t91/t92 gepaart, die VOR dem Fix liefen. Darum wird das Wheel mit
+  Weg A erst NACH t104/t105 gebaut und installiert; danach Anker-Invarianz (Erwartung ROT, Punkt 4: Nutzer-Entscheid)
+  und die Abnahme an echten Stellungen aus Punkt 6 (Sonde `stale_tiling_lock_in_solver_preview.py`, erwartet 0
+  abweichende Zustaende). Ab dann gilt die Fix-Grenze: Kanten von Spielern mit Loeser-Eingaben davor und danach werden
+  nicht gemischt.
