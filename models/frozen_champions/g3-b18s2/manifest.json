@@ -30,6 +30,8 @@
   "interpreter_relative": "venv/Scripts/python.exe",
   "interpreter_note": "Relativ zu diesem Verzeichnis. Windows-venv, Python 3.14, pip install --no-index --no-deps aus der Wheel-Kopie (nur mosaic_rust), angelegt 2026-12-18."
  },
+ "display_name": "Sumsi",
+ "display_name_note": "Nutzer 2026-12-18. Informativ: die GUI liest den Anzeigenamen aus static/js/app.js (AI_DISPLAY_NAME), nicht aus dem Artefakt.",
  "native_inference": "Die Spec traegt Seiten-Felder; Golden Probe, Referee und Server setzen MOSAIC_ENTITY_NATIVE=1 selbst (docs/promotion_checklist.md, Zusatz Entity-Champion).",
  "training_manifest": null,
  "training_note": "Kein Trainings-Manifest unter dem Namen g3-b18s2 im Modellordner (gesucht 2026-12-18: models/manifest_train_*). Herkunft: Kopf-Ast der g3, PREREG_entity_g4_experiment_plan.md par.9a/par.9a-3.",

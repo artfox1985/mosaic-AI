@@ -70,7 +70,7 @@ let AI_PLAYER   = 1;   // die KI ist immer Spieler 2 (Index 1)
 // EINE Stelle statt verstreuter Literale: der Name wandert ueber `names` in den
 // Log-Kopf, und die Auswertung nimmt ohnehin das strukturierte Feld `ai_player`,
 // nie den Namen -- Alt-Logs mit 'KI' bleiben damit lesbar.
-const AI_DISPLAY_NAME = 'Tessa';
+const AI_DISPLAY_NAME = 'Sumsi';
 let AI_THINKING = false;
 
 // Lehrer-Modus (Task #97): 0=aus, 1=Kandidaten, 2=+Bewertungen, 3=+Coach-Feedback.

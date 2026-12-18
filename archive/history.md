@@ -24525,7 +24525,7 @@ Planungsgroessen (exklusiv, 10 Threads, sofern nicht vermerkt):
 # Promotion g3-b18s2 (2026-12-17 bis 2026-12-18, Entity-Linie)
 
 **`g3-b18s2_leafeu` ist Champion** (Nutzer-Entscheid 2026-12-17; `models/champion.txt` seit 2026-12-18), das erste
-Entity-Netz auf dem Platz und Nachfolger von Tessa (v35-b16). Herleitung: `PREREG_entity_g4_experiment_plan.md` par.11,
+Entity-Netz auf dem Platz und Nachfolger von Tessa (v35-b16); in der GUI heisst es **Sumsi** (Nutzer 2026-12-18). Herleitung: `PREREG_entity_g4_experiment_plan.md` par.11,
 par.11b (Bau der Voraussetzungen) und **par.11c** (Vollzug).
 
 * **Kanten:** g3-b18s2 gegen Tessa **304:96** (t97, n 400, Margin +13,21 je Partie aus den Mittelwerten); g3-b06 gegen

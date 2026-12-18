@@ -685,3 +685,5 @@ Nutzer 2026-12-18: *"fahre mit der promotion fort"*. Abgearbeitet nach `docs/pro
    `referee_selftest_g3-b18s2.json`).
 7. **Zwei-Champion-Regel:** `frozen_champions/` haelt jetzt g3-b18s2 und v35-b16; **v34-b01 faellt heraus** (Loeschung
    nur mit restic-Beleg und pfadgenauer Nutzer-Freigabe, offen).
+8. **Anzeigename:** Nutzer 2026-12-18: *"neuer name is Sumsi"*. `static/js/app.js` (`AI_DISPLAY_NAME`) und die vier Texte in
+   `static/index.html` tragen "Sumsi"; Tessa bleibt der Name von v35-b16.

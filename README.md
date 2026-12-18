@@ -23,7 +23,8 @@ dome-building board game with hidden information.
 
 ## Current Status
 
-**Champion: `g3-b18s2`, the first network of the entity line** (promoted
+**Champion: `g3-b18s2`, shown in the game as Sumsi**, the first network of the
+entity line (promoted
 2026-12-18 after the full checklist, `evaluations/PREREG_entity_g4_experiment_plan.md`
 par.11c). The package is the ONNX export `alphazero_g3-b18s2_leafeu` (entity
 network under Gumbel search, native inference) with the spec of its direct edge
