@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform weitgehend lernbar, Schritt A unentschieden: 90,6 % exakt oder R2 0,97, nicht beides (par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Stufe (c) Reihen-Info auf den Token auswerten (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token fast exakt lernbar: 92,5 % exakt, R2 0,979, Schwelle 0,98 knapp verfehlt (Schritt A, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nutzer-Entscheid Korrekturweg fuer die veraltete Reihen-Sperre in der Loeser-Vorschau, Fehler gemessen, Korrektur beschlossen (par.4i-h-10 Punkt 5: Weg A im Loeser oder Weg B im Zustand); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Stufe (c): Nutzer-Entscheid, ob R2 0,979 statt 0,98 als lernbar gilt, dann Schritt B (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2367,6 +2367,21 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   (veraltete Reihen-Sperre, 11,3 % der Drafting-Zustaende mit falscher eigener Projektion); der Sperrstand liegt im
   loeserfreien Eingang (Flachspalten 791-792, P.14), der Fehler ist also eine lernbare Regel, kein unsichtbares
   Rauschen. Er bleibt in (ii) und (c) gleich und kuerzt sich im Vergleich weg.
+  **ERGEBNIS Stufe (c) (2026-12-18): die Reihen-Information traegt, F2 ist der Ort; die Schwellen sind bis auf R2 der
+  Gegnerseite erreicht (0,9789 gegen 0,98), formal also UNENTSCHIEDEN.** Artefakt
+  `solver_value_learnability_curve_cells_rowinfo.json`, Wanduhr 2.691,6 s, GPU; Abbruch durch Geduld nach 10 Epochen.
+  Val 197.992 Zeilen, beste Epoche 8: exakt eigene **92,5 %**, BCE **0,0070**, R2 eigen / Gegner **0,9801 / 0,9789**.
+  Gegen (ii) je Epoche, gleicher Seed: exakt +44,8 pp (Epoche 1) bis +8,5 pp (Epoche 10), in Epoche 8 +12,9 pp; R2 eigen
+  +0,025 bis +0,098. (c) erreicht nach 4 Epochen (90,4 %), was (ii) in 20 nicht erreichte (86,6 %). Je Runde (Epoche
+  8): R1 99,6 %, R2 91,6 %, R3 91,4 %, R4 90,6 %, R5 90,1 % (n wie oben); R2 eigen 0,967-0,985. Epoche 10: R2 0,9797 /
+  0,9826, exakt 92,0 %.
+  **Verdikt:** nach der Regel (alle drei Schwellen in derselben besten Epoche) unentschieden, Abstand 0,0011 in R2 der
+  Gegnerseite; exakt und BCE klar erfuellt. Stufe (c) war die letzte registrierte Stufe; ob der Abstand als "lernbar"
+  gilt, entscheidet der Nutzer (keine nachtraegliche Schwellenaenderung). Lesart (HERLEITUNG): die Vorschau ist aus dem
+  loeserfreien Eingang in einem Vorwaertspass fast exakt lernbar, wenn die Musterreihen auf den Zell-Token liegen;
+  ohne diese Verknuepfung bleibt die Zellform bei 87 %. Folge fuer Schritt B: der lernbare Zweig (Eingang bzw. Bauform
+  des Linien-Netzes aendern, F2) ist der naechste Kandidat; ob 92,5 % exakt in Zuege uebersetzen, ist offen
+  (D3-Warnung: 7 % abweichende Zuege kosteten -8,44).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
