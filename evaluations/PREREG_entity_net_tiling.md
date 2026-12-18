@@ -2447,6 +2447,14 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   uebersprungen. Warmstart-Gleichheit und Default-aus nur als Tests auf Mini-Netzen belegt (Schwelle 1e-5; SHA-256
   nach einem Trainingsdurchgang auf 2 Batches HEAD gegen Arbeitsbaum gleich); ein Epochenlauf auf echtem Cache fehlt
   (UNGEPRUEFT), der Warmstart aus g2-b87 zeigt sich beim Trainingsstart (Meldung der Spaltenerweiterung).
+  **TRAINING g3-b30 gestartet (2026-12-18 20:36, Nutzer: *"Ja, g3-b30 trainieren"*):** `tools/chains/entity_g3_b20.ps1
+  -Cell b30` (Kette um den Parameter erweitert, Commit `4aa41726`), Status `logs/g3_b30.status`. Warmstart-Meldung
+  gelesen: `conv.embed.weight` 79 -> 95, 16 Spalten mit 0. **Befund am Rande:** `flat_branch.0.weight` startet FRISCH
+  ("Shape-Mismatch"): g2-b87s1 hat Flachbreite 890, das loeserfreie Netz 828; der `slice`-Zweig in `train.py` (Zeilen
+  2227-2229) greift nur bei Differenz genau 92 (890 - 92 = 798). Derselbe Pfad gilt fuer g3-b20 (gleicher Checkpoint,
+  gleiche Breiten, Code dort nicht geaendert; HERLEITUNG, b20-Log nicht erhalten). Die Beschreibung "Warmstart slice"
+  in der Kette und oben trifft also fuer die Flach-Eingangsschicht nicht zu; der Vergleich b30 gegen b20 bleibt gleich
+  gebaut.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
