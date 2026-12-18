@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8; Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4. -->
 <!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); Promotion g3-b18s2: Anzeige-Fit je Modell (par.11b) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
@@ -46,11 +46,13 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | T3 | TD-Bootstrap fuer den Formteil des Hauptkopfs (Ziel = verbuchter Teil plus Verteilung an einer spaeteren Stellung, Muster Zielquelle `d`) | ebd. par.14, par.15.5 Nr. 7 | NICHT gebaut; Horizont und Lehrer offen | vorhanden (Partien) | weniger Rauschen aus dem Partie-Ende, dafuer Netzfehler im Ziel (Praezedenz Horizont 3 schlechter als 2, `PREREG_bootstrap_horizon.md` par.9f); Hauptkopf spielt nur R5 und lehrt die R4-Bloecke |
 | T4 | Policy-Verlust nach Zielsicherheit gewichten | ebd. par.14 (Zielrauschen, Hebel 3) | NICHT gebaut | Sicherheitsmass je Record fehlt; Kandidaten (UNGEPRUEFT): Besuchs-Entropie, Gumbel-Abstand der Finalisten, zweite Suche | Rauschboden: zwei Suchen desselben Netzes 0,76 nats auseinander, Zug verschieden in 26,5 Prozent (n 14.407, `PREREG_entity_g3_window.md` par.13.4) |
 | T5 | weicheres Policy-Ziel (Temperatur) | ebd. par.14 (Hebel 2) | NICHT gebaut (grep `train.py` nach Temperatur des Ziels ohne Treffer, 2026-12-11) | vorhanden | wie T4; T4 und T5 greifen am selben Rauschen an und waeren im Plan ein vermengungsgefaehrdetes Paar |
+| T6 | Rumpftiefe: 4 statt 2 Entity-Schichten (d_model 48, 4 Koepfe unveraendert), als eigener Ast mit Kaltstart auf demselben Korpus (Nutzer 2026-12-18: *"ja, nimm Rumpftiefe in den g4-Versuchsplan auf"*) | par.8 Nr. 1, par.6a (Rumpf traegt, Policy +0,19 nats) | Knopf vorhanden: `--entity-layers` (`train.py:4003`, Default 2; Rezept `models/entity_g3_train.recipe.json` `entity_layers` 2); UNGEPRUEFT, ob der native Inferenzpfad mehr als 2 Schichten liest | vorhanden | hebt eher die Policy als den Wert (par.6a: Wert spaet am Flach-Zweig); Rumpf ist 1,9 Prozent der Parameter, mehr Schichten verteuern die Inferenz wenig; jeder Warmstart bricht (par.3), darum Kaltstart mit 2 Seeds plus Arena |
 
 Nicht in Plan T4, mit Grund:
 - **Beitrag des Attention-Rumpfs** (`PREREG_entity_capacity_probe.md` par.4, Bauform-Vorschlag `PREREG_entity_g3_window.md`
   par.14): eine Ablation ohne Training, kein Faktor. Ihr Ergebnis kann eine Bauform-Frage fuer g4 ausloesen (Tiefe des
-  Rumpfs), die dann als eigener Ast laeuft, weil eine neue Bauform jeden Warmstart bricht.
+  Rumpfs), die dann als eigener Ast laeuft, weil eine neue Bauform jeden Warmstart bricht. Die Ablation ist gelaufen (par.6a: Rumpf traegt);
+  die Tiefenfrage steht seit 2026-12-18 als T6 im Plan.
 - **Hilfskoepfe am gemeinsamen Netz** (`PREREG_entity_aux_heads.md` par.7): ENTSCHIEDEN 2026-12-16 (par.7.8 dort): die Koepfe TRAGEN, ohne sie (g3-b23, Punktegewicht 0) verliert das Netz gegen g3-b18 gepoolt -1,83 Punkte je Partie (z -3,02, 80 Bloecke), gut die Haelfte in R1 am Startspielerstein; Punktegewicht 0,5 bleibt, g4 traegt die Koepfe weiter; kein Arm in Plan T4
   (STATUS Abschnitt 3); hier nur erinnert.
 
@@ -400,6 +402,7 @@ SCHWERPUNKT der g4-Planung, noch keine Faktoren, kein Bau. Die Fragen:
    demselben Korpus als EIGENER Ast (eine neue Bauform bricht jeden Warmstart, par.3); Auslastungssonde Stufe 2.
 5. Prueffolge: Untergrenze (3a), die g3-Lesung (Faktoren A, D, E), die Attention-Ablation (par.6), dann die
    Bauform-Frage.
+6. **Schwerpunkt bestaetigt (Nutzer 2026-12-18):** *"und g4 kuemmern wir uns prinzipiell mehr ums netz an sich."* Die Rumpftiefe steht als T6 in par.3; die Prueffolge in Nr. 5 gilt weiter (Untergrenze 3a zuerst).
 
 ## par.9 Bestaetigungs-Arena des kombinierten Rezepts vor der g4-Erzeugung (PLAN 2026-12-14, nichts gebaut)
 

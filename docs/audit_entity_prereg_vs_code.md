@@ -253,7 +253,7 @@ Urteile: u = umgesetzt, F = fehlt, W = widerspricht, n = nicht pruefbar, k = kei
 | 4i-h-5, 4i-f | Loeser-Lernziel-Kopf zurueckgebaut | siehe solver_target_head | u |
 | 4i-h-7, 4i-h-6 | S3/chip_stage | ungetrackt, ausgenommen | n |
 
-### PREREG_entity_root_win_p_blend (OFFEN)
+### PREREG_entity_root_win_p_blend (UEBERHOLT seit 2026-12-18)
 | par | Entscheid | Fundstelle | Urteil |
 |---|---|---|---|
 | 2/3 | Voraussetzung `root_win_p` = P(Sieg) in Records; Arm nicht gebaut | `net_mcts/root_report.rs:153,214` (Ag) | u |

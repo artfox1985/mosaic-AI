@@ -1,5 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Ist `root_win_p` (P(Sieg) der Suche) als zerlegte Kreuzentropie ein besseres Beimischungs-Ziel des Wertkopfs als `root_q` (Folgearbeit M5, Arm g2-b09)? | Beleg: nicht gemessen, nichts gebaut (par.3); Voraussetzung erfuellt: `root_win_p` steht als P(Sieg) in den g2-Records (par.2). -->
-<!-- OFFEN: nicht gemessen, nichts gebaut (par.3) -->
+<!-- STATUS: UEBERHOLT | Frage: Ist `root_win_p` (P(Sieg) der Suche) als zerlegte Kreuzentropie ein besseres Beimischungs-Ziel des Wertkopfs als `root_q` (Folgearbeit M5, Arm g2-b09)? | Beleg: nicht gemessen, nichts gebaut; der Wertkopf der Linie lernt seit den Blockstufen ohne Seiten-Zerlegung, der Arm wirkte nur noch ueber den Rumpf der Stufe 1 (Nutzer 2026-12-18, par.4). -->
 # Entity-Linie: Beimischung gegen `root_win_p` statt `root_q` (M5, Arm g2-b09)
 
 ## par.0 Herkunft
@@ -35,3 +34,23 @@ Kein Lauf, nichts gebaut: in `models/` und `evaluations/artifacts/` liegt am 202
 Namen (per `ls` nachgesehen). Bezugspunkt, Leseregel und Entscheidungsmetrik werden vor dem Training registriert;
 HERLEITUNG des Koordinators: seit der Armtabelle hat sich der Bezug der Linie von g2-b01 auf g2-b25 / g2-b28 verschoben (lambda-Sweep, Arenen
 gegen g2-b28sN), welcher Bezug fuer g2-b09 gilt, ist offen.
+
+
+## par.4 Verdikt: UEBERHOLT (Nutzer 2026-12-18)
+
+Auf die Frage, ob die Prereg noch offen sei, und den Vorschlag des Koordinators gesetzt (Nutzer: *"ja, setz root_win_p
+auf ueberholt"*). Kein Lauf, nichts gebaut. Begruendung, am 2026-12-18 geprueft:
+
+- **Kein Trainingscode liest `root_win_p`** (Grep ueber `*.py` ohne Worktrees: nur Sonden und Tests unter
+  `tools/probes/` und `tools/tests/`).
+- **Die Beimischung gegen `root_q` ist im g3-Rezept aktiv, aber nur in Stufe 1:** `engine/py/corpus_dataset.py`
+  `prepare_margin_side_mix` mischt den Seiten-Term mit p_root = (`root_q` + 1) / 2; `models/entity_g3_train.recipe.json`
+  setzt `value_target_lambda_by_round` 0,3 in allen Runden (so auch im Manifest von g3-b14s2). Die Blockstufen, aus
+  denen der Wertkopf von g3-b18 kommt, lernen dagegen ohne Seiten-Zerlegung gegen die gefaltete Verteilung
+  (`PREREG_entity_round_result_heads.md` par.11, "KORREKTUR DES VERLUSTS").
+- **Folge (HERLEITUNG):** der Arm erreichte das Spiel nur noch ueber den Rumpf der Stufe 1, Runde 5 und den Lehrer;
+  deshalb hat ihn schon der g3-Plan nicht aufgenommen (`PREREG_entity_g3_experiment_plan.md`, "Nicht aufgenommen, mit Grund").
+- **Einziger Messpunkt zu `root_win_p`:** `PREREG_entity_g3_experiment_plan.md` par.12a, Brier gegen den Ausgang
+  0,186 (E400) bei n = 1.200 Drafting-Stellungen; der Vergleich mit `root_q` als P(Sieg) ist nicht gemessen.
+
+Wiedervorlage nur, falls Stufe 1 wieder den Wertkopf traegt oder die Seiten-Zerlegung in die Blockstufen zurueckkehrt.
