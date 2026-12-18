@@ -28,12 +28,15 @@
 # Abbruch bei: MOSAIC_*-Variablen in der Shell (ausser MOSAIC_ENTITY_NATIVE), belegter GPU (train.py, round_block_probe, export_onnx,
 # checkpoint_val_eval), vorhandenen Zieldateien, fehlenden Eingaengen. Mit -DryRun bleibt das bei Warnungen, es werden nur die Befehle
 # gedruckt (und nichts geschrieben). Die Belegt-Pruefung sperrt nur andere GPU-Laeufe (CLAUDE.md, Stand 2026-12-05).
+# -Cell b30 (par.4i-h-8 Schritt B): Rezeptklasse b30 = b20 plus Reihen-Info auf dem Zell-Token, Namen g3-b30sN, Status
+# logs/g3_b30.status, Artefakte g3_b30_*; sonst derselbe Ablauf.
 # Ende-Signal: logs/g3_b20.status: "laeuft g3-b20sN <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder "FEHLER <Schritt> <Code> <Zeit>".
 # Laufzeit: evaluations/artifacts/g3_b20_chain_laufzeit.json (nicht im DryRun); je Schritt zusaetzlich in den Manifesten und im Artefakt
 # der Sonde (round_block_posttrain_g3-b20sN*.json).
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_b20.ps1
 param(
+    [ValidateSet("b20", "b30")][string]$Cell = "b20",
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -42,11 +45,10 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 $t0 = Get-Date
-$Cell = "b20"
 $outArm = "g3-$Cell"
-$status = "logs/g3_b20.status"
-$choiceOut = "evaluations/artifacts/g3_b20_epoch_choice.json"
-$runtimeOut = "evaluations/artifacts/g3_b20_chain_laufzeit.json"
+$status = "logs/g3_$Cell.status"
+$choiceOut = "evaluations/artifacts/g3_$($Cell)_epoch_choice.json"
+$runtimeOut = "evaluations/artifacts/g3_$($Cell)_chain_laufzeit.json"
 New-Item -ItemType Directory -Force logs | Out-Null
 $script:step = "start"
 $script:cur = $outArm
@@ -184,7 +186,7 @@ Remove-Item Env:MOSAIC_ENTITY_NATIVE -ErrorAction SilentlyContinue
 $choice = [ordered]@{
     tool = "tools/chains/entity_g3_b20.ps1"; prereg = "evaluations/PREREG_entity_net_tiling.md par.4i-h"
     regel = "Epoche mit kleinster policy_val_loss aus epoch_history des neuesten Manifests, ohne Brier-Schranke; Gleichstand: fruehere Epoche (wie g3-b18, PREREG_entity_g3_window.md par.15.6)"
-    quelle = "g3-b20"; rezeptklasse_der_sonde = $Cell; bound = $Bound; seeds = [ordered]@{ }
+    quelle = $outArm; rezeptklasse_der_sonde = $Cell; bound = $Bound; seeds = [ordered]@{ }
 }
 $secs = [ordered]@{}
 foreach ($p in $plan) {
