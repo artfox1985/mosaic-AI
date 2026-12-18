@@ -26,25 +26,33 @@
 #   engine/src/net_mcts/sim_budget.rs round_adjusted_base_sims), darum verdoppelt die B-Spec node_kind_net_sims und
 #   r5_net_sims; dazu --sims-b 800 (Rest-Basis). Seite A unveraendert @400. Tags t95/t96 (gegreppt frei 2026-12-17),
 #   Arena-Seeds GLEICH t91/t92 (20261433/34), damit je Block gepaart gegen ST@400 gelesen werden kann.
+# Arm H2 (par.4i-h-5, Hebel 2): -ST -R5. Seite B mit ST auch in Runde 5 (Spec-Feld tiling_leaf_round5 1, Wahl nach
+#   eigenem Endstand, Netzwert), sonst wie t91/t92 @400. Tags t102/t103 (gegreppt frei 2026-12-18 ueber Arbeitsbaum,
+#   alle Zweige, logs/ und Artefaktnamen), Arena-Seeds GLEICH t91/t92 (20261433/34), gepaart je Block gegen ST@400.
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
     [int]$Threads = 16,
     [switch]$ST,
     [switch]$DoubleSims,
+    [switch]$R5,
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force logs | Out-Null
 if ($DoubleSims -and -not $ST) { Write-Host "FEHLER: -DoubleSims nur zusammen mit -ST (Arm H1)"; exit 2 }
-$prefix = if ($DoubleSims) { "g3_b20st2x" } elseif ($ST) { "g3_b20st" } else { "g3_b20" }
+if ($R5 -and (-not $ST -or $DoubleSims)) { Write-Host "FEHLER: -R5 nur zusammen mit -ST und ohne -DoubleSims (Arm H2)"; exit 2 }
+$prefix = if ($R5) { "g3_b20str5" } elseif ($DoubleSims) { "g3_b20st2x" } elseif ($ST) { "g3_b20st" } else { "g3_b20" }
 $status = "logs/$($prefix)_arena_s$Seed.status"
 function Fail([string]$why, [int]$code = 1) {
     if (-not $DryRun) { "FEHLER $code $(Get-Date -Format s) $why" | Set-Content $status }
     Write-Host "FEHLER: $why"
     exit $code
 }
-if ($DoubleSims) {
+if ($R5) {
+    $tag = @{ 1 = "t102"; 2 = "t103" }[$Seed]
+    $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
+} elseif ($DoubleSims) {
     $tag = @{ 1 = "t95"; 2 = "t96" }[$Seed]
     $arenaSeed = @{ 1 = 20261433; 2 = 20261434 }[$Seed]
 } elseif ($ST) {
@@ -74,17 +82,17 @@ if (-not $DryRun) {
 }
 $env:MOSAIC_ENTITY_NATIVE = "1"
 
-function New-PassSpec([string]$name, [int]$st = 0, [int]$double = 0) {
+function New-PassSpec([string]$name, [int]$st = 0, [int]$double = 0, [int]$r5 = 0) {
     $dir = "evaluations/artifacts/$($prefix)_specs"
     $dst = "$dir/p2_$name.spec.json"
     if ($DryRun) { return $dst }   # DryRun schreibt keine Dateien
     New-Item -ItemType Directory -Force $dir | Out-Null
-    & python -X utf8 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); d['single_pass_other_val']=0; d.update({'tiling_leaf_enumeration':1} if sys.argv[3]=='1' else {}); dbl=sys.argv[4]=='1'; (dbl and ('node_kind_net_sims' not in d or 'r5_net_sims' not in d)) and sys.exit('H1: Spec ohne node_kind_net_sims/r5_net_sims'); dbl and d.update({'node_kind_net_sims':{k:2*v for k,v in d['node_kind_net_sims'].items()},'r5_net_sims':2*d['r5_net_sims']}); json.dump(d,open(sys.argv[2],'w',encoding='utf-8'),indent=2)" "models/$name.spec.json" $dst "$st" "$double"
+    & python -X utf8 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); d['single_pass_other_val']=0; d.update({'tiling_leaf_enumeration':1} if sys.argv[3]=='1' else {}); dbl=sys.argv[4]=='1'; (dbl and ('node_kind_net_sims' not in d or 'r5_net_sims' not in d)) and sys.exit('H1: Spec ohne node_kind_net_sims/r5_net_sims'); dbl and d.update({'node_kind_net_sims':{k:2*v for k,v in d['node_kind_net_sims'].items()},'r5_net_sims':2*d['r5_net_sims']}); d.update({'tiling_leaf_round5':1} if sys.argv[5]=='1' else {}); json.dump(d,open(sys.argv[2],'w',encoding='utf-8'),indent=2)" "models/$name.spec.json" $dst "$st" "$double" "$r5"
     if ($LASTEXITCODE -ne 0) { Fail "Spec-Variante $name ($LASTEXITCODE)" $LASTEXITCODE }
     return $dst
 }
 $specA = New-PassSpec $nameA
-$specB = New-PassSpec $nameB $(if ($ST) { 1 } else { 0 }) $(if ($DoubleSims) { 1 } else { 0 })
+$specB = New-PassSpec $nameB $(if ($ST) { 1 } else { 0 }) $(if ($DoubleSims) { 1 } else { 0 }) $(if ($R5) { 1 } else { 0 })
 $simsArgs = if ($DoubleSims) { @("--sims-a", "400", "--sims-b", "800") } else { @("--sims", "400") }
 $arenaArgs = @("-X", "utf8", "-u", "tools/paired_gating.py",
     "--model-a", "models/alphazero_$($nameA)_leafeu.onnx", "--model-b", "models/alphazero_$($nameB)_leafeu.onnx",

@@ -1857,6 +1857,15 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   Konservierung GRUEN, je 1.763 Schritte (`anchor_drift_h2_wheel_20261218.json`,
   `anchor_conservation_h2_wheel_20261218.json`). Kostenmessung: `tools/chains/entity_st_cost_gate.ps1 -Field
   tiling_leaf_round5` (Basis = ST-Spec, Arm = ST plus R5; 10 Paare = 20 Partien je Arm, exklusiv).
+  **H2-KOSTEN GEMESSEN (2026-12-18, Hauptmaschine, exklusiv, Staffelstab mit dem Koordinator):** g3-b20s1 gegen
+  sich selbst, Arena-Seed 20261401, 20 Partien je Arm, 400 Sims, 14 Threads. Wanduhr je Partie (beide Seiten
+  zusammen, nur Seite B mit R5): Basis 9,08 s, Arm 9,04 s, Faktor 1,00 (`evaluations/artifacts/st_cost_gate_s1_h2.json`);
+  die Mehrkosten liegen unter der Laufzu-Lauf-Streuung. Zaehler Runde 5 der Seite B (Grundmenge 196 Drafting-Suchen
+  in Runde 5, 20 Partien): 78.400 Sims, Ankunftsquote 28,5 %, 1.438 Grenzknoten = 1.438 bewertete Netz-Zeilen,
+  0 Rueckfaelle, 0 unvollstaendige Aufzaehlungen, 12 Eskalationsstufen; Aufzaehlung 0,18 s und Bewertung 0,05 s je
+  Partie (`st_cost_gate_s1_h2_counters.json`). Zaehler R1-R4 in beiden Laeufen gleich (4.983 Grenzknoten),
+  die Partien weichen also erst in Runde 5 ab. Folge: keine Kostenfrage, die Arena entscheidet (Tags t102/t103,
+  `tools/chains/entity_g3_b20_arena.ps1 -ST -R5`).
 - **Hebel 3, Loeser-Lernziel-Kopf: in g3 SCHON GEMESSEN, nicht getragen** (`PREREG_entity_solver_target_head.md`
   par.10.3: g3-b19 gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut). Offen ist dort nur eine
   Variante mit staerkerem Signal am Rumpf (Rumpfstand Epoche 4). **Nutzer 2026-12-17: *"ja, epoche 4 mitmessen"*;
