@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Folgelauf (ii) 20 Epochen auswerten, danach ggf. Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
+<!-- OFFEN: Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Folgelauf (ii) 20 Epochen auswerten, danach ggf. Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1866,6 +1866,33 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   Partie (`st_cost_gate_s1_h2_counters.json`). Zaehler R1-R4 in beiden Laeufen gleich (4.983 Grenzknoten),
   die Partien weichen also erst in Runde 5 ab. Folge: keine Kostenfrage, die Arena entscheidet (Tags t102/t103,
   `tools/chains/entity_g3_b20_arena.ps1 -ST -R5`).
+  **H2-ERGEBNIS (2026-12-18): traegt NICHT als Hebel, ist aber ein echter kleiner Gewinn ohne Kosten.** t102 (Seed 1,
+  HAUPTMASCHINE, 14 Threads) und t103 (Seed 2, ZWEITMASCHINE, 16 Threads; 7 Dateien ueber die Freigabe kopiert,
+  SHA-256 gleich der Liste `g3_b20str5_t103.sha256`, Spec-Kopien byte-gleich mit den hier erzeugten), je 200 Paare,
+  gepaart je Block gegen t91/t92 (`tools/probes/paired_reference_arena_summary.py`,
+  `evaluations/artifacts/g3_h2_paired_vs_t91_t92.json`). Einheit Punkte Margin je Partie, B minus A:
+
+  | Seed | H2 | ST@400 | gepaart | SE | z |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 (t102 gegen t91) | -5,17 | -5,55 | +0,39 | 0,26 | 1,52 |
+  | 2 (t103 gegen t92) | -4,24 | -4,90 | +0,66 | 0,25 | 2,63 |
+  | gepoolt, 80 Bloecke | | | **+0,52** | **0,18** | **2,93** |
+
+  Nach der Leseregel (mindestens +2,0 UND z >= 2) traegt H2 nicht; der Effekt ist aber klar von null verschieden und in
+  beiden Seeds gleichgerichtet. Er sitzt ganz in Runde 5: Netto je Runde Kandidat minus Bezug R1-R4 jeweils +0,00, R5
+  +0,32 / +0,31 (die Partien sind bis Runde 4 Zug fuer Zug gleich, daher die kleine SE). Sechs Kennzahlen, Seite B, H2
+  minus ST@400 (Seed 1 / Seed 2): volle Spalten +0,028 / +0,025, Spalten >= 4 -0,012 / +0,010; volle Reihen +0,010 /
+  -0,003, Reihenfuellung -0,003 / +0,003; Strafleiste -0,06 / -0,07 (weniger Strafe); eigene Punkte +0,49 / +0,85;
+  Margin +0,39 / +0,66. Plattenpunkte A minus B gesamt 1,36 gegen 1,44 (s1), 0,06 gegen 0,40 (s2); je Kriterium kein
+  gleichgerichtetes Muster ueber beide Seeds (n 61-87 Paare je Kriterium). Laufzeit (aus den Artefakten): t102 3.868,1 s,
+  9,67 s je Partie, GEBREMST (daneben liefen die Sonden-Smokes von Schritt A, GPU und 6 CPU-Threads); t103 4.992,0 s,
+  12,48 s je Partie gegen 6,45 bei t92 auf derselben Maschine. Das Doppelte widerspricht der Kostenmessung (Faktor 1,00,
+  exklusiv, Hauptmaschine); Nebenlast auf der Zweitmaschine wurde nicht gemeldet und ist UNGEKLAERT, die Zahl taugt nicht
+  als Kostenangabe.
+  **Rueckbau-Entscheid (CLAUDE.md "Ausfuehrungsdateien wachsen nicht mit jedem Arm"):** das Spec-Feld
+  `tiling_leaf_round5` BLEIBT. Grund: +0,52 bei z 2,9 ohne messbare Kosten; es ist der Kandidat fuer die Erzeuger-Spec
+  der g4-Schleife (par.4i-g, ST plus H2). Es liegt in `SearchConfig`/`tiling_leaf.rs`, nicht als Zweig einer
+  Ausfuehrungsdatei; die Arena-Kette behaelt `-R5` als Beleg der Bauform.
 - **Hebel 3, Loeser-Lernziel-Kopf: in g3 SCHON GEMESSEN, nicht getragen** (`PREREG_entity_solver_target_head.md`
   par.10.3: g3-b19 gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut). Offen ist dort nur eine
   Variante mit staerkerem Signal am Rumpf (Rumpfstand Epoche 4). **Nutzer 2026-12-17: *"ja, epoche 4 mitmessen"*;
@@ -1879,8 +1906,9 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   gepaart **-4,51** (SE 0,97, z -4,67); der Kopf-Weg liegt damit unter dem DAgger-Schueler. Gast-Knoepfe zurueckgebaut.
 
 **Stand der Hebel-Reihe (2026-12-18):** H1 (doppeltes Budget) -0,06 (SE 0,98) gegen ST@400, kein Hebel; H3
-(Loeser-Lernziel-Kopf, Epoche 4) -4,51 (SE 0,97) gegen ST@400, kein Hebel. Offen ist nur H2 (ST in Runde 5); traegt
-auch H2 nicht, bleibt im Drafting ohne Loeser die Frage nach einer anderen Suchform (nicht Budget, nicht Kopf).
+(Loeser-Lernziel-Kopf, Epoche 4) -4,51 (SE 0,97) gegen ST@400, kein Hebel; H2 (ST in Runde 5) +0,52 (SE 0,18, z 2,9),
+echt aber klein, kein Hebel, Spec-Feld bleibt (siehe H2-ERGEBNIS). Die Hebel-Reihe ist damit durch; offen bleiben die
+andere Suchform (V, V-jetzt) und die Darstellungs-Frage (par.4i-h-8, Schritt A).
 
 **Arm V, Vorschau-Blatt: andere Suchform im Drafting (VORREGISTRIERT 2026-12-18, VOR Bau und Lauf; Nutzer: *"h2 ist
 zwar erst früh da, aber schaut derzeit nicht berauschend aus. sprich du kannst dir die andere suchform schon
