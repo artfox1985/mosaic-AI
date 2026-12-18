@@ -2246,6 +2246,21 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   (alle 45 Werte der eigenen Seite richtig, Grundmenge Val-Zeilen), BCE gegen die Bezuege 0,206 / 0,100, R2 der
   Rundenpunkte gegen 0,795; getrennt nach Runde und nach Zahl der vollen Musterreihen. Schwellen fuer "fast exakt" vor
   dem Lauf als Zahlen.
+- **Schritt A: Schwellen und Bauform, festgelegt VOR dem Lauf (Netz-Tiling-Sitzung 2026-12-18, Nutzer: *"ja, schritt a
+  starten"*).** Eigene Sonde `tools/probes/solver_value_learnability.py` (rein ueberwacht, kein Basisnetz, kein
+  Wirkungsverlust, keine Arena; liest den 920er-Cache, Eingang die 828 loeserfreien Spalten plus Planes, Ziel die 92
+  Loeser-Spalten; Val-Teilung wie `train.py` auf diesem Cache). Kennzahlen auf Val-Zeilen, Einheit Zeile: (1) Anteil
+  Zeilen mit EXAKT getroffener eigener Projektion (alle 45 Werte der Seite am Zug richtig nach Schwelle 0,5), (2) BCE
+  der 90 Projektionswerte, (3) R2 von `estimated_score` je Spieler; je Runde aufgeschluesselt, soweit die Runde aus dem
+  Eingang lesbar ist. Schwellen fuer "fast exakt" (HERLEITUNG aus D3: 7 % abweichende Zuege reichten fuer -8,44,
+  par.4i-h-5; darum muss die Vorschau deutlich genauer sein als jede bisherige): exakte eigene Projektion >= 90 % der
+  Val-Zeilen UND BCE <= 0,02 (Bezug bisher bestes 0,100) UND R2 `estimated_score` >= 0,98 (Bezug 0,795). Alle drei
+  erreicht = lernbar; exakte Projektion unter 50 % nach dem Ende der Lernkurve = in dieser Bauform nicht lernbar;
+  dazwischen = unentschieden, Stufe (c) entscheidet. Stufe (a) Funktionsprobe: auf 1.000 Trainingszeilen muss die
+  exakte Projektion auf DENSELBEN Zeilen >= 99 % erreichen, sonst fehlt Information im Eingang oder es liegt ein
+  Fehler vor (dann anhalten, nicht weiter zu (b)). Stufe (b): MLP (Bauform D3 Stufe 1) und Zellform (`cells=1`) je
+  bis die Val-Kennzahl (1) zwei Epochen nicht mehr steigt, hoechstens 10 Epochen. Stufe (c) braucht einen Bau
+  (F2) und kommt erst nach (b).
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
