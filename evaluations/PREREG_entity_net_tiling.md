@@ -2526,9 +2526,24 @@ Zustaende der Form "eigenes Tiling fertig, Gegner offen" im Trainingskorpus steh
   `PREREG_round_transition_search_sampling.md` Zeilen 1673-1680). Beides ist nicht V-jetzt (dort Loeser-Punkte bzw.
   nur die Grenze), aber beide Male hat ein Rundenend-Signal am Blatt nicht getragen, und V-jetzt setzt es mit Gewicht
   0,5 an jedes Blatt.
-- **Urteil V-jetzt:** zurueckstellen. Drei Gruende: kein Zustand, der zugleich regulaer und dem Netz bekannt ist;
-  Dosis 0,5 ohne Messung; Kosten eine Groessenordnung ueber der Registrierung. Wer es doch misst, braucht vorher die
-  F5-Messung (par.4i-h-8), das Gewicht als Spec-Wert mit Sweep, und eine Regel fuer Blaetter in Teilschritten.
+- **Einwand des Nutzers (2026-12-18) zu "nicht nachbildbar": *"das macht der löser aber auch so mit seinen 92
+  ausgängen"*.** Fuer die KONSTRUKTION stimmt das, und der Einwand trifft die Formulierung oben: der Loeser rechnet
+  mitten im Drafting genau dieses "Tiling jetzt" auf dem Zustand, wie er ist, und niemand nennt das regelwidrig. Der
+  Unterschied liegt nicht im gedachten Tiling, sondern darin, WER das Ergebnis liest. Beim Loeser bleibt es
+  Regelmechanik: 92 Zahlen, die als Eingabe NEBEN dem echten Zustand stehen; das Netz hat ueber Millionen Zeilen
+  gelernt, was sie bedeuten, auch dass die Runde weitergeht. V-jetzt legt den gedachten Zustand dem WERTKOPF vor, als
+  waere er echt, und der hat diese Zustandsart nie bewertet. Die Linie hat beide Seiten gemessen: als Eingabe traegt
+  die Tiling-Vorschau (Variante C: 432:368 von 800 Partien, Block-z +2,40,
+  `PREREG_round_transition_search_sampling.md` Kopf und Zeile 2402), als Zusatz am Blattwert zweimal nicht (K4 und
+  Variante B, Punkt d). V-jetzt steht auf der Blattwert-Seite. Dass der Wertkopf den gedachten Zustand verzerrt liest,
+  bleibt aber eine HERLEITUNG, und sie ist ohne Arena pruefbar: auf echten Stellungen mitten in der Runde mit bekanntem
+  Partieausgang (a) den Netzwert des echten Zustands und (b) den Vorschauwert in Form (i) und (ii) gegen den Ausgang
+  legen, je Runde und je Zahl voller Reihen (dieselbe Form wie F5, par.4i-h-8). Sagt (b) den Ausgang nicht schlechter
+  vorher als (a) und waechst sein Fehler nicht mit der Zahl voller Reihen, faellt dieser Einwand.
+- **Urteil V-jetzt:** zurueckstellen, bis die Messung aus dem Absatz darueber vorliegt. Drei Gruende, der erste nach
+  dem Nutzer-Einwand als Messfrage statt als Behauptung: ob der Wertkopf den gedachten Zustand brauchbar bewertet;
+  Dosis 0,5 ohne Messung; Kosten eine Groessenordnung ueber der Registrierung. Vor einer Arena ausserdem das Gewicht als
+  Spec-Wert mit Sweep und eine Regel fuer Blaetter in Teilschritten.
 
 **5. Leseregel und Vergleichsbasis.**
 - Die Regel "+2,0 und z >= 2" bleibt richtig, weil sie schon fuer H1 und H2 galt. Ihre Trennschaerfe bei SE 0,975
