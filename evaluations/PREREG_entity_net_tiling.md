@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Folgelauf (ii) 20 Epochen auswerten, danach ggf. Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Nebenbefund tiled_max_row in estimated_score pruefen (par.4i-h-9 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A Folgelauf (ii) 20 Epochen auswerten, danach ggf. Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1963,7 +1963,8 @@ beide wege"*).**
   Auslage, Strafleiste fuer Nichtgenommenes, Startspieler-Marker) und ob dieser Zustand im Netz-Eingang plausibel ist
   (das Netz hat ihn im Training nie gesehen: Verteilungsfremdheit, Risiko fuer den Wert); (b) Kosten: eine Aufzaehlung
   plus Abschluss-Bewertung an JEDEM Blatt statt an 12-23 % (HERLEITUNG aus der Ankunftsquote oben: rund 4- bis 8-mal so
-  viele Aufzaehlungen wie ST); (c) RNG-Verbrauch bei Default aus.
+  viele Aufzaehlungen wie ST; Review par.4i-h-9 Punkt 4b: falscher Zaehler, je angelegtem Blatt sind es rund 81-mal so
+  viele); (c) RNG-Verbrauch bei Default aus.
 - Unterschied zu V: V sieht, was im Rest der Runde noch dazukommt (Ausspielen mit der Policy, Risiko Gegnermodell);
   V-jetzt sieht es nicht, unterschaetzt also halb gefuellte Reihen (HERLEITUNG) und teilt damit die Neigung von K4 zur
   Rundenpunkt-Gier; anders als K4 bewertet aber das Netz (Spalten, Platten) und nicht der Loeser.
@@ -2402,3 +2403,156 @@ mit Suchzeit nach, was die Eingabe an jedem Knoten lieferte. F5 trifft V-jetzt s
 innerhalb der Runde um ein Maximum ergaenzt, auf einem Zustand, den das Netz im Training nie gesehen hat; die
 F5-Messung gehoert darum vor die Arena von V-jetzt. Schritt A braucht nur die GPU und kann neben Bau und Arenen von H2,
 V und V-jetzt laufen.
+
+### par.4i-h-9 Review der Arme V und V-jetzt (2026-12-18; Code und Preregs gelesen, nichts gebaut, nichts gelaufen)
+
+**Auftrag (Nutzer 2026-12-18, an die Sitzung von par.4i-h-8):** *"mach noch das review von V und V-jetzt"*. Gegenstand
+sind die beiden Vorregistrierungen in par.4i-h-5 samt ihren Code-Fragen (a) bis (c). Dieser Abschnitt ist ein Review,
+KEIN Ergebnis; ob und in welcher Form gebaut wird, entscheidet der Nutzer.
+
+**Gelesen.** Code: `engine/src/net_mcts.rs` 330-523 und 640-1003, `net_mcts/tiling_leaf.rs` 190-450,
+`net_mcts/gumbel.rs` 84-134, 285-500 und 578-659, `net_mcts/chance.rs` 1-215 und 246-297, `net_mcts/determinize.rs`
+56-157, `game.rs` 631-663 und 1397-1440, `tiling_enumeration.rs` 1-60 und 128-212, `tiling_solver.rs` 115-140,
+`serialize.rs` 1345-1357; Spec `models/g3-b20s1-st.spec.json`; Zaehler
+`evaluations/artifacts/st_cost_gate_s1_h2_counters.json`. Preregs: `PREREG_play_time_rollouts.md` und
+`PREREG_round_estimate_leaf_term.md` ganz, `PREREG_round_transition_search_sampling.md` in Teilen (per Agent; die unten
+zitierten Stellen selbst nachgelesen). NICHT gelesen: `node_from_net_outputs` (die Blattkette), `sim_budget.rs`, und ob
+Zustaende der Form "eigenes Tiling fertig, Gegner offen" im Trainingskorpus stehen.
+
+**1. Der Befund unter beiden Armen stimmt, traegt aber zwei Grundmengen.**
+- Nachgezaehlt (Seite mit ST, 20 Partien, R1-R4, Einheit Sim): Ankunft 14,7 / 11,8 / 14,1 / 22,5 % bei 117.865 /
+  119.718 / 122.919 / 117.381 Sims; zusammen 75.332 Ankuenfte von 477.883 Sims = 15,8 %, 1.224 Suchen.
+- Die Quote zaehlt SIMS, nicht Blaetter. Die 75.332 Ankuenfte treffen 4.983 Grenzknoten: ST rechnet einmal beim Anlegen
+  des Knotens (`net_mcts/node.rs:593`), jeder weitere Besuch liest den Wert wieder. Jeder Sim endet an einem
+  Terminalknoten oder legt genau einen Knoten an (`descend_and_backprop`, `net_mcts.rs:429-517`). Innerhalb der Runde
+  werden also rund 402.551 Blaetter angelegt (477.883 minus 75.332; HERLEITUNG, fehlgeschlagene Expansionen nicht
+  abgezogen); Grenzknoten sind rund 1,2 % aller angelegten Blaetter (4.983 von 407.534). Gleiche Groessenordnung wie
+  Variante B: 19.132 von 1.165.982 Netz-Blaettern = 1,64 % (40 Partien, `PREREG_round_transition_search_sampling.md`
+  Zeilen 1646-1648).
+- Folge: fuer die Motivation von V ist das eher staerker als registriert. Fuer die Kosten von V-jetzt ist es der
+  falsche Zaehler (Punkt 4b).
+
+**2. Beide Arme: "ein zusaetzlicher Besuch" ist ein Mischgewicht, und als echter Besuch eine Falle.**
+- Gewicht (HERLEITUNG aus der Halbierung, `net_mcts.rs:906-931`). Die Kandidatenzahl ist kein Spec-Feld, sondern
+  `clamp(round(sims / 16), 4, 16)` (`gumbel.rs:128-134`); die Spec setzt die Sims je Knotenart (`main` 565, `rotation`
+  64, `moon_order` 96, `stack_sub` 200, `slot_only` 400). Bei 565 Sims und 16 Kandidaten laufen vier Phasen mit 8 / 18
+  / 36 / 74 Besuchen je Ueberlebendem. Ein Zusatzbesuch an der Wurzel wiegt bei der ersten Halbierung 1/9, dann 1/27
+  und 1/63, bei den zwei Finalisten 1/137. V-Wurzel entscheidet also fast nur mit, WELCHE acht Kandidaten die erste
+  Halbierung ueberleben. V-jetzt dagegen: ein frisch angelegtes Blatt traegt genau einen eigenen Wert, ein
+  Zusatzbesuch daneben heisst 50:50 an JEDEM Blatt der Runde. "Kein Mischgewicht" stimmt formal; das Gewicht steckt in
+  der Stelle, an der der Besuch gezaehlt wird, und die beiden Arme liegen in der Dosis mehr als eine Groessenordnung
+  auseinander. V-jetzt ist damit naeher an K4 mit hoher Dosis, als die Registrierung es liest.
+- Falle (am Code): `gumbel_final_root_action` waehlt nur unter Wurzelkindern mit `visits == max_n`
+  (`gumbel.rs:646-650`), `best_root_child` ordnet zuerst nach Besuchen (`gumbel.rs:578-587`), `gumbel_sigma` skaliert
+  mit `max_n` (`gumbel.rs:291-293`). Zaehlt V-jetzt die Vorschau als Besuch, bringt ein Sim mit Blatt in der Runde zwei
+  Besuche, ein Sim an einem Grenzknoten einen. Der Finalist, dessen Sims oefter am Rundenende ankommen, hat dann
+  weniger Besuche und faellt unabhaengig vom Wert aus der Schlusswahl. Bei V-Wurzel dasselbe, sobald das Ausspielen fuer
+  einen Kandidaten ausfaellt. Vorschlag: die Vorschau nie in `visits` zaehlen. V-jetzt mischt sie in den Blattwert
+  (`backprop_path` fuehrt `leaf_value`, `own_leaf_value`, `win_p_leaf` und `margin_leaf` mit, `gumbel.rs:440-456`),
+  mit dem Gewicht als benanntem Spec-Wert und einem kleinen Dosis-Sweep statt der stillen 0,5; V-Wurzel siehe 3a.
+
+**3. Arm V.**
+- **(a) Zufall und Verdecktes: beantwortet.** Die Suche laeuft in EINER Welt, einmal je Suche aus Sicht des
+  Wurzelspielers gezogen (`determinize_root_for`, `net_mcts.rs:662-664`; `DETERMINIZE_ROOT_HIDDEN_INFO` true,
+  `determinize.rs:91`). Zufall im Baum gibt es nur an zwei Kantenarten: an der Wuerfel-Sammelkante (nur W-Partien,
+  `chance.rs:25-27`) und am blinden Ziehen und Aufhoeren (`chance.rs:285-297`, nur mit `stack_chance`; die Bezugs-Spec
+  traegt `stack_chance` 1). Ein Ausspielen AUSSERHALB des Baums braucht dort eigene Ziehungen, also eine neue
+  Mischstelle mit Eintrag in `docs/architecture_reference.md` und eigenen RNG-Verbrauch. Ein Ausspielen IM Baum braucht
+  beides nicht: ein erzwungener Abstieg je Wurzelkandidat, der an jedem Knoten die Aktion mit dem hoechsten Prior nimmt
+  und sonst die Bausteine von `descend_and_backprop` benutzt, erbt die Welt, die Zufallsknoten (Sicht des Ziehenden,
+  `chance.rs:246-273`) und ST am Grenzknoten (`node.rs:593`, in Runde 5 H2). Er zaehlt als genau ein gewoehnlicher Sim
+  und umgeht damit auch die Falle aus Punkt 2. Empfehlung: diese Bauform. Beim Bau pruefen: dass `untried` nach Prior
+  sortiert ist (hier nur der Kommentar `net_mcts.rs:717` gelesen) und dass der Abstieg ueber die Knotenarten mit
+  Teilschritten laeuft.
+- **(b) RNG.** Knopf aus: Tor vor jedem RNG-Zugriff, Muster ST (`tiling_leaf.rs:252-255`). Knopf an: der Abstieg zieht
+  an den Stapel-Zufallsknoten, der RNG-Strom der Suche verschiebt sich, die Partien weichen ab dem ersten Zug von
+  t91/t92 ab. Die gepaarte SE liegt dann bei rund 1,0 wie bei H1 (0,975, 80 Bloecke,
+  `evaluations/artifacts/g3_h1_paired_vs_t91_t92.json`) und nicht bei 0,18 wie bei H2.
+- **(c) Luecke der Registrierung: welche Suchen bekommen V?** Jede Knotenart hat ihre eigene Suche mit eigener
+  Kandidatenzahl (4 bei `rotation`, 6 bei `moon_order`, 16 bei `main`; HERLEITUNG aus Formel und Spec). Die
+  Registrierung sagt "jeder Wurzelkandidat der Gumbel-Suche". Vor dem Bau festlegen: nur `main` oder alle Arten.
+  `PREREG_play_time_rollouts.md` par.3 schloss Stapelzug, Chip-Stufe und Startsetzung aus.
+- **(d) Risiko Gegnermodell: der Uebertrag ist schwaecher, das Gegenmittel auch.** Dort entschied das Ausspielen
+  allein: suchfreier Spieler, Top-3, 8 Welten, bis zum PARTIE-Ende, Wahl nach Margin; 540 von 1.596 Entscheiden wichen
+  vom Argmax ab (33,8 %, Rauchlauf, 20 Partien), +41,05 gegen das eigene Netz, gegen Tessa @400 -8,21 (SE 3,34, 8
+  Bloecke, 80 Partien) gegen -7,8 ohne Rollouts (dort Zeilen 122-170). In V ist es ein Besuch unter neun bis 137, und
+  der Baum modelliert den Gegner schon heute mit dem eigenen Netz; V bringt kein neues Gegnermodell, nur ein
+  ungeprueftes tieferes. Aber: g3-b20 ist der DAgger-SCHUELER von g3-b18 (par.4i-h-3). Das Gegnermodell im Ausspielen
+  ist die Nachahmung genau des Arena-Gegners; "ein ANDERES Netz" schuetzt hier weniger als in der Registrierung
+  angenommen (HERLEITUNG). Vorschlag: traegt V, folgt vor der Aufnahme in eine Erzeuger-Spec eine Gegenprobe gegen ein
+  Netz ausserhalb der Lehrer-Schueler-Linie.
+- **(e) Dosis vor der Arena pruefen.** Mit den Gewichten aus Punkt 2 ist offen, ob V-Wurzel ueberhaupt Zuege aendert.
+  Billige Vorpruefung nach dem Bau: auf denselben Stellungen und Seeds die Suche mit und ohne V, gezaehlt wird der
+  Anteil geaenderter Zuege je Knotenart und Runde (Form wie `argmax_differs` bei ST). Nutzniesser ist die V-Arena: bei
+  einer Rate von wenigen Prozent kann sie +2,0 nicht zeigen, und zwei Arenen zu 200 Paaren entfallen. Bezug: beim
+  D3-Modul standen 7 % abweichende Zuege neben -8,44 (par.4i-h-5).
+- **(f) Kosten (HERLEITUNG, grob).** 1.224 Suchen je 20 Partien sind 15,3 Suchen je Runde und Seite; ein Abstieg von
+  der Wurzel bis zur Grenze hat im Mittel rund 15 Netz-Aufrufe, wenn die Suchen gleichmaessig ueber die Runde liegen.
+  Bis zu 16 Abstiege und 16 neue Grenzknoten zu 33,8 Abschluessen (R4: 92,4) geben rund 780 Netz-Zeilen je Suche
+  zusaetzlich, gegen heute 390 Sims plus 138 Abschluesse. Groessenordnung Faktor 2 bis 2,5; die Kostenmessung
+  entscheidet.
+- **Urteil V:** baubar ohne Regelumbau und ohne neue Mischstelle, wenn es als Abstieg im Baum gebaut wird. Die
+  Schwaeche ist die Dosis, nicht die Korrektheit. V-Blatt bleibt richtig hinter V-Wurzel eingeordnet.
+
+**4. Arm V-jetzt.**
+- **(a) Baubar, aber nicht ohne Setzungen.** Die Aufzaehlung selbst hat kein Phasen-Gatter: `enumerate_rec` liest
+  `generate_tiling_actions` und `chippable_rows`, beide lesen nur das Spielerbrett (`tiling_enumeration.rs:172-190`,
+  `tiling_solver.rs:120-131`; so auch `PREREG_round_transition_search_sampling.md` par.18.2). Der echte Phasenwechsel
+  tut drei Dinge, die ein gedachtes Rundenende nachbilden muss (`game.rs:1417-1438`): `tiling_done` zuruecksetzen,
+  `tiled_max_row` auf -1, unplatzierbare Reihen BEIDER Spieler auf die Strafleiste. `tiled_max_row` ist dabei eine
+  echte Falle: der Wert wird nur an dieser Stelle zurueckgesetzt und steht mitten im Drafting noch auf dem Stand der
+  Vorrunde (`serialize.rs:1345-1357`); ohne Ruecksetzen sperrt `chippable_rows` Reihen fuer Chips, die am echten
+  Rundenende frei waeren.
+- **Nicht nachbildbar** ist der Zustand selbst. Ein echtes Drafting-Ende verlangt leere Auslagen und verbrauchte
+  Aktionsmarken oder Zugunfaehigkeit (`check_drafting_complete`, `game.rs:631-663`). Am Blatt mitten in der Runde
+  liegen Steine aus, Marken sind offen, und an Blaettern in Teilschritten (etwa `pending_moon_order`, `game.rs:1414`)
+  ist ein Rundenende gar nicht definiert. Es bleiben zwei Formen, beide verzerrt (HERLEITUNG): (i) Phase auf Tiling
+  stellen: der Eingang zeigt die Phase (`features.rs:1407`) neben einer vollen Auslage, eine Kombination, die im Spiel
+  nicht vorkommt; (ii) Phase Drafting lassen und nur das eigene Tiling anwenden: der Zustand sieht regulaer aus, aber
+  das Netz liest die geleerten Reihen als in DIESER Runde neu fuellbar und bewertet den fruehen Abschluss doppelt.
+  Form (ii) verstaerkt genau die Rundenpunkt-Gier, die die Registrierung als Risiko nennt.
+- **(b) Kosten: die Herleitung "4- bis 8-mal so viele Aufzaehlungen wie ST" haelt nicht.** Sie teilt durch die
+  Ankunftsquote der Sims; aufgezaehlt wird aber je angelegtem Blatt. Nach Punkt 1 sind das rund 402.551 Blaetter gegen
+  4.983 Grenzknoten, also rund 81-mal so viele Aufzaehlungen (HERLEITUNG). Je Aufzaehlung sind es mitten in der Runde
+  weniger Abschluesse als am Ende (ungemessen), mindestens aber eine Netz-Zeile je Blatt: mindestens +402.551 Zeilen auf
+  heute 646.296 (Sims plus Abschluesse), also wenigstens +62 %, realistisch ein Mehrfaches. Vor dem Bau zaehlen:
+  Abschluesse je Blatt nach Runde und Fuellstand, ohne Bewertung.
+- **(c) RNG:** wie V (b); `eval_states_as_leaves` reicht den Such-RNG an den Knotenbau weiter (`tiling_leaf.rs:343-396`),
+  ob er dort verbraucht wird, ist nicht gelesen.
+- **(d) Vorbefunde.** K4 (additiver Loeser-Punkteterm am Blatt): -14,29 Punkte bei Dosis 1,0 (40 Paare) und -8,26 bei
+  0,5 (65 Paare), volle Spalten -0,95 und -0,84, dasselbe Netz mit und ohne Term gegeneinander, das Netz TRUG die
+  Loeser-Eingaben (`PREREG_round_estimate_leaf_term.md` Zeilen 317-328 und 392-403). Variante B (Tiling beider Seiten
+  plus eine gezogene Neubefuellung am Grenzblatt): 169:191, Block-z -1,13, Punkte -1,33 (180 Paare,
+  `PREREG_round_transition_search_sampling.md` Zeilen 1673-1680). Beides ist nicht V-jetzt (dort Loeser-Punkte bzw.
+  nur die Grenze), aber beide Male hat ein Rundenend-Signal am Blatt nicht getragen, und V-jetzt setzt es mit Gewicht
+  0,5 an jedes Blatt.
+- **Urteil V-jetzt:** zurueckstellen. Drei Gruende: kein Zustand, der zugleich regulaer und dem Netz bekannt ist;
+  Dosis 0,5 ohne Messung; Kosten eine Groessenordnung ueber der Registrierung. Wer es doch misst, braucht vorher die
+  F5-Messung (par.4i-h-8), das Gewicht als Spec-Wert mit Sweep, und eine Regel fuer Blaetter in Teilschritten.
+
+**5. Leseregel und Vergleichsbasis.**
+- Die Regel "+2,0 und z >= 2" bleibt richtig, weil sie schon fuer H1 und H2 galt. Ihre Trennschaerfe bei SE 0,975
+  (HERLEITUNG, Normalnaeherung): ein wahrer Effekt von +2,0 besteht in 50 % der Faelle, +3,0 in 85 %, +4,0 in 98 %, +1,0
+  in 15 %. Bei einer Luecke von -5,23 heisst das: verlaesslich erkannt wird nur ein Arm, der mehr als die halbe Luecke
+  schliesst. Vorschlag: die Klasse "echt, aber klein" (z >= 2 unter +2,0), die H2 nachtraeglich bekam, fuer V vorab
+  mitregistrieren, samt Folge (bleibt als Spec-Feld oder wird zurueckgebaut).
+- V waere der fuenfte Arm gegen dieselben 80 Bezugsbloecke t91/t92. Die Blockpaarung nimmt die Auslosung heraus, nicht
+  das Rauschen des Bezugslaufs; es steckt in allen fuenf Differenzen gleich (HERLEITUNG). Kein Einwand gegen die Form,
+  aber ein Grund, einen knappen Befund nicht als unabhaengige Bestaetigung zu lesen.
+- Mehrere Welten je Kandidat sind kein naheliegender Ausbau: das Mitteln ueber gezogene Welten ist geschlossen
+  negativ (`PREREG_ismcts_determinizations.md`, Kopf; Koerper nicht gelesen).
+
+**6. Empfehlung zur Reihenfolge.** (1) V-Wurzel als Abstieg im Baum, vorher festlegen: Knotenarten (3c) und ob der
+Abstieg aus dem Sim-Budget kommt oder dazukommt. (2) Nach dem Bau die Zugwechselrate (3e) und die Kostenmessung; die
+Arena nur, wenn Zuege in nennenswertem Anteil wechseln. (3) V-jetzt zurueckstellen, bis Schritt A und F5 entschieden
+sind: lernt die Zellform die Vorschau (par.4i-h-8, bisher 90,6 % exakt), ist eine Vorschau im Netz der sauberere Weg
+als ein gedachter Zustand an jedem Blatt. (4) Die HERLEITUNG "doppelte Sims vertiefen den Baum kaum" (par.4i-h-5) ist
+aus den Logs von t95/t96 messbar, falls sie die Zeile `[tiling_st]` tragen (`tools/probes/tiling_st_cost_from_arena.py`;
+ein Zaehler-Artefakt dazu liegt nicht in `evaluations/artifacts/`).
+
+**7. Nebenbefund, ausserhalb des Auftrags (nicht weiterverfolgt).** `solve_round_final_score` laeuft fuer
+`estimated_score` mitten im Drafting auf dem Zustand, wie er ist (`features.rs:1515`), und `chippable_rows` liest dort
+den `tiled_max_row` der Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben kann damit in den
+Runden 2 bis 5 Reihen sperren, die am echten Rundenende frei sind. Ob das irgendwo abgefangen wird und wie oft es
+greift, ist UNGEPRUEFT; es waere ein Fehler im geteilten Weltmodell (CLAUDE.md "Symmetrische Defekte sieht keine
+Arena") und betrifft auch die Labels von Schritt A.
