@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul gegen Loeser -8,44, ersetzt ihn nicht, Luecke nicht in der R1-R4-Wahl (Ketten-Pruefung V +7,6 / +6,9 pp); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g) -->
+<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Durchsicht von aussen par.4i-h-8 einplanen, zuerst Schritt A Lernbarkeits-Obergrenze auf der GPU, dann F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2185,3 +2185,127 @@ Kennung beim ersten Training vergeben (vorher greppen).
   unveraendert. Vertragshash `a1741081e1b02a96` (NUM_ACTIONS 467; Test
   `contract_hash_matches_pinned_literal`, `engine/src/lib.rs:3691`, in der Suite gruen). Weiter gilt: kein Training, keine
   Arena, `chip_policy_prior` von keinem Spielpfad gelesen; die gefuehrte Suche ist nicht gebaut.
+
+### par.4i-h-8 Durchsicht von aussen: Entscheid und Vorschau trennen, acht ungestellte Fragen (eingetragen 2026-12-18; nichts gebaut, nichts gelaufen)
+
+**Nutzer 2026-12-18** (an eine eigene Sitzung, die diese Prereg ganz gelesen hat, Stand `860ffd8f`): *"gib deine
+einschätzung ab wie wir das netz tiling sauber hinbekommen. wie würde ein fachmann die thematik angehen und welche fragen
+haben wir bis dato nicht gestellt"*, dann *"schreib deine punkte in die prereg. die andere sitzung kümmert sich dann um
+die umsetzung"*. Dieser Abschnitt ist Einschaetzung und Fragenliste, KEIN Ergebnis und kein Verdikt. Bauform, Kennungen,
+Schwellen und Reihenfolge legt die Netz-Tiling-Sitzung fest; jeder Lauf nur auf Nutzer-Wort.
+
+**Grenzen der Durchsicht.** Gelesen: diese Prereg ganz; in `PREREG_entity_solver_target_head.md` der Kopf und die
+Tabelle par.10 (Zeilen 150-170); in `PREREG_entity_g4_experiment_plan.md` nur Zeile 49 (T6). NICHT gelesen:
+`PREREG_round_estimate_leaf_term.md`, `PREREG_play_time_rollouts.md`, `PREREG_entity_attention_architecture.md`,
+`PREREG_round_transition_search_sampling.md`. "Nicht gestellt" heisst unten: in den gelesenen Stellen nicht gefunden
+(Stichwortsuche in dieser Datei nach Exploration, Temperatur, epsilon, overfit, ueberanpass: leer); die Umsetzung
+prueft zuerst, ob eine der Fragen anderswo schon beantwortet ist.
+
+**1. Zwei Probleme unter einem Namen.**
+- **Tiling-ENTSCHEID** (wer legt Steine, Chips, Abschluss): traegt S0 seit 2026-12-01, und der Spielraum dort ist klein.
+  S0 gegen Loeser +0,94 Punkte Margin je Partie (Block-SE 0,87; 200 Paare, par.10.21). Volle Aufzaehlung in Runde 5
+  gegen den Bestand +0,200 Punkte Endstand je Partie (n 25.000 Partien, par.4i-f Schritt 1). Gleicher Abschluss mit
+  gegen ohne Loeser-Eingaben 0,720 gegen 0,765 bei zwei Seeds mit Loeser (n 2.000 Tiling-Beginne R1-R4, Einheit Anteil
+  der Stellungen, par.4i-h-1); Ketten-Pruefung V +7,6 / +6,9 pp auf Modul-Stellungen (n 1.000 je Seed, par.4i-h-5).
+  Eine Tiling-Policy als SPIELER (S1, S2, S3) braucht dieser Teil nicht.
+- **Tiling-VORSCHAU im Drafting-Wert:** das ist die offene Luecke. Ohne die 92 Werte -6,65 (g3-b14 gegen g3-b01),
+  -7,74 mit S0 und -5,23 mit ST (g3-b20 gegen g3-b18), -8,44 (D3-Modul gegen g3-b18); je 80 Bloecke zu 5 Paaren, Einheit
+  Punkte Margin je Partie (par.4i-f, par.4i-h-3, par.4i-h-5). Alle gemessenen und registrierten Arme setzen am AUSGANG
+  des Netzes oder an der Suche an (gemessen: Destillation, DAgger, Loeser-Kopf, D3-Modul, Budget H1, ST; registriert: H2,
+  V, V-jetzt), keiner an der Frage, ob das Netz die Vorschau aus seinem Eingang ueberhaupt bilden kann.
+
+**2. These (HERLEITUNG, nicht gemessen): ein Darstellungsproblem, kein Lern- und kein Budgetproblem.** Die Projektion
+verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
+- Die Zell-Token sehen keine Musterreihen. `state_to_planes_direct` (`engine/src/features.rs:2001-2083`, gelesen
+  2026-12-18) schreibt je Brett 16 Kanaele aus dem `DomeGrid` (das nur `dome_slots` traegt, `engine/src/board.rs:83-86`),
+  dazu Geometrie-Masken (Kanaele 32-75), Erreichbarkeit (76) und Spezialfeld (77/78). Die Musterreihen stehen nur im
+  Flachvektor (`features.rs:1359`, `1520`).
+- Der Token-Rumpf ist klein: lineare Einbettung je Zelle, Positions-Einbettung, `entity_layers` Bloecke
+  (`engine/py/neural_net.py:2558-2588`, Standard d_model 48, 2 Schichten, 4 Koepfe, Zeile 2601); 43.584 Parameter
+  (par.4i-h-4 Punkt 3b, nicht selbst gezaehlt). Token-Ausgang und Flach-Zweig treffen sich erst in der Fusion
+  (`engine/py/entity_towers_net.py:227-243`, `base_width = 36 * d_model + hidden_size`, danach Linear, BN, ReLU, Linear).
+  Reihe mal Zelle kann also erst in einer MLP nach dem Rumpf entstehen.
+- Dazu passt, dass die Vorschau trotz exakter Labels nie sauber gelernt wurde: Loeser-Kopf Val-BCE der Feldvorschau
+  0,120 (Epoche 2) und 0,100 (Epoche 4) gegen 0,206 konstant, Val-R2 der Rundenpunkte 0,736 und 0,795 (Seed 1,
+  n 197.992 Val-Zeilen, `PREREG_entity_solver_target_head.md` par.10); D3-Modul Projektions-Korrelation 0,45 nach drei
+  Epochen; die Zellform des Moduls 0,46 schon nach 5 Prozent einer Epoche gegen 0,29 flach (n 5.000 Val-Zeilen,
+  par.4i-h-5). Die Zellform ist die einzige Bauform mit Token, und sie lief nie laenger als den Smoke.
+- Gegenlesarten, nicht ausgeschlossen: zu wenig Training fuer diese Teilrechnung (F1), Warmstart-Erbe (F7).
+- Warnung aus D3, die fuer jede Abhilfe gilt: 7 Prozent abweichende Zuege reichten fuer -8,44; "besser getroffen" hat
+  sich nie in Zuege uebersetzt (msenorm, cells; par.4i-h-5). Eine Vorschau hilft erst, wenn sie fast exakt ist.
+
+**3. Vorgehen (Vorschlag zur Reihenfolge).**
+- **Schritt A, Obergrenze der Lernbarkeit, rein ueberwacht, ohne Arena, nur GPU (F1).** Der Loeser liefert unbegrenzt
+  exakte Labels, die 92 Spalten liegen im Cache (`data/.cache_g3_52k_chip1.h5`, par.4i-h-5). Frage: trifft IRGENDEIN Netz
+  die 92 Werte aus dem loeserfreien Eingang fast exakt? Stufen: (a) Ueberanpassung auf rund 1.000 Zeilen als
+  Funktionsprobe (geht der Trainingsverlust nicht gegen null, fehlt Information im Eingang oder es liegt ein Fehler vor);
+  (b) Zellform (`cells=1` in `engine/py/tiling_module.py`) ueber volle Epochen statt 5 Prozent, als Lernkurve je Epoche;
+  (c) Zellform mit Reihen-Information auf den Token (F2). Bausteine vorhanden: `tiling_module.py` (Gewichte `w_effect`,
+  `w_mse` in `SPEC_DEFAULTS`, Zeile 98; ob Stufe 1 mit `w_effect` 0 und ohne Basisnetz laeuft, ist UNGEPRUEFT),
+  Treue-Sonde `tools/probes/tiling_module_fidelity.py`. Kennzahlen: Anteil exakt getroffener Projektionen je Brett
+  (alle 45 Werte der eigenen Seite richtig, Grundmenge Val-Zeilen), BCE gegen die Bezuege 0,206 / 0,100, R2 der
+  Rundenpunkte gegen 0,795; getrennt nach Runde und nach Zahl der vollen Musterreihen. Schwellen fuer "fast exakt" vor
+  dem Lauf als Zahlen.
+- **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
+  zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
+  Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
+  schliesst die Luecke dann nicht von selbst (HERLEITUNG).
+- **Schritt C, Laufzeit und Prinzip getrennt begruenden (F6).**
+
+**4. Die acht Fragen.**
+- **F1 Lernbarkeit.** Ist die Vorschau aus dem loeserfreien Eingang in einem Vorwaertspass lernbar? Stand: D3 Stufe 1
+  kam dem am naechsten (flaches MLP, 3 Epochen; alle Varianten nur als 5-Prozent-Smokes; kein Ueberanpassungstest).
+  Messung und Folge: Schritt A.
+- **F2 Ort der Verknuepfung.** Wo soll Reihe mal Zelle entstehen? T6 (4 statt 2 Schichten) gibt Tiefe, aber die Reihen
+  liegen weiter nicht auf den Token (HERLEITUNG: Tiefe allein hilft dann wenig). Kandidat: je Zelle zusaetzliche
+  Ebenen "speisende Musterreihe: Fuellstand, Farbe, voll" und "Platzierung jetzt regelgerecht" (Zuordnung Reihe zu Zelle
+  nach `round_end.rs`, par.4i-b; beim Bau am Code nachlesen), additiv, eigene Eingangsvariante, Marker in beiden
+  Cache-Schluesseln. Abgrenzung zu Arm (3) vom 2026-12-14 (vom Nutzer verworfen): keine Aufzaehlung, keine Auswahl unter
+  Platzierungen, keine Chips; es ist Regelmechanik von der Art der Erreichbarkeits-Ebene (Kanal 76). Der Fuellstand
+  zeigt anders als die Loeser-Projektion auch halb gefuellte Reihen. Ob das als Kruecke zaehlt, ist Nutzer-Entscheid.
+  Alternative: Reihen als eigene Token im Rumpf (neue Bauform, nativer Pfad und ONNX betroffen).
+- **F3 Welcher Teil der 92 Werte traegt die Luecke?** Die D3-Ablation (par.4i-h-5) ersetzt Werte in einem Netz, das mit
+  allen 92 trainiert wurde; eine TRAININGS-Ablation fehlt (nur `estimated_score`; nur Projektion; nur eigene Seite;
+  nur "Reihe wird gelegt" je Reihe). Billiger Vorschritt ohne Training: auf den Val-Zeilen von
+  `tools/probes/solver_free_value_gap.py` den Wertabstand g3-b18 minus g3-b20 gegen die 92 Werte regredieren (welche
+  erklaeren den Fehler, je Runde). Tragen wenige Regel-Bits fast alles, ist die Abhilfe eine Regel-Eingabe.
+- **F4 Exploration im Tiling.** `select_completion_by_value` ist ein reines Argmax ohne Zufallsquelle
+  (`engine/src/tiling_enumeration.rs:214-226`; `resolve_tiling_step_value_select` nimmt keinen RNG,
+  `engine/src/self_play/tiling_resolve.rs:482-490`). par.4i-g nennt die Schleife "dieselbe wie im Drafting"; dort gibt
+  es Root-Noise (`add_root_noise`, par.4i-h-5), hier nicht. Ein Abschluss, den der Wertkopf unterschaetzt (etwa Chips
+  halten), wird an dieser Stellung nie gespielt und sein Wert nie am Ausgang korrigiert; die Korrektur kommt nur ueber
+  Verallgemeinerung von anderen Stellungen (HERLEITUNG). Messbar ohne Arena: in Runde 5 ist der echte Endstand jedes
+  Abschlusses bekannt (`completion_final_score`), also Rangfolge des Wertkopfs gegen die wahre Rangfolge ueber ALLE
+  Abschluesse einer Stellung (Binding `tiling_completion_states_json`); fuer R1-R4 gepaarte Fortsetzungen (gleiche
+  Stellung, zwei Abschluesse, Rest der Partie mit gleichen Seeds; par.4i-h-6 nennt dieselbe Form fuer den Chip-Wert).
+  Ob und wie im Self-Play ueber Abschluesse gestreut wird, ist danach ein eigener Arm (kein ungemessener Handwert).
+- **F5 Maximum-Verzerrung an Vorschau-Blaettern.** Ein ST-Blatt ist das Maximum ueber 106 bis 177 Abschluesse
+  (par.4i-f, Kostentor und t76/t77) verrauschter Netzwerte, jedes andere Blatt ein einzelner Wert. Der Einwand steht
+  fuer Kandidat 1 schon hier (par.4i-f, "Zwei Kandidaten"), fuer ST selbst ist er nie gemessen. Messbar offline: an
+  Tiling-Beginnen mit bekanntem Ausgang (a) Netzwert vor dem Tiling, (b) Maximum ueber die Abschluesse, (c) Wert des
+  gespielten Abschlusses, jeweils gegen den Partieausgang, je Runde und je Zahl der Abschluesse. Waechst (b) minus
+  Ausgang mit der Zahl der Abschluesse, bevorzugt die Suche Stellungen mit vielen Abschluessen (viele volle Reihen,
+  viele Chips), also dieselbe Richtung wie die Rundenpunkt-Gier von K4 (HERLEITUNG).
+- **F6 Haelt das Laufzeit-Argument?** Loeser 6,33 von 25,98 s Thread-Zeit je Partie = 24,4 Prozent (g3-b18s1,
+  50 Partien, 10 Threads, GEBREMST, par.4i-h-6). ST kostet Faktor 1,18 (Arena, par.4i-h-3), 1,40 (Profil, 3,49 auf
+  4,87 s, par.4i-h-6) bis 1,52 (Self-Play-Smoke, 2,46 auf 3,73 s, 20 Partien, par.4i-g-1); V und V-jetzt kaemen dazu.
+  "Mit Loeser ohne ST" gegen "ohne Loeser mit ST (plus V)" ist nie in EINER Messung gegenuebergestellt (die Zahlen
+  oben stammen von verschiedenen Netzen und Lastbedingungen und sind nicht vergleichbar). Eine exklusive Messung in
+  Self-Play-Form, s je Partie, gleiche Seeds, entscheidet, ob Laufzeit noch ein Grund ist oder nur das Prinzip.
+- **F7 Information oder Warmstart-Erbe?** g3-b14 und g3-b20 sind per `slice` aus Netzen entstanden, die mit den 92
+  Werten gross wurden (par.4i-f, par.4i-h-3). Eine Lernkurve der Luecke ueber Trainingsmenge und Lernrate fehlt; der
+  Lauf "von Anfang an" (par.4i-g Ablauf Nr. 1) ist registriert, nicht gelaufen. Billig: Offline-Abstand g3-b20 zu
+  g3-b16 (Policy +0,021, Wert-Brier +0,0083, par.4i-h-3) je Epoche auftragen. Teurer: Kaltstart-Paar mit und ohne
+  Loeser-Eingaben, falls T6 ohnehin kalt startet.
+- **F8 Was heisst fertig?** Seit "kommt so oder so" (par.4i-f) ist der Abstand ein Hebel-Melder ohne Abnahmemarke
+  (par.4i-h-5). Vorschlag: eine Liste "wo entscheidet oder rechnet der Loeser noch" als Abnahme (Runde 5 spielt in den
+  Arena-Specs auf beiden Seiten den Loeser-Pfad, par.4i-h-5 "Wer entscheidet in Runde 5"; GUI und Referee: Stand vom
+  2026-12-01 "nicht verdrahtet", heute UNGEPRUEFT) und eine Zahl fuer die Luecke, ab der die Linie als loeserfrei gilt.
+  Dazu fehlt ein absolutes Guetemass des Tilings (Orakel-Metriken par.12, nicht gebaut): alles ist relativ gemessen.
+
+**5. Bezug zu V und V-jetzt (kein Ersatz fuer deren Review; die Code-Fragen (a) bis (c) dort sind hier nicht
+geprueft).** V ist plausibel, weil nur 12-22 Prozent der Sims die Tiling-Grenze erreichen (par.4i-h-5), aber es baut
+mit Suchzeit nach, was die Eingabe an jedem Knoten lieferte. F5 trifft V-jetzt staerker als ST: dort wird JEDES Blatt
+innerhalb der Runde um ein Maximum ergaenzt, auf einem Zustand, den das Netz im Training nie gesehen hat; die
+F5-Messung gehoert darum vor die Arena von V-jetzt. Schritt A braucht nur die GPU und kann neben Bau und Arenen von H2,
+V und V-jetzt laufen.
