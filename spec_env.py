@@ -134,6 +134,7 @@ UNMAPPED_ON_PURPOSE = {
     # ST (PREREG_entity_net_tiling.md par.4i-d): die Drafting-Suche zaehlt an der Tiling-Grenze das eigene Tiling auf, je
     # Seite nur ueber die Spec (net_mcts.rs SearchConfig.tiling_leaf_enumeration, ausdruecklich OHNE Env-Knopf).
     "tiling_leaf_enumeration": "Seiten-Feld der Spec ohne Env-Knopf (ST, Tiling-Aufzaehlung im Suchblatt)",
+    "tiling_leaf_round5": "Seiten-Feld der Spec ohne Env-Knopf (H2, ST in Runde 5)",
     # Stilmittel der Erzeugung (par.4.2): sie stehen als CLI-Flag an
     # `self_play.py` bzw. kommen in der GUI aus der Schwierigkeitsstufe. Ein
     # Env-Knopf waere eine zweite Quelle fuer dieselbe Groesse.

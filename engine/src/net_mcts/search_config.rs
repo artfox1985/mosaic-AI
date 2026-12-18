@@ -530,6 +530,12 @@ pub struct SearchConfig {
     /// Hybrid-Netzpaar sucht. Spec-Feld je Seite (`tiling_leaf_enumeration`,
     /// OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
     pub tiling_leaf_enumeration: bool,
+    /// H2 (`PREREG_entity_net_tiling.md` par.4i-h-5 "Hebel 2"): ST gilt auch in
+    /// Runde 5. Dort wird mit `enumerate_round5_adaptive` aufgezaehlt, der
+    /// Abschluss mit dem hoechsten eigenen ENDSTAND gewaehlt (wie SR5) und NUR
+    /// dieser mit dem Netz bewertet. Nur zusammen mit `tiling_leaf_enumeration`
+    /// 1 gueltig. Spec-Feld je Seite (OPTIONAL, 0 oder 1 als Zahl), OHNE Env-Knopf.
+    pub tiling_leaf_round5: bool,
     /// Pro-Suche-Kontext von ST, NICHT aus Spec oder Umgebung (gleiche Bauform
     /// wie [`SearchConfig::round_transition_leaf_ctx`]). `None` heisst kein
     /// Kontext: das Blatt bleibt beim Bestand, auch wenn
@@ -790,6 +796,7 @@ impl SearchConfig {
             round5_tiling_enumeration: false,
             // KEIN Env-Knopf (par.4i-d ST): nur ueber das Spec-Feld.
             tiling_leaf_enumeration: false,
+            tiling_leaf_round5: false,
             tiling_leaf_ctx: None,
             // par.4f Arm H2: Env-Wert wie bisher im Blattwert gelesen.
             floor_shaping_w: floor_shaping_weight(),
@@ -897,6 +904,8 @@ impl SearchConfig {
             "round5_tiling_enumeration",
             // PREREG_entity_net_tiling.md par.4i-d ST: Drafting-Suche zaehlt das eigene Tiling auf.
             "tiling_leaf_enumeration",
+            // PREREG_entity_net_tiling.md par.4i-h-5 H2: ST auch in Runde 5.
+            "tiling_leaf_round5",
             // PREREG_entity_search_generations.md par.4f Arm H2: Strafleisten-Gewicht je Seite.
             "floor_shaping_w",
             // PREREG_entity_search_generations.md par.4 K6b: Zufallsknoten blindes Ziehen.
@@ -1655,6 +1664,26 @@ impl SearchConfig {
                 x == 1.0
             }
         };
+        // par.4i-h-5 H2: OPTIONAL, 0 oder 1 als ZAHL; 1 nur zusammen mit ST.
+        let tiling_leaf_round5 = match obj.get("tiling_leaf_round5") {
+            None => false,
+            Some(v) => {
+                let x = v.as_f64().ok_or_else(|| {
+                    format!("Spec-Datei {path}: 'tiling_leaf_round5' ist keine Zahl")
+                })?;
+                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_leaf_round5' muss 0 oder 1 sein, ist {x}"
+                    ));
+                }
+                if x == 1.0 && !tiling_leaf_enumeration {
+                    return Err(format!(
+                        "Spec-Datei {path}: 'tiling_leaf_round5' 1 braucht 'tiling_leaf_enumeration' 1"
+                    ));
+                }
+                x == 1.0
+            }
+        };
         // par.4f Arm H2: OPTIONAL, endliche Zahl >= 0; fehlt es, der Env-Wert
         // (`floor_shaping_weight`, bitgleich zum frueheren direkten Lesen).
         let floor_shaping_w = match obj.get("floor_shaping_w") {
@@ -1799,6 +1828,7 @@ impl SearchConfig {
             tiling_search_sims,
             round5_tiling_enumeration,
             tiling_leaf_enumeration,
+            tiling_leaf_round5,
             tiling_leaf_ctx: None,
             floor_shaping_w,
             stack_chance,

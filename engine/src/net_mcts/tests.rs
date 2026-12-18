@@ -1398,6 +1398,7 @@ fn search_config_off() -> SearchConfig {
         tiling_search_sims: 0,
         round5_tiling_enumeration: false,
         tiling_leaf_enumeration: false,
+        tiling_leaf_round5: false,
         tiling_leaf_ctx: None,
         floor_shaping_w: FLOOR_SHAPING_WEIGHT,
         // par.4 K6b: Bestand = kein Zufallsknoten am blinden Ziehen.
@@ -2186,6 +2187,112 @@ fn tiling_leaf_leaves_round_five_and_drafting_nodes_alone() {
     assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nichts gezaehlt");
 }
 
+/// H2: `tiling_leaf_round5` ist ein optionales Spec-Feld (0 oder 1 als Zahl),
+/// Default aus, und 1 ist nur zusammen mit `tiling_leaf_enumeration` 1 gueltig.
+#[test]
+fn search_config_spec_tiling_leaf_round5_is_optional_and_needs_st() {
+    assert!(!SearchConfig::from_env().tiling_leaf_round5, "kein Env-Knopf, Bestand aus");
+    let dir = std::env::temp_dir();
+    let write = |tag: &str, extra: &str| {
+        let path = dir.join(format!("mosaic_test_spec_h2_{tag}_{}.json", std::process::id()));
+        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
+        path
+    };
+    let load = |tag: &str, extra: &str| {
+        let p = write(tag, extra);
+        let r = SearchConfig::from_spec_file(p.to_str().unwrap());
+        std::fs::remove_file(&p).ok();
+        r
+    };
+    let base = load("missing", "").expect("ohne Feld laedt");
+    assert!(!base.tiling_leaf_round5);
+    let st_only = load("st", r#", "tiling_leaf_enumeration": 1"#).expect("ST allein");
+    assert!(!st_only.tiling_leaf_round5, "ST setzt H2 nicht mit");
+    let both = load("both", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 1"#).expect("beide");
+    assert!(both.tiling_leaf_enumeration && both.tiling_leaf_round5);
+    assert_eq!(SearchConfig { tiling_leaf_round5: false, ..both }, st_only, "sonst unveraendert");
+    assert!(!load("zero", r#", "tiling_leaf_round5": 0"#).expect("0 ohne ST ist gueltig").tiling_leaf_round5);
+    let msg = load("alone", r#", "tiling_leaf_round5": 1"#).expect_err("1 ohne ST abweisen");
+    assert!(msg.contains("tiling_leaf_round5") && msg.contains("tiling_leaf_enumeration"), "{msg}");
+    for (tag, extra) in [
+        ("zwei", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 2"#),
+        ("halb", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 0.5"#),
+        ("text", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": "x""#),
+    ] {
+        let msg = load(tag, extra).expect_err("hart abweisen");
+        assert!(msg.contains("tiling_leaf_round5"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
+    }
+}
+
+/// H2: ein Runde-5-Grenzknoten mit mindestens zwei Abschluessen des Besitzers.
+fn round5_tiling_leaf_with_choices(owner: usize) -> GameState {
+    let mut leaf = tiling_leaf_with_choices(owner);
+    leaf.round_number = 5;
+    let mut base = leaf.clone();
+    base.current_player = owner;
+    let (en, _) = crate::self_play::enumerate_round5_adaptive(&base, owner);
+    assert!(!en.completions.is_empty(), "Testzustand braucht Abschluesse");
+    leaf
+}
+
+/// H2 aus: ein Runde-5-Tiling-Blatt bleibt der Bestand, auch mit ST an und
+/// Kontext; Zaehler Runde 5 bleiben leer.
+#[test]
+fn tiling_leaf_round5_off_leaves_round_five_alone() {
+    let net = load_test_net();
+    let off = search_config_off();
+    let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
+    let leaf = round5_tiling_leaf_with_choices(0);
+    let _ = take_tiling_leaf_diag();
+    let mut r1 = StdRng::seed_from_u64(5);
+    let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
+    let mut r2 = StdRng::seed_from_u64(5);
+    let b = make_node(&net, None, leaf, None, None, None, 0.0, 0, &mut r2, &cfg);
+    assert_eq!(a.leaf_value, b.leaf_value);
+    assert_eq!(a.raw_value, b.raw_value);
+    assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nichts gezaehlt");
+}
+
+/// H2 an: der Runde-5-Knoten nimmt die Werte des Abschlusses mit dem hoechsten
+/// eigenen Endstand (SR5-Wahl), einzeln bewertet wie ein Blatt. Beide Besitzer.
+#[test]
+fn tiling_leaf_round5_takes_the_best_final_score_completion() {
+    let net = load_test_net();
+    let off = search_config_off();
+    for owner in [0usize, 1] {
+        let leaf = round5_tiling_leaf_with_choices(owner);
+        let mut base = leaf.clone();
+        base.current_player = owner;
+        let (en, _) = crate::self_play::enumerate_round5_adaptive(&base, owner);
+        let (best_i, _) = crate::tiling_enumeration::select_completion_by_final_score(&en.completions, owner).unwrap();
+        let mut rng = StdRng::seed_from_u64(3);
+        let expect =
+            make_node(&net, None, en.completions[best_i].final_state.clone(), None, None, None, 0.0, 0, &mut rng, &off);
+        let cfg = SearchConfig {
+            tiling_leaf_enumeration: true,
+            tiling_leaf_round5: true,
+            tiling_leaf_ctx: Some(TilingLeafCtx { owner }),
+            ..off
+        };
+        let _ = take_tiling_leaf_diag();
+        let node = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &cfg);
+        for p in 0..2 {
+            assert!(
+                (node.leaf_value[p] - expect.leaf_value[p]).abs() < 1e-4,
+                "owner {owner} Spieler {p}: {} gegen {}", node.leaf_value[p], expect.leaf_value[p]
+            );
+        }
+        assert_eq!(node.im_value, node.leaf_value);
+        assert!(node.terminal);
+        let d = take_tiling_leaf_diag();
+        let r = d[owner].round5;
+        assert_eq!((r.nodes, r.completions), (1, 1), "ein Knoten, eine bewertete Zeile");
+        assert_eq!((r.fallback_empty, r.fallback_budget, r.fallback_eval), (0, 0, 0));
+        assert_eq!(d[owner].rounds, [TilingLeafRound::default(); 4], "R1-R4 unberuehrt");
+        assert_eq!(d[1 - owner], TilingLeafDiag::default());
+    }
+}
+
 /// Drei Zuege vor dem Ende des Draftings (zufaelliges Spiel), damit eine
 /// kleine Suche die Tiling-Grenze erreicht.
 fn late_drafting_state(seed_tag: u64) -> GameState {
@@ -2246,6 +2353,7 @@ fn tiling_leaf_line_format() {
     d[1].rounds[0] = TilingLeafRound {
         searches: 3, sims: 120, arrivals: 17, nodes: 9, completions: 41, fallback_empty: 1,
         fallback_budget: 2, fallback_eval: 0, argmax_differs: 4, enum_us: 5_500, eval_us: 12_999,
+        truncated: 0, escalations: 0,
     };
     assert_eq!(
         format_tiling_leaf_line(&d).unwrap(),

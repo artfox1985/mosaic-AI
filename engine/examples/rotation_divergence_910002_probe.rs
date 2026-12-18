@@ -166,6 +166,7 @@ fn main() {
         tiling_search_sims: 0,
         round5_tiling_enumeration: false,
         tiling_leaf_enumeration: false,
+        tiling_leaf_round5: false,
         tiling_leaf_ctx: None,
         // Strafleisten-Gewicht je Seite (PREREG_entity_search_generations.md par.4f
         // Arm H2): Bestand = der Env-Wert, wie frueher im Blattwert gelesen.

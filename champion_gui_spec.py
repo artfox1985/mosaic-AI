@@ -35,6 +35,7 @@ SIDE_FIELDS = (
     "tiling_search_sims",
     "round5_tiling_enumeration",
     "tiling_leaf_enumeration",
+    "tiling_leaf_round5",
     "r5_solver_node_budget",
     "r5_net_sims",
     "round_net_sims",

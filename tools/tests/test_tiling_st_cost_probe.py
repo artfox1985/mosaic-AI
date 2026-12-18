@@ -36,6 +36,16 @@ class TilingStCostProbe(unittest.TestCase):
         self.assertAlmostEqual(s["completions_per_node"], 82 / 18)
         self.assertEqual(s["fallbacks"], 6)
 
+    def test_round5_cell_is_parsed_and_kept_out_of_the_r1_r4_sum(self):
+        line = LINE + " r5:2,80,10,6,6,0,0,0,0,30,4,1,3"
+        seats = probe.parse_line(line)
+        r5 = seats[1]["rounds"][5]
+        self.assertEqual((r5["nodes"], r5["completions"], r5["truncated"], r5["escalations"]), (6, 6, 1, 3))
+        res = probe.aggregate({"games": [{"side_names": ["base", "st"], "log": [line]}]})
+        s = res["sides"]["st"]
+        self.assertEqual((s["sims"], s["completions"]), (120, 41))
+        self.assertEqual((s["round5"]["sims"], s["round5"]["truncated"]), (80, 1))
+
     def test_bad_line_is_rejected(self):
         with self.assertRaises(ValueError):
             probe.parse_line("[tiling_st] p0 st=1 r1:1,2 | p1 st=0")

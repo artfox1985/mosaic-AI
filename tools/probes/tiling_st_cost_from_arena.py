@@ -35,6 +35,9 @@ from runtime_block import laufzeit_block  # noqa: E402
 
 FIELDS = ["searches", "sims", "arrivals", "nodes", "completions", "fallback_empty", "fallback_budget",
           "fallback_eval", "argmax_differs", "enum_ms", "eval_ms"]
+# H2 (`tiling_leaf_round5`, par.4i-h-5): Zelle `r5:` mit zwei Zaehlern mehr; dort zaehlt "completions" die
+# bewerteten Netz-Zeilen (eine je Grenzknoten). Runde 5 geht NICHT in die Summe der Runden 1-4 ein.
+FIELDS_R5 = FIELDS + ["truncated", "escalations"]
 
 
 def parse_line(line: str) -> list[dict]:
@@ -47,14 +50,17 @@ def parse_line(line: str) -> list[dict]:
             raise ValueError(f"unerwartete Zeile: {line}")
         rounds = {}
         if tokens[1] == "st=1":
-            if len(tokens) != 6:
+            if len(tokens) not in (6, 7):
                 raise ValueError(f"unerwartete Rundenzahl in {line}")
             for tok in tokens[2:]:
                 head, vals = tok.split(":", 1)
                 nums = [int(x) for x in vals.split(",")]
-                if not head.startswith("r") or len(nums) != len(FIELDS):
+                fields = FIELDS_R5 if head == "r5" else FIELDS
+                if not head.startswith("r") or len(nums) != len(fields):
                     raise ValueError(f"unerwartete Zelle {tok!r} in {line}")
-                rounds[int(head[1:])] = dict(zip(FIELDS, nums))
+                rounds[int(head[1:])] = dict(zip(fields, nums))
+            if len(tokens) == 7 and 5 not in rounds:
+                raise ValueError(f"siebte Zelle ist nicht r5 in {line}")
         seats.append({"seat": int(tokens[0][1:]), "st": tokens[1] == "st=1", "rounds": rounds})
     return seats
 
@@ -106,6 +112,15 @@ def aggregate(artifact: dict) -> dict:
             "eval_s_per_game": tot["eval_ms"] / 1000 / s["games"] if s["games"] else None,
             "rounds": rounds,
         }
+        if 5 in s["sum"]:
+            c = s["sum"][5]
+            sides[name]["round5"] = {
+                **{k: c[k] for k in FIELDS_R5},
+                "arrival_share": ratio(c["arrivals"], c["sims"]),
+                "fallbacks": c["fallback_empty"] + c["fallback_eval"],
+                "enum_s_per_game": c["enum_ms"] / 1000 / s["games"] if s["games"] else None,
+                "eval_s_per_game": c["eval_ms"] / 1000 / s["games"] if s["games"] else None,
+            }
     return {
         "games_total": len(games),
         "games_without_line": without_line,

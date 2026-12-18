@@ -88,6 +88,11 @@ pub struct TilingLeafRound {
     /// Mikrosekunden in Aufzaehlung bzw. Abschluss-Bewertung (Wanduhr der Seite).
     pub enum_us: u64,
     pub eval_us: u64,
+    /// Nur Runde 5 (H2): Aufzaehlungen, die auch nach der Budget-Eskalation
+    /// unvollstaendig blieben (die gefundene Menge wird trotzdem genutzt, wie SR5).
+    pub truncated: u64,
+    /// Nur Runde 5 (H2): Summe der Eskalationsstufen der Aufzaehlungen.
+    pub escalations: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -95,6 +100,11 @@ pub struct TilingLeafDiag {
     /// Diese Seite hat ST an (Wurzel einer Suche mit gesetztem Kontext gesehen).
     pub configured: bool,
     pub rounds: [TilingLeafRound; 4],
+    /// H2: ST gilt auch in Runde 5 (`tiling_leaf_round5`); nur dann steht `r5:`
+    /// in der Logzeile, sonst bleibt sie bitgleich zum Bestand.
+    pub round5_on: bool,
+    /// Zaehler Runde 5 (H2); bei `round5_on` false immer leer.
+    pub round5: TilingLeafRound,
 }
 
 thread_local! {
@@ -102,15 +112,26 @@ thread_local! {
         std::cell::Cell::new([TilingLeafDiag::default(); 2]);
 }
 
+/// Runde 5 wird hier gezaehlt, die AUFRUFER zaehlen sie nur bei
+/// `tiling_leaf_round5` an (sonst bleibt der Zaehlerstand wie im Bestand).
 fn note_tiling_leaf(owner: usize, round: u32, f: impl FnOnce(&mut TilingLeafRound)) {
-    if owner >= 2 || !(1..=4).contains(&round) {
+    if owner >= 2 || !(1..=5).contains(&round) {
         return;
     }
     TILING_LEAF_DIAG.with(|c| {
         let mut d = c.get();
-        f(&mut d[owner].rounds[(round - 1) as usize]);
+        if round == 5 {
+            f(&mut d[owner].round5);
+        } else {
+            f(&mut d[owner].rounds[(round - 1) as usize]);
+        }
         c.set(d);
     });
+}
+
+/// Zaehlt in Runde 5 nur bei gesetztem H2-Knopf, sonst Bestand.
+fn round_counts(cfg: &SearchConfig, round: u32) -> bool {
+    round != 5 || cfg.tiling_leaf_round5
 }
 
 /// Liest die ST-Zaehler aus und setzt sie zurueck (Muster [`take_stack_chance_diag`]).
@@ -123,7 +144,10 @@ pub fn take_tiling_leaf_diag() -> [TilingLeafDiag; 2] {
 /// Runde `r<n>:` mit elf Zahlen in dieser Reihenfolge: Suchen, Sims,
 /// Ankuenfte an der Tiling-Grenze, Grenzknoten, Abschluesse (Summe), Rueckfaelle
 /// leer, Rueckfaelle Budget, Rueckfaelle Netzfehler, Argmax-Abweichungen zu S0,
-/// Aufzaehlung in ms, Abschluss-Bewertung in ms.
+/// Aufzaehlung in ms, Abschluss-Bewertung in ms. Mit `tiling_leaf_round5` (H2)
+/// folgt `r5:` mit denselben elf Zahlen plus zwei: nicht abgeschlossene
+/// Aufzaehlungen, Eskalationsstufen (dort zaehlt "Abschluesse" die bewerteten
+/// Zeilen, also einen je Grenzknoten).
 pub fn format_tiling_leaf_line(diag: &[TilingLeafDiag; 2]) -> Option<String> {
     if !diag.iter().any(|d| d.configured) {
         return None;
@@ -155,7 +179,16 @@ pub fn format_tiling_leaf_line(diag: &[TilingLeafDiag; 2]) -> Option<String> {
                 )
             })
             .collect();
-        format!("p{p} st=1 {}", rounds.join(" "))
+        let mut line = rounds.join(" ");
+        if d.round5_on {
+            let r = &d.round5;
+            line.push_str(&format!(
+                " r5:{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                r.searches, r.sims, r.arrivals, r.nodes, r.completions, r.fallback_empty, r.fallback_budget,
+                r.fallback_eval, r.argmax_differs, r.enum_us / 1000, r.eval_us / 1000, r.truncated, r.escalations
+            ));
+        }
+        format!("p{p} st=1 {line}")
     };
     Some(format!("[tiling_st] {} | {}", side(0), side(1)))
 }
@@ -170,17 +203,24 @@ pub(super) fn with_tiling_leaf_context(cfg: &SearchConfig, root_player: usize, r
         let mut d = c.get();
         if root_player < 2 {
             d[root_player].configured = true;
+            if cfg.tiling_leaf_round5 {
+                d[root_player].round5_on = true;
+            }
         }
         c.set(d);
     });
-    note_tiling_leaf(root_player, root_round, |r| r.searches += 1);
+    if round_counts(cfg, root_round) {
+        note_tiling_leaf(root_player, root_round, |r| r.searches += 1);
+    }
     SearchConfig { tiling_leaf_ctx: Some(TilingLeafCtx { owner: root_player }), ..*cfg }
 }
 
 /// Zaehlt einen Sim der Suche (Grundmenge der Ankunftsquote). Ohne Kontext nichts.
 pub(super) fn note_tiling_leaf_sim(cfg: &SearchConfig, root: &GameState) {
     if let Some(ctx) = cfg.tiling_leaf_ctx {
-        note_tiling_leaf(ctx.owner, root.round_number, |r| r.sims += 1);
+        if round_counts(cfg, root.round_number) {
+            note_tiling_leaf(ctx.owner, root.round_number, |r| r.sims += 1);
+        }
     }
 }
 
@@ -188,7 +228,7 @@ pub(super) fn note_tiling_leaf_sim(cfg: &SearchConfig, root: &GameState) {
 /// Runde 1-4) endet. Ohne Kontext nichts.
 pub(super) fn note_tiling_leaf_arrival(cfg: &SearchConfig, leaf: &Node) {
     if let Some(ctx) = cfg.tiling_leaf_ctx {
-        if leaf.terminal && leaf.state.phase == Phase::Tiling {
+        if leaf.terminal && leaf.state.phase == Phase::Tiling && round_counts(cfg, leaf.state.round_number) {
             note_tiling_leaf(ctx.owner, leaf.state.round_number, |r| r.arrivals += 1);
         }
     }
@@ -214,7 +254,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
         return;
     }
     let round = node.state.round_number;
-    if !(1..=4).contains(&round)
+    if !((1..=4).contains(&round) || (round == 5 && search_config.tiling_leaf_round5))
         || ctx.owner >= 2
         || ACTIVE_LEAF != LeafEval::Net
         || ROUND_TRANSITION_SAMPLING
@@ -225,6 +265,10 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     }
     let owner = ctx.owner;
     note_tiling_leaf(owner, round, |r| r.nodes += 1);
+    if round == 5 {
+        apply_tiling_leaf_round5(node, net_policy, need_other_pass, parent_state, rng, search_config, owner);
+        return;
+    }
 
     let t_enum = std::time::Instant::now();
     let mut base = node.state.clone();
@@ -248,9 +292,65 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let mut s0_best: Option<(usize, f32)> = None;
     let mut tree_best_idx = 0usize;
     let mut idx = 0usize;
-    let mut failed = false;
-    let mut states: Vec<GameState> = enumeration.completions.into_iter().map(|c| c.final_state).collect();
-    while !states.is_empty() && !failed {
+    let states: Vec<GameState> = enumeration.completions.into_iter().map(|c| c.final_state).collect();
+    let failed = eval_states_as_leaves(
+        states, net_policy, need_other_pass, node, parent_state, rng, &leaf_cfg,
+        |cand| {
+            // S0-Regel (Rohwert, erster Gleichstand) nur zum Zaehlen der Abweichung.
+            if let Some(raw) = cand.raw_value {
+                if s0_best.is_none_or(|(_, b)| raw > b) {
+                    s0_best = Some((idx, raw));
+                }
+            }
+            if best.as_ref().is_none_or(|b| cand.leaf_value[owner] > b.leaf_value[owner]) {
+                tree_best_idx = idx;
+                best = Some(cand);
+            }
+            idx += 1;
+        },
+    );
+    let eval_us = t_eval.elapsed().as_micros() as u64;
+    note_tiling_leaf(owner, round, |r| r.eval_us += eval_us);
+    let Some(best) = best.filter(|_| !failed && idx == total) else {
+        note_tiling_leaf(owner, round, |r| r.fallback_eval += 1);
+        return;
+    };
+    note_tiling_leaf(owner, round, |r| {
+        r.completions += total as u64;
+        r.argmax_differs += u64::from(s0_best.is_some_and(|(i, _)| i != tree_best_idx));
+    });
+    copy_leaf_values(node, &best);
+}
+
+/// Uebernimmt die Blattwerte eines bewerteten Abschlusses in den Grenzknoten.
+fn copy_leaf_values(node: &mut Node, best: &Node) {
+    node.leaf_value = best.leaf_value;
+    node.own_leaf_value = best.own_leaf_value;
+    node.im_value = best.leaf_value;
+    node.win_p_leaf = best.win_p_leaf;
+    node.margin_leaf = best.margin_leaf;
+    node.points_forecast = best.points_forecast;
+    node.opp_points_forecast = best.opp_points_forecast;
+    node.raw_value = best.raw_value;
+    node.other_raw_value = best.other_raw_value;
+}
+
+/// Bewertet Endzustaende wie Blaetter (Netz-Batches, optional Gegner-Pass,
+/// `node_from_net_outputs`) und reicht jeden Knoten in Reihenfolge an `visit`.
+/// Gemeinsamer Kern von R1-R4 und H2. `true` = Netzfehler (gezaehlt), dann
+/// sind nicht alle Zustaende bewertet.
+#[allow(clippy::too_many_arguments)]
+fn eval_states_as_leaves<R: Rng + ?Sized>(
+    mut states: Vec<GameState>,
+    net_policy: &Net,
+    need_other_pass: bool,
+    node: &Node,
+    parent_state: Option<&GameState>,
+    rng: &mut R,
+    leaf_cfg: &SearchConfig,
+    mut visit: impl FnMut(Node),
+) -> bool {
+    while !states.is_empty() {
         let rest = states.split_off(states.len().min(crate::net::EVAL_BATCH_MAX_N));
         let chunk = std::mem::replace(&mut states, rest);
         let feats: Vec<Vec<f32>> = chunk
@@ -265,8 +365,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
         let n = chunk.len();
         let Ok(outputs) = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&feats_refs)) else {
             note_net_eval_failure();
-            failed = true;
-            break;
+            return true;
         };
         let other_outputs: Vec<Option<(Vec<f32>, Vec<f32>, Vec<f32>)>> = if need_other_pass {
             note_other_pass();
@@ -281,8 +380,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
             let other_refs: Vec<&[f32]> = other_feats.iter().map(|v| v.as_slice()).collect();
             let Ok(other) = crate::profiling::timed_net_eval(n, || net_policy.eval_batch_ex(&other_refs)) else {
                 note_net_eval_failure();
-                failed = true;
-                break;
+                return true;
             };
             other.into_iter().map(|(_, o_value, _, o_points, o_opp_points, _)| Some((o_value, o_points, o_opp_points))).collect()
         } else {
@@ -293,40 +391,62 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
         {
             let cand = node_from_net_outputs(
                 net_policy, None, state, node.parent, parent_state, None, 0.0, node.player_who_acted, true,
-                logits, value, moon, points, opp_points, ownership, other_pass, rng, &leaf_cfg,
+                logits, value, moon, points, opp_points, ownership, other_pass, rng, leaf_cfg,
             );
-            // S0-Regel (Rohwert, erster Gleichstand) nur zum Zaehlen der Abweichung.
-            if let Some(raw) = cand.raw_value {
-                if s0_best.is_none_or(|(_, b)| raw > b) {
-                    s0_best = Some((idx, raw));
-                }
-            }
-            if best.as_ref().is_none_or(|b| cand.leaf_value[owner] > b.leaf_value[owner]) {
-                tree_best_idx = idx;
-                best = Some(cand);
-            }
-            idx += 1;
+            visit(cand);
         }
     }
+    false
+}
+
+/// H2 (`tiling_leaf_round5`, par.4i-h-5): ST in Runde 5. Aufzaehlung adaptiv
+/// wie SR5, Wahl nach dem hoechsten eigenen ENDSTAND
+/// (`select_completion_by_final_score`), bewertet wird NUR dieser eine
+/// Abschluss durch dieselbe Blattkette wie R1-R4. Ist die Menge auch nach der
+/// Eskalation unvollstaendig, gilt die gefundene Menge (gezaehlt, wie SR5);
+/// leer oder Netzfehler: Knoten bleibt Bestand (gezaehlt).
+fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
+    node: &mut Node,
+    net_policy: &Net,
+    need_other_pass: bool,
+    parent_state: Option<&GameState>,
+    rng: &mut R,
+    search_config: &SearchConfig,
+    owner: usize,
+) {
+    let round = 5;
+    let t_enum = std::time::Instant::now();
+    let mut base = node.state.clone();
+    base.current_player = owner;
+    let (enumeration, escalations) = crate::self_play::enumerate_round5_adaptive(&base, owner);
+    let enum_us = t_enum.elapsed().as_micros() as u64;
+    note_tiling_leaf(owner, round, |r| {
+        r.enum_us += enum_us;
+        r.escalations += u64::from(escalations);
+        r.truncated += u64::from(enumeration.budget_exhausted || enumeration.cap_hit);
+    });
+    let Some((best_idx, _)) =
+        crate::tiling_enumeration::select_completion_by_final_score(&enumeration.completions, owner)
+    else {
+        note_tiling_leaf(owner, round, |r| r.fallback_empty += 1);
+        return;
+    };
+    let t_eval = std::time::Instant::now();
+    let leaf_cfg = SearchConfig { tiling_leaf_enumeration: false, tiling_leaf_round5: false, tiling_leaf_ctx: None, ..*search_config };
+    let chosen = enumeration.completions.into_iter().nth(best_idx).map(|c| c.final_state);
+    let mut best: Option<Node> = None;
+    let failed = eval_states_as_leaves(
+        chosen.into_iter().collect(), net_policy, need_other_pass, node, parent_state, rng, &leaf_cfg,
+        |cand| best = Some(cand),
+    );
     let eval_us = t_eval.elapsed().as_micros() as u64;
     note_tiling_leaf(owner, round, |r| r.eval_us += eval_us);
-    let Some(best) = best.filter(|_| !failed && idx == total) else {
+    let Some(best) = best.filter(|_| !failed) else {
         note_tiling_leaf(owner, round, |r| r.fallback_eval += 1);
         return;
     };
-    note_tiling_leaf(owner, round, |r| {
-        r.completions += total as u64;
-        r.argmax_differs += u64::from(s0_best.is_some_and(|(i, _)| i != tree_best_idx));
-    });
-    node.leaf_value = best.leaf_value;
-    node.own_leaf_value = best.own_leaf_value;
-    node.im_value = best.leaf_value;
-    node.win_p_leaf = best.win_p_leaf;
-    node.margin_leaf = best.margin_leaf;
-    node.points_forecast = best.points_forecast;
-    node.opp_points_forecast = best.opp_points_forecast;
-    node.raw_value = best.raw_value;
-    node.other_raw_value = best.other_raw_value;
+    note_tiling_leaf(owner, round, |r| r.completions += 1);
+    copy_leaf_values(node, &best);
 }
 
 // DIAGNOSE-ZAEHLER der Variante B (par.5 Schritt 1: "wie oft ein pseudo-

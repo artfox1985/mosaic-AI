@@ -20,6 +20,8 @@
 # -DryRun druckt nur die Befehle und prueft die Vorbedingungen.
 # -Variant <kurz> haengt "_<kurz>" an Tag und Statusdatei, damit ein zweiter Lauf auf derselben Seed-Nummer mit anderer
 # Basis-Spec (z.B. Arm S: Basis plus two_pass_symmetric 1, par.4i-f "ARM S UNTER ST") den ersten nicht ueberspringt.
+# -Field tiling_leaf_round5 (H2, par.4i-h-5): Basis = ST-Spec, Arm = Basis plus "tiling_leaf_round5": 1 (ST auch in
+# Runde 5); Arm-Spec heisst dann <basis>_r5st.spec.json. Ohne -Field bleibt alles wie oben.
 param(
     [Parameter(Mandatory = $true)][string]$Model,
     [Parameter(Mandatory = $true)][string]$Spec,
@@ -28,6 +30,7 @@ param(
     [int]$Threads = 14,
     [int]$Sims = 400,
     [ValidatePattern('^[a-z0-9]*$')][string]$Variant = "",
+    [ValidateSet("tiling_leaf_enumeration", "tiling_leaf_round5")][string]$Field = "tiling_leaf_enumeration",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -41,7 +44,7 @@ function Fail([string]$why, [int]$code = 1) {
     exit $code
 }
 $arenaSeed = @{ 1 = 20261401; 2 = 20261402 }[$Seed]
-$stSpec = $Spec -replace '\.spec\.json$', '_st.spec.json'
+$stSpec = $Spec -replace '\.spec\.json$', $(if ($Field -eq "tiling_leaf_round5") { '_r5st.spec.json' } else { '_st.spec.json' })
 $tag = "st_cost_gate_s$($Seed)$suffix"
 $outBase = "evaluations/artifacts/$($tag)_base.json"
 $outSt = "evaluations/artifacts/$($tag)_st.json"
@@ -56,17 +59,17 @@ if (-not $DryRun) {
     & python -X utf8 -c "import mosaic_rust, sys; sys.exit(0)"
     if ($LASTEXITCODE -ne 0) { Fail "mosaic_rust nicht importierbar" 2 }
 }
-# ST-Spec = Basis-Spec plus das Feld (Zahl 1); die Basis darf das Feld nicht schon tragen.
+# Arm-Spec = Basis-Spec plus das Feld (Zahl 1); die Basis darf das Feld nicht schon tragen.
 $py = @"
 import json, sys
-src, dst = sys.argv[1], sys.argv[2]
+src, dst, field = sys.argv[1], sys.argv[2], sys.argv[3]
 spec = json.load(open(src, encoding='utf-8'))
-assert 'tiling_leaf_enumeration' not in spec, 'Basis-Spec traegt das Feld schon'
-spec['tiling_leaf_enumeration'] = 1
+assert field not in spec, 'Basis-Spec traegt das Feld schon'
+spec[field] = 1
 json.dump(spec, open(dst, 'w', encoding='utf-8'), indent=2)
 "@
 if ($DryRun) { Write-Host "python -X utf8 -c <ST-Spec bauen>  $Spec -> $stSpec" }
-elseif (-not (Test-Path $stSpec)) { & python -X utf8 -c $py $Spec $stSpec; if ($LASTEXITCODE -ne 0) { Fail "ST-Spec bauen ($LASTEXITCODE)" $LASTEXITCODE } }
+elseif (-not (Test-Path $stSpec)) { & python -X utf8 -c $py $Spec $stSpec $Field; if ($LASTEXITCODE -ne 0) { Fail "ST-Spec bauen ($LASTEXITCODE)" $LASTEXITCODE } }
 $env:MOSAIC_ENTITY_NATIVE = "1"
 
 function Invoke-Arena([string]$nameB, [string]$specB, [string]$out) {

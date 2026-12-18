@@ -1837,7 +1837,26 @@ S0 -7,74 (SE 0,68), mit ST -5,23 (SE 0,73). Grundmenge Partien, Einheit Punkte j
   (heute ST nur R1-R4, `engine/src/net_mcts/tiling_leaf.rs:216-217`), Spec-Knopf, Default aus bitgleich. Dann
   Kostenmessung (Form par.4i-f, 20 Partien je Arm gepaart, s je Partie ohne/mit) und Arena g3-b20sN mit ST R1-R5
   gegen g3-b18sN @400, gleiche Seeds wie t91/t92. Leseregel: gepoolt gegen ST@400 mindestens +2,0 besser = traegt.
+  **Blattwert entschieden (Nutzer 2026-12-18: *"Netzwert, Wahl nach Endstand"*), VOR dem Bau:** am Runde-5-Blatt die
+  eigenen Abschluesse ueber `enumerate_round5_adaptive` aufzaehlen, den mit dem hoechsten eigenen Endstand waehlen
+  (`select_completion_by_final_score`, wie SR5), Blattwert = Netzwert auf dessen Endzustand ueber dieselbe Blattkette wie
+  R1-R4. Grund: der Gegner bleibt am Blatt ungelegt, ein exakter Margin-Endstand existiert dort nicht; exakt ist nur die
+  eigene Wahl. Spec-Feld `tiling_leaf_round5` (0/1, nur mit `tiling_leaf_enumeration` 1), Default aus bitgleich.
   Ein Rust-Bau, also erst nach r1b und ausserhalb von Messungen mit Wanduhr; Anker-Invarianz vor Wheel-Einbau.
+  **H2 GEBAUT (2026-12-18):** `tiling_leaf_round5` in `SearchConfig` (Spec-Feld, abgewiesen ohne ST),
+  `apply_tiling_leaf_round5` in `engine/src/net_mcts/tiling_leaf.rs`; die Abschluss-Bewertung von R1-R4 ist dafuer in
+  `eval_states_as_leaves` ausgelagert (beide Wege teilen sie). Unvollstaendige Aufzaehlung nach der Eskalation: die
+  gefundene Menge gilt (gezaehlt als `truncated`, wie SR5); leer oder Netzfehler: Bestandswert (gezaehlt). Logzeile
+  `[tiling_st]` ohne Knopf unveraendert, mit Knopf angehaengt `r5:` mit 13 Zahlen (die elf bisherigen plus
+  `truncated`, Eskalationsstufen; "Abschluesse" zaehlt dort die bewerteten Zeilen, eine je Grenzknoten);
+  `tools/probes/tiling_st_cost_from_arena.py` liest sie, Runde 5 getrennt von der R1-R4-Summe. Pruefungen:
+  `cargo test --release --lib` 1.058 bestanden, 0 rot (drei neue Tests: Spec-Feld, Knopf aus laesst R5 unberuehrt,
+  Knopf an = direkte Bewertung des Abschlusses mit bestem Endstand); `--no-run` gruen. **ST ohne R5-Knopf auf dem
+  neuen Wheel: g3-b20s1 mit der t91-Spec, 6 Partien, Seed 20261861, alt (S3-Wheel) gegen neu REPRODUZIERT, 1.205
+  Schritte Feld fuer Feld gleich** (`evaluations/artifacts/h2_wheel_compare_st_g3-b20s1.json`). Anker hv4: Drift und
+  Konservierung GRUEN, je 1.763 Schritte (`anchor_drift_h2_wheel_20261218.json`,
+  `anchor_conservation_h2_wheel_20261218.json`). Kostenmessung: `tools/chains/entity_st_cost_gate.ps1 -Field
+  tiling_leaf_round5` (Basis = ST-Spec, Arm = ST plus R5; 10 Paare = 20 Partien je Arm, exklusiv).
 - **Hebel 3, Loeser-Lernziel-Kopf: in g3 SCHON GEMESSEN, nicht getragen** (`PREREG_entity_solver_target_head.md`
   par.10.3: g3-b19 gegen g3-b14 -0,12 (SE 0,95) und -0,34 (SE 1,14), Knopf zurueckgebaut). Offen ist dort nur eine
   Variante mit staerkerem Signal am Rumpf (Rumpfstand Epoche 4). **Nutzer 2026-12-17: *"ja, epoche 4 mitmessen"*;
