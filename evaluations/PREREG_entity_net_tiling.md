@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau in Zellform lernbar: 90,6 % exakt, BCE 0,009, R2 0,91 (Schritt A, par.4i-h-8); Hebel H1 (Budget) und H3 (Loeser-Kopf) tragen nicht, gepaart -0,06 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A: Zellform mit standardisiertem estimated_score wiederholen, dann Stufe (c) Reihen-Info auf den Token (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Hebel in g3: H2-Arena t102 (Hauptmaschine) und t103 (Zweitmaschine) auswerten (par.4i-h-5); Review der Arme V und V-jetzt durch eine andere Sitzung, danach Nutzer-Entscheid Bau (par.4i-h-5); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt A unentschieden, beide Kurven steigen am Deckel: Nutzer-Entscheid laengerer Lauf, groessere Zellform oder Stufe (c) (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2292,6 +2292,22 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   der Train-Zeilen, kein Handwert) als Folgelauf; (ii) Stufe (c) (Reihen-Information auf den Token, F2) wie registriert.
   Rueckwirkung auf Schritt B: die Linie braucht KEINE Suche fuer die Vorschau, wenn eine Zellform-Vorschau im Netz
   sitzt; ob 90 % exakt in Zuege uebersetzen, ist die offene D3-Warnung (7 % abweichende Zuege, -8,44).
+- **Schritt A, Folgelauf (i) ERGEBNIS (2026-12-18, Nutzer: *"Ja, wiederholen"*): weiter UNENTSCHIEDEN; das Gewicht
+  verschiebt nur den Tausch zwischen Projektion und Punkteziel, beide Kurven steigen am Deckel noch.** Zellform wie oben,
+  aber `--w-mse-from-var` (Commit `4596550b`): w_mse = 1 / Varianz von `estimated_score` ueber alle 9.820.780
+  Train-Zeilen (Varianz 0,00449 / 0,00503, Mittel) = 209,97 statt der Setzung 1,0; Artefakt
+  `evaluations/artifacts/solver_value_learnability_curve_cells_wvar.json`, Wanduhr 2.440,9 s, GPU. Val 197.992 Zeilen:
+
+  | Lauf | beste Epoche | exakt eigene | BCE 90 | R2 eigen / Gegner |
+  | --- | --- | --- | --- | --- |
+  | w_mse 1,0 (oben) | 8 von 10 (Geduld) | 90,6 % | 0,0090 | 0,910 / 0,911 |
+  | w_mse aus Varianz | 10 von 10 (Deckel) | 83,4 % | 0,0138 | 0,955 / 0,966 |
+
+  Epoche 9 -> 10: exakt +3,0 pp, R2 +0,006 / +0,002, beide noch steigend. Je Runde (Epoche 10): R1 96,3 %, R2-R5 79,6-81,7 %;
+  R2 eigen 0,916-0,950. Lesart (HERLEITUNG): die Zellform mit 127.814 Parametern teilt ihre Kapazitaet zwischen den
+  beiden Zielen; keiner der zwei Laeufe ist am Ende seiner Lernkurve fuer BEIDE Kennzahlen. Ob beide Schwellen zugleich
+  erreichbar sind, entscheidet ein laengerer Lauf (Deckel hoeher) oder eine groessere Zellform; Stufe (c) bleibt
+  registriert. Kein Verdikt "nicht lernbar": die 50-%-Grenze liegt weit unter beiden Laeufen.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
