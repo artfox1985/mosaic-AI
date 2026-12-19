@@ -3038,6 +3038,7 @@ serialize.rs:1034, je `if state.phase != Phase::Tiling`); in der Tiling-Phase is
 (Ruecksetzen game.rs:1421, Hochsetzen round_end.rs:248-249), der Filter `ri < tiled_max_row` ist dort die Regel. Der
 Befund sah den Filter, nicht die Phasenpruefung davor. Kein Nutzer-Entscheid mehr offen. Im Drafting traegt das Merkmal
 damit keine Information (immer leer): Bauentscheidung, kein Fehler. Der echte veraltete Lesepunkt bleibt Befund 2
-(`tiled_max_row` als Sichtmerkmal, features.rs:402), beschlossen fuer die versionierte Formel. Nebenfund ausserhalb der
-Netze: die Heuristik hv3 prueft im Drafting die Sperre ohne Phasenpruefung (`plate_builder_v3.rs:526` ueber
-`drafting_preference`); Wirkung nicht gemessen, Anker (hv1) nicht betroffen.
+(`tiled_max_row` als Sichtmerkmal, features.rs:402), beschlossen fuer die versionierte Formel. Ein zunaechst gemeldeter
+Nebenfund zu hv3 ist ebenfalls falsch: die Sperre (`plate_builder_v3.rs:526`) steht in `chip_preference`, das nur ueber
+`tiling_preference` aus `resolve_tiling_step_with_variant` erreicht wird, also nur im Tiling; das Drafting-Routing von
+hv3 (`drafting_preference`) liest `tiled_max_row` nicht. Nichts zu korrigieren.
