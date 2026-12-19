@@ -1,0 +1,550 @@
+{
+  "version": "g3-b21s2_p",
+  "run_timestamp": "20261216_041652",
+  "cli_args": {
+    "name": "g3-b21s2_p",
+    "load": "g2-b87s2",
+    "epochs": 4,
+    "hidden": null,
+    "early_stop": true,
+    "show_plot": false,
+    "val_frac": 0.0192,
+    "train_file_limit": null,
+    "lr": 5e-05,
+    "lr_schedule": "cosine",
+    "lr_t_max": 12,
+    "exclude_round5": false,
+    "seed": 2,
+    "snapshot": false,
+    "value_weight": null,
+    "points_weight": 0.0,
+    "value_target_variant": "nortv",
+    "encoder": "entity",
+    "entity_d_model": 48,
+    "entity_layers": 2,
+    "entity_heads": 4,
+    "value_target_lambda": 1.0,
+    "opp_points_head": true,
+    "value_target_lambda_by_round": [
+      0.3,
+      0.3,
+      0.3,
+      0.3,
+      0.3
+    ],
+    "save_epoch_models": true,
+    "moon_head": false,
+    "value_head": "margin",
+    "moon_loss_weight": 1.0,
+    "moon_target_source": "label",
+    "extra_data_dir": null,
+    "cache_file": "data/.cache_g3_52k_chip1.h5",
+    "file_list": "data/window_entity_g3_52k.txt",
+    "val_pool": "^selfplay_(?:g2\\-b90s1\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:140|860|940|980)|g2\\-b90s1\\-excursion_\\d{8}_\\d{4}_g(?:10|20|340|620|1380|1740|1770|1920|2020|2120|2190|2410|2760|2860|3440)|g2\\-b90s1\\-policy_\\d{8}_\\d{4}_g(?:260|490|540|550|720|1050|1130|1230|1420|1480|1820|2040|2130|2140|2260|2320|2560|3090|3120|3490|3560|3640|3890|4240|4270|4580|4710|4900|4960|5190|5500)|g2\\-b90s2\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:100|120|220|370|520|590|700|730)|g2\\-b90s2\\-excursion_\\d{8}_\\d{4}_g(?:60|180|230|350|1150|1160|1790|1910|1930|2250|2490|2530|2600|2640|3270)|g2\\-b90s2\\-policy_\\d{8}_\\d{4}_g(?:250|320|780|880|1170|1490|1570|1580|1840|2620|2900|3130|3420|3430|3500|3520|3680|3940|4300|4440|4470|4500|4510|4540|4770|4850|5240))\\.pkl$",
+    "val_pool_guard": "pool_set",
+    "ignore_policy_target_valid": true,
+    "bootstrap_coherence": "off",
+    "select_by_brier": true,
+    "fast_loader": true,
+    "head_warmstart": true,
+    "epoch_checkpoint": true,
+    "overwrite_model": false,
+    "margin_target": "rest",
+    "margin_leaf_mode": "p",
+    "margin_k_range": [
+      -55,
+      55
+    ],
+    "margin_value_subsample_q": 0.25,
+    "epoch_snapshots": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "value_head_param": "logistic",
+    "input_rescale_v1": true
+  },
+  "git_commit": "1581ba9e293b47f1ffeccc97df9dfe1f09b07c7a",
+  "git_dirty": true,
+  "engine_config": {
+    "active_leaf": "Net",
+    "aggr_lambda": 0.0,
+    "bootstrap_horizon_rounds": 2,
+    "contract_hash": "38924f14344daf15",
+    "dead_cell_w": 0.0,
+    "decouple_net_sims_from_actions": true,
+    "determinize_root_hidden_info": true,
+    "dome_dice": 0,
+    "dome_dice_last_round": null,
+    "dome_dice_outcome_widening_exponent": 0.0,
+    "dome_dice_place_eps": 0.0,
+    "dome_dice_prior_temp": 0.0,
+    "dome_dice_sims": 600,
+    "dome_dice_source_rule": "uniform_over_display_slots_and_stack_top",
+    "dome_dice_tree_rule": "chance_node_single_assigned_plate_forced_pin_steps_policy_split_by_prior",
+    "engine_version": "1.1.0",
+    "envelope_flush_w": 0.0,
+    "envelope_hull_form": 1,
+    "envelope_profile": [
+      1.0,
+      0.92,
+      0.67,
+      0.33,
+      0.0
+    ],
+    "envelope_projection_mode": 0,
+    "envelope_reach_w": 0.25,
+    "envelope_search_c": 0.0,
+    "envelope_slot_w": 0.5,
+    "envelope_tiling_value_w": 0.0,
+    "envelope_tiling_w": 0.0,
+    "excursion_kl_weight": 0,
+    "excursion_reshuffle": false,
+    "floor_shaping_weight": 0.3,
+    "gumbel_c_scale": 1.0,
+    "gumbel_top_m": 16,
+    "input_size": 888,
+    "label_deferred": false,
+    "label_model": null,
+    "label_rng_split": false,
+    "label_sims": null,
+    "label_spec": null,
+    "leaf_sample_k": 0,
+    "mirror_other_val": false,
+    "moon_order_search_scale": 0,
+    "moon_order_search_sims": 256,
+    "moon_order_variants": 1,
+    "net_eval_failures": 0,
+    "net_tiling_tiebreak": 1,
+    "num_actions": 451,
+    "num_planes_channels": 79,
+    "out_wild_w": 0.0,
+    "points_utility_w": 0.0,
+    "points_utility_weight": 0.0,
+    "policy_mass_cutoff": 0.95,
+    "r5_net_solver": true,
+    "r5_solver_iterative": false,
+    "r5_solver_node_budget": 200,
+    "record_played_action": false,
+    "return_order_mode": 0,
+    "return_order_random_p": 0.0,
+    "round_est_b_profile": [
+      3.0,
+      8.0,
+      10.0,
+      12.0
+    ],
+    "round_est_c": 0.0,
+    "round_transition_leaf": 0,
+    "round_transition_n_samples_search": 8,
+    "round_transition_sampling": false,
+    "score_utility_b": 20.0,
+    "score_utility_c": 0.0,
+    "shuffle_stack_peek_in_search": false,
+    "single_pass_other_val": false,
+    "special_planes_off": false,
+    "special_row6_w": 0.0,
+    "special_unlock_beta": 2.0,
+    "special_unlock_w": 0.0,
+    "stack_draw_research": false,
+    "stack_draw_reservation": false,
+    "tau_tiebreak_q": 0,
+    "tau_tiebreak_side": 0,
+    "tie_mirror_p": 0.0,
+    "tree_reuse": false,
+    "tree_reuse_round5": true,
+    "use_gumbel_search": true,
+    "value_cal_a": 0.0,
+    "value_cal_b": 1.0,
+    "value_opp_epsilon": 0.0
+  },
+  "python_constants": {
+    "TD_LAMBDA": 0.5,
+    "POLICY_TARGET_SHARPEN_EXPONENT": 2.0,
+    "VALUE_WEIGHT": 0.2,
+    "POINTS_WEIGHT": 0.5,
+    "VALUE_SCHEMA_VERSION": 20
+  },
+  "corpus_composition": [
+    {
+      "prefix": "g2-b90s1-policy",
+      "files": 1100,
+      "games": 11000,
+      "games_cumulative": 11000,
+      "stride": 10
+    },
+    {
+      "prefix": "g2-b90s2-policy",
+      "files": 1100,
+      "games": 11000,
+      "games_cumulative": 11000,
+      "stride": 10
+    },
+    {
+      "prefix": "g2-b90s1-excursion",
+      "files": 700,
+      "games": 7000,
+      "games_cumulative": 7000,
+      "stride": 10
+    },
+    {
+      "prefix": "g2-b90s2-excursion",
+      "files": 700,
+      "games": 7000,
+      "games_cumulative": 7000,
+      "stride": 10
+    },
+    {
+      "prefix": "g1-b58-g3-excursion",
+      "files": 400,
+      "games": 4000,
+      "games_cumulative": 4000,
+      "stride": 10
+    },
+    {
+      "prefix": "g1-b58-g3-policy",
+      "files": 400,
+      "games": 4000,
+      "games_cumulative": 4000,
+      "stride": 10
+    },
+    {
+      "prefix": "v35-b16-g3-excursion",
+      "files": 400,
+      "games": 4000,
+      "games_cumulative": 4000,
+      "stride": 10
+    },
+    {
+      "prefix": "g2-b90s1-dice-v2-r1",
+      "files": 200,
+      "games": 2000,
+      "games_cumulative": 2000,
+      "stride": 10
+    },
+    {
+      "prefix": "g2-b90s2-dice-v2-r1",
+      "files": 200,
+      "games": 2000,
+      "games_cumulative": 2000,
+      "stride": 10
+    }
+  ],
+  "policy_carriers": {
+    "carrier_manifest": null,
+    "carrier_manifest_gefunden": false,
+    "carrier_prefixes": null,
+    "gelistete_dateien": null,
+    "traeger_dateien_gesamt": 5200,
+    "traeger_dateien_je_praefix": {
+      "g1-b58-g3-excursion": 400,
+      "g1-b58-g3-policy": 400,
+      "g2-b90s1-dice-v2-r1": 200,
+      "g2-b90s1-excursion": 700,
+      "g2-b90s1-policy": 1100,
+      "g2-b90s2-dice-v2-r1": 200,
+      "g2-b90s2-excursion": 700,
+      "g2-b90s2-policy": 1100,
+      "v35-b16-g3-excursion": 400
+    },
+    "data_exclude": null,
+    "reach_target_k1": null
+  },
+  "recipe": {
+    "path": "models/entity_g3_train.recipe.json",
+    "sha256": "729f9e78adb41bb8dc8e03c559b15a563a7bb186e60c9d991cd1a6c7baca9a96",
+    "class": "b21",
+    "content": {
+      "recipe_version": 1,
+      "tool": "train",
+      "description": "g3 Plan T, Rumpf-Training (evaluations/PREREG_entity_g3_experiment_plan.md par.3, par.8 Nr. 2, 3, 5, 6, par.10.2 E1, E4). Basis = Rezept der g2-b87-Linie (models/entity_g2_b25.recipe.json, Klasse base): lr 5e-05 cosine, lr_t_max 12, nortv, lambda je Runde 0,3, Margin-Kopf mit Rest-Ziel, q 0,25, Entity d48 L2 H4. Geaendert: epochs 4 (E1; Epoche 2 bleibt bitgleich zu 8 Epochen bei lr_t_max 12), KEIN Traeger-Manifest (jede Datei traegt Policy, keine Maske; ohne MOSAIC_CARRIER_MANIFEST gilt das Bestandsverhalten), eigener Val-Satz (MOSAIC_VAL_POOL trifft genau die 100 Val-Dateien aus tools/build_window_entity_g3.py, val_frac so, dass round(Dateien mal val_frac) = 100), input_rescale_v1 fest (Fenster par.8), MOSAIC_CACHE_ROOT_MARGIN_MOMENTS 1 in allen Zellen (ein Cache bedient alle Arme). Warmstart und Seed kommen NICHT aus dem Rezept: --load g2-b87s<N> --seed <N> --name g3-bXXs<N>_p (die Kette tools/chains/entity_g3_plan_t.ps1 setzt sie). Je Zelle: Fenster (Faktor A, Liste und Cache), margin_form_search_mu 0,3 (Faktor C), MOSAIC_CHIP_MEMORY_FEATURES (Faktor D, Cache mit und ohne Chip-Werte), weight_decay 1e-4 (Faktor E). Aufruf: python -X utf8 -u train.py --recipe models/entity_g3_train.recipe.json --class <b01..b09> --load g2-b87s<N> --name g3-b0Xs<N>_p --seed <N>",
+      "common": {
+        "epochs": 4,
+        "lr": 5e-05,
+        "lr_schedule": "cosine",
+        "lr_t_max": 12,
+        "value_target_variant": "nortv",
+        "value_target_lambda": 1.0,
+        "opp_points_head": true,
+        "value_head": "margin",
+        "margin_leaf_mode": "p",
+        "select_by_brier": true,
+        "fast_loader": true,
+        "no_plot": true,
+        "save_epoch_models": true,
+        "no_snapshot": true,
+        "input_rescale_v1": true,
+        "encoder": "entity",
+        "entity_d_model": 48,
+        "entity_layers": 2,
+        "entity_heads": 4,
+        "margin_target": "rest",
+        "margin_value_subsample_q": 0.25,
+        "value_target_lambda_by_round": "0.3,0.3,0.3,0.3,0.3"
+      },
+      "env": {
+        "MOSAIC_FEATURES_FROM_RUST": "1",
+        "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+        "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+        "MOSAIC_MARGIN_NOW_BOOKED": "1",
+        "MOSAIC_CACHE_ROOT_MARGIN_MOMENTS": "1",
+        "MOSAIC_VAL_POOL": "^selfplay_(?:g2\\-b90s1\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:140|860|940|980)|g2\\-b90s1\\-excursion_\\d{8}_\\d{4}_g(?:10|20|340|620|1380|1740|1770|1920|2020|2120|2190|2410|2760|2860|3440)|g2\\-b90s1\\-policy_\\d{8}_\\d{4}_g(?:260|490|540|550|720|1050|1130|1230|1420|1480|1820|2040|2130|2140|2260|2320|2560|3090|3120|3490|3560|3640|3890|4240|4270|4580|4710|4900|4960|5190|5500)|g2\\-b90s2\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:100|120|220|370|520|590|700|730)|g2\\-b90s2\\-excursion_\\d{8}_\\d{4}_g(?:60|180|230|350|1150|1160|1790|1910|1930|2250|2490|2530|2600|2640|3270)|g2\\-b90s2\\-policy_\\d{8}_\\d{4}_g(?:250|320|780|880|1170|1490|1570|1580|1840|2620|2900|3130|3420|3430|3500|3520|3680|3940|4300|4440|4470|4500|4510|4540|4770|4850|5240))\\.pkl$"
+      },
+      "classes": {
+        "b01": {
+          "description": "g3-b01 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay aus.",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip0.h5",
+          "val_frac": 0.0385
+        },
+        "b14": {
+          "description": "g3-b14 (S4-Eingang in g3, PREREG_entity_net_tiling.md par.4i-f, Abschnitt S4-EINGANG IN g3 VERIFIZIEREN): wie b01 (Fenster 26.000, kein Chip, Form-Ziel aus der Suche aus, kein Weight Decay), einziger Unterschied MOSAIC_NO_SOLVER_INPUTS 1 (Eingang 798 statt 890, die 92 Loeser-Werte fallen weg) mit Warmstart MOSAIC_NO_SOLVER_WARMSTART slice von g2-b87s<N> (dieselbe Quelle wie b01). Eigener Cache, weil Breite und Marker nosolverinputs_v1 den Schluessel aendern. Die Kette tools/chains/entity_g3_b14.ps1 setzt dieselben Variablen fuer Cache, Export und Paritaet in der Shell.",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip0_nosolver.h5",
+          "val_frac": 0.0385,
+          "env": {
+            "MOSAIC_NO_SOLVER_INPUTS": "1",
+            "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+          }
+        },
+        "b02": {
+          "description": "g3-b02 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip0.h5",
+          "val_frac": 0.0192,
+          "weight_decay": 0.0001
+        },
+        "b03": {
+          "description": "g3-b03 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay 1e-4 (AdamW).",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip0.h5",
+          "val_frac": 0.0385,
+          "margin_form_search_mu": 0.3,
+          "weight_decay": 0.0001
+        },
+        "b04": {
+          "description": "g3-b04 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis aus (Eingang 890), E Weight Decay aus.",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip0.h5",
+          "val_frac": 0.0192,
+          "margin_form_search_mu": 0.3
+        },
+        "b05": {
+          "description": "g3-b05 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis an (Eingang 920), E Weight Decay 1e-4 (AdamW).",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip1.h5",
+          "val_frac": 0.0385,
+          "weight_decay": 0.0001,
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b06": {
+          "description": "g3-b06 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche aus, D Chip-Gedaechtnis an (Eingang 920), E Weight Decay aus.",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1.h5",
+          "val_frac": 0.0192,
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b07": {
+          "description": "g3-b07 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 26.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis an (Eingang 920), E Weight Decay aus.",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip1.h5",
+          "val_frac": 0.0385,
+          "margin_form_search_mu": 0.3,
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b08": {
+          "description": "g3-b08 (Plan T, PREREG_entity_g3_experiment_plan.md par.3): A Fenster 52.000, C Form-Ziel aus der Suche an (mu 0,3), D Chip-Gedaechtnis an (Eingang 920), E Weight Decay 1e-4 (AdamW).",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1.h5",
+          "val_frac": 0.0192,
+          "margin_form_search_mu": 0.3,
+          "weight_decay": 0.0001,
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b09": {
+          "description": "g3-b09 (Ast par.15 in PREREG_entity_g3_window.md, par.15.2/15.5): wie b01 (Fenster 26.000, kein Chip, Form-Ziel aus der Suche aus, kein Weight Decay), aber der Wert-HAUPTkopf ist parametrisch (logistic: Lage, Skala), kalt gestartet; alles andere kommt warm aus --load (Rumpf, value_head.0, Policy, points). Zwischenstaende je Viertel-Epoche (epoch_snapshots) zusaetzlich zu den Epochenstaenden. Rundenbloecke (A1, Stufe 1/2) bleiben frei und entstehen in der Kette wie bei b01.",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip0.h5",
+          "val_frac": 0.0385,
+          "value_head_param": "logistic",
+          "epoch_snapshots": "0.25,0.5,0.75"
+        },
+        "b10": {
+          "description": "g3-b10 (Ast par.15, PREREG_entity_g3_window.md par.15.2/15.5/15.6, Stufe 2, BEDINGT): Fortsetzung von g3-b09 ab dem Brier-besten Stand K bis zum Ende des Lernraten-Plans (Plan-Epoche 4), Policy normal, parametrischer Wert-Hauptkopf (logistic) gegen K als Lehrer (Quelle same, Ausgang main, Geltungsbereich full, mu 0,0). Rezept sonst wie b09 (Fenster 26.000, kein Chip, kein Form-Ziel, kein Weight Decay), KEINE Zwischenstaende (mit Bruchteil in --lr-schedule-start-epoch gesperrt), 3 Epochen: der Lauf beginnt mit der Rest-Epoche bzw. Epoche 2 und endet nach Plan-Epoche 4; Datei _epN = Ende der Plan-Epoche N+1. Je Seed kommen NICHT aus dem Rezept: --load K, --margin-form-teacher K, --lr-schedule-start-epoch (1,5 fuer e2p50; 1 fuer ep1), --seed, --name g3-b10sN_p (die Kette tools/chains/entity_g3_b10.ps1 setzt sie).",
+          "file_list": "data/window_entity_g3_26k.txt",
+          "cache_file": "data/.cache_g3_26k_chip0.h5",
+          "val_frac": 0.0385,
+          "epochs": 3,
+          "value_head_param": "logistic",
+          "margin_form_teacher_mu": 0.0,
+          "margin_form_teacher_source": "same",
+          "margin_form_teacher_output": "main",
+          "margin_form_teacher_scope": "full"
+        },
+        "b10smoke": {
+          "description": "Smoke-Klasse von b10 (nur die Kette entity_g3_b10.ps1 -Smoke): winzige Dateiliste (12 Trainings- plus 4 Val-Dateien, von der Kette nach data/window_entity_g3_b10_smoke.txt geschrieben), kein Vorab-Cache (Selbstbau im Speicher), 2 Epochen, val_frac 0,25. Schreibt unter einem Smoke-Namen, kein Messwert.",
+          "file_list": "data/window_entity_g3_b10_smoke.txt",
+          "cache_file": null,
+          "val_frac": 0.25,
+          "epochs": 2,
+          "value_head_param": "logistic",
+          "margin_form_teacher_mu": 0.0,
+          "margin_form_teacher_source": "same",
+          "margin_form_teacher_output": "main",
+          "margin_form_teacher_scope": "full"
+        },
+        "b16": {
+          "description": "g3-b16 (Kopf-Ast auf 52.000 mit Chip-Gedaechtnis, PREREG_entity_g4_experiment_plan.md par.9, Stufe-1-Regeln sinngemaess PREREG_entity_g3_window.md par.15.2/15.5): Daten, Cache und Chip-Eingang (920) wie b06 (Fenster 52.000, kein Form-Ziel aus der Suche, kein Weight Decay), aber der Wert-HAUPTkopf ist parametrisch (logistic: Lage, Skala), kalt gestartet; alles andere kommt warm aus --load g2-b87s<N> (wie b06). Zwischenstaende je Viertel-Epoche (epoch_snapshots) zusaetzlich zu den Epochenstaenden. Rundenbloecke entstehen in der Kette entity_g3_plan_t.ps1 -Cell b16 wie bei b06.",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1.h5",
+          "val_frac": 0.0192,
+          "value_head_param": "logistic",
+          "epoch_snapshots": "0.25,0.5,0.75",
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b20": {
+          "description": "g3-b20 (Schueler ohne Loeser-Eingaben, PREREG_entity_net_tiling.md par.4i-h): wie b16 (Fenster 52.000, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, kein Form-Ziel aus der Suche, kein Weight Decay, warm aus --load g2-b87s<N>), einziger Unterschied MOSAIC_NO_SOLVER_INPUTS 1 (die 92 Loeser-Werte fallen weg) mit Warmstart MOSAIC_NO_SOLVER_WARMSTART slice (wie b14 gegenueber b01). Eigener Cache, weil Breite und Marker nosolverinputs_v1 den Schluessel aendern. Ohne epoch_snapshots: die Zwischenstaende dienten b16 nur der Stufe-2-Regel (g3_b16_stage2_rule.json), die g3-b18 nicht nutzt. Die Kette tools/chains/entity_g3_b20.ps1 trainiert den Rumpf mit dieser Klasse und faehrt danach die Rundenbloecke auf dem Rumpfstand mit der kleinsten policy_val_loss (wie g3-b18).",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1_nosolver.h5",
+          "val_frac": 0.0192,
+          "value_head_param": "logistic",
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+            "MOSAIC_NO_SOLVER_INPUTS": "1",
+            "MOSAIC_NO_SOLVER_WARMSTART": "slice"
+          }
+        },
+        "b21": {
+          "description": "g3-b21 (Hilfskoepfe points/opp_points ohne Gradient, PREREG_entity_aux_heads.md par.7): wie b16 (Fenster 52.000, Cache chip1, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, Zwischenstaende je Viertel-Epoche, kein Form-Ziel aus der Suche, kein Weight Decay, warm aus --load g2-b87s<N>), einziger Unterschied points_weight 0.0: beide Hilfskoepfe bleiben im Netz, bekommen aber keinen Gradienten (opp_points folgt dem Punktegewicht, train.py Rollengewichte). Rundenbloecke auf dem Rumpfstand mit der kleinsten policy_val_loss ergeben g3-b23 (entity_g3_b11.ps1 -SourceCell b21, wie g3-b18 auf g3-b16).",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1.h5",
+          "val_frac": 0.0192,
+          "value_head_param": "logistic",
+          "epoch_snapshots": "0.25,0.5,0.75",
+          "points_weight": 0.0,
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        },
+        "b17": {
+          "description": "g3-b17 (Kopf-Ast auf 52.000 mit Chip-Gedaechtnis, Stufe 2, BEDINGT): wie b10 (Fortsetzung von g3-b16 ab dem Brier-besten Stand K bis zum Ende des Lernraten-Plans, 3 Epochen, parametrischer Wert-Hauptkopf gegen K als Lehrer, Quelle same, Ausgang main, Geltungsbereich full, mu 0,0, keine Zwischenstaende), aber auf den Daten von b16 (Fenster 52.000, Cache chip1, val_frac 0,0192, MOSAIC_CHIP_MEMORY_FEATURES 1). Je Seed kommen aus der Kette tools/chains/entity_g3_b10.ps1 -SourceCell b16: --load K, --margin-form-teacher K, --lr-schedule-start-epoch, --seed, --name g3-b17sN_p.",
+          "file_list": "data/window_entity_g3_52k.txt",
+          "cache_file": "data/.cache_g3_52k_chip1.h5",
+          "val_frac": 0.0192,
+          "epochs": 3,
+          "value_head_param": "logistic",
+          "margin_form_teacher_mu": 0.0,
+          "margin_form_teacher_source": "same",
+          "margin_form_teacher_output": "main",
+          "margin_form_teacher_scope": "full",
+          "env": {
+            "MOSAIC_CHIP_MEMORY_FEATURES": "1"
+          }
+        }
+      }
+    },
+    "overrides": {},
+    "mosaic_env": {
+      "MOSAIC_CACHE_MARGIN_DIST": "1",
+      "MOSAIC_CACHE_ROOT_MARGIN_MOMENTS": "1",
+      "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+      "MOSAIC_FEATURES_FROM_RUST": "1",
+      "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+      "MOSAIC_MARGIN_NOW_BOOKED": "1",
+      "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+      "MOSAIC_MOON_TARGET_SOURCE": "label",
+      "MOSAIC_VAL_POOL": "^selfplay_(?:g2\\-b90s1\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:140|860|940|980)|g2\\-b90s1\\-excursion_\\d{8}_\\d{4}_g(?:10|20|340|620|1380|1740|1770|1920|2020|2120|2190|2410|2760|2860|3440)|g2\\-b90s1\\-policy_\\d{8}_\\d{4}_g(?:260|490|540|550|720|1050|1130|1230|1420|1480|1820|2040|2130|2140|2260|2320|2560|3090|3120|3490|3560|3640|3890|4240|4270|4580|4710|4900|4960|5190|5500)|g2\\-b90s2\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:100|120|220|370|520|590|700|730)|g2\\-b90s2\\-excursion_\\d{8}_\\d{4}_g(?:60|180|230|350|1150|1160|1790|1910|1930|2250|2490|2530|2600|2640|3270)|g2\\-b90s2\\-policy_\\d{8}_\\d{4}_g(?:250|320|780|880|1170|1490|1570|1580|1840|2620|2900|3130|3420|3430|3500|3520|3680|3940|4300|4440|4470|4500|4510|4540|4770|4850|5240))\\.pkl$"
+    }
+  },
+  "mosaic_env": {
+    "MOSAIC_CACHE_MARGIN_DIST": "1",
+    "MOSAIC_CACHE_ROOT_MARGIN_MOMENTS": "1",
+    "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+    "MOSAIC_FEATURES_FROM_RUST": "1",
+    "MOSAIC_IGNORE_POLICY_TARGET_VALID": "1",
+    "MOSAIC_MARGIN_NOW_BOOKED": "1",
+    "MOSAIC_MASK_DICE_PHASE_VALUE": "1",
+    "MOSAIC_MOON_TARGET_SOURCE": "label",
+    "MOSAIC_VAL_POOL": "^selfplay_(?:g2\\-b90s1\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:140|860|940|980)|g2\\-b90s1\\-excursion_\\d{8}_\\d{4}_g(?:10|20|340|620|1380|1740|1770|1920|2020|2120|2190|2410|2760|2860|3440)|g2\\-b90s1\\-policy_\\d{8}_\\d{4}_g(?:260|490|540|550|720|1050|1130|1230|1420|1480|1820|2040|2130|2140|2260|2320|2560|3090|3120|3490|3560|3640|3890|4240|4270|4580|4710|4900|4960|5190|5500)|g2\\-b90s2\\-dice\\-v2\\-r1_\\d{8}_\\d{4}_g(?:100|120|220|370|520|590|700|730)|g2\\-b90s2\\-excursion_\\d{8}_\\d{4}_g(?:60|180|230|350|1150|1160|1790|1910|1930|2250|2490|2530|2600|2640|3270)|g2\\-b90s2\\-policy_\\d{8}_\\d{4}_g(?:250|320|780|880|1170|1490|1570|1580|1840|2620|2900|3130|3420|3430|3500|3520|3680|3940|4300|4440|4470|4500|4510|4540|4770|4850|5240))\\.pkl$"
+  },
+  "cache_file": {
+    "cache_file": "data/.cache_g3_52k_chip1.h5",
+    "cache_key": "1fc25607b219",
+    "cache_key_full": "1fc25607b219a6a691229db649133d67",
+    "files_n": 5100,
+    "rows": 9820780,
+    "attrs_version": 1
+  },
+  "epoch_history": [
+    {
+      "epoch": 1,
+      "lr": 5e-05,
+      "policy_loss": 1.2773363202550811,
+      "policy_val_loss": 1.2472504992663707,
+      "value_loss": 4.136954536857374,
+      "value_val_loss": 4.127503655985652,
+      "value_val_brier": 0.17931036909973602,
+      "points_loss": 0.07360520785347487,
+      "points_val_loss": 0.07304093348300349,
+      "val_combined": 1.2831125730863178
+    },
+    {
+      "epoch": 2,
+      "lr": 4.914814565722671e-05,
+      "policy_loss": 1.237623191325435,
+      "policy_val_loss": 1.2278064410815868,
+      "value_loss": 4.105514534999777,
+      "value_val_loss": 4.119031674486106,
+      "value_val_brier": 0.17858828354774858,
+      "points_loss": 0.07476831142561001,
+      "points_val_loss": 0.07311990717064965,
+      "val_combined": 1.2635240977911364
+    },
+    {
+      "epoch": 3,
+      "lr": 4.665063509461098e-05,
+      "policy_loss": 1.2141814811837779,
+      "policy_val_loss": 1.2158612381734282,
+      "value_loss": 4.092418823132307,
+      "value_val_loss": 4.113948272488222,
+      "value_val_brier": 0.17833437583083706,
+      "points_loss": 0.0761152920491617,
+      "points_val_loss": 0.07409692041393014,
+      "val_combined": 1.2515281133395957
+    },
+    {
+      "epoch": 4,
+      "lr": 4.267766952966369e-05,
+      "policy_loss": 1.197515120513931,
+      "policy_val_loss": 1.2102332208353728,
+      "value_loss": 4.080303182841081,
+      "value_val_loss": 4.118026616961457,
+      "value_val_brier": 0.17868424709929212,
+      "points_loss": 0.07637955175640747,
+      "points_val_loss": 0.07522538085335755,
+      "val_combined": 1.2459700702552312
+    }
+  ],
+  "laufzeit": {
+    "wanduhr_s": 4075.3,
+    "segment_wanduhr_s": null,
+    "fortgesetzt_ab_epoche": null,
+    "cpu_s": 21262.8,
+    "datenaufbau_s": 214.9,
+    "threads": 6,
+    "device": "cuda",
+    "lader": "fast",
+    "epochen": 4,
+    "samples": 9820780
+  }
+}
