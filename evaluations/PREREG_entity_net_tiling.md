@@ -3042,3 +3042,15 @@ damit keine Information (immer leer): Bauentscheidung, kein Fehler. Der echte ve
 Nebenfund zu hv3 ist ebenfalls falsch: die Sperre (`plate_builder_v3.rs:526`) steht in `chip_preference`, das nur ueber
 `tiling_preference` aus `resolve_tiling_step_with_variant` erreicht wird, also nur im Tiling; das Drafting-Routing von
 hv3 (`drafting_preference`) liest `tiled_max_row` nicht. Nichts zu korrigieren.
+
+**Zwillingspruefung Oktober-Tessa gegen prewega-Tessa (2026-12-19, Nutzer: *"nicht gegen sondern ob sie gleich sind"*):**
+VERSCHIEDEN. `tools/probes/frozen_twin_identity.py`, 24 volle Partien (Seeds 20264501-20264512, je beide Startspieler,
+400 Sims), jede Entscheidung beider Sitze beiden Artefakt-Workern vorgelegt, gespielt die Oktober-Antwort. Abweichende
+Antworten, Grundmenge Anfragen: Drafting 146 von 2.715 (5,4 %), Startsetzung 6 von 48 (nur Rotation, Schritt 1, in 6
+Partien), Tiling 0 von 1.166. Jede der 24 Partien weicht ab, erstmals spaetestens bei Schritt 39; die Drafting-
+Abweichungen liegen in den ersten drei Fuenfteln der Partie (39 / 65 / 42), keine danach. Die Golden-Probe (10 Drafting-
+Zustaende, 10/10 gleich) war damit KEIN Beleg fuer Gleichheit, nur fuer Konservierung beider Artefakte. Folge fuer die
+Bruecke: ihre Seite B (prewega) ist nicht die Oktober-Tessa; die Register-Zeile 2026-12-19 `v35-b16_wega` gegen
+`v35-b16` bezieht sich auf das prewega-Wheel. Ursache (welche der Engine-Aenderungen zwischen Oktober-Wheel und
+ea9c7466) ungeprueft. 2.607 s, 3 Prozesse, GEBREMST (t106 daneben). Artefakt
+`evaluations/artifacts/frozen_twin_identity_v35-b16_vs_prewega.json`.
