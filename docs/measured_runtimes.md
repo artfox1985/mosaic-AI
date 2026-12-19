@@ -254,7 +254,7 @@ Claude-Partien der Parallelsitzung (Nebenlast klein, aber vorhanden; `laufzeit`-
 | K6: Kostentor 2 x 20 Paare exklusiv / A/B Dosis 0,5 (195 Paare, SPRT-Stopp) neben GPU-Training | 11,82 / 11,98 s je Partie / 5.879 s = 98 min, 15,1 s je Partie | Kostentor auf dem 884-Wheel mit K6 gegen 11,5 s Referenz +3,5 Prozent; A/B gebremst durch das Training |
 | Tor 1 b09 (884) gegen b03 (794), Seeds 20261220 / 20261221, je 200 Paare mit Logs | 4.912,1 s / 5.090,3 s | 12,3 / 12,7 s je Partie, 10 Threads, exklusiv bis auf den Commit-Hook um 21:40 |
 | K6 A/B Dosis 0,25 gegen aus, Champion @400, 200 Paare mit Logs, 10 Threads | 4.925,6 s = 82 min | 12,3 s je Partie, exklusiv, 884-Wheel |
-| Champion-Kanten je Kandidat (884-Wheel, exklusiv): Gating 2 x 200 Paare / Anker 150 Partien hv4@150 / Champion-2 150 Partien @400 | 4.898 + 4.896 s bzw. 4.778 + 4.855 s / 1.246 bzw. 1.281 s / 2.388 bzw. 2.340 s | Summe je Kandidat rund 3,7 h; b07 01:48-05:36, b09 05:36-09:21 |
+| Champion-Kanten je Kandidat (884-Wheel, exklusiv): Gating 2 x 200 Paare / Anker 150 Partien hv1_anchor_seg2@150 (damals hv4_anchor) / Champion-2 150 Partien @400 | 4.898 + 4.896 s bzw. 4.778 + 4.855 s / 1.246 bzw. 1.281 s / 2.388 bzw. 2.340 s | Summe je Kandidat rund 3,7 h; b07 01:48-05:36, b09 05:36-09:21 |
 | 414/888-Wheel: Kostentor b10 gegen sich selbst 2 x 20 Paare / A/B b11 gegen b09 (175 Paare, SPRT H1) / Self-Play-Probe 20 Partien @100 mit neuen Knoten | 17,1 und 15,3 s je Partie / 5.040 s = 14,4 s je Partie / 79,6 s = 3,98 s je Partie | exklusiv; gegen 12,0 s (884-Wheel) +35 Prozent; Probe gegen v28-Erzeugung 3,18 s je Partie +25 Prozent |
 | **Training v28-b02** (Variante B, 755), 12 Epochen | **5.262,3 s = 1,46 h** | GEBREMST (cargo test des Pre-push-Hakens um Epoche 6/7); b01 5.156,6 s |
 | Tor 1 b02 gegen b01, Seeds 20261038 / 20261039, je 200 Paare mit Logs | 5.562,5 s / 4.773,3 s | 13,9 bzw. 11,9 s je Partie, 10 Threads; der zweite Lauf ohne Nebenlast |
@@ -263,7 +263,7 @@ Claude-Partien der Parallelsitzung (Nebenlast klein, aber vorhanden; `laufzeit`-
 | Ablation b03: Monolith 2.546 Bloecke / Training 3,88 M Zustaende / Tor 1 (80 + 35 Paare) | 7 min / 4.322 s / 1.994 s + 868 s | Nebenlast: Claude-Partien der Parallelsitzung |
 | Ablation b04: Monolith 2.403 Bloecke / Training 3,60 M Zustaende / Tor 1 (60 + 115 Paare) | 6 min / 4.511 s / 1.581 s + 2.922 s | dito |
 | Code-Abschluss Stufe 1: Tests (585) / Paritaets-Fixture / Wheel / Drift | 80 s / 14 s / 26 s / 17 s | – |
-| Anker-Kante Segment 2 (hv4_anchor, `frozen_referee_match.py`, n=150, 6 Worker), 3 Kanten | **1.441 / 1.491 / 1.489 s** | 9,6-9,9 s je Partie; Artefakte `anchor_v2_arena_<name>.json` |
+| Anker-Kante Segment 2 (hv1_anchor_seg2, `frozen_referee_match.py`, n=150, 6 Worker), 3 Kanten | **1.441 / 1.491 / 1.489 s** | 9,6-9,9 s je Partie; Artefakte `anchor_v2_arena_<name>.json` |
 | Nachbar-Kante Segment 2 v28-b02 gegen v27-b01 (paired_gating, 10 Threads, Logs), SPRT nach 115 Paaren | **3.243 s** | 14,1 s je Partie |
 | Knopf-Bau 2026-09-12: Lib-Tests (601) / no-run / Wheel+pip / Drift / Konservierung / Sonden-Rauchtest | 84 s / 33 s / 34 s / 19 s / 12 s / 18,7 s | `tools/night_v28_knob_build.sh` |
 | Replikation Nachbar-Kante Seed 20261046, 200 Paare bis zum Deckel, 10 Threads, Logs | **5.449 s** | 13,6 s je Partie |
@@ -440,7 +440,7 @@ mit einer exklusiven nicht vergleichbar.
 | Tor 1 `v30-b01` Seed 20261301 | **7.467,6 s = 124 min** (GEBREMST) | 18,669 s je Partie, 10 Threads, `cpu_s` 29.895,2; b02-Training auf der GPU daneben, also +30,6 Prozent gegen denselben Aufbau exklusiv |
 | Tor 1 `v30-b02` Seed 20261300 | **6.940,2 s = 116 min** (GEBREMST) | 17,35 s je Partie, 10 Threads, `cpu_s` 28.800,4 |
 | Tor 1 `v30-b02` Seed 20261301, SPRT-Stopp nach 170 Paaren | **4.808,3 s = 80 min** | 14,142 s je Partie, 10 Threads, `cpu_s` 20.964,3; exklusiv, 340 statt 400 Partien |
-| Anker-Kante `v30-b02` gegen `hv4_anchor`, **n = 50** | **429,5 s** | 8.290 Schritte, 0,0518 s je Schritt; neue Groesse der Promotionsliste seit 2026-09-19 (vorher n = 150 mit 1.246-1.281 s) |
+| Anker-Kante `v30-b02` gegen `hv1_anchor_seg2`, **n = 50** | **429,5 s** | 8.290 Schritte, 0,0518 s je Schritt; neue Groesse der Promotionsliste seit 2026-09-19 (vorher n = 150 mit 1.246-1.281 s) |
 | Champion-2-Kante `v30-b02` gegen `v28-b02`, n = 150 | **2.489,1 s = 41,5 min** | 24.667 Schritte, 0,1009 s je Schritt; Wiederholungslauf nach vier Worker-Abstuerzen durch `cargo`-Nebenlast |
 | Spaltensonde (Tor 2b) je Seed | 81-103 s | auf der verzerrten Teilmenge, siehe Generationsbericht |
 | Netz-Gesundheit komplett (Spaltennormen, tote Einheiten, offline, Platt fuer drei Modelle) | rund 30 min | |
@@ -573,7 +573,7 @@ tragen R4 (46 min) und die Champion-2-Kante (40 min).
 
 | Lauf | Umfang | Threads | Wanduhr | Quelle |
 | --- | --- | --- | --- | --- |
-| Anker-Drift / -Konservierung `hv4_anchor` | je 1.763 Schritte | 11 | **23,0 s** / unter 30 s | Artefakt `laufzeit` / Konsole |
+| Anker-Drift / -Konservierung `hv1_anchor_seg2` | je 1.763 Schritte | 11 | **23,0 s** / unter 30 s | Artefakt `laufzeit` / Konsole |
 | R5-Kalibriersonde (`cargo test` aus dem Cache) | 117 Runde-5-Entscheidungen, 3 Arme | 1 | **24,3 s** | Testausgabe, `PREREG_r5_net_vs_solver.md` par.6b |
 | Smoke v34-Rezept | je 20 Partien | 11 | **50,9 / 52,2 / 37,9 s** (policy / wegc / Ausflug) | Manifest `laufzeit` |
 | Kostentor Erzeugung, Sockel, E1 an | je 100 Partien | 11 | **244,6 s** (Loeser R5, 2,446 s je Partie) / **272,7 s** (Netz R5, 2,727 s) | Manifest, `PREREG_v34_window.md` par.8a |

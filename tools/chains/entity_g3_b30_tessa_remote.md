@@ -24,10 +24,10 @@ Seed 1 (t106) laeuft auf der HAUPTMASCHINE.
    (Hash nennt der Nutzer), aus der Freigabe holen und nur vorspulen: `git merge --ff-only <commit>`. Verweigert das:
    anhalten und melden; nichts verwerfen, nicht stashen, nicht zuruecksetzen.
 2. **Wheel** wie in Fassung 1: neu bauen und installieren (`entity_g3_b20_arena_remote.md` Abschnitt 2, Schritt 2), dann
-   `hv5_anchor` (aus der Freigabe, ohne `venv/`) pruefen:
+   `hv1_wega` (aus der Freigabe, ohne `venv/`) pruefen:
 
    ```
-   python -X utf8 -u tools/verify_frozen_heuristic.py --artifact-dir models/frozen_heuristics/hv5_anchor
+   python -X utf8 -u tools/verify_frozen_heuristic.py --artifact-dir models/frozen_heuristics/hv1_wega
    ```
 
    Gefordert GRUEN (1.756 Schritte). Ist das schon aus Fassung 1 geschehen und seitdem nichts an `engine/` geaendert
@@ -77,7 +77,7 @@ Die Artefakte bleiben auf der ZWEITMASCHINE; die HAUPTMASCHINE liest sie ueber d
 `evaluations/artifacts/g3_b30_frozen_tessa_t107_g3-b30s2_vs_v35-b16_frozen_s20264201.json` und `..._summary.json`, die
 Spec-Kopie unter `evaluations/artifacts/g3_b30_frozen_tessa_specs/`, `logs/g3_b30_frozen_tessa_s2.status`. Vorher
 Pruefsummenliste `evaluations/artifacts/g3_b30_frozen_tessa_t107.sha256` schreiben (Befehl wie
-`entity_g3_h2_arena_remote.md` Abschnitt 5). Zurueckzumelden: hv5-Drift, Ergebniszeile, `laufzeit`, GEBREMST ja/nein.
+`entity_g3_h2_arena_remote.md` Abschnitt 5). Zurueckzumelden: hv1_wega-Drift, Ergebniszeile, `laufzeit`, GEBREMST ja/nein.
 
 ## 6. Laufzeit (HERLEITUNG, keine Messung)
 

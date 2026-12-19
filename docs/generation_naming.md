@@ -66,8 +66,28 @@ kollidierte mit der Netz-Zaehlung (`v21`, `v22`) und passte nicht zum
 Korpus-Tag `selfplay_hv2_*`. Seither gilt durchgaengig **`h` = Heuristik**:
 `v1` -> **`hv1`**, `v2huelle` -> **`hv2`**; die Artefaktverzeichnisse heissen
 `models/frozen_heuristics/hv2_generator`, `.../hv3_generator` und
-`.../hv4_anchor` (der aktive Anker seit 2026-09-12). Das urspruengliche
-`hv1_anchor` ist am 2026-09-13 geloescht worden und liegt nur noch in restic.
+`.../hv1_anchor_seg2` (der aktive Anker seit 2026-09-12, bis 2026-12-19
+`hv4_anchor`). Das urspruengliche `hv1_anchor` ist am 2026-09-13 geloescht
+worden und liegt nur noch in restic.
+
+**Eine neue hv-Nummer gibt es NUR fuer ein neues Rezept** (Nutzer-Anweisung
+2026-12-19). Die Nummer benennt die Heuristik-Variante (`HeuristicVariant` in
+`engine/src/mcts.rs`), nicht das Wheel und nicht den Einfriertag. Dasselbe
+Rezept auf einem anderen Wheel ist dieselbe Nummer; eingefrorene Artefakte
+heissen `<rezept>_<zweck>`, und wo dasselbe Rezept mehrfach eingefroren ist,
+unterscheidet der Zweck-Teil (Leitersegment, Wheel-Stand). Bestand nach der
+Umbenennung am 2026-12-19:
+
+| Neu | Alt | Rezept | Was |
+| --- | --- | --- | --- |
+| `hv1_anchor_seg2` | `hv4_anchor` | hv1 | Elo-Anker Segment 2 (Wheel mit Phantom-Fix A2, eingefroren 2026-09-12); Register-Knoten `Heuristik_hv1_anchor_seg2`, Alt-Knoten `Heuristik_hv4_anchor` per `ANCHOR_ALIASES` gefaltet |
+| `hv1_wega` | `hv5_anchor` | hv1 | hv1 auf dem Weg-A-Wheel (eingefroren 2026-12-19), kein aktiver Anker |
+| `hv2_generator`, `hv3_generator` | unveraendert | hv2, hv3 | Erzeuger-Artefakte |
+
+`hv4`/`hv5` waren nie eigene Rezepte. **Nicht umgeschrieben** (wie bei
+hv1/hv2): Preregs, `archive/`, `CHANGELOG.md`, Mess-Artefakte, bestehende
+Zeilen in `elo_history.csv`, abgeschlossene Ketten-Berichte. Dort steht
+`hv4_anchor` fuer `hv1_anchor_seg2` und `hv5_anchor` fuer `hv1_wega`.
 
 **Der Live-Code kennt nur die neuen Namen** -- `hv1` ist der einzige spielbare
 Wert, ein Alt-Name ist ein harter Fehler mit Hinweis (`lib.rs`,

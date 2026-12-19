@@ -116,7 +116,7 @@ def _strip_state(v):
 #
 # WIE LANGE noch noetig, damit niemand raten muss: solange eine eingefrorene Golden
 # Probe von VOR dem 2026-09-20 im Baum liegt. Am 2026-09-21 nachgezaehlt sind das
-# `models/frozen_heuristics/hv4_anchor/golden_probe/` (vorkanonisch, und per Definition
+# `models/frozen_heuristics/hv1_anchor_seg2/golden_probe/` (vorkanonisch, und per Definition
 # eingefroren, solange Leitersegment 2 laeuft) und `frozen_champions/v30-b02/` (traegt
 # beide Schreibweisen). `frozen_champions/v31-b01/` ist bereits nachkanonisch. Diese
 # Normalisierung ist damit DAUERHAFT, nicht uebergangsweise -- der Anker ist der Grund.

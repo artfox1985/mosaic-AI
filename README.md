@@ -29,7 +29,7 @@ entity line (promoted
 par.11c). The package is the ONNX export `alphazero_g3-b18s2_leafeu` (entity
 network under Gumbel search, native inference) with the spec of its direct edge
 against Tessa. Edges: against Tessa (`v35-b16`) 304:96 (n = 400, 200 fixed
-pairs, +13.2 points per game); the anchor edge against `hv4_anchor` 50:0 (fixed
+pairs, +13.2 points per game); the anchor edge against `hv1_anchor_seg2` 50:0 (fixed
 n = 50). After the fit `g3-b18s2@400` stands at **1885** (95% CI [1825, 1947]),
 Tessa at 1672 [1619, 1731]. The frozen artifact is
 `models/frozen_champions/g3-b18s2/`.
@@ -52,11 +52,11 @@ with this champion is `dist/Mosaic-AI_v1.1-alpha35.zip` (built 2026-10-09 with
 Edges measured for `v35-b16`: gate 1 against the reigning champion `v34-b01`
 289:161 = 64.2 % (n = 450, both seeds stopped by the SPRT, block-z +6.63,
 par.20b); the replication to the cap on a fresh seed (20261603) 249:151 =
-62.3 % over 200 pairs, block-z +5.07; the anchor edge against `hv4_anchor`
+62.3 % over 200 pairs, block-z +5.07; the anchor edge against `hv1_anchor_seg2`
 46:4 (fixed n = 50); the champion-2 edge against the frozen artifact `v32-b01`
 107:43 = 71.3 % (n = 150). After the fit `v35-b16@400` stood at **1660** (95% CI [1607, 1713]) from 1,050 rated games (recomputed on 2026-12-11 with a fit that runs to convergence instead of a fixed 500 iterations: **1671** [1619, 1726]), `v34-b01@400` at 1575 [1527, 1624] (the new edges shift the ladder; it was 1595 before) and `v32-b01@400` at 1450 (`evaluations/PREREG_v35_window.md` par.22a). The ladder before this
 promotion, anchored at the frozen heuristic artifact
-`models/frozen_heuristics/hv4_anchor` (Heuristic@150 = 1000,
+`models/frozen_heuristics/hv1_anchor_seg2` (Heuristic@150 = 1000,
 `tools/elo_tracker.py report`): `v34-b01` 1595 (95% CI [1546, 1646]),
 `v32-b01` 1460, `v31-b01` 1433 (`evaluations/PREREG_v34_window.md` par.10e).
 
@@ -92,7 +92,7 @@ percentage points.
 **Ratings live in segments.** Two engine corrections moved the anchor's own
 moves, and each opened a new segment: the min-node move ordering in the round-5
 solver (`evaluations/PREREG_round5_minfix_elo_reset.md`) and the phantom-tile
-fix, which re-anchored the ladder on `hv4_anchor` on 2026-09-12. Ratings are not
+fix, which re-anchored the ladder on `hv1_anchor_seg2` on 2026-09-12. Ratings are not
 comparable across such a boundary; the old registers are kept as
 `archive/elo_history_pre_r5fix.csv` and `archive/elo_history_pre_phantomfix.csv`. Since the second segment the anchor ships its
 own wheel, so an engine change can no longer move the fixed point of the ladder,

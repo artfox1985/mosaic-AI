@@ -140,11 +140,12 @@ HEADER = ["date", "player_a", "sims_a", "player_b", "sims_b", "wins_a", "wins_b"
 # NEUVERANKERUNG 2026-09-12 (PREREG_code_cleanup_closeout.md par.7a): der
 # Phantom-Fix A2 hat den lebenden hv1 vom Artefakt `hv1_anchor` entfernt
 # (Drift ROT ab Schritt 99). Nutzer-Entscheid: Anker neu setzen. Neues
-# Segment: Artefakt `models/frozen_heuristics/hv4_anchor` (Wheel mit A2),
+# Segment: Artefakt `models/frozen_heuristics/hv1_anchor_seg2` (Wheel mit A2;
+# bis 2026-12-19 `hv4_anchor`, umbenannt: Rezept ist hv1),
 # frisches Register; das Alt-Register liegt in
 # `archive/elo_history_pre_phantomfix.csv` und wird NIE mit diesem gemischt
 # (Regel wie bei der R5-Neuverankerung 2026-08-21).
-ANCHOR_NAME = "Heuristik_hv4_anchor"
+ANCHOR_NAME = "Heuristik_hv1_anchor_seg2"
 # Korrigendum 2026-07-25: Anker lief faktisch IMMER mit HEUR_SIMS=150
 # (nominal; dynamic_sims -> real Ø~330) -- Label war faelschlich 200.
 ANCHOR_SIMS = 150
@@ -167,10 +168,13 @@ ANCHOR_ELO = 1000.0
 #
 # NICHT aliasiert wird `Heuristik_v2huelle`: das ist der hv2-Lehrer, ein
 # ANDERER Spieler (Elo 1125 aus eigener Kante).
-# Seit 2026-09-12 KEINE Aliase: "Heuristik" und "Heuristik_hv1_anchor" sind
-# Spieler des Alt-Registers auf der Engine vor A2; im neuen Segment gibt es
-# nur `hv4_anchor`.
-ANCHOR_ALIASES = {}
+# Seit 2026-09-12 KEINE Aliase fuer das Alt-Register: "Heuristik" und
+# "Heuristik_hv1_anchor" sind Spieler des Alt-Registers auf der Engine vor A2.
+# EINZIGER Alias (2026-12-19, Nutzer: "neue hv-Nummer nur fuer neues Rezept"):
+# das Segment-2-Artefakt hiess bis dahin `hv4_anchor`; es ist DASSELBE
+# Artefakt, nur umbenannt. Bestehende Register-Zeilen werden nicht
+# umgeschrieben (docs/generation_naming.md), sondern hier gefaltet.
+ANCHOR_ALIASES = {"Heuristik_hv4_anchor": "Heuristik_hv1_anchor_seg2"}
 LN10_OVER_400 = math.log(10) / 400.0
 
 

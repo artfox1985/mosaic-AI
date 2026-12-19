@@ -41,11 +41,11 @@ Gedaechtnis:
    Kante ist nach oben verzerrt; der Fit kann das nicht korrigieren").
    **Kosten:** rund 7 statt 21 min (gemessen 1.246/1.281 s fuer 150 Partien).
    Vorher: festes n=150 (Praezedenz v18/v19/v20-Verankerung). Seit der Kapselung:
-   Anker-Identitaet in der Zeile als `Heuristik_hv4_anchor` fuehren (seit der Neuverankerung 2026-09-12; davor `Heuristik_hv1_anchor`, seit der
+   Anker-Identitaet in der Zeile als `Heuristik_hv1_anchor_seg2` fuehren (seit der Neuverankerung 2026-09-12; davor `Heuristik_hv1_anchor`, seit der
    Umbenennung am 2026-08-28; aeltere CSV-Zeilen tragen `Heuristik_v2huelle`
    bzw. `Heuristik` und werden NICHT umgeschrieben -- seit dem 2026-08-31 faltet
    `ANCHOR_ALIASES` in `tools/elo_tracker.py` sie auf denselben Knoten, und der
-   Anker IST dieser Knoten: `ANCHOR_NAME = "Heuristik_hv4_anchor"`); die
+   Anker IST dieser Knoten: `ANCHOR_NAME = "Heuristik_hv1_anchor_seg2"`); die
    Knoepfe liegen in dessen `spec.json` (elo_tracker `--knobs`).
 
    **Die Worker-Parameter AUSDRUECKLICH setzen** (nachgetragen 2026-09-25):
@@ -55,7 +55,7 @@ Gedaechtnis:
    (`archive/elo_history_segment2_anchor_mislabelled.csv`). Vorbild v32-b01:
 
    ```
-   python -u tools/frozen_referee_match.py --artifact-dir models/frozen_heuristics/hv4_anchor --model-a models/alphazero_<neu>.onnx --spec-a models/<neu>.spec.json --sims-a 400 --c-puct-a 1.5 --sims-worker 150 --c-puct-worker 0.3 --n-games 50 --seed-base <neu> --workers 6 --force-cross-era --out evaluations/artifacts/anchor_<neu>_vs_hv4_anchor.json
+   python -u tools/frozen_referee_match.py --artifact-dir models/frozen_heuristics/hv1_anchor_seg2 --model-a models/alphazero_<neu>.onnx --spec-a models/<neu>.spec.json --sims-a 400 --c-puct-a 1.5 --sims-worker 150 --c-puct-worker 0.3 --n-games 50 --seed-base <neu> --workers 6 --force-cross-era --out evaluations/artifacts/anchor_<neu>_vs_hv1_anchor_seg2.json
    ```
 
    **Aera-Regel (Nutzer-Entscheid 2026-08-29): Cross-Aera ist der

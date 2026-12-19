@@ -38,7 +38,7 @@ was gar nicht gezaehlt wurde, ist als **ungeprueft** markiert.
 | Champion live | `models/alphazero_v35-b16_brierbest.{onnx,pth}`, `.onnx.ref.txt`, `models/v35-b16_brierbest.spec.json`, `models/champion.txt` | promoviertes Paket (par.22: Netz `_brierbest` plus Spec); `champion.txt` steht bis zum `set_champion` noch auf `v34-b01_brierbest` |
 | Champion-Artefakt | `models/frozen_champions/v35-b16/` | amtierend; derzeit 6 Dateien, Golden Probe und venv kommen erst mit der Promotionskette |
 | Vorgaenger | `models/alphazero_v34-b01_brierbest.*`, `models/v34-b01_brierbest.spec.json`, `models/frozen_champions/v34-b01/` (Artefakt und die zehn Dateien `models/alphazero_v34-b01*` GELOESCHT 2026-12-18, restic `43b59b49`; Spec und Trainings-Manifest bleiben, getrackt) | Vorgaenger (Zwei-Champion-Regel); Generator aller v35-Korpora (`data/manifest_v34-b01-*`, Feld `model`) |
-| Elo-Anker | `models/frozen_heuristics/hv4_anchor/` | aktiver Fixpunkt Segment 2 (`ANCHOR_NAME`, `tools/elo_tracker.py`), 21 Kanten |
+| Elo-Anker | `models/frozen_heuristics/hv1_anchor_seg2/` | aktiver Fixpunkt Segment 2 (`ANCHOR_NAME`, `tools/elo_tracker.py`), 21 Kanten |
 | Anfaenger-Stufe | `models/frozen_heuristics/hv3_generator/`, `models/hv3.spec.json`, `models/levels/beginner.spec.json` | Stufe 1 der GUI (`PREREG_difficulty_levels.md` par.4.1/4.1a: "Anfaenger = hv3 @150") |
 | Test-Netz | `models/engine_test.onnx` (9,2 MB, getrackt) | von `engine/src/net.rs` und `engine/examples/` benutzt |
 | R4-Substrat | `data/frozen_substrates/` (1 Datei, 3,3 MB) | eingefrorenes Substrat der R4-Diagnostik (Promotionskette Schritt 5) |
@@ -133,7 +133,7 @@ Elo-Knoten laut `evaluations/elo_history.csv` (88 Zeilen, Spalten `player_a`/`pl
 2026-10-09): **kein einziger v35-Arm ist Knoten**; b16 bekommt seine Kanten erst durch die laufende
 Promotionskette. Knoten mit Netz im Baum: `v29-b11` (1 Kante), `v31-b01` (7), `v32-b01` (15),
 `v33-b01` (7), `v34-b01` (5); dazu `Heuristik_hv2_generator` (6), `Heuristik_hv3_generator` (4),
-`Heuristik_hv4_anchor` (21). Die Register-Zeilen bleiben in jedem Fall; geloescht wuerden nur Dateien.
+`Heuristik_hv1_anchor_seg2` (21). Die Register-Zeilen bleiben in jedem Fall; geloescht wuerden nur Dateien.
 
 | Muster | Anzahl | MB | Rolle / Verweis | Sicherung | Empfehlung |
 | --- | --- | --- | --- | --- | --- |

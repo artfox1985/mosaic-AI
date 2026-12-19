@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Bruecke ausgewertet, Nutzer-Entscheid Eintrag ins Elo-Register (par.4i-h-11); t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Kante Oktober- gegen prewega-Tessa auswerten (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3066,3 +3066,22 @@ Laufzeit 7.108 s, 6 Prozesse, GEBREMST (Zwillingspruefung und Rauchproben danebe
 `evaluations/artifacts/g3_b30_frozen_tessa_t106_g3-b30s1_vs_v35-b16_frozen_s20264001.json` und `..._summary.json`.
 Register-Eintrag offen bis t107 und Nutzer-Entscheid ueber den Knotennamen der eingefrorenen Oktober-Tessa (der Knoten
 `v35-b16` traegt bisher tessa_live-Kanten verschiedener Wheels, par.4i-h-11 Zwillingspruefung).
+
+**t107 ausgewertet (2026-12-19, Zweitmaschine):** g3-b30s2 gegen das EINGEFRORENE v35-b16, Aufbau wie t106, Seeds
+20264201-20264400 je beide Sitzordnungen, 400 Partien, 400 Sims. Margin A minus B, Punkte je Partie, 40 Bloecke zu 5
+Seeds: **+16,85 (SE 1,03, z 16,4)**; Siege A 329 von 400; 66 Seeds spiegelgleich. Kennzahlen je Partie (A / B): Punkte
+66,13 / 49,28; volle Spalten 1,35 / 0,84; max. Hoehe 5,85 / 5,60; Teilspalten >= 3 3,31 / 3,14, >= 4 2,44 / 2,27;
+Strafpunkte -14,47 / -13,50; Spezial-Freischaltungen 1,54 / 1,36; Platzierungen 17,35 / 16,10. Plattenpunkte gesamt
+10,67 / 7,08 (Vertikale Reihen 10,68 / 5,56, Mehrfarbige Felder 3,82 / 2,38, Eckplatten 10,26 / 8,76). Laufzeit 4.790 s,
+16 Threads, Nebenlast auf der Zweitmaschine nicht gemeldet (darum nicht als Planungsgroesse). Pruefsummen der von der
+Freigabe geholten Artefakte gleich der `.sha256` der Zweitmaschine. Beide Seeds tragen gleich: g3-b30 schlaegt die
+eingefrorene Oktober-Tessa um rund 16 Punkte je Partie.
+
+**Register (Nutzer 2026-12-19):** die eingefrorene Oktober-Tessa ist der eigene Knoten `v35-b16_frozen`@400; t106 und t107
+stehen als Kanten g3-b30s1 bzw. g3-b30s2 gegen `v35-b16_frozen` in `evaluations/elo_history.csv`. Der Knoten `v35-b16`
+bleibt die lebende Tessa vor Weg A (tessa_live-Kanten, Bruecken-Seite B = prewega-Artefakt).
+
+**Umbenennung der Heuristik-Artefakte (Nutzer 2026-12-19, "neue hv-Nummer nur fuer neues Rezept"):** `hv4_anchor` heisst
+jetzt `hv1_anchor_seg2`, `hv5_anchor` heisst `hv1_wega`; beide sind das hv1-Rezept. Regel und Tabelle in
+`docs/generation_naming.md`; Register-Knoten `Heuristik_hv1_anchor_seg2`, Alt-Name per `ANCHOR_ALIASES` gefaltet. Die
+Nennungen oben bleiben im Wortlaut ihres Tages.

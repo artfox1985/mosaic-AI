@@ -213,17 +213,17 @@ Orakel-Differential, Anomalie-Report), stehen in
 ## Nach jeder Engine-Aenderung: Anker-Invarianz pruefen (Nutzer-Anweisung 2026-08-31)
 
 Die Elo-Leiter haengt an EINEM Fixpunkt, und der ist seit der Neuverankerung am
-2026-09-12 das eingefrorene Artefakt `models/frozen_heuristics/hv4_anchor`
+2026-09-12 das eingefrorene Artefakt `models/frozen_heuristics/hv1_anchor_seg2`
 (Leitersegment 2, `ANCHOR_NAME` in `tools/elo_tracker.py`). Der lebende
 Heuristik-Pfad ist eine ENTWICKLUNGSUMGEBUNG, kein Vergleichswert: er wird
 weiterentwickelt und darf sich bewegen. Ein Fixpunkt, der sich bewegen darf,
 ist keiner.
 
 **Regel: Wer die Spiel-Engine aendert und das Wheel neu baut, vergleicht
-danach den Anker ZUG FUER ZUG** -- `hv4_anchor` auf dem Live-Wheel gegen
+danach den Anker ZUG FUER ZUG** -- `hv1_anchor_seg2` auf dem Live-Wheel gegen
 dasselbe Rezept auf dem Artefakt-Wheel, gleiche Seeds, Record fuer Record. Ein
 Match der beiden gegeneinander taugt NICHT: zwei identische Spieler ergeben per
-Konstruktion 50 Prozent. Kosten gemessen (`hv4_anchor`, 1.763 Schritte,
+Konstruktion 50 Prozent. Kosten gemessen (`hv1_anchor_seg2`, 1.763 Schritte,
 2026-10-01): Drift 23,0 s, Konservierung unter 30 s
 (`docs/measured_runtimes.md`, Generationswechsel v33 -> v34).
 

@@ -34,7 +34,7 @@ Tessa 4.000. Erzeuger sind `g2-b87s1` und `g2-b87s2`, jeder mit eigener Stauchun
    Meldung `f93cfbe4`) traegt weder `NUM_ACTIONS` 451 noch die Record-Felder `deviation`, `excursion_branch`,
    `excursion_branch_site`, `game_seed`, `search_seed` (`PREREG_entity_g3_window.md` par.13.1, Pflicht-Felder).
    Nach dem Vorspulen aus `engine/` bauen (`python -m maturin build --release`, Wheel installieren, ohne Pipe),
-   danach Anker-Invarianz drueben (`/mosaic-anchor-invariance`, Drift-Pruefung gegen `hv4_anchor`). ROT: anhalten,
+   danach Anker-Invarianz drueben (`/mosaic-anchor-invariance`, Drift-Pruefung gegen `hv1_anchor_seg2`). ROT: anhalten,
    melden. Gleichheit mit der Hauptmaschine pruefen Abschnitt 3 (Reproduktion), nicht die Wheel-Pruefsumme.
 3. **Dateien aus der Freigabe nach `models/` bzw. `data/probe_g3_ref/` kopieren (nicht im Repo), Pruefsumme
    vergleichen** (`Get-FileHash -Algorithm SHA256`); weicht eine ab: anhalten, melden.
