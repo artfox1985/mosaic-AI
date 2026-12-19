@@ -38,9 +38,14 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     d = json.load(open(a.artifact, encoding="utf-8"))
-    manifest = json.load(open(pathlib.Path(d["artifact_dir"]) / "manifest.json", encoding="utf-8")) \
-        if d.get("artifact_dir") else {}
-    name_b = manifest.get("artefakt") or manifest.get("champion") or "ArtefaktB"
+    # Namen, unter denen die Seiten im Log stehen: aus dem Artefakt (`namen`), sonst wie bisher.
+    names = d.get("namen") or {}
+    if names.get("artefakt"):
+        name_a, name_b = names.get("seite_a") or NAME_A, names["artefakt"]
+    else:
+        manifest = json.load(open(pathlib.Path(d["artifact_dir"]) / "manifest.json", encoding="utf-8")) \
+            if d.get("artifact_dir") else {}
+        name_a, name_b = NAME_A, manifest.get("artefakt") or manifest.get("champion") or "ArtefaktB"
     games = d["games"]
 
     by_seed: dict[int, list[dict]] = defaultdict(list)
@@ -64,13 +69,13 @@ def main() -> int:
     se = sd / math.sqrt(n) if n > 1 else float("nan")
     wins_a = sum(1 for g in games if g["winner"] == int(g["board_a"]))
 
-    side_metrics = _metrics(games, NAME_A, name_b)
-    plates: dict[str, dict[str, list[float]]] = {NAME_A: defaultdict(list), name_b: defaultdict(list)}
+    side_metrics = _metrics(games, name_a, name_b)
+    plates: dict[str, dict[str, list[float]]] = {name_a: defaultdict(list), name_b: defaultdict(list)}
     for g in games:
         ba = int(g["board_a"])
-        names = [NAME_A, name_b] if ba == 0 else [name_b, NAME_A]
-        for side, idx in ((NAME_A, ba), (name_b, 1 - ba)):
-            sp = {"names": names, "log": g.get("log") or [], "scores": g["scores"], "winner": g["winner"],
+        log_names = [name_a, name_b] if ba == 0 else [name_b, name_a]
+        for side, idx in ((name_a, ba), (name_b, 1 - ba)):
+            sp = {"names": log_names, "log": g.get("log") or [], "scores": g["scores"], "winner": g["winner"],
                   "game_seed": g["seed"], "total_floor": [None, None]}
             ev = evaluate(sp, seite=idx)
             for k, v in (ev.get("je_kriterium") or {}).items():
@@ -81,7 +86,7 @@ def main() -> int:
 
     out = {
         "artifact": str(a.artifact).replace("\\", "/"),
-        "side_a": NAME_A, "side_b": name_b,
+        "side_a": name_a, "side_b": name_b,
         "base_set": f"{len(seeds)} Seeds mit beiden Sitzordnungen ({len(games)} Partien)",
         "unit": "Punkte je Partie, Margin Seite A minus Seite B",
         "paired": {"blocks": n, "block_seeds": a.block, "mean": mean, "sd": sd, "se": se,

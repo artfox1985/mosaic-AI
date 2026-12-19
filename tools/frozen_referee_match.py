@@ -787,7 +787,9 @@ def main() -> int:
         raise SystemExit(
             f"Artefakt A {artifact_dir_a.name} deklariert das erweiterte Protokoll nicht "
             f"(protokoll.kinds={sorted(kinds_a) or 'fehlt'}). Neu einfrieren.")
-    external_sides_a_active = a_is_heuristic
+    # Wie Seite B: auch ein NETZ-Artefakt auf Seite A entscheidet Tiling und Start selbst, wenn sein Manifest
+    # das erweiterte Protokoll deklariert (Nutzer 2026-12-19, Kante Oktober- gegen prewega-Tessa).
+    external_sides_a_active = a_is_heuristic or (manifest_a is not None and {"tiling", "start_placement"} <= kinds_a)
     # Eine Heuristik hat kein `model.onnx`. Der Pfad wuerde zwar nie geladen
     # (fuer externe Seiten kehrt `advance_to_decision` vorher zurueck), aber
     # einen Pfad mitzugeben, der nicht existiert, ist eine Falle fuer den
@@ -795,6 +797,8 @@ def main() -> int:
     artifact_model_path = None if is_heuristic else str(artifact_dir / "model.onnx")
     print(f"[referee] externe Platzierung/Startsetzung: "
           f"{'AN' if external_sides_active else 'aus (Netz-Artefakt ohne erweitertes Protokoll)'}", file=sys.stderr)
+    if manifest_a is not None:
+        print(f"[referee] Seite A externe Platzierung/Startsetzung: {'AN' if external_sides_a_active else 'aus'}", file=sys.stderr)
     # --- Blockaufteilung. Mindestens MIN_JE_BLOCK Partien je Prozess, sonst
     # frisst der Worker-Start (Wheel laden, bei Netzen zusaetzlich das ONNX)
     # den Gewinn wieder auf. Der Wert ist gesetzt, nicht hergeleitet: bei
