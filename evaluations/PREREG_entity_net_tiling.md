@@ -2467,6 +2467,14 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   Wiederholt: BESTANDEN, 600 Zustaende, max. Abweichung 8,0e-5 (Policy-Logit), Toleranz 1e-3
   (`entity_native_margin_parity_g3-b30s1.json`). Spec s1 von Hand kopiert, Seed 2 ueber `-Seed 2` neu gestartet; die
   Epochenwahl von s1 liegt in `g3_b30_epoch_choice_seed1.json` (die Kette ueberschreibt nichts).
+  **Training fertig (2026-12-19 01:10):** beide Seeds, Paritaet s2 BESTANDEN (max. Abweichung 6,9e-5), Kette Seed 2
+  8.052 s Wanduhr (`g3_b30_chain_laufzeit.json`; Seed 1 ohne Kettenartefakt, Schritte in den Manifesten).
+  **KOSTENTOR (exklusiv, 2026-12-19 01:12-01:24, keine Nebenlast):** je Lauf 10 Paare = 20 Partien, 400 Sims, 14
+  Threads, Seed 1, Einheit Wanduhr je Partie beider Seiten zusammen. Kennzahl (vor dem Lauf festgelegt) st-Lauf b30
+  gegen b20: 9,567 gegen 9,408 s, also +1,7 % (`st_cost_gate_s1_b30.json`, `st_cost_gate_s1_b20.json`). Zum Vergleich
+  die Basis-Laeufe ohne ST: 8,757 gegen 7,636 s (+14,7 %); die beiden Paare streuen also weiter auseinander als die
+  Kennzahl, bei n 20 ist die Mehrkosten-Aussage nur "kein grosser Aufschlag" (keine Schwelle, nur berichtet). Die
+  Tabelle `docs/measured_runtimes.md` bekommt die Zahl erst mit der Arena-Wanduhr.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
