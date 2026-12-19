@@ -323,16 +323,32 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
 }
 
 /// Uebernimmt die Blattwerte eines bewerteten Abschlusses in den Grenzknoten.
+///
+/// `leaf_value`/`own_leaf_value` sind je Spieler indiziert und gehen 1:1 ueber.
+/// Die Ego-Felder (`points_forecast`/`opp_points_forecast`, `raw_value`/
+/// `other_raw_value`) gelten dagegen fuer `state.current_player` des
+/// bewerteten Zustands (`denial.rs`, Perspektiv-Logik). Der Abschluss wird mit
+/// dem Eigner am Zug bewertet; zieht am Grenzknoten der Gegner, werden die
+/// Paare getauscht (Audit-Befund 2026-12-19, PREREG_entity_net_tiling.md
+/// par.4i-h-11). Fehlt der Gegenwert (`other_raw_value` None), bleibt der
+/// Rohwert leer statt falsch.
 fn copy_leaf_values(node: &mut Node, best: &Node) {
     node.leaf_value = best.leaf_value;
     node.own_leaf_value = best.own_leaf_value;
     node.im_value = best.leaf_value;
     node.win_p_leaf = best.win_p_leaf;
     node.margin_leaf = best.margin_leaf;
-    node.points_forecast = best.points_forecast;
-    node.opp_points_forecast = best.opp_points_forecast;
-    node.raw_value = best.raw_value;
-    node.other_raw_value = best.other_raw_value;
+    if best.state.current_player == node.state.current_player {
+        node.points_forecast = best.points_forecast;
+        node.opp_points_forecast = best.opp_points_forecast;
+        node.raw_value = best.raw_value;
+        node.other_raw_value = best.other_raw_value;
+    } else {
+        node.points_forecast = best.opp_points_forecast;
+        node.opp_points_forecast = best.points_forecast;
+        node.raw_value = best.other_raw_value;
+        node.other_raw_value = best.raw_value;
+    }
 }
 
 /// Bewertet Endzustaende wie Blaetter (Netz-Batches, optional Gegner-Pass,

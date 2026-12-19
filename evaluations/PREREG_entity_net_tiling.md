@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert und abgenommen (0 Abweichungen), Anker-Drift ROT: Nutzer-Entscheid neues Leitersegment oder Ruecknahme (par.4i-h-10 Punkt 8); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Nutzer-Entscheid Erreichbarkeits-Zaehlung der Netz-Eingabe, 183.052 von 302.116 Spieler-Zustaenden falsch (par.4i-h-11 Befund 1); Nutzer-Entscheid P.14-Sperre im Drafting (par.4i-h-11 Befund 2); Wheel mit Befund 4/5 bauen, Anker pruefen; Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2917,3 +2917,66 @@ Alternative hier.
   Test gruen. Rust-Suite siehe Punkt 7.
 - **Folge fuer die Korpora:** alle Records vor `1321c799` tragen in den Loeser-Eingaben die alten Werte; die
   g4-Erzeugung laeuft auf diesem Wheel (`PREREG_entity_g4_experiment_plan.md` par.11d).
+
+### par.4i-h-11 Code-Audit nach Fehlertypen wie Weg A, Tessa-Bruecke ueber Weg A (2026-12-19)
+
+**Auftrag (Nutzer 2026-12-19):** *"Fehlertypen wie a. Solche codestellen die von den regeln/Handbuch abweichen und
+vielleicht auch durch Unwissenheit bzgl. Auswirkungen nicht sauber implementiert wurden"*. Acht lesende Sonnet-Agenten
+ueber Setup, Drafting, Tiling, Strafleiste, Chips, Wertungsplatten, Spielende, Netz-Eingaben und Suche; Massstab
+`docs/engine_manual.md` (das Regelheft-PDF konnte kein Agent rendern). Tragende Stellen vom Koordinator nachgelesen.
+
+**Leiter (Nutzer 2026-12-19, ersetzt den Vorschlag "neues Segment"):** *"dein weg ist daten/wissensvernichtung. ich
+wuerde gerne tessa mit einem wheel vor weg a gegen tessa nach weg a antreten lassen."* Register und `ANCHOR_NAME`
+bleiben (Segment 2, `hv4_anchor`, hv1 bei 150 Sims = 1000). Bruecken-Artefakt
+`models/frozen_champions/v35-b16_prewega`: Modell und Spec byte-gleich `v35-b16`, Wheel aus `ea9c7466` (letzter
+Stand vor `1321c799`, Worktree-Build), eigenes venv. Die 10 Golden-Sonden des Oktober-Artefakts treffen darauf 10/10
+(0 Abweichungen) und dienen als seine Golden-Probe. Kante: `frozen_referee_match`, Seite A = Tessa auf dem Weg-A-Wheel,
+Seite B = Artefakt, 200 Seeds (20261901-20262100) je in beiden Sitzordnungen, 400 Sims beidseits, c_puct 1,5, 14
+Prozesse. Gemessen wird nur die DRAFTING-Wirkung: Tiling und Startsetzung einer Netz-Artefakt-Seite loest der Referee mit
+dem aktuellen Wheel auf, im Tiling selbst ist die Sperre korrekt. Ergebnis: siehe unten. `hv5_anchor` (eingefroren
+2026-12-19, hv4-Rezept auf dem Weg-A-Wheel, Drift und Konservierung GRUEN) wird damit nicht gebraucht; Loeschen nur auf
+Nutzer-Wort.
+
+**Befunde:**
+
+1. **Erreichbarkeit mit der falschen Vorratszaehlung (GEMESSEN, gross).** `cell_reachable_mask` und `col_f_max`
+   (serialize.rs, Record-Feld) und ihre Rust-Neuberechnung (features.rs Flach-Merkmal und Ebenen-Kanal 76) rechnen mit
+   `provocation::remaining_colors`, das Steine in Fabriken und Mondfeld als verbraucht zaehlt; fuer Vollendbarkeit nennt
+   `provocation.rs` das selbst die falsche Zahl, Spaltenbauer und `plate_completability_json` nutzen
+   `still_reachable_colors`. Sonde `tools/probes/reachability_count_gap.py` (A = Maske, B =
+   `plate_completability_json`, dieselbe Zellfunktion; Grundmenge Drafting-Zustaende aus
+   `data/window_entity_g3_val.txt`, 100 Dateien, beide Spieler; Einheit Spieler-Zustand bzw. Linie): von 302.116
+   Spieler-Zustaenden weichen **183.052** ab; Spalten "vollendbar" A 1.219.316 gegen B 1.661.009; Richtung immer A
+   unvollendbar / B vollendbar (Gegenrichtung 0). Je Runde Anteil abweichender Spieler-Zustaende: R1 0,005, R2 0,373,
+   R3 0,785, R4 0,965, R5 0,989; Spalten A/B in R5 54.342 / 185.661. Artefakt
+   `evaluations/artifacts/reachability_count_gap.json` (452,7 s, 1 Thread, GEBREMST: cargo-Build daneben). Das Netz sieht
+   ab Runde 3 fast ueberall "unerreichbar", wo die Spalte noch vollendbar ist. Korrektur aendert die Eingabe JEDES Netzes
+   (auch Tessa, Kanal 76): nur mit neuer Formel-Version (`FEATURE_FORMULA_VERSION`, beide Cache-Schluessel) und fuer neu
+   trainierte Netze; der Python-Zwilling LIEST das Record-Feld (neural_net.py:993), darum muesste das Feld vor der
+   g4-Erzeugung stehen oder neu gerechnet werden. **Nutzer-Entscheid.** Ob das Entity-Netz die Groesse nutzt: ungeprueft.
+2. **P.14 Sichtmerkmal:** `tiled_max_row` geht in jeder Phase ans Netz, im Drafting mit dem Wert der Vorrunde
+   (features.rs:402/551, neural_net.py:712); dieselbe Wurzel wie Weg A, als Eingabe aber nur Rauschen. Aenderung ist eine
+   Netz-Eingabe: **Nutzer-Entscheid**.
+3. **Loeser-Vorschau ohne Klemmung bei 0** (tiling_solver.rs:537-578): bewusst (Nutzer: das Netz soll die Strafpunkte
+   sehen). Nur die GUI-Anzeige klemmt jetzt (`static/js/app.js`, Vorschau nie unter `-score`); im Browser nicht geprueft.
+4. **ST-Blatt kopierte Ego-Felder aus falscher Perspektive** (`net_mcts/tiling_leaf.rs` `copy_leaf_values`):
+   `points_forecast`/`opp_points_forecast` und `raw_value`/`other_raw_value` galten fuer den Eigner, am Grenzknoten zieht
+   ggf. der Gegner. Behoben (Tausch, wenn die Zieher verschieden sind). Suchwert (`leaf_value`, je Spieler) unberuehrt;
+   betroffen waren Denial-Tiebreak (aus) und Diagnose.
+5. **`tiling_done` nicht serialisiert:** ein Tiling-Zustand mit fertigem Spieler kam als `[false, false]` zurueck;
+   `round_transition::resolve_to_pre_chance` (round_transition.rs:161) liess den Fertigen dann erneut ziehen. Betroffen
+   nur Werkzeug-Bindungen mit Tiling-Zustaenden (`advance_after_tiling_json`, `autoplay_to_round5`, Stage-0-Sonde u.a.),
+   nicht der Spielpfad. Behoben: additiv geschrieben, wenn ein Eintrag wahr ist (sonst JSON byte-gleich), gelesen mit
+   Default; Test `tiling_done_roundtrips_and_stays_absent_when_false` gruen.
+6. **Kuppelplatten-Quelle:** `docs/dome_colors.csv` war eine Kopie der Bonuschip-Liste; vom Nutzer am 2026-12-19
+   ersetzt. Abgleich gegen `dome.rs` `build_dome_tile_pool`: 18/18 Platten gleich in Reihenfolge und Feldposition
+   (weiss = Spezial, bunt = Joker), 3 Bonuspunkte genau auf den Spezialplatten.
+
+**Geprueft und regelkonform oder bewusst:** Setup, Drafting, Strafleiste, Chips, acht Wertungsplatten, Spielende;
+Spezialfliese zaehlt nicht als Nachbar ihres Ausloesers (Nutzer 2026-09-14, round_end.rs:332); `current_is_first_next`
+(serialize.rs:1660); Phantomsteine in `projected_unplaceable_penalty`; gierige Chipwahl; kein Doppelaufruf von
+`apply_end_scoring`.
+
+**Wheel:** Befunde 4 und 5 sind im Code, das installierte Wheel ist noch das Weg-A-Wheel (die Bruecke laeuft darauf).
+Neubau, Anker-Drift (Befund 5 schreibt nur bei fertigem Tiling-Spieler, Befund 4 nur Diagnosefelder: erwartet GRUEN,
+ungeprueft) und Suite danach.

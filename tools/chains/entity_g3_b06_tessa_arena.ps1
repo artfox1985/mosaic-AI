@@ -9,6 +9,11 @@
 # -Candidate b18 (2026-12-17, Nutzer: "b06 hat gegen tessa gespielt und nicht b18. sprich wir brauchen noch eine kante
 # gegen tessa"): Champion-Kandidat g3-b18s2 gegen Tessa, nur Seed 2 -> t97 / 20261437 (vor dem Bau gegreppt, frei);
 # sonst gleicher Aufbau, Spec-Kopie unter evaluations/artifacts/g3_b18_tessa_specs/, Status logs/g3_b18_tessa_arena_s2.status.
+# -Candidate b30 (2026-12-19, Nutzer: "danach brauchen wir also noch tessa mit weg-a gegen g3-b30. dann sollte alles sauber
+# sein"): g3-b30sN (ohne Loeser-Eingaben, Reihen-Info) gegen Tessa auf dem Weg-A-Wheel, nach der Bruecken-Kante
+# tools/chains/bridge_tessa_wega.ps1 (PREREG_entity_net_tiling.md par.4i-h-11). Seed 1 -> t106 / 20261461, Seed 2 -> t107 /
+# 20261462 (gegreppt: einzige Treffer in logs/seed_corpus_gen_20260822.log, der Korpus-Seed-Liste, wie bei t97);
+# Status logs/g3_b30_tessa_arena_s<N>.status. Das Register fuehrt Tessa hier als eigenen Knoten v35-b16_wega.
 # Auswertung je Seed: sechs Standard-Kennzahlen (Runden, Spalten, Plattenpunkte) plus Chip-Nutzung Runde 1-4.
 # Artefakte: evaluations/artifacts/g3_b06_tessa_<tag>_g3-b06sN_vs_tessa_live_s<arenaSeed>_fixed200.json plus
 # ..._{rounds,columns,plate_points,chips}.json. Liegt das Artefakt schon, Abbruch.
@@ -17,9 +22,10 @@
 # Start im Terminal-Tab, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_b06_tessa_arena.ps1 -Seed 1 [-DryRun]
 #   pwsh -NoProfile -File tools/chains/entity_g3_b06_tessa_arena.ps1 -Candidate b18 -Seed 2 [-DryRun]
+#   pwsh -NoProfile -File tools/chains/entity_g3_b06_tessa_arena.ps1 -Candidate b30 -Seed 1 [-DryRun]
 param(
     [Parameter(Mandatory = $true)][ValidateSet(1, 2)][int]$Seed,
-    [ValidateSet("b06", "b18")][string]$Candidate = "b06",
+    [ValidateSet("b06", "b18", "b30")][string]$Candidate = "b06",
     [int]$Threads = 14,
     [switch]$DryRun
 )
@@ -35,6 +41,7 @@ function Fail([string]$why, [int]$code = 1) {
     exit $code
 }
 if ($Candidate -eq "b18") { $tag = "t97"; $arenaSeed = 20261437 }
+elseif ($Candidate -eq "b30") { $tag = @{ 1 = "t106"; 2 = "t107" }[$Seed]; $arenaSeed = @{ 1 = 20261461; 2 = 20261462 }[$Seed] }
 else { $tag = @{ 1 = "t78"; 2 = "t79" }[$Seed]; $arenaSeed = @{ 1 = 20261397; 2 = 20261398 }[$Seed] }
 $nameA = "g3-$($Candidate)s$Seed"
 $nameB = "tessa_live"

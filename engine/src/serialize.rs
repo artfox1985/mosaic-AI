@@ -475,6 +475,15 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
         if state.stack_draw_stopped {
             obj.insert("stack_draw_stopped".to_string(), json!(true));
         }
+        // Audit-Befund 2026-12-19 (`PREREG_entity_net_tiling.md` par.4i-h-11),
+        // ADDITIV: `tiling_done` stand nie im JSON, ein Tiling-Zustand mit
+        // einem bereits fertigen Spieler kam als `[false, false]` zurueck
+        // (`round_transition::resolve_to_pre_chance` liess den Fertigen dann
+        // erneut ziehen). Nur geschrieben, wenn ein Eintrag wahr ist -- sonst
+        // bleibt das JSON Byte fuer Byte der Bestand.
+        if state.tiling_done.iter().any(|&d| d) {
+            obj.insert("tiling_done".to_string(), json!(state.tiling_done));
+        }
         if state.stack_faces_hidden() {
             obj.insert("pending_stack_draw_known".to_string(), json!(state.pending_stack_draw_known));
             obj.insert("stack_faces_hidden".to_string(), json!(true));
@@ -1149,9 +1158,21 @@ fn serialize_chippable_tiling_rows(state: &GameState) -> Value {
 //      Code dies gegen die zurückgegebene Root-Kandidatenzahl gegenprüfen und
 //      Ausreißer separat zählen (siehe tools/build_frozen_oracle_labels.py).
 //
-// `tiling_done`: nicht serialisiert, aber für JEDEN `Phase::Drafting`-Zustand
-// per Konstruktion `[false, false]` (wird nur beim Drafting→Tiling-Übergang
-// gesetzt, siehe game.rs::check_phase_transition) -- kein Näherungsfehler.
+// `tiling_done`: für JEDEN `Phase::Drafting`-Zustand per Konstruktion
+// `[false, false]` (wird nur beim Drafting→Tiling-Übergang gesetzt, siehe
+// game.rs::check_phase_transition). Im Tiling kann ein Spieler schon fertig
+// sein; seit 2026-12-19 steht das Feld dann additiv im JSON
+// (`state_to_json`), fehlt es, gilt `[false, false]`.
+
+fn read_tiling_done(v: &Value) -> [bool; 2] {
+    let mut out = [false, false];
+    if let Some(a) = v.get("tiling_done").and_then(|x| x.as_array()) {
+        for (o, x) in out.iter_mut().zip(a) {
+            *o = x.as_bool().unwrap_or(false);
+        }
+    }
+    out
+}
 
 fn json_err(key: &str) -> String {
     format!("json_to_state: fehlendes/ungültiges Feld '{key}'")
@@ -1734,7 +1755,9 @@ pub fn json_to_state<R: Rng + ?Sized>(v: &Value, rng: &mut R) -> Result<GameStat
         first_player_next_round,
         phase,
         log,
-        tiling_done: [false, false], // s.o.: für Phase::Drafting per Konstruktion korrekt
+        // Fehlt das Feld (Bestand, Drafting, Tiling ohne fertigen Spieler):
+        // `[false, false]`, s.o. Sonst additiv gelesen (Audit 2026-12-19).
+        tiling_done: read_tiling_done(v),
     };
     // Code-Review 2026-10-02 Befund 16: Bereiche pruefen, bevor irgendein
     // Konsument mit diesen Werten indiziert.
@@ -2801,6 +2824,21 @@ mod json_to_state_exact_tests {
         let mut rng = StdRng::seed_from_u64(31);
         let state = crate::state::setup_new_game(names(), 0, &mut rng);
         assert_roundtrip_exact(&state, "frischer Spielstart (start_placement)");
+    }
+
+    /// Audit-Befund 2026-12-19: ein Tiling-Zustand mit einem fertigen Spieler
+    /// ueberlebt den Rundtrip; ohne fertigen Spieler bleibt das Feld weg
+    /// (Bestand Byte fuer Byte).
+    #[test]
+    fn tiling_done_roundtrips_and_stays_absent_when_false() {
+        let mut rng = StdRng::seed_from_u64(31);
+        let mut state = crate::state::setup_new_game(names(), 0, &mut rng);
+        assert!(state_to_json(&state, true).get("tiling_done").is_none());
+        state.phase = Phase::Tiling;
+        state.tiling_done = [true, false];
+        let json = state_to_json_exact(&state, true);
+        let back = json_to_state_exact(&json).expect("Tiling-Zustand laedt");
+        assert_eq!(back.tiling_done, [true, false]);
     }
 
     /// Code-Review 2026-10-02 Befund 16, exact-Pfad: Spielerindex, Slot- und
