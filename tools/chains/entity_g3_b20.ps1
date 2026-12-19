@@ -28,6 +28,7 @@
 # Abbruch bei: MOSAIC_*-Variablen in der Shell (ausser MOSAIC_ENTITY_NATIVE), belegter GPU (train.py, round_block_probe, export_onnx,
 # checkpoint_val_eval), vorhandenen Zieldateien, fehlenden Eingaengen. Mit -DryRun bleibt das bei Warnungen, es werden nur die Befehle
 # gedruckt (und nichts geschrieben). Die Belegt-Pruefung sperrt nur andere GPU-Laeufe (CLAUDE.md, Stand 2026-12-05).
+# -Cell b31 (par.4i-h-11): Klasse b31 = b30 plus MOSAIC_FEATURE_FORMULA 2, eigener Cache, Namen g3-b31sN.
 # -Cell b30 (par.4i-h-8 Schritt B): Rezeptklasse b30 = b20 plus Reihen-Info auf dem Zell-Token, Namen g3-b30sN, Status
 # logs/g3_b30.status, Artefakte g3_b30_*; sonst derselbe Ablauf.
 # Ende-Signal: logs/g3_b20.status: "laeuft g3-b20sN <Schritt> seit <Zeit>", "fertig <Zeit> wanduhr_s ..." oder "FEHLER <Schritt> <Code> <Zeit>".
@@ -36,7 +37,7 @@
 # Start im Terminal-Tab aus dem Projektordner, ohne Pipe und ohne Umleitung, NUR auf Wort des Nutzers:
 #   pwsh -NoProfile -File tools/chains/entity_g3_b20.ps1
 param(
-    [ValidateSet("b20", "b30")][string]$Cell = "b20",
+    [ValidateSet("b20", "b30", "b31")][string]$Cell = "b20",
     [ValidateSet(1, 2)][int[]]$Seed = @(1, 2),
     [ValidateRange(1, 55)][int]$Bound = 30,
     [ValidateSet("cuda", "cpu")][string]$Device = "cuda",
@@ -139,6 +140,9 @@ $sideLoad = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'pyt
 
 # Umgebung dieser Kette: S4-Variante fuer ALLE Schritte (Cache, Rumpf, Bloecke, Export, Paritaet)
 $s4Env = [ordered]@{ MOSAIC_NO_SOLVER_INPUTS = "1"; MOSAIC_NO_SOLVER_WARMSTART = "slice" }
+# -Cell b31 (par.4i-h-11): Merkmalsformel 2 aus der Klasse, ebenfalls fuer ALLE Schritte (Cache-Schluessel +ff2,
+# Rumpf, Bloecke, Export mit Kennung mosaic.feature_formula, Paritaet)
+if ($null -ne $cls.env.MOSAIC_FEATURE_FORMULA) { $s4Env["MOSAIC_FEATURE_FORMULA"] = [string]$cls.env.MOSAIC_FEATURE_FORMULA }
 # (1) Cache: Umgebung wie der Block-Bau (entity_g3_plan_t.ps1) plus Chip-Faktor, plus S4-Variante
 $mergeEnv = [ordered]@{
     MOSAIC_CACHE_MARGIN_DIST = "1"; MOSAIC_FEATURES_FROM_RUST = "1"; MOSAIC_IGNORE_POLICY_TARGET_VALID = "1"
@@ -213,6 +217,15 @@ foreach ($p in $plan) {
     $bp = Get-G3BlockPlan -Name $p.Name -Ckpt $ckpt -RecipePath $recipePath -RecipeClass $Cell -TrainList $trainList -ValList $valList `
         -Device $Device -Bound $Bound -Chip $chip
     Invoke-G3BlockStages $bp
+    # b31 (par.4i-h-11): der Export MUSS die Kennung tragen, sonst rechnet die Engine fuer dieses Netz Formel 1,
+    # waehrend es auf Formel 2 trainiert ist (die Paritaets-Sonde fuettert beide Seiten mit denselben Merkmalen)
+    if ($s4Env.Contains("MOSAIC_FEATURE_FORMULA")) {
+        $onnxOut = "models/alphazero_$($p.Name)_leafeu.onnx"
+        $meta = & python -c "import onnx,sys; m=onnx.load(sys.argv[1]); print(','.join(p.value for p in m.metadata_props if p.key=='mosaic.feature_formula'))" $onnxOut
+        Assert-Ok "Kennung lesen $onnxOut"
+        if ("$meta".Trim() -ne $s4Env["MOSAIC_FEATURE_FORMULA"]) { Fail "Export $onnxOut traegt mosaic.feature_formula='$meta', erwartet $($s4Env['MOSAIC_FEATURE_FORMULA'])" 2 }
+        Write-Host "      Kennung mosaic.feature_formula=$meta in $onnxOut"
+    }
     Copy-Item $p.SpecSrc $p.Spec
     Close-Step
     $secs["seed$($p.Seed)"] = [math]::Round(((Get-Date) - $ts).TotalSeconds, 1)

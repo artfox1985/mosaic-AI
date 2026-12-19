@@ -2843,6 +2843,10 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     if is_entity_state_dict(state):
         model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                 policy_hidden=ph, **kw, **entity_hparams_from_state(state))
+        # Formel 2 (par.4i-h-11): Marker-Puffer VOR dem Laden anlegen, sonst fiele er bei strict=False
+        # still weg und ein Folge-Checkpoint (z.B. Rundenbloecke) exportierte ohne mosaic.feature_formula.
+        import feature_formula as _ff
+        _ff.apply_marker_from_state(model, state)
         model.load_state_dict(state, strict=False)
         return model, encoder
     # Kanalzahl AUS DEM CHECKPOINT, nicht aus der globalen Konstante: nach

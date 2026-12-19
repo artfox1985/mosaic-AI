@@ -3063,8 +3063,17 @@ jedem 9.); Formel 2 gegen 1 weicht nur an B1/B2 ab (Planes 1.503 von 2.216 Zusta
 Formel 1 bit-identisch zu den Altfunktionen, `feature_contract_v1` und Netz-Paritaets-Fixture ohne Neuerzeugung gruen;
 Cache-Schluessel unter Formel 1 byte-gleich. Suite: `cargo test --release` 1.063 gruen, Python 1.421 gruen (5
 uebersprungen); Wheel neu, Anker-Drift gegen `hv1_wega` GRUEN (1.756 Schritte,
-`hv1_wega_drift_formula2_20261220.json`). Ein echter Export mit Eintrag ist noch nicht geladen worden; die
-Paritaets-Stufe der Kette (Python-Merkmale Formel 2 gegen Rust-Netz) deckt das beim Kontroll-Training ab.
+`hv1_wega_drift_formula2_20261220.json`).
+Nachbesserung vor dem Kontroll-Training: `neural_net.build_model_from_checkpoint` lud mit `strict=False` und liess
+den Marker still fallen; der Endstand nach den Rundenbloecken (`round_block_probe.py`) haette ohne Kennung
+exportiert. Jetzt legt der Lader den Marker vor dem Laden an (Rundreise an g3-b30s1: ohne Marker Formel 1, mit
+Marker Formel 2). Ende-zu-Ende-Beleg (Scratch-Export, `models/` unberuehrt): g3-b30s1 zweimal exportiert, einmal mit
+Marker (ONNX traegt `mosaic.feature_formula=2`), einmal ohne. Grundmenge 30 Drafting-Zustaende aus Runde 3 und 4
+(zwei g3-Val-Dateien), `net_drafting_policy_states_json_batch` mit 16 Sims und festen Seeds, Einheit Ausgabe je
+Zustand: mit gegen ohne Kennung verschieden in 29 von 30; ohne Kennung gleich dem Bestands-ONNX in 30 von 30. Die
+Engine liest die Kennung und rechnet fuer dieses Netz Formel 2. Die Kette `entity_g3_b20.ps1 -Cell b31` prueft nach
+jedem Export die Kennung und bricht ohne sie ab (die Paritaets-Sonde fuettert beide Seiten mit denselben Merkmalen
+und saehe das nicht; HERLEITUNG aus ihrem Aufruf, nicht nachgelesen).
 
 **Bauplan (Kartierung 2026-12-19, Stellen vom Koordinator stichprobenartig nachgelesen):** Kennung je Netz nach dem
 Vorbild `mosaic.input_rescale` (gelesen in `Net::build_from_layout`, net.rs:509, Accessor :429), nicht nach

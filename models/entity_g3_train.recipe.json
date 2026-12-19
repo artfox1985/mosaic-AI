@@ -207,6 +207,20 @@
       "env": {
         "MOSAIC_CHIP_MEMORY_FEATURES": "1"
       }
+    },
+    "b31": {
+      "description": "g3-b31 (Kontroll-Training Merkmalsformel 2, PREREG_entity_net_tiling.md par.4i-h-11): Klasse b30 (Reihen-Info auf dem Zell-Token, ohne Loeser-Eingaben, Fenster 52.000, Chip-Gedaechtnis, parametrischer Wert-Hauptkopf logistic, warm aus --load g2-b87s<N> mit MOSAIC_NO_SOLVER_WARMSTART slice), einziger Unterschied MOSAIC_FEATURE_FORMULA 2: Erreichbarkeit (Flach-Abschnitt 11, Planes-Kanal 76) mit dem noch erreichbaren Vorrat, tiled_max_row ausserhalb des Tilings -1. Eigener Cache, weil der Schluessel unter Formel 2 den Zusatz +ff2 traegt. Gepaart gegen g3-b30 zu lesen.",
+      "file_list": "data/window_entity_g3_52k.txt",
+      "cache_file": "data/.cache_g3_52k_chip1_nosolver_ff2.h5",
+      "val_frac": 0.0192,
+      "value_head_param": "logistic",
+      "entity_row_info": true,
+      "env": {
+        "MOSAIC_CHIP_MEMORY_FEATURES": "1",
+        "MOSAIC_NO_SOLVER_INPUTS": "1",
+        "MOSAIC_NO_SOLVER_WARMSTART": "slice",
+        "MOSAIC_FEATURE_FORMULA": "2"
+      }
     }
   }
 }
