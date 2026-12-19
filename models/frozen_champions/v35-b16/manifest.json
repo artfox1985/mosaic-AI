@@ -58,5 +58,13 @@
  "display_name_note": "Informativ. Die GUI liest den Anzeigenamen NICHT aus dem Artefakt, sondern aus static/js/app.js (AI_DISPLAY_NAME).",
  "repo_note": "model.onnx, model.pth und das Wheel sind NICHT im Repo (.gitignore, Nutzer-Entscheid 2026-09-23); getrackt werden Spec, Manifest, Golden Probe und wheel.sha256.",
  "golden_probe_note": "tools/build_frozen_golden_probe.py --per-round 2 --sims 400 --c-puct 1.5 --seed-base 916001 --probe-seed-base 916101 --max-games 40 auf dem Wheel 1.1.0 (cd8995bf...): 10 Sonden (3 mit pending_dome_choice), 40 Partien, 2026-10-09 16:12-16:31 (1.191 s einkernig), Promotionskette tools/v35_promotion_chain.sh Schritt 7.",
- "selftest": "frozen_referee_match --n-games 2 aus dem venv (--no-index --no-deps, nur mosaic_rust 1.1.0, sha256 cd8995bf...): Handshake GRUEN (contract 6ef829e564c58bd5), Golden-Selbsttest 10 Sonden 0 Abweichungen, zwei Echtpartien 1:1 (36:16 und 37:23, je Spieler 0); evaluations/artifacts/referee_selftest_v35-b16.json, 2026-10-09 16:31-16:33."
+ "selftest": "frozen_referee_match --n-games 2 aus dem venv (--no-index --no-deps, nur mosaic_rust 1.1.0, sha256 cd8995bf...): Handshake GRUEN (contract 6ef829e564c58bd5), Golden-Selbsttest 10 Sonden 0 Abweichungen, zwei Echtpartien 1:1 (36:16 und 37:23, je Spieler 0); evaluations/artifacts/referee_selftest_v35-b16.json, 2026-10-09 16:31-16:33.",
+ "protokoll": {
+  "kinds": [
+   "drafting",
+   "tiling",
+   "start_placement"
+  ],
+  "hinweis": "Nachgetragen 2026-12-19 (PREREG_entity_net_tiling.md par.4i-h-11): das Wheel dieses Artefakts (cd8995bf) traegt FrozenWorkerEngine.tiling/start_placement (seit d880668f, 2026-08-26). Mit dieser Deklaration entscheidet der Worker Tiling und Startsetzung auf dem eingefrorenen Wheel; Modell, Spec und Wheel unveraendert."
+ }
 }

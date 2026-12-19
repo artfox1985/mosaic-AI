@@ -751,8 +751,14 @@ def main() -> int:
             "ueber den auf `hv1` verdrahteten Referee-Pfad kacheln zu lassen -- also gegen einen "
             "ANDEREN Spieler zu messen als den eingefrorenen.\n"
             "Abhilfe: das Artefakt mit dem heutigen Wheel neu einfrieren.")
-    external_sides_active = is_heuristic
-    if args.force_start_slot_artifact is not None and not external_sides_active:
+    # Netz-Artefakte (2026-12-19, PREREG_entity_net_tiling.md par.4i-h-11; Nutzer: "Ganz sauber waere ein
+    # Worker, der auch Tiling und Startsetzung selbst entscheidet. -- bau das auch gleich ein"): deklariert das
+    # Manifest das erweiterte Protokoll, entscheidet auch ein Netz-Artefakt Tiling und Startsetzung auf
+    # seinem EIGENEN Wheel (`FrozenWorkerEngine.tiling/start_placement`, mit dem einmal geladenen Netz und
+    # seiner Spec). Ohne Deklaration bleibt das Bestandsverhalten (Referee loest beides mit dem aktuellen
+    # Wheel auf); dann ist nur das Drafting eingefroren.
+    external_sides_active = is_heuristic or {"tiling", "start_placement"} <= kinds
+    if args.force_start_slot_artifact is not None and not (external_sides_active and is_heuristic):
         worker.close()
         raise SystemExit(
             "--force-start-slot-artifact greift nur, wenn die Artefakt-Seite ihre Startsetzung "
@@ -777,7 +783,7 @@ def main() -> int:
     # naechsten Leser.
     artifact_model_path = None if is_heuristic else str(artifact_dir / "model.onnx")
     print(f"[referee] externe Platzierung/Startsetzung: "
-          f"{'AN' if external_sides_active else 'aus (Netz-Artefakt)'}", file=sys.stderr)
+          f"{'AN' if external_sides_active else 'aus (Netz-Artefakt ohne erweitertes Protokoll)'}", file=sys.stderr)
     # --- Blockaufteilung. Mindestens MIN_JE_BLOCK Partien je Prozess, sonst
     # frisst der Worker-Start (Wheel laden, bei Netzen zusaetzlich das ONNX)
     # den Gewinn wieder auf. Der Wert ist gesetzt, nicht hergeleitet: bei
