@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Nutzer-Entscheid Erreichbarkeits-Zaehlung der Netz-Eingabe, 183.052 von 302.116 Spieler-Zustaenden falsch (par.4i-h-11 Befund 1); Nutzer-Entscheid P.14-Sperre im Drafting (par.4i-h-11 Befund 2); Wheel mit Befund 4/5 bauen, Anker pruefen; Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Bruecke und t106/t107 auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2980,3 +2980,11 @@ Spezialfliese zaehlt nicht als Nachbar ihres Ausloesers (Nutzer 2026-09-14, roun
 **Wheel:** Befunde 4 und 5 sind im Code, das installierte Wheel ist noch das Weg-A-Wheel (die Bruecke laeuft darauf).
 Neubau, Anker-Drift (Befund 5 schreibt nur bei fertigem Tiling-Spieler, Befund 4 nur Diagnosefelder: erwartet GRUEN,
 ungeprueft) und Suite danach.
+
+**Entscheid Befunde 1 und 2 (Nutzer 2026-12-19, *"ja, nach den arenen bauen und kontroll-training starten"*):** beide in
+EINER neuen Formel-Version, nur fuer Netze mit eigener ONNX-Kennung (Bestandsnetze, Erzeuger g3-b30 und Anker bleiben
+bitgleich), `FEATURE_FORMULA_VERSION` steigt. Befund 1: Erreichbarkeit mit `still_reachable_colors`; Befund 2:
+`tiled_max_row` ausserhalb des Tilings als -1. Das Training rechnet die Merkmale aus dem Zustand neu (Manifest g3-b30s1:
+`MOSAIC_FEATURES_FROM_RUST=1`), das Record-Feld muss deshalb nicht vor der g4-Erzeugung korrigiert werden. Pruefung:
+g3-b30-Rezept mit neuer Formel auf dem g3-Fenster, zwei Seeds, gepaart gegen g3-b30. Bau erst nach den Arenen
+(Bruecke, t106, t107), damit alle Kanten auf demselben Wheel laufen.
