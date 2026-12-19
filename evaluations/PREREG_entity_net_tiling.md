@@ -3054,3 +3054,15 @@ Bruecke: ihre Seite B (prewega) ist nicht die Oktober-Tessa; die Register-Zeile 
 `v35-b16` bezieht sich auf das prewega-Wheel. Ursache (welche der Engine-Aenderungen zwischen Oktober-Wheel und
 ea9c7466) ungeprueft. 2.607 s, 3 Prozesse, GEBREMST (t106 daneben). Artefakt
 `evaluations/artifacts/frozen_twin_identity_v35-b16_vs_prewega.json`.
+
+**t106 ausgewertet (2026-12-19):** g3-b30s1 (in-process, Weg-A-Wheel, S0, nativ) gegen das EINGEFRORENE v35-b16
+(Oktober-Wheel, Worker entscheidet Drafting, Tiling, Start; Handshake Cross-Aera, Golden 10/10). n = 200 Seeds
+(20264001-20264200) je beide Sitzordnungen, 400 Partien, 400 Sims. Margin A minus B, Punkte je Partie, gepaart je Seed,
+40 Bloecke zu 5 Seeds: **+15,94 (SE 1,33, z 12,0)**; Siege A 325 von 400; 66 Seeds spiegelgleich. Kennzahlen je
+Partie (A / B): Punkte 65,88 / 49,94; volle Spalten 1,34 / 0,87; max. Hoehe 5,84 / 5,62; Teilspalten >= 3 3,40 / 3,18,
+>= 4 2,40 / 2,29; Strafpunkte -14,12 / -13,48; Spezial-Freischaltungen 1,60 / 1,39; Platzierungen 17,37 / 16,23.
+Plattenpunkte gesamt 9,76 / 6,52 (Vertikale Reihen 9,84 / 5,58, Mehrfarbige Felder 3,66 / 2,33, Eckplatten 10,41 / 9,55).
+Laufzeit 7.108 s, 6 Prozesse, GEBREMST (Zwillingspruefung und Rauchproben daneben). Artefakte
+`evaluations/artifacts/g3_b30_frozen_tessa_t106_g3-b30s1_vs_v35-b16_frozen_s20264001.json` und `..._summary.json`.
+Register-Eintrag offen bis t107 und Nutzer-Entscheid ueber den Knotennamen der eingefrorenen Oktober-Tessa (der Knoten
+`v35-b16` traegt bisher tessa_live-Kanten verschiedener Wheels, par.4i-h-11 Zwillingspruefung).
