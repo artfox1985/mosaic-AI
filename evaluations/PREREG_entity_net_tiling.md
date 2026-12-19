@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort Loeschen models/entity_g3_dagger_r1.recipe.json (par.4i-h-4 Punkt 3e); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1198,8 +1198,8 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      `label_source`/Lehrer-Feldern bleiben tolerant. Default-Pfad unveraendert: Netz-Paritaets-Fixture ohne Neuerzeugung
      gruen. Geloescht 2026-12-20 (Nutzer: *"Ja, löschen"*): `models/entity_g3_dagger_r1_train.recipe.json`,
      `tools/chains/entity_g3_dagger_r1_train.ps1`, `entity_g3_dagger_r1_remote.md`, `entity_g3_dagger_r1b_gen.ps1`,
-     `tools/build_dagger_r1_lists.py` samt Test, `tools/probes/dagger_label_check.py` (Git-Historie). Das
-     Erzeugungsrezept `models/entity_g3_dagger_r1.recipe.json` liegt noch (stand nicht in der Freigabeliste).
+     `tools/build_dagger_r1_lists.py` samt Test, `tools/probes/dagger_label_check.py`, dazu (Nutzer: *"Ja, auch
+     löschen"*) das Erzeugungsrezept `models/entity_g3_dagger_r1.recipe.json` (Git-Historie).
 3f. **Folgevariante "volles Fenster", registriert 2026-12-17 (Nutzer: *"naja 2000 spiele bei einem korpus von 56000 ist
      schon wenig ... da verlierst halt vielfalt"*, dann *"registrier das"*):** Runde 1 hat das Fenster fuer den 20-Prozent-
      Anteil auf 400 von 5.100 Dateien gekuerzt (`data/window_entity_g3_52k_train.txt` 5.100 Dateien, 10 Partien je
