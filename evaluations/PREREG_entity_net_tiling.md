@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Loeschen der DAgger-Rezepte und -Ketten auf Nutzer-Wort (par.4i-h-4 Punkt 3e); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Loeschen der DAgger-Rezepte und -Ketten auf Nutzer-Wort (par.4i-h-4 Punkt 3e); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3050,6 +3050,21 @@ unveraendert, Exporter-Schreiber neben `write_input_rescale_metadata`, Wachter b
 - Pruefungen: Formel 1 bitgleich (Bestandstests, Netz-Paritaets-Fixture, Anker-Drift gegen `hv1_wega`); Formel 2:
   JSON-Pfad gegen Direktpfad auf Zufallszustaenden Wert fuer Wert gleich; Formel 2 gegen Formel 1 weicht NUR an den
   B1/B2-Stellen ab; Lade-Fehlerfaelle; Python-Seite: Schluessel unter Formel 1 unveraendert.
+
+**Formel 2 gebaut (2026-12-20):** Module `engine/src/feature_formula.rs` (Leser `mosaic.feature_formula`, fehlt = Formel
+1, unbekannt/doppelt = Ladefehler) und `engine/py/feature_formula.py` (Knopf `MOSAIC_FEATURE_FORMULA`, Cache-Zusatz
+`+ff2` nur unter Formel 2, Marker, Warmstart-Waechter); `features_for_net` reicht die Formel des Netzes durch,
+pyo3-Exporte mit `formula=1`, Exporter `write_feature_formula_metadata` in `export_onnx.py`, `train.py` 14 Zeilen.
+Stellen am Wert belegt: B1 flach Index 708-713 (loeserfrei 706-711), B2 flach 791/792 (loeserfrei 789/790), Planes nur
+Kanal 76. Scheitert unter Formel 2 `json_to_state`, ist das ein harter Fehler (kein Rueckfall auf `col_f_max`).
+Pruefungen, Grundmenge Zustaende aus 14 Zufallspartien (2.216; 1.789 Drafting, 413 Tiling, 14 Ende; alle fuenf
+Runden): Formel 2 JSON gegen direkt Wert fuer Wert gleich (flach loeserfrei und Planes auf allen 2.216, mit Loeser auf
+jedem 9.); Formel 2 gegen 1 weicht nur an B1/B2 ab (Planes 1.503 von 2.216 Zustaenden, flach B1 167 / B2 132 von 247);
+Formel 1 bit-identisch zu den Altfunktionen, `feature_contract_v1` und Netz-Paritaets-Fixture ohne Neuerzeugung gruen;
+Cache-Schluessel unter Formel 1 byte-gleich. Suite: `cargo test --release` 1.063 gruen, Python 1.421 gruen (5
+uebersprungen); Wheel neu, Anker-Drift gegen `hv1_wega` GRUEN (1.756 Schritte,
+`hv1_wega_drift_formula2_20261220.json`). Ein echter Export mit Eintrag ist noch nicht geladen worden; die
+Paritaets-Stufe der Kette (Python-Merkmale Formel 2 gegen Rust-Netz) deckt das beim Kontroll-Training ab.
 
 **Bauplan (Kartierung 2026-12-19, Stellen vom Koordinator stichprobenartig nachgelesen):** Kennung je Netz nach dem
 Vorbild `mosaic.input_rescale` (gelesen in `Net::build_from_layout`, net.rs:509, Accessor :429), nicht nach

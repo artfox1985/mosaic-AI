@@ -6,6 +6,7 @@
 use serde_json::Value;
 
 use crate::dome::{DomeSpace, SpaceType};
+use crate::feature_formula::FeatureFormula;
 use crate::round_end::{can_complete_row_with_chips, row_has_open_matching_slot};
 use crate::scoring::{player_line_features, player_scoring_features};
 use crate::state::{GameState, Phase};
@@ -409,7 +410,7 @@ fn push_sight_values(f: &mut Vec<f32>, s: &SightValues) {
 /// vor v29 --, bleibt der zugehoerige Wert auf seinem Default, also
 /// "Merkmal aus"; dieselbe Toleranz wie in Abschnitt 15, und bewusst kein
 /// Rueckfall auf eine erfundene Sicht.
-fn sight_values_from_json(v: &Value) -> SightValues {
+fn sight_values_from_json(v: &Value, formula: FeatureFormula) -> SightValues {
     let mut s = SightValues::default();
 
     // P.3 -- Ziehserie. `bonus > 0` ist der Spezial-Typ (`dome.rs`:
@@ -471,6 +472,12 @@ fn sight_values_from_json(v: &Value) -> SightValues {
         }
     }
 
+    // Formel 2, B2: die Sperre `tiled_max_row` gilt nur im Tiling; davor traegt
+    // sie den Wert der Vorrunde (Rauschen als Eingabe), dann -1 (Vektorwert 0).
+    if formula.is_v2() && v.get("phase").and_then(|x| x.as_str()) != Some("tiling") {
+        s.tiled_max_row = [-1; 2];
+    }
+
     // P.12 und P.13 -- aus `dome_pool_view`. `designs` ist die SORTIERTE
     // Multimenge der `tile_id` und steht NUR am eigenen Block (serialize.rs):
     // die Vorderseite sieht allein, wer aufgehoert hat zu ziehen. Alt-Records
@@ -516,7 +523,7 @@ fn sight_values_from_json(v: &Value) -> SightValues {
 /// `sight_values_from_json`, damit `state_to_features_direct` und der
 /// JSON-Pfad Wert fuer Wert uebereinstimmen (bewacht von
 /// `direct_matches_json_path_*`).
-fn sight_values_from_state(state: &GameState) -> SightValues {
+fn sight_values_from_state(state: &GameState, formula: FeatureFormula) -> SightValues {
     let mut s = SightValues::default();
 
     s.drawn_len = state.pending_stack_draw.len();
@@ -550,6 +557,10 @@ fn sight_values_from_state(state: &GameState) -> SightValues {
             s.bonus_chips[slot] = p.bonus_chips.len();
             s.tiled_max_row[slot] = p.tiled_max_row;
         }
+    }
+    // Formel 2, B2: Zwilling zur JSON-Seite.
+    if formula.is_v2() && state.phase != Phase::Tiling {
+        s.tiled_max_row = [-1; 2];
     }
 
     // P.12/P.13 mit derselben Saettigung an der Poolgrenze wie
@@ -834,7 +845,14 @@ fn ordered_designs_from_state(state: &GameState) -> [Option<usize>; ORDERED_DESI
 
 /// Vollständiger Feature-Vektor aus dem State-Dict (`state_to_json`).
 pub fn state_to_features(v: &Value) -> Vec<f32> {
-    state_to_features_impl(v, true)
+    state_to_features_impl(v, true, FeatureFormula::V1)
+}
+
+/// Wie [`state_to_features`], mit waehlbarer Merkmalsformel (`feature_formula.rs`).
+/// Unter Formel 2 rechnet der Flach-Abschnitt 11 aus dem ueber `json_to_state`
+/// rekonstruierten Zustand statt `col_f_max` zu lesen.
+pub fn state_to_features_with_formula(v: &Value, formula: FeatureFormula) -> Vec<f32> {
+    state_to_features_impl(v, true, formula)
 }
 
 /// Wie [`state_to_features`], aber OHNE die Loeser-Werte (`SOLVER_INPUT_VALUES`,
@@ -842,10 +860,37 @@ pub fn state_to_features(v: &Value) -> Vec<f32> {
 /// [`INPUT_SIZE_NO_SOLVER`]; kein Loeseraufruf. S4-Eingangsvariante,
 /// `PREREG_entity_net_tiling.md` par.4i-f.
 pub fn state_to_features_no_solver(v: &Value) -> Vec<f32> {
-    state_to_features_impl(v, false)
+    state_to_features_impl(v, false, FeatureFormula::V1)
 }
 
-fn state_to_features_impl(v: &Value, solver_inputs: bool) -> Vec<f32> {
+/// Wie [`state_to_features_no_solver`], mit waehlbarer Merkmalsformel.
+pub fn state_to_features_no_solver_with_formula(v: &Value, formula: FeatureFormula) -> Vec<f32> {
+    state_to_features_impl(v, false, formula)
+}
+
+/// Die sechs Werte von Abschnitt 11 unter Formel 2 aus dem Record: der Zustand
+/// wird ueber `json_to_state` rekonstruiert (fester Seed 0; der RNG mischt nur
+/// verdeckte Bestaende, die Zaehlung `still_reachable_colors` liest davon nichts).
+/// Laesst sich der Zustand nicht rekonstruieren, ist das ein harter Fehler: ein
+/// stiller Rueckfall auf `col_f_max` waere Formel 1 und mischte beide Formeln
+/// unbemerkt in einen Formel-2-Datensatz.
+fn column_fill_formula2_from_json(v: &Value) -> [f64; 6] {
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+    let mut rng = StdRng::seed_from_u64(0);
+    let state = crate::serialize::json_to_state(v, &mut rng).unwrap_or_else(|e| {
+        panic!("Formel 2: json_to_state scheitert ({e}); kein Rueckfall auf col_f_max (waere Formel 1)")
+    });
+    column_fill_formula2_from_state(&state)
+}
+
+/// Abschnitt 11 unter Formel 2 aus dem Zustand (B1).
+fn column_fill_formula2_from_state(state: &GameState) -> [f64; 6] {
+    let remaining = crate::provocation::still_reachable_colors(state, state.current_player);
+    crate::plate_builder::achievable_column_fill(&state.players[state.current_player], &remaining)
+}
+
+fn state_to_features_impl(v: &Value, solver_inputs: bool, formula: FeatureFormula) -> Vec<f32> {
     let mut f: Vec<f32> = Vec::with_capacity(INPUT_SIZE);
 
     // 1. Globale Infos
@@ -1171,11 +1216,16 @@ fn state_to_features_impl(v: &Value, solver_inputs: bool) -> Vec<f32> {
             .and_then(|ps| ps.get(pi))
             .and_then(|p| p.get("col_f_max"))
             .and_then(|x| x.as_array());
+        // Formel 2 (B1): gerechnet aus dem Zustand, nicht aus `col_f_max` gelesen.
+        let f2 = if formula.is_v2() { Some(column_fill_formula2_from_json(v)) } else { None };
         for c in 0..6usize {
-            let x = f_max
-                .and_then(|a| a.get(c))
-                .and_then(|x| x.as_f64())
-                .unwrap_or(0.0);
+            let x = match f2 {
+                Some(vals) => vals[c],
+                None => f_max
+                    .and_then(|a| a.get(c))
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0),
+            };
             f.push((x / 6.0) as f32);
         }
     }
@@ -1278,7 +1328,7 @@ fn state_to_features_impl(v: &Value, solver_inputs: bool) -> Vec<f32> {
     // `pending_stack_draw`, `phase`, `tower_colors`, `unused_chip_count`,
     // `dome_pool_view`, `tiled_max_row` und `first_player_next_round`;
     // fehlt eines (Alt-Records vor v29), bleibt der zugehoerige Wert 0.
-    push_sight_values(&mut f, &sight_values_from_json(v));
+    push_sight_values(&mut f, &sight_values_from_json(v, formula));
 
     // 17. Tiling-Projektion (Variante C, Arm v29-b07) -- siehe
     // `push_tiling_projection` fuer die Belegung der 90 Indizes. Quelle ist der
@@ -1390,16 +1440,27 @@ pub const DOME_POOL_MASK_LEN: usize = crate::dome::NUM_DOME_TILE_DESIGNS;
 /// `direct_matches_json_path_on_*`-Tests); jede Änderung hier braucht die
 /// spiegelbildliche Änderung dort (und in `config.py`/`neural_net.py`).
 pub fn state_to_features_direct(state: &GameState) -> Vec<f32> {
-    state_to_features_direct_impl(state, true)
+    state_to_features_direct_impl(state, true, FeatureFormula::V1)
+}
+
+/// Wie [`state_to_features_direct`], mit waehlbarer Merkmalsformel
+/// (`feature_formula.rs`); `V1` ist bitgleich der Bestandsfunktion.
+pub fn state_to_features_direct_with_formula(state: &GameState, formula: FeatureFormula) -> Vec<f32> {
+    state_to_features_direct_impl(state, true, formula)
 }
 
 /// Wie [`state_to_features_direct`], aber OHNE die Loeser-Werte (siehe
 /// [`state_to_features_no_solver`]); Laenge [`INPUT_SIZE_NO_SOLVER`].
 pub fn state_to_features_direct_no_solver(state: &GameState) -> Vec<f32> {
-    state_to_features_direct_impl(state, false)
+    state_to_features_direct_impl(state, false, FeatureFormula::V1)
 }
 
-fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool) -> Vec<f32> {
+/// Wie [`state_to_features_direct_no_solver`], mit waehlbarer Merkmalsformel.
+pub fn state_to_features_direct_no_solver_with_formula(state: &GameState, formula: FeatureFormula) -> Vec<f32> {
+    state_to_features_direct_impl(state, false, formula)
+}
+
+fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool, formula: FeatureFormula) -> Vec<f32> {
     let mut f: Vec<f32> = Vec::with_capacity(INPUT_SIZE);
 
     // 1. Globale Infos
@@ -1682,11 +1743,13 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool) -> Vec<
     // dieselbe Funktion, die auch der Serialisierer benutzt; die
     // `direct_matches_json_path_*`-Tests bewachen die Gleichheit.
     {
-        let remaining = crate::provocation::remaining_colors(state);
-        let f_max = crate::plate_builder::achievable_column_fill(
-            &state.players[state.current_player],
-            &remaining,
-        );
+        let f_max = if formula.is_v2() {
+            // Formel 2 (B1): noch erreichbare Farben statt verbrauchter.
+            column_fill_formula2_from_state(state)
+        } else {
+            let remaining = crate::provocation::remaining_colors(state);
+            crate::plate_builder::achievable_column_fill(&state.players[state.current_player], &remaining)
+        };
         for c in 0..6usize {
             f.push((f_max[c] / 6.0) as f32);
         }
@@ -1761,7 +1824,7 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool) -> Vec<
     // 16. Sicht-Anbau -- siehe JSON-Pfad. Hier aus dem Zustand selbst, mit
     // denselben Sichtregeln; die `direct_matches_json_path_*`-Tests bewachen
     // die Gleichheit.
-    push_sight_values(&mut f, &sight_values_from_state(state));
+    push_sight_values(&mut f, &sight_values_from_state(state, formula));
 
     // 17. Tiling-Projektion (Variante C) -- siehe JSON-Pfad. Hier direkt aus dem
     // Zustand; der JSON-Pfad rekonstruiert sich denselben Zustand erst.
@@ -1999,6 +2062,12 @@ fn write_special_tile_channels_direct(out: &mut [f32], grid: &crate::board::Dome
 /// `state.players.len() != 2` (sollte nie vorkommen, siehe `state_to_planes`-
 /// Python-Pendant) ein Nullvektor der korrekten Länge.
 pub fn state_to_planes_direct(state: &GameState) -> Vec<f32> {
+    state_to_planes_direct_with_formula(state, FeatureFormula::V1)
+}
+
+/// Wie [`state_to_planes_direct`], mit waehlbarer Merkmalsformel; unter Formel 2
+/// rechnet Kanal 76 mit `still_reachable_colors` (B1).
+pub fn state_to_planes_direct_with_formula(state: &GameState, formula: FeatureFormula) -> Vec<f32> {
     let mut out = vec![0.0f32; NUM_PLANES_CHANNELS * PLANES_H * PLANES_W];
     if state.players.len() != 2 {
         return out;
@@ -2065,7 +2134,11 @@ pub fn state_to_planes_direct(state: &GameState) -> Vec<f32> {
     // "noch offen und bedienbar" -- dieselbe Bedeutung wie im Heuristik-Layer.
     {
         let p = &state.players[state.current_player];
-        let remaining = crate::provocation::remaining_colors(state);
+        let remaining = if formula.is_v2() {
+            crate::provocation::still_reachable_colors(state, state.current_player)
+        } else {
+            crate::provocation::remaining_colors(state)
+        };
         for r in 0..PLANES_H {
             for w in 0..PLANES_W {
                 if crate::column_build::cell_is_completable(p, r, w, &remaining) {
@@ -2088,8 +2161,13 @@ pub fn state_to_planes_direct(state: &GameState) -> Vec<f32> {
 /// -- exakt die Konvention, die `net.rs::Net::build_inputs` (`eval`/
 /// `eval_pair`) für `PlanesPlusFlat`-Modelle erwartet.
 pub fn state_to_features_2d_direct(state: &GameState) -> Vec<f32> {
-    let mut out = state_to_planes_direct(state);
-    out.extend(state_to_features_direct(state));
+    state_to_features_2d_direct_with_formula(state, FeatureFormula::V1)
+}
+
+/// Wie [`state_to_features_2d_direct`], mit waehlbarer Merkmalsformel.
+pub fn state_to_features_2d_direct_with_formula(state: &GameState, formula: FeatureFormula) -> Vec<f32> {
+    let mut out = state_to_planes_direct_with_formula(state, formula);
+    out.extend(state_to_features_direct_with_formula(state, formula));
     out
 }
 
@@ -2097,8 +2175,13 @@ pub fn state_to_features_2d_direct(state: &GameState) -> Vec<f32> {
 /// ([`state_to_features_direct_no_solver`]); die Planes sind unveraendert (sie
 /// lesen keinen Loeser, Inventur `docs/solver_inputs_inventory.md`).
 pub fn state_to_features_2d_direct_no_solver(state: &GameState) -> Vec<f32> {
-    let mut out = state_to_planes_direct(state);
-    out.extend(state_to_features_direct_no_solver(state));
+    state_to_features_2d_direct_no_solver_with_formula(state, FeatureFormula::V1)
+}
+
+/// Wie [`state_to_features_2d_direct_no_solver`], mit waehlbarer Merkmalsformel.
+pub fn state_to_features_2d_direct_no_solver_with_formula(state: &GameState, formula: FeatureFormula) -> Vec<f32> {
+    let mut out = state_to_planes_direct_with_formula(state, formula);
+    out.extend(state_to_features_direct_no_solver_with_formula(state, formula));
     out
 }
 
@@ -2127,7 +2210,7 @@ pub fn state_to_features_2d_direct_no_solver(state: &GameState) -> Vec<f32> {
 pub fn features_for_net(net: &crate::net::Net, state: &GameState) -> Vec<f32> {
     // Self-Play-Kostenprofil (profiling.rs, Kategorie FeatureBuild).
     crate::profiling::selfplay_profile::timed(crate::profiling::selfplay_profile::SelfplayCat::FeatureBuild, || {
-        features_for_layout(net.layout(), state)
+        features_for_layout_formula(net.layout(), state, net.feature_formula())
     })
 }
 
@@ -2156,6 +2239,15 @@ pub(crate) fn features_for_layout(layout: crate::net::InputLayout, state: &GameS
     features_for_layout_with_chip_stage(layout, state, None)
 }
 
+/// Wie [`features_for_layout`], mit der Merkmalsformel des Netzes.
+pub(crate) fn features_for_layout_formula(
+    layout: crate::net::InputLayout,
+    state: &GameState,
+    formula: FeatureFormula,
+) -> Vec<f32> {
+    features_for_layout_with_chip_stage_formula(layout, state, None, formula)
+}
+
 /// Wie [`features_for_layout`], mit der offenen Chip-Stufe (S3,
 /// `chip_stage.rs`): hat die Modell-Breite den Block `chip_stage::CHIP_STAGE_VALUES`
 /// (bekannte Breite + 36), haengt er GANZ HINTEN, mit `stage` (gefuehrte Suche,
@@ -2165,6 +2257,16 @@ pub(crate) fn features_for_layout_with_chip_stage(
     layout: crate::net::InputLayout,
     state: &GameState,
     stage: Option<crate::chip_stage::ChipStageView<'_>>,
+) -> Vec<f32> {
+    features_for_layout_with_chip_stage_formula(layout, state, stage, FeatureFormula::V1)
+}
+
+/// Wie [`features_for_layout_with_chip_stage`], mit der Merkmalsformel des Netzes.
+pub(crate) fn features_for_layout_with_chip_stage_formula(
+    layout: crate::net::InputLayout,
+    state: &GameState,
+    stage: Option<crate::chip_stage::ChipStageView<'_>>,
+    formula: FeatureFormula,
 ) -> Vec<f32> {
     let flat_width = match layout {
         crate::net::InputLayout::Flat(n) => n,
@@ -2183,10 +2285,12 @@ pub(crate) fn features_for_layout_with_chip_stage(
     let solver_free_legacy = solver_free_legacy_width(model_width);
     let block_width = solver_free_legacy.unwrap_or(model_width);
     let mut f = match (layout, solver_free_legacy.is_some()) {
-        (crate::net::InputLayout::PlanesPlusFlat { .. }, false) => state_to_features_2d_direct(state),
-        (crate::net::InputLayout::PlanesPlusFlat { .. }, true) => state_to_features_2d_direct_no_solver(state),
-        (_, false) => state_to_features_direct(state),
-        (_, true) => state_to_features_direct_no_solver(state),
+        (crate::net::InputLayout::PlanesPlusFlat { .. }, false) => state_to_features_2d_direct_with_formula(state, formula),
+        (crate::net::InputLayout::PlanesPlusFlat { .. }, true) => {
+            state_to_features_2d_direct_no_solver_with_formula(state, formula)
+        }
+        (_, false) => state_to_features_direct_with_formula(state, formula),
+        (_, true) => state_to_features_direct_no_solver_with_formula(state, formula),
     };
     // K2/K3: die Stapel-Stufe kommt seit dem Engine-Zug `StopDrawStack` aus dem
     // `GameState` (`EnvStage::from_state`), damit Suche und `BatchEnv` denselben
@@ -2955,7 +3059,7 @@ mod tests {
         assert_eq!(f[base + idx_draft], 0.0, "Zustandspfad: drafting darf nicht zusaetzlich stehen");
 
         let v = state_to_json(&game.state, true);
-        let f_json = sight_values_from_json(&v);
+        let f_json = sight_values_from_json(&v, FeatureFormula::V1);
         assert_eq!(
             f_json.phase_index,
             Some(idx_start),
@@ -3156,7 +3260,7 @@ mod tests {
                     );
                 }
                 let mut sight = Vec::new();
-                push_sight_values(&mut sight, &sight_values_from_state(&s));
+                push_sight_values(&mut sight, &sight_values_from_state(&s, FeatureFormula::V1));
                 assert_eq!(
                     &f[LEN_BEFORE_SIGHT_APPENDIX..LEN_BEFORE_TILING_PROJECTION],
                     sight.as_slice(),

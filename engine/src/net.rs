@@ -309,6 +309,11 @@ pub struct Net {
     /// Graphen (Weg B); tract/ORT skalieren nichts, die Merkmalsbauer liefern
     /// roh. Der native Pfad liest dieselbe Kennung (`entity_infer.rs`).
     input_scaling: crate::input_rescale::InputScaling,
+    /// Merkmalsformel (`feature_formula.rs`), beim Laden aus den ONNX-Metadaten
+    /// gelesen (`mosaic.feature_formula`). Fehlt die Kennung: Formel 1 (Bestand);
+    /// unbekannter Wert: Ladefehler. `features::features_for_net` reicht sie an den
+    /// Direktpfad; sie haengt am Netz, nicht an der Inferenzart (tract, ORT, nativ).
+    feature_formula: crate::feature_formula::FeatureFormula,
     /// Dateipfad, unter dem dieses Netz geladen wurde (Weg B, `net_ort.rs`
     /// braucht ihn, um AUSSERHALB von tract eine eigene ORT-CUDA-Session auf
     /// derselben `.onnx`-Datei aufzubauen -- tract selbst haelt den Pfad
@@ -430,6 +435,11 @@ impl Net {
         self.input_scaling
     }
 
+    /// Merkmalsformel dieses Netzes (siehe Feld `feature_formula`).
+    pub fn feature_formula(&self) -> crate::feature_formula::FeatureFormula {
+        self.feature_formula
+    }
+
     /// Dateipfad, unter dem dieses Netz geladen wurde (siehe `onnx_path`-
     /// Feld-Doku). `pub(crate)` -- nur `net_ort.rs` braucht das ausserhalb
     /// dieser Datei, kein Grund, es weiter als das nach aussen zu tragen.
@@ -507,6 +517,8 @@ impl Net {
         // `model_for_path` reicht die Metadaten nicht weiter). Unbekannter Wert
         // oder doppelter Schluessel: Ladefehler, nie stiller Bestand.
         let input_scaling = crate::input_rescale::read_onnx_input_scaling(path).map_err(TractError::msg)?;
+        // Merkmalsformel (`feature_formula.rs`): gleiche Stelle, gleiche Regel.
+        let feature_formula = crate::feature_formula::read_onnx_feature_formula(path).map_err(TractError::msg)?;
         let model = layout
             .apply_input_facts(base.clone(), 1)?
             .into_optimized()?
@@ -548,6 +560,7 @@ impl Net {
             core,
             policy_width,
             input_scaling,
+            feature_formula,
             onnx_path: path.to_string(),
             native,
             stats: Default::default(),

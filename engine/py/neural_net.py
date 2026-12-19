@@ -36,6 +36,7 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
                                     MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
 # Schritt B des Netz-Tilings (par.4i-h-8): Reihen-Info auf dem Zell-Token, Baustein ohne neural_net-Import.
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
+from feature_formula import check_python_twin_allowed, formula_kwargs  # Formel 2 (par.4i-h-11)
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
 from reach_target import (REACH_K1_MIN_ROUND, REACH_BUF_CAP,  # noqa: F401
@@ -180,6 +181,7 @@ def state_to_tensor(data):
     """
     if _FEATURES_FROM_RUST:
         return state_to_tensor_rust(data)
+    check_python_twin_allowed()
     return state_to_tensor_python(data)
 
 
@@ -191,7 +193,7 @@ def state_to_tensor_rust(data):
     Seiten, die Umwandlung f32 -> Python-float -> f32 ist verlustfrei.
     """
     import mosaic_rust
-    _v = mosaic_rust.state_features_from_json(json.dumps(data))
+    _v = mosaic_rust.state_features_from_json(json.dumps(data), **formula_kwargs())  # Formel 2: formula=2, sonst unveraendert
     # E4-Arm: bei INPUT_SIZE 936 (MOSAIC_SUPPLY_DEMAND_FEATURES=1) die 48 Werte des
     # Angebots-Bedarfs-Blocks anhaengen -- derselbe Export, den der Zwilling ruft,
     # und bitgleich zu dem, was die Suche fuer ein 936er-Modell anhaengt
@@ -234,7 +236,7 @@ def state_to_planes_rust(data):
     seit Task #11 Phase 2 fuer den Vergleich gegen Python benutzt.
     """
     import mosaic_rust
-    flat, shape = mosaic_rust.state_planes_from_json(json.dumps(data))
+    flat, shape = mosaic_rust.state_planes_from_json(json.dumps(data), **formula_kwargs())
     return torch.tensor(flat, dtype=torch.float32).reshape(*shape)
 
 
@@ -948,6 +950,7 @@ def state_to_planes(data) -> torch.Tensor:
     Gegenstueck zu `state_to_tensor`."""
     if _FEATURES_FROM_RUST:
         return state_to_planes_rust(data)
+    check_python_twin_allowed()
     return state_to_planes_python(data)
 
 

@@ -699,6 +699,9 @@ def per_file_cache_key(basename: str, *, file_size: int, value_target_variant: s
     # den Monolithen (`feedback_feature_knob_belongs_in_both_cache_keys`).
     material += "|featfmt_" + str(FEATURE_FORMULA_VERSION)
     material += "|featsrc_rust" if _features_from_rust_key() else "|featsrc_record"
+    # Formel 2 (par.4i-h-11): Zusatz nur unter Formel 2, unter Formel 1 bleibt der Schluessel byte-gleich.
+    from feature_formula import formula_cache_suffix
+    material += formula_cache_suffix()
     # E2-Arm: Zusatzfeld `final_margin` im Block (`_final_margin_key`). Nur
     # ANGEHAENGT, wenn gesetzt -- der Hash jedes vorhandenen Blocks bleibt.
     if _final_margin_key():

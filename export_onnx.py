@@ -40,6 +40,7 @@ from neural_net import (Mosaic2DNet, encoder_from_state_dict,  # noqa: E402
                         input_rescale_from_checkpoint, INPUT_RESCALE_META_KEY, INPUT_RESCALE_V1,
                         policy_width_from_state, value_head_param_kwargs_from_state)
 from entity_row_info import ROW_INFO_META_KEY, ROW_INFO_META_VALUE  # noqa: E402
+import feature_formula as ff  # noqa: E402  (Formel 2, par.4i-h-11)
 from tiling_module import split_combined_state  # noqa: E402
 from config import INPUT_SIZE, NUM_ACTIONS, MODELS_DIR  # noqa: E402
 
@@ -152,6 +153,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
             _round_block_forms().apply_round_block_form_from_state(model, state)
         except ValueError as e:
             raise PartialLoadError(f"Export {version}: {e}") from e
+        ff.apply_marker_from_state(model, state)  # Marker-Puffer, sonst meldet load_state_checked einen unerwarteten Schluessel
         load_state_checked(model, state, allow_partial_load, f"{version} (entity)")
         model.eval()
         version = _apply_margin_moments(model, version, margin_moments)
@@ -173,6 +175,7 @@ def _export_2d(version: str, ckpt: dict, opset: int, allow_partial_load: bool = 
                         conv_layers=max(conv_layers, 1), **checkpoint_model_kwargs(state),
                         **value_head_param_kwargs_from_state(state))
     # Code-Review #18: siehe load_state_checked -- Abbruch statt stillem Zufallskopf.
+    ff.apply_marker_from_state(model, state)
     load_state_checked(model, state, allow_partial_load, f"{version} (2d)")
     model.eval()
     version = _apply_margin_moments(model, version, margin_moments)
@@ -257,6 +260,24 @@ def write_input_rescale_metadata(onnx_path: Path, model) -> bool:
     entry.value = INPUT_RESCALE_V1
     onnx.save(proto, str(onnx_path))
     print(f"🏷️  metadata_props {INPUT_RESCALE_META_KEY}={INPUT_RESCALE_V1} geschrieben")
+    return True
+
+
+def write_feature_formula_metadata(onnx_path: Path, model) -> bool:
+    """Formel 2 (par.4i-h-11): Eintrag `mosaic.feature_formula` = `2` in `ModelProto.metadata_props`, NUR wenn das
+    Modell den Marker-Puffer traegt (`feature_formula.model_formula`; Lesestelle `engine/src/feature_formula.rs`).
+    Formel 1: NICHTS, Bestands-ONNX bleiben byte-gleich. Gibt zurueck, ob geschrieben wurde."""
+    if ff.model_formula(model) != 2:
+        return False
+    import onnx
+    proto = onnx.load(str(onnx_path))
+    if any(p.key == ff.META_KEY for p in proto.metadata_props):
+        raise PartialLoadError(f"{onnx_path.name}: {ff.META_KEY} steht schon im Export")
+    entry = proto.metadata_props.add()
+    entry.key = ff.META_KEY
+    entry.value = ff.META_VALUE
+    onnx.save(proto, str(onnx_path))
+    print(f"🏷️  metadata_props {ff.META_KEY}={ff.META_VALUE} geschrieben")
     return True
 
 
@@ -358,6 +379,7 @@ def _export_2d_graph(version, model, planes_channels, conv_channels, conv_layers
         dynamo=False,
     )
     write_input_rescale_metadata(out, model)
+    write_feature_formula_metadata(out, model)
     write_entity_row_info_metadata(out, model)
     write_round_block_param_metadata(out, model)
     write_value_head_param_metadata(out, model)

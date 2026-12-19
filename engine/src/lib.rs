@@ -25,6 +25,7 @@ pub mod entity_row_info;
 pub mod envelope;
 pub mod execution;
 pub mod factory;
+pub mod feature_formula;
 pub mod features;
 pub mod game;
 /// hv3-Bewertung: das hv2-Rezept auf dem heutigen Motor (Port aus dem mit
@@ -2529,12 +2530,17 @@ fn ownership_ek_plate_points_json(state_json: String, ownership: Vec<f64>) -> Py
 ///
 /// Liefert `INPUT_SIZE` Werte. Kein Zustandsaufbau, keine Determinisierung --
 /// der JSON-Pfad liest das Dict direkt.
+///
+/// `formula` (Default 1 = Bestand, bitgleich): 2 waehlt die Merkmalsformel 2
+/// (`feature_formula.rs`); jeder andere Wert ist ein Fehler.
 #[pyfunction]
-fn state_features_from_json(state_json: String) -> PyResult<Vec<f32>> {
+#[pyo3(signature = (state_json, formula=1))]
+fn state_features_from_json(state_json: String, formula: i64) -> PyResult<Vec<f32>> {
     use pyo3::exceptions::PyValueError;
+    let formula = crate::feature_formula::FeatureFormula::from_number(formula).map_err(PyValueError::new_err)?;
     let parsed: serde_json::Value = serde_json::from_str(&state_json)
         .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let f = crate::features::state_to_features(&parsed);
+    let f = crate::features::state_to_features_with_formula(&parsed, formula);
     if f.len() != crate::features::INPUT_SIZE {
         return Err(PyValueError::new_err(format!(
             "state_to_features lieferte {} Werte, INPUT_SIZE ist {}",
@@ -2822,16 +2828,21 @@ fn pending_settlement_deductions_from_json(state_json: String) -> PyResult<Vec<i
 /// Python benutzt; der feste Seed 0 ist dort begruendet -- die RNG treibt in
 /// `json_to_state` nur das Neumischen verdeckter Bestaende, und die Planes
 /// lesen davon nichts (nur `dome_grid` und `scoring_tile_ids`).
+///
+/// `formula` (Default 1 = Bestand, bitgleich): 2 waehlt die Merkmalsformel 2
+/// (`feature_formula.rs`, Kanal 76 mit `still_reachable_colors`).
 #[pyfunction]
-fn state_planes_from_json(state_json: String) -> PyResult<(Vec<f32>, (usize, usize, usize))> {
+#[pyo3(signature = (state_json, formula=1))]
+fn state_planes_from_json(state_json: String, formula: i64) -> PyResult<(Vec<f32>, (usize, usize, usize))> {
     use pyo3::exceptions::PyValueError;
+    let formula = crate::feature_formula::FeatureFormula::from_number(formula).map_err(PyValueError::new_err)?;
     use rand::rngs::StdRng;
     use rand::SeedableRng;
     let parsed: serde_json::Value = serde_json::from_str(&state_json)
         .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
     let mut rng = StdRng::seed_from_u64(0);
     let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    let planes = crate::features::state_to_planes_direct(&state);
+    let planes = crate::features::state_to_planes_direct_with_formula(&state, formula);
     let shape = (crate::features::NUM_PLANES_CHANNELS, 6usize, 6usize);
     if planes.len() != shape.0 * shape.1 * shape.2 {
         return Err(PyValueError::new_err(format!(

@@ -192,6 +192,7 @@ from loss_weighting import LOSS_WEIGHTING_MODES, UncertaintyLossWeights
 from policy_certainty import CERTAINTY_MEASURES, certainty_config_error, certainty_weight_factor
 from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error  # D3 (par.4i-h-5)
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
+import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
     LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
     plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
@@ -1297,6 +1298,9 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                                            entity_architecture == ENTITY_ARCHITECTURE_TOWERS, tiling_module_stage)
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
+    _ff_err = ff.feature_formula_config_error(towers=entity_architecture == ENTITY_ARCHITECTURE_TOWERS)
+    if _ff_err is not None:
+        sys.exit(f"❌ {_ff_err}")
     if towers_value_head_param is not None and value_head != "margin":
         sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
     # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Hauptkopf am GEMEINSAMEN Netz.
@@ -1350,6 +1354,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["weight_decay"] = float(weight_decay)
     if entity_row_info:  # Schritt B (par.4i-h-8): Reihen-Info auf dem Zell-Token, nur gesetzt im Manifest
         _followup_knobs["entity_row_info"] = True
+    if ff.feature_formula() == 2:  # Formel 2 (par.4i-h-11): nur gesetzt im Manifest, Bestandslaeufe bitgleich
+        _followup_knobs["feature_formula"] = 2
     towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
     # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
     from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
@@ -2126,6 +2132,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                             moon_head=moon_head,
                             value_head_variant=value_head, input_rescale_v1=input_rescale_v1,
                             **_margin_kwargs)
+    if ff.feature_formula() == 2:
+        ff.mark_model(model)  # Marker-Puffer im state_dict; der Export schreibt daraus mosaic.feature_formula
     # g2-b13: Feldwert fuer jeden Checkpoint dieses Laufs (Epochen-, Zwischen-, End-, Best-Stand).
     _input_rescale_field = INPUT_RESCALE_V1 if input_rescale_v1 else INPUT_RESCALE_NONE
     if input_rescale_v1:
@@ -2202,6 +2210,12 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             sys.exit(f"❌ --load '{load_version}': {_e}")
         if _ri_msg:
             print(_ri_msg)
+        try:  # Formel 2: Formel-1-Training von einem Formel-2-Checkpoint ist ein Fehler
+            _ff_msg = ff.formula_warmstart(old_state, ff.feature_formula())
+        except ValueError as _e:
+            sys.exit(f"❌ --load '{load_version}': {_e}")
+        if _ff_msg:
+            print(_ff_msg)
         # Additive Eingabe-Erweiterung (PREREG_stack_top_feature.md par.7, v24-b04,
         # 2026-09-05): ist die erste Linear-Schicht des Flach-Zweigs im
         # Checkpoint SCHMALER als im neuen Modell, werden die fehlenden

@@ -870,6 +870,9 @@ def window_cache_key(data_dir="data", files=None, *, value_target_variant="defau
     cache_key_material += "+featfmt_" + str(FEATURE_FORMULA_VERSION)
     cache_key_material += ("+featsrc_rust" if _features_from_rust_key()
                            else "+featsrc_record")
+    # Formel 2 (par.4i-h-11): Zusatz nur unter Formel 2, unter Formel 1 bleibt der Schluessel byte-gleich.
+    from feature_formula import formula_cache_suffix
+    cache_key_material += formula_cache_suffix()
     # E2-Arm (PREREG_evaluator_pretests.md par.4, PREREG_v34_window.md par.3):
     # Zusatzfeld `final_margin` (rohe Endmarge aus Sicht des Ziehers). Steht
     # auch im BLOCK-Schluessel (`file_cache_key._final_margin_key`), denn der
