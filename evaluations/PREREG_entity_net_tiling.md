@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Bruecke ausgewertet, Nutzer-Entscheid Eintrag ins Elo-Register (par.4i-h-11); t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Bruecke ausgewertet, Nutzer-Entscheid Eintrag ins Elo-Register (par.4i-h-11); t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2877,7 +2877,7 @@ Alternative hier.
   `chippable_rows` selbst, und damit `chip_policy.rs` und `tiling_enumeration.rs`, ist unveraendert. Die
   `best_first_step*`-Einstiege (echter Tiling-Zug, Phase Tiling) sind nicht beruehrt. Zustand, Record-Feld und P.14
   bleiben, wie sie sind.
-- **NICHT korrigiert (gehoert nicht zu Weg A, Befund beim Bau):** das Flachmerkmal "Chip-Abschliessbarkeit pro
+- **FEHLBEFUND (registriert 2026-12-19, Nutzer: *"Ja als fehlbefund eintragen"*; siehe Ende par.4i-h-11):** ~~NICHT korrigiert (gehoert nicht zu Weg A, Befund beim Bau):~~ das Flachmerkmal "Chip-Abschliessbarkeit pro
   Musterreihe" (`chippable_tiling_rows`, `serialize.rs`/`self_play.rs`, Filter `ri >= tiled_max_row`, Kommentar
   `round_end.rs:484`) liest die Sperre im Drafting ebenso veraltet. Es ist eine LOESERFREIE Netz-Eingabe; eine Korrektur
   verschiebt die Eingaben aller Netze. Nutzer-Entscheid offen.
@@ -3030,3 +3030,14 @@ entschied der Referee Tiling und Startsetzung der Seite B noch selbst auf dem LI
 Drafting-Suche mit gegen ohne Weg A (Tiling beidseits auf dem Weg-A-Wheel), nicht Tessa-vor gegen Tessa-nach im Ganzen.
 Herleitung, ungeprueft gegen das Register: 61 % Siege entsprechen grob +78 Elo. Ob und wie die Kante ins Register
 geht (eigener Knoten `v35-b16_wega`), entscheidet der Nutzer.
+
+**Fehlbefund Chip-Abschliessbarkeit (2026-12-19, Nutzer: *"Ja als fehlbefund eintragen"*):** der Befund aus
+par.4i-h-10 Punkt 7 ("liest die Sperre im Drafting ebenso veraltet") ist falsch. Beide Wege des Merkmals liefern
+ausserhalb der Tiling-Phase eine leere Liste (`chippable_pairs_direct` features.rs:1350, `serialize_chippable_tiling_rows`
+serialize.rs:1034, je `if state.phase != Phase::Tiling`); in der Tiling-Phase ist die Sperre die der laufenden Phase
+(Ruecksetzen game.rs:1421, Hochsetzen round_end.rs:248-249), der Filter `ri < tiled_max_row` ist dort die Regel. Der
+Befund sah den Filter, nicht die Phasenpruefung davor. Kein Nutzer-Entscheid mehr offen. Im Drafting traegt das Merkmal
+damit keine Information (immer leer): Bauentscheidung, kein Fehler. Der echte veraltete Lesepunkt bleibt Befund 2
+(`tiled_max_row` als Sichtmerkmal, features.rs:402), beschlossen fuer die versionierte Formel. Nebenfund ausserhalb der
+Netze: die Heuristik hv3 prueft im Drafting die Sperre ohne Phasenpruefung (`plate_builder_v3.rs:526` ueber
+`drafting_preference`); Wirkung nicht gemessen, Anker (hv1) nicht betroffen.
