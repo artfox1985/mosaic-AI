@@ -216,24 +216,11 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         // nur das Zaehlerfeld kommt dazu.
                         // par.5d: Runde des Record-Zustands (vor dem Schritt).
                         let record_round = game.state.round_number;
-                        // DAgger: Startsetzungs-Suche des Lehrers mit eigenem
-                        // Strom (Partie-Seed ^ Lehrer-Distinguisher), nur wenn
-                        // seine Spec ebenfalls per Suche setzt.
-                        let teacher_start = cfg.teacher.and_then(|t| {
-                            StartSearchParams::for_net(
-                                Some(t.net),
-                                t.sims,
-                                &t.search_config,
-                                t.add_root_noise,
-                                cfg.game_seed ^ TEACHER_SEED_DISTINGUISHER,
-                            )
-                        });
-                        match start_placement_step_with_teacher(
+                        match start_placement_step_with_random_p(
                             &mut game,
                             rng,
                             start_slot_random_p(),
                             start_search,
-                            teacher_start,
                         ) {
                             Some(mut rec) => {
                                 if let Some(dd) = &cfg.dome_dice {
@@ -574,31 +561,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             }
                         }
                     }
-                    // DAgger (PREREG_entity_search_generations.md par.6): Lehrer-
-                    // Suche auf dem exakten Vor-Zustand, eigener Strom, kein Zug.
-                    // Greift der Bauer-Vorzug, ist das Ziel eine Demonstration
-                    // (kein Suchziel) und bleibt das des Schuelers.
-                    // `MOSAIC_LABEL_DEFERRED=1` (par.10.15): nur vormerken,
-                    // das Ziel setzt `apply_teacher_resolution` nach den Partien.
-                    let teacher_label: Option<Result<TeacherLabel, usize>> = match &cfg.teacher {
-                        Some(t) if recording && d.preference.is_none() => Some(
-                            match defer_teacher_job(|| TeacherJob::Drafting {
-                                state: game.state.clone(),
-                                actions: actions.to_vec(),
-                                move_number,
-                            }) {
-                                Some(j) => Err(j),
-                                None => Ok(teacher_drafting_label(
-                                    t,
-                                    &game.state,
-                                    &actions,
-                                    cfg.game_seed,
-                                    move_number,
-                                )),
-                            },
-                        ),
-                        _ => None,
-                    };
                     // Record-Vorbereitung VOR dem Apply (moon_order_target
                     // zieht aus dem Such-RNG, `state_to_json` liest den
                     // Vor-Zustand) -- exakt die Bestandsreihenfolge.
@@ -845,14 +807,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             if dice_outcome.is_some() {
                                 m.insert("dice_trigger".into(), json!(true));
                             }
-                        }
-                        // DAgger: Ziel des Lehrers ersetzt das des Schuelers.
-                        match teacher_label {
-                            Some(Ok(label)) => apply_teacher_label(&mut m, label),
-                            Some(Err(j)) => {
-                                m.insert(TEACHER_JOB_KEY.into(), json!(j));
-                            }
-                            None => {}
                         }
                         records.push(m);
                         // par.3c: der Platzwahl-Record gehoert zu DIESEM Halbzug
@@ -1207,9 +1161,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
             let dice_side: Option<usize> = cfg.dome_dice.as_ref().map(|dd| dd.side);
             // par.5e1 Frage 3: `tiebreak_side` ebenso auf JEDEM Record.
             let tiebreak_side: Option<usize> = cfg.tiebreak_side;
-            // DAgger: jeder Record ohne Lehrer-Ziel (Tiling, Handregel- oder
-            // gestreute Startsetzung, Vorzugs-Demonstration) traegt "student".
-            let teacher_on = cfg.teacher.is_some();
             // K3 (par.9): Abzweigstelle eines Ausflugs-Kandidaten. Die Zelle
             // wird nur gelesen (take/set), `run_net_self_play` nimmt sie danach.
             // Nur in der HAUPTPARTIE: die Ausflugs-Schleife zieht bei aktivem
@@ -1231,9 +1182,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         }
                         if branch_record_index == Some(i) {
                             m.insert("excursion_branch_site".into(), json!(true));
-                        }
-                        if teacher_on && !m.contains_key("label_source") {
-                            m.insert("label_source".into(), json!("student"));
                         }
                         if let Some(side) = dice_side {
                             m.insert("dome_dice_side".into(), json!(side));

@@ -7,7 +7,7 @@
 // Knoepfen vom 2026-09-12 (round_estimate, Rueckgabe-Reihenfolge) reisst es das Default-
 // Rekursionslimit (128) der Makro-Expansion. Das Attribut ist die vom Compiler empfohlene
 // Loesung und aendert nichts am erzeugten Code. 512 seit den DAgger-Knoepfen
-// (label_model/label_spec/label_sims, 2026-11-30).
+// (2026-11-30); der Wert bleibt nach deren Rueckbau (2026-12-19) unveraendert, nicht neu gemessen.
 #![recursion_limit = "512"]
 
 use pyo3::prelude::*;
@@ -1145,15 +1145,8 @@ fn engine_config_json() -> String {
         // par.5e1 Frage 3: Seitenknopf (eine Seite je Partie mit dem Modus darueber,
         // Record-Feld `tiebreak_side`). Als Zahl wie `excursion_kl_weight`.
         "tau_tiebreak_side": u8::from(crate::self_play::tau_tiebreak_side_enabled()),
-        // DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell, Spec und
-        // Sims des Lehrers, wie gesetzt (null = aus bzw. Default).
-        "label_model": crate::self_play::teacher_model_path(),
-        "label_spec": crate::self_play::teacher_spec_path(),
-        "label_sims": crate::self_play::teacher_sims().ok().flatten(),
-        // par.10.15: Lehrer-Labels gesammelt nach den Partien (Records bytegleich).
-        "label_deferred": crate::self_play::teacher_deferred_enabled(),
-        // PREREG_entity_g2_generation_sims.md par.4c: Record-Felder `played_action` und
-        // `teacher_action` (MOSAIC_RECORD_PLAYED_ACTION=1). Der Rezept-Waechter
+        // PREREG_entity_g2_generation_sims.md par.4c: Record-Feld `played_action`
+        // (MOSAIC_RECORD_PLAYED_ACTION=1). Der Rezept-Waechter
         // des Zugvergleichs verlangt `true`; ein Wheel ohne den Schluessel
         // bricht dort vor dem ersten Spiel ab.
         "record_played_action": crate::self_play::record_played_action_enabled(),

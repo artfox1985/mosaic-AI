@@ -503,7 +503,6 @@ fn unified_loop_starts_from_seeded_state_and_terminates() {
             excursion_deviated: None,
             dome_dice: None,
             tiebreak_side: None,
-            teacher: None,
         };
         match unified_game_loop(vec![], ["A".into(), "B".into()], 0, &mut r, cfg) {
             LoopOutput::Records(out) => serde_json::to_string(&out).unwrap(),
@@ -565,7 +564,6 @@ fn heuristic_summary_game(seed: u64, max_steps: u32, hang_alarm_secs: u64) -> Va
         excursion_deviated: None,
         dome_dice: None,
         tiebreak_side: None,
-        teacher: None,
     };
     let mut rng = StdRng::seed_from_u64(seed);
     let ids = sample_valid_scoring_ids(3, &mut rng);
@@ -680,7 +678,6 @@ fn selfplay_records_carry_abort_reason_only_when_aborted() {
             excursion_deviated: None,
             dome_dice: None,
             tiebreak_side: None,
-            teacher: None,
         };
         let ids = sample_valid_scoring_ids(3, &mut r);
         match unified_game_loop(ids, ["A".into(), "B".into()], 0, &mut r, cfg) {

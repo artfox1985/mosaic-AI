@@ -96,12 +96,180 @@ pub(super) fn start_placement_step_with_random_p<R: Rng + ?Sized>(
     random_p: f64,
     start_search: Option<StartSearchParams<'_>>,
 ) -> Option<Map<String, Value>> {
-    start_placement_step_with_teacher(game, rng, random_p, start_search, None)
+    let first = game.state.current_player;
+    let non_starter = 1 - first;
+    let pi = if game.state.players[non_starter].start_tile_pending {
+        non_starter
+    } else if game.state.players[first].start_tile_pending {
+        first
+    } else {
+        return None;
+    };
+    // K1 (`PREREG_entity_search_generations.md` par.3): der Record gehoert dem
+    // SETZENDEN Spieler. Bis zum 2026-11-30 stand hier `current_player`
+    // (= Startspieler), auch wenn der Nicht-Starter legte.
+    let recorded_player = pi;
+
+    if game.state.dome_display.is_empty() {
+        return None;
+    }
+    let empties = game.state.players[pi].dome_grid.empty_slots();
+    if empties.is_empty() {
+        return None;
+    }
+
+    // Vollständige Aktionsmenge (agent_env: alle Display × Slots × 4 Rotationen).
+    let mut valid_actions = Vec::new();
+    for (d_idx, _tile) in game.state.dome_display.iter().enumerate() {
+        for &(r, c) in &empties {
+            for &rot in &[0u32, 90, 180, 270] {
+                valid_actions.push(json!({
+                    "type": "dome",
+                    "display_index": d_idx,
+                    "slot_row": r,
+                    "slot_col": c,
+                    "rotation": rot,
+                    "is_start": true,
+                }));
+            }
+        }
+    }
+
+    // Slotwahl (par.9b): der Diagnoseknopf MOSAIC_START_SLOT_P0/P1 hat
+    // VORRANG -- ist er gesetzt, faellt keine Muenze und es wird keine
+    // Zufallszahl gezogen (die Stufe-0-Sonde bleibt exakt reproduzierbar).
+    // Sonst entscheidet die Streuung; bei p = 0 steigt sie VOR dem ersten
+    // rng-Griff aus, der Zufallsstrom der Partie ist dann Zug fuer Zug der
+    // alte (Bitidentitaet des Bestands).
+    let forced_slot = forced_start_slot(pi);
+    let randomized_slot = match forced_slot {
+        Some(_) => None,
+        None => sample_random_start_slot(random_p, &empties, rng),
+    };
+    // par.9c: die SUCHE entscheidet nur, wenn weder der Diagnoseknopf noch
+    // die Streuung schon einen Slot festgelegt haben -- beide sind
+    // Erzeugungs-/Messvorgaben und haben Vorrang (Auftrag 2026-09-12).
+    // `search` ist `None` bei Knopf 0 UND auf jeder Heuristik-Seite: dann
+    // laeuft der Block unten byte-gleich zum Bestand.
+    //
+    // Die Suche zieht aus ihrem EIGENEN Strom
+    // (`search_start_placement_isolated`), nicht aus `rng`: der Partie-RNG
+    // traegt nur Spielzustands-Ereignisse (PREREG_search_rng_split.md). Bei
+    // Knopf 0 wird gar kein Strom erzeugt -- `rng` steht danach exakt dort,
+    // wo er ohne die Suche stuende.
+    let search = match (forced_slot, randomized_slot, start_search) {
+        (None, None, Some(p)) => search_start_placement_isolated(&p, &game.state, pi),
+        _ => None,
+    };
+
+    // Heuristik-Wahl (Farb-Häufigkeit + Eckbonus) – gemeinsamer Helfer.
+    // Platte und Rotation kommen weiter aus der Handregel, nur eingeschraenkt
+    // auf den gezogenen Slot; belegter Slot faellt dort auf den Bestand
+    // zurueck (`choose_start_placement_with_slot`). Mit
+    // `forced_slot.or(randomized_slot) == forced_start_slot(pi)` ist der
+    // Aufruf byte-gleich zum frueheren `choose_start_placement`.
+    let base = match &search {
+        Some(s) => s.chosen_placement(),
+        None => choose_start_placement_with_slot(&game.state, pi, forced_slot.or(randomized_slot))?,
+    };
+    // par.9a Punkt 1: der Diagnoseknopf MOSAIC_START_TILE_RANDOM_P0/P1 streut
+    // PLATTE und ROTATION innerhalb des Slots, den die Handregel (bzw. der
+    // Slotknopf oder die Streuung) festgelegt hat. In eine GESUCHTE Setzung
+    // greift er nicht -- dort gibt es keine Handregel, deren Wert zu messen
+    // waere. Ungesetzt wird der Zweig nicht betreten: kein Zug aus `rng`,
+    // `base` bleibt Ausdruck fuer Ausdruck der Bestand.
+    let randomized_tile = match &search {
+        None if random_start_tile_enabled(pi) => sample_random_start_tile(
+            &start_placement_kandidaten(&game.state, pi),
+            (base.1, base.2),
+            rng,
+        ),
+        _ => None,
+    };
+    let (tile_id, r, c, rot) = randomized_tile.unwrap_or(base);
+    let d_idx = game
+        .state
+        .dome_display
+        .iter()
+        .position(|t| t.tile_id == tile_id)
+        .unwrap_or(0);
+
+    let state_json = start_record_state_json(&game.state, pi);
+    // Die Ego-Sicht aendert nur `current_player`, und das steht in `state`,
+    // nicht in den exakten Zusatzfeldern: sie kommen darum vom echten Zustand.
+    let exact_fields = state_exact_fields_json(&game.state);
+    let chosen_env = json!({
+        "type": "dome",
+        "display_index": d_idx,
+        "slot_row": r,
+        "slot_col": c,
+        "rotation": rot,
+        "is_start": true,
+    });
+    // par.9c: bei gesuchter Setzung ERSETZEN Besuchsverteilung und
+    // Kandidatenmenge das One-Hot bzw. die `"type":"dome"`-Maske.
+    //
+    // WARUM eine ANDERE Aktionsform (`choose_dome_slot` statt `dome`), obwohl
+    // der Record sonst gleich bleibt: `features.rs::action_to_id` (und der
+    // Python-Spiegel `neural_net.py::action_to_id`) kennt `"dome"` NICHT und
+    // faellt auf `405` -- alle bis zu 108 Startaktionen landeten auf EINER ID,
+    // und zwar ausgerechnet auf der von `dome_stack_peek`. Als Policy-ZIEL mit
+    // Gewicht 1 (siehe corpus_dataset.py) waere das aktiv schaedlich. Mit der
+    // zweistufigen Kuppel-Kodierung, die der Kopf fuer Kuppelzuege im Drafting
+    // ohnehin lernt, trennen die Slots (328..354); die vier Rotationen
+    // derselben (Platte, Slot) fallen zusammen und ihre Besuchsmasse addiert
+    // sich (`t_policy[id] += prob`) -- gewollt, das ist genau die Aufteilung
+    // des Aktionsraums. Der Bestandspfad (Handregel/Streuung) behaelt
+    // `"type":"dome"` unveraendert.
+    let (policy_json, valid_json) = match search.as_ref() {
+        None => (json!([{ "action": chosen_env, "prob": 1.0 }]), Value::Array(valid_actions)),
+        Some(s) => start_search_label_json(s),
+    };
+
+    apply_start_placement(&mut game.state, pi, tile_id, r, c, rot).ok()?;
+
+    let mut m = Map::new();
+    m.insert("state".into(), state_json);
+    m.insert(STATE_EXACT_FIELDS_KEY.into(), exact_fields);
+    m.insert("policy".into(), policy_json);
+    m.insert("valid_actions".into(), valid_json);
+    m.insert("moon_order_target".into(), Value::Null);
+    m.insert("player".into(), json!(recorded_player));
+    // par.9b: eine GESTREUTE Setzung ist kein Policy-Ziel -- sonst lernt der
+    // Kopf, die Zufallswahl zu imitieren. Die Value-Labels bleiben gueltig,
+    // genau sie sind der Zweck der Streuung. Beide Felder sind ADDITIV: bei
+    // p = 0 wird keines geschrieben, der Record ist byte-gleich zum Bestand.
+    // `start_slot_randomized` steht zusaetzlich zum bereits von den
+    // Drafting-Records bekannten `policy_target_valid`, damit eine Sonde die
+    // gestreuten Setzungen zaehlen kann, ohne sie mit den anderen Quellen von
+    // `policy_target_valid = false` (PCR, v2-Vorzug) zu verwechseln.
+    if randomized_slot.is_some() {
+        m.insert("policy_target_valid".into(), json!(false));
+        m.insert("start_slot_randomized".into(), json!(true));
+    }
+    // Dieselbe Begruendung fuer die gestreute PLATTE/ROTATION (par.9a Punkt 1):
+    // ein Policy-Ziel auf einer Zufallswahl ist schlechter als der heutige
+    // Handregel-Klon. Eigener Schluessel neben `start_slot_randomized`, damit
+    // eine Sonde die beiden Streuquellen nicht verwechselt. Bei ungesetztem
+    // Knopf wird kein Feld geschrieben -- der Record bleibt byte-gleich.
+    if randomized_tile.is_some() {
+        m.insert("policy_target_valid".into(), json!(false));
+        m.insert("start_tile_randomized".into(), json!(true));
+    }
+    // par.9c: der Record-Vertrag der GESUCHTEN Setzung. Beide Felder stehen
+    // NUR bei Knopf 1 und gesuchter Setzung -- bei Knopf 0 ist der Record
+    // byte-gleich zum Bestand. `start_by_search` ist der Schluessel, an dem
+    // `corpus_dataset.py` das Policy-Gewicht 1 vergibt (alle uebrigen
+    // Start-Records behalten Gewicht 0).
+    if search.is_some() {
+        m.insert("start_by_search".into(), json!(true));
+        m.insert("policy_target_valid".into(), json!(true));
+    }
+    Some(m)
 }
 
 /// Policy-Ziel und Kandidatenmaske einer gesuchten Startsetzung (aus
-/// `start_placement_step_with_teacher` herausgezogen, 2026-12-01, damit die
-/// nachgelagerten Lehrer-Labels denselben Bau benutzen; unveraendert).
+/// `start_placement_step_with_random_p` herausgezogen, 2026-12-01; unveraendert).
 pub(super) fn start_search_label_json(s: &crate::net_mcts::StartPlacementSearch) -> (Value, Value) {
     let start_action = |k: &crate::net_mcts::StartPlacementCandidate| -> Value {
         json!({

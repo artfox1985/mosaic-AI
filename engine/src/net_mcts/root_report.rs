@@ -498,7 +498,7 @@ thread_local! {
     /// (`PREREG_entity_g2_window.md` par.7). Thread-lokal statt als weiteres
     /// Tupel-Element, weil der Wert sonst durch vier Rueckgabe-Tupel der
     /// Self-Play-Schicht gereicht werden muesste; die Leser
-    /// (`self_play::NetSelfPlayAgent::decide`, `self_play::teacher_drafting_label`)
+    /// (`self_play::NetSelfPlayAgent::decide`)
     /// nehmen ihn mit [`take_last_root_win_p`] DIREKT nach ihrer Suche ab und
     /// setzen ihn vorher zurueck. Gesetzt am ENDE der Funktion, also nach jeder
     /// darin geschachtelten Suche.

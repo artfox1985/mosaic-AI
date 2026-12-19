@@ -216,11 +216,6 @@ pub(super) struct GameLoopConfig<'a> {
     /// daraus `tiebreak_side` auf JEDEN Record der Partie; der Modus selbst sitzt
     /// in der `SearchConfig` des Agenten. `None` = Bestand, kein Feld.
     pub(super) tiebreak_side: Option<usize>,
-    /// DAgger-Lehrer (PREREG_entity_search_generations.md par.6): `Some` NUR im
-    /// Netz-Self-Play bei gesetztem `MOSAIC_LABEL_MODEL`. Dann bekommt jeder
-    /// Drafting-Record (und der gesuchte Start-Record) das Ziel des Lehrers und
-    /// jeder Record `label_source`. `None` = Bestand, keine Suche, kein Feld.
-    pub(super) teacher: Option<TeacherConfig<'a>>,
 }
 
 /// Ausgabe der vereinheitlichten Schleife (je [`LoopMode`]-Variante).

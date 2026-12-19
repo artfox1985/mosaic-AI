@@ -125,28 +125,3 @@ pub(crate) fn tiebreak_side_conflict(
     }
     None
 }
-
-// ── DAgger-Lehrer: Policy-Ziele eines zweiten Netzes (PREREG_entity_search_generations.md par.6) ──
-//
-// Bei gesetztem `MOSAIC_LABEL_MODEL` spielt der Schueler (`--model`, `--spec`,
-// `--sims`) jede Partie unveraendert. An jeder Drafting-Entscheidung, fuer die
-// das Self-Play einen Policy-Record schreibt (inkl. Stapelzug-Teilschritte,
-// Mond- und Rueckgabeknoten), sucht ZUSAETZLICH der Lehrer auf dem exakten
-// Partiezustand, mit seiner eigenen `SearchConfig`, seinen Sims und seinem
-// K2-Tor; der Record traegt dann Lehrer-Policy, Lehrer-`root_q` und
-// Lehrer-`root_child_q` und das Feld `label_source: "teacher"`. Wertziele
-// (Partieausgang, Bootstrap-Label) bleiben die der Schueler-Partie, Tiling
-// bleibt unveraendert (`label_source: "student"`). Die gesuchte Startsetzung
-// (`start_by_search`) bekommt ebenso das Lehrer-Ziel.
-//
-// Die Lehrer-Suche zieht aus einem EIGENEN Strom
-// (`derive_search_seed(game_seed ^ TEACHER_SEED_DISTINGUISHER, move_number)`),
-// der Partie- und der Such-RNG des Schuelers werden nie beruehrt; die
-// thread-lokalen Such-Diagnosezaehler (sie landen im Partie-Log) werden um die
-// Lehrer-Suche herum gesichert und zurueckgesetzt
-// (`net_mcts::with_search_diagnostics_isolated`). Damit ist der Zugverlauf mit
-// Lehrer byte-gleich dem ohne (Test `dagger_teacher_tests`). Die
-// Determinisierung der Lehrer-Suche ist dieselbe wie die jeder Suche: aus der
-// Sicht des Ziehenden (K8), keine eigene Mischstelle.
-//
-// Knopf AUS (Default): kein zweites Netz, kein Feld, keine Suche.

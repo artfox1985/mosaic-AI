@@ -75,10 +75,6 @@ RECIPE_RESERVED_ENV = {
     # Stichentscheid der tau-Zugwahl, Seitenknopf (PREREG_asymmetric_selfplay.md par.5e1).
     "MOSAIC_TAU_TIEBREAK_SIDE": "tau_tiebreak_side",
     "MOSAIC_TAU_TIEBREAK_Q": "tau_tiebreak_q",
-    # DAgger-Lehrer (PREREG_entity_search_generations.md par.6).
-    "MOSAIC_LABEL_MODEL": "label_model",
-    "MOSAIC_LABEL_SPEC": "label_spec",
-    "MOSAIC_LABEL_SIMS": "label_sims",
     # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f).
     "MOSAIC_LEAF_SAMPLE_K": "leaf_sample_k",
 }
@@ -223,9 +219,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   tau_tiebreak_q: int = 0,
                   dome_dice_place_eps: float = 0.0,
                   dome_dice_prior_temp: float = 0.0,
-                  label_model: str | None = None,
-                  label_spec: str | None = None,
-                  label_sims: int | None = None,
                   leaf_sample_k: int = 0,
                   recipe_info: dict | None = None):
     # `recipe_info` (Rezeptdatei, docs/working_rules.md): None ohne Rezept,
@@ -244,7 +237,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         dome_dice_sims=dome_dice_sims, dome_dice_last_round=dome_dice_last_round,
         tau_tiebreak_side=tau_tiebreak_side, tau_tiebreak_q=tau_tiebreak_q,
         dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
-        label_model=label_model, label_spec=label_spec, label_sims=label_sims,
         leaf_sample_k=leaf_sample_k)
     # Alle Vorab-Pruefungen (Reihenfolge und Meldungen unveraendert) und die
     # Aufloesung der Modellpfade: selfplay_knobs.resolve_knobs.
@@ -355,13 +347,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # `dome_dice_prior_temp` und die gueltige `dome_dice_source_rule`.
         "dome_dice_place_eps": knobs.dome_dice_place_eps,
         "dome_dice_prior_temp": knobs.dome_dice_prior_temp,
-        # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Modell (None =
-        # aus), Spec (None = Env-Default) und Sims (None = --sims); Pfad plus sha256
-        # zusaetzlich in `label_model_file`/`label_spec_file`, die engine_config des
-        # Chunk-Prozesses meldet `label_model`, `label_spec`, `label_sims`.
-        "label_model": knobs.label_model,
-        "label_spec": knobs.label_spec,
-        "label_sims": knobs.label_sims,
         # par.7f: Blatt-Stichprobe (0 = aus); engine_config meldet `leaf_sample_k`.
         "leaf_sample_k": knobs.leaf_sample_k,
     }, recipe=_recipe_block, engine_config=_worker_cfg)
@@ -371,9 +356,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # (Priors vom Netz, Blatt immer per exaktem DFS-Solver), Policy-Target =
     # rohe Visit-Verteilung N/ΣN.
     has_model = bool(model)
-    # DAgger: die Lehrer-Suchen laufen in derselben Partie, der Not-Deckel waechst mit.
-    _timeout_sims = simulations + ((knobs.label_sims or simulations) if knobs.label_model else 0)
-    timeout_secs = _chunk_timeout_secs(chunk, threads, _timeout_sims, has_model and mode == "mcts")
+    timeout_secs = _chunk_timeout_secs(chunk, threads, simulations, has_model and mode == "mcts")
     # par.7f: jedes Blatt spielt nach der Hauptpartie im SELBEN Worker-Faden eine
     # weitere (Rest-)Partie; der Not-Deckel (hoechstens MAX_CHUNK_TIMEOUT_SECS)
     # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
@@ -814,21 +797,6 @@ if __name__ == "__main__":
                              "Besuche, Gleichstand erster Eintrag), 1 = Besuche, dann Q, 2 = hoechstes Q "
                              "unter den Halving-Ueberlebenden. Policy-Ziel unberuehrt. Setzt "
                              "MOSAIC_TAU_TIEBREAK_Q (Env-Default eines fehlenden Spec-Felds).")
-    parser.add_argument("--label-model", dest="label_model", type=str, default=None,
-                        help="DAgger-Lehrer (PREREG_entity_search_generations.md par.6): ONNX eines zweiten "
-                             "Netzes. Der Schueler (--model) spielt jeden Zug unveraendert; an jeder "
-                             "Drafting-Entscheidung (und der gesuchten Startsetzung) sucht der Lehrer "
-                             "zusaetzlich auf dem exakten Partiezustand (eigener Zufallsstrom), der Record "
-                             "traegt Lehrer-Policy, -root_q, -root_child_q und label_source. Wertziele und "
-                             "Tiling bleiben die der Schueler-Partie. Nur --mode network; nicht mit "
-                             "--dome-dice, --excursion-prob > 0, "
-                             "--pcr-full-prob. Setzt MOSAIC_LABEL_MODEL (ohne Flag leer = aus).")
-    parser.add_argument("--label-spec", dest="label_spec", type=str, default=None,
-                        help="DAgger-Lehrer: Such-Spec des Lehrers (ohne Flag Env-Default wie --spec ohne "
-                             "Wert). Nur mit --label-model. Setzt MOSAIC_LABEL_SPEC.")
-    parser.add_argument("--label-sims", dest="label_sims", type=int, default=None,
-                        help="DAgger-Lehrer: Sims der Lehrer-Suchen (ohne Flag = --sims). Nur mit "
-                             "--label-model. Setzt MOSAIC_LABEL_SIMS.")
     parser.add_argument("--leaf-sample-k", dest="leaf_sample_k", type=int, default=0,
                         help="PREREG_entity_value_metric_validation.md par.7f: Blatt-Stichprobe der "
                              "Suche. Je Partie k Suchknoten (Reservoir ueber alle Drafting-Suchen), "
@@ -907,9 +875,6 @@ if __name__ == "__main__":
         tau_tiebreak_q=args.tau_tiebreak_q,
         dome_dice_place_eps=args.dome_dice_place_eps,
         dome_dice_prior_temp=args.dome_dice_prior_temp,
-        label_model=args.label_model,
-        label_spec=args.label_spec,
-        label_sims=args.label_sims,
         leaf_sample_k=args.leaf_sample_k,
         recipe_info=(None if _RECIPE_PRE is None else
                      {"recipe": _RECIPE_PRE["recipe"], "class": _RECIPE_PRE["class"],

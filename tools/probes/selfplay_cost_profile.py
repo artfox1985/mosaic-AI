@@ -113,10 +113,6 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20269300)
     ap.add_argument("--native", action="store_true", help="MOSAIC_ENTITY_NATIVE=1")
     ap.add_argument("--out-dir", default="evaluations/artifacts")
-    # DAgger-Lehrer (par.10.15): setzt MOSAIC_LABEL_MODEL/_SPEC/_SIMS im Prozess.
-    ap.add_argument("--label-model", default="")
-    ap.add_argument("--label-spec", default="")
-    ap.add_argument("--label-sims", default="")
     # Zusaetzliche Umgebung KEY=WERT (z.B. MOSAIC_INTERLEAVE_ENABLED=1), mehrfach.
     ap.add_argument("--env", action="append", default=[])
     # Rohe Records (JSON-Zeilen) fuer Zugidentitaets-Vergleiche vorher/nachher.
@@ -125,9 +121,6 @@ def main() -> None:
 
     env = dict(RECIPE_ENV)
     env["MOSAIC_ENTITY_NATIVE"] = "1" if args.native else "0"
-    env["MOSAIC_LABEL_MODEL"] = str(ROOT / args.label_model) if args.label_model else ""
-    env["MOSAIC_LABEL_SPEC"] = str(ROOT / args.label_spec) if args.label_spec else ""
-    env["MOSAIC_LABEL_SIMS"] = args.label_sims
     for kv in args.env:
         k, _, v = kv.partition("=")
         env[k.strip()] = v
@@ -176,8 +169,6 @@ def main() -> None:
     total = float(prof.get("total_selfplay_ns") or 0)
     out = {
         "auftrag": "PREREG_entity_search_generations.md par.10.12/par.10.15, Self-Play-Kostenprofil",
-        "lehrer": {"label_model": args.label_model, "label_spec": args.label_spec,
-                   "label_sims": args.label_sims} if args.label_model else None,
         "label": args.label,
         "modell": args.model,
         "spec": args.spec,
@@ -201,7 +192,7 @@ def main() -> None:
         "profil_roh": prof,
         "posten": breakdown(prof),
         # Je Netz (profiling.rs NetCallStats, summiert ueber alle Chunks je Pfad).
-        "je_netz": per_net_summary(prof.get("per_net") or [], games, 2 if args.label_model else 1),
+        "je_netz": per_net_summary(prof.get("per_net") or [], games, 1),
         "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(cpu, 1), "threads": args.threads,
                      "s_je_partie": round(wall / max(1, games), 3)},
     }

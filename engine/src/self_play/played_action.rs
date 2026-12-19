@@ -11,10 +11,10 @@ thread_local! {
 
 /// `MOSAIC_RECORD_PLAYED_ACTION=1` (`PREREG_entity_g2_generation_sims.md` par.4c,
 /// Zugvergleich Tessa @100 gegen @400, `tools/probes/swarm_move_agreement.py`):
-/// zwei additive Record-Felder am Drafting-Record der Spielschleife,
+/// ein additives Record-Feld am Drafting-Record der Spielschleife,
 /// `played_action` (die tatsaechlich angewandte Aktion, env-dict des
-/// Vor-Zustands) und `teacher_action` (die Aktion, die die Lehrer-Suche
-/// gespielt haette; nur auf Records mit Lehrer-Ziel). Nur `=1` schaltet ein;
+/// Vor-Zustands; das Feld `teacher_action` des zurueckgebauten DAgger-Lehrers
+/// gibt es nicht mehr). Nur `=1` schaltet ein;
 /// Default AUS, dann sind die Records byte-identisch zum Bestand. Weder Zug
 /// noch Ziel noch RNG-Verbrauch haengen am Knopf (reines Mitschreiben).
 pub(crate) fn record_played_action_enabled() -> bool {
@@ -26,11 +26,6 @@ fn record_played_action_enabled_env() -> bool {
     *CELL.get_or_init(|| {
         matches!(std::env::var("MOSAIC_RECORD_PLAYED_ACTION").ok().as_deref().map(str::trim), Some("1"))
     })
-}
-
-#[cfg(test)]
-pub(crate) fn set_record_played_action_override_for_test(v: Option<bool>) {
-    RECORD_PLAYED_ACTION_OVERRIDE.with(|c| c.set(v));
 }
 
 /// Record-Feld `played_action`: `Some(env-dict)` nur bei aktivem Knopf

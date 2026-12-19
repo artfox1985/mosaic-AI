@@ -78,12 +78,6 @@ thread_local! {
     static LABEL_RNG_SPLIT_OVERRIDE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-/// Nur Tests: setzt (oder mit `None` loescht) den Label-Strom-Schalter fuer DIESEN Thread.
-#[cfg(test)]
-pub(crate) fn set_label_rng_split_for_test(v: Option<bool>) {
-    LABEL_RNG_SPLIT_OVERRIDE.with(|c| c.set(v));
-}
-
 /// Der abgeleitete Label-Strom EINER Label-Ziehung (Runde `round`, Art
 /// `stream`). Reine Funktion von `(game_seed, round, stream)`.
 fn label_rng(game_seed: u64, round: u32, stream: u64) -> StdRng {

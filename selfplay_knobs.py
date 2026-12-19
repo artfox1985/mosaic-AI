@@ -8,7 +8,7 @@ Hier liegt, was `self_play.py` frueher in `generate_data` und
   picklebares Objekt (geht per `multiprocessing` spawn an den Chunk-Prozess).
 - `resolve_knobs`: alle Vorab-Pruefungen eines Laufs in der alten Reihenfolge,
   mit den alten Meldungen (harte Fehler als `SystemExit`, Warnungen als
-  `print`), Aufloesung von `--model`/`--label-model` gegen `models/`.
+  `print`), Aufloesung von `--model` gegen `models/`.
 - `export_worker_env`: setzt die `MOSAIC_*`-Variablen des Worker-Prozesses,
   VOR `import mosaic_rust` (Rust liest sie per OnceLock).
 - `start_banner`: die Startzeile des Laufs mit den Knopf-Staenden.
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from config import MODELS_DIR
 from retired_arms import retired_arm_env_error
@@ -113,10 +113,6 @@ class SelfPlayKnobs:
     einer Seite je Partie. Beide Variablen IMMER gesetzt (Rust liest den
     Seitenknopf per OnceLock, den Modus ueber `SearchConfig::from_env` bzw. als
     Env-Default eines fehlenden Spec-Felds).
-    `label_model` / `label_spec` / `label_sims` (DAgger-Lehrer,
-    PREREG_entity_search_generations.md par.6): Lehrer-Netz, -Spec und -Sims;
-    die drei Variablen IMMER gesetzt (leer = aus bzw. Default), Rust liest sie
-    per OnceLock.
     `leaf_sample_k` (Blatt-Stichprobe der Suche,
     PREREG_entity_value_metric_validation.md par.7f): k Suchblaetter je Partie,
     `MOSAIC_LEAF_SAMPLE_K` IMMER gesetzt (0 = aus, bitgleich zum Bestand), Rust
@@ -149,15 +145,11 @@ class SelfPlayKnobs:
     tau_tiebreak_q: int = 0
     dome_dice_place_eps: float = 0.0
     dome_dice_prior_temp: float = 0.0
-    label_model: str | None = None
-    label_spec: str | None = None
-    label_sims: int | None = None
     leaf_sample_k: int = 0
 
 
 def _resolve_model_path(model: str, what: str) -> str:
-    """Modellname gegen den models/-Ordner aufloesen (gilt fuer --model und
-    --label-model). Reihenfolge (Kurzname genuegt, wie bei train.py --load):
+    """Modellname gegen den models/-Ordner aufloesen (gilt fuer --model). Reihenfolge (Kurzname genuegt, wie bei train.py --load):
     1. woertlicher Pfad, 2. models/<name>, 3. models/<name>.onnx,
     4. models/alphazero_<name>.onnx (z.B. --model v14b_best). Ein
     existierender expliziter Pfad bleibt, wie er ist."""
@@ -182,7 +174,7 @@ def resolve_knobs(mode: str, model: str | None,
     Reihenfolge und Meldungen sind die der frueheren Pruefbloecke am Anfang von
     `generate_data`: die ERSTE verletzte Pruefung bricht ab (`SystemExit`),
     Warnungen laufen als `print`. Gibt `(model, knobs)` mit aufgeloesten Pfaden
-    zurueck (`model` gegen `models/`, `label_model` ebenso)."""
+    zurueck (`model` gegen `models/`)."""
     pcr_full_prob = knobs.pcr_full_prob
     tau_argmax_from_move = knobs.tau_argmax_from_move
     spec = knobs.spec
@@ -203,9 +195,6 @@ def resolve_knobs(mode: str, model: str | None,
     tau_tiebreak_q = knobs.tau_tiebreak_q
     dome_dice_place_eps = knobs.dome_dice_place_eps
     dome_dice_prior_temp = knobs.dome_dice_prior_temp
-    label_model = knobs.label_model
-    label_spec = knobs.label_spec
-    label_sims = knobs.label_sims
     leaf_sample_k = knobs.leaf_sample_k
     # PCR (Task #14): pcr_full_prob=None -> AUS (Bestandsverhalten). Aktiv nur
     # im network-Modus; Details siehe self_play.rs::play_net_self_play_game.
@@ -398,45 +387,19 @@ def resolve_knobs(mode: str, model: str | None,
         if _have is not None and _have != _want:
             raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
                              f"(--tau-tiebreak-side/--tau-tiebreak-q -> {_want!r}); Variable entfernen.")
-    # DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Ausschluesse wie
-    # Rust (self_play.rs teacher_conflict), harte Fehler VOR dem Lauf.
-    if (label_spec or label_sims is not None) and not label_model:
-        raise SystemExit("❌ --label-spec/--label-sims verlangen --label-model.")
-    if label_sims is not None and label_sims < 1:
-        raise SystemExit(f"❌ --label-sims muss >= 1 sein, ist {label_sims}.")
-    if label_model:
-        if mode != "network":
-            raise SystemExit("❌ --label-model wirkt nur bei --mode network.")
-        if dome_dice:
-            raise SystemExit("❌ --label-model schliesst --dome-dice aus.")
-        if excursion_prob > 0:
-            raise SystemExit(f"❌ --label-model und --excursion-prob={excursion_prob} schliessen sich aus "
-                             "(Ausflug mit Lehrer nicht gebaut).")
-        if pcr_full_prob is not None:
-            raise SystemExit("❌ --label-model und --pcr-full-prob schliessen sich aus.")
-        label_model = _resolve_model_path(label_model, "Lehrer-Modell")
-        if label_spec and not os.path.exists(label_spec):
-            raise SystemExit(f"❌ --label-spec {label_spec!r} existiert nicht.")
-    for _env, _want in (("MOSAIC_LABEL_MODEL", label_model or ""),
-                        ("MOSAIC_LABEL_SPEC", label_spec or ""),
-                        ("MOSAIC_LABEL_SIMS", "" if label_sims is None else str(int(label_sims)))):
-        _have = os.environ.get(_env)
-        if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--label-model/--label-spec/--label-sims -> {_want!r}); Variable entfernen.")
     # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f):
     # Bereich und Ausschluesse wie Rust (self_play.rs parse_leaf_sample_k,
     # leaf_sample_conflict). Das Ausspielen eines Blatts leitet keine Seite ab
-    # (Gegner-Netz, Wuerfel, Stoerer, Stichentscheid) und ruft keinen Lehrer.
+    # (Gegner-Netz, Wuerfel, Stoerer, Stichentscheid).
     if not (0 <= leaf_sample_k <= 1000):
         raise SystemExit(f"❌ --leaf-sample-k muss in 0..1000 liegen (0 = AUS), ist {leaf_sample_k}.")
     if leaf_sample_k:
         if mode != "network":
             raise SystemExit("❌ --leaf-sample-k wirkt nur bei --mode network (die Blaetter kommen aus der Netzsuche).")
-        if dome_dice or tau_tiebreak_side or label_model:
-            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice, "
-                             "--tau-tiebreak-side und --label-model aus (par.7f): das Ausspielen erbte "
-                             "die Seite bzw. den Lehrer nicht.")
+        if dome_dice or tau_tiebreak_side:
+            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice und "
+                             "--tau-tiebreak-side aus (par.7f): das Ausspielen erbte "
+                             "die Seite nicht.")
     _have = os.environ.get("MOSAIC_LEAF_SAMPLE_K")
     if _have is not None and _have != str(int(leaf_sample_k)):
         raise SystemExit(f"❌ MOSAIC_LEAF_SAMPLE_K={_have!r} aus Kette/Shell widerspricht dem Flag "
@@ -454,7 +417,7 @@ def resolve_knobs(mode: str, model: str | None,
         # Gilt jetzt auch für --mode mcts (siehe unten, Netz-Rundenübergangs-
         # Labels) -- nicht mehr nur für --mode network.
         model = _resolve_model_path(model, "Modell")
-    return model, replace(knobs, label_model=label_model)
+    return model, knobs
 
 
 def export_worker_env(knobs: SelfPlayKnobs) -> None:
@@ -481,9 +444,6 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     dome_dice_prior_temp = knobs.dome_dice_prior_temp
     tau_tiebreak_side = knobs.tau_tiebreak_side
     tau_tiebreak_q = knobs.tau_tiebreak_q
-    label_model = knobs.label_model
-    label_spec = knobs.label_spec
-    label_sims = knobs.label_sims
     leaf_sample_k = knobs.leaf_sample_k
     os.environ["MOSAIC_TAU_ARGMAX_FROM_MOVE"] = str(tau_argmax_from_move)
     os.environ["MOSAIC_DEVIATE_PROB"] = str(deviate_prob)
@@ -518,10 +478,6 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     # par.5e1: wie Klasse W/S immer gesetzt (0 = Bestand).
     os.environ["MOSAIC_TAU_TIEBREAK_SIDE"] = "1" if tau_tiebreak_side else "0"
     os.environ["MOSAIC_TAU_TIEBREAK_Q"] = str(int(tau_tiebreak_q))
-    # DAgger-Lehrer: immer gesetzt (leer = aus / Default).
-    os.environ["MOSAIC_LABEL_MODEL"] = label_model or ""
-    os.environ["MOSAIC_LABEL_SPEC"] = label_spec or ""
-    os.environ["MOSAIC_LABEL_SIMS"] = "" if label_sims is None else str(int(label_sims))
     # par.7f: immer gesetzt (0 = aus).
     os.environ["MOSAIC_LEAF_SAMPLE_K"] = str(int(leaf_sample_k))
 
@@ -541,13 +497,8 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
     dome_dice_last_round = knobs.dome_dice_last_round
     tau_tiebreak_side = knobs.tau_tiebreak_side
     tau_tiebreak_q = knobs.tau_tiebreak_q
-    label_model = knobs.label_model
-    label_spec = knobs.label_spec
-    label_sims = knobs.label_sims
     leaf_sample_k = knobs.leaf_sample_k
     rtv_status = "an (--rtv)" if record_rtv else "AUS (Standard, Task #85)"
-    _label_status = (f"{label_model} @{label_sims or simulations}, Spec {label_spec or 'Env-Default'}"
-                     if label_model else "AUS (Standard)")
     # τ-Annealing (PREREG Messung 3): nur informativ, solange --deterministic
     # nicht gesetzt ist -- dieses Flag argmaxt ohnehin die GANZE Partie, der
     # Zug-Schwellenwert waere dann wirkungslos (net_drafting_policy prüft
@@ -612,7 +563,6 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
               f"Wuerfel-Kuppelplatten {dome_dice_status} | "
               f"tau-Stichentscheid Modus {tau_tiebreak_q}"
               f"{' nur auf einer Seite je Partie' if tau_tiebreak_side else ''} | "
-              f"DAgger-Lehrer {_label_status} | "
               f"Blatt-Stichprobe {('k=' + str(leaf_sample_k) + ' je Partie -> data/leafsample/leafsample_*.pkl') if leaf_sample_k else 'AUS (Standard)'} | "
               f"rtv-Labels {rtv_status} | "
               f"Threads {threads or 'alle Kerne'} | Chunk {chunk} | {per_file} Spiele/Datei | "

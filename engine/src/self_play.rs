@@ -74,7 +74,6 @@ mod stage3;
 mod start_placement;
 mod start_placement_step;
 mod tau_tiebreak;
-mod teacher;
 mod tiling_config_step;
 mod tiling_resolve;
 mod tiling_step;
@@ -107,7 +106,6 @@ pub use stage3::*;
 pub(crate) use start_placement::*;
 pub(crate) use start_placement_step::*;
 pub(crate) use tau_tiebreak::*;
-pub(crate) use teacher::*;
 pub(crate) use tiling_config_step::*;
 pub(crate) use tiling_resolve::*;
 use tiling_step::*;
@@ -228,7 +226,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
         tiebreak_side: None,
-        teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
@@ -509,21 +506,6 @@ pub fn run_net_self_play(
     ) {
         return Err(msg);
     }
-    // DAgger-Lehrer (PREREG_entity_search_generations.md par.6): Knoepfe und
-    // verbotene Kombinationen VOR dem Lauf.
-    let teacher_path = teacher_model_path();
-    let teacher_spec = teacher_spec_path();
-    let teacher_sims_opt = teacher_sims()?;
-    if let Some(msg) = teacher_conflict(
-        teacher_path.is_some(),
-        teacher_spec.is_some(),
-        teacher_sims_opt.is_some(),
-        dome_dice_enabled(),
-        excursion_prob() > 0.0,
-        pcr_full_prob.is_some(),
-    ) {
-        return Err(msg);
-    }
     // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f Stufe 2):
     // ungueltiger Wert und verbotene Kombinationen VOR dem Lauf.
     let leaf_k = leaf_sample_k_checked()?;
@@ -531,17 +513,9 @@ pub fn run_net_self_play(
         leaf_k,
         dome_dice_enabled(),
         tau_tiebreak_side_enabled(),
-        teacher_path.is_some(),
     ) {
         return Err(msg);
     }
-    let teacher_search_config: Option<crate::net_mcts::SearchConfig> = match (&teacher_path, &teacher_spec) {
-        (None, _) => None,
-        (Some(_), None) => Some(crate::net_mcts::SearchConfig::from_env()),
-        (Some(_), Some(p)) => Some(
-            crate::net_mcts::SearchConfig::from_spec_file(p).map_err(|e| format!("MOSAIC_LABEL_SPEC={p}: {e}"))?,
-        ),
-    };
     let seed_positions: Option<Vec<(String, Value)>> = match seed_positions {
         None => None,
         Some(lines) => {
@@ -580,28 +554,6 @@ pub fn run_net_self_play(
     // `MOSAIC_INTERLEAVE_ENABLED=1` gesetzt ist -- No-Op sonst (Default),
     // `net_leaf_eval`/`make_node` bleiben dann unveraendert synchron.
     crate::net_batcher::ensure_batcher_for(&net);
-    // DAgger: Lehrer-Netz EINMAL je Lauf laden, Aktionsraum gegen den Schueler
-    // pruefen (eigener Sammel-Faden bei aktivem Weg V).
-    let teacher_net: Option<std::sync::Arc<Net>> = match &teacher_path {
-        None => None,
-        Some(p) => {
-            let t = Net::load_auto(p).map_err(|e| format!("MOSAIC_LABEL_MODEL={p}: {e}"))?;
-            if let Some(msg) = teacher_width_conflict(&net, &t) {
-                return Err(msg);
-            }
-            Some(std::sync::Arc::new(t))
-        }
-    };
-    if let Some(t) = &teacher_net {
-        crate::net_batcher::ensure_batcher_for(t);
-        eprintln!(
-            "[dagger] Lehrer {} sims={} spec={}",
-            teacher_path.as_deref().unwrap_or("?"),
-            teacher_sims_opt.unwrap_or(base_sims),
-            teacher_spec.as_deref().unwrap_or("<env>")
-        );
-    }
-    let teacher_sims_value = teacher_sims_opt.unwrap_or(base_sims);
     let progress_file = open_progress_file(progress_path);
     let move_counter = Arc::new(AtomicU64::new(0));
     let games_counter = Arc::new(AtomicU64::new(0));
@@ -621,19 +573,12 @@ pub fn run_net_self_play(
     // `WATCHDOG_MARGIN_SECS` immer zuerst die Chance, sauber abzubrechen --
     // erst wenn das nicht einmal das schafft (Hänger tief in einem
     // EINZELNEN Zug, siehe Kommentar oben), greift dieser harte Deckel.
-    let watchdog_sims = base_sims
-        // DAgger: die Lehrer-Suchen laufen im selben Partie-Thread.
-        + teacher_net.as_ref().map_or(0, |_| teacher_sims_value);
+    let watchdog_sims = base_sims;
     let watchdog_deadline = std::time::Duration::from_secs(
         net_game_timeout_secs(watchdog_sims) + crate::round_transition_deep::EXTRA_GAME_TIMEOUT_SECS + WATCHDOG_MARGIN_SECS,
     );
     // Review #23c: Panics und Deadline-Abbrueche dieses Laufs getrennt zaehlen.
     let abort_counts = SelfPlayAbortCounts::default();
-    // par.10.15: vorgemerkte Lehrer-Suchen je Partie-Index (Seed, Spiegelmuenze, Liste).
-    let defer_teacher = teacher_net.is_some() && teacher_deferred_enabled();
-    type DeferredGame = (u64, bool, Vec<TeacherJob>);
-    let deferred_store: Mutex<std::collections::HashMap<usize, DeferredGame>> =
-        Mutex::new(std::collections::HashMap::new());
     // Blatt-Stichprobe (par.7f Stufe 2): Blatt-Records je Partie-Index, am Ende
     // nach Index sortiert als EIN Diagnose-Objekt angehaengt. Bei k = 0 leer.
     let leaf_store: Mutex<Vec<(usize, Vec<Value>)>> = Mutex::new(Vec::new());
@@ -687,9 +632,6 @@ pub fn run_net_self_play(
         let net_ex = std::sync::Arc::clone(&net);
         // Blatt-Stichprobe: eigener Klon fuer das Ausspielen (gleicher Grund).
         let net_leaf = std::sync::Arc::clone(&net);
-        // DAgger: Klon des Lehrer-Netzes fuer den Partie-Thread (Ausflug: keiner).
-        let teacher_thread: Option<std::sync::Arc<Net>> = teacher_net.as_ref().map(std::sync::Arc::clone);
-        let teacher_cfg_thread = teacher_search_config;
         let gid_thread = gid.clone();
         let move_counter_thread = Arc::clone(&move_counter);
         // Spiegelknopf (PREREG_tie_mirror.md par.2): EINE Muenze je Partie, aus
@@ -699,7 +641,6 @@ pub fn run_net_self_play(
         // Stil). `p = 0` (Default): kein Wurf, `false`, kein Record-Feld.
         let tie_p = crate::tie_mirror::tie_mirror_p();
         let tie_mirrored = crate::tie_mirror::tie_mirror_coin(tie_p, per_game_seed);
-        let defer_teacher_here = defer_teacher;
         let result = run_with_watchdog(watchdog_deadline, move || {
             // Thread-lokal wie `GAME_WEIGHT`/`PARTIE_SEED` darunter: MUSS im
             // gespawnten Partie-Thread gesetzt werden.
@@ -741,10 +682,6 @@ pub fn run_net_self_play(
             // verhalten des jeweiligen "kein Seed"-Zweigs: stabil kleinste
             // Spalte/kleinster Index statt gestreut).
             crate::plate_builder::set_game_seed(Some(per_game_seed));
-            // par.10.15: Lehrer-Suchen in diesem Partie-Faden nur vormerken.
-            if defer_teacher_here {
-                DEFERRED_TEACHER_JOBS.with(|c| *c.borrow_mut() = Some(Vec::new()));
-            }
             // Blatt-Stichprobe (par.7f Stufe 2): Reservoir in DIESEM Partie-Faden,
             // eigener Strom aus dem Partie-Seed. Bei k = 0 nichts abgeleitet.
             if leaf_k > 0 {
@@ -762,38 +699,20 @@ pub fn run_net_self_play(
             let played = crate::profiling::selfplay_profile::timed(
                 crate::profiling::selfplay_profile::SelfplayCat::TotalSelfplay,
                 || {
-                    let teacher = match (teacher_thread.as_deref(), teacher_cfg_thread) {
-                        (Some(tn), Some(tc)) => Some(TeacherConfig {
-                            net: tn,
-                            sims: teacher_sims_value,
-                            search_config: tc,
-                            c_puct,
-                            add_root_noise,
-                            deterministic,
-                        }),
-                        _ => None,
-                    };
-                    play_net_self_play_game_teacher(
+                    play_net_self_play_game(
                         &net, base_sims, c_puct, ids, names, first, &gid_thread, &mut rng, add_root_noise,
                         deterministic, record_rtv, Some(&move_counter_thread), pcr_full_prob, pcr_cheap_sims,
                         per_game_seed, start_state, search_config, false,
-                        teacher,
                     )
                 },
             );
-            let jobs = DEFERRED_TEACHER_JOBS.with(|c| c.borrow_mut().take()).unwrap_or_default();
             // `None` bei k = 0 (nichts installiert).
             let leaves = crate::net_mcts::leaf_sampler_take();
-            (played, jobs, leaves)
+            (played, leaves)
         });
         let mut leaf_outcome: Option<crate::net_mcts::LeafSampleOutcome> = None;
         let (mut steps, excursion_branch) = match result {
-            WatchdogOutcome::Done(((v, b, _), jobs, leaves)) => {
-                if !jobs.is_empty() {
-                    if let Ok(mut store) = deferred_store.lock() {
-                        store.insert(i, (per_game_seed, tie_mirrored, jobs));
-                    }
-                }
+            WatchdogOutcome::Done(((v, b, _), leaves)) => {
                 leaf_outcome = leaves;
                 (v, b)
             }
@@ -826,11 +745,7 @@ pub fn run_net_self_play(
         // es ohnehin, siehe dortige Gruppierung anhand von `game_id`-Steps).
         if !steps.is_empty() {
             games_counter.fetch_add(1, Ordering::Relaxed);
-            // par.10.15: bei vorgemerkten Lehrer-Labels erst NACH dem Einsetzen
-            // schreiben (sonst truege die Wiederaufnahme-Datei Schueler-Ziele).
-            if !defer_teacher {
-                append_game_progress(&progress_file, &steps);
-            }
+            append_game_progress(&progress_file, &steps);
         }
         // Weg B (`PREREG_start_position_seeding.md` par.9f): der Ausflug
         // laeuft NACH der Hauptpartie, im GLEICHEN Thread dieser rayon-
@@ -1082,7 +997,7 @@ pub fn run_net_self_play(
     } else {
         rayon::ThreadPoolBuilder::new().num_threads(num_threads).build().ok()
     };
-    let mut all: Vec<Vec<Value>> = if num_threads == 0 {
+    let all: Vec<Vec<Value>> = if num_threads == 0 {
         (0..n_games).into_par_iter().map(play).collect()
     } else {
         match &pool {
@@ -1090,71 +1005,6 @@ pub fn run_net_self_play(
             None => (0..n_games).map(play).collect(),
         }
     };
-    // par.10.15: vorgemerkte Lehrer-Suchen aller Partien gesammelt ausfuehren
-    // (nur der Lehrer-Gewichtssatz ist jetzt heiss), dann einsetzen und erst
-    // danach in die Wiederaufnahme-Datei schreiben.
-    if defer_teacher {
-        if let (Some(tn), Some(tc)) = (teacher_net.as_deref(), teacher_search_config) {
-            let store = deferred_store.into_inner().unwrap_or_default();
-            let jobs: Vec<(usize, usize, u64, bool, &TeacherJob)> = store
-                .iter()
-                .flat_map(|(gi, (seed, tie, list))| {
-                    list.iter().enumerate().map(move |(j, job)| (*gi, j, *seed, *tie, job))
-                })
-                .collect();
-            let streuung_max = crate::net_mcts::scoring_scatter_max();
-            let resolve = |&(gi, j, seed, tie, job): &(usize, usize, u64, bool, &TeacherJob)| {
-                // Dieselben faden-lokalen Partie-Einstellungen wie im Partie-Faden.
-                crate::tie_mirror::set_game_tie_mirror(tie);
-                crate::net_mcts::set_game_shaping_weight(if streuung_max > 0.0 {
-                    Some(crate::net_mcts::game_weight_from_seed(seed, streuung_max))
-                } else {
-                    None
-                });
-                crate::plate_builder::set_game_seed(Some(seed));
-                let t = TeacherConfig {
-                    net: tn,
-                    sims: teacher_sims_value,
-                    search_config: tc,
-                    c_puct,
-                    add_root_noise,
-                    deterministic,
-                };
-                let res = resolve_teacher_job(&t, job, seed);
-                move_counter.fetch_add(1, Ordering::Relaxed);
-                (gi, j, res)
-            };
-            let resolved: Vec<(usize, usize, TeacherResolution)> = match &pool {
-                Some(pool) => pool.install(|| jobs.par_iter().map(resolve).collect()),
-                None if num_threads == 0 => jobs.par_iter().map(resolve).collect(),
-                None => jobs.iter().map(resolve).collect(),
-            };
-            let mut by_game: std::collections::HashMap<usize, std::collections::HashMap<usize, TeacherResolution>> =
-                std::collections::HashMap::new();
-            for (gi, j, res) in resolved {
-                by_game.entry(gi).or_default().insert(j, res);
-            }
-            for (gi, steps) in all.iter_mut().enumerate() {
-                if let Some(mut res_map) = by_game.remove(&gi) {
-                    for rec in steps.iter_mut() {
-                        if let Value::Object(m) = rec {
-                            if let Some(j) = m.get(TEACHER_JOB_KEY).and_then(|v| v.as_u64()) {
-                                match res_map.remove(&(j as usize)) {
-                                    Some(res) => apply_teacher_resolution(m, res),
-                                    None => {
-                                        m.remove(TEACHER_JOB_KEY);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if !steps.is_empty() {
-                    append_game_progress(&progress_file, steps);
-                }
-            }
-        }
-    }
     stop_heartbeat_reporter(hb_stop, hb_handle);
     // Review #23c: EINE Summenzeile je Aufruf, nur wenn etwas abgebrochen ist
     // (sonst bleibt stderr wie bisher). Bewusst KEIN Diagnose-Record im
@@ -1203,9 +1053,6 @@ pub fn run_net_self_play(
     }
     // Review #15: erst NACH dem Auslesen der Batcher-Statistik abmelden.
     crate::net_batcher::release_batcher_for(&net);
-    if let Some(t) = &teacher_net {
-        crate::net_batcher::release_batcher_for(t);
-    }
     Ok(serde_json::to_string(&Value::Array(flat)).unwrap_or_else(|_| "[]".to_string()))
 }
 
@@ -1243,8 +1090,6 @@ mod review_2026_09_26_tests;
 mod dome_dice_tests;
 #[cfg(test)]
 mod tau_tiebreak_tests;
-#[cfg(test)]
-mod dagger_teacher_tests;
 #[cfg(test)]
 mod s1_tiling_tests;
 #[cfg(test)]

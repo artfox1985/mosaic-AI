@@ -50,7 +50,7 @@ fn label_seed_distinguisher_is_unique() {
 /// Der Distinguisher der Blatt-Stichprobe kollidiert mit keinem anderen Strom.
 #[test]
 fn leaf_sample_seed_distinguisher_is_unique() {
-    let others: [(&str, u64); 15] = [
+    let others: [(&str, u64); 14] = [
         ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
         ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
@@ -58,7 +58,6 @@ fn leaf_sample_seed_distinguisher_is_unique() {
         ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
         ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
         ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-        ("TEACHER_SEED_DISTINGUISHER", TEACHER_SEED_DISTINGUISHER),
         ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
         ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
         (
@@ -84,10 +83,10 @@ fn leaf_sample_k_parses_and_defaults_off() {
     assert!(parse_leaf_sample_k(Some("-1")).is_err());
     assert!(parse_leaf_sample_k(Some("2.5")).is_err());
     assert!(parse_leaf_sample_k(Some("1000000")).is_err());
-    assert!(leaf_sample_conflict(0, true, true, true).is_none(), "aus: nie ein Konflikt");
-    assert!(leaf_sample_conflict(4, false, false, false).is_none());
-    assert!(leaf_sample_conflict(4, true, false, false).is_some());
-    assert!(leaf_sample_conflict(4, false, false, true).is_some());
+    assert!(leaf_sample_conflict(0, true, true).is_none(), "aus: nie ein Konflikt");
+    assert!(leaf_sample_conflict(4, false, false).is_none());
+    assert!(leaf_sample_conflict(4, true, false).is_some());
+    assert!(leaf_sample_conflict(4, false, true).is_some());
 }
 
 /// Schalter AN aendert die Hauptpartie nicht: dieselbe Partie mit und ohne

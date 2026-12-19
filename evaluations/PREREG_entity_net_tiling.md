@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Loeschen der DAgger-Rezepte und -Ketten auf Nutzer-Wort (par.4i-h-4 Punkt 3e); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -1190,6 +1190,14 @@ und lass überprüfen ob es mit der Suche zusammenpasst"*. Plan, nichts davon ge
      **Rueckbau (Regel "Ausfuehrungsdateien wachsen nicht mit jedem Arm"): `--trainable-groups` (`engine/py/dagger_freeze.py`)
      und die `--label-*`-Optionen von `self_play.py` BLEIBEN bis zum Nutzer-Entscheid**: die Lehrer-Relabel-Partien sind
      auch Datenquelle der Folgefragen (PPO Punkt 4, D3 mit Lehrer-Policy); der Entscheid faellt nicht nachts.
+     **ZURUECKGEBAUT 2026-12-19** (Nutzer: *"mach das"*, auf die Empfehlung, alle drei Knoepfe samt Tests
+     zurueckzubauen; D3 ist negativ entschieden): `--trainable-groups` (`dagger_freeze.py`), `--file-weight-share`
+     (`file_row_weight.py`, `.filerows.json`-Beilage in `build_cache_incremental.py`) und der Lehrer-Modus
+     `--label-model/-spec/-sims` samt Rust-Unterbau (`self_play/teacher.rs`, `dagger_teacher_tests.rs`, vier
+     `MOSAIC_LABEL_*`-Eintraege im Knopf-Register); `--label-rng-split` bleibt (anderer Knopf). Leser alter Korpora mit
+     `label_source`/Lehrer-Feldern bleiben tolerant. Default-Pfad unveraendert: Netz-Paritaets-Fixture ohne Neuerzeugung
+     gruen. DAgger-Rezepte und -Ketten (`models/entity_g*_dagger*.recipe.json`, `tools/chains/entity_g3_dagger_r1*`,
+     `tools/build_dagger_r1_lists.py`) liegen noch im Baum; Loeschen nur auf Nutzer-Wort.
 3f. **Folgevariante "volles Fenster", registriert 2026-12-17 (Nutzer: *"naja 2000 spiele bei einem korpus von 56000 ist
      schon wenig ... da verlierst halt vielfalt"*, dann *"registrier das"*):** Runde 1 hat das Fenster fuer den 20-Prozent-
      Anteil auf 400 von 5.100 Dateien gekuerzt (`data/window_entity_g3_52k_train.txt` 5.100 Dateien, 10 Partien je
@@ -2737,6 +2745,14 @@ Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben spe
 Reihen, die am echten Rundenende frei sind. **Geprueft am 2026-12-18, Ergebnis in par.4i-h-10:** es wird nirgends
 abgefangen und greift in 20,7 % der Drafting-Zustaende.
 
+**ENTSCHEID 2026-12-19: V und V-jetzt UEBERHOLT, nicht gebaut** (Nutzer: *"sind die überhaupt noch relevant?"*, auf die
+Empfehlung hin *"durchführen"*). Beide Arme fragten, ob eine Tiling-Vorschau mitten in der Runde den RUECKSTAND des
+Netzes ohne Loeser-Eingaben aufholt (par.4i-h-5). Dieser Rueckstand ist auf anderem Weg geschlossen: g3-b30 (ohne
+Loeser-Eingaben, Reihen-Info auf den Token) liegt gepaart +4,74 vor g3-b18 mit Loeser-Eingaben (z 7,4, 80 Bloecke,
+par.4i-h-8). Als allgemeiner Staerke-Hebel ohne diesen Befund sind sie nicht begruendet, und das Risiko aus
+`PREREG_play_time_rollouts.md` (Gewinn durch Ausnutzen des eigenen Gegnermodells) bliebe. Kein Code, kein Rueckbau
+noetig; das Review oben bleibt als Unterlage, falls eine Vorschau-Suche spaeter aus anderem Grund gebraucht wird.
+
 ### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Weg A gebaut und abgenommen 2026-12-19, Anker ROT: Nutzer-Entscheid)
 
 **Nutzer-Entscheid 2026-12-18:** *"das ist ein fehler und gehört korrigiert."* Und zur Reichweite: *"estimated score
@@ -3008,6 +3024,32 @@ und den Direktpfad, dann muss das Record-Feld nicht vor der g4-Erzeugung korrigi
 direkt auf Zufallszustaenden Pflicht). Pruefung:
 g3-b30-Rezept mit neuer Formel auf dem g3-Fenster, zwei Seeds, gepaart gegen g3-b30. Bau erst nach den Arenen
 (Bruecke, t106, t107), damit alle Kanten auf demselben Wheel laufen.
+
+**Bauplan Formel 2, Feinschnitt (2026-12-19, vor dem Bau; Code gelesen; ergaenzt die Kartierung "Bauplan" weiter unten,
+deren Punkte gelten mit: `FEATURE_FORMULA_VERSION` bleibt, Golden-Hash `feature_contract_v1` und examples/benches
+unveraendert, Exporter-Schreiber neben `write_input_rescale_metadata`, Wachter beim Warmstart von einem Altnetz):**
+- Was sich aendert, und nur das: (B1) Flach-Abschnitt 11 (`achievable_column_fill`, 6 Werte) und Planes-Kanal 76
+  (`cell_is_completable`) rechnen mit `provocation::still_reachable_colors(state, current_player)` statt
+  `remaining_colors`; beide Zaehlungen lesen nur oeffentliche Felder (Strafleisten, gesetzte Kuppelzellen,
+  Gegner-Musterreihen, Phantomzahl; `provocation.rs:594`, `:692`), der Umweg ueber `json_to_state` zieht also
+  keine verdeckte Information in die Eingabe. (B2) Sichtwert P.14 (`tiled_max_row`, 2 Werte) ausserhalb von
+  `Phase::Tiling` als -1 (Wert 0). Der Serialisierer (`col_f_max`, `cell_reachable_mask` im Record) bleibt Formel 1:
+  Alt-Records und Python-Zwilling unberuehrt.
+- Traeger: ONNX-`metadata_props` `mosaic.feature_formula` = `2`, nach dem Muster `input_rescale.rs`
+  (`read_onnx_input_scaling`, Feld am `Net`, `net.rs:509`): fehlt der Eintrag, gilt Formel 1 (alle Bestandsnetze, auch
+  g3-b30 und die Anker, bitgleich); unbekannter Wert oder doppelt = Ladefehler. `features_for_net` reicht die Formel
+  des Netzes an den Direktpfad. Damit spielen in einer Arena ein Formel-1- und ein Formel-2-Netz nebeneinander je mit
+  ihrer eigenen Eingabe.
+- Training: Env-Knopf `MOSAIC_FEATURE_FORMULA` (Default 1, Wert 2), Baustein `engine/py/feature_formula.py` mit
+  `feature_formula_config_error` (Formel 2 nur mit `MOSAIC_FEATURES_FROM_RUST=1`, der Python-Zwilling kennt sie
+  nicht); die pyo3-Exporte `state_features_from_json`/`state_planes_from_json` bekommen ein optionales Argument
+  `formula`, unter Formel 2 rechnet der JSON-Pfad die B1-Werte ueber `json_to_state`, B2 aus der Phase im JSON. Beide
+  Cache-Schluessel (`file_cache_key.py`, `corpus_dataset.py::window_cache_key`) bekommen unter Formel 2 einen Zusatz,
+  unter Formel 1 bleiben sie byte-gleich. Marker im state_dict (Muster `entity_row_info.py`), der Exporter schreibt
+  daraus den ONNX-Eintrag.
+- Pruefungen: Formel 1 bitgleich (Bestandstests, Netz-Paritaets-Fixture, Anker-Drift gegen `hv1_wega`); Formel 2:
+  JSON-Pfad gegen Direktpfad auf Zufallszustaenden Wert fuer Wert gleich; Formel 2 gegen Formel 1 weicht NUR an den
+  B1/B2-Stellen ab; Lade-Fehlerfaelle; Python-Seite: Schluessel unter Formel 1 unveraendert.
 
 **Bauplan (Kartierung 2026-12-19, Stellen vom Koordinator stichprobenartig nachgelesen):** Kennung je Netz nach dem
 Vorbild `mosaic.input_rescale` (gelesen in `Net::build_from_layout`, net.rs:509, Accessor :429), nicht nach

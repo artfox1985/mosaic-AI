@@ -39,13 +39,12 @@ pub(crate) fn leaf_sample_k() -> usize {
 }
 
 /// Kombinationen, unter denen das Ausspielen nicht dieselbe Partieform haette
-/// wie die Hauptpartie (Seiten aus dem Partie-Seed, Lehrer):
+/// wie die Hauptpartie (Seiten aus dem Partie-Seed):
 /// abgelehnt VOR dem Lauf. `None` = erlaubt.
 pub(super) fn leaf_sample_conflict(
     k: usize,
     dome_dice: bool,
     tiebreak_side: bool,
-    teacher: bool,
 ) -> Option<String> {
     if k == 0 {
         return None;
@@ -56,9 +55,6 @@ pub(super) fn leaf_sample_conflict(
     }
     if tiebreak_side {
         bad.push("MOSAIC_TAU_TIEBREAK_SIDE");
-    }
-    if teacher {
-        bad.push("MOSAIC_LABEL_MODEL");
     }
     if bad.is_empty() {
         None

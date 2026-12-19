@@ -393,14 +393,6 @@ def main():
         fields = merge(parts, a.merge_out, window_key=window_key,
                       mask_parts=mask_parts)
         merge_s = time.time() - t1
-        # Beilage Zeilen je Datei (engine/py/file_row_weight.py, train.py --file-weight-share)
-        import h5py
-        from file_row_weight import write_file_rows_sidecar
-        _rows = []
-        for p in parts:
-            with h5py.File(p, "r") as hf:
-                _rows.append(int(hf["values"].shape[0]))
-        write_file_rows_sidecar([os.path.basename(f) for f in all_entries], _rows, a.merge_out)
         print(f"⏱️  Zusammenfuegen: {merge_s:.1f}s ({len(fields)} Felder) -> {a.merge_out} "
               f"(Fenster-Schluessel {window_key.key})", flush=True)
 

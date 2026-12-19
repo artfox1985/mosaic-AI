@@ -358,7 +358,6 @@ fn play_net_game<R: Rng + ?Sized>(
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
         tiebreak_side: None,
-        teacher: None,
     };
     let mut result = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Summary(v) => v,
@@ -563,7 +562,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
         tiebreak_side: None,
-        teacher: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Summary(v) => v,
