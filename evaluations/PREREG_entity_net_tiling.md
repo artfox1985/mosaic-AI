@@ -2984,7 +2984,20 @@ ungeprueft) und Suite danach.
 **Entscheid Befunde 1 und 2 (Nutzer 2026-12-19, *"ja, nach den arenen bauen und kontroll-training starten"*):** beide in
 EINER neuen Formel-Version, nur fuer Netze mit eigener ONNX-Kennung (Bestandsnetze, Erzeuger g3-b30 und Anker bleiben
 bitgleich), `FEATURE_FORMULA_VERSION` steigt. Befund 1: Erreichbarkeit mit `still_reachable_colors`; Befund 2:
-`tiled_max_row` ausserhalb des Tilings als -1. Das Training rechnet die Merkmale aus dem Zustand neu (Manifest g3-b30s1:
-`MOSAIC_FEATURES_FROM_RUST=1`), das Record-Feld muss deshalb nicht vor der g4-Erzeugung korrigiert werden. Pruefung:
+`tiled_max_row` ausserhalb des Tilings als -1. Training (Manifest g3-b30s1: `MOSAIC_FEATURES_FROM_RUST=1`): die Planes
+werden ueber `json_to_state` neu gerechnet (Kanal 76, `state_planes_from_json`), der Flach-Teil LIEST dagegen `col_f_max`
+und `tiled_max_row` aus dem Record (features.rs:1167-1181, :469; Korrektur 2026-12-19, die erste Fassung dieses Absatzes
+sagte "aus dem Zustand neu"). Bauplan deshalb: unter der neuen Formel rechnet auch der Flach-Teil ueber `json_to_state`
+und den Direktpfad, dann muss das Record-Feld nicht vor der g4-Erzeugung korrigiert werden (Paritaetstest JSON gegen
+direkt auf Zufallszustaenden Pflicht). Pruefung:
 g3-b30-Rezept mit neuer Formel auf dem g3-Fenster, zwei Seeds, gepaart gegen g3-b30. Bau erst nach den Arenen
 (Bruecke, t106, t107), damit alle Kanten auf demselben Wheel laufen.
+
+**Bauplan (Kartierung 2026-12-19, Stellen vom Koordinator stichprobenartig nachgelesen):** Kennung je Netz nach dem
+Vorbild `mosaic.input_rescale` (gelesen in `Net::build_from_layout`, net.rs:509, Accessor :429), nicht nach
+`entity_row_info` (nur nativer Loader). Alle Inferenzpfade rufen `features::features_for_net` (features.rs:2127), dort
+wird die Formel des Netzes durchgereicht; oeffentliche Namen bleiben als Wrapper mit Altformel (Golden-Hash
+`feature_contract_v1`, examples/benches unveraendert). Training: env-gekoppelter Knopf, in BEIDE Cache-Schluessel nur
+wenn gesetzt; `FEATURE_FORMULA_VERSION` bleibt (sie haengt unbedingt an und wuerde jeden Bestands-Cache entwerten).
+Python-Zwilling: neue Formel nur mit `MOSAIC_FEATURES_FROM_RUST=1`, sonst Konfigurationsfehler. Export: Schreiber in
+export_onnx.py neben `write_input_rescale_metadata`. Warmstart von einem Altnetz braucht einen Wachter.
