@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Bruecke und t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Bruecke ausgewertet, Nutzer-Entscheid Eintrag ins Elo-Register (par.4i-h-11); t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3015,3 +3015,18 @@ g3-b30sN gegen das eingefrorene v35-b16 (`tools/chains/g3_b30_frozen_tessa_arena
 Rauchprobe g3-b30s1 im Referee: nativer Pfad mit Reihen-Info aktiv, S0 aus der Spec (`tiling_value_select` 1). Ob die
 Runde-5-Platzierung der Seite A im Referee dieselbe ist wie in `paired_gating`: ungeprueft. (3) Die Bruecke prueft damit
 nur noch die alte Naht der tessa_live-Kanten bis Weg A.
+
+**Bruecke ausgewertet (2026-12-19):** v35-b16 auf dem Weg-A-Wheel (Seite A, in-process) gegen das Artefakt
+`v35-b16_prewega` (Wheel ea9c7466, Handshake gruen, gleicher Vertrag a1741081). n = 200 Seeds je beide Sitzordnungen,
+400 Partien, 400 Sims beidseits. Margin A minus B, Punkte je Partie, gepaart je Seed, 40 Bloecke zu 5 Seeds:
+**+5,81 (SE 1,15, z 5,0)**; Siege A 244 von 400. 67 der 200 Seeds enden spiegelgleich. Kennzahlen je Partie (A / B):
+Punkte 55,56 / 49,76; volle Spalten 1,11 / 0,79; max. Hoehe 5,72 / 5,50; Teilspalten >= 3 3,23 / 3,21, >= 4 2,38 / 2,23;
+Strafpunkte -13,47 / -14,63; Spezial-Freischaltungen 1,72 / 1,14; Platzierungen 16,59 / 16,48. Plattenpunkte gesamt
+8,30 / 6,51 (Vertikale Reihen 8,24 / 5,85, Eckplatten 9,57 / 7,70). Laufzeit 6.756 s, 6 Prozesse, 16,9 s je Partie,
+GEBREMST (Rauchproben liefen daneben). Artefakte `evaluations/artifacts/bridge_tessa_wega_vs_prewega_s20261901.json`
+und `..._summary.json`.
+**Einschraenkung, aus dem Code des Laufstands:** die Bruecke lief vor der Referee-Erweiterung; fuer Netz-Artefakte
+entschied der Referee Tiling und Startsetzung der Seite B noch selbst auf dem LIVE-Wheel. Gemessen ist damit
+Drafting-Suche mit gegen ohne Weg A (Tiling beidseits auf dem Weg-A-Wheel), nicht Tessa-vor gegen Tessa-nach im Ganzen.
+Herleitung, ungeprueft gegen das Register: 61 % Siege entsprechen grob +78 Elo. Ob und wie die Kante ins Register
+geht (eigener Knoten `v35-b16_wega`), entscheidet der Nutzer.
