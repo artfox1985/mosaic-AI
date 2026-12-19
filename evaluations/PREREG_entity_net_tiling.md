@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Bruecke und t106/t107 auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt, Bruecken-Kante Tessa vor/nach Weg A laeuft (par.4i-h-11); Bruecke und t106/t107 (g3-b30 gegen das EINGEFRORENE v35-b16, Referee) auswerten, Kanten ins Register (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3001,3 +3001,17 @@ wird die Formel des Netzes durchgereicht; oeffentliche Namen bleiben als Wrapper
 wenn gesetzt; `FEATURE_FORMULA_VERSION` bleibt (sie haengt unbedingt an und wuerde jeden Bestands-Cache entwerten).
 Python-Zwilling: neue Formel nur mit `MOSAIC_FEATURES_FROM_RUST=1`, sonst Konfigurationsfehler. Export: Schreiber in
 export_onnx.py neben `write_input_rescale_metadata`. Warmstart von einem Altnetz braucht einen Wachter.
+
+**Bezugspunkt Tessa = eingefrorenes Artefakt (Nutzer 2026-12-19):** *"unsere ausgangsbasis ist der frozen champ v35-b16.
+den muesstest eigentlich immer als referenz hernehmen. haben wir aber nicht gemacht, sondern wir haben live tessa
+genommen. das faellt uns nun etwas auf den kopf."* Folgen: (1) `frozen_referee_match` laesst ein NETZ-Artefakt, dessen
+Manifest das erweiterte Protokoll deklariert, auch Tiling und Startsetzung auf seinem eigenen Wheel entscheiden (bisher nur
+Heuristik-Artefakte; ohne Deklaration war bei Netz-Artefakten nur das Drafting eingefroren). `models/frozen_champions/
+v35-b16/manifest.json` traegt die Deklaration (das Oktober-Wheel hat `FrozenWorkerEngine.tiling/start_placement` seit
+d880668f). Rauchprobe 2 Partien: "externe Platzierung/Startsetzung: AN", Golden 10/10. (2) t106/t107 laufen als
+g3-b30sN gegen das eingefrorene v35-b16 (`tools/chains/g3_b30_frozen_tessa_arena.ps1`, Seeds 20264001-20264200 bzw.
+20264201-20264400, je beide Sitzordnungen, 400 Sims, `--force-cross-era` wegen Vertrag 6ef829e5, Auswertung
+`tools/probes/referee_arena_summary.py`); die tessa_live-Fassung ist verworfen (t107 auf der Zweitmaschine abgebrochen).
+Rauchprobe g3-b30s1 im Referee: nativer Pfad mit Reihen-Info aktiv, S0 aus der Spec (`tiling_value_select` 1). Ob die
+Runde-5-Platzierung der Seite A im Referee dieselbe ist wie in `paired_gating`: ungeprueft. (3) Die Bruecke prueft damit
+nur noch die alte Naht der tessa_live-Kanten bis Weg A.
