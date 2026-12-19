@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Kante Oktober- gegen prewega-Tessa auswerten (par.4i-h-11); danach Wheel mit Befund 4/5, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Wheel mit Befund 4/5 bauen, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3080,6 +3080,18 @@ eingefrorene Oktober-Tessa um rund 16 Punkte je Partie.
 **Register (Nutzer 2026-12-19):** die eingefrorene Oktober-Tessa ist der eigene Knoten `v35-b16_frozen`@400; t106 und t107
 stehen als Kanten g3-b30s1 bzw. g3-b30s2 gegen `v35-b16_frozen` in `evaluations/elo_history.csv`. Der Knoten `v35-b16`
 bleibt die lebende Tessa vor Weg A (tessa_live-Kanten, Bruecken-Seite B = prewega-Artefakt).
+
+**Kante Oktober- gegen prewega-Tessa (2026-12-19):** beide Seiten Artefakte mit eigenem Wheel, beide entscheiden Drafting,
+Tiling und Start selbst (`tools/chains/tessa_october_vs_prewega.ps1`); A = `v35-b16_prewega` (Wheel `ea9c7466`), B =
+eingefrorenes `v35-b16` (Oktober-Wheel), `--force-cross-era`, Golden gruen. n = 200 Seeds (20264601-20264800) je beide
+Sitzordnungen, 400 Partien, 400 Sims, c_puct 1,5. Margin A minus B, Punkte je Partie, 40 Bloecke zu 5 Seeds: **-0,65
+(SE 1,16, z -0,56)**; Siege A 206 von 400; 88 Seeds spiegelgleich. Kennzahlen je Partie (A / B): Punkte 54,30 / 54,95;
+volle Spalten 0,97 / 1,03; Strafpunkte -13,60 / -12,97; Spezial-Freischaltungen 1,47 / 1,37; Plattenpunkte gesamt 7,96
+/ 8,07. Die beiden spielen verschieden (Zwillingspruefung, 5,4 % der Drafting-Entscheide), sind aber **gleich stark**.
+Laufzeit 6.877 s, 6 Prozesse, GEBREMST (t106 und Auswertungen daneben). Register: Kante `v35-b16`@400 (= prewega-Artefakt,
+wie Bruecken-Seite B) gegen `v35-b16_frozen`@400; sie verbindet t106/t107 mit der Leiter. Nebenbefund im Referee: der
+Bericht schrieb fuer eine Artefakt-Seite A weder Verzeichnis noch Namen (`seite_a` leer, Name "ArtefaktA"); behoben, die
+Seite heisst jetzt nach ihrem Verzeichnis. Artefakt `evaluations/artifacts/tessa_prewega_vs_october_s20264601.json`.
 
 **Umbenennung der Heuristik-Artefakte (Nutzer 2026-12-19, "neue hv-Nummer nur fuer neues Rezept"):** `hv4_anchor` heisst
 jetzt `hv1_anchor_seg2`, `hv5_anchor` heisst `hv1_wega`; beide sind das hv1-Rezept. Regel und Tabelle in

@@ -741,7 +741,10 @@ def main() -> int:
     # "EngineA" bleibt der Name der Seite A auch bei --heuristic-a: ein
     # Verbraucher liest ihn woertlich (tools/anchor_arena.py:151). Ein
     # schoenerer Name waere ein stiller Bruch dort.
-    names = (manifest_a.get("artefakt", "ArtefaktA") if manifest_a else "EngineA",
+    # Netz-Artefakte tragen kein Feld `artefakt`; der Verzeichnisname
+    # unterscheidet dann die Seiten (beide v35-b16-Artefakte haben denselben
+    # `champion`).
+    names = ((manifest_a.get("artefakt") or artifact_dir_a.name) if manifest_a else "EngineA",
              manifest.get("artefakt") or manifest.get("champion") or "ArtefaktB")
     # Nur Artefakte, deren Worker das erweiterte Protokoll kennt, entscheiden
     # Startsetzung und Tiling selbst. Das Manifest-Feld `typ` gibt es seit
@@ -906,7 +909,8 @@ def main() -> int:
         "champion": manifest.get("champion"),
         "artefakt": manifest.get("artefakt"),
         "typ": manifest.get("typ", "netz"),
-        "seite_a": ({"artefakt": manifest_a.get("artefakt"), "typ": manifest_a.get("typ")}
+        "seite_a": ({"artefakt": manifest_a.get("artefakt"), "typ": manifest_a.get("typ"),
+                     "artifact_dir": str(args.artifact_dir_a), "champion": manifest_a.get("champion")}
                     if manifest_a
                     else {"modell": args.model_a,
                           "typ": "lebende hv1-Heuristik (netzlos)" if args.heuristic_a
