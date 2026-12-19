@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert, offen Chip-Ziele im Altbestand, Wahl des Altbestands, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), offen Nutzer-Entscheid Partien je Altbestand, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -738,6 +738,10 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    Schueler g3-b20, sie tragen S0 ebenfalls. Fuer das g4-Fenster heisst das: der Tessa-Anteil liefert keine Chip-Ziele
    (Wahl unter Punkt 2).
 2. **Altbestand: welche Klassen.** Unveraendert (g1-b58 plus Tessa) oder g2-b90 als juengster Fremdbestand.
+   **ENTSCHIEDEN 2026-12-19 (Nutzer):** *"tessa rotiert raus. und wenn ich mir gerade b30s1 anseh wir das fenster wie
+   folgt sein: g3-b30 als erzeuger (wenn es so bleibt) g2-b90 altbestand 1 g1-b58 altbestand 2"*. Also Erzeuger g3-b30
+   (bedingt auf das Arena-Ergebnis t104/t105), Altbestand g2-b90 und g1-b58, kein Tessa-Anteil. Beide Altbestaende
+   tragen S0 und Chip-Ziele (Punkt 1). OFFEN: Partienzahl je Altbestand innerhalb der 12.000.
 3. **Chip-Abschliessbarkeits-Merkmal** mit veralteter Reihen-Sperre (`PREREG_entity_net_tiling.md` par.4i-h-10
    Punkt 7): ein loeserfreier Netz-Eingang, betrifft also g4-Netze. Entscheid vor dem ersten g4-Training, wegen
    Record-Feldern moeglichst vor der Erzeugung.
