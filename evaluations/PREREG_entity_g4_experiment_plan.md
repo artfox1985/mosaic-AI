@@ -742,6 +742,9 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    folgt sein: g3-b30 als erzeuger (wenn es so bleibt) g2-b90 altbestand 1 g1-b58 altbestand 2"*. Also Erzeuger g3-b30
    (bedingt auf das Arena-Ergebnis t104/t105), Altbestand g2-b90 und g1-b58, kein Tessa-Anteil. Beide Altbestaende
    tragen S0 und Chip-Ziele (Punkt 1).
+   **Bedingung ERFUELLT 2026-12-19:** t104/t105 tragen nach Leseregel (6), g3-b30 gepaart +9,97 gegen g3-b20 (z
+   10,5) und +4,74 gegen g3-b18 (z 7,4), 80 Bloecke (`PREREG_entity_net_tiling.md` par.4i-h-8). Erzeuger g3-b30;
+   Erzeugung erst auf dem Weg-A-Wheel (oben).
    **Mengen ENTSCHIEDEN 2026-12-19 (Nutzer: *"g2-b90 8k, g1-b58 4k"*):** g2-b90 8.000, g1-b58 4.000 Partien.
    VORSCHLAG fuer die Arten (anteilig wie im g3-Fenster, kein Entscheid): g2-b90 je Seed 4.000 = policy 2.200,
    excursion 1.400, dice 400; g1-b58 je 2.000 policy (Weg C) und excursion. Ausgewaehlt werden ganze Dateien, die im

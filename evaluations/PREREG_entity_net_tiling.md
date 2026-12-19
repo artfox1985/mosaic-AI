@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht, gepaart -0,06 / +0,52 / -4,51 gegen ST@400 (par.4i-h-5). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A gebaut (Reihen-Sperre der Vorrunde an den Loeser-Einstiegen zurueckgesetzt): Wheel erst nach t104/t105, dann Anker und Abnahme-Sonde, bei Anker ROT Nutzer-Entscheid (par.4i-h-10 Punkt 7); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort fuer Training des g4-Erzeugers ohne Loeser-Eingaben (par.4i-g); Schritt B: Training g3-b30 laeuft, danach Kostentor und Arena t104/t105 (par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A gebaut (Reihen-Sperre der Vorrunde an den Loeser-Einstiegen zurueckgesetzt): Wheel jetzt bauen, dann Anker und Abnahme-Sonde, bei Anker ROT Nutzer-Entscheid (par.4i-h-10 Punkt 7); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2474,7 +2474,38 @@ verknuepft Musterreihen mit Brettzellen, und dafuer hat das Netz keinen Ort:
   gegen b20: 9,567 gegen 9,408 s, also +1,7 % (`st_cost_gate_s1_b30.json`, `st_cost_gate_s1_b20.json`). Zum Vergleich
   die Basis-Laeufe ohne ST: 8,757 gegen 7,636 s (+14,7 %); die beiden Paare streuen also weiter auseinander als die
   Kennzahl, bei n 20 ist die Mehrkosten-Aussage nur "kein grosser Aufschlag" (keine Schwelle, nur berichtet). Die
-  Tabelle `docs/measured_runtimes.md` bekommt die Zahl erst mit der Arena-Wanduhr.
+  Tabelle `docs/measured_runtimes.md` bekommt die Zahl erst mit der Arena-Wanduhr. Nachtrag zur Festlegung oben: die
+  ST-Spec von t91 ist nicht als Datei uebergeben worden, `entity_st_cost_gate.ps1` baut die ST-Variante selbst aus der
+  Basis-Spec (gleiche Wirkung, Wortlaut "mit der ST-Spec von t91" ungenau).
+  **ARENA t104/t105 (2026-12-19), Leseregel (6): DIE REIHEN-INFO TRAEGT, UND g3-b30 SCHLIESST DEN RUECKSTAND.**
+  Grundmenge je Seed 200 Paare = 400 Partien, 40 Bloecke a 5 Paare, 400 Sims beide Seiten, ST, nativer Pfad
+  (`MOSAIC_ENTITY_NATIVE` 1), Einheit Margin B minus A in Punkten je Partie, gepaart je Block gegen t91/t92
+  (`tools/probes/paired_reference_arena_summary.py`, Ergebnis `g3_b30_vs_b20_paired_t104_t105.json`).
+  | Seed | b30 gegen b18 | b20 gegen b18 (t91/t92) | gepaart b30 minus b20 |
+  | --- | --- | --- | --- |
+  | 1 (t104) | +5,96 (SE 0,76, z 7,8; Siege 251 / 400) | -5,55 | +11,52 (SE 1,31, z 8,8) |
+  | 2 (t105) | +3,52 (SE 1,01, z 3,5; Siege 237 / 400) | -4,90 | +8,42 (SE 1,35, z 6,3) |
+  | gepoolt, 80 Bloecke | +4,74 (SE 0,64, z 7,4) | | **+9,97 (SE 0,95, z 10,5)** |
+  Lesung (6), Teil 1: +9,97 >= +2,0 und z >= 2, die Reihen-Info traegt im Spiel. Teil 2: g3-b30 gegen g3-b18 gepoolt
+  +4,74, also nicht unter -1,0, sondern klar UEBER dem Lehrer mit Loeser-Eingaben: der Weg zur Linie ohne Loeser ist
+  offen (Nutzer-Entscheid g4-Erzeuger, par.4i-g; die Wahl "g3-b30, wenn es so bleibt" in
+  `PREREG_entity_g4_experiment_plan.md` par.11d ist damit erfuellt). b30-b18 selbst nachgerechnet aus
+  `per_pair_scores` der beiden `..._fixed200.json` (Blockmittel = Summe B minus A ueber 5 Paare / 10 Partien).
+  Netto je Runde, b30 minus b20 (B minus A, Punkte je Partie), Seed 1 / Seed 2: R1 +0,07 / +0,12, R2 +1,26 / +1,36,
+  R3 +3,34 / +2,04, R4 +2,16 / +1,76, R5 +1,49 / +1,63. Der Gewinn liegt in R2-R5, R1 traegt nichts (passt dazu, dass
+  die Reihen-Info die Projektion der Musterreihen ersetzt, die erst ab gefuellten Reihen zaehlt; HERLEITUNG).
+  Sechs Kennzahlen, Seite B, b30 | b20 je Seed 1 / Seed 2 (Mittel je Partie): volle Spalten 1,370 | 1,032 /
+  1,240 | 1,052; maximale Spaltenhoehe 5,88 | 5,71 / 5,79 | 5,71; Spalten >= 4 und >= 3 gleich (Differenz unter
+  0,04); Reihen: volle Zeilen 0,217 | 0,212 / 0,180 | 0,182, Fuellsumme 18,77 | 18,69 / 18,57 | 18,69, lange Reihen
+  vollendet 3,10 | 3,05 / 3,03 | 3,06 (unveraendert); Strafleiste 9,01 | 9,77 / 8,71 | 9,12 (weniger); eigene Punkte
+  68,96 | 61,60 / 65,60 | 59,81; Margin +5,97 | -5,56 / +3,52 | -4,90. Plattenpunkte A minus B (b18 minus b30 bzw.
+  b20): groesste Verschiebung "Vertikale Reihen" -4,16 gegen +0,89 (Seed 1) und -3,50 gegen +0,05 (Seed 2), dazu
+  Spezialfelder +1,89 gegen +2,56 / +0,02 gegen +1,25; die uebrigen Kriterien unter 1,1 Punkte (n 61-87 Partien je
+  Kriterium, Kriterium aktiv). Der Gewinn kommt also vor allem ueber Spalten (volle Spalten +0,34 / +0,19, Platte
+  "Vertikale Reihen") und weniger Strafleiste, nicht ueber Reihenvollendung.
+  Laufzeit: t104 4.593,6 s Wanduhr, 11,48 s je Partie, 14 Threads, GEBREMST (waehrend des Laufs Commits und ein
+  Replay-Abgleich von t91 Block 1); t105 3.589,8 s, 8,97 s je Partie, 14 Threads, keine bekannte Nebenlast.
+  Naechster Schritt (par.4i-h-10 Punkt 7): Wheel mit Weg A bauen, Anker-Invarianz, Abnahme-Sonde.
 - **Schritt B, Verzweigung.** Lernbar: Eingang bzw. Bauform des Linien-Netzes aendern (F2), als Kaltstart-Ast (passt
   zu T6 im g4-Plan, `PREREG_entity_g4_experiment_plan.md` Zeile 49). Nicht lernbar in einem Vorwaertspass dieser
   Groesse: dann bleibt es Rechnen, also Suche (V, V-jetzt) oder eine berechnete Eingabe; die g4-Schleife (par.4i-g)
