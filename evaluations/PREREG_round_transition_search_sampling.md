@@ -1818,6 +1818,11 @@ der Loeser so, wie er sie im Hot-Path setzt (GREEDY-Allokation, `exact = false`,
 die `tiled_max_row`-Sperre gelten wie im echten Tiling. Das ist Wert fuer Wert
 dieselbe Wahrheitsquelle wie die Punktevorschau der Anzeige und wie
 `estimated_score` -- Netz-Eingabe und Anzeige koennen nicht auseinanderlaufen.
+**Korrektur 2026-12-19:** "die `tiled_max_row`-Sperre gelten wie im echten Tiling" war im Bestand nicht erfuellt.
+Im Drafting stand die Sperre der VORRUNDE noch (Zuruecksetzen erst beim Uebergang zum Tiling, `game.rs:1421`); die
+Vorschau rechnete darum in rund einem Fuenftel der Drafting-Zustaende der Runden 2-5 mit einer Sperre, die im echten
+Tiling nicht mehr gilt (`PREREG_entity_net_tiling.md` par.4i-h-10). Seit Weg A (Commit `1321c799`) setzen die
+Loeser-Einstiege die Sperre ausserhalb der Phase Tiling auf -1 zurueck; erst damit gilt der Satz oben.
 
 **Vorderseiten-Sicht:** die Projektion liest nur, was am Tisch offen liegt --
 Musterreihen, Strafleiste, Kuppelraster und Bonuschips BEIDER Spieler

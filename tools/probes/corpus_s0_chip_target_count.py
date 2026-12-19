@@ -4,11 +4,13 @@
 Auftrag: PREREG_entity_g4_experiment_plan.md par.11d Punkt 1. Aufruf: python -X utf8 tools/probes/corpus_s0_chip_target_count.py <klasse> ...
 """
 import sys, glob, collections, random
-sys.path.insert(0, '.'); sys.path.insert(0, 'engine/py')
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'engine' / 'py'))
 from corpus_io import load_records
 from chip_policy_target import chip_policy_distribution
 for cls in sys.argv[1:]:
-    allf = sorted(glob.glob(f'data/selfplay_{cls}_2*.pkl'))
+    allf = sorted(glob.glob(str(ROOT / 'data' / f'selfplay_{cls}_2*.pkl')))
     files = allf[:]; random.Random(1).shuffle(files); files = files[:20]
     chooser = collections.Counter(); n = 0; targets = 0
     for f in files:

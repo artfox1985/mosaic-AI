@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A gebaut (Reihen-Sperre der Vorrunde an den Loeser-Einstiegen zurueckgesetzt): Wheel jetzt bauen, dann Anker und Abnahme-Sonde, bei Anker ROT Nutzer-Entscheid (par.4i-h-10 Punkt 7); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert und abgenommen (0 Abweichungen), Anker-Drift ROT: Nutzer-Entscheid neues Leitersegment oder Ruecknahme (par.4i-h-10 Punkt 8); Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal mit derselben veralteten Sperre (par.4i-h-10 Punkt 7); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2737,7 +2737,7 @@ Vorrunde (`tiling_solver.rs:125-131`). Die Chip-Vorschau der Loeser-Eingaben spe
 Reihen, die am echten Rundenende frei sind. **Geprueft am 2026-12-18, Ergebnis in par.4i-h-10:** es wird nirgends
 abgefangen und greift in 20,7 % der Drafting-Zustaende.
 
-### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Sonde gelaufen, Weg A gebaut, Wheel nach t104/t105)
+### par.4i-h-10 Fehler: die Loeser-Vorschau rechnet im Drafting mit der Reihen-Sperre der Vorrunde (2026-12-18; Weg A gebaut und abgenommen 2026-12-19, Anker ROT: Nutzer-Entscheid)
 
 **Nutzer-Entscheid 2026-12-18:** *"das ist ein fehler und gehört korrigiert."* Und zur Reichweite: *"estimated score
 wird zwar hinfällig wenn net tiling life geht für das netz. aber für die server games bleibt es ja aktiv"*. Die
@@ -2861,8 +2861,8 @@ Alternative hier.
   den Satz in `PREREG_round_transition_search_sampling.md` par.18.2 (Zeile 1818) richtigstellen; die Fix-Grenze fuer
   Elo-Kanten registrieren (Punkt 4).
 
-**7. WEG A GEBAUT (2026-12-18, Nutzer: *"kümmer dich um die implementierung weg a aus par.4i-h-10"*); Wheel noch NICHT
-installiert.**
+**7. WEG A GEBAUT (2026-12-18, Nutzer: *"kümmer dich um die implementierung weg a aus par.4i-h-10"*); Wheel seit
+2026-12-19 installiert (Punkt 8).**
 
 - **Bau, abweichend vom Auftrag in Punkt 6, mit Grund:** nicht in `chippable_rows`, sondern an den Einstiegen des
   Loesers. Grund: die Loeser-Rekursion spielt das Tiling auf KLONEN des Ausgangszustands durch; die tragen dessen Phase
@@ -2895,3 +2895,25 @@ installiert.**
   und die Abnahme an echten Stellungen aus Punkt 6 (Sonde `stale_tiling_lock_in_solver_preview.py`, erwartet 0
   abweichende Zustaende). Ab dann gilt die Fix-Grenze: Kanten von Spielern mit Loeser-Eingaben davor und danach werden
   nicht gemischt.
+
+**8. WHEEL UND ABNAHME (2026-12-19, nach t104/t105, Maschine frei, keine bekannte Nebenlast).**
+
+- **Wheel:** `maturin build --release` aus `1321c799` (Weg A), 36,9 s, installiert.
+- **Anker-Invarianz** (`/mosaic-anchor-invariance`, `hv4_anchor`, 10 Partien, 1.763 Schritte): Drift **ROT**, erste
+  Abweichung Schritt 0, Feld `/scores[0]` (die Endstaende der Partien weichen ab; `/game_seed` additiv, nicht rot),
+  21,8 s (`anchor_drift_wega_wheel_20261219.json`). Konservierung (`--venv`) **GRUEN**
+  (`anchor_conservation_wega_20261219.json`). Einzige Engine-Aenderung seit dem gruenen Drift-Lauf auf dem
+  Schritt-B-Wheel (`1e3a9030`, 2026-12-18) ist `1321c799`, also Weg A (`git log -- engine/src`). Wie in Punkt 4
+  erwartet. **Nutzer-Entscheid:** Anker neu setzen (neues Leitersegment) oder Weg A zuruecknehmen; bis dahin keine
+  Elo-Kante ueber die Fix-Grenze.
+- **Abnahme an echten Stellungen** (`stale_tiling_lock_in_solver_preview.py`, dieselbe Grundmenge wie Punkt 2:
+  `data/window_entity_g3_val.txt`, 100 Dateien, Kontrolle jeder 20., Einheit Drafting-Zustand): von 119.890
+  exponierten Zustaenden weichen **0** ab (vorher 31.330, davon `estimated_score` 30.726); Kontrolle 1.558 Zustaende, 0
+  Abweichung. Gegenprobe: der im Record GESPEICHERTE `estimated_score` (alter Motor) weicht jetzt in genau 30.726
+  Zustaenden vom neu gerechneten ab, derselben Zahl wie die alte Fehlerzaehlung (`stale_tiling_lock_in_solver_preview
+  _wega.json`; 412,8 s, 1 Thread).
+- **Tests:** Python-Suite 1.428, 1 rot, 5 uebersprungen; rot war `test_every_corpus_io_importer_has_an_absolute_anchor`
+  wegen der neuen Sonde `corpus_s0_chip_target_count.py` (relativer Pfad, kein Zusammenhang mit Weg A), behoben,
+  Test gruen. Rust-Suite siehe Punkt 7.
+- **Folge fuer die Korpora:** alle Records vor `1321c799` tragen in den Loeser-Eingaben die alten Werte; die
+  g4-Erzeugung laeuft auf diesem Wheel (`PREREG_entity_g4_experiment_plan.md` par.11d).
