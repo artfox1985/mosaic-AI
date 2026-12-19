@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Weg A installiert, Anker-Drift ROT: Leiter bleibt; Wheel mit Befund 4/5 bauen, Anker pruefen; versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Nutzer-Entscheid Bau der Arme V und V-jetzt, Review liegt vor (par.4i-h-9: V-Wurzel als Abstieg im Baum zuerst, V-jetzt zurueckstellen); Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); versionierte Formel Befund 1 plus 2 bauen und Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Entscheid Rueckbau --trainable-groups, --label-* und --file-weight-share (par.4i-h-4 Punkte 3e, 3f); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -2977,9 +2977,25 @@ Spezialfliese zaehlt nicht als Nachbar ihres Ausloesers (Nutzer 2026-09-14, roun
 (serialize.rs:1660); Phantomsteine in `projected_unplaceable_penalty`; gierige Chipwahl; kein Doppelaufruf von
 `apply_end_scoring`.
 
-**Wheel:** Befunde 4 und 5 sind im Code, das installierte Wheel ist noch das Weg-A-Wheel (die Bruecke laeuft darauf).
-Neubau, Anker-Drift (Befund 5 schreibt nur bei fertigem Tiling-Spieler, Befund 4 nur Diagnosefelder: erwartet GRUEN,
-ungeprueft) und Suite danach.
+**Wheel (gebaut 2026-12-19 nach den Arenen):** `maturin build --release` aus `34c70176` (Befunde 4 und 5 aus
+`9a35f035`), installiert. Anker-Invarianz, je 10 Partien des Artefakt-Rezepts, Einheit Record-Schritt:
+- Drift gegen `hv1_anchor_seg2`: ROT, erste Abweichung Schritt 0, `/scores[0]` (1.763 Schritte), dasselbe Bild wie
+  nach Weg A (par.4i-h-10); kein neuer Befund (`anchor_seg2_drift_findings45_20261219.json`).
+- Drift gegen `hv1_wega` (hv1 auf dem Weg-A-Wheel): **GRUEN**, 1.756 Schritte Feld fuer Feld gleich; einziges neues Feld
+  `/state/tiling_done` (additiv, Befund 5, nicht rot) (`hv1_wega_drift_findings45_20261219.json`). Die Befunde 4 und 5
+  bewegen hv1 also nicht.
+- Konservierung `hv1_anchor_seg2` (`--venv`): GRUEN, 1.763 Schritte (`anchor_seg2_conservation_findings45_20261219.json`).
+
+Suite: `cargo test --release` 1.065 gruen, 1 rot, 32 ignoriert (Lib-Teil 144 s, gesamt 216 s). Rot war
+`net_parity_hash_matches_champion_fixture` (Champion g3-b18s2_leafeu, 3 Partien, 8 Sims): Hash `bb0d904d3d10713e`
+statt `6a67b5400a19e6bd`, reproduzierbar. Ursache per Gegenprobe eingegrenzt: Tausch aus Befund 4 herausgenommen ->
+Hash unveraendert; `tiling_done` nicht gelesen -> unveraendert; `tiling_done` nicht GESCHRIEBEN -> alter Hash, Test
+gruen. Der Champion spielt also Zug fuer Zug dieselben Partien; der Hash laeuft ueber die Record-JSONs, und die
+Tiling-Records tragen das additive Feld. Fixture darum bewusst neu erzeugt (`erzeugt 2026-12-19`, Hash
+`bb0d904d3d10713e`), im frischen Prozess gruen. Die Commit-Aussage von `9a35f035` "ohne Wirkung auf den Spielpfad"
+bleibt damit richtig, fuer Record-Hashes gilt sie nicht. Python-Werkzeugtests (`unittest discover tools/tests`): 1.428
+Tests, 1 rot, 5 uebersprungen, 157 s; rot war der Laufzeitblock der Sonde `reachability_count_gap.py` (ohne `s_je_*`),
+ergaenzt um `s_je_datei`, Test gruen.
 
 **Entscheid Befunde 1 und 2 (Nutzer 2026-12-19, *"ja, nach den arenen bauen und kontroll-training starten"*):** beide in
 EINER neuen Formel-Version, nur fuer Netze mit eigener ONNX-Kennung (Bestandsnetze, Erzeuger g3-b30 und Anker bleiben

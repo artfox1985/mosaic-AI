@@ -16,6 +16,6 @@
 # ["state_exact_fields", "game_seed", "search_seed", "round_transition_value", "bootstrap_value", "root_win_p", "root_margin_mean", "root_margin_sq_mean", "search_sims", "tiling_choice"] (siehe NET_PARITY_EXCLUDED_FIELDS in self_play.rs).
 # Hash-Verfahren: FNV-1a-64 ueber die Record-JSONs.
 champion	g3-b18s2_leafeu
-erzeugt	2026-12-18
+erzeugt	2026-12-19
 engine	1.1.0
-hash	6a67b5400a19e6bd
+hash	bb0d904d3d10713e

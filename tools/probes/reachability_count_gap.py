@@ -119,7 +119,8 @@ def main() -> int:
         "lines_differing_by_kind": dict(kind_total),
         "examples": examples,
         "laufzeit": {"wanduhr_s": round(wall, 1), "cpu_s": round(time.process_time() - c0, 1),
-                     "threads": 1, "note": args.runtime_note},
+                     "threads": 1, "s_je_datei": round(wall / max(len(files), 1), 2),
+                     "note": args.runtime_note},
     }
     pathlib.Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
