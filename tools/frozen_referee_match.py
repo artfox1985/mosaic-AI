@@ -297,6 +297,14 @@ def golden_selftest(worker: WorkerProc, golden_probe: dict) -> list[dict]:
     return mismatches
 
 
+_PROGRESS_QUEUE = None  # Kindprozesse: Partie-Ergebnisse an den Elternprozess (Blockzeile statt Zeile je Partie)
+
+
+def _init_progress_queue(q) -> None:
+    global _PROGRESS_QUEUE
+    _PROGRESS_QUEUE = q
+
+
 def _play_block(job: dict) -> list[dict]:
     """Spielt EINEN Seed-Block in einem eigenen Prozess, mit eigenen Workern.
 
@@ -354,8 +362,11 @@ def _play_block(job: dict) -> list[dict]:
             # entsprechen (sonst stimmt jede spaetere Paarung nicht mehr).
             g["_index"] = i
             results.append(g)
-            print(f"[referee] Partie {i + 1} seed={seed}: {g['scores']} "
-                  f"winner={g['winner']} steps={g['steps']}", file=sys.stderr, flush=True)
+            if _PROGRESS_QUEUE is not None:
+                _PROGRESS_QUEUE.put((seed, list(g["scores"]), g["winner"], board_a))
+            else:
+                print(f"[referee] Partie {i + 1} seed={seed}: {g['scores']} "
+                      f"winner={g['winner']} steps={g['steps']}", file=sys.stderr, flush=True)
     finally:
         worker.close()
         if worker_a:
@@ -813,6 +824,8 @@ def main() -> int:
 
     t_start = time.perf_counter()
     t_mono = time.monotonic()
+    from arena_progress import SeedProgress
+    progress = SeedProgress(seeds, block=5)
     if len(blocks) == 1:
         # Seriell im ELTERNPROZESS -- die bereits gestarteten Worker werden
         # weiterbenutzt, kein zweiter Start. Bestandsverhalten.
@@ -834,8 +847,9 @@ def main() -> int:
             )
             g["_index"] = i
             games.append(g)
-            print(f"[referee] Partie {i + 1}/{len(seeds)} seed={seed}: {g['scores']} "
-                  f"winner={g['winner']} steps={g['steps']}", file=sys.stderr)
+            line = progress.add(seed, g["scores"], g["winner"], board_a)
+            if line:
+                print(line, file=sys.stderr, flush=True)
     else:
         # Die Eltern-Worker werden hier NICHT gebraucht -- jeder Kindprozess
         # bringt seine eigenen mit. Vorher schliessen, sonst laufen sie
@@ -843,8 +857,22 @@ def main() -> int:
         worker.close()
         if worker_a:
             worker_a.close()
-        with mp.Pool(len(blocks)) as pool:
-            parts = pool.map(_play_block, [dict(base, indexed_seeds=b) for b in blocks])
+        queue = mp.Queue()
+        with mp.Pool(len(blocks), initializer=_init_progress_queue, initargs=(queue,)) as pool:
+            pending = pool.map_async(_play_block, [dict(base, indexed_seeds=b) for b in blocks])
+            received = 0
+            while received < len(seeds):
+                try:
+                    item = queue.get(timeout=2 if not pending.ready() else 10)
+                except Exception:  # queue.Empty: nach Ende der Serie nur noch Nachzuegler abwarten
+                    if pending.ready():
+                        break
+                    continue
+                received += 1
+                line = progress.add(*item)
+                if line:
+                    print(line, file=sys.stderr, flush=True)
+            parts = pending.get()
         games = [g for part in parts for g in part]
 
     # Reihenfolge wiederherstellen: die Bloecke kommen unsortiert zurueck,

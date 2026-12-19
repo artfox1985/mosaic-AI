@@ -611,6 +611,32 @@ def first_sprt_crossing(block_logs: list[dict], lower: float, upper: float,
     return None
 
 
+def progress_line(tally: "GatingTally", n: int, max_pairs: int, block_size: int, dur: float,
+                  fixed_length: bool) -> str:
+    """Fortschrittszeile je Block: NUR was sich aendert (Nutzer 2026-12-19: unveraenderliche Werte je Block sind
+    "unnoetig und verwirrend"). Namen, Blockgroesse, Seeds und SPRT-Schranken stehen einmal im Kopf; Sweeps,
+    McNemar und KI stehen im Artefakt. Margin = Punkte je Partie, Seite A minus Seite B; z ueber die Blockmittel."""
+    pairs = tally.per_pair_scores
+    block = pairs[-n:] if n else []
+    block_margin = sum(p["a_score"] - p["b_score"] for p in block) / (2 * len(block)) if block else 0.0
+    by_block: dict = {}
+    for p in pairs:
+        by_block.setdefault(p["block_seed"], []).append((p["a_score"] - p["b_score"]) / 2)
+    means = [sum(v) / len(v) for v in by_block.values()]
+    cum = sum(means) / len(means) if means else 0.0
+    z_txt = ""
+    if len(means) > 1:
+        sd = (sum((m - cum) ** 2 for m in means) / (len(means) - 1)) ** 0.5
+        if sd > 0:
+            z_txt = f" (z {cum / (sd / len(means) ** 0.5):+.1f})"
+    total = -(-max_pairs // block_size)
+    line = (f"  Block {tally.block_idx}/{total} ({dur:.0f}s) | Siege A:B {tally.a_wins_total}:{tally.b_wins_total}"
+            f" | Margin A-B Block {block_margin:+.2f}, kumulativ {cum:+.2f}{z_txt}")
+    if not fixed_length:
+        line += f" | LLR {tally.llr:+.3f}"
+    return line
+
+
 class GatingTally:
     """Alle kumulativen Groessen des Gatings. `add_block` ist die EINE Stelle,
     die einen Block wertet: fuer frisch gespielte Bloecke und fuer die aus dem
@@ -917,7 +943,7 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
 
     print(f"Gepaartes Gating (Task #76): {name_a}@{sims_a} (c_puct={c_puct_a}) vs "
           f"{name_b}@{sims_b} (c_puct={c_puct_b}) -- Basis-Seed={base_seed}, "
-          f"Bloecke a {block_size} Paare, harter Deckel {max_pairs} Paare")
+          f"Bloecke a {block_size} Paare, harter Deckel {max_pairs} Paare; A = {name_a}, B = {name_b}")
     print(f"  SPRT: H0 p={SPRT_P0} vs. H1 p={sprt_p1}, alpha={sprt_alpha} beta={sprt_beta}, "
           f"Wald-Schranken [{sprt_lower:+.4f}, {sprt_upper:+.4f}]")
 
@@ -1005,15 +1031,7 @@ def run_paired_gating(model_a: str, model_b: str, name_a: str | None = None,
             raise IncompleteGamesError(message, report)
 
         tally.add_block(g1, g2, n, seed, dur, missing)
-        print(f"  Block {tally.block_idx} (Seed={seed}, n={n} Paare, {dur:.1f}s): kumulativ "
-              f"{name_a} {tally.a_wins_total}:{tally.b_wins_total} {name_b} | Paare "
-              f"{tally.done_pairs} (A-Sweep b={tally.pair_a_sweeps} B-Sweep "
-              f"c={tally.pair_b_sweeps} Split={tally.splits}) | "
-              f"LLR={tally.llr:+.3f} [{sprt_lower:+.3f},{sprt_upper:+.3f}] | "
-              f"Bericht-McNemar p={tally.block_logs[-1]['report_mcnemar_p']:.4f} | gepaarte Diff "
-              f"{tally.block_logs[-1]['mean_pair_diff']:+.3f} "
-              f"[{tally.block_logs[-1]['ci95'][0]:+.3f},{tally.block_logs[-1]['ci95'][1]:+.3f}]",
-              flush=True)
+        print(progress_line(tally, n, max_pairs, block_size, dur, fixed_length), flush=True)
 
         # Zwischenstand NACH jedem fertigen Block, VOR dem SPRT-Stopp: auch ein
         # Abbruch zwischen dem letzten Block und dem Artefakt verliert nichts.
