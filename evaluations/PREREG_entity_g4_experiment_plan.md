@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); c_scale-Familie nach 5c 3,72 (par.11c) -->
+<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert, offen Chip-Ziele im Altbestand, Wahl des Altbestands, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -691,3 +691,40 @@ Nutzer 2026-12-18: *"fahre mit der promotion fort"*. Abgearbeitet nach `docs/pro
    Elo-Register).
 8. **Anzeigename:** Nutzer 2026-12-18: *"neuer name is Sumsi"*. `static/js/app.js` (`AI_DISPLAY_NAME`) und die vier Texte in
    `static/index.html` tragen "Sumsi"; Tessa bleibt der Name von v35-b16.
+
+### par.11d g4-Fenster: Vorschlag registriert VOR der Erzeugung (2026-12-19, Nutzer: *"Ja, vorregistrieren"*)
+
+Auftrag 2026-12-18 (Nutzer: *"parallel kannst dir schon das fenster für g4 überlegen"*). Registriert ist die FORM des
+Fensters; die offenen Punkte unten werden vor dem Start ueber den Generationswechsel (`/mosaic-generation-turnover`)
+festgelegt. Nichts gebaut, nichts gelaufen.
+
+**Bezug g3 (geprueft):** `data/window_entity_g3_52k.txt`, 5.200 Dateien zu 10 Partien (Grundmenge: Zeilen der Liste
+ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excursion 700, dice-v2-r1 200 (zusammen
+40.000 Partien = Wuerfel 4.000, normal 8.000, Ausflug 14.000, Weg C 14.000; Tabelle `PREREG_entity_g3_window.md`
+"AUFTEILUNG GEAENDERT 2026-12-10"), g1-b58-g3-policy 400 und -excursion 400 (8.000), v35-b16-g3-excursion 400 (4.000).
+
+| Punkt | Vorschlag | Grund |
+| --- | --- | --- |
+| Groesse | 52.000 Partien, EINE Klasse, alle mit Policy | Fenster 52.000 gegen 26.000 +4,36 je Partie (z 9,0), `PREREG_entity_g3_experiment_plan.md` par.13a; groessere Fenster sind nicht gemessen |
+| Anteil Erzeuger | 40.000 Partien (77 %) vom g4-Erzeuger, zwei Seeds je Haelfte | wie g3 |
+| Arten im Erzeuger-Teil | Wuerfel 4.000, normal 8.000, Ausflug 14.000, Weg C 14.000 (10/20/35/35 %) | Uebernahme aus g3, kein eigener g4-Beleg |
+| S-Split | jede Art zur Haelfte mit S-Spec (`two_pass_symmetric` 1) und Einpass | par.4c, 50 % nach Partien |
+| Altbestand | 12.000 Partien (23 %): die 8.000 g1-b58 und 4.000 Tessa aus dem g3-Fenster, ODER statt ihrer g2-b90-Partien (Wahl offen, siehe unten) | g3: Altbestand-Tausch bei diesem n nicht aufloesbar (`PREREG_entity_g3_window.md` Zeile 409); kleinster Eingriff ist die unveraenderte Uebernahme |
+| Erzeuger-Netz | ohne Loeser-Eingaben: g3-b30, falls t104/t105 tragen (`PREREG_entity_net_tiling.md` par.4i-h-8 Leseregel (6)), sonst g3-b20 | `PREREG_entity_net_tiling.md` par.4i-g |
+| Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1), dazu S bzw. Einpass je Teil | ebd. par.4i-g; par.4c |
+| Val | 50 Dateien je Erzeuger-Seed aus dem Erzeuger-Teil (2 %), dazu unveraendert `data/window_entity_g3_val.txt` als fester Vergleichssatz ueber die Generationen | wie g3 (`PREREG_entity_g3_window.md` Zeilen 648-653) |
+| Wheel | Erzeugung erst auf dem Wheel mit Weg A (`PREREG_entity_net_tiling.md` par.4i-h-10 Punkt 7) | sonst traegt der neue Korpus den Vorschau-Fehler weiter; ob der Fix einen loeserfreien Erzeuger ueberhaupt bewegt, ist UNGEPRUEFT |
+
+**Offen vor dem Start (Nutzer bzw. Generationswechsel):**
+1. **Chip-Ziele im Altbestand.** Chip-Policy-Ziele entstehen beim Cache-Bau nur aus Tiling-Records mit
+   `tiling_choice.chooser == "s0"` (`engine/py/chip_policy_target.py` Zeilen 5-6). Ob g2-b90, g1-b58-g3 und
+   v35-b16-g3 solche Records tragen, ist UNGEPRUEFT (Pruefung: Zaehlung der Records mit `chooser` s0 je Klasse). Tragen
+   sie keine, liefert der Altbestand keine Chip-Ziele; dann waere der Erzeuger-Anteil zu erhoehen.
+2. **Altbestand: welche Klassen.** Unveraendert (g1-b58 plus Tessa) oder g2-b90 als juengster Fremdbestand.
+3. **Chip-Abschliessbarkeits-Merkmal** mit veralteter Reihen-Sperre (`PREREG_entity_net_tiling.md` par.4i-h-10
+   Punkt 7): ein loeserfreier Netz-Eingang, betrifft also g4-Netze. Entscheid vor dem ersten g4-Training, wegen
+   Record-Feldern moeglichst vor der Erzeugung.
+4. **Pass-Modus der Labels, Partienzahl und Seeds je Teil** (par.4c).
+5. **Kosten.** HERLEITUNG aus par.4c: rund 3,80 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also rund 42 h auf
+   einer Maschine. Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
+   vorher ein Probe-Chunk je Spec mit gemessener Wanduhr.
