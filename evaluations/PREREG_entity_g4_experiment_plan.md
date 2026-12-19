@@ -720,6 +720,23 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    `tiling_choice.chooser == "s0"` (`engine/py/chip_policy_target.py` Zeilen 5-6). Ob g2-b90, g1-b58-g3 und
    v35-b16-g3 solche Records tragen, ist UNGEPRUEFT (Pruefung: Zaehlung der Records mit `chooser` s0 je Klasse). Tragen
    sie keine, liefert der Altbestand keine Chip-Ziele; dann waere der Erzeuger-Anteil zu erhoehen.
+   **GEPRUEFT 2026-12-19** (Nutzer: *"Prüf ob g2 b90 und g3 b18 die s0 records tragen"*; Sonde
+   `tools/probes/corpus_s0_chip_target_count.py`, je Klasse 20 Dateien, Einheit Records, Chip-Ziel = Record, fuer den
+   `chip_policy_distribution` ein Ziel liefert):
+
+   | Klasse | Records | davon s0 | davon solver | Chip-Ziele |
+   | --- | --- | --- | --- | --- |
+   | g2-b90s1 policy / excursion / dice | 41.609 / 34.292 / 41.095 | 7.441 / 6.503 / 7.417 | 2.234 / 2.212 / 2.162 | 868 / 795 / 870 |
+   | g2-b90s2 policy / excursion / dice | 41.230 / 34.663 / 40.908 | 7.393 / 6.442 / 7.372 | 2.217 / 2.257 / 2.227 | 859 / 794 / 902 |
+   | g1-b58-g3 policy / excursion | 41.364 / 34.745 | 7.343 / 6.395 | 2.241 / 2.253 | 891 / 797 |
+   | v35-b16-g3 excursion (Tessa) | 33.648 | 0 | 8.496 | 0 |
+   | DAgger g3-b20s1 r1 / r1b (Lehrer g3-b18) | 41.012 / 41.016 | 7.450 / 7.415 | 2.272 / 2.235 | 916 / 913 |
+   | DAgger g3-b20s2 r1 / r1b (Lehrer g3-b18) | 40.724 / 40.990 | 7.410 / 7.423 | 2.251 / 2.294 | 930 / 896 |
+
+   Folge: g2-b90 und g1-b58-g3 tragen S0-Records und Chip-Ziele, der Tessa-Anteil (4.000 Partien) traegt keine. Einen
+   Self-Play-Korpus MIT g3-b18 als Spieler gibt es nicht (`data/selfplay_g3-b18*` leer); die DAgger-Korpora spielt der
+   Schueler g3-b20, sie tragen S0 ebenfalls. Fuer das g4-Fenster heisst das: der Tessa-Anteil liefert keine Chip-Ziele
+   (Wahl unter Punkt 2).
 2. **Altbestand: welche Klassen.** Unveraendert (g1-b58 plus Tessa) oder g2-b90 als juengster Fremdbestand.
 3. **Chip-Abschliessbarkeits-Merkmal** mit veralteter Reihen-Sperre (`PREREG_entity_net_tiling.md` par.4i-h-10
    Punkt 7): ein loeserfreier Netz-Eingang, betrifft also g4-Netze. Entscheid vor dem ersten g4-Training, wegen
