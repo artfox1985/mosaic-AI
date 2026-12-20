@@ -24,7 +24,6 @@ use crate::state::GameState;
 // sich gegenseitig benutzen) -- anders als bei der Python-Seite in Schritt C,
 // wo ein Rueckimport einen echten Zyklus erzeugt haette.
 use crate::net_mcts::{read_f64_env, floor_penalties, FLOOR_SHAPING_SCALE};
-use crate::scoring::scoring_progress;
 
 // ── Langreihen-Initiierung (PREREG_long_row_payoff.md par.3/B1) ─────────────
 
@@ -92,115 +91,14 @@ pub(crate) fn floor_shaping_delta_ego(state: &GameState, ego: usize, opp_bias: f
     (own - opp_bias * opp) / FLOOR_SHAPING_SCALE
 }
 
-// ── Wertungsplatten-Shaping (Task #93) ──────────────────────────────────────
-// Rekonstruiert 2026-07-27 aus Commit 3b7f36b/344970f (Worktree
-// `worktree-plate-shaping`, nach der A/B-Messung aufgeraeumt/geloescht) --
-// Nutzer-Anstoss: erneut fuer einen Folgetest (Task #5, Rang-Invarianz-
-// Hypothese der Gumbel-Suche) brauchbar machen. Inhaltlich UNVERAENDERT
-// gegenueber dem Original, siehe evaluations/STATUS.md Abschnitt
-// "Wertungsplatten-Shaping A/B (Task #93, 2026-07-25)" fuer das damalige
-// A/B-Ergebnis (p=0.7111, GEGEN Merge -- ENABLED bleibt daher `false`).
-
-/// Skala für das Wertungsplatten-Fortschritts-Additiv, gleiche Größenordnung
-/// wie `FLOOR_SHAPING_SCALE`/`VALUE_SCALE` (50.0) -- macht die Korrektur
-/// direkt vergleichbar mit dem own-minus-opp-Score-Margin, das `value`/
-/// `points_forecast` schon als Trainingsziel verwenden (gleiche Begründung
-/// wie bei `FLOOR_SHAPING_SCALE`).
-pub(crate) const PLATE_SHAPING_SCALE: f64 = 50.0;
-
-/// Gewicht des Wertungsplatten-Fortschritts-Additivs relativ zum
-/// Netz-Blattwert (Task #93, analog `FLOOR_SHAPING_WEIGHT`). Startwert 0.3
-/// aus Analogie zum validierten Floor-Shaping übernommen -- war der
-/// A/B-Testgegenstand (siehe `PLATE_SHAPING_ENABLED`-Kommentar für das
-/// Ergebnis), NICHT weiter rekalibriert (der Toggle blieb aus, eine
-/// Fein-Kalibrierung des Gewichts wäre reine Spekulation ohne neuen Beleg).
-pub const PLATE_SHAPING_WEIGHT: f64 = 0.3;
-
-/// Toggle für das Wertungsplatten-Shaping (Task #93, Compile-Konstante --
-/// Arm OFF/ON per Wheel-Rebuild wie beim Value-Shrinkage-A/B, siehe
-/// `VALUE_SHRINK_ENABLED`). `false` (Standard) = byte-identisches
-/// Bestandsverhalten, der Additiv-Block in `make_node` wird dann gar nicht
-/// erst ausgeführt (siehe `apply_plate_shaping`). Paritätstest:
-/// `plate_shaping_disabled_is_exact_identity`.
-///
-/// GEPAARTER A/B GEFAHREN (2026-07-25, `tools/paired_arena_plate_ab.py`,
-/// `v15_best`@400 vs. `v14b_best`@400, 100 seed-gepaarte Spiele je Arm,
-/// identischer Basis-Seed 9315 in beiden Armen): Arm OFF 58:42 (Score 35.3
-/// vs. 31.0, Floor 14.2 vs. 17.4), Arm ON 61:39 (Score 35.9 vs. 29.2, Floor
-/// 13.7 vs. 17.8) -- ON liegt zwar numerisch vorn, aber die Diskordanz
-/// (b=16 ON-only-Siege, c=13 OFF-only-Siege) ist klein und nicht signifikant
-/// (exakter McNemar p=0.7111). Evidenzregel (siehe MEMORY.md/STATUS.md-
-/// Präzedenzfälle, z.B. `VALUE_SHRINK_ENABLED`) verlangt p<0.05 UND Vorteil
-/// für ON -- nur Ersteres fehlt hier klar. Bleibt daher AUS. Details:
-/// `evaluations/STATUS.md` Abschnitt "Wertungsplatten-Shaping A/B (Task #93,
-/// 2026-07-25)".
-/// Seit 2026-09-06 an das Cargo-Feature `plate_shaping` gebunden (Default aus):
-/// derselbe compile-time-Wert wie zuvor `false`, aber Tests koennen den Zustand
-/// per `#[cfg(feature = "plate_shaping")]` unterscheiden statt zur Laufzeit zu
-/// ueberspringen (net_mcts.rs `plate_shaping_disabled_search_matches_pre_task93_tree`).
-/// Mess-Wheel-Arm: `cargo build --features plate_shaping`.
-pub const PLATE_SHAPING_ENABLED: bool = cfg!(feature = "plate_shaping");
-
-/// Exakte, JETZT SCHON feststehende Wertungsplatten-Fortschritts-Differenz
-/// (Spieler0 minus Spieler1) -- reine State-Funktion
-/// ([`crate::scoring::scoring_progress`], dieselbe stetige Fortschritts-
-/// Heuristik, die die DFS-Blattbewertung in `mcts.rs::player_total` schon
-/// lange nutzt), KEIN Netz-Forward-Pass, analog `floor_shaping_delta`.
-/// `scoring_progress` selbst fällt bei voller Plattenfüllung exakt auf den
-/// echten `calculate_end_scoring`-Punktwert zurück (siehe dortiger
-/// Kommentar) -- keine Doppelzählung mit dem tatsächlichen Endwertungs-Score.
-pub(crate) fn plate_shaping_delta(state: &GameState) -> f64 {
-    let mine = scoring_progress(&state.players[0], &state.scoring_tile_ids);
-    let theirs = scoring_progress(&state.players[1], &state.scoring_tile_ids);
-    (mine - theirs) / PLATE_SHAPING_SCALE
-}
-
-/// Wendet das Wertungsplatten-Shaping-Additiv (Task #93, Experiment
-/// "Marginal-Delta" 2026-07-27, Task #8) auf BEIDE Blattwert-Perspektiven
-/// `[Spieler0, Spieler1]` an -- muss NACH dem Floor-Shaping-Additiv
-/// aufgerufen werden (koexistiert additiv, siehe Aufrufstelle in
-/// `make_node`). Bei `PLATE_SHAPING_ENABLED=false` (Standard) exakte
-/// Identität -- der Block wird komplett übersprungen, nicht nur numerisch
-/// neutralisiert, damit garantiert byte-identisches Bestandsverhalten
-/// erhalten bleibt.
-///
-/// URSPRUENGLICHE Version (Task #93) wandte `tanh` auf den ABSOLUTEN
-/// `plate_shaping_delta(state)` an -- A/B-Nullergebnis (p=0.7111). Task #5
-/// (Gumbel-Rang-Invarianz-Diagnose) liefert die Erklaerung: alle
-/// Geschwister-Kandidaten eines Knotens teilen denselben grossen
-/// Baseline-Fortschritt (nur EIN Zug unterscheidet sie), `tanh` an dieser
-/// Stelle hat dort eine kleine Ableitung (`tanh'(baseline)` sinkt mit
-/// wachsendem |baseline|) -- die tatsaechlich entscheidungsrelevante
-/// MARGINALE Differenz zwischen Geschwistern wird dadurch mit `tanh'
-/// (baseline)` gedaempft, nicht durch `tanh'(0)=1` wie beabsichtigt.
-/// Fix: `tanh` auf die Differenz zum ELTERNKNOTEN anwenden (isoliert den
-/// Beitrag GENAU dieses Zugs, eliminiert die gemeinsame Baseline VOR der
-/// Nichtlinearitaet statt danach). Bei fehlendem Elternknoten (Wurzel --
-/// hat keine Geschwister-Vergleichsbasis) bleibt der Shift 0.
-pub(crate) fn apply_plate_shaping(value: [f64; 2], state: &GameState, parent_state: Option<&GameState>) -> [f64; 2] {
-    if !PLATE_SHAPING_ENABLED {
-        return value;
-    }
-    let shift = PLATE_SHAPING_WEIGHT * plate_shaping_marginal(state, parent_state).tanh();
-    [(value[0] + shift).clamp(0.0, 1.0), (value[1] - shift).clamp(0.0, 1.0)]
-}
-
-/// Marginaler Wertungsplatten-Fortschrittsbeitrag GENAU des Zugs, der von
-/// `parent_state` zu `state` führte -- isoliert von der gemeinsamen
-/// Baseline (siehe `apply_plate_shaping`-Kommentar). `None` (Wurzel, kein
-/// Elternknoten) -> 0.0 (kein Shift, keine Geschwister-Vergleichsbasis).
-/// Eigene, ungated Funktion (nicht hinter `PLATE_SHAPING_ENABLED`), damit
-/// die reine Formel unabhängig vom Toggle testbar ist.
-pub(crate) fn plate_shaping_marginal(state: &GameState, parent_state: Option<&GameState>) -> f64 {
-    match parent_state {
-        Some(ps) => plate_shaping_delta(state) - plate_shaping_delta(ps),
-        None => 0.0,
-    }
-}
+// Das Wertungsplatten-Shaping der Differenzform (Task #93, Compile-Toggle
+// `plate_shaping`, A/B-Ergebnis p=0.7111 GEGEN Merge) ist am 2026-12-20
+// zurueckgebaut (docs/test_review_2026-12-19/dead_arm_removal_plan.md, Schritt 1);
+// die Formel steht in der Git-Historie.
 
 // ── Wertungsplatten-EGO-Shaping (Nutzer-Auftrag 2026-08-10) ─────────────────
-// Eigenstaendiges, VOM Task-#93-Plattenshaping oben UNABHAENGIGES Additiv --
-// nicht zu verwechseln, drei Unterschiede:
+// Eigenstaendiges Additiv. Abgrenzung zum frueheren Task-#93-Plattenshaping
+// (Differenzform, 2026-12-20 zurueckgebaut), drei Unterschiede:
 //   1. Formel: `scoring_progress_alpha` (parametrisierter Exponent, eigene
 //      Funktion in `scoring.rs`) statt `scoring_progress` (fest `alpha=2`,
 //      der Heuristik-Anker -- bleibt unangetastet, siehe dortige Doku).
@@ -213,29 +111,23 @@ pub(crate) fn plate_shaping_marginal(state: &GameState, parent_state: Option<&Ga
 //      innerhalb der Suche. "NUR das eigene Brett" heisst NUR: kein
 //      Cross-Term zwischen den Spielern (Index i haengt nicht von
 //      `players[1-i]` ab) -- NICHT, dass der Gegner-Fortschritt ignoriert
-//      wird. KEINE mine-minus-theirs-Differenz wie `plate_shaping_delta`
+//      wird. KEINE mine-minus-theirs-Differenz wie das fruehere `plate_shaping_delta`
 //      (stehende, unabhaengig begruendete Anforderung: eine Differenzform
 //      macht 55:50 schlechter als 30:15, siehe Test `apply_wertung_shaping_
 //      with_rejects_difference_form_same_margin_different_level`).
-//   3. Absolut statt marginal: kein Eltern-Delta wie `plate_shaping_marginal`
-//      (dessen Baseline-Trick loest ein Gumbel-Geschwistervergleichsproblem,
-//      das hier nicht Gegenstand des Auftrags war).
+//   3. Absolut statt marginal: kein Eltern-Delta wie das fruehere
+//      `plate_shaping_marginal` (dessen Baseline-Trick loeste ein
+//      Gumbel-Geschwistervergleichsproblem, das hier nicht Gegenstand war).
 //   4. Runtime-Knopf-Muster: zwei einfache `MOSAIC_*`-Env-Vars (Gewicht +
 //      Exponent), analog `floor_shaping_weight`/`floor_shaping_opp_bias`
-//      (OnceLock<f64>, EINMAL gelesen), statt eines Compile-Konstante-Togges
-//      wie `PLATE_SHAPING_ENABLED`.
-// Beide Additive sind unabhaengig voneinander AN/AUS-schaltbar und komponieren
-// rein additiv, falls beide je aktiviert wuerden (hier: Anwendungsreihenfolge
-// NACH dem Plattenshaping oben, siehe Aufrufstellen in `make_node`/
-// `net_leaf_eval`).
+//      (OnceLock<f64>, EINMAL gelesen), statt eines Compile-Konstante-Togges.
 
 /// Skala fuer das Wertungsplatten-EGO-Shaping, gleiche Groessenordnung wie
-/// `FLOOR_SHAPING_SCALE`/`PLATE_SHAPING_SCALE` (beide 50.0) -- macht die
+/// `FLOOR_SHAPING_SCALE` (ebenfalls 50.0) -- macht die
 /// Korrektur direkt vergleichbar mit dem own-minus-opp-Score-Margin, das
 /// `value`/`points_forecast` schon als Trainingsziel verwenden (`VALUE_SCALE`
-/// in `neural_net.py`, ebenfalls 50.0). Eigene Konstante statt Wiederverwendung
-/// von `PLATE_SHAPING_SCALE` -- unabhaengig nachkalibrierbar, ohne das andere
-/// (unabhaengige) Additiv zu beeinflussen.
+/// in `neural_net.py`, ebenfalls 50.0). Eigene Konstante, unabhaengig
+/// nachkalibrierbar.
 pub(crate) const WERTUNG_SHAPING_SCALE: f64 = 50.0;
 
 /// Default-Gewicht des Wertungsplatten-EGO-Shaping-Additivs -- `0.0` = AUS,
@@ -638,11 +530,11 @@ pub(crate) fn scoring_scale_for_round(round_number: u32, profile_active: bool) -
 /// Skalierung: `scoring_progress_alpha` liefert PUNKTE, `value` sind
 /// Gewinnwahrscheinlichkeiten -- Normierung ueber `tanh(punkte /
 /// WERTUNG_SHAPING_SCALE)` (siehe dortige Doku), gleiche Konvention wie
-/// `floor_shaping_delta`/`plate_shaping_delta`. JEDER Spieler bekommt seinen
+/// `floor_shaping_delta`. JEDER Spieler bekommt seinen
 /// EIGENEN, unabhaengigen Shift aus seinem EIGENEN Brett (`state.players[i]`)
-/// -- keine mine-minus-theirs-Kopplung wie beim Plattenshaping oben, siehe
-/// Modul-Kommentar. Ergebnis wird wie die bestehende Floor-/Platten-Additiv-
-/// Logik auf `[0,1]` geklemmt.
+/// -- keine mine-minus-theirs-Kopplung wie beim frueheren Plattenshaping, siehe
+/// Modul-Kommentar. Ergebnis wird wie die bestehende Floor-Additiv-Logik
+/// auf `[0,1]` geklemmt.
 ///
 /// Volle Form: Gewicht UND Exponent je Kriterium, plus den absoluten
 /// Gegenterm (Strafleiste `floor_w`). Ein Gewicht 0 schaltet das jeweilige
@@ -1068,11 +960,11 @@ fn warn_ownership_conj_unavailable_once(len: usize) {
 // Eigener Knopf, eigene Formel (`unlock_progress_beta`, scoring.rs) --
 // UNGEGATET (zahlt unabhaengig von `scoring_tile_ids`, siehe dortiger
 // Kommentar), ABSOLUT statt marginal (bewusst KEIN Eltern-Delta wie
-// `plate_shaping_marginal` -- eine Differenzform waere potentialbasiert und
+// das fruehere `plate_shaping_marginal` -- eine Differenzform waere potentialbasiert und
 // liesse die Zugwahl strukturell unberuehrt, das ist hier explizit NICHT
 // gewollt: der Term soll echte Praeferenz fuer Freischalt-Fortschritt in die
 // Suche tragen, nicht nur eine neutrale Reparametrisierung sein). Je Spieler
-// ABSOLUT wie das Wertungsplatten-Shaping oben (siehe dortiger Kommentar,
+// ABSOLUT wie das Wertungsplatten-EGO-Shaping oben (siehe dortiger Kommentar,
 // Nutzer-Korrektur 2026-08-11) -- BEIDE Spieler unabhaengig ueber ihr
 // EIGENES Brett, kein Cross-Term, keine mine-minus-theirs-Differenz. Gleiche
 // Skala (`tanh(x/50.0)`).

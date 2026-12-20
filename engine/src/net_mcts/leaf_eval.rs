@@ -422,7 +422,7 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
     // `MOSAIC_OWNERSHIP_W` ungesetzt (Default 0,0) exakte Identitaet --
     // `apply_ownership_shaping` steigt VOR jeder Rechnung aus.
     apply_ownership_shaping(
-        apply_scoring_shaping(apply_value_shrink(raw, state.round_number), state),
+        apply_scoring_shaping(raw, state),
         state,
         &own_map,
     )

@@ -20,8 +20,7 @@ Vorfalls-Herkunft steht in `pitfalls.md`.
   2026-09-01). Der Seed faellt je Block, alle Paare eines Blocks teilen die
   Spiel-Population; 5 gibt bei 80 Partien 16 gleiche Bloecke statt 25/25/25/5.
   Seit 2026-09-01 ist 5 der Default in `paired_gating.py`,
-  `paired_arena_env_ab.py`, `hybrid_paired_arena.py`, `paired_arena_plate_ab.py`
-  und `paired_arena_shrink_ab.py`; eine andere Blockgroesse wird EXPLIZIT
+  `paired_arena_env_ab.py` und `hybrid_paired_arena.py`; eine andere Blockgroesse wird EXPLIZIT
   gesetzt und in der Prereg genannt. Vorfaelle in `pitfalls.md`.
 - **Aufloesung schlaegt Sparsamkeit.** Bei n=400 streut dieselbe Konfiguration
   um 5,75 Prozentpunkte; der Seed bewegt die Metrik 4- bis 6-mal staerker als

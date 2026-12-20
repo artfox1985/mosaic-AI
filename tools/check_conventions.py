@@ -515,12 +515,10 @@ def check_prereg_index_consistency(staged_only: bool, staged_files: set[str]) ->
 # einem fruehen `return` unmittelbar (<= 3 Zeilen) nach einer Zeile, die wie
 # eine Voraussetzungs-Pruefung aussieht (`exists()`, `is_err()`,
 # `let Ok(..) = .. else`, `uebersprungen`-Meldung). Treffer in Nicht-Test-
-# Code sind moeglich (deshalb Warnung). Bekannter, BEGRUENDETER Bestands-
-# Treffer (bleibt): net_mcts.rs `plate_shaping_disabled_search_matches_
-# pre_task93_tree` -- Skip haengt an der Compile-Zeit-Konstante
-# PLATE_SHAPING_ENABLED (Mess-Wheel-Arm), nicht an einer fehlenden Fixture;
-# der Test soll in BEIDEN Toggle-Zustaenden gruen bleiben (dortiger
-# Kommentar). Jede NEUE Warnung dagegen verdient einen Blick.
+# Code sind moeglich (deshalb Warnung). Der frueher bekannte Bestands-Treffer
+# (`plate_shaping_disabled_search_matches_pre_task93_tree`, Compile-Toggle
+# `plate_shaping`) ist mit dem Rueckbau vom 2026-12-20 entfallen; jede
+# Warnung verdient einen Blick.
 # `let Some(` gehoert dazu (ergaenzt 2026-09-21): ohne es lief der Anlassfall vom
 # 2026-09-20 an BEIDEN Haelften der Regel vorbei -- ein Test lud ein Modell ueber
 # `let Some(net) = load_...() else { return }`, und weder der Ausloeser noch das

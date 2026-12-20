@@ -154,7 +154,7 @@ fn w_root_has_one_plate_edge_and_g_root_is_unchanged() {
     st_g.current_player = 1 - w;
     let mk = |c: &SearchConfig| {
         let mut r = StdRng::seed_from_u64(2);
-        make_node(&net, None, st_g.clone(), None, None, None, 0.0, 1 - w, &mut r, c)
+        make_node(&net, None, st_g.clone(), None, None, 0.0, 1 - w, &mut r, c)
     };
     let (on, off) = (mk(&cfg(Some(w))), mk(&cfg(None)));
     assert!(on.dice_members.is_none());
@@ -305,7 +305,7 @@ fn assigned_plate_has_exactly_one_outcome() {
     let w = st.current_player;
     let c = cfg(Some(w));
     let mut rng = StdRng::seed_from_u64(9);
-    let mut nodes = vec![make_node(&net, None, st, None, None, None, 0.0, w, &mut rng, &c)];
+    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &mut rng, &c)];
     let pos = nodes[0].untried.iter().position(|(a, _)| is_dome_plate_action(a)).unwrap();
     let (act, prior) = nodes[0].untried.remove(pos);
     let cid = push_dice_chance_node(&mut nodes, 0, act, prior);
@@ -398,7 +398,7 @@ fn chance_node_value_is_the_visit_mean_over_outcomes() {
     let w = st.current_player;
     let c = cfg(Some(w));
     let mut rng = StdRng::seed_from_u64(5);
-    let mut nodes = vec![make_node(&net, None, st, None, None, None, 0.0, w, &mut rng, &c)];
+    let mut nodes = vec![make_node(&net, None, st, None, None, 0.0, w, &mut rng, &c)];
     let pos = nodes[0].untried.iter().position(|(a, _)| is_dome_plate_action(a)).unwrap();
     let (act, prior) = nodes[0].untried.remove(pos);
     let cid = push_dice_chance_node(&mut nodes, 0, act, prior);

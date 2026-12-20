@@ -40,8 +40,7 @@ pub struct RootValueDebug {
     /// zu `win_prob`.
     pub win_prob_calibrated: f64,
     /// `blended_leaf_win_prob` (KataGo-Blend, MIT Task-#30-Kalibrierung auf
-    /// `wr`) NACH der Value-Shrinkage (Task #78, aktuell
-    /// `VALUE_SHRINK_ENABLED=false` ⇒ Identität) -- exakt die Größe, die
+    /// `wr`) -- exakt die Größe, die
     /// tatsächlich als Blattwert in die Suche einfließt, NUR noch ohne das
     /// Floor-Shaping-Additiv (separat ausgewiesen).
     pub blended_utility: f64,
@@ -94,12 +93,7 @@ pub(super) fn compute_root_value_debug(
     // Task #30: additiv, roher UND korrigierter Wert nebeneinander (siehe
     // `RootValueDebug::win_prob_calibrated`-Doku).
     let win_prob_calibrated = calibrate_win_prob(win_prob);
-    let blended_raw = blended_leaf_win_prob(&value, &points, &opp_points);
-    let blended_utility = if VALUE_SHRINK_ENABLED {
-        0.5 + value_shrink_weight(state.round_number) * (blended_raw - 0.5)
-    } else {
-        blended_raw
-    };
+    let blended_utility = blended_leaf_win_prob(&value, &points, &opp_points);
     let points_forecast = points.first().copied();
     let opp_points_forecast = opp_points.first().copied();
     // `floor_shaping_delta` ist absolut Spieler0-minus-Spieler1 -- auf
@@ -224,11 +218,10 @@ fn leaf_node_readout(
     net: &Net,
     cfg: &SearchConfig,
     state: GameState,
-    parent_state: Option<&GameState>,
     rng: &mut rand::rngs::StdRng,
 ) -> (Node, Value) {
     let cp = state.current_player;
-    let node = make_node(net, None, state, None, parent_state, None, 0.0, 1 - cp, rng, cfg);
+    let node = make_node(net, None, state, None, None, 0.0, 1 - cp, rng, cfg);
     let js = json!({
         "leaf_value": [node.leaf_value[0], node.leaf_value[1]],
         "raw_value": node.raw_value, "other_raw_value": node.other_raw_value,
@@ -286,8 +279,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
     let actions = drafting_actions(&state);
     use rand::SeedableRng as _;
     let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
-    let (root_two, root_two_js) = leaf_node_readout(net, &cfg_two, state.clone(), None, &mut rng);
-    let (_root_one, root_one_js) = leaf_node_readout(net, &cfg_one, state.clone(), None, &mut rng);
+    let (root_two, root_two_js) = leaf_node_readout(net, &cfg_two, state.clone(), &mut rng);
+    let (_root_one, root_one_js) = leaf_node_readout(net, &cfg_one, state.clone(), &mut rng);
     let mut kids = Vec::with_capacity(actions.len());
     for act in &actions {
         let chance = is_dice_chance_edge(std::slice::from_ref(&root_two), 0, act)
@@ -300,8 +293,8 @@ pub(crate) fn leaf_children_report(net: &Net, base: &SearchConfig, state_json: &
         let mut child = g.state;
         child.log.clear();
         let feats = leaf_state_features(&child);
-        let (_n2, two) = leaf_node_readout(net, &cfg_two, child.clone(), Some(&state), &mut rng);
-        let (_n1, one) = leaf_node_readout(net, &cfg_one, child, Some(&state), &mut rng);
+        let (_n2, two) = leaf_node_readout(net, &cfg_two, child.clone(), &mut rng);
+        let (_n1, one) = leaf_node_readout(net, &cfg_one, child, &mut rng);
         kids.push(json!({
             "action_id": crate::self_play::action_to_id_direct(&state, act),
             "kind": format!("{:?}", act).split('(').next().unwrap_or("").to_string(),

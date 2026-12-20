@@ -390,7 +390,7 @@ pub fn search_start_placement<R: Rng + ?Sized>(
                         }
                         child_state.log.clear();
                         let child = make_node(
-                            net, None, child_state, Some(0), None, None, k.prior, pi, rng,
+                            net, None, child_state, Some(0), None, k.prior, pi, rng,
                             search_config,
                         );
                         let cid = nodes.len();

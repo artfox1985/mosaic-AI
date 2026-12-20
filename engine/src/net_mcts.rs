@@ -23,7 +23,7 @@
 use std::collections::HashMap;
 
 // Die Shaping-Schicht liegt seit 2026-08-27 in `shaping.rs` (Schritt A).
-use crate::shaping::{apply_ownership_shaping, apply_plate_shaping, apply_scoring_shaping,
+use crate::shaping::{apply_ownership_shaping, apply_scoring_shaping,
                      floor_shaping_delta_ego, long_row_init_delta};
 // Weiterhin unter dem alten Pfad erreichbar: `derive_search_seed` ist kein
 // Shaping-Begriff, sondern Seed-Ableitung, und referee.rs/py.rs rufen sie
@@ -378,13 +378,13 @@ fn batched_expand_root_candidates<R: Rng + ?Sized>(
         let (logits, value, moon, points, opp_points, ownership) = outputs[idx].clone();
         let other_pass = other_outputs[idx].clone();
         let mut child = node_from_net_outputs(
-            net_policy, net_value, p.child_state, Some(0), Some(root_state), Some(p.action), p.prior, mover,
+            net_policy, net_value, p.child_state, Some(0), Some(p.action), p.prior, mover,
             p.terminal, logits, value, moon, points, opp_points, ownership, other_pass, rng,
             search_config,
         );
         // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
         apply_tiling_leaf_enumeration(
-            &mut child, net_policy, net_value, need_other_pass, Some(root_state), rng, search_config,
+            &mut child, net_policy, net_value, need_other_pass, rng, search_config,
         );
         let cid = nodes.len();
         nodes.push(child);
@@ -503,7 +503,7 @@ fn descend_and_backprop<R: Rng + ?Sized>(
             child_state.log.clear();
             let ply = child_ply(nodes, nid, mover);
             let child = make_node_at(
-                net_policy, net_value, child_state, Some(nid), Some(&nodes[nid].state), Some(act), prior, mover, rng,
+                net_policy, net_value, child_state, Some(nid), Some(act), prior, mover, rng,
                 search_config, ply,
             );
             let cid = nodes.len();
@@ -672,7 +672,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
     let search_config = &tiling_leaf_config;
     let mut nodes = match retained_root {
         None => {
-            vec![make_node(net_policy, net_value, root_state, None, None, None, 0.0, root_player, rng, search_config)]
+            vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, rng, search_config)]
         }
         Some(retained) => retained,
     };
@@ -876,7 +876,7 @@ fn build_gumbel_tree_inner_for_body<R: Rng + ?Sized>(
                         let mut child_state = g.state;
                         child_state.log.clear();
                         let child = make_node(
-                            net_policy, net_value, child_state, Some(0), Some(&nodes[0].state), Some(act), prior, mover, rng,
+                            net_policy, net_value, child_state, Some(0), Some(act), prior, mover, rng,
                             search_config,
                         );
                         let cid = nodes.len();
@@ -1163,7 +1163,7 @@ fn build_net_tree_for<R: Rng + ?Sized>(
     let tiling_leaf_config = with_tiling_leaf_context(search_config, root_player, root_state.round_number);
     let search_config = &tiling_leaf_config;
     let mut nodes =
-        vec![make_node(net_policy, net_value, root_state, None, None, None, 0.0, root_player, rng, search_config)];
+        vec![make_node(net_policy, net_value, root_state, None, None, 0.0, root_player, rng, search_config)];
     // K1: siehe `build_gumbel_tree`.
     let root_config = with_root_margin(search_config, &nodes[0]);
     let search_config = &root_config;
@@ -1274,7 +1274,6 @@ fn build_net_tree_for<R: Rng + ?Sized>(
                         net_value,
                         child_state,
                         Some(nid),
-                        Some(&nodes[nid].state),
                         Some(act.clone()),
                         prior,
                         mover,

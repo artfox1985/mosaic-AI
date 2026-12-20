@@ -403,7 +403,6 @@ pub(super) fn make_node<R: Rng + ?Sized>(
     net_value: Option<&Net>,
     state: GameState,
     parent: Option<usize>,
-    parent_state: Option<&GameState>,
     action: Option<Action>,
     prior: f32,
     player_who_acted: usize,
@@ -415,7 +414,7 @@ pub(super) fn make_node<R: Rng + ?Sized>(
     // [`make_node_at`] mit [`child_ply`].
     let ply = u32::from(parent.is_some());
     make_node_at(
-        net_policy, net_value, state, parent, parent_state, action, prior, player_who_acted, rng, search_config, ply,
+        net_policy, net_value, state, parent, action, prior, player_who_acted, rng, search_config, ply,
     )
 }
 
@@ -449,7 +448,6 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
     net_value: Option<&Net>,
     state: GameState,
     parent: Option<usize>,
-    parent_state: Option<&GameState>,
     action: Option<Action>,
     prior: f32,
     player_who_acted: usize,
@@ -586,11 +584,11 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
     };
 
     let mut node = node_from_net_outputs(
-        net_policy, net_value, state, parent, parent_state, action, prior, player_who_acted, terminal,
+        net_policy, net_value, state, parent, action, prior, player_who_acted, terminal,
         logits, value, moon, points, opp_points, ownership, other_pass, rng, search_config,
     );
     // par.4i-d ST: ohne Kontext (Bestand) kehrt der Aufruf sofort zurueck.
-    apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, parent_state, rng, search_config);
+    apply_tiling_leaf_enumeration(&mut node, net_policy, net_value, need_other_pass, rng, search_config);
     node
 }
 
@@ -603,7 +601,7 @@ pub(super) fn make_node_at<R: Rng + ?Sized>(
 /// (`batched_expand_root_candidates` unten) werden die Netz-Rohausgaben
 /// FUER ALLE KANDIDATEN GEMEINSAM per `Net::eval_batch` berechnet (EIN
 /// ONNX-Aufruf statt `m_prime` einzelner) -- die eigentliche Knoten-
-/// Konstruktion (Blattwert-Blending, Value-Shrink, Floor-/Plate-Shaping,
+/// Konstruktion (Blattwert-Blending, Floor-Shaping,
 /// `build_untried_actions`, ...) bleibt dabei UNVERAENDERT dieselbe Funktion
 /// wie im unbatchten Pfad, angewandt auf JEDEN Kandidaten einzeln -- kein
 /// Doppelpflege-Risiko zwischen zwei Kopien derselben Logik.
@@ -613,7 +611,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
     net_value: Option<&Net>,
     state: GameState,
     parent: Option<usize>,
-    parent_state: Option<&GameState>,
     action: Option<Action>,
     prior: f32,
     player_who_acted: usize,
@@ -753,14 +750,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                 today_value = apply_score_utility(today_value, &state, &points, &opp_points, search_config);
             }
 
-            // Task #78 (v12c Shrinkage) -- NACH blended_leaf_win_prob (oben),
-            // aber VOR dem Floor-Shaping-Additiv (unten): das exakte
-            // Floor-Signal ist eine reine State-Funktion und soll NICHT durch
-            // die Netz-Unsicherheits-Schrumpfung gedämpft werden, nur der
-            // rohe Netz-Blattwert selbst. Bei `VALUE_SHRINK_ENABLED=false`
-            // (Standard) exakte Identität.
-            today_value = apply_value_shrink(today_value, state.round_number);
-
             // Exakte Floor-Straf-Korrektur (siehe `floor_shaping_delta`-Kommentar) --
             // reine State-Funktion, kein Netz-Forward-Pass, direkt additiv auf
             // beide Perspektiven (Nullsummen-Charakter wie beim own-opp-Value-Ziel
@@ -879,16 +868,9 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                 today_value[1] = (today_value[1] - shift).clamp(0.0, 1.0);
             }
 
-            // Task #93: Wertungsplatten-Fortschritts-Additiv, NACH dem
-            // Floor-Shaping-Additiv (koexistiert additiv, siehe
-            // `apply_plate_shaping`-Kommentar). Bei `PLATE_SHAPING_ENABLED=false`
-            // (Standard) exakte Identität -- der Block wird gar nicht ausgeführt.
-            today_value = apply_plate_shaping(today_value, &state, parent_state);
-
             // Wertungsplatten-EGO-Shaping (Nutzer-Auftrag 2026-08-10, siehe
             // Modul-Kommentar bei `apply_scoring_shaping`) -- NACH dem
-            // Task-#93-Plattenshaping (koexistieren additiv, unabhaengig
-            // schaltbar). Bei `MOSAIC_WERTUNG_SHAPING_W` ungesetzt (Default
+            // Floor-Shaping-Additiv. Bei `MOSAIC_WERTUNG_SHAPING_W` ungesetzt (Default
             // 0.0) exakte Identitaet -- der Fruehausstieg in
             // `apply_scoring_shaping_full` ueberspringt jede Rechnung.
             today_value = apply_scoring_shaping(today_value, &state);

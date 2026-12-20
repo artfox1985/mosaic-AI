@@ -38,7 +38,7 @@ gefehlt: die Kanalzahl war beim Uebertrag ueberholt (siehe unten).
   (gezaehlt, Logzeile `[tiling_st]`). Ohne den Knopf bleibt der Absatz oben die ganze Wahrheit.
 - Gumbel-Suche aktiv: `GUMBEL_TOP_M = 16`, `GUMBEL_C_SCALE = 1,0`,
   `DEFAULT_C_PUCT = 1,5`, `floor_shaping_weight = 0,3`.
-- `VALUE_SHRINK_ENABLED = false`, `ROUND_TRANSITION_SAMPLING = false`,
+- `ROUND_TRANSITION_SAMPLING = false`,
   `SHUFFLE_STACK_PEEK_IN_SEARCH = false`, `bootstrap_horizon_rounds = 2`.
 - **Runde 5 ist Expectiminimax** mit Zufallsknoten an den Chip-Aufdeckstellen;
   `NODE_BUDGET = 200` ist eine Bezahlbarkeits-, keine Hinreichenszahl --

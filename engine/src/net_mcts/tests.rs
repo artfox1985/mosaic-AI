@@ -1625,9 +1625,9 @@ fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
         let mut r1 = StdRng::seed_from_u64(7);
         let mut r2 = StdRng::seed_from_u64(7);
         let mut r3 = StdRng::seed_from_u64(7);
-        let base = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r1, &off);
-        let again = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r2, &off);
-        let scaled = make_node(&net, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut r3, &on);
+        let base = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r1, &off);
+        let again = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r2, &off);
+        let scaled = make_node(&net, None, st.clone(), None, None, 0.0, 1 - mover, &mut r3, &on);
         for p in 0..2 {
             assert_eq!(base.leaf_value[p].to_bits(), again.leaf_value[p].to_bits(), "Bestand deterministisch");
             assert_eq!(base.win_p_leaf[p].to_bits(), scaled.win_p_leaf[p].to_bits(), "win_p_leaf unberuehrt");
@@ -1693,9 +1693,9 @@ fn tiling_leaf_off_or_out_of_scope_is_bit_identical() {
     for (label, state, cfg, seed, check_raw) in cases {
         let _ = take_tiling_leaf_diag();
         let mut r_plain = StdRng::seed_from_u64(seed);
-        let plain = make_node(&net, None, state.clone(), None, None, None, 0.0, 0, &mut r_plain, &off);
+        let plain = make_node(&net, None, state.clone(), None, None, 0.0, 0, &mut r_plain, &off);
         let mut r_cfg = StdRng::seed_from_u64(seed);
-        let with = make_node(&net, None, state, None, None, None, 0.0, 0, &mut r_cfg, &cfg);
+        let with = make_node(&net, None, state, None, None, 0.0, 0, &mut r_cfg, &cfg);
         assert_eq!(plain.leaf_value, with.leaf_value, "{label}: Bestand");
         if check_raw {
             assert_eq!(plain.raw_value, with.raw_value, "{label}: raw_value");
@@ -1723,7 +1723,7 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
             .completions
             .iter()
             .map(|c| {
-                make_node(&net, None, c.final_state.clone(), None, None, None, 0.0, 0, &mut rng, &off).leaf_value
+                make_node(&net, None, c.final_state.clone(), None, None, 0.0, 0, &mut rng, &off).leaf_value
             })
             .collect();
         let (best_i, _) = vals
@@ -1732,8 +1732,8 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
             .fold((0usize, f64::MIN), |(bi, bv), (i, v)| if v[owner] > bv { (i, v[owner]) } else { (bi, bv) });
         let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner }), ..off };
         let _ = take_tiling_leaf_diag();
-        let node = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &cfg);
-        let plain = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &off);
+        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
+        let plain = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &off);
         for p in 0..2 {
             // Batch gegen Einzelaufruf: Paritaet bis auf Rundung (net.rs eval_batch_matches_n_single_evals).
             assert!(
@@ -1782,7 +1782,7 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
         let (best_i, _) = crate::tiling_enumeration::select_completion_by_final_score(&en.completions, owner).unwrap();
         let mut rng = StdRng::seed_from_u64(3);
         let expect =
-            make_node(&net, None, en.completions[best_i].final_state.clone(), None, None, None, 0.0, 0, &mut rng, &off);
+            make_node(&net, None, en.completions[best_i].final_state.clone(), None, None, 0.0, 0, &mut rng, &off);
         let cfg = SearchConfig {
             tiling_leaf_enumeration: true,
             tiling_leaf_round5: true,
@@ -1790,7 +1790,7 @@ fn tiling_leaf_round5_takes_the_best_final_score_completion() {
             ..off
         };
         let _ = take_tiling_leaf_diag();
-        let node = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut rng, &cfg);
+        let node = make_node(&net, None, leaf.clone(), None, None, 0.0, 0, &mut rng, &cfg);
         for p in 0..2 {
             assert!(
                 (node.leaf_value[p] - expect.leaf_value[p]).abs() < 1e-4,
@@ -1939,10 +1939,10 @@ fn single_pass_leaf_skips_the_flipped_pass_and_is_zero_sum() {
         );
 
         let mut r_on = StdRng::seed_from_u64(gi);
-        let _ = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut r_on, &on);
+        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut r_on, &on);
         assert_eq!(take_other_pass_calls(), 0, "Spiel {gi}: make_node mit Knopf an ohne zweiten Pass");
         let mut r_off = StdRng::seed_from_u64(gi);
-        let _ = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut r_off, &off);
+        let _ = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut r_off, &off);
         assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: make_node im Bestand mit genau einem");
 
         // Ganzer Baum inkl. gebuendelter Wurzel-Expansion.
@@ -1975,9 +1975,9 @@ fn two_pass_symmetric_leaf_is_zero_sum_average_of_both_passes() {
         let Some(state) = random_drafting_state(gi, 12, &mut rng) else { continue };
         let cp = state.current_player;
         take_other_pass_calls();
-        let n_off = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &off);
+        let n_off = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &off);
         assert_eq!(take_other_pass_calls(), 1);
-        let n_sym = make_node(&net, None, state.clone(), None, None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &sym);
+        let n_sym = make_node(&net, None, state.clone(), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), &sym);
         assert_eq!(take_other_pass_calls(), 1, "Spiel {gi}: S rechnet wie Z genau einen zweiten Pass");
         let lv = n_sym.leaf_value;
         assert!((lv[0] + lv[1] - 1.0).abs() < 1e-12, "Spiel {gi}: Summe != 1: {lv:?}");
@@ -2007,7 +2007,7 @@ fn two_pass_max_depth_limits_second_pass_by_ply() {
         let mk = |cfg: &SearchConfig, ply: u32| {
             take_other_pass_calls();
             let n = make_node_at(
-                &net, None, state.clone(), Some(0), None, None, 0.0, cp, &mut StdRng::seed_from_u64(gi), cfg, ply,
+                &net, None, state.clone(), Some(0), None, 0.0, cp, &mut StdRng::seed_from_u64(gi), cfg, ply,
             );
             (n.leaf_value, take_other_pass_calls())
         };
@@ -2505,7 +2505,7 @@ fn win_p_leaf_source_per_net_kind_on_real_nets() {
     let mut differs = 0usize;
     for st in &states {
         let mover = st.current_player;
-        let node = make_node(&wdl, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut rng, &cfg);
+        let node = make_node(&wdl, None, st.clone(), None, None, 0.0, 1 - mover, &mut rng, &cfg);
         let raw = node.raw_value.expect("Netzblatt hat raw_value");
         assert_eq!(node.win_p_leaf[mover].to_bits(), value_to_win_prob(&[raw]).to_bits(), "WDL bitgleich");
         let (_, wdl_value, _, _, _, _) = wdl.eval_ex(&crate::features::features_for_net(&wdl, st)).expect("eval_ex");
@@ -2514,7 +2514,7 @@ fn win_p_leaf_source_per_net_kind_on_real_nets() {
         let (_, value, _, _, _, _) =
             margin.eval_ex(&crate::features::features_for_net(&margin, st)).expect("eval_ex");
         assert_eq!(value.len(), 2, "Margin-Zeile [value, value_p]");
-        let node = make_node(&margin, None, st.clone(), None, None, None, 0.0, 1 - mover, &mut rng, &cfg);
+        let node = make_node(&margin, None, st.clone(), None, None, 0.0, 1 - mover, &mut rng, &cfg);
         // par.5d: beide Netze ohne `value_m1`/`value_m2` -> keine Margin-Momente.
         assert_eq!(node.margin_leaf, None, "Bestandsnetz ohne Momente");
         let got = node.win_p_leaf[mover];
@@ -3450,13 +3450,10 @@ fn floor_shaping_delta_ego_bias_one_matches_legacy_delta() {
     assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked}) -- Testaufbau pruefen");
 }
 
-// ── Wertungsplatten-Shaping (Task #93) ──────────────────────────────────
-
 // ═══════════════════════════════════════════════════════════════════
 // Wertungsplatten-EGO-Shaping (Nutzer-Auftrag 2026-08-10, siehe
 // Modul-Kommentar bei `apply_scoring_shaping` oben) -- eigener Block,
-// getrennt vom Task-#93-Plattenshaping-Block oben (andere Formel/
-// Perspektive/Verdrahtung, siehe dortiger Unterschieds-Kommentar).
+// (das fruehere Task-#93-Plattenshaping ist zurueckgebaut, siehe shaping.rs).
 // ═══════════════════════════════════════════════════════════════════
 
 #[test]

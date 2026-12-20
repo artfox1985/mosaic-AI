@@ -132,7 +132,7 @@ Teilen als A/B benannt.
 | 74 | Build-Gate (Testsuite vor Zyklusabschluss) | entschieden -- 151/151 gruen | `archive/history.md:1720` |
 | 76 | Gepaartes Gating als Standard-Champion-Ablösungsverfahren | entschieden -- eingefuehrt, seither Standardpraxis | `archive/history.md:1649`, `tools/paired_gating.py:2` |
 | 77 | LR-Schedule/Warm-Start-Feintuning (`--lr`/`--lr-schedule`, v12b) | entschieden -- wurde Bestandteil des Standard-Trainingsrezepts | `archive/history.md:1817` |
-| 78 | Rundenabhaengige Value-Shrinkage (`VALUE_SHRINK_ENABLED`, v12c) | entschieden -- Mechanismus gebaut, Default bleibt AUS (inert) | `engine/src/net_mcts.rs:419`, `evaluations/STATUS.md:306` |
+| 78 | Rundenabhaengige Value-Shrinkage (`VALUE_SHRINK_ENABLED`, v12c) | entschieden -- Mechanismus gebaut, Default bleibt AUS (inert); Code 2026-12-20 zurueckgebaut (Rueckbauplan Schritt 1) | `engine/src/net_mcts.rs:419`, `evaluations/STATUS.md:306` |
 | 79 | VALUE_WEIGHT/POINTS_WEIGHT-Sweep-Infrastruktur (v12d) | entschieden -- `--value-weight`/`--points-weight` gebaut und genutzt | `train.py:2056` |
 | 80 | Self-Play-Kostenprofil (Gumbel-Suche vs. rtv vs. Bootstrap) | entschieden -- gemessen: rtv ~81% der Self-Play-Kosten | `archive/history.md:2142` |
 | 80b | **Fehlbezeichnung, keine eigene Nummer** -- gemeint war das Gating `v13_nortv_best` vs `v12b_lr_best` (171:129), inhaltlich **#85** (rtv-Ablation Phase 2, dort wurde `v13_nortv_best` Champion). #80 ist das Self-Play-Kostenprofil und hat damit nichts zu tun. | erfasst 2026-08-10 -- der historische Kommentar bleibt UNVERAENDERT stehen (ein Protokolleintrag von damals soll nicht nachtraeglich stimmen), die Registratur fuehrt die Nummer als bekannte Fehlbezeichnung | `evaluations/elo_history.csv:7`, Sache siehe #85 |

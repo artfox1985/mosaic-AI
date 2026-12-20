@@ -245,7 +245,6 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     net_policy: &Net,
     net_value: Option<&Net>,
     need_other_pass: bool,
-    parent_state: Option<&GameState>,
     rng: &mut R,
     search_config: &SearchConfig,
 ) {
@@ -266,7 +265,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let owner = ctx.owner;
     note_tiling_leaf(owner, round, |r| r.nodes += 1);
     if round == 5 {
-        apply_tiling_leaf_round5(node, net_policy, need_other_pass, parent_state, rng, search_config, owner);
+        apply_tiling_leaf_round5(node, net_policy, need_other_pass, rng, search_config, owner);
         return;
     }
 
@@ -294,7 +293,7 @@ pub(super) fn apply_tiling_leaf_enumeration<R: Rng + ?Sized>(
     let mut idx = 0usize;
     let states: Vec<GameState> = enumeration.completions.into_iter().map(|c| c.final_state).collect();
     let failed = eval_states_as_leaves(
-        states, net_policy, need_other_pass, node, parent_state, rng, &leaf_cfg,
+        states, net_policy, need_other_pass, node, rng, &leaf_cfg,
         |cand| {
             // S0-Regel (Rohwert, erster Gleichstand) nur zum Zaehlen der Abweichung.
             if let Some(raw) = cand.raw_value {
@@ -361,7 +360,6 @@ fn eval_states_as_leaves<R: Rng + ?Sized>(
     net_policy: &Net,
     need_other_pass: bool,
     node: &Node,
-    parent_state: Option<&GameState>,
     rng: &mut R,
     leaf_cfg: &SearchConfig,
     mut visit: impl FnMut(Node),
@@ -406,7 +404,7 @@ fn eval_states_as_leaves<R: Rng + ?Sized>(
             chunk.into_iter().zip(outputs).zip(other_outputs)
         {
             let cand = node_from_net_outputs(
-                net_policy, None, state, node.parent, parent_state, None, 0.0, node.player_who_acted, true,
+                net_policy, None, state, node.parent, None, 0.0, node.player_who_acted, true,
                 logits, value, moon, points, opp_points, ownership, other_pass, rng, leaf_cfg,
             );
             visit(cand);
@@ -425,7 +423,6 @@ fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
     node: &mut Node,
     net_policy: &Net,
     need_other_pass: bool,
-    parent_state: Option<&GameState>,
     rng: &mut R,
     search_config: &SearchConfig,
     owner: usize,
@@ -452,7 +449,7 @@ fn apply_tiling_leaf_round5<R: Rng + ?Sized>(
     let chosen = enumeration.completions.into_iter().nth(best_idx).map(|c| c.final_state);
     let mut best: Option<Node> = None;
     let failed = eval_states_as_leaves(
-        chosen.into_iter().collect(), net_policy, need_other_pass, node, parent_state, rng, &leaf_cfg,
+        chosen.into_iter().collect(), net_policy, need_other_pass, node, rng, &leaf_cfg,
         |cand| best = Some(cand),
     );
     let eval_us = t_eval.elapsed().as_micros() as u64;

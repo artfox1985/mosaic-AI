@@ -234,7 +234,7 @@ pub(super) fn dice_chance_step<R: Rng + ?Sized>(
     child_state.log.clear();
     let ply = child_ply(nodes, cid, player);
     let mut child = make_node_at(
-        net_policy, net_value, child_state, Some(cid), Some(&nodes[cid].state), None, 0.0, player, rng, search_config,
+        net_policy, net_value, child_state, Some(cid), None, 0.0, player, rng, search_config,
         ply,
     );
     child.dice = DiceNodeKind::Outcome(roll);
@@ -413,7 +413,7 @@ fn push_stack_outcome<R: Rng + ?Sized>(
     let mover = nodes[cid].state.current_player;
     let ply = child_ply(nodes, cid, mover);
     let mut child = make_node_at(
-        net_policy, net_value, child_state, Some(cid), Some(&nodes[cid].state), Some(act), 0.0, mover, rng,
+        net_policy, net_value, child_state, Some(cid), Some(act), 0.0, mover, rng,
         search_config, ply,
     );
     child.dice = kind;
