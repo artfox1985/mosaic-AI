@@ -81,6 +81,8 @@ Treffer in `node.rs:760` und `root_report.rs:98`). Dazu 4 Werkzeuge
 `tools/paired_arena_{shrink,plate}_*` (611 Zeilen, ungeprüft). Risiko laut Karte
 null. Eintrittsprobe, weil klein.
 
+**Schritt 1: ERLEDIGT 2026-12-20** (Commit `cd096733`). Value-Shrink, Cargo-Feature `plate_shaping`, die vier `paired_arena_{shrink,plate}_*`-Werkzeuge und der dadurch durchgereichte Parameter `parent_state` (`make_node`, `make_node_at`, `node_from_net_outputs`, Tiling-Blatt-Hilfen, ca. 35 Aufrufstellen) sind entfernt. Belege: Bitgleichheit 10 Partien (g3-b18s2 gegen g3-b30s1, 100 Sims, Seed 20263101, Wheel vor/nach, Record fuer Record GLEICH, gebremst); Rust 601 gruen, 9 ignoriert; Python 733 von 734 (ein fremder roter Test). **Befund aus der Anker-Pruefung:** `verify_frozen_heuristic.py` (Drift, `hv1_anchor_seg2`) ist ROT, und zwar IDENTISCH auch auf dem unveraenderten HEAD (Schritt 0, `/scores[0]`, 1 von 1 Probe-Datei). Der letzte gruene Lauf, den ich im Baum finde, ist `frozen_verify_hv4_anchor.json` vom 2026-12-18 00:07; seither gab es Engine-Commits u.a. `28125d79`, `2c65626d`, `1e3a9030`, `1321c799`, `9a35f035`, `ef6284a4` (Ursache NICHT bestimmt, nicht bisektiert). ROT heisst Nutzer-Entscheid (Anker neu setzen oder Aenderung zuruecknehmen), nicht reparieren.
+
 **Schritt 2: Examples und Bench.** `engine/examples/`: von 8 bleibt
 `solver_input_cost_probe` (Karte; geprüft: Verzeichnis enthält 8 Dateien).
 `rotation_divergence_910002_probe.rs` ist der einzige Volltreffer-Literal auf
