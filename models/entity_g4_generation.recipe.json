@@ -1,7 +1,7 @@
 {
   "recipe_version": 1,
   "tool": "self_play",
-  "description": "g4-Erzeugung, Erzeuger g3-b31s1 / g3-b31s2 (PREREG_entity_g4_experiment_plan.md par.11d; Nutzer 2026-12-20: Erzeuger g3-b31, S ueberall, Partienzahl 'Ja, wie vorgeschlagen'). Je Seed 20.000 Partien (Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000), alle mit voller Suche und Policy-Ziel. Netz = Export mit Such-Momenten (models/alphazero_g3-b31sN_moments_leafeu.onnx, Merkmalsformel 2 aus den ONNX-Metadaten), Spec = g3-b31sN_st (ST, H2, S). S verlangt MOSAIC_SINGLE_PASS_OTHER_VAL 0 (S mit Einpass ist ein harter Spec-Fehler). Seeds: s1 20400000-20407999, s2 20410000-20417999 (Chunk-Seed = Basis + Chunk-Index, chunk 50). Probe-Klassen probe-s1-*: je 50 Partien = erster Chunk der echten Klasse in data/probe_g4_chunk. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g4_generation.recipe.json --class <klasse>",
+  "description": "g4-Erzeugung, Erzeuger g3-b31s1 / g3-b31s2 (PREREG_entity_g4_experiment_plan.md par.11d; Nutzer 2026-12-20: Erzeuger g3-b31, S ueberall, Partienzahl 'Ja, wie vorgeschlagen'). Je Seed 20.000 Partien (Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000), alle mit voller Suche und Policy-Ziel. Netz = Export mit Such-Momenten (models/alphazero_g3-b31sN_moments_leafeu.onnx, Merkmalsformel 2 aus den ONNX-Metadaten), Spec = g3-b31sN_st (ST, H2, S); die Ausflug-Klassen spielen EINPASS mit g3-b31sN_st_onepass (Nutzer 2026-12-20). S verlangt MOSAIC_SINGLE_PASS_OTHER_VAL 0 (S mit Einpass ist ein harter Spec-Fehler). Seeds: s1 20400000-20407999, s2 20410000-20417999 (Chunk-Seed = Basis + Chunk-Index, chunk 50). Probe-Klassen probe-s1-*: je 50 Partien = erster Chunk der echten Klasse in data/probe_g4_chunk. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g4_generation.recipe.json --class <klasse>",
   "common": {
     "mode": "network",
     "sims": 400,
@@ -110,7 +110,7 @@
     },
     "s1-excursion": {
       "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
-      "spec": "models/g3-b31s1_st.spec.json",
+      "spec": "models/g3-b31s1_st_onepass.spec.json",
       "version": "g3-b31s1-excursion",
       "seed": 20404000,
       "games": 7000,
@@ -120,9 +120,12 @@
       "expect_engine_config": {
         "excursion_kl_weight": 1,
         "tau_tiebreak_q": 2,
-        "single_pass_other_val": false
+        "single_pass_other_val": true
       },
-      "description": "g3-b31s1, Ausflug wie g3."
+      "description": "g3-b31s1, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s1_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1.",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      }
     },
     "probe-s1-excursion": {
       "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
@@ -184,7 +187,7 @@
     },
     "s2-excursion": {
       "model": "models/alphazero_g3-b31s2_moments_leafeu.onnx",
-      "spec": "models/g3-b31s2_st.spec.json",
+      "spec": "models/g3-b31s2_st_onepass.spec.json",
       "version": "g3-b31s2-excursion",
       "seed": 20414000,
       "games": 7000,
@@ -194,9 +197,32 @@
       "expect_engine_config": {
         "excursion_kl_weight": 1,
         "tau_tiebreak_q": 2,
-        "single_pass_other_val": false
+        "single_pass_other_val": true
       },
-      "description": "g3-b31s2, Ausflug wie g3."
+      "description": "g3-b31s2, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s2_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1.",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
+      }
+    },
+    "probe-s1-excursion-onepass": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st_onepass.spec.json",
+      "version": "g3-b31s1-excursion-onepass-probe",
+      "seed": 20404000,
+      "games": 50,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": true
+      },
+      "description": "Probe-Chunk Ausflug mit Einpass (par.11d Nr. 6): erster Chunk der Klasse s1-excursion, gleicher Basis-Seed, Ordner data/probe_g4_chunk_onepass",
+      "env": {
+        "MOSAIC_SINGLE_PASS_OTHER_VAL": "1",
+        "MOSAIC_DATA_DIR": "data/probe_g4_chunk_onepass"
+      }
     }
   }
 }

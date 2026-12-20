@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 25 vorgeschlagen (par.11d Nr. 6); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Zwischenstufen-Block (Flach 1822) ist fester Eingang aller g4-Netze, Bau steht aus (par.7 Nr. 12); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: S fuer die g4-Partien ausser der Ausflug-Klasse, die spielt Einpass (Nutzer 2026-12-20, par.11d Nr. 6), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 25 vorgeschlagen (par.11d Nr. 6); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Zwischenstufen-Block (Flach 1822) ist fester Eingang aller g4-Netze, Bau steht aus (par.7 Nr. 12); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -1059,3 +1059,23 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
      der Rest mit neuem Seed nachgefordert. In der Erzeugung traefe das viele Chunks (Seeds weichen dann von
      Basis + Chunk-Index ab, Rechenzeit geht verloren). VORSCHLAG: `chunk` 25 im Rezept (rund 210 s je Chunk), kein
      Code-Eingriff; Nutzer-Entscheid.
+   **NUTZER-ENTSCHEID 2026-12-20: Ausflug-Klasse ohne S, mit Einpass** (*"Ich würd eher weg s für die ausflugklasse
+   weglassen"*, dann *"Einpass für die ausflugklasse"*). Nimmt "S fuer alle g4-Partien" (par.4c NACHTRAG) fuer die
+   14.000 Ausflug-Partien zurueck; Weg C und Wuerfel bleiben mit S. Bau: Spec `models/g3-b31sN_st_onepass.spec.json`
+   = `g3-b31sN_st` ohne `two_pass_symmetric` (sonst byte-gleich, diff geprueft), Klassen `sN-excursion` mit
+   `MOSAIC_SINGLE_PASS_OTHER_VAL` 1 und Waechter-Wert `single_pass_other_val` true, wie die g3-Erzeugung. Anlass
+   der Rechenzeit-Befund oben (Ausflug-Chunk am Notdeckel). Nebenbefund: nach einem Notdeckel zaehlt die Rettung
+   in `self_play.py` (`_absorb_games`, Zeilen 398-430) jeden Verlauf als Spiel, auch jeden Ausflug; der
+   Ausflug-Probe-Chunk hielt darum bei 30 Hauptpartien plus 28 Ausfluegen statt 50 plus 50 an. Offen, kein Fix
+   gebaut. Wiederholung als Klasse `probe-s1-excursion-onepass` (Ausgabe `data/probe_g4_chunk_onepass`), Leseregel
+   wie oben, dazu (f) 50 Hauptpartien und `single_pass_other_val` true im Manifest.
+   **ERGEBNIS Einpass-Probe 2026-12-20: GRUEN** (`evaluations/artifacts/g4_probe_chunk_onepass_check.json`; Grundmenge
+   50 Hauptpartien plus 50 Ausfluege = 100 Verlaeufe, 17.486 Records). (a) Waechter gruen, `single_pass_other_val`
+   true, Spec `g3-b31s1_st_onepass`; (c) Momente auf 11.866 von 11.866 Such-Records, Varianz nirgends negativ; (d)
+   `excursion_branch` 7.238 Records, `excursion_branch_site` 50; (e) `tiling_choice` 4.482, davon s0 3.361; (f) 50
+   Hauptpartien, 50 Ausfluege, kein Notdeckel. Punkte je Seite 62,9, |Margin| 16,3. **Kosten: 415,5 s fuer den Chunk,
+   4,16 s je Verlauf = 8,31 s je Hauptpartie samt Ausflug** (Einheit: das Manifest-Feld `s_je_partie` teilt durch
+   Verlaeufe; der S-Lauf oben: 7,91 s je Verlauf bei 58 Verlaeufen). Einpass gegen S also rund Faktor 1,9 je Verlauf.
+   MOEGLICHERWEISE GEBREMST: die Test-Review-Sitzung meldet, ein Hilfsagent habe zu Beginn eventuell Python-Tests
+   gefahren (nicht geprueft). Der Chunk zu 50 liegt mit 415 s weiter knapp unter dem Deckel 450 s; der Vorschlag
+   Chunk 25 bleibt stehen.
