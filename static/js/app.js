@@ -1286,7 +1286,10 @@ const domeHTML = p.dome_grid.map((row,sr)=>row.map((slot,sc)=>{
     <span style="font-size:8px;font-weight:700;color:var(--text3);line-height:1">-2</span>
   </div>`;
 
-  const est = p.estimated_score || 0;
+  // Anzeige geklemmt wie das Spiel (Stand nie unter 0, engine_manual.md "Round-End
+  // Settlement"); `estimated_score` selbst bleibt ungeklemmt, weil das Netz die
+  // Strafpunkte als Eingabe sehen soll (Nutzer 2026-12-19).
+  const est = Math.max(p.estimated_score || 0, -(p.score || 0));
   const estStr = (est >= 0 ? '+' : '') + est;
   const estColor = est > 0 ? '#059669' : est < 0 ? '#DC2626' : 'var(--text3)';
 
