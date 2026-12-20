@@ -405,7 +405,13 @@ def _rust_view_state() -> dict:
     anderen Sitzes nur mit Typ darin (auch nach dessen Aufhoeren), fremde
     Rueckgabebloecke ohne Designs, unaufgedeckte Bonuschips ohne Identitaet,
     und `valid_moves` ist leer, solange der andere Sitz handelt."""
-    return _json.loads(_rust.state_view_json(_view_seat()))
+    view = _json.loads(_rust.state_view_json(_view_seat()))
+    # Sichtgleichheit (Review 2026-12-20): `pending_stage` ist ein Record-Feld
+    # fuer Lehr-/Trainingswerkzeuge und traegt waehrend eines mehrstufigen
+    # KI-Zugs die Rueckgabe-Platten-IDs (`return_order`, `rest_in_draw_order`).
+    # Ein Mensch am Tisch sieht sie nicht, das Frontend liest das Feld nicht.
+    view.pop("pending_stage", None)
+    return view
 
 def _view_seat() -> int:
     """Sitz, aus dessen Sicht das Frontend den Zustand bekommt (siehe
@@ -420,6 +426,64 @@ def _view_seat() -> int:
         if vm and vm[0].get("type") == "start_tile_pending":
             return int(vm[0].get("player", _rust.current_player()))
     return _rust.current_player()
+
+_HIDDEN_ACTION_KEYS = ("return_order", "rest_in_draw_order")
+
+
+def _redact_ai_action(action):
+    """Sichtgleichheit (Review 2026-12-20): aus `ai_action` (und den `#a`-Zeilen
+    des laufenden Logs) faellt die Rueckgabe-Reihenfolge der KI heraus, auch
+    verschachtelt, und eine Beschreibung, die sie nennt ("Rueckgabe:
+    Ziehposition n zuerst"). Der Gegner sieht von zurueckgelegten Platten nur
+    die Rueckseiten (`docs/engine_manual.md`, Phase 1 A)."""
+    if isinstance(action, dict):
+        out = {}
+        for k, v in action.items():
+            if k in _HIDDEN_ACTION_KEYS:
+                continue
+            if k == "description" and isinstance(v, str) and "ueckgabe" in v:
+                continue
+            out[k] = _redact_ai_action(v)
+        return out
+    if isinstance(action, list):
+        return [_redact_ai_action(v) for v in action]
+    return action
+
+
+def _redacted_log_text(text: str) -> str:
+    """Log der LAUFENDEN Partie ohne Rueckgabe-Reihenfolge in den `#a`-Zeilen.
+    Nach `# SPIELENDE` ist die Partie vorbei, dann bleibt das Log vollstaendig
+    (Replay, `tools/analyze_game_log.py`)."""
+    if "# SPIELENDE" in text:
+        return text
+    out = []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("#a "):
+            try:
+                body = _json.loads(line[3:])
+                nl = "\n" if line.endswith("\n") else ""
+                line = "#a " + _json.dumps(_redact_ai_action(body), ensure_ascii=False,
+                                           separators=(",", ":")) + nl
+            except ValueError:
+                pass
+        out.append(line)
+    return "".join(out)
+
+
+@app.route('/static/log/<path:name>')
+def serve_game_log(name):
+    """Spiel-Log-Download. Die Datei der laufenden Partie wird geschwaerzt
+    ausgeliefert (siehe `_redacted_log_text`), alles andere unveraendert."""
+    from flask import Response, abort, send_from_directory
+    if _game_log_path is not None and name == _game_log_path.name and _game_log_path.exists():
+        try:
+            text = _game_log_path.read_text(encoding='utf-8')
+        except OSError:
+            abort(404)
+        return Response(_redacted_log_text(text), mimetype='text/plain; charset=utf-8',
+                        headers={"Content-Disposition": f'inline; filename="{name}"'})
+    return send_from_directory(str(LOG_DIR), name)
+
 
 def _rust_flush_log() -> None:
     global _rust_logged
@@ -1987,7 +2051,7 @@ def ai_move():
     if isinstance(action, dict) and isinstance(action.get("move"), dict):
         action = dict(action)
         action["move"] = {k: v for k, v in action["move"].items() if k != "return_order"}
-    response["ai_action"] = action
+    response["ai_action"] = _redact_ai_action(action)
     response["done"]      = res.get("done", False)
     return jsonify(response)
 
@@ -2013,7 +2077,7 @@ def ai_start_tile():
         return jsonify(err(str(e)))
     _flush_game_log()
     response = ok()
-    response["ai_action"] = res
+    response["ai_action"] = _redact_ai_action(res)
     return jsonify(response)
 
 
