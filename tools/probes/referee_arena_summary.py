@@ -10,7 +10,10 @@ Referee-Artefakt:
 - Anteil der Seeds, deren zwei Partien spiegelgleich enden (gleiche Endstaende vertauscht: beide Seiten haben dort
   vermutlich Zug fuer Zug gleich gespielt);
 - die Standard-Kennzahlen je Seite ueber `anchor_arena._metrics` (Reihen, Spalten, Strafpunkte, Punkte, Margin) und
-  Plattenpunkte je Kriterium ueber `plate_points_from_arena.evaluate` (dieselben Regexe wie die Bestandswerkzeuge).
+  Plattenpunkte je Kriterium ueber `plate_points_from_arena.evaluate` (dieselben Regexe wie die Bestandswerkzeuge);
+- je Runde (seit 2026-12-20, fuer das Dashboard): die Posten aus `arena_round_breakdown.parse_game` je Seite und
+  gepaart A minus B in denselben Bloecken wie die Margin (Grundmenge Bretter je Seite und Runde, Einheit Punkte bzw.
+  Anzahl je Brett und Runde). `floor_tiles` fehlt: das Referee-Artefakt traegt kein `floor_per_round`.
 """
 from __future__ import annotations
 
@@ -27,6 +30,52 @@ sys.path.insert(0, str(_ROOT / "tools" / "probes"))
 
 from anchor_arena import _metrics  # noqa: E402
 from plate_points_from_arena import evaluate  # noqa: E402
+from arena_round_breakdown import KEYS as ROUND_KEYS, START_SCORE, parse_game  # noqa: E402
+
+ROUND_METRICS = [k for k in ROUND_KEYS if k != "floor_tiles"]
+
+
+def round_rows(by_seed: dict[int, list[dict]], seeds: list[int], name_a: str, name_b: str, block: int) -> dict:
+    """Posten je Runde: Seitenmittel je Brett und gepaarte Differenz A minus B, Bloecke zu `block` Seeds.
+
+    Waechter wie `arena_round_breakdown`: Stand nach Runde 5 plus Endwertung (bei 0 geklemmt) gleich `scores`.
+    """
+    side = {"A": defaultdict(list), "B": defaultdict(list)}
+    per_seed_diff: dict[tuple, list[float]] = defaultdict(list)
+    guards = {"games": 0, "balance_ok": 0}
+    for s in seeds:
+        seed_diff: dict[tuple, list[float]] = defaultdict(list)
+        for g in by_seed[s]:
+            ba = int(g["board_a"])
+            names = [name_a, name_b] if ba == 0 else [name_b, name_a]
+            per, final, _ = parse_game({"names": names, "log": g.get("log") or [],
+                                        "floor_per_round": [[0] * 5, [0] * 5]})
+            guards["games"] += 1
+            guards["balance_ok"] += int(all(
+                g["scores"][i] == max(0, START_SCORE + sum(per[i][r]["net"] for r in range(5)) + (final[i] or 0))
+                for i in range(2)))
+            ia, ib = ba, 1 - ba
+            for r in range(5):
+                for k in ROUND_METRICS:
+                    side["A"][(k, r)].append(per[ia][r][k])
+                    side["B"][(k, r)].append(per[ib][r][k])
+                    seed_diff[(k, r)].append(per[ia][r][k] - per[ib][r][k])
+        for key, v in seed_diff.items():
+            per_seed_diff[key].append(sum(v) / len(v))
+    rows = []
+    for (k, r), vals in sorted(per_seed_diff.items()):
+        blocks = [sum(vals[i:i + block]) / len(vals[i:i + block]) for i in range(0, len(vals) - block + 1, block)]
+        n = len(blocks)
+        mean = sum(blocks) / n if n else float("nan")
+        sd = math.sqrt(sum((x - mean) ** 2 for x in blocks) / (n - 1)) if n > 1 else float("nan")
+        se = sd / math.sqrt(n) if n > 1 else float("nan")
+        a_vals, b_vals = side["A"][(k, r)], side["B"][(k, r)]
+        rows.append({"metric": k, "round": r + 1, "n_boards_per_side": len(a_vals),
+                     "mean_a": sum(a_vals) / len(a_vals), "mean_b": sum(b_vals) / len(b_vals),
+                     "diff_a_minus_b": mean, "se": se, "n_blocks": n,
+                     "z": mean / se if se and se > 0 else None})
+    return {"unit": "Punkte bzw. Anzahl je Brett und Runde; diff = A minus B, gepaart je Seed, Bloecke wie paired",
+            "guards": guards, "rows": rows}
 
 NAME_A = "EngineA"  # Name der In-Process-Seite im Log (frozen_referee_match `names`)
 
@@ -95,11 +144,13 @@ def main() -> int:
         "mirrored_seeds": mirrored, "incomplete_seeds": incomplete,
         "kennzahlen": side_metrics,
         "plate_points_mean": plate_means,
+        "rounds": round_rows(by_seed, seeds, name_a, name_b, a.block),
         "laufzeit_source": d.get("laufzeit"),
     }
     pathlib.Path(a.out).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({k: out[k] for k in ("base_set", "wins_a", "mirrored_seeds")}, ensure_ascii=False))
     print(f"gepaart A-B: {mean:+.2f} (SE {se:.2f}, z {out['paired']['z']}) ueber {n} Bloecke", flush=True)
+    print(f"Runden-Waechter: {out['rounds']['guards']}", flush=True)
     return 0
 
 

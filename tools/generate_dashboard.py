@@ -43,6 +43,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import generate_prereg_index as gpi  # noqa: E402
+import dashboard_referee_edge as dre  # noqa: E402
 
 OUT_PATH = REPO_ROOT / "docs" / "dashboard.html"
 CHAINS_DIR = REPO_ROOT / "tools" / "chains"
@@ -644,8 +645,8 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
     if mg:
         z = mg["mean"] / mg["se"] if mg["se"] else float("nan")
         head = (f'<div class="big"><span>{fmt(mg["mean"], 2, True)}</span> Punkte je Partie, '
-                f'Entity <b>{esc(pc["model"])}</b> minus Tessa'
-                f'<small>se {fmt(mg["se"])}, z {fmt(z, 1)}, n {mg["n"]} Bretter (beide Seeds)'
+                f'Entity <b>{esc(pc["model"])}</b> minus {esc(pc.get("opponent", "Tessa"))}'
+                f'<small>se {fmt(mg["se"])}, z {fmt(z, 1)}, n {mg["n"]} {esc(pc.get("n_unit", "Bretter"))} (beide Seeds)'
                 f'{", SPRT-Fruehstopp: Quote als Staerkeschaetzer verzerrt" if pc["sprt"] else ""}</small></div>')
     rnd = pc["rounds"]
     rrows = []
@@ -659,7 +660,7 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
                         for r in range(1, 6))
         chips = part_chips(part, preregs, running) if part else ""
         rrows.append(f"<tr><th>{label}</th>{cells}<td>{chips}</td></tr>")
-    round_tbl = ('<table class="cmp"><tr><th>Entity minus Tessa</th>' + "".join(f"<th>R{r}</th>" for r in range(1, 6))
+    round_tbl = (f'<table class="cmp"><tr><th>Entity minus {esc(pc.get("opponent", "Tessa"))}</th>' + "".join(f"<th>R{r}</th>" for r in range(1, 6))
                  + "<th>wird bearbeitet in</th></tr>" + "".join(rrows) + "</table>")
     round_chips = "".join(f'<div class="rc"><b>R{r}</b>{part_chips(f"runde{r}", preregs, running)}</div>'
                           for r in range(2, 6) if any(f"runde{r}" in p.parts for p in preregs.values() if p.status == "OFFEN"))
@@ -684,6 +685,8 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
         row("2 Spalten &gt;= 3", "spalten_ge3", c_e, c_t, "spalten"),
         row("2 max. Spaltenhoehe", "spalten_max_hoehe", c_e, c_t, "spalten"),
         row("3 Strafleiste gesamt", "strafleiste_gesamt", c_e, c_t, "strafleiste", lower_better=True),
+        row("3 Strafpunkte (negativ)", "strafpunkte", c_e, c_t, "strafleiste"),
+        row("1 Tiling-Platzierungen (Steine)", "reihen", c_e, c_t, "reihen"),
     ]
     for crit in sorted(pc["criteria"]["entity"]):
         krows.append(row(f"4 Platte: {esc(crit)}", crit, pc["criteria"]["entity"], pc["criteria"]["tessa"], "platten"))
@@ -693,7 +696,8 @@ def render_compare(pc: dict | None, preregs, running: set[str]) -> str:
     ]
     kpi = ('<table class="cmp"><tr><th>Kennzahl (je Partie)</th><th>Tessa</th><th>Entity</th><th>Entity-Tessa</th>'
            '<th>wird bearbeitet in</th></tr>' + "".join(x for x in krows if x) + "</table>")
-    foot = (f'Quelle: {esc(", ".join(pc["files"]))} und Begleitdateien (_plate_points, _columns, _rounds) in '
+    source = pc.get("source_note", "Begleitdateien (_plate_points, _columns, _rounds)")
+    foot = (f'Quelle: {esc(", ".join(pc["files"]))} und {esc(source)} in '
             f'evaluations/artifacts. Grundmenge: Bretter je Seite und Seed ({pc["n_games"]} Partien), '
             f'Einheit: Punkte bzw. Anzahl je Partie, Runden je Brett und Runde. Mittel ueber die Seeds n-gewichtet. Gruen = Entity besser (bei Strafe: weniger). '
             f'Zuordnung zu Preregs: Stichwort im Prereg-Kopf oder Zeile-2-Tag '
@@ -776,8 +780,13 @@ def build(now: dt.datetime | None = None) -> str:
     chains = load_chains()
     orphans = assign_statuses(chains, load_statuses())
     tasks = build_tasks(chains, orphans, now)
-    cmp_ = find_entity_comparison()
-    pc = pool_comparison(cmp_) if cmp_ else None
+    cmp_ = find_entity_comparison(ARTIFACT_DIR)
+    # Referee-Kanten gegen die eingefrorene Tessa (t106/t107 ff.) ersetzen den Gate, wenn ihr Modell neuer ist.
+    edge = dre.find_referee_edge(ARTIFACT_DIR)
+    if dre.prefer_referee(cmp_["model"] if cmp_ else None, edge):
+        pc = dre.pool_referee_edge(edge)
+    else:
+        pc = pool_comparison(cmp_) if cmp_ else None
     return render_page(preregs, tasks, pc, now)
 
 
