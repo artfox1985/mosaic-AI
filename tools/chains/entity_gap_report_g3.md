@@ -143,7 +143,7 @@ erhoben. `strafleiste_gesamt` sind ueberwiegend Slot-Strafpunkte, keine Steine (
 | Punktekoepfe `points` / `opp_points` | im Spiel belegt | ohne sie -1,83 (z -3,02) | aux_heads par.7.8 |
 | Weg A (Loeser-Vorschau ohne veraltete Reihen-Sperre) | im Spiel belegt an Tessa | +5,81 (z 5,0) | Netz-Tiling Z.3103-3111 |
 | Arm S | im Spiel belegt nur an g2-b87 | +5,33 (z 9,4) | g3-Plan par.12b |
-| Merkmalsformel 2 (g3-b31 gegen g3-b30) | ungemessen, Training laeuft | | `logs/g3_b31.status` |
+| Merkmalsformel 2 (g3-b31 gegen g3-b30) | im Spiel gemessen 2026-12-20: -0,44 Punkte je Partie (80 Bloecke gepoolt, SE 0,51, z -0,86), kein Nachweis; fuer g4 als Korrektheits-Entscheid FEST (Nutzer) | | `PREREG_entity_net_tiling.md` par.4i-h-13 |
 | c_scale nach Diagnostik 5c (Median 3,72 ueber Schwelle 3) | ungemessen | Werkzeug nennt 0,269 | g4-Prereg par.11c (Agent) |
 | T6 Rumpftiefe 4 statt 2 | ungemessen, Knopf vorhanden | | g4-Prereg par.3 und par.8 (Agent) |
 | T2 `root_child_q`, T3 TD-Bootstrap, T5 weicheres Ziel | ungemessen, nicht gebaut | | g4-Prereg par.3 (Agent) |
@@ -222,7 +222,7 @@ zweier Seed-Netze (0 bis +1,5 bei doppelter Inferenz), adaptive Sims als Staerke
 
 **Rangliste nach erwartetem Nutzen je Kosten (steht auf Herleitungen):**
 1. Arm S an g3-b30 (+1 bis +4, kein Bau, 2 Arenen, und die Erzeugung haengt daran).
-2. Merkmalsformel 2 (g3-b31, laeuft; Nutzen offen).
+2. Merkmalsformel 2 (g3-b31 gemessen: kein Nachweis, z -0,86; fuer g4 fest als Korrektheits-Entscheid).
 3. T6 Rumpftiefe (Nutzen offen, Nutzer-Schwerpunkt; Vorarbeit natives Lesen von mehr als 2 Schichten).
 4. c_scale (Diagnostik ueber der Schwelle, kein Bau).
 5. N1 und N2 (zusammen hoechstens rund +2, billig, erst Diagnose).
@@ -262,8 +262,8 @@ Ausser der Reihe: N4 (Wanduhr).
 ## 6. Versuchsplan g4 (VORSCHLAG)
 
 Fest, weil gemessen oder entschieden: Fenster 52.000 nach par.11d, Erzeuger g3-b30 mit S0 und ST, Reihen-Info, keine
-Loeser-Eingaben, Kopf-Ast, Punktekoepfe mit Gewicht 0,5, Chip-Gedaechtnis. Merkmalsformel 2 wird fest oder faellt weg,
-je nach g3-b31.
+Loeser-Eingaben, Kopf-Ast, Punktekoepfe mit Gewicht 0,5, Chip-Gedaechtnis. Merkmalsformel 2 ist fest (Nutzer 2026-12-20,
+g4-Prereg par.7 Nr. 10).
 
 **Stand 2026-12-20 nach den Nutzer-Entscheiden des Tages** (g4-Prereg par.7 Nr. 6 bis 8): lambda je Runde und Ast W
 laufen mit (*"nimm das fuer g4 mit"*), T4 ist gestrichen (*"t4 kann raus"*) und das Thema Zielrauschen fuer g4
@@ -283,7 +283,7 @@ Zielrauschen (das Mittel zweier Suchen nimmt 9,0 Prozent aus der Luecke Suche ge
 - Bezug jeder Zelle: die Grundzelle (alle aus), gepaart, 200 Paare je Seed.
 - Genauigkeit eines Haupteffekts: 4 gegen 4 Zellen mal 2 Seeds; Plan T erreichte in derselben Form SE 0,48, sichtbar
   also ab rund 1,0 Punkt. Block-SD in den g3-Arenen 4,8 bis 6,4 (selbst gerechnet), nicht 5,7 fest.
-- Ein vierter Faktor (dann 2^(4-1), Aufloesung IV, weiter 8 Zellen) waere Formel 2, falls g3-b31 nicht entscheidet.
+- Formel 2 ist kein vierter Faktor mehr: sie ist fuer g4 fest (g4-Prereg par.7 Nr. 10).
 - Kosten (HERLEITUNG): Rumpf einer 52.000er-Zelle 2.800 bis 3.450 s je Seed ohne Nebenlast (measured_runtimes
   Z.657-658, Agent), die Kette rund das Dreifache; 16 Trainings also grob 35 bis 45 GPU-Stunden, mit 4 Schichten mehr.
 
@@ -311,7 +311,7 @@ Policy-Ziel) faellt mit dem Thema Zielrauschen (Lesart des Koordinators).
 1. **g3-b18 auf dem Weg-A-Wheel gegen g3-b30 mit ST**, 200 Paare je Seed. Klaert, wer heute der staerkste Spieler
    ist, und ob die Loeser-Eingaben nach dem Fix noch etwas ueber die Reihen-Info hinaus tragen. Zwei Arenen.
 2. **S an g3-b30** vor der Erzeugung (Abschnitt 3.2).
-3. **g3-b31 gegen g3-b30** (Formel 2), geplant in der Netz-Tiling-Prereg, Training laeuft.
+3. **g3-b31 gegen g3-b30** (Formel 2): gelaufen 2026-12-20 (t110/t111), kein Nachweis; Formel 2 fuer g4 fest.
 4. **Probe-Chunk je Erzeuger-Spec** mit gemessener Wanduhr (par.11d Nr. 5). Im Smoke kostete ST im Self-Play Faktor
    1,52 (2,46 auf 3,73 s je Partie, 20 Partien, exklusiv, measured_runtimes Z.661), am Netz g3-b14.
 5. **N1 und N2** als Log-Schnitt bzw. Sonde.

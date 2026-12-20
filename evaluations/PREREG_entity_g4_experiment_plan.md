@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), Rueckbau des T4-Knopfs nach g3-b31 und auf Freigabe des Nutzers; Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -523,6 +523,12 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      je Abschluss nur den Ausgang EINER ausgespielten Partie und braeuchte Tausende Paare. Faellt die Wahl in der
      naechsten Generation knapp aus: kleine Stichprobe an Stellungen, an denen die zwei besten Abschluesse im
      Netz-Wert eng beieinander liegen.
+ 10. **Merkmalsformel 2 ist fuer g4 FEST (Nutzer 2026-12-20: "Ja, Formel 2").** g4 trainiert mit
+     `MOSAIC_FEATURE_FORMULA` 2. Grundlage: Arena g3-b31 (Formel 2) gegen g3-b30 (Formel 1), t110/t111, gepoolt
+     80 Bloecke, -0,44 Punkte je Partie, SE 0,51, z -0,86, also kein Nachweis in beide Richtungen; die Wahl ist ein
+     Korrektheits-Entscheid, kein Staerke-Befund (`PREREG_entity_net_tiling.md` par.4i-h-13, Tabelle und Entscheid
+     dort nachgelesen). Folgen fuer den Plan: Formel 2 ist kein Faktor des Trainingsplans; sie braucht einen
+     eigenen Cache, Formel 1 bleibt fuer alle Altnetze gueltig.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 
