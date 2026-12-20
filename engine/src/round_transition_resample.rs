@@ -98,7 +98,7 @@ pub fn autoplay_to_round5_and_resample(
 /// `resolve_to_pre_chance` (prueft nur `Phase::Tiling`, nicht die Runde), dann
 /// `n_samples` Neubefuellungen per `advance_one_chance` mit Seed `seed + i`.
 /// Fuer Runde 4 ist das Ergebnis damit byte-gleich zum Bestand (Test
-/// `next_round_variant_matches_round5_variant_at_round4`).
+/// `next_round_variant_covers_rounds_1_to_4`, Teil "Runde 4").
 pub fn autoplay_to_next_round_and_resample(
     state: &GameState,
     n_samples: u32,
@@ -188,25 +188,19 @@ mod tests {
     }
 
     #[test]
-    fn playout_is_deterministic_for_same_input() {
-        let leaf = r4_tiling_leaf(22);
-        let (r4_end_a, _) = autoplay_to_round5_and_resample(&leaf, 1, 1).expect("autoplay a");
-        let (r4_end_b, _) = autoplay_to_round5_and_resample(&leaf, 1, 1).expect("autoplay b");
-        assert_eq!(
-            crate::serialize::state_to_json(&r4_end_a, true),
-            crate::serialize::state_to_json(&r4_end_b, true),
-            "der deterministische Vorlauf (resolve_to_pre_chance) muss bei gleicher Eingabe \
-             IMMER denselben R4-Ende-Zustand liefern, unabhängig vom (hier ohnehin gleichen) \
-             Resample-seed"
-        );
-    }
-
-    #[test]
     fn resample_determinism_same_seed_identical_different_seed_varies() {
         let leaf = r4_tiling_leaf(23);
 
-        let (_, a) = autoplay_to_round5_and_resample(&leaf, 4, 500).expect("autoplay a");
-        let (_, b) = autoplay_to_round5_and_resample(&leaf, 4, 500).expect("autoplay b");
+        let (end_a, a) = autoplay_to_round5_and_resample(&leaf, 4, 500).expect("autoplay a");
+        let (end_b, b) = autoplay_to_round5_and_resample(&leaf, 4, 500).expect("autoplay b");
+        // Zusammengelegt aus playout_is_deterministic_for_same_input: der
+        // deterministische Vorlauf (resolve_to_pre_chance) liefert bei gleicher
+        // Eingabe IMMER denselben R4-Ende-Zustand.
+        assert_eq!(
+            crate::serialize::state_to_json(&end_a, true),
+            crate::serialize::state_to_json(&end_b, true),
+            "der deterministische Vorlauf muss bei gleicher Eingabe IMMER denselben R4-Ende-Zustand liefern"
+        );
         let sig_a: Vec<_> = a.iter().map(|s| crate::serialize::state_to_json(s, true)).collect();
         let sig_b: Vec<_> = b.iter().map(|s| crate::serialize::state_to_json(s, true)).collect();
         assert_eq!(sig_a, sig_b, "gleicher seed muss identische Runde-5-Samples liefern");
@@ -240,30 +234,26 @@ mod tests {
         }
     }
 
+    /// Tabelle ungueltiger Eingaben: jeder Fall muss `Err` liefern (zusammengelegt
+    /// aus rejects_non_round4_input, rejects_non_tiling_phase_input und
+    /// next_round_variant_rejects_round5).
     #[test]
-    fn rejects_non_round4_input() {
+    fn rejects_invalid_inputs() {
+        // Fall 1: Tiling-Leaf, aber nicht Runde 4.
         let mut s = r4_tiling_leaf(25);
         s.round_number = 3;
-        assert!(autoplay_to_round5_and_resample(&s, 2, 1).is_err());
-    }
+        assert!(autoplay_to_round5_and_resample(&s, 2, 1).is_err(), "Fall non_round4");
 
-    #[test]
-    fn rejects_non_tiling_phase_input() {
-        // Ein Runde-4-DRAFTING-Start (kein Tiling-Leaf) ist keine gültige
+        // Fall 2: Ein Runde-4-DRAFTING-Start (kein Tiling-Leaf) ist keine gültige
         // Eingabe -- der PREREG verlangt ausdrücklich `phase=="tiling"`.
         let s = drive_to_round_start(26, 4);
         assert_eq!(s.phase, Phase::Drafting);
-        assert!(autoplay_to_round5_and_resample(&s, 2, 1).is_err());
-    }
+        assert!(autoplay_to_round5_and_resample(&s, 2, 1).is_err(), "Fall non_tiling_phase");
 
-    #[test]
-    fn next_round_variant_matches_round5_variant_at_round4() {
-        let leaf = r4_tiling_leaf(27);
-        let (end_a, a) = autoplay_to_round5_and_resample(&leaf, 3, 42).expect("bestand");
-        let (end_b, b) = autoplay_to_next_round_and_resample(&leaf, 3, 42).expect("neu");
-        let sig = |s: &GameState| crate::serialize::state_to_json(s, true);
-        assert_eq!(sig(&end_a), sig(&end_b));
-        assert_eq!(a.iter().map(sig).collect::<Vec<_>>(), b.iter().map(sig).collect::<Vec<_>>());
+        // Fall 3: die Folgerunden-Variante lehnt Runde 5 ab.
+        let mut s = r4_tiling_leaf(28);
+        s.round_number = 5;
+        assert!(autoplay_to_next_round_and_resample(&s, 2, 1).is_err(), "Fall next_round_rejects_round5");
     }
 
     #[test]
@@ -286,12 +276,13 @@ mod tests {
                 assert_full_tile_balance(s, "Sample");
             }
         }
-    }
-
-    #[test]
-    fn next_round_variant_rejects_round5() {
-        let mut s = r4_tiling_leaf(28);
-        s.round_number = 5;
-        assert!(autoplay_to_next_round_and_resample(&s, 2, 1).is_err());
+        // Zusammengelegt aus next_round_variant_matches_round5_variant_at_round4:
+        // bei Runde 4 ist die Folgerunden-Variante identisch zur Runde-5-Variante.
+        let leaf = r4_tiling_leaf(27);
+        let (end_a, a) = autoplay_to_round5_and_resample(&leaf, 3, 42).expect("bestand");
+        let (end_b, b) = autoplay_to_next_round_and_resample(&leaf, 3, 42).expect("neu");
+        let sig = |s: &GameState| crate::serialize::state_to_json(s, true);
+        assert_eq!(sig(&end_a), sig(&end_b));
+        assert_eq!(a.iter().map(sig).collect::<Vec<_>>(), b.iter().map(sig).collect::<Vec<_>>());
     }
 }

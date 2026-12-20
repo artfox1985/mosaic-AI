@@ -196,7 +196,7 @@ Preregs zu uebernehmen.
       (`apply_step`, `tiling_solver.rs:177-193`); die Abrechnung (`game.rs:1521-1549`) steht in keinem Term. Sie
       ist im Tiling aber konstant: ob eine Reihe unplatzierbar ist, haengt nur an ihren eigenen Feldern
       (`round_end.rs:19-33`, `space_row = row_idx % 2`), im Tiling entstehen keine neuen Felder, die Nachbarreihe
-      nimmt sie ihr nicht weg (`margin_booked.rs:54-61`, Test `tiling_penalty_is_constant_until_settlement`).
+      nimmt sie ihr nicht weg (`margin_booked.rs:54-61`, Test `booked_penalty_matches_settlement_over_random_games`).
       Strafleiste und Startspielerstein sind ebenfalls fuer alle Kandidaten gleich. Die Rangfolge aendert sich
       also nicht; Ausnahme nur bei greifender Untergrenze 0 (Herleitung, in Runde 5 praktisch bedeutungslos). Der
       Wertkopf bucht dieselbe Abrechnung sofort in `m_now` (`margin_booked.rs:1-18`, `159-168`).

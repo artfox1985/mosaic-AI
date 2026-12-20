@@ -332,7 +332,7 @@ pub(crate) fn format_tiling_s1_line(flags: [bool; 2], stats: &[[[u32; 2]; 4]; 2]
 /// Minisuche weder den Spiel-RNG (Kuppelziehungen) noch einen anderen
 /// Suchstrom verschiebt; eine gepaarte Arena S2 gegen S1 bleibt damit bis zur
 /// ersten abweichenden Zelle gepaart. Verschiedenheit von den anderen
-/// Distinguishern prueft `s2_tiling_tests::tiling_search_distinguisher_is_unique`.
+/// Distinguishern prueft `all_seed_distinguishers_are_pairwise_distinct`.
 pub(super) const TILING_SEARCH_SEED_DISTINGUISHER: u64 = 0x711E_5EA2_C4E1_C0DE;
 
 /// Seed der S2-Minisuche fuer den Tiling-Schritt mit Schleifenzaehler `steps`.

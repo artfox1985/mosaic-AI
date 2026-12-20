@@ -1192,11 +1192,8 @@ mod tests {
         assert_eq!(lf.cluster_sq, 0);
         // Kein Slot gelegt → keine füllbaren Felder → Potential 0.
         assert_eq!(lf.row_potential, [0; 6]);
-    }
 
-    #[test]
-    fn scoring_features_empty_board_is_zero() {
-        let p = PlayerBoard::new(0, "P");
+        // Zusammengelegt aus scoring_features_empty_board_is_zero (gleiches Leerbrett).
         let sf = player_scoring_features(&p);
         assert_eq!(sf.row_fill, [0; 6]);
         assert_eq!(sf.border_fill, 0);
@@ -1333,10 +1330,8 @@ mod tests {
             sorted.dedup();
             assert_eq!(sorted.len(), ids.len());
         }
-    }
 
-    #[test]
-    fn exclusion_partner_is_symmetric() {
+        // Zusammengelegt aus exclusion_partner_is_symmetric.
         assert_eq!(exclusion_partner(0), Some(7));
         assert_eq!(exclusion_partner(7), Some(0));
         assert_eq!(exclusion_partner(5), Some(2));

@@ -508,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn knob_names_are_unique_and_well_formed() {
+    fn knob_table_is_well_formed_and_registry_json_matches() {
         let mut seen = BTreeSet::new();
         for k in KNOBS {
             assert!(k.name.starts_with("MOSAIC_"), "{}: Name ohne MOSAIC_-Praefix", k.name);
@@ -517,19 +517,18 @@ mod tests {
             assert!(!k.purpose.is_empty(), "{}: leerer Kurzzweck", k.name);
             assert!(!k.prereg.is_empty(), "{}: leerer Prereg-Verweis (nutze \"-\")", k.name);
         }
-    }
-
-    #[test]
-    fn registry_json_parses_and_matches_table() {
-        let parsed: serde_json::Value = serde_json::from_str(&registry_json()).expect("gueltiges JSON");
-        assert_eq!(parsed["count"].as_u64().unwrap() as usize, KNOBS.len());
-        let arr = parsed["knobs"].as_array().expect("knobs-Array");
-        assert_eq!(arr.len(), KNOBS.len());
-        assert_eq!(arr[0]["name"], KNOBS[0].name);
-        // Status-Strings sind genau die vier vereinbarten Werte.
-        for e in arr {
-            let s = e["status"].as_str().unwrap();
-            assert!(matches!(s, "aktiv" | "diagnose" | "tot" | "geplant"), "unerwarteter Status {s:?}");
+        // --- frueher eigener Test `registry_json_parses_and_matches_table` ---
+        {
+            let parsed: serde_json::Value = serde_json::from_str(&registry_json()).expect("gueltiges JSON");
+            assert_eq!(parsed["count"].as_u64().unwrap() as usize, KNOBS.len());
+            let arr = parsed["knobs"].as_array().expect("knobs-Array");
+            assert_eq!(arr.len(), KNOBS.len());
+            assert_eq!(arr[0]["name"], KNOBS[0].name);
+            // Status-Strings sind genau die vier vereinbarten Werte.
+            for e in arr {
+                let s = e["status"].as_str().unwrap();
+                assert!(matches!(s, "aktiv" | "diagnose" | "tot" | "geplant"), "unerwarteter Status {s:?}");
+            }
         }
     }
 

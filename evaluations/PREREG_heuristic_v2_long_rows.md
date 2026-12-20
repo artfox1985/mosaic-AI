@@ -800,7 +800,7 @@ Abklingkurve sie haben will:
 | 2-4 | wirkt, nur Gleichstaende | **wirkt** | beide |
 | 5 | aus | aus | Sofortpunkte SIND hier das richtige Ziel, das Spiel endet |
 
-Belege: `exact_or_valued_ignores_evaluator_outside_rounds_2_to_4`
+Belege: `net_tiling_tiebreak_tied_candidates_and_knob`
 (tiling_solver.rs:2157), `ownership_tiling_overrides_points_rounds_1_to_4`
 (:2619), `ownership_tiling_round5_unaffected` (:2735).
 

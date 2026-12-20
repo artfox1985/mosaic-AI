@@ -4,7 +4,7 @@ use super::*;
 
 /// Eigener Strom der Blatt-Stichprobe (Reservoir und Ausspielen). Gegen alle
 /// `*_SEED_DISTINGUISHER` im Baum gegrept (2026-12-08), bewacht von
-/// `leaf_sample_seed_distinguisher_is_unique`.
+/// `all_seed_distinguishers_are_pairwise_distinct`.
 pub(super) const LEAF_SAMPLE_SEED_DISTINGUISHER: u64 = 0x1EAF_5A3B_5EED_C0DE;
 /// Zaehler des Reservoir-Stroms; das Ausspielen von Blatt i nimmt `1 + i`.
 pub(super) const LEAF_SAMPLE_RESERVOIR_COUNTER: u64 = 0;

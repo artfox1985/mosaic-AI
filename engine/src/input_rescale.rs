@@ -184,22 +184,6 @@ mod tests {
         assert_eq!(s, InputScaling::Legacy);
     }
 
-    /// Legacy: Token- und Flachpuffer bitgleich.
-    #[test]
-    fn legacy_leaves_buffers_bit_identical() {
-        let c = crate::features::NUM_PLANES_CHANNELS;
-        let tok: Vec<f32> = (0..36 * c).map(|i| (i % 7) as f32 * 0.37).collect();
-        let mut t = tok.clone();
-        rescale_entity_tokens(&mut t, c, InputScaling::Legacy);
-        assert!(t.iter().zip(tok.iter()).all(|(a, b)| a.to_bits() == b.to_bits()));
-        for w in [888usize, 890, 920, 968] {
-            let flat: Vec<f32> = (0..w).map(|i| -((i % 13) as f32) / 100.0).collect();
-            let mut f = flat.clone();
-            rescale_entity_flat(&mut f, w, InputScaling::Legacy);
-            assert!(f.iter().zip(flat.iter()).all(|(a, b)| a.to_bits() == b.to_bits()), "Breite {w}");
-        }
-    }
-
     /// v1: genau Kanal 77, Kanal 78 und (nur an Buchungs-Breiten) die zwei
     /// letzten Flachwerte aendern sich, mit den erwarteten Werten.
     #[test]
@@ -232,6 +216,19 @@ mod tests {
             let mut f = flat.clone();
             rescale_entity_flat(&mut f, w, InputScaling::RescaleV1);
             assert!(f.iter().zip(flat.iter()).all(|(a, b)| a.to_bits() == b.to_bits()), "Breite {w}");
+        }
+        // Legacy (frueher eigener Test): Token- und Flachpuffer bitgleich.
+        {
+            let tok: Vec<f32> = (0..36 * c).map(|i| (i % 7) as f32 * 0.37).collect();
+            let mut t = tok.clone();
+            rescale_entity_tokens(&mut t, c, InputScaling::Legacy);
+            assert!(t.iter().zip(tok.iter()).all(|(a, b)| a.to_bits() == b.to_bits()));
+            for w in [888usize, 890, 920, 968] {
+                let flat: Vec<f32> = (0..w).map(|i| -((i % 13) as f32) / 100.0).collect();
+                let mut f = flat.clone();
+                rescale_entity_flat(&mut f, w, InputScaling::Legacy);
+                assert!(f.iter().zip(flat.iter()).all(|(a, b)| a.to_bits() == b.to_bits()), "Legacy Breite {w}");
+            }
         }
     }
 }

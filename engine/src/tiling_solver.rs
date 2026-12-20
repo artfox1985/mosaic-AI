@@ -666,7 +666,7 @@ pub fn solve_round_final_score(state: &GameState, pi: usize) -> i32 {
 // Schrittliste, GREEDY-Chips, gleiches `NODE_BUDGET`, gleiche
 // Abbruchbedingungen), die zusaetzlich die Belegung des punktemaximalen
 // Blattes mitfuehrt. Der Punktwert ist dadurch per Konstruktion derselbe --
-// `projection_points_match_the_solver` haelt das fest.
+// `projection_points_match_the_solver_and_cache_is_bit_identical` haelt das fest.
 
 /// Zellen eines Kuppelrasters: 9 Slots mal 4 Felder.
 pub const PROJECTION_CELLS: usize = 36;
@@ -2207,7 +2207,7 @@ mod tests {
     }
 
     #[test]
-    fn stale_lock_from_last_tiling_is_ignored_outside_tiling() {
+    fn tiling_lock_ignored_outside_tiling_and_applies_in_tiling() {
         let fresh = chip_row2_state(Phase::Drafting, -1);
         let stale = chip_row2_state(Phase::Drafting, 4);
         assert!(solve_max_tiling_points(&fresh, 0) >= 1);
@@ -2216,19 +2216,18 @@ mod tests {
         assert_eq!(solve_round_final_score_endaware(&stale, 0), solve_round_final_score_endaware(&fresh, 0));
         assert_eq!(project_max_tiling(&stale, 0), project_max_tiling(&fresh, 0));
         assert_eq!(stale.players[0].tiled_max_row, 4, "der Zustand selbst bleibt unberuehrt");
+        // --- frueher eigener Test `lock_still_applies_in_tiling_phase` ---
+        {
+            let locked = chip_row2_state(Phase::Tiling, 4);
+            assert_eq!(solve_max_tiling_points(&locked, 0), 0, "Reihe 2 liegt ueber der Sperre 4");
+            assert!(chippable_rows(&locked, 0).is_empty());
+            let open = chip_row2_state(Phase::Tiling, -1);
+            assert!(solve_max_tiling_points(&open, 0) >= 1);
+        }
     }
 
     #[test]
-    fn lock_still_applies_in_tiling_phase() {
-        let locked = chip_row2_state(Phase::Tiling, 4);
-        assert_eq!(solve_max_tiling_points(&locked, 0), 0, "Reihe 2 liegt ueber der Sperre 4");
-        assert!(chippable_rows(&locked, 0).is_empty());
-        let open = chip_row2_state(Phase::Tiling, -1);
-        assert!(solve_max_tiling_points(&open, 0) >= 1);
-    }
-
-    #[test]
-    fn greedy_chip_alloc_tradeoff_in_contention() {
+    fn greedy_chip_alloc_tradeoff_and_distinct_allocations() {
         use crate::dome::BonusChip;
         // Engpass: 2 Doppel-Chips [blau,rot] + [blau] + [rot]. Reihe 3 (Rot,
         // fehlt 1) und Reihe 4 (Blau, fehlt 1) je per 2 farbgleichen Chips
@@ -2257,9 +2256,31 @@ mod tests {
         assert_eq!(solve_max_tiling_points_exact(&s, 0), 3);
         // Der erste exakte Schritt ist ein kontentionsschonender Chip-Schritt.
         assert!(matches!(best_first_step_exact(&s, 0), TilingStep::Chips { .. }));
+        // --- frueher eigener Test `chip_allocations_offers_distinct_choices` ---
+        {
+            use crate::dome::BonusChip;
+            use crate::round_end::chip_allocations;
+            let mut p = PlayerBoard::new(0, "P");
+            p.pattern_lines[2].add_tiles(&[Rot, Rot]); // Reihe 3, 1 fehlt
+            p.bonus_chips = vec![
+                BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
+                BonusChip { chip_id: 1, colors: vec![Rot] },
+                BonusChip { chip_id: 2, colors: vec![Rot] },
+            ];
+            // 1 fehlend → 2 rot-tragende ODER 3 beliebige. Mehrere distinkte
+            // Allokationen (z.B. {0,1}, {1,2}); deduppliziert nach Farb-Signatur.
+            let allocs = chip_allocations(&p, 2);
+            assert!(allocs.len() >= 2, "mehrere distinkte Allokationen erwartet: {allocs:?}");
+            // Jede Allokation komplettiert die Reihe.
+            for a in &allocs {
+                let mut q = p.clone();
+                assert!(apply_bonus_chips_with(&mut q, 2, a));
+                assert!(q.pattern_lines[2].is_complete());
+            }
+        }
     }
 
-    /// Aufbau wie [`greedy_chip_alloc_tradeoff_in_contention`]: zwei Reihen,
+    /// Aufbau wie [`greedy_chip_alloc_tradeoff_and_distinct_allocations`]: zwei Reihen,
     /// die nur mit Chips voll werden, keine Platzierung offen.
     fn chip_contention_state() -> GameState {
         use crate::dome::BonusChip;
@@ -2283,7 +2304,7 @@ mod tests {
     /// (0 Chips, 3 Punkte wie `solve_max_tiling_points_exact`). Der Bestand
     /// (`top_k_tilings`) kennt den Halte-Abschluss nicht.
     #[test]
-    fn s0_enumeration_includes_stopping_with_unused_chips() {
+    fn s0_enumeration_and_selection() {
         let s = chip_contention_state();
         let e = enumerate_tiling_completions(&s, 0);
         assert!(!e.budget_exhausted && !e.cap_hit);
@@ -2303,61 +2324,36 @@ mod tests {
         assert_eq!(keys.len(), e.completions.len());
         // Der Bestand hat kein Blatt mit gehaltenen 4 Chips.
         assert!(top_k_tilings(&s, 0, MAX_TILING_LEAVES).iter().all(|o| held(o) < 4));
-    }
-
-    /// par.4i S0: mit einer Bewertung, die gehaltene Chips belohnt, waehlt die
-    /// Netzwahl "aufhoeren" (`End`), waehrend der Bestand
-    /// (`best_first_step_exact`) einen Chip-Schritt spielt; mit einer
-    /// Bewertung nach Punkten waehlt sie den Abschluss mit beiden Reihen.
-    #[test]
-    fn s0_selection_can_choose_holding_chips() {
-        let s = chip_contention_state();
-        let e = enumerate_tiling_completions(&s, 0);
-        let by_chips = |st: &GameState| st.players[0].bonus_chips.len() as f64;
-        let (i, v) = select_completion_by_value(&e.completions, &by_chips).unwrap();
-        assert_eq!(v, 4.0);
-        assert_eq!(e.completions[i].first_step, TilingStep::End);
-        assert!(matches!(best_first_step_exact(&s, 0), TilingStep::Chips { .. }));
-        let by_points = |st: &GameState| f64::from(st.players[0].score);
-        let (j, _) = select_completion_by_value(&e.completions, &by_points).unwrap();
-        assert_eq!(e.completions[j].final_state.players[0].bonus_chips.len(), 0);
-        assert!(matches!(e.completions[j].first_step, TilingStep::Chips { .. }));
-    }
-
-    /// par.4i S0: eine offene Platzierung macht "jetzt aufhoeren" illegal
-    /// (`game.rs` `end_tiling`): dann hat kein Abschluss `End` als ersten Schritt.
-    #[test]
-    fn s0_enumeration_never_stops_while_a_placement_is_open() {
-        let mut s = tiling_state(7);
-        let tile = build_dome_tile_pool()[2].clone();
-        s.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
-        s.players[0].pattern_lines[0].add_tiles(&[Rot]);
-        let e = enumerate_tiling_completions(&s, 0);
-        assert!(!e.completions.is_empty());
-        assert!(e.completions.iter().all(|o| o.first_step != TilingStep::End));
-        assert!(e.completions.iter().all(|o| generate_tiling_actions(&o.final_state, 0).is_empty()));
-    }
-
-    #[test]
-    fn chip_allocations_offers_distinct_choices() {
-        use crate::dome::BonusChip;
-        use crate::round_end::chip_allocations;
-        let mut p = PlayerBoard::new(0, "P");
-        p.pattern_lines[2].add_tiles(&[Rot, Rot]); // Reihe 3, 1 fehlt
-        p.bonus_chips = vec![
-            BonusChip { chip_id: 0, colors: vec![Blau, Rot] },
-            BonusChip { chip_id: 1, colors: vec![Rot] },
-            BonusChip { chip_id: 2, colors: vec![Rot] },
-        ];
-        // 1 fehlend → 2 rot-tragende ODER 3 beliebige. Mehrere distinkte
-        // Allokationen (z.B. {0,1}, {1,2}); deduppliziert nach Farb-Signatur.
-        let allocs = chip_allocations(&p, 2);
-        assert!(allocs.len() >= 2, "mehrere distinkte Allokationen erwartet: {allocs:?}");
-        // Jede Allokation komplettiert die Reihe.
-        for a in &allocs {
-            let mut q = p.clone();
-            assert!(apply_bonus_chips_with(&mut q, 2, a));
-            assert!(q.pattern_lines[2].is_complete());
+        // --- frueher eigener Test `s0_selection_can_choose_holding_chips` ---
+        // par.4i S0: mit einer Bewertung, die gehaltene Chips belohnt, waehlt die
+        // Netzwahl "aufhoeren" (`End`), waehrend der Bestand
+        // (`best_first_step_exact`) einen Chip-Schritt spielt; mit einer
+        // Bewertung nach Punkten waehlt sie den Abschluss mit beiden Reihen.
+        {
+            let s = chip_contention_state();
+            let e = enumerate_tiling_completions(&s, 0);
+            let by_chips = |st: &GameState| st.players[0].bonus_chips.len() as f64;
+            let (i, v) = select_completion_by_value(&e.completions, &by_chips).unwrap();
+            assert_eq!(v, 4.0);
+            assert_eq!(e.completions[i].first_step, TilingStep::End);
+            assert!(matches!(best_first_step_exact(&s, 0), TilingStep::Chips { .. }));
+            let by_points = |st: &GameState| f64::from(st.players[0].score);
+            let (j, _) = select_completion_by_value(&e.completions, &by_points).unwrap();
+            assert_eq!(e.completions[j].final_state.players[0].bonus_chips.len(), 0);
+            assert!(matches!(e.completions[j].first_step, TilingStep::Chips { .. }));
+        }
+        // --- frueher eigener Test `s0_enumeration_never_stops_while_a_placement_is_open` ---
+        // par.4i S0: eine offene Platzierung macht "jetzt aufhoeren" illegal
+        // (`game.rs` `end_tiling`): dann hat kein Abschluss `End` als ersten Schritt.
+        {
+            let mut s = tiling_state(7);
+            let tile = build_dome_tile_pool()[2].clone();
+            s.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
+            s.players[0].pattern_lines[0].add_tiles(&[Rot]);
+            let e = enumerate_tiling_completions(&s, 0);
+            assert!(!e.completions.is_empty());
+            assert!(e.completions.iter().all(|o| o.first_step != TilingStep::End));
+            assert!(e.completions.iter().all(|o| generate_tiling_actions(&o.final_state, 0).is_empty()));
         }
     }
 
@@ -2492,30 +2488,29 @@ mod tests {
             expected,
             "Seed {seed}: best_first_step_exact folgt TILING_SHAPING_ENABLED={TILING_SHAPING_ENABLED} nicht"
         );
-    }
-
-    #[test]
-    fn tiling_shaping_off_is_pure_immediate_points() {
-        // Paritaet des f64-Refactors: solange der Toggle AUS ist, muss die
-        // Zugwahl exakt die alte i32-Sofortpunkte-Maximierung sein.
-        if TILING_SHAPING_ENABLED {
-            return;
-        }
-        let mut checked = 0;
-        for seed in 1u64..=60 {
-            let s = rich_state(seed);
-            if legal_steps(&s, 0, true).is_empty() {
-                continue;
+        // --- frueher eigener Test `tiling_shaping_off_is_pure_immediate_points` ---
+        {
+            // Paritaet des f64-Refactors: solange der Toggle AUS ist, muss die
+            // Zugwahl exakt die alte i32-Sofortpunkte-Maximierung sein.
+            if TILING_SHAPING_ENABLED {
+                return;
             }
-            checked += 1;
-            assert_eq!(
-                best_first_step_exact(&s, 0),
-                reference_argmax(&s, 0, false),
-                "Seed {seed}: OFF weicht von reiner Sofortpunkte-Maximierung ab"
-            );
+            let mut checked = 0;
+            for seed in 1u64..=60 {
+                let s = rich_state(seed);
+                if legal_steps(&s, 0, true).is_empty() {
+                    continue;
+                }
+                checked += 1;
+                assert_eq!(
+                    best_first_step_exact(&s, 0),
+                    reference_argmax(&s, 0, false),
+                    "Seed {seed}: OFF weicht von reiner Sofortpunkte-Maximierung ab"
+                );
+            }
+            // Schutz gegen einen leer gruenen Test.
+            assert!(checked >= 20, "nur {checked} Stellungen mit Zuegen geprueft");
         }
-        // Schutz gegen einen leer gruenen Test.
-        assert!(checked >= 20, "nur {checked} Stellungen mit Zuegen geprueft");
     }
 
     /// Formeltest fuer `tiling_outcome_signature` selbst: gleiche Fuellung
@@ -2524,7 +2519,7 @@ mod tests {
     /// desselben Bestands => gleiche Signatur), sonst waechst die
     /// Kandidatenzahl in `top_k_tilings` kuenstlich durch reine Vec-Ordnung.
     #[test]
-    fn tiling_outcome_signature_distinguishes_chip_remainder() {
+    fn tiling_outcome_signature_and_topk_keep_chip_remainder_outcomes() {
         use crate::dome::BonusChip;
         let mut a = tiling_state(7);
         let mut b = tiling_state(7);
@@ -2550,53 +2545,52 @@ mod tests {
             tiling_outcome_signature(&c, 0),
             "reine Chip-Reihenfolge darf die Signatur nicht aendern"
         );
-    }
+        // --- frueher eigener Test `top_k_tilings_keeps_both_outcomes_with_different_chip_remainder` ---
+        // End-zu-End-Beleg ueber `top_k_tilings`: eine echte Stellung, in der
+        // ZWEI Chip-Allokationen dieselbe fehlende Musterreihe komplettieren
+        // (2 farbgleiche Chips ODER 3 beliebige, siehe `chip_allocations`/
+        // `chips_complete` in round_end.rs), danach folgt exakt EIN Platzierungs-
+        // zug und keine weiteren Schritte. Beide Pfade landen auf demselben
+        // Endbrett (identische Fuellung, identische Rundenpunkte), aber mit
+        // unterschiedlichem Chip-Rest (0 vs. 1 uebrig). Vor dem Fix (Signatur nur
+        // ueber die Fuellung) haette die Dedup-Schleife in `top_k_tilings` einen
+        // der beiden verworfen.
+        {
+            use crate::dome::BonusChip;
+            let mut s = tiling_state(7);
+            // Slot (1,0) = pool[2] [Tuerkis, Rot, Blau, Wild]; si1 = Rot @ 6x6(2,1)
+            // -> Reihe 3 (idx 2). Reihe 4 (idx 3) bleibt leer, damit der Blau-Slot
+            // (si2) NICHT platzierbar ist -- exakt ein Platzierungszug moeglich.
+            let tile = build_dome_tile_pool()[2].clone();
+            s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
+            s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]); // cap 3, 1 fehlt
+            // 2 rot-tragende Chips (s=2, komplettiert allein) + 1 fachfremder Chip,
+            // der nur in der "3-beliebige"-Allokation (s=3) mitgenutzt wird.
+            s.players[0].bonus_chips = vec![
+                BonusChip { chip_id: 0, colors: vec![Rot] },
+                BonusChip { chip_id: 1, colors: vec![Rot] },
+                BonusChip { chip_id: 2, colors: vec![Blau] },
+            ];
 
-    /// End-zu-End-Beleg ueber `top_k_tilings`: eine echte Stellung, in der
-    /// ZWEI Chip-Allokationen dieselbe fehlende Musterreihe komplettieren
-    /// (2 farbgleiche Chips ODER 3 beliebige, siehe `chip_allocations`/
-    /// `chips_complete` in round_end.rs), danach folgt exakt EIN Platzierungs-
-    /// zug und keine weiteren Schritte. Beide Pfade landen auf demselben
-    /// Endbrett (identische Fuellung, identische Rundenpunkte), aber mit
-    /// unterschiedlichem Chip-Rest (0 vs. 1 uebrig). Vor dem Fix (Signatur nur
-    /// ueber die Fuellung) haette die Dedup-Schleife in `top_k_tilings` einen
-    /// der beiden verworfen.
-    #[test]
-    fn top_k_tilings_keeps_both_outcomes_with_different_chip_remainder() {
-        use crate::dome::BonusChip;
-        let mut s = tiling_state(7);
-        // Slot (1,0) = pool[2] [Tuerkis, Rot, Blau, Wild]; si1 = Rot @ 6x6(2,1)
-        // -> Reihe 3 (idx 2). Reihe 4 (idx 3) bleibt leer, damit der Blau-Slot
-        // (si2) NICHT platzierbar ist -- exakt ein Platzierungszug moeglich.
-        let tile = build_dome_tile_pool()[2].clone();
-        s.players[0].dome_grid.place_dome_tile(tile, 1, 0).unwrap();
-        s.players[0].pattern_lines[2].add_tiles(&[Rot, Rot]); // cap 3, 1 fehlt
-        // 2 rot-tragende Chips (s=2, komplettiert allein) + 1 fachfremder Chip,
-        // der nur in der "3-beliebige"-Allokation (s=3) mitgenutzt wird.
-        s.players[0].bonus_chips = vec![
-            BonusChip { chip_id: 0, colors: vec![Rot] },
-            BonusChip { chip_id: 1, colors: vec![Rot] },
-            BonusChip { chip_id: 2, colors: vec![Blau] },
-        ];
-
-        let outcomes = top_k_tilings(&s, 0, 10);
-        assert_eq!(
-            outcomes.len(),
-            2,
-            "erwarte genau 2 ueberlebende Abschluesse (0 bzw. 1 Chip uebrig): {:?}",
-            outcomes.iter().map(|o| o.final_state.players[0].bonus_chips.len()).collect::<Vec<_>>()
-        );
-        let mut remainders: Vec<usize> =
-            outcomes.iter().map(|o| o.final_state.players[0].bonus_chips.len()).collect();
-        remainders.sort_unstable();
-        assert_eq!(remainders, vec![0, 1], "Chip-Reste muessen 0 und 1 sein");
-        // Beide Abschluesse haben dieselben Rundenpunkte (identisches Endbrett).
-        assert_eq!(outcomes[0].points, outcomes[1].points);
-        // Und dieselbe Kuppelfuellung (nur der Chip-Rest unterscheidet sie).
-        assert_eq!(
-            tiling_outcome_signature(&outcomes[0].final_state, 0).0,
-            tiling_outcome_signature(&outcomes[1].final_state, 0).0
-        );
+            let outcomes = top_k_tilings(&s, 0, 10);
+            assert_eq!(
+                outcomes.len(),
+                2,
+                "erwarte genau 2 ueberlebende Abschluesse (0 bzw. 1 Chip uebrig): {:?}",
+                outcomes.iter().map(|o| o.final_state.players[0].bonus_chips.len()).collect::<Vec<_>>()
+            );
+            let mut remainders: Vec<usize> =
+                outcomes.iter().map(|o| o.final_state.players[0].bonus_chips.len()).collect();
+            remainders.sort_unstable();
+            assert_eq!(remainders, vec![0, 1], "Chip-Reste muessen 0 und 1 sein");
+            // Beide Abschluesse haben dieselben Rundenpunkte (identisches Endbrett).
+            assert_eq!(outcomes[0].points, outcomes[1].points);
+            // Und dieselbe Kuppelfuellung (nur der Chip-Rest unterscheidet sie).
+            assert_eq!(
+                tiling_outcome_signature(&outcomes[0].final_state, 0).0,
+                tiling_outcome_signature(&outcomes[1].final_state, 0).0
+            );
+        }
     }
 
     #[test]
@@ -2660,73 +2654,6 @@ mod tests {
         assert!(checked >= 20, "nur {checked} Stellungen geprueft");
     }
 
-    /// (b) Diskriminierung: unter zwei punktegleichen Top-Abschluessen mit
-    /// unterschiedlichem ersten Schritt kippt ein gezielter Fake-Evaluator
-    /// (bevorzugt das ZWEITE Endbrett, per Signatur identifiziert, nicht per
-    /// Index) die Wahl weg vom neutralen (punktegierigen) Ergebnis. Muss
-    /// fehlschlagen statt leer-gruen zu sein, wenn keine diskriminierende
-    /// Stellung existiert -- `expect` statt `if let`.
-    #[test]
-    fn best_first_step_valued_biased_evaluator_flips_tied_choice() {
-        let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
-            "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
-             in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
-        );
-
-        // Neutraler (konstanter) Evaluator: reine Punkte-Reihenfolge, cands[0]
-        // gewinnt (top_k_tilings sortiert absteigend, cands[0] kommt zuerst
-        // und `>` in der Argmax-Schleife bevorzugt den ZUERST gefundenen bei
-        // exaktem Gleichstand).
-        let neutral = |_: &GameState| 0.5;
-        let neutral_choice = best_first_step_valued(&s, 0, &neutral).expect("Kandidaten vorhanden");
-        assert_eq!(
-            neutral_choice, cands[0].first_step,
-            "Seed {seed}: neutraler Evaluator sollte den Punkte-Sieger waehlen"
-        );
-
-        // Diskriminierender Evaluator: bevorzugt gezielt das Endbrett von
-        // cands[1] (Signatur-Vergleich, weil der Evaluator nur das GameState
-        // sieht, keinen Kandidaten-Index).
-        let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
-        let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
-        let biased_choice = best_first_step_valued(&s, 0, &biased).expect("Kandidaten vorhanden");
-        assert_eq!(
-            biased_choice, cands[1].first_step,
-            "Seed {seed}: Evaluator sollte den zweiten (punktegleichen) Abschluss erzwingen"
-        );
-        assert_ne!(
-            biased_choice, neutral_choice,
-            "Seed {seed}: Stichentscheid muss die Wahl gegenueber dem neutralen Evaluator tatsaechlich kippen"
-        );
-    }
-
-    /// (d) Rundengrenzen: derselbe stark diskriminierende Evaluator wie in
-    /// Test (b), aber auf Runde 1 bzw. 5 angewendet -- `best_first_step_exact_or_valued`
-    /// muss dort die ALTE (reine Punkte-)Wahl liefern, unabhaengig vom
-    /// Evaluator. Nutzt dieselbe Stellung wie Test (b) (dort in Runde 2
-    /// gefunden), nur mit ueberschriebener `round_number` -- die
-    /// Kandidatenmenge selbst haengt nicht von `round_number` ab.
-    #[test]
-    fn exact_or_valued_ignores_evaluator_outside_rounds_2_to_4() {
-        let (seed, mut s, cands) = find_tied_tiling_candidates(300).expect(
-            "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
-             in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
-        );
-        let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
-        let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
-
-        for round in [1u32, 5] {
-            s.round_number = round;
-            let expected = best_first_step_exact(&s, 0);
-            let actual = best_first_step_exact_or_valued(&s, 0, Some(&biased));
-            assert_eq!(
-                actual, expected,
-                "Seed {seed} Runde {round}: Evaluator haette die Wahl gekippt, \
-                 ausserhalb Runde 2-4 darf er das nicht"
-            );
-        }
-    }
-
     // ── Knopf `net_tiling_tiebreak` (PREREG_round_transition_search_sampling.md
     //    par.16.10/16.11, Nutzer 2026-09-17) ───────────────────────────────────
 
@@ -2736,7 +2663,7 @@ mod tests {
     /// Wrapper `best_first_step_exact_or_valued` liefert -- der setzt den
     /// Default selbst ein und ist die Bestandsform.
     #[test]
-    fn net_tiling_tiebreak_default_keeps_todays_behaviour() {
+    fn net_tiling_tiebreak_tied_candidates_and_knob() {
         let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
             "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
              in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
@@ -2757,85 +2684,147 @@ mod tests {
             best_first_step_exact_or_valued(&s, 0, Some(&biased)),
             "Seed {seed}: der Default muss exakt das tun, was der Bestands-Wrapper tut"
         );
-    }
+        // --- frueher eigener Test `best_first_step_valued_biased_evaluator_flips_tied_choice` ---
+        // (b) Diskriminierung: unter zwei punktegleichen Top-Abschluessen mit
+        // unterschiedlichem ersten Schritt kippt ein gezielter Fake-Evaluator
+        // (bevorzugt das ZWEITE Endbrett, per Signatur identifiziert, nicht per
+        // Index) die Wahl weg vom neutralen (punktegierigen) Ergebnis. Muss
+        // fehlschlagen statt leer-gruen zu sein, wenn keine diskriminierende
+        // Stellung existiert -- `expect` statt `if let`.
+        {
+            let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
+                "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
+                 in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
+            );
 
-    /// Tor (b), erste Lesestelle: **0 schaltet den Zweig in
-    /// [`best_first_step_exact_or_valued_envelope`] ab** -- dann entscheiden die
-    /// exakten Punkte (`best_first_step_exact`), der Evaluator wird nicht mehr
-    /// gefragt.
-    #[test]
-    fn net_tiling_tiebreak_off_falls_back_to_exact_points() {
-        let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
-            "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
-             in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
-        );
-        let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
-        let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
-
-        let off = best_first_step_exact_or_valued_envelope(
-            &s, 0, Some(&biased), None, &crate::envelope::EnvelopeTilingParams::OFF, None,
-            NET_TILING_TIEBREAK_OFF,
-        );
-        assert_eq!(
-            off,
-            best_first_step_exact(&s, 0),
-            "Seed {seed}: bei 0 muss die reine Punktemaximierung entscheiden"
-        );
-        assert_ne!(
-            off, cands[1].first_step,
-            "Seed {seed}: bei 0 darf der Evaluator die Wahl nicht mehr kippen"
-        );
-    }
-
-    /// Tor (b), zweite Lesestelle: **0 schaltet auch den Gleichstands-
-    /// Stichentscheid des K3-(d)-Zweigs ab**
-    /// ([`best_first_step_envelope_valued`]). `w_tile = 0` und `w_val = 0`
-    /// bewusst: dann ist der bereinigte Score exakt die Punktzahl, die
-    /// Gleichstandsgruppe ist genau die punktegleiche Spitze, und der Test
-    /// prueft den Stichentscheid statt der Huellen-Arithmetik. Ohne Knopf
-    /// gewinnt wie bisher der ZUERST gefundene Kandidat.
-    #[test]
-    fn net_tiling_tiebreak_off_also_disables_the_envelope_branch_tiebreak() {
-        let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
-            "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
-             in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
-        );
-        let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
-        let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
-
-        let on = best_first_step_envelope_valued(
-            &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_DEFAULT,
-        )
-        .expect("Kandidaten vorhanden");
-        let off = best_first_step_envelope_valued(
-            &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_OFF,
-        )
-        .expect("Kandidaten vorhanden");
-        assert_eq!(
-            on, cands[1].first_step,
-            "Seed {seed}: bei Default 1 entscheidet der Evaluator den Gleichstand"
-        );
-        assert_eq!(
-            off, cands[0].first_step,
-            "Seed {seed}: bei 0 gewinnt der zuerst gefundene Gleichstands-Kandidat"
-        );
-        assert_ne!(on, off, "Seed {seed}: der Knopf muss hier tatsaechlich etwas aendern");
-    }
-
-    /// Rundenfenster und Polung des Knopf-Praedikats an EINER Stelle geprueft
-    /// ([`net_tiling_tiebreak_applies`]) -- beide Lesestellen haengen daran.
-    #[test]
-    fn net_tiling_tiebreak_applies_only_in_rounds_2_to_4_and_only_when_on() {
-        for round in 1u32..=5 {
+            // Neutraler (konstanter) Evaluator: reine Punkte-Reihenfolge, cands[0]
+            // gewinnt (top_k_tilings sortiert absteigend, cands[0] kommt zuerst
+            // und `>` in der Argmax-Schleife bevorzugt den ZUERST gefundenen bei
+            // exaktem Gleichstand).
+            let neutral = |_: &GameState| 0.5;
+            let neutral_choice = best_first_step_valued(&s, 0, &neutral).expect("Kandidaten vorhanden");
             assert_eq!(
-                net_tiling_tiebreak_applies(NET_TILING_TIEBREAK_DEFAULT, round),
-                (2..=4).contains(&round),
-                "Runde {round}: Rundenfenster des Bestands verschoben"
+                neutral_choice, cands[0].first_step,
+                "Seed {seed}: neutraler Evaluator sollte den Punkte-Sieger waehlen"
             );
-            assert!(
-                !net_tiling_tiebreak_applies(NET_TILING_TIEBREAK_OFF, round),
-                "Runde {round}: bei 0 darf der Zweig nie greifen"
+
+            // Diskriminierender Evaluator: bevorzugt gezielt das Endbrett von
+            // cands[1] (Signatur-Vergleich, weil der Evaluator nur das GameState
+            // sieht, keinen Kandidaten-Index).
+            let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
+            let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
+            let biased_choice = best_first_step_valued(&s, 0, &biased).expect("Kandidaten vorhanden");
+            assert_eq!(
+                biased_choice, cands[1].first_step,
+                "Seed {seed}: Evaluator sollte den zweiten (punktegleichen) Abschluss erzwingen"
             );
+            assert_ne!(
+                biased_choice, neutral_choice,
+                "Seed {seed}: Stichentscheid muss die Wahl gegenueber dem neutralen Evaluator tatsaechlich kippen"
+            );
+        }
+        // --- frueher eigener Test `exact_or_valued_ignores_evaluator_outside_rounds_2_to_4` ---
+        // (d) Rundengrenzen: derselbe stark diskriminierende Evaluator wie in
+        // Test (b), aber auf Runde 1 bzw. 5 angewendet -- `best_first_step_exact_or_valued`
+        // muss dort die ALTE (reine Punkte-)Wahl liefern, unabhaengig vom
+        // Evaluator. Nutzt dieselbe Stellung wie Test (b) (dort in Runde 2
+        // gefunden), nur mit ueberschriebener `round_number` -- die
+        // Kandidatenmenge selbst haengt nicht von `round_number` ab.
+        {
+            let (seed, mut s, cands) = find_tied_tiling_candidates(300).expect(
+                "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
+                 in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
+            );
+            let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
+            let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
+
+            for round in [1u32, 5] {
+                s.round_number = round;
+                let expected = best_first_step_exact(&s, 0);
+                let actual = best_first_step_exact_or_valued(&s, 0, Some(&biased));
+                assert_eq!(
+                    actual, expected,
+                    "Seed {seed} Runde {round}: Evaluator haette die Wahl gekippt, \
+                     ausserhalb Runde 2-4 darf er das nicht"
+                );
+            }
+        }
+        // --- frueher eigener Test `net_tiling_tiebreak_off_falls_back_to_exact_points` ---
+        // Tor (b), erste Lesestelle: **0 schaltet den Zweig in
+        // [`best_first_step_exact_or_valued_envelope`] ab** -- dann entscheiden die
+        // exakten Punkte (`best_first_step_exact`), der Evaluator wird nicht mehr
+        // gefragt.
+        {
+            let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
+                "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
+                 in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
+            );
+            let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
+            let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
+
+            let off = best_first_step_exact_or_valued_envelope(
+                &s, 0, Some(&biased), None, &crate::envelope::EnvelopeTilingParams::OFF, None,
+                NET_TILING_TIEBREAK_OFF,
+            );
+            assert_eq!(
+                off,
+                best_first_step_exact(&s, 0),
+                "Seed {seed}: bei 0 muss die reine Punktemaximierung entscheiden"
+            );
+            assert_ne!(
+                off, cands[1].first_step,
+                "Seed {seed}: bei 0 darf der Evaluator die Wahl nicht mehr kippen"
+            );
+        }
+        // --- frueher eigener Test `net_tiling_tiebreak_off_also_disables_the_envelope_branch_tiebreak` ---
+        // Tor (b), zweite Lesestelle: **0 schaltet auch den Gleichstands-
+        // Stichentscheid des K3-(d)-Zweigs ab**
+        // ([`best_first_step_envelope_valued`]). `w_tile = 0` und `w_val = 0`
+        // bewusst: dann ist der bereinigte Score exakt die Punktzahl, die
+        // Gleichstandsgruppe ist genau die punktegleiche Spitze, und der Test
+        // prueft den Stichentscheid statt der Huellen-Arithmetik. Ohne Knopf
+        // gewinnt wie bisher der ZUERST gefundene Kandidat.
+        {
+            let (seed, s, cands) = find_tied_tiling_candidates(300).expect(
+                "keine Runde-2-Stellung mit >=2 punktegleichen, unterschiedlichen Top-Abschluessen \
+                 in 300 Seeds gefunden -- Testkonstruktion ueberpruefen",
+            );
+            let target_sig = tiling_outcome_signature(&cands[1].final_state, 0);
+            let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
+
+            let on = best_first_step_envelope_valued(
+                &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_DEFAULT,
+            )
+            .expect("Kandidaten vorhanden");
+            let off = best_first_step_envelope_valued(
+                &s, 0, 0.0, 0.0, 1.0, Some(&biased), None, NET_TILING_TIEBREAK_OFF,
+            )
+            .expect("Kandidaten vorhanden");
+            assert_eq!(
+                on, cands[1].first_step,
+                "Seed {seed}: bei Default 1 entscheidet der Evaluator den Gleichstand"
+            );
+            assert_eq!(
+                off, cands[0].first_step,
+                "Seed {seed}: bei 0 gewinnt der zuerst gefundene Gleichstands-Kandidat"
+            );
+            assert_ne!(on, off, "Seed {seed}: der Knopf muss hier tatsaechlich etwas aendern");
+        }
+        // --- frueher eigener Test `net_tiling_tiebreak_applies_only_in_rounds_2_to_4_and_only_when_on` ---
+        // Rundenfenster und Polung des Knopf-Praedikats an EINER Stelle geprueft
+        // ([`net_tiling_tiebreak_applies`]) -- beide Lesestellen haengen daran.
+        {
+            for round in 1u32..=5 {
+                assert_eq!(
+                    net_tiling_tiebreak_applies(NET_TILING_TIEBREAK_DEFAULT, round),
+                    (2..=4).contains(&round),
+                    "Runde {round}: Rundenfenster des Bestands verschoben"
+                );
+                assert!(
+                    !net_tiling_tiebreak_applies(NET_TILING_TIEBREAK_OFF, round),
+                    "Runde {round}: bei 0 darf der Zweig nie greifen"
+                );
+            }
         }
     }
 
@@ -2848,7 +2837,7 @@ mod tests {
     /// hoehere Produkt hat (10*0.9=9.0 > 20*0.4=8.0), um Modus 0 von einer
     /// reinen "hoechste Punkte gewinnen"-Regel zu unterscheiden.
     #[test]
-    fn select_best_tiling_candidate_mode0_is_points_times_pwin_product() {
+    fn select_best_tiling_candidate_modes() {
         let s = rich_state(1);
         let base_round = s.round_number;
         let expected_first_step = TilingStep::End;
@@ -2873,34 +2862,33 @@ mod tests {
             Some(expected_first_step),
             "Modus 0 muss 10*0.9=9.0 gegen 20*0.4=8.0 gewinnen lassen -- reines Punkte-Ranking waere hier falsch"
         );
-    }
-
-    /// Beide Modi: bei exaktem Wertegleichstand gewinnt deterministisch der
-    /// ERSTE Kandidat in der uebergebenen Reihenfolge (kein Zufall).
-    #[test]
-    fn select_best_tiling_candidate_tie_picks_first_candidate_both_modes() {
-        let s = rich_state(1);
-        let expected_first_step = TilingStep::End;
-        let evaluator = |_: &GameState| 0.5; // fuer beide Kandidaten identisch -> exakter Gleichstand in BEIDEN Modi
-        for mode in [0u8, 1] {
-            let cands = vec![
-                TilingOutcome {
-                    points: 10,
-                    first_step: expected_first_step.clone(),
-                    final_state: s.clone(),
-                },
-                TilingOutcome {
-                    points: 10,
-                    first_step: TilingStep::Chips { row: 0, chips: vec![] },
-                    final_state: s.clone(),
-                },
-            ];
-            let chosen = select_best_tiling_candidate(cands, mode, &evaluator);
-            assert_eq!(
-                chosen,
-                Some(expected_first_step.clone()),
-                "Modus {mode}: bei Gleichstand muss der erste Kandidat gewinnen"
-            );
+        // --- frueher eigener Test `select_best_tiling_candidate_tie_picks_first_candidate_both_modes` ---
+        // Beide Modi: bei exaktem Wertegleichstand gewinnt deterministisch der
+        // ERSTE Kandidat in der uebergebenen Reihenfolge (kein Zufall).
+        {
+            let s = rich_state(1);
+            let expected_first_step = TilingStep::End;
+            let evaluator = |_: &GameState| 0.5; // fuer beide Kandidaten identisch -> exakter Gleichstand in BEIDEN Modi
+            for mode in [0u8, 1] {
+                let cands = vec![
+                    TilingOutcome {
+                        points: 10,
+                        first_step: expected_first_step.clone(),
+                        final_state: s.clone(),
+                    },
+                    TilingOutcome {
+                        points: 10,
+                        first_step: TilingStep::Chips { row: 0, chips: vec![] },
+                        final_state: s.clone(),
+                    },
+                ];
+                let chosen = select_best_tiling_candidate(cands, mode, &evaluator);
+                assert_eq!(
+                    chosen,
+                    Some(expected_first_step.clone()),
+                    "Modus {mode}: bei Gleichstand muss der erste Kandidat gewinnen"
+                );
+            }
         }
     }
 
@@ -3129,7 +3117,7 @@ mod tests {
     /// exakt denselben `i32` liefern wie OHNE Cache. Mehrere hundert
     /// Aufrufe, wie im Auftrag verlangt.
     #[test]
-    fn tiling_cache_bit_identical_over_diverse_states() {
+    fn tiling_cache_bit_identical_and_does_not_collide() {
         clear_tiling_caches_for_test();
 
         let mut states: Vec<GameState> = Vec::new();
@@ -3169,41 +3157,40 @@ mod tests {
         clear_tiling_caches_for_test();
 
         assert!(checked >= 400, "zu wenige Vergleiche durchgefuehrt: {checked}");
-    }
+        // --- frueher eigener Test `tiling_cache_does_not_collide_between_near_identical_states` ---
+        // Auftrag Schritt 4b: Kollisions-Schutz. Zwei Zustände, die sich NUR in
+        // einem ergebnisrelevanten Feld unterscheiden (hier: Startspieler-
+        // Marker), dürfen im Cache NICHT denselben Eintrag treffen -- Zustand B
+        // muss nach Zustand A (bereits im Cache) weiterhin seinen EIGENEN,
+        // korrekten Wert liefern.
+        {
+            clear_tiling_caches_for_test();
+            set_cache_override_for_test(Some(true));
 
-    /// Auftrag Schritt 4b: Kollisions-Schutz. Zwei Zustände, die sich NUR in
-    /// einem ergebnisrelevanten Feld unterscheiden (hier: Startspieler-
-    /// Marker), dürfen im Cache NICHT denselben Eintrag treffen -- Zustand B
-    /// muss nach Zustand A (bereits im Cache) weiterhin seinen EIGENEN,
-    /// korrekten Wert liefern.
-    #[test]
-    fn tiling_cache_does_not_collide_between_near_identical_states() {
-        clear_tiling_caches_for_test();
-        set_cache_override_for_test(Some(true));
+            let mut s_a = tiling_state(11);
+            let tile = build_dome_tile_pool()[2].clone();
+            s_a.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
+            s_a.players[0].pattern_lines[0].add_tiles(&[Rot]);
 
-        let mut s_a = tiling_state(11);
-        let tile = build_dome_tile_pool()[2].clone();
-        s_a.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
-        s_a.players[0].pattern_lines[0].add_tiles(&[Rot]);
+            let mut s_b = s_a.clone();
+            s_b.players[0].holds_first_player_marker = true; // einziger Unterschied
 
-        let mut s_b = s_a.clone();
-        s_b.players[0].holds_first_player_marker = true; // einziger Unterschied
+            let val_a = cached_plain(&s_a, 0); // befuellt den Cache mit Zustand A
+            let val_b_direct = compute_plain(&s_b, 0);
+            let val_b_cached = cached_plain(&s_b, 0);
 
-        let val_a = cached_plain(&s_a, 0); // befuellt den Cache mit Zustand A
-        let val_b_direct = compute_plain(&s_b, 0);
-        let val_b_cached = cached_plain(&s_b, 0);
+            set_cache_override_for_test(None);
+            clear_tiling_caches_for_test();
 
-        set_cache_override_for_test(None);
-        clear_tiling_caches_for_test();
-
-        assert_ne!(
-            val_a, val_b_direct,
-            "Testkonstruktion diskriminiert nicht (Marker-Strafe muesste den Wert aendern)"
-        );
-        assert_eq!(
-            val_b_cached, val_b_direct,
-            "Cache-Kollision: Zustand B erhielt faelschlich Zustand As gecachten Wert"
-        );
+            assert_ne!(
+                val_a, val_b_direct,
+                "Testkonstruktion diskriminiert nicht (Marker-Strafe muesste den Wert aendern)"
+            );
+            assert_eq!(
+                val_b_cached, val_b_direct,
+                "Cache-Kollision: Zustand B erhielt faelschlich Zustand As gecachten Wert"
+            );
+        }
     }
 
     // ── Variante C: Raster-Projektion (par.18) ───────────────────────────────
@@ -3211,7 +3198,7 @@ mod tests {
     /// Die tragende Zusage: die Projektion rechnet DENSELBEN Solver. Waeren die
     /// Punkte verschieden, waere sie ein zweiter Solver mit eigener Wahrheit.
     #[test]
-    fn projection_points_match_the_solver() {
+    fn projection_points_match_the_solver_and_cache_is_bit_identical() {
         let mut checked = 0usize;
         for seed in 1u64..=40 {
             let s = rich_state(seed);
@@ -3231,6 +3218,42 @@ mod tests {
             }
         }
         assert!(checked >= 80, "nur {checked} Faelle geprueft");
+        // --- frueher eigener Test `projection_cache_is_bit_identical_and_does_not_collide` ---
+        // Der Cache darf nichts aendern (bitgleich mit und ohne), und er darf
+        // zwei verschiedene Bretter nicht verschmelzen.
+        {
+            for seed in 1u64..=12 {
+                let s = rich_state(seed);
+                set_cache_override_for_test(Some(false));
+                clear_tiling_caches_for_test();
+                let uncached = compute_projection(&s, 0);
+                set_cache_override_for_test(Some(true));
+                clear_tiling_caches_for_test();
+                let cached_cold = cached_projection(&s, 0);
+                let cached_warm = cached_projection(&s, 0);
+                set_cache_override_for_test(None);
+                clear_tiling_caches_for_test();
+                assert_eq!(uncached, cached_cold, "seed={seed}: kalt weicht ab");
+                assert_eq!(uncached, cached_warm, "seed={seed}: warm weicht ab");
+            }
+
+            // Kollisionsprobe wie beim Punkt-Cache: zwei Bretter, die sich in einer
+            // ergebnisrelevanten Zelle unterscheiden.
+            set_cache_override_for_test(Some(true));
+            clear_tiling_caches_for_test();
+            let mut s_a = tiling_state(11);
+            let tile = build_dome_tile_pool()[2].clone(); // si1 = Rot
+            s_a.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
+            s_a.players[0].pattern_lines[0].add_tiles(&[Rot]);
+            let mut s_b = s_a.clone();
+            s_b.players[0].pattern_lines[0].tiles.clear(); // Reihe nicht mehr voll
+            let a = cached_projection(&s_a, 0);
+            let b = cached_projection(&s_b, 0);
+            set_cache_override_for_test(None);
+            clear_tiling_caches_for_test();
+            assert!(a.newly_filled.iter().any(|x| *x), "Fall A muesste eine Zelle fuellen");
+            assert!(!b.newly_filled.iter().any(|x| *x), "Fall B bekam As Eintrag (Kollision)");
+        }
     }
 
     /// Regelzusagen der Projektion: keine Zelle wird doppelt gefuellt (das
@@ -3289,43 +3312,6 @@ mod tests {
             }
         }
         assert!(saw_fill, "Testkonstruktion fuellt nie eine Zelle -- leer gruen");
-    }
-
-    /// Der Cache darf nichts aendern (bitgleich mit und ohne), und er darf
-    /// zwei verschiedene Bretter nicht verschmelzen.
-    #[test]
-    fn projection_cache_is_bit_identical_and_does_not_collide() {
-        for seed in 1u64..=12 {
-            let s = rich_state(seed);
-            set_cache_override_for_test(Some(false));
-            clear_tiling_caches_for_test();
-            let uncached = compute_projection(&s, 0);
-            set_cache_override_for_test(Some(true));
-            clear_tiling_caches_for_test();
-            let cached_cold = cached_projection(&s, 0);
-            let cached_warm = cached_projection(&s, 0);
-            set_cache_override_for_test(None);
-            clear_tiling_caches_for_test();
-            assert_eq!(uncached, cached_cold, "seed={seed}: kalt weicht ab");
-            assert_eq!(uncached, cached_warm, "seed={seed}: warm weicht ab");
-        }
-
-        // Kollisionsprobe wie beim Punkt-Cache: zwei Bretter, die sich in einer
-        // ergebnisrelevanten Zelle unterscheiden.
-        set_cache_override_for_test(Some(true));
-        clear_tiling_caches_for_test();
-        let mut s_a = tiling_state(11);
-        let tile = build_dome_tile_pool()[2].clone(); // si1 = Rot
-        s_a.players[0].dome_grid.place_dome_tile(tile, 0, 0).unwrap();
-        s_a.players[0].pattern_lines[0].add_tiles(&[Rot]);
-        let mut s_b = s_a.clone();
-        s_b.players[0].pattern_lines[0].tiles.clear(); // Reihe nicht mehr voll
-        let a = cached_projection(&s_a, 0);
-        let b = cached_projection(&s_b, 0);
-        set_cache_override_for_test(None);
-        clear_tiling_caches_for_test();
-        assert!(a.newly_filled.iter().any(|x| *x), "Fall A muesste eine Zelle fuellen");
-        assert!(!b.newly_filled.iter().any(|x| *x), "Fall B bekam As Eintrag (Kollision)");
     }
 
     // ── Spiegelknopf (PREREG_tie_mirror.md par.2) ──────────────────────────

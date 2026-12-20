@@ -1015,19 +1015,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn choose_drafting_action_pruned_picks_a_legal_move() {
-        let state = drive_to_round_start(31, 2);
-        let actions = crate::game::drafting_actions(&state);
-        let mut rng = StdRng::seed_from_u64(1);
-        let chosen = choose_drafting_action_pruned(
-            uniform_priors, &state, POLICY_DEPTH, POLICY_NODE_BUDGET, POLICY_TIME_BUDGET_PER_DECISION,
-            POLICY_OVERALL_TIME_BUDGET_PER_DECISION, trivial_round_end_eval, &mut rng,
-        )
-        .expect("Aktion");
-        assert!(actions.contains(&chosen));
-    }
-
     /// Performance-Regressionswächter, analog zu
     /// `round5::choose_action_stays_within_time_budget`.
     #[test]
@@ -1080,7 +1067,7 @@ mod tests {
     /// die resultierende Restpool-Reihenfolge (unabhängig davon, ob während
     /// der simulierten Runde tatsächlich gezogen wurde) muss divergieren.
     /// Regressionsschutz analog zu
-    /// `round_transition::sampling_produces_genuinely_different_factories`.
+    /// `round_transition::sampling_produces_genuinely_different_factories_and_bonus_chips`.
     #[test]
     fn simulate_one_round_dome_pool_order_diverges_across_seeds() {
         let state = drive_to_round_start(34, 2);
@@ -1155,6 +1142,13 @@ mod tests {
         assert_eq!(
             chosen_normal, chosen_generous,
             "Ergebnis haengt noch vom Zeitbudget ab -- POLICY_NODE_BUDGET ist nicht der bindende Cutoff"
+        );
+        // Zusammengelegt aus choose_drafting_action_pruned_picks_a_legal_move:
+        // die gewaehlte Aktion ist ein legaler Draftingzug.
+        let actions = crate::game::drafting_actions(&state);
+        assert!(
+            actions.contains(&chosen_normal.expect("Aktion")),
+            "gewaehlte Aktion ist kein legaler Draftingzug"
         );
     }
 

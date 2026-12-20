@@ -17,7 +17,7 @@ Z2  `m_now` ohne und mit Buchung (`corpus_dataset.margin_now_of_step` unter
     direkt, Gegenroute `margin_booked_values_from_json`), Ego-Invariante `player == current_player`,
     Phasenregel, Konstanz im Tiling, und an JEDER Rundenabrechnung die tatsaechliche Abrechnung der
     Engine (Stand danach = max(Stand + Abzug, 0), margin_booked.rs Test
-    `booking_equals_the_actual_settlement`).
+    `booked_penalty_matches_settlement_over_random_games`).
 Z3  Policy-Ziele: Rohsumme 1 (Toleranz 1e-4), Ladersumme 1, Masse auf illegalen Zuegen 0 (gegen
     `valid_actions` des Records und fuer Steinzuege gegen `stone_move_outcomes_from_json`), Entropie je
     Klasse, Knotenart und Runde, Anteil `policy_target_valid` False je Klasse gegen das Erzeugungsrezept

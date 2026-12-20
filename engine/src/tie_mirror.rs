@@ -212,6 +212,16 @@ mod tests {
             assert!(!tie_mirror_coin(f64::NAN, seed), "NaN darf nie spiegeln (Seed {seed})");
             assert!(tie_mirror_coin(1.0, seed), "p = 1 muss immer spiegeln (Seed {seed})");
         }
+        // Zusammengelegt aus coin_is_deterministic_per_seed: gleicher Seed, gleiche Muenze.
+        for seed in [0u64, 1, 7, 12_345, u64::MAX] {
+            assert_eq!(tie_mirror_coin(0.5, seed), tie_mirror_coin(0.5, seed));
+        }
+        // Monoton in p: wer bei p spiegelt, spiegelt auch bei jedem groesseren p.
+        for seed in 0..500u64 {
+            if tie_mirror_coin(0.3, seed) {
+                assert!(tie_mirror_coin(0.7, seed), "Seed {seed}: Muenze nicht monoton in p");
+            }
+        }
     }
 
     /// Bei p = 0,5 ueber 10.000 Partie-Seeds etwa die Haelfte. Standardfehler
@@ -226,19 +236,6 @@ mod tests {
             .count();
         let share = hits as f64 / n as f64;
         assert!((0.48..=0.52).contains(&share), "Anteil gespiegelt {share} bei p = 0,5");
-    }
-
-    #[test]
-    fn coin_is_deterministic_per_seed() {
-        for seed in [0u64, 1, 7, 12_345, u64::MAX] {
-            assert_eq!(tie_mirror_coin(0.5, seed), tie_mirror_coin(0.5, seed));
-        }
-        // Monoton in p: wer bei p spiegelt, spiegelt auch bei jedem groesseren p.
-        for seed in 0..500u64 {
-            if tie_mirror_coin(0.3, seed) {
-                assert!(tie_mirror_coin(0.7, seed), "Seed {seed}: Muenze nicht monoton in p");
-            }
-        }
     }
 
     #[test]

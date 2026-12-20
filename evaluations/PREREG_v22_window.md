@@ -468,9 +468,9 @@ Ownership-Pol zur Antwort, obwohl er nie an war.
 | Ownership | Gewicht **0** | nie aktiv -- **koennte** Punkte ueberschreiben |
 
 Belege fuer die Beschraenkung des Value-Kanals:
-`best_first_step_valued_biased_evaluator_flips_tied_choice`
+`net_tiling_tiebreak_tied_candidates_and_knob`
 (tiling_solver.rs:2055) arbeitet auf `find_tied_tiling_candidates`, also
-punktegleichen Top-Abschluessen; `exact_or_valued_ignores_evaluator_outside_rounds_2_to_4`
+punktegleichen Top-Abschluessen; `net_tiling_tiebreak_tied_candidates_and_knob`
 (:2157) zeigt, dass er in Runde 1 und 5 komplett ignoriert wird. Der
 Ownership-Pol dagegen ueberschreibt die Punktewahl
 (`ownership_tiling_overrides_points_rounds_1_to_4`, :2619), steht aber per

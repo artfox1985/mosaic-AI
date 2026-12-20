@@ -628,7 +628,7 @@ Stand 2026-11-23: Frage 1 beantwortet (par.2a: (a) und (b) zusammen), Frage 3 be
 2. **Chip-Wahl im Tiling:** BatchEnv laesst die Policy nur die REIHE waehlen (ID 395 + Reihe),
    welche Chips verbraucht werden, waehlt die Engine gierig (`game.rs:1388-1404`,
    `round_end::greedy_chip_alloc`); der Loeser waehlt exakt (`chip_allocations`,
-   tiling_solver.rs:165); Gegenfall im Test `greedy_chip_alloc_tradeoff_in_contention` (1 statt 3
+   tiling_solver.rs:165); Gegenfall im Test `greedy_chip_alloc_tradeoff_and_distinct_allocations` (1 statt 3
    Punkte). Nutzer-Entscheid 2026-11-23: *"das sollte nicht gierig gewaehlt werden."* Umsetzung
    nur in BatchEnv (Tessa unberuehrt), Bauform nach der laufenden Haeufigkeitsmessung
    (`tools/probes/chip_allocation_probe.py`).

@@ -1433,53 +1433,50 @@ mod tests {
     }
 
     #[test]
-    fn mosaic_plattenbau_1_without_legacy_knob_returns_generic_column_path() {
-        crate::column_build::set_active_override_for_test(Some(false));
-        set_mode_override_for_test(Some(Modus::Fest(1)));
-        let game = drafting_game(11);
-        // Der generische Pfad muss ETWAS liefern koennen (keine strikte
-        // Gleichheit zum Legacy-Pfad gefordert -- das ist der zweite, bewusst
-        // getrennte Codepfad, siehe Moduldoku).
-        let _ = drafting_preference(&game.state);
-        assert_eq!(active_criterion(&game.state), Some(1));
-        set_mode_override_for_test(None);
-        crate::column_build::set_active_override_for_test(None);
-    }
-
-    #[test]
-    fn mosaic_plattenbau_0_chooses_row_builder() {
+    fn active_criterion_by_mode() {
         set_mode_override_for_test(Some(Modus::Fest(0)));
         let game = drafting_game(12);
         assert_eq!(active_criterion(&game.state), Some(0));
         set_mode_override_for_test(None);
-    }
-
-    #[test]
-    fn auto_mode_scatters_over_game_scoring_tile_ids() {
-        set_mode_override_for_test(Some(Modus::Auto));
-        let mut game = drafting_game(13);
-        game.state.scoring_tile_ids = vec![2, 4, 6];
-        set_game_seed(None);
-        assert_eq!(active_criterion(&game.state), Some(2), "ohne Seed: erstes aktives Kriterium");
-        let mut gesehen = std::collections::HashSet::new();
-        for seed in 0u64..40 {
-            set_game_seed(Some(seed));
-            let k = active_criterion(&game.state).expect("Auto mit gesetzten IDs muss liefern");
-            assert!(game.state.scoring_tile_ids.contains(&k), "Kriterium {k} muss unter den 3 aktiven Platten sein");
-            gesehen.insert(k);
+        // --- frueher eigener Test `mosaic_plattenbau_1_without_legacy_knob_returns_generic_column_path` ---
+        {
+            crate::column_build::set_active_override_for_test(Some(false));
+            set_mode_override_for_test(Some(Modus::Fest(1)));
+            let game = drafting_game(11);
+            // Der generische Pfad muss ETWAS liefern koennen (keine strikte
+            // Gleichheit zum Legacy-Pfad gefordert -- das ist der zweite, bewusst
+            // getrennte Codepfad, siehe Moduldoku).
+            let _ = drafting_preference(&game.state);
+            assert_eq!(active_criterion(&game.state), Some(1));
+            set_mode_override_for_test(None);
+            crate::column_build::set_active_override_for_test(None);
         }
-        set_game_seed(None);
-        assert!(gesehen.len() >= 2, "40 Seeds sollten mehr als 1 der 3 IDs treffen: {gesehen:?}");
-        set_mode_override_for_test(None);
-    }
-
-    #[test]
-    fn auto_mode_without_scoring_tile_ids_returns_none() {
-        set_mode_override_for_test(Some(Modus::Auto));
-        let mut game = drafting_game(14);
-        game.state.scoring_tile_ids = Vec::new();
-        assert_eq!(active_criterion(&game.state), None);
-        set_mode_override_for_test(None);
+        // --- frueher eigener Test `auto_mode_scatters_over_game_scoring_tile_ids` ---
+        {
+            set_mode_override_for_test(Some(Modus::Auto));
+            let mut game = drafting_game(13);
+            game.state.scoring_tile_ids = vec![2, 4, 6];
+            set_game_seed(None);
+            assert_eq!(active_criterion(&game.state), Some(2), "ohne Seed: erstes aktives Kriterium");
+            let mut seen = std::collections::HashSet::new();
+            for seed in 0u64..40 {
+                set_game_seed(Some(seed));
+                let k = active_criterion(&game.state).expect("Auto mit gesetzten IDs muss liefern");
+                assert!(game.state.scoring_tile_ids.contains(&k), "Kriterium {k} muss unter den 3 aktiven Platten sein");
+                seen.insert(k);
+            }
+            set_game_seed(None);
+            assert!(seen.len() >= 2, "40 Seeds sollten mehr als 1 der 3 IDs treffen: {seen:?}");
+            set_mode_override_for_test(None);
+        }
+        // --- frueher eigener Test `auto_mode_without_scoring_tile_ids_returns_none` ---
+        {
+            set_mode_override_for_test(Some(Modus::Auto));
+            let mut game = drafting_game(14);
+            game.state.scoring_tile_ids = Vec::new();
+            assert_eq!(active_criterion(&game.state), None);
+            set_mode_override_for_test(None);
+        }
     }
 
 

@@ -68,10 +68,4 @@ mod tests {
         assert_eq!(TileColor::from_value("weiß"), None);
         assert_eq!(TileColor::Tuerkis.value(), "türkis");
     }
-
-    #[test]
-    fn tile_counts() {
-        assert_eq!(NORMAL_TILES, 65);
-        assert_eq!(TOTAL_TILES, 75);
-    }
 }

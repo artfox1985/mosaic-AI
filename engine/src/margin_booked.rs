@@ -58,11 +58,11 @@
 //! entstehen nicht neu. Eine volle Reihe darf im Tiling nur auf ihre eigenen
 //! zwei Felder der Kuppelzeile (`row_has_open_matching_slot`, `space_row =
 //! row_idx % 2`), die Nachbarreihe kann sie ihr also nicht wegnehmen
-//! (HERLEITUNG aus dem Code, Test `tiling_penalty_is_constant_until_settlement`).
+//! (HERLEITUNG aus dem Code, Test `booked_penalty_matches_settlement_over_random_games`).
 //! Im Drafting kann der Abzug nur noch WACHSEN (weitere Fliesen auf die
 //! Strafleiste oder in eine unplatzierbare Reihe, Startspielerstein nehmen);
 //! das sind kuenftige Zuege und bleiben Rest
-//! (Test `drafting_penalty_never_exceeds_settlement`).
+//! (Test `booked_penalty_matches_settlement_over_random_games`).
 //!
 //! # Phasen
 //!
@@ -106,7 +106,7 @@
 //! Knopf. Der Knopf `MOSAIC_MARGIN_NOW_BOOKED` wirkt nur in Python
 //! (`engine/py/margin_booked_features.py`). Jede bisherige Breite bekommt Wert
 //! fuer Wert denselben Puffer wie vorher (Test
-//! `features::tests::flat_blocks_without_margin_booked_are_unchanged`).
+//! `features::tests::flat_blocks_without_chip_memory_or_margin_booked_are_unchanged`).
 //! Der Margin-Kopf liest m_now an diesen Breiten mit Buchung
 //! (`entity_infer.rs` `margin_now_from_flat`, Python
 //! `Mosaic2DNet.margin_now_from_flat`).
@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn penalty_counts_floor_marker_and_caps_at_four_places() {
+    fn pending_penalty_and_deduction_units() {
         let mut p = PlayerBoard::new(0, "P");
         assert_eq!(pending_settlement_penalty(&p), 0);
         p.broken_tiles = vec![crate::tile::TileColor::NORMAL[0]; 2];
@@ -320,31 +320,30 @@ mod tests {
         assert_eq!(pending_settlement_penalty(&p), -5);
         p.broken_tiles = vec![crate::tile::TileColor::NORMAL[0]; 4];
         assert_eq!(pending_settlement_penalty(&p), -12);
-    }
-
-    #[test]
-    fn deduction_is_unclamped_and_respects_the_phase() {
-        let mut rng = StdRng::seed_from_u64(7);
-        let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        s.phase = Phase::Drafting;
-        s.players[0].broken_tiles = vec![crate::tile::TileColor::NORMAL[0]; 3];
-        s.players[0].score = 10;
-        assert_eq!(pending_settlement_deduction(&s, 0), -6);
-        s.players[0].score = 4;
-        assert_eq!(pending_settlement_deduction(&s, 0), -6, "ohne Klemmung: auch unter den angezeigten Stand");
-        for ph in [Phase::StartPlacement, Phase::Scoring, Phase::End, Phase::Final] {
-            s.phase = ph;
-            assert_eq!(pending_settlement_deduction(&s, 0), 0, "{ph:?}: Abrechnung offen nur in Drafting/Tiling");
+        // --- frueher eigener Test `deduction_is_unclamped_and_respects_the_phase` ---
+        {
+            let mut rng = StdRng::seed_from_u64(7);
+            let mut s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            s.phase = Phase::Drafting;
+            s.players[0].broken_tiles = vec![crate::tile::TileColor::NORMAL[0]; 3];
+            s.players[0].score = 10;
+            assert_eq!(pending_settlement_deduction(&s, 0), -6);
+            s.players[0].score = 4;
+            assert_eq!(pending_settlement_deduction(&s, 0), -6, "ohne Klemmung: auch unter den angezeigten Stand");
+            for ph in [Phase::StartPlacement, Phase::Scoring, Phase::End, Phase::Final] {
+                s.phase = ph;
+                assert_eq!(pending_settlement_deduction(&s, 0), 0, "{ph:?}: Abrechnung offen nur in Drafting/Tiling");
+            }
+            s.phase = Phase::Tiling;
+            assert_eq!(pending_settlement_deduction(&s, 0), -6);
         }
-        s.phase = Phase::Tiling;
-        assert_eq!(pending_settlement_deduction(&s, 0), -6);
     }
 
     /// Kern: unmittelbar vor der Abrechnung ist der gebuchte Abzug EXAKT die
     /// ungeklemmte Aenderung durch `execute_end_tiling`; der angezeigte Stand danach
     /// ist `max(S + d, 0)` (die Klemmung liegt im Rest, nicht in der Buchung).
     #[test]
-    fn booking_equals_the_actual_settlement() {
+    fn booked_penalty_matches_settlement_over_random_games() {
         let mut settlements = 0usize;
         let mut nonzero = 0usize;
         let mut clamped = 0usize;
@@ -381,72 +380,70 @@ mod tests {
         assert!(settlements > 100, "zu wenige Abrechnungen: {settlements}");
         assert!(nonzero > 20, "zu wenige Abrechnungen mit Abzug: {nonzero}");
         let _ = clamped; // Zufallspartien klemmen selten; zaehlt die Faelle, in denen die Untergrenze greift.
-    }
-
-    /// Im Tiling aendert sich der rohe Abzug bis zur Abrechnung nicht mehr
-    /// (keine neuen Strafleisten-Fliesen, keine neu unplatzierbaren Reihen,
-    /// Startspielerstein fest). Damit ist die Buchung im Tiling exakt.
-    #[test]
-    fn tiling_penalty_is_constant_until_settlement() {
-        let mut checked = 0usize;
-        for seed in 0..20u64 {
-            let states = random_full_game_states(6000 + seed);
-            let mut pending: Vec<(usize, [i32; 2])> = Vec::new();
-            for (i, w) in states.windows(2).enumerate() {
-                let (before, after) = (&w[0], &w[1]);
-                if before.phase == Phase::Tiling {
-                    pending.push((i, [
-                        pending_settlement_penalty(&before.players[0]),
-                        pending_settlement_penalty(&before.players[1]),
-                    ]));
-                }
-                if is_settlement_step(before, after) {
-                    let actual = [
-                        after.players[0].score_unclamped - before.players[0].score_unclamped,
-                        after.players[1].score_unclamped - before.players[1].score_unclamped,
-                    ];
-                    for (j, raw) in pending.drain(..) {
-                        assert_eq!(raw, actual, "seed {seed}, Zustand {j}, Runde {}", before.round_number);
-                        checked += 1;
+        // --- frueher eigener Test `tiling_penalty_is_constant_until_settlement` ---
+        // Im Tiling aendert sich der rohe Abzug bis zur Abrechnung nicht mehr
+        // (keine neuen Strafleisten-Fliesen, keine neu unplatzierbaren Reihen,
+        // Startspielerstein fest). Damit ist die Buchung im Tiling exakt.
+        {
+            let mut checked = 0usize;
+            for seed in 0..20u64 {
+                let states = random_full_game_states(6000 + seed);
+                let mut pending: Vec<(usize, [i32; 2])> = Vec::new();
+                for (i, w) in states.windows(2).enumerate() {
+                    let (before, after) = (&w[0], &w[1]);
+                    if before.phase == Phase::Tiling {
+                        pending.push((i, [
+                            pending_settlement_penalty(&before.players[0]),
+                            pending_settlement_penalty(&before.players[1]),
+                        ]));
                     }
-                }
-            }
-        }
-        assert!(checked > 500, "zu wenige Tiling-Zustaende: {checked}");
-    }
-
-    /// Im Drafting kann der Abzug bis zur Abrechnung nur WACHSEN: der gebuchte
-    /// Teil ist sicher, der Zuwachs kommt aus kuenftigen Zuegen (Rest).
-    #[test]
-    fn drafting_penalty_never_exceeds_settlement() {
-        let mut checked = 0usize;
-        for seed in 0..20u64 {
-            let states = random_full_game_states(7000 + seed);
-            let mut pending: Vec<(usize, [i32; 2])> = Vec::new();
-            for (i, w) in states.windows(2).enumerate() {
-                let (before, after) = (&w[0], &w[1]);
-                if before.phase == Phase::Drafting {
-                    pending.push((i, [
-                        pending_settlement_penalty(&before.players[0]),
-                        pending_settlement_penalty(&before.players[1]),
-                    ]));
-                }
-                if is_settlement_step(before, after) {
-                    for (j, raw) in pending.drain(..) {
-                        for pi in 0..2 {
-                            let actual = after.players[pi].score_unclamped - before.players[pi].score_unclamped;
-                            assert!(
-                                raw[pi] >= actual,
-                                "seed {seed}, Zustand {j}, Spieler {pi}: gebucht {} schaerfer als die Abrechnung {actual}",
-                                raw[pi]
-                            );
+                    if is_settlement_step(before, after) {
+                        let actual = [
+                            after.players[0].score_unclamped - before.players[0].score_unclamped,
+                            after.players[1].score_unclamped - before.players[1].score_unclamped,
+                        ];
+                        for (j, raw) in pending.drain(..) {
+                            assert_eq!(raw, actual, "seed {seed}, Zustand {j}, Runde {}", before.round_number);
+                            checked += 1;
                         }
-                        checked += 1;
                     }
                 }
             }
+            assert!(checked > 500, "zu wenige Tiling-Zustaende: {checked}");
         }
-        assert!(checked > 500, "zu wenige Drafting-Zustaende: {checked}");
+        // --- frueher eigener Test `drafting_penalty_never_exceeds_settlement` ---
+        // Im Drafting kann der Abzug bis zur Abrechnung nur WACHSEN: der gebuchte
+        // Teil ist sicher, der Zuwachs kommt aus kuenftigen Zuegen (Rest).
+        {
+            let mut checked = 0usize;
+            for seed in 0..20u64 {
+                let states = random_full_game_states(7000 + seed);
+                let mut pending: Vec<(usize, [i32; 2])> = Vec::new();
+                for (i, w) in states.windows(2).enumerate() {
+                    let (before, after) = (&w[0], &w[1]);
+                    if before.phase == Phase::Drafting {
+                        pending.push((i, [
+                            pending_settlement_penalty(&before.players[0]),
+                            pending_settlement_penalty(&before.players[1]),
+                        ]));
+                    }
+                    if is_settlement_step(before, after) {
+                        for (j, raw) in pending.drain(..) {
+                            for pi in 0..2 {
+                                let actual = after.players[pi].score_unclamped - before.players[pi].score_unclamped;
+                                assert!(
+                                    raw[pi] >= actual,
+                                    "seed {seed}, Zustand {j}, Spieler {pi}: gebucht {} schaerfer als die Abrechnung {actual}",
+                                    raw[pi]
+                                );
+                            }
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+            assert!(checked > 500, "zu wenige Drafting-Zustaende: {checked}");
+        }
     }
 
     #[test]

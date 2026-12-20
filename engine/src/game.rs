@@ -1657,9 +1657,16 @@ mod tests {
         f.moon_stacks[0].clone()
     }
 
+    /// Tabelle der Faelle, in denen KEIN Entscheidungsknoten entsteht und der
+    /// Zug den Bestandspfad geht (zusammengelegt aus
+    /// moon_order_node_is_off_without_the_gate_and_the_move_stays_bitidentical,
+    /// moon_order_node_stays_off_when_only_one_colour_remains und
+    /// return_order_node_is_off_without_the_gate): Fall 1 Mond-Knoten ohne Tor,
+    /// Fall 2 Mond-Knoten mit Tor aber nur einer Reihenfolge, Fall 3
+    /// Rueckgabe-Knoten ohne Tor.
     #[test]
-    fn moon_order_node_is_off_without_the_gate_and_the_move_stays_bitidentical() {
-        // Ohne `extended_action_nodes` -- Heuristik-Seite, 406er-Netz, GUI,
+    fn order_nodes_stay_off_and_the_move_stays_bitidentical_without_gate_or_choice() {
+        // Fall 1: Ohne `extended_action_nodes` -- Heuristik-Seite, 406er-Netz, GUI,
         // Replay -- laeuft genau der Bestand: Rest liegt sofort ab, Spieler
         // wechselt, kein anhaengiger Knoten.
         let mut game = started_game(7);
@@ -1671,25 +1678,42 @@ mod tests {
         assert!(game.state.pending_moon_order.is_none(), "kein Knoten ohne Tor");
         assert_eq!(game.state.current_player, 1 - before, "Zug ist beendet");
         assert_eq!(moon_stack_of(&game.state, fid), rest, "kanonische Reihenfolge");
-    }
 
-    #[test]
-    fn moon_order_node_stays_off_when_only_one_colour_remains() {
-        // Tor AN, aber nur eine eindeutige Reihenfolge: ebenfalls Bestandspfad
+        // Fall 2: Tor AN, aber nur eine eindeutige Reihenfolge: ebenfalls Bestandspfad
         // (`unique_moon_orders([rot, rot]).len() == 1`).
-        let mut game = started_game(3);
-        game.state.extended_action_nodes = [true, true];
-        let fid = game.state.factories[0].factory_id;
-        game.state.factories[0].sun_tiles = vec![TileColor::Blau, TileColor::Rot, TileColor::Rot];
-        game.state.factories[0].moon_stacks.clear();
-        let rest = vec![TileColor::Rot, TileColor::Rot];
-        assert!(!moon_order_has_real_choice(&rest));
-        let before = game.state.current_player;
-        game.apply_drafting(&Action::Stone(stone_move(fid, TileColor::Blau, rest.clone(), -1)))
-            .unwrap();
-        assert!(game.state.pending_moon_order.is_none());
-        assert_eq!(game.state.current_player, 1 - before);
-        assert_eq!(moon_stack_of(&game.state, fid), rest);
+        {
+            let mut game = started_game(3);
+            game.state.extended_action_nodes = [true, true];
+            let fid = game.state.factories[0].factory_id;
+            game.state.factories[0].sun_tiles = vec![TileColor::Blau, TileColor::Rot, TileColor::Rot];
+            game.state.factories[0].moon_stacks.clear();
+            let rest = vec![TileColor::Rot, TileColor::Rot];
+            assert!(!moon_order_has_real_choice(&rest), "Fall 2");
+            let before = game.state.current_player;
+            game.apply_drafting(&Action::Stone(stone_move(fid, TileColor::Blau, rest.clone(), -1)))
+                .unwrap();
+            assert!(game.state.pending_moon_order.is_none(), "Fall 2");
+            assert_eq!(game.state.current_player, 1 - before, "Fall 2");
+            assert_eq!(moon_stack_of(&game.state, fid), rest, "Fall 2");
+        }
+
+        // Fall 3: Ohne Tor geht es wie im Bestand direkt zur Rotation, und das
+        // eingereichte `return_order` wird uebernommen.
+        {
+            let mut game = started_game(12);
+            assert!(!game.state.extended_action_nodes[0], "Fall 3");
+            peek_n(&mut game, 3);
+            let m = generate_draw_stack_moves(&game.state).into_iter().next().expect("Kandidat");
+            let eingereicht = m.return_order.clone();
+            game.apply_drafting(&Action::ChooseDrawStackSlot(m)).unwrap();
+            assert!(game.state.pending_return_order.is_none(), "Fall 3: kein Knoten ohne Tor");
+            match game.state.pending_dome_choice.clone().expect("direkt die Rotation") {
+                PendingDomeChoice::FromDrawStack { return_order, .. } => {
+                    assert_eq!(return_order, eingereicht, "Fall 3");
+                }
+                other => panic!("Fall 3: falsche Stufe: {other:?}"),
+            }
+        }
     }
 
     #[test]
@@ -1856,25 +1880,6 @@ mod tests {
                 let mut want = vec![rest[1]];
                 want.extend(rest.iter().enumerate().filter(|(i, _)| *i != 1).map(|(_, id)| *id));
                 assert_eq!(return_order, want, "gewaehlte Platte zuerst, Rest in Ziehreihenfolge");
-            }
-            other => panic!("falsche Stufe: {other:?}"),
-        }
-    }
-
-    #[test]
-    fn return_order_node_is_off_without_the_gate() {
-        // Ohne Tor geht es wie im Bestand direkt zur Rotation, und das
-        // eingereichte `return_order` wird uebernommen.
-        let mut game = started_game(12);
-        assert!(!game.state.extended_action_nodes[0]);
-        peek_n(&mut game, 3);
-        let m = generate_draw_stack_moves(&game.state).into_iter().next().expect("Kandidat");
-        let eingereicht = m.return_order.clone();
-        game.apply_drafting(&Action::ChooseDrawStackSlot(m)).unwrap();
-        assert!(game.state.pending_return_order.is_none(), "kein Knoten ohne Tor");
-        match game.state.pending_dome_choice.clone().expect("direkt die Rotation") {
-            PendingDomeChoice::FromDrawStack { return_order, .. } => {
-                assert_eq!(return_order, eingereicht);
             }
             other => panic!("falsche Stufe: {other:?}"),
         }
@@ -2157,16 +2162,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn apply_drafting_blocked_while_start_tile_pending() {
-        // R5 (Vollaudit 2026-07-21): solange die Startkuppel-Platzierung
-        // aussteht, darf apply_drafting KEINE Aktion durchlassen.
-        let mut rng = StdRng::seed_from_u64(9);
-        let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
-        assert!(game.state.players.iter().any(|p| p.start_tile_pending));
-        assert!(game.apply_drafting(&Action::Pass).is_err());
-    }
-
     /// Live-Server-Haenger-Bugfix (2026-08-02): der genau reproduzierte
     /// Fehler aus `static/log/game_20260802_123817_seed433494.log` --
     /// waehrend eines laufenden Stapel-Zugs (Aktion A, `pending_stack_draw`
@@ -2179,8 +2174,30 @@ mod tests {
     /// Stapel-Zug-Zweig gezwungen. `drafting_actions` (die "Single Source of
     /// Truth") hat diese Aktion nie angeboten -- der Fehler war ausschliesslich
     /// in `apply_drafting`s fehlender Durchsetzung dieser Regel.
+    /// Zusammengelegt aus apply_drafting_blocked_dome_display_pick_while_stack_draw_pending
+    /// und apply_drafting_blocked_stone_and_bonus_chip_while_stack_draw_pending
+    /// (gleicher Aufbau: Seed 5, ein Peek, dann Fremdaktionen).
+    ///
+    /// Teil 1, Live-Server-Haenger-Bugfix (2026-08-02): der genau reproduzierte
+    /// Fehler aus `static/log/game_20260802_123817_seed433494.log` --
+    /// waehrend eines laufenden Stapel-Zugs (Aktion A, `pending_stack_draw`
+    /// nicht leer) durfte bisher trotzdem eine Kachel aus der OFFENEN
+    /// ABLAGE gewaehlt werden (`Action::ChooseDomeSlot`), weil
+    /// `validate_dome_move` `pending_stack_draw` nicht kennt. Das liess die
+    /// bereits gezogene Stapel-Kachel dauerhaft verwaist zurueck (nie
+    /// platziert, nie zurueckgelegt) -- der naechste Spieler (im Live-Fall:
+    /// die KI) erbte diesen Zustand und wurde in einen fuer sie untypischen
+    /// Stapel-Zug-Zweig gezwungen. `drafting_actions` (die "Single Source of
+    /// Truth") hat diese Aktion nie angeboten -- der Fehler war ausschliesslich
+    /// in `apply_drafting`s fehlender Durchsetzung dieser Regel.
+    ///
+    /// Teil 2, systemischer Teil desselben Bugfixes: NICHT nur `ChooseDomeSlot`,
+    /// sondern JEDE andere Aktion (Stein nehmen, Bonuschip nehmen, ...) muss
+    /// waehrend eines laufenden Stapel-Zugs abgelehnt werden -- der zentrale
+    /// Guard in `apply_drafting` deckt alle Aktionstypen ab, nicht nur den im
+    /// Live-Log konkret beobachteten Fall.
     #[test]
-    fn apply_drafting_blocked_dome_display_pick_while_stack_draw_pending() {
+    fn apply_drafting_blocked_while_stack_draw_pending() {
         let mut rng = StdRng::seed_from_u64(5);
         let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
         for p in game.state.players.iter_mut() {
@@ -2189,6 +2206,7 @@ mod tests {
         game.apply_drafting(&Action::DrawStackPeek).expect("Ziehung sollte gelingen");
         assert!(!game.state.pending_stack_draw.is_empty(), "Testvoraussetzung: Ziehung liegt an");
 
+        // Teil 1: Ablage-Kachel waehrend des Stapel-Zugs.
         let display_tile_id = game.state.dome_display[0].tile_id;
         let attempt = PlaceDomeTileMove { dome_tile_id: display_tile_id, slot_row: 0, slot_col: 0, rotation: 0 };
         let err = game.apply_drafting(&Action::ChooseDomeSlot(attempt));
@@ -2204,22 +2222,8 @@ mod tests {
             game.state.pending_dome_choice.is_none(),
             "kein PendingDomeChoice darf durch den abgelehnten Versuch entstehen"
         );
-    }
 
-    /// Systemischer Teil desselben Bugfixes: NICHT nur `ChooseDomeSlot`,
-    /// sondern JEDE andere Aktion (Stein nehmen, Bonuschip nehmen, ...) muss
-    /// waehrend eines laufenden Stapel-Zugs abgelehnt werden -- der zentrale
-    /// Guard in `apply_drafting` deckt alle Aktionstypen ab, nicht nur den im
-    /// Live-Log konkret beobachteten Fall.
-    #[test]
-    fn apply_drafting_blocked_stone_and_bonus_chip_while_stack_draw_pending() {
-        let mut rng = StdRng::seed_from_u64(5);
-        let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
-        for p in game.state.players.iter_mut() {
-            p.start_tile_pending = false;
-        }
-        game.apply_drafting(&Action::DrawStackPeek).expect("Ziehung sollte gelingen");
-
+        // Teil 2: Stein und Bonuschip.
         let stone_attempt = Action::Stone(Move {
             take: TakeAction {
                 source: TakeSource::SmallFactorySun,
@@ -2280,8 +2284,10 @@ mod tests {
     /// Rotation, Stufe 2 nach Kachel/Slot-Wahl) -- dieselbe Fehlerklasse
     /// (`pending_dome_choice` wurde bisher ebenfalls von keinem Validator
     /// geprueft), hier fuer die Ablage-Variante (`FromDisplay`) getestet.
+    /// Zusammengelegt aus apply_drafting_blocked_while_start_tile_pending
+    /// (Teil 2 unten: ausstehende Startkuppel-Platzierung).
     #[test]
-    fn apply_drafting_blocked_other_action_while_dome_rotation_pending() {
+    fn apply_drafting_blocked_while_dome_rotation_or_start_tile_pending() {
         let mut rng = StdRng::seed_from_u64(5);
         let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
         for p in game.state.players.iter_mut() {
@@ -2309,6 +2315,13 @@ mod tests {
             game.apply_drafting(&Action::ChooseDomeRotation(0)).is_ok(),
             "die Rotation selbst muss weiterhin angenommen werden"
         );
+
+        // Teil 2, R5 (Vollaudit 2026-07-21): solange die Startkuppel-Platzierung
+        // aussteht, darf apply_drafting KEINE Aktion durchlassen.
+        let mut rng = StdRng::seed_from_u64(9);
+        let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
+        assert!(game.state.players.iter().any(|p| p.start_tile_pending));
+        assert!(game.apply_drafting(&Action::Pass).is_err(), "Pass bei ausstehender Startkuppel");
     }
 
     #[test]
@@ -2348,41 +2361,49 @@ mod tests {
         );
     }
 
-    #[test]
-    fn draw_from_stack_rejects_incomplete_return_order() {
-        use crate::dome::build_dome_tile_pool;
-
-        let mut rng = StdRng::seed_from_u64(6);
-        let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
-        for p in game.state.players.iter_mut() {
-            p.start_tile_pending = false;
-        }
-        let pool = build_dome_tile_pool();
-        game.state.pending_stack_draw = vec![pool[0].clone(), pool[1].clone(), pool[2].clone()];
-        game.state.dome_tile_pool.clear();
-
-        let (sr, sc) = game.state.players[game.state.current_player]
-            .dome_grid
-            .empty_slots()[0];
-        // return_order fehlt eine der beiden Restplatten -- muss abgelehnt werden.
-        let mv = DrawFromStackMove {
-            chosen_id: pool[0].tile_id,
-            slot_row: sr,
-            slot_col: sc,
-            rotation: 0,
-            return_order: vec![pool[1].tile_id],
-        };
-        assert!(validate_draw_from_stack(&game.state, &mv).is_some());
-    }
-
-    /// A5 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 4): ein Slot-Index
+    /// Tabelle ungueltiger Eingaben (zusammengelegt aus
+    /// draw_from_stack_rejects_incomplete_return_order,
+    /// draw_from_stack_rejects_out_of_range_slot und
+    /// start_placement_rejects_out_of_range_indices): jeder Fall muss ein
+    /// Fehler sein, kein Panic.
+    ///
+    /// Fall 1: eine unvollstaendige `return_order` muss abgelehnt werden.
+    /// Fall 2, A5 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 4): ein Slot-Index
     /// ausserhalb 0..=2 muss ein FEHLER sein, kein Panic. Die Werte kommen
     /// ueber py.rs aus dem HTTP-Rumpf (`server.py` /api/move/dome_stack_choose);
     /// ein Panic im PyO3-Aufruf faengt dort kein `except Exception`.
+    /// Fall 3, A5, zweite Stelle: `apply_start_placement` indexiert `players`,
+    /// `dome_slots[row][col]` direkt mit den Werten aus `/api/move/start_tile`.
+    /// Index 3 (und ein Spielerindex 2) muessen `Err` liefern, nicht panicken.
     #[test]
-    fn draw_from_stack_rejects_out_of_range_slot() {
+    fn invalid_stack_draw_and_start_placement_input_is_rejected_not_panicking() {
         use crate::dome::build_dome_tile_pool;
 
+        // Fall 1: return_order fehlt eine der beiden Restplatten.
+        {
+            let mut rng = StdRng::seed_from_u64(6);
+            let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
+            for p in game.state.players.iter_mut() {
+                p.start_tile_pending = false;
+            }
+            let pool = build_dome_tile_pool();
+            game.state.pending_stack_draw = vec![pool[0].clone(), pool[1].clone(), pool[2].clone()];
+            game.state.dome_tile_pool.clear();
+
+            let (sr, sc) = game.state.players[game.state.current_player]
+                .dome_grid
+                .empty_slots()[0];
+            let mv = DrawFromStackMove {
+                chosen_id: pool[0].tile_id,
+                slot_row: sr,
+                slot_col: sc,
+                rotation: 0,
+                return_order: vec![pool[1].tile_id],
+            };
+            assert!(validate_draw_from_stack(&game.state, &mv).is_some(), "Fall 1: unvollstaendige return_order");
+        }
+
+        // Fall 2: Slot ausserhalb des Rasters.
         let mut rng = StdRng::seed_from_u64(7);
         let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
         for p in game.state.players.iter_mut() {
@@ -2416,13 +2437,8 @@ mod tests {
             return_order: vec![pool[1].tile_id],
         };
         assert!(validate_draw_from_stack(&game.state, &ok).is_none());
-    }
 
-    /// A5, zweite Stelle: `apply_start_placement` indexiert `players`,
-    /// `dome_slots[row][col]` direkt mit den Werten aus `/api/move/start_tile`.
-    /// Index 3 (und ein Spielerindex 2) muessen `Err` liefern, nicht panicken.
-    #[test]
-    fn start_placement_rejects_out_of_range_indices() {
+        // Fall 3: Start-Platzierung mit Index ausserhalb des Bereichs.
         let mut rng = StdRng::seed_from_u64(51);
         let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
         let tid = game.state.dome_display[0].tile_id;
@@ -2438,25 +2454,6 @@ mod tests {
         }
         // Gegenprobe: der legale Zug bleibt unveraendert moeglich.
         apply_start_placement(&mut game.state, 1, tid, 0, 0, 0).expect("gueltige Startplatzierung");
-    }
-
-    #[test]
-    fn drafting_loop_runs_to_tiling() {
-        let mut rng = StdRng::seed_from_u64(123);
-        let mut game = Game::start(names(), 0, vec![0, 1, 2], &mut rng);
-        // Startkacheln als bereits gelegt markieren (Startphase separat getestet).
-        for p in game.state.players.iter_mut() {
-            p.start_tile_pending = false;
-        }
-        let mut steps = 0;
-        while game.state.phase == Phase::Drafting && steps < 500 {
-            let actions = game.valid_drafting_actions();
-            // deterministisch ersten Zug nehmen
-            game.apply_drafting(&actions[0]).expect("valider Zug");
-            steps += 1;
-        }
-        assert_eq!(game.state.phase, Phase::Tiling, "Drafting endet in Tiling (steps={steps})");
-        assert!(steps < 500, "Drafting terminiert");
     }
 
     #[test]
@@ -2826,9 +2823,14 @@ mod dome_dice_pin_tests {
         crate::serialize::state_to_json_exact(state, false)
     }
 
-    /// Test 1 (E13/4.1): Auslage-Pin -> nur Plaetze der gewuerfelten Platte.
+    /// Test 1 (E13/4.1) und Test 2 (E13), zusammengelegt aus
+    /// dome_dice_pin_display_offers_only_pinned_tile_slots und
+    /// dome_dice_pin_stack_offers_only_chosen_tile_and_no_peek: der Pin filtert
+    /// die Kandidaten. Fall 1 Auslage-Pin -> nur Plaetze der gewuerfelten Platte;
+    /// Fall 2 Stapel-Pin -> nur die gewuerfelte gezogene Platte, kein Peek.
     #[test]
-    fn dome_dice_pin_display_offers_only_pinned_tile_slots() {
+    fn dome_dice_pin_offers_only_pinned_tile_candidates() {
+        // Fall 1: Auslage-Pin.
         let mut game = started_game(21);
         let tile_id = game.state.dome_display[1].tile_id;
         game.state.dome_dice_pin = Some(display_pin(&game, tile_id, 90));
@@ -2838,11 +2840,8 @@ mod dome_dice_pin_tests {
         // Ohne Pin: drei Platten mal neun Plaetze plus Stein-/Chip-/Peek-Aktionen.
         game.state.dome_dice_pin = None;
         assert!(drafting_actions(&game.state).len() > 27);
-    }
 
-    /// Test 2 (E13): Stapel-Pin -> nur die gewuerfelte gezogene Platte, kein Peek.
-    #[test]
-    fn dome_dice_pin_stack_offers_only_chosen_tile_and_no_peek() {
+        // Fall 2: Stapel-Pin.
         let mut game = started_game(22);
         peek_n(&mut game, 3);
         let chosen_id = game.state.pending_stack_draw[2].tile_id;

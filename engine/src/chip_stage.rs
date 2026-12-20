@@ -133,14 +133,33 @@ mod tests {
     }
 
     #[test]
-    fn layout_constants_and_pool_norm() {
+    fn layout_constants_pool_norm_and_widths() {
         assert_eq!((ROW_OFFSET, TAKEN_OFFSET, HAND_OFFSET, CHIP_STAGE_VALUES), (0, 6, 21, 36));
         let max = crate::chip_memory::full_pool_kind_counts().iter().copied().max().unwrap();
         assert_eq!(max as f32, KIND_NORM, "KIND_NORM = groesste Zahl je Art im Vorrat");
+        // --- frueher eigener Test `existing_widths_are_untouched_and_new_widths_unique` ---
+        {
+            let known: Vec<usize> = (0..4000).filter(|&w| is_known_width(w)).collect();
+            assert!(known.contains(&888) && known.contains(&936) && known.contains(&918) && known.contains(&796));
+            for &w in &known {
+                assert_eq!(chip_stage_base_width(w), None, "Bestandsbreite {w}");
+                // Die Breite mit Block darf keine Bestandsbreite sein (sonst verdeckt).
+                assert!(!known.contains(&(w + CHIP_STAGE_VALUES)), "{w} + 36 ist selbst eine Bestandsbreite");
+            }
+            for (base, w) in [(888usize, 924usize), (936, 972), (918, 954), (966, 1002), (796, 832), (844, 880)] {
+                assert_eq!(chip_stage_base_width(w), Some(base), "{w}");
+            }
+            // Mit offener Rundenabrechnung (890 + 36, 920 + 36, ...): nicht erkannt.
+            for b in [890usize, 938, 920, 968, 798, 846, 828, 876] {
+                assert_eq!(chip_stage_base_width(b + CHIP_STAGE_VALUES), None, "{b}");
+            }
+            assert_eq!(chip_stage_base_width(10), None);
+            assert_eq!(chip_stage_base_width(1000), None);
+        }
     }
 
     #[test]
-    fn block_without_stage_encodes_only_the_hand_of_the_current_player() {
+    fn block_values_with_and_without_stage() {
         let s = state();
         let v = chip_stage_values(&s, None);
         // Rot (Art 2) zweimal, Blau+Rot (Art 6) einmal; Spieler 1 am Zug.
@@ -148,21 +167,20 @@ mod tests {
         want[HAND_OFFSET + 2] = 1.0;
         want[HAND_OFFSET + 6] = 0.5;
         assert_eq!(v, want);
-    }
-
-    #[test]
-    fn block_with_stage_marks_row_taken_kinds_and_uses_the_stage_player() {
-        let s = state();
-        let v = chip_stage_values(&s, Some(ChipStageView { pi: 0, row: 3, taken: &[1, 1, 4] }));
-        assert_eq!(v[ROW_OFFSET + 3], 1.0);
-        assert_eq!(v[..6].iter().sum::<f32>(), 1.0);
-        assert_eq!(v[TAKEN_OFFSET + 1], 1.0);
-        assert_eq!(v[TAKEN_OFFSET + 4], 0.5);
-        assert_eq!(v[HAND_OFFSET + 1], 0.5, "Hand von Spieler 0: ein Gelb");
-        assert_eq!(v[HAND_OFFSET + 2], 0.0);
-        // Gleiche Eingabe, gleiche Ausgabe; Reihenfolge der genommenen Arten egal.
-        let w = chip_stage_values(&s, Some(ChipStageView { pi: 0, row: 3, taken: &[4, 1, 1] }));
-        assert_eq!(v, w);
+        // --- frueher eigener Test `block_with_stage_marks_row_taken_kinds_and_uses_the_stage_player` ---
+        {
+            let s = state();
+            let v = chip_stage_values(&s, Some(ChipStageView { pi: 0, row: 3, taken: &[1, 1, 4] }));
+            assert_eq!(v[ROW_OFFSET + 3], 1.0);
+            assert_eq!(v[..6].iter().sum::<f32>(), 1.0);
+            assert_eq!(v[TAKEN_OFFSET + 1], 1.0);
+            assert_eq!(v[TAKEN_OFFSET + 4], 0.5);
+            assert_eq!(v[HAND_OFFSET + 1], 0.5, "Hand von Spieler 0: ein Gelb");
+            assert_eq!(v[HAND_OFFSET + 2], 0.0);
+            // Gleiche Eingabe, gleiche Ausgabe; Reihenfolge der genommenen Arten egal.
+            let w = chip_stage_values(&s, Some(ChipStageView { pi: 0, row: 3, taken: &[4, 1, 1] }));
+            assert_eq!(v, w);
+        }
     }
 
     /// Dasselbe Beispiel steht im Python-Test `tools/tests/test_chip_stage_features.py`.
@@ -176,26 +194,6 @@ mod tests {
         want[HAND_OFFSET + 2] = 1.0;
         want[HAND_OFFSET + 6] = 0.5;
         assert_eq!(v, want);
-    }
-
-    #[test]
-    fn existing_widths_are_untouched_and_new_widths_unique() {
-        let known: Vec<usize> = (0..4000).filter(|&w| is_known_width(w)).collect();
-        assert!(known.contains(&888) && known.contains(&936) && known.contains(&918) && known.contains(&796));
-        for &w in &known {
-            assert_eq!(chip_stage_base_width(w), None, "Bestandsbreite {w}");
-            // Die Breite mit Block darf keine Bestandsbreite sein (sonst verdeckt).
-            assert!(!known.contains(&(w + CHIP_STAGE_VALUES)), "{w} + 36 ist selbst eine Bestandsbreite");
-        }
-        for (base, w) in [(888usize, 924usize), (936, 972), (918, 954), (966, 1002), (796, 832), (844, 880)] {
-            assert_eq!(chip_stage_base_width(w), Some(base), "{w}");
-        }
-        // Mit offener Rundenabrechnung (890 + 36, 920 + 36, ...): nicht erkannt.
-        for b in [890usize, 938, 920, 968, 798, 846, 828, 876] {
-            assert_eq!(chip_stage_base_width(b + CHIP_STAGE_VALUES), None, "{b}");
-        }
-        assert_eq!(chip_stage_base_width(10), None);
-        assert_eq!(chip_stage_base_width(1000), None);
     }
 
     #[test]

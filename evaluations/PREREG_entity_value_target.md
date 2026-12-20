@@ -648,7 +648,7 @@ laeuft dann nur auf der kleinen Seite des Gewichts.
   tract-Ausgaenge, Toleranz 1e-3 wie die Lade-Selbstpruefung; gemessene max. Abweichung value 1,9e-6,
   value_p/value_eu unter 1e-6, value_*_main 5,4e-7), `s0_reads_the_round_block_of_the_leaf`
   (rblocksleaf: Block r in R1-R4, Hauptausgang in R5, S0-Wert = Blatt-V auf 1e-6, mindestens ein Block
-  weicht vom Hauptausgang ab), `margin_values_match_hand_computation`, `flat_readers_round_like_torch`.
+  weicht vom Hauptausgang ab), `margin_values_match_hand_computation`, `margin_now_and_flat_readers_by_model_width`.
   **WDL bitgleich:** `dump_native_outputs_for_bit_comparison` (g1k_brierbest, 64 Zeilen, Batch 1 und 8,
   f32-Bits) vor und nach dem Bau gelaufen, Dateien byte-gleich. **NICHT ausgefuehrt:** Paritaet gegen
   PyTorch auf den Checkpoints mixsub4-s1_ep2, rblocksleaf-s1_ep3 und g1k_brierbest

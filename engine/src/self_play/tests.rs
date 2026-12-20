@@ -506,6 +506,7 @@ fn summary_marks_regular_game_completed() {
 /// Schrittlimit greift DETERMINISTISCH: gleicher Seed, gleiches Limit ->
 /// byte-gleiches Ergebnis, Abbruch genau nach `max_steps` Schritten,
 /// `completed == false` und `abort_reason == "step_limit"`.
+/// Dazu, als Block: der Haenger-Alarm (hier 0 s) markiert das Ergebnis als unvollstaendig.
 #[test]
 fn step_limit_aborts_deterministically_and_marks_incomplete() {
     let a = heuristic_summary_game(31_002, 50, 3_600);
@@ -514,15 +515,14 @@ fn step_limit_aborts_deterministically_and_marks_incomplete() {
     assert_eq!(a["completed"], json!(false));
     assert_eq!(a["abort_reason"], json!("step_limit"));
     assert_eq!(a["steps"], json!(50), "Abbruch genau nach max_steps Schritten");
-}
 
-/// Haenger-Alarm (hier auf 0 s gesetzt, greift also im ersten Durchlauf)
-/// macht das Ergebnis als unvollstaendig erkennbar.
-#[test]
-fn hang_alarm_marks_incomplete() {
-    let out = heuristic_summary_game(31_003, MAX_GAME_STEPS, 0);
-    assert_eq!(out["completed"], json!(false));
-    assert_eq!(out["abort_reason"], json!("hang_alarm"));
+    // Haenger-Alarm (hier auf 0 s gesetzt, greift also im ersten Durchlauf)
+    // macht das Ergebnis als unvollstaendig erkennbar.
+    {
+        let out = heuristic_summary_game(31_003, MAX_GAME_STEPS, 0);
+        assert_eq!(out["completed"], json!(false));
+        assert_eq!(out["abort_reason"], json!("hang_alarm"));
+    }
 }
 
 /// Code-Review 2026-10-02 Befund 20: die Stufe-3-Arena markiert einen
@@ -554,6 +554,7 @@ fn stage3_arena_marks_aborted_games_incomplete() {
 /// abgebrochenen Partie tragen `abort_reason` (wie das Arena-Summary),
 /// regulaer beendete Partien bekommen das Feld NICHT (byte-gleich zum
 /// Bestand).
+/// Dazu, als Block: die Abbruchzaehler (`SelfPlayAbortCounts`) melden nur, wenn etwas abgebrochen wurde.
 #[test]
 fn selfplay_records_carry_abort_reason_only_when_aborted() {
     let records = |max_steps: u32| -> Vec<Value> {
@@ -609,6 +610,18 @@ fn selfplay_records_carry_abort_reason_only_when_aborted() {
     let full = records(MAX_GAME_STEPS);
     assert_eq!(full.last().unwrap()["completed"], json!(true));
     assert!(full.iter().all(|rec| rec.get("abort_reason").is_none()));
+
+    {
+        let c = SelfPlayAbortCounts::default();
+        assert_eq!(c.summary_line("x"), None);
+        c.note_panic();
+        c.note_timeout();
+        c.note_timeout();
+        assert_eq!(
+            c.summary_line("v34"),
+            Some("[selfplay_aborts] prefix=v34 panics=1 watchdog_timeouts=2".to_string())
+        );
+    }
 }
 
 /// Code-Review 2026-10-02 Befund 21: einheitliche 0/1-Auswertung. Die von
@@ -635,19 +648,9 @@ fn flag01_parser_is_uniform() {
     }
 }
 
-/// Reine Pruefung: Schrittlimit gewinnt gegen den gleichzeitig faelligen
-/// Alarm (deterministischer Grund zuerst), sonst die Reihenfolge der Faelle.
-#[test]
-fn game_loop_abort_prefers_step_limit() {
-    let t0 = std::time::Instant::now();
-    assert_eq!(game_loop_abort(10, 10, t0, 3_600), None);
-    assert_eq!(game_loop_abort(11, 10, t0, 3_600), Some(GameAbort::StepLimit));
-    assert_eq!(game_loop_abort(5, 10, t0, 0), Some(GameAbort::HangAlarm));
-    assert_eq!(game_loop_abort(11, 10, t0, 0), Some(GameAbort::StepLimit));
-}
-
 /// `insert_completion_fields`: `completed` immer, `abort_reason` nur bei
 /// Abbruch, `"loop_exit"` fuer einen Abbruch ohne Limit-Grund.
+/// Dazu, als Block: reine Pruefung von `game_loop_abort` (Schrittlimit gewinnt gegen den Alarm).
 #[test]
 fn completion_fields_follow_the_contract() {
     let mut done = json!({"scores": [1, 2]});
@@ -659,6 +662,16 @@ fn completion_fields_follow_the_contract() {
     let mut other = json!({});
     insert_completion_fields(&mut other, false, None);
     assert_eq!(other["abort_reason"], json!("loop_exit"));
+
+    // Reine Pruefung: Schrittlimit gewinnt gegen den gleichzeitig faelligen
+    // Alarm (deterministischer Grund zuerst), sonst die Reihenfolge der Faelle.
+    {
+        let t0 = std::time::Instant::now();
+        assert_eq!(game_loop_abort(10, 10, t0, 3_600), None);
+        assert_eq!(game_loop_abort(11, 10, t0, 3_600), Some(GameAbort::StepLimit));
+        assert_eq!(game_loop_abort(5, 10, t0, 0), Some(GameAbort::HangAlarm));
+        assert_eq!(game_loop_abort(11, 10, t0, 0), Some(GameAbort::StepLimit));
+    }
 }
 
 // ── Review #23c: Panic im Partie-Thread ehrlich melden ──────────────────
@@ -688,19 +701,6 @@ fn watchdog_reports_done_panic_and_timeout_separately() {
         WatchdogOutcome::TimedOut => {}
         _ => panic!("langsame Closure muss TimedOut liefern"),
     }
-}
-
-#[test]
-fn selfplay_abort_counts_summary_only_when_something_aborted() {
-    let c = SelfPlayAbortCounts::default();
-    assert_eq!(c.summary_line("x"), None);
-    c.note_panic();
-    c.note_timeout();
-    c.note_timeout();
-    assert_eq!(
-        c.summary_line("v34"),
-        Some("[selfplay_aborts] prefix=v34 panics=1 watchdog_timeouts=2".to_string())
-    );
 }
 
 /// Die Abnahme, die beim ERSTEN Durchreichen des Vorgaengers hv2 GEFEHLT
@@ -772,50 +772,6 @@ fn hv1_self_play_is_unchanged_by_the_variant_parameter() {
     let b = play(crate::mcts::HeuristicVariant::Hv1);
     assert_eq!(a, b, "hv1 muss bei gleichem Seed byte-identisch bleiben");
     assert!(!a.is_empty());
-}
-
-#[test]
-fn play_one_game_terminates_with_records() {
-    let mut rng = StdRng::seed_from_u64(123);
-    let ids = sample_valid_scoring_ids(3, &mut rng);
-    let recs = play_one_game(
-        40,
-        SELF_PLAY_C,
-        ids,
-        ["P0".into(), "P1".into()],
-        0,
-        "test_g1",
-        &mut rng,
-        None,
-        false,
-        None,
-        crate::mcts::HeuristicVariant::Hv1,
-        123,
-    );
-    assert!(!recs.is_empty(), "Spiel muss Records erzeugen");
-    for r in &recs {
-        let o = r.as_object().unwrap();
-        for key in ["state", "policy", "valid_actions", "player", "scores", "winner", "game_id"] {
-            assert!(o.contains_key(key), "Record fehlt Key {key}");
-        }
-        // Policy-Wahrscheinlichkeiten summieren ~1.
-        let sum: f64 = o["policy"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| p["prob"].as_f64().unwrap())
-            .sum();
-        assert!((sum - 1.0).abs() < 1e-6, "Policy-Summe {sum} ≠ 1");
-        // Jede Policy-Aktion ist in valid_actions enthalten (Maskenkonsistenz).
-        let valid = o["valid_actions"].as_array().unwrap();
-        for p in o["policy"].as_array().unwrap() {
-            let pa = &p["action"];
-            assert!(
-                valid.iter().any(|v| env_action_eq(v, pa)),
-                "Policy-Aktion {pa} nicht in valid_actions"
-            );
-        }
-    }
 }
 
 /// Vergleicht zwei env-Action-Dicts über die Felder, die `action_to_id` liest.
@@ -928,6 +884,8 @@ fn arena_match_produces_results() {
     assert!(starts > 0, "kein einziger Start langer Reihen in 4 Partien gezaehlt");
 }
 
+/// Dazu, als Block: eine Partie (Seed 123) endet mit Records, die die Pflichtschluessel tragen,
+/// Policy-Summe 1 und Maskenkonsistenz.
 #[test]
 fn no_tiling_deadlock_across_seeds() {
     // Regression: ein Solver-`End` bei offenen (nur per neuer Kuppelplatte
@@ -966,6 +924,49 @@ fn no_tiling_deadlock_across_seeds() {
                 assert!(
                     valid.iter().any(|v| env_action_eq(v, pa)),
                     "Seed {seed}: Policy-Aktion {pa} nicht in valid_actions (Leak)"
+                );
+            }
+        }
+    }
+
+    {
+        let mut rng = StdRng::seed_from_u64(123);
+        let ids = sample_valid_scoring_ids(3, &mut rng);
+        let recs = play_one_game(
+            40,
+            SELF_PLAY_C,
+            ids,
+            ["P0".into(), "P1".into()],
+            0,
+            "test_g1",
+            &mut rng,
+            None,
+            false,
+            None,
+            crate::mcts::HeuristicVariant::Hv1,
+            123,
+        );
+        assert!(!recs.is_empty(), "Spiel muss Records erzeugen");
+        for r in &recs {
+            let o = r.as_object().unwrap();
+            for key in ["state", "policy", "valid_actions", "player", "scores", "winner", "game_id"] {
+                assert!(o.contains_key(key), "Record fehlt Key {key}");
+            }
+            // Policy-Wahrscheinlichkeiten summieren ~1.
+            let sum: f64 = o["policy"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p["prob"].as_f64().unwrap())
+                .sum();
+            assert!((sum - 1.0).abs() < 1e-6, "Policy-Summe {sum} ≠ 1");
+            // Jede Policy-Aktion ist in valid_actions enthalten (Maskenkonsistenz).
+            let valid = o["valid_actions"].as_array().unwrap();
+            for p in o["policy"].as_array().unwrap() {
+                let pa = &p["action"];
+                assert!(
+                    valid.iter().any(|v| env_action_eq(v, pa)),
+                    "Policy-Aktion {pa} nicht in valid_actions"
                 );
             }
         }
@@ -1767,39 +1768,8 @@ fn shadow_search_volume_does_not_shift_factory_supply_stream() {
             Byte-Identitaet zu run_net_vs_net_arena kann deshalb nicht \
             gelten. Kein stiller Skip: Grund hier dokumentiert statt im \
             Testkoerper versteckt."]
-/// Task #14 (PCR) -- isolierter Unit-Test fuer den Muenzwurf-Entscheid
-/// selbst, OHNE volles Self-Play-Spiel (dessen `round_transition_deep`-
-/// Stichproben wall-clock-Deadlines nutzen, siehe `pcr_decide_full`-Doku
-/// -- ein voller Spiellauf ist deshalb grundsaetzlich NICHT
-/// lauflaengen-/byte-deterministisch, unabhaengig von PCR). Diese
-/// Funktion dagegen ist eine reine, RNG-basierte Funktion -- hier IST
-/// Byte-Determinismus garantiert und wird geprueft.
-#[test]
-fn pcr_decide_full_none_when_pcr_off_and_consumes_no_rng() {
-    let mut rng = StdRng::seed_from_u64(1);
-    let mut rng_control = StdRng::seed_from_u64(1);
-    assert_eq!(pcr_decide_full(None, 5, &mut rng), None);
-    // Kanarien-Ziehung: wenn `pcr_decide_full` bei PCR AUS `rng` NICHT
-    // beruehrt hat, muss `rng` danach exakt im selben Zustand sein wie
-    // ein identisch geseedeter Kontroll-RNG, der ueberhaupt nicht
-    // aufgerufen wurde.
-    let a: f64 = rng.random();
-    let b: f64 = rng_control.random();
-    assert_eq!(a, b, "PCR aus darf keinen RNG-Wert verbrauchen (sonst verschiebt es moon_order_target/weighted_index)");
-}
-
-#[test]
-fn pcr_decide_full_single_action_is_always_full_without_rng_draw() {
-    let mut rng = StdRng::seed_from_u64(7);
-    let mut rng_control = StdRng::seed_from_u64(7);
-    // p=0.0 wuerde bei einem ECHTEN Entscheid immer "cheap" ergeben --
-    // bei nur 1 legaler Aktion (kein echter Entscheid) trotzdem "voll".
-    assert_eq!(pcr_decide_full(Some(0.0), 1, &mut rng), Some(true));
-    let a: f64 = rng.random();
-    let b: f64 = rng_control.random();
-    assert_eq!(a, b, "Ein-Aktion-Kurzschluss darf ebenfalls keinen RNG-Wert verbrauchen");
-}
-
+/// Dazu, je als Block: PCR aus verbraucht keinen RNG-Wert, und eine einzige legale Aktion
+/// ist immer "voll", ebenfalls ohne RNG-Verbrauch.
 #[test]
 fn pcr_decide_full_extremes_are_deterministic_over_many_draws() {
     let mut rng = StdRng::seed_from_u64(99);
@@ -1809,6 +1779,37 @@ fn pcr_decide_full_extremes_are_deterministic_over_many_draws() {
     let mut rng2 = StdRng::seed_from_u64(99);
     for _ in 0..20 {
         assert_eq!(pcr_decide_full(Some(0.0), 5, &mut rng2), Some(false));
+    }
+
+    // Task #14 (PCR) -- isolierter Unit-Test fuer den Muenzwurf-Entscheid
+    // selbst, OHNE volles Self-Play-Spiel (dessen `round_transition_deep`-
+    // Stichproben wall-clock-Deadlines nutzen, siehe `pcr_decide_full`-Doku
+    // -- ein voller Spiellauf ist deshalb grundsaetzlich NICHT
+    // lauflaengen-/byte-deterministisch, unabhaengig von PCR). Diese
+    // Funktion dagegen ist eine reine, RNG-basierte Funktion -- hier IST
+    // Byte-Determinismus garantiert und wird geprueft.
+    {
+        let mut rng = StdRng::seed_from_u64(1);
+        let mut rng_control = StdRng::seed_from_u64(1);
+        assert_eq!(pcr_decide_full(None, 5, &mut rng), None);
+        // Kanarien-Ziehung: wenn `pcr_decide_full` bei PCR AUS `rng` NICHT
+        // beruehrt hat, muss `rng` danach exakt im selben Zustand sein wie
+        // ein identisch geseedeter Kontroll-RNG, der ueberhaupt nicht
+        // aufgerufen wurde.
+        let a: f64 = rng.random();
+        let b: f64 = rng_control.random();
+        assert_eq!(a, b, "PCR aus darf keinen RNG-Wert verbrauchen (sonst verschiebt es moon_order_target/weighted_index)");
+    }
+
+    {
+        let mut rng = StdRng::seed_from_u64(7);
+        let mut rng_control = StdRng::seed_from_u64(7);
+        // p=0.0 wuerde bei einem ECHTEN Entscheid immer "cheap" ergeben --
+        // bei nur 1 legaler Aktion (kein echter Entscheid) trotzdem "voll".
+        assert_eq!(pcr_decide_full(Some(0.0), 1, &mut rng), Some(true));
+        let a: f64 = rng.random();
+        let b: f64 = rng_control.random();
+        assert_eq!(a, b, "Ein-Aktion-Kurzschluss darf ebenfalls keinen RNG-Wert verbrauchen");
     }
 }
 
@@ -1945,43 +1946,6 @@ fn pcr_full_prob_gates_policy_target_valid_and_stays_off_by_default() {
 
 // ── Task #35: root_child_q-Logging (Ranking-Loss-Vorlauf) ───────────────
 
-/// Isolierter Test des Gatings selbst (KEIN Self-Play-Spiel -- die
-/// `net_mcts::set_root_child_q_logging_override_for_test`-Overrides
-/// wirken thread-lokal und wuerden einen `run_net_self_play`-Aufruf mit
-/// `num_threads=1` NICHT erreichen, weil der intern trotzdem ueber einen
-/// frisch gebauten Rayon-Pool laeuft, siehe `run_net_self_play`s
-/// `ThreadPoolBuilder::new().num_threads(num_threads).build()` -- der
-/// Worker-Thread ist ein ANDERER als der Test-Thread, thread-lokale
-/// Overrides vererben sich in Rust nicht zwischen Threads). Deshalb hier
-/// direkt gegen `root_child_q_field` getestet, exakt der Funktion, die
-/// die Spielschleife pro Record aufruft.
-#[test]
-fn root_child_q_field_respects_override_and_empty_input() {
-    // (1) Leerer Kandidatensatz -> IMMER `None`, unabhaengig vom Override
-    // (Ein-Aktion-Kurzschluss/Tiling/leerer Fallback duerfen das Feld nie
-    // tragen, selbst wenn das Logging eingeschaltet ist).
-    crate::net_mcts::set_root_child_q_logging_override_for_test(Some(true));
-    assert_eq!(root_child_q_field(&[]), None, "leerer Kandidatensatz darf nie root_child_q erzeugen");
-
-    // (2) Logging AUS -> `None`, auch bei nicht-leerem Kandidatensatz.
-    crate::net_mcts::set_root_child_q_logging_override_for_test(Some(false));
-    assert_eq!(
-        root_child_q_field(&[0.3, 0.7, 0.5]),
-        None,
-        "MOSAIC_ROOT_CHILD_Q=0 (bzw. Override AUS) muss das Feld vollstaendig unterdruecken"
-    );
-
-    // (3) Logging AN (Default) -> Some(Array) mit exakt den Eingabewerten,
-    // in derselben Reihenfolge (positionsbasiertes Zippen mit `policy` in
-    // self_play.rs setzt das voraus).
-    crate::net_mcts::set_root_child_q_logging_override_for_test(Some(true));
-    let vals = [0.3, 0.7, 0.5];
-    let field = root_child_q_field(&vals).expect("Logging AN + nicht-leer -> Feld muss vorhanden sein");
-    assert_eq!(field, json!([0.3, 0.7, 0.5]));
-
-    crate::net_mcts::set_root_child_q_logging_override_for_test(None);
-}
-
 /// End-zu-Ende-Rauchtest ueber ein echtes Self-Play-Spiel (Default-Pfad,
 /// KEIN Override -- prueft damit den tatsaechlichen Produktions-Default
 /// `MOSAIC_ROOT_CHILD_Q` unveraendert/unwahr, siehe
@@ -1998,6 +1962,7 @@ fn root_child_q_field_respects_override_and_empty_input() {
 /// werden separat geprueft (`saw_multi_sibling_decision`). Ein-Aktion-
 /// Kurzschluesse UND Tiling-Schritte (kein `root_q`) muessen das Feld
 /// dagegen NIE tragen.
+/// Dazu, als Block: das Gating von `root_child_q_field` selbst (Override, leerer Satz).
 #[test]
 fn root_child_q_present_for_real_decisions_absent_for_shortcuts_and_tiling() {
     // Fixture bis 2026-08-15: v18_best (aus dem Bestand gefallen, Test lief
@@ -2069,33 +2034,50 @@ fn root_child_q_present_for_real_decisions_absent_for_shortcuts_and_tiling() {
         saw_shortcut_or_tiling,
         "Testlauf sollte mindestens einen Kurzschluss-/Tiling-Record enthalten"
     );
+
+    // Isolierter Test des Gatings selbst (KEIN Self-Play-Spiel -- die
+    // `net_mcts::set_root_child_q_logging_override_for_test`-Overrides
+    // wirken thread-lokal und wuerden einen `run_net_self_play`-Aufruf mit
+    // `num_threads=1` NICHT erreichen, weil der intern trotzdem ueber einen
+    // frisch gebauten Rayon-Pool laeuft, siehe `run_net_self_play`s
+    // `ThreadPoolBuilder::new().num_threads(num_threads).build()` -- der
+    // Worker-Thread ist ein ANDERER als der Test-Thread, thread-lokale
+    // Overrides vererben sich in Rust nicht zwischen Threads). Deshalb hier
+    // direkt gegen `root_child_q_field` getestet, exakt der Funktion, die
+    // die Spielschleife pro Record aufruft.
+    {
+        // (1) Leerer Kandidatensatz -> IMMER `None`, unabhaengig vom Override
+        // (Ein-Aktion-Kurzschluss/Tiling/leerer Fallback duerfen das Feld nie
+        // tragen, selbst wenn das Logging eingeschaltet ist).
+        crate::net_mcts::set_root_child_q_logging_override_for_test(Some(true));
+        assert_eq!(root_child_q_field(&[]), None, "leerer Kandidatensatz darf nie root_child_q erzeugen");
+
+        // (2) Logging AUS -> `None`, auch bei nicht-leerem Kandidatensatz.
+        crate::net_mcts::set_root_child_q_logging_override_for_test(Some(false));
+        assert_eq!(
+            root_child_q_field(&[0.3, 0.7, 0.5]),
+            None,
+            "MOSAIC_ROOT_CHILD_Q=0 (bzw. Override AUS) muss das Feld vollstaendig unterdruecken"
+        );
+
+        // (3) Logging AN (Default) -> Some(Array) mit exakt den Eingabewerten,
+        // in derselben Reihenfolge (positionsbasiertes Zippen mit `policy` in
+        // self_play.rs setzt das voraus).
+        crate::net_mcts::set_root_child_q_logging_override_for_test(Some(true));
+        let vals = [0.3, 0.7, 0.5];
+        let field = root_child_q_field(&vals).expect("Logging AN + nicht-leer -> Feld muss vorhanden sein");
+        assert_eq!(field, json!([0.3, 0.7, 0.5]));
+
+        crate::net_mcts::set_root_child_q_logging_override_for_test(None);
+    }
 }
 
 // ── τ-Annealing (PREREG_search_path_remeasurements.md, Messung 3) ───────────
 
-/// Isolierter Test von [`argmax_index`] selbst (KEIN Suchbaum/Self-Play-
-/// Spiel noetig -- reine Funktion): gegebene Verteilung -> deterministisch
-/// der Index des groessten Eintrags.
-#[test]
-fn argmax_index_picks_largest_entry() {
-    // Eindeutiges Maximum in der Mitte.
-    assert_eq!(argmax_index(&[0.1, 0.7, 0.2]), 1);
-    // Maximum am Anfang bzw. am Ende.
-    assert_eq!(argmax_index(&[5.0, 1.0, 2.0]), 0);
-    assert_eq!(argmax_index(&[1.0, 2.0, 9.0]), 2);
-    // Gleichstand -> deterministisch der ERSTE Eintrag (nicht der letzte).
-    assert_eq!(argmax_index(&[3.0, 3.0, 1.0]), 0);
-    assert_eq!(argmax_index(&[0.0, 4.0, 4.0, 4.0]), 1);
-    // Einzelner Eintrag.
-    assert_eq!(argmax_index(&[42.0]), 0);
-    // Realistische Besuchszahlen (visits als f64, wie in
-    // `net_drafting_policy`s `weights`).
-    assert_eq!(argmax_index(&[12.0, 340.0, 48.0, 0.0]), 1);
-}
-
 /// par.5e1, Modus 1 des tau-Stichentscheids (reine Funktion, kein Netz):
 /// Besuche entscheiden, bei Gleichstand das hoehere Q; bei vollem
 /// Gleichstand der LETZTE Eintrag (wie der `deterministic`-Zweig). Leer -> 0.
+/// Dazu, als Block: `argmax_index` selbst (groesster Eintrag, bei Gleichstand der erste).
 #[test]
 fn tau_tiebreak_mode1_breaks_visit_ties_by_q() {
     let a = |i: usize| Action::BonusChip(crate::moves::TakeBonusChipMove { factory_id: i });
@@ -2110,6 +2092,25 @@ fn tau_tiebreak_mode1_breaks_visit_ties_by_q() {
     let stats = vec![(a(0), 30, 0.5), (a(1), 30, 0.5)];
     assert_eq!(visits_then_q_index(&stats), 1);
     assert_eq!(visits_then_q_index(&[]), 0);
+
+    // Isolierter Test von [`argmax_index`] selbst (KEIN Suchbaum/Self-Play-
+    // Spiel noetig -- reine Funktion): gegebene Verteilung -> deterministisch
+    // der Index des groessten Eintrags.
+    {
+        // Eindeutiges Maximum in der Mitte.
+        assert_eq!(argmax_index(&[0.1, 0.7, 0.2]), 1);
+        // Maximum am Anfang bzw. am Ende.
+        assert_eq!(argmax_index(&[5.0, 1.0, 2.0]), 0);
+        assert_eq!(argmax_index(&[1.0, 2.0, 9.0]), 2);
+        // Gleichstand -> deterministisch der ERSTE Eintrag (nicht der letzte).
+        assert_eq!(argmax_index(&[3.0, 3.0, 1.0]), 0);
+        assert_eq!(argmax_index(&[0.0, 4.0, 4.0, 4.0]), 1);
+        // Einzelner Eintrag.
+        assert_eq!(argmax_index(&[42.0]), 0);
+        // Realistische Besuchszahlen (visits als f64, wie in
+        // `net_drafting_policy`s `weights`).
+        assert_eq!(argmax_index(&[12.0, 340.0, 48.0, 0.0]), 1);
+    }
 }
 
 /// par.5e1, Modus 2: hoechstes Q unter den Halving-Ueberlebenden
@@ -2253,6 +2254,7 @@ fn provocation_default_off_is_always_a_superset_over_seeds_and_rounds() {
 /// gar keinen Strom, der sich verschieben koennte -- und der Partie-RNG
 /// wird ohnehin nie angefasst, weil die Funktion keinen entgegennimmt.
 /// Ohne Netz pruefbar, deshalb kein `#[ignore]`.
+/// Dazu, als Block: bei Default-AUS betritt die Spielschleife keinen der beiden Abweichungs-Zweige.
 #[test]
 fn deviation_is_off_by_default_and_draws_no_random_number() {
     assert_eq!(
@@ -2272,41 +2274,40 @@ fn deviation_is_off_by_default_and_draws_no_random_number() {
             "Seed {seed}: bei Default-AUS darf keine Abweichungsstelle entstehen"
         );
     }
-}
 
-/// Auftrags-Test (1), STRUKTUR-Haelfte fuer BEIDE Wege zusammen: bei
-/// Default-AUS betritt die Spielschleife keinen der beiden
-/// Abweichungs-Zweige, es kann also gar keine zusaetzliche Zufallszahl
-/// gezogen werden. Geprueft an genau den Praedikaten, die die Schleife
-/// auswertet (`deviate_stream` in `unified_game_loop` ist ein
-/// `if excursion_deviates_here(..) {..} else if deviate_at == Some(..) {..}
-/// else { None }`), nicht an einer Kopie davon.
-#[test]
-fn both_deviation_paths_are_structurally_inert_when_off() {
-    // Weg B: `is_excursion` ist nur im Ausflug-Aufruf `true`, und ein
-    // Ausflug entsteht nur bei `MOSAIC_EXCURSION_PROB > 0`.
-    for move_number in [1u64, 2, 7, 42, 200] {
-        assert!(
-            !excursion_deviates_here(false, move_number),
-            "move_number={move_number}: ohne Ausflug darf nie erzwungen abgewichen werden"
-        );
-    }
-    assert_eq!(
-        excursion_tau_argmax_override(false),
-        None,
-        "ohne Ausflug bleibt der globale Umschaltpunkt allein zustaendig"
-    );
-    // Weg C: `deviation_site` liefert bei Default-AUS `None`, und
-    // `None == Some(..)` ist immer falsch -- der Vergleich der Schleife
-    // kann bei keiner Runde und keinem Index anschlagen.
-    let deviate_at: Option<(u32, u64)> = deviation_site(4711, deviate_prob());
-    assert_eq!(deviate_at, None, "Default-AUS muss `None` liefern");
-    for round in 1..=5u32 {
-        for index in 1..=60u64 {
+    // Auftrags-Test (1), STRUKTUR-Haelfte fuer BEIDE Wege zusammen: bei
+    // Default-AUS betritt die Spielschleife keinen der beiden
+    // Abweichungs-Zweige, es kann also gar keine zusaetzliche Zufallszahl
+    // gezogen werden. Geprueft an genau den Praedikaten, die die Schleife
+    // auswertet (`deviate_stream` in `unified_game_loop` ist ein
+    // `if excursion_deviates_here(..) {..} else if deviate_at == Some(..) {..}
+    // else { None }`), nicht an einer Kopie davon.
+    {
+        // Weg B: `is_excursion` ist nur im Ausflug-Aufruf `true`, und ein
+        // Ausflug entsteht nur bei `MOSAIC_EXCURSION_PROB > 0`.
+        for move_number in [1u64, 2, 7, 42, 200] {
             assert!(
-                deviate_at != Some((round, index)),
-                "runde={round} index={index}: Default-AUS darf nie treffen"
+                !excursion_deviates_here(false, move_number),
+                "move_number={move_number}: ohne Ausflug darf nie erzwungen abgewichen werden"
             );
+        }
+        assert_eq!(
+            excursion_tau_argmax_override(false),
+            None,
+            "ohne Ausflug bleibt der globale Umschaltpunkt allein zustaendig"
+        );
+        // Weg C: `deviation_site` liefert bei Default-AUS `None`, und
+        // `None == Some(..)` ist immer falsch -- der Vergleich der Schleife
+        // kann bei keiner Runde und keinem Index anschlagen.
+        let deviate_at: Option<(u32, u64)> = deviation_site(4711, deviate_prob());
+        assert_eq!(deviate_at, None, "Default-AUS muss `None` liefern");
+        for round in 1..=5u32 {
+            for index in 1..=60u64 {
+                assert!(
+                    deviate_at != Some((round, index)),
+                    "runde={round} index={index}: Default-AUS darf nie treffen"
+                );
+            }
         }
     }
 }
@@ -2344,6 +2345,8 @@ fn deviation_site_is_deterministic_per_game_seed_and_spreads() {
 /// Toleranz 3 Prozentpunkte bei 20.000 Ziehungen (Auftragsvorgabe; der
 /// Standardfehler eines Anteils liegt hier bei rund 0,35 Prozentpunkten,
 /// die Toleranz ist also bewusst grosszuegig).
+/// Dazu, je als Block: geometrischer Index je Runde, Runde 5 wird nie gezogen, und die
+/// Abweichungsrate trifft `prob`.
 #[test]
 fn deviation_round_follows_the_measured_round_mass() {
     let n = 20_000u64;
@@ -2364,89 +2367,86 @@ fn deviation_round_follows_the_measured_round_mass() {
             i + 1
         );
     }
-}
 
-/// Auftrags-Test (3): der Index INNERHALB der Runde ist geometrisch
-/// verteilt -- der Anteil bei Index 1 liegt nahe `1 - exp(-lambda)`.
-/// Geprueft je Runde mit DEREN Rate, damit ein vertauschter
-/// `DEVIATE_DECAY`-Index auffaellt. Toleranz 1,5 Prozentpunkte bei
-/// 20.000 Ziehungen (rund vier Standardfehler).
-#[test]
-fn deviation_index_in_round_is_geometric_with_the_round_rate() {
-    let n = 20_000u64;
-    for (i, &lambda) in DEVIATE_DECAY.iter().enumerate() {
-        let mut at_one = 0u64;
-        let mut min_seen = u64::MAX;
-        for seed in 0..n {
-            let mut rng = StdRng::seed_from_u64(seed);
-            let idx = deviation_index_in_round(lambda, &mut rng);
-            assert!(idx >= 1, "Indizes sind 1-basiert, war {idx}");
-            min_seen = min_seen.min(idx);
-            if idx == 1 {
-                at_one += 1;
+    // Auftrags-Test (3): der Index INNERHALB der Runde ist geometrisch
+    // verteilt -- der Anteil bei Index 1 liegt nahe `1 - exp(-lambda)`.
+    // Geprueft je Runde mit DEREN Rate, damit ein vertauschter
+    // `DEVIATE_DECAY`-Index auffaellt. Toleranz 1,5 Prozentpunkte bei
+    // 20.000 Ziehungen (rund vier Standardfehler).
+    {
+        let n = 20_000u64;
+        for (i, &lambda) in DEVIATE_DECAY.iter().enumerate() {
+            let mut at_one = 0u64;
+            let mut min_seen = u64::MAX;
+            for seed in 0..n {
+                let mut rng = StdRng::seed_from_u64(seed);
+                let idx = deviation_index_in_round(lambda, &mut rng);
+                assert!(idx >= 1, "Indizes sind 1-basiert, war {idx}");
+                min_seen = min_seen.min(idx);
+                if idx == 1 {
+                    at_one += 1;
+                }
             }
+            assert_eq!(min_seen, 1, "Runde {}: Index 1 muss vorkommen", i + 1);
+            let got = at_one as f64 / n as f64;
+            let want = 1.0 - (-lambda).exp();
+            assert!(
+                (got - want).abs() < 0.015,
+                "Runde {}: Anteil bei Index 1 ist {got:.4}, erwartet 1-exp(-{lambda}) = {want:.4}",
+                i + 1
+            );
         }
-        assert_eq!(min_seen, 1, "Runde {}: Index 1 muss vorkommen", i + 1);
-        let got = at_one as f64 / n as f64;
-        let want = 1.0 - (-lambda).exp();
-        assert!(
-            (got - want).abs() < 0.015,
-            "Runde {}: Anteil bei Index 1 ist {got:.4}, erwartet 1-exp(-{lambda}) = {want:.4}",
-            i + 1
+    }
+
+    // Auftrags-Test (4): Runde 5 hat Masse 0 und wird NIE gezogen.
+    // STRUKTURELL geprueft, nicht nur statistisch: `deviation_round`
+    // ueberspringt Null-Massen per `continue` und kann sie deshalb weder
+    // ueber den Hauptzweig noch ueber den Gleitkomma-Rueckfall liefern
+    // (der auf die letzte POSITIVE Masse zeigt) -- genau der Unterschied
+    // zu `weighted_index`, dessen Rueckfall die letzte Runde nehmen wuerde.
+    // Die Schleife darueber ist die statistische Gegenprobe.
+    {
+        assert_eq!(
+            DEVIATE_ROUND_MASS[4], 0.0,
+            "Runde 5 muss Masse 0 haben (Rundenprofil ist dort 0, par.9g)"
+        );
+        for seed in 0..20_000u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let round = deviation_round(&DEVIATE_ROUND_MASS, &mut rng).expect("positive Massen");
+            assert_ne!(round, 5, "Seed {seed}: Runde 5 hat Masse 0 und darf nie fallen");
+        }
+        // Auch der Extremfall "nur die letzte Runde traegt Masse" bleibt
+        // korrekt -- der Rueckfall zeigt auf die letzte POSITIVE Masse.
+        let only_last = [0.0, 0.0, 0.0, 0.0, 1.0];
+        let mut rng = StdRng::seed_from_u64(1);
+        assert_eq!(deviation_round(&only_last, &mut rng), Some(5));
+        let all_zero = [0.0f64; 5];
+        let mut rng = StdRng::seed_from_u64(1);
+        assert_eq!(
+            deviation_round(&all_zero, &mut rng),
+            None,
+            "ohne positive Masse gibt es keine Runde"
         );
     }
-}
 
-/// Auftrags-Test (4): Runde 5 hat Masse 0 und wird NIE gezogen.
-/// STRUKTURELL geprueft, nicht nur statistisch: `deviation_round`
-/// ueberspringt Null-Massen per `continue` und kann sie deshalb weder
-/// ueber den Hauptzweig noch ueber den Gleitkomma-Rueckfall liefern
-/// (der auf die letzte POSITIVE Masse zeigt) -- genau der Unterschied
-/// zu `weighted_index`, dessen Rueckfall die letzte Runde nehmen wuerde.
-/// Die Schleife darueber ist die statistische Gegenprobe.
-#[test]
-fn deviation_round_never_draws_round_five() {
-    assert_eq!(
-        DEVIATE_ROUND_MASS[4], 0.0,
-        "Runde 5 muss Masse 0 haben (Rundenprofil ist dort 0, par.9g)"
-    );
-    for seed in 0..20_000u64 {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let round = deviation_round(&DEVIATE_ROUND_MASS, &mut rng).expect("positive Massen");
-        assert_ne!(round, 5, "Seed {seed}: Runde 5 hat Masse 0 und darf nie fallen");
-    }
-    // Auch der Extremfall "nur die letzte Runde traegt Masse" bleibt
-    // korrekt -- der Rueckfall zeigt auf die letzte POSITIVE Masse.
-    let only_last = [0.0, 0.0, 0.0, 0.0, 1.0];
-    let mut rng = StdRng::seed_from_u64(1);
-    assert_eq!(deviation_round(&only_last, &mut rng), Some(5));
-    let all_zero = [0.0f64; 5];
-    let mut rng = StdRng::seed_from_u64(1);
-    assert_eq!(
-        deviation_round(&all_zero, &mut rng),
-        None,
-        "ohne positive Masse gibt es keine Runde"
-    );
-}
-
-/// Die Rate trifft `prob`: von `n` Partien weicht rund `prob * n` ab.
-/// Belegt zusammen mit den beiden Verteilungs-Tests darueber, dass die
-/// drei Ziehungen in `deviation_site` richtig verdrahtet sind.
-#[test]
-fn deviation_site_rate_matches_the_knob() {
-    let n = 40_000u64;
-    let prob = 0.05;
-    let mut hits = 0u64;
-    for seed in 0..n {
-        if deviation_site(seed, prob).is_some() {
-            hits += 1;
+    // Die Rate trifft `prob`: von `n` Partien weicht rund `prob * n` ab.
+    // Belegt zusammen mit den beiden Verteilungs-Tests darueber, dass die
+    // drei Ziehungen in `deviation_site` richtig verdrahtet sind.
+    {
+        let n = 40_000u64;
+        let prob = 0.05;
+        let mut hits = 0u64;
+        for seed in 0..n {
+            if deviation_site(seed, prob).is_some() {
+                hits += 1;
+            }
         }
+        let rate = hits as f64 / n as f64;
+        assert!(
+            (rate - prob).abs() < 0.006,
+            "Abweichungsrate {rate:.4} weicht zu stark von MOSAIC_DEVIATE_PROB={prob} ab"
+        );
     }
-    let rate = hits as f64 / n as f64;
-    assert!(
-        (rate - prob).abs() < 0.006,
-        "Abweichungsrate {rate:.4} weicht zu stark von MOSAIC_DEVIATE_PROB={prob} ab"
-    );
 }
 
 /// Test (2) der Auftragsliste: die Env-Pruefung faellt bei Unsinn auf den
@@ -2616,6 +2616,7 @@ fn deviation_exclude_fixture() -> (Net, GameState, Vec<Action>, usize) {
 /// zwei legalen Aktionen und `exclude = a0` bleibt nur `a1` uebrig -- ueber
 /// viele Seeds, denn genau hier hat der Bestand in 11 % der Ausfluege den
 /// Suchzug reproduziert (n = 200 Paare, v26-Material).
+/// Dazu, als Block: bleibt nach dem Ausschluss keine Aktion uebrig, gibt es keine Abweichung.
 #[test]
 fn deviation_best_action_never_returns_the_excluded_search_move() {
     let (net, state, actions, player) = deviation_exclude_fixture();
@@ -2649,40 +2650,39 @@ fn deviation_best_action_never_returns_the_excluded_search_move() {
         );
         assert!(actions.contains(&a), "Seed {seed}: Aktion muss legal sein");
     }
-}
 
-/// par.9k, andere Seite derselben Aenderung: bleibt nach dem Ausschluss
-/// KEINE Aktion uebrig, gibt es keine Abweichung (`None`). Der Aufrufer
-/// verwirft den Ausflug dann ueber den Dubletten-Waechter in
-/// `run_net_self_play`, statt eine Kopie der Hauptpartie zu erzeugen.
-#[test]
-fn deviation_best_action_is_none_when_the_exclusion_empties_the_pool() {
-    let (net, state, actions, player) = deviation_exclude_fixture();
-    let mut rng = StdRng::seed_from_u64(4242);
+    // par.9k, andere Seite derselben Aenderung: bleibt nach dem Ausschluss
+    // KEINE Aktion uebrig, gibt es keine Abweichung (`None`). Der Aufrufer
+    // verwirft den Ausflug dann ueber den Dubletten-Waechter in
+    // `run_net_self_play`, statt eine Kopie der Hauptpartie zu erzeugen.
+    {
+        // Fixture des Hosts (`net`, `state`, `actions`, `player`) wird mitbenutzt.
+        let mut rng = StdRng::seed_from_u64(4242);
 
-    // Eine einzige legale Aktion, und die ist der Suchzug.
-    assert_eq!(
-        deviation_best_action(&net, &state, &actions[..1], player, 6, Some(&actions[0]), &mut rng),
-        None,
-        "eine legale Aktion, ausgeschlossen -> keine Abweichung"
-    );
+        // Eine einzige legale Aktion, und die ist der Suchzug.
+        assert_eq!(
+            deviation_best_action(&net, &state, &actions[..1], player, 6, Some(&actions[0]), &mut rng),
+            None,
+            "eine legale Aktion, ausgeschlossen -> keine Abweichung"
+        );
 
-    // Mehrere Eintraege, aber alle gleich dem Suchzug: Pool nach dem
-    // Ausschluss leer, obwohl der Laengen-Waechter (`len < 2`) nicht greift.
-    let only_search = vec![actions[0].clone(), actions[0].clone()];
-    assert_eq!(
-        deviation_best_action(
-            &net,
-            &state,
-            &only_search,
-            player,
-            6,
-            Some(&actions[0]),
-            &mut rng
-        ),
-        None,
-        "leerer Pool nach Ausschluss -> None (Dubletten-Waechter uebernimmt)"
-    );
+        // Mehrere Eintraege, aber alle gleich dem Suchzug: Pool nach dem
+        // Ausschluss leer, obwohl der Laengen-Waechter (`len < 2`) nicht greift.
+        let only_search = vec![actions[0].clone(), actions[0].clone()];
+        assert_eq!(
+            deviation_best_action(
+                &net,
+                &state,
+                &only_search,
+                player,
+                6,
+                Some(&actions[0]),
+                &mut rng
+            ),
+            None,
+            "leerer Pool nach Ausschluss -> None (Dubletten-Waechter uebernimmt)"
+        );
+    }
 }
 
 // ── Weg B: Ausflug-Reservoir (PREREG_start_position_seeding.md par.9f) ──
@@ -2719,7 +2719,9 @@ fn excursion_is_off_by_default_and_gate_draws_no_random_number() {
 /// (der Trial-Index IST der Seed, der Testlauf ist damit reproduzierbar)
 /// -- die Uniformitaet selbst ist eine Verteilungsaussage und deshalb
 /// nur ueber viele unabhaengige Ziehungen zeigbar, gleiches Prinzip wie
-/// `deviation_site_rate_matches_the_knob` oben.
+/// `deviation_round_follows_the_measured_round_mass` oben (Block
+/// "Abweichungsrate").
+/// Dazu, als Block: Runde 5 hat im Default-Profil Gewicht 0 und wird nie gezogen.
 #[test]
 fn reservoir_step_is_uniform_at_equal_weights() {
     let n_items = 5usize;
@@ -2748,40 +2750,39 @@ fn reservoir_step_is_uniform_at_equal_weights() {
             rel_dev * 100.0
         );
     }
-}
 
-/// Test (3) der Auftragsliste: das Rundenprofil wirkt -- Runde 5 hat im
-/// Default-Profil Gewicht 0 und wird deshalb NIE gezogen. Strukturell
-/// geprueft (nicht nur statistisch, gleiches Prinzip wie Test 1):
-/// `reservoir_step` nimmt bei `w <= 0.0` den Fruehausstieg VOR dem
-/// `rng.random`-Aufruf, ein Gewicht-0-Kandidat kann also gar nicht
-/// gewinnen, unabhaengig vom RNG-Zustand -- und die Gewichtsumme bleibt
-/// unveraendert (sonst wuerde ein spaeterer Kandidat falsch normiert).
-#[test]
-fn round_profile_excludes_round5_from_the_reservoir() {
-    let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
-    // Faktor (Aktionszahl) ist hier beliebig > 0 -- das Gewicht ist ein
-    // PRODUKT, und Rundenprofil 0 macht es unabhaengig davon 0.
-    let w_round5 = crate::envelope::profile_weight(&profile, 5) * 40.0;
-    assert_eq!(
-        w_round5, 0.0,
-        "Default-Profil muss Runde 5 Gewicht 0 geben (par.4.1)"
-    );
-    for seed in 0..2_000u64 {
-        let mut rng = StdRng::seed_from_u64(seed);
-        // Ein vorheriger positiver Kandidat, damit die Gewichtsumme beim
-        // Runde-5-Schritt nicht selbst 0 ist (sonst waere "nie
-        // akzeptiert" trivial durch 0/0 statt durch den Guard).
-        let (_, sum_before) = reservoir_step(0.0, 3.0, &mut rng);
-        let (accept, sum_after) = reservoir_step(sum_before, w_round5, &mut rng);
-        assert!(
-            !accept,
-            "Seed {seed}: Runde-5-Gewicht 0 darf nie akzeptiert werden"
-        );
+    // Test (3) der Auftragsliste: das Rundenprofil wirkt -- Runde 5 hat im
+    // Default-Profil Gewicht 0 und wird deshalb NIE gezogen. Strukturell
+    // geprueft (nicht nur statistisch, gleiches Prinzip wie Test 1):
+    // `reservoir_step` nimmt bei `w <= 0.0` den Fruehausstieg VOR dem
+    // `rng.random`-Aufruf, ein Gewicht-0-Kandidat kann also gar nicht
+    // gewinnen, unabhaengig vom RNG-Zustand -- und die Gewichtsumme bleibt
+    // unveraendert (sonst wuerde ein spaeterer Kandidat falsch normiert).
+    {
+        let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
+        // Faktor (Aktionszahl) ist hier beliebig > 0 -- das Gewicht ist ein
+        // PRODUKT, und Rundenprofil 0 macht es unabhaengig davon 0.
+        let w_round5 = crate::envelope::profile_weight(&profile, 5) * 40.0;
         assert_eq!(
-            sum_after, sum_before,
-            "Seed {seed}: ein Gewicht-0-Kandidat darf die Gewichtsumme nicht veraendern"
+            w_round5, 0.0,
+            "Default-Profil muss Runde 5 Gewicht 0 geben (par.4.1)"
         );
+        for seed in 0..2_000u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            // Ein vorheriger positiver Kandidat, damit die Gewichtsumme beim
+            // Runde-5-Schritt nicht selbst 0 ist (sonst waere "nie
+            // akzeptiert" trivial durch 0/0 statt durch den Guard).
+            let (_, sum_before) = reservoir_step(0.0, 3.0, &mut rng);
+            let (accept, sum_after) = reservoir_step(sum_before, w_round5, &mut rng);
+            assert!(
+                !accept,
+                "Seed {seed}: Runde-5-Gewicht 0 darf nie akzeptiert werden"
+            );
+            assert_eq!(
+                sum_after, sum_before,
+                "Seed {seed}: ein Gewicht-0-Kandidat darf die Gewichtsumme nicht veraendern"
+            );
+        }
     }
 }
 
@@ -2792,6 +2793,7 @@ fn round_profile_excludes_round5_from_the_reservoir() {
 /// als Diskrepanz hereinkommt -- die Default-Byte-Identitaet des Reservoirs
 /// haengt genau daran. Dazu: ungesetzt ist der Knopf aus, und nur 0/1 sind
 /// gueltige Werte.
+/// Dazu, als Block: Knopf an, Gewicht = Rundenprofil * KL.
 #[test]
 fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
     assert!(
@@ -2821,6 +2823,38 @@ fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
             }
         }
     }
+
+    // (c) Knopf an: Gewicht = Rundenprofil * KL, also proportional zu KL und
+    // unabhaengig von der Aktionszahl; Runde 5 bleibt im Default-Profil
+    // Gewicht 0 (und wird damit nie gezogen, siehe
+    // dem Reservoir-Test `reservoir_step_is_uniform_at_equal_weights`); ohne Diskrepanz
+    // oder bei KL <= 0 / nicht endlich Gewicht 0.
+    {
+        let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
+        for round in 1..=4u32 {
+            let p = crate::envelope::profile_weight(&profile, round);
+            assert!(p > 0.0, "Default-Profil Runde {round} muss > 0 sein");
+            let w1 = excursion_branch_weight(&profile, round, 10, true, Some(0.2));
+            let w2 = excursion_branch_weight(&profile, round, 10, true, Some(0.4));
+            assert!((w1 - p * 0.2).abs() < 1e-15, "Runde {round}: {w1} statt {}", p * 0.2);
+            assert!((w2 / w1 - 2.0).abs() < 1e-12, "Runde {round}: nicht proportional zu KL");
+            // Aktionszahl faellt weg.
+            let w_many = excursion_branch_weight(&profile, round, 90, true, Some(0.2));
+            assert_eq!(w_many.to_bits(), w1.to_bits(), "Runde {round}: Aktionszahl darf nicht wirken");
+            for bad in [None, Some(0.0), Some(-0.1), Some(f64::NAN), Some(f64::INFINITY)] {
+                assert_eq!(
+                    excursion_branch_weight(&profile, round, 10, true, bad),
+                    0.0,
+                    "Runde {round}: ungueltige Diskrepanz {bad:?} muss Gewicht 0 geben"
+                );
+            }
+        }
+        assert_eq!(
+            excursion_branch_weight(&profile, 5, 10, true, Some(3.0)),
+            0.0,
+            "Runde 5 muss auch mit Knopf 1 Gewicht 0 haben"
+        );
+    }
 }
 
 /// (b) KL-Funktion: identische Verteilungen -> 0; Handwert
@@ -2828,6 +2862,7 @@ fn excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit() {
 /// unnormierte Eingaben werden normiert; weniger als zwei IDs -> `None`
 /// (wie das Vortest-Werkzeug); Nullmasse im Ziel traegt nichts bei, Null im
 /// Prior wird per Epsilon abgefangen (endlich, >= 0).
+/// Dazu, als Block: Zusammenfassen nach Aktions-ID an einem echten Zustand.
 #[test]
 fn policy_kl_is_zero_for_identical_and_matches_a_hand_value() {
     let same = [(0.2, 0.2), (0.5, 0.5), (0.3, 0.3)];
@@ -2851,72 +2886,39 @@ fn policy_kl_is_zero_for_identical_and_matches_a_hand_value() {
     // Prior 0 bei positivem Ziel: Epsilon statt ln(0) -> endlich und gross.
     let kl_zero_p = policy_kl_from_grouped(&[(0.5, 1.0), (0.5, 0.0)]).unwrap();
     assert!(kl_zero_p.is_finite() && kl_zero_p > 10.0, "Epsilon-Fall: {kl_zero_p}");
-}
 
-/// (b, Fortsetzung) Zusammenfassen nach Aktions-ID an einem echten Zustand:
-/// Ziel und Prior proportional zueinander -> KL 0; Paarung, die nicht
-/// passt (Laenge oder Aktion je Index), -> `None`.
-#[test]
-fn policy_kl_by_id_groups_by_action_id_and_rejects_mismatched_pairs() {
-    let mut rng = StdRng::seed_from_u64(20260927);
-    let mut state = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-    for p in state.players.iter_mut() {
-        p.start_tile_pending = false;
-    }
-    let actions = drafting_actions(&state);
-    let n_ids: std::collections::BTreeSet<usize> =
-        actions.iter().map(|a| action_to_id_direct(&state, a)).collect();
-    assert!(n_ids.len() >= 2, "Startzustand braucht >= 2 Aktions-IDs fuer diesen Test");
-
-    let policy: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 1.0)).collect();
-    let prior: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 0.25)).collect();
-    let kl = policy_kl_by_id(&state, &policy, &prior).expect("gepaart -> Some");
-    assert!(kl.abs() < 1e-12, "proportionale Verteilungen je ID -> KL 0, ist {kl}");
-
-    assert_eq!(policy_kl_by_id(&state, &policy, &prior[1..]), None, "Laenge weicht ab");
-    let mut swapped = prior.clone();
-    swapped.swap(0, 1);
-    if swapped[0].0 != prior[0].0 {
-        assert_eq!(policy_kl_by_id(&state, &policy, &swapped), None, "Aktion je Index weicht ab");
-    }
-    assert_eq!(policy_kl_by_id(&state, &[], &[]), None);
-}
-
-/// (c) Knopf an: Gewicht = Rundenprofil * KL, also proportional zu KL und
-/// unabhaengig von der Aktionszahl; Runde 5 bleibt im Default-Profil
-/// Gewicht 0 (und wird damit nie gezogen, siehe
-/// `round_profile_excludes_round5_from_the_reservoir`); ohne Diskrepanz
-/// oder bei KL <= 0 / nicht endlich Gewicht 0.
-#[test]
-fn excursion_kl_weight_on_is_profile_times_kl() {
-    let profile = crate::envelope::ENVELOPE_PROFILE_DEFAULT;
-    for round in 1..=4u32 {
-        let p = crate::envelope::profile_weight(&profile, round);
-        assert!(p > 0.0, "Default-Profil Runde {round} muss > 0 sein");
-        let w1 = excursion_branch_weight(&profile, round, 10, true, Some(0.2));
-        let w2 = excursion_branch_weight(&profile, round, 10, true, Some(0.4));
-        assert!((w1 - p * 0.2).abs() < 1e-15, "Runde {round}: {w1} statt {}", p * 0.2);
-        assert!((w2 / w1 - 2.0).abs() < 1e-12, "Runde {round}: nicht proportional zu KL");
-        // Aktionszahl faellt weg.
-        let w_many = excursion_branch_weight(&profile, round, 90, true, Some(0.2));
-        assert_eq!(w_many.to_bits(), w1.to_bits(), "Runde {round}: Aktionszahl darf nicht wirken");
-        for bad in [None, Some(0.0), Some(-0.1), Some(f64::NAN), Some(f64::INFINITY)] {
-            assert_eq!(
-                excursion_branch_weight(&profile, round, 10, true, bad),
-                0.0,
-                "Runde {round}: ungueltige Diskrepanz {bad:?} muss Gewicht 0 geben"
-            );
+    // (b, Fortsetzung) Zusammenfassen nach Aktions-ID an einem echten Zustand:
+    // Ziel und Prior proportional zueinander -> KL 0; Paarung, die nicht
+    // passt (Laenge oder Aktion je Index), -> `None`.
+    {
+        let mut rng = StdRng::seed_from_u64(20260927);
+        let mut state = crate::state::setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+        for p in state.players.iter_mut() {
+            p.start_tile_pending = false;
         }
+        let actions = drafting_actions(&state);
+        let n_ids: std::collections::BTreeSet<usize> =
+            actions.iter().map(|a| action_to_id_direct(&state, a)).collect();
+        assert!(n_ids.len() >= 2, "Startzustand braucht >= 2 Aktions-IDs fuer diesen Test");
+
+        let policy: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 1.0)).collect();
+        let prior: Vec<(Action, f64)> = actions.iter().map(|a| (a.clone(), 0.25)).collect();
+        let kl = policy_kl_by_id(&state, &policy, &prior).expect("gepaart -> Some");
+        assert!(kl.abs() < 1e-12, "proportionale Verteilungen je ID -> KL 0, ist {kl}");
+
+        assert_eq!(policy_kl_by_id(&state, &policy, &prior[1..]), None, "Laenge weicht ab");
+        let mut swapped = prior.clone();
+        swapped.swap(0, 1);
+        if swapped[0].0 != prior[0].0 {
+            assert_eq!(policy_kl_by_id(&state, &policy, &swapped), None, "Aktion je Index weicht ab");
+        }
+        assert_eq!(policy_kl_by_id(&state, &[], &[]), None);
     }
-    assert_eq!(
-        excursion_branch_weight(&profile, 5, 10, true, Some(3.0)),
-        0.0,
-        "Runde 5 muss auch mit Knopf 1 Gewicht 0 haben"
-    );
 }
 
 /// Record-Feld `branch_kl`: nur bei `Some`, nur am ersten Record; bei
 /// `None` bleiben die Records byte-gleich.
+/// Dazu, je als Block: das Abweichungsfeld (`rel` -1/0/+1) und die Abzweig-Marke auf jedem Ausflugs-Record.
 #[test]
 fn branch_kl_is_stamped_only_on_the_first_record_and_only_when_set() {
     let before = vec![json!({"a": 1}), json!({"b": 2})];
@@ -2932,41 +2934,39 @@ fn branch_kl_is_stamped_only_on_the_first_record_and_only_when_set() {
     let mut empty: Vec<Value> = Vec::new();
     stamp_branch_kl(&mut empty, Some(1.0));
     assert!(empty.is_empty());
-}
 
-/// K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): `rel` ist -1
-/// vor dem abweichenden Record, 0 an ihm, +1 danach; die Stelle steht auf
-/// jedem Record gleich.
-#[test]
-fn deviation_field_marks_before_at_and_after() {
-    let dev = DeviationSite {
-        source: "wegc",
-        site: BranchSite { move_number: 17, round: 2, round_index: 5 },
-        player: 1,
-        record_index: 3,
-    };
-    let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
-    assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);
-    let v = deviation_field(&dev, 0);
-    assert_eq!(v["source"], "wegc");
-    assert_eq!(v["move"], 17);
-    assert_eq!(v["round"], 2);
-    assert_eq!(v["index"], 5);
-    assert_eq!(v["player"], 1);
-}
-
-/// K3 (par.9): `excursion_branch` landet auf JEDEM Ausflugs-Record.
-#[test]
-fn stamp_excursion_branch_hits_every_record() {
-    let mut steps = vec![json!({"a": 1}), json!({"b": 2}), json!({"c": 3})];
-    let site = BranchSite { move_number: 9, round: 1, round_index: 9 };
-    stamp_excursion_branch(&mut steps, "g42", site);
-    for s in &steps {
-        assert_eq!(s["excursion_branch"], json!({"main_game_id": "g42", "move": 9, "round": 1, "index": 9}));
+    // K3 (`PREREG_entity_deviation_excursion_benefit.md` par.9): `rel` ist -1
+    // vor dem abweichenden Record, 0 an ihm, +1 danach; die Stelle steht auf
+    // jedem Record gleich.
+    {
+        let dev = DeviationSite {
+            source: "wegc",
+            site: BranchSite { move_number: 17, round: 2, round_index: 5 },
+            player: 1,
+            record_index: 3,
+        };
+        let rels: Vec<i64> = (0..6).map(|i| deviation_field(&dev, i)["rel"].as_i64().unwrap()).collect();
+        assert_eq!(rels, vec![-1, -1, -1, 0, 1, 1]);
+        let v = deviation_field(&dev, 0);
+        assert_eq!(v["source"], "wegc");
+        assert_eq!(v["move"], 17);
+        assert_eq!(v["round"], 2);
+        assert_eq!(v["index"], 5);
+        assert_eq!(v["player"], 1);
     }
-    let mut empty: Vec<Value> = Vec::new();
-    stamp_excursion_branch(&mut empty, "g42", site);
-    assert!(empty.is_empty());
+
+    // K3 (par.9): `excursion_branch` landet auf JEDEM Ausflugs-Record.
+    {
+        let mut steps = vec![json!({"a": 1}), json!({"b": 2}), json!({"c": 3})];
+        let site = BranchSite { move_number: 9, round: 1, round_index: 9 };
+        stamp_excursion_branch(&mut steps, "g42", site);
+        for s in &steps {
+            assert_eq!(s["excursion_branch"], json!({"main_game_id": "g42", "move": 9, "round": 1, "index": 9}));
+        }
+        let mut empty: Vec<Value> = Vec::new();
+        stamp_excursion_branch(&mut empty, "g42", site);
+        assert!(empty.is_empty());
+    }
 }
 
 /// Auftrags-Test (5): der Ausflug weicht an seinem ERSTEN Halbzug ab und

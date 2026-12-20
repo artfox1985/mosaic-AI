@@ -45,7 +45,7 @@ pub(super) struct LabelSamplingConfig<'n> {
 /// `round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER`,
 /// `tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER` sowie die kurzen XOR-Werte
 /// `0x5EED`/`0xBEEF` in `round_transition.rs` und `0xDEB0_6DEB_06DE_B06D` in
-/// `py.rs`). Bewacht von `label_seed_distinguisher_is_unique`.
+/// `py.rs`). Bewacht von `all_seed_distinguishers_are_pairwise_distinct`.
 pub(super) const LABEL_SEED_DISTINGUISHER: u64 = 0x1ABE_15A3_5EED_C0DE;
 
 /// Label-Art im Zaehler-Argument: rtv und Bootstrap bekommen je Runde

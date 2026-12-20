@@ -2876,49 +2876,52 @@ mod tests {
 
     /// S4-Variante ohne Loeser-Werte: der Gegner-Punktestand steht eine Stelle frueher
     /// (139), der Ego-Punktestand bleibt bei 88; die Buchungsspalten liegen wie immer
-    /// an den letzten zwei Stellen der Modellbreite (796 + 2 = 798).
+    /// an den letzten zwei Stellen der Modellbreite (796 + 2 = 798). Dazu die
+    /// Flachleser nach Modellbreite (Buchungsbreiten 890, 920) und das Runden wie torch.
     #[test]
-    fn margin_now_reads_the_solver_free_layout() {
-        let mut flat = vec![0.0f32; 798];
-        flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
-        flat[MARGIN_FLAT_OPP_SCORE_INDEX - 1] = 0.29;
-        flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.99; // Bestandsstelle: darf nicht gelesen werden
-        flat[796] = -0.06;
-        flat[797] = -0.02;
-        assert_eq!(margin_now_from_flat(&flat, 796), -12.0, "796 ist keine Buchungs-Breite");
-        assert_eq!(margin_now_from_flat(&flat, 798), -16.0, "798 = 796 + Buchung");
-        // Bestandsbreite: unveraendert die Stelle 140.
-        assert_eq!(margin_now_from_flat(&flat, 888), 17.0 - 99.0);
-    }
-
-    #[test]
-    fn flat_readers_round_like_torch() {
-        let mut flat = vec![0.0f32; 200];
-        flat[MARGIN_FLAT_ROUND_INDEX] = 3.0 / 6.0;
-        flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
-        flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
-        assert_eq!(round_from_flat(&flat), 3.0);
-        assert_eq!(margin_now_from_flat(&flat, 888), -12.0);
-        // Ohne Buchungs-Breite bleiben die letzten Werte ungelesen.
-        let mut long = vec![0.0f32; 890];
-        long[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
-        long[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
-        long[888] = -0.06;
-        long[889] = -0.02;
-        assert_eq!(margin_now_from_flat(&long, 888), -12.0);
-        // Buchungs-Breite 890 (par.6c): (17 - 6) - (29 - 2) = -16.
-        assert_eq!(margin_now_from_flat(&long, 890), -16.0);
-        // 920 = Chip-Gedaechtnis + Buchung: die Buchung steht an 918/919.
-        let mut chip = vec![0.0f32; 920];
-        chip[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
-        chip[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
-        chip[918] = -0.12;
-        assert_eq!(margin_now_from_flat(&chip, 920), -24.0);
-        assert_eq!(margin_now_from_flat(&chip, 918), -12.0, "918 ist keine Buchungs-Breite");
-        // Gleichstand zur geraden Zahl wie ONNX Round / torch.round.
-        assert_eq!(round_half_even(2.5), 2.0);
-        assert_eq!(round_half_even(-0.5), 0.0);
-        assert_eq!(round_half_even(3.5), 4.0);
+    fn margin_now_and_flat_readers_by_model_width() {
+        // Teil 1: Layout ohne Loeser-Werte.
+        {
+            let mut flat = vec![0.0f32; 798];
+            flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+            flat[MARGIN_FLAT_OPP_SCORE_INDEX - 1] = 0.29;
+            flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.99; // Bestandsstelle: darf nicht gelesen werden
+            flat[796] = -0.06;
+            flat[797] = -0.02;
+            assert_eq!(margin_now_from_flat(&flat, 796), -12.0, "796 ist keine Buchungs-Breite");
+            assert_eq!(margin_now_from_flat(&flat, 798), -16.0, "798 = 796 + Buchung");
+            // Bestandsbreite: unveraendert die Stelle 140.
+            assert_eq!(margin_now_from_flat(&flat, 888), 17.0 - 99.0);
+        }
+        // Teil 2: Flachleser runden wie torch.
+        {
+            let mut flat = vec![0.0f32; 200];
+            flat[MARGIN_FLAT_ROUND_INDEX] = 3.0 / 6.0;
+            flat[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+            flat[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+            assert_eq!(round_from_flat(&flat), 3.0);
+            assert_eq!(margin_now_from_flat(&flat, 888), -12.0);
+            // Ohne Buchungs-Breite bleiben die letzten Werte ungelesen.
+            let mut long = vec![0.0f32; 890];
+            long[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+            long[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+            long[888] = -0.06;
+            long[889] = -0.02;
+            assert_eq!(margin_now_from_flat(&long, 888), -12.0);
+            // Buchungs-Breite 890 (par.6c): (17 - 6) - (29 - 2) = -16.
+            assert_eq!(margin_now_from_flat(&long, 890), -16.0);
+            // 920 = Chip-Gedaechtnis + Buchung: die Buchung steht an 918/919.
+            let mut chip = vec![0.0f32; 920];
+            chip[MARGIN_FLAT_EGO_SCORE_INDEX] = 0.17;
+            chip[MARGIN_FLAT_OPP_SCORE_INDEX] = 0.29;
+            chip[918] = -0.12;
+            assert_eq!(margin_now_from_flat(&chip, 920), -24.0);
+            assert_eq!(margin_now_from_flat(&chip, 918), -12.0, "918 ist keine Buchungs-Breite");
+            // Gleichstand zur geraden Zahl wie ONNX Round / torch.round.
+            assert_eq!(round_half_even(2.5), 2.0);
+            assert_eq!(round_half_even(-0.5), 0.0);
+            assert_eq!(round_half_even(3.5), 4.0);
+        }
     }
 
     /// g2-b13: `forward` rechnet die Buchung nur in seiner Kopie des
@@ -3782,13 +3785,6 @@ mod tests {
         assert_eq!(&rows[D3_FULL..], &[7.0, 8.0]);
     }
 
-    #[test]
-    fn tiling_width_checks_reject_wrong_widths() {
-        assert_eq!(tiling_model_width(828, 828), Ok(920));
-        assert!(tiling_model_width(827, 828).is_err(), "Modul und Engine-Eingang uneins");
-        assert!(tiling_model_width(10, 10).is_err(), "Vektor zu schmal fuer die Loeser-Stellen");
-    }
-
     fn raw(dims: &[usize], seed: &mut u64, scale: f32, offset: f32) -> RawTensor {
         RawTensor { dims: dims.to_vec(), data: rand_vec(seed, dims.iter().product(), scale, offset) }
     }
@@ -3883,5 +3879,9 @@ mod tests {
         // Ganze Kette: Gesamtnetz-Zeilenbreite = 920 + k
         let rows = m.assemble_rows(&[vec![0.5f32; D3_FREE].as_slice()], D3_FULL);
         assert_eq!(rows.len(), D3_FULL + 4);
+        // Breitenpruefung von `tiling_model_width` (frueher eigener Test).
+        assert_eq!(tiling_model_width(828, 828), Ok(920));
+        assert!(tiling_model_width(827, 828).is_err(), "Modul und Engine-Eingang uneins");
+        assert!(tiling_model_width(10, 10).is_err(), "Vektor zu schmal fuer die Loeser-Stellen");
     }
 }

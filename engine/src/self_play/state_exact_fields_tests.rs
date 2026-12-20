@@ -49,6 +49,9 @@ fn short_game() -> Vec<Value> {
     )
 }
 
+/// Rundtrip der Vereinigung aus Record-Feld und `state`; dazu (selbe Partie,
+/// `short_game()` ist seed-fest): der volle Log (`log_exact`) steht in KEINEM
+/// Record-Feld, die Pflichtfelder schon.
 #[test]
 fn record_union_restores_the_exact_state() {
     let recs = short_game();
@@ -78,12 +81,8 @@ fn record_union_restores_the_exact_state() {
         assert_eq!(again, want, "Record {i}: Rundtrip weicht ab");
     }
     assert!(n_draft > 0 && n_tile > 0 && n_start > 0, "start {n_start}, drafting {n_draft}, tiling {n_tile}");
-}
 
-/// Der volle Log (`log_exact`) steht in KEINEM Record-Feld.
-#[test]
-fn record_field_has_no_log_exact() {
-    let recs = short_game();
+    // Der volle Log (`log_exact`) steht in KEINEM Record-Feld.
     assert!(!recs.is_empty());
     for (i, r) in recs.iter().enumerate() {
         let f = r[STATE_EXACT_FIELDS_KEY].as_object().unwrap_or_else(|| panic!("Record {i} ohne Feld"));

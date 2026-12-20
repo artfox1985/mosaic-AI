@@ -923,7 +923,7 @@ pub mod selfplay_profile {
         }
 
         #[test]
-        fn disabled_flag_leaves_all_counters_at_zero() {
+        fn disabled_and_enabled_flag_gate_the_counters() {
             let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             reset();
             let out = timed_with_enabled(false, SelfplayCat::TotalSelfplay, || {
@@ -934,17 +934,15 @@ pub mod selfplay_profile {
             assert_eq!(total_selfplay_ns(), 0);
             assert_eq!(total_selfplay_calls(), 0);
             reset();
-        }
-
-        #[test]
-        fn enabled_flag_accumulates_into_the_matching_base_counter() {
-            let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-            reset();
-            timed_with_enabled(true, SelfplayCat::NetInference, busy_wait_at_least_1ms);
-            assert!(net_inference_ns() > 0);
-            assert_eq!(net_inference_calls(), 1);
-            assert_eq!(round5_alphabeta_ns(), 0, "andere Basiskategorien duerfen unberuehrt bleiben");
-            reset();
+            // --- frueher eigener Test `enabled_flag_accumulates_into_the_matching_base_counter` ---
+            {
+                reset();
+                timed_with_enabled(true, SelfplayCat::NetInference, busy_wait_at_least_1ms);
+                assert!(net_inference_ns() > 0);
+                assert_eq!(net_inference_calls(), 1);
+                assert_eq!(round5_alphabeta_ns(), 0, "andere Basiskategorien duerfen unberuehrt bleiben");
+                reset();
+            }
         }
 
         #[test]
@@ -972,7 +970,7 @@ pub mod selfplay_profile {
         /// zählt in BEIDE Basiskategorien UND zusätzlich in
         /// `tiling_solver_inside_round5_ns`.
         #[test]
-        fn tiling_solver_nested_in_round5_is_counted_in_both_plus_the_overlap_extra() {
+        fn overlap_extra_counters_nested_and_sequential() {
             let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             reset();
             timed_with_enabled(true, SelfplayCat::Round5Alphabeta, || {
@@ -992,43 +990,39 @@ pub mod selfplay_profile {
             // bei 0 -- kein Zaehler dafuer vorgesehen (siehe Modulkopf).
             assert_eq!(net_inference_inside_bootstrap_ns(), 0);
             reset();
-        }
-
-        /// Symmetrischer Nachweis für `BootstrapValue`/`NetInference`.
-        #[test]
-        fn net_inference_nested_in_bootstrap_is_counted_in_both_plus_the_overlap_extra() {
-            let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-            reset();
-            timed_with_enabled(true, SelfplayCat::BootstrapValue, || {
+            // --- frueher eigener Test `net_inference_nested_in_bootstrap_is_counted_in_both_plus_the_overlap_extra` ---
+            // Symmetrischer Nachweis für `BootstrapValue`/`NetInference`.
+            {
+                reset();
+                timed_with_enabled(true, SelfplayCat::BootstrapValue, || {
+                    timed_with_enabled(true, SelfplayCat::NetInference, busy_wait_at_least_1ms);
+                });
+                assert!(bootstrap_value_ns() > 0);
+                assert!(net_inference_ns() > 0);
+                assert!(net_inference_inside_bootstrap_ns() > 0);
+                assert!(net_inference_inside_bootstrap_ns() <= bootstrap_value_ns());
+                assert_eq!(
+                    net_inference_inside_round5_ns(),
+                    0,
+                    "Bootstrap-Kontext darf den Round5-Zusatzzaehler nicht beeinflussen"
+                );
+                reset();
+            }
+            // --- frueher eigener Test `sequential_non_nested_calls_do_not_pollute_overlap_extras` ---
+            // Zwei Basiskategorien-Aufrufe NACHEINANDER (nicht verschachtelt)
+            // duerfen sich nicht gegenseitig in die Ueberschneidungs-Zusatzzaehler
+            // einmischen.
+            {
+                reset();
+                timed_with_enabled(true, SelfplayCat::Round5Alphabeta, busy_wait_at_least_1ms);
                 timed_with_enabled(true, SelfplayCat::NetInference, busy_wait_at_least_1ms);
-            });
-            assert!(bootstrap_value_ns() > 0);
-            assert!(net_inference_ns() > 0);
-            assert!(net_inference_inside_bootstrap_ns() > 0);
-            assert!(net_inference_inside_bootstrap_ns() <= bootstrap_value_ns());
-            assert_eq!(
-                net_inference_inside_round5_ns(),
-                0,
-                "Bootstrap-Kontext darf den Round5-Zusatzzaehler nicht beeinflussen"
-            );
-            reset();
-        }
-
-        /// Zwei Basiskategorien-Aufrufe NACHEINANDER (nicht verschachtelt)
-        /// duerfen sich nicht gegenseitig in die Ueberschneidungs-Zusatzzaehler
-        /// einmischen.
-        #[test]
-        fn sequential_non_nested_calls_do_not_pollute_overlap_extras() {
-            let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-            reset();
-            timed_with_enabled(true, SelfplayCat::Round5Alphabeta, busy_wait_at_least_1ms);
-            timed_with_enabled(true, SelfplayCat::NetInference, busy_wait_at_least_1ms);
-            assert_eq!(
-                net_inference_inside_round5_ns(),
-                0,
-                "Round5 und NetInference liefen NACHEINANDER, nicht verschachtelt"
-            );
-            reset();
+                assert_eq!(
+                    net_inference_inside_round5_ns(),
+                    0,
+                    "Round5 und NetInference liefen NACHEINANDER, nicht verschachtelt"
+                );
+                reset();
+            }
         }
 
         #[test]

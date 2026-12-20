@@ -551,7 +551,7 @@ mod tests {
     /// Leeres Brett: ohne Kuppelplatten greift die Prio-5-Auflage nicht, der
     /// Test sieht also das reine Grundbild.
     #[test]
-    fn priority_map_reflects_the_ladder() {
+    fn priority_map_reflects_the_ladder_and_diagonal_softening() {
         let p = crate::board::PlayerBoard::new(0, "P");
         let k = priority_map(&p, &[], 0);
         for r in 0..6 {
@@ -576,20 +576,19 @@ mod tests {
         assert!(PRIORITY_WEIGHT[4] > 0.0);
         // Prio 5 (Wertungsplatten) steht ueber Prio 6 (kurze Musterreihen).
         assert!(PRIORITY_WEIGHT[2] > PRIORITY_WEIGHT[3]);
-    }
-
-    /// "Bei Verwendung der Diagonale wird Prio 7 aufgeweicht."
-    #[test]
-    fn active_diagonal_softens_the_neighbour_tiebreak() {
-        let p = crate::board::PlayerBoard::new(0, "P");
-        let without = priority_map(&p, &[], 0);
-        let with = priority_map(&p, &[K2_DIAGONALS], 0);
-        assert_eq!(without[2][3], PRIORITY_WEIGHT[4]);
-        assert_eq!(with[2][3], PRIORITY7_SOFTENED);
-        assert!(PRIORITY7_SOFTENED < PRIORITY_WEIGHT[4]);
-        // Die uebrigen Stufen bleiben unberuehrt.
-        assert_eq!(without[0][0], with[0][0]);
-        assert_eq!(without[0][3], with[0][3]);
+        // --- frueher eigener Test `active_diagonal_softens_the_neighbour_tiebreak` ---
+        // "Bei Verwendung der Diagonale wird Prio 7 aufgeweicht."
+        {
+            let p = crate::board::PlayerBoard::new(0, "P");
+            let without = priority_map(&p, &[], 0);
+            let with = priority_map(&p, &[K2_DIAGONALS], 0);
+            assert_eq!(without[2][3], PRIORITY_WEIGHT[4]);
+            assert_eq!(with[2][3], PRIORITY7_SOFTENED);
+            assert!(PRIORITY7_SOFTENED < PRIORITY_WEIGHT[4]);
+            // Die uebrigen Stufen bleiben unberuehrt.
+            assert_eq!(without[0][0], with[0][0]);
+            assert_eq!(without[0][3], with[0][3]);
+        }
     }
 
     /// Die Orientierung spiegelt NUR an der senkrechten Achse: Randspalte

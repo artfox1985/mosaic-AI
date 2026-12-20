@@ -21,15 +21,27 @@ fn drafting_state(seed: u64) -> GameState {
 
 // ── #13 ─────────────────────────────────────────────────────────────────
 
-/// Der Label-Distinguisher kollidiert mit keinem anderen Strom im Baum.
+/// Zentraler Eindeutigkeitstest: ALLE Seed-Distinguisher im Baum (Grep nach
+/// `DISTINGUISHER` in `engine/src`, Stand 2026-12-20: 15 benannte Konstanten,
+/// davon eine lokal in `asym_preference_side`) plus die drei handgesetzten
+/// Literale (`0x5EED`/`0xBEEF` in `round_transition.rs`, `0xDEB0_6DEB_06DE_B06D`
+/// in `py.rs`) sind paarweise verschieden. Ersetzt die fuenf Einzeltests mit je
+/// eigener, unvollstaendiger Liste. Eine neue Konstante wird NUR HIER eingetragen.
 #[test]
-fn label_seed_distinguisher_is_unique() {
-    let others: [(&str, u64); 11] = [
+fn all_seed_distinguishers_are_pairwise_distinct() {
+    let all: &[(&str, u64)] = &[
+        ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
+        ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
+        ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
+        ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
+        ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
+        ("LEAF_SAMPLE_SEED_DISTINGUISHER", LEAF_SAMPLE_SEED_DISTINGUISHER),
+        ("TILING_SEARCH_SEED_DISTINGUISHER", TILING_SEARCH_SEED_DISTINGUISHER),
         ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
         ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
         ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
+        ("asym_preference_side (lokal)", 0xA5A5_A5A5_A5A5_A5A5),
         ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
         (
             "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
@@ -40,39 +52,14 @@ fn label_seed_distinguisher_is_unique() {
         ("round_transition 0xBEEF", 0xBEEF),
         ("py.rs debug", 0xDEB0_6DEB_06DE_B06D),
     ];
-    for (name, v) in others {
-        assert_ne!(LABEL_SEED_DISTINGUISHER, v, "Label-Distinguisher kollidiert mit {name}");
+    for i in 0..all.len() {
+        for j in (i + 1)..all.len() {
+            assert_ne!(all[i].1, all[j].1, "{} kollidiert mit {}", all[i].0, all[j].0);
+        }
     }
 }
 
 // ── Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f) ──
-
-/// Der Distinguisher der Blatt-Stichprobe kollidiert mit keinem anderen Strom.
-#[test]
-fn leaf_sample_seed_distinguisher_is_unique() {
-    let others: [(&str, u64); 14] = [
-        ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
-        ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
-        ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
-        ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
-        ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
-        ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-        ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
-        ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
-        (
-            "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
-            crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
-        ),
-        ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
-        ("round_transition 0x5EED", 0x5EED),
-        ("round_transition 0xBEEF", 0xBEEF),
-        ("py.rs debug", 0xDEB0_6DEB_06DE_B06D),
-    ];
-    for (name, v) in others {
-        assert_ne!(LEAF_SAMPLE_SEED_DISTINGUISHER, v, "Blatt-Distinguisher kollidiert mit {name}");
-    }
-}
 
 /// Schalter: ungesetzt/leer = 0 (aus), Zahl bis zur Obergrenze, sonst Fehler.
 #[test]
@@ -322,18 +309,12 @@ fn excursion_reshuffle_is_deterministic_per_seed() {
 
 // ── #16 ─────────────────────────────────────────────────────────────────
 
-/// Das Record-Feld existiert NUR beim Rueckfall.
-#[test]
-fn fallback_field_only_when_fired() {
-    assert_eq!(fallback_random_action_field(false), None);
-    assert_eq!(fallback_random_action_field(true), Some(json!(true)));
-    assert!(!DraftingDecision::plain(Action::Pass).fallback_random_action);
-}
-
 /// Heuristik-Self-Play: Rueckfall (Suche liefert keine Statistik, hier
 /// erzwungen ueber einen Zustand ausserhalb der Drafting-Phase, in dem
 /// `mcts::build_tree` `None` gibt) setzt Flagge UND policy_target_valid=false;
 /// eine normale Suche setzt keins von beiden.
+/// Dazu, je als Block: das Record-Feld existiert nur beim Rueckfall, und eine ganze
+/// Heuristik-Partie ohne Rueckfall traegt das Feld in keinem Record.
 #[test]
 fn heuristic_decision_flags_only_the_fallback() {
     let agent = HeuristicSelfPlayAgent {
@@ -360,21 +341,27 @@ fn heuristic_decision_flags_only_the_fallback() {
     let d = agent.decide(&s, &actions, &mut StdRng::seed_from_u64(4), 1);
     assert!(!d.fallback_random_action, "normale Suche darf die Flagge nicht setzen");
     assert_eq!(d.policy_target_valid, None, "ohne Rueckfall bleibt das Feld weg (Bestand)");
-}
 
-/// Ganze Heuristik-Partie ohne Rueckfall: kein Record traegt das Feld
-/// (Default-Records byte-identisch zum Bestand).
-#[test]
-fn default_records_carry_no_fallback_field() {
-    let mut rng = StdRng::seed_from_u64(123);
-    let ids = sample_valid_scoring_ids(3, &mut rng);
-    let recs = play_one_game(
-        8, SELF_PLAY_C, ids, ["P0".into(), "P1".into()], 0, "fallback_g1",
-        &mut rng, None, false, None, crate::mcts::HeuristicVariant::Hv1, 123,
-    );
-    assert!(!recs.is_empty());
-    assert!(
-        recs.iter().all(|r| r.get("fallback_random_action").is_none()),
-        "ohne Rueckfall darf kein Record das Feld tragen"
-    );
+    // Das Record-Feld existiert NUR beim Rueckfall.
+    {
+        assert_eq!(fallback_random_action_field(false), None);
+        assert_eq!(fallback_random_action_field(true), Some(json!(true)));
+        assert!(!DraftingDecision::plain(Action::Pass).fallback_random_action);
+    }
+
+    // Ganze Heuristik-Partie ohne Rueckfall: kein Record traegt das Feld
+    // (Default-Records byte-identisch zum Bestand).
+    {
+        let mut rng = StdRng::seed_from_u64(123);
+        let ids = sample_valid_scoring_ids(3, &mut rng);
+        let recs = play_one_game(
+            8, SELF_PLAY_C, ids, ["P0".into(), "P1".into()], 0, "fallback_g1",
+            &mut rng, None, false, None, crate::mcts::HeuristicVariant::Hv1, 123,
+        );
+        assert!(!recs.is_empty());
+        assert!(
+            recs.iter().all(|r| r.get("fallback_random_action").is_none()),
+            "ohne Rueckfall darf kein Record das Feld tragen"
+        );
+    }
 }

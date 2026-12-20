@@ -1432,7 +1432,8 @@ mod tests {
     }
 
     #[test]
-    fn exact_round5_outcome_returns_complementary_probability_pair() {
+    fn exact_round5_outcome_is_a_complementary_pair_and_favors_the_leading_player() {
+        // Zusammengelegt aus exact_round5_outcome_returns_complementary_probability_pair:
         // normalize_score(x) + normalize_score(-x) == 1 exakt (tanh ist
         // ungerade) -- Regressionsschutz gegen eine falsch verdrahtete
         // Perspektive oder eine kaputte Normalisierung.
@@ -1441,10 +1442,7 @@ mod tests {
         assert!((0.0..=1.0).contains(&p0), "p0 ausserhalb [0,1]: {p0}");
         assert!((0.0..=1.0).contains(&p1), "p1 ausserhalb [0,1]: {p1}");
         assert!((p0 + p1 - 1.0).abs() < 1e-9, "p0+p1 sollte exakt 1 sein: {p0}+{p1}");
-    }
 
-    #[test]
-    fn exact_round5_outcome_favors_the_leading_player() {
         // Kuenstlich groszer Punktevorsprung fuer Spieler 0 (direkt am
         // Score-Feld, nicht ueber echtes Spiel -- reicht hier, weil
         // `leaf_value` den aktuellen `player.score` einliest).

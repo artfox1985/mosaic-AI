@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn options_match_chip_allocations_and_are_unique() {
+    fn options_and_stepwise_walk_match_chip_allocations() {
         let s = state_with_chips(vec![
             chip(0, vec![Blau, Rot]),
             chip(1, vec![Blau, Rot]),
@@ -280,50 +280,49 @@ mod tests {
             let kinds: Vec<usize> = ids[..ids.len() - 1].iter().map(|&i| chip_kind_of_action_id(i).unwrap()).collect();
             assert_eq!(opts.iter().filter(|o| **o == kinds).count(), 1);
         }
-    }
-
-    /// Der Pfad ueber `next_legal_ids` (Art fuer Art bis Abschluss) erreicht
-    /// genau die Optionen, jede einmal, und Praefix-Optionen sind unterscheidbar.
-    #[test]
-    fn stepwise_walk_reproduces_options_and_resolves_prefix_ambiguity() {
-        let s = state_with_chips(vec![
-            chip(0, vec![Rot]),
-            chip(1, vec![Rot]),
-            chip(2, vec![Rot]),
-            chip(3, vec![Rot]),
-            chip(4, vec![Gelb]),
-        ]);
-        let p = &s.players[0];
-        let opts = chip_kind_options(p, 2);
-        // 2 fehlen: 4 Rot ist gueltig, 4 Rot + Gelb (5 Chips, cb 4 >= 2) auch.
-        assert!(opts.contains(&vec![2, 2, 2, 2]) && opts.contains(&vec![1, 2, 2, 2, 2]));
-        let mut found: Vec<Vec<usize>> = Vec::new();
-        fn walk(opts: &[Vec<usize>], partial: Vec<usize>, found: &mut Vec<Vec<usize>>) {
-            for id in next_legal_ids(opts, &partial) {
-                if id == CHIP_CONFIRM_ACTION_ID {
-                    found.push(partial.clone());
-                } else {
-                    let mut q = partial.clone();
-                    q.push(chip_kind_of_action_id(id).unwrap());
-                    walk(opts, q, found);
+        // --- frueher eigener Test `stepwise_walk_reproduces_options_and_resolves_prefix_ambiguity` ---
+        // Der Pfad ueber `next_legal_ids` (Art fuer Art bis Abschluss) erreicht
+        // genau die Optionen, jede einmal, und Praefix-Optionen sind unterscheidbar.
+        {
+            let s = state_with_chips(vec![
+                chip(0, vec![Rot]),
+                chip(1, vec![Rot]),
+                chip(2, vec![Rot]),
+                chip(3, vec![Rot]),
+                chip(4, vec![Gelb]),
+            ]);
+            let p = &s.players[0];
+            let opts = chip_kind_options(p, 2);
+            // 2 fehlen: 4 Rot ist gueltig, 4 Rot + Gelb (5 Chips, cb 4 >= 2) auch.
+            assert!(opts.contains(&vec![2, 2, 2, 2]) && opts.contains(&vec![1, 2, 2, 2, 2]));
+            let mut found: Vec<Vec<usize>> = Vec::new();
+            fn walk(opts: &[Vec<usize>], partial: Vec<usize>, found: &mut Vec<Vec<usize>>) {
+                for id in next_legal_ids(opts, &partial) {
+                    if id == CHIP_CONFIRM_ACTION_ID {
+                        found.push(partial.clone());
+                    } else {
+                        let mut q = partial.clone();
+                        q.push(chip_kind_of_action_id(id).unwrap());
+                        walk(opts, q, found);
+                    }
                 }
             }
+            walk(&opts, Vec::new(), &mut found);
+            found.sort();
+            assert_eq!(found, opts);
+            // Beim Praefix [2,2,2,2] sind Abschluss UND "noch ein Chip" legal... in
+            // kanonischer Reihenfolge (aufsteigend) kommt Gelb (1) VOR Rot, also
+            // setzt [1,2,2,2,2] eine andere Folge fort und [2,2,2,2] bleibt Option.
+            let after = next_legal_ids(&opts, &[2, 2, 2, 2]);
+            assert!(after.contains(&CHIP_CONFIRM_ACTION_ID));
+            // Leeres Praefix: nur Arten, die eine Option beginnen.
+            let first = next_legal_ids(&opts, &[]);
+            assert!(first.iter().all(|&i| chip_kind_of_action_id(i).is_some()));
         }
-        walk(&opts, Vec::new(), &mut found);
-        found.sort();
-        assert_eq!(found, opts);
-        // Beim Praefix [2,2,2,2] sind Abschluss UND "noch ein Chip" legal... in
-        // kanonischer Reihenfolge (aufsteigend) kommt Gelb (1) VOR Rot, also
-        // setzt [1,2,2,2,2] eine andere Folge fort und [2,2,2,2] bleibt Option.
-        let after = next_legal_ids(&opts, &[2, 2, 2, 2]);
-        assert!(after.contains(&CHIP_CONFIRM_ACTION_ID));
-        // Leeres Praefix: nur Arten, die eine Option beginnen.
-        let first = next_legal_ids(&opts, &[]);
-        assert!(first.iter().all(|&i| chip_kind_of_action_id(i).is_some()));
     }
 
     #[test]
-    fn root_legal_ids_are_rows_and_stop_without_open_placement() {
+    fn root_legal_ids_and_prior_over_them() {
         let s = state_with_chips(vec![chip(0, vec![Rot]), chip(1, vec![Rot]), chip(2, vec![Rot]), chip(3, vec![Rot])]);
         assert!(generate_tiling_actions(&s, 0).is_empty());
         let ids = legal_chip_ids(&s, 0, ChipStage::Root);
@@ -342,31 +341,30 @@ mod tests {
         assert_eq!(legal_chip_ids(&u, 0, ChipStage::Root), vec![STOP_ACTION_ID]);
         // Falsche Reihe in der Kinds-Stufe: keine IDs.
         assert!(legal_chip_ids(&s, 0, ChipStage::Kinds { row: 4, partial: &[] }).is_empty());
-    }
-
-    #[test]
-    fn prior_is_softmax_over_legal_ids_and_gated_by_width() {
-        let s = state_with_chips(vec![chip(0, vec![Rot]), chip(1, vec![Rot]), chip(2, vec![Rot]), chip(3, vec![Rot])]);
-        let n = crate::net_mcts::NUM_ACTIONS;
-        let mut logits = vec![0.0f32; n];
-        logits[397] = 2.0;
-        logits[STOP_ACTION_ID] = 1.0;
-        logits[300] = 50.0; // nicht legal in dieser Stufe, darf nicht zaehlen
-        let pr = chip_prior(&s, 0, &logits, ChipStage::Root).unwrap();
-        assert_eq!(pr.iter().map(|x| x.0).collect::<Vec<_>>(), vec![1, 397]);
-        assert!((pr.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-12);
-        let e = std::f64::consts::E;
-        assert!((pr[1].1 - e / (1.0 + e)).abs() < 1e-9);
-        // Kinds-Stufe: nur Rot (2) bzw. nach vier Rot der Abschluss.
-        let k0 = chip_prior(&s, 0, &logits, ChipStage::Kinds { row: 2, partial: &[] }).unwrap();
-        assert_eq!(k0, vec![(CHIP_KIND_ACTION_ID_BASE + 2, 1.0)]);
-        let k4 = chip_prior(&s, 0, &logits, ChipStage::Kinds { row: 2, partial: &[2, 2, 2, 2] }).unwrap();
-        assert_eq!(k4, vec![(CHIP_CONFIRM_ACTION_ID, 1.0)]);
-        // 451er-Logits: kein Prior, kein Panic.
-        assert!(chip_prior(&s, 0, &logits[..451], ChipStage::Root).is_none());
-        let mut bad = logits.clone();
-        bad[397] = f32::NAN;
-        assert!(chip_prior(&s, 0, &bad, ChipStage::Root).is_none());
+        // --- frueher eigener Test `prior_is_softmax_over_legal_ids_and_gated_by_width` ---
+        {
+            let s = state_with_chips(vec![chip(0, vec![Rot]), chip(1, vec![Rot]), chip(2, vec![Rot]), chip(3, vec![Rot])]);
+            let n = crate::net_mcts::NUM_ACTIONS;
+            let mut logits = vec![0.0f32; n];
+            logits[397] = 2.0;
+            logits[STOP_ACTION_ID] = 1.0;
+            logits[300] = 50.0; // nicht legal in dieser Stufe, darf nicht zaehlen
+            let pr = chip_prior(&s, 0, &logits, ChipStage::Root).unwrap();
+            assert_eq!(pr.iter().map(|x| x.0).collect::<Vec<_>>(), vec![1, 397]);
+            assert!((pr.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-12);
+            let e = std::f64::consts::E;
+            assert!((pr[1].1 - e / (1.0 + e)).abs() < 1e-9);
+            // Kinds-Stufe: nur Rot (2) bzw. nach vier Rot der Abschluss.
+            let k0 = chip_prior(&s, 0, &logits, ChipStage::Kinds { row: 2, partial: &[] }).unwrap();
+            assert_eq!(k0, vec![(CHIP_KIND_ACTION_ID_BASE + 2, 1.0)]);
+            let k4 = chip_prior(&s, 0, &logits, ChipStage::Kinds { row: 2, partial: &[2, 2, 2, 2] }).unwrap();
+            assert_eq!(k4, vec![(CHIP_CONFIRM_ACTION_ID, 1.0)]);
+            // 451er-Logits: kein Prior, kein Panic.
+            assert!(chip_prior(&s, 0, &logits[..451], ChipStage::Root).is_none());
+            let mut bad = logits.clone();
+            bad[397] = f32::NAN;
+            assert!(chip_prior(&s, 0, &bad, ChipStage::Root).is_none());
+        }
     }
 
     /// Alte Netze: Bestandsnetz (Champion-Fixture, < 467 Ausgaenge) passiert das

@@ -2085,16 +2085,16 @@ Der Referee-Zweig in-process liest die Spec nur, wenn fuer die Seite ein Netz ge
 
 **Tests (geschrieben, nicht gelaufen):**
 
-* `tiling_solver::tests::net_tiling_tiebreak_default_keeps_todays_behaviour` – Tor (a): mit
+* `tiling_solver::tests::net_tiling_tiebreak_tied_candidates_and_knob` – Tor (a): mit
   Default 1 kippt der diskriminierende Evaluator die punktegleiche Wahl wie bisher, und zwar
   identisch zum Bestands-Wrapper `best_first_step_exact_or_valued`.
-* `…::net_tiling_tiebreak_off_falls_back_to_exact_points` – Tor (b), Lesestelle 1: bei 0
+* `…::net_tiling_tiebreak_tied_candidates_and_knob` – Tor (b), Lesestelle 1: bei 0
   entscheidet `best_first_step_exact`, der Evaluator kippt nichts mehr.
-* `…::net_tiling_tiebreak_off_also_disables_the_envelope_branch_tiebreak` – Tor (b),
+* `…::net_tiling_tiebreak_tied_candidates_and_knob` – Tor (b),
   Lesestelle 2: `best_first_step_envelope_valued` mit `w_tile = w_val = 0` (bereinigter Score
   gleich Punktzahl, Gleichstandsgruppe gleich punktegleiche Spitze); an -> Evaluator entscheidet,
   aus -> der zuerst gefundene Kandidat.
-* `…::net_tiling_tiebreak_applies_only_in_rounds_2_to_4_and_only_when_on` – Rundenfenster und
+* `…::net_tiling_tiebreak_tied_candidates_and_knob` – Rundenfenster und
   Polung des gemeinsamen Praedikats.
 * `net_mcts::tests::search_config_spec_net_tiling_tiebreak_is_optional_and_validated` – Tor (c):
   Feld fehlt -> 1 (der Bestand), 0 kommt an, `2` und `"x"` werden hart abgewiesen und die

@@ -755,6 +755,22 @@ mod tests {
         assert!(apply_bonus_chips_with(&mut p, 1, &[0, 1]));
         assert!(p.bonus_chips.is_empty());
         assert!(!apply_bonus_chips_with(&mut p, 9, &[]), "Reihenindex ausserhalb -> false statt Panic");
+
+        // Zusammengelegt aus bonus_chips_blocked_on_locked_row (Engine-Audit U1):
+        // dieselbe Top-down-Sperre ueber `apply_bonus_chips_to_row`, das einen
+        // EIGENEN Guard vor `greedy_chip_alloc` hat. Gesperrte Reihen koennen
+        // nicht mehr per Chip befuellt werden.
+        let mut p = PlayerBoard::new(0, "P");
+        p.pattern_lines[2].add_tiles(&[Rot]);
+        for i in 0..4 {
+            p.bonus_chips.push(BonusChip { chip_id: i, colors: vec![Rot] });
+        }
+        p.tiled_max_row = 4; // Reihe 5 wurde schon gelegt -> Reihe 3 gesperrt.
+        assert!(!apply_bonus_chips_to_row(&mut p, 2));
+        assert!(!p.pattern_lines[2].is_complete());
+        assert_eq!(p.bonus_chips.len(), 4); // nichts verbraucht
+        p.tiled_max_row = 1; // Sperre unterhalb -> Reihe 3 wieder erlaubt.
+        assert!(apply_bonus_chips_to_row(&mut p, 2));
     }
 
     #[test]
@@ -805,10 +821,8 @@ mod tests {
         process_unplaceable_rows(&mut p, &mut tower);
         let penalty_after = p.broken_penalty();
         assert_eq!(penalty_after - penalty_before, -1);
-    }
 
-    #[test]
-    fn projected_unplaceable_penalty_escalates_with_existing_floor_tiles() {
+        // Zusammengelegt aus projected_unplaceable_penalty_escalates_with_existing_floor_tiles:
         // Strafleiste hat schon 2 Fliesen (-1,-2 bereits verbraucht) -- die
         // naechste unplatzierbare Reihe muss mit -3 bewertet werden, nicht
         // wieder mit -1.
@@ -823,10 +837,9 @@ mod tests {
             p.dome_grid.place_dome_tile(t, 0, sc).unwrap();
         }
         assert_eq!(projected_unplaceable_penalty(&p), -3);
-    }
 
-    #[test]
-    fn projected_unplaceable_penalty_is_zero_when_row_still_placeable() {
+        // Zusammengelegt aus projected_unplaceable_penalty_is_zero_when_row_still_placeable:
+        // solange die Reihe noch platzierbar ist, ist die projizierte Strafe 0.
         let mut p = PlayerBoard::new(0, "P");
         p.pattern_lines[0].add_tiles(&[Rot]);
         assert_eq!(projected_unplaceable_penalty(&p), 0);
@@ -933,26 +946,6 @@ mod tests {
         assert!(apply_bonus_chips_to_row(&mut p, 2));
         assert!(p.pattern_lines[2].is_complete());
         assert!(p.bonus_chips.is_empty());
-    }
-
-    #[test]
-    fn bonus_chips_blocked_on_locked_row() {
-        // Engine-Audit U1: Top-down-Sperre auf Apply-Ebene. Wurde bereits
-        // eine tiefere Reihe gelegt (tiled_max_row), sind Reihen darueber
-        // fuer Chips gesperrt (Manual: "Gesperrte Reihen koennen nicht mehr
-        // per Chip befuellt werden").
-        use crate::dome::BonusChip;
-        let mut p = PlayerBoard::new(0, "P");
-        p.pattern_lines[2].add_tiles(&[Rot]);
-        for i in 0..4 {
-            p.bonus_chips.push(BonusChip { chip_id: i, colors: vec![Rot] });
-        }
-        p.tiled_max_row = 4; // Reihe 5 wurde schon gelegt -> Reihe 3 gesperrt.
-        assert!(!apply_bonus_chips_to_row(&mut p, 2));
-        assert!(!p.pattern_lines[2].is_complete());
-        assert_eq!(p.bonus_chips.len(), 4); // nichts verbraucht
-        p.tiled_max_row = 1; // Sperre unterhalb -> Reihe 3 wieder erlaubt.
-        assert!(apply_bonus_chips_to_row(&mut p, 2));
     }
 
     #[test]

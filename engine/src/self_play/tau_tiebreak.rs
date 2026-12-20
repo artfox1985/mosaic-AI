@@ -44,7 +44,7 @@ pub(crate) fn side_search_configs(
 // Ausfluegen (`tiebreak_side_conflict`).
 
 /// Strom der Stichentscheid-Seitenwahl. Eigener Wert, Pruefung in
-/// `dome_dice_distinguishers_are_unique`.
+/// `all_seed_distinguishers_are_pairwise_distinct`.
 pub(crate) const TIEBREAK_SIDE_DISTINGUISHER: u64 = 0x71E8_5EED_B4EA_C0DE;
 
 /// Erzeugungsknopf `MOSAIC_TAU_TIEBREAK_SIDE` (0/1, Default 0 = Bestand).

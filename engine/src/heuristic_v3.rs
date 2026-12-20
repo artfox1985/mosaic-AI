@@ -329,20 +329,18 @@ mod tests {
 
     /// Gegenprobe: eine LEERE Musterreihe bekommt nichts. Ein Anfangs-Bonus ist
     /// genau der Fehler, an dem `PREREG_long_row_payoff.md` B1 gescheitert ist.
+    /// Ebenso ohne Kuppelplatte: keine erreichbare Zielzelle -- Baustein 2.
     #[test]
-    fn empty_row_gets_nothing() {
+    fn empty_or_unreachable_row_gets_nothing() {
+        // Leere Musterreihe, Platte liegt.
         let mut p = crate::board::PlayerBoard::new(0, "P");
         let tile = build_dome_tile_pool()[0].clone();
         p.dome_grid.place_dome_tile(tile, 0, 0).unwrap();
-        assert_eq!(row_completion_progress(&p, &[K1_VERTICAL_LINES]), 0.0);
-    }
-
-    /// Ohne Kuppelplatte gibt es keine erreichbare Zielzelle -- Baustein 2.
-    #[test]
-    fn unreachable_row_gets_nothing() {
+        assert_eq!(row_completion_progress(&p, &[K1_VERTICAL_LINES]), 0.0, "leere Reihe");
+        // Angefangene Reihe, aber keine Kuppelplatte.
         let mut p = crate::board::PlayerBoard::new(0, "P");
         p.pattern_lines[1].add_tiles(&[Tuerkis]);
-        assert_eq!(row_completion_progress(&p, &[K1_VERTICAL_LINES]), 0.0);
+        assert_eq!(row_completion_progress(&p, &[K1_VERTICAL_LINES]), 0.0, "unerreichbare Reihe");
     }
 
     /// Der L-Term springt NUR ein, wo die Wertungsplatte schweigt -- sonst

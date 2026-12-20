@@ -483,7 +483,7 @@ Gegner-Teil fuer alle Kandidaten gleich ist). Gespielt wird der erste Schritt de
 Neuplanung je Schritt. S0 ersetzt in Runde 1-4 alle Zweige von
 `best_first_step_exact_or_valued_envelope` (Spaltenbau/Vorzug, Plattengewicht, Huelle,
 Netz-Stichentscheid); Runde 5 bleibt Bestand. Tests: drei neue in `tiling_solver.rs` (Halte-Abschluss
-mit `End` als erstem Schritt in der Konstruktion von `greedy_chip_alloc_tradeoff_in_contention`,
+mit `End` als erstem Schritt in der Konstruktion von `greedy_chip_alloc_tradeoff_and_distinct_allocations`,
 den der Bestand nicht kennt; Wahl "Chips halten" bei passender Bewertung; kein `End` bei offener
 Platzierung), Spec-Leser-Test in `net_mcts.rs`. Ohne Feld bitgleich: Lib-Suite 924 Tests gruen,
 `--no-run` gruen, Paritaets-Fixture gruen ohne Neuerzeugung, Anker `hv4_anchor` Drift und
@@ -2901,9 +2901,9 @@ Alternative hier.
   Musterreihe" (`chippable_tiling_rows`, `serialize.rs`/`self_play.rs`, Filter `ri >= tiled_max_row`, Kommentar
   `round_end.rs:484`) liest die Sperre im Drafting ebenso veraltet. Es ist eine LOESERFREIE Netz-Eingabe; eine Korrektur
   verschiebt die Eingaben aller Netze. Nutzer-Entscheid offen.
-- **Tests:** `stale_lock_from_last_tiling_is_ignored_outside_tiling` (Drafting, Sperre 4 der Vorrunde, angefangene
+- **Tests:** `tiling_lock_ignored_outside_tiling_and_applies_in_tiling` (Drafting, Sperre 4 der Vorrunde, angefangene
   Reihe 2 mit Chips: alle fuenf Einstiege gleich wie mit Sperre -1, der Zustand selbst bleibt 4; vor dem Bau schlug er
-  fehl, weil Reihe 2 ueber der Sperre lag) und `lock_still_applies_in_tiling_phase` (dieselbe Stellung in Phase
+  fehl, weil Reihe 2 ueber der Sperre lag) und `tiling_lock_ignored_outside_tiling_and_applies_in_tiling` (dieselbe Stellung in Phase
   Tiling: 0 Punkte, `chippable_rows` leer). `cargo test --release --lib tiling_solver` 53 bestanden.
   Volle Suite `cargo test --release --lib`: 1.064 bestanden, 1 rot: `net_parity_hash_matches_champion_fixture`
   (g3-b18s2 spielt mit der korrigierten Vorschau andere Partien, Hash 5e142eae20f4d6dc -> 6a67b5400a19e6bd; vor Weg A

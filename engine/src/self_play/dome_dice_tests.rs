@@ -105,7 +105,10 @@ fn dice_phase_round_rule() {
 }
 
 /// Test 6 (par.5b): Quelle gleichverteilt ueber die belegten Auslageplaetze
-/// und die oberste Stapelplatte; ein leerer Auslageplatz faellt weg.
+/// und die oberste Stapelplatte; ein leerer Auslageplatz faellt weg. Dazu die
+/// Randfaelle der Quelle, je als eigener Block mit eigenem Seed: Rueckfaelle
+/// bei leerer Auslage bzw. leerem Stapel (Test 7, E6/E7/E8), beide leer ->
+/// kein Wurf, Runde 4 mit einer Platte im Stapel (Test 12, E11).
 #[test]
 fn dice_source_is_uniform_over_display_slots_and_stack_top() {
     let base = round_one_game(3, true);
@@ -131,51 +134,50 @@ fn dice_source_is_uniform_over_display_slots_and_stack_top() {
             assert!((0.9..1.1).contains(&(k as f64 / e)), "Auslage {display_n}: {k} gegen {e:.0}");
         }
     }
-}
 
-/// Test 7 (E6/E7/E8): Rueckfaelle der Quelle.
-#[test]
-fn dice_source_falls_back_when_display_or_stack_empty() {
-    let base = round_one_game(4, true);
-    let mut no_display = base.state.clone();
-    no_display.dome_display.clear();
-    let mut no_stack = base.state.clone();
-    no_stack.dome_tile_pool.clear();
-    no_stack.dome_pool_known_blocks.clear();
-    for s in 0u64..200 {
-        assert!(matches!(roll_for(&no_display, s, 0).unwrap().source, DiceRollSource::Stack { .. }));
-        assert!(matches!(roll_for(&no_stack, s, 0).unwrap().source, DiceRollSource::Display { .. }));
+    // Test 7 (E6/E7/E8): Rueckfaelle der Quelle.
+    {
+        let base = round_one_game(4, true);
+        let mut no_display = base.state.clone();
+        no_display.dome_display.clear();
+        let mut no_stack = base.state.clone();
+        no_stack.dome_tile_pool.clear();
+        no_stack.dome_pool_known_blocks.clear();
+        for s in 0u64..200 {
+            assert!(matches!(roll_for(&no_display, s, 0).unwrap().source, DiceRollSource::Stack { .. }));
+            assert!(matches!(roll_for(&no_stack, s, 0).unwrap().source, DiceRollSource::Display { .. }));
+        }
     }
-}
 
-#[test]
-fn dice_source_none_when_both_empty() {
-    let mut st = round_one_game(5, true).state;
-    st.dome_display.clear();
-    st.dome_tile_pool.clear();
-    st.dome_pool_known_blocks.clear();
-    assert!(roll_for(&st, 1, 0).is_none());
-}
+    // Beide Quellen leer: kein Wurf.
+    {
+        let mut st = round_one_game(5, true).state;
+        st.dome_display.clear();
+        st.dome_tile_pool.clear();
+        st.dome_pool_known_blocks.clear();
+        assert!(roll_for(&st, 1, 0).is_none());
+    }
 
-/// Test 12 (E11): Runde 4 mit einer Platte im Stapel und leerer Auslage.
-#[test]
-fn round_four_single_stack_plate() {
-    let mut st = round_one_game(6, true).state;
-    st.round_number = 4;
-    st.dome_tile_pool.truncate(1);
-    st.dome_pool_known_blocks.clear();
-    st.dome_display.clear();
-    for s in 0u64..100 {
-        let r = roll_for(&st, s, 0).unwrap();
-        assert_eq!(r.source, DiceRollSource::Stack { depth: 1, depth_max: 1 });
-        assert!(r.return_first.is_none() && r.return_order.is_none(), "kein Rest, keine Rueckgabe");
+    // Test 12 (E11): Runde 4 mit einer Platte im Stapel und leerer Auslage.
+    {
+        let mut st = round_one_game(6, true).state;
+        st.round_number = 4;
+        st.dome_tile_pool.truncate(1);
+        st.dome_pool_known_blocks.clear();
+        st.dome_display.clear();
+        for s in 0u64..100 {
+            let r = roll_for(&st, s, 0).unwrap();
+            assert_eq!(r.source, DiceRollSource::Stack { depth: 1, depth_max: 1 });
+            assert!(r.return_first.is_none() && r.return_order.is_none(), "kein Rest, keine Rueckgabe");
+        }
     }
 }
 
 /// Test 8 (par.5b): Stapelquelle = oberste Platte. R1, Stand 5 -> 4 (eine
 /// Ziehung, 1 Punkt), Stapel 13 -> 12, keine Rueckgabe, die gelegte Platte
 /// ist die vormals oberste; Platzwahl-Record mit dem Zustand VOR der
-/// Platzwahl (eine Platte gezogen).
+/// Platzwahl (eine Platte gezogen). Dazu Test 13 (E12): letzte Platte, ein
+/// einziger Platz -> keine Suche (Auslagequelle, eigener Block).
 #[test]
 fn dice_stack_draw_takes_the_top_plate_for_one_point() {
     let net = champion_net();
@@ -202,25 +204,23 @@ fn dice_stack_draw_takes_the_top_plate_for_one_point() {
     let placed: Vec<usize> =
         game.state.players[w].dome_grid.dome_slots.iter().flatten().flatten().map(|t| t.tile_id).collect();
     assert!(placed.contains(&top_id), "die oberste Platte liegt");
-}
 
-/// Test 13 (E12): letzte Platte, ein einziger Platz -> keine Suche.
-#[test]
-fn single_slot_skips_the_search() {
-    let net = champion_net();
-    let mut game = round_one_game(8, true);
-    let w = game.state.current_player;
-    let filler = game.state.dome_tile_pool[0].clone();
-    let empty = game.state.players[w].dome_grid.empty_slots();
-    for &(r, c) in &empty[1..] {
-        game.state.players[w].dome_grid.dome_slots[r][c] = Some(filler.clone());
+    // Test 13 (E12): letzte Platte, ein einziger Platz -> keine Suche.
+    {
+        let mut game = round_one_game(8, true);
+        let w = game.state.current_player;
+        let filler = game.state.dome_tile_pool[0].clone();
+        let empty = game.state.players[w].dome_grid.empty_slots();
+        for &(r, c) in &empty[1..] {
+            game.state.players[w].dome_grid.dome_slots[r][c] = Some(filler.clone());
+        }
+        assert_eq!(game.state.players[w].dome_grid.empty_slots().len(), 1);
+        let seed = seed_where(&game.state, 0, |r| matches!(r.source, DiceRollSource::Display { .. }));
+        let out = apply_forced_dome_move(&mut game, &dice_cfg(&net, w), seed, 0, 1).unwrap();
+        assert_eq!(out.slots, 1, "ein Kandidat: Platz ohne Suche angewandt");
+        assert!(out.place_record.is_none(), "par.3c: ohne Wahl kein Platzwahl-Record");
+        assert!(game.state.players[w].dome_grid.empty_slots().is_empty());
     }
-    assert_eq!(game.state.players[w].dome_grid.empty_slots().len(), 1);
-    let seed = seed_where(&game.state, 0, |r| matches!(r.source, DiceRollSource::Display { .. }));
-    let out = apply_forced_dome_move(&mut game, &dice_cfg(&net, w), seed, 0, 1).unwrap();
-    assert_eq!(out.slots, 1, "ein Kandidat: Platz ohne Suche angewandt");
-    assert!(out.place_record.is_none(), "par.3c: ohne Wahl kein Platzwahl-Record");
-    assert!(game.state.players[w].dome_grid.empty_slots().is_empty());
 }
 
 /// Test 19 (E18/F1/F7): der Ausloeser liest die TATSAECHLICH gespielte
@@ -268,33 +268,6 @@ fn dome_dice_side_balance() {
     assert_eq!(dome_dice_side(77), dome_dice_side(77), "reproduzierbar");
 }
 
-/// Test 15 (Teil 1): alle Distinguisher im Baum sind paarweise verschieden.
-#[test]
-fn dome_dice_distinguishers_are_unique() {
-    let all: [(&str, u64); 15] = [
-        ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
-        ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
-        ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-        ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
-        ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
-        ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
-        ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
-        ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
-        ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("asym_preference_side", 0xA5A5_A5A5_A5A5_A5A5),
-        ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
-        ("ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER", crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER),
-        ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
-        ("round_transition 0x5EED", 0x5EED),
-        ("py.rs debug", 0xDEB0_6DEB_06DE_B06D),
-    ];
-    for i in 0..all.len() {
-        for j in (i + 1)..all.len() {
-            assert_ne!(all[i].1, all[j].1, "{} kollidiert mit {}", all[i].0, all[j].0);
-        }
-    }
-}
-
 // ── par.5d3: eps-Fenster der Platzwahl und Quelle aus dem Prior ──────────
 
 /// eps-Fenster: nur besuchte Plaetze, Q >= Q_best - eps; eps 0 laesst nur
@@ -312,7 +285,9 @@ fn place_eps_candidates_window() {
 }
 
 /// Temperatur: klein -> (fast) argmax des Priors, 1 -> der Prior selbst,
-/// gross -> (fast) gleichverteilt; 0 und leer -> `None` (Bestand).
+/// gross -> (fast) gleichverteilt; 0 und leer -> `None` (Bestand). Dazu die
+/// Quellengewichte je Platte (`tempered_source_weights`): Summe der Priors je
+/// Auslageplatte und Stapel, Ziehung nach den Gewichten, Bestand ohne sie.
 #[test]
 fn tempered_weights_interpolate_between_argmax_and_uniform() {
     let prior = [0.6, 0.3, 0.1];
@@ -333,54 +308,58 @@ fn tempered_weights_interpolate_between_argmax_and_uniform() {
     assert_eq!(tempered_weights(&[], 2.0), None);
     let zero = tempered_weights(&[0.0, 1.0], 1.0).unwrap();
     assert!(zero[0] > 0.0 && zero[0] < 1e-8, "Untergrenze statt Gewicht 0");
-}
 
-/// Prior je Option: Auslageplaetze in Reihenfolge (Summe ueber Plaetze und
-/// Rotationen der Platte), dann der Stapel (Summe der `DrawStackPeek`).
-/// Mit Gewichten zieht der Wuerfel nach ihnen (T klein -> immer die
-/// Prior-staerkste Option), ohne bleibt er beim Bestand.
-#[test]
-fn tempered_source_weights_sum_priors_per_plate() {
-    let st = round_one_game(10, true).state;
-    assert_eq!(st.dome_display.len(), 3);
-    assert!(!st.dome_tile_pool.is_empty());
-    let slot = |tile: usize, row: usize, rot: u32| {
-        Action::ChooseDomeSlot(crate::moves::PlaceDomeTileMove { dome_tile_id: tile, slot_row: row, slot_col: 0, rotation: rot })
-    };
-    let t = [st.dome_display[0].tile_id, st.dome_display[1].tile_id, st.dome_display[2].tile_id];
-    let priors = vec![
-        (slot(t[0], 0, 0), 0.10f32),
-        (slot(t[0], 1, 90), 0.10),
-        (slot(t[1], 0, 0), 0.05),
-        (slot(t[2], 2, 180), 0.05),
-        (Action::DrawStackPeek, 0.70),
-    ];
-    let w = tempered_source_weights(&st, &priors, 1.0).unwrap();
-    let want = [0.2, 0.05, 0.05, 0.7];
-    assert_eq!(w.len(), 4);
-    for (x, y) in w.iter().zip(want) {
-        assert!((x - y).abs() < 1e-6, "{w:?}");
+    // Prior je Option: Auslageplaetze in Reihenfolge (Summe ueber Plaetze und
+    // Rotationen der Platte), dann der Stapel (Summe der `DrawStackPeek`).
+    // Mit Gewichten zieht der Wuerfel nach ihnen (T klein -> immer die
+    // Prior-staerkste Option), ohne bleibt er beim Bestand.
+    {
+        let st = round_one_game(10, true).state;
+        assert_eq!(st.dome_display.len(), 3);
+        assert!(!st.dome_tile_pool.is_empty());
+        let slot = |tile: usize, row: usize, rot: u32| {
+            Action::ChooseDomeSlot(crate::moves::PlaceDomeTileMove {
+                dome_tile_id: tile,
+                slot_row: row,
+                slot_col: 0,
+                rotation: rot,
+            })
+        };
+        let t = [st.dome_display[0].tile_id, st.dome_display[1].tile_id, st.dome_display[2].tile_id];
+        let priors = vec![
+            (slot(t[0], 0, 0), 0.10f32),
+            (slot(t[0], 1, 90), 0.10),
+            (slot(t[1], 0, 0), 0.05),
+            (slot(t[2], 2, 180), 0.05),
+            (Action::DrawStackPeek, 0.70),
+        ];
+        let w = tempered_source_weights(&st, &priors, 1.0).unwrap();
+        let want = [0.2, 0.05, 0.05, 0.7];
+        assert_eq!(w.len(), 4);
+        for (x, y) in w.iter().zip(want) {
+            assert!((x - y).abs() < 1e-6, "{w:?}");
+        }
+        assert_eq!(tempered_source_weights(&st, &priors, 0.0), None);
+        // T klein: der Wuerfel nimmt jedes Mal den Stapel (Prior 0,7).
+        let cold = tempered_source_weights(&st, &priors, 0.01).unwrap();
+        for seed in 0..50u64 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let roll = roll_dome_dice(&st, true, 0.0, Some(&cold), &mut rng).unwrap();
+            assert!(matches!(roll.source, DiceRollSource::Stack { .. }), "Seed {seed}: {roll:?}");
+        }
+        // Ohne Gewichte: Bestand, dieselbe Ziehung wie bisher.
+        let mut r1 = StdRng::seed_from_u64(3);
+        let mut r2 = StdRng::seed_from_u64(3);
+        let options = st.dome_display.len() + 1;
+        let roll = roll_dome_dice(&st, true, 0.0, None, &mut r1).unwrap();
+        let pick = r2.random_range(0..options);
+        let want_source = if pick < 3 {
+            DiceRollSource::Display { tile_id: st.dome_display[pick].tile_id }
+        } else {
+            DiceRollSource::Stack { depth: 1, depth_max: 1 }
+        };
+        assert_eq!(roll.source, want_source);
     }
-    assert_eq!(tempered_source_weights(&st, &priors, 0.0), None);
-    // T klein: der Wuerfel nimmt jedes Mal den Stapel (Prior 0,7).
-    let cold = tempered_source_weights(&st, &priors, 0.01).unwrap();
-    for seed in 0..50u64 {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let roll = roll_dome_dice(&st, true, 0.0, Some(&cold), &mut rng).unwrap();
-        assert!(matches!(roll.source, DiceRollSource::Stack { .. }), "Seed {seed}: {roll:?}");
-    }
-    // Ohne Gewichte: Bestand, dieselbe Ziehung wie bisher.
-    let mut r1 = StdRng::seed_from_u64(3);
-    let mut r2 = StdRng::seed_from_u64(3);
-    let options = st.dome_display.len() + 1;
-    let roll = roll_dome_dice(&st, true, 0.0, None, &mut r1).unwrap();
-    let pick = r2.random_range(0..options);
-    let want_source = if pick < 3 {
-        DiceRollSource::Display { tile_id: st.dome_display[pick].tile_id }
-    } else {
-        DiceRollSource::Stack { depth: 1, depth_max: 1 }
-    };
-    assert_eq!(roll.source, want_source);
 }
 
 /// Test 15 (Teil 2): der Wurf ist reproduzierbar je (Partie, Index) und je

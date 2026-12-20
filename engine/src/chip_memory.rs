@@ -56,7 +56,7 @@
 //!
 //! Jede bisherige Breite (888, 936, 1790, 1838) bekommt Wert fuer Wert
 //! denselben Puffer wie vorher, und der Block wird fuer sie nicht gerechnet
-//! (Test `features::tests::flat_blocks_without_chip_memory_are_unchanged`).
+//! (Test `features::tests::flat_blocks_without_chip_memory_or_margin_booked_are_unchanged`).
 //!
 //! Nachtrag par.6c: hinter diesem Block kann noch die offene Rundenabrechnung
 //! stehen (2 Werte, `margin_booked.rs`, Breiten 920/968/1822/1870); erkannt wird
@@ -258,18 +258,17 @@ mod tests {
         assert_eq!(full.iter().sum::<u32>(), 20);
         assert_eq!(full.iter().filter(|&&c| c == 2).count(), 10);
         assert_eq!(full.iter().filter(|&&c| c == 0).count(), 5);
-    }
-
-    #[test]
-    fn fresh_game_shows_full_pool_hidden_and_nothing_spent() {
-        let mut rng = StdRng::seed_from_u64(1);
-        let s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        let v = chip_memory_values_direct(&s);
-        let full = full_pool_kind_counts();
-        for k in 0..BONUS_CHIP_KINDS {
-            let want = if full[k] > 0 { 1.0 } else { 0.0 };
-            assert_eq!(v[HIDDEN_KINDS_OFFSET + k], want, "Art {k}: zu Beginn liegt der volle Vorrat verdeckt");
-            assert_eq!(v[SPENT_KINDS_OFFSET + k], 0.0, "Art {k}: zu Beginn nichts ausgegeben");
+        // --- frueher eigener Test `fresh_game_shows_full_pool_hidden_and_nothing_spent` ---
+        {
+            let mut rng = StdRng::seed_from_u64(1);
+            let s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            let v = chip_memory_values_direct(&s);
+            let full = full_pool_kind_counts();
+            for k in 0..BONUS_CHIP_KINDS {
+                let want = if full[k] > 0 { 1.0 } else { 0.0 };
+                assert_eq!(v[HIDDEN_KINDS_OFFSET + k], want, "Art {k}: zu Beginn liegt der volle Vorrat verdeckt");
+                assert_eq!(v[SPENT_KINDS_OFFSET + k], 0.0, "Art {k}: zu Beginn nichts ausgegeben");
+            }
         }
     }
 
@@ -321,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn json_path_matches_direct_path() {
+    fn json_path_matches_direct_path_and_rejects_bad_records() {
         let mut checked = 0usize;
         for seed in 0..6u64 {
             for s in random_full_game_states(2000 + seed) {
@@ -333,17 +332,17 @@ mod tests {
             }
         }
         assert!(checked > 500, "zu wenige Zustaende: {checked}");
+        // --- frueher eigener Test `json_path_rejects_records_without_hidden_kinds` ---
+        {
+            let mut rng = StdRng::seed_from_u64(3);
+            let s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            let mut j = state_to_json(&s, true);
+            j.as_object_mut().unwrap().remove("hidden_bonus_chip_kinds");
+            assert!(chip_memory_values_from_json(&j).is_err());
+            let mut j2 = state_to_json(&s, true);
+            j2["hidden_bonus_chip_kinds"] = serde_json::json!([1, 2, 3]);
+            assert!(chip_memory_values_from_json(&j2).is_err());
+        }
     }
 
-    #[test]
-    fn json_path_rejects_records_without_hidden_kinds() {
-        let mut rng = StdRng::seed_from_u64(3);
-        let s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        let mut j = state_to_json(&s, true);
-        j.as_object_mut().unwrap().remove("hidden_bonus_chip_kinds");
-        assert!(chip_memory_values_from_json(&j).is_err());
-        let mut j2 = state_to_json(&s, true);
-        j2["hidden_bonus_chip_kinds"] = serde_json::json!([1, 2, 3]);
-        assert!(chip_memory_values_from_json(&j2).is_err());
-    }
 }

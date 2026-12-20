@@ -1,0 +1,68 @@
+Stufe 3 Rust-Kern: Verdichten (nur Testcode in engine/src; Produktionscode unveraendert bis auf zwei Doc-Kommentar-Verweise, siehe unten).
+Zaehlung: `#[test]`-Zeilen je Datei (Grundmenge engine/src/<datei>.rs, Einheit Testfunktionen). Nicht kompiliert, nicht ausgefuehrt (Auftrag): Compile-Sicherheit nur durch Lesen; Klammerbilanz je Datei gegen HEAD geprueft (Netto { } ( ) [ ] unveraendert).
+Datei: nach Stufe 2 -> nach Stufe 3 (Soll des Berichts)
+game.rs: 45 -> 37 (33)
+scoring.rs: 16 -> 14 (14)
+features.rs: 39 -> 26 (25)
+state.rs: 18 -> 16 (13)
+serialize.rs: 21 -> 14 (14)
+round5.rs: 15 -> 14 (11)
+round_end.rs: 15 -> 12 (11)
+round_transition.rs: 11 -> 9 (7)
+round_transition_deep.rs: 11 -> 10 (7)
+round_transition_resample.rs: 9 -> 5 (4)
+tie_mirror.rs: 7 -> 6 (4)
+tile.rs: 2 -> 1 (1)
+pending_stage.rs: 4 -> 4 (3)
+Summe (13 Dateien): 213 -> 168; Soll-Summe laut Bericht 147. Differenz 21 = bewusst behaltene Tests (unten), n = 13 Dateien, Einheit Testfunktionen.
+
+Zusammengelegt (Tabellenzeilen/Teile bleiben alle erhalten; Assert-Meldungen nennen den Fall):
+game.rs (8 entfernt):
+- order_nodes_stay_off_and_the_move_stays_bitidentical_without_gate_or_choice (3 Faelle) <- moon_order_node_is_off_without_the_gate_and_the_move_stays_bitidentical, moon_order_node_stays_off_when_only_one_colour_remains, return_order_node_is_off_without_the_gate
+- apply_drafting_blocked_while_stack_draw_pending (2 Teile) <- apply_drafting_blocked_dome_display_pick_while_stack_draw_pending, apply_drafting_blocked_stone_and_bonus_chip_while_stack_draw_pending
+- apply_drafting_blocked_while_dome_rotation_or_start_tile_pending (2 Teile) <- apply_drafting_blocked_other_action_while_dome_rotation_pending, apply_drafting_blocked_while_start_tile_pending
+- invalid_stack_draw_and_start_placement_input_is_rejected_not_panicking (3 Faelle) <- draw_from_stack_rejects_incomplete_return_order, draw_from_stack_rejects_out_of_range_slot, start_placement_rejects_out_of_range_indices
+- dome_dice_pin_offers_only_pinned_tile_candidates (2 Faelle) <- dome_dice_pin_display_offers_only_pinned_tile_slots, dome_dice_pin_stack_offers_only_chosen_tile_and_no_peek
+- ENTFERNT (Teilmenge): drafting_loop_runs_to_tiling (gleiches Verfahren "erster Zug bis Phase Tiling" wie full_round_drafting_through_tiling_to_next_round, dort mit assert phase == Tiling nach <= 500 Schritten; Seed 123 statt 2024)
+scoring.rs (2): line_features_empty_board (+scoring_features_empty_board_is_zero, gleiches Leerbrett), sampling_avoids_exclusion_conflicts (+exclusion_partner_is_symmetric)
+features.rs (13):
+- appended_sections_extend_the_old_vector_without_moving_it (Teil 1: Altbreite 714, Teil 2: 744, Teil 3: 755/794/884 in einer Zustandsschleife, Seeds 0..6 = Obermenge der bisherigen 0..4 und 0..6) <- plate_type_sight_is_appended_after_old_vector, dome_pool_knowledge_is_appended_after_744, sight_appendix_is_appended_after_755, old_755_layout_keeps_the_old_vector, tiling_projection_is_appended_after_794, ordered_designs_are_appended_after_884 (-5)
+- dome_pool_knowledge_json_path_matches_hand_computed_values (+dome_pool_knowledge_is_zero_without_blocks_in_json_path) (-1)
+- direct_matches_json_path_across_random_drafting_games (3 Faelle: frischer Start, Zufallspartien, Tiling-Phase) <- ..._on_fresh_start, ..._in_tiling_phase (-2)
+- features_for_layout_dispatch_matches_the_direct_builders (Flat und PlanesPlusFlat je Zustand) <- features_for_layout_flat_matches_state_to_features_direct, features_for_layout_planes_plus_flat_matches_state_to_features_2d_direct (-1)
+- flat_blocks_without_chip_memory_or_margin_booked_are_unchanged <- flat_blocks_without_chip_memory_are_unchanged (umbenannt), flat_blocks_without_margin_booked_are_unchanged (-1)
+- special_tile_channels_match_json_path_across_random_drafting_games (+..._in_tiling_phase) (-1)
+- special_tile_channels_on_constructed_board (+special_tile_distance_zero_is_distinguishable_from_no_special_tile) (-1)
+- solver_free_vector_is_legacy_minus_the_solver_values (+features_for_layout_solver_free_widths_match_legacy_minus_solver_values) (-1)
+state.rs (2): k10_skewed_bag_never_falls_back_to_monochrome (+fill_large_factory_terminates_when_second_color_is_tower_only), fill_large_factory_terminates_when_bag_underflows_and_tower_saves_diversity (+fill_large_factory_monochrome_fallback_terminates)
+serialize.rs (7):
+- roundtrip_exact_fresh_start_and_pending_dome_choice_states (Zeilen: frischer Start, FromDisplay, FromDrawStack) <- roundtrip_exact_fresh_game_start_placement, roundtrip_exact_pending_dome_choice_from_display, roundtrip_exact_pending_dome_choice_from_draw_stack (-2)
+- roundtrip_after_start_tiles_placed (+roundtrip_fresh_game_start_placement) (-1)
+- roundtrip_random_walk_multi_round_seeds (Seeds 11, 2027, 555) <- ..._seed_a/_b/_c (-2)
+- own_block_carries_order_foreign_block_only_counts (+fresh_game_has_no_known_blocks) (-1)
+- ENTFERNT: roundtrip_exact_random_walk_multi_round (Seed 3101): Beurteilung, nicht Zeile fuer Zeile identisch: roundtrip_exact_many_real_games prueft dieselbe Eigenschaft (assert_roundtrip_exact je Drafting-Zustand, Zaehler-Schwellen n_checked/n_pending) ueber 80 Seeds bis Runde 5/Spielende. Die frei stehenden Verweise im Produktions-Kommentar (serialize.rs:1931) auf den Namen blieben unveraendert (nur Kommentar).
+round5.rs (1): exact_round5_outcome_is_a_complementary_pair_and_favors_the_leading_player <- ..._returns_complementary_probability_pair, ..._favors_the_leading_player
+round_end.rs (3): projected_unplaceable_penalty_matches_actual_outcome (+escalates_with_existing_floor_tiles, +is_zero_when_row_still_placeable), locked_row_is_refused_by_apply_bonus_chips_with (+bonus_chips_blocked_on_locked_row, der eigene Guard in apply_bonus_chips_to_row bleibt als Teil erhalten)
+round_transition.rs (2): sampling_produces_genuinely_different_factories_and_bonus_chips (2 Tabellenzeilen: Fabriken Seed 99, Bonusplaettchen Seed 77), leaf_fill_is_deterministic_and_salt_bound (+leaf_fill_key_ignores_hidden_order_but_sees_the_board, gleicher Zustand drive_to_first_round_end(5))
+round_transition_deep.rs (1): choose_drafting_action_pruned_result_is_unaffected_by_extra_time_budget (+Legalitaets-Assert aus choose_drafting_action_pruned_picks_a_legal_move)
+round_transition_resample.rs (4): rejects_invalid_inputs (3 Faelle) <- rejects_non_round4_input, rejects_non_tiling_phase_input, next_round_variant_rejects_round5; resample_determinism_same_seed_identical_different_seed_varies (+R4-Ende-Vergleich aus playout_is_deterministic_for_same_input); next_round_variant_covers_rounds_1_to_4 (+Vergleich mit der Runde-5-Variante aus next_round_variant_matches_round5_variant_at_round4)
+tie_mirror.rs (1): coin_never_at_zero_always_at_one (+coin_is_deterministic_per_seed)
+tile.rs (1): tile_counts ENTFERNT (Konstanten gegen sich selbst: NORMAL_TILES = 65 steckt als "Beutel 65 - 21 = 44" in state.rs setup_new_game_initial_counts; TOTAL_TILES = 75 hat ausser diesem Test keinen Verbraucher in engine/src, geprueft per grep: nur tile.rs definiert/verwendet es. Dieser eine Zahlenwert ist damit nicht mehr gepinnt)
+
+Bewusst NICHT zusammengelegt/entfernt (Regel 4 / Regel 3 / Bericht-Annahme nicht bestaetigt):
+- pending_stage.fresh_state_block_is_zero -> widths_and_layout: Konstanten-/Layout-Test gegen Verhaltenstest, keine gleiche Pruefstruktur.
+- round_end.tiling_cell_ids_are_unique_over_legal_placements: prueft zusaetzlich legal-nach-validate_tiling_action und Zeile6==pattern_row je Schritt; Umbau in generate_tiling_actions_* waere kein mechanischer Handgriff, Abdeckung in features.rs (tiling_cell_action_id_is_bijective...) ist die Bijektion, nicht der Generator-Anteil (ungeprueft, dass sie ihn mitdeckt).
+- state.determinization_keeps_the_public_type_of_the_top_plate: Bericht nennt Teilmenge von k9_top_plate_conditioning_matches_conditional_uniform; gelesen: anderer Eingang (state_with_blocks, K8-Zweig), zusaetzlich Praefix-Typ-Multimenge und dome_pool_knowledge_is_consistent; k9_top_plate nutzt Zustand ohne Bloecke. Keine Teilmenge.
+- state.empty_blocks_shuffle_the_whole_pool_like_before, state.k8_without_foreign_blocks_is_byte_identical_to_the_old_path: Bitgleichheit alter Seeds, Vertrag ist Nutzer-Entscheid laut Bericht.
+- game.action_id_round_trip_covers_the_eight_new_ids: Bericht-D; features.rs:action_to_id_ranges... prueft den JSON-Pfad (action_to_id), dieser Test den Direktpfad action_to_id_direct mit absoluten IDs 406..414/415/NUM_ACTIONS 467; die Paritaet Direkt/JSON (net_mcts/tests.rs) pinnt keine absoluten Zahlen (ungeprueft in allen Zweigen). Bleibt.
+- game.dome_dice_pin_*: nur Anzeige- und Stapel-Pin zusammengelegt (gleiche Struktur "Pin -> drafting_actions gefiltert"); ..._carries_pinned_return_order_without_the_gate (Anwendung + Reihenfolge unten), ..._rotation_offers_single_rotation_and_clears_on_apply (Anwendung, Pin erlischt) und ..._return_first (schon Tabelle) pruefen eigene Regeln und bleiben.
+- game.apply_drafting_rejects_small_sun_without_factory_id: gleiche Klasse "Err statt Panic", aber im Bericht nicht gelistet; geblieben.
+- round5.choose_action_stays_within_time_budget (Wanduhr), player_total_exact_follows_toggle und endaware_formula_discriminates_from_old_formula (Stufe-2-Entscheid): geblieben.
+- round_transition.sampling_stays_within_time_budget_on_real_state, round_transition_deep.*_within_time_budget (2 Wanduhr-Tests, Regel 3): geblieben.
+- round_transition.averaging_is_plain_arithmetic_mean: einziger Test, der den exakten Mittelwert (0,1,2,3 -> 1,5) prueft; Bericht-Behauptung "von Determinismus-Tests mitgeprueft" nicht bestaetigt.
+- round_transition_deep.ordered_children_pruned_matches_the_old_ordering_at_a_max_node: einzige Pruefung der Max-Knoten-Reihenfolge von ordered_children_pruned (das round5-Gegenstueck ist seit Stufe 2 entfernt); geblieben.
+- tie_mirror.tie_mirror_p_accepts_only_probabilities (Eingabevalidierung NaN/Inf/ausserhalb [0,1]) und coin_at_half_splits_about_evenly (einziger Verteilungs-Test der Muenze): geblieben.
+- features.features_for_layout_bare_planes_panics: einziger Test des bewussten Panics fuer ungebautes Layout; geblieben.
+
+Doc-Kommentar-Verweise nachgezogen (nur Kommentare): chip_memory.rs:59, margin_booked.rs:109 (Test flat_blocks_without_chip_memory_or_margin_booked_are_unchanged), round_transition_resample.rs:101 (next_round_variant_covers_rounds_1_to_4), round_transition_deep.rs:1070 (sampling_produces_genuinely_different_factories_and_bonus_chips).
+Offene Verweise in Preregs/Doku auf umbenannte/entfernte Testnamen (nicht angefasst, Zuordnung Coordinator): evaluations/PREREG_dome_return_order.md:922,956; PREREG_moon_stack_order.md:1791-1792; PREREG_round_transition_search_sampling.md:1474,1956; PREREG_stack_top_feature.md:921-925,982; PREREG_code_cleanup_closeout.md:750; evaluations/asymmetric_selfplay_build_plan.md:721-722; evaluations/review/code_review_2026-09-11_evaluation_features.md:345.

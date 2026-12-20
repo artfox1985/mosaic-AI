@@ -71,7 +71,7 @@
 //! er beschreibt, was die Auslage den Reihen anbietet, nicht, was in genau
 //! diesem Halbzug erlaubt ist. Damit liefern Suchpfad (direkt am Zustand) und
 //! Trainingspfad (ueber das Record-JSON) dieselben Werte, auch in Zustaenden
-//! mit offener Wahl -- bewacht von `direct_matches_json_path_including_pending_states`.
+//! mit offener Wahl -- bewacht von `direct_matches_json_path_and_values_are_normalised`.
 //!
 //! # Additivitaet
 //!
@@ -418,7 +418,7 @@ mod tests {
     /// rekonstruiert). Genau das ist der Punkt, an dem der Klon-Export
     /// auseinanderlaufen wuerde.
     #[test]
-    fn direct_matches_json_path_including_pending_states() {
+    fn direct_matches_json_path_and_values_are_normalised() {
         let mut checked = 0usize;
         let mut pending = 0usize;
         // 12 statt 10 Seeds: Partien enden oft vor 60 Drafting-Schritten, 10 Seeds ergaben
@@ -437,32 +437,31 @@ mod tests {
         }
         assert!(checked >= 300, "nur {checked} Zustaende geprueft, >= 300 gefordert");
         assert!(pending > 0, "kein Zustand mit offener Wahl -- der heikle Fall ist ungeprueft");
-    }
-
-    /// Wertebereich: jeder Wert liegt in [0, 1], B und C sind 0/1, und B
-    /// impliziert C (genau fuellen ist ein Fuellen).
-    #[test]
-    fn values_are_normalised_and_consistent() {
-        for seed in 0..6u64 {
-            for (i, s) in random_drafting_states(seed, 50).into_iter().enumerate() {
-                let f = supply_demand_values_direct(&s);
-                for (k, v) in f.iter().enumerate() {
-                    assert!((0.0..=1.0).contains(v), "seed={seed} step={i}: Wert #{k} = {v} ausserhalb [0, 1]");
-                }
-                for p in 0..2 {
-                    let base = p * SUPPLY_DEMAND_VALUES_PER_PLAYER;
-                    for r in 0..SUPPLY_DEMAND_ROWS {
-                        let b = f[base + SUPPLY_DEMAND_ROWS + r];
-                        let c = f[base + 2 * SUPPLY_DEMAND_ROWS + r];
-                        let d = f[base + 3 * SUPPLY_DEMAND_ROWS + r];
-                        assert!(b == 0.0 || b == 1.0, "B nicht binaer");
-                        assert!(c == 0.0 || c == 1.0, "C nicht binaer");
-                        assert!(b <= c, "seed={seed} step={i}: genau fuellen ohne fuellen");
-                        if c == 0.0 {
-                            assert_eq!(d, 0.0, "D ohne Fuellzug muss 0 sein");
-                        }
-                        if b == 1.0 {
-                            assert_eq!(d, 0.0, "genau fuellen heisst kleinster Ueberlauf 0");
+        // --- frueher eigener Test `values_are_normalised_and_consistent` ---
+        // Wertebereich: jeder Wert liegt in [0, 1], B und C sind 0/1, und B
+        // impliziert C (genau fuellen ist ein Fuellen).
+        {
+            for seed in 0..6u64 {
+                for (i, s) in random_drafting_states(seed, 50).into_iter().enumerate() {
+                    let f = supply_demand_values_direct(&s);
+                    for (k, v) in f.iter().enumerate() {
+                        assert!((0.0..=1.0).contains(v), "seed={seed} step={i}: Wert #{k} = {v} ausserhalb [0, 1]");
+                    }
+                    for p in 0..2 {
+                        let base = p * SUPPLY_DEMAND_VALUES_PER_PLAYER;
+                        for r in 0..SUPPLY_DEMAND_ROWS {
+                            let b = f[base + SUPPLY_DEMAND_ROWS + r];
+                            let c = f[base + 2 * SUPPLY_DEMAND_ROWS + r];
+                            let d = f[base + 3 * SUPPLY_DEMAND_ROWS + r];
+                            assert!(b == 0.0 || b == 1.0, "B nicht binaer");
+                            assert!(c == 0.0 || c == 1.0, "C nicht binaer");
+                            assert!(b <= c, "seed={seed} step={i}: genau fuellen ohne fuellen");
+                            if c == 0.0 {
+                                assert_eq!(d, 0.0, "D ohne Fuellzug muss 0 sein");
+                            }
+                            if b == 1.0 {
+                                assert_eq!(d, 0.0, "genau fuellen heisst kleinster Ueberlauf 0");
+                            }
                         }
                     }
                 }
@@ -472,7 +471,7 @@ mod tests {
 
     /// Ausserhalb des Drafting (und vor der Startplatzierung) ist der Block 0.
     #[test]
-    fn zero_outside_drafting_and_before_start_placement() {
+    fn zero_outside_drafting_and_layout_constants() {
         let leaf = crate::round_transition::drive_to_first_round_end(51);
         assert_ne!(leaf.phase, Phase::Drafting);
         assert_eq!(supply_demand_values_direct(&leaf), vec![0.0f32; SUPPLY_DEMAND_VALUES]);
@@ -481,6 +480,15 @@ mod tests {
         let fresh = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
         if fresh.players.iter().any(|p| p.start_tile_pending) {
             assert_eq!(supply_demand_values_direct(&fresh), vec![0.0f32; SUPPLY_DEMAND_VALUES]);
+        }
+        // --- frueher eigener Test `layout_constants` ---
+        {
+            assert_eq!(SUPPLY_DEMAND_VALUES, 48);
+            assert_eq!(SUPPLY_DEMAND_INPUT_SIZE, 936);
+            assert_eq!(SUPPLY_DEMAND_OFFSET, crate::features::INPUT_SIZE);
+            assert!(!supply_demand_wanted(crate::features::INPUT_SIZE));
+            assert!(!supply_demand_wanted(SUPPLY_DEMAND_INPUT_SIZE - 1));
+            assert!(supply_demand_wanted(SUPPLY_DEMAND_INPUT_SIZE));
         }
     }
 
@@ -492,7 +500,7 @@ mod tests {
     ///
     /// Nahmen: (Blau, 3), (Rot, 1).
     #[test]
-    fn known_board_by_hand() {
+    fn hand_built_boards_known_values_and_overflow_cap() {
         let mut rng = StdRng::seed_from_u64(17);
         let mut s = setup_new_game(["P0".into(), "P1".into()], 0, &mut rng);
         for p in s.players.iter_mut() {
@@ -564,39 +572,29 @@ mod tests {
 
         // Und dieselben Zahlen ueber den Klon-Export (Wahrheitsquelle).
         assert_eq!(pretest_quantities(&crate::stone_move_outcomes(&s)), want0);
+        // --- frueher eigener Test `overflow_is_capped_at_the_floor_slots` ---
+        // Ueberlauf ueber die vier Strafleisten-Slots hinaus wird bei 4 gekappt.
+        {
+            let mut rng = StdRng::seed_from_u64(5);
+            let mut s = setup_new_game(["P0".into(), "P1".into()], 0, &mut rng);
+            for p in s.players.iter_mut() {
+                p.start_tile_pending = false;
+                p.pattern_lines = (0..6).map(PatternLine::new).collect();
+            }
+            s.phase = Phase::Drafting;
+            s.current_player = 0;
+            for f in s.factories.iter_mut() {
+                f.sun_tiles.clear();
+                f.moon_stacks.clear();
+            }
+            s.large_factory.moon_pool.clear();
+            // Sieben Schwarz in der grossen Fabrik: Reihe 0 nimmt 1, Ueberlauf 6.
+            s.large_factory.sun_tiles = vec![TileColor::Schwarz; 7];
+            let rows = row_supply_for_player(&s, &take_sizes(&s), 0);
+            assert_eq!(rows[0].min_overflow_fill, Some(6));
+            let f = supply_demand_values_direct(&s);
+            assert_eq!(f[3 * SUPPLY_DEMAND_ROWS], 1.0f32, "6 Steine Ueberlauf -> gekappt auf 4/4");
+        }
     }
 
-    /// Ueberlauf ueber die vier Strafleisten-Slots hinaus wird bei 4 gekappt.
-    #[test]
-    fn overflow_is_capped_at_the_floor_slots() {
-        let mut rng = StdRng::seed_from_u64(5);
-        let mut s = setup_new_game(["P0".into(), "P1".into()], 0, &mut rng);
-        for p in s.players.iter_mut() {
-            p.start_tile_pending = false;
-            p.pattern_lines = (0..6).map(PatternLine::new).collect();
-        }
-        s.phase = Phase::Drafting;
-        s.current_player = 0;
-        for f in s.factories.iter_mut() {
-            f.sun_tiles.clear();
-            f.moon_stacks.clear();
-        }
-        s.large_factory.moon_pool.clear();
-        // Sieben Schwarz in der grossen Fabrik: Reihe 0 nimmt 1, Ueberlauf 6.
-        s.large_factory.sun_tiles = vec![TileColor::Schwarz; 7];
-        let rows = row_supply_for_player(&s, &take_sizes(&s), 0);
-        assert_eq!(rows[0].min_overflow_fill, Some(6));
-        let f = supply_demand_values_direct(&s);
-        assert_eq!(f[3 * SUPPLY_DEMAND_ROWS], 1.0f32, "6 Steine Ueberlauf -> gekappt auf 4/4");
-    }
-
-    #[test]
-    fn layout_constants() {
-        assert_eq!(SUPPLY_DEMAND_VALUES, 48);
-        assert_eq!(SUPPLY_DEMAND_INPUT_SIZE, 936);
-        assert_eq!(SUPPLY_DEMAND_OFFSET, crate::features::INPUT_SIZE);
-        assert!(!supply_demand_wanted(crate::features::INPUT_SIZE));
-        assert!(!supply_demand_wanted(SUPPLY_DEMAND_INPUT_SIZE - 1));
-        assert!(supply_demand_wanted(SUPPLY_DEMAND_INPUT_SIZE));
-    }
 }

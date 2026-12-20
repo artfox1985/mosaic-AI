@@ -844,21 +844,680 @@ fn search_config_from_spec_file_rejects_hv2_variant() {
     std::fs::remove_file(&path).ok();
 }
 
-/// Gegenprobe zur Abweisung oben: `hv3` -- das hv2-Rezept auf dem
-/// HEUTIGEN Motor (`heuristic_v3.rs`/`plate_builder_v3.rs`, mit
-/// Phantom-Abzug A2) -- wird angenommen UND landet als solche in der
-/// Config. Ein stilles Durchwinken als `hv1` waere hier derselbe Fehler
-/// wie 2026-08-26, nur mit umgekehrtem Vorzeichen.
-#[test]
-fn search_config_from_spec_file_accepts_hv3() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_hv3_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv3"}"#).unwrap();
+/// Standardfelder einer Voll-Spec (alle Pflichtfelder, alle Knoepfe aus): die
+/// Werte von `SPEC_MIN_FIELDS` als Schluessel/Wert-Paare, damit eine Zeile der
+/// Tabelle unten einzelne Felder ueberschreiben oder entfernen kann.
+const SPEC_DEFAULT_FIELDS: &[(&str, &str)] = &[
+    ("implicit_minimax_alpha", "0.0"),
+    ("long_row_init_shaping_w", "0.0"),
+    ("score_utility_c", "0.0"),
+    ("score_utility_b", "20.0"),
+    ("envelope_search_c", "0.0"),
+    ("envelope_tiling_w", "0.0"),
+    ("envelope_profile", "[1.0, 0.92, 0.67, 0.33, 0.0]"),
+    ("envelope_tiling_value_w", "0.0"),
+    ("envelope_projection_mode", "0"),
+    ("envelope_flush_w", "0.0"),
+    ("envelope_hull_form", "1"),
+    ("special_row6_w", "0.0"),
+    ("heuristik_variante", "\"hv1\""),
+];
+
+/// Voll-Spec als Text aus den Standardfeldern: `set` ueberschreibt einen
+/// Standardwert oder haengt ein weiteres Feld an; ein LEERER Wert entfernt das
+/// Feld (die Reihenfolge der JSON-Schluessel spielt fuer den Parser keine Rolle).
+fn spec_with(set: &[(&str, &str)]) -> String {
+    let mut fields: Vec<(String, String)> =
+        SPEC_DEFAULT_FIELDS.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    for &(key, value) in set {
+        let pos = fields.iter().position(|(k, _)| k.as_str() == key);
+        match (pos, value.is_empty()) {
+            (Some(i), true) => {
+                fields.remove(i);
+            }
+            (Some(i), false) => fields[i].1 = value.to_string(),
+            (None, true) => {}
+            (None, false) => fields.push((key.to_string(), value.to_string())),
+        }
+    }
+    let body: Vec<String> = fields.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect();
+    format!("{{{}}}", body.join(", "))
+}
+
+/// Spec-Text aus den Pflichtfeldern von `SPEC_MIN_FIELDS` plus `extra` (beginnt mit `, `).
+fn spec_min(extra: &str) -> String {
+    format!("{{{SPEC_MIN_FIELDS}{extra}}}")
+}
+
+static SPEC_FILE_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Schreibt `text` in eine Wegwerf-Datei (je Aufruf ein eigener Name, die Tests
+/// laufen mehrfaedig) und laedt sie mit `SearchConfig::from_spec_file`.
+fn load_spec_text(text: &str) -> Result<SearchConfig, String> {
+    let n = SPEC_FILE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("mosaic_test_spec_{}_{n}.json", std::process::id()));
+    std::fs::write(&path, text).unwrap();
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     std::fs::remove_file(&path).ok();
-    let cfg = result.expect("hv3 muss angenommen werden");
-    assert_eq!(cfg.heuristic_variant, crate::mcts::HeuristicVariant::Hv3);
-    assert!(cfg.heuristic_variant.is_hv3());
+    result
+}
+
+/// Erwartung einer Spec-Zeile: sie laedt (die Pruefung bekommt die Config der
+/// Spec OHNE optionale Felder und die geladene) oder wird hart abgewiesen (die
+/// Meldung enthaelt jeden genannten Teil).
+enum SpecExpect {
+    Accept(fn(&SearchConfig, &SearchConfig) -> bool),
+    Reject(Vec<&'static str>),
+}
+
+fn reject(parts: &[&'static str]) -> SpecExpect {
+    SpecExpect::Reject(parts.to_vec())
+}
+
+/// Eine Tabellenzeile: Name des Falls, Spec-Text, Erwartung.
+struct SpecRow {
+    label: String,
+    spec: String,
+    expect: SpecExpect,
+}
+
+fn spec_row(label: &str, spec: String, expect: SpecExpect) -> SpecRow {
+    SpecRow { label: label.to_string(), spec, expect }
+}
+
+/// Je `(Name, JSON-Wert)` eine Abweisungszeile fuer das Feld `field` (Spec = Pflichtfelder plus `, "field": Wert`).
+fn bad_value_rows(rows: &mut Vec<SpecRow>, field: &'static str, values: &[(&str, &str)]) {
+    for (tag, value) in values {
+        let extra = format!(r#", "{field}": {value}"#);
+        rows.push(spec_row(&format!("{field} {tag}"), spec_min(&extra), reject(&[field])));
+    }
+}
+
+/// Je `(Name, Zusatztext)` eine Abweisungszeile, deren Meldung das Feld `field` nennt.
+fn bad_extra_rows(rows: &mut Vec<SpecRow>, field: &'static str, extras: &[(&str, &str)]) {
+    for (tag, extra) in extras {
+        rows.push(spec_row(&format!("{field} {tag}"), spec_min(extra), reject(&[field])));
+    }
+}
+
+/// Alle Spec-Pruefungen von `SearchConfig::from_spec_file`, die nur eine Spec
+/// schreiben und das Ergebnis lesen, als EINE Tabelle (frueher je Feld ein Test
+/// mit demselben Boilerplate). Jede Zeile ist ein Eingabefall mit seiner
+/// Erwartung: ein optionales Feld fehlt (dann gilt der Bestand), ein gueltiger
+/// Wert kommt unveraendert an, ein ungueltiger ist ein HARTER Fehler, dessen
+/// Meldung das Feld nennt. Der Hauptschutz dahinter ist der Vorfall 2026-08-26:
+/// eine Spec muss ANKOMMEN und darf nie still als `hv1` laufen.
+#[test]
+fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
+    // Vorab: Bestand ohne Env-Knopf bzw. der Config-Helfer (aus den frueheren Einzeltests).
+    assert_eq!(SearchConfig::from_env().floor_shaping_w.to_bits(), floor_shaping_weight().to_bits());
+    assert!(!SearchConfig::from_env().tiling_value_select, "kein Env-Knopf, Bestand aus");
+    assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
+    assert_eq!(search_config_off().leaf_value_round_scale, None);
+    assert!(!SearchConfig::from_env().tiling_policy, "kein Env-Knopf, Bestand aus");
+    assert!(!SearchConfig::from_env().chip_policy_prior, "kein Env-Knopf, Bestand aus");
+    assert!(!SearchConfig::from_env().round5_tiling_enumeration, "kein Env-Knopf, Bestand aus");
+    assert!(!SearchConfig::from_env().tiling_leaf_enumeration, "kein Env-Knopf, Bestand aus");
+    assert!(!SearchConfig::from_env().tiling_leaf_round5, "kein Env-Knopf, Bestand aus");
+    assert!(!search_config_off().r5_solver_iterative);
+    assert_eq!(search_config_off().r5_solver_node_budget, crate::round5::NODE_BUDGET);
+    assert_eq!(SearchConfig::from_env().r5_net_sims, None, "kein Env-Knopf");
+
+    let base = load_spec_text(&spec_min("")).expect("eine Spec ohne die optionalen Felder muss laden");
+    assert!(base.tiling_leaf_ctx.is_none(), "der Kontext kommt nie aus der Spec");
+
+    let too_big_mode = (crate::envelope::PROJECTION_MODE_MAX + 1).to_string();
+    let too_big_hull = (crate::envelope::HULL_FORM_MAX + 1).to_string();
+    // Basis der Zeilen, die mit eingeschalteter Huellensuche prueften.
+    let env_on = [("envelope_search_c", "1.0"), ("envelope_projection_mode", "1")];
+
+    let mut rows: Vec<SpecRow> = vec![
+        // ── par.5e1 (PREREG_asymmetric_selfplay.md): tau_tiebreak_q optional; 1 und 2 kommen an ──
+        spec_row(
+            "tau_tiebreak_q fehlt: Bestand 0",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| c.tau_tiebreak_q == TAU_TIEBREAK_Q_DEFAULT && c.tau_tiebreak_q == 0),
+        ),
+        spec_row(
+            "tau_tiebreak_q 1",
+            spec_min(&format!(r#", "tau_tiebreak_q": {TAU_TIEBREAK_Q_VISITS_THEN_Q}"#)),
+            SpecExpect::Accept(|_, c| c.tau_tiebreak_q == TAU_TIEBREAK_Q_VISITS_THEN_Q),
+        ),
+        spec_row(
+            "tau_tiebreak_q 2",
+            spec_min(&format!(r#", "tau_tiebreak_q": {TAU_TIEBREAK_Q_SURVIVORS}"#)),
+            SpecExpect::Accept(|_, c| c.tau_tiebreak_q == TAU_TIEBREAK_Q_SURVIVORS),
+        ),
+        // ── net_tiling_tiebreak (par.16.10/16.11): der Bestand ist hier die 1, nicht die 0 ──
+        spec_row(
+            "net_tiling_tiebreak fehlt: Bestand 1 (Zweig AN)",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| {
+                c.net_tiling_tiebreak == crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT && c.net_tiling_tiebreak == 1
+            }),
+        ),
+        spec_row(
+            "net_tiling_tiebreak 0",
+            spec_min(r#", "net_tiling_tiebreak": 0"#),
+            SpecExpect::Accept(|_, c| c.net_tiling_tiebreak == crate::tiling_solver::NET_TILING_TIEBREAK_OFF),
+        ),
+        // ── par.4f Arm H2: floor_shaping_w optional, ohne Feld der Env-Wert ──
+        spec_row(
+            "floor_shaping_w fehlt: Env-Wert",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| c.floor_shaping_w.to_bits() == floor_shaping_weight().to_bits()),
+        ),
+        spec_row(
+            "floor_shaping_w 0",
+            spec_min(r#", "floor_shaping_w": 0"#),
+            SpecExpect::Accept(|_, c| c.floor_shaping_w == 0.0),
+        ),
+        spec_row(
+            "floor_shaping_w 0.6",
+            spec_min(r#", "floor_shaping_w": 0.6"#),
+            SpecExpect::Accept(|_, c| c.floor_shaping_w == 0.6),
+        ),
+        // ── par.4i S0: tiling_value_select ──
+        spec_row("tiling_value_select fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.tiling_value_select)),
+        spec_row(
+            "tiling_value_select 1",
+            spec_min(r#", "tiling_value_select": 1"#),
+            SpecExpect::Accept(|_, c| c.tiling_value_select),
+        ),
+        spec_row(
+            "tiling_value_select 0",
+            spec_min(r#", "tiling_value_select": 0"#),
+            SpecExpect::Accept(|_, c| !c.tiling_value_select),
+        ),
+        // ── par.7c: leaf_value_round_scale; lauter Einsen = Konfiguration ohne Feld ──
+        spec_row("leaf_value_round_scale fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| c.leaf_value_round_scale == None)),
+        spec_row(
+            "leaf_value_round_scale lauter Einsen = ohne Feld",
+            spec_min(r#", "leaf_value_round_scale": [1, 1.0, 1, 1.0, 1]"#),
+            SpecExpect::Accept(|b, c| *c == *b),
+        ),
+        spec_row(
+            "leaf_value_round_scale gueltige Faktoren",
+            spec_min(r#", "leaf_value_round_scale": [0.625, 0.554, 0.629, 0.754, 0.921]"#),
+            SpecExpect::Accept(|b, c| {
+                c.leaf_value_round_scale == Some([0.625, 0.554, 0.629, 0.754, 0.921])
+                    && SearchConfig { leaf_value_round_scale: None, ..*c } == *b
+            }),
+        ),
+        // Lauter Einsen plus Variante B ist KEIN Konflikt (das Feld wirkt dann nicht).
+        spec_row(
+            "leaf_value_round_scale Einsen plus round_transition_leaf 1",
+            spec_min(r#", "leaf_value_round_scale": [1, 1, 1, 1, 1], "round_transition_leaf": 1"#),
+            SpecExpect::Accept(|_, c| c.leaf_value_round_scale == None),
+        ),
+        // ── par.4i-b S1: tiling_policy, unabhaengig von tiling_value_select ──
+        spec_row("tiling_policy fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.tiling_policy)),
+        spec_row(
+            "tiling_policy 1",
+            spec_min(r#", "tiling_policy": 1"#),
+            SpecExpect::Accept(|b, c| {
+                c.tiling_policy && !c.tiling_value_select && SearchConfig { tiling_policy: false, ..*c } == *b
+            }),
+        ),
+        spec_row("tiling_policy 0", spec_min(r#", "tiling_policy": 0"#), SpecExpect::Accept(|_, c| !c.tiling_policy)),
+        // ── par.4i-h-7 S3: chip_policy_prior ──
+        spec_row("chip_policy_prior fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.chip_policy_prior)),
+        spec_row(
+            "chip_policy_prior 1",
+            spec_min(r#", "chip_policy_prior": 1"#),
+            SpecExpect::Accept(|b, c| {
+                c.chip_policy_prior && !c.tiling_policy && SearchConfig { chip_policy_prior: false, ..*c } == *b
+            }),
+        ),
+        // ── par.4i-c SR5: round5_tiling_enumeration, unabhaengig von tiling_value_select ──
+        spec_row(
+            "round5_tiling_enumeration fehlt: Bestand",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| !c.round5_tiling_enumeration),
+        ),
+        spec_row(
+            "round5_tiling_enumeration 1",
+            spec_min(r#", "round5_tiling_enumeration": 1"#),
+            SpecExpect::Accept(|b, c| {
+                c.round5_tiling_enumeration
+                    && !c.tiling_value_select
+                    && SearchConfig { round5_tiling_enumeration: false, ..*c } == *b
+            }),
+        ),
+        spec_row(
+            "round5_tiling_enumeration 0",
+            spec_min(r#", "round5_tiling_enumeration": 0"#),
+            SpecExpect::Accept(|_, c| !c.round5_tiling_enumeration),
+        ),
+        // ── par.4i-d ST: tiling_leaf_enumeration, unabhaengig von S0 und SR5 ──
+        spec_row(
+            "tiling_leaf_enumeration fehlt: Bestand",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| !c.tiling_leaf_enumeration && c.tiling_leaf_ctx.is_none()),
+        ),
+        spec_row(
+            "tiling_leaf_enumeration 1",
+            spec_min(r#", "tiling_leaf_enumeration": 1"#),
+            SpecExpect::Accept(|b, c| {
+                c.tiling_leaf_enumeration
+                    && c.tiling_leaf_ctx.is_none()
+                    && !c.tiling_value_select
+                    && !c.round5_tiling_enumeration
+                    && SearchConfig { tiling_leaf_enumeration: false, ..*c } == *b
+            }),
+        ),
+        spec_row(
+            "tiling_leaf_enumeration 0",
+            spec_min(r#", "tiling_leaf_enumeration": 0"#),
+            SpecExpect::Accept(|_, c| !c.tiling_leaf_enumeration),
+        ),
+        // ── H2: tiling_leaf_round5 ist nur zusammen mit tiling_leaf_enumeration 1 gueltig ──
+        spec_row("tiling_leaf_round5 fehlt: Bestand", spec_min(""), SpecExpect::Accept(|_, c| !c.tiling_leaf_round5)),
+        spec_row(
+            "ST allein setzt H2 nicht mit",
+            spec_min(r#", "tiling_leaf_enumeration": 1"#),
+            SpecExpect::Accept(|_, c| !c.tiling_leaf_round5),
+        ),
+        spec_row(
+            "ST und H2 beide an",
+            spec_min(r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 1"#),
+            SpecExpect::Accept(|b, c| {
+                c.tiling_leaf_enumeration
+                    && c.tiling_leaf_round5
+                    && SearchConfig { tiling_leaf_round5: false, ..*c }
+                        == SearchConfig { tiling_leaf_enumeration: true, ..*b }
+            }),
+        ),
+        spec_row(
+            "tiling_leaf_round5 0 ohne ST ist gueltig",
+            spec_min(r#", "tiling_leaf_round5": 0"#),
+            SpecExpect::Accept(|_, c| !c.tiling_leaf_round5),
+        ),
+        spec_row(
+            "tiling_leaf_round5 1 ohne ST",
+            spec_min(r#", "tiling_leaf_round5": 1"#),
+            reject(&["tiling_leaf_round5", "tiling_leaf_enumeration"]),
+        ),
+        // ── E1 / Runde-5-Schalter: beide Felder optional, 0 und 1 kommen an ──
+        spec_row(
+            "single_pass_other_val und r5_net_solver fehlen: Env-Default",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| {
+                c.single_pass_other_val == single_pass_other_val_env()
+                    && c.r5_net_solver == crate::round5::net_solver_enabled()
+            }),
+        ),
+        spec_row(
+            "single_pass_other_val 1, r5_net_solver 0",
+            spec_min(r#", "single_pass_other_val": 1, "r5_net_solver": 0"#),
+            SpecExpect::Accept(|_, c| c.single_pass_other_val && !c.r5_net_solver),
+        ),
+        spec_row(
+            "single_pass_other_val 0, r5_net_solver 1",
+            spec_min(r#", "single_pass_other_val": 0, "r5_net_solver": 1"#),
+            SpecExpect::Accept(|_, c| !c.single_pass_other_val && c.r5_net_solver),
+        ),
+        // ── par.5a: Bauform und Budget des Runde-5-Loesers je Seite ──
+        spec_row(
+            "r5_solver_iterative und r5_solver_node_budget fehlen: Env-Default",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| {
+                c.r5_solver_iterative == crate::round5::solver_iterative_env()
+                    && c.r5_solver_node_budget == crate::round5::node_budget()
+            }),
+        ),
+        spec_row(
+            "r5_solver_iterative 1, r5_solver_node_budget 2000",
+            spec_min(r#", "r5_solver_iterative": 1, "r5_solver_node_budget": 2000"#),
+            SpecExpect::Accept(|_, c| c.r5_solver_iterative && c.r5_solver_node_budget == 2000),
+        ),
+        // ── par.5b: r5_net_sims optional (None = Bestand), die Spec laedt auch mit Loeser an ──
+        spec_row("r5_net_sims fehlt: None", spec_min(""), SpecExpect::Accept(|_, c| c.r5_net_sims == None)),
+        spec_row(
+            "r5_net_sims 400 mit r5_net_solver 0",
+            spec_min(r#", "r5_net_solver": 0, "r5_net_sims": 400"#),
+            SpecExpect::Accept(|_, c| c.r5_net_sims == Some(400)),
+        ),
+        spec_row(
+            "r5_net_sims 400 mit r5_net_solver 1 laedt trotzdem (nur Warnung)",
+            spec_min(r#", "r5_net_solver": 1, "r5_net_sims": 400"#),
+            SpecExpect::Accept(|_, c| c.r5_net_solver && c.r5_net_sims == Some(400)),
+        ),
+        // ── par.4d R2: node_kind_net_sims, genau fuenf Schluessel, schliesst round_net_sims aus ──
+        spec_row("node_kind_net_sims fehlt: None", spec_min(""), SpecExpect::Accept(|_, c| c.node_kind_net_sims == None)),
+        spec_row(
+            "node_kind_net_sims gueltig",
+            spec_min(
+                r#", "node_kind_net_sims": {"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}"#,
+            ),
+            SpecExpect::Accept(|_, c| {
+                c.node_kind_net_sims
+                    == Some(NodeKindSims { main: 565, rotation: 64, moon_order: 96, stack_sub: 200, slot_only: 400 })
+            }),
+        ),
+        // ── par.6b Nachtrag: pcr_cheap_node_kinds ──
+        spec_row("pcr_cheap_node_kinds fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.pcr_cheap_node_kinds)),
+        spec_row(
+            "pcr_cheap_node_kinds 1",
+            spec_min(r#", "pcr_cheap_node_kinds": 1"#),
+            SpecExpect::Accept(|_, c| c.pcr_cheap_node_kinds),
+        ),
+        spec_row(
+            "pcr_cheap_node_kinds 0",
+            spec_min(r#", "pcr_cheap_node_kinds": 0"#),
+            SpecExpect::Accept(|_, c| !c.pcr_cheap_node_kinds),
+        ),
+        // ── Ast W (par.4b): world_check-Felder optional, W1 verlangt die Schwelle ──
+        spec_row(
+            "world_check-Felder fehlen: registrierte Defaults",
+            spec_min(""),
+            SpecExpect::Accept(|_, c| {
+                c.world_check == WORLD_CHECK_OFF
+                    && c.world_check_delta_q == None
+                    && c.world_check_worlds == 2
+                    && c.world_check_sims_frac == 0.5
+            }),
+        ),
+        spec_row(
+            "world_check 2 (W0, Schatten) ohne Schwelle",
+            spec_min(r#", "world_check": 2"#),
+            SpecExpect::Accept(|b, c| {
+                c.world_check == WORLD_CHECK_SHADOW && SearchConfig { world_check: WORLD_CHECK_OFF, ..*c } == *b
+            }),
+        ),
+        spec_row(
+            "world_check 1 (W1) mit Schwelle, Welten und Anteil",
+            spec_min(
+                r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_worlds": 3, "world_check_sims_frac": 0.25"#,
+            ),
+            SpecExpect::Accept(|_, c| {
+                (c.world_check, c.world_check_delta_q, c.world_check_worlds) == (WORLD_CHECK_ON, Some(0.02), 3)
+                    && c.world_check_sims_frac == 0.25
+                    && c.world_check_node_kinds == None
+            }),
+        ),
+        spec_row(
+            "world_check_node_kinds main und stack_sub",
+            spec_min(r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_node_kinds": ["main", "stack_sub"]"#),
+            SpecExpect::Accept(|_, c| c.world_check_node_kinds == Some([true, false, false, true, false])),
+        ),
+        // ── par.4 PREREG_dome_return_order.md / start_by_search: optional, fehlt = Bestand 0 ──
+        spec_row(
+            "return_order_mode fehlt: Bestand 0",
+            spec_with(&env_on),
+            SpecExpect::Accept(|_, c| c.return_order_mode == 0),
+        ),
+        spec_row(
+            "return_order_mode 0",
+            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "0")]),
+            SpecExpect::Accept(|_, c| c.return_order_mode == 0),
+        ),
+        spec_row(
+            "return_order_mode 1",
+            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "1")]),
+            SpecExpect::Accept(|_, c| c.return_order_mode == 1),
+        ),
+        spec_row(
+            "return_order_mode 2",
+            spec_with(&[env_on[0], env_on[1], ("return_order_mode", "2")]),
+            SpecExpect::Accept(|_, c| c.return_order_mode == 2),
+        ),
+        // PREREG_start_dome_choice.md par.9c: die EINGEFRORENEN Artefakt-Specs tragen das Feld
+        // nicht und muessen weiter laden, sonst waere jede Elo-Kante gegen ein Artefakt tot.
+        spec_row(
+            "start_by_search fehlt: Handregel 0",
+            spec_with(&env_on),
+            SpecExpect::Accept(|_, c| c.start_by_search == 0),
+        ),
+        spec_row(
+            "start_by_search 0",
+            spec_with(&[env_on[0], env_on[1], ("start_by_search", "0")]),
+            SpecExpect::Accept(|_, c| c.start_by_search == 0),
+        ),
+        spec_row(
+            "start_by_search 1",
+            spec_with(&[env_on[0], env_on[1], ("start_by_search", "1")]),
+            SpecExpect::Accept(|_, c| c.start_by_search == 1),
+        ),
+        // ── Variante (UMBENENNUNG 2026-08-28): nur `hv1` und `hv3` sind spielbar, die ALTEN Namen
+        // (`v1`, `v2huelle`) sind harte Fehler, deren Meldung den NEUEN Namen nennt (ein blosses
+        // "unbekannt" waere fuer den Aufrufer nutzlos, der die Umbenennung verpasst hat). Ein
+        // stilles Durchwinken als `hv1` waere derselbe Fehler wie 2026-08-26. ──
+        spec_row(
+            "heuristik_variante hv3 wird angenommen und landet als solche in der Config",
+            spec_with(&[("heuristik_variante", r#""hv3""#)]),
+            SpecExpect::Accept(|_, c| {
+                c.heuristic_variant == crate::mcts::HeuristicVariant::Hv3 && c.heuristic_variant.is_hv3()
+            }),
+        ),
+        spec_row(
+            "heuristik_variante v1 (Alt-Name)",
+            spec_with(&[("heuristik_variante", r#""v1""#)]),
+            reject(&["2026-08-28", "hv1"]),
+        ),
+        spec_row(
+            "heuristik_variante v2huelle (Alt-Name)",
+            spec_with(&[("heuristik_variante", r#""v2huelle""#)]),
+            reject(&["2026-08-28", "hv2"]),
+        ),
+        spec_row(
+            "heuristik_variante unbekannt (Tippfehler), kein Rueckfall auf hv1",
+            spec_with(&[("heuristik_variante", r#""hv2_tippfehler""#)]),
+            reject(&["nicht mehr spielbar"]),
+        ),
+        spec_row(
+            "heuristik_variante fehlt (Pflichtfeld, eine Spec legt das Verhalten VOLLSTAENDIG fest)",
+            spec_with(&[("heuristik_variante", "")]),
+            reject(&[]),
+        ),
+        // ── envelope_projection_mode (Promotion 2026-09-04): MAX + 1 wird abgelehnt, 4 (K3-P2) ist gueltig ──
+        spec_row(
+            "envelope_projection_mode jenseits MAX",
+            spec_with(&[("envelope_search_c", "1.0"), ("envelope_projection_mode", too_big_mode.as_str())]),
+            reject(&["envelope_projection_mode"]),
+        ),
+        spec_row(
+            "envelope_projection_mode 4",
+            spec_with(&[("envelope_search_c", "1.0"), ("envelope_projection_mode", "4")]),
+            SpecExpect::Accept(|_, c| c.envelope_projection_mode == 4),
+        ),
+        // ── K3 par.8.15 Teil B: envelope_hull_form Pflichtfeld, nur 1 und 2 gueltig ──
+        spec_row(
+            "envelope_hull_form fehlt (Pflichtfeld)",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "")]),
+            reject(&["envelope_hull_form"]),
+        ),
+        spec_row(
+            "envelope_hull_form 0",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "0")]),
+            reject(&["envelope_hull_form"]),
+        ),
+        spec_row(
+            "envelope_hull_form MAX + 1",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", too_big_hull.as_str())]),
+            reject(&["envelope_hull_form"]),
+        ),
+        spec_row(
+            "envelope_hull_form 1",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "1")]),
+            SpecExpect::Accept(|_, c| c.envelope_hull_form == 1),
+        ),
+        spec_row(
+            "envelope_hull_form 2",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2")]),
+            SpecExpect::Accept(|_, c| c.envelope_hull_form == 2),
+        ),
+        // ── A3 (PREREG_code_cleanup_closeout.md par.3 Punkt 3): score_utility_b Pflichtfeld UND > 0 ──
+        spec_row(
+            "score_utility_b 0.0",
+            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "0.0")]),
+            reject(&["score_utility_b"]),
+        ),
+        spec_row(
+            "score_utility_b -1.0",
+            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "-1.0")]),
+            reject(&["score_utility_b"]),
+        ),
+        spec_row(
+            "score_utility_b 20.0 (Default der lebenden Specs)",
+            spec_with(&[env_on[0], env_on[1], ("score_utility_b", "20.0")]),
+            SpecExpect::Accept(|_, c| c.score_utility_b == SCORE_UTILITY_B_DEFAULT),
+        ),
+        // ── K1: eine Spec OHNE die Score-Utility-Felder wird abgelehnt (Pflichtfeld-Regel) ──
+        spec_row(
+            "score_utility_c fehlt (Pflichtfeld)",
+            r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "heuristik_variante": "hv1"}"#.to_string(),
+            reject(&["score_utility_c"]),
+        ),
+        // ── K5 par.9: special_row6_w Pflichtfeld, >= 0, kommt unveraendert an ──
+        spec_row(
+            "special_row6_w fehlt (Pflichtfeld)",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "")]),
+            reject(&["special_row6_w"]),
+        ),
+        spec_row(
+            "special_row6_w -0.5",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "-0.5")]),
+            reject(&["special_row6_w"]),
+        ),
+        spec_row(
+            "special_row6_w 0.5",
+            spec_with(&[env_on[0], env_on[1], ("envelope_hull_form", "2"), ("special_row6_w", "0.5")]),
+            SpecExpect::Accept(|_, c| c.special_row6_w == 0.5),
+        ),
+        // ── K3: das Profil muss genau fuenf Zahlen haben ──
+        spec_row(
+            "envelope_profile mit 2 Zahlen",
+            spec_with(&[("envelope_profile", "[1.0, 0.5]")]),
+            reject(&["genau 5 Zahlen"]),
+        ),
+        // ── K6 par.4 (stack_chance): optional, 0/1, sonst Fehler ──
+        spec_row("stack_chance fehlt: Bestand aus", spec_min(""), SpecExpect::Accept(|_, c| !c.stack_chance)),
+        spec_row("stack_chance 1", spec_min(r#", "stack_chance": 1"#), SpecExpect::Accept(|_, c| c.stack_chance)),
+        spec_row("stack_chance 0", spec_min(r#", "stack_chance": 0"#), SpecExpect::Accept(|_, c| !c.stack_chance)),
+    ];
+
+    // Ungueltige Werte: harter Fehler, die Meldung nennt das Feld.
+    const BAD_FLAG: [(&str, &str); 3] = [("zwei", "2"), ("halb", "0.5"), ("text", r#""x""#)];
+    bad_value_rows(&mut rows, "tau_tiebreak_q", &[("three", "3"), ("frac", "1.5"), ("text", r#""x""#)]);
+    bad_value_rows(&mut rows, "net_tiling_tiebreak", &[("zwei", "2"), ("text", r#""x""#)]);
+    bad_value_rows(&mut rows, "floor_shaping_w", &[("neg", "-0.1"), ("text", r#""x""#)]);
+    bad_value_rows(&mut rows, "tiling_value_select", &BAD_FLAG);
+    bad_extra_rows(
+        &mut rows,
+        "leaf_value_round_scale",
+        &[
+            ("vier", r#", "leaf_value_round_scale": [1, 1, 1, 1]"#),
+            ("sechs", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1, 1]"#),
+            ("null", r#", "leaf_value_round_scale": [1, 0, 1, 1, 1]"#),
+            ("negativ", r#", "leaf_value_round_scale": [1, -0.5, 1, 1, 1]"#),
+            ("gross", r#", "leaf_value_round_scale": [1, 4.5, 1, 1, 1]"#),
+            ("text", r#", "leaf_value_round_scale": [1, "x", 1, 1, 1]"#),
+            ("zahl", r#", "leaf_value_round_scale": 0.8"#),
+            ("rtleaf", r#", "leaf_value_round_scale": [0.8, 1, 1, 1, 1], "round_transition_leaf": 1"#),
+        ],
+    );
+    bad_value_rows(&mut rows, "tiling_policy", &BAD_FLAG);
+    bad_value_rows(&mut rows, "chip_policy_prior", &BAD_FLAG);
+    bad_value_rows(&mut rows, "round5_tiling_enumeration", &BAD_FLAG);
+    bad_value_rows(&mut rows, "tiling_leaf_enumeration", &BAD_FLAG);
+    bad_extra_rows(
+        &mut rows,
+        "tiling_leaf_round5",
+        &[
+            ("zwei", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 2"#),
+            ("halb", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 0.5"#),
+            ("text", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": "x""#),
+        ],
+    );
+    // JSON-Bool ist ein Fehler, weil `spec_env.py` daraus "True"/"False" machen wuerde
+    // (siehe Kommentar in `from_spec_file`).
+    for field in ["single_pass_other_val", "r5_net_solver"] {
+        bad_value_rows(&mut rows, field, &[("zwei", "2"), ("text", r#""x""#), ("bool", "true")]);
+    }
+    bad_value_rows(&mut rows, "r5_solver_iterative", &[("zwei", "2"), ("bool", "true")]);
+    bad_value_rows(
+        &mut rows,
+        "r5_solver_node_budget",
+        &[("null", "0"), ("frac", "1.5"), ("text", r#""2000""#)],
+    );
+    bad_value_rows(
+        &mut rows,
+        "r5_net_sims",
+        &[("null", "0"), ("frac", "1.5"), ("text", r#""400""#), ("bool", "true")],
+    );
+    bad_extra_rows(
+        &mut rows,
+        "node_kind_net_sims",
+        &[
+            ("zahl", r#", "node_kind_net_sims": 400"#),
+            (
+                "vier Schluessel",
+                r#", "node_kind_net_sims": {"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200}"#,
+            ),
+            (
+                "fuenf plus fremder",
+                r#", "node_kind_net_sims": {"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400, "x": 1}"#,
+            ),
+            (
+                "main 0",
+                r#", "node_kind_net_sims": {"main": 0, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}"#,
+            ),
+            (
+                "main 1.5",
+                r#", "node_kind_net_sims": {"main": 1.5, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}"#,
+            ),
+            (
+                "mit round_net_sims",
+                r#", "node_kind_net_sims": {"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}, "round_net_sims": [50, 150, 700, 700]"#,
+            ),
+        ],
+    );
+    bad_value_rows(&mut rows, "pcr_cheap_node_kinds", &BAD_FLAG);
+    bad_extra_rows(
+        &mut rows,
+        "world_check",
+        &[
+            ("W1 ohne Schwelle", r#", "world_check": 1"#),
+            ("Modus 3", r#", "world_check": 3"#),
+            ("Schwelle 0", r#", "world_check": 1, "world_check_delta_q": 0"#),
+            ("Schwelle Text", r#", "world_check": 1, "world_check_delta_q": "x""#),
+            ("Welten 0", r#", "world_check_worlds": 0"#),
+            ("Welten 1.5", r#", "world_check_worlds": 1.5"#),
+            ("Anteil 0", r#", "world_check_sims_frac": 0"#),
+            ("Knotenarten leer", r#", "world_check_node_kinds": []"#),
+            ("Knotenart unbekannt", r#", "world_check_node_kinds": ["main", "egal"]"#),
+        ],
+    );
+    for (field, values) in [("return_order_mode", ["3", "-1", "1.5"]), ("start_by_search", ["2", "-1", "0.5"])] {
+        for value in values {
+            let spec = spec_with(&[env_on[0], env_on[1], (field, value)]);
+            rows.push(spec_row(&format!("{field} {value}"), spec, reject(&[field])));
+        }
+    }
+    bad_value_rows(&mut rows, "stack_chance", &[("two", "2"), ("half", "0.5"), ("txt", r#""1""#)]);
+
+    for row in &rows {
+        match (&row.expect, load_spec_text(&row.spec)) {
+            (SpecExpect::Accept(check), Ok(cfg)) => {
+                assert!(check(&base, &cfg), "{}: geladene Config erfuellt die Erwartung nicht\n{}", row.label, row.spec);
+            }
+            (SpecExpect::Accept(_), Err(msg)) => panic!("{}: Spec muss laden, Fehler: {msg}\n{}", row.label, row.spec),
+            (SpecExpect::Reject(_), Ok(_)) => {
+                panic!("{}: Spec muss hart abgewiesen werden, wurde geladen\n{}", row.label, row.spec)
+            }
+            (SpecExpect::Reject(parts), Err(msg)) => {
+                for part in parts {
+                    assert!(msg.contains(*part), "{}: Fehlermeldung muss {part:?} nennen: {msg}", row.label);
+                }
+            }
+        }
+    }
+    // Abnahme (c): eine fehlende Spec-Datei ist ein Fehler.
+    assert!(
+        SearchConfig::from_spec_file("does_not_exist_mosaic_spec_probe.json").is_err(),
+        "fehlende Spec-Datei muss einen Fehler ergeben"
+    );
 }
 
 // ── Variante B des Rundenuebergangs (PREREG_round_transition_search_
@@ -868,42 +1527,6 @@ fn search_config_from_spec_file_accepts_hv3() {
 /// Optionale fehlt absichtlich -- so prueft jeder Test mit, dass eine Spec
 /// ohne das neue Feld weiter laedt.
 const SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1""#;
-
-/// par.5e1 (`PREREG_asymmetric_selfplay.md`): eine Spec OHNE
-/// `tau_tiebreak_q` laedt weiter und nimmt den Env-Default, im Testprozess
-/// (ohne `MOSAIC_TAU_TIEBREAK_Q`) also den Bestand 0; 1 und 2 kommen an;
-/// 3, 1.5 und Text sind harte Fehler.
-#[test]
-fn search_config_spec_tau_tiebreak_q_is_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_tautb_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
-        .expect("eine Spec ohne das Feld muss weiter laden");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.tau_tiebreak_q, TAU_TIEBREAK_Q_DEFAULT);
-    assert_eq!(cfg.tau_tiebreak_q, 0, "der Default IST der Bestand");
-    for (tag, v) in [("one", TAU_TIEBREAK_Q_VISITS_THEN_Q), ("two", TAU_TIEBREAK_Q_SURVIVORS)] {
-        let p = write(tag, &format!(r#", "tau_tiebreak_q": {v}"#));
-        let c = SearchConfig::from_spec_file(p.to_str().unwrap()).expect("1 und 2 sind gueltig");
-        std::fs::remove_file(&p).ok();
-        assert_eq!(c.tau_tiebreak_q, v);
-    }
-    for (tag, extra) in [
-        ("three", r#", "tau_tiebreak_q": 3"#),
-        ("frac", r#", "tau_tiebreak_q": 1.5"#),
-        ("text", r#", "tau_tiebreak_q": "x""#),
-    ] {
-        let p = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p.to_str().unwrap()).expect_err("muss hart abgewiesen werden");
-        std::fs::remove_file(&p).ok();
-        assert!(msg.contains("tau_tiebreak_q"), "Fehlermeldung nennt das Feld: {msg}");
-    }
-}
 
 /// Env-Text des Knopfs: 0/1/2 (auch mit Leerraum), leer = Default, alles
 /// andere ungueltig (der Leser faellt dann mit Warnung auf 0 zurueck).
@@ -917,172 +1540,6 @@ fn tau_tiebreak_q_env_text_is_sanitized() {
     assert_eq!(sanitize_tau_tiebreak_q("-1"), None);
     assert_eq!(sanitize_tau_tiebreak_q("1.0"), None);
     assert_eq!(sanitize_tau_tiebreak_q("ja"), None);
-}
-
-/// Tor (c) des Knopf-Auftrags zu `net_tiling_tiebreak`
-/// (`PREREG_round_transition_search_sampling.md` par.16.10/16.11): eine Spec
-/// OHNE das Feld laedt weiter und beschreibt den BESTAND -- und der ist hier
-/// die `1`, nicht die `0` (umgekehrte Polung gegenueber den Nachbarn, bis
-/// 2026-09-17 war es die harte Konstante `NET_TILING_TIEBREAK_ENABLED =
-/// true`). `0` kommt an, `2` und `"x"` sind harte Fehler.
-#[test]
-fn search_config_spec_net_tiling_tiebreak_is_optional_and_validated() {
-    use crate::tiling_solver::{NET_TILING_TIEBREAK_DEFAULT, NET_TILING_TIEBREAK_OFF};
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_tiebreak_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
-        .expect("eine Spec ohne das Feld muss weiter laden");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.net_tiling_tiebreak, NET_TILING_TIEBREAK_DEFAULT);
-    assert_eq!(cfg.net_tiling_tiebreak, 1, "der Default IST der Bestand (Zweig AN)");
-
-    let p_off = write("off", r#", "net_tiling_tiebreak": 0"#);
-    let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
-    std::fs::remove_file(&p_off).ok();
-    assert_eq!(cfg_off.net_tiling_tiebreak, NET_TILING_TIEBREAK_OFF);
-
-    for (tag, extra) in [
-        ("zwei", r#", "net_tiling_tiebreak": 2"#),
-        ("text", r#", "net_tiling_tiebreak": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(
-            msg.contains("net_tiling_tiebreak"),
-            "Fehlermeldung nennt das Feld ({tag}): {msg}"
-        );
-    }
-}
-
-/// par.4f Arm H2 (`PREREG_entity_search_generations.md`): `floor_shaping_w`
-/// ist optional; fehlt es, gilt der Env-Wert (`floor_shaping_weight`, ohne
-/// gesetzte Variable `FLOOR_SHAPING_WEIGHT`), bitgleich zu `from_env`.
-/// `0` und `0.6` kommen an, negative Werte und Text sind harte Fehler.
-#[test]
-fn search_config_spec_floor_shaping_w_is_optional_and_validated() {
-    assert_eq!(SearchConfig::from_env().floor_shaping_w.to_bits(), floor_shaping_weight().to_bits());
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_fsw_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.floor_shaping_w.to_bits(), floor_shaping_weight().to_bits(), "ohne Feld Env-Wert");
-    for (tag, extra, want) in [
-        ("null", r#", "floor_shaping_w": 0"#, 0.0),
-        ("hoch", r#", "floor_shaping_w": 0.6"#, 0.6),
-    ] {
-        let p = write(tag, extra);
-        let c = SearchConfig::from_spec_file(p.to_str().unwrap()).expect("gueltiger Wert");
-        std::fs::remove_file(&p).ok();
-        assert_eq!(c.floor_shaping_w, want, "{tag}");
-    }
-    for (tag, extra) in [
-        ("neg", r#", "floor_shaping_w": -0.1"#),
-        ("text", r#", "floor_shaping_w": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("floor_shaping_w"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
-/// par.4i S0 (`PREREG_entity_search_generations.md`): `tiling_value_select`
-/// ist optional, fehlt es, gilt der Bestand (`false`, wie `from_env` und
-/// `default`); `1` kommt an, `2`, `0.5` und `"x"` sind harte Fehler.
-#[test]
-fn search_config_spec_tiling_value_select_is_optional_and_validated() {
-    assert!(!SearchConfig::from_env().tiling_value_select, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_tvs_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert!(!cfg.tiling_value_select, "ohne Feld Bestand");
-    let p_on = write("on", r#", "tiling_value_select": 1"#);
-    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
-    std::fs::remove_file(&p_on).ok();
-    assert!(cfg_on.tiling_value_select);
-    let p_off = write("off", r#", "tiling_value_select": 0"#);
-    let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
-    std::fs::remove_file(&p_off).ok();
-    assert!(!cfg_off.tiling_value_select);
-    for (tag, extra) in [
-        ("zwei", r#", "tiling_value_select": 2"#),
-        ("halb", r#", "tiling_value_select": 0.5"#),
-        ("text", r#", "tiling_value_select": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("tiling_value_select"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
-/// par.7c (`PREREG_entity_value_metric_validation.md`): `leaf_value_round_scale`
-/// ist optional. Fehlt es oder sind alle fuenf Faktoren 1,0, steht `None` im
-/// Feld und die Konfiguration ist GLEICH der ohne Feld (Bestand); echte
-/// Faktoren kommen an; falsche Laenge, 0, negativ, zu gross, Text, keine
-/// Liste und die Kombination mit `round_transition_leaf` 1 sind harte Fehler.
-#[test]
-fn search_config_spec_leaf_value_round_scale_is_optional_and_validated() {
-    assert_eq!(SearchConfig::from_env().leaf_value_round_scale, None, "kein Env-Knopf, Bestand aus");
-    assert_eq!(search_config_off().leaf_value_round_scale, None);
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_lvrs_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.leaf_value_round_scale, None, "ohne Feld Bestand");
-    let p_ones = write("ones", r#", "leaf_value_round_scale": [1, 1.0, 1, 1.0, 1]"#);
-    let cfg_ones = SearchConfig::from_spec_file(p_ones.to_str().unwrap()).expect("lauter Einsen laden");
-    std::fs::remove_file(&p_ones).ok();
-    assert_eq!(cfg_ones, cfg, "lauter Einsen = Konfiguration ohne Feld");
-    let p_set = write("set", r#", "leaf_value_round_scale": [0.625, 0.554, 0.629, 0.754, 0.921]"#);
-    let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltige Faktoren");
-    std::fs::remove_file(&p_set).ok();
-    assert_eq!(cfg_set.leaf_value_round_scale, Some([0.625, 0.554, 0.629, 0.754, 0.921]));
-    assert_eq!(SearchConfig { leaf_value_round_scale: None, ..cfg_set }, cfg, "sonst unveraendert");
-    for (tag, extra) in [
-        ("vier", r#", "leaf_value_round_scale": [1, 1, 1, 1]"#),
-        ("sechs", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1, 1]"#),
-        ("null", r#", "leaf_value_round_scale": [1, 0, 1, 1, 1]"#),
-        ("negativ", r#", "leaf_value_round_scale": [1, -0.5, 1, 1, 1]"#),
-        ("gross", r#", "leaf_value_round_scale": [1, 4.5, 1, 1, 1]"#),
-        ("text", r#", "leaf_value_round_scale": [1, "x", 1, 1, 1]"#),
-        ("zahl", r#", "leaf_value_round_scale": 0.8"#),
-        ("rtleaf", r#", "leaf_value_round_scale": [0.8, 1, 1, 1, 1], "round_transition_leaf": 1"#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("leaf_value_round_scale"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-    // Lauter Einsen plus Variante B ist KEIN Konflikt (Feld wirkt nicht).
-    let p_ok = write("rtleaf_ones", r#", "leaf_value_round_scale": [1, 1, 1, 1, 1], "round_transition_leaf": 1"#);
-    let cfg_ok = SearchConfig::from_spec_file(p_ok.to_str().unwrap()).expect("Einsen plus Variante B laden");
-    std::fs::remove_file(&p_ok).ok();
-    assert_eq!(cfg_ok.leaf_value_round_scale, None);
 }
 
 /// Kern der Blattwert-Skala: `None` gibt die Eingabe BITGLEICH zurueck
@@ -1186,156 +1643,6 @@ fn leaf_value_round_scale_acts_on_node_leaf_value_on_real_net() {
     assert!(moved >= states.len() / 2, "die Skala muss den Blattwert sichtbar bewegen: {moved}");
 }
 
-/// par.4i-b S1 (`PREREG_entity_net_tiling.md`): `tiling_policy` ist
-/// optional, fehlt es, gilt der Bestand (`false`); `1` kommt an, `2`,
-/// `0.5` und `"x"` sind harte Fehler. Unabhaengig von `tiling_value_select`.
-#[test]
-fn search_config_spec_tiling_policy_is_optional_and_validated() {
-    assert!(!SearchConfig::from_env().tiling_policy, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_tpol_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert!(!cfg.tiling_policy, "ohne Feld Bestand");
-    let p_on = write("on", r#", "tiling_policy": 1"#);
-    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
-    std::fs::remove_file(&p_on).ok();
-    assert!(cfg_on.tiling_policy);
-    assert!(!cfg_on.tiling_value_select, "S1-Feld setzt S0 nicht mit");
-    // Bis auf das Feld identisch zur Spec ohne Feld.
-    assert_eq!(SearchConfig { tiling_policy: false, ..cfg_on }, cfg, "sonst unveraendert");
-    let p_off = write("off", r#", "tiling_policy": 0"#);
-    let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
-    std::fs::remove_file(&p_off).ok();
-    assert!(!cfg_off.tiling_policy);
-    for (tag, extra) in [
-        ("zwei", r#", "tiling_policy": 2"#),
-        ("halb", r#", "tiling_policy": 0.5"#),
-        ("text", r#", "tiling_policy": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("tiling_policy"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
-/// par.4i-h-7 S3: `chip_policy_prior` ist optional, fehlt es, gilt der Bestand;
-/// `1` kommt an, `2`, `0.5` und `"x"` sind harte Fehler; sonst nichts anders.
-#[test]
-fn search_config_spec_chip_policy_prior_is_optional_and_validated() {
-    assert!(!SearchConfig::from_env().chip_policy_prior, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_cpp_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert!(!cfg.chip_policy_prior, "ohne Feld Bestand");
-    let p_on = write("on", r#", "chip_policy_prior": 1"#);
-    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
-    std::fs::remove_file(&p_on).ok();
-    assert!(cfg_on.chip_policy_prior);
-    assert!(!cfg_on.tiling_policy, "S3-Feld setzt S1 nicht mit");
-    assert_eq!(SearchConfig { chip_policy_prior: false, ..cfg_on }, cfg, "sonst unveraendert");
-    for (tag, extra) in [
-        ("zwei", r#", "chip_policy_prior": 2"#),
-        ("halb", r#", "chip_policy_prior": 0.5"#),
-        ("text", r#", "chip_policy_prior": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("chip_policy_prior"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
-/// par.4i-c SR5 (`PREREG_entity_net_tiling.md`): `round5_tiling_enumeration`
-/// ist optional, fehlt es, gilt der Bestand (`false`); `1` kommt an, `2`,
-/// `0.5` und `"x"` sind harte Fehler. Unabhaengig von `tiling_value_select`.
-#[test]
-fn search_config_spec_round5_tiling_enumeration_is_optional_and_validated() {
-    assert!(!SearchConfig::from_env().round5_tiling_enumeration, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_sr5_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert!(!cfg.round5_tiling_enumeration, "ohne Feld Bestand");
-    let p_on = write("on", r#", "round5_tiling_enumeration": 1"#);
-    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
-    std::fs::remove_file(&p_on).ok();
-    assert!(cfg_on.round5_tiling_enumeration);
-    assert!(!cfg_on.tiling_value_select, "SR5-Feld setzt S0 nicht mit");
-    assert_eq!(SearchConfig { round5_tiling_enumeration: false, ..cfg_on }, cfg, "sonst unveraendert");
-    let p_off = write("off", r#", "round5_tiling_enumeration": 0"#);
-    let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
-    std::fs::remove_file(&p_off).ok();
-    assert!(!cfg_off.round5_tiling_enumeration);
-    for (tag, extra) in [
-        ("zwei", r#", "round5_tiling_enumeration": 2"#),
-        ("halb", r#", "round5_tiling_enumeration": 0.5"#),
-        ("text", r#", "round5_tiling_enumeration": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("round5_tiling_enumeration"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
-/// par.4i-d ST: `tiling_leaf_enumeration` ist ein optionales Spec-Feld
-/// (0 oder 1 als Zahl), Default aus, ohne Env-Knopf; `0.5` und `"x"` sind harte
-/// Fehler. Unabhaengig von S0 und SR5; der Kontext kommt nie aus der Spec.
-#[test]
-fn search_config_spec_tiling_leaf_enumeration_is_optional_and_validated() {
-    assert!(!SearchConfig::from_env().tiling_leaf_enumeration, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_st_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert!(!cfg.tiling_leaf_enumeration, "ohne Feld Bestand");
-    assert!(cfg.tiling_leaf_ctx.is_none());
-    let p_on = write("on", r#", "tiling_leaf_enumeration": 1"#);
-    let cfg_on = SearchConfig::from_spec_file(p_on.to_str().unwrap()).expect("1 ist gueltig");
-    std::fs::remove_file(&p_on).ok();
-    assert!(cfg_on.tiling_leaf_enumeration);
-    assert!(cfg_on.tiling_leaf_ctx.is_none(), "der Kontext kommt nie aus der Spec");
-    assert!(!cfg_on.tiling_value_select && !cfg_on.round5_tiling_enumeration, "ST setzt S0/SR5 nicht mit");
-    assert_eq!(SearchConfig { tiling_leaf_enumeration: false, ..cfg_on }, cfg, "sonst unveraendert");
-    let p_off = write("off", r#", "tiling_leaf_enumeration": 0"#);
-    let cfg_off = SearchConfig::from_spec_file(p_off.to_str().unwrap()).expect("0 ist gueltig");
-    std::fs::remove_file(&p_off).ok();
-    assert!(!cfg_off.tiling_leaf_enumeration);
-    for (tag, extra) in [
-        ("zwei", r#", "tiling_leaf_enumeration": 2"#),
-        ("halb", r#", "tiling_leaf_enumeration": 0.5"#),
-        ("text", r#", "tiling_leaf_enumeration": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("tiling_leaf_enumeration"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
 /// Ein Runde-1-Blatt (Phase Tiling) mit mindestens zwei Abschluessen des
 /// Besitzers `owner`; sucht ueber Seeds, bricht hart ab, wenn keins existiert.
 fn tiling_leaf_with_choices(owner: usize) -> GameState {
@@ -1353,28 +1660,48 @@ fn tiling_leaf_with_choices(owner: usize) -> GameState {
     panic!("kein Tiling-Blatt mit mindestens zwei Abschluessen gefunden");
 }
 
-/// ST aus: Knoten und Zaehler bitgleich zum Bestand, auch wenn ein Kontext
-/// gesetzt ist; und ST an ohne Kontext (die Suchtreiber setzen ihn) ist
-/// ebenfalls der Bestand, ohne Zaehler. Der Setzer ist eine Identitaet.
+/// ST/H2 greifen NICHT ein: Knoten und Zaehler bleiben BITGLEICH zum Bestand,
+/// wenn der Knopf aus ist (auch mit gesetztem Kontext), wenn ST an ist, aber der
+/// Kontext fehlt (die Suchtreiber setzen ihn), in Runde 5 ohne H2 (S0-Semantik
+/// Runde 1-4, SR5 hat Runde 5), an einem Drafting-Knoten und an einem
+/// Runde-5-Tiling-Blatt mit ST an, aber H2 aus. Nichts wird gezaehlt; der
+/// Kontext-Setzer ist bei Knopf aus eine Identitaet.
 #[test]
-fn tiling_leaf_off_or_without_context_is_bit_identical() {
+fn tiling_leaf_off_or_out_of_scope_is_bit_identical() {
     let net = load_test_net();
-    let leaf = tiling_leaf_with_choices(0);
     let off = search_config_off();
     let same = with_tiling_leaf_context(&off, 1, 1);
     assert_eq!(same, off, "bei Knopf aus ist der Kontext-Setzer eine Identitaet");
-    let _ = take_tiling_leaf_diag();
-    let mut r1 = StdRng::seed_from_u64(9);
-    let plain = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
-    let ctx_only = SearchConfig { tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
-    let mut r2 = StdRng::seed_from_u64(9);
-    let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r2, &ctx_only);
+    let ctx = Some(TilingLeafCtx { owner: 0 });
+    let ctx_only = SearchConfig { tiling_leaf_ctx: ctx, ..off };
     let on_no_ctx = SearchConfig { tiling_leaf_enumeration: true, ..off };
-    let mut r3 = StdRng::seed_from_u64(9);
-    let b = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r3, &on_no_ctx);
-    assert_eq!(plain.leaf_value, a.leaf_value, "Kontext ohne Knopf aendert nichts");
-    assert_eq!(plain.leaf_value, b.leaf_value, "Knopf ohne Kontext aendert nichts");
-    assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nicht einmal gezaehlt");
+    let on_ctx = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: ctx, ..off };
+    let leaf = tiling_leaf_with_choices(0);
+    let mut r5_leaf = leaf.clone();
+    r5_leaf.round_number = 5;
+    let mut rng6 = StdRng::seed_from_u64(6);
+    let drafting = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng6)).expect("Drafting-Stellung");
+    let r5_tiling = round5_tiling_leaf_with_choices(0);
+    // (Fall, Stellung, Konfiguration mit Knopf, RNG-Seed, auch raw_value vergleichen)
+    let cases: Vec<(&str, GameState, SearchConfig, u64, bool)> = vec![
+        ("Kontext ohne Knopf", leaf.clone(), ctx_only, 9, false),
+        ("Knopf ohne Kontext", leaf, on_no_ctx, 9, false),
+        ("Runde 5 ohne H2", r5_leaf, on_ctx, 5, false),
+        ("Drafting-Knoten", drafting, on_ctx, 5, false),
+        ("Runde-5-Tiling-Blatt, H2 aus", r5_tiling, on_ctx, 5, true),
+    ];
+    for (label, state, cfg, seed, check_raw) in cases {
+        let _ = take_tiling_leaf_diag();
+        let mut r_plain = StdRng::seed_from_u64(seed);
+        let plain = make_node(&net, None, state.clone(), None, None, None, 0.0, 0, &mut r_plain, &off);
+        let mut r_cfg = StdRng::seed_from_u64(seed);
+        let with = make_node(&net, None, state, None, None, None, 0.0, 0, &mut r_cfg, &cfg);
+        assert_eq!(plain.leaf_value, with.leaf_value, "{label}: Bestand");
+        if check_raw {
+            assert_eq!(plain.raw_value, with.raw_value, "{label}: raw_value");
+        }
+        assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "{label}: nichts gezaehlt");
+    }
 }
 
 /// ST an: der Grenzknoten nimmt das MAXIMUM der Baumbewertung ueber die
@@ -1430,68 +1757,6 @@ fn tiling_leaf_takes_the_maximum_over_the_own_completions() {
     }
 }
 
-/// Runde 5 bleibt Bestand (S0-Semantik Runde 1-4, SR5 hat Runde 5), ebenso
-/// ein Knoten im Drafting: kein Eingriff, keine Zaehlung.
-#[test]
-fn tiling_leaf_leaves_round_five_and_drafting_nodes_alone() {
-    let net = load_test_net();
-    let off = search_config_off();
-    let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
-    let mut leaf = tiling_leaf_with_choices(0);
-    leaf.round_number = 5;
-    let _ = take_tiling_leaf_diag();
-    let mut r1 = StdRng::seed_from_u64(5);
-    let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
-    let mut r2 = StdRng::seed_from_u64(5);
-    let b = make_node(&net, None, leaf, None, None, None, 0.0, 0, &mut r2, &cfg);
-    assert_eq!(a.leaf_value, b.leaf_value, "Runde 5: Bestand");
-    let mut rng = StdRng::seed_from_u64(6);
-    let st = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng)).expect("Drafting-Stellung");
-    let mut r3 = StdRng::seed_from_u64(5);
-    let c = make_node(&net, None, st.clone(), None, None, None, 0.0, 0, &mut r3, &off);
-    let mut r4 = StdRng::seed_from_u64(5);
-    let d = make_node(&net, None, st, None, None, None, 0.0, 0, &mut r4, &cfg);
-    assert_eq!(c.leaf_value, d.leaf_value, "Drafting-Knoten: Bestand");
-    assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nichts gezaehlt");
-}
-
-/// H2: `tiling_leaf_round5` ist ein optionales Spec-Feld (0 oder 1 als Zahl),
-/// Default aus, und 1 ist nur zusammen mit `tiling_leaf_enumeration` 1 gueltig.
-#[test]
-fn search_config_spec_tiling_leaf_round5_is_optional_and_needs_st() {
-    assert!(!SearchConfig::from_env().tiling_leaf_round5, "kein Env-Knopf, Bestand aus");
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_h2_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let load = |tag: &str, extra: &str| {
-        let p = write(tag, extra);
-        let r = SearchConfig::from_spec_file(p.to_str().unwrap());
-        std::fs::remove_file(&p).ok();
-        r
-    };
-    let base = load("missing", "").expect("ohne Feld laedt");
-    assert!(!base.tiling_leaf_round5);
-    let st_only = load("st", r#", "tiling_leaf_enumeration": 1"#).expect("ST allein");
-    assert!(!st_only.tiling_leaf_round5, "ST setzt H2 nicht mit");
-    let both = load("both", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 1"#).expect("beide");
-    assert!(both.tiling_leaf_enumeration && both.tiling_leaf_round5);
-    assert_eq!(SearchConfig { tiling_leaf_round5: false, ..both }, st_only, "sonst unveraendert");
-    assert!(!load("zero", r#", "tiling_leaf_round5": 0"#).expect("0 ohne ST ist gueltig").tiling_leaf_round5);
-    let msg = load("alone", r#", "tiling_leaf_round5": 1"#).expect_err("1 ohne ST abweisen");
-    assert!(msg.contains("tiling_leaf_round5") && msg.contains("tiling_leaf_enumeration"), "{msg}");
-    for (tag, extra) in [
-        ("zwei", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 2"#),
-        ("halb", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": 0.5"#),
-        ("text", r#", "tiling_leaf_enumeration": 1, "tiling_leaf_round5": "x""#),
-    ] {
-        let msg = load(tag, extra).expect_err("hart abweisen");
-        assert!(msg.contains("tiling_leaf_round5"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
 /// H2: ein Runde-5-Grenzknoten mit mindestens zwei Abschluessen des Besitzers.
 fn round5_tiling_leaf_with_choices(owner: usize) -> GameState {
     let mut leaf = tiling_leaf_with_choices(owner);
@@ -1501,24 +1766,6 @@ fn round5_tiling_leaf_with_choices(owner: usize) -> GameState {
     let (en, _) = crate::self_play::enumerate_round5_adaptive(&base, owner);
     assert!(!en.completions.is_empty(), "Testzustand braucht Abschluesse");
     leaf
-}
-
-/// H2 aus: ein Runde-5-Tiling-Blatt bleibt der Bestand, auch mit ST an und
-/// Kontext; Zaehler Runde 5 bleiben leer.
-#[test]
-fn tiling_leaf_round5_off_leaves_round_five_alone() {
-    let net = load_test_net();
-    let off = search_config_off();
-    let cfg = SearchConfig { tiling_leaf_enumeration: true, tiling_leaf_ctx: Some(TilingLeafCtx { owner: 0 }), ..off };
-    let leaf = round5_tiling_leaf_with_choices(0);
-    let _ = take_tiling_leaf_diag();
-    let mut r1 = StdRng::seed_from_u64(5);
-    let a = make_node(&net, None, leaf.clone(), None, None, None, 0.0, 0, &mut r1, &off);
-    let mut r2 = StdRng::seed_from_u64(5);
-    let b = make_node(&net, None, leaf, None, None, None, 0.0, 0, &mut r2, &cfg);
-    assert_eq!(a.leaf_value, b.leaf_value);
-    assert_eq!(a.raw_value, b.raw_value);
-    assert_eq!(take_tiling_leaf_diag(), [TilingLeafDiag::default(); 2], "nichts gezaehlt");
 }
 
 /// H2 an: der Runde-5-Knoten nimmt die Werte des Abschlusses mit dem hoechsten
@@ -1647,148 +1894,19 @@ fn single_pass_and_r5_defaults_are_the_stock_behaviour() {
     assert!(off.r5_net_solver);
 }
 
-/// Beide Spec-Felder sind OPTIONAL. Fehlen sie, gilt der Env-Default (hier:
-/// die Getter, die auch `from_env` liest); 0 und 1 kommen an; 2, Text und
-/// JSON-Bool sind harte Fehler (JSON-Bool, weil `spec_env.py` daraus
-/// "True"/"False" machen wuerde, siehe Kommentar in `from_spec_file`).
+/// Die Warntext-Helfer der Spec-Pruefung warnen NUR bei Widerspruch: E1 je Seite
+/// gesplittet (Code-Review 2026-10-02 Befund 22c), `r5_net_sims` gesetzt UND
+/// Loeser an (Befund 22a; die Spec laedt trotzdem, siehe die Zeile "r5_net_sims
+/// 400 mit r5_net_solver 1" der Spec-Tabelle).
 #[test]
-fn search_config_spec_single_pass_and_r5_fields_are_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_e1r5_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
-        .expect("eine Spec ohne die Felder muss weiter laden");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.single_pass_other_val, single_pass_other_val_env());
-    assert_eq!(cfg.r5_net_solver, crate::round5::net_solver_enabled());
-
-    let p_set = write("set", r#", "single_pass_other_val": 1, "r5_net_solver": 0"#);
-    let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("1 und 0 sind gueltig");
-    std::fs::remove_file(&p_set).ok();
-    assert!(cfg_set.single_pass_other_val);
-    assert!(!cfg_set.r5_net_solver);
-
-    let p_rev = write("rev", r#", "single_pass_other_val": 0, "r5_net_solver": 1"#);
-    let cfg_rev = SearchConfig::from_spec_file(p_rev.to_str().unwrap()).expect("0 und 1 sind gueltig");
-    std::fs::remove_file(&p_rev).ok();
-    assert!(!cfg_rev.single_pass_other_val);
-    assert!(cfg_rev.r5_net_solver);
-
-    for field in ["single_pass_other_val", "r5_net_solver"] {
-        for (tag, value) in [("zwei", "2"), ("text", r#""x""#), ("bool", "true")] {
-            let p_bad = write(&format!("{field}_{tag}"), &format!(r#", "{field}": {value}"#));
-            let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-                .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-            std::fs::remove_file(&p_bad).ok();
-            assert!(msg.contains(field), "Fehlermeldung nennt das Feld ({field}/{tag}): {msg}");
-        }
-    }
-}
-
-/// `PREREG_r5_net_vs_solver.md` par.5a: Bauform und Budget des
-/// Runde-5-Loesers je Seite. Beide OPTIONAL; fehlen sie, gelten die
-/// Env-Defaults (also bei ungesetzter Umgebung der Bestand: aus, 200).
-/// Gesetzt kommen sie an; ungueltige Werte sind harte Fehler.
-#[test]
-fn search_config_spec_r5_solver_fields_are_optional_and_validated() {
-    assert!(!search_config_off().r5_solver_iterative);
-    assert_eq!(search_config_off().r5_solver_node_budget, crate::round5::NODE_BUDGET);
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_r5it_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
-        .expect("eine Spec ohne die Felder muss weiter laden");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.r5_solver_iterative, crate::round5::solver_iterative_env());
-    assert_eq!(cfg.r5_solver_node_budget, crate::round5::node_budget());
-
-    let p_set = write("set", r#", "r5_solver_iterative": 1, "r5_solver_node_budget": 2000"#);
-    let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltige Werte");
-    std::fs::remove_file(&p_set).ok();
-    assert!(cfg_set.r5_solver_iterative);
-    assert_eq!(cfg_set.r5_solver_node_budget, 2000);
-
-    let bad = [
-        ("r5_solver_iterative", "2"),
-        ("r5_solver_iterative", "true"),
-        ("r5_solver_node_budget", "0"),
-        ("r5_solver_node_budget", "1.5"),
-        ("r5_solver_node_budget", r#""2000""#),
-    ];
-    for (k, (field, value)) in bad.iter().enumerate() {
-        let p_bad = write(&format!("bad{k}"), &format!(r#", "{field}": {value}"#));
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains(field), "Fehlermeldung nennt das Feld ({field}={value}): {msg}");
-    }
-}
-
-#[test]
-fn single_pass_split_warns_only_on_mismatch() {
-    // Code-Review 2026-10-02 Befund 22c.
+fn spec_warning_helpers_warn_only_on_mismatch() {
     assert!(single_pass_split_warning(true, true).is_none());
     assert!(single_pass_split_warning(false, false).is_none());
     assert!(single_pass_split_warning(true, false).is_some());
     assert!(single_pass_split_warning(false, true).is_some());
-}
-
-#[test]
-fn r5_net_sims_with_solver_on_warns_but_loads() {
-    // Code-Review 2026-10-02 Befund 22a: Warntext nur, wenn das Feld
-    // gesetzt UND der Loeser an ist; geladen wird die Spec trotzdem.
     assert!(r5_net_sims_ineffective_warning("x", Some(400), true).is_some());
     assert!(r5_net_sims_ineffective_warning("x", Some(400), false).is_none());
     assert!(r5_net_sims_ineffective_warning("x", None, true).is_none());
-    let path = std::env::temp_dir()
-        .join(format!("mosaic_test_spec_r5sims_solver_on_{}.json", std::process::id()));
-    std::fs::write(&path, format!(r#"{{{SPEC_MIN_FIELDS}, "r5_net_solver": 1, "r5_net_sims": 400}}"#))
-        .unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("Spec laedt weiter");
-    std::fs::remove_file(&path).ok();
-    assert!(cfg.r5_net_solver);
-    assert_eq!(cfg.r5_net_sims, Some(400));
-}
-
-/// `PREREG_r5_net_vs_solver.md` par.5b: `r5_net_sims` ist OPTIONAL (fehlt
-/// es, bleibt es `None` = Bestand, unabhaengig von der Umgebung, weil es
-/// keinen Env-Knopf hat), gesetzt kommt es an, ungueltige Werte sind harte
-/// Fehler.
-#[test]
-fn search_config_spec_r5_net_sims_is_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_r5sims_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap())
-        .expect("eine Spec ohne das Feld muss weiter laden");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.r5_net_sims, None);
-    assert_eq!(SearchConfig::from_env().r5_net_sims, None, "kein Env-Knopf");
-
-    let p_set = write("set", r#", "r5_net_solver": 0, "r5_net_sims": 400"#);
-    let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltiger Wert");
-    std::fs::remove_file(&p_set).ok();
-    assert_eq!(cfg_set.r5_net_sims, Some(400));
-
-    for (k, value) in ["0", "1.5", r#""400""#, "true"].iter().enumerate() {
-        let p_bad = write(&format!("bad{k}"), &format!(r#", "r5_net_sims": {value}"#));
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("r5_net_sims"), "Fehlermeldung nennt das Feld ({value}): {msg}");
-    }
 }
 
 /// E1: bei `single_pass_other_val = true` laeuft an KEINER Blattstelle ein
@@ -2227,48 +2345,6 @@ fn node_sims_diag_line_only_when_configured() {
     );
 }
 
-/// par.4d Arm R2: `node_kind_net_sims` ist OPTIONAL, verlangt genau die
-/// fuenf Schluessel mit ganzen Zahlen 1..1000000 und schliesst
-/// `round_net_sims` aus.
-#[test]
-fn search_config_spec_node_kind_net_sims_is_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_nodesims_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    let p_missing = write("missing", "");
-    let cfg = SearchConfig::from_spec_file(p_missing.to_str().unwrap()).expect("ohne Feld laedt");
-    std::fs::remove_file(&p_missing).ok();
-    assert_eq!(cfg.node_kind_net_sims, None);
-
-    let ok = r#"{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}"#;
-    let p_set = write("set", &format!(r#", "node_kind_net_sims": {ok}"#));
-    let cfg_set = SearchConfig::from_spec_file(p_set.to_str().unwrap()).expect("gueltiger Wert");
-    std::fs::remove_file(&p_set).ok();
-    assert_eq!(
-        cfg_set.node_kind_net_sims,
-        Some(NodeKindSims { main: 565, rotation: 64, moon_order: 96, stack_sub: 200, slot_only: 400 })
-    );
-
-    let bad = [
-        format!(r#", "node_kind_net_sims": 400"#),
-        format!(r#", "node_kind_net_sims": {{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200}}"#),
-        format!(r#", "node_kind_net_sims": {{"main": 565, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400, "x": 1}}"#),
-        format!(r#", "node_kind_net_sims": {{"main": 0, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}}"#),
-        format!(r#", "node_kind_net_sims": {{"main": 1.5, "rotation": 64, "moon_order": 96, "stack_sub": 200, "slot_only": 400}}"#),
-        format!(r#", "node_kind_net_sims": {ok}, "round_net_sims": [50, 150, 700, 700]"#),
-    ];
-    for (k, extra) in bad.iter().enumerate() {
-        let p_bad = write(&format!("bad{k}"), extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss hart abgewiesen werden");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("node_kind_net_sims"), "Fehlermeldung nennt das Feld ({extra}): {msg}");
-    }
-}
-
 /// par.6b Nachtrag (`PREREG_entity_search_generations.md`): ohne
 /// `pcr_cheap_node_kinds` sucht ein PCR-Billigzug an JEDEM Knoten mit
 /// `pcr_cheap_sims` (Bestand, auch bei gesetzten Knotenart- und R5-Feldern);
@@ -2361,46 +2437,18 @@ fn per_kind_or_cheap(state: &GameState, per_kind: &NodeKindSims, cheap: u32) -> 
     }
 }
 
-/// par.6b Nachtrag: `pcr_cheap_node_kinds` ist optional (fehlt = Bestand
-/// aus), `0`/`1` kommen an, `2`, `0.5` und `"x"` sind harte Fehler.
-#[test]
-fn search_config_spec_pcr_cheap_node_kinds_is_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let write = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_pcrkinds_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        path
-    };
-    for (tag, extra, want) in [
-        ("missing", "", false),
-        ("on", r#", "pcr_cheap_node_kinds": 1"#, true),
-        ("off", r#", "pcr_cheap_node_kinds": 0"#, false),
-    ] {
-        let p = write(tag, extra);
-        let cfg = SearchConfig::from_spec_file(p.to_str().unwrap()).expect("gueltige Spec laedt");
-        std::fs::remove_file(&p).ok();
-        assert_eq!(cfg.pcr_cheap_node_kinds, want, "{tag}");
-    }
-    for (tag, extra) in [
-        ("zwei", r#", "pcr_cheap_node_kinds": 2"#),
-        ("halb", r#", "pcr_cheap_node_kinds": 0.5"#),
-        ("text", r#", "pcr_cheap_node_kinds": "x""#),
-    ] {
-        let p_bad = write(tag, extra);
-        let msg = SearchConfig::from_spec_file(p_bad.to_str().unwrap()).expect_err("hart abweisen");
-        std::fs::remove_file(&p_bad).ok();
-        assert!(msg.contains("pcr_cheap_node_kinds"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
-}
-
 // ── Zweiter Wurzelwert aus `value_p` (Ast M V2, PREREG_entity_g2_window.md par.7) ──
 
-/// `leaf_win_prob`: Zeile ohne `value_p` (WDL und jedes andere Netz) ->
-/// `(value + 1) / 2`, bitgleich zum Bestand; Zeile `[value, value_p]`
-/// (Margin-Kopf) -> `value_p`. Der Suchwert (`value_to_win_prob`,
-/// `blended_leaf_win_prob_with`) liest in beiden Faellen nur `value[0]`.
+/// `leaf_win_prob` und `leaf_margin_moments` lesen die zusaetzlichen Spalten der
+/// Netzzeile NUR, wenn sie da sind; der Suchwert (`value_to_win_prob`,
+/// `blended_leaf_win_prob_with`) liest in jedem Fall nur `value[0]`.
+/// `leaf_win_prob` (Ast M V2): Zeile ohne `value_p` (WDL und jedes andere Netz)
+/// -> `(value + 1) / 2`, bitgleich zum Bestand; Zeile `[value, value_p]`
+/// (Margin-Kopf) -> `value_p`. `leaf_margin_moments` (par.5d): nur eine
+/// vierbreite Zeile `[value, value_p, value_m1, value_m2]` traegt Momente;
+/// `[value]` und `[value, value_p]` (jedes Bestandsnetz) -> `None`.
 #[test]
-fn leaf_win_prob_reads_value_p_only_when_present() {
+fn leaf_row_readers_read_value_p_and_margin_moments_only_when_present() {
     for v in [-0.73f32, 0.0, 0.41, 1.0] {
         assert_eq!(leaf_win_prob(&[v]).to_bits(), value_to_win_prob(&[v]).to_bits(), "ohne value_p bitgleich");
     }
@@ -2409,12 +2457,23 @@ fn leaf_win_prob_reads_value_p_only_when_present() {
     let row = [0.2f32, 0.83];
     assert_eq!(leaf_win_prob(&row), 0.83f32 as f64);
     assert_ne!(leaf_win_prob(&row), value_to_win_prob(&row));
-    assert_eq!(value_to_win_prob(&row).to_bits(), value_to_win_prob(&[0.2]).to_bits(), "Suchwert liest value[0]");
-    assert_eq!(
-        blended_leaf_win_prob_with(&row, &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
-        blended_leaf_win_prob_with(&[0.2], &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
-        "Blattwert der Suche unberuehrt"
-    );
+
+    assert_eq!(leaf_margin_moments(&[]), None);
+    assert_eq!(leaf_margin_moments(&[0.2]), None);
+    assert_eq!(leaf_margin_moments(&[0.2, 0.83]), None);
+    let row4 = [0.2f32, 0.83, 4.5, 61.25];
+    assert_eq!(leaf_margin_moments(&row4), Some((4.5, 61.25)));
+    assert_eq!(leaf_win_prob(&row4).to_bits(), leaf_win_prob(&[0.2, 0.83]).to_bits(), "value_p unberuehrt");
+
+    // Die zwei- und die vierbreite Zeile: der Suchwert liest nur value[0].
+    for wide in [&row[..], &row4[..]] {
+        assert_eq!(value_to_win_prob(wide).to_bits(), value_to_win_prob(&[0.2]).to_bits(), "Suchwert liest value[0]");
+        assert_eq!(
+            blended_leaf_win_prob_with(wide, &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            blended_leaf_win_prob_with(&[0.2], &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
+            "Blattwert der Suche unberuehrt"
+        );
+    }
 }
 
 /// Echte Netze: beim WDL-Champion (Tessa, kein `value_p`) ist die Zeile
@@ -2469,26 +2528,6 @@ fn win_p_leaf_source_per_net_kind_on_real_nets() {
 }
 
 // ── Form-Feld: Margin-Momente (PREREG_entity_shared_base_towers.md par.5d) ──
-
-/// `leaf_margin_moments`: nur eine vierbreite Zeile `[value, value_p,
-/// value_m1, value_m2]` traegt Momente; `[value]` und `[value, value_p]`
-/// (jedes Bestandsnetz) -> `None`. `leaf_win_prob` und der Suchwert lesen
-/// die vierbreite Zeile wie die zweibreite.
-#[test]
-fn leaf_margin_moments_read_only_when_present() {
-    assert_eq!(leaf_margin_moments(&[]), None);
-    assert_eq!(leaf_margin_moments(&[0.2]), None);
-    assert_eq!(leaf_margin_moments(&[0.2, 0.83]), None);
-    let row = [0.2f32, 0.83, 4.5, 61.25];
-    assert_eq!(leaf_margin_moments(&row), Some((4.5, 61.25)));
-    assert_eq!(leaf_win_prob(&row).to_bits(), leaf_win_prob(&[0.2, 0.83]).to_bits(), "value_p unberuehrt");
-    assert_eq!(value_to_win_prob(&row).to_bits(), value_to_win_prob(&[0.2]).to_bits(), "Suchwert liest value[0]");
-    assert_eq!(
-        blended_leaf_win_prob_with(&row, &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
-        blended_leaf_win_prob_with(&[0.2], &[], &[], 0.0, 0.0, 0.0, 1.0).to_bits(),
-        "Blattwert der Suche unberuehrt"
-    );
-}
 
 /// Perspektive von `net_margin_leaf`: ohne geflippten Pass ist der Gegner
 /// E[x] mit negiertem Vorzeichen und E[x^2] derselbe Wert; mit geflipptem
@@ -2598,35 +2637,6 @@ fn r5_switch_off_searches_round5_with_the_net() {
     assert_eq!(stats_on.len(), policy_on.len());
 }
 
-/// UMBENENNUNG 2026-08-28: die ALTEN Namen (`v1`, `v2huelle`) sind hier
-/// ebenfalls harte Fehler -- der Live-Parser kennt nur noch `hv1`. Wo ein
-/// altes Artefakt-Wheel den Alt-Namen braucht, uebersetzt der Treiber an
-/// der Prozessgrenze (`tools/frozen_name_dialect.py`), NICHT dieser
-/// Parser: zwei Namen an derselben Stelle waeren zwei Wahrheiten.
-///
-/// Die Fehlermeldung muss den neuen Namen NENNEN. Ein blosses "unbekannt"
-/// waere fuer genau den Aufrufer nutzlos, der die Umbenennung nicht
-/// mitbekommen hat.
-#[test]
-fn search_config_from_spec_file_rejects_pre_rename_names() {
-    for (old, new) in [("v1", "hv1"), ("v2huelle", "hv2")] {
-        let dir = std::env::temp_dir();
-        let path = dir.join(format!("mosaic_test_spec_old_{old}_{}.json", std::process::id()));
-        std::fs::write(
-            &path,
-            format!(
-                r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "{old}"}}"#
-            ),
-        )
-        .unwrap();
-        let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-        std::fs::remove_file(&path).ok();
-        let msg = result.expect_err("Alt-Name muss abgewiesen werden");
-        assert!(msg.contains("2026-08-28"), "Meldung muss die Umbenennung nennen: {msg}");
-        assert!(msg.contains(new), "Meldung muss den neuen Namen nennen: {msg}");
-    }
-}
-
 /// Der GUELTIGE Name wird angenommen -- ohne diese Gegenprobe belegen die
 /// Abweisungs-Tests oben nur, dass alles scheitert.
 #[test]
@@ -2650,84 +2660,6 @@ fn search_config_from_spec_file_accepts_hv1() {
     assert_eq!(cfg.envelope_projection_mode, 0);
 }
 
-/// Promotion 2026-09-04: der Projektions-Modus ist Spec-Feld; ein Wert
-/// jenseits von `PROJECTION_MODE_MAX` wird abgelehnt (seit K3-P2, 2026-09-05,
-/// ist 4 gueltig -- geprueft wird `MAX + 1`), und 4 wird angenommen.
-#[test]
-fn search_config_from_spec_file_rejects_projection_mode_out_of_range() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_projmode_{}.json", std::process::id()));
-    let too_big = crate::envelope::PROJECTION_MODE_MAX + 1;
-    std::fs::write(&path, format!(r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": {too_big}, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1"}}"#)).unwrap();
-    let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-    std::fs::remove_file(&path).ok();
-    assert!(result.expect_err("Modus jenseits MAX muss scheitern").contains("envelope_projection_mode"));
-    // K3-P2: Modus 4 ist gueltig und landet unveraendert in der Config.
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 4, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1"}"#).unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("Modus 4 (K3-P2) ist gueltig");
-    std::fs::remove_file(&path).ok();
-    assert_eq!(cfg.envelope_projection_mode, 4);
-}
-
-/// K3 par.8.15 Teil B: `envelope_hull_form` ist Pflichtfeld und nur 1
-/// (Dreieck) oder 2 (plus zweite Zelle der Zeile 6) gueltig.
-#[test]
-fn search_config_from_spec_file_validates_envelope_hull_form() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_hullform_{}.json", std::process::id()));
-    let spec = |form: &str| {
-        format!(
-            r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 1, "envelope_flush_w": 0.0{form}, "special_row6_w": 0.0, "heuristik_variante": "hv1"}}"#
-        )
-    };
-    // Fehlt ganz -> Pflichtfeld-Fehler.
-    std::fs::write(&path, spec("")).unwrap();
-    let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-        .expect_err("Spec ohne envelope_hull_form muss scheitern");
-    assert!(msg.contains("envelope_hull_form"), "{msg}");
-    // 0 und MAX + 1 sind ungueltig.
-    for bad in [0u8, crate::envelope::HULL_FORM_MAX + 1] {
-        std::fs::write(&path, spec(format!(", \"envelope_hull_form\": {bad}").as_str())).unwrap();
-        let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-            .expect_err("Form ausserhalb 1..2 muss scheitern");
-        assert!(msg.contains("envelope_hull_form"), "{msg}");
-    }
-    // 1 und 2 kommen unveraendert an.
-    for good in [1u8, 2u8] {
-        std::fs::write(&path, spec(format!(", \"envelope_hull_form\": {good}").as_str())).unwrap();
-        let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("1 und 2 sind gueltig");
-        assert_eq!(cfg.envelope_hull_form, good);
-    }
-    std::fs::remove_file(&path).ok();
-}
-
-/// A3 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 3): `score_utility_b`
-/// ist Pflichtfeld UND muss `> 0` sein -- `b = 0` macht den Utility-Term
-/// zur Vorzeichenfunktion (NaN bei `x == x0`), `b < 0` dreht sein
-/// Vorzeichen. Aufbau wie
-/// `search_config_from_spec_file_validates_envelope_hull_form`.
-#[test]
-fn search_config_from_spec_file_validates_score_utility_b() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_scoreb_{}.json", std::process::id()));
-    let spec = |b: &str| {
-        format!(
-            r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": {b}, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 1, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1"}}"#
-        )
-    };
-    for bad in ["0.0", "-1.0"] {
-        std::fs::write(&path, spec(bad)).unwrap();
-        let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-            .expect_err("score_utility_b <= 0 muss scheitern");
-        assert!(msg.contains("score_utility_b"), "{msg}");
-    }
-    // Der Default-Wert der lebenden Specs kommt unveraendert an.
-    std::fs::write(&path, spec("20.0")).unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("20 ist gueltig");
-    assert_eq!(cfg.score_utility_b, SCORE_UTILITY_B_DEFAULT);
-    std::fs::remove_file(&path).ok();
-}
-
 /// A1 (`PREREG_code_cleanup_closeout.md` par.3 Punkt 1): der Zaehler der
 /// Netz-Auswertungsfehler laesst sich zuruecksetzen und zaehlt jeden
 /// gemeldeten Fehlschlag. Ein Netz-Mock existiert in diesem Testmodul
@@ -2747,31 +2679,6 @@ fn net_eval_failure_counter_counts_and_resets() {
         after >= before + 2,
         "zwei gemeldete Fehlschlaege muessen den Zaehler um mindestens 2 heben ({before} -> {after})"
     );
-}
-
-/// K5 par.9: `special_row6_w` ist Pflichtfeld, muss `>= 0` sein und
-/// kommt unveraendert an.
-#[test]
-fn search_config_from_spec_file_validates_special_row6_w() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_row6_{}.json", std::process::id()));
-    let spec = |row6: &str| {
-        format!(
-            r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 1, "envelope_flush_w": 0.0, "envelope_hull_form": 2{row6}, "heuristik_variante": "hv1"}}"#
-        )
-    };
-    std::fs::write(&path, spec("")).unwrap();
-    let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-        .expect_err("Spec ohne special_row6_w muss scheitern");
-    assert!(msg.contains("special_row6_w"), "{msg}");
-    std::fs::write(&path, spec(", \"special_row6_w\": -0.5")).unwrap();
-    let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-        .expect_err("negatives Gewicht muss scheitern");
-    assert!(msg.contains("special_row6_w"), "{msg}");
-    std::fs::write(&path, spec(", \"special_row6_w\": 0.5")).unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("0,5 ist gueltig");
-    assert_eq!(cfg.special_row6_w, 0.5);
-    std::fs::remove_file(&path).ok();
 }
 
 /// `PREREG_moon_stack_order.md` par.4, Default-Zusage: der ungesetzte
@@ -2807,70 +2714,6 @@ fn build_untried_actions_moon_order_variants_default_is_the_fan_out_bestand() {
 }
 
 // ── Stufe 3: Nachsuche statt Fan-out (PREREG_moon_stack_order.md par.9) ──
-
-/// `PREREG_dome_return_order.md` par.4: `return_order_mode` ist ein
-/// OPTIONALES Spec-Feld -- fehlt es, laedt die Spec mit Modus 0
-/// (Ziehreihenfolge, bitidentisch zum Bestand). Steht es drin, kommt es
-/// unveraendert an; alles ausserhalb 0..2 und jede gebrochene Zahl ist
-/// ein Fehler.
-#[test]
-fn search_config_from_spec_file_takes_return_order_mode_as_optional_field() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_returnorder_{}.json", std::process::id()));
-    let spec = |extra: &str| {
-        format!(
-            r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 1, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0{extra}, "heuristik_variante": "hv1"}}"#
-        )
-    };
-    std::fs::write(&path, spec("")).unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap())
-        .expect("Spec ohne return_order_mode muss weiter laden");
-    assert_eq!(cfg.return_order_mode, 0);
-    for want in [0u8, 1, 2] {
-        std::fs::write(&path, spec(&format!(", \"return_order_mode\": {want}"))).unwrap();
-        let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("gueltiger Modus");
-        assert_eq!(cfg.return_order_mode, want);
-    }
-    for bad in ["3", "-1", "1.5"] {
-        std::fs::write(&path, spec(&format!(", \"return_order_mode\": {bad}"))).unwrap();
-        let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-            .expect_err("ungueltiger Modus muss scheitern");
-        assert!(msg.contains("return_order_mode"), "{msg}");
-    }
-    std::fs::remove_file(&path).ok();
-}
-
-/// `PREREG_start_dome_choice.md` par.9c: `start_by_search` ist ein
-/// OPTIONALES Spec-Feld. Die Zusage, die dieser Test haelt: die
-/// EINGEFRORENEN Artefakt-Specs tragen es nicht und muessen weiter
-/// laden -- sonst waere jede Elo-Kante gegen ein Artefakt tot. Erlaubt
-/// sind nur 0 und 1.
-#[test]
-fn search_config_from_spec_file_takes_start_by_search_as_optional_field() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_startsearch_{}.json", std::process::id()));
-    let spec = |extra: &str| {
-        format!(
-            r#"{{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 1.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 1, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0{extra}, "heuristik_variante": "hv1"}}"#
-        )
-    };
-    std::fs::write(&path, spec("")).unwrap();
-    let cfg = SearchConfig::from_spec_file(path.to_str().unwrap())
-        .expect("Spec ohne start_by_search muss weiter laden");
-    assert_eq!(cfg.start_by_search, 0, "fehlendes Feld = Handregel");
-    for want in [0u8, 1] {
-        std::fs::write(&path, spec(&format!(", \"start_by_search\": {want}"))).unwrap();
-        let cfg = SearchConfig::from_spec_file(path.to_str().unwrap()).expect("gueltiger Wert");
-        assert_eq!(cfg.start_by_search, want);
-    }
-    for bad in ["2", "-1", "0.5"] {
-        std::fs::write(&path, spec(&format!(", \"start_by_search\": {bad}"))).unwrap();
-        let msg = SearchConfig::from_spec_file(path.to_str().unwrap())
-            .expect_err("ungueltiger Wert muss scheitern");
-        assert!(msg.contains("start_by_search"), "{msg}");
-    }
-    std::fs::remove_file(&path).ok();
-}
 
 /// Die beiden ID-Helfer der Startsetzung muessen EXAKT das liefern, was
 /// `features::action_to_id` fuer dieselbe Aktion liefert -- sonst
@@ -2932,18 +2775,6 @@ fn start_action_ids_match_action_to_id() {
     );
 }
 
-/// K3: das Profil muss genau fuenf Zahlen haben.
-#[test]
-fn search_config_from_spec_file_rejects_short_envelope_profile() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_k3profile_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.5], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1"}"#).unwrap();
-    let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-    std::fs::remove_file(&path).ok();
-    let msg = result.expect_err("Profil mit 2 Zahlen muss scheitern");
-    assert!(msg.contains("genau 5 Zahlen"), "{msg}");
-}
-
 /// K3-Knoepfe aus der Umgebung: Defaults (aus, aus, b01-Profil) und ein
 /// gesetztes Profil.
 #[test]
@@ -2963,45 +2794,6 @@ fn search_config_from_env_envelope_defaults_and_profile() {
     std::env::remove_var("MOSAIC_ENVELOPE_PROFILE");
 }
 
-/// K1: eine Spec OHNE die beiden Score-Utility-Felder wird abgelehnt
-/// (Pflichtfeld-Regel, gleiche Zusage wie fuer `long_row_init_shaping_w`).
-#[test]
-fn search_config_from_spec_file_requires_score_utility_fields() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_k1missing_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "heuristik_variante": "hv1"}"#).unwrap();
-    let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-    std::fs::remove_file(&path).ok();
-    let msg = result.expect_err("Spec ohne score_utility_c muss scheitern");
-    assert!(msg.contains("score_utility_c"), "Meldung muss das fehlende Feld nennen: {msg}");
-}
-
-/// Ein unbekannter Variantenname ist ein harter Fehler, kein Rueckfall
-/// auf `hv1`. Ein stiller Rueckfall saehe wie der gewollte Lauf aus und
-/// waere der Bestandslauf -- genau der Messfehler vom 2026-08-26.
-#[test]
-fn search_config_from_spec_file_rejects_unknown_variant() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_badvariant_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv2_tippfehler"}"#).unwrap();
-    let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-    assert!(result.is_err(), "unbekannte Variante muss abgewiesen werden");
-    assert!(result.unwrap_err().contains("nicht mehr spielbar"));
-    std::fs::remove_file(&path).ok();
-}
-
-/// Ein FEHLENDES Pflichtfeld ist ebenfalls ein Fehler -- eine Spec legt
-/// das Verhalten VOLLSTAENDIG fest (Welle-1-Regel).
-#[test]
-fn search_config_from_spec_file_requires_variant_field() {
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("mosaic_test_spec_novariant_{}.json", std::process::id()));
-    std::fs::write(&path, r#"{"implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0}"#).unwrap();
-    let result = SearchConfig::from_spec_file(path.to_str().unwrap());
-    assert!(result.is_err(), "fehlende heuristik_variante muss abgewiesen werden");
-    std::fs::remove_file(&path).ok();
-}
-
 /// Abnahme (c): unbekanntes Feld ist ein harter Fehler (kein stilles
 /// Ignorieren -- sonst maskiert ein Tippfehler eine ganze Messung).
 #[test]
@@ -3012,13 +2804,6 @@ fn search_config_from_spec_file_rejects_unknown_field() {
     let result = SearchConfig::from_spec_file(path.to_str().unwrap());
     assert!(result.is_err(), "unbekanntes Feld muss einen Fehler ergeben, nicht still ignoriert werden");
     std::fs::remove_file(&path).ok();
-}
-
-/// Abnahme (c): fehlende Datei ist ein Fehler.
-#[test]
-fn search_config_from_spec_file_rejects_missing_file() {
-    let result = SearchConfig::from_spec_file("does_not_exist_mosaic_spec_probe.json");
-    assert!(result.is_err(), "fehlende Spec-Datei muss einen Fehler ergeben");
 }
 
 #[test]
@@ -3172,51 +2957,6 @@ fn restore_round_dome_count_repairs_reconstruction_and_keeps_real_states() {
         n_checked += 1;
     }
     assert!(n_checked >= 4, "zu wenige Stellungen geprueft: {n_checked}");
-}
-
-/// Ast W (`PREREG_entity_search_knobs.md` par.4b): die Spec-Felder sind optional (ohne sie
-/// Bestand mit den registrierten Defaults), `world_check` 1 verlangt die Schwelle, ungueltige
-/// Werte sind harte Fehler.
-#[test]
-fn search_config_spec_world_check_fields_are_optional_and_validated() {
-    let dir = std::env::temp_dir();
-    let load = |tag: &str, extra: &str| {
-        let path = dir.join(format!("mosaic_test_spec_worldcheck_{tag}_{}.json", std::process::id()));
-        std::fs::write(&path, format!("{{{SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        let r = SearchConfig::from_spec_file(path.to_str().unwrap());
-        std::fs::remove_file(&path).ok();
-        r
-    };
-    let base = load("missing", "").expect("ohne Felder Bestand");
-    assert_eq!(base.world_check, WORLD_CHECK_OFF);
-    assert_eq!(base.world_check_delta_q, None);
-    assert_eq!(base.world_check_worlds, 2);
-    assert_eq!(base.world_check_sims_frac, 0.5);
-    let shadow = load("shadow", r#", "world_check": 2"#).expect("W0 ohne Schwelle gueltig");
-    assert_eq!(shadow.world_check, WORLD_CHECK_SHADOW);
-    assert_eq!(SearchConfig { world_check: WORLD_CHECK_OFF, ..shadow }, base);
-    let on = load("on", r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_worlds": 3, "world_check_sims_frac": 0.25"#)
-        .expect("W1 mit Schwelle gueltig");
-    assert_eq!((on.world_check, on.world_check_delta_q, on.world_check_worlds), (WORLD_CHECK_ON, Some(0.02), 3));
-    assert_eq!(on.world_check_sims_frac, 0.25);
-    assert_eq!(on.world_check_node_kinds, None);
-    let kinds = load("kinds", r#", "world_check": 1, "world_check_delta_q": 0.02, "world_check_node_kinds": ["main", "stack_sub"]"#)
-        .expect("Knotenarten gueltig");
-    assert_eq!(kinds.world_check_node_kinds, Some([true, false, false, true, false]));
-    for (tag, extra) in [
-        ("on_no_thr", r#", "world_check": 1"#),
-        ("mode3", r#", "world_check": 3"#),
-        ("thr0", r#", "world_check": 1, "world_check_delta_q": 0"#),
-        ("thr_text", r#", "world_check": 1, "world_check_delta_q": "x""#),
-        ("k0", r#", "world_check_worlds": 0"#),
-        ("k_frac", r#", "world_check_worlds": 1.5"#),
-        ("frac0", r#", "world_check_sims_frac": 0"#),
-        ("kinds_empty", r#", "world_check_node_kinds": []"#),
-        ("kinds_unknown", r#", "world_check_node_kinds": ["main", "egal"]"#),
-    ] {
-        let msg = load(tag, extra).expect_err("muss hart abgewiesen werden");
-        assert!(msg.contains("world_check"), "Fehlermeldung nennt das Feld ({tag}): {msg}");
-    }
 }
 
 /// Ast W: die auf die Finalisten beschraenkte Wurzel sucht nur diese zwei Zuege (beide besucht).
@@ -3431,14 +3171,8 @@ fn entity_native_matches_tract_on_fixture_states() {
     assert!(pa.iter().zip(&p0).chain(pb.iter().zip(&p1)).all(|(a, b)| (a - b).abs() < 1e-5));
     assert!((va[0] - v0[0]).abs() < 1e-6 && (vb[0] - v1[0]).abs() < 1e-6);
     assert!(worst < 1e-4, "max. Abweichung nativ/tract {worst} auf {} Stellungen", feats_all.len());
-}
 
-/// Ein Suchschritt laeuft mit der eigenen Entity-Inferenz.
-#[test]
-fn entity_native_search_step_runs() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/net_k7_nomoon.onnx");
-    let net = Net::load_auto_forcing_native(path.to_str().unwrap())
-        .unwrap_or_else(|e| panic!("{path:?}: native Inferenz nicht ladbar ({e}) -- nie leer gruen"));
+    // Ein Suchschritt laeuft mit der eigenen Entity-Inferenz (frueher eigener Rauchtest).
     let mut rng = StdRng::seed_from_u64(77);
     let state = (0..20u64).find_map(|t| random_drafting_state(t, 4, &mut rng)).expect("Drafting-Stellung");
     let action = net_search_drafting_action(&net, &state, 32, 1.5, false, &mut rng, &SearchConfig::from_env());
@@ -3762,9 +3496,13 @@ fn scoring_shaping_disabled_by_default_is_exact_identity() {
 // ── Byte-Identitaet bei w=0 (Default) gegen den Alt-Pfad ──
 
 /// Gleicher Nachweis auf `blended_leaf_win_prob`-Ebene direkt (ohne
-/// Netz/State) -- egal was in `points`/`opp_points` steht, bei `w=0`
-/// muss IMMER `value_to_win_prob(value)` herauskommen (Early-Out, kein
-/// zusaetzlicher Rechenpfad).
+/// Netz/State) -- egal was in `points`/`opp_points` steht, bei `w=0` muss IMMER
+/// `value_to_win_prob(value)` herauskommen (Early-Out, kein zusaetzlicher
+/// Rechenpfad). Dasselbe gilt bei `w>0`, aber leerem `opp_points` (Legacy-Modell
+/// ohne den Kopf, Additiv-Regel PREREG Punkt 4): exakt der `w=0`-Pfad, NICHT der
+/// `w>0`-Blend mit `opp_raw=0`. Mit aktiver Kalibrierung (a,b != 0,1) und w=0
+/// kommt exakt `calibrate_win_prob_with(value_to_win_prob(value), a, b)`
+/// heraus: die Kalibrierung greift unabhaengig vom Task-#28-Blend-Status.
 #[test]
 fn blended_leaf_win_prob_with_w_zero_ignores_points_and_opp_entirely() {
     let value = vec![0.3f32];
@@ -3773,72 +3511,59 @@ fn blended_leaf_win_prob_with_w_zero_ignores_points_and_opp_entirely() {
     assert_eq!(blended_leaf_win_prob_with(&value, &[0.9], &[], 0.0, 0.0, 0.0, 1.0), wr);
     assert_eq!(blended_leaf_win_prob_with(&value, &[0.9], &[-0.7], 0.0, 5.0, 0.0, 1.0), wr);
     assert_eq!(blended_leaf_win_prob_with(&value, &[0.9], &[-0.7], 0.0, 0.0, 0.0, 1.0), wr);
-}
-
-/// `w>0`, aber `opp_points` leer (Legacy-Modell ohne den Kopf) -> muss
-/// sich wie `w=0` verhalten (Additiv-Regel, PREREG Punkt 4), NICHT wie
-/// der `w>0`-Blend mit `opp_raw=0`.
-#[test]
-fn blended_leaf_win_prob_with_missing_opp_head_falls_back_to_legacy() {
-    let value = vec![0.3f32];
     let points = vec![0.6f32];
-    let wr = value_to_win_prob(&value);
-    let via_missing_opp = blended_leaf_win_prob_with(&value, &points, &[], 0.5, 1.0, 0.0, 1.0);
-    assert_eq!(via_missing_opp, wr, "fehlender opp-Kopf muss exakt den w=0-Legacy-Pfad liefern");
+    assert_eq!(
+        blended_leaf_win_prob_with(&value, &points, &[], 0.5, 1.0, 0.0, 1.0),
+        wr,
+        "fehlender opp-Kopf muss exakt den w=0-Legacy-Pfad liefern"
+    );
+    let expected = calibrate_win_prob_with(wr, 0.5, 2.0);
+    assert_eq!(blended_leaf_win_prob_with(&value, &[], &[], 0.0, 0.0, 0.5, 2.0), expected);
 }
 
 // ── Reine Blend-Formel (`opp_aware_points_utility`, kein Netz/ONNX) ──
 
+/// `opp_aware_points_utility` gegen feste Werte: extreme Eingaben (own+eps*opp
+/// weit ausserhalb [-1,1]) werden auf den gueltigen Tanh-Bereich geklammert,
+/// BEVOR auf [0,1] reskaliert wird (sonst koennte `u` selbst ausserhalb [0,1]
+/// liegen); Nulleingaben ergeben den Mittelpunkt; Handrechnung (Schema 20,
+/// VALUE_OPP_EPSILON = 0, Nutzer-Entscheid 2026-08-10): own_pts = 0.4 + 0.0*0.2
+/// = 0.4; combined = 0.4 - 0.5*0.2 = 0.30; u = (0.30+1)*0.5 = 0.65. VORHER
+/// (eps=0.1): own_pts 0.42 -> combined 0.32 -> u 0.66; die Differenz IST die
+/// entfernte Verunreinigung, der Test haelt sie sichtbar.
 #[test]
-fn opp_aware_points_utility_clamps_to_valid_tanh_range() {
-    // Extreme Eingaben (own+eps*opp weit ausserhalb [-1,1]) muessen auf
-    // den gueltigen Tanh-Bereich geklammert werden, BEVOR auf [0,1]
-    // reskaliert wird -- sonst koennte `u` selbst ausserhalb [0,1] liegen.
-    let u_hi = opp_aware_points_utility(10.0, 10.0, 0.0);
-    let u_lo = opp_aware_points_utility(-10.0, -10.0, 0.0);
-    assert_eq!(u_hi, 1.0);
-    assert_eq!(u_lo, 0.0);
+fn opp_aware_points_utility_matches_expected_values() {
+    // (pts_raw, opp_raw, lambda_aggr, erwartet, Toleranz; 0.0 = exakt)
+    let cases = [
+        (10.0, 10.0, 0.0, 1.0, 0.0),
+        (-10.0, -10.0, 0.0, 0.0, 0.0),
+        (0.0, 0.0, 0.0, 0.5, 0.0),
+        (0.0, 0.0, 2.0, 0.5, 0.0),
+        (0.4, 0.2, 0.5, 0.65, 1e-12),
+    ];
+    for (pts, opp, lambda, want, tol) in cases {
+        let u = opp_aware_points_utility(pts, opp, lambda);
+        assert!((u - want).abs() <= tol, "({pts}, {opp}, {lambda}): u={u}, erwartet {want}");
+    }
 }
 
+/// Wirkrichtung des Denial-Hebels (Kernanspruch der PREREG): bei POSITIVEM
+/// `opp_raw` (Gegner steht gut) SENKT ein hoeheres `lambda_aggr` die Utility
+/// (staerkerer Abzug), bei NEGATIVEM `opp_raw` (Gegner steht schlecht) hebt der
+/// Abzug `-lambda_aggr*opp_raw` sie an.
 #[test]
-fn opp_aware_points_utility_zero_inputs_yield_midpoint() {
-    assert_eq!(opp_aware_points_utility(0.0, 0.0, 0.0), 0.5);
-    assert_eq!(opp_aware_points_utility(0.0, 0.0, 2.0), 0.5);
-}
-
-#[test]
-fn opp_aware_points_utility_higher_lambda_lowers_utility_for_positive_opp() {
-    // Kernanspruch der PREREG ("Denial"): bei POSITIVEM `opp_raw`
-    // (Gegner steht gut) muss ein hoeheres `lambda_aggr` die Utility
-    // SENKEN (staerkerer Abzug) -- Wirkrichtung des Denial-Hebels.
-    let pts_raw = 0.2;
-    let opp_raw = 0.5;
-    let u_low_lambda = opp_aware_points_utility(pts_raw, opp_raw, 0.0);
-    let u_mid_lambda = opp_aware_points_utility(pts_raw, opp_raw, 1.0);
-    let u_high_lambda = opp_aware_points_utility(pts_raw, opp_raw, 2.0);
-    assert!(u_low_lambda > u_mid_lambda, "u(lambda=0) sollte > u(lambda=1) sein");
-    assert!(u_mid_lambda > u_high_lambda, "u(lambda=1) sollte > u(lambda=2) sein");
-}
-
-#[test]
-fn opp_aware_points_utility_negative_opp_with_lambda_raises_utility() {
-    // Symmetrisch: NEGATIVER `opp_raw` (Gegner steht schlecht) + Denial-
-    // Abzug (`-lambda_aggr*opp_raw`) muss die Utility ANHEBEN.
-    let u_no_lambda = opp_aware_points_utility(0.0, -0.5, 0.0);
-    let u_with_lambda = opp_aware_points_utility(0.0, -0.5, 1.0);
-    assert!(u_with_lambda > u_no_lambda);
-}
-
-#[test]
-fn opp_aware_points_utility_matches_hand_calculation() {
-    // Schema 20 (VALUE_OPP_EPSILON = 0, Nutzer-Entscheid 2026-08-10):
-    // own_pts = 0.4 + 0.0*0.2 = 0.4; combined = 0.4 - 0.5*0.2 = 0.30;
-    // u = (0.30+1)*0.5 = 0.65.
-    // VORHER (eps=0.1): own_pts 0.42 -> combined 0.32 -> u 0.66. Die
-    // Differenz IST die entfernte Verunreinigung -- der Test haelt sie
-    // sichtbar, statt sie stillschweigend nachzuziehen.
-    let u = opp_aware_points_utility(0.4, 0.2, 0.5);
-    assert!((u - 0.65).abs() < 1e-12, "u={u}, erwartet 0.65");
+fn opp_aware_points_utility_lambda_lowers_for_positive_opp_and_raises_for_negative() {
+    // (hoehere Utility erwartet bei (pts_raw, opp_raw, lambda), niedrigere bei (...))
+    let pairs = [
+        ((0.2, 0.5, 0.0), (0.2, 0.5, 1.0)),
+        ((0.2, 0.5, 1.0), (0.2, 0.5, 2.0)),
+        ((0.0, -0.5, 1.0), (0.0, -0.5, 0.0)),
+    ];
+    for ((p1, o1, l1), (p2, o2, l2)) in pairs {
+        let hi = opp_aware_points_utility(p1, o1, l1);
+        let lo = opp_aware_points_utility(p2, o2, l2);
+        assert!(hi > lo, "u({p1}, {o1}, {l1}) = {hi} sollte > u({p2}, {o2}, {l2}) = {lo} sein");
+    }
 }
 
 /// End-zu-Ende der VOLLEN `w>0`+opp-vorhanden-Blend-Formel ueber
@@ -3865,46 +3590,29 @@ fn blended_leaf_win_prob_with_full_blend_matches_hand_calculation() {
 // Tests nicht zu beeinflussen UND um Races zwischen parallel laufenden
 // Tests auf demselben Env-Var-Namen auszuschliessen). ──
 
+/// `read_f64_env`: ein gueltiger Wert (auch mit Leerraum und negativ) wird
+/// geparst; fehlende Variable, ungueltiger Text und leerer Wert geben den
+/// Default zurueck, ohne zu paniken (das Testende erreicht zu haben ist bereits
+/// Teil des Nachweises). Jeder Fall hat seinen eigenen synthetischen Var-Namen.
 #[test]
-fn read_f64_env_missing_var_yields_default() {
-    let name = "MOSAIC_TEST_ENV_MISSING_28A";
-    std::env::remove_var(name);
-    assert_eq!(read_f64_env(name, 0.0), 0.0);
-    assert_eq!(read_f64_env(name, 3.5), 3.5);
-}
-
-#[test]
-fn read_f64_env_valid_value_is_parsed() {
-    let name = "MOSAIC_TEST_ENV_VALID_28B";
-    std::env::set_var(name, "1.25");
-    assert_eq!(read_f64_env(name, 0.0), 1.25);
-    std::env::remove_var(name);
-}
-
-#[test]
-fn read_f64_env_negative_and_whitespace_values_are_parsed() {
-    let name = "MOSAIC_TEST_ENV_NEG_28C";
-    std::env::set_var(name, "  -2.0  ");
-    assert_eq!(read_f64_env(name, 0.0), -2.0);
-    std::env::remove_var(name);
-}
-
-#[test]
-fn read_f64_env_invalid_value_falls_back_to_default_no_panic() {
-    let name = "MOSAIC_TEST_ENV_INVALID_28D";
-    std::env::set_var(name, "not_a_number");
-    // Darf nicht paniken -- Default zurueck, das Testende erreicht zu
-    // haben ist bereits Teil des Nachweises.
-    assert_eq!(read_f64_env(name, 0.7), 0.7);
-    std::env::remove_var(name);
-}
-
-#[test]
-fn read_f64_env_empty_value_falls_back_to_default_no_panic() {
-    let name = "MOSAIC_TEST_ENV_EMPTY_28E";
-    std::env::set_var(name, "");
-    assert_eq!(read_f64_env(name, 1.1), 1.1);
-    std::env::remove_var(name);
+fn read_f64_env_parses_valid_values_and_falls_back_to_default() {
+    // (Var-Name, gesetzter Wert oder None = nicht gesetzt, Default, erwartet)
+    let cases: [(&str, Option<&str>, f64, f64); 6] = [
+        ("MOSAIC_TEST_ENV_MISSING_28A", None, 0.0, 0.0),
+        ("MOSAIC_TEST_ENV_MISSING_28A", None, 3.5, 3.5),
+        ("MOSAIC_TEST_ENV_VALID_28B", Some("1.25"), 0.0, 1.25),
+        ("MOSAIC_TEST_ENV_NEG_28C", Some("  -2.0  "), 0.0, -2.0),
+        ("MOSAIC_TEST_ENV_INVALID_28D", Some("not_a_number"), 0.7, 0.7),
+        ("MOSAIC_TEST_ENV_EMPTY_28E", Some(""), 1.1, 1.1),
+    ];
+    for (name, value, default, want) in cases {
+        match value {
+            Some(v) => std::env::set_var(name, v),
+            None => std::env::remove_var(name),
+        }
+        assert_eq!(read_f64_env(name, default), want, "{name} = {value:?}, Default {default}");
+        std::env::remove_var(name);
+    }
 }
 
 // ── `set_aggression_params`/`get_aggression_params` (Task #28 GUI-Regler)
@@ -3929,126 +3637,60 @@ fn read_f64_env_empty_value_falls_back_to_default_no_panic() {
 static AGGRESSION_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
-fn set_aggression_params_round_trips_valid_values() {
+fn set_aggression_params_round_trips_clamps_and_rejects_non_finite() {
     let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    set_aggression_params(0.1, 2.0);
-    assert_eq!(get_aggression_params(), (0.1, 2.0));
-    assert_eq!(points_utility_w(), 0.1);
-    assert_eq!(aggr_lambda(), 2.0);
+    // (w, lambda_aggr, erwartet (w, lambda_aggr)): gueltige Werte laufen hin und
+    // zurueck; w wird auf [0,1], lambda_aggr auf [0,5] geklemmt; die Randwerte
+    // selbst bleiben unveraendert; NaN/Inf (kaputter GUI-Request) fallen auf 0.0
+    // zurueck, denn `f64::clamp` liesse NaN unveraendert durch und vergiftete die Suche.
+    let cases: [(f64, f64, (f64, f64)); 9] = [
+        (0.1, 2.0, (0.1, 2.0)),
+        (-3.5, 0.0, (0.0, 0.0)),
+        (7.0, 0.0, (1.0, 0.0)),
+        (0.0, -1.0, (0.0, 0.0)),
+        (0.0, 42.0, (0.0, 5.0)),
+        (f64::NAN, f64::INFINITY, (0.0, 0.0)),
+        (f64::NEG_INFINITY, f64::NAN, (0.0, 0.0)),
+        (1.0, 5.0, (1.0, 5.0)),
+        (0.0, 0.0, (0.0, 0.0)),
+    ];
+    for (w, lambda, want) in cases {
+        set_aggression_params(w, lambda);
+        assert_eq!(get_aggression_params(), want, "w={w}, lambda_aggr={lambda}");
+        assert_eq!((points_utility_w(), aggr_lambda()), want, "Einzelleser, w={w}, lambda_aggr={lambda}");
+    }
     set_aggression_params(0.0, 0.0);
-}
-
-#[test]
-fn set_aggression_params_clamps_w_to_zero_one() {
-    let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    set_aggression_params(-3.5, 0.0);
-    assert_eq!(get_aggression_params(), (0.0, 0.0), "w<0 muss auf 0.0 geklemmt werden");
-    set_aggression_params(7.0, 0.0);
-    assert_eq!(get_aggression_params(), (1.0, 0.0), "w>1 muss auf 1.0 geklemmt werden");
-    set_aggression_params(0.0, 0.0);
-}
-
-#[test]
-fn set_aggression_params_clamps_lambda_aggr_to_zero_five() {
-    let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    set_aggression_params(0.0, -1.0);
-    assert_eq!(get_aggression_params(), (0.0, 0.0), "lambda_aggr<0 muss auf 0.0 geklemmt werden");
-    set_aggression_params(0.0, 42.0);
-    assert_eq!(get_aggression_params(), (0.0, 5.0), "lambda_aggr>5 muss auf 5.0 geklemmt werden");
-    set_aggression_params(0.0, 0.0);
-}
-
-#[test]
-fn set_aggression_params_non_finite_inputs_fall_back_to_zero() {
-    let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    // NaN wuerde `f64::clamp` unveraendert durchlassen (siehe dessen
-    // Doku) -- `set_aggression_params` muss das explizit abfangen, sonst
-    // koennte ein kaputter GUI-Request die Suche mit NaN vergiften.
-    set_aggression_params(f64::NAN, f64::INFINITY);
-    assert_eq!(get_aggression_params(), (0.0, 0.0));
-    set_aggression_params(f64::NEG_INFINITY, f64::NAN);
-    assert_eq!(get_aggression_params(), (0.0, 0.0));
-}
-
-#[test]
-fn set_aggression_params_boundary_values_are_kept_unclamped() {
-    let _guard = AGGRESSION_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    // Randwerte selbst (0.0/1.0 fuer w, 0.0/5.0 fuer lambda_aggr) sind
-    // gueltig und duerfen NICHT durch die Klemme veraendert werden.
-    set_aggression_params(1.0, 5.0);
-    assert_eq!(get_aggression_params(), (1.0, 5.0));
-    set_aggression_params(0.0, 0.0);
-    assert_eq!(get_aggression_params(), (0.0, 0.0));
 }
 
 // ── Task #30: monotone Value-Skalen-Korrektur (`calibrate_win_prob_with`) ──
 
-/// (a,b)=(0,1) muss fuer JEDES `p` in `(0,1)` exakte Identitaet liefern
-/// (Early-Out, kein Logit-/Sigmoid-Roundtrip -- byte-identisch, nicht nur
-/// "numerisch nah dran").
+/// `calibrate_win_prob_with` (a, b): (a,b)=(0,1) ist fuer JEDES `p` EXAKTE
+/// Identitaet (Early-Out VOR dem Clamp, kein Logit-/Sigmoid-Roundtrip; auch die
+/// Randfaelle `p=0.0`/`p=1.0` werden exakt durchgereicht, ein Clamp-dann-Sigmoid-
+/// Pfad lieferte hier `EPS`/`1-EPS`); `B>1` streckt um `p=0.5` (p>0.5 steigt,
+/// p<0.5 faellt), `B<1` staucht Richtung 0.5; `A` verschiebt den Logit
+/// additiv (bei b=1: A>0 hebt JEDES `p`, A<0 senkt es).
 #[test]
-fn calibrate_win_prob_with_identity_at_default_params() {
-    for p in [0.0001, 0.05, 0.3, 0.5, 0.5000001, 0.7, 0.9999] {
-        assert_eq!(
-            calibrate_win_prob_with(p, 0.0, 1.0),
-            p,
-            "p={p}: (a,b)=(0,1) muss EXAKTE Identitaet sein (Early-Out)"
-        );
+fn calibrate_win_prob_with_identity_and_direction() {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    // (p, a, b, Vergleich des Ergebnisses mit p, Ergebnis muss ueber dieser Schranke liegen)
+    let mut cases: Vec<(f64, f64, f64, std::cmp::Ordering, Option<f64>)> = Vec::new();
+    for p in [0.0001, 0.05, 0.3, 0.5, 0.5000001, 0.7, 0.9999, 0.0, 1.0] {
+        cases.push((p, 0.0, 1.0, Equal, None));
     }
-}
-
-/// Randfaelle `p=0.0`/`p=1.0` muessen ebenfalls exakt (nicht nur
-/// naeherungsweise) durchgereicht werden -- der Early-Out greift VOR dem
-/// Clamp, ein Clamp-dann-Sigmoid-Pfad wuerde hier `EPS`/`1-EPS` statt
-/// `0.0`/`1.0` liefern.
-#[test]
-fn calibrate_win_prob_with_identity_at_exact_boundaries() {
-    assert_eq!(calibrate_win_prob_with(0.0, 0.0, 1.0), 0.0);
-    assert_eq!(calibrate_win_prob_with(1.0, 0.0, 1.0), 1.0);
-}
-
-/// `B>1` muss die Kalibrierung um `p=0.5` "strecken" (schärfer machen):
-/// fuer `p>0.5` ist `p' > p` (Logit>0 wird verstaerkt).
-#[test]
-fn calibrate_win_prob_with_b_greater_than_one_stretches_above_half() {
-    let p = 0.6;
-    let p_stretched = calibrate_win_prob_with(p, 0.0, 2.0);
-    assert!(p_stretched > p, "b=2.0 sollte p=0.6 anheben, war {p_stretched}");
-}
-
-/// Symmetrisches Gegenstueck unterhalb 0.5: `B>1` senkt `p<0.5` weiter ab.
-#[test]
-fn calibrate_win_prob_with_b_greater_than_one_stretches_below_half() {
-    let p = 0.4;
-    let p_stretched = calibrate_win_prob_with(p, 0.0, 2.0);
-    assert!(p_stretched < p, "b=2.0 sollte p=0.4 senken, war {p_stretched}");
-}
-
-/// `B<1` (Stauchung Richtung 0.5) ist das Gegenteil: `p=0.6` -> naeher an
-/// 0.5 heran, nicht davon weg.
-#[test]
-fn calibrate_win_prob_with_b_less_than_one_shrinks_toward_half() {
-    let p = 0.6;
-    let p_shrunk = calibrate_win_prob_with(p, 0.0, 0.5);
-    assert!(p_shrunk < p && p_shrunk > 0.5, "b=0.5 sollte p=0.6 Richtung 0.5 stauchen, war {p_shrunk}");
-}
-
-/// `A` verschiebt den Logit additiv -- bei `b=1.0` muss `A>0` JEDES `p`
-/// anheben (positiver Shift), unabhaengig vom Ausgangswert.
-#[test]
-fn calibrate_win_prob_with_positive_a_shifts_up() {
+    cases.push((0.6, 0.0, 2.0, Greater, None));
+    cases.push((0.4, 0.0, 2.0, Less, None));
+    cases.push((0.6, 0.0, 0.5, Less, Some(0.5)));
     for p in [0.1, 0.3, 0.5, 0.7, 0.9] {
-        let shifted = calibrate_win_prob_with(p, 1.0, 1.0);
-        assert!(shifted > p, "p={p}: a=1.0 sollte anheben, war {shifted}");
+        cases.push((p, 1.0, 1.0, Greater, None));
+        cases.push((p, -1.0, 1.0, Less, None));
     }
-}
-
-/// Symmetrisches Gegenstueck: `A<0` senkt JEDES `p`.
-#[test]
-fn calibrate_win_prob_with_negative_a_shifts_down() {
-    for p in [0.1, 0.3, 0.5, 0.7, 0.9] {
-        let shifted = calibrate_win_prob_with(p, -1.0, 1.0);
-        assert!(shifted < p, "p={p}: a=-1.0 sollte senken, war {shifted}");
+    for (p, a, b, want, floor) in cases {
+        let q = calibrate_win_prob_with(p, a, b);
+        assert_eq!(q.partial_cmp(&p), Some(want), "p={p} a={a} b={b}: kalibriert {q}");
+        if let Some(f) = floor {
+            assert!(q > f, "p={p} a={a} b={b}: kalibriert {q} muss ueber {f} bleiben");
+        }
     }
 }
 
@@ -4083,18 +3725,6 @@ fn calibrate_win_prob_with_preserves_order_for_random_pairs_and_params() {
 // ── Task #30 x Task #28 Interaktion: Korrektur wirkt auf `wr`, NICHT auf
 // `pts`/`opp` ──
 
-/// Bei `w=0` (Task #28 Blend aus) muss `blended_leaf_win_prob_with` mit
-/// aktiver Kalibrierung (`a,b != 0,1`) exakt `calibrate_win_prob_with(
-/// value_to_win_prob(value), a, b)` liefern -- die Kalibrierung greift
-/// unabhaengig vom Task-#28-Blend-Status.
-#[test]
-fn blended_leaf_win_prob_with_applies_calibration_to_wr_when_w_is_zero() {
-    let value = vec![0.3f32];
-    let expected = calibrate_win_prob_with(value_to_win_prob(&value), 0.5, 2.0);
-    let actual = blended_leaf_win_prob_with(&value, &[], &[], 0.0, 0.0, 0.5, 2.0);
-    assert_eq!(actual, expected);
-}
-
 /// Voller `w>0`+opp-vorhanden-Blend MIT aktiver Kalibrierung: die
 /// Korrektur darf NUR in `wr` einfliessen, `pts`/`u_pts` (also
 /// `opp_aware_points_utility`, das `points`/`opp_points` konsumiert)
@@ -4107,7 +3737,7 @@ fn blended_leaf_win_prob_with_calibration_affects_only_wr_not_points_or_opp() {
     let a = 0.5;
     let b = 1.5;
     // Erwartung: wr_calibrated statt rohem wr=0.5, u_pts unveraendert
-    // (0.66, siehe `opp_aware_points_utility_matches_hand_calculation`).
+    // (0.65, siehe `opp_aware_points_utility_matches_expected_values`).
     let wr_calibrated = calibrate_win_prob_with(0.5, a, b);
     let u_pts = opp_aware_points_utility(0.4, 0.2, 0.5);
     let w = 0.5;
@@ -4132,24 +3762,6 @@ fn blended_leaf_win_prob_with_calibration_affects_only_wr_not_points_or_opp() {
         "u_pts darf NICHT kalibriert werden -- actual={actual} sollte von \
          wrong_if_points_were_calibrated={wrong_if_points_were_calibrated} abweichen"
     );
-}
-
-/// Reiner Formel-Nachweis, dass Default-Kalibrierung (0,1) den bereits
-/// bestehenden `w>0`-Hand-Rechnungs-Test (`blended_leaf_win_prob_with_
-/// full_blend_matches_hand_calculation`) unveraendert reproduziert --
-/// zusaetzliche Absicherung, dass die neuen Parameter am Ende der
-/// Signatur additiv sind (keine Verschiebung bestehender Positional-
-/// Argumente).
-#[test]
-fn blended_leaf_win_prob_with_default_calibration_matches_pre_task30_result() {
-    let value = vec![0.0f32];
-    let points = vec![0.4f32];
-    let opp_points = vec![0.2f32];
-    let u = blended_leaf_win_prob_with(&value, &points, &opp_points, 0.5, 0.5, 0.0, 1.0);
-    // Schema 20: 0.575 statt 0.58 -- die Aenderung liegt im Epsilon, NICHT
-    // in der Task-#30-Kalibrierung, die dieser Test absichert (A=0/B=1
-    // bleibt die Identitaet).
-    assert!((u - 0.575).abs() < 1e-6, "u={u}, erwartet 0.575 (Kalibrierung A=0/B=1 = Identitaet)");
 }
 
 // ── Backend-Entscheidungsgleichheits-Helfer (`evaluations/

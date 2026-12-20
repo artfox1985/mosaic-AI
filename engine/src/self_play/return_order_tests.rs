@@ -80,6 +80,7 @@ fn best_scored_index_prefers_the_first_candidate_on_a_tie() {
 /// (a) Modus 0 gibt exakt die Ziehreihenfolge zurueck -- fuer jede
 /// Kombination aus Restplatten. Das ist die Bitidentitaets-Zusage aus
 /// par.4: kein Klon, kein Netzaufruf, keine Zufallszahl.
+/// Dazu, als Block: Modus 1 ohne Netz faellt auf dieselbe Ziehreihenfolge zurueck.
 #[test]
 fn mode_zero_returns_the_draw_order() {
     let drawn = vec![
@@ -102,6 +103,19 @@ fn mode_zero_returns_the_draw_order() {
             "Modus 0 muss die Ziehreihenfolge liefern (chosen={chosen})"
         );
     }
+
+    // Ohne Netz faellt Modus 1 auf die Ziehreihenfolge zurueck (statt eine
+    // Partie zu reissen) -- das ist der Pfad der netzlosen Aufrufer.
+    {
+        let drawn = vec![
+            tile(301, TileColor::Rot, false),
+            tile(302, TileColor::Blau, false),
+            tile(303, TileColor::Gelb, false),
+        ];
+        let state = state_with_draw(drawn, TileColor::Gelb);
+        let (sr, sc) = state.players[state.current_player].dome_grid.empty_slots()[0];
+        assert_eq!(choose_return_order(&state, 301, sr, sc, 0, 1, None), vec![302, 303]);
+    }
 }
 
 /// (b) Modus 2 an einem konstruierten Zustand mit ZWEI Restplatten, von
@@ -111,6 +125,7 @@ fn mode_zero_returns_the_draw_order() {
 /// OBEN liegen, und oben ist Position 0 (game.rs:187 zieht per
 /// `remove(0)`, game.rs:290 legt per `push` ans Ende -- innerhalb des
 /// Blocks kommt `return_order[0]` also zuerst wieder).
+/// Dazu, als Block: die Handregel selbst (`return_order_tile_score`).
 #[test]
 fn mode_two_puts_the_matching_tile_on_top() {
     // Ziehreihenfolge bewusst UNGUENSTIG: die passende Platte kommt als
@@ -140,32 +155,17 @@ fn mode_two_puts_the_matching_tile_on_top() {
         vec![202, 203],
         "jetzt passt die erste Platte -- Ziehreihenfolge bleibt"
     );
-}
 
-/// Die Handregel selbst: Spezialfeld zaehlt 2, Jokerfeld 1, ein
-/// Normalfeld nur bei gebundener Musterreihe derselben Farbe.
-#[test]
-fn tile_score_counts_special_wild_and_matching_rows() {
-    let state = state_with_draw(Vec::new(), TileColor::Gelb);
-    let pi = state.current_player;
-    // 3x Gelb (Treffer) + Spezialfeld = 3 + 2.
-    assert_eq!(return_order_tile_score(&state, pi, &tile(1, TileColor::Gelb, true)), 5);
-    // 3x Gelb (Treffer) + Jokerfeld = 3 + 1.
-    assert_eq!(return_order_tile_score(&state, pi, &tile(2, TileColor::Gelb, false)), 4);
-    // 3x Blau (kein Treffer) + Jokerfeld = 0 + 1.
-    assert_eq!(return_order_tile_score(&state, pi, &tile(3, TileColor::Blau, false)), 1);
-}
-
-/// Ohne Netz faellt Modus 1 auf die Ziehreihenfolge zurueck (statt eine
-/// Partie zu reissen) -- das ist der Pfad der netzlosen Aufrufer.
-#[test]
-fn mode_one_without_a_net_falls_back_to_the_draw_order() {
-    let drawn = vec![
-        tile(301, TileColor::Rot, false),
-        tile(302, TileColor::Blau, false),
-        tile(303, TileColor::Gelb, false),
-    ];
-    let state = state_with_draw(drawn, TileColor::Gelb);
-    let (sr, sc) = state.players[state.current_player].dome_grid.empty_slots()[0];
-    assert_eq!(choose_return_order(&state, 301, sr, sc, 0, 1, None), vec![302, 303]);
+    // Die Handregel selbst: Spezialfeld zaehlt 2, Jokerfeld 1, ein
+    // Normalfeld nur bei gebundener Musterreihe derselben Farbe.
+    {
+        let state = state_with_draw(Vec::new(), TileColor::Gelb);
+        let pi = state.current_player;
+        // 3x Gelb (Treffer) + Spezialfeld = 3 + 2.
+        assert_eq!(return_order_tile_score(&state, pi, &tile(1, TileColor::Gelb, true)), 5);
+        // 3x Gelb (Treffer) + Jokerfeld = 3 + 1.
+        assert_eq!(return_order_tile_score(&state, pi, &tile(2, TileColor::Gelb, false)), 4);
+        // 3x Blau (kein Treffer) + Jokerfeld = 0 + 1.
+        assert_eq!(return_order_tile_score(&state, pi, &tile(3, TileColor::Blau, false)), 1);
+    }
 }

@@ -3,7 +3,7 @@
 use super::*;
 
 /// Strom der Seitenwahl (Bauplan 4.7). Eigener Wert je Verbraucher, Pruefung in
-/// `dome_dice_distinguishers_are_unique`.
+/// `all_seed_distinguishers_are_pairwise_distinct`.
 pub(crate) const DOME_DICE_SIDE_DISTINGUISHER: u64 = 0xD1CE_51DE_5EED_C0DE;
 /// Strom des Wuerfels selbst (Quelle, Platte/Tiefe, Rotation, Rueckgabe-Muenze).
 pub(crate) const DOME_DICE_SEED_DISTINGUISHER: u64 = 0xD1CE_D1CE_5EED_C0DE;

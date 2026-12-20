@@ -1,0 +1,111 @@
+Stufe 3 (Verdichten), Rust Netz-/Entity-Infrastruktur (2026-12-20)
+n = Zahl der #[test]-Funktionen je Datei (grep -c '#\[test\]', Einheit Testfunktionen, #[ignore] mitgezaehlt), vorher = Stand nach Stufe 2.
+Nur Testcode geaendert (plus Test-Namen in Kommentaren/Docs). Zusammengelegt wird per Block im Host-Test ("frueher eigener Test `x`") oder als Tabelle; kein Eingabefall und keine Erwartung gestrichen.
+Syntaxpruefung: rustfmt --emit stdout je Datei ohne Fehler; KEIN cargo, nicht kompiliert.
+
+net.rs: 31 -> 15
+  Tabellen (Zeilen): output_opp_head_index_cases 6, output_own_head_index_cases 5, output_core_indices_tessa_export_order 3 (+too_short), combine_layouts_invalid_input_sets_are_hard_errors 4
+  combine_layouts_single_input_passes_through + ..._two_inputs_planes_then_flat... -> combine_layouts_valid_inputs
+  ..._wrong_order / ..._two_flat_inputs / ..._zero_or_three_inputs -> combine_layouts_invalid_input_sets_are_hard_errors
+  split_planes_flat_batch_single_sample_roundtrips -> split_planes_flat_batch_splits_each_sample_and_concatenates_per_part
+  eval_batch_rejects_batch_size_beyond_max entfernt: gleicher Aufruf (N = EVAL_BATCH_MAX_N + 1) und gleiche Erwartung (is_err) steht in batch_plans_are_built_lazily_per_n
+  output_opp_head_index_* (6) -> output_opp_head_index_cases; output_own_head_index_* (2) -> output_own_head_index_cases
+  output_core_indices_without_moon..., ..._unnamed_export_falls_back... -> output_core_indices_tessa_export_order
+  interleave_value_p_yields_rows... -> output_core_indices_finds_value_p_only_by_exact_name
+  interleave_value_p_moments_yields_rows_of_four -> output_core_indices_finds_value_moments_only_as_pair_with_value_p
+  split_batch_n_or_empty_rows_(empty|nonempty) -> split_batch_n_or_empty_rows_empty_and_nonempty_input
+
+entity_infer.rs: 31 -> 29 (Bericht-Zahl 42 vor Stufe 2)
+  margin_now_reads_the_solver_free_layout + flat_readers_round_like_torch -> margin_now_and_flat_readers_by_model_width
+  tiling_width_checks_reject_wrong_widths -> tiling_module_reads_its_initializers_and_checks_widths
+
+input_rescale.rs: 4 -> 3
+  legacy_leaves_buffers_bit_identical -> rescale_v1_changes_exactly_the_three_blocks
+
+mcts.rs: 24 -> 16
+  Tabelle label_search_move_source_disambiguation (5 Zeilen): label_search_move_global_moon_take..., ..._large_factory_sun..., ..._large_factory_moon..., ..._small_factory_picks (Sonne und Mond)
+  hv3_search_returns_a_legal_drafting_action -> returns_a_legal_drafting_action
+  hv3_differs_from_hv1_on_a_started_row -> hv1_arm_is_bit_identical_to_the_anchor_total
+  none_outside_drafting + search_action_none_for_tiling_root -> no_search_result_outside_drafting
+  progressive_widening... + root_children... + depth1_children... -> build_tree_widening_and_forced_reply_invariants
+
+heuristic_v3.rs: 4 -> 3
+  empty_row_gets_nothing + unreachable_row_gets_nothing -> empty_or_unreachable_row_gets_nothing
+
+margin_booked.rs: 8 -> 5
+  deduction_is_unclamped_and_respects_the_phase -> pending_penalty_and_deduction_units (vorher penalty_counts_floor_marker_and_caps_at_four_places)
+  tiling_penalty_is_constant_until_settlement + drafting_penalty_never_exceeds_settlement -> booked_penalty_matches_settlement_over_random_games (vorher booking_equals_the_actual_settlement)
+
+chip_memory.rs: 5 -> 3
+  fresh_game_shows_full_pool_hidden_and_nothing_spent -> widths_and_layout
+  json_path_rejects_records_without_hidden_kinds -> json_path_matches_direct_path_and_rejects_bad_records
+
+chip_policy.rs: 7 -> 5
+  stepwise_walk... -> options_and_stepwise_walk_match_chip_allocations (vorher options_match_chip_allocations_and_are_unique)
+  prior_is_softmax_over_legal_ids_and_gated_by_width -> root_legal_ids_and_prior_over_them (vorher root_legal_ids_are_rows_and_stop_without_open_placement)
+
+chip_stage.rs: 6 -> 4
+  existing_widths_are_untouched_and_new_widths_unique -> layout_constants_pool_norm_and_widths (vorher layout_constants_and_pool_norm)
+  block_with_stage_marks_row_taken_kinds_and_uses_the_stage_player -> block_values_with_and_without_stage (vorher block_without_stage_encodes_only_the_hand_of_the_current_player)
+
+supply_demand.rs: 7 -> 4
+  overflow_is_capped_at_the_floor_slots -> hand_built_boards_known_values_and_overflow_cap (vorher known_board_by_hand)
+  values_are_normalised_and_consistent -> direct_matches_json_path_and_values_are_normalised (vorher direct_matches_json_path_including_pending_states)
+  layout_constants -> zero_outside_drafting_and_layout_constants (vorher zero_outside_drafting_and_before_start_placement)
+
+knob_registry.rs: 6 -> 5
+  registry_json_parses_and_matches_table -> knob_table_is_well_formed_and_registry_json_matches (vorher knob_names_are_unique_and_well_formed)
+
+profiling.rs: 8 -> 5
+  enabled_flag_accumulates_into_the_matching_base_counter -> disabled_and_enabled_flag_gate_the_counters (vorher disabled_flag_leaves_all_counters_at_zero)
+  net_inference_nested_in_bootstrap... + sequential_non_nested_calls... -> overlap_extra_counters_nested_and_sequential (vorher tiling_solver_nested_in_round5...)
+  (in den Gast-Bloecken entfaellt die Zeile `let _guard = TEST_LOCK...`: der Host haelt die Sperre schon, Mutex ist nicht wiedereintrittsfaehig)
+
+envelope.rs: 15 -> 12
+  row6_pair_form_lets_a_blocked_row_six_serve_the_left_hull -> row6_pair_form_adds_exactly_one_cell_per_orientation_and_costs_62
+  row6_special_counts_at_most_one_plate -> row6_special_lifts_the_projection_and_counts_at_most_one_plate (vorher ..._by_credit_and_boost)
+  adjusted_tiling_score_is_points_plus_weighted_cost_delta -> adjusted_and_value_tiling_score (vorher value_term_uses_profile_complement_and_zero_without_margin)
+
+tiling_solver.rs: 38 -> 24
+  lock_still_applies_in_tiling_phase -> tiling_lock_ignored_outside_tiling_and_applies_in_tiling (vorher stale_lock_from_last_tiling_is_ignored_outside_tiling)
+  s0_selection_can_choose_holding_chips + s0_enumeration_never_stops_while_a_placement_is_open -> s0_enumeration_and_selection (vorher s0_enumeration_includes_stopping_with_unused_chips)
+  chip_allocations_offers_distinct_choices -> greedy_chip_alloc_tradeoff_and_distinct_allocations (vorher greedy_chip_alloc_tradeoff_in_contention)
+  tiling_shaping_off_is_pure_immediate_points -> tiling_shaping_follows_toggle_and_position_discriminates
+  top_k_tilings_keeps_both_outcomes_with_different_chip_remainder -> tiling_outcome_signature_and_topk_keep_chip_remainder_outcomes (vorher tiling_outcome_signature_distinguishes_chip_remainder)
+  best_first_step_valued_biased_evaluator_flips_tied_choice, exact_or_valued_ignores_evaluator_outside_rounds_2_to_4, net_tiling_tiebreak_off_falls_back_to_exact_points, net_tiling_tiebreak_off_also_disables_the_envelope_branch_tiebreak, net_tiling_tiebreak_applies_only_in_rounds_2_to_4_and_only_when_on -> net_tiling_tiebreak_tied_candidates_and_knob (vorher net_tiling_tiebreak_default_keeps_todays_behaviour)
+  select_best_tiling_candidate_tie_picks_first_candidate_both_modes -> select_best_tiling_candidate_modes (vorher ..._mode0_is_points_times_pwin_product)
+  tiling_cache_does_not_collide_between_near_identical_states -> tiling_cache_bit_identical_and_does_not_collide (vorher tiling_cache_bit_identical_over_diverse_states)
+  projection_cache_is_bit_identical_and_does_not_collide -> projection_points_match_the_solver_and_cache_is_bit_identical (vorher projection_points_match_the_solver)
+
+tiling_enumeration.rs: 4 -> 3
+  final_score_selection_takes_highest_and_first_on_ties -> final_score_selection_basic_and_enumeration_maximum (vorher final_score_selection_matches_enumeration_maximum_and_not_below_stock)
+
+referee.rs: 3 -> 2
+  advance_iteration_cap_triggers_above_the_cap -> advance_to_decision_fresh_game_and_iteration_cap (vorher advance_to_decision_reaches_drafting_on_fresh_game)
+
+plate_builder.rs: 8 -> 5
+  mosaic_plattenbau_1_without_legacy_knob..., auto_mode_scatters_over_game_scoring_tile_ids, auto_mode_without_scoring_tile_ids_returns_none -> active_criterion_by_mode (vorher mosaic_plattenbau_0_chooses_row_builder)
+
+plate_builder_v3.rs: 3 -> 2
+  active_diagonal_softens_the_neighbour_tiebreak -> priority_map_reflects_the_ladder_and_diagonal_softening
+
+Unveraendert (n gleich): entity_row_info 3, supply 2, perspective_invariance 1, tiling_search 2.
+
+Summe: 22 Dateien, n 220 -> 153 (grep -c, Einheit Testfunktionen; Grundmenge die 22 Dateien dieses Auftrags, Stand nach Stufe 2).
+
+Bewusst NICHT zusammengelegt (Grund):
+  net.rs: eval_pair_matches_two_single_evals, eval_batch_matches_n_single_evals, batch_plans_are_built_lazily_per_n (teures Modell-Setup, Test-API; Regel 3), batch_plan_build_cost (#[ignore])
+  entity_infer.rs: from_out_in_is_the_transpose_of_from_in_out, margin_moments_leave_other_outputs_bit_identical (andere Pruefstruktur, Bit-Vergleich), forward_on_policy_only_net_panics (#[should_panic]), D3-Tests tiling_extra_channels..., tiling_assembly..., extra_columns_fold... (verschiedene Pruefstruktur), dump_* (#[ignore]), row_info_* / parametric_* (Paritaet / Feature-Vertrag)
+  mcts.rs: label_search_move_notes_penalty_overflow (andere Struktur), beide Golden-Tests, nachlauf_closed_nodes_have_even_visit_counts, search_with_tree_produces_valid_tree, search_log_text_contains_all_phases (verschiedene Funktionen)
+  margin_booked/chip_*: widths_and_layout, json_path_matches_direct_path, pinned_vector_for_python_mirror, chip_kind_table_pinned_for_python_mirror, ids_are_appended_behind_cells_and_bijective, narrow_net_does_not_pass_chip_gate (Paritaet/Feature-Vertrag/teures Netz)
+  knob_registry.rs: Waechter-Tests unangetastet; mandated_statuses_are_recorded (Bericht: Loeschkandidat, Nutzer-Entscheid, kein Zusammenlegen)
+  tiling_solver.rs: tie_mirror_off/on + mirror_place_order (TieMirrorGuard: Gueltigkeit bei verschachtelten Guards ungeprueft), tiling_cache_hit_rate_measurement (#[ignore]), tiling_key_distinguishes..., solo_full_row..., counts_cross_row..., uses_chips..., exact_or_valued_without_evaluator..., plate_weight_default_off... (eigene Eingaenge)
+  tiling_search.rs: spec_tiling_search_sims_is_optional_and_validated gehoert laut Bericht nach search_config/tests.rs (Verschieben, kein Zusammenlegen; Datei ausserhalb des Auftrags)
+  referee.rs, supply_demand.rs: matches_the_clone_based_export_for_both_players (Rust-Klon-Paritaet)
+  Nicht gestrichen trotz Bericht-Urteil D/S: batch_plan_build_cost, eval_pair_matches..., hull_total_cost_is_56_for_both_orientations (K), perspective_invariance, supply, entity_row_info.
+
+Wanduhr: zusammengelegte Zufallspartien-Tests (margin_booked 3 Bloecke, tiling_solver net_tiling_tiebreak 6x find_tied_tiling_candidates) laufen jetzt seriell statt parallel; Gesamt-CPU gleich, Laufzeit der Datei ggf. laenger (nicht gemessen).
+
+Nachgezogene Verweise auf umbenannte/entfallene Testnamen (nur Namen ersetzt):
+  evaluations/PREREG_code_cleanup_closeout.md, PREREG_entity_net_tiling.md, PREREG_heuristic_v2_long_rows.md, PREREG_ppo_entity_training.md, PREREG_round_transition_search_sampling.md, PREREG_v22_window.md, PREREG_entity_value_target.md, tools/chains/entity_g2_b16_report.md, tools/probes/target_audit.py, tools/tests/test_margin_booked_features.py, engine/src/{margin_booked,supply_demand,tiling_solver}.rs (Kommentare)
+  NICHT nachgezogen (Produktionsdateien, andere Agenten): engine/src/py.rs:1808 (greedy_chip_alloc_tradeoff_in_contention -> greedy_chip_alloc_tradeoff_and_distinct_allocations), engine/src/features.rs:3479 (mcts.rs::none_outside_drafting -> no_search_result_outside_drafting)

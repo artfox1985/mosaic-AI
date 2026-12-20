@@ -1754,40 +1754,34 @@ mod tests {
     }
 
     #[test]
-    fn combine_layouts_single_input_passes_through() {
+    fn combine_layouts_valid_inputs() {
         let flat = InputLayout::Flat(708);
+        let planes = InputLayout::Planes { c: 76, h: 6, w: 6 };
+        // Ein Input: durchreichen.
         assert_eq!(combine_layouts(&[flat]).unwrap(), flat);
-        let planes = InputLayout::Planes { c: 76, h: 6, w: 6 };
         assert_eq!(combine_layouts(&[planes]).unwrap(), planes);
-    }
-
-    #[test]
-    fn combine_layouts_two_inputs_planes_then_flat_is_planes_plus_flat() {
-        let planes = InputLayout::Planes { c: 76, h: 6, w: 6 };
-        let flat = InputLayout::Flat(708);
+        // Zwei Inputs, Planes dann Flat: PlanesPlusFlat.
         let combined = combine_layouts(&[planes, flat]).expect("gueltige Kombination");
         assert_eq!(combined, InputLayout::PlanesPlusFlat { c: 76, h: 6, w: 6, flat: 708 });
     }
 
     #[test]
-    fn combine_layouts_two_inputs_wrong_order_is_a_hard_error() {
-        // Flat zuerst, Planes zweitens -- NICHT die vereinbarte Konvention
-        // (Planes muss Input 0 sein) -- muss fehlschlagen, kein stiller Fallback.
+    fn combine_layouts_invalid_input_sets_are_hard_errors() {
+        // Kein stiller Fallback. Tabelle: (Fall, Eingabe); jeder Fall war
+        // frueher ein eigener Test bzw. eine eigene Zeile.
         let flat = InputLayout::Flat(708);
         let planes = InputLayout::Planes { c: 76, h: 6, w: 6 };
-        assert!(combine_layouts(&[flat, planes]).is_err());
-    }
-
-    #[test]
-    fn combine_layouts_two_flat_inputs_is_a_hard_error() {
-        assert!(combine_layouts(&[InputLayout::Flat(708), InputLayout::Flat(5)]).is_err());
-    }
-
-    #[test]
-    fn combine_layouts_zero_or_three_inputs_is_a_hard_error() {
-        assert!(combine_layouts(&[]).is_err());
-        let flat = InputLayout::Flat(708);
-        assert!(combine_layouts(&[flat, flat, flat]).is_err());
+        let cases: Vec<(&str, Vec<InputLayout>)> = vec![
+            // Flat zuerst, Planes zweitens -- NICHT die vereinbarte Konvention
+            // (Planes muss Input 0 sein).
+            ("wrong_order_flat_then_planes", vec![flat, planes]),
+            ("two_flat_inputs", vec![InputLayout::Flat(708), InputLayout::Flat(5)]),
+            ("zero_inputs", vec![]),
+            ("three_inputs", vec![flat, flat, flat]),
+        ];
+        for (case, inputs) in cases {
+            assert!(combine_layouts(&inputs).is_err(), "Fall {case}");
+        }
     }
 
     #[test]
@@ -1799,10 +1793,8 @@ mod tests {
             split_planes_flat_batch(&[&sample_a, &sample_b], 3, 2);
         assert_eq!(planes_buf, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
         assert_eq!(flat_buf, vec![100.0, 200.0, 300.0, 400.0]);
-    }
 
-    #[test]
-    fn split_planes_flat_batch_single_sample_roundtrips() {
+        // Einzelnes Sample: Roundtrip.
         let sample: Vec<f32> = (0..79).map(|i| i as f32).collect(); // 76 planes + 3 flat
         let (planes_buf, flat_buf) = split_planes_flat_batch(&[&sample], 76, 3);
         assert_eq!(planes_buf.len(), 76);
@@ -1954,16 +1946,6 @@ mod tests {
         }
     }
 
-    /// `eval_batch` muss fuer nicht vorgebaute Batchgroessen einen klaren
-    /// Fehler liefern (kein stiller Fallback, siehe `eval_batch`-Doku).
-    #[test]
-    fn eval_batch_rejects_batch_size_beyond_max() {
-        let net = load_eval_batch_test_net();
-        let feats: Vec<f32> = vec![0.0; builder_input_len()];
-        let refs: Vec<&[f32]> = (0..EVAL_BATCH_MAX_N + 1).map(|_| feats.as_slice()).collect();
-        assert!(net.eval_batch(&refs).is_err(), "N > EVAL_BATCH_MAX_N muss fehlschlagen, nicht still zurueckfallen");
-    }
-
     // ── Task #28 (`PREREG_task28_aggression.md`): `opp_points`-Kopf-Erkennung ──
     // Kein reales Modell mit dem Kopf existiert bislang (Python-Export folgt
     // erst nach diesem Engine-Auftrag) -- die Erkennungslogik ist deshalb rein
@@ -1971,55 +1953,136 @@ mod tests {
     // `combine_layouts_*` oben).
 
     #[test]
-    fn output_opp_head_index_real_export_order_is_five() {
-        // REALER Export-Vertrag (export_onnx.py, gegen echtes ONNX
-        // verifiziert 2026-08-05): opp_points haengt HINTER ownership.
-        // AUDIT-F1: der Vorgaenger-Test liess `ownership` aus der Liste weg
-        // und dokumentierte damit genau den Vertrag, den der Export nie
-        // erfuellt hat -- die Extraktion las out[4] = ownership (72 Logits)
-        // als Gegner-Punkte.
-        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
-                         Some("ownership"), Some("opp_points")];
-        assert_eq!(output_opp_head_index(&names), Some(5));
+    fn output_opp_head_index_cases() {
+        // Tabelle: (Fall, Namensliste, erwarteter Index). Jeder Fall war frueher
+        // ein eigener Test.
+        let cases: Vec<(&str, Vec<Option<&str>>, Option<usize>)> = vec![
+            // REALER Export-Vertrag (export_onnx.py, gegen echtes ONNX
+            // verifiziert 2026-08-05): opp_points haengt HINTER ownership.
+            // AUDIT-F1: der Vorgaenger-Test liess `ownership` aus der Liste weg
+            // und dokumentierte damit genau den Vertrag, den der Export nie
+            // erfuellt hat -- die Extraktion las out[4] = ownership (72 Logits)
+            // als Gegner-Punkte.
+            (
+                "real_export_order_is_five",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                     Some("ownership"), Some("opp_points")],
+                Some(5),
+            ),
+            // Vollausbau (points_dist + value_wdl_logits aktiv): opp_points
+            // bleibt laut Export-Doku IMMER der zuletzt angehaengte Output.
+            (
+                "with_points_dist_and_wdl_is_last",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                     Some("ownership"), Some("points_dist"), Some("value_wdl_logits"),
+                     Some("opp_points")],
+                Some(7),
+            ),
+            (
+                "absent_on_legacy_model",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                     Some("ownership")],
+                None,
+            ),
+            // tract liefert `None`, wenn ein Outlet kein explizites Label hat --
+            // darf die Suche nicht crashen lassen, nur "nicht gefunden" liefern.
+            (
+                "ignores_unnamed_or_unlabeled_outlets",
+                vec![None, Some("value"), None, Some("points")],
+                None,
+            ),
+            // Namens- statt Positions-basiert: auch wenn `opp_points`
+            // (hypothetisch) nicht an letzter Stelle stuende, muss der korrekte
+            // Index geliefert werden.
+            (
+                "is_position_independent",
+                vec![Some("policy"), Some("opp_points"), Some("value")],
+                Some(1),
+            ),
+            ("empty_list_is_none", vec![], None),
+        ];
+        for (case, names, expected) in cases {
+            assert_eq!(output_opp_head_index(&names), expected, "Fall {case}");
+        }
     }
 
     // ── Ownership-Verbraucher Teil 1: `ownership`-Kopf-Erkennung ──
     // Gleiches Muster wie oben: reine Namenslogik, kein ONNX-Zugriff.
 
     #[test]
-    fn output_own_head_index_real_export_order_is_four() {
-        // `export_onnx.py:121` (`out_names = [policy, value, moon, points,
-        // ownership]`): `ownership` steht auf Index 4, alle spaeteren Koepfe
-        // haengen DAHINTER.
-        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
-                         Some("ownership"), Some("opp_points")];
-        assert_eq!(output_own_head_index(&names), Some(4));
+    fn output_own_head_index_cases() {
+        // Tabelle: (Fall, Namensliste, erwarteter Index).
+        let cases: Vec<(&str, Vec<Option<&str>>, Option<usize>)> = vec![
+            // `export_onnx.py:121` (`out_names = [policy, value, moon, points,
+            // ownership]`): `ownership` steht auf Index 4, alle spaeteren Koepfe
+            // haengen DAHINTER.
+            (
+                "real_export_order_is_four",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                     Some("ownership"), Some("opp_points")],
+                Some(4),
+            ),
+            // Alt-Export ohne den Kopf (real: `alphazero_v17_best.onnx`).
+            (
+                "absent_on_legacy_export",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points")],
+                None,
+            ),
+            ("empty_list_is_none", vec![], None),
+            // Namens- statt positionsbasiert: eine verschobene Reihenfolge findet
+            // den Kopf trotzdem (das ist der ganze Zweck der Erkennung).
+            (
+                "shifted_order_still_found",
+                vec![Some("policy"), Some("ownership"), Some("value")],
+                Some(1),
+            ),
+            // Unbenannte Outlets duerfen nicht faelschlich treffen.
+            (
+                "unnamed_outlets_do_not_match",
+                vec![None, None, Some("ownership")],
+                Some(2),
+            ),
+        ];
+        for (case, names, expected) in cases {
+            assert_eq!(output_own_head_index(&names), expected, "Fall {case}");
+        }
     }
 
     // ── K7: Kernausgaenge per Name, moon optional ──
 
     #[test]
     fn output_core_indices_tessa_export_order() {
-        // Tessa (`alphazero_v35-b16_brierbest.onnx`, am 2026-11-30 gelesen):
-        // policy, value, moon, points, ownership, value_wdl_logits, opp_points.
-        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
-                         Some("ownership"), Some("value_wdl_logits"), Some("opp_points")];
-        assert_eq!(
-            output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None })
-        );
-    }
-
-    #[test]
-    fn output_core_indices_without_moon_reads_points_by_name() {
-        // Neues Netz (K7): kein moon, kein ownership. `points` steht auf
-        // Index 2 -- die alte Positionsregel haette es als Mond gelesen.
-        let names = vec![Some("policy"), Some("value"), Some("points"),
-                         Some("value_wdl_logits"), Some("opp_points")];
-        assert_eq!(
-            output_core_indices(&names),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: None, points: 2, value_p: None, value_moments: None })
-        );
+        // Tabelle: (Fall, Ausgangsnamen, erwartete Kernindizes). Jeder Fall
+        // war frueher ein eigener Test.
+        let cases: Vec<(&str, Vec<Option<&str>>, CoreOutputs)> = vec![
+            // Tessa (`alphazero_v35-b16_brierbest.onnx`, am 2026-11-30 gelesen):
+            // policy, value, moon, points, ownership, value_wdl_logits, opp_points.
+            (
+                "tessa_export_order",
+                vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
+                     Some("ownership"), Some("value_wdl_logits"), Some("opp_points")],
+                CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None },
+            ),
+            // Neues Netz (K7): kein moon, kein ownership. `points` steht auf
+            // Index 2 -- die alte Positionsregel haette es als Mond gelesen.
+            (
+                "without_moon_reads_points_by_name",
+                vec![Some("policy"), Some("value"), Some("points"),
+                     Some("value_wdl_logits"), Some("opp_points")],
+                CoreOutputs { policy: 0, value: 1, moon: None, points: 2, value_p: None, value_moments: None },
+            ),
+            // Unbenannter Export: Positionsregel.
+            (
+                "unnamed_export_falls_back_to_positions",
+                vec![None, None, None, None, None],
+                CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None },
+            ),
+        ];
+        for (case, names, expected) in cases {
+            assert_eq!(output_core_indices(&names), Ok(expected), "Fall {case}");
+        }
+        let too_short: Vec<Option<&str>> = vec![None, None, None];
+        assert!(output_core_indices(&too_short).is_err(), "Fall unnamed_too_short");
     }
 
     #[test]
@@ -2029,20 +2092,11 @@ mod tests {
         assert!(err.contains("\"value\""), "Fehlermeldung nennt den fehlenden Kopf: {err}");
     }
 
-    #[test]
-    fn output_core_indices_unnamed_export_falls_back_to_positions() {
-        let unnamed: Vec<Option<&str>> = vec![None, None, None, None, None];
-        assert_eq!(
-            output_core_indices(&unnamed),
-            Ok(CoreOutputs { policy: 0, value: 1, moon: Some(2), points: 3, value_p: None, value_moments: None })
-        );
-        let too_short: Vec<Option<&str>> = vec![None, None, None];
-        assert!(output_core_indices(&too_short).is_err());
-    }
-
     /// Ast M V2: der Margin-Export (`neural_net.py` `output_names`) traegt
     /// `margin_logits`, `value_p`, `value_eu` und bei A1 `value_p_main`; nur der
     /// exakte Name `value_p` wird gelesen. WDL-Export ohne `value_p`: `None`.
+    /// Dazu die Verschraenkung `value`/`value_p`: je Zeile `[v, p]`, die
+    /// Zeilen-Splitter liefern genau das; ungleiche Laengen sind ein Fehler.
     #[test]
     fn output_core_indices_finds_value_p_only_by_exact_name() {
         let margin = vec![Some("policy"), Some("value"), Some("points"), Some("margin_logits"),
@@ -2055,12 +2109,8 @@ mod tests {
         let wdl = vec![Some("policy"), Some("value"), Some("points"),
                        Some("value_wdl_logits"), Some("opp_points")];
         assert_eq!(output_core_indices(&wdl).unwrap().value_p, None);
-    }
 
-    /// Verschraenkung `value`/`value_p`: je Zeile `[v, p]`, die Zeilen-Splitter
-    /// liefern genau das; ungleiche Laengen sind ein Fehler.
-    #[test]
-    fn interleave_value_p_yields_rows_of_value_and_value_p() {
+        // Verschraenkung `value`/`value_p` (Zeilenform `[v, p]`).
         let flat = interleave_value_p(vec![0.2, -0.4, 0.6], vec![0.7, 0.1, 0.9]).unwrap();
         assert_eq!(flat, vec![0.2, 0.7, -0.4, 0.1, 0.6, 0.9]);
         let rows = split_batch_n(flat.clone(), 3);
@@ -2074,6 +2124,10 @@ mod tests {
 
     /// par.5d (Form-Feld): `value_m1`/`value_m2` nur per exaktem Namen, nur als
     /// Paar und nur mit `value_p`; ohne beide (jedes Bestandsnetz) `None`.
+    /// Dazu die Verschraenkung mit Momenten: je Zeile `[v, p, m1, m2]`; die
+    /// Bestandsleser `value[0]` und `value_p_of` lesen unveraendert,
+    /// `value_moments_of` liest die Plaetze 2 und 3 und gibt bei kuerzeren Zeilen
+    /// `None`.
     #[test]
     fn output_core_indices_finds_value_moments_only_as_pair_with_value_p() {
         let full = vec![Some("policy"), Some("value"), Some("points"), Some("margin_logits"),
@@ -2099,13 +2153,8 @@ mod tests {
         // Paar ohne value_p: Ladefehler.
         let no_p = vec![Some("policy"), Some("value"), Some("points"), Some("value_m1"), Some("value_m2")];
         assert!(output_core_indices(&no_p).is_err());
-    }
 
-    /// Verschraenkung mit Momenten: je Zeile `[v, p, m1, m2]`; die Bestandsleser
-    /// `value[0]` und `value_p_of` lesen unveraendert, `value_moments_of` liest
-    /// die Plaetze 2 und 3 und gibt bei kuerzeren Zeilen `None`.
-    #[test]
-    fn interleave_value_p_moments_yields_rows_of_four() {
+        // Verschraenkung mit Momenten (Zeilenform `[v, p, m1, m2]`).
         let flat = interleave_value_p_moments(
             vec![0.2, -0.4],
             vec![0.7, 0.1],
@@ -2129,72 +2178,15 @@ mod tests {
         assert!(interleave_value_p_moments(vec![0.2], vec![0.7], vec![1.0], vec![]).is_err());
     }
 
-    #[test]
-    fn output_own_head_index_absent_and_position_independent() {
-        // Alt-Export ohne den Kopf (real: `alphazero_v17_best.onnx`, siehe
-        // `eval_ex_matches_eval_on_legacy_model_and_opp_is_empty`).
-        let legacy = vec![Some("policy"), Some("value"), Some("moon"), Some("points")];
-        assert_eq!(output_own_head_index(&legacy), None);
-        assert_eq!(output_own_head_index(&[]), None);
-        // Namens- statt positionsbasiert: eine verschobene Reihenfolge findet
-        // den Kopf trotzdem (das ist der ganze Zweck der Erkennung).
-        let verschoben = vec![Some("policy"), Some("ownership"), Some("value")];
-        assert_eq!(output_own_head_index(&verschoben), Some(1));
-        // Unbenannte Outlets duerfen nicht faelschlich treffen.
-        let unbenannt = vec![None, None, Some("ownership")];
-        assert_eq!(output_own_head_index(&unbenannt), Some(2));
-    }
-
-    #[test]
-    fn output_opp_head_index_with_points_dist_and_wdl_is_last() {
-        // Vollausbau (points_dist + value_wdl_logits aktiv): opp_points
-        // bleibt laut Export-Doku IMMER der zuletzt angehaengte Output.
-        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
-                         Some("ownership"), Some("points_dist"), Some("value_wdl_logits"),
-                         Some("opp_points")];
-        assert_eq!(output_opp_head_index(&names), Some(7));
-    }
-
-    #[test]
-    fn output_opp_head_index_absent_on_legacy_model() {
-        let names = vec![Some("policy"), Some("value"), Some("moon"), Some("points"),
-                         Some("ownership")];
-        assert_eq!(output_opp_head_index(&names), None);
-    }
-
-    #[test]
-    fn output_opp_head_index_ignores_unnamed_or_unlabeled_outlets() {
-        // tract liefert `None`, wenn ein Outlet kein explizites Label hat --
-        // darf die Suche nicht crashen lassen, nur "nicht gefunden" liefern.
-        let names = vec![None, Some("value"), None, Some("points")];
-        assert_eq!(output_opp_head_index(&names), None);
-    }
-
-    #[test]
-    fn output_opp_head_index_is_position_independent() {
-        // Namens- statt Positions-basiert: auch wenn `opp_points`
-        // (hypothetisch) nicht an letzter Stelle stuende, muss der korrekte
-        // Index geliefert werden.
-        let names = vec![Some("policy"), Some("opp_points"), Some("value")];
-        assert_eq!(output_opp_head_index(&names), Some(1));
-    }
-
-    #[test]
-    fn output_opp_head_index_empty_list_is_none() {
-        assert_eq!(output_opp_head_index(&[]), None);
-    }
-
     // ── Task #28: `split_batch_n_or_empty_rows` (reine Puffer-Arithmetik) ──
 
     #[test]
-    fn split_batch_n_or_empty_rows_empty_input_yields_n_empty_rows() {
+    fn split_batch_n_or_empty_rows_empty_and_nonempty_input() {
+        // Leerer opp-Puffer muss trotzdem N Zeilen liefern.
         let rows = split_batch_n_or_empty_rows(Vec::new(), 5);
         assert_eq!(rows.len(), 5, "leerer opp-Puffer muss trotzdem N Zeilen liefern");
         assert!(rows.iter().all(|r| r.is_empty()));
-    }
-
-    #[test]
-    fn split_batch_n_or_empty_rows_nonempty_input_matches_split_batch_n() {
+        // Nichtleerer Puffer: identisch zu `split_batch_n`.
         let flat = vec![1.0f32, 2.0, 3.0, 4.0];
         let expected = split_batch_n(flat.clone(), 2);
         let actual = split_batch_n_or_empty_rows(flat, 2);

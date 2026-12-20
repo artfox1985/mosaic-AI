@@ -359,29 +359,11 @@ mod tests {
         assert_eq!(capped.completions.len(), 1);
     }
 
-    /// SR5-Wahl: hoechster Endstand gewinnt (Punkte unterscheiden die Abschluesse,
-    /// die Endwertung ist auf demselben Brett gleich), Gleichstand: der zuerst
-    /// gefundene.
-    #[test]
-    fn final_score_selection_takes_highest_and_first_on_ties() {
-        let s = round5_chip_state();
-        let end = crate::scoring::calculate_end_scoring(&s.players[0], &s.scoring_tile_ids).total;
-        let cs = vec![
-            outcome(&s, 2, TilingStep::End),
-            outcome(&s, 5, TilingStep::Chips { row: 2, chips: vec![0] }),
-            outcome(&s, 5, TilingStep::Chips { row: 3, chips: vec![1] }),
-            outcome(&s, 1, TilingStep::End),
-        ];
-        assert_eq!(select_completion_by_final_score(&cs, 0), Some((1, 5 + end)));
-        assert_eq!(select_completion_by_final_score(&[], 0), None);
-        assert_eq!(completion_final_score(&cs[0], 0), 2 + end);
-    }
-
     /// Auf einer echten Stellung: die Wahl ist das Maximum der Aufzaehlung, und
     /// bei vollstaendiger Menge nicht schlechter als der Bestand
     /// (`round5_best_outcome`); die Bestandswahl rechnet dieselbe Formel.
     #[test]
-    fn final_score_selection_matches_enumeration_maximum_and_not_below_stock() {
+    fn final_score_selection_basic_and_enumeration_maximum() {
         let s = round5_chip_state();
         let e = enumerate_tiling_completions(&s, 0);
         assert!(!e.budget_exhausted && !e.cap_hit);
@@ -395,6 +377,23 @@ mod tests {
         assert!(leaves >= 1);
         assert_eq!(completion_final_score(&b, 0), b_score);
         assert!(v >= b_score, "vollstaendige Aufzaehlung darf nicht unter dem Bestand liegen: {v} < {b_score}");
+        // --- frueher eigener Test `final_score_selection_takes_highest_and_first_on_ties` ---
+        // SR5-Wahl: hoechster Endstand gewinnt (Punkte unterscheiden die Abschluesse,
+        // die Endwertung ist auf demselben Brett gleich), Gleichstand: der zuerst
+        // gefundene.
+        {
+            let s = round5_chip_state();
+            let end = crate::scoring::calculate_end_scoring(&s.players[0], &s.scoring_tile_ids).total;
+            let cs = vec![
+                outcome(&s, 2, TilingStep::End),
+                outcome(&s, 5, TilingStep::Chips { row: 2, chips: vec![0] }),
+                outcome(&s, 5, TilingStep::Chips { row: 3, chips: vec![1] }),
+                outcome(&s, 1, TilingStep::End),
+            ];
+            assert_eq!(select_completion_by_final_score(&cs, 0), Some((1, 5 + end)));
+            assert_eq!(select_completion_by_final_score(&[], 0), None);
+            assert_eq!(completion_final_score(&cs[0], 0), 2 + end);
+        }
     }
 
     /// Binding-Inneres: Zahl und Reihenfolge wie die Aufzaehlung, Form = `final_state` mit

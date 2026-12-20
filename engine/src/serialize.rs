@@ -2819,13 +2819,6 @@ mod json_to_state_exact_tests {
         assert!(mismatches.is_empty(), "{label}: Roundtrip-JSON weicht ab:\n{}", mismatches.join("\n"));
     }
 
-    #[test]
-    fn roundtrip_exact_fresh_game_start_placement() {
-        let mut rng = StdRng::seed_from_u64(31);
-        let state = crate::state::setup_new_game(names(), 0, &mut rng);
-        assert_roundtrip_exact(&state, "frischer Spielstart (start_placement)");
-    }
-
     /// Audit-Befund 2026-12-19: ein Tiling-Zustand mit einem fertigen Spieler
     /// ueberlebt den Rundtrip; ohne fertigen Spieler bleibt das Feld weg
     /// (Bestand Byte fuer Byte).
@@ -2920,66 +2913,11 @@ mod json_to_state_exact_tests {
         assert!(plain.get("dome_pool_known_blocks").is_none());
     }
 
-    #[test]
-    fn roundtrip_exact_random_walk_multi_round() {
-        let seed = 3101u64;
-        let mut rng = StdRng::seed_from_u64(seed);
-        let mut game = Game::start(names(), 0, crate::scoring::sample_valid_scoring_ids(3, &mut rng), &mut rng);
-        for pi in [1usize, 0usize] {
-            let (tile_id, r, c, rot) = crate::self_play::choose_start_placement(&game.state, pi).unwrap();
-            crate::game::apply_start_placement(&mut game.state, pi, tile_id, r, c, rot).unwrap();
-        }
-        let mut n_checked = 0usize;
-        let mut n_pending_checked = 0usize;
-        let mut steps = 0u32;
-        const MAX_STEPS: u32 = 4000;
-        while game.state.round_number < NUM_ROUNDS && steps < MAX_STEPS {
-            steps += 1;
-            match game.state.phase {
-                Phase::Drafting => {
-                    let actions = drafting_actions(&game.state);
-                    if actions.is_empty() {
-                        break;
-                    }
-                    let is_pending = game.state.pending_dome_choice.is_some()
-                        || !game.state.pending_stack_draw.is_empty();
-                    assert_roundtrip_exact(&game.state, &format!("random_walk Schritt {steps} (drafting)"));
-                    n_checked += 1;
-                    if is_pending {
-                        n_pending_checked += 1;
-                    }
-                    let idx = rng.random_range(0..actions.len());
-                    game.apply_drafting(&actions[idx]).unwrap_or_else(|e| {
-                        panic!("random_walk Schritt {steps}: apply_drafting fehlgeschlagen: {e}")
-                    });
-                }
-                Phase::Tiling => {
-                    for pi in 0..2 {
-                        loop {
-                            let acts = game.valid_tiling_actions(pi);
-                            let Some(a) = acts.first().copied() else { break };
-                            game.apply_single_tiling(pi, &a).unwrap_or_else(|e| {
-                                panic!("random_walk Tiling-Platzierung fehlgeschlagen: {e}")
-                            });
-                        }
-                        game.apply_tiling(&TilingMove::EndTiling { player: pi }, &mut rng).unwrap_or_else(|e| {
-                            panic!("random_walk EndTiling fehlgeschlagen: {e}")
-                        });
-                    }
-                }
-                _ => break,
-            }
-        }
-        assert!(steps < MAX_STEPS, "random_walk: MAX_STEPS erreicht, vermutlich Endlos-Schleife");
-        assert!(n_checked > 20, "erwartet viele geprüfte Drafting-Zustände, war {n_checked}");
-        assert!(n_pending_checked > 0, "erwartet mind. 1 PendingDomeChoice-/Stapel-Zwischenzustand, war {n_pending_checked}");
-    }
-
     /// Treibt eine Zufallspartie, bis `pending_dome_choice` genau die
     /// gewünschte Variante trägt (`want_from_draw_stack`: false =
     /// `FromDisplay`, true = `FromDrawStack`), dann `assert_roundtrip_exact`
     /// GENAU an dieser Stelle -- gezielter Test statt Zufallstreffer wie bei
-    /// `roundtrip_exact_random_walk_multi_round` (par.8d, Bau-Vorgabe:
+    /// dem Walk in `roundtrip_exact_many_real_games` (par.8d, Bau-Vorgabe:
     /// "mindestens ein Test für den exact-Rundtrip des pending-
     /// Zwischenzustands").
     fn drive_until_pending_variant(seed: u64, want_from_draw_stack: bool) -> Option<Game> {
@@ -3033,31 +2971,37 @@ mod json_to_state_exact_tests {
         None
     }
 
+    /// Tabelle exakter Roundtrips auf gezielt erzeugten Zustaenden
+    /// (zusammengelegt aus roundtrip_exact_fresh_game_start_placement,
+    /// roundtrip_exact_pending_dome_choice_from_display und
+    /// roundtrip_exact_pending_dome_choice_from_draw_stack): frischer
+    /// Spielstart, `pending_dome_choice` = FromDisplay, = FromDrawStack.
     #[test]
-    fn roundtrip_exact_pending_dome_choice_from_display() {
-        let found = (1u64..60).find_map(|seed| drive_until_pending_variant(seed, false));
-        let game = found.expect("kein Seed unter 1..60 erreichte einen FromDisplay-Zwischenzustand");
-        assert!(matches!(
-            game.state.pending_dome_choice,
-            Some(crate::moves::PendingDomeChoice::FromDisplay { .. })
-        ));
-        assert_roundtrip_exact(&game.state, "pending_dome_choice = FromDisplay");
-    }
+    fn roundtrip_exact_fresh_start_and_pending_dome_choice_states() {
+        // Fall frischer Spielstart.
+        let mut rng = StdRng::seed_from_u64(31);
+        let state = crate::state::setup_new_game(names(), 0, &mut rng);
+        assert_roundtrip_exact(&state, "frischer Spielstart (start_placement)");
 
-    #[test]
-    fn roundtrip_exact_pending_dome_choice_from_draw_stack() {
-        let found = (1u64..60).find_map(|seed| drive_until_pending_variant(seed, true));
-        let game = found.expect("kein Seed unter 1..60 erreichte einen FromDrawStack-Zwischenzustand");
-        assert!(matches!(
-            game.state.pending_dome_choice,
-            Some(crate::moves::PendingDomeChoice::FromDrawStack { .. })
-        ));
-        assert_roundtrip_exact(&game.state, "pending_dome_choice = FromDrawStack");
+        // Faelle pending_dome_choice: (want_from_draw_stack, Variantenname).
+        for (want_from_draw_stack, variant) in [(false, "FromDisplay"), (true, "FromDrawStack")] {
+            let found = (1u64..60).find_map(|seed| drive_until_pending_variant(seed, want_from_draw_stack));
+            let game = found
+                .unwrap_or_else(|| panic!("kein Seed unter 1..60 erreichte einen {variant}-Zwischenzustand"));
+            let is_wanted = if want_from_draw_stack {
+                matches!(game.state.pending_dome_choice, Some(crate::moves::PendingDomeChoice::FromDrawStack { .. }))
+            } else {
+                matches!(game.state.pending_dome_choice, Some(crate::moves::PendingDomeChoice::FromDisplay { .. }))
+            };
+            assert!(is_wanted, "Fall {variant}: Zwischenzustand hat die falsche Variante");
+            assert_roundtrip_exact(&game.state, &format!("pending_dome_choice = {variant}"));
+        }
     }
 
     /// Koordinator-Auftrag par.2: "baue einen ERSCHOEPFENDEN Roundtrip-Check
     /// auf ECHTEN Partie-Zustaenden" -- nicht nur EIN Random-Walk-Seed
-    /// (`roundtrip_exact_random_walk_multi_round`), sondern viele echte,
+    /// (der frueher eigenstaendige Walk `roundtrip_exact_random_walk_multi_round`
+    /// ist hier aufgegangen), sondern viele echte,
     /// bis zum Spielende (Runde 5, `Phase::End`/Endwertung) durchgespielte
     /// Partien, JEDER Drafting-Entscheidungspunkt gegen `assert_roundtrip_exact`
     /// geprueft -- deckt insbesondere die selteneren Randfaelle ab, die ein
@@ -3329,15 +3273,15 @@ mod json_to_state_tests {
         );
     }
 
+    /// Zusammengelegt aus roundtrip_fresh_game_start_placement und
+    /// roundtrip_after_start_tiles_placed: stabiler Roundtrip am frischen
+    /// Spielstart und nach der Startkuppel-Platzierung.
     #[test]
-    fn roundtrip_fresh_game_start_placement() {
+    fn roundtrip_after_start_tiles_placed() {
         let mut rng = StdRng::seed_from_u64(1);
         let state = setup_new_game(names(), 0, &mut rng);
         assert_roundtrip_stable(&state, 999, "frischer Spielstart (start_placement)");
-    }
 
-    #[test]
-    fn roundtrip_after_start_tiles_placed() {
         let mut rng = StdRng::seed_from_u64(2);
         let mut game = Game::start(names(), 0, crate::scoring::sample_valid_scoring_ids(3, &mut rng), &mut rng);
         for pi in [1usize, 0usize] {
@@ -3416,25 +3360,15 @@ mod json_to_state_tests {
         (n_drafting_checked, n_pending_situations_checked)
     }
 
+    /// Tabelle ueber die Seeds 11, 2027 und 555 (zusammengelegt aus
+    /// roundtrip_random_walk_multi_round_seed_a/_b/_c): derselbe Walk je Seed.
     #[test]
-    fn roundtrip_random_walk_multi_round_seed_a() {
-        let (checked, pending) = random_walk(11);
-        assert!(checked > 20, "erwartet viele geprüfte Drafting-Zustände, war {checked}");
-        assert!(pending > 0, "erwartet mind. 1 PendingDomeChoice-/Stapel-Zwischenzustand, war {pending}");
-    }
-
-    #[test]
-    fn roundtrip_random_walk_multi_round_seed_b() {
-        let (checked, pending) = random_walk(2027);
-        assert!(checked > 20, "erwartet viele geprüfte Drafting-Zustände, war {checked}");
-        assert!(pending > 0, "erwartet mind. 1 PendingDomeChoice-/Stapel-Zwischenzustand, war {pending}");
-    }
-
-    #[test]
-    fn roundtrip_random_walk_multi_round_seed_c() {
-        let (checked, pending) = random_walk(555);
-        assert!(checked > 20, "erwartet viele geprüfte Drafting-Zustände, war {checked}");
-        assert!(pending > 0, "erwartet mind. 1 PendingDomeChoice-/Stapel-Zwischenzustand, war {pending}");
+    fn roundtrip_random_walk_multi_round_seeds() {
+        for seed in [11u64, 2027, 555] {
+            let (checked, pending) = random_walk(seed);
+            assert!(checked > 20, "seed {seed}: erwartet viele geprüfte Drafting-Zustände, war {checked}");
+            assert!(pending > 0, "seed {seed}: erwartet mind. 1 PendingDomeChoice-/Stapel-Zwischenzustand, war {pending}");
+        }
     }
 
     /// json_to_state muss auf einem strukturell VÖLLIG anderen Zustand
@@ -3686,6 +3620,17 @@ mod dome_pool_view_tests {
         );
         assert_eq!(blocks2[1]["own"], json!(true));
         assert_eq!(blocks2[1]["types"], json!(foreign_types));
+
+        // Zusammengelegt aus fresh_game_has_no_known_blocks: Bestandsfall
+        // (Spielaufbau, Alt-JSONs): alles unbekannt.
+        let mut rng = StdRng::seed_from_u64(5);
+        let fresh = setup_new_game(names(), 0, &mut rng);
+        let v = state_to_json(&fresh, true);
+        assert_eq!(v["dome_pool_view"]["blocks"], json!([]));
+        assert_eq!(
+            v["dome_pool_view"]["unknown_prefix"],
+            json!(fresh.dome_tile_pool.len())
+        );
     }
 
     #[test]
@@ -3713,18 +3658,6 @@ mod dome_pool_view_tests {
         );
     }
 
-    #[test]
-    fn fresh_game_has_no_known_blocks() {
-        // Bestandsfall (Spielaufbau, Alt-JSONs): alles unbekannt.
-        let mut rng = StdRng::seed_from_u64(5);
-        let state = setup_new_game(names(), 0, &mut rng);
-        let v = state_to_json(&state, true);
-        assert_eq!(v["dome_pool_view"]["blocks"], json!([]));
-        assert_eq!(
-            v["dome_pool_view"]["unknown_prefix"],
-            json!(state.dome_tile_pool.len())
-        );
-    }
 }
 
 #[cfg(test)]

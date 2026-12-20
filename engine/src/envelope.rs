@@ -1553,6 +1553,52 @@ mod tests {
         assert_eq!(HullForm::from_u8(2), Some(HullForm::Row6Pair));
         assert_eq!(HullForm::from_u8(0), None);
         assert_eq!(HullForm::from_u8(HULL_FORM_MAX + 1), None);
+        // --- frueher eigener Test `row6_pair_form_lets_a_blocked_row_six_serve_the_left_hull` ---
+        // par.8.15 Teil B, der gemeinte Fall: Reihe 6 (Rot) findet in der
+        // Rasterzeile 5 nur bei (5,1) eine annehmende Zelle. Im Dreieck liegt
+        // (5,1) in KEINER Orientierung ((5,0) links, (5,5) rechts) -- die Reihe
+        // kann die Huelle nicht mehr bedienen. Mit `Row6Pair` ist (5,1) die
+        // zweite LINKE Huellenzelle, und das Praedikat kippt auf JA.
+        {
+            let mut board = board_with(&[]);
+            for c in 0..6 {
+                let sp = board.dome_grid.get_space_mut(5, c).unwrap();
+                sp.space_type = SpaceType::Normal;
+                sp.required_color =
+                    Some(if c == 1 { crate::tile::TileColor::Rot } else { crate::tile::TileColor::Blau });
+            }
+            board.pattern_lines[5].color = Some(crate::tile::TileColor::Rot);
+            board.pattern_lines[5].tiles = vec![crate::tile::TileColor::Rot; 3];
+            let rot = crate::tile::TileColor::Rot;
+            for hull in [Hull::Left, Hull::Right] {
+                assert!(
+                    !row_can_serve_hull_in(&board, 5, rot, hull, HullForm::Triangle),
+                    "Dreieck {hull:?}: Reihe 6 ist blockiert"
+                );
+                assert!(!row_can_serve_hull(&board, 5, rot, hull), "Wrapper = Dreieck");
+            }
+            assert!(
+                row_can_serve_hull_in(&board, 5, rot, Hull::Left, HullForm::Row6Pair),
+                "Row6Pair: (5,1) ist die zweite linke Huellenzelle"
+            );
+            assert!(
+                !row_can_serve_hull_in(&board, 5, rot, Hull::Right, HullForm::Row6Pair),
+                "Row6Pair RECHTS: (5,4) nimmt Blau, (5,5) auch"
+            );
+            // Folge im K3-F-Pfad: im Dreieck zaehlt LINKS der Freiraeum-Bonus
+            // (w_flush * 0,5 * 6 / 56), in Form 2 legt die Reihe ihre Masse auf (5,1)
+            // INNERHALB der Huelle (0,5 * 6 / 62).
+            let (_, bonus_tri, used_tri) =
+                projected_occupancy_flush_in(&board, Hull::Left, 1, 0.0, 1.0, 0.0, HullForm::Triangle);
+            assert!(used_tri && (bonus_tri - 3.0 / 56.0).abs() < 1e-12, "{bonus_tri}");
+            let (occ2, bonus2, used2) =
+                projected_occupancy_flush_in(&board, Hull::Left, 1, 0.0, 1.0, 0.0, HullForm::Row6Pair);
+            assert!(!used2 && bonus2 == 0.0, "Row6Pair: kein Freiraeumen mehr");
+            assert!((occ2[5][1] - 0.5).abs() < 1e-12, "{}", occ2[5][1]);
+            assert!(
+                (envelope_score_frac_for_in(&occ2, Hull::Left, HullForm::Row6Pair) - 3.0 / 62.0).abs() < 1e-12
+            );
+        }
     }
 
     /// par.8.15 Teil B, Bitidentitaet: mit `Triangle` liefern die
@@ -1622,53 +1668,6 @@ mod tests {
         assert_eq!(envelope_score_in(&boards[1], HullForm::Row6Pair), 23.0 / 62.0);
     }
 
-    /// par.8.15 Teil B, der gemeinte Fall: Reihe 6 (Rot) findet in der
-    /// Rasterzeile 5 nur bei (5,1) eine annehmende Zelle. Im Dreieck liegt
-    /// (5,1) in KEINER Orientierung ((5,0) links, (5,5) rechts) -- die Reihe
-    /// kann die Huelle nicht mehr bedienen. Mit `Row6Pair` ist (5,1) die
-    /// zweite LINKE Huellenzelle, und das Praedikat kippt auf JA.
-    #[test]
-    fn row6_pair_form_lets_a_blocked_row_six_serve_the_left_hull() {
-        let mut board = board_with(&[]);
-        for c in 0..6 {
-            let sp = board.dome_grid.get_space_mut(5, c).unwrap();
-            sp.space_type = SpaceType::Normal;
-            sp.required_color =
-                Some(if c == 1 { crate::tile::TileColor::Rot } else { crate::tile::TileColor::Blau });
-        }
-        board.pattern_lines[5].color = Some(crate::tile::TileColor::Rot);
-        board.pattern_lines[5].tiles = vec![crate::tile::TileColor::Rot; 3];
-        let rot = crate::tile::TileColor::Rot;
-        for hull in [Hull::Left, Hull::Right] {
-            assert!(
-                !row_can_serve_hull_in(&board, 5, rot, hull, HullForm::Triangle),
-                "Dreieck {hull:?}: Reihe 6 ist blockiert"
-            );
-            assert!(!row_can_serve_hull(&board, 5, rot, hull), "Wrapper = Dreieck");
-        }
-        assert!(
-            row_can_serve_hull_in(&board, 5, rot, Hull::Left, HullForm::Row6Pair),
-            "Row6Pair: (5,1) ist die zweite linke Huellenzelle"
-        );
-        assert!(
-            !row_can_serve_hull_in(&board, 5, rot, Hull::Right, HullForm::Row6Pair),
-            "Row6Pair RECHTS: (5,4) nimmt Blau, (5,5) auch"
-        );
-        // Folge im K3-F-Pfad: im Dreieck zaehlt LINKS der Freiraeum-Bonus
-        // (w_flush * 0,5 * 6 / 56), in Form 2 legt die Reihe ihre Masse auf (5,1)
-        // INNERHALB der Huelle (0,5 * 6 / 62).
-        let (_, bonus_tri, used_tri) =
-            projected_occupancy_flush_in(&board, Hull::Left, 1, 0.0, 1.0, 0.0, HullForm::Triangle);
-        assert!(used_tri && (bonus_tri - 3.0 / 56.0).abs() < 1e-12, "{bonus_tri}");
-        let (occ2, bonus2, used2) =
-            projected_occupancy_flush_in(&board, Hull::Left, 1, 0.0, 1.0, 0.0, HullForm::Row6Pair);
-        assert!(!used2 && bonus2 == 0.0, "Row6Pair: kein Freiraeumen mehr");
-        assert!((occ2[5][1] - 0.5).abs() < 1e-12, "{}", occ2[5][1]);
-        assert!(
-            (envelope_score_frac_for_in(&occ2, Hull::Left, HullForm::Row6Pair) - 3.0 / 62.0).abs() < 1e-12
-        );
-    }
-
     #[test]
     fn profile_weight_reads_round_index_and_pins_round_five_to_last_entry() {
         let p = ENVELOPE_PROFILE_DEFAULT;
@@ -1693,18 +1692,6 @@ mod tests {
         assert!(s > 0.0 && s < 0.2, "{s}");
         let mirrored = search_shift(&b1, &b0, 1, 0.2, &ENVELOPE_PROFILE_DEFAULT);
         assert!((s + mirrored).abs() < 1e-12, "Antisymmetrie beim Brett-Tausch");
-    }
-
-    /// par.8.3: der bereinigte Tiling-Score ist `punkte + w_tile * w_e * dH_kosten`.
-    ///
-    /// Frueher pruefte dieser Test zusaetzlich `tiling_cost_delta`; die Funktion ist
-    /// am 2026-09-19 als toter Code entfernt worden (einziger Nutzer war dieser Test,
-    /// die Rechnung steht lebend in `tiling_solver.rs`). Die Zeile fuer
-    /// `adjusted_tiling_score` BLEIBT -- diese Funktion lebt, und ihre Abdeckung haette
-    /// sonst still mit dem Kandidaten mit abgeraeumt werden koennen.
-    #[test]
-    fn adjusted_tiling_score_is_points_plus_weighted_cost_delta() {
-        assert_eq!(adjusted_tiling_score(4.0, 0.5, 0.92, 3.0), 4.0 + 0.5 * 0.92 * 3.0);
     }
 
     /// par.8.7: leere Musterreihen -> `H_proj == H`; eine halb volle Reihe 2
@@ -1744,7 +1731,7 @@ mod tests {
     /// par.8.6: der Value-Term zaehlt mit `w_v = 1 - w_e`; ohne Marge 0; bei
     /// `w_val = 0` exakt der par.8.3-Score.
     #[test]
-    fn value_term_uses_profile_complement_and_zero_without_margin() {
+    fn adjusted_and_value_tiling_score() {
         let base = adjusted_tiling_score(4.0, 0.5, 0.92, 3.0);
         assert_eq!(adjusted_tiling_score_with_value(4.0, 0.5, 0.92, 3.0, 0.0, Some(10.0)), base);
         assert_eq!(adjusted_tiling_score_with_value(4.0, 0.5, 0.92, 3.0, 1.0, None), base);
@@ -1752,6 +1739,17 @@ mod tests {
         assert!((with - (base + 0.08 * 10.0)).abs() < 1e-12, "{with}");
         assert!(EnvelopeTilingParams::OFF.is_off());
         assert!(!EnvelopeTilingParams { w_val: 0.5, ..EnvelopeTilingParams::OFF }.is_off());
+        // --- frueher eigener Test `adjusted_tiling_score_is_points_plus_weighted_cost_delta` ---
+        // par.8.3: der bereinigte Tiling-Score ist `punkte + w_tile * w_e * dH_kosten`.
+        //
+        // Frueher pruefte dieser Test zusaetzlich `tiling_cost_delta`; die Funktion ist
+        // am 2026-09-19 als toter Code entfernt worden (einziger Nutzer war dieser Test,
+        // die Rechnung steht lebend in `tiling_solver.rs`). Die Zeile fuer
+        // `adjusted_tiling_score` BLEIBT -- diese Funktion lebt, und ihre Abdeckung haette
+        // sonst still mit dem Kandidaten mit abgeraeumt werden koennen.
+        {
+            assert_eq!(adjusted_tiling_score(4.0, 0.5, 0.92, 3.0), 4.0 + 0.5 * 0.92 * 3.0);
+        }
     }
 
     // ── par.9 K5: "eine Spezialfliese in Reihe 6" ────────────────────────────
@@ -1822,7 +1820,7 @@ mod tests {
     /// `H = (6 w + 2 * 0,5 * (1 + w) * 5) / kosten` gegen `5 / kosten`.
     /// K5 faehrt auf dem K3-F-Pfad auf derselben Belegung mit.
     #[test]
-    fn row6_special_lifts_the_projection_by_credit_and_boost() {
+    fn row6_special_lifts_the_projection_and_counts_at_most_one_plate() {
         let w = 0.5;
         for (form, cost) in [(HullForm::Triangle, 56.0), (HullForm::Row6Pair, 62.0)] {
             let board = k5_board(0);
@@ -1841,47 +1839,46 @@ mod tests {
             assert!((occ[4][0] - 0.5 * (1.0 + w)).abs() < 1e-12, "{}", occ[4][0]);
             assert!((occ[4][1] - 0.5 * (1.0 + w)).abs() < 1e-12, "{}", occ[4][1]);
         }
-    }
-
-    /// par.9, Nutzer "mehr geht sich nicht aus": liegt die Spezialfliese der
-    /// Zeile 6 schon, gibt die Regel nichts mehr her; und traegt die
-    /// Huellenzeile ZWEI Spezialfelder (im 18er-Katalog unmoeglich -- jede
-    /// Platte hat hoechstens eines, `dome.rs::build_dome_tile_pool`), zaehlt
-    /// nur das erste.
-    #[test]
-    fn row6_special_counts_at_most_one_plate() {
-        let w = 0.5;
-        let mut placed = k5_board(0);
+        // --- frueher eigener Test `row6_special_counts_at_most_one_plate` ---
+        // par.9, Nutzer "mehr geht sich nicht aus": liegt die Spezialfliese der
+        // Zeile 6 schon, gibt die Regel nichts mehr her; und traegt die
+        // Huellenzeile ZWEI Spezialfelder (im 18er-Katalog unmoeglich -- jede
+        // Platte hat hoechstens eines, `dome.rs::build_dome_tile_pool`), zaehlt
+        // nur das erste.
         {
-            let space = placed
-                .dome_grid
-                .get_space_mut(5, 0)
-                .expect("Rasterzelle existiert");
-            space.is_locked = false;
-            space.placed_special = true;
-        }
-        assert_eq!(
-            row6_special_target(&placed, Hull::Left, HullForm::Triangle),
-            None
-        );
-        assert_eq!(
-            envelope_score_row6_in(&placed, 1, 0.0, w, HullForm::Triangle),
-            envelope_score_projected_in(&placed, HullForm::Triangle),
-            "liegt schon: die Regel aendert nichts mehr"
-        );
+            let w = 0.5;
+            let mut placed = k5_board(0);
+            {
+                let space = placed
+                    .dome_grid
+                    .get_space_mut(5, 0)
+                    .expect("Rasterzelle existiert");
+                space.is_locked = false;
+                space.placed_special = true;
+            }
+            assert_eq!(
+                row6_special_target(&placed, Hull::Left, HullForm::Triangle),
+                None
+            );
+            assert_eq!(
+                envelope_score_row6_in(&placed, 1, 0.0, w, HullForm::Triangle),
+                envelope_score_projected_in(&placed, HullForm::Triangle),
+                "liegt schon: die Regel aendert nichts mehr"
+            );
 
-        let mut two = k5_board(0);
-        with_special_cell(&mut two, 5, 1);
-        assert_eq!(
-            row6_special_target(&two, Hull::Left, HullForm::Row6Pair),
-            Some(0)
-        );
-        let h = envelope_score_row6_in(&two, 1, 0.0, w, HullForm::Row6Pair);
-        let expected = (6.0 * w + 5.0 * (1.0 + w)) / 62.0;
-        assert!(
-            (h - expected).abs() < 1e-12,
-            "{h} statt {expected}: die zweite zaehlt nichts"
-        );
+            let mut two = k5_board(0);
+            with_special_cell(&mut two, 5, 1);
+            assert_eq!(
+                row6_special_target(&two, Hull::Left, HullForm::Row6Pair),
+                Some(0)
+            );
+            let h = envelope_score_row6_in(&two, 1, 0.0, w, HullForm::Row6Pair);
+            let expected = (6.0 * w + 5.0 * (1.0 + w)) / 62.0;
+            assert!(
+                (h - expected).abs() < 1e-12,
+                "{h} statt {expected}: die zweite zaehlt nichts"
+            );
+        }
     }
 
     /// par.8.15 Teil B x par.9: die Huellenform entscheidet ueber die Zahl der

@@ -1074,24 +1074,23 @@ mod review_2026_10_02_tests {
         assert!(rg.apply_tiling_step_checked(0, &TilingStep::End).is_err());
     }
 
-    /// Der Deckel der Aufloese-Schleife greift genau oberhalb von
-    /// `ADVANCE_ITERATION_CAP`.
-    #[test]
-    fn advance_iteration_cap_triggers_above_the_cap() {
-        assert!(check_advance_iterations(1, 0).is_ok());
-        assert!(check_advance_iterations(ADVANCE_ITERATION_CAP, 0).is_ok());
-        let err = check_advance_iterations(ADVANCE_ITERATION_CAP + 1, 7).expect_err("Deckel");
-        assert!(err.contains("steps=7"), "{err}");
-    }
-
     /// Gegenprobe Bestandspfad: auf einer frischen Partie loest
     /// `advance_to_decision` beide Startsetzungen per Handregel auf und haelt
     /// an der ersten Drafting-Entscheidung an -- weder Fehler noch Deckel.
     #[test]
-    fn advance_to_decision_reaches_drafting_on_fresh_game() {
+    fn advance_to_decision_fresh_game_and_iteration_cap() {
         let mut rg = new_referee();
         let status = rg.advance_to_decision(None, None, None, None, None, None).expect("kein Fehler");
         assert_eq!(status, "drafting");
         assert_eq!(rg.steps, 2, "zwei Startsetzungen");
+        // --- frueher eigener Test `advance_iteration_cap_triggers_above_the_cap` ---
+        // Der Deckel der Aufloese-Schleife greift genau oberhalb von
+        // `ADVANCE_ITERATION_CAP`.
+        {
+            assert!(check_advance_iterations(1, 0).is_ok());
+            assert!(check_advance_iterations(ADVANCE_ITERATION_CAP, 0).is_ok());
+            let err = check_advance_iterations(ADVANCE_ITERATION_CAP + 1, 7).expect_err("Deckel");
+            assert!(err.contains("steps=7"), "{err}");
+        }
     }
 }

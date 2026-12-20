@@ -629,76 +629,76 @@ mod tests {
         }
     }
 
+    /// Tabelle (zusammengelegt aus sampling_produces_genuinely_different_factories
+    /// und sampling_produces_genuinely_different_bonus_chips): je Fall eine
+    /// Signatur des Samples; 10 Ziehungen duerfen nicht alle dieselbe Signatur
+    /// ergeben. Der Fallname steht in der Assert-Meldung, damit ein vergessenes
+    /// `bonus_chip_pool.shuffle` weiter separat auffaellt statt sich hinter der
+    /// Beutel-Varianz zu verstecken.
     #[test]
-    fn sampling_produces_genuinely_different_factories() {
+    fn sampling_produces_genuinely_different_factories_and_bonus_chips() {
         // Ueber die oeffentliche API getestet (nicht die interne Schleife
-        // dupliziert) -- ein Evaluator-Closure sammelt die Fabrik-Signatur
-        // jedes Samples in ein RefCell<HashSet>. Faengt zwei Fehlerklassen:
-        // versehentlicher RNG-Verbrauch in der deterministischen Vorphase
-        // UND ein vergessenes Beutel-Neumischen in `sample_round_transition_value`
-        // selbst (siehe dortiger Kommentar -- ohne Neumischen zieht jeder Klon
-        // des Beutels exakt dieselbe, schon feststehende Reihenfolge).
+        // dupliziert) -- ein Evaluator-Closure sammelt die Signatur jedes
+        // Samples in ein RefCell<HashSet>. Fall Fabriken faengt zwei
+        // Fehlerklassen: versehentlicher RNG-Verbrauch in der deterministischen
+        // Vorphase UND ein vergessenes Beutel-Neumischen in
+        // `sample_round_transition_value` selbst (ohne Neumischen zieht jeder
+        // Klon des Beutels exakt dieselbe, schon feststehende Reihenfolge).
+        // Fall Bonusplaettchen: Bonusplaettchen sind GENAUSO ein Zufallsfaktor
+        // am Rundenende (`bonus_chip_pool.pop()`, auch nur EINMAL beim
+        // Spielstart gemischt).
+        fn factory_signature(s: &GameState) -> String {
+            let sig: Vec<String> = s
+                .factories
+                .iter()
+                .flat_map(|f| f.sun_tiles.iter().map(|t| t.value().to_string()))
+                .collect();
+            sig.join(",")
+        }
+        fn bonus_chip_signature(s: &GameState) -> String {
+            let sig: Vec<String> = s
+                .factories
+                .iter()
+                .map(|f| f.bonus_chip.as_ref().map(|c| c.chip_id.to_string()).unwrap_or_default())
+                .collect();
+            sig.join(",")
+        }
+        let cases: [(&str, u64, fn(&GameState) -> String, &str); 2] = [
+            (
+                "Fabriken",
+                99,
+                factory_signature,
+                "deutet auf versehentlichen RNG-Verbrauch in der deterministischen \
+                 Vorphase ODER ein fehlendes Beutel-Neumischen je Sample hin",
+            ),
+            (
+                "Bonusplaettchen",
+                77,
+                bonus_chip_signature,
+                "deutet auf ein fehlendes bonus_chip_pool-Neumischen je Sample hin",
+            ),
+        ];
         let leaf = drive_to_first_round_end(13);
         let pre = resolve_to_pre_chance(&leaf).expect("aufloesbar");
-        let mut rng = StdRng::seed_from_u64(99);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let seen = std::cell::RefCell::new(std::collections::HashSet::new());
-        sample_round_transition_value(
-            &pre,
-            10,
-            |s, _rng| {
-                let sig: Vec<String> = s
-                    .factories
-                    .iter()
-                    .flat_map(|f| f.sun_tiles.iter().map(|t| t.value().to_string()))
-                    .collect();
-                seen.borrow_mut().insert(sig.join(","));
-                [0.0, 0.0]
-            },
-            &mut rng,
-            deadline,
-        );
-        assert!(
-            seen.borrow().len() > 1,
-            "10 Ziehungen sollten nicht alle identische Fabriken ergeben -- \
-             deutet auf versehentlichen RNG-Verbrauch in der deterministischen \
-             Vorphase ODER ein fehlendes Beutel-Neumischen je Sample hin"
-        );
-    }
-
-    #[test]
-    fn sampling_produces_genuinely_different_bonus_chips() {
-        // Nutzer-Anstoss: Bonusplaettchen sind GENAUSO ein Zufallsfaktor am
-        // Rundenende wie der Beutel (`bonus_chip_pool.pop()`, auch nur EINMAL
-        // beim Spielstart gemischt) -- eigener Test, analog zur Fabrik-
-        // Variante oben, damit ein vergessenes `bonus_chip_pool.shuffle`
-        // separat auffaellt statt sich hinter der Beutel-Varianz zu verstecken.
-        let leaf = drive_to_first_round_end(13);
-        let pre = resolve_to_pre_chance(&leaf).expect("aufloesbar");
-        let mut rng = StdRng::seed_from_u64(77);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let seen = std::cell::RefCell::new(std::collections::HashSet::new());
-        sample_round_transition_value(
-            &pre,
-            10,
-            |s, _rng| {
-                let sig: Vec<String> = s
-                    .factories
-                    .iter()
-                    .map(|f| f.bonus_chip.as_ref().map(|c| c.chip_id.to_string()).unwrap_or_default())
-                    .collect();
-                seen.borrow_mut().insert(sig.join(","));
-                [0.0, 0.0]
-            },
-            &mut rng,
-            deadline,
-        );
-        assert!(
-            seen.borrow().len() > 1,
-            "10 Ziehungen sollten nicht alle identische Bonusplaettchen-Zuteilung \
-             ergeben -- deutet auf ein fehlendes bonus_chip_pool-Neumischen je \
-             Sample hin"
-        );
+        for (name, rng_seed, signature_of, hint) in cases {
+            let mut rng = StdRng::seed_from_u64(rng_seed);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let seen = std::cell::RefCell::new(std::collections::HashSet::new());
+            sample_round_transition_value(
+                &pre,
+                10,
+                |s, _rng| {
+                    seen.borrow_mut().insert(signature_of(s));
+                    [0.0, 0.0]
+                },
+                &mut rng,
+                deadline,
+            );
+            assert!(
+                seen.borrow().len() > 1,
+                "Fall {name}: 10 Ziehungen sollten nicht alle identische Signaturen ergeben -- {hint}"
+            );
+        }
     }
 
     #[test]
@@ -920,14 +920,11 @@ mod round_transition_leaf_tests {
         let differs = (1..8u64)
             .any(|s| fill_signature(&round_transition_leaf_state(&leaf, 0, s).unwrap()) != fill_signature(&a));
         assert!(differs, "ein anderes Salz muss die Fuellung bewegen koennen");
-    }
 
-    /// Der Schluessel des stellungsgebundenen Seeds haengt an der SICHTBAREN
-    /// Stellung, nicht an der verdeckten Ziehreihenfolge (par.4.2: Beutel- und
-    /// Turm-ZAEHLER). Gegenprobe: eine echte Brettaenderung aendert ihn.
-    #[test]
-    fn leaf_fill_key_ignores_hidden_order_but_sees_the_board() {
-        let leaf = drive_to_first_round_end(5);
+        // Zusammengelegt aus leaf_fill_key_ignores_hidden_order_but_sees_the_board:
+        // der Schluessel des stellungsgebundenen Seeds haengt an der SICHTBAREN
+        // Stellung, nicht an der verdeckten Ziehreihenfolge (par.4.2: Beutel- und
+        // Turm-ZAEHLER). Gegenprobe: eine echte Brettaenderung aendert ihn.
         let mut reordered = leaf.clone();
         let mut rng = StdRng::seed_from_u64(3);
         reordered.bag.tiles.shuffle(&mut rng);

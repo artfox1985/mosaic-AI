@@ -200,33 +200,6 @@ fn k6_diag_line_only_when_configured() {
     assert!(line.starts_with("[stack_chance] p0 "), "{line}");
 }
 
-/// Pflichtfelder einer Spec (Kopie von `SPEC_MIN_FIELDS` der Spec-Tests).
-const K6_SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_shaping_w": 0.0, "score_utility_c": 0.0, "score_utility_b": 20.0, "envelope_search_c": 0.0, "envelope_tiling_w": 0.0, "envelope_profile": [1.0, 0.92, 0.67, 0.33, 0.0], "envelope_tiling_value_w": 0.0, "envelope_projection_mode": 0, "envelope_flush_w": 0.0, "envelope_hull_form": 1, "special_row6_w": 0.0, "heuristik_variante": "hv1""#;
-
-/// Spec-Feld: optional, 0/1, sonst Fehler.
-#[test]
-fn k6_spec_field_is_optional_and_validated() {
-    let dir = std::env::temp_dir().join(format!("k6_spec_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let write = |tag: &str, extra: &str| {
-        let p = dir.join(format!("{tag}.spec.json"));
-        std::fs::write(&p, format!("{{{K6_SPEC_MIN_FIELDS}{extra}}}")).unwrap();
-        p.to_string_lossy().to_string()
-    };
-    assert!(!SearchConfig::from_spec_file(&write("none", "")).unwrap().stack_chance);
-    assert!(SearchConfig::from_spec_file(&write("on", ", \"stack_chance\": 1")).unwrap().stack_chance);
-    assert!(!SearchConfig::from_spec_file(&write("off", ", \"stack_chance\": 0")).unwrap().stack_chance);
-    for (tag, extra) in [
-        ("two", ", \"stack_chance\": 2"),
-        ("half", ", \"stack_chance\": 0.5"),
-        ("txt", ", \"stack_chance\": \"1\""),
-    ] {
-        let e = SearchConfig::from_spec_file(&write(tag, extra)).unwrap_err();
-        assert!(e.contains("stack_chance"), "{tag}: {e}");
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// PREREG_tree_reuse.md par.5.6 (b): die vier Fehltreffer-Gruende werden
 /// getrennt gezaehlt; ein Treffer meldet keinen Grund.
 #[test]

@@ -1044,30 +1044,26 @@ mod tests {
         assert!(s.large_factory.has_first_player_marker);
     }
 
+    /// K10: schiefer Beutel (29 Rot + 1 Blau), leerer Turm. Vor K10 griff
+    /// nach 20 einfarbigen Zuegen der Rueckfall (HERLEITUNG rund 2,6 Prozent je
+    /// Fuellung, also bei 2.000 Seeds rund 50 Mal); jetzt nie. n = 2.000 Seeds.
     #[test]
-    fn fill_large_factory_monochrome_fallback_terminates() {
-        // R3 (Vollaudit 2026-07-21): liefern Beutel+Turm keine 2 Farben
-        // mehr, wird die monochrome Befüllung akzeptiert (kein Endlos-Loop)
-        // und `monochrome_fallback` gesetzt -- die Sonnen-Nahme vergibt
-        // dann den Marker.
-        let mut rng = StdRng::seed_from_u64(3);
-        let mut bag = Bag { tiles: vec![TileColor::Rot; 6] };
-        let mut tower = Tower::default();
-        let mut lf = LargeFactory::default();
-        fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
-        assert_eq!(lf.sun_tiles.len(), 5);
-        assert!(lf.sun_tiles.iter().all(|&t| t == TileColor::Rot));
-        assert!(lf.monochrome_fallback);
-        assert!(lf.has_first_player_marker);
-        let (taken, rest, marker) = lf.take_from_sun(TileColor::Rot).unwrap();
-        assert_eq!(taken.len(), 5);
-        assert!(rest.is_empty());
-        assert!(marker, "monochromer Fallback: Sonnen-Nahme vergibt den Marker");
-        assert!(lf.is_empty());
-    }
+    fn k10_skewed_bag_never_falls_back_to_monochrome() {
+        for seed in 0u64..2_000 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut tiles = vec![TileColor::Rot; 29];
+            tiles.push(TileColor::Blau);
+            let mut bag = Bag { tiles };
+            let mut tower = Tower::default();
+            let mut lf = LargeFactory::default();
+            fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
+            assert!(!lf.monochrome_fallback, "seed {seed}: zwei Farben erreichbar, kein Rueckfall");
+            assert_eq!(lf.sun_tiles.len(), 5);
+            assert!(lf.sun_tiles.contains(&TileColor::Blau), "seed {seed}: Blau muss gezogen sein");
+            assert_eq!(bag.tiles.len(), 25, "seed {seed}: Rest im Beutel");
+        }
 
-    #[test]
-    fn fill_large_factory_terminates_when_second_color_is_tower_only() {
+        // Zusammengelegt aus fill_large_factory_terminates_when_second_color_is_tower_only:
         // Regressionstest fuer den Nacht-Haenger (2026-07-22, hang_dump_15024.txt):
         // Beutel enthaelt >= TILES_PER_LARGE_FACTORY (5) Fliesen EINER Farbe,
         // die zweite Farbe existiert NUR im Turm. Frueher lief die
@@ -1090,26 +1086,6 @@ mod tests {
         }
     }
 
-    /// K10: schiefer Beutel (29 Rot + 1 Blau), leerer Turm. Vor K10 griff
-    /// nach 20 einfarbigen Zuegen der Rueckfall (HERLEITUNG rund 2,6 Prozent je
-    /// Fuellung, also bei 2.000 Seeds rund 50 Mal); jetzt nie. n = 2.000 Seeds.
-    #[test]
-    fn k10_skewed_bag_never_falls_back_to_monochrome() {
-        for seed in 0u64..2_000 {
-            let mut rng = StdRng::seed_from_u64(seed);
-            let mut tiles = vec![TileColor::Rot; 29];
-            tiles.push(TileColor::Blau);
-            let mut bag = Bag { tiles };
-            let mut tower = Tower::default();
-            let mut lf = LargeFactory::default();
-            fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
-            assert!(!lf.monochrome_fallback, "seed {seed}: zwei Farben erreichbar, kein Rueckfall");
-            assert_eq!(lf.sun_tiles.len(), 5);
-            assert!(lf.sun_tiles.contains(&TileColor::Blau), "seed {seed}: Blau muss gezogen sein");
-            assert_eq!(bag.tiles.len(), 25, "seed {seed}: Rest im Beutel");
-        }
-    }
-
     #[test]
     fn fill_large_factory_terminates_when_bag_underflows_and_tower_saves_diversity() {
         // Gegenprobe: Beutel hat WENIGER als n Fliesen -> der Refill-Pfad
@@ -1129,6 +1105,26 @@ mod tests {
             }
         }
         assert!(distinct.len() >= 2);
+
+        // Zusammengelegt aus fill_large_factory_monochrome_fallback_terminates:
+        // R3 (Vollaudit 2026-07-21): liefern Beutel+Turm keine 2 Farben
+        // mehr, wird die monochrome Befüllung akzeptiert (kein Endlos-Loop)
+        // und `monochrome_fallback` gesetzt -- die Sonnen-Nahme vergibt
+        // dann den Marker.
+        let mut rng = StdRng::seed_from_u64(3);
+        let mut bag = Bag { tiles: vec![TileColor::Rot; 6] };
+        let mut tower = Tower::default();
+        let mut lf = LargeFactory::default();
+        fill_large_factory(&mut lf, &mut bag, &mut tower, &mut rng);
+        assert_eq!(lf.sun_tiles.len(), 5);
+        assert!(lf.sun_tiles.iter().all(|&t| t == TileColor::Rot));
+        assert!(lf.monochrome_fallback);
+        assert!(lf.has_first_player_marker);
+        let (taken, rest, marker) = lf.take_from_sun(TileColor::Rot).unwrap();
+        assert_eq!(taken.len(), 5);
+        assert!(rest.is_empty());
+        assert!(marker, "monochromer Fallback: Sonnen-Nahme vergibt den Marker");
+        assert!(lf.is_empty());
     }
 
     #[test]

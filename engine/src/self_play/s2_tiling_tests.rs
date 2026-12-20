@@ -57,6 +57,9 @@ fn find_tiling_state(slots: usize, want: impl Fn(usize) -> bool) -> GameState {
 /// auf den legalen Platzierungen (je Eintrag von `legal` genau ein Wert,
 /// nichts daneben), ist nicht negativ und summiert zu 1; bei gleichem Seed
 /// ist das Ergebnis bitgleich. Fuer alle drei registrierten Arme 8/16/32.
+/// Dazu die Randfaelle (selbes Netz, selbe Stellung): ohne Sims, mit `pi` nicht
+/// am Zug und ohne Platzierung liefert die Suche nichts (Aufrufer spielt den
+/// Bestand); bei genau einer Platzierung One-hot ohne Vorwaertspass.
 #[test]
 fn s2_search_picks_legal_cell_with_normalized_target_and_is_deterministic() {
     let net = champion();
@@ -84,15 +87,8 @@ fn s2_search_picks_legal_cell_with_normalized_target_and_is_deterministic() {
         .map(|a| crate::features::tiling_cell_action_id(a.slot_row, a.slot_col, a.space_index))
         .collect();
     assert_eq!(ids.len(), legal.len(), "legale Platzierungen haben verschiedene Zell-IDs");
-}
 
-/// Ohne Sims, mit `pi` nicht am Zug und ohne Platzierung liefert die Suche
-/// nichts (Aufrufer spielt den Bestand); bei genau einer Platzierung
-/// One-hot ohne Vorwaertspass.
-#[test]
-fn s2_search_edge_cases() {
-    let net = champion();
-    let state = tiling_state_with_choices();
+    // Randfaelle.
     let mut rng = StdRng::seed_from_u64(1);
     assert!(crate::tiling_search::run_tiling_search(&net, &state, 0, 0, &mut rng).is_none());
     assert!(crate::tiling_search::run_tiling_search(&net, &state, 1, 8, &mut rng).is_none());
@@ -141,29 +137,4 @@ fn s2_field_on_narrow_net_keeps_records_bit_identical() {
     let base = crate::net_mcts::SearchConfig::from_env();
     let with_field = crate::net_mcts::SearchConfig { tiling_search_sims: 16, ..base.clone() };
     assert_eq!(play(base), play(with_field));
-}
-
-/// Der Seed-Strom der Minisuche kollidiert mit keinem anderen Distinguisher
-/// (Liste wie `label_seed_distinguisher_is_unique`, Stand 2026-12-07 per
-/// Grep nach `DISTINGUISHER` in `engine/src`).
-#[test]
-fn tiling_search_distinguisher_is_unique() {
-    let others: [(&str, u64); 12] = [
-        ("RETURN_ORDER_SEED_DISTINGUISHER", RETURN_ORDER_SEED_DISTINGUISHER),
-        ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
-        ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
-        ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
-        ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
-        ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
-        ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-        ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
-        ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
-        ("ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER", crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER),
-        ("TIE_MIRROR_SEED_DISTINGUISHER", crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER),
-    ];
-    for (name, v) in others {
-        assert_ne!(TILING_SEARCH_SEED_DISTINGUISHER, v, "Tiling-Such-Distinguisher kollidiert mit {name}");
-    }
-    assert_ne!(TILING_SEARCH_SEED_DISTINGUISHER, 0xA5A5_A5A5_A5A5_A5A5, "lokale Konstante asym_preference_side");
 }

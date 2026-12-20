@@ -1,0 +1,78 @@
+Stufe 3, Rust self_play + stack_stop: Verdichten (Einheit Testfunktionen, Zaehlung per grep -c "#[test]" vor/nach; ohne cargo, nur gelesen und per Klammerbilanz gegengelesen, NICHT kompiliert/gelaufen)
+
+Datei: alt -> neu
+engine/src/self_play/tests.rs: 65 -> 47 (-18)
+engine/src/self_play/dome_dice_tests.rs: 21 -> 15 (-6)
+engine/src/self_play/return_order_tests.rs: 6 -> 4 (-2)
+engine/src/self_play/return_order_random_tests.rs: 11 -> 5 (-6)
+engine/src/self_play/start_slot_tests.rs: 13 -> 10 (-3)
+engine/src/self_play/review_2026_09_26_tests.rs: 11 -> 8 (-3; 4 entfernt, 1 zentraler Test neu)
+engine/src/self_play/s2_tiling_tests.rs: 4 -> 2 (-2)
+engine/src/self_play/sr5_tests.rs: 7 -> 5 (-2)
+engine/src/self_play/state_exact_fields_tests.rs: 3 -> 2 (-1)
+engine/src/self_play/s1_tiling_tests.rs: 1 -> 1
+engine/src/self_play/tiling_config_step_tests.rs: 2 -> 2
+engine/src/stack_stop_tests.rs: 17 -> 17 (bewusst nicht angefasst, s.u.)
+Summe: 161 -> 118 (-43; n = 12 Dateien, Grundmenge #[test]-Funktionen)
+
+Verfahren: die Quelltests wurden als eingerueckte Bloecke `{ ... }` MIT ihrem Kommentar und ihrem Eingang/ihrer Erwartung unveraendert in den Host-Test uebernommen (keine Zusicherung gestrichen, keine Konstante/kein Seed geaendert), Quelltest dann entfernt. Wo der Quelltest dieselbe Fixture wie der Host baut (deviation_exclude_fixture, s2: Netz + tiling_state_with_choices, state_exact: short_game()), nutzt der Block die Variablen des Hosts mit (gleicher Eingang).
+
+MERGE je Host (Quelltests in Klammern)
+tests.rs:
+  step_limit_aborts_deterministically_and_marks_incomplete (hang_alarm_marks_incomplete)
+  completion_fields_follow_the_contract (game_loop_abort_prefers_step_limit)
+  selfplay_records_carry_abort_reason_only_when_aborted (selfplay_abort_counts_summary_only_when_something_aborted)
+  no_tiling_deadlock_across_seeds (play_one_game_terminates_with_records)
+  pcr_decide_full_extremes_are_deterministic_over_many_draws (pcr_decide_full_none_when_pcr_off_and_consumes_no_rng, pcr_decide_full_single_action_is_always_full_without_rng_draw)
+  root_child_q_present_for_real_decisions_absent_for_shortcuts_and_tiling (root_child_q_field_respects_override_and_empty_input)
+  tau_tiebreak_mode1_breaks_visit_ties_by_q (argmax_index_picks_largest_entry)
+  deviation_is_off_by_default_and_draws_no_random_number (both_deviation_paths_are_structurally_inert_when_off)
+  deviation_round_follows_the_measured_round_mass (deviation_index_in_round_is_geometric_with_the_round_rate, deviation_round_never_draws_round_five, deviation_site_rate_matches_the_knob)
+  deviation_best_action_never_returns_the_excluded_search_move (deviation_best_action_is_none_when_the_exclusion_empties_the_pool)
+  reservoir_step_is_uniform_at_equal_weights (round_profile_excludes_round5_from_the_reservoir)
+  excursion_kl_weight_off_reproduces_the_legacy_weight_bit_for_bit (excursion_kl_weight_on_is_profile_times_kl)
+  policy_kl_is_zero_for_identical_and_matches_a_hand_value (policy_kl_by_id_groups_by_action_id_and_rejects_mismatched_pairs)
+  branch_kl_is_stamped_only_on_the_first_record_and_only_when_set (deviation_field_marks_before_at_and_after, stamp_excursion_branch_hits_every_record)
+dome_dice_tests.rs:
+  dice_source_is_uniform_over_display_slots_and_stack_top (dice_source_falls_back_when_display_or_stack_empty, dice_source_none_when_both_empty, round_four_single_stack_plate)
+  dice_stack_draw_takes_the_top_plate_for_one_point (single_slot_skips_the_search; nutzt das Netz des Hosts)
+  tempered_weights_interpolate_between_argmax_and_uniform (tempered_source_weights_sum_priors_per_plate)
+  dome_dice_distinguishers_are_unique -> zentraler Test (s.u.)
+return_order_tests.rs:
+  mode_two_puts_the_matching_tile_on_top (tile_score_counts_special_wild_and_matching_rows)
+  mode_zero_returns_the_draw_order (mode_one_without_a_net_falls_back_to_the_draw_order; beide: Ziehreihenfolge bei fehlender Entscheidung)
+return_order_random_tests.rs:
+  p_zero_and_short_rests_draw_no_random_number (return_order_random_p_accepts_only_probabilities, return_order_random_p_is_off_by_default, no_carrier_and_p_zero_leave_everything_alone)
+  p_one_shuffles_the_whole_rest_without_a_cap (the_same_seed_repeats_and_different_seeds_spread)
+  two_rest_tiles_are_never_shuffled_but_three_are (round_five_is_never_shuffled_and_rounds_one_to_four_are_equal, round_five_draws_no_random_number)
+start_slot_tests.rs:
+  start_slot_random_p_accepts_only_probabilities (start_slot_random_p_is_off_by_default)
+  p_one_always_draws_a_free_slot_and_covers_the_grid (the_draw_stays_inside_the_given_free_slots)
+  searched_start_record_carries_the_contract_fields (start_by_search_off_yields_no_search_params)
+review_2026_09_26_tests.rs:
+  heuristic_decision_flags_only_the_fallback (fallback_field_only_when_fired, default_records_carry_no_fallback_field)
+s2_tiling_tests.rs:
+  s2_search_picks_legal_cell_with_normalized_target_and_is_deterministic (s2_search_edge_cases; gleiches Netz, gleiche Stellung)
+sr5_tests.rs:
+  sr5_adaptive_escalates_until_complete (sr5_adaptive_no_escalation_when_base_suffices, sr5_adaptive_stops_at_max_escalations)
+state_exact_fields_tests.rs:
+  record_union_restores_the_exact_state (record_field_has_no_log_exact; dieselbe seed-feste Partie short_game(), nur EIN Spiel statt zwei)
+
+ZENTRALER DISTINGUISHER-TEST (neu): all_seed_distinguishers_are_pairwise_distinct in review_2026_09_26_tests.rs.
+Ersetzt label_seed_distinguisher_is_unique, leaf_sample_seed_distinguisher_is_unique (review_2026_09_26_tests.rs), dome_dice_distinguishers_are_unique (dome_dice_tests.rs), tiling_search_distinguisher_is_unique (s2_tiling_tests.rs). (teacher_seed_distinguisher_is_unique existiert nach Stufe 2 nicht mehr: dagger_teacher_tests.rs/teacher.rs fehlen im Baum.)
+Zaehlung gegen den Code (Grep "const [A-Z_0-9]*DISTINGUISHER[A-Z_]*:" in engine/src, 2026-12-20): 15 benannte Konstanten (moon_order.rs:90, round_transition.rs:231, asym_preference.rs:82 lokal, deviate.rs:33, dome_dice.rs:7/9/11, excursion.rs:9, label_sampling.rs:49, leaf_sample.rs:8, return_order.rs:261/268, tau_tiebreak.rs:48, tiling_variants.rs:336, tie_mirror.rs:56) + 3 handgesetzte Literale, die die alten Listen fuehrten (0x5EED und 0xBEEF aus round_transition.rs, 0xDEB0_6DEB_06DE_B06D aus py.rs:1077) = 18 Eintraege. Der Bericht sprach von 16: stale (damals mit teacher.rs). Vereinigung der vier alten Listen war 18 (Dome-Liste 15 + Blatt, Tiling, 0xBEEF); der neue Test hat dieselben 18, also keine Abdeckung verloren, und deckt zusaetzlich jedes Paar der vier Quelllisten ab, die vorher nur gegen EINE Konstante prueften.
+Doc-Verweise auf die entfernten Distinguisher-Tests nachgezogen (nur Kommentare, kein Produktionscode-Verhalten): dome_dice.rs:6, label_sampling.rs:48, leaf_sample.rs:7, tau_tiebreak.rs:47, tiling_variants.rs:335. Weitere Verweise auf entfernte Testnamen in tests.rs (2 Doc-Zeilen) nachgezogen. Nicht angefasst: evaluations/exploiter_build_plan.md:85 (historischer Plan, nennt dome_dice_distinguishers_are_unique), archive/history.md:3018 (Chronik).
+
+BEWUSST NICHT ZUSAMMENGELEGT
+- stack_stop_tests.rs (known_twin_differs_before_stop, view_dome_pool_view_follows_the_viewer, view_hides_unrevealed_bonus_chips): Betrachter-Informationsmenge (Regel 3); die Zwillings-Gegenprobe (bekannte Platte sichtbar) hat die GEGENTEILIGE Erwartung zum Host, und die View-Tests haben andere Eingaenge (k8_base) und andere Erwartungen.
+- review: excursion_reshuffle_is_deterministic_per_seed (Dauer-Invariante Ausflug-Neumischung/Determinismus bei gleichem Seed).
+- return_order_tests.rs: order_permutations_counts_and_starts_with_the_draw_order und best_scored_index_prefers_the_first_candidate_on_a_tie (reine Modus-1-Helfer, verschiedene Funktionen, beide Specs setzen return_order_mode 1; keine gemeinsame Pruefstruktur).
+- sr5_tests.rs: s0_first_legal_step_without_solver und s0_empty_set_escalates_and_picks_by_value (Bericht: nach tiling_config_step_tests umziehen; das ist ein Verschieben, keine Verdichtung, und aendert die Zaehlung nicht).
+- Tests mit #[ignore] (tests.rs:1765 run_net_vs_net_arena_hybrid_with_equal_models_matches_plain_arena, nach Stufe 2 bewusst behalten) und Env-Setzer: unberuehrt.
+
+COMPILE-RISIKEN (nichts kompiliert)
+- Block-Statements `{ ... }` hinter Host-Statements: Klammerbilanz aller 14 geaenderten Dateien per Skript geprueft (balanciert); Vorgaenger jedes eingefuegten Blocks endet auf `;` oder `}`.
+- Blocks nutzen eigene `let`; Ausnahme: der Block in deviation_best_action_never_returns_the_excluded_search_move und der Randfall-Teil in s2 nutzen Host-Variablen (net, state, actions, player bzw. net, state), die der Host nur per Referenz verwendet.
+- Neuer Test referenziert crate::tie_mirror::TIE_MIRROR_SEED_DISTINGUISHER, crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER, crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER wie die alten Listen (tie_mirror.rs und round_transition.rs werden laut git status von anderen Bearbeitern geaendert: bei Umbenennung dort bricht dieser Test).
+- Laufzeit: Bloecke laufen jetzt seriell statt parallel (teure Netz-/Partie-Tests wurden NICHT zusammengelegt, ausser: root_child_q Override-Block hinter dem Netz-Self-Play-Host, default_records-Heuristikpartie hinter heuristic_decision-Host); Gesamtarbeit gleich.
+- root_child_q Override (thread-lokal, am Blockende auf None zurueckgesetzt): bricht eine Assertion im Block ab, bleibt der Override nur in diesem Test-Thread stehen.

@@ -1174,83 +1174,47 @@ mod tests {
     // Regressionstests für den Mondpool/GF-Disambiguierungs-Fix (Folgeauftrag
     // 2026-08-02): factory_id=None trat vorher fuer ZWEI verschiedene Faelle
     // auf (echte Grossfabrik-Ziehung UND Aktion C, der globale Mondpool-Zug)
-    // und wurde beide Male faelschlich "GF" gelabelt. Diese drei Tests decken
-    // je einen Fall ab: echte GF-Ziehung bleibt "GF", der globale Mondpool-Zug
+    // und wurde beide Male faelschlich "GF" gelabelt. Die Tabelle deckt je einen
+    // Fall ab: echte GF-Ziehung bleibt "GF", der globale Mondpool-Zug
     // wird jetzt "Mondpool" (mit Praeposition "vom"), F1-F4-Ziehungen mit
     // gesetzter factory_id bleiben unveraendert "F{id}" (mit "von").
 
     #[test]
-    fn label_search_move_global_moon_take_says_mondpool_not_gf() {
+    fn label_search_move_source_disambiguation() {
         use crate::moves::{Move, PlaceAction, TakeAction, TakeSource};
         let s = drafting_state(7);
-        let sm = SearchMove::Draft(Action::Stone(Move {
-            take: TakeAction {
-                source: TakeSource::SmallFactoryMoon,
-                color: TileColor::Blau,
-                factory_id: None,
-                moon_order: Vec::new(),
-            },
-            place: PlaceAction { row_index: 0 },
-        }));
-        assert!(sm_is_global_moon_take(&sm));
-        let (_, desc, _, _) = label_search_move(&sm, Some(&s));
-        assert!(
-            desc.contains("vom Mondpool"),
-            "globaler Mondpool-Zug muss 'vom Mondpool' labeln, nicht 'GF': {desc}"
-        );
-        assert!(!desc.contains("GF"), "darf NICHT als GF gelabelt werden: {desc}");
-    }
-
-    #[test]
-    fn label_search_move_large_factory_sun_still_says_gf() {
-        use crate::moves::{Move, PlaceAction, TakeAction, TakeSource};
-        let s = drafting_state(7);
-        let sm = SearchMove::Draft(Action::Stone(Move {
-            take: TakeAction {
-                source: TakeSource::LargeFactorySun,
-                color: TileColor::Blau,
-                factory_id: None,
-                moon_order: Vec::new(),
-            },
-            place: PlaceAction { row_index: 0 },
-        }));
-        assert!(!sm_is_global_moon_take(&sm));
-        let (_, desc, _, _) = label_search_move(&sm, Some(&s));
-        assert!(desc.contains("von GF"), "echte Grossfabrik-Sonnen-Ziehung muss 'von GF' bleiben: {desc}");
-    }
-
-    #[test]
-    fn label_search_move_large_factory_moon_still_says_gf() {
-        use crate::moves::{Move, PlaceAction, TakeAction, TakeSource};
-        let s = drafting_state(7);
-        let sm = SearchMove::Draft(Action::Stone(Move {
-            take: TakeAction {
-                source: TakeSource::LargeFactoryMoon,
-                color: TileColor::Blau,
-                factory_id: None,
-                moon_order: Vec::new(),
-            },
-            place: PlaceAction { row_index: 0 },
-        }));
-        assert!(!sm_is_global_moon_take(&sm));
-        let (_, desc, _, _) = label_search_move(&sm, Some(&s));
-        assert!(desc.contains("von GF"), "echte Grossfabrik-Mond-Ziehung muss 'von GF' bleiben: {desc}");
-    }
-
-    #[test]
-    fn label_search_move_small_factory_picks_unaffected_by_fix() {
-        // F1-F4 (factory_id gesetzt) sind von der GF/Mondpool-Ambiguitaet gar
-        // nicht betroffen -- Regression, dass der Fix diesen Fall unveraendert
-        // laesst (sowohl Sonnen- als auch Mond-Ziehung derselben Fabrik).
-        use crate::moves::{Move, PlaceAction, TakeAction, TakeSource};
-        let s = drafting_state(7);
-        for source in [TakeSource::SmallFactorySun, TakeSource::SmallFactoryMoon] {
+        // (Fall, Quelle, factory_id, erwartet is_global_moon_take (None = nicht
+        // geprueft), Pflicht-Text im Label, verbotener Text im Label)
+        let cases: Vec<(&str, TakeSource, Option<usize>, Option<bool>, &str, Option<&str>)> = vec![
+            (
+                "global_moon_take_says_mondpool_not_gf",
+                TakeSource::SmallFactoryMoon,
+                None,
+                Some(true),
+                "vom Mondpool",
+                Some("GF"),
+            ),
+            ("large_factory_sun_still_says_gf", TakeSource::LargeFactorySun, None, Some(false), "von GF", None),
+            ("large_factory_moon_still_says_gf", TakeSource::LargeFactoryMoon, None, Some(false), "von GF", None),
+            // F1-F4 (factory_id gesetzt) sind von der GF/Mondpool-Ambiguitaet gar
+            // nicht betroffen -- Regression, dass der Fix diesen Fall unveraendert
+            // laesst (sowohl Sonnen- als auch Mond-Ziehung derselben Fabrik).
+            ("small_factory_sun_unaffected", TakeSource::SmallFactorySun, Some(2), None, "von F2", None),
+            ("small_factory_moon_unaffected", TakeSource::SmallFactoryMoon, Some(2), None, "von F2", None),
+        ];
+        for (case, source, factory_id, global, must_contain, must_not_contain) in cases {
             let sm = SearchMove::Draft(Action::Stone(Move {
-                take: TakeAction { source, color: TileColor::Blau, factory_id: Some(2), moon_order: Vec::new() },
+                take: TakeAction { source, color: TileColor::Blau, factory_id, moon_order: Vec::new() },
                 place: PlaceAction { row_index: 0 },
             }));
+            if let Some(expected) = global {
+                assert_eq!(sm_is_global_moon_take(&sm), expected, "Fall {case}: is_global_moon_take");
+            }
             let (_, desc, _, _) = label_search_move(&sm, Some(&s));
-            assert!(desc.contains("von F2"), "F1-F4-Ziehung ({source:?}) muss 'von F2' bleiben: {desc}");
+            assert!(desc.contains(must_contain), "Fall {case}: Label muss '{must_contain}' enthalten: {desc}");
+            if let Some(bad) = must_not_contain {
+                assert!(!desc.contains(bad), "Fall {case}: Label darf '{bad}' NICHT enthalten: {desc}");
+            }
         }
     }
 
@@ -1267,6 +1231,14 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         let action = search_drafting_action(&s, 200, DEFAULT_C, &mut rng).expect("Aktion");
         assert!(drafting_actions(&s).contains(&action), "MCTS-Aktion muss legal sein");
+        // hv3 liefert LEGALE Zuege -- das Routing ist eine Praeferenz, kein
+        // Filter auf der Zugmenge (die Beschneidungs-Bauform ist in
+        // `PREREG_provocation.md` par.7/par.9 als spielzerstoerend gemessen).
+        let mut rng = StdRng::seed_from_u64(1);
+        let action =
+            search_drafting_action_with_variant(&s, 200, DEFAULT_C, &mut rng, HeuristicVariant::Hv3)
+                .expect("Aktion");
+        assert!(drafting_actions(&s).contains(&action), "hv3-Aktion muss legal sein");
     }
 
     /// **Anker-Invarianz des hv3-Ports** (CLAUDE.md, "Nach jeder
@@ -1293,21 +1265,18 @@ mod tests {
                 "der Bestands-Einstieg `evaluate` muss der hv1-Arm sein (seed {seed})"
             );
         }
-    }
-
-    /// Gegenprobe: hv3 ist auf mindestens einem plausiblen Zustand ein ANDERER
-    /// Wert. Ohne diese Haelfte belegt der Test oben nur, dass beide Arme
-    /// dasselbe tun -- also dass hv3 gar nicht wirkt.
-    ///
-    /// Geprueft wird auf einem Zustand mit einer angefangenen, erreichbaren
-    /// MUSTERREIHE 6 (Index 5) -- bewusst die unterste: nur dort ist
-    /// `ROW_CREDIT` von null verschieden (`[0, 0, 0, 1, 3, 5]`), der Term also
-    /// unabhaengig davon positiv, welche drei Wertungsplatten dieser Seed
-    /// gezogen hat. Musterreihe 6 speist Rasterreihe 5, also Slotreihe 2,
-    /// Space 2/3; Pool-Platte 0 ist `[Gelb, Schwarz, Tuerkis, Special]`, ihr
-    /// Space 2 nimmt also Tuerkis.
-    #[test]
-    fn hv3_differs_from_hv1_on_a_started_row() {
+        // Gegenprobe (frueher eigener Test): hv3 ist auf mindestens einem
+        // plausiblen Zustand ein ANDERER Wert. Ohne diese Haelfte belegt der
+        // Test oben nur, dass beide Arme dasselbe tun -- also dass hv3 gar nicht
+        // wirkt.
+        //
+        // Geprueft wird auf einem Zustand mit einer angefangenen, erreichbaren
+        // MUSTERREIHE 6 (Index 5) -- bewusst die unterste: nur dort ist
+        // `ROW_CREDIT` von null verschieden (`[0, 0, 0, 1, 3, 5]`), der Term also
+        // unabhaengig davon positiv, welche drei Wertungsplatten dieser Seed
+        // gezogen hat. Musterreihe 6 speist Rasterreihe 5, also Slotreihe 2,
+        // Space 2/3; Pool-Platte 0 ist `[Gelb, Schwarz, Tuerkis, Special]`, ihr
+        // Space 2 nimmt also Tuerkis.
         let mut s = drafting_state(7);
         let tile = crate::dome::build_dome_tile_pool()[0].clone();
         s.players[0].dome_grid.place_dome_tile(tile, 2, 0).expect("Slot (2,0) frei");
@@ -1333,45 +1302,37 @@ mod tests {
         assert!(HeuristicVariant::Hv3.is_hv3());
     }
 
-    /// hv3 liefert LEGALE Zuege -- das Routing ist eine Praeferenz, kein
-    /// Filter auf der Zugmenge (die Beschneidungs-Bauform ist in
-    /// `PREREG_provocation.md` par.7/par.9 als spielzerstoerend gemessen).
     #[test]
-    fn hv3_search_returns_a_legal_drafting_action() {
-        let s = drafting_state(7);
-        let mut rng = StdRng::seed_from_u64(1);
-        let action =
-            search_drafting_action_with_variant(&s, 200, DEFAULT_C, &mut rng, HeuristicVariant::Hv3)
-                .expect("Aktion");
-        assert!(drafting_actions(&s).contains(&action), "hv3-Aktion muss legal sein");
-    }
-
-    #[test]
-    fn none_outside_drafting() {
+    fn no_search_result_outside_drafting() {
+        // Ausserhalb des Draftings liefert die Suche nichts; Tiling wird NICHT
+        // mehr im MCTS gesucht (loest der DFS-Solver).
         let mut s = drafting_state(7);
         s.phase = Phase::Tiling;
         let mut rng = StdRng::seed_from_u64(3);
         assert!(search_drafting_action(&s, 10, DEFAULT_C, &mut rng).is_none());
+        let mut rng = StdRng::seed_from_u64(5);
+        assert!(search_action(&s, 150, DEFAULT_C, &mut rng).is_none());
     }
 
+    /// Baum-Struktur der Heuristik-Suche (`build_tree`, Zustand `drafting_state(7)`,
+    /// je Block eigener Seed): Progressive Widening, Force-Reply-Garantie an der
+    /// Wurzel und auf Tiefe 1 (frueher drei Tests).
     #[test]
-    fn progressive_widening_grows_children_beyond_initial_wave() {
-        // Frühes Drafting hat weit mehr als MAX_ACTIONS legale Züge.
-        let s = drafting_state(7);
-        assert!(valid_search_moves(&s).len() > MAX_ACTIONS);
-        let mut rng = StdRng::seed_from_u64(2);
-        let nodes = build_tree(&s, 300, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
-        // allowed = 10 + 2.5*sqrt(300) ≈ 53 → Wurzel muss > MAX_ACTIONS Kinder haben.
-        assert!(
-            nodes[0].children.len() > MAX_ACTIONS,
-            "Widening sollte mehr als {MAX_ACTIONS} Kinder erzeugen, hat {}",
-            nodes[0].children.len()
-        );
-    }
-
-    #[test]
-    fn root_children_all_get_at_least_one_forced_reply() {
-        // Jeder (nicht-terminale) Wurzelkandidat muss mindestens einen eigenen
+    fn build_tree_widening_and_forced_reply_invariants() {
+        // (1) Progressive Widening: Fruehes Drafting hat weit mehr als MAX_ACTIONS legale Zuege.
+        {
+            let s = drafting_state(7);
+            assert!(valid_search_moves(&s).len() > MAX_ACTIONS);
+            let mut rng = StdRng::seed_from_u64(2);
+            let nodes = build_tree(&s, 300, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
+            // allowed = 10 + 2.5*sqrt(300) ≈ 53 → Wurzel muss > MAX_ACTIONS Kinder haben.
+            assert!(
+                nodes[0].children.len() > MAX_ACTIONS,
+                "Widening sollte mehr als {MAX_ACTIONS} Kinder erzeugen, hat {}",
+                nodes[0].children.len()
+            );
+        }
+        // (2) Jeder (nicht-terminale) Wurzelkandidat muss mindestens einen eigenen
         // Kindknoten haben (simulierter Gegenzug), bevor die Wurzel einen NEUEN
         // Kandidaten anlegt -- sonst wäre der Vergleich zwischen Wurzelkindern
         // nicht "sauber" (nur der rohe Zustand direkt nach dem eigenen Zug,
@@ -1379,23 +1340,21 @@ mod tests {
         // schließt auch den zuletzt erzeugten Kandidaten nach, selbst wenn der
         // genau am Ende des Sim-Budgets entstand und nie erneut selektiert
         // wurde -- daher gilt die Garantie jetzt für ALLE Wurzelkinder.
-        let s = drafting_state(7);
-        let mut rng = StdRng::seed_from_u64(21);
-        let nodes = build_tree(&s, 300, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
-        assert!(nodes[0].children.len() > 1, "Test braucht mehrere Wurzelkinder");
-        for &cid in &nodes[0].children {
-            if !nodes[cid].terminal {
-                assert!(
-                    !nodes[cid].children.is_empty(),
-                    "Wurzelkind #{cid} hat keinen eigenen Kindknoten (Gegenzug nicht simuliert)"
-                );
+        {
+            let s = drafting_state(7);
+            let mut rng = StdRng::seed_from_u64(21);
+            let nodes = build_tree(&s, 300, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
+            assert!(nodes[0].children.len() > 1, "Test braucht mehrere Wurzelkinder");
+            for &cid in &nodes[0].children {
+                if !nodes[cid].terminal {
+                    assert!(
+                        !nodes[cid].children.is_empty(),
+                        "Wurzelkind #{cid} hat keinen eigenen Kindknoten (Gegenzug nicht simuliert)"
+                    );
+                }
             }
         }
-    }
-
-    #[test]
-    fn depth1_children_also_get_at_least_one_forced_reply() {
-        // Die Force-Reply-Garantie gilt symmetrisch auch für Tiefe-1-Knoten
+        // (3) Die Force-Reply-Garantie gilt symmetrisch auch für Tiefe-1-Knoten
         // (Kind = 1. Gegnerzug): deren Kinder (Enkel, Tiefe 2) sollten
         // ebenfalls je einen eigenen Kindknoten (Urenkel) haben, bevor das
         // Tiefe-1-Kind weiterbreitert — sonst wären Enkel-Kandidaten anders
@@ -1404,26 +1363,28 @@ mod tests {
         // Tiefe-1-Kind selbst nie wieder von UCB selektiert wurde, z.B. bei
         // niedrigem Score) — daher gilt die Garantie für ALLE Enkel, nicht nur
         // "alle außer dem letzten".
-        let s = drafting_state(7);
-        let mut rng = StdRng::seed_from_u64(33);
-        let nodes = build_tree(&s, 600, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
-        let mut checked_any = false;
-        for &root_child in &nodes[0].children {
-            let grandkids = &nodes[root_child].children;
-            if nodes[root_child].terminal || grandkids.is_empty() {
-                continue;
-            }
-            checked_any = true;
-            for &gc in grandkids {
-                if !nodes[gc].terminal {
-                    assert!(
-                        !nodes[gc].children.is_empty(),
-                        "Enkel #{gc} (unter Kind #{root_child}) hat keinen eigenen Kindknoten"
-                    );
+        {
+            let s = drafting_state(7);
+            let mut rng = StdRng::seed_from_u64(33);
+            let nodes = build_tree(&s, 600, DEFAULT_C, &mut rng, None, HeuristicVariant::Hv1).unwrap();
+            let mut checked_any = false;
+            for &root_child in &nodes[0].children {
+                let grandkids = &nodes[root_child].children;
+                if nodes[root_child].terminal || grandkids.is_empty() {
+                    continue;
+                }
+                checked_any = true;
+                for &gc in grandkids {
+                    if !nodes[gc].terminal {
+                        assert!(
+                            !nodes[gc].children.is_empty(),
+                            "Enkel #{gc} (unter Kind #{root_child}) hat keinen eigenen Kindknoten"
+                        );
+                    }
                 }
             }
+            assert!(checked_any, "Test braucht mind. ein Wurzelkind mit Enkeln");
         }
-        assert!(checked_any, "Test braucht mind. ein Wurzelkind mit Enkeln");
     }
 
     #[test]
@@ -1497,15 +1458,6 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(9);
         let _ = search_drafting_action(&s, 300, DEFAULT_C, &mut rng);
         assert_eq!(s.round_number, round_before);
-    }
-
-    #[test]
-    fn search_action_none_for_tiling_root() {
-        // Tiling wird NICHT mehr im MCTS gesucht (löst der DFS-Solver).
-        let mut s = drafting_state(7);
-        s.phase = Phase::Tiling;
-        let mut rng = StdRng::seed_from_u64(5);
-        assert!(search_action(&s, 150, DEFAULT_C, &mut rng).is_none());
     }
 
     #[test]

@@ -85,21 +85,11 @@ fn sr5_off_is_stock_behaviour() {
     assert!(rec["tiling_choice"].get("sr5_completions").is_none());
 }
 
-/// Adaptives Budget: reicht das Grundbudget, keine Stufe und dieselbe Menge wie
-/// die Bestandsaufzaehlung.
-#[test]
-fn sr5_adaptive_no_escalation_when_base_suffices() {
-    let s = round_state(5);
-    let plain = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
-    assert!(!plain.budget_exhausted && !plain.cap_hit);
-    let (e, stages) = enumerate_round5_adaptive(&s, 0);
-    assert_eq!(stages, 0);
-    assert_eq!(e.completions.len(), plain.completions.len());
-}
-
 /// Adaptives Budget: ein zu kleines Grundbudget (Deckel 1) reisst und wird
 /// stufenweise erhoeht, bis die Menge vollstaendig ist; das Ergebnis gleicht
 /// der vollstaendigen Aufzaehlung (gleiche Zahl, gleicher Bester).
+/// Dazu, je als Block: reicht das Grundbudget, gibt es keine Stufe und dieselbe Menge
+/// wie die Bestandsaufzaehlung; und der Notdeckel greift, die Marken bleiben gesetzt.
 #[test]
 fn sr5_adaptive_escalates_until_complete() {
     let s = round_state(5);
@@ -113,6 +103,25 @@ fn sr5_adaptive_escalates_until_complete() {
         crate::tiling_enumeration::select_completion_by_final_score(c, 0).map(|(i, v)| (c[i].first_step.clone(), v))
     };
     assert_eq!(best(&e.completions), best(&full.completions));
+
+    // Adaptives Budget: reicht das Grundbudget, keine Stufe und dieselbe Menge wie
+    // die Bestandsaufzaehlung.
+    {
+        let s = round_state(5);
+        let plain = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
+        assert!(!plain.budget_exhausted && !plain.cap_hit);
+        let (e, stages) = enumerate_round5_adaptive(&s, 0);
+        assert_eq!(stages, 0);
+        assert_eq!(e.completions.len(), plain.completions.len());
+    }
+
+    // Adaptives Budget: der Notdeckel greift, die Marken bleiben gesetzt.
+    {
+        let s = round_state(5);
+        let (e, stages) = enumerate_completions_escalating(&s, 0, 20_000, 1, 1, 2);
+        assert_eq!(stages, 2);
+        assert!(e.cap_hit);
+    }
 }
 
 /// Notnagel gestrichen (par.4i-h-4): mit Platzierung ist der erste
@@ -144,13 +153,4 @@ fn s0_empty_set_escalates_and_picks_by_value() {
     let full = crate::tiling_enumeration::enumerate_tiling_completions(&s, 0);
     let (best, _) = crate::tiling_enumeration::select_completion_by_value(&full.completions, &eval).unwrap();
     assert_eq!(step, full.completions[best].first_step);
-}
-
-/// Adaptives Budget: der Notdeckel greift, die Marken bleiben gesetzt.
-#[test]
-fn sr5_adaptive_stops_at_max_escalations() {
-    let s = round_state(5);
-    let (e, stages) = enumerate_completions_escalating(&s, 0, 20_000, 1, 1, 2);
-    assert_eq!(stages, 2);
-    assert!(e.cap_hit);
 }

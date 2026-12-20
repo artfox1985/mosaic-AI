@@ -32,6 +32,7 @@ fn a_forced_slot_places_the_start_tile_in_that_slot() {
 
 /// Die Grenzen des Knopfs: nur `[0,1]` ist gueltig, alles andere faellt
 /// auf den Default zurueck (Warnung im Getter).
+/// Dazu, als Block: Default-AUS des Getters.
 #[test]
 fn start_slot_random_p_accepts_only_probabilities() {
     for ok in [0.0, 0.15, 0.5, 1.0] {
@@ -40,16 +41,15 @@ fn start_slot_random_p_accepts_only_probabilities() {
     for bad in [-0.1, 1.000_001, f64::NAN, f64::INFINITY] {
         assert_eq!(sanitize_start_slot_random_p(bad), None, "{bad} darf nicht durchgehen");
     }
-}
 
-/// Default-AUS: ungesetzt ist der Knopf `0.0`.
-#[test]
-fn start_slot_random_p_is_off_by_default() {
-    assert_eq!(
-        start_slot_random_p(),
-        0.0,
-        "MOSAIC_START_SLOT_RANDOM_P muss ungesetzt 0.0 (= AUS) sein"
-    );
+    // Default-AUS: ungesetzt ist der Knopf `0.0`.
+    {
+        assert_eq!(
+            start_slot_random_p(),
+            0.0,
+            "MOSAIC_START_SLOT_RANDOM_P muss ungesetzt 0.0 (= AUS) sein"
+        );
+    }
 }
 
 /// Die Bitidentitaets-Bedingung, strukturell geprueft: bei `p = 0` nimmt
@@ -77,6 +77,7 @@ fn p_zero_consumes_no_random_number() {
 
 /// `p = 1` liefert IMMER einen freien Slot, und ueber viele Ziehungen
 /// kommt jeder der neun Slots vor (gleichverteilt gezogen).
+/// Dazu, als Block: eine Teilmenge freier Slots wird nur aus dieser Teilmenge gezogen.
 #[test]
 fn p_one_always_draws_a_free_slot_and_covers_the_grid() {
     let empties: Vec<(usize, usize)> = (0..9).map(|i| (i / 3, i % 3)).collect();
@@ -97,17 +98,16 @@ fn p_one_always_draws_a_free_slot_and_covers_the_grid() {
             "Slot {idx} kam {c} von {n} Mal -- das ist nicht gleichverteilt"
         );
     }
-}
 
-/// Eine Teilmenge freier Slots wird auch nur aus dieser Teilmenge
-/// gezogen -- die Streuung erfindet keinen belegten Slot.
-#[test]
-fn the_draw_stays_inside_the_given_free_slots() {
-    let empties = [(0usize, 1usize), (2, 2)];
-    let mut rng = StdRng::seed_from_u64(7);
-    for _ in 0..200 {
-        if let Some(slot) = sample_random_start_slot(0.5, &empties, &mut rng) {
-            assert!(empties.contains(&slot), "{slot:?} liegt ausserhalb der freien Slots");
+    // Eine Teilmenge freier Slots wird auch nur aus dieser Teilmenge
+    // gezogen -- die Streuung erfindet keinen belegten Slot.
+    {
+        let empties = [(0usize, 1usize), (2, 2)];
+        let mut rng = StdRng::seed_from_u64(7);
+        for _ in 0..200 {
+            if let Some(slot) = sample_random_start_slot(0.5, &empties, &mut rng) {
+                assert!(empties.contains(&slot), "{slot:?} liegt ausserhalb der freien Slots");
+            }
         }
     }
 }
@@ -229,34 +229,6 @@ fn start_records_belong_to_the_placing_player() {
 
 // ── Startsetzung als Suchentscheid (PREREG_start_dome_choice.md par.9c) ──
 
-/// Knopf 0 = KEINE Aenderung am Aufrufpfad: `StartSearchParams::for_net`
-/// liefert `None`, egal ob ein Netz da ist. Damit steht strukturell fest,
-/// dass bei Default-Knopfstellung KEIN Suchaufruf entstehen KANN -- die
-/// Bedingung steht nur an dieser einen Stelle (siehe Doku der Funktion).
-#[test]
-fn start_by_search_off_yields_no_search_params() {
-    let mut cfg = crate::net_mcts::SearchConfig::from_env();
-    cfg.start_by_search = 0;
-    let path = crate::net::test_model_path("engine_test.onnx");
-    let path = path.to_str().unwrap().to_string();
-    let net = Net::load_auto(&path).unwrap_or_else(|e| {
-        panic!("{path:?} nicht ladbar ({e}) -- Test-Voraussetzung fehlt, der Test darf nicht                     leer-gruen bestehen (Nutzer-Regel: nie leer gruen).")
-    });
-    assert!(
-        StartSearchParams::for_net(Some(&net), 64, &cfg, false, 1).is_none(),
-        "Knopf 0 darf auch MIT Netz keine Such-Parameter ergeben"
-    );
-    cfg.start_by_search = 1;
-    assert!(
-        StartSearchParams::for_net(None, 64, &cfg, false, 1).is_none(),
-        "ohne Netz (Heuristik-Seite) darf auch Knopf 1 keine Such-Parameter ergeben --              sonst bewegte sich der Elo-Anker"
-    );
-    assert!(
-        StartSearchParams::for_net(Some(&net), 64, &cfg, false, 1).is_some(),
-        "Knopf 1 MIT Netz muss suchen"
-    );
-}
-
 /// Der Suchstrom der Startsetzung wird ABGELEITET (`derive_search_seed`),
 /// nicht aus dem Partie-`rng` gezogen -- sonst verschoebe die Suche jede
 /// spaetere bedingte Ziehung der Partie (Turm-Recycling, monochromer
@@ -360,6 +332,7 @@ fn searched_start_placement_is_a_legal_candidate() {
 /// statt eines One-Hot. Bei Knopf 0 (`None`) ist der Record byte-gleich
 /// zum Bestand -- genau dieselbe Zusage wie in
 /// `a_randomized_start_placement_marks_its_record`.
+/// Dazu, als Block: Knopf 0 bzw. kein Netz ergibt keine Such-Parameter, Knopf 1 mit Netz schon.
 #[test]
 fn searched_start_record_carries_the_contract_fields() {
     let path = crate::net::test_model_path("engine_test.onnx");
@@ -407,6 +380,33 @@ fn searched_start_record_carries_the_contract_fields() {
         valids.iter().all(|a| a["type"] == json!("choose_dome_slot")),
         "die Maske muss dieselbe Aktionsform tragen wie das Ziel"
     );
+
+    // Knopf 0 = KEINE Aenderung am Aufrufpfad: `StartSearchParams::for_net`
+    // liefert `None`, egal ob ein Netz da ist. Damit steht strukturell fest,
+    // dass bei Default-Knopfstellung KEIN Suchaufruf entstehen KANN -- die
+    // Bedingung steht nur an dieser einen Stelle (siehe Doku der Funktion).
+    {
+        let mut cfg = crate::net_mcts::SearchConfig::from_env();
+        cfg.start_by_search = 0;
+        let path = crate::net::test_model_path("engine_test.onnx");
+        let path = path.to_str().unwrap().to_string();
+        let net = Net::load_auto(&path).unwrap_or_else(|e| {
+            panic!("{path:?} nicht ladbar ({e}) -- Test-Voraussetzung fehlt, der Test darf nicht                     leer-gruen bestehen (Nutzer-Regel: nie leer gruen).")
+        });
+        assert!(
+            StartSearchParams::for_net(Some(&net), 64, &cfg, false, 1).is_none(),
+            "Knopf 0 darf auch MIT Netz keine Such-Parameter ergeben"
+        );
+        cfg.start_by_search = 1;
+        assert!(
+            StartSearchParams::for_net(None, 64, &cfg, false, 1).is_none(),
+            "ohne Netz (Heuristik-Seite) darf auch Knopf 1 keine Such-Parameter ergeben --              sonst bewegte sich der Elo-Anker"
+        );
+        assert!(
+            StartSearchParams::for_net(Some(&net), 64, &cfg, false, 1).is_some(),
+            "Knopf 1 MIT Netz muss suchen"
+        );
+    }
 }
 
 /// Kern des Auftrags 2026-09-12: die Startsetzungs-SUCHE fasst den

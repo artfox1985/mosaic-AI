@@ -2807,33 +2807,6 @@ mod tests {
         assert!(checked >= 300, "zu wenige Zustaende geprueft: {checked}");
     }
 
-    /// Regressionsschutz fuer Altmodelle: ein 714er-Layout bekommt ueber
-    /// `net.rs::build_inputs` exakt die ersten 714 Werte -- die neuen acht
-    /// haengen dahinter und aendern keinen Index davor.
-    #[test]
-    fn plate_type_sight_is_appended_after_old_vector() {
-        let states = random_drafting_states(11, 30);
-        let s = states.last().expect("mind. ein Zustand");
-        let f = state_to_features_direct(s);
-        assert_eq!(f.len(), INPUT_SIZE);
-        // Der Anhang der Abschnitte 12-14 ist genau 30 Werte lang und haengt
-        // hinter den 714 Altwerten; alle 30 liegen in [0, 1]. Abschnitt 15
-        // haengt seinerseits dahinter und wird eigens geprueft (dort sind
-        // auch -1 zulaessig).
-        let old_len = LEN_BEFORE_PLATE_TYPE_SIGHT;
-        assert_eq!(
-            LEN_BEFORE_DOME_POOL_KNOWLEDGE - old_len,
-            30,
-            "Anhang der Abschnitte 12-14 ist genau 30 Werte lang"
-        );
-        for x in &f[old_len..old_len + 8] {
-            assert!(*x == 0.0 || *x == 1.0, "Plattentyp-Werte sind One-hot: {x}");
-        }
-        for x in &f[old_len..LEN_BEFORE_DOME_POOL_KNOWLEDGE] {
-            assert!((0.0..=1.0).contains(x), "Anhangswert ausserhalb [0, 1]: {x}");
-        }
-    }
-
     /// Abschnitt 15 gegen eine DRITTE Rechnung: nicht gegen `dome_pool_view`
     /// (das ist der JSON-Pfad selbst) und nicht gegen
     /// `dome_pool_knowledge_from_state` (das ist der Direktpfad selbst),
@@ -2893,38 +2866,6 @@ mod tests {
         }
     }
 
-    /// Bestandsfall (frisches Spiel, Alt-Records): keine Bloecke, also elf
-    /// Nullen -- und zwar auch fuer das Praefix. Damit sieht ein Alt-Record
-    /// das Merkmal AUSGESCHALTET statt einer erfundenen Sicht; der Python-
-    /// Zwilling macht dasselbe, wenn `dome_pool_view` im Record fehlt.
-    #[test]
-    fn dome_pool_knowledge_is_zero_without_blocks_in_json_path() {
-        let mut rng = StdRng::seed_from_u64(5);
-        let state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        let mut v = state_to_json(&state, true);
-        v.as_object_mut().unwrap().remove("dome_pool_view");
-        let f = state_to_features(&v);
-        assert_eq!(f.len(), INPUT_SIZE);
-        // Nur der 15er-Bereich: Abschnitt 16 dahinter liest andere Felder,
-        // die im selben Record sehr wohl gesetzt sind (Phase, Turm, Spieler).
-        for (i, x) in f[LEN_BEFORE_DOME_POOL_KNOWLEDGE..LEN_BEFORE_SIGHT_APPENDIX]
-            .iter()
-            .enumerate()
-        {
-            assert_eq!(*x, 0.0, "Alt-Record ohne dome_pool_view: Wert {i} != 0");
-        }
-        // Mit Feld, aber ohne Bloecke: nur das Praefix traegt.
-        let v2 = state_to_json(&state, true);
-        let f2 = state_to_features(&v2);
-        assert_eq!(
-            f2[LEN_BEFORE_DOME_POOL_KNOWLEDGE],
-            state.dome_tile_pool.len() as f32 / crate::dome::NUM_DOME_TILE_DESIGNS as f32
-        );
-        for x in &f2[LEN_BEFORE_DOME_POOL_KNOWLEDGE + 1..LEN_BEFORE_SIGHT_APPENDIX] {
-            assert_eq!(*x, 0.0, "ohne Bloecke traegt nur das Praefix");
-        }
-    }
-
     /// Zahlenprobe des JSON-Pfades gegen HANDGERECHNETE Werte -- dieselbe
     /// gestellte Sicht, mit der der Python-Zwilling
     /// (`neural_net.py::state_to_tensor_python`) am 2026-09-11 geprueft
@@ -2965,67 +2906,36 @@ mod tests {
             2.0 / 9.0,  // fremde Wild
         ];
         assert_eq!(got, want, "Abschnitt 15, JSON-Pfad");
-    }
 
-    /// Additivitaets-Regel (2D-Encoder-Regel, docs/architecture_reference.md):
-    /// Abschnitt 15 haengt HINTER den 744 Werten, die der Champion v27-b01
-    /// deklariert. Wertebereich: Laengen/Zaehler in [0, 1], Typen in
-    /// {-1, 0, +1}.
-    #[test]
-    fn dome_pool_knowledge_is_appended_after_744() {
-        assert_eq!(
-            LEN_BEFORE_SIGHT_APPENDIX - LEN_BEFORE_DOME_POOL_KNOWLEDGE,
-            DOME_POOL_KNOWLEDGE_VALUES,
-            "Abschnitt 15 ist genau {DOME_POOL_KNOWLEDGE_VALUES} Werte lang"
-        );
-        let mut rng = StdRng::seed_from_u64(4711);
-        let mut state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
-        state.note_dome_pool_return(2, 0);
-        state.note_dome_pool_return(3, 1);
-        let f = state_to_features_direct(&state);
-        let base = LEN_BEFORE_DOME_POOL_KNOWLEDGE;
-        // Nur der 15er-Bereich; Abschnitt 16 dahinter hat eigene Grenzen
-        // (`sight_appendix_is_appended_after_755`).
-        for (i, x) in f[base..LEN_BEFORE_SIGHT_APPENDIX].iter().enumerate() {
-            if (4..4 + DOME_POOL_TOP_TYPES).contains(&i) {
-                assert!(
-                    *x == -1.0 || *x == 0.0 || *x == 1.0,
-                    "Typwert {i} ausserhalb {{-1, 0, +1}}: {x}"
-                );
-            } else {
-                assert!((0.0..=1.0).contains(x), "Wert {i} ausserhalb [0, 1]: {x}");
+        // Zusammengelegt aus dome_pool_knowledge_is_zero_without_blocks_in_json_path:
+        // Bestandsfall (frisches Spiel, Alt-Records): keine Bloecke, also elf
+        // Nullen -- und zwar auch fuer das Praefix. Damit sieht ein Alt-Record
+        // das Merkmal AUSGESCHALTET statt einer erfundenen Sicht; der Python-
+        // Zwilling macht dasselbe, wenn `dome_pool_view` im Record fehlt.
+        {
+            let mut rng = StdRng::seed_from_u64(5);
+            let state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            let mut v = state_to_json(&state, true);
+            v.as_object_mut().unwrap().remove("dome_pool_view");
+            let f = state_to_features(&v);
+            assert_eq!(f.len(), INPUT_SIZE);
+            // Nur der 15er-Bereich: Abschnitt 16 dahinter liest andere Felder,
+            // die im selben Record sehr wohl gesetzt sind (Phase, Turm, Spieler).
+            for (i, x) in f[LEN_BEFORE_DOME_POOL_KNOWLEDGE..LEN_BEFORE_SIGHT_APPENDIX]
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(*x, 0.0, "Alt-Record ohne dome_pool_view: Wert {i} != 0");
             }
-        }
-    }
-
-    /// Additivitaets-Regel (2D-Encoder-Regel, docs/architecture_reference.md):
-    /// Abschnitt 16 haengt HINTER den 755 Werten, die der Champion v28-b02
-    /// deklariert, und ist genau [`SIGHT_VALUES`] lang.
-    ///
-    /// Wertebereich: alles in [0, 1], ohne Ausnahme. Die Bonuschip-Werte
-    /// (P.11) normieren seit der Korrektur vom 2026-09-13 auf die
-    /// Regel-Obergrenze 10 (`board.rs::BONUS_CHIPS_PER_ROUND` mal fuenf
-    /// Runden), nicht mehr auf die unbelegte 4 der Prereg.
-    #[test]
-    fn sight_appendix_is_appended_after_755() {
-        assert_eq!(
-            LEN_BEFORE_TILING_PROJECTION - LEN_BEFORE_SIGHT_APPENDIX,
-            SIGHT_VALUES,
-            "Abschnitt 16 ist genau {SIGHT_VALUES} Werte lang"
-        );
-        assert_eq!(SIGHT_VALUES, 39, "Zuschnitt laut Prereg par.15: 39 Werte");
-        for seed in 0..4u64 {
-            for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
-                let f = state_to_features_direct(&s);
-                assert_eq!(f.len(), INPUT_SIZE, "seed={seed} step={i}: Laenge");
-                // Nur der 16er-Bereich; Abschnitt 17 dahinter hat eigene Grenzen
-                // (`tiling_projection_is_appended_after_794`).
-                for (j, x) in f[LEN_BEFORE_SIGHT_APPENDIX..LEN_BEFORE_TILING_PROJECTION].iter().enumerate() {
-                    assert!(
-                        (0.0..=1.0).contains(x),
-                        "seed={seed} step={i}: Abschnitt-16-Wert {j} ausserhalb [0, 1]: {x}"
-                    );
-                }
+            // Mit Feld, aber ohne Bloecke: nur das Praefix traegt.
+            let v2 = state_to_json(&state, true);
+            let f2 = state_to_features(&v2);
+            assert_eq!(
+                f2[LEN_BEFORE_DOME_POOL_KNOWLEDGE],
+                state.dome_tile_pool.len() as f32 / crate::dome::NUM_DOME_TILE_DESIGNS as f32
+            );
+            for x in &f2[LEN_BEFORE_DOME_POOL_KNOWLEDGE + 1..LEN_BEFORE_SIGHT_APPENDIX] {
+                assert_eq!(*x, 0.0, "ohne Bloecke traegt nur das Praefix");
             }
         }
     }
@@ -3205,36 +3115,81 @@ mod tests {
         assert!(checked >= 300, "nur {checked} Zustaende geprueft, >= 300 gefordert");
     }
 
-    /// Regressionstest (PREREG_stack_top_feature.md par.6 Punkt 6b): ein
-    /// Modell, das die alte Breite 755 deklariert, bekommt exakt den alten
-    /// Vektor -- die 39 neuen Werte haengen HINTER Index 754, also ist der
-    /// Praefix `f[..755]` von Abschnitt 16 unberuehrt. Geprueft wird das an
-    /// der Stelle, an der es der Inferenzpfad tut: `Net::build_inputs`
-    /// KUERZT auf die vom Modell deklarierte Laenge (par.10), fuellt nie auf.
+    /// Additivitaets-Regel (2D-Encoder-Regel, docs/architecture_reference.md) und
+    /// Regressionsschutz fuer Altmodelle: jeder spaeter angehaengte Abschnitt
+    /// haengt HINTER den Altbreiten 714/744/755/794/884, hat genau seine
+    /// deklarierte Laenge, liegt in seinem Wertebereich, und der Vorgaenger
+    /// bleibt Wert fuer Wert an seinem Platz. Zusammengelegt aus
+    /// plate_type_sight_is_appended_after_old_vector (Teil 1),
+    /// dome_pool_knowledge_is_appended_after_744 (Teil 2),
+    /// sight_appendix_is_appended_after_755, old_755_layout_keeps_the_old_vector,
+    /// tiling_projection_is_appended_after_794 und
+    /// ordered_designs_are_appended_after_884 (Teil 3, gemeinsame Zustandsschleife
+    /// ueber die Seeds 0..6; die Altbreiten-Schleife des 755er-Tests lief ueber
+    /// 0..6, die der anderen ueber 0..4).
     #[test]
-    fn old_755_layout_keeps_the_old_vector() {
-        for seed in 0..6u64 {
-            for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
-                let ctx = format!("seed={seed} step={i}");
-                let f = state_to_features_direct(&s);
-                let via_json = state_to_features(&state_to_json(&s, true));
-                assert_eq!(f.len(), INPUT_SIZE, "{ctx}: Laenge");
-                // Der 755er-Praefix beider Pfade ist Wert fuer Wert gleich;
-                // eine Abweichung waere ein Eingriff in den Altbestand.
-                for k in 0..LEN_BEFORE_SIGHT_APPENDIX {
-                    assert_eq!(f[k], via_json[k], "{ctx}: Altwert #{k} weicht ab");
+    fn appended_sections_extend_the_old_vector_without_moving_it() {
+        // Teil 1, Altbreite 714: `net.rs::build_inputs` liefert einem
+        // 714er-Layout exakt die ersten 714 Werte -- die neuen acht haengen
+        // dahinter und aendern keinen Index davor.
+        {
+            let states = random_drafting_states(11, 30);
+            let s = states.last().expect("mind. ein Zustand");
+            let f = state_to_features_direct(s);
+            assert_eq!(f.len(), INPUT_SIZE);
+            // Der Anhang der Abschnitte 12-14 ist genau 30 Werte lang und haengt
+            // hinter den 714 Altwerten; alle 30 liegen in [0, 1]. Abschnitt 15
+            // haengt seinerseits dahinter und wird eigens geprueft (dort sind
+            // auch -1 zulaessig).
+            let old_len = LEN_BEFORE_PLATE_TYPE_SIGHT;
+            assert_eq!(
+                LEN_BEFORE_DOME_POOL_KNOWLEDGE - old_len,
+                30,
+                "Anhang der Abschnitte 12-14 ist genau 30 Werte lang"
+            );
+            for x in &f[old_len..old_len + 8] {
+                assert!(*x == 0.0 || *x == 1.0, "Plattentyp-Werte sind One-hot: {x}");
+            }
+            for x in &f[old_len..LEN_BEFORE_DOME_POOL_KNOWLEDGE] {
+                assert!((0.0..=1.0).contains(x), "Anhangswert ausserhalb [0, 1]: {x}");
+            }
+        }
+
+        // Teil 2, Altbreite 744: Abschnitt 15 haengt HINTER den 744 Werten, die
+        // der Champion v27-b01 deklariert. Wertebereich: Laengen/Zaehler in
+        // [0, 1], Typen in {-1, 0, +1}.
+        {
+            assert_eq!(
+                LEN_BEFORE_SIGHT_APPENDIX - LEN_BEFORE_DOME_POOL_KNOWLEDGE,
+                DOME_POOL_KNOWLEDGE_VALUES,
+                "Abschnitt 15 ist genau {DOME_POOL_KNOWLEDGE_VALUES} Werte lang"
+            );
+            let mut rng = StdRng::seed_from_u64(4711);
+            let mut state = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
+            state.note_dome_pool_return(2, 0);
+            state.note_dome_pool_return(3, 1);
+            let f = state_to_features_direct(&state);
+            let base = LEN_BEFORE_DOME_POOL_KNOWLEDGE;
+            // Nur der 15er-Bereich; Abschnitt 16 dahinter hat eigene Grenzen (Teil 3).
+            for (i, x) in f[base..LEN_BEFORE_SIGHT_APPENDIX].iter().enumerate() {
+                if (4..4 + DOME_POOL_TOP_TYPES).contains(&i) {
+                    assert!(
+                        *x == -1.0 || *x == 0.0 || *x == 1.0,
+                        "Typwert {i} ausserhalb {{-1, 0, +1}}: {x}"
+                    );
+                } else {
+                    assert!((0.0..=1.0).contains(x), "Wert {i} ausserhalb [0, 1]: {x}");
                 }
             }
         }
-    }
 
-    /// Additivitaets-Regel (2D-Encoder-Regel, docs/architecture_reference.md):
-    /// Abschnitt 17 haengt HINTER den 794 Werten der v29-Arme und ist genau
-    /// [`TILING_PROJECTION_VALUES`] lang. Zusaetzlich der Nachweis, dass nichts
-    /// VERSCHOBEN wurde: der 39er-Block von Abschnitt 16 steht Wert fuer Wert
-    /// weiter an den Indizes 755..794.
-    #[test]
-    fn tiling_projection_is_appended_after_794() {
+        // Teil 3, Altbreiten 755 / 794 / 884: Laengen der Abschnitte 16-18.
+        assert_eq!(
+            LEN_BEFORE_TILING_PROJECTION - LEN_BEFORE_SIGHT_APPENDIX,
+            SIGHT_VALUES,
+            "Abschnitt 16 ist genau {SIGHT_VALUES} Werte lang"
+        );
+        assert_eq!(SIGHT_VALUES, 39, "Zuschnitt laut Prereg par.15: 39 Werte");
         // Seit Abschnitt 18 (R2/P.16, 2026-09-18) folgen 4 Werte hinter der
         // Projektion: der 17er-Bereich endet bei LEN_BEFORE_ORDERED_DESIGNS.
         assert_eq!(
@@ -3243,13 +3198,38 @@ mod tests {
             "Abschnitt 17 ist genau {TILING_PROJECTION_VALUES} Werte lang"
         );
         assert_eq!(TILING_PROJECTION_VALUES, 90, "Zuschnitt laut Prereg par.18: 2 x (36 + 9)");
-        for seed in 0..4u64 {
+        assert_eq!(
+            INPUT_SIZE - LEN_BEFORE_ORDERED_DESIGNS,
+            ORDERED_DESIGN_VALUES,
+            "Abschnitt 18 ist genau {ORDERED_DESIGN_VALUES} Werte lang"
+        );
+        assert_eq!(ORDERED_DESIGN_VALUES, 4, "Zuschnitt laut Prereg par.12.6: vier Werte");
+        for seed in 0..6u64 {
             for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
                 let ctx = format!("seed={seed} step={i}");
                 let f = state_to_features_direct(&s);
+                let via_json = state_to_features(&state_to_json(&s, true));
                 assert_eq!(f.len(), INPUT_SIZE, "{ctx}: Laenge");
-                // Nur der 17er-Bereich: Abschnitt 18 dahinter traegt
-                // normierte Design-Nummern, keine Bits.
+                // Altbreite 755: der Praefix beider Pfade ist Wert fuer Wert
+                // gleich; eine Abweichung waere ein Eingriff in den Altbestand
+                // (ein 755er-Modell bekommt exakt den alten Vektor, der
+                // Inferenzpfad `Net::build_inputs` KUERZT, fuellt nie auf).
+                for k in 0..LEN_BEFORE_SIGHT_APPENDIX {
+                    assert_eq!(f[k], via_json[k], "{ctx}: Altwert #{k} weicht ab");
+                }
+                // Abschnitt 16: alles in [0, 1], ohne Ausnahme. Die Bonuschip-Werte
+                // (P.11) normieren seit der Korrektur vom 2026-09-13 auf die
+                // Regel-Obergrenze 10 (`board.rs::BONUS_CHIPS_PER_ROUND` mal fuenf
+                // Runden). Nur der 16er-Bereich; Abschnitt 17 dahinter hat eigene Grenzen.
+                for (j, x) in f[LEN_BEFORE_SIGHT_APPENDIX..LEN_BEFORE_TILING_PROJECTION].iter().enumerate() {
+                    assert!(
+                        (0.0..=1.0).contains(x),
+                        "{ctx}: Abschnitt-16-Wert {j} ausserhalb [0, 1]: {x}"
+                    );
+                }
+                // Abschnitt 17: nur Bits (Abschnitt 18 dahinter traegt normierte
+                // Design-Nummern), und der 39er-Block von Abschnitt 16 steht Wert
+                // fuer Wert weiter an den Indizes 755..794.
                 for (j, x) in f[LEN_BEFORE_TILING_PROJECTION..LEN_BEFORE_ORDERED_DESIGNS]
                     .iter()
                     .enumerate()
@@ -3266,27 +3246,8 @@ mod tests {
                     sight.as_slice(),
                     "{ctx}: Abschnitt 16 ist verschoben"
                 );
-            }
-        }
-    }
-
-    /// Additivitaets-Regel fuer Abschnitt 18 (R2/P.16,
-    /// `PREREG_dome_return_order.md` par.12.6): vier Werte HINTER den 884, der
-    /// 90er-Block von Abschnitt 17 bleibt Wert fuer Wert an seinem Platz, und
-    /// die vier Werte liegen in [0, 1].
-    #[test]
-    fn ordered_designs_are_appended_after_884() {
-        assert_eq!(
-            INPUT_SIZE - LEN_BEFORE_ORDERED_DESIGNS,
-            ORDERED_DESIGN_VALUES,
-            "Abschnitt 18 ist genau {ORDERED_DESIGN_VALUES} Werte lang"
-        );
-        assert_eq!(ORDERED_DESIGN_VALUES, 4, "Zuschnitt laut Prereg par.12.6: vier Werte");
-        for seed in 0..4u64 {
-            for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
-                let ctx = format!("seed={seed} step={i}");
-                let f = state_to_features_direct(&s);
-                assert_eq!(f.len(), INPUT_SIZE, "{ctx}: Laenge");
+                // Abschnitt 18: vier Werte in [0, 1], der 90er-Block von
+                // Abschnitt 17 bleibt Wert fuer Wert an seinem Platz.
                 for (j, x) in f[LEN_BEFORE_ORDERED_DESIGNS..].iter().enumerate() {
                     assert!(
                         (0.0..=1.0).contains(x),
@@ -3458,27 +3419,29 @@ mod tests {
         }
     }
 
+    /// Tabelle ueber Zustandsfamilien, je Fall dieselbe Paritaetspruefung
+    /// `assert_feature_parity` (zusammengelegt aus
+    /// direct_matches_json_path_on_fresh_start,
+    /// direct_matches_json_path_across_random_drafting_games und
+    /// direct_matches_json_path_in_tiling_phase): frischer Start, Zufallspartien
+    /// im Drafting, Tiling-Phase.
     #[test]
-    fn direct_matches_json_path_on_fresh_start() {
+    fn direct_matches_json_path_across_random_drafting_games() {
+        // Fall frischer Start.
         let mut rng = StdRng::seed_from_u64(0);
         let s = setup_new_game(["P1".into(), "P2".into()], 0, &mut rng);
         assert_feature_parity(&s, "frischer Start");
-    }
 
-    #[test]
-    fn direct_matches_json_path_across_random_drafting_games() {
+        // Fall Zufallspartien im Drafting.
         for seed in 0..8u64 {
             for (i, s) in random_drafting_states(seed, 40).into_iter().enumerate() {
                 assert_feature_parity(&s, &format!("seed={seed} step={i}"));
             }
         }
-    }
 
-    #[test]
-    fn direct_matches_json_path_in_tiling_phase() {
-        // Wie mcts.rs::none_outside_drafting: Phase manuell umschalten, um den
-        // phase_id/chippable_pairs-Zweig zu pruefen, ohne eine volle
-        // Tiling-Sequenz nachzuspielen.
+        // Fall Tiling-Phase. Wie mcts.rs::none_outside_drafting: Phase manuell
+        // umschalten, um den phase_id/chippable_pairs-Zweig zu pruefen, ohne eine
+        // volle Tiling-Sequenz nachzuspielen.
         let states = random_drafting_states(3, 20);
         let mut s = states.last().expect("mind. ein Zustand").clone();
         s.phase = crate::state::Phase::Tiling;
@@ -3877,8 +3840,20 @@ mod tests {
     // NUR ein `InputLayout` (keine ONNX-Datei) braucht. Reale Zustände via
     // `random_drafting_states` (bereits oben definiert), keine Fixture nötig.
 
+    /// Dispatch-Tabelle (zusammengelegt aus
+    /// features_for_layout_flat_matches_state_to_features_direct und
+    /// features_for_layout_planes_plus_flat_matches_state_to_features_2d_direct):
+    /// je Zustand liefert `features_for_layout` fuer Flat(INPUT_SIZE) exakt
+    /// `state_to_features_direct` und fuer PlanesPlusFlat exakt
+    /// `state_to_features_2d_direct`.
     #[test]
-    fn features_for_layout_flat_matches_state_to_features_direct() {
+    fn features_for_layout_dispatch_matches_the_direct_builders() {
+        let layout = crate::net::InputLayout::PlanesPlusFlat {
+            c: NUM_PLANES_CHANNELS,
+            h: 6,
+            w: 6,
+            flat: INPUT_SIZE,
+        };
         for seed in 0..3u64 {
             for (i, s) in random_drafting_states(seed, 15).into_iter().enumerate() {
                 let via_dispatch =
@@ -3888,20 +3863,7 @@ mod tests {
                     via_dispatch, direct,
                     "seed={seed} step={i}: Flat-Dispatch weicht von state_to_features_direct ab"
                 );
-            }
-        }
-    }
 
-    #[test]
-    fn features_for_layout_planes_plus_flat_matches_state_to_features_2d_direct() {
-        let layout = crate::net::InputLayout::PlanesPlusFlat {
-            c: NUM_PLANES_CHANNELS,
-            h: 6,
-            w: 6,
-            flat: INPUT_SIZE,
-        };
-        for seed in 0..3u64 {
-            for (i, s) in random_drafting_states(seed, 15).into_iter().enumerate() {
                 let via_dispatch = features_for_layout(layout, &s);
                 let direct = state_to_features_2d_direct(&s);
                 assert_eq!(
@@ -3921,8 +3883,8 @@ mod tests {
     // ── E4: Angebots-Bedarfs-Block hinter dem Basisvektor (supply_demand.rs) ──
     //
     // Die Entscheidung faellt an der MODELL-Breite. Geprueft wird beides: ein
-    // 888er-Modell sieht exakt den Bestandspuffer (die beiden Tests darueber
-    // decken Flat(INPUT_SIZE) und PlanesPlusFlat{flat: INPUT_SIZE} ab), ein
+    // 888er-Modell sieht exakt den Bestandspuffer (der Test darueber
+    // deckt Flat(INPUT_SIZE) und PlanesPlusFlat{flat: INPUT_SIZE} ab), ein
     // 936er-Modell sieht Bestandspuffer plus Block, und der Block ist Wert fuer
     // Wert der Export, den der Python-Zwilling aus dem Wheel holt.
 
@@ -3995,7 +3957,7 @@ mod tests {
     /// Einzelbloecken zusammengesetzt). Und jede Chip-Breite W + 30 bekommt
     /// genau den Puffer von W plus den Chip-Block ganz hinten.
     #[test]
-    fn flat_blocks_without_chip_memory_are_unchanged() {
+    fn flat_blocks_without_chip_memory_or_margin_booked_are_unchanged() {
         use crate::chip_memory::{chip_memory_values_direct, CHIP_MEMORY_VALUES};
         use crate::pending_stage::{
             pending_stage_values, EnvStage, PENDING_STAGE_ONLY_INPUT_SIZE,
@@ -4050,45 +4012,44 @@ mod tests {
             }
         }
         assert!(checked > 100, "zu wenige Faelle: {checked}");
-    }
 
-    /// Offene Rundenabrechnung (`margin_booked.rs`, par.6c), "ohne Block
-    /// bitgleich": jede Bestandsbreite (Basis, E4, Zwischenstufe, Chip-
-    /// Gedaechtnis, flach und 2D) bekommt denselben Puffer wie vor dem Einbau
-    /// (die Bestandsbreiten zaehlen hier dieselben Bloecke wie bisher; ihr
-    /// Inhalt ist durch `flat_blocks_without_chip_memory_are_unchanged`
-    /// festgenagelt), und jede Buchungs-Breite W + 2 bekommt genau den Puffer
-    /// von W plus die zwei Werte ganz hinten.
-    #[test]
-    fn flat_blocks_without_margin_booked_are_unchanged() {
-        use crate::margin_booked::{margin_booked_values_direct, MARGIN_BOOKED_VALUES};
-        let widths = [888usize, 936, 1790, 1838, 918, 966, 1820, 1868];
-        let mut checked = 0usize;
-        for seed in 0..3u64 {
-            for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
-                let ctx = format!("seed={seed} step={i}");
-                let booked = margin_booked_values_direct(&s);
-                assert_eq!(booked.len(), MARGIN_BOOKED_VALUES, "{ctx}");
-                for w in widths {
-                    let flat = crate::net::InputLayout::Flat(w);
-                    let two_d = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: w };
-                    let base_flat = features_for_layout(flat, &s);
-                    let base_2d = features_for_layout(two_d, &s);
-                    assert_eq!(base_flat.len(), w, "{ctx}: Breite {w}");
-                    let wb = w + MARGIN_BOOKED_VALUES;
-                    let mut want_flat = base_flat.clone();
-                    want_flat.extend(booked.iter().copied());
-                    let mut want_2d = base_2d.clone();
-                    want_2d.extend(booked.iter().copied());
-                    let flat_b = crate::net::InputLayout::Flat(wb);
-                    let two_d_b = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: wb };
-                    assert_eq!(features_for_layout(flat_b, &s), want_flat, "{ctx}: Buchungs-Breite {wb} flach");
-                    assert_eq!(features_for_layout(two_d_b, &s), want_2d, "{ctx}: Buchungs-Breite {wb} 2D");
-                    checked += 1;
+        // Zusammengelegt aus flat_blocks_without_margin_booked_are_unchanged.
+        // Offene Rundenabrechnung (`margin_booked.rs`, par.6c), "ohne Block
+        // bitgleich": jede Bestandsbreite (Basis, E4, Zwischenstufe, Chip-
+        // Gedaechtnis, flach und 2D) bekommt denselben Puffer wie vor dem Einbau
+        // (die Bestandsbreiten zaehlen hier dieselben Bloecke wie bisher; ihr
+        // Inhalt ist durch den Teil oben festgenagelt), und jede Buchungs-Breite
+        // W + 2 bekommt genau den Puffer von W plus die zwei Werte ganz hinten.
+        {
+            use crate::margin_booked::{margin_booked_values_direct, MARGIN_BOOKED_VALUES};
+            let widths = [888usize, 936, 1790, 1838, 918, 966, 1820, 1868];
+            let mut checked = 0usize;
+            for seed in 0..3u64 {
+                for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
+                    let ctx = format!("seed={seed} step={i}");
+                    let booked = margin_booked_values_direct(&s);
+                    assert_eq!(booked.len(), MARGIN_BOOKED_VALUES, "{ctx}");
+                    for w in widths {
+                        let flat = crate::net::InputLayout::Flat(w);
+                        let two_d = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: w };
+                        let base_flat = features_for_layout(flat, &s);
+                        let base_2d = features_for_layout(two_d, &s);
+                        assert_eq!(base_flat.len(), w, "{ctx}: Breite {w}");
+                        let wb = w + MARGIN_BOOKED_VALUES;
+                        let mut want_flat = base_flat.clone();
+                        want_flat.extend(booked.iter().copied());
+                        let mut want_2d = base_2d.clone();
+                        want_2d.extend(booked.iter().copied());
+                        let flat_b = crate::net::InputLayout::Flat(wb);
+                        let two_d_b = crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: wb };
+                        assert_eq!(features_for_layout(flat_b, &s), want_flat, "{ctx}: Buchungs-Breite {wb} flach");
+                        assert_eq!(features_for_layout(two_d_b, &s), want_2d, "{ctx}: Buchungs-Breite {wb} 2D");
+                        checked += 1;
+                    }
                 }
             }
+            assert!(checked > 100, "zu wenige Faelle: {checked}");
         }
-        assert!(checked > 100, "zu wenige Faelle: {checked}");
     }
 
     // ── Spezialfeld-Kanaele 77/78 (PREREG_special_tile_yield.md par.4a) ──
@@ -4182,10 +4143,8 @@ mod tests {
              haette die neuen Kanaele nie beruehrt (leer gruen). Korpus verbreitern statt \
              die Zusicherung entfernen."
         );
-    }
 
-    #[test]
-    fn special_tile_channels_match_json_path_in_tiling_phase() {
+        // Zusammengelegt aus special_tile_channels_match_json_path_in_tiling_phase.
         let states = random_drafting_states(3, 40);
         let mut s = states.last().expect("mind. ein Zustand").clone();
         s.phase = crate::state::Phase::Tiling;
@@ -4283,37 +4242,37 @@ mod tests {
         // Und derselbe Zustand ueber die JSON-Referenz -- Rust-Direktpfad und
         // der Weg, den der Python-Zwilling nimmt, muessen sich decken.
         assert_special_channel_parity(&s, "konstruiertes Brett");
-    }
 
-    /// Gegenprobe zur Disambiguierung aus par.4a: Abstand 0 auf einem ECHTEN
-    /// Spezialfeld ist von "kein Spezialfeld" unterscheidbar, weil der
-    /// Ertrag dort > 0 ist. Ohne diese Eigenschaft waere der Abstands-Kanal
-    /// allein nicht lesbar.
-    #[test]
-    fn special_tile_distance_zero_is_distinguishable_from_no_special_tile() {
-        use crate::dome::DomeTile;
-        let mut s = constructed_special_tile_state();
-        // Alle drei Nicht-SPECIAL-Felder von Slot (1,1) gefuellt, SPECIAL auf
-        // Index 1 -> Zelle r = 1*2 + 0 = 2, w = 1*2 + 1 = 3. Abstand 0,
-        // Ertrag 3.
-        let mut unlockable = vec![
-            DomeSpace::normal(TileColor::Blau),
-            DomeSpace::special(),
-            DomeSpace::normal(TileColor::Gelb),
-            DomeSpace::normal(TileColor::Rot),
-        ];
-        unlockable[0].placed_color = Some(TileColor::Blau);
-        unlockable[2].placed_color = Some(TileColor::Gelb);
-        unlockable[3].placed_color = Some(TileColor::Rot);
-        s.players[0].dome_grid.dome_slots[1][1] = Some(DomeTile::new(5, unlockable, 3));
+        // Zusammengelegt aus special_tile_distance_zero_is_distinguishable_from_no_special_tile.
+        // Gegenprobe zur Disambiguierung aus par.4a: Abstand 0 auf einem ECHTEN
+        // Spezialfeld ist von "kein Spezialfeld" unterscheidbar, weil der
+        // Ertrag dort > 0 ist. Ohne diese Eigenschaft waere der Abstands-Kanal
+        // allein nicht lesbar.
+        {
+            use crate::dome::DomeTile;
+            let mut s = constructed_special_tile_state();
+            // Alle drei Nicht-SPECIAL-Felder von Slot (1,1) gefuellt, SPECIAL auf
+            // Index 1 -> Zelle r = 1*2 + 0 = 2, w = 1*2 + 1 = 3. Abstand 0,
+            // Ertrag 3.
+            let mut unlockable = vec![
+                DomeSpace::normal(TileColor::Blau),
+                DomeSpace::special(),
+                DomeSpace::normal(TileColor::Gelb),
+                DomeSpace::normal(TileColor::Rot),
+            ];
+            unlockable[0].placed_color = Some(TileColor::Blau);
+            unlockable[2].placed_color = Some(TileColor::Gelb);
+            unlockable[3].placed_color = Some(TileColor::Rot);
+            s.players[0].dome_grid.dome_slots[1][1] = Some(DomeTile::new(5, unlockable, 3));
 
-        let planes = state_to_planes_direct(&s);
-        let yields = planes_channel(&planes, SPECIAL_YIELD_CHANNEL);
-        let distances = planes_channel(&planes, SPECIAL_UNLOCK_DISTANCE_CHANNEL);
-        let cell = 2 * 6 + 3;
-        assert_eq!(distances[cell], 0.0, "alle Nachbarn gefuellt -> Abstand 0");
-        assert_eq!(yields[cell], 3.0, "Abstand 0 bleibt am Ertrag > 0 erkennbar");
-        assert_special_channel_parity(&s, "freischaltbares Spezialfeld");
+            let planes = state_to_planes_direct(&s);
+            let yields = planes_channel(&planes, SPECIAL_YIELD_CHANNEL);
+            let distances = planes_channel(&planes, SPECIAL_UNLOCK_DISTANCE_CHANNEL);
+            let cell = 2 * 6 + 3;
+            assert_eq!(distances[cell], 0.0, "alle Nachbarn gefuellt -> Abstand 0");
+            assert_eq!(yields[cell], 3.0, "Abstand 0 bleibt am Ertrag > 0 erkennbar");
+            assert_special_channel_parity(&s, "freischaltbares Spezialfeld");
+        }
     }
 
     #[test]
@@ -4375,7 +4334,7 @@ mod tests {
     /// `random_drafting_states` (oben, s. dortige Doku) mit eigenen, hier
     /// fest deklarierten Seeds statt neuer Zustandserzeugung. Deckt frisches
     /// Drafting UND (je Seed der letzte gesammelte Schritt, Phase manuell
-    /// umgeschaltet wie in `direct_matches_json_path_in_tiling_phase`) die
+    /// umgeschaltet wie in `direct_matches_json_path_across_random_drafting_games`) die
     /// Tiling-Feature-Verzweigung ab.
     fn a3_golden_hash_corpus() -> Vec<(String, crate::state::GameState)> {
         let mut out = Vec::new();
@@ -4550,6 +4509,43 @@ mod tests {
             }
         }
         assert!(checked > 50, "zu wenige Zustaende: {checked}");
+
+        // Zusammengelegt aus features_for_layout_solver_free_widths_match_legacy_minus_solver_values.
+        // Dispatch ueber die Modell-Breite: Variante plus alle Bloecke hinten
+        // (E4, Chip-Gedaechtnis, Rundenabrechnung) = Bestandspuffer an derselben
+        // Layout-Breite minus die 92 Werte; flach und 2D.
+        {
+            use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
+            for seed in 0..3u64 {
+                for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
+                    for base in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
+                        for extra in [0usize, 30, 2, 32] {
+                            let legacy_w = base + extra;
+                            let free_w = solver_free_width_of(legacy_w);
+                            let ctx = format!("seed={seed} step={i} legacy={legacy_w} free={free_w}");
+                            let full = features_for_layout(crate::net::InputLayout::Flat(legacy_w), &s);
+                            let free = features_for_layout(crate::net::InputLayout::Flat(free_w), &s);
+                            assert_eq!(free.len(), free_w, "{ctx}: flache Laenge");
+                            assert_eq!(free, remove_solver_values(&full), "{ctx}: flach");
+                            let two_full = features_for_layout(
+                                crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: legacy_w },
+                                &s,
+                            );
+                            let two_free = features_for_layout(
+                                crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: free_w },
+                                &s,
+                            );
+                            assert_eq!(&two_free[..NUM_PLANES_VALUES], &two_full[..NUM_PLANES_VALUES], "{ctx}: Planes");
+                            assert_eq!(
+                                &two_free[NUM_PLANES_VALUES..],
+                                remove_solver_values(&two_full[NUM_PLANES_VALUES..]).as_slice(),
+                                "{ctx}: 2D-Flachteil"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Die Variante ruft den Loeser nicht: der thread-lokale Zaehler der
@@ -4607,40 +4603,4 @@ mod tests {
         }
     }
 
-    /// Dispatch ueber die Modell-Breite: Variante plus alle Bloecke hinten
-    /// (E4, Chip-Gedaechtnis, Rundenabrechnung) = Bestandspuffer an derselben
-    /// Layout-Breite minus die 92 Werte; flach und 2D.
-    #[test]
-    fn features_for_layout_solver_free_widths_match_legacy_minus_solver_values() {
-        use crate::supply_demand::SUPPLY_DEMAND_INPUT_SIZE;
-        for seed in 0..3u64 {
-            for (i, s) in random_drafting_states(seed, 25).into_iter().enumerate() {
-                for base in [INPUT_SIZE, SUPPLY_DEMAND_INPUT_SIZE] {
-                    for extra in [0usize, 30, 2, 32] {
-                        let legacy_w = base + extra;
-                        let free_w = solver_free_width_of(legacy_w);
-                        let ctx = format!("seed={seed} step={i} legacy={legacy_w} free={free_w}");
-                        let full = features_for_layout(crate::net::InputLayout::Flat(legacy_w), &s);
-                        let free = features_for_layout(crate::net::InputLayout::Flat(free_w), &s);
-                        assert_eq!(free.len(), free_w, "{ctx}: flache Laenge");
-                        assert_eq!(free, remove_solver_values(&full), "{ctx}: flach");
-                        let two_full = features_for_layout(
-                            crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: legacy_w },
-                            &s,
-                        );
-                        let two_free = features_for_layout(
-                            crate::net::InputLayout::PlanesPlusFlat { c: NUM_PLANES_CHANNELS, h: 6, w: 6, flat: free_w },
-                            &s,
-                        );
-                        assert_eq!(&two_free[..NUM_PLANES_VALUES], &two_full[..NUM_PLANES_VALUES], "{ctx}: Planes");
-                        assert_eq!(
-                            &two_free[NUM_PLANES_VALUES..],
-                            remove_solver_values(&two_full[NUM_PLANES_VALUES..]).as_slice(),
-                            "{ctx}: 2D-Flachteil"
-                        );
-                    }
-                }
-            }
-        }
-    }
 }

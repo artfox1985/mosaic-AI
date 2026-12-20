@@ -1805,7 +1805,7 @@ mod tests {
     /// Reihen-Komplettierungen per Bonuschip bisher NICHT, obwohl der Menschen-Pfad
     /// `apply_tiling_chips` (oben) das immer tat -- Log-Analysen unterschaetzten
     /// dadurch die KI-Chip-Nutzung. Kontentions-Aufbau identisch zu
-    /// `tiling_solver::tests::greedy_chip_alloc_tradeoff_in_contention`: erzwingt
+    /// `tiling_solver::tests::greedy_chip_alloc_tradeoff_and_distinct_allocations`: erzwingt
     /// deterministisch `TilingStep::Chips` als exakt ersten Solver-Schritt.
     #[test]
     fn ai_tiling_step_logs_chip_completion() {

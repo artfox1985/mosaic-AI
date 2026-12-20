@@ -727,7 +727,7 @@ Code gegangen, haette genau dieser Lauf es gezeigt.
 
 * **Punkt 2:** der Test des Kandidaten pruefte in seiner letzten Zeile zusaetzlich `adjusted_tiling_score` --
   eine LEBENDE Funktion. Ein Loeschen des ganzen Tests haette ihre Abdeckung still mitgenommen. Der Test ist
-  jetzt auf sie zugeschnitten und heisst `adjusted_tiling_score_is_points_plus_weighted_cost_delta`.
+  jetzt auf sie zugeschnitten und heisst `adjusted_and_value_tiling_score`.
 * **Punkt 5:** nach dem Entfernen der Methode `first_player` wurde das gleichnamige FELD nur noch gesetzt und
   nie gelesen (Compiler-Warnung in Sicht). Feld und Struct-Initialisierung mit entfernt; der
   Konstruktor-Parameter bleibt, er geht an `Game::start`.
@@ -1988,7 +1988,7 @@ Spieler DIESELBE Tiling-Rekursion zweimal. Vier Rekursionen je Blatt, zwei davon
 
 Strukturell stimmt der erste Teil: Abschnitt 5 ruft `solve_round_final_score`, Abschnitt 17
 `project_max_tiling`, und `TilingProjection.points` ist laut eigenem Kommentar "identisch zu
-`solve_max_tiling_points`" (`projection_points_match_the_solver` haelt das fest).
+`solve_max_tiling_points`" (`projection_points_match_the_solver_and_cache_is_bit_identical` haelt das fest).
 
 **Was der Fund uebersehen hat, ist der Cache.** Beide Wege laufen ueber thread-lokale Caches mit
 demselben Schluesseltyp (`PLAIN_CACHE`, `PROJECTION_CACHE`, `tiling_solver.rs:379-388`). Eine
