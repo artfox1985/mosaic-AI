@@ -1,0 +1,384 @@
+{
+ "probe": "tools/probes/stack_front_sight_probe.py",
+ "prereg": "evaluations/PREREG_entity_input_sight_gaps.md par.2/par.6a (Befund N.2)",
+ "model": "models/alphazero_g3-b18s2_leafeu.onnx",
+ "spec": "models/g3-b18s2.spec.json",
+ "spec_env": {
+  "gesetzt": [
+   "MOSAIC_IMPLICIT_MINIMAX_A=0.0",
+   "MOSAIC_LONG_ROW_INIT_W=0.0",
+   "MOSAIC_SCORE_UTILITY_C=0.0",
+   "MOSAIC_SCORE_UTILITY_B=20.0",
+   "MOSAIC_ENVELOPE_SEARCH_C=1.0",
+   "MOSAIC_ENVELOPE_TILING_W=0.0",
+   "MOSAIC_ENVELOPE_PROFILE=1.0,0.92,0.67,0.33,0.0",
+   "MOSAIC_ENVELOPE_TILING_VALUE_W=0.0",
+   "MOSAIC_ENVELOPE_PROJECTED=1",
+   "MOSAIC_ENVELOPE_FLUSH_W=0.0",
+   "MOSAIC_ENVELOPE_HULL_FORM=2",
+   "MOSAIC_SPECIAL_ROW6_W=1.0",
+   "MOSAIC_START_BY_SEARCH=1",
+   "MOSAIC_R5_NET_SOLVER=0",
+   "MOSAIC_FLOOR_SHAPING_W=0.0"
+  ],
+  "ueberstimmt": [],
+  "uebergangen": [
+   "heuristik_variante (Heuristik-Seite, kein Netz-Suchknopf)",
+   "node_kind_net_sims (Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser)",
+   "pcr_cheap_node_kinds (Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser)",
+   "r5_net_sims (Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser)",
+   "stack_chance (Seiten-Feld ohne Env-Knopf (K6, PREREG_entity_search_generations.md par.4); wirkt nur ueber den Rust-Spec-Leser)",
+   "tiling_value_select (Seiten-Feld ohne Env-Knopf; wirkt nur ueber den Rust-Spec-Leser)"
+  ],
+  "unbekannt": []
+ },
+ "onnx_flat_width": 920,
+ "corpus": {
+  "pattern": [
+   "data/selfplay_g2-b90s1-policy_*.pkl",
+   "data/selfplay_g2-b90s2-policy_*.pkl"
+  ],
+  "every_nth_file": 8,
+  "n_files": 63,
+  "n_records": 130708,
+  "hinweis": "Der in der Vorlage genutzte Korpus selfplay_g3-b20s{1,2}-dagger-r1b_* liegt im Baum nicht mehr (data/ traegt nur noch die Manifeste); ersatzweise g2-b90s{1,2}-policy (Champion-Fenster, Entity-Format mit state_exact_fields)."
+ },
+ "catalog": {
+  "n_designs_found": 18,
+  "designs_with_more_than_one_variant": {}
+ },
+ "last_lage": {
+  "vor_start": [
+   {
+    "pid": "29324",
+    "name": "python.exe",
+    "cmd": "python tools/generate_tools_index.py"
+   },
+   {
+    "pid": "31176",
+    "name": "python.exe",
+    "cmd": "python -X utf8 -u tools/probes/stack_front_sight_probe.py"
+   }
+  ],
+  "nach_ende": [
+   {
+    "pid": "31176",
+    "name": "python.exe",
+    "cmd": "python -X utf8 -u tools/probes/stack_front_sight_probe.py"
+   },
+   {
+    "pid": "37308",
+    "name": "python.exe",
+    "cmd": "python -X utf8 tools/generate_tools_index.py"
+   }
+  ],
+  "hinweis": "Keine Arena/Self-Play/Training-Prozesse beim Start; die gelisteten python-Prozesse sind Nebenlast (Laufzeit GEBREMST, keine Planungsgroesse)."
+ },
+ "units": {
+  "part_z": "Grundmenge: stack_slot-Records (Einheit Record = Entscheidung) der gelesenen Dateien; Platten = Eintraege in state.pending_stack_draw",
+  "part_a/b": "Grundmenge: Paare (ein Zwilling je Record, ein zufaellig gewaehlter Tausch); Einheit Paar",
+  "part_c": "Grundmenge: Paare mit gleicher (Platte, Slot)-Menge am Original und Zwilling; Einheit Paar; Suche = Arena-Suche der Spec"
+ },
+ "part_a_input": {
+  "n_pairs": 1000,
+  "n_pairs_zero_differences_blind": 0,
+  "n_pairs_only_mask_bits_differ": 1000,
+  "n_pairs_other_differences": 0,
+  "flat_values_differing_per_pair": {
+   "n": 1000,
+   "mean": 2.0,
+   "q10": 2,
+   "q25": 2,
+   "q50": 2,
+   "q75": 2,
+   "q90": 2
+  },
+  "planes_values_differing_per_pair": {
+   "n": 1000,
+   "mean": 0.0,
+   "q10": 0,
+   "q25": 0,
+   "q50": 0,
+   "q75": 0,
+   "q90": 0
+  },
+  "flat_index_histogram_pairs_where_index_differs": {
+   "8": 93,
+   "9": 140,
+   "10": 124,
+   "11": 125,
+   "12": 101,
+   "13": 130,
+   "14": 100,
+   "15": 89,
+   "16": 82,
+   "17": 133,
+   "18": 93,
+   "19": 110,
+   "20": 109,
+   "21": 124,
+   "22": 137,
+   "23": 89,
+   "24": 129,
+   "25": 92
+  },
+  "planes_index_histogram_pairs_where_index_differs": {},
+  "flat_indices_are_relative_to_flat_start": true,
+  "mask_flat_index_range": [
+   8,
+   25
+  ],
+  "control_reexport_original": {
+   "n": 1000,
+   "n_features_not_bit_equal_to_record": 366,
+   "flat_indices_that_differ_in_control": {
+    "89": 46,
+    "141": 48,
+    "744": 321,
+    "745": 183,
+    "746": 131,
+    "747": 127,
+    "748": 183,
+    "749": 119,
+    "750": 25,
+    "751": 7,
+    "752": 156,
+    "753": 115,
+    "754": 102,
+    "771": 20,
+    "772": 16,
+    "773": 14,
+    "774": 14,
+    "775": 22,
+    "776": 15,
+    "777": 18,
+    "778": 13,
+    "779": 25,
+    "780": 32,
+    "781": 22,
+    "782": 21,
+    "783": 26,
+    "784": 28,
+    "785": 19,
+    "786": 22,
+    "787": 28,
+    "788": 11,
+    "789": 183,
+    "790": 183,
+    "884": 168,
+    "885": 114,
+    "886": 25,
+    "887": 7
+   },
+   "note": "Rueckschreibung (json_to_state) verliert Information in diesen Indizes; deshalb werden die Zwilling-Merkmale aus dem gepatchten `state` gebaut, nicht aus der Rueckschreibung"
+  },
+  "patched_twin_vs_reexported_twin": {
+   "n": 1000,
+   "n_pairs_differ_outside_control_noise": 0
+  },
+  "consistency_handpatch_vs_engine": {
+   "pairs": 1000,
+   "mask_equal": 1000,
+   "pending_stack_draw_equal": 1000,
+   "stack_draw_stopped_kept": 1000,
+   "top_type_equal": 1000,
+   "wild_frac_equal": 1000
+  }
+ },
+ "part_b_prior": {
+  "n_pairs_in": 1000,
+  "n_pairs_single_legal_option_or_error": 0,
+  "n_pairs_evaluated": 1000,
+  "id_level": {
+   "n_pairs_same_legal_id_set": 1000,
+   "max_abs_prior_dev_over_legal_ids": {
+    "n": 1000,
+    "mean": 0.009705431079151103,
+    "q10": 0.0009692026804737353,
+    "q25": 0.003476310602610222,
+    "q50": 0.006953635846533399,
+    "q75": 0.012359524382049347,
+    "q90": 0.02179362296656584
+   },
+   "share_pairs_max_dev_gt_1e-6": 1.0,
+   "share_pairs_top1_differs": 0.049,
+   "kl_orig_to_twin_nats": {
+    "n": 1000,
+    "mean": 0.0010466896843082116,
+    "q10": 3.78546547027593e-05,
+    "q25": 0.0001974049733842964,
+    "q50": 0.0005901761589094468,
+    "q75": 0.0012634712732101294,
+    "q90": 0.002590256021523229
+   },
+   "n_pairs_swapped_plate_has_different_action_id": 280
+  },
+  "plate_level": {
+   "n_pairs_same_legal_plate_slot_set": 967,
+   "max_abs_prior_dev_over_plate_slot_keys": {
+    "n": 967,
+    "mean": 0.038144612573614525,
+    "q10": 0.0009490649641112903,
+    "q25": 0.0042283457295911875,
+    "q50": 0.01028086946130391,
+    "q75": 0.0463592878506246,
+    "q90": 0.12923396044739213
+   },
+   "share_pairs_max_dev_gt_1e-6": 1.0,
+   "share_pairs_top1_differs": 0.2171664943123061,
+   "kl_orig_to_twin_nats": {
+    "n": 967,
+    "mean": 0.2940918620694356,
+    "q10": 3.3811550716167566e-05,
+    "q25": 0.0002242986168296329,
+    "q50": 0.0009091613410266932,
+    "q75": 0.01580891319305854,
+    "q90": 1.1596019548465348
+   },
+   "prior_mass_on_swapped_plate_original": {
+    "n": 967,
+    "mean": 0.6768625670643702,
+    "q10": 0.13823015180658216,
+    "q25": 0.4041750002421895,
+    "q50": 0.9999999999999997,
+    "q75": 1.0,
+    "q90": 1.0
+   },
+   "prior_mass_on_swapped_plate_twin": {
+    "n": 967,
+    "mean": 0.6794009680307513,
+    "q10": 0.14851102402159794,
+    "q25": 0.4100398100414732,
+    "q50": 0.9999999999999996,
+    "q75": 1.0,
+    "q90": 1.0
+   },
+   "n_pairs_bit_identical_plate_level": 0
+  },
+  "what_was_compared": "ID-Ebene: ONNX-Softmax je Seite ueber die eigenen legalen Aktions-IDs, verglichen auf Paaren mit gleicher ID-Menge. Plattenebene: dieselben Softmax-Werte, aber je Aktion neu gekeyt auf (Platten-Etikett, Slot); die getauschte Platte heisst im Original a, im Zwilling b, beide 'swapped'; verglichen auf Paaren mit gleicher (Platte, Slot)-Menge."
+ },
+ "part_c_search": {
+  "n_pairs_searched": 1000,
+  "n_pairs_evaluated_same_plate_slot_set": 978,
+  "n_pairs_single_option": 0,
+  "n_pairs_error": 0,
+  "sims_arg": 565,
+  "sims_effective_seen": {
+   "200": 978
+  },
+  "twin_chosen_plate_differs": {
+   "n": 978,
+   "count": 311,
+   "share": 0.3179959100204499
+  },
+  "twin_chosen_action_id_differs": {
+   "n": 978,
+   "count": 358,
+   "share": 0.3660531697341513
+  },
+  "noise_seed_repeat_chosen_differs": {
+   "n": 978,
+   "count": 44,
+   "share": 0.044989775051124746
+  },
+  "search_prior_max_abs_dev_orig_vs_twin_plate_level": {
+   "n": 978,
+   "mean": 0.03825578383371198,
+   "q10": 0.0009689927101135254,
+   "q25": 0.0042027756571769714,
+   "q50": 0.01046869158744812,
+   "q75": 0.046660907566547394,
+   "q90": 0.1292338374769315
+  },
+  "share_pairs_search_prior_dev_gt_1e-6": 1.0,
+  "twin_no_common_acceptable_action_by_eps": {
+   "0.0": {
+    "n": 978,
+    "count": 331,
+    "share": 0.33844580777096117
+   },
+   "0.01": {
+    "n": 978,
+    "count": 156,
+    "share": 0.15950920245398773
+   },
+   "0.02": {
+    "n": 978,
+    "count": 71,
+    "share": 0.07259713701431493
+   },
+   "0.05": {
+    "n": 978,
+    "count": 11,
+    "share": 0.011247443762781187
+   }
+  },
+  "noise_no_common_acceptable_action_by_eps": {
+   "0.0": {
+    "n": 978,
+    "count": 47,
+    "share": 0.04805725971370143
+   },
+   "0.01": {
+    "n": 978,
+    "count": 7,
+    "share": 0.007157464212678937
+   },
+   "0.02": {
+    "n": 978,
+    "count": 0,
+    "share": 0.0
+   },
+   "0.05": {
+    "n": 978,
+    "count": 0,
+    "share": 0.0
+   }
+  },
+  "swapped_plate_chosen": {
+   "original": 679,
+   "twin": 673,
+   "n": 978
+  }
+ },
+ "part_z_counts": {
+  "n_stack_slot_records": 3062,
+  "n_drawn_plates_histogram": {
+   "1": 1757,
+   "2": 287,
+   "3": 618,
+   "4": 241,
+   "5": 93,
+   "6": 24,
+   "7": 28,
+   "8": 8,
+   "9": 4,
+   "11": 2
+  },
+  "n_records_with_more_than_4_distinct_drawn_plates": 159,
+  "n_records_with_at_least_one_drawn_plate_having_same_back_partner_in_unknown_prefix": 1781,
+  "n_records_where_every_drawn_plate_has_such_a_partner": 1649,
+  "partners_per_drawn_plate": {
+   "n": 6076,
+   "mean": 1.7707373271889402,
+   "q10": 0,
+   "q25": 0,
+   "q50": 1,
+   "q75": 3,
+   "q90": 5
+  },
+  "n_drawn_plates_total": 6076,
+  "share_of_drawn_plates_with_partner": 0.5497037524687294
+ },
+ "laufzeit": {
+  "wanduhr_s": 331.3,
+  "cpu_s": 1728.5,
+  "threads": 8,
+  "s_je_paar": 0.3313
+ },
+ "laufzeit_teile_s": {
+  "scan": 67.0,
+  "a_b": 114.3,
+  "c": 145.2
+ }
+}
