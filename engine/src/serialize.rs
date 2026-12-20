@@ -516,19 +516,42 @@ pub fn state_to_json(state: &GameState, scoring_confirmed: bool) -> Value {
 }
 
 /// Teil e: Zaehler je Chip-Art (`features::bonus_chip_kind_from_sig`, 15
-/// Arten) der noch NICHT aufgedeckten Bonuschips: Vorrat
-/// `bonus_chip_pool` plus verdeckte Fabrik-Chips der laufenden Runde. Aus der
-/// Wahrheit gezaehlt, aber genau die Menge, die jeder Spieler mit Gedaechtnis
-/// kennt (20 aus `dome::build_bonus_chip_pool` minus alles je Aufgedeckte);
-/// Reihenfolge und Fabrik-Zuordnung bleiben verborgen. Ein Chip ausserhalb
-/// des 15er-Raums (kommt im Vorrat nicht vor) zaehlt nicht.
+/// Arten) der noch NICHT aufgedeckten Bonuschips (Vorrat plus verdeckte
+/// Fabrik-Chips der laufenden Runde).
+///
+/// Hergeleitet NUR aus dem Offenen (Sicht-Review 2026-12-20,
+/// `PREREG_entity_input_sight_gaps.md` par.10): voller Vorrat
+/// (`chip_memory::full_pool_kind_counts`) minus aufgedeckte Fabrik-Chips,
+/// minus beide Haende, minus beide Ausgaben. Die Funktion liest weder
+/// `bonus_chip_pool` noch einen unaufgedeckten Fabrik-Chip; ein Fehler in der
+/// verdeckten Buchfuehrung (oder eine gewuerfelte Welt, `json_to_state`) kann
+/// darum nichts in den Netzeingang tragen. Dass die Herleitung der wahren
+/// verdeckten Menge gleicht, bewacht
+/// `chip_memory::tests::hidden_counts_follow_from_public_information` gegen
+/// [`hidden_bonus_chip_kind_counts_from_truth`]. Ein Chip ausserhalb des
+/// 15er-Raums zaehlt nicht; unter 0 wird nicht gezaehlt (Handzustaende aus
+/// Tests mit Chips, die es im Vorrat nicht gibt).
 pub fn hidden_bonus_chip_kind_counts(state: &GameState) -> [u32; crate::features::BONUS_CHIP_KINDS] {
+    let mut counts = *crate::chip_memory::full_pool_kind_counts();
+    let revealed_factory =
+        state.factories.iter().filter(|f| f.bonus_chip_revealed).filter_map(|f| f.bonus_chip.as_ref());
+    let held_or_spent =
+        state.players.iter().flat_map(|p| p.bonus_chips.iter().chain(p.spent_bonus_chips.iter()));
+    for chip in revealed_factory.chain(held_or_spent) {
+        if let Some(k) = crate::features::bonus_chip_kind_from_sig(crate::round_end::chip_sig(chip)) {
+            counts[k] = counts[k].saturating_sub(1);
+        }
+    }
+    counts
+}
+
+/// Die WAHRE verdeckte Menge je Art (Vorrat plus unaufgedeckte Fabrik-Chips).
+/// Nur Vergleichswert fuer Tests: kein Merkmal und kein Record-Feld liest sie.
+#[cfg(test)]
+pub fn hidden_bonus_chip_kind_counts_from_truth(state: &GameState) -> [u32; crate::features::BONUS_CHIP_KINDS] {
     let mut counts = [0u32; crate::features::BONUS_CHIP_KINDS];
-    let hidden_factory = state
-        .factories
-        .iter()
-        .filter(|f| !f.bonus_chip_revealed)
-        .filter_map(|f| f.bonus_chip.as_ref());
+    let hidden_factory =
+        state.factories.iter().filter(|f| !f.bonus_chip_revealed).filter_map(|f| f.bonus_chip.as_ref());
     for chip in state.bonus_chip_pool.iter().chain(hidden_factory) {
         if let Some(k) = crate::features::bonus_chip_kind_from_sig(crate::round_end::chip_sig(chip)) {
             counts[k] += 1;
@@ -3670,7 +3693,8 @@ mod chip_memory_tests {
     /// Chips je Partie: verdeckt (Zaehler) + aufgedeckt auf Fabriken + Haende
     /// + Ausgaben = 20 (`dome::build_bonus_chip_pool`).
     fn chip_total(state: &GameState) -> u32 {
-        let hidden: u32 = hidden_bonus_chip_kind_counts(state).iter().sum();
+        // Wahre verdeckte Menge: mit dem hergeleiteten Zaehler waere die Summe 20 per Konstruktion.
+        let hidden: u32 = hidden_bonus_chip_kind_counts_from_truth(state).iter().sum();
         let revealed = state.factories.iter().filter(|f| f.bonus_chip_revealed && f.bonus_chip.is_some()).count();
         let hands: usize = state.players.iter().map(|p| p.bonus_chips.len() + p.spent_bonus_chips.len()).sum();
         hidden + (revealed + hands) as u32

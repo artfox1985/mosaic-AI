@@ -8,7 +8,7 @@
 //!
 //! | Index | Inhalt |
 //! |---|---|
-//! | 0-14 | noch NICHT aufgedeckte Chips je Art (Vorrat plus verdeckte Fabrik-Chips der laufenden Runde, `serialize::hidden_bonus_chip_kind_counts`) |
+//! | 0-14 | noch NICHT aufgedeckte Chips je Art (Vorrat plus verdeckte Fabrik-Chips der laufenden Runde), aus dem Offenen hergeleitet (`serialize::hidden_bonus_chip_kind_counts`) |
 //! | 15-29 | AUSGEGEBENE Chips je Art, beide Spieler summiert (`PlayerBoard::spent_bonus_chips`), ohne Zuordnung, wer welchen Chip ausgegeben hat |
 //!
 //! Normierung je Art auf die Zahl dieser Art im vollen Vorrat
@@ -30,8 +30,10 @@
 //! Chip-Farbzaehler). Ausgegeben wird nur aus der Hand; die Summe der Ausgaben
 //! ist damit "alles Genommene minus Hand". Die verdeckte Menge ist "voller
 //! Vorrat minus Aufgedecktes auf den Fabriken minus beide Haende minus beide
-//! Ausgaben" -- dass es keine weitere Senke gibt, bewacht der Test
-//! `hidden_counts_follow_from_public_information` ueber ganze Zufallspartien.
+//! Ausgaben", und GENAU so wird sie seit 2026-12-20 gerechnet (nicht mehr aus
+//! dem verdeckten Bestand gezaehlt). Dass die Herleitung der wahren Menge
+//! gleicht, bewacht `hidden_counts_follow_from_public_information` ueber ganze
+//! Zufallspartien.
 //! Reihenfolge des Vorrats und Zuordnung der verdeckten Chips zu Fabriken
 //! bleiben verborgen (nur Zaehler je Art). Eine Determinisierung der Suche
 //! (`net_mcts.rs`, Mischen von Vorrat und verdeckten Fabrik-Chips) aendert die
@@ -286,27 +288,31 @@ mod tests {
             let states = random_full_game_states(1000 + seed);
             final_rounds.push(states.last().map(|s| s.round_number).unwrap_or(0));
             for s in &states {
-                let mut public = [0i64; BONUS_CHIP_KINDS];
+                // Merkmal (aus dem Offenen hergeleitet) gegen die wahre
+                // verdeckte Menge: gleich, solange es keine weitere Senke gibt.
+                let public = crate::serialize::hidden_bonus_chip_kind_counts(s);
+                let truth = crate::serialize::hidden_bonus_chip_kind_counts_from_truth(s);
                 for k in 0..BONUS_CHIP_KINDS {
-                    public[k] = full[k] as i64;
+                    assert_eq!(
+                        public[k], truth[k],
+                        "seed {seed}, Runde {}, Phase {:?}, Art {k}: oeffentlich hergeleitet {} != wahr verdeckt {}",
+                        s.round_number, s.phase, public[k], truth[k]
+                    );
                 }
+                // Keine Saettigung in echten Partien: Offenes uebersteigt nie den Vorrat.
+                let mut open = [0u32; BONUS_CHIP_KINDS];
                 for f in s.factories.iter().filter(|f| f.bonus_chip_revealed) {
                     if let Some(c) = &f.bonus_chip {
-                        public[kind_of(c)] -= 1;
+                        open[kind_of(c)] += 1;
                     }
                 }
                 for p in &s.players {
                     for c in p.bonus_chips.iter().chain(p.spent_bonus_chips.iter()) {
-                        public[kind_of(c)] -= 1;
+                        open[kind_of(c)] += 1;
                     }
                 }
-                let hidden = crate::serialize::hidden_bonus_chip_kind_counts(s);
                 for k in 0..BONUS_CHIP_KINDS {
-                    assert_eq!(
-                        public[k], hidden[k] as i64,
-                        "seed {seed}, Runde {}, Phase {:?}, Art {k}: verdeckt {} != oeffentlich hergeleitet {}",
-                        s.round_number, s.phase, hidden[k], public[k]
-                    );
+                    assert!(open[k] <= full[k], "seed {seed}: Art {k} offen {} > Vorrat {}", open[k], full[k]);
                 }
                 states_seen += 1;
                 if s.players.iter().any(|p| !p.spent_bonus_chips.is_empty()) {
