@@ -224,7 +224,10 @@ noch setzen; die g2-Tuerme-Rezepte `entity_g2_b35`/`_b52` setzen
 `margin_form_sigma` weiter.
 
 ### Was jetzt als Folgearbeit offen ist (nicht umgesetzt)
-1. **Code-Rueckbau der toten Zweige** (jetzt ungetestet): Spaltenbauer,
+1. **Code-Rueckbau der toten Zweige** (Plan: `dead_arm_removal_plan.md`,
+   Karten `removal_map_*.md`; noch nicht umgesetzt; Korrekturen: Tau-Tiebreak
+   Q=2 lebt, `dagger_freeze`/`file_row_weight` sind seit `6b07a729` entfernt)
+   (jetzt ungetestet): Spaltenbauer,
    Provocation, Wertungs-/Ownership-Shaping, Denial, Moon-Nachsuche,
    Value-Shrink, Asym-Vorzug, Tau-Tiebreak, Tuerme-Netz
    (`engine/py/entity_towers_net.py`, `tools/export_towers_onnx.py`), samt

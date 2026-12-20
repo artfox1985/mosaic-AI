@@ -1,0 +1,220 @@
+# Rückbauplan der toten Zweige (Entwurf, 2026-12-20)
+
+Folgearbeit 1 aus `README.md`: der Produktionscode der Arme, deren Tests im
+Test-Review gelöscht wurden. Regel dahinter: CLAUDE.md Teil 3, "Rückbau gehört
+zum Verdikt" und "Default aus heißt bitgleich". **Nichts davon ist umgesetzt.**
+Das Dokument ist ein Plan, die Karten sind Agenten-Befunde (Sonnet, nur
+lesend) und damit Behauptungen; die tragenden Punkte unten sind von mir
+nachgeprüft und je mit Prüfstelle markiert, alles andere steht als
+UNGEPRÜFT in den Karten.
+
+Karten (je Fund `datei:zeile`, Zeilenzahlen der toten Bereiche aus
+Funktionsgrenzen geschätzt, nicht gemessen):
+- `removal_map_rust_net_mcts.md` (Denial, Moon-Nachsuche, Value-Shrink,
+  Wertungs-/Ownership-Shaping, Asym-Vorzug, Tau-Tiebreak)
+- `removal_map_rust_core.md` (column_build, provocation, scoring/shaping,
+  Examples/Benches, PyO3-Reste)
+- `removal_map_py_towers_probes.md` (Türme-Netz, Einmal-Sonden, Python-Reste,
+  offene Entscheide)
+
+## 1. Korrekturen am Review (nachgeprüft)
+
+| Review-Annahme | Befund | Prüfstelle |
+| --- | --- | --- |
+| Tau-Tiebreak ist ein toter Arm | **Q=2 lebt**: `tau_tiebreak_q` steht in 12 von 41 Rezepten, darunter `models/entity_g3_generation.recipe.json` und g4-Rezepte (n = 12 Dateien, Grundmenge `models/*.recipe.json`). Tot sind nur der Seitenknopf `MOSAIC_TAU_TIEBREAK_SIDE` und Modus 1. | Grep, diese Sitzung |
+| `test_dagger_freeze`, `test_file_row_weight` warten auf Entscheid | **Erledigt**: Commit `6b07a729` (2026-12-19) hat Code und Tests entfernt. | `git show --stat 6b07a729` |
+| Einmal-Sonden haben "keinen fremden Nutzer" | Nur Python-Aufrufer sind null. `PREREG_entity_value_metric_validation.md` par.9 (Z.1351) schreibt "Werkzeuge bleiben im Baum" für K8a, K8b, K9. | Lesen, diese Sitzung |
+| Türme-Arm kann weg | `PREREG_entity_shared_base_towers.md` par.13 (Nutzer 2026-12-08): "Code und Werkzeuge der Tuerme bleiben im Baum", Wiederaufnahme nur mit neuem Entscheid. | Lesen, diese Sitzung |
+| Denial/Disruption kann weg | `PREREG_opponent_disruption.md` Z.141/303 und `_v2.md` Z.13/416 tragen ein ausdrückliches LOESCHVERBOT für `MOSAIC_OPPONENT_DISRUPTION` und den `.or_else`-Zweig. | Grep, diese Sitzung |
+
+Folge: jeder Rückbau, der gegen eine "bleibt im Baum"-Zeile steht, ändert diese
+Zeile in der Prereg im selben Commit und braucht den Nutzer-Entscheid vorher.
+
+## 2. Entscheide, die vor dem jeweiligen Schritt beim Nutzer liegen
+
+| Nr | Frage | Betrifft |
+| --- | --- | --- |
+| E1 | Löschverbot aus den Disruption-Preregs aufheben (Knopf, `provocation.rs` Störungsteil, Vorzugskette)? | Schritt 6 |
+| E2 | Bleibt Heuristik hv3 (`plate_builder_v3.rs`)? 0 von 152 Specs und 0 Rezepte setzen sie (Grep, diese Sitzung); sie hält `column_build::cell_value/cell_cost` und `provocation::{opponent_demand_acute, floor_line_growth, disruption_score}` am Leben. | Schritte 5 und 6 |
+| E3 | Türme-Netz zurückbauen (par.13 aufheben)? Zehn alte `.pth` wären danach nicht mehr ladbar. | Schritt 9 |
+| E4 | Einmal-Sonden und K8a/K8b/K9: löschen mit Git-Historie (üblich im Baum, Commits `d55382ee`, `502c7375`; ein `archive/`-Vorbild für Sonden gibt es nicht) oder an Ort und Stelle lassen? | Schritt 8 |
+| E5 | `MOSAIC_PLATTENBAU` und `MOSAIC_ASYM_VORZUG` mit den Vorzugsketten: Entscheid steht laut Karte an der Vorzugskette. | Schritt 6 |
+| E6 | `/api/aggression` in `server.py:1889-1945` (GUI-Regler `MOSAIC_AGGR_LAMBDA`, lebt): GUI-Teil, nur mit Entscheid. | Schritt 10 |
+| E7 | `test_g3_training_knobs` (Weight-Decay, Form-Ziel: beide "kein Effekt", nur im g3-Train-Rezept), `test_tiling_module` (D3 negativ, `tiling_module.py` 592 Zeilen, fünf `entity_d3_*`-Ketten) und Ast W (`test_world_check_shadow_eval`, im g4-Plan Z.361 noch geplant). | Schritt 10 |
+
+Ohne E1 bis E3 sind die Schritte 1 bis 5 und 7 trotzdem ausführbar.
+
+## 3. Handgriff je Schritt (für jeden Schritt gleich)
+
+1. **Vorher messen:** `cargo test --release --no-run` und ein Bitgleich-Beleg des
+   Hauptpfads (Muster Commit `4d8aa7aa`: festes Rezept, gleiche Seeds, Record
+   für Record vor und nach dem Umbau). Für Python-Teile: Cache-Key-Gleichheit
+   und SHA-256 der Gewichte nach einer Epoche (CLAUDE.md "Default aus heißt
+   bitgleich").
+2. **Schnitt:** Code samt Knopf, Spec-Feld, PyO3-Funktion, Python-Spiegel.
+3. **Nachziehen:** `engine/src/knob_registry.rs` (Eintrag auf `Tot`, Pin-Test
+   `mandated_statuses_are_recorded` hält `SPALTENBAU`, `PLATTENBAU`,
+   `PROVOKATION_SPALTE` als `Diagnose` fest), `tools/generate_knob_docs.py`,
+   Prereg-Kopf und `tools/generate_prereg_index.py`, `docs/architecture_reference.md`
+   ("Wo der Code Information ABSICHTLICH vernichtet", falls betroffen).
+4. **Rückwärts-Prüfung:** Name des Arms über `evaluations/`, `docs/`, Code und
+   `.claude/skills` greppen und jede Fundstelle lesen (CLAUDE.md Teil 5).
+5. **Prüfen:** `cargo test --release --no-run` (examples/benches mitkompilieren),
+   volle Suiten, `tools/check_conventions.py`; nach jeder Engine-Änderung
+   `/mosaic-anchor-invariance`. ROT heißt Nutzer-Entscheid, nicht reparieren.
+6. **Ein Commit je Schritt**, nur eigene Pfade.
+
+Ausführung: Sonnet-Agenten bauen, ich prüfe jede tragende Zahl selbst
+(Regel 0). Rust-Schritte laufen nacheinander (gleiche Dateien), Python-Schritte
+können parallel zu einem Rust-Schritt laufen. Builds neben Entity-Arenen sind
+erlaubt, Laufzeiten dann GEBREMST.
+
+## 4. Schritte und Reihenfolge
+
+Reihenfolge nach Verflechtung: erst, was ohne Kopplung geht, dann das
+Gemeinsame auslagern, dann die verflochtenen Arme.
+
+**Schritt 1: Value-Shrink und Cargo-Feature `plate_shaping`.** Compile-Zeit-
+Konstante `VALUE_SHRINK_ENABLED = false` (`leaf_value.rs:205`), 3 Aufrufstellen
+(`leaf_eval.rs:425`, `node.rs:762`, `root_report.rs:98`, geprüft per Grep:
+Treffer in `node.rs:760` und `root_report.rs:98`). Dazu 4 Werkzeuge
+`tools/paired_arena_{shrink,plate}_*` (611 Zeilen, ungeprüft). Risiko laut Karte
+null. Eintrittsprobe, weil klein.
+
+**Schritt 2: Examples und Bench.** `engine/examples/`: von 8 bleibt
+`solver_input_cost_probe` (Karte; geprüft: Verzeichnis enthält 8 Dateien).
+`rotation_divergence_910002_probe.rs` ist der einzige Volltreffer-Literal auf
+`SearchConfig` (Karte) und wird bei jeder Signaturänderung mitgerissen.
+`self_play_throughput_probe` hängt an `scoring_scatter_max`,
+`set_game_shaping_weight`, `game_weight_from_seed` und muss vor Schritt 7 fallen.
+`entity_tract_smoke`, `golden_game_loop_capture`, `ort_cuda_batch_probe`,
+`planes_parity`, `profile_clones`: je Eintrag den Nutzer in `tools/` und `docs/`
+prüfen (UNGEPRÜFT). `benches/clone_cost.rs`: ob `cargo test` es kompiliert, ist
+ungeprüft.
+
+**Schritt 3: Gemeinsames auslagern (nur Umzug, kein Verhalten).**
+- `game_weight_from_seed` (`shaping.rs:344`, re-exportiert `net_mcts.rs:32`)
+  bestimmt als Hash die Seitenwahl von Asym, Dome-Dice (lebt), Tau-Tiebreak und
+  die Streuung in `self_play.rs` (Z.665, 797, 934). Mit `derive_search_seed`,
+  `START_*_STREAM`, `sigmoid`, Floor- und Long-Row-Shaping in ein eigenes Modul
+  bitgleich verschieben.
+- `select_final_root_child` wohnt in `denial.rs:354` und ist Hauptpfad: umziehen.
+- `provocation.rs`: `remaining_colors`, `still_reachable_colors`, `color_index`
+  sind lebend (`features.rs:889, 1750, 2138`, geprüft) und ziehen um.
+- `engine/py/entity_towers_net.py`: `ParametricMarginLogits` (Z.122-171),
+  `PARAM_SCALE_MIN`, `PARAM_START_SD`, `PARAM_MASS_MIN`, `_inv_softplus`
+  (ca. 75 Zeilen) in ein eigenes Modul; Importe in `neural_net.py:2210`,
+  `tools/round_block_forms.py`, `tools/probes/round_block_probe.py`,
+  `test_towers_value_arms.py` umhängen. `VALUE_HEAD_PARAM_MODES` ist in
+  `neural_net.py:1854` definiert und wird dort wieder importiert.
+Beleg: gleicher Lauf vorher/nachher, Hash der Seiten und Seeds.
+
+**Schritt 4: Asym-Vorzug** (`self_play/asym_preference.rs:51-95`, Feld
+`preference_hits` in 6 Literalen, Log-Zeile; keine Python-Spiegelung). Erst nach
+Schritt 3.
+
+**Schritt 5: Spaltenbauer** (`column_build.rs`, 1.292 Zeilen). Lebend bleiben
+`cell_is_completable`, `column_is_completable` und Kosten-/Wertfunktionen für
+`plate_builder`/hv3 (grob 300 Zeilen); tot etwa 900 Zeilen. `special_active` und
+`jackpot_active` auf ihren AUS-Zweig festschreiben. Fünf Knöpfe
+`MOSAIC_SPALTENBAU*` ohne Setzer außerhalb der Preregs. Mit E2 (hv3) wächst oder
+schrumpft der lebende Rest.
+
+**Schritt 6: Provocation, Disruption, Vorzugskette.** Nur nach E1, E2, E5.
+Heißester Haken `validation.rs:269` (`prune_moves`, jeder Zug des Hv1-Ankers):
+Anker-Invarianz Pflicht. `tiling_solver.rs:1777-1850` samt Hook bei 1938.
+Die Kette `provocation, plate_builder, disruption` liefert bei `preference: true`
+`None`; sie hängt an `drafting_agents.rs`, `game_loop.rs`, `arena.rs`,
+`stage3.rs`. Denial (`denial.rs` ohne `select_final_root_child`, ca. 465 Zeilen,
+`knobs.rs:874-890`, PyO3-Stats `lib.rs:1268-1347`, `3473-3480`,
+Hauptpfad-Zweige `net_mcts.rs:1477-1478`) ist laut Karte bitgleich, weil kein
+RNG und Frühausstieg; die Denial-Tie-Break-Preregs haben kein Löschverbot, nur
+`MOSAIC_OPPONENT_DISRUPTION` hat eins. `MOSAIC_AGGR_LAMBDA` lebt (GUI).
+Denial ohne den Disruption-Teil kann vor E1 laufen.
+
+**Schritt 7: Wertungs-/Ownership-Shaping** (`shaping.rs` ca. 800 tote Zeilen,
+`scoring.rs` ca. 400, Streuung in `self_play.rs` und
+`round_transition_deep.rs`, PyO3-Paar `lib.rs:2396-2510` ohne Python-Aufrufer).
+`scoring.rs:160` (Elo-Anker) und `player_scoring_features` (868),
+`calculate_end_scoring` NICHT anfassen. `unlock_progress_beta` hängt an K4/K6
+in net_mcts. Gemeinsame Helfer mit `tiling_solver.rs`/`tiling_resolve.rs`
+(`scoring_shaping_alphas`, `scoring_round_gain`, `sigmoid`): ob der
+Tiling-Arm tot ist, ist ungeprüft und muss vorher geklärt werden.
+
+**Schritt 8: Moon-Nachsuche und Tau-Seitenknopf.**
+- Moon-Nachsuche: `moon_order.rs:76-365`, drei SearchConfig-Felder (5 Stellen),
+  `knobs.rs:370-525`, `lib.rs:1134-1141`, `spec_env.py`, 9 Aufrufer von
+  `moon_order_post_search`; Distinguisher-Liste und zwei Voll-Literale
+  (`tests.rs:723`, `rotation_divergence_910002_probe.rs:80`) mitziehen. Der
+  Fan-out `moon_order_variants` = 1 (`node.rs:311`) und Weg A (`ChooseMoonTop`)
+  sind lebend und bleiben.
+- Tau-Tiebreak: **nur** `MOSAIC_TAU_TIEBREAK_SIDE` und Modus 1
+  (`tau_tiebreak.rs:34-127` plus Verdrahtung in `self_play.rs`, `net_game.rs`,
+  `loop_config.rs`, `game_loop.rs`, `selfplay_knobs.py`, `self_play.py`). Q=2
+  bleibt. **Fallstrick:** 12 Rezepte erwarten `tau_tiebreak_side` in
+  `expect_engine_config`; Rezept-Einträge zuerst, dann den Schlüssel aus
+  `engine_config_json`, sonst bricht die Rezept-Wache vor dem ersten Spiel ab.
+  Danach `models/v35_probes2.recipe.json` als Einzelfall ansehen.
+
+**Schritt 9: Türme-Netz.** Nur nach E3 und nach Schritt 3 (Auslagern von
+`ParametricMarginLogits`). Python: `entity_towers_net.py` Rest,
+`tools/export_towers_onnx.py` (298 Zeilen), `train.py` (264 Treffer:
+`towers_config_error`, Parser mit 10 Optionen, Manifestfelder, `_onnx_exporter`;
+nach CLAUDE.md in einem Baustein, nicht als Zweig), Tests, die Quelltext von
+`train.py` lesen (`test_export_partial_load.py:72`, `test_train_manifest_flags.py:41-57`,
+`test_entity_role_ablation_probe.py:180`). Rust: `ValueTower`, `HeadSet::Towers`,
+`load_towers`, `towers_forward`, `value_block_input` in `entity_infer.rs`; drei
+verbliebene Tests mit `towers_from`/`towers_rows`-Gerüst auf das Einzelnetz
+umbauen. Fixture `towers_value_block_mini.onnx` (702 KB) ist verwaist (kein
+`.rs`/`.py` liest sie, nur `build_towers_value_block_test_onnx.py` schreibt sie).
+Zehn Rezepte setzen noch Türme-Optionen (`entity_g2_b35`, `b42-b46`, `b49`,
+`b51`, `b52`, `b65`), `margin_form_sigma` nur noch b35 und b52: Muster
+`retired_arms.py` (Variablentabelle, Fehlermeldung vor Probe/Manifest/Chunk).
+`neural_net.py:2825-2842` liefert dann für die 10 alten `.pth` eine klare
+Fehlermeldung. **Nicht löschen:** `tools/probes/towers_arena_block_summary.py`
+(Skill `mosaic-generation-gap-report` nennt sie, `value_swap_block_summary.py:29`
+importiert daraus); umbenennen.
+
+**Schritt 10: Python-Reste und offene Entscheide.**
+- Ohne Entscheid rückbaubar (Karte, ungeprüft im Detail): `conjunction_head`
+  (immer False, ca. 10 Dateien, dazu `engine/py/reach_target.py` mit 104 Zeilen),
+  `MOSAIC_MOON_TARGET_SOURCE=played` samt `moon_target_from_policy` und
+  Cache-Key-Anteil, `MOSAIC_MASK_DICE_TRIGGER`. Vorher: Cache-Key-Gleichheit.
+- Mit Entscheid E6/E7: `/api/aggression`, `test_g3_training_knobs`,
+  `test_tiling_module` (Knopf in `entity_g3_d3.recipe.json`, fünf
+  `entity_d3_*`-Ketten), Ast W.
+
+**Schritt 11: Einmal-Sonden (E4).** `value_decision_skew` (301 Zeilen Werkzeug,
+120 Test), `search_decision_regret` (424/157), `value_tower_move_outcome`
+(336/97), `two_pass_mechanism_probe` (568/110; die Prereg
+`PREREG_entity_g3_experiment_plan.md` ist OFFEN, die Sonde gehört also nicht zu
+einer abgeschlossenen Prereg). Zwei der Sonden importieren
+`value_tower_move_divergence.py` (K8a, 596 Zeilen, eigener Test). Fällt
+`value_tower_move_outcome`, hat `net_playouts_from_state_json` (`lib.rs:434`)
+keinen Aufrufer mehr; bei `two_pass_mechanism_probe` gilt das für
+`net_leaf_children_states_json_batch`. Die PREREG-Zeile "Werkzeuge bleiben im
+Baum" ist mitzuändern.
+
+**Schritt 12: Umbenennungen** der verbliebenen Dateien (`shaping.rs`,
+`provocation.rs`, `column_build.rs` heißen dann nicht mehr passend), zuletzt.
+
+## 5. Größenordnung (Schätzung, nicht gemessen)
+
+Tot grob: `column_build` 900, `provocation` bis zu 800 (bei E1/E2), `shaping`
+800, `scoring` 400, `denial` 465, `moon_order` 290, `entity_towers_net`
+700 plus Export 298, Rust-Türme in `entity_infer.rs` unbekannt. Dazu Python-
+Reste und Sonden. Größenordnung zusammen mehrere tausend Zeilen Produktionscode.
+
+## 6. Nebenfunde
+
+- `tmp_fw_train_head.py` (untracked) ist eine Kopie von `train.py`; fremde Spur,
+  nicht Teil des Rückbaus.
+- Die Prereg nennt `round5_anchor.rs`, im Baum gibt es sie nicht (Karte,
+  ungeprüft).
+- Die Rust-Seite der Review-Karte meldet einen Verweis auf einen umbenannten
+  Testnamen an `features.rs:3479`; dort nicht gefunden.
+- Review-Zahl "149 Specs ohne gesetzte Felder" und Karten-Zahl "152 Specs":
+  geprüft sind 152 `models/*.spec.json` (Grep, diese Sitzung). Die Karten-
+  Angabe "Q=2 in 63 Specs" konnte ich in `*.spec.json` nicht bestätigen (0
+  Treffer); sie bezieht sich auf eine andere Grundmenge und wird nicht
+  verwendet.
