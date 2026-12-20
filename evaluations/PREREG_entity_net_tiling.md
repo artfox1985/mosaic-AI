@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Arena S am g3-b30 t108/t109 nach g3-b31 (par.4i-h-12); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Arena g3-b31 gegen g3-b30 t110/t111 (par.4i-h-13), danach Arena S am g3-b30 t108/t109 (par.4i-h-12); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3215,3 +3215,19 @@ von +4,74 je Partie damit kleiner wird, ist offen (Nutzer-Wort).
 ENTSCHIEDEN 2026-12-20 (Nutzer: *"nein ist nicht nötig. der champ wurde ohne weg a eingefroren. somit passt der stand
 noch."*): keine solche Arena. Der Champion g3-b18s2 ist mit dem Wheel vor Weg A eingefroren; t104/t105 messen g3-b30
 gegen g3-b18 in genau diesem Stand.
+
+### par.4i-h-13 Arena des Kontroll-Trainings g3-b31 (Formel 2): registriert VOR dem Lauf (2026-12-20)
+
+Frage: spielt g3-b31 (Rezept g3-b30, Merkmalsformel 2 nach par.4i-h-11) staerker als g3-b30 (Formel 1)? Freigabe:
+Nutzer 2026-12-19 *"ja, nach den arenen bauen und kontroll-training starten"*; Maschine fuer die Nacht freigegeben
+(Nutzer 2026-12-20: *"die maschine gehört dir für die nächsten 8h"*).
+- Kette `tools/chains/entity_g3_b31_arena.ps1`: Seite A g3-b30sN, Seite B g3-b31sN, Seed gegen Seed; beide Specs =
+  eigene Netz-Spec plus `single_pass_other_val` 0, `tiling_leaf_enumeration` 1, `tiling_leaf_round5` 1 (H2-Standard,
+  par.4i-h-12), die Kette verlangt beide Specs gleich. Vorab-Pruefung: ONNX von g3-b31sN traegt
+  `mosaic.feature_formula`=2, das von g3-b30sN keinen Eintrag. 200 Paare @400, Block 5, nativ, sequential, sechs
+  Kennzahlen plus Runden und Chips. Tags t110 (Seed 1) / t111 (Seed 2), gegreppt frei; Arena-Seeds 20261433/34.
+- Leseregel: gepoolt 80 Bloecke, B minus A, Margin je Partie; z >= 2 Formel 2 traegt, z <= -2 schadet, sonst kein
+  Nachweis. Offline daneben (keine Entscheidungsgroesse): Val-Verluste je Kopf aus den Manifesten gegen g3-b30.
+- Reihenfolge der Nacht: g3-b31-Training, dann t110, t111, danach die S-Arena t108, t109 (par.4i-h-12); jede Kette
+  wartet auf das Ende-Signal der vorigen.
+
