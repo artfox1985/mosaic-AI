@@ -987,7 +987,7 @@ pub fn out_wild_weight() -> f64 {
 static NO_REMAINING: [i64; 5] = [0; 5];
 
 /// Die beiden Zell-Knoepfe par.12c EINER Seite, plus der Restvorrat je Farbe
-/// (`provocation::remaining_colors`), den K3-D fuer die Vollendbarkeit
+/// (`color_supply::remaining_colors`), den K3-D fuer die Vollendbarkeit
 /// braucht.
 #[derive(Debug, Clone, Copy)]
 pub struct CellKnobs<'a> {
@@ -996,7 +996,7 @@ pub struct CellKnobs<'a> {
     /// Anteil des Aussen-Abzugs, der fuer Zellen gelegter Platten ENTFAELLT
     /// (0 = Bestand, 1 = kein Abzug fuer solche Zellen).
     pub out_wild_w: f64,
-    /// Restvorrat je Farbe, Reihenfolge `provocation::color_index`.
+    /// Restvorrat je Farbe, Reihenfolge `color_supply::color_index`.
     pub remaining: &'a [i64; 5],
 }
 
@@ -1270,7 +1270,7 @@ fn mode_scores(
         }
         1 => (envelope_score_projected_in(b0, f), envelope_score_projected_in(b1, f)),
         2 => {
-            let remaining = crate::provocation::remaining_colors(state);
+            let remaining = crate::color_supply::remaining_colors(state);
             let w = reach_weight();
             (
                 envelope_score_reach_in(b0, &remaining, w, f),
@@ -1369,7 +1369,7 @@ pub fn search_shift_state(
     } else {
         // Der Restvorrat wird EINMAL je Blattwert gerechnet (K3-D braucht ihn
         // fuer jede Zelle, K3-R ohnehin).
-        let remaining = crate::provocation::remaining_colors(state);
+        let remaining = crate::color_supply::remaining_colors(state);
         let knobs = CellKnobs { dead_cell_w, out_wild_w, remaining: &remaining };
         mode_scores_with_cells(state, ownership, mode, flush_w, row6_w, f, knobs)
     };

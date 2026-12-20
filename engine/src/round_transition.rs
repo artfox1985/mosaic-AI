@@ -294,7 +294,7 @@ pub fn leaf_fill_key(state: &GameState) -> String {
 /// eines gepaarten A/B ziehen in derselben Stellung dieselbe Stichprobe
 /// (Kraft der Paarung).
 pub fn leaf_fill_seed(state: &GameState, salt: u64) -> u64 {
-    crate::shaping::derive_search_seed(
+    crate::seed_streams::derive_search_seed(
         crate::fnv1a_64(&leaf_fill_key(state)) ^ ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
         salt,
     )

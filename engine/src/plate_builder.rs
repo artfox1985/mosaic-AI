@@ -315,7 +315,7 @@ fn target_cells_generic_smart(state: &GameState, pi: usize, kandidaten: &[Vec<(u
         return None;
     }
     let player = &state.players[pi];
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let kosten: Vec<f64> = kandidaten
         .iter()
         .map(|z| z.iter().map(|&(r, c)| crate::column_build::cell_cost_smart(player, r, c, &verbleibend)).sum())
@@ -341,14 +341,14 @@ fn target_cells_generic(state: &GameState, pi: usize, kandidaten: &[Vec<(usize, 
 ///
 /// `pub(crate)`, weil das hv3-Routing (`plate_builder_v3::hull_orientation_by_cost`)
 /// genau diesen Kostenvergleich braucht. Der Aufruf von
-/// `provocation::remaining_colors` unten ist zugleich die Stelle, an der der
+/// `color_supply::remaining_colors` unten ist zugleich die Stelle, an der der
 /// Phantom-Abzug A2 in hv3 wirkt (dort dokumentiert).
 pub(crate) fn target_index_generic(state: &GameState, pi: usize, kandidaten: &[Vec<(usize, usize)>]) -> Option<usize> {
     if kandidaten.is_empty() {
         return None;
     }
     let player = &state.players[pi];
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let kosten: Vec<f64> = kandidaten.iter().map(|z| cells_cost(player, z, &verbleibend)).collect();
     let seed = PARTIE_SEED.with(|c| c.get());
     Some(choose_candidate(&kosten, seed))
@@ -393,7 +393,7 @@ pub(crate) fn preference_move_for_cells_weighted(
         return None;
     }
     let player = &state.players[state.current_player];
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let moves = crate::validation::generate_valid_moves(state);
     let mut best: Option<(i64, i32, i64, i32, crate::moves::Move)> = None;
     for m in moves {
@@ -423,7 +423,7 @@ pub(crate) fn preference_move_for_cells_weighted(
         let Some(bestes) = bestes else { continue };
         let zeile = &player.pattern_lines[r];
         let fuellung = zeile.tiles.len() as i32;
-        let knappheit = crate::provocation::color_index(m.take.color).map(|i| verbleibend[i]).unwrap_or(i64::MAX);
+        let knappheit = crate::color_supply::color_index(m.take.color).map(|i| verbleibend[i]).unwrap_or(i64::MAX);
         // Hoeheres Gewicht = kleinerer Rang, damit die bestehende
         // "kleiner gewinnt"-Ordnung unveraendert bleibt. Ganzzahlig
         // (Faktor 1000), weil der Schluessel sonst kein `Ord` hat; die
@@ -1424,7 +1424,7 @@ mod tests {
         let pi = game.state.current_player;
         let tile = normal_tile(200, [Rot, Blau, Gelb, Schwarz]);
         game.state.players[pi].dome_grid.place_dome_tile(tile, 0, 0).expect("frei");
-        let verbleibend = crate::provocation::remaining_colors(&game.state);
+        let verbleibend = crate::color_supply::remaining_colors(&game.state);
         for spalte in 0..6usize {
             let alt = crate::column_build::column_cost(&game.state.players[pi], spalte, &verbleibend);
             let neu = cells_cost(&game.state.players[pi], &cells_column(spalte), &verbleibend);

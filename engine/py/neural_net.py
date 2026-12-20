@@ -1849,7 +1849,7 @@ def value_head_variant_from_state(state: dict) -> str:
 
 
 # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf am GEMEINSAMEN Netz
-# (Formen wie g2-b51 an den Tuermen; Klasse `ParametricMarginLogits` in entity_towers_net.py).
+# (Formen wie g2-b51 an den Tuermen; Klasse `ParametricMarginLogits` in parametric_margin.py).
 # Code der Form im Puffer `value_head.3.param_mode` (1 = logistic, 2 = logistic2).
 VALUE_HEAD_PARAM_MODES = ("logistic", "logistic2")
 VALUE_HEAD_PARAM_KEY = "value_head.3.param_mode"
@@ -2207,7 +2207,7 @@ class Mosaic2DNet(nn.Module):
         freien Baus gleicht; bei gleichem Seed bleibt Batch-Reihenfolge und Rest-Init identisch
         zum Lauf ohne den Knopf (Paarung g3-b09 gegen g3-b01)."""
         import math
-        from entity_towers_net import (PARAM_SCALE_MIN, PARAM_START_SD, ParametricMarginLogits,
+        from parametric_margin import (PARAM_SCALE_MIN, PARAM_START_SD, ParametricMarginLogits,
                                        _inv_softplus)
         ks = self.margin_k_range
         logits = ParametricMarginLogits(int(ks[0]), int(ks[-1]), mode)

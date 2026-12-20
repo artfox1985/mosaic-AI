@@ -51,10 +51,12 @@ pub mod plate_builder;
 /// die mit Commit 65b48af aus `plate_builder.rs` entfernt wurden).
 pub mod plate_builder_v3;
 pub mod profiling;
+pub mod color_supply;
 pub mod provocation;
 pub mod py;
 pub mod referee;
 pub mod round5;
+pub mod seed_streams;
 pub mod shaping;
 pub mod round_end;
 pub mod round_transition;
@@ -2287,7 +2289,7 @@ pub(crate) fn stone_move_outcomes(state: &crate::state::GameState) -> Vec<serde_
 /// `column_build.rs` (`pub(crate)`) -- dieser Wrapper ist die einzige Bruecke.
 /// Additiv, aendert nichts an Suche, Self-Play oder Wertung.
 ///
-/// Vorratsgroesse ist `provocation::still_reachable_colors`, dieselbe, die auch
+/// Vorratsgroesse ist `color_supply::still_reachable_colors`, dieselbe, die auch
 /// das Sicherheitsnetz des Spaltenbauers benutzt (`column_build.rs:643`) -- sie
 /// zaehlt ueber die BRETTER beider Spieler und die Strafleisten, nutzt also nur
 /// beobachtbare Information und kein verdecktes Beutelwissen.
@@ -2315,7 +2317,7 @@ fn plate_completability_json(
         return Err(PyValueError::new_err(format!("player {player} existiert nicht")));
     }
     let p = &state.players[player];
-    let erreichbar = crate::provocation::still_reachable_colors(&state, player);
+    let erreichbar = crate::color_supply::still_reachable_colors(&state, player);
     let feats = crate::scoring::player_scoring_features(p);
 
     // Zeilen/Diagonalen ueber dieselbe ZELL-Funktion wie die Spalten -- eine
@@ -2336,7 +2338,7 @@ fn plate_completability_json(
     // `PREREG_human_game_oracle_gap.md` par.4 (Farbbedarf der offenen Zellen)
     // und `PREREG_reachability_target.md` par.12 Arm P (Puffer =
     // erreichbar - Bedarf, bindende Zelle = Minimum ueber die Kette).
-    // `color_idx` folgt `provocation::color_index`, also `TileColor::NORMAL`.
+    // `color_idx` folgt `color_supply::color_index`, also `TileColor::NORMAL`.
     let col_open_cells: Vec<Vec<serde_json::Value>> = (0..6usize)
         .map(|c| {
             (0..6usize)
@@ -2361,7 +2363,7 @@ fn plate_completability_json(
                             let zeile = &p.pattern_lines[r];
                             let schon =
                                 if zeile.color == Some(need) { zeile.tiles.len() as i64 } else { 0 };
-                            let Some(i) = crate::provocation::color_index(need) else {
+                            let Some(i) = crate::color_supply::color_index(need) else {
                                 return Some(serde_json::json!({"r": r, "kind": "normal_frei"}));
                             };
                             let benoetigt = (r as i64 + 1) - schon;

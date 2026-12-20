@@ -6,8 +6,8 @@
 //!
 //! * **B1** Erreichbarkeit: Flach-Abschnitt 11 (`plate_builder::achievable_column_fill`,
 //!   6 Werte) und Planes-Kanal 76 (`column_build::cell_is_completable`) rechnen mit
-//!   `provocation::still_reachable_colors(state, state.current_player)` statt
-//!   `provocation::remaining_colors(state)`. Beide Zaehlungen lesen nur oeffentliche
+//!   `color_supply::still_reachable_colors(state, state.current_player)` statt
+//!   `color_supply::remaining_colors(state)`. Beide Zaehlungen lesen nur oeffentliche
 //!   Felder (`provocation.rs`), die Formel zieht also keine verdeckte Information ein.
 //! * **B2** Sichtwert P.14 (`tiled_max_row`, 2 Werte): ausserhalb von `Phase::Tiling`
 //!   als -1 (Vektorwert 0), weil die Sperre dort der Wert der VORRUNDE ist.
@@ -349,8 +349,8 @@ mod tests {
                 assert!(df.iter().all(|x| flat_set.contains(x)), "{ctx}: flach weicht an {df:?} ab, erlaubt {flat_set:?}");
                 // Belege am Wert: Abschnitt 11 und P.14 stehen an den Stellen.
                 let cur = s.current_player;
-                let rem1 = crate::provocation::remaining_colors(s);
-                let rem2 = crate::provocation::still_reachable_colors(s, cur);
+                let rem1 = crate::color_supply::remaining_colors(s);
+                let rem2 = crate::color_supply::still_reachable_colors(s, cur);
                 let a1 = crate::plate_builder::achievable_column_fill(&s.players[cur], &rem1);
                 let a2 = crate::plate_builder::achievable_column_fill(&s.players[cur], &rem2);
                 for c in 0..6 {

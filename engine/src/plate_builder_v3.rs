@@ -36,7 +36,7 @@
 //! und kennt den Abzug nicht; hv3 ist dasselbe Rezept MIT ihm.
 //!
 //! Der Abzug wirkt an genau zwei Stellen dieses Routings, beide ueber
-//! `provocation::remaining_colors`:
+//! `color_supply::remaining_colors`:
 //!
 //! 1. **Orientierungswahl der Huelle** -- [`hull_orientation_by_cost`] ->
 //!    `plate_builder::target_index_generic` (plate_builder.rs:346, Lesestelle
@@ -206,7 +206,7 @@ fn map_fill(player: &PlayerBoard, k: &TargetMap) -> f64 {
 /// unterscheiden die beiden Seiten kaum noch.
 ///
 /// **A2-Wirkstelle 1** (siehe Moduldoku): `target_index_generic` liest
-/// `provocation::remaining_colors` (plate_builder.rs:346) und damit seit
+/// `color_supply::remaining_colors` (plate_builder.rs:346) und damit seit
 /// Commit 2a0cf4b den Phantom-Abzug.
 fn hull_orientation_by_cost(state: &GameState, pi: usize) -> Option<usize> {
     let candidates = vec![crate::plate_builder::cells_column(0), crate::plate_builder::cells_column(5)];
@@ -400,7 +400,7 @@ fn hull_drafting_preference(
     }
     let pi = state.current_player;
     let player = &state.players[pi];
-    let remaining = crate::provocation::remaining_colors(state);
+    let remaining = crate::color_supply::remaining_colors(state);
     let demand_acute = crate::provocation::opponent_demand_acute(state, pi);
     let escalation = ESCALATION[(state.round_number as usize).clamp(1, 4) - 1];
 
@@ -430,7 +430,7 @@ fn hull_drafting_preference(
             target + W_DISRUPTION * escalation * disruption as f64 + W_FLOOR * escalation * floor as f64;
         // Tie-Break unveraendert zum Bestand: knappste Farbe zuerst, dann die
         // vollste eigene Musterreihe, dann die kleinste (stabil).
-        let scarcity = crate::provocation::color_index(m.take.color)
+        let scarcity = crate::color_supply::color_index(m.take.color)
             .map(|i| remaining[i])
             .unwrap_or(i64::MAX);
         let filled = player.pattern_lines[r].tiles.len() as i32;

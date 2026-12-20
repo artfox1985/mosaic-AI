@@ -812,3 +812,33 @@ impl GumbelTrace {
         })
     }
 }
+
+/// Dispatcht die finale Wurzel-Zugwahl auf `gumbel_final_root_action`
+/// (Gumbel-Modus) oder `best_root_child` (PUCT), je nach `USE_GUMBEL_SEARCH`.
+/// Der Denial-Tie-Break (`apply_denial_tiebreak`) wirkt NUR im Gumbel-Zweig
+/// (PREREG_denial_tiebreak.md: "Wirkt bei der finalen Wurzelzug-Wahl der
+/// Netz-Suche (Gumbel-Pfad)") -- der PUCT-Legacy-Zweig bleibt unangetastet.
+/// Gemeinsame Stelle für ALLE Aufrufer der finalen Zugwahl (Self-Play über
+/// `net_search_drafting_action`/`net_root_child_stats_and_policy`, Arena über
+/// `net_search_drafting_action[_hybrid]`, GUI/Debug über
+/// `net_search_with_tree[_from_nodes]`) -- eine einzige Änderungsstelle wirkt
+/// dadurch überall dort, wo die tatsächlich gespielte Aktion aus dem
+/// Suchergebnis bestimmt wird, OHNE `root_q`/`root_child_q`/die aufgezeich-
+/// neten Policy-Targets zu berühren (die werden weiterhin unabhängig davon in
+/// `net_root_child_stats_and_policy` aus `nodes`/`forest` gebaut, siehe
+/// dortige Kommentare) -- exakt dasselbe Trennungsmuster wie beim τ-
+/// Annealing (Commit 4c5db0e): reine Zugwahl, kein Trainingsziel-Einfluss.
+pub(super) fn select_final_root_child(nodes: &[Node]) -> Option<usize> {
+    if USE_GUMBEL_SEARCH {
+        gumbel_final_root_action(nodes).map(|baseline| {
+            // PREREG_opponent_disruption_v2.md §5.2: reiner ZAEHLMODUS, VOR
+            // dem Tie-Break und ohne Einfluss auf dessen Eingaben oder auf
+            // den Rueckgabewert -- die gespielte Aktion bleibt exakt
+            // `apply_denial_tiebreak(...)`.
+            color_denial_probe(nodes, baseline);
+            apply_denial_tiebreak(nodes, baseline)
+        })
+    } else {
+        best_root_child(nodes, &nodes[0].children)
+    }
+}

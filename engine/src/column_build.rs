@@ -216,7 +216,7 @@ fn special_active() -> bool {
 ///
 /// Additiv aus dem Brett UND (seit Runde 3) der oeffentlichen Versorgungslage
 /// ablesbar (`dome_grid`/`pattern_lines` + `verbleibend`, vom Aufrufer EINMAL
-/// je Entscheid vorberechnet, siehe [`crate::provocation::remaining_colors`])
+/// je Entscheid vorberechnet, siehe [`crate::color_supply::remaining_colors`])
 /// -- keine Suche, kein Blick in Beutel/Turm selbst -- daher weiterhin O(6) je
 /// Spalte (die Special-Nachbarpruefung ist selbst O(1), feste 2x2-Slot-Geometrie).
 pub(crate) fn column_cost(player: &PlayerBoard, spalte: usize, verbleibend: &[i64; 5]) -> f64 {
@@ -284,7 +284,7 @@ fn slot_neighbours(r: usize, c: usize) -> [(usize, usize); 3] {
 const ENGPASS_MAX: f64 = 2.5;
 
 pub(crate) fn scarcity_surcharge(verbleibend: &[i64; 5], farbe: TileColor) -> f64 {
-    let Some(i) = crate::provocation::color_index(farbe) else {
+    let Some(i) = crate::color_supply::color_index(farbe) else {
         return 0.0; // Wild ist keine ziehbare Farbe, kommt hier nie vor; defensiv.
     };
     let frac = (verbleibend[i].max(0) as f64 / crate::tile::TILES_PER_COLOR as f64).min(1.0);
@@ -499,7 +499,7 @@ pub(crate) fn column_is_completable(player: &PlayerBoard, spalte: usize, verblei
                 // Zeile (0 Fortschritt fuer `need`, volle r+1 Kopien noetig)
                 // statt als Sofort-Blocker.
                 let schon = if zeile.color == Some(need) { zeile.tiles.len() as i64 } else { 0 };
-                let Some(i) = crate::provocation::color_index(need) else { continue };
+                let Some(i) = crate::color_supply::color_index(need) else { continue };
                 let benoetigt = (r as i64 + 1) - schon;
                 if verbleibend[i] < benoetigt {
                     return false;
@@ -527,7 +527,7 @@ pub(crate) fn cell_is_completable(player: &PlayerBoard, r: usize, c: usize, verb
             let Some(need) = sp.required_color else { return true };
             let zeile = &player.pattern_lines[r];
             let schon = if zeile.color == Some(need) { zeile.tiles.len() as i64 } else { 0 };
-            let Some(i) = crate::provocation::color_index(need) else { return true };
+            let Some(i) = crate::color_supply::color_index(need) else { return true };
             let benoetigt = (r as i64 + 1) - schon;
             verbleibend[i] >= benoetigt
         }
@@ -567,7 +567,7 @@ fn choose_best_completable_column(player: &PlayerBoard, verbleibend: &[i64; 5], 
 /// vermerkt das in [`LETZTER_WECHSEL`] fuer den naechsten Trace-Aufruf.
 fn target_column_for_player(state: &GameState, pi: usize) -> usize {
     let player = &state.players[pi];
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let kosten: [f64; 6] = std::array::from_fn(|c| column_cost(player, c, &verbleibend));
     // FRISCH bei jedem Aufruf, wie in Runde 1-3 -- KEIN gespeichertes
     // "bisheriges Ziel" mehr (fruehere Fassung dieser Funktion hielt eine
@@ -596,7 +596,7 @@ fn target_column_for_player(state: &GameState, pi: usize) -> usize {
     // eine offene Zeile objektiv erschoepft), wird auf die beste VOLLENDBARE
     // Alternative ausgewichen. `still_reachable_colors` (nicht `verbleibend`)
     // ist hier die richtige Zahl -- siehe dortige Doku.
-    let erreichbar = crate::provocation::still_reachable_colors(state, pi);
+    let erreichbar = crate::color_supply::still_reachable_colors(state, pi);
     if column_is_completable(player, kandidat, &erreichbar) {
         return kandidat;
     }
@@ -750,7 +750,7 @@ pub(crate) fn overpresence_preference(state: &GameState) -> Option<Action> {
     if state.phase != crate::state::Phase::Drafting || state.round_number > 4 {
         return None;
     }
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let moves = crate::validation::generate_valid_moves(state);
 
     // Feste Farbreihenfolge (`TileColor::NORMAL`) statt eines HashSets --
@@ -765,7 +765,7 @@ pub(crate) fn overpresence_preference(state: &GameState) -> Option<Action> {
         if !im_angebot {
             continue;
         }
-        let Some(i) = crate::provocation::color_index(farbe) else { continue };
+        let Some(i) = crate::color_supply::color_index(farbe) else { continue };
         let wert = verbleibend[i];
         if bestes.map_or(true, |(bw, _)| wert > bw) {
             bestes = Some((wert, farbe));
@@ -1141,7 +1141,7 @@ pub(crate) fn trace_line(
         return None;
     }
     let player = &state.players[pi];
-    let verbleibend = crate::provocation::remaining_colors(state);
+    let verbleibend = crate::color_supply::remaining_colors(state);
     let kosten: [f64; 6] = std::array::from_fn(|c| column_cost(player, c, &verbleibend));
     // Runde 4: dieselbe Vollendbarkeits-/Wechsel-Buchhaltung wie die
     // eigentlichen Vorzugsfunktionen -- der Aufrufer hat sie fuer DIESE
@@ -1247,7 +1247,7 @@ mod tests {
         );
 
         let mut knapp = voll;
-        let i = crate::provocation::color_index(Rot).unwrap();
+        let i = crate::color_supply::color_index(Rot).unwrap();
         knapp[i] = 5; // Zeile 5 braucht r+1=6 Kopien -- 5 reicht nicht mehr.
         assert!(
             !column_is_completable(&game.state.players[pi], 4, &knapp),
@@ -1283,7 +1283,7 @@ mod tests {
         let tile = DomeTile::new(62, vec![DomeSpace::special(), DomeSpace::normal(Rot), DomeSpace::wild(), DomeSpace::wild()], 0);
         game.state.players[pi].dome_grid.place_dome_tile(tile, 0, 0).expect("frei");
         let mut leer_rot = [crate::tile::TILES_PER_COLOR as i64; 5];
-        leer_rot[crate::provocation::color_index(Rot).unwrap()] = 0;
+        leer_rot[crate::color_supply::color_index(Rot).unwrap()] = 0;
         assert!(
             column_is_completable(&game.state.players[pi], 0, &leer_rot),
             "Default AUS: Special-Zeilen bleiben unberuecksichtigt, auch wenn ihr Nachbar Rot ausgeschoepft ist"

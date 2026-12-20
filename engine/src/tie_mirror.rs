@@ -130,7 +130,7 @@ pub(crate) fn tie_mirror_coin(p: f64, game_seed: u64) -> bool {
     if !(p > 0.0) {
         return false;
     }
-    let seed = crate::shaping::derive_search_seed(
+    let seed = crate::seed_streams::derive_search_seed(
         game_seed ^ TIE_MIRROR_SEED_DISTINGUISHER,
         TIE_MIRROR_COIN_COUNTER,
     );

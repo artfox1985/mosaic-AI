@@ -66,7 +66,7 @@ if str(_ROOT / "engine" / "py") not in sys.path:
     sys.path.insert(0, str(_ROOT / "engine" / "py"))
 
 BLOCK_HEAD_FREE = "free"
-# Freie Logits plus die Formen von g2-b51 (`VALUE_HEAD_PARAM_MODES` in entity_towers_net.py). Als
+# Freie Logits plus die Formen von g2-b51 (`VALUE_HEAD_PARAM_MODES` in neural_net.py). Als
 # Konstante, damit die Argumentliste der A1-Sonde neural_net NICHT vor der Umgebung importiert
 # (neural_net liest MOSAIC_* beim Import); die Gleichheit prueft
 # tools/tests/test_round_block_forms.py.
@@ -117,8 +117,9 @@ def make_round_blocks_parametric(model, mode: str) -> None:
     freie Bloecke (Linear, ReLU, Linear); setzt `model.round_block_param = mode`."""
     import torch
     from torch import nn
-    from entity_towers_net import (PARAM_SCALE_MIN, PARAM_START_SD, VALUE_HEAD_PARAM_MODES,
-                                   ParametricMarginLogits, _inv_softplus)
+    from neural_net import VALUE_HEAD_PARAM_MODES
+    from parametric_margin import (PARAM_SCALE_MIN, PARAM_START_SD, ParametricMarginLogits,
+                                   _inv_softplus)
     if mode not in VALUE_HEAD_PARAM_MODES:
         raise ValueError(f"Blockform {mode!r} unbekannt (parametrisch: {VALUE_HEAD_PARAM_MODES})")
     if getattr(model, "value_head_variant", None) != "margin":
@@ -151,7 +152,7 @@ def round_block_param_from_state(state: dict):
     """Blockform aus den Gewichten: None = freie Bloecke (oder keine), sonst "logistic" /
     "logistic2" aus den Puffern `margin_round_heads.<r>.3.param_mode`. Uneinheitliche oder
     teilweise vorhandene Puffer -> ValueError (kein Raten)."""
-    from entity_towers_net import VALUE_HEAD_PARAM_MODES
+    from neural_net import VALUE_HEAD_PARAM_MODES
     blocks = sorted({int(k.split(".")[1]) for k in state
                      if k.startswith(ROUND_BLOCK_PREFIX) and k.endswith(".0.weight")})
     if not blocks:

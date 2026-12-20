@@ -29,9 +29,9 @@ use crate::shaping::{apply_ownership_shaping, apply_scoring_shaping,
 // Shaping-Begriff, sondern Seed-Ableitung, und referee.rs/py.rs rufen sie
 // ueber `net_mcts::`. Ein Re-Export kostet nichts und bricht keine Aufrufstelle.
 pub(crate) use crate::shaping::{sigmoid, with_game_scatter_suspended};
-pub use crate::shaping::{derive_search_seed, game_weight_from_seed, scoring_round_gain,
-                         scoring_scatter_max, scoring_shaping_alphas,
-                         set_game_shaping_weight, START_SEARCH_STREAM, START_TILE_STREAM};
+pub use crate::seed_streams::{derive_search_seed, game_weight_from_seed, START_SEARCH_STREAM, START_TILE_STREAM};
+pub use crate::shaping::{scoring_round_gain, scoring_scatter_max, scoring_shaping_alphas,
+                         set_game_shaping_weight};
 
 
 use rand::seq::SliceRandom;

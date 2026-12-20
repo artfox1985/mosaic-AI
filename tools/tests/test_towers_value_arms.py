@@ -26,7 +26,7 @@ import torch  # noqa: E402
 
 import net_test_helpers as nth  # noqa: E402
 from neural_net import named_outputs  # noqa: E402
-from entity_towers_net import ParametricMarginLogits  # noqa: E402
+from parametric_margin import ParametricMarginLogits  # noqa: E402
 import margin_dist  # noqa: E402
 import margin_form_teacher as mft  # noqa: E402
 

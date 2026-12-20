@@ -886,7 +886,7 @@ fn column_fill_formula2_from_json(v: &Value) -> [f64; 6] {
 
 /// Abschnitt 11 unter Formel 2 aus dem Zustand (B1).
 fn column_fill_formula2_from_state(state: &GameState) -> [f64; 6] {
-    let remaining = crate::provocation::still_reachable_colors(state, state.current_player);
+    let remaining = crate::color_supply::still_reachable_colors(state, state.current_player);
     crate::plate_builder::achievable_column_fill(&state.players[state.current_player], &remaining)
 }
 
@@ -1747,7 +1747,7 @@ fn state_to_features_direct_impl(state: &GameState, solver_inputs: bool, formula
             // Formel 2 (B1): noch erreichbare Farben statt verbrauchter.
             column_fill_formula2_from_state(state)
         } else {
-            let remaining = crate::provocation::remaining_colors(state);
+            let remaining = crate::color_supply::remaining_colors(state);
             crate::plate_builder::achievable_column_fill(&state.players[state.current_player], &remaining)
         };
         for c in 0..6usize {
@@ -2135,9 +2135,9 @@ pub fn state_to_planes_direct_with_formula(state: &GameState, formula: FeatureFo
     {
         let p = &state.players[state.current_player];
         let remaining = if formula.is_v2() {
-            crate::provocation::still_reachable_colors(state, state.current_player)
+            crate::color_supply::still_reachable_colors(state, state.current_player)
         } else {
-            crate::provocation::remaining_colors(state)
+            crate::color_supply::remaining_colors(state)
         };
         for r in 0..PLANES_H {
             for w in 0..PLANES_W {
