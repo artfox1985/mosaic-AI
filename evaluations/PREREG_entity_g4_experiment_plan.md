@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S gilt fuer ALLE g4-Partien und die Arena-Specs (Nutzer 2026-12-20, par.4c NACHTRAG; am g3-b30 +5,66, z 8,9), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeuger g3-b31 (Formel 2) mit ST, H2 und S, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl und Seeds je Art beim Generationswechsel; g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Zwischenstufen-Block (Flach 1822) ist fester Eingang aller g4-Netze, Bau steht aus (par.7 Nr. 12); Design-Kodierung A3 kommt mit g4, Form und Breite mit dem Zwischenstufen-Block festlegen (par.7 Nr. 11, PREREG_entity_input_sight_gaps par.4); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
+<!-- OFFEN: S fuer alle g4-Partien (par.4c NACHTRAG), Partienzahl entschieden (par.11d Nr. 5); g4-Fenster vorregistriert (Erzeuger g3-b31 mit ST, H2 und S, Nutzer 2026-12-20; Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Probe-Chunk GRUEN, 8,3 s je Partie, Chunk 25 vorgeschlagen (par.11d Nr. 6); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus und das Thema Zielrauschen fuer g4 geschlossen (par.7 Nr. 7 und 8), T4-Knopf zurueckgebaut (par.7 Nr. 7); Planform-Vorschlag T4/S4 par.5a wartet auf Nutzer; Erzeuger-Export mit Momenten, Elo-Knoten t110/t111 offen (par.11d Nr. 4); Merkmalsformel 2 fest fuer g4 (par.7 Nr. 10); Zwischenstufen-Block (Flach 1822) ist fester Eingang aller g4-Netze, Bau steht aus (par.7 Nr. 12); Tiling-Wahl R1 bis R4 wird in g4 NICHT gemessen, Wiedervorlage bei der Planung der naechsten Generation (par.7 Nr. 9) -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -577,12 +577,6 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
      den Block nicht, es braucht Knopf, `config.INPUT_SIZE`, beide Cache-Schluessel und einen eigenen Cache.
      **Form (Nutzer 2026-12-20: "Fester Eingang"):** fester Eingang ALLER g4-Netze, kein Faktor des Trainingsplans,
      kein eigener Kontrast; die Staerke-Frage bleibt bewusst ungemessen.
- 11. **Eingangs-Sicht: Design-Kodierung kommt mit g4 (Nutzer 2026-12-20: "design kodierung kommt also erst mit g4.
-     ist ok").** Verweis auf `PREREG_entity_input_sight_gaps.md` par.4: Arm A3 (geordnete eigene Designs kategorial
-     mit Praesenz-Wert statt `tile_id / 17`, additiv, nur fuer ein neu trainiertes Netz) wird in g4 gebaut; Form und
-     Breite sind NICHT festgelegt und werden zusammen mit Arm A1 (Zwischenstufen-Block `pending_stage`, Flach-Breite
-     1822) entschieden, dessen Aufnahme an der Sonde par.6 dort und einem Nutzer-Entscheid haengt. Folge fuer diesen
-     Plan: eine neue Flach-Breite braucht einen eigenen Cache und ist kein Faktor ohne eigene Registrierung.
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 
@@ -1021,6 +1015,47 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    Knotenname, weil g3-b30sN im Register mit der Spec OHNE ST steht (t106/t107) und t110/t111 mit ST und H2
    liefen (Specs `evaluations/artifacts/g3_b31_specs/`, Diff geprueft).
 5. **Partienzahl und Seeds je Art** (der Pass-Modus der Labels je Teil entfaellt mit dem Split, par.4c NACHTRAG).
+   **ENTSCHIEDEN 2026-12-20 (Nutzer: *"Ja, wie vorgeschlagen"*):** 40.000 Partien, je Erzeuger-Seed g3-b31s1 / s2
+   20.000 = Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000 (normal und Weg C haben dieselbe Einstellung und
+   laufen wie in g3 als eine Klasse "policy" mit 11.000). Rezept `models/entity_g4_generation.recipe.json`; Dateien
+   heissen nach dem Erzeuger `selfplay_g3-b31sN-<art>`; Seed-Basen ab 20400000 (gegreppt frei in Rezepten und
+   Ketten, 2026-12-20).
 6. **Kosten.** HERLEITUNG aus par.4c NACHTRAG: rund 4,36 s je Partie bei 10 Threads, 40.000 Erzeuger-Partien also
    rund 48 h auf einer Maschine (beim frueheren Split 3,80 s und rund 42 h). Die Mehrkosten von ST im Self-Play sind nicht gemessen (`PREREG_entity_net_tiling.md` par.4i-g);
    vorher ein Probe-Chunk je Spec mit gemessener Wanduhr.
+   **Probe-Chunk registriert VOR dem Lauf (2026-12-20):** Kette `tools/chains/entity_g4_probe_chunk.ps1`, je Art von
+   g3-b31s1 EIN Chunk mit 50 Partien (Klassen `probe-s1-policy`, `-dice`, `-excursion` im Rezept
+   `models/entity_g4_generation.recipe.json`, gleicher Basis-Seed wie die echte Klasse, Ausgabe
+   `data/probe_g4_chunk`), exklusiv auf dem Wheel aus a1f56b5e (Rueckbau Schritt 8 der Test-Review-Sitzung), 10
+   Threads. s2 laeuft nicht: Spec byte-gleich, Netz gleicher Bauform. Pruefung `tools/probes/g4_probe_chunk_check.py`
+   -> `evaluations/artifacts/g4_probe_chunk_check.json`. Leseregel: GRUEN, wenn (a) der Rezept-Waechter in allen
+   drei Laeufen gruen meldet, (b) `state_exact_fields`, `game_seed` und `deviation` auf jedem Record der Weg-C-Klasse
+   stehen (Muster g3-Referenzprobe `data/probe_g3_ref`), (c) `root_margin_mean` / `root_margin_sq_mean` auf jedem
+   Such-Record und keine negative Varianz, (d) `excursion_branch` in der Ausflug-Klasse und `dome_dice_side` in der
+   Wuerfel-Klasse vorkommen, (e) Tiling-Records mit `tiling_choice` chooser s0 vorkommen. Sonst ROT, kein Start der
+   Erzeugung. Die Kosten (s je Partie je Art) sind die Planungsgroesse der Erzeugung, kein Kriterium.
+   **ERGEBNIS 2026-12-20: GRUEN, mit einer Berichtigung der Regel (b) und einem Kostenbefund.** Artefakte
+   `evaluations/artifacts/g4_probe_chunk_check.json` und `g4_probe_chunk_chain_laufzeit.json`; Grundmenge je Art 50
+   Partien (Ausflug: 58 Spielverlaeufe samt Ausfluegen), Einheit Records bzw. s je Partie; Wanduhr exklusiv
+   (Staffelstab mit der Test-Review-Sitzung), 10 Threads, Wheel aus a1f56b5e.
+   - (a) Rezept-Waechter in allen drei Manifesten gruen (Abweichungen leer); Spec `g3-b31s1_st`, Modell
+     `alphazero_g3-b31s1_moments_leafeu.onnx`, `single_pass_other_val` false.
+   - (b) `state_exact_fields` und `game_seed` auf 10.282 von 10.282 Records der Weg-C-Klasse; `deviation` auf 10.081
+     von 10.282. **Berichtigung:** "auf jedem Record" war falsch registriert. Das Feld steht nur in Partien, in
+     denen die Abweichung stattfand (`engine/src/self_play/game_loop.rs:1101`, `if let Some(dev)`); hier fehlt es
+     in genau 1 von 50 Partien ganz (201 Records), in der g3-Referenzprobe ebenso in 1 von 10 Partien (201 von
+     2.044 Records, `data/probe_g3_ref`). Kein Defekt, dieselbe Bauform wie g3.
+   - (c) Momente auf jedem Such-Record (Weg C 7.138 von 7.138, Wuerfel 6.998, Ausflug 6.886), Varianz nirgends
+     negativ.
+   - (d) `excursion_branch` 3.907 Records in der Ausflug-Klasse, `dome_dice_side` auf allen 10.118 Records der
+     Wuerfel-Klasse. (e) `tiling_choice` je Art 2.445 bis 2.583, davon s0 1.857 bis 1.939.
+   - Punkte je Seite 65,2 bis 67,1, |Margin| 15,0 bis 17,0 je Art (Kennzahlen 5 und 6; 1 bis 4 berichtet erst die
+     Abnahme des Korpus, ein Probe-Chunk prueft Felder und Kosten).
+   - **Kosten: 8,28 / 8,24 / 7,91 s je Partie** (Weg C / Wuerfel / Ausflug, 10 Threads), nicht 4,36 wie aus par.4b
+     hergeleitet (dort ohne ST, Netz g2-b90 mit Loeser). 40.000 Partien also rund 325.000 s = rund 90 h auf einer
+     Maschine bei 10 Threads (HERLEITUNG aus n 150 Partien).
+   - **Notdeckel:** ein Chunk zu 50 Partien braucht rund 415 s, der feste Deckel `MAX_CHUNK_TIMEOUT_SECS` ist 450 s
+     (`selfplay_worker.py:47`). Der Ausflug-Chunk riss ihn (459 s), wurde beendet, die fertigen Partien gerettet und
+     der Rest mit neuem Seed nachgefordert. In der Erzeugung traefe das viele Chunks (Seeds weichen dann von
+     Basis + Chunk-Index ab, Rechenzeit geht verloren). VORSCHLAG: `chunk` 25 im Rezept (rund 210 s je Chunk), kein
+     Code-Eingriff; Nutzer-Entscheid.

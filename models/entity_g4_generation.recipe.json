@@ -1,0 +1,202 @@
+{
+  "recipe_version": 1,
+  "tool": "self_play",
+  "description": "g4-Erzeugung, Erzeuger g3-b31s1 / g3-b31s2 (PREREG_entity_g4_experiment_plan.md par.11d; Nutzer 2026-12-20: Erzeuger g3-b31, S ueberall, Partienzahl 'Ja, wie vorgeschlagen'). Je Seed 20.000 Partien (Wuerfel 2.000, normal 4.000, Ausflug 7.000, Weg C 7.000), alle mit voller Suche und Policy-Ziel. Netz = Export mit Such-Momenten (models/alphazero_g3-b31sN_moments_leafeu.onnx, Merkmalsformel 2 aus den ONNX-Metadaten), Spec = g3-b31sN_st (ST, H2, S). S verlangt MOSAIC_SINGLE_PASS_OTHER_VAL 0 (S mit Einpass ist ein harter Spec-Fehler). Seeds: s1 20400000-20407999, s2 20410000-20417999 (Chunk-Seed = Basis + Chunk-Index, chunk 50). Probe-Klassen probe-s1-*: je 50 Partien = erster Chunk der echten Klasse in data/probe_g4_chunk. Aufruf: python -X utf8 -u self_play.py --recipe models/entity_g4_generation.recipe.json --class <klasse>",
+  "common": {
+    "mode": "network",
+    "sims": 400,
+    "tau_tiebreak_q": 2,
+    "threads": 10,
+    "chunk": 50,
+    "per_file": 10,
+    "return_order_random_p": 0.81,
+    "tau_argmax_from_move": 1,
+    "start_slot_random_p": 0.15,
+    "tie_mirror_p": 0.5,
+    "label_rng_split": true,
+    "excursion_reshuffle": true
+  },
+  "env": {
+    "MOSAIC_STACK_DRAW_RESEARCH": "1",
+    "MOSAIC_SINGLE_PASS_OTHER_VAL": "0",
+    "MOSAIC_R5_NET_SOLVER": "0",
+    "MOSAIC_ENTITY_NATIVE": "1",
+    "MOSAIC_RECORD_PLAYED_ACTION": "1"
+  },
+  "classes": {
+    "s1-policy": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-policy",
+      "seed": 20400000,
+      "games": 11000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0
+      },
+      "description": "g3-b31s1, volle Suche mit Weg C (deviate_prob 1,0); 'normal' 4.000 und 'Weg C' 7.000 zusammengelegt wie in g3 (gleiche Einstellung)."
+    },
+    "probe-s1-policy": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-policy-probe",
+      "seed": 20400000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0
+      },
+      "description": "Probe-Chunk (par.11d Nr. 6): erster Chunk der Klasse s1-policy, gleicher Basis-Seed, eigener Ordner data/probe_g4_chunk",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g4_chunk"
+      }
+    },
+    "s1-dice": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-dice-v2-r1",
+      "seed": 20403000,
+      "games": 2000,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "g3-b31s1, Wuerfel-Klasse wie g3 (Runde 1)."
+    },
+    "probe-s1-dice": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-dice-v2-r1-probe",
+      "seed": 20403000,
+      "games": 50,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "Probe-Chunk (par.11d Nr. 6): erster Chunk der Klasse s1-dice, gleicher Basis-Seed, eigener Ordner data/probe_g4_chunk",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g4_chunk"
+      }
+    },
+    "s1-excursion": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-excursion",
+      "seed": 20404000,
+      "games": 7000,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false
+      },
+      "description": "g3-b31s1, Ausflug wie g3."
+    },
+    "probe-s1-excursion": {
+      "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
+      "spec": "models/g3-b31s1_st.spec.json",
+      "version": "g3-b31s1-excursion-probe",
+      "seed": 20404000,
+      "games": 50,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false
+      },
+      "description": "Probe-Chunk (par.11d Nr. 6): erster Chunk der Klasse s1-excursion, gleicher Basis-Seed, eigener Ordner data/probe_g4_chunk",
+      "env": {
+        "MOSAIC_DATA_DIR": "data/probe_g4_chunk"
+      }
+    },
+    "s2-policy": {
+      "model": "models/alphazero_g3-b31s2_moments_leafeu.onnx",
+      "spec": "models/g3-b31s2_st.spec.json",
+      "version": "g3-b31s2-policy",
+      "seed": 20410000,
+      "games": 11000,
+      "deviate_prob": 1.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 0
+      },
+      "description": "g3-b31s2, volle Suche mit Weg C (deviate_prob 1,0); 'normal' 4.000 und 'Weg C' 7.000 zusammengelegt wie in g3 (gleiche Einstellung)."
+    },
+    "s2-dice": {
+      "model": "models/alphazero_g3-b31s2_moments_leafeu.onnx",
+      "spec": "models/g3-b31s2_st.spec.json",
+      "version": "g3-b31s2-dice-v2-r1",
+      "seed": 20413000,
+      "games": 2000,
+      "deviate_prob": 1.0,
+      "dome_dice": true,
+      "dome_dice_sims": 600,
+      "dome_dice_last_round": 1,
+      "dome_dice_place_eps": 0.02,
+      "dome_dice_prior_temp": 2.0,
+      "expect_engine_config": {
+        "excursion_kl_weight": 0,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false,
+        "dome_dice": 1,
+        "dome_dice_sims": 600,
+        "dome_dice_last_round": 1,
+        "dome_dice_place_eps": 0.02,
+        "dome_dice_prior_temp": 2.0
+      },
+      "description": "g3-b31s2, Wuerfel-Klasse wie g3 (Runde 1)."
+    },
+    "s2-excursion": {
+      "model": "models/alphazero_g3-b31s2_moments_leafeu.onnx",
+      "spec": "models/g3-b31s2_st.spec.json",
+      "version": "g3-b31s2-excursion",
+      "seed": 20414000,
+      "games": 7000,
+      "excursion_prob": 1.0,
+      "no_root_noise": true,
+      "excursion_kl_weight": true,
+      "expect_engine_config": {
+        "excursion_kl_weight": 1,
+        "tau_tiebreak_q": 2,
+        "single_pass_other_val": false
+      },
+      "description": "g3-b31s2, Ausflug wie g3."
+    }
+  }
+}
