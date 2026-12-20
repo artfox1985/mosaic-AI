@@ -1103,8 +1103,30 @@ fn build_entity_native(
             nat.describe()
         )));
     }
-    eprintln!("[entity_infer] nativer Pfad aktiv: {} (Selbstpruefung max. Abweichung {worst:.2e})", nat.describe());
+    announce_native_path(&nat.describe(), worst);
     Ok(Some(nat))
+}
+
+/// Meldet den nativen Pfad EINMAL je Prozess und Netzbeschreibung (Nutzer 2026-12-20: die Zeile
+/// wiederholte sich bei jedem Laden eines Netzes und fuellte das Arena-Terminal). Gleiche
+/// Beschreibung = gleiche Bauform; die Selbstpruefung laeuft trotzdem bei jedem Laden, gemeldet
+/// wird bei einer Wiederholung nur eine groessere Abweichung als bisher gesehen.
+fn announce_native_path(describe: &str, worst: f32) {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
+    let mut seen = SEEN.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(|e| e.into_inner());
+    match seen.get_mut(describe) {
+        None => {
+            eprintln!("[entity_infer] nativer Pfad aktiv: {describe} (Selbstpruefung max. Abweichung {worst:.2e})");
+            seen.insert(describe.to_string(), worst);
+        }
+        Some(prev) if worst > *prev => {
+            eprintln!("[entity_infer] Selbstpruefung erneut: max. Abweichung {worst:.2e} (bisher {:.2e})", *prev);
+            *prev = worst;
+        }
+        Some(_) => {}
+    }
 }
 
 /// Maximale absolute Abweichung ueber policy, value, points, opp_points zweier
