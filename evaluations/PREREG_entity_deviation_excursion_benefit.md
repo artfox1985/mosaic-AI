@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Was bringt Weg C (ein Abweichzug je Partie) dem Policy- und dem Wertkopf der Entity-Linie, was bringt der Ausflug (Weg B) dem Wertkopf, und was muesste an Weg C anders sein, damit er der Policy nachweisbar nuetzt? | Beleg: Nutzen nirgends gemessen; gemessen nur die Nebenwirkung im Sockel: abweichende Seite -3,84 Punkte je Partie [-5,27; -2,32], n 774 (par.3). Vergleichsklassen ohne Weg C entschieden, 2 x 2.000 Partien (par.4); Fenstervergleiche g2-b02 bis g2-b05 nach g3 verschoben, Nutzer 2026-12-11 (par.8). Record-Felder der Abweichstelle (K3) und des Ausflugs gebaut 2026-12-10 (par.9). -->
-<!-- OFFEN: Fenstervergleiche g2-b02 bis g2-b05 nach g3 verschoben (par.8) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Nebenwirkung -3,84 Punkte je Partie (n 774, par.3) ist vor der Abweichstelle Rauschen von rund 3 % der Zielvarianz, kein Versatz (HERLEITUNG, par.10.2). Erste Schritte: drei Diagnosen ohne Training (par.10.4); Sonde fuer Diag-2 gebaut, Lauf steht aus (par.10.4a). -->
+<!-- OFFEN: Diag-2 laufen lassen und registrieren (par.10.4a); Diag-3 und Diag-1 bauen und laufen lassen (par.10.4); Leseregeln von Diag-1 und Diag-3 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -136,6 +136,9 @@ wirklich genug puffer fuer die verdopplungsanalyse von policy und value head"*.
 
 ## par.5 F1: Fenstervergleich Sockel mit gegen ohne Weg C (GEPLANT, Regel VOR dem Training festzulegen)
 
+**ZUSCHNITT UEBERHOLT 2026-12-19:** nicht gelaufen; die Vergleichsklasse liegt inzwischen im g3-Korpus, der
+Val-Satz ist ein anderer (par.10.1). Neue Fassung der Frage: par.10.5 F1.
+
 Arme (Nummern aus `PREREG_entity_g2_window.md` par.5b): **g2-b01** = Fenster nach par.4 des Fensters (Sockel mit
 Weg C); **g2-b02** = dasselbe Fenster, die 4.000 Sockel-Partien des Erzeugers ersetzt durch `policy-nodev` und
 `policy-dice-v2-r1-nodev`. Gleiche Groesse, gleiches Rezept, je 2 Seeds.
@@ -153,6 +156,9 @@ Mitzulesen:
   sind, ist fuer (a) zu pruefen, bevor die Regel steht (ein Val-Satz mit Weg C bevorzugt den Arm mit Weg C).
 
 ## par.6 F2: Ausflug und value-deviate im Schwarm (GEPLANT, Menge und Maschine offen)
+
+**ZUSCHNITT UEBERHOLT 2026-12-19:** nicht gelaufen; die `value_only`-Klassen, die hier getauscht wuerden, gibt
+es seit g3 nicht mehr (par.10.1). Neue Fassung der Frage: par.10.5 F2. Der Absatz zur Aufloesung gilt weiter.
 
 Nutzer 2026-12-02: *"aehnliches auch fuer die excursion klasse des value heads"*.
 
@@ -177,6 +183,10 @@ misst Klasse und Menge zugleich und taugt nicht. Variante ohne Extra-Partien: Fe
 Fenster ohne value-excursion (gleich gross); sie sagt nur, welche der beiden mehr traegt.
 
 ## par.7 F3: Was an Weg C anders sein muesste (HERLEITUNG, nichts gebaut)
+
+**NACHTRAG 2026-12-19:** K1 und K2 zielen auf eine Verschiebung der Wertziele, die nach par.10.2 vor der
+Abweichstelle Rauschen ist (Einschaetzung, Nutzer-Entscheid par.10.5 Nr. 1); die "Reihenfolge" am Ende dieses
+Absatzes ist durch par.10.4 ersetzt. R1 lebt als Diag-1 weiter, R2 bleibt ungebaut.
 
 **Was "Nutzen fuer die Policy" heisst, messbar:** auf dem normalen Val-Satz kann Weg C kaum etwas zeigen, denn dort
 stehen Stellungen der Hauptlinie. Sein Zweck sind Stellungen NACH einem nicht besten Zug. Deshalb zwei eigene
@@ -223,6 +233,9 @@ gemessen):
 - **Reihenfolge:** erst g2-b02 und g2-b05 auf vorhandenen Daten (nichts am Motor), K7 erst danach.
 
 ## par.8 Reihenfolge und offene Punkte
+
+**UEBERHOLT 2026-12-19 durch par.10:** die Liste unten ist der Stand vom 2026-12-11; gueltig sind die Schritte
+in par.10.4 und die Entscheide in par.10.5.
 
 **NACH g3 VERSCHOBEN (Nutzer 2026-12-11: *"Nach g3 schieben"*).** Die Arme g2-b02 bis g2-b05 (par.5 bis par.7) laufen
 in g2 nicht mehr; keiner ist trainiert, keine Leseregel festgelegt. Vorhanden sind die Partien dafuer (in `data/`
@@ -284,3 +297,215 @@ Belege, alle auf dem Wheel nach dem Fix unten:
   `tools/tests/test_g2_record_fields_tolerated.py` mit den drei neuen Feldern gruen (Cache bytegleich mit und ohne).
 - Nicht gebaut: der Korpus-Leser wertet die Felder noch nicht aus (Maske K2, Auswahl R1); fuer den g2-Bestand
   bleibt K2 auf Log-Zeilen angewiesen.
+
+## par.10 Neuzuschnitt auf den g3-Stand (2026-12-19)
+
+Anlass (Nutzer 2026-12-19): *"schau dir die prereg entity_deviation_excursion_benefit an und gib die einschaetzung
+ab wie hilfreich es ist. welche fragen sind nicht gestellt und was wuerde sich ein fachmann noch ansehen"*; auf den
+Vorschlag, die Prereg auf den g3-Stand neu zuzuschneiden und drei trainingsfreie Diagnosen als erste Schritte
+einzutragen: *"ja mach das"*. Dieser Absatz ist der Zuschnitt, den `PREREG_entity_g3_experiment_plan.md` E9 fuer
+Phase 1 vorsah. Entschieden ist damit nichts ausser der Reihenfolge "erst die Diagnosen"; die Leseregeln in par.10.4
+sind Fassungen des Koordinators und vom Nutzer nicht eigens bestaetigt.
+
+### par.10.1 Was am Zuschnitt von par.5 bis par.8 nicht mehr gilt (geprueft 2026-12-19)
+
+| Annahme im Bestand | Stand heute | Pruefstelle |
+| --- | --- | --- |
+| Die Schwarm-Klassen sind `value_only`; der Ausflug dient nur dem Wertkopf (par.2, par.6, F2) | Seit 2026-12-10 laufen alle Partien mit voller Suche und Policy-Ziel; value-deviate und Sockel-Weg-C sind dieselbe Klasse `policy` | `PREREG_entity_g3_window.md` par.13.2 (Entscheid "alle 52.000 Partien mit voller Suche und Policy-Ziel") |
+| Weg C steht nur im Sockel (2 x 2.000 Partien, par.2) | Im g3-Rezept tragen `policy` (je Seed 11.000 Partien) und `dice` (je Seed 2.000) `deviate_prob` 1,0, dazu `excursion` je Seed 7.000; der g4-Vorschlag uebernimmt die Arten "aus g3, kein eigener g4-Beleg" | `models/entity_g3_generation.recipe.json`; `PREREG_entity_g4_experiment_plan.md` par.11d |
+| Eine Vergleichsklasse ohne Weg C muss eigens erzeugt werden (par.4) | Die Hauptpartien der Klasse `excursion` sind Partien desselben Erzeugers OHNE Abweichung; die Klasse besteht je zur Haelfte aus Hauptpartien und Ausfluegen | Zaehlung par.10.3 |
+| Die Abweichstelle steht nur in Log-Zeilen (par.3, par.7 K2) | Das Feld `deviation` traegt Seite, Stelle und `rel` auf jedem Record | par.9; Zaehlung par.10.3 |
+| Die Wuerfel-Klasse ist eine eigene Frage (par.7 R2) | Sie weicht ebenfalls ab (`deviate_prob` 1,0) und ist mit Weg C vermengt | `models/entity_g3_generation.recipe.json`, Klassen `s1-dice`, `s2-dice` |
+| Fester Val-Satz aus Tessa-Partien (par.5) | g3-Val-Satz: 100 Dateien, davon 58 `policy` (Weg C), 30 `excursion`, 12 `dice-v2-r1`; ein Val-Teil ohne Abweichung sind nur die Hauptpartien der 30 `excursion`-Dateien | `data/window_entity_g3_val.txt`, gezaehlt nach Praefix |
+| Die Arme g2-b02 bis g2-b05 werden in g3 neu geschnitten und laufen in Spur G (par.8) | Weder Zuschnitt noch Lauf gefunden: Suche nach "Spur G", "E9" und "nodev" im g3- und im g4-Plan, `data/` ohne `selfplay_g2-b90*-nodev` (eine leere Suche ist kein Abwesenheitsbeleg) | Suche 2026-12-19 |
+| K2 (Maske), R1, R2 folgen (par.7, par.8) | Nichts gebaut: `engine/py/` ohne Treffer fuer `deviation`; `train.py` trifft das Wort nur in `check_engine_config`; die Arena setzt `deviate_net: None` | `engine/src/self_play/arena.rs:353` und `:558` |
+
+Die Arme g2-b02 bis g2-b05 passen in ihrer g2-Form damit nicht mehr: b03 und b04 tauschen Klassen, die es nicht
+mehr gibt, b02 braeuchte eine Vergleichsklasse, die im g3-Korpus schon liegt, b05 siehe par.10.2. Ob sie fallen,
+ist Nutzer-Entscheid (par.10.5).
+
+### par.10.2 Lesart von par.3: Rauschen, kein Versatz (HERLEITUNG des Koordinators)
+
+Die Messung aus par.3 steht und wiederholt sich am g3-Korpus (par.10.3). Die Folgerung "die Wertziele aller
+Stellungen davor tragen das" (par.3) ist zu stark:
+
+- Die abweichende Seite haengt nur am Partie-Seed (`deviation_site`, `engine/src/self_play/deviate.rs:216`: reine
+  Funktion von `game_seed` und `prob`, ohne Spielzustand). Fuer eine Stellung VOR der Abweichstelle ist deshalb
+  jede Seite gleich wahrscheinlich die spaeter abweichende (par.3: 390 zu 384). Im Mittel ueber die Partien
+  verschiebt das ihr Wertziel nicht; es kommt Streuung dazu.
+- Groesse der Streuung: die Margin streut mit rund 22 Punkten je Partie (par.10.3), ein Versatz von 3,84 Punkten
+  sind (3,84 / 22)^2 = rund 3 % der Zielvarianz. Die Rechnung nimmt gleiche Kosten je Abweichung an; streuen die
+  Kosten stark, ist der Anteil groesser (Diag-2 misst die Verteilung). Gegenprobe ohne diese Annahme: die Margin
+  der Weg-C-Partien streut mit 21,55 und 22,79, die der Hauptpartien ohne Abweichung mit 18,81 und 22,71
+  (par.10.3, s1 und s2); ein einheitlicher Aufschlag ist daran nicht abzulesen.
+- Betroffen sind die Records mit `rel` -1, rund 22 % der Records einer Weg-C-Partie (par.10.3).
+- Einen echten Versatz traegt nur der Record mit `rel` 0 (Zustand vor dem abweichenden Zug, am Zug ist die Seite,
+  die gleich abweicht): einer je Partie bei rund 210 Records je Partie.
+- Nicht gerechnet: die Nichtlinearitaet des Sieg-Ziels in klar entschiedenen Stellungen.
+
+Folge (Einschaetzung, nichts gemessen): K1 (Rate), K2 (Maske) und der Arm g2-b05 beheben einen Schaden am
+Wertkopf, den es in dieser Groesse kaum gibt. Was par.3 NICHT misst, ist die Verteilungsverschiebung: rund 78 %
+der Records einer Weg-C-Partie liegen HINTER der Abweichung (`rel` +1). Ob diese Stellungen anders sind als
+normale, fragt Diag-1.
+
+### par.10.3 Zaehlung am g3-Korpus (2026-12-19, beschreibend, VORLAEUFIG)
+
+Inline-Zaehlung ohne Sonde im Baum und ohne Artefakt; sie dient der Planung und wird mit Diag-2 ueber alle
+Dateien und mit Datei-Bootstrap wiederholt. Grundmenge: je 60 gleichmaessig ueber die sortierte Dateiliste
+gezogene Dateien von `data/selfplay_g2-b90s{1,2}-policy_*.pkl` (je Seed 1.100 Dateien, jede 18.) und
+`data/selfplay_g2-b90s{1,2}-excursion_*.pkl` (701 und 700 Dateien, jede 11.). Endstand `scores_unclamped`,
+abweichende Seite aus `deviation.player`.
+
+| Groesse | s1 | s2 | Einheit |
+| --- | --- | --- | --- |
+| Klasse `policy`: Partien, davon ohne `deviation` | 600, 2 | 600, 9 | Partien |
+| Margin der abweichenden Seite | -4,70 (n 598) | -2,74 (n 591) | Punkte je Partie |
+| Standardfehler dazu (je Partie, KEIN Datei-Bootstrap) | 0,88 | 0,94 | Punkte |
+| Streuung dieser Margin | 21,55 | 22,79 | Punkte |
+| Anteil Records mit `rel` -1 | 0,225 | 0,214 | Mittel der Anteile je Partie |
+| Runde der Abweichung R1 / R2 / R3 / R4 | 261 / 171 / 112 / 54 | 272 / 169 / 105 / 45 | Partien |
+| Klasse `excursion`: Hauptpartien, davon mit `deviation` | 298, 0 | 300, 0 | Partien |
+| Ausfluege (`_x1`) | 302 | 300 | Teilpartien |
+| Records Hauptpartien / Ausfluege | 62.182 / 41.482 | 62.107 / 41.841 | Records |
+| Streuung der Margin der Hauptpartien (Brett 0 minus Brett 1) | 18,81 | 22,71 | Punkte |
+
+Gepoolt aus beiden Zeilen nachgerechnet: -3,73 Punkte je Partie (n 1.189), gegen -3,84 (n 774) am Erzeuger
+g1-b58 in par.3. Die Ausfluege stellen rund 40 % der Records ihrer Klasse.
+
+Felder an einer Datei nachgesehen (`selfplay_g2-b90s1-policy_20261212_1713_g5510.pkl`, 10 Partien, 2.099
+Records): jede Partie hat genau einen Record `rel` 0; er traegt `played_action`, `valid_actions`,
+`root_child_q` (gleich lang, in 10 von 10 ohne Luecke; die REIHENFOLGE ist die von `policy`, nicht die von
+`valid_actions`, par.10.4a Nr. 1), `policy` (Aktion und Anteil) und `root_q`. In
+`selfplay_g2-b90s1-excursion_20261212_0903_g3510.pkl`: 5 Hauptpartien mit je genau einem Record
+`excursion_branch_site`, 5 Ausfluege mit `excursion_branch` und `deviation` (source excursion) auf jedem Record.
+
+### par.10.4 Erste Schritte: drei Diagnosen ohne Training (GEPLANT; Sonde fuer Diag-2 gebaut, par.10.4a)
+
+Gemeinsam: Grundmenge ist der g3-Korpus des Erzeugers g2-b90 (beide Seeds); CI je Datei gebootstrapt wie in
+par.3; jede Sonde schriebe ihr Artefakt mit `laufzeit`-Block nach `evaluations/artifacts/`. Reihenfolge nach
+Kosten: Diag-2 und Diag-3 lesen nur Records, Diag-1 braucht in Stufe (b) Inferenz.
+
+**Diag-2, Verteilung der Abweichkosten.** Frage: wie sehen die Abweichzuege aus, plausibler Fehler oder Unsinn?
+Bekannt ist bisher nur das Mittel. Grundmenge: die Records mit `rel` 0 der Klasse `policy`, einer je Partie.
+Messgroessen je Abweichung: Q-Verlust = groesster Eintrag von `root_child_q` minus Eintrag des gespielten Zugs;
+Rang des gespielten Zugs in `root_child_q`; Anteil des gespielten Zugs im Suchziel (`policy`); Zahl der legalen
+Zuege; alles je Runde. Dazu die Margin der abweichenden Seite je Terzil des Q-Verlusts (bindet die Schaetzung der
+Suche an die gemessenen Kosten) und die Wiederholung von par.3 ueber alle Dateien. Beschreibend, ohne Leseregel:
+das Ergebnis waere die Vorgabe fuer K5/K7 (was eine Abweichung treffen soll). Skala, Sicht und der Wert
+unbesuchter Kinder von `root_child_q` sind nachgelesen, der Zuschnitt ist danach angepasst: par.10.4a (die
+fruehere Angabe "in 2 von 10 Faellen gleich dem groessten Eintrag" ist dort zurueckgenommen). Mitzulesen
+(HERLEITUNG): die Auswahlregel "bester von sechs Zufallskandidaten nach einer
+Netzbewertung, Suchzug ausgeschlossen" (`deviation_best_action`, `engine/src/self_play/deviate.rs:297`; EIN
+Aufrufer fuer Weg C und Ausflug, `engine/src/self_play/game_loop.rs:464`) waehlt Zuege, die der Wertkopf hoch
+bewertet und die Suche nicht gewaehlt hat. Das sind Gegenbeispiele fuer den WERTKOPF und passt schlecht zur
+Ausrichtung vom 2026-12-03 "Weg C dient der Policy" (par.7).
+
+**Diag-3, Paar Hauptpartie und Ausflug.** Frage: ordnet die Wertseite Geschwisterzuege richtig? Das ist die
+Groesse, die die Suche verbraucht. Jeder Ausflug startet in Stellung A seiner Hauptpartie (`excursion_branch`,
+`excursion_branch_site`); die Hauptpartie spielt dort den Suchzug, der Ausflug die Abweichung. Grundmenge: alle
+Paare der Klasse `excursion`, rund 7.000 (HOCHRECHNUNG aus 602 Ausfluegen in 120 von 1.401 Dateien). Messgroessen
+je Paar, aus Sicht der Seite am Zug in A: (a) gemessen, Sieg und Margin im Ausflug minus in der Hauptpartie;
+(b) vorhergesagt, Eintrag der Abweichung minus Eintrag des Suchzugs in `root_child_q` des Records A (die Abweichung
+ist `played_action` des ersten Ausflugs-Records; Skala von `root_child_q` wie bei Diag-2 vorher nachlesen).
+Ausgewertet wuerde die Steigung von (a) auf (b). Die verdeckte
+Information wird im Ausflug neu gemischt (`excursion_reshuffle`); die Paare teilen also keinen Zufall, das
+Einzelpaar ist Rauschen, nur das Mittel traegt. **Leseregel (Fassung des Koordinators):** Steigung mit CI ueber 0
+und 1 im CI = die Ordnung der Suche gilt auch fuer Abweichzuege; gemessene Kosten deutlich groesser als
+vorhergesagt (Steigung ueber 1 oder Mittel von (a) unter dem von (b), CI getrennt) = die Wertseite ueberschaetzt
+genau die Zuege, die die Auswahlregel zieht, und der Ausflug liefert dem Wertkopf Stoff, den normales Spiel nicht
+liefert; CI der Steigung schliesst 0 ein = bei diesem n nicht aufloesbar. Als Bericht dazu: Runde der
+Abzweigstellen und Record-Anteil je Runde in Ausfluegen gegen Hauptpartien, denn Ausfluege sind Teilpartien ab der
+Abzweigstelle und verschieben das Fenster zu spaeten Runden. Ein Befund "der Ausflug hilft" ist damit vermengt.
+
+**Diag-1, Neuheitstest.** Frage: sind Stellungen hinter einer Abweichung fuer das Netz anders als normale? Stufe
+(a) aus den Records: Fehler der Erzeuger-Suche gegen den Ausgang (`root_win_p` gegen `winner`; Bedeutung des
+Felds vor dem Lauf im Code nachlesen, UNGEPRUEFT). Stufe (b) mit Inferenz: Policy-Kreuzentropie und Brier eines
+vorhandenen g3-Netzes auf den 100 Dateien des g3-Val-Satzes. Schichtung: `rel` -1 gegen +1, Abstand zur
+Abweichstelle in Drafting-Entscheiden (1-5, 6-20, ueber 20); Vergleich immer in derselben Runde gegen Records der
+Hauptpartien ohne Abweichung. Messgroesse: Differenz der mittleren Fehler (hinter der Abweichung minus normal),
+Einheit nats bzw. Brier je Record. **Leseregel (Fassung des Koordinators):** CI der Differenz im Abstand 1-5
+schliesst fuer Policy UND Wert 0 ein = die Stellungen sind nicht messbar anders, die Abdeckung durch Weg C ist
+nicht belegt, K7 wird darauf nicht gebaut; CI ganz ueber 0 = sie sind anders, dann lohnt der Vergleich mit vollem
+Kontrast (par.10.5). Einschraenkung: jedes vorhandene Entity-Netz ist MIT Weg C trainiert; ein Nullbefund in (b)
+kann heissen "nie neu" oder "durch das Training vertraut". Ein Netz ohne Weg C gibt es in der Entity-Linie nicht.
+Vorwissen (HERLEITUNG, nichts gemessen): das Spiel streut schon durch Beutel und Fabriken, und ein Fehler von
+rund 4 Punkten bei 22 Punkten Streuung liegt vermutlich innerhalb der normalen Stellungsverteilung; erwartet wird
+ein kleiner Effekt in beide Richtungen.
+
+### par.10.4a Diag-2: Vorab-Pruefung und Bau (2026-12-19; Lauf steht aus)
+
+**Vorab-Pruefung im Code (geprueft, Fundstellen je Punkt).** Sie aendert den Zuschnitt von Diag-2 gegenueber
+par.10.4 in zwei Punkten (Nr. 1 und Nr. 3).
+
+1. **Reihenfolge.** `root_child_q` laeuft in der Reihenfolge von `policy`, nicht in der von `valid_actions`
+   (`engine/src/self_play/net_drafting_policy.rs:196-209`, `engine/src/net_mcts/root_report.rs:749-766`). An der
+   Datei `selfplay_g2-b90s1-policy_*` Nr. 301 der sortierten Liste weicht die Aktionsfolge von `policy` in 9 von
+   10 Records mit `rel` 0 von der in `valid_actions` ab. Der gespielte Zug ist also in der Aktionsliste von
+   `policy` zu suchen. **Damit ist die Angabe in par.10.4 hinfaellig**, in 2 von 10 Faellen sei der gespielte
+   Zug gleich dem groessten Eintrag: sie war mit dem Index aus `valid_actions` gerechnet. Dasselbe gilt fuer
+   Diag-3.
+2. **Sicht und Skala.** Ein Eintrag ist das completed-Q der Suche aus Sicht der Seite am Zug
+   (`engine/src/net_mcts/gumbel.rs:295-305`, `:337-350`), auf der Blattwert-Skala 0 bis 1. Der Erzeuger ist ein
+   E[u]-Export (`..._moments_leafeu.onnx`, `models/entity_g3_generation.recipe.json`); dort ist der Wert 0,5 +
+   E[u] und keine reine Siegwahrscheinlichkeit (`engine/src/net_mcts/leaf_eval.rs:22-23`). UNGEPRUEFT: ob die
+   Rundenstauchung der Spec (`leaf_value_round_scale` in `models/g2-b90s1.spec.json`) Q-Verluste verschiedener
+   Runden unvergleichbar macht; bis dahin wird der Q-Verlust nur innerhalb einer Runde gelesen.
+3. **Unbesuchte Kinder.** Jedes Kind, das die Suche nicht besucht hat, traegt denselben Sammelwert `v_mix`
+   (`gumbel.rs:343-347`); die Erzeugung lief mit einer Welt (`NUM_DETERMINIZATIONS` 1,
+   `engine/src/net_mcts/determinize.rs:224`, das Rezept setzt die Umgebungsvariable nicht), der Wert ist also
+   exakt gleich. Besuchszahlen stehen nicht im Record. Folge: **der Q-Verlust ist nur fuer besuchte Kinder eine
+   Schaetzung des Zugs.** Die Sonde trennt deshalb besucht und unbesucht; als unbesucht gilt ein Zug, dessen
+   Wert der haeufigste mehrfach vorkommende Wert des Vektors ist. Grenze der Regel: ein einzelnes unbesuchtes
+   Kind ist so nicht erkennbar (die Sonde zaehlt diese Faelle).
+4. **Bezugspunkt.** Der Suchzug steht im Record mit `rel` 0 nicht (`played_action` ist die Abweichung), und er
+   ist nicht zwingend der groesste Eintrag (Zugwahl mit `tau_tiebreak_q` 2: hoechstes Q unter den
+   Halving-Ueberlebenden, `net_drafting_policy.rs:239-250`). Der Q-Verlust gegen den groessten Eintrag ist damit
+   eine obere Schranke des Verlusts gegen den Suchzug.
+
+**Bau.** `tools/probes/deviation_cost_distribution.py`, nur lesend, `--workers` Leseprozesse, Datei-Bootstrap
+(Ziehungen aus `tools/probes/value_residual_report.py`). Ausgabe je Gesamt, Seed und Runde der Abweichung:
+Wiederholung von par.3 (Margin der abweichenden Seite, sitzbereinigt, Siegquote, Punkte je Seite); Anteil der
+Abweichungen auf ein besuchtes Kind; fuer besuchte: Q-Verlust, Rang unter den besuchten, Anteil ohne Verlust;
+fuer unbesuchte: Abstand von `v_mix` zum besten Eintrag (keine Schaetzung des Zugs); Anteil und Rang des
+gespielten Zugs im Suchziel; Zahl der legalen Zuege; Margin je Terzil des Q-Verlusts (nur besuchte) und je Terzil
+des Anteils im Suchziel (alle). Aufruf:
+
+```
+python -u tools/probes/deviation_cost_distribution.py --corpus "s1=data/selfplay_g2-b90s1-policy_*.pkl" --corpus "s2=data/selfplay_g2-b90s2-policy_*.pkl" --workers 2 --out evaluations/artifacts/g3_deviation_cost_distribution.json
+```
+
+**Probelauf (Funktionsprobe, KEIN Ergebnis).** Jede 110. Datei je Seed, 20 Dateien, 200 Partien, davon 198 mit
+Abweichung und Q-Vektor, 2 ohne `deviation`. Laufzeit 9,2 s Wanduhr mit 2 Prozessen, GEBREMST (neben einer Arena
+mit 14 Threads); daraus rund 17 min fuer die 2.200 Dateien (HOCHRECHNUNG). Das Artefakt
+`evaluations/artifacts/g3_deviation_cost_distribution.json` traegt bis zum vollen Lauf diesen Probelauf
+(`inputs.every` 110) und ist bis dahin keine Quelle. Was der Probelauf ueber die FORM der Daten zeigt
+(VORLAEUFIG, n 198 Abweichungen): 50 Abweichstellen haben 2 besuchte Kinder, 114 haben 16; 83
+tragen keinen mehrfachen Wert (davon 1 mit mehr Kandidaten als 16, also ein nicht erkennbares unbesuchtes Kind);
+3 haben Gleichstaende unter besuchten Kindern.
+
+### par.10.5 Fragen im neuen Zuschnitt und offene Entscheide
+
+- **F1** bleibt: bringt Weg C im Fenster etwas? Neu ist der Weg: die Vergleichsklasse liegt im Korpus
+  (Hauptpartien der Klasse `excursion`), und der taugliche Test waere ein Faktor mit VOLLEM Kontrast im
+  Versuchsplan der Generation, kein Teiltausch. Massstab: ein Haupteffekt loest dort rund einen Punkt auf
+  (`se_registriert` 0,48 Punkte je Partie, 16 Arenen zu 200 Paaren, `PREREG_entity_g3_experiment_plan.md`
+  par.13a); ein Tausch von 4.000 aus 26.000 Partien mit 2 Seeds (par.5, par.6) tut das nach par.6 selbst nicht.
+  Hier NICHT registriert; erst nach Diag-1 und Diag-2.
+- **F2** neu gefasst: was bringt der Ausflug BEIDEN Koepfen? Mitzufuehren sind der Rundenmix (Diag-3) und die
+  Waehrung des Vergleichs (je Partie, je Record oder je CPU-Stunde; ein Ausflug ist eine Teilpartie).
+- **F3** bleibt: K7 und jeder Motor-Umbau erst nach Diag-2.
+- **Bisher nicht gestellt:** (1) fehlt ohne Abweichung ueberhaupt Vielfalt (Diag-1); (2) was kostet die
+  Verteilungsverschiebung auf der Hauptlinie; (3) gegen WEN soll der Nutzen sichtbar sein: die Spiegel-Arena kann
+  null zeigen (par.7), die vorhandenen Kanten gegen andersartige Gegner (Anker, Tessa) sind dafuer nicht gelesen;
+  (4) Dosis: zwischen 5 % (KataGo, par.2) und 100 % liegt kein Messpunkt; (5) Beweislast: kein Arm hat eine
+  Leseregel, und "bleibt nur bei Nachweis" (par.1) wurde bisher als stilles Behalten gelebt.
+
+Offene Nutzer-Entscheide:
+1. Arme g2-b02 bis g2-b05: fallen lassen (die Nummern bleiben vergeben) oder neu schneiden. Einschaetzung des
+   Koordinators: b05, K1 und K2 fallen (par.10.2); b02 bis b04 werden durch den Faktor aus F1 ersetzt, falls
+   Diag-1 "anders" zeigt.
+2. VOR der g4-Erzeugung: bleiben die Arten im Erzeuger-Teil wie in g3, und wird ueber die Hauptpartien der Klasse
+   `excursion` hinaus eine Schicht ohne Weg C erzeugt (zum Beispiel ein Teil der Klasse `policy` mit
+   `deviate_prob` 0)? Eine Vergleichsklasse, die bei der Erzeugung fehlt, fehlt der ganzen Generation.
+3. Welches Ergebnis fuehrt zu "bleibt", "aendert sich", "faellt weg" (Beweislast, Punkt 5 oben).
+4. Die Leseregeln von Diag-1 und Diag-3 (par.10.4) bestaetigen oder aendern, bevor die Sonden laufen.
