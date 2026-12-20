@@ -871,23 +871,6 @@ pub(super) fn warn_missing_opp_head_once() {
     });
 }
 
-/// `warn_missing_opp_head_once`-Pendant fuer den Denial-Tie-Break
-/// (PREREG_denial_tiebreak.md): eigene `OnceLock`+Funktion statt der obigen
-/// wiederverwendet, weil die Meldung den jeweils betroffenen Env-Knopf beim
-/// Namen nennen soll (sonst verwechselbar mit dem Task-#28-Blend, der einen
-/// eigenen, unabhaengigen Knopf hat).
-static WARNED_NO_OPP_HEAD_DENIAL_TIEBREAK: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-
-pub(super) fn warn_missing_opp_head_for_denial_tiebreak_once() {
-    WARNED_NO_OPP_HEAD_DENIAL_TIEBREAK.get_or_init(|| {
-        eprintln!(
-            "⚠️  MOSAIC_DENIAL_TIEBREAK_EPS>0 gesetzt, aber das geladene Netz hat keinen \
-             opp_points-Kopf -- Denial-Tie-Break bleibt inert (siehe \
-             PREREG_denial_tiebreak.md)."
-        );
-    });
-}
-
 // ── Task #30 (`evaluations/STATUS.md` Abschnitt "Task #30"): monotone
 // Skalen-Korrektur (Platt-artig) des Value-Kopf-Outputs als Laufzeit-Knopf.
 // Motivation: Gumbels σ ist LINEAR in der completed-Q-Perturbation, die

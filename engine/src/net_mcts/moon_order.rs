@@ -115,8 +115,7 @@ pub(super) fn net_moon_scores(net: &Net, state: &GameState) -> [f32; 5] {
 }
 
 /// Reiner Kern der Nachsuche -- KEIN `Net`-Zugriff, keine Zufallszahl, direkt
-/// testbar (gleiches Trennungsmuster wie `calibrate_win_prob_with` /
-/// `apply_denial_tiebreak_with`).
+/// testbar (gleiches Trennungsmuster wie `calibrate_win_prob_with`).
 ///
 /// Ablauf (`PREREG_moon_stack_order.md` par.9):
 ///   1. Kandidaten sind die EINDEUTIGEN Permutationen der Reststeine

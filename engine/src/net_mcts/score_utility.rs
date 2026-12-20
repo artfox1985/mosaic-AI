@@ -118,7 +118,7 @@ pub(super) fn with_root_margin(cfg: &SearchConfig, root: &Node) -> SearchConfig 
 
 /// Snapshot `(blaetter, marge_geklammert, einheit_geklammert)` der K1-Zaehler
 /// (par.14.1/14.2: "Anteil geklammerter Blaetter wird gezaehlt und
-/// berichtet"). Muster `denial_tiebreak_stats`.
+/// berichtet"). Prozessweit.
 pub fn score_utility_stats() -> (u64, u64, u64) {
     (
         SCORE_UTILITY_LEAVES.load(std::sync::atomic::Ordering::Relaxed),
@@ -127,7 +127,7 @@ pub fn score_utility_stats() -> (u64, u64, u64) {
     )
 }
 
-/// Setzt die drei K1-Zaehler zurueck (Muster `reset_denial_tiebreak_stats`).
+/// Setzt die drei K1-Zaehler zurueck.
 pub fn reset_score_utility_stats() {
     SCORE_UTILITY_LEAVES.store(0, std::sync::atomic::Ordering::Relaxed);
     SCORE_UTILITY_MARGIN_CLAMPED.store(0, std::sync::atomic::Ordering::Relaxed);

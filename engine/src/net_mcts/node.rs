@@ -21,14 +21,14 @@ pub(super) struct Node {
     /// für die "Gültige Aktionen"-Anzeige (Server-Debug-UI), unabhängig davon,
     /// wie viele davon durchs Widening tatsächlich zu Kindern wurden.
     pub(super) n_actions: usize,
-    /// PREREG_denial_tiebreak.md (Task E3): roher `points_head`-Output dieses
+    /// Roher `points_head`-Output dieses
     /// Knotens (ego-perspektivisch bzgl. `state.current_player`), `None` bei
     /// jedem Netz ohne Punkte-Kopf. War bislang ein reiner Zwischenwert in
     /// `node_from_net_outputs` (nur für `blended_leaf_win_prob` gebraucht,
     /// danach verworfen) -- hier zusätzlich GESPEICHERT, weil der Denial-
     /// Tie-Break denselben, ohnehin schon berechneten Wert für die Wurzel-
     /// kinder braucht (KEIN zusätzlicher Netz-Forward-Pass, siehe
-    /// `apply_denial_tiebreak`-Kommentar für die Kostenrechnung).
+    /// die Kostenrechnung des frueheren Denial-Tie-Breaks).
     pub(super) points_forecast: Option<f32>,
     /// Wie [`Node::points_forecast`], aber der optionale `opp_points_head`-
     /// Output (Task #28, `net.rs::has_opp_head`) -- ebenfalls ego-
@@ -982,7 +982,7 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
         terminal,
         leaf_value,
         n_actions,
-        // PREREG_denial_tiebreak.md: dieselben `points`/`opp_points`-Rohwerte,
+        // Dieselben `points`/`opp_points`-Rohwerte,
         // die oben bereits fuer `blended_leaf_win_prob` berechnet wurden --
         // hier zusaetzlich abgelegt statt verworfen (kein Zusatz-Forward-Pass).
         points_forecast: points.first().copied(),

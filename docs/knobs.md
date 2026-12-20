@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 162 Knoepfe (82 aktiv, 73 diagnose, 7 tot, 0 geplant).
+Stand: 157 Knoepfe (79 aktiv, 71 diagnose, 7 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**126 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**121 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (77)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (74)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -40,9 +40,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_DOME_DICE_PLACE_EPS` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5d3)
 - `MOSAIC_DOME_DICE_PRIOR_TEMP` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5d3)
 - `MOSAIC_TAU_TIEBREAK_SIDE` (ENTSCHIEDEN, PREREG_asymmetric_selfplay.md par.5e1)
-- `MOSAIC_DENIAL_TIEBREAK_EPS` (ENTSCHIEDEN, PREREG_denial_tiebreak.md)
-- `MOSAIC_DENIAL_UNCERT_Z` (ENTSCHIEDEN, PREREG_denial_tiebreak.md)
-- `MOSAIC_COLOR_DENIAL_PROBE_Z` (UEBERHOLT, PREREG_opponent_disruption_v2.md par.5.2)
 - `MOSAIC_IMPLICIT_MINIMAX_A` (ENTSCHIEDEN, PREREG_implicit_minimax_backup.md par.1; PREREG_agent_encapsulation.md par.4)
 - `MOSAIC_SCORE_UTILITY_C` (ENTSCHIEDEN, PREREG_saturating_score_utility.md par.14; PREREG_v24_window.md par.8)
 - `MOSAIC_ENVELOPE_SEARCH_C` (ENTSCHIEDEN, PREREG_geometric_envelope.md par.8.2; PREREG_v24_window.md par.8)
@@ -102,7 +99,7 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_POLICIES_DENSE` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.6c)
 - `MOSAIC_VAL_POOL` (ENTSCHIEDEN, PREREG_v22_window.md par.6)
 
-**Beantwortet, Default AN (49)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
+**Beantwortet, Default AN (47)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
 
 - `MOSAIC_GUMBEL_C_SCALE` = 1.0 (ENTSCHIEDEN, PREREG_prior_blind_spot.md par.G3)
 - `MOSAIC_FLOOR_SHAPING_W` = 0.3 (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M1)
@@ -111,8 +108,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_WERTUNG_ALPHA` = 2.0 (1 oder 8 Werte) (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
 - `MOSAIC_OWNERSHIP_GEW` = 1.0 (1 oder 8 Werte) (UEBERHOLT, PREREG_ownership_consumer.md par.2)
 - `MOSAIC_OWNERSHIP_SCALE` = 50.0 (1 oder 8 Werte) (ENTSCHIEDEN, PREREG_reachability_target.md par.6)
-- `MOSAIC_DENIAL_MIN_VISIT_FRAC` = 0.5 (ENTSCHIEDEN, PREREG_denial_tiebreak.md)
-- `MOSAIC_COLOR_DENIAL_PROBE_MIN_VISIT_FRAC` = 0.5 (UEBERHOLT, PREREG_opponent_disruption_v2.md par.5.2)
 - `MOSAIC_SCORE_UTILITY_B` = 20 (ENTSCHIEDEN, PREREG_saturating_score_utility.md par.14.1/14.5)
 - `MOSAIC_ENVELOPE_PROFILE` = 1,0.92,0.67,0.33,0 (b01-Kurve) (ENTSCHIEDEN, PREREG_geometric_envelope.md par.8.5)
 - `MOSAIC_ENVELOPE_REACH_W` = 0.25 (ENTSCHIEDEN, PREREG_geometric_envelope.md par.8.9)
@@ -182,11 +177,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_DOME_DICE_PLACE_EPS` | 0 (Bestand: Platz der Suche) | diagnose | ENTSCHIEDEN | Klasse W, Platzwahl mit eps-Spielraum (par.5d3 Punkt 1): nach der Platzsuche der Wuerfel-Seite (MOSAIC_DOME_DICE_SIMS) werden die besuchten Plaetze mit Q >= Q_best - eps bestimmt (self_play.rs place_eps_candidates, Statistik aus net_drafting_policy_with_stats) und einer gleichverteilt aus dem Wuerfelstrom gezogen (hinter dem Wurf, kein Partie- oder Such-RNG). Policy-Ziel des Platzwahl-Records bleibt die Suche; Record-Feld dice_place_eps_pick = Zahl der Kandidaten. 0 = kein Zug, kein Feld, byte-gleich. Zahl in [0, 1], ungueltig -> 0 mit Warnung. self_play.py --dome-dice-place-eps; engine_config dome_dice_place_eps | PREREG_asymmetric_selfplay.md par.5d3 |
 | `MOSAIC_DOME_DICE_PRIOR_TEMP` | 0 (Bestand: Quelle gleichverteilt) | diagnose | ENTSCHIEDEN | Klasse W, Quellenregel prior_tempered (par.5d3 Punkt 2): bei T > 0 zieht der Wuerfel unter den belegten Auslageplaetzen und der obersten Stapelplatte nach softmax(ln prior / T), Prior je Option = Summe der Netz-Priors ihrer Plattenaktionen (self_play.rs tempered_source_weights). Echte Partie: EIN Forward-Pass ohne Masse-Cutoff (net_mcts.rs dome_plate_priors); Zufallsknoten im Baum: die dice_members des Elternknotens (net_mcts.rs dice_chance_choice). Rotation weiter gleichverteilt. engine_config dome_dice_source_rule = prior_tempered_over_display_slots_and_stack_top. 0 = gleichverteilt, byte-gleich. Zahl in [0, 1000], ungueltig -> 0 mit Warnung. self_play.py --dome-dice-prior-temp; engine_config dome_dice_prior_temp | PREREG_asymmetric_selfplay.md par.5d3 |
 | `MOSAIC_TAU_TIEBREAK_SIDE` | 0 (= aus) | diagnose | ENTSCHIEDEN | Asymmetrisches Self-Play zu par.5e1 Frage 3 (die Arena betritt den tau-Zweig nie): je Netz-Self-Play-Partie spielt EINE Seite (Hash aus dem Partie-Seed, self_play.rs tiebreak_side_for, kein RNG-Zug) mit dem tau_tiebreak_q-Modus aus Spec bzw. MOSAIC_TAU_TIEBREAK_Q, die andere mit 0 (self_play.rs tiebreak_side_configs). Record-Feld tiebreak_side (Spielerindex) auf jedem Record der Partie. Abgelehnt (run_net_self_play, tiebreak_side_conflict): Modus 0, Kombination mit MOSAIC_DOME_DICE=1 oder Ausflug. Ungueltig -> AUS mit einmaliger Warnung. self_play.py --tau-tiebreak-side; engine_config tau_tiebreak_side | PREREG_asymmetric_selfplay.md par.5e1 |
-| `MOSAIC_DENIAL_TIEBREAK_EPS` | 0.0 (aus) | aktiv | ENTSCHIEDEN | eps-Fenster des Denial-Tie-Breaks E3 (net_mcts.rs:2556) | PREREG_denial_tiebreak.md |
-| `MOSAIC_DENIAL_UNCERT_Z` | 0.0 (aus) | aktiv | ENTSCHIEDEN | z-Schwelle des E3b-Unsicherheits-Fensters (net_mcts.rs:2570) | PREREG_denial_tiebreak.md |
-| `MOSAIC_DENIAL_MIN_VISIT_FRAC` | 0.5 | aktiv | ENTSCHIEDEN | Mindest-Besuchsanteil f des E3b-Besuchs-Gates (net_mcts.rs:2579) | PREREG_denial_tiebreak.md |
-| `MOSAIC_COLOR_DENIAL_PROBE_Z` | 0.0 (aus) | diagnose | UEBERHOLT | z-Schwelle des Stoerfenster-ZAEHLMODUS -- zaehlt nur, aendert die gespielte Aktion nicht (net_mcts.rs, color_denial_probe_with) | PREREG_opponent_disruption_v2.md par.5.2 |
-| `MOSAIC_COLOR_DENIAL_PROBE_MIN_VISIT_FRAC` | 0.5 | diagnose | UEBERHOLT | Mindest-Besuchsanteil des Stoerfenster-Zaehlmodus (net_mcts.rs, color_denial_probe_min_visit_frac) | PREREG_opponent_disruption_v2.md par.5.2 |
 | `MOSAIC_IMPLICIT_MINIMAX_A` | 0.0 (aus) | aktiv | ENTSCHIEDEN | Mischgewicht alpha der Implicit-Minimax-Backups (Baier/Winands): Selektions-Q der Tiefe-≥1-Gumbel-Auswahl wird (1-alpha)*Q_MC + alpha*v_IM, v_IM per Minimax ueber besuchte Kinder rueckpropagiert. Welle-1-Pilot der Agenten-Kapselung (PREREG_agent_encapsulation.md): liest ueber SearchConfig::from_env() (net_mcts.rs) statt eines prozessglobalen OnceLock -- der Knopf bleibt die Default-Quelle, pro-Seite ueberschreibbar per Spec-Datei (models/<name>.spec.json) an net_arena_match/net_vs_net_arena_match/net_self_play_games | PREREG_implicit_minimax_backup.md par.1; PREREG_agent_encapsulation.md par.4 |
 | `MOSAIC_LONG_ROW_INIT_W` | 0.0 (aus) | aktiv | ENTSCHIEDEN/UEBERHOLT | Gewicht des Langreihen-INITIIERUNGS-Additivs am Netz-Blattwert: (begonnene lange Reihen ego - begonnene lange Reihen gegner) / LONG_ROW_INIT_SHAPING_SCALE, tanh-gesaettigt, additiv wie das Floor-Shaping. Stufenfunktion am Uebergang 0->1 in Musterreihe 5/6, KEIN Fuellstands-Anteil -- PREREG_long_row_payoff.md par.2a hat gemessen, dass die Luecke zum Heuristik-Lehrer im BEGINNEN sitzt (Policy-Masse 11,5 % gegen 25,2 %, Faktor ~3, flach ueber R1-4), nicht im Fortsetzen. Nenner 10 statt 50, damit der maximale Blattwert-Shift (0,059 bei w=0,3) dem Floor-Term entspricht statt fuenfmal schwaecher zu sein (PREREG_floor_shaping_scale.md). Liest ueber SearchConfig, pro Seite per Spec-Datei ueberschreibbar | PREREG_long_row_payoff.md par.3/B1; PREREG_floor_shaping_scale.md par.2 |
 | `MOSAIC_SCORE_UTILITY_C` | 0.0 (aus) | aktiv | ENTSCHIEDEN | K1 fuer v24: Gewicht c der saettigenden, RE-ZENTRIERTEN Margen-Utility am Netz-Blattwert, u = c*(2/pi)*atan((x - x0)/b), x = Punktemarge des Blatts aus Punkte- und Gegnerpunkte-Kopf (50*atanh je Kopf, Punkteeinheiten), x0 dieselbe Marge an der Wurzel (einmal je Suche, ueber SearchConfig ans Blatt gereicht, kein prozessweiter Cache). U = clamp(wr + u, 0, 1) (K1-A, Klammerung als Messvariante; Klammer-Anteil per score_utility_stats()). Nur netzbewertete Blaetter (net_mcts.rs apply_score_utility), Round-5-Anker und Task-#28-Blend unberuehrt. Liest ueber SearchConfig::from_env, pro Seite per Spec-Datei ueberschreibbar (Pflichtfeld score_utility_c) | PREREG_saturating_score_utility.md par.14; PREREG_v24_window.md par.8 |

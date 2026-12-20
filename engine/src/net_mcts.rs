@@ -49,7 +49,6 @@ use crate::state::{GameState, Phase};
 use crate::tile::TileColor;
 
 mod chance;
-mod denial;
 mod determinize;
 mod gumbel;
 mod knobs;
@@ -70,7 +69,6 @@ mod tiling_leaf;
 mod world_check;
 
 pub use chance::*;
-pub use denial::*;
 pub use determinize::*;
 pub use gumbel::*;
 pub use knobs::*;
@@ -1472,10 +1470,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     );
     note_tree_reuse(state.current_player, retained_visits, sims, reuse_miss);
     let best: Option<usize> = if retained_visits.is_some() {
-        gumbel_final_root_action_among(&nodes, &survivors).map(|baseline| {
-            color_denial_probe(&nodes, baseline);
-            apply_denial_tiebreak(&nodes, baseline)
-        })
+        gumbel_final_root_action_among(&nodes, &survivors)
     } else {
         // Kein Treffer: Zugwahl exakt wie im Bestand.
         select_final_root_child(&nodes)

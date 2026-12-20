@@ -1267,27 +1267,9 @@ fn get_aggression_params() -> (f64, f64) {
     crate::net_mcts::get_aggression_params()
 }
 
-/// Liest den Denial-Tie-Break-Debug-Zaehler (`net_mcts::denial_tiebreak_
-/// stats`) aus Python -- Stufe-1-Instrument aus
-/// `evaluations/PREREG_denial_tiebreak.md` (Abschnitt "E3b", "Feuerrate
-/// messen"), ohne Log-Parsing. War bislang NICHT nach Python gebunden
-/// (Engine-Task E3b, 2026-08-08) -- der Zaehler existierte schon (E3), aber
-/// nur ueber Rust-interne Tests erreichbar. `(fired, total)`: `fired` =
-/// Anzahl der Suchentscheidungen, bei denen der Tie-Break tatsaechlich eine
-/// ANDERE Aktion als die Gumbel-Basisaktion gewaehlt hat, `total` = Anzahl
-/// aller ausgewerteten Entscheidungen. E3 (`MOSAIC_DENIAL_TIEBREAK_EPS`) und
-/// E3b (`MOSAIC_DENIAL_UNCERT_Z`) teilen sich denselben prozessweiten
-/// Zaehler -- die beiden Mechanismen sind gegenseitig exklusiv (siehe
-/// `net_mcts::apply_denial_tiebreak`s Abbruch bei beiden `>0`), ein
-/// gemeinsamer Zaehler vermischt also nie Ergebnisse zweier Mechanismen.
-#[pyfunction]
-fn denial_tiebreak_stats() -> (u64, u64) {
-    crate::net_mcts::denial_tiebreak_stats()
-}
-
 /// K1-Zaehler `(blaetter, marge_geklammert, einheit_geklammert)`
 /// (PREREG_saturating_score_utility.md par.14: Klammer-Anteil wird gezaehlt
-/// und berichtet). Prozessweit, Muster `denial_tiebreak_stats`.
+/// und berichtet). Prozessweit.
 #[pyfunction]
 fn score_utility_stats() -> (u64, u64, u64) {
     crate::net_mcts::score_utility_stats()
@@ -1315,38 +1297,6 @@ fn net_eval_failures() -> u64 {
 #[pyfunction]
 fn reset_net_eval_failures() {
     crate::net_mcts::reset_net_eval_failures()
-}
-
-/// Setzt den Denial-Tie-Break-Debug-Zaehler zurueck -- vor einem zu
-/// messenden Lauf aufrufen (Feuerrate-Messung, siehe
-/// `evaluations/PREREG_denial_tiebreak.md` Abschnitt "E3b", Stufe 1).
-#[pyfunction]
-fn reset_denial_tiebreak_stats() {
-    crate::net_mcts::reset_denial_tiebreak_stats();
-}
-
-/// Zaehlmodus-Snapshot des Stoerungs-Bausteins v2
-/// (`evaluations/PREREG_opponent_disruption_v2.md` §5.2, Stufe 1):
-/// `(total, fenster, stoerbar)` -- ausgewertete Wurzelentscheidungen, davon
-/// mit gleichwertigem Alternativzug, davon mit gleichwertigem Alternativzug,
-/// der den Gegner staerker stoert OHNE mehr Strafleiste zu kosten.
-///
-/// Reiner Zaehler: der Modus veraendert die gespielte Aktion NICHT (siehe
-/// `net_mcts::color_denial_probe_with`). Prozessglobale Atomics -- in einem
-/// Worker-KIND gefuehrte Zaehler sind vom Elternprozess aus unsichtbar; der
-/// Treiber `tools/color_denial_probe.py` prueft darum `total > 0`
-/// (gleiche Falle wie bei `denial_tiebreak_stats`, siehe
-/// `tools/e3b_firing_rate.py`).
-#[pyfunction]
-fn color_denial_probe_stats() -> (u64, u64, u64) {
-    crate::net_mcts::color_denial_probe_stats()
-}
-
-/// Setzt die drei Zaehler des Stoerfenster-Zaehlmodus zurueck -- vor einem
-/// zu messenden Lauf aufrufen.
-#[pyfunction]
-fn reset_color_denial_probe_stats() {
-    crate::net_mcts::reset_color_denial_probe_stats();
 }
 
 /// Task #89 (Oracle-Metriken): Netz-Suche auf einem EXTERN gespeicherten
@@ -3472,14 +3422,10 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(knob_registry_json, m)?)?;
     m.add_function(wrap_pyfunction!(set_aggression_params, m)?)?;
     m.add_function(wrap_pyfunction!(get_aggression_params, m)?)?;
-    m.add_function(wrap_pyfunction!(denial_tiebreak_stats, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_denial_tiebreak_stats, m)?)?;
     m.add_function(wrap_pyfunction!(score_utility_stats, m)?)?;
     m.add_function(wrap_pyfunction!(reset_score_utility_stats, m)?)?;
     m.add_function(wrap_pyfunction!(net_eval_failures, m)?)?;
     m.add_function(wrap_pyfunction!(reset_net_eval_failures, m)?)?;
-    m.add_function(wrap_pyfunction!(color_denial_probe_stats, m)?)?;
-    m.add_function(wrap_pyfunction!(reset_color_denial_probe_stats, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_state_json_trace, m)?)?;
     m.add_function(wrap_pyfunction!(net_search_states_json_batch, m)?)?;
