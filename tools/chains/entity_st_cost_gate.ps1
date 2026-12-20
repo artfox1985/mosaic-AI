@@ -22,6 +22,8 @@
 # Basis-Spec (z.B. Arm S: Basis plus two_pass_symmetric 1, par.4i-f "ARM S UNTER ST") den ersten nicht ueberspringt.
 # -Field tiling_leaf_round5 (H2, par.4i-h-5): Basis = ST-Spec, Arm = Basis plus "tiling_leaf_round5": 1 (ST auch in
 # Runde 5); Arm-Spec heisst dann <basis>_r5st.spec.json. Ohne -Field bleibt alles wie oben.
+# -Field two_pass_symmetric (Arm S, par.4i-h-12): Basis = Spec mit ST und H2, Arm = Basis plus "two_pass_symmetric": 1;
+# Arm-Spec <basis>_sym.spec.json (nicht "_s": unter Windows kollidiert das mit "_S" der Arena-Specs).
 param(
     [Parameter(Mandatory = $true)][string]$Model,
     [Parameter(Mandatory = $true)][string]$Spec,
@@ -30,7 +32,7 @@ param(
     [int]$Threads = 14,
     [int]$Sims = 400,
     [ValidatePattern('^[a-z0-9]*$')][string]$Variant = "",
-    [ValidateSet("tiling_leaf_enumeration", "tiling_leaf_round5")][string]$Field = "tiling_leaf_enumeration",
+    [ValidateSet("tiling_leaf_enumeration", "tiling_leaf_round5", "two_pass_symmetric")][string]$Field = "tiling_leaf_enumeration",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -44,7 +46,8 @@ function Fail([string]$why, [int]$code = 1) {
     exit $code
 }
 $arenaSeed = @{ 1 = 20261401; 2 = 20261402 }[$Seed]
-$stSpec = $Spec -replace '\.spec\.json$', $(if ($Field -eq "tiling_leaf_round5") { '_r5st.spec.json' } else { '_st.spec.json' })
+$armSuffix = @{ "tiling_leaf_enumeration" = '_st.spec.json'; "tiling_leaf_round5" = '_r5st.spec.json'; "two_pass_symmetric" = '_sym.spec.json' }[$Field]
+$stSpec = $Spec -replace '\.spec\.json$', $armSuffix
 $tag = "st_cost_gate_s$($Seed)$suffix"
 $outBase = "evaluations/artifacts/$($tag)_base.json"
 $outSt = "evaluations/artifacts/$($tag)_st.json"
