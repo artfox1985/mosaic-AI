@@ -1,0 +1,73 @@
+Stufe 2, Rust self_play: entfernte Tests (n = 37, Einheit Testfunktionen; Zaehlung per grep -c "#[test]" vor/nach)
+
+engine/src/self_play/tests.rs (78 -> 65, -13)
+  rollout_repetitions_actually_diverge_in_bag_and_dome_order
+  arena_hang_alarm_is_generous
+  pcr_decide_full_matches_target_probability_over_many_draws
+  tau_argmax_from_move_defaults_to_off_regardless_of_move_number
+  action_temp_off_keeps_raw_visit_weights
+  action_temp_on_sharpens_toward_most_visited_move
+  action_temp_env_parsing_falls_back_to_off
+  action_temp_smooth_interpolates_between_registered_anchors
+  action_temp_smooth_explores_more_than_staircase_where_mass_is
+  provocation_with_knob_set_reaches_final_phase_without_deadlock
+  asym_preference_active_defaults_to_off
+  asym_preference_side_is_deterministic_and_approaches_50_50
+  asym_preference_side_50_50_over_derived_game_seeds
+
+engine/src/self_play/tau_tiebreak_tests.rs (3 -> 0, Datei geloescht, mod-Zeile in self_play.rs entfernt)
+  tiebreak_side_is_balanced_reproducible_and_off_by_default
+  tiebreak_side_configs_assign_mode_to_one_side_only
+  tiebreak_side_conflicts_are_rejected
+
+engine/src/self_play/start_slot_tests.rs (24 -> 13, -11)
+  parse_start_slot_maps_index_to_row_and_column
+  parse_start_slot_rejects_out_of_range_and_garbage
+  without_the_knob_the_choice_is_the_legacy_choice
+  a_forced_slot_keeps_the_hand_rule_scoring
+  an_occupied_forced_slot_falls_back_to_the_legacy_choice
+  parse_start_tile_random_accepts_only_zero_and_one
+  start_tile_random_is_off_by_default
+  unset_knob_keeps_the_legacy_choice_and_draws_nothing
+  a_random_start_tile_stays_inside_the_given_slot
+  the_random_start_tile_covers_every_candidate_of_the_slot
+  an_empty_candidate_selection_draws_nothing
+
+engine/src/self_play/dome_dice_tests.rs (22 -> 21, -1)
+  dice_off_is_byte_identical   (Abdeckung: net_parity_hash_matches_champion_fixture, hasht alle Record-Felder ausser NET_PARITY_EXCLUDED_FIELDS; Doc-Verweis in opening_dice_only_in_round_one nachgezogen)
+
+engine/src/self_play/s1_tiling_tests.rs (3 -> 1, -2)
+  s1_is_off_without_field_round5_or_narrow_net
+  tiling_s1_line_format
+
+engine/src/self_play/s2_tiling_tests.rs (7 -> 4, -3)
+  s2_apply_step_and_tiling_choice_field
+  s2_is_off_without_field_round5_or_narrow_net
+  tiling_s2_line_format
+
+engine/src/self_play/sr5_tests.rs (9 -> 7, -2)
+  sr5_does_not_act_before_round_5
+  tiling_r5_line_format
+
+engine/src/self_play/state_exact_fields_tests.rs (4 -> 3, -1)
+  state_exact_fields_size_per_record
+
+engine/src/stack_stop_tests.rs (18 -> 17, -1)
+  extended_nodes_threshold_is_frozen_at_414
+
+Entfernte Helfer / Konstanten / Dateien
+  tests.rs: Abschnittskopf "Baustein 1: MOSAIC_ASYM_VORZUG" (verwaist)
+  start_slot_tests.rs: Helfer pending_player (nur von den entfernten START_TILE-Tests genutzt), Abschnittskopf "Streuung von Platte und Rotation"
+  dome_dice_tests.rs: Konstante DICE_FIELDS (nur von dice_off_is_byte_identical genutzt)
+  s2_tiling_tests.rs: use crate::round_end::TilingAction (verwaist)
+  Datei self_play/tau_tiebreak_tests.rs, Zeile "mod tau_tiebreak_tests;" samt #[cfg(test)] in self_play.rs
+
+Bewusst BEHALTEN trotz Bericht-Verdikt DELETE (Grund: Rezept/Spec setzt den Knopf oder ersetzender Test fehlt)
+  hv3_reaches_the_recording_self_play_path, hv1_self_play_is_unchanged_by_the_variant_parameter (tests.rs): tools/freeze_heuristic.py:54 nennt hv3 "spielbare Variante" (seit 2026-09-12), Aktivpfad nicht ausgeschlossen
+  stack_move_stays_with_the_resolver_without_the_gate, resolve_and_apply_stack_draw_finds_high_value_tile_when_worthwhile, summary_marks_regular_game_completed (tests.rs): Pfad ohne Tor ist der Heuristik-/Schmalnetz-Pfad; einziger Summary-Regelfalltest
+  stage3_arena_marks_aborted_games_incomplete (tests.rs): Auftrag
+  order_permutations_counts_and_starts_with_the_draw_order, best_scored_index_prefers_the_first_candidate_on_a_tie, mode_one_without_a_net_falls_back_to_the_draw_order (return_order_tests.rs): models/v33_generation.spec.json:16, v35_generation.spec.json:22, v35_generation_r5s100.spec.json:22 setzen "return_order_mode": 1 (Bericht sagte: kein Rezept)
+  label_seed_distinguisher_is_unique, leaf_sample_seed_distinguisher_is_unique, teacher_seed_distinguisher_is_unique, dome_dice_distinguishers_are_unique, tiling_search_distinguisher_is_unique: der Bericht ersetzt sie durch EINEN zentralen Test (B2), der noch nicht existiert; Loeschen ohne Ersatz verlore die Abdeckung (Stufe 3)
+  leaf_sample_k_parses_and_defaults_off (review_2026_09_26_tests.rs): models/entity_g2_b28_calibration.recipe.json:13 setzt leaf_sample_k 2; Parser/Konfliktpruefung nicht tot
+  virtual_stop_logit_equals_old_choice_mass (stack_stop_tests.rs): Test prueft auch den 415er-Zweig (echtes Logit 414); Annahme "kein 414er-Netz mehr" ungeprueft
+  Mode-1-/MERGE-Kandidaten: nicht angefasst (Stufe 3)

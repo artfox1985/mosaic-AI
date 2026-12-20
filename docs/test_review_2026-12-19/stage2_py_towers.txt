@@ -1,0 +1,97 @@
+Stufe 2, Python-Tests des geschlossenen Tuerme-Arms: entfernte Tests (Datei: Klasse.Name)
+
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_default_and_explicit_64_are_bit_identical_to_existing_build
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_narrow_head_rebuilds_only_the_main_value_head
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_tanh_and_wdl_variants
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_rejects_zero
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_checkpoint_round_trip_export_and_cold_load
+test_towers_followup_arms.py (Datei entfernt): ValueHeadHidden.test_config_error
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_default_false_is_bit_identical
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_head_on_base_all_other_modules_paired
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_gradient_reaches_base_only
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_phase2_freezes_the_head
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_cold_load_requires_head_from_phase1
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_load_error_both_directions
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_warmstart_from_joint_starts_head_fresh
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_checkpoint_round_trip_and_export_without_head
+test_towers_followup_arms.py (Datei entfernt): OppPointsHead.test_config_error
+test_towers_followup_arms.py (Datei entfernt): PointsWeightZero.test_points_head_untouched_and_kept_in_checkpoint
+test_towers_followup_arms.py (Datei entfernt): TowersSelfWeighting.test_role_weights_error_frees_only_towers_phase1
+test_towers_followup_arms.py (Datei entfernt): TowersSelfWeighting.test_first_step_equals_hand_weights
+test_towers_followup_arms.py (Datei entfernt): TowersSelfWeighting.test_s_learns_and_value_tower_gets_no_gradient
+test_towers_followup_arms.py (Datei entfernt): TowersSelfWeighting.test_train_source
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_equal_without_round_blocks
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_equal_with_leaf_round_blocks
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_value_fusion_is_own_copy
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_shape_mismatch_aborts
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_constructor_rejects_moon
+test_entity_towers_net.py (Datei entfernt): WarmStart.test_every_parameter_has_a_part
+test_entity_towers_net.py (Datei entfernt): GradientFlow.test_value_loss_does_not_reach_base_or_policy
+test_entity_towers_net.py (Datei entfernt): GradientFlow.test_points_loss_reaches_base_only
+test_entity_towers_net.py (Datei entfernt): GradientFlow.test_policy_loss_reaches_base_and_policy_tower
+test_entity_towers_net.py (Datei entfernt): PhaseTwo.test_step_keeps_base_and_policy_bit_identical
+test_entity_towers_net.py (Datei entfernt): PhaseTwo.test_eval_after_freeze_switches_everything_off
+test_entity_towers_net.py (Datei entfernt): Checkpoint.test_round_trip_builds_towers_class
+test_entity_towers_net.py (Datei entfernt): Checkpoint.test_field_against_marker
+test_entity_towers_net.py (Datei entfernt): Export.test_output_names_without_opp_points
+test_entity_towers_net.py (Datei entfernt): Export.test_parameter_names_carry_prefix
+test_entity_towers_net.py (Datei entfernt): Export.test_wrapper_rejects_joint_net
+test_entity_towers_net.py (Datei entfernt): Export.test_onnx_initializers_without_conv_pos
+test_entity_towers_net.py (Datei entfernt): ConfigError.test_valid_phases
+test_entity_towers_net.py (Datei entfernt): ConfigError.test_rejections
+test_entity_towers_net.py (Datei entfernt): ConfigError.test_value_width_and_init
+test_entity_towers_net.py (Datei entfernt): ValueWidth.test_default_equals_explicit_hidden_width
+test_entity_towers_net.py (Datei entfernt): ValueWidth.test_narrow_builds_and_runs
+test_entity_towers_net.py (Datei entfernt): ValueWidth.test_rejects_zero_width
+test_entity_towers_net.py (Datei entfernt): ValueWidth.test_every_parameter_has_a_part
+test_entity_towers_net.py (Datei entfernt): ValueWidthCheckpoint.test_round_trip_keeps_width
+test_entity_towers_net.py (Datei entfernt): ValueWidthCheckpoint.test_field_against_weights
+test_entity_towers_net.py (Datei entfernt): ValueWidthCheckpoint.test_export_reads_width
+test_entity_towers_net.py (Datei entfernt): ValueWidthCheckpoint.test_a1_probe_reads_width
+test_entity_towers_net.py (Datei entfernt): ColdStart.test_s1_s2_bit_identical_s3_new
+test_entity_towers_net.py (Datei entfernt): ColdStart.test_cold_start_is_seeded
+test_entity_towers_net.py (Datei entfernt): ColdStart.test_copy_with_other_width_aborts
+test_entity_towers_net.py (Datei entfernt): ColdStart.test_cold_needs_towers_state_and_complete_base
+test_entity_towers_net.py (Datei entfernt): ColdStart.test_phase2_step_with_narrow_tower_keeps_base_and_policy
+test_towers_value_arms.py: DefaultsAreExisting.test_new_kwargs_default_build_bit_identical
+test_towers_value_arms.py: DefaultsAreExisting.test_kwargs_from_existing_state_empty
+test_towers_value_arms.py: DefaultsAreExisting.test_default_value_tower_gets_no_base_gradient
+test_towers_value_arms.py: DefaultsAreExisting.test_default_freeze_unchanged
+test_towers_value_arms.py: ValueBaseGradScale.test_forward_unchanged
+test_towers_value_arms.py: ValueBaseGradScale.test_gradient_scaled
+test_towers_value_arms.py: ValueBaseGradScale.test_phase2_trainable_base_freezes_policy_and_heads
+test_towers_value_arms.py: ValueBaseGradScale.test_freeze_value_tower
+test_towers_value_arms.py: ValueBlock.test_copy_from_state_is_identical_to_base_net
+test_towers_value_arms.py: ValueBlock.test_other_modules_paired_with_default_build
+test_towers_value_arms.py: ValueBlock.test_phase2_trains_block_not_base
+test_towers_value_arms.py: ValueBlock.test_cold_drop_then_copy
+test_towers_value_arms.py: ValueBlock.test_export_writes_value_block_metadata_only_with_block
+test_towers_value_arms.py: ValueBlock.test_a1_probe_loads_value_block
+test_towers_value_arms.py: ValueBlock.test_checkpoint_round_trip
+test_towers_value_arms.py: ParametricHead.test_shape_and_sum
+test_towers_value_arms.py: ParametricHead.test_start_location_zero_symmetric
+test_towers_value_arms.py: ParametricHead.test_rest_of_net_paired_and_round_trip
+test_towers_value_arms.py: ParametricHead.test_onnx_export_parity_onnxruntime
+test_towers_value_arms.py: ParametricHead.test_rejects_unknown_and_non_margin
+test_towers_value_arms.py: TrainChecks.test_towers_config_error
+test_towers_value_arms.py: TrainChecks.test_base_lr_scale_config_error
+test_towers_value_arms.py: BaseLrGroups.test_default_unchanged
+test_towers_value_arms.py: BaseLrGroups.test_groups_and_lrs_follow_same_cosine
+test_towers_value_arms.py: BaseLrGroups.test_frozen_base_rejected
+test_towers_value_arms.py: Recipes.test_phase2_classes_change_exactly_their_point
+test_towers_value_arms.py: Recipes.test_b46_classes
+test_towers_value_arms.py: Recipes.test_env_and_common_equal_b35
+test_towers_value_arms.py: Recipes.test_b52_equals_b47d
+test_towers_value_arms.py: Recipes.test_original_form_arms_lr_and_warm_512
+test_towers_value_arms.py: Recipes.test_lr_from_chain_overrides_recipe_and_is_recorded
+test_towers_value_arms.py: Recipes.test_chain_and_files_have_no_em_dash_or_user_path
+test_towers_value_arms.py: FreezeEpoch.test_min_mean_brier
+
+Hinweise:
+- test_towers_value_arms.py: Ausgangslage Arbeitsbaum 67 Tests (HEAD 70; die 3 Tests der Klasse ChainDryRun
+  fehlten im Arbeitsbaum schon vor dieser Stufe), danach 34.
+- Bewusst BEHALTEN (nicht Tuerme-spezifisch, vom Bericht detail_py_arms.md teils zur Streichung vorgeschlagen,
+  Kandidaten fuer eine spaetere Stufe): TeacherForm (17, testet margin_dist/margin_form_teacher, Klasse b17),
+  TrainLoop (3), TrainChecks (6, epoch_snapshots/teacher), LrScheduleStartEpoch (5), ParametricHead (3, direkt
+  auf ParametricMarginLogits, aktiv in neural_net.py).
+- Helfer ausgelagert nach tools/tests/net_test_helpers.py (Netz jetzt MosaicEntityNet statt Tuerme-Klasse).

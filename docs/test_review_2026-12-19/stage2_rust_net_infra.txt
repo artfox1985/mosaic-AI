@@ -1,0 +1,64 @@
+Stufe 2, Rust Netz-/Entity-Infrastruktur (2026-12-20): entfernte Tests
+n = Zahl der #[test]-Funktionen je Datei (grep -c '#\[test\]', Einheit Testfunktionen, #[ignore] mitgezaehlt)
+
+entity_infer.rs: 40 -> 31 (Bericht nannte 42; zwei #[ignore]-Tests auf nicht mehr vorhandene Modelle waren schon vorher entfernt)
+  towers_forward_takes_each_head_from_its_tower
+  towers_margin_blocks_read_the_value_tower
+  combine_actor_critic_rejects_towers_parts
+  towers_value_block_equal_to_last_block_is_bit_identical
+  towers_value_block_replaces_last_block_for_value_only
+  value_block_load_errors_are_hard
+  value_block_onnx_native_matches_tract
+  parametric_head_onnx_loads_native_with_selfcheck   (#[ignore], Env nie gesetzt)
+  parametric_blocks_onnx_load_native_with_selfcheck  (#[ignore], Env nie gesetzt)
+  verwaiste Helfer: value_reference, points_on_base, two_block_single, rand_value_block,
+    value_block_fixture, value_block_fixture_weights (+ Abschnittskopf "Wert-Block des Wert-Turms")
+
+tiling_solver.rs: 53 -> 38
+  plate_fork_state_matches_hand_computed_points_and_end_scoring
+  plate_weight_overrides_points_rounds_2_to_4
+  plate_weight_overrides_points_in_round_1
+  plate_weight_round5_unaffected
+  fork_field_indices_match_the_two_fork_moves
+  ownership_tiling_default_off_matches_exact_rounds_1_to_4
+  ownership_tiling_overrides_points_rounds_1_to_4
+  ownership_tiling_complements_and_does_not_replace_the_points_term
+  ownership_tiling_and_heuristic_pole_add_up
+  ownership_tiling_counts_only_newly_filled_fields
+  ownership_tiling_round5_unaffected
+  ownership_marginals_uses_the_shared_criterion_weights
+  select_best_tiling_candidate_mode1_ignores_points_pure_pwin_ranking
+  best_first_step_valued_small_spread_does_not_cost_points_empirically
+  env_knoepfe_defaults_sind_bestandsverhalten
+  verwaiste Helfer: plate_fork_state, PLATTEN_FORK_POINTS_MOVE, PLATTEN_FORK_PLATTE_MOVE,
+    fork_cell_plate, fork_feld_punkte, sowie die beiden #[cfg(test)]-Setter
+    set_plate_weight_override_for_test und set_ownership_tiling_weight_override_for_test
+    (Produktionsdatei, aber #[cfg(test)] und nach der Streichung ohne Aufrufer)
+
+envelope.rs: 22 -> 15
+  reach_projection_counts_open_hull_cells_with_w_r
+  slot_projection_counts_bound_row_without_target_on_tileless_hull_cells
+  flush_projection_rewards_completing_rows_that_cannot_serve_hull
+  ownership_projection_reads_sigmoid_per_cell
+  cell_knobs_are_bit_identical_at_weight_zero
+  dead_hull_cells_cost_exactly_their_row_cost_share
+  outside_wild_cells_lose_their_deduction
+  verwaister Helfer: parity_boards
+
+Bewusst BEHALTEN trotz D im Bericht:
+  entity_infer.rs: parametric_margin_logits_match_reference, parametric_margin_logits_edges_and_symmetry,
+    value_head_form_detection, round_block_form_detection  (parametrischer Wert-Kopf "logistic" ist LIVE:
+    models/entity_g3_train.recipe.json "value_head_param": "logistic" in b09..b21; ONNX des Champions g3-b18s2 enthaelt "logistic")
+  entity_infer.rs: towers_parametric_head_feeds_unchanged_margin_path, towers_parametric_blocks_match_hand_computation
+    (einzige Tests der parametrischen Kopf-/Block-Vorwaertsrechnung; nur ihr Netz-Geruest heisst "towers_from";
+    Umbau auf Einzelnetz ist Stufe 3)
+  entity_infer.rs: dump_native_outputs_for_bit_comparison (#[ignore]): liest MOSAIC_NATIVE_DUMP; ohne diese Lesestelle
+    schlaegt knob_registry::registered_non_dead_knobs_exist_in_code an (Knopf registriert, docs/knobs.md:142-143)
+  tiling_solver.rs: tiling_cache_hit_rate_measurement (#[ignore]): Doc-Kommentar sagt ausdruecklich "Geloescht wird er NICHT"
+    (par.8g/8h, offene Kostenfrage v31) und er ist der einzige Aufrufer von mcts::search_action
+  tiling_solver.rs: plate_weight_default_off_matches_exact_rounds_1_to_4 (Default-Invariante, Bericht: bleibt)
+
+Fixture-Referenzlage nach der Aenderung:
+  engine/tests/fixtures/towers_value_block_mini.onnx: kein Rust-Test und kein Python-Test referenziert sie mehr
+    (grep ueber alle *.rs/*.py/*.md/*.toml/*.ps1/*.sh/*.json: nur Erzeuger tools/build_towers_value_block_test_onnx.py,
+    archive/history.md:23741, docs/solver_inputs_inventory.md:38 und die Review-Berichte). Datei NICHT geloescht.

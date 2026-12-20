@@ -1,0 +1,100 @@
+Stufe 2 Rust-Kern: entfernte Tests (Datei: Name). Grundmenge: #[test]-Zeilen je Datei, Einheit: Testfunktionen.
+Vorher -> nachher: column_build 27->4, round5 31->15, scoring 35->16, provocation 24->6, serialize 23->21. round_transition.rs 11->11 (nur verwaiste Helfer).
+
+column_build.rs (23):
+trace_line_is_always_none_without_trace_knob
+trace_line_has_sb_prefix_and_core_fields_when_knob_active
+trace_line_carries_no_offer_during_tiling
+scarcity_surcharge_is_linear_between_full_and_empty
+column_cost_open_row_gets_costlier_on_scarce_color
+column_cost_prefers_wild_and_existing_color
+special_cost_scales_with_open_slot_neighbours
+choose_column_scatters_under_seed_and_stays_stable_without_one
+target_column_switches_when_previous_column_gets_costlier
+preference_dome_choice_stage1_chooses_slot_in_target_column
+preference_dome_choice_stage2_chooses_rotation_with_best_score
+preference_dome_choice_ignores_slots_outside_the_target_column
+preference_move_passes_dynamic_column_to_provocation_core
+target_column_switches_on_incompletable_column_and_reports_it
+overpresence_preference_chooses_lowest_row_of_most_present_color
+cell_value_jackpot_beats_wild_and_open_row
+jackpot_knob_off_returns_round3_value
+jackpot_knob_default_is_the_round3_value_since_par15
+safety_net_knob_off_skips_completability_filter
+special_cost_par16_uses_real_neighbour_cost
+column_is_completable_par16_checks_special_neighbours
+special_neighbour_cells_returns_the_three_slot_neighbours_only_when_active
+preference_move_serves_special_neighbours_when_target_column_finds_nothing
+Behalten (4): default_aus_liefert_ueberall_none, column_is_completable_detects_exhausted_color_as_incompletable, column_is_completable_stays_completable_on_transient_miscolor, column_is_completable_default_ignores_special_like_par14
+
+provocation.rs (18):
+pruning_removes_wrong_color_in_required_row
+wild_and_empty_slot_prune_nothing
+pruning_over_the_real_generate_valid_moves
+fallback_returns_unpruned_set_instead_of_empty
+emptiness_invariant_survives_pruning
+column_from_seed_is_deterministic_and_within_0_to_5
+auto_mode_without_a_seed_has_no_effect
+preference_move_for_column_accepts_any_color_at_a_wild_cell
+preference_move_for_column_prefers_scarce_color_over_fuller_row
+preference_move_for_column_ignores_special_cells
+opponent_demand_counts_pattern_lines_and_open_dome_cells
+disruption_preference_is_off_without_knob
+disruption_preference_has_no_effect_after_round_4
+disruption_preference_chooses_the_scarce_color_the_opponent_needs
+drafting_preference_integration_without_disruption_knob_is_legacy
+opponent_demand_is_acute_plus_dome_cells
+floor_line_growth_counts_floor_moves_fully_and_row_overflow
+disruption_score_caps_the_effect_at_acute_demand
+
+scoring.rs (19):
+plate_head_atom_identities_hold_on_real_end_boards   (#[ignore])
+plate_head_reference_run_random                      (#[ignore])
+plate_head_reference_run_heuristic                   (#[ignore])
+plate_head_reference_run_random_without_start_tile   (#[ignore])
+plate_head_conjunction_atoms_match_spec
+conjunction_atom_ranges_match_label_builder
+unlock_progress_beta_is_strictly_increasing_and_convex_when_beta_above_one
+unlock_progress_beta_is_booked_per_slot_not_pooled
+unlock_progress_beta_weights_by_grid_row_lower_slots_worth_more
+special_unlock_leaf_term_pays_six_times_for_grid_row_six_versus_row_one
+unlock_progress_beta_criterion6_addend_is_row_independent
+unlock_progress_beta_pays_regardless_of_scoring_tile_ids
+per_criterion_alphas_act_individually_and_round_gain_lifts
+scoring_progress_alpha_rewards_bundling_when_alpha_above_one
+expected_plate_points_synthetic_full_column_yields_exactly_seven
+expected_plate_points_criterion6_is_negative_additive_and_gated
+marginal_plate_points_last_gap_of_a_column_is_worth_the_full_column
+marginal_plate_points_respects_weights_and_zeroes_certain_fields
+marginal_plate_points_covers_the_additive_criteria
+
+serialize.rs (2):
+end_scoring_from_state_is_exact_after_roundtrip
+end_scoring_from_state_empty_board_all_zero
+
+round5.rs (16):
+teil_d_permutation_sensitivity_probe                 (#[ignore])
+node_budget_sufficiency_probe                        (#[ignore])
+teil_e_oracle_agreement_probe                        (#[ignore])
+chance_node_behaviour_divergence_probe               (#[ignore])
+teil_e_value_cost_of_divergence_probe                (#[ignore])
+r5_chance_arming_sign_probe                          (#[ignore])
+round5_node_calibration_probe                        (#[ignore])
+r5_iterative_deepening_calibration_probe             (#[ignore])
+node_budget_knob_defaults_to_the_constant
+choose_action_picks_a_legal_move
+chance_off_keeps_exactly_one_outcome_per_child
+ordered_children_matches_the_old_ordering_at_a_max_node
+deadline_for_budget_scales_with_the_budget
+iterative_with_huge_budget_matches_the_full_search
+iterative_is_deterministic_and_node_bound
+legacy_stats_replica_matches_choose_action_deadlined
+Bewusst BEHALTEN trotz Bericht-D (3): choose_action_stays_within_time_budget (Wanduhr-Test, Auftrag: nur zaehlen), player_total_exact_follows_toggle und endaware_formula_discriminates_from_old_formula (einziger Test, der player_total_exact gegen die endaware-Referenzformel prueft; ROUND5_ENDSCORING_ENABLED = true, tiling_solver.rs:107; Verbraucher exact_round5_outcome und Heuristik-Pfad leben).
+
+Verwaiste Helfer, mit entfernt:
+column_build.rs: set_trace_override_for_test, set_safety_net_override_for_test, set_jackpot_override_for_test, set_special_override_for_test samt thread_local-Overrides und den cfg(test)-Zweigen in trace_is_active/safety_net_active/jackpot_active/special_active; verwaiste Abschnittskommentare.
+provocation.rs: set_disruption_override_for_test samt DISRUPTION_OVERRIDE und cfg(test)-Zweig in disruption_active; use generate_valid_moves, use moves::{Action, PlaceAction, TakeAction} (vorzugszug_tests).
+scoring.rs (Test-Helfer): atoms_criterion6, atoms_criterion3, conjunction_atoms_spec, probe_usize, atom_labels_and_bits, report_reference_run, board_with_border_fill_local, place_special_type_tile_at und die zugehoerigen Kommentarbloecke. Behalten: grid_from_plan, player_with_grid (genutzt von expected_plate_points_at_p_one_matches_calculate_end_scoring).
+serialize.rs: ganzes cfg(test)-Modul end_scoring_from_state_tests (nur noch Helfer names/drive_to_round5); Doc-Kommentar von end_scoring_from_state verweist nicht mehr auf den entfernten Test (nur Kommentartext).
+round5.rs (Test-Helfer): small_round5_endgames, LegacySolverStats, legacy_choose_with_stats.
+round_transition.rs (nur #[cfg(test)]-Items): drive_to_game_end, drive_to_game_end_random, drive_to_game_end_reference, drive_drafting_to_leaf_random, drive_drafting_to_leaf_policy, enum ReferenzPolitik, #[cfg(test)] use rand::RngExt.
