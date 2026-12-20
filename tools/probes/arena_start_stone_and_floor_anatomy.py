@@ -92,8 +92,18 @@ def report(label, files, focus):
             print(f"     Runden mit Strafe >= 8: n {cat['n']}, Steine {C/cat['n']:.1f}; direkt {cat['direct']/C:.2f}, Ueberlauf {cat['over']/C:.2f}; letzter Zug {cat['last1']/C:.2f}, letzte zwei {cat['last2']/C:.2f}; groesster Einzelzug Mittel {mean(cat['maxgrp']):.1f} Steine")
 
 
-A = "evaluations/artifacts/"
-report("g3-b08 gegen g2-b87 (s1)", [A + "plan_t_t41_p2_g3-b08s1_vs_g2-b87s1_s20261351_fixed200.json", A + "plan_t_t41_p2_g3-b08s1_vs_g2-b87s1_s20261352_fixed200.json"], "g3-b08s1")
-report("g3-b08 gegen g2-b87 (s2)", [A + "plan_t_t49_p2_g3-b08s2_vs_g2-b87s2_s20261353_fixed200.json", A + "plan_t_t49_p2_g3-b08s2_vs_g2-b87s2_s20261354_fixed200.json"], "g3-b08s2")
-report("g2-b87s1 gegen Tessa", [A + "paired_g2-b87s1_vs_tessa_live_s20268713_fixed200.json"], "g2-b87s1")
-report("g2-b87s2 gegen Tessa", [A + "paired_g2-b87s2_vs_tessa_live_s20268723_fixed200.json"], "g2-b87s2")
+def main():
+    """Ohne Argumente: die vier Arenen des Lageberichts g3. Mit Argumenten: FOKUS-SEITE DATEI [DATEI ...]."""
+    import sys
+    if len(sys.argv) > 2:
+        report(" + ".join(sys.argv[2:]), sys.argv[2:], sys.argv[1])
+        return
+    A = "evaluations/artifacts/"
+    report("g3-b08 gegen g2-b87 (s1)", [A + "plan_t_t41_p2_g3-b08s1_vs_g2-b87s1_s20261351_fixed200.json", A + "plan_t_t41_p2_g3-b08s1_vs_g2-b87s1_s20261352_fixed200.json"], "g3-b08s1")
+    report("g3-b08 gegen g2-b87 (s2)", [A + "plan_t_t49_p2_g3-b08s2_vs_g2-b87s2_s20261353_fixed200.json", A + "plan_t_t49_p2_g3-b08s2_vs_g2-b87s2_s20261354_fixed200.json"], "g3-b08s2")
+    report("g2-b87s1 gegen Tessa", [A + "paired_g2-b87s1_vs_tessa_live_s20268713_fixed200.json"], "g2-b87s1")
+    report("g2-b87s2 gegen Tessa", [A + "paired_g2-b87s2_vs_tessa_live_s20268723_fixed200.json"], "g2-b87s2")
+
+
+if __name__ == "__main__":
+    main()

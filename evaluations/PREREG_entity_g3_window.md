@@ -852,6 +852,9 @@ des erzeugers"*); Zahlen vom Koordinator gesetzt, ersetzt die Tabelle oben:**
     paarweisen Abstand (grob 0,38 nats, bei symmetrischem Rauschen) von einem einzelnen Ziel entfernt. Der lernbare Teil
     der Luecke ist damit eher 0,4-0,65 nats, nicht 1,03; die aufgenommenen 0,09 nats waeren 14-23 Prozent davon. Eine
     Schaetzung, kein gemessener Boden: die Halbierung ist ungeprueft.
+    **NACHTRAG 2026-12-20: gemessen, die Schaetzung ist ueberholt.** Gegen den Prior gestellt nimmt das Mittel zweier
+    Suchen 0,085 nats (9,0 Prozent) aus der Luecke, n 14.407; Zielrauschen danach rund 0,17 nats, lernbar rund 0,77
+    (HERLEITUNG). Fundstelle `PREREG_entity_g4_experiment_plan.md` par.7 Nr. 8.
   - **ERGEBNIS Aufnahme je Policy-Epoche 2026-12-11 (Nutzer *"Ja, nachrechnen"*): spaete Epochen nehmen kaum mehr auf.**
     Kette `tools/chains/entity_g3_absorption_epochs.ps1`, Staende `g2-b25sN_p_ep2/7/8` aus restic 85c73559, Artefakte
     `evaluations/artifacts/g3_absorption_g2-b25s{1,2}_p_ep{2,7,8}.json`, gleiche Grundmenge wie (c), n 57.835. KL gepoolt

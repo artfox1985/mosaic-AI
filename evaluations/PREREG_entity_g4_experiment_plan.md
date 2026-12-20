@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T4) und welche Such- und Erzeugungsknoepfe (Plan S4) traegt die vierte Generation der Entity-Linie? | Beleg: ENTWURF, nichts gebaut ausser lambda je Runde (Knopf vorhanden), nichts gelaufen; Kandidaten par.3 und par.4, Planform par.5, S in der Erzeugung: Split 50 % nach Partien (W1, Nutzer, par.4c), Sonde par.4b: S kostet 1,34x E (Wanduhr); Vorarbeiten par.6, Attention-Ablation par.6a: Rumpf traegt (Policy +0,19 nats), Flach-Zweig mehr; verbindlich erst nach dem Lagebericht g3, offen par.7; Schwerpunkt Netz par.8 (Rumpftiefe T6); Bestaetigungs-Arena geplant (par.9); eingetaktet mit S0 (par.9a): Paket ohne Kopf-Ast g3-b06 schlaegt Tessa um +11,83 je Partie (z 20,0, par.9a-1); Kontrast: Kopf-Ast g3-b18 schlaegt g3-b06 um +1,40 je Partie (z 2,27, par.9a-3), kommt nach Regel par.9 Nr. 2 in g4; Promotion g3-b18s2 vollzogen, Elo 1885 [1825; 1947] gegen Tessa 1672, 5c 3,72 ueber Schwelle (par.11c); g4-Fenster vorregistriert: 52.000, 77 % Erzeuger mit S-Split, Erzeugung auf dem Weg-A-Wheel (par.11d). -->
-<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c) -->
+<!-- OFFEN: Pass-Modus der Labels je Teil des Splits (par.4c); g4-Fenster vorregistriert (Erzeuger g3-b30 bedingt, Altbestand g2-b90 und g1-b58), Altbestand g2-b90 8.000 und g1-b58 4.000, Nutzer-Entscheid Chip-Abschliessbarkeits-Merkmal, Probe-Chunk mit ST (par.11d); c_scale-Familie nach 5c 3,72 (par.11c); T1 und Ast W laufen in g4 mit (Nutzer 2026-12-20, par.7 Nr. 6), Planform offen; T4 ist raus (par.7 Nr. 7), Rueckbau des Knopfs nach g3-b31 und auf Freigabe des Nutzers -->
 # Versuchsplan g4 (ENTWURF 2026-12-11): Kandidaten, Vorarbeiten und Planform
 
 Nutzer 2026-12-11: *"ich schätz du kannst sogar schon den versuchsplan für g4 vorbereiten, einige themen haben wir ja
@@ -35,7 +35,7 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | Brier-Minimum-Lehrer als Derivat | Faktor A von Plan T g3 (52.000 gegen 26.000) traegt den Wert nicht | `PREREG_entity_g3_window.md` par.14; teilweise ersetzt durch die Regel des Asts par.15.3 dort |
 | Korrektur des Rest-Versatzes, Seite B (Spec-Feld `v' = 0,5 + a_r + s_r (v - 0,5)`, nicht gebaut) | Achsenabschnitt mit Einpass an g3 in einer Runde deutlich unter 0 UND Faktor B von Plan S traegt (Stand 2026-12-13: Faktor B verliert, Ausloeser nicht erfuellt) | ebd. par.14, par.10 |
 | Kuerzerer Generationstakt | "Netz in der Schleife stabil"; Messgroesse noch nicht festgelegt (par.7 Nr. 4) | ebd. par.14 |
-| K7 (Abweichung dort, wo Suche und Prior auseinanderliegen; Motor-Umbau) | Ergebnis der Weg-C-Arme in g3 (Spur G) | `PREREG_entity_deviation_excursion_benefit.md` par.7 |
+| K7 (Abweichung dort, wo Suche und Prior auseinanderliegen; Motor-Umbau) | Ergebnis der Diagnosen Diag-1 und Diag-2 (seit 2026-12-19; ein Lauf der Weg-C-Arme in g3 ist nicht zu finden, dort par.10.1) | `PREREG_entity_deviation_excursion_benefit.md` par.7, par.10.4 |
 
 ## par.3 Kandidaten fuer Plan T4 (Trainingshebel, Wert-Kopf und Policy-Ziel)
 
@@ -44,7 +44,7 @@ kein Faktor. Faellt eine Bedingung, bleibt der g3-Stand.
 | T1 | lambda je Runde: kleineres lambda in R1/R2 als in R5 | `PREREG_entity_g3_window.md` par.11 B | GEBAUT: `--value-target-lambda-by-round` (`train.py:1772`, fuenf Werte R1..R5) | vorhanden | offline 0,001 bis 0,003 Brier nahe Epoche 2, unter der Arena-Schwelle rund 0,006 (ebd.); im Plan nur sichtbar, wenn der Effekt groesser ausfaellt |
 | T2 | Wertziele der Kindstellungen der Wurzel (`root_child_q`) | ebd. par.14 | Verlust NICHT gebaut | Feld in normalen Drafting-Records: `engine/src/self_play.rs:4163-4188`; gezaehlt 2026-12-11 an `data/probe_g3_ref/selfplay_g3ref-s2-policy_20261211_1550_g10.pkl`: 1.434 von 1.434 Records mit `root_q` tragen es (2.044 Records gesamt) | greift am Auswendiglernen auf Partie-Ebene an (`PREREG_entity_g2_lambda_sweep.md` par.5); UNGEPRUEFT: Rekonstruierbarkeit der Kindzustaende (Zufall beim Kuppelplatten-Zug), Korrelation der Kind-Ziele einer Wurzel |
 | T3 | TD-Bootstrap fuer den Formteil des Hauptkopfs (Ziel = verbuchter Teil plus Verteilung an einer spaeteren Stellung, Muster Zielquelle `d`) | ebd. par.14, par.15.5 Nr. 7 | NICHT gebaut; Horizont und Lehrer offen | vorhanden (Partien) | weniger Rauschen aus dem Partie-Ende, dafuer Netzfehler im Ziel (Praezedenz Horizont 3 schlechter als 2, `PREREG_bootstrap_horizon.md` par.9f); Hauptkopf spielt nur R5 und lehrt die R4-Bloecke |
-| T4 | Policy-Verlust nach Zielsicherheit gewichten | ebd. par.14 (Zielrauschen, Hebel 3) | NICHT gebaut | Sicherheitsmass je Record fehlt; Kandidaten (UNGEPRUEFT): Besuchs-Entropie, Gumbel-Abstand der Finalisten, zweite Suche | Rauschboden: zwei Suchen desselben Netzes 0,76 nats auseinander, Zug verschieden in 26,5 Prozent (n 14.407, `PREREG_entity_g3_window.md` par.13.4) |
+| T4 | Policy-Verlust nach Zielsicherheit gewichten | ebd. par.14 (Zielrauschen, Hebel 3) | GEBAUT mit EINEM Mass (Nachtrag 2026-12-20, am Code gelesen): `engine/py/policy_certainty.py`, Mass `target_entropy` aus dem gespeicherten Policy-Ziel, Einsatz `train.py:192` und `:1202`; nie gelaufen. Ein Mass aus einem Record-Feld ist weiter NICHT gebaut | Sicherheitsmass je Record fehlt; Kandidaten (UNGEPRUEFT): Besuchs-Entropie, Gumbel-Abstand der Finalisten, zweite Suche | Rauschboden: zwei Suchen desselben Netzes 0,76 nats auseinander, Zug verschieden in 26,5 Prozent (n 14.407, `PREREG_entity_g3_window.md` par.13.4) |
 | T5 | weicheres Policy-Ziel (Temperatur) | ebd. par.14 (Hebel 2) | NICHT gebaut (grep `train.py` nach Temperatur des Ziels ohne Treffer, 2026-12-11) | vorhanden | wie T4; T4 und T5 greifen am selben Rauschen an und waeren im Plan ein vermengungsgefaehrdetes Paar |
 | T6 | Rumpftiefe: 4 statt 2 Entity-Schichten (d_model 48, 4 Koepfe unveraendert), als eigener Ast mit Kaltstart auf demselben Korpus (Nutzer 2026-12-18: *"ja, nimm Rumpftiefe in den g4-Versuchsplan auf"*) | par.8 Nr. 1, par.6a (Rumpf traegt, Policy +0,19 nats) | Knopf vorhanden: `--entity-layers` (`train.py:4003`, Default 2; Rezept `models/entity_g3_train.recipe.json` `entity_layers` 2); UNGEPRUEFT, ob der native Inferenzpfad mehr als 2 Schichten liest | vorhanden | hebt eher die Policy als den Wert (par.6a: Wert spaet am Flach-Zweig); Rumpf ist 1,9 Prozent der Parameter, mehr Schichten verteuern die Inferenz wenig; jeder Warmstart bricht (par.3), darum Kaltstart mit 2 Seeds plus Arena |
 
@@ -351,6 +351,106 @@ Zeile; gepaart abladiert minus unveraendert, KI 95 % Datei-Bootstrap; 102 s Wand
    keine g3-Phase; Engine-Code nur, wenn er zum Wheel-Bau fertig sein kann).
 4. Messgroesse fuer "Netz in der Schleife stabil" (Ausloeser des kuerzeren Takts).
 5. Ob der Huellen-Abbau (S2) als Ast registriert wird; bisher nur Vorschlag.
+6. **ENTSCHIEDEN 2026-12-20 (Nutzer: *"nimm das fuer g4 mit"*), Anlass Lagebericht
+   `tools/chains/entity_gap_report_g3.md` Abschnitt 3.2a (gebaut, aber nie gelaufen):** in g4 werden gemessen
+   - T1 lambda je Runde und T4 Zielsicherheit (Mass `target_entropy`) als Faktoren von Plan T4. T1 liegt nach der
+     Offline-Zahl in par.3 unter der Sichtbarkeit des Plans (par.5); es laeuft trotzdem mit, das Ergebnis wird mit
+     diesem Vorbehalt gelesen.
+   - Ast W, mehrere Welten bei knappen Zuegen (`PREREG_entity_search_knobs.md` par.4b; gebaut 2026-12-13, Specs
+     `models/g3-b15sN.spec.json`, nie gelaufen) als Kandidat von Plan S4. `models/g3-b15s1.spec.json` unterscheidet sich von
+     der Champion-Spec in `world_check` 2 und `leaf_value_round_scale` (verglichen 2026-12-20); vor dem Lauf auf die
+     Spec des g4-Erzeugers umziehen (UNGEPRUEFT, ob `world_check` mit ST zusammen laeuft).
+   Die Planform (Faktorzahl, Nr. 1 und 2) ist damit nicht entschieden; mit T1, T4, T6 und einem vierten Faktor waere
+   Plan T4 ein 2^(4-1) mit 8 Zellen zu je 2 Seeds.
+7. **T4 ist BEDINGT auf eine Vorpruefung (Nutzer 2026-12-20: *"Ja, aufsetzen"*; registriert VOR dem Lauf).**
+   Frage: haengt das gebaute Mass `target_entropy` mit dem Zielrauschen zusammen, das T4 daempfen soll? Das Mass
+   liest EIN Ziel; die Idee (`PREREG_entity_g3_window.md` par.14 Nr. 3) meint den Widerspruch ZWEIER Suchen.
+   - Daten: die drei Laeufe der Rauschboden-Sonde (ebd. par.13.4), `g2-b90s1-smoke1pass`, `-sims-tN`, `-sims-t2N`,
+     je 100 Partien, gleiche Stellungen, Schueler und Lehrer N unterscheiden sich nur im Such-Seed. Grundmenge wie
+     dort (Drafting-Records mit Lehrer-Label, mehr als eine legale Aktion, nicht die Abweichstelle; dort n 14.407),
+     Einheit je Stellung. Kein neuer Lauf.
+   - Sonde: `tools/probes/policy_certainty_noise_precheck.py`. Je Stellung c = 1 - H(Ziel Schueler) / ln(n_legal)
+     wie in `engine/py/policy_certainty.py`, dagegen (a) Zug Schueler != Lehrerzug N, (b) KL(Ziel Schueler || Ziel
+     Lehrer N) in nats. Berichtet: Spearman gepoolt und je Runde, Zugabweichung je Fuenftel von c, und das
+     gewichtete Mittel beider Rauschgroessen unter dem Gewicht der Bauform (Potenz alpha 0,5 / 1 / 2, Kappung
+     [0,25; 4,0], Mittel 1) gegen das ungewichtete.
+   - Leseregel (Festlegung des Koordinators, Schwellen von Hand): T4 BLEIBT im Plan, wenn bei alpha 1 die
+     gewichtete Zugabweichung (a) um mindestens 10 Prozent relativ unter der ungewichteten liegt UND das Vorzeichen
+     in mindestens vier der fuenf Runden gleich ist. T4 FAELLT aus dem Plan, wenn die Senkung unter 3 Prozent liegt
+     oder das Gewicht die Zugabweichung hebt. Dazwischen entscheidet der Nutzer. (b) wird berichtet, traegt aber kein
+     Verdikt: der KL zweier breiter Ziele ist auch ohne Rauschen groesser.
+   - Grenze: die Vorpruefung sagt nur, ob das Gewicht verrauschte Stellungen trifft, nicht, ob das Netz dadurch
+     staerker wird. UNGEPRUEFT, ob das Trainingsziel (`targets_p`) dem `policy`-Feld des Records unveraendert
+     entspricht.
+   - **ERGEBNIS 2026-12-20: ZWISCHEN den Schwellen, Entscheid beim Nutzer.** Artefakt
+     `evaluations/artifacts/policy_certainty_noise_precheck.json`, n 14.407 Stellungen (0 ohne Zuordnung, 99
+     Abweichstellen ausgeschlossen), Einheit je Stellung. Zugabweichung ungewichtet 0,2647; gewichtet bei alpha 0,5 /
+     1 / 2: 0,2560 / 0,2457 / 0,2264, relativ -3,3 / **-7,2** / -14,5 Prozent. Vorzeichen bei alpha 1 in fuenf von
+     fuenf Runden gleich (R1 -9,0, R2 -7,1, R3 -6,9, R4 -5,0, R5 -10,2 Prozent). Spearman c gegen Zugabweichung
+     -0,16 gepoolt (je Runde -0,13 bis -0,23). Der KL (b) STEIGT unter dem Gewicht: 0,760 auf 0,844 bei alpha 1
+     (+11,0 Prozent).
+     Je Fuenftel von c (niedrig nach hoch; c-Mittel, Zugabweichung, KL): 0,17 / 0,259 / 0,18; 0,56 / 0,370 / 0,94;
+     0,78 / 0,378 / 1,13; 0,93 / 0,229 / 0,99; 1,00 / 0,089 / 0,57. Der Zusammenhang ist NICHT monoton: das
+     Fuenftel mit den breitesten Zielen bekommt das kleinste Gewicht, liegt aber im Zugwiderspruch am Mittel und
+     hat den kleinsten KL; der Widerspruch sitzt im zweiten und dritten Fuenftel. Sauber getrennt wird nur das
+     oberste Fuenftel (fast One-Hot, 0,089). Lesart (HERLEITUNG): das Mass belohnt vor allem eindeutige Stellungen
+     und bestraft die breiten, die nicht die verrauschten sind. Bei alpha 1 sind 10,3 Prozent der Gewichte gekappt.
+     Laufzeit 62,5 s, 1 Thread, GEBREMST (neben Training g3-b31).
+   - **VERDIKT 2026-12-20: T4 ist in der gebauten Form AUS dem g4-Plan** (Nutzer: *"t4 kann raus"*). Der Eintrag
+     in Nr. 6 gilt fuer T4 nicht mehr; T1 und Ast W bleiben. Grund: Ergebnis oben, das Mass trennt eindeutige von
+     uneindeutigen Stellungen, nicht verrauschte von sauberen.
+     **Rueckbau steht aus** (CLAUDE.md, "Rueckbau gehoert zum Verdikt"): Knopf `--policy-certainty-measure` /
+     `--policy-certainty-alpha` in `train.py`, Baustein `engine/py/policy_certainty.py`, Einsatz in
+     `engine/py/train_losses.py`, Test `tools/tests/test_policy_certainty.py`, Verweise in
+     `tools/tests/net_test_helpers.py`, `engine/py/tiling_module.py`, `docs/tools_index.md` und CLAUDE.md (dort als
+     Vorbild genannt). Nicht im selben Zug, weil das Training g3-b31 laeuft und `train.py` benutzt; Dateien werden
+     nur auf pfadgenaue Freigabe des Nutzers geloescht.
+     Offen als Idee, NICHT registriert: Zielrauschen ueber den Abstand zweier Suchen oder ueber gemittelte Ziele
+     (`PREREG_entity_g3_window.md` par.14 Nr. 2). Der Lehrer-Suchpfad der Doppelsuch-Laeufe ist seit Commit
+     `6b07a729` (2026-12-19) zurueckgebaut; vorhanden ist das Nachsuch-Werkzeug `tools/relabel_drafts_with_net.py`
+     (`PREREG_reanalyze_label_depth.md`, dort als tieferes Nachlabeln NEGATIV).
+8. **Messung: Abstand des Netzes zum gemittelten gegen das einzelne Suchziel (Nutzer 2026-12-20: *"Ja,
+   auswerten"*; registriert VOR dem Lauf, beschreibend, kein Verdikt).** Ersetzt die ungepruefte Halbierungsannahme
+   aus `PREREG_entity_g3_window.md` par.13.4 ("lernbarer Teil der Luecke eher 0,4-0,65 nats").
+   - Daten wie Nr. 7 (drei Laeufe, gleiche Stellungen, dort n 14.407). Drei Ziele je Stellung: Schueler, Lehrer N,
+     Lehrer 2N (2N hat doppelte Sims; nach par.13.4 Ergebnis (a) ohne Mehrinformation, trotzdem kein reiner
+     Seed-Zwilling). Prior q: rohes Netz `models/alphazero_g2-b87s1.pth` auf demselben Zustand, Datenweg und
+     Glaettung wie `tools/probes/net_search_divergence.py` (Aktions-IDs, maskierte Softmax, `--kl-eps` Default).
+   - Sonde: `tools/probes/averaged_target_gap.py`. Je Stellung KL(Ziel || q) fuer jedes Einzelziel, fuer das Mittel
+     aus Schueler und Lehrer N (k = 2) und aus allen dreien (k = 3). Es gilt exakt: Mittel der Einzel-KL =
+     KL(Mittelziel || q) + mittlere KL der Einzelziele zum Mittelziel (Jensen-Shannon-Teil); der zweite Summand ist
+     der Rauschanteil, den k Suchen sichtbar machen. Berichtet gepoolt und je Runde, dazu Anteil der Stellungen,
+     an denen der Prior-Favorit dem Favoriten des Einzelziels bzw. des Mittelziels entspricht.
+   - Lesart: der Rauschanteil bei k = 2 und k = 3 ist eine UNTERGRENZE des Zielrauschens (ein Mittel aus k Suchen
+     ist selbst noch verrauscht). Die Messung sagt, wie viel der Luecke Suche gegen Netz kein lernbares Signal ist;
+     sie sagt nicht, ob ein Training auf gemittelten Zielen ein staerkeres Netz ergibt.
+   - **ERGEBNIS 2026-12-20: das Zielrauschen ist klein gegen die Luecke.** Artefakt
+     `evaluations/artifacts/averaged_target_gap.json` (Sonde von einem Agenten gebaut, Zahlen am Artefakt
+     nachgelesen), n 14.407 Stellungen, Einheit nats je Stellung, Identitaet je Stellung auf 2,5e-15 erfuellt.
+
+     | Zelle | n | KL Schueler | KL Lehrer N | KL Mittel k=2 | Rauschteil k=2 | Anteil k=2 | Anteil k=3 |
+     | --- | --- | --- | --- | --- | --- | --- | --- |
+     | alle | 14.407 | 0,943 [0,914; 0,973] | 0,939 | 0,856 [0,829; 0,884] | 0,085 | 9,0 % | 13,0 % |
+     | R1 | 3.089 | 0,620 | 0,625 | 0,580 | 0,042 | 6,8 % | 11,3 % |
+     | R2 | 3.287 | 1,009 | 0,995 | 0,915 | 0,087 | 8,7 % | 13,3 % |
+     | R3 | 3.178 | 1,089 | 1,089 | 0,983 | 0,106 | 9,7 % | 14,8 % |
+     | R4 | 2.806 | 1,086 | 1,074 | 0,972 | 0,108 | 10,0 % | 14,6 % |
+     | R5 | 2.047 | 0,903 | 0,904 | 0,823 | 0,081 | 8,9 % | 8,1 % |
+
+     Prior-Favorit gleich Favorit des Ziels: Schueler 0,489, Lehrer N 0,487, Mittel k=2 0,494, k=3 0,486. Lehrer 2N
+     liegt in R1 bis R4 weiter vom Prior (KL 1,126 gepoolt) und ist in R5 gleich Lehrer N (dort laut par.13.4
+     bitgleich); k=3 ist deshalb kein reiner Seed-Vergleich. Kontrolle: KL Schueler 0,943 passt zur
+     Aufnahme-Messung (0,936 fuer g2-b87s1, anderer Datensatz, `PREREG_entity_g3_window.md` par.13.4 Ergebnis (c)).
+     Laufzeit 129,3 s, 4 Threads, CPU, GEBREMST (neben Training g3-b31); neuer Val-Cache
+     `data/.cache_4ab07eebaeb0.h5`.
+     **Lesart (HERLEITUNG):** zwei Suchen machen die Haelfte des Rauschens sichtbar, wenn es sich wie eine Varianz
+     verhaelt (Naeherung zweiter Ordnung); das ganze Zielrauschen laege dann bei rund 0,17 nats, also rund 18
+     Prozent der Luecke, und der lernbare Teil bei rund 0,77 nats. Die Schaetzung aus par.13.4 (Rauschen rund 0,38
+     nats, lernbar 0,4-0,65) war damit zu hoch fuer das Rauschen: der paarweise KL von 0,76 nats ueberzeichnet es,
+     weil er von kleinen Wahrscheinlichkeiten in den Raendern lebt. Folge: gemittelte Ziele naehmen dem Verlust bei
+     k = 2 rund 0,085 nats nicht lernbaren Anteil; der Hauptteil der Luecke Suche gegen Netz ist Signal, das das
+     Netz nicht aufnimmt. NICHT geprueft: Abgleich Record-`policy` gegen das Cache-Ziel; ob der Blattwert-Modus die
+     Policy-Logits unberuehrt laesst (Annahme).
 
 ## par.8 Schwerpunkt g4: das Netz selbst (Nutzer 2026-12-12)
 
@@ -711,7 +811,7 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
 | S-Split | jede Art zur Haelfte mit S-Spec (`two_pass_symmetric` 1) und Einpass | par.4c, 50 % nach Partien |
 | Altbestand | 12.000 Partien (23 %): die 8.000 g1-b58 und 4.000 Tessa aus dem g3-Fenster, ODER statt ihrer g2-b90-Partien (Wahl offen, siehe unten) | g3: Altbestand-Tausch bei diesem n nicht aufloesbar (`PREREG_entity_g3_window.md` Zeile 409); kleinster Eingriff ist die unveraenderte Uebernahme |
 | Erzeuger-Netz | ohne Loeser-Eingaben: g3-b30, falls t104/t105 tragen (`PREREG_entity_net_tiling.md` par.4i-h-8 Leseregel (6)), sonst g3-b20 | `PREREG_entity_net_tiling.md` par.4i-g |
-| Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1), dazu S bzw. Einpass je Teil | ebd. par.4i-g; par.4c |
+| Erzeuger-Spec | S0 und ST (`tiling_leaf_enumeration` 1) mit ST auch in Runde 5 (`tiling_leaf_round5` 1), dazu S bzw. Einpass je Teil | ebd. par.4i-g; par.4c; ST in Runde 5 ist seit 2026-12-20 Standard der ST-Specs (Nutzer, `PREREG_entity_net_tiling.md` Z.1905 und Z.3189; `models/g3-b30sN_st.spec.json` tragen das Feld). Ob der S-Teil so bleibt, haengt an der Arena S am g3-b30 (t108/t109, ebd. par.4i-h-12) |
 | Val | 50 Dateien je Erzeuger-Seed aus dem Erzeuger-Teil (2 %), dazu unveraendert `data/window_entity_g3_val.txt` als fester Vergleichssatz ueber die Generationen | wie g3 (`PREREG_entity_g3_window.md` Zeilen 648-653) |
 | Wheel | Erzeugung erst auf dem Wheel mit Weg A (`PREREG_entity_net_tiling.md` par.4i-h-10 Punkt 7) | sonst traegt der neue Korpus den Vorschau-Fehler weiter; ob der Fix einen loeserfreien Erzeuger ueberhaupt bewegt, ist UNGEPRUEFT |
 

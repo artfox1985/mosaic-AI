@@ -1,447 +1,344 @@
-# Lagebericht g3: Abstand zu Elo 2000 und naechster Hebel (2026-12-15)
+# Lagebericht g3, zweite Fassung: Abstand zu Elo 2000 und naechster Hebel (2026-12-20)
 
-**Abstand zu 2000:** Champion Tessa 1671 [1619; 1726], also 329 Leiter-Elo. Bester Entity-Stand g3-b08 steht NICHT im
-Register; ueber die Kette g2-b87 gerechnet rund 1866, Abstand rund 135 Elo oder 8 bis 9 Punkte je Partie (HERLEITUNG).
-**Groesster Posten:** das Mittelspiel R2 bis R4: g3-b01 holt dort gegen Tessa +0,90 / -0,21 Punkte je Partie (n 50 / 90
-Partien, kein Vorsprung nachweisbar), waehrend R1 und R5 zusammen +6,5 / +6,6 liefern.
-**Hebel dafuer:** Arm S (`two_pass_symmetric` 1), im Spiel belegt mit +5,33 (z 9,4) am Netz g2-b87, Gewinn in R3 bis R5;
-an g3-b08 und unter Netz-Tiling ungemessen.
-
-**MOMENTAUFNAHME, Stand 2026-12-16 (Vermerk 2026-12-20).** Seither ueberholt, nachgelesen im Kopf von
-`evaluations/PREREG_entity_g4_experiment_plan.md`: Champion ist g3-b18s2 (Elo 1885 [1825; 1947] gegen Tessa 1672,
-par.11c), der Abstand zu 2000 also rund 115 statt 329; der Kopf-Ast ist gemessen (g3-b18 gegen g3-b06 +1,40, z 2,27,
-par.9a-3); das g4-Fenster ist vorregistriert (52.000, Erzeuger g3-b30 bedingt, par.11d). Die drei Kopfzeilen, die
-Rangliste (3.3) und der Versuchsplan (Abschnitt 6) geben den Stand VOR diesen Ergebnissen wieder und sind nicht
-nachgezogen; massgeblich fuer g4 ist die Prereg. Unberuehrt davon bleiben die Log-Lesung (2.4) und die Herleitungen
-zu J1, J3 und J6, soweit sie nicht inzwischen gemessen sind (nicht geprueft).
+**Abstand zu 2000:** Champion g3-b18s2 steht bei 1885 [1825; 1947], also 115 Leiter-Elo oder rund 7 bis 8 Punkte je
+Partie. Der Erzeuger g3-b30 liegt hergeleitet bei 1930 bis 1960 (Abstand 40 bis 70), gemessen aber nur VOR dem
+Loeser-Fix "Weg A"; ob er den Champion auf dem heutigen Wheel schlaegt, ist offen.
+**Groesster Posten:** die Runden 2 und 3. g3-b18s2 holt dort gegen Tessa +0,22 und -0,10 Punkte je Partie (n 400
+Partien, |z| unter 1), obwohl beide Runden zusammen 27 % der Margin-Varianz tragen. R1, R4, R5 und die Endwertung
+liefern zusammen +13,1.
+**Hebel dafuer:** Arm S (`two_pass_symmetric` 1) an g3-b30. Im Spiel belegt nur am g2-Netz (+5,33, z 9,4, Gewinn in
+R3 bis R5), an keinem g3-Netz gemessen, aber fuer die Haelfte der g4-Erzeugung schon gesetzt.
 
 Ablauf `/mosaic-generation-gap-report`. Reine Lese- und Auswertearbeit, kein Messlauf, kein Build. Nichts hiervon ist
-registriert; der Versuchsplan (Abschnitt 6) wird erst ueber `/mosaic-prereg` in `PREREG_entity_g4_experiment_plan.md`
-verbindlich. Vorbericht: `tools/chains/entity_gap_report_g2.md` (2026-12-10).
+registriert; verbindlich wird ein Plan erst ueber `/mosaic-prereg` in `PREREG_entity_g4_experiment_plan.md`. Die erste
+Fassung (Stand 2026-12-16, Bezug g3-b08 und Tessa als Champion) steht in Commit `77949826`; was aus ihr wurde, steht
+in Abschnitt 5.
 
 ## 0. Pruefstand
 
-- **Selbst nachgerechnet in dieser Sitzung** (aus den Artefakten unter `evaluations/artifacts/`): die Tessa-Marken in
-  Abschnitt 1 (Margin und Block-SE aus `per_pair_scores`), alle Rundensalden, Kennzahlen und Plattenpunkte in
-  Abschnitt 2, die Siegzahlen der Plan-T-Arenen (aus `plan_t_factorial_summary_s12.json`).
-- **Im Register gelesen** (`python tools/elo_tracker.py report`, in dieser Sitzung gelaufen): Tessa und g2-b87.
-- **An der Prereg-Stelle gelesen, nicht nachgerechnet:** alles mit Fundstelle in Abschnitt 3 und 5.
-- **HERLEITUNG:** jede Elo-Zahl fuer g3, Abschnitt 4, erwarteter Nutzen, Fallzahlen und Kostensummen.
-- **Stoerung:** der Elo-Bericht lief rund zwei Minuten neben der Arena t76 (S4+ST gegen g3-b01, Start 08:45). Das
-  ST-Budget ist ein Knotenbudget, keine Wanduhr (`engine/src/tiling_enumeration.rs:138`, `nodes_used`), die Partien
-  sind also nicht beruehrt; die Laufzeit von t76 ist GEBREMST zu markieren.
+- **Selbst gerechnet** aus den Arena-Artefakten unter `evaluations/artifacts/`: Margin auf Blockebene (5 Paare je
+  Block, `per_pair_scores`), Rundenzerlegung (`*_rounds.json`), Spalten (`*_columns.json`), Plattenpunkte
+  (`*_plate_points.json`), Log-Lesung (`tools/probes/arena_game_log_mechanisms.py`,
+  `tools/probes/arena_start_stone_and_floor_anatomy.py`).
+- **Aus Preregs gelesen**, tragende Stellen selbst nachgeschlagen: `PREREG_entity_net_tiling.md` (t104/t105 Z.2490-2503,
+  Fragenliste F1 bis F8 Z.2526-2574, Weg A und Bruecke Z.2900-2916 und Z.3103-3116),
+  `PREREG_entity_g4_experiment_plan.md` (Kopf, par.11d Z.741-758), `PREREG_entity_aux_heads.md` par.7.8 Z.229-237,
+  `PREREG_adaptive_sims.md` Kopf, `docs/measured_runtimes.md` Z.661 und Z.666.
+- **Agenten-Behauptungen** (drei Lese-Agenten, nicht einzeln nachgelesen) sind im Text als "(Agent)" markiert.
+- **Elo-Register:** `evaluations/elo_history.csv` Zeilen 117 bis 126 gelesen; `tools/elo_tracker.py report` NICHT neu
+  gefahren (ein Training lief). Die Elo-Zahlen mit Intervall stammen aus dem Kopf der g4-Prereg (par.11c).
+- **Nebenlast:** waehrend der Auswertung lief das Training g3-b31 (`logs/g3_b31.status`); die Auswerteskripte sind
+  JSON-Parser von wenigen Sekunden.
+- Einheit, wo nicht anders gesagt: Punkte je Partie, gepaarte Arena, 200 Paare = 400 Partien je Seed, 400 Sims
+  beidseits, 40 Bloecke.
 
 ## 1. Abstand
 
-**Champion:** Tessa = `v35-b16_brierbest`, Elo **1671 [1619; 1726]**, Leitersegment 2, 3.190 Partien im Register
-(Elo-Bericht dieser Sitzung; die 1660 des Vorberichts stammten aus dem nicht konvergierten Fit,
-`tools/elo_tracker.py:392-398`). 2000 liegt 329 Leiter-Elo darueber. Die Entity-Linie hat keinen Champion.
+| Kante | Margin (SE, z) | Siege | Fundstelle |
+|---|---|---|---|
+| g3-b06 gegen Tessa (t78 / t79) | +11,81 (0,87; 13,6) / +11,86 (0,81; 14,6) | 303:91 / 296:96 | `g3_b06_tessa_t78_*`, `_t79_*` |
+| g3-b18 gegen g3-b06 (t81 / t82) | +0,95 (0,95; 1,0) / +1,85 (0,79; 2,3) | 211:183 / 224:168 | `g3_b18_t81_*`, `_t82_*` |
+| g3-b18s2 gegen Tessa (t97) | +13,21 (0,83; 15,9) | 303:94 | `g3_b18_tessa_t97_*` |
+| g3-b30 mit ST gegen g3-b18 (t104 / t105) | +5,96 (0,76; 7,8) / +3,52 (1,01; 3,5) | 246:144 / 230:159 | `g3_b30st_t104_*`, `_t105_*` |
+| g3-b30 gegen eingefrorene Oktober-Tessa (t106 / t107) | +15,94 (1,33; 12,0) / +16,84 (1,03; 16,4) | 325 / 329 von 400 | `g3_b30_frozen_tessa_t10{6,7}_*_summary.json` |
+| Tessa auf Weg-A-Wheel gegen Tessa davor (Bruecke) | +5,81 (1,15; 5,0) | 244 von 400 | Netz-Tiling-Prereg Z.3103-3111 |
+| Oktober- gegen prewega-Tessa | -0,65 (1,16; -0,56) | 206 von 400 | ebd. Z.3168-3178 (Agent) |
 
-**Im Register:** g2-b87s1 1710 [1648; 1772], g2-b87s2 1702 [1640; 1764] (je 800 Partien). Kein g3-Stand ist
-eingetragen; `evaluations/elo_history.csv` endet bei g2-b87 (2026-12-11).
+Siege sind entschiedene Partien; die Siegzahlen im Register zaehlen anders (Zeilen 117 bis 121), der Unterschied ist
+nicht aufgeklaert.
 
-**Tessa-Marke von g3: nur die Tor-Arenen von g3-b01, frueh gestoppt** (`gate_g3-b01s1_vs_tessa_live_s20268713.json`,
-`gate_g3-b01s2_vs_tessa_live_s20268723.json`; @400, nativ, zwei Paesse, SPRT p0 0,5 / p1 0,65; Einheit Punkte je Partie,
-g3-b01 minus Tessa; Bloecke zu 5 Paaren):
+- **Champion:** g3-b18s2, Elo 1885 [1825; 1947] aus 850 Partien; Tessa 1672 [1619; 1731] (g4-Prereg par.11c, Agent).
+  Abstand zu 2000: 115. Umrechnung: +13,21 Punkte bei 76 % Siegen sind rund 200 Elo, also rund 15 Elo je Punkt
+  (HERLEITUNG); 115 Elo sind rund 7 bis 8 Punkte.
+- **g3-b30 (HERLEITUNG, zwei Wege):** ueber die eingefrorene Tessa 654 von 800 = 81,75 %, das sind +260 Elo, also rund
+  1932; ueber g3-b18 gepoolt 60,8 % (Remis halb), das sind +76, also rund 1961. Im Register steht g3-b30 nur gegen
+  `v35-b16_frozen` (Zeilen 124, 125), nicht gegen g3-b18.
+- **Was g3-b30 ist** (Netz-Tiling-Prereg, Agent): das Rezept von g3-b18 ohne die 92 Loeser-Eingaben, dafuer mit 16
+  Reihen-Info-Kanaelen je Zelle (`--entity-row-info`), Fenster 52.000, zwei Seeds; gespielt mit ST
+  (`tiling_leaf_enumeration` 1, `models/g3-b30s1_st.spec.json`, selbst verglichen: einziger Unterschied zur
+  Champion-Spec). Vorgaenger ohne Reihen-Info: g3-b20, -7,74 gegen g3-b18, mit ST -5,23.
 
-| | Partien | Siege | Margin | SE | Bloecke | z |
-|---|---|---|---|---|---|---|
-| g3-b01s1 | 50 | 37 : 13 | +9,50 | 2,71 | 5 | 3,51 |
-| g3-b01s2 | 90 | 58 : 32 | +6,16 | 1,00 | 9 | 6,17 |
-| g2-b87s1, dieselben ersten 25 Paare | 50 | 28 : 22 | +3,80 | 2,82 | 5 | 1,35 |
-| g2-b87s2, dieselben ersten 45 Paare | 90 | 47 : 43 | +0,04 | 1,99 | 9 | 0,02 |
-
-- Die Margin am Stoppunkt ist nach oben verzerrt (Stopp beim Ueberqueren der Schranke,
-  `PREREG_entity_g3_experiment_plan.md` par.11). Als Zahl taugt sie nicht, als Tor schon.
-- Gepaart auf denselben Seeds liegt g3-b01 +5,7 / +6,1 ueber g2-b87; direkt gemessen sind +5,00 (SE 0,45, 160 Bloecke,
-  Plan T Zelle b01). Die Kette traegt hier also, anders als bei g2-b87 gegen g2-b28 im Vorbericht (HERLEITUNG, n klein).
-- **Regel "Tessa geschlagen"** (Block-z der Siegquote ab +1,96 bei mindestens 400 Partien,
-  `PREREG_entity_search_generations.md` par.7): fuer g3 formal NICHT gemessen, weil keine Arena 400 Partien hat.
-- **Befund Nr. 1: fuer die beste Zelle g3-b08 gibt es keine Arena gegen `tessa_live`.** Vorgesehen ist sie als
-  Abschluss von Plan T (g3-Plan par.6 und par.13a, "beste Zelle b08 mit bester Plan-S-Spec"), Start nur auf Wort des
-  Nutzers. Kosten rund 3.200 s je Seed (g2-b87 gegen Tessa, 8,0 s je Partie, Vorbericht Abschnitt 6).
-
-**Generationsschritt, direkt gepaart gegen den Erzeuger g2-b87** (Plan T, je Zelle 1.600 Partien, 160 Bloecke;
-`plan_t_factorial_summary_s12.json`):
-
-| Stand | Siege | Siegquote | Margin (SE) | Elo-Abstand (HERLEITUNG aus der Quote) |
-|---|---|---|---|---|
-| g3-b01 (26.000, Rezept wie g2) | 975 : 625 | 0,609 | +5,00 (0,45) | +77 |
-| g3-b08 (52.000, Form-Ziel, Chip, Weight Decay) | 1.145 : 455 | 0,716 | +10,12 (0,41) | +160 (Seed 1 +169, Seed 2 +151) |
-
-**In Elo (HERLEITUNG, Kette aus zwei Kanten, kein Registereintrag):** g2-b87 rund 1706 plus 160 ergibt fuer g3-b08
-rund **1866**; die Unsicherheit ist mindestens die von g2-b87 (plus/minus 62) und die der Kette. g3-b01 kaeme so auf
-1783, direkt gegen Tessa auf 1801 (0,679 aus 140 Partien, nach oben verzerrt). Abstand von g3-b08 zu 2000 damit rund
-**135 Elo**, bei 15 bis 16 Elo je Punkt Margin (160 Elo auf 10,12 Punkte, 77 auf 5,00) rund 8 bis 9 Punkte je Partie.
+**Befund Nr. 1: die Rangfolge Champion gegen Erzeuger ist auf dem heutigen Wheel nicht gemessen.** t104/t105 liefen
+absichtlich VOR Weg A (Netz-Tiling-Prereg Z.2909-2915). Weg A korrigiert die Loeser-Vorschau im Drafting, die in
+20,7 % der Zustaende zu niedrig war (n 151.058, Agent). g3-b18 liest diese Vorschau, g3-b30 nicht. Bei Tessa brachte
+derselbe Fix +5,81, und zwar ueber volle Spalten (1,11 gegen 0,79) und vertikale Reihen (8,24 gegen 5,85), also ueber
+genau die Groessen, in denen g3-b30 vor g3-b18 liegt (Abschnitt 2.2). Dass der Champion nach dem Fix anders spielt,
+ist belegt (Paritaets-Hash geaendert, Z.2906-2908); wie stark er ist, nicht. HERLEITUNG: gewinnt g3-b18 aehnlich wie
+Tessa, liegen beide gleichauf. Dagegen spricht, dass g3-b18 mit der fehlerhaften Vorschau TRAINIERT wurde. Messung:
+Abschnitt 7 Nr. 1.
 
 ## 2. Zerlegung
 
-### 2.1 g3-b01 gegen Tessa (einzige direkte Messung; n = 50 / 90 Partien, frueh gestoppt)
+### 2.1 Champion g3-b18s2 gegen Tessa (t97, n 400 Partien, Punkte je Brett und Runde, b18 minus Tessa)
 
-Quelle: `gate_g3-b01sN_vs_tessa_live_*_rounds.json`, `_columns.json`, `_plate_points.json`. Grundmenge Bretter je
-Modell und Runde, gepaart in der Partie; Einheit Punkte je Brett und Runde; Vorzeichen hier g3-b01 minus Tessa (die
-Artefakte fuehren Tessa minus g3-b01).
+| | R1 | R2 | R3 | R4 | R5 | Summe Runden | Endwertung |
+|---|---|---|---|---|---|---|---|
+| Rundensaldo | +1,84 (z 13,3) | +0,22 (0,7) | -0,10 (-0,2) | +2,60 (4,8) | +5,73 (15,8) | +10,28 | +2,94 |
+| Tiling-Punkte | +0,47 | +0,04 | +0,83 | +2,32 | +4,46 | +8,12 | |
+| Rundenstrafe (positiv = b18 zahlt mehr) | -1,10 | +0,45 | +0,81 | +0,21 | +0,09 | +0,45 | |
+| Startstein genommen | -0,52 | -0,07 | -0,12 | -0,07 | -0,17 | -0,95 | |
+| Anteil an der Margin-Varianz | 0,01 | 0,09 | 0,18 | 0,27 | 0,23 | | 0,23 |
 
-| | R1 | R2 | R3 | R4 | R5 | Summe Runden | Endwertung (Platten) | Endstand |
-|---|---|---|---|---|---|---|---|---|
-| Seed 1 (z) | +1,88 (6,0) | +0,90 (0,7) | -0,38 (0,4) | +0,38 (0,4) | +4,62 (4,3) | +7,40 | +2,10 [+0,25; +3,95] | +9,50 |
-| Seed 2 (z) | +2,27 (10,6) | -0,64 (1,2) | -0,18 (0,3) | +0,61 (0,7) | +4,29 (3,2) | +6,34 | -0,19 [-1,55; +1,17] | +6,16 |
-| zum Vergleich g2-b87 s1 / s2, 400 Partien | +1,50 / +1,36 | -0,18 / -0,12 | -0,72 / -2,24 | -0,27 / -1,32 | +2,70 / +2,85 | +3,03 / +0,53 | | +3,76 / +0,84 |
+Die drei groessten Posten:
+1. **R2 und R3 ohne Ertrag:** +0,12 zusammen bei 27 % der Varianz. In R3 holt b18 zwar +0,83 Tiling-Punkte, zahlt aber
+   +0,81 Strafe mehr (z 4,1). Runden mit Strafe ab 8 Punkten treffen b18 in R3 auf 10,2 % der Bretter, Tessa auf
+   1,8 % (n 400 Bretter je Seite); in R4 und R5 liegen beide gleich (15,8 / 20,7 % gegen 17,0 / 18,2 %).
+2. **R5:** +5,73, der groesste Ertrag; hier ist nichts offen ausser dem Loeser in den Specs (Netz-Tiling F8).
+3. **Endwertung:** +2,94. Volle Spalten 1,07 gegen 0,96, also kaum Vorsprung; der Gewinn kommt aus mehrfarbigen
+   Feldern (7,12 gegen 4,16, n 136 Partien mit dem Kriterium) und vertikalen Reihen (8,21 gegen 6,42, n 168).
 
-**Die drei groessten Posten:**
-1. **Runde 5, Vorsprung +4,62 / +4,29.** Darin Tiling-Punkte +1,68 / +3,26, Spezialpunkte +1,30 / +1,86 (z 2,1 / 6,9).
-2. **Runde 1, Vorsprung +1,88 / +2,27.** Tessa zahlt in R1 +1,30 / +1,12 mehr Strafe (z 5,2 / 8,2); g3-b01 holt dazu
-   +0,44 / +0,79 Tiling-Punkte.
-3. **Runden 2 bis 4, kein Vorsprung: +0,90 / -0,21** (keine Runde mit |z| ueber 1,2). Das ist der groesste Posten OHNE
-   Ertrag: drei von fuenf Runden tragen nichts zum Endstand bei. In R3 liegt `floor_tiles` bei g3-b01 um +1,06 / +1,60
-   hoeher als bei Tessa (z 3,6 / 3,7; Slot-Strafpunkte, 2.4), die Rundenstrafe um +1,22 / +1,24 (z 3,5 / 2,4).
+### 2.2 Erzeuger g3-b30 gegen Champion g3-b18 (t104 / t105, VOR Weg A, b30 minus b18)
 
-Einen Rueckstands-Posten gegen Tessa gibt es bei g3-b01 nicht mehr. Im Vorbericht lag g2-b28 in R2 bis R4 noch
--1,93 / -2,44 zurueck.
+| | R1 | R2 | R3 | R4 | R5 | Summe Runden | Endwertung |
+|---|---|---|---|---|---|---|---|
+| Rundensaldo s1 | -0,38 (z -3,2) | +0,70 | +1,44 | +1,55 | +0,90 | +4,20 | +1,76 |
+| Rundensaldo s2 | -1,19 (z -7,8) | +0,92 | +0,07 | +1,39 | +1,23 | +2,42 | +1,10 |
+| Startstein genommen s1 / s2 | +0,11 / +0,58 | | | | | | |
 
-### 2.2 g3-b08 gegen den Erzeuger g2-b87 (vier Arenen zu 400 Partien, feste Laenge)
-
-Quelle: `plan_t_t41_p2_g3-b08s1_s2026135{1,2}_*.json`, `plan_t_t49_p2_g3-b08s2_s2026135{3,4}_*.json`; Vorzeichen g3-b08
-minus g2-b87. Zum Vergleich die Zelle b01 (`plan_t_t34_*`, `plan_t_t42_*`), Mittel ueber je vier Arenen.
-
-| Netto je Runde | R1 | R2 | R3 | R4 | R5 | Summe Runden | Platten | Endstand |
-|---|---|---|---|---|---|---|---|---|
-| g3-b08, vier Arenen | +0,48 / +0,39 / +0,22 / +0,34 | +0,86 / +1,78 / +0,12 / +0,15 | +1,20 / +1,56 / +1,76 / +2,71 | +3,17 / +3,85 / +3,01 / +3,03 | +2,28 / +1,55 / +1,72 / +1,64 | | | |
-| g3-b08, Mittel | +0,36 | +0,73 | +1,81 | +3,27 | +1,80 | +7,96 | +2,17 | +10,12 |
-| g3-b01, Mittel | +0,64 | +0,10 | +0,64 | +1,12 | +1,51 | +4,01 | rund +1,0 | +5,00 |
-| b08 minus b01 (indirekt, gleicher Gegner, gleiche Seeds) | -0,28 | +0,63 | +1,17 | +2,15 | +0,29 | +3,95 | rund +1,2 | +5,12 |
-
-Der Schritt von b01 auf b08 sitzt zu drei Vierteln in R3 und R4, also genau im Posten 3 aus 2.1. Ob b08 damit auch
-GEGEN TESSA im Mittelspiel vorn liegt, ist nicht gemessen (Befund Nr. 1). In R2 von Seed 2 gewinnt b08 nichts
-(+0,12 / +0,15) und hat +0,70 / +0,63 mehr `floor_tiles` (Slot-Strafpunkte, 2.4) als der Erzeuger (z 3,1 / 4,3).
+- Der Vorsprung sitzt in R2 bis R5 beim Tiling und in der Endwertung bei den Spalten: volle Spalten 1,37 / 1,24 gegen
+  0,98 / 0,94, vertikale Reihen 10,90 / 10,88 gegen 6,73 / 7,38 (n 158 / 146 Partien mit dem Kriterium).
+- **R1 verliert g3-b30, und Seed 2 deutlich:** g3-b30s2 nimmt den R1-Startstein in 316 von 400 Partien (79 %), s1 in
+  221 (55 %); die Rundenstrafe in R1 liegt bei s2 um +1,17 hoeher (z 12,1). Der Vorteil in der Folgerunde ist klein
+  (+0,46, SE rund 0,9; s1 +0,71). Das ist ein Leck von rund 1 Punkt in einem der zwei Erzeuger-Seeds.
 
 ### 2.3 Die sechs Standard-Kennzahlen, Mittel je Brett
 
-| Kennzahl | g3-b01 / Tessa, Seed 1 (n 50) | g3-b01 / Tessa, Seed 2 (n 90) | g3-b08 / g2-b87, vier Arenen (n 400 je Seite) |
+| Kennzahl | b18s2 / Tessa (t97) | b30s1 / b18s1 (t104) | b30s2 / b18s2 (t105) |
 |---|---|---|---|
-| Reihen: Fuellung (Summe) / volle Reihen | 18,54 / 17,84; 0,18 / 0,14 | 18,67 / 17,64; 0,12 / 0,06 | 18,87 bis 19,06 / 17,77 bis 17,95; 0,18 bis 0,25 / 0,10 bis 0,14 |
-| Reihen: lange Reihen begonnen / vollendet | 3,90 / 4,56; 3,00 / 3,16 | 3,94 / 4,74; 3,08 / 3,32 | 4,08 bis 4,12 / 4,05 bis 4,15; 3,05 bis 3,10 / 3,02 bis 3,09 |
-| Spalten: volle / max. Hoehe / >= 4 / >= 3 | 0,94 / 0,84; 5,62 / 5,60; 2,50 / 2,30; 3,48 / 3,28 | 0,99 / 1,12; 5,60 / 5,83; 2,41 / 2,32; 3,48 / 3,17 | 1,10 bis 1,15 / 0,88 bis 0,94; 5,74 bis 5,76 / 5,61 bis 5,67; 2,44 bis 2,50 / 2,25 bis 2,34; 3,48 bis 3,56 / 3,17 bis 3,33 |
-| Strafleiste gesamt (`total_floor`) | 10,02 / 8,82 | 9,64 / 7,02 | Seed 1: 8,53 / 9,25 und 8,21 / 9,43; Seed 2: 9,37 / 8,82 und 9,10 / 8,59 |
-| Strafe in Punkten (`penalty_log`, mit Startspieler-Marker) | -13,94 / -14,90 | -13,49 / -13,18 | -13,18 bis -14,72 / -13,36 bis -14,46 |
-| Eigene Punkte | 65,82 / 56,32 | 62,66 / 56,50 | 64,96 bis 68,04 / 55,37 bis 56,53 |
-| Margin | +9,50 | +6,16 | +9,09 bis +11,51 (je Arena) |
+| Reihen: Fuellung gesamt; lange Reihen vollendet | 19,14 / 17,73; 3,06 / 3,17 | 18,77 / 18,18; 3,10 / 3,13 | 18,57 / 18,50; 3,03 / 2,99 |
+| Spalten: volle; ab 4; ab 3 | 1,07 / 0,96; 2,47 / 2,30; 3,63 / 3,24 | 1,37 / 0,98; 2,37 / 2,39; 3,31 / 3,37 | 1,24 / 0,94; 2,37 / 2,37; 3,36 / 3,48 |
+| Strafleiste: Rundenstrafen laut Log; `strafleiste_gesamt` | 13,44 / 12,98; 9,38 / 7,03 | 14,24 / 13,30; 9,01 / 8,52 | 14,31 / 14,10; 8,71 / 9,70 |
+| Endwertung (Plattenpunkte gesamt) | 9,98 / 7,04 | 12,70 / 10,93 | 10,46 / 9,36 |
+| Eigene Punkte | 67,29 / 54,08 | 68,96 / 63,00 | 65,59 / 62,08 |
+| Margin | +13,21 | +5,96 | +3,52 |
 
-**Punkte je Wertungsplatte** (gepaart, Punkte je Partie mit aktivem Kriterium, KI 95 %):
-- g3-b01 minus Tessa: nur Horizontale Reihen in Seed 2 mit KI ohne 0 (+0,53 [+0,03; +1,03]); Mehrfarbige Felder
-  +2,23 [-0,20; +4,66] / +0,89 [-1,14; +2,93], Spezialfelder -0,75 [-3,35; +1,85] / -1,22 [-2,46; +0,02], Vertikale
-  +3,00 [-0,49; +6,49] / -0,70 [-2,73; +1,33]. Bei n 12 bis 40 Partien je Kriterium nicht aufloesbar.
-- g3-b08 minus g2-b87 (vier Arenen): Vertikale Reihen +1,97 / +1,51 / +1,92 / +1,09, Spezialfelder +1,10 / +1,61 /
-  +1,31 / +1,80, Eckplatten +0,69 / +1,17 / +0,36 / +0,76; Platten gesamt +1,83 bis +2,37 (alle KI ohne 0).
+Punkte je Kriterium stehen in den `_plate_points.json`; das Kriterium "Spezialfelder" ist dort im Mittel NEGATIV
+(-7,8 bis -9,6), die Regel dahinter habe ich nicht nachgelesen. Die Reihen-Zielverteilung je Musterreihe ist nicht
+erhoben. `strafleiste_gesamt` sind ueberwiegend Slot-Strafpunkte, keine Steine (geprueft in der ersten Fassung an
+4.000 Brett-Runden: 3.570 Treffer als Strafpunkte, 2.773 als Steinzahl).
 
-**Lesart (HERLEITUNG):**
-- Spalten: g3-b08 baut +0,21 volle Spalten mehr als sein Erzeuger und holt die meisten Plattenpunkte ueber Vertikale
-  Reihen. Gegen Tessa ist g3-b01 bei den vollen Spalten nicht vorn (0,94 / 0,99 gegen 0,84 / 1,12). Gemessen am
-  Leitstern ist g3-b08 der erste Entity-Stand mit einem Spaltenfortschritt gegen seinen Vorgaenger.
-- Strafleiste: rund 9 Einheiten `total_floor` und 13 bis 15 Strafpunkte je Brett sind der groesste negative Posten im
-  absoluten Punktestand (rund ein Fuenftel der eigenen Punkte). In Punkten zahlt g3-b01 nicht mehr als Tessa, es
-  legt aber mehr Steine ab und zahlt sie in R3 statt in R1.
+### 2.4 Log-Lesung (beschreibend, keine Kausalaussage)
 
-**Fehlt:** die Verteilung der Zugziele je Reihe (wie im Vorbericht nicht neu gerechnet). Die Einheit von
-`total_floor` ist nicht geprueft (Abschnitt 9).
+- **Startstein und Folgerunde** (Unterschied des Folgerunden-Saldos, je nachdem, wer den Stein nahm; SE je Fall 0,4
+  bis 0,9): t97 R1 +1,29, R2 +1,27, R3 +3,50, R4 +3,26; t104 +0,71 / +2,71 / +2,88 / +2,16; t105 +0,46 / +2,63 /
+  +4,00 / +2,62. Gegen 2 Punkte Kosten lohnt der Stein in R1 in keiner der sieben gelesenen Arenen, in R3 in allen.
+  Vorbehalt Selektion.
+- **Wer den R1-Stein nimmt, haengt am Netz, nicht an der Stellung:** Tessa 76 % gegen b18s2; b18 ohne Punktekoepfe
+  72 % statt 28 % mit Verlust -1,02 in R1 (`PREREG_entity_aux_heads.md` Z.229-237); b30s2 79 %, b30s1 55 %.
+- **Runden mit Strafe ab 8:** 37 bis 48 % der Bretter mindestens einmal; wo der Fokus eine hat, liegt seine Margin um
+  6 bis 7 Punkte tiefer (t97 +10,0 gegen +16,0; t104 +1,8 gegen +9,1; t105 0,0 gegen +6,0).
+- **Sitz:** Startspieler von R1 +2,5 bis +3,5 Margin (je 200 Partien je Sitz).
 
-### 2.4 Lesung der Partielogs (Nachtrag 2026-12-15, auf den Einwand "die Ideen sind mager")
-
-Selbst gerechnet aus den `games`-Logs der Arenen, Skripte `tools/probes/arena_game_log_mechanisms.py` und
-`tools/probes/arena_start_stone_and_floor_anatomy.py` (reine Log-Parser). Gegenprobe: Summen Tiling, Spezial und
-Strafe je Brett treffen die Werte der `_plate_points.json` (60,55 gegen 60,47 / 60,64; 6,66; 13,30). Grundmenge:
-g3-b08 gegen g2-b87 je Seed 800 Partien, g2-b87 gegen Tessa je Seed 400 Partien; Einheit Punkte je Brett bzw. je
-Partie, wo nicht anders gesagt. Alles BESCHREIBEND, keine Kausalaussage.
-
-1. **Die Strafe ist zu gut einem Drittel der Preis des Startsteins.** g3-b08s1: Strafe 13,30 je Brett = 6,89 aus den
-   Slots der Strafleiste (-1 / -2 / -3 / -4, `docs/engine_manual.md:183`) + rund 4,9 aus 2,47 Startsteinen zu -2
-   (ebd. `:185`) + rund 1,5 Rest (Herkunft nicht zugeordnet). 4,48 Steine je Brett und Partie; je Brett-Runde 0 Steine
-   in 46 %, 1 in 32 %, 2 in 14 %, 3 und mehr in 8,4 %.
-2. **Der Startstein der Vorrunde geht mit einem grossen Vorteil in der Folgerunde einher.** Saldo-Differenz der
-   Folgerunde (Fokus minus Gegner), je nachdem, wer den Stein nahm; Unterschied der beiden Faelle:
-
-   | Stein genommen in | g3-b08s1 | g3-b08s2 | g2-b87s1 gegen Tessa | g2-b87s2 gegen Tessa |
-   |---|---|---|---|---|
-   | R1 | +1,74 | +0,99 | +1,32 | +1,10 |
-   | R2 | +2,34 | +2,85 | +2,11 | +2,91 |
-   | R3 | +4,23 | +4,80 | +5,27 | +3,46 |
-   | R4 | +2,59 | +3,26 | +1,25 | +2,96 |
-
-   SE je Fall 0,3 bis 0,75. Der Unterschied ist der Schwung zwischen "ich beginne" und "der Gegner beginnt"; dagegen
-   stehen 2 Punkte Kosten. Nach dieser Rechnung lohnt der Stein in R1 nicht, in R3 deutlich. VORBEHALT: wer den Stein
-   nimmt, ist nicht zufaellig (Selektion), die Zahl ist keine Wirkung. Verhalten: Tessa nimmt den R1-Stein in 69 bis
-   78 % der Partien, die Entity-Staende in 22 bis 31 %; g3-b08 nimmt den R3-Stein in 57 % gegen 43 % beim Erzeuger,
-   und R4 ist seine staerkste Runde (+3,0 bis +3,9).
-3. **Runden mit Strafe ab 8 Punkten** treffen 38 bis 44 % der Bretter mindestens einmal (R4 13 bis 17 %, R5 17 bis
-   22 % der Bretter) und tragen 33 bis 37 % aller Strafpunkte. Mit einer solchen Runde liegt die Margin von g3-b08 bei
-   +6,2 / +6,0, ohne bei +13,4 / +12,4. Beide Seiten haben sie etwa gleich oft; g3-b08s2 oefter als sein Erzeuger
-   (0,44 gegen 0,40).
-4. **Wie die Steine fallen** (R2 bis R5, aus den Zugzeilen): 60 bis 62 % als Ueberlauf eines Reihenzugs, 38 bis 40 %
-   als direkter Strafleisten-Zug; 83 bis 85 % in der Mond-Phase; 55 bis 60 % in den letzten zwei eigenen Zuegen der
-   Runde (bei 6,4 Zuegen je Brett und Runde).
-5. **Wo die Partie entschieden wird** (Anteil an der Varianz der Margin): R1 1 %, R2 7 bis 10 %, R3 14 bis 17 %, R4 26
-   bis 28 %, R5 24 bis 27 %, Endwertung 21 bis 25 %. In den Niederlagen von g3-b08 (n 207 / 229, Margin -12,6 / -12,9)
-   fehlen Tiling -5,8 / -4,5, Endwertung -3,3 / -3,3, Strafe -2,0 / -4,0.
-6. **Woher die +10 von g3-b08 kommen:** Tiling +6,3 / +7,5, Endwertung +2,1 / +2,2, Spezial +0,8, Strafe +1,1 / -1,1.
-   Der Fortschritt ist breit ueber die Platzierungsqualitaet verteilt, kein einzelnes Verhalten erklaert ihn.
-7. **Sitz:** als Startspieler von R1 liegt die Margin des Fokus um +2,0 bis +3,7 hoeher (vier Arenen, je 400 bzw. 200
-   Partien je Sitz); gepaarte Arenen mitteln das heraus.
-8. **Stil gegen Tessa:** die Entity-Staende tragen nach R2 / R3 mehr angefangene Steine weiter (5,3 bis 5,5 / 4,5 bis
-   4,8 gegen 4,2 bis 4,5 / 2,9 bis 3,3), zahlen weniger fuer Stapelzuege (2,5 gegen 3,6 bis 3,8 Punkte) und lassen
-   bei Partieende weniger Steine in den Reihen liegen (3,1 bis 3,5 gegen 4,1 bis 4,3).
-
-**Einheit `floor_per_round` / `total_floor`:** geprueft an 4.000 Brett-Runden (t41, Seed 20261351): der Wert ist in
-3.570 Faellen gleich den Slot-Strafpunkten des Logs, in 2.773 gleich der Steinzahl. Er ist also ueberwiegend
-STRAFPUNKTE aus den Slots, nicht Steine; die 430 Abweichungen sind nicht aufgeklaert. Wo dieser Bericht und der
-Vorbericht `floor_tiles` oder "Strafleiste gesamt" als Steine lesen, ist das falsch beschriftet.
-
-## 3. Hebel nach Beleg, den Posten zugeordnet
+## 3. Hebel nach Beleg
 
 ### 3.1 Bestand
 
-**Im Spiel belegt (Arena, Punkte je Partie):**
+| Hebel | Klasse | Zahl | Fundstelle |
+|---|---|---|---|
+| Fenster 26.000 auf 52.000 | im Spiel belegt | +4,36 (z 9,0) | g3-Plan par.13a (Agent) |
+| Kopf-Ast (parametrischer Wertkopf, Rundenbloecke d) | im Spiel belegt | +1,40 (z 2,27) | t81 / t82 |
+| Reihen-Info auf dem Zell-Token, ohne Loeser-Eingaben | im Spiel belegt, vor Weg A | +9,97 gegen g3-b20 (z 10,5) | Netz-Tiling Z.2494-2498 |
+| ST (Maximum ueber Abschluesse am Grenzknoten) | im Spiel belegt | +2,5 an g3-b20 (-7,74 auf -5,23) | Netz-Tiling (Agent) |
+| ST auch in Runde 5 (H2) | im Spiel belegt, klein | +0,52 (z 2,93) | Netz-Tiling (Agent) |
+| Punktekoepfe `points` / `opp_points` | im Spiel belegt | ohne sie -1,83 (z -3,02) | aux_heads par.7.8 |
+| Weg A (Loeser-Vorschau ohne veraltete Reihen-Sperre) | im Spiel belegt an Tessa | +5,81 (z 5,0) | Netz-Tiling Z.3103-3111 |
+| Arm S | im Spiel belegt nur an g2-b87 | +5,33 (z 9,4) | g3-Plan par.12b |
+| Merkmalsformel 2 (g3-b31 gegen g3-b30) | ungemessen, Training laeuft | | `logs/g3_b31.status` |
+| c_scale nach Diagnostik 5c (Median 3,72 ueber Schwelle 3) | ungemessen | Werkzeug nennt 0,269 | g4-Prereg par.11c (Agent) |
+| T6 Rumpftiefe 4 statt 2 | ungemessen, Knopf vorhanden | | g4-Prereg par.3 und par.8 (Agent) |
+| T2 `root_child_q`, T3 TD-Bootstrap, T5 weicheres Ziel | ungemessen, nicht gebaut | | g4-Prereg par.3 (Agent) |
+| T4 Zielsicherheit der Policy | ungemessen, GEBAUT | `train.py:192`, `engine/py/policy_certainty.py` | selbst gegreppt |
+| Exploration im Tiling (F4), Maximum-Verzerrung an ST-Blaettern (F5) | ungemessen | | Netz-Tiling Z.2542-2560 |
+| Adaptive Sims je Entscheid | ungemessen, nicht gebaut | | `PREREG_adaptive_sims.md` Kopf |
+| Ast W (mehrere Welten), Punkte-Utility, M4 | ungemessen | | search_knobs (Agent) |
+| Nutzen von Weg C und Ausflug in der Erzeugung | ungemessen, Nebenwirkung -3,73 fuer die abweichende Seite | | deviation_excursion_benefit (Agent) |
 
-| Hebel | Zahl | Wo er wirkt | Fundstelle | Vorbehalt |
-|---|---|---|---|---|
-| Fenster 52.000 statt 26.000 (Plan T Faktor A) | +4,36, z 9,0, beide Seeds | R3 +1,17, R4 +1,79; Spezialfelder +1,21, Vertikale +1,06, Strafleiste -0,46 | `PREREG_entity_g3_experiment_plan.md` par.13a | "mehr Daten plus mehr Schritte" (par.13); schon in g3-b08 enthalten |
-| Arm S, `two_pass_symmetric` 1 | +5,33, z 9,4, 80 Bloecke | R3 +1,38 / +1,11, R4 +1,28 / +2,30, R5 +1,49 / +0,40; Tiling +3,21 / +3,35, Strafe +1,82 / +0,63 | ebd. par.12b Stufe 2 | am Netz g2-b87 mit Loeser-Eingaben und S0-Tiling; nicht an g3-b08, nicht unter ST |
-| Kopf-Ast (parametrischer Hauptkopf, Lehrerstufe, Bloecke `d`) | +2,14, z 3,0, 80 Bloecke | R2 bis R4; R5 -0,71 / -0,55 | `PREREG_entity_g3_window.md` par.15.8 | auf dem 26.000er-Bezug, drei Trainingsstufen |
-| E+ (Einpass, Sims mal 1,8) | +1,59, z 2,5 | R4 / R5, Strafleiste | g3-Plan par.12b | ersetzt S nicht |
-| Einpass in der Suche | -1,28, z -2,84 (VERLIERT) | R2 -1,52, R3 -0,78 | ebd. par.12 | die g3-Erzeugung lief mit Einpass |
-| S4-Eingang ohne ST | -6,65, z -9,4 (EINBRUCH) | R2 bis R4 | `PREREG_entity_net_tiling.md` par.4i-f | Hauptarm S4+ST laeuft (t76 / t77) |
-
-**Im Spiel OHNE nachgewiesene Wirkung:** Form-Ziel aus der Suche (+0,55, z 1,13), Weight Decay (+0,28), Chip-
-Gedaechtnis (-0,06; aus Korrektheitsgruenden gesetzt), Tree Reuse (+0,26, z 0,57), Huellenprofil neu (-0,66),
-Blattwert P(Sieg) (Sieganteil -0,0175; Margin -1,51), Z-d (-1,95) (g3-Plan par.12, par.12b, par.13a).
-
-**Nur offline:** Attention-Ablation (Rumpf traegt Policy +0,19 nats, Wert haengt am Flach-Zweig,
-`PREREG_entity_g4_experiment_plan.md` par.6a); lambda je Runde (0,001 bis 0,003 Brier, unter der Arena-Schwelle, ebd.
-par.3 T1).
-
-**Ungemessen:** S an g3-b08; S unter ST (Arm 2S); ST allein auf g3-b01; SR5-Arena; Kopf-Ast auf 52.000; T2
-(`root_child_q`), T3 (TD-Bootstrap), T4 (Zielsicherheit, Knopf gebaut), T5; adaptive Sims; Huellen-Abbau;
-entrauschte Policy-Ziele; ein Korpus aus S-Partien (g4-Entwurf par.3, par.4, par.4a).
+Negativ und erledigt: Loeser-Lernziel-Kopf (g3-b19, g3-b29), DAgger (g3-b25 bis b28), D3-Modul (-8,44), doppeltes
+Suchbudget an g3-b20 (H1, -0,06), Sims je Runde 50 / 150 / 700 / 700 (-2,98), Form-Ziel und Weight Decay (Plan T,
+unter 0,6). Netzgroesse wird nicht vorgeschlagen.
 
 ### 3.2 Der Hebel fuer den groessten Posten
 
-- **Posten:** R2 bis R4 gegen Tessa +0,90 / -0,21 Punkte je Partie (g3-b01, n 50 / 90 Partien, Grundmenge Bretter je
-  Runde, Einheit Punkte je Brett und Runde), dazu in R3 +1,06 / +1,60 mehr Slot-Strafpunkte (`floor_tiles`, 2.4).
-- **Hebel: Arm S in der Spec von g3-b08** (und, falls er haelt, in der g4-Erzeugung). Mechanismus: der zweite Pass
-  bewertet das Blatt aus der Sicht des Gegners; in der Bestandsform Z kommt dabei ein Optimismus-Bonus dazu, der die
-  Zugwahl an 49 % der Wurzeln aendert und an liegengelassene Steine gebunden ist (g3-Plan par.12b Stufe 1). S mittelt
-  beide Paesse nullsummen-konsistent und laesst den Bonus weg. Dass genau das die Strafleiste und das Mittelspiel
-  trifft, ist HERLEITUNG aus den Kennzahlen von S (Strafe +1,82 / +0,63, Netto R3 / R4 positiv in beiden Seeds).
-- **Beleg-Klasse:** im Spiel belegt, aber an einem anderen Netz. **Erwartete Groesse an g3-b08 (HERLEITUNG): +2 bis
-  +5 Punkte je Partie.** Obergrenze ist der gemessene Wert; die Untergrenze nimmt an, dass das Fenster 52.000 einen
-  Teil desselben Gewinns schon geholt hat (beide wirken in R3 / R4 und an der Strafleiste) und dass ST den
-  Tiling-Anteil (rund 60 % des S-Vorsprungs) ersetzt (g4-Entwurf par.9, Erwartung von Nutzer und Koordinator).
-- **Messung:** gepaarte Arena g3-b08 mit S-Spec gegen g3-b08 mit Z-Spec, je Seed 200 Paare @400, Block 5, gepoolt 80
-  Bloecke; als Faktor A von Plan S4 (Abschnitt 6) enthalten. **Widerlegt**, wenn die gepoolte Margin unter +1,0 liegt
-  oder z unter 2 bleibt. Die Frage gegen Tessa beantwortet erst die Abschluss-Arena (Befund Nr. 1) mit der
-  Gewinner-Spec.
-- **Zweitgroesster Posten (R5-Vorsprung halten):** SR5 Schritt 1 liegt an der Schwelle (+0,20, nie schlechter,
-  `PREREG_entity_net_tiling.md` Kopf); der Kopf-Ast gibt in R5 ab (-0,71 / -0,55), die Naht R4 / R5 ist zu beobachten.
-- **Drittgroesster Posten (Strafleiste, 13 bis 15 Punkte je Brett):** S und E+ sind die einzigen belegten Hebel
-  (Strafe +1,82 / +0,63 und +2,06 / +1,39); `floor_shaping_w` bleibt 0.
+- **Posten:** R2 und R3 gegen Tessa +0,22 und -0,10 (t97, n 400 Partien, Punkte je Brett und Runde), bei 27 % der
+  Margin-Varianz.
+- **Hebel:** Arm S. Was er tut (`engine/src/net_mcts/search_config.rs:310-322`, `net_mcts/node.rs:733`): das Blatt
+  rechnet wie im Bestand zwei Vorwaertspaesse (Stellung aus Sicht des Ziehenden und aus Sicht des Gegners), mittelt
+  die zwei Werte aber nullsummen-konsistent, `mover = (V_mover + 1 - V_other) / 2`, `other = 1 - mover`. Im Bestand
+  (Z) bleiben beide Werte roh nebeneinander stehen und muessen sich nicht zu 1 addieren. Der Gewinn an g2-b87 fiel in
+  R3 bis R5 an (erste Fassung, g3-Plan par.12b). Gemessen am 2026-12-14 (g3-Plan par.12b Stufe 2, Z.933-944):
+  Netz g2-b87sN auf beiden Seiten, S gegen Z, 200 Paare je Seed, +5,78 / +4,88. Lesart der Prereg (dort als
+  beschreibend markiert, Z.969-971): der Nutzen des zweiten Passes kommt aus der zweiten Sicht, und der gemeinsame
+  Optimismus beider Rohwerte kostet; die Mittelung nimmt ihn heraus.
+- **Klasse:** im Spiel belegt an g2-b87, an g3 ungemessen. Erwartung +1 bis +4 an g3-b30 (HERLEITUNG: die g3-Netze
+  haben den parametrischen Wertkopf, der Versatz, den S behebt, kann kleiner sein; untere Marke E+ mit +1,59).
+- **Messung:** g3-b30 mit ST und S gegen g3-b30 mit ST, 200 Paare je Seed, zwei Seeds; widerlegt unter +1,0. Kosten
+  je Arena rund 1,3 bis 1,45 mal 3.590 s (Kostentor ST mit S 1,45, `docs/measured_runtimes.md`, Agent).
+- **Dringlichkeit:** die g4-Erzeugung setzt S fuer die Haelfte der 40.000 Partien (g4-Prereg par.4c, par.11d). Eine
+  Arena an einem g3-Netz gibt es dafuer nicht.
 
-### 3.3 Neue Ideen (VORSCHLAG, keine Befunde; Neufassung 2026-12-15 nach der Lesung der Partielogs)
+Zweiter Posten (R5): kein offener Hebel ausser der Frage, wer in R5 entscheidet (F8). Dritter Posten (Endwertung,
+Spalten): Reihen-Info und Weg A haben beide die vollen Spalten bewegt; offen ist, ob sie sich addieren (Abschnitt 7
+Nr. 1 und g3-b31).
 
-Die erste Fassung dieses Abschnitts kam aus den Mitteltabellen und aus dem Standardrepertoire und war entsprechend
-duenn (Nutzer: *"deine ideen schauen eher mager aus"*). Diese Fassung steht auf Abschnitt 2.4. Jede Nutzenzahl ist
-HERLEITUNG mit Rechenweg. Abgleich gegen den Bestand: Subagent plus eigene Nachlese der genannten Stellen; "nicht
-gefunden" ist kein Abwesenheitsbeleg. Sichtbar heisst: ueber rund 0,9 bis 1,0 Punkten (Abschnitt 6).
+### 3.2a Gefundene Hebel, die im Spielbetrieb nicht eingeschaltet sind (Nachtrag 2026-12-20, Nutzer-Frage)
 
-**Vorab der ehrliche Hauptbefund:** die Logs zeigen KEIN einzelnes Verhaltensleck ueber rund 1 Punkt. Der Fortschritt
-von g3-b08 ist breit verteilte Platzierungsqualitaet (2.4 Nr. 6), und was bisher trug, waren allgemeine Hebel (mehr
-Daten, bessere Blattbewertung). Die grossen Ideen sind deshalb allgemeine, die verhaltensnahen sind klein und stehen
-mit ihrer Obergrenze da.
+Abgleich der gemessenen Arme gegen die Specs, die tatsaechlich spielen: `models/frozen_champions/g3-b18s2/spec.json`
+und die Arena-Specs unter `evaluations/artifacts/g3_b18_tessa_specs/` und `g3_b30st_specs/` (selbst gelesen). Nach
+`two_pass_symmetric` habe ich alle Spec-Dateien unter `models/` und in den 22 Spec-Ordnern der Artefakte durchsucht.
 
-**A. Allgemeine Hebel (zielen auf R3 / R4 / R5 und die Endwertung, zusammen rund 85 bis 90 % der Margin-Varianz)**
+| Hebel | Gemessen | Stand im Betrieb |
+|---|---|---|
+| Arm S, Mittelung der zwei Paesse | +5,33 (z 9,36) an g2-b87, 2026-12-14 (g3-Plan par.12b) | Arena am g3-b30 eingetaktet 2026-12-20 (t108/t109, `PREREG_entity_net_tiling.md` par.4i-h-12, wartet auf g3-b31); bis dahin in KEINER g3-Arena-Spec und nicht beim Champion; das Feld steht nur in den g2-Specs des Arm-Vergleichs, zwei Kosten-Specs und dem Proberezept der g4-Erzeugung. Die Prereg uebergab das Verdikt dem Nutzer (Z.975), danach wurde nur die Erzeugung besprochen (g4-Prereg par.4a) |
+| Einpass in der ERZEUGUNG | Einpass verliert -1,28 gegen zwei Paesse (z -2,84, Plan S par.12) | die g3-Erzeugung lief mit Einpass (g4-Prereg par.4a), fuer g4 ist die Haelfte weiter Einpass vorgesehen (Kostengrund) |
+| ST auch in Runde 5 (H2) | +0,52 (z 2,93), Kostenfaktor 1,00 (Agent) | fehlte in der Arena-Spec `p2_g3-b30s2.spec.json` von t105; seit 2026-12-20 Standard der ST-Specs (Nutzer; `models/g3-b30sN_st.spec.json` tragen das Feld) |
+| Ein Pass mit 1,8-fachen Sims (E+) | +1,59 (z 2,52) bei gleicher Rechenzeit | nicht eingeschaltet; von S ueberholt |
+| Policy und Wert aus zwei Netzen (g2-b30) | +1,31 (z 2,25) gegen g2-b28 (Index, Agent) | nicht eingeschaltet; nativer Pfad dafuer nicht gebaut (erste Fassung, nicht erneut geprueft) |
+| Weg A | +5,81 an Tessa | im Wheel aktiv, aber der Champion ist seither nicht neu gemessen (Befund Nr. 1) |
 
-| Idee | Mechanismus | Herkunft | Billigster Test, Widerlegung | Art | Erwarteter Nutzen (Rechenweg) | Kosten | Sichtbar |
-|---|---|---|---|---|---|---|---|
-| J1 Dritter Dosispunkt: Fenster 104.000 = 52.000 neue Partien plus die 52.000 des g3-Fensters | 26.000 -> 52.000 brachte +4,36 (z 9,0), der groesste Trainingseffekt der Linie; die Kurve hat zwei Punkte, ueber die Kruemmung ist nichts bekannt | Dosiskurve der eigenen Linie. In g3-Fenster-, g4- und Dosis-Prereg kein Fenster ueber 52.000 gefunden (grep) | ein Zellenpaar 52.000 gegen 104.000 in Plan T4 (Faktor), oder vorab offline die Policy-Kreuzentropie auf dem Val-Satz; widerlegt bei Margin unter +1,0 | Training | +1 bis +4: log-linear waere es noch einmal +4,4; abgezogen, weil die zweite Haelfte von einem rund 10 Punkte schwaecheren Erzeuger stammt | KEINE zusaetzliche Erzeugung; Training doppelt so lang (52.000er-Zelle rund 7.000 s, also rund 14.000 s) | ja |
-| J2 Blattwert als Mittel der zwei Seed-Netze (g3-b08s1 und s2) | zwei Netze mitteln die Fehler, die nur eines von beiden an einer Stellung macht; gemeinsame Fehler (gleiche Daten, gleiches Rezept) bleiben | Ensemble-Praxis. Nicht gefunden; g2-b30 (+1,31) war Policy und Wert aus zwei Staenden, kein Mittel (Agent) | Arena Ensemble gegen g3-b08s1, 200 Paare je Seed; widerlegt unter +1,0 | Suchknopf, spaeter Erzeugung | HERABGESTUFT 2026-12-16: 0 bis +1,5, gegen gleiche Rechenzeit in Sims moeglicherweise 0. Die fruehere Spanne +1 bis +3 trug nicht: S gewinnt durch den Wegfall des Optimismus-Bonus (g3-Plan par.12b), nicht durch Mitteln; der faire Vergleich ist E+ (+1,59 fuer 1,8-fache Sims), und das Ensemble kostet rund doppelte Netzaufrufe. Vorab-Test statt Arena: Brier des gemittelten Werts gegen jedes Einzelnetz auf dem Val-Satz (Minuten, kein Bau); unter rund 0,006 Gewinn ist die Idee erledigt (`PREREG_entity_value_metric_validation.md` par.8.4) | ONNX mit zwei Netzen (Muster g2-b30), Mittelung im Blatt; rund doppelte Inferenz in Arena, Erzeugung und Spiel; ein Champion waere dann zwei Netze | eher nein |
-| J3 Kausaler Wert des Startsteins je Runde, gegen das Q des Netzes gestellt | 2.4 Nr. 2: der Stein der Vorrunde geht mit +3,5 bis +5,3 Schwung in R4 einher, bei 2 Punkten Kosten; R4 traegt die meiste Varianz. Der Wert des Tempos faellt jenseits der Rundengrenze an, also genau dort, wo das Blatt der Drafting-Suche sitzt. Ob das Netz ihn richtig bepreist, ist offen | eigene Lesung der Logs | Sonde ohne Arena: an Stellungen, an denen der Stein noch liegt, beide Fortsetzungen (grosse Fabrik jetzt gegen bester anderer Zug) mit gleichen Seeds zu Ende spielen (Ausflug-Maschinerie der Erzeugung), Margin-Unterschied je Runde gegen die Q-Differenz der Suche. Widerlegt, wenn beide innerhalb von 0,5 Punkten liegen: dann bepreist das Netz das Tempo richtig, und die Tabelle in 2.4 ist Selektion | Diagnose; bei Befund Suchknopf oder Wertziel | 0 bis +1,5: bei g3-b08 gehen 57 % der R3-Steine an den Fokus; je 10 Prozentpunkte mehr rund +0,2 bis +0,3 (Schwung 4,2 bis 5,3 minus 2 Kosten, mal 0,1). Gross nur, wenn die Fehlbewertung auch R2 und R4 trifft | Sonden-Skript; rund 2 mal 400 Fortsetzungen je Runde, Stunden; kein Training | als Arena-Effekt grenzwertig, als Sonde klar entscheidbar |
+Gebaut, aber nie gelaufen: Zielsicherheit der Policy (T4), lambda je Runde (T1, nur offline), Ast W mit g3-b15
+(search_knobs, Agent). Eingeschaltet und geprueft sind dagegen: Kopf-Ast, Punktekoepfe, Rundenbloecke d, Sims je
+Knotenart, S0, beim Erzeuger zusaetzlich Reihen-Info und ST. Nicht abgeglichen habe ich die Trainingsrezepte gegen
+aeltere Befunde (2D-Linie) und die GUI.
 
-**B. Verhaltensnahe Hebel, mit Obergrenze**
+### 3.3 Neue Ideen (VORSCHLAG, keine Befunde)
 
-| Idee | Mechanismus | Test, Widerlegung | Erwarteter Nutzen (Rechenweg) | Kosten | Sichtbar |
-|---|---|---|---|---|---|
-| J4 Trifft die Runden-Vorhersage den unteren Rand? Kalibrierung der Rundenbloecke im untersten Zehntel (Runden mit Strafe ab 8) | 2.4 Nr. 3: solche Runden kosten 6 bis 7 Punkte Margin, wo sie auftreten. Unterschaetzt das Blatt ihre Wahrscheinlichkeit, geht die Suche zu oft hinein | offline auf dem Val-Satz: vorhergesagte gegen eingetretene Haeufigkeit; widerlegt bei Abweichung unter 2 Prozentpunkten | hoechstens +0,3 bis +0,7: ein Zehntel bzw. ein Viertel weniger solcher Runden mal 6,7 Punkte mal 0,4 Haeufigkeit | Skript, Minuten; ein Hebel erst danach | nein (auch bei Erfolg nicht) |
+Die Logs zeigen weiter kein Leck ueber rund 1 Punkt. Bei 115 Elo Abstand (7 bis 8 Punkte) zaehlt ein Punkt aber
+anders als bei 329; deshalb stehen die zwei gefundenen Lecks hier mit ihrer Obergrenze. Abgleich gegen den Bestand
+ueber die drei Lese-Agenten und den Index; "nicht gefunden" ist kein Abwesenheitsbeleg.
 
-**C. Wanduhr statt Staerke (Nutzer 2026-12-16: *"eher weniger wanduhr bei gleicher staerke"*)**
+| Idee | Mechanismus | Test, Widerlegung | Art | Nutzen (Rechenweg, HERLEITUNG) | Kosten | Sichtbar |
+|---|---|---|---|---|---|---|
+| N1 R3-Strafrunden der Entity-Netze | 2.1 Nr. 1: Strafe ab 8 in R3 auf 10,2 % der Bretter gegen 1,8 % bei Tessa; b30 und b18 untereinander 7,5 bis 9,8 %. Die Entity-Netze tragen nach R2 mehr angefangene Steine weiter (erste Fassung 2.4 Nr. 8: 5,3 bis 5,5 gegen 4,2 bis 4,5) | Log-Schnitt ohne Lauf: Zustand der Musterreihen zu Beginn von R3 in Partien mit und ohne Strafrunde, getrennt nach Seite; widerlegt, wenn die Reihenbelegung sie nicht trennt | Diagnose, danach Wertziel oder Suchknopf | hoechstens +0,8: 8 Prozentpunkte mal rund 10 Punkte; gleich dem Strafunterschied R3 (+0,81) | Skript, Minuten | Diagnose ja, als Arena-Effekt grenzwertig |
+| N2 Preis des R1-Startsteins | 2.2 und 2.4: der R1-Stein kostet 2 Punkte, bringt +0,5 bis +1,3 in R2, und wie oft ein Netz ihn nimmt, schwankt zwischen 21 und 79 % je nach Kopf und Seed | Sonde wie J3 der ersten Fassung, nur fuer R1: beide Fortsetzungen mit gleichen Seeds ausspielen, Margin gegen Q-Differenz; widerlegt, wenn beide innerhalb 0,5 liegen | Diagnose; bei Befund Seed-Wahl oder Wertziel | hoechstens +1,2 in einem Seed (R1-Saldo b30s2 -1,19), im Mittel rund +0,5 | Sonden-Skript, Stunden | als Sonde ja |
+| N3 Erzeuger-Seed nach R1-Verhalten gewichten | g3-b30s2 verliert R1 um -1,19, s1 um -0,38; die Erzeugung nimmt beide Seeds zu gleichen Teilen (par.11d) | keine eigene Messung: folgt aus N2; ohne N2 kein Grund, vom 50:50 abzuweichen | Erzeugung | unbekannt; die schwaechere R1 des einen Seeds geht als Policy-Ziel in das g4-Fenster ein | keine | nein |
+| N4 Sparform der Sims je Knotenart (J6 der ersten Fassung) | search_knobs par.10.20: Rotation 64, Mondreihenfolge 96, Stapel 200 Sims kosteten nichts, 41 % mehr Hauptsuche brachte nichts (g1-Netz, 230 Partien, +0,34) | Arena Sparform (Hauptentscheid 400 statt 565, Teilentscheide wie jetzt) gegen die heutige Spec an g3-b30 mit ST, Aequivalenz: Margin ueber -1,0 | Suchknopf, Wanduhr | rund -26 % Wurzel-Sims in R1 bis R4 (4.550 statt 6.150 je Runde und Seite); die Champion- und Erzeuger-Spec traegt das Profil 565 / 64 / 96 / 200 schon (`models/frozen_champions/g3-b18s2/spec.json`), gespart wuerde nur am Hauptentscheid; ST-Knoten nicht enthalten, Wanduhr-Anteil ungemessen | Spec-Feld vorhanden, 2 Arenen | ja (Aequivalenz) |
 
-J6 Sims an den Teilentscheiden KUERZEN, ohne sie dem Hauptentscheid zuzuschlagen. Beleg im Bestand
-(`PREREG_entity_search_knobs.md` par.10.20, Arm R2, g1-Netz mit Tessa-Spec, 230 Partien): Rotation 64,
-Mondreihenfolge 96, Stapel-Teilknoten 200 Sims statt 400, dafuer Hauptentscheid 565, ergab Margin +0,34 (Block-SE
-1,44, z rund +0,2), also weder Verlust durch die gekuerzten Teilentscheide noch Gewinn durch 41 % mehr Hauptsuche.
-Das Spec-Feld `node_kind_net_sims` ist gebaut (Commit `4bcb8e4a`). Ungemessen ist die Sparform: Hauptentscheid bei
-400 lassen. Ersparnis (HERLEITUNG aus den Entscheid-Zahlen in par.10.20, je Runde und Seite 9,7 Haupt / 2,0 Rotation
-/ 2,3 Mond / 1,6 Stapel): 4.550 statt 6.240 Wurzel-Sims je Runde, also rund -27 % in R1 bis R4 und rund -23 % je
-Partie mit R5; Wanduhr folgt den Sims nicht eins zu eins. Test: Arena Sparform gegen gleichmaessig @400 an g3-b08,
-200 Paare je Seed, mit Zaehlerzeile `[node_sims]`; angenommen, wenn die Margin ueber -1,0 bleibt (Aequivalenz, nicht
-Gewinn). Nutzen: bei 52.000 Partien und 4,4 bis 4,9 s je Partie rund 15 Stunden Erzeugung je Generation (HERLEITUNG),
-dazu jede Arena. Kein Bau, kein Training. GEGENBELEG fuer die Runden-Form: Sims in R1 / R2 zu kuerzen (50 / 150 /
-700 / 700) kostete -2,98 (par.10.18), obwohl R1 nur 1 % der Margin-Varianz traegt (2.4 Nr. 5): fruehe Suche baut
-die Struktur, an der spaetere Runden haengen. Gespart wird also an der Knotenart, nicht an der Runde.
+Bezug zu `PREREG_adaptive_sims.md`: dort ist die selbstverteilende Form registriert, nicht gebaut; N4 ist die feste
+Zuteilung je Knotenart mit dem Ziel Wanduhr statt Staerke.
 
-**Zurueckgezogen aus der ersten Fassung, mit Grund:**
-- Tiefere Suche ueber die letzten Drafting-Zuege (I5): Obergrenze nach 2.4 Nr. 3 rund +0,7, dafuer ein Engine-Bau.
-- Teilung "erzwungen / freiwillig" (I4): ersetzt durch 2.4 Nr. 1 und Nr. 4; die Frage war falsch gestellt, weil die
-  Mehrheit der Steine als Ueberlauf faellt und ein Drittel der Strafe der Startstein ist.
-- Reanalyse des Altbestands (I2): bleibt als schwacher Kandidat, Nutzen +0,5 bis +2; in der 2D-Linie negativ
-  (`PREREG_reanalyze_label_depth.md` Kopf).
-- Adaptive Sims, beide Formen (mittleres Profil je Runde I3; mehr Hauptsuche in der Mond-Phase von R3 bis R5):
-  zurueckgezogen 2026-12-16 (Nutzer: erwartet davon nicht viel). Die Belege sprechen dagegen: 1,8-fache Sims UEBERALL
-  brachten nur +1,59 (Arm E+), ein Umverteilen bei gleichem Budget liegt darunter; das extreme Runden-Profil verlor
-  -2,98 (`PREREG_entity_search_knobs.md:276-281`). Dass 83 bis 85 % der Strafleisten-Steine in der Mond-Phase fallen
-  (2.4 Nr. 4), sagt nur, WANN sie fallen, nicht dass dort Suchtiefe fehlt.
-- Policy-Surprise-Weighting: zweimal ohne Wirkung (`PREREG_policy_surprise_weighting.md` Kopf), nicht vorgeschlagen.
+**Zurueckgezogen aus der ersten Fassung:** Fenster 104.000 (das g4-Fenster ist mit 52.000 vorregistriert), Ensemble
+zweier Seed-Netze (0 bis +1,5 bei doppelter Inferenz), adaptive Sims als Staerkehebel, Kalibrierung am unteren Rand
+(unter der Sichtbarkeit).
 
 **Rangliste nach erwartetem Nutzen je Kosten (steht auf Herleitungen):**
-1. S an g3-b08 (Bestand; kein Bau, 2 Arenen, +2 bis +5).
-2. J1 Fenster 104.000 aus Bestand plus Neuerzeugung (+1 bis +4, keine Erzeugungskosten).
-3. Kopf-Ast auf 52.000 (Bestand; +2,14 auf 26.000 belegt, drei Trainingsstufen).
-4. J3 Startstein-Sonde (billig, entscheidet eine Frage, die R4 betrifft).
-5. ST und SR5 (Bestand; Pflicht fuer das Netz-Tiling, Nutzen offen).
-6. J4 Kalibrierung am unteren Rand (hoechstens +0,7, nur als Beifang).
-7. J2 Ensemble zweier Seed-Netze (herabgestuft: 0 bis +1,5 bei doppelter Inferenz; erst der Brier-Vorab-Test).
+1. Arm S an g3-b30 (+1 bis +4, kein Bau, 2 Arenen, und die Erzeugung haengt daran).
+2. Merkmalsformel 2 (g3-b31, laeuft; Nutzen offen).
+3. T6 Rumpftiefe (Nutzen offen, Nutzer-Schwerpunkt; Vorarbeit natives Lesen von mehr als 2 Schichten).
+4. c_scale (Diagnostik ueber der Schwelle, kein Bau).
+5. N1 und N2 (zusammen hoechstens rund +2, billig, erst Diagnose).
+6. T2 und T4 (Nutzen offen, T4 gebaut).
 
-Ausser der Reihe, weil kein Staerkehebel: J6 Sparform der Sims je Knotenart (rund -23 % Wurzel-Sims je Partie, kein
-Bau, 2 Arenen); lohnt vor der naechsten Erzeugung.
+Ausser der Reihe: N4 (Wanduhr).
 
-**Folge fuer Abschnitt 6:** J1 gehoert als Faktor in Plan T4 (statt T1 lambda je Runde, das unter der Sichtbarkeit
-liegt). J2 ist kein Kandidat fuer Plan S4. Vorschlag, die Tabellen in Abschnitt 6 sind nicht umgeschrieben.
-
-**Luecken im Ideenvorrat:** kein Hebel zielt direkt auf die Spalten-Vollendung gegen Tessa, und keiner auf die
-Endwertung, obwohl sie 21 bis 25 % der Margin-Varianz traegt und g3-b01 dort gegen Tessa nicht vorn liegt.
+**Luecke im Ideenvorrat:** fuer R2 und R3 gibt es ausser S keinen Hebel mit Beleg; N1 ist eine Diagnose, kein Hebel.
 
 ## 4. Prognose (HERLEITUNG, keine Messung)
 
-| Schritt | Gegner | Margin | Siegquote | Elo-Schritt |
-|---|---|---|---|---|
-| g1 -> g2 (g2-b28, 26.000) | g1-b58 | +4,33 [+3,20; +5,46] | 482 : 318 | rund +72 (Vorbericht) |
-| g2 -> g3, gleiches Rezept (g3-b01, 26.000) | g2-b87 | +5,00 (SE 0,45) | 975 : 625 | rund +77 |
-| g2 -> g3, beste Zelle (g3-b08, 52.000) | g2-b87 | +10,12 (SE 0,41) | 1.145 : 455 | rund +160 |
+- Schritte der Linie im Register: g1-b58 1614, g2-b87 1702 bis 1710, g3-b18 1885 (erste Fassung Abschnitt 1,
+  g4-Prereg par.11c). g2 auf g3: +175, davon steckt das doppelte Fenster (+4,36 Punkte, rund 65 Elo) mit drin.
+- Der reine Generationsschritt bei gleichem Fenster war g3-b01 gegen g2-b87: +5,00 Punkte (Plan T), rund 75 Elo.
+- g4 hat dasselbe Fenster wie g3 (52.000), also keinen Dosisgewinn. Erwartung fuer g4 gegen seinen Erzeuger: +3 bis +6
+  Punkte, rund 45 bis 90 Elo, plus was Plan T4 traegt.
+- **Reicht das?** Haelt der Vorsprung von g3-b30 (1930 bis 1960), liegt g4 bei rund 1975 bis 2050: die Marke 2000
+  faellt in g4 oder knapp danach. Haelt er nicht (g3-b30 gleichauf mit dem Champion, rund 1885 bis 1900), liegt g4 bei
+  rund 1930 bis 1990 und die Marke faellt in g5. Die Spannweite haengt an Abschnitt 7 Nr. 1.
+- Elo ueber 1700 kommt aus der Kette der Promotions-Kanten; die Anker-Kante ist gesaettigt (50:0). Kanten von
+  Spielern mit Loeser-Eingaben vor und nach Weg A werden nicht gemischt (Netz-Tiling Z.2914-2915); die Elo-Zahl eines
+  g4-Netzes ohne Loeser-Eingaben haengt deshalb an `v35-b16_frozen`, nicht am lebenden Champion.
 
-- **Die Schleife schrumpft bisher nicht:** der Schritt mit unveraendertem Rezept ist von g1 -> g2 auf g2 -> g3 gleich
-  geblieben (+72, +77), und das doppelte Fenster hat ihn verdoppelt.
-- **Dosiskurve im Spiel:** 26.000 -> 52.000 bringt +4,36 Punkte (z 9,0). Das ist der erste Punkt der Kurve Staerke
-  gegen Datenmenge, der in der Arena statt offline gemessen ist; die offene Frage des Vorberichts ("g3-b02 traegt im
-  Spiel") ist damit bejaht. Ein dritter Punkt (104.000) fehlt, ueber die Kruemmung ist nichts bekannt.
-- **Rechnung:** von rund 1866 fehlen rund 135 Elo. Bei +77 je Generation zwei Generationen, bei +160 eine. Spannweite
-  **eine bis drei Generationen ab g3**, die drei fuer den Fall, dass der Umstieg auf das Netz-Tiling einen Schritt
-  kostet. Der Vorbericht rechnete mit 4 bis 8 Generationen ab g2.
-- **Was die Rechnung kippen wuerde:** (a) die Kette g2-b87 -> g3-b08 traegt gegen Tessa nicht (Befund Nr. 1; im
-  Vorbericht trug sie fuer g2-b87 nicht); (b) S4 mit ST bleibt deutlich unter der heutigen Linie (ohne ST -6,65);
-  (c) Tessa saettigt als Messlatte (Siegquoten 0,68 bis 0,74 am Stoppunkt), spaeter misst nur noch die Kante gegen den
-  Vorgaenger, und das KI der Leiter waechst mit jeder Kante; (d) 15 bis 16 Elo je Punkt gilt in dieser Gegend und
-  wird mit steigendem Niveau kleiner oder groesser, ungemessen.
+## 5. Rueckblick auf die erste Fassung (2026-12-16) und den Vorbericht g2
 
-## 5. Rueckblick auf den Vorbericht (2026-12-10)
-
-| Aussage dort | Ergebnis |
+| Aussage | Ergebnis |
 |---|---|
-| "Bis 2000 fehlen rund 300 Elo; 4 bis 8 Generationen ab g2, eher am oberen Ende" | Zu vorsichtig: g3-b08 liegt +160 ueber dem Erzeuger, rechnerisch fehlen rund 135. Die Annahme "Schritte schrumpfen" hat sich fuer g2 -> g3 nicht bestaetigt. |
-| "Was die Rechnung kippen wuerde: g3-b02 traegt im Spiel nicht" | Nicht eingetreten: Fenster 52.000 traegt +4,36 (z 9,0). |
-| Posten 2 (R2 bis R4, -1,9 bis -2,4) mit Stauchung und Versatz als Hebel | Der Posten ist bei g3-b01 auf +0,9 / -0,2 geschlossen, aber nicht ueber diese Hebel: Stauchung ohne Effekt, Einpass (der den Versatz beheben sollte) VERLIERT -1,28. |
-| Plan S, Faktoren Stauchung, Einpass, Tree Reuse, Huellenprofil | Kein Faktor traegt (g3-Plan par.12). Der groesste Suchhebel der Linie (S, +5,33) stand in keinem Plan und kam aus der Nachfrage, was der zweite Pass tut. |
-| Plan T, Faktoren Fenster, Form-Ziel, Chip-Gedaechtnis, Weight Decay | Nur das Fenster traegt. |
-| Posten 3 (Strafleiste): "kein registrierter Hebel zielt darauf" | S und E+ senken die Strafe messbar; ein eigener Strafleisten-Hebel fehlt weiter. |
-| "g2-b28 baut nicht mehr Spalten als Tessa" | g3-b08 baut +0,21 volle Spalten mehr als g2-b87; gegen Tessa ungemessen. |
-| Transitivitaet traegt nicht (g2-b87 gegen g2-b28 gegen Tessa) | Fuer g3-b01 traegt sie auf den gepaarten Seeds (+5,7 / +6,1 gegen direkt +5,00). |
-| Lehre "Fortschrittsmarken mit fester Laenge spielen" | Nicht umgesetzt: die Tessa-Marken von g3 sind wieder frueh gestoppt (50 und 90 Partien). |
+| g3-b08 hergeleitet rund 1866 | bestaetigt in der Groesse: g3-b06 1880 / 1847, g3-b18s2 1885; g3-b08 selbst wurde nie gegen Tessa gemessen (obsolet, g3-Plan par.13b) |
+| Kopf-Ast auf 52.000, erwartet nach +2,14 auf 26.000 | bestaetigt, kleiner: +1,40 (z 2,27) |
+| Hebel S an g3-b08, 2 Arenen | nicht gemessen, steht weiter oben |
+| "Kein Hebel zielt auf die Spalten-Vollendung" | widerlegt: Reihen-Info (volle Spalten 0,98 auf 1,37) und Weg A (0,79 auf 1,11 bei Tessa) haben genau dort getragen; beide standen nicht in meiner Liste |
+| "Netz-Tiling ohne Loeser kostet 6 bis 8 Punkte" (g3-b14, g3-b20) | ueberholt durch g3-b30, mit dem Vorbehalt aus Befund Nr. 1 |
+| J3 Startstein-Sonde | nicht gebaut; die aux_heads-Arena stuetzt den Verdacht fuer R1 (72 % statt 28 %, -1,02) |
+| J1 Fenster 104.000 | gegen die Vorregistrierung des g4-Fensters gefallen |
+| Versuchsplan der ersten Fassung (S4 mit S, ST, Sims, Huelle; T4 mit Kopf-Ast, T2, T4, T1) | ueberholt: Kopf-Ast und ST sind gesetzt, Sims-Faktor vom Nutzer nicht erwartet |
 
-## 6. Versuchsplan g4 (Vorschlag, NICHT registriert)
+## 6. Versuchsplan g4 (VORSCHLAG)
 
-Budget hoechstens 16 Laeufe, Mindestaufloesung IV, ein Lauf = Zelle mit 2 Seeds. Vorschlag: zwei Plaene zu je 8
-Zellen, 2^(4-1) mit Generator D = ABC (Haupteffekte frei, Zweifach-Wechselwirkungen paarweise vermengt).
+Fest, weil gemessen oder entschieden: Fenster 52.000 nach par.11d, Erzeuger g3-b30 mit S0 und ST, Reihen-Info, keine
+Loeser-Eingaben, Kopf-Ast, Punktekoepfe mit Gewicht 0,5, Chip-Gedaechtnis. Merkmalsformel 2 wird fest oder faellt weg,
+je nach g3-b31.
 
-**Fest, kein Faktor:** Fenster 52.000 (Nutzer 2026-12-14), Chip-Gedaechtnis (Nutzer 2026-12-14), Eingangsskalierung,
-Erzeuger aus der Zelle g3-b08, Bauform des Netz-Tilings nach dem Ergebnis von t76 / t77 (Nutzer).
+**Nachtrag 2026-12-20 (Nutzer: *"nimm das fuer g4 mit"*, registriert in der g4-Prereg par.7 Nr. 6):** die drei
+gebauten, nie gelaufenen Hebel laufen in g4 mit. T4 ist nach der Vorpruefung wieder gestrichen (g4-Prereg par.7 Nr. 7); Plan T4 bleibt damit bei drei Faktoren,
+jetzt T6, T2 und T1 (vollstaendig, 8 Zellen zu je 2 Seeds; T1 unter der Sichtbarkeit, mit diesem Vorbehalt gelesen) und Plan S4 ein 2^(4-1) mit
+Pass-Modus, c_scale, Sims-Profil und Ast W (`world_check`, Specs `models/g3-b15sN.spec.json`). Die Tabellen unten
+zeigen noch die Form mit je drei Faktoren.
 
-**Plan S4: Suchknoepfe auf g3-b08, VOR der g4-Erzeugung (8 Zellen, je 2 Netz-Seeds, je 200 Paare)**
-
-| Faktor | Stufen | Stand |
-|---|---|---|
-| A Arm S | `two_pass_symmetric` 0 / 1 | gebaut; +5,33 an g2-b87 |
-| B ST | `tiling_leaf_enumeration` 0 / 1 | gebaut; Kostenfaktor 1,06, mit S 1,45 (`PREREG_entity_net_tiling.md` par.4i-f) |
-| C Drafting-Sims | 400 / 720 (E+-Budgets) | Spec; +1,59 an g2-b87 im Einpass |
-| D Huelle | `envelope_search_c` 1,0 / 0,5 | Spec-Feld vorhanden; ohne Huelle -8,57 am g1-Erzeuger (Vorbericht) |
-
-Plan S4 beantwortet die Erzeugungs-Spec von g4 (S ja oder nein, mit oder ohne ST, Sims) in einem Zug und liefert die
-Wechselwirkung S x ST, die der g4-Entwurf par.9 als Ueberlappung erwartet, allerdings vermengt mit C x D. Wer S x ST
-sauber will, nimmt D heraus und spielt 2^3 voll.
-
-**Plan T4: Trainingshebel auf dem g4-Fenster (8 Zellen, je 2 Trainings-Seeds = 16 Trainings)**
+**Plan T4, Training: 3 Faktoren vollstaendig, 8 Zellen mit je 2 Seeds (16 Trainings, 16 Arenen).**
 
 | Faktor | Stufen | Stand |
 |---|---|---|
-| A Kopf-Ast | aus / an | belegt +2,14 auf 26.000; ersetzt den Kontrast aus g4-Entwurf par.9 Nr. 2; kostet drei Stufen statt einer |
-| B T2 Wertziele der Wurzelkinder (`root_child_q`) | aus / an | Verlust NICHT gebaut; Feld in den Records vorhanden (g4-Entwurf par.3) |
-| C T4 Policy-Verlust nach Zielsicherheit | aus / an | Knopf gebaut (`train.py:192`, `engine/py/policy_certainty.py`) |
-| D T1 lambda je Runde | einheitlich / R1, R2 kleiner | gebaut; offline unter der Arena-Schwelle, auch bei Erfolg moeglicherweise nicht nachweisbar |
+| T6 Rumpftiefe | 2 / 4 Schichten | Knopf vorhanden; natives Lesen von mehr als 2 Schichten UNGEPRUEFT, Warmstart der neuen Schichten offen |
+| T2 `root_child_q` als Zusatzziel | aus / an | Verlust nicht gebaut, Daten vorhanden |
+| T4 Zielsicherheit der Policy | GESTRICHEN 2026-12-20 (Nutzer: *"t4 kann raus"*) | Vorpruefung: gewichtete Zugabweichung zweier Suchen -7,2 Prozent bei alpha 1, n 14.407, Zusammenhang nicht monoton (g4-Prereg par.7 Nr. 7) |
 
-**In die naechste Generation (ueberzaehlig oder nicht baureif):** T3 (TD-Bootstrap, Horizont und Lehrer offen), T5
-(vermengungsgefaehrdet mit T4), adaptive Sims, entrauschte Policy-Ziele, Tree Reuse in der Erzeugung, die neuen Ideen
-aus 3.3, soweit sie nicht oben stehen.
+- Bezug jeder Zelle: die Grundzelle (alle aus), gepaart, 200 Paare je Seed.
+- Genauigkeit eines Haupteffekts: 4 gegen 4 Zellen mal 2 Seeds; Plan T erreichte in derselben Form SE 0,48, sichtbar
+  also ab rund 1,0 Punkt. Block-SD in den g3-Arenen 4,8 bis 6,4 (selbst gerechnet), nicht 5,7 fest.
+- Ein vierter Faktor (dann 2^(4-1), Aufloesung IV, weiter 8 Zellen) waere Formel 2, falls g3-b31 nicht entscheidet.
+  lambda je Runde bleibt draussen (offline 0,001 bis 0,003 Brier, unter der Sichtbarkeit).
+- Kosten (HERLEITUNG): Rumpf einer 52.000er-Zelle 2.800 bis 3.450 s je Seed ohne Nebenlast (measured_runtimes
+  Z.657-658, Agent), die Kette rund das Dreifache; 16 Trainings also grob 35 bis 45 GPU-Stunden, mit 4 Schichten mehr.
 
-**Fallzahl:**
-- Gemessen in g3: Haupteffekt Plan T mit Seed-Anteil SE 0,48 (`se_registriert`, g3-Plan par.13a), also sichtbar ab
-  rund **1,0 Punkten** (z 2); Plan S SE 0,45 (g3-Plan par.12), sichtbar ab rund **0,9 Punkten**.
-- Planungsgroessen neu gelesen: Block-SD der Margin in den b08-Arenen 5,1 (aus SE 0,41 ueber 160 Bloecke), in den
-  Tessa-Arenen von g2 6,3; Seed-Streuung tau^2 0,34 (`PREREG_arena_seed_variance.md` Kopf, k = 26).
-- Die belegten Hebel der Linie liegen bei 1,6 bis 5,3 Punkten und sind in beiden Plaenen sichtbar; T1 und alles, was
-  nur offline um 0,001 bis 0,003 Brier bewegt, liegt darunter.
+**Plan S4, Suche am Erzeuger g3-b30 mit ST: 3 Faktoren vollstaendig, 8 Zellen mit je 2 Seeds.**
 
-**Kosten (gemessene Planungsgroessen, Summen HERLEITUNG):**
-- Arena Entity gegen Entity, 400 Partien, 14 Threads, exklusiv: 2.876 bis 3.482 s (t58, t59, t74, t75). Mit S und ST
-  je Partie Faktor 1,45 (Kostentor, n 20 Partien). Plan S4: 16 Arenen, rund 13 bis 20 Stunden.
-- Training einer 52.000er-Zelle: Kette 6.925 bis 6.988 s (g3-b04, Hauptmaschine, GPU allein,
-  `docs/measured_runtimes.md:655`); 16 Trainings rund 31 Stunden, die vier Kopf-Ast-Zellen mehr (auf 26.000 kosteten
-  die zwei Zusatzstufen 10.752 s fuer beide Seeds, GEBREMST; auf 52.000 ungemessen). Arenen Plan T4: 32 Stueck, rund
-  26 bis 31 Stunden (g3: 52.127 s und 64.677 s je 16 Arenen, teils GEBREMST).
-- Erzeugung: Einpass 3,24 s, S 4,36 s je Partie bei 10 Threads (g4-Entwurf par.4b ERGEBNIS, n 100 je Arm); 52.000
-  neue Partien rund 47 bzw. 63 Stunden auf einer Maschine.
+| Faktor | Stufen | Stand |
+|---|---|---|
+| Pass-Modus | Z (zwei Paesse roh) / S | Spec-Feld vorhanden |
+| c_scale | 1,0 / Wert des Kalibrierwerkzeugs (0,269) | Spec-Feld vorhanden; der Wert ist gemessen, nicht gesetzt |
+| Sims je Knotenart | heutiges Profil (Hauptentscheid 565) / Sparform (Hauptentscheid 400, N4) | Spec-Feld vorhanden |
+
+- Fest dazu: ST auch in Runde 5 (H2, +0,52, Kostenfaktor 1,00).
+- Kosten: 16 Arenen zu rund 3.590 s (t105), mit S das 1,3- bis 1,45-fache: rund 18 bis 20 Stunden, auf zwei Maschinen
+  die Haelfte.
+- **Reihenfolge:** die Zelle "S an, sonst Grundform" zuerst und VOR der Erzeugung (Abschnitt 3.2).
+
+Ueberzaehlig, naechste Generation: T3, T5, Exploration im Tiling (F4), Ast W, Punkte-Utility, adaptive Sims.
 
 ## 7. Offene Messungen (benannt, nicht gefahren)
 
-1. g3-b08 gegen `tessa_live`, feste Laenge, 200 Paare je Seed (Befund Nr. 1); mit der Spec, die Plan S4 Faktor A
-   bzw. der Nutzer festlegt. Erst sie macht aus den 1866 eine Messung und erlaubt die Zerlegung des besten Stands
-   gegen Tessa.
-2. Die g3-Arenen ins Elo-Register (Plan T gegen g2-b87, Tor-Arenen gegen Tessa); bis dahin gibt es fuer g3 keine
-   Leiter-Zahl.
-3. Hauptarm S4+ST gegen g3-b01 (t76 / t77) laeuft; danach Arm (2S).
-4. Bestaetigungs-Arena des g4-Pakets (g4-Entwurf par.9), sofern sie nicht in Plan S4 und Plan T4 aufgeht.
+1. **g3-b18 auf dem Weg-A-Wheel gegen g3-b30 mit ST**, 200 Paare je Seed. Klaert, wer heute der staerkste Spieler
+   ist, und ob die Loeser-Eingaben nach dem Fix noch etwas ueber die Reihen-Info hinaus tragen. Zwei Arenen.
+2. **S an g3-b30** vor der Erzeugung (Abschnitt 3.2).
+3. **g3-b31 gegen g3-b30** (Formel 2), geplant in der Netz-Tiling-Prereg, Training laeuft.
+4. **Probe-Chunk je Erzeuger-Spec** mit gemessener Wanduhr (par.11d Nr. 5). Im Smoke kostete ST im Self-Play Faktor
+   1,52 (2,46 auf 3,73 s je Partie, 20 Partien, exklusiv, measured_runtimes Z.661), am Netz g3-b14.
+5. **N1 und N2** als Log-Schnitt bzw. Sonde.
 
-## 8. Offene Nutzer-Entscheide (aus den Prereg-Koepfen)
+## 8. Offene Nutzer-Entscheide (aus den Preregs)
 
-1. Promotion oder Weiterlauf nach bestandenem Tor g3-b01 (`PREREG_entity_g3_window.md` Zeile 2).
-2. Abschluss b08 gegen `tessa_live` und mit welcher Spec (g3-Plan Zeile 2).
-3. Verdikt zu den Pass-Armen S / E+ / Z-d und zur Form der g4-Erzeugung, HALT H1 (g3-Plan Kopf, g4-Entwurf par.4a).
-4. Folge des Kopf-Asts (g3-b11) fuer g4 (`PREREG_entity_g3_window.md` Zeile 2).
-5. Netz-Tiling: Folge von S4+ST fuer g4, SR5-Arena, ST-Arena (`PREREG_entity_net_tiling.md` Zeile 2).
-6. Planform g4: Faktorzahl, Auswahl, Vorarbeiten, Messgroesse "stabil", Huellen-Abbau (g4-Entwurf par.7).
-7. Seed-Anteil in der Arena-Regel (`PREREG_arena_seed_variance.md` Zeile 2).
+- Chip-Abschliessbarkeits-Merkmal mit veralteter Reihen-Sperre: vor dem ersten g4-Training, moeglichst vor der
+  Erzeugung (g4-Prereg par.11d Nr. 3).
+- Pass-Modus der Labels, Partienzahl und Seeds je Teil des S-Splits (par.11d Nr. 4).
+- c_scale-Familie nach 5c 3,72 (g4-Prereg Zeile 2).
+- Die Bruecken-Kante steht als Knoten `v35-b16_wega` im Register (Zeile 123); ob die Kanten t104 / t105
+  hineingehoeren, ist nicht entschieden (sie liegen vor der Fix-Grenze).
+- Faktorzahl und Auswahl fuer Plan T4 und S4 (g4-Prereg par.7).
 
-## 9. Veraltete oder unklare Stellen (nur gelistet, nichts nachgezogen)
+## 9. Veraltete Stellen
 
-- `PREREG_entity_g4_experiment_plan.md` Kopf ("nichts gebaut ausser lambda je Runde") und par.3 Zeile T4 ("NICHT
-  gebaut"): der Knopf ist gebaut (`train.py:192`, `:1197`; Commit `286ea8bb`).
-- Ebd. par.1, Zeile "Self-Play mit Netz-Tiling S4 | S1 bis S4 in g3 gebaut und abgenommen": S1 ist schwaecher als S0,
-  S2-Arena und S3 sind zurueckgestellt, S4 ohne ST bricht ein (`PREREG_entity_net_tiling.md` Kopf, par.4i-f).
-- Ebd. par.9, Tabelle ("g3-b14 im Training") und Voraussetzungen ("g3-b14 ausgewertet (S4-Eingang traegt in g3)"):
-  g3-b14 ist ausgewertet, Befund EINBRUCH.
-- `tools/plate_points_from_arena.py`, Einheitentext zu `boden`: nennt "Strafpunkte je Partie" und
-  `engine/src/round_end.rs:426-428`; an der Stelle steht heute die Linienzaehlung. `_columns.json` fuehrt dieselbe
-  Zahl als `strafleiste_gesamt`, der Vorbericht las sie als Steine. Geprueft in 2.4: ueberwiegend Slot-Strafpunkte; auch die Beschriftung `floor_tiles` in `tools/probes/arena_round_breakdown.py` ("Steine auf der Strafleiste") passt nicht.
-- `.claude/skills/mosaic-generation-gap-report/SKILL.md`: Planungsgroessen "Block-SD rund 5,7" und "tau rund 0,6
-  (k = 10)"; gemessen 5,1 bis 6,3 und tau^2 0,34 bei k = 26.
-- `tools/chains/entity_gap_report_g2.md` Abschnitt 1: Tessa 1660 (nicht konvergierter Fit), heute 1671.
-- `evaluations/elo_history.csv`: keine g3-Kante (Abschnitt 7 Nr. 2).
+- `PREREG_entity_g4_experiment_plan.md` Kopf: "ENTWURF, nichts gebaut ausser lambda je Runde" und "Bestaetigungs-Arena
+  geplant (par.9)" neben vollzogener Promotion und gemessener par.9a.
+- Ebd. par.3: T4 "NICHT gebaut", im Baum steht `engine/py/policy_certainty.py` und `train.py:192`. Nachgezogen 2026-12-20.
+- Ebd. Zeile 2: fuehrt den Altbestand als offen, par.11d nennt ihn entschieden (Z.741-748).
+- Ebd. par.5: Plan T4 nennt T1 bis T4, T6 steht nur in par.3.
+- `PREREG_entity_net_tiling.md` Kopf: fuehrt "S4 bricht in g3 ein" vor dem g3-b30-Befund.
+- `PREREG_entity_g3_experiment_plan.md` Zeile 2: "Lagebericht g3 ... vor dem g4-Self-Play" ist mit diesem Bericht
+  bedient.
+- `tools/probes/arena_round_breakdown.py`: `floor_tiles` heisst "Steine auf der Strafleiste", der Wert sind
+  ueberwiegend Slot-Strafpunkte. `tools/plate_points_from_arena.py`: Einheitentext zitiert `round_end.rs:426-428`.
+- Skill `/mosaic-generation-gap-report`: Planungsgroesse Block-SD 5,7; gemessen 4,8 bis 6,4.
+- Das Register zaehlt fuer t78 bis t97 andere Siegzahlen als die entschiedenen Partien der Artefakte (z.B. 307:93
+  gegen 303:91); vermutlich Remis halb gezaehlt, ungeprueft.
 
 ## Pruefung
 
-Ob dieser Bericht trug, entscheidet nur die naechste gepaarte Arena gegen Tessa
-(`PREREG_entity_search_generations.md` par.7), nicht seine Plausibilitaet.
+Ob dieser Bericht trug, entscheidet die naechste gepaarte Arena gegen `v35-b16_frozen` bzw. gegen den Champion, nicht
+seine Plausibilitaet.
