@@ -35,7 +35,8 @@
         "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
-        "dome_dice": 0
+        "dome_dice": 0,
+        "stack_draw_research": true
       },
       "description": "g3-b31s1, volle Suche mit Weg C (deviate_prob 1,0); 'normal' 4.000 und 'Weg C' 7.000 zusammengelegt wie in g3 (gleiche Einstellung)."
     },
@@ -77,7 +78,8 @@
         "dome_dice_sims": 600,
         "dome_dice_last_round": 1,
         "dome_dice_place_eps": 0.02,
-        "dome_dice_prior_temp": 2.0
+        "dome_dice_prior_temp": 2.0,
+        "stack_draw_research": true
       },
       "description": "g3-b31s1, Wuerfel-Klasse wie g3 (Runde 1)."
     },
@@ -120,7 +122,8 @@
       "expect_engine_config": {
         "excursion_kl_weight": 1,
         "tau_tiebreak_q": 2,
-        "single_pass_other_val": true
+        "single_pass_other_val": true,
+        "stack_draw_research": true
       },
       "description": "g3-b31s1, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s1_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1. Chunk 40 statt 50 (Nutzer 2026-12-20 'beides': Chunk 40 plus mitwachsender Not-Deckel; der 50er-Chunk riss den 450-s-Deckel, par.11d Nr. 9).",
       "env": {
@@ -158,7 +161,8 @@
         "excursion_kl_weight": 0,
         "tau_tiebreak_q": 2,
         "single_pass_other_val": false,
-        "dome_dice": 0
+        "dome_dice": 0,
+        "stack_draw_research": true
       },
       "description": "g3-b31s2, volle Suche mit Weg C (deviate_prob 1,0); 'normal' 4.000 und 'Weg C' 7.000 zusammengelegt wie in g3 (gleiche Einstellung)."
     },
@@ -182,7 +186,8 @@
         "dome_dice_sims": 600,
         "dome_dice_last_round": 1,
         "dome_dice_place_eps": 0.02,
-        "dome_dice_prior_temp": 2.0
+        "dome_dice_prior_temp": 2.0,
+        "stack_draw_research": true
       },
       "description": "g3-b31s2, Wuerfel-Klasse wie g3 (Runde 1)."
     },
@@ -198,7 +203,8 @@
       "expect_engine_config": {
         "excursion_kl_weight": 1,
         "tau_tiebreak_q": 2,
-        "single_pass_other_val": true
+        "single_pass_other_val": true,
+        "stack_draw_research": true
       },
       "description": "g3-b31s2, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s2_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1. Chunk 40 statt 50 (Nutzer 2026-12-20 'beides': Chunk 40 plus mitwachsender Not-Deckel; der 50er-Chunk riss den 450-s-Deckel, par.11d Nr. 9).",
       "env": {

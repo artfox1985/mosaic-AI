@@ -1209,3 +1209,21 @@ ohne Kopf, gezaehlt nach Praefix): g2-b90s1 und g2-b90s2 je policy 1.100, excurs
    schon mit der Blatt-Stichprobe: `_scale_timeout_for_followups` in `selfplay_worker.py` (Faktor 1 +
    `excursion_prob`, bei 1,0 also 900 s), Test `tools/tests/test_selfplay_followup_timeout.py`, ohne Ausflug-Knopf
    unveraendert; die Rettungsmeldung nennt jetzt Trajektorien und angeforderte Partien getrennt.
+   **Anker nach dem Wheel-Wechsel (2026-12-20, selbst gefahren, exklusiv):** Drift gegen `hv1_wega` GRUEN (1.756
+   Schritte, additiv nur `/state/tiling_done`), Konservierung `hv1_anchor_seg2 --venv` GRUEN (1.763 Schritte);
+   Artefakte `anchor_drift_hv1_wega_wheel_f62b34ef_20261220.json`, `anchor_conservation_seg2_20261220.json`. Das ROT
+   der Drift gegen `hv1_anchor_seg2` ist seit Weg A erwartbar (Nutzer-Entscheid 2026-12-19, keine Neuverankerung;
+   Skill `/mosaic-anchor-invariance`, Abschnitt "Weg A").
+   **Pflichtpruefungen der Erzeugung (registriert 2026-12-20 VOR dem Start, Skill-Schritt 6; Nutzer: *"erledige 2 und
+   3"*):** (a) Manifest-Diff: je Klasse das Manifest des ersten Chunks gegen das Rezept (`cli_args`, `mosaic_env`,
+   `spec_file`, Kontrakt-Hash a1741081e1b02a96) und, fuer s1-policy und s1-excursion, gegen das Manifest der
+   Probe-Klasse; jede Abweichung ausser Version, Seed, Ausgabeordner und Chunk ist ROT. (b) Stapel-Ziehung: harter
+   Waechter `stack_draw_research` true in `expect_engine_config` aller sechs Erzeugungsklassen (Abbruch vor dem ersten
+   Spiel, sonst). (c) Tor 0 vor dem ersten Training: `tools/corpus_sanity_check.py` je Klasse auf dem fertigen Korpus (die
+   sechs Standard-Kennzahlen; am Probe-Korpus `g3-b31s1-policy-bitcheck` ausprobiert, 50 Partien, 7,2 s), Bezug die
+   Probe-Chunks. ROT ist jede Meldung "nur x/y Partien komplett" im Erzeugungslog (`self_play.py`
+   `_check_completion`). Eine Siegquoten-Schwelle registriere ich nicht: das Werkzeug rechnet keine Siegquote je
+   Seite, und eine gesetzte Schwelle ohne Messung waere ein Handwert (`docs/generation_loop.md` "Tor 0": die Form
+   ist uebertragbar, die Schwelle gehoert mit Herleitung in die Fenster-Prereg).
+   **Cache-Inventar nach den Loeschungen (2026-12-20):** `tools/cache_inventory.py --orphans` meldet 0 Waisen (6.200
+   Bloecke, 2,43 GB, zu 1.490 Korpusdateien in `data/`).
