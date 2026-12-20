@@ -124,6 +124,7 @@ from selfplay_worker import (  # noqa: F401 (Re-Export; Heimat ist selfplay_work
     ENGINE_CONFIG_PROBE_TIMEOUT_SECS, GAME_HANG_SAFETY_FACTOR, HEARTBEAT_POLL_INTERVAL_SECS,
     HEARTBEAT_TIMEOUT_SECS, MAX_CHUNK_TIMEOUT_SECS, MAX_CONSECUTIVE_CHUNK_FAILURES,
     MIN_CHUNK_TIMEOUT_SECS, _allow_system_sleep, _chunk_timeout_secs, _cleanup_progress_files,
+    _scale_timeout_for_followups,
     _internal_game_timeout_secs, _keep_system_awake, _probe_worker_engine_config,
     _recover_partial_progress, _run_chunk_supervised, _worker_run_chunk)
 
@@ -358,8 +359,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
     # weitere (Rest-)Partie; der Not-Deckel (hoechstens MAX_CHUNK_TIMEOUT_SECS)
     # waechst darum mit (1 + k). Der Herzschlag tickt in den Ausspielungen weiter
     # (gemeinsamer Zugzaehler), der primaere Kill-Trigger bleibt unberuehrt.
-    if knobs.leaf_sample_k:
-        timeout_secs *= 1 + knobs.leaf_sample_k
+    timeout_secs = _scale_timeout_for_followups(timeout_secs, knobs.leaf_sample_k, knobs.excursion_prob)
     print(start_banner(mode, model, num_games, simulations, c_puct, add_root_noise, deterministic,
                        record_rtv, threads, chunk, per_file, timeout_secs, knobs))
 
@@ -425,8 +425,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                 recovered = _recover_partial_progress(progress_path)
                 _cleanup_progress_files(progress_path, heartbeat_path)
                 if recovered:
-                    print(f"  ♻️  {len(recovered)}/{n} Spiele aus dem unterbrochenen Chunk "
-                          f"gerettet -- fordere nur den Rest neu an.")
+                    print(f"  ♻️  {len(recovered)} Trajektorien aus dem unterbrochenen Chunk "
+                          f"({n} angeforderte Partien) gerettet -- fordere nur den Rest neu an.")
                     _absorb_games(recovered)
                     consecutive_failures = 0  # echter Fortschritt zählt nicht als Fehlschlag
                     continue

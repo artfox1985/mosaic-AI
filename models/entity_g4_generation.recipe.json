@@ -122,10 +122,11 @@
         "tau_tiebreak_q": 2,
         "single_pass_other_val": true
       },
-      "description": "g3-b31s1, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s1_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1.",
+      "description": "g3-b31s1, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s1_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1. Chunk 40 statt 50 (Nutzer 2026-12-20 'beides': Chunk 40 plus mitwachsender Not-Deckel; der 50er-Chunk riss den 450-s-Deckel, par.11d Nr. 9).",
       "env": {
         "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
-      }
+      },
+      "chunk": 40
     },
     "probe-s1-excursion": {
       "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
@@ -199,10 +200,11 @@
         "tau_tiebreak_q": 2,
         "single_pass_other_val": true
       },
-      "description": "g3-b31s2, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s2_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1.",
+      "description": "g3-b31s2, Ausflug wie g3, EINPASS (Nutzer 2026-12-20: 'Einpass fuer die ausflugklasse'): Spec g3-b31s2_st_onepass = ST + H2 ohne S, MOSAIC_SINGLE_PASS_OTHER_VAL 1. Chunk 40 statt 50 (Nutzer 2026-12-20 'beides': Chunk 40 plus mitwachsender Not-Deckel; der 50er-Chunk riss den 450-s-Deckel, par.11d Nr. 9).",
       "env": {
         "MOSAIC_SINGLE_PASS_OTHER_VAL": "1"
-      }
+      },
+      "chunk": 40
     },
     "probe-s1-excursion-onepass": {
       "model": "models/alphazero_g3-b31s1_moments_leafeu.onnx",
