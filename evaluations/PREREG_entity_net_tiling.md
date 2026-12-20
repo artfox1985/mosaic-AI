@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Nutzer-Wort Formel 2 fuer g4 (t110/t111 kein Nachweis, -0,44 je Partie z -0,86, par.4i-h-13); Arena S am g3-b30 t108/t109 laeuft (par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); g4 trainiert mit Formel 2 (Nutzer 2026-12-20, par.4i-h-13), in den g4-Versuchsplan uebernehmen; Arena S am g3-b30 t108/t109 laeuft (par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3256,4 +3256,6 @@ Gepoolt als Mittel der beiden Seeds (gleiches n), SE aus den Seed-SE kombiniert.
 Lesart (HERLEITUNG): die korrigierten Merkmale (Erreichbarkeit mit dem noch erreichbaren Vorrat, Reihen-Sperre nur im
 Tiling) sind ein Korrektheits-Fix ohne messbaren Spielgewinn auf diesem Fenster. Ob g4 mit Formel 2 trainiert, ist
 Nutzer-Entscheid (Formel 2 kostet einen eigenen Cache, Formel 1 bleibt fuer alle Altnetze gueltig).
+**ENTSCHEID (Nutzer 2026-12-20): "Ja, Formel 2".** g4 trainiert mit `MOSAIC_FEATURE_FORMULA` 2 (Korrektheit vor
+gemessenem Nutzen); der Formel-2-Cache dc2ce9873539 deckt das g3-Fenster, das g4-Fenster braucht einen eigenen.
 
