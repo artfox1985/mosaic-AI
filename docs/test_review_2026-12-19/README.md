@@ -229,15 +229,38 @@ noch setzen; die g2-Tuerme-Rezepte `entity_g2_b35`/`_b52` setzen
    Value-Shrink, Asym-Vorzug, Tau-Tiebreak, Tuerme-Netz
    (`engine/py/entity_towers_net.py`, `tools/export_towers_onnx.py`), samt
    Fixture `towers_value_block_mini.onnx` (von keinem Test mehr gelesen).
-2. **Verwaiste Verweise** auf geloeschte Testdateien: `engine/py/batch_prefetch.py:11`,
-   `engine/py/supply_demand_features.py:27`, `train.py:3818`,
-   `PREREG_entity_g2_lambda_sweep.md:252`, `PREREG_entity_shared_base_towers.md:802`.
+2. (erledigt) Verweise auf geloeschte Testdateien sind nachgezogen.
 3. **Einmal-Sonden** (Werkzeug und Test zusammen archivieren): `value_decision_skew`,
    `search_decision_regret`, `value_tower_move_outcome`, `two_pass_mechanism_probe`.
 4. **Offene Entscheide**: `test_dagger_freeze`, `test_file_row_weight`,
    `test_g3_training_knobs`, `test_world_check_shadow_eval`, `net_batcher` samt
    `interleaved_*`, `ort_cuda_*`.
-5. **Stufe 3 (Verdichten)** und die zwei Luecken (`gumbel_final_root_action`,
-   Teilbaum-Wiederverwendung); der vorgeschlagene Test "alle `models/*.recipe.json`
-   gegen den echten Parser" ist noch nicht gebaut, die v34-/v35_probes2-Daten-Pins
-   sind weg.
+5. **Zwei Luecken** (`gumbel_final_root_action`, Teilbaum-Wiederverwendung); der
+   vorgeschlagene Test "alle `models/*.recipe.json` gegen den echten Parser" ist
+   noch nicht gebaut, die v34-/v35_probes2-Daten-Pins sind weg.
+
+## Stufe 3: umgesetzt am 2026-12-20 (Verdichten, nur Tests)
+
+Tests mit gleicher Pruefstruktur auf verschiedenen Eingaben sind in
+Tabellentests aufgegangen (Python `subTest(case=...)`, Rust Fall-Array mit
+Fallnamen in der Assert-Meldung); jede Eingabe und jede Erwartung steht weiter
+als Zeile oder Block da. Ersatzlos weg sind nur belegte Tautologien oder
+Tests, deren Eigenschaft ein bleibender Test mit denselben Eingaengen prueft.
+Die Liste alt -> neu steht je Bereich in `stage3_py_guards.txt`,
+`stage3_py_arms.txt`, `stage3_py_tools.txt`, `stage3_rust_core.txt`,
+`stage3_rust_net_infra.txt`, `stage3_rust_net_mcts.txt`,
+`stage3_rust_self_play.txt`.
+
+Gemessen (nach Stufe 3, Einheit: Testfunktionen bzw. unittest-Faelle der ganzen
+Suite, Laeufe GEBREMST durch Cache-Bau und Training nebenher):
+
+- **Python:** 1.075 -> 734 Tests, davon 733 gruen, in 110 s (vorher 140 s). Der
+  eine rote Test (`test_no_raw_corpus_readers`, Sonde `averaged_target_gap.py`)
+  stammt aus einer fremden Aenderung und ist nicht Teil dieser Arbeit.
+- **Rust:** 810 -> 601 bestanden, 0 rot, 9 ignoriert, 147 s Testlauf (vorher
+  230 s); alle Ziele (Examples, Benches) kompilieren ohne neue Warnungen.
+
+Bewusst NICHT verdichtet (Dauer-Invarianten und offene Entscheide): Perspektive,
+Gumbel, Determinisierung, Budget, Paritaets- und Golden-Tests, `#[ignore]`-Messtests,
+`ort_cuda_*`, `interleaved_*`, `net_batcher`, `test_tiling_module.py`,
+Einmal-Sonden. Die Gruende je Datei stehen in den `stage3_*.txt`.
