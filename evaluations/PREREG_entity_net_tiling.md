@@ -1,5 +1,5 @@
 <!-- STATUS: OFFEN | Frage: Kann das Netz das Tiling uebernehmen (Abschlusswahl, Steine, Chips) statt des Loesers? | Beleg: S0 (Netzwert waehlt unter allen Abschluessen) ist Standard (par.10.21). S4 ohne Loeser-Eingaben bricht in g3 ein: g3-b14 -6,65, mit ST -6,19 (par.4i-f). DAgger: g3-b20 gegen Lehrer g3-b18 S0 -7,74 (par.4i-h-3), Runde 1 und volles Fenster (3f) negativ (par.4i-h-4); D3-Modul -8,44, Luecke nicht in der R1-R4-Wahl; Vorschau mit Reihen-Info auf den Token lernbar: 92,5 % exakt, R2 0,979 (Schritt A, Nutzer-Entscheid, par.4i-h-8); Hebel H1/H2/H3 tragen nicht (par.4i-h-5). Reihen-Info auf den Token (g3-b30, ohne Loeser-Eingaben) TRAEGT: gepaart +9,97 gegen g3-b20 (z 10,5), gegen g3-b18 +4,74 (z 7,4), 80 Bloecke (par.4i-h-8); gegen die eingefrorene Tessa v35-b16 +15,94 / +16,85 je Seed (z 12,0 / 16,4, par.4i-h-11). -->
-<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Arena g3-b31 gegen g3-b30 t110/t111 (par.4i-h-13), danach Arena S am g3-b30 t108/t109 (par.4i-h-12); Kontroll-Training g3-b30-Rezept, zwei Seeds, gepaart gegen g3-b30 (par.4i-h-11, Nutzer 2026-12-19); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
+<!-- OFFEN: Wheel mit Befund 4/5 gebaut, hv1_wega-Drift GRUEN, Paritaets-Fixture neu (par.4i-h-11); Formel 2 gebaut (par.4i-h-11); Nutzer-Wort Formel 2 fuer g4 (t110/t111 kein Nachweis, -0,44 je Partie z -0,86, par.4i-h-13); Arena S am g3-b30 t108/t109 laeuft (par.4i-h-12); Nutzer-Wort g4-Erzeuger g3-b30 ohne Loeser-Eingaben, Bedingung t104/t105 erfuellt (par.4i-g, par.4i-h-8); F2 bis F8, Laeufe auf Nutzer-Wort -->
 # Entity-Linie: Netz-Tiling (Ast N, Stufen S0-S4)
 
 ## par.0 Herkunft und Zaehlweise
@@ -3230,4 +3230,30 @@ Nutzer 2026-12-19 *"ja, nach den arenen bauen und kontroll-training starten"*; M
   Nachweis. Offline daneben (keine Entscheidungsgroesse): Val-Verluste je Kopf aus den Manifesten gegen g3-b30.
 - Reihenfolge der Nacht: g3-b31-Training, dann t110, t111, danach die S-Arena t108, t109 (par.4i-h-12); jede Kette
   wartet auf das Ende-Signal der vorigen.
+
+**ERGEBNIS (2026-12-20): kein Nachweis, Formel 2 spielt gleich stark wie Formel 1.** Einheit Punkte Margin je Partie,
+B minus A (g3-b31 minus g3-b30), Grundmenge je Seed 200 Paare = 400 Partien in 40 Bloecken zu 5 Paaren:
+
+| Seed | Tag | Margin | SE | z | Siege A : B | Wanduhr |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | t110 | -0,51 | 0,75 | -0,67 | 201 : 199 | 4.251 s, 14 Threads |
+| 2 | t111 | -0,37 | 0,69 | -0,54 | 198 : 202 | 4.349 s, 14 Threads |
+| gepoolt, 80 Bloecke | | **-0,44** | **0,51** | **-0,86** | 399 : 401 | |
+
+Gepoolt als Mittel der beiden Seeds (gleiches n), SE aus den Seed-SE kombiniert. Waechter der Rundenauswertung: 400 von
+400 Partien je Seed gehen auf. Nach der Leseregel kein Nachweis in beide Richtungen.
+- Je Runde (gepoolt, Netto B minus A): R1 -0,04, R2 -0,14, R3 -0,31, R4 -0,22, R5 +0,58 (SE 0,10 bis 0,41, kein |z| >= 2).
+  Einzige Auffaelligkeit: Rundenstrafe R3 +0,48 (SE 0,13, z 3,7) fuer g3-b31, in R4/R5 je -0,15/-0,29; ueber die Partie
+  -0,05 (z -0,13). Bei 5 Runden mal mehreren Posten ist ein einzelnes z 3,7 als Mehrfachtest zu lesen.
+- Sechs Kennzahlen je Seite (s1 / s2, g3-b30 gegen g3-b31): volle Spalten 1,32 / 1,29 gegen 1,21 / 1,30; Spalten >= 4
+  2,44 / 2,41 gegen 2,36 / 2,42; volle Reihen 0,22 / 0,23 gegen 0,21 / 0,20; Strafleiste gesamt 8,31 / 8,54 gegen
+  8,40 / 8,21; Plattenpunkte 12,91 / 11,10 gegen 12,79 / 10,61; eigene Punkte 69,92 / 68,89 gegen 69,42 / 68,53.
+  Je Kriterium keine gleichgerichtete Verschiebung ueber beide Seeds ausser Eckplatten (-0,18 / -0,17).
+- Offline (Seed 1, Epoche 4, dieselben 100 Val-Dateien): value_val_brier 0,1730 gegen 0,1729, val_combined 1,2777
+  gegen 1,2778, unter der Aufloesungsgrenze.
+- Kosten: Kette g3-b31 26.213 s Wanduhr fuer beide Seeds samt Formel-2-Cache (Cache-Bau 00:18 bis 03:13, davon rund
+  10 min GEBREMST durch eine Sonde der Lagebericht-Sitzung, 6 Threads).
+Lesart (HERLEITUNG): die korrigierten Merkmale (Erreichbarkeit mit dem noch erreichbaren Vorrat, Reihen-Sperre nur im
+Tiling) sind ein Korrektheits-Fix ohne messbaren Spielgewinn auf diesem Fenster. Ob g4 mit Formel 2 trainiert, ist
+Nutzer-Entscheid (Formel 2 kostet einen eigenen Cache, Formel 1 bleibt fuer alle Altnetze gueltig).
 
