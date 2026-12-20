@@ -29,7 +29,7 @@ pub(super) fn collapse_plate_actions_for_deviation(actions: &[Action], search_ac
 /// Distinguisher fuer den Abweichungs-Strom. Der Seed der Abweichung darf
 /// nicht bit-fuer-bit mit `derive_search_seed(game_seed, move_number)` der
 /// SUCHE desselben Halbzugs zusammenfallen -- gleiches Muster und gleicher
-/// Grund wie der `DISTINGUISHER` in [`asym_preference_side`] oben.
+/// Grund wie der `DISTINGUISHER` im (entfernten) `asym_preference_side`.
 pub(super) const DEVIATE_SEED_DISTINGUISHER: u64 = 0x0DE7_1A7E_5EED_C0DE;
 
 /// Gueltigkeitspruefung von `MOSAIC_DEVIATE_PROB` -- `None` = ungueltig.

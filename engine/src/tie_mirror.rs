@@ -50,8 +50,7 @@ use std::cell::Cell;
 /// `RETURN_ORDER_SEED_DISTINGUISHER`, `RETURN_ORDER_NODE_SEED_DISTINGUISHER`,
 /// `DEVIATE_SEED_DISTINGUISHER`, `EXCURSION_SEED_DISTINGUISHER`,
 /// `MOON_ORDER_SEARCH_SEED_DISTINGUISHER`,
-/// `ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER` und die lokale Konstante in
-/// `self_play.rs::asym_preference_side`) -- ein geteilter Wert koppelte die
+/// `ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER`) -- ein geteilter Wert koppelte die
 /// Muenze an einen anderen Entscheid derselben Partie.
 pub(crate) const TIE_MIRROR_SEED_DISTINGUISHER: u64 = 0x71E3_A1B0_5EED_C0DE;
 

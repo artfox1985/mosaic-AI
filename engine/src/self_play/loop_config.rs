@@ -134,16 +134,6 @@ pub(super) struct GameLoopConfig<'a> {
     pub(super) labels: Option<LabelSamplingConfig<'a>>,
     pub(super) mode: LoopMode<'a>,
     pub(super) players: [PlayerLoopConfig<'a>; 2],
-    /// Baustein 1 (`PREREG_asymmetric_curriculum.md` par.5): optionaler
-    /// Zaehler, wie oft die Bauer-Vorzugskette ([`builder_drafting_preference`])
-    /// je Seite tatsaechlich einen Kandidaten geliefert hat (`DraftingDecision::
-    /// preference.is_some()`), Index = Spielerindex. `None` (alle Aufrufer ausser
-    /// `play_net_self_play_game` unter `MOSAIC_ASYM_VORZUG`) = kein Zaehlen,
-    /// keine Nebenwirkung -- byte-identisches Bestandsverhalten. `Cell` statt
-    /// `AtomicU64`-Paar: die Schleife laeuft sequenziell in EINEM Thread (kein
-    /// Rayon-Zugriff auf denselben Zaehler), gleiche Wahl wie `GAME_WEIGHT`
-    /// in net_mcts.rs.
-    pub(super) preference_hits: Option<&'a std::cell::Cell<[u64; 2]>>,
     /// Startpositions-Seeding (`PREREG_start_position_seeding.md` par.3):
     /// `Some(state)` -> die Partie beginnt an DIESEM (bereits
     /// deserialisierten) Zustand statt bei `Game::start`;

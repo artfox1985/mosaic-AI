@@ -209,19 +209,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     // (rtv/bootstrap) MIT Task-#80/#81-Profiling-Kategorien (`profiled`),
     // Timeout mit `EXTRA_GAME_TIMEOUT_SECS`-Zuschlag (Bugfix-Historie siehe
     // round_transition_deep.rs).
-    //
-    // Baustein 1 (`MOSAIC_ASYM_VORZUG`, PREREG_asymmetric_curriculum.md
-    // par.3): bei INAKTIVEM Knopf bleibt es exakt beim Bestand -- EIN Agent
-    // fuer beide Seiten, `preference: true` beidseitig. Bei AKTIVEM Knopf
-    // bekommt GENAU EINE Seite (deterministisch aus `game_seed`, siehe
-    // [`asym_preference_side`]) `preference: true`, die andere `preference: false` --
-    // dafuer sind ZWEI eigene Agenten-Instanzen noetig, weil `preference` ein
-    // Konstruktor-Argument von `NetSelfPlayAgent` ist, kein Laufzeit-Parameter
-    // von `decide`.
-    let asym = asym_preference_active();
-    let preference_side = if asym { Some(asym_preference_side(game_seed)) } else { None };
-    let preference_p0 = preference_side.map(|s| s == 0).unwrap_or(true);
-    let preference_p1 = preference_side.map(|s| s == 1).unwrap_or(true);
     // Weg B: `Some(1)` genau dann, wenn dieser Aufruf ein Ausflug ist --
     // sonst `None` (globales Verhalten, byte-identisch zum Bestand).
     let tau_argmax_override = excursion_tau_argmax_override(excursion_run);
@@ -251,7 +238,7 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         deterministic,
         pcr_full_prob,
         pcr_cheap_sims,
-        preference: preference_p0,
+        preference: true,
         search_config: agent_config(0),
         tau_argmax_override,
     };
@@ -263,7 +250,7 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         deterministic,
         pcr_full_prob,
         pcr_cheap_sims,
-        preference: preference_p1,
+        preference: true,
         search_config: agent_config(1),
         tau_argmax_override,
     };
@@ -308,9 +295,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         tiling_search_sims: search_config.tiling_search_sims,
         round5_tiling_enumeration: search_config.round5_tiling_enumeration,
     };
-    // par.5: Greif-Zaehler nur angelegt und verdrahtet, wenn der Knopf aktiv
-    // ist -- sonst exakt dieselbe Nebenwirkungsfreiheit wie vorher.
-    let greif_counter = std::cell::Cell::new([0u64; 2]);
     // Weg B (par.9f): Reservoir-Zelle IMMER angelegt und verdrahtet -- wie
     // `deviate_net: Some(nets)` unten ist dieser Aufruf der EINZIGE Pfad mit
     // Ausflug, die eigentliche Abschaltung (Default AUS) passiert INNEN
@@ -333,7 +317,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         labels: Some(LabelSamplingConfig { net, record_rtv, profiled: true }),
         mode: LoopMode::Records { game_id },
         players: [player0, player1],
-        preference_hits: if asym { Some(&greif_counter) } else { None },
         start_state,
         // Weg C (par.9c): der EINZIGE Pfad mit Abweichung. Default AUS
         // (`MOSAIC_DEVIATE_PROB=0`) ist byte-identisch zum Bestand. par.7:
@@ -361,21 +344,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
         LoopOutput::Records(r) => r,
         LoopOutput::Summary(_) => unreachable!("Records-Modus konfiguriert"),
     };
-    // par.5 (Sperre): "wie oft greift der Bauer" muss je Seite ausgewiesen
-    // werden. ENTSCHEIDUNG eprintln statt Record-Feld (Begruendung im
-    // Abschlussbericht dieses Auftrags): das Trainings-Record-Schema hat
-    // mehrere Python-Konsumenten (self_play.py/neural_net.py/train.py), ein
-    // zusaetzliches Feld auf JEDEM Step-Record waere ein Format-Eingriff mit
-    // unklarer Downstream-Wirkung. Additiv NUR bei aktivem Knopf, ein
-    // Prozess-Log statt eines Korpus-Feldes.
-    if asym {
-        let counts = greif_counter.get();
-        let forced_side = preference_side.unwrap_or(usize::MAX);
-        eprintln!(
-            "[asym_vorzug] game_id={game_id} seed={game_seed} zwangsseite={forced_side} greift_p0={} greift_p1={}",
-            counts[0], counts[1]
-        );
-    }
     // Dritter Rueckgabewert: taugt dieser Ausflug? Fuer Nicht-Ausflug-Aufrufe
     // bedeutungslos (immer `false`), der Aufrufer wertet ihn nur beim Ausflug aus.
     (out, excursion_cell.take(), excursion_deviated.get())

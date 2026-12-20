@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 168 Knoepfe (82 aktiv, 79 diagnose, 7 tot, 0 geplant).
+Stand: 167 Knoepfe (82 aktiv, 78 diagnose, 7 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,14 +14,14 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**131 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**130 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (82)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (81)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
@@ -70,7 +70,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_OWNERSHIP_CONJ` (ENTSCHIEDEN, PREREG_conjunction_terms.md par.4)
 - `MOSAIC_SPECIAL_PLANES_OFF` (ENTSCHIEDEN, PREREG_special_tile_yield.md)
 - `MOSAIC_STACK_DRAW_RESEARCH` (ENTSCHIEDEN, PREREG_chance_nodes.md)
-- `MOSAIC_ASYM_VORZUG` (ENTSCHIEDEN, PREREG_asymmetric_curriculum.md par.3)
 - `MOSAIC_ACTION_TEMP` (ENTSCHIEDEN, PREREG_v25_window.md par.14, par.14d)
 - `MOSAIC_DEVIATE_PROB` (ENTSCHIEDEN, PREREG_start_position_seeding.md par.9c, par.9h)
 - `MOSAIC_EXCURSION_PROB` (ENTSCHIEDEN, PREREG_start_position_seeding.md par.9f)
@@ -241,7 +240,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_OWNERSHIP_CONJ` | 0 (aus, Produktform) | aktiv | ENTSCHIEDEN | FORMumschaltung, keine Dosis: die konjunktiven Kriterien (k0/k1/k2/k3/k5/k7) kommen aus den gelernten Konjunktions-Atomen statt aus dem Produkt der Feldwahrscheinlichkeiten; additive k4/k6 bleiben auf den Feldlabels. Braucht den 140er-Kopf, sonst Rueckfall MIT Warnung (shaping.rs, ownership_conj) | PREREG_conjunction_terms.md par.4 |
 | `MOSAIC_SPECIAL_PLANES_OFF` | aus | aktiv | ENTSCHIEDEN | Ablation: Planes-Kanaele 77/78 (Spezialfeld-Ertrag und Abstand) auf Null, in beiden Rust-Pfaden und im Python-Zwilling; TEIL DES CACHE-SCHLUESSELS (features.rs::special_planes_off) | PREREG_special_tile_yield.md |
 | `MOSAIC_STACK_DRAW_RESEARCH` | aus | diagnose | ENTSCHIEDEN | Stapelzug nicht sammelaufloesen: nur der Peek wird angewandt, danach neue Suche (self_play.rs apply_chosen_action_with). Seit 2026-09-18 (PREREG_dome_return_order.md par.12.9, Nutzer 'dann a') wirkt dasselbe JE SEITE ueber das Knoten-Tor (Netz mit Policy-Breite >= 414): solche Seiten spielen Slot, Rueckgabe und Rotation als eigene Suchentscheide, auch wenn dieser Knopf aus ist -- fuer sie ist er ohne zusaetzliche Wirkung. Was in beiden Faellen NICHT mehr laeuft, weil es allein im Aufloeser sitzt: MOSAIC_RETURN_ORDER_MODE. MOSAIC_RETURN_ORDER_RANDOM_P sitzt seit 2026-09-19 zusaetzlich im Knoten-Weg und wirkt dort (berichtigt 2026-09-25) | PREREG_chance_nodes.md |
-| `MOSAIC_ASYM_VORZUG` | aus | diagnose | ENTSCHIEDEN | Baustein 1 (Arm S): je Self-Play-Partie bekommt GENAU EINE Seite den Bauer-Vorzug (vorzug:true), Seitenwahl deterministisch aus dem Partie-Seed 50/50; dome_preference faehrt in derselben Kette mit (self_play.rs, asym_preference_active/asym_preference_side) | PREREG_asymmetric_curriculum.md par.3 |
 | `MOSAIC_ACTION_TEMP` | 0.0 (= aus, rohe Besuchszahlen) | diagnose | ENTSCHIEDEN | Arme S2/S5 der v25-Sockelstruktur: aktionsabhaengige Temperatur fuer die ZUGWAHL im Netz-Self-Play. MODUS, kein Faktor: 1 = Staffel wie im Heuristik-Pfad (n>50 -> 0,7; n>15 -> 0,4; sonst 0,15), 2 = glatte Form (par.14d, Nutzer 2026-09-07): logarithmisch von T 0,2 bei 2 Aktionen bis 0,8 bei 72, ausserhalb gekappt -- die Anker sind gemessen: erstes und neuntes Dezil der DRAFTING-Verteilung (Median 10, n = 8.025 Entscheide). Die fruehere Angabe 'Median 4, Dezil 64' war ueber Drafting UND Tiling gemessen, der Knopf wirkt aber nur im Drafting (par.14g). Gewichte werden visits^(1/T) statt visits; das Policy-ZIEL (completed-Q) bleibt unberuehrt. Bei 0 exakt die rohen Besuchszahlen, bitidentisch (net_mcts::action_temp_mode, self_play::action_temp_weights) | PREREG_v25_window.md par.14, par.14d |
 | `MOSAIC_DEVIATE_PROB` | 0.0 (= aus) | diagnose | ENTSCHIEDEN | Weg C (KataGo, Wu 2019 Anhang D): Wahrscheinlichkeit je Self-Play-Partie, dass GENAU EIN Drafting-Zug von der Suche abweicht; KataGo faehrt 0,05. WO abgewichen wird, ist seit 2026-09-07 kein Knopf mehr, sondern kommt aus der GEMESSENEN Verteilung: erst die Runde aus DEVIATE_ROUND_MASS, dann der 1-basierte Index in der Runde geometrisch mit DEVIATE_DECAY (n = 501.914 Entscheide aus 4.000 Partien; MOSAIC_DEVIATE_MEAN_MOVE ist ersatzlos entfallen). Bei 0.0 wird keine einzige Zusatz-Zufallszahl gezogen (self_play.rs, deviate_prob/deviation_site) | PREREG_start_position_seeding.md par.9c, par.9h |
 | `MOSAIC_DEVIATE_CANDIDATES` | 6 | diagnose | ENTSCHIEDEN | Weg C: wie viele legale Aktionen an der Abweichungsstelle gleichverteilt gezogen werden, jede mit EINER Netzbewertung ihres Folgezustands gefiltert; KataGo zieht 3 bis 10, wir nehmen einen festen Wert. Gezogen wird seit 2026-09-09 aus den legalen Aktionen OHNE den Zug der Suche (Parameter exclude von deviation_best_action, fuer BEIDE Quellen Weg C und Ausflug): vorher konnte die erzwungene Abweichung genau den Suchzug reproduzieren, gemessen in 11 Prozent der Ausfluege (n = 200 Paare, v26-Material). Bleibt nach dem Ausschluss keine Aktion uebrig, gibt es keine Abweichung (self_play.rs, deviate_candidates/deviation_candidates_from/deviation_best_action) | PREREG_start_position_seeding.md par.9c, par.9k |

@@ -350,18 +350,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                             }
                         }
                     }
-                    // Baustein 1 (par.5 "wie oft greift der Bauer"): additiv,
-                    // NUR wenn der Aufrufer einen Zaehler bereitstellt. Zaehlt
-                    // den ENTSCHEID des Agenten, steht deshalb VOR der
-                    // Abweichung unten (die den Vorzug nicht neu bewertet, nur
-                    // die gespielte Aktion ersetzt).
-                    if let Some(cell) = cfg.preference_hits {
-                        if d.preference.is_some() {
-                            let mut counts = cell.get();
-                            counts[player] += 1;
-                            cell.set(counts);
-                        }
-                    }
                     // Abweichung: GENAU EIN Halbzug je Partie weicht ab.
                     // Ersetzt AUSSCHLIESSLICH die gespielte Aktion --
                     // `d.policy` bleibt die Besuchsverteilung der regulaeren
@@ -479,7 +467,7 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                                     }
                                     // Zuordnung als Log-Zeile, nicht als
                                     // Record-Feld -- derselbe Praezedenzfall
-                                    // wie `[seed_position]`/`[asym_vorzug]`
+                                    // wie `[seed_position]`
                                     // (par.6: das Record-Schema hat mehrere
                                     // Python-Konsumenten). Nur bei aktivem
                                     // Knopf, also hoechstens einmal je Partie.

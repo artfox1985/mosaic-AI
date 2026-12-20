@@ -1,4 +1,4 @@
-//! Bauer-Vorzug, Zustands-Fixup und asymmetrische Vorzugsseite (aus self_play.rs ausgelagert, reine Verschiebung).
+//! Bauer-Vorzug und Zustands-Fixup (aus self_play.rs ausgelagert, reine Verschiebung; die asymmetrische Vorzugsseite `MOSAIC_ASYM_VORZUG` ist seit Rueckbau-Schritt 4 entfernt).
 
 use super::*;
 
@@ -45,46 +45,6 @@ pub(crate) fn seed_state_fixup(st: &mut GameState) {
             p.dome_tiles_placed_this_round =
                 p.player_tokens_used.min(crate::board::DOME_TILES_PER_ROUND);
         }
-    }
-}
-
-/// `MOSAIC_ASYM_VORZUG` -- Baustein 1, `PREREG_asymmetric_curriculum.md` par.3
-/// (Arm S, "asymmetrisches Self-Play"). Default **0/aus** = Bestandsverhalten:
-/// `play_net_self_play_game` gibt weiterhin BEIDEN Seiten `preference: true`
-/// (par.2, `players: [player, player]`). Gesetzt (nicht leer und `!= "0"`,
-/// gleiches Muster wie `stack_draw_research`): je Partie bekommt GENAU EINE
-/// Seite den Bauer-Vorzug (`preference: true`), die andere `preference: false` --
-/// Seitenwahl deterministisch aus dem Partie-Seed, siehe
-/// [`asym_preference_side`]. `dome_preference` faehrt in derselben Kette mit
-/// (par.4(1): NICHT getrennt schaltbar, das ist Absicht).
-pub(super) fn asym_preference_active() -> bool {
-    static CELL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| {
-        std::env::var("MOSAIC_ASYM_VORZUG")
-            .map(|v| !v.is_empty() && v != "0")
-            .unwrap_or(false)
-    })
-}
-
-/// Deterministische Seitenwahl fuer `MOSAIC_ASYM_VORZUG`: welche Spielerseite
-/// (0 oder 1) bekommt in DIESER Partie den Bauer-Vorzug. Reproduzierbar
-/// (dieselbe Partie ergibt dieselbe Seite) und ueber viele Partien 50/50
-/// verteilt (Ziel aus par.3).
-///
-/// Wiederverwendet den bereits GEPRUEFTEN SplitMix64-Finalizer aus
-/// [`crate::net_mcts::game_weight_from_seed`] (net_mcts.rs:1164, Vorbild
-/// laut Auftrag) statt einer zweiten Kopie derselben Mischung -- XOR mit
-/// einem Distinguisher-Konstante VOR dem Mischen, damit die Seitenwahl NICHT
-/// bit-fuer-bit mit einer gleichzeitig aktiven `MOSAIC_WERTUNG_STREUUNG_MAX`-
-/// Ableitung DESSELBEN Partie-Seeds korreliert (beide Knoepfe koennten in
-/// derselben Partie aktiv sein).
-pub(super) fn asym_preference_side(game_seed: u64) -> usize {
-    const DISTINGUISHER: u64 = 0xA5A5_A5A5_A5A5_A5A5;
-    let w = crate::net_mcts::game_weight_from_seed(game_seed ^ DISTINGUISHER, 1.0);
-    if w < 0.5 {
-        0
-    } else {
-        1
     }
 }
 

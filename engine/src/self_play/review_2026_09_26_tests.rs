@@ -22,8 +22,8 @@ fn drafting_state(seed: u64) -> GameState {
 // ── #13 ─────────────────────────────────────────────────────────────────
 
 /// Zentraler Eindeutigkeitstest: ALLE Seed-Distinguisher im Baum (Grep nach
-/// `DISTINGUISHER` in `engine/src`, Stand 2026-12-20: 15 benannte Konstanten,
-/// davon eine lokal in `asym_preference_side`) plus die drei handgesetzten
+/// `DISTINGUISHER` in `engine/src`, Stand 2026-12-20: 14 benannte Konstanten)
+/// plus die drei handgesetzten
 /// Literale (`0x5EED`/`0xBEEF` in `round_transition.rs`, `0xDEB0_6DEB_06DE_B06D`
 /// in `py.rs`) sind paarweise verschieden. Ersetzt die fuenf Einzeltests mit je
 /// eigener, unvollstaendiger Liste. Eine neue Konstante wird NUR HIER eingetragen.
@@ -41,7 +41,6 @@ fn all_seed_distinguishers_are_pairwise_distinct() {
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
         ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
         ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("asym_preference_side (lokal)", 0xA5A5_A5A5_A5A5_A5A5),
         ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
         (
             "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",

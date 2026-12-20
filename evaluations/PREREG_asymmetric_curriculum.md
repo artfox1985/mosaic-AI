@@ -531,3 +531,7 @@ DAgger-/Lehrerkorpus-Linie entstanden. Einschraenkung: die GROESSE der
 Reaktion bleibt gedaempft (R5-Steigung 0,0886,
 PREREG_r5_value_calibration Nachmessung) -- Ordnung ja, Betrag nein.
 Artefakt: evaluations/artifacts/b05_value_sibling_check.json.
+
+## Rueckbau des Knopfs (2026-12-20)
+
+`MOSAIC_ASYM_VORZUG` ist aus dem Code entfernt (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 4): `asym_preference_active`, `asym_preference_side`, das Feld `preference_hits` samt Zaehlung in `game_loop.rs`, die Log-Zeile `[asym_vorzug]` und der Registry-Eintrag. Beide Seiten bekommen wie bisher im Default `preference: true`. Der Knopf stand in keinem Rezept, keiner Kette und keinem Spec (Karte `removal_map_rust_net_mcts.md`, Arm 5); die Vorzugskette selbst (`builder_drafting_preference`) und `MOSAIC_PLATTENBAU` bleiben bis Schritt 6 (Entscheid E5).

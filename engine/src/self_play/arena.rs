@@ -346,7 +346,6 @@ fn play_net_game<R: Rng + ?Sized>(
         labels: None,
         mode: LoopMode::Summary { log_games },
         players,
-        preference_hits: None,
         start_state: None,
         // Weg C (par.9c): Arena-Pfad -- die Abweichung ist eine Regel der
         // ERZEUGUNG, nie des Messens.
@@ -550,7 +549,6 @@ pub(super) fn play_net_vs_net_game<R: Rng + ?Sized>(
                 round5_tiling_enumeration: search_config_b.round5_tiling_enumeration,
             },
         ],
-        preference_hits: None,
         start_state,
         // Weg C (par.9c): Arena-Pfad -- die Abweichung ist eine Regel der
         // ERZEUGUNG, nie des Messens.

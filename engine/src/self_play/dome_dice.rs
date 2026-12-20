@@ -273,7 +273,7 @@ pub(crate) fn in_dome_dice_phase(round_number: u32, last_round: Option<u32>) -> 
 /// Welche Seite (0/1) ist in DIESER Partie die Wuerfel-Seite (Bauplan 4.7):
 /// Hash aus `game_seed ^ DOME_DICE_SIDE_DISTINGUISHER` ueber den bereits
 /// genutzten SplitMix64-Finalizer (shaping.rs:344), Muster
-/// [`asym_preference_side`]. Der Partie-RNG wird nicht beruehrt. Mit dem
+/// des (entfernten) `asym_preference_side`. Der Partie-RNG wird nicht beruehrt. Mit dem
 /// Startspieler (Partie-RNG, `run_net_self_play`) ist die Seite NICHT per
 /// Konstruktion balanciert; `dome_dice_side_balance` prueft die 2x2-Tafel.
 pub(crate) fn dome_dice_side(game_seed: u64) -> usize {

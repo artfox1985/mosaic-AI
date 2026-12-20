@@ -212,7 +212,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
         labels: net.map(|n| LabelSamplingConfig { net: n, record_rtv, profiled: false }),
         mode: LoopMode::Records { game_id },
         players: [player, player],
-        preference_hits: None,
         start_state: None,
         // Weg C (par.9c): der Heuristik-Self-Play weicht nicht ab -- die
         // Abweichung filtert per NETZBEWERTUNG des Folgezustands, dieser
