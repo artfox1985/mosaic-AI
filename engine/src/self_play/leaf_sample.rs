@@ -44,7 +44,6 @@ pub(crate) fn leaf_sample_k() -> usize {
 pub(super) fn leaf_sample_conflict(
     k: usize,
     dome_dice: bool,
-    tiebreak_side: bool,
 ) -> Option<String> {
     if k == 0 {
         return None;
@@ -52,9 +51,6 @@ pub(super) fn leaf_sample_conflict(
     let mut bad: Vec<&str> = Vec::new();
     if dome_dice {
         bad.push("MOSAIC_DOME_DICE");
-    }
-    if tiebreak_side {
-        bad.push("MOSAIC_TAU_TIEBREAK_SIDE");
     }
     if bad.is_empty() {
         None

@@ -454,5 +454,5 @@ fn drafting_action_priors_with(net: &Net, state: &GameState, skip_cutoff: bool) 
     // erzeugen und keine Zuege; sie fuehren keine `SearchConfig` mit. par.4
     // nennt als Wirkort des Knopfs die Expansion des Suchbaums, und die
     // sitzt in `node_from_net_outputs`.
-    build_untried_actions(state, &logits, &moon_scores, skip_cutoff, MOON_ORDER_VARIANTS_DEFAULT).0
+    build_untried_actions(state, &logits, &moon_scores, skip_cutoff).0
 }

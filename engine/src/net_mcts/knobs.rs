@@ -367,163 +367,6 @@ pub(crate) fn read_tree_reuse_round5_env() -> bool {
     }
 }
 
-/// Default von [`SearchConfig::moon_order_variants`]
-/// (`PREREG_moon_stack_order.md` par.4): `1` = BESTAND, der Fan-out ueber die
-/// Reihenfolge-Varianten bleibt an. `0` = nur die kanonische Restreihenfolge,
-/// wie sie der Heuristik-Pfad nimmt (`validation.rs::generate_valid_moves`).
-pub const MOON_ORDER_VARIANTS_DEFAULT: u8 = 1;
-
-/// Dritter Wert von [`SearchConfig::moon_order_variants`]
-/// (`PREREG_moon_stack_order.md` par.9, Stufe 3): KEIN Fan-out im Suchbaum
-/// (die Zugauswahl sieht genau EINEN Kandidaten je Zugidee, exakt wie bei
-/// `0`), und NACH der Zugwahl entscheidet [`moon_order_post_search`] ueber
-/// die Reihenfolge -- ueber den FOLGEZUSTAND, in dem der GEGNER am Zug ist.
-///
-/// Warum getrennt von `1`: `moon_order` ist heute Teil der Zugaktion, der
-/// Fan-out macht daraus bis zu sechs VERSCHIEDENE Zuege im selben
-/// Kandidatenfeld (an der Wurzel rangt Gumbel bei @400 nur
-/// `gumbel_top_m_for_budget(400)` = 16 davon). Sachlich ist der Stapelaufbau
-/// aber ein FOLGESCHRITT der Zugwahl, kein Alternativzug (par.9).
-pub const MOON_ORDER_VARIANTS_POST_SEARCH: u8 = 2;
-
-/// Groesster gueltiger Wert von [`SearchConfig::moon_order_variants`].
-pub const MOON_ORDER_VARIANTS_MAX: u8 = MOON_ORDER_VARIANTS_POST_SEARCH;
-
-/// `MOSAIC_MOON_ORDER_VARIANTS` als 0/1/2 (`PREREG_moon_stack_order.md`
-/// par.4 fuer 0/1, par.9 fuer 2).
-///
-/// `1` (Default, auch bei fehlender oder ungueltiger Variable) ist der
-/// BESTAND und zwar im starken Sinn: `build_untried_actions` faechert einen
-/// SmallFactorySun-Zug mit mindestens 2 Reststeinen weiter ueber ALLE
-/// eindeutigen Permutationen auf (`unique_moon_orders`), Prior = P(Basis) x
-/// P(Reihenfolge | Plackett-Luce). `0` legt je (Farbe, Reihe) genau EINEN
-/// Kandidaten an, mit der kanonischen Restreihenfolge aus
-/// `game::drafting_actions` -- derselben, die der Heuristik-Pfad spielt.
-/// `2` faechert wie `0` NICHT auf und schiebt die Reihenfolge in die
-/// Nachsuche ([`MOON_ORDER_VARIANTS_POST_SEARCH`]).
-///
-/// KEIN `OnceLock` -- gleiche Begruendung wie bei
-/// [`read_return_order_mode_env`]: der Wert ist ein Spec-Feld JE SEITE.
-pub(crate) fn read_moon_order_variants_env() -> u8 {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let Ok(raw) = std::env::var("MOSAIC_MOON_ORDER_VARIANTS") else {
-        return MOON_ORDER_VARIANTS_DEFAULT;
-    };
-    if raw.trim().is_empty() {
-        return MOON_ORDER_VARIANTS_DEFAULT;
-    }
-    match raw.trim().parse::<u8>() {
-        Ok(v) if v <= MOON_ORDER_VARIANTS_MAX => v,
-        _ => {
-            WARNED.get_or_init(|| {
-                eprintln!(
-                    "⚠️  MOSAIC_MOON_ORDER_VARIANTS={raw:?} ungueltig (0 kanonisch, 1 Fan-out, \
-                     2 Nachsuche) -- Fan-out (1) gilt."
-                );
-            });
-            MOON_ORDER_VARIANTS_DEFAULT
-        }
-    }
-}
-
-/// Default von [`SearchConfig::moon_order_search_sims`], dem Budget der
-/// Mondstapel-Nachsuche JE VARIANTE (`PREREG_moon_stack_order.md` par.9).
-///
-/// **Warum 256 und nicht weniger:** die Nachsuche soll den naechsten Halbzug
-/// des GEGNERS bewerten, nicht nur das Blatt (par.9: "eine reine
-/// Blattbewertung reicht dafuer NICHT"). Die Wurzelbreite eines Gumbel-Baums
-/// ist `gumbel_top_m_for_budget(sims) = clamp(round(sims/16), 4,
-/// GUMBEL_TOP_M)`; bei 256 ergibt das `round(16)` = 16 = [`GUMBEL_TOP_M`],
-/// also GENAU die Breite, die auch die erste Suche im Betrieb bekommt
-/// (`round(400/16)=25`, geklemmt auf 16). 256 ist der KLEINSTE Wert mit
-/// dieser Eigenschaft. Darunter wird die Antwort des Gegners auf einem
-/// engeren Kandidatenfeld bewertet als die Stellung, aus der sie kommt --
-/// und genau die Antwort, um die es geht (der frisch oben liegende Stein
-/// wird genommen oder eben nicht), ist eine unter vielen legalen.
-///
-/// Das Budget kommt OBENDRAUF, nicht aus dem Wurzelbudget (par.9,
-/// Nutzer-Praezisierung: "eine normale suche machen mit 400 sims im ersten
-/// schritt. dann eine nachgelagerte fuer die sonnenfelder"). Mehrkosten je
-/// betroffenem Sonnenzug: `Varianten x sims`, Varianten aus
-/// [`unique_moon_orders`] (hoechstens 3! = 6).
-///
-/// `0` schaltet die Nachsuche ab -- dann verhaelt sich `2` wie `0`
-/// (kanonische Reihenfolge, kein Fan-out).
-pub const MOON_ORDER_SEARCH_SIMS_DEFAULT: u32 = 256;
-
-/// `MOSAIC_MOON_ORDER_SEARCH_SIMS` (`PREREG_moon_stack_order.md` par.9).
-/// Nicht parsbar oder leer -> Default plus einmalige Warnung; kein Panik-Pfad
-/// (gleiche Disziplin wie [`read_moon_order_variants_env`]). KEIN `OnceLock`,
-/// aus demselben Grund: der Wert ist ein Spec-Feld JE SEITE.
-/// Rundenfenster-Skalierung der Nachsuche (`PREREG_moon_stack_order.md` par.11,
-/// Weg C3): `0` = aus (Bestand, bitidentisch), `1` = an.
-///
-/// **Was sie tut:** das Budget je Variante wird mit der RESTLAENGE der Runde
-/// gewichtet statt fest zu bleiben -- frueh in der Runde, wo noch viel
-/// passiert, rechnet die Nachsuche laenger; kurz vor dem Rundenende kuerzer.
-/// Der Faktor ist `0,5 + r / KAPAZITAET` (siehe [`moon_order_scale_factor`]),
-/// liegt also zwischen 0,5 und 1,5 und ist im Mittel rund 1 -- das A/B misst
-/// damit die VERTEILUNG der Rechenzeit, nicht ihre Menge.
-///
-/// **Warum nicht der Rundenloeser als Bewerter** (die naheliegende Form von
-/// "Rundensicht"): genau das ist in der Nacht zum 2026-09-15 an K4 gescheitert
-/// (`PREREG_round_estimate_leaf_term.md` par.7c/7d) -- ein Term, der den
-/// RUNDENSCORE an die Bewertung haengt, macht die Suche rundenscore-gierig und
-/// verliert Spalten und Spezialfelder. Der Value-Kopf schaetzt den
-/// PARTIEausgang, und das soll er behalten.
-pub const MOON_ORDER_SEARCH_SCALE_DEFAULT: u32 = 0;
-
-/// Steine, die zu Rundenbeginn im Spiel sind: 4 kleine Fabriken a 4 plus die
-/// grosse Fabrik mit 5 (`state.rs` NUM_SMALL_FACTORIES / TILES_PER_*). Das ist
-/// eine KONSTRUKTIONS-Groesse, kein gemessener Wert -- CLAUDE.md verbietet,
-/// eine Konstante auf einer unvollstaendigen Messreihe zu verankern.
-pub(crate) const MOON_ORDER_ROUND_CAPACITY: usize = crate::state::NUM_SMALL_FACTORIES
-    * crate::state::TILES_PER_SMALL_FACTORY
-    + crate::state::TILES_PER_LARGE_FACTORY;
-
-/// Noch nehmbare Steine in allen Quellen -- das Mass fuer "wie lang ist die
-/// Runde noch". Zaehlt Sonnen- UND Mondsteine, weil beide Zuege ermoeglichen.
-pub(crate) fn moon_order_round_remaining(state: &GameState) -> usize {
-    let klein: usize = state
-        .factories
-        .iter()
-        .map(|f| f.sun_tiles.len() + f.moon_stacks.iter().map(|s| s.len()).sum::<usize>())
-        .sum();
-    klein + state.large_factory.sun_tiles.len() + state.large_factory.moon_pool.len()
-}
-
-/// Skalenfaktor `0,5 + r / KAPAZITAET`, geklammert auf `[0,5; 1,5]`.
-///
-/// Die Klammerung oben ist noetig, weil die grosse Fabrik ueber die Runde
-/// Reste aufnimmt und `r` dadurch die Anfangskapazitaet ueberschreiten kann.
-pub(crate) fn moon_order_scale_factor(state: &GameState) -> f64 {
-    let r = moon_order_round_remaining(state) as f64;
-    (0.5 + r / MOON_ORDER_ROUND_CAPACITY as f64).clamp(0.5, 1.5)
-}
-
-/// `MOSAIC_MOON_ORDER_SEARCH_SCALE` (par.11). Ungueltig -> Default plus
-/// einmalige Warnung, gleiche Disziplin wie die Nachbarn.
-pub(crate) fn read_moon_order_search_scale_env() -> u32 {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let Ok(raw) = std::env::var("MOSAIC_MOON_ORDER_SEARCH_SCALE") else {
-        return MOON_ORDER_SEARCH_SCALE_DEFAULT;
-    };
-    if raw.trim().is_empty() {
-        return MOON_ORDER_SEARCH_SCALE_DEFAULT;
-    }
-    match raw.trim().parse::<u32>() {
-        Ok(v) if v <= 1 => v,
-        _ => {
-            WARNED.get_or_init(|| {
-                eprintln!(
-                    "⚠️  MOSAIC_MOON_ORDER_SEARCH_SCALE={raw:?} ungueltig (0 oder 1) --                      {MOON_ORDER_SEARCH_SCALE_DEFAULT} gilt."
-                );
-            });
-            MOON_ORDER_SEARCH_SCALE_DEFAULT
-        }
-    }
-}
-
 // ── Stichentscheid der tau-Zugwahl (MOSAIC_TAU_TIEBREAK_Q) ──────────────────
 //
 // `PREREG_asymmetric_selfplay.md` par.5e/par.5e1 (Frage 3). Wirkt NUR im
@@ -536,16 +379,15 @@ pub(crate) fn read_moon_order_search_scale_env() -> u32 {
 // wirkungslos.
 
 /// `0` = Bestand: `argmax_index` der Besuche, Gleichstand = ERSTER Eintrag in
-/// Kinderreihenfolge, ohne Q. Der Zweig der Modi 1/2 wird nicht betreten.
+/// Kinderreihenfolge, ohne Q. Der Zweig von Modus 2 wird nicht betreten.
 pub const TAU_TIEBREAK_Q_DEFAULT: u8 = 0;
-/// Modus 1: argmax der Besuche, Gleichstand nach Q gebrochen -- dieselbe
-/// Ordnung wie der `deterministic`-Zweig (`self_play::visits_then_q_index`).
-pub const TAU_TIEBREAK_Q_VISITS_THEN_Q: u8 = 1;
 /// Modus 2: unter den Halving-Ueberlebenden (`visits > 0 && visits >= n_min`,
-/// [`RootOwnStats`]) das hoechste Q; ohne Ueberlebende Rueckfall auf Modus 1.
+/// [`RootOwnStats`]) das hoechste Q; ohne Ueberlebende Rueckfall auf
+/// `self_play::visits_then_q_index` (Besuche, Gleichstand nach Q). Der frühere
+/// Modus 1 (nur diese Ordnung) ist seit Rueckbau Schritt 8 entfernt.
 pub const TAU_TIEBREAK_Q_SURVIVORS: u8 = 2;
 
-/// Gueltigkeitspruefung des Env-Textes: `0`, `1` oder `2` (getrimmt), leer =
+/// Gueltigkeitspruefung des Env-Textes: `0` oder `2` (getrimmt), leer =
 /// Default. `None` = ungueltig. Reine Funktion, damit sie ohne Prozess-Umgebung
 /// testbar ist.
 pub(crate) fn sanitize_tau_tiebreak_q(raw: &str) -> Option<u8> {
@@ -553,7 +395,7 @@ pub(crate) fn sanitize_tau_tiebreak_q(raw: &str) -> Option<u8> {
     if t.is_empty() {
         return Some(TAU_TIEBREAK_Q_DEFAULT);
     }
-    t.parse::<u8>().ok().filter(|v| *v <= TAU_TIEBREAK_Q_SURVIVORS)
+    t.parse::<u8>().ok().filter(|v| *v == TAU_TIEBREAK_Q_DEFAULT || *v == TAU_TIEBREAK_Q_SURVIVORS)
 }
 
 /// `MOSAIC_TAU_TIEBREAK_Q` (par.5e1). Ungueltig -> Default plus einmalige
@@ -569,7 +411,7 @@ pub(crate) fn read_tau_tiebreak_q_env() -> u8 {
         None => {
             WARNED.get_or_init(|| {
                 eprintln!(
-                    "WARNUNG: MOSAIC_TAU_TIEBREAK_Q={raw:?} ungueltig (0, 1 oder 2) -- \
+                    "WARNUNG: MOSAIC_TAU_TIEBREAK_Q={raw:?} ungueltig (0 oder 2) -- \
                      {TAU_TIEBREAK_Q_DEFAULT} gilt."
                 );
             });
@@ -699,28 +541,6 @@ pub(crate) fn single_pass_split_warning(search_value: bool, label_env_value: boo
             u8::from(label_env_value)
         )
     })
-}
-
-pub(crate) fn read_moon_order_search_sims_env() -> u32 {
-    static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    let Ok(raw) = std::env::var("MOSAIC_MOON_ORDER_SEARCH_SIMS") else {
-        return MOON_ORDER_SEARCH_SIMS_DEFAULT;
-    };
-    if raw.trim().is_empty() {
-        return MOON_ORDER_SEARCH_SIMS_DEFAULT;
-    }
-    match raw.trim().parse::<u32>() {
-        Ok(v) => v,
-        _ => {
-            WARNED.get_or_init(|| {
-                eprintln!(
-                    "⚠️  MOSAIC_MOON_ORDER_SEARCH_SIMS={raw:?} ungueltig (ganze Zahl >= 0) -- \
-                     {MOON_ORDER_SEARCH_SIMS_DEFAULT} gilt."
-                );
-            });
-            MOON_ORDER_SEARCH_SIMS_DEFAULT
-        }
-    }
 }
 
 pub(crate) fn read_return_order_mode_env() -> u8 {

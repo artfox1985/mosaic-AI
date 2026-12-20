@@ -25,7 +25,6 @@
       "seed": 20277000,
       "games": 1500,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0
       }
     },
@@ -37,7 +36,6 @@
       "seed": 20277500,
       "games": 1500,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0
       }
     }

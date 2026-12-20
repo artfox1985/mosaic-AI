@@ -192,23 +192,17 @@ impl crate::search_common::SearchNode for Node {
 /// Gibt `(sortierte Kandidaten, Basis-Aktionszahl VOR Moon-Order-Expansion)`
 /// zurück; letzteres bleibt für den DFS-Solver-Blattwert unverändert.
 ///
-/// `moon_order_variants` (`PREREG_moon_stack_order.md` par.4): `1` = Bestand
-/// (Fan-out, siehe unten), `0` = nur die kanonische Restreihenfolge, also
-/// genau ein Kandidat je (Farbe, Reihe) wie im Heuristik-Pfad. Bei `1` ist
-/// der Ablauf bitidentisch zum Zustand vor dem Knopf -- der Zweig unten wird
-/// unveraendert betreten. `2` (par.9, Stufe 3) verhaelt sich HIER exakt wie
-/// `0`: die Reihenfolge ist kein Alternativzug mehr, sondern ein
-/// Folgeschritt, und wird nach der Zugwahl von [`moon_order_post_search`]
-/// bestimmt.
+/// Die Mondreihenfolge faechert immer auf (Fan-out, siehe unten); die frueheren
+/// Knopfwerte `0` (kanonische Reihenfolge) und `2` (Nachsuche) sind mit dem
+/// Rueckbau Schritt 8 entfernt (`PREREG_moon_stack_order.md`, Nachtrag).
 pub(super) fn build_untried_actions(
     state: &GameState,
     logits: &[f32],
     moon_scores: &[f32; 5],
     skip_cutoff: bool,
-    moon_order_variants: u8,
 ) -> (Vec<(Action, f32)>, usize) {
     let (acts, n, _members) =
-        build_untried_actions_dice(state, logits, moon_scores, skip_cutoff, moon_order_variants, None, None);
+        build_untried_actions_dice(state, logits, moon_scores, skip_cutoff, None, None);
     (acts, n)
 }
 
@@ -216,7 +210,7 @@ pub(super) fn build_untried_actions(
 /// der Wurzel (`skip_cutoff`), Mond-Scores 0, Bestandsknopf.
 #[cfg(test)]
 pub(crate) fn untried_priors_for_test(state: &GameState, logits: &[f32]) -> Vec<(Action, f32)> {
-    build_untried_actions(state, logits, &[0.0; 5], true, MOON_ORDER_VARIANTS_DEFAULT).0
+    build_untried_actions(state, logits, &[0.0; 5], true).0
 }
 
 /// Gilt an diesem Zustand die Zusammenfassung der Plattenaktionen zu EINER
@@ -248,7 +242,6 @@ pub(super) fn build_untried_actions_dice(
     logits: &[f32],
     moon_scores: &[f32; 5],
     skip_cutoff: bool,
-    moon_order_variants: u8,
     dice_side: Option<usize>,
     dice_last_round: Option<u32>,
 ) -> (Vec<(Action, f32)>, usize, Option<Vec<(Action, f32)>>) {
@@ -283,19 +276,6 @@ pub(super) fn build_untried_actions_dice(
     // Kandidaten: SmallFactorySun mit ≥2 Restfliesen → alle eindeutigen Moon-
     // Order-Permutationen, Prior = P(Basis) × P(Order | Plackett-Luce). Alle
     // anderen Aktionen unverändert 1:1.
-    //
-    // `PREREG_moon_stack_order.md` par.4: bei `moon_order_variants == 0` wird
-    // der Zweig gar nicht betreten -- jede Aktion faellt in den 1:1-Pfad
-    // darunter und behaelt die KANONISCHE Restreihenfolge, die
-    // `game::drafting_actions` schon mitbringt (`validation.rs::
-    // generate_valid_moves` filtert `sun_tiles` in Fabrik-Reihenfolge). Genau
-    // die eine Reihenfolge, die auch der Heuristik-Pfad spielt.
-    //
-    // par.9 (Stufe 3): `2` faellt in DENSELBEN 1:1-Pfad. Die Bedingung ist
-    // deshalb bewusst `== MOON_ORDER_VARIANTS_DEFAULT` und nicht mehr
-    // `!= 0` -- nur der Bestandswert `1` faechert auf. Damit ist die
-    // Kandidatenzahl bei `2` Zug fuer Zug die von `0`, und der A/B "2 gegen
-    // 0" misst die Reihenfolge ALLEIN, ohne Verdraengung im Wurzelfenster.
     let mut acts: Vec<(Action, f32)> = Vec::with_capacity(base_actions.len());
     for (act, id) in base_actions.into_iter().zip(ids.into_iter()) {
         let base_p = *p_base.get(&id).unwrap_or(&0.0);
@@ -308,7 +288,6 @@ pub(super) fn build_untried_actions_dice(
             // ausgeschaltetem Tor ist die Bedingung `true` und der Zweig exakt
             // der Bestand.
             if !crate::game::moon_order_node_applies(state, m)
-                && moon_order_variants == MOON_ORDER_VARIANTS_DEFAULT
                 && m.take.source == TakeSource::SmallFactorySun
                 && m.take.moon_order.len() >= 2
             {
@@ -655,9 +634,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
             &logits,
             &moon_scores,
             skip_cutoff,
-            // `PREREG_moon_stack_order.md` par.4: der Wirkort des Knopfs.
-            // Default 1 = Fan-out wie bisher, bitidentisch.
-            search_config.moon_order_variants,
             // Klasse W (par.3b): `None` = Bestand, keine Zusammenfassung.
             search_config.dome_dice_side,
             // par.5d: Rundengrenze der Wuerfelphase, `None` = keine.

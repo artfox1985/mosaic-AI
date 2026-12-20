@@ -220,14 +220,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
     // Ohne Klasse W ist `search_config` unveraendert (Feld bleibt `None`).
     let (search_config, agent_configs) =
         side_search_configs(search_config, dice_side, dome_dice_last_round);
-    // par.5e1 Frage 3: Stichentscheid-Seite. Bei AUS (Default) ist
-    // `tiebreak_side_configs` die Identitaet und `tiebreak_side` `None`; kein
-    // RNG-Zug in keinem Fall (Seite aus dem Hash von `game_seed`). Nie im
-    // Ausflug (`run_net_self_play` lehnt die Kombination ab).
-    let tiebreak_on = tau_tiebreak_side_enabled() && !excursion_run;
-    let tiebreak_side: Option<usize> = tiebreak_on.then(|| tiebreak_side_for(game_seed));
-    let (search_config, agent_configs) =
-        tiebreak_side_configs(search_config, agent_configs, tiebreak_on, tiebreak_side);
     let agent_config =|player: usize| -> crate::net_mcts::SearchConfig { agent_configs[player] };
     let sims: [u32; 2] = [base_sims, base_sims];
     let agent0 = NetSelfPlayAgent {
@@ -333,8 +325,6 @@ pub(super) fn play_net_self_play_game_with_dice<R: Rng + ?Sized>(
             c_puct,
             search_config,
         }),
-        // par.5e1: nur das Stempelfeld; der Modus sitzt in `agent_configs`.
-        tiebreak_side,
     };
     let out = match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,

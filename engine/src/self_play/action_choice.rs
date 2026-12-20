@@ -132,10 +132,10 @@ pub(super) fn survivor_best_q_index(
     stats.iter().position(|(a, _, _)| *a == best.0)
 }
 
-/// Index der GESPIELTEN Aktion im tau-Zweig fuer die Modi 1 und 2 von
+/// Index der GESPIELTEN Aktion im tau-Zweig fuer Modus 2 von
 /// `SearchConfig::tau_tiebreak_q` (par.5e1). Modus 0 ruft diese Funktion NICHT
-/// (Bestand bleibt `argmax_index`). Modus 2 faellt ohne Ueberlebende auf Modus 1
-/// zurueck. Kein RNG, kein Netz.
+/// (Bestand bleibt `argmax_index`). Modus 2 faellt ohne Ueberlebende auf
+/// `visits_then_q_index` zurueck. Kein RNG, kein Netz.
 pub(super) fn tau_tiebreak_index(
     stats: &[(Action, u32, f64)],
     own: Option<&crate::net_mcts::RootOwnStats>,

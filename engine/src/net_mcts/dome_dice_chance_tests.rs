@@ -58,7 +58,7 @@ fn collapse_replaces_plate_actions_by_one_edge_with_summed_prior() {
     let logits = synthetic_logits(5);
     let moon = [0f32; 5];
     let run = |s: &GameState, side: Option<usize>| {
-        build_untried_actions_dice(s, &logits, &moon, true, MOON_ORDER_VARIANTS_DEFAULT, side, None)
+        build_untried_actions_dice(s, &logits, &moon, true, side, None)
     };
     let (plain, n_plain, m_plain) = run(&st, None);
     assert!(m_plain.is_none());
@@ -197,7 +197,7 @@ fn collapse_respects_dice_last_round() {
     let logits = synthetic_logits(5);
     let moon = [0f32; 5];
     let run = |s: &GameState, side: Option<usize>, last: Option<u32>| {
-        build_untried_actions_dice(s, &logits, &moon, true, MOON_ORDER_VARIANTS_DEFAULT, side, last)
+        build_untried_actions_dice(s, &logits, &moon, true, side, last)
     };
     let (a, _, ma) = run(&st1, Some(w), Some(1));
     let (b, _, mb) = run(&st1, Some(w), None);

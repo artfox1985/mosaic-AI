@@ -33,7 +33,6 @@ fn all_seed_distinguishers_are_pairwise_distinct() {
         ("DOME_DICE_SIDE_DISTINGUISHER", DOME_DICE_SIDE_DISTINGUISHER),
         ("DOME_DICE_SEED_DISTINGUISHER", DOME_DICE_SEED_DISTINGUISHER),
         ("DOME_DICE_SEARCH_SEED_DISTINGUISHER", DOME_DICE_SEARCH_SEED_DISTINGUISHER),
-        ("TIEBREAK_SIDE_DISTINGUISHER", TIEBREAK_SIDE_DISTINGUISHER),
         ("LABEL_SEED_DISTINGUISHER", LABEL_SEED_DISTINGUISHER),
         ("LEAF_SAMPLE_SEED_DISTINGUISHER", LEAF_SAMPLE_SEED_DISTINGUISHER),
         ("TILING_SEARCH_SEED_DISTINGUISHER", TILING_SEARCH_SEED_DISTINGUISHER),
@@ -41,7 +40,6 @@ fn all_seed_distinguishers_are_pairwise_distinct() {
         ("RETURN_ORDER_NODE_SEED_DISTINGUISHER", RETURN_ORDER_NODE_SEED_DISTINGUISHER),
         ("DEVIATE_SEED_DISTINGUISHER", DEVIATE_SEED_DISTINGUISHER),
         ("EXCURSION_SEED_DISTINGUISHER", EXCURSION_SEED_DISTINGUISHER),
-        ("MOON_ORDER_SEARCH_SEED_DISTINGUISHER", crate::net_mcts::MOON_ORDER_SEARCH_SEED_DISTINGUISHER),
         (
             "ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER",
             crate::round_transition::ROUND_TRANSITION_LEAF_SEED_DISTINGUISHER,
@@ -69,10 +67,9 @@ fn leaf_sample_k_parses_and_defaults_off() {
     assert!(parse_leaf_sample_k(Some("-1")).is_err());
     assert!(parse_leaf_sample_k(Some("2.5")).is_err());
     assert!(parse_leaf_sample_k(Some("1000000")).is_err());
-    assert!(leaf_sample_conflict(0, true, true).is_none(), "aus: nie ein Konflikt");
-    assert!(leaf_sample_conflict(4, false, false).is_none());
-    assert!(leaf_sample_conflict(4, true, false).is_some());
-    assert!(leaf_sample_conflict(4, false, true).is_some());
+    assert!(leaf_sample_conflict(0, true).is_none(), "aus: nie ein Konflikt");
+    assert!(leaf_sample_conflict(4, false).is_none());
+    assert!(leaf_sample_conflict(4, true).is_some());
 }
 
 /// Schalter AN aendert die Hauptpartie nicht: dieselbe Partie mit und ohne

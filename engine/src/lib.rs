@@ -1117,26 +1117,10 @@ fn engine_config_json() -> String {
         // enthaelt, darum im Manifest; OnceLock-Regel wie oben. Als Zahl
         // gemeldet, weil die Variable als Zahl gesetzt wird.
         "excursion_kl_weight": u8::from(crate::self_play::excursion_kl_weight_enabled()),
-        // PREREG_moon_stack_order.md par.4: Fan-out ueber die Reihenfolge der
-        // Mondsteine nach einem Sonnenzug (1 = Bestand, 0 = nur die kanonische
-        // Reihenfolge). Aus demselben Grund im Manifest wie `return_order_mode`
-        // darueber -- ein fehlendes Flag ist ein stiller Default, und hier ist
-        // der stille Default AN.
-        "moon_order_variants": crate::net_mcts::SearchConfig::from_env().moon_order_variants,
-        // PREREG_moon_stack_order.md par.9: Budget der Mondstapel-Nachsuche JE
-        // VARIANTE. Wirkt nur bei `moon_order_variants == 2`, gehoert aber aus
-        // demselben Grund ins Manifest wie der Knopf darueber -- ein Lauf mit
-        // Wert 2 waere sonst nachtraeglich nicht von einem anderen Budget zu
-        // unterscheiden.
-        "moon_order_search_sims": crate::net_mcts::SearchConfig::from_env().moon_order_search_sims,
-        "moon_order_search_scale": crate::net_mcts::SearchConfig::from_env().moon_order_search_scale,
         // PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der tau-Zugwahl
         // (0 = Bestand). Aendert die GESPIELTEN Zuege der Erzeugung, darum im
         // Manifest; Env-Default der Seiten ohne Spec-Feld, wie der Knopf darueber.
         "tau_tiebreak_q": crate::net_mcts::SearchConfig::from_env().tau_tiebreak_q,
-        // par.5e1 Frage 3: Seitenknopf (eine Seite je Partie mit dem Modus darueber,
-        // Record-Feld `tiebreak_side`). Als Zahl wie `excursion_kl_weight`.
-        "tau_tiebreak_side": u8::from(crate::self_play::tau_tiebreak_side_enabled()),
         // PREREG_entity_g2_generation_sims.md par.4c: Record-Feld `played_action`
         // (MOSAIC_RECORD_PLAYED_ACTION=1). Der Rezept-Waechter
         // des Zugvergleichs verlangt `true`; ein Wheel ohne den Schluessel
@@ -1151,7 +1135,7 @@ fn engine_config_json() -> String {
         // PREREG_round_transition_search_sampling.md par.16.10: Netz-
         // Stichentscheid im Tiling (1 = Bestand, 0 = exakte Punkte
         // entscheiden). Gehoert aus demselben Grund ins Manifest wie
-        // `moon_order_variants` darueber -- der stille Default ist AN, und ein
+        // die Knoepfe darueber -- der stille Default ist AN, und ein
         // Lauf mit abgeschaltetem Zweig waere sonst nachtraeglich nicht von
         // einem Bestandslauf zu unterscheiden.
         "net_tiling_tiebreak": crate::net_mcts::SearchConfig::from_env().net_tiling_tiebreak,

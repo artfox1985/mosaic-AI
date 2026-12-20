@@ -186,7 +186,7 @@ fn build_untried_actions_truncates_long_tail_for_peaked_policy() {
     logits[spike_id] = 10.0;
     let moon_scores = [0.0f32; 5];
 
-    let (acts, n_base) = build_untried_actions(&state, &logits, &moon_scores, false, MOON_ORDER_VARIANTS_DEFAULT);
+    let (acts, n_base) = build_untried_actions(&state, &logits, &moon_scores, false);
     assert!(!acts.is_empty());
     assert!(
         acts.len() < n_base,
@@ -206,7 +206,7 @@ fn build_untried_actions_priors_reach_cutoff_and_expand_moon_orders() {
     let logits = vec![0.1f32; NUM_ACTIONS];
     let moon_scores = [1.0f32, 0.5, -0.5, 2.0, 0.0];
 
-    let (acts, n_base) = build_untried_actions(&state, &logits, &moon_scores, false, MOON_ORDER_VARIANTS_DEFAULT);
+    let (acts, n_base) = build_untried_actions(&state, &logits, &moon_scores, false);
     assert!(!acts.is_empty());
 
     // Kandidaten sind auf den POLICY_MASS_CUTOFF-Präfix gekappt (Long Tail
@@ -286,7 +286,7 @@ fn build_untried_actions_dome_slot_candidates_get_independent_direct_priors() {
     logits[target_id] = 5.0;
     let moon_scores = [0f32; 5];
 
-    let (acts, _n) = build_untried_actions(&state, &logits, &moon_scores, false, MOON_ORDER_VARIANTS_DEFAULT);
+    let (acts, _n) = build_untried_actions(&state, &logits, &moon_scores, false);
 
     let target_p = acts
         .iter()
@@ -322,7 +322,7 @@ fn build_untried_actions_draw_stack_candidates_carry_positive_mass() {
 
     let logits = vec![0.1f32; NUM_ACTIONS];
     let moon_scores = [0f32; 5];
-    let (acts, _n) = build_untried_actions(&state, &logits, &moon_scores, false, MOON_ORDER_VARIANTS_DEFAULT);
+    let (acts, _n) = build_untried_actions(&state, &logits, &moon_scores, false);
 
     let draw_stack_sum: f64 = acts
         .iter()
@@ -743,21 +743,10 @@ fn search_config_off() -> SearchConfig {
         special_unlock_beta: SPECIAL_UNLOCK_BETA_DEFAULT,
         return_order_mode: 0,
         start_by_search: 0,
-        // AUSNAHME von "nichts ist an": der BESTAND dieses Knopfs IST
-        // der eingeschaltete Zustand (PREREG_moon_stack_order.md par.4,
-        // Fan-out seit 2026-07-01 ohne Knopf). `0` waere hier eine
-        // Verhaltensaenderung, kein Nullpunkt.
-        moon_order_variants: MOON_ORDER_VARIANTS_DEFAULT,
-        // Wird bei `moon_order_variants != 2` nie gelesen; der Default
-        // steht hier trotzdem, damit der Helfer die Umgebung nicht
-        // braucht.
-        moon_order_search_sims: MOON_ORDER_SEARCH_SIMS_DEFAULT,
-        moon_order_search_scale: MOON_ORDER_SEARCH_SCALE_DEFAULT,
         tau_tiebreak_q: TAU_TIEBREAK_Q_DEFAULT,
         round_transition_leaf: ROUND_TRANSITION_LEAF_DEFAULT,
         round_transition_leaf_ctx: None,
-        // ZWEITE AUSNAHME von "nichts ist an" (wie `moon_order_variants`
-        // darueber): der BESTAND dieses Knopfs IST der eingeschaltete
+        // AUSNAHME von "nichts ist an": der BESTAND dieses Knopfs IST der eingeschaltete
         // Zustand (par.16.10, bis 2026-09-17 die Konstante
         // `NET_TILING_TIEBREAK_ENABLED = true`). `0` waere hier eine
         // Verhaltensaenderung, kein Nullpunkt.
@@ -972,16 +961,11 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
     let env_on = [("envelope_search_c", "1.0"), ("envelope_projection_mode", "1")];
 
     let mut rows: Vec<SpecRow> = vec![
-        // ── par.5e1 (PREREG_asymmetric_selfplay.md): tau_tiebreak_q optional; 1 und 2 kommen an ──
+        // ── par.5e1 (PREREG_asymmetric_selfplay.md): tau_tiebreak_q optional; 2 kommt an, 1 ist entfernt ──
         spec_row(
             "tau_tiebreak_q fehlt: Bestand 0",
             spec_min(""),
             SpecExpect::Accept(|_, c| c.tau_tiebreak_q == TAU_TIEBREAK_Q_DEFAULT && c.tau_tiebreak_q == 0),
-        ),
-        spec_row(
-            "tau_tiebreak_q 1",
-            spec_min(&format!(r#", "tau_tiebreak_q": {TAU_TIEBREAK_Q_VISITS_THEN_Q}"#)),
-            SpecExpect::Accept(|_, c| c.tau_tiebreak_q == TAU_TIEBREAK_Q_VISITS_THEN_Q),
         ),
         spec_row(
             "tau_tiebreak_q 2",
@@ -1397,7 +1381,7 @@ fn search_config_from_spec_file_optional_fields_variants_and_rejections() {
 
     // Ungueltige Werte: harter Fehler, die Meldung nennt das Feld.
     const BAD_FLAG: [(&str, &str); 3] = [("zwei", "2"), ("halb", "0.5"), ("text", r#""x""#)];
-    bad_value_rows(&mut rows, "tau_tiebreak_q", &[("three", "3"), ("frac", "1.5"), ("text", r#""x""#)]);
+    bad_value_rows(&mut rows, "tau_tiebreak_q", &[("one", "1"), ("three", "3"), ("frac", "1.5"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "net_tiling_tiebreak", &[("zwei", "2"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "floor_shaping_w", &[("neg", "-0.1"), ("text", r#""x""#)]);
     bad_value_rows(&mut rows, "tiling_value_select", &BAD_FLAG);
@@ -1532,7 +1516,7 @@ const SPEC_MIN_FIELDS: &str = r#""implicit_minimax_alpha": 0.0, "long_row_init_s
 fn tau_tiebreak_q_env_text_is_sanitized() {
     assert_eq!(sanitize_tau_tiebreak_q(""), Some(0));
     assert_eq!(sanitize_tau_tiebreak_q(" 0 "), Some(0));
-    assert_eq!(sanitize_tau_tiebreak_q("1"), Some(1));
+    assert_eq!(sanitize_tau_tiebreak_q("1"), None, "Modus 1 ist entfernt");
     assert_eq!(sanitize_tau_tiebreak_q("2"), Some(2));
     assert_eq!(sanitize_tau_tiebreak_q("3"), None);
     assert_eq!(sanitize_tau_tiebreak_q("-1"), None);
@@ -2102,63 +2086,6 @@ fn search_config_spec_two_pass_fields_are_optional_validated_and_exclusive() {
     }
 }
 
-/// Review-Befund #8 (`PREREG_moon_stack_order.md` par.13): die
-/// Mondstapel-Nachsuche sucht auf einem Zustand, in dem der GEGNER am Zug
-/// ist, aber FUER den Ziehenden. Mit ausdruecklichem Betrachter bleibt
-/// dessen eigener Rueckgabe-Block in echter Reihenfolge, der fremde wird in
-/// sich gemischt; der Alt-Pfad (`None` = `current_player`) tat genau das
-/// Umgekehrte. Beide Rollen (Ziehender 0 und 1), also auch der gespiegelte
-/// Zustand.
-#[test]
-fn moon_post_search_determinizes_for_the_mover_not_for_the_player_to_move() {
-    for mover in 0..2usize {
-        let mut rng = StdRng::seed_from_u64(11 + mover as u64);
-        let mut base = setup_new_game(names(), 0, &mut rng);
-        base.note_dome_pool_return(3, mover);
-        base.note_dome_pool_return(3, 1 - mover);
-        assert!(crate::state::dome_pool_knowledge_is_consistent(&base));
-        // `next` in `moon_order_post_search`: der Gegner ist am Zug.
-        base.current_player = 1 - mover;
-        let n = base.dome_tile_pool.len();
-        let own = n - 6..n - 3;
-        let foreign = n - 3..n;
-        let ids = |s: &GameState| s.dome_tile_pool.iter().map(|t| t.tile_id).collect::<Vec<_>>();
-        let own_before = ids(&base)[own.clone()].to_vec();
-        let foreign_before = ids(&base)[foreign.clone()].to_vec();
-
-        let (mut foreign_mixed_new, mut own_mixed_old) = (0usize, 0usize);
-        for seed in 0u64..200 {
-            let mut s = base.clone();
-            let mut r = StdRng::seed_from_u64(seed);
-            determinize_root_for(&mut s, Some(mover), &mut r);
-            let after = ids(&s);
-            assert_eq!(
-                &after[own.clone()],
-                &own_before[..],
-                "Ziehender {mover}, seed {seed}: eigener Block muss in echter Reihenfolge bleiben"
-            );
-            if after[foreign.clone()] != foreign_before[..] {
-                foreign_mixed_new += 1;
-            }
-
-            let mut t = base.clone();
-            let mut r = StdRng::seed_from_u64(seed);
-            determinize_root_for(&mut t, None, &mut r);
-            let after_old = ids(&t);
-            assert_eq!(
-                &after_old[foreign.clone()],
-                &foreign_before[..],
-                "Ziehender {mover}, seed {seed}: der Alt-Pfad sieht den Gegnerblock als Orakel"
-            );
-            if after_old[own.clone()] != own_before[..] {
-                own_mixed_old += 1;
-            }
-        }
-        assert!(foreign_mixed_new > 0, "Ziehender {mover}: der fremde Block muss gemischt werden");
-        assert!(own_mixed_old > 0, "Ziehender {mover}: Kontrolle, der Alt-Pfad mischte den eigenen");
-    }
-}
-
 /// Bitidentitaet des Bestands: `determinize_root_for(None)` ist Zug fuer
 /// Zug `determinize_hidden_information` -- gleicher Zustand UND gleicher
 /// RNG-Verbrauch. Daran haengt, dass jede Suche ausser der
@@ -2679,40 +2606,6 @@ fn net_eval_failure_counter_counts_and_resets() {
     );
 }
 
-/// `PREREG_moon_stack_order.md` par.4, Default-Zusage: der ungesetzte
-/// Knopf und der ausdrueckliche Wert `1` liefern DIESELBE Kandidatenliste
-/// samt Priors -- und diese Liste behaelt die volle Basis-Masse (die
-/// Aufteilung ueber die Permutationen erzeugt und verliert nichts).
-#[test]
-fn build_untried_actions_moon_order_variants_default_is_the_fan_out_bestand() {
-    let mut rng = StdRng::seed_from_u64(7);
-    let state = setup_new_game(names(), 0, &mut rng);
-    let logits: Vec<f32> = (0..NUM_ACTIONS).map(|i| (i % 13) as f32 * 0.07).collect();
-    let moon_scores = [0.3f32, -1.2, 0.8, 0.0, 1.9];
-
-    let (acts_default, n_default) =
-        build_untried_actions(&state, &logits, &moon_scores, true, MOON_ORDER_VARIANTS_DEFAULT);
-    let (acts_one, n_one) = build_untried_actions(&state, &logits, &moon_scores, true, 1);
-    assert_eq!(n_default, n_one);
-    assert_eq!(acts_default.len(), acts_one.len());
-    for ((a, pa), (b, pb)) in acts_default.iter().zip(acts_one.iter()) {
-        assert_eq!(a, b);
-        assert_eq!(pa.to_bits(), pb.to_bits(), "Priors muessen bitgleich sein");
-    }
-
-    // Masse-Erhaltung gegen den ausgeschalteten Fan-out: dieselbe
-    // Gesamtmasse, nur anders verteilt.
-    let (acts_off, _) = build_untried_actions(&state, &logits, &moon_scores, true, 0);
-    let sum_on: f64 = acts_default.iter().map(|(_, p)| *p as f64).sum();
-    let sum_off: f64 = acts_off.iter().map(|(_, p)| *p as f64).sum();
-    assert!(
-        (sum_on - sum_off).abs() < 1e-4,
-        "Prior-Gesamtmasse muss gleich bleiben: an {sum_on}, aus {sum_off}"
-    );
-}
-
-// ── Stufe 3: Nachsuche statt Fan-out (PREREG_moon_stack_order.md par.9) ──
-
 /// Die beiden ID-Helfer der Startsetzung muessen EXAKT das liefern, was
 /// `features::action_to_id` fuer dieselbe Aktion liefert -- sonst
 /// zoegen Prior und Trainingsziel an verschiedenen Stellen des
@@ -3116,7 +3009,6 @@ fn k7_net_without_moon_loads_and_searches() {
         assert_eq!((r.3.len(), r.4.len()), (1, 1));
     }
 
-    assert_eq!(net_moon_scores(&net, &state), [0.0f32; 5]);
     let seq = [TileColor::Rot, TileColor::Blau, TileColor::Gelb];
     let perm = [TileColor::Gelb, TileColor::Rot, TileColor::Blau];
     assert_eq!(plackett_luce_prob(&[0.0; 5], &seq), plackett_luce_prob(&[0.0; 5], &perm));
@@ -3902,8 +3794,8 @@ fn ort_cuda_matches_tract_gumbel_root_selection() {
             for (j, s) in moon_o.iter().take(5).enumerate() {
                 moon_arr_o[j] = *s;
             }
-            let (acts_t, _) = build_untried_actions(state, policy_t, &moon_arr_t, true, MOON_ORDER_VARIANTS_DEFAULT);
-            let (acts_o, _) = build_untried_actions(state, policy_o, &moon_arr_o, true, MOON_ORDER_VARIANTS_DEFAULT);
+            let (acts_t, _) = build_untried_actions(state, policy_t, &moon_arr_t, true);
+            let (acts_o, _) = build_untried_actions(state, policy_o, &moon_arr_o, true);
             assert_eq!(
                 acts_t.len(),
                 acts_o.len(),
@@ -4065,8 +3957,8 @@ fn ort_cuda_single_deviation_gap_diagnostic() {
             for (j, s) in moon_o.iter().take(5).enumerate() {
                 moon_arr_o[j] = *s;
             }
-            let (acts_t, _) = build_untried_actions(state, policy_t, &moon_arr_t, true, MOON_ORDER_VARIANTS_DEFAULT);
-            let (acts_o, _) = build_untried_actions(state, policy_o, &moon_arr_o, true, MOON_ORDER_VARIANTS_DEFAULT);
+            let (acts_t, _) = build_untried_actions(state, policy_t, &moon_arr_t, true);
+            let (acts_o, _) = build_untried_actions(state, policy_o, &moon_arr_o, true);
             assert_eq!(acts_t.len(), acts_o.len(), "record #{record_index}: unterschiedliche Kandidatenzahl nach Moon-Expansion?!");
             let n_root = acts_t.len();
             let m_prime = m_for_400_sims.min(n_root);
@@ -4351,7 +4243,7 @@ fn ort_cuda_topm_distribution_vs_selfcontrol() {
             for (k, s) in moon.iter().take(5).enumerate() {
                 moon_arr[k] = *s;
             }
-            let (acts, _) = build_untried_actions(state, policy, &moon_arr, true, MOON_ORDER_VARIANTS_DEFAULT);
+            let (acts, _) = build_untried_actions(state, policy, &moon_arr, true);
             let n_root = acts.len();
             let m_prime = m_for_400_sims.min(n_root);
             if m_prime < n_root {
@@ -4520,9 +4412,9 @@ fn ort_cuda_topm_distribution_vs_selfcontrol() {
             moon_arr_inter[j] = *s;
         }
 
-        let (acts_tract, _) = build_untried_actions(state, &tract_policy[i], &moon_arr_tract, true, MOON_ORDER_VARIANTS_DEFAULT);
-        let (acts_ort, _) = build_untried_actions(state, o_policy, &moon_arr_ort, true, MOON_ORDER_VARIANTS_DEFAULT);
-        let (acts_inter, _) = build_untried_actions(state, &inter_policy, &moon_arr_inter, true, MOON_ORDER_VARIANTS_DEFAULT);
+        let (acts_tract, _) = build_untried_actions(state, &tract_policy[i], &moon_arr_tract, true);
+        let (acts_ort, _) = build_untried_actions(state, o_policy, &moon_arr_ort, true);
+        let (acts_inter, _) = build_untried_actions(state, &inter_policy, &moon_arr_inter, true);
         let n_root = acts_tract.len();
         assert_eq!(acts_ort.len(), n_root, "record #{record_index}: ORT-Kandidatenzahl weicht ab?!");
         assert_eq!(acts_inter.len(), n_root, "record #{record_index}: verschraenkte Kandidatenzahl weicht ab?!");
@@ -4775,8 +4667,8 @@ fn interleaved_matches_synchronous_gumbel_root_selection() {
         for (j, s) in inter_moon.iter().take(5).enumerate() {
             moon_arr_inter[j] = *s;
         }
-        let (acts_sync, _) = build_untried_actions(state, &sync_policy[i], &moon_arr_sync, true, MOON_ORDER_VARIANTS_DEFAULT);
-        let (acts_inter, _) = build_untried_actions(state, &inter_policy, &moon_arr_inter, true, MOON_ORDER_VARIANTS_DEFAULT);
+        let (acts_sync, _) = build_untried_actions(state, &sync_policy[i], &moon_arr_sync, true);
+        let (acts_inter, _) = build_untried_actions(state, &inter_policy, &moon_arr_inter, true);
         assert_eq!(acts_sync.len(), acts_inter.len(), "record #{}: unterschiedliche Kandidatenzahl?!", record_indices[i]);
         let n_root = acts_sync.len();
         let m_prime = m_for_400_sims.min(n_root);

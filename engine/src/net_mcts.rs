@@ -38,7 +38,7 @@ use serde_json::{json, Value};
 use crate::features::action_to_id;
 use crate::game::{drafting_actions, Game};
 use crate::mcts::{label_search_move, SearchMove};
-use crate::moves::{Action, Move, TakeSource};
+use crate::moves::{Action, TakeSource};
 use crate::net::{softmax, Net};
 use crate::self_play::action_to_env_dict;
 use crate::state::{GameState, Phase};
@@ -71,7 +71,7 @@ pub use knobs::*;
 pub(crate) use leaf_eval::*;
 pub(crate) use leaf_sampler::*;
 pub use leaf_value::*;
-pub use moon_order::*;
+use moon_order::*;
 pub use node::*;
 pub use node_sims_diag::*;
 pub use reuse::*;
@@ -542,11 +542,9 @@ fn build_gumbel_tree_for<R: Rng + ?Sized>(
 ///
 /// `None` = Bestand: Betrachter ist `state.current_player`
 /// ([`determinize_hidden_information`]), bitidentisch. `Some(pi)` braucht eine
-/// Suche, deren Wurzel NICHT beim Suchenden liegt -- die Mondstapel-Nachsuche
-/// ([`moon_order_post_search`]) bewertet den Folgezustand, in dem der GEGNER am
-/// Zug ist, gesucht wird aber fuer den Spieler, der den Mondzug macht (Review-
-/// Befund #8, `PREREG_moon_stack_order.md` par.13). Gleiche Bauform wie
-/// [`search_start_placement`].
+/// Suche, deren Wurzel NICHT beim Suchenden liegt (die frueher einzige Nutzerin,
+/// die Mondstapel-Nachsuche, ist seit Rueckbau Schritt 8 entfernt). Gleiche
+/// Bauform wie [`search_start_placement`].
 fn determinize_root_for<R: Rng + ?Sized>(state: &mut GameState, viewer: Option<usize>, rng: &mut R) {
     match viewer {
         None => determinize_hidden_information(state, rng),
@@ -1120,7 +1118,7 @@ fn build_net_tree<R: Rng + ?Sized>(
 
 /// [`build_net_tree`] mit optionalem BETRACHTER der Wurzel-Determinisierung
 /// ([`determinize_root_for`]). `None` ist der Bestand und wird von allen
-/// Aufrufern ausser [`moon_order_post_search`] benutzt.
+/// Aufrufern benutzt.
 #[allow(clippy::too_many_arguments)]
 fn build_net_tree_for<R: Rng + ?Sized>(
     net_policy: &Net,
@@ -1390,11 +1388,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
         // Finalisten), Schatten DANACH (der Zug ist dann fertig, siehe `world_check_shadow`).
         // Bei `world_check` 0 (Bestand) beide Aufrufe die Identitaet ohne Zugriff.
         let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
-        // `PREREG_moon_stack_order.md` par.9: Early-Out bei jedem anderen
-        // Wert als 2 -- unveraendert bitidentisch.
-        let chosen = moon_order_post_search(
-            net, None, state, nodes[best].action.clone(), c_puct, rng, search_config,
-        );
+        let chosen = nodes[best].action.clone();
         world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
         return chosen;
     }
@@ -1408,7 +1402,7 @@ pub fn net_search_drafting_action<R: Rng + ?Sized>(
         .into_iter()
         .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(a, _)| a);
-    moon_order_post_search(net, None, state, chosen, c_puct, rng, search_config)
+    chosen
 }
 
 /// Arena-Einstieg MIT Teilbaum-Wiederverwendung (`PREREG_tree_reuse.md`
@@ -1476,7 +1470,7 @@ pub fn net_search_drafting_action_reuse<R: Rng + ?Sized>(
     // bei `world_check` 0 die Identitaet ohne Zugriff.
     let best = world_check_active(net, state, &nodes, best, sims, rng, search_config);
     let action = nodes[best].action.clone();
-    let chosen = moon_order_post_search(net, None, state, action, c_puct, rng, search_config);
+    let chosen = action;
     world_check_shadow(net, state, &nodes, best, sims, rng, search_config);
     *retained = Some(RetainedTree { nodes });
     chosen
@@ -1514,19 +1508,7 @@ pub fn net_search_drafting_action_hybrid<R: Rng + ?Sized>(
             net_policy, Some(net_value), state, sims, c_puct, add_root_noise, rng, None, None, search_config,
         );
         let best = select_final_root_child(&nodes)?;
-        // par.9: die Nachsuche nutzt dieselbe Kopf-/Blatt-Trennung wie die
-        // Hauptsuche -- Moon-Prior aus `net_policy`, Blattwert aus
-        // `net_value`. Bei gleichen Netzen ist das derselbe Codepfad wie
-        // oben (Paritaets-Zusage dieser Funktion).
-        return moon_order_post_search(
-            net_policy,
-            Some(net_value),
-            state,
-            nodes[best].action.clone(),
-            c_puct,
-            rng,
-            search_config,
-        );
+        return nodes[best].action.clone();
     }
     let forest = build_determinized_forest(
         net_policy,
@@ -1543,7 +1525,7 @@ pub fn net_search_drafting_action_hybrid<R: Rng + ?Sized>(
         .into_iter()
         .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(a, _)| a);
-    moon_order_post_search(net_policy, Some(net_value), state, chosen, c_puct, rng, search_config)
+    chosen
 }
 
 /// Wie [`net_search_drafting_action`], liefert zusätzlich ein debug.html-kompatibles
@@ -1648,15 +1630,6 @@ fn net_search_with_tree_inner<R: Rng + ?Sized>(
             net, None, state, sims, c_puct, add_root_noise, rng, log, trace.as_mut(), &search_config,
         );
         let (action, analysis) = net_search_with_tree_from_nodes(state, sims, &nodes, trace.as_ref());
-        // `PREREG_moon_stack_order.md` par.9: Early-Out bei jedem anderen
-        // Wert als 2, also bitidentisch fuer GUI und Debug-Endpunkt im
-        // Bestand. BEWUSSTE Einschraenkung bei 2: `analysis` beschreibt das
-        // KANDIDATENFELD der ersten Suche, und dort steht die Reihenfolge
-        // nicht mehr zur Wahl (kein Fan-out). Die Debug-Ansicht zeigt fuer
-        // den gewaehlten Zug deshalb die kanonische Reihenfolge, waehrend
-        // die zurueckgegebene AKTION die nachgesuchte traegt.
-        let action =
-            moon_order_post_search(net, None, state, action, c_puct, rng, &search_config);
         return (action, analysis);
     }
     // ISMCTS-Mehrfach-Determinisierung: kein granularer Sim-für-Sim-Trace je
@@ -1672,7 +1645,6 @@ fn net_search_with_tree_inner<R: Rng + ?Sized>(
     let forest =
         build_determinized_forest(net, None, state, sims, c_puct, add_root_noise, k, rng, &search_config);
     let (action, analysis) = net_search_with_tree_from_forest(state, sims, &forest);
-    let action = moon_order_post_search(net, None, state, action, c_puct, rng, &search_config);
     (action, analysis)
 }
 

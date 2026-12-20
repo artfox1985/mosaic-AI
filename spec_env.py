@@ -75,12 +75,6 @@ SPEC_TO_ENV = {
     "return_order_mode": "MOSAIC_RETURN_ORDER_MODE",
     # PREREG_start_dome_choice.md par.9c: OPTIONAL, Default 0 (Handregel).
     "start_by_search": "MOSAIC_START_BY_SEARCH",
-    # PREREG_moon_stack_order.md par.4/par.9/par.11. `moon_order_variants` hat
-    # umgekehrte Polung zu den Nachbarn: Default 1 = Fan-out AN = Bestand.
-    # `moon_order_search_scale` NACHGETRAGEN 2026-09-21.
-    "moon_order_variants": "MOSAIC_MOON_ORDER_VARIANTS",
-    "moon_order_search_sims": "MOSAIC_MOON_ORDER_SEARCH_SIMS",
-    "moon_order_search_scale": "MOSAIC_MOON_ORDER_SEARCH_SCALE",
     # PREREG_asymmetric_selfplay.md par.5e1: OPTIONAL, Default 0 (Bestand).
     # Wirkt nur im tau-Zweig der Self-Play-Zugwahl, nie in Arena/GUI.
     "tau_tiebreak_q": "MOSAIC_TAU_TIEBREAK_Q",

@@ -24,7 +24,6 @@
       "seed": 20282000,
       "games": 300,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -38,7 +37,6 @@
       "seed": 20282100,
       "games": 300,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false
@@ -55,7 +53,6 @@
       "seed": 20282200,
       "games": 300,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": false,
         "r5_net_solver": false
@@ -69,7 +66,6 @@
       "seed": 20282300,
       "games": 300,
       "expect_engine_config": {
-        "tau_tiebreak_side": 0,
         "dome_dice": 0,
         "single_pass_other_val": true,
         "r5_net_solver": false

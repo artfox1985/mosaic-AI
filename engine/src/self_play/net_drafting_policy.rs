@@ -213,8 +213,8 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
         // gleiches Muster wie net_mcts::best_root_child. Nacktes
         // max_by(visits) ließe bei Gleichstand den LETZTEN Eintrag
         // (= niedrigster Prior) gewinnen. Seit par.5e1 als
-        // `visits_then_q_index` ausgelagert (wortgleicher Rumpf), weil Modus 1
-        // des tau-Stichentscheids dieselbe Ordnung braucht.
+        // `visits_then_q_index` ausgelagert (wortgleicher Rumpf), weil der
+        // Rueckfall von Modus 2 des tau-Stichentscheids dieselbe Ordnung braucht.
         visits_then_q_index(&stats)
     } else if tau_argmax_override
         .or_else(crate::net_mcts::tau_argmax_from_move)
@@ -239,9 +239,9 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
         // Stichentscheid (`PREREG_asymmetric_selfplay.md` par.5e/par.5e1,
         // `search_config.tau_tiebreak_q`): 0 = Bestand, `argmax_index` der
         // Besuche (Gleichstand = ERSTER Eintrag in Kinderreihenfolge, ohne Q),
-        // der neue Zweig wird nicht betreten. 1 = Besuche, dann Q (Ordnung des
-        // `deterministic`-Zweigs); 2 = hoechstes Q unter den Halving-
-        // Ueberlebenden, ohne Ueberlebende wie 1. Wie bei der Temperatur unten
+        // der neue Zweig wird nicht betreten. 2 = hoechstes Q unter den Halving-
+        // Ueberlebenden, ohne Ueberlebende Besuche, dann Q (Ordnung des
+        // `deterministic`-Zweigs). Wie bei der Temperatur unten
         // aendert das NUR die gespielte Aktion: `policy`, `root_q`, `child_q`
         // sind oben fertig, kein RNG-Zug in keinem Modus.
         match search_config.tau_tiebreak_q {
@@ -278,25 +278,7 @@ pub(crate) fn net_drafting_policy_with_stats<R: Rng + ?Sized>(
     } else {
         weighted_index(&weights, total, rng)
     };
-    // `PREREG_moon_stack_order.md` par.9 (Stufe 3): die Mondstapel-Reihenfolge
-    // ist bei `moon_order_variants == 2` kein Alternativzug mehr, sondern ein
-    // FOLGESCHRITT der Zugwahl -- sie wird hier, nach dem Sampling,
-    // nachgesucht. Bei 0 und 1 ist der Aufruf ein Early-Out (kein Netzaufruf,
-    // keine Zufallszahl, `rng` unberuehrt), der Zufallsstrom dieser Schleife
-    // verschiebt sich also nicht. Das TRAININGSZIEL bleibt unberuehrt:
-    // `policy` kommt aus `completed_q_policy`, und die Aktions-ID kodiert die
-    // Reihenfolge ohnehin nicht (par.6; der Aktionsraum blieb damals 406 -- seit Weg A,
-    // par.12.6, hat die Reihenfolge eigene IDs, dann laeuft dieser Zweig aber gar nicht).
-    let chosen = crate::net_mcts::moon_order_post_search(
-        net,
-        None,
-        state,
-        Some(stats[idx].0.clone()),
-        c_puct,
-        rng,
-        search_config,
-    )
-    .unwrap_or_else(|| stats[idx].0.clone());
+    let chosen = stats[idx].0.clone();
     // PREREG_targeted_branching.md par.7: Policy-Diskrepanz nur bei aktivem
     // Knopf. Bei Knopf 0 wird nichts berechnet (der Getter ist ein
     // OnceLock-Lesezugriff) -- byte-identischer Bestand.

@@ -1841,3 +1841,7 @@ genau den tragen die Diagnose-Specs `models/moon_order_post2.spec.json`, `moon_o
 Das Rezept faehrt `moon_order_variants` 1, dort wirkt der Defekt nicht. Ob Stufe 3 nach dem Fix
 neu gemessen wird, ist offen; der Hebel war flach, und der Fix ist korrektheitshalber ohnehin
 faellig (Fahrplan 3c in STATUS).
+
+## Rueckbau Mondstapel-Nachsuche (2026-12-20)
+
+Entfernt auf Nutzer-Anweisung ("Schritt 8 starten", Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 8): die Nachsuche (Stufe 3, `moon_order_variants == 2`) mit `moon_order_post_search`, `choose_moon_order_with`, `net_moon_scores`, Diagnosezaehler samt Logzeile `[moon_order]`, `MOON_ORDER_SEARCH_SEED_DISTINGUISHER` und den drei Knoepfen `MOSAIC_MOON_ORDER_VARIANTS`, `_SEARCH_SIMS`, `_SEARCH_SCALE` (SearchConfig-Felder, Spec-Felder, Manifest-Schluessel, `spec_env.py`). Damit entfaellt auch der Wert `0` (kanonische Reihenfolge); der Fan-out der Mondreihenfolge (Plackett-Luce, `unique_moon_orders`) und Weg A (`ChooseMoonTop`-Knoten) bleiben unveraendert. Die Verdikte (Stufe 1-3 NULL) bleiben. Eine Spec mit einem dieser Felder wird jetzt hart abgewiesen (0 von 152 Specs tragen sie).

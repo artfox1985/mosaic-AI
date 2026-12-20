@@ -192,61 +192,15 @@ pub struct SearchConfig {
     /// Spec-Feld je Seite (`start_by_search`, OPTIONAL mit Default 0),
     /// Env-Default `MOSAIC_START_BY_SEARCH`.
     pub start_by_search: u8,
-    /// Fan-out ueber die Reihenfolge der Mondsteine nach einem Sonnenzug
-    /// (`PREREG_moon_stack_order.md` par.4, gebaut 2026-09-14): `1` =
-    /// Bestand (Default, bitidentisch) -- `build_untried_actions` legt bei
-    /// einem SmallFactorySun-Zug mit mindestens 2 Reststeinen ALLE
-    /// eindeutigen Permutationen als Kandidaten an
-    /// ([`unique_moon_orders`]), Prior = P(Basis) x P(Reihenfolge |
-    /// Plackett-Luce ueber die 5 Farb-Scores des Moon-Order-Kopfs). `0` =
-    /// nur die kanonische Restreihenfolge, also genau ein Kandidat je
-    /// (Farbe, Reihe), wie im Heuristik-Pfad
-    /// (`validation.rs::generate_valid_moves`).
-    ///
-    /// Wirkt NUR in der Baum-Expansion der Netzsuche
-    /// ([`node_from_net_outputs`]). Der Aktionsraum bleibt bei
-    /// [`NUM_ACTIONS`] (par.6: die Aktions-ID kodiert die Reihenfolge
-    /// ohnehin nicht), der Heuristik-Pfad bleibt unberuehrt (kein Fan-out
-    /// fuer den Elo-Anker), und die TD-Bootstrap-Rollouts
-    /// ([`drafting_action_priors`]) bleiben ebenfalls beim Bestand -- sie
-    /// erzeugen Labels, keine Zuege (par.4 nennt als Wirkort die
-    /// Expansion).
-    ///
-    /// `2` (`PREREG_moon_stack_order.md` par.9, Stufe 3, gebaut 2026-09-14)
-    /// faechert NICHT auf -- die Kandidatenliste ist Zug fuer Zug die von
-    /// `0` -- und laesst NACH der Zugwahl [`moon_order_post_search`] ueber
-    /// die Reihenfolge entscheiden, mit
-    /// [`SearchConfig::moon_order_search_sims`] Sims JE VARIANTE ueber den
-    /// Folgezustand, in dem der GEGNER am Zug ist.
-    ///
-    /// Spec-Feld je Seite (`moon_order_variants`, OPTIONAL mit Default 1,
-    /// damit alle eingefrorenen Specs weiter laden), Env-Default
-    /// `MOSAIC_MOON_ORDER_VARIANTS`.
-    pub moon_order_variants: u8,
-    /// Sim-Budget der Mondstapel-Nachsuche JE VARIANTE
-    /// (`PREREG_moon_stack_order.md` par.9). Wirkt AUSSCHLIESSLICH bei
-    /// `moon_order_variants == `[`MOON_ORDER_VARIANTS_POST_SEARCH`]; bei `0`
-    /// und `1` wird der Wert nie gelesen, der Zweig nie betreten. Begruendung
-    /// des Defaults: [`MOON_ORDER_SEARCH_SIMS_DEFAULT`].
-    ///
-    /// Spec-Feld je Seite (`moon_order_search_sims`, OPTIONAL mit Default
-    /// [`MOON_ORDER_SEARCH_SIMS_DEFAULT`]), Env-Default
-    /// `MOSAIC_MOON_ORDER_SEARCH_SIMS`.
-    pub moon_order_search_sims: u32,
-    /// par.11 Weg C3: Budget der Nachsuche mit der Rundenrestlaenge gewichten
-    /// (0 = aus/Bestand, 1 = an). Siehe [`moon_order_scale_factor`].
-    pub moon_order_search_scale: u32,
     /// Stichentscheid der tau-Zugwahl im Self-Play (`PREREG_asymmetric_
     /// selfplay.md` par.5e1): [`TAU_TIEBREAK_Q_DEFAULT`] = Bestand,
-    /// [`TAU_TIEBREAK_Q_VISITS_THEN_Q`], [`TAU_TIEBREAK_Q_SURVIVORS`]. Aendert
+    /// [`TAU_TIEBREAK_Q_SURVIVORS`]. Aendert
     /// nur die gespielte Aktion, nie das Policy-Ziel; die Suche selbst liest das
     /// Feld nicht. Einzige Nebenwirkung von Modus 2: die Wurzelstatistik
     /// [`RootOwnStats`] wird ausgelesen (reines Auslesen, kein RNG, kein Netz).
     ///
     /// Spec-Feld je Seite (`tau_tiebreak_q`, OPTIONAL; fehlt es, gilt der
     /// Env-Default `MOSAIC_TAU_TIEBREAK_Q`, ungesetzt [`TAU_TIEBREAK_Q_DEFAULT`]).
-    /// Im Self-Play kann `self_play::tiebreak_side_configs` den Modus je Seite
-    /// auf 0 setzen (`MOSAIC_TAU_TIEBREAK_SIDE`).
     pub tau_tiebreak_q: u8,
     /// Variante B des Rundenuebergangs (`PREREG_round_transition_search_
     /// sampling.md` par.9): `0` = aus, Bestand und bitidentisch;
@@ -753,9 +707,6 @@ impl SearchConfig {
             special_unlock_beta: read_special_unlock_beta_env(),
             return_order_mode: read_return_order_mode_env(),
             start_by_search: read_start_by_search_env(),
-            moon_order_variants: read_moon_order_variants_env(),
-            moon_order_search_sims: read_moon_order_search_sims_env(),
-            moon_order_search_scale: read_moon_order_search_scale_env(),
             tau_tiebreak_q: read_tau_tiebreak_q_env(),
             round_transition_leaf: read_round_transition_leaf_env(),
             // Kein Env-Knopf und kein Spec-Feld: der Kontext entsteht erst an
@@ -861,9 +812,6 @@ impl SearchConfig {
             "special_unlock_beta",
             "return_order_mode",
             "start_by_search",
-            "moon_order_variants",
-            "moon_order_search_sims",
-            "moon_order_search_scale",
             // PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der tau-Zugwahl.
             "tau_tiebreak_q",
             "round_transition_leaf",
@@ -1143,65 +1091,6 @@ impl SearchConfig {
                 x as u8
             }
         };
-        // `PREREG_moon_stack_order.md` par.4: OPTIONAL, aber mit Default 1
-        // statt 0 -- anders als bei den Knoepfen darueber ist hier der
-        // BESTAND der eingeschaltete Zustand (der Fan-out laeuft seit
-        // 2026-07-01 ohne Knopf). Ein fehlendes Feld muss deshalb `1`
-        // ergeben, sonst wuerde jede eingefrorene Spec still auf ein anderes
-        // Suchverhalten umschalten und jede Elo-Kante gegen ein Artefakt
-        // waere tot.
-        let moon_order_variants = match obj.get("moon_order_variants") {
-            None => MOON_ORDER_VARIANTS_DEFAULT,
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'moon_order_variants' ist keine Zahl")
-                })?;
-                if x.fract() != 0.0 || !(0.0..=(MOON_ORDER_VARIANTS_MAX as f64)).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'moon_order_variants' muss 0, 1 oder 2 sein \
-                         (0 kanonisch, 1 Fan-out, 2 Nachsuche), ist {x}"
-                    ));
-                }
-                x as u8
-            }
-        };
-        // `PREREG_moon_stack_order.md` par.9: das Budget der Nachsuche JE
-        // VARIANTE. OPTIONAL mit Default [`MOON_ORDER_SEARCH_SIMS_DEFAULT`] --
-        // eine Spec ohne das Feld beschreibt weiter GENAU dasselbe Verhalten
-        // wie vorher, weil der Wert nur bei `moon_order_variants == 2`
-        // ueberhaupt gelesen wird und dieser Wert bis heute in keiner Spec
-        // steht.
-        let moon_order_search_sims = match obj.get("moon_order_search_sims") {
-            None => MOON_ORDER_SEARCH_SIMS_DEFAULT,
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'moon_order_search_sims' ist keine Zahl")
-                })?;
-                if x.fract() != 0.0 || !(0.0..=100_000.0).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'moon_order_search_sims' muss eine ganze Zahl \
-                         zwischen 0 und 100000 sein (0 = Nachsuche aus), ist {x}"
-                    ));
-                }
-                x as u32
-            }
-        };
-        // par.11 Weg C3: OPTIONAL mit Default 0, damit jede eingefrorene Spec
-        // weiter laedt UND weiter dasselbe tut.
-        let moon_order_search_scale = match obj.get("moon_order_search_scale") {
-            None => MOON_ORDER_SEARCH_SCALE_DEFAULT,
-            Some(v) => {
-                let x = v.as_f64().ok_or_else(|| {
-                    format!("Spec-Datei {path}: 'moon_order_search_scale' ist keine Zahl")
-                })?;
-                if x.fract() != 0.0 || !(0.0..=1.0).contains(&x) {
-                    return Err(format!(
-                        "Spec-Datei {path}: 'moon_order_search_scale' muss 0 oder 1 sein, ist {x}"
-                    ));
-                }
-                x as u32
-            }
-        };
         // par.5e1 (`PREREG_asymmetric_selfplay.md`): OPTIONAL. Fehlt das Feld, gilt
         // der ENV-DEFAULT (`MOSAIC_TAU_TIEBREAK_Q`, Muster `r5_net_solver` unten),
         // nicht eine feste Konstante: die Sonden-Klassen `policy-tb1/-tb2` setzen
@@ -1210,7 +1099,7 @@ impl SearchConfig {
         // `engine_config` (Env-Wert) behauptete einen Modus, der nie spielte. Bei
         // ungesetzter Variable ist das der Bestand 0, jede eingefrorene Spec tut
         // also weiter dasselbe. Ein Wert ausser 0/1/2 ist hier ein HARTER Fehler
-        // (Spec-Disziplin wie bei `moon_order_search_scale`); die Warnung mit
+        // (Spec-Disziplin wie bei den Knoepfen darueber); die Warnung mit
         // Rueckfall gilt nur fuer die Umgebung (`read_tau_tiebreak_q_env`).
         let tau_tiebreak_q = match obj.get("tau_tiebreak_q") {
             None => read_tau_tiebreak_q_env(),
@@ -1218,9 +1107,9 @@ impl SearchConfig {
                 let x = v.as_f64().ok_or_else(|| {
                     format!("Spec-Datei {path}: 'tau_tiebreak_q' ist keine Zahl")
                 })?;
-                if x.fract() != 0.0 || !(0.0..=f64::from(TAU_TIEBREAK_Q_SURVIVORS)).contains(&x) {
+                if x != f64::from(TAU_TIEBREAK_Q_DEFAULT) && x != f64::from(TAU_TIEBREAK_Q_SURVIVORS) {
                     return Err(format!(
-                        "Spec-Datei {path}: 'tau_tiebreak_q' muss 0, 1 oder 2 sein, ist {x}"
+                        "Spec-Datei {path}: 'tau_tiebreak_q' muss 0 oder 2 sein, ist {x}"
                     ));
                 }
                 x as u8
@@ -1229,7 +1118,7 @@ impl SearchConfig {
         // Variante B (`PREREG_round_transition_search_sampling.md` par.9):
         // OPTIONAL mit Default 0, damit jede eingefrorene Spec weiter laedt UND
         // weiter bitgenau dasselbe beschreibt, was sie schon immer beschrieben
-        // hat (gleiche Begruendung wie bei `moon_order_search_scale` darueber).
+        // hat (gleiche Begruendung wie bei den Feldern darueber).
         let round_transition_leaf = match obj.get("round_transition_leaf") {
             None => ROUND_TRANSITION_LEAF_DEFAULT,
             Some(v) => {
@@ -1248,8 +1137,7 @@ impl SearchConfig {
         // Default [`crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT`] = 1 --
         // hier ist der BESTAND der eingeschaltete Zustand, eine Spec ohne das
         // Feld beschreibt also weiter bitgenau das, was sie schon immer
-        // beschrieben hat (gleiche Begruendung wie bei `moon_order_variants`,
-        // dessen Bestand ebenfalls "an" ist).
+        // beschrieben hat (Bestand ist hier der eingeschaltete Zustand).
         let net_tiling_tiebreak = match obj.get("net_tiling_tiebreak") {
             None => crate::tiling_solver::NET_TILING_TIEBREAK_DEFAULT,
             Some(v) => {
@@ -1796,9 +1684,6 @@ impl SearchConfig {
             special_unlock_beta,
             return_order_mode,
             start_by_search,
-            moon_order_variants,
-            moon_order_search_sims,
-            moon_order_search_scale,
             tau_tiebreak_q,
             round_transition_leaf,
             round_transition_leaf_ctx: None,

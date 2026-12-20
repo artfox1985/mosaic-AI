@@ -196,12 +196,6 @@ pub(super) struct GameLoopConfig<'a> {
     /// (alle uebrigen Aufrufer und Default AUS) = byte-identischer Bestand:
     /// kein Ausloeser, kein Record-Feld, keine Diagnosezeile.
     pub(super) dome_dice: Option<DomeDiceConfig<'a>>,
-    /// Stichentscheid-Seite (`PREREG_asymmetric_selfplay.md` par.5e1 Frage 3):
-    /// Spielerindex der Seite mit `tau_tiebreak_q`-Modus, `Some` NUR im
-    /// Netz-Self-Play bei `MOSAIC_TAU_TIEBREAK_SIDE=1`. Die Schleife stempelt
-    /// daraus `tiebreak_side` auf JEDEN Record der Partie; der Modus selbst sitzt
-    /// in der `SearchConfig` des Agenten. `None` = Bestand, kein Feld.
-    pub(super) tiebreak_side: Option<usize>,
 }
 
 /// Ausgabe der vereinheitlichten Schleife (je [`LoopMode`]-Variante).

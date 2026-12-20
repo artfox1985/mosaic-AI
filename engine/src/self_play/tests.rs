@@ -415,7 +415,6 @@ fn unified_loop_starts_from_seeded_state_and_terminates() {
             is_excursion: false,
             excursion_deviated: None,
             dome_dice: None,
-            tiebreak_side: None,
         };
         match unified_game_loop(vec![], ["A".into(), "B".into()], 0, &mut r, cfg) {
             LoopOutput::Records(out) => serde_json::to_string(&out).unwrap(),
@@ -474,7 +473,6 @@ fn heuristic_summary_game(seed: u64, max_steps: u32, hang_alarm_secs: u64) -> Va
         is_excursion: false,
         excursion_deviated: None,
         dome_dice: None,
-        tiebreak_side: None,
     };
     let mut rng = StdRng::seed_from_u64(seed);
     let ids = sample_valid_scoring_ids(3, &mut rng);
@@ -587,7 +585,6 @@ fn selfplay_records_carry_abort_reason_only_when_aborted() {
             is_excursion: false,
             excursion_deviated: None,
             dome_dice: None,
-            tiebreak_side: None,
         };
         let ids = sample_valid_scoring_ids(3, &mut r);
         match unified_game_loop(ids, ["A".into(), "B".into()], 0, &mut r, cfg) {
@@ -2017,20 +2014,19 @@ fn root_child_q_present_for_real_decisions_absent_for_shortcuts_and_tiling() {
 
 // ── τ-Annealing (PREREG_search_path_remeasurements.md, Messung 3) ───────────
 
-/// par.5e1, Modus 1 des tau-Stichentscheids (reine Funktion, kein Netz):
+/// par.5e1, Rueckfallordnung des tau-Stichentscheids (reine Funktion, kein Netz):
 /// Besuche entscheiden, bei Gleichstand das hoehere Q; bei vollem
 /// Gleichstand der LETZTE Eintrag (wie der `deterministic`-Zweig). Leer -> 0.
 /// Dazu, als Block: `argmax_index` selbst (groesster Eintrag, bei Gleichstand der erste).
 #[test]
-fn tau_tiebreak_mode1_breaks_visit_ties_by_q() {
+fn visits_then_q_breaks_visit_ties_by_q() {
     let a = |i: usize| Action::BonusChip(crate::moves::TakeBonusChipMove { factory_id: i });
     let stats = vec![(a(0), 30, 0.40), (a(1), 30, 0.55), (a(2), 12, 0.90)];
     assert_eq!(argmax_index(&[30.0, 30.0, 12.0]), 0, "Bestand: erster Eintrag");
     assert_eq!(visits_then_q_index(&stats), 1, "Gleichstand der Besuche -> hoeheres Q");
-    assert_eq!(tau_tiebreak_index(&stats, None, 1), 1);
     // Eindeutiges Besuchsmaximum schlaegt ein hoeheres Q mit weniger Besuchen.
     let stats = vec![(a(0), 31, 0.40), (a(1), 30, 0.55)];
-    assert_eq!(tau_tiebreak_index(&stats, None, 1), 0);
+    assert_eq!(visits_then_q_index(&stats), 0);
     // Voller Gleichstand: der letzte Eintrag (Eigenschaft von max_by).
     let stats = vec![(a(0), 30, 0.5), (a(1), 30, 0.5)];
     assert_eq!(visits_then_q_index(&stats), 1);
@@ -2077,8 +2073,8 @@ fn tau_tiebreak_mode2_picks_best_q_among_survivors() {
     // a(2) hat das hoechste Q, ist aber kein Ueberlebender (12 < 25).
     assert_eq!(survivor_best_q_index(&stats, Some(&own)), Some(1));
     assert_eq!(tau_tiebreak_index(&stats, Some(&own), 2), 1);
-    // Modus 1 auf denselben Daten: Besuche entscheiden.
-    assert_eq!(tau_tiebreak_index(&stats, Some(&own), 1), 0);
+    // Rueckfallordnung auf denselben Daten: Besuche entscheiden.
+    assert_eq!(visits_then_q_index(&stats), 0);
     // Q-Gleichstand: mehr Besuche, dann der fruehere Eintrag.
     let own_tie = RootOwnStats {
         children: vec![(a(0), 25, 0.60), (a(1), 26, 0.60), (a(2), 26, 0.60)],

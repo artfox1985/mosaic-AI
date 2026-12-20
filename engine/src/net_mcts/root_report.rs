@@ -179,7 +179,7 @@ pub(crate) fn net_search_root_report<R: Rng + ?Sized>(
     let chosen = match best {
         Some(b) => {
             let b = world_check_active(net, state, &nodes, b, sims, rng, search_config);
-            let c = moon_order_post_search(net, None, state, nodes[b].action.clone(), c_puct, rng, search_config);
+            let c = nodes[b].action.clone();
             world_check_shadow(net, state, &nodes, b, sims, rng, search_config);
             c
         }

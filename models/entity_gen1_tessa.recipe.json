@@ -34,7 +34,6 @@
       "expect_engine_config": {
         "excursion_kl_weight": 0,
         "dome_dice": 0,
-        "tau_tiebreak_side": 0,
         "tau_tiebreak_q": 2
       }
     }

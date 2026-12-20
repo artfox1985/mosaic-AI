@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import single_pass_target_quality_probe as sp  # noqa: E402  (Stellungsauswahl, Wurzelbericht-Aufruf)
 
 D_ZD = 2  # par.12b Stufe 2: d gesetzt, nicht gemessen
-SIMS_FIELDS_INT = ("r5_net_sims", "round_net_sims", "tiling_search_sims", "moon_order_search_sims")
+SIMS_FIELDS_INT = ("r5_net_sims", "round_net_sims", "tiling_search_sims")
 
 
 def rnd(x: float, f: float) -> int:

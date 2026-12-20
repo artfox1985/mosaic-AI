@@ -223,7 +223,6 @@ pub fn play_one_game<R: Rng + ?Sized>(
         excursion_deviated: None,
         // Klasse W: nur im Netz-Self-Play.
         dome_dice: None,
-        tiebreak_side: None,
     };
     match unified_game_loop(scoring_ids, names, first_player, rng, cfg) {
         LoopOutput::Records(r) => r,
@@ -477,23 +476,10 @@ pub fn run_net_self_play(
             excursion_prob()
         ));
     }
-    // par.5e1 Frage 3: Seitenknopf des Stichentscheids, Kombinationen VOR dem Lauf.
-    if let Some(msg) = tiebreak_side_conflict(
-        tau_tiebreak_side_enabled(),
-        search_config.tau_tiebreak_q,
-        dome_dice_enabled(),
-        excursion_prob() > 0.0,
-    ) {
-        return Err(msg);
-    }
     // Blatt-Stichprobe (PREREG_entity_value_metric_validation.md par.7f Stufe 2):
     // ungueltiger Wert und verbotene Kombinationen VOR dem Lauf.
     let leaf_k = leaf_sample_k_checked()?;
-    if let Some(msg) = leaf_sample_conflict(
-        leaf_k,
-        dome_dice_enabled(),
-        tau_tiebreak_side_enabled(),
-    ) {
+    if let Some(msg) = leaf_sample_conflict(leaf_k, dome_dice_enabled()) {
         return Err(msg);
     }
     let seed_positions: Option<Vec<(String, Value)>> = match seed_positions {

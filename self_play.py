@@ -72,8 +72,7 @@ RECIPE_RESERVED_ENV = {
     # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3).
     "MOSAIC_DOME_DICE_PLACE_EPS": "dome_dice_place_eps",
     "MOSAIC_DOME_DICE_PRIOR_TEMP": "dome_dice_prior_temp",
-    # Stichentscheid der tau-Zugwahl, Seitenknopf (PREREG_asymmetric_selfplay.md par.5e1).
-    "MOSAIC_TAU_TIEBREAK_SIDE": "tau_tiebreak_side",
+    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1).
     "MOSAIC_TAU_TIEBREAK_Q": "tau_tiebreak_q",
     # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f).
     "MOSAIC_LEAF_SAMPLE_K": "leaf_sample_k",
@@ -215,7 +214,6 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
                   dome_dice: bool = False,
                   dome_dice_sims: int = 600,
                   dome_dice_last_round: int = 4,
-                  tau_tiebreak_side: bool = False,
                   tau_tiebreak_q: int = 0,
                   dome_dice_place_eps: float = 0.0,
                   dome_dice_prior_temp: float = 0.0,
@@ -235,7 +233,7 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         label_rng_split=label_rng_split, excursion_reshuffle=excursion_reshuffle,
         excursion_kl_weight=excursion_kl_weight, dome_dice=dome_dice,
         dome_dice_sims=dome_dice_sims, dome_dice_last_round=dome_dice_last_round,
-        tau_tiebreak_side=tau_tiebreak_side, tau_tiebreak_q=tau_tiebreak_q,
+        tau_tiebreak_q=tau_tiebreak_q,
         dome_dice_place_eps=dome_dice_place_eps, dome_dice_prior_temp=dome_dice_prior_temp,
         leaf_sample_k=leaf_sample_k)
     # Alle Vorab-Pruefungen (Reihenfolge und Meldungen unveraendert) und die
@@ -339,9 +337,8 @@ def generate_data(mode: str, num_games: int, simulations: int, version_name: str
         # par.5d: letzte Wuerfelrunde (engine_config meldet `dome_dice_last_round`,
         # null ohne Klasse W).
         "dome_dice_last_round": knobs.dome_dice_last_round,
-        # par.5e1 Frage 3: die engine_config des Chunk-Prozesses meldet dazu
-        # `tau_tiebreak_side` und `tau_tiebreak_q` (Env-Wert; ein Spec-Feld geht vor).
-        "tau_tiebreak_side": knobs.tau_tiebreak_side,
+        # par.5e1: die engine_config des Chunk-Prozesses meldet dazu
+        # `tau_tiebreak_q` (Env-Wert; ein Spec-Feld geht vor).
         "tau_tiebreak_q": knobs.tau_tiebreak_q,
         # par.5d3: W, naechste Form; engine_config meldet `dome_dice_place_eps`,
         # `dome_dice_prior_temp` und die gueltige `dome_dice_source_rule`.
@@ -791,10 +788,10 @@ if __name__ == "__main__":
                              "softmax(ln prior / T) des Netzes; im Suchbaum dieselbe Regel. 0 = Bestand "
                              "(gleichverteilt). Setzt MOSAIC_DOME_DICE_PRIOR_TEMP; nur mit --dome-dice.")
     parser.add_argument("--tau-tiebreak-q", dest="tau_tiebreak_q", type=int, default=0,
-                        choices=(0, 1, 2),
+                        choices=(0, 2),
                         help="PREREG_asymmetric_selfplay.md par.5e1: Stichentscheid der gespielten "
                              "Aktion im tau-Zweig (ab --tau-argmax-from-move). 0 = Bestand (argmax der "
-                             "Besuche, Gleichstand erster Eintrag), 1 = Besuche, dann Q, 2 = hoechstes Q "
+                             "Besuche, Gleichstand erster Eintrag), 2 = hoechstes Q "
                              "unter den Halving-Ueberlebenden. Policy-Ziel unberuehrt. Setzt "
                              "MOSAIC_TAU_TIEBREAK_Q (Env-Default eines fehlenden Spec-Felds).")
     parser.add_argument("--leaf-sample-k", dest="leaf_sample_k", type=int, default=0,
@@ -804,13 +801,6 @@ if __name__ == "__main__":
                              "Einstellungen der Hauptpartie ausgespielt; ein Record je Blatt nach "
                              "data/leafsample/leafsample_*.pkl, nie in den Korpus. 0 = AUS (Standard, "
                              "bitgleich). Nur --mode network. Setzt MOSAIC_LEAF_SAMPLE_K.")
-    parser.add_argument("--tau-tiebreak-side", dest="tau_tiebreak_side", action="store_true",
-                        help="PREREG_asymmetric_selfplay.md par.5e1 Frage 3: der Modus aus "
-                             "--tau-tiebreak-q gilt je Partie nur fuer EINE Seite (Hash aus dem "
-                             "Partie-Seed), die andere spielt Modus 0. Record-Feld tiebreak_side auf "
-                             "jedem Record. Setzt MOSAIC_TAU_TIEBREAK_SIDE=1 (ohne Flag 0). Nur --mode "
-                             "network, verlangt Modus 1 oder 2, nicht mit --dome-dice oder "
-                             "--excursion-prob > 0.")
     # Rezeptdatei: EIN zusaetzlicher Schritt statt `parser.parse_args()`. Ohne
     # --recipe ist `apply_to_parser` ein normaler parse_args (plus die zwei
     # Flags --recipe/--class), `_recipe_overrides` bleibt leer.
@@ -871,7 +861,6 @@ if __name__ == "__main__":
         dome_dice=args.dome_dice,
         dome_dice_sims=args.dome_dice_sims,
         dome_dice_last_round=args.dome_dice_last_round,
-        tau_tiebreak_side=args.tau_tiebreak_side,
         tau_tiebreak_q=args.tau_tiebreak_q,
         dome_dice_place_eps=args.dome_dice_place_eps,
         dome_dice_prior_temp=args.dome_dice_prior_temp,

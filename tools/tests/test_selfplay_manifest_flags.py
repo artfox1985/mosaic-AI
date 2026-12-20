@@ -56,8 +56,7 @@ WORKER_ENV = {
     "dome-dice-sims": "MOSAIC_DOME_DICE_SIMS",
     # par.5d (Eroeffnungs-Wuerfel): ebenfalls immer gesetzt.
     "dome-dice-last-round": "MOSAIC_DOME_DICE_LAST_ROUND",
-    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1): beide immer gesetzt.
-    "tau-tiebreak-side": "MOSAIC_TAU_TIEBREAK_SIDE",
+    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1): immer gesetzt.
     "tau-tiebreak-q": "MOSAIC_TAU_TIEBREAK_Q",
     # W, naechste Form (PREREG_asymmetric_selfplay.md par.5d3): beide immer gesetzt.
     "dome-dice-place-eps": "MOSAIC_DOME_DICE_PLACE_EPS",

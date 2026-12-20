@@ -108,11 +108,11 @@ class SelfPlayKnobs:
     Rust liest bei ungesetzten Variablen den Default (aus); eine geerbte
     Variable ausser dem alten Default faengt `retired_arm_env_error` in
     `generate_data` ab.
-    `tau_tiebreak_side` / `tau_tiebreak_q` (PREREG_asymmetric_selfplay.md
-    par.5e1 Frage 3): Stichentscheid der tau-Zugwahl, mit Seitenknopf nur auf
-    einer Seite je Partie. Beide Variablen IMMER gesetzt (Rust liest den
-    Seitenknopf per OnceLock, den Modus ueber `SearchConfig::from_env` bzw. als
-    Env-Default eines fehlenden Spec-Felds).
+    `tau_tiebreak_q` (PREREG_asymmetric_selfplay.md par.5e1): Stichentscheid
+    der tau-Zugwahl (0 oder 2; der Seitenknopf und Modus 1 sind seit Rueckbau
+    Schritt 8 entfernt). Die Variable wird IMMER gesetzt (Rust liest den Modus
+    ueber `SearchConfig::from_env` bzw. als Env-Default eines fehlenden
+    Spec-Felds).
     `leaf_sample_k` (Blatt-Stichprobe der Suche,
     PREREG_entity_value_metric_validation.md par.7f): k Suchblaetter je Partie,
     `MOSAIC_LEAF_SAMPLE_K` IMMER gesetzt (0 = aus, bitgleich zum Bestand), Rust
@@ -141,7 +141,6 @@ class SelfPlayKnobs:
     dome_dice: bool = False
     dome_dice_sims: int = 600
     dome_dice_last_round: int = 4
-    tau_tiebreak_side: bool = False
     tau_tiebreak_q: int = 0
     dome_dice_place_eps: float = 0.0
     dome_dice_prior_temp: float = 0.0
@@ -191,7 +190,6 @@ def resolve_knobs(mode: str, model: str | None,
     dome_dice = knobs.dome_dice
     dome_dice_sims = knobs.dome_dice_sims
     dome_dice_last_round = knobs.dome_dice_last_round
-    tau_tiebreak_side = knobs.tau_tiebreak_side
     tau_tiebreak_q = knobs.tau_tiebreak_q
     dome_dice_place_eps = knobs.dome_dice_place_eps
     dome_dice_prior_temp = knobs.dome_dice_prior_temp
@@ -352,54 +350,31 @@ def resolve_knobs(mode: str, model: str | None,
     _retired_env_error = retired_arm_env_error(os.environ)
     if _retired_env_error:
         raise SystemExit(f"❌ {_retired_env_error}")
-    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1 Frage 3).
-    # Bereich und Ausschluesse wie Rust (net_mcts.rs sanitize_tau_tiebreak_q,
-    # self_play.rs tiebreak_side_conflict); harte Fehler wie bei W und S.
-    if tau_tiebreak_q not in (0, 1, 2):
-        raise SystemExit(f"❌ --tau-tiebreak-q muss 0, 1 oder 2 sein, ist {tau_tiebreak_q}.")
+    # Stichentscheid der tau-Zugwahl (PREREG_asymmetric_selfplay.md par.5e1).
+    # Bereich wie Rust (net_mcts.rs sanitize_tau_tiebreak_q); harte Fehler wie bei W.
+    if tau_tiebreak_q not in (0, 2):
+        raise SystemExit(f"❌ --tau-tiebreak-q muss 0 oder 2 sein, ist {tau_tiebreak_q}.")
     if tau_tiebreak_q and not tau_argmax_from_move:
         print(f"  ⚠️  --tau-tiebreak-q={tau_tiebreak_q} wirkt nur im tau-Zweig "
               "(--tau-argmax-from-move > 0); ohne ihn wird gesampelt, der Knopf ist ein No-Op.")
-    if tau_tiebreak_side:
-        if mode != "network":
-            raise SystemExit("❌ --tau-tiebreak-side wirkt nur bei --mode network.")
-        # Ein Spec-Feld `tau_tiebreak_q` geht dem Flag vor (net_mcts.rs from_spec_file).
-        _spec_q = 0
-        if spec:
-            try:
-                with open(spec, encoding="utf-8") as _f:
-                    _spec_q = int(json.load(_f).get("tau_tiebreak_q", 0) or 0)
-            except (OSError, ValueError, TypeError):
-                _spec_q = 0
-        if not (_spec_q or tau_tiebreak_q):
-            raise SystemExit("❌ --tau-tiebreak-side verlangt --tau-tiebreak-q 1 oder 2 (oder das "
-                             "Spec-Feld tau_tiebreak_q); mit 0 waeren beide Seiten gleich (par.5e1).")
-        if dome_dice:
-            raise SystemExit("❌ --tau-tiebreak-side schliesst --dome-dice aus "
-                             "(par.5e1 misst G gegen G mit nur einem Unterschied).")
-        if excursion_prob > 0:
-            raise SystemExit(f"❌ --tau-tiebreak-side und --excursion-prob={excursion_prob} schliessen "
-                             "sich aus (wie F8): ein Ausflug erbte die Seite nicht.")
-    # Doppelquelle wie bei W und S: der Worker setzt beide Variablen immer.
-    for _env, _want in (("MOSAIC_TAU_TIEBREAK_SIDE", "1" if tau_tiebreak_side else "0"),
-                        ("MOSAIC_TAU_TIEBREAK_Q", str(int(tau_tiebreak_q)))):
+    # Doppelquelle wie bei W und S: der Worker setzt die Variable immer.
+    for _env, _want in (("MOSAIC_TAU_TIEBREAK_Q", str(int(tau_tiebreak_q))),):
         _have = os.environ.get(_env)
         if _have is not None and _have != _want:
-            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht den Flags "
-                             f"(--tau-tiebreak-side/--tau-tiebreak-q -> {_want!r}); Variable entfernen.")
+            raise SystemExit(f"❌ {_env}={_have!r} aus Kette/Shell widerspricht dem Flag "
+                             f"(--tau-tiebreak-q -> {_want!r}); Variable entfernen.")
     # Blatt-Stichprobe der Suche (PREREG_entity_value_metric_validation.md par.7f):
     # Bereich und Ausschluesse wie Rust (self_play.rs parse_leaf_sample_k,
     # leaf_sample_conflict). Das Ausspielen eines Blatts leitet keine Seite ab
-    # (Gegner-Netz, Wuerfel, Stoerer, Stichentscheid).
+    # (Gegner-Netz, Wuerfel, Stoerer).
     if not (0 <= leaf_sample_k <= 1000):
         raise SystemExit(f"❌ --leaf-sample-k muss in 0..1000 liegen (0 = AUS), ist {leaf_sample_k}.")
     if leaf_sample_k:
         if mode != "network":
             raise SystemExit("❌ --leaf-sample-k wirkt nur bei --mode network (die Blaetter kommen aus der Netzsuche).")
-        if dome_dice or tau_tiebreak_side:
-            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice und "
-                             "--tau-tiebreak-side aus (par.7f): das Ausspielen erbte "
-                             "die Seite nicht.")
+        if dome_dice:
+            raise SystemExit("❌ --leaf-sample-k schliesst --dome-dice aus "
+                             "(par.7f): das Ausspielen erbte die Seite nicht.")
     _have = os.environ.get("MOSAIC_LEAF_SAMPLE_K")
     if _have is not None and _have != str(int(leaf_sample_k)):
         raise SystemExit(f"❌ MOSAIC_LEAF_SAMPLE_K={_have!r} aus Kette/Shell widerspricht dem Flag "
@@ -442,7 +417,6 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     dome_dice_last_round = knobs.dome_dice_last_round
     dome_dice_place_eps = knobs.dome_dice_place_eps
     dome_dice_prior_temp = knobs.dome_dice_prior_temp
-    tau_tiebreak_side = knobs.tau_tiebreak_side
     tau_tiebreak_q = knobs.tau_tiebreak_q
     leaf_sample_k = knobs.leaf_sample_k
     os.environ["MOSAIC_TAU_ARGMAX_FROM_MOVE"] = str(tau_argmax_from_move)
@@ -476,7 +450,6 @@ def export_worker_env(knobs: SelfPlayKnobs) -> None:
     os.environ["MOSAIC_DOME_DICE_PLACE_EPS"] = repr(float(dome_dice_place_eps))
     os.environ["MOSAIC_DOME_DICE_PRIOR_TEMP"] = repr(float(dome_dice_prior_temp))
     # par.5e1: wie Klasse W/S immer gesetzt (0 = Bestand).
-    os.environ["MOSAIC_TAU_TIEBREAK_SIDE"] = "1" if tau_tiebreak_side else "0"
     os.environ["MOSAIC_TAU_TIEBREAK_Q"] = str(int(tau_tiebreak_q))
     # par.7f: immer gesetzt (0 = aus).
     os.environ["MOSAIC_LEAF_SAMPLE_K"] = str(int(leaf_sample_k))
@@ -495,7 +468,6 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
     dome_dice = knobs.dome_dice
     dome_dice_sims = knobs.dome_dice_sims
     dome_dice_last_round = knobs.dome_dice_last_round
-    tau_tiebreak_side = knobs.tau_tiebreak_side
     tau_tiebreak_q = knobs.tau_tiebreak_q
     leaf_sample_k = knobs.leaf_sample_k
     rtv_status = "an (--rtv)" if record_rtv else "AUS (Standard, Task #85)"
@@ -561,8 +533,7 @@ def start_banner(mode: str, model: str | None, num_games: int, simulations: int,
               f"Ausflug {excursion_status} | "
               f"Startslot-Streuung {start_slot_status} | "
               f"Wuerfel-Kuppelplatten {dome_dice_status} | "
-              f"tau-Stichentscheid Modus {tau_tiebreak_q}"
-              f"{' nur auf einer Seite je Partie' if tau_tiebreak_side else ''} | "
+              f"tau-Stichentscheid Modus {tau_tiebreak_q} | "
               f"Blatt-Stichprobe {('k=' + str(leaf_sample_k) + ' je Partie -> data/leafsample/leafsample_*.pkl') if leaf_sample_k else 'AUS (Standard)'} | "
               f"rtv-Labels {rtv_status} | "
               f"Threads {threads or 'alle Kerne'} | Chunk {chunk} | {per_file} Spiele/Datei | "

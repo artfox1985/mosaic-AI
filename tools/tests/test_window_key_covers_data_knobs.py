@@ -88,14 +88,9 @@ BOTH_KEYS = {
 
 # Knoepfe, die BEWUSST nicht im Fenster-Schluessel stehen, mit Grund.
 NOT_IN_KEY = {
-    "MOSAIC_MOON_ORDER_VARIANTS": "reiner SUCH-Knopf, wirkt in Arena/Referee, nie im Cache",
-    "MOSAIC_MOON_ORDER_SEARCH_SIMS": "wie oben -- Budget der Nachsuche, kein Datenfeld",
-    "MOSAIC_MOON_ORDER_SEARCH_SCALE": "wie oben (par.11, gestrichen)",
     "MOSAIC_RETURN_ORDER_MODE": "Such-/GUI-Knopf; veraendert Zuege, nicht die Kodierung",
     "MOSAIC_TAU_TIEBREAK_Q": "Erzeugungsknopf (par.5e1); veraendert die gespielten Zuege, nicht "
                              "die Kodierung oder die Ziele eines Records",
-    "MOSAIC_TAU_TIEBREAK_SIDE": "Erzeugungsknopf (par.5e1 Frage 3); Seitenwahl plus Record-Feld "
-                                "tiebreak_side, das kein Trainingsziel speist",
     "moon_loss_weight": "GEWICHT im Loss, kein Datenfeld -- b05 laeuft bewusst auf b03s Monolith",
 }
 

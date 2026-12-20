@@ -50,12 +50,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
             .tiling_net
             .is_some_and(crate::net_mcts::net_supports_stack_stop_node);
     }
-    // par.9g: der Diagnose-Zaehler der Mondstapel-Nachsuche ist thread-lokal und
-    // ueberlebt die Partie. Hier verworfen, damit die Zahl unten GENAU zu dieser
-    // Partie gehoert -- auch wenn ein anderer Pfad (Referee-Worker) ihn gefuellt
-    // und nie ausgelesen hat. Bei ausgeschalteter Nachsuche ist das ein
-    // Cell-Lesezugriff und sonst nichts.
-    let _ = crate::net_mcts::take_moon_order_diag();
     // PREREG_tree_reuse.md: gleiche Begruendung; bei Knopf aus ein Cell-Zugriff.
     let _ = crate::net_mcts::take_tree_reuse_diag();
     // par.4d Arm R2: Beleg-Zaehler je Knotenart, gleiche Begruendung.
@@ -956,19 +950,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
         }
     }
 
-    // par.9g Diagnostik: EINE Zeile je Partie, nur wenn die Nachsuche ueberhaupt
-    // gelaufen ist. `applied` ist die Zahl der Ausloesungen (Sonnenzug aus kleiner
-    // Fabrik mit mindestens zwei EINDEUTIGEN Restreihenfolgen), `changed` davon
-    // die, bei denen sie eine andere als die kanonische Reihenfolge gewaehlt hat.
-    //
-    // Das Verhaeltnis der beiden trennt die zwei Lesarten eines Nullbefunds:
-    // changed nahe 0 heisst, die Nachsuche bestaetigt fast immer den Bestand --
-    // dann ist nicht der Horizont der Engpass und Weg C (par.10) faellt. Ein
-    // hohes changed bei flachem Ergebnis heisst, sie waehlt oft anders und es
-    // aendert den Ausgang nicht -- dann bleibt Weg C die naechste Frage.
-    //
-    // Bei `moon_order_variants != 2` ist `applied` immer 0 und das Log bleibt
-    // bitidentisch zum Bestand.
     // Klasse W (Bauplan 4.6): EINE Zeile je W-Partie per eprintln, Muster
     // `[deviate]` -- kein Schemaeingriff. `state.log` bleibt unberuehrt (es ist
     // das Vergleichsobjekt des Kernbeweises, referee.rs::full_log).
@@ -984,13 +965,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
             forced_domes,
             dice_diag.join(" ")
         );
-    }
-
-    let (moon_applied, moon_changed) = crate::net_mcts::take_moon_order_diag();
-    if moon_applied > 0 {
-        game.state.log_event(format!(
-            "[moon_order] applied={moon_applied} changed={moon_changed}"
-        ));
     }
 
     // PREREG_tree_reuse.md par.2 (ENTWURF): EINE Zeile je Partie, nur wenn eine
@@ -1108,8 +1082,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
             // Klasse W: `dome_dice_side` auf JEDEM Record einer W-Partie (auch
             // Start- und Tiling-Records), nur bei aktivem Knopf.
             let dice_side: Option<usize> = cfg.dome_dice.as_ref().map(|dd| dd.side);
-            // par.5e1 Frage 3: `tiebreak_side` ebenso auf JEDEM Record.
-            let tiebreak_side: Option<usize> = cfg.tiebreak_side;
             // K3 (par.9): Abzweigstelle eines Ausflugs-Kandidaten. Die Zelle
             // wird nur gelesen (take/set), `run_net_self_play` nimmt sie danach.
             // Nur in der HAUPTPARTIE: die Ausflugs-Schleife zieht bei aktivem
@@ -1134,9 +1106,6 @@ pub(super) fn unified_game_loop<R: Rng + ?Sized>(
                         }
                         if let Some(side) = dice_side {
                             m.insert("dome_dice_side".into(), json!(side));
-                        }
-                        if let Some(side) = tiebreak_side {
-                            m.insert("tiebreak_side".into(), json!(side));
                         }
                         m.insert("game_id".into(), json!(game_id));
                         // K8 (g3 par.7): Partie-Seed dieses Schleifenaufrufs (im
