@@ -1,4 +1,4 @@
-<!-- STATUS: OFFEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1 und s2 je zur Haelfte, eingefroren (par.11 E, Fahrplan Variante a); Fenster par.13: 52.000 voll gesucht (g2-b87 40.000 / g1-b58 8.000 / Tessa 4.000), Vorab-Messungen par.13.4 vollstaendig (2N ohne Information); g1-b58 gegen den Erzeuger entfaellt (par.13.3 Nr. 6); Versuchsplan und Fahrplan in PREREG_entity_g3_experiment_plan.md; Ast par.15: g3-b09 Verfall, g3-b11 schlaegt g3-b01 +2,14 (z 3,0, par.15.8); g4-Kandidaten par.14. -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Themen aus g2 werden in der dritten Generation (g3) der Entity-Linie aufgegriffen, und aus welchem Fenster wird g3 trainiert? | Beleg: Erzeuger g2-b87s1/s2, Fenster 52.000 voll gesucht (par.13), Vorab-Messungen vollstaendig (par.13.4); Ast par.15: g3-b11 schlaegt g3-b01 +2,14 (z 3,0), der Kopf-Ast kam in g4 (par.15.9); Champion g3-b18s2; g4-Vormerkungen par.14 stehen im g4-Plan; geschlossen 2026-12-20 (par.16). -->
 # Dritte Generation (g3) der Entity-Linie: verschobene Themen und Fenster
 
 ## par.1 Auftrag
@@ -1201,3 +1201,14 @@ und par.9a-3 (g3-b18 gegen g3-b06 +1,40 je Partie, z 2,27): der Kopf-Ast kommt i
 
 **Nachtrag 2026-12-18:** Promotion g3-b18s2 vollzogen (`PREREG_entity_g4_experiment_plan.md` par.11c); der OFFEN-Punkt
 dieser Datei ist damit erledigt.
+
+## par.16 Verdikt und Abschluss (2026-12-20, Generationswechsel g3 -> g4)
+
+**ENTSCHIEDEN** (Nutzer 2026-12-20: *"Ja, beide schließen"*). g3 ist aus dem Fenster par.13 trainiert (Erzeuger
+g2-b87s1 und s2, 52.000 voll gesuchte Partien), der Ast par.15 ist ausgewertet (par.15.8, Folge fuer g4 par.15.9),
+und g3-b18s2 ist Champion (`PREREG_entity_g4_experiment_plan.md` par.11c). Die Vormerkungen fuer g4 (par.14) sind im
+g4-Plan aufgenommen (dort Tabellen par.2 und par.3 mit Verweis hierher; Attention-Rumpf dort als Ablation gelaufen,
+Rumpftiefe T6); par.14 bleibt als Quelle der Vormerkungen lesbar. Die Abschnittsueberschrift "par.15.5 Vor dem Bau
+festzulegen (OFFEN)" ist historisch, der Abschnitt ist seit 2026-12-13 entschieden. Rohdateien des g3-Fensters ausser
+dem g4-Altbestand und dem g3-Val-Satz sind lokal geloescht und liegen im restic-Snapshot `02bffcc0`
+(`archive/history.md`, Kapitel "Generationswechsel g3 -> g4").

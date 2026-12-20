@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T VERDIKT beide Seeds (par.13a): A Fenster 52.000 TRAEGT +4,36 (z 9,0), C/E kein Effekt, D kein Verlust; beste Zelle b08 +10,12; Pass-Arme par.12b: S +5,33 (z 9,4) ueber Z, E+ +1,59 (z 2,5), Z-d -1,95 (z -3,1), Kennzahlen: S traegt ueber Tiling und Strafleiste; ENTSCHIEDEN: S zu 50 % in die g4-Erzeugung (2026-12-16, g4-Plan par.4c); Plan S (par.12): Einpass VERLIERT (-1,28 Punkte, z -2,84), HALT H1 durch denselben Entscheid erledigt; Zielqualitaet nicht entscheidbar (par.12a), zweiter Pass aendert die Zugwahl in 49 % der Wurzeln, gebunden an liegengelassene Steine (par.12b Stufe 1); A, C, D ohne Effekt; Tor-Arenen g3-b01 bestanden (par.11); Fahrplan par.10. -->
-<!-- OFFEN: Lagebericht g3 und Generationswechsel vor dem g4-Self-Play (Koordinator) -->
+<!-- STATUS: ENTSCHIEDEN | Frage: Welche Trainingshebel (Plan T) und welche Lese- und Suchknoepfe (Plan S) traegt die dritte Generation der Entity-Linie, mit Schwerpunkt Wert-Kopf? | Beleg: Plan T (par.13a): Fenster 52.000 TRAEGT +4,36 je Partie (z 9,0), C/E/D ohne Effekt; Plan S (par.12, par.12b): S traegt +5,33 (z 9,4), Einpass verliert; S und Fenster 52.000 sind in die g4-Erzeugung uebernommen; geschlossen beim Generationswechsel g3 -> g4 (par.14). -->
+<!-- OFFEN: keine (geschlossen 2026-12-20, Generationswechsel g3 -> g4) -->
 # Versuchsplan g3: Plan T (8 Laeufe zu je 2 Seeds) und Plan S (7 gespielte Laeufe zu je 2 Seeds), Schwerpunkt Wert-Kopf (2026-12-10, nichts gebaut, nichts gelaufen)
 
 Ausgelagert am 2026-12-11 aus `PREREG_entity_g3_window.md` par.12 (Nutzer: *"kannst für den g3 versuchsplan bitte eigene prereg machen, das gehört nichts ins g3 window"*). Inhalt unveraendert bis auf die Nummern: par.12.N heisst hier par.N; "Fenster par.X" meint `PREREG_entity_g3_window.md` par.X (Fenster, Erzeuger, Aeste und g4-Kandidaten bleiben dort).
@@ -1057,3 +1057,13 @@ Der Abschluss nach par.6 (beste Zelle g3-b08 mit bester Plan-S-Spec gegen `tessa
 Nutzer 2026-12-15 auf die Frage, ob ihn die Tessa-Arena von g3-b06 erledigt: *"nein ist obsolet."* Die Standortbestimmung
 gegen Tessa liefert `PREREG_entity_g4_experiment_plan.md` par.9a-1 (g3-b06, das g4-Paket ohne Kopf-Ast: +11,83 je
 Partie, z 20,0); g3-b08 traegt zusaetzlich C und E, die nicht Standard werden (par.13a).
+
+## par.14 Verdikt und Abschluss (2026-12-20, Generationswechsel g3 -> g4)
+
+**ENTSCHIEDEN** (Nutzer 2026-12-20: *"Ja, beide schließen"*). Plan T: das Fenster 52.000 traegt (+4,36 je Partie,
+z 9,0, beide Seeds), C, D und E nicht (par.13a). Plan S: der zweite Pass S traegt (+5,33, z 9,4, par.12b), Einpass
+verliert (par.12). Beides ist umgesetzt: die g4-Erzeugung spielt S ausser in der Ausflug-Klasse und das g4-Fenster
+hat 52.000 Partien (`PREREG_entity_g4_experiment_plan.md` par.11d Nr. 5 und 6). Der letzte OFFEN-Punkt dieser Datei
+(Lagebericht g3 und Generationswechsel vor dem g4-Self-Play) ist erledigt: Lagebericht `tools/chains/entity_gap_report_g3.md`,
+Wechsel `archive/history.md`, Kapitel "Generationswechsel g3 -> g4". Der Abschluss b08 gegen `tessa_live` ist
+obsolet (par.13b). Offene Fragen der Folgegeneration stehen im g4-Plan.
