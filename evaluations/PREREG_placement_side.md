@@ -587,3 +587,7 @@ TRAININGS-Ergebnis** -- und die Injektion nur das Werkzeug, das den Korpus dafue
 erzeugt. Dass sie das Verhalten messbar bewegt (1,05 -> 2,10, also verdoppelt),
 ist unter dieser Lesart genau ihre Aufgabe und kein Fehlschlag. **Als Lesart
 markiert; Weg 1 ist der billigere Test und sollte zuerst laufen.**
+
+## Rueckbau Wertungs-/Ownership-Shaping (2026-12-20)
+
+Entfernt auf Nutzer-Anweisung ("Schritt 7 starten", Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Schritt 7): das Wertungs-EGO-Shaping samt Partie-Streuung und Rundenprofil (`MOSAIC_WERTUNG_SHAPING_W`, `_ALPHA`, `_ROUND_GAIN`, `_FLOOR_W`, `_SCALE_PROFILE`, `_STREUUNG_MAX`), `MOSAIC_TILING_W`, der Ownership-Verbraucher an Blatt UND Tiling (`MOSAIC_OWNERSHIP_W`, `_GEW`, `_SCALE`, `_CONJ`, `MOSAIC_OWNERSHIP_TILING_W`), der plattenbewusste Tiling-Zweig (`MOSAIC_TILING_PLATTEN_W`, `_GEW`), die Freischalt-Shaping-Knoepfe (`MOSAIC_UNLOCK_SHAPING_W`, `_BETA`) und die zwei PyO3-Diagnosefunktionen `scoring_shaping_e_json`, `ownership_ek_plate_points_json`. Die Verdikte dieser Prereg bleiben unberuehrt; die Sonden, die diese Knoepfe setzten, sind gegenstandslos. Es bleiben: Strafleisten- und Langreihen-Shaping, `unlock_progress_beta` (K6), der Ownership-KOPF (Netz-Ausgabe, Labels) und `scoring_progress` (Elo-Anker).

@@ -28,8 +28,9 @@
 //! Ausflugs, der denselben Wert uebernimmt). Heuristik-, Arena-, Referee- und
 //! GUI-Pfade setzen ihn NIE; dort bleibt er `false`, also Bestand.
 //!
-//! WARUM THREAD-LOKAL (gleiche Bauform wie `plate_builder::set_game_seed` und
-//! `shaping::set_game_shaping_weight`): der Schalter wird an Stellen gelesen,
+//! WARUM THREAD-LOKAL (gleiche Bauform wie die frueheren Partie-Schalter
+//! `set_game_seed` und `set_game_shaping_weight`, Rueckbau Schritt 6c/7): der
+//! Schalter wird an Stellen gelesen,
 //! deren Signaturen oeffentlich und vielfach aufgerufen sind (Huellen-
 //! Funktionen, Tiling-Waehler, Rundenuebergang in der Suche). Ein Parameter
 //! haette jede dieser Signaturen geaendert. `run_with_watchdog` spawnt je

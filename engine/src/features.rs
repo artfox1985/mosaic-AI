@@ -727,8 +727,8 @@ fn tiling_projection_from_state(state: &GameState) -> [crate::tiling_solver::Til
 /// Der Loeser braucht einen `GameState`, und ein RECORD-FELD ist hier bewusst
 /// NICHT der Weg: ein neues Feld wuerde erst eine Generation spaeter wirken
 /// (Praezedenz P.12, `PREREG_stack_top_feature.md` par.17). Stattdessen dieselbe
-/// Route, die der Planes-Export und der Shaping-Export schon fahren
-/// (`lib.rs::state_planes_from_json`, `lib.rs::scoring_shaping_e_json`):
+/// Route, die der Planes-Export schon faehrt
+/// (`lib.rs::state_planes_from_json`):
 /// `json_to_state` mit festem Seed 0. Der RNG mischt dort ausschliesslich
 /// verdeckte Bestaende (Beutel, Turm, Kuppelstapel, Chip-Vorrat) -- die
 /// Projektion liest davon nichts, sie haengt allein an `state.players[..]`

@@ -23,15 +23,11 @@
 use std::collections::HashMap;
 
 // Die Shaping-Schicht liegt seit 2026-08-27 in `shaping.rs` (Schritt A).
-use crate::shaping::{apply_ownership_shaping, apply_scoring_shaping,
-                     floor_shaping_delta_ego, long_row_init_delta};
+use crate::shaping::{floor_shaping_delta_ego, long_row_init_delta};
 // Weiterhin unter dem alten Pfad erreichbar: `derive_search_seed` ist kein
 // Shaping-Begriff, sondern Seed-Ableitung, und referee.rs/py.rs rufen sie
 // ueber `net_mcts::`. Ein Re-Export kostet nichts und bricht keine Aufrufstelle.
-pub(crate) use crate::shaping::{sigmoid, with_game_scatter_suspended};
 pub use crate::seed_streams::{derive_search_seed, game_weight_from_seed, START_SEARCH_STREAM, START_TILE_STREAM};
-pub use crate::shaping::{scoring_round_gain, scoring_scatter_max, scoring_shaping_alphas,
-                         set_game_shaping_weight};
 
 
 use rand::seq::SliceRandom;

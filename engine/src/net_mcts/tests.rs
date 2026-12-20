@@ -3449,33 +3449,6 @@ fn floor_shaping_delta_ego_bias_one_matches_legacy_delta() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// Wertungsplatten-EGO-Shaping (Nutzer-Auftrag 2026-08-10, siehe
-// Modul-Kommentar bei `apply_scoring_shaping` oben) -- eigener Block,
-// (das fruehere Task-#93-Plattenshaping ist zurueckgebaut, siehe shaping.rs).
-// ═══════════════════════════════════════════════════════════════════
-
-#[test]
-fn scoring_shaping_disabled_by_default_is_exact_identity() {
-    // Gleicher Nachweis wie oben, aber ueber den tatsaechlichen
-    // Env-Var-lesenden Wrapper `apply_scoring_shaping` (genau die
-    // Funktion, die `net_leaf_eval`/`make_node` aufrufen) -- in dieser
-    // Test-Umgebung ist `MOSAIC_WERTUNG_SHAPING_W` ungesetzt, also muss
-    // dies exakt dem Default-Pfad entsprechen.
-    let mut rng = StdRng::seed_from_u64(8111);
-    let mut checked = 0;
-    for gi in 0..8u64 {
-        let Some(state) = random_drafting_state(gi, 16, &mut rng) else { continue };
-        for v in [[0.5f64, 0.5f64], [0.9, 0.2], [0.0, 1.0], [1.0, 0.0]] {
-            assert_eq!(apply_scoring_shaping(v, &state), v);
-        }
-        checked += 1;
-    }
-    assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked}) -- Testaufbau pruefen");
-}
-
-// ── Baustein 3: MOSAIC_WERTUNG_SCALE_PROFILE (PREREG_shaping_scale_per_round.md) ──
-
-// ═══════════════════════════════════════════════════════════════════
 // Freischalt-Shaping (Nutzer-Auftrag 2026-08-10, `watchlist_v20_
 // zwischenlese.md` Abschnitt 2) -- eigener Block, gleiches Muster wie
 // das Wertungsplatten-EGO-Shaping oben, aber eigener Knopf/eigene Formel
@@ -4963,58 +4936,6 @@ fn interleaved_throughput_vs_synchronous() {
         "Verschraenkt (tract) : {inter_tract_rate:.1} Evals/s ({inter_tract_elapsed:?}), mittlerer Batch = {mean_batch_tract:.2} ({batches_delta} Batches, {rows_delta} Zeilen)"
     );
 }
-
-// ═══════════════════════════════════════════════════════════════════
-// Ownership-Verbraucher Teil 1 (`evaluations/PREREG_ownership_consumer.md`
-// §2/§6) -- Tor B (Bestandsschutz) und der Formel-Beleg.
-// ═══════════════════════════════════════════════════════════════════
-
-/// Synthetische Ownership-LOGITS: `-20` ueberall (sigmoid ~ 2e-9),
-/// `+20` (sigmoid ~ 1) auf den Feldern von Spalte `spalte` in der
-/// EGO-Haelfte `[0:36]`. `-20` als Grundwert statt 0: bei p=0,5 wuerde
-/// jede der uebrigen fuenf Spalten ueber `0,5^6 * 7` einen Untergrund von
-/// zusammen ~0,55 Punkten erzeugen und den Formel-Beleg verwaessern.
-fn synth_ownership_column(breite: usize, spalte: usize) -> Vec<f32> {
-    let mut v = vec![-20.0f32; breite];
-    for r in 0..6 {
-        v[crate::scoring::ownership_index_for_grid(r, spalte)] = 20.0;
-    }
-    v
-}
-
-/// TOR B, Teil 1: bei ungesetztem `MOSAIC_OWNERSHIP_W` (Default 0,0) ist
-/// der Verbraucher tot -- `apply_ownership_shaping` gibt den Blattwert
-/// BIT-GENAU unveraendert zurueck, egal was der Kopf sagt und egal, ob er
-/// 72 oder 140 breit ist. Muster von
-/// `merged_shaping_is_exact_identity_by_default`.
-#[test]
-fn ownership_shaping_is_exact_identity_by_default() {
-    assert_eq!(
-        ownership_weight(),
-        0.0,
-        "Test-Voraussetzung: MOSAIC_OWNERSHIP_W darf hier nicht gesetzt sein"
-    );
-    let mut rng = StdRng::seed_from_u64(20260816);
-    let mut checked = 0;
-    for gi in 0..8u64 {
-        let Some(state) = random_drafting_state(gi, 16, &mut rng) else { continue };
-        for breite in [0usize, 71, 72, 140] {
-            let own = if breite == 0 { Vec::new() } else { synth_ownership_column(breite, 2) };
-            for v in [[0.5f64, 0.5f64], [0.9, 0.2], [0.0, 1.0], [1.0, 0.0]] {
-                assert_eq!(
-                    apply_ownership_shaping(v, &state, &own),
-                    v,
-                    "Spiel {gi}, Kopfbreite {breite}: w_own=0 muss exakte Identitaet sein"
-                );
-            }
-        }
-        checked += 1;
-    }
-    assert!(checked >= 4, "zu wenige auswertbare Stichproben ({checked}) -- Testaufbau pruefen");
-}
-
-// ── Baustein 2: MOSAIC_OWNERSHIP_SCALE (PREREG_reachability_target.md par.6) ──
-
 
 // ═══════════════════════════════════════════════════════════════════════
 // Sammel-Faden-Waechter (Review #11) und Startsetzungs-Priors

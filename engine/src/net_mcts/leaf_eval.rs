@@ -342,18 +342,14 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
     // zusammen statt zwei sequenzieller Batch=1-Aufrufe zu bezahlen (Parität
     // siehe `net.rs::eval_pair_matches_two_single_evals`). Bei `true` entfällt
     // der zweite Pass ohnehin (reines `eval`, unverändert).
-    // Ownership-Verbraucher Teil 1: die Ownership-Karte des MOVER-Passes
-    // deckt BEIDE Spieler ab (`[0:36]` ich, `[36:72]` Gegner, ego-
-    // perspektivisch -- `neural_net.py:1825-1840`), der geflippte Pass wird
-    // dafuer also nicht gebraucht.
-    let (mover_val, other_val, own_map) = if single_pass {
+    let (mover_val, other_val) = if single_pass {
         // Task #81: Batch=1 (ein einzelner Forward-Pass) -- fuer die Amdahl-
         // Aufteilung des geplanten GPU-Batchers (Task #82).
         // Task #28: `eval_ex` statt `eval` -- liest zusaetzlich den optionalen
         // `opp_points`-Kopf (leerer Vec bei jedem Netz ohne den Kopf, siehe
         // `net.rs::eval_ex`-Doku), sonst BYTE-IDENTISCH (gleiche Extraktion
         // der ersten vier Ausgaben).
-        let (_logits, value, _moon, points, opp_points, ownership) =
+        let (_logits, value, _moon, points, opp_points, _ownership) =
             crate::profiling::timed_net_eval(1, || {
                 net.eval_ex(&feats).unwrap_or_else(|_| {
                     note_net_eval_failure(); // A1
@@ -361,7 +357,7 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
                 })
             });
         let mv = blended_leaf_win_prob(&value, &points, &opp_points);
-        (mv, 1.0 - mv, ownership)
+        (mv, 1.0 - mv)
     } else {
         crate::profiling::note_gamestate_clone();
         note_other_pass();
@@ -375,7 +371,7 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
         // Default) faellt byte-identisch auf den bisherigen synchronen
         // `eval_pair_ex`-Aufruf zurueck.
         let (
-            (_logits, value, _moon, points, opp_points, ownership),
+            (_logits, value, _moon, points, opp_points, _ownership),
             (_o_logits, o_value, _o_moon, o_points, o_opp_points, _o_ownership),
         ) = match try_batched_pair_ex(net, &feats, &other_feats, points_utility_w()) {
             Some(pair) => pair,
@@ -392,40 +388,13 @@ pub(crate) fn net_leaf_eval_with(net: &Net, state: &GameState, single_pass: bool
         (
             blended_leaf_win_prob(&value, &points, &opp_points),
             blended_leaf_win_prob(&o_value, &o_points, &o_opp_points),
-            ownership,
         )
     };
     if !single_pass {
         record_perspective_divergence(state.round_number, mover_val, other_val);
     }
     let raw = if state.current_player == 0 { [mover_val, other_val] } else { [other_val, mover_val] };
-    // Task #78 (v12c Shrinkage) -- NACH blended_leaf_win_prob; `net_leaf_eval`
-    // kennt weder die Floor- noch die Plattenshaping-Korrektur (die leben nur
-    // in `make_node`), also gibt es hier dazu keine "vor/nach"-Reihenfolge zu
-    // wahren. Das Wertungsplatten-EGO-Shaping (siehe dortiger Modul-Kommentar)
-    // ist bewusst HIER zusaetzlich verdrahtet (nicht nur in `make_node`) --
-    // es ist eine reine State-Funktion ohne Baum-/Elternknoten-Bezug, gilt
-    // also unveraendert fuer jeden `net_leaf_eval`-Aufrufer (Chance-Node-
-    // Sampling in `round_transition_deep.rs`/`self_play.rs` eingeschlossen),
-    // NACH der Shrinkage (analog zur Floor-/Platten-Reihenfolge in
-    // `make_node`: Shrinkage daempft nur den rohen Netzwert, die danach
-    // angewendeten State-Korrekturen bleiben ungedaempft). Freischalt-Shaping
-    // (siehe dortiger Modul-Kommentar) NACH dem Wertungsplatten-EGO-Shaping,
-    // gleiche Begruendung.
-    // `apply_unlock_shaping` NICHT mehr hier: der Spezialfeld-Anteil steckt seit
-    // 2026-08-11 IM `apply_scoring_shaping`-Term (ein Gewicht fuer alle acht
-    // Kriterien). Ein zweiter Aufruf wuerde ihn doppelt zaehlen.
-    //
-    // Ownership-Verbraucher Teil 1 (`PREREG_ownership_consumer.md` §2) NACH
-    // dem Heuristik-Pol: derselbe Rechen-Ort, dieselbe Shift-Form, aber der
-    // ANDERE Pol (Netz-Prognose statt Ist-Fortschritt). Bei
-    // `MOSAIC_OWNERSHIP_W` ungesetzt (Default 0,0) exakte Identitaet --
-    // `apply_ownership_shaping` steigt VOR jeder Rechnung aus.
-    apply_ownership_shaping(
-        apply_scoring_shaping(raw, state),
-        state,
-        &own_map,
-    )
+    raw
 }
 
 /// Netz-Policy-Priors für `state`: EIN Forward-Pass, wiederverwendet

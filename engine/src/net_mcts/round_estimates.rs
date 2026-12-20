@@ -176,8 +176,7 @@ pub(crate) fn special_unlock_shift_from(u0: f64, u1: f64, w: f64) -> f64 {
 }
 
 /// K6 am Zustand: [`crate::scoring::unlock_progress_beta`] fuer beide Spieler
-/// mit den AKTIVEN Wertungsplatten des Zustands (`state.scoring_tile_ids` --
-/// dieselbe Quelle wie der Diagnose-Export `lib.rs::scoring_shaping_e_json`),
+/// mit den AKTIVEN Wertungsplatten des Zustands (`state.scoring_tile_ids`),
 /// dann [`special_unlock_shift_from`]. Der Fruehausstieg steht VOR den beiden
 /// Fortschrittsrechnungen, damit bei `w == 0` gar nichts gerechnet wird.
 pub(crate) fn special_unlock_shift_state(state: &GameState, w: f64, beta: f64) -> f64 {

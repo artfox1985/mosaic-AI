@@ -6,7 +6,7 @@ GENERIERT -- nicht von Hand editieren. Quelle: `engine/src/knob_registry.rs`
 Der Waechter-Test `knob_registry::tests::all_mosaic_env_vars_in_code_are_registered`
 stellt sicher, dass jeder im Code vorkommende `MOSAIC_*`-Knopf hier steht.
 
-Stand: 153 Knoepfe (79 aktiv, 67 diagnose, 7 tot, 0 geplant).
+Stand: 137 Knoepfe (67 aktiv, 65 diagnose, 5 tot, 0 geplant).
 
 **Status** sagt, ob der Knopf VERDRAHTET ist -- ausdruecklich nicht, ob sein
 Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
@@ -14,25 +14,18 @@ Default an ist (`knob_registry.rs`: "Default kann an ODER aus sein").
 trennen "aus, weil noch niemand ihn eingeschaltet hat" von "aus, weil die
 Messung ihn erledigt hat" -- in der Registratur allein sehen die gleich aus.
 
-**118 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
+**105 verdrahtete Knoepfe haengen an einer BEANTWORTETEN Prereg** (entschieden oder ueberholt).
 
 Der Statuskopf sagt ENTSCHIEDEN, aber NICHT die Richtung -- deshalb die
 Trennung nach Default. Kein Loeschauftrag: ein negatives Ergebnis kann
 "falscher Hebel, richtiges Ziel" heissen (`PREREG_long_row_payoff` ist
 genau so ein Fall). Es ist die Liste, an der die Frage stellbar wird.
 
-**Beantwortet UND Default aus (71)** -- hier lohnt die Nachfrage,
+**Beantwortet UND Default aus (62)** -- hier lohnt die Nachfrage,
 ob der Knopf noch etwas offen haelt:
 
 - `MOSAIC_POINTS_UTILITY_W` (ENTSCHIEDEN, PREREG_task28_aggression.md)
 - `MOSAIC_AGGR_LAMBDA` (ENTSCHIEDEN, PREREG_task28_aggression.md)
-- `MOSAIC_WERTUNG_SHAPING_W` (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
-- `MOSAIC_WERTUNG_ROUND_GAIN` (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
-- `MOSAIC_WERTUNG_FLOOR_W` (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
-- `MOSAIC_TILING_W` (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
-- `MOSAIC_WERTUNG_SCALE_PROFILE` (ENTSCHIEDEN, PREREG_shaping_scale_per_round.md par.4/par.6a)
-- `MOSAIC_WERTUNG_STREUUNG_MAX` (ENTSCHIEDEN, PREREG_ownership_corpus.md)
-- `MOSAIC_OWNERSHIP_W` (UEBERHOLT, PREREG_ownership_consumer.md par.2)
 - `MOSAIC_REACH_TARGET_K1` (ENTSCHIEDEN, PREREG_reachability_target.md)
 - `MOSAIC_GUMBEL_TOP_M` (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M2)
 - `MOSAIC_TAU_ARGMAX_FROM_MOVE` (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M3)
@@ -63,8 +56,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_ORT_CUDA_ENABLED` (ENTSCHIEDEN, PREREG_gpu_inference_path.md par.11)
 - `MOSAIC_INTERLEAVE_ENABLED` (ENTSCHIEDEN, PREREG_async_search.md)
 - `MOSAIC_TILING_SELECT` (ENTSCHIEDEN, PREREG_t37_tiling_criterion.md)
-- `MOSAIC_TILING_PLATTEN_W` (ENTSCHIEDEN, PREREG_placement_side.md)
-- `MOSAIC_OWNERSHIP_CONJ` (ENTSCHIEDEN, PREREG_conjunction_terms.md par.4)
 - `MOSAIC_SPECIAL_PLANES_OFF` (ENTSCHIEDEN, PREREG_special_tile_yield.md)
 - `MOSAIC_STACK_DRAW_RESEARCH` (ENTSCHIEDEN, PREREG_chance_nodes.md)
 - `MOSAIC_ACTION_TEMP` (ENTSCHIEDEN, PREREG_v25_window.md par.14, par.14d)
@@ -96,15 +87,12 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_POLICIES_DENSE` (ENTSCHIEDEN, PREREG_entity_search_generations.md par.6c)
 - `MOSAIC_VAL_POOL` (ENTSCHIEDEN, PREREG_v22_window.md par.6)
 
-**Beantwortet, Default AN (47)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
+**Beantwortet, Default AN (43)** -- in Benutzung, hier ist "entschieden" das Ergebnis, nicht das Ende:
 
 - `MOSAIC_GUMBEL_C_SCALE` = 1.0 (ENTSCHIEDEN, PREREG_prior_blind_spot.md par.G3)
 - `MOSAIC_FLOOR_SHAPING_W` = 0.3 (ENTSCHIEDEN, PREREG_search_path_remeasurements.md M1)
 - `MOSAIC_FLOOR_SHAPING_OPP_BIAS` = 1.0 (ENTSCHIEDEN, PREREG_aggression_style_measurement.md E2)
 - `MOSAIC_NUM_DETERMINIZATIONS` = 1 (ENTSCHIEDEN, PREREG_ismcts_determinizations.md)
-- `MOSAIC_WERTUNG_ALPHA` = 2.0 (1 oder 8 Werte) (ENTSCHIEDEN, PREREG_scoring_plate_injection.md)
-- `MOSAIC_OWNERSHIP_GEW` = 1.0 (1 oder 8 Werte) (UEBERHOLT, PREREG_ownership_consumer.md par.2)
-- `MOSAIC_OWNERSHIP_SCALE` = 50.0 (1 oder 8 Werte) (ENTSCHIEDEN, PREREG_reachability_target.md par.6)
 - `MOSAIC_SCORE_UTILITY_B` = 20 (ENTSCHIEDEN, PREREG_saturating_score_utility.md par.14.1/14.5)
 - `MOSAIC_ENVELOPE_PROFILE` = 1,0.92,0.67,0.33,0 (b01-Kurve) (ENTSCHIEDEN, PREREG_geometric_envelope.md par.8.5)
 - `MOSAIC_ENVELOPE_REACH_W` = 0.25 (ENTSCHIEDEN, PREREG_geometric_envelope.md par.8.9)
@@ -120,7 +108,6 @@ ob der Knopf noch etwas offen haelt:
 - `MOSAIC_TREE_REUSE_ROUND5` = 1 (an = Runde 5 mit Reuse; wirkungslos bei MOSAIC_TREE_REUSE 0) (ENTSCHIEDEN, PREREG_tree_reuse.md par.2/par.5.4)
 - `MOSAIC_INTERLEAVE_BATCH_MAX` = 128 (= EVAL_BATCH_MAX_N) (ENTSCHIEDEN, PREREG_async_search.md)
 - `MOSAIC_INTERLEAVE_FILL_TIMEOUT_US` = 200 (ENTSCHIEDEN, PREREG_async_search.md)
-- `MOSAIC_TILING_PLATTEN_GEW` = 1.0 (1 oder 8 Werte) (ENTSCHIEDEN, PREREG_placement_side.md)
 - `MOSAIC_NET_TILING_TIEBREAK` = 1 (an = Bestand) (ENTSCHIEDEN, PREREG_round_transition_search_sampling.md par.16.10/par.16.11)
 - `MOSAIC_DEVIATE_CANDIDATES` = 6 (ENTSCHIEDEN, PREREG_start_position_seeding.md par.9c, par.9k)
 - `MOSAIC_EXCURSION_PROFILE` = 1,0.92,0.67,0.33,0 (= ENVELOPE_PROFILE_DEFAULT) (ENTSCHIEDEN, PREREG_start_position_seeding.md par.9f)
@@ -157,16 +144,6 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_FLOOR_SHAPING_W` | 0.3 | aktiv | ENTSCHIEDEN | Gewicht der Floor-Straf-Korrektur am Netz-Blattwert (net_mcts.rs:405) | PREREG_search_path_remeasurements.md M1 |
 | `MOSAIC_FLOOR_SHAPING_OPP_BIAS` | 1.0 | aktiv | ENTSCHIEDEN | Gegner-Gewichtung des Floor-Shapings, >1 belohnt Zuschieben (net_mcts.rs:422) | PREREG_aggression_style_measurement.md E2 |
 | `MOSAIC_NUM_DETERMINIZATIONS` | 1 | aktiv | ENTSCHIEDEN | ISMCTS-Weltenzahl k, auf >=1 geklemmt (net_mcts.rs:734); je Welt wird seit 2026-09-10 nur der fuer den Wurzelspieler UNBEKANNTE Teil des Kuppelstapels neu gezogen, der eigene Rueckgabe-Block bleibt stehen (state.rs::determinize_dome_pool) | PREREG_ismcts_determinizations.md |
-| `MOSAIC_WERTUNG_SHAPING_W` | 0.0 (1 oder 8 Werte) | aktiv | ENTSCHIEDEN | Wertungsplatten-EGO-Shaping-Gewicht je Kriterium (net_mcts.rs:1225) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_WERTUNG_ALPHA` | 2.0 (1 oder 8 Werte) | aktiv | ENTSCHIEDEN | Formungs-Exponent alpha je Kriterium (net_mcts.rs:1264) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_WERTUNG_ROUND_GAIN` | 0.0 | aktiv | ENTSCHIEDEN | rundenabhaengige Anhebung aller Alphas (net_mcts.rs:1360) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_WERTUNG_FLOOR_W` | 0.0 | aktiv | ENTSCHIEDEN | Strafleisten-Gegenterm im Wertungsplatten-Shaping (net_mcts.rs:1306) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_TILING_W` | 0.0 | aktiv | ENTSCHIEDEN | Tiling-Potenzial-Term (Heuristik-Summand solve_round_final_score) im Shaping (shaping.rs, tiling_weight) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_WERTUNG_SCALE_PROFILE` | aus (=0/leer; 1 oder an = Rundenprofil) | diagnose | ENTSCHIEDEN | Baustein 3: rundenabhaengiger Nenner SCALE_r=50*profil_r fuer den Wertungsplatten-/Spezialfeld-Term (Pfad A); Strafleisten-/Tiling-Term bleiben auf dem flachen Nenner (shaping.rs, scoring_scale_profile_active) | PREREG_shaping_scale_per_round.md par.4/par.6a |
-| `MOSAIC_WERTUNG_STREUUNG_MAX` | 0.0 (aus) | aktiv | ENTSCHIEDEN | partieweise Streuung des Shaping-Gewichts aus dem Partie-Seed, Wert in [0,max] (shaping.rs, scoring_scatter_max) | PREREG_ownership_corpus.md |
-| `MOSAIC_OWNERSHIP_W` | 0.0 (aus) | aktiv | UEBERHOLT | Zwei-Pole-Regler w_own: Blatt-Shift aus den erwarteten Plattenpunkten E_k des Ownership-Kopfs (shaping.rs, ownership_weight) | PREREG_ownership_consumer.md par.2 |
-| `MOSAIC_OWNERSHIP_GEW` | 1.0 (1 oder 8 Werte) | aktiv | UEBERHOLT | Gewicht je Kriterium innerhalb des Ownership-Pols; Stelle 7 wirkungslos (shaping.rs, ownership_weights) | PREREG_ownership_consumer.md par.2 |
-| `MOSAIC_OWNERSHIP_SCALE` | 50.0 (1 oder 8 Werte) | diagnose | ENTSCHIEDEN | Baustein 2: Nenner je Kriterium im Ownership-Pol tanh(E_k/scale_k), ersetzt die feste 50; gemessene Werte fuer Arm S: k0~17, k1~1, k2~0,3 (shaping.rs, ownership_scale) | PREREG_reachability_target.md par.6 |
 | `MOSAIC_REACH_TARGET_K1` | 0 (aus) | aktiv | ENTSCHIEDEN | Zielwechsel des Ownership-Kopfes fuer k1: Spalten-Atome (Index 6..11) tragen ab Runde 3 VOLLENDBARKEIT statt Realisierung; eigener HDF5-Cache-Schluessel (reach_target.py, reach_target_k1_active) | PREREG_reachability_target.md |
 | `MOSAIC_GUMBEL_TOP_M` | 0 (= Formel sims/16) | aktiv | ENTSCHIEDEN | fester Wurzelbreiten-Override m fuer Gumbel-Top-m (net_mcts.rs:2514) | PREREG_search_path_remeasurements.md M2 |
 | `MOSAIC_TAU_ARGMAX_FROM_MOVE` | 0 (= aus) | aktiv | ENTSCHIEDEN | Self-Play: ab Halbzug N argmax statt Besuchs-Sampling (net_mcts.rs:2540) | PREREG_search_path_remeasurements.md M3 |
@@ -215,12 +192,8 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_TILING_CACHE` | an (=0 schaltet ab) | aktiv | - | Tiling-Solver-Memoisierung, bitgleich, -20% Self-Play-Wandzeit (tiling_solver.rs:383) | - |
 | `MOSAIC_TILING_CACHE_STATS` | aus (nur =1) | diagnose | - | zaehlt Schluessel-Wiederkehr im Tiling-Solver, kein Cache (tiling_solver.rs:371) | - |
 | `MOSAIC_TILING_SELECT` | 0 (Bestandskriterium) | aktiv | ENTSCHIEDEN | Auswahlkriterium unter Top-K-Tilings: 0=punkte*P(Sieg), 1=reines P(Sieg) (tiling_solver.rs:822) | PREREG_t37_tiling_criterion.md |
-| `MOSAIC_TILING_PLATTEN_W` | 0.0 (aus) | aktiv | ENTSCHIEDEN | plattenbewusste Tiling-Zugwahl R1-4: w * Endwertung nach Abschluss additiv (tiling_solver.rs:964) | PREREG_placement_side.md |
-| `MOSAIC_TILING_PLATTEN_GEW` | 1.0 (1 oder 8 Werte) | aktiv | ENTSCHIEDEN | Gewicht je Kriterium fuer den Plattenwert der Tiling-Wahl (tiling_solver.rs:1023) | PREREG_placement_side.md |
 | `MOSAIC_NET_TILING_TIEBREAK` | 1 (an = Bestand) | diagnose | ENTSCHIEDEN | Netz-Stichentscheid im TILING der Runden 2-4 (Nutzer 2026-09-17: 'tiling stichentscheid als knopf bauen und im A/B messen'). ACHTUNG, umgekehrte Polung gegenueber den Nachbarn: der BESTAND ist der EINGESCHALTETE Zustand -- bis zum 2026-09-17 war es die harte Konstante NET_TILING_TIEBREAK_ENABLED = true (tiling_solver.rs). 1 = an, bitidentisch: unter den Top-12 Tiling-Abschluessen (NET_TILING_TOPK) entscheidet punkte * P(Sieg) bzw. bei MOSAIC_TILING_SELECT=1 reines P(Sieg), Rundenfenster 2-4, nur mit Evaluator (also nur wo ein Netz das Tiling aufloest). 0 = aus: BEIDE Lesestellen fallen weg -- tiling_solver.rs best_first_step_exact_or_valued_envelope (Zweig 2, dann entscheidet best_first_step_exact, reine Punktemaximierung) und best_first_step_envelope_valued (Gleichstands-Stichentscheid des K3-(d)-Zweigs, dann gewinnt der zuerst gefundene Kandidat). Der HEURISTIK-Pfad liest den Knopf strukturell nicht (Elo-Anker unberuehrt): er ruft den Solver mit evaluator = None, und ohne Evaluator wird der Zweig an beiden Stellen uebersprungen. Messgrund: die Stufe-0-Sonde PREREG_round_transition_search_sampling.md par.16.9c hat gezaehlt, dass der Zweig die exakte lokale Rechnung zu rund 70 Prozent FALSCH ueberstimmt (46 von 156 Kippungen richtig). Der Wert wird als Parameter je SEITE durchgereicht (SearchConfig -> PlayerLoopConfig -> Solver), nicht ueber einen prozessweiten Getter -- sonst waere das A/B 'Champion mit gegen Champion ohne' im selben Prozess nicht fahrbar. Ungueltig (nicht 0 oder 1) -> 1 plus einmalige Warnung. Spec-Feld je Seite (net_tiling_tiebreak), OPTIONAL mit Default 1, damit eingefrorene Specs weiter laden UND weiter dasselbe tun; dieser Env-Wert ist der Default von SearchConfig::from_env | PREREG_round_transition_search_sampling.md par.16.10/par.16.11 |
 | `MOSAIC_TILING_PUNKTE_W` | 0.0 (aus) | aktiv | - | Punkte-Kopf-Blend im Netz-Tiling-Stichentscheid; gemessen wirkungslos (self_play.rs:985; archive/history.md:10715) | - |
-| `MOSAIC_OWNERSHIP_TILING_W` | 0.0 (aus) | aktiv | ENTSCHIEDEN/UEBERHOLT | Ownership-Pol der Tiling-Zugwahl R1-4: marginale Feldwerte aus der Wurzelkarte, additiv zum Plattenterm (tiling_solver.rs, ownership_tiling_weight) | PREREG_heuristic_v2_long_rows.md par.3b.6 (vorher PREREG_ownership_consumer.md par.3) |
-| `MOSAIC_OWNERSHIP_CONJ` | 0 (aus, Produktform) | aktiv | ENTSCHIEDEN | FORMumschaltung, keine Dosis: die konjunktiven Kriterien (k0/k1/k2/k3/k5/k7) kommen aus den gelernten Konjunktions-Atomen statt aus dem Produkt der Feldwahrscheinlichkeiten; additive k4/k6 bleiben auf den Feldlabels. Braucht den 140er-Kopf, sonst Rueckfall MIT Warnung (shaping.rs, ownership_conj) | PREREG_conjunction_terms.md par.4 |
 | `MOSAIC_SPECIAL_PLANES_OFF` | aus | aktiv | ENTSCHIEDEN | Ablation: Planes-Kanaele 77/78 (Spezialfeld-Ertrag und Abstand) auf Null, in beiden Rust-Pfaden und im Python-Zwilling; TEIL DES CACHE-SCHLUESSELS (features.rs::special_planes_off) | PREREG_special_tile_yield.md |
 | `MOSAIC_STACK_DRAW_RESEARCH` | aus | diagnose | ENTSCHIEDEN | Stapelzug nicht sammelaufloesen: nur der Peek wird angewandt, danach neue Suche (self_play.rs apply_chosen_action_with). Seit 2026-09-18 (PREREG_dome_return_order.md par.12.9, Nutzer 'dann a') wirkt dasselbe JE SEITE ueber das Knoten-Tor (Netz mit Policy-Breite >= 414): solche Seiten spielen Slot, Rueckgabe und Rotation als eigene Suchentscheide, auch wenn dieser Knopf aus ist -- fuer sie ist er ohne zusaetzliche Wirkung. Was in beiden Faellen NICHT mehr laeuft, weil es allein im Aufloeser sitzt: MOSAIC_RETURN_ORDER_MODE. MOSAIC_RETURN_ORDER_RANDOM_P sitzt seit 2026-09-19 zusaetzlich im Knoten-Weg und wirkt dort (berichtigt 2026-09-25) | PREREG_chance_nodes.md |
 | `MOSAIC_ACTION_TEMP` | 0.0 (= aus, rohe Besuchszahlen) | diagnose | ENTSCHIEDEN | Arme S2/S5 der v25-Sockelstruktur: aktionsabhaengige Temperatur fuer die ZUGWAHL im Netz-Self-Play. MODUS, kein Faktor: 1 = Staffel wie im Heuristik-Pfad (n>50 -> 0,7; n>15 -> 0,4; sonst 0,15), 2 = glatte Form (par.14d, Nutzer 2026-09-07): logarithmisch von T 0,2 bei 2 Aktionen bis 0,8 bei 72, ausserhalb gekappt -- die Anker sind gemessen: erstes und neuntes Dezil der DRAFTING-Verteilung (Median 10, n = 8.025 Entscheide). Die fruehere Angabe 'Median 4, Dezil 64' war ueber Drafting UND Tiling gemessen, der Knopf wirkt aber nur im Drafting (par.14g). Gewichte werden visits^(1/T) statt visits; das Policy-ZIEL (completed-Q) bleibt unberuehrt. Bei 0 exakt die rohen Besuchszahlen, bitidentisch (net_mcts::action_temp_mode, self_play::action_temp_weights) | PREREG_v25_window.md par.14, par.14d |
@@ -298,6 +271,4 @@ ob der Knopf noch etwas offen haelt:
 | `MOSAIC_SERVER_DEBUG` | aus (=1 schaltet den Flask-Debugger ein) | diagnose | - | Flask-Debug-Modus der GUI (server.py __main__); Default aus, weil der Werkzeug-Debugger Code ausfuehren laesst | evaluations/review/code_review_2026-09-26_verification.md #21 |
 | `MOSAIC_SERVER_RELOAD` | aus (Opt-in =1) | aktiv | - | Werkzeug-Auto-Reloader des Spielservers wieder einschalten (server.py, __main__-Block); Default AUS, weil der Stat-Reloader den ganzen Projektbaum beobachtet und jede .py-Aenderung laufende Partien neu startete (Vorfall 2026-08-29, docs/pitfalls.md) | - |
 | `MOSAIC_AGGR_OWN_Q_EPS` | - | tot | ENTSCHIEDEN | entfernt 2026-12-15 (Rueckbau Stoerer-Arm, Klasse S): die Trainings-Maske gibt es nicht mehr, eine gesetzte Variable bricht den Lauf ab (retired_arms.py). Der Rust-Code liest den Knopf nicht; der Eintrag bleibt, weil Kommentare in engine/py den Namen noch nennen | PREREG_asymmetric_selfplay.md par.10 |
-| `MOSAIC_UNLOCK_SHAPING_W` | - | tot | ENTSCHIEDEN | wirkungslos seit Zusammenfuehrung 2026-08-11, nur noch Warn-Stub (net_mcts.rs:1257) | PREREG_scoring_plate_injection.md |
-| `MOSAIC_UNLOCK_BETA` | - | tot | ENTSCHIEDEN | wirkungslos seit Zusammenfuehrung 2026-08-11, nur noch Warn-Stub (net_mcts.rs:1257) | PREREG_scoring_plate_injection.md |
 | `MOSAIC_TORCH_IPC_ENABLED` | - | tot | ENTSCHIEDEN | Weg A (Torch-IPC) samt net_ipc.rs/torch_ipc_server.py entfernt 2026-08-15, gemessen verworfen | PREREG_gpu_inference_path.md par.9 |

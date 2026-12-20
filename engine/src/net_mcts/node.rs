@@ -868,19 +868,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                 today_value[1] = (today_value[1] - shift).clamp(0.0, 1.0);
             }
 
-            // Wertungsplatten-EGO-Shaping (Nutzer-Auftrag 2026-08-10, siehe
-            // Modul-Kommentar bei `apply_scoring_shaping`) -- NACH dem
-            // Floor-Shaping-Additiv. Bei `MOSAIC_WERTUNG_SHAPING_W` ungesetzt (Default
-            // 0.0) exakte Identitaet -- der Fruehausstieg in
-            // `apply_scoring_shaping_full` ueberspringt jede Rechnung.
-            today_value = apply_scoring_shaping(today_value, &state);
-
-            // Ownership-Verbraucher Teil 1 (`PREREG_ownership_consumer.md`
-            // §2), NACH dem Heuristik-Pol -- gleiche Reihenfolge wie in
-            // `net_leaf_eval`. Bei `MOSAIC_OWNERSHIP_W` ungesetzt (Default
-            // 0,0) exakte Identitaet: `apply_ownership_shaping` steigt VOR
-            // jeder Rechnung aus (kein Sigmoid, kein tanh, keine Rundung).
-            today_value = apply_ownership_shaping(today_value, &state, &ownership);
             today_value
             };
             // Blattwert-Skala je Runde (par.7c der Wert-Kennzahl-Prereg): auf den
@@ -891,13 +878,6 @@ pub(super) fn node_from_net_outputs<R: Rng + ?Sized>(
                 shape_leaf(scale_leaf_value_for_round(today_value, state.round_number, round_scale));
             let own_today_value = own_today_value
                 .map(|v| shape_leaf(scale_leaf_value_for_round(v, state.round_number, round_scale)));
-
-            // KEIN separates Freischalt-Shaping mehr (2026-08-11): der
-            // Spezialfeld-Anteil (Kriterium 6 samt ungegatetem ⭐-Bonus) steckt
-            // seit der Zusammenfuehrung IM `apply_scoring_shaping`-Term, mit
-            // `alphas[6]` als Exponent und demselben Gewicht. Ein zweiter
-            // Aufruf wuerde ihn doppelt zaehlen -- genau die Falle, die vorher
-            // schon bei Kriterium 6 in beiden Funktionen bestand.
 
             // Rundenübergang (Phase wechselt von Drafting weg) per Chance-Node-
             // Sampling statt Einzelwert bewerten -- siehe round_transition.rs

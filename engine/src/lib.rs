@@ -2332,129 +2332,6 @@ fn plate_completability_json(
     .to_string())
 }
 
-/// Pfad-A-Eingangsgroessen des Wertungs-Shapings fuer einen extern
-/// gespeicherten Zustand -- reine LESEFUNKTION fuer
-/// `PREREG_shaping_scale_per_round.md` par.6 (Saettigungspruefung: Verteilung
-/// von `E` je Pfad und je Runde, VOR jeder Zeile Umbau-Code). Pfad B ist
-/// bereits gemessen (par.3a); dieser Export liefert die noch fehlende
-/// Pfad-A-Seite.
-///
-/// Ausgegeben werden exakt die Groessen, die in `apply_scoring_shaping_full`
-/// (`shaping.rs`) in `bei(x) = tanh(x / WERTUNG_SHAPING_SCALE)`
-/// eingehen, mit den Laufzeit-Alphas (`scoring_shaping_alphas()`, Default 2)
-/// und `round_gain = 0` (die Prereg registriert ROUND_GAIN fest auf 0):
-/// `wertung_e[k]` je Kriterium 0..8 (unabhaengig davon, ob die Platte liegt --
-/// `active_tile_ids` sagt, welche liegen), `unlock_beta` (k6-Bonusanteil,
-/// zahlt ungegatet), `floor_penalty` (Strafleisten-Gegenterm) und
-/// `tiling_potenzial` (Rundenend-Solverscore minus aktueller Score).
-#[pyfunction]
-#[pyo3(signature = (state_json, player, seed=None))]
-fn scoring_shaping_e_json(state_json: String, player: usize, seed: Option<u64>) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    let mut rng = StdRng::seed_from_u64(seed.unwrap_or(0));
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-    if player >= state.players.len() {
-        return Err(PyValueError::new_err(format!("player {player} existiert nicht")));
-    }
-    let p = &state.players[player];
-    let alphas = crate::net_mcts::scoring_shaping_alphas();
-
-    let wertung_e: Vec<f64> = (0..8usize)
-        .map(|k| {
-            crate::scoring::scoring_progress_per_criterion(p, &[k], &alphas, state.round_number, 0.0)
-        })
-        .collect();
-    let unlock_beta = crate::scoring::unlock_progress_beta(p, &state.scoring_tile_ids, alphas[6]);
-    let floor_penalty = crate::round_end::projected_unplaceable_penalty(p) as f64;
-    let tiling_potenzial =
-        (crate::tiling_solver::solve_round_final_score(&state, player) - p.score) as f64;
-
-    Ok(serde_json::json!({
-        "round": state.round_number,
-        "active_tile_ids": state.scoring_tile_ids.iter().map(|&id| id as u64).collect::<Vec<_>>(),
-        "wertung_e": wertung_e,
-        "unlock_beta": unlock_beta,
-        "floor_penalty": floor_penalty,
-        "tiling_potenzial": tiling_potenzial,
-    })
-    .to_string())
-}
-
-/// Aufgabe 2026-08-23 (Vierer-Vergleich R5-Loeser-Kalibrierung,
-/// `PREREG_r5_solver_split.md` par.3d): wertet die E_k-Plattenpunkte
-/// (`scoring::expected_plate_points_conj`) fuer BEIDE Spieler aus einem
-/// EXTERN (Torch, ausserhalb der Suche) berechneten rohen Ownership-Kopf-
-/// Ausgang aus -- reine Formel-Auswertung, kein Netz-Forward-Pass und keine
-/// Suche hier. Existiert additiv NEBEN `apply_ownership_shaping_full`
-/// (net_mcts.rs), weil dort nur der GESHAPTE Suchwert (tanh-gedaempfter
-/// Shift) rauskommt, nicht die rohen E_k selbst -- fuer den Vierer-Vergleich
-/// wird aber der rohe erwartete Punktestand je Kriterium gebraucht.
-///
-/// `ownership` muss 140 breit sein (2*(36 Feldwahrsch. + 34 Konjunktions-
-/// Atome), siehe `net_mcts.rs::apply_ownership_shaping_full`-Kommentar zur
-/// Vektor-Aufteilung) -- ein schmalerer Kopf ist hier ein HARTER Fehler
-/// (kein stiller Produktform-Rueckfall wie im Suchpfad): der Aufruf-Kontext
-/// braucht Gewissheit, dass der Konjunktionspfad tatsaechlich griff, nicht
-/// nur "griff, falls der Kopf breit genug war".
-///
-/// Layout (identisch zu `apply_ownership_shaping_full`): `ownership[0:36]`
-/// = p_own des ZIEHENDEN Spielers (`state.current_player`), `[36:72]` =
-/// p_own des anderen, `[72:106]` = p_conj des ziehenden, `[106:140]` =
-/// p_conj des anderen. `player` im Rueckgabe-JSON ist der ABSOLUTE
-/// Spielerindex (0/1), nicht "ego/gegner".
-#[pyfunction]
-fn ownership_ek_plate_points_json(state_json: String, ownership: Vec<f64>) -> PyResult<String> {
-    use pyo3::exceptions::PyValueError;
-    use rand::rngs::StdRng;
-    use rand::SeedableRng;
-
-    let mut rng = StdRng::seed_from_u64(0);
-    let parsed: serde_json::Value = serde_json::from_str(&state_json)
-        .map_err(|e| PyValueError::new_err(format!("state_json: JSON-Parse-Fehler: {e}")))?;
-    let state = crate::serialize::json_to_state(&parsed, &mut rng).map_err(PyValueError::new_err)?;
-
-    let need = 2 * (crate::scoring::OWNERSHIP_FIELDS + crate::scoring::CONJUNCTION_ATOMS);
-    if ownership.len() < need {
-        return Err(PyValueError::new_err(format!(
-            "ownership ist {} breit, braucht >= {need} fuer den Konjunktionspfad -- \
-             kein stiller Rueckfall in dieser Sonde (anders als im Suchpfad)",
-            ownership.len()
-        )));
-    }
-
-    let mut e_per_player: Vec<Vec<f64>> = Vec::with_capacity(2);
-    for i in 0..2usize {
-        let base = if i == state.current_player { 0 } else { crate::scoring::OWNERSHIP_FIELDS };
-        let mut p_own = [0.0f64; crate::scoring::OWNERSHIP_FIELDS];
-        for (f, slot) in p_own.iter_mut().enumerate() {
-            *slot = crate::net_mcts::sigmoid(ownership[base + f]);
-        }
-        let cbase = 2 * crate::scoring::OWNERSHIP_FIELDS
-            + if i == state.current_player { 0 } else { crate::scoring::CONJUNCTION_ATOMS };
-        let mut p_conj = [0.0f64; crate::scoring::CONJUNCTION_ATOMS];
-        for (a, slot) in p_conj.iter_mut().enumerate() {
-            *slot = crate::net_mcts::sigmoid(ownership[cbase + a]);
-        }
-        let e = crate::scoring::expected_plate_points_conj(
-            &state.players[i], &p_own, &p_conj, &state.scoring_tile_ids,
-        );
-        e_per_player.push(e.to_vec());
-    }
-
-    Ok(serde_json::json!({
-        "current_player": state.current_player,
-        "active_tile_ids": state.scoring_tile_ids.iter().map(|&id| id as u64).collect::<Vec<_>>(),
-        "e_k_player0": e_per_player[0],
-        "e_k_player1": e_per_player[1],
-    })
-    .to_string())
-}
-
 /// Statischer Wertungsplatten-Katalog für die Auswahl-UI (Port von
 /// `/api/scoring_tiles`): `{tiles:[{id,name,description,emoji,excludes}],
 /// exclusive_pairs:[[a,b],…]}`. Braucht keinen Spielzustand.
@@ -3429,8 +3306,6 @@ fn mosaic_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(stone_move_outcomes_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(plate_completability_json, m)?)?;
     m.add_function(wrap_pyfunction!(state_json_to_exact_json, m)?)?;
-    m.add_function(wrap_pyfunction!(scoring_shaping_e_json, m)?)?;
-    m.add_function(wrap_pyfunction!(ownership_ek_plate_points_json, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_reset, m)?)?;
     m.add_function(wrap_pyfunction!(selfplay_profile_json, m)?)?;
     m.add_function(wrap_pyfunction!(entity_infer_compare_json, m)?)?;

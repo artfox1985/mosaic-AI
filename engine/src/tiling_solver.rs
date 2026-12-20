@@ -1344,383 +1344,6 @@ fn select_best_tiling_candidate(
     best.map(|(_, step)| step)
 }
 
-// ── Task #100: plattenbewusste Tiling-Zugwahl in Runden 1-4 ─────────────────
-//
-// `MOSAIC_TILING_PLATTEN_W` (Default `0.0` = aus). Bei Wert != 0 wird zu den
-// Platzierungspunkten eines Tiling-Abschlusses `w * calculate_end_scoring(Brett
-// NACH dem vollstaendigen Abschluss, state.scoring_tile_ids).total` addiert,
-// und nach dieser SUMME gewaehlt -- siehe `best_first_step_plate_valued`.
-//
-// UNTERSCHIED zu `net_tiling_tiebreak` (oben): dieser Zweig deckt
-// Runde 1 MIT ab (Rundenfenster 1..=4, siehe `best_first_step_exact_or_valued`
-// unten). Der bestehende Runde-1-Ausschluss des Netz-Stichentscheids ist gegen
-// einen GELERNTEN Proxy begruendet (Value-Head-RMSE, siehe dessen Doku) --
-// `calculate_end_scoring` ist dagegen eine BERECHNETE Formel ohne Schaetzfehler,
-// dieser Ausschlussgrund entfaellt hier.
-//
-// NAEHERUNG in Runden 1-4 (bewusst, siehe `best_first_step_plate_valued`):
-// das Kuppelraster aendert sich zwischen jetzt und Rundenende noch durch
-// spaetere Drafting-Zuege -- `calculate_end_scoring` bewertet dort also ein
-// Zwischenbrett, nicht das tatsaechliche Endbrett. Fuer eine Rangfolge unter
-// den JETZT verfuegbaren Tiling-Abschluessen reicht die Richtung (welcher
-// Abschluss bringt das Brett den aktivierten Wertungsplatten naeher); ein
-// Schaetzfehler in der absoluten Hoehe schadet nur, wenn er die Rangfolge
-// selbst verzerrt. In Runde 5 ist das Kuppelraster dagegen final -- dort gilt
-// stattdessen der EXAKTE Pfad `best_first_step_round5`/`ROUND5_ENDSCORING_ENABLED`
-// (Task #21), dieser Zweig bleibt per Rundenfenster aussen vor.
-
-/// Liest `MOSAIC_TILING_PLATTEN_W` einmalig als `f64`. Gleiches Muster wie
-/// `net_mcts::read_f64_env` -- hier LOKAL dupliziert statt dessen Sichtbarkeit
-/// zu aendern: `read_f64_env` ist dort privat (`fn`, kein `pub`), und
-/// `net_mcts.rs` ist laut Auftrag aktiv von parallelen Messjobs betroffen --
-/// eine Sichtbarkeitsaenderung an einer im Hot-Path liegenden Datei fuer einen
-/// tiling_solver-internen Bedarf haette ein groesseres Risiko (Rebuild/Merge-
-/// Konflikt jener Jobs) als eine kleine Dopplung. Fehlend/leer -> Default
-/// (kein Fehler), nicht parsbar -> Default + einmalige stderr-Warnung, kein
-/// Panic (Laufzeit-Konfiguration darf einen Self-Play-Prozess nie abstuerzen
-/// lassen).
-fn read_f64_env_local(name: &str, default: f64) -> f64 {
-    match std::env::var(name) {
-        Ok(s) => match s.trim().parse::<f64>() {
-            Ok(v) => v,
-            Err(_) => {
-                eprintln!("⚠️  {name}={s:?} nicht als Zahl lesbar -- verwende Default {default}");
-                default
-            }
-        },
-        Err(_) => default,
-    }
-}
-
-thread_local! {
-    /// Test-Override fuer [`tiling_plate_weight`] -- thread-lokal, gleiches
-    /// Muster wie `STATS_OVERRIDE`/`CACHE_OVERRIDE` oben: erlaubt Tests, den
-    /// Wert gezielt zu setzen, OHNE die prozessweite `OnceLock`-gecachte
-    /// Env-Var fuer alle parallel laufenden `cargo test`-Threads zu bestimmen.
-    static PLATTEN_WEIGHT_OVERRIDE: std::cell::Cell<Option<f64>> = std::cell::Cell::new(None);
-}
-
-fn tiling_plate_weight_env() -> f64 {
-    static CELL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| read_f64_env_local("MOSAIC_TILING_PLATTEN_W", 0.0))
-}
-
-/// Laufzeitgewicht `w` fuer [`best_first_step_plate_valued`]. Default `0.0`
-/// = aus -- `best_first_step_exact_or_valued` faellt dann exakt auf das
-/// Bestandsverhalten zurueck (siehe dort).
-fn tiling_plate_weight() -> f64 {
-    PLATTEN_WEIGHT_OVERRIDE.with(|c| c.get()).unwrap_or_else(tiling_plate_weight_env)
-}
-
-// ── Ownership-Verbraucher Teil 2: Tiling (PREREG_ownership_consumer.md §3) ──
-//
-// Zweiter Pol AM SELBEN Entscheid wie `MOSAIC_TILING_PLATTEN_W`: dort misst
-// `scoring_progress_per_criterion` den IST-Fortschritt des Bretts, hier
-// prognostiziert der Ownership-Kopf, welche Geometrien am Spielende
-// tatsaechlich VOLLENDET sind. Der Term routet die Fliese zu Feldern, deren
-// Geometrie das Netz fuer vollendbar haelt, und ignoriert Felder in toten
-// Spalten von selbst (Produktform, siehe `scoring::marginal_plate_points`).
-//
-// WARUM UEBERHAUPT DIE TILING-SEITE (gemessen, `PREREG_placement_side.md`):
-// die Draftingseite allein saettigte bei 0,70 -> 1,75 vertikalen
-// Plattenpunkten gegen ein Ziel von 14. Ursache ist die Arbeitsteilung in
-// `resolve_tiling_step`: WO die gedraftete Farbe landet, entscheidet der
-// Solver, nicht die Suche -- in Runde 1 vollstaendig plattenblind, in den
-// Runden 2-4 wirkt der Netzwert nur als Faktor auf den nach
-// Platzierungspunkten gebildeten Kandidatenwert. Ein Ownership-Verbraucher,
-// der nur am Blatt haengt, erbt genau diese Blockade.
-
-/// `MOSAIC_OWNERSHIP_TILING_W` -- Gewicht des Ownership-Pols in der
-/// Tiling-Zugwahl. Default **0,0** = Fruehausstieg, byte-identisches
-/// Bestandsverhalten (Tor B, `PREREG_ownership_consumer.md` §5).
-///
-/// BEWUSST GETRENNT vom Blatt-Regler `MOSAIC_OWNERSHIP_W` (net_mcts.rs) und
-/// nicht mit ihm zusammengelegt: Tor C soll die beiden Haelften des
-/// Verbrauchers EINZELN und GEMEINSAM fahren koennen. Ein gemeinsamer Knopf
-/// haette genau diese Zerlegung unmoeglich gemacht -- und die Draftingseite
-/// hat gemessen gezeigt, dass eine Haelfte allein saettigt.
-pub(crate) fn ownership_tiling_weight() -> f64 {
-    OWNERSHIP_TILING_WEIGHT_OVERRIDE
-        .with(|c| c.get())
-        .unwrap_or_else(ownership_tiling_weight_env)
-}
-
-fn ownership_tiling_weight_env() -> f64 {
-    static CELL: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| read_f64_env_local("MOSAIC_OWNERSHIP_TILING_W", 0.0))
-}
-
-thread_local! {
-    /// Test-Override fuer [`ownership_tiling_weight`] -- gleiches thread-lokales
-    /// Muster wie [`PLATTEN_WEIGHT_OVERRIDE`] (der `OnceLock`-Cache waere sonst
-    /// fuer alle parallelen `cargo test`-Threads verbrannt).
-    static OWNERSHIP_TILING_WEIGHT_OVERRIDE: std::cell::Cell<Option<f64>> =
-        std::cell::Cell::new(None);
-}
-
-/// Marginale Feldwerte fuer die Tiling-Wahl aus einer fertigen
-/// Ownership-Karte -- duenner Wrapper um [`crate::scoring::marginal_plate_points`],
-/// der die Kriteriengewichte beisteuert.
-///
-/// GETEILTES GEWICHTS-MUSTER, kein drittes daneben (Auftrag Punkt 4): der
-/// Ownership-Pol benutzt DIESELBEN acht Gewichte wie der Heuristik-Pol
-/// derselben Entscheidung, `MOSAIC_TILING_PLATTEN_GEW` ([`plate_weights`]).
-/// Begruendung:
-///   - die Semantik ist identisch -- "welches Wertungskriterium soll die
-///     Tiling-Wahl steuern"; beide Pole beantworten dieselbe Frage, nur mit
-///     verschiedener Datenquelle (Brett-IST vs. Netz-Prognose);
-///   - zwei getrennte Kriterienmasken an EINEM Entscheid liessen
-///     widerspruechliche Konfigurationen zu ("Heuristik nur vertikal,
-///     Ownership nur diagonal"), die kein Messprotokoll mehr interpretieren
-///     koennte;
-///   - es gibt den Praezedenzfall im selben Modul: `plate_value` teilt sich
-///     die `alphas` mit der Draftingseite (`MOSAIC_WERTUNG_ALPHA`) aus genau
-///     diesem Grund (siehe dortiger Kommentar).
-/// Die DOSIS bleibt getrennt (`MOSAIC_TILING_PLATTEN_W` vs.
-/// `MOSAIC_OWNERSHIP_TILING_W`) -- nur die Kriterien-AUSWAHL ist gemeinsam.
-///
-/// Stelle 7 der Gewichte ist auf diesem Pol wirkungslos:
-/// `expected_plate_points` liefert fuer Kriterium 7 immer 0 (Farbinformation
-/// steckt nicht im Ownership-Ziel, `neural_net.py:958`).
-pub(crate) fn ownership_marginals(
-    player: &crate::board::PlayerBoard,
-    p_own: &[f64; crate::scoring::OWNERSHIP_FIELDS],
-    ids: &[usize],
-) -> [f64; crate::scoring::OWNERSHIP_FIELDS] {
-    crate::scoring::marginal_plate_points(player, p_own, ids, &plate_weights())
-}
-
-/// Rundenfenster des Plattenzweigs (Zweig 1 in
-/// [`best_first_step_exact_or_valued_ex`]) -- EINE Quelle, weil ausser dem
-/// Solver auch die Aufrufer sie brauchen: `self_play.rs` darf die
-/// Wurzel-Ownership-Karte nur dann per Netz-Vorwaertspass holen, wenn der
-/// Zweig sie ueberhaupt liest. Eine zweite, handkopierte `1..=4`-Bremse dort
-/// waere still verstimmbar.
-pub(crate) fn plate_branch_applies(round: u32) -> bool {
-    (1..=4).contains(&round)
-}
-
-/// Task #100: reiner Auswahlkern OHNE Env-Zugriff -- `w` als Parameter, direkt
-/// mit konstruierten Stellungen testbar (gleiches Muster wie
-/// `select_best_tiling_candidate`s `mode`-Parameter, Task #37).
-///
-/// Wert je Kandidat:
-///
-/// ```text
-/// punkte(Abschluss) + w * calculate_end_scoring(Brett NACH dem Abschluss, state.scoring_tile_ids).total
-/// ```
-///
-/// ADDITIV, nicht multiplikativ wie beim Netz-Stichentscheid
-/// (`select_best_tiling_candidate`, Modus 0: `punkte * P(Sieg)`): der
-/// Plattenwert soll Platzierungspunkte UEBERSTIMMEN koennen (Auftrag), eine
-/// Multiplikation mit einem moeglicherweise kleinen oder negativen Punktestand
-/// waere dafuer strukturell ungeeignet (ein 0-Punkte-Abschluss wuerde JEDEN
-/// Plattenwert auf 0 ziehen).
-///
-/// VOR jeder Top-K-Beschraenkung: `top_k_tilings(.., MAX_TILING_LEAVES)` --
-/// `MAX_TILING_LEAVES` ist die tatsaechliche Erschoepfungsgrenze von
-/// `collect_tilings` selbst (siehe dessen Doku), nach dem Dedup kann `uniq`
-/// dort also NIE mehr als `MAX_TILING_LEAVES` Eintraege haben -- die
-/// `uniq.len() >= k`-Bremse in `top_k_tilings` greift folglich nie, und die
-/// dortige punkte-sortierte Zwischenreihung bleibt fuer die Auswahl HIER
-/// folgenlos: unten steht ein eigener Argmax ueber die Summe, nicht ueber die
-/// von `top_k_tilings` bereits nach Punkten sortierte Reihenfolge. Dasselbe
-/// "K weiten" nutzt bereits `best_first_step_round5` fuer denselben Zweck.
-///
-/// Tie-Break bei exaktem Wertegleichstand: der ERSTE Kandidat gewinnt (`>`
-/// statt `>=`), deterministisch, kein Zufall -- gleiche Konvention wie
-/// `select_best_tiling_candidate`.
-/// Gewicht JE KRITERIUM fuer den Plattenwert der Tiling-Wahl,
-/// `MOSAIC_TILING_PLATTEN_GEW` -- acht Werte in Kriterien-Reihenfolge 0..7, ein
-/// einzelner gilt fuer alle. Default **alle 1,0** (jedes aktive Kriterium zaehlt
-/// voll). Format wie `MOSAIC_WERTUNG_SHAPING_W`; falsche Laenge wird VERWORFEN
-/// mit Meldung, statt stillschweigend etwas anderes zu tun.
-///
-/// WARUM ES DAS BRAUCHT (gemessen 2026-08-12): mit `.total` ueber alle Kriterien
-/// fiel der vertikale Plattenwert auf 0,35 gegen 2,10 im Bezug. Ursache ist die
-/// Groessenordnung des Spezialfeld-Postens -- im Mittel **-11,70** (3,9 leere
-/// Spezialkuppeln a -3). Er ueberdeckt jede Geometrie. Mit einem Gewicht je
-/// Kriterium laesst sich die Geometrie isolieren, ohne den Term zu verbiegen.
-fn plate_weights() -> [f64; 8] {
-    static CELL: std::sync::OnceLock<[f64; 8]> = std::sync::OnceLock::new();
-    *CELL.get_or_init(|| {
-        let mut out = [1.0f64; 8];
-        let Ok(raw) = std::env::var("MOSAIC_TILING_PLATTEN_GEW") else { return out };
-        let teile: Vec<&str> = raw.split(',').map(|x| x.trim()).filter(|x| !x.is_empty()).collect();
-        let werte: Option<Vec<f64>> = teile.iter().map(|x| x.parse::<f64>().ok()).collect();
-        match werte.as_deref() {
-            Some([eins]) => out = [*eins; 8],
-            Some(v) if v.len() == 8 => out.copy_from_slice(v),
-            _ => eprintln!(
-                "MOSAIC_TILING_PLATTEN_GEW={raw:?} ignoriert -- erwartet 1 oder 8 Zahlen,                  Default 1,0 je Kriterium gilt"
-            ),
-        }
-        out
-    })
-}
-
-/// Plattenwert eines Bretts, je Kriterium gewichtet, in der STETIGEN Form.
-/// Nur die AKTIVEN Platten (`scoring_tile_ids`), wie die echte Endwertung.
-///
-/// WARUM STETIG und nicht `calculate_end_scoring` (gemessen 2026-08-12): die
-/// echte Endwertung ist ALLES-ODER-NICHTS (`scoring.rs:43`: "7 Pkt je
-/// vollstaendige vertikale Reihe"). Abschluss-EREIGNISSE sind selten -- drei in
-/// 57 Partien --, und ein Reihungsmass, das bei JEDER Tiling-Entscheidung
-/// ausgewertet wird, sieht die Differenz deshalb fast immer als 0. Eine 0 gibt
-/// keine Richtung; genau das war die Ursache dafuer, dass acht Zellen mit
-/// verschiedenen Gewichten bit-identisch blieben.
-///
-/// `scoring_progress_per_criterion` gibt bei Teilfuellung eine quadratisch
-/// skalierte Teilgutschrift und faellt bei voller Fuellung exakt auf den echten
-/// Punktwert zurueck (`scoring.rs:150-158`). DAS ist der Gradient. Die Messung
-/// sagt auch, wie gross er ausfaellt, wo es zaehlt: in 36 von 57 Partien steht
-/// eine Spalte bei 5 von 6 Feldern, und der Schritt auf 6/6 ist
-/// `(6/6)^2 - (5/6)^2 = 0,306` mal 7 = **2,14 Punkte** -- genug, um einen
-/// einzelnen Platzierungspunkt zu ueberstimmen.
-///
-/// Die `alphas` kommen aus derselben Quelle wie die Draftingseite
-/// (`MOSAIC_WERTUNG_ALPHA`), damit beide Haelften EINEN Exponenten teilen und
-/// nicht zwei widersprechende Kurven verwenden.
-fn plate_value(
-    player: &crate::board::PlayerBoard,
-    ids: &[usize],
-    gew: &[f64; 8],
-    runde: u32,
-) -> f64 {
-    let alphas = crate::net_mcts::scoring_shaping_alphas();
-    let gain = crate::net_mcts::scoring_round_gain();
-    ids.iter()
-        .map(|&id| {
-            let k = id.min(7);
-            if gew[k] == 0.0 {
-                return 0.0;
-            }
-            gew[k] * crate::scoring::scoring_progress_per_criterion(
-                player, &[id], &alphas, runde, gain,
-            )
-        })
-        .sum()
-}
-
-/// Belegungsmaske des 6x6-Rasters, indiziert wie der Ownership-Kopf
-/// (`scoring::ownership_index_for_grid`) -- damit sich Wurzel- und
-/// Kandidatenbrett feldweise gegen die marginalen Feldwerte halten lassen.
-/// Ein nicht gelegter Slot zaehlt als leer (`get_space` liefert dort `None`).
-fn belegtes_raster(player: &crate::board::PlayerBoard) -> [bool; crate::scoring::OWNERSHIP_FIELDS] {
-    let mut out = [false; crate::scoring::OWNERSHIP_FIELDS];
-    for r in 0..6 {
-        for c in 0..6 {
-            out[crate::scoring::ownership_index_for_grid(r, c)] =
-                player.dome_grid.get_space(r, c).is_some_and(|sp| sp.is_filled());
-        }
-    }
-    out
-}
-
-/// KORREKTUR 2026-08-12: der Plattenterm ERSETZT den Netz-Stichentscheid nicht
-/// mehr, sondern ergaenzt ihn. Vorher lief dieser Zweig VOR dem Task-#20-Zweig
-/// und verdraengte ihn -- gemessen war das Ergebnis dann 0,70 gegen 2,10 im
-/// Bezug, also schlechter, weil der Vergleich faktisch "Bezug MINUS
-/// Netz-Stichentscheid PLUS Plattenterm" war. Der Fehler steckte in meiner
-/// Auftragsformulierung ("kein Doppelweg"), nicht in der Umsetzung.
-///
-/// Jetzt: `(punkte + w * plattendelta) * p_win` -- der Plattenterm addiert in
-/// PUNKTEN (kann Platzierungspunkte also ueberstimmen), der Netzwert bleibt der
-/// multiplikative Faktor des Bestands. In Runde 1 OHNE den Faktor, weil das
-/// Value-Head dort belegt blind ist (`tiling_solver.rs`-Doku zu Task #20:
-/// RMSE 0,2531 ~ Zielstreuung 0,2538) -- der berechnete Plattenterm wirkt dort
-/// aber trotzdem, er hat keinen Schaetzfehler.
-///
-/// OWNERSHIP-POL (Teil 2, §3): `own_marg` sind die EINMAL je Zug aus der
-/// Wurzel-Ownership-Karte abgeleiteten marginalen Feldwerte (36 Stellen,
-/// Rasterindex wie `scoring::ownership_index_for_grid`). Sie gehen als
-/// KOMPLEMENT in dieselbe Summe -- analog `cell_value` im Spaltenbauer, und
-/// ausdruecklich NICHT als Ersatz des Platzierungspunkt-Terms:
-///
-/// ```text
-/// punkte + w * plattendelta + w_own * SUM_{f neu belegt} wert(f)
-/// ```
-///
-/// Die dokumentierte Falle der Injektions-Kampagne (siehe Kommentar an
-/// `best_first_step_exact_or_valued`, "KORREKTUR 2026-08-12") war genau die
-/// Ersatz-Form: ein Plattenterm, der den bestehenden Vorfilter VERDRAENGTE,
-/// hat gemessen geschadet (0,70 gegen 2,10). Deshalb ergaenzt auch dieser
-/// zweite Term nur.
-///
-/// Die Karte wird auf dem WURZEL-Brett ausgewertet, die Kandidaten liefern
-/// nur noch, WELCHE Felder sie neu belegen -- kein Netz-Aufruf je Kandidat
-/// (harte Kostenbedingung des Vertrags). Bereits belegte Felder zaehlen nicht
-/// mit (Differenzmenge vorher/nachher), doppelt zaehlen kann der Term also
-/// nicht.
-fn best_first_step_plate_valued(
-    state: &GameState,
-    pi: usize,
-    w: f64,
-    w_own: f64,
-    own_marg: Option<&[f64; crate::scoring::OWNERSHIP_FIELDS]>,
-    evaluator: Option<&dyn Fn(&GameState) -> f64>,
-) -> Option<TilingStep> {
-    let cands = top_k_tilings(state, pi, MAX_TILING_LEAVES);
-    let gew = plate_weights();
-    // DIFFERENZ, nicht Absolutwert (gemessen 2026-08-12): der Plattenstand VOR
-    // dem Tiling ist fuer alle Kandidaten desselben Zuges identisch und traegt
-    // nur einen konstanten Sockel bei -- in `.total`-Form war das ein grosser
-    // negativer Brocken aus den leeren Spezialfeldern, der die Rangfolge
-    // verzerrte. Interessant ist allein, was die Platzierung AENDERT.
-    //
-    // `w == 0` ueberspringt die Rechnung ganz: seit dem Ownership-Pol kann
-    // dieser Zweig auch OHNE den Heuristik-Term laufen (Tor C faehrt beide
-    // Haelften einzeln). Numerisch ist das identisch (`0 * x == 0`), es spart
-    // nur die Auswertung.
-    let heur_aktiv = w != 0.0;
-    let vorher = if heur_aktiv {
-        plate_value(&state.players[pi], &state.scoring_tile_ids, &gew, state.round_number)
-    } else {
-        0.0
-    };
-    let own_aktiv = w_own != 0.0 && own_marg.is_some();
-    let belegt_vorher = if own_aktiv { Some(belegtes_raster(&state.players[pi])) } else { None };
-    let mut best: Option<(f64, TilingStep)> = None;
-    for c in cands {
-        let nachher = if heur_aktiv {
-            plate_value(
-                &c.final_state.players[pi],
-                &c.final_state.scoring_tile_ids,
-                &gew,
-                c.final_state.round_number,
-            )
-        } else {
-            0.0
-        };
-        let mut basis = f64::from(c.points) + w * (nachher - vorher);
-        // KOMPLEMENT (nur wenn eingeschaltet -- sonst bleibt `basis` bitgleich
-        // zum Bestand, Tor B).
-        if let (Some(marg), Some(vorher_raster)) = (own_marg, belegt_vorher.as_ref()) {
-            let nachher_raster = belegtes_raster(&c.final_state.players[pi]);
-            let mut summe = 0.0f64;
-            for f in 0..crate::scoring::OWNERSHIP_FIELDS {
-                if nachher_raster[f] && !vorher_raster[f] {
-                    summe += marg[f];
-                }
-            }
-            basis += w_own * summe;
-        }
-        // Netzfaktor nur in Runden 2-4, wie im Bestand (Runde 1: Value-Head blind).
-        let val = match evaluator {
-            Some(e) if (2..=4).contains(&state.round_number) => basis * e(&c.final_state),
-            _ => basis,
-        };
-        let better = match &best {
-            Some((best_val, _)) => val > *best_val,
-            None => true,
-        };
-        if better {
-            best = Some((val, c.first_step));
-        }
-    }
-    best.map(|(_, step)| step)
-}
-
 /// Task #20: waehlt unter den bis zu `NET_TILING_TOPK` vollstaendigen
 /// Tiling-Abschluessen den nach `select_best_tiling_candidate`
 /// (`MOSAIC_TILING_SELECT`, Default-Modus `0` = Bestand) besten und liefert
@@ -1746,44 +1369,16 @@ pub fn best_first_step_valued(
     select_best_tiling_candidate(cands, tiling_select_mode_env(), evaluator)
 }
 
-/// Bestandssignatur ohne Ownership-Karte -- delegiert an
-/// [`best_first_step_exact_or_valued_ex`] mit `own_marg = None`.
-///
-/// ADDITIV-MUSTER wie `net.rs`s `eval`/`eval_ex` (siehe dortige Begruendung):
-/// die Ownership-Karte betrifft nur die beiden echten Netz-Spielpfade
-/// (`self_play.rs::resolve_tiling_step`, `py.rs::ai_tiling_step`). Alle
-/// uebrigen Aufrufer -- Heuristik-Pfade und die Bestandstests dieses Moduls --
-/// bleiben durch die unveraenderte Signatur unangetastet, statt an einem
-/// Dutzend Stellen ein `None` nachzuziehen.
+/// Bestandssignatur: Tiling-Wahl ohne Huellen-Gewinn und mit Default-Stichentscheid --
+/// delegiert an [`best_first_step_exact_or_valued_envelope`]. Alle Heuristik-Pfade und die
+/// Bestandstests dieses Moduls bleiben dadurch bei der kurzen Signatur.
 pub fn best_first_step_exact_or_valued(
     state: &GameState,
     pi: usize,
     evaluator: Option<&dyn Fn(&GameState) -> f64>,
 ) -> TilingStep {
-    best_first_step_exact_or_valued_ex(state, pi, evaluator, None)
-}
-
-/// Wie [`best_first_step_exact_or_valued`], zusaetzlich mit den EINMAL je Zug
-/// aus der Wurzel-Ownership-Karte abgeleiteten marginalen Feldwerten
-/// (`PREREG_ownership_consumer.md` §3, Teil 2).
-///
-/// `own_marg = None` (jeder Heuristik-Pfad, jedes Netz ohne Ownership-Kopf,
-/// jeder Zug bei `MOSAIC_OWNERSHIP_TILING_W = 0`) -> byte-identisch zum
-/// Bestand.
-///
-/// Die Karte kommt bewusst als fertiges `[f64; 36]` herein und nicht als
-/// `&Net`: dieses Modul kennt kein Netz (siehe `best_first_step_valued`s
-/// Begruendung zur Evaluator-Closure), und der Vertrag verlangt, dass der
-/// Solver KEINEN Netz-Aufruf je Kandidat kostet -- eine Datenschnittstelle
-/// macht das strukturell unmoeglich statt es nur zu versprechen.
-pub fn best_first_step_exact_or_valued_ex(
-    state: &GameState,
-    pi: usize,
-    evaluator: Option<&dyn Fn(&GameState) -> f64>,
-    own_marg: Option<&[f64; crate::scoring::OWNERSHIP_FIELDS]>,
-) -> TilingStep {
     best_first_step_exact_or_valued_envelope(
-        state, pi, evaluator, own_marg, &crate::envelope::EnvelopeTilingParams::OFF, None,
+        state, pi, evaluator, &crate::envelope::EnvelopeTilingParams::OFF, None,
         NET_TILING_TIEBREAK_DEFAULT,
     )
 }
@@ -1817,38 +1412,10 @@ pub fn best_first_step_exact_or_valued_envelope(
     state: &GameState,
     pi: usize,
     evaluator: Option<&dyn Fn(&GameState) -> f64>,
-    own_marg: Option<&[f64; crate::scoring::OWNERSHIP_FIELDS]>,
     envelope: &crate::envelope::EnvelopeTilingParams,
     margin_evaluator: Option<&dyn Fn(&GameState) -> Option<f64>>,
     net_tiling_tiebreak: u32,
 ) -> TilingStep {
-    // Zweig 1 (Task #100), KORRIGIERT 2026-08-12: der Plattenterm ERGAENZT den
-    // Netz-Stichentscheid, statt ihn zu verdraengen. Vorher stand hier "kein
-    // Doppelweg" -- meine eigene Auftragsformulierung -- und dieser Zweig kehrte
-    // frueh zurueck, womit der Netzwert an der Tiling-Wahl gar nicht mehr
-    // teilnahm. Gemessen war das Ergebnis dann 0,70 vertikale Plattenpunkte
-    // gegen 2,10 im Bezug: der Vergleich war faktisch "Bezug MINUS
-    // Netz-Stichentscheid PLUS Plattenterm", also kein Test des Plattenterms.
-    //
-    // Jetzt bekommt `best_first_step_plate_valued` den Evaluator selbst und
-    // bildet `(punkte + w * plattendelta) * p_win` -- die Bestandsform mit dem
-    // Plattenterm in den Punkten. Zweig 2 bleibt fuer den Fall `w == 0`
-    // unveraendert zustaendig.
-    //
-    // Ownership-Pol (Teil 2): derselbe Zweig traegt jetzt einen ZWEITEN,
-    // unabhaengig dosierten Term. Er kann den Zweig auch ALLEIN aktivieren
-    // (`w == 0`, `w_own != 0`) -- Tor C faehrt beide Haelften einzeln und
-    // gemeinsam.
-    if plate_branch_applies(state.round_number) {
-        let w = tiling_plate_weight();
-        let w_own = ownership_tiling_weight();
-        let own = if w_own != 0.0 { own_marg } else { None };
-        if w != 0.0 || own.is_some() {
-            if let Some(step) = best_first_step_plate_valued(state, pi, w, w_own, own, evaluator) {
-                return step;
-            }
-        }
-    }
     // Zweig 1b (K3 (d), par.8.3): Huellen-bereinigter Score, Runden 1-4, VOR
     // dem Netz-Stichentscheid; dieser entscheidet dann nur noch Gleichstaende.
     if !envelope.is_off() && (1..=4).contains(&state.round_number) {
@@ -2553,7 +2120,7 @@ mod tests {
         let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
 
         let with_default = best_first_step_exact_or_valued_envelope(
-            &s, 0, Some(&biased), None, &crate::envelope::EnvelopeTilingParams::OFF, None,
+            &s, 0, Some(&biased), &crate::envelope::EnvelopeTilingParams::OFF, None,
             NET_TILING_TIEBREAK_DEFAULT,
         );
         assert_eq!(
@@ -2644,7 +2211,7 @@ mod tests {
             let biased = |gs: &GameState| if tiling_outcome_signature(gs, 0) == target_sig { 0.9 } else { 0.1 };
 
             let off = best_first_step_exact_or_valued_envelope(
-                &s, 0, Some(&biased), None, &crate::envelope::EnvelopeTilingParams::OFF, None,
+                &s, 0, Some(&biased), &crate::envelope::EnvelopeTilingParams::OFF, None,
                 NET_TILING_TIEBREAK_OFF,
             );
             assert_eq!(
@@ -2771,40 +2338,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    // ── Task #100: plattenbewusste Tiling-Zugwahl (MOSAIC_TILING_PLATTEN_W) ──
-
-    /// Default-Neutralitaet: ungesetzter Knopf (`MOSAIC_TILING_PLATTEN_W`
-    /// nicht gesetzt, kein Test-Override aktiv) -> Default `0.0` ->
-    /// `best_first_step_exact_or_valued` muss in Runden 1-4 exakt
-    /// `best_first_step_exact` liefern. Praezedenz:
-    /// `exact_or_valued_without_evaluator_matches_exact` oben, hier gezielt auf
-    /// den neuen Plattenwert-Zweig zugeschnitten (engeres Rundenfenster 1..=4).
-    #[test]
-    fn plate_weight_default_off_matches_exact_rounds_1_to_4() {
-        assert_eq!(
-            tiling_plate_weight(),
-            0.0,
-            "Testumgebung darf MOSAIC_TILING_PLATTEN_W nicht gesetzt haben"
-        );
-        let mut checked = 0;
-        for seed in 1u64..=60 {
-            for round in [1u32, 2, 3, 4] {
-                let mut s = rich_state(seed);
-                s.round_number = round;
-                if legal_steps(&s, 0, true).is_empty() {
-                    continue;
-                }
-                checked += 1;
-                assert_eq!(
-                    best_first_step_exact_or_valued(&s, 0, None),
-                    best_first_step_exact(&s, 0),
-                    "Seed {seed} Runde {round}: MOSAIC_TILING_PLATTEN_W=0 (Default) weicht ab"
-                );
-            }
-        }
-        assert!(checked >= 20, "nur {checked} Stellungen geprueft");
     }
 
     // ── Task #99 (vormals #33): Transpositions-Memoisierung ──────────────────
@@ -3236,7 +2769,7 @@ mod tests {
             .as_ref()
             .and_then(placed_col),
             placed_col(&best_first_step_exact_or_valued_envelope(
-                &s2, 0, Some(&neutral), None, &crate::envelope::EnvelopeTilingParams::OFF, None,
+                &s2, 0, Some(&neutral), &crate::envelope::EnvelopeTilingParams::OFF, None,
                 NET_TILING_TIEBREAK_DEFAULT,
             )),
         ];
