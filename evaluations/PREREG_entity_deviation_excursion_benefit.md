@@ -1,5 +1,5 @@
-<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, auf unbesuchte Zuege (40 %) -4,10, monoton im Q-Verlust; vor der Abweichstelle rund 2 % der Zielvarianz (HERLEITUNG, par.10.2). Diag-3 und Diag-1 stehen aus (par.10.4). -->
-<!-- OFFEN: Diag-3 und Diag-1 bauen und laufen lassen (par.10.4); Leseregeln von Diag-1 und Diag-3 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
+<!-- STATUS: OFFEN | Frage: Bringen Weg C (ein Abweichzug je Partie) und der Ausflug (Weg B) dem Policy- und dem Wertkopf der Entity-Linie einen nachweisbaren Nutzen, und was muesste an Weg C anders sein, damit er der Policy nuetzt? | Beleg: Nutzen nirgends gemessen. Neuzuschnitt 2026-12-19 (par.10): Arme g2-b02 bis g2-b05 passen nicht mehr (par.10.1); Diag-2 (par.10.4b, n 21.776): eine Abweichung kostet -2,82 Punkte je Partie, auf unbesuchte Zuege (40 %) -4,10, monoton im Q-Verlust; vor der Abweichstelle rund 2 % der Zielvarianz (HERLEITUNG, par.10.2). Diag-3 gebaut (par.10.4c), Diag-1 offen. -->
+<!-- OFFEN: Diag-3 probelaufen und laufen lassen (par.10.4c); Leseregel von Diag-3 mit Instrument-Steigung bestaetigen, Nutzer (par.10.4c); Diag-1 bauen und laufen lassen (par.10.4); Leseregel von Diag-1 vom Nutzer bestaetigen (par.10.4); Nutzer-Entscheid, ob die Arme g2-b02 bis g2-b05 und K1/K2 fallen (par.10.5 Nr. 1); Nutzer-Entscheid vor der g4-Erzeugung zur Schicht ohne Weg C (par.10.5 Nr. 2); Beweislast-Regel festlegen, Nutzer (par.10.5 Nr. 3) -->
 # Weg C und Ausflug: nachweisbarer Nutzen fuer Policy- und Wertkopf
 
 ## par.1 Auftrag
@@ -450,7 +450,8 @@ par.10.4 in zwei Punkten (Nr. 1 und Nr. 3).
    E[u]-Export (`..._moments_leafeu.onnx`, `models/entity_g3_generation.recipe.json`); dort ist der Wert 0,5 +
    E[u] und keine reine Siegwahrscheinlichkeit (`engine/src/net_mcts/leaf_eval.rs:22-23`). UNGEPRUEFT: ob die
    Rundenstauchung der Spec (`leaf_value_round_scale` in `models/g2-b90s1.spec.json`) Q-Verluste verschiedener
-   Runden unvergleichbar macht; bis dahin wird der Q-Verlust nur innerhalb einer Runde gelesen.
+   Runden unvergleichbar macht; bis dahin wird der Q-Verlust nur innerhalb einer Runde gelesen. (Nachgelesen
+   2026-12-20: ja, Differenzen sind je Runde und je Seed verschieden gestaucht, par.10.4c Nr. 2.)
 3. **Unbesuchte Kinder.** Jedes Kind, das die Suche nicht besucht hat, traegt denselben Sammelwert `v_mix`
    (`gumbel.rs:343-347`); die Erzeugung lief mit einer Welt (`NUM_DETERMINIZATIONS` 1,
    `engine/src/net_mcts/determinize.rs:224`, das Rezept setzt die Umgebungsvariable nicht), der Wert ist also
@@ -526,7 +527,8 @@ ohne CI) wiederholt sich nicht: die Kosten sind ueber die Runden flach.
   Median 0,032 (keine Schaetzung des Zugs, par.10.4a Nr. 3).
 - Q-Verlust der besuchten je Runde, Median: R1 0,012, R2 0,022, R3 0,025, R4 0,024. Ob der niedrige R1-Wert die
   Rundenstauchung ist (R1-Faktor 0,4141 in `leaf_value_round_scale`, `models/g2-b90s1.spec.json`), ist
-  UNGEPRUEFT (par.10.4a Nr. 2).
+  UNGEPRUEFT (par.10.4a Nr. 2). Nachtrag 2026-12-20: die Stauchung wirkt so auf die Q-Differenzen (par.10.4c
+  Nr. 2); die Q-Verlust-Terzile unten sind damit ueber Runden mit verschiedenem Massstab gepoolt.
 - Unsichere Zuordnung: 59 Stellen ohne besuchtes Kind, 98 mit mehr Kandidaten als 16 (ein unbesuchtes Kind nicht
   erkennbar), 190 mit Gleichstand unter besuchten; zusammen 347 (1,6 %), nicht ausgeschlossen.
 
@@ -568,6 +570,64 @@ Nachgerechnet aus den ersten beiden Zeilen: 0,605 x -1,98 + 0,395 x -4,10 = -2,8
   Abweichungen in das oberste Terzil des Suchanteils, in dem eine Abweichung unter der heutigen Auswahlregel
   -1,10 Punkte kostet, und unbesuchte Zuege fielen fast ganz weg. Ob das der Policy mehr oder weniger nuetzt,
   misst Diag-2 nicht: Kosten sind kein Nutzen.
+
+### par.10.4c Diag-3: Vorab-Pruefung und Bau (2026-12-20; Probelauf und Lauf stehen aus)
+
+**Vorab-Pruefung im Code (geprueft, Fundstellen je Punkt).**
+
+1. **Einheit von (a) und (b).** Ein Eintrag von `root_child_q` ist beim E[u]-Export 0,5 + E[u] mit u(x) =
+   1/(1 + exp(-k x)) - 0,5 (`tools/eu_offline_metric.py` `utility`, k = `MARGIN_UTILITY_K` 0,25 in `config.py`);
+   x ist die effektive Endmargin aus Sicht des Ziehers (geklemmte `scores`, bei Gleichstand +1/-1 nach
+   `winner`, `engine/py/corpus_dataset.py` `effective_margin_of_step`). Die Sonde rechnet (a) deshalb als
+   Differenz von 1/(1 + exp(-k x)) zwischen Ausflug und Hauptpartie (`a_u`), in derselben Einheit wie (b); dazu
+   Margin in Punkten und Sieg als Nebengroessen. Ohne diese Umrechnung waere die Schwelle "1 im CI" der Leseregel
+   (par.10.4) nicht definiert.
+2. **Rundenstauchung (beantwortet die offene Frage aus par.10.4a Nr. 2).** Die Suche staucht den Netzwert je
+   Runde des BEWERTETEN Zustands auf 0,5 + s_r (v - 0,5) (`engine/src/net_mcts/leaf_value.rs:58-71`, angewandt auf
+   den Netzwert vor den Zustands-Korrekturen, `engine/src/net_mcts/node.rs:904-911`). s_r aus
+   `leaf_value_round_scale`: s1 0,4141 / 0,9655 / 1,0446 / 1,0483 / 1,0116, s2 0,6954 / 1,0063 / 1,0979 / 1,1142 /
+   1,0285 (Runde 1-5, gelesen aus `models/g2-b90s1.spec.json` und `..s2.spec.json`). Differenzen in
+   `root_child_q` sind in Runde 1 also gestaucht (bei s1 auf rund 0,41), und die beiden Erzeuger stauchen
+   verschieden. Die Q-Verluste von Diag-2 sind damit ueber Runden und Seeds nicht direkt vergleichbar (die
+   Runden-Mediane dort, 0,012 in R1 gegen 0,022-0,025 in R2-R4, passen dazu). Die Sonde teilt (b) durch s_r der
+   Runde von A (`b_main_u`). Das ist eine Naeherung, HERLEITUNG: Blaetter hinter dem Rundenende tragen den Faktor
+   der Folgerunde, und die Zustands-Korrekturen der Spec sind nicht nachgerechnet.
+3. **Paare.** Der Ausflug spielt ab seinem ersten Halbzug argmax (`engine/src/self_play/excursion.rs:70`
+   `EXCURSION_TAU_ARGMAX_FROM_MOVE`), die Abweichung genau am ersten Halbzug (`:54`, `:97-99`). Paarung ueber
+   `excursion_branch.main_game_id` des Ausflugs und den Record mit `excursion_branch_site` der Hauptpartie (par.9).
+   Die Abweichung des Ausflugs schliesst den Suchzug DER AUSFLUGS-SUCHE aus, die in der neu gemischten Welt
+   laeuft; ob sie deshalb gelegentlich gleich dem Suchzug der Hauptpartie ist, zaehlt die Sonde
+   (`pair_deviation_equals_search`) und laesst solche Paare weg.
+4. **Unbesuchte Abweichungen** tragen in A `v_mix` (par.10.4a Nr. 3): dort ist (b) keine Schaetzung; die Steigung
+   wird nur ueber Paare mit BESUCHTER Abweichung gerechnet, fuer unbesuchte stehen nur die Mittel.
+5. **Zweite Schaetzung von (b).** Der erste Ausflugs-Record traegt eine eigene Suche in der neu gemischten Welt;
+   dort ist Eintrag der Abweichung minus Eintrag des Hauptpartie-Suchzugs (`b_exc_u`) eine zweite Schaetzung mit
+   anderem Rauschen.
+
+**Was das fuer die Leseregel heisst (Vorschlag des Koordinators, vom Nutzer zu bestaetigen, par.10.5 Nr. 4).**
+Die OLS-Steigung von (a) auf (b) wird durch das Rauschen in (b) zu 0 hin verduennt; "1 im CI" kann daran
+scheitern, ohne dass die Ordnung falsch ist. Vorschlag: entscheidend ist die Steigung mit `b_exc_u` als
+Instrument (cov(a, b_exc) / cov(b_main, b_exc), traegt nur bei unabhaengigen Fehlern der beiden Suchen,
+HERLEITUNG); die OLS-Steigung steht daneben. Die drei Ausgaenge der Leseregel in par.10.4 bleiben, gelesen auf
+`a_u` und `b_main_u` der Paare mit besuchter Abweichung.
+
+**Bau.** `tools/probes/excursion_pair_cost.py`, nur lesend, Bausteine aus `deviation_cost_distribution.py`
+(Erkennung unbesuchter Kinder, Datei-Bootstrap); Bootstrap-Einheit Datei der Hauptpartie, Steigungen aus Summen
+je Datei. Ausgabe gesamt, je Seed und je Runde der Abzweigstelle: Mittel von `a_u`, `a_margin`, `a_win`; Anteil
+besuchter Abweichungen; fuer besuchte Mittel von (a) und (b), Differenz, OLS- und Instrument-Steigung; fuer
+unbesuchte Mittel von (a) und Abstand von `v_mix`; Runde der Abzweigstellen und Record-Anteile je Runde in
+Ausfluegen gegen Hauptpartien (Bericht aus par.10.4). Grundmenge: `data/selfplay_g2-b90s1-excursion_*.pkl` 701
+Dateien (679.355.490 Byte), `..s2-excursion_*.pkl` 700 Dateien (674.011.468 Byte), gezaehlt 2026-12-20. Aufruf:
+
+```
+python -u tools/probes/excursion_pair_cost.py --corpus "s1=data/selfplay_g2-b90s1-excursion_*.pkl" --corpus "s2=data/selfplay_g2-b90s2-excursion_*.pkl" --spec "s1=models/g2-b90s1.spec.json" --spec "s2=models/g2-b90s2.spec.json" --workers 8 --out evaluations/artifacts/g3_excursion_pair_cost.json
+```
+
+**Stand:** gebaut und kompiliert, aber an keiner Datei gelaufen. Die Paarbildung ist damit UNGEPRUEFT; der
+Probelauf (`--every 70`) prueft sie an den Zaehlern (`pair_ok`, `excursion_without_main`,
+`main_site_without_excursion`, `legal_equal_share`). Die Hauptmaschine faehrt seit 09:59 die Arena t108 mit
+nativer Inferenz (exklusiv); Probelauf und Lauf laufen deshalb auf der zweiten Maschine (Nutzer 2026-12-20,
+Anweisung `tools/chains/entity_g3_diag3_remote.md`: erst der Probelauf, der Hauptlauf nach eigener Freigabe).
 
 ### par.10.5 Fragen im neuen Zuschnitt und offene Entscheide
 
