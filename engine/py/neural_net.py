@@ -36,6 +36,7 @@ from margin_booked_features import (append_margin_booked, MARGIN_BOOKED_PY_WIDTH
                                     MARGIN_BOOKED_WIDTHS, MARGIN_BOOKED_VALUES, is_margin_booked_width)
 # Schritt B des Netz-Tilings (par.4i-h-8): Reihen-Info auf dem Zell-Token, Baustein ohne neural_net-Import.
 from entity_row_info import ROW_INFO_CHANNELS, ROW_INFO_MARKER_KEY, RowInfoLayer, is_row_info_state
+from retired_towers import retired_towers_checkpoint_error  # E3 (2026-12-20): Tuerme-Netz zurueckgebaut
 from feature_formula import check_python_twin_allowed, formula_kwargs  # Formel 2 (par.4i-h-11)
 # Re-Export fuer `file_cache_key.per_file_cache_key` (liest sie als `_nn.*`):
 # Material des Block-Schluessels, seit K7 unveraendert.
@@ -1849,7 +1850,7 @@ def value_head_variant_from_state(state: dict) -> str:
 
 
 # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf am GEMEINSAMEN Netz
-# (Formen wie g2-b51 an den Tuermen; Klasse `ParametricMarginLogits` in parametric_margin.py).
+# (Formen wie g2-b51 am zurueckgebauten Tuerme-Netz; Klasse `ParametricMarginLogits` in parametric_margin.py).
 # Code der Form im Puffer `value_head.3.param_mode` (1 = logistic, 2 = logistic2).
 VALUE_HEAD_PARAM_MODES = ("logistic", "logistic2")
 VALUE_HEAD_PARAM_KEY = "value_head.3.param_mode"
@@ -1861,8 +1862,9 @@ VALUE_HEAD_PARAM_FRESH_PREFIXES = ("value_head.2.", "value_head.3.")
 def value_head_param_from_state(state: dict):
     """Form des parametrischen Wert-Hauptkopfs AUS DEN GEWICHTEN: None = freier Kopf (Bestand),
     sonst "logistic" / "logistic2" aus dem Puffer `value_head.3.param_mode`. Absichtlich NICHT in
-    `checkpoint_model_kwargs`: die Tuerme-Exporte (tools/export_towers_onnx.py) reichen beide
-    Kwarg-Quellen nebeneinander durch, ein doppeltes `value_head_param` brache dort ab."""
+    `checkpoint_model_kwargs`: Aufrufer reichen beide Kwarg-Quellen nebeneinander durch
+    (`build_model_from_checkpoint` setzt `value_head_param_kwargs_from_state` selbst), ein
+    doppeltes `value_head_param` brache dort ab."""
     if VALUE_HEAD_PARAM_KEY not in state:
         return None
     code = int(state[VALUE_HEAD_PARAM_KEY])
@@ -2200,8 +2202,7 @@ class Mosaic2DNet(nn.Module):
     def _apply_value_head_param(self, mode: str):
         """g3-b09: macht aus dem freien Hauptausgang (Linear, ReLU, Linear -> K) den parametrischen
         (Linear, ReLU, Linear -> P, `ParametricMarginLogits`); Start Lage 0, Skala aus PARAM_START_SD
-        fuer jede Eingabe (letzte Schicht Gewicht 0, Bias auf den Startwert), numerisch wie
-        `MosaicEntityTowersNet._rebuild_value_head_param`. Unterschied: die versteckte Schicht
+        fuer jede Eingabe (letzte Schicht Gewicht 0, Bias auf den Startwert). Die versteckte Schicht
         bleibt DIESELBE (gleiche Anfangsgewichte wie ohne den Knopf), und die neue letzte Schicht
         entsteht mit abgezweigtem Zufallsgenerator, sodass der globale Zustand danach dem des
         freien Baus gleicht; bei gleichem Seed bleibt Batch-Reihenfolge und Rest-Init identisch
@@ -2619,11 +2620,6 @@ class MosaicEntityNet(Mosaic2DNet):
     def __init__(self, input_size, num_actions=NUM_ACTIONS, hidden_size=HIDDEN_SIZE,
                  d_model=48, entity_layers=2, entity_heads=4,
                  planes_channels=NUM_PLANES_CHANNELS, entity_row_info=False, **kwargs):
-        # Schritt B (par.4i-h-8): Reihen-Info nur am gemeinsamen Netz (die Tuerme setzen
-        # `_row_info_supported` auf False).
-        if entity_row_info and not self._row_info_supported:
-            raise ValueError(f"{type(self).__name__}: entity_row_info ist mit dieser Bauform (Tuerme) nicht "
-                             f"vorgesehen")
         # Der Fusions-Eingang des Elternteils ist conv_channels * 36; mit
         # conv_channels = d_model passt er genau auf den abgeflachten Token-Ausgang.
         super().__init__(input_size, num_actions=num_actions, hidden_size=hidden_size,
@@ -2633,14 +2629,13 @@ class MosaicEntityNet(Mosaic2DNet):
         self.conv = EntityCellTrunk(planes_channels, d_model, entity_layers, entity_heads,
                                     row_info_width=int(input_size) if entity_row_info else None)
         if self.entity_row_info:
-            # Puffer ohne Zufallszug: macht den Checkpoint selbstbeschreibend (Muster TOWERS_MARKER_KEY).
+            # Puffer ohne Zufallszug: macht den Checkpoint selbstbeschreibend (Muster INPUT_RESCALE_MARKER_KEY).
             self.register_buffer(ROW_INFO_MARKER_KEY, torch.ones(1))
         # A1/A2 (par.4k): Rundenbloecke erst nach dem Token-Trunk, damit alle anderen
         # Module bei gleichem Seed so initialisiert werden wie ohne Bloecke.
         self._add_round_blocks()
 
     _defer_round_blocks = True
-    _row_info_supported = True
 
     def _spatial(self, x_planes, x_flat):
         """Token-Trunk; mit Reihen-Info liest er zusaetzlich den Flachvektor (par.4i-h-8)."""
@@ -2680,40 +2675,6 @@ class MosaicEntityNet(Mosaic2DNet):
 def is_entity_state_dict(state: dict) -> bool:
     """True fuer Checkpoints von `MosaicEntityNet` (Token-Trunk statt Conv)."""
     return "conv.embed.weight" in state
-
-
-# g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Entity-Netz mit geteilter
-# Basis und zwei Tuermen, Klasse `entity_towers_net.MosaicEntityTowersNet`. Der Marker-Puffer
-# macht den Checkpoint selbstbeschreibend (Muster `INPUT_RESCALE_MARKER_KEY`); das
-# Checkpoint-Feld `entity_architecture` ist Dokumentation und muss zum Marker passen.
-ENTITY_ARCHITECTURE_JOINT = "joint"
-ENTITY_ARCHITECTURE_TOWERS = "towers"
-ENTITY_ARCHITECTURES = (ENTITY_ARCHITECTURE_JOINT, ENTITY_ARCHITECTURE_TOWERS)
-TOWERS_MARKER_KEY = "towers_marker"
-
-
-def is_towers_state_dict(state: dict) -> bool:
-    """True fuer Checkpoints von `MosaicEntityTowersNet` (g2-b35). Solche Checkpoints sind
-    zugleich Entity-Checkpoints (`is_entity_state_dict`); wer sie als `MosaicEntityNet` baute,
-    bekaeme still die Policy-Fusion als Wert-Rumpf. Darum fragt `build_model_from_checkpoint`
-    diesen Marker ZUERST."""
-    return TOWERS_MARKER_KEY in state
-
-
-def entity_architecture_from_checkpoint(ckpt: dict) -> str:
-    """Bauform eines Checkpoint-Dicts: Feld "entity_architecture" (fehlt = "joint", Bestand)
-    gegen den Marker im state_dict. Widerspruch oder unbekannter Wert -> ValueError (Muster
-    `input_rescale_from_checkpoint`)."""
-    from_state = (ENTITY_ARCHITECTURE_TOWERS if is_towers_state_dict(ckpt["model_state"])
-                  else ENTITY_ARCHITECTURE_JOINT)
-    field = ckpt.get("entity_architecture", from_state)
-    if field not in ENTITY_ARCHITECTURES:
-        raise ValueError(f"Checkpoint-Feld entity_architecture={field!r} unbekannt "
-                         f"(erwartet {ENTITY_ARCHITECTURES})")
-    if field != from_state:
-        raise ValueError(f"Checkpoint widerspruechlich: Feld entity_architecture={field!r}, "
-                         f"state_dict sagt {from_state!r} (Marker {TOWERS_MARKER_KEY})")
-    return field
 
 
 def entity_hparams_from_state(state: dict) -> dict:
@@ -2768,7 +2729,7 @@ def policy_width_from_state(state: dict) -> int:
     """Policy-Breite (Zahl der Ausgangszeilen der letzten Policy-Schicht) eines
     state_dict: `policy_head.2.weight` bei zweilagigem Kopf, sonst
     `policy_head.0.weight`. Gemeinsame Lesestelle fuer `build_model_from_checkpoint`
-    und die ONNX-Exporte (export_onnx.py, tools/export_towers_onnx.py,
+    und die ONNX-Exporte (export_onnx.py,
     tools/export_actor_critic_onnx.py), damit Checkpoints mit schmalerem Kopf als
     `config.NUM_ACTIONS` (415er-Netze nach dem Wechsel auf 451, S1 des
     Netz-Tilings) exportierbar bleiben."""
@@ -2798,6 +2759,11 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     Gibt `(model, encoder)` zurück, `encoder` ist immer "2d". Das Modell wird
     NICHT automatisch in `.eval()`-Modus versetzt -- das bleibt beim Aufrufer."""
     state = ckpt["model_state"]
+    # E3 (2026-12-20): ein Tuerme-Checkpoint (Marker `towers_marker`) waere still als gemeinsames Netz
+    # gebaut worden (falsche Fusion) -- harter Abbruch mit Hinweis, vor jeder weiteren Ableitung.
+    _towers_err = retired_towers_checkpoint_error(state)
+    if _towers_err is not None:
+        raise ValueError(_towers_err)
     encoder = encoder_from_state_dict(state)
     if encoder != "2d":
         raise ValueError("Flach-Checkpoint (MosaicNet) -- der flache Encoder ist seit K7 "
@@ -2822,24 +2788,6 @@ def build_model_from_checkpoint(ckpt: dict, input_size: int | None = None, num_a
     kw.update(value_head_param_kwargs_from_state(state))
     if model_overrides:
         kw.update(model_overrides)
-    # g2-b35: Tuerme VOR dem Entity-Zweig (ein Tuerme-Checkpoint ist auch ein Entity-Checkpoint).
-    if entity_architecture_from_checkpoint(ckpt) == ENTITY_ARCHITECTURE_TOWERS:
-        from entity_towers_net import (MosaicEntityTowersNet, towers_model_kwargs_from_state,
-                                       towers_value_head_hidden_from_state,
-                                       towers_value_width_from_checkpoint)
-        # g2-b45/g2-b51 (par.5c/par.5e): eigener Rumpf-Block bzw. parametrischer Wertkopf aus den
-        # Gewichten; fuer Bestands-Checkpoints leer (gleicher Aufruf wie vorher).
-        for _k, _v in towers_model_kwargs_from_state(state).items():
-            kw.setdefault(_k, _v)
-        # par.5b: Breite der Wert-Fusion aus dem Checkpoint (Gewichte gegen Feld), nicht geraten.
-        kw.setdefault("value_width", towers_value_width_from_checkpoint(ckpt))
-        # g2-b11: versteckte Breite des Wert-Hauptkopfs aus den Gewichten (Bestand 64 = value_hidden,
-        # dann baut der Konstruktor nichts neu).
-        kw.setdefault("value_head_hidden", towers_value_head_hidden_from_state(state))
-        model = MosaicEntityTowersNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
-                                      policy_hidden=ph, **kw, **entity_hparams_from_state(state))
-        model.load_state_dict(state, strict=False)
-        return model, encoder
     if is_entity_state_dict(state):
         model = MosaicEntityNet(input_size=in_size, num_actions=num_actions, hidden_size=hs,
                                 policy_hidden=ph, **kw, **entity_hparams_from_state(state))

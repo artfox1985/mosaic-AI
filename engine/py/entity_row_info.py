@@ -36,7 +36,7 @@ N_ROWS = 6                                  # Musterreihen = Brettzeilen
 ROW_STRIDE = 6                              # Fuellstand + 5 Farben je Reihe im Flachvektor
 ROW_OFFSET_IN_BLOCK = 3                     # score, estimated_score, marker
 BOARD_CHANNEL_BASE = (0, 16)                # Brettkanaele der Planes: am Zug 0-15, Gegner 16-31
-ROW_INFO_MARKER_KEY = "entity_row_info_marker"      # Puffer im state_dict (Muster `TOWERS_MARKER_KEY`)
+ROW_INFO_MARKER_KEY = "entity_row_info_marker"      # Puffer im state_dict (Muster `INPUT_RESCALE_MARKER_KEY`)
 ROW_INFO_META_KEY = "mosaic.entity_row_info"        # ONNX metadata_props, Lesestelle entity_infer.rs
 ROW_INFO_META_VALUE = "v1"
 
@@ -122,15 +122,12 @@ class RowInfoLayer(nn.Module):
         return _tokens(x_flat, x_planes, self.cols, self.row_of_cell)
 
 
-def entity_row_info_config_error(entity_row_info, model_encoder, towers: bool,
-                                 tiling_module_stage=None) -> str | None:
+def entity_row_info_config_error(entity_row_info, model_encoder, tiling_module_stage=None) -> str | None:
     """Vorab-Pruefung fuer train.py (VOR dem Datenaufbau). `None` = in Ordnung."""
     if not entity_row_info:
         return None
     if model_encoder != "entity":
         return "--entity-row-info gilt nur mit --encoder entity (Reihen-Info auf dem Zell-Token)."
-    if towers:
-        return "--entity-row-info ist mit der Tuerme-Bauform (--entity-architecture towers) nicht vorgesehen."
     if tiling_module_stage is not None:
         return "--entity-row-info ist mit --tiling-module-stage nicht vorgesehen."
     return None

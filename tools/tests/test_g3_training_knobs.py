@@ -47,12 +47,10 @@ class WeightDecay(unittest.TestCase):
         self.train = train
         self.net = torch.nn.Linear(3, 2)
         self.aux = torch.nn.Parameter(torch.zeros(2))
-        self.extra = [{"params": [torch.nn.Parameter(torch.zeros(1))], "lr": 0.5}]
 
     def test_default_keeps_the_adam_branches_in_the_source(self):
         text = (REPO / "train.py").read_text(encoding="utf-8")
-        for snippet in ("optimizer = optim.Adam(_opt_params, lr=effective_lr)",
-                        'optimizer = optim.Adam([{"params": _opt_params}] + _extra_groups, lr=effective_lr)',
+        for snippet in ('optimizer = optim.Adam(list(model.parameters()), lr=effective_lr)',
                         '{"params": loss_weights.parameters(), "weight_decay": 0.0}]',
                         "    if float(weight_decay) > 0.0:\n"):
             self.assertIn(snippet, text.replace("\r\n", "\n"))
@@ -60,14 +58,13 @@ class WeightDecay(unittest.TestCase):
 
     def test_on_builds_adamw_with_value_in_net_groups_and_zero_in_aux(self):
         opt = self.train.build_weight_decay_optimizer(
-            list(self.net.parameters()), self.extra, 1e-3, 1e-4, [self.aux])
+            list(self.net.parameters()), 1e-3, 1e-4, [self.aux])
         self.assertIsInstance(opt, torch.optim.AdamW)
         wds = [g["weight_decay"] for g in opt.param_groups]
-        self.assertEqual(wds, [1e-4, 0.0, 1e-4])
-        self.assertEqual(opt.param_groups[2]["lr"], 0.5)  # Zusatzgruppe behaelt eigene LR
+        self.assertEqual(wds, [1e-4, 0.0])
 
     def test_on_without_aux_group(self):
-        opt = self.train.build_weight_decay_optimizer(list(self.net.parameters()), [], 1e-3, 1e-4)
+        opt = self.train.build_weight_decay_optimizer(list(self.net.parameters()), 1e-3, 1e-4)
         self.assertEqual([g["weight_decay"] for g in opt.param_groups], [1e-4])
 
     def test_decay_is_decoupled_from_the_gradient(self):
@@ -75,7 +72,7 @@ class WeightDecay(unittest.TestCase):
         # genau um diesen Faktor, die Hilfsgruppe bleibt stehen.
         w = torch.nn.Parameter(torch.ones(1))
         a = torch.nn.Parameter(torch.ones(1))
-        opt = self.train.build_weight_decay_optimizer([w], [], 0.1, 0.5, [a])
+        opt = self.train.build_weight_decay_optimizer([w], 0.1, 0.5, [a])
         w.grad = torch.zeros(1)
         a.grad = torch.zeros(1)
         opt.step()

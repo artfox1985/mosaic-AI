@@ -89,11 +89,10 @@ class ColumnLayoutTests(unittest.TestCase):
 class ConfigErrorTests(unittest.TestCase):
     def test_config_error(self):
         f = eri.entity_row_info_config_error
-        self.assertIsNone(f(False, "2d", False))
-        self.assertIsNone(f(True, "entity", False))
-        self.assertIn("--encoder entity", f(True, "2d", False))
-        self.assertIn("Tuerme", f(True, "entity", True))
-        self.assertIn("tiling", f(True, "entity", False, tiling_module_stage=1))
+        self.assertIsNone(f(False, "2d"))
+        self.assertIsNone(f(True, "entity"))
+        self.assertIn("--encoder entity", f(True, "2d"))
+        self.assertIn("tiling", f(True, "entity", tiling_module_stage=1))
 
 
 class NetTests(unittest.TestCase):

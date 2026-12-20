@@ -33,7 +33,7 @@ Herkunft: Bestandsaufnahme vom 2026-12-09, `tools/chains/entity_path_to_2000_rep
 2. **Zerlegung.** Rueckstand bzw. Vorsprung gegen Tessa nach Runde (R1-R5) und nach den sechs Standard-Kennzahlen
    (Reihen, Spalten, Strafleiste, Punkte je Wertungsplatte, eigene Punkte, Margin). Die drei groessten Posten mit
    Zahl und Fundstelle. Werkzeuge: `tools/analyze_game_log.py`, `tools/plate_points_from_arena.py`,
-   `tools/probes/towers_arena_block_summary.py`.
+   `tools/probes/arena_block_summary.py`.
 3. **Hebel.** Offene Hebel aus den Entity-Preregs den Posten zuordnen, getrennt in drei Klassen:
    "im Spiel belegt" (Arena, Zahl), "nur offline" (Brier um 0,001 ist arena-blind, erst ab rund 0,006 tragfaehig,
    `PREREG_entity_value_metric_validation.md` par.8.4), "ungemessen". Nicht vorschlagen: Netzgroesse (Nutzer

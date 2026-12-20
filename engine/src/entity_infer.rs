@@ -39,31 +39,13 @@
 //! Ladefehler; die Policy-Breite prueft die Lade-Selbstpruefung gegen tract
 //! (`net.rs` `build_entity_native`). Rechenkosten: zwei Rumpf-Durchlaeufe je Aufruf.
 //!
-//! ## Zwei-Tuerme-ONNX (g2-b35, 2026-12-04)
+//! ## Zwei-Tuerme-ONNX: entfernt (E3, 2026-12-20)
 //!
-//! `tools/export_towers_onnx.py` legt EIN `MosaicEntityTowersNet`
-//! (`engine/py/entity_towers_net.py`) in eine Huelle mit dem Attribut `towers`; alle
-//! Initializer heissen darum `towers.*` (Erkennung `EntityNet::onnx_is_towers`: Initializer
-//! `towers.conv.pos`). Bauform: geteilte Basis = Verkettung aus Token-Rumpf (abgeflacht) und
-//! Flach-Zweig, [36 d + flat_hidden]; darauf drei Leser: `fusion` + `policy_head`
-//! (Policy-Turm), `value_fusion` + `value_head` (+ Margin-Puffer, A1-Rundenbloecke; Wert-Turm)
-//! und `points_head` DIREKT auf der Verkettung. Kein `opp_points`, kein Mondkopf (ein Tuerme-
-//! ONNX mit `towers.opp_points_head.*` wird abgelehnt). Die Breiten der Wert-Fusion werden aus
-//! den Tensorformen gelesen (`value_fusion.0` / `value_fusion.3`), nicht angenommen; BatchNorm
-//! `value_fusion.1` wird wie `fusion.1` beim Laden eingefaltet (`linear_gemm_bn`). Graph-
-//! Fakten ohne Namen (Attention-Skala, Margin-Bereichswerte) werden OHNE Knoten-Filter
-//! gelesen: das ONNX traegt genau ein Netz, wie beim Einzelnetz. Laden
-//! `EntityNet::load_towers`, gerechnet in `towers_forward`: Basis einmal, dann beide Fusionen.
-//! Umgekehrt lehnt das Einzelnetz- und das Akteur/Kritiker-Laden ein Netz mit
-//! `value_fusion.*` ab: es wuerde den Wert sonst still aus dem Policy-Turm lesen.
-//!
-//! g2-b45 (par.5c, Schalter `--towers-value-block`): der Wert-Turm kann einen eigenen obersten
-//! Rumpf-Block samt Abschluss-Norm tragen (`towers.value_conv_block.*`,
-//! `towers.value_conv_norm.*`, Kennung `mosaic.value_block` = "1" in `metadata_props`). Er liest
-//! die Tokens VOR dem letzten Rumpf-Block; seine normierten Tokens ersetzen in der Eingabe der
-//! Wert-Fusion den Token-Teil der Verkettung, der Flach-Teil bleibt geteilt
-//! (`MosaicEntityTowersNet._base_and_value_input`). Policy, points und die Basis bleiben
-//! unberuehrt. Initializer und Kennung muessen zusammen auftreten, sonst Ladefehler.
+//! Das Tuerme-Netz (geteilte Basis plus Policy- und Wert-Turm, Initializer `towers.*` und
+//! `value_fusion.*`) ist zurueckgebaut. Ein ONNX mit dem Praefix `towers.` wird beim Laden mit
+//! klarer Meldung abgelehnt (`TOWERS_REMOVED_MSG`; Erkennung `EntityNet::onnx_is_removed_towers`,
+//! Pruefung auch in `from_weights_ex`), nie still als Einzelnetz gelesen. Die parametrischen
+//! Kopfformen weiter unten gehoeren dem Einzelnetz und bleiben.
 //!
 //! ## Gesamtnetz mit Tiling-Modul (Arm D3, par.4i-h-5, 2026-12-16)
 //!
@@ -105,7 +87,7 @@
 //!    Puffern des Graphen; A2 ("feed") wird abgelehnt.
 //!    g2-b51 (par.5e): parametrischer Hauptausgang, `value_head.2` gibt 2 (logistic) bzw.
 //!    3 (logistic2) Parameter aus, die K Logits rechnet `parametric_margin_logits` wie
-//!    `ParametricMarginLogits` in entity_towers_net.py. Erkennung `value_head_form`
+//!    `ParametricMarginLogits` in engine/py/parametric_margin.py. Erkennung `value_head_form`
 //!    (Metadaten `mosaic.value_head_param`, sonst Graph); alles dahinter unveraendert.
 //!    par.10 (PREREG_entity_shared_base_towers.md, g2-b55/g2-b56): dasselbe fuer die
 //!    A1-Rundenbloecke, `margin_round_heads.<r>.2` gibt 2 bzw. 3 Parameter aus, die K
@@ -157,7 +139,7 @@ const MARGIN_UTILITY_K: f32 = 0.25;
 const MARGIN_ROUND_BLOCKS: usize = 4;
 
 // g2-b51 (PREREG_entity_shared_base_towers.md par.5e): parametrischer Wertkopf. Konstanten
-// gespiegelt aus engine/py/entity_towers_net.py (PARAM_SCALE_MIN, PARAM_MASS_MIN); im ONNX
+// gespiegelt aus engine/py/parametric_margin.py (PARAM_SCALE_MIN, PARAM_MASS_MIN); im ONNX
 // stehen sie als Graph-Konstanten, eine Abweichung faellt in der Lade-Selbstpruefung gegen
 // tract auf (net.rs `build_entity_native`), nicht still.
 /// Untergrenze der Skala in Punkten: s = softplus(roh) + PARAM_SCALE_MIN.
@@ -166,22 +148,15 @@ const PARAM_SCALE_MIN: f32 = 0.1;
 const PARAM_MASS_MIN: f32 = 1e-30;
 /// Schwelle der torch-Softplus (`F.softplus`, beta 1, threshold 20): darueber Identitaet.
 const SOFTPLUS_THRESHOLD: f32 = 20.0;
-/// Kennung der Kopfform in `ModelProto.metadata_props` (tools/export_towers_onnx.py schreibt
-/// sie nur fuer den parametrischen Kopf; Bestands-ONNX tragen keinen Eintrag).
+/// Kennung der Kopfform in `ModelProto.metadata_props` (der entfernte Tuerme-Export schrieb sie
+/// nur fuer den parametrischen Kopf; Bestands-ONNX tragen keinen Eintrag, dann entscheidet der Graph).
 pub const VALUE_HEAD_PARAM_META_KEY: &str = "mosaic.value_head_param";
-/// par.10: Kennung der Form der A1-Rundenbloecke in `metadata_props` (tools/export_towers_onnx.py
-/// schreibt sie nur bei parametrischen Bloecken; erlaubt auch "free").
+/// par.10: Kennung der Form der A1-Rundenbloecke in `metadata_props` (der entfernte Tuerme-Export
+/// schrieb sie nur bei parametrischen Bloecken; erlaubt auch "free").
 pub const ROUND_BLOCK_PARAM_META_KEY: &str = "mosaic.round_block_param";
-/// g2-b45 (par.5c): Kennung des eigenen Rumpf-Blocks des Wert-Turms in `metadata_props`
-/// (tools/export_towers_onnx.py `write_value_block_metadata`, nur bei Netzen mit Block; einziger
-/// erlaubter Wert `VALUE_BLOCK_META_VALUE`).
-pub const VALUE_BLOCK_META_KEY: &str = "mosaic.value_block";
-/// Einziger erlaubter Wert von `VALUE_BLOCK_META_KEY`.
-pub const VALUE_BLOCK_META_VALUE: &str = "1";
-/// Initializer-Namen (nach dem Praefix) des Wert-Blocks und seiner Abschluss-Norm
-/// (`MosaicEntityTowersNet.value_conv_block` / `.value_conv_norm`).
-const VALUE_BLOCK_NAME: &str = "value_conv_block";
-const VALUE_BLOCK_NORM_NAME: &str = "value_conv_norm";
+/// Meldung beim Laden eines ONNX des entfernten Tuerme-Netzes (Nutzer-Entscheid E3, 2026-12-20).
+pub const TOWERS_REMOVED_MSG: &str = "Tuerme-Netz entfernt (E3, 2026-12-20): ONNX mit Initializer-Praefix \
+`towers.` bzw. `value_fusion.*` wird nicht mehr geladen; Einzelnetz neu trainieren/exportieren";
 
 /// Aktivierung direkt im Linear-Kernel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -566,16 +541,6 @@ fn layer_norm(x: &[f32], rows: usize, d: usize, g: &[f32], b: &[f32], out: &mut 
     }
 }
 
-/// Fusion [n][k] -> f0 (BN eingefaltet) ReLU -> f3 ReLU, wie die Fusionsschritte in
-/// `EntityNet::shared_features`. Nur vom Zwei-Tuerme-Weg benutzt (`towers_forward`).
-fn fusion_forward(f0: &Linear, f3: &Linear, x: &[f32], n: usize) -> Vec<f32> {
-    let mut h1 = vec![0.0f32; n * f0.n_out];
-    f0.forward(x, n, &mut h1, Act::Relu);
-    let mut out = vec![0.0f32; n * f3.n_out];
-    f3.forward(&h1, n, &mut out, Act::Relu);
-    out
-}
-
 /// Ein Pre-LN-Block.
 #[derive(Clone, Debug)]
 struct Block {
@@ -621,7 +586,7 @@ pub enum MarginLeaf {
 /// Form des Margin-Hauptausgangs (g2-b51, par.5e). `Free` = Bestand: die letzte Schicht des
 /// Wertkopfs gibt die K Logits direkt aus. Sonst gibt sie P Parameter aus, aus denen die K
 /// Logits gerechnet werden (`parametric_margin_logits`, Spiegel von
-/// `ParametricMarginLogits.forward` in engine/py/entity_towers_net.py).
+/// `ParametricMarginLogits.forward` in engine/py/parametric_margin.py).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ValueHeadForm {
     Free,
@@ -641,7 +606,7 @@ impl ValueHeadForm {
         }
     }
 
-    /// Name wie `VALUE_HEAD_PARAM_MODES` in entity_towers_net.py.
+    /// Name wie `VALUE_HEAD_PARAM_MODES` in engine/py/parametric_margin.py.
     pub fn as_str(self) -> &'static str {
         match self {
             ValueHeadForm::Free => "free",
@@ -683,7 +648,7 @@ fn sigmoid(x: f32) -> f32 {
 }
 
 /// g2-b51: Parameter einer Zeile -> K Logits, Rechnung wie `ParametricMarginLogits.forward`
-/// (engine/py/entity_towers_net.py): logit_k = log(max(Masse_k, PARAM_MASS_MIN)), Masse ueber
+/// (engine/py/parametric_margin.py): logit_k = log(max(Masse_k, PARAM_MASS_MIN)), Masse ueber
 /// [k - 0,5, k + 0,5] der (zweiteiligen) Logistik mit Lage mu = params[0] und Skalen
 /// s = softplus(roh) + PARAM_SCALE_MIN (bei `Logistic` s_r = s_l). Unterster und oberster
 /// Bereich offen. Links des Gipfels F(x) = a sigmoid((x - mu)/s_l), rechts 1 - F(x) =
@@ -817,10 +782,6 @@ pub struct EntityNet {
     /// Gegnerkoepfe sind Platzhalter (im ONNX weggeschnitten), `forward` ist verboten,
     /// gerechnet wird nur `policy_forward`.
     policy_only: bool,
-    /// Zwei-Tuerme-ONNX (g2-b35, `tools/export_towers_onnx.py`): die Wert-Fusion. `Some` ->
-    /// `forward` rechnet ueber `towers_forward` (Wert-Seite auf `value_fusion`, `points` auf
-    /// der Verkettung). Beim Einzelnetz und beim Akteur/Kritiker `None`.
-    value_tower: Option<ValueTower>,
     /// Arm D3: Tiling-Modul vor dem Basisnetz (Gesamtnetz, `load_tiling_module`). `Some` ->
     /// `forward` rechnet erst das Modul auf dem loeserfreien Flachvektor und setzt dessen 92 Werte
     /// an die Loeser-Stellen; `flat_in` ist dann die Breite des BASISNETZES (mit Loeser-Werten),
@@ -944,26 +905,6 @@ impl TilingModuleNet {
     }
 }
 
-/// Wert-Fusion des Zwei-Tuerme-Netzes: [Basis] -> Linear+BN (eingefaltet) ReLU -> Linear ReLU,
-/// Bauform wie `fusion` (`MosaicEntityTowersNet.value_fusion`), Breiten aus dem ONNX.
-#[derive(Clone, Debug)]
-struct ValueTower {
-    fusion0: Linear,
-    fusion3: Linear,
-    /// g2-b45: eigener oberster Rumpf-Block des Wert-Turms; `None` = Bestand (die Wert-Fusion
-    /// liest die Basis, bitgleich zum Stand vor dem Block).
-    block: Option<ValueBlock>,
-}
-
-/// g2-b45 (par.5c): Rumpf-Block des Wert-Turms samt Abschluss-Norm (`value_conv_block`,
-/// `value_conv_norm`). Liest die Tokens vor dem letzten Rumpf-Block.
-#[derive(Clone, Debug)]
-struct ValueBlock {
-    block: Block,
-    norm_g: Vec<f32>,
-    norm_b: Vec<f32>,
-}
-
 /// Arbeitspuffer eines Block-Durchlaufs ueber `rows` Tokens (`EntityNet::block_forward`).
 struct BlockScratch {
     z: Vec<f32>,
@@ -997,21 +938,17 @@ enum HeadSet {
     /// Kritiker im Akteur/Kritiker-ONNX: alle Koepfe ausser der Policy (dort ebenso
     /// weggeschnitten: kein `critic.policy_head.*`).
     NoPolicy,
-    /// Zwei-Tuerme-Netz (g2-b35): alle Koepfe ausser `opp_points`, dazu `value_fusion`;
-    /// Wert-Seite auf der Wert-Fusion, `points` auf der Verkettung (Modulkopf).
-    Towers,
 }
 
 /// Initializer-Praefixe des Akteur/Kritiker-ONNX (Attributnamen in `ActorCriticNet`,
 /// tools/export_actor_critic_onnx.py).
 const ACTOR_PREFIX: &str = "actor.";
 const CRITIC_PREFIX: &str = "critic.";
-/// Initializer-Praefix des Zwei-Tuerme-ONNX (`EXPORT_PREFIX` in tools/export_towers_onnx.py,
-/// Attribut der Huelle `TowersExportWrapper`).
+/// Initializer-Praefix des entfernten Zwei-Tuerme-ONNX (nur noch zur Erkennung und Ablehnung).
 const TOWERS_PREFIX: &str = "towers.";
 /// Arm D3 (par.4i-h-5, `tools/export_onnx.py`/`engine/py/tiling_module.py`): Gesamtnetz =
 /// `CombinedTilingNet` mit den Attributen `base` (Basisnetz), `tiling_module` (MLP) und, bei
-/// Zusatzkanaelen, `extra_proj`. Initializer-Namen sind die Parameterpfade (wie beim Tuerme-Netz).
+/// Zusatzkanaelen, `extra_proj`. Initializer-Namen sind die Parameterpfade.
 const TILING_BASE_PREFIX: &str = "base.";
 const TILING_MODULE_PREFIX: &str = "tiling_module.";
 const TILING_EXTRA_PREFIX: &str = "extra_proj";
@@ -1089,8 +1026,6 @@ struct OnnxWeights {
     value_head_param: Option<String>,
     /// par.10: Wert von `mosaic.round_block_param` aus `metadata_props`, `None` ohne Eintrag.
     round_block_param: Option<String>,
-    /// g2-b45: Wert von `mosaic.value_block` aus `metadata_props`, `None` ohne Eintrag.
-    value_block: Option<String>,
     /// Schritt B (par.4i-h-8): Wert von `mosaic.entity_row_info` aus `metadata_props`, `None` ohne Eintrag.
     row_info: Option<String>,
 }
@@ -1131,8 +1066,8 @@ impl OnnxWeights {
     }
 
     /// Rumpf von `from_proto` mit ausdruecklichem Knoten-Scope (`""` = kein Filter). Das
-    /// Zwei-Tuerme-ONNX traegt nur ein Netz und liest ohne Filter, obwohl seine Initializer
-    /// einen Praefix haben (`load_towers`).
+    /// Gesamtnetz mit Tiling-Modul traegt nur ein Netz und liest ohne Filter, obwohl seine
+    /// Initializer einen Praefix haben (`load_tiling_module`).
     fn from_proto_with_scope(
         proto: &tract_onnx::pb::ModelProto,
         path: &str,
@@ -1289,14 +1224,6 @@ impl OnnxWeights {
             }
             round_block_param = Some(p.value.clone());
         }
-        // g2-b45: Kennung des Wert-Blocks; doppelt = Ladefehler.
-        let mut value_block: Option<String> = None;
-        for p in proto.metadata_props.iter().filter(|p| p.key == VALUE_BLOCK_META_KEY) {
-            if value_block.is_some() {
-                return Err(format!("{path}: {VALUE_BLOCK_META_KEY} doppelt in metadata_props"));
-            }
-            value_block = Some(p.value.clone());
-        }
         // Schritt B: Kennung der Reihen-Info am Zell-Token; doppelt = Ladefehler.
         let mut row_info: Option<String> = None;
         for p in proto.metadata_props.iter().filter(|p| p.key == crate::entity_row_info::ROW_INFO_META_KEY) {
@@ -1314,7 +1241,6 @@ impl OnnxWeights {
             input_scaling,
             value_head_param,
             round_block_param,
-            value_block,
             row_info,
         })
     }
@@ -1410,7 +1336,7 @@ impl OnnxWeights {
         Ok(Head2 { l1: self.linear_gemm(&format!("{prefix}.0"))?, l2: self.linear_gemm(&format!("{prefix}.2"))? })
     }
 
-    /// Ein Pre-LN-Block unter `bp` (z.B. "conv.blocks.1", g2-b45 "towers.value_conv_block") mit
+    /// Ein Pre-LN-Block unter `bp` (z.B. "conv.blocks.1") mit
     /// Breite `d`; die FFN-Breite kommt aus dem Gewicht. 2026-12-08 aus der Rumpf-Schleife von
     /// `EntityNet::from_weights` herausgezogen (dieselben Lesezugriffe in derselben Folge).
     fn block(&self, bp: &str, d: usize) -> Result<Block, String> {
@@ -1719,11 +1645,10 @@ impl EntityNet {
         }
     }
 
-    /// `true`, wenn das ONNX ein Zwei-Tuerme-Netz ist (g2-b35, tools/export_towers_onnx.py):
-    /// Initializer `towers.conv.pos`. Liest nur die Initializer-Namen. Ob die Bauform
-    /// wirklich passt (`value_fusion.*`, kein `opp_points`), prueft erst `load_towers` und
-    /// bricht sonst mit Fehler ab, statt still zu rechnen.
-    pub fn onnx_is_towers(path: &str) -> bool {
+    /// `true`, wenn das ONNX ein Netz des entfernten Tuerme-Baus ist (Initializer `towers.conv.pos`).
+    /// Liest nur die Initializer-Namen. Der Aufrufer (`net.rs::build_entity_native`) meldet dann
+    /// `TOWERS_REMOVED_MSG`, statt still auf tract zurueckzufallen.
+    pub fn onnx_is_removed_towers(path: &str) -> bool {
         match tract_onnx::onnx().proto_model_for_path(path) {
             Ok(p) => p
                 .graph
@@ -1735,15 +1660,6 @@ impl EntityNet {
                 .unwrap_or(false),
             Err(_) => false,
         }
-    }
-
-    /// Laedt ein Zwei-Tuerme-ONNX (`onnx_is_towers`). Gewichte unter `towers.*`, Graph-Fakten
-    /// ohne Knoten-Filter (ein Netz im Graphen). Eingangsbreiten wie bei `load`.
-    pub fn load_towers(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
-        let proto = read_onnx_proto(path)?;
-        let w = OnnxWeights::from_proto_with_scope(&proto, path, "")?;
-        EntityNet::from_weights(&w, TOWERS_PREFIX, channels, flat_in, HeadSet::Towers)
-            .map_err(|e| format!("Tuerme: {e}"))
     }
 
     /// `true`, wenn das ONNX ein Gesamtnetz mit Tiling-Modul ist (Arm D3, `CombinedTilingNet`):
@@ -1765,7 +1681,7 @@ impl EntityNet {
     /// Laedt ein Gesamtnetz mit Tiling-Modul (`onnx_is_tiling_module`). `flat_in` ist der
     /// Engine-Eingang (Flach-Breite OHNE Loeser-Werte, z.B. 828); das Basisnetz hat `flat_in + 92`.
     /// Gewichte des Basisnetzes unter `base.*`, des Moduls unter `tiling_module.*`, der Zusatzkanaele
-    /// unter `extra_proj.*`; Graph-Fakten ohne Knoten-Filter (ein Netz im Graphen, wie beim Tuerme-Netz).
+    /// unter `extra_proj.*`; Graph-Fakten ohne Knoten-Filter (ein Netz im Graphen).
     pub fn load_tiling_module(path: &str, channels: usize, flat_in: usize) -> Result<EntityNet, String> {
         let proto = read_onnx_proto(path)?;
         let w = OnnxWeights::from_proto_with_scope(&proto, path, "")?;
@@ -1827,8 +1743,6 @@ impl EntityNet {
             || critic.policy_net.is_some()
             || critic.policy_only
             || !actor.policy_only
-            || actor.value_tower.is_some()
-            || critic.value_tower.is_some()
         {
             return Err("Akteur/Kritiker: Rollen falsch zusammengesteckt".into());
         }
@@ -1855,6 +1769,12 @@ impl EntityNet {
         let p = |name: &str| format!("{prefix}{name}");
         if tiling.is_some() && heads_set != HeadSet::All {
             return Err("Tiling-Modul nur beim Einzelnetz (HeadSet::All) vorgesehen".into());
+        }
+        // E3: Tuerme-Netz entfernt; ein ONNX mit `towers.*` bzw. `value_fusion.*` bekommt eine klare
+        // Meldung statt eines Gewichtsnamen-Fehlers (oder, bei `value_fusion.*`, eines stillen Wertes
+        // aus dem Policy-Turm).
+        if w.named.keys().any(|k| k.starts_with(TOWERS_PREFIX)) || w.named.contains_key(&p("value_fusion.0.weight")) {
+            return Err(TOWERS_REMOVED_MSG.into());
         }
         let moon_prefix = p("moon_order_head.");
         if w.named.keys().any(|k| k.starts_with(moon_prefix.as_str())) {
@@ -1921,76 +1841,8 @@ impl EntityNet {
             return Err(format!("{}: Eingang {} statt {}", p("fusion.0"), fusion0.k, TOKENS * d + flat0.n_out));
         }
         let fusion3 = w.linear_gemm(&p("fusion.3"))?;
-        // Zwei-Tuerme-Netz (g2-b35): Wert-Fusion auf der Verkettung, Breiten aus dem ONNX.
-        // Jede andere Bauform darf keine `value_fusion.*` tragen: sie laese den Wert sonst
-        // still ueber `fusion` (den Policy-Turm). Fuer Bestandsnetze ohne `value_fusion.*`
-        // aendert sich nichts.
-        let base_width = TOKENS * d + flat0.n_out;
-        // g2-b45: Initializer des Wert-Blocks (Block oder Abschluss-Norm) unter diesem Praefix.
-        let vb_prefix = p(&format!("{VALUE_BLOCK_NAME}."));
-        let vn_prefix = p(&format!("{VALUE_BLOCK_NORM_NAME}."));
-        let has_value_block_init =
-            w.named.keys().any(|k| k.starts_with(vb_prefix.as_str()) || k.starts_with(vn_prefix.as_str()));
-        let value_tower = if heads_set == HeadSet::Towers {
-            let vf0 = w.linear_gemm_bn(&p("value_fusion.0"), &p("value_fusion.1"))?;
-            if vf0.k != base_width {
-                return Err(format!("{}: Eingang {} statt {base_width}", p("value_fusion.0"), vf0.k));
-            }
-            let vf3 = w.linear_gemm(&p("value_fusion.3"))?;
-            if vf3.k != vf0.n_out {
-                return Err(format!("{}: Eingang {} statt {}", p("value_fusion.3"), vf3.k, vf0.n_out));
-            }
-            if w.named.contains_key(&p("value_fusion.5.weight")) {
-                return Err(format!("{}: unerwartete weitere Schicht", p("value_fusion.5")));
-            }
-            // g2-b45: Kennung und Initializer nur zusammen; ein teilweise vorhandener Block
-            // scheitert beim Lesen (`OnnxWeights::block` bzw. `vec`), nie still ohne Block.
-            let block = match (w.value_block.as_deref(), has_value_block_init) {
-                (None, false) => None,
-                (Some(VALUE_BLOCK_META_VALUE), true) => {
-                    let block = w.block(vb_prefix.trim_end_matches('.'), d)?;
-                    if block.ffn2.n_out != d {
-                        return Err(format!("{}: Ausgang {} statt d={d}", p(VALUE_BLOCK_NAME), block.ffn2.n_out));
-                    }
-                    Some(ValueBlock {
-                        block,
-                        norm_g: w.vec(&format!("{vn_prefix}weight"), d)?,
-                        norm_b: w.vec(&format!("{vn_prefix}bias"), d)?,
-                    })
-                }
-                (Some(VALUE_BLOCK_META_VALUE), false) => {
-                    return Err(format!(
-                        "{VALUE_BLOCK_META_KEY}={VALUE_BLOCK_META_VALUE}, aber keine Initializer {vb_prefix}* / {vn_prefix}*"
-                    ));
-                }
-                (Some(other), _) => {
-                    return Err(format!("{VALUE_BLOCK_META_KEY}={other:?} unbekannt (erlaubt {VALUE_BLOCK_META_VALUE:?})"));
-                }
-                (None, true) => {
-                    return Err(format!(
-                        "Initializer {vb_prefix}* / {vn_prefix}* ohne Kennung {VALUE_BLOCK_META_KEY} \
-                         (Export vor dem nativen Wert-Block? neu exportieren)"
-                    ));
-                }
-            };
-            Some(ValueTower { fusion0: vf0, fusion3: vf3, block })
-        } else {
-            if w.named.contains_key(&p("value_fusion.0.weight")) {
-                return Err(format!(
-                    "{} vorhanden: Zwei-Tuerme-Bauform, aber nicht als solche erkannt (erwartet Initializer-Praefix {TOWERS_PREFIX})",
-                    p("value_fusion.0.weight")
-                ));
-            }
-            // g2-b45: der Wert-Block gibt es nur im Tuerme-Netz.
-            if has_value_block_init || w.value_block.is_some() {
-                return Err(format!(
-                    "Wert-Block ({vb_prefix}* / {VALUE_BLOCK_META_KEY}) ausserhalb des Tuerme-Netzes nicht vorgesehen"
-                ));
-            }
-            None
-        };
         // Breite der Features, die Wertkopf und Rundenbloecke lesen.
-        let value_feature_width = value_tower.as_ref().map(|vt| vt.fusion3.n_out).unwrap_or(fusion3.n_out);
+        let value_feature_width = fusion3.n_out;
         let policy = if heads_set == HeadSet::NoPolicy {
             // Kritiker im Akteur/Kritiker-ONNX: Policy kommt aus dem Akteur.
             Vec::new()
@@ -2021,19 +1873,6 @@ impl EntityNet {
                     p("points_head.2"),
                     points.l2.n_out
                 ));
-            }
-            if heads_set == HeadSet::Towers {
-                // Leser der Tuerme gegen ihre Quellen pruefen (Wertkopf auf der Wert-Fusion,
-                // points auf der Verkettung); beim Einzelnetz bleibt es beim Bestand.
-                if value.l1.k != value_feature_width {
-                    return Err(format!("{}: Eingang {} statt {value_feature_width}", p("value_head.0"), value.l1.k));
-                }
-                if points.l1.k != base_width {
-                    return Err(format!("{}: Eingang {} statt {base_width} (Verkettung)", p("points_head.0"), points.l1.k));
-                }
-                if w.named.contains_key(&p("opp_points_head.0.weight")) {
-                    return Err(format!("{} vorhanden: im Tuerme-Netz nicht vorgesehen", p("opp_points_head")));
-                }
             }
             let opp_points = if w.named.contains_key(&p("opp_points_head.0.weight")) {
                 Some(w.head2(&p("opp_points_head"))?)
@@ -2069,7 +1908,6 @@ impl EntityNet {
             input_scaling: w.input_scaling,
             policy_net: None,
             policy_only: heads_set == HeadSet::PolicyOnly,
-            value_tower,
             tiling,
             row_info,
         })
@@ -2114,11 +1952,6 @@ impl EntityNet {
         self.policy_net.is_some()
     }
 
-    /// `true` beim Zwei-Tuerme-Netz (g2-b35).
-    pub fn is_towers(&self) -> bool {
-        self.value_tower.is_some()
-    }
-
     /// Breite des Policy-Ausgangs (beim Akteur/Kritiker die des Akteurs).
     fn policy_width(&self) -> usize {
         match &self.policy_net {
@@ -2154,22 +1987,6 @@ impl EntityNet {
                 a.dk,
                 a.policy_width(),
                 a.policy.len()
-            ),
-        };
-        // g2-b35: nur beim Tuerme-Netz ein Rahmen (Bestand unveraendert).
-        let base = match &self.value_tower {
-            None => base,
-            Some(vt) => format!(
-                "Tuerme[{base}] wert_fusion={}->{}->{} points_auf_basis={}{}",
-                vt.fusion0.k,
-                vt.fusion0.n_out,
-                vt.fusion3.n_out,
-                self.points.l1.k,
-                // g2-b45: nur bei Netzen mit Wert-Block ein Zusatz (Bestand unveraendert).
-                match &vt.block {
-                    None => String::new(),
-                    Some(vb) => format!(" wert_block=ffn{}", vb.block.ffn1.n_out),
-                }
             ),
         };
         // D3: nur beim Gesamtnetz mit Tiling-Modul ein Rahmen (Bestand unveraendert).
@@ -2241,10 +2058,6 @@ impl EntityNet {
         if n == 0 {
             return Vec::new();
         }
-        // g2-b35: Tuerme-Netz eigener Weg; beim Einzelnetz und Akteur/Kritiker `None`.
-        if let Some(vt) = &self.value_tower {
-            return self.towers_forward(vt, planes, flats);
-        }
         let shared = self.shared_features(planes, flats);
         // 5. Koepfe
         let policy = match &self.policy_net {
@@ -2293,64 +2106,6 @@ impl EntityNet {
             .collect()
     }
 
-    /// Vorwaertslauf des Zwei-Tuerme-Netzes (g2-b35, `MosaicEntityTowersNet.forward`): Basis
-    /// (Verkettung Rumpf + Flach-Zweig) EINMAL, darauf Policy-Fusion -> Policy-Kopf,
-    /// Wert-Fusion -> Wertkopf / Margin-Kopf / Rundenbloecke, und `points` direkt auf der
-    /// Basis. Die Zeilen-Auslesung (WDL, tanh, Margin) ist dieselbe wie in `forward`. `n >= 1`.
-    fn towers_forward(&self, vt: &ValueTower, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<EntityOutput> {
-        let n = planes.len();
-        let (base, prefix) = self.base_features_with_prefix(planes, flats, vt.block.is_some());
-        let shared = fusion_forward(&self.fusion0, &self.fusion3, &base, n);
-        // g2-b45: mit Wert-Block liest die Wert-Fusion dessen normierte Tokens plus den geteilten
-        // Flach-Teil der Basis; ohne Block die Basis selbst (Bestand, derselbe Puffer).
-        let value_in: std::borrow::Cow<[f32]> = match (&vt.block, prefix) {
-            (Some(vb), Some(x)) => std::borrow::Cow::Owned(self.value_block_input(vb, x, &base, n)),
-            (None, None) => std::borrow::Cow::Borrowed(&base),
-            _ => unreachable!("Prefix genau dann, wenn ein Wert-Block da ist"),
-        };
-        let value_shared = fusion_forward(&vt.fusion0, &vt.fusion3, &value_in, n);
-        let policy = self.policy_logits(&shared, n);
-        let n_pol = self.policy_width();
-        debug_assert_eq!(policy.len(), n * n_pol);
-        let head = |h: &Head2, x: &[f32]| -> Vec<f32> {
-            let mut a = vec![0.0f32; n * h.l1.n_out];
-            h.l1.forward(x, n, &mut a, Act::Relu);
-            let mut o = vec![0.0f32; n * h.l2.n_out];
-            h.l2.forward(&a, n, &mut o, Act::None);
-            o
-        };
-        let v_raw = head(&self.value, &value_shared);
-        let p_raw = head(&self.points, &base);
-        let margin = self
-            .margin
-            .as_ref()
-            .map(|m| self.margin_forward(m, &value_shared, vt.fusion3.n_out, &m.main_logits(&v_raw, n), flats));
-        (0..n)
-            .map(|s| {
-                let (value, margin_s) = match self.value_kind {
-                    ValueKind::Wdl => {
-                        let (a, b) = (v_raw[2 * s], v_raw[2 * s + 1]);
-                        let m = a.max(b);
-                        let (ea, eb) = ((a - m).exp(), (b - m).exp());
-                        (2.0 * (eb / (ea + eb)) - 1.0, None)
-                    }
-                    ValueKind::Tanh => (v_raw[s].tanh(), None),
-                    ValueKind::Margin => {
-                        let (v, mv) = margin.as_ref().expect("Margin-Kopf")[s];
-                        (v, Some(mv))
-                    }
-                };
-                EntityOutput {
-                    policy: policy[s * n_pol..(s + 1) * n_pol].to_vec(),
-                    value,
-                    points: p_raw[s].tanh(),
-                    opp_points: None,
-                    margin: margin_s,
-                }
-            })
-            .collect()
-    }
-
     /// Nur die Policy-Logits [n][policy_width] (Rumpf plus Policy-Kopf). Fuer den
     /// Akteur im Akteur/Kritiker-Netz; dieselbe Arithmetik wie die Policy in `forward`.
     fn policy_forward(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
@@ -2377,9 +2132,6 @@ impl EntityNet {
 
     /// Schritte 1-4 des Rechenwegs (Modulkopf): Rumpf-Features [n][fusion3.n_out]
     /// nach Fusion und ReLU, Eingang der Koepfe. `n >= 1`.
-    ///
-    /// 2026-12-04 (g2-b35) in `base_features` (bis zur Verkettung) und die Fusion hier
-    /// zerlegt; dieselben Rechenschritte in derselben Reihenfolge auf denselben Puffern.
     fn shared_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
         let n = planes.len();
         let fusion_in = self.base_features(planes, flats);
@@ -2391,16 +2143,7 @@ impl EntityNet {
         shared
     }
 
-    /// Schritte 1-4 bis VOR die Fusion: Verkettung [n][36 d + flat_hidden] aus Abschluss-LN
-    /// des Token-Rumpfs (Token-major) und Flach-Zweig nach ReLU. Eingang der Fusion, beim
-    /// Zwei-Tuerme-Netz auch der Wert-Fusion und des points-Kopfs. `n >= 1`.
-    fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
-        self.base_features_with_prefix(planes, flats, false).0
-    }
-
     /// Ein Pre-LN-Block auf `x` [n*36][d] an Ort und Stelle: x += Attn(LN1(x)); x += FFN(LN2(x)).
-    /// 2026-12-08 (g2-b45) aus der Block-Schleife von `base_features` herausgezogen; dieselben
-    /// Rechenschritte in derselben Reihenfolge.
     fn block_forward(&self, b: &Block, x: &mut [f32], n: usize, s: &mut BlockScratch) {
         let (d, rows) = (self.d, n * TOKENS);
         layer_norm(x, rows, d, &b.ln1_g, &b.ln1_b, &mut s.z);
@@ -2421,33 +2164,9 @@ impl EntityNet {
         x.iter_mut().zip(s.tmp.iter()).for_each(|(a, t)| *a += *t);
     }
 
-    /// g2-b45: Eingang der Wert-Fusion bei einem Netz mit Wert-Block: Wert-Block und seine
-    /// Abschluss-Norm auf den Tokens `x` vor dem letzten Rumpf-Block [n*36][d], Token-Teil
-    /// [36 d] je Zeile daraus, Flach-Teil aus der Basis `base` [n][36 d + flat_hidden]
-    /// (`MosaicEntityTowersNet._base_and_value_input`).
-    fn value_block_input(&self, vb: &ValueBlock, mut x: Vec<f32>, base: &[f32], n: usize) -> Vec<f32> {
-        let (d, rows) = (self.d, n * TOKENS);
-        let mut s = BlockScratch::new(rows, d, vb.block.ffn1.n_out);
-        self.block_forward(&vb.block, &mut x, n, &mut s);
-        layer_norm(&x, rows, d, &vb.norm_g, &vb.norm_b, &mut s.z);
-        let fin = TOKENS * d + self.flat0.n_out;
-        debug_assert_eq!(base.len(), n * fin);
-        let mut out = base.to_vec();
-        for smp in 0..n {
-            out[smp * fin..smp * fin + TOKENS * d].copy_from_slice(&s.z[smp * TOKENS * d..(smp + 1) * TOKENS * d]);
-        }
-        out
-    }
-
-    /// `base_features` plus, mit `keep_prefix`, die Tokens VOR dem letzten Rumpf-Block
-    /// [n*36][d] (Eingang des Wert-Blocks, g2-b45). Ohne `keep_prefix` `None` und dieselbe
-    /// Arithmetik wie zuvor.
-    fn base_features_with_prefix(
-        &self,
-        planes: &[&[f32]],
-        flats: &[&[f32]],
-        keep_prefix: bool,
-    ) -> (Vec<f32>, Option<Vec<f32>>) {
+    /// Schritte 1-4 bis VOR die Fusion: Verkettung [n][36 d + flat_hidden] aus Abschluss-LN
+    /// des Token-Rumpfs (Token-major) und Flach-Zweig nach ReLU. Eingang der Fusion. `n >= 1`.
+    fn base_features(&self, planes: &[&[f32]], flats: &[&[f32]]) -> Vec<f32> {
         let n = planes.len();
         let (c, d) = (self.channels, self.d);
         let rows = n * TOKENS;
@@ -2494,15 +2213,10 @@ impl EntityNet {
                 *xv += *pv;
             }
         }
-        // 3. Bloecke (g2-b45: mit `keep_prefix` vor dem letzten Block eine Kopie der Tokens)
+        // 3. Bloecke
         let ffn_hidden = self.blocks.iter().map(|b| b.ffn1.n_out).max().unwrap_or(0);
         let mut scratch = BlockScratch::new(rows, d, ffn_hidden);
-        let mut prefix: Option<Vec<f32>> = None;
-        let last = self.blocks.len().saturating_sub(1);
-        for (bi, b) in self.blocks.iter().enumerate() {
-            if keep_prefix && bi == last {
-                prefix = Some(x.clone());
-            }
+        for b in &self.blocks {
             self.block_forward(b, &mut x, n, &mut scratch);
         }
         // 4. Abschluss-LN, direkt in den Fusions-Eingang [n][36d + flat_hidden]
@@ -2528,15 +2242,14 @@ impl EntityNet {
             fusion_in[s * fin..s * fin + TOKENS * d].copy_from_slice(&z[s * TOKENS * d..(s + 1) * TOKENS * d]);
             fusion_in[s * fin + TOKENS * d..(s + 1) * fin].copy_from_slice(&fh_out[s * fh..(s + 1) * fh]);
         }
-        (fusion_in, prefix)
+        fusion_in
     }
 
     /// Margin-Kopf je Stichprobe: (`value`, Wertgroessen). `main_logits` [n][K] sind
     /// die Logits des Hauptausgangs. A1: Zeilen der Runde r = 1..4 lesen Block r (nur
     /// diese Zeilen werden durch den Block gerechnet), alle anderen den Hauptausgang
     /// (`Mosaic2DNet.margin_leaf_logits`). `shared` [n][hs] sind die Features, die die
-    /// Rundenbloecke lesen (Einzelnetz: Fusions-Ausgang, hs = fusion3.n_out; Tuerme:
-    /// Wert-Fusion).
+    /// Rundenbloecke lesen (Fusions-Ausgang, hs = fusion3.n_out).
     fn margin_forward(
         &self,
         m: &MarginHead,
@@ -2826,13 +2539,14 @@ mod tests {
 
     /// par.5d: mit `moments` traegt jede Zeile (E[x], E[x^2]) der Logits, die
     /// `value_p` liest; alle uebrigen Ausgaben bleiben BITGLEICH zum Lauf ohne
-    /// Momente (Bestandsnetz). Netz mit A1-Rundenbloecken R1..R4 plus Hauptausgang.
+    /// Momente. Einzelnetz mit A1-Rundenbloecken R1..R4 plus Hauptausgang.
     #[test]
     fn margin_moments_leave_other_outputs_bit_identical() {
         let flat_in = 150;
         let single = synthetic_entity_net_with_flat(0x70e5_0101, flat_in);
         let k_bins = 5;
-        let mut t = towers_from(&single, 0x70e5_0102, 5, k_bins);
+        let mut t = with_value_out(&single, 0x70e5_0102, k_bins);
+        let hs = t.fusion3.n_out;
         let mut s = 0x70e5_0103u64;
         t.value_kind = ValueKind::Margin;
         t.margin = Some(MarginHead {
@@ -2841,13 +2555,13 @@ mod tests {
             block_form: ValueHeadForm::Free,
             residual: 1.0,
             leaf: MarginLeaf::P,
-            round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_bins)).collect()),
+            round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, hs, 4, k_bins)).collect()),
             moments: false,
         });
         let mut with = t.clone();
         with.margin.as_mut().unwrap().moments = true;
         let rounds = [1u32, 2, 3, 4, 5, 0];
-        let (planes, flats) = towers_rows(0x70e5_0105, rounds.len(), flat_in, &rounds);
+        let (planes, flats) = rows_with_rounds(0x70e5_0105, rounds.len(), flat_in, &rounds);
         let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
         let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
         let base = t.forward(&pr, &fr);
@@ -3030,7 +2744,6 @@ mod tests {
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             policy_net: None,
             policy_only: false,
-            value_tower: None,
             tiling: None,
             row_info: false,
         }
@@ -3129,25 +2842,18 @@ mod tests {
         let _ = a.forward(&[planes.as_slice()], &[flats.as_slice()]);
     }
 
-    // ── Zwei-Tuerme-Netz (g2-b35) ───────────────────────────────────────────
+    // ── Margin-Kopf auf dem Einzelnetz (Momente, parametrische Koepfe/Bloecke) ──
 
-    /// Tuerme-Netz aus einem synthetischen Einzelnetz: Rumpf, Flach-Zweig, Policy-Fusion und
-    /// Policy-Kopf von `single`; eigene Wert-Fusion der Breite `vw` (absichtlich ungleich der
-    /// Policy-Fusion, 7), Wertkopf auf `vw` mit `value_out` Ausgaengen, points-Kopf auf der
-    /// Verkettung, kein opp_points.
-    fn towers_from(single: &EntityNet, seed: u64, vw: usize, value_out: usize) -> EntityNet {
+    /// Einzelnetz mit frischem Wertkopf der Ausgangsbreite `value_out` (Eingang: Fusions-Ausgang);
+    /// alles andere von `single`.
+    fn with_value_out(single: &EntityNet, seed: u64, value_out: usize) -> EntityNet {
         let mut s = seed;
-        let bw = TOKENS * single.d + single.flat0.n_out;
         let mut t = single.clone();
-        t.value_tower =
-            Some(ValueTower { fusion0: rand_linear(&mut s, bw, vw), fusion3: rand_linear(&mut s, vw, vw), block: None });
-        t.value = rand_head2(&mut s, vw, 4, value_out);
-        t.points = rand_head2(&mut s, bw, 4, 1);
-        t.opp_points = None;
+        t.value = rand_head2(&mut s, single.fusion3.n_out, 4, value_out);
         t
     }
 
-    fn towers_rows(seed: u64, n: usize, flat_in: usize, rounds: &[u32]) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
+    fn rows_with_rounds(seed: u64, n: usize, flat_in: usize, rounds: &[u32]) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
         let mut s = seed;
         let planes: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, 3 * TOKENS, 0.5, 0.5)).collect();
         let mut flats: Vec<Vec<f32>> = (0..n).map(|_| rand_vec(&mut s, flat_in, 0.5, 0.5)).collect();
@@ -3242,7 +2948,7 @@ mod tests {
     }
 
     /// Ladefehler sind hart: unbekannter Kennungswert, Kennung ohne passende Einbettungsbreite (Kennung weg
-    /// bei C+16-Einbettung), Kennung beim Tuerme-Satz.
+    /// bei C+16-Einbettung), Kennung bei einem anderen Kopfsatz als dem Einzelnetz (hier Akteur).
     #[test]
     fn row_info_load_errors_are_hard() {
         let path = row_info_fixture();
@@ -3259,7 +2965,7 @@ mod tests {
         let e2 = load(&w2, HeadSet::All).expect("Fehler erwartet");
         assert!(e2.contains("Form"), "{e2}");
         let w3 = OnnxWeights::from_proto_with_scope(&proto, &path, "").unwrap();
-        assert!(load(&w3, HeadSet::Towers).expect("Fehler erwartet").contains("nur beim Einzelnetz"));
+        assert!(load(&w3, HeadSet::PolicyOnly).expect("Fehler erwartet").contains("nur beim Einzelnetz"));
     }
 
     /// Werkzeug, kein Regressionstest (`--ignored`): rechnet ein Reihen-Info-ONNX nativ auf Zeilen aus einer
@@ -3375,22 +3081,23 @@ mod tests {
         }
     }
 
-    /// Tuerme-Netz mit parametrischem Margin-Kopf: der Hauptausgang ist exakt das, was ein
+    /// Einzelnetz mit parametrischem Margin-Kopf: der Hauptausgang ist exakt das, was ein
     /// freier Kopf mit den GERECHNETEN Logits ausgaebe (Wertgroessen und value bitgleich), die
     /// A1-Bloecke bleiben freie Logits; ein freier Kopf rechnet bitgleich wie vor dem Umbau
     /// (`main_logits` gibt dieselbe Scheibe zurueck).
     #[test]
-    fn towers_parametric_head_feeds_unchanged_margin_path() {
+    fn parametric_head_feeds_unchanged_margin_path() {
         let flat_in = 150;
         let single = synthetic_entity_net_with_flat(0x70e5_0301, flat_in);
         let k_values: Vec<f32> = (-5..=5).map(|v| v as f32).collect();
         let rounds = [1u32, 2, 3, 4, 5, 0];
-        let (planes, flats) = towers_rows(0x70e5_0305, rounds.len(), flat_in, &rounds);
+        let (planes, flats) = rows_with_rounds(0x70e5_0305, rounds.len(), flat_in, &rounds);
         let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
         let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
         for (form, p) in [(ValueHeadForm::Logistic, 2usize), (ValueHeadForm::Logistic2, 3)] {
             for with_blocks in [false, true] {
-                let mut t = towers_from(&single, 0x70e5_0302, 5, p);
+                let mut t = with_value_out(&single, 0x70e5_0302, p);
+                let hs = t.fusion3.n_out;
                 let mut s = 0x70e5_0303u64;
                 t.value_kind = ValueKind::Margin;
                 t.margin = Some(MarginHead {
@@ -3400,17 +3107,15 @@ mod tests {
                     residual: 1.0,
                     leaf: MarginLeaf::P,
                     round_blocks: with_blocks
-                        .then(|| (0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, k_values.len())).collect()),
+                        .then(|| (0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, hs, 4, k_values.len())).collect()),
                     moments: true,
                 });
                 assert!(t.describe().contains(&format!("kopf={}", form.as_str())), "{}", t.describe());
                 assert_eq!(t.value_head_form(), Some(form));
                 let got = t.forward(&pr, &fr);
                 // Referenz: Parameter von Hand, Logits gerechnet, durch den FREIEN Margin-Weg.
-                let vt = t.value_tower.clone().unwrap();
                 let n = pr.len();
-                let base = t.base_features(&pr, &fr);
-                let vs = fusion_forward(&vt.fusion0, &vt.fusion3, &base, n);
+                let vs = t.shared_features(&pr, &fr);
                 let mut a = vec![0.0f32; n * t.value.l1.n_out];
                 t.value.l1.forward(&vs, n, &mut a, Act::Relu);
                 let mut raw = vec![0.0f32; n * p];
@@ -3422,7 +3127,7 @@ mod tests {
                 let mut free = t.clone();
                 free.margin.as_mut().unwrap().form = ValueHeadForm::Free;
                 assert!(!free.describe().contains("kopf="), "{}", free.describe());
-                let want = free.margin_forward(free.margin.as_ref().unwrap(), &vs, vt.fusion3.n_out, &logits, &fr);
+                let want = free.margin_forward(free.margin.as_ref().unwrap(), &vs, hs, &logits, &fr);
                 for i in 0..n {
                     let (v, mv) = want[i];
                     assert_eq!(got[i].margin, Some(mv), "{form:?} Bloecke={with_blocks} Zeile {i}");
@@ -3466,8 +3171,19 @@ mod tests {
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             value_head_param: meta.map(|s| s.to_string()),
             round_block_param: None,
-            value_block: None,
             row_info: None,
+        }
+    }
+
+    /// E3: ein ONNX des entfernten Tuerme-Netzes (Praefix `towers.` bzw. `value_fusion.0.weight`)
+    /// wird mit der klaren Meldung abgelehnt, nicht mit einem Gewichtsnamen-Fehler.
+    #[test]
+    fn removed_towers_onnx_is_rejected_with_clear_message() {
+        for key in ["towers.conv.pos", "value_fusion.0.weight"] {
+            let mut w = weights_for_form_test(&[], None, None);
+            w.named.insert(key.to_string(), RawTensor { dims: vec![1], data: vec![0.0] });
+            let e = EntityNet::from_weights(&w, "", 79, 828, HeadSet::All).err().expect("Fehler erwartet");
+            assert!(e.contains("Tuerme-Netz entfernt (E3, 2026-12-20)"), "{key}: {e}");
         }
     }
 
@@ -3521,18 +3237,19 @@ mod tests {
         assert!(f(Some("gauss"), 2, 111).is_err());
     }
 
-    /// par.10: Tuerme-Netz mit parametrischen Rundenbloecken, Hauptkopf frei oder parametrisch.
-    /// Referenz von Hand: Blockparameter auf der Wert-Fusion (gleiche Zeilengruppen wie
+    /// par.10: Einzelnetz mit parametrischen Rundenbloecken, Hauptkopf frei oder parametrisch.
+    /// Referenz von Hand: Blockparameter auf dem Fusions-Ausgang (gleiche Zeilengruppen wie
     /// `margin_forward`), Logits mit `parametric_margin_logits`, Wertgroessen mit
     /// `margin_values` / `margin_moments`; Hauptausgang ebenso. Erwartet bitgleich.
     #[test]
-    fn towers_parametric_blocks_match_hand_computation() {
+    fn parametric_blocks_match_hand_computation() {
         let flat_in = 150;
         let single = synthetic_entity_net_with_flat(0x70e5_0401, flat_in);
+        let hs = single.fusion3.n_out;
         let k_values: Vec<f32> = (-5..=5).map(|v| v as f32).collect();
         let kb = k_values.len();
         let rounds = [1u32, 2, 3, 4, 5, 0, 2, 4, 1];
-        let (planes, flats) = towers_rows(0x70e5_0405, rounds.len(), flat_in, &rounds);
+        let (planes, flats) = rows_with_rounds(0x70e5_0405, rounds.len(), flat_in, &rounds);
         let pr: Vec<&[f32]> = planes.iter().map(|v| v.as_slice()).collect();
         let fr: Vec<&[f32]> = flats.iter().map(|v| v.as_slice()).collect();
         let n = pr.len();
@@ -3541,7 +3258,7 @@ mod tests {
         for &(main_form, main_out) in &mains {
             for &(block_form, bp) in &blocks {
                 for leaf in [MarginLeaf::P, MarginLeaf::Eu] {
-                    let mut t = towers_from(&single, 0x70e5_0402, 5, main_out);
+                    let mut t = with_value_out(&single, 0x70e5_0402, main_out);
                     let mut s = 0x70e5_0403u64;
                     t.value_kind = ValueKind::Margin;
                     t.margin = Some(MarginHead {
@@ -3550,7 +3267,7 @@ mod tests {
                         block_form,
                         residual: 1.0,
                         leaf,
-                        round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, 5, 4, bp)).collect()),
+                        round_blocks: Some((0..MARGIN_ROUND_BLOCKS).map(|_| rand_head2(&mut s, hs, 4, bp)).collect()),
                         moments: true,
                     });
                     assert_eq!(t.round_block_form(), Some(block_form));
@@ -3559,9 +3276,7 @@ mod tests {
                     assert_eq!(d.contains("kopf="), main_form != ValueHeadForm::Free, "{d}");
                     let got = t.forward(&pr, &fr);
                     let m = t.margin.clone().unwrap();
-                    let vt = t.value_tower.clone().unwrap();
-                    let vs = fusion_forward(&vt.fusion0, &vt.fusion3, &t.base_features(&pr, &fr), n);
-                    let hs = vt.fusion3.n_out;
+                    let vs = t.shared_features(&pr, &fr);
                     // Hauptausgang von Hand.
                     let mut a = vec![0.0f32; n * t.value.l1.n_out];
                     t.value.l1.forward(&vs, n, &mut a, Act::Relu);
@@ -3799,7 +3514,6 @@ mod tests {
             input_scaling: crate::input_rescale::InputScaling::Legacy,
             value_head_param: None,
             round_block_param: None,
-            value_block: None,
             row_info: None,
         }
     }

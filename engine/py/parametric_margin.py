@@ -1,7 +1,7 @@
 """Parametrischer Rest-Margin-Kopf (`ParametricMarginLogits`) samt Konstanten, aus `entity_towers_net.py`
-ausgelagert (reine Verschiebung, 2026-12-20, `docs/test_review_2026-12-19/dead_arm_removal_plan.md` Schritt 3).
+ausgelagert (reine Verschiebung, 2026-12-20; das Tuerme-Netz ist seit E3 zurueckgebaut, `docs/test_review_2026-12-19/dead_arm_removal_plan.md` Schritt 3).
 Das gemeinsame Netz (`neural_net.py`, `value_head_param`), `tools/round_block_forms.py` und die g3-Linie benutzen
-die Klasse; sie bleibt, wenn das Tuerme-Netz zurueckgebaut wird."""
+die Klasse."""
 from __future__ import annotations
 
 import math

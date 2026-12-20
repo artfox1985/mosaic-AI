@@ -126,7 +126,7 @@ def main() -> None:
     ap.add_argument("--per-file", type=int, default=12)
     ap.add_argument("--min-seconds", type=float, default=3.0)
     ap.add_argument("--out", default="evaluations/artifacts/entity_infer_parity_bench.json")
-    # 2026-12-08 (Buendel-Kurve des Tuerme-Netzes): Defaults sind der Bestand.
+    # 2026-12-08 (Buendel-Kurve): Defaults sind der Bestand.
     ap.add_argument("--batch-sizes", default="1,8,32",
                     help="Batchgroessen der Durchsatzmessung, kommagetrennt")
     ap.add_argument("--corpus-glob", default=CORPUS_GLOB,
@@ -143,7 +143,7 @@ def main() -> None:
     states = collect_states(args.n_states, args.per_file, args.corpus_glob)
     feats, phases = features_for(states)
     # 2026-12-08: Netze mit breiterem Flachvektor (Chip-Gedaechtnis, offene Rundenabrechnung) bekommen die
-    # Zusatzbloecke wie in tools/probes/towers_parity.py; Basisbreite = Bestand, dann unveraendert.
+    # Zusatzbloecke (Muster der frueheren towers_parity-Sonde, E3 entfernt); Basisbreite = Bestand, dann unveraendert.
     n_planes_values = feats.shape[1] - len(mr.state_features_from_json(json.dumps(states[0])))
     input_size = onnx_flat_width(args.model)
     if input_size != feats.shape[1] - n_planes_values:

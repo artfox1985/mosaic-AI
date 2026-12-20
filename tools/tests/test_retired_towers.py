@@ -1,0 +1,58 @@
+"""Waechter fuer das zurueckgebaute Tuerme-Netz (E3, 2026-12-20, `engine/py/retired_towers.py`):
+entfernte Optionen (Kommandozeile und Rezept) und Tuerme-Checkpoints brechen mit Hinweis ab,
+statt als `unrecognized arguments`, `unbekannter Schluessel` oder still als gemeinsames Netz.
+
+Aufruf: python -X utf8 -m unittest tools.tests.test_retired_towers
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "engine" / "py"))
+
+from retired_towers import (RETIRED_TOWERS_OPTIONS, TOWERS_MARKER_KEY,  # noqa: E402
+                            retired_towers_checkpoint_error, retired_towers_option_error)
+from tools.recipe_config import load_recipe  # noqa: E402
+
+TOWERS_RECIPES = [f"entity_g2_b{n}" for n in (35, 42, 43, 44, 45, 46, 49, 51, 52, 65)]
+
+
+class RetiredTowers(unittest.TestCase):
+    def test_options_on_command_line(self):
+        self.assertIsNone(retired_towers_option_error(["--name", "x", "--value-head-param", "logistic"]))
+        for dest in RETIRED_TOWERS_OPTIONS:
+            flag = "--" + dest.replace("_", "-")
+            for argv in ([flag, "1"], [f"{flag}=1"]):
+                err = retired_towers_option_error(argv)
+                self.assertIn(dest, err or "")
+                self.assertIn("zurueckgebaut", err)
+
+    def test_old_recipes_are_rejected_and_live_ones_pass(self):
+        for name in TOWERS_RECIPES:
+            err = retired_towers_option_error(None, load_recipe(REPO / "models" / f"{name}.recipe.json"))
+            self.assertIn("Tuerme-Netz zurueckgebaut", err or "", name)
+        for name in ("entity_g3_train", "entity_g2_towers"):  # lebend; g2_towers = Rollengewichte
+            self.assertIsNone(retired_towers_option_error(None, load_recipe(
+                REPO / "models" / f"{name}.recipe.json")), name)
+
+    def test_towers_checkpoint_is_refused(self):
+        import torch
+        from neural_net import build_model_from_checkpoint
+        self.assertIsNone(retired_towers_checkpoint_error({"conv.embed.weight": 0}))
+        state = {TOWERS_MARKER_KEY: torch.ones(1)}
+        self.assertIn("Tuerme-Checkpoint", retired_towers_checkpoint_error(state) or "")
+        with self.assertRaises(ValueError) as ctx:
+            build_model_from_checkpoint({"model_state": state})
+        self.assertIn("Tuerme-Checkpoint", str(ctx.exception))
+
+    def test_train_checks_options_before_the_parser_runs(self):
+        text = (REPO / "train.py").read_text(encoding="utf-8")
+        self.assertLess(text.index("retired_towers_option_error(sys.argv"), text.index("args, _recipe_overrides = apply_to_parser("))
+
+
+if __name__ == "__main__":
+    unittest.main()

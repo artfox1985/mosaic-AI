@@ -34,8 +34,6 @@ Je Checkpoint (an JEDEM Netz beide Rollen, damit "Rolle" und "Netzstand" getrenn
    Klassen je Einheit, Jaccard und Spearman je Verbraucherpaar, Traegermengen je Runde und Phase;
    Gegenprobe auf der Pruefhaelfte (Mittelwert-Ablation jeder Klasse ab 2 % der Breite und jeder
    Traegermenge) mit dem Urteil "Karte bestaetigt / nicht bestaetigt" je Schicht.
-   Tuerme-Netz (g2-b35): die Sonde schaltet `detach_value_base` nur fuer die Wichtigkeit der Karte
-   aus; die Karte misst dort, was der Wert-Turm LIEST, nicht was er formt.
 
 7. Zweig-Ablation (PREREG_entity_g4_experiment_plan.md par.6/par.8 Nr. 1, Diagnose ohne Verdikt; --branch-ablation,
    Standard aus; --branch-only rechnet NUR sie): je Netz, ohne Nachtraining, (rumpf) der Ausgang des Entity-Rumpfs
@@ -112,9 +110,6 @@ FUSION_LAYERS = ("fusion.relu1", "fusion.relu2")
 # Token x Kanal entspricht keiner schmaleren Breite und laege auf dem Ausgang des letzten Blocks) und der
 # Flach-Zweig (weder Rumpf noch Fusion).
 COMBINED_NAME = "trunk_and_fusion"
-# Wert-Fusion des Tuerme-Netzes (nur Einzelschicht-Konfigurationen; "Rumpf und Fusion gemeinsam"
-# bleibt wie registriert, dort ist `fusion` beim Tuerme-Netz die Policy-Fusion).
-VALUE_FUSION_PREFIX = "value_fusion"
 
 # Festlegung Einheit bei Token-Schichten: Kanal; die Ablation setzt den Kanal in ALLEN 36 Token auf
 # seinen Mittelwert (ueber Zeilen und Token). Wichtigkeit je Zeile = |Mittel ueber die Token von
@@ -148,14 +143,6 @@ def ablation_specs(model) -> dict:
             out[name] = (mod, "token_flat")
         elif name in FIXED_LAYERS:
             out[name] = (mod, "row")
-    # Tuerme-Netz (g2-b35): die Wert-Fusion als zusaetzliche Schichten (capture_specs kennt sie
-    # nicht); Name wie fusion.reluN. Gemeinsame Netze haben kein `value_fusion`: Bestand.
-    value_fusion = getattr(model, VALUE_FUSION_PREFIX, None)
-    if value_fusion is not None:
-        import torch.nn as nn
-        relus = [m for m in value_fusion if isinstance(m, nn.ReLU)]
-        for j, m in enumerate(relus):
-            out[f"{VALUE_FUSION_PREFIX}.relu{j + 1}"] = (m, "row")
     missing = [n for n in FIXED_LAYERS if n not in out]
     if missing or not any(TRUNK_BLOCK_PATTERN.match(n) for n in out):
         raise ValueError(f"Ablationsschichten fehlen: {missing or 'Rumpf-Bloecke'}")
@@ -792,29 +779,6 @@ def phase_codes_from_states(states) -> tuple:
     return codes, report
 
 
-class ValueBaseGradient:
-    """Kontext: beim Tuerme-Netz (`detach_value_base`) den Gradienten des Werts in die Basis
-    zulassen, danach den vorigen Zustand wiederherstellen. Gemeinsame Netze: wirkungslos."""
-
-    def __init__(self, model):
-        self.model = model
-        self.active = hasattr(model, "detach_value_base")
-        self.had_instance_attr = "detach_value_base" in vars(model)
-        self.prev = getattr(model, "detach_value_base", None)
-
-    def __enter__(self):
-        if self.active:
-            self.model.detach_value_base = False
-        return self
-
-    def __exit__(self, *exc):
-        if self.active:
-            if self.had_instance_attr:
-                self.model.detach_value_base = self.prev
-            else:
-                del self.model.detach_value_base
-
-
 def value_like_weight(b: dict, exclude_round5: bool):
     """Gewicht der Wert-artigen Zusatzverluste wie `rw` in train.py:737 und 790-792: Wertgewicht
     (Wuerfelphase) mal, bei exclude_round5, Runde != 5."""
@@ -1166,8 +1130,7 @@ def evaluate_usage_map(model, specs: dict, means: dict, sel: HalfCache, chk: Hal
     t0 = time.monotonic()
     consumers = make_usage_consumers(model, exclude_round5)
     names = list(consumers)
-    with ValueBaseGradient(model):
-        sums, wsums, nrows = compute_grouped_importance(model, sel, specs, means, device, consumers)
+    sums, wsums, nrows = compute_grouped_importance(model, sel, specs, means, device, consumers)
     print(f"  [{label}] Karte: Wichtigkeit je Verbraucher ({', '.join(f'{c} {nrows[c]:,}' for c in names)} "
           f"Zeilen mit Gewicht), {time.monotonic() - t0:.1f} s", flush=True)
     base_loss, weights = forward_consumer_rows(model, chk, device, consumers)
@@ -1202,12 +1165,6 @@ def evaluate_usage_map(model, specs: dict, means: dict, sel: HalfCache, chk: Hal
     return {
         "auftrag": USAGE_MAP_PREREG,
         "verbraucher": names,
-        "tuerme_netz": hasattr(model, "detach_value_base"),
-        "hinweis_tuerme": ("Tuerme-Netz: fuer die Wichtigkeit der Karte war detach_value_base aus; die Karte misst "
-                           "in Basis-Schichten, was der Wert-Turm LIEST, nicht was er formt (im Training erreicht "
-                           "der Gradient des Werts die Basis nicht). Die rollenbezogene Sonde (ausserhalb "
-                           "usage_map) rechnet mit dem Bestand (Wert-Gradient in der Basis 0)."
-                           if hasattr(model, "detach_value_base") else None),
         "hinweis_rundenbloecke": ("Rundenbloecke neu gerechnet auf dem Lesepunkt der Wert-Seite, damit ihr Gradient "
                                   "die Schichten davor erreicht: die Karte misst, was die Bloecke LESEN"
                                   if any(c.startswith("round_block") for c in names) else None),
@@ -1547,7 +1504,7 @@ def main() -> int:
         res.update({"checkpoint": cp, "rolle_netz": net_role, "seed": seed, "version": ckpt.get("version"),
                     "epochs": ckpt.get("epochs"),
                     "a1_rundenbloecke": getattr(model, "margin_round_blocks", "none"),
-                    "architektur": "towers" if hasattr(model, "detach_value_base") else "joint"})
+                    "architektur": "joint"})
         nets.append(res)
         if "verdikte_netz" in res:
             v = res["verdikte_netz"]

@@ -362,14 +362,11 @@ def forward_features(model, planes, states):
     """Ein unveraenderter `model.forward`; `shared` (Ausgang von `model.fusion`) per Hook.
     Rueckgabe (shared, heads-dict).
 
-    Tuerme-Netz (g2-b35, `MosaicEntityTowersNet`): die Wert-Seite und die Rundenbloecke lesen den
-    Ausgang des Wert-Turms (`value_fusion`), nicht den der Policy-Fusion; das Netz nennt das Modul
-    selbst (`value_features_module`). Gemeinsame Netze haben die Methode nicht: Bestand."""
+    Das Tuerme-Netz (Wert-Turm `value_fusion`) ist zurueckgebaut (E3, 2026-12-20); gelesen wird immer
+    die gemeinsame Fusion."""
     from neural_net import named_outputs
     captured = {}
-    feature_module = (model.value_features_module() if hasattr(model, "value_features_module")
-                      else model.fusion)
-    hook = feature_module.register_forward_hook(lambda _m, _i, o: captured.__setitem__("shared", o))
+    hook = model.fusion.register_forward_hook(lambda _m, _i, o: captured.__setitem__("shared", o))
     try:
         out = model(planes, states)
     finally:

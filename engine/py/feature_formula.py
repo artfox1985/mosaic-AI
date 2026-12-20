@@ -50,12 +50,11 @@ def formula_kwargs() -> dict:
     return {"formula": 2} if feature_formula() == 2 else {}
 
 
-def feature_formula_config_error(features_from_rust: bool | None = None, towers: bool = False) -> str | None:
+def feature_formula_config_error(features_from_rust: bool | None = None) -> str | None:
     """Vorab-Pruefung fuer train.py (VOR dem Datenaufbau). `None` = in Ordnung.
 
     Formel 2 braucht den Rust-Bauer (`MOSAIC_FEATURES_FROM_RUST=1`): der Python-Zwilling LIEST `col_f_max` und
-    `cell_reachable_mask` aus dem Record und kennt Formel 2 nicht. Die Tuerme-Bauform ist nicht vorgesehen (der
-    Export schreibt die Kennung nur am gemeinsamen Netz)."""
+    `cell_reachable_mask` aus dem Record und kennt Formel 2 nicht."""
     raw = _raw()
     if raw not in ALLOWED:
         return f"{KNOB}={raw!r} unbekannt (erlaubt: {', '.join(ALLOWED)})."
@@ -66,8 +65,6 @@ def feature_formula_config_error(features_from_rust: bool | None = None, towers:
     if not features_from_rust:
         return (f"{KNOB}=2 gilt nur mit MOSAIC_FEATURES_FROM_RUST=1 (der Python-Zwilling kennt Formel 2 nicht; "
                 f"er liest col_f_max/cell_reachable_mask aus dem Record).")
-    if towers:
-        return f"{KNOB}=2 ist mit der Tuerme-Bauform (--entity-architecture towers) nicht vorgesehen."
     return None
 
 

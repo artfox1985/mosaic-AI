@@ -12,7 +12,7 @@ Musterreihen). *Regelmechanik* = `round_end.rs` (Wertung, Strafen, Unplatzierbar
 ## 1. Netz-Eingaben aus dem Loeser (fallen mit der Variante weg)
 
 Der Flachvektor ist 888 Werte breit (`features.rs::INPUT_SIZE`, geprueft). Das Entity-Netz liest ihn
-ueber `flat_branch` (`engine/py/entity_towers_net.py:343`, geprueft).
+ueber `flat_branch` (`engine/py/neural_net.py`; die frueher genannte Zeile 343 in `entity_towers_net.py` entfiel mit dem Rueckbau E3, nicht neu geprueft).
 
 | # | Wert | Index im Bestandsvektor | Anzahl | Quelle | Urteil |
 |---|---|---|---|---|---|

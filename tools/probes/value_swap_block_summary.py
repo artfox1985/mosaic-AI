@@ -1,6 +1,6 @@
 """Block-Auswertung einer Wert-Tausch-Arena aus tools/chains/entity_g2_value_swap_arena.ps1.
 
-Gegenstueck zu tools/probes/towers_arena_block_summary.py (dort fest auf das Praefix `towers_a1_`), fuer die
+Gegenstueck zu tools/probes/arena_block_summary.py (dort fest auf das Praefix `towers_a1_`), fuer die
 Artefakte `evaluations/artifacts/value_swap_<tag>_s<seed>_*`. Liest je Seed das Arena-Artefakt und die drei
 Begleitartefakte (rounds, columns, plate_points) und druckt:
   - Margin je Partie, Seite B minus Seite A, auf BLOCK-Ebene (Blockgroesse 5): Mittel, SE, z, 95-Prozent-Intervall;
@@ -26,8 +26,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from towers_arena_block_summary import (BLOCK_SIZE, ROUND_ALL_METRICS, SIDE_METRICS, load,  # noqa: E402
-                                        mean_se_z)
+from arena_block_summary import (BLOCK_SIZE, ROUND_ALL_METRICS, SIDE_METRICS, load,  # noqa: E402
+                                 mean_se_z)
 
 
 def block_stats(blocks):

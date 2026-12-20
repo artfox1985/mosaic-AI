@@ -337,7 +337,7 @@ VALUE_HEAD_PARAM_META_KEY = "mosaic.value_head_param"
 def write_value_head_param_metadata(onnx_path: Path, model) -> bool:
     """g3-b09: Eintrag `mosaic.value_head_param` = "logistic" / "logistic2" in
     `ModelProto.metadata_props`, NUR beim parametrischen Wert-Hauptkopf (`model.value_head_param`),
-    wie `tools/export_towers_onnx.py` an den Tuermen (Lesestelle `engine/src/entity_infer.rs`
+    (Lesestelle `engine/src/entity_infer.rs`
     `VALUE_HEAD_PARAM_META_KEY`). Freier Kopf: NICHTS, die Datei bleibt wie `torch.onnx.export` sie
     schrieb. Gibt zurueck, ob geschrieben wurde."""
     mode = getattr(model, "value_head_param", None)

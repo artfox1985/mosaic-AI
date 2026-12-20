@@ -167,20 +167,9 @@ from neural_net import (
     MARGIN_ROUND_BLOCK_MODES, VALUE_HEAD_PARAM_MODES, state_for_param_head_warm,
     value_head_param_from_state,
     INPUT_RESCALE_V1, INPUT_RESCALE_NONE, INPUT_RESCALE_MARKER_KEY, input_rescale_from_checkpoint,
-    ENTITY_ARCHITECTURES, ENTITY_ARCHITECTURE_TOWERS, TOWERS_MARKER_KEY, is_towers_state_dict,
-    entity_architecture_from_checkpoint,
 )
-# g2-b35 (PREREG_entity_shared_base_towers.md): geteilte Basis plus Policy- und Wert-Turm.
-from entity_towers_net import (MosaicEntityTowersNet, towers_state_from_joint,
-                               towers_warmstart_uncovered,
-                               # par.5b: Breite der Wert-Fusion, Kaltstart von S3
-                               VALUE_INIT_COLD, VALUE_INIT_COPY, VALUE_INIT_MODES, VALUE_WIDTH_FIELD,
-                               towers_state_without_value_tower, towers_value_init_error,
-                               towers_value_width_from_checkpoint,
-                               # par.5b, g2-b39: opp_points-Kopf in Phase 2 nur mit Phase-1-Kopf
-                               towers_opp_head_load_error,
-                               # par.5c g2-b45: Wert-Block startet als Kopie
-                               towers_state_with_value_block_copy)
+# E3 (2026-12-20): Tuerme-Netz zurueckgebaut, Waechter im Baustein.
+from retired_towers import retired_towers_checkpoint_error, retired_towers_option_error
 from file_cache_key import _final_margin_key
 # Ast M (PREREG_entity_search_generations.md par.4j): Margin-Verteilungs-Kopf.
 from file_cache_key import _margin_dist_key
@@ -193,7 +182,7 @@ from tiling_module import apply_stage_loss, build_for_stage, tiling_config_error
 from entity_row_info import entity_row_info_config_error, row_info_warmstart  # Schritt B (par.4i-h-8)
 import feature_formula as ff  # Formel 2 (par.4i-h-11), Logik im Baustein
 from train_losses import (  # noqa: F401  (Namen bleiben als `train.X` fuer Tests und Werkzeuge)
-    LossSetup, RoleWeights, role_weighted_loss, towers_phase1_self_weighting, role_weights_error,
+    LossSetup, RoleWeights, role_weighted_loss, role_weights_error,
     plackett_luce_moon_loss, _unpack_optional_outputs, _margin_form_sigma_rows,
     _margin_form_teacher_rows, split_batch_extras, prepare_base_batch, policy_loss,
     fold_value_weight, row_weight_columns, add_moon_term, train_value_loss, points_loss_fn,
@@ -227,147 +216,6 @@ assert LOSS_WEIGHTING_MODES == ("fixed", "uncertainty_heads", "uncertainty_heads
 # eine Meldung verdient. Die Zahl ist eine Auslegungsschwelle fuer eine
 # WARNUNG, kein gemessener Optimalwert -- sie aendert kein Verhalten.
 COSINE_TMAX_WARN_EPOCHS = 25
-
-
-# g2-b44 (par.5c, Bauform GEAENDERT 2026-12-06): Parameter der Basis, die in Phase 2 mit lernender
-# Basis trainierbar sind (S1-Rumpf und Flach-Zweig; die S1-Koepfe bleiben eingefroren,
-# entity_towers_net.freeze_base_and_policy).
-TOWERS_TRAINABLE_BASE_PREFIXES = ("conv.", "flat_branch.")
-
-
-def towers_base_lr_groups(model, opt_params, effective_lr, base_lr_scale):
-    """g2-b44: teilt die trainierbaren Parameter in (Hauptgruppe, Zusatzgruppen). Ungesetzt
-    (None): Hauptgruppe = `opt_params` unveraendert, keine Zusatzgruppe (Bestand bitgleich).
-    Gesetzt: die Basis-Parameter (TOWERS_TRAINABLE_BASE_PREFIXES) wandern in eine eigene Gruppe
-    mit lr = effective_lr * base_lr_scale. Der Scheduler (Cosine) skaliert jede Gruppe ab ihrer
-    eigenen Start-LR, der Plan ist damit derselbe. Reihenfolge der Parameter in beiden Gruppen
-    wie in `opt_params`. ValueError, wenn keine Basis-Parameter trainierbar sind."""
-    if base_lr_scale is None:
-        return list(opt_params), []
-    base_ids = {id(p) for n, p in model.named_parameters()
-                if n.startswith(TOWERS_TRAINABLE_BASE_PREFIXES)}
-    base = [p for p in opt_params if id(p) in base_ids]
-    main = [p for p in opt_params if id(p) not in base_ids]
-    if not base:
-        raise ValueError("--towers-value-base-lr-scale: keine trainierbaren Basis-Parameter "
-                         "(Basis eingefroren?)")
-    return main, [{"params": base, "lr": float(effective_lr) * float(base_lr_scale)}]
-
-
-def towers_config_error(entity_architecture, towers_phase, model_encoder, load_version,
-                        opp_points_head, moon_head, policy_weight, value_weight, points_weight,
-                        towers_value_width=None, towers_value_init=VALUE_INIT_COPY,
-                        opp_points_weight=None, towers_value_head_hidden=None,
-                        towers_value_base_grad_scale=None, towers_freeze_value_tower=False,
-                        towers_value_block=False, towers_value_head_param=None,
-                        towers_value_base_lr_scale=None):
-    """g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3): Pruefung von
-    --entity-architecture/--towers-phase VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
-    `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default).
-
-    Phase 1: trainiert alles mit Verlustgewicht != 0 (Rezept: Wertgewicht 0, S3 ruht; > 0 heisst
-    S3 trainiert abgeklemmt mit, ohne Gradient in die Basis). Phase 2: S1, S2 und points-Kopf
-    eingefroren, nur der Wert-Turm lernt; verlangt einen Tuerme-Checkpoint als --load (Pruefung
-    der Datei beim Laden), Policy- und Punktegewicht 0 und ein Wertgewicht > 0.
-
-    par.5b: --towers-value-width (None = hidden_size) und --towers-value-init (copy|cold) nur mit
-    towers; cold nur in Phase 2. Breite gegen Start-Checkpoint prueft der Ladeweg
-    (`towers_value_init_error`).
-
-    par.5b g2-b11: --towers-value-head-hidden (None = 64, Bestand) nur mit towers und nur mit
-    --towers-value-init cold (ein schmalerer Kopf kann die Gewichte nicht uebernehmen).
-    par.5b g2-b39: --opp-points-head ist mit towers erlaubt (Kopf an der Basis, nur im Training);
-    in Phase 2 eingefroren, also kein eigenes Gewicht ungleich 0 (`opp_points_weight`, None =
-    folgt points = 0). Ob der Phase-1-Stand den Kopf traegt, prueft der Ladeweg
-    (`towers_opp_head_load_error`).
-
-    Folgearme par.5c/par.5e (alle Defaults = Bestand):
-    * g2-b44/g2-b46 `--towers-value-base-grad-scale` s in (0, 1]: S3 liest die Basis mit Gradient
-      mal s statt abgeklemmt. In Phase 2 lernt die Basis dann mit (nur S2 und die Koepfe auf S1
-      eingefroren); in Phase 1 laeuft der Wert-Gradient in die Basis (g2-b46 Abschnitt A/B).
-    * g2-b46 `--towers-freeze-value-tower`: nur Phase 1, S3 fest.
-    * g2-b46 Abschnitt A: `--towers-value-init cold` auch in Phase 1, aber nur mit Wertgewicht > 0
-      (sonst ruhte ein zufaelliger Turm).
-    * g2-b45 `--towers-value-block`, g2-b51 `--towers-value-head-param` (nur mit cold).
-    * g2-b44 (Bauform GEAENDERT 2026-12-06) `--towers-value-base-lr-scale` f in (0, 1]: die Basis
-      (S1-Rumpf und Flach-Zweig) bekommt eine eigene Parametergruppe mit Lernrate f mal der des
-      Wert-Turms, gleicher Plan. Nur Phase 2 und nur mit lernender Basis
-      (`--towers-value-base-grad-scale` gesetzt)."""
-    if entity_architecture not in ENTITY_ARCHITECTURES:
-        return (f"--entity-architecture {entity_architecture!r} unbekannt "
-                f"(erlaubt: {', '.join(ENTITY_ARCHITECTURES)}).")
-    if entity_architecture != ENTITY_ARCHITECTURE_TOWERS:
-        if towers_phase is not None:
-            return "--towers-phase nur mit --entity-architecture towers."
-        if towers_value_width is not None or towers_value_init != VALUE_INIT_COPY:
-            return "--towers-value-width/--towers-value-init nur mit --entity-architecture towers."
-        if towers_value_head_hidden is not None:
-            return "--towers-value-head-hidden nur mit --entity-architecture towers."
-        if (towers_value_base_grad_scale is not None or towers_freeze_value_tower
-                or towers_value_block or towers_value_head_param is not None
-                or towers_value_base_lr_scale is not None):
-            return ("--towers-value-base-grad-scale/--towers-freeze-value-tower/--towers-value-block/"
-                    "--towers-value-head-param/--towers-value-base-lr-scale nur mit "
-                    "--entity-architecture towers.")
-        return None
-    if towers_value_base_grad_scale is not None:
-        _s = towers_value_base_grad_scale
-        if isinstance(_s, bool) or not isinstance(_s, (int, float)) or not (0.0 < float(_s) <= 1.0):
-            return (f"--towers-value-base-grad-scale {_s!r}: Zahl in (0, 1] erwartet "
-                    f"(ungesetzt = abgeklemmt, Bestand).")
-    if towers_value_base_lr_scale is not None:
-        _f = towers_value_base_lr_scale
-        if isinstance(_f, bool) or not isinstance(_f, (int, float)) or not (0.0 < float(_f) <= 1.0):
-            return (f"--towers-value-base-lr-scale {_f!r}: Zahl in (0, 1] erwartet "
-                    f"(ungesetzt = eine Parametergruppe, Bestand).")
-        if towers_phase != 2 or towers_value_base_grad_scale is None:
-            return ("--towers-value-base-lr-scale nur in Phase 2 mit lernender Basis "
-                    "(--towers-value-base-grad-scale gesetzt; g2-b44, par.5c).")
-    if towers_freeze_value_tower and towers_phase != 1:
-        return ("--towers-freeze-value-tower nur in Phase 1 (g2-b46 Abschnitt B; in Phase 2 lernt "
-                "nur der Wert-Turm).")
-    if towers_value_head_param is not None:
-        if towers_value_head_param not in ("logistic", "logistic2"):
-            return (f"--towers-value-head-param {towers_value_head_param!r} unbekannt "
-                    f"(erlaubt: logistic, logistic2).")
-        if towers_value_init != VALUE_INIT_COLD:
-            return ("--towers-value-head-param nur mit --towers-value-init cold (g2-b51: der "
-                    "parametrische Kopf kann die freien Logits nicht uebernehmen).")
-    if towers_value_head_hidden is not None:
-        if not isinstance(towers_value_head_hidden, int) or towers_value_head_hidden < 1:
-            return f"--towers-value-head-hidden {towers_value_head_hidden!r}: ganze Zahl >= 1 erwartet."
-        if towers_value_init != VALUE_INIT_COLD:
-            return ("--towers-value-head-hidden nur mit --towers-value-init cold (g2-b11, par.5b: der "
-                    "Wertkopf startet kalt, ein anders breiter Kopf kann nicht kopiert werden).")
-    if towers_value_init not in VALUE_INIT_MODES:
-        return (f"--towers-value-init {towers_value_init!r} unbekannt "
-                f"(erlaubt: {', '.join(VALUE_INIT_MODES)}).")
-    if towers_value_width is not None and (not isinstance(towers_value_width, int)
-                                           or towers_value_width < 1):
-        return f"--towers-value-width {towers_value_width!r}: ganze Zahl >= 1 erwartet."
-    if (towers_value_init == VALUE_INIT_COLD and towers_phase != 2
-            and not (towers_phase == 1 and float(value_weight) > 0.0)):
-        return ("--towers-value-init cold nur in Phase 2 (Kaltstart des Wert-Turms auf der fertigen "
-                "Basis, PREREG_entity_shared_base_towers.md par.5b) oder in Phase 1 mit Wertgewicht "
-                "> 0 (g2-b46 Abschnitt A, par.5c).")
-    if model_encoder != "entity":
-        return "--entity-architecture towers nur mit --encoder entity."
-    if towers_phase not in (1, 2):
-        return f"--entity-architecture towers braucht --towers-phase 1 oder 2, nicht {towers_phase!r}."
-    if moon_head:
-        return "--entity-architecture towers: kein Mondkopf (kein --moon-head)."
-    if towers_phase == 2:
-        if not load_version:
-            return "--towers-phase 2 braucht --load mit einem Tuerme-Checkpoint aus Phase 1."
-        if opp_points_weight is not None and float(opp_points_weight) != 0.0:
-            return (f"--towers-phase 2: der opp_points-Kopf ist mit der Basis eingefroren, "
-                    f"--opp-points-weight muss 0 oder ungesetzt sein (ist {opp_points_weight}).")
-        if float(policy_weight) != 0.0 or float(points_weight) != 0.0:
-            return (f"--towers-phase 2: Policy und points sind eingefroren, --policy-weight und "
-                    f"--points-weight muessen 0 sein (sind {policy_weight}, {points_weight}).")
-        if not float(value_weight) > 0.0:
-            return f"--towers-phase 2: --value-weight muss > 0 sein (ist {value_weight})."
-    return None
 
 
 def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lambda_by_round,
@@ -405,17 +253,15 @@ def margin_form_teacher_error(teacher, mu, source, value_head, value_target_lamb
     return None
 
 
-def build_weight_decay_optimizer(net_params, extra_groups, lr, weight_decay, aux_params=None):
-    """g3 Faktor E: AdamW mit entkoppeltem Weight Decay auf den Netzgewichten (`net_params`
-    und `extra_groups`, die Zusatzgruppen des Netzes, g2-b44); `aux_params` (Verlustgewichte
-    bzw. E2-Skala, KEINE Netzgewichte) bekommen weight_decay 0. AdamW hat einen eigenen Default
-    (0,01), darum steht der Wert in jeder Gruppe ausdruecklich. Gruppenreihenfolge wie im
-    Bestandsaufbau: Netz, Hilfsgruppe, Zusatzgruppen."""
+def build_weight_decay_optimizer(net_params, lr, weight_decay, aux_params=None):
+    """g3 Faktor E: AdamW mit entkoppeltem Weight Decay auf den Netzgewichten (`net_params`);
+    `aux_params` (Verlustgewichte bzw. E2-Skala, KEINE Netzgewichte) bekommen weight_decay 0.
+    AdamW hat einen eigenen Default (0,01), darum steht der Wert in jeder Gruppe ausdruecklich.
+    Gruppenreihenfolge wie im Bestandsaufbau: Netz, Hilfsgruppe."""
     wd = float(weight_decay)
     groups = [{"params": net_params, "weight_decay": wd}]
     if aux_params is not None:
         groups.append({"params": aux_params, "weight_decay": 0.0})
-    groups += [dict(g, weight_decay=wd) for g in extra_groups]
     return optim.AdamW(groups, lr=lr, weight_decay=wd)
 
 
@@ -619,21 +465,6 @@ def build_cosine_scheduler(optimizer, t_max, start_epoch=0):
         group["lr"] = group["initial_lr"] * factor
     return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t_max,
                                                 last_epoch=int(start_epoch) - 1)
-
-
-def _onnx_exporter(towers: bool):
-    """Exportfunktion `export(version)` fuer den Auto-Export am Ende von train(): Bestand
-    `export_onnx.export`; bei Tuermen (g2-b35) `tools/export_towers_onnx.py` `export`, per Pfad
-    geladen (tools/ steht nicht im Suchpfad und soll dort keine Module verschatten)."""
-    if not towers:
-        from export_onnx import export
-        return export
-    import importlib.util
-    path = Path(__file__).resolve().parent / "tools" / "export_towers_onnx.py"
-    spec = importlib.util.spec_from_file_location("export_towers_onnx", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.export
 
 
 def _train_one_epoch(model, dataloader, dataset, optimizer, device, encoder, n_batches, epoch, loss_setup,
@@ -1039,15 +870,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
           entity_d_model=48, entity_layers=2, entity_heads=4,
           loader_threads=None, prefetch_batches=0, input_rescale_v1=False,
           policy_weight=1.0, opp_points_weight=None,
-          entity_architecture="joint", towers_phase=None, towers_value_width=None,
-          towers_value_init="copy", towers_value_head_hidden=None,
           margin_form_sigma=None, margin_form_sigma_by_round=None,
-          first_epoch_snapshots=None, towers_value_base_grad_scale=None,
-          towers_freeze_value_tower=False, towers_value_block=False,
-          towers_value_head_param=None, margin_form_teacher=None,
+          first_epoch_snapshots=None, margin_form_teacher=None,
           margin_form_teacher_mu=None, margin_form_teacher_source="same",
           margin_form_teacher_output="main", margin_form_teacher_scope="form",
-          towers_value_base_lr_scale=None, epoch_snapshots=None,
+          epoch_snapshots=None,
           lr_schedule_start_epoch=0, weight_decay=0.0, margin_form_search_mu=None,
           value_head_param=None, entity_row_info=False):
     # Lader-Knoepfe (2026-12-03): None/0 = Bestand. Harte Pruefung VOR dem Datenaufbau.
@@ -1270,32 +1097,15 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
     _rw_err = role_weights_error(
         policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
         points_weight if points_weight is not None else POINTS_WEIGHT, opp_points_weight,
-        bool(opp_points_head), loss_weighting,
-        towers_phase=(towers_phase if entity_architecture == ENTITY_ARCHITECTURE_TOWERS else None))
+        bool(opp_points_head), loss_weighting)
     if _rw_err is not None:
         sys.exit(f"❌ {_rw_err}")
-    # g2-b35 (PREREG_entity_shared_base_towers.md par.3): Bauform und Phase, VOR dem Datenaufbau.
-    _towers_err = towers_config_error(
-        entity_architecture, towers_phase, model_encoder, load_version, opp_points_head, moon_head,
-        policy_weight, value_weight if value_weight is not None else VALUE_WEIGHT,
-        points_weight if points_weight is not None else POINTS_WEIGHT,
-        towers_value_width=towers_value_width, towers_value_init=towers_value_init,
-        opp_points_weight=opp_points_weight, towers_value_head_hidden=towers_value_head_hidden,
-        towers_value_base_grad_scale=towers_value_base_grad_scale,
-        towers_freeze_value_tower=towers_freeze_value_tower, towers_value_block=towers_value_block,
-        towers_value_head_param=towers_value_head_param,
-        towers_value_base_lr_scale=towers_value_base_lr_scale)
-    if _towers_err is not None:
-        sys.exit(f"❌ {_towers_err}")
-    _ri_err = entity_row_info_config_error(entity_row_info, model_encoder,
-                                           entity_architecture == ENTITY_ARCHITECTURE_TOWERS, tiling_module_stage)
+    _ri_err = entity_row_info_config_error(entity_row_info, model_encoder, tiling_module_stage)
     if _ri_err is not None:
         sys.exit(f"❌ {_ri_err}")
-    _ff_err = ff.feature_formula_config_error(towers=entity_architecture == ENTITY_ARCHITECTURE_TOWERS)
+    _ff_err = ff.feature_formula_config_error()
     if _ff_err is not None:
         sys.exit(f"❌ {_ff_err}")
-    if towers_value_head_param is not None and value_head != "margin":
-        sys.exit("❌ --towers-value-head-param (g2-b51) gilt nur mit --value-head margin.")
     # g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Hauptkopf am GEMEINSAMEN Netz.
     if value_head_param is not None:
         if value_head_param not in VALUE_HEAD_PARAM_MODES:
@@ -1303,9 +1113,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                      f"(erlaubt: {', '.join(VALUE_HEAD_PARAM_MODES)}).")
         if value_head != "margin":
             sys.exit("❌ --value-head-param gilt nur mit --value-head margin.")
-        if entity_architecture == ENTITY_ARCHITECTURE_TOWERS:
-            sys.exit("❌ --value-head-param gilt am gemeinsamen Netz; die Tuerme haben "
-                     "--towers-value-head-param.")
         if margin_round_blocks == "feed":
             sys.exit("❌ --value-head-param ist mit --margin-round-blocks feed nicht vorgesehen.")
     # Folgearme par.5c-par.5e: nur gesetzte Knoepfe, fuer Manifest, Fingerabdruck und Checkpoint
@@ -1317,16 +1124,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["epoch_snapshots"] = list(epoch_snapshots)
     if lr_schedule_start_epoch:
         _followup_knobs["lr_schedule_start_epoch"] = lr_start_epoch_knob_value(lr_schedule_start_epoch)
-    if towers_value_base_grad_scale is not None:
-        _followup_knobs["towers_value_base_grad_scale"] = float(towers_value_base_grad_scale)
-    if towers_value_base_lr_scale is not None:
-        _followup_knobs["towers_value_base_lr_scale"] = float(towers_value_base_lr_scale)
-    if towers_freeze_value_tower:
-        _followup_knobs["towers_freeze_value_tower"] = True
-    if towers_value_block:
-        _followup_knobs["towers_value_block"] = True
-    if towers_value_head_param is not None:
-        _followup_knobs["towers_value_head_param"] = towers_value_head_param
     if value_head_param is not None:
         _followup_knobs["value_head_param"] = value_head_param
     if margin_form_teacher is not None:
@@ -1349,11 +1146,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _followup_knobs["entity_row_info"] = True
     if ff.feature_formula() == 2:  # Formel 2 (par.4i-h-11): nur gesetzt im Manifest, Bestandslaeufe bitgleich
         _followup_knobs["feature_formula"] = 2
-    towers =entity_architecture == ENTITY_ARCHITECTURE_TOWERS
-    # par.5b: wirksame Breite der Wert-Fusion (ungesetzt = hidden_size wie im Netz-Bau unten).
-    from config import HIDDEN_SIZE as _CFG_HIDDEN_SIZE
-    _towers_value_width_eff = (int(towers_value_width) if towers_value_width is not None
-                               else int(hidden_size if hidden_size is not None else _CFG_HIDDEN_SIZE))
     # par.4k (PREREG_entity_value_target.md): selbstregelnde Verlustgewichte. Je Runde nur
     # mit Margin-Kopf (dort liegt der Wertverlust je Zeile vor).
     if loss_weighting not in LOSS_WEIGHTING_MODES:
@@ -1439,38 +1231,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         if input_rescale_v1 and input_rescale_from_checkpoint(_load_ckpt) == INPUT_RESCALE_NONE:
             print(f"ℹ️  --input-rescale-v1 mit --load '{load_version}' (input_rescale='none'): "
                   f"Warmstart none -> v1, Gewichte unveraendert, nur der Marker-Buffer kommt neu.")
-        # g2-b35: Bauform des Start-Checkpoints. Tuerme -> gemeinsames Netz brach still (Policy-
-        # Fusion als Wert-Rumpf geladen), Phase 2 braucht die fertige Basis aus Phase 1.
-        try:
-            _load_arch = entity_architecture_from_checkpoint(_load_ckpt)
-        except ValueError as _e:
-            sys.exit(f"❌ --load '{load_version}': {_e}")
-        if _load_arch == ENTITY_ARCHITECTURE_TOWERS and not towers:
-            sys.exit(f"❌ --load '{load_version}' ist ein Tuerme-Checkpoint (g2-b35), das Netz hier "
-                     f"ist gemeinsam (--entity-architecture joint) -- Abbruch statt stillem Teil-Load.")
-        if towers and towers_phase == 2 and _load_arch != ENTITY_ARCHITECTURE_TOWERS:
-            sys.exit(f"❌ --towers-phase 2: --load '{load_version}' ist kein Tuerme-Checkpoint; Phase 2 "
-                     f"setzt auf der fertigen Basis aus Phase 1 auf.")
-        # par.5b: Breite der Wert-Fusion im Start-Checkpoint (Tuerme: aus Gewichten und Feld;
-        # gemeinsames Netz: Breite der Fusion, die beim Warmstart nach S3 kopiert wuerde) gegen die
-        # des Modells. Abweichende Breite verlangt --towers-value-init cold.
-        if towers:
-            try:
-                _load_value_width = (towers_value_width_from_checkpoint(_load_ckpt)
-                                     if _load_arch == ENTITY_ARCHITECTURE_TOWERS
-                                     else int(_load_ckpt_state["fusion.0.weight"].shape[0]))
-            except (ValueError, KeyError) as _e:
-                sys.exit(f"❌ --load '{load_version}': Breite der Wert-Fusion nicht lesbar ({_e}).")
-            _vi_err = towers_value_init_error(towers_value_init, _load_value_width,
-                                              _towers_value_width_eff)
-            if _vi_err is not None:
-                sys.exit(f"❌ --load '{load_version}': {_vi_err}")
-            # g2-b39: in Phase 2 steht der opp_points-Kopf genau dann im Modell, wenn der
-            # Phase-1-Stand ihn traegt (Bestand: beide ohne, keine Meldung).
-            if towers_phase == 2:
-                _opp_err = towers_opp_head_load_error(_load_ckpt_state, opp_points_head)
-                if _opp_err is not None:
-                    sys.exit(f"❌ --load '{load_version}': {_opp_err}")
+        # E3 (2026-12-20): ein Tuerme-Checkpoint als Start waere still als gemeinsames Netz geladen worden.
+        _towers_err = retired_towers_checkpoint_error(_load_ckpt_state)
+        if _towers_err is not None:
+            sys.exit(f"❌ --load '{load_version}': {_towers_err}")
         del _load_ckpt
         _load_ckpt_encoder = encoder_from_state_dict(_load_ckpt_state)
         if _load_ckpt_encoder != encoder:
@@ -1706,16 +1470,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _cli_args["policy_weight"] = float(policy_weight)
     if opp_points_weight is not None:
         _cli_args["opp_points_weight"] = float(opp_points_weight)
-    # g2-b35: Bauform und Phase nur bei Tuermen (Manifeste der Bestandslaeufe bleiben unveraendert).
-    if towers:
-        _cli_args["entity_architecture"] = entity_architecture
-        _cli_args["towers_phase"] = int(towers_phase)
-        # par.5b: wirksame Breite (auch ungesetzt, dann hidden_size) und Start des Wert-Turms.
-        _cli_args["towers_value_width"] = _towers_value_width_eff
-        _cli_args["towers_value_init"] = towers_value_init
-        # g2-b11: nur wenn gesetzt (Manifeste von g2-b35..b38 bleiben unveraendert).
-        if towers_value_head_hidden is not None:
-            _cli_args["towers_value_head_hidden"] = int(towers_value_head_hidden)
     # par.4k: nur wenn gesetzt (fixed laesst die Manifest-Schluessel aller Laeufe unveraendert).
     if loss_weighting != "fixed":
         _cli_args["loss_weighting"] = loss_weighting
@@ -2064,48 +1818,7 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"🧪 Margin-Rundenbloecke R1..R4 '{margin_round_blocks}' ({_rb_desc}), Bloecke auf "
               f"abgekoppelten Rumpf-Features, Gewicht value_weight je Block; Runde im "
               f"Flachvektor == rounds geprueft.", flush=True)
-    if towers:
-        # g2-b35: geteilte Basis (S1, mit points-Kopf), Policy-Turm (S2), Wert-Turm (S3); moon ist
-        # oben (towers_config_error) ausgeschlossen. opp_points nur bei g2-b39 (--opp-points-head,
-        # Kopf an der Basis, nur im Training); Default False baut wie bisher.
-        model = MosaicEntityTowersNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
-                                      value_head_variant=value_head,
-                                      d_model=entity_d_model, entity_layers=entity_layers,
-                                      entity_heads=entity_heads, input_rescale_v1=input_rescale_v1,
-                                      value_width=towers_value_width, opp_points_head=opp_points_head,
-                                      value_head_hidden=towers_value_head_hidden,
-                                      # g2-b45/g2-b51 (par.5c/par.5e): Defaults bauen wie bisher
-                                      value_block=bool(towers_value_block),
-                                      value_head_param=towers_value_head_param, **_margin_kwargs)
-        # g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s (None = abgeklemmt, Bestand).
-        if towers_value_base_grad_scale is not None:
-            model.value_base_grad_scale = float(towers_value_base_grad_scale)
-            print(f"🧪 Wert-Gradient in die Basis mal {float(towers_value_base_grad_scale):g} "
-                  f"(g2-b44/g2-b46, par.5c)", flush=True)
-        if towers_value_block:
-            print("🧪 Eigener oberster Rumpfblock fuer den Wert (g2-b45, par.5c): Kopie des letzten "
-                  "Entity-Blocks samt Abschluss-Norm, lernt mit S3.", flush=True)
-        if towers_value_head_param is not None:
-            print(f"🧪 Parametrischer Wertkopf '{towers_value_head_param}' (g2-b51, par.5e): 111 "
-                  f"Logits als diskretisierte Logistik mit offenen Raendern.", flush=True)
-        # g2-b11: Bau gegen den Knopf (None = 64, Bestand).
-        if (towers_value_head_hidden is not None
-                and int(model.value_head_hidden) != int(towers_value_head_hidden)):
-            sys.exit(f"❌ Breite des Wert-Hauptkopfs: Modell {model.value_head_hidden}, erwartet "
-                     f"{towers_value_head_hidden}.")
-        if int(model.value_width) != _towers_value_width_eff:  # Bau gegen Manifest-Wert
-            sys.exit(f"❌ Breite der Wert-Fusion: Modell {model.value_width}, erwartet "
-                     f"{_towers_value_width_eff} (hidden_size={hs}).")
-        print(f"🧩 Encoder: 'entity', Bauform 'towers' (MosaicEntityTowersNet, g2-b35): S1 = Rumpf + "
-              f"Flach-Zweig + points-Kopf, S2 = fusion + policy, S3 = value_fusion + Wert-Seite "
-              f"(liest S1 abgeklemmt); Phase {towers_phase}; d_model={entity_d_model}, "
-              f"Schichten={entity_layers}, Koepfe={entity_heads}; Wert-Fusion "
-              f"{model.value_width}/{model.value_width}, Start des Wert-Turms '{towers_value_init}'"
-              + (f", Wert-Hauptkopf versteckt {model.value_head_hidden} (g2-b11)"
-                 if towers_value_head_hidden is not None else "")
-              + (", opp_points-Kopf an der Basis (g2-b39, nur Training)" if opp_points_head else ""),
-              flush=True)
-    elif model_encoder == "entity":
+    if model_encoder == "entity":
         model = MosaicEntityNet(input_size=dataset.input_size, num_actions=NUM_ACTIONS, hidden_size=hs,
                                 opp_points_head=opp_points_head,
                                 moon_head=moon_head,
@@ -2143,35 +1856,11 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"   Hinweis (--load {load_version}): Mondkopf im Checkpoint, das neue Netz "
                   f"hat keinen (ohne --moon-head) -- moon_order_head wird ignoriert (K7).")
             old_state = {k: v for k, v in old_state.items() if not k.startswith("moon_order_head.")}
-        # g2-b35, Warmstart aus einem GEMEINSAMEN Entity-Netz (par.3 Punkt 3): Fusion nach S2 und
-        # als Kopie nach S3, points-Kopf und opp_points fallen weg (points startet neu auf S1).
-        # Danach laeuft der Bestandsweg (Polsterungen, Form-Filter); die Abdeckung wird unten
-        # nach dem Laden geprueft.
         # g3-b09: ein Start-Checkpoint mit parametrischem Hauptkopf ohne den Knopf liesse die Form still
-        # fallen (Shape-Filter unten, Kopf startete frisch): Abbruch statt Stillschweigen. Die Tuerme
-        # tragen ihre Form ueber --towers-value-head-param und gehen diesen Weg nicht.
-        if not towers and value_head_param is None and value_head_param_from_state(old_state) is not None:
+        # fallen (Shape-Filter unten, Kopf startete frisch): Abbruch statt Stillschweigen.
+        if value_head_param is None and value_head_param_from_state(old_state) is not None:
             sys.exit(f"❌ --load '{load_version}' traegt einen parametrischen Hauptkopf "
                      f"({value_head_param_from_state(old_state)}); ohne --value-head-param ginge er verloren.")
-        _towers_from_joint = towers and not is_towers_state_dict(old_state)
-        if _towers_from_joint:
-            old_state = towers_state_from_joint(old_state)
-            print(f"   ↳ Tuerme-Warmstart aus gemeinsamem Netz: fusion -> fusion (S2) und value_fusion "
-                  f"(S3, Kopie); points_head startet neu auf S1, opp_points entfaellt.", flush=True)
-        # par.5b, Kaltstart des Wert-Turms (nur Phase 2, towers_config_error): S3 faellt aus dem
-        # geladenen Zustand heraus und behaelt die Initialisierung des Konstruktors (Seed des
-        # Laufs, torch.manual_seed oben vor dem Netz-Bau); S1, S2 und points kommen aus --load.
-        _value_cold = towers and towers_value_init == VALUE_INIT_COLD
-        if _value_cold:
-            _n_before = len(old_state)
-            old_state = towers_state_without_value_tower(old_state)
-            print(f"   ❄ Kaltstart des Wert-Turms: {_n_before - len(old_state)} Tensoren (value_fusion, "
-                  f"value_head, margin_round_heads) aus --load verworfen, S3 neu mit dem Lauf-Seed "
-                  f"({seed!r}), Breite {_towers_value_width_eff}.", flush=True)
-        # g2-b45 (par.5c): der Wert-Block startet als Kopie des letzten Entity-Blocks (und der
-        # Abschluss-Norm) aus --load; traegt der Stand ihn schon, bleibt er (kein Ueberschreiben).
-        if towers and towers_value_block:
-            old_state = towers_state_with_value_block_copy(old_state)
         new_state = model.state_dict()
         # g3-b09: warmer Start mit parametrischem Hauptkopf: nur Ausgabe `value_head.2` und Formpuffer
         # `value_head.3` beginnen neu (wie beim kalten Kopf), der Rest kommt aus --load.
@@ -2213,7 +1902,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         # starten -- das Netz ist im ersten Schritt exakt das alte, die neuen
         # Merkmale wirken erst, wenn das Training sie ankoppelt. Nur Verbreiterung
         # (neue Merkmale haengen hinten), nie Verengung.
-        _solver_fresh = set()  # bewusst frische Schluessel der S4-Variante (zaehlen im Tuerme-Check als gedeckt)
         for _k in ("flat_branch.0.weight",):
             if _k in old_state and _k in new_state:
                 _o, _n = old_state[_k], new_state[_k]
@@ -2226,7 +1914,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                         # fresh: Gewicht UND Bias der Schicht bleiben beim Konstruktor-Init.
                         del old_state[_k]
                         old_state.pop("flat_branch.0.bias", None)
-                        _solver_fresh.update(("flat_branch.0.weight", "flat_branch.0.bias"))
                         print(f"   ↔ {_k}: Eingangsbreite {_o.shape[1]} -> {_n.shape[1]} (ohne Loeser-Werte), "
                               f"Eingangsschicht startet FRISCH (MOSAIC_NO_SOLVER_WARMSTART=fresh)")
                     else:
@@ -2272,45 +1959,10 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             _uncovered_p = sorted(k for k in new_state if k not in old_state and k not in _param_fresh)
             print(f"   Warmstart-Abdeckung (g3-b09): ausser dem neuen Kopf nicht aus --load: "
                   f"{', '.join(_uncovered_p) if _uncovered_p else 'keine'}", flush=True)
-        if towers:
-            # g2-b35: S1 (ohne points), S2 und S3 muessen vollstaendig aus dem Start-Checkpoint
-            # kommen; sonst rechnete das Netz beim Start NICHT dasselbe wie der Ausgangspunkt.
-            _uncovered = towers_warmstart_uncovered(new_state, old_state, value_cold=_value_cold)
-            _uncovered = [k for k in _uncovered if k not in _solver_fresh]
-            # Phase 2: der points-Kopf (bei g2-b39 auch opp_points) ist eingefroren und muss darum
-            # aus --load kommen (der erlaubte Neustart gilt nur fuer den Warmstart aus einem
-            # gemeinsamen Netz).
-            if towers_phase == 2:
-                _uncovered += sorted(k for k in new_state
-                                     if k.startswith(("points_head.", "opp_points_head."))
-                                     and k not in old_state)
-            if _uncovered:
-                sys.exit(f"❌ Tuerme-Warmstart aus --load {load_version}: nicht abgedeckt (startete "
-                         f"zufaellig): {', '.join(_uncovered[:8])}"
-                         + (f" (+{len(_uncovered) - 8})" if len(_uncovered) > 8 else ""))
 
     if tiling_module_stage is not None:  # D3: Tiling-Modul vor das geladene Basisnetz (engine/py/tiling_module.py)
         model = build_for_stage(model, tiling_module_stage, tiling_module_spec, _load_ckpt_state)
     model.to(device)
-    # g2-b35 Phase 2: S1, S2 und points-Kopf einfrieren (requires_grad aus, dauerhaft eval-Modus
-    # fuer ihre BatchNorm), VOR dem Bau des Optimierers und vor einem Resume-Laden.
-    if towers and towers_phase == 2 and towers_value_base_grad_scale is not None:
-        # g2-b44 (par.5c): die Basis lernt mit (gedaempfter Wert-Gradient); eingefroren sind nur
-        # S2 und die Koepfe auf S1.
-        _n_train, _n_frozen = model.freeze_base_and_policy(freeze_base=False)
-        print(f"🧊 Phase 2 mit lernender Basis (g2-b44): S2 + points-Kopf eingefroren "
-              f"({_n_frozen:,} Parameter); trainiert werden S1-Rumpf und Wert-Turm "
-              f"({_n_train:,} Parameter).", flush=True)
-    elif towers and towers_phase == 2:
-        _n_train, _n_frozen = model.freeze_base_and_policy()
-        print(f"🧊 Phase 2: S1 + S2 + points-Kopf eingefroren ({_n_frozen:,} Parameter, BatchNorm im "
-              f"eval-Modus); trainiert wird nur der Wert-Turm ({_n_train:,} Parameter).", flush=True)
-    if towers and towers_freeze_value_tower:
-        # g2-b46 Abschnitt B (par.5c): S3 fest, Policy und Basis lernen weiter.
-        _n_train, _n_frozen = model.freeze_value_tower()
-        print(f"🧊 Wert-Turm eingefroren (g2-b46 Abschnitt B): {_n_frozen:,} Parameter fest, "
-              f"{_n_train:,} trainierbar.", flush=True)
-
     # 4. Training Parameter
     # par.4k (`--loss-weighting`): die s je Kopf (und je Runde) sind ebenfalls kein
     # Modellteil, sondern eine eigene Parametergruppe desselben Adam, ohne weight
@@ -2322,10 +1974,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                     "points": float(points_weight if points_weight is not None else POINTS_WEIGHT)}
         if opp_points_head:
             _lw_init["opp_points"] = _lw_init["points"]
-        # Tuerme Phase 1 (par.5b, role_weights_error laesst Wertgewicht 0 nur dort zu): kein s fuer
-        # den Wert, er bleibt bei Gewicht 0. Bestand (Wertgewicht > 0): keine Aenderung.
-        if _lw_init["value"] == 0.0:
-            del _lw_init["value"]
         loss_weights = UncertaintyLossWeights(
             _lw_init, per_round=(loss_weighting == "uncertainty_heads_rounds"), device=device)
         if loss_weights.per_round:
@@ -2337,46 +1985,24 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         print(f"   Verlustgewichte: {loss_weighting}, Start exp(-s) = "
               f"{ {k: round(v, 4) for k, v in _lw_init.items()} }"
               + (", je Runde s_r = 0" if loss_weights.per_round else ""), flush=True)
-    # g2-b35 Phase 2: nur die trainierbaren Parameter (Wert-Turm) in den Optimierer; sonst
-    # unveraendert alle Parameter wie bisher.
-    # g2-b46 Abschnitt B: mit festem Wert-Turm ebenso nur die trainierbaren Parameter.
-    _opt_params = ([p for p in model.parameters() if p.requires_grad]
-                   if towers and (towers_phase == 2 or towers_freeze_value_tower)
-                   else list(model.parameters()))
-    # g2-b44: eigene Gruppe der Basis mit kleinerer LR (ungesetzt: keine Zusatzgruppe, Bestand).
-    # Zusatzgruppen stehen HINTER den bestehenden, damit param_groups[0] (LR-Anzeige, Historie)
-    # weiter die Gruppe des Wert-Turms ist.
-    try:
-        _opt_params, _extra_groups = towers_base_lr_groups(
-            model, _opt_params, effective_lr, towers_value_base_lr_scale if towers else None)
-    except ValueError as _e:
-        sys.exit(f"❌ {_e}")
-    if _extra_groups:
-        print(f"🧪 Basis mit eigener Lernrate (g2-b44): {sum(p.numel() for p in _extra_groups[0]['params']):,} "
-              f"Parameter, lr {_extra_groups[0]['lr']:.3g} = {float(towers_value_base_lr_scale):g} x "
-              f"{effective_lr:.3g}; Wert-Turm {sum(p.numel() for p in _opt_params):,} Parameter.", flush=True)
     if float(weight_decay) > 0.0:
         # g3 Faktor E (PREREG_entity_g3_experiment_plan.md par.3): entkoppelter Weight Decay
         # (AdamW) auf dem ganzen Netz, nur im Rumpf-Training. Die Hilfsgruppen (Verlustgewichte,
-        # E2-Skala) sind keine Netzgewichte und bleiben bei 0; Zusatzgruppen des Netzes
-        # (g2-b44) tragen den Wert. AdamW hat einen EIGENEN Default (0,01), darum steht der
-        # Wert in jeder Gruppe ausdruecklich.
+        # E2-Skala) sind keine Netzgewichte und bleiben bei 0. AdamW hat einen EIGENEN Default
+        # (0,01), darum steht der Wert in jeder Gruppe ausdruecklich.
         _wd = float(weight_decay)
         _aux_params = None
         if loss_weights is not None:
             _aux_params = loss_weights.parameters()
-        optimizer = build_weight_decay_optimizer(_opt_params, _extra_groups, effective_lr, _wd,
-                                                 _aux_params)
+        optimizer = build_weight_decay_optimizer(list(model.parameters()), effective_lr, _wd, _aux_params)
         print(f"🧪 g3 Faktor E: AdamW, Weight Decay {_wd:g} (entkoppelt, ganzes Netz; "
               f"Hilfsgruppen 0).", flush=True)
     elif loss_weights is not None:
-        optimizer = optim.Adam([{"params": _opt_params},
-                                {"params": loss_weights.parameters(), "weight_decay": 0.0}]
-                               + _extra_groups, lr=effective_lr)
-    elif _extra_groups:
-        optimizer = optim.Adam([{"params": _opt_params}] + _extra_groups, lr=effective_lr)
+        optimizer = optim.Adam([{"params": list(model.parameters())},
+                                {"params": loss_weights.parameters(), "weight_decay": 0.0}],
+                               lr=effective_lr)
     else:
-        optimizer = optim.Adam(_opt_params, lr=effective_lr)
+        optimizer = optim.Adam(list(model.parameters()), lr=effective_lr)
 
     # Epochen-Anzahl ---
     epochs = input_epoch
@@ -2719,14 +2345,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         _resume_fingerprint["policy_weight"] = float(policy_weight)
     if opp_points_weight is not None:
         _resume_fingerprint["opp_points_weight"] = float(opp_points_weight)
-    if towers:  # g2-b35, nur bei Tuermen (Zwischenstaende gemeinsamer Laeufe passen weiter)
-        _resume_fingerprint["entity_architecture"] = entity_architecture
-        _resume_fingerprint["towers_phase"] = int(towers_phase)
-        _resume_fingerprint["towers_value_width"] = _towers_value_width_eff
-        _resume_fingerprint["towers_value_init"] = towers_value_init
-        # g2-b11: nur wenn gesetzt (Zwischenstaende von g2-b35..b38 bleiben fortsetzbar).
-        if towers_value_head_hidden is not None:
-            _resume_fingerprint["towers_value_head_hidden"] = int(towers_value_head_hidden)
     _resume_fingerprint.update(_followup_knobs)  # par.5c-par.5e, nur gesetzte Knoepfe
     # par.4k: nur mit Knopf im Fingerabdruck (Muster E2), Zwischenstaende von fixed-Laeufen passen.
     if loss_weighting != "fixed":
@@ -2863,9 +2481,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                     "batch_size": BATCH_SIZE,
                     "timestamp": datetime.now().isoformat(timespec="seconds"),
                     "input_rescale": _input_rescale_field,
-                    **({"entity_architecture": entity_architecture, "towers_phase": int(towers_phase),
-                        VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
-                       if towers else {}),
                 }, _sp)
                 print(f"💾 Zwischenstand Epoche {_ep + 1} bei {_f:g} ({done:,}/{n_batches:,} Batches): "
                       f"{_sp.name}", flush=True)
@@ -3172,10 +2787,6 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
                 "batch_size": BATCH_SIZE,
                 "timestamp": datetime.now().isoformat(timespec="seconds"),
                 "input_rescale": _input_rescale_field,
-                # g2-b35: Bauform nur bei Tuermen (massgeblich ist der Marker im state_dict).
-                **({"entity_architecture": entity_architecture, "towers_phase": int(towers_phase),
-                    VALUE_WIDTH_FIELD: int(model.value_width), "towers_value_init": towers_value_init}
-                   if towers else {}),
             }, _ep_path)
             print(f"💾 Epochen-Modell gespeichert ({_ep_path.name})", flush=True)
         if epoch_checkpoint or _pause_requested:
@@ -3487,18 +3098,8 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
         checkpoint["role_weights"] = {"policy": role_weights.policy, "value": role_weights.value,
                                       "points": role_weights.points,
                                       "opp_points": role_weights.opp_points}
-    if towers:
-        # g2-b35: Bauform und Phase, nur bei Tuermen; massgeblich ist der Marker im state_dict
-        # (`neural_net.entity_architecture_from_checkpoint` prueft beides gegeneinander).
-        checkpoint["entity_architecture"] = entity_architecture
-        checkpoint["towers_phase"] = int(towers_phase)
-        # par.5b: Dokumentationsfeld; massgeblich ist die Form von value_fusion.0.weight
-        # (`entity_towers_net.towers_value_width_from_checkpoint` prueft beides gegeneinander).
-        checkpoint[VALUE_WIDTH_FIELD] = int(model.value_width)
-        checkpoint["towers_value_init"] = towers_value_init
     if _followup_knobs:
-        # par.5c-par.5e: Dokumentationsfeld nur mit Knopf; massgeblich fuer die Bauform (g2-b45,
-        # g2-b51) sind die Gewichte (`towers_model_kwargs_from_state`).
+        # par.5c-par.5e: Dokumentationsfeld nur mit Knopf; massgeblich fuer die Bauform sind die Gewichte.
         checkpoint["followup_knobs"] = dict(_followup_knobs)
     save_checkpoint_atomic(checkpoint, save_path)
     print(f"\n✅ Training beendet! Neues Model gespeichert unter:\n📂 {save_path}")
@@ -3580,24 +3181,22 @@ def train(version_name, load_version=None, input_epoch=None, hidden_size=None, e
             print(f"⚠️  Loss-Plot konnte nicht gespeichert werden: {e}")
 
     # 7. ONNX direkt mitexportieren (Rust-Inferenz für Self-Play/Arena), damit
-    #    kein manueller export_onnx.py-Schritt nötig ist. g2-b35: Tuerme-Netze exportiert
-    #    tools/export_towers_onnx.py (export_onnx.py baut nur das gemeinsame Netz und bricht
-    #    an einem Tuerme-Checkpoint mit PartialLoadError ab).
+    #    kein manueller export_onnx.py-Schritt nötig ist.
     try:
-        export = _onnx_exporter(towers)
+        from export_onnx import export
         export(version_name)
     except Exception as e:
         print(f"⚠️  ONNX-Export übersprungen (manuell nachholbar: python export_onnx.py --version {version_name}): {e}")
     if best_version_name is not None:
         try:
-            export = _onnx_exporter(towers)
+            from export_onnx import export
             export(best_version_name)
         except Exception as e:
             print(f"⚠️  ONNX-Export (Best) übersprungen "
                   f"(manuell nachholbar: python export_onnx.py --version {best_version_name}): {e}")
     if brierbest_version_name is not None:
         try:
-            export = _onnx_exporter(towers)
+            from export_onnx import export
             export(brierbest_version_name)
         except Exception as e:
             print(f"⚠️  ONNX-Export (Brierbest) übersprungen "
@@ -4041,7 +3640,7 @@ if __name__ == "__main__":
                         help="g2-b47 Stufen c/d (par.5d): Glockenbreite je Runde, Komma-Liste R1..R5 "
                              "(Punkte, je > 0), z. B. '2.04,1.96,1.80,1.49,0.94'. Sonst wie "
                              "--margin-form-sigma (schliesst es aus). Ungesetzt = Bestand.")
-    # Folgearme der Tuerme (PREREG_entity_shared_base_towers.md par.5c-par.5e); alle Defaults = Bestand.
+    # Folgearme (PREREG_entity_shared_base_towers.md par.5c-par.5e); alle Defaults = Bestand.
     parser.add_argument("--first-epoch-snapshots", dest="first_epoch_snapshots", type=str, default=None,
                         help="g2-b42 (par.5c): Zwischenstaende innerhalb der ersten Epoche, Anteile als "
                              "Komma-Liste in (0, 1), z. B. '0.25,0.5,0.75'; Dateien "
@@ -4063,27 +3662,6 @@ if __name__ == "__main__":
                              "Epoche 1 dieses Laufs ist dann die Rest-Epoche hinter dem Zwischenstand "
                              "(LR der Plan-Epoche floor(K)+1), danach ganze Epochen; floor(K) + --epochs "
                              "<= --lr-t-max; nicht mit --epoch-snapshots/--first-epoch-snapshots.")
-    parser.add_argument("--towers-value-base-grad-scale", dest="towers_value_base_grad_scale",
-                        type=float, default=None,
-                        help="g2-b44/g2-b46 (par.5c): S3 liest die Basis mit Gradient mal s in (0, 1] "
-                             "statt abgeklemmt; in Phase 2 lernt die Basis dann mit (S2 und die "
-                             "S1-Koepfe bleiben eingefroren). Ungesetzt = abgeklemmt (Bestand).")
-    parser.add_argument("--towers-value-base-lr-scale", dest="towers_value_base_lr_scale",
-                        type=float, default=None,
-                        help="g2-b44 (par.5c, Bauform GEAENDERT 2026-12-06): eigene Parametergruppe der "
-                             "Basis (S1-Rumpf, Flach-Zweig) mit Lernrate f mal der des Wert-Turms, f in "
-                             "(0, 1], gleicher Plan. Nur Phase 2 mit --towers-value-base-grad-scale. "
-                             "Ungesetzt = eine Gruppe (Bestand).")
-    parser.add_argument("--towers-freeze-value-tower", dest="towers_freeze_value_tower",
-                        action="store_true",
-                        help="g2-b46 Abschnitt B (par.5c): nur Phase 1, S3 fest; Basis und Policy lernen.")
-    parser.add_argument("--towers-value-block", dest="towers_value_block", action="store_true",
-                        help="g2-b45 (par.5c): eigener oberster Rumpfblock fuer den Wert, Kopie des "
-                             "letzten Entity-Blocks samt Abschluss-Norm, lernt mit S3.")
-    parser.add_argument("--towers-value-head-param", dest="towers_value_head_param", type=str,
-                        default=None, choices=["logistic", "logistic2"],
-                        help="g2-b51 (par.5e): parametrischer Wertkopf (logistic: Lage, Skala; "
-                             "logistic2: Lage, zwei Skalen); nur mit --towers-value-init cold.")
     parser.add_argument("--value-head-param", dest="value_head_param", type=str,
                         default=None, choices=["logistic", "logistic2"],
                         help="g3-b09 (PREREG_entity_g3_window.md par.15): parametrischer Wert-HAUPTkopf "
@@ -4132,42 +3710,6 @@ if __name__ == "__main__":
                              "Ungesetzt = Bestand (folgt dem Punktegewicht). 0 = kein Gradient, "
                              "weiter gemessen. Nur mit --loss-weighting fixed. Alle vier Gewichte "
                              "(Policy, Wert, Punkte, Gegnerpunkte) 0 zugleich = Abbruch.")
-    parser.add_argument("--entity-architecture", dest="entity_architecture", type=str, default="joint",
-                        choices=["joint", "towers"],
-                        help="g2-b35 (evaluations/PREREG_entity_shared_base_towers.md par.3), nur mit "
-                             "--encoder entity: 'joint' = Bestand (MosaicEntityNet, alle Koepfe auf einer "
-                             "Fusion); 'towers' = MosaicEntityTowersNet (engine/py/entity_towers_net.py): "
-                             "S1 = Rumpf + Flach-Zweig mit points-Kopf, S2 = eigene Fusion + Policy, S3 = "
-                             "eigene Fusion + Wert-Seite, liest S1 abgeklemmt; kein Mond; opp_points nur "
-                             "mit --opp-points-head (g2-b39: Kopf an S1, nur im Training, nicht im Export). "
-                             "Warmstart aus einem gemeinsamen Netz: Fusion nach S2 und S3 kopiert, points "
-                             "neu. Steht in Manifest, Checkpoint-Feld und Marker-Puffer.")
-    parser.add_argument("--towers-phase", dest="towers_phase", type=int, default=None, choices=[1, 2],
-                        help="g2-b35, Pflicht mit --entity-architecture towers: 1 = trainiert alles mit "
-                             "Verlustgewicht != 0 (Rezept: --value-weight 0, S3 ruht); 2 = S1, S2 und "
-                             "points-Kopf eingefroren (auch BatchNorm), nur der Wert-Turm lernt; braucht "
-                             "--load eines Tuerme-Checkpoints, --policy-weight 0, --points-weight 0.")
-    parser.add_argument("--towers-value-width", dest="towers_value_width", type=int, default=None,
-                        help="g2-b36..b38 (PREREG_entity_shared_base_towers.md par.5b), nur mit "
-                             "--entity-architecture towers: Breite beider Schichten der Wert-Fusion "
-                             "(S3); Wertkopf und Rundenbloecke lesen diese Breite. Ungesetzt = "
-                             "hidden_size (Bestand). Steht in Manifest, Checkpoint-Feld und in den "
-                             "Gewichten (beim Laden daraus gelesen). Abweichend vom Start-Checkpoint "
-                             "nur mit --towers-value-init cold.")
-    parser.add_argument("--towers-value-init", dest="towers_value_init", type=str, default="copy",
-                        choices=["copy", "cold"],
-                        help="g2-b36..b38 (par.5b), nur mit --entity-architecture towers: 'copy' = "
-                             "Wert-Turm aus --load (Bestand); 'cold' = nur Phase 2, S1, S2 und points "
-                             "aus --load, S3 (value_fusion, value_head, margin_round_heads) neu mit "
-                             "dem Seed des Laufs. Pflicht, wenn --towers-value-width von der Breite "
-                             "im Start-Checkpoint abweicht.")
-    parser.add_argument("--towers-value-head-hidden", dest="towers_value_head_hidden", type=int,
-                        default=None,
-                        help="g2-b11 (PREREG_entity_shared_base_towers.md par.5b), nur mit "
-                             "--entity-architecture towers und --towers-value-init cold: versteckte "
-                             "Breite des Wert-HAUPTkopfs (value_head), Ausgang unveraendert. Ungesetzt "
-                             "= 64 (Bestand); points-Kopf und Rundenbloecke bleiben bei 64. Steht in "
-                             "Manifest und Fingerabdruck nur, wenn gesetzt; beim Laden aus den Gewichten.")
     parser.add_argument("--loss-weighting", dest="loss_weighting", type=str, default="fixed",
                         choices=["fixed", "uncertainty_heads", "uncertainty_heads_rounds"],
                         help="par.4k (PREREG_entity_value_target.md): 'fixed' = Handgewichte "
@@ -4226,6 +3768,11 @@ if __name__ == "__main__":
                              "ab, sobald einer davon existiert. --resume ist ausgenommen (setzt "
                              "absichtlich denselben Namen fort).")
 
+    # E3 (2026-12-20): entfernte Tuerme-Optionen (Kommandozeile oder Rezept) mit Hinweis abweisen,
+    # VOR dem Parser-Lauf (sonst nur `unrecognized arguments`/`unbekannter Schluessel`).
+    _retired_err = retired_towers_option_error(sys.argv[1:], _RECIPE_PRE["recipe"] if _RECIPE_PRE else None)
+    if _retired_err is not None:
+        parser.error(_retired_err)
     # Rezeptdatei: EIN zusaetzlicher Schritt statt des direkten parse_args-Aufrufs --
     # ohne --recipe ein normaler parse_args (plus --recipe/--class).
     try:
@@ -4294,11 +3841,6 @@ if __name__ == "__main__":
           first_epoch_snapshots=args.first_epoch_snapshots,
           epoch_snapshots=args.epoch_snapshots,
           lr_schedule_start_epoch=args.lr_schedule_start_epoch,
-          towers_value_base_grad_scale=args.towers_value_base_grad_scale,
-          towers_value_base_lr_scale=args.towers_value_base_lr_scale,
-          towers_freeze_value_tower=args.towers_freeze_value_tower,
-          towers_value_block=args.towers_value_block,
-          towers_value_head_param=args.towers_value_head_param,
           value_head_param=args.value_head_param,
           margin_form_teacher=args.margin_form_teacher,
           margin_form_teacher_mu=args.margin_form_teacher_mu,
@@ -4314,6 +3856,4 @@ if __name__ == "__main__":
           loader_threads=args.loader_threads, prefetch_batches=args.prefetch_batches,
           input_rescale_v1=args.input_rescale_v1,
           policy_weight=args.policy_weight, opp_points_weight=args.opp_points_weight,
-          entity_architecture=args.entity_architecture, towers_phase=args.towers_phase,
-          towers_value_width=args.towers_value_width, towers_value_init=args.towers_value_init,
-          towers_value_head_hidden=args.towers_value_head_hidden, entity_row_info=args.entity_row_info)
+          entity_row_info=args.entity_row_info)

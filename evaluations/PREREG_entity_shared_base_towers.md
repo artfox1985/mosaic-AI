@@ -1759,7 +1759,7 @@ all den derivaten)"* und als Auftrag: *"stell alle zwei tuerme aeste zurueck"*.
   Nutzer 2026-12-08: *"ja mach das"*). Der Wortlaut des Nutzers fuer die Aeste ist "zurueckstellen", nicht
   "streichen"; so ist es hier eingetragen.
 - **Code und Werkzeuge der Tuerme bleiben im Baum** (Netz, Export, native Inferenz samt Wert-Block, Ketten). Eine
-  Wiederaufnahme braucht einen neuen Nutzer-Entscheid.
+  Wiederaufnahme braucht einen neuen Nutzer-Entscheid. **AUFGEHOBEN 2026-12-20 durch par.15.**
 
 ## par.14 ABSCHLUSS (Nutzer 2026-12-08)
 
@@ -1777,3 +1777,25 @@ dem gemeinsamen Netz geplant.
   umbenannt in `PREREG_entity_aux_heads.md`), ebenso die
   Rundenkopf-Derivate (`PREREG_entity_round_result_heads.md`) und der Skalen-Befund
   (`PREREG_entity_value_metric_validation.md`).
+
+## par.15 RUECKBAU des Tuerme-Netzes (Nutzer 2026-12-20, E3)
+
+Nutzer 2026-12-20 (Rueckbauplan `docs/test_review_2026-12-19/dead_arm_removal_plan.md`, Entscheid E3): "Zurueckbauen".
+Der "bleibt im Baum"-Satz aus par.13 ist damit aufgehoben, das Verdikt (par.13/par.14: kein Tuerme-Stand schlaegt das
+gemeinsame Netz) bleibt unveraendert; die Aeste sind weiter geschlossen, jetzt ohne Code.
+
+- **Entfernt (Python):** `MosaicEntityTowersNet` (`engine/py/entity_towers_net.py`), alle `--towers-*`-Optionen und
+  `--entity-architecture` samt Manifest-, Checkpoint- und Resume-Feldern in `train.py`, `tools/export_towers_onnx.py`,
+  `tools/towers_freeze_epoch.py`, `tools/probes/towers_parity.py`, `tools/probes/towers_value_swap_check.py`, die
+  Tuerme-Teile von Sonden und Tests. Neu: `engine/py/retired_towers.py` (klare Meldung bei einer entfernten Option, einem der
+  zehn Tuerme-Rezepte oder einem Tuerme-Checkpoint).
+- **Entfernt (Rust):** der Tuerme-Pfad der nativen Inferenz in `engine/src/entity_infer.rs` (`ValueTower`, `HeadSet::Towers`,
+  `towers_forward`, Wert-Block); ein ONNX mit Praefix `towers.` wird mit `TOWERS_REMOVED_MSG` abgelehnt. Fixture
+  `towers_value_block_mini.onnx` und ihr Erzeuger sind gestrichen.
+- **Nicht mehr ladbar:** die zehn Rezepte `entity_g2_b35`, `b42`-`b46`, `b49`, `b51`, `b52`, `b65` (bleiben als Dateien,
+  scheitern beim Start mit Hinweis) und die zehn lokalen Tuerme-`.pth` (`g2-b35`, `g2-b38`). Herkunft der Zahlen dieser
+  Datei: Manifeste `models/manifest_train_*.json` und Git-Historie.
+- **Blieb:** `ParametricMarginLogits` (`engine/py/parametric_margin.py`, seit Schritt 3), `margin_form_*` (lebend in der
+  g3-Linie), das Auswertungswerkzeug `tools/probes/arena_block_summary.py` (frueher `towers_arena_block_summary.py`).
+- **Umbenennung:** `tools/probes/towers_arena_block_summary.py` heisst jetzt `tools/probes/arena_block_summary.py`; die Nennungen des alten Namens in Preregs und `tools/chains/*.md` (n = 21 Dateien, Grep 2026-12-20) sind Verlaufstext und bleiben.
+- **Wiederaufnahme:** nur aus der Git-Historie (Commit des Rueckbaus) plus neuer Nutzer-Entscheid und neue Prereg.

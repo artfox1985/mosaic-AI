@@ -174,19 +174,8 @@ def _margin_net_with_blocks():
                            margin_round_blocks="leaf").eval()
 
 
-def _towers_net(round_blocks="leaf"):
-    import torch
-    from config import INPUT_SIZE
-    from entity_towers_net import MosaicEntityTowersNet
-    torch.manual_seed(4)
-    return MosaicEntityTowersNet(input_size=INPUT_SIZE, hidden_size=16, d_model=8, entity_layers=1,
-                                 entity_heads=2, value_head_variant="margin", margin_k_min=-5, margin_k_max=5,
-                                 margin_target="rest", margin_leaf_mode="p",
-                                 margin_round_blocks=round_blocks).eval()
-
-
-def test_usage_map_end_to_end_joint_and_towers():
-    for net in (_margin_net_with_blocks(), _towers_net()):
+def test_usage_map_end_to_end_joint():
+    for net in (_margin_net_with_blocks(),):
         specs = P.ablation_specs(net)
         sel = _synthetic_half(net, 30, 3, seed=31)
         chk = _synthetic_half(net, 30, 3, seed=32)
@@ -200,17 +189,7 @@ def test_usage_map_end_to_end_joint_and_towers():
             for c in um["verbraucher"]:
                 share = lay["traegermenge"][c]["anteil_breite"]
                 assert share is None or 0.0 < share <= 1.0
-        if hasattr(net, "detach_value_base"):
-            assert um["tuerme_netz"] and um["hinweis_tuerme"]
-            assert net.detach_value_base is True
-            # Die Policy liest die Wert-Fusion nicht, der Wert die Policy-Fusion nicht.
-            assert um["schichten"]["value_fusion.relu2"]["traegermenge"]["policy"]["anteil_breite"] is None
-            assert um["schichten"]["fusion.relu2"]["traegermenge"]["value"]["anteil_breite"] is None
-            # Mit offenem Schalter erreicht der Wert die Basis.
-            assert um["schichten"]["trunk.block0.out"]["traegermenge"]["value"]["anteil_breite"] is not None
-            assert "opp_points" not in um["verbraucher"]
-        else:
-            assert "opp_points" in um["verbraucher"] and "round_block4" in um["verbraucher"]
+        assert "opp_points" in um["verbraucher"] and "round_block4" in um["verbraucher"]
     # Ohne Karte bleibt der Rueckgabewert der rollenbezogenen Sonde ohne usage_map.
     net = _margin_net()
     specs = P.ablation_specs(net)

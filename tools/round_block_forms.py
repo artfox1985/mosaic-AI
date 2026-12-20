@@ -4,12 +4,11 @@ parametrischer Kopf JE Block (g2-b55/g2-b56) und weiches Form-Ziel JE Block (g2-
 
 Heute (Bestand) ist jeder Rundenblock `margin_round_heads.<r>` = Linear(Eingang, versteckt), ReLU,
 Linear(versteckt, K), also K freie Logits (`Mosaic2DNet._add_round_blocks` in
-engine/py/neural_net.py, `MosaicEntityTowersNet._rebuild_value_side` in
-engine/py/entity_towers_net.py), gelernt gegen das harte Form-Ziel.
+engine/py/neural_net.py), gelernt gegen das harte Form-Ziel.
 
 1. Parametrischer Block (`logistic` / `logistic2`): Linear(Eingang, versteckt), ReLU,
    Linear(versteckt, P), `ParametricMarginLogits` -- dieselbe Bauform und DIESELBE Klasse wie der
-   parametrische Hauptkopf von g2-b51 (`MosaicEntityTowersNet._rebuild_value_head_param`). Der
+   parametrische Hauptkopf (`neural_net.Mosaic2DNet._apply_value_head_param`). Der
    Block gibt damit weiter K Logits aus: `forward`, `margin_round_values`, `margin_leaf_logits`,
    der Verlust (`margin_dist.margin_round_block_loss`) und der ONNX-Graph sehen keinen
    Unterschied. Die Form steht im state_dict als Puffer `margin_round_heads.<r>.3.param_mode`
@@ -52,7 +51,7 @@ engine/py/entity_towers_net.py), gelernt gegen das harte Form-Ziel.
      das harte Ergebnis mit p_root-Beimischung und Q traegt nur die Form innerhalb der
      eingetretenen Seite (`margin_dist.teacher_form_target`).
 
-Engine-seitig: tools/export_towers_onnx.py schreibt die Kennung `mosaic.round_block_param`
+Engine-seitig: der Export (export_onnx.py) schreibt die Kennung `mosaic.round_block_param`
 (`ROUND_BLOCK_PARAM_META_KEY`), engine/src/entity_infer.rs `round_block_form` liest sie.
 """
 from __future__ import annotations

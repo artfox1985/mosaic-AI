@@ -1,4 +1,5 @@
-"""Block-Auswertung einer Tuerme-Arena aus tools/chains/entity_g2_towers_a1_arena.ps1.
+"""Block-Auswertung einer gepaarten Arena (Artefakt-Praefix `towers_a1_`, g2-Linie; frueher Name
+`towers_arena_block_summary.py`, umbenannt E3 2026-12-20, weil es geteiltes Auswertungswerkzeug ist).
 
 Liest je Seed das Arena-Artefakt und die drei Begleitartefakte (rounds, columns, plate_points) und druckt:
   - Margin je Partie, Seite B minus Seite A, auf BLOCK-Ebene (Blockgroesse 5): Mittel, SE, z; je Seed und gepoolt
@@ -9,9 +10,9 @@ Liest je Seed das Arena-Artefakt und die drei Begleitartefakte (rounds, columns,
     gepoolt z >= 2 TRAEGT, z <= -2 VERLIERT, sonst OFFEN
 
 Aufruf (aus dem Projektordner):
-    python -X utf8 tools/probes/towers_arena_block_summary.py t4 g2-b54
-    python -X utf8 tools/probes/towers_arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2
-    python -X utf8 tools/probes/towers_arena_block_summary.py t17 g2-b87 --extra t18:3
+    python -X utf8 tools/probes/arena_block_summary.py t4 g2-b54
+    python -X utf8 tools/probes/arena_block_summary.py t5 g2-b53 --base g2-b38 --base-suffix _ep2
+    python -X utf8 tools/probes/arena_block_summary.py t17 g2-b87 --extra t18:3
 
 Reine Auswertung vorhandener Artefakte, kein Messlauf; schreibt nichts.
 """

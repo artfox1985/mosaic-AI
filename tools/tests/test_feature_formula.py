@@ -94,7 +94,6 @@ class KnobAndConfigErrorTests(unittest.TestCase):
         with _Env(MOSAIC_FEATURE_FORMULA="2", MOSAIC_FEATURES_FROM_RUST="1"):
             self.assertIsNone(ff.feature_formula_config_error())
             self.assertEqual(ff.formula_kwargs(), {"formula": 2})
-            self.assertIn("Tuerme", ff.feature_formula_config_error(towers=True) or "")
 
     def test_python_twin_refuses_formula_2(self):
         with _Env(MOSAIC_FEATURE_FORMULA="2"):

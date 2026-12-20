@@ -154,27 +154,11 @@ def role_weighted_loss(p_loss, v_loss, points_loss, opp_loss, role_weights):
     return loss
 
 
-def towers_phase1_self_weighting(towers_phase, policy_weight, value_weight, points_weight,
-                                 opp_points_weight, loss_weighting: str) -> bool:
-    """par.5b (PREREG_entity_shared_base_towers.md, "Verlustgewichte der Hilfskoepfe werden selbst
-    eingestellt"): Tuerme Phase 1 mit selbstregelnden Gewichten. Die Policy bleibt Bezug mit
-    Gewicht 1, das Wertgewicht bleibt 0 (S3 ruht, kein s fuer den Wert); selbstregelnd sind nur
-    points und, mit Kopf, opp_points (Start s = -ln(Punktegewicht), loss_weighting.py). Nur je Kopf
-    (`uncertainty_heads`), nicht je Runde (das braucht den Wertverlust); kein eigenes
-    Gegnerpunkte-Gewicht (es startete sonst nicht am Punktegewicht)."""
-    return (towers_phase == 1 and loss_weighting == "uncertainty_heads"
-            and float(policy_weight) == 1.0 and opp_points_weight is None
-            and float(value_weight) == 0.0 and float(points_weight) > 0.0)
-
-
 def role_weights_error(policy_weight, value_weight, points_weight, opp_points_weight,
-                       opp_points_head: bool, loss_weighting: str,
-                       towers_phase=None):
+                       opp_points_head: bool, loss_weighting: str):
     """Pruefung der Rollengewichte VOR dem Datenaufbau; Rueckgabe Fehlertext oder None.
     `value_weight`/`points_weight` sind die WIRKSAMEN Werte (nach config.py-Default),
-    `opp_points_weight` None = folgt points (Bestand). `towers_phase` (None = kein Tuerme-Netz,
-    Bestand) gibt die eine Ausnahme der Sperre unten frei: Tuerme Phase 1 mit Wertgewicht 0 und
-    selbstregelnden Hilfskoepfen (`towers_phase1_self_weighting`)."""
+    `opp_points_weight` None = folgt points (Bestand)."""
     for name, w in (("--policy-weight", policy_weight), ("--opp-points-weight", opp_points_weight)):
         if w is not None and not (float(w) >= 0.0):
             return f"{name} {w!r} ungueltig, erlaubt ist >= 0."
@@ -183,9 +167,6 @@ def role_weights_error(policy_weight, value_weight, points_weight, opp_points_we
     opp_eff = float(points_weight) if opp_points_weight is None else float(opp_points_weight)
     deviates = (float(policy_weight) != 1.0 or opp_points_weight is not None
                 or float(value_weight) == 0.0 or float(points_weight) == 0.0)
-    if deviates and towers_phase1_self_weighting(towers_phase, policy_weight, value_weight,
-                                                 points_weight, opp_points_weight, loss_weighting):
-        deviates = False
     if loss_weighting != "fixed" and deviates:
         return ("--policy-weight/--opp-points-weight bzw. Gewicht 0 bei Wert oder Punkten "
                 "laufen nur mit --loss-weighting fixed (die selbstregelnden Gewichte starten bei "
@@ -529,16 +510,9 @@ def compose_loss(loss_setup, p_loss, v_loss, points_loss, opp_loss, v_loss_r, v_
         # Kopf existiert (sonst zoege L = 0 das s ohne Grenze nach unten).
         if _lw.per_round:
             _v_term = _lw.value_rounds_term(v_loss_r, v_w_r)
-        elif "value" in _lw.head_names:
+        else:
             _v_term = _lw.head_term("value", v_loss)
-        else:
-            # Tuerme Phase 1 (par.5b): Wertgewicht 0, kein s fuer den Wert, der Wertverlust
-            # wird nicht addiert (S3 ruht), aber weiter gemessen.
-            _v_term = None
-        if _v_term is None:
-            loss = p_loss + _lw.head_term("points", points_loss)
-        else:
-            loss = p_loss + _v_term + _lw.head_term("points", points_loss)
+        loss = p_loss + _v_term + _lw.head_term("points", points_loss)
         if "opp_points" in _lw.head_names:
             loss = loss + _lw.head_term("opp_points", opp_loss)
     # A1/A2: Blockverlust nur mit Knopf addiert (ohne bleibt die Summe die bisherige).
